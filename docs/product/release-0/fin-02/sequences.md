@@ -1,6 +1,8 @@
 # FIN-02: biểu đồ tuần tự
 
 > File này viết tay, dựng từ đặc tả FIN-02 v1.68 (các file `uc-4-xx-*.md` cùng thư mục). Không phải bản chép: khi chép lại đặc tả, giữ file này và soát lại theo bản mới.
+>
+> Biểu đồ 2, 3, 5, 8, 9, 12, 13 vẽ lại ngày 24/12/2026 (US-12) theo đặc tả ở repo `finny-tai-lieu-ba`, `docs/r0-fin-02.md` bản 4ce37d6, mới hơn các file `uc-4-xx-*.md`.
 
 Mục đích: thấy thứ tự các bước giữa người dùng, Finny, Tổng giám đốc và các bên nhận tin trong từng luồng của phân hệ Danh mục kế toán. Câu báo lỗi nguyên văn và mọi ngoại lệ nằm trong file use case; ở đây chỉ vẽ các nhánh quyết định thứ tự xử lý.
 
@@ -30,7 +32,7 @@ Mục đích: thấy thứ tự các bước giữa người dùng, Finny, Tổn
 | 9 | [Lựa chọn chính sách kế toán](#9-lựa-chọn-chính-sách-kế-toán) | 4.7 | giá trị đề xuất, khóa theo năm, quy chế dẫn chiếu |
 | 10 | [Tham số kiểm soát và lựa chọn của Tổng giám đốc](#10-tham-số-kiểm-soát-và-lựa-chọn-của-tổng-giám-đốc) | 4.7 | bật, tắt bước xác nhận quyết định đường đi |
 | 11 | [Xem và xuất hệ thống tài khoản](#11-xem-và-xuất-hệ-thống-tài-khoản) | 4.1 | kiểm quyền mở danh mục, xuất Excel |
-| 12 | [Thêm tài khoản con](#12-thêm-tài-khoản-con) | 4.2 | bảy bước kiểm, cảnh báo thiếu quy chế |
+| 12 | [Thêm tài khoản con](#12-thêm-tài-khoản-con) | 4.2 | tám bước kiểm, hỏi khi cấp trên đã có bút toán, cảnh báo thiếu quy chế |
 | 13 | [Sửa, ngừng dùng, dùng lại và xóa tài khoản](#13-sửa-ngừng-dùng-dùng-lại-và-xóa-tài-khoản) | 4.2 | ô bị khóa khi đã có bút toán, mức kiểm soát lập tay |
 | 14 | [Gắn tài khoản vào chỉ tiêu báo cáo](#14-gắn-tài-khoản-vào-chỉ-tiêu-báo-cáo) | 4.5 | chỉ tiêu B03 gắn sẵn, tài khoản lưỡng tính |
 | 15 | [Bảng nối chỉ tiêu lưu chuyển tiền](#15-bảng-nối-chỉ-tiêu-lưu-chuyển-tiền) | 4.19 | sửa bảng và thứ tự gắn chỉ tiêu khi ghi sổ |
@@ -129,6 +131,10 @@ sequenceDiagram
             opt Kỳ còn dòng tiền Chưa phân loại (4b)
                 F-->>U: Thêm dòng cảnh báo vàng: số dòng, tổng tiền. Không chặn
             end
+            opt Kỳ cuối năm, tài khoản doanh thu, chi phí hoặc xác định kết quả còn số dư (4c)
+                F->>S: Đọc số dư cuối năm, kể cả số ghi thẳng ở tài khoản cấp trên
+                F-->>U: Thêm dòng cảnh báo vàng cho từng tài khoản. Không chặn
+            end
             opt Kỳ trước có đề nghị mở lại đang chờ (4a)
                 F-->>U: Hỏi thêm: khóa sẽ làm đề nghị đó hết hiệu lực
             end
@@ -214,9 +220,10 @@ sequenceDiagram
             end
             F-->>U: Báo "Đã mở lại kỳ", chọn sẵn dòng kỳ
             F->>TGD: Thông báo kiểm soát: kỳ, người mở. Lý do chỉ xem trong Finny (QT-84)
-            opt Người mở không phải Kế toán trưởng
+            loop Mỗi người đang giữ vai Kế toán trưởng của pháp nhân, trừ người mở (QT-84 f)
                 F->>KTT: Tin Lark nhắc sửa và khóa lại, không nêu số tiền (FIN-04 QT-22)
             end
+            Note over F,KTT: Người nhận lấy theo vai trò, không theo ô Kế toán trưởng đứng tên
         end
     end
 ```
@@ -273,19 +280,24 @@ sequenceDiagram
     else Đã có năm
         F-->>U: Điền năm kế tiếp, ngày bắt đầu liền sau năm trước, dài 12 tháng (QT-13)
     end
-    Note over F,U: Chế độ kế toán của version gốc và version MISA đều là Thông tư 99, chỉ xem (QT-15)
+    Note over F,U: Chế độ kế toán của version gốc và version MISA đều là Thông tư 99, chỉ xem (QT-15).<br/>Năm bắt đầu trước 01/01/2026 thì ô ghi thêm là năm nhập bù (QT-15 a)
+    opt Đổi ô Năm
+        F-->>U: Năm đầu tiên: điền lại hai ngày 01/01 và 31/12.<br/>Năm sau năm đầu: giữ ngày bắt đầu, ngày kết thúc đủ 12 tháng (QT-13)
+    end
     U->>F: Nhập theo Bảng 4.3, bấm Lưu
-    alt Công ty đã có năm này (5a)
-        F-->>U: Không lưu
-    else Ngày bắt đầu không liền sau năm trước, hoặc mở lùi trước năm đầu tiên (5b)
-        F-->>U: Không lưu
-    else Ô Năm không khớp năm của ngày kết thúc (5f)
-        F-->>U: Không lưu
-    else Năm sau năm đầu: không bắt đầu ngày đầu quý (5e) hoặc không dài đúng 12 tháng (5c)
-        F-->>U: Không lưu
-    else Năm đầu: quá 15 tháng, ngắn hơn 90 ngày, hoặc không kết thúc ngày cuối quý (5d)
-        F-->>U: Không lưu, câu báo theo từng trường hợp
-    else Bản chụp thông báo quá 20 MB (5g)
+    Note over F: Kiểm từng ô theo thứ tự dưới đây. Mỗi ô chỉ hiện câu của điều kiện sai đầu tiên,<br/>nhiều ô sai thì hiện đủ các câu cùng lúc (bước 5)
+    alt Có ô sai
+        opt Ô Năm: để trống (5h), sai dạng (5i), đã có năm này (5a), không khớp năm của ngày kết thúc (5f)
+            F-->>U: Một câu dưới ô Năm
+        end
+        opt Ô Ngày bắt đầu: để trống (5h), không liền sau năm trước hoặc mở lùi trước năm đầu tiên (5b),<br/>năm sau năm đầu không bắt đầu ngày đầu quý (5e)
+            F-->>U: Một câu dưới ô Ngày bắt đầu
+        end
+        opt Ô Ngày kết thúc: để trống (5h), không sau ngày bắt đầu (5j), năm sau năm đầu không đủ 12 tháng (5c),<br/>năm đầu tròn hoặc quá 15 tháng, ngắn hơn 90 ngày, không kết thúc ngày cuối quý (5d)
+            F-->>U: Một câu dưới ô Ngày kết thúc, câu 5d kèm ngày gợi ý
+        end
+        Note over F,U: Không lưu
+    else Bản chụp thông báo quá 20 MB (5g), sai đuôi hoặc không đọc được (MSG-CHUNG-28, 27)
         F-->>U: Không lưu
     else Dữ liệu hợp lệ
         opt Năm đầu khác 12 tháng hoặc không bắt đầu ngày đầu quý (5d, 5e1)
@@ -428,6 +440,7 @@ sequenceDiagram
     actor U as Người có quyền Sửa
     actor X as Người có quyền Xóa
     participant F as Finny
+    participant S as FIN-13 Sổ cái
     actor TGD as Tổng giám đốc
     actor GQ as Người giữ quỹ
 
@@ -457,16 +470,25 @@ sequenceDiagram
     end
 
     X->>F: Bấm Ngừng dùng hoặc Dùng lại
-    alt Ngừng dùng mà số dư trên sổ khác 0 (3a)
-        F-->>X: Không ngừng dùng, kèm liên kết Xem sổ
+    opt Bấm Ngừng dùng
+        F->>S: Hỏi số dư trên sổ của nguồn tiền, tiền Việt và nguyên tệ (QT-59 g)
+        S-->>F: Số dư theo các bút toán Đã ghi sổ, không tính Nháp
+    end
+    alt Ngừng dùng mà còn số dư tiền Việt, hoặc còn nguyên tệ (3a)
+        F-->>X: Không mở hộp gửi, báo số dư còn lại. Không có liên kết Xem sổ
+    else Dùng lại mà loại tiền hoặc tài khoản kế toán không còn dùng được (3a, 3b)
+        F-->>X: Không mở hộp gửi, báo dùng lại loại tiền hoặc tài khoản trước (QT-59 o)
     else Được phép
-        F-->>X: Hỏi xác nhận khi ngừng dùng
-        X->>F: Đồng ý
-        F->>F: Lưu đề nghị Chờ xác nhận
+        F-->>X: Mở hộp gửi Tổng giám đốc
+        X->>F: Nhập lý do, bấm Gửi
+        F->>F: Kiểm lại như trên, lưu đề nghị Chờ xác nhận
         Note over X,TGD: Theo biểu đồ 1
         TGD->>F: Xác nhận
-        alt Ngừng dùng mà nguồn tiền đã có số dư khác 0 từ lúc đề nghị (2c)
-            F-->>TGD: Không xác nhận được
+        alt Người đề nghị đang bị khóa (6a)
+            F-->>TGD: Không xác nhận được, chỉ hiện câu này
+        else Ngừng dùng mà nguồn tiền đã có số dư khác 0 từ lúc đề nghị (2c)
+            F->>S: Hỏi lại số dư
+            F-->>TGD: Không xác nhận được, đề nghị vẫn Chờ xác nhận
         else Hợp lệ
             F->>F: Đổi trạng thái, ghi nhật ký
             opt Xác nhận ngừng dùng khi còn đề nghị Đổi người giữ quỹ đang chờ (2d, QT-59 n)
@@ -505,22 +527,41 @@ sequenceDiagram
     else Năm chưa có lựa chọn nào được lưu
         F-->>U: Hiện giá trị đề xuất: của năm liền trước, hoặc nạp sẵn theo luật
         Note over F: Cho tới khi áp dụng, phân hệ khác tạm dùng giá trị đề xuất
-        U->>F: Bấm Áp dụng cho năm
-        alt Có giá trị khác nạp sẵn mà chưa gắn quy chế (5a)
-            F-->>U: Không lưu (QT-35)
+        loop Mỗi giá trị muốn đổi trước khi áp dụng (bước 3)
+            U->>F: Bấm Sửa, đổi giá trị, căn cứ, quy chế, lý do, bấm Lưu ở hộp
+            alt Sai 5a, 5c, 5e, 5f hoặc 5g
+                F-->>U: Hộp không đóng, báo ở từng ô
+            else Hợp lệ
+                F-->>U: Giữ giá trị trên màn hình, chưa lưu
+            end
+        end
+        opt Rời màn hình, đổi năm, đổi thẻ khi còn giá trị chưa áp dụng (3a)
+            F-->>U: Hỏi Ở lại hay Vẫn rời đi (MSG-CHUNG-37)
+        end
+        U->>F: Bấm Áp dụng cho năm, gửi mọi giá trị đang hiện
+        F->>F: Kiểm từng giá trị theo 5a, 5c, 5e, 5f, 5g
+        alt Có giá trị sai
+            F-->>U: Không lưu gì, báo ở dòng của từng lựa chọn
         else Hợp lệ
-            F->>F: Lưu các giá trị cho năm, ghi nhật ký
+            opt Quy chế chưa có tệp bản đã ký (5d)
+                F-->>U: Vẫn lưu, dòng hiện nhãn Thiếu tệp
+            end
+            F->>F: Lưu các giá trị cho năm, ghi nhật ký Đổi chính sách cho giá trị vừa đổi
+            opt Giá trị vừa đổi khác giá trị nạp sẵn theo luật
+                F->>TGD: Thông báo kiểm soát (Bảng 3.1 dòng 24)
+            end
             F-->>U: Báo "Đã áp dụng lựa chọn chính sách năm"
         end
     else Năm đã có lựa chọn
         F-->>U: Hiện các lựa chọn theo Bảng 4.7b
     end
 
+    Note over F,U: Phần dưới là năm đã áp dụng: mỗi lựa chọn lưu ngay khi bấm Lưu
     U->>F: Bấm Sửa ở một lựa chọn, chọn giá trị, bấm Lưu
     alt Không có quyền Đổi chính sách (4a)
         F-->>U: Từ chối
     else Năm đã có bút toán ghi sổ (5b)
-        F-->>U: Ô giá trị bị khóa, hướng dẫn khai báo cho năm sau (QT-36)
+        F-->>U: Không mở hộp, hướng dẫn khai báo cho năm sau (QT-36). Bút toán Nháp, Đã hủy không tính
     else Thiếu căn cứ pháp lý (5c)
         F-->>U: Không lưu
     else Giá trị trùng giá trị nạp sẵn theo luật
@@ -646,6 +687,7 @@ sequenceDiagram
 sequenceDiagram
     actor U as Người có quyền Tạo
     participant F as Finny
+    participant S as FIN-13 Sổ cái
 
     U->>F: Chọn tài khoản trên cây, bấm Thêm tài khoản con
     F-->>U: Điền sẵn tài khoản cấp trên, cấp, loại, tính chất số dư, chiều theo dõi (QT-08, QT-11)
@@ -662,9 +704,19 @@ sequenceDiagram
         F-->>U: Không lưu
     else Tài khoản dùng chung mà cấp trên là tài khoản riêng (4g)
         F-->>U: Không lưu
-    else Tài khoản cấp trên đã có bút toán, kể cả Nháp (4d)
-        F-->>U: Không lưu (QT-09)
+    else Tài khoản cấp trên đang gắn nguồn tiền Đang dùng hoặc đang chờ Tổng giám đốc xác nhận (4d1, kiểm trước 4d)
+        F-->>U: Không lưu (QT-09 c), nêu nguồn tiền hoặc số lượng
     else Dữ liệu hợp lệ
+        F->>S: Hỏi tài khoản cấp trên đã có bút toán chưa, kể cả Nháp, trừ Đã hủy
+        Note over F,S: Tài khoản con dùng chung: xét mọi pháp nhân.<br/>Tài khoản con riêng: chỉ xét pháp nhân đó
+        opt Đã có bút toán, trừ 4111 vì có tài khoản con vẫn ghi được (4d, QT-64)
+            F-->>U: Hỏi "Vẫn thêm?" (QT-09 b)
+            alt Chọn Không
+                F-->>U: Ở lại biểu mẫu, không lưu
+            else Chọn Thêm
+                Note over F,U: Kiểm tiếp 4e. Bút toán đã có vẫn giữ ở tài khoản cấp trên
+            end
+        end
         opt Tài khoản ngoài Phụ lục II Thông tư 99 và công ty chưa có quy chế chủ đề Tài khoản (4e)
             F-->>U: Hộp thoại cảnh báo (QT-12)
             alt Chọn Vẫn lưu
@@ -690,6 +742,7 @@ sequenceDiagram
     actor U as Người có quyền Sửa
     actor X as Người có quyền Xóa
     participant F as Finny
+    participant S as FIN-13 Sổ cái
     actor TGD as Tổng giám đốc
 
     U->>F: Mở chi tiết tài khoản, bấm Sửa
@@ -719,9 +772,11 @@ sequenceDiagram
         F-->>U: Báo "Đã lưu tài khoản"
     end
 
-    X->>F: Bấm Ngừng dùng
-    alt Số dư khác 0 ở một công ty, kể cả theo đối tượng công nợ (1a)
-        F-->>X: Không đổi trạng thái, kèm liên kết Xem sổ (QT-10)
+    X->>F: Bấm Ngừng dùng, đồng ý ở hộp xác nhận
+    F->>S: Hỏi số dư ở mọi pháp nhân, theo đối tượng công nợ và nguyên tệ (QT-10)
+    alt Còn số dư (1a, kiểm trước 1b và 1c)
+        F-->>X: Không đổi trạng thái, nêu số dư tổng, hoặc một đối tượng, hoặc một loại ngoại tệ
+        Note over F,X: Nêu pháp nhân đang làm việc trước, kèm liên kết Xem sổ.<br/>Pháp nhân khác: chỉ tên, không liên kết. Không có quyền Xem ở đó: không nêu tên.<br/>Không có quyền Xem ở FIN-13: không số tiền, không liên kết
     else Còn tài khoản con Đang dùng (1b)
         F-->>X: Không đổi trạng thái
     else Còn danh mục khác Đang dùng đang gắn (1c)
@@ -729,8 +784,7 @@ sequenceDiagram
     else Đang gắn nguồn tiền chờ Tổng giám đốc xác nhận (1c, QT-60 e; có cả nguồn tiền Đang dùng thì hiện câu của nguồn tiền Đang dùng)
         F-->>X: Không đổi trạng thái
     else Được phép
-        F-->>X: Hỏi xác nhận
-        X->>F: Đồng ý
+        Note over F: Dòng gắn chỉ tiêu (4.5) và dòng nối (4.19) không chặn
         F->>F: Chuyển Ngừng dùng, ghi nhật ký
         F-->>X: Báo "Đã ngừng dùng tài khoản"
     end

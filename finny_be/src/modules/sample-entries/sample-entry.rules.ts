@@ -7,6 +7,7 @@ import {
   ISampleEntryListQuery,
   SAMPLE_ENTRY_CODE_DIGITS,
   SAMPLE_ENTRY_CODE_PREFIX,
+  SAMPLE_ENTRY_LAST_RESERVED_NUMBER,
 } from '@finny/shared';
 
 /** A refused change of a sample transaction, with what its message names. */
@@ -22,6 +23,8 @@ const conflict = (code: EApiErrorCode, mentions: string[] = []): ISampleEntryCon
 
 export interface ISaveFacts {
   code: string;
+  /** Typed now: a new entry, or a code the edit changes. One the entry has stays (QT-48 a). */
+  isCodeNew: boolean;
   name: string;
   lines: readonly {
     lineNo: number;
@@ -35,9 +38,21 @@ export interface ISaveFacts {
 const findRepeatedLineNo = (lineNos: readonly number[]): number | null =>
   lineNos.find((lineNo, index) => lineNos.indexOf(lineNo) !== index) ?? null;
 
-/** 4.11 bước 4, in the order of the diagram: 4d, 4e, 4a, 4b, 4c. */
+const RESERVED_CODE = new RegExp(
+  `^${SAMPLE_ENTRY_CODE_PREFIX}(\\d{${SAMPLE_ENTRY_CODE_DIGITS}})$`,
+  'i',
+);
+
+/** QT-48 a: NV001 to NV103, ignoring case; NV and any other number of digits is free. */
+const isReservedCode = (code: string): boolean => {
+  const number = Number(RESERVED_CODE.exec(code)?.[1] ?? 0);
+  return number >= 1 && number <= SAMPLE_ENTRY_LAST_RESERVED_NUMBER;
+};
+
+/** 4.11 bước 4, in the order of the diagram: 4d, 4e, 4a, 4a1, 4b, 4c. */
 export const findSaveConflict = ({
   code,
+  isCodeNew,
   name,
   lines,
   isCodeTaken,
@@ -51,6 +66,9 @@ export const findSaveConflict = ({
   }
   if (isCodeTaken) {
     return conflict(EApiErrorCode.SampleEntryCodeTaken, [code]);
+  }
+  if (isCodeNew && isReservedCode(code)) {
+    return conflict(EApiErrorCode.SampleEntryCodeReserved, [code]);
   }
   if (lines.length === 0) {
     return conflict(EApiErrorCode.SampleEntryNoLines);
@@ -129,14 +147,17 @@ export const findStatusConflict = (
 ): ISampleEntryConflict | null =>
   status === from ? null : conflict(EApiErrorCode.SampleEntryStatusChanged, [code, status]);
 
-const SUGGESTED_CODE = new RegExp(`^${SAMPLE_ENTRY_CODE_PREFIX}(\\d+)$`);
+const SUGGESTED_CODE = new RegExp(`^${SAMPLE_ENTRY_CODE_PREFIX}(\\d+)$`, 'i');
 
-/** 4.11 bước 2: the code after the largest NVxxx; a code of another shape is skipped. */
+/**
+ * 4.11 bước 2: the code after the largest NVxxx, NV104 at least (QT-48 a); a code of another shape is
+ * skipped.
+ */
 export const composeNextSampleEntryCode = (codes: readonly string[]): string => {
   const largest = codes.reduce((max, code) => {
     const digits = SUGGESTED_CODE.exec(code)?.[1];
     return digits === undefined ? max : Math.max(max, Number(digits));
-  }, 0);
+  }, SAMPLE_ENTRY_LAST_RESERVED_NUMBER);
   return `${SAMPLE_ENTRY_CODE_PREFIX}${String(largest + 1).padStart(SAMPLE_ENTRY_CODE_DIGITS, '0')}`;
 };
 

@@ -7,6 +7,7 @@ import {
   ECashSourceStatus,
   ECashSourceWarning,
   EPermissionAction,
+  FOREIGN_BANK_CODE,
   UPLOAD_FILE_MAX_BYTES,
 } from '@finny/shared';
 import { screen, waitFor, within } from '@testing-library/react';
@@ -76,6 +77,10 @@ const renderSources = ({
         makeCurrency(),
         makeCurrency({ code: 'USD', isBase: false, decimals: 2 }),
       ]),
+    ),
+    http.post(
+      '*/api/backend/cash-sources/:id/deactivate/check',
+      () => new HttpResponse(null, { status: 204 }),
     ),
   );
   renderFin02App({ routes, route, actions, canViewLedger });
@@ -481,6 +486,55 @@ describe('Danh mục › Nguồn tiền (FIN-02 UC 4.16)', () => {
       );
     });
 
+    describe('US-12 "Ngân hàng nước ngoài" (Bảng 4.16 dòng 5)', () => {
+      const foreign = {
+        id: 'bank-foreign',
+        code: FOREIGN_BANK_CODE,
+        name: 'Ngân hàng nước ngoài',
+        shortName: 'Ngân hàng nước ngoài',
+        swiftCode: null,
+      };
+      const serveBanks = () =>
+        server.use(
+          http.get('*/api/backend/banks', () =>
+            HttpResponse.json([
+              { ...foreign, id: 'bank-vcb', code: 'VCB', name: 'VCB', shortName: 'Vietcombank' },
+              foreign,
+            ]),
+          ),
+        );
+
+      it('H34 is not offered for a bank source, nor asked of an e-wallet', async () => {
+        renderSources();
+        serveBanks();
+        const dialog = await openAddForm();
+        await userEvent.click(within(dialog).getByRole('combobox', { name: 'Ngân hàng' }));
+
+        expect(await screen.findByRole('option', { name: /Vietcombank/ })).toBeInTheDocument();
+        expect(screen.queryByRole('option', { name: /nước ngoài/ })).not.toBeInTheDocument();
+
+        await userEvent.click(within(dialog).getByRole('combobox', { name: 'Loại nguồn' }));
+        await userEvent.click(await screen.findByRole('option', { name: 'Ví điện tử' }));
+
+        await userEvent.type(
+          within(dialog).getByRole('textbox', { name: 'Nhà cung cấp ví' }),
+          'Mo',
+        );
+        expect(screen.queryByRole('option')).not.toBeInTheDocument();
+      });
+
+      it('E97 still shows on a source that has it', async () => {
+        renderSources({
+          rows: [{ ...VCB, bank: { id: foreign.id, shortName: foreign.shortName } }],
+        });
+        serveBanks();
+        await press('Sửa', await rowOf('VCB-HL'));
+        const dialog = await screen.findByRole('dialog', { name: 'Sửa nguồn tiền VCB-HL' });
+
+        expect(await within(dialog).findByDisplayValue('Ngân hàng nước ngoài')).toBeInTheDocument();
+      });
+    });
+
     it('R107 a confirmation whose upload is lost is asked for again, never sent again by itself', async () => {
       const checked = vi.fn();
       let uploads = 0;
@@ -552,6 +606,38 @@ describe('Danh mục › Nguồn tiền (FIN-02 UC 4.16)', () => {
       expect(sent).not.toHaveBeenCalled();
     });
 
+    it('R25, R26 takes a PDF or a photo only, and says so under the field', async () => {
+      renderSources();
+      server.use(
+        http.post('*/api/backend/cash-sources/attachments/upload', () =>
+          HttpResponse.json(
+            { code: EApiErrorCode.UploadFileInvalid, mentions: ['xac-nhan.pdf'] },
+            { status: 400 },
+          ),
+        ),
+      );
+      const dialog = await openAddForm();
+      await fillAddForm(dialog);
+      const label = 'Tệp xác nhận mở tài khoản (nên có)';
+      await userEvent.upload(within(dialog).getByLabelText(label), new File(['x'], 'bang-ke.docx'));
+      expect(
+        within(dialog).getByText(
+          'Tệp bang-ke.docx không đúng loại. Hãy chọn tệp PDF, JPG, JPEG hoặc PNG',
+        ),
+      ).toBeInTheDocument();
+
+      await userEvent.upload(
+        within(dialog).getByLabelText(label),
+        new File(['pdf'], 'xac-nhan.pdf'),
+      );
+      await press('Lưu', dialog);
+
+      const sentence = 'Tệp không hợp lệ hoặc có mã độc. Hãy chọn tệp khác';
+      expect(await within(dialog).findByText(sentence)).toBeInTheDocument();
+      expect(within(dialog).getAllByText(sentence)).toHaveLength(1);
+      expect(within(dialog).getByLabelText('Mã nguồn tiền')).not.toHaveValue('');
+    });
+
     it('R63 the send dialog takes no evidence file over 20 MB and keeps the reason', async () => {
       renderSources();
       server.use(
@@ -618,7 +704,7 @@ describe('Danh mục › Nguồn tiền (FIN-02 UC 4.16)', () => {
       ).toBeInTheDocument();
       expect(
         within(dialog).getByText(
-          'Nguồn tiền chỉ gắn tài khoản thuộc nhóm 111, 112. Hãy chọn tài khoản 111 hoặc 112',
+          'Nguồn tiền chỉ gắn tài khoản thuộc nhóm 111, 112. Hãy chọn tài khoản chi tiết thuộc nhóm 111 hoặc 112, như 1121',
         ),
       ).toBeInTheDocument();
       expect(
@@ -856,6 +942,42 @@ describe('Danh mục › Nguồn tiền (FIN-02 UC 4.16)', () => {
         { reason: 'Thủ quỹ nghỉ việc', evidenceFileIds: [], custodianUserId: 'u-ktt' },
       ]);
     });
+
+    it.each([
+      [
+        'US-12 E15',
+        ['VCB-HL', '12500000', 'VND', '0'],
+        'Nguồn tiền VCB-HL còn số dư 12.500.000 đ nên chưa ngừng dùng được. Hãy chuyển hết số dư trước',
+      ],
+      [
+        // Overdrawn: the sign says the source owes, so it stays.
+        'US-12 E103',
+        ['TM-HL', '-12500000', 'VND', '0'],
+        'Nguồn tiền TM-HL còn số dư -12.500.000 đ nên chưa ngừng dùng được. Hãy chuyển hết số dư trước',
+      ],
+      [
+        'US-12 H07',
+        ['TCB-USD', '150', 'USD', '2'],
+        'Nguồn tiền TCB-USD còn số dư nguyên tệ 150,00 USD nên chưa ngừng dùng được. Hãy chuyển hết số dư trước',
+      ],
+    ])(
+      '%s "Ngừng dùng" on a source with a balance says so, and no dialog opens',
+      async (_case, mentions, text) => {
+        renderSources();
+        server.use(
+          http.post('*/api/backend/cash-sources/:id/deactivate/check', () =>
+            HttpResponse.json(
+              { code: EApiErrorCode.CashSourceHasBalance, message: 'refused', mentions },
+              { status: 409 },
+            ),
+          ),
+        );
+        await chooseInMenu('Ngừng dùng', await rowOf('VCB-HL'));
+
+        expect(await screen.findByText(text)).toBeInTheDocument();
+        expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+      },
+    );
 
     it('H24, H104 "Ngừng dùng" opens the send dialog in the place of its question', async () => {
       renderSources();

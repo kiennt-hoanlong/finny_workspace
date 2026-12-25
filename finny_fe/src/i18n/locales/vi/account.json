@@ -100,6 +100,8 @@
     "close": "Đóng",
     "confirm": "Xác nhận",
     "raiseAndSave": "Nâng và lưu",
+    "addAnyway": "Thêm",
+    "viewLedger": "Xem sổ",
     "no": "Không"
   },
   "dialog": {
@@ -109,6 +111,7 @@
     "deactivateBody": "Tài khoản sẽ không chọn được trên chứng từ mới",
     "deleteTitle": "Xóa tài khoản {{code}}?",
     "deleteBody": "Việc này không hoàn tác được",
+    "parentEntriesTitle": "Tài khoản {{parent}} đã có bút toán. Thêm tài khoản con {{child}} thì {{parent}} không nhận bút toán mới; bút toán đã có vẫn giữ ở {{parent}}. Vẫn thêm?",
     "raiseTitle_one": "Đổi {{code}} sang {{level}} sẽ nâng {{total}} tài khoản con ({{list}}) lên {{level}}. Tiếp tục?",
     "raiseTitle_other": "Đổi {{code}} sang {{level}} sẽ nâng {{total}} tài khoản con ({{list}}) lên {{level}}. Tiếp tục?",
     "raiseOthers_one": "{{count}} tài khoản của pháp nhân khác",
@@ -193,6 +196,8 @@
     "ACCOUNT_EXPORT_EMPTY": "Không có tài khoản nào để xuất. Hãy đổi bộ lọc",
     "ACCOUNT_USED_BY_CASH_SOURCE": "Tài khoản {{code}} đang được dùng ở nguồn tiền {{sources}}. Hãy đổi tài khoản hoặc ngừng dùng các mục đó trước",
     "ACCOUNT_USED_BY_CASH_SOURCE_COUNT": "Tài khoản {{code}} đang được dùng ở {{count}} nguồn tiền. Hãy đổi tài khoản hoặc ngừng dùng các mục đó trước",
+    "ACCOUNT_PARENT_USED_BY_CASH_SOURCE": "Tài khoản {{code}} đang được dùng ở nguồn tiền {{sources}} nên chưa mở tài khoản con được. Hãy xóa nguồn tiền chưa có bút toán, rút đề nghị đang chờ, hoặc ngừng dùng nguồn tiền đã có bút toán trước",
+    "ACCOUNT_PARENT_USED_BY_CASH_SOURCE_COUNT": "Tài khoản {{code}} đang được dùng ở {{count}} nguồn tiền nên chưa mở tài khoản con được. Hãy xóa, rút đề nghị hoặc ngừng dùng các nguồn tiền đó trước",
     "ACCOUNT_USED_BY_EXPENSE_ITEM": "Tài khoản {{code}} đang được dùng ở hạng mục chi phí {{sources}}. Hãy đổi tài khoản hoặc ngừng dùng các mục đó trước",
     "ACCOUNT_USED_BY_PENDING_CASH_SOURCE": "Tài khoản {{code}} đang gắn với nguồn tiền {{sources}} đang chờ Tổng giám đốc xác nhận. Hãy chờ Tổng giám đốc quyết định hoặc nhờ người đề nghị rút đề nghị",
     "ACCOUNT_USED_BY_PENDING_CASH_SOURCE_COUNT": "Tài khoản {{code}} đang gắn với {{count}} nguồn tiền đang chờ Tổng giám đốc xác nhận. Hãy chờ Tổng giám đốc quyết định hoặc nhờ người đề nghị rút đề nghị",
@@ -201,6 +206,18 @@
     "ACCOUNT_USED_BY_SAMPLE_ENTRY": "Tài khoản {{code}} đang được dùng ở nghiệp vụ mẫu {{sources}}. Hãy đổi tài khoản hoặc ngừng dùng các mục đó trước",
     "ACCOUNT_USED_BY_DEFAULT_ACCOUNT": "Tài khoản {{code}} đang được dùng ở tài khoản ngầm định {{sources}}. Hãy đổi tài khoản hoặc ngừng dùng các mục đó trước",
     "ACCOUNT_USED_BY_DEFAULT_ACCOUNT_COUNT": "Tài khoản {{code}} đang được dùng ở {{count}} tài khoản ngầm định. Hãy đổi tài khoản hoặc ngừng dùng các mục đó trước"
+  },
+  "balanceLeft": {
+    "debit": "dư Nợ",
+    "credit": "dư Có",
+    "TOTAL": "Tài khoản còn số dư {{amount}} tại {{company}} nên chưa ngừng dùng được. Hãy chuyển số dư sang tài khoản khác trước",
+    "TOTAL_UNSEEN": "Tài khoản còn số dư tại {{company}} nên chưa ngừng dùng được. Hãy chuyển số dư sang tài khoản khác trước",
+    "PARTY": "Tài khoản {{code}} còn số dư theo đối tượng công nợ tại {{company}} ({{party}} {{side}} {{amount}}) nên chưa ngừng dùng được. Hãy chuyển số dư sang tài khoản khác trước",
+    "PARTY_UNSEEN": "Tài khoản còn số dư tại {{company}} nên chưa ngừng dùng được. Hãy chuyển số dư sang tài khoản khác trước",
+    "CURRENCY": "Tài khoản {{code}} còn số dư nguyên tệ tại {{company}} ({{currency}} {{side}} {{amount}}) nên chưa ngừng dùng được. Hãy chuyển số dư sang tài khoản khác trước",
+    "CURRENCY_UNSEEN": "Tài khoản {{code}} còn số dư nguyên tệ tại {{company}} nên chưa ngừng dùng được. Hãy chuyển số dư sang tài khoản khác trước",
+    "OTHER_COMPANY_UNSEEN": "Tài khoản {{code}} còn số dư tại {{company}} nên chưa ngừng dùng được. Hãy chuyển số dư sang tài khoản khác trước",
+    "HIDDEN_COMPANY_UNSEEN": "Tài khoản {{code}} còn số dư ở một pháp nhân khác nên chưa ngừng dùng được. Hãy chuyển số dư sang tài khoản khác trước"
   },
   "regulationMissing": {
     "title": "Chưa có quy chế về tài khoản",

@@ -19,7 +19,7 @@ export const PolicySections = ({ fiscalYearId, ...props }: IPolicySectionsProps)
   const year = usePolicyYearQuery(fiscalYearId);
   const settings = useControlSettingsQuery();
 
-  if (isReadLost(year) && isReadLost(settings)) {
+  if (!year.data && isReadLost(year) && isReadLost(settings)) {
     // Offline, neither was sent: the placeholder says so and asks for both again.
     if (year.isPending && settings.isPending) return props.loading;
     return props.renderError({
@@ -32,7 +32,8 @@ export const PolicySections = ({ fiscalYearId, ...props }: IPolicySectionsProps)
   }
   return (
     <>
-      <PolicyYearSection fiscalYearId={fiscalYearId} {...props} />
+      {/* The key drops what was typed for another year. */}
+      <PolicyYearSection key={fiscalYearId} fiscalYearId={fiscalYearId} {...props} />
       <ControlSettingsSection {...props} />
     </>
   );

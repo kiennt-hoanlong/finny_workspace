@@ -73,7 +73,7 @@ describe('FIN-02 UC 4.11: sample entries (e2e)', () => {
   });
 
   const body = (overrides: object = {}) => ({
-    code: 'NV063',
+    code: 'NV263',
     name: 'Trả tiền thuê kho',
     voucherTypeId: null,
     expenseItemId: null,
@@ -191,7 +191,7 @@ describe('FIN-02 UC 4.11: sample entries (e2e)', () => {
   it('H04 adds an entry in use, with its lines, and logs it', async () => {
     const entry = await added();
 
-    expect(entry).toMatchObject({ code: 'NV063', isSeeded: false, status: Active });
+    expect(entry).toMatchObject({ code: 'NV263', isSeeded: false, status: Active });
     expect(entry.lines.map((row) => [row.lineNo, row.debitAccount.code])).toEqual([
       [1, '6427'],
       [2, '331'],
@@ -220,12 +220,12 @@ describe('FIN-02 UC 4.11: sample entries (e2e)', () => {
   });
 
   it('E02 suggests the code after the largest NVxxx', async () => {
-    await added({ code: 'NV099' });
+    await added({ code: 'NV299' });
     await added({ code: 'TEST-1' });
 
     const reply = await app.api.get('/sample-entries/next-code', { token: ktt.token });
 
-    expect(reply.data).toEqual({ code: 'NV100' });
+    expect(reply.data).toEqual({ code: 'NV300' });
   });
 
   it('H05, H21 an edit replaces the lines, keeping their numbers, and logs before and after', async () => {
@@ -254,16 +254,16 @@ describe('FIN-02 UC 4.11: sample entries (e2e)', () => {
   });
 
   it('H24, R48 a seeded or a used entry keeps its code; a new one is refused (issue #59)', async () => {
-    const seeded = await added({ code: 'NV060' });
+    const seeded = await added({ code: 'NV260' });
     await app.prisma.sampleEntry.update({ where: { id: seeded.id }, data: { isSeeded: true } });
-    const used = await added({ code: 'NV061' });
+    const used = await added({ code: 'NV261' });
     await useInEntry(used.id);
     const reread = async (id: string) =>
       entryOf(await app.api.get(`/sample-entries/${id}`, { token: ktt.token }));
 
     const refused = [
-      await edit(ktt, await reread(seeded.id), { code: 'NV060A' }),
-      await edit(ktt, await reread(used.id), { code: 'NV061A' }),
+      await edit(ktt, await reread(seeded.id), { code: 'NV260A' }),
+      await edit(ktt, await reread(used.id), { code: 'NV261A' }),
     ];
     const kept = await edit(ktt, await reread(used.id), { name: 'Tên mới' });
 
@@ -271,10 +271,10 @@ describe('FIN-02 UC 4.11: sample entries (e2e)', () => {
       [409, EApiErrorCode.SampleEntryCodeLocked],
       [409, EApiErrorCode.SampleEntryCodeLocked],
     ]);
-    expect(entryOf(kept)).toMatchObject({ code: 'NV061', name: 'Tên mới' });
+    expect(entryOf(kept)).toMatchObject({ code: 'NV261', name: 'Tên mới' });
     expect(
       (await app.prisma.sampleEntry.findMany({ orderBy: { code: 'asc' } })).map(({ code }) => code),
-    ).toEqual(['NV060', 'NV061']);
+    ).toEqual(['NV260', 'NV261']);
   });
 
   it('H22 an inactive entry is edited and stays inactive, keeping a stopped account', async () => {
@@ -289,22 +289,51 @@ describe('FIN-02 UC 4.11: sample entries (e2e)', () => {
   });
 
   it('R05, R06 refuses a code in use, ignoring case, on add and on edit', async () => {
-    const first = await added({ code: 'NV060' });
-    await added({ code: 'NV061' });
+    const first = await added({ code: 'NV260' });
+    await added({ code: 'NV261' });
 
-    const taken = await add(ktt, { code: 'nv060' });
+    const taken = await add(ktt, { code: 'nv260' });
     expect([codeOf(taken), mentionsOf(taken)]).toEqual([
       EApiErrorCode.SampleEntryCodeTaken,
-      ['nv060'],
+      ['nv260'],
     ]);
-    expect(codeOf(await edit(ktt, first, { code: 'NV061' }))).toBe(
+    expect(codeOf(await edit(ktt, first, { code: 'NV261' }))).toBe(
       EApiErrorCode.SampleEntryCodeTaken,
     );
     expect(await app.prisma.sampleEntry.count()).toBe(2);
   });
 
+  it('R13 to R16, E47 keeps NV001 to NV103 for the entries Finny loads', async () => {
+    const refused = await Promise.all([
+      add(ktt, { code: 'NV060' }),
+      add(ktt, { code: 'NV103' }),
+      add(ktt, { code: 'nv060' }),
+    ]);
+    expect(refused.map(({ status }) => status)).toEqual([409, 409, 409]);
+    expect(refused.map(codeOf)).toEqual(
+      Array.from({ length: 3 }, () => EApiErrorCode.SampleEntryCodeReserved),
+    );
+    expect(refused.map(mentionsOf)).toEqual([['NV060'], ['NV103'], ['nv060']]);
+    expect(await app.prisma.sampleEntry.count({ where: { code: 'NV060' } })).toBe(0);
+
+    const own = await added({ code: 'NV104' });
+    expect(codeOf(await edit(ktt, own, { code: 'NV070' }))).toBe(
+      EApiErrorCode.SampleEntryCodeReserved,
+    );
+
+    // Added before the range was kept: it keeps its code, and the next one still starts at NV104.
+    await app.prisma.sampleEntry.update({ where: { id: own.id }, data: { code: 'NV060' } });
+    const old = entryOf(await app.api.get(`/sample-entries/${own.id}`, { token: ktt.token }));
+    const renamed = await edit(ktt, old, { name: 'Tên mới' });
+    expect(renamed.status).toBe(200);
+    const lowered = await edit(ktt, entryOf(renamed), { code: 'nv060' });
+    expect([lowered.status, entryOf(lowered).code]).toEqual([200, 'nv060']);
+    const next = await app.api.get('/sample-entries/next-code', { token: ktt.token });
+    expect(next.data).toEqual({ code: 'NV104' });
+  });
+
   it('E07 two adds of one code at once keep one row', async () => {
-    const replies = await Promise.all([add(ktt, { code: 'NV070' }), add(ktt, { code: 'nv070' })]);
+    const replies = await Promise.all([add(ktt, { code: 'NV270' }), add(ktt, { code: 'nv270' })]);
 
     expect(replies.map((reply) => reply.status).sort()).toEqual([201, 409]);
     expect(replies.filter(({ status }) => status === 409).map(codeOf)).toEqual([
@@ -312,19 +341,19 @@ describe('FIN-02 UC 4.11: sample entries (e2e)', () => {
     ]);
     expect(
       await app.prisma.sampleEntry.count({
-        where: { code: { equals: 'NV070', mode: 'insensitive' } },
+        where: { code: { equals: 'NV270', mode: 'insensitive' } },
       }),
     ).toBe(1);
   });
 
   it('R47, R01, R07 answer the first refusal of the diagram and save nothing', async () => {
-    await added({ code: 'NV001' });
+    await added({ code: 'NV201' });
 
-    const reply = await add(ktt, { code: 'NV001', name: '', lines: [] });
+    const reply = await add(ktt, { code: 'NV201', name: '', lines: [] });
 
     expect(reply.status).toBe(400);
     expect(codeOf(reply)).toBe(EApiErrorCode.SampleEntryNameRequired);
-    expect(codeOf(await add(ktt, { code: 'NV002', lines: [] }))).toBe(
+    expect(codeOf(await add(ktt, { code: 'NV202', lines: [] }))).toBe(
       EApiErrorCode.SampleEntryNoLines,
     );
     expect(await app.prisma.sampleEntry.count()).toBe(1);
@@ -349,7 +378,7 @@ describe('FIN-02 UC 4.11: sample entries (e2e)', () => {
     const entry = await added({ voucherTypeId: pkt.id });
     await app.prisma.voucherType.update({ where: { id: pkt.id }, data: { status: Inactive } });
     try {
-      const refused = await add(ktt, { code: 'NV064', voucherTypeId: pkt.id });
+      const refused = await add(ktt, { code: 'NV264', voucherTypeId: pkt.id });
       expect([codeOf(refused), mentionsOf(refused)]).toEqual([
         EApiErrorCode.SampleEntryCatalogNotActive,
         ['voucherType', pkt.code],
@@ -370,7 +399,7 @@ describe('FIN-02 UC 4.11: sample entries (e2e)', () => {
   });
 
   it('E08 refuses a save over a newer one, naming who saved it', async () => {
-    const entry = await added({ code: 'NV060' });
+    const entry = await added({ code: 'NV260' });
     const editor = await sessionWith([
       [Fin02, View],
       [Fin02, Update],
@@ -380,32 +409,32 @@ describe('FIN-02 UC 4.11: sample entries (e2e)', () => {
     const late = await edit(ktt, entry, { name: 'Bản B' });
 
     expect(codeOf(late)).toBe(EApiErrorCode.SampleEntryChanged);
-    expect(mentionsOf(late).slice(0, 2)).toEqual(['NV060', group.people.salesHead.name]);
+    expect(mentionsOf(late).slice(0, 2)).toEqual(['NV260', group.people.salesHead.name]);
     expect((await app.prisma.sampleEntry.findUniqueOrThrow({ where: { id: entry.id } })).name).toBe(
       'Bản A',
     );
   });
 
   it('E32 refuses a save over a newer one of the same person, in another tab (MSG-CHUNG-03)', async () => {
-    const entry = await added({ code: 'NV060' });
+    const entry = await added({ code: 'NV260' });
     const newer = entryOf(await edit(ktt, entry, { name: 'Bản A' }));
 
     const late = await edit(ktt, entry, { name: 'Bản B' });
 
     expect([late.status, codeOf(late)]).toEqual([409, EApiErrorCode.SampleEntryChangedByYou]);
-    expect(mentionsOf(late)).toEqual(['NV060', expect.any(String)]);
+    expect(mentionsOf(late)).toEqual(['NV260', expect.any(String)]);
     const stored = entryOf(await app.api.get(`/sample-entries/${entry.id}`, { token: ktt.token }));
     expect(stored).toEqual(newer);
   });
 
   it('R27 an edit of a deleted entry names who deleted it', async () => {
-    const entry = await added({ code: 'NV060' });
+    const entry = await added({ code: 'NV260' });
     await remove(ktt, entry.id);
 
     const late = await edit(ktt, entry, { name: 'Bản B' });
 
     expect(codeOf(late)).toBe(EApiErrorCode.SampleEntryRemoved);
-    expect(mentionsOf(late).slice(0, 2)).toEqual(['NV060', group.people.chiefAccountant.name]);
+    expect(mentionsOf(late).slice(0, 2)).toEqual(['NV260', group.people.chiefAccountant.name]);
   });
 
   it('H06, H07, E10, R28 stop and reuse once; a repeated command changes nothing', async () => {
@@ -444,9 +473,9 @@ describe('FIN-02 UC 4.11: sample entries (e2e)', () => {
   });
 
   it('R20, R21 refuse to delete an entry a journal entry or a cash flow mapping uses', async () => {
-    const used = await added({ code: 'NV061' });
+    const used = await added({ code: 'NV261' });
     await useInEntry(used.id);
-    const mapped = await added({ code: 'NV062' });
+    const mapped = await added({ code: 'NV262' });
     await app.prisma.cashFlowMapping.create({
       data: {
         direction: 'INFLOW',
@@ -514,13 +543,13 @@ describe('FIN-02 UC 4.11: sample entries (e2e)', () => {
   });
 
   it('H19, E23, R44 UC 4.2 1c: an account an active entry uses is neither stopped nor deleted', async () => {
-    const entry = await added({ code: 'NV060' });
+    const entry = await added({ code: 'NV260' });
     const stop = () => app.api.post(`/accounts/${accounts.a331}/deactivate`, { ...ktt, ip: IP });
 
     const refused = await stop();
     expect([codeOf(refused), mentionsOf(refused)]).toEqual([
       EApiErrorCode.AccountUsedBySampleEntry,
-      ['331', 'NV060'],
+      ['331', 'NV260'],
     ]);
     await act(ktt, entry.id, 'deactivate');
     expect((await app.api.delete(`/accounts/${accounts.a331}`, { ...ktt, ip: IP })).status).toBe(
@@ -545,15 +574,15 @@ describe('FIN-02 UC 4.11: sample entries (e2e)', () => {
   });
 
   it('H01, H10, H11 list active entries by code, filter and search without marks', async () => {
-    await added({ code: 'NV060', name: 'Trích BHXH phần công ty', keywords: 'tính lương' });
-    const stopped = await added({ code: 'NV061', keywords: null });
+    await added({ code: 'NV260', name: 'Trích BHXH phần công ty', keywords: 'tính lương' });
+    const stopped = await added({ code: 'NV261', keywords: null });
     await act(ktt, stopped.id, 'deactivate');
 
-    expect(codesOf(await list())).toEqual(['NV060']);
-    expect(codesOf(await list('?status=ALL'))).toEqual(['NV060', 'NV061']);
+    expect(codesOf(await list())).toEqual(['NV260']);
+    expect(codesOf(await list('?status=ALL'))).toEqual(['NV260', 'NV261']);
     expect(codesOf(await list('?status=ALL&origin=SEEDED'))).toEqual([]);
-    expect(codesOf(await list('?search=tinh%20luong'))).toEqual(['NV060']);
-    expect(codesOf(await list('?status=ALL&search=331'))).toEqual(['NV060', 'NV061']);
+    expect(codesOf(await list('?search=tinh%20luong'))).toEqual(['NV260']);
+    expect(codesOf(await list('?status=ALL&search=331'))).toEqual(['NV260', 'NV261']);
   });
 
   it('R22 whoever holds Xem and Sửa edits but neither adds, stops nor deletes', async () => {
@@ -563,7 +592,7 @@ describe('FIN-02 UC 4.11: sample entries (e2e)', () => {
       [Fin02, Update],
     ]);
 
-    expect((await add(editor, { code: 'NV070' })).status).toBe(403);
+    expect((await add(editor, { code: 'NV270' })).status).toBe(403);
     expect((await act(editor, entry.id, 'deactivate')).status).toBe(403);
     expect((await remove(editor, entry.id)).status).toBe(403);
     expect((await edit(editor, entry, { name: 'Tên mới' })).status).toBe(200);
@@ -574,7 +603,7 @@ describe('FIN-02 UC 4.11: sample entries (e2e)', () => {
       [Fin02, View],
       [Fin02, Create],
     ]);
-    const entry = entryOf(await add(creator, { code: 'NV070' }));
+    const entry = entryOf(await add(creator, { code: 'NV270' }));
 
     expect((await edit(creator, entry, { name: 'Tên mới' })).status).toBe(403);
   });

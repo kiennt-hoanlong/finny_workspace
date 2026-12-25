@@ -1,83 +1,50 @@
-import { useState } from 'react';
-
 import { EAuditModule, EPermissionAction } from '@finny/shared';
 import { useTranslation } from 'react-i18next';
 
 import { useWritePermission } from '@/features/access';
-import { isApiError } from '@/lib';
-import {
-  Badge,
-  Button,
-  Callout,
-  Card,
-  cn,
-  DataGrid,
-  GridBody,
-  GridCell,
-  GridHead,
-  GridHeaderCell,
-  GridRow,
-  useToast,
-} from '@mindra-ui';
+import { LeaveFormQuestion } from '@/features/approval';
+import { getFieldErrors, isApiError } from '@/lib';
+import { Button, Callout, Card, cn, useToast } from '@mindra-ui';
 
-import { formatPolicyValue } from '../format';
-import { useApplyPolicyYearMutation, usePolicyYearQuery } from '../hooks';
-import { findPolicyErrorText } from '../policy-error-text';
+import { usePolicyYearQuery } from '../hooks';
+import { findApplyErrorText } from '../policy-error-text';
+import { usePolicyYearEditor } from '../use-policy-year-editor';
 import styles from './accounting-policy.module.css';
 import { PolicyChoiceDialog } from './policy-choice-dialog';
+import { PolicyChoiceTable } from './policy-choice-table';
 
-import type { IAccountingPolicyChoice } from '@finny/shared';
+import type { IAccountingPolicyYear } from '@finny/shared';
 
 import type { IAccountingPolicyScreenProps } from './accounting-policy-screen';
+
+interface IPolicyYearCardProps {
+  company: string;
+  data: IAccountingPolicyYear;
+}
 
 interface IPolicyYearSectionProps extends IAccountingPolicyScreenProps {
   company: string;
   fiscalYearId: string;
 }
 
-/**
- * Lựa chọn bước 2 to 5: the 11 choices of a year. Until "Áp dụng cho năm" the suggestion shows
- * with the note of issue #28 and no "Sửa"; dòng 1 and 10 never change. Without "Đổi chính sách"
- * the table is read only (4a), and the note does not name the button they do not have (bước 3).
- */
-export const PolicyYearSection = ({
-  company,
-  fiscalYearId,
-  loading,
-  renderError,
-}: IPolicyYearSectionProps) => {
+const PolicyYearCard = ({ company, data }: IPolicyYearCardProps) => {
   const { t } = useTranslation('accountingPolicy');
   const { t: tCommon } = useTranslation('common');
   const { showToast } = useToast();
-  const query = usePolicyYearQuery(fiscalYearId);
-  const [editing, setEditing] = useState<IAccountingPolicyChoice | null>(null);
   const canChange = useWritePermission(EAuditModule.Fin02, EPermissionAction.ChangePolicy);
-  const apply = useApplyPolicyYearMutation(() => {
-    showToast(t('policy.toast.applied', { year: query.data?.year ?? '', company }));
+  const { year, isApplied } = data;
+  const editor = usePolicyYearEditor(data, {
+    onApplied: () => showToast(t('policy.toast.applied', { year, company })),
+    onSaved: (key) => showToast(t('policy.toast.saved', { name: t(`policy.name.${key}`) })),
   });
-
-  if (query.isPending) return loading;
-  if (query.isError) {
-    const requestId = isApiError(query.error) ? query.error.requestId : undefined;
-    return renderError({
-      onRetry: () => {
-        void query.refetch();
-      },
-      requestId,
-    });
-  }
-  const { year, isApplied, choices } = query.data;
-  const notAppliedKey = canChange ? 'policy.notApplied' : 'policy.notAppliedReadOnly';
+  const { choices, editing, apply } = editor;
   const lockedCount = choices.filter((choice) => choice.isFixed || choice.isLocked).length;
-  const renderAction = (choice: IAccountingPolicyChoice) => {
-    if (choice.isFixed) return <span className="mindra-text-sm-regular">{t('policy.fixed')}</span>;
-    if (!canChange || !isApplied || choice.isLocked) return null;
-    return (
-      <Button onClick={() => setEditing(choice)} size="sm" variant="ghost">
-        {t('action.edit')}
-      </Button>
-    );
-  };
+  // A refusal of the values is said at their rows.
+  const applyRefusal =
+    apply.error && getFieldErrors(apply.error).length === 0
+      ? findApplyErrorText(apply.error, t, tCommon)
+      : null;
+  const notAppliedKey = canChange ? 'policy.notApplied' : 'policy.notAppliedReadOnly';
 
   return (
     <Card>
@@ -89,58 +56,65 @@ export const PolicyYearSection = ({
           {t('policy.count', { count: choices.length, locked: lockedCount })}
         </span>
         {canChange && !isApplied ? (
-          <Button disabled={apply.isPending} onClick={() => apply.mutate(fiscalYearId)}>
+          <Button disabled={apply.isPending} onClick={apply.send}>
             {t('policy.apply')}
           </Button>
         ) : null}
       </div>
       {isApplied ? null : <Callout title={t(notAppliedKey, { year })} tone="info" />}
       {canChange ? null : <Callout title={t('policy.noRight', { company })} tone="info" />}
-      {apply.error ? (
-        <Callout title={findPolicyErrorText(apply.error, t, tCommon)} tone="destructive" />
+      {applyRefusal ? <Callout title={applyRefusal} tone="destructive" /> : null}
+      {editor.isLockTold ? (
+        <Callout
+          title={t('error.POLICY_YEAR_LOCKED', { year, nextYear: year + 1 })}
+          tone="destructive"
+        />
       ) : null}
-      <DataGrid>
-        <GridHead>
-          <GridRow>
-            <GridHeaderCell>{t('policy.column.name')}</GridHeaderCell>
-            <GridHeaderCell>{t('policy.column.value')}</GridHeaderCell>
-            <GridHeaderCell>{t('policy.column.legalBasis')}</GridHeaderCell>
-            <GridHeaderCell>{t('policy.column.regulation')}</GridHeaderCell>
-            <GridHeaderCell>{t('policy.column.status')}</GridHeaderCell>
-            <GridHeaderCell />
-          </GridRow>
-        </GridHead>
-        <GridBody>
-          {choices.map((choice) => (
-            <GridRow key={choice.key}>
-              <GridCell>{t(`policy.name.${choice.key}`)}</GridCell>
-              <GridCell>{formatPolicyValue(choice.key, choice.value, t)}</GridCell>
-              <GridCell>{choice.legalBasis}</GridCell>
-              <GridCell>{choice.regulation?.documentNo ?? ''}</GridCell>
-              <GridCell>
-                <Badge variant="secondary">
-                  {choice.isFixed || choice.isLocked
-                    ? t('policy.status.locked')
-                    : t('policy.status.open')}
-                </Badge>
-              </GridCell>
-              <GridCell>{renderAction(choice)}</GridCell>
-            </GridRow>
-          ))}
-        </GridBody>
-      </DataGrid>
+      <PolicyChoiceTable
+        applyError={apply.error}
+        canChange={canChange}
+        choices={choices}
+        isApplying={apply.isPending}
+        onEdit={editor.edit}
+      />
       {editing ? (
         <PolicyChoiceDialog
           choice={editing}
-          fiscalYearId={fiscalYearId}
-          onCancel={() => setEditing(null)}
+          error={editor.update.error}
+          isSaving={editor.update.isPending}
+          onCancel={editor.cancel}
+          onSave={(input) => editor.save(editing.key, input)}
           year={year}
-          onSaved={() => {
-            showToast(t('policy.toast.saved', { name: t(`policy.name.${editing.key}`) }));
-            setEditing(null);
-          }}
         />
       ) : null}
+      <LeaveFormQuestion {...editor.leaveQuestion} />
     </Card>
   );
+};
+
+/**
+ * Lựa chọn bước 2 to 5: the 11 choices of a year. Until "Áp dụng cho năm" what is suggested shows,
+ * and may be changed on the screen first. Without "Đổi chính sách" the table is read only (4a),
+ * and the note does not name the button they do not have.
+ */
+export const PolicyYearSection = ({
+  company,
+  fiscalYearId,
+  loading,
+  renderError,
+}: IPolicyYearSectionProps) => {
+  const query = usePolicyYearQuery(fiscalYearId);
+
+  if (query.isPending) return loading;
+  // Read before, the choices stay when reading them again fails, with what was changed on them.
+  if (query.isLoadingError) {
+    const requestId = isApiError(query.error) ? query.error.requestId : undefined;
+    return renderError({
+      onRetry: () => {
+        void query.refetch();
+      },
+      requestId,
+    });
+  }
+  return <PolicyYearCard company={company} data={query.data} />;
 };

@@ -386,6 +386,50 @@ describe('Chính sách kế toán (FIN-02 UC 4.7)', () => {
     },
   );
 
+  it('R25, R54: the signed file is a PDF or a photo that opens; else it is said under the field', async () => {
+    serve();
+    const saved: unknown[] = [];
+    server.use(
+      http.post('*/api/backend/accounting-regulations/attachments/upload', () =>
+        HttpResponse.json(
+          { code: EApiErrorCode.UploadFileInvalid, message: 'x', mentions: ['quy-che.pdf'] },
+          { status: 400 },
+        ),
+      ),
+      http.patch('*/api/backend/accounting-regulations/:id', async ({ request }) => {
+        saved.push(await request.json());
+        return HttpResponse.json(makeRegulation());
+      }),
+    );
+    renderFin02App({ routes, route: REGULATIONS, actions: ALL });
+    const row = await screen.findByRole('row', { name: /01\/2027\/QC-HL/ });
+    await userEvent.click(within(row).getByRole('button', { name: 'Sửa' }));
+    const dialog = await screen.findByRole('dialog');
+
+    await userEvent.upload(
+      within(dialog).getByLabelText('Tệp văn bản đã ký'),
+      new File(['x'], 'bang-ke.docx'),
+    );
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Lưu' }));
+    expect(
+      await within(dialog).findByText(
+        'Tệp bang-ke.docx không đúng loại. Hãy chọn tệp PDF, JPG, JPEG hoặc PNG',
+      ),
+    ).toBeInTheDocument();
+
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Bỏ tệp' }));
+    await userEvent.upload(
+      within(dialog).getByLabelText('Tệp văn bản đã ký'),
+      new File(['pdf'], 'quy-che.pdf'),
+    );
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Lưu' }));
+
+    const sentence = 'Tệp không hợp lệ hoặc có mã độc. Hãy chọn tệp khác';
+    expect(await within(dialog).findByText(sentence)).toBeInTheDocument();
+    expect(within(dialog).getAllByText(sentence)).toHaveLength(1);
+    expect(saved).toEqual([]);
+  });
+
   it('H06, H61 (QT-93 b, d): after a delete the row above is selected', async () => {
     const rows = ['01', '02', '03'].map((no) =>
       makeRegulation({ id: `qc-${no}`, documentNo: `${no}/2027/QC-HL` }),

@@ -2,13 +2,13 @@ import {
   EAccountingPolicyKey,
   EApiErrorCode,
   EPolicyValueKind,
+  findPolicyChoiceErrors,
   findPolicyDefinition,
   IApiFieldError,
   isPolicyValueAtLaw,
   POLICY_DEFINITIONS,
-  POLICY_MONTHS_MAX,
-  POLICY_TEXT_MAX_LENGTH,
 } from '@finny/shared';
+import { fieldError } from '../../common/exceptions/fields-rejected';
 
 /** A choice as a row of `accounting_policy_choices` keeps it. */
 export interface IStoredChoice {
@@ -19,62 +19,12 @@ export interface IStoredChoice {
   reason: string | null;
 }
 
-const WHOLE_NUMBER = /^\d+$/;
-
-const fieldError = (field: keyof IStoredChoice, code: EApiErrorCode): IApiFieldError => ({
-  field,
-  code,
-  mentions: [],
-});
-
-const isBlank = (value: string | null): boolean => (value ?? '').trim().length === 0;
-
-/**
- * Bảng 4.7b: at most 500 characters. Issue #26: dòng 4 above 0, dòng 5 from 1 to 36, text not
- * empty.
- */
-const findValueError = (key: EAccountingPolicyKey, raw: string): EApiErrorCode | null => {
-  const value = raw.trim();
-  if (value.length > POLICY_TEXT_MAX_LENGTH) {
-    return EApiErrorCode.PolicyValueTooLong;
-  }
-  const { valueKind } = findPolicyDefinition(key);
-  if (valueKind === EPolicyValueKind.Text) {
-    return value.length === 0 ? EApiErrorCode.FieldRequired : null;
-  }
-  const number = WHOLE_NUMBER.test(value) ? Number(value) : Number.NaN;
-  if (valueKind === EPolicyValueKind.Amount) {
-    return number > 0 ? null : EApiErrorCode.PolicyAmountNotPositive;
-  }
-  return number >= 1 && number <= POLICY_MONTHS_MAX ? null : EApiErrorCode.PolicyMonthsOutOfRange;
-};
-
-/**
- * Lựa chọn 5a, 5c, 5e and issue #26, every field at once. A value by law needs neither a
- * regulation nor a reason (QT-35 c, e).
- */
+/** Lựa chọn 5a, 5c, 5e and issue #26 of one choice, every field at once. */
 export const findChoiceErrors = (
   key: EAccountingPolicyKey,
   input: Omit<IStoredChoice, 'key'>,
-): IApiFieldError[] => {
-  const valueError = findValueError(key, input.value);
-  if (valueError) {
-    return [fieldError('value', valueError)];
-  }
-  const errors: IApiFieldError[] = [];
-  if (isBlank(input.legalBasis)) {
-    errors.push(fieldError('legalBasis', EApiErrorCode.PolicyLegalBasisRequired));
-  }
-  if (!isPolicyValueAtLaw(key, input.value)) {
-    if (!input.regulationId) {
-      errors.push(fieldError('regulationId', EApiErrorCode.PolicyRegulationRequired));
-    }
-    if (isBlank(input.reason)) {
-      errors.push(fieldError('reason', EApiErrorCode.PolicyReasonRequired));
-    }
-  }
-  return errors;
-};
+): IApiFieldError[] =>
+  findPolicyChoiceErrors(key, input).map(({ field, code }) => fieldError(field, code));
 
 /** A number is kept as its digits, text without the spaces around it. */
 export const composeStoredValue = (key: EAccountingPolicyKey, value: string): string =>

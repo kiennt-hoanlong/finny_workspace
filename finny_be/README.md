@@ -102,6 +102,7 @@ Mặc định mọi route cần JWT; dùng `@Public()` để mở.
 
 ### Cài đặt ban đầu và email thông báo
 - `node dist/setup.js --data <tệp>` tạo dữ liệu ban đầu của FIN-01 (công ty, phòng ban, tài khoản, vai trò, ma trận quyền) và gửi mật khẩu tạm. Chạy tay một lần trên server; cách chạy ở [docs/operations.md](../docs/operations.md) mục 8.
+- `node dist/seed-update.js` sửa những giá trị nạp sẵn đã đổi theo đặc tả. Mặc định chỉ xem, thêm `--apply --run-by "<họ tên>"` mới ghi; không tự chạy khi deploy. Cách chạy ở [docs/operations.md](../docs/operations.md) mục 13.
 - Email bảo mật và thông báo kiểm soát được gửi ngay sau khi thay đổi đã lưu (`NotificationsService`); bảng `notification_outbox` ghi trạng thái từng tin. Tin lỗi được hẹn giờ trong tiến trình để gửi lại 3 lần, cách nhau `NOTIFICATION_RETRY_SECONDS`.
 - Mật khẩu tạm chỉ có trong email: không nằm trong database, log, nhật ký hay response; dòng tin trong `notification_outbox` chỉ ghi "Đã gửi mật khẩu tạm". Email này gửi đúng một lần, không tự gửi lại (FIN-04 QT-41): tạo tài khoản, cấp lại, mở khóa và đổi email đều trả `isMailed`, `false` nghĩa là thư lỗi, thay đổi vẫn được lưu và dòng tin là `FAILED` kèm lý do. Khi đó quản trị viên bấm "Cấp mật khẩu tạm" (sinh mật khẩu mới và một dòng tin mới); với script cài đặt thì chạy lại lệnh `--resend`.
 

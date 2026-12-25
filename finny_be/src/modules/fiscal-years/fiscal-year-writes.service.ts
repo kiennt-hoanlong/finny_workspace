@@ -37,10 +37,11 @@ import { FiscalYearNoticesService } from './fiscal-year-notices.service';
 import { FiscalYearReadsService, workingCompanyOf } from './fiscal-year-reads.service';
 import {
   composePeriods,
-  findEditViolation,
+  findEditViolations,
   findFirstPeriodRefusal,
-  findOpeningViolation,
+  findOpeningViolations,
   findStatementsRefusal,
+  ISpanViolation,
   isStatementsChangeAwaitingCeo,
   IStatements,
   IYearSpan,
@@ -121,6 +122,12 @@ const refuse = (violation: IYearViolation | null): void => {
   }
 };
 
+const refuseSpan = ([first, ...others]: ISpanViolation[]): void => {
+  if (first) {
+    throw fiscalYearRefusal.fields([first, ...others]);
+  }
+};
+
 const valuesOf = (row: TWriteRow): IYearValues => ({
   year: row.year,
   startDate: toDay(row.startDate),
@@ -176,7 +183,7 @@ export class FiscalYearWritesService {
     const span: IYearSpan = { year: dto.year, startDate: dto.startDate, endDate: dto.endDate };
     const saved = await this.saving(caller, dto.year, async (tx) => {
       const siblings = await this.findSiblings(tx, caller.companyId);
-      refuse(findOpeningViolation(span, siblings, caller.companyName));
+      refuseSpan(findOpeningViolations(span, siblings, caller.companyName));
       const isFirstYear = siblings.length === 0;
       const firstPeriodStart = isFirstYear ? this.chooseFirstPeriod(dto, span, caller, null) : null;
       const values: IYearValues = {
@@ -224,6 +231,11 @@ export class FiscalYearWritesService {
     const noticeIds = await this.saving(caller, dto.year, async (tx) => {
       const row = await this.findOwn(tx, id, caller.companyId, dto.expectedUpdatedAt);
       const before = valuesOf(row);
+      const isAwaitingCeo = isStatementsChangeAwaitingCeo({ asked: dto, saved: before });
+      // A second change of the date or the file is refused where it is sent (FIN-21 4.9 1a).
+      if (!isAwaitingCeo) {
+        await this.assertNothingPending(tx, row, EApprovalBlockedAction.Update);
+      }
       const span: IYearSpan = {
         year: dto.year ?? before.year,
         startDate: dto.startDate ?? before.startDate,
@@ -253,7 +265,7 @@ export class FiscalYearWritesService {
         throw fiscalYearRefusal.fieldLocked();
       }
       if (isSpanChanged) {
-        refuse(findEditViolation(span, neighbours, caller.companyName));
+        refuseSpan(findEditViolations(span, neighbours, caller.companyName));
       }
       if (firstPeriodStart !== null) {
         this.chooseFirstPeriod({ firstPeriodStart }, span, caller, {
@@ -262,7 +274,6 @@ export class FiscalYearWritesService {
         });
       }
       const statements = this.resolveStatements(dto, before, span, caller);
-      const isAwaitingCeo = isStatementsChangeAwaitingCeo({ asked: dto, saved: before });
       const after: IYearValues = {
         ...span,
         taxNoticeNo: keep(dto.taxNoticeNo, before.taxNoticeNo),
@@ -278,7 +289,7 @@ export class FiscalYearWritesService {
       }
       const requested = isAwaitingCeo
         ? await this.submitStatementsChange(tx, row, before, dto, caller, context)
-        : await this.assertStatementsFree(tx, row, before, after);
+        : [];
       const year = { id, companyId: caller.companyId };
       const isPeriodsChanged = isSpanChanged || firstPeriodStart !== savedFirst;
       // Nothing to save: the row is left alone, so nobody is told the year changed meanwhile.
@@ -310,7 +321,7 @@ export class FiscalYearWritesService {
     return this.reads.findOne(user, id);
   }
 
-  /** Luồng sửa 4: 4a, 4b, then the year goes with its periods (QT-16). */
+  /** Luồng sửa 4: QT-93 f, 4a, 4b, then the year goes with its periods (QT-16). */
   async remove(
     id: string,
     expectedUpdatedAt: string,
@@ -320,6 +331,7 @@ export class FiscalYearWritesService {
     const companyId = workingCompanyOf(user);
     await this.prisma.serializable(async (tx) => {
       const row = await this.findOwn(tx, id, companyId, expectedUpdatedAt);
+      await this.assertNothingPending(tx, row, EApprovalBlockedAction.Delete);
       if (row._count.policyChoices > 0 || hasLockHistory(row)) {
         throw fiscalYearRefusal.hasData(row.year);
       }
@@ -594,7 +606,13 @@ export class FiscalYearWritesService {
     context: IAuditContext,
   ): Promise<string[]> {
     if (dto.approvalReason === undefined) {
-      throw fiscalYearRefusal.needsApproval(row.year);
+      // Nobody is asked to type the reason of a change that cannot be sent.
+      const waiting = await this.approvals.findPending(tx, EApprovalTargetType.FiscalYear, [
+        row.id,
+      ]);
+      throw waiting.length > 0
+        ? approvalRefusal.alreadyPending(EApprovalTargetType.FiscalYear, String(row.year))
+        : fiscalYearRefusal.needsApproval(row.year);
     }
     const asked: IStatements = {
       fsIssuedOn: dto.fsIssuedOn ?? saved.fsIssuedOn,
@@ -642,25 +660,16 @@ export class FiscalYearWritesService {
     );
   }
 
-  /** QT-93 f: while a change of the date or the file waits, neither changes another way (3f). */
-  private async assertStatementsFree(
+  /** QT-93 f: while a change of the issue date or the file waits, the whole year is locked. */
+  private async assertNothingPending(
     tx: Prisma.TransactionClient,
     { id, year }: Pick<TWriteRow, 'id' | 'year'>,
-    before: IStatements,
-    after: IStatements,
-  ): Promise<string[]> {
-    if (before.fsIssuedOn === after.fsIssuedOn && before.fsFileId === after.fsFileId) {
-      return [];
-    }
+    action: EApprovalBlockedAction,
+  ): Promise<void> {
     const pending = await this.approvals.findPending(tx, EApprovalTargetType.FiscalYear, [id]);
     if (pending.length > 0) {
-      throw approvalRefusal.targetLocked(
-        EApprovalTargetType.FiscalYear,
-        String(year),
-        EApprovalBlockedAction.Update,
-      );
+      throw approvalRefusal.targetLocked(EApprovalTargetType.FiscalYear, String(year), action);
     }
-    return [];
   }
 
   /** A file the year did not hold before: the caller uploaded it and nothing holds it. */

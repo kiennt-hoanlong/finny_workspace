@@ -2,6 +2,7 @@ import { Prisma } from '@prisma/client';
 import {
   isForeignKeyViolation,
   isLockTimeout,
+  isPoolTimeout,
   isSerializationFailure,
   isTransactionTimeout,
   isUniqueViolation,
@@ -87,5 +88,10 @@ describe('prisma errors', () => {
   it('tells a transaction that ran past its time', () => {
     expect(isTransactionTimeout(prismaError('P2028'))).toBe(true);
     expect(isTransactionTimeout(prismaError('P2034'))).toBe(false);
+  });
+
+  it('tells a pool with no connection left', () => {
+    expect(isPoolTimeout(prismaError('P2024'))).toBe(true);
+    expect(isPoolTimeout(prismaError('P2028'))).toBe(false);
   });
 });

@@ -12,6 +12,8 @@ import {
 } from '@finny/shared';
 import { z } from 'zod';
 
+import { isDocumentFile } from '@/features/stored-file';
+
 import type {
   IAccountingPeriodListItem,
   IFiscalYearDefaults,
@@ -122,7 +124,7 @@ export const periodLockConditionSchema = z.object({
     .optional(),
 }) satisfies z.ZodType<IPeriodLockCondition>;
 
-/** What "Khóa kỳ" opens with (UC 4.4 bước 3, 4, 3i, 4a, 4b). */
+/** What "Khóa kỳ" opens with (UC 4.4 bước 3, 4, 3i, 4a, 4b, 4c). */
 export const periodLockPreviewSchema = z.object({
   periodId: z.string(),
   period: z.string(),
@@ -132,6 +134,9 @@ export const periodLockPreviewSchema = z.object({
   unclassifiedCash: z.object({ count: z.number(), total: z.number() }).nullable(),
   canOpenUnclassifiedCash: z.boolean(),
   expiringReopen: z.object({ requestId: z.string(), period: z.string() }).nullable(),
+  unsettledAccounts: z.array(
+    z.object({ accountId: z.string(), code: z.string(), balance: z.number() }),
+  ),
 }) satisfies z.ZodType<IPeriodLockPreview>;
 
 export const periodReopenResultSchema = z.object({
@@ -211,6 +216,10 @@ const formFileSchema = (tooLargeKey: string) =>
       file: z.instanceof(File).nullable(),
     })
     .nullable()
+    .refine(
+      (value) => !value?.file || isDocumentFile(value.file),
+      'error.UPLOAD_FILE_TYPE_NOT_ALLOWED',
+    )
     .refine((value) => !value?.file || value.file.size <= UPLOAD_FILE_MAX_BYTES, tooLargeKey);
 
 /**

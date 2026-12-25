@@ -2,14 +2,27 @@ import {
   EAccountingPolicyKey,
   IAccountingPolicyChoice,
   IAccountingPolicyYear,
+  IApplyPolicyChoiceInput,
+  IApplyPolicyYearInput,
   IUpdatePolicyChoiceInput,
+  POLICY_DEFINITIONS,
   POLICY_LEGAL_BASIS_MAX_LENGTH,
   POLICY_REASON_MAX_LENGTH,
   POLICY_TEXT_MAX_LENGTH,
 } from '@finny/shared';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { Transform } from 'class-transformer';
-import { IsOptional, IsString, IsUUID, MaxLength } from 'class-validator';
+import { Transform, Type } from 'class-transformer';
+import {
+  ArrayMaxSize,
+  ArrayUnique,
+  IsArray,
+  IsEnum,
+  IsOptional,
+  IsString,
+  IsUUID,
+  MaxLength,
+  ValidateNested,
+} from 'class-validator';
 import { trimText, trimTextOrNull } from '../../../common/dto/transforms';
 
 /**
@@ -42,6 +55,24 @@ export class UpdatePolicyChoiceDto implements IUpdatePolicyChoiceInput {
   reason!: string | null;
 }
 
+class ApplyPolicyChoiceDto extends UpdatePolicyChoiceDto implements IApplyPolicyChoiceInput {
+  @ApiProperty({ enum: EAccountingPolicyKey })
+  @IsEnum(EAccountingPolicyKey)
+  key!: EAccountingPolicyKey;
+}
+
+/** Lựa chọn bước 3. No body, or no choices, applies what is suggested. */
+export class ApplyPolicyYearDto implements IApplyPolicyYearInput {
+  @ApiPropertyOptional({ type: ApplyPolicyChoiceDto, isArray: true })
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(POLICY_DEFINITIONS.length)
+  @ArrayUnique((choice: ApplyPolicyChoiceDto) => choice.key)
+  @ValidateNested({ each: true })
+  @Type(() => ApplyPolicyChoiceDto)
+  choices?: ApplyPolicyChoiceDto[];
+}
+
 class PolicyRegulationRefDto {
   @ApiProperty({ format: 'uuid' })
   id!: string;
@@ -72,7 +103,7 @@ class PolicyChoiceResponseDto implements IAccountingPolicyChoice {
   @ApiProperty({ description: 'Dòng 1 and 10 never change' })
   isFixed!: boolean;
 
-  @ApiProperty({ description: 'QT-36 a: the year has a posted entry' })
+  @ApiProperty({ description: 'QT-36 a: the year is applied and has a posted entry' })
   isLocked!: boolean;
 
   @ApiProperty()

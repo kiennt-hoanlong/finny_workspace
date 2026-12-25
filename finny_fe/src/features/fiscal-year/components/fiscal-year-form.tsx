@@ -4,7 +4,7 @@ import { EApiErrorCode } from '@finny/shared';
 import { useTranslation } from 'react-i18next';
 
 import { useSessionQuery } from '@/features/auth';
-import { getLostFile } from '@/features/stored-file';
+import { findFileRefusal, getLostFile, isRefusedForItself } from '@/features/stored-file';
 import { hasErrorCode } from '@/lib';
 import {
   Button,
@@ -16,7 +16,11 @@ import {
   DialogTitle,
 } from '@mindra-ui';
 
-import { getFiscalYearErrorField, getFiscalYearErrorSourceFields } from '../fiscal-year-error-text';
+import {
+  getFiscalYearErrorField,
+  getFiscalYearErrorSourceFields,
+  splitFiscalYearError,
+} from '../fiscal-year-error-text';
 import { dropStatementsWithoutDate } from '../fiscal-year-view';
 import { useFiscalYearErrorText } from '../use-fiscal-year-error-text';
 import { useFiscalYearForm } from '../use-fiscal-year-form';
@@ -48,14 +52,9 @@ interface IFiscalYearFormProps {
   onSaved: (saved: IFiscalYearDetail, isSent: boolean) => void;
 }
 
-/** The name of the file a field of the form holds, for the sentence of a file too large. */
-const fileNameOf = (value: unknown): string =>
-  typeof value === 'object' &&
-  value !== null &&
-  'fileName' in value &&
-  typeof value.fileName === 'string'
-    ? value.fileName
-    : '';
+/** The file a field of the form holds, for the sentences about it; `null` for any other field. */
+const readFormFile = (value: TFiscalYearFormValues[keyof TFiscalYearFormValues]) =>
+  typeof value === 'object' ? value : null;
 
 /** The fields that make the span of a year, which the line under the title counts periods from. */
 const SPAN_FIELDS = ['year', 'startDate', 'endDate'] as const;
@@ -95,19 +94,30 @@ export const FiscalYearForm = ({
   // 3c: nothing saved; the change goes through the send dialog.
   const isAskingApproval = hasErrorCode(save.error, EApiErrorCode.FsIssueChangeNeedsApproval);
   const lostFile = getLostFile(save.error);
-  const isAnswered = isAskingToConfirm || isAskingApproval || lostFile !== null;
+  // Asked in a dialog, or said at the file.
+  const isAnswered =
+    isAskingToConfirm || isAskingApproval || lostFile !== null || isRefusedForItself(save.error);
   const refusal = save.error && !isAnswered ? save.error : null;
-  const refusedField = getFiscalYearErrorField(refusal);
+  const refusals = refusal ? splitFiscalYearError(refusal) : [];
+  const wholeYearRefusal = refusals.find((part) => getFiscalYearErrorField(part) === null);
   // A sentence under a field stays while the values it is about are the ones that were refused.
   const refused = save.variables?.values;
-  const isRefusalCurrent = getFiscalYearErrorSourceFields(refusal).every(
-    (name) => refused?.[name] === values[name],
-  );
+  const refusalOf = (name: keyof TFiscalYearFormValues): unknown =>
+    refusals.find(
+      (part) =>
+        getFiscalYearErrorField(part) === name &&
+        getFiscalYearErrorSourceFields(part).every(
+          (source) => refused?.[source] === values[source],
+        ),
+    );
   const errorOf = (name: keyof TFiscalYearFormValues): string | null => {
-    const message = errors[name]?.message;
-    // A file too large is named (5g, 3e): the field holds the file picked.
-    if (message) return t(message, { name: fileNameOf(values[name]) });
-    return refusal && refusedField === name && isRefusalCurrent ? errorText(refusal) : null;
+    const held = readFormFile(values[name]);
+    const refusedFile = findFileRefusal(save.error, held?.file);
+    const message = errors[name]?.message ?? (refusedFile ? `error.${refusedFile}` : null);
+    // A file not taken is named (5g, 3e): the field holds the file picked.
+    if (message) return t(message, { name: held?.fileName });
+    const refusedHere = refusalOf(name);
+    return refusedHere ? errorText(refusedHere) : null;
   };
   // No number of periods is promised beside a sentence about the year or its dates.
   const hasSpanError = SPAN_FIELDS.some((name) => errorOf(name) !== null);
@@ -146,12 +156,11 @@ export const FiscalYearForm = ({
               form={form}
               handlers={handlers}
               lostFile={lostFile}
-              rules={rules}
               savedYear={savedYear}
             />
           </div>
-          {refusal && refusedField === null ? (
-            <Callout title={errorText(refusal)} tone="destructive" />
+          {wholeYearRefusal ? (
+            <Callout title={errorText(wholeYearRefusal)} tone="destructive" />
           ) : null}
           <DialogFooter>
             <Button onClick={handleCancel} type="button" variant="outline">

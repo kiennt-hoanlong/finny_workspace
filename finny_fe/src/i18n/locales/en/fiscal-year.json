@@ -16,6 +16,8 @@
     "actions": "Actions"
   },
   "regime": "Circular 99",
+  "regimeConverted": "Circular 99 (figures entered back, converted from Circular 133)",
+  "pendingYear": "Waiting for the CEO to confirm",
   "status": {
     "OPEN": "Open",
     "LOCKED": "Locked"
@@ -133,7 +135,7 @@
     "FISCAL_YEAR_END_MISMATCH": "Year {{year}} does not match the end date {{date}}. Change the year or the end date",
     "FISCAL_YEAR_START_NOT_QUARTER": "The fiscal year must start on the first day of a quarter. Choose 01/01, 01/04, 01/07 or 01/10",
     "FISCAL_YEAR_NOT_TWELVE_MONTHS": "The fiscal year must be exactly 12 months long. Choose the end date {{date}}",
-    "FIRST_FISCAL_YEAR_TOO_LONG": "The first fiscal year is at most 15 months long. Change the end date",
+    "FIRST_FISCAL_YEAR_TOO_LONG": "The first fiscal year must be shorter than 15 months. Change the end date",
     "FIRST_FISCAL_YEAR_TOO_SHORT": "A first year shorter than 90 days must be added to the next year. Choose the end date {{date}}",
     "FIRST_FISCAL_YEAR_END_NOT_QUARTER": "The first fiscal year must end on the last day of a quarter. Choose the end date {{date}}",
     "FISCAL_YEAR_END_NOT_AFTER_START": "The end date must be after the start date. Change the end date",
@@ -151,6 +153,8 @@
     "FISCAL_YEAR_REMOVED_NO_ROLE": "Fiscal year {{year}} was deleted by {{name}} at {{time}}. Reload the page",
     "fileTooLarge": "File {{name}} is larger than 20 MB. Make it smaller or choose another file",
     "UPLOAD_FILE_TOO_LARGE": "File {{name}} is larger than 20 MB. Make it smaller or choose another file",
+    "UPLOAD_FILE_TYPE_NOT_ALLOWED": "File {{name}} is of the wrong type. Choose a PDF, JPG, JPEG or PNG file",
+    "UPLOAD_FILE_INVALID": "The file is not valid or holds malware. Choose another file",
     "UPLOAD_FILE_NOT_STORED": "The file could not be uploaded. Try again",
     "PERIOD_ALREADY_LOCKED": "Period {{period}} is locked already. Reload the page to see its new status",
     "PERIOD_NOT_LOCKED": "Period {{period}} is open. Reload the page",
@@ -195,6 +199,8 @@
     "reasonTooLong": "The reason is at most 1,000 characters. Please shorten it",
     "failed": "Locking the period failed, nothing changed. Please try again",
     "unclassifiedNote": "Their indicators cannot be changed once the period is locked. Fix the indicators before locking",
+    "unsettledTitle": "Account {{code}} still has a balance of {{balance}} not closed out",
+    "unsettledNote": "Close it out before locking period {{period}}",
     "openPeriod": "Open period {{period}}",
     "openCompany": "Open Companies",
     "openReconciliation": "Open the reconciliation result",

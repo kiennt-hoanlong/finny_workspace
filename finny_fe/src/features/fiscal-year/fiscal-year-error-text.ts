@@ -1,6 +1,7 @@
 import { EApiErrorCode } from '@finny/shared';
 
-import { formatVnMomentText, getErrorTextKey, isApiError } from '@/lib';
+import { describePendingTarget } from '@/features/approval';
+import { ApiError, formatVnMomentText, getErrorTextKey, isApiError } from '@/lib';
 import { formatIsoAsVnDate } from '@mindra-ui';
 
 import type { TFunction } from 'i18next';
@@ -97,6 +98,7 @@ const OTHER_SOURCE_FIELDS: Partial<
   [EApiErrorCode.FiscalYearNotTwelveMonths]: ['startDate'],
   [EApiErrorCode.FirstFiscalYearTooLong]: ['startDate'],
   [EApiErrorCode.FirstFiscalYearTooShort]: ['startDate'],
+  [EApiErrorCode.FirstFiscalYearEndNotQuarter]: ['startDate'],
   [EApiErrorCode.FiscalYearEndNotAfterStart]: ['startDate'],
   [EApiErrorCode.FsIssuedOnInvalid]: ['endDate'],
 };
@@ -132,6 +134,18 @@ const writeMention = (value: string, kind: TMentionKind, tCommon: TFunction<'com
 /** The field of the form a refused save is about, or `null` when it is about the whole year. */
 export const getFiscalYearErrorField = (error: unknown): keyof TFiscalYearFormValues | null =>
   isApiError(error) ? (FIELD_BY_CODE[error.code] ?? null) : null;
+
+/**
+ * Bước 5: a refusal for each field that is wrong, each about its own field and with its own
+ * sentence. A refusal that names no field, or one this form does not show, stays as it came.
+ */
+export const splitFiscalYearError = (error: unknown): unknown[] => {
+  if (!isApiError(error) || error.fieldErrors.length === 0) return [error];
+  const parts = error.fieldErrors.map(
+    ({ code, mentions }) => new ApiError(error.status, error.message, { code, mentions }),
+  );
+  return parts.every((part) => getFiscalYearErrorField(part) !== null) ? parts : [error];
+};
 
 /**
  * The fields whose values a refused save is about: once one of them changes, its sentence no
@@ -170,5 +184,5 @@ export const getFiscalYearErrorText = (
   if (error.code === EApiErrorCode.PermissionDenied) {
     return isAdministrator ? tAccount('error.administrator') : tAccount('error.forbidden');
   }
-  return tCommon(getErrorTextKey(error));
+  return describePendingTarget(error.code, error.mentions, t) ?? tCommon(getErrorTextKey(error));
 };

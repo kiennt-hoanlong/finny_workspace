@@ -15,7 +15,8 @@ import type { IPeriodLockPreview } from '@finny/shared';
  * the frame splits the sentence of the spec), which never stop the lock: 4a, the
  * reopen request of the period before that the lock makes expire, "Khóa kỳ" confirming it; then
  * 4b, the cash lines left "Chưa phân loại" (QT-92), with the way to them on the line just below,
- * for a holder of View on FIN-13 only.
+ * for a holder of View on FIN-13 only; then 4c, a line for each account of income, costs or results
+ * the last period of a year leaves with a balance.
  */
 export const PeriodLockWarnings = ({ preview }: { preview: IPeriodLockPreview }) => {
   const { t } = useTranslation('fiscalYear');
@@ -52,6 +53,15 @@ export const PeriodLockWarnings = ({ preview }: { preview: IPeriodLockPreview })
           {t('periodLock.openUnclassified')}
         </Link>
       ) : null}
+      {preview.unsettledAccounts.map(({ accountId, code, balance }) => (
+        <Callout
+          key={accountId}
+          title={t('periodLock.unsettledTitle', { code, balance: formatVnd(balance, t) })}
+          tone="warning"
+        >
+          {t('periodLock.unsettledNote', { period })}
+        </Callout>
+      ))}
     </>
   );
 };

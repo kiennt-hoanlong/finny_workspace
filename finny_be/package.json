@@ -26,6 +26,7 @@
     "db:deploy": "prisma migrate deploy",
     "db:seed": "ts-node prisma/seed.ts",
     "setup": "node dist/setup.js",
+    "seed-update": "node dist/seed-update.js",
     "db:studio": "prisma studio"
   },
   "dependencies": {
@@ -55,6 +56,7 @@
     "nodemailer": "^10.6.2",
     "passport": "^0.7.0",
     "passport-jwt": "^4.0.1",
+    "pdfjs-dist": "6.5.438",
     "pino": "^10.4.0",
     "pino-http": "^11.0.0",
     "prisma": "^6.19.3",

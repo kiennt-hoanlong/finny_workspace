@@ -218,7 +218,11 @@ export const findUpdateConflict = (
     return null;
   }
   if (findMissing(after).length > 0) {
-    return conflict(EApiErrorCode.ExpenseItemActiveIncomplete);
+    return conflict(
+      after.isDeductible
+        ? EApiErrorCode.ExpenseItemActiveIncomplete
+        : EApiErrorCode.ExpenseItemActiveNotDeductibleIncomplete,
+    );
   }
   // QT-41 h: an item in use stays under a group in use.
   return after.parent && after.parent.status !== Active

@@ -89,7 +89,7 @@ export class FiscalYearsController {
     return this.uploads.upload(
       user,
       file,
-      { purpose: EStoredFilePurpose.FiscalYearDocument, module: Fin02 },
+      { purpose: EStoredFilePurpose.FiscalYearDocument, module: Fin02, isDocument: true },
       { context, path },
     );
   }

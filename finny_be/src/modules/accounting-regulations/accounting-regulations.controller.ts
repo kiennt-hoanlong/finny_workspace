@@ -79,7 +79,7 @@ export class AccountingRegulationsController {
     return this.uploads.upload(
       user,
       file,
-      { purpose: EStoredFilePurpose.AccountingRegulation, module: Fin02 },
+      { purpose: EStoredFilePurpose.AccountingRegulation, module: Fin02, isDocument: true },
       { context, path },
     );
   }

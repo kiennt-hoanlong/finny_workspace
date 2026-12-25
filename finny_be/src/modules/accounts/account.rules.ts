@@ -146,8 +146,8 @@ const matchesText = (account: TFilterableAccount, folded: string): boolean =>
   );
 
 /**
- * The rows of the chart a filter shows, in the order given (UC 4.1 bước 1, 3, 4). A search also
- * keeps every parent of a row found, so its place in the tree shows.
+ * The rows of the chart a filter or a search shows, in the order given (UC 4.1 bước 1, 3, 4). Every
+ * parent of a row found is kept too, so its place in the tree shows.
  */
 export const filterAccountTree = <T extends TFilterableAccount>(
   accounts: readonly T[],
@@ -159,15 +159,13 @@ export const filterAccountTree = <T extends TFilterableAccount>(
       .filter((a) => meetsFilters(a, filter) && (folded === '' || matchesText(a, folded)))
       .map((a) => a.id),
   );
-  if (folded !== '') {
-    const parentOf = new Map(accounts.map((a) => [a.id, a.parentId]));
-    [...matched].forEach((id) => {
-      let parentId = parentOf.get(id) ?? null;
-      while (parentId !== null && !matched.has(parentId)) {
-        matched.add(parentId);
-        parentId = parentOf.get(parentId) ?? null;
-      }
-    });
-  }
+  const parentOf = new Map(accounts.map((a) => [a.id, a.parentId]));
+  [...matched].forEach((id) => {
+    let parentId = parentOf.get(id) ?? null;
+    while (parentId !== null && !matched.has(parentId)) {
+      matched.add(parentId);
+      parentId = parentOf.get(parentId) ?? null;
+    }
+  });
   return accounts.filter((a) => matched.has(a.id));
 };

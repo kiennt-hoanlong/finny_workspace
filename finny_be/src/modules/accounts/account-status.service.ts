@@ -1,13 +1,4 @@
-import {
-  composePermissionCode,
-  EApprovalRequestKind,
-  EApprovalRequestStatus,
-  EApprovalTargetType,
-  EAuditAction,
-  EAuditModule,
-  ECatalogStatus,
-  EPermissionAction,
-} from '@finny/shared';
+import { EAuditAction, ECatalogStatus } from '@finny/shared';
 import { HttpStatus, Injectable, NotFoundException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { AppException } from '../../common/exceptions/app.exception';
@@ -15,12 +6,14 @@ import { IAuditContext } from '../../common/interfaces/audit-context.interface';
 import { IAuthUser } from '../../common/interfaces/auth-user.interface';
 import { isForeignKeyViolation } from '../../database/prisma-errors';
 import { PrismaService } from '../../database/prisma.service';
-import { PermissionsService } from '../access-control/permissions.service';
+import { lockRow, writeBehindRowLock } from '../../database/row-lock';
 import { AuditLogService } from '../audit-log/audit-log.service';
 import { DefaultAccountReadsService } from '../default-accounts/default-account-reads.service';
 import { SampleEntryReadsService } from '../sample-entries/sample-entry-reads.service';
 import { composeAccountEntry } from './account-audit';
+import { AccountBalanceService } from './account-balance.service';
 import { findCashSourceUse, IAccountCashUse } from './account-cash-use.rules';
+import { AccountCashUseService } from './account-cash-use.service';
 import { findDefaultAccountUse, findSampleEntryUse } from './account-catalog-use.rules';
 import {
   accountHasActiveChildrenError,
@@ -42,7 +35,6 @@ const throwUse = (use: IAccountCashUse | null, message: string): void => {
 /**
  * "Ngừng dùng", "Dùng lại" and "Xóa" (FIN-02 UC 4.2), all for the Delete cell. A change of status
  * is one conditional `updateMany`: a second click, or someone first, finds nothing to change.
- * The rules on balances and journal entries (1a, 3a of entries) wait for FIN-13.
  */
 @Injectable()
 export class AccountStatusService {
@@ -50,15 +42,22 @@ export class AccountStatusService {
     private readonly prisma: PrismaService,
     private readonly reads: AccountReadsService,
     private readonly auditLog: AuditLogService,
-    private readonly permissions: PermissionsService,
+    private readonly cashUse: AccountCashUseService,
+    private readonly balance: AccountBalanceService,
     private readonly sampleEntries: SampleEntryReadsService,
     private readonly defaultAccounts: DefaultAccountReadsService,
   ) {}
 
-  /** 1b: no active child may be left under it. */
+  /**
+   * 1a, 1b, 1c in this order (the diagram of UC 4.2). The account is held while the books are asked:
+   * a posting under way is waited for, one that comes later finds the account out of use.
+   */
   async deactivate(id: string, user: IAuthUser, context: IAuditContext): Promise<IAccountViewRow> {
-    await this.prisma.serializable(async (tx) => {
+    const caller = { userId: user.id, companyId: workingCompanyOf(user) };
+    await writeBehindRowLock(this.prisma, async (tx, readBooks) => {
       const account = await this.findVisible(tx, id, user);
+      await lockRow(tx, 'accounts', id);
+      await this.balance.assertSettled(tx, readBooks, account, caller);
       const activeChildren = await tx.account.count({
         where: { parentId: id, status: ECatalogStatus.Active },
       });
@@ -125,35 +124,12 @@ export class AccountStatusService {
     user: IAuthUser,
     isDeactivation: boolean,
   ): Promise<void> {
-    const sources = await tx.cashSource.findMany({
-      where: { accountId: account.id },
-      select: { id: true, code: true, companyId: true, status: true },
-      orderBy: { code: 'asc' },
-    });
+    const sources = await this.cashUse.findSources(tx, account.id);
     if (sources.length === 0) {
       return;
     }
-    const reactivating = await tx.approvalRequest.findMany({
-      where: {
-        kind: EApprovalRequestKind.CashSourceReactivate,
-        targetType: EApprovalTargetType.CashSource,
-        targetKey: { in: sources.map((source) => source.id) },
-        status: EApprovalRequestStatus.Pending,
-      },
-      select: { targetKey: true },
-    });
-    const waiting = new Set(reactivating.map((request) => request.targetKey));
-    const seen = await this.permissions.findCompaniesWithCell(
-      tx,
-      [user.id],
-      composePermissionCode(EAuditModule.Fin02, EPermissionAction.View),
-    );
-    const use = findCashSourceUse(
-      account.code,
-      sources.map((source) => ({ ...source, hasPendingReactivation: waiting.has(source.id) })),
-      seen.get(user.id) ?? new Set(),
-      isDeactivation,
-    );
+    const seen = await this.cashUse.findVisibleCompanies(tx, user.id);
+    const use = findCashSourceUse(account.code, sources, seen, isDeactivation);
     // 3b is asked after 3a: used anywhere else, the account is not freed by the CEO's decision.
     if (use && !isDeactivation && (await this.isUsedElsewhere(tx, account.id))) {
       throw accountInUseError();
@@ -196,15 +172,8 @@ export class AccountStatusService {
     const entries = await this.sampleEntries.findUsingAccount(tx, account.id);
     throwUse(findSampleEntryUse(account.code, entries), 'A sample entry uses the account');
     const rows = await this.defaultAccounts.findUsingAccount(tx, account.id);
-    const seen = await this.permissions.findCompaniesWithCell(
-      tx,
-      [user.id],
-      composePermissionCode(EAuditModule.Fin02, EPermissionAction.View),
-    );
-    throwUse(
-      findDefaultAccountUse(account.code, rows, seen.get(user.id) ?? new Set()),
-      'A default account uses the account',
-    );
+    const seen = await this.cashUse.findVisibleCompanies(tx, user.id);
+    throwUse(findDefaultAccountUse(account.code, rows, seen), 'A default account uses the account');
   }
 
   private async findVisible(

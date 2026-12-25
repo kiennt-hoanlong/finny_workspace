@@ -41,11 +41,6 @@ export interface IFiscalYearFormRules {
   areDatesLocked: boolean;
   /** QT-14.1 e. */
   isFirstPeriodLocked: boolean;
-  /**
-   * 4.3 3c, QT-93 f: a change of the issue date or the statements waits for the CEO, so both are
-   * read only. A filled date or an attached file otherwise changes through the send dialog.
-   */
-  isStatementsChangePending: boolean;
   /** The start date "Mở năm tài chính" filled, which its hint explains; `null` on "Sửa". */
   filledStartDate: string | null;
 }

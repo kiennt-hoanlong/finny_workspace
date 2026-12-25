@@ -138,6 +138,7 @@
     "APPROVAL_CUSTODIAN_INELIGIBLE": "Không xác nhận được: {{name}} không còn đủ điều kiện giữ quỹ tại {{company}}. Hãy từ chối yêu cầu hoặc chờ người đề nghị xử lý",
     "APPROVAL_ACCOUNT_UNUSABLE": "Không xác nhận được: tài khoản {{code}} đã ngừng dùng hoặc không còn được hạch toán. Hãy từ chối yêu cầu hoặc chờ người đề nghị xử lý",
     "APPROVAL_CURRENCY_INACTIVE": "Không xác nhận được: loại tiền {{code}} đã ngừng dùng. Hãy từ chối yêu cầu hoặc chờ người đề nghị xử lý",
+    "APPROVAL_CASH_SOURCE_HAS_BALANCE": "Không xác nhận được: nguồn tiền {{source}} còn số dư. Hãy từ chối yêu cầu hoặc chờ người đề nghị chuyển hết số dư",
     "APPROVAL_REASON_TOO_LONG": "Lý do tối đa 500 ký tự. Hãy rút gọn",
     "APPROVAL_REASON_REQUIRED": "Chưa nhập Lý do. Hãy nhập Lý do",
     "APPROVAL_FILE_NOT_ATTACHABLE": "Tải tệp không thành công. Hãy thử lại",

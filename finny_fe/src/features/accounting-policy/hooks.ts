@@ -4,12 +4,10 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useQueryStates } from 'nuqs';
 
 import {
-  applyPolicyYear,
   changeCeoOption,
   changeControlParameter,
   createRegulation,
   deleteRegulation,
-  updatePolicyChoice,
   updateRegulation,
   uploadRegulationFile,
 } from './api';
@@ -95,28 +93,6 @@ export const useDeleteRegulationMutation = (onDone: () => void) => {
   const refresh = useRefreshAccountingPolicy();
   return useMutation({
     mutationFn: deleteRegulation,
-    onSuccess: async () => {
-      await refresh();
-      onDone();
-    },
-  });
-};
-
-export const useApplyPolicyYearMutation = (onDone: () => void) => {
-  const refresh = useRefreshAccountingPolicy();
-  return useMutation({
-    mutationFn: applyPolicyYear,
-    onSuccess: async () => {
-      await refresh();
-      onDone();
-    },
-  });
-};
-
-export const useUpdatePolicyChoiceMutation = (onDone: () => void) => {
-  const refresh = useRefreshAccountingPolicy();
-  return useMutation({
-    mutationFn: updatePolicyChoice,
     onSuccess: async () => {
       await refresh();
       onDone();

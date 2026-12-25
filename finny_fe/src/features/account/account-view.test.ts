@@ -17,10 +17,22 @@ import {
   describeHistoryEntry,
   getAccountTreeLines,
   getChildFormDefaults,
+  isCashGroupCode,
   isUnlockingAccount,
   toAccountFormValues,
 } from './account-view';
 import { accountCreateFormSchema, accountFormSchema } from './schemas';
+
+describe('isCashGroupCode (Bảng 4.2 dòng 17)', () => {
+  it.each([
+    ['111', true],
+    ['1121', true],
+    ['113', false],
+    ['6111', false],
+  ])('%s: %s', (code, expected) => {
+    expect(isCashGroupCode(code)).toBe(expected);
+  });
+});
 
 describe('getAccountTreeLines', () => {
   const rows = [

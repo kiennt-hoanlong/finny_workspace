@@ -1,4 +1,5 @@
 import {
+  EDocumentNumberSource,
   EApiErrorCode,
   EAuditModule,
   EAuditObjectType,
@@ -54,7 +55,7 @@ const rowSchema = z.strictObject({
 
 const screenSchema = z.strictObject({
   rows: z.array(rowSchema),
-  suggestedTypeCount: z.number().nullable(),
+  suggestedTypeCount: z.number(),
 });
 
 type TRow = z.infer<typeof rowSchema>;
@@ -171,7 +172,7 @@ describe('Numbering rules (e2e)', () => {
   });
 
   describe('the screen (bước 1, 1a)', () => {
-    it('H20, H35: shows the suggestion of each type, the entry numbers last, and the reminder until the first entry', async () => {
+    it('H20, H35: shows the suggestion of each type, the entry numbers last, and the types to set up', async () => {
       const before = await screen();
       expect(before.rows.at(-1)?.voucherType).toBeNull();
       expect(before.rows.at(-1)?.rules).toEqual([
@@ -193,10 +194,65 @@ describe('Numbering rules (e2e)', () => {
       expect(before.suggestedTypeCount).toBeGreaterThanOrEqual(1);
       const names = before.rows.flatMap((row) => (row.voucherType ? [row.voucherType.name] : []));
       expect(names).toEqual([...names].sort((a, b) => a.localeCompare(b, 'vi')));
+    });
+
+    const typesOnSuggestion = async () => (await screen()).suggestedTypeCount;
+
+    it('E53, E54: a type leaves the reminder when its suggestion gives a number, the others stay', async () => {
+      const before = await typesOnSuggestion();
+      expect(before).toBeGreaterThanOrEqual(1);
 
       await post('2027-01-12');
 
-      expect((await screen()).suggestedTypeCount).toBeNull();
+      expect(await typesOnSuggestion()).toBe(before - 1);
+    });
+
+    it('H21, E55: entries caught up keep the reminder, and the types can still be set up', async () => {
+      const before = await typesOnSuggestion();
+      const year = await app.prisma.fiscalYear.create({
+        data: {
+          companyId: books.company.id,
+          year: 2025,
+          startDate: toDateColumn('2025-01-01'),
+          endDate: toDateColumn('2025-12-31'),
+        },
+      });
+      await openPeriod(year, 9, '2025-09-01', '2025-09-30');
+      const caughtUp = await journalApi(app.api, books.accountant).create({
+        ...entryOf(books, consultingLines(books), {
+          postingDate: '2025-09-12',
+          documentDate: '2025-09-12',
+          documentNumberSource: EDocumentNumberSource.Manual,
+          documentNumber: 'PKT-GOC-0012',
+        }),
+        post: true,
+      });
+      expect(savedJournalEntrySchema.parse(caughtUp.data).entry.entryNumber).toBe('BT-2025-00001');
+
+      expect(await typesOnSuggestion()).toBe(before);
+
+      expect((await setup(ruleInput())).status).toBeLessThan(300);
+      expect(await typesOnSuggestion()).toBe(before - 1);
+    });
+
+    it('E52: no type left on a suggestion that may still change, nothing to remind of', async () => {
+      const others = await app.prisma.voucherType.findMany({
+        where: { id: { not: books.voucherType.id }, status: 'ACTIVE' },
+        select: { id: true },
+      });
+      const setOthers = (status: 'ACTIVE' | 'INACTIVE') =>
+        app.prisma.voucherType.updateMany({
+          where: { id: { in: others.map(({ id }) => id) } },
+          data: { status },
+        });
+      await setOthers('INACTIVE');
+      try {
+        expect(await typesOnSuggestion()).toBe(1);
+        await post('2027-01-12');
+        expect(await typesOnSuggestion()).toBe(0);
+      } finally {
+        await setOthers('ACTIVE');
+      }
     });
 
     it('H27, E23: locks the suggestion that gave a number, which the locked filter then shows', async () => {

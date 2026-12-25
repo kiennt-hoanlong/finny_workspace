@@ -29,6 +29,7 @@ const MENTIONS: Partial<Record<EApiErrorCode, readonly string[]>> = {
   [EApiErrorCode.ExpenseItemAccountNotShared]: [],
   [EApiErrorCode.ExpenseItemDocumentNameTaken]: [],
   [EApiErrorCode.ExpenseItemActiveIncomplete]: [],
+  [EApiErrorCode.ExpenseItemActiveNotDeductibleIncomplete]: [],
   [EApiErrorCode.ExpenseItemCodeLocked]: [],
   [EApiErrorCode.ExpenseItemSystemLocked]: [],
   [EApiErrorCode.ExpenseItemSystemGroupLocked]: ['name'],

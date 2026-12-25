@@ -16,6 +16,7 @@ import type {
   IAccountingPolicyYear,
   IAccountingRegulation,
   IAccountingRegulationDetail,
+  IApplyPolicyYearInput,
   IChangeControlSettingInput,
   IControlSettings,
   IRegulationInput,
@@ -87,8 +88,14 @@ export const getPolicyYear = async (
 ): Promise<IAccountingPolicyYear> =>
   apiClient(yearPath(fiscalYearId), policyYearSchema, { signal });
 
-export const applyPolicyYear = async (fiscalYearId: string): Promise<IAccountingPolicyYear> =>
-  apiClient(`${yearPath(fiscalYearId)}/apply`, policyYearSchema, write('POST', {}));
+export const applyPolicyYear = async ({
+  fiscalYearId,
+  input,
+}: {
+  fiscalYearId: string;
+  input: IApplyPolicyYearInput;
+}): Promise<IAccountingPolicyYear> =>
+  apiClient(`${yearPath(fiscalYearId)}/apply`, policyYearSchema, write('POST', input));
 
 export const updatePolicyChoice = async ({
   fiscalYearId,

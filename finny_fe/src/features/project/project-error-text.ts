@@ -20,6 +20,7 @@ const MENTIONS: Partial<Record<EApiErrorCode, readonly string[]>> = {
   [EApiErrorCode.ProjectCodeTaken]: ['code'],
   [EApiErrorCode.ProjectEndBeforeStart]: [],
   [EApiErrorCode.ProjectCustomerNotSelectable]: [],
+  [EApiErrorCode.ProjectCustomerRequired]: ['code'],
   [EApiErrorCode.ProjectManagerNotSelectable]: [],
   [EApiErrorCode.ProjectInUse]: [],
   [EApiErrorCode.ProjectSubItemCodeTaken]: ['projectCode'],

@@ -1,8 +1,11 @@
+import { useMemo } from 'react';
+
 import {
   CASH_SOURCE_ACCOUNT_NUMBER_MAX_LENGTH,
   CASH_SOURCE_BRANCH_MAX_LENGTH,
   CASH_SOURCE_WALLET_PROVIDER_MAX_LENGTH,
   ECashSourceKind,
+  isForeignBank,
 } from '@finny/shared';
 import { useController, useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
@@ -29,6 +32,11 @@ export const CashSourceBankFields = ({ form, rules, errorOf }: ICashSourceFields
   } = useController({ control: form.control, name: 'bankId' });
   const isLocked = rules.areConfirmedFieldsLocked || rules.isOnlyNameEditable;
   const bankName = banks.data?.find(({ id }) => id === bankId)?.shortName ?? '';
+  // Not "Ngân hàng nước ngoài" (Bảng 4.16 dòng 5). A source that has the row keeps it: `bankName` reads the whole catalogue.
+  const offered = useMemo(
+    () => banks.data?.filter((bank) => !isForeignBank(bank)) ?? [],
+    [banks.data],
+  );
   const hasAccount = kind !== ECashSourceKind.Cash;
 
   const renderBank = () => {
@@ -59,7 +67,7 @@ export const CashSourceBankFields = ({ form, rules, errorOf }: ICashSourceFields
         <BankLookup
           ref={bankRef}
           aria-invalid={Boolean(errorOf('bankId'))}
-          banks={banks.data ?? []}
+          banks={offered}
           id="cash-source-bank"
           isError={banks.isError}
           isLoading={banks.isPending}

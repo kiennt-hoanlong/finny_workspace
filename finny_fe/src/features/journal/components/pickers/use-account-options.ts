@@ -25,6 +25,14 @@ export interface IAccountOptions {
 }
 
 /**
+ * The chart sends the parents of a row a filter finds too, to place it in the tree (FIN-02 UC 4.1
+ * bước 4): a lookup offers only the rows that meet the filter themselves.
+ */
+const isOffered = (account: IAccountView, filter: IAccountListFilter): boolean =>
+  (filter.isPostable === undefined || account.isPostable === filter.isPostable) &&
+  (filter.postingLocked === undefined || account.postingLocked === filter.postingLocked);
+
+/**
  * The accounts a lookup offers, read once for every picker and every cell under the same filter.
  * The chart is short enough to come whole: the lookup searches it as the user types.
  */
@@ -34,7 +42,7 @@ export const useAccountOptions = (
   const { data, isPending, error } = useAccountListQuery(filter);
 
   return useMemo(() => {
-    const accounts = data ?? [];
+    const accounts = (data ?? []).filter((account) => isOffered(account, filter));
     const byId = new Map(accounts.map((account) => [account.id, account]));
     return {
       options: accounts.map(({ id, code, name }) => ({ value: id, code, name })),
@@ -42,5 +50,5 @@ export const useAccountOptions = (
       isLoading: isPending,
       error,
     };
-  }, [data, isPending, error]);
+  }, [data, filter, isPending, error]);
 };

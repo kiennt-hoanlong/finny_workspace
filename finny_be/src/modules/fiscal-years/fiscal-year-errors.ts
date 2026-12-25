@@ -1,7 +1,7 @@
 import { EApiErrorCode } from '@finny/shared';
 import { HttpStatus } from '@nestjs/common';
 import { AppException } from '../../common/exceptions/app.exception';
-import { IYearViolation } from './fiscal-year.rules';
+import { ISpanViolation, IYearViolation } from './fiscal-year.rules';
 
 const conflict = (code: EApiErrorCode, message: string, mentions: string[] = []): AppException =>
   new AppException(HttpStatus.CONFLICT, code, message, { mentions });
@@ -14,11 +14,22 @@ const statusOf = (code: EApiErrorCode): HttpStatus =>
 
 /** The refusals of FIN-02 UC 4.3. The frontend words each from its code and `mentions`. */
 export const fiscalYearRefusal = {
-  /** A rule found by `fiscal-year.rules`: 5a to 5f, 1a, 1b, 3a, 3b, QT-14.1 a, QT-93 h. */
+  /** A rule found by `fiscal-year.rules`: 5a of two saves at once, 3a, 3b, QT-14.1 a, QT-93 h. */
   rule: ({ code, mentions }: IYearViolation) =>
     new AppException(statusOf(code), code, 'The fiscal year breaks a rule of FIN-02 UC 4.3', {
       mentions,
     }),
+  /**
+   * 5a to 5f, 5j, 1a, 1b: every field that is wrong in `fieldErrors`, and the first one on top for
+   * the frontend that reads one refusal only.
+   */
+  fields: (violations: readonly [ISpanViolation, ...ISpanViolation[]]) =>
+    new AppException(
+      HttpStatus.CONFLICT,
+      violations[0].code,
+      'The fiscal year breaks a rule of FIN-02 UC 4.3',
+      { mentions: violations[0].mentions, fieldErrors: [...violations] },
+    ),
   /** 5d, 5e1: nothing is saved until the caller confirms the unusual first year. */
   confirmationRequired: () =>
     conflict(

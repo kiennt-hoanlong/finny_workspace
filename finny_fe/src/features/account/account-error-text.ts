@@ -2,6 +2,8 @@ import { EApiErrorCode } from '@finny/shared';
 
 import { getErrorTextKey, isApiError } from '@/lib';
 
+import { describeBalanceLeft, findBalanceRefusal } from './account-balance-text';
+
 import type { TFunction } from 'i18next';
 
 interface IAccountErrorTextContext {
@@ -40,10 +42,11 @@ const ACCOUNT_CODES: ReadonlySet<string> = new Set([
   EApiErrorCode.AccountUnlockRegulationInvalid,
 ]);
 
-/** UC 4.2 1c: another catalogue uses the account; the codes follow the account code. */
+/** UC 4.2 1c, 4d1: another catalogue uses the account; the codes follow the account code. */
 const CATALOG_USE_CODES: ReadonlySet<string> = new Set([
   EApiErrorCode.AccountUsedByCashSource,
   EApiErrorCode.AccountUsedByPendingCashSource,
+  EApiErrorCode.AccountParentUsedByCashSource,
   EApiErrorCode.AccountUsedByExpenseItem,
   EApiErrorCode.AccountUsedBySampleEntry,
   EApiErrorCode.AccountUsedByDefaultAccount,
@@ -86,6 +89,8 @@ export const getAccountErrorText = (
   { t, tCommon, companyName, isAdministrator }: IAccountErrorTextContext,
 ): string => {
   if (!isApiError(error)) return tCommon(getErrorTextKey(error));
+  const balance = findBalanceRefusal(error);
+  if (balance) return describeBalanceLeft(balance, t);
   if (CATALOG_USE_CODES.has(error.code)) return describeCatalogUse(error, t);
   if (ACCOUNT_CODES.has(error.code)) {
     const names = MENTION_NAMES[error.code] ?? [];

@@ -2,7 +2,12 @@ import { useTranslation } from 'react-i18next';
 
 import { cn, Field, FieldError, FieldLabel, Input, Select, SelectOption } from '@mindra-ui';
 
-import { getMonthlyPeriods, getPeriodLabel, isTwelveMonths } from '../fiscal-year-view';
+import {
+  getBaseRegimeKey,
+  getMonthlyPeriods,
+  getPeriodLabel,
+  isTwelveMonths,
+} from '../fiscal-year-view';
 import { FiscalYearDateField } from './fiscal-year-date-field';
 import styles from './fiscal-year.module.css';
 
@@ -133,7 +138,7 @@ export const FiscalYearPeriodFields = ({
           readOnly
           className={styles.readOnly}
           id="fiscal-year-base-regime"
-          value={t('regime')}
+          value={t(getBaseRegimeKey(startDate))}
         />
       </Field>
       <Field>

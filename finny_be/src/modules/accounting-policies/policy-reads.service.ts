@@ -10,6 +10,7 @@ import {
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../database/prisma.service';
+import { CatalogueUsageService } from '../journal/catalogue-usage.service';
 import { composeSuggestedChoices, IStoredChoice, toPolicyValue } from './policy.rules';
 
 type TClient = Prisma.TransactionClient;
@@ -48,19 +49,31 @@ const byScreenOrder = (a: IStoredChoice, b: IStoredChoice): number =>
  */
 @Injectable()
 export class PolicyReadsService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly catalogueUsage: CatalogueUsageService,
+  ) {}
 
   async findYear(companyId: string, fiscalYearId: string): Promise<IAccountingPolicyYear> {
     const year = await this.findYearRow(this.prisma, companyId, fiscalYearId);
     const stored = await this.findStoredChoices(this.prisma, year.id);
     const isApplied = stored.length > 0;
     const choices = isApplied ? stored : await this.findSuggested(this.prisma, year);
+    const isLocked = isApplied && (await this.hasPostedEntry(this.prisma, year));
     return {
       fiscalYearId: year.id,
       year: year.year,
       isApplied,
-      choices: await this.toViews(choices),
+      choices: await this.toViews(choices, isLocked),
     };
+  }
+
+  /**
+   * QT-36 a: once an applied year has an entry on the books, its choices stay. A write asks it
+   * behind the lock of the periods of the year, through the `readBooks` of `writeBehindRowLock`.
+   */
+  hasPostedEntry(client: TClient, { id, companyId }: IPolicyYearRow): Promise<boolean> {
+    return this.catalogueUsage.yearHasPostedEntry(client, companyId, id);
   }
 
   /** QT-36 f: what the year's documents are worked out with, whoever reads it. */
@@ -122,7 +135,10 @@ export class PolicyReadsService {
     return rows.map((row) => ({ ...row, key: row.policyKey })).sort(byScreenOrder);
   }
 
-  private async toViews(choices: readonly IStoredChoice[]): Promise<IAccountingPolicyChoice[]> {
+  private async toViews(
+    choices: readonly IStoredChoice[],
+    isLocked: boolean,
+  ): Promise<IAccountingPolicyChoice[]> {
     const ids = choices.flatMap((choice) => (choice.regulationId ? [choice.regulationId] : []));
     const regulations = await this.prisma.accountingRegulation.findMany({
       where: { id: { in: ids } },
@@ -144,7 +160,7 @@ export class PolicyReadsService {
           : null,
         reason: choice.reason,
         isFixed: findPolicyDefinition(choice.key).isFixed,
-        isLocked: false,
+        isLocked,
         isAtLaw: isPolicyValueAtLaw(choice.key, choice.value),
       };
     });

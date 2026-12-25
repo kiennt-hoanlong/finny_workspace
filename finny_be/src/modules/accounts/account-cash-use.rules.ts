@@ -56,3 +56,23 @@ export const findCashSourceUse = (
       }
     : null;
 };
+
+/**
+ * 4d1 (QT-09 c): the sources that keep an account from having a child, active or waiting for the
+ * CEO alike. One out of use, with nothing waiting, does not.
+ */
+export const findParentCashUse = (
+  parentCode: string,
+  sources: readonly IAccountCashSource[],
+  visibleCompanyIds: ReadonlySet<string>,
+): IAccountCashUse | null => {
+  const blocking = sources.filter(
+    (source) => source.status === CashSourceStatus.ACTIVE || isWaiting(source),
+  );
+  return blocking.length === 0
+    ? null
+    : {
+        code: EApiErrorCode.AccountParentUsedByCashSource,
+        mentions: [parentCode, ...namesOrCount(blocking, visibleCompanyIds)],
+      };
+};

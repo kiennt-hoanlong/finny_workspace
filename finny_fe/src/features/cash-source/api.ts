@@ -84,6 +84,10 @@ export const changeCashSourceCustodian = async ({
 }: IChangeCustodianVariables): Promise<ICashSourceSaved> =>
   apiClient(`${sourcePath(id)}/custodian`, cashSourceSavedSchema, post(input));
 
+/** "Ngừng dùng" pressed: refused with what keeps the source in use (3a); nothing is saved. */
+export const checkCashSourceDeactivation = async (id: string): Promise<void> =>
+  apiClient(`${sourcePath(id)}/deactivate/check`, emptyResponseSchema, { method: 'POST' });
+
 export const deactivateCashSource = async ({
   id,
   input,

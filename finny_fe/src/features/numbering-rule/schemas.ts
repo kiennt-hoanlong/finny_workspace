@@ -35,7 +35,7 @@ export const numberingRowSchema = z.object({
 
 export const numberingScreenSchema = z.object({
   rows: z.array(numberingRowSchema),
-  suggestedTypeCount: z.number().nullable(),
+  suggestedTypeCount: z.number(),
 }) satisfies z.ZodType<INumberingScreen>;
 
 /** What Thiết lập needs of a voucher type: its own suggestion, the first way (QT-72 b). */

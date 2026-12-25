@@ -1,4 +1,4 @@
-import { EApiErrorCode } from '@finny/shared';
+import { EApiErrorCode, IAccountBalanceRefusal } from '@finny/shared';
 import { HttpStatus } from '@nestjs/common';
 import { AppException } from '../../common/exceptions/app.exception';
 
@@ -14,6 +14,13 @@ export const accountCodeOwnedByCompanyError = (code: string, companyName: string
   conflict(EApiErrorCode.AccountCodeOwnedByCompany, 'The code is an own account of a company', [
     code,
     companyName,
+  ]);
+
+/** 4d (QT-09 b): asked first; nothing saved until "Thêm" sends it again. */
+export const accountParentHasEntriesError = (parentCode: string, code: string): AppException =>
+  conflict(EApiErrorCode.AccountParentHasEntries, 'The parent account has journal entries', [
+    parentCode,
+    code,
   ]);
 
 /** 4e (QT-12): no regulation on accounts yet; nothing saved until a button is chosen. */
@@ -51,6 +58,15 @@ export const accountPolicyChangeDeniedError = (companyName: string): AppExceptio
     EApiErrorCode.AccountPolicyChangeDenied,
     'Changing the manual control level needs the change policy permission',
     { mentions: [companyName] },
+  );
+
+/** 1a (QT-10): the books leave something on it. */
+export const accountHasBalanceError = (refusal: IAccountBalanceRefusal): AppException =>
+  new AppException(
+    HttpStatus.CONFLICT,
+    EApiErrorCode.AccountHasBalance,
+    'The account still has a balance',
+    { details: [refusal] },
   );
 
 /** 1b. */

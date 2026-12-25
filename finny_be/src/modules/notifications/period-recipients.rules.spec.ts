@@ -13,24 +13,24 @@ const directors = new Map([
 const base = { directorsByCompany: directors, rootCompanyId: HL };
 
 describe('choosePeriodReopenRecipients (Bảng 3.1 dòng 3, QT-84 f, j)', () => {
-  it('H12: the named chief accountant reopens: the CEO only', () => {
+  it('H12: the chief accountant reopens: the CEO only', () => {
     expect(
       choosePeriodReopenRecipients({
         ...base,
         companyId: HL,
         openerId: 'ktt-hl',
-        chiefAccountantId: 'ktt-hl',
+        chiefAccountantIds: ['ktt-hl'],
       }),
     ).toEqual(['tgd-hl']);
   });
 
-  it('H13: the CEO reopens: the CEO of the other company and the named chief accountant', () => {
+  it('H13: the CEO reopens: the CEO of the other company and the chief accountant', () => {
     expect(
       choosePeriodReopenRecipients({
         ...base,
         companyId: HL,
         openerId: 'tgd-hl',
-        chiefAccountantId: 'ktt-hl',
+        chiefAccountantIds: ['ktt-hl'],
       }),
     ).toEqual(['gd-md', 'ktt-hl']);
   });
@@ -41,18 +41,39 @@ describe('choosePeriodReopenRecipients (Bảng 3.1 dòng 3, QT-84 f, j)', () => 
         ...base,
         companyId: MD,
         openerId: 'gd-md',
-        chiefAccountantId: 'ktt-md',
+        chiefAccountantIds: ['ktt-md'],
       }),
     ).toEqual(['tgd-hl', 'ktt-md']);
   });
 
-  it('H33: someone else with the cell reopens: the CEO and the named chief accountant', () => {
+  it('H33: someone else with the cell reopens: the CEO and the chief accountant', () => {
     expect(
       choosePeriodReopenRecipients({
         ...base,
         companyId: HL,
         openerId: 'kt-hl',
-        chiefAccountantId: 'ktt-hl',
+        chiefAccountantIds: ['ktt-hl'],
+      }),
+    ).toEqual(['tgd-hl', 'ktt-hl']);
+  });
+
+  it('H15, E33: every chief accountant but the one who reopened', () => {
+    const holders = { ...base, companyId: HL, openerId: 'ktt-a' };
+    expect(
+      choosePeriodReopenRecipients({ ...holders, chiefAccountantIds: ['ktt-a', 'ktt-b'] }),
+    ).toEqual(['tgd-hl', 'ktt-b']);
+    expect(choosePeriodReopenRecipients({ ...holders, chiefAccountantIds: ['ktt-a'] })).toEqual([
+      'tgd-hl',
+    ]);
+  });
+
+  it('one notice for a CEO who is the chief accountant too', () => {
+    expect(
+      choosePeriodReopenRecipients({
+        ...base,
+        companyId: HL,
+        openerId: 'kt-hl',
+        chiefAccountantIds: ['ktt-hl', 'tgd-hl'],
       }),
     ).toEqual(['tgd-hl', 'ktt-hl']);
   });
@@ -64,47 +85,58 @@ describe('choosePeriodReopenRecipients (Bảng 3.1 dòng 3, QT-84 f, j)', () => 
         rootCompanyId: HL,
         companyId: MD,
         openerId: 'ktt-md',
-        chiefAccountantId: 'ktt-md',
+        chiefAccountantIds: ['ktt-md'],
       }),
     ).toEqual(['tgd-hl']);
   });
 });
 
 describe('chooseRelockRecipients (Bảng 3.1 dòng 19)', () => {
-  it('H13: the named chief accountant when someone else reopened', () => {
+  it('H13: the chief accountant when someone else reopened', () => {
     expect(
       chooseRelockRecipients({
         ...base,
         companyId: HL,
         openerId: 'tgd-hl',
-        chiefAccountantId: 'ktt-hl',
+        chiefAccountantIds: ['ktt-hl'],
       }),
     ).toEqual(['ktt-hl']);
   });
 
-  it('H12: nobody when the named chief accountant reopened', () => {
+  it('H12: nobody when the chief accountant reopened', () => {
     expect(
       chooseRelockRecipients({
         ...base,
         companyId: HL,
         openerId: 'ktt-hl',
-        chiefAccountantId: 'ktt-hl',
+        chiefAccountantIds: ['ktt-hl'],
       }),
     ).toEqual([]);
   });
 
-  it('E24, QT-84 j: no named chief accountant and the only CEO reopened: the CEO of the other company', () => {
+  it('H15, E36: every other chief accountant, one of them having reopened or asked for it', () => {
+    expect(
+      chooseRelockRecipients({
+        ...base,
+        companyId: HL,
+        openerId: 'ktt-a',
+        chiefAccountantIds: ['ktt-a', 'ktt-b', 'ktt-c'],
+      }),
+    ).toEqual(['ktt-b', 'ktt-c']);
+  });
+
+  it('E24, QT-84 j: no chief accountant and the only CEO reopened: the CEO of the other company', () => {
     expect(
       chooseRelockRecipients({
         ...base,
         companyId: HL,
         openerId: 'tgd-hl',
-        chiefAccountantId: null,
+        chiefAccountantIds: [],
       }),
     ).toEqual(['gd-md']);
   });
 
-  it('no named chief accountant: the other CEOs of the company, never the opener', () => {
+  it('no chief accountant: the other CEOs of the company, never the opener', () => {
     expect(
       chooseRelockRecipients({
         ...base,
@@ -114,7 +146,7 @@ describe('chooseRelockRecipients (Bảng 3.1 dòng 19)', () => {
         ]),
         companyId: HL,
         openerId: 'tgd-hl',
-        chiefAccountantId: null,
+        chiefAccountantIds: [],
       }),
     ).toEqual(['tgd2-hl']);
     expect(
@@ -122,7 +154,7 @@ describe('chooseRelockRecipients (Bảng 3.1 dòng 19)', () => {
         ...base,
         companyId: HL,
         openerId: 'kt-hl',
-        chiefAccountantId: null,
+        chiefAccountantIds: [],
       }),
     ).toEqual(['tgd-hl']);
   });
@@ -140,7 +172,7 @@ describe('chooseRelockRecipients with more companies (QT-84 j)', () => {
         rootCompanyId: HL,
         companyId: HL,
         openerId: 'tgd-hl',
-        chiefAccountantId: null,
+        chiefAccountantIds: [],
       }),
     ).toEqual(['gd-md']);
   });
@@ -155,7 +187,7 @@ describe('chooseRelockRecipients with more companies (QT-84 j)', () => {
         rootCompanyId: HL,
         companyId: MD,
         openerId: 'kt-md',
-        chiefAccountantId: null,
+        chiefAccountantIds: [],
       }),
     ).toEqual(['tgd-hl']);
   });

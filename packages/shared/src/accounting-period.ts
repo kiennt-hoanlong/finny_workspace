@@ -105,7 +105,15 @@ export interface IExpiringReopenRequest {
   period: string;
 }
 
-/** What the "Khóa kỳ" dialog opens with (bước 3, 4, 3i, 4a, 4b). */
+/** An account of income, costs or results that still holds a balance when its year ends (4c). */
+export interface IUnsettledAccount {
+  accountId: string;
+  code: string;
+  /** In dong, always positive: which side it is on is not told. */
+  balance: number;
+}
+
+/** What the "Khóa kỳ" dialog opens with (bước 3, 4, 3i, 4a, 4b, 4c). */
 export interface IPeriodLockPreview {
   periodId: string;
   period: string;
@@ -119,6 +127,8 @@ export interface IPeriodLockPreview {
   canOpenUnclassifiedCash: boolean;
   /** 4a: `null` when no reopen request waits for the previous period. */
   expiringReopen: IExpiringReopenRequest | null;
+  /** 4c: by code. Empty but for the last period of a fiscal year. */
+  unsettledAccounts: IUnsettledAccount[];
 }
 
 /** Bước 4: the reason is optional; 4a must be confirmed when the preview named a request. */

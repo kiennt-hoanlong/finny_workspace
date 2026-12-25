@@ -1,12 +1,17 @@
 import { EApiErrorCode, EAuditModule, EStoredFilePurpose } from '@finny/shared';
-import { BadRequestException } from '@nestjs/common';
+import { BadRequestException, Logger } from '@nestjs/common';
 import { AppException } from '../../common/exceptions/app.exception';
 import { IAuditContext } from '../../common/interfaces/audit-context.interface';
 import { IAuthUser } from '../../common/interfaces/auth-user.interface';
+import { findDocumentRefusal } from '../../storage/document-check';
 import { UploadedFilesService } from '../../storage/uploaded-files.service';
 import { PermissionsService } from '../access-control/permissions.service';
 import { AuditLogService } from '../audit-log/audit-log.service';
 import { FileUploadsService } from './file-uploads.service';
+
+jest.mock('../../storage/document-check');
+
+const { UploadFileInvalid, UploadFileTypeNotAllowed } = EApiErrorCode;
 
 describe('FileUploadsService (FIN-13 model: a route a module, a purpose a route)', () => {
   const upload = jest.fn();
@@ -27,6 +32,7 @@ describe('FileUploadsService (FIN-13 model: a route a module, a purpose a route)
 
   beforeEach(() => {
     jest.resetAllMocks();
+    jest.mocked(findDocumentRefusal).mockResolvedValue(null);
     upload.mockResolvedValue({ id: 'f-1', fileName: 'a.pdf', sizeBytes: 1 });
   });
 
@@ -52,6 +58,40 @@ describe('FileUploadsService (FIN-13 model: a route a module, a purpose a route)
     expect(refusal instanceof AppException && refusal.code).toBe(EApiErrorCode.PermissionDenied);
     expect(recordRejection).toHaveBeenCalledTimes(1);
     expect(upload).not.toHaveBeenCalled();
+  });
+
+  it('R25, R26: a form that takes documents refuses any other file, and keeps nothing', async () => {
+    findHeld.mockResolvedValue(['FIN-02.view', 'FIN-02.create']);
+    const document = { ...confirmation, isDocument: true };
+    const refuse = (code: typeof UploadFileInvalid | typeof UploadFileTypeNotAllowed) => {
+      jest.mocked(findDocumentRefusal).mockResolvedValueOnce(code);
+      return service.upload(user, file, document, request).catch((error: unknown) => error);
+    };
+
+    expect(await refuse(UploadFileTypeNotAllowed)).toMatchObject({
+      status: 400,
+      code: UploadFileTypeNotAllowed,
+      mentions: ['a.pdf'],
+    });
+    expect(await refuse(UploadFileInvalid)).toMatchObject({ status: 400, code: UploadFileInvalid });
+    expect(findDocumentRefusal).toHaveBeenLastCalledWith('a.pdf', file.buffer);
+    expect(upload).not.toHaveBeenCalled();
+  });
+
+  it('a file that could not be checked is not kept, and the reason stays here', async () => {
+    findHeld.mockResolvedValue(['FIN-02.view', 'FIN-02.create']);
+    jest.mocked(findDocumentRefusal).mockRejectedValueOnce(new Error('Cannot find pdf.mjs'));
+    const logged = jest.spyOn(Logger.prototype, 'error').mockReturnValue();
+
+    const failure: unknown = await service
+      .upload(user, file, { ...confirmation, isDocument: true }, request)
+      .catch((error: unknown) => error);
+
+    expect(failure).toMatchObject({ status: 503, code: EApiErrorCode.UploadFileNotStored });
+    expect(String(failure)).not.toContain('pdf.mjs');
+    expect(logged).toHaveBeenCalledTimes(1);
+    expect(upload).not.toHaveBeenCalled();
+    logged.mockRestore();
   });
 
   it('asks no cell for a request to the CEO: the send route checks the module', async () => {

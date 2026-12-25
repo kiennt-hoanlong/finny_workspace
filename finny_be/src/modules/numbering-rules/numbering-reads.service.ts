@@ -86,10 +86,8 @@ export class NumberingReadsService {
       select: VOUCHER_TYPE_NUMBERING_SELECT,
     });
     types.sort((a, b) => a.name.localeCompare(b.name, 'vi'));
-    const [states, hasNumberedEntry] = await Promise.all([
-      this.readStates(this.prisma, companyId, [...types, null], today),
-      this.hasNumberedEntry(this.prisma, companyId),
-    ]);
+    const states = await this.readStates(this.prisma, companyId, [...types, null], today);
+    // 1a. An entry caught up locks no suggestion (QT-73 h), so it does not end the reminder.
     const unset = states.filter(
       (state) =>
         state.voucherType !== null && state.rules.length === 0 && !state.isSuggestionLocked,
@@ -98,7 +96,7 @@ export class NumberingReadsService {
       rows: states
         .map(composeNumberingRow)
         .filter((row) => matchesRowFilter(row.rules, filter, today)),
-      suggestedTypeCount: hasNumberedEntry ? null : unset.length,
+      suggestedTypeCount: unset.length,
     };
   }
 
@@ -251,14 +249,5 @@ export class NumberingReadsService {
       _min: { postedAt: true },
     });
     return first._min.postedAt ?? new Date();
-  }
-
-  /** 1a: the reminder shows until the company has an entry with a number. */
-  private async hasNumberedEntry(client: TClient, companyId: string): Promise<boolean> {
-    const entry = await client.journalEntry.findFirst({
-      where: { companyId, entryNumber: { not: null } },
-      select: { id: true },
-    });
-    return entry !== null;
   }
 }

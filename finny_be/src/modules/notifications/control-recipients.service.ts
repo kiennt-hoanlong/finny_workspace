@@ -103,14 +103,9 @@ export class ControlRecipientsService {
 
   /** A company deactivated or reactivated (QT-16.1 d). */
   async findForCompanyStatus(tx: Prisma.TransactionClient, companyId: string): Promise<string[]> {
-    const chiefAccountants = await tx.userCompanyRole.findMany({
-      where: { companyId, role: CompanyRole.CHIEF_ACCOUNTANT, user: ACTIVE_USER_WHERE },
-      orderBy: { userId: 'asc' },
-      select: { userId: true },
-    });
     return chooseCompanyStatusRecipients({
       directorsByCompany: await this.findDirectors(tx),
-      chiefAccountantIds: chiefAccountants.map(({ userId }) => userId),
+      chiefAccountantIds: await this.findActiveHolders(tx, companyId, CompanyRole.CHIEF_ACCOUNTANT),
     });
   }
 
@@ -167,14 +162,10 @@ export class ControlRecipientsService {
     companyId: string,
     openerId: string,
   ): Promise<{ control: string[]; relock: string[] }> {
-    const company = await tx.company.findUniqueOrThrow({
-      where: { id: companyId },
-      select: { chiefAccountant: { where: ACTIVE_USER_WHERE, select: { id: true } } },
-    });
     const input = {
       companyId,
       openerId,
-      chiefAccountantId: company.chiefAccountant?.id ?? null,
+      chiefAccountantIds: await this.findActiveHolders(tx, companyId, CompanyRole.CHIEF_ACCOUNTANT),
       directorsByCompany: await this.findDirectors(tx),
       rootCompanyId: await this.findRootCompanyId(tx),
     };
@@ -208,17 +199,25 @@ export class ControlRecipientsService {
     companyId: string,
     role: CompanyRole,
   ): Promise<string[]> {
+    return chooseRoleRecipients({
+      companyIds: [companyId],
+      holdersByCompany: new Map([[companyId, await this.findActiveHolders(tx, companyId, role)]]),
+      directorsByCompany: await this.findDirectors(tx),
+      rootCompanyId: await this.findRootCompanyId(tx),
+    });
+  }
+
+  private async findActiveHolders(
+    tx: Prisma.TransactionClient,
+    companyId: string,
+    role: CompanyRole,
+  ): Promise<string[]> {
     const holders = await tx.userCompanyRole.findMany({
       where: { companyId, role, user: ACTIVE_USER_WHERE },
       orderBy: { userId: 'asc' },
       select: { userId: true },
     });
-    return chooseRoleRecipients({
-      companyIds: [companyId],
-      holdersByCompany: new Map([[companyId, holders.map(({ userId }) => userId)]]),
-      directorsByCompany: await this.findDirectors(tx),
-      rootCompanyId: await this.findRootCompanyId(tx),
-    });
+    return holders.map(({ userId }) => userId);
   }
 
   private async findDirectors(tx: Prisma.TransactionClient): Promise<Map<string, string[]>> {

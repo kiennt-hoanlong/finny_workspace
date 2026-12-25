@@ -321,8 +321,20 @@ export const EApiErrorCode = {
   AccountStatusChanged: 'ACCOUNT_STATUS_CHANGED',
   /** 3a: a child account or another catalogue uses it (QT-02). */
   AccountInUse: 'ACCOUNT_IN_USE',
+  /** 1a (QT-10): the books leave something on it. `details`: one `IAccountBalanceRefusal`. */
+  AccountHasBalance: 'ACCOUNT_HAS_BALANCE',
   /** 6a of UC 4.1: the filters leave no account to export. */
   AccountExportEmpty: 'ACCOUNT_EXPORT_EMPTY',
+  /**
+   * 4d1 (QT-09 c): the parent keeps its cash sources. `mentions`: the parent's code, then the
+   * sources, or how many there are.
+   */
+  AccountParentUsedByCashSource: 'ACCOUNT_PARENT_USED_BY_CASH_SOURCE',
+  /**
+   * 4d (QT-09 b): the parent has entries; nothing is saved until it is sent again with
+   * `acknowledgeParentEntries`. `mentions`: the parent's code, then the child's.
+   */
+  AccountParentHasEntries: 'ACCOUNT_PARENT_HAS_ENTRIES',
 
   // FIN-13 journal entries. The three that say so carry the whole list of what is wrong in
   // `details`, each an `IJournalIssue`.
@@ -561,6 +573,8 @@ export const EApiErrorCode = {
   ExpenseItemDocumentNameTaken: 'EXPENSE_ITEM_DOCUMENT_NAME_TAKEN',
   /** Sửa 1a (QT-41 c). */
   ExpenseItemActiveIncomplete: 'EXPENSE_ITEM_ACTIVE_INCOMPLETE',
+  /** Sửa 1a of an item that is not deductible: its documents are not asked for (QT-41 c). */
+  ExpenseItemActiveNotDeductibleIncomplete: 'EXPENSE_ITEM_ACTIVE_NOT_DEDUCTIBLE_INCOMPLETE',
   /** QT-02: the code of a used item. */
   ExpenseItemCodeLocked: 'EXPENSE_ITEM_CODE_LOCKED',
   /** QT-93 h, issue #41: the code of an item Finny loads. */
@@ -611,6 +625,8 @@ export const EApiErrorCode = {
   ProjectEndBeforeStart: 'PROJECT_END_BEFORE_START',
   /** 4.15 bước 2: the customer is not an active partner marked as customer. */
   ProjectCustomerNotSelectable: 'PROJECT_CUSTOMER_NOT_SELECTABLE',
+  /** Bảng 4.15 dòng 4: a project with journal entries keeps a customer (mentions: the code). */
+  ProjectCustomerRequired: 'PROJECT_CUSTOMER_REQUIRED',
   /** Bảng 4.15 dòng 5: the manager is not an active user of the working company. */
   ProjectManagerNotSelectable: 'PROJECT_MANAGER_NOT_SELECTABLE',
   /** QT-93 h: the code of a project with journal entries. */
@@ -700,6 +716,8 @@ export const EApiErrorCode = {
   ApprovalAccountUnusable: 'APPROVAL_ACCOUNT_UNUSABLE',
   /** 6a, issue #21 câu 3. `mentions`: the currency code. */
   ApprovalCurrencyInactive: 'APPROVAL_CURRENCY_INACTIVE',
+  /** Xác nhận 2c (QT-59 g): something came in since the stop was asked for. `mentions`: the source. */
+  ApprovalCashSourceHasBalance: 'APPROVAL_CASH_SOURCE_HAS_BALANCE',
   /** FIN-21 4.9 bước 2: no reason, or only spaces (kiểm thêm #5). */
   ApprovalReasonRequired: 'APPROVAL_REASON_REQUIRED',
   ApprovalReasonTooLong: 'APPROVAL_REASON_TOO_LONG',
@@ -709,6 +727,10 @@ export const EApiErrorCode = {
   UploadFileTooLarge: 'UPLOAD_FILE_TOO_LARGE',
   /** The file storage did not keep the file (3m, FIN-21 kiểm thêm #11). */
   UploadFileNotStored: 'UPLOAD_FILE_NOT_STORED',
+  /** MSG-CHUNG-28: the name does not end as one of the files taken (mentions: the name). */
+  UploadFileTypeNotAllowed: 'UPLOAD_FILE_TYPE_NOT_ALLOWED',
+  /** MSG-CHUNG-27: not what its name says, or it cannot be opened. */
+  UploadFileInvalid: 'UPLOAD_FILE_INVALID',
   /** UC 4.2 nhánh 1c, issue #25 câu 9: a cash source waiting for the CEO uses the account. */
   AccountUsedByPendingCashSource: 'ACCOUNT_USED_BY_PENDING_CASH_SOURCE',
   /** FIN-02 UC 4.16 3a (MSG-CHUNG-24). `mentions`: the code, the company. */
@@ -751,6 +773,11 @@ export const EApiErrorCode = {
   CashSourceStatusChanged: 'CASH_SOURCE_STATUS_CHANGED',
   /** Xóa 4a (QT-02). */
   CashSourceInUse: 'CASH_SOURCE_IN_USE',
+  /**
+   * Ngừng dùng 3a (QT-59 g): the books leave something in it. `mentions`: the source, the amount,
+   * its currency and the decimals of that one; dong before what is left in a foreign currency.
+   */
+  CashSourceHasBalance: 'CASH_SOURCE_HAS_BALANCE',
   /** FIN-02 UC 4.7 Quy chế 3a (QT-34 a, MSG-CHUNG-24). `mentions`: the number, the company. */
   RegulationDocumentNoTaken: 'REGULATION_DOCUMENT_NO_TAKEN',
   /** Quy chế 3d. */
@@ -786,6 +813,8 @@ export const EApiErrorCode = {
   PolicyYearNotApplied: 'POLICY_YEAR_NOT_APPLIED',
   /** "Áp dụng cho năm" a second time. */
   PolicyYearAlreadyApplied: 'POLICY_YEAR_ALREADY_APPLIED',
+  /** 5b (QT-36 a): applied, with an entry posted in the year (mentions: the year, the next one). */
+  PolicyYearLocked: 'POLICY_YEAR_LOCKED',
   /** Tham số 3a. `mentions`: the setting key. */
   ControlValueOutOfRange: 'CONTROL_VALUE_OUT_OF_RANGE',
   /** Tham số 3a, confirmation off: no reason. */
@@ -850,6 +879,8 @@ export const EApiErrorCode = {
   // FIN-02 sample transactions (UC 4.11). `mentions` are named on each code.
   /** 4a (QT-48, MSG-CHUNG-24). `mentions`: the code. */
   SampleEntryCodeTaken: 'SAMPLE_ENTRY_CODE_TAKEN',
+  /** 4a1 (QT-48 a): a code of NV001 to NV103, kept for the entries Finny loads. `mentions`: it. */
+  SampleEntryCodeReserved: 'SAMPLE_ENTRY_CODE_RESERVED',
   /** QT-93 h (issue #59): a new code for a seeded or a used entry. */
   SampleEntryCodeLocked: 'SAMPLE_ENTRY_CODE_LOCKED',
   /** 4b (QT-49). */

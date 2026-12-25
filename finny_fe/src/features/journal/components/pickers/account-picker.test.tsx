@@ -104,6 +104,18 @@ describe('AccountPicker', () => {
     expect([asked.get('isPostable'), asked.get('postingLocked')]).toEqual(['true', 'false']);
   });
 
+  it('leaves out the parents the chart sends to place what it found', async () => {
+    const parent = makeAccount({ id: 'a-642', code: '642', name: 'Cấp trên', isPostable: false });
+    const locked = makeAccount({ id: 'a-64', code: '64', name: 'Khóa', postingLocked: true });
+    serveAccounts([locked, parent, RENT]);
+    renderWithProviders(<Harness filter={POSTING_ACCOUNT_FILTER} />, { locale: 'vi' });
+
+    await userEvent.type(getField(), '64');
+
+    await screen.findByRole('option', { name: /6427/ });
+    expect(getRows()).toEqual(['6427Chi phí dịch vụ mua ngoài']);
+  });
+
   it('takes the choice away when a clearable field is emptied, and keeps it otherwise', async () => {
     serveAccounts();
     const onPick = vi.fn();

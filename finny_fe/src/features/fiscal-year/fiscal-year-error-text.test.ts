@@ -7,6 +7,7 @@ import {
   getFiscalYearErrorField,
   getFiscalYearErrorSourceFields,
   getFiscalYearErrorText,
+  splitFiscalYearError,
 } from './fiscal-year-error-text';
 
 const i18n = createI18n('vi');
@@ -54,7 +55,7 @@ describe('getFiscalYearErrorText, word for word as UC 4.3 writes it', () => {
       '5d too long',
       EApiErrorCode.FirstFiscalYearTooLong,
       [],
-      'Năm tài chính đầu tiên dài tối đa 15 tháng. Hãy sửa ngày kết thúc',
+      'Năm tài chính đầu tiên phải ngắn hơn 15 tháng. Hãy sửa ngày kết thúc',
     ],
     [
       '5d too short',
@@ -244,11 +245,63 @@ describe('getFiscalYearErrorField', () => {
   });
 });
 
+describe('splitFiscalYearError (bước 5: mỗi ô một câu)', () => {
+  const year = {
+    field: 'year',
+    code: EApiErrorCode.FiscalYearEndMismatch,
+    mentions: ['2030', '2029-03-31'],
+  };
+  const startDate = {
+    field: 'startDate',
+    code: EApiErrorCode.FiscalYearStartNotContiguous,
+    mentions: ['2028-01-01', '2027'],
+  };
+
+  it('E43 makes a refusal of each field, each with its own sentence', () => {
+    const error = new ApiError(409, 'English', { ...year, fieldErrors: [year, startDate] });
+
+    const parts = splitFiscalYearError(error);
+
+    expect(parts.map(getFiscalYearErrorField)).toEqual(['year', 'startDate']);
+    expect(parts.map((part) => getFiscalYearErrorText(part, context))).toEqual([
+      'Năm 2030 không khớp ngày kết thúc 31/03/2029. Hãy sửa năm hoặc ngày kết thúc',
+      'Năm tài chính phải bắt đầu ngày 01/01/2028, ngay sau ngày kết thúc của năm 2027. Hãy sửa ngày bắt đầu',
+    ]);
+  });
+
+  it('keeps a refusal without fields, or naming one the form has not, as it came', () => {
+    const plain = refusal(409, EApiErrorCode.FiscalYearTaken, ['Mindra', '2027']);
+    const foreign = new ApiError(400, 'English', {
+      code: EApiErrorCode.FieldsRejected,
+      fieldErrors: [year, { field: 'reason', code: EApiErrorCode.FieldRequired, mentions: [] }],
+    });
+
+    expect(splitFiscalYearError(plain)).toEqual([plain]);
+    expect(splitFiscalYearError(foreign)).toEqual([foreign]);
+  });
+});
+
+describe('the year waiting for the CEO (QT-93 f)', () => {
+  it('R33 names the year and what was refused', () => {
+    expect(textOf(EApiErrorCode.ApprovalTargetLocked, ['FISCAL_YEAR', '2027', 'UPDATE'])).toBe(
+      'Năm tài chính 2027 đang có yêu cầu chờ xác nhận nên chưa sửa được. Hãy chờ kết quả hoặc rút yêu cầu đó',
+    );
+  });
+});
+
 describe('getFiscalYearErrorSourceFields', () => {
   it('5f is about "Năm" and the end date, though it shows under "Năm"', () => {
     expect(
       getFiscalYearErrorSourceFields(refusal(409, EApiErrorCode.FiscalYearEndMismatch)),
     ).toEqual(['year', 'endDate']);
+  });
+
+  it.each([
+    EApiErrorCode.FirstFiscalYearTooShort,
+    EApiErrorCode.FirstFiscalYearTooLong,
+    EApiErrorCode.FirstFiscalYearEndNotQuarter,
+  ])('%s names an end day reckoned from the start date: it is about both', (code) => {
+    expect(getFiscalYearErrorSourceFields(refusal(409, code))).toEqual(['endDate', 'startDate']);
   });
 
   it('a refusal about one field names that field', () => {

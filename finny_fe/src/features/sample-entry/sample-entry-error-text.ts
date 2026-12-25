@@ -24,6 +24,7 @@ export interface ISampleEntryErrorTextContext {
 /** The refusals of UC 4.11 and what they quote, in the order of `mentions`. */
 const MENTIONS: Partial<Record<EApiErrorCode, readonly string[]>> = {
   [EApiErrorCode.SampleEntryCodeTaken]: ['code'],
+  [EApiErrorCode.SampleEntryCodeReserved]: ['code'],
   [EApiErrorCode.SampleEntryCodeLocked]: [],
   [EApiErrorCode.SampleEntryNoLines]: [],
   [EApiErrorCode.SampleEntryLineAccountMissing]: [],
@@ -39,6 +40,7 @@ export type TSampleEntryErrorField = 'code' | 'name' | 'lines';
 
 const FIELD_OF_CODE: Partial<Record<EApiErrorCode, TSampleEntryErrorField>> = {
   [EApiErrorCode.SampleEntryCodeTaken]: 'code',
+  [EApiErrorCode.SampleEntryCodeReserved]: 'code',
   [EApiErrorCode.SampleEntryCodeLocked]: 'code',
   [EApiErrorCode.SampleEntryNameRequired]: 'name',
   [EApiErrorCode.SampleEntryNoLines]: 'lines',

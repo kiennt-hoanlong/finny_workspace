@@ -30,7 +30,8 @@ const line = (
 });
 
 const save = (overrides: Partial<ISaveFacts> = {}): ISaveFacts => ({
-  code: 'NV001',
+  code: 'NV104',
+  isCodeNew: true,
   name: 'Trả tiền thuê kho',
   lines: [line(1), line(2)],
   isCodeTaken: false,
@@ -63,8 +64,35 @@ describe('findSaveConflict (4.11 bước 4, diagram order 4d, 4e, 4a, 4b, 4c)', 
   it('R05 refuses a code in use with 4a, naming it (MSG-CHUNG-24)', () => {
     expect(findSaveConflict(save({ isCodeTaken: true }))).toEqual({
       code: EApiErrorCode.SampleEntryCodeTaken,
-      mentions: ['NV001'],
+      mentions: ['NV104'],
     });
+  });
+
+  it.each(['NV001', 'NV060', 'NV103', 'nv060'])(
+    'R13, R15 refuses %s, kept for the entries Finny loads, with 4a1',
+    (code) => {
+      expect(findSaveConflict(save({ code }))).toEqual({
+        code: EApiErrorCode.SampleEntryCodeReserved,
+        mentions: [code],
+      });
+    },
+  );
+
+  it.each(['NV104', 'NV000', 'NV60', 'NV0601', 'NV060A', 'BH-01'])(
+    'E48, E49 takes %s, outside NV001 to NV103',
+    (code) => {
+      expect(findSaveConflict(save({ code }))).toBeNull();
+    },
+  );
+
+  it('R14 tells a code of the range that exists 4a, not 4a1', () => {
+    expect(findSaveConflict(save({ code: 'NV005', isCodeTaken: true }))?.code).toBe(
+      EApiErrorCode.SampleEntryCodeTaken,
+    );
+  });
+
+  it('E47, E50 lets an entry keep the code it has in the range', () => {
+    expect(findSaveConflict(save({ code: 'NV060', isCodeNew: false }))).toBeNull();
   });
 
   it('R07 refuses an entry without lines with 4b', () => {
@@ -209,17 +237,22 @@ describe('findStatusConflict (QT-93 e)', () => {
 });
 
 describe('composeNextSampleEntryCode (4.11 bước 2)', () => {
-  it('H04 follows the largest NVxxx code', () => {
-    expect(composeNextSampleEntryCode(['NV001', 'NV062', 'NV010'])).toBe('NV063');
+  it('H20 follows the largest NVxxx code', () => {
+    expect(composeNextSampleEntryCode(['NV001', 'NV105', 'NV104'])).toBe('NV106');
+    expect(composeNextSampleEntryCode(['NV103', 'nv104'])).toBe('NV105');
+  });
+
+  it('H19, E47 starts after the range of the entries Finny loads', () => {
+    expect(composeNextSampleEntryCode(['NV001', 'NV056'])).toBe('NV104');
+    expect(composeNextSampleEntryCode(['NV056', 'NV060'])).toBe('NV104');
   });
 
   it('E02 goes past three digits and skips codes of another shape', () => {
-    expect(composeNextSampleEntryCode(['NV099'])).toBe('NV100');
     expect(composeNextSampleEntryCode(['NV999', 'TEST-1', 'NVX'])).toBe('NV1000');
   });
 
-  it('starts at NV001 on an empty catalogue', () => {
-    expect(composeNextSampleEntryCode([])).toBe('NV001');
+  it('starts at NV104 on an empty catalogue', () => {
+    expect(composeNextSampleEntryCode([])).toBe('NV104');
   });
 });
 

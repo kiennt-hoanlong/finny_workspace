@@ -8,7 +8,13 @@ import {
   EPermissionAction,
   UPLOAD_FILE_MAX_BYTES,
 } from '@finny/shared';
-import { AccountingPolicyKey, CompanyRole, OutboxStatus, PeriodLockAction } from '@prisma/client';
+import {
+  AccountingPolicyKey,
+  CompanyRole,
+  OutboxStatus,
+  PeriodLockAction,
+  Prisma,
+} from '@prisma/client';
 import { addDays, calendarDateOf } from '../src/common/rules/calendar';
 import { RetentionJobService } from '../src/modules/scheduler/retention-job.service';
 import {
@@ -24,6 +30,8 @@ import {
 import { IReply, uploadFile } from './support/api';
 import { ITestApp, startApp } from './support/app';
 import { resetDatabase } from './support/database';
+import { BLANK_PDF, composePdf } from './support/documents';
+import { runInOrder } from './support/overlap';
 import {
   accountingPeriodSchema,
   fiscalYearDefaultsSchema,
@@ -227,10 +235,10 @@ describe('FIN-02 UC 4.3: fiscal years and periods', () => {
     });
 
     it('H06, H14, E10 an unusual first year is saved only once confirmed', async () => {
-      const fifteenMonths = { year: 2028, startDate: '2027-01-01', endDate: '2028-03-31' };
+      const almostFifteen = { year: 2027, startDate: '2026-10-15', endDate: '2027-12-31' };
 
-      const asked = await open(kttMd, fifteenMonths);
-      const year = await opened(kttMd, { ...fifteenMonths, isUnusualFirstYearConfirmed: true });
+      const asked = await open(kttMd, almostFifteen);
+      const year = await opened(kttMd, { ...almostFifteen, isUnusualFirstYearConfirmed: true });
 
       expect(asked.code).toBe(EApiErrorCode.FirstFiscalYearConfirmationRequired);
       expect(year.periodCount).toBe(15);
@@ -283,6 +291,34 @@ describe('FIN-02 UC 4.3: fiscal years and periods', () => {
       expect(await lines(EAuditAction.Create)).toHaveLength(2);
     });
 
+    it('E43 tells every field that is wrong at once, the first one on top', async () => {
+      await opened(ktt, calendarYear(2027));
+
+      const reply = await open(ktt, {
+        year: 2030,
+        startDate: '2028-04-01',
+        endDate: '2029-03-31',
+      });
+
+      expect(reply.status).toBe(409);
+      expect(reply.code).toBe(EApiErrorCode.FiscalYearEndMismatch);
+      expect(mentionsOf(reply)).toEqual(['2030', '2029-03-31']);
+      expect(reply.body).toMatchObject({
+        fieldErrors: [
+          {
+            field: 'year',
+            code: EApiErrorCode.FiscalYearEndMismatch,
+            mentions: ['2030', '2029-03-31'],
+          },
+          {
+            field: 'startDate',
+            code: EApiErrorCode.FiscalYearStartNotContiguous,
+            mentions: ['2028-01-01', '2027'],
+          },
+        ],
+      });
+    });
+
     it('R05 (5e) a later year that does not start on the first day of a quarter is refused', async () => {
       await app.prisma.fiscalYear.create({
         data: {
@@ -307,7 +343,7 @@ describe('FIN-02 UC 4.3: fiscal years and periods', () => {
       const tooLong = await open(kttMd, {
         year: 2028,
         startDate: '2027-01-01',
-        endDate: '2028-06-30',
+        endDate: '2028-03-31',
       });
       const tooShort = await open(kttMd, {
         year: 2027,
@@ -315,7 +351,7 @@ describe('FIN-02 UC 4.3: fiscal years and periods', () => {
         endDate: '2027-12-31',
       });
       const notQuarter = await open(kttMd, { ...calendarYear(2027), endDate: '2027-11-30' });
-      const backwards = await open(kttMd, { ...calendarYear(2026), endDate: '2025-12-31' });
+      const backwards = await open(kttMd, { ...calendarYear(2026), startDate: '2026-12-31' });
 
       expect([tooLong.code, tooShort.code, notQuarter.code, backwards.code]).toEqual([
         EApiErrorCode.FirstFiscalYearTooLong,
@@ -543,7 +579,7 @@ describe('FIN-02 UC 4.3: fiscal years and periods', () => {
 
   describe('files (Bảng 4.3 rows 9, 12)', () => {
     it('H05 a notice is uploaded, attached by its uploader once, and downloaded as a file', async () => {
-      const bytes = Buffer.from('%PDF-1.7 thông báo chế độ kế toán');
+      const bytes = composePdf(['(thong bao che do ke toan)']);
       const file = await uploaded(ktt, 'thong-bao.pdf', bytes);
 
       const year = await opened(ktt, {
@@ -573,7 +609,7 @@ describe('FIN-02 UC 4.3: fiscal years and periods', () => {
     });
 
     it('C4 the file of a year of another company is not found', async () => {
-      const file = await uploaded(kttMd, 'thong-bao.pdf', Buffer.from('x'));
+      const file = await uploaded(kttMd, 'thong-bao.pdf', BLANK_PDF);
       const year = await opened(kttMd, { ...calendarYear(2027), taxNoticeFileId: file.id });
 
       const own = await downloadStatus(kttMd, year.id);
@@ -588,7 +624,7 @@ describe('FIN-02 UC 4.3: fiscal years and periods', () => {
     it('C1, C4 the 02:00 job removes only a file no record ever took', async () => {
       const [held, takenOff, ofDeletedYear, neverAttached] = await Promise.all(
         ['giu.pdf', 'da-go.pdf', 'nam-da-xoa.pdf', 'bo-quen.pdf'].map((name) =>
-          uploaded(ktt, name, Buffer.from(name)),
+          uploaded(ktt, name, composePdf([`(${name})`])),
         ),
       );
       const first = await opened(ktt, { ...calendarYear(2025), taxNoticeFileId: takenOff?.id });
@@ -620,7 +656,7 @@ describe('FIN-02 UC 4.3: fiscal years and periods', () => {
     });
 
     it('a file someone else uploaded is not attached', async () => {
-      const file = await uploaded(ktt, 'thong-bao.pdf', Buffer.from('x'));
+      const file = await uploaded(ktt, 'thong-bao.pdf', BLANK_PDF);
       const kt = await registerWith(CompanyRole.ACCOUNTANT, [Create, Update]);
 
       const reply = await open(kt, { ...calendarYear(2025), taxNoticeFileId: file.id });
@@ -630,7 +666,11 @@ describe('FIN-02 UC 4.3: fiscal years and periods', () => {
     });
 
     it('E06, R10 (5g) 20 MB is kept; one byte more is refused by its own code and nothing is kept', async () => {
-      const atLimit = await upload(ktt, 'vua-du.pdf', Buffer.alloc(UPLOAD_FILE_MAX_BYTES));
+      const missing = UPLOAD_FILE_MAX_BYTES - composePdf([`<< /X () >>`]).length;
+      // The offset of the table takes 7 digits more than in the small file.
+      const largest = composePdf([`<< /X (${'a'.repeat(missing - 5)}) >>`]);
+      expect(largest).toHaveLength(UPLOAD_FILE_MAX_BYTES);
+      const atLimit = await upload(ktt, 'vua-du.pdf', largest);
       const overLimit = await upload(ktt, 'qua-lon.pdf', Buffer.alloc(UPLOAD_FILE_MAX_BYTES + 1));
 
       expect(atLimit.status).toBe(201);
@@ -642,7 +682,7 @@ describe('FIN-02 UC 4.3: fiscal years and periods', () => {
     it('R24 an upload needs Tạo or Sửa: a viewer is refused and it is logged', async () => {
       const viewer = await registerWith(CompanyRole.MANAGER, []);
 
-      const reply = await upload(viewer, 'a.pdf', Buffer.from('x'));
+      const reply = await upload(viewer, 'a.pdf', BLANK_PDF);
 
       expect(reply.status).toBe(403);
       expect(await rejections()).toBe(1);
@@ -655,7 +695,7 @@ describe('FIN-02 UC 4.3: fiscal years and periods', () => {
         ktt,
         '/cash-sources/attachments/upload',
         'a.pdf',
-        Buffer.from('x'),
+        BLANK_PDF,
       );
       const file = { id: uploadedFileSchema.parse(other.data).storedFileId };
 
@@ -672,7 +712,7 @@ describe('FIN-02 UC 4.3: fiscal years and periods', () => {
     it('H09 a first date with its file is saved and the CEO of the company is told', async () => {
       const kt = await registerWith(CompanyRole.ACCOUNTANT, [Create, Update]);
       const year = await opened(ktt, calendarYear(2025));
-      const file = await uploaded(kt, 'bctc-2025.pdf', Buffer.from('%PDF-1.7 báo cáo'));
+      const file = await uploaded(kt, 'bctc-2025.pdf', BLANK_PDF);
 
       const reply = await edit(kt, year.id, {
         expectedUpdatedAt: year.updatedAt,
@@ -724,7 +764,7 @@ describe('FIN-02 UC 4.3: fiscal years and periods', () => {
           })
         ).data,
       );
-      const file = await uploaded(ktt, 'bctc-2025.pdf', Buffer.from('x'));
+      const file = await uploaded(ktt, 'bctc-2025.pdf', BLANK_PDF);
       const body = { expectedUpdatedAt: filled.updatedAt };
 
       const cleared = await edit(ktt, year.id, { ...body, fsIssuedOn: null });
@@ -741,7 +781,7 @@ describe('FIN-02 UC 4.3: fiscal years and periods', () => {
         fsFileId: file.id,
       });
       const attached = fiscalYearSchema.parse(withFile.data);
-      const other = await uploaded(ktt, 'bctc-2025-moi.pdf', Buffer.from('y'));
+      const other = await uploaded(ktt, 'bctc-2025-moi.pdf', composePdf(['(moi)']));
       const replaced = await edit(ktt, year.id, {
         expectedUpdatedAt: attached.updatedAt,
         fsFileId: other.id,
@@ -773,7 +813,7 @@ describe('FIN-02 UC 4.3: fiscal years and periods', () => {
   describe('a filled issue date or its file through the CEO (ngoại lệ 3c, QT-87 c)', () => {
     it('H27, H28, R32: the change waits with the old values in force; confirmed, the old file stays as replaced', async () => {
       const year = await opened(ktt, calendarYear(2025));
-      const file = await uploaded(ktt, 'bctc-2025.pdf', Buffer.from('x'));
+      const file = await uploaded(ktt, 'bctc-2025.pdf', BLANK_PDF);
       const filled = fiscalYearSchema.parse(
         (
           await edit(ktt, year.id, {
@@ -783,7 +823,7 @@ describe('FIN-02 UC 4.3: fiscal years and periods', () => {
           })
         ).data,
       );
-      const next = await uploaded(ktt, 'bctc-2025-v2.pdf', Buffer.from('y'));
+      const next = await uploaded(ktt, 'bctc-2025-v2.pdf', composePdf(['(moi)']));
 
       const sent = await edit(ktt, year.id, {
         expectedUpdatedAt: filled.updatedAt,
@@ -832,6 +872,122 @@ describe('FIN-02 UC 4.3: fiscal years and periods', () => {
         replacedFsFiles: [{ id: file.id }],
       });
       expect(download.status).toBe(200);
+    });
+
+    it('R33, R34 (QT-93 f): the whole year is locked while the change waits, free once withdrawn', async () => {
+      const year = await opened(ktt, calendarYear(2025));
+      const filled = fiscalYearSchema.parse(
+        (await edit(ktt, year.id, { expectedUpdatedAt: year.updatedAt, fsIssuedOn: '2026-01-01' }))
+          .data,
+      );
+      const waiting = fiscalYearSchema.parse(
+        (
+          await edit(ktt, year.id, {
+            expectedUpdatedAt: filled.updatedAt,
+            fsIssuedOn: '2026-01-05',
+            approvalReason: 'Nộp lại',
+          })
+        ).data,
+      );
+      const notice = { expectedUpdatedAt: waiting.updatedAt, taxNoticeNo: '12/TB-HL' };
+
+      const edited = await edit(ktt, year.id, notice);
+      const removed = await remove(ktt, year.id, waiting.updatedAt);
+
+      expect([edited.status, removed.status]).toEqual([409, 409]);
+      expect([edited.code, removed.code]).toEqual([
+        EApiErrorCode.ApprovalTargetLocked,
+        EApiErrorCode.ApprovalTargetLocked,
+      ]);
+      expect(mentionsOf(edited)).toEqual(['FISCAL_YEAR', '2025', 'UPDATE']);
+      expect(mentionsOf(removed)).toEqual(['FISCAL_YEAR', '2025', 'DELETE']);
+      expect((await list(ktt)).find(({ id }) => id === year.id)?.taxNoticeNo).toBeNull();
+
+      const request = await app.prisma.approvalRequest.findFirstOrThrow();
+      await app.api.post(`/approvals/${request.id}/withdraw`, { ...ktt, ip: IP });
+      expect((await edit(ktt, year.id, notice)).status).toBe(200);
+    });
+
+    describe('sent while someone else writes the year', () => {
+      /** Every write ends with the log: held here, both have read the year and written their part. */
+      const holdLog = (tx: Prisma.TransactionClient) =>
+        tx.$queryRaw`SELECT "id" FROM "audit_log_head" FOR UPDATE`;
+      const filledYear = async () => {
+        const year = await opened(ktt, calendarYear(2025));
+        const reply = await edit(ktt, year.id, {
+          expectedUpdatedAt: year.updatedAt,
+          fsIssuedOn: '2026-01-01',
+        });
+        return fiscalYearSchema.parse(reply.data);
+      };
+      type TYear = Awaited<ReturnType<typeof filledYear>>;
+      const sendChange = (year: TYear) =>
+        edit(ktt, year.id, {
+          expectedUpdatedAt: year.updatedAt,
+          fsIssuedOn: '2026-01-05',
+          approvalReason: 'Nộp lại',
+        });
+      const editNotice = (year: TYear) =>
+        edit(ktt2, year.id, { expectedUpdatedAt: year.updatedAt, taxNoticeNo: '12/TB-HL' });
+      const removeYear = (year: TYear) => remove(ktt2, year.id, year.updatedAt);
+      const stateOf = async ({ id }: TYear) => {
+        const row = await app.prisma.fiscalYear.findUnique({ where: { id } });
+        return {
+          isThere: row !== null,
+          taxNoticeNo: row?.taxNoticeNo ?? null,
+          pending: await app.prisma.approvalRequest.count({
+            where: { targetKey: id, status: 'PENDING' },
+          }),
+        };
+      };
+
+      it.each([
+        ['an edit of another field', editNotice],
+        ['a delete', removeYear],
+      ])('before %s: the change waits, and the year stays as it was', async (_case, write) => {
+        const year = await filledYear();
+
+        const [sent, refused] = await runInOrder(
+          app,
+          holdLog,
+          () => sendChange(year),
+          () => write(year),
+        );
+
+        expect(sent.status).toBe(200);
+        expect([refused.status, refused.code]).toEqual([409, EApiErrorCode.ApprovalTargetLocked]);
+        expect(await stateOf(year)).toEqual({ isThere: true, taxNoticeNo: null, pending: 1 });
+      });
+
+      it('after an edit of another field: nothing waits', async () => {
+        const year = await filledYear();
+
+        const [edited, refused] = await runInOrder(
+          app,
+          holdLog,
+          () => editNotice(year),
+          () => sendChange(year),
+        );
+
+        expect(edited.status).toBe(200);
+        expect([refused.status, refused.code]).toEqual([409, EApiErrorCode.FiscalYearChanged]);
+        expect(await stateOf(year)).toEqual({ isThere: true, taxNoticeNo: '12/TB-HL', pending: 0 });
+      });
+
+      it('after a delete: nothing waits for a year that is gone', async () => {
+        const year = await filledYear();
+
+        const [removed, refused] = await runInOrder(
+          app,
+          holdLog,
+          () => removeYear(year),
+          () => sendChange(year),
+        );
+
+        expect(removed.status).toBe(204);
+        expect(refused.code).toBe(EApiErrorCode.FiscalYearRemoved);
+        expect(await stateOf(year)).toEqual({ isThere: false, taxNoticeNo: null, pending: 0 });
+      });
     });
 
     it('H29, H30: refused or withdrawn, the year keeps its date', async () => {

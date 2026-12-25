@@ -12,7 +12,7 @@ import type { TFiscalYearFormFile, TFiscalYearFormValues } from './schemas';
 import type { IFiscalYearDatesBase, IFiscalYearFileIds, IMonthlyPeriod } from './types';
 
 const ISO_DAY = /^(\d{4})-(\d{2})-(\d{2})$/;
-/** No fiscal year is longer than 15 months; a span far beyond that is a typing slip, not a year. */
+/** Every fiscal year is shorter than 15 months; a span far beyond that is a typing slip, not a year. */
 const MAX_PERIODS = 36;
 
 const toIso = (date: Date): string => date.toISOString().slice(0, 10);
@@ -27,9 +27,6 @@ const parseIso = (iso: string | null): Date | null => {
 
 const lastDayOfMonth = (year: number, month: number): Date =>
   new Date(Date.UTC(year, month + 1, 0));
-
-const isLastDayOfMonth = (date: Date): boolean =>
-  date.getUTCDate() === lastDayOfMonth(date.getUTCFullYear(), date.getUTCMonth()).getUTCDate();
 
 /**
  * The periods Finny makes of a year (QT-14): one a calendar month, numbered from 1. A year that
@@ -81,28 +78,31 @@ const HASH_GROUP = /.{1,4}/g;
 export const formatLedgerHash = (hash: string): string =>
   (hash.slice(0, HASH_SHOWN).toUpperCase().match(HASH_GROUP) ?? []).join('-');
 
-/** `iso` moved by whole years; the last day of a month stays the last day (29/02). */
-const shiftYears = (iso: string, years: number): string => {
-  const date = parseIso(iso);
-  if (!date) return iso;
-  const monthEnd = lastDayOfMonth(date.getUTCFullYear() + years, date.getUTCMonth());
-  const day = isLastDayOfMonth(date)
-    ? monthEnd.getUTCDate()
-    : Math.min(date.getUTCDate(), monthEnd.getUTCDate());
-  return toIso(new Date(Date.UTC(monthEnd.getUTCFullYear(), monthEnd.getUTCMonth(), day)));
-};
+/** The last day of a year of twelve months that starts on `start` (QT-13). */
+const endOfTwelveMonths = (start: Date): Date =>
+  new Date(
+    Date.UTC(
+      start.getUTCFullYear(),
+      start.getUTCMonth() + FISCAL_YEAR_MONTHS,
+      start.getUTCDate() - 1,
+    ),
+  );
 
 /**
  * The two dates a change of "Năm" fills (Bảng 4.3 row 2): the calendar year for the first year of
- * a company (3a), the dates the form opened with moved by as many years for a later one.
+ * a company (3a). A later one still starts the day after the year before it, and ends twelve
+ * months on: a year that does not follow is refused by the save (5f).
  */
 export const getDatesForYear = (
   year: number,
   base: IFiscalYearDatesBase,
 ): { startDate: string; endDate: string } => {
   if (base.isFirstYear) return { startDate: `${year}-01-01`, endDate: `${year}-12-31` };
-  const years = year - base.year;
-  return { startDate: shiftYears(base.startDate, years), endDate: shiftYears(base.endDate, years) };
+  const start = parseIso(base.startDate);
+  return {
+    startDate: base.startDate,
+    endDate: start ? toIso(endOfTwelveMonths(start)) : base.endDate,
+  };
 };
 
 /** Whether the two dates make a year of exactly twelve months (QT-13). */
@@ -110,11 +110,18 @@ export const isTwelveMonths = (startDate: string | null, endDate: string | null)
   const start = parseIso(startDate);
   const end = parseIso(endDate);
   if (!start || !end) return false;
-  const nextStart = new Date(
-    Date.UTC(start.getUTCFullYear(), start.getUTCMonth() + FISCAL_YEAR_MONTHS, start.getUTCDate()),
-  );
-  return nextStart.getTime() - end.getTime() === 24 * 60 * 60 * 1000;
+  return endOfTwelveMonths(start).getTime() === end.getTime();
 };
+
+/** Thông tư 99 is in force from this day (its Điều 31 khoản 1). */
+const CIRCULAR_99_START = '2026-01-01';
+
+/**
+ * QT-15 a: what "Chế độ kế toán của version gốc" reads. A year that starts before Thông tư 99 is
+ * entered back, its figures converted from Thông tư 133.
+ */
+export const getBaseRegimeKey = (startDate: string | null): 'regime' | 'regimeConverted' =>
+  startDate !== null && startDate < CIRCULAR_99_START ? 'regimeConverted' : 'regime';
 
 /** "Mở năm tài chính" as it opens (UC 4.3 bước 3, 3a). */
 export const toCreateFormValues = (defaults: IFiscalYearDefaults): TFiscalYearFormValues => ({

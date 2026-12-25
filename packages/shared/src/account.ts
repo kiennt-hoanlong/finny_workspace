@@ -3,6 +3,7 @@
  * use. Their types match the enums Prisma generates, so a value added on one side only stops the
  * build.
  */
+import type { IApiErrorDetail } from './api-response';
 import type { ECatalogStatusFilter } from './sample-entry';
 
 export const EAccountType = {
@@ -134,6 +135,8 @@ export interface ICreateAccountInput extends Partial<TAccountTracking> {
   postingLocked?: boolean;
   /** Left out: the parent's level. Set only with the "Đổi chính sách" cell (QT-81). */
   manualControlLevel?: EManualControlLevel;
+  /** 4d: "Thêm" was chosen, the parent has entries and takes no new one from now on (QT-09 b). */
+  acknowledgeParentEntries?: boolean;
   /**
    * UC 4.2 nhánh 4e: sent again after the warning, with either button ("Vẫn lưu", "Khai báo quy
    * chế"); without it, a company that has no regulation on accounts gets the warning first.
@@ -174,4 +177,38 @@ export interface IAccountExport {
 export interface IAccountRaisePreview {
   codes: string[];
   otherCompanyCount: number;
+}
+
+/** UC 4.2 nhánh 1a: what is left on an account, by the first of these that is. */
+export const EAccountBalanceLeft = {
+  /** In dong, at the working company. */
+  Total: 'TOTAL',
+  /** Nothing in all, but one party still owes or is owed. */
+  Party: 'PARTY',
+  /** Nothing in dong, but something in a foreign currency. */
+  Currency: 'CURRENCY',
+  /** Whatever it is, at another company the user views. */
+  OtherCompany: 'OTHER_COMPANY',
+  /** Only at a company the user does not view, which is not named. */
+  HiddenCompany: 'HIDDEN_COMPANY',
+} as const;
+
+export type EAccountBalanceLeft = (typeof EAccountBalanceLeft)[keyof typeof EAccountBalanceLeft];
+
+/** Why an account is not put out of use (QT-10): the `details` of `ACCOUNT_HAS_BALANCE`. */
+export interface IAccountBalanceRefusal extends IApiErrorDetail {
+  code: EAccountBalanceLeft;
+  accountId: string;
+  accountCode: string;
+  /** `null` for a company the user does not view. */
+  companyName: string | null;
+  /**
+   * What is left, of `TOTAL`, `PARTY` and `CURRENCY`: debit is positive, in dong or in the currency
+   * named. `null` for someone without View of FIN-13, who has no "Xem sổ" either.
+   */
+  left: {
+    amount: number;
+    partyName: string | null;
+    currency: { code: string; decimals: number } | null;
+  } | null;
 }

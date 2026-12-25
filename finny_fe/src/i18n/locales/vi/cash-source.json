@@ -163,8 +163,8 @@
     "workingCompanyChanged": "Bạn đã chuyển sang pháp nhân khác. Hãy mở lại biểu mẫu ở pháp nhân cần lưu",
     "CASH_SOURCE_CODE_TAKEN": "Mã nguồn tiền {{code}} đã có ở {{company}}. Hãy nhập mã nguồn tiền khác",
     "CASH_SOURCE_NAME_REQUIRED": "Chưa nhập Tên nguồn tiền. Hãy nhập Tên nguồn tiền",
-    "CASH_SOURCE_ACCOUNT_REQUIRED": "Chưa chọn Tài khoản kế toán. Hãy chọn tài khoản 111 hoặc 112",
-    "CASH_SOURCE_ACCOUNT_NOT_CASH": "Nguồn tiền chỉ gắn tài khoản thuộc nhóm 111, 112. Hãy chọn tài khoản 111 hoặc 112",
+    "CASH_SOURCE_ACCOUNT_REQUIRED": "Chưa chọn Tài khoản kế toán. Hãy chọn tài khoản chi tiết thuộc nhóm 111 hoặc 112, như 1121",
+    "CASH_SOURCE_ACCOUNT_NOT_CASH": "Nguồn tiền chỉ gắn tài khoản thuộc nhóm 111, 112. Hãy chọn tài khoản chi tiết thuộc nhóm 111 hoặc 112, như 1121",
     "CASH_SOURCE_ACCOUNT_MISMATCH": "Quỹ tiền mặt gắn 111; ngân hàng, ví gắn 112; ngoại tệ gắn 1112 hoặc 1122. Hãy chọn lại",
     "CASH_SOURCE_BANK_REQUIRED": "Nguồn tiền ngân hàng chưa có ngân hàng hoặc số tài khoản. Hãy chọn ngân hàng và nhập số tài khoản",
     "CASH_SOURCE_AMOUNT_NEGATIVE": "Giá trị không được nhỏ hơn 0. Hãy nhập lại",
@@ -180,7 +180,11 @@
     "CASH_SOURCE_REACTIVATE_ACCOUNT_UNUSABLE": "Chưa dùng lại được nguồn tiền {{source}}: tài khoản {{account}} đã ngừng dùng hoặc không còn được hạch toán. Hãy dùng lại tài khoản {{account}} trước",
     "CASH_SOURCE_STATUS_CHANGED": "Việc này vừa được người khác làm. Hãy tải lại trang",
     "CASH_SOURCE_IN_USE": "Nguồn tiền đã được dùng nên không xóa được. Hãy ngừng dùng nguồn tiền này",
+    "CASH_SOURCE_HAS_BALANCE": "Nguồn tiền {{source}} còn số dư {{amount}} nên chưa ngừng dùng được. Hãy chuyển hết số dư trước",
+    "CASH_SOURCE_HAS_BALANCE_FOREIGN": "Nguồn tiền {{source}} còn số dư nguyên tệ {{amount}} nên chưa ngừng dùng được. Hãy chuyển hết số dư trước",
     "UPLOAD_FILE_TOO_LARGE": "Tệp {{name}} lớn hơn 20 MB. Hãy giảm dung lượng hoặc chọn tệp khác",
+    "UPLOAD_FILE_TYPE_NOT_ALLOWED": "Tệp {{name}} không đúng loại. Hãy chọn tệp PDF, JPG, JPEG hoặc PNG",
+    "UPLOAD_FILE_INVALID": "Tệp không hợp lệ hoặc có mã độc. Hãy chọn tệp khác",
     "UPLOAD_FILE_NOT_STORED": "Tải tệp không thành công. Hãy thử lại"
   },
   "pagination": {

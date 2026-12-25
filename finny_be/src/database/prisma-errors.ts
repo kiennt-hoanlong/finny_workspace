@@ -51,6 +51,7 @@ const readSqlState = (error: unknown): string | null => {
 const SERIALIZATION_FAILURE = '40001';
 const DEADLOCK_DETECTED = '40P01';
 const LOCK_NOT_AVAILABLE = '55P03';
+const QUERY_CANCELED = '57014';
 
 /**
  * The database aborted the transaction because it collided with a concurrent one: a serialization
@@ -69,8 +70,16 @@ export const isSerializationFailure = (error: unknown): boolean => {
 export const isLockTimeout = (error: unknown): boolean =>
   readSqlState(error) === LOCK_NOT_AVAILABLE;
 
+/** The database stopped a statement that ran for too long (`statement_timeout`). */
+export const isStatementTimeout = (error: unknown): boolean =>
+  readSqlState(error) === QUERY_CANCELED;
+
 /**
  * P2028: an interactive transaction did not start, or ran past its `timeout`, and was rolled back.
  */
 export const isTransactionTimeout = (error: unknown): boolean =>
   error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2028';
+
+/** P2024: every connection of the pool stayed taken for longer than `pool_timeout`. */
+export const isPoolTimeout = (error: unknown): boolean =>
+  error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2024';

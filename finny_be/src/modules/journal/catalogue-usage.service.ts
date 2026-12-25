@@ -1,4 +1,4 @@
-import { EJournalEntryStatus, ON_BOOK_ENTRY_STATUSES } from '@finny/shared';
+import { EAccountType, EJournalEntryStatus, ON_BOOK_ENTRY_STATUSES } from '@finny/shared';
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { toDateColumn } from '../../database/date-column';
@@ -36,6 +36,22 @@ export interface IFundSourceBalance {
   foreignBalance: number;
 }
 
+/** The accounts to ask about: of these kinds, by what was posted up to the end of a period. */
+export interface IAccountBalanceAsk {
+  companyId: string;
+  /** The last day of a period, `YYYY-MM-DD`: balances are kept by period. */
+  asOf: string;
+  types: readonly EAccountType[];
+}
+
+/** What is posted to the account itself; what its children hold is theirs. Debit is positive. */
+export interface IAccountBalanceLeft {
+  accountId: string;
+  code: string;
+  /** In dong. */
+  balance: number;
+}
+
 const ON_BOOKS: Prisma.JournalEntryWhereInput = { status: { in: [...ON_BOOK_ENTRY_STATUSES] } };
 
 const entriesNaming = (row: TCatalogueRow): Prisma.JournalEntryWhereInput =>
@@ -43,12 +59,13 @@ const entriesNaming = (row: TCatalogueRow): Prisma.JournalEntryWhereInput =>
 
 /**
  * What FIN-13 tells FIN-02 before a row of a catalogue is changed, deleted or put out of use
- * (fin02-needs C7 to C11). Everything runs in the transaction of the caller and locks nothing.
+ * (fin02-needs C7 to C11). Everything runs on the client the caller gives and locks nothing.
  *
- * To act on an answer, the transaction has to be READ COMMITTED and to hold the row asked about FOR
- * UPDATE before it asks: a posting holds the rows its lines name FOR SHARE until it ends, so what
- * is read after that lock is all there is. `prisma.serializable` does not do: its snapshot is older
- * than the lock, and what was posted while it waited stays unseen.
+ * To act on an answer, the caller has to hold the row asked about FOR UPDATE before it asks: a
+ * posting holds the rows its lines name FOR SHARE until it ends, so what is read after that lock is
+ * all there is. It asks in a READ COMMITTED transaction, or, from one of `prisma.serializable`,
+ * outside it (`writeBehindRowLock`): the snapshot of that one is older than the lock, and what was
+ * posted while it waited stays unseen.
  *
  * A numbering rule and a rule of MISA say by themselves that they were used: `lockedAt` and
  * `firstUsedAt`, set by the first number given and by the first export.
@@ -98,7 +115,8 @@ export class CatalogueUsageService {
   /**
    * FIN-02 QT-10: what is left on the account over every day, for each currency and party; nothing
    * when it is all settled. 5.000.000 owed by one customer and to another is two rows, not none.
-   * Of one company, or of all of them for an account they share.
+   * Of one company, or of all of them for an account they share. A partner merged since counts for
+   * the one kept (QT-37), as in `PartnerEntriesService`: what the two owe one another is settled.
    */
   async findAccountRemainders(
     tx: TTx,
@@ -111,11 +129,15 @@ export class CatalogueUsageService {
     // may have begun to ask for a party after its first entries.
     return tx.$queryRaw<IAccountRemainder[]>`
       WITH "party" AS (
-        SELECT "companyId", "currencyCode", "partnerId", "employeeId",
+        SELECT "companyId", "currencyCode", "keptId" AS "partnerId", "employeeId",
           SUM("debit" - "credit") AS "balance",
           SUM("foreignDebit" - "foreignCredit") AS "foreignBalance"
-        FROM "account_party_balances" WHERE "accountId" = ${accountId} ${ofCompany}
-        GROUP BY "companyId", "currencyCode", "partnerId", "employeeId"
+        FROM (
+          SELECT b.*, COALESCE(p."mergedIntoId", b."partnerId") AS "keptId"
+          FROM "account_party_balances" b LEFT JOIN "partners" p ON p."id" = b."partnerId"
+        ) AS "kept"
+        WHERE "accountId" = ${accountId} ${ofCompany}
+        GROUP BY "companyId", "currencyCode", "keptId", "employeeId"
       ), "remainder" AS (
         SELECT * FROM "party"
         UNION ALL
@@ -134,6 +156,27 @@ export class CatalogueUsageService {
         "foreignBalance"::double precision AS "foreignBalance"
       FROM "remainder" WHERE "balance" <> 0 OR "foreignBalance" <> 0
       ORDER BY "companyId", "currencyCode", "partnerId", "employeeId"`;
+  }
+
+  /**
+   * FIN-02 UC 4.4, 4c: the accounts of these kinds not settled at the end of a period, by code. An
+   * account with children is one of them when something posted to it before is left.
+   */
+  findAccountBalances(
+    tx: TTx,
+    { companyId, asOf, types }: IAccountBalanceAsk,
+  ): Promise<IAccountBalanceLeft[]> {
+    return tx.$queryRaw<IAccountBalanceLeft[]>`
+      SELECT a."id" AS "accountId", a."code",
+        SUM(b."debit" - b."credit")::double precision AS "balance"
+      FROM "account_balances" b
+      JOIN "accounting_periods" p ON p."id" = b."periodId"
+      JOIN "accounts" a ON a."id" = b."accountId"
+      WHERE b."companyId" = ${companyId} AND p."endDate" <= ${toDateColumn(asOf)}
+        AND a."type"::text = ANY(${[...types]}::text[])
+      GROUP BY a."id", a."code"
+      HAVING SUM(b."debit" - b."credit") <> 0
+      ORDER BY a."code"`;
   }
 
   /**

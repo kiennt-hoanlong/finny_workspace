@@ -25,8 +25,13 @@ describe('getSampleEntryErrorText (4.11 luồng ngoại lệ, word for word)', (
   it.each([
     [
       EApiErrorCode.SampleEntryCodeTaken,
-      ['NV057'],
-      'Mã nghiệp vụ mẫu NV057 đã có. Hãy nhập mã nghiệp vụ mẫu khác',
+      ['NV104'],
+      'Mã nghiệp vụ NV104 đã có. Hãy nhập mã nghiệp vụ khác',
+    ],
+    [
+      EApiErrorCode.SampleEntryCodeReserved,
+      ['NV060'],
+      'Mã NV060 nằm trong dải dành cho nghiệp vụ nạp sẵn. Hãy nhập mã từ NV104 trở đi',
     ],
     [
       EApiErrorCode.SampleEntryCodeLocked,
@@ -136,6 +141,7 @@ describe('getSampleEntryErrorText (4.11 luồng ngoại lệ, word for word)', (
 describe('getSampleEntryErrorField', () => {
   it('puts 4a under the code, 4d under the name, 4b, 4c, 4e under the lines', () => {
     expect(getSampleEntryErrorField(refusal(EApiErrorCode.SampleEntryCodeTaken))).toBe('code');
+    expect(getSampleEntryErrorField(refusal(EApiErrorCode.SampleEntryCodeReserved))).toBe('code');
     expect(getSampleEntryErrorField(refusal(EApiErrorCode.SampleEntryNameRequired, [], 400))).toBe(
       'name',
     );

@@ -27,6 +27,17 @@ export type EStoredFilePurpose = (typeof EStoredFilePurpose)[keyof typeof EStore
 /** FIN-01 mục 6 dòng 4: 20 x 1.048.576 bytes. */
 export const UPLOAD_FILE_MAX_BYTES = 20 * 1024 * 1024;
 
+/** The files a document of FIN-02 may be (mục 2.3 dòng 17), by the end of their names. */
+const DOCUMENT_EXTENSIONS: readonly string[] = ['pdf', 'jpg', 'jpeg', 'png'];
+
+/** "HOP-DONG.PDF" gives "pdf"; `null` for a name that ends in none. */
+export const readFileExtension = (fileName: string): string | null =>
+  /\.([^.]+)$/.exec(fileName)?.[1]?.toLowerCase() ?? null;
+
+/** Its name says it is a PDF or a photo; what is in it is for the backend to read. */
+export const hasDocumentExtension = (fileName: string): boolean =>
+  DOCUMENT_EXTENSIONS.includes(readFileExtension(fileName) ?? '');
+
 export const UPLOAD_FILE_NAME_MAX_LENGTH = 255;
 
 /**

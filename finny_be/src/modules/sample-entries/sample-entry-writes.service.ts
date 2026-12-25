@@ -35,19 +35,22 @@ import { composeSampleEntryValues, isUsedRow, TSampleEntryRow } from './sample-e
 type TClient = Prisma.TransactionClient;
 
 /** What the entry had before the save: nothing for a new one. */
-interface ICurrentLinks {
+interface ICurrentEntry {
+  code: string | null;
   accountIds: ReadonlySet<string>;
   voucherTypeId: string | null;
   expenseItemId: string | null;
 }
 
-const NO_LINKS: ICurrentLinks = {
+const NO_ENTRY: ICurrentEntry = {
+  code: null,
   accountIds: new Set(),
   voucherTypeId: null,
   expenseItemId: null,
 };
 
-const linksOf = (row: TSampleEntryRow): ICurrentLinks => ({
+const currentOf = (row: TSampleEntryRow): ICurrentEntry => ({
+  code: row.code,
   accountIds: new Set(row.lines.flatMap((line) => [line.debitAccountId, line.creditAccountId])),
   voucherTypeId: row.voucherTypeId,
   expenseItemId: row.expenseItemId,
@@ -88,7 +91,7 @@ export class SampleEntryWritesService {
   /** Bước 4: saved Đang dùng, added by a user. */
   async create(input: ISampleEntryInput, context: IAuditContext): Promise<ISampleEntry> {
     const id = await this.saving(input.code, async (tx) => {
-      await this.assertSavable(tx, input, null, NO_LINKS);
+      await this.assertSavable(tx, input, null, NO_ENTRY);
       const lines = composeLines(input);
       const created = await tx.sampleEntry.create({
         data: {
@@ -133,7 +136,7 @@ export class SampleEntryWritesService {
           input.code,
         ),
       );
-      await this.assertSavable(tx, input, id, linksOf(row));
+      await this.assertSavable(tx, input, id, currentOf(row));
       await this.assertUnchanged(tx, row, input.expectedUpdatedAt, context);
       const lines = composeLines(input);
       await tx.sampleEntryLine.deleteMany({ where: { sampleEntryId: id } });
@@ -176,7 +179,7 @@ export class SampleEntryWritesService {
     tx: TClient,
     input: ISampleEntryInput,
     selfId: string | null,
-    current: ICurrentLinks,
+    current: ICurrentEntry,
   ): Promise<void> {
     const isCodeTaken =
       (await tx.sampleEntry.count({
@@ -186,7 +189,13 @@ export class SampleEntryWritesService {
         },
       })) > 0;
     refuse(
-      findSaveConflict({ code: input.code, name: input.name, lines: input.lines, isCodeTaken }),
+      findSaveConflict({
+        code: input.code,
+        isCodeNew: input.code.toLowerCase() !== current.code?.toLowerCase(),
+        name: input.name,
+        lines: input.lines,
+        isCodeTaken,
+      }),
     );
     await this.assertAccounts(tx, input, current);
     await this.assertCatalogs(tx, input, current);
@@ -195,7 +204,7 @@ export class SampleEntryWritesService {
   private async assertAccounts(
     tx: TClient,
     input: ISampleEntryInput,
-    current: ICurrentLinks,
+    current: ICurrentEntry,
   ): Promise<void> {
     const ids = [
       ...new Set(
@@ -221,7 +230,7 @@ export class SampleEntryWritesService {
   private async assertCatalogs(
     tx: TClient,
     { voucherTypeId, expenseItemId }: ISampleEntryInput,
-    current: ICurrentLinks,
+    current: ICurrentEntry,
   ): Promise<void> {
     const voucherType = voucherTypeId
       ? await this.voucherTypes.findLinkFact(tx, voucherTypeId)

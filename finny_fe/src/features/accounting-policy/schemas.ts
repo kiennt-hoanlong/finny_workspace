@@ -4,14 +4,17 @@ import {
   EControlSettingKey,
   ERegulationTopic,
   findControlSettingDefinition,
+  findPolicyChoiceErrors,
+  isPolicyValueAtLaw,
   POLICY_LEGAL_BASIS_MAX_LENGTH,
   POLICY_REASON_MAX_LENGTH,
-  POLICY_TEXT_MAX_LENGTH,
   REGULATION_DOCUMENT_NO_MAX_LENGTH,
 } from '@finny/shared';
 import { z } from 'zod';
 
-import { isFileTooLarge, storedFileSchema } from '@/features/stored-file';
+import { isDocumentFile, isFileTooLarge, storedFileSchema } from '@/features/stored-file';
+
+import { toPolicyInputValue } from './format';
 
 import type {
   IAccountingPolicyYear,
@@ -19,6 +22,7 @@ import type {
   IAccountingRegulationDetail,
   IControlSettings,
   IRegulationOption,
+  IUpdatePolicyChoiceInput,
 } from '@finny/shared';
 
 export const regulationSchema = z.object({
@@ -92,8 +96,8 @@ const requiredText = (max: number) =>
 
 /**
  * Bảng 4.7a. Dates are YYYY-MM-DD; 3d and 3e are the backend's, where today is the Vietnam day.
- * The file is a picked `File` until saved, then the stored one; a picked file over 20 MB stops
- * "Lưu" (3f), so the regulation is not saved and the file is never sent.
+ * The file is a picked `File` until saved, then the stored one; a picked file over 20 MB (3f), or
+ * no PDF nor photo, stops "Lưu", so the regulation is not saved and the file is never sent.
  */
 export const regulationFormSchema = z.object({
   documentNo: requiredText(REGULATION_DOCUMENT_NO_MAX_LENGTH),
@@ -104,20 +108,47 @@ export const regulationFormSchema = z.object({
   signedFile: z
     .union([z.instanceof(File), storedFileSchema])
     .nullable()
+    .refine(
+      (file) => !(file instanceof File) || isDocumentFile(file),
+      'error.UPLOAD_FILE_TYPE_NOT_ALLOWED',
+    )
     .refine((file) => !(file instanceof File && isFileTooLarge(file)), 'error.fileTooLarge'),
 });
 
 export type TRegulationFormValues = z.infer<typeof regulationFormSchema>;
 
-/** Lựa chọn bước 4. Kinds and 5a, 5e are checked against the value by law in the dialog. */
-export const policyChoiceFormSchema = z.object({
-  value: requiredText(POLICY_TEXT_MAX_LENGTH),
-  legalBasis: requiredText(POLICY_LEGAL_BASIS_MAX_LENGTH),
+const optionalText = (max: number) => z.string().trim().max(max, 'validation.tooLong');
+
+const policyChoiceFormSchema = z.object({
+  value: z.string().trim(),
+  legalBasis: optionalText(POLICY_LEGAL_BASIS_MAX_LENGTH),
   regulationId: z.string(),
-  reason: z.string().max(POLICY_REASON_MAX_LENGTH, 'validation.tooLong'),
+  reason: optionalText(POLICY_REASON_MAX_LENGTH),
 });
 
 export type TPolicyChoiceFormValues = z.infer<typeof policyChoiceFormSchema>;
+
+/** The dialog of one choice as it is sent or kept; a value by law shows, and needs, no reason. */
+export const toPolicyChoiceInput = (
+  key: EAccountingPolicyKey,
+  { value, legalBasis, regulationId, reason }: TPolicyChoiceFormValues,
+): IUpdatePolicyChoiceInput => {
+  const typed = toPolicyInputValue(key, value);
+  return {
+    value: typed,
+    legalBasis,
+    regulationId: regulationId || null,
+    reason: isPolicyValueAtLaw(key, typed) ? null : reason || null,
+  };
+};
+
+/** Lựa chọn bước 4, 5: 5a, 5c, 5e, 5f, 5g as the backend checks them; the message is the code. */
+export const composePolicyChoiceFormSchema = (key: EAccountingPolicyKey) =>
+  policyChoiceFormSchema.superRefine((values, context) => {
+    findPolicyChoiceErrors(key, toPolicyChoiceInput(key, values)).forEach(({ field, code }) => {
+      context.addIssue({ code: 'custom', path: [field], message: code });
+    });
+  });
 
 const WHOLE_NUMBER = /^\d+$/;
 

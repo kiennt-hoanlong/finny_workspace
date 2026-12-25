@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { LeaveFormQuestion } from '@/features/approval';
-import { getLostFile } from '@/features/stored-file';
+import { getLostFile, isRefusedForItself } from '@/features/stored-file';
 import { getFieldErrors } from '@/lib';
 import {
   Button,
@@ -64,8 +64,9 @@ export const CashSourceFormShell = ({
   const errorText = useCashSourceErrorText();
   const [isAskingToLeave, setIsAskingToLeave] = useState(false);
   const errorOf = useCashSourceFieldErrors(form.formState.errors, error, t);
-  const lostFile = getLostFile(error);
-  const refusal = error && !lostFile && getFieldErrors(error).length === 0 ? error : null;
+  // Said at the file: one refused for itself, or whose upload got no answer.
+  const isAboutFile = isRefusedForItself(error) || getLostFile(error) !== null;
+  const refusal = error && !isAboutFile && getFieldErrors(error).length === 0 ? error : null;
   const fieldsProps = { form, rules, errorOf, source, options };
 
   const handleCancel = (): void => {
@@ -85,7 +86,7 @@ export const CashSourceFormShell = ({
             <CashSourceIdentityFields {...fieldsProps} />
             <CashSourceBankFields {...fieldsProps} />
             <CashSourceMoneyFields {...fieldsProps} />
-            <CashSourceFileField form={form} lostFile={lostFile} rules={rules} />
+            <CashSourceFileField error={error} form={form} rules={rules} />
           </div>
           {refusal ? <Callout title={errorText(refusal)} tone="destructive" /> : null}
           <DialogFooter>

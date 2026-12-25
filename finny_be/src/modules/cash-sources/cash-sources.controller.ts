@@ -84,7 +84,7 @@ export class CashSourcesController {
     return this.uploads.upload(
       user,
       file,
-      { purpose: EStoredFilePurpose.CashSourceConfirmation, module: Fin02 },
+      { purpose: EStoredFilePurpose.CashSourceConfirmation, module: Fin02, isDocument: true },
       { context, path },
     );
   }
@@ -183,6 +183,19 @@ export class CashSourcesController {
     @AuditContext() context: IAuditContext,
   ): Promise<ICashSourceSaved> {
     return this.writes.changeCustodian(user, id, dto, context);
+  }
+
+  /** "Ngừng dùng" pressed: why the send dialog does not open (3a); nothing is written. */
+  @ApiNoContentResponse()
+  @ApiErrors(HttpStatus.NOT_FOUND, HttpStatus.CONFLICT)
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @RequireAccountingPermission(Fin02, Remove)
+  @Post(':id/deactivate/check')
+  checkDeactivation(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() user: IAuthUser,
+  ): Promise<void> {
+    return this.writes.checkDeactivation(user, id);
   }
 
   @ApiEnvelope(CashSourceSavedResponseDto)

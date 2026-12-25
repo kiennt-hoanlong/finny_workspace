@@ -92,7 +92,6 @@ export const OpenFiscalYearDialog = ({ isOpen, onClose, onOpened }: IOpenFiscalY
             canChooseFirstPeriod: defaults.canChooseFirstPeriod,
             areDatesLocked: false,
             isFirstPeriodLocked: false,
-            isStatementsChangePending: false,
             filledStartDate: defaults.startDate,
           }}
         />
@@ -111,8 +110,7 @@ interface IEditFiscalYearDialogProps {
 /**
  * "Sửa" of a year (UC 4.3 luồng sửa 1 to 3), in the layout of "Mở năm tài chính" (issue #9). The
  * fields a rule locks are read only: the year and its dates (QT-15 c), the first period
- * (QT-14.1 a, e), and the issue date and statements while a change of them waits for the CEO
- * (3c, QT-93 f).
+ * (QT-14.1 a, e). A year waiting for the CEO is not opened at all (QT-93 f).
  */
 export const EditFiscalYearDialog = ({ year, onClose, onSaved }: IEditFiscalYearDialogProps) => {
   const { t } = useTranslation('fiscalYear');
@@ -136,7 +134,6 @@ export const EditFiscalYearDialog = ({ year, onClose, onSaved }: IEditFiscalYear
             canChooseFirstPeriod,
             areDatesLocked: year.areDatesLocked,
             isFirstPeriodLocked: year.isFirstPeriodLocked,
-            isStatementsChangePending: year.pendingStatementsChange !== null,
             filledStartDate: null,
           }}
         />

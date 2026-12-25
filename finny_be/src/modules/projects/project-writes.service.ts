@@ -14,8 +14,10 @@ import { IAuthUser } from '../../common/interfaces/auth-user.interface';
 import { fromDateColumn, toDateColumn } from '../../database/date-column';
 import { uniqueViolationFields } from '../../database/prisma-errors';
 import { PrismaService } from '../../database/prisma.service';
+import { lockRow, TReadBooks, writeBehindRowLock } from '../../database/row-lock';
 import { workingCompanyOf } from '../accounts/account-reads.service';
 import { AuditLogService, IAuditEntry } from '../audit-log/audit-log.service';
+import { CatalogueUsageService } from '../journal/catalogue-usage.service';
 import { projectConflictError, refuseProjectChange } from './project-errors';
 import {
   findProjectRow,
@@ -29,8 +31,10 @@ import {
   findProjectSaveConflict,
   findTextFieldConflict,
   isChoiceKept,
+  isCustomerCleared,
+  projectCustomerRequired,
 } from './project.rules';
-import { TProjectRow, toProjectFacts } from './project.view';
+import { toCustomerView, TProjectRow, toProjectFacts } from './project.view';
 
 type TClient = Prisma.TransactionClient;
 
@@ -101,6 +105,15 @@ const toColumns = (input: ISaveProjectInput) => ({
   endDate: input.endDate === null ? null : toDateColumn(input.endDate),
 });
 
+/**
+ * The form sends back the customer it shows. For one merged since that is the partner kept (Bảng 4.15
+ * dòng 4), which is no change: the project keeps the partner it has, and so does the log.
+ */
+const keepMergedCustomer = (input: ISaveProjectInput, row: TProjectRow): ISaveProjectInput =>
+  input.customerPartnerId !== null && input.customerPartnerId === toCustomerView(row)?.id
+    ? { ...input, customerPartnerId: row.customerPartnerId }
+    : input;
+
 /** The customer and manager the project has before the save: none for a new one. */
 interface ICurrentPicks {
   customerPartnerId: string | null;
@@ -119,6 +132,7 @@ export class ProjectWritesService {
     private readonly prisma: PrismaService,
     private readonly auditLog: AuditLogService,
     private readonly reads: ProjectReadsService,
+    private readonly usage: CatalogueUsageService,
   ) {}
 
   /** The project starts in progress (Bảng 4.15 dòng 8). */
@@ -130,7 +144,7 @@ export class ProjectWritesService {
     const companyId = workingCompanyOf(user);
     const input = normalise(sent);
     refuseProjectChange(findTextFieldConflict(input, PROJECT_TEXT_CODES));
-    const id = await this.saving(input.code, async (tx) => {
+    const add = async (tx: TClient): Promise<string> => {
       await this.assertChecks(tx, companyId, input, null, NO_PICKS);
       const created = await tx.project.create({
         data: { companyId, ...toColumns(input), status: EProjectStatus.InProgress },
@@ -148,7 +162,8 @@ export class ProjectWritesService {
         ),
       );
       return created.id;
-    });
+    };
+    const id = await this.saving(input.code, () => this.prisma.serializable(add));
     return this.reads.findProject(companyId, id);
   }
 
@@ -160,13 +175,18 @@ export class ProjectWritesService {
     context: IAuditContext,
   ): Promise<IProject> {
     const companyId = workingCompanyOf(user);
-    const input = normalise(sent);
-    refuseProjectChange(findTextFieldConflict(input, PROJECT_TEXT_CODES));
-    await this.saving(input.code, async (tx) => {
+    const typed = normalise(sent);
+    refuseProjectChange(findTextFieldConflict(typed, PROJECT_TEXT_CODES));
+    const save = async (
+      tx: TClient,
+      askTheBooks: (row: TProjectRow) => Promise<void>,
+    ): Promise<void> => {
       const row = await findProjectRow(tx, companyId, id);
+      const input = keepMergedCustomer(typed, row);
       refuseProjectChange(findProjectClosedLock(row.status, inputOfRow(row), input));
       refuseProjectChange(findProjectCodeLock(toProjectFacts(row), input.code));
       await this.assertChecks(tx, companyId, input, id, row);
+      await askTheBooks(row);
       await tx.project.update({ where: { id }, data: toColumns(input) });
       await this.auditLog.record(
         tx,
@@ -179,8 +199,35 @@ export class ProjectWritesService {
           projectValuesOf({ ...input, status: row.status }),
         ),
       );
-    });
+    };
+    await this.saving(typed.code, () =>
+      typed.customerPartnerId === null
+        ? writeBehindRowLock(this.prisma, (tx, readBooks) =>
+            save(tx, (row) => this.assertMayClearCustomer(tx, readBooks, row)),
+          )
+        : // With a customer the books have nothing to say.
+          this.prisma.serializable((tx) => save(tx, () => Promise.resolve())),
+    );
     return this.reads.findProject(companyId, id);
+  }
+
+  /**
+   * Bảng 4.15 dòng 4: read outside `tx`, behind the lock of the project (`writeBehindRowLock`). A
+   * line being written holds the project by its foreign key. A posting that read the project and has
+   * not written its line yet does not: FIN-13 locks no project.
+   */
+  private async assertMayClearCustomer(
+    tx: TClient,
+    readBooks: TReadBooks,
+    { id, code, customerPartnerId }: TProjectRow,
+  ): Promise<void> {
+    if (!isCustomerCleared(customerPartnerId, null)) {
+      return;
+    }
+    await lockRow(tx, 'projects', id);
+    if (await readBooks((books) => this.usage.hasLiveEntry(books, { projectId: id }))) {
+      throw projectConflictError(projectCustomerRequired({ code }));
+    }
   }
 
   /** In the order of the flowchart: 3a, then 3b, then the pickers. 3c is the DTO's. */
@@ -223,9 +270,9 @@ export class ProjectWritesService {
   }
 
   /** A save the unique index refuses (two at once, E18) is answered as 3a would have. */
-  private async saving<T>(code: string, work: (tx: TClient) => Promise<T>): Promise<T> {
+  private async saving<T>(code: string, write: () => Promise<T>): Promise<T> {
     try {
-      return await this.prisma.serializable(work);
+      return await write();
     } catch (error) {
       if (uniqueViolationFields(error).includes('code')) {
         throw projectConflictError({ code: EApiErrorCode.ProjectCodeTaken, mentions: [code] });

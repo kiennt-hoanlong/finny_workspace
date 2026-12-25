@@ -67,6 +67,13 @@ export const getTracking = ({
   requiresCashSource,
 });
 
+/** QT-60 a: a cash source belongs to an account of these groups only. */
+const CASH_GROUPS = ['111', '112'];
+
+/** Bảng 4.2 dòng 17: "Nguồn tiền" is asked of the accounts under 111 and 112. */
+export const isCashGroupCode = (code: string): boolean =>
+  CASH_GROUPS.some((group) => code.startsWith(group));
+
 /**
  * UC 4.2 bước 2: the form of a new child, filled from its parent. The code starts as the
  * parent's (4f); an own account of the working company is the default scope (Bảng 4.2 row 1).

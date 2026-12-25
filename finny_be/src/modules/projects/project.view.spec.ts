@@ -22,7 +22,7 @@ const projectRow = (overrides: Partial<TProjectRow> = {}): TProjectRow => ({
   endDate: null,
   status: EProjectStatus.InProgress,
   updatedAt: UPDATED_AT,
-  customerPartner: { id: 'an-phat', code: 'KH0001', name: 'An Phát' },
+  customerPartner: { id: 'an-phat', code: 'KH0001', name: 'An Phát', mergedInto: null },
   manager: {
     id: 'u1',
     name: 'Trưởng bộ phận phát triển',
@@ -59,6 +59,13 @@ describe('project view', () => {
       isUsed: false,
       updatedAt: UPDATED_AT.toISOString(),
     });
+  });
+
+  it('H33 shows the partner a merged customer became (Bảng 4.15 dòng 4)', () => {
+    const kept = { id: 'sao-mai', code: 'KH0002', name: 'Sao Mai' };
+    const merged = { id: 'an-phat', code: 'KH0001', name: 'An Phát', mergedInto: kept };
+
+    expect(toProjectView(projectRow({ customerPartner: merged })).customer).toEqual(kept);
   });
 
   it('marks a project on a journal line as used', () => {

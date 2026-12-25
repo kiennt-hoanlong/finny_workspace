@@ -1,6 +1,6 @@
 import { EApiErrorCode } from '@finny/shared';
 import { CashSourceStatus } from '@prisma/client';
-import { findCashSourceUse } from './account-cash-use.rules';
+import { findCashSourceUse, findParentCashUse } from './account-cash-use.rules';
 
 const HL = 'hl';
 const MD = 'md';
@@ -105,5 +105,33 @@ describe('findCashSourceUse (UC 4.2 nhánh 1c, issue #19)', () => {
         false,
       ),
     ).toBeNull();
+  });
+});
+
+describe('findParentCashUse (UC 4.2 nhánh 4d1, QT-09 c)', () => {
+  const { ACTIVE, INACTIVE, PENDING } = CashSourceStatus;
+
+  it('H05, E09 names the sources in use and those waiting for the CEO', () => {
+    const sources = [
+      source('TCB-HL', HL, INACTIVE, true),
+      source('TM-HL', HL, INACTIVE),
+      source('VCB-HL', HL, ACTIVE),
+      source('VCB9-HL', HL, PENDING),
+    ];
+
+    expect(findParentCashUse('1121', sources, new Set([HL]))).toEqual({
+      code: EApiErrorCode.AccountParentUsedByCashSource,
+      mentions: ['1121', 'TCB-HL', 'VCB-HL', 'VCB9-HL'],
+    });
+  });
+
+  it('E11 only counts them when one is of a company the viewer does not see', () => {
+    const sources = [source('VCB-HL', HL, ACTIVE), source('VCB-MD', MD, ACTIVE)];
+
+    expect(findParentCashUse('1121', sources, new Set([HL]))?.mentions).toEqual(['1121', '2']);
+  });
+
+  it('E10 a source out of use keeps nothing', () => {
+    expect(findParentCashUse('1121', [source('TM-HL', HL, INACTIVE)], new Set([HL]))).toBeNull();
   });
 });

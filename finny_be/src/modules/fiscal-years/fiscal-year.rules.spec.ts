@@ -3,9 +3,9 @@ import { calendarDateOf } from '../../common/rules/calendar';
 import {
   composePeriods,
   composeYearDefaults,
-  findEditViolation,
+  findEditViolations,
   findFirstPeriodRefusal,
-  findOpeningViolation,
+  findOpeningViolations,
   findStatementsRefusal,
   isIssueDateValid,
   isPeriodStart,
@@ -24,8 +24,13 @@ const span = (year: number, startDate: string, endDate: string): IYearSpan => ({
 });
 const calendarYear = (year: number): IYearSpan => span(year, `${year}-01-01`, `${year}-12-31`);
 
+/** The first refusal, as an older frontend reads it; the fields are told below. */
+const firstOf = ([found]: ReturnType<typeof findOpeningViolations>) =>
+  found ? { code: found.code, mentions: found.mentions } : null;
 const opening = (candidate: IYearSpan, others: IYearSpan[] = []) =>
-  findOpeningViolation(candidate, others, HL);
+  firstOf(findOpeningViolations(candidate, others, HL));
+const openingFields = (candidate: IYearSpan, others: IYearSpan[] = []) =>
+  findOpeningViolations(candidate, others, HL).map(({ field, code }) => [field, code]);
 
 describe('composeYearDefaults (UC 4.3 bước 3, 3a)', () => {
   it('3a: no year yet gives the current year from 01/01, as the first year', () => {
@@ -56,17 +61,45 @@ describe('composeYearDefaults (UC 4.3 bước 3, 3a)', () => {
   });
 });
 
-describe('findOpeningViolation (UC 4.3 bước 5, in the order of the flow chart)', () => {
+describe('findOpeningViolations (UC 4.3 bước 5)', () => {
   it('H02, H03: a calendar year passes, first or next', () => {
     expect(opening(calendarYear(2025))).toBeNull();
     expect(opening(calendarYear(2026), [calendarYear(2025)])).toBeNull();
   });
 
-  it('R13: an end date not after the start is told before 5a', () => {
-    expect(opening(span(2026, '2026-01-01', '2025-12-31'), [calendarYear(2026)])).toEqual({
-      code: EApiErrorCode.FiscalYearEndNotAfterStart,
-      mentions: [],
-    });
+  it('E43: tells every field that is wrong at once, one sentence each', () => {
+    expect(openingFields(span(2030, '2028-04-01', '2029-03-31'), [calendarYear(2027)])).toEqual([
+      ['year', EApiErrorCode.FiscalYearEndMismatch],
+      ['startDate', EApiErrorCode.FiscalYearStartNotContiguous],
+    ]);
+  });
+
+  it('E42: a start wrong twice is told 5b, not 5e', () => {
+    expect(openingFields(span(2029, '2028-02-15', '2029-02-14'), [calendarYear(2027)])).toEqual([
+      ['startDate', EApiErrorCode.FiscalYearStartNotContiguous],
+    ]);
+  });
+
+  it('5a before 5f under the year', () => {
+    expect(openingFields(span(2027, '2028-01-01', '2028-12-31'), [calendarYear(2027)])).toEqual([
+      ['year', EApiErrorCode.FiscalYearTaken],
+    ]);
+  });
+
+  it('R13, E44: an end date not after the start is told 5j alone, before 5c and 5d', () => {
+    expect(openingFields(span(2026, '2027-01-01', '2026-11-15'))).toEqual([
+      ['endDate', EApiErrorCode.FiscalYearEndNotAfterStart],
+    ]);
+    expect(openingFields(span(2027, '2028-01-01', '2027-11-15'), [calendarYear(2027)])).toEqual([
+      ['year', EApiErrorCode.FiscalYearTaken],
+      ['endDate', EApiErrorCode.FiscalYearEndNotAfterStart],
+    ]);
+  });
+
+  it('5b on a year before the first one is told once, under the year', () => {
+    expect(openingFields(calendarYear(2024), [calendarYear(2025)])).toEqual([
+      ['year', EApiErrorCode.FiscalYearBeforeFirst],
+    ]);
   });
 
   it('R01 (5a): the company has the year; names the company and the year', () => {
@@ -120,8 +153,18 @@ describe('findOpeningViolation (UC 4.3 bước 5, in the order of the flow chart
     });
   });
 
-  it('H06 (5d): exactly 15 months is allowed', () => {
-    expect(opening(span(2028, '2027-01-01', '2028-03-31'))).toBeNull();
+  it('R09 (5d, QT-13 d): exactly 15 months is too long, a day less ends no quarter', () => {
+    expect(opening(span(2028, '2027-01-01', '2028-03-31'))).toEqual({
+      code: EApiErrorCode.FirstFiscalYearTooLong,
+      mentions: [],
+    });
+    expect(opening(span(2028, '2027-01-01', '2028-03-30'))?.code).toBe(
+      EApiErrorCode.FirstFiscalYearEndNotQuarter,
+    );
+  });
+
+  it('E37: 15/10/2026 to 31/12/2027 is under 15 months', () => {
+    expect(opening(span(2027, '2026-10-15', '2027-12-31'))).toBeNull();
   });
 
   it('R08 (5d): 89 days is too short; the year is added to the next one', () => {
@@ -139,8 +182,27 @@ describe('findOpeningViolation (UC 4.3 bước 5, in the order of the flow chart
     expect(opening(span(2028, '2027-11-15', '2028-12-31'))).toBeNull();
   });
 
-  it('5d: a short year that the end of its quarter makes long enough is sent there', () => {
+  it('E41 (5d): the quarter is the one the year starts in, whatever end was typed', () => {
+    expect(opening(span(2027, '2027-01-02', '2027-03-31'))).toEqual({
+      code: EApiErrorCode.FirstFiscalYearTooShort,
+      mentions: ['2028-03-31'],
+    });
+    expect(opening(span(2028, '2027-11-15', '2028-01-31'))).toEqual({
+      code: EApiErrorCode.FirstFiscalYearTooShort,
+      mentions: ['2028-12-31'],
+    });
+  });
+
+  it('5d: the date named for a short year is one the screen takes', () => {
+    // From the first day of a quarter, a year more would make exactly 15 months.
     expect(opening(span(2027, '2027-10-01', '2027-10-15'))).toEqual({
+      code: EApiErrorCode.FirstFiscalYearTooShort,
+      mentions: ['2028-09-30'],
+    });
+  });
+
+  it('R56 (5d): a year of two months from 01/01/2027 names 31/12/2027, not 14 months', () => {
+    expect(opening(span(2027, '2027-01-01', '2027-02-28'))).toEqual({
       code: EApiErrorCode.FirstFiscalYearTooShort,
       mentions: ['2027-12-31'],
     });
@@ -157,10 +219,17 @@ describe('findOpeningViolation (UC 4.3 bước 5, in the order of the flow chart
     });
   });
 
-  it('5d: the quarter end named never makes the year longer than 15 months', () => {
-    expect(opening(span(2028, '2027-01-01', '2028-04-15'))).toEqual({
-      code: EApiErrorCode.FirstFiscalYearTooLong,
-      mentions: [],
+  it('E38: the quarter end named is the next one after the date typed', () => {
+    expect(opening(span(2027, '2027-01-01', '2027-05-20'))).toEqual({
+      code: EApiErrorCode.FirstFiscalYearEndNotQuarter,
+      mentions: ['2027-06-30'],
+    });
+  });
+
+  it('E39 (5d): the quarter end named never makes the year 15 months long', () => {
+    expect(opening(span(2028, '2027-01-01', '2028-02-15'))).toEqual({
+      code: EApiErrorCode.FirstFiscalYearEndNotQuarter,
+      mentions: ['2027-12-31'],
     });
     expect(opening(span(2028, '2027-01-15', '2028-04-10'))).toEqual({
       code: EApiErrorCode.FirstFiscalYearEndNotQuarter,
@@ -190,12 +259,9 @@ describe('needsFirstYearConfirmation (5d, 5e1, QT-93 d)', () => {
   });
 });
 
-describe('findEditViolation (luồng sửa 1, 1a, 1b)', () => {
-  const edit = (
-    candidate: IYearSpan,
-    previous: IYearSpan | null,
-    next: IYearSpan | null,
-  ): ReturnType<typeof findEditViolation> => findEditViolation(candidate, { previous, next }, HL);
+describe('findEditViolations (luồng sửa 1, 1a, 1b)', () => {
+  const edit = (candidate: IYearSpan, previous: IYearSpan | null, next: IYearSpan | null) =>
+    firstOf(findEditViolations(candidate, { previous, next }, HL));
 
   it('H08: the only year moves to another year', () => {
     expect(edit(calendarYear(2028), null, null)).toBeNull();
@@ -235,10 +301,25 @@ describe('findEditViolation (luồng sửa 1, 1a, 1b)', () => {
     );
   });
 
-  it('an end date not after the start is told first', () => {
-    expect(edit(span(2025, '2025-01-01', '2024-12-31'), null, calendarYear(2026))?.code).toBe(
-      EApiErrorCode.FiscalYearEndNotAfterStart,
-    );
+  it('an end date not after the start is told before 1a', () => {
+    const neighbours = { previous: null, next: calendarYear(2026) };
+    expect(
+      findEditViolations(span(2024, '2025-01-01', '2024-12-31'), neighbours, HL).map(
+        ({ field, code }) => [field, code],
+      ),
+    ).toEqual([['endDate', EApiErrorCode.FiscalYearEndNotAfterStart]]);
+  });
+
+  it('tells 1b and 1a at once, each under its date', () => {
+    const neighbours = { previous: calendarYear(2025), next: calendarYear(2027) };
+    expect(
+      findEditViolations(span(2026, '2026-04-01', '2026-11-30'), neighbours, HL).map(
+        ({ field, code }) => [field, code],
+      ),
+    ).toEqual([
+      ['startDate', EApiErrorCode.FiscalYearGapWithPrevious],
+      ['endDate', EApiErrorCode.FiscalYearGapWithNext],
+    ]);
   });
 });
 

@@ -129,7 +129,7 @@ describe('Danh mục › Năm và kỳ (FIN-02 UC 4.3): the list of years', () =
         '2025',
         '01/01/2025',
         '31/12/2025',
-        'Thông tư 99',
+        'Thông tư 99 (số liệu nhập bù, quy đổi từ Thông tư 133)',
         'Thông tư 99',
         'Đang mở',
         '6/12',
@@ -196,6 +196,44 @@ describe('Danh mục › Năm và kỳ (FIN-02 UC 4.3): the list of years', () =
       expect(within(await rowOf(2025)).getByText('Thiếu tệp')).toBeInTheDocument();
       expect(within(await rowOf(2026)).queryByText('Thiếu tệp')).not.toBeInTheDocument();
     });
+
+    it.each([
+      ['H29 the requester', true, ['Sửa', 'Rút đề nghị', 'Xóa']],
+      ['E65 someone else', false, ['Sửa', 'Xóa']],
+    ])(
+      '%s sees "Sửa" and "Xóa" dimmed while a change of the issue date waits',
+      async (_who, canWithdraw, names) => {
+        renderYears({
+          years: [
+            {
+              ...Y2025,
+              pendingStatementsChange: {
+                requestId: 'r-fs',
+                fsIssuedOn: '2026-04-05',
+                fsFile: null,
+                requesterName: 'Trần Thị Hạnh',
+                canWithdraw,
+              },
+            },
+          ],
+        });
+        const row = await rowOf(2025);
+
+        expect(
+          within(row)
+            .getAllByRole('button')
+            .map((button) => button.textContent),
+        ).toEqual(names);
+        const held = ['Sửa', 'Xóa'].map((name) => within(row).getByRole('button', { name }));
+        held.forEach((button) => {
+          expect(button).toHaveAttribute('aria-disabled', 'true');
+          expect(button).toHaveAccessibleDescription('Đang chờ Tổng giám đốc xác nhận');
+        });
+        await Promise.all(held.map(async (button) => userEvent.click(button)));
+        expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+        expect(screen.getByRole('heading', { level: 1, name: 'Năm và kỳ' })).toBeInTheDocument();
+      },
+    );
 
     it('H09 does not mark a year whose statements are attached', async () => {
       const fsFile = { id: 'f-1', fileName: 'bctc.pdf', sizeBytes: 10 };

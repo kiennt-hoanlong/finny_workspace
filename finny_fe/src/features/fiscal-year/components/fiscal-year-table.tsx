@@ -3,7 +3,6 @@ import { useTranslation } from 'react-i18next';
 
 import {
   Badge,
-  Button,
   DataGrid,
   formatIsoAsVnDate,
   GridBody,
@@ -13,11 +12,12 @@ import {
   GridRow,
 } from '@mindra-ui';
 
-import { isFsFileMissing } from '../fiscal-year-view';
+import { getBaseRegimeKey, isFsFileMissing } from '../fiscal-year-view';
+import { FiscalYearRowActions } from './fiscal-year-row-actions';
 import styles from './fiscal-year.module.css';
 
 import type { IFiscalYearDetail } from '@finny/shared';
-import type { KeyboardEvent, MouseEvent } from 'react';
+import type { KeyboardEvent } from 'react';
 
 interface IFiscalYearTableProps {
   rows: IFiscalYearDetail[];
@@ -59,11 +59,6 @@ export const FiscalYearTable = ({
     event.preventDefault();
     onOpen(row);
   };
-  // A press on a button of the row is not a press on the row.
-  const act = (event: MouseEvent, action: () => void): void => {
-    event.stopPropagation();
-    action();
-  };
 
   return (
     <DataGrid>
@@ -92,7 +87,7 @@ export const FiscalYearTable = ({
             <GridCell>{row.year}</GridCell>
             <GridCell>{formatIsoAsVnDate(row.startDate)}</GridCell>
             <GridCell>{formatIsoAsVnDate(row.endDate)}</GridCell>
-            <GridCell>{t('regime')}</GridCell>
+            <GridCell>{t(getBaseRegimeKey(row.startDate))}</GridCell>
             <GridCell>{t('regime')}</GridCell>
             <GridCell type="status">
               <span className={styles.statusCell}>
@@ -108,35 +103,14 @@ export const FiscalYearTable = ({
               {t('lockedPeriods', { locked: row.lockedPeriodCount, total: row.periodCount })}
             </GridCell>
             <GridCell>
-              <span className={styles.rowActions}>
-                {canUpdate ? (
-                  <Button
-                    onClick={(event) => act(event, () => onEdit(row))}
-                    size="sm"
-                    variant="outline"
-                  >
-                    {t('action.edit')}
-                  </Button>
-                ) : null}
-                {canUpdate && row.pendingStatementsChange?.canWithdraw ? (
-                  <Button
-                    onClick={(event) => act(event, () => onWithdraw(row))}
-                    size="sm"
-                    variant="outline"
-                  >
-                    {t('action.withdraw')}
-                  </Button>
-                ) : null}
-                {canDelete ? (
-                  <Button
-                    onClick={(event) => act(event, () => onDelete(row))}
-                    size="sm"
-                    variant="outline"
-                  >
-                    {t('action.delete')}
-                  </Button>
-                ) : null}
-              </span>
+              <FiscalYearRowActions
+                canDelete={canDelete}
+                canUpdate={canUpdate}
+                onDelete={onDelete}
+                onEdit={onEdit}
+                onWithdraw={onWithdraw}
+                year={row}
+              />
             </GridCell>
           </GridRow>
         ))}

@@ -73,7 +73,7 @@ export class PeriodLockService {
   ) {}
 
   /**
-   * Bước 3, 4, 3d, 3h, 3i, 4a, 4b: what the dialog opens with. The reconciliation runs as it opens
+   * Bước 3, 4, 3d, 3h, 3i, 4a, 4b, 4c: what the dialog opens with. The reconciliation runs as it opens
    * ("Khóa kỳ" pressed); nothing else is written.
    */
   async preview(user: IAuthUser, id: string, context: IAuditContext): Promise<IPeriodLockPreview> {
@@ -90,11 +90,12 @@ export class PeriodLockService {
       audit: context,
     });
     const company = await this.facts.findCompany(this.prisma, companyId);
-    const [conditionFacts, cash, previous, held] = await Promise.all([
+    const [conditionFacts, cash, previous, held, unsettledAccounts] = await Promise.all([
       this.facts.findConditionFacts(this.prisma, company, period, runId),
       this.facts.findUnclassifiedCash(this.prisma, companyId, period.id),
       this.facts.findNeighbour(this.prisma, companyId, period, 'previous'),
       this.permissions.findHeld(user.id, companyId),
+      this.facts.findUnsettledAccounts(this.prisma, period),
     ]);
     const conditions = composeLockConditions(conditionFacts);
     const [waiting] = previous ? await this.findWaitingReopen(this.prisma, previous.id) : [];
@@ -108,6 +109,7 @@ export class PeriodLockService {
       canOpenUnclassifiedCash: hasPermission(held, EAuditModule.Fin13, EPermissionAction.View),
       expiringReopen:
         previous && waiting ? { requestId: waiting.id, period: monthOfPeriod(previous) } : null,
+      unsettledAccounts,
     };
   }
 

@@ -22,6 +22,8 @@ import {
   IProjectFacts,
   IProjectSaveFacts,
   ISubItemFacts,
+  isCustomerCleared,
+  projectCustomerRequired,
   isChoiceKept,
   projectStatusChanged,
 } from './project.rules';
@@ -137,6 +139,23 @@ describe('project rules', () => {
     it('E15 lets a used project keep its code, and an unused one change it', () => {
       expect(findProjectCodeLock(project({ isUsed: true }), 'DA-2027-01')).toBeNull();
       expect(findProjectCodeLock(project(), 'DA-2027-09')).toBeNull();
+    });
+  });
+
+  describe('isCustomerCleared', () => {
+    it.each([
+      ['takes the customer away', 'kh-1', null, true],
+      ['changes to another customer', 'kh-1', 'kh-2', false],
+      ['keeps an internal project internal', null, null, false],
+      ['gives an internal project a customer', null, 'kh-1', false],
+    ])('a save that %s', (_case, current, sent, expected) => {
+      expect(isCustomerCleared(current, sent)).toBe(expected);
+    });
+
+    it('R17 the refusal names the project', () => {
+      expect(projectCustomerRequired(project())).toEqual(
+        refused(EApiErrorCode.ProjectCustomerRequired, ['DA-2027-01']),
+      );
     });
   });
 

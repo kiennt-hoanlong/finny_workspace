@@ -1,12 +1,29 @@
-import { ECompanyStatus, ELockStatus, EPeriodLockAction, IUnclassifiedCash } from '@finny/shared';
+import {
+  EAccountType,
+  ECompanyStatus,
+  ELockStatus,
+  EPeriodLockAction,
+  IUnclassifiedCash,
+  IUnsettledAccount,
+} from '@finny/shared';
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
+import { CatalogueUsageService } from '../journal/catalogue-usage.service';
 import { PeriodLockService as LedgerPeriodLockService } from '../journal/period-lock.service';
 import { ILockConditionFacts } from './lock-conditions.rules';
 import { ISeal, monthOf } from './period-lock.rules';
 import { PERIOD_SELECT, TPeriodRow, toDayOf } from './period-lock.view';
 
 type TClient = Prisma.TransactionClient;
+
+/** Settled to nothing when a year ends (Thông tư 99, Phụ lục II). */
+const SETTLED_AT_YEAR_END: readonly EAccountType[] = [
+  EAccountType.Revenue,
+  EAccountType.Expense,
+  EAccountType.OtherIncome,
+  EAccountType.OtherExpense,
+  EAccountType.Result,
+];
 
 /** A company as UC 4.4 names it and checks it. */
 export interface IPeriodCompany {
@@ -24,7 +41,10 @@ export interface IPeriodCompany {
  */
 @Injectable()
 export class PeriodFactsService {
-  constructor(private readonly ledgerLocks: LedgerPeriodLockService) {}
+  constructor(
+    private readonly ledgerLocks: LedgerPeriodLockService,
+    private readonly catalogueUsage: CatalogueUsageService,
+  ) {}
 
   /** A period of the company; one of another company is not found (R33). */
   async findOwn(client: TClient, companyId: string, id: string): Promise<TPeriodRow> {
@@ -151,5 +171,30 @@ export class PeriodFactsService {
       periodId,
     );
     return { count: lineCount, total: amount };
+  }
+
+  /** Khóa, 4c: what the last period of a fiscal year leaves on the accounts to settle. */
+  async findUnsettledAccounts(
+    client: TClient,
+    {
+      companyId,
+      fiscalYearId,
+      endDate,
+    }: Pick<TPeriodRow, 'companyId' | 'fiscalYearId' | 'endDate'>,
+  ): Promise<IUnsettledAccount[]> {
+    const year = await client.fiscalYear.findUniqueOrThrow({
+      where: { id: fiscalYearId },
+      select: { endDate: true },
+    });
+    const asOf = toDayOf(endDate);
+    if (toDayOf(year.endDate) !== asOf) {
+      return [];
+    }
+    const left = await this.catalogueUsage.findAccountBalances(client, {
+      companyId,
+      asOf,
+      types: SETTLED_AT_YEAR_END,
+    });
+    return left.map(({ balance, ...account }) => ({ ...account, balance: Math.abs(balance) }));
   }
 }

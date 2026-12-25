@@ -96,6 +96,23 @@ export const findDraftErrors = (draft: ICashSourceDraft): IApiFieldError[] => {
   return [...errors, ...findKindErrors(draft)];
 };
 
+/** What is left in a source: in dong, or in its own currency once nothing is in dong. */
+export interface ISourceLeft {
+  amount: number;
+  currencyCode: string;
+}
+
+/** QT-59 g, Ngừng dùng 3a: a foreign source is settled in both, and the dong are told first. */
+export const findSourceLeft = (
+  currencyCode: string,
+  { balance, foreignBalance }: { balance: number; foreignBalance: number },
+): ISourceLeft | null => {
+  if (balance !== 0) {
+    return { amount: balance, currencyCode: BASE_CURRENCY_CODE };
+  }
+  return foreignBalance === 0 ? null : { amount: foreignBalance, currencyCode };
+};
+
 /** QT-80 b, FIN-01 QT-37.2 a: who may keep the cash of a company. */
 export const isEligibleCustodian = (
   roles: readonly ECompanyRole[],
