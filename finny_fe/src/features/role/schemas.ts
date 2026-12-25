@@ -7,6 +7,8 @@ import {
   ERoleOptionBlock,
   isImmediateNoticeRole,
   LOGIN_PASSWORD_MAX_LENGTH,
+  ROLE_DESCRIPTION_MAX_LENGTH,
+  ROLE_NAME_MAX_LENGTH,
 } from '@finny/shared';
 import { z } from 'zod';
 
@@ -21,6 +23,7 @@ import type {
   IRoleMatrixSaved,
   IRoleOption,
   IRoleSummary,
+  IUpdateRoleInput,
 } from '@finny/shared';
 
 const assignedRoleSchema = z.object({
@@ -106,3 +109,26 @@ export const assignRolesFormSchema = z
   });
 
 export type TAssignRolesForm = z.infer<typeof assignRolesFormSchema>;
+
+/** What the boxes of "Sửa vai trò" hold. */
+export interface IRoleFormValues {
+  name: string;
+  description: string;
+}
+
+/**
+ * "Sửa vai trò" (FIN-01 Bảng 4.11e): an empty description is none. The messages are keys of the
+ * `role` namespace (S1a, MSG-CHUNG-21).
+ */
+export const roleFormSchema = z.object({
+  name: z
+    .string()
+    .trim()
+    .min(1, 'edit.error.nameRequired')
+    .max(ROLE_NAME_MAX_LENGTH, 'edit.error.tooLong'),
+  description: z
+    .string()
+    .trim()
+    .max(ROLE_DESCRIPTION_MAX_LENGTH, 'edit.error.tooLong')
+    .transform((text) => (text === '' ? null : text)),
+}) satisfies z.ZodType<IUpdateRoleInput, IRoleFormValues>;

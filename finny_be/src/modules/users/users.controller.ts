@@ -3,6 +3,7 @@ import {
   decodeConfirmPassword,
   EAuditModule,
   EPermissionAction,
+  IRecordHistoryEntry,
   IUserListFilters,
   IUserLockResult,
 } from '@finny/shared';
@@ -34,6 +35,8 @@ import { PaginatedResult } from '../../common/dto/paginated-result';
 import { IAuditContext } from '../../common/interfaces/audit-context.interface';
 import { IAuthUser } from '../../common/interfaces/auth-user.interface';
 import { ApiEnvelope, ApiErrors } from '../../common/swagger/api-envelope.decorator';
+import { RecordHistoryEntryResponseDto } from '../audit-log/dto/record-history-entry-response.dto';
+import { RecordHistoryQueryDto } from '../audit-log/dto/record-history-query.dto';
 import { CreateUserDto } from './dto/create-user.dto';
 import {
   CreatedUserResponseDto,
@@ -53,6 +56,7 @@ import {
 } from './user-admin.view';
 import { UserDirectoryService } from './user-directory.service';
 import { UserEditsService } from './user-edits.service';
+import { UserHistoryService } from './user-history.service';
 import { UserLocksService } from './user-locks.service';
 
 const { Fin01 } = EAuditModule;
@@ -87,6 +91,7 @@ export class UsersController {
     private readonly accounts: UserAccountsService,
     private readonly edits: UserEditsService,
     private readonly locks: UserLocksService,
+    private readonly history: UserHistoryService,
   ) {}
 
   @ApiEnvelope(UserListItemResponseDto, { paginated: true })
@@ -117,6 +122,21 @@ export class UsersController {
     @RequestPath() path: string,
   ): Promise<IUserDetailView> {
     return this.directory.findOne(user, id, audit, path);
+  }
+
+  /** UC 4.5 step 7. A director who opens the page without the cell (QT-10a) has no history. */
+  @ApiEnvelope(RecordHistoryEntryResponseDto, { paginated: true })
+  @ApiErrors(HttpStatus.NOT_FOUND)
+  @RequirePermission(Fin01, View)
+  @Get(':id/history')
+  findHistory(
+    @CurrentUser() user: IAuthUser,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Query() query: RecordHistoryQueryDto,
+    @AuditContext() audit: IAuditContext,
+    @RequestPath() path: string,
+  ): Promise<PaginatedResult<IRecordHistoryEntry>> {
+    return this.history.findPage(user, id, query, { audit, path });
   }
 
   @ApiEnvelope(CreatedUserResponseDto, { status: HttpStatus.CREATED })

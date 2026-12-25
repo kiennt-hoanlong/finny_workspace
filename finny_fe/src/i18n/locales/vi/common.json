@@ -227,7 +227,21 @@
   "history": {
     "from": "Từ ngày",
     "to": "Đến ngày",
-    "pickDate": "Chọn ngày"
+    "pickDate": "Chọn ngày",
+    "system": "Hệ thống",
+    "count": "{{count}} mốc, mới nhất ở trên",
+    "empty": "Chưa có thay đổi nào",
+    "emptyInRange": "Không có thay đổi nào trong khoảng ngày đã chọn",
+    "invalidDay": "{{field}} không hợp lệ. Hãy nhập ngày dạng dd/mm/yyyy",
+    "daysOrder": "Ngày bắt đầu phải trước hoặc bằng ngày kết thúc. Hãy chọn lại",
+    "column": {
+      "at": "Thời điểm",
+      "actor": "Người thao tác",
+      "change": "Việc",
+      "before": "Trước",
+      "after": "Sau"
+    },
+    "more": "Xem thêm"
   },
   "catalog": {
     "group": {

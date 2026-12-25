@@ -399,7 +399,13 @@ export class ResignationJobService {
         module: EAuditModule.Fin01,
         objectId: `${userId}:${companyId}`,
         companyId,
-        before: { userId, companyId, roles: kept.map((row) => row.role) },
+        before: {
+          userId,
+          companyId,
+          roles: kept.map((row) => row.role),
+          // As a removal by hand: a deletion keeps no `after`.
+          removedRoles: [role],
+        },
         after: {
           userId,
           companyId,

@@ -152,6 +152,13 @@ export const EApiErrorCode = {
   RoleNameTaken: 'ROLE_NAME_TAKEN',
   /** The name is the name of a menu item (S1b). `mentions`: the menu item. */
   RoleNameIsMenuName: 'ROLE_NAME_IS_MENU_NAME',
+  /**
+   * Someone saved the name or the description of the role since the form read them (MSG-CHUNG-02).
+   * `mentions`: the role, then who, the name of the role they did it with, when.
+   */
+  RoleDetailsChanged: 'ROLE_DETAILS_CHANGED',
+  /** The caller did, in another browser tab (MSG-CHUNG-03). `mentions`: the role, when. */
+  RoleDetailsChangedByYou: 'ROLE_DETAILS_CHANGED_BY_YOU',
 
   /**
    * Someone saved the record after the page read it ("Hai người sửa cùng lúc", FIN-03 mục 6):

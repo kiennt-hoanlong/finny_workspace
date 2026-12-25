@@ -65,6 +65,7 @@ import { ProfileService } from './modules/profile/profile.service';
 import { UserAccountsService } from './modules/users/user-accounts.service';
 import { UserDirectoryService } from './modules/users/user-directory.service';
 import { UserEditsService } from './modules/users/user-edits.service';
+import { UserHistoryService } from './modules/users/user-history.service';
 import { UserLocksService } from './modules/users/user-locks.service';
 import { UsersController } from './modules/users/users.controller';
 
@@ -92,6 +93,7 @@ const SERVICES = [
   UserDirectoryService,
   UserAccountsService,
   UserEditsService,
+  UserHistoryService,
   UserLocksService,
   PartnersService,
   PartnerGroupsService,

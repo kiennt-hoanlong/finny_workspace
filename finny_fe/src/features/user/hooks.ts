@@ -1,4 +1,10 @@
-import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+  keepPreviousData,
+  useInfiniteQuery,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from '@tanstack/react-query';
 import { useQueryStates } from 'nuqs';
 import { useLocation } from 'react-router';
 
@@ -7,6 +13,7 @@ import {
   userByEmailOptions,
   userDetailOptions,
   userFiltersOptions,
+  userHistoryOptions,
   userKeys,
   userListOptions,
 } from './queries';
@@ -14,6 +21,8 @@ import { userNoticeStateSchema } from './schemas';
 import { userListSearchParams } from './search-params';
 
 import type { IUserListQuery } from '@finny/shared';
+
+import type { IHistoryRange } from '@/lib';
 
 import type { IUserNotice } from './types';
 
@@ -27,6 +36,10 @@ export const useUsersQuery = (filter: IUserListQuery) =>
 export const useUserFiltersQuery = () => useQuery(userFiltersOptions);
 
 export const useUserQuery = (id: string) => useQuery(userDetailOptions(id));
+
+/** The changes of the account between two days, newest first (UC 4.5 step 7). */
+export const useUserHistoryQuery = (id: string, range: IHistoryRange) =>
+  useInfiniteQuery(userHistoryOptions(id, range));
 
 /** The account that already uses `email`; asked only once a save was refused for that email. */
 export const useUserByEmailQuery = (email: string | null) =>

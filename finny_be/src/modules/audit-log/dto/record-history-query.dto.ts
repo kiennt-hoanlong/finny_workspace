@@ -5,6 +5,8 @@ import { IsInt, IsISO8601, IsOptional, Matches, Max, Min } from 'class-validator
 import { PaginationQueryDto } from '../../../common/dto/pagination-query.dto';
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
+/** The `id` of a row: the number of its line, then its place in the line. */
+const ROW_ID = /^\d{1,9}-\d{1,4}$/;
 
 /** Query of a "change history" (FIN-01 Bảng 3.8): paged by 50, filtered by a range of days. */
 export class RecordHistoryQueryDto extends PaginationQueryDto implements IRecordHistoryQuery {
@@ -27,4 +29,11 @@ export class RecordHistoryQueryDto extends PaginationQueryDto implements IRecord
   @Matches(DAY)
   @IsISO8601({ strict: true })
   to?: string;
+
+  @ApiPropertyOptional({
+    description: 'The `id` of the first row of the first page: rows written since are left out',
+  })
+  @IsOptional()
+  @Matches(ROW_ID)
+  upTo?: string;
 }

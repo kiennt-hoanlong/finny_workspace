@@ -89,7 +89,9 @@
     "actions": "Account actions",
     "moreActions": "More actions",
     "tempLockTitle": "Temporarily locked until {{until}} for IP address {{ip}}",
-    "tempLockText": "The wrong password was entered {{attempts}} times in a row at {{at}}. Open sessions stay: {{sessions}}."
+    "tempLockText": "The wrong password was entered {{attempts}} times in a row at {{at}}. Open sessions stay: {{sessions}}.",
+    "infoTab": "General information",
+    "historyTab": "Change history"
   },
   "action": {
     "edit": "Edit",
@@ -154,5 +156,25 @@
     "confirm": "Emergency lock the account of {{name}}? {{sessions}} open sessions will be ended",
     "confirmLastAdministrator": "Emergency lock the account of {{name}}? {{sessions}} open sessions will be ended. {{name}} is the only administrator of {{companies}}; after the lock a signed document is needed for the development team to hand over the administrator rights",
     "done": "Emergency locked the account of {{name}}"
+  },
+  "history": {
+    "roleAt": "{{role}} at {{company}}",
+    "change": {
+      "CREATED": "Added user",
+      "LOCKED": "Locked account",
+      "EMERGENCY_LOCKED": "Emergency locked",
+      "UNLOCKED": "Unlocked",
+      "ROLE_ASSIGNED": "Assigned role",
+      "ROLE_REMOVED": "Removed role",
+      "PASSWORD_CHANGED": "Changed password",
+      "TEMPORARY_PASSWORD_ISSUED": "Issued temporary password",
+      "TEMPORARY_LOCK_REMOVED": "Removed temporary lock"
+    },
+    "field": {
+      "NAME": "Changed full name",
+      "EMAIL": "Changed email",
+      "PHONE": "Changed phone number",
+      "DEFAULT_COMPANY": "Changed default legal entity"
+    }
   }
 }

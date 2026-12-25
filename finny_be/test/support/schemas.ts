@@ -578,7 +578,16 @@ export const recordHistoryEntrySchema = z.strictObject({
   after: z.union([z.string(), z.boolean()]).nullable(),
   parentName: z.string().nullable(),
   followedCode: z.string().nullable(),
+  companyName: z.string().nullable(),
+  permissionCode: z.string().nullable(),
 }) satisfies z.ZodType<IRecordHistoryEntry>;
+
+/** The whole answer of a history route. */
+export const recordHistoryPageSchema = z.strictObject({
+  success: z.literal(true),
+  data: z.array(recordHistoryEntrySchema),
+  meta: pageMetaSchema,
+});
 
 export const departmentSchema = z.strictObject({
   id: z.uuid(),

@@ -9,6 +9,7 @@ import {
   IRoleMatrixPage,
   IRoleMatrixPreview,
   IRoleMatrixSaved,
+  IRoleReading,
   IRoleSummary,
   ISaveRoleMatrixInput,
   IUpdateRoleInput,
@@ -16,7 +17,7 @@ import {
   PERMISSION_CATALOGUE,
   ROLE_NAME_MAX_LENGTH,
 } from '@finny/shared';
-import { ApiProperty } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Transform, Type } from 'class-transformer';
 import {
   ArrayMaxSize,
@@ -26,6 +27,8 @@ import {
   IsEnum,
   IsInt,
   IsNotEmpty,
+  IsObject,
+  IsOptional,
   IsString,
   MaxLength,
   Min,
@@ -67,6 +70,20 @@ export class SaveRoleMatrixDto implements ISaveRoleMatrixInput {
   changes!: RoleCellChangeDto[];
 }
 
+/** What the form was opened on: compared as it is, so neither trimmed nor checked further. */
+export class RoleReadingDto implements IRoleReading {
+  @ApiProperty({ maxLength: ROLE_NAME_MAX_LENGTH })
+  @IsString()
+  @MaxLength(ROLE_NAME_MAX_LENGTH)
+  name!: string;
+
+  @ApiProperty({ type: String, nullable: true, maxLength: ROLE_DESCRIPTION_MAX_LENGTH })
+  @ValidateIf((_, value) => value !== null)
+  @IsString()
+  @MaxLength(ROLE_DESCRIPTION_MAX_LENGTH)
+  description!: string | null;
+}
+
 /** A new display name and description (Bảng 4.11e). */
 export class UpdateRoleDto implements IUpdateRoleInput {
   @ApiProperty({ maxLength: ROLE_NAME_MAX_LENGTH })
@@ -82,6 +99,16 @@ export class UpdateRoleDto implements IUpdateRoleInput {
   @IsString()
   @MaxLength(ROLE_DESCRIPTION_MAX_LENGTH)
   description!: string | null;
+
+  @ApiPropertyOptional({
+    type: RoleReadingDto,
+    description: 'What the form was opened on; left out, the save is not checked against it',
+  })
+  @IsOptional()
+  @IsObject()
+  @ValidateNested()
+  @Type(() => RoleReadingDto)
+  expected?: RoleReadingDto;
 }
 
 // The interfaces of @finny/shared as classes, so Swagger can describe them.

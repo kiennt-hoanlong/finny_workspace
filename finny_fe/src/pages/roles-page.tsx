@@ -5,10 +5,13 @@ import { useTranslation } from 'react-i18next';
 
 import { ErrorState, ForbiddenState, ListSkeleton, PageTitle } from '@/components/common';
 import { AdminTabs, usePermission } from '@/features/access';
+import { LeaveFormQuestion } from '@/features/approval';
 import { useSessionQuery } from '@/features/auth';
 import {
   hasErrorText,
+  isAccessRefused,
   LeaveMatrixDialog,
+  RoleActions,
   RoleList,
   RoleMatrixGrid,
   SaveMatrixDialog,
@@ -29,15 +32,22 @@ interface IRoleMatrixScreenProps {
   page: IRoleMatrixPage;
   summary: IRoleSummary;
   onSelect: (role: ECompanyRole) => void;
+  /** Reads the roles again; `null` unless the last reading failed. */
+  onRetry: (() => void) | null;
 }
 
 /** The screen while one role is shown; another role is another screen, its changes dropped. */
-const RoleMatrixScreen = ({ page, summary, onSelect }: IRoleMatrixScreenProps) => {
+const RoleMatrixScreen = ({ page, summary, onSelect, onRetry }: IRoleMatrixScreenProps) => {
   const { t } = useTranslation('role');
   const company = useSessionQuery().data?.activeCompany;
   const editor = useRoleMatrixEditor(summary.role);
+  /** The name the role was just saved under, until its matrix is saved. */
+  const [renamedTo, setRenamedTo] = useState<string | null>(null);
   const [askedRole, setAskedRole] = useState<ECompanyRole | null>(null);
   const isLeaving = editor.blocker.state === 'blocked' || askedRole !== null;
+  // Cells not saved are counted in the question; without any, it is the form of the role that asks.
+  const isLeavingCells = isLeaving && editor.isDirty;
+  const isLeavingForm = isLeaving && !editor.isDirty;
 
   const select = (role: ECompanyRole): void => {
     if (role === summary.role) return;
@@ -53,6 +63,17 @@ const RoleMatrixScreen = ({ page, summary, onSelect }: IRoleMatrixScreenProps) =
     if (editor.blocker.state === 'blocked') editor.blocker.proceed();
   };
 
+  const askToSave = (): void => {
+    setRenamedTo(null);
+    editor.askToSave();
+  };
+
+  /** Whichever of the two failed is read again. */
+  const retry = (): void => {
+    onRetry?.();
+    if (editor.matrixQuery.error) void editor.matrixQuery.refetch();
+  };
+
   const renderActions = () =>
     page.canEdit ? (
       <div className={styles.actions}>
@@ -61,7 +82,7 @@ const RoleMatrixScreen = ({ page, summary, onSelect }: IRoleMatrixScreenProps) =
             {t('matrix.cancel')}
           </Button>
         ) : null}
-        <Button disabled={!editor.isDirty || editor.isPreviewing} onClick={editor.askToSave}>
+        <Button disabled={!editor.isDirty || editor.isPreviewing} onClick={askToSave}>
           {t('matrix.save')}
         </Button>
       </div>
@@ -69,6 +90,9 @@ const RoleMatrixScreen = ({ page, summary, onSelect }: IRoleMatrixScreenProps) =
 
   const renderNotices = () => (
     <>
+      {renamedTo === null ? null : (
+        <Callout title={t('edit.done', { role: renamedTo })} tone="success" />
+      )}
       {editor.saved ? (
         <Callout
           tone="success"
@@ -85,13 +109,7 @@ const RoleMatrixScreen = ({ page, summary, onSelect }: IRoleMatrixScreenProps) =
           tone="destructive"
         />
       ) : null}
-      {editor.matrixQuery.error ? (
-        <ErrorState
-          onRetry={() => {
-            void editor.matrixQuery.refetch();
-          }}
-        />
-      ) : null}
+      {onRetry || editor.matrixQuery.error ? <ErrorState onRetry={retry} /> : null}
     </>
   );
 
@@ -124,6 +142,16 @@ const RoleMatrixScreen = ({ page, summary, onSelect }: IRoleMatrixScreenProps) =
             changes={editor.changes}
             onToggle={editor.toggle}
             summary={summary}
+            actions={
+              <RoleActions
+                canEdit={page.canEdit}
+                summary={summary}
+                onSaved={(name) => {
+                  editor.dismissSaved();
+                  setRenamedTo(name);
+                }}
+              />
+            }
           />
         ) : null}
       </div>
@@ -135,11 +163,12 @@ const RoleMatrixScreen = ({ page, summary, onSelect }: IRoleMatrixScreenProps) =
       />
       <LeaveMatrixDialog
         count={editor.changes.size}
-        isOpen={isLeaving}
+        isOpen={isLeavingCells}
         onLeave={leave}
         onStay={stay}
         roleName={summary.name}
       />
+      <LeaveFormQuestion isOpen={isLeavingForm} onLeave={leave} onStay={stay} />
     </section>
   );
 };
@@ -155,20 +184,22 @@ export const RolesPage = () => {
   const [selected, setSelected] = useState<ECompanyRole | null>(null);
 
   if (!canView) return <ForbiddenState />;
-  if (error) {
-    return (
-      <ErrorState
-        onRetry={() => {
-          void refetch();
-        }}
-      />
-    );
-  }
+  const retry = (): void => {
+    void refetch();
+  };
+  // A page already read stays when reading it again fails: it may hold cells not saved.
+  if (error && (!page || isAccessRefused(error))) return <ErrorState onRetry={retry} />;
   if (!page) return <ListSkeleton rows={LOADING_ROWS} />;
   const summary = page.roles.find(({ role }) => role === selected) ?? page.roles[0];
   if (!summary) return null;
 
   return (
-    <RoleMatrixScreen key={summary.role} onSelect={setSelected} page={page} summary={summary} />
+    <RoleMatrixScreen
+      key={summary.role}
+      onRetry={error ? retry : null}
+      onSelect={setSelected}
+      page={page}
+      summary={summary}
+    />
   );
 };

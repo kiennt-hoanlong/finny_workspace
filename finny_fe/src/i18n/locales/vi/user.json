@@ -89,7 +89,9 @@
     "actions": "Thao tác trên tài khoản",
     "moreActions": "Thao tác khác",
     "tempLockTitle": "Tạm khóa đến {{until}} với địa chỉ IP {{ip}}",
-    "tempLockText": "Nhập sai mật khẩu {{attempts}} lần liên tiếp lúc {{at}}. Phiên đang mở giữ nguyên: {{sessions}} phiên."
+    "tempLockText": "Nhập sai mật khẩu {{attempts}} lần liên tiếp lúc {{at}}. Phiên đang mở giữ nguyên: {{sessions}} phiên.",
+    "infoTab": "Thông tin chung",
+    "historyTab": "Lịch sử thay đổi"
   },
   "action": {
     "edit": "Sửa",
@@ -154,5 +156,25 @@
     "confirm": "Khóa khẩn tài khoản {{name}}? {{sessions}} phiên đang mở sẽ bị kết thúc",
     "confirmLastAdministrator": "Khóa khẩn tài khoản {{name}}? {{sessions}} phiên đang mở sẽ bị kết thúc. {{name}} là quản trị viên duy nhất của {{companies}}; sau khi khóa cần ký văn bản để đội phát triển giao quyền quản trị",
     "done": "Đã khóa khẩn tài khoản {{name}}"
+  },
+  "history": {
+    "roleAt": "{{role}} tại {{company}}",
+    "change": {
+      "CREATED": "Thêm người dùng",
+      "LOCKED": "Khóa tài khoản",
+      "EMERGENCY_LOCKED": "Khóa khẩn",
+      "UNLOCKED": "Mở khóa",
+      "ROLE_ASSIGNED": "Gán vai trò",
+      "ROLE_REMOVED": "Gỡ vai trò",
+      "PASSWORD_CHANGED": "Đổi mật khẩu",
+      "TEMPORARY_PASSWORD_ISSUED": "Cấp mật khẩu tạm",
+      "TEMPORARY_LOCK_REMOVED": "Gỡ khóa tạm"
+    },
+    "field": {
+      "NAME": "Đổi họ tên",
+      "EMAIL": "Đổi email",
+      "PHONE": "Đổi số điện thoại",
+      "DEFAULT_COMPANY": "Đổi pháp nhân mặc định"
+    }
   }
 }

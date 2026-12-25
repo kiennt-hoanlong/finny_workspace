@@ -122,5 +122,37 @@
       "confirm": "Rời trang"
     },
     "holdersOnly": "{{count}} người đang giữ"
+  },
+  "edit": {
+    "action": "Sửa",
+    "title": "Sửa vai trò {{role}}",
+    "description": "Tên mới hiện ở mọi nơi dùng vai trò này",
+    "name": "Tên vai trò",
+    "note": "Mô tả",
+    "cancel": "Hủy",
+    "save": "Lưu",
+    "done": "Đã lưu vai trò {{role}}",
+    "error": {
+      "nameRequired": "Chưa nhập Tên vai trò. Hãy nhập tên vai trò",
+      "tooLong": "{{field}} tối đa {{max}} ký tự. Hãy rút gọn",
+      "cut": "{{field}} tối đa {{max}} ký tự, phần thừa đã bị cắt. Hãy kiểm tra lại",
+      "nameTaken": "Tên vai trò đã được dùng cho vai trò {{name}}. Hãy chọn tên khác",
+      "nameIsMenuName": "Tên này trùng tên màn hình {{name}}. Hãy chọn tên khác",
+      "notSaved": "Lưu vai trò không thành công, dữ liệu chưa thay đổi. Hãy thử lại",
+      "connectionLost": "Không kết nối được tới Finny. Dữ liệu chưa được lưu. Hãy kiểm tra mạng rồi bấm Lưu lại",
+      "changed": "Vai trò {{role}} đã được {{name}}, {{holds}}, đổi lúc {{time}}. Hãy tải lại trang để xem bản mới nhất",
+      "changedByYou": "Bạn vừa đổi vai trò {{role}} ở thẻ trình duyệt khác lúc {{time}}. Hãy tải lại trang để xem bản mới nhất"
+    }
+  },
+  "history": {
+    "action": "Lịch sử thay đổi",
+    "title": "Lịch sử thay đổi · {{role}}",
+    "close": "Đóng",
+    "on": "Bật",
+    "off": "Tắt",
+    "field": {
+      "NAME": "Đổi tên",
+      "DESCRIPTION": "Đổi mô tả"
+    }
   }
 }

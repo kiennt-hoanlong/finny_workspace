@@ -227,7 +227,21 @@
   "history": {
     "from": "From",
     "to": "To",
-    "pickDate": "Pick a date"
+    "pickDate": "Pick a date",
+    "system": "System",
+    "count": "{{count}} entries, newest first",
+    "empty": "No changes yet",
+    "emptyInRange": "No changes in the chosen dates",
+    "invalidDay": "{{field}} is not a valid date. Enter it as dd/mm/yyyy",
+    "daysOrder": "The start date must be before or equal to the end date. Choose again",
+    "column": {
+      "at": "Time",
+      "actor": "By",
+      "change": "Change",
+      "before": "Before",
+      "after": "After"
+    },
+    "more": "Show more"
   },
   "catalog": {
     "group": {
