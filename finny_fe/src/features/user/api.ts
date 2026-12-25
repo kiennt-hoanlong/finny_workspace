@@ -1,6 +1,12 @@
 import { EMAIL_MAX_LENGTH } from '@finny/shared';
 
-import { apiClient, composeConfirmPasswordHeaders, emptyResponseSchema } from '@/lib';
+import {
+  apiClient,
+  composeConfirmPasswordHeaders,
+  composeHistoryQuery,
+  emptyResponseSchema,
+  recordHistoryPageSchema,
+} from '@/lib';
 
 import {
   createdUserSchema,
@@ -14,6 +20,7 @@ import {
 import type {
   ICreatedUser,
   ICreateUserInput,
+  IRecordHistoryEntry,
   ITemporaryPasswordIssue,
   IUserDetail,
   IUserListFilters,
@@ -22,7 +29,7 @@ import type {
   IUserLockResult,
 } from '@finny/shared';
 
-import type { IPaginatedResponse } from '@/lib';
+import type { IHistoryPage, IHistoryRange, IPaginatedResponse } from '@/lib';
 
 import type { IUpdateUserVariables } from './types';
 
@@ -59,6 +66,14 @@ export const getUserFilters = async (): Promise<IUserListFilters> =>
 
 export const getUserById = async (id: string): Promise<IUserDetail> =>
   apiClient(userPath(id), userDetailSchema);
+
+/** "Lịch sử thay đổi" of the account (FIN-01 UC 4.5 step 7), newest first. */
+export const getUserHistory = async (
+  id: string,
+  range: IHistoryRange,
+  page: IHistoryPage,
+): Promise<IPaginatedResponse<IRecordHistoryEntry>> =>
+  apiClient(`${userPath(id)}/history?${composeHistoryQuery(range, page)}`, recordHistoryPageSchema);
 
 /**
  * The account that already uses `email` (FIN-01 UC 4.4, 3c), or `null` when the list of the

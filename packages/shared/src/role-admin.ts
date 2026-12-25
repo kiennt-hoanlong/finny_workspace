@@ -194,7 +194,7 @@ export interface IRoleMatrix {
 
 export interface IRoleMatrixPage {
   roles: IRoleSummary[];
-  /** Only an administrator at the root company may save or rename (QT-32). */
+  /** Only an administrator at the root company, working at an active one, may save or rename (QT-32). */
   canEdit: boolean;
 }
 
@@ -223,11 +223,13 @@ export interface IRoleMatrixSaved {
 }
 
 /**
- * The names of Finny's menu items and administration tabs, in Vietnamese as the app shows them: a
- * role may not take one (UC 4.11, S1b), compared ignoring case. "Quản trị", the breadcrumb of the
- * administration screens, is left out: it is the seeded name of the administrator role.
+ * The names a role may not take (UC 4.11, S1b), compared ignoring case, in Vietnamese as the app
+ * shows them: every item of the side menu, of the administration tabs, of the page "Danh mục" and
+ * of the account menu. A test of the frontend holds this list against the words of the app.
+ * "Quản trị", the title over the tabs, is no item: it is the original name of a role.
  */
 export const MENU_ITEM_NAMES: readonly string[] = [
+  // Side menu.
   'Tổng quan',
   'Đề nghị & duyệt',
   'Tiền mặt',
@@ -238,10 +240,11 @@ export const MENU_ITEM_NAMES: readonly string[] = [
   'Tài sản cố định',
   'Tiền lương',
   'Thuế',
-  'Tổng hợp',
+  'Kế toán',
   'Báo cáo',
   'Danh mục',
   'Hệ thống',
+  // Administration tabs.
   'Người dùng',
   'Pháp nhân',
   'Phòng ban',
@@ -249,15 +252,44 @@ export const MENU_ITEM_NAMES: readonly string[] = [
   'Vai trò và quyền',
   'Rà soát quyền',
   'Phiên đăng nhập',
+  'Xác nhận của Tổng giám đốc',
+  // "Danh mục".
+  'Hệ thống tài khoản',
+  'Bảng tra tài khoản MISA cũ',
+  'Năm và kỳ',
+  'Chính sách kế toán',
+  'Loại tiền',
+  'Nguồn tiền',
+  'Hạng mục chi phí',
+  'Dự án',
+  'Loại chứng từ',
+  'Đánh số chứng từ',
+  'Nghiệp vụ mẫu',
+  'Tài khoản ngầm định',
+  'Chỉ tiêu báo cáo',
+  'Nối lưu chuyển tiền',
+  'Danh bạ đối tác',
+  // Account menu.
   'Hồ sơ của tôi',
+  'Đăng xuất',
 ];
 
 export const ROLE_NAME_MAX_LENGTH = 100;
 export const ROLE_DESCRIPTION_MAX_LENGTH = 500;
 
-export interface IUpdateRoleInput {
+/** The name and the description of a role as a form read them. */
+export interface IRoleReading {
   name: string;
   description: string | null;
+}
+
+export interface IUpdateRoleInput extends IRoleReading {
+  /**
+   * What the form was opened on: a role saved since with something else is refused rather than
+   * overwritten (FIN-01 mục 6 dòng 7). Apart from the cells of the matrix, which have their own
+   * `version`. A page loaded before this field existed leaves it out: its save goes through.
+   */
+  expected?: IRoleReading;
 }
 
 /** A role on the user page, with what the caller may do with it (UC 4.9, 4.10). */

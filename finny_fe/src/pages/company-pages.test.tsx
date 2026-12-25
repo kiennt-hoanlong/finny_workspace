@@ -293,6 +293,8 @@ describe('company pages', () => {
                 after: '92.00',
                 parentName: null,
                 followedCode: null,
+                companyName: null,
+                permissionCode: null,
               },
               {
                 id: 'h-2',
@@ -304,6 +306,8 @@ describe('company pages', () => {
                 after: 'Nguyễn Minh Khoa',
                 parentName: null,
                 followedCode: null,
+                companyName: null,
+                permissionCode: null,
               },
             ],
             meta: { page: 1, limit: 50, total: 2, totalPages: 1 },

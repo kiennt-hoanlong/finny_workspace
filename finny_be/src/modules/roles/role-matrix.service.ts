@@ -22,6 +22,7 @@ import { IAuthUser } from '../../common/interfaces/auth-user.interface';
 import { PrismaService } from '../../database/prisma.service';
 import { PermissionsService } from '../access-control/permissions.service';
 import { AuditLogService } from '../audit-log/audit-log.service';
+import { WorkingCompanyService } from '../auth/working-company.service';
 import { ControlRecipientsService } from '../notifications/control-recipients.service';
 import { ENotificationKind } from '../notifications/notification-kinds';
 import { NotificationsService } from '../notifications/notifications.service';
@@ -46,11 +47,16 @@ export class RoleMatrixService {
     private readonly controlRecipients: ControlRecipientsService,
     private readonly auditLog: AuditLogService,
     private readonly permissions: PermissionsService,
+    private readonly workingCompany: WorkingCompanyService,
   ) {}
 
-  /** Step 1: the roles, each with its active holders at the working company. */
+  /**
+   * Step 1: the roles, each with its active holders at the working company. `canEdit` is what the
+   * guard lets through: an administrator at the root company (QT-32), working at an active company
+   * (QT-16.2).
+   */
   async findPage(user: IAuthUser): Promise<IRoleMatrixPage> {
-    const [roles, canEdit] = await Promise.all([
+    const [roles, isRootAdministrator, working] = await Promise.all([
       this.prisma.companyRoleDefinition.findMany({
         orderBy: { sortOrder: 'asc' },
         select: {
@@ -67,6 +73,7 @@ export class RoleMatrixService {
         },
       }),
       this.permissions.isRootAdministrator(user.id),
+      this.workingCompany.findById(user.activeCompanyId),
     ]);
     return {
       roles: roles.map(({ code, displayName, description, _count }) => ({
@@ -75,7 +82,7 @@ export class RoleMatrixService {
         description,
         holderCount: _count.holders,
       })),
-      canEdit,
+      canEdit: isRootAdministrator && working?.isActive === true,
     };
   }
 

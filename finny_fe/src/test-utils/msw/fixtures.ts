@@ -862,6 +862,8 @@ export const departmentHistoryFixture: IPaginatedResponse<IRecordHistoryEntry> =
       after: 'Đặng Thu Trang',
       parentName: null,
       followedCode: null,
+      companyName: null,
+      permissionCode: null,
     },
     {
       id: 'h-1',
@@ -873,6 +875,8 @@ export const departmentHistoryFixture: IPaginatedResponse<IRecordHistoryEntry> =
       after: 'QC · Phòng QC',
       parentName: 'Ban Giám đốc',
       followedCode: null,
+      companyName: null,
+      permissionCode: null,
     },
   ],
   meta: { page: 1, limit: 50, total: 2, totalPages: 1 },

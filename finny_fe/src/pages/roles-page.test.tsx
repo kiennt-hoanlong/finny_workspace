@@ -1,15 +1,17 @@
 import {
   composePermissionCode,
   CONFIRM_PASSWORD_HEADER,
+  EApiErrorCode,
   EAuditModule,
   ECompanyRole,
   EPermissionAction,
 } from '@finny/shared';
-import { screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { http, HttpResponse } from 'msw';
+import { delay, http, HttpResponse } from 'msw';
 
 import {
+  composeRoleMatrixFixture,
   hoanLongFixture,
   renderWithProviders,
   roleMatrixPageFixture,
@@ -236,6 +238,60 @@ describe('RolesPage', () => {
     await waitFor(() => expect(router.state.location.pathname).toBe('/system/access-review'));
   });
 
+  describe('leaving the page while "Sửa vai trò" holds something typed (mục 6 dòng 19 g)', () => {
+    const typeName = async () => {
+      await userEvent.click(screen.getByRole('button', { name: 'Sửa' }));
+      const box = screen.getByRole('textbox', { name: 'Tên vai trò' });
+      await userEvent.clear(box);
+      await userEvent.type(box, 'Kế toán viên');
+      return box;
+    };
+    const QUESTION = 'Dữ liệu chưa lưu sẽ mất. Vẫn rời đi?';
+
+    it('asks on Back; "Ở lại" keeps the words, "Vẫn rời đi" goes back (E59)', async () => {
+      const { router } = await renderPage();
+      await router.navigate('/system/access-review');
+      await router.navigate('/system/roles');
+      await selectRole('Kế toán');
+      const box = await typeName();
+
+      void router.navigate(-1);
+      expect(await screen.findByText(QUESTION)).toBeInTheDocument();
+      await userEvent.click(screen.getByRole('button', { name: 'Ở lại' }));
+      expect(screen.queryByText(QUESTION)).not.toBeInTheDocument();
+      expect(router.state.location.pathname).toBe('/system/roles');
+      expect(box).toHaveValue('Kế toán viên');
+
+      void router.navigate(-1);
+      await userEvent.click(await screen.findByRole('button', { name: 'Vẫn rời đi' }));
+      await waitFor(() => expect(router.state.location.pathname).toBe('/system/access-review'));
+    });
+
+    it('asks the question of the matrix when cells are not saved either', async () => {
+      const { router } = await renderPage();
+      const grid = await selectRole('Kế toán');
+      await userEvent.click(cellBox(grid, 'Tạo', 'Kết nối hệ thống'));
+      const box = await typeName();
+      void router.navigate('/system/access-review');
+
+      expect(
+        await screen.findByText('Có 1 ô quyền của vai trò Kế toán chưa lưu.'),
+      ).toBeInTheDocument();
+      expect(screen.queryByText(QUESTION)).not.toBeInTheDocument();
+      await userEvent.click(screen.getByRole('button', { name: 'Ở lại' }));
+      expect(box).toHaveValue('Kế toán viên');
+      expect(cellBox(grid, 'Tạo', 'Kết nối hệ thống')).toBeChecked();
+    });
+
+    it('leaves at once when the form is open but untouched', async () => {
+      const { router } = await renderPage();
+      await selectRole('Kế toán');
+      await userEvent.click(screen.getByRole('button', { name: 'Sửa' }));
+      void router.navigate('/system/access-review');
+      await waitFor(() => expect(router.state.location.pathname).toBe('/system/access-review'));
+    });
+  });
+
   it('asks 5a too before showing another role', async () => {
     await renderPage();
     const grid = await selectRole('Kế toán');
@@ -245,5 +301,242 @@ describe('RolesPage', () => {
 
     await userEvent.click(await screen.findByRole('button', { name: 'Rời trang' }));
     expect(await screen.findByRole('table', { name: 'Quản lý' })).toBeInTheDocument();
+  });
+
+  it('edits the role on screen, says so, and shows the new name everywhere (H40, H42)', async () => {
+    let name = 'Kế toán';
+    server.use(
+      http.patch('*/api/backend/roles/:role', async ({ request }) => {
+        ({ name } = (await request.json()) as { name: string });
+        return new HttpResponse(null, { status: 204 });
+      }),
+    );
+    await renderPage();
+    server.use(
+      http.get('*/api/backend/roles', () =>
+        HttpResponse.json({
+          ...roleMatrixPageFixture,
+          roles: roleMatrixPageFixture.roles.map((role) =>
+            role.role === ECompanyRole.Accountant ? { ...role, name } : role,
+          ),
+        }),
+      ),
+    );
+    await selectRole('Kế toán');
+    await userEvent.click(screen.getByRole('button', { name: 'Sửa' }));
+    const box = screen.getByRole('textbox', { name: 'Tên vai trò' });
+    await userEvent.clear(box);
+    await userEvent.type(box, 'Kế toán viên');
+    await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Lưu' }));
+
+    expect(await screen.findByText('Đã lưu vai trò Kế toán viên')).toBeInTheDocument();
+    expect(await screen.findByRole('table', { name: 'Kế toán viên' })).toBeInTheDocument();
+    expect(
+      within(screen.getByRole('navigation', { name: 'Vai trò' })).getByRole('button', {
+        name: 'Kế toán viên',
+      }),
+    ).toBeInTheDocument();
+  });
+
+  it('keeps the cells not saved through an edit and through the history, closed either way (H44, E58)', async () => {
+    server.use(
+      http.patch('*/api/backend/roles/:role', () => new HttpResponse(null, { status: 204 })),
+    );
+    await renderPage();
+    const grid = await selectRole('Quản lý');
+    await userEvent.click(cellBox(grid, 'Sửa', 'Kết nối hệ thống'));
+    expect(screen.getByText('2 ô chưa lưu')).toBeInTheDocument();
+
+    const openHistory = async () => {
+      await userEvent.click(screen.getByRole('button', { name: 'Lịch sử thay đổi' }));
+      return screen.findByRole('dialog', { name: 'Lịch sử thay đổi · Quản lý' });
+    };
+    await userEvent.click(within(await openHistory()).getByRole('button', { name: 'Đóng' }));
+    fireEvent(await openHistory(), new Event('cancel', { cancelable: true }));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Sửa' }));
+    await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Lưu' }));
+    expect(await screen.findByText('Đã lưu vai trò Quản lý')).toBeInTheDocument();
+
+    expect(screen.getByText('2 ô chưa lưu')).toBeInTheDocument();
+    expect(
+      cellBox(screen.getByRole('table', { name: 'Quản lý' }), 'Sửa', 'Kết nối hệ thống'),
+    ).toBeChecked();
+    expect(screen.getByRole('button', { name: 'Lưu' })).toBeEnabled();
+  });
+
+  describe('reading again after the role is renamed while cells are not saved', () => {
+    const saveRoleName = async () => {
+      await userEvent.click(screen.getByRole('button', { name: 'Sửa' }));
+      await userEvent.click(
+        within(screen.getByRole('dialog')).getByRole('button', { name: 'Lưu' }),
+      );
+      expect(await screen.findByText('Đã lưu vai trò Quản lý')).toBeInTheDocument();
+    };
+    const switchCell = async () =>
+      userEvent.click(
+        cellBox(screen.getByRole('table', { name: 'Quản lý' }), 'Tạo', 'Danh bạ đối tác'),
+      );
+    const saveMatrix = async () => {
+      await userEvent.click(screen.getByRole('button', { name: 'Lưu' }));
+      const dialog = within(await screen.findByRole('dialog'));
+      await userEvent.type(dialog.getByLabelText('Mật khẩu của bạn'), 'password123');
+      await userEvent.click(dialog.getByRole('button', { name: 'Lưu' }));
+    };
+
+    /** The matrix as the server holds it: a test moves `version` on, as a save of someone else. */
+    const stubMatrix = () => {
+      const matrix = { version: 1, readCount: 0, sentVersions: [] as number[] };
+      server.use(
+        http.patch('*/api/backend/roles/:role', () => new HttpResponse(null, { status: 204 })),
+        http.get('*/api/backend/roles/:role/matrix', () => {
+          matrix.readCount += 1;
+          return HttpResponse.json(composeRoleMatrixFixture(ECompanyRole.Manager, matrix.version));
+        }),
+        http.put('*/api/backend/roles/:role/matrix', async ({ request }) => {
+          const { version } = (await request.json()) as ISaveRoleMatrixInput;
+          matrix.sentVersions.push(version);
+          if (version !== matrix.version) {
+            return HttpResponse.json(
+              { success: false, code: EApiErrorCode.RoleChanged, message: 'changed' },
+              { status: 409 },
+            );
+          }
+          matrix.version += 1;
+          return HttpResponse.json({ switchedOnCount: 2, switchedOffCount: 0 });
+        }),
+      );
+      return matrix;
+    };
+    const waitForReads = async (matrix: { readCount: number }, count: number) =>
+      waitFor(() => expect(matrix.readCount).toBe(count));
+
+    it('saves from the version the first cell was switched at, not one someone else saved since', async () => {
+      const matrix = stubMatrix();
+      await renderPage();
+      await selectRole('Quản lý');
+      await switchCell();
+      const reads = matrix.readCount;
+
+      matrix.version = 2;
+      await saveRoleName();
+      await waitForReads(matrix, reads + 1);
+      await saveMatrix();
+
+      await waitFor(() => expect(matrix.sentVersions).toEqual([1]));
+      expect(screen.queryByText(/^Đã cập nhật quyền/)).not.toBeInTheDocument();
+    });
+
+    it('takes the version read last once the changes are dropped', async () => {
+      const matrix = stubMatrix();
+      await renderPage();
+      await selectRole('Quản lý');
+      await switchCell();
+      const reads = matrix.readCount;
+      matrix.version = 2;
+      await saveRoleName();
+      await waitForReads(matrix, reads + 1);
+
+      await userEvent.click(screen.getByRole('button', { name: 'Hủy' }));
+      await switchCell();
+      await saveMatrix();
+
+      expect(await screen.findByText(/^Đã cập nhật quyền/)).toBeInTheDocument();
+      expect(matrix.sentVersions).toEqual([2]);
+    });
+
+    it('does not take its own save for one of someone else, even before the matrix is read again', async () => {
+      const matrix = stubMatrix();
+      await renderPage();
+      await selectRole('Quản lý');
+      await switchCell();
+      server.use(
+        http.get('*/api/backend/roles/:role/matrix', async () => {
+          await delay('infinite');
+        }),
+      );
+      await saveMatrix();
+      expect(await screen.findByText(/^Đã cập nhật quyền/)).toBeInTheDocument();
+
+      await switchCell();
+      await saveMatrix();
+
+      await waitFor(() => expect(matrix.sentVersions).toEqual([1, 2]));
+    });
+
+    it('keeps the cells and the sentence when the roles cannot be read again, and offers to retry', async () => {
+      stubMatrix();
+      await renderPage();
+      await selectRole('Quản lý');
+      await switchCell();
+      server.use(
+        http.get('*/api/backend/roles', () => HttpResponse.json({}, { status: 500 }), {
+          once: true,
+        }),
+      );
+      await saveRoleName();
+
+      const retry = await screen.findByRole('button', { name: 'Thử lại' });
+      expect(screen.getByText('Đã lưu vai trò Quản lý')).toBeInTheDocument();
+      expect(screen.getByText('1 ô chưa lưu')).toBeInTheDocument();
+
+      await userEvent.click(retry);
+      await waitFor(() =>
+        expect(screen.queryByRole('button', { name: 'Thử lại' })).not.toBeInTheDocument(),
+      );
+      expect(screen.getByText('1 ô chưa lưu')).toBeInTheDocument();
+    });
+
+    it('keeps the cells too when it is the matrix that cannot be read again', async () => {
+      stubMatrix();
+      await renderPage();
+      await selectRole('Quản lý');
+      await switchCell();
+      server.use(
+        http.get(
+          '*/api/backend/roles/MANAGER/matrix',
+          () => HttpResponse.json({}, { status: 500 }),
+          {
+            once: true,
+          },
+        ),
+      );
+      await saveRoleName();
+
+      await userEvent.click(await screen.findByRole('button', { name: 'Thử lại' }));
+      await waitFor(() =>
+        expect(screen.queryByRole('button', { name: 'Thử lại' })).not.toBeInTheDocument(),
+      );
+      expect(screen.getByText('1 ô chưa lưu')).toBeInTheDocument();
+    });
+
+    it('shows nothing of the roles any more when reading them again is refused', async () => {
+      stubMatrix();
+      await renderPage();
+      await selectRole('Quản lý');
+      server.use(
+        http.get('*/api/backend/roles', () =>
+          HttpResponse.json(
+            { success: false, code: EApiErrorCode.PermissionDenied, message: 'denied' },
+            { status: 403 },
+          ),
+        ),
+      );
+      await userEvent.click(screen.getByRole('button', { name: 'Sửa' }));
+      await userEvent.click(
+        within(screen.getByRole('dialog')).getByRole('button', { name: 'Lưu' }),
+      );
+
+      expect(await screen.findByRole('button', { name: 'Thử lại' })).toBeInTheDocument();
+      expect(screen.queryByRole('table')).not.toBeInTheDocument();
+    });
+  });
+
+  it('offers the history without "Sửa" to someone who may not edit (R31, R32)', async () => {
+    await renderPage(false);
+    await selectRole('Kế toán');
+    expect(screen.getByRole('button', { name: 'Lịch sử thay đổi' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Sửa' })).not.toBeInTheDocument();
   });
 });

@@ -159,6 +159,8 @@ describe('describeHistoryEntry (UC 4.1 bước 5)', () => {
     actorName: 'Kế toán trưởng',
     parentName: null,
     followedCode: null,
+    companyName: null,
+    permissionCode: null,
   };
 
   it('H23: the first line is "Thêm tài khoản"', () => {

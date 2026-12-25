@@ -22,6 +22,7 @@ import { composeCellKey, isCellOn } from '../format';
 import styles from './role-matrix.module.css';
 
 import type { EAuditModule, EPermissionAction, IRoleMatrixCell, IRoleSummary } from '@finny/shared';
+import type { ReactNode } from 'react';
 
 import type { TCellChanges, TCellKey } from '../types';
 
@@ -31,6 +32,8 @@ interface IRoleMatrixGridProps {
   changes: TCellChanges;
   canEdit: boolean;
   onToggle: (module: EAuditModule, action: EPermissionAction) => void;
+  /** What may be done with the role itself, at the end of the header. */
+  actions?: ReactNode;
 }
 
 /**
@@ -44,6 +47,7 @@ export const RoleMatrixGrid = ({
   changes,
   canEdit,
   onToggle,
+  actions,
 }: IRoleMatrixGridProps) => {
   const { t } = useTranslation('role');
   const titleId = useId();
@@ -89,6 +93,7 @@ export const RoleMatrixGrid = ({
         <p className={cn(styles.muted, 'mindra-text-xs-regular')}>
           {changes.size > 0 ? t('matrix.editing', { summary: header }) : header}
         </p>
+        {actions}
       </div>
       <div className={styles.tableScroll}>
         <DataGrid aria-labelledby={titleId}>
