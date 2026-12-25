@@ -142,6 +142,55 @@ describe('toSeedReportLineAccounts (QT-24 c, nap-san-dong-gan-chi-tieu.csv)', ()
   });
 });
 
+describe('US-13: the files of 23/12/2026', () => {
+  const newLines = toSeedReportLines(read('2026-12-23/nap-san-mau-bao-cao.csv'));
+  const newAccounts = toSeedReportLineAccounts(read('2026-12-23/nap-san-dong-gan-chi-tieu.csv'));
+
+  it('H09 holds 164 rows; 411 is no total, 38 others still have their formula', () => {
+    expect(newAccounts).toHaveLength(164);
+    expect(newLines).toHaveLength(174);
+    expect(newLines.filter(({ isTotal }) => isTotal)).toHaveLength(38);
+    expect(newLines.find(({ template, code }) => template === 'B01' && code === '411')).toEqual(
+      expect.objectContaining({ isTotal: false, formula: null }),
+    );
+  });
+
+  it('H11, E23 holds no row of B01, B02 the rules of the form would refuse', () => {
+    const chart = new Map(
+      toSeedAccounts(read('2026-12-23/nap-san-tai-khoan-tt99.csv')).accounts.map((account) => [
+        account.code,
+        account,
+      ]),
+    );
+    const ofForm = newAccounts.filter(({ accountCode }) => accountCode !== null);
+    const refused = ofForm.filter((row) => {
+      const account = chart.get(row.accountCode ?? '') ?? null;
+      return !(
+        account !== null &&
+        getReportLineMethods(account).includes(row.method) &&
+        getReportTerms(account).includes(row.term) &&
+        (row.contraAccountCode === null || takesContraAccount(row.template, row.method))
+      );
+    });
+
+    expect(ofForm).toHaveLength(143);
+    expect(refused).toEqual([]);
+  });
+
+  it('H10 leaves 28 lines of B01, B02 without a row: 125 is one, 165 and 411 are not', () => {
+    const assigned = new Set(newAccounts.map(({ template, code }) => `${template} ${code}`));
+    const empty = newLines
+      .filter(({ template, isTotal }) => template !== EReportTemplate.B03 && !isTotal)
+      .map(({ template, code }) => `${template} ${code}`)
+      .filter((line) => !assigned.has(line));
+
+    expect(empty).toHaveLength(28);
+    expect(empty).toContain('B01 125');
+    expect(empty).not.toContain('B01 165');
+    expect(empty).not.toContain('B01 411');
+  });
+});
+
 describe('the SQL of the migration', () => {
   it('H01 writes each line and each parent once', () => {
     const sql = composeReportLinesSql(lines);

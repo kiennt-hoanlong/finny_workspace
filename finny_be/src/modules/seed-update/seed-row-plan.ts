@@ -30,18 +30,33 @@ export const describeCells = <T extends TCells>(formats: TSeedCellFormats<T>, ce
     .map((name) => `${formats[name].label}: ${formats[name].toText(cells[name])}`)
     .join('; ');
 
+const changedNamesOf = <T extends TCells>(
+  formats: TSeedCellFormats<T>,
+  before: T,
+  after: T,
+): (keyof T)[] => namesOf(formats).filter((name) => before[name] !== after[name]);
+
 /** "Kỳ hạn: Không tách -> Tách", of the cells that change. */
 export const describeChange = <T extends TCells>(
   formats: TSeedCellFormats<T>,
   before: T,
   after: T,
 ): string =>
-  namesOf(formats)
-    .filter((name) => before[name] !== after[name])
+  changedNamesOf(formats, before, after)
     .map((name) => {
       const { label, toText } = formats[name];
       return `${label}: ${toText(before[name])} -> ${toText(after[name])}`;
     })
+    .join('; ');
+
+/** "Kỳ hạn: Tách", of the cells that changed: what a row that is right already holds. */
+export const describeResult = <T extends TCells>(
+  formats: TSeedCellFormats<T>,
+  before: T,
+  after: T,
+): string =>
+  changedNamesOf(formats, before, after)
+    .map((name) => `${formats[name].label}: ${formats[name].toText(after[name])}`)
     .join('; ');
 
 /** What a step does with one row: change it whole, or leave it whole (`getSeedRowState`). */

@@ -32,6 +32,17 @@ export const toReportLineWriteError = (error: unknown): unknown =>
     ? reportLineRefusal({ code: EApiErrorCode.ReportLineAccountTaken, mentions: [] })
     : error;
 
+/** A line of a statement: read only on the screen, changed by the seed update alone (QT-24). */
+export const composeReportLineEntry = (id: string, before: object, after: object): IAuditEntry => ({
+  action: EAuditAction.Update,
+  module: EAuditModule.Fin02,
+  objectType: EAuditObjectType.ReportLine,
+  objectId: id,
+  companyId: null,
+  before: { ...before },
+  after: { ...after },
+});
+
 /** The rows are shared by the group: a line of the log belongs to no company. */
 export const composeReportLineAccountEntry = (
   action: EAuditAction,

@@ -126,6 +126,8 @@ export const EAuditObjectType = {
   SampleEntry: 'SAMPLE_ENTRY',
   /** FIN-02: a default account row, shared or a company's own (UC 4.12). */
   DefaultAccount: 'DEFAULT_ACCOUNT',
+  /** FIN-02: a line of a statement, which only the seed update changes (UC 4.5, QT-24). */
+  ReportLine: 'REPORT_LINE',
   /** FIN-02: an account under a line of a statement (UC 4.5). */
   ReportLineAccount: 'REPORT_LINE_ACCOUNT',
   /** FIN-02: a row of the mapping of cash lines to B03 (UC 4.19). */
