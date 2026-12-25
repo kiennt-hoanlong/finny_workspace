@@ -22,7 +22,7 @@ Tên bước: 1a `account-attributes`, 1b `account-chart-23-12`, 2 `report-lines
 | Bảng quyết định | Dòng cần thêm (bước 2, 4a): chưa có, đã có là dòng nạp sẵn, người dùng đã tự thêm trùng khóa; dòng chuyển chỉ tiêu mà nơi đến đã có dòng trùng | 4/4 cột | H09, H14, E26, E27, E35, E37 |
 | Phân vùng | Bước 4b (E6): hai dòng 413 còn nguyên, đã có người sửa, đã xóa | 3/3 | H15, E38, E39 |
 | Phân vùng | Bước 5: 7 dòng đổi, dòng 413 để lại, dòng có người sửa (giá trị khác, giá trị bằng mới, giá trị bằng cũ), thiếu tài khoản đích, tài khoản đích không hạch toán được | 7/7 | H16, E40 đến E43, R16 |
-| Phân vùng | Tài khoản đích của bước 3 đang Ngừng dùng | 1/1 | R17 |
+| Phân vùng | Tài khoản đích của bước 3 đang Ngừng dùng, đã có tài khoản con; của bước 2, 4a đang Ngừng dùng; cấp trên của bước 1b đã được siết | 4/4 | R17, E49 đến E51 |
 | Danh sách | Số dòng sau từng bước: 199 tài khoản, 164 dòng gắn, 28 chỉ tiêu chưa có dòng gắn, 87 dòng nghiệp vụ mẫu, 95 rồi 93 dòng nối, 23 dòng tra trống; kết quả thử tra bảng nối; gợi ý định khoản từ nghiệp vụ mẫu; mọi dòng gắn nạp sẵn qua phép kiểm lưu | 9/9 | H04, H09 đến H11, H13 đến H16, E23, E29, E36 |
 | Đồng thời | Bước 1b cùng lúc ghi sổ vào 21512; người dùng lưu cùng dòng lúc bước chạy; hai lệnh ghi cùng lúc | 3/3 | E14, E45, R14 |
 | Phụ thuộc | Thiếu tệp nạp sẵn trong image; tệp có từ lạ; lỗi giữa chừng trong một bước; chờ khóa dòng quá hạn; bước trước bị dừng | 5/5 | R11 đến R13, R15, E42, E47 |
@@ -32,7 +32,7 @@ Tên bước: 1a `account-attributes`, 1b `account-chart-23-12`, 2 `report-lines
 | Mốc thời gian | Không có | — | — |
 | Ngoài phạm vi | Bước 6 (chờ TASK-1306): xóa 4131, 4132 khi không còn dòng nào trỏ tới, còn thì Ngừng dùng; dòng tra 413 ra 413; 197 tài khoản, 22 dòng tra trống, tài khoản khóa ghi sổ nạp sẵn chỉ còn 136, 336 và tài khoản con | — | Theo `out_of_scope` của story; khi làm thì thêm case theo append mode |
 | Ngoài phạm vi | Tính số B01, B02 (nghiệm thu 4.5 dòng 6 phần xem B01, dòng 7 đến 10, 12 đến 15); ô Hạn thanh toán trên dòng bút toán; quy tắc ngoại tệ của FIN-13 | — | FIN-14, FIN-13 (TASK-1305, TASK-1306) |
-| Câu hỏi mở | Thời điểm đưa bước 4b vào danh sách chạy | — | Open questions 1 của story; các case của 4b gọi thẳng bước nên chạy được ở cả hai lựa chọn |
+| Đã chốt 25/12/2026 | Thời điểm đưa bước 4b vào danh sách chạy: sau TASK-1306 | — | Open questions 1 của story; các case của 4b gọi thẳng bước |
 | Câu hỏi mở | Tài khoản con tự thêm dưới bốn tài khoản đổi Tính chất số dư; dòng gắn tự thêm nay trái luật; cấp trên Ngừng dùng; tài khoản đích không hạch toán được | — | Mặc định ở Open questions 4, 5, 6, 8; E12, E21, E16, R16, R17 |
 
 | ID  | Nhánh | Điều kiện và thao tác | Kết quả mong đợi | Kết quả | Ảnh |
@@ -102,6 +102,9 @@ Tên bước: 1a `account-attributes`, 1b `account-chart-23-12`, 2 `report-lines
 | E46 | Quyết định 24/12 (e2e) | Sau khi story lên, dựng một database mới từ migration, chưa chạy lệnh | Vẫn 195 tài khoản nạp sẵn, 155 dòng gắn, 84 dòng nối, 28 dòng tra trống như trước; SQL sinh từ các tệp nạp sẵn cũ vẫn khớp từng chữ với migration đã merge | PENDING | |
 | E47 | E7 (e2e) | Bước 1b bị dừng vì trùng tài khoản riêng. Chạy ghi cả lệnh | Bước 2, 3, 4a vẫn chạy xong và ghi đủ; bước 5 như E42; tổng kết nêu bước bị dừng | PENDING | |
 | E48 | US-12 nhóm 13 (e2e) | Database đã chạy bước PCT của US-12. Chạy ghi cả lệnh | Bước pct-custom-form đứng đầu, in Đã đúng, không ghi lại; các bước của story chạy sau nó | PENDING | |
+| E49 | Bước 1b, QT-08, QT-81 (e2e, dev thêm 25/12) | Trước khi chạy, 21512 đã được bật Bắt buộc dự án và đổi mức kiểm soát thành Chặn. Chạy ghi bước 1b | 215121, 215122 cũng Bắt buộc dự án và mức Chặn: tài khoản con không lỏng hơn cấp trên | PENDING | |
+| E50 | Bước 2, 4a, mặc định Open questions 8 (e2e, dev thêm 25/12) | 1282, 1121, 151 và NV052 đang Ngừng dùng. Chạy ghi bước 2, bước 4a | Vẫn ghi đủ 22 và 11 dòng: dòng gắn, dòng nối nhận tài khoản ở mọi trạng thái | PENDING | |
+| E51 | Bước 3, mặc định Open questions 8 (e2e, dev thêm 25/12) | 1111 đã có tài khoản con dùng chung 11111. Chạy ghi bước 3 | Các dòng cần đổi sang 1111 không đổi, in lý do; các dòng khác được đổi | PENDING | |
 | R01 | 4.5 5b | Sau bước 1a, 1b. Gửi thẳng dòng gắn 1388 với Số dư thuần vào chỉ tiêu 136; lần khác chọn trên màn hình thì không có cách này | Từ chối bằng mã cách lấy số không được chọn, câu "Tài khoản 1388 là tài khoản lưỡng tính. Hãy chọn cách lấy số chi tiết theo đối tác hoặc từng đối tượng"; không lưu, không có nhật ký | PENDING | |
 | R02 | 4.5 5b | Sau bước 1a. Gửi thẳng dòng gắn 333 với Dư Có | Từ chối, câu nêu 333 và có thêm vế "hoặc từng tài khoản chi tiết" | PENDING | |
 | R03 | 4.5 5b | Sau bước 1a. Gửi thẳng dòng gắn 1388 với Tổng dư Nợ từng tài khoản chi tiết | Từ chối bằng câu 5b thường (không có vế từng tài khoản chi tiết), nêu 1388 | PENDING | |

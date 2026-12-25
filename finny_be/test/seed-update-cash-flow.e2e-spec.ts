@@ -129,7 +129,7 @@ describe('The seed update of the cash flow mapping (e2e)', () => {
       expect(await findSetupLines(app.prisma)).toHaveLength(11);
     });
 
-    it('adds the rows of an account or an entry out of use too (Open questions 8)', async () => {
+    it('E50 adds the rows of an account or an entry out of use too (Open questions 8)', async () => {
       await app.prisma.account.updateMany({
         where: { code: '151' },
         data: { status: 'INACTIVE' },

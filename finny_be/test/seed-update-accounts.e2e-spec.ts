@@ -333,6 +333,19 @@ describe('The seed update of the chart of accounts (e2e)', () => {
       expect(await findSetupLines(app.prisma)).toEqual([]);
     });
 
+    it('E49 a new account is no looser than 21512 as a user left it', async () => {
+      const tightened = {
+        requiresProject: true,
+        manualControlLevel: EManualControlLevel.Blocked,
+      };
+      await app.prisma.account.updateMany({ where: { code: '21512' }, data: tightened });
+
+      await command.apply(accountChartStep);
+
+      expect(await byCode('215121')).toMatchObject(tightened);
+      expect(await byCode('215122')).toMatchObject(tightened);
+    });
+
     it('E16 adds nothing under 21512 out of use, and does the rest', async () => {
       await app.prisma.account.updateMany({
         where: { code: '21512' },

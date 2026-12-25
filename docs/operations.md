@@ -284,7 +284,21 @@ Danh mục nạp sẵn (loại chứng từ, tài khoản...) do migration ghi v
 - Sau khi deploy một bản mà mô tả PR ghi "cần chạy cập nhật dữ liệu nạp sẵn". Chờ deploy báo thành công rồi mới chạy.
 - Một lần ở mỗi môi trường mới, ngay sau cài đặt ban đầu ([mục 8](#8-cài-đặt-ban-đầu)).
 
-Chạy thừa không hại gì: lệnh chỉ đổi dòng còn mang giá trị cũ, dòng nào đúng rồi thì để yên. Người dùng vẫn dùng Finny bình thường trong lúc lệnh chạy.
+Chạy thừa không hại gì: lệnh chỉ đổi dòng còn mang giá trị cũ, dòng nào đúng rồi thì để yên. Người dùng vẫn dùng Finny bình thường trong lúc lệnh chạy; ai đang mở biểu mẫu sửa dòng gắn, nghiệp vụ mẫu hoặc dòng tra mà lệnh vừa đổi thì bấm Lưu sẽ nhận câu dữ liệu đã đổi, phải tải lại.
+
+**Lệnh làm gì:** bảy bước, theo thứ tự.
+
+| Bước | Đổi gì (trên database chưa ai sửa) |
+| --- | --- |
+| `pct-custom-form` | loại chứng từ PCT là mẫu tự thiết kế: 1 dòng |
+| `account-attributes` | Kỳ hạn, Lấy số từng tài khoản chi tiết, Nguồn ngày đến hạn của tài khoản: 33 dòng, thêm các tài khoản con người dùng đã mở dưới chúng |
+| `account-chart-23-12` | Tính chất số dư của 1381, 1383, 3381, 3387; thêm tài khoản 5112, 5118, 215121, 215122: 8 dòng |
+| `report-lines-23-12` | chỉ tiêu 411 của B01, dòng gắn tài khoản của B01, B02: 22 dòng |
+| `sample-entries-23-12` | nghiệp vụ mẫu dùng 1111, 1121, 3341: 29 dòng |
+| `cash-flow-mappings-23-12` | thêm dòng nối chỉ tiêu lưu chuyển tiền: 11 dòng |
+| `misa-lookup-23-12` | tài khoản Finny của bảng tra tài khoản MISA cũ: 7 dòng (lần chạy thử đầu tiên chỉ báo 5, xem bước 2) |
+
+Bản có ba cột mới của tài khoản (US-13) lên mà chưa chạy lệnh thì màn Chỉ tiêu báo cáo chưa cho chọn Ngắn hạn, Dài hạn và cách lấy số từng tài khoản chi tiết. Chạy lệnh ngay sau khi deploy.
 
 **Các lệnh bên dưới viết cho môi trường `dev`**, chạy trong `~/app` trên máy chủ dev. Ở môi trường khác thì thay những phần sau, các bước và kết quả in ra giữ nguyên:
 
@@ -308,10 +322,27 @@ Kết quả in ra có dạng:
 ```
 CHẠY THỬ: chỉ xem, không ghi gì vào database.
 
-Bước 1/1: pct-custom-form. Phiếu chuyển tiền (PCT) là mẫu tự thiết kế
+Bước 1/7: pct-custom-form. Phiếu chuyển tiền (PCT) là mẫu tự thiết kế
   Sẽ đổi: Loại chứng từ PCT, ô Mẫu tự thiết kế: Không -> Có
 
-TỔNG KẾT: sẽ đổi 1 dòng, giữ nguyên 0 dòng người dùng đã sửa, 0 dòng đã đúng, 0 dòng không tìm thấy. Chưa ghi gì. Muốn ghi: chạy lại lệnh này, thêm --apply --run-by "<họ tên người chạy>".
+Bước 2/7: account-attributes. Kỳ hạn, Lấy số từng tài khoản chi tiết, Nguồn ngày đến hạn của tài khoản
+  Sẽ đổi: Tài khoản 1281, Kỳ hạn: Không tách -> Tách, có Tương đương tiền; Nguồn ngày đến hạn: trống -> Danh sách tiền gửi có kỳ hạn
+  ... (32 dòng nữa)
+
+Bước 3/7: account-chart-23-12. Tính chất số dư của 1381, 1383, 3381, 3387; thêm 5112, 5118, 215121, 215122
+  Sẽ đổi: Tài khoản 1381, Tính chất số dư: Lưỡng tính -> Dư Nợ
+  ... (7 dòng nữa)
+  Lưu ý: Kiểm trùng số hiệu: 5112, 5118, 215121, 215122 chưa trùng tài khoản nào
+
+... (bước 4 đến 6)
+
+Bước 7/7: misa-lookup-23-12. Tài khoản Finny của bảng tra tài khoản MISA cũ
+  Sẽ đổi: Tài khoản MISA cũ 334, Tài khoản Finny: trống -> 3341
+  ... (4 dòng nữa)
+  Không tìm thấy: Tài khoản 5112, đích của dòng tra tài khoản MISA cũ 5112 (bước account-chart-23-12 thêm tài khoản này)
+  Không tìm thấy: Tài khoản 5118, đích của dòng tra tài khoản MISA cũ 5118 (bước account-chart-23-12 thêm tài khoản này)
+
+TỔNG KẾT: sẽ đổi 109 dòng, giữ nguyên 0 dòng người dùng đã sửa, 0 dòng đã đúng, 2 dòng không tìm thấy. Chưa ghi gì. Muốn ghi: chạy lại lệnh này, thêm --apply --run-by "<họ tên người chạy>".
 ```
 
 ### Bước 2: đọc kết quả
@@ -320,10 +351,12 @@ Mỗi bước là một thay đổi. Dưới tên bước, mỗi dòng dữ li�
 
 | Nhãn | Nghĩa là | Việc cần làm |
 | --- | --- | --- |
-| `Sẽ đổi` | dòng còn giá trị nạp sẵn cũ; bên trái mũi tên là giá trị đang có, bên phải là giá trị mới | sang bước 3 |
+| `Sẽ đổi` | dòng còn giá trị nạp sẵn cũ; bên trái mũi tên là giá trị đang có, bên phải là giá trị mới. Dòng bắt đầu bằng `thêm` là dòng lệnh thêm vào danh mục | sang bước 3 |
 | `Đã đúng` | dòng đã có giá trị mới | không làm gì |
-| `Giữ nguyên` | người dùng đã tự đặt giá trị này trên màn hình, lệnh không ghi đè | xem "Khi có dòng Giữ nguyên" bên dưới |
-| `Không tìm thấy` | database không có dòng này, có thể người dùng đã xóa hoặc đổi mã; lệnh không tạo dòng mới | báo đội phát triển nếu không rõ vì sao mất |
+| `Giữ nguyên` | người dùng đã tự đặt giá trị này trên màn hình (kể cả chỉ sửa một ô), hoặc đã tự thêm đúng dòng lệnh định thêm; lệnh không ghi đè, không thêm trùng | xem "Khi có dòng Giữ nguyên" bên dưới |
+| `Không tìm thấy` | database không có dòng này, có thể người dùng đã xóa hoặc đổi mã. Riêng 5112, 5118 ở bước `misa-lookup-23-12` của lần chạy thử đầu tiên là bình thường: chạy thử không ghi nên hai tài khoản chưa có, chạy ghi thì đủ | báo đội phát triển nếu không rõ vì sao mất |
+| `Lưu ý` | điều cần người xem, lệnh không ghi gì cho dòng này: kết quả kiểm trùng số hiệu, tài khoản đã có bút toán, tài khoản đích Ngừng dùng, tài khoản con của người dùng còn Lưỡng tính | chép gửi Kế toán trưởng, trừ dòng `Kiểm trùng số hiệu` |
+| `Dừng` | bước này không được ghi, lý do ở cùng dòng. Các bước sau vẫn chạy | xem "Khi một bước bị dừng" bên dưới |
 | `LỖI`, `Chưa chạy` | một bước bị lỗi, các bước sau nó không chạy | xem "Khi lệnh báo lỗi" bên dưới |
 
 Tổng kết ghi `không còn gì để đổi` thì dừng ở đây, không cần bước 3.
@@ -344,17 +377,25 @@ Các dòng `Sẽ đổi` nay ghi là `Đã đổi`. Mỗi dòng được đổi 
 Chạy thử lần nữa (bước 1). Tổng kết phải ghi `không còn gì để đổi`:
 
 ```
-Bước 1/1: pct-custom-form. Phiếu chuyển tiền (PCT) là mẫu tự thiết kế
+Bước 1/7: pct-custom-form. Phiếu chuyển tiền (PCT) là mẫu tự thiết kế
   Đã đúng: Loại chứng từ PCT, ô Mẫu tự thiết kế đã là Có
 
-TỔNG KẾT: không còn gì để đổi. Giữ nguyên 0 dòng người dùng đã sửa, 1 dòng đã đúng, 0 dòng không tìm thấy.
+... (bước 2 đến 7, mỗi dòng Đã đúng)
+
+TỔNG KẾT: không còn gì để đổi. Giữ nguyên 0 dòng người dùng đã sửa, 111 dòng đã đúng, 0 dòng không tìm thấy.
 ```
 
 Còn dòng `Sẽ đổi` thì chép toàn bộ chữ in ra của cả hai lần chạy gửi đội phát triển.
 
 ### Khi có dòng Giữ nguyên
 
-Đây không phải lỗi và không cần chạy lại. Lệnh thấy trong nhật ký rằng có người đã tự đặt giá trị đó nên để yên. Chép dòng đó gửi đội phát triển để hỏi Kế toán trưởng: muốn dùng giá trị mới thì Kế toán trưởng sửa trên màn hình (với PCT: Danh mục, Loại chứng từ, Sửa), muốn giữ thì thôi. Không sửa thẳng trong database.
+Đây không phải lỗi và không cần chạy lại. Giá trị đang có khác giá trị nạp sẵn cũ (với PCT: nhật ký có dòng người dùng tự đặt), nghĩa là có người đã sửa, nên lệnh để yên cả dòng. Chép dòng đó gửi đội phát triển để hỏi Kế toán trưởng: muốn dùng giá trị mới thì Kế toán trưởng sửa trên màn hình của danh mục đó (Danh mục, rồi Loại chứng từ, Hệ thống tài khoản, Chỉ tiêu báo cáo, Nghiệp vụ mẫu, Bảng nối hoặc Bảng tra tài khoản MISA cũ), muốn giữ thì thôi. Không sửa thẳng trong database.
+
+### Khi một bước bị dừng
+
+Hiện chỉ bước `account-chart-23-12` có thể dừng: một pháp nhân đã có tài khoản riêng mang số hiệu 5112, 5118, 215121 hoặc 215122. Bước đó không ghi gì, kể cả phần không trùng; các bước khác đã ghi thì giữ. Lệnh kết thúc với mã lỗi 1 và dòng `TỔNG KẾT` ghi `CÓ BƯỚC BỊ DỪNG`.
+
+Chép dòng `Dừng` gửi đội phát triển. Kế toán trưởng đổi hoặc xóa tài khoản riêng bị trùng, rồi chạy lại đúng lệnh vừa chạy: bước bị dừng được ghi, bước `misa-lookup-23-12` ghi nốt hai dòng 5112, 5118, các bước khác chỉ báo `Đã đúng`.
 
 ### Khi lệnh báo lỗi
 
@@ -366,6 +407,8 @@ Mỗi bước hoặc ghi trọn, hoặc không ghi gì. Gặp lỗi thì lệnh 
 | --- | --- |
 | `LỖI: không khởi động được lệnh` | chưa ghi gì. Thường do Postgres không chạy: xem `docker ps`, chờ container chạy lại rồi chạy lại lệnh |
 | `Lệnh không hiểu tham số` | chưa ghi gì. Gõ lại đúng lệnh ở bước 1 hoặc bước 3 |
+| `LỖI` có chữ `sổ đang bận` | có người đang ghi sổ hoặc lưu đúng dòng bước cần, quá 5 giây. Chờ ít phút rồi chạy lại đúng lệnh vừa chạy |
+| `LỖI` có chữ `Thiếu tệp nạp sẵn` | bản đang chạy thiếu tệp. Báo đội phát triển, không tự chép tệp vào container |
 | `TỔNG KẾT: DỪNG VÌ LỖI` | chạy lại đúng lệnh vừa chạy một lần: lỗi có thể do có người đang lưu cùng dòng đó. Vẫn lỗi thì chép toàn bộ chữ in ra gửi đội phát triển |
 | `service "be" is not running` | backend chưa chạy, lệnh chưa bắt đầu. Xem [mục 2](#2-khi-deploy-hỏng) |
 | `Cannot find module` có `seed-update.js` | bản đang chạy cũ hơn lệnh này. Deploy bản mới rồi chạy lại |
@@ -374,4 +417,8 @@ Không cần khôi phục database khi lệnh báo lỗi. Bản sao lưu `pre-se
 
 ### Thêm một bước mới (dành cho người viết code)
 
-Viết một tệp trong `finny_be/src/modules/seed-update/steps/`, thêm vào `SEED_UPDATE_STEPS`, và viết test trong `finny_be/test/seed-update.e2e-spec.ts`. Không xóa bước đã chạy: môi trường khác có thể chưa chạy nó.
+- Viết một tệp trong `finny_be/src/modules/seed-update/steps/`, thêm vào `SEED_UPDATE_STEPS`, viết test đơn vị cạnh tệp và test e2e trong `finny_be/test/seed-update-*.e2e-spec.ts`. Không xóa bước đã chạy: môi trường khác có thể chưa chạy nó.
+- Tệp nạp sẵn bản mới nằm trong thư mục riêng theo ngày của `finny_be/prisma/seed-data/`. Tệp cũ giữ nguyên từng byte vì migration đã merge sinh ra từ chúng; bước đọc cả hai bản (`readOldSeedRows`, `readNewSeedRows`) để biết dòng nào người dùng đã sửa.
+- Dòng còn đúng mọi giá trị cũ ở các ô cần đổi thì đổi, đã đúng giá trị mới thì thôi, còn lại giữ nguyên cả dòng (`planSeedRow`). Dòng cần thêm phải tự tìm dòng trùng trước.
+- Bước cần giữ một dòng thì chỉ giữ khi `isWriting`, và hỏi sổ qua `readBooks` sau khi đã giữ. Cả bước có 8 giây.
+- Bước `cash-flow-mappings-413` đã viết và test nhưng cố ý chưa nằm trong danh sách: chờ TASK-1306.

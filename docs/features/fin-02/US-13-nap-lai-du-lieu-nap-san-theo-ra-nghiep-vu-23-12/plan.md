@@ -1,5 +1,7 @@
 # Plan: Nạp lại dữ liệu nạp sẵn theo rà nghiệp vụ 23/12 bằng lệnh chạy tay, và đọc quy tắc dòng gắn theo thuộc tính của tài khoản (US-13)
 
+Chủ dự án duyệt ngày 25/12/2026, gồm mọi mặc định ở Open questions của story; bước 4b lùi tới sau TASK-1306. Nhóm 1 đến 12 đã code xong cùng ngày.
+
 Mỗi nhóm là một commit riêng, test xanh sau từng nhóm. Nhóm 1 tự đứng được: có thể tách thành PR nhỏ lên trước nếu người làm TASK-1305 (FIN-13) cần ba cột sớm. Cột "Cần trước" ghi nhóm phải xong trước; nhóm không ghi gì thì làm độc lập được. Bước 6 không thuộc đợt này (cuối bảng).
 
 | # | Việc | TC | File | Cần trước |
@@ -26,7 +28,7 @@ Mỗi nhóm là một commit riêng, test xanh sau từng nhóm. Nhóm 1 tự đ
 - **Tệp nạp sẵn (nhóm 4):** tệp trong `finny_be/prisma/seed-data/` giữ nguyên từng byte, vì các migration đã merge sinh ra từ chúng và bốn test `*-seed.rules.spec.ts` cùng test e2e nạp sẵn so SQL sinh ra với migration. Tệp bản 8d57d9a chép vào `finny_be/prisma/seed-data/2026-12-23/` (bốn tệp của BA; tệp bảng nối 93 dòng do dev chép từ Bảng 4.19b vì BA không có tệp). Mỗi bước đọc tệp cũ làm giá trị nạp sẵn cũ và tệp mới làm đích, nên số dòng đổi do chính hai tệp quyết định; test đơn vị của từng bước khóa các con số 33, 4, 4, 12, 9, 29, 11, 2, 7. Image backend đã chép cả thư mục `finny_be/prisma`.
 - **Nhận ra dòng đã sửa, dùng chung cho mọi bước (quyết định 25/12 điểm 4):** xét các ô mà bước cần đổi của một dòng. Mọi ô còn đúng giá trị nạp sẵn cũ: đổi cả dòng. Mọi ô đã đúng giá trị mới: Đã đúng. Còn lại (sửa hết hoặc sửa một phần): Giữ nguyên cả dòng, in giá trị đang có. Ô khác của dòng (tên, mức kiểm soát) không ảnh hưởng. Không đọc nhật ký để đoán như bước PCT: ô được đổi rồi đổi lại đúng giá trị cũ thì lệnh vẫn đổi (mặc định của dev, Open questions 3).
 - **Khung của lệnh (nhóm 4):** kết quả của một bước thêm `blocked` (lý do dừng) và `notes` (dòng Lưu ý). Bước có `blocked` không ghi gì dù có `--apply`, mang trạng thái Dừng; các bước sau vẫn chạy, dòng nào cần thứ bước bị dừng chưa tạo thì tự báo thiếu; mã thoát là 1 và tổng kết nêu bước bị dừng. Bước lỗi giữ hành vi cũ: hoàn lại cả bước, các bước sau không chạy. Mỗi bước vẫn là một giao dịch serializable của `SeedUpdateService`; các dòng nhật ký ghi bằng `composeSystemAuditContext(EAuditSource.Setup, runBy)` như bước PCT.
-- **Thứ tự trong danh sách chạy (nhóm 11):** `pct-custom-form`, 1a, 1b, 2, 3, 4a, 5. Bước 4b viết và test ở đợt này nhưng mặc định chưa đưa vào danh sách (Open questions 1 của story). Phụ thuộc dữ liệu thật sự chỉ có: bước 5 cần 5112, 5118 của bước 1b. Bước 2, 3, 4a chỉ trỏ tới tài khoản đã có trong danh mục cũ (đã đối chiếu bằng script).
+- **Thứ tự trong danh sách chạy (nhóm 11):** `pct-custom-form`, 1a, 1b, 2, 3, 4a, 5. Bước 4b viết và test ở đợt này nhưng chưa đưa vào danh sách tới sau TASK-1306 (chốt 25/12/2026, Open questions 1 của story). Phụ thuộc dữ liệu thật sự chỉ có: bước 5 cần 5112, 5118 của bước 1b. Bước 2, 3, 4a chỉ trỏ tới tài khoản đã có trong danh mục cũ (đã đối chiếu bằng script).
 
 ### Bước 1a `account-attributes`
 
@@ -78,7 +80,7 @@ Mỗi nhóm là một commit riêng, test xanh sau từng nhóm. Nhóm 1 tự đ
 - Nhật ký: 11 dòng Thêm, 2 dòng Xóa bằng `composeMappingEntry`, dòng Xóa ghi giá trị trước.
 - Chạy lại: 11 dòng Đã đúng; 4b báo không còn gì để xóa.
 - Test e2e: H14, E35 đến E37 cho 4a; H15, E38, E39 cho 4b, gọi thẳng bước nên không phụ thuộc danh sách chạy.
-- **Thời điểm của 4b, cần chủ dự án chọn:** trên develop bút toán đánh giá lại còn ghi đối ứng 4131 (`journal-issue.currency.rules.ts:38`), và dòng nối áp cho cả tài khoản con (`classifyCashFlowPart`), nên hai dòng 413 đang đưa dòng tiền của bút toán đó vào chỉ tiêu 61. Mặc định của dev: 4b chỉ vào danh sách chạy cùng bước 6, sau TASK-1306. Tôi mới đọc code, chưa chạy thử trường hợp này.
+- **Thời điểm của 4b (chủ dự án chốt 25/12/2026: sau TASK-1306):** trên develop bút toán đánh giá lại còn ghi đối ứng 4131 (`journal-issue.currency.rules.ts:38`), và dòng nối áp cho cả tài khoản con (`classifyCashFlowPart`), nên hai dòng 413 đang đưa dòng tiền của bút toán đó vào chỉ tiêu 61. Mặc định của dev: 4b chỉ vào danh sách chạy cùng bước 6, sau TASK-1306. Tôi mới đọc code, chưa chạy thử trường hợp này.
 
 ### Bước 5 `misa-lookup-23-12`
 
@@ -102,3 +104,12 @@ Mỗi nhóm là một commit riêng, test xanh sau từng nhóm. Nhóm 1 tự đ
 - Tài khoản tách thành hai bước 1a, 1b để ba thuộc tính không bị chặn khi bước thêm tài khoản phải dừng vì trùng số hiệu (E7), và để PR nhỏ của nhóm 1 có thể kèm nhóm 4, 5 nếu TASK-1305 cần cả dữ liệu.
 - Story bản trước ghi "đổi tám dòng" của tệp tài khoản. Tám dòng đó là so với tệp bản fa60771. So với database hiện nay: ba dòng (1282, 1288, 344) là đổi thuộc tính, nằm trong 33 tài khoản của bước 1a; năm dòng (511, 3348, 3523, 521, 82112) chỉ đổi cột Tài khoản MISA cũ, cột này không lưu trong database mà chỉ dùng để sinh bảng tra ở bước 5.
 - Trong khoảng giữa lúc deploy và lúc chạy lệnh, quy tắc dòng gắn đọc ba cột còn mặc định (case E18). Chủ dự án đã chốt không viết code dự phòng.
+
+### Chỗ làm khác plan (25/12/2026)
+
+- Lệnh ghi chạy mỗi bước trong `writeBehindRowLock` của US-12 thay cho `prisma.serializable`: bước 1b cần giữ dòng 511, 21512 và hỏi sổ sau khi giữ. Vẫn là một giao dịch serializable cho mỗi bước, thêm giới hạn chờ khóa 5 giây, cả bước 8 giây; quá hạn thì bước báo "sổ đang bận". Chạy thử không giữ dòng nào.
+- Giao diện hiện chưa có màn nhật ký truy cập nên chưa có nhãn loại đối tượng nào ở locale: loại mới `REPORT_LINE` chỉ thêm ở `@finny/shared`.
+- Bước 1b: tài khoản con mới thừa hưởng chiều theo dõi và mức kiểm soát của cấp trên đang có trong database, không chỉ của tệp, để giữ QT-08 và QT-81 khi người dùng đã sửa 511 hoặc 21512 (E49).
+- Chạy thử lần đầu: bước 5 báo chưa có 5112, 5118 (chạy thử không ghi nên bước 1b chưa thêm) và chỉ đếm 5 dòng; chạy ghi thì đủ 7.
+- `isDualBalanceAccount`, `getReportLineMethods`, `getReportTerms` nhận thẳng tài khoản. Tài khoản Không tách mà gửi Tương đương tiền thì nay báo câu "không tách kỳ hạn" theo 5e, trước đây báo câu Tương đương tiền.
+- Dòng nhắc dưới ô Cách lấy số của tài khoản lấy số từng tài khoản chi tiết (333, 3383...) có thêm vế "hoặc từng tài khoản chi tiết", cho khớp các cách đang hiện.

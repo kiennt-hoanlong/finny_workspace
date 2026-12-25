@@ -2,7 +2,7 @@
 
 > File này viết tay, dựng từ đặc tả FIN-02 v1.68 (các file `uc-4-xx-*.md` cùng thư mục). Không phải bản chép: khi chép lại đặc tả, giữ file này và soát lại theo bản mới.
 >
-> Biểu đồ 2, 3, 5, 8, 9, 12, 13 vẽ lại ngày 24/12/2026 (US-12) theo đặc tả ở repo `finny-tai-lieu-ba`, `docs/r0-fin-02.md` bản 4ce37d6, mới hơn các file `uc-4-xx-*.md`.
+> Biểu đồ 2, 3, 5, 8, 9, 12, 13 vẽ lại ngày 24/12/2026 (US-12) theo đặc tả ở repo `finny-tai-lieu-ba`, `docs/r0-fin-02.md` bản 4ce37d6, mới hơn các file `uc-4-xx-*.md`. Biểu đồ 12 và 14 sửa thêm ngày 25/12/2026 (US-13), cùng bản đặc tả.
 
 Mục đích: thấy thứ tự các bước giữa người dùng, Finny, Tổng giám đốc và các bên nhận tin trong từng luồng của phân hệ Danh mục kế toán. Câu báo lỗi nguyên văn và mọi ngoại lệ nằm trong file use case; ở đây chỉ vẽ các nhánh quyết định thứ tự xử lý.
 
@@ -725,6 +725,8 @@ sequenceDiagram
                 Note over F,U: Lưu xong thì mở khai báo quy chế ở 4.7
             end
         end
+        F->>F: Lấy Kỳ hạn, Lấy số từng tài khoản chi tiết, Nguồn ngày đến hạn của tài khoản cấp trên (4.2 bước 2)
+        Note over F: Ba ô này không hiện trên màn hình.<br/>Lệnh gửi kèm một trong ba ô thì bị từ chối
         F->>F: Lưu ở Đang dùng, ghi nhật ký
         F->>F: Tài khoản cấp trên thôi hạch toán trực tiếp (QT-07)
         Note over F: Tài khoản mới dùng chung: áp dụng ở mọi công ty.<br/>Tài khoản riêng: chỉ ở công ty đó.<br/>Riêng 4111 vẫn hạch toán được (5a)
@@ -815,7 +817,7 @@ sequenceDiagram
 
 ## 14. Gắn tài khoản vào chỉ tiêu báo cáo
 
-Cây chỉ tiêu B01, B02, B03 được nạp sẵn và chỉ xem. Người dùng chỉ khai dòng gắn tài khoản của từng chỉ tiêu. Soát lại theo đặc tả bản fb1f16c (23/12/2026): cây dựng từ cột Chỉ tiêu cấp trên (QT-24 e); mọi chỉ tiêu B03 không có nút Thêm dòng, chỉ tiêu 60 không có dòng gắn (QT-91 c); lệnh gửi thẳng vào dòng tổng và chỉ tiêu B03 bị từ chối (QT-24 a). Theo trả lời của BA ở issue #69, #73 (23/12/2026, đặc tả chưa chép vào): QT-26 áp cho đúng 7 số hiệu, kỳ hạn sai với tài khoản thì không lưu. Hai người sửa cùng một dòng gắn thì ai lưu trước được giữ (chủ dự án chốt 23/12/2026), như dòng nối ở biểu đồ 15.
+Cây chỉ tiêu B01, B02, B03 được nạp sẵn và chỉ xem. Người dùng chỉ khai dòng gắn tài khoản của từng chỉ tiêu. Soát lại theo đặc tả bản fb1f16c (23/12/2026): cây dựng từ cột Chỉ tiêu cấp trên (QT-24 e); mọi chỉ tiêu B03 không có nút Thêm dòng, chỉ tiêu 60 không có dòng gắn (QT-91 c); lệnh gửi thẳng vào dòng tổng và chỉ tiêu B03 bị từ chối (QT-24 a). Soát lại lần nữa ngày 25/12/2026 (US-13) theo bản 4ce37d6: tài khoản lưỡng tính, kỳ hạn và cách từng tài khoản chi tiết đọc theo ô của chính tài khoản, kể cả tài khoản con (QT-26 a, b, 5b, 5e, Bảng 4.5 trường 6), thay cho danh sách số hiệu của issue #73. Hai người sửa cùng một dòng gắn thì ai lưu trước được giữ (chủ dự án chốt 23/12/2026), như dòng nối ở biểu đồ 15.
 
 ```mermaid
 %%{init: {"sequence": {"mirrorActors": false}}}%%
@@ -840,7 +842,7 @@ sequenceDiagram
     else Chỉ tiêu khác
         F-->>U: Các dòng gắn tài khoản của chỉ tiêu, hoặc câu chưa có dòng gắn
         U->>F: Thêm dòng, sửa hoặc xóa một dòng, bấm Lưu
-        Note over F,U: Ô tài khoản chỉ có tài khoản dùng chung (QT-04)
+        Note over F,U: Ô tài khoản chỉ có tài khoản dùng chung (QT-04).<br/>Ô Cách lấy số và Kỳ hạn chỉ có các giá trị tài khoản đang chọn nhận được
         alt Xóa dòng gắn nạp sẵn của B01, B02 (6a)
             F-->>U: Không xóa
         else Thiếu trường bắt buộc (5c)
@@ -849,12 +851,18 @@ sequenceDiagram
             F-->>U: Không lưu, không ghi đè, báo ai đổi hoặc xóa và lúc nào
         else Trùng dòng đã có: cùng tài khoản, cách lấy số, tài khoản đối ứng, kỳ hạn (5a)
             F-->>U: Không lưu (QT-25)
-        else Tài khoản lưỡng tính mà cách lấy số ngoài danh sách được chọn (5b)
-            F-->>U: Không lưu (QT-26)
+        else Tính chất số dư của tài khoản là Lưỡng tính mà cách lấy số ngoài danh sách được chọn (5b, QT-26)
+            alt Tài khoản có Lấy số từng tài khoản chi tiết
+                F-->>U: Không lưu, báo chọn cách theo đối tác, từng đối tượng hoặc từng tài khoản chi tiết
+            else Tài khoản khác
+                F-->>U: Không lưu, báo chọn cách theo đối tác hoặc từng đối tượng
+            end
         else Có tài khoản đối ứng mà cách lấy số không phải phát sinh (5d)
             F-->>U: Không lưu
-        else Kỳ hạn không hợp với tài khoản (issue #69 dòng 11)
-            F-->>U: Không lưu
+        else Tài khoản Không tách mà kỳ hạn khác Không tách (5e)
+            F-->>U: Không lưu, báo tài khoản không tách kỳ hạn
+        else Tài khoản Tách mà kỳ hạn là Tương đương tiền (5e)
+            F-->>U: Không lưu, báo tài khoản không chọn được Tương đương tiền
         else Gửi thẳng tài khoản riêng, tài khoản đã ngừng dùng, tài khoản đối ứng ở B01, cách theo chỉ tiêu lưu chuyển tiền ở B01 hoặc B02 (issue #69 dòng 17 đến 20)
             F-->>U: Không lưu
         else Hợp lệ

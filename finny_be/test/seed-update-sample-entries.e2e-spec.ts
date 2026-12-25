@@ -185,7 +185,7 @@ describe('The seed update of the sample entries (e2e)', () => {
     expect(await linesOf('NV006')).toEqual(['3383/1121', '3384/1121']);
   });
 
-  it('R17 leaves the lines of 1121 out of use or with a child, and changes the others', async () => {
+  it('R17, E51 leaves the lines of 1121 out of use or with a child, and changes the others', async () => {
     await app.prisma.account.updateMany({
       where: { code: '1121' },
       data: { status: ECatalogStatus.Inactive },
