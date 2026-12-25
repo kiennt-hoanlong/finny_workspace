@@ -24,6 +24,9 @@ export type TStorageFolder =
 /** `FISCAL_YEAR_DOCUMENT` is kept under `fiscal-year-document/`. */
 const folderName = (folder: TStorageFolder): string => folder.toLowerCase().replaceAll('_', '-');
 
+/** What the key of every file of the folder starts with. */
+export const folderPrefix = (folder: TStorageFolder): string => `${folderName(folder)}/`;
+
 /**
  * Keeps uploaded files (bank documents, FIN-01 QT-44.2 f; the files of FIN-02, FIN-13 and FIN-21
  * forms) in the Google Cloud Storage bucket GCS_BUCKET, each under a random key in the folder of
@@ -47,7 +50,7 @@ export class FileStorageService {
 
   /** Answers the key to read the file with: a random name in the folder of what it is for. */
   async save(bytes: Buffer, folder: TStorageFolder): Promise<string> {
-    const key = `${folderName(folder)}/${randomUUID()}`;
+    const key = `${folderPrefix(folder)}${randomUUID()}`;
     await this.store.write(key, bytes);
     return key;
   }

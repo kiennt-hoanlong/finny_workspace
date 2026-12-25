@@ -24,6 +24,7 @@ export const ENotificationKind = {
   AccountLocked: 'ACCOUNT_LOCKED',
   RoleAssignedControl: 'CONTROL_ROLE_ASSIGNED',
   DualRolesAllowedControl: 'CONTROL_DUAL_ROLES_ALLOWED',
+  DualRoleEvidenceUploadedControl: 'CONTROL_DUAL_ROLE_EVIDENCE_UPLOADED',
   CompanyOfficersChangedControl: 'CONTROL_COMPANY_OFFICERS_CHANGED',
   CompanyDeactivatedControl: 'CONTROL_COMPANY_DEACTIVATED',
   CompanyReactivatedControl: 'CONTROL_COMPANY_REACTIVATED',
@@ -223,6 +224,11 @@ export interface IRoleAssignedNotice extends IAccountChangeNotice {
 /** About a company as a whole: dual roles allowed, deactivated, reactivated. */
 export interface ICompanyNotice extends IControlNotice {
   companyName: string;
+}
+
+/** A new evidence file of "Được kiêm nhiệm" (QT-36c c). */
+export interface IDualRoleEvidenceNotice extends ICompanyNotice {
+  fileName: string;
 }
 
 export const ECompanyOfficer = {
@@ -585,6 +591,7 @@ export interface INotificationPayloads {
   [ENotificationKind.AccountLocked]: IAccountLockedNotice;
   [ENotificationKind.RoleAssignedControl]: IRoleAssignedNotice;
   [ENotificationKind.DualRolesAllowedControl]: ICompanyNotice;
+  [ENotificationKind.DualRoleEvidenceUploadedControl]: IDualRoleEvidenceNotice;
   [ENotificationKind.CompanyOfficersChangedControl]: ICompanyOfficersNotice;
   [ENotificationKind.CompanyDeactivatedControl]: ICompanyNotice;
   [ENotificationKind.CompanyReactivatedControl]: ICompanyNotice;

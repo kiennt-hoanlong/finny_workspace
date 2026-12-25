@@ -31,12 +31,12 @@ export const useEditCompany = (company: ICompanyDetail, onSaved: () => void) => 
     resolver: zodResolver(editCompanyFormSchema),
     defaultValues: toEditCompanyFormValues(company),
   });
-  const { mutate, isPending, error } = useUpdateCompanyMutation();
+  const { mutate, isPending, error, variables } = useUpdateCompanyMutation();
   const { showToast } = useToast();
 
-  const save = (input: TEditCompanyFormInput): void =>
+  const save = ({ evidenceFile, ...input }: TEditCompanyFormInput): void =>
     mutate(
-      { id: company.id, input: toUpdateCompanyInput(input, company) },
+      { id: company.id, input: toUpdateCompanyInput(input, company), evidenceFile },
       {
         onSuccess: (saved) => {
           onSaved();
@@ -63,6 +63,7 @@ export const useEditCompany = (company: ICompanyDetail, onSaved: () => void) => 
     save: form.handleSubmit(save),
     isSaving: isPending,
     errorText,
+    evidenceFailure: { error, file: variables?.evidenceFile ?? null },
     saveErrorKey: getCompanySaveErrorKey(error),
   };
 };

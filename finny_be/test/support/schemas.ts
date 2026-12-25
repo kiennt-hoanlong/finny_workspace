@@ -505,6 +505,7 @@ export const companyListItemSchema = z.strictObject({
   ownershipRatio: ownershipRatioSchema,
   isDualRoleAllowed: z.boolean(),
   dualRoleHolderCount: z.number().int().nonnegative(),
+  isEvidenceMissing: z.boolean(),
   status: z.enum(ECompanyStatus),
 }) satisfies z.ZodType<ICompanyListItem>;
 

@@ -1,0 +1,90 @@
+import { useState } from 'react';
+
+import { useTranslation } from 'react-i18next';
+
+import {
+  Button,
+  Callout,
+  cn,
+  Dialog,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  useToast,
+} from '@mindra-ui';
+
+import { formatCompanyRef, getCompanySaveErrorKey } from '../format';
+import { useAddEvidenceMutation } from '../hooks';
+import { CompanyEvidenceField } from './company-evidence-field';
+import styles from './company.module.css';
+
+import type { ICompanyDetail } from '@finny/shared';
+
+interface IUploadEvidenceDialogProps {
+  company: ICompanyDetail;
+  isOpen: boolean;
+  onClose: () => void;
+}
+
+/** Lives only while the dialog is open, and the file chosen with it. */
+const UploadEvidenceContent = ({
+  company,
+  onClose,
+}: Omit<IUploadEvidenceDialogProps, 'isOpen'>) => {
+  const { t } = useTranslation(['company', 'common']);
+  const { showToast } = useToast();
+  const [file, setFile] = useState<File | null>(null);
+  const { mutate, isPending, error, variables } = useAddEvidenceMutation();
+  const saveErrorKey = getCompanySaveErrorKey(error);
+
+  const handleSave = (): void => {
+    if (!file) return;
+    mutate(
+      { companyId: company.id, evidenceFile: file },
+      {
+        onSuccess: ({ code }) => {
+          onClose();
+          showToast(t('toast.evidenceUploaded', { name: file.name, code }));
+        },
+      },
+    );
+  };
+
+  return (
+    <>
+      <DialogHeader>
+        <DialogTitle>{t('evidence.uploadTitle')}</DialogTitle>
+        <DialogDescription className={styles.wrapText}>
+          {t('evidence.uploadDescription', { company: formatCompanyRef(company) })}
+        </DialogDescription>
+      </DialogHeader>
+      {saveErrorKey ? (
+        <Callout className={styles.wrapText} title={t(saveErrorKey)} tone="destructive" />
+      ) : null}
+      <p className={cn(styles.cardNote, 'mindra-text-xs-regular')}>{t('evidence.uploadNote')}</p>
+      <CompanyEvidenceField
+        isRequired
+        failure={{ error, file: variables?.evidenceFile ?? null }}
+        file={file}
+        label={t('form.evidence')}
+        onChange={setFile}
+      />
+      <DialogFooter>
+        <Button onClick={onClose} variant="outline">
+          {t('form.cancel')}
+        </Button>
+        <Button disabled={!file || isPending} onClick={handleSave}>
+          {t('form.save')}
+        </Button>
+      </DialogFooter>
+    </>
+  );
+};
+
+/** "Tải tệp căn cứ" (FIN-01 UC 4.6, edit flow, step 3; Figma 822:12967), over the company page. */
+export const UploadEvidenceDialog = ({ isOpen, ...props }: IUploadEvidenceDialogProps) => (
+  <Dialog onOpenChange={props.onClose} open={isOpen}>
+    <UploadEvidenceContent {...props} />
+  </Dialog>
+);

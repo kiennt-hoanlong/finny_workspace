@@ -11,6 +11,7 @@ import {
   ERecordHistoryChange,
   ERecordHistoryField,
   IWorkingCompany,
+  UPLOAD_FILE_MAX_BYTES,
 } from '@finny/shared';
 import { CompanyRole, OutboxStatus, SessionEndReason, User, UserStatus } from '@prisma/client';
 import { z } from 'zod';
@@ -26,9 +27,10 @@ import {
   signIn,
   waitFor,
 } from './support/actors';
-import { IReply } from './support/api';
+import { IReply, uploadFile } from './support/api';
 import { ITestApp, startApp } from './support/app';
 import { resetDatabase } from './support/database';
+import { BLANK_PDF } from './support/documents';
 import {
   companyCreateOptionsSchema,
   companyDeactivationPreviewSchema,
@@ -599,16 +601,6 @@ describe('FIN-01 UC 4.6: companies', () => {
       ]);
     });
 
-    it('R14 refuses dual roles on a new company: no evidence file can come with it yet (S1f)', async () => {
-      const reply = await create(qt, newCompany({ isDualRoleAllowed: true }));
-
-      expect(fieldCodesOf(reply)).toEqual([
-        ['isDualRoleAllowed', EApiErrorCode.DualRoleEvidenceInvalid],
-      ]);
-      expect(await app.prisma.company.count({ where: { code: 'X01' } })).toBe(0);
-      expect(await app.prisma.userCompanyRole.count({ where: { userId: admin.id } })).toBe(4);
-    });
-
     it('R17 refuses a body that sets the currency or the regime', async () => {
       for (const extra of [{ currency: 'USD' }, { accountingRegime: 'TT200' }]) {
         const reply = await create(qt, { ...newCompany(), ...extra });
@@ -920,16 +912,206 @@ describe('FIN-01 UC 4.6: companies', () => {
         data: { companyId, fileKey: fileName, fileName, sizeBytes: 1024, uploadedById: admin.id },
       });
 
-    it('R16 refuses to turn dual roles on while the company has no evidence file, and tells nobody', async () => {
+    const PDF_NAME = 'Xac-nhan-sieu-nho-2028.pdf';
+    const PDF_BYTES = BLANK_PDF;
+    const upload = (session: ISession, fileName = PDF_NAME, bytes = PDF_BYTES) =>
+      uploadFile(app.baseUrl, session, '/companies/attachments/upload', fileName, bytes);
+    const uploaded = async (fileName = PDF_NAME): Promise<string> =>
+      z.object({ storedFileId: z.uuid() }).parse((await upload(qt, fileName)).data).storedFileId;
+    const add = (session: ISession, id: string, evidenceFileId: string): Promise<IReply> =>
+      app.api.post(`/companies/${id}/evidences`, {
+        ...session,
+        body: { evidenceFileId },
+        ip: ADMIN_IP,
+      });
+    const missing = async () =>
+      (await list(qt, '?evidenceMissing=true')).data.map(({ code }) => code);
+
+    it('S1f turns dual roles on without a file: saved, listed as "Thiếu tệp", the director told', async () => {
       const x = await companyX();
 
       const reply = await edit(qt, x.id, await formOf(x.id, { isDualRoleAllowed: true }));
 
-      expect(fieldCodesOf(reply)).toEqual([
-        ['isDualRoleAllowed', EApiErrorCode.DualRoleEvidenceInvalid],
-      ]);
+      expect(reply.status).toBe(200);
+      expect(await missing()).toContain('X');
+      expect((await list(qt)).data.find(({ code }) => code === 'X')).toMatchObject({
+        isEvidenceMissing: true,
+      });
       await settled();
-      expect(app.outbox).toEqual([]);
+      expect(controlMailsTo(ceo).map(({ text }) => text)).toEqual([
+        expect.stringMatching(/vừa đánh dấu Được kiêm nhiệm cho Công ty X/),
+      ]);
+    });
+
+    it('S1f adds a company with the mark, with and without a file, and tells the director once', async () => {
+      const bare = await createdByQt({ isDualRoleAllowed: true });
+      const full = await createdByQt({
+        code: 'X02',
+        name: 'Công ty Y',
+        shortName: 'Công ty Y',
+        isDualRoleAllowed: true,
+        evidenceFileId: await uploaded(),
+      });
+
+      expect((await detailOf(qt, bare)).evidences).toEqual([]);
+      expect((await detailOf(qt, full)).evidences).toEqual([
+        expect.objectContaining({ fileName: PDF_NAME, isCurrent: true }),
+      ]);
+      const listed = await missing();
+      expect(listed).toContain('X01');
+      expect(listed).not.toContain('X02');
+      await settled();
+      const texts = controlMailsTo(ceo).map(({ text }) => text);
+      expect(texts.filter((text) => text.includes('Được kiêm nhiệm cho Công ty Y'))).toHaveLength(
+        1,
+      );
+      expect(texts.filter((text) => text.includes('tệp căn cứ'))).toEqual([]);
+    });
+
+    it('step 3 adds a new file as the one in use, keeps the old, serves it, logs it and tells the director', async () => {
+      const x = await companyX({ allowDualRoles: true });
+      await storeEvidence(x.id);
+
+      const reply = await add(qt, x.id, await uploaded());
+
+      expect(reply.status).toBe(201);
+      const { evidences } = companyDetailSchema.parse(reply.data);
+      expect(evidences.map(({ fileName, isCurrent }) => [fileName, isCurrent])).toEqual([
+        [PDF_NAME, true],
+        ['Xac-nhan-sieu-nho-2027.pdf', false],
+      ]);
+      const file = await fetch(
+        `${app.baseUrl}/companies/${x.id}/evidences/${evidences[0]?.id}/file`,
+        { headers: { Authorization: `Bearer ${qt.token}` } },
+      );
+      expect(Buffer.from(await file.arrayBuffer()).equals(PDF_BYTES)).toBe(true);
+      // Moved out of the uploads: the 02:00 job has nothing of it to remove.
+      expect(await app.prisma.storedFile.count()).toBe(0);
+      const history = historySchema.parse(
+        (await app.api.get(`/companies/${x.id}/history`, { token: qt.token })).body,
+      );
+      expect(history.data[0]).toMatchObject({
+        change: ERecordHistoryChange.EvidenceUploaded,
+        after: PDF_NAME,
+      });
+      await settled();
+      expect(controlMailsTo(ceo).map(({ text }) => text)).toEqual([
+        expect.stringMatching(
+          /vừa tải tệp căn cứ Được kiêm nhiệm Xac-nhan-sieu-nho-2028\.pdf cho Công ty X lúc/,
+        ),
+      ]);
+    });
+
+    it('saves a new file from the Edit dialog, with no other field changed', async () => {
+      const x = await companyX({ allowDualRoles: true });
+
+      const reply = await edit(qt, x.id, await formOf(x.id, { evidenceFileId: await uploaded() }));
+
+      expect(companyDetailSchema.parse(reply.data).evidences).toHaveLength(1);
+      expect(await missing()).not.toContain('X');
+    });
+
+    it('S1f keeps no file of another type, of another content, cut short or over 20 MB', async () => {
+      const replies = [
+        await upload(qt, 'xac-nhan.docx'),
+        await upload(qt, 'xac-nhan.pdf', Buffer.from('MZ')),
+        await upload(qt, 'xac-nhan.pdf', PDF_BYTES.subarray(0, PDF_BYTES.length - 10)),
+        await upload(qt, 'xac-nhan.pdf', Buffer.alloc(UPLOAD_FILE_MAX_BYTES + 1)),
+        await upload(qt),
+      ];
+
+      expect(replies.map(({ status, code }) => [status, code])).toEqual([
+        [400, EApiErrorCode.UploadFileTypeNotAllowed],
+        [400, EApiErrorCode.UploadFileInvalid],
+        [400, EApiErrorCode.UploadFileInvalid],
+        [413, EApiErrorCode.UploadFileTooLarge],
+        [201, undefined],
+      ]);
+      expect(await app.prisma.storedFile.count()).toBe(1);
+    });
+
+    it('S1f keeps nothing when the file storage fails', async () => {
+      const save = jest
+        .spyOn(app.get(FileStorageService), 'save')
+        .mockRejectedValueOnce(new Error('storage down'));
+
+      const reply = await upload(qt);
+
+      save.mockRestore();
+      expect([reply.status, reply.code]).toEqual([503, EApiErrorCode.UploadFileNotStored]);
+      expect(await app.prisma.storedFile.count()).toBe(0);
+    });
+
+    it('takes a file once when two saves send it at once', async () => {
+      const x = await companyX({ allowDualRoles: true });
+      const fileId = await uploaded();
+
+      const replies = await Promise.all([add(qt, x.id, fileId), add(qt, x.id, fileId)]);
+
+      expect(replies.map(({ status }) => status).sort()).toEqual([201, 400]);
+      expect(await app.prisma.companyDualRoleEvidence.count({ where: { companyId: x.id } })).toBe(
+        1,
+      );
+    });
+
+    it('E10 keeps two files sent at once, one of them in use', async () => {
+      const x = await companyX({ allowDualRoles: true });
+      const [first, second] = [await uploaded('a.pdf'), await uploaded('b.pdf')];
+
+      const replies = await Promise.all([add(qt, x.id, first), add(qt, x.id, second)]);
+
+      expect(replies.map(({ status }) => status)).toEqual([201, 201]);
+      const { evidences } = await detailOf(qt, x.id);
+      expect(evidences.filter(({ isCurrent }) => isCurrent)).toHaveLength(1);
+      expect(evidences).toHaveLength(2);
+    });
+
+    it('refuses a file for a company without the mark or inactive, a file of another use, and gives it back', async () => {
+      const unmarked = await companyX();
+      const inactive = await companyX({
+        code: 'Z',
+        allowDualRoles: true,
+        status: ECompanyStatus.Inactive,
+      });
+      const marked = await companyX({ code: 'W', allowDualRoles: true });
+      const fileId = await uploaded();
+      const bankDocument = await app.prisma.storedFile.create({
+        data: {
+          storageKey: 'bank-document/00000000-0000-4000-8000-000000000000',
+          fileName: 'bank.pdf',
+          contentType: 'application/pdf',
+          sizeBytes: 1,
+          uploadedById: admin.id,
+        },
+      });
+
+      const replies = [
+        await add(qt, unmarked.id, fileId),
+        await add(qt, inactive.id, fileId),
+        await add(qt, marked.id, bankDocument.id),
+        await create(qt, newCompany({ evidenceFileId: fileId })),
+      ];
+
+      expect(replies.map(({ status, code }) => [status, code])).toEqual([
+        [409, EApiErrorCode.CompanyChanged],
+        [403, EApiErrorCode.CompanyInactive],
+        [400, EApiErrorCode.FieldsRejected],
+        [400, EApiErrorCode.FieldsRejected],
+      ]);
+      expect(await app.prisma.storedFile.count()).toBe(2);
+    });
+
+    it('R01 refuses an upload and a new file to anyone but the administrator at Hoàn Long, and logs both', async () => {
+      const x = await companyX({ allowDualRoles: true });
+      const tgd = await openSession(app, ceo.email, { ip: USER_IP });
+
+      const replies = [await upload(tgd), await add(tgd, x.id, await uploaded())];
+
+      expect(replies.map(({ status, code }) => [status, code])).toEqual([
+        [403, EApiErrorCode.PermissionDenied],
+        [403, EApiErrorCode.PermissionDenied],
+      ]);
+      expect(await rejections()).toHaveLength(2);
     });
 
     it('H13 turns dual roles on once a file is stored, shows the file in use and tells the director', async () => {

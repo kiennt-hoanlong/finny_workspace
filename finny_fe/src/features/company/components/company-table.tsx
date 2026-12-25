@@ -1,7 +1,7 @@
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 
-import { DataGrid, GridBody, GridCell, GridHead, GridHeaderCell, GridRow } from '@mindra-ui';
+import { Badge, DataGrid, GridBody, GridCell, GridHead, GridHeaderCell, GridRow } from '@mindra-ui';
 
 import { getCompanyPath } from '../config';
 import { formatOwnershipRatio } from '../format';
@@ -13,7 +13,7 @@ import type { ICompanyListItem } from '@finny/shared';
 /**
  * The list as Figma 822:11343 draws it. The name opens the company. The ratio stays empty for the
  * root company. "Được kiêm nhiệm" says how many people hold dual roles in a marked company and
- * stays empty otherwise.
+ * stays empty otherwise; "Thiếu tệp" beside it marks one without an evidence file (QT-36c a).
  */
 export const CompanyTable = ({ companies }: { companies: ICompanyListItem[] }) => {
   const { t } = useTranslation('company');
@@ -46,9 +46,14 @@ export const CompanyTable = ({ companies }: { companies: ICompanyListItem[] }) =
               {company.ownershipRatio ? formatOwnershipRatio(company.ownershipRatio) : null}
             </GridCell>
             <GridCell>
-              {company.isDualRoleAllowed
-                ? t('list.dualRoleCount', { count: company.dualRoleHolderCount })
-                : null}
+              <span className={styles.dualRoleCell}>
+                {company.isDualRoleAllowed
+                  ? t('list.dualRoleCount', { count: company.dualRoleHolderCount })
+                  : null}
+                {company.isEvidenceMissing ? (
+                  <Badge variant="warning">{t('evidence.missing')}</Badge>
+                ) : null}
+              </span>
             </GridCell>
             <GridCell type="status">
               <CompanyStatusBadge status={company.status} />

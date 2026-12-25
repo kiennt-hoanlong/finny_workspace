@@ -46,6 +46,9 @@ export class CompanyListItemResponseDto implements ICompanyListItem {
   @ApiProperty({ description: DUAL_ROLE_HOLDER_COUNT })
   dualRoleHolderCount!: number;
 
+  @ApiProperty({ description: 'Dual roles allowed and no evidence file stored (QT-36c a)' })
+  isEvidenceMissing!: boolean;
+
   @ApiProperty({ enum: ECompanyStatus })
   status!: ECompanyStatus;
 }

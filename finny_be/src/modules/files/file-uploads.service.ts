@@ -64,8 +64,11 @@ export class FileUploadsService {
     );
   }
 
-  /** MSG-CHUNG-28, 27: refused before it is kept anywhere. */
-  private async assertDocument(fileName: string, bytes: Buffer): Promise<void> {
+  /**
+   * MSG-CHUNG-28, 27: refused before it is kept anywhere. The routes of FIN-01 that keep their files
+   * themselves ask it too.
+   */
+  async assertDocument(fileName: string, bytes: Buffer): Promise<void> {
     let refusal: EApiErrorCode | null;
     try {
       refusal = await findDocumentRefusal(fileName, bytes);

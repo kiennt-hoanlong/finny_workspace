@@ -8,6 +8,7 @@ import {
   ICompanyListActions,
   ICompanyListItem,
   IRecordHistoryEntry,
+  IUploadedStoredFile,
 } from '@finny/shared';
 import {
   Body,
@@ -21,6 +22,7 @@ import {
   Post,
   Query,
   StreamableFile,
+  UploadedFile,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiOkResponse, ApiTags } from '@nestjs/swagger';
 import { AuditContext } from '../../common/decorators/audit-context.decorator';
@@ -32,13 +34,17 @@ import { PaginatedResult } from '../../common/dto/paginated-result';
 import { IAuditContext } from '../../common/interfaces/audit-context.interface';
 import { IAuthUser } from '../../common/interfaces/auth-user.interface';
 import { ApiEnvelope, ApiErrors } from '../../common/swagger/api-envelope.decorator';
+import { IUploadedFile } from '../../storage/uploaded-files.service';
 import { RecordHistoryEntryResponseDto } from '../audit-log/dto/record-history-entry-response.dto';
 import { RecordHistoryQueryDto } from '../audit-log/dto/record-history-query.dto';
+import { UploadRoute } from '../files/upload-route.decorator';
 import { CompanyCreationService } from './company-creation.service';
 import { CompanyDirectoryService } from './company-directory.service';
 import { CompanyEditsService } from './company-edits.service';
 import { CompanyEvidenceFilesService } from './company-evidence-files.service';
+import { CompanyEvidenceUploadsService } from './company-evidence-uploads.service';
 import { CompanyStatusService } from './company-status.service';
+import { AddCompanyEvidenceDto } from './dto/company-evidence.dto';
 import { CompanyListQueryDto } from './dto/company-list-query.dto';
 import {
   CompanyCreateOptionsResponseDto,
@@ -76,6 +82,7 @@ export class CompaniesController {
     private readonly edits: CompanyEditsService,
     private readonly statuses: CompanyStatusService,
     private readonly evidenceFiles: CompanyEvidenceFilesService,
+    private readonly evidenceUploads: CompanyEvidenceUploadsService,
   ) {}
 
   @ApiEnvelope(CompanyListItemResponseDto, { paginated: true })
@@ -160,6 +167,32 @@ export class CompaniesController {
       type: contentType,
       disposition: `inline; filename*=UTF-8''${encodeURIComponent(fileName)}`,
     });
+  }
+
+  /** An evidence file for the Add or the Edit dialog, or for the company page (S1f). */
+  @RequirePermission(Fin01, View)
+  @UploadRoute()
+  uploadEvidence(
+    @CurrentUser() user: IAuthUser,
+    @UploadedFile() file: IUploadedFile | undefined,
+    @AuditContext() audit: IAuditContext,
+    @RequestPath() path: string,
+  ): Promise<IUploadedStoredFile> {
+    return this.evidenceUploads.upload(user, file, { audit, path });
+  }
+
+  /** Edit flow, step 3: the uploaded file becomes the one in use; the others are kept. */
+  @ApiEnvelope(CompanyDetailResponseDto, { status: HttpStatus.CREATED })
+  @ApiErrors(HttpStatus.NOT_FOUND, HttpStatus.CONFLICT)
+  @RequireGroupAdministrator(Update)
+  @Post(':id/evidences')
+  addEvidence(
+    @CurrentUser() user: IAuthUser,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() { evidenceFileId }: AddCompanyEvidenceDto,
+    @AuditContext() audit: IAuditContext,
+  ): Promise<ICompanyDetail> {
+    return this.evidenceUploads.add(user, id, evidenceFileId, audit);
   }
 
   @ApiEnvelope(CompanyDetailResponseDto, { status: HttpStatus.CREATED })

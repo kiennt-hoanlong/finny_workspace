@@ -36,13 +36,14 @@ export const COMPANY_LIST_SELECT = {
   ownershipRatio: true,
   allowDualRoles: true,
   status: true,
+  _count: { select: { dualRoleEvidences: true } },
 } as const satisfies Prisma.CompanySelect;
 
 type TCompanyListRow = Prisma.CompanyGetPayload<{ select: typeof COMPANY_LIST_SELECT }>;
 
 /** `holdings`: the roles held at this company, read only when it allows dual roles. */
 export const toCompanyListItem = (
-  { parentCompany, ownershipRatio, allowDualRoles, ...company }: TCompanyListRow,
+  { parentCompany, ownershipRatio, allowDualRoles, _count, ...company }: TCompanyListRow,
   holdings: readonly IRoleHolding[],
 ): ICompanyListItem => ({
   ...company,
@@ -50,6 +51,7 @@ export const toCompanyListItem = (
   ownershipRatio: formatOwnershipRatio(ownershipRatio),
   isDualRoleAllowed: allowDualRoles,
   dualRoleHolderCount: countDualRoleHolders(allowDualRoles, holdings),
+  isEvidenceMissing: allowDualRoles && _count.dualRoleEvidences === 0,
 });
 
 export const COMPANY_DETAIL_SELECT = {

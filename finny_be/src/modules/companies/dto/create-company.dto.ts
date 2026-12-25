@@ -11,6 +11,7 @@ import {
   NullableTextField,
   RequiredTextField,
 } from '../../../common/dto/form-fields';
+import { EvidenceFileIdField } from './company-evidence.dto';
 
 /**
  * The Add dialog (FIN-01 Bảng 4.6, as Figma draws it). The currency and the regime are set by the
@@ -43,7 +44,10 @@ export class CreateCompanyDto implements ICreateCompanyInput {
   @NullableIdField('An active user')
   legalRepresentativeId!: string | null;
 
-  @ApiProperty({ description: 'Needs an evidence file, which this request cannot carry yet' })
+  @ApiProperty()
   @IsBoolean()
   isDualRoleAllowed!: boolean;
+
+  @EvidenceFileIdField()
+  evidenceFileId?: string | null;
 }

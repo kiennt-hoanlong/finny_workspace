@@ -21,6 +21,8 @@ const LIST_ROW = {
   status: ECompanyStatus.Active,
 };
 
+const withFiles = (count: number) => ({ ...LIST_ROW, _count: { dualRoleEvidences: count } });
+
 const DETAIL_ROW = {
   ...LIST_ROW,
   shortName: null,
@@ -44,7 +46,7 @@ describe('company view', () => {
   it('the list answers how many people hold a pair of roles only dual roles allow', () => {
     const holdings = PAIRS.map(({ userId, role, user }) => ({ userId, role, name: user.name }));
 
-    expect(toCompanyListItem(LIST_ROW, holdings)).toEqual({
+    expect(toCompanyListItem(withFiles(1), holdings)).toEqual({
       id: 'company-mdr',
       code: 'MDR',
       name: 'Mindra',
@@ -53,11 +55,14 @@ describe('company view', () => {
       ownershipRatio: null,
       isDualRoleAllowed: true,
       dualRoleHolderCount: 2,
+      isEvidenceMissing: false,
       status: ECompanyStatus.Active,
     });
-    expect(toCompanyListItem({ ...LIST_ROW, allowDualRoles: false }, holdings)).toMatchObject({
+    expect(toCompanyListItem({ ...withFiles(0), allowDualRoles: false }, holdings)).toMatchObject({
       dualRoleHolderCount: 0,
+      isEvidenceMissing: false,
     });
+    expect(toCompanyListItem(withFiles(0), holdings).isEvidenceMissing).toBe(true);
   });
 
   it('the detail answers the same count, and not the roles it was computed from', () => {

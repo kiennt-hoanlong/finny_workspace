@@ -10,15 +10,15 @@ import {
   getCompanyListActions,
 } from './api';
 
-import type { ECompanyStatus } from '@finny/shared';
-
 import type { IHistoryRange } from '@/lib';
+
+import type { ICompanyListFilter } from './types';
 
 export const companyKeys = {
   all: ['companies'] as const,
   lists: () => [...companyKeys.all, 'list'] as const,
-  list: (page: number, status: ECompanyStatus | null) =>
-    [...companyKeys.lists(), page, status] as const,
+  list: (page: number, filter: ICompanyListFilter) =>
+    [...companyKeys.lists(), page, filter] as const,
   actions: () => [...companyKeys.all, 'actions'] as const,
   createOptions: () => [...companyKeys.all, 'create-options'] as const,
   detail: (id: string) => [...companyKeys.all, 'detail', id] as const,
@@ -28,10 +28,10 @@ export const companyKeys = {
   history: (id: string, range: IHistoryRange) => [...companyKeys.histories(id), range] as const,
 };
 
-export const companyListOptions = (page: number, status: ECompanyStatus | null) =>
+export const companyListOptions = (page: number, filter: ICompanyListFilter) =>
   queryOptions({
-    queryKey: companyKeys.list(page, status),
-    queryFn: async () => getCompanies(page, status),
+    queryKey: companyKeys.list(page, filter),
+    queryFn: async () => getCompanies(page, filter),
   });
 
 export const companyListActionsOptions = queryOptions({

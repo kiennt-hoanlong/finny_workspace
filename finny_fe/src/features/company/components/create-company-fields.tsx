@@ -3,14 +3,14 @@ import {
   COMPANY_NAME_MAX_LENGTH,
   COMPANY_SHORT_NAME_MAX_LENGTH,
 } from '@finny/shared';
-import { useWatch } from 'react-hook-form';
+import { useController, useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 
 import { SelectOption } from '@mindra-ui';
 
 import { formatCompanyRef } from '../format';
 import { CompanyDualRoleField } from './company-dual-role-field';
-import { CompanyEvidenceDrop } from './company-evidence-drop';
+import { CompanyEvidenceField } from './company-evidence-field';
 import { CompanyFixedFields } from './company-fixed-fields';
 import { CompanySelectField, CompanyTextField } from './company-form-field';
 import styles from './company.module.css';
@@ -25,6 +25,8 @@ interface ICreateCompanyFieldsProps {
   options: ICompanyCreateOptions | undefined;
   /** The sentence under a field, already in the user's language. */
   errorText: (name: keyof TCreateCompanyFormInput, label: string) => string | undefined;
+  /** The save that failed and the evidence file it sent. */
+  evidenceFailure: { error: unknown; file: File | null };
 }
 
 /**
@@ -32,9 +34,15 @@ interface ICreateCompanyFieldsProps {
  * cannot be chosen: nobody holds that role at a company not yet created, so its hint says to
  * choose later (QT-38).
  */
-export const CreateCompanyFields = ({ form, options, errorText }: ICreateCompanyFieldsProps) => {
+export const CreateCompanyFields = ({
+  form,
+  options,
+  errorText,
+  evidenceFailure,
+}: ICreateCompanyFieldsProps) => {
   const { t } = useTranslation('company');
   const isMarked = useWatch({ control: form.control, name: 'isDualRoleAllowed' });
+  const { field: evidence } = useController({ control: form.control, name: 'evidenceFile' });
 
   return (
     <div className={styles.formFields}>
@@ -116,7 +124,14 @@ export const CreateCompanyFields = ({ form, options, errorText }: ICreateCompany
         ))}
       </CompanySelectField>
       <CompanyDualRoleField inputProps={form.register('isDualRoleAllowed')} />
-      {isMarked ? <CompanyEvidenceDrop error={errorText('isDualRoleAllowed', '')} /> : null}
+      {isMarked ? (
+        <CompanyEvidenceField
+          failure={evidenceFailure}
+          file={evidence.value}
+          label={t('form.evidence')}
+          onChange={evidence.onChange}
+        />
+      ) : null}
     </div>
   );
 };

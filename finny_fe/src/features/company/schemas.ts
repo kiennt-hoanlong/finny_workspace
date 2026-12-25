@@ -32,6 +32,7 @@ export const companyListItemSchema = z.object({
   ownershipRatio: z.string().nullable(),
   isDualRoleAllowed: z.boolean(),
   dualRoleHolderCount: z.number(),
+  isEvidenceMissing: z.boolean(),
   status: z.enum(ECompanyStatus),
 }) satisfies z.ZodType<ICompanyListItem>;
 
@@ -101,7 +102,6 @@ export const companyDeactivationPreviewSchema = z.object({
 /** Messages of the company form: keys of the `company` namespace (FIN-01 UC 4.6). */
 const REQUIRED = 'form.error.required';
 const TAX_CODE_INVALID = 'form.error.taxCodeInvalid';
-const EVIDENCE_MISSING = 'form.error.evidenceMissing';
 
 /** An optional box: empty is `null`, as the API stores it. */
 const optionalText = z
@@ -112,6 +112,9 @@ const optionalText = z
 /** A select has no `null`: nothing chosen is `''`. */
 const optionalId = z.string().transform((value) => value || null);
 
+/** The new evidence file: not required, a company without one shows "Thiếu tệp" (S1f). */
+const evidenceFile = z.instanceof(File).nullable();
+
 /** The user types a decimal comma (QT-15 e); the API takes a dot. The backend checks the rest. */
 const ownershipRatio = z
   .string()
@@ -121,9 +124,7 @@ const ownershipRatio = z
 /**
  * "Thêm pháp nhân" (Figma 822:11754): the fields of Bảng 4.6 but the chief accountant, who is
  * chosen later (nobody holds that role at a company not yet created), and only the checks whose
- * sentence the dialog draws (4a, 4d, S1f). Until an evidence file can be sent (TASK-1148), a
- * company marked "Được kiêm nhiệm" has none, so the mark is always refused with S1f, as the
- * backend refuses it.
+ * sentence the dialog draws (4a, 4d).
  */
 export const createCompanyFormSchema = z.object({
   code: z.string().trim().min(1, { error: REQUIRED }),
@@ -136,7 +137,8 @@ export const createCompanyFormSchema = z.object({
   parentId: optionalId,
   ownershipRatio,
   legalRepresentativeId: optionalId,
-  isDualRoleAllowed: z.boolean().refine((isMarked) => !isMarked, { error: EVIDENCE_MISSING }),
+  isDualRoleAllowed: z.boolean(),
+  evidenceFile,
 }) satisfies z.ZodType<ICreateCompanyInput>;
 
 /**
@@ -153,6 +155,7 @@ export const editCompanyFormSchema = z.object({
   chiefAccountantId: optionalId,
   legalRepresentativeId: optionalId,
   isDualRoleAllowed: z.boolean(),
+  evidenceFile,
 }) satisfies z.ZodType<Omit<IUpdateCompanyInput, 'updatedAt'>>;
 
 export type TCreateCompanyFormValues = z.input<typeof createCompanyFormSchema>;

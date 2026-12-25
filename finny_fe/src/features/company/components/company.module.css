@@ -183,21 +183,6 @@
   line-height: var(--mindra-font-line-height-sm);
 }
 
-/* The empty "Tệp căn cứ" box. It takes no file yet (plan B8). */
-.fileDrop {
-  display: flex;
-  align-items: center;
-  gap: var(--mindra-space-2);
-  padding: var(--mindra-space-3) var(--mindra-space-4);
-  border: var(--mindra-border-width-1) dashed var(--mindra-border);
-  border-radius: var(--mindra-radius-md);
-  color: var(--mindra-muted-foreground);
-}
-
-.fileDropInvalid {
-  border-color: var(--mindra-destructive);
-}
-
 /* The evidence in use, under the mark of the edit dialog. */
 .evidence {
   display: flex;
@@ -265,6 +250,28 @@
 
 .subCrumb {
   margin: 0;
+}
+
+/* The filters above the list, side by side from a tablet up. */
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--mindra-space-4);
+}
+
+.dualRoleCell {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--mindra-space-2);
+}
+
+.noEvidence {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--mindra-space-2);
+  padding: var(--mindra-space-3) var(--mindra-space-4);
 }
 
 /* "Trạng thái" above the list (Figma 822:11343): 220px from a tablet up. */

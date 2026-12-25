@@ -1,0 +1,62 @@
+.field {
+  grid-column: 1 / -1;
+  min-width: 0;
+}
+
+.required::after {
+  color: var(--mindra-destructive);
+  content: '*';
+  content: '*' / '';
+}
+
+.box {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--mindra-space-3);
+  min-width: 0;
+  padding: var(--mindra-space-2) var(--mindra-space-4);
+  border: var(--mindra-border-width-1) solid var(--mindra-border);
+  border-radius: var(--mindra-radius-md);
+}
+
+.empty {
+  border-style: dashed;
+  color: var(--mindra-muted-foreground);
+}
+
+.field[data-invalid='true'] .box {
+  border-color: var(--mindra-destructive);
+}
+
+.name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* The input stays in the page for the keyboard and screen readers; the button after it shows it. */
+.input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.button {
+  flex: none;
+  cursor: pointer;
+}
+
+.input:focus-visible + .button {
+  outline: var(--mindra-border-width-2) solid var(--mindra-ring);
+  outline-offset: var(--mindra-border-width-2);
+}
+
+.hint {
+  margin: 0;
+  color: var(--mindra-muted-foreground);
+}

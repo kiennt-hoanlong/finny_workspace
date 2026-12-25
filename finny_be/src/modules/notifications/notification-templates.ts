@@ -19,6 +19,7 @@ import {
   IControlNotice,
   IDepartmentHeadRemovedNotice,
   IDepartmentHeadSetNotice,
+  IDualRoleEvidenceNotice,
   IEmailChangedControlNotice,
   IEmailChangedNotice,
   IEmergencyLockNotice,
@@ -369,6 +370,10 @@ const companyNoticeSchema = z.object({
   at: isoMoment,
 }) satisfies z.ZodType<ICompanyNotice>;
 
+const dualRoleEvidenceSchema = companyNoticeSchema.extend({
+  fileName: z.string(),
+}) satisfies z.ZodType<IDualRoleEvidenceNotice>;
+
 const companyOfficersSchema = companyNoticeSchema.extend({
   changes: z
     .array(
@@ -402,6 +407,13 @@ const composeOrganisationControlMail = (kind: string, payload: unknown): TMailCo
     case ENotificationKind.DualRolesAllowedControl: {
       const notice = companyNoticeSchema.parse(payload);
       return composeControlMail(notice, `đánh dấu Được kiêm nhiệm cho ${notice.companyName}`);
+    }
+    case ENotificationKind.DualRoleEvidenceUploadedControl: {
+      const notice = dualRoleEvidenceSchema.parse(payload);
+      return {
+        subject: CONTROL_SUBJECT,
+        text: `${notice.actor} vừa tải tệp căn cứ Được kiêm nhiệm ${notice.fileName} cho ${notice.companyName} lúc ${formatDateTime(new Date(notice.at))}. Hãy xem lại nếu tệp không do Tổng giám đốc ký`,
+      };
     }
     case ENotificationKind.CompanyOfficersChangedControl: {
       const notice = companyOfficersSchema.parse(payload);

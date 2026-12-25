@@ -10,6 +10,7 @@ import {
   NullableTextField,
   RequiredTextField,
 } from '../../../common/dto/form-fields';
+import { EvidenceFileIdField } from './company-evidence.dto';
 
 /**
  * The Edit dialog. The code, the currency and the regime never change (QT-12 a, QT-13, QT-14):
@@ -40,9 +41,12 @@ export class UpdateCompanyDto implements IUpdateCompanyInput {
   @NullableIdField('An active user')
   legalRepresentativeId!: string | null;
 
-  @ApiProperty({ description: 'Turning it on needs an evidence file already uploaded (S1f)' })
+  @ApiProperty()
   @IsBoolean()
   isDualRoleAllowed!: boolean;
+
+  @EvidenceFileIdField()
+  evidenceFileId?: string | null;
 
   @ApiProperty({
     format: 'date-time',

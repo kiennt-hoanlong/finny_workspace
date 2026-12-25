@@ -16,24 +16,24 @@ import styles from './company.module.css';
 import { DeactivateCompanyDialog } from './deactivate-company-dialog';
 import { EditCompanyDialog } from './edit-company-dialog';
 import { ReactivateCompanyDialog } from './reactivate-company-dialog';
+import { UploadEvidenceDialog } from './upload-evidence-dialog';
 
 import type { ICompanyDetail } from '@finny/shared';
 
 const INFO_TAB = 'info';
 const HISTORY_TAB = 'history';
 
-type TOpenDialog = 'edit' | 'deactivate' | 'reactivate' | null;
+type TOpenDialog = 'edit' | 'evidence' | 'deactivate' | 'reactivate' | null;
 
 /**
  * The company page (FIN-01 UC 4.6; Figma 822:12494, 823:12350). A button shows exactly when the
- * backend says the viewer may use it now (`company.actions`). "Tải tệp căn cứ" stays hidden until
- * files can be sent from the screen (TASK-1148).
+ * backend says the viewer may use it now (`company.actions`).
  */
 export const CompanyDetail = ({ company }: { company: ICompanyDetail }) => {
   const { t } = useTranslation('company');
   const [openDialog, setOpenDialog] = useState<TOpenDialog>(null);
   const [tab, setTab] = useState(INFO_TAB);
-  const { canEdit, canDeactivate, canReactivate } = company.actions;
+  const { canEdit, canUploadEvidence, canDeactivate, canReactivate } = company.actions;
   const close = (): void => setOpenDialog(null);
 
   return (
@@ -47,6 +47,11 @@ export const CompanyDetail = ({ company }: { company: ICompanyDetail }) => {
           {canEdit ? (
             <Button onClick={() => setOpenDialog('edit')} variant="outline">
               {t('action.edit')}
+            </Button>
+          ) : null}
+          {canUploadEvidence ? (
+            <Button onClick={() => setOpenDialog('evidence')} variant="outline">
+              {t('action.uploadEvidence')}
             </Button>
           ) : null}
           {canDeactivate ? (
@@ -75,9 +80,7 @@ export const CompanyDetail = ({ company }: { company: ICompanyDetail }) => {
         </TabsList>
         <TabsContent className={styles.detail} value={INFO_TAB}>
           <CompanyInfoCard company={company} />
-          {company.evidences.length > 0 ? (
-            <CompanyEvidenceCard companyId={company.id} evidences={company.evidences} />
-          ) : null}
+          <CompanyEvidenceCard company={company} />
         </TabsContent>
         <TabsContent value={HISTORY_TAB}>
           {/* The history is read only once its tab is opened. */}
@@ -85,6 +88,7 @@ export const CompanyDetail = ({ company }: { company: ICompanyDetail }) => {
         </TabsContent>
       </Tabs>
       <EditCompanyDialog company={company} isOpen={openDialog === 'edit'} onClose={close} />
+      <UploadEvidenceDialog company={company} isOpen={openDialog === 'evidence'} onClose={close} />
       <DeactivateCompanyDialog
         company={company}
         isOpen={openDialog === 'deactivate'}
