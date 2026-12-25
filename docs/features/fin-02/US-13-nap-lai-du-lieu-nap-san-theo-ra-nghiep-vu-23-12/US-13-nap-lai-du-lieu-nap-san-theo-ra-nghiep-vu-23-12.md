@@ -3,7 +3,7 @@ user_story:
   id: US-13-nap-lai-du-lieu-nap-san-theo-ra-nghiep-vu-23-12
   group: fin-02
   title: "Nạp lại dữ liệu nạp sẵn theo rà nghiệp vụ 23/12 (issue #79) bằng lệnh chạy tay, và đọc quy tắc dòng gắn theo thuộc tính của tài khoản"
-  status: DRAFT
+  status: DONE
   sources:
     use_case: "finny-tai-lieu-ba issue #79 (23/12/2026), mục Phải nạp lại tệp nạp sẵn 1 đến 5 và mục Phải sửa code việc 5, 6, 9 (ý a, d), 23 (ý a); issue #77 mục Chỉ đổi dữ liệu nạp sẵn 1, 2, 3 (ba cột mới, tính chất số dư của bốn tài khoản, dòng gắn 3382, 3383, 3384, 3386). Đặc tả docs/r0-fin-02.md: story viết theo bản 4ff10ef, đã đối chiếu lại ngày 25/12/2026 với bản mới nhất của FIN-02 (commit 4ce37d6, HEAD của repo là 5f69317): các mục story dùng không đổi nội dung, chỉ thêm câu ở 4.5 nói Release 0 chưa kiểm được dòng nghiệm thu 6 (phần xem B01), 7 đến 10, 12 đến 15, và đổi chữ năm 2026 thành đến hết năm 2026 ở 4.6. Mục dùng: QT-07, QT-08, QT-11 b, QT-24 c, d, QT-26 a đến c, QT-30 c, QT-48, QT-90 b, d; 4.2 luồng thêm mới bước 2; 4.5 quy tắc hiển thị, ngoại lệ 5b, 5e, Bảng 4.5 trường 3, 6, nghiệm thu dòng 5, 6; 4.6 ghi chú dưới Bảng 4.6; Bảng 4.19b. Tệp ở docs/tep-nap-san bản 8d57d9a, tới HEAD không đổi: nap-san-tai-khoan-tt99.csv (197 tài khoản, 20 cột), nap-san-dong-gan-chi-tieu.csv (164 dòng), nap-san-nghiep-vu-mau.csv (87 dòng của 56 nghiệp vụ), nap-san-mau-bao-cao.csv (174 chỉ tiêu), nap-san-tai-khoan-misa.csv (118 dòng, không đổi). Bảng nối không có tệp của BA: lấy từ Bảng 4.19b (93 dòng)"
     sequence: "docs/product/release-0/fin-02/sequences.md#14-gắn-tài-khoản-vào-chỉ-tiêu-báo-cáo (nhánh 5b, 5e), #12-thêm-tài-khoản-con (tài khoản con lấy thuộc tính theo cấp trên)"
