@@ -1,4 +1,5 @@
 import { APP_PATHS } from '@/constants';
+import { ResignedScreenReport } from '@/features/access';
 import {
   CHANGE_PASSWORD_PATH,
   GuestOnly,
@@ -100,7 +101,7 @@ export const routes: RouteObject[] = [
         children: [{ path: LOGIN_PATH, element: <LoginPage />, errorElement: <RouteError /> }],
       },
       {
-        element: <RequireAuth />,
+        element: <RequireAuth refusalReport={<ResignedScreenReport />} />,
         children: [
           {
             element: <AppLayout />,

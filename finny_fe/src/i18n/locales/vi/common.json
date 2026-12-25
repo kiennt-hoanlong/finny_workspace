@@ -88,7 +88,7 @@
       "noActiveRole": "Tài khoản chưa có vai trò ở pháp nhân nào. Hãy liên hệ quản trị viên",
       "defaultCompanyInactive": "{{defaultCompany}} đang ngừng hoạt động nên bạn đang làm việc ở {{activeCompany}}",
       "noRoleAtDefaultCompany": "Bạn không còn vai trò ở {{defaultCompany}} nên đang làm việc ở {{activeCompany}}",
-      "resigned": "Bạn đã nghỉ việc ở mọi công ty nên chỉ xem được Hồ sơ của tôi. Nếu bạn đã đi làm lại, hãy báo bộ phận Nhân sự"
+      "resigned": "Bạn đã nghỉ việc ở mọi pháp nhân nên chỉ xem được Hồ sơ của tôi. Nếu bạn đã đi làm lại, hãy báo bộ phận Nhân sự"
     },
     "changePassword": {
       "title": "Đổi mật khẩu",

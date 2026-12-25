@@ -4,7 +4,10 @@ import { Reflector } from '@nestjs/core';
 import { AppException } from '../exceptions/app.exception';
 import { TemporaryPasswordGuard } from './temporary-password.guard';
 
-const contextFor = (user?: { mustChangePassword: boolean }): ExecutionContext =>
+const contextFor = (user?: {
+  mustChangePassword: boolean;
+  hasResigned?: boolean;
+}): ExecutionContext =>
   ({
     getHandler: () => undefined,
     getClass: () => undefined,
@@ -37,6 +40,14 @@ describe('TemporaryPasswordGuard', () => {
 
     expect(refusal).toBeInstanceOf(AppException);
     expect(refusal).toMatchObject({ code: EApiErrorCode.PasswordChangeRequired });
+  });
+
+  it('leaves someone who resigned to the next guard, which decides alone (issue #110)', () => {
+    routeIsAllowed(undefined);
+
+    expect(guard.canActivate(contextFor({ mustChangePassword: true, hasResigned: true }))).toBe(
+      true,
+    );
   });
 
   it('lets such a user through on a route marked for it', () => {

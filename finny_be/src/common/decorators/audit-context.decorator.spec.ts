@@ -12,6 +12,7 @@ const user = {
   sessionId: 's-1',
   mustChangePassword: false,
   activeCompanyId: 'company-1',
+  hasResigned: false,
 };
 
 describe('composeAuditContext', () => {

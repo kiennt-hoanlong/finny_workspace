@@ -135,6 +135,7 @@ export const sessionUserSchema = userSchema.extend({
   mustChangePassword: z.boolean(),
   permissions: z.array(z.string()),
   isAdministrator: z.boolean(),
+  hasResigned: z.boolean(),
 }) satisfies z.ZodType<TSessionUser>;
 
 export const loginResultSchema = tokenPairSchema.extend({

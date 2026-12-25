@@ -17,6 +17,7 @@ const user = {
   sessionId: 'session-1',
   mustChangePassword: false,
   activeCompanyId: 'company-1',
+  hasResigned: false,
 };
 const audit = {
   source: EAuditSource.User,

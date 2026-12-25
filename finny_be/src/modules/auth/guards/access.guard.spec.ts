@@ -32,6 +32,7 @@ const user = {
   sessionId: 'session-1',
   mustChangePassword: false,
   activeCompanyId: COMPANY.id,
+  hasResigned: false,
 };
 const UPDATE_USERS = { module: EAuditModule.Fin01, action: EPermissionAction.Update };
 const VIEW_COMPANIES = { module: EAuditModule.Fin01, action: EPermissionAction.View };

@@ -26,7 +26,10 @@ import { AuditContext } from '../../common/decorators/audit-context.decorator';
 import { ConfirmPassword } from '../../common/decorators/confirm-password.decorator';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { RequestPath } from '../../common/decorators/request-path.decorator';
-import { RequirePermission } from '../../common/decorators/require-permission.decorator';
+import {
+  PermissionReadByService,
+  RequirePermission,
+} from '../../common/decorators/require-permission.decorator';
 import { PaginatedResult } from '../../common/dto/paginated-result';
 import { IAuditContext } from '../../common/interfaces/audit-context.interface';
 import { IAuthUser } from '../../common/interfaces/auth-user.interface';
@@ -62,7 +65,7 @@ const CONFIRM_HEADER = {
 
 /**
  * "Người dùng" (FIN-01 UC 4.4 and 4.5). There is no route that deletes a user (QT-09). Two routes
- * carry no cell of the matrix because an active director reaches them without one (QT-10a): the
+ * carry no cell that a guard checks because an active director reaches them without one (QT-10a): the
  * user page and the emergency lock; their service checks who may. Two routes ask for the caller's
  * password in their service, not through `@ConfirmPassword()`: an edit only needs it when it
  * changes the email of someone else, and the emergency lock first checks who is asking.
@@ -105,6 +108,7 @@ export class UsersController {
 
   @ApiEnvelope(UserDetailResponseDto)
   @ApiErrors(HttpStatus.NOT_FOUND)
+  @PermissionReadByService(Fin01, View)
   @Get(':id')
   findOne(
     @CurrentUser() user: IAuthUser,

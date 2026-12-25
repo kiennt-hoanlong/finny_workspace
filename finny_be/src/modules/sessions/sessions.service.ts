@@ -5,6 +5,7 @@ import { Prisma, SessionEndReason } from '@prisma/client';
 import { IAuthUser } from '../../common/interfaces/auth-user.interface';
 import { TEnv } from '../../config/env.schema';
 import { PrismaService } from '../../database/prisma.service';
+import { HAS_RESIGNED_SQL } from '../users/active-user';
 
 export interface INewSession {
   id: string;
@@ -45,7 +46,7 @@ export interface IReviewedSession extends IOpenSession {
 
 type TOwnerRow = Pick<
   IAuthUser,
-  'id' | 'email' | 'role' | 'mustChangePassword' | 'activeCompanyId'
+  'id' | 'email' | 'role' | 'mustChangePassword' | 'activeCompanyId' | 'hasResigned'
 >;
 
 /**
@@ -81,6 +82,9 @@ export class SessionsService {
    * on every authenticated request and counts as activity: one statement both checks the session
    * and moves its idle limit, so a request cannot slip in after the session expired. The columns
    * hold UTC without a zone, so the clock is read in UTC whatever the server's zone.
+   *
+   * It also says whether the user has resigned everywhere. Such a user works in no company (UC 4.1
+   * 5c), so none is answered; the row keeps the one chosen, for the day a record works again.
    */
   async findUser(id: string): Promise<IAuthUser | null> {
     const [owner] = await this.prisma.$queryRaw<TOwnerRow[]>`
@@ -91,12 +95,15 @@ export class SessionsService {
             timezone('UTC', now()) + make_interval(secs => ${this.idleSeconds})
           )
       FROM "users" AS u
+      CROSS JOIN LATERAL (${HAS_RESIGNED_SQL}) AS r("hasResigned")
       WHERE s."id" = ${id}
         AND u."id" = s."userId"
         AND s."endedAt" IS NULL
         AND s."expiresAt" > timezone('UTC', now())
       RETURNING u."id", u."email", u."role", u."mustChangePassword",
-                s."activeCompanyId" AS "activeCompanyId"`;
+                r."hasResigned",
+                CASE WHEN r."hasResigned" THEN NULL ELSE s."activeCompanyId" END
+                  AS "activeCompanyId"`;
     return owner ? { ...owner, sessionId: id } : null;
   }
 

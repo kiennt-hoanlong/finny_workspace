@@ -4,7 +4,13 @@ import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 
 import { formatVnDateTime, hasUnsavedChanges } from '@/lib';
-import { mindraFixture, myProfileFixture, renderWithProviders, server } from '@/test-utils';
+import {
+  mindraFixture,
+  myProfileFixture,
+  renderWithProviders,
+  server,
+  sessionUserFixture,
+} from '@/test-utils';
 
 import { MyProfile } from './my-profile';
 
@@ -185,6 +191,60 @@ describe('MyProfile', () => {
     );
     expect(screen.getByText('loading profile')).toBeInTheDocument();
     expect(await screen.findByText('profile failed')).toBeInTheDocument();
+  });
+
+  describe('for someone who resigned everywhere (H51)', () => {
+    beforeEach(() => {
+      server.use(
+        http.get('*/api/backend/auth/me', () =>
+          HttpResponse.json({ ...sessionUserFixture, activeCompany: null, hasResigned: true }),
+        ),
+      );
+    });
+
+    it('shows the phone and the default company to read only, with nothing to save', async () => {
+      await renderProfile();
+
+      const labels = [
+        'Email',
+        'Họ và tên',
+        'Số điện thoại',
+        'Pháp nhân mặc định',
+        'Lần đăng nhập gần nhất',
+      ];
+      labels.forEach((label) => {
+        expect(screen.getByLabelText(label)).toHaveAttribute('readonly');
+      });
+      expect(screen.getByLabelText('Số điện thoại')).toHaveValue('0912 000 111');
+      expect(screen.getByLabelText('Pháp nhân mặc định')).toHaveValue('MDR · Mindra');
+      expect(screen.queryByRole('combobox')).not.toBeInTheDocument();
+      expect(screen.queryByRole('button')).not.toBeInTheDocument();
+    });
+
+    it('shows an empty phone and no default company as empty', async () => {
+      await renderProfile({ ...myProfileFixture, phone: null, defaultCompanyId: null });
+
+      expect(screen.getByLabelText('Số điện thoại')).toHaveValue('');
+      expect(screen.getByLabelText('Pháp nhân mặc định')).toHaveValue('');
+    });
+
+    it('lists the open sessions and the one in use, without a way to end another', async () => {
+      await renderProfile();
+
+      const cells = getCellTexts('Các phiên đang mở của mình');
+      expect(cells).toHaveLength(3);
+      expect(cells[1]?.at(-1)).toBe('Phiên hiện tại');
+      expect(cells[2]?.at(-1)).toBe('');
+    });
+
+    it('shows the other blocks as to anyone', async () => {
+      await renderProfile();
+
+      const blocks = ['Hồ sơ nhân viên', 'Vai trò tại từng pháp nhân'];
+      blocks.forEach((name) => {
+        expect(screen.getByRole('region', { name })).toBeInTheDocument();
+      });
+    });
   });
 
   describe('saving', () => {

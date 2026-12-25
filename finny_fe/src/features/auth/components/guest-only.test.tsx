@@ -14,6 +14,7 @@ import type { IWorkingCompany } from '@finny/shared';
 const signInWith = (
   mustChangePassword: boolean,
   activeCompany: IWorkingCompany | null = hoanLongFixture,
+  hasResigned = false,
 ): void => {
   server.use(
     http.get('*/api/backend/auth/me', () =>
@@ -24,6 +25,7 @@ const signInWith = (
         role: EUserRole.User,
         activeCompany,
         mustChangePassword,
+        hasResigned,
         permissions: [],
       }),
     ),
@@ -57,6 +59,12 @@ describe('GuestOnly', () => {
 
   it('sends a user without a working company to "Hồ sơ của tôi" (UC 4.1, 5b)', async () => {
     signInWith(false, null);
+    renderLogin();
+    expect(await screen.findByText('profile page')).toBeInTheDocument();
+  });
+
+  it('sends someone who resigned to the profile, whatever ?next says (E74)', async () => {
+    signInWith(true, null, true);
     renderLogin();
     expect(await screen.findByText('profile page')).toBeInTheDocument();
   });

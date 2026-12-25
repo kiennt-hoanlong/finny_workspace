@@ -4,6 +4,7 @@ import {
   EAuditAction,
   EAuditObjectType,
   ELoginMethod,
+  ELoginNotice,
   ILoginNotice,
   ISessionState,
   ITokenPair,
@@ -272,7 +273,13 @@ export class AuthService {
       this.workingCompany.findById(user.activeCompanyId),
       this.sessionAccess(user.id, user.activeCompanyId),
     ]);
-    return { ...view, activeCompany, ...access, mustChangePassword: user.mustChangePassword };
+    return {
+      ...view,
+      activeCompany,
+      ...access,
+      mustChangePassword: user.mustChangePassword,
+      hasResigned: user.hasResigned,
+    };
   }
 
   /**
@@ -414,6 +421,7 @@ export class AuthService {
         activeCompany: choice.activeCompany,
         ...access,
         mustChangePassword: found.mustChangePassword,
+        hasResigned: choice.notice?.code === ELoginNotice.Resigned,
       },
       notice: choice.notice,
       ...tokens,

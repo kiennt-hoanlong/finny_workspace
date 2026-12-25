@@ -77,6 +77,7 @@ type TSessionListener = () => void;
 
 const sessionEndListeners = new Set<TSessionListener>();
 const passwordChangeListeners = new Set<TSessionListener>();
+const resignedListeners = new Set<TSessionListener>();
 
 const listenWith =
   (listeners: Set<TSessionListener>) =>
@@ -100,6 +101,13 @@ export const onSessionEnd = listenWith(sessionEndListeners);
 export const onPasswordChangeRequired = listenWith(passwordChangeListeners);
 
 /**
+ * Calls `listener` whenever the backend refuses a request because the user has resigned at every
+ * company (FIN-01 QT-43.4 e): only their own profile is left to them. Returns the function that
+ * stops listening.
+ */
+export const onResignedProfileOnly = listenWith(resignedListeners);
+
+/**
  * Browser → this app's own server (login, logout). No refresh-and-retry.
  * The response is checked against `schema`, like every response: it is external data.
  */
@@ -120,12 +128,26 @@ const sendToBackend = async (path: string, init?: IApiRequestInit): Promise<Resp
   return response;
 };
 
+const LISTENERS_BY_CODE = [
+  [EApiErrorCode.PasswordChangeRequired, passwordChangeListeners],
+  [EApiErrorCode.ResignedProfileOnly, resignedListeners],
+] as const;
+
+/** Tells whoever listens for the reason of a refusal, then lets the caller have it. */
+const announceRefusal = (error: unknown): never => {
+  LISTENERS_BY_CODE.forEach(([code, listeners]) => {
+    if (hasErrorCode(error, code)) listeners.forEach((listener) => listener());
+  });
+  throw error;
+};
+
 /**
  * Browser → backend, through the same-origin pass-through (`/api/backend/*`), which adds the
  * `Authorization: Bearer` header from the httpOnly cookie. On 401 it refreshes the session
  * once and retries, so an expired access token is invisible to callers. A 401 that remains is
- * also announced to the `onSessionEnd` listeners, and a refusal for a temporary password to the
- * `onPasswordChangeRequired` ones. A write carries the working company of this
+ * also announced to the `onSessionEnd` listeners, a refusal for a temporary password to the
+ * `onPasswordChangeRequired` ones and one for having resigned to the `onResignedProfileOnly` ones,
+ * here and in the two file clients below. A write carries the working company of this
  * tab (`setWorkingCompanyReader`).
  */
 export const apiClient = async <TSchema extends z.ZodType>(
@@ -133,12 +155,7 @@ export const apiClient = async <TSchema extends z.ZodType>(
   schema: TSchema,
   init?: IApiRequestInit,
 ): Promise<z.output<TSchema>> =>
-  readResponseAs(await sendToBackend(path, init), schema).catch((error: unknown) => {
-    if (hasErrorCode(error, EApiErrorCode.PasswordChangeRequired)) {
-      passwordChangeListeners.forEach((listener) => listener());
-    }
-    throw error;
-  });
+  readResponseAs(await sendToBackend(path, init), schema).catch(announceRefusal);
 
 /**
  * A file the backend serves (`GET`), such as an evidence file: its bytes as a Blob, with the
@@ -146,7 +163,7 @@ export const apiClient = async <TSchema extends z.ZodType>(
  */
 export const apiFileClient = async (path: string): Promise<Blob> => {
   const response = await sendToBackend(path);
-  if (!response.ok) await readResponse(response);
+  if (!response.ok) await readResponse(response).catch(announceRefusal);
   return readBlob(response);
 };
 
@@ -163,7 +180,7 @@ export interface INamedFile {
  */
 export const apiNamedFileClient = async (path: string, init?: RequestInit): Promise<INamedFile> => {
   const response = await sendToBackend(path, init);
-  if (!response.ok) await readResponse(response);
+  if (!response.ok) await readResponse(response).catch(announceRefusal);
   const fileName = readFileName(response);
   if (!fileName) throw new ApiContractError(new Error('The file has no name'));
   return { blob: await readBlob(response), fileName };

@@ -10,6 +10,7 @@ import {
   apiNamedFileClient,
   bffClient,
   onPasswordChangeRequired,
+  onResignedProfileOnly,
   onSessionEnd,
   REQUEST_TIMEOUT_MS,
 } from './api-client';
@@ -235,6 +236,29 @@ describe('apiClient', () => {
     ).rejects.toMatchObject({ status: 401 });
     stopListening();
     expect(listener).not.toHaveBeenCalled();
+  });
+
+  it('announces that the user has resigned, whichever way the refused request was sent (E73)', async () => {
+    const listener = vi.fn();
+    const stopListening = onResignedProfileOnly(listener);
+    const refuse = (path: string, code: EApiErrorCode): void =>
+      server.use(http.get(path, () => HttpResponse.json({ code }, { status: 403 })));
+    refuse('*/me-data', EApiErrorCode.ResignedProfileOnly);
+    refuse('*/other-data', EApiErrorCode.PermissionDenied);
+
+    await expect(apiClient('/other-data', okSchema)).rejects.toMatchObject({ status: 403 });
+    await expect(apiFileClient('/other-data')).rejects.toMatchObject({ status: 403 });
+    expect(listener).not.toHaveBeenCalled();
+
+    const refusal = { code: EApiErrorCode.ResignedProfileOnly };
+    await expect(apiClient('/me-data', okSchema)).rejects.toMatchObject(refusal);
+    await expect(apiFileClient('/me-data')).rejects.toMatchObject(refusal);
+    await expect(apiNamedFileClient('/me-data')).rejects.toMatchObject(refusal);
+    expect(listener).toHaveBeenCalledTimes(3);
+
+    stopListening();
+    await expect(apiClient('/me-data', okSchema)).rejects.toMatchObject(refusal);
+    expect(listener).toHaveBeenCalledTimes(3);
   });
 
   it('announces that the password must be changed, and only for that refusal', async () => {

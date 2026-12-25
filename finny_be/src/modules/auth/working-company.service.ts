@@ -72,6 +72,11 @@ export class WorkingCompanyService {
     return roles.map((role) => role.companyId);
   }
 
+  /** The same outside a transaction, for a refusal: it changes nothing. */
+  findCurrentRoleCompanyIds(userId: string): Promise<string[]> {
+    return this.findRoleCompanyIds(this.prisma, userId);
+  }
+
   async isAdministrator(userId: string): Promise<boolean> {
     const held = await this.prisma.userCompanyRole.count({
       where: { userId, role: CompanyRole.COMPANY_ADMIN },

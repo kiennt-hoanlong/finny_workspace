@@ -11,7 +11,6 @@ import {
   Field,
   FieldError,
   FieldLabel,
-  Input,
   LimitedInput,
   Select,
   SelectOption,
@@ -26,6 +25,7 @@ import {
 import { useUpdateMyProfileMutation } from '../hooks';
 import { profileFormSchema } from '../schemas';
 import { ProfileCard } from './profile-card';
+import { ProfileReadOnlyField } from './profile-read-only-field';
 import styles from './profile.module.css';
 
 import type { IMyProfile } from '@finny/shared';
@@ -77,14 +77,12 @@ export const ProfileAccountForm = ({ profile }: { profile: IMyProfile }) => {
           <Callout title={t(getProfileErrorTextKey(error), phoneLimit)} tone="destructive" />
         ) : null}
         <div className={styles.fields}>
-          <Field>
-            <FieldLabel htmlFor="profile-email">{t('account.email')}</FieldLabel>
-            <Input readOnly className={styles.readOnly} id="profile-email" value={profile.email} />
-          </Field>
-          <Field>
-            <FieldLabel htmlFor="profile-name">{t('account.name')}</FieldLabel>
-            <Input readOnly className={styles.readOnly} id="profile-name" value={profile.name} />
-          </Field>
+          <ProfileReadOnlyField
+            id="profile-email"
+            label={t('account.email')}
+            value={profile.email}
+          />
+          <ProfileReadOnlyField id="profile-name" label={t('account.name')} value={profile.name} />
           <Field data-invalid={Boolean(errors.phone)}>
             <FieldLabel htmlFor="profile-phone">{t('account.phone')}</FieldLabel>
             <LimitedInput
@@ -115,15 +113,11 @@ export const ProfileAccountForm = ({ profile }: { profile: IMyProfile }) => {
               ))}
             </Select>
           </Field>
-          <Field>
-            <FieldLabel htmlFor="profile-previous-login">{t('account.previousLogin')}</FieldLabel>
-            <Input
-              readOnly
-              className={styles.readOnly}
-              id="profile-previous-login"
-              value={previousLogin}
-            />
-          </Field>
+          <ProfileReadOnlyField
+            id="profile-previous-login"
+            label={t('account.previousLogin')}
+            value={previousLogin}
+          />
         </div>
         <div className={styles.actions}>
           <Button disabled={isPending} type="submit">

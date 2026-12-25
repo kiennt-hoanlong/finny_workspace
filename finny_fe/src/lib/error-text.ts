@@ -23,6 +23,9 @@ const TEXT_BY_CODE: Partial<Record<EApiErrorCode, TErrorTextKey>> = {
   [EApiErrorCode.RateLimited]: 'error.rateLimited',
   [EApiErrorCode.Forbidden]: 'error.forbidden',
   [EApiErrorCode.PermissionDenied]: 'error.forbidden',
+  // For a page to say until it is taken down for the profile (`RequireAuth`), whose own sentence is
+  // then the only one left: nothing of the frame repeats this.
+  [EApiErrorCode.ResignedProfileOnly]: 'error.forbidden',
   [EApiErrorCode.CompanyInactive]: 'error.companyInactive',
   [EApiErrorCode.WorkingCompanyChanged]: 'error.workingCompanyChanged',
   // The record was saved by someone else since the page read it: trying again cannot help.

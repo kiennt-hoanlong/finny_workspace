@@ -17,3 +17,16 @@ export const RequirePermission = (
   action: EPermissionAction,
 ): MethodDecorator & ClassDecorator =>
   SetMetadata<string, IRequiredPermission>(PERMISSION_KEY, { module, action });
+
+export const SERVICE_PERMISSION_KEY = 'permissionReadByService';
+
+/**
+ * Names the cell of a route whose service reads it itself, because something else may let the
+ * caller in as well. It lets nobody in and keeps nobody out: it only tells a guard that refuses
+ * before the service what to log (QT-34 h).
+ */
+export const PermissionReadByService = (
+  module: EAuditModule,
+  action: EPermissionAction,
+): MethodDecorator =>
+  SetMetadata<string, IRequiredPermission>(SERVICE_PERMISSION_KEY, { module, action });

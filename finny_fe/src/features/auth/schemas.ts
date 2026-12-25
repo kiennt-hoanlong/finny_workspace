@@ -104,6 +104,8 @@ export const authUserSchema = z.object({
   permissions: z.array(z.string()),
   // A backend from before the field sends none: the pages then give the common refusal.
   isAdministrator: z.boolean().default(false),
+  // Likewise: without it the session runs as it did before the field.
+  hasResigned: z.boolean().default(false),
 }) satisfies z.ZodType<TAuthUser>;
 
 export const loginNoticeSchema = z.object({

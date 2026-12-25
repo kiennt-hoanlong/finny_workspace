@@ -16,6 +16,7 @@ const caller: IAuthUser = {
   sessionId: SESSION_ID,
   mustChangePassword: false,
   activeCompanyId: null,
+  hasResigned: false,
 };
 const claims: IJwtPayload = { sub: caller.id, sid: SESSION_ID };
 

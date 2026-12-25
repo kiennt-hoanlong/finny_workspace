@@ -3,7 +3,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useLocation } from 'react-router';
 
 import { ADMIN_TABS, CATALOG_GROUPS, SIDEBAR_MODULES, SYSTEM_SECTIONS } from '@/constants';
-import { useSessionQuery } from '@/features/auth';
+import { useFrameDataEnabled, useSessionQuery } from '@/features/auth';
 
 import {
   getVisibleAdminTabs,
@@ -50,11 +50,12 @@ export const useScreenPermission = (
 
 /**
  * Whether the user takes part in a request to the CEO (FIN-21 UC 4.9 bước 4); `false` until the
- * session and the answer are read.
+ * session and the answer are read, and for someone who resigned everywhere.
  */
 export const useIsApprovalParticipant = (): boolean => {
-  const isSignedIn = useSessionQuery().data !== undefined;
-  return useQuery({ ...approvalAccessOptions(), enabled: isSignedIn }).data?.isVisible === true;
+  const isEnabled = useFrameDataEnabled();
+  const { data } = useQuery({ ...approvalAccessOptions(), enabled: isEnabled });
+  return isEnabled && data?.isVisible === true;
 };
 
 /** Reads again whether the user takes part in a request, once they sent one. */
@@ -63,13 +64,16 @@ export const useRefreshApprovalAccess = (): (() => Promise<void>) => {
   return async () => queryClient.invalidateQueries({ queryKey: accessKeys.approvals() });
 };
 
-/** The entries of the side menu for the user at the working company; it follows a switch. */
-export const useSidebarModules = (): ISidebarModule[] =>
-  getVisibleModules(
-    SIDEBAR_MODULES,
-    useSessionQuery().data?.permissions ?? [],
-    useIsApprovalParticipant(),
-  );
+/**
+ * The entries of the side menu for the user at the working company; it follows a switch. None for
+ * someone who resigned everywhere, not even those open to everyone (FIN-01 UC 4.1, 5c).
+ */
+export const useSidebarModules = (): ISidebarModule[] => {
+  const { data: user } = useSessionQuery();
+  const isApprovalParticipant = useIsApprovalParticipant();
+  if (user?.hasResigned) return [];
+  return getVisibleModules(SIDEBAR_MODULES, user?.permissions ?? [], isApprovalParticipant);
+};
 
 /** The tiles of the "Hệ thống" overview for the user at the working company. */
 export const useSystemSections = (): ISystemSection[] =>

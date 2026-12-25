@@ -4,6 +4,7 @@ import { http, HttpResponse } from 'msw';
 
 import { useUnsavedChanges } from '@/lib';
 import { renderWithProviders, server, sessionUserFixture } from '@/test-utils';
+import { MenuItem } from '@mindra-ui';
 
 import { UserMenu } from './user-menu';
 
@@ -115,6 +116,31 @@ describe('UserMenu', () => {
 
     await waitFor(() => expect(router.state.location.pathname).toBe('/profile'));
     expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+  });
+
+  it('leaves out what other features add for someone who resigned (H49)', async () => {
+    const added = vi.fn();
+    const AddedItem = () => {
+      added();
+      return <MenuItem>Added</MenuItem>;
+    };
+    server.use(
+      http.get('*/api/backend/auth/me', () =>
+        HttpResponse.json({ ...sessionUserFixture, name: 'Trần An', hasResigned: true }),
+      ),
+    );
+    renderWithProviders(
+      <UserMenu>
+        <AddedItem />
+      </UserMenu>,
+      { locale: 'vi', route: '/profile' },
+    );
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Tài khoản Trần An' }));
+    const items = within(screen.getByRole('menu')).getAllByRole('menuitem');
+    expect(items.map((item) => item.textContent)).toEqual(['Hồ sơ của tôi', 'Đăng xuất']);
+    // Not even mounted: such an item reads its own data.
+    expect(added).not.toHaveBeenCalled();
   });
 
   it('renders nothing for a guest', async () => {

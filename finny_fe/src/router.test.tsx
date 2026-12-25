@@ -1,3 +1,5 @@
+import { StrictMode } from 'react';
+
 import {
   composePermissionCode,
   EApiErrorCode,
@@ -6,25 +8,34 @@ import {
   EPermissionAction,
   WORKING_COMPANY_HEADER,
 } from '@finny/shared';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { focusManager, QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { createMemoryRouter } from 'react-router';
 import { RouterProvider } from 'react-router/dom';
 
+import { APP_PATHS } from '@/constants';
+import { findScreenModule } from '@/features/access';
 import { I18nProvider } from '@/i18n';
 import {
   hoanLongFixture,
   mindraFixture,
+  pendingApprovalFixture,
+  roleMatrixPageFixture,
   server,
   sessionUserFixture,
   stubViewportWidth,
+  userListItemFixture,
 } from '@/test-utils';
+import { ToastProvider } from '@mindra-ui';
 
 import { routes } from './router';
 
-import type { ILoginNotice } from '@finny/shared';
+import type { ILoginNotice, IScreenCheckInput } from '@finny/shared';
+import type { RouteObject } from 'react-router';
+
+import type { TLocale } from '@/i18n';
 
 const SESSION_ENDED = 'Phiên đăng nhập đã kết thúc. Hãy đăng nhập lại';
 const ACCOUNT = `Tài khoản ${sessionUserFixture.name}`;
@@ -33,19 +44,24 @@ const VIEW_LEDGER = composePermissionCode(EAuditModule.Fin13, EPermissionAction.
 const CREATE_PARTNERS = composePermissionCode(EAuditModule.Fin03, EPermissionAction.Create);
 const unauthenticated = () => HttpResponse.json({}, { status: 401 });
 
-const renderApp = (route: string) => {
+const renderApp = (route: string, locale: TLocale = 'vi') => {
   // Desktop: the side menu is on the page, not in the drawer.
   stubViewportWidth(1440);
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
   });
   const router = createMemoryRouter(routes, { initialEntries: [route] });
+  // Strict, as `main.tsx` renders it: an effect that must run once runs twice here if it can.
   render(
-    <QueryClientProvider client={queryClient}>
-      <I18nProvider locale="vi">
-        <RouterProvider router={router} />
-      </I18nProvider>
-    </QueryClientProvider>,
+    <StrictMode>
+      <QueryClientProvider client={queryClient}>
+        <I18nProvider locale={locale}>
+          <ToastProvider>
+            <RouterProvider router={router} />
+          </ToastProvider>
+        </I18nProvider>
+      </QueryClientProvider>
+    </StrictMode>,
   );
   return { router, queryClient };
 };
@@ -571,5 +587,404 @@ describe('the working company in the app frame', () => {
     } finally {
       server.events.removeListener('request:start', recordRead);
     }
+  });
+});
+
+describe('someone who resigned everywhere (FIN-01 QT-43.4 e, UC 4.1 5c)', () => {
+  const RESIGNED =
+    'Bạn đã nghỉ việc ở mọi pháp nhân nên chỉ xem được Hồ sơ của tôi. Nếu bạn đã đi làm lại, hãy báo bộ phận Nhân sự';
+  const NOTICE: ILoginNotice = { code: ELoginNotice.Resigned, defaultCompanyName: null };
+  const VIEW_USERS = composePermissionCode(EAuditModule.Fin01, EPermissionAction.View);
+  const workingUser = { ...sessionUserFixture, permissions: [VIEW_USERS] };
+  const resignedUser = { ...sessionUserFixture, activeCompany: null, hasResigned: true };
+  const PENDING = [pendingApprovalFixture, { ...pendingApprovalFixture, id: 'par-2' }];
+  /** What the frame reads for whoever works; nothing of it may be asked for this person. */
+  const FRAME_READS = [
+    '/approvals/access',
+    '/payroll-requests/pending-for-me',
+    '/partner-code-changes/waiting-for-me',
+    '/auth/companies',
+  ];
+
+  /** Every call to the backend from here on, as "GET /auth/me". */
+  let calls: string[];
+  let checks: IScreenCheckInput[];
+  const recordCall = ({ request }: { request: Request }): void => {
+    const [, path] = new URL(request.url).pathname.split('/api/backend');
+    if (path) calls.push(`${request.method} ${path}`);
+  };
+  const callsTo = (paths: string[]): string[] =>
+    calls.filter((call) => paths.includes(call.split(' ')[1] ?? ''));
+
+  const refuse = () =>
+    HttpResponse.json({ code: EApiErrorCode.ResignedProfileOnly }, { status: 403 });
+  /** From now on the backend answers as after the resignation: all but the profile is refused. */
+  const resign = (): void => {
+    server.use(
+      http.get('*/api/backend/auth/me', () => HttpResponse.json(resignedUser)),
+      ...FRAME_READS.map((path) => http.get(`*/api/backend${path}`, refuse)),
+      http.get('*/api/backend/users', refuse),
+      http.get('*/api/backend/users/:id', refuse),
+      http.post('*/api/backend/auth/active-company', refuse),
+    );
+  };
+
+  const expectOnlyProfile = async (router: ReturnType<typeof renderApp>['router']) => {
+    expect(await screen.findByRole('heading', { name: 'Hồ sơ của tôi' })).toBeInTheDocument();
+    expect(await screen.findAllByText(RESIGNED)).toHaveLength(1);
+    expect(router.state.location.pathname).toBe('/profile');
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(
+      within(screen.getByRole('navigation', { name: 'Menu chính' })).queryAllByRole('link'),
+    ).toEqual([]);
+  };
+
+  beforeEach(() => {
+    calls = [];
+    checks = [];
+    server.use(
+      http.post('*/api/backend/access/screen-checks', async ({ request }) => {
+        checks.push((await request.json()) as IScreenCheckInput);
+        return HttpResponse.json({ code: EApiErrorCode.PermissionDenied }, { status: 403 });
+      }),
+    );
+    server.events.on('request:start', recordCall);
+  });
+
+  afterEach(() => {
+    server.events.removeListener('request:start', recordCall);
+    focusManager.setFocused(undefined);
+  });
+
+  it('opens the profile after a login, with nothing else in the frame, and reads nothing else (H49, E71)', async () => {
+    beGuest();
+    acceptLoginOf(resignedUser, NOTICE);
+    // Asked for on the way to the login page, and not opened (E74).
+    const { router, queryClient } = renderApp('/login?next=%2Fsystem%2Fusers');
+    await logIn();
+
+    await expectOnlyProfile(router);
+    expect(screen.queryByText('HL · Hoàn Long')).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Đổi mật khẩu' })).not.toBeInTheDocument();
+    const menu = await openAccountMenu();
+    const items = within(menu).getAllByRole('menuitem');
+    expect(items.map((item) => item.textContent)).toEqual(['Hồ sơ của tôi', 'Đăng xuất']);
+
+    await waitFor(() => expect(queryClient.isFetching()).toBe(0));
+    expect(new Set(calls)).toEqual(new Set(['GET /auth/me', 'GET /me/profile']));
+  });
+
+  it('says so in English as well (H54)', async () => {
+    beSignedIn(resignedUser);
+    renderApp('/profile', 'en');
+
+    expect(
+      await screen.findByText(
+        'You have left every company, so you can only view My profile. If you have returned to work, please tell the HR department',
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it('keeps to the profile after a reload (H50)', async () => {
+    beSignedIn(resignedUser);
+    const { router } = renderApp('/profile');
+
+    await expectOnlyProfile(router);
+    expect(checks).toEqual([]);
+  });
+
+  it.each(['/', '/change-password', '/catalogs/no-such-page', '/system/payroll-approvals'])(
+    'leads from %s to the profile, telling the server nothing: no cell is asked for there (H52)',
+    async (route) => {
+      beSignedIn(resignedUser);
+      const { router, queryClient } = renderApp(route);
+
+      await expectOnlyProfile(router);
+      await waitFor(() => expect(queryClient.isFetching()).toBe(0));
+      expect(new Set(calls)).toEqual(new Set(['GET /auth/me', 'GET /me/profile']));
+    },
+  );
+
+  it.each([
+    ['/system/users', EAuditModule.Fin01],
+    ['/catalogs/partners/pt-1/edit', EAuditModule.Fin03],
+    ['/ledger/journal?from=2026-12-01', EAuditModule.Fin13],
+    // The router opens a page whatever the case of its address.
+    ['/System/Users', EAuditModule.Fin01],
+  ])(
+    'leads from %s to the profile, telling the server once of the page opened (E78, E82)',
+    async (route, module) => {
+      beSignedIn(resignedUser);
+      const { router, queryClient } = renderApp(route);
+
+      await expectOnlyProfile(router);
+      await waitFor(() => expect(queryClient.isFetching()).toBe(0));
+      await act(async () => {
+        focusManager.setFocused(false);
+        focusManager.setFocused(true);
+        await queryClient.invalidateQueries();
+      });
+
+      const [path] = route.split('?');
+      expect(checks).toEqual([{ module, action: EPermissionAction.View, path }]);
+      // The page itself never showed, so it read nothing.
+      expect(new Set(calls)).toEqual(
+        new Set(['GET /auth/me', 'GET /me/profile', 'POST /access/screen-checks']),
+      );
+    },
+  );
+
+  it('shows nothing when that report is over the limit, and does not send it again (E79)', async () => {
+    beSignedIn(resignedUser);
+    let reports = 0;
+    server.use(
+      http.post('*/api/backend/access/screen-checks', () => {
+        reports += 1;
+        return HttpResponse.json({ code: EApiErrorCode.RateLimited }, { status: 429 });
+      }),
+    );
+    const { router, queryClient } = renderApp('/system/users');
+
+    await expectOnlyProfile(router);
+    await waitFor(() => expect(reports).toBe(1));
+    await waitFor(() => expect(queryClient.isFetching()).toBe(0));
+    await expectOnlyProfile(router);
+    expect(reports).toBe(1);
+  });
+
+  it('stays on the profile on Back: the page refused left no entry (E75)', async () => {
+    beSignedIn(resignedUser);
+    const { router } = renderApp('/profile');
+    await expectOnlyProfile(router);
+    await act(async () => router.navigate('/system/users'));
+    await expectOnlyProfile(router);
+
+    await act(async () => router.navigate(-1));
+
+    await expectOnlyProfile(router);
+  });
+
+  it('is not sent to change a temporary password (E67)', async () => {
+    beGuest();
+    acceptLoginOf({ ...resignedUser, mustChangePassword: true }, NOTICE);
+    const { router } = renderApp('/login');
+    await logIn();
+    await expectOnlyProfile(router);
+
+    await act(async () => router.navigate('/change-password'));
+
+    await expectOnlyProfile(router);
+    expect(screen.queryByText(/mật khẩu tạm/)).not.toBeInTheDocument();
+  });
+
+  it('logs out to the login page, with no question and no session message (H53)', async () => {
+    beSignedIn(resignedUser);
+    server.use(
+      http.post('*/api/auth/logout', () => {
+        beGuest();
+        return new HttpResponse(null, { status: 204 });
+      }),
+    );
+    const { router } = renderApp('/profile');
+    const menu = await openAccountMenu();
+    await userEvent.click(within(menu).getByRole('menuitem', { name: 'Đăng xuất' }));
+
+    expect(await screen.findByLabelText('Mật khẩu')).toBeInTheDocument();
+    expect(router.state.location).toMatchObject({ pathname: '/login', search: '' });
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(screen.queryByText(SESSION_ENDED)).not.toBeInTheDocument();
+  });
+
+  it('leaves the page in use at the next refusal, and comes back after returning to work (H55, H56)', async () => {
+    beSignedIn(workingUser);
+    const { router } = renderApp('/system/users');
+    expect(await screen.findByRole('heading', { name: 'Người dùng' })).toBeInTheDocument();
+    const [person] = await screen.findAllByRole('link', {
+      name: userListItemFixture.name,
+    });
+    if (!person) throw new Error('The list shows no user to open');
+
+    resign();
+    await userEvent.click(person);
+
+    await expectOnlyProfile(router);
+    expect(screen.queryByText(SESSION_ENDED)).not.toBeInTheDocument();
+    expect(screen.queryByText('HL · Hoàn Long')).not.toBeInTheDocument();
+    // The refused read was logged by the server: a report would count the same page twice.
+    expect(checks).toEqual([]);
+
+    // A record works again, and the page is loaded again.
+    cleanup();
+    server.resetHandlers();
+    beSignedIn(workingUser);
+    renderApp('/system/users');
+    expect(await screen.findAllByRole('link', { name: userListItemFixture.name })).not.toEqual([]);
+    expect(screen.getByText('HL · Hoàn Long')).toBeInTheDocument();
+    expect(screen.queryByText(RESIGNED)).not.toBeInTheDocument();
+  });
+
+  it('does not report a page behind a permission gate that was open when the refusal came (E78)', async () => {
+    beSignedIn({ ...sessionUserFixture, permissions: [VIEW_PARTNERS] });
+    const { router, queryClient } = renderApp('/catalogs/partners');
+    const search = await screen.findByRole('searchbox');
+
+    resign();
+    server.use(
+      http.get('*/api/backend/partners', () =>
+        HttpResponse.json({ code: EApiErrorCode.ResignedProfileOnly }, { status: 403 }),
+      ),
+    );
+    await userEvent.type(search, 'x');
+
+    await expectOnlyProfile(router);
+    await waitFor(() => expect(queryClient.isFetching()).toBe(0));
+    expect(checks).toEqual([]);
+  });
+
+  it('drops the refusal of a change of company along with the page (E80)', async () => {
+    beSignedIn(workingUser);
+    server.use(
+      http.get('*/api/backend/auth/companies', () =>
+        HttpResponse.json([hoanLongFixture, mindraFixture]),
+      ),
+    );
+    const { router, queryClient } = renderApp('/system/users');
+    await userEvent.click(await screen.findByRole('button', { name: /HL · Hoàn Long/ }));
+
+    resign();
+    await userEvent.click(screen.getByRole('menuitemradio', { name: /MDR · Mindra/ }));
+
+    await expectOnlyProfile(router);
+    await waitFor(() => {
+      expect(queryClient.isMutating()).toBe(0);
+      expect(queryClient.isFetching()).toBe(0);
+    });
+    await expectOnlyProfile(router);
+    // The sentence of this page alone (issue #121): it is a status, as any other notice would be.
+    expect(within(screen.getByRole('main')).getAllByRole('status')).toHaveLength(1);
+    expect(checks).toEqual([]);
+  });
+
+  it.each([
+    ['the save itself is refused', 'save'],
+    ['a read of the frame is refused while the question of 5a is open', 'question'],
+  ])(
+    'leaves cells not saved for the profile, asking and reporting nothing, when %s (E81)',
+    async (_what, way) => {
+      beSignedIn(workingUser);
+      server.use(
+        http.get('*/api/backend/roles', () => HttpResponse.json(roleMatrixPageFixture)),
+        http.post('*/api/backend/roles/:role/matrix/preview', refuse),
+      );
+      const { router, queryClient } = renderApp('/system/roles');
+      const [box] = await screen.findAllByRole('checkbox', { checked: false });
+      if (!box) throw new Error('The matrix has no cell to switch on');
+      await userEvent.click(box);
+      expect(screen.getByText(/ô chưa lưu/)).toBeInTheDocument();
+
+      resign();
+      if (way === 'save') {
+        await userEvent.click(screen.getByRole('button', { name: 'Lưu' }));
+      } else {
+        await act(async () => router.navigate('/system/users'));
+        expect(screen.getByRole('dialog')).toBeInTheDocument();
+        await act(async () => queryClient.invalidateQueries({ queryKey: ['access'] }));
+      }
+
+      await expectOnlyProfile(router);
+      await waitFor(() => expect(queryClient.isFetching()).toBe(0));
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+      expect(checks).toEqual([]);
+      // Nothing holds the way any more: a later address is one opened, and reported.
+      await act(async () => router.navigate('/system/roles'));
+      await expectOnlyProfile(router);
+      await waitFor(() => expect(checks).toHaveLength(1));
+    },
+  );
+
+  it('stops the data of the frame once it is refused, whoever asked first (E72, E73)', async () => {
+    beSignedIn(workingUser);
+    server.use(
+      http.get('*/api/backend/approvals/access', () => HttpResponse.json({ isVisible: true })),
+      http.get('*/api/backend/payroll-requests/pending-for-me', () => HttpResponse.json(PENDING)),
+    );
+    const { router, queryClient } = renderApp('/');
+    const menu = await openAccountMenu();
+    expect(
+      await within(menu).findByRole('menuitem', { name: 'Đề nghị chờ tôi duyệt (2)' }),
+    ).toBeInTheDocument();
+    const visited: string[] = [];
+    router.subscribe(({ location }) => visited.push(location.pathname));
+    const regainFocus = async (): Promise<void> => {
+      await act(async () => {
+        focusManager.setFocused(false);
+        focusManager.setFocused(true);
+        await Promise.resolve();
+      });
+      await waitFor(() => expect(queryClient.isFetching()).toBe(0));
+    };
+
+    resign();
+    calls = [];
+    await regainFocus();
+
+    await expectOnlyProfile(router);
+    // Each read that was on its way is refused once, and none is asked again.
+    const refused = callsTo(FRAME_READS);
+    expect(refused.length).toBeGreaterThan(0);
+    expect(new Set(refused).size).toBe(refused.length);
+    expect(new Set(visited)).toEqual(new Set(['/profile']));
+    expect(screen.queryByText(/Đề nghị chờ tôi duyệt/)).not.toBeInTheDocument();
+
+    calls = [];
+    await regainFocus();
+    await regainFocus();
+    await regainFocus();
+    expect(callsTo(FRAME_READS)).toEqual([]);
+    expect(checks).toEqual([]);
+  });
+
+  it('runs as before with a backend that does not send the field (E70)', async () => {
+    beGuest();
+    const { hasResigned: _hasResigned, ...sent } = resignedUser;
+    server.use(
+      http.post('*/api/auth/login', () => {
+        server.use(http.get('*/api/backend/auth/me', () => HttpResponse.json(sent)));
+        return HttpResponse.json({ user: sent, notice: NOTICE });
+      }),
+    );
+    const { router } = renderApp('/login');
+    await logIn();
+
+    expect(await screen.findByText(RESIGNED)).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe('/profile');
+    await act(async () => router.navigate('/'));
+    await waitFor(() => expect(screen.queryByText(RESIGNED)).not.toBeInTheDocument());
+    expect(router.state.location.pathname).toBe('/');
+  });
+
+  /** The addresses of the pages in the frame, parameters as declared. */
+  const listPaths = (entries: RouteObject[], parent = ''): string[] =>
+    entries.flatMap(({ path = '', index, element, children }) => {
+      const own = path.startsWith('/') ? path : `${parent}/${path}`.replace(/\/$/, '');
+      if (children) return listPaths(children, path ? own : parent);
+      return element === undefined ? [] : [index ? parent || '/' : own];
+    });
+
+  it('knows the module of every page, or that it needs no cell', () => {
+    const withoutModule = listPaths(routes).filter((path) => findScreenModule(path) === null);
+
+    expect(withoutModule.sort()).toEqual(
+      [
+        '/',
+        '/*',
+        '/login',
+        '/profile',
+        '/change-password',
+        '/catalogs/partners/code-changes/:changeId',
+        APP_PATHS.payrollApprovals,
+        APP_PATHS.ceoApprovals,
+      ].sort(),
+    );
   });
 });

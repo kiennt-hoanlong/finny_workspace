@@ -7,7 +7,8 @@ import { IAuthUser } from '../interfaces/auth-user.interface';
 
 /**
  * Someone signed in with a temporary password has to change it before anything else opens
- * (FIN-01 QT-04 c). Runs after the JWT guard; a public route has no user and passes.
+ * (FIN-01 QT-04 c). Runs after the JWT guard; a public route has no user and passes. Someone who
+ * resigned everywhere is not asked to: `ResignedGuard`, further on, decides alone for them.
  */
 @Injectable()
 export class TemporaryPasswordGuard implements CanActivate {
@@ -15,7 +16,7 @@ export class TemporaryPasswordGuard implements CanActivate {
 
   canActivate(context: ExecutionContext): boolean {
     const { user } = context.switchToHttp().getRequest<{ user?: IAuthUser }>();
-    if (!user?.mustChangePassword) {
+    if (!user?.mustChangePassword || user.hasResigned) {
       return true;
     }
     const isAllowed = this.reflector.getAllAndOverride<boolean | undefined>(

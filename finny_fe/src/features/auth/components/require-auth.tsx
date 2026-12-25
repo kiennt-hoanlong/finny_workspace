@@ -1,22 +1,55 @@
 import { Navigate, Outlet, useLocation } from 'react-router';
 
-import { CHANGE_PASSWORD_PATH, composeLoginPath } from '../config';
+import { ToastProvider } from '@mindra-ui';
+
+import { CHANGE_PASSWORD_PATH, composeLoginPath, PROFILE_PATH } from '../config';
 import { useSessionQuery } from '../hooks';
+import { useResignedSession } from '../use-resigned-session';
+
+import type { ReactNode } from 'react';
+
+interface IRequireAuthProps {
+  /**
+   * Mounted beside the redirect of someone who resigned, while the address is still the one they
+   * opened: tells the server of it. Left out when the page was in use as they were limited, whose
+   * refused request the server has logged. Passed in, since `features/access` builds on this feature.
+   */
+  refusalReport?: ReactNode;
+}
 
 /**
- * Route guard: guests go to the login page and come back afterwards through ?next=. A user
- * signed in with a temporary password is kept on the change-password page.
+ * Route guard: guests go to the login page and come back afterwards through ?next=. Someone who
+ * resigned everywhere is kept on their profile (FIN-01 UC 4.1, 5c), before anything else is asked
+ * of them; a user signed in with a temporary password on the change-password page.
+ * The page of someone just found to have resigned is taken down at once, with what it was asking or
+ * telling: a question about cells not saved cannot hold the way to the profile, and its toasts go
+ * with it, so that only the sentence of the profile is read (issue #121). For everyone else a toast
+ * stays while they move between the pages, and ends where this guard does, at the login page.
  * It only saves the visitor a page they cannot use: the backend checks all of this on every call.
  */
-export const RequireAuth = () => {
+export const RequireAuth = ({ refusalReport }: IRequireAuthProps) => {
+  const { isLimitedHere } = useResignedSession();
   const { pathname, search } = useLocation();
   const { data: user, isPending } = useSessionQuery();
 
   if (isPending) return null;
   if (!user) return <Navigate replace to={composeLoginPath(`${pathname}${search}`)} />;
+  if (user.hasResigned) {
+    if (pathname === PROFILE_PATH) return <Outlet />;
+    return (
+      <>
+        {isLimitedHere ? null : refusalReport}
+        <Navigate replace to={PROFILE_PATH} />
+      </>
+    );
+  }
   if (user.mustChangePassword && pathname !== CHANGE_PASSWORD_PATH) {
     return <Navigate replace to={CHANGE_PASSWORD_PATH} />;
   }
 
-  return <Outlet />;
+  return (
+    <ToastProvider>
+      <Outlet />
+    </ToastProvider>
+  );
 };

@@ -19,6 +19,7 @@ import {
   IAuditRequest,
 } from '../../../common/decorators/audit-context.decorator';
 import { CONFIRM_PASSWORD_KEY } from '../../../common/decorators/confirm-password.decorator';
+import { pathOf } from '../../../common/decorators/request-path.decorator';
 import {
   GROUP_ADMINISTRATOR_KEY,
   TGroupWriteAction,
@@ -46,9 +47,6 @@ const headerOf = (request: Request, name: string): string | undefined => {
   const value = request.headers[name];
   return typeof value === 'string' ? value : undefined;
 };
-
-const pathOf = (request: Request): string =>
-  request.originalUrl.split('?')[0] ?? request.originalUrl;
 
 const permissionDenied = (): AppException =>
   new AppException(
