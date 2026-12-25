@@ -6,6 +6,8 @@ Ngày 2026-12-10 đã cập nhật lên v2.39: use case 4.1 đến 4.5; trong `r
 
 Ngày 2026-12-25 (TASK-1359) đã cập nhật riêng các đoạn về hồ sơ người đã nghỉ trước khi dùng Finny (QT-43.8) theo `finny-tai-lieu-ba`, `docs/r0-fin-01.md`, commit 5f69317: `rules.md` (QT-43.8, QT-21 ý b, Bảng 3.3b, 3.6, 3.8), `uc-4-08-quan-ly-ho-so-nhan-vien.md`, `sequences.md` (biểu đồ 16), `use-cases.md` (nhóm C), `system-jobs.md` (việc 00:00, 02:00).
 
+Ngày 2026-12-25 (TASK-1360, TASK-1364) cập nhật riêng phần mở khóa tài khoản bị khóa khẩn và lệnh quản trị dựng sẵn theo `docs/r0-fin-01.md` của repo `finny-tai-lieu-ba` (commit `5f69317`): trong `rules.md` là QT-10a e, QT-48, QT-48a, QT-48b, Bảng 3.4, dòng "Lệnh quản trị dựng sẵn" của Bảng 3.3a và Bảng 3.6, ô Mở khóa của tài khoản Đã khóa ở Bảng 3.7 (từng mục đã đồng bộ và chưa đồng bộ ghi ở đầu file đó); trong UC 4.5 là bước 3 của luồng khóa khẩn, ngoại lệ M1b và dòng 5 của bảng kiểm thêm; biểu đồ 6 và khối lệnh quản trị của biểu đồ 20 (`sequences.md`); mục lệnh khôi phục của `system-jobs.md`. Các khác biệt khác so với bản BA đó chưa đồng bộ.
+
 - Đặc tả gốc: [tài liệu bàn giao R0](https://claude.ai/artifact/PGmuWENSWmtMtWFcVkxR88)
 - Figma: [page FIN-01](https://www.figma.com/design/7PUbmoUj7hNky7AcbRKt8d/?node-id=382-697), màn hình lối vào [382:700](https://www.figma.com/design/7PUbmoUj7hNky7AcbRKt8d/?node-id=382-700)
 
