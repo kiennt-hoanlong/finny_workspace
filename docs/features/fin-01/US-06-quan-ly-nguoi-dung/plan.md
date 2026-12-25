@@ -157,9 +157,9 @@ Truy vấn chi tiết người dùng trước đây dùng `staleTime` mặc đ�
 - **Lần gán, gỡ vai trò chỉ ở pháp nhân người xem có quyền Xem** (FIN-21 UC-03 bước 1), trùng cách khối vai trò đang làm; lọc ngay trong câu truy vấn bằng `companyId` và danh sách khóa `userId:companyId` cộng `userId:companyId:<chín vai trò>`, không đọc về rồi lọc.
 - **Hai trường mới của dòng lịch sử** (`companyName`, `permissionCode`) theo cách `parentName`, `followedCode` đã làm: frontend ghép "Kế toán tại Mindra" bằng locale, máy chủ không trả câu tiếng Việt.
 - **Tên vai trò, pháp nhân là tên lúc xem**, như các tên khác của cơ chế này và theo QT-24 d. Vai trò có tên hiển thị khác tên gốc thì ghi kèm tên gốc trong ngoặc, ví dụ "Nhân viên (Người lập phiếu)" (FIN-21 `quy-tac.md`, dòng "Giá trị trước và giá trị sau"; E34). Máy chủ ghép bằng `composeRoleNoticeName`, hàm các tin kiểm soát đang dùng.
-- **Bảng lịch sử dùng chung đặt ở `features/record-history`**, không ở `components/common`: ESLint cấm feature import `components/`. Hai màn mới (người dùng, vai trò) cùng dùng, không viết bản thứ tư và thứ năm của `company-history.tsx`, `department-history-dialog.tsx`, `employee-history.tsx`. Ba màn cũ chưa chuyển sang: chưa có task nhận, đã đề nghị session điều phối cấp mã ngày 2026-12-25.
-- **20 mốc và "Xem thêm"** (câu 5, chủ dự án chốt 2026-12-25, theo đề xuất): `useInfiniteQuery`, `limit` 20. Từ trang thứ hai, yêu cầu kèm `upTo` là `id` của hàng đầu trang một; máy chủ bỏ dòng nhật ký có `seq` lớn hơn, nên dòng mới ghi giữa hai lần bấm không đẩy hàng cũ sang trang sau (không lặp, không sót) và tổng số mốc khớp với danh sách đang xem. Mở lại hoặc đổi khoảng ngày thì đọc từ đầu và có dòng mới. Trang sau lỗi thì các hàng đã đọc còn nguyên, trừ khi mất quyền Xem. Ba màn cũ vẫn gọi trang đầu 50 dòng.
-- **Khoảng ngày ngược** (R28): `DateRange` của mindra-ui đang chặn bằng `min`, `max`; khi làm phải kiểm ô có nhận ngày gõ tay ngoài khoảng không, rồi hiện câu của Bảng 3.8 và không gọi API. Không đổi hành vi của ba màn cũ.
+- **Bảng lịch sử dùng chung đặt ở `features/record-history`**, không ở `components/common`: ESLint cấm feature import `components/`. Hai màn mới (người dùng, vai trò) cùng dùng, không viết bản thứ tư và thứ năm của `company-history.tsx`, `department-history-dialog.tsx`, `employee-history.tsx`. Ba màn cũ đã chuyển sang bảng này trong cùng TASK-1358, theo issue #129 (US-07, US-09).
+- **20 mốc và "Xem thêm"** (câu 7, chủ dự án chốt 2026-12-25; BA trả lời issue #129 ở finny-tai-lieu-ba (25/12/2026): áp cả năm màn): `useInfiniteQuery`, `limit` 20. Từ trang thứ hai, yêu cầu kèm `upTo` là `id` của hàng đầu trang một; máy chủ bỏ dòng nhật ký có `seq` lớn hơn, nên dòng mới ghi giữa hai lần bấm không đẩy hàng cũ sang trang sau (không lặp, không sót) và tổng số mốc khớp với danh sách đang xem. Mở lại hoặc đổi khoảng ngày thì đọc từ đầu và có dòng mới. Trang sau lỗi thì các hàng đã đọc còn nguyên, trừ khi mất quyền Xem. Ba màn cũ dùng cùng cách đọc.
+- **Khoảng ngày ngược** (R28): `DateRange` của mindra-ui đang chặn bằng `min`, `max`; khi làm phải kiểm ô có nhận ngày gõ tay ngoài khoảng không, rồi hiện câu của Bảng 3.8 và không gọi API. Ba màn cũ dùng cùng hai ô này.
 - **Giới hạn dòng**: `user-detail.tsx` 69 dòng, thêm hai thẻ vẫn dưới 200; `features/user/format.ts` đã 232 dòng nên nhãn lịch sử nằm ở file mới `history-format.ts`; `hooks.ts` 48 dòng, thêm một hook; `user-directory.service.ts` 234 dòng nên việc đọc lịch sử nằm ở service mới; `record-history.rules.ts` 267 dòng nên quy tắc của tài khoản nằm ở file mới.
 - **Figma** (đối chiếu 2026-12-25): khung 1474:196180 trong 382:1101 vẽ hai thẻ "Thông tin chung" và "Lịch sử thay đổi"; không có khung cho nội dung thẻ lịch sử nên dựng theo thẻ của pháp nhân (823:12096).
 
@@ -169,7 +169,7 @@ Làm thiếu so với đặc tả đã có, không phải tài liệu đổi: b�
 
 ### Câu hỏi đã chốt
 
-Câu 4 và câu 5 của story: chủ dự án chốt 2026-12-25, theo đề xuất; không hỏi BA.
+Câu 4 của story: chủ dự án chốt 2026-12-25, theo đề xuất; không hỏi BA. Câu 5: BA trả lời issue #129 ở finny-tai-lieu-ba (25/12/2026), áp cả năm màn.
 
 ### Khi làm (2026-12-25)
 

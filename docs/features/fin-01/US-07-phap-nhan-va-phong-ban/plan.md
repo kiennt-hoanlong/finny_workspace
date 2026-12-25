@@ -112,3 +112,11 @@ Chưa làm:
 - **Hộp xác nhận "Hoạt động lại":** Figma chưa vẽ, nên không làm (thuộc danh sách chờ design); route ở backend vẫn có.
 - **Cột "Tỷ lệ sở hữu" (B10):** hiển thị trên danh sách pháp nhân, theo khung "Pháp nhân — sửa" (736:265657). Thẻ tiêu đề kèm số đếm "N pháp nhân" của khung Thêm chưa quyết, chưa làm.
 - **Đồng tiền hạch toán:** không sửa được, ở cả hộp Thêm lẫn hộp Sửa (đặc tả S1a, dòng mô tả của hộp Thêm). Ô chọn sửa được trong khung "Pháp nhân — sửa" là vẽ lệch; hộp Sửa hiện ô chỉ xem như hộp Thêm.
+
+## TASK-1358: lịch sử thay đổi dùng bảng chung
+
+BA trả lời issue #129 ở finny-tai-lieu-ba (25/12/2026): cả năm màn Lịch sử thay đổi hiện 20 mốc mới nhất rồi nút "Xem thêm", không chia trang 50 dòng, không phải chờ Figma. Case H33 đến H35, E25 đến E28, R40, R41.
+
+- Tab của pháp nhân và hộp của phòng ban dùng `RecordHistoryPanel` của `features/record-history` như người dùng, vai trò (US-06, US-08): hai ô ngày, bảng năm cột, hai câu trống, câu khoảng ngày ngược và ngày sai, khung lỗi có nút Tải lại, `limit` 20 và `upTo` từ trang hai. Phần riêng của màn chỉ còn cách viết một dòng (`features/company/history-format.ts`, `features/department/history-format.ts`).
+- `RecordHistoryPanel` nhận thêm `title` (đặt bảng trong thẻ có tiêu đề, khung 823:12096) và `formatNote` (chữ đếm số mốc). Pháp nhân giữ dòng "Mới nhất ở trên · N mốc trong khoảng ngày đã chọn"; hộp phòng ban giữ dòng phụ "Mới nhất ở trên" của khung 824:15244 nên không hiện thêm số mốc.
+- Backend không đổi: route đã nhận `page`, `limit`, `upTo`. Thêm test e2e đọc 45 mốc trong lúc có người sửa (`test/support/history.ts`).

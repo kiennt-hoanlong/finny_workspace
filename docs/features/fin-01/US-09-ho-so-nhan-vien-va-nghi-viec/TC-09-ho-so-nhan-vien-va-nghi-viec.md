@@ -252,8 +252,25 @@ Coverage của phần bổ sung TASK-1359 (H52 đến H60, E36 đến E60, R38 �
 | R56 | L1c, QT-21b f | TASK-1359. Hồ sơ Đã nghỉ việc đã bị xóa trắng dữ liệu cá nhân; NS bấm Làm việc lại, để trống ngày và số CCCD, bấm Lưu | Ô Số CCCD hiện "Hồ sơ đã bị xóa trắng số CCCD. Hãy nhập lại số CCCD trước khi cho làm việc lại"; ô Ngày làm việc lại hiện câu 5a; không lưu | PASS |
 | R57 | N1a, issue #127 | TASK-1359. NS thêm hồ sơ loại này với ngày vào làm 01/12/2026 và ngày nghỉ việc 30/11/2026, bấm Lưu; rồi sửa ngày vào làm thành 30/11/2026, bấm Lưu | Lần đầu: câu N1a dưới ô Ngày nghỉ việc, không lưu. Lần sau: lưu được | PASS |
 | R58 | 5l, N1a, issue #127 | TASK-1359. Thêm hồ sơ loại này với ngày vào làm 05/02/2027 và ngày nghỉ việc 15/01/2027 | Chỉ câu 5l ở ô Ngày nghỉ việc, không có câu N1a; không lưu | PASS |
+| H61 | QT-34 e, issue #129 | TASK-1358. NV012 có 45 mốc lịch sử; NS mở tab Lịch sử thay đổi, bấm "Xem thêm" tới hết. Kiểm: e2e, test frontend, app thật | Thẻ "Lịch sử thay đổi" như khung 739:103059, dòng "45 mốc, mới nhất ở trên"; hiện 20, rồi 40, rồi 45 mốc, mốc cũ nối xuống dưới; nút ở ngay dưới dòng cuối và ẩn khi đủ 45; số CCCD, mã số thuế, BHXH, tài khoản nhận lương đều che | PASS |
+| H62 | L-004, QT-34 e | TASK-1358. NS để mở tab Lịch sử thay đổi của NV012, bấm Ghi nhận nghỉ việc, lưu; chuyển qua lại hai tab. Kiểm: test frontend, app thật | Lịch sử có dòng "Ngày nghỉ việc" ở trên cùng, không phải tải lại trang; mỗi lúc chỉ một tab hiện nội dung | PASS |
+| E61 | Biên, issue #129 | TASK-1358. Hồ sơ có đúng 20 mốc; rồi thêm một mốc (21). Kiểm: test frontend | 20 mốc: không có nút "Xem thêm"; 21 mốc: hiện 20 mốc mới nhất, bấm một lần thêm 1 mốc cũ nhất rồi nút ẩn | PASS |
+| E62 | Issue #129 | TASK-1358. 45 mốc, đã bấm "Xem thêm" (đang hiện 40); nhập Từ ngày rồi Enter. Kiểm: test frontend | Danh sách về 20 mốc mới nhất trong khoảng ngày; còn mốc cũ hơn thì có lại nút | PASS |
+| E63 | Đồng thời, FIN-21 UC-03 A1 | TASK-1358. 45 mốc, NS đang ở 20 mốc đầu; người khác sửa hồ sơ; NS bấm "Xem thêm" hai lần, rồi mở lại tab. Kiểm: e2e | Hai lần thêm ra 20 và 5 mốc, không mốc nào lặp hay sót, tổng vẫn 45; mở lại thì mốc mới ở trên cùng | PASS |
+| E64 | Bảng 3.8 | TASK-1358. Hồ sơ không có mốc nào; rồi nhập một khoảng ngày không có thay đổi. Kiểm: test frontend | Lần đầu "Chưa có thay đổi nào"; lần sau "Không có thay đổi nào trong khoảng ngày đã chọn"; không có bảng, không có nút "Xem thêm" | PASS |
+| R59 | Bảng 3.8, MSG-CHUNG-16 | TASK-1358. Ở lịch sử của hồ sơ: nhập Từ ngày sau Đến ngày; rồi nhập ngày không có thật (31/31/2027). Kiểm: test frontend, app thật | Câu "Ngày bắt đầu phải trước hoặc bằng ngày kết thúc. Hãy chọn lại"; câu "Từ ngày không hợp lệ. Hãy nhập ngày dạng dd/mm/yyyy"; danh sách giữ nguyên, không gọi API | PASS |
+| R60 | MSG-CHUNG-35 | TASK-1358. API lịch sử của hồ sơ trả lỗi khi mở; rồi trả lỗi ở lần bấm "Xem thêm"; bấm Tải lại. Kiểm: test frontend | Lỗi hiện tại chỗ của lịch sử kèm nút Tải lại, phần còn lại của trang vẫn dùng được; lỗi ở "Xem thêm" thì 20 mốc đã hiện còn nguyên; bấm Tải lại thì đọc tiếp được | PASS |
+
+## Ảnh chụp của phần TASK-1358, chạy 2026-12-25
+
+- artifacts/H61-buoc-1-20-moc.png, artifacts/H61-buoc-2-het-moc.png: H61, 20 mốc kèm nút Xem thêm, rồi đủ 45 mốc và nút ẩn.
+- artifacts/H62-buoc-1-dong-nghi-viec.png: H62, dòng Ngày nghỉ việc đứng đầu, ngày viết dạng dd/mm/yyyy.
+- artifacts/R59-buoc-1-khoang-nguoc.png: R59, câu báo khoảng ngày ngược.
 
 ## Ghi chú kết quả
+
+Lần chạy 2026-12-25 (TASK-1358): 8 PASS, 0 FAIL. H61, H62, R59 làm trên app thật; ở H61 đã thử số CCCD và mã số thuế cá nhân, số sổ BHXH và tài khoản nhận lương lấy từ test. E61 đến E64 và R60 lấy từ test e2e và test frontend; các nhánh của bảng dùng chung có test ở `features/record-history`. Khi chạy H62 thấy ngày hiện dạng 2026-12-31, có từ trước, đã sửa thành 31/12/2026.
+
 
 - H06: Phần màn hình (ô tài khoản nhận lương và tệp trong hộp Thêm) chờ TASK-1148 theo quyết định của chủ dự án. Phần máy chủ kiểm qua API: thiếu mật khẩu bị từ chối, hồ sơ lưu với ba ô trống, đề nghị Nhập Chờ duyệt, vai trò duyệt Kế toán trưởng: đạt
 - H10: Hộp gửi đề nghị chờ TASK-1148. Phần máy chủ qua API và phần trang hồ sơ (dòng Chờ duyệt, nút Rút đề nghị): đạt

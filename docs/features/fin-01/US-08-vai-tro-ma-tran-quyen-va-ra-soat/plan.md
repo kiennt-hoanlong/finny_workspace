@@ -209,7 +209,7 @@ Thay quyết định cũ "Lọc Người dùng ở tab Phiên đăng nhập: ch�
 
 ### Câu hỏi đã chốt
 
-Câu 12, 13, 14 của story và câu 5 của US-06: chủ dự án chốt 2026-12-25, theo đề xuất; không hỏi BA.
+Câu 12, 13, 14 của story: chủ dự án chốt 2026-12-25, theo đề xuất; không hỏi BA. Câu 5 của US-06: BA trả lời issue #129 ở finny-tai-lieu-ba (25/12/2026), áp cả năm màn.
 
 ### Khi làm (2026-12-25)
 
