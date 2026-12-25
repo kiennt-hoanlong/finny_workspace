@@ -1332,39 +1332,62 @@ enum CatalogStatus {
   INACTIVE
 }
 
+/// "Kỳ hạn" of an account, for the rows of the reports (Bảng 4.5 trường 6).
+enum AccountTermSplit {
+  NONE
+  SPLIT
+  SPLIT_WITH_CASH_EQUIVALENT
+}
+
+/// "Nguồn ngày đến hạn" of an account split by term.
+enum AccountDueDateSource {
+  PAYMENT_TERM_RECEIVABLE
+  PAYMENT_TERM_PAYABLE
+  PAYMENT_TERM_MANUAL
+  ALLOCATION_SCHEDULE
+  LOAN_REPAYMENT_SCHEDULE
+  TERM_DEPOSIT_LIST
+}
+
 /// The chart of accounts (TT99). No company: shared by the group; a company: that company's own
 /// detail account, always under a parent (QT-06). Shared codes are unique among shared rows (a
 /// partial index); a shared code must not repeat a company's own code, checked in
 /// prisma.serializable. "Được hạch toán" is not stored: an account is postable at a company when
 /// it has no child that is shared or that company's own (QT-07).
 model Account {
-  id                    String             @id @default(uuid())
+  id                    String                @id @default(uuid())
   companyId             String?
-  company               Company?           @relation(fields: [companyId], references: [id], onDelete: Restrict)
-  code                  String             @db.VarChar(20)
-  name                  String             @db.VarChar(255)
-  nameEn                String?            @db.VarChar(255)
+  company               Company?              @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  code                  String                @db.VarChar(20)
+  name                  String                @db.VarChar(255)
+  nameEn                String?               @db.VarChar(255)
   parentId              String?
-  parent                Account?           @relation("AccountParent", fields: [parentId], references: [id], onDelete: Restrict)
+  parent                Account?              @relation("AccountParent", fields: [parentId], references: [id], onDelete: Restrict)
   level                 Int
   type                  AccountType
   /// Every seeded account has one (migration fin02_seed_accounts); the column stays nullable.
   balanceNature         BalanceNature?
-  tracksPartner         Boolean            @default(false)
-  tracksForeignCurrency Boolean            @default(false)
-  requiresEmployee      Boolean            @default(false)
-  requiresDepartment    Boolean            @default(false)
-  requiresProject       Boolean            @default(false)
-  requiresExpenseItem   Boolean            @default(false)
-  requiresCashSource    Boolean            @default(false)
-  isForeignMonetaryItem Boolean            @default(false)
-  isStandard            Boolean            @default(false)
-  postingLocked         Boolean            @default(false)
+  tracksPartner         Boolean               @default(false)
+  tracksForeignCurrency Boolean               @default(false)
+  requiresEmployee      Boolean               @default(false)
+  requiresDepartment    Boolean               @default(false)
+  requiresProject       Boolean               @default(false)
+  requiresExpenseItem   Boolean               @default(false)
+  requiresCashSource    Boolean               @default(false)
+  isForeignMonetaryItem Boolean               @default(false)
+  isStandard            Boolean               @default(false)
+  postingLocked         Boolean               @default(false)
   unlockRegulationId    String?
-  manualControlLevel    ManualControlLevel @default(FREE)
-  status                CatalogStatus      @default(ACTIVE)
-  createdAt             DateTime           @default(now())
-  updatedAt             DateTime           @updatedAt
+  manualControlLevel    ManualControlLevel    @default(FREE)
+  status                CatalogStatus         @default(ACTIVE)
+  /// This and the two below are for the reports: no screen shows them.
+  termSplit             AccountTermSplit      @default(NONE)
+  /// "Lấy số từng tài khoản chi tiết": a report may read the balance of each account below it.
+  balanceBySubAccount   Boolean               @default(false)
+  /// Empty: the account is not split by term.
+  dueDateSource         AccountDueDateSource?
+  createdAt             DateTime              @default(now())
+  updatedAt             DateTime              @updatedAt
 
   children Account[] @relation("AccountParent")
 

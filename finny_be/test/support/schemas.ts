@@ -1,6 +1,8 @@
 import {
   COMPANY_CURRENCY,
   EAccountingRegime,
+  EAccountDueDateSource,
+  EAccountTermSplit,
   EAccountType,
   EApiErrorCode,
   EBalanceNature,
@@ -760,6 +762,9 @@ export const accountSchema = z.strictObject({
   postingLocked: z.boolean(),
   manualControlLevel: z.enum(EManualControlLevel),
   status: z.enum(ECatalogStatus),
+  termSplit: z.enum(EAccountTermSplit),
+  balanceBySubAccount: z.boolean(),
+  dueDateSource: z.enum(EAccountDueDateSource).nullable(),
   isOwn: z.boolean(),
   isPostable: z.boolean(),
   updatedAt: z.iso.datetime(),

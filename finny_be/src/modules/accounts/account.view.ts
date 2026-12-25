@@ -28,6 +28,9 @@ export const ACCOUNT_SELECT = {
   postingLocked: true,
   manualControlLevel: true,
   status: true,
+  termSplit: true,
+  balanceBySubAccount: true,
+  dueDateSource: true,
   updatedAt: true,
 } as const satisfies Prisma.AccountSelect;
 

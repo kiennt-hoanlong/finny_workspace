@@ -27,6 +27,40 @@ export const EBalanceNature = {
 
 export type EBalanceNature = (typeof EBalanceNature)[keyof typeof EBalanceNature];
 
+/**
+ * "Kỳ hạn" of an account: which terms its rows on a report may take (Bảng 4.5 trường 6). No screen
+ * shows it.
+ */
+export const EAccountTermSplit = {
+  /** "Không tách". */
+  None: 'NONE',
+  /** "Tách": Ngắn hạn, Dài hạn. */
+  Split: 'SPLIT',
+  /** "Tách, có Tương đương tiền". */
+  SplitWithCashEquivalent: 'SPLIT_WITH_CASH_EQUIVALENT',
+} as const;
+
+export type EAccountTermSplit = (typeof EAccountTermSplit)[keyof typeof EAccountTermSplit];
+
+/** "Nguồn ngày đến hạn": where the due date of what is left on a split account comes from. */
+export const EAccountDueDateSource = {
+  /** "Hạn thanh toán, tự tính theo số ngày Phải thu". */
+  PaymentTermReceivable: 'PAYMENT_TERM_RECEIVABLE',
+  /** "Hạn thanh toán, tự tính theo số ngày Phải trả". */
+  PaymentTermPayable: 'PAYMENT_TERM_PAYABLE',
+  /** "Hạn thanh toán, nhập tay". */
+  PaymentTermManual: 'PAYMENT_TERM_MANUAL',
+  /** "Lịch phân bổ". */
+  AllocationSchedule: 'ALLOCATION_SCHEDULE',
+  /** "Lịch trả nợ khoản vay". */
+  LoanRepaymentSchedule: 'LOAN_REPAYMENT_SCHEDULE',
+  /** "Danh sách tiền gửi có kỳ hạn". */
+  TermDepositList: 'TERM_DEPOSIT_LIST',
+} as const;
+
+export type EAccountDueDateSource =
+  (typeof EAccountDueDateSource)[keyof typeof EAccountDueDateSource];
+
 /** QT-81: how a hand-made journal line into the account is controlled, loosest first. */
 export const EManualControlLevel = {
   Free: 'FREE',
@@ -104,6 +138,11 @@ export interface IAccountView extends TAccountTracking {
   postingLocked: boolean;
   manualControlLevel: EManualControlLevel;
   status: ECatalogStatus;
+  /** This and the two below are for the reports: shown on no screen, sent by no form. */
+  termSplit: EAccountTermSplit;
+  /** "Lấy số từng tài khoản chi tiết". */
+  balanceBySubAccount: boolean;
+  dueDateSource: EAccountDueDateSource | null;
   /** A company's own account ("Riêng"), not one shared by the group. */
   isOwn: boolean;
   /** "Được hạch toán" at the working company (QT-07, QT-64). */
