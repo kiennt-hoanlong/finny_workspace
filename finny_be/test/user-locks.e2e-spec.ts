@@ -54,6 +54,7 @@ const NO_ACTIONS = {
   canReissuePassword: false,
   canLock: false,
   canUnlock: false,
+  isUnlockByDocumentOnly: false,
   canRemoveTempLock: false,
   canEmergencyLock: false,
   canEndSessions: false,
@@ -891,7 +892,7 @@ describe('FIN-01 UC 4.5: locking and unlocking users', () => {
       expect(app.outbox).toEqual([]);
     });
 
-    it('R12 is undone by another administrator, never by the locked one (M1b)', async () => {
+    it('R18 R21 is undone neither by another administrator nor by the locked one (M1b)', async () => {
       await grantRole(app, strategy.id, group.mindra.id, CompanyRole.COMPANY_ADMIN);
       const gd = await openSession(app, director.email);
       await emergencyLock(gd, admin.id, PASSWORD);
@@ -902,10 +903,15 @@ describe('FIN-01 UC 4.5: locking and unlocking users', () => {
       const reply = await unlock(other, admin.id, PASSWORD);
 
       expect(own.status).toBe(401);
-      expect(detail.actions).toMatchObject({ canUnlock: true, canEmergencyLock: false });
-      expect(reply.status).toBe(200);
-      expect((await reload(admin)).status).toBe(UserStatus.ACTIVE);
-      expect(mailsTo(admin.email, TEMP_PASSWORD_SUBJECT)).toHaveLength(1);
+      expect(detail.actions).toMatchObject({
+        canUnlock: false,
+        isUnlockByDocumentOnly: true,
+        canEmergencyLock: false,
+      });
+      expect(reply.status).toBe(409);
+      expect(reply.code).toBe(EApiErrorCode.UserEmergencyLocked);
+      expect((await reload(admin)).status).toBe(UserStatus.LOCKED);
+      expect(mailsTo(admin.email, TEMP_PASSWORD_SUBJECT)).toEqual([]);
     });
 
     it('R13 refuses whoever is no active director, and any account that holds no administrator role (K1a)', async () => {

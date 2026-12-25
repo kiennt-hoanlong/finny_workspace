@@ -22,6 +22,7 @@ const NONE = {
   canReissuePassword: false,
   canLock: false,
   canUnlock: false,
+  isUnlockByDocumentOnly: false,
   canRemoveTempLock: false,
   canEmergencyLock: false,
   canEndSessions: false,
@@ -36,6 +37,7 @@ const input = (over: Partial<IUserActionsInput>): IUserActionsInput => ({
   isCallerActiveDirector: false,
   isTargetAdministrator: false,
   holdsEmailProtectedRole: false,
+  isEmergencyLocked: false,
   ...over,
 });
 
@@ -85,6 +87,37 @@ describe('what a caller may do on an account (FIN-01 Bảng 3.7)', () => {
       canChangeEmail: true,
       canUnlock: true,
       canEndSessions: true,
+    });
+  });
+
+  describe('on an account locked in an emergency (M1b, QT-10a e)', () => {
+    const lockedInEmergency = { status: EUserAccountStatus.Locked, isEmergencyLocked: true };
+
+    it('has the document in the place of unlock, and the rest as on any locked account', () => {
+      expect(computeUserActions(input(lockedInEmergency))).toEqual({
+        ...NONE,
+        canEdit: true,
+        canChangeEmail: true,
+        isUnlockByDocumentOnly: true,
+        canEndSessions: true,
+      });
+    });
+
+    it.each([
+      ['who only views (E10)', { held: cells() }],
+      ['who may edit but not unlock', { held: cells(EPermissionAction.Update) }],
+      ['whose working company does not administer the account (E10)', { isInScope: false }],
+    ])('says nothing about it to someone %s', (_who, over) => {
+      expect(computeUserActions(input({ ...lockedInEmergency, ...over }))).toMatchObject({
+        canUnlock: false,
+        isUnlockByDocumentOnly: false,
+      });
+    });
+
+    it('does not look at a mark left on an account that is not locked (E15)', () => {
+      expect(computeUserActions(input({ isEmergencyLocked: true }))).toEqual(
+        computeUserActions(input({})),
+      );
     });
   });
 

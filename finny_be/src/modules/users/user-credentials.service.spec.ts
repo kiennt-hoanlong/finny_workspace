@@ -77,6 +77,13 @@ describe('UserCredentialsService', () => {
       mustChangePassword: true,
       tempPasswordUntil: validUntil,
     };
+    const opened = {
+      ...asTemporary,
+      status: UserStatus.ACTIVE,
+      lockedAt: null,
+      lockedById: null,
+      isEmergencyLocked: false,
+    };
 
     it('is the only password a new account has, and its plain form is never stored', async () => {
       const account = { email: EMAIL, name: 'Ada', phone: null };
@@ -94,16 +101,31 @@ describe('UserCredentialsService', () => {
       [true, 1],
       [false, 0],
     ])(
-      'comes with an unlock, which matches a locked account whose owner has not resigned (%s)',
+      'comes with an unlock, which only matches what a person may open again on screen (%s)',
       async (expected, count) => {
         tx.user.updateMany.mockResolvedValue({ count });
 
         await expect(service.unlock(client, stored.id, password)).resolves.toBe(expected);
         expect(tx.user.updateMany).toHaveBeenCalledWith({
-          where: { id: stored.id, status: UserStatus.LOCKED, NOT: RESIGNED_USER_WHERE },
-          data: { ...asTemporary, status: UserStatus.ACTIVE, lockedAt: null, lockedById: null },
+          where: {
+            id: stored.id,
+            status: UserStatus.LOCKED,
+            isEmergencyLocked: false,
+            NOT: RESIGNED_USER_WHERE,
+          },
+          data: opened,
         });
       },
     );
+
+    it('comes with an unlock by document, which matches an emergency lock too (QT-48 d)', async () => {
+      tx.user.updateMany.mockResolvedValue({ count: 1 });
+
+      await expect(service.unlockByDocument(client, stored.id, password)).resolves.toBe(true);
+      expect(tx.user.updateMany).toHaveBeenCalledWith({
+        where: { id: stored.id, status: UserStatus.LOCKED, NOT: RESIGNED_USER_WHERE },
+        data: opened,
+      });
+    });
   });
 });

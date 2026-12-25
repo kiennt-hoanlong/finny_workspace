@@ -3,6 +3,7 @@ import {
   EApiErrorCode,
   EAuditModule,
   EPermissionAction,
+  EUserAccountStatus,
 } from '@finny/shared';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, screen, waitFor, within } from '@testing-library/react';
@@ -12,6 +13,7 @@ import { createMemoryRouter } from 'react-router';
 import { RouterProvider } from 'react-router/dom';
 
 import { I18nProvider } from '@/i18n';
+import { makeQueryClient } from '@/lib';
 import {
   mindraFixture,
   server,
@@ -19,9 +21,12 @@ import {
   stubViewportWidth,
   userDetailFixture,
   userListItemFixture,
+  userLockResultFixture,
 } from '@/test-utils';
 
 import { routes } from '../router';
+
+import type { IUserActions, IUserDetail } from '@finny/shared';
 
 const code = (action: EPermissionAction): string =>
   composePermissionCode(EAuditModule.Fin01, action);
@@ -34,13 +39,21 @@ const NO_ACTIONS = {
   canReissuePassword: false,
   canLock: false,
   canUnlock: false,
+  isUnlockByDocumentOnly: false,
   canRemoveTempLock: false,
   canEmergencyLock: false,
   canEndSessions: false,
 };
 
 /** The whole app at `route`, on a desktop, for a user holding `permissions` at Mindra. */
-const renderApp = (route: string, permissions: string[], activeCompany = mindraFixture) => {
+const renderApp = (
+  route: string,
+  permissions: string[],
+  activeCompany = mindraFixture,
+  queryClient = new QueryClient({
+    defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
+  }),
+) => {
   stubViewportWidth(1440);
   server.use(
     http.get('*/api/backend/auth/me', () =>
@@ -48,9 +61,6 @@ const renderApp = (route: string, permissions: string[], activeCompany = mindraF
     ),
     http.get('*/api/backend/auth/companies', () => HttpResponse.json([mindraFixture])),
   );
-  const queryClient = new QueryClient({
-    defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
-  });
   const router = createMemoryRouter(routes, { initialEntries: [route] });
   render(
     <QueryClientProvider client={queryClient}>
@@ -204,6 +214,73 @@ describe('user pages', () => {
         .map((button) => button.textContent),
     ).toEqual(['Khóa khẩn']);
     expect(within(actions).queryByRole('link')).not.toBeInTheDocument();
+  });
+
+  describe('coming back to an account with Back (lesson L-004)', () => {
+    /** The app with its own query client, whose data stays fresh for a minute. */
+    const openAccount = async (account: IUserDetail, permissions: string[]) => {
+      let current = account;
+      server.use(http.get('*/api/backend/users/:id', () => HttpResponse.json(current)));
+      const router = renderApp('/system/users', permissions, mindraFixture, makeQueryClient());
+      const table = await screen.findByRole('table');
+      await userEvent.click(within(table).getByRole('link', { name: userListItemFixture.name }));
+      await screen.findByRole('heading', { level: 1, name: account.name });
+      return {
+        setAccount: (next: IUserDetail) => {
+          current = next;
+        },
+        leaveAndComeBack: async () => {
+          await router.navigate('/system/users');
+          await screen.findByRole('table');
+          await router.navigate(-1);
+          await screen.findByRole('heading', { level: 1, name: account.name });
+        },
+      };
+    };
+    const accountWith = (
+      actions: Partial<IUserActions>,
+      status: EUserAccountStatus,
+    ): IUserDetail => ({ ...userDetailFixture, status, actions: { ...NO_ACTIONS, ...actions } });
+
+    it('shows the account locked, without "Khóa khẩn", after an emergency lock (H30)', async () => {
+      const { setAccount, leaveAndComeBack } = await openAccount(
+        accountWith({ canEmergencyLock: true }, EUserAccountStatus.Active),
+        [VIEW],
+      );
+      server.use(
+        http.post('*/api/backend/users/:id/emergency-lock', () => {
+          setAccount(accountWith({}, EUserAccountStatus.Locked));
+          return HttpResponse.json(userLockResultFixture);
+        }),
+      );
+      await userEvent.click(screen.getByRole('button', { name: 'Khóa khẩn' }));
+      const dialog = within(screen.getByRole('dialog'));
+      await userEvent.type(dialog.getByLabelText('Mật khẩu của bạn'), 'password123');
+      await userEvent.click(dialog.getByRole('button', { name: 'Khóa khẩn' }));
+      await screen.findByText(`Đã khóa khẩn tài khoản ${userDetailFixture.name}`);
+
+      await leaveAndComeBack();
+
+      expect(screen.getByText('Đã khóa')).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'Khóa khẩn' })).not.toBeInTheDocument();
+    });
+
+    it('reads the account again, though it was read a moment ago: someone else locked it (E18)', async () => {
+      const { setAccount, leaveAndComeBack } = await openAccount(
+        accountWith({ canUnlock: true }, EUserAccountStatus.Locked),
+        [VIEW],
+      );
+      setAccount(accountWith({ isUnlockByDocumentOnly: true }, EUserAccountStatus.Locked));
+
+      await leaveAndComeBack();
+
+      expect(
+        await screen.findByText(
+          'Tài khoản này do Tổng giám đốc khóa khẩn. Chỉ mở được theo văn bản của Tổng giám đốc',
+        ),
+      ).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'Mở khóa' })).not.toBeInTheDocument();
+    });
   });
 
   it('says so when the backend refuses the account (R15)', async () => {

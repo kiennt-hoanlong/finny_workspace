@@ -315,6 +315,23 @@ describe('notification templates', () => {
       );
     });
 
+    it('words an unlock by the administration command, with who ran it and the document (QT-48b d)', () => {
+      expect(
+        composeStoredMail(ENotificationKind.AdminCommandControl, {
+          job: 'unlock',
+          runBy: 'Kỹ sư trực của đội phát triển',
+          accountName: 'Trưởng bộ phận QC',
+          companyNames: ['Hoàn Long', 'Mindra'],
+          documentNo: '12/2027',
+          documentDate: '2027-01-04',
+          at: AT.toISOString(),
+        }),
+      ).toEqual({
+        subject: CONTROL_SUBJECT,
+        text: 'Đội phát triển, người chạy lệnh Kỹ sư trực của đội phát triển, vừa mở khóa tài khoản của Trưởng bộ phận QC tại Hoàn Long, Mindra theo văn bản số 12/2027 ngày 04/01/2027 lúc 09:15 05/01/2027. Hãy xem lại nếu việc này không theo chỉ đạo',
+      });
+    });
+
     it('words a removed temporary lock and a changed name of a director', () => {
       expect(composeStoredMail(ENotificationKind.TemporaryLockRemovedControl, change).text).toBe(
         'Quản trị viên vừa gỡ khóa tạm trên tài khoản của Trưởng bộ phận QC lúc 09:15 05/01/2027. Hãy xem lại nếu việc này không theo chỉ đạo',

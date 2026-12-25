@@ -70,6 +70,11 @@ export class ControlRecipientsService {
     return [...new Set(everyDirector)].filter((id) => id !== subjectId);
   }
 
+  /** The administration command (QT-48b d): every director but the one the document is about. */
+  async findForAdminCommand(tx: Prisma.TransactionClient, subjectId: string): Promise<string[]> {
+    return (await this.findEveryDirector(tx)).filter((id) => id !== subjectId);
+  }
+
   /** A role given or removed on screen (Bảng 3.3a, the rows of 4.9): by that role. */
   async findForRoleAssignment(
     tx: Prisma.TransactionClient,

@@ -21,8 +21,13 @@ export const userFiltersOptions = queryOptions({
   queryFn: getUserFilters,
 });
 
+/** Read afresh each time the page shows: someone else may have locked or changed the account. */
 export const userDetailOptions = (id: string) =>
-  queryOptions({ queryKey: userKeys.detail(id), queryFn: async () => getUserById(id) });
+  queryOptions({
+    queryKey: userKeys.detail(id),
+    queryFn: async () => getUserById(id),
+    staleTime: 0,
+  });
 
 export const userByEmailOptions = (email: string) =>
   queryOptions({

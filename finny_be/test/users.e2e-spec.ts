@@ -50,6 +50,7 @@ const NO_ACTIONS = {
   canReissuePassword: false,
   canLock: false,
   canUnlock: false,
+  isUnlockByDocumentOnly: false,
   canRemoveTempLock: false,
   canEmergencyLock: false,
   canEndSessions: false,

@@ -50,6 +50,6 @@ Không còn câu nào chờ. Bốn câu dưới đây **đã chốt: người d�
    Mở được: tài khoản bị khóa khẩn không phải giữ vai trò Quản trị, vì lệnh là lối duy nhất mở tài khoản đó (QT-10a e). Tài khoản khóa thường vẫn phải giữ vai trò Quản trị ở mọi pháp nhân trong văn bản.
 
 4. **(đã chốt) Lệnh đã mở khóa xong nhưng email mật khẩu tạm gửi lỗi thì hiện câu gì, và lấy mật khẩu tạm bằng cách nào?**
-   Hiện "Đã mở khóa tài khoản của Trưởng bộ phận QC tại Mindra theo văn bản số 12/2027. Chưa gửi được mật khẩu tạm tới qc@mindra.vn", mã thoát 2, số văn bản tính là đã dùng. Quản trị viên khác bấm Cấp mật khẩu tạm; không còn ai thì cần văn bản mới. Giới hạn đã biết: việc "cấp lại mật khẩu tạm" của lệnh chưa làm (ghi trong `docs/operations.md` mục 13).
+   Hiện "Đã mở khóa tài khoản của Trưởng bộ phận QC tại Mindra theo văn bản số 12/2027. Chưa gửi được mật khẩu tạm tới qc@mindra.vn", mã thoát 2, số văn bản tính là đã dùng. Quản trị viên khác bấm Cấp mật khẩu tạm; không còn ai thì cần văn bản mới. Giới hạn đã biết: việc "cấp lại mật khẩu tạm" của lệnh chưa làm (ghi trong `docs/operations.md` mục 14).
 
 Last synced: 2026-12-25
