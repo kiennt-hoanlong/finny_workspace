@@ -520,6 +520,7 @@ describe('FIN-01 UC 4.5: locking and unlocking users', () => {
         email: user.email,
         role: EUserRole.User,
         mustChangePassword: false,
+        hasResigned: false,
         activeCompanyId: session.companyId,
         sessionId: 'unused',
       });
@@ -948,7 +949,8 @@ describe('FIN-01 UC 4.5: locking and unlocking users', () => {
       const resigned = await emergencyLock(tgd, admin.id, PASSWORD);
       const own = await emergencyLock(gd, director.id, PASSWORD);
 
-      expect(resigned.code).toBe(EApiErrorCode.EmergencyLockNotAllowed);
+      // Turned away before the rule of the emergency lock is reached (QT-43.4 e).
+      expect(resigned.code).toBe(EApiErrorCode.ResignedProfileOnly);
       expect(own.code).toBe(EApiErrorCode.EmergencyLockNotAllowed);
       expect((await detailOf(gd, director.id)).actions.canEmergencyLock).toBe(false);
       expect((await reload(admin)).status).toBe(UserStatus.ACTIVE);

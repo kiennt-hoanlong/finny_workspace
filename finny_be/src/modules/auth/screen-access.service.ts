@@ -34,6 +34,8 @@ export class ScreenAccessService {
    * Passes when the user holds the cell at the working company; else logs the refusal and throws
    * `403 PERMISSION_DENIED`. The cell is read again here, so a session out of date logs nothing it
    * should not. FIN-03 §1 refuses an administrator the directory's writes, as on its routes.
+   * Someone who resigned everywhere is always refused, and the line names the companies of the
+   * roles they still hold, as the one of `ResignedGuard` does.
    */
   async check(
     user: IAuthUser,
@@ -56,6 +58,9 @@ export class ScreenAccessService {
       attempted: composePermissionCode(module, action),
       reason,
       module,
+      relatedCompanyIds: user.hasResigned
+        ? await this.workingCompany.findCurrentRoleCompanyIds(user.id)
+        : undefined,
     });
     throw new AppException(
       HttpStatus.FORBIDDEN,
@@ -69,6 +74,11 @@ export class ScreenAccessService {
     module: EAuditModule,
     action: EPermissionAction,
   ): Promise<EAuditRejectionReason | null> {
+    // QT-43.4 e, on its own and not only through a session without a company: this route is open to
+    // them because it never lets them through.
+    if (user.hasResigned) {
+      return EAuditRejectionReason.MissingPermission;
+    }
     const held = await this.permissions.findHeld(user.id, user.activeCompanyId);
     if (!hasPermission(held, module, action)) {
       return EAuditRejectionReason.MissingPermission;

@@ -213,6 +213,7 @@ describe('partner directory', () => {
         email: actor.user.email,
         role: actor.user.role,
         mustChangePassword: false,
+        hasResigned: false,
         activeCompanyId: actor.companyId,
         sessionId: randomUUID(),
       };

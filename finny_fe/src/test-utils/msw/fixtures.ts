@@ -343,6 +343,7 @@ export const sessionUserFixture: TAuthUser = {
   mustChangePassword: false,
   permissions: [],
   isAdministrator: false,
+  hasResigned: false,
 };
 
 const hoanLongRef: ICodedRef = {

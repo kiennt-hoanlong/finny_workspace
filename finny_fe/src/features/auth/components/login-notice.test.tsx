@@ -10,10 +10,17 @@ import type { ILoginNotice, IWorkingCompany } from '@finny/shared';
 
 const HOAN_LONG = { id: 'c-1', code: 'HL', name: 'Hoàn Long', shortName: null, isActive: true };
 
-const renderLandingPage = (notice: ILoginNotice | null, activeCompany: IWorkingCompany | null) => {
+const RESIGNED =
+  'Bạn đã nghỉ việc ở mọi pháp nhân nên chỉ xem được Hồ sơ của tôi. Nếu bạn đã đi làm lại, hãy báo bộ phận Nhân sự';
+
+const renderLandingPage = (
+  notice: ILoginNotice | null,
+  activeCompany: IWorkingCompany | null,
+  hasResigned = false,
+) => {
   server.use(
     http.get('*/api/backend/auth/me', () =>
-      HttpResponse.json({ ...sessionUserFixture, activeCompany }),
+      HttpResponse.json({ ...sessionUserFixture, activeCompany, hasResigned }),
     ),
   );
   const view = renderWithProviders(<LoginNotice />, { locale: 'vi' });
@@ -30,12 +37,7 @@ describe('LoginNotice', () => {
       null,
       'Tài khoản chưa có vai trò ở pháp nhân nào. Hãy liên hệ quản trị viên',
     ],
-    [
-      '5c',
-      { code: ELoginNotice.Resigned, defaultCompanyName: null },
-      null,
-      'Bạn đã nghỉ việc ở mọi công ty nên chỉ xem được Hồ sơ của tôi. Nếu bạn đã đi làm lại, hãy báo bộ phận Nhân sự',
-    ],
+    ['5c', { code: ELoginNotice.Resigned, defaultCompanyName: null }, null, RESIGNED],
     [
       '5d, default company inactive',
       { code: ELoginNotice.DefaultCompanyInactive, defaultCompanyName: 'Mindra' },
@@ -51,6 +53,16 @@ describe('LoginNotice', () => {
   ])('shows the message of branch %s', async (_branch, notice, activeCompany, text) => {
     await renderLandingPage(notice, activeCompany);
     expect(await screen.findByText(text)).toBeInTheDocument();
+  });
+
+  it('tells someone who resigned on every visit, as after a reload (H50)', async () => {
+    await renderLandingPage(null, null, true);
+    expect(await screen.findByText(RESIGNED)).toBeInTheDocument();
+  });
+
+  it('tells them once when the login says so too (H49)', async () => {
+    await renderLandingPage({ code: ELoginNotice.Resigned, defaultCompanyName: null }, null, true);
+    expect(await screen.findAllByText(RESIGNED)).toHaveLength(1);
   });
 
   it('shows nothing on a visit that does not come from a login', async () => {

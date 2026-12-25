@@ -61,6 +61,7 @@ describe('SessionsService', () => {
       role: EUserRole.User,
       mustChangePassword: false,
       activeCompanyId: null,
+      hasResigned: false,
     };
 
     it('answers the owner of a live session together with the session id', async () => {

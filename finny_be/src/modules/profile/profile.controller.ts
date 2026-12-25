@@ -10,6 +10,7 @@ import {
   Patch,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiNoContentResponse, ApiTags } from '@nestjs/swagger';
+import { AllowResigned } from '../../common/decorators/allow-resigned.decorator';
 import { AuditContext } from '../../common/decorators/audit-context.decorator';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { IAuditContext } from '../../common/interfaces/audit-context.interface';
@@ -31,6 +32,7 @@ import { IMyProfileView } from './profile.view';
 export class ProfileController {
   constructor(private readonly profile: ProfileService) {}
 
+  @AllowResigned()
   @ApiEnvelope(MyProfileResponseDto)
   @Get('profile')
   find(@CurrentUser() user: IAuthUser): Promise<IMyProfileView> {

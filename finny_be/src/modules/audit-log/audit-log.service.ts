@@ -48,6 +48,8 @@ export interface IAuditRejection {
   objectId?: string | null;
   /** The company of that record; the company the caller works in when left out. */
   companyId?: string | null;
+  /** For a caller who works in no company: those whose monthly report tells of it (QT-46.3 b). */
+  relatedCompanyIds?: string[];
 }
 
 /** What is asked of the log about one record of a company, or of the group (`null`). */
@@ -280,6 +282,7 @@ export class AuditLogService {
         objectType: rejection.objectType ?? EAuditObjectType.Screen,
         objectId: rejection.objectId ?? null,
         companyId: rejection.companyId === undefined ? context.companyId : rejection.companyId,
+        relatedCompanyIds: rejection.relatedCompanyIds,
         after: { path, attempted, reason },
       }),
     );

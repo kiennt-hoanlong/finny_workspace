@@ -2,6 +2,7 @@ import { ITokenPair, IWorkingCompany } from '@finny/shared';
 import { Body, Controller, Get, HttpCode, HttpStatus, Post } from '@nestjs/common';
 import { ApiBearerAuth, ApiNoContentResponse, ApiTags } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
+import { AllowResigned } from '../../common/decorators/allow-resigned.decorator';
 import { AllowTemporaryPassword } from '../../common/decorators/allow-temporary-password.decorator';
 import { AuditContext } from '../../common/decorators/audit-context.decorator';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
@@ -53,6 +54,7 @@ export class AuthController {
 
   @ApiBearerAuth()
   @AllowTemporaryPassword()
+  @AllowResigned()
   @HttpCode(HttpStatus.NO_CONTENT)
   @ApiNoContentResponse({ description: 'The session has ended: its tokens are refused' })
   @ApiErrors(HttpStatus.UNAUTHORIZED)
@@ -77,6 +79,7 @@ export class AuthController {
 
   @ApiBearerAuth()
   @AllowTemporaryPassword()
+  @AllowResigned()
   @ApiEnvelope(SessionUserResponseDto)
   @ApiErrors(HttpStatus.UNAUTHORIZED, HttpStatus.NOT_FOUND)
   @Get('me')

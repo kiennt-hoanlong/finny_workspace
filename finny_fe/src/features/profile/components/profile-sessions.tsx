@@ -2,27 +2,13 @@ import { useState } from 'react';
 
 import { useTranslation } from 'react-i18next';
 
-import {
-  Badge,
-  Button,
-  Callout,
-  DataGrid,
-  GridBody,
-  GridCell,
-  GridHead,
-  GridHeaderCell,
-  GridRow,
-} from '@mindra-ui';
+import { Button, Callout } from '@mindra-ui';
 
-import {
-  formatProfileTime,
-  formatSessionDevice,
-  getProfileErrorTextKey,
-  SESSION_DEVICE_LABEL_KEYS,
-} from '../format';
+import { getProfileErrorTextKey } from '../format';
 import { useEndMySessionMutation } from '../hooks';
 import { EndSessionDialog } from './end-session-dialog';
 import { ProfileCard } from './profile-card';
+import { ProfileSessionTable } from './profile-session-table';
 import styles from './profile.module.css';
 
 import type { IProfileSession } from '@finny/shared';
@@ -52,43 +38,14 @@ export const ProfileSessions = ({ sessions }: { sessions: IProfileSession[] }) =
           tone="destructive"
         />
       ) : null}
-      <div className={styles.tableScroll}>
-        <DataGrid>
-          <GridHead>
-            <GridRow>
-              <GridHeaderCell>{t('sessions.device')}</GridHeaderCell>
-              <GridHeaderCell>{t('sessions.ip')}</GridHeaderCell>
-              <GridHeaderCell>{t('sessions.startedAt')}</GridHeaderCell>
-              <GridHeaderCell>{t('sessions.endsBy')}</GridHeaderCell>
-              <GridHeaderCell>{t('sessions.action')}</GridHeaderCell>
-            </GridRow>
-          </GridHead>
-          <GridBody>
-            {sessions.map((session) => (
-              <GridRow key={session.id}>
-                <GridCell>
-                  {formatSessionDevice(
-                    t(SESSION_DEVICE_LABEL_KEYS[session.device]),
-                    session.browser,
-                  )}
-                </GridCell>
-                <GridCell>{session.ip}</GridCell>
-                <GridCell>{formatProfileTime(session.startedAt)}</GridCell>
-                <GridCell>{formatProfileTime(session.endsBy)}</GridCell>
-                <GridCell type="status">
-                  {session.isCurrent ? (
-                    <Badge variant="info">{t('sessions.current')}</Badge>
-                  ) : (
-                    <Button onClick={() => setAsked(session)} size="sm" variant="outline">
-                      {t('sessions.end')}
-                    </Button>
-                  )}
-                </GridCell>
-              </GridRow>
-            ))}
-          </GridBody>
-        </DataGrid>
-      </div>
+      <ProfileSessionTable
+        sessions={sessions}
+        renderAction={(session) => (
+          <Button onClick={() => setAsked(session)} size="sm" variant="outline">
+            {t('sessions.end')}
+          </Button>
+        )}
+      />
       <EndSessionDialog
         isPending={isPending}
         onCancel={() => setAsked(null)}

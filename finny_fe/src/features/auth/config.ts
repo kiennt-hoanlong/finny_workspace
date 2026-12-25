@@ -22,15 +22,17 @@ export const getSafeRedirectPath = (value: unknown, fallback: string): string =>
 };
 
 /**
- * Where a signed-in user lands: the change-password page while the password is temporary; "Hồ sơ
- * của tôi" without a working company, since no other page is open to them (FIN-01 UC 4.1, 5b);
- * otherwise the page asked for.
+ * Where a signed-in user lands: "Hồ sơ của tôi" for someone who resigned everywhere, on a temporary
+ * password or not (FIN-01 UC 4.1, 5c); the change-password page while the password is temporary;
+ * the profile again without a working company, since no other page is open to them (5b); otherwise
+ * the page asked for.
  */
 export const getLandingPath = (
-  user: Pick<TAuthUser, 'mustChangePassword' | 'activeCompany'>,
+  user: Pick<TAuthUser, 'mustChangePassword' | 'activeCompany' | 'hasResigned'>,
   redirectTo: unknown,
   fallback: string,
 ): string => {
+  if (user.hasResigned) return PROFILE_PATH;
   if (user.mustChangePassword) return CHANGE_PASSWORD_PATH;
   if (user.activeCompany === null) return PROFILE_PATH;
   return getSafeRedirectPath(redirectTo, fallback);

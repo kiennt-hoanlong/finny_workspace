@@ -32,7 +32,8 @@ interface IUserMenuProps {
 /**
  * Figma "Account Trigger" with "Menu / Tài khoản": the signed-in user's initials, opening their
  * name, their profile (FIN-01 UC 4.2, open to every user), the items other features add after it
- * (`children`, such as "Đề nghị chờ tôi duyệt") and the logout.
+ * (`children`, such as "Đề nghị chờ tôi duyệt") and the logout. Those items are left out for someone
+ * who resigned everywhere (UC 4.1, 5c): not mounted, they ask the server nothing.
  */
 export const UserMenu = ({ children, badge }: IUserMenuProps) => {
   const { t } = useTranslation('common');
@@ -67,7 +68,7 @@ export const UserMenu = ({ children, badge }: IUserMenuProps) => {
         <MenuItem icon={<UsersIcon />} onSelect={handleOpenProfile}>
           {t('auth.profile')}
         </MenuItem>
-        {children}
+        {user.hasResigned ? null : children}
         <MenuItem disabled={isPending} icon={<ArrowLeftIcon />} onSelect={handleLogout}>
           {t('auth.logout')}
         </MenuItem>

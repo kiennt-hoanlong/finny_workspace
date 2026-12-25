@@ -10,7 +10,10 @@ export interface IAuthUser {
   email: string;
   role: EUserRole;
   mustChangePassword: boolean;
+  /** `null` as well for someone who resigned everywhere, whatever the session was opened in. */
   activeCompanyId: string | null;
+  /** FIN-01 QT-43.4: has employee records and every one of them has ended, as of this request. */
+  hasResigned: boolean;
   /** The session the access token belongs to: what logging out ends. */
   sessionId: string;
 }

@@ -9,12 +9,16 @@ import { useCompanySwitchError } from '../use-working-company';
 
 /**
  * Above the page: why the last change of the working company was refused (FIN-01 UC 4.3, 3a),
- * and that the working company is inactive, so nothing in it can be written (3c).
+ * and that the working company is inactive, so nothing in it can be written (3c). Nothing for
+ * someone who resigned everywhere: `LoginNotice` alone says why (UC 4.1, 5c, issue #121), and the
+ * refused change, kept with the mutation, would otherwise outlive the page it was asked on.
  */
 export const WorkingCompanyNotice = () => {
   const { t } = useTranslation('common');
   const { data: user } = useSessionQuery();
   const switchError = useCompanySwitchError();
+  if (user?.hasResigned) return null;
+
   const company = user?.activeCompany ?? null;
 
   const isRoleGone =

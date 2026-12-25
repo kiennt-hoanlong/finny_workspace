@@ -48,6 +48,13 @@ export class SessionUserResponseDto extends UserResponseDto implements TSessionU
       'lists none of FIN-03, and its pages say why (FIN-03 §1, UC 4.2 1a)',
   })
   isAdministrator!: boolean;
+
+  @ApiProperty({
+    description:
+      'Resigned at every company while the account is still open (FIN-01 QT-43.4 e): no company, no ' +
+      'permission, and every request but the profile and logging out answers RESIGNED_PROFILE_ONLY',
+  })
+  hasResigned!: boolean;
 }
 
 class LoginNoticeResponseDto implements ILoginNotice {

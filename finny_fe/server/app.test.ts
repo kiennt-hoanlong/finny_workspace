@@ -30,6 +30,7 @@ const user = {
   mustChangePassword: false,
   permissions: ['FIN-01.view'],
   isAdministrator: false,
+  hasResigned: false,
 };
 const credentials = { email: user.email, password: 'password123' };
 
@@ -94,6 +95,25 @@ describe('POST /api/auth/login', () => {
       expect.stringMatching(/^access_token=a-1;.*HttpOnly/i),
       expect.stringMatching(/^refresh_token=r-1;.*HttpOnly/i),
     ]);
+  });
+
+  it.each([
+    ['what the backend says', { hasResigned: true }, true],
+    ['no, for a backend from before the field', { hasResigned: undefined }, false],
+  ])('tells whether the user has resigned: %s (E70)', async (_what, sent, told) => {
+    const notice = { code: ELoginNotice.Resigned, defaultCompanyName: null };
+    server.use(
+      http.post(`${API}/auth/login`, () =>
+        HttpResponse.json({
+          success: true,
+          data: { user: { ...user, ...sent }, notice, accessToken: 'a-1', refreshToken: 'r-1' },
+        }),
+      ),
+    );
+
+    const response = await post('/api/auth/login', { body: credentials });
+
+    expect(await response.json()).toEqual({ user: { ...user, hasResigned: told }, notice });
   });
 
   it.each([EApiErrorCode.LoginLocked, EApiErrorCode.LoginLockStarted])(

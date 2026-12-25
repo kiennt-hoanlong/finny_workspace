@@ -26,6 +26,8 @@ export const EApiErrorCode = {
   TemporaryPasswordExpired: 'TEMPORARY_PASSWORD_EXPIRED',
   TemporaryPasswordExpiredAdministrator: 'TEMPORARY_PASSWORD_EXPIRED_ADMINISTRATOR',
   PasswordChangeRequired: 'PASSWORD_CHANGE_REQUIRED',
+  /** The caller resigned everywhere (FIN-01 QT-43.4 e): only their own profile and logging out. */
+  ResignedProfileOnly: 'RESIGNED_PROFILE_ONLY',
   PermissionDenied: 'PERMISSION_DENIED',
   NoRoleAtCompany: 'NO_ROLE_AT_COMPANY',
   WorkingCompanyChanged: 'WORKING_COMPANY_CHANGED',

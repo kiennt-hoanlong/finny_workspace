@@ -1,0 +1,65 @@
+import { composePermissionCode, EAuditModule, EPermissionAction } from '@finny/shared';
+import { act, screen, waitFor } from '@testing-library/react';
+import { http, HttpResponse } from 'msw';
+
+import { renderWithProviders, server, sessionUserFixture } from '@/test-utils';
+
+import { useIsApprovalParticipant, useSidebarModules } from './hooks';
+import { accessKeys } from './queries';
+
+import type { TAuthUser } from '@/features/auth';
+
+const VIEW_USERS = composePermissionCode(EAuditModule.Fin01, EPermissionAction.View);
+
+const Frame = () => {
+  const modules = useSidebarModules();
+  const isParticipant = useIsApprovalParticipant();
+  return (
+    <>
+      <p>{`participant: ${String(isParticipant)}`}</p>
+      <ul>
+        {modules.map(({ id }) => (
+          <li key={id}>{id}</li>
+        ))}
+      </ul>
+    </>
+  );
+};
+
+/** Serves the session and counts how often the frame asks about requests to the CEO. */
+const signInAs = (user: Partial<TAuthUser>): { reads: number } => {
+  const counter = { reads: 0 };
+  server.use(
+    http.get('*/api/backend/auth/me', () => HttpResponse.json({ ...sessionUserFixture, ...user })),
+    http.get('*/api/backend/approvals/access', () => {
+      counter.reads += 1;
+      return HttpResponse.json({ isVisible: true });
+    }),
+  );
+  return counter;
+};
+
+describe('the data of the frame', () => {
+  it('is read for someone who still works', async () => {
+    const counter = signInAs({ permissions: [VIEW_USERS] });
+    renderWithProviders(<Frame />);
+
+    expect(await screen.findByText('participant: true')).toBeInTheDocument();
+    expect(screen.getByText('system')).toBeInTheDocument();
+    expect(counter.reads).toBe(1);
+  });
+
+  it('is neither read nor taken from the cache for someone who resigned (E71, E72)', async () => {
+    const counter = signInAs({ permissions: [], activeCompany: null, hasResigned: true });
+    const { queryClient } = renderWithProviders(<Frame />);
+    act(() => {
+      queryClient.setQueryData(accessKeys.approvals(), { isVisible: true });
+    });
+    await waitFor(() => expect(queryClient.isFetching()).toBe(0));
+
+    expect(screen.getByText('participant: false')).toBeInTheDocument();
+    expect(screen.queryAllByRole('listitem')).toEqual([]);
+    await act(async () => queryClient.invalidateQueries());
+    expect(counter.reads).toBe(0);
+  });
+});

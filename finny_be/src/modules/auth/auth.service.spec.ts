@@ -375,6 +375,18 @@ describe('AuthService', () => {
         expect(recordedReasons()).toEqual([LoginFailureReason.WRONG_PASSWORD]);
       });
 
+      it('says in the session that the user resigned everywhere (5c, QT-43.4 e)', async () => {
+        workingCompany.chooseAtLogin.mockResolvedValue({
+          activeCompany: null,
+          notice: { code: ELoginNotice.Resigned, defaultCompanyName: null },
+        });
+
+        await expect(login()).resolves.toMatchObject({
+          user: { hasResigned: true, activeCompany: null },
+          notice: { code: ELoginNotice.Resigned },
+        });
+      });
+
       it('saves the whole login in one transaction and answers the session it opened', async () => {
         const notice = { code: ELoginNotice.NoRoleAtDefaultCompany, defaultCompanyName: 'Mindra' };
         workingCompany.chooseAtLogin.mockResolvedValue({ activeCompany: company, notice });
@@ -386,6 +398,7 @@ describe('AuthService', () => {
             permissions: ['FIN-01.view'],
             isAdministrator: false,
             mustChangePassword: false,
+            hasResigned: false,
           },
           notice,
           accessToken: 'access',
@@ -683,6 +696,7 @@ describe('AuthService', () => {
       sessionId: 'session-1',
       mustChangePassword: false,
       activeCompanyId: null,
+      hasResigned: false,
     });
 
     expect(sessions.end).toHaveBeenCalledWith('session-1', {
@@ -690,6 +704,25 @@ describe('AuthService', () => {
       endedById: account.id,
     });
   });
+
+  it.each([true, false])(
+    'reads back the session with whether the user resigned (%s)',
+    async (hasResigned) => {
+      workingCompany.findById.mockResolvedValue(null);
+
+      await expect(
+        service.me({
+          id: account.id,
+          email: EMAIL,
+          role: 'USER',
+          sessionId: 'session-1',
+          mustChangePassword: false,
+          activeCompanyId: null,
+          hasResigned,
+        }),
+      ).resolves.toMatchObject({ hasResigned });
+    },
+  );
 
   describe('switching the working company', () => {
     const caller = {
@@ -699,6 +732,7 @@ describe('AuthService', () => {
       sessionId: 'session-1',
       mustChangePassword: false,
       activeCompanyId: 'company-0',
+      hasResigned: false,
     };
 
     it('answers the session as it is at the new company', async () => {

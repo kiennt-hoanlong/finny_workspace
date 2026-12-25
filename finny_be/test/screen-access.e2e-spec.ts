@@ -7,13 +7,15 @@ import {
   EPermissionAction,
   IScreenCheckInput,
   IWorkingCompany,
+  PERMISSION_CATALOGUE,
 } from '@finny/shared';
 import { CompanyRole } from '@prisma/client';
-import { createCompany, grantRole, ICompanyActor, registerAt } from './support/actors';
+import { allow, createCompany, grantRole, ICompanyActor, registerAt } from './support/actors';
 import { IReply } from './support/api';
 import { ITestApp, startApp } from './support/app';
 import { resetDatabase } from './support/database';
 import { allowPartnerDirectory } from './support/partners';
+import { answerOf, createEmployed, openSessionOf, resign } from './support/resigned';
 
 const { Fin03 } = EAuditModule;
 const { View, Create } = EPermissionAction;
@@ -110,5 +112,71 @@ describe('FIN-01 NFR 11: a page opened without its cell is refused and logged', 
 
     expect(replies.map(({ status }) => status)).toEqual([400, 400, 400, 400]);
     expect(await rejections()).toEqual([]);
+  });
+
+  describe('someone who resigned everywhere (QT-43.4 e)', () => {
+    const cells = Object.values(EAuditModule).flatMap((module) =>
+      PERMISSION_CATALOGUE[module].map((action): [EAuditModule, EPermissionAction] => [
+        module,
+        action,
+      ]),
+    );
+    const checkCell = (token: string, [module, action]: [EAuditModule, EPermissionAction]) =>
+      app.api.post('/access/screen-checks', { token, body: { module, action, path: '/anything' } });
+
+    it('R53 is refused every cell there is, by a new session and by one opened before', async () => {
+      await allow(app, CompanyRole.CHIEF_ACCOUNTANT, cells);
+      expect(cells.length).toBeGreaterThan(30);
+      const person = await createEmployed(app, hoanLong, CompanyRole.CHIEF_ACCOUNTANT);
+      const older = await openSessionOf(app, person);
+      for (const cell of cells) {
+        expect((await checkCell(older.token, cell)).status).toBe(204);
+      }
+      await resign(app, person.id);
+      const recent = await openSessionOf(app, person);
+      const sessions = () =>
+        app.prisma.session.findMany({
+          where: { userId: person.id },
+          select: { id: true, activeCompanyId: true, endedAt: true },
+          orderBy: { createdAt: 'asc' },
+        });
+      const before = await sessions();
+      const lines = await app.prisma.auditLog.count();
+
+      for (const { token } of [older, recent]) {
+        for (const cell of cells) {
+          const reply = await checkCell(token, cell);
+          expect(answerOf(reply)).toEqual([403, EApiErrorCode.PermissionDenied]);
+          expect(reply.data).toBeUndefined();
+        }
+      }
+
+      expect(await sessions()).toEqual(before);
+      expect(await app.prisma.auditLog.count()).toBe(lines + 2 * cells.length);
+      const reasons = (await rejections()).map(({ after }) => (after as { reason: string }).reason);
+      expect(new Set(reasons)).toEqual(new Set([EAuditRejectionReason.MissingPermission]));
+    });
+
+    it('R54 answers 400 to a cell or an address that is not one, and logs nothing', async () => {
+      const person = await createEmployed(app, hoanLong, CompanyRole.ACCOUNTANT);
+      const { token } = await openSessionOf(app, person);
+      await resign(app, person.id);
+
+      const bodies = [
+        { module: Fin03, action: EPermissionAction.Post, path: '/partners' },
+        { module: Fin03, action: View, path: '/partners?q=An' },
+        { module: Fin03, action: View, path: 'partners' },
+        { module: Fin03, action: View, path: `/${'a'.repeat(512)}` },
+        { module: 'FIN-99', action: View, path: '/partners' },
+        {},
+      ];
+      const replies = [];
+      for (const body of bodies) {
+        replies.push(await app.api.post('/access/screen-checks', { token, body }));
+      }
+
+      expect(replies.map(({ status }) => status)).toEqual(bodies.map(() => 400));
+      expect(await rejections()).toEqual([]);
+    });
   });
 });
