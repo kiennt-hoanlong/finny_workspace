@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { EAuditAction, ECatalogStatus, EReportTemplate } from '@finny/shared';
+import { EAuditAction, EReportTemplate } from '@finny/shared';
 import { Prisma } from '@prisma/client';
 import { ISeedCashFlowMapping } from '../../cash-flow-mappings/cash-flow-mapping-seed.rules';
 import { composeMappingEntry } from '../../cash-flow-mappings/cash-flow-mapping.errors';
@@ -20,7 +20,6 @@ interface ICatalogRef {
   id: string;
   code: string;
   name: string;
-  isActive: boolean;
 }
 
 /** What a row may point to: shared accounts, sample entries and the lines of B03. */
@@ -68,6 +67,7 @@ const composeAddition = (
   };
 };
 
+/** Whatever the status of what it points to: a row takes any (Open questions 8 of US-13). */
 const planAdded = (
   { accounts, entries, lines, rows }: IMappingCatalogs,
   seed: ISeedCashFlowMapping,
@@ -96,10 +96,7 @@ const planAdded = (
   if (!account || missing.length > 0) {
     return { ...EMPTY_PLAN, missing: missing.map((what) => `${what}, của ${text}`) };
   }
-  const stopped = [account, entry].find((ref) => ref?.isActive === false);
-  return stopped
-    ? { ...EMPTY_PLAN, notes: [`Không thêm ${text}: ${stopped.code} đang Ngừng dùng`] }
-    : composeAddition(seed, account, entry, line);
+  return composeAddition(seed, account, entry, line);
 };
 
 export const planMappings = (
@@ -109,30 +106,15 @@ export const planMappings = (
 
 const REF_SELECT = { id: true, code: true, name: true } as const;
 
-const readCatalogs = async (tx: Prisma.TransactionClient): Promise<IMappingCatalogs> => {
-  const toRef = ({
-    status,
-    ...ref
-  }: Omit<ICatalogRef, 'isActive'> & { status: ECatalogStatus }) => ({
-    ...ref,
-    isActive: status === ECatalogStatus.Active,
-  });
-  const accounts = await tx.account.findMany({
-    where: { companyId: null },
-    select: { ...REF_SELECT, status: true },
-  });
-  const entries = await tx.sampleEntry.findMany({ select: { ...REF_SELECT, status: true } });
-  const lines = await tx.reportLine.findMany({
+const readCatalogs = async (tx: Prisma.TransactionClient): Promise<IMappingCatalogs> => ({
+  accounts: await tx.account.findMany({ where: { companyId: null }, select: REF_SELECT }),
+  entries: await tx.sampleEntry.findMany({ select: REF_SELECT }),
+  lines: await tx.reportLine.findMany({
     where: { template: EReportTemplate.B03 },
     select: REF_SELECT,
-  });
-  return {
-    accounts: accounts.map(toRef),
-    entries: entries.map(toRef),
-    lines: lines.map((line) => ({ ...line, isActive: true })),
-    rows: await readMappingRows(tx),
-  };
-};
+  }),
+  rows: await readMappingRows(tx),
+});
 
 /** FIN-02 QT-90 e: the eleven rows Bảng 4.19b gained. */
 export const cashFlowMappingsStep: ISeedUpdateStep = {

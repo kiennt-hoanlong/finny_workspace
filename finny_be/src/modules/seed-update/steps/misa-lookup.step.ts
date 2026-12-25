@@ -1,5 +1,3 @@
-import { ECatalogStatus } from '@finny/shared';
-import { Prisma } from '@prisma/client';
 import { composeMisaAccountEntry } from '../../misa-accounts/misa-account-choice';
 import {
   MISA_RULES_2026_12_23,
@@ -7,6 +5,7 @@ import {
 } from '../../misa-accounts/misa-account-seed.rules';
 import { readNewSeedRows, readOldSeedRows } from '../seed-files';
 import { describeCells, mergePlans, planSeedRow, TSeedCellFormats } from '../seed-row-plan';
+import { ISeedTargetAccount, readTargetAccounts } from '../seed-target-accounts';
 import { EMPTY_PLAN, ISeedUpdatePlan, ISeedUpdateStep } from '../seed-update-step';
 
 /** A row of the lookup whose Finny account the files and the rules changed. */
@@ -26,13 +25,6 @@ export interface ILookupRow {
   isEdited: boolean;
 }
 
-/** A shared account a row changes to, with why no entry is posted to it, or `null`. */
-export interface ILookupTarget {
-  id: string;
-  code: string;
-  problem: string | null;
-}
-
 type TCells = { finnyCode: string | null };
 
 const FORMATS: TSeedCellFormats<TCells> = {
@@ -41,7 +33,7 @@ const FORMATS: TSeedCellFormats<TCells> = {
 
 const planRow = (
   row: ILookupRow,
-  target: ILookupTarget | undefined,
+  target: ISeedTargetAccount | undefined,
   { code, before, after, isNewAccount }: ILookupChange,
 ): ISeedUpdatePlan => {
   const text = `Tài khoản MISA cũ ${code}`;
@@ -85,7 +77,7 @@ const planRow = (
 
 export const planMisaLookup = (
   rows: readonly ILookupRow[],
-  targets: readonly ILookupTarget[],
+  targets: readonly ISeedTargetAccount[],
   changes: readonly ILookupChange[],
 ): ISeedUpdatePlan =>
   mergePlans(
@@ -128,28 +120,12 @@ export const findLookupChanges = (chartCodes: ReadonlySet<string>): ILookupChang
   );
 };
 
-const readTargets = async (tx: Prisma.TransactionClient): Promise<ILookupTarget[]> => {
-  const accounts = await tx.account.findMany({
-    where: { companyId: null },
-    select: { id: true, code: true, parentId: true, status: true, postingLocked: true },
-  });
-  const parentIds = new Set(accounts.map(({ parentId }) => parentId));
-  return accounts.map(({ id, code, status, postingLocked }) => {
-    const problems = [
-      ...(status === ECatalogStatus.Active ? [] : ['đang Ngừng dùng']),
-      ...(postingLocked ? ['đang Khóa ghi sổ'] : []),
-      ...(parentIds.has(id) ? ['đã có tài khoản con dùng chung'] : []),
-    ];
-    return { id, code, problem: problems[0] ?? null };
-  });
-};
-
 /** FIN-02 QT-30 b, c: the lookup of old MISA accounts, by the chart file and the rules of 23/12. */
 export const misaLookupStep: ISeedUpdateStep = {
   name: 'misa-lookup-23-12',
   title: 'Tài khoản Finny của bảng tra tài khoản MISA cũ',
   plan: async (tx) => {
-    const targets = await readTargets(tx);
+    const targets = await readTargetAccounts(tx);
     const changes = findLookupChanges(new Set(targets.map(({ code }) => code)));
     const rows = await tx.misaAccount.findMany({
       where: { code: { in: changes.map(({ code }) => code) } },

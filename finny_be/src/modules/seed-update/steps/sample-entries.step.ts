@@ -1,4 +1,4 @@
-import { EAuditAction, ECatalogStatus } from '@finny/shared';
+import { EAuditAction } from '@finny/shared';
 import { Prisma } from '@prisma/client';
 import {
   ISeedSampleEntryLine,
@@ -12,6 +12,7 @@ import {
 } from '../../sample-entries/sample-entry.view';
 import { readNewSeedRows, readOldSeedRows } from '../seed-files';
 import { mergePlans, planSeedRow, TSeedCellFormats } from '../seed-row-plan';
+import { ISeedTargetAccount, readTargetAccounts } from '../seed-target-accounts';
 import { EMPTY_PLAN, ISeedUpdatePlan, ISeedUpdateStep } from '../seed-update-step';
 
 const FILE = 'nap-san-nghiep-vu-mau.csv';
@@ -50,13 +51,6 @@ export const findSampleLineChanges = (
     return [{ code, lineNo, before: cellsOf(old), after: cellsOf(line) }];
   });
 
-/** A shared account a line changes to. */
-export interface ITargetAccount {
-  id: string;
-  code: string;
-  isActive: boolean;
-}
-
 type TLine = TSampleEntryRow['lines'][number];
 
 const currentOf = (line: TLine, names: readonly string[]): TChangedCells => {
@@ -69,7 +63,10 @@ const currentOf = (line: TLine, names: readonly string[]): TChangedCells => {
 };
 
 /** The columns a line is written with, its accounts by id. */
-const composeLineData = (after: TChangedCells, accounts: ReadonlyMap<string, ITargetAccount>) => {
+const composeLineData = (
+  after: TChangedCells,
+  accounts: ReadonlyMap<string, ISeedTargetAccount>,
+) => {
   const idOf = (code: string | null | undefined) => accounts.get(code ?? '')?.id;
   const debitAccountId = idOf(after.debitCode);
   const creditAccountId = idOf(after.creditCode);
@@ -80,16 +77,16 @@ const composeLineData = (after: TChangedCells, accounts: ReadonlyMap<string, ITa
   };
 };
 
-/** QT-04: why a line may not take one of its new accounts (Open questions 8 of US-13). */
+/** Why a line may not take one of its new accounts (Open questions 8 of US-13). */
 const findTargetProblem = (
   after: TChangedCells,
-  accounts: ReadonlyMap<string, ITargetAccount>,
+  accounts: ReadonlyMap<string, ISeedTargetAccount>,
 ): string | null => {
   const problems = [after.debitCode, after.creditCode].flatMap((code) => {
     if (code === undefined || code === null) return [];
     const account = accounts.get(code);
     if (!account) return [`không có tài khoản dùng chung ${code}`];
-    return account.isActive ? [] : [`tài khoản ${code} đang Ngừng dùng`];
+    return account.problem === null ? [] : [`tài khoản ${code} ${account.problem}`];
   });
   return problems[0] ?? null;
 };
@@ -98,7 +95,7 @@ const findTargetProblem = (
 const planEntry = (
   row: TSampleEntryRow,
   changes: readonly ISampleLineChange[],
-  accounts: ReadonlyMap<string, ITargetAccount>,
+  accounts: ReadonlyMap<string, ISeedTargetAccount>,
 ): ISeedUpdatePlan => {
   const plans = changes.map(({ lineNo, before, after }) => {
     const text = `Nghiệp vụ mẫu ${row.code} dòng ${lineNo}`;
@@ -161,7 +158,7 @@ const planEntry = (
 
 export const planSampleEntries = (
   entries: readonly TSampleEntryRow[],
-  targets: readonly ITargetAccount[],
+  targets: readonly ISeedTargetAccount[],
   changes: readonly ISampleLineChange[],
 ): ISeedUpdatePlan => {
   const accounts = new Map(targets.map((account) => [account.code, account]));
@@ -189,22 +186,10 @@ export const sampleEntriesStep: ISeedUpdateStep = {
       toSeedSampleEntryLines(readOldSeedRows(FILE)),
       toSeedSampleEntryLines(readNewSeedRows(FILE)),
     );
-    const accounts = await tx.account.findMany({
-      where: { companyId: null },
-      select: { id: true, code: true, status: true },
-    });
     const entries = await tx.sampleEntry.findMany({
       where: { isSeeded: true, code: { in: changes.map(({ code }) => code) } },
       select: SAMPLE_ENTRY_SELECT,
     });
-    return planSampleEntries(
-      entries,
-      accounts.map(({ id, code, status }) => ({
-        id,
-        code,
-        isActive: status === ECatalogStatus.Active,
-      })),
-      changes,
-    );
+    return planSampleEntries(entries, await readTargetAccounts(tx), changes);
   },
 };

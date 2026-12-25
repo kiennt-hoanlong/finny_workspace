@@ -56,7 +56,7 @@ const catalogs: IReportCatalogs = {
     ...new Set(
       [...oldRows, ...changes.added].flatMap((row) => [row.accountCode, row.contraAccountCode]),
     ),
-  ].flatMap((code) => (code === null ? [] : [{ ...refOf(code), isActive: true }])),
+  ].flatMap((code) => (code === null ? [] : [refOf(code)])),
   rows: oldRows
     .filter(({ template }) => template !== 'B03')
     .map((row) =>
@@ -214,19 +214,5 @@ describe('planReportLines (US-13 bước 2)', () => {
       'Tài khoản 4111, của dòng gắn 4111 vào chỉ tiêu 411 của B01',
     ]);
     expect(plan.changes).toHaveLength(20);
-  });
-
-  it('QT-04 adds no row with an account out of use, on either side', () => {
-    const plan = planOf({
-      accounts: catalogs.accounts.map((account) => ({
-        ...account,
-        isActive: account.code !== '1121',
-      })),
-    });
-
-    expect(plan.notes).toEqual([
-      'Không thêm dòng gắn 635 vào chỉ tiêu 24 của B02: tài khoản 1121 đang Ngừng dùng',
-    ]);
-    expect(plan.changes).toHaveLength(21);
   });
 });

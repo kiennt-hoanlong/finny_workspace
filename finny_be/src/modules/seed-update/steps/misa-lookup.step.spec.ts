@@ -1,5 +1,6 @@
 import { EAuditAction, EAuditObjectType } from '@finny/shared';
-import { ILookupChange, ILookupRow, ILookupTarget, planMisaLookup } from './misa-lookup.step';
+import { ISeedTargetAccount } from '../seed-target-accounts';
+import { ILookupChange, ILookupRow, planMisaLookup } from './misa-lookup.step';
 
 const CHANGES: ILookupChange[] = [
   { code: '334', before: null, after: '3341', isNewAccount: false },
@@ -14,12 +15,12 @@ const rowOf = (code: string, finny: string | null, isEdited = false): ILookupRow
   isEdited,
 });
 const ROWS = [rowOf('334', null), rowOf('1368', '1368'), rowOf('5112', null)];
-const target = (code: string, problem: string | null = null): ILookupTarget => ({
+const target = (code: string, problem: string | null = null): ISeedTargetAccount => ({
   ...refOf(code),
   problem,
 });
 const TARGETS = [target('3341'), target('1388'), target('5112')];
-const planOf = (rows: ILookupRow[] = ROWS, targets: ILookupTarget[] = TARGETS) =>
+const planOf = (rows: ILookupRow[] = ROWS, targets: ISeedTargetAccount[] = TARGETS) =>
   planMisaLookup(rows, targets, CHANGES);
 const withRow = (row: ILookupRow) => ROWS.map((other) => (other.code === row.code ? row : other));
 

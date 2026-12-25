@@ -129,6 +129,19 @@ describe('The seed update of the cash flow mapping (e2e)', () => {
       expect(await findSetupLines(app.prisma)).toHaveLength(11);
     });
 
+    it('adds the rows of an account or an entry out of use too (Open questions 8)', async () => {
+      await app.prisma.account.updateMany({
+        where: { code: '151' },
+        data: { status: 'INACTIVE' },
+      });
+      await app.prisma.sampleEntry.update({
+        where: { code: 'NV052' },
+        data: { status: 'INACTIVE' },
+      });
+
+      expect((await command.apply(cashFlowMappingsStep)).changed).toHaveLength(11);
+    });
+
     it('E35 leaves the row a user added under one of the keys', async () => {
       const theirs = await app.prisma.cashFlowMapping.create({
         data: {

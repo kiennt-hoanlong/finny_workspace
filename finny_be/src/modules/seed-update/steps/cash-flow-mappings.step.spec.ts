@@ -33,14 +33,12 @@ const rowOf = (seed: ISeedCashFlowMapping, over: Partial<TMappingRow> = {}): TMa
   updatedById: null,
   ...over,
 });
-const activeOf = (codes: readonly (string | null)[]) =>
-  [...new Set(codes)].flatMap((code) =>
-    code === null ? [] : [{ ...refOf(code), isActive: true }],
-  );
+const refsOf = (codes: readonly (string | null)[]) =>
+  [...new Set(codes)].flatMap((code) => (code === null ? [] : [refOf(code)]));
 const catalogs: IMappingCatalogs = {
-  accounts: activeOf(after.map(({ accountCode }) => accountCode)),
-  entries: activeOf(after.map(({ entryCode }) => entryCode)),
-  lines: activeOf(after.map(({ lineCode }) => lineCode)),
+  accounts: refsOf(after.map(({ accountCode }) => accountCode)),
+  entries: refsOf(after.map(({ entryCode }) => entryCode)),
+  lines: refsOf(after.map(({ lineCode }) => lineCode)),
   rows: before.map((row) => rowOf(row)),
 };
 const { INFLOW, OUTFLOW } = CashFlowDirection;
@@ -105,11 +103,9 @@ describe('planMappings (US-13 bước 4a)', () => {
     expect(plan.upToDate).toContain('dòng nối Tiền ra, 151: chỉ tiêu 02');
   });
 
-  it('names what a row points to and is gone, or out of use', () => {
+  it('names what a row points to and is gone', () => {
     const plan = planOf({
-      accounts: catalogs.accounts
-        .filter(({ code }) => code !== '157')
-        .map((account) => ({ ...account, isActive: account.code !== '352' })),
+      accounts: catalogs.accounts.filter(({ code }) => code !== '157'),
       entries: [],
     });
 
@@ -117,8 +113,7 @@ describe('planMappings (US-13 bước 4a)', () => {
       'Nghiệp vụ mẫu NV052, của dòng nối Tiền vào, 515, NV052',
       'Tài khoản 157, của dòng nối Tiền ra, 157',
     ]);
-    expect(plan.notes).toEqual(['Không thêm dòng nối Tiền ra, 352: 352 đang Ngừng dùng']);
-    expect(plan.changes).toHaveLength(8);
+    expect(plan.changes).toHaveLength(9);
   });
 });
 

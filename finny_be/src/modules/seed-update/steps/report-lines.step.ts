@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { EAuditAction, ECatalogStatus, EReportTemplate } from '@finny/shared';
+import { EAuditAction, EReportTemplate } from '@finny/shared';
 import { Prisma } from '@prisma/client';
 import { toSeedWord } from '../../accounts/account-seed.rules';
 import {
@@ -34,7 +34,6 @@ interface IReportAccount {
   id: string;
   code: string;
   name: string;
-  isActive: boolean;
 }
 
 /** The catalogues as they are: every line, the shared accounts, the rows of B01 and B02. */
@@ -203,6 +202,7 @@ const composeAddedRow = (
   isSeeded: true,
 });
 
+/** Whatever its account's status: a row takes one of any (Open questions 8 of US-13). */
 const planAddedRow = (catalogs: IReportCatalogs, row: ISeedReportLineAccount): ISeedUpdatePlan => {
   const text = `dòng gắn ${row.accountCode ?? ''} vào chỉ tiêu ${row.code} của ${row.template}`;
   const target = findTarget(catalogs, row);
@@ -216,13 +216,6 @@ const planAddedRow = (catalogs: IReportCatalogs, row: ISeedReportLineAccount): I
     return {
       ...EMPTY_PLAN,
       kept: [`người dùng đã tự thêm ${text} (${describeRow(taken)})`],
-    };
-  }
-  const stopped = [account, contraAccount].find((used) => used?.isActive === false);
-  if (stopped) {
-    return {
-      ...EMPTY_PLAN,
-      notes: [`Không thêm ${text}: tài khoản ${stopped.code} đang Ngừng dùng`],
     };
   }
   const data = composeAddedRow(target, row);
@@ -268,18 +261,14 @@ export const planReportLines = (
   ]);
 
 const readCatalogs = async (tx: Prisma.TransactionClient): Promise<IReportCatalogs> => {
-  const accounts = await tx.account.findMany({
-    where: { companyId: null },
-    select: { id: true, code: true, name: true, status: true },
-  });
   return {
     lines: await tx.reportLine.findMany({
       select: { id: true, template: true, code: true, isTotal: true, formula: true },
     }),
-    accounts: accounts.map(({ status, ...account }) => ({
-      ...account,
-      isActive: status === ECatalogStatus.Active,
-    })),
+    accounts: await tx.account.findMany({
+      where: { companyId: null },
+      select: { id: true, code: true, name: true },
+    }),
     rows: await tx.reportLineAccount.findMany({
       where: { reportLine: { template: { in: [EReportTemplate.B01, EReportTemplate.B02] } } },
       select: REPORT_LINE_ACCOUNT_SELECT,

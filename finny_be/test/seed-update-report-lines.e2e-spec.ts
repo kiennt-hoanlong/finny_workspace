@@ -221,6 +221,17 @@ describe('The seed update of the report lines (e2e)', () => {
     expect(await rowsOf(B01, '135', '1383')).toMatchObject([{ isSeeded: true }]);
   });
 
+  it('adds and changes the rows of an account out of use too (Open questions 8)', async () => {
+    await app.prisma.account.updateMany({
+      where: { code: { in: ['1282', '1121'] } },
+      data: { status: 'INACTIVE' },
+    });
+
+    expect(await command.apply(reportLinesStep)).toMatchObject({ status: 'DONE', notes: [] });
+
+    expect(await readSeededRows()).toHaveLength(164);
+  });
+
   it('E29 gives line 24 of B02 six contra accounts, and leaves the one it had', async () => {
     const [before] = await rowsOf(B02, '24', '635');
 

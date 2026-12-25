@@ -185,19 +185,31 @@ describe('The seed update of the sample entries (e2e)', () => {
     expect(await linesOf('NV006')).toEqual(['3383/1121', '3384/1121']);
   });
 
-  it('R17 leaves the lines of 1121 out of use, and changes the others', async () => {
+  it('R17 leaves the lines of 1121 out of use or with a child, and changes the others', async () => {
     await app.prisma.account.updateMany({
       where: { code: '1121' },
       data: { status: ECatalogStatus.Inactive },
+    });
+    await app.prisma.account.create({
+      data: {
+        code: '11111',
+        name: 'Quỹ văn phòng',
+        parentId: await accountId('1111'),
+        level: 3,
+        type: 'ASSET',
+      },
     });
 
     const { changed, notes } = await command.apply(sampleEntriesStep);
 
     expect(notes).toContain('Nghiệp vụ mẫu NV005 dòng 1 không đổi: tài khoản 1121 đang Ngừng dùng');
+    expect(notes).toContain(
+      'Nghiệp vụ mẫu NV044 dòng 1 không đổi: tài khoản 1111 đã có tài khoản con dùng chung',
+    );
     expect(changed.length + notes.length).toBe(29);
     expect(await linesOf('NV005')).toEqual(['334/112']);
     expect(await linesOf('NV001')).toEqual(['6421/3341']);
-    expect(await linesOf('NV044')).toEqual(['141/1111']);
+    expect(await linesOf('NV044')).toEqual(['141/111']);
   });
 
   describe('E45 with a user saving the same entry', () => {

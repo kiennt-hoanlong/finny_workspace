@@ -6,7 +6,8 @@ import {
 } from '../../sample-entries/sample-entry-seed.rules';
 import { TSampleEntryRow } from '../../sample-entries/sample-entry.view';
 import { readNewSeedRows, readOldSeedRows } from '../seed-files';
-import { findSampleLineChanges, ITargetAccount, planSampleEntries } from './sample-entries.step';
+import { ISeedTargetAccount } from '../seed-target-accounts';
+import { findSampleLineChanges, planSampleEntries } from './sample-entries.step';
 
 const FILE = 'nap-san-nghiep-vu-mau.csv';
 const before = toSeedSampleEntryLines(readOldSeedRows(FILE));
@@ -45,10 +46,10 @@ const entriesWith = (
       .map((line) => lineOf({ ...line, ...edits[`${code}.${line.lineNo}`] })),
     _count: { journalEntries: 0, cashFlowMappings: 0 },
   }));
-const TARGETS: ITargetAccount[] = ['1111', '1121', '3341'].map((code) => ({
+const TARGETS: ISeedTargetAccount[] = ['1111', '1121', '3341'].map((code) => ({
   id: code,
   code,
-  isActive: true,
+  problem: null,
 }));
 const planOf = (edits: Parameters<typeof entriesWith>[0] = {}, accounts = TARGETS) =>
   planSampleEntries(entriesWith(edits), accounts, changes);
@@ -152,7 +153,10 @@ describe('planSampleEntries (US-13 bước 3)', () => {
   it('R17 changes no line to an account out of use, or gone, and says which', () => {
     const plan = planOf(
       {},
-      TARGETS.map((account) => ({ ...account, isActive: account.code !== '1121' })),
+      TARGETS.map((account) => ({
+        ...account,
+        problem: account.code === '1121' ? 'đang Ngừng dùng' : null,
+      })),
     );
     const gone = planOf(
       {},
