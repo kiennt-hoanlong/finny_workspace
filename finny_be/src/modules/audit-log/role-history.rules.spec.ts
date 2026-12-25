@@ -28,7 +28,7 @@ const cell = (overrides: Partial<IHistoryLine>): IHistoryLine =>
   });
 
 describe('the history of a role (FIN-01 UC 4.11 step 7)', () => {
-  it('H43: a new name and a new description are one row each', () => {
+  it('H49: a new name and a new description are one row each', () => {
     const rows = explodeRoleLine(
       line({
         before: { displayName: 'Kế toán', description: 'Người làm kế toán' },
@@ -42,7 +42,7 @@ describe('the history of a role (FIN-01 UC 4.11 step 7)', () => {
     ]);
   });
 
-  it('H43, E62: a cell switched is one row naming the cell, off then on', () => {
+  it('H49, E80: a cell switched is one row naming the cell, off then on', () => {
     expect(explodeRoleLine(cell({ before: { isOn: false }, after: { isOn: true } }))).toEqual([
       expect.objectContaining({
         change: ERecordHistoryChange.PermissionChanged,
@@ -54,7 +54,7 @@ describe('the history of a role (FIN-01 UC 4.11 step 7)', () => {
     ]);
   });
 
-  it('E61: a cell the setup switched on gives no row', () => {
+  it('E79: a cell the setup switched on gives no row', () => {
     expect(
       explodeRoleLine(
         cell({
@@ -78,7 +78,7 @@ describe('the history of a role (FIN-01 UC 4.11 step 7)', () => {
       'a refused attempt',
       { action: EAuditAction.Rejected, after: { reason: 'HARD_LOCK', displayName: 'X' } },
     ],
-  ])('E63: %s gives no row', (_case, overrides) => {
+  ])('E81: %s gives no row', (_case, overrides) => {
     expect(explodeRoleLine(line(overrides))).toEqual([]);
   });
 });

@@ -122,13 +122,6 @@
   overflow-wrap: anywhere;
 }
 
-/* "Từ ngày" and "Đến ngày" side by side, one under the other on a phone (Figma 824:15244). */
-.historyFrame {
-  overflow-x: auto;
-  border: var(--mindra-border-width-1) solid var(--mindra-border);
-  border-radius: var(--mindra-radius-md);
-}
-
 .skeleton {
   width: 100%;
   height: var(--mindra-space-24);

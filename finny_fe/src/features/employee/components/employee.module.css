@@ -131,6 +131,11 @@
   gap: var(--mindra-space-4);
 }
 
+/* A tab panel that is not selected stays hidden although it is a flex column. */
+.column[hidden] {
+  display: none;
+}
+
 .card {
   gap: 0;
   padding: 0;

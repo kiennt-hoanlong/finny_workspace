@@ -49,3 +49,39 @@
   width: 100%;
   height: var(--mindra-space-24);
 }
+
+/* The history as a tab of a page: a table runs edge to edge in its card, the rest keeps off the
+   edge. `clip`, unlike `hidden`, keeps the sticky header of the grid. */
+.card {
+  gap: 0;
+  min-width: 0;
+  padding: 0;
+  overflow: clip;
+}
+
+.cardHeader {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--mindra-space-2);
+  padding: var(--mindra-space-3) var(--mindra-space-4);
+  border-bottom: var(--mindra-border-width-1) solid var(--mindra-border);
+}
+
+.cardTitle {
+  margin: 0;
+}
+
+.card .frame {
+  border: 0;
+  border-radius: 0;
+}
+
+.card > :not(.cardHeader, .frame) {
+  margin: var(--mindra-space-3) var(--mindra-space-4);
+}
+
+.card .skeleton {
+  width: auto;
+}

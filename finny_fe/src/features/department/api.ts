@@ -15,7 +15,7 @@ import type {
   IRecordHistoryEntry,
 } from '@finny/shared';
 
-import type { IHistoryRange, IPaginatedResponse } from '@/lib';
+import type { IHistoryPage, IHistoryRange, IPaginatedResponse } from '@/lib';
 
 import type { IUpdateDepartmentVariables } from './types';
 
@@ -31,15 +31,16 @@ export const getDepartmentCreateOptions = async (): Promise<IDepartmentFormOptio
 export const getDepartmentEditOptions = async (id: string): Promise<IDepartmentFormOptions> =>
   apiClient(`${departmentPath(id)}/form-options`, departmentFormOptionsSchema);
 
-/**
- * The newest changes of a department, first page (FIN-01 UC 4.7, step 7); `from` and `to`
- * (`YYYY-MM-DD`) narrow it to a range of days (Figma 824:15244).
- */
+/** "Lịch sử thay đổi" of a department, newest first, narrowed to `range` (UC 4.7, step 7). */
 export const getDepartmentHistory = async (
   id: string,
   range: IHistoryRange,
+  page: IHistoryPage,
 ): Promise<IPaginatedResponse<IRecordHistoryEntry>> =>
-  apiClient(`${departmentPath(id)}/history?${composeHistoryQuery(range)}`, recordHistoryPageSchema);
+  apiClient(
+    `${departmentPath(id)}/history?${composeHistoryQuery(range, page)}`,
+    recordHistoryPageSchema,
+  );
 
 export const createDepartment = async (input: ICreateDepartmentInput): Promise<IDepartment> =>
   apiClient('/departments', departmentSchema, { method: 'POST', body: JSON.stringify(input) });

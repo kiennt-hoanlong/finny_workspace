@@ -894,7 +894,7 @@ describe('UserDetail', () => {
             .map(({ textContent }) => textContent),
         );
 
-    it('opens on the details, with the history in a tab of its own, in the words of each change (H27, H32)', async () => {
+    it('opens on the details, with the history in a tab of its own, in the words of each change (H31, H36)', async () => {
       await renderAccount(userDetailFixture, undefined, VIEWER);
       expect(await screen.findByRole('tab', { name: 'Thông tin chung' })).toHaveAttribute(
         'aria-selected',
@@ -934,7 +934,7 @@ describe('UserDetail', () => {
       expect(css).toMatch(/\.detail\[hidden\]\s*\{\s*display:\s*none;/);
     });
 
-    it('has no history for someone who opens the page without the View cell (R19)', async () => {
+    it('has no history for someone who opens the page without the View cell (R23)', async () => {
       await renderAccount(withActions({ canEmergencyLock: true }));
 
       expect(await screen.findByRole('region', { name: 'Thông tin' })).toBeInTheDocument();
@@ -942,7 +942,7 @@ describe('UserDetail', () => {
       expect(actionNames()).toEqual(['Khóa khẩn']);
     });
 
-    it('sends the days chosen, both, one or none (H33)', async () => {
+    it('sends the days chosen, both, one or none (H37)', async () => {
       const queries: string[] = [];
       server.use(
         http.get('*/api/backend/users/:id/history', ({ request }) => {
@@ -959,7 +959,7 @@ describe('UserDetail', () => {
       );
     });
 
-    it('reads the history again after an edit, a lock, and each time the tab opens (H34, L-004)', async () => {
+    it('reads the history again after an edit, a lock, and each time the tab opens (H38, L-004)', async () => {
       let reads = 0;
       server.use(
         http.get('*/api/backend/users/:id/history', () => {
@@ -995,7 +995,7 @@ describe('UserDetail', () => {
       expect(await screen.findByText('4 mốc, mới nhất ở trên')).toBeInTheDocument();
     });
 
-    it('keeps the details usable when the history cannot be read (R28)', async () => {
+    it('keeps the details usable when the history cannot be read (R32)', async () => {
       server.use(
         http.get('*/api/backend/users/:id/history', () =>
           HttpResponse.json({ code: EApiErrorCode.Internal }, { status: 500 }),

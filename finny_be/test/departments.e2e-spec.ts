@@ -4,6 +4,7 @@ import {
   EApiErrorCode,
   EAuditAction,
   EAuditModule,
+  EAuditObjectType,
   EAuditRejectionReason,
   ECompanyStatus,
   EDepartmentStatus,
@@ -27,6 +28,7 @@ import {
 import { IReply } from './support/api';
 import { ITestApp, startApp } from './support/app';
 import { resetDatabase } from './support/database';
+import { expectHistoryInTwenties } from './support/history';
 import {
   departmentFormOptionsSchema,
   departmentSchema,
@@ -789,6 +791,23 @@ describe('FIN-01 UC 4.7: departments', () => {
       ]);
       expect((await historyOf(`?to=${vietnamDay(-1)}`)).data).toEqual([]);
       expect((await historyOf(`?from=${vietnamDay()}`)).data).toHaveLength(2);
+    });
+
+    it('H34, E27: gives 45 changes 20 at a time, none twice or skipped while one more is written', async () => {
+      const { id } = await departmentOf(group.mindra.id, 'QC');
+      const ktt = await openSession(app, chief.email, { ip: USER_IP, companyId: group.mindra.id });
+
+      await expectHistoryInTwenties(
+        app,
+        {
+          objectType: EAuditObjectType.Department,
+          objectId: id,
+          module: EAuditModule.Fin01Hr,
+          nameKey: 'name',
+        },
+        async (query) =>
+          (await app.api.get(`/departments/${id}/history${query}`, { token: ktt.token })).body,
+      );
     });
   });
 });

@@ -127,14 +127,6 @@
   "history": {
     "title": "Change history · {{code}}",
     "note": "Newest first · {{count}} changes in the chosen dates",
-    "system": "System",
-    "column": {
-      "at": "Time",
-      "actor": "By",
-      "change": "Change",
-      "before": "Before",
-      "after": "After"
-    },
     "change": {
       "CREATED": "Added legal entity",
       "DEACTIVATED": "Deactivated",

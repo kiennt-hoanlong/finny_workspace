@@ -14,7 +14,7 @@ const readMenuNames = (): string[] => {
   return [...labelKeys, 'auth.profile', 'auth.logout'].map((key) => t(key));
 };
 
-describe('MENU_ITEM_NAMES (R28)', () => {
+describe('MENU_ITEM_NAMES (R36)', () => {
   it('holds every item of the side menu, the tabs, "Danh mục" and the account menu, and no other', () => {
     expect([...MENU_ITEM_NAMES].sort()).toEqual(readMenuNames().sort());
   });

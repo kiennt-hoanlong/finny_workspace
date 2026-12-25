@@ -62,7 +62,7 @@ describe('a session that ended on the screens of a history (FIN-01 4.1 bước 6
     vi.unstubAllGlobals();
   });
 
-  it('US-06 R27: opening the history of a user leads to the login page, and Back shows no row', async () => {
+  it('US-06 R31: opening the history of a user leads to the login page, and Back shows no row', async () => {
     const router = renderApp(['/system/users', USER_PATH]);
     const tab = await screen.findByRole('tab', { name: 'Lịch sử thay đổi' });
     await userEvent.click(tab);
@@ -81,7 +81,7 @@ describe('a session that ended on the screens of a history (FIN-01 4.1 bước 6
     return router;
   };
 
-  it('US-08 R38: saving a role leads to the login page without the question of unsaved words', async () => {
+  it('US-08 R46: saving a role leads to the login page without the question of unsaved words', async () => {
     const router = await openRoles();
     await userEvent.click(screen.getByRole('button', { name: 'Sửa' }));
     await userEvent.type(screen.getByRole('textbox', { name: 'Tên vai trò' }), ' mới');
@@ -92,7 +92,7 @@ describe('a session that ended on the screens of a history (FIN-01 4.1 bước 6
     await expectLoggedOut(router, () => screen.queryByRole('dialog'));
   });
 
-  it('US-08 R38: opening the history of a role leads to the login page, cells not saved included', async () => {
+  it('US-08 R46: opening the history of a role leads to the login page, cells not saved included', async () => {
     const router = await openRoles();
     await userEvent.click(screen.getByRole('checkbox', { name: 'Tạo, Danh bạ đối tác' }));
     expect(screen.getByText('1 ô chưa lưu')).toBeInTheDocument();

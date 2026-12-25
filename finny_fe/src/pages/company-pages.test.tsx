@@ -18,6 +18,8 @@ import { I18nProvider } from '@/i18n';
 import {
   companyDetailFixture,
   companyPageFixture,
+  composeHistoryEntry,
+  composeHistoryPage,
   hoanLongFixture,
   server,
   sessionUserFixture,
@@ -281,48 +283,47 @@ describe('company pages', () => {
       server.use(
         http.get('*/api/backend/companies/:id/history', ({ request }) => {
           queries.push(new URL(request.url).search);
-          return HttpResponse.json({
-            items: [
-              {
-                id: 'h-1',
-                occurredAt: '2027-01-05T08:40:00.000Z',
+          return HttpResponse.json(
+            composeHistoryPage([
+              composeHistoryEntry({
                 actorName: 'Trần Đức Toàn',
                 change: ERecordHistoryChange.Updated,
                 field: ERecordHistoryField.OwnershipRatio,
                 before: '90.00',
                 after: '92.00',
-                parentName: null,
-                followedCode: null,
-                companyName: null,
-                permissionCode: null,
-              },
-              {
-                id: 'h-2',
-                occurredAt: '2027-01-04T01:15:00.000Z',
+              }),
+              composeHistoryEntry({
                 actorName: 'Trần Đức Toàn',
                 change: ERecordHistoryChange.Updated,
                 field: ERecordHistoryField.ChiefAccountant,
-                before: null,
                 after: 'Nguyễn Minh Khoa',
-                parentName: null,
-                followedCode: null,
-                companyName: null,
-                permissionCode: null,
-              },
-            ],
-            meta: { page: 1, limit: 50, total: 2, totalPages: 1 },
-          });
+              }),
+              composeHistoryEntry({
+                actorName: 'Trần Đức Toàn',
+                change: ERecordHistoryChange.EvidenceUploaded,
+                before: 'Xac-nhan-2027.pdf',
+                after: 'Xac-nhan-2027-ban-ky.pdf',
+              }),
+              composeHistoryEntry({
+                actorName: 'Trần Đức Toàn',
+                change: ERecordHistoryChange.Created,
+                after: 'MDR · Mindra',
+              }),
+            ]),
+          );
         }),
       );
       renderApp(MDR_PATH);
       await userEvent.click(await screen.findByRole('tab', { name: 'Lịch sử thay đổi' }));
 
       const history = await screen.findByRole('region', { name: 'Lịch sử thay đổi · MDR' });
-      expect(history).toHaveTextContent('Mới nhất ở trên · 2 mốc trong khoảng ngày đã chọn');
-      const [, ratio, chief] = within(history).getAllByRole('row');
+      const [, ratio, chief, evidence, created] = await within(history).findAllByRole('row');
+      expect(history).toHaveTextContent('Mới nhất ở trên · 4 mốc trong khoảng ngày đã chọn');
       expect(ratio).toHaveTextContent('Trần Đức ToànĐổi tỷ lệ sở hữu90,00%92,00%');
       expect(chief).toHaveTextContent('Đổi kế toán trưởng(chưa có)Nguyễn Minh Khoa');
-      expect(queries).toEqual(['?page=1&limit=50']);
+      expect(evidence).toHaveTextContent('Tải tệp căn cứXac-nhan-2027.pdfXac-nhan-2027-ban-ky.pdf');
+      expect(created).toHaveTextContent(/Trần Đức ToànThêm pháp nhânMDR · Mindra$/);
+      expect(queries).toEqual(['?page=1&limit=20']);
       expect(screen.getByRole('textbox', { name: 'Từ ngày' })).toBeInTheDocument();
     });
 

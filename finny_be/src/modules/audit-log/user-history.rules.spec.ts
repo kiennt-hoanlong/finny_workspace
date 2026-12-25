@@ -24,7 +24,7 @@ const assignment = (overrides: Partial<IHistoryLine>): IHistoryLine =>
   line({ objectType: EAuditObjectType.UserCompanyRole, objectId: 'user-1:mdr', ...overrides });
 
 describe('the history of a user account (FIN-01 UC 4.5 step 7)', () => {
-  it('H27: a new account is one row with its name and email', () => {
+  it('H31: a new account is one row with its name and email', () => {
     const rows = explodeUserLine(
       line({
         action: EAuditAction.Create,
@@ -42,7 +42,7 @@ describe('the history of a user account (FIN-01 UC 4.5 step 7)', () => {
     ]);
   });
 
-  it('H28, H29: an edit gives one row per changed field, the default company by reference', () => {
+  it('H32, H33: an edit gives one row per changed field, the default company by reference', () => {
     const rows = explodeUserLine(
       line({
         before: {
@@ -84,15 +84,15 @@ describe('the history of a user account (FIN-01 UC 4.5 step 7)', () => {
   });
 
   it.each([
-    ['H30: a lock', EAuditAction.Update, 'ACTIVE', 'LOCKED', ERecordHistoryChange.Locked],
+    ['H34: a lock', EAuditAction.Update, 'ACTIVE', 'LOCKED', ERecordHistoryChange.Locked],
     [
-      'H31: an emergency lock',
+      'H35: an emergency lock',
       EAuditAction.EmergencyLock,
       'ACTIVE',
       'LOCKED',
       ERecordHistoryChange.EmergencyLocked,
     ],
-    ['H30: an unlock', EAuditAction.Update, 'LOCKED', 'ACTIVE', ERecordHistoryChange.Unlocked],
+    ['H34: an unlock', EAuditAction.Update, 'LOCKED', 'ACTIVE', ERecordHistoryChange.Unlocked],
   ])('%s is one row without values', (_case, action, before, after, change) => {
     const rows = explodeUserLine(
       line({
@@ -115,18 +115,18 @@ describe('the history of a user account (FIN-01 UC 4.5 step 7)', () => {
 
   it.each([
     [
-      'E19: a save that changed nothing',
+      'E29: a save that changed nothing',
       { before: { name: 'QC', phone: null }, after: { name: 'QC', phone: null } },
     ],
     [
-      'E13: a temporary lock, which carries the email and an IP address',
+      'E23: a temporary lock, which carries the email and an IP address',
       {
         action: EAuditAction.TempLock,
         after: { email: 'qc@mindra.vn', ip: '171.244.8.30', lockedUntil: '2027-01-05' },
       },
     ],
     [
-      'E13: a refused attempt',
+      'E23: a refused attempt',
       { action: EAuditAction.Rejected, after: { reason: 'LAST_HOLDER', email: 'qc@mindra.vn' } },
     ],
   ])('%s gives no row', (_case, overrides) => {
@@ -152,7 +152,7 @@ describe('the history of a user account (FIN-01 UC 4.5 step 7)', () => {
       { temporaryLocks: [] },
       ERecordHistoryChange.TemporaryLockRemoved,
     ],
-  ])('E12, R26: %s: one row that shows no value', (_case, before, after, change) => {
+  ])('E22, R30: %s: one row that shows no value', (_case, before, after, change) => {
     const rows = explodeUserLine(line({ before, after }));
 
     expect(rows).toEqual([
@@ -163,7 +163,7 @@ describe('the history of a user account (FIN-01 UC 4.5 step 7)', () => {
 
   // The log keeps no `before` for a creation and no `after` for a deletion: the line itself says
   // which roles it was about.
-  it('H32: roles assigned together give one row each, with the company', () => {
+  it('H36: roles assigned together give one row each, with the company', () => {
     const rows = explodeUserLine(
       assignment({
         action: EAuditAction.Create,
@@ -190,7 +190,7 @@ describe('the history of a user account (FIN-01 UC 4.5 step 7)', () => {
     ]);
   });
 
-  it('H32, E10: a role removed names the role before', () => {
+  it('H36, E20: a role removed names the role before', () => {
     const rows = explodeUserLine(
       assignment({
         action: EAuditAction.Delete,
@@ -226,7 +226,7 @@ describe('the history of a user account (FIN-01 UC 4.5 step 7)', () => {
     ).toEqual([]);
   });
 
-  it('E11: the setup and a new company write one role in their line', () => {
+  it('E21: the setup and a new company write one role in their line', () => {
     const rows = explodeUserLine(
       assignment({
         action: EAuditAction.Create,
@@ -244,7 +244,7 @@ describe('the history of a user account (FIN-01 UC 4.5 step 7)', () => {
     ]);
   });
 
-  it('E11: finds the lines of both shapes by their exact keys', () => {
+  it('E21: finds the lines of both shapes by their exact keys', () => {
     const keys = composeAssignmentKeys('user-1', ['mdr']);
 
     expect(keys).toContain('user-1:mdr');

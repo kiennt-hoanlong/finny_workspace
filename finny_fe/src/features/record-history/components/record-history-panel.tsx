@@ -5,6 +5,7 @@ import { hasErrorCode, isReadLost } from '@/lib';
 import { Button, cn, FieldError, Skeleton } from '@mindra-ui';
 
 import { useHistoryDays } from '../use-history-days';
+import { HistoryCard } from './history-card';
 import { HistoryDayField } from './history-day-field';
 import { HistoryFailure } from './history-failure';
 import { RecordHistoryTable } from './record-history-table';
@@ -22,6 +23,10 @@ interface IRecordHistoryPanelProps {
   range: IHistoryRange;
   onRangeChange: (range: IHistoryRange) => void;
   formatEntry: (entry: IRecordHistoryEntry) => IHistoryEntryText;
+  /** Puts the changes in a card under this title, as a tab of a page draws them (Figma 823:12096). */
+  title?: string;
+  /** What is said of the number of changes; `null` where the screen already says their order. */
+  formatNote?: ((count: number) => string) | null;
 }
 
 /**
@@ -33,15 +38,22 @@ export const RecordHistoryPanel = ({
   range,
   onRangeChange,
   formatEntry,
+  title,
+  formatNote,
 }: IRecordHistoryPanelProps) => {
   const { t } = useTranslation('common');
   const days = useHistoryDays(range, onRangeChange);
+  const composeCount = (count: number): string => t('history.count', { count });
   const { data, error } = query;
   const isNarrowed = range.from !== null || range.to !== null;
   // Whoever may no longer read the history keeps none of it on screen; an older page that could
   // not be read leaves the newer ones there.
   const isForbidden = hasErrorCode(error, EApiErrorCode.PermissionDenied, EApiErrorCode.Forbidden);
   const isOnlyMoreFailed = query.isFetchNextPageError && !isForbidden;
+  const isUnread = (error !== null || isReadLost(query)) && !isOnlyMoreFailed;
+  const total = isUnread ? 0 : (data?.pages[0]?.meta.total ?? 0);
+  const composeNote = formatNote === undefined ? composeCount : formatNote;
+  const note = total > 0 && composeNote ? composeNote(total) : null;
 
   const renderMore = () => {
     const readMore = (): void => {
@@ -63,7 +75,7 @@ export const RecordHistoryPanel = ({
   };
 
   const renderChanges = () => {
-    if ((error || isReadLost(query)) && !isOnlyMoreFailed) {
+    if (isUnread) {
       return (
         <HistoryFailure
           error={error}
@@ -84,9 +96,6 @@ export const RecordHistoryPanel = ({
     }
     return (
       <>
-        <p className={cn(styles.muted, 'mindra-text-xs-regular')}>
-          {t('history.count', { count: data.pages[0]?.meta.total })}
-        </p>
         <RecordHistoryTable entries={entries} formatEntry={formatEntry} />
         {renderMore()}
       </>
@@ -109,7 +118,18 @@ export const RecordHistoryPanel = ({
         </div>
         <FieldError>{days.isBackwards ? t('history.daysOrder') : null}</FieldError>
       </div>
-      {renderChanges()}
+      {title === undefined ? (
+        <>
+          {note === null ? null : (
+            <p className={cn(styles.muted, 'mindra-text-xs-regular')}>{note}</p>
+          )}
+          {renderChanges()}
+        </>
+      ) : (
+        <HistoryCard note={note} title={title}>
+          {renderChanges()}
+        </HistoryCard>
+      )}
     </div>
   );
 };
