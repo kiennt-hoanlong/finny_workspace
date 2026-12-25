@@ -16,7 +16,7 @@ Case ghi "(PR 2)" chỉ chạy được sau khi ô trang chủ vào develop; tr�
 | Trạng thái × thao tác | Đề nghị đang chờ tôi: tôi duyệt; người gửi rút ở phiên khác | 2/2 chuyển; ô cấm thuộc US-09 và fin-03 US-05, không đổi | H08, E11 |
 | Mốc thời gian | Số ngày đã chờ: 0, 1 khi qua nửa đêm giờ Việt Nam, lệch ngày so với UTC, khớp dòng lương | 4/4 | E02, E03, E04 |
 | Đồng thời | Story không thêm lệnh ghi; quyết định ở phiên khác khi danh sách đang mở | 1/1 | E11 |
-| Phụ thuộc bên ngoài | Hai API đọc: lỗi 5xx, hết thời gian chờ, dữ liệu sai dạng, thử lại | 4/4 | R01 đến R07 |
+| Phụ thuộc bên ngoài | Hai API đọc: lỗi 5xx, từ chối 403, hết thời gian chờ, dữ liệu sai dạng, thử lại | 5/5 | R01 đến R07, R10 |
 | Danh sách | Rỗng, 1 dòng, 50, 51; lọc không ra dòng; đổi lọc khi ở trang 2; trùng thời điểm gửi | 7/7 | E01, H05, E06, E07, E08, E09, E05 |
 | Phân quyền | Mở dòng đổi mã không cần ô FIN-03, không đổi pháp nhân; người không giữ vai trò duyệt | 2/2 | H04, E15 |
 | Trường nhập | Không có trường nhập ngoài hai bộ lọc | — | — |
@@ -60,3 +60,4 @@ Case ghi "(PR 2)" chỉ chạy được sau khi ô trang chủ vào develop; tr�
 | R07 | Nguồn lỗi | Sau R01, API đổi mã trả được 3 dòng; bấm "Thử lại" | Dòng báo biến mất; danh sách có 5 dòng của hai loại; huy hiệu, menu và nút tài khoản ghi 5 | PENDING | |
 | R08 | UC 4.1 bước 6 | (PR 2) API lương trả 500, API đổi mã trả 2 dòng; mở trang chủ | Ô hiện, không kèm số; bấm thì mở danh sách có dòng báo như R03 | PENDING | |
 | R09 | UC 4.1 bước 6 | (PR 2) API đổi mã trả 500, API lương trả rỗng; mở trang chủ rồi mở danh sách từ menu | Trang chủ không có ô và không báo lỗi; danh sách báo như R02 | PENDING | |
+| R10 | Nguồn lỗi | Hai API trả 403 (người dùng bị từ chối); mở một trang bất kỳ rồi mở menu tài khoản | Khung trang và menu hiện bình thường, không câu báo lỗi, không con số nào hiện; vẫn mở được Hồ sơ của tôi và đăng xuất được | PENDING | |
