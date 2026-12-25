@@ -3,7 +3,7 @@ user_story:
   id: US-02-dang-nhap-va-dang-xuat
   group: fin-01
   title: "Đăng nhập và đăng xuất: phiên 12 giờ hoặc 30 phút, lượt đăng nhập, khóa tạm theo email và IP, chờ thêm và email khi một email bị nhập sai nhiều lần"
-  status: DRAFT
+  status: DONE
   sources:
     use_case: docs/product/release-0/fin-01/uc-4-01-dang-nhap-va-dang-xuat.md
     sequence: "docs/product/release-0/fin-01/sequences.md#1-đăng-nhập"
