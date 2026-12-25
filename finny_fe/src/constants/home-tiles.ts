@@ -11,6 +11,9 @@ import type { ISystemTile } from './system-tiles';
 /** The tiles of the home page (FIN-01 UC 4.1 bước 6). */
 export const EHomeTileId = {
   Ledger: 'ledger',
+  /** Handed in with its figure by the feature of the books, as the next one. */
+  Drafts: 'drafts',
+  Reconciliation: 'reconciliation',
   Catalogs: 'catalogs',
   Users: 'users',
   Companies: 'companies',
@@ -63,6 +66,8 @@ const moduleTile = (
 /** The order of the tiles, that of the menu, whatever roles the user holds (BA, issue #115). */
 export const HOME_TILE_ORDER: readonly THomeTileId[] = [
   EHomeTileId.Ledger,
+  EHomeTileId.Drafts,
+  EHomeTileId.Reconciliation,
   EHomeTileId.Catalogs,
   EHomeTileId.Users,
   EHomeTileId.Companies,

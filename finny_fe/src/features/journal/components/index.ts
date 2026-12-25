@@ -4,3 +4,4 @@ export * from './book-pager';
 export * from './entry-actions';
 export * from './entry-form';
 export * from './pickers';
+export * from './use-accounting-home-tiles';

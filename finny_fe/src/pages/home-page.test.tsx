@@ -8,12 +8,13 @@ import {
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { http, HttpResponse } from 'msw';
+import { delay, http, HttpResponse } from 'msw';
 import { createMemoryRouter } from 'react-router';
 import { RouterProvider } from 'react-router/dom';
 
 import { I18nProvider } from '@/i18n';
 import {
+  accountingOverviewFixture,
   companyPageFixture,
   employeeFormOptionsFixture,
   employeeListRowFixture,
@@ -30,9 +31,15 @@ import { ToastProvider } from '@mindra-ui';
 
 import { routes } from '../router';
 
-import type { IDepartmentTree, IProfileRole, IWorkingCompany } from '@finny/shared';
+import type {
+  IAccountingOverview,
+  IDepartmentTree,
+  IProfileRole,
+  IWorkingCompany,
+} from '@finny/shared';
 
 const PROFILE_URL = '*/api/backend/me/profile';
+const OVERVIEW_URL = '*/api/backend/accounting/overview';
 const VIEW_HR = composePermissionCode(EAuditModule.Fin01Hr, EPermissionAction.View);
 const VIEW_USERS = composePermissionCode(EAuditModule.Fin01, EPermissionAction.View);
 const VIEW_ACCOUNTS = composePermissionCode(EAuditModule.Fin02, EPermissionAction.View);
@@ -41,6 +48,8 @@ const VIEW_LEDGER = composePermissionCode(EAuditModule.Fin13, EPermissionAction.
 const ADMIN_TILES = ['Người dùng', 'Pháp nhân'];
 const HR_TILES = ['Phòng ban', 'Nhân viên'];
 const REPORT_VIEWER_TILES = ['Kế toán', 'Danh mục'];
+const ACCOUNTING_TILES = ['Bút toán nháp', 'Đối soát'];
+const SWITCH_ANSWER_MS = 30;
 const NO_SCREENS = /chưa có màn hình nào ở bản hiện tại/;
 
 const roleAt = (company: IWorkingCompany, role: ECompanyRole): IProfileRole => ({
@@ -56,6 +65,7 @@ interface IRenderHomeOptions {
   roles?: IProfileRole[];
   permissions?: string[];
   activeCompany?: IWorkingCompany;
+  isAdministrator?: boolean;
   route?: string;
 }
 
@@ -64,12 +74,13 @@ const renderHome = ({
   roles = [roleAt(hoanLongFixture, ECompanyRole.Hr)],
   permissions = [VIEW_HR],
   activeCompany = hoanLongFixture,
+  isAdministrator = false,
   route = '/',
 }: IRenderHomeOptions = {}) => {
   stubViewportWidth(1440);
   server.use(
     http.get('*/api/backend/auth/me', () =>
-      HttpResponse.json({ ...sessionUserFixture, activeCompany, permissions }),
+      HttpResponse.json({ ...sessionUserFixture, activeCompany, isAdministrator, permissions }),
     ),
     http.get('*/api/backend/auth/companies', () =>
       HttpResponse.json([hoanLongFixture, mindraFixture]),
@@ -155,6 +166,8 @@ const switchTo = async (from: RegExp, to: RegExp): Promise<void> => {
 const acceptSwitch = (permissionsAt: Record<string, string[]>): void => {
   server.use(
     http.post('*/api/backend/auth/active-company', async ({ request }) => {
+      // As over a network: the page is drawn again between the click and the answer.
+      await delay(SWITCH_ANSWER_MS);
       const body = JSON.stringify(await request.json());
       const company = body.includes(mindraFixture.id) ? mindraFixture : hoanLongFixture;
       return HttpResponse.json({
@@ -370,6 +383,261 @@ describe('home page of Quản trị (FIN-01 UC 4.1 bước 6)', () => {
     });
 
     await findTiles([...ADMIN_TILES, ...HR_TILES]);
+  });
+});
+
+/** The figures of Hoàn Long: three drafts, and two lines the last run left open. */
+const hoanLongOverview: IAccountingOverview = {
+  ...accountingOverviewFixture,
+  draftCount: 3,
+  reconciliation: { ...accountingOverviewFixture.reconciliation, openDiscrepancyCount: 2 },
+};
+
+const answerOverview = (overview: IAccountingOverview): void => {
+  server.use(http.get(OVERVIEW_URL, () => HttpResponse.json(overview)));
+};
+
+const refuseOverview = (status: number, code: EApiErrorCode): void => {
+  server.use(
+    http.get(OVERVIEW_URL, () =>
+      HttpResponse.json({ code, message: 'x', requestId: 'req-13' }, { status }),
+    ),
+  );
+};
+
+/** Answers the figures only once the returned function is called. */
+const holdOverview = (overview: IAccountingOverview): (() => void) => {
+  let release = (): void => undefined;
+  const isReleased = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  server.use(
+    http.get(OVERVIEW_URL, async () => {
+      await isReleased;
+      return HttpResponse.json(overview);
+    }),
+  );
+  return release;
+};
+
+/** How many times the figures are asked for. */
+const countOverviewReads = (): { count: number } => {
+  const reads = { count: 0 };
+  server.events.on('request:start', ({ request }) => {
+    if (request.url.includes('/accounting/overview')) reads.count += 1;
+  });
+  return reads;
+};
+
+const tileTexts = (): (string | null)[] =>
+  within(page())
+    .getAllByRole('listitem')
+    .map((tile) => tile.textContent);
+
+describe('home page of Kế toán and Kế toán trưởng (FIN-01 UC 4.1 bước 6)', () => {
+  const chiefAccountant = {
+    roles: [roleAt(hoanLongFixture, ECompanyRole.ChiefAccountant)],
+    permissions: [VIEW_HR, VIEW_ACCOUNTS, VIEW_PARTNERS, VIEW_LEDGER],
+  };
+  const hrAndChiefAccountant = {
+    ...chiefAccountant,
+    roles: [
+      roleAt(hoanLongFixture, ECompanyRole.Hr),
+      roleAt(hoanLongFixture, ECompanyRole.ChiefAccountant),
+    ],
+  };
+
+  afterEach(() => {
+    server.events.removeAllListeners();
+  });
+
+  it.each([
+    { name: 'Kế toán', held: [ECompanyRole.Accountant] },
+    { name: 'Kế toán trưởng', held: [ECompanyRole.ChiefAccountant] },
+    {
+      name: 'both, once each (E14)',
+      held: [ECompanyRole.Accountant, ECompanyRole.ChiefAccountant],
+    },
+  ])('shows the drafts and the reconciliation, and nothing else, to $name (H10)', async (each) => {
+    const roles = each.held.map((role) => roleAt(hoanLongFixture, role));
+    renderHome({ ...chiefAccountant, roles });
+
+    await findTiles(ACCOUNTING_TILES);
+    expect(screen.queryByText(NO_SCREENS)).not.toBeInTheDocument();
+  });
+
+  it('shows the four tiles of who is Nhân sự as well, in the order of the menu (H08)', async () => {
+    renderHome(hrAndChiefAccountant);
+
+    await findTiles([...ACCOUNTING_TILES, ...HR_TILES]);
+  });
+
+  it('shows the figures in the words of the accounting page (H09)', async () => {
+    renderHome(chiefAccountant);
+    answerOverview(hoanLongOverview);
+
+    await findTiles(ACCOUNTING_TILES);
+    expect(tileTexts()).toEqual([
+      'Bút toán nháp3 bút toánBấm để mở thẻ "Bút toán nháp và đã hủy" của Sổ Nhật ký chung',
+      'Đối soát2 dòng chênh lệch chưa xử lýLượt đối soát gần nhất: Hằng đêm 28/01/2027 23:00. Bấm để mở Đối soát số dư',
+    ]);
+  });
+
+  it('opens the screen of each tile (H09)', async () => {
+    const { router } = renderHome(chiefAccountant);
+
+    await openTile('Bút toán nháp');
+    expect(router.state.location.pathname).toBe('/ledger/journal/drafts');
+    expect(router.state.location.search).toBe('?status=DRAFT');
+    expect(
+      await screen.findByRole('heading', { level: 2, name: /^Bút toán nháp và đã hủy · / }),
+    ).toBeVisible();
+    expect(await screen.findByRole('table')).toHaveTextContent('BT-2027-00003');
+
+    await goHome();
+    await openTile('Đối soát');
+    expect(router.state.location.pathname).toBe('/ledger/reconciliation');
+    expect(await screen.findByRole('heading', { level: 1, name: 'Đối soát số dư' })).toBeVisible();
+    expect(await screen.findByRole('table', { name: 'Lượt đối soát' })).toBeVisible();
+  });
+
+  it('keeps both tiles at a company with no draft and no run yet (E15)', async () => {
+    renderHome(chiefAccountant);
+    answerOverview({
+      ...accountingOverviewFixture,
+      draftCount: 0,
+      reconciliation: { lastRun: null, openDiscrepancyCount: 0 },
+    });
+
+    await findTiles(ACCOUNTING_TILES);
+    expect(tileTexts()).toEqual([
+      'Bút toán nháp0 bút toánBấm để mở thẻ "Bút toán nháp và đã hủy" của Sổ Nhật ký chung',
+      'Đối soát0 dòng chênh lệch chưa xử lýChưa có lượt đối soát nào. Bấm để mở Đối soát số dư',
+    ]);
+  });
+
+  it('leaves both out, and asks for no figure, once View of FIN-13 is taken (E18)', async () => {
+    const reads = countOverviewReads();
+    renderHome({ ...hrAndChiefAccountant, permissions: [VIEW_HR, VIEW_ACCOUNTS, VIEW_PARTNERS] });
+
+    await findTiles(HR_TILES);
+    expect(isWaiting()).toBe(false);
+    expect(within(page()).queryByRole('alert')).not.toBeInTheDocument();
+    expect(reads.count).toBe(0);
+  });
+
+  it('asks for no figure for a role without these tiles, though it may view FIN-13', async () => {
+    const reads = countOverviewReads();
+    renderHome({
+      roles: [
+        roleAt(hoanLongFixture, ECompanyRole.ReportViewer),
+        roleAt(mindraFixture, ECompanyRole.ChiefAccountant),
+      ],
+      permissions: [VIEW_ACCOUNTS, VIEW_LEDGER],
+    });
+
+    await findTiles(REPORT_VIEWER_TILES);
+    expect(isWaiting()).toBe(false);
+    expect(reads.count).toBe(0);
+  });
+
+  it('asks for no figure for a user who holds Quản trị anywhere: the backend refuses them', async () => {
+    const reads = countOverviewReads();
+    renderHome({ ...hrAndChiefAccountant, isAdministrator: true });
+
+    await findTiles(HR_TILES);
+    expect(isWaiting()).toBe(false);
+    expect(reads.count).toBe(0);
+  });
+
+  it('shows the other tiles while the figures load, and a placeholder for these', async () => {
+    const release = holdOverview(hoanLongOverview);
+    renderHome(hrAndChiefAccountant);
+
+    await findTiles(HR_TILES);
+    expect(isWaiting()).toBe(true);
+    expect(within(page()).queryByText(/bút toán$/)).not.toBeInTheDocument();
+
+    release();
+    await findTiles([...ACCOUNTING_TILES, ...HR_TILES]);
+    expect(isWaiting()).toBe(false);
+  });
+
+  it('keeps the other tiles when the figures fail, and offers to try again (R04)', async () => {
+    renderHome(hrAndChiefAccountant);
+    refuseOverview(500, EApiErrorCode.Internal);
+
+    const alert = await within(await screen.findByRole('main')).findByRole('alert');
+    expect(alert).toHaveTextContent('Đã có lỗi xảy ra');
+    expect(alert).toHaveTextContent('Mã yêu cầu: req-13');
+    expect(tileTitles()).toEqual(HR_TILES);
+    expect(within(page()).queryByText(/0 bút toán|0 dòng/)).not.toBeInTheDocument();
+
+    answerOverview(hoanLongOverview);
+    await userEvent.click(within(alert).getByRole('button', { name: 'Thử lại' }));
+    await findTiles([...ACCOUNTING_TILES, ...HR_TILES]);
+    expect(within(page()).queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('does not pass off figures read before for those that fail now (R04)', async () => {
+    renderHome(hrAndChiefAccountant);
+    await findTiles([...ACCOUNTING_TILES, ...HR_TILES]);
+    await openTile('Nhân viên');
+    await screen.findByRole('link', { name: 'Đặng Thu Trang' });
+
+    refuseOverview(500, EApiErrorCode.Internal);
+    await goHome();
+    await findTiles(HR_TILES);
+    expect(within(page()).getByRole('alert')).toHaveTextContent('Đã có lỗi xảy ra');
+  });
+
+  it('drops both tiles without an error once the figures are refused (R05)', async () => {
+    renderHome(hrAndChiefAccountant);
+    await findTiles([...ACCOUNTING_TILES, ...HR_TILES]);
+    await openTile('Nhân viên');
+    await screen.findByRole('link', { name: 'Đặng Thu Trang' });
+
+    refuseOverview(403, EApiErrorCode.PermissionDenied);
+    await goHome();
+    await findTiles(HR_TILES);
+    expect(isWaiting()).toBe(false);
+    expect(within(page()).queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('never shows the figures of the company left under the name of the new one (E17)', async () => {
+    renderHome({
+      ...chiefAccountant,
+      roles: [
+        roleAt(hoanLongFixture, ECompanyRole.ChiefAccountant),
+        roleAt(mindraFixture, ECompanyRole.ChiefAccountant),
+      ],
+    });
+    answerOverview(hoanLongOverview);
+    acceptSwitch({
+      [mindraFixture.id]: chiefAccountant.permissions,
+      [hoanLongFixture.id]: chiefAccountant.permissions,
+    });
+    expect(await screen.findByText('3 bút toán')).toBeVisible();
+    // Every state the page is drawn in under the name of the new company, however short.
+    const underNewName: string[] = [];
+    const observer = new MutationObserver(() => {
+      if (screen.queryByRole('button', { name: /MDR · Mindra/ })) {
+        underNewName.push(page().textContent);
+      }
+    });
+    observer.observe(document.body, { subtree: true, childList: true, characterData: true });
+    const release = holdOverview({ ...hoanLongOverview, draftCount: 7 });
+
+    await switchTo(/HL · Hoàn Long/, /Mindra/);
+    await screen.findByRole('button', { name: /MDR · Mindra/ });
+    await waitFor(() => expect(isWaiting()).toBe(true));
+    expect(tileTitles()).toEqual([]);
+
+    release();
+    expect(await screen.findByText('7 bút toán')).toBeVisible();
+    observer.disconnect();
+    expect(underNewName.at(-1)).toContain('7 bút toán');
+    expect(underNewName.filter((text) => text.includes('3 bút toán'))).toEqual([]);
   });
 });
 

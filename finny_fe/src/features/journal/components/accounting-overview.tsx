@@ -9,7 +9,7 @@ import { useSessionQuery } from '@/features/auth';
 import { formatVnDate, isApiError } from '@/lib';
 import { Badge, buttonVariants, cn, Select, SelectOption } from '@mindra-ui';
 
-import { NEW_JOURNAL_ENTRY_PATH } from '../config';
+import { FORBIDDEN_STATUS, NEW_JOURNAL_ENTRY_PATH } from '../config';
 import { formatMonth } from '../format';
 import { useAccountingOverviewQuery } from '../hooks';
 import styles from './accounting-overview.module.css';
@@ -19,8 +19,6 @@ import { useOverviewTiles } from './use-overview-tiles';
 
 import type { IAccountingOverview, IAccountingOverviewPeriod } from '@finny/shared';
 import type { ReactNode } from 'react';
-
-const FORBIDDEN = 403;
 
 interface IAccountingOverviewProps {
   loading: ReactNode;
@@ -102,7 +100,7 @@ export const AccountingOverview = ({
 
   if (query.isPending) return loading;
   if (query.isError) {
-    if (isApiError(query.error) && query.error.status === FORBIDDEN) return forbidden;
+    if (isApiError(query.error) && query.error.status === FORBIDDEN_STATUS) return forbidden;
     const requestId = isApiError(query.error) ? query.error.requestId : undefined;
     const handleRetry = (): void => {
       void query.refetch();

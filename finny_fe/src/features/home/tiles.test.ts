@@ -17,6 +17,7 @@ const view = (module: EAuditModule): string =>
 const VIEW_ALL = Object.values(EAuditModule).map(view);
 const ADMIN_TILES = [EHomeTileId.Users, EHomeTileId.Companies];
 const HR_TILES = [EHomeTileId.Departments, EHomeTileId.Employees];
+const ACCOUNTING_TILES = [EHomeTileId.Drafts, EHomeTileId.Reconciliation];
 const REPORT_VIEWER_TILES = [EHomeTileId.Ledger, EHomeTileId.Catalogs];
 
 const idsOf = (roles: ECompanyRole[], permissions = VIEW_ALL): THomeTileId[] =>
@@ -115,10 +116,13 @@ describe('sortHomeTiles', () => {
       ...HR_TILES.toReversed(),
       ...ADMIN_TILES.toReversed(),
       ...REPORT_VIEWER_TILES.toReversed(),
+      ...ACCOUNTING_TILES.toReversed(),
     ];
 
     expect(sortHomeTiles(tiles.map(tile)).map(({ id }) => id)).toEqual([
-      ...REPORT_VIEWER_TILES,
+      EHomeTileId.Ledger,
+      ...ACCOUNTING_TILES,
+      EHomeTileId.Catalogs,
       ...ADMIN_TILES,
       ...HR_TILES,
       EHomeTileId.PendingApprovals,
