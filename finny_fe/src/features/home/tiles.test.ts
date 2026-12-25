@@ -15,6 +15,7 @@ const view = (module: EAuditModule): string =>
   composePermissionCode(module, EPermissionAction.View);
 
 const VIEW_ALL = Object.values(EAuditModule).map(view);
+const ADMIN_TILES = [EHomeTileId.Users, EHomeTileId.Companies];
 const HR_TILES = [EHomeTileId.Departments, EHomeTileId.Employees];
 const REPORT_VIEWER_TILES = [EHomeTileId.Ledger, EHomeTileId.Catalogs];
 
@@ -55,6 +56,14 @@ describe('getRoleHomeTiles', () => {
     },
   ])('gives Xem báo cáo $name', ({ modules, ids }) => {
     expect(idsOf([ECompanyRole.ReportViewer], modules.map(view))).toEqual(ids);
+  });
+
+  it('gives Quản trị the users, then the companies, whatever else they may view (H06)', () => {
+    expect(idsOf([ECompanyRole.CompanyAdmin])).toEqual(ADMIN_TILES);
+  });
+
+  it('gives Quản trị no tile without View of FIN-01', () => {
+    expect(idsOf([ECompanyRole.CompanyAdmin], [view(EAuditModule.Fin01Hr)])).toEqual([]);
   });
 
   it('leaves out a tile whose module the user may not view (E02)', () => {
@@ -104,11 +113,13 @@ describe('sortHomeTiles', () => {
     const tiles = [
       EHomeTileId.PendingApprovals,
       ...HR_TILES.toReversed(),
+      ...ADMIN_TILES.toReversed(),
       ...REPORT_VIEWER_TILES.toReversed(),
     ];
 
     expect(sortHomeTiles(tiles.map(tile)).map(({ id }) => id)).toEqual([
       ...REPORT_VIEWER_TILES,
+      ...ADMIN_TILES,
       ...HR_TILES,
       EHomeTileId.PendingApprovals,
     ]);

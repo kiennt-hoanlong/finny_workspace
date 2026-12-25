@@ -14,6 +14,7 @@ import { RouterProvider } from 'react-router/dom';
 
 import { I18nProvider } from '@/i18n';
 import {
+  companyPageFixture,
   employeeFormOptionsFixture,
   employeeListRowFixture,
   hoanLongFixture,
@@ -37,6 +38,7 @@ const VIEW_USERS = composePermissionCode(EAuditModule.Fin01, EPermissionAction.V
 const VIEW_ACCOUNTS = composePermissionCode(EAuditModule.Fin02, EPermissionAction.View);
 const VIEW_PARTNERS = composePermissionCode(EAuditModule.Fin03, EPermissionAction.View);
 const VIEW_LEDGER = composePermissionCode(EAuditModule.Fin13, EPermissionAction.View);
+const ADMIN_TILES = ['Người dùng', 'Pháp nhân'];
 const HR_TILES = ['Phòng ban', 'Nhân viên'];
 const REPORT_VIEWER_TILES = ['Kế toán', 'Danh mục'];
 const NO_SCREENS = /chưa có màn hình nào ở bản hiện tại/;
@@ -302,6 +304,72 @@ describe('home page of Xem báo cáo (FIN-01 UC 4.1 bước 6)', () => {
     expect(screen.queryByText(userListItemFixture.name)).not.toBeInTheDocument();
     expect(screen.queryByText('Đặng Thu Trang')).not.toBeInTheDocument();
     expect(listReads).toBe(0);
+  });
+});
+
+describe('home page of Quản trị (FIN-01 UC 4.1 bước 6)', () => {
+  const administrator = {
+    roles: [roleAt(hoanLongFixture, ECompanyRole.CompanyAdmin)],
+    permissions: [VIEW_USERS, VIEW_HR, VIEW_ACCOUNTS, VIEW_PARTNERS],
+  };
+
+  it('shows the users, then the companies, and nothing else they may view (H06)', async () => {
+    renderHome(administrator);
+
+    await findTiles(ADMIN_TILES);
+    const [users, companies] = within(page()).getAllByRole('listitem');
+    expect(users).toHaveTextContent(
+      /^Người dùngTài khoản đăng nhập, khóa và mở khóa, gán vai trò theo pháp nhân$/,
+    );
+    expect(companies).toHaveTextContent(
+      /^Pháp nhânHoàn Long, Mindra, kế toán trưởng, Được kiêm nhiệm$/,
+    );
+    expect(screen.queryByText(NO_SCREENS)).not.toBeInTheDocument();
+  });
+
+  it('opens the screen of each tile (H07)', async () => {
+    const { router } = renderHome(administrator);
+
+    await openTile('Người dùng');
+    expect(router.state.location.pathname).toBe('/system/users');
+    expect(await screen.findByRole('heading', { level: 1, name: 'Người dùng' })).toBeVisible();
+    const userTable = await screen.findByRole('table');
+    expect(within(userTable).getByRole('link', { name: userListItemFixture.name })).toBeVisible();
+
+    await goHome();
+    // The tab bar of the screen left has a link "Pháp nhân" as well: wait for the tiles.
+    await findTiles(ADMIN_TILES);
+    await openTile('Pháp nhân');
+    expect(router.state.location.pathname).toBe('/system/companies');
+    expect(await screen.findByRole('heading', { level: 1, name: 'Pháp nhân' })).toBeVisible();
+    const companyTable = await screen.findByRole('table');
+    companyPageFixture.items.forEach(({ name }) => {
+      expect(within(companyTable).getByRole('link', { name })).toBeVisible();
+    });
+  });
+
+  it('gives no tile of Quản trị to who holds it at another company only (E12)', async () => {
+    renderHome({
+      roles: [
+        roleAt(mindraFixture, ECompanyRole.CompanyAdmin),
+        roleAt(hoanLongFixture, ECompanyRole.Hr),
+      ],
+      permissions: [VIEW_USERS, VIEW_HR],
+    });
+
+    await findTiles(HR_TILES);
+  });
+
+  it('shows the tiles of both roles once, in the order of the menu (E13)', async () => {
+    renderHome({
+      ...administrator,
+      roles: [
+        roleAt(hoanLongFixture, ECompanyRole.Hr),
+        roleAt(hoanLongFixture, ECompanyRole.CompanyAdmin),
+      ],
+    });
+
+    await findTiles([...ADMIN_TILES, ...HR_TILES]);
   });
 });
 

@@ -1,7 +1,7 @@
 import { ECompanyRole } from '@finny/shared';
 
 import { CATALOGS_MODULE, LEDGER_MODULE } from './navigation';
-import { DEPARTMENTS_TILE, EMPLOYEES_TILE } from './system-tiles';
+import { COMPANIES_TILE, DEPARTMENTS_TILE, EMPLOYEES_TILE, USERS_TILE } from './system-tiles';
 
 import type { EAuditModule } from '@finny/shared';
 
@@ -12,6 +12,8 @@ import type { ISystemTile } from './system-tiles';
 export const EHomeTileId = {
   Ledger: 'ledger',
   Catalogs: 'catalogs',
+  Users: 'users',
+  Companies: 'companies',
   Departments: 'departments',
   Employees: 'employees',
   /** Handed in by the feature that counts the requests, not by a role. */
@@ -62,6 +64,8 @@ const moduleTile = (
 export const HOME_TILE_ORDER: readonly THomeTileId[] = [
   EHomeTileId.Ledger,
   EHomeTileId.Catalogs,
+  EHomeTileId.Users,
+  EHomeTileId.Companies,
   EHomeTileId.Departments,
   EHomeTileId.Employees,
   EHomeTileId.PendingApprovals,
@@ -72,6 +76,10 @@ export const HOME_TILES_BY_ROLE: Partial<Record<ECompanyRole, readonly IRoleHome
   [ECompanyRole.ReportViewer]: [
     moduleTile(EHomeTileId.Ledger, LEDGER_MODULE),
     moduleTile(EHomeTileId.Catalogs, CATALOGS_MODULE),
+  ],
+  [ECompanyRole.CompanyAdmin]: [
+    systemTile(EHomeTileId.Users, USERS_TILE),
+    systemTile(EHomeTileId.Companies, COMPANIES_TILE),
   ],
   [ECompanyRole.Hr]: [
     systemTile(EHomeTileId.Departments, DEPARTMENTS_TILE),
