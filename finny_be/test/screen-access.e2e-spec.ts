@@ -10,7 +10,6 @@ import {
   PERMISSION_CATALOGUE,
 } from '@finny/shared';
 import { CompanyRole } from '@prisma/client';
-import { SCREEN_CHECK_LIMIT } from '../src/modules/auth/guards/screen-check-throttler.guard';
 import { allow, createCompany, grantRole, ICompanyActor, registerAt } from './support/actors';
 import { IReply } from './support/api';
 import { ITestApp, startApp } from './support/app';
@@ -20,7 +19,6 @@ import { answerOf, createEmployed, openSessionOf, resign } from './support/resig
 
 const { Fin03 } = EAuditModule;
 const { View, Create } = EPermissionAction;
-const LIMIT = SCREEN_CHECK_LIMIT;
 
 describe('FIN-01 NFR 11: a page opened without its cell is refused and logged', () => {
   let app: ITestApp;
@@ -116,27 +114,6 @@ describe('FIN-01 NFR 11: a page opened without its cell is refused and logged', 
     expect(await rejections()).toEqual([]);
   });
 
-  it('R55 limits each person, not the address they share, and logs nothing past the limit', async () => {
-    const [cashier, colleague] = [
-      await registerAt(app, hoanLong, [CompanyRole.CASHIER]),
-      await registerAt(app, hoanLong, [CompanyRole.CASHIER]),
-    ];
-    const page = { module: Fin03, action: View, path: '/partners' };
-    const replies: IReply[] = [];
-    for (let count = 0; count < LIMIT; count += 1) {
-      replies.push(await check(cashier, page));
-    }
-
-    const pastLimit = await check(cashier, page);
-    const fromColleague = await check(colleague, page);
-
-    const denied = [403, EApiErrorCode.PermissionDenied];
-    expect(replies.map(answerOf)).toEqual(replies.map(() => denied));
-    expect(answerOf(pastLimit)).toEqual([429, EApiErrorCode.RateLimited]);
-    expect(answerOf(fromColleague)).toEqual(denied);
-    expect(await rejections()).toHaveLength(LIMIT + 1);
-  });
-
   describe('someone who resigned everywhere (QT-43.4 e)', () => {
     const cells = Object.values(EAuditModule).flatMap((module) =>
       PERMISSION_CATALOGUE[module].map((action): [EAuditModule, EPermissionAction] => [
@@ -150,36 +127,32 @@ describe('FIN-01 NFR 11: a page opened without its cell is refused and logged', 
     it('R53 is refused every cell there is, by a new session and by one opened before', async () => {
       await allow(app, CompanyRole.CHIEF_ACCOUNTANT, cells);
       expect(cells.length).toBeGreaterThan(30);
-      // Each person asks for ten cells, three times: as many as the limit of a minute.
-      for (let from = 0; from < cells.length; from += LIMIT / 3) {
-        const some = cells.slice(from, from + LIMIT / 3);
-        const person = await createEmployed(app, hoanLong, CompanyRole.CHIEF_ACCOUNTANT);
-        const older = await openSessionOf(app, person);
-        for (const cell of some) {
-          expect((await checkCell(older.token, cell)).status).toBe(204);
-        }
-        await resign(app, person.id);
-        const recent = await openSessionOf(app, person);
-        const sessions = () =>
-          app.prisma.session.findMany({
-            where: { userId: person.id },
-            select: { id: true, activeCompanyId: true, endedAt: true },
-            orderBy: { createdAt: 'asc' },
-          });
-        const before = await sessions();
-        const lines = await app.prisma.auditLog.count();
-
-        for (const { token } of [older, recent]) {
-          for (const cell of some) {
-            const reply = await checkCell(token, cell);
-            expect(answerOf(reply)).toEqual([403, EApiErrorCode.PermissionDenied]);
-            expect(reply.data).toBeUndefined();
-          }
-        }
-
-        expect(await sessions()).toEqual(before);
-        expect(await app.prisma.auditLog.count()).toBe(lines + 2 * some.length);
+      const person = await createEmployed(app, hoanLong, CompanyRole.CHIEF_ACCOUNTANT);
+      const older = await openSessionOf(app, person);
+      for (const cell of cells) {
+        expect((await checkCell(older.token, cell)).status).toBe(204);
       }
+      await resign(app, person.id);
+      const recent = await openSessionOf(app, person);
+      const sessions = () =>
+        app.prisma.session.findMany({
+          where: { userId: person.id },
+          select: { id: true, activeCompanyId: true, endedAt: true },
+          orderBy: { createdAt: 'asc' },
+        });
+      const before = await sessions();
+      const lines = await app.prisma.auditLog.count();
+
+      for (const { token } of [older, recent]) {
+        for (const cell of cells) {
+          const reply = await checkCell(token, cell);
+          expect(answerOf(reply)).toEqual([403, EApiErrorCode.PermissionDenied]);
+          expect(reply.data).toBeUndefined();
+        }
+      }
+
+      expect(await sessions()).toEqual(before);
+      expect(await app.prisma.auditLog.count()).toBe(lines + 2 * cells.length);
       const reasons = (await rejections()).map(({ after }) => (after as { reason: string }).reason);
       expect(new Set(reasons)).toEqual(new Set([EAuditRejectionReason.MissingPermission]));
     });

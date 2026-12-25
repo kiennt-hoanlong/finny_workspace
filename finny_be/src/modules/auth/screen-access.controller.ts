@@ -1,4 +1,4 @@
-import { Body, Controller, HttpCode, HttpStatus, Post, UseGuards } from '@nestjs/common';
+import { Body, Controller, HttpCode, HttpStatus, Post } from '@nestjs/common';
 import { ApiBearerAuth, ApiNoContentResponse, ApiTags } from '@nestjs/swagger';
 import { AllowResigned } from '../../common/decorators/allow-resigned.decorator';
 import { AuditContext } from '../../common/decorators/audit-context.decorator';
@@ -7,7 +7,6 @@ import { IAuditContext } from '../../common/interfaces/audit-context.interface';
 import { IAuthUser } from '../../common/interfaces/auth-user.interface';
 import { ApiErrors } from '../../common/swagger/api-envelope.decorator';
 import { ScreenCheckDto } from './dto/screen-check.dto';
-import { ScreenCheckThrottlerGuard } from './guards/screen-check-throttler.guard';
 import { ScreenAccessService } from './screen-access.service';
 
 @ApiTags('access')
@@ -23,7 +22,6 @@ export class ScreenAccessController {
    * for that line alone: they are refused whatever the cell, and told nothing.
    */
   @AllowResigned()
-  @UseGuards(ScreenCheckThrottlerGuard)
   @HttpCode(HttpStatus.NO_CONTENT)
   @ApiNoContentResponse({ description: 'The user may open the page' })
   @ApiErrors(HttpStatus.FORBIDDEN)

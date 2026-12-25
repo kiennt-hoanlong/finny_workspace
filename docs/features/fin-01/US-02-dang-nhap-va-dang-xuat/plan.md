@@ -207,7 +207,7 @@ Hiện trạng (đọc code và số đo e2e của ngày 2026-12-25): máy chủ
 11. **Lời báo mở màn hình là ngoại lệ thứ tư, người dùng duyệt ngày 2026-12-25** theo trả lời của BA ở issue #120: gõ thẳng địa chỉ một trang cần ô quyền phải có một dòng Bị từ chối, mà giao diện đưa về Hồ sơ của tôi trước khi trang được dựng nên không có yêu cầu nào khác tới máy chủ. Chấp nhận được chỉ vì route này không cho người đã nghỉ việc điều gì:
     - `ScreenAccessService` xét `user.hasResigned` trước khi đọc ô quyền và luôn từ chối vì thiếu quyền (403 `PERMISSION_DENIED`), không phụ thuộc phiên có pháp nhân hay không. R53 thử với mọi ô của `PERMISSION_CATALOGUE`, cả phiên mới và phiên cũ.
     - Không trả dữ liệu, không đổi trạng thái nào ngoài một dòng Bị từ chối (có `relatedCompanyIds` như mục 7). Ô hoặc đường dẫn sai thì 400, không ghi dòng nào (R54).
-    - Giới hạn riêng: 30 lời báo mỗi phút cho mỗi **người dùng** (`ScreenCheckThrottlerGuard`), áp dụng cho mọi người gọi route này; giới hạn chung theo IP (mặc định 100 mỗi phút cho mỗi route) vẫn chạy trước. Không dùng `@Throttle` như route đăng nhập vì bộ đếm chung tính theo IP và chạy trước bước đọc phiên: nhiều người chung một IP văn phòng sẽ dùng chung mức thấp. Guard này gắn ở route nên chạy sau JWT. Mức 30: giao diện chỉ gửi khi mở một trang không được phép, mỗi lần một lời báo, nên 30 trang trong một phút đã quá sức người dùng thật; quá mức thì giao diện bỏ qua, chỉ thiếu dòng nhật ký (R55, E79).
+    - Số yêu cầu chịu giới hạn chung của dự án như mọi route khác, không đặt giới hạn riêng (người dùng quyết định ngày 2026-12-25). Quá giới hạn thì giao diện bỏ qua, chỉ thiếu dòng nhật ký (E79).
 
 ### Thiết kế ở giao diện
 
@@ -245,7 +245,7 @@ Hiện trạng (đọc code và số đo e2e của ngày 2026-12-25): máy chủ
 | 18 | Lint, prettier, type-check, test của cả hai app, `i18n:check`, e2e của backend | — | — |
 | 19 | Tài liệu: decorator mới ở mục Phân quyền; quy tắc cho người đã nghỉ việc | — | `docs/conventions.md`, `finny_be/README.md` |
 | 20 | Dòng Bị từ chối vào báo cáo tháng đúng pháp nhân: `relatedCompanyIds` cho `recordRejection` (issue #120) | E68, E76, E77 | `modules/audit-log/audit-log.service.ts`, `modules/auth/working-company.service.ts`, `guards/resigned.guard.ts`, `screen-access.service.ts` (+ spec, mới); `finny_be/test/resigned-approvals.e2e-spec.ts` (mới, tách khỏi `resigned-access` cùng R47 đến R49) |
-| 21 | Mở thẳng một trang cần ô quyền: route thứ tư luôn từ chối, giới hạn riêng theo người dùng; giao diện gửi một lời báo | E78, E79, R53 đến R55 | `modules/auth/screen-access.controller.ts`, `guards/screen-check-throttler.guard.ts` (mới); `finny_be/test/screen-access.e2e-spec.ts`; `finny_fe/src/features/access/screen-module.ts` (+ test, mới), `components/resigned-screen-report.tsx` (mới), `src/router.tsx`, `router.test.tsx` |
+| 21 | Mở thẳng một trang cần ô quyền: route thứ tư luôn từ chối; giao diện gửi một lời báo | E78, E79, R53, R54 | `modules/auth/screen-access.controller.ts`; `finny_be/test/screen-access.e2e-spec.ts`; `finny_fe/src/features/access/screen-module.ts` (+ test, mới), `components/resigned-screen-report.tsx` (mới), `src/router.tsx`, `router.test.tsx` |
 | 22 | Sửa sau review: chỉ còn câu 5c khi bị giới hạn giữa chừng; dữ liệu chưa lưu không giữ đường và không gây lời báo thừa; địa chỉ viết hoa | E80 đến E82 | `finny_fe/src/features/auth/use-resigned-session.ts`, `components/require-auth.tsx`, `components/working-company-notice.tsx`, `features/access/screen-module.ts` (+ test), `src/router.test.tsx` |
 
 ### Quyết định kỹ thuật

@@ -63,7 +63,7 @@ Dữ liệu chung của phần này: N là tài khoản còn mở (không Đã k
 | Mốc thời gian | 00:00 sau ngày nghỉ việc; ngày làm việc lại; 30 phút không thao tác | 3/3 | E61, E62, E69 |
 | Trạng thái dùng chung | Yêu cầu chạy cùng lúc với việc chuyển trạng thái hồ sơ; hai phiên của một người; nhiều lời từ chối về trình duyệt cùng lúc; dữ liệu chưa lưu và thông báo còn trên màn hình lúc bị giới hạn | 4/4 | E64, E65, E73, E80, E81 |
 | Phân quyền | Người đã nghỉ việc còn vai trò Quản trị và đủ ô quyền; người duyệt, người gửi của ba loại đề nghị; chính dữ liệu của mình (sửa hồ sơ, mật khẩu, phiên khác); lời báo mở màn hình với mọi ô của danh mục quyền | 4/4 | R44, R47 đến R49, R41, R45, R46, R53 |
-| Nhật ký và báo cáo (issue #120) | Route có ô quyền; route không có ô quyền; mở thẳng địa chỉ; người còn vai trò và người không còn vai trò nào; ô hoặc địa chỉ sai; gọi quá giới hạn | 6/6 | E68, E78, E82, E76, E77, R54, R55, E79 |
+| Nhật ký và báo cáo (issue #120) | Route có ô quyền; route không có ô quyền; mở thẳng địa chỉ; người còn vai trò và người không còn vai trò nào; ô hoặc địa chỉ sai; gọi quá giới hạn | 6/6 | E68, E78, E82, E76, E77, R54, E79 |
 | Nhánh của đặc tả | Mục 4.1 bước 3 (qua bước kiểm tài khoản khóa), 5c; Bảng 3.7d dòng nghỉ việc; QT-43.4 e | 4/4 | H41, H49, H44, R50 |
 | Triển khai lệch phiên bản | Giao diện mới với máy chủ bản trước; máy chủ mới với giao diện bản trước | 1/2 | E70; chiều còn lại không kiểm tự động được, xem `plan.md` |
 | Không có | Trường nhập mới, danh sách, phụ thuộc bên ngoài (không gửi email, không dùng Redis); cờ đã nghỉ việc đọc trong chính bước kiểm phiên nên database lỗi thì yêu cầu không qua được bước đó | — | — |
@@ -245,7 +245,7 @@ Dữ liệu chung của phần này: N là tài khoản còn mở (không Đã k
 | R52 | 3d | TASK-1313. Tài khoản của N Đã khóa (việc 00:00 đã khóa); N nhập đúng mật khẩu | Như trước: câu 3d dành cho người đã nghỉ việc, lượt thất bại, không có phiên | PASS |
 | R53 | QT-43.4 e, issue #120 | TASK-1313. Người đã nghỉ việc còn vai trò có đủ mọi ô quyền: gửi lời báo mở màn hình với từng ô trong danh mục quyền, bằng phiên cũ rồi phiên mới | Mọi lần nhận 403 `PERMISSION_DENIED`, không lần nào được nhận, không trả dữ liệu; mỗi lần thêm đúng một dòng Bị từ chối lý do thiếu quyền; phiên không đổi. Trước khi nghỉ, cùng người đó được nhận ở mọi ô | PASS |
 | R54 | NFR 11 | TASK-1313. Người đã nghỉ việc gửi lời báo mở màn hình với ô mà phân hệ không có, phân hệ lạ, đường dẫn có dấu hỏi, đường dẫn không bắt đầu bằng "/", đường dẫn dài hơn 512 ký tự, thân rỗng | Mọi lần nhận 400; không có dòng nhật ký nào | PASS |
-| R55 | NFR 11 | TASK-1313. Một người gửi 31 lời báo mở màn hình trong một phút; ngay sau đó một người khác ở cùng địa chỉ IP gửi một lời báo | Lời báo thứ 31 nhận 429, không thêm dòng nhật ký; người kia được trả lời như thường | PASS |
+| R55 | NFR 11 | TASK-1313. Một người gửi 31 lời báo mở màn hình trong một phút; ngay sau đó một người khác ở cùng địa chỉ IP gửi một lời báo | Lời báo thứ 31 nhận 429, không thêm dòng nhật ký; người kia được trả lời như thường | BYPASS |
 
 Cách chạy ngày 2026-12-09: các case có màn hình (H01, H03 đến H06, H08, H09, E07, E14, E15, R01 đến R08, R10, R11) chạy trên Chrome thật qua `pw`, với backend và frontend chạy trên database riêng `finny_release`; ảnh chụp ở `artifacts/`. Mọi case chạy qua HTTP trên Postgres thật trong `finny_be/test/login.e2e-spec.ts`.
 
@@ -293,7 +293,7 @@ Cách chạy ngày 2026-12-24:
 | R07 đến R11 | Câu 3d, 3e khi mật khẩu đúng; tài khoản Đã khóa không nhận email "nhiều lần nhập sai" |
 | R21, R22 | Màn hình Đổi mật khẩu và hộp hỏi lại mật khẩu: giữ nguyên, không chờ thêm |
 
-Phần bổ sung ngày 2026-12-25 (TASK-1313): 53 case mới, chạy ở `/release` ngày 2026-12-25: 53 PASS. Không case cũ nào phải BYPASS. Các case cũ gọi câu báo bằng mã nhánh (H10, H17) giữ nguyên dòng; từ lần chạy tới, "câu 5c" là câu của bản đặc tả ngày 2026-12-25, ghi "pháp nhân". BA đã trả lời câu 13, 14, 15 ngày 2026-12-25 đúng như giả định; E76 đến E79 và R53 đến R55 thêm theo ví dụ của BA ở issue #120; E80 đến E82 thêm sau khi review code.
+Phần bổ sung ngày 2026-12-25 (TASK-1313): 53 case mới, chạy ở `/release` ngày 2026-12-25: 52 PASS, R55 BYPASS. Không case cũ nào phải BYPASS. Các case cũ gọi câu báo bằng mã nhánh (H10, H17) giữ nguyên dòng; từ lần chạy tới, "câu 5c" là câu của bản đặc tả ngày 2026-12-25, ghi "pháp nhân". BA đã trả lời câu 13, 14, 15 ngày 2026-12-25 đúng như giả định; E76 đến E79 và R53 đến R55 thêm theo ví dụ của BA ở issue #120; E80 đến E82 thêm sau khi review code.
 
 | Case cũ phải chạy lại | Lý do |
 | --- | --- |
@@ -307,7 +307,7 @@ Phần bổ sung ngày 2026-12-25 (TASK-1313): 53 case mới, chạy ở `/relea
 | US-05: H02, H04, H07 đến H09, R08 đến R10 | Hồ sơ của tôi, đổi mật khẩu, kết thúc phiên của người không nghỉ việc phải như trước |
 | US-09: H35, H43 | Việc 00:00 khóa tài khoản; người đã nghỉ còn tài khoản mở |
 
-Cách kiểm dự kiến: H41 đến H48, E61 đến E66, E68, E69, R41 đến R46, R50 đến R52 là test e2e trên Postgres và Redis thật ở `finny_be/test/resigned-access.e2e-spec.ts`; R47 đến R49, E76, E77 ở `resigned-approvals.e2e-spec.ts`; R53 đến R55 ở `screen-access.e2e-spec.ts`; H49 đến H56, E67, E70 đến E75, E78 đến E82 có test của frontend (MSW) ở `/work` và chạy lại trên Chrome thật qua `pw` ở `/release`, kèm ảnh.
+Cách kiểm dự kiến: H41 đến H48, E61 đến E66, E68, E69, R41 đến R46, R50 đến R52 là test e2e trên Postgres và Redis thật ở `finny_be/test/resigned-access.e2e-spec.ts`; R47 đến R49, E76, E77 ở `resigned-approvals.e2e-spec.ts`; R53, R54 ở `screen-access.e2e-spec.ts`; H49 đến H56, E67, E70 đến E75, E78 đến E82 có test của frontend (MSW) ở `/work` và chạy lại trên Chrome thật qua `pw` ở `/release`, kèm ảnh.
 
 ## Ảnh chụp
 
@@ -361,7 +361,8 @@ Các lần chạy trước:
 
 ## Ghi chú kết quả
 
-- TASK-1313, cách chạy ngày 2026-12-25: H41 đến H48, E61 đến E66, E68, E69, E76, E77, R41 đến R55 chạy bằng test e2e trên Postgres và Redis thật. H49 đến H56, E67, E70 đến E72, E74, E75, E78 đến E82 chạy trên Chrome thật qua `pw`, máy chủ và database thật; trạng thái hồ sơ đổi thẳng trong database. E70 bỏ cờ khỏi lời đáp và E79 giả lời đáp 429 ngay ở trình duyệt. E71 đọc từ danh sách lời gọi ghi lại ở H49 và H50.
+- TASK-1313, cách chạy ngày 2026-12-25: H41 đến H48, E61 đến E66, E68, E69, E76, E77, R41 đến R54 chạy bằng test e2e trên Postgres và Redis thật. H49 đến H56, E67, E70 đến E72, E74, E75, E78 đến E82 chạy trên Chrome thật qua `pw`, máy chủ và database thật; trạng thái hồ sơ đổi thẳng trong database. E70 bỏ cờ khỏi lời đáp và E79 giả lời đáp 429 ngay ở trình duyệt. E71 đọc từ danh sách lời gọi ghi lại ở H49 và H50.
+- R55: bỏ giới hạn riêng của lời báo mở màn hình, dùng giới hạn chung của dự án như mọi route khác (người dùng quyết định ngày 2026-12-25), nên case không còn áp dụng.
 - E73 chỉ chạy bằng test frontend (MSW): khung trang hiện có hai lời đọc nền, chưa có lời đọc `/partner-code-changes/waiting-for-me` của TASK-1319.
 - H55 lần đầu thiếu dòng Bị từ chối, vì `GET /users/:id` xét ô quyền trong service. Đã sửa, thêm vào E68 và chạy lại đạt.
 - H16, H27: đăng nhập xong thì vào đúng Hồ sơ của tôi. Kiểm thêm ngoài các bước của case: người này gõ thẳng địa chỉ `/` thì vẫn mở được trang chủ trống, không có dữ liệu nghiệp vụ. Đặc tả ngày 2026-12-22 muốn đưa về Hồ sơ của tôi kèm câu không có quyền; hành vi này có từ trước, nằm ở `out_of_scope` của story.

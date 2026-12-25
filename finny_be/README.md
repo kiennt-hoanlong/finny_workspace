@@ -124,7 +124,6 @@ Mặc định mọi route cần JWT; dùng `@Public()` để mở.
 - Khi đăng nhập, phiên nhận pháp nhân đang làm việc: pháp nhân mặc định của người dùng, hoặc pháp nhân đang hoạt động đầu tiên theo mã mà người đó có vai trò. Người chưa có vai trò hoặc đã nghỉ việc có phiên không có pháp nhân.
 - Đăng nhập bằng mật khẩu tạm thì mọi route trả `PASSWORD_CHANGE_REQUIRED`, trừ route gắn `@AllowTemporaryPassword()` (`/auth/me`, `/auth/logout`, `/auth/change-password`).
 - Người đã nghỉ việc ở mọi pháp nhân mà tài khoản còn mở (FIN-01 QT-43.4 e) thì mọi route trả `RESIGNED_PROFILE_ONLY`, trừ route gắn `@AllowResigned()`: `GET /auth/me`, `GET /me/profile`, `POST /auth/logout`. `POST /access/screen-checks` cũng gắn, nhưng chỉ để ghi dòng Bị từ chối: với người này nó luôn trả 403. Trạng thái nghỉ việc đọc cùng phiên ở mỗi request, nên phiên mở từ trước bị giới hạn ngay và mở lại ngay khi một hồ sơ làm việc lại. Route có ô quyền thì ghi thêm một dòng Bị từ chối, vào báo cáo tháng của các pháp nhân người đó còn vai trò. Quy tắc này được xét trước mật khẩu tạm và ô quyền.
-- `POST /access/screen-checks` giới hạn 30 request mỗi phút cho mỗi người dùng (`SCREEN_CHECK_LIMIT`), ngoài giới hạn chung theo IP.
 
 ### Đăng nhập sai và khoá tạm
 - Số lần sai được đếm theo cặp email và địa chỉ IP, trong bảng `login_failure_counters`, kể cả email không có tài khoản. Bộ đếm không tự hết hạn; nó về 0 khi đăng nhập thành công từ IP đó hoặc khi hết thời gian khoá.
