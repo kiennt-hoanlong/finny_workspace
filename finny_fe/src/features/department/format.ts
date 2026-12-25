@@ -1,14 +1,8 @@
-import { EApiErrorCode, ERecordHistoryChange, ERecordHistoryField } from '@finny/shared';
+import { EApiErrorCode } from '@finny/shared';
 
 import { getErrorTextKey, hasErrorCode, isApiError, pickDrawnFieldErrors } from '@/lib';
 
-import type {
-  IDepartment,
-  IDepartmentFormOptions,
-  IRecordHistoryEntry,
-  IUpdateDepartmentInput,
-  TRecordHistoryValue,
-} from '@finny/shared';
+import type { IDepartment, IDepartmentFormOptions, IUpdateDepartmentInput } from '@finny/shared';
 
 import type { TDrawnFieldErrors } from '@/lib';
 
@@ -81,25 +75,6 @@ export const getDepartmentSaveErrorKey = (error: unknown): string | undefined =>
   return `common:${getErrorTextKey(error)}`;
 };
 
-/** Key of the "Việc" of a history line in the `department` namespace (Figma 739:97278). */
-const HISTORY_FIELD_KEYS: Partial<Record<ERecordHistoryField, string>> = {
-  [ERecordHistoryField.Name]: 'history.field.NAME',
-  [ERecordHistoryField.Parent]: 'history.field.PARENT',
-  [ERecordHistoryField.Head]: 'history.field.HEAD',
-};
-
-const HISTORY_CHANGE_KEYS: Partial<Record<ERecordHistoryChange, string>> = {
-  [ERecordHistoryChange.Created]: 'history.change.CREATED',
-  [ERecordHistoryChange.Deactivated]: 'history.change.DEACTIVATED',
-  [ERecordHistoryChange.Reactivated]: 'history.change.REACTIVATED',
-};
-
-/** What a history line did, as a key; `undefined` for what a department never has. */
-export const getHistoryChangeKey = ({ change, field }: IRecordHistoryEntry): string | undefined =>
-  change === ERecordHistoryChange.Updated && field
-    ? HISTORY_FIELD_KEYS[field]
-    : HISTORY_CHANGE_KEYS[change];
-
 /** The refusals the design draws as a red toast: 5a (824:13663), 5b (824:13399), 6a (824:14633). */
 const REFUSAL_KEYS: readonly (readonly [EApiErrorCode, string])[] = [
   [EApiErrorCode.DepartmentHasActiveChildren, 'refusal.hasActiveChildren'],
@@ -123,7 +98,3 @@ export const getDepartmentRefusalText = (error: unknown): IDepartmentRefusalText
     ? { key: refusal[1], ns: 'department', parent }
     : { key: getErrorTextKey(error), ns: 'common', parent };
 };
-
-/** A value of a history line as text. A department has no yes or no value. */
-export const formatHistoryValue = (value: TRecordHistoryValue): string =>
-  typeof value === 'string' ? value : '';

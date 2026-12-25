@@ -873,7 +873,7 @@ export const departmentHistoryFixture: IPaginatedResponse<IRecordHistoryEntry> =
       permissionCode: null,
     },
   ],
-  meta: { page: 1, limit: 50, total: 2, totalPages: 1 },
+  meta: { page: 1, limit: 20, total: 2, totalPages: 1 },
 };
 
 /** "Hiện" on `partnerFixture`: its numbers in full. */

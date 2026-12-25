@@ -174,21 +174,12 @@
     "blockedTitle": "This record cannot be deleted. Record a resignation instead"
   },
   "history": {
-    "dateRange": "Date range",
     "title": "Change history",
-    "count": "{{count}} entries, newest first",
-    "empty": "No changes yet",
-    "occurredAt": "Time",
-    "actor": "By",
-    "changeLabel": "Change",
     "change": {
       "CREATED": "Record added",
       "RESIGNED": "Turned resigned",
       "REHIRED": "Back to working"
     },
-    "before": "Before",
-    "after": "After",
-    "system": "System",
     "field": {
       "NAME": "Full name",
       "ACCOUNT": "User account",
@@ -204,9 +195,7 @@
       "HIRE_DATE": "Hire date",
       "RESIGNATION_DATE": "Resignation date",
       "REHIRE_DATE": "Rehire date"
-    },
-    "from": "From",
-    "to": "To"
+    }
   },
   "approval": {
     "title": "Approve payroll account request",

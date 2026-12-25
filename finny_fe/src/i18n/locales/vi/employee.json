@@ -174,21 +174,12 @@
     "blockedTitle": "Hồ sơ này không xóa được. Hãy ghi nhận nghỉ việc"
   },
   "history": {
-    "dateRange": "Khoảng ngày",
     "title": "Lịch sử thay đổi",
-    "count": "{{count}} mốc, mới nhất ở trên",
-    "empty": "Chưa có thay đổi nào",
-    "occurredAt": "Thời điểm",
-    "actor": "Người thao tác",
-    "changeLabel": "Việc",
     "change": {
       "CREATED": "Thêm hồ sơ",
       "RESIGNED": "Chuyển Đã nghỉ việc",
       "REHIRED": "Về Đang làm việc"
     },
-    "before": "Trước",
-    "after": "Sau",
-    "system": "Hệ thống",
     "field": {
       "NAME": "Họ và tên",
       "ACCOUNT": "Tài khoản người dùng",
@@ -204,9 +195,7 @@
       "HIRE_DATE": "Ngày vào làm",
       "RESIGNATION_DATE": "Ngày nghỉ việc",
       "REHIRE_DATE": "Ngày làm việc lại"
-    },
-    "from": "Từ ngày",
-    "to": "Đến ngày"
+    }
   },
   "approval": {
     "title": "Duyệt đề nghị đổi tài khoản nhận lương",

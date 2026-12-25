@@ -1,4 +1,6 @@
-import { queryOptions } from '@tanstack/react-query';
+import { infiniteQueryOptions, queryOptions } from '@tanstack/react-query';
+
+import { HISTORY_PAGES } from '@/features/record-history';
 
 import {
   getDepartmentCreateOptions,
@@ -39,8 +41,8 @@ export const departmentEditOptionsOptions = (id: string) =>
   });
 
 export const departmentHistoryOptions = (id: string, range: IHistoryRange) =>
-  queryOptions({
+  infiniteQueryOptions({
     queryKey: departmentKeys.history(id, range),
-    queryFn: async () => getDepartmentHistory(id, range),
-    staleTime: 0,
+    queryFn: async ({ pageParam }) => getDepartmentHistory(id, range, pageParam),
+    ...HISTORY_PAGES,
   });

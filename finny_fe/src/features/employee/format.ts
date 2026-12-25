@@ -1,8 +1,6 @@
-import { EEmployeeWarning, ERecordHistoryChange } from '@finny/shared';
+import { EEmployeeWarning } from '@finny/shared';
 
 import { ApiError, getFieldErrors } from '@/lib';
-
-import type { IRecordHistoryEntry } from '@finny/shared';
 
 /** A sentence to show under a field: its key in the `employee` namespace and what it names. */
 export interface IFieldMessage {
@@ -28,12 +26,3 @@ export const readWarning = (
   error instanceof ApiError && WARNINGS.has(error.code)
     ? { code: error.code as EEmployeeWarning, mentions: error.mentions }
     : null;
-
-/** What a history row did, as a key of the `employee` namespace. */
-export const getHistoryChangeKey = ({
-  change,
-  field,
-}: Pick<IRecordHistoryEntry, 'change' | 'field'>): string =>
-  change === ERecordHistoryChange.Updated && field
-    ? `history.field.${field}`
-    : `history.change.${change}`;

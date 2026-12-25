@@ -12,6 +12,7 @@ import { EMPTY_HISTORY_RANGE, HISTORY_PAGES } from '../config';
 import { RecordHistoryPanel } from './record-history-panel';
 
 import type { IRecordHistoryEntry } from '@finny/shared';
+import type { ComponentProps } from 'react';
 
 import type { IHistoryPage, IHistoryRange, IPaginatedResponse } from '@/lib';
 
@@ -30,8 +31,10 @@ type TRead = (
   page: IHistoryPage,
 ) => Promise<IPaginatedResponse<IRecordHistoryEntry>>;
 
+type TFrame = Pick<ComponentProps<typeof RecordHistoryPanel>, 'title' | 'formatNote'>;
+
 /** The panel as a feature uses it: the range narrows a read of its own. */
-const Harness = ({ read }: { read: TRead }) => {
+const Harness = ({ read, ...frame }: { read: TRead } & TFrame) => {
   const [range, setRange] = useState(EMPTY_HISTORY_RANGE);
   const query = useInfiniteQuery({
     queryKey: ['history', range],
@@ -40,6 +43,7 @@ const Harness = ({ read }: { read: TRead }) => {
   });
   return (
     <RecordHistoryPanel
+      {...frame}
       formatEntry={({ change, after }) => ({ change, before: 'trước', after: String(after) })}
       onRangeChange={setRange}
       query={query}
@@ -48,10 +52,15 @@ const Harness = ({ read }: { read: TRead }) => {
   );
 };
 
-const renderPanel = async (read: TRead = async () => ONE_CHANGE, locale: 'vi' | 'en' = 'vi') => {
+const renderPanel = async (
+  read: TRead = async () => ONE_CHANGE,
+  locale: 'vi' | 'en' = 'vi',
+  frame: TFrame = {},
+) => {
   const reads: IHistoryRange[] = [];
   renderWithProviders(
     <Harness
+      {...frame}
       read={async (range, page) => {
         reads.push(range);
         return read(range, page);
@@ -289,6 +298,36 @@ describe('RecordHistoryPanel', () => {
         'Bạn không có quyền thực hiện thao tác này.',
       );
       expect(screen.queryByRole('table')).not.toBeInTheDocument();
+    });
+  });
+
+  describe('the frame of the screen it is on', () => {
+    it('sits in a card under a title, with the note of the screen, once it has a title', async () => {
+      await renderPanel(undefined, 'vi', {
+        title: 'Lịch sử · MDR',
+        formatNote: (count) => `${count} lần đổi`,
+      });
+
+      const card = await screen.findByRole('region', { name: 'Lịch sử · MDR' });
+      expect(await within(card).findByRole('table')).toBeInTheDocument();
+      expect(within(card).getByText('1 lần đổi')).toBeInTheDocument();
+      expect(within(card).queryByRole('textbox')).not.toBeInTheDocument();
+    });
+
+    it('keeps its title, without a number, while there is nothing to count', async () => {
+      await renderPanel(async () => composeHistoryPage([]), 'vi', { title: 'Lịch sử · MDR' });
+
+      const card = await screen.findByRole('region', { name: 'Lịch sử · MDR' });
+      expect(await within(card).findByText('Chưa có thay đổi nào')).toBeInTheDocument();
+      expect(within(card).queryByText(/mốc/)).not.toBeInTheDocument();
+    });
+
+    it('leaves the number out where the screen says the order itself', async () => {
+      await renderPanel(undefined, 'vi', { formatNote: null });
+
+      expect(await screen.findByRole('table')).toBeInTheDocument();
+      expect(screen.queryByText(/mốc/)).not.toBeInTheDocument();
+      expect(screen.queryByRole('region')).not.toBeInTheDocument();
     });
   });
 

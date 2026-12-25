@@ -1,4 +1,4 @@
-import { ADMIN_LIST_PAGE_SIZE, ERecordHistoryChange, ERecordHistoryField } from '@finny/shared';
+import { ERecordHistoryChange, ERecordHistoryField } from '@finny/shared';
 import { z } from 'zod';
 
 import type { ICodedRef, IPaginationMeta, IRecordHistoryEntry, IUserRef } from '@finny/shared';
@@ -69,12 +69,10 @@ export interface IHistoryPage {
   upTo?: string;
 }
 
-const FIRST_PAGE_OF_50: IHistoryPage = { page: 1, limit: ADMIN_LIST_PAGE_SIZE };
-
-/** The query of a history route narrowed to `range`: the first page of 50, unless told otherwise. */
+/** The query of a page of a history route, narrowed to a range of days. */
 export const composeHistoryQuery = (
   { from, to }: IHistoryRange,
-  { page, limit, upTo }: IHistoryPage = FIRST_PAGE_OF_50,
+  { page, limit, upTo }: IHistoryPage,
 ): string => {
   const params = new URLSearchParams({ page: String(page), limit: String(limit) });
   if (from) params.set('from', from);
