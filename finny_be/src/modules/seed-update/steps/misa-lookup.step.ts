@@ -14,6 +14,8 @@ export interface ILookupChange {
   code: string;
   before: string | null;
   after: string;
+  /** Not in the chart the migrations loaded: `account-chart-23-12` adds it. */
+  isNewAccount: boolean;
 }
 
 export interface ILookupRow {
@@ -40,7 +42,7 @@ const FORMATS: TSeedCellFormats<TCells> = {
 const planRow = (
   row: ILookupRow,
   target: ILookupTarget | undefined,
-  { code, before, after }: ILookupChange,
+  { code, before, after, isNewAccount }: ILookupChange,
 ): ISeedUpdatePlan => {
   const text = `Tài khoản MISA cũ ${code}`;
   const current = { finnyCode: row.finnyAccount?.code ?? null };
@@ -66,9 +68,11 @@ const planRow = (
   });
   if (plan.changes.length === 0) return plan;
   if (!target) {
+    // The first look says so too: the step that adds it has written nothing yet.
+    const source = isNewAccount ? ' (bước account-chart-23-12 thêm tài khoản này)' : '';
     return {
       ...EMPTY_PLAN,
-      missing: [`Tài khoản ${after}, đích của dòng tra tài khoản MISA cũ ${code}`],
+      missing: [`Tài khoản ${after}, đích của dòng tra tài khoản MISA cũ ${code}${source}`],
     };
   }
   return target.problem === null
@@ -106,6 +110,7 @@ const CHART = 'nap-san-tai-khoan-tt99.csv';
 export const findLookupChanges = (chartCodes: ReadonlySet<string>): ILookupChange[] => {
   const misaRows = readOldSeedRows('nap-san-tai-khoan-misa.csv');
   const [oldChart, newChart] = [readOldSeedRows(CHART), readNewSeedRows(CHART)];
+  const oldCodes = new Set(oldChart.map(([code]) => code));
   const newCodes = new Set(newChart.map(([code]) => code));
   const leaving = oldChart
     .slice(1)
@@ -118,7 +123,7 @@ export const findLookupChanges = (chartCodes: ReadonlySet<string>): ILookupChang
       const was = before.get(code) ?? null;
       return finnyCode === null || finnyCode === was
         ? []
-        : [{ code, before: was, after: finnyCode }];
+        : [{ code, before: was, after: finnyCode, isNewAccount: !oldCodes.has(finnyCode) }];
     },
   );
 };

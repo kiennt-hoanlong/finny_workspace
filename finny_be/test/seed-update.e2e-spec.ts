@@ -12,13 +12,15 @@ import { readNewSeedRows } from '../src/modules/seed-update/seed-files';
 import { SeedUpdateCommandModule } from '../src/modules/seed-update/seed-update-command.module';
 import { EMPTY_PLAN, ISeedUpdateStep } from '../src/modules/seed-update/seed-update-step';
 import { SeedUpdateService } from '../src/modules/seed-update/seed-update.service';
-import { SEED_UPDATE_STEPS } from '../src/modules/seed-update/seed-update.steps';
+import { pctCustomFormStep } from '../src/modules/seed-update/steps/pct-custom-form.step';
 import { composeVoucherTypeEntry } from '../src/modules/voucher-types/voucher-type.errors';
 import { ITestApp, startApp } from './support/app';
 import { resetDatabase } from './support/database';
 
 const runScript = promisify(execFile);
 const RUNNER = 'Nguyễn Văn A';
+/** The step this file checks row by row; the ones of US-13 have a file each. */
+const PCT_STEPS = [pctCustomFormStep];
 const CHANGE = 'Loại chứng từ PCT, ô Mẫu tự thiết kế: Không -> Có';
 
 /** US-12 nhóm 13: `node dist/seed-update.js`, through the function the command calls. */
@@ -49,8 +51,8 @@ describe('The update of the seeded data, run by hand (e2e)', () => {
           composeVoucherTypeEntry(EAuditAction.Update, seeded.id, before, after),
         ),
     );
-  const outcomeOf = async (runBy: string | null, steps?: readonly ISeedUpdateStep[]) => {
-    const { steps: outcomes } = await service.run({ runBy }, steps);
+  const outcomeOf = async (runBy: string | null) => {
+    const { steps: outcomes } = await service.run({ runBy }, PCT_STEPS);
     return outcomes.map(({ status, changed, kept, upToDate, missing }) => ({
       status,
       changed,
@@ -249,11 +251,7 @@ describe('The update of the seeded data, run by hand (e2e)', () => {
         }),
     };
 
-    const { steps } = await service.run({ runBy: RUNNER }, [
-      ...SEED_UPDATE_STEPS,
-      failing,
-      ...SEED_UPDATE_STEPS,
-    ]);
+    const { steps } = await service.run({ runBy: RUNNER }, [...PCT_STEPS, failing, ...PCT_STEPS]);
 
     expect(steps.map(({ status, error }) => [status, error])).toEqual([
       ['DONE', null],
@@ -284,7 +282,7 @@ describe('The update of the seeded data, run by hand (e2e)', () => {
         }),
     };
 
-    const { steps } = await service.run({ runBy: RUNNER }, [blocked, ...SEED_UPDATE_STEPS]);
+    const { steps } = await service.run({ runBy: RUNNER }, [blocked, ...PCT_STEPS]);
 
     expect(steps[0]).toMatchObject({
       status: 'BLOCKED',
@@ -307,11 +305,7 @@ describe('The update of the seeded data, run by hand (e2e)', () => {
       },
     };
 
-    const { steps } = await service.run({ runBy: RUNNER }, [
-      ...SEED_UPDATE_STEPS,
-      lacking,
-      ...SEED_UPDATE_STEPS,
-    ]);
+    const { steps } = await service.run({ runBy: RUNNER }, [...PCT_STEPS, lacking, ...PCT_STEPS]);
 
     expect(steps.map(({ status, error }) => [status, error])).toEqual([
       ['DONE', null],

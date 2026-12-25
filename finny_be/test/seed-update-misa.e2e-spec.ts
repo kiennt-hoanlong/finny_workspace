@@ -147,8 +147,8 @@ describe('The seed update of the MISA lookup (e2e)', () => {
     expect(first.status).toBe('DONE');
     expect(first.changed).toHaveLength(5);
     expect(first.missing).toEqual([
-      'Tài khoản 5112, đích của dòng tra tài khoản MISA cũ 5112',
-      'Tài khoản 5118, đích của dòng tra tài khoản MISA cũ 5118',
+      expect.stringMatching(/^Tài khoản 5112, đích của dòng tra .*account-chart-23-12/),
+      expect.stringMatching(/^Tài khoản 5118, đích của dòng tra .*account-chart-23-12/),
     ]);
 
     await app.prisma.account.delete({ where: { id: taken } });

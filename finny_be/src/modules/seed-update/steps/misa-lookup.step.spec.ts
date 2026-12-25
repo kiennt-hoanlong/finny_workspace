@@ -2,9 +2,9 @@ import { EAuditAction, EAuditObjectType } from '@finny/shared';
 import { ILookupChange, ILookupRow, ILookupTarget, planMisaLookup } from './misa-lookup.step';
 
 const CHANGES: ILookupChange[] = [
-  { code: '334', before: null, after: '3341' },
-  { code: '1368', before: '1368', after: '1388' },
-  { code: '5112', before: null, after: '5112' },
+  { code: '334', before: null, after: '3341', isNewAccount: false },
+  { code: '1368', before: '1368', after: '1388', isNewAccount: false },
+  { code: '5112', before: null, after: '5112', isNewAccount: true },
 ];
 const refOf = (code: string) => ({ id: `id-${code}`, code });
 const rowOf = (code: string, finny: string | null, isEdited = false): ILookupRow => ({
@@ -65,8 +65,13 @@ describe('planMisaLookup (US-13 bước 5)', () => {
   it('E42 names the account a row waits for', () => {
     const plan = planOf(ROWS, [target('3341'), target('1388')]);
 
-    expect(plan.missing).toEqual(['Tài khoản 5112, đích của dòng tra tài khoản MISA cũ 5112']);
+    expect(plan.missing).toEqual([
+      'Tài khoản 5112, đích của dòng tra tài khoản MISA cũ 5112 (bước account-chart-23-12 thêm tài khoản này)',
+    ]);
     expect(plan.changes).toHaveLength(2);
+    expect(planOf(ROWS, TARGETS.slice(1)).missing).toEqual([
+      'Tài khoản 3341, đích của dòng tra tài khoản MISA cũ 334',
+    ]);
   });
 
   it('R16 changes no row to an account entries are not posted to, and says why', () => {
