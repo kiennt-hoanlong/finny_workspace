@@ -9,8 +9,8 @@ import { SessionReviewService } from './session-review.service';
 
 /**
  * The "Lượt đăng nhập" tab (FIN-01 UC 4.12, QT-06): read only, newest first, for the same people
- * as the sessions tab. The tries of an email no account has are shown only to someone holding the
- * View cell of FIN-01 at the root company.
+ * as the sessions tab. The tries of an email no account has, and those of an account holding no role
+ * at any company, are shown only to someone holding the View cell of FIN-01 at the root company.
  */
 @Injectable()
 export class LoginAttemptReviewService {
@@ -24,12 +24,15 @@ export class LoginAttemptReviewService {
     user: IAuthUser,
     query: Required<Pick<ILoginAttemptReviewQuery, 'page' | 'limit'>> & ILoginAttemptReviewQuery,
   ): Promise<PaginatedResult<IReviewLoginAttempt>> {
-    const [userIds, seesUnknown] = await Promise.all([
+    const [userIds, seesOutsiders] = await Promise.all([
       this.sessionReview.findReviewedUserIds(user),
-      this.seesUnknownEmails(user.id),
+      this.seesOutsiders(user.id),
     ]);
     const where: Prisma.LoginAttemptWhereInput = {
-      OR: [{ userId: { in: userIds } }, ...(seesUnknown ? [{ userId: null }] : [])],
+      OR: [
+        { userId: { in: userIds } },
+        ...(seesOutsiders ? [{ userId: null }, { user: { companyRoles: { none: {} } } }] : []),
+      ],
       ...(query.email
         ? { emailInput: { contains: query.email.trim(), mode: 'insensitive' as const } }
         : {}),
@@ -76,7 +79,8 @@ export class LoginAttemptReviewService {
     return new PaginatedResult(items, total, query);
   }
 
-  private async seesUnknownEmails(userId: string): Promise<boolean> {
+  /** Whether the viewer sees the attempts that belong to no company: no account, or no role. */
+  private async seesOutsiders(userId: string): Promise<boolean> {
     const root = await this.prisma.company.findFirst({
       where: { parentCompanyId: null },
       select: { id: true },

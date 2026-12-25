@@ -2,6 +2,7 @@ import {
   EApiErrorCode,
   EAttentionNote,
   ECompanyRole,
+  ECompanyStatus,
   ELoginAttemptResult,
   ELoginMethod,
   ESessionState,
@@ -207,6 +208,14 @@ describe('FIN-01 UC 4.12: reviewing roles, sessions and login attempts', () => {
       expect(reply.status).toBe(200);
       return z.array(reviewLoginAttemptSchema).parse(reply.data);
     };
+    const pageOf = async (query: Record<string, string>, session = qt) => {
+      const reply = await app.api.get(
+        `/access-review/login-attempts?${new URLSearchParams(query).toString()}`,
+        { token: session.token },
+      );
+      expect(reply.status).toBe(200);
+      return loginAttemptPageSchema.parse(reply.body);
+    };
 
     it('shows the tries of an unknown email only to a viewer at the root company (kiểm thêm 4)', async () => {
       const unknown = 'khong-co@mindra.vn';
@@ -257,15 +266,6 @@ describe('FIN-01 UC 4.12: reviewing roles, sessions and login attempts', () => {
     });
 
     describe('filtered by the login method', () => {
-      const pageOf = async (query: Record<string, string>, session = qt) => {
-        const reply = await app.api.get(
-          `/access-review/login-attempts?${new URLSearchParams(query).toString()}`,
-          { token: session.token },
-        );
-        expect(reply.status).toBe(200);
-        return loginAttemptPageSchema.parse(reply.body);
-      };
-
       it('keeps the attempts made that way and counts only them (US-08 H36)', async () => {
         const { id, email } = group.people.directorMindra;
         await signIn(app, email);
@@ -357,6 +357,210 @@ describe('FIN-01 UC 4.12: reviewing roles, sessions and login attempts', () => {
           expect(reply.data).toBeUndefined();
         },
       );
+    });
+
+    describe('of an account holding no role (TASK-1311)', () => {
+      const ip = '203.0.113.10';
+      const wrongPassword = {
+        ip,
+        method: ELoginMethod.Password,
+        result: ELoginAttemptResult.Failed,
+        failureReason: LoginFailureReason.WRONG_PASSWORD,
+      };
+      const totalFor = async (session: ISession, email: string) =>
+        (await pageOf({ email }, session)).meta.total;
+      const failLogins = async (email: string, times: number) => {
+        for (let count = 0; count < times; count += 1) {
+          await signIn(app, email, { password: 'Wrong-passw0rd', ip });
+        }
+        expect(await app.prisma.loginAttempt.count({ where: { emailInput: email } })).toBe(times);
+      };
+      let director: ISession;
+
+      beforeEach(async () => {
+        director = await openSession(app, group.people.directorMindra.email);
+      });
+
+      it.each([
+        ['H37', UserStatus.LOCKED],
+        ['H38', UserStatus.ACTIVE],
+      ])(
+        'shows its wrong passwords to a viewer at the root company (US-08 %s, %s)',
+        async (_, status) => {
+          const { email, name } = await createUser(app, { status });
+          await failLogins(email, 5);
+
+          const { data, meta } = await pageOf({ email });
+
+          expect(data).toMatchObject(
+            Array.from({ length: 5 }, () => ({ ...wrongPassword, userName: name })),
+          );
+          expect(meta.total).toBe(5);
+        },
+      );
+
+      it('shows its successful login too (US-08 H39)', async () => {
+        const { email, name } = await createUser(app);
+        await openSession(app, email);
+
+        expect((await pageOf({ email })).data).toMatchObject([
+          { userName: name, result: ELoginAttemptResult.Success, failureReason: null },
+        ]);
+        expect(await totalFor(director, email)).toBe(0);
+      });
+
+      it('hides them from a viewer elsewhere (US-08 R22)', async () => {
+        const locked = await createUser(app, { status: UserStatus.LOCKED });
+        const active = await createUser(app);
+        await failLogins(locked.email, 1);
+        await failLogins(active.email, 1);
+
+        const shown = (await pageOf({}, director)).data.map(({ emailInput }) => emailInput);
+
+        expect(shown).not.toContain(locked.email);
+        expect(shown).not.toContain(active.email);
+        expect(await totalFor(director, locked.email)).toBe(0);
+        expect(await totalFor(director, active.email)).toBe(0);
+      });
+
+      it('leaves a locked account that still holds a role to the viewers of its company (US-08 E43)', async () => {
+        const { id, email } = await createUser(app, { status: UserStatus.LOCKED });
+        await grantRole(app, id, group.mindra.id, CompanyRole.MANAGER);
+        await failLogins(email, 5);
+
+        expect(await totalFor(qt, email)).toBe(5);
+        expect(await totalFor(director, email)).toBe(5);
+      });
+
+      it('goes by the roles held now: the last one removed (US-08 E44)', async () => {
+        const { id, email } = await createUser(app);
+        await grantRole(app, id, group.mindra.id, CompanyRole.MANAGER);
+        await failLogins(email, 2);
+        expect(await totalFor(director, email)).toBe(2);
+
+        const reply = await app.api.delete(
+          `/users/${id}/company-roles/${group.mindra.id}/${ECompanyRole.Manager}`,
+          { token: qt.token, companyId: qt.companyId },
+        );
+
+        expect(reply.status).toBe(204);
+        expect(await totalFor(director, email)).toBe(0);
+        expect(await totalFor(qt, email)).toBe(2);
+
+        await signIn(app, email, { password: 'Wrong-passw0rd', ip });
+        expect(await totalFor(director, email)).toBe(0);
+        expect(await totalFor(qt, email)).toBe(3);
+      });
+
+      it('goes by the roles held now: the first one assigned (US-08 E45)', async () => {
+        const { id, email } = await createUser(app);
+        await failLogins(email, 2);
+
+        const reply = await app.api.post(`/users/${id}/company-roles/${group.mindra.id}`, {
+          token: qt.token,
+          companyId: qt.companyId,
+          body: { roles: [ECompanyRole.Manager] },
+        });
+
+        expect(reply.status).toBe(204);
+        expect(await totalFor(director, email)).toBe(2);
+        expect(await totalFor(qt, email)).toBe(2);
+      });
+
+      it('counts and pages them like the others (US-08 E46)', async () => {
+        const { id: userId, email } = await createUser(app);
+        await app.prisma.loginAttempt.createMany({
+          data: Array.from({ length: 51 }, () => ({ ...wrongPassword, userId, emailInput: email })),
+        });
+
+        const first = await pageOf({ email, page: '1', limit: '50' });
+        const second = await pageOf({ email, page: '2', limit: '50' });
+
+        expect([first.meta.total, second.meta.total]).toEqual([51, 51]);
+        expect([first.data.length, second.data.length]).toEqual([50, 1]);
+        expect(new Set([...first.data, ...second.data].map(({ id }) => id)).size).toBe(51);
+      });
+
+      it('goes together with the filters (US-08 E47)', async () => {
+        const { id: userId, email } = await createUser(app);
+        const attemptedAt = new Date('2026-12-02T03:00:00.000Z');
+        const wanted = { ...wrongPassword, userId, emailInput: email, attemptedAt };
+        const success = { result: ELoginAttemptResult.Success, failureReason: null };
+        await app.prisma.loginAttempt.createMany({
+          data: [
+            wanted,
+            { ...wanted, attemptedAt: new Date('2026-12-01T03:00:00.000Z') },
+            { ...wanted, ...success },
+            { ...wanted, method: ELoginMethod.Lark },
+          ],
+        });
+
+        const { data, meta } = await pageOf({
+          email,
+          method: ELoginMethod.Password,
+          result: ELoginAttemptResult.Failed,
+          from: '2026-12-02T00:00:00.000+07:00',
+          to: '2026-12-02T23:59:59.999+07:00',
+        });
+
+        expect(data).toMatchObject([{ ...wrongPassword, attemptedAt: attemptedAt.toISOString() }]);
+        expect(meta.total).toBe(1);
+      });
+
+      it('mixes them with the others, newest first (US-08 E48)', async () => {
+        const [first, third] = [await createUser(app), await createUser(app)];
+        const { id, email } = group.people.qcHead;
+        const newestFirst = [
+          { userId: first.id, emailInput: first.email },
+          { userId: id, emailInput: email },
+          { userId: third.id, emailInput: third.email },
+          { userId: null, emailInput: 'khong-co@mindra.vn' },
+        ];
+        await app.prisma.loginAttempt.createMany({
+          data: newestFirst.map((attempt, index) => ({
+            ...wrongPassword,
+            ...attempt,
+            ...(attempt.userId ? {} : { failureReason: LoginFailureReason.UNKNOWN_EMAIL }),
+            attemptedAt: new Date(Date.UTC(2026, 11, 2, 9 - index)),
+          })),
+        });
+
+        const { data } = await pageOf({
+          from: '2026-12-02T00:00:00.000+07:00',
+          to: '2026-12-02T23:59:59.999+07:00',
+        });
+
+        expect(data.map(({ emailInput }) => emailInput)).toEqual(
+          newestFirst.map(({ emailInput }) => emailInput),
+        );
+      });
+
+      it.each([
+        ['R23', ECompanyStatus.Active],
+        ['R24', ECompanyStatus.Inactive],
+      ])(
+        'still hides someone holding a role only out of scope (US-08 %s, company %s)',
+        async (_, status) => {
+          const elsewhere = await createCompany(app, { status });
+          const { id, email } = await createUser(app);
+          await grantRole(app, id, elsewhere.id, CompanyRole.MANAGER);
+          await failLogins(email, 3);
+
+          expect(await totalFor(qt, email)).toBe(0);
+        },
+      );
+
+      it('leaves someone holding a role only at an inactive company to its viewers (US-08 E50)', async () => {
+        const inactive = await createCompany(app, { status: ECompanyStatus.Inactive });
+        const { id, email } = await createUser(app);
+        await grantRole(app, id, inactive.id, CompanyRole.ACCOUNTANT);
+        const viewer = await createUser(app, { defaultCompanyId: inactive.id });
+        await grantRole(app, viewer.id, inactive.id, CompanyRole.COMPANY_ADMIN);
+        await failLogins(email, 2);
+
+        expect(await totalFor(await openSession(app, viewer.email), email)).toBe(2);
+        expect(await totalFor(qt, email)).toBe(0);
+      });
     });
   });
 });

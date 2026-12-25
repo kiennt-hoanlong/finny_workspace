@@ -9,7 +9,7 @@ user_story:
     sequence: "docs/product/release-0/fin-01/sequences.md#7-gán-và-gỡ-vai-trò, #8-lưu-ma-trận-quyền, #18-vai-trò-xem-báo-cáo, #19-rà-soát-quyền-phiên-và-lượt-đăng-nhập"
     rules: "FIN-01 QT-02, QT-03b, QT-06, QT-07, QT-10, QT-11, QT-11a, QT-16, QT-24, QT-25, QT-26, QT-27, QT-27a, QT-29 đến QT-34, QT-36, QT-36c, QT-39, QT-40, QT-41, QT-43.4, QT-43.7, QT-45.1, QT-45.3, QT-46; Bảng 3.1, 3.1a, 3.3a, 3.6, 3.8, 4.11 đến 4.11e"
     figma: "382:1183, 382:1199, 382:1215, 382:1231"
-  tasky: TASK-1137, TASK-1236
+  tasky: TASK-1137, TASK-1236, TASK-1311
   in_scope: "UC 4.9 gán và gỡ vai trò trên trang chi tiết người dùng (mọi nhánh 3a đến 3i, G1a đến G3a); UC 4.10 ghi chú của vai trò Xem báo cáo trên dòng vai trò; UC 4.11 xem chín vai trò, sửa tên và mô tả, bật tắt ô của ma trận quyền kèm tóm tắt và nhập lại mật khẩu; UC 4.12 bảng rà soát quyền kèm các loại dòng cần chú ý, lọc, in, tab Phiên đăng nhập, tab Lượt đăng nhập, kết thúc một phiên và kết thúc tất cả phiên của một người. Cả backend và frontend, thêm các tab Vai trò và quyền, Rà soát quyền, Phiên đăng nhập vào thanh tab Quản trị."
   out_of_scope: "Báo cáo ngoại lệ hằng tháng (QT-46 phần báo cáo, việc chạy theo giờ: US-09). Tin Lark cho người giữ vai trò Quản trị khi người giữ quỹ mất điều kiện (G3b, QT-37.3) và dòng cần chú ý 'Người giữ quỹ không còn đủ điều kiện': cần nguồn tiền (FIN-10, Release 1) và Lark (TASK-1149). Số liệu sổ và báo cáo theo QT-26 ở bước 4 của 4.10 (FIN-13, FIN-21). Xóa phiên và lượt đăng nhập theo hạn lưu QT-49 (US-09). Tải tệp căn cứ Được kiêm nhiệm (TASK-1148). Hàng FIN-07 và các phân hệ từ Release 1. Lệnh khôi phục QT-48 (gán vai trò Tổng giám đốc). Các thay đổi của đặc tả sau bản chép local (TASK-1141 đến TASK-1149). Việc ghi lượt Qua Lark (FIN-04)."
   depends_on: [US-03-kiem-quyen-va-chuyen-phap-nhan, US-04-cai-dat-ban-dau-va-thong-bao, US-06-quan-ly-nguoi-dung, US-07-phap-nhan-va-phong-ban]
@@ -21,7 +21,7 @@ user_story:
     - "Lưu ma trận (bước 5, 6, 5a): hiện tóm tắt ô bật, ô tắt và số người bị ảnh hưởng, nhập lại mật khẩu, ghi nhật ký từng ô, có hiệu lực từ thao tác kế tiếp; hai người lưu cùng lúc thì người sau bị từ chối; lần lưu thuộc Bảng 3.3a thì Tổng giám đốc mọi pháp nhân nhận tin; rời trang khi chưa lưu thì hỏi lại (QT-33, QT-40 d)"
     - "Sửa vai trò (S1a, S1b): đổi tên và mô tả; tên không trống, không trùng tên vai trò khác hay tên mục menu, không phân biệt hoa thường; đổi tên thì Tổng giám đốc mọi pháp nhân nhận tin kèm tên gốc; không có nút thêm, xóa, tắt vai trò (QT-24)"
     - "Rà soát quyền (biểu đồ 19, bước 1 đến 5, 3a): bảng mỗi dòng một lần gán vai trò trong các pháp nhân người xem có quyền Xem, lọc theo pháp nhân, vai trò, trạng thái tài khoản và 'Chỉ hiện dòng cần chú ý', mở từ số người đang giữ ở 4.11 thì lọc sẵn; các dòng cần chú ý trong phạm vi được đánh dấu đúng ghi chú; bấm dòng mở trang chi tiết người dùng; In theo bộ lọc có ghi nhật ký (QT-02, QT-10, QT-36, QT-36c, QT-43.4, QT-46.6)"
-    - "Phiên và lượt đăng nhập (K1a đến K1d, QT-06): tab Phiên đăng nhập và Lượt đăng nhập theo cùng phạm vi người dùng, mới nhất ở trên, 50 dòng một trang; mỗi lượt hiện cách đăng nhập (Tài khoản Finny hoặc Qua Lark) ở cột sau Người dùng, trước Kết quả, lượt ghi trước khi có cột là Tài khoản Finny; lọc lượt theo khoảng ngày, email, cách đăng nhập (Tất cả, Tài khoản Finny, Qua Lark) và kết quả, bộ lọc không mở rộng phạm vi xem; lượt của email không có tài khoản chỉ người có quyền Xem tại Hoàn Long thấy; quản trị viên kết thúc một phiên đang mở hoặc mọi phiên của một người sau khi xác nhận, kết thúc phiên của mình thì như đăng xuất, kết thúc phiên của Tổng giám đốc thì Tổng giám đốc khác nhận tin; người chỉ có quyền Xem và pháp nhân ngừng hoạt động thì không có nút Kết thúc (QT-07, QT-16.2, QT-33, Bảng 3.8)"
+    - "Phiên và lượt đăng nhập (K1a đến K1d, QT-06): tab Phiên đăng nhập và Lượt đăng nhập theo cùng phạm vi người dùng, mới nhất ở trên, 50 dòng một trang; mỗi lượt hiện cách đăng nhập (Tài khoản Finny hoặc Qua Lark) ở cột sau Người dùng, trước Kết quả, lượt ghi trước khi có cột là Tài khoản Finny; lọc lượt theo khoảng ngày, email, cách đăng nhập (Tất cả, Tài khoản Finny, Qua Lark) và kết quả, bộ lọc không mở rộng phạm vi xem; lượt của email không có tài khoản và lượt của tài khoản không còn vai trò ở pháp nhân nào chỉ người có quyền Xem tại Hoàn Long thấy; quản trị viên kết thúc một phiên đang mở hoặc mọi phiên của một người sau khi xác nhận, kết thúc phiên của mình thì như đăng xuất, kết thúc phiên của Tổng giám đốc thì Tổng giám đốc khác nhận tin; người chỉ có quyền Xem và pháp nhân ngừng hoạt động thì không có nút Kết thúc (QT-07, QT-16.2, QT-33, Bảng 3.8)"
   feasibility:
     verdict: FEASIBLE_WITH_CHANGES
     gaps:
@@ -30,7 +30,8 @@ user_story:
       - "Chưa có route rà soát quyền, danh sách phiên và lượt đăng nhập cho quản trị viên, kết thúc phiên của người khác (chỉ có phiên của chính mình ở US-05)"
       - "Mẫu thông báo kiểm soát mới có gán vai trò; thiếu gỡ vai trò, lưu ma trận, đổi tên vai trò, kết thúc phiên của Tổng giám đốc"
       - "Frontend: khối vai trò trên trang chi tiết người dùng chỉ đọc; chưa có trang Vai trò và quyền, Rà soát quyền, Phiên đăng nhập"
-    last_verified: 2026-12-10
+      - "TASK-1311: danh sách lượt đăng nhập chỉ lấy lượt của người có vai trò trong phạm vi và lượt không gắn tài khoản; thiếu lượt của tài khoản không còn vai trò nào"
+    last_verified: 2026-12-24
 ```
 
 ## Open questions for PO
@@ -53,4 +54,13 @@ user_story:
 5. **(đã chốt 2026-12-23, TASK-1236) Tab Lượt đăng nhập có cột và bộ lọc "Cách đăng nhập" không?**
    Quyết định cũ: không làm, vì bản chép đặc tả và API chưa có. Quyết định mới, theo bug của QC: thêm cột, vì đặc tả mới (finny-tai-lieu-ba d246e9e, Bảng 3.8, 4.12 bước 2) và QT-06 a yêu cầu. Database có sẵn hai giá trị, màn hình hiện "Tài khoản Finny" (đăng nhập bằng email và mật khẩu) và "Qua Lark". Issue #75 ở finny-tai-lieu-ba: BA đồng ý chữ "Tài khoản Finny" thay cho "Mật khẩu" của QT-06 e, dùng cho cả cột và ô lọc, và sẽ sửa đặc tả cho khớp. Bộ lọc: lúc đầu chưa làm, cùng ngày chủ dự án quyết làm luôn ở TASK-1236 theo câu trả lời đó (ô lọc có hai lựa chọn cùng chữ như cột). Thẻ điện thoại giữ nguyên.
 
-Last synced: 2026-12-23
+6. **(đã chốt 2026-12-24, TASK-1311, issue #104 ở finny-tai-lieu-ba) Lượt đăng nhập của tài khoản không còn vai trò ở pháp nhân nào thì ai thấy?**
+   Người có quyền Xem FIN-01 tại Hoàn Long, như lượt của email không có tài khoản (đặc tả finny-tai-lieu-ba 5faf683, 4.12 luồng xem phiên bước 2; bản chép ở `docs/product` chưa có vế này). Code đang bỏ sót các lượt đó với mọi người xem. Tài khoản còn vai trò, kể cả ở pháp nhân ngừng hoạt động, giữ phạm vi như tab phiên. BA xác nhận ở issue #104, gồm cả tài khoản chưa từng được gán vai trò. Lượt sai mật khẩu của tài khoản Đã khóa mang lý do sai mật khẩu, không phải "Tài khoản đã khóa" (4.1, 3d). Chữ của lý do đó đổi từ "Sai mật khẩu" thành "Sai email hoặc mật khẩu" theo QT-06 a (câu 8). Tab Phiên đăng nhập và khung thông tin của tab Lượt đăng nhập giữ nguyên.
+
+7. **(đã chốt 2026-12-24, issue #105 ở finny-tai-lieu-ba) Phiên của tài khoản không còn vai trò nào thì ai xem và kết thúc được?**
+   Giữ như 4.12 bước 1: phiên đó không hiện ở tab Phiên đăng nhập. Cần chặn thì quản trị viên khóa tài khoản, mọi phiên kết thúc (QT-07 c).
+
+8. **(đã chốt 2026-12-24, issue #106 ở finny-tai-lieu-ba) Lý do "Email không hợp lệ" chưa nằm trong năm lý do của QT-06 a, giữ hay bỏ?**
+   Giữ, BA thêm vào QT-06 a. Phần chữ của lý do đầu: màn hình ghi "Sai email hoặc mật khẩu" đúng theo QT-06 a, bản tiếng Anh "Wrong email or password" (E49).
+
+Last synced: 2026-12-24

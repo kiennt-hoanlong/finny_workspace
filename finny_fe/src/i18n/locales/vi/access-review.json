@@ -134,7 +134,7 @@
       "FAILED": "Thất bại"
     },
     "reason": {
-      "WRONG_PASSWORD": "Sai mật khẩu",
+      "WRONG_PASSWORD": "Sai email hoặc mật khẩu",
       "UNKNOWN_EMAIL": "Email không có tài khoản",
       "INVALID_EMAIL": "Email không hợp lệ",
       "TEMP_LOCKED": "Đang khóa tạm",

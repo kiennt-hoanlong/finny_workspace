@@ -149,6 +149,19 @@ describe('LoginAttemptList', () => {
     expect(table.getByText('Via Lark')).toBeInTheDocument();
   });
 
+  it.each([
+    ['vi', 'Sai email hoặc mật khẩu'],
+    ['en', 'Wrong email or password'],
+  ] as const)(
+    'gives the reason of a wrong password in the words of QT-06 a, in %s (US-08 E49)',
+    async (locale, reason) => {
+      renderAttempts([{ ...failed, failureReason: 'WRONG_PASSWORD' }], { locale });
+
+      const table = within(await screen.findByRole('table'));
+      expect(table.getByText(reason)).toBeInTheDocument();
+    },
+  );
+
   it('filters by email, date range and result (H27)', async () => {
     const requests = renderAttempts();
     await screen.findByRole('table');
