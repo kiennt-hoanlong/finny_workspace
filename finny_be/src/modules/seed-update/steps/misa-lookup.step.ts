@@ -71,7 +71,7 @@ const planRow = (
     ? plan
     : {
         ...EMPTY_PLAN,
-        notes: [`${text} không đổi: tài khoản đích ${after} ${target.problem}`],
+        pending: [`${text} không đổi: tài khoản đích ${after} ${target.problem}`],
       };
 };
 

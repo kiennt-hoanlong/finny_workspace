@@ -18,7 +18,9 @@ export interface ISeedUpdatePlan {
   upToDate: string[];
   /** Rows the step looked for: never made here. */
   missing: string[];
-  /** What a person should look at: nothing the step writes. */
+  /** Rows that should change and cannot yet, with why: once that is settled, a run changes them. */
+  pending: string[];
+  /** What a person should look at: no row of these is left to change. */
   notes: string[];
   /** Why nothing of the step may be written. The steps after it still run. */
   blocked: string[];
@@ -29,6 +31,7 @@ export const EMPTY_PLAN: ISeedUpdatePlan = {
   kept: [],
   upToDate: [],
   missing: [],
+  pending: [],
   notes: [],
   blocked: [],
 };

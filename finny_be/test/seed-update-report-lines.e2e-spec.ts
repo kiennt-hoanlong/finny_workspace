@@ -208,6 +208,20 @@ describe('The seed update of the report lines (e2e)', () => {
     expect(await seededRow(B01, '123', '1282')).toEqual(fixed);
   });
 
+  it('E52 changes nothing of a row whose account a user changed, and prints it', async () => {
+    const row = await seededRow(B01, '125', '2288');
+    const { id } = await app.prisma.account.findFirstOrThrow({ where: { code: '2281' } });
+    await app.prisma.reportLineAccount.update({ where: { id: row.id }, data: { accountId: id } });
+    const theirs = await seededRow(B01, '125', '2281');
+
+    const { changed, kept, missing } = await command.apply(reportLinesStep);
+
+    expect(kept).toEqual([expect.stringMatching(/^Dòng gắn 2288 .*đang có: tài khoản 2281, /)]);
+    expect([changed.length, missing]).toEqual([21, []]);
+    expect(await seededRow(B01, '125', '2281')).toEqual(theirs);
+    expect(await rowsOf(B01, '165', '2288')).toEqual([]);
+  });
+
   it('E26, E27 adds and moves no row beside one a user added, and prints them', async () => {
     const theirs = await addRow('215', '3388', DebitBalanceByObject, EReportTerm.Long);
     await addRow('163', '1383', DebitBalance, EReportTerm.None);

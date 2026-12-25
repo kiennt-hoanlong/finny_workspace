@@ -200,13 +200,15 @@ describe('The seed update of the sample entries (e2e)', () => {
       },
     });
 
-    const { changed, notes } = await command.apply(sampleEntriesStep);
+    const { changed, pending } = await command.apply(sampleEntriesStep);
 
-    expect(notes).toContain('Nghiệp vụ mẫu NV005 dòng 1 không đổi: tài khoản 1121 đang Ngừng dùng');
-    expect(notes).toContain(
+    expect(pending).toContain(
+      'Nghiệp vụ mẫu NV005 dòng 1 không đổi: tài khoản 1121 đang Ngừng dùng',
+    );
+    expect(pending).toContain(
       'Nghiệp vụ mẫu NV044 dòng 1 không đổi: tài khoản 1111 đã có tài khoản con dùng chung',
     );
-    expect(changed.length + notes.length).toBe(29);
+    expect(changed.length + pending.length).toBe(29);
     expect(await linesOf('NV005')).toEqual(['334/112']);
     expect(await linesOf('NV001')).toEqual(['6421/3341']);
     expect(await linesOf('NV044')).toEqual(['141/111']);

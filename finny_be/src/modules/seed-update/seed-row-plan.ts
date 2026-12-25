@@ -89,6 +89,7 @@ export const mergePlans = (plans: readonly ISeedUpdatePlan[]): ISeedUpdatePlan =
   kept: plans.flatMap(({ kept }) => kept),
   upToDate: plans.flatMap(({ upToDate }) => upToDate),
   missing: plans.flatMap(({ missing }) => missing),
+  pending: plans.flatMap(({ pending }) => pending),
   notes: plans.flatMap(({ notes }) => notes),
   blocked: plans.flatMap(({ blocked }) => blocked),
 });

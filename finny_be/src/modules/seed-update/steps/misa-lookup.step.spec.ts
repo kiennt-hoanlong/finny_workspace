@@ -78,7 +78,7 @@ describe('planMisaLookup (US-13 bước 5)', () => {
   it('R16 changes no row to an account entries are not posted to, and says why', () => {
     const plan = planOf(ROWS, [target('3341', 'đang Ngừng dùng'), target('1388'), target('5112')]);
 
-    expect(plan.notes).toEqual([
+    expect(plan.pending).toEqual([
       'Tài khoản MISA cũ 334 không đổi: tài khoản đích 3341 đang Ngừng dùng',
     ]);
     expect(plan.changes).toHaveLength(2);
@@ -90,7 +90,7 @@ describe('planMisaLookup (US-13 bước 5)', () => {
       [target('3341', 'đang Ngừng dùng'), target('1388'), target('5112')],
     );
 
-    expect(plan).toMatchObject({ changes: [], notes: [], kept: [] });
+    expect(plan).toMatchObject({ changes: [], pending: [], kept: [] });
     expect(plan.upToDate).toHaveLength(3);
   });
 

@@ -160,6 +160,31 @@ describe('planReportLines (US-13 bước 2)', () => {
     expect(plan.changes).toHaveLength(21);
   });
 
+  it('E52 keeps a row whose account a user changed, and says which row it may be', () => {
+    const swapped = { accountId: '2281', account: refOf('2281') };
+    const plan = planOf({ rows: editRow('B01 125', '2288', swapped) });
+
+    expect(plan.kept).toEqual([
+      'Dòng gắn 2288 ở chỉ tiêu 125 của B01 có thể đã được đổi tài khoản, đang có: tài khoản 2281, chỉ tiêu 125, Dư Nợ, Không tách',
+    ]);
+    expect(plan.missing).toEqual([]);
+    expect(plan.changes).toHaveLength(21);
+  });
+
+  it('E52 says so too when the new account is one the file gives the line already', () => {
+    const swapped = {
+      accountId: '1388',
+      account: refOf('1388'),
+      method: EReportLineMethod.NetBalance,
+    };
+    const plan = planOf({ rows: editRow('B01 135', '1383', swapped) });
+
+    expect(plan.missing).toEqual([
+      'Dòng gắn 1383 ở chỉ tiêu 135 của B01 (có thể người dùng đã đổi tài khoản của dòng này)',
+    ]);
+    expect(plan.changes).toHaveLength(21);
+  });
+
   it('E25 leaves a row a user already made as it should be', () => {
     const plan = planOf({ rows: editRow('B01 123', '1282', { term: EReportTerm.Short }) });
 
@@ -210,7 +235,7 @@ describe('planReportLines (US-13 bước 2)', () => {
     });
 
     expect(plan.missing).toEqual([
-      'Dòng gắn 2288 ở chỉ tiêu 125 của B01',
+      'Dòng gắn 2288 ở chỉ tiêu 125 của B01 (có thể người dùng đã đổi tài khoản của dòng này)',
       'Tài khoản 4111, của dòng gắn 4111 vào chỉ tiêu 411 của B01',
     ]);
     expect(plan.changes).toHaveLength(20);

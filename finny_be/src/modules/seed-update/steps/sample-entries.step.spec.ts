@@ -163,12 +163,12 @@ describe('planSampleEntries (US-13 bước 3)', () => {
       TARGETS.filter(({ code }) => code !== '3341'),
     );
 
-    expect(plan.notes).toContain(
+    expect(plan.pending).toContain(
       'Nghiệp vụ mẫu NV005 dòng 1 không đổi: tài khoản 1121 đang Ngừng dùng',
     );
     expect(plan.changes.every(({ text }) => !text.includes('1121'))).toBe(true);
-    expect(plan.changes.length + plan.notes.length).toBe(29);
-    expect(gone.notes).toContain(
+    expect(plan.changes.length + plan.pending.length).toBe(29);
+    expect(gone.pending).toContain(
       'Nghiệp vụ mẫu NV001 dòng 1 không đổi: không có tài khoản dùng chung 3341',
     );
   });
@@ -178,7 +178,7 @@ describe('planSampleEntries (US-13 bước 3)', () => {
       changes.map(({ code, lineNo, after: now }) => [`${code}.${lineNo}`, now]),
     );
 
-    expect(planOf(edits)).toMatchObject({ changes: [], kept: [], notes: [] });
+    expect(planOf(edits)).toMatchObject({ changes: [], kept: [], pending: [] });
     expect(planOf(edits).upToDate).toHaveLength(29);
   });
 });

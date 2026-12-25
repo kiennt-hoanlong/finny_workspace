@@ -16,6 +16,8 @@ export interface IReportLineChanges {
   lines: IReportLineChange[];
   changed: { before: ISeedReportLineAccount; after: ISeedReportLineAccount }[];
   added: ISeedReportLineAccount[];
+  /** The rows of either file: an account neither gives a line is one a user chose there. */
+  known: ISeedReportLineAccount[];
 }
 
 export interface IReportFiles {
@@ -66,5 +68,6 @@ export const findReportLineChanges = (
       return { before: row, after: next };
     }),
     added: fresh.filter((row) => !isPaired(row)),
+    known: [...before.rows, ...after.rows],
   };
 };

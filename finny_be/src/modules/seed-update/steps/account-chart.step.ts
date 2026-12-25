@@ -91,7 +91,7 @@ const FORMATS: TSeedCellFormats<{ balanceNature: EBalanceNature | null }> = {
 const codesOf = (accounts: readonly { code: string }[]): string =>
   accounts.map(({ code }) => code).join(', ');
 
-/** The accounts users added below `root` whose balance is not the new one: theirs to look at. */
+/** The accounts users added below `root` whose balance is not the new one, which no screen changes. */
 const composeChildrenNote = (
   chart: readonly IChartAccount[],
   root: IChartAccount,
@@ -111,7 +111,7 @@ const composeChildrenNote = (
   return left.length === 0
     ? []
     : [
-        `Tài khoản con người dùng đã thêm dưới ${root.code} giữ Tính chất số dư đang có, Kế toán trưởng xem lại: ${left.join(', ')}`,
+        `Tài khoản con người dùng đã thêm dưới ${root.code} giữ Tính chất số dư đang có. Ô này không sửa được trên màn hình, cần đổi thì báo đội phát triển: ${left.join(', ')}`,
       ];
 };
 
@@ -212,7 +212,10 @@ const planChildren = (
   if (!parent.isActive) {
     return {
       ...EMPTY_PLAN,
-      notes: [`Không thêm tài khoản ${codes}: tài khoản cấp trên ${parentCode} đang Ngừng dùng`],
+      pending: accounts.map(
+        ({ code }) =>
+          `Không thêm tài khoản ${code}: tài khoản cấp trên ${parentCode} đang Ngừng dùng`,
+      ),
     };
   }
   return {

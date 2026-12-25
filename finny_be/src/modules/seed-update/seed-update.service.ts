@@ -22,6 +22,7 @@ export interface ISeedUpdateStepOutcome {
   kept: string[];
   upToDate: string[];
   missing: string[];
+  pending: string[];
   notes: string[];
   blocked: string[];
   error: string | null;
@@ -49,6 +50,7 @@ const composeOutcome = (
   kept: [],
   upToDate: [],
   missing: [],
+  pending: [],
   notes: [],
   blocked: [],
   error: null,

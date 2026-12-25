@@ -7,10 +7,20 @@ export interface ISeedUpdateReport {
   exitCode: number;
 }
 
-type TRows = 'changed' | 'kept' | 'upToDate' | 'missing';
+type TRows = 'changed' | 'kept' | 'upToDate' | 'missing' | 'pending';
 
 const composeStepLines = (
-  { status, changed, kept, upToDate, missing, notes, blocked, error }: ISeedUpdateStepOutcome,
+  {
+    status,
+    changed,
+    kept,
+    upToDate,
+    missing,
+    pending,
+    notes,
+    blocked,
+    error,
+  }: ISeedUpdateStepOutcome,
   isWriting: boolean,
 ): string[] => {
   if (status === 'NOT_RUN') {
@@ -25,7 +35,7 @@ const composeStepLines = (
     ...kept.map((row) => `  Giữ nguyên: ${row}`),
     ...upToDate.map((row) => `  Đã đúng: ${row}`),
     ...missing.map((row) => `  Không tìm thấy: ${row}`),
-    ...notes.map((note) => `  Lưu ý: ${note}`),
+    ...[...pending, ...notes].map((note) => `  Lưu ý: ${note}`),
   ];
 };
 
@@ -52,23 +62,44 @@ const composeFailureSummary = (steps: readonly ISeedUpdateStepOutcome[]): string
   ].join(' ');
 };
 
-const composeCounts = (steps: readonly ISeedUpdateStepOutcome[], isWriting: boolean): string => {
-  const count = (rows: TRows): number => steps.reduce((sum, step) => sum + step[rows].length, 0);
-  const others = `${count('kept')} dòng người dùng đã sửa, ${count('upToDate')} dòng đã đúng, ${count('missing')} dòng không tìm thấy.`;
-  if (count('changed') === 0) {
-    return `TỔNG KẾT: không còn gì để đổi. Giữ nguyên ${others}`;
-  }
-  return isWriting
-    ? `TỔNG KẾT: đã đổi ${count('changed')} dòng, giữ nguyên ${others} Kiểm lại: chạy thử lần nữa, phải báo không còn gì để đổi.`
-    : `TỔNG KẾT: sẽ đổi ${count('changed')} dòng, giữ nguyên ${others} Chưa ghi gì. Muốn ghi: chạy lại lệnh này, thêm --apply --run-by "<họ tên người chạy>".`;
-};
+const CHECK_NOTHING_LEFT = 'Kiểm lại: chạy thử lần nữa, phải báo không còn gì để đổi.';
+/** With rows that wait or a step blocked, the next look cannot say that nothing is left. */
+const CHECK_WITH_REST = 'Kiểm lại: chạy thử lần nữa, phải không còn dòng Sẽ đổi.';
+const HOW_TO_WRITE =
+  'Chưa ghi gì. Muốn ghi: chạy lại lệnh này, thêm --apply --run-by "<họ tên người chạy>".';
 
 const composeSummary = (steps: readonly ISeedUpdateStepOutcome[], isWriting: boolean): string => {
+  const count = (rows: TRows): number => steps.reduce((sum, step) => sum + step[rows].length, 0);
   const blocked = namesOf(steps, 'BLOCKED');
-  const counts = composeCounts(steps, isWriting);
-  return blocked === ''
-    ? counts
-    : `${counts} CÓ BƯỚC BỊ DỪNG, không ghi gì: ${blocked}. Xử lý xong lý do ghi ở dòng Dừng rồi chạy lại lệnh này.`;
+  const hasRest = count('pending') > 0 || blocked !== '';
+  const others = [
+    `${count('kept')} dòng người dùng đã sửa`,
+    `${count('upToDate')} dòng đã đúng`,
+    `${count('missing')} dòng không tìm thấy`,
+    `${count('pending')} dòng chưa đổi được.`,
+  ].join(', ');
+  const rest = [
+    ...(count('pending') > 0
+      ? ['Lý do của dòng chưa đổi được ghi ở nhãn Lưu ý: xử lý xong rồi chạy lại lệnh này.']
+      : []),
+    ...(blocked === ''
+      ? []
+      : [
+          `CÓ BƯỚC BỊ DỪNG, không ghi gì: ${blocked}. Xử lý xong lý do ghi ở dòng Dừng rồi chạy lại lệnh này.`,
+        ]),
+  ];
+  if (count('changed') === 0) {
+    const nothing = hasRest
+      ? 'lần này không đổi dòng nào, nhưng vẫn còn việc chưa xong'
+      : 'không còn gì để đổi';
+    return [`TỔNG KẾT: ${nothing}. Giữ nguyên ${others}`, ...rest].join(' ');
+  }
+  const check = hasRest ? CHECK_WITH_REST : CHECK_NOTHING_LEFT;
+  return [
+    `TỔNG KẾT: ${isWriting ? 'đã đổi' : 'sẽ đổi'} ${count('changed')} dòng, giữ nguyên ${others}`,
+    isWriting ? check : HOW_TO_WRITE,
+    ...rest,
+  ].join(' ');
 };
 
 /** What the command prints. */

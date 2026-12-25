@@ -124,7 +124,7 @@ describe('planAccountChart (US-13 bước 1b)', () => {
     ]);
 
     expect(plan.notes).toContain(
-      'Tài khoản con người dùng đã thêm dưới 1381 giữ Tính chất số dư đang có, Kế toán trưởng xem lại: 13811 Lưỡng tính, 138111 (riêng của Hoàn Long) Lưỡng tính',
+      'Tài khoản con người dùng đã thêm dưới 1381 giữ Tính chất số dư đang có. Ô này không sửa được trên màn hình, cần đổi thì báo đội phát triển: 13811 Lưỡng tính, 138111 (riêng của Hoàn Long) Lưỡng tính',
     );
     expect(plan.changes).toHaveLength(8);
   });
@@ -171,9 +171,10 @@ describe('planAccountChart (US-13 bước 1b)', () => {
       ),
     );
 
-    expect(plan.notes).toContain(
-      'Không thêm tài khoản 215121, 215122: tài khoản cấp trên 21512 đang Ngừng dùng',
-    );
+    expect(plan.pending).toEqual([
+      'Không thêm tài khoản 215121: tài khoản cấp trên 21512 đang Ngừng dùng',
+      'Không thêm tài khoản 215122: tài khoản cấp trên 21512 đang Ngừng dùng',
+    ]);
     expect(plan.changes).toHaveLength(6);
   });
 

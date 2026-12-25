@@ -125,7 +125,7 @@ const planEntry = (
     });
     const problem = findTargetProblem(after, accounts);
     return plan.changes.length > 0 && problem !== null
-      ? { lineNo, plan: { ...EMPTY_PLAN, notes: [`${text} không đổi: ${problem}`] }, data: {} }
+      ? { lineNo, plan: { ...EMPTY_PLAN, pending: [`${text} không đổi: ${problem}`] }, data: {} }
       : { lineNo, plan, data };
   });
   const merged = mergePlans(plans.map(({ plan }) => plan));

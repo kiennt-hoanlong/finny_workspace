@@ -175,9 +175,9 @@ describe('The seed update of the MISA lookup (e2e)', () => {
     });
     await createSharedAccount(app, '35251', '3525');
 
-    const { changed, notes } = await command.apply(misaLookupStep);
+    const { changed, pending } = await command.apply(misaLookupStep);
 
-    expect(notes).toEqual([
+    expect(pending).toEqual([
       'Tài khoản MISA cũ 334 không đổi: tài khoản đích 3341 đang Ngừng dùng',
       'Tài khoản MISA cũ 3524 không đổi: tài khoản đích 3525 đã có tài khoản con dùng chung',
     ]);

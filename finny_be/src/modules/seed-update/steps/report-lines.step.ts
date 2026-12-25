@@ -128,9 +128,47 @@ const findRow = (
       row.term === term,
   );
 
+/**
+ * A preloaded row found neither as it was nor as it should be. The screen never deletes one (6a), so
+ * a user edited it: its method or term, or its account, and then only a guess says which row it is.
+ */
+const planEditedRow = (
+  text: string,
+  { template, accountCode }: ISeedReportLineAccount,
+  onLines: readonly TReportLineAccountRow[],
+  known: readonly ISeedReportLineAccount[],
+): ISeedUpdatePlan => {
+  const edited = onLines.filter(({ account }) => account?.code === accountCode);
+  if (edited.length > 0) {
+    const rows = edited.map(describeRow).join('; ');
+    return { ...EMPTY_PLAN, kept: [`${text} đã được sửa, đang có: ${rows}`] };
+  }
+  const swapped = onLines.filter(
+    ({ account, reportLine }) =>
+      !known.some(
+        (row) =>
+          row.template === template &&
+          row.code === reportLine.code &&
+          row.accountCode === account?.code,
+      ),
+  );
+  if (swapped.length === 0) {
+    return {
+      ...EMPTY_PLAN,
+      missing: [`${text} (có thể người dùng đã đổi tài khoản của dòng này)`],
+    };
+  }
+  const rows = swapped.map((row) => `tài khoản ${row.account?.code ?? ''}, ${describeRow(row)}`);
+  return {
+    ...EMPTY_PLAN,
+    kept: [`${text} có thể đã được đổi tài khoản, đang có: ${rows.join('; ')}`],
+  };
+};
+
 const planChangedRow = (
   catalogs: IReportCatalogs,
   { before, after }: IReportLineChanges['changed'][number],
+  known: readonly ISeedReportLineAccount[],
 ): ISeedUpdatePlan => {
   const text = `Dòng gắn ${before.accountCode ?? ''} ở chỉ tiêu ${before.code} của ${before.template}`;
   const from = findTarget(catalogs, before);
@@ -146,15 +184,8 @@ const planChangedRow = (
       return { ...EMPTY_PLAN, upToDate: [`${text}, ${result}`] };
     }
     const lineIds = new Set([from.line.id, to.line.id]);
-    const left = seeded.filter(
-      ({ accountId, reportLineId }) => accountId === from.account.id && lineIds.has(reportLineId),
-    );
-    return left.length === 0
-      ? { ...EMPTY_PLAN, missing: [text] }
-      : {
-          ...EMPTY_PLAN,
-          kept: [`${text} đã được sửa, đang có: ${left.map(describeRow).join('; ')}`],
-        };
+    const onLines = seeded.filter(({ reportLineId }) => lineIds.has(reportLineId));
+    return planEditedRow(text, before, onLines, known);
   }
   const taken = findRow(catalogs.rows, to, after);
   if (taken) {
@@ -252,11 +283,11 @@ const planAddedRow = (catalogs: IReportCatalogs, row: ISeedReportLineAccount): I
 /** In this order: the line first, so that a row goes under 411 once it is no total (QT-24 a). */
 export const planReportLines = (
   catalogs: IReportCatalogs,
-  { lines, changed, added }: IReportLineChanges,
+  { lines, changed, added, known }: IReportLineChanges,
 ): ISeedUpdatePlan =>
   mergePlans([
     ...lines.map((change) => planLine(catalogs, change)),
-    ...changed.map((change) => planChangedRow(catalogs, change)),
+    ...changed.map((change) => planChangedRow(catalogs, change, known)),
     ...added.map((row) => planAddedRow(catalogs, row)),
   ]);
 

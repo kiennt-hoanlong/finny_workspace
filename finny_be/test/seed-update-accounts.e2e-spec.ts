@@ -352,13 +352,14 @@ describe('The seed update of the chart of accounts (e2e)', () => {
         data: { status: ECatalogStatus.Inactive },
       });
 
-      const { status, changed, notes } = await command.apply(accountChartStep);
+      const { status, changed, pending } = await command.apply(accountChartStep);
 
       expect(status).toBe('DONE');
       expect(changed).toHaveLength(6);
-      expect(notes).toContain(
-        'Không thêm tài khoản 215121, 215122: tài khoản cấp trên 21512 đang Ngừng dùng',
-      );
+      expect(pending).toEqual([
+        'Không thêm tài khoản 215121: tài khoản cấp trên 21512 đang Ngừng dùng',
+        'Không thêm tài khoản 215122: tài khoản cấp trên 21512 đang Ngừng dùng',
+      ]);
       const added = await app.prisma.account.findMany({ where: { code: { in: NEW_CODES } } });
       expect(added.map(({ code }) => code).sort()).toEqual(['5112', '5118']);
     });

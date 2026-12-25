@@ -113,3 +113,4 @@ Mỗi nhóm là một commit riêng, test xanh sau từng nhóm. Nhóm 1 tự đ
 - Chạy thử lần đầu: bước 5 báo chưa có 5112, 5118 (chạy thử không ghi nên bước 1b chưa thêm) và chỉ đếm 5 dòng; chạy ghi thì đủ 7.
 - `isDualBalanceAccount`, `getReportLineMethods`, `getReportTerms` nhận thẳng tài khoản. Tài khoản Không tách mà gửi Tương đương tiền thì nay báo câu "không tách kỳ hạn" theo 5e, trước đây báo câu Tương đương tiền.
 - Dòng nhắc dưới ô Cách lấy số của tài khoản lấy số từng tài khoản chi tiết (333, 3383...) có thêm vế "hoặc từng tài khoản chi tiết", cho khớp các cách đang hiện.
+- Kết quả của một bước có thêm `pending` (dòng cần đổi mà chưa đổi được, in ở nhãn Lưu ý): tổng kết đếm riêng và không ghi "không còn gì để đổi" khi còn dòng này hoặc còn bước bị dừng.

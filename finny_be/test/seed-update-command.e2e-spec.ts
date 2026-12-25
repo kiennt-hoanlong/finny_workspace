@@ -167,6 +167,22 @@ describe('The whole seed update (e2e)', () => {
     expect(await countSeeded()).toMatchObject({ accounts: 195, rows: 164, mappings: 95 });
   }, 60_000);
 
+  it('E53 rows that wait for an account are counted, never summed up as nothing left', async () => {
+    await app.prisma.account.updateMany({
+      where: { code: '3341' },
+      data: { status: 'INACTIVE' },
+    });
+    await run(RUNNER);
+
+    const again = await run(null);
+
+    // Six lines of the sample entries and the row 334 of the lookup.
+    expect(again.steps.flatMap(({ pending }) => pending)).toHaveLength(7);
+    expect(composeSeedUpdateReport(again).lines.at(-1)).toMatch(
+      /^TỔNG KẾT: lần này không đổi dòng nào, .* 7 dòng chưa đổi được\. /,
+    );
+  }, 60_000);
+
   it('R11 a file that is missing stops the run at its step, and what was written stays', async () => {
     const read = seedFiles.readNewSeedRows;
     jest.spyOn(seedFiles, 'readNewSeedRows').mockImplementation((name) => {
