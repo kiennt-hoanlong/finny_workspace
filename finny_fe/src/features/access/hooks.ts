@@ -3,7 +3,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useLocation } from 'react-router';
 
 import { ADMIN_TABS, CATALOG_GROUPS, SIDEBAR_MODULES, SYSTEM_SECTIONS } from '@/constants';
-import { useFrameDataEnabled, useSessionQuery } from '@/features/auth';
+import { isKeptToProfile, useFrameDataEnabled, useSessionQuery } from '@/features/auth';
 
 import {
   getVisibleAdminTabs,
@@ -50,7 +50,7 @@ export const useScreenPermission = (
 
 /**
  * Whether the user takes part in a request to the CEO (FIN-21 UC 4.9 bước 4); `false` until the
- * session and the answer are read, and for someone who resigned everywhere.
+ * session and the answer are read, and for someone who only has their profile.
  */
 export const useIsApprovalParticipant = (): boolean => {
   const isEnabled = useFrameDataEnabled();
@@ -66,12 +66,12 @@ export const useRefreshApprovalAccess = (): (() => Promise<void>) => {
 
 /**
  * The entries of the side menu for the user at the working company; it follows a switch. None for
- * someone who resigned everywhere, not even those open to everyone (FIN-01 UC 4.1, 5c).
+ * someone who only has their profile, not even those open to everyone (FIN-01 UC 4.1, 5b and 5c).
  */
 export const useSidebarModules = (): ISidebarModule[] => {
   const { data: user } = useSessionQuery();
   const isApprovalParticipant = useIsApprovalParticipant();
-  if (user?.hasResigned) return [];
+  if (user && isKeptToProfile(user)) return [];
   return getVisibleModules(SIDEBAR_MODULES, user?.permissions ?? [], isApprovalParticipant);
 };
 

@@ -1,4 +1,5 @@
 import { LOGIN_PATH } from '@finny/shared';
+import { matchPath } from 'react-router';
 
 import { APP_PATHS } from '@/constants';
 
@@ -37,6 +38,20 @@ export const getLandingPath = (
   if (user.activeCompany === null) return PROFILE_PATH;
   return getSafeRedirectPath(redirectTo, fallback);
 };
+
+/**
+ * The pages open to a user without a role at any company (FIN-01 UC 4.1, 5b): the profile and the
+ * change of password it leads to. Every other address is closed to them.
+ */
+export const isOpenWithoutCompany = (pathname: string): boolean =>
+  [PROFILE_PATH, CHANGE_PASSWORD_PATH].some((path) => matchPath(path, pathname) !== null);
+
+/** Whether the user only has their profile: they resigned everywhere (5c), or hold no role (5b). */
+export const isKeptToProfile = ({
+  activeCompany,
+  hasResigned,
+}: Pick<TAuthUser, 'activeCompany' | 'hasResigned'>): boolean =>
+  hasResigned || activeCompany === null;
 
 export const composeLoginPath = (next: string, reason?: string): string => {
   const query = new URLSearchParams(reason ? { [LOGIN_REASON_PARAM]: reason, next } : { next });

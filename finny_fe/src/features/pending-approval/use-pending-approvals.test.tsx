@@ -59,6 +59,7 @@ describe('usePendingApprovalCount', () => {
   it.each([
     ['still has a temporary password (R12)', { mustChangePassword: true }],
     ['resigned everywhere (US-02 E71)', { hasResigned: true, activeCompany: null }],
+    ['has no role at any company (US-02 H61)', { hasResigned: false, activeCompany: null }],
   ])('reads nothing while the user %s', async (_case, state) => {
     const read = vi.fn();
     server.use(

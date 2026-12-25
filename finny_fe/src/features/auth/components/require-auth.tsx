@@ -1,18 +1,27 @@
+import { useState } from 'react';
+
 import { Navigate, Outlet, useLocation } from 'react-router';
 
 import { ToastProvider } from '@mindra-ui';
 
-import { CHANGE_PASSWORD_PATH, composeLoginPath, PROFILE_PATH } from '../config';
+import {
+  CHANGE_PASSWORD_PATH,
+  composeLoginPath,
+  isOpenWithoutCompany,
+  PROFILE_PATH,
+} from '../config';
 import { useSessionQuery } from '../hooks';
 import { useResignedSession } from '../use-resigned-session';
+import { NoPermissionDialog } from './no-permission-dialog';
 
 import type { ReactNode } from 'react';
 
 interface IRequireAuthProps {
   /**
-   * Mounted beside the redirect of someone who resigned, while the address is still the one they
-   * opened: tells the server of it. Left out when the page was in use as they were limited, whose
-   * refused request the server has logged. Passed in, since `features/access` builds on this feature.
+   * Mounted beside the redirect to the profile, while the address is still the one the user opened:
+   * tells the server of it. Left out when the page was in use as they were found to have resigned,
+   * whose refused request the server has logged. Passed in, since `features/access` builds on this
+   * feature.
    */
   refusalReport?: ReactNode;
 }
@@ -20,7 +29,8 @@ interface IRequireAuthProps {
 /**
  * Route guard: guests go to the login page and come back afterwards through ?next=. Someone who
  * resigned everywhere is kept on their profile (FIN-01 UC 4.1, 5c), before anything else is asked
- * of them; a user signed in with a temporary password on the change-password page.
+ * of them; a user signed in with a temporary password on the change-password page. A user without a
+ * role at any company goes from any other page to their profile, where a dialog says why (5b).
  * The page of someone just found to have resigned is taken down at once, with what it was asking or
  * telling: a question about cells not saved cannot hold the way to the profile, and its toasts go
  * with it, so that only the sentence of the profile is read (issue #121). For everyone else a toast
@@ -31,6 +41,8 @@ export const RequireAuth = ({ refusalReport }: IRequireAuthProps) => {
   const { isLimitedHere } = useResignedSession();
   const { pathname, search } = useLocation();
   const { data: user, isPending } = useSessionQuery();
+  // In memory only, so that a reload or Back does not show the dialog again.
+  const [isRefusalShown, setIsRefusalShown] = useState(false);
 
   if (isPending) return null;
   if (!user) return <Navigate replace to={composeLoginPath(`${pathname}${search}`)} />;
@@ -46,10 +58,20 @@ export const RequireAuth = ({ refusalReport }: IRequireAuthProps) => {
   if (user.mustChangePassword && pathname !== CHANGE_PASSWORD_PATH) {
     return <Navigate replace to={CHANGE_PASSWORD_PATH} />;
   }
+  if (user.activeCompany === null && !isOpenWithoutCompany(pathname)) {
+    if (!isRefusalShown) setIsRefusalShown(true);
+    return (
+      <>
+        {refusalReport}
+        <Navigate replace to={PROFILE_PATH} />
+      </>
+    );
+  }
 
   return (
     <ToastProvider>
       <Outlet />
+      {isRefusalShown ? <NoPermissionDialog onClose={() => setIsRefusalShown(false)} /> : null}
     </ToastProvider>
   );
 };

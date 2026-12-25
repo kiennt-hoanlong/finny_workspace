@@ -8,10 +8,15 @@ import {
   EPermissionAction,
   WORKING_COMPANY_HEADER,
 } from '@finny/shared';
-import { focusManager, QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import {
+  focusManager,
+  onlineManager,
+  QueryClient,
+  QueryClientProvider,
+} from '@tanstack/react-query';
 import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { http, HttpResponse } from 'msw';
+import { delay, http, HttpResponse } from 'msw';
 import { createMemoryRouter } from 'react-router';
 import { RouterProvider } from 'react-router/dom';
 
@@ -26,6 +31,7 @@ import {
   roleMatrixPageFixture,
   server,
   sessionUserFixture,
+  stubModalDialogs,
   stubViewportWidth,
   userListItemFixture,
 } from '@/test-utils';
@@ -45,9 +51,9 @@ const VIEW_LEDGER = composePermissionCode(EAuditModule.Fin13, EPermissionAction.
 const CREATE_PARTNERS = composePermissionCode(EAuditModule.Fin03, EPermissionAction.Create);
 const unauthenticated = () => HttpResponse.json({}, { status: 401 });
 
-const renderApp = (route: string, locale: TLocale = 'vi') => {
-  // Desktop: the side menu is on the page, not in the drawer.
-  stubViewportWidth(1440);
+/** By default on Desktop: the side menu is on the page, not in the drawer. */
+const renderApp = (route: string, locale: TLocale = 'vi', width = 1440) => {
+  stubViewportWidth(width);
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
   });
@@ -103,6 +109,52 @@ const sideMenuLabels = (): (string | null)[] =>
   within(screen.getByRole('navigation', { name: 'Menu chính' }))
     .getAllByRole('link')
     .map((link) => link.textContent);
+
+const NO_ROLE = 'Tài khoản chưa có vai trò ở pháp nhân nào. Hãy liên hệ quản trị viên';
+const NO_PERMISSION = 'Bạn không có quyền làm việc này. Hãy liên hệ quản trị viên';
+const RESIGNED =
+  'Bạn đã nghỉ việc ở mọi pháp nhân nên chỉ xem được Hồ sơ của tôi. Nếu bạn đã đi làm lại, hãy báo bộ phận Nhân sự';
+/** What the frame reads for whoever works; nothing of it may be asked for someone kept out. */
+const FRAME_READS = [
+  '/approvals/access',
+  '/payroll-requests/pending-for-me',
+  '/partner-code-changes/waiting-for-me',
+  '/auth/companies',
+];
+/** All that is read for someone who only has their profile. */
+const PROFILE_READS = ['GET /auth/me', 'GET /me/profile'];
+
+/** Every call to the backend since the test began, as "GET /auth/me". */
+let calls: string[] = [];
+let checks: IScreenCheckInput[] = [];
+const callsTo = (paths: string[]): string[] =>
+  calls.filter((call) => paths.includes(call.split(' ')[1] ?? ''));
+
+/** Fills `calls` and `checks` in the tests of a block; the backend refuses every screen check. */
+const recordBackendCalls = (): void => {
+  const recordCall = ({ request }: { request: Request }): void => {
+    const [, path] = new URL(request.url).pathname.split('/api/backend');
+    if (path) calls.push(`${request.method} ${path}`);
+  };
+
+  beforeEach(() => {
+    calls = [];
+    checks = [];
+    server.use(
+      http.post('*/api/backend/access/screen-checks', async ({ request }) => {
+        checks.push((await request.json()) as IScreenCheckInput);
+        return HttpResponse.json({ code: EApiErrorCode.PermissionDenied }, { status: 403 });
+      }),
+    );
+    server.events.on('request:start', recordCall);
+  });
+
+  afterEach(() => {
+    server.events.removeListener('request:start', recordCall);
+    focusManager.setFocused(undefined);
+    onlineManager.setOnline(true);
+  });
+};
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -592,31 +644,11 @@ describe('the working company in the app frame', () => {
 });
 
 describe('someone who resigned everywhere (FIN-01 QT-43.4 e, UC 4.1 5c)', () => {
-  const RESIGNED =
-    'Bạn đã nghỉ việc ở mọi pháp nhân nên chỉ xem được Hồ sơ của tôi. Nếu bạn đã đi làm lại, hãy báo bộ phận Nhân sự';
   const NOTICE: ILoginNotice = { code: ELoginNotice.Resigned, defaultCompanyName: null };
   const VIEW_USERS = composePermissionCode(EAuditModule.Fin01, EPermissionAction.View);
   const workingUser = { ...sessionUserFixture, permissions: [VIEW_USERS] };
   const resignedUser = { ...sessionUserFixture, activeCompany: null, hasResigned: true };
   const PENDING = [pendingApprovalFixture, { ...pendingApprovalFixture, id: 'par-2' }];
-  /** What the frame reads for whoever works; nothing of it may be asked for this person. */
-  const FRAME_READS = [
-    '/approvals/access',
-    '/payroll-requests/pending-for-me',
-    '/partner-code-changes/waiting-for-me',
-    '/auth/companies',
-  ];
-
-  /** Every call to the backend from here on, as "GET /auth/me". */
-  let calls: string[];
-  let checks: IScreenCheckInput[];
-  const recordCall = ({ request }: { request: Request }): void => {
-    const [, path] = new URL(request.url).pathname.split('/api/backend');
-    if (path) calls.push(`${request.method} ${path}`);
-  };
-  const callsTo = (paths: string[]): string[] =>
-    calls.filter((call) => paths.includes(call.split(' ')[1] ?? ''));
-
   const refuse = () =>
     HttpResponse.json({ code: EApiErrorCode.ResignedProfileOnly }, { status: 403 });
   /** From now on the backend answers as after the resignation: all but the profile is refused. */
@@ -640,22 +672,7 @@ describe('someone who resigned everywhere (FIN-01 QT-43.4 e, UC 4.1 5c)', () => 
     ).toEqual([]);
   };
 
-  beforeEach(() => {
-    calls = [];
-    checks = [];
-    server.use(
-      http.post('*/api/backend/access/screen-checks', async ({ request }) => {
-        checks.push((await request.json()) as IScreenCheckInput);
-        return HttpResponse.json({ code: EApiErrorCode.PermissionDenied }, { status: 403 });
-      }),
-    );
-    server.events.on('request:start', recordCall);
-  });
-
-  afterEach(() => {
-    server.events.removeListener('request:start', recordCall);
-    focusManager.setFocused(undefined);
-  });
+  recordBackendCalls();
 
   it('opens the profile after a login, with nothing else in the frame, and reads nothing else (H49, E71)', async () => {
     beGuest();
@@ -965,9 +982,12 @@ describe('someone who resigned everywhere (FIN-01 QT-43.4 e, UC 4.1 5c)', () => 
 
     expect(await screen.findByText(RESIGNED)).toBeInTheDocument();
     expect(router.state.location.pathname).toBe('/profile');
+    expect(screen.queryByText(NO_ROLE)).not.toBeInTheDocument();
+    // After that page nothing tells them from someone without a role (5b).
     await act(async () => router.navigate('/'));
-    await waitFor(() => expect(screen.queryByText(RESIGNED)).not.toBeInTheDocument());
-    expect(router.state.location.pathname).toBe('/');
+    expect(await screen.findByText(NO_ROLE)).toBeInTheDocument();
+    expect(screen.queryByText(RESIGNED)).not.toBeInTheDocument();
+    expect(router.state.location.pathname).toBe('/profile');
   });
 
   /** The addresses of the pages in the frame, parameters as declared. */
@@ -993,5 +1013,444 @@ describe('someone who resigned everywhere (FIN-01 QT-43.4 e, UC 4.1 5c)', () => 
         APP_PATHS.ceoApprovals,
       ].sort(),
     );
+  });
+});
+
+describe('a user without a role at any company (FIN-01 UC 4.1 5b)', () => {
+  const NOTICE: ILoginNotice = { code: ELoginNotice.NoActiveRole, defaultCompanyName: null };
+  const TEMPORARY = 'Bạn đang dùng mật khẩu tạm. Hãy đổi mật khẩu trước khi tiếp tục';
+  const VIEW_USERS = composePermissionCode(EAuditModule.Fin01, EPermissionAction.View);
+  const noRoleUser = { ...sessionUserFixture, activeCompany: null };
+  const viewCheck = (module: EAuditModule, path: string): IScreenCheckInput => ({
+    module,
+    action: EPermissionAction.View,
+    path,
+  });
+  const USERS_CHECK = viewCheck(EAuditModule.Fin01, '/system/users');
+
+  type TApp = ReturnType<typeof renderApp>;
+
+  /** On the profile, told of 5b once, with nothing in the side menu. */
+  const expectProfile = async ({ router, queryClient }: TApp): Promise<void> => {
+    expect(await screen.findByRole('heading', { name: 'Hồ sơ của tôi' })).toBeInTheDocument();
+    expect(await screen.findAllByText(NO_ROLE)).toHaveLength(1);
+    expect(router.state.location.pathname).toBe('/profile');
+    expect(
+      within(screen.getByRole('navigation', { name: 'Menu chính' })).queryAllByRole('link'),
+    ).toEqual([]);
+    await waitFor(() => expect(queryClient.isFetching()).toBe(0));
+  };
+  const expectNoDialog = (): void => {
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  };
+  const closeDialog = async (): Promise<void> => {
+    await userEvent.click(
+      within(screen.getByRole('dialog', { name: NO_PERMISSION })).getByRole('button', {
+        name: 'Đóng',
+      }),
+    );
+    expectNoDialog();
+  };
+  const goTo = async ({ router }: TApp, to: string | number): Promise<void> =>
+    act(async () => (typeof to === 'number' ? router.navigate(to) : router.navigate(to)));
+
+  beforeAll(stubModalDialogs);
+  recordBackendCalls();
+
+  it('opens the profile after a login whatever ?next says, and nothing else (H61, E101)', async () => {
+    beGuest();
+    acceptLoginOf(noRoleUser, NOTICE);
+    const app = renderApp('/login?next=%2Fsystem%2Fusers');
+    await logIn();
+
+    await expectProfile(app);
+    expectNoDialog();
+    // The header of the frame, above the one of the page.
+    expect(screen.getAllByRole('banner')[0]).not.toHaveTextContent('Hoàn Long');
+    const menu = await openAccountMenu();
+    const items = within(menu).getAllByRole('menuitem');
+    expect(items.map((item) => item.textContent)).toEqual(['Hồ sơ của tôi', 'Đăng xuất']);
+
+    await goTo(app, '/login?next=%2Fsystem%2Fusers');
+    await expectProfile(app);
+    expectNoDialog();
+    expect(new Set(calls)).toEqual(new Set(PROFILE_READS));
+  });
+
+  it.each([
+    ['/system/users', EAuditModule.Fin01],
+    ['/System/Users', EAuditModule.Fin01],
+    ['/catalogs/partners/pt-1/edit', EAuditModule.Fin03],
+    ['/ledger/journal?from=2026-12-01', EAuditModule.Fin13],
+  ])(
+    'leads from %s to the profile with one dialog, reporting the page once (H62, E91, E95, E100)',
+    async (route, module) => {
+      beSignedIn(noRoleUser);
+      const app = renderApp(route);
+
+      await expectProfile(app);
+      expect(screen.getAllByRole('dialog')).toHaveLength(1);
+      await closeDialog();
+      const leaveAndComeBack = async (): Promise<void> =>
+        act(async () => {
+          focusManager.setFocused(false);
+          focusManager.setFocused(true);
+          onlineManager.setOnline(false);
+          onlineManager.setOnline(true);
+          await app.queryClient.invalidateQueries();
+        });
+      await leaveAndComeBack();
+      await leaveAndComeBack();
+      await leaveAndComeBack();
+
+      await expectProfile(app);
+      expectNoDialog();
+      const [path = ''] = route.split('?');
+      expect(checks).toEqual([viewCheck(module, path)]);
+      // The page itself never showed, so it read nothing.
+      expect(new Set(calls)).toEqual(new Set([...PROFILE_READS, 'POST /access/screen-checks']));
+    },
+  );
+
+  it.each([
+    '/',
+    APP_PATHS.ceoApprovals,
+    APP_PATHS.payrollApprovals,
+    '/catalogs/partners/code-changes/pcc-1',
+    '/khong-co-trang',
+    '/cash',
+  ])(
+    'leads from %s to the profile with one dialog, with nothing to report (H64, E92, E93)',
+    async (route) => {
+      beSignedIn(noRoleUser);
+      const app = renderApp(route);
+
+      await expectProfile(app);
+      expect(screen.getAllByRole('dialog', { name: NO_PERMISSION })).toHaveLength(1);
+      expect(new Set(calls)).toEqual(new Set(PROFILE_READS));
+    },
+  );
+
+  it('keeps the sentence and not the dialog after a reload (H63, E98)', async () => {
+    beSignedIn(noRoleUser);
+    const app = renderApp('/system/users');
+    await expectProfile(app);
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+
+    cleanup();
+    const reloaded = renderApp(app.router.state.location.pathname);
+
+    await expectProfile(reloaded);
+    expectNoDialog();
+    expect(checks).toHaveLength(1);
+  });
+
+  it('shows the dialog and reports again at every page opened, not on Back or Forward (E96, E99)', async () => {
+    beSignedIn(noRoleUser);
+    const app = renderApp('/profile');
+    await expectProfile(app);
+    await goTo(app, '/system/users');
+    await expectProfile(app);
+    await closeDialog();
+
+    await goTo(app, -1);
+    await expectProfile(app);
+    expectNoDialog();
+    await goTo(app, 1);
+    await expectProfile(app);
+    expectNoDialog();
+    expect(checks).toEqual([USERS_CHECK]);
+
+    await goTo(app, '/system/users');
+    await expectProfile(app);
+    await closeDialog();
+    await goTo(app, '/catalogs/partners');
+    await expectProfile(app);
+    await closeDialog();
+    expect(checks).toEqual([
+      USERS_CHECK,
+      USERS_CHECK,
+      viewCheck(EAuditModule.Fin03, '/catalogs/partners'),
+    ]);
+  });
+
+  it('closes the dialog on Escape and stays on the profile (E97)', async () => {
+    beSignedIn(noRoleUser);
+    const app = renderApp('/system/users');
+    await expectProfile(app);
+
+    await userEvent.keyboard('{Escape}');
+
+    expectNoDialog();
+    await expectProfile(app);
+  });
+
+  it('opens the change of password from the profile and by its address (H65)', async () => {
+    beSignedIn(noRoleUser);
+    const app = renderApp('/profile');
+    await expectProfile(app);
+
+    await userEvent.click(screen.getByRole('link', { name: 'Đổi mật khẩu' }));
+    expect(await screen.findByLabelText('Mật khẩu hiện tại')).toBeInTheDocument();
+    expect(app.router.state.location.pathname).toBe('/change-password');
+    expect(screen.getByText(NO_ROLE)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('link', { name: 'Quay lại Hồ sơ của tôi' }));
+    await expectProfile(app);
+    await goTo(app, '/change-password');
+
+    expect(await screen.findByLabelText('Mật khẩu hiện tại')).toBeInTheDocument();
+    expectNoDialog();
+    expect(checks).toEqual([]);
+  });
+
+  it.each([
+    ['/Profile', 'Hồ sơ của tôi'],
+    ['/profile/', 'Hồ sơ của tôi'],
+    ['/profile?x=1', 'Hồ sơ của tôi'],
+    ['/CHANGE-PASSWORD', 'Đổi mật khẩu'],
+  ])('opens %s as the router matches it (E94)', async (route, heading) => {
+    beSignedIn(noRoleUser);
+    const { router } = renderApp(route);
+
+    expect(await screen.findByRole('heading', { name: heading })).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe(route.split('?')[0]);
+    expectNoDialog();
+    expect(checks).toEqual([]);
+  });
+
+  it('says both sentences in English as well (H67)', async () => {
+    beSignedIn(noRoleUser);
+    renderApp('/system/users', 'en');
+
+    const dialog = await screen.findByRole('dialog', {
+      name: 'You do not have permission to do this. Contact your administrator',
+    });
+    expect(within(dialog).getByRole('button', { name: 'Close' })).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        'Your account has no role at any company yet. Please contact an administrator',
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it('is sent to change a temporary password first, without the dialog (E102)', async () => {
+    const temporaryUser = { ...noRoleUser, mustChangePassword: true };
+    beGuest();
+    acceptLoginOf(temporaryUser, NOTICE);
+    const app = renderApp('/login');
+    await logIn();
+
+    const expectChangeOfPassword = async (): Promise<void> => {
+      expect(await screen.findByText(TEMPORARY)).toBeInTheDocument();
+      expect(app.router.state.location.pathname).toBe('/change-password');
+      expectNoDialog();
+    };
+    await expectChangeOfPassword();
+    await goTo(app, '/');
+    await expectChangeOfPassword();
+    await goTo(app, '/system/users');
+    await expectChangeOfPassword();
+    await goTo(app, '/profile');
+    await expectChangeOfPassword();
+    expect(screen.queryByText(NO_ROLE)).not.toBeInTheDocument();
+    expect(checks).toEqual([]);
+  });
+
+  it('opens the profile at the login after the last role is gone, and closes the pages seen before (H68, E103)', async () => {
+    beSignedIn({ ...sessionUserFixture, permissions: [VIEW_USERS] });
+    const app = renderApp('/system/users');
+    await screen.findAllByRole('link', { name: userListItemFixture.name });
+    await goTo(app, '/system');
+    beGuest();
+    server.use(http.get('*/api/backend/users', unauthenticated));
+    await goTo(app, '/system/users?page=2');
+    expect(await screen.findByText(SESSION_ENDED)).toBeInTheDocument();
+
+    acceptLoginOf(noRoleUser, NOTICE);
+    calls = [];
+    await userEvent.clear(await screen.findByLabelText('Email'));
+    await logIn();
+    await expectProfile(app);
+    expectNoDialog();
+    expect(checks).toEqual([]);
+
+    await goTo(app, -2);
+
+    await expectProfile(app);
+    await closeDialog();
+    expect(screen.queryByText(userListItemFixture.name)).not.toBeInTheDocument();
+    expect(checks).toEqual([USERS_CHECK]);
+    expect(callsTo(['/users', ...FRAME_READS])).toEqual([]);
+  });
+
+  it('logs out, and shows nothing of the profile on Back (E104)', async () => {
+    beSignedIn(noRoleUser);
+    server.use(
+      http.post('*/api/auth/logout', () => {
+        beGuest();
+        return new HttpResponse(null, { status: 204 });
+      }),
+    );
+    const app = renderApp('/change-password');
+    await screen.findByLabelText('Mật khẩu hiện tại');
+    await goTo(app, '/profile');
+    const menu = await openAccountMenu();
+    await userEvent.click(within(menu).getByRole('menuitem', { name: 'Đăng xuất' }));
+    expect(await screen.findByLabelText('Mật khẩu')).toBeInTheDocument();
+    expectNoDialog();
+
+    await goTo(app, -1);
+
+    expect(await screen.findByLabelText('Mật khẩu')).toBeInTheDocument();
+    expect(app.router.state.location.pathname).toBe('/login');
+    expect(screen.queryByText(NO_ROLE)).not.toBeInTheDocument();
+    expectNoDialog();
+  });
+
+  it.each([
+    ['after closing the dialog', true],
+    ['with the dialog open', false],
+  ])('reads 5c alone once found to have resigned, %s (E105)', async (_when, isClosedFirst) => {
+    beSignedIn(noRoleUser);
+    server.use(
+      http.patch('*/api/backend/me/profile', () =>
+        HttpResponse.json({ code: EApiErrorCode.ResignedProfileOnly }, { status: 403 }),
+      ),
+    );
+    const app = renderApp('/system/users');
+    await expectProfile(app);
+    if (isClosedFirst) await closeDialog();
+
+    const phone = await screen.findByLabelText('Số điện thoại');
+    await userEvent.clear(phone);
+    await userEvent.type(phone, '0912345678');
+    await userEvent.click(screen.getByRole('button', { name: 'Lưu' }));
+
+    expect(await screen.findByText(RESIGNED)).toBeInTheDocument();
+    expect(screen.queryByText(NO_ROLE)).not.toBeInTheDocument();
+    expectNoDialog();
+    expect(screen.getByLabelText('Số điện thoại')).toHaveAttribute('readonly');
+    expect(checks).toHaveLength(1);
+  });
+
+  it('finds nothing in the drawer of a phone either (E106)', async () => {
+    beSignedIn(noRoleUser);
+    renderApp('/system/users', 'vi', 390);
+    await screen.findByText(NO_ROLE);
+    await closeDialog();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Mở menu' }));
+
+    const drawer = screen.getByRole('dialog', { name: 'Menu chính' });
+    expect(within(drawer).queryAllByRole('link')).toEqual([]);
+  });
+
+  it('finds nothing in the side menu of a tablet, and closes the dialog there (E106)', async () => {
+    beSignedIn(noRoleUser);
+    const app = renderApp('/system/users', 'vi', 768);
+
+    await expectProfile(app);
+    await closeDialog();
+  });
+
+  it.each([
+    ['429', () => HttpResponse.json({ code: EApiErrorCode.RateLimited }, { status: 429 })],
+    ['500', () => HttpResponse.json({}, { status: 500 })],
+    ['a network failure', () => HttpResponse.error()],
+    ['no answer', async () => delay('infinite')],
+  ])('shows the dialog alone when the report meets %s, sent once (R64)', async (_what, answer) => {
+    beSignedIn(noRoleUser);
+    server.use(http.post('*/api/backend/access/screen-checks', answer));
+    const app = renderApp('/system/users');
+
+    expect(await screen.findByRole('dialog', { name: NO_PERMISSION })).toBeInTheDocument();
+    expect(await screen.findByText(NO_ROLE)).toBeInTheDocument();
+    await waitFor(() => expect(callsTo(['/access/screen-checks'])).toHaveLength(1));
+    await act(async () => app.queryClient.invalidateQueries());
+
+    expect(app.router.state.location.pathname).toBe('/profile');
+    expect(screen.getAllByRole('dialog')).toHaveLength(1);
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(callsTo(['/access/screen-checks'])).toHaveLength(1);
+  });
+});
+
+describe('those the pages of 5b are not for (FIN-01 UC 4.1)', () => {
+  recordBackendCalls();
+
+  it('tells a user of a company without the cell on the page itself (R65)', async () => {
+    beSignedIn({ ...sessionUserFixture, permissions: [VIEW_PARTNERS] });
+    const { router } = renderApp('/system/users');
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(NO_PERMISSION);
+    expect(screen.getByRole('link', { name: 'Về trang chủ' })).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe('/system/users');
+    expect(sideMenuLabels()).toContain('Danh mục');
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('opens the home page and the profile to a role without any cell (R65)', async () => {
+    beSignedIn({ ...sessionUserFixture, permissions: [] });
+    const { router } = renderApp('/');
+    expect(await screen.findByText(/chưa có màn hình nào/)).toBeInTheDocument();
+    expect(sideMenuLabels()).toContain('Tổng quan');
+
+    await act(async () => router.navigate('/profile'));
+
+    expect(await screen.findByRole('heading', { name: 'Hồ sơ của tôi' })).toBeInTheDocument();
+    expect(screen.queryByText(NO_ROLE)).not.toBeInTheDocument();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('leaves a user of an inactive company to view it (R66)', async () => {
+    beSignedIn({
+      ...sessionUserFixture,
+      activeCompany: { ...hoanLongFixture, isActive: false },
+      permissions: [VIEW_PARTNERS],
+    });
+    const { router } = renderApp('/');
+    expect(await screen.findByRole('heading', { name: 'Finny' })).toBeInTheDocument();
+
+    await act(async () => router.navigate('/catalogs/partners'));
+
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Danh bạ đối tác' }),
+    ).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe('/catalogs/partners');
+    expect(screen.queryByText(NO_ROLE)).not.toBeInTheDocument();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(checks).toEqual([]);
+  });
+
+  it.each([
+    ['/system/users', 1],
+    ['/', 0],
+    ['/change-password', 0],
+  ])(
+    'tells someone who resigned only that when they open %s (R67, issue #121)',
+    async (route, reports) => {
+      beSignedIn({ ...sessionUserFixture, activeCompany: null, hasResigned: true });
+      const { router, queryClient } = renderApp(route);
+
+      expect(await screen.findAllByText(RESIGNED)).toHaveLength(1);
+      expect(router.state.location.pathname).toBe('/profile');
+      expect(screen.queryByText(NO_ROLE)).not.toBeInTheDocument();
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+      await waitFor(() => expect(queryClient.isFetching()).toBe(0));
+      expect(checks).toHaveLength(reports);
+    },
+  );
+
+  it('sends a guest to the login page with the page asked for (R68)', async () => {
+    beGuest();
+    const { router } = renderApp('/system/users');
+
+    expect(await screen.findByLabelText('Mật khẩu')).toBeInTheDocument();
+    expect(router.state.location).toMatchObject({
+      pathname: '/login',
+      search: '?next=%2Fsystem%2Fusers',
+    });
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(checks).toEqual([]);
   });
 });

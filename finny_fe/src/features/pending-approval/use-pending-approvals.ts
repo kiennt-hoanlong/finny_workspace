@@ -34,8 +34,8 @@ const countRequests = (sources: { data?: unknown[] }[]): IRequestCount => {
 /**
  * The requests waiting for the user, of every kind, counted for the frame of every page and the
  * home page (FIN-01 UC 4.1, 4.2). A read that fails or is refused only leaves the total out: the
- * list says what is wrong. Nothing is read for a user the backend refuses: someone who resigned
- * everywhere, or whose temporary password is not changed yet.
+ * list says what is wrong. Nothing is read for a user who cannot open that list: someone who only
+ * has their profile, or whose temporary password is not changed yet.
  */
 export const usePendingRequestCount = (): IRequestCount => {
   const { data: user } = useSessionQuery();
