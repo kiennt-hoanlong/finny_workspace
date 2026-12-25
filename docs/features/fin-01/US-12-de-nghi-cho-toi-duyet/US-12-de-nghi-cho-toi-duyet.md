@@ -3,7 +3,7 @@ user_story:
   id: US-12-de-nghi-cho-toi-duyet
   group: fin-01
   title: "Đề nghị chờ tôi duyệt gộp cả yêu cầu đổi mã đối tác: danh sách, bộ lọc, số ở menu tài khoản và ô trang chủ"
-  status: DRAFT
+  status: APPROVED
   sources:
     use_case: "finny-tai-lieu-ba/docs/r0-fin-01.md @5f69317 (25/12/2026, mới hơn bản chép ở docs/product): dòng 742 (UC 4.2, mô tả ngắn: mục menu, số cạnh tên), dòng 684 (UC 4.1 bước 6: ô trang chủ), dòng 1409 (UC 4.8, luồng xác nhận bước 1)"
     rules: "r0-fin-01.md dòng 642 (Bảng 3.8: cột, lọc, sắp xếp), dòng 622 (chia trang 50), dòng 626 (câu trống), dòng 306 (QT-44.7 b, f); r0-fin-03.md dòng 187 (QT-24.2 f, g), dòng 1205 (UC 4.10 bước 4), dòng 1216 (3d)"
@@ -35,20 +35,11 @@ user_story:
 
 ## Open questions for PO
 
-1. **(non-blocking) UC 4.1 bước 6 dẫn tới "4.2 bước 7", nhưng UC 4.2 không có bước 7 (luồng xem hồ sơ và luồng đổi mật khẩu đều có 4 bước). Ô trang chủ mở màn hình nào?**
-   Why it matters: đây là chỗ duy nhất nói bấm ô thì đi đâu.
-   Best guess: mở danh sách "Đề nghị chờ tôi duyệt" mà mục menu tài khoản mở (mô tả ngắn của 4.2 và Bảng 3.8).
+Bốn câu đều non-blocking, đã tạo issue ở `finny-tai-lieu-ba` ngày 2026-12-25, chưa có trả lời. Trong lúc chờ, làm theo cách ghi ở cuối mỗi dòng.
 
-2. **(non-blocking) Đặc tả ghi số hiện "cạnh tên ở góc phải trên cùng", ví dụ "Trưởng bộ phận nhân sự (2) ▾". Thanh trên cùng hiện chỉ có nút tròn ghi chữ cái đầu, không có tên. Số đặt ở đâu?**
-   Why it matters: tiêu chí về số ở nút tài khoản cần một chỗ hiện được design chấp nhận; thêm tên vào thanh trên cùng là đổi design.
-   Best guess: số hiện thành huy hiệu nhỏ trên nút tài khoản và trong tên đọc của nút; ở đầu menu, tên ghi kèm "(3)". Design muốn khác thì chỉ đổi phần hiển thị.
-
-3. **(non-blocking) Đang lọc mà không dòng nào khớp (ví dụ lọc "Đổi tài khoản nhận lương" khi chỉ có yêu cầu đổi mã) thì hiện câu nào?**
-   Why it matters: Bảng 3.8 chỉ cho danh sách này câu "Không có đề nghị nào chờ bạn duyệt"; hiện câu đó khi vẫn còn đề nghị loại khác là sai sự thật.
-   Best guess: hiện "Không có dòng nào khớp điều kiện tìm, lọc" như các danh sách khác của FIN-01.
-
-4. **(non-blocking) Yêu cầu đổi mã của pháp nhân đang ngừng hoạt động có nằm trong danh sách và trong con số không?**
-   Why it matters: Bảng 3.8 có nhãn "Đang ngừng hoạt động" cho dòng như vậy, còn QT-24.2 g nói không ai quyết định được yêu cầu đó. Máy chủ đổi mã hiện bỏ các yêu cầu này khỏi danh sách (fin-03 US-05, case H08 đã PASS theo cách đó); máy chủ lương vẫn trả nhưng không cho biết pháp nhân đã ngừng.
-   Best guess: có hiện kèm nhãn và được đếm, người duyệt mở ra thấy câu của UC 4.10 4f. Việc này cần sửa API nên làm ở task riêng; story này giữ nguyên dữ liệu hai API đang trả.
+1. Issue #116: UC 4.1 bước 6 dẫn tới "4.2 bước 7" không tồn tại. Ô trang chủ mở danh sách "Đề nghị chờ tôi duyệt".
+2. Issue #117: thanh trên cùng không có tên để đặt số cạnh tên. Số hiện thành huy hiệu trên nút tài khoản và trong tên đọc của nút; đầu menu ghi tên kèm số.
+3. Issue #118: câu hiện khi đang lọc mà không có dòng nào khớp. Hiện "Không có dòng nào khớp điều kiện tìm, lọc".
+4. Issue #119: yêu cầu đổi mã của pháp nhân đang ngừng hoạt động có hiện và được đếm không. Giữ dữ liệu hai API đang trả (không hiện).
 
 Last synced: 2026-12-25
