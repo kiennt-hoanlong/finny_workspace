@@ -90,13 +90,13 @@ user_story:
 9. **(đã chốt 2026-12-11) Giấy tờ ngân hàng kiểm theo đuôi tệp hay theo nội dung?**
    Chủ dự án chốt: làm theo đặc tả, không thêm quy tắc. QT-44.2 f và Đ2h chỉ đòi tệp là PDF hoặc ảnh, tối đa 20 MB; code hiện nhận ra PDF, ảnh bằng nội dung tệp, đáp ứng yêu cầu đó nên giữ nguyên.
 
-Câu 10 đến 12 là của TASK-1359. Chủ dự án chốt cách làm câu 10 và 11 ngày 2026-12-25; hai câu đã gửi BA để ghi vào đặc tả.
+Câu 10 đến 12 là của TASK-1359. BA đã trả lời câu 10 và 11 ngày 2026-12-25, đúng cách đang làm; đặc tả sẽ cập nhật ở lượt sau.
 
 10. **(non-blocking) Issue #127 ở finny-tai-lieu-ba: thêm hồ sơ người đã nghỉ trước 01/01/2027 mà ngày nghỉ việc trước ngày vào làm thì có chặn như N1a không?**
-   Đang làm: có chặn, dùng lại câu N1a dưới ô Ngày nghỉ việc.
+   BA trả lời: có chặn, dùng lại câu N1a dưới ô Ngày nghỉ việc; kiểm theo thứ tự 5k, 5l, N1a và chỉ hiện câu của lỗi gặp trước; Ngày vào làm trống thì không kiểm, hai ngày bằng nhau thì lưu được.
 
 11. **(non-blocking) Issue #128 ở finny-tai-lieu-ba: hồ sơ loại QT-43.8 đã làm việc lại rồi nghỉ tiếp mà chưa có số CCCD thì có được miễn số CCCD lần nữa không?**
-   Đang làm: không miễn lại; dấu của hồ sơ loại này bị bỏ khi hồ sơ về Đang làm việc.
+   BA trả lời: không miễn lại ở cả hai đường; dấu của hồ sơ loại này bị bỏ khi hồ sơ về Đang làm việc.
 
 12. **(non-blocking) Figma (382:1161) đã có khung cho ô "Đã nghỉ trước 01/01/2027" và ô Ngày nghỉ việc trong hộp Thêm nhân viên chưa?**
    Why it matters: chưa kiểm Figma ở lần refine này; không có khung thì phải dựng từ khung có sẵn như các phần ở bảng "Phần Figma chưa vẽ" của plan.md, và chủ dự án cần duyệt cách dựng.

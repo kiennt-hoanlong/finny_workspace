@@ -34,7 +34,7 @@ Dữ liệu: lệnh cài đặt ban đầu (QT-47), Hoàn Long (HL) và Mindra (
 | Ngoài phạm vi | #9 opt nhắc lại 08:00 (QT-44.7); #10 opt còn tạm ứng (QT-23.3), opt đang là trưởng phòng (tin Lark); X1a | — | `out_of_scope` của story |
 | Câu hỏi mở | Không còn (câu 7, 9 đã chốt 2026-12-11; câu 8 có ở Bảng 3.8) | — | — |
 
-Coverage của phần bổ sung TASK-1359 (H52 đến H60, E36 đến E60, R38 đến R57): luồng thêm hồ sơ người đã nghỉ trước khi dùng Finny (QT-43.8). "Hồ sơ loại này" là hồ sơ thêm theo luồng đó. "Hồ sơ L" là hồ sơ NV0019 ở MDR thêm theo luồng đó: có họ tên, phòng ban đang dùng, ngày nghỉ việc 30/11/2026, không có số CCCD, không nối tài khoản. "Ba chỗ thiếu CCCD" là bộ lọc "Thiếu số CCCD" của danh sách Nhân viên, dòng "Hồ sơ thiếu số CCCD" của Rà soát quyền và dòng cần chú ý của báo cáo ngoại lệ hằng tháng. Case việc 00:00, việc 02:00 và báo cáo gọi thẳng việc với ngày giả lập như các case cũ.
+Coverage của phần bổ sung TASK-1359 (H52 đến H60, E36 đến E60, R38 đến R58): luồng thêm hồ sơ người đã nghỉ trước khi dùng Finny (QT-43.8). "Hồ sơ loại này" là hồ sơ thêm theo luồng đó. "Hồ sơ L" là hồ sơ NV0019 ở MDR thêm theo luồng đó: có họ tên, phòng ban đang dùng, ngày nghỉ việc 30/11/2026, không có số CCCD, không nối tài khoản. "Ba chỗ thiếu CCCD" là bộ lọc "Thiếu số CCCD" của danh sách Nhân viên, dòng "Hồ sơ thiếu số CCCD" của Rà soát quyền và dòng cần chú ý của báo cáo ngoại lệ hằng tháng. Case việc 00:00, việc 02:00 và báo cáo gọi thẳng việc với ngày giả lập như các case cũ.
 
 | Kỹ thuật | Đối tượng | Đã phủ | Case |
 | --- | --- | --- | --- |
@@ -251,6 +251,7 @@ Coverage của phần bổ sung TASK-1359 (H52 đến H60, E36 đến E60, R38 �
 | R55 | 5b, mục 6 dòng 22 c, kiểm thêm 47 | TASK-1359. NS chọn ô "Đã nghỉ trước 01/01/2027", dán "NV 0020" vào ô Mã nhân viên, bấm Lưu; lần khác gọi thẳng API với mã "NV 0020", "NVĐ20" | Ô giữ chuỗi đã dán, đánh dấu đỏ khi bấm Lưu, hiện "Mã nhân viên chỉ gồm chữ không dấu, chữ số và các dấu - _ . Hãy nhập lại"; API từ chối cùng quy tắc; không lưu | PASS |
 | R56 | L1c, QT-21b f | TASK-1359. Hồ sơ Đã nghỉ việc đã bị xóa trắng dữ liệu cá nhân; NS bấm Làm việc lại, để trống ngày và số CCCD, bấm Lưu | Ô Số CCCD hiện "Hồ sơ đã bị xóa trắng số CCCD. Hãy nhập lại số CCCD trước khi cho làm việc lại"; ô Ngày làm việc lại hiện câu 5a; không lưu | PASS |
 | R57 | N1a, issue #127 | TASK-1359. NS thêm hồ sơ loại này với ngày vào làm 01/12/2026 và ngày nghỉ việc 30/11/2026, bấm Lưu; rồi sửa ngày vào làm thành 30/11/2026, bấm Lưu | Lần đầu: câu N1a dưới ô Ngày nghỉ việc, không lưu. Lần sau: lưu được | PASS |
+| R58 | 5l, N1a, issue #127 | TASK-1359. Thêm hồ sơ loại này với ngày vào làm 05/02/2027 và ngày nghỉ việc 15/01/2027 | Chỉ câu 5l ở ô Ngày nghỉ việc, không có câu N1a; không lưu | PASS |
 
 ## Ghi chú kết quả
 
@@ -264,7 +265,7 @@ Coverage của phần bổ sung TASK-1359 (H52 đến H60, E36 đến E60, R38 �
 
 ## Lần chạy 2026-12-25 (TASK-1359)
 
-Chạy H04 và 54 case của TASK-1359. Các case khác không bị ảnh hưởng, giữ kết quả của lần chạy 2026-12-11. Case có ảnh chạy trên trình duyệt ở http://localhost:3000; case không có ảnh chạy bằng test e2e của backend trên Postgres và Redis thật (`prior-leavers`, `scheduled-jobs`, `access-review`, `accounting-lookups`), riêng R39 gọi thẳng API. H58 (báo cáo tháng), H59 (việc 00:00) và phần gọi API của các case có ảnh cũng kiểm bằng e2e.
+Chạy H04 và 55 case của TASK-1359. Các case khác không bị ảnh hưởng, giữ kết quả của lần chạy 2026-12-11. Case có ảnh chạy trên trình duyệt ở http://localhost:3000; case không có ảnh chạy bằng test e2e của backend trên Postgres và Redis thật (`prior-leavers`, `scheduled-jobs`, `access-review`, `accounting-lookups`), riêng R39, R58 gọi thẳng API. H58 (báo cáo tháng), H59 (việc 00:00) và phần gọi API của các case có ảnh cũng kiểm bằng e2e.
 
 ## Ảnh chụp
 

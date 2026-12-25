@@ -68,6 +68,12 @@ describe('checkPriorLeaverFields (UC 4.8, luồng QT-43.8 bước 2)', () => {
     },
   );
 
+  it('says only 5l for a last working day too late and before the hire date (R58, issue 127)', () => {
+    expect(check({ hireDate: '2027-02-05', resignationDate: '2027-01-15' })).toEqual([
+      'resignationDate:PRIOR_LEAVER_DATE_TOO_LATE',
+    ]);
+  });
+
   it('does not compare a date already refused (R57)', () => {
     expect(check({ hireDate: '1999-12-31', resignationDate: '1999-11-30' }).sort()).toEqual([
       'hireDate:EMPLOYEE_DATE_YEAR_INVALID',
