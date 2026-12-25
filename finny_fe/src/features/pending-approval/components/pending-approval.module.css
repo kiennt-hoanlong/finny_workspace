@@ -1,0 +1,126 @@
+/* "Đề nghị chờ tôi duyệt" (FIN-01 Bảng 3.8, Figma 739:84235). */
+
+.header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--mindra-space-2);
+}
+
+.header h1 {
+  margin: 0;
+}
+
+.muted {
+  color: var(--mindra-muted-foreground);
+}
+
+.note {
+  margin: 0;
+  color: var(--mindra-muted-foreground);
+}
+
+.skeleton {
+  width: 100%;
+  height: var(--mindra-space-24);
+}
+
+/* A phone stacks the filters. */
+.toolbar {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mindra-space-2);
+}
+
+.filterField {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mindra-space-1);
+}
+
+.toolbar .filter {
+  width: 100%;
+}
+
+.failure {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--mindra-space-2);
+}
+
+.failureText {
+  margin: 0;
+}
+
+.listCard {
+  gap: 0;
+  padding: 0;
+  overflow: clip;
+}
+
+.cardHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--mindra-space-2);
+  padding: var(--mindra-space-3) var(--mindra-space-4);
+  border-bottom: var(--mindra-border-width-1) solid var(--mindra-border);
+}
+
+.cardHeader h2 {
+  margin: 0;
+}
+
+/* The last column opens the request: a phone, too narrow for all of them, scrolls to it. */
+.table {
+  overflow-x: auto;
+}
+
+.table td {
+  overflow-wrap: anywhere;
+}
+
+.link {
+  color: var(--mindra-primary);
+  text-decoration: none;
+}
+
+/* The two kinds line up: one opens a dialog and is a button, the other a page and is a link. */
+.table .link {
+  height: auto;
+  padding: 0;
+}
+
+.link:hover {
+  text-decoration: underline;
+}
+
+.empty {
+  margin: 0;
+  padding: var(--mindra-space-4);
+  color: var(--mindra-muted-foreground);
+}
+
+@media (width >= 48rem) {
+  .toolbar {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: flex-end;
+  }
+
+  /* A field is as wide as its container by default: the two would never share a row. */
+  .toolbar .filterField {
+    width: auto;
+  }
+
+  .toolbar .filter {
+    width: 13.75rem;
+  }
+}
+
+@media (width < 80rem) {
+  .wideOnly {
+    display: none;
+  }
+}

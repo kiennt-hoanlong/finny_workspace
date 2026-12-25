@@ -5,6 +5,7 @@ import {
   formatVnDateTimeSeconds,
   formatVnMomentText,
   formatVnTime,
+  getVnDaysSince,
   getVnTodayIso,
 } from './format-time';
 
@@ -51,6 +52,27 @@ describe('getVnTodayIso', () => {
     vi.stubEnv('TZ', 'UTC');
     expect(getVnTodayIso(new Date('2027-02-04T16:59:00.000Z'))).toBe('2027-02-04');
     expect(getVnTodayIso(new Date('2027-02-04T17:00:00.000Z'))).toBe('2027-02-05');
+  });
+});
+
+describe('getVnDaysSince', () => {
+  it.each([
+    ['1 once midnight in Vietnam has passed (E02)', '2027-01-04T16:50Z', '2027-01-04T17:10Z', 1],
+    [
+      '0 on the day itself, though UTC has moved on (E03)',
+      '2027-01-04T17:30Z',
+      '2027-01-05T16:00Z',
+      0,
+    ],
+    [
+      '5 for the same time of day five days later (E04)',
+      '2027-01-05T02:00Z',
+      '2027-01-10T02:00Z',
+      5,
+    ],
+    ['2 across the end of a year', '2026-12-31T02:00Z', '2027-01-02T02:00Z', 2],
+  ])('is %s', (_case, since, now, days) => {
+    expect(getVnDaysSince(new Date(since), new Date(now))).toBe(days);
   });
 });
 

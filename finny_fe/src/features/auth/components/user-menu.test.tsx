@@ -30,6 +30,17 @@ describe('UserMenu', () => {
     ).toHaveTextContent('NB');
   });
 
+  it('carries a count on the button and in its name, never beside the name in the menu', async () => {
+    signInAs('Trần An');
+    renderWithProviders(<UserMenu badge={{ count: 3, label: '3 đề nghị' }} />, { locale: 'vi' });
+
+    const button = await screen.findByRole('button', { name: 'Tài khoản Trần An, 3 đề nghị' });
+    expect(button).toHaveTextContent(/^TA3$/);
+    await userEvent.click(button);
+    expect(within(screen.getByRole('menu')).getByText('Trần An')).toBeInTheDocument();
+    expect(screen.getByRole('menu')).not.toHaveTextContent('3');
+  });
+
   it('opens the name of the user and logs out from the menu', async () => {
     signInAs('Trần An');
     server.use(http.post('*/api/auth/logout', () => new HttpResponse(null, { status: 204 })));

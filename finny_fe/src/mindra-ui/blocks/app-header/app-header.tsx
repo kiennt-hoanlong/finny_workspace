@@ -1,4 +1,4 @@
-import { IconButton, Menu, MenuHeader, MenuSeparator } from '../../components';
+import { Badge, IconButton, Menu, MenuHeader, MenuSeparator } from '../../components';
 import groupStyles from '../../components/input/input-group.module.css';
 import { CalendarIcon, ChevronDownIcon, MenuIcon, SearchIcon } from '../../icons';
 import { cn } from '../../utils';
@@ -141,6 +141,8 @@ interface IAppHeaderAvatarProps {
   /** Profile at the top of the menu, e.g. "Trần An" / "Kế toán trưởng". */
   name: string;
   jobTitle?: string;
+  /** Count at the corner of the button, e.g. of what waits for the user; `label` says it too. */
+  badgeCount?: number;
   /** Items of Figma "Menu / Tài khoản" below the profile (MenuItem, MenuSeparator). */
   children: ReactNode;
 }
@@ -154,6 +156,7 @@ export const AppHeaderAvatar = ({
   label,
   name,
   jobTitle,
+  badgeCount,
   children,
 }: IAppHeaderAvatarProps) => (
   <Menu
@@ -162,6 +165,11 @@ export const AppHeaderAvatar = ({
     trigger={
       <button aria-label={label} className={styles.avatar} type="button">
         {initials}
+        {badgeCount === undefined ? null : (
+          <Badge className={styles.avatarBadge} variant="destructive">
+            {badgeCount}
+          </Badge>
+        )}
       </button>
     }
   >

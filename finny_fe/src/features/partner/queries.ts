@@ -214,9 +214,11 @@ export const partnerCodeChangePreviewOptions = queryOptions({
   queryFn: getPartnerCodeChangePreview,
 });
 
+/** Requests come and go with other people's decisions, and are withdrawn. */
 export const partnerCodeChangesWaitingForMeOptions = queryOptions({
   queryKey: partnerCodeChangeKeys.waitingForMe(),
   queryFn: getPartnerCodeChangesWaitingForMe,
+  staleTime: 0,
 });
 
 export const partnerMergeSuggestionKeys = {

@@ -134,6 +134,17 @@ describe('AppHeader', () => {
       ]).toEqual([true, 2, '708px']);
     });
 
+    it('carries a count at its corner, read out by its label', () => {
+      render(
+        <AppHeaderAvatar badgeCount={2} initials="TA" label="Tài khoản, 2 đề nghị" name="Trần An">
+          <MenuItem>Đăng xuất</MenuItem>
+        </AppHeaderAvatar>,
+      );
+      expect(screen.getByRole('button', { name: 'Tài khoản, 2 đề nghị' })).toHaveTextContent(
+        /^TA2$/,
+      );
+    });
+
     it('rings the avatar while its menu is open (Figma State=Open)', () => {
       expect(getCssDeclarations(css, ".avatar[aria-expanded='true']").outline).toBe(
         'var(--mindra-border-width-2) solid var(--mindra-ring)',

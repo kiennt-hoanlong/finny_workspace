@@ -22,12 +22,19 @@ const getInitials = (name: string): string => {
     .toLocaleUpperCase();
 };
 
+interface IUserMenuProps {
+  /** Items other features add. */
+  children?: ReactNode;
+  /** A count on the button, and the words that say it after the name of the button. */
+  badge?: { count: number; label: string };
+}
+
 /**
  * Figma "Account Trigger" with "Menu / Tài khoản": the signed-in user's initials, opening their
  * name, their profile (FIN-01 UC 4.2, open to every user), the items other features add after it
  * (`children`, such as "Đề nghị chờ tôi duyệt") and the logout.
  */
-export const UserMenu = ({ children }: { children?: ReactNode }) => {
+export const UserMenu = ({ children, badge }: IUserMenuProps) => {
   const { t } = useTranslation('common');
   const { data: user } = useSessionQuery();
   const { mutate: logout, isPending } = useLogoutMutation();
@@ -47,11 +54,14 @@ export const UserMenu = ({ children }: { children?: ReactNode }) => {
 
   if (!user) return null;
 
+  const account = t('auth.account', { name: user.name });
+
   return (
     <>
       <AppHeaderAvatar
+        badgeCount={badge?.count}
         initials={getInitials(user.name)}
-        label={t('auth.account', { name: user.name })}
+        label={badge ? `${account}, ${badge.label}` : account}
         name={user.name}
       >
         <MenuItem icon={<UsersIcon />} onSelect={handleOpenProfile}>

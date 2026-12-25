@@ -221,25 +221,6 @@
     "password": "Your password",
     "passwordHint": "Enter your password again to confirm"
   },
-  "pendingApprovals": {
-    "title": "Requests waiting for me",
-    "count": "{{count}} requests",
-    "description": "Requests waiting for your approval through your roles at each legal entity. Oldest first.",
-    "listTitle": "Requests",
-    "oldestFirst": "Oldest first",
-    "kind": "Kind",
-    "company": "Legal entity",
-    "submittedBy": "Sent by",
-    "submittedAt": "Sent at",
-    "daysWaiting": "Days waiting",
-    "content": "Content",
-    "kindLabel": "Payroll account change",
-    "hint": "Click a row to open the approval dialog.",
-    "empty": "No requests are waiting for you",
-    "filterKind": "Kind",
-    "filterCompany": "Legal entity",
-    "menuCount": "Requests waiting for me ({{count}})"
-  },
   "done": {
     "saved": "Employee record {{code}} saved",
     "resignationSaved": "Resignation date {{date}} of {{code}} saved",

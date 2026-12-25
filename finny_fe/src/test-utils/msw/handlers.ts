@@ -31,7 +31,6 @@ import {
   myProfileFixture,
   partnerBankAccountFixture,
   partnerCodeChangeApprovedFixture,
-  partnerCodeChangeAtChiefAccountantFixture,
   partnerCodeChangeFixture,
   partnerCodeChangeFixtures,
   partnerCodeChangePreviewFixture,
@@ -336,9 +335,8 @@ export const handlers = [
   http.get('*/partner-code-changes/preview', () =>
     HttpResponse.json(partnerCodeChangePreviewFixture),
   ),
-  http.get('*/partner-code-changes/waiting-for-me', () =>
-    HttpResponse.json([partnerCodeChangeAtChiefAccountantFixture]),
-  ),
+  // The account button asks on every page (FIN-01 UC 4.2): nothing waits by default.
+  http.get('*/partner-code-changes/waiting-for-me', () => HttpResponse.json([])),
   http.get<{ id: string }>('*/partner-code-changes/:id', ({ params }) => {
     const change = partnerCodeChangeFixtures.find(({ id }) => id === params.id);
     return change ? HttpResponse.json(change) : notFound();

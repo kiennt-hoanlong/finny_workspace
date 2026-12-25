@@ -21,6 +21,7 @@ import enMisaAccount from './locales/en/misa-account.json';
 import enNumberingRule from './locales/en/numbering-rule.json';
 import enPartner from './locales/en/partner.json';
 import enPayrollImport from './locales/en/payroll-import.json';
+import enPendingApproval from './locales/en/pending-approval.json';
 import enProfile from './locales/en/profile.json';
 import enProject from './locales/en/project.json';
 import enReconciliation from './locales/en/reconciliation.json';
@@ -52,6 +53,7 @@ import viMisaAccount from './locales/vi/misa-account.json';
 import viNumberingRule from './locales/vi/numbering-rule.json';
 import viPartner from './locales/vi/partner.json';
 import viPayrollImport from './locales/vi/payroll-import.json';
+import viPendingApproval from './locales/vi/pending-approval.json';
 import viProfile from './locales/vi/profile.json';
 import viProject from './locales/vi/project.json';
 import viReconciliation from './locales/vi/reconciliation.json';
@@ -96,6 +98,7 @@ export const RESOURCES: Record<TLocale, TLocaleResources> = {
     defaultAccount: viDefaultAccount,
     reportLine: viReportLine,
     cashFlowMapping: viCashFlowMapping,
+    pendingApproval: viPendingApproval,
   },
   en: {
     common: enCommon,
@@ -129,5 +132,6 @@ export const RESOURCES: Record<TLocale, TLocaleResources> = {
     defaultAccount: enDefaultAccount,
     reportLine: enReportLine,
     cashFlowMapping: enCashFlowMapping,
+    pendingApproval: enPendingApproval,
   },
 };

@@ -53,6 +53,12 @@ describe('partner code change API', () => {
   });
 
   it('lists the requests waiting for the caller to decide', async () => {
+    server.use(
+      http.get('*/partner-code-changes/waiting-for-me', () =>
+        HttpResponse.json([partnerCodeChangeAtChiefAccountantFixture]),
+      ),
+    );
+
     const changes = await getPartnerCodeChangesWaitingForMe();
 
     expect(changes.map(({ id, viewer }) => [id, viewer.decidableRole])).toEqual([

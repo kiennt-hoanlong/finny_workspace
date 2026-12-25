@@ -84,6 +84,7 @@
 }
 
 .avatar {
+  position: relative;
   display: inline-flex;
   flex-shrink: 0;
   align-items: center;
@@ -97,6 +98,13 @@
   font-size: var(--mindra-font-size-xs);
   font-weight: var(--mindra-font-weight-semibold);
   cursor: pointer;
+}
+
+/* Figma 739:84235: on the top right corner, growing over the initials, never out of the header. */
+.avatarBadge {
+  position: absolute;
+  top: calc(-1 * var(--mindra-space-1-5));
+  right: calc(-1 * var(--mindra-space-2));
 }
 
 .avatar[aria-expanded='true'] {

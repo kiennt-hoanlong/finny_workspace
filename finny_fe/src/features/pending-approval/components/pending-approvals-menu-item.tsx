@@ -1,20 +1,19 @@
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router';
 
+import { PAYROLL_APPROVALS_PATH } from '@/features/employee';
 import { FileTextIcon, MenuItem } from '@mindra-ui';
 
-import { PAYROLL_APPROVALS_PATH } from '../config';
-import { usePendingApprovalsQuery } from '../use-payroll-requests';
+import { usePendingApprovalCount } from '../use-pending-approvals';
 
 /**
- * "Đề nghị chờ tôi duyệt (2)" in the account menu (Figma 736:362217, story question 2): the way an
+ * "Đề nghị chờ tôi duyệt (2)" in the account menu (FIN-01 UC 4.2, Figma 736:362217): the way an
  * approver reaches the requests waiting for them while Lark messages are not sent yet.
  */
 export const PendingApprovalsMenuItem = () => {
-  const { t } = useTranslation('employee');
+  const { t } = useTranslation('pendingApproval');
   const navigate = useNavigate();
-  const { data } = usePendingApprovalsQuery();
-  const count = data?.length ?? 0;
+  const count = usePendingApprovalCount();
   return (
     <MenuItem
       icon={<FileTextIcon />}
@@ -22,7 +21,7 @@ export const PendingApprovalsMenuItem = () => {
         void navigate(PAYROLL_APPROVALS_PATH);
       }}
     >
-      {count > 0 ? t('pendingApprovals.menuCount', { count }) : t('pendingApprovals.title')}
+      {count ? t('menuCount', { count }) : t('title')}
     </MenuItem>
   );
 };

@@ -1,0 +1,78 @@
+import { screen, waitFor } from '@testing-library/react';
+import { http, HttpResponse } from 'msw';
+
+import { authKeys } from '@/features/auth';
+import {
+  partnerCodeChangeAtChiefAccountantFixture,
+  pendingApprovalFixture,
+  renderWithProviders,
+  server,
+  sessionUserFixture,
+} from '@/test-utils';
+
+import { usePendingApprovalCount } from './use-pending-approvals';
+
+const PAYROLL_API = '*/api/backend/payroll-requests/pending-for-me';
+const CODE_CHANGE_API = '*/api/backend/partner-code-changes/waiting-for-me';
+
+const ApprovalCount = () => <output>{String(usePendingApprovalCount())}</output>;
+
+const renderCount = () => renderWithProviders(<ApprovalCount />);
+
+beforeEach(() => {
+  server.use(
+    http.get(PAYROLL_API, () => HttpResponse.json([pendingApprovalFixture])),
+    http.get(CODE_CHANGE_API, () => HttpResponse.json([partnerCodeChangeAtChiefAccountantFixture])),
+  );
+});
+
+describe('usePendingApprovalCount', () => {
+  it('is null until both kinds are read, then counts them all (E10)', async () => {
+    renderCount();
+
+    expect(screen.getByRole('status')).toHaveTextContent('null');
+    await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('2'));
+  });
+
+  it.each([
+    ['payroll requests', PAYROLL_API, 500],
+    ['code changes', CODE_CHANGE_API, 500],
+    ['code changes, refused', CODE_CHANGE_API, 403],
+  ])('stays null when one kind is not read: %s (R01, R03, R10)', async (_case, path, status) => {
+    server.use(http.get(path, () => HttpResponse.json({}, { status })));
+    const { queryClient } = renderCount();
+
+    await waitFor(() => expect(queryClient.isFetching()).toBe(0));
+    expect(screen.getByRole('status')).toHaveTextContent('null');
+  });
+
+  it('keeps the count when a later read of the same kind fails', async () => {
+    const { queryClient } = renderCount();
+    await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('2'));
+
+    server.use(http.get(CODE_CHANGE_API, () => HttpResponse.json({}, { status: 500 })));
+    await queryClient.refetchQueries();
+
+    expect(screen.getByRole('status')).toHaveTextContent('2');
+  });
+
+  it('reads nothing while the user still has a temporary password (R12)', async () => {
+    const read = vi.fn();
+    server.use(
+      http.get('*/api/backend/auth/me', () =>
+        HttpResponse.json({ ...sessionUserFixture, mustChangePassword: true }),
+      ),
+      ...[PAYROLL_API, CODE_CHANGE_API].map((path) =>
+        http.get(path, () => {
+          read(path);
+          return HttpResponse.json({}, { status: 403 });
+        }),
+      ),
+    );
+    const { queryClient } = renderCount();
+
+    await waitFor(() => expect(queryClient.getQueryData(authKeys.session)).toBeTruthy());
+    await waitFor(() => expect(queryClient.isFetching()).toBe(0));
+    expect(read).not.toHaveBeenCalled();
+  });
+});
