@@ -48,7 +48,7 @@ export const BALANCE_WORDS: Readonly<Record<string, EBalanceNature>> = {
   'Lưỡng tính': EBalanceNature.Both,
 };
 
-const CONTROL_WORDS: Readonly<Record<string, EManualControlLevel>> = {
+export const CONTROL_WORDS: Readonly<Record<string, EManualControlLevel>> = {
   'Tự do': EManualControlLevel.Free,
   'Nhạy cảm': EManualControlLevel.Sensitive,
   Chặn: EManualControlLevel.Blocked,
