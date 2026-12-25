@@ -1,5 +1,5 @@
-Last run: 2026-12-24 (H37 đến H39, E43 đến E50, R22 đến R24 của TASK-1311; H31 đến H36, E29 đến E42, R21 của TASK-1236 chạy 2026-12-23; các case khác chạy 2026-12-10)
-Last synced: 2026-12-24
+Last run: 2026-12-25 (H40 đến H45, E51 đến E68, R25 đến R32 của TASK-1318; H37 đến H39, E43 đến E50, R22 đến R24 của TASK-1311 chạy 2026-12-24; H31 đến H36, E29 đến E42, R21 của TASK-1236 chạy 2026-12-23; các case khác chạy 2026-12-10)
+Last synced: 2026-12-25
 
 <!-- Mode: Mixed -->
 <!-- Nguồn: uc-4-09, uc-4-10, uc-4-11, uc-4-12; sequences.md#7-gán-và-gỡ-vai-trò, #8-lưu-ma-trận-quyền, #18-vai-trò-xem-báo-cáo, #19-rà-soát-quyền-phiên-và-lượt-đăng-nhập -->
@@ -20,6 +20,27 @@ Coverage của phần bổ sung TASK-1311 (H37 đến H39, E43 đến E50, R22 �
 | Không có | Trường nhập mới, mốc thời gian mới, trạng thái dùng chung (chỉ đọc), phụ thuộc bên ngoài | — | — |
 | Ngoài phạm vi | Việc đếm lần sai và ghi lượt (TASK-1270, TASK-1272, TASK-1284); tab Phiên đăng nhập; khung thông tin của tab; hạn lưu 2 năm (US-09) | — | Story, câu hỏi 6 |
 | Câu hỏi mở | Không còn: BA đã trả lời issue #104, #105, #106 ở finny-tai-lieu-ba | — | Story, câu hỏi 6 đến 8 |
+
+Coverage của phần bổ sung TASK-1318 (H40 đến H45, E51 đến E68, R25 đến R32), viết 2026-12-25 theo đặc tả finny-tai-lieu-ba 5f69317, 4.12 luồng xem phiên bước 1 và Bảng 3.8, Figma 736:309331. Mỗi case ghi "Kiểm:" bằng test e2e của backend, test frontend hay trên app thật. "API danh sách người để chọn" là `GET /access-review/sessions/filters` (mới); "API danh sách phiên" là `GET /access-review/sessions`.
+
+| Kỹ thuật | Đối tượng | Đã phủ | Case |
+| --- | --- | --- | --- |
+| Điểm vào | API danh sách phiên có tham số `userId`; API danh sách người để chọn; ô Người dùng của tab; URL mở thẳng có `userId` | 4/4 | H42, H43, H40, E60 |
+| Phân vùng | `userId` gọi thẳng API: người trong phạm vi; UUID của người ngoài phạm vi; UUID không có thật; không phải UUID; rỗng; hai giá trị | 6/6 | H42, R26, R28 |
+| Phân vùng | `userId` trên URL của tab: có trong danh sách người để chọn; UUID lạ; không phải UUID | 3/3 | E60, R25 |
+| Phân vùng | Chữ gõ vào ô Người dùng: chưa gõ; phần họ tên khác dấu, khác chữ hoa chữ thường; phần email; không khớp ai; chỉ khoảng trắng | 5/5 | H45, H41, E57, E58 |
+| Bảng quyết định | Câu khi danh sách trống: có chọn người hay không × trạng thái là Đang mở (mặc định) hay khác | 3/3 cột | E54 (có chọn người), E55 (không chọn người, trạng thái khác), E56 (chưa lọc) |
+| Bảng quyết định | Ai chọn và lọc được ai: người xem (QTV tại HL và MDR; chỉ có quyền Xem tại MDR; không có ô Xem; chưa đăng nhập) × người được lọc (trong phạm vi; chính mình; chỉ giữ vai trò ngoài phạm vi; không giữ vai trò nào; không có thật) | 8/8 cột | H43, H41 (trong phạm vi), H44 (chính mình), E63 (chỉ Xem tại MDR), R26 (ngoài phạm vi, không có thật), R27 (không vai trò), R29 (không có ô Xem), R30 (chưa đăng nhập) |
+| Bảng quyết định | Lọc người đi cùng lọc trạng thái; quyền kết thúc từng dòng không đổi khi lọc | 2/2 | H42, E53, E63 |
+| Trạng thái × thao tác | Người được lọc: trong phạm vi, ngoài phạm vi; thao tác gỡ vai trò cuối, gán vai trò đầu. Phiên: kết thúc một phiên khi đang lọc | 2/2 chuyển, 1 thao tác; không có ô cấm mới (ô cấm của phiên: E25, E27, R20 cũ) | E64, E65, E62 |
+| Biên | Trang 50 dòng sau khi lọc: 50, 51; người không có phiên nào khớp (0 dòng); đổi lựa chọn khi đang ở trang 2 | đủ | E51, E54, E52 |
+| Biên | Danh sách người để chọn: hơn 50 người; hai người trùng họ tên; họ tên dài | 3/3 | E59, E66, E67 |
+| Giao diện | Cửa sổ 1440, 768, 390; bản EN | 4/4 | H40, E67, E68 |
+| Phụ thuộc | Lời gọi danh sách người để chọn lỗi: URL không có `userId`; URL có `userId` | 2/2 | R31, R32 |
+| Nhánh của biểu đồ | Biểu đồ 19 không có nhánh alt, opt cho tab Phiên đăng nhập | — | — |
+| Không có | Mốc thời gian mới; trạng thái dùng chung và đồng thời (chỉ đọc, không ghi); phụ thuộc ngoài database ở backend | — | — |
+| Ngoài phạm vi | Chọn nhiều người một lúc; lọc theo người ở tab Lượt đăng nhập (đã có ô email); phiên của tài khoản không còn vai trò nào (4.12 bước 1, không hiện ở tab); UUID viết hoa gọi thẳng API (frontend chỉ gửi id lấy từ danh sách); sắp xếp theo cột của QT-29 f; hạn lưu phiên 1 năm (US-09); khung điện thoại của Figma (chưa mở được) | — | Story, câu hỏi 9 |
+| Câu hỏi mở | Không còn: BA đã trả lời issue #111, #112 ở finny-tai-lieu-ba | — | Story, câu hỏi 10, 11 |
 
 | ID | Nhánh | Điều kiện và thao tác | Kết quả mong đợi | Kết quả |
 | --- | --- | --- | --- | --- |
@@ -62,6 +83,12 @@ Coverage của phần bổ sung TASK-1311 (H37 đến H39, E43 đến E50, R22 �
 | H37 | 4.12 phiên 2, 4.1 3d | Tài khoản Đã khóa (khóa tay), không giữ vai trò ở pháp nhân nào, nhập sai mật khẩu 5 lần ở màn hình đăng nhập; QTV mở tab Lượt đăng nhập, lọc theo email đó. Kiểm: e2e và app thật | Thấy đủ 5 lượt Thất bại, cách "Tài khoản Finny", cột Người dùng hiện họ tên của tài khoản; lý do là lý do sai mật khẩu của 4.1 bước 3a (`WRONG_PASSWORD`), không phải "Tài khoản đã khóa"; `meta.total` là 5 | PASS |
 | H38 | 4.12 phiên 2 | Tài khoản Đang hoạt động, không giữ vai trò ở pháp nhân nào, nhập sai mật khẩu 5 lần; QTV lọc theo email đó. Kiểm: e2e và app thật | Thấy đủ 5 lượt Thất bại kèm thời điểm, lý do, địa chỉ IP; `meta.total` là 5 | PASS |
 | H39 | 4.12 phiên 2, 4.1 5b | Tài khoản Đang hoạt động không giữ vai trò nào đăng nhập đúng mật khẩu (vào Hồ sơ của tôi); QTV lọc theo email đó. Kiểm: e2e và app thật | Thấy một lượt Thành công, cột Lý do thất bại trống, cột Người dùng hiện họ tên của tài khoản; Giám đốc Mindra không thấy lượt này | PASS |
+| H40 | Bảng 3.8 | QTV mở Hệ thống, Phiên đăng nhập, tab Phiên đăng nhập, cửa sổ 1440. Kiểm: test frontend và app thật | Thanh lọc có hai ô cùng độ rộng trên một hàng: "Người dùng: Tất cả" đứng trước "Trạng thái: Đang mở" (Figma 736:309331); danh sách như H26; yêu cầu danh sách phiên có `state=OPEN`, không có `userId` | PASS |
+| H41 | 4.12 phiên 1 | Trưởng bộ phận QC và ít nhất một người khác đang có phiên Đang mở; QTV bấm ô Người dùng, gõ một phần họ tên của Trưởng bộ phận QC, không dấu, chữ thường, rồi chọn dòng đó. Kiểm: test frontend và app thật | Danh sách gợi ý có tiêu đề cột Họ và tên, Email, chỉ còn người khớp, mỗi dòng đủ họ tên và email; chọn xong ô hiện "Người dùng: " kèm họ tên, danh sách chỉ còn phiên của người đó, ô Trạng thái vẫn Đang mở; URL và yêu cầu gửi đi có `userId` của người đó; trong lúc gõ không có yêu cầu nào gửi đi | PASS |
+| H42 | Bảng 3.8 | Người trong phạm vi có 2 phiên Đang mở và 1 phiên Đã kết thúc, người khác cũng có phiên; QTV gọi API danh sách phiên với `userId` của người đó: không `state`, rồi `state=OPEN`, rồi `state=ENDED`. Kiểm: e2e | Lần lượt 3, 2, 1 dòng, đều của người đó, mới nhất ở trên, `meta.total` bằng số dòng; `canEnd`, `isCurrent` của từng dòng như khi không lọc | PASS |
+| H43 | Bảng 3.8 | Dữ liệu nạp sẵn, thêm một tài khoản Đã khóa còn giữ vai trò ở MDR và một người có vai trò ở MDR chưa đăng nhập lần nào; QTV gọi API danh sách người để chọn. Kiểm: e2e | Đúng những người giữ vai trò ở HL hoặc MDR, mỗi người một dòng dù giữ nhiều vai trò hay ở cả hai pháp nhân; mỗi dòng chỉ có id, họ tên, email; có cả chính QTV, tài khoản Đã khóa và người chưa có phiên; xếp theo họ tên, A đến Z | PASS |
+| H44 | Bảng 3.8 | QTV chọn chính mình ở ô Người dùng. Kiểm: test frontend và app thật | Chính QTV có trong danh sách gợi ý; danh sách còn các phiên Đang mở của QTV, phiên đang dùng có chữ "(bạn)" | PASS |
+| H45 | 4.12 phiên 1 | Đang lọc theo một người; QTV mở ô Người dùng, chưa gõ gì, chọn "Tất cả" ở đầu danh sách gợi ý. Kiểm: test frontend và app thật | Ô về "Người dùng: Tất cả"; danh sách đầy lại như H40; URL và yêu cầu gửi đi không còn `userId` | PASS |
 | E01 | QT-11a, kiểm thêm 1 của 4.9 | MDR có hai quản trị viên A, B. Cùng lúc QTV khóa B, còn B gỡ vai trò Quản trị của A (gọi API, e2e) | Chỉ việc ghi trước thành công; việc sau bị chặn theo QT-11, không đổi gì | PASS |
 | E02 | 3a, QT-25 | Hai QTV cùng gán Kế toán cho một người tại MDR cùng lúc (e2e) | Một lần lưu thành công; lần sau nhận câu báo 3a, không có dòng gán trùng | PASS |
 | E03 | QT-11a, QT-27 | Cùng lúc gán Thủ quỹ và Kế toán cho một người tại pháp nhân X không đánh dấu, mỗi yêu cầu một vai trò (e2e) | Chỉ một vai trò được gán; yêu cầu sau bị chặn với câu 3c | PASS |
@@ -112,6 +139,24 @@ Coverage của phần bổ sung TASK-1311 (H37 đến H39, E43 đến E50, R22 �
 | E48 | Bảng 3.8 | Bốn lượt chèn thẳng, thời điểm giảm dần lần lượt của: tài khoản không vai trò, người có vai trò ở MDR, tài khoản không vai trò, email không có tài khoản; QTV gọi API lọc khoảng ngày chỉ chứa bốn lượt đó. Kiểm: e2e | Bốn dòng đúng thứ tự thời điểm giảm dần ấy, xen nhau theo thời điểm chứ không gom theo loại lượt | PASS |
 | E49 | QT-06 a, Bảng 3.8 | QTV mở tab Lượt đăng nhập có lượt sai mật khẩu (`WRONG_PASSWORD`), rồi chuyển giao diện sang EN. Kiểm: test frontend và app thật | Cột Lý do thất bại ghi "Sai email hoặc mật khẩu"; bản EN ghi "Wrong email or password" | PASS |
 | E50 | 4.12 phiên 2, issue #104 | Tài khoản chỉ giữ vai trò ở một pháp nhân đang ngừng hoạt động, có 2 lượt thất bại; người giữ Quản trị ở pháp nhân đó rồi QTV (không giữ vai trò nào ở đó) lọc theo email đó. Kiểm: e2e | Người xem ở pháp nhân đó thấy đủ 2 lượt; QTV không thấy lượt nào: lượt theo phạm vi của pháp nhân, không chuyển về Hoàn Long | PASS |
+| E51 | Bảng 3.8 | Một người trong phạm vi có 51 phiên chèn thẳng vào database, người khác cũng có phiên; QTV gọi API danh sách phiên với `userId` của người đó, không `state`, trang 1 rồi trang 2. Kiểm: e2e | `meta.total` là 51 ở cả hai trang; trang 1 có 50 dòng, trang 2 có 1 dòng, không dòng nào lặp, tất cả của người đó: lọc trước khi chia trang | PASS |
+| E52 | Bảng 3.8 | Tab đang ở trang 2 (URL có `page=2`); QTV chọn một người ở ô Người dùng. Kiểm: test frontend | URL không còn `page`; yêu cầu gửi đi có `userId` và `page=1` | PASS |
+| E53 | 4.12 phiên 1 | Đang lọc theo một người có phiên Đang mở và phiên Đã kết thúc; QTV đổi ô Trạng thái sang Đã kết thúc, rồi Tất cả. Kiểm: test frontend và app thật | Cả hai lần ô Người dùng giữ người đã chọn; yêu cầu có `userId` kèm `state=ENDED`, rồi có `userId` và không có `state`; danh sách chỉ gồm phiên của người đó, đúng trạng thái | PASS |
+| E54 | Bảng 3.8 | QTV chọn một người trong phạm vi không có phiên Đang mở nào, ô Trạng thái để mặc định. Kiểm: test frontend và app thật | Danh sách trống, hiện câu trống khi đang lọc của Bảng 3.8 ("Không có dòng nào khớp điều kiện tìm, lọc"), không phải "Không có phiên nào đang mở" | PASS |
+| E55 | Bảng 3.8 | Ô Người dùng để Tất cả; QTV chọn Trạng thái Hết hạn khi không có phiên hết hạn nào. Kiểm: test frontend và app thật | Danh sách trống, hiện câu trống khi đang lọc của Bảng 3.8 | PASS |
+| E56 | Bảng 3.8 | Chưa lọc (Người dùng Tất cả, Trạng thái Đang mở) mà API trả danh sách trống. Kiểm: test frontend (trên app thật không dựng được: phiên của người xem luôn có trong danh sách) | Vẫn hiện "Không có phiên nào đang mở" như trước | PASS |
+| E57 | Bảng 3.8 | QTV gõ vào ô Người dùng một phần họ tên có dấu, viết hoa; xóa đi rồi gõ một phần email của cùng người đó. Kiểm: test frontend | Cả hai lần danh sách gợi ý có người đó: tìm họ tên không phân biệt dấu và chữ hoa, chữ thường; tìm được theo email | PASS |
+| E58 | Bảng 3.8 | QTV gõ vào ô Người dùng một chuỗi không khớp họ tên hay email nào, rồi bấm ra ngoài; sau đó mở lại ô và gõ chỉ khoảng trắng. Kiểm: test frontend | Chuỗi không khớp: danh sách gợi ý trống với câu ở câu hỏi 11 của story, không có dòng "Tất cả"; bấm ra ngoài thì ô về lựa chọn trước đó, danh sách phiên và URL không đổi. Chỉ khoảng trắng: danh sách gợi ý hiện đủ mọi người | PASS |
+| E59 | Bảng 3.8 | 60 người giữ vai trò ở MDR (tạo trong test); QTV gọi API danh sách người để chọn; trên màn hình gõ họ tên của người xếp cuối. Kiểm: e2e (API) và test frontend (ô chọn với 60 người) | API trả đủ mọi người trong một lần, không chia trang 50 dòng; ô chọn tìm ra và chọn được người xếp cuối | PASS |
+| E60 | Bảng 3.8 | Mở thẳng URL của tab có `userId` của một người trong phạm vi, rồi tải lại trang. Kiểm: test frontend và app thật | Cả hai lần ô hiện "Người dùng: " kèm họ tên người đó, danh sách chỉ có phiên của người đó; không có yêu cầu danh sách phiên nào thiếu `userId` gửi đi trước (danh sách chưa lọc không nháy lên) | PASS |
+| E61 | Bảng 3.8 | Đang lọc theo một người; QTV sang tab Lượt đăng nhập rồi quay lại tab Phiên đăng nhập. Kiểm: test frontend | Yêu cầu danh sách lượt không có `userId`, tab Lượt đăng nhập hiện như khi chưa chọn người; quay lại thì ô Người dùng và danh sách vẫn theo người đã chọn | PASS |
+| E62 | Kết thúc phiên | QTV lọc theo Trưởng bộ phận QC đang có 2 phiên Đang mở, bấm Kết thúc ở một phiên, xác nhận. Kiểm: app thật | Câu báo Bảng 3.6; dòng đó rời danh sách, còn 1 phiên của Trưởng bộ phận QC; ô Người dùng vẫn giữ người đã chọn | PASS |
+| E63 | K1b, kiểm thêm 3 của 4.12 | Có một người chỉ giữ vai trò ở HL và một người giữ vai trò ở cả HL và MDR, cả hai có phiên Đang mở; Giám đốc Mindra gọi API danh sách người để chọn, rồi lọc theo người ở cả hai pháp nhân. Kiểm: e2e và app thật | Danh sách người chỉ gồm người giữ vai trò ở MDR, không có người chỉ ở HL; lọc thì thấy phiên của người đó như khi không lọc, mọi dòng `canEnd` là false, màn hình không có nút Kết thúc | PASS |
+| E64 | 4.12 phiên 1, 4.9 gỡ | Người chỉ giữ một vai trò, ở MDR, đã có phiên; QTV gọi API danh sách phiên lọc theo người đó, gỡ vai trò ấy, rồi gọi lại API đó (không `state`) và API danh sách người để chọn. Kiểm: e2e | Trước khi gỡ thấy phiên của người đó; sau khi gỡ danh sách phiên trống, `meta.total` là 0, và người đó không còn trong danh sách người: phạm vi tính lúc xem | PASS |
+| E65 | 4.12 phiên 1, 4.9 gán | Tài khoản chưa giữ vai trò nào đã đăng nhập (có phiên); QTV gọi API danh sách phiên lọc theo tài khoản đó, gán cho tài khoản một vai trò ở MDR, rồi gọi lại API đó (không `state`) và API danh sách người để chọn. Kiểm: e2e | Trước khi gán danh sách trống; sau khi gán thấy các phiên của tài khoản đó, kể cả phiên có từ trước khi gán, và tài khoản có trong danh sách người | PASS |
+| E66 | Bảng 3.8 | Hai người trong phạm vi cùng họ tên, khác email, mỗi người một phiên Đang mở; QTV gõ họ tên đó vào ô Người dùng, chọn dòng thứ hai. Kiểm: e2e (API trả hai dòng) và test frontend | API và danh sách gợi ý có hai dòng cùng họ tên, khác id và email; chọn xong yêu cầu mang `userId` của đúng người thứ hai, danh sách chỉ còn phiên của người đó; rê chuột vào ô thấy họ tên kèm email của người đã chọn | PASS |
+| E67 | Bảng 3.8 | Cửa sổ 768, rồi 390; có một người họ tên dài hơn 40 ký tự; QTV mở ô Người dùng, chọn người đó. Kiểm: app thật | Ở cả hai cỡ: hai ô lọc không đè nhau, không tràn ngang; danh sách gợi ý nằm trong cửa sổ, họ tên và email không đè nhau; chọn xong họ tên dài bị cắt gọn trong ô, không đẩy ô Trạng thái; ở 390 mỗi ô một hàng, đủ chiều rộng | PASS |
+| E68 | Bảng 3.8 | Chuyển giao diện sang EN, mở tab, mở ô lọc người, chọn một người không có phiên Đang mở. Kiểm: test frontend và app thật | Ô ghi "User: All" khi chưa chọn; tiêu đề cột của danh sách gợi ý "Full name", "Email"; câu danh sách trống "No rows match the search and filters" | PASS |
 | R01 | 3b, QT-27 c | Pháp nhân có đánh dấu; gán Kế toán cho người giữ Tổng giám đốc tại MDR (gọi API) | Vai trò hiện mờ trên màn hình; API từ chối với câu 3b căn cứ "kiểm soát nội bộ của Finny" | PASS |
 | R02 | 3c | Pháp nhân X không đánh dấu; gán Thủ quỹ cho người giữ Kế toán tại X | Từ chối với câu 3c, không lưu vai trò nào | PASS |
 | R03 | 3b, QT-45.1, kiểm thêm 3 của 4.9 | Gán Quản trị tại HL cho Kế toán trưởng (chỉ giữ Kế toán trưởng tại MDR) | Từ chối với câu 3b của QT-45.1, không lưu | PASS |
@@ -136,6 +181,14 @@ Coverage của phần bổ sung TASK-1311 (H37 đến H39, E43 đến E50, R22 �
 | R22 | QT-06 c, 4.12 phiên 2 | Hai tài khoản không giữ vai trò nào, một Đã khóa và một Đang hoạt động, mỗi tài khoản có lượt thất bại; Giám đốc Mindra (chỉ có quyền Xem FIN-01 tại MDR) mở tab, chưa lọc rồi lọc theo từng email. Kiểm: e2e và app thật | Không dòng nào của hai tài khoản đó; lọc theo email thì danh sách trống với câu danh sách trống của tab, `meta.total` là 0 | PASS |
 | R23 | 4.12 phiên 1, 2 | Tài khoản chỉ giữ vai trò ở một pháp nhân đang hoạt động mà QTV không giữ vai trò nào (không có quyền Xem FIN-01 ở đó), có 3 lượt thất bại; QTV lọc theo email đó. Kiểm: e2e | Không thấy lượt nào, `meta.total` là 0: bản sửa không làm lộ lượt của người ngoài phạm vi | PASS |
 | R24 | 4.12 phiên 2, 4.1 5b | Như R23 nhưng pháp nhân đó đang ngừng hoạt động. Kiểm: e2e | Không thấy lượt nào, `meta.total` là 0: còn vai trò ở pháp nhân ngừng hoạt động thì chưa phải "không còn vai trò ở pháp nhân nào" | PASS |
+| R25 | Bảng 3.8 | Mở thẳng URL của tab với `userId=abc`, rồi với `userId` là một UUID không có trong danh sách người để chọn. Kiểm: test frontend và app thật | Cả hai lần: ô ở "Người dùng: Tất cả", yêu cầu danh sách phiên không gửi `userId`, danh sách hiện đủ như chưa lọc, không báo lỗi | PASS |
+| R26 | QT-33, 4.12 phiên 1 | Người A chỉ giữ vai trò ở HL đang có phiên Đang mở; Giám đốc Mindra gọi API danh sách phiên (không `state`) với `userId` của A, rồi với một UUID không thuộc tài khoản nào, rồi với `userId` của một người trong phạm vi chưa có phiên nào; QTV gọi với `userId` của A. Kiểm: e2e | Giám đốc Mindra: cả ba lần 200, không dòng nào, `meta` giống hệt nhau (`total` là 0), không có gì cho biết A có tài khoản hay có phiên; QTV thấy phiên của A | PASS |
+| R27 | 4.12 phiên 1 | Tài khoản không giữ vai trò ở pháp nhân nào đang có phiên Đang mở; QTV gọi API danh sách người để chọn, rồi API danh sách phiên với `userId` của tài khoản đó. Kiểm: e2e | Tài khoản không có trong danh sách người; danh sách phiên trống, `meta.total` là 0: bộ lọc không làm hiện phiên nằm ngoài phạm vi của tab | PASS |
+| R28 | Bảng 3.8 | QTV gọi API danh sách phiên lần lượt với `userId=abc`, `userId=` (rỗng), và hai tham số `userId` cùng lúc. Kiểm: e2e | Cả ba lần: 400, mã `VALIDATION_FAILED`, không trả dòng nào | PASS |
+| R29 | QT-33 | Người không có ô Xem FIN-01 tại pháp nhân đang làm việc gọi API danh sách người để chọn, rồi API danh sách phiên với `userId` của chính mình. Kiểm: e2e | Cả hai lần 403, không trả họ tên, email hay phiên nào | PASS |
+| R30 | QT-33 | Gọi API danh sách người để chọn không kèm phiên đăng nhập. Kiểm: e2e | 401, không trả dữ liệu | PASS |
+| R31 | Bảng 3.8 | API danh sách người để chọn trả lỗi 500; QTV mở tab (URL không có `userId`), rồi mở ô Người dùng. Kiểm: test frontend | Danh sách phiên vẫn hiện đủ như chưa lọc; ô Người dùng mở ra hiện câu lỗi chung của `common:error.*`, không có lựa chọn người nào | PASS |
+| R32 | Bảng 3.8 | API danh sách người để chọn trả lỗi 500; QTV mở thẳng URL của tab có `userId` của một người trong phạm vi; sau đó API chạy lại, QTV bấm Thử lại. Kiểm: test frontend | Lúc lỗi: tab hiện trạng thái lỗi chung có nút Thử lại, không gửi yêu cầu danh sách phiên nào; sau khi Thử lại: ô hiện người đó, danh sách chỉ có phiên của người đó | PASS |
 
 ## Ảnh chụp
 
@@ -159,6 +212,22 @@ Chỉ có cho các case của TASK-1236 và TASK-1311:
 - artifacts/E43-buoc-1-quan-tri-vien.png, artifacts/E43-buoc-2-giam-doc-mindra.png: E43, quản trị viên và Giám đốc Mindra cùng thấy 5 lượt.
 - artifacts/E49-buoc-2-tieng-anh.png: E49, bản tiếng Anh ghi "Wrong email or password".
 - artifacts/R22-buoc-1-chua-loc.png, artifacts/R22-buoc-2-loc-tai-khoan-khoa.png, artifacts/R22-buoc-3-loc-tai-khoan-dang-hoat-dong.png: R22, Giám đốc Mindra không thấy lượt nào của hai tài khoản không vai trò.
+
+Của TASK-1318:
+
+- artifacts/H40-buoc-1-hai-o-loc.png: H40, hai ô lọc cùng độ rộng, Người dùng đứng trước Trạng thái.
+- artifacts/H41-buoc-1-go-khong-dau.png, artifacts/H41-buoc-2-chi-con-phien-cua-nguoi-chon.png: H41, gõ không dấu, rồi danh sách chỉ còn phiên của người đã chọn.
+- artifacts/H44-buoc-1-chinh-minh.png: H44, quản trị viên lọc theo chính mình.
+- artifacts/H45-buoc-1-dong-tat-ca.png, artifacts/H45-buoc-2-ve-tat-ca.png: H45, mở lại ô khi đang lọc, rồi chọn "Tất cả".
+- artifacts/E53-buoc-1-da-ket-thuc.png, artifacts/E53-buoc-2-tat-ca-trang-thai.png: E53, đổi Trạng thái vẫn giữ người đã chọn.
+- artifacts/E54-buoc-1-cau-trong-khi-loc.png, artifacts/E55-buoc-1-cau-trong-het-han.png: E54 và E55, câu danh sách trống khi đang lọc.
+- artifacts/E57-buoc-2-tim-theo-email.png, artifacts/E58-buoc-1-khong-khop-ai.png: E57 và E58, tìm theo email và câu khi không khớp ai.
+- artifacts/E60-buoc-2-tai-lai-van-giu.png: E60, tải lại trang vẫn giữ người đã chọn.
+- artifacts/E62-buoc-1-menu-ket-thuc.png, artifacts/E62-buoc-2-con-mot-phien.png: E62, kết thúc một phiên khi đang lọc.
+- artifacts/E63-buoc-1-chi-nguoi-o-mindra.png, artifacts/E63-buoc-2-khong-co-nut-ket-thuc.png: E63, Giám đốc Mindra chỉ chọn được người có vai trò ở Mindra và không có nút Kết thúc.
+- artifacts/E67-buoc-1-mo-o-768.png, artifacts/E67-buoc-2-ten-dai-768.png, artifacts/E67-buoc-1-mo-o-390.png, artifacts/E67-buoc-2-ten-dai-390.png: E67, họ tên dài ở tablet và điện thoại.
+- artifacts/E68-buoc-1-tieng-anh.png, artifacts/E68-buoc-2-cau-trong.png: E68, bản tiếng Anh.
+- artifacts/R25-buoc-2-uuid-la.png: R25, `userId` lạ trên URL thì danh sách như chưa lọc.
 
 ## Ghi chú kết quả
 
@@ -215,3 +284,6 @@ Cách chạy khác với chữ của case:
 - H33, E29 đến E32 và phần API của E33 kiểm bằng test e2e của backend. Dòng `method = LARK` ở E33, E36 được chèn thẳng vào database của môi trường kiểm, vì chưa nơi nào ghi giá trị này.
 - H36, E39, R21 kiểm bằng test e2e của backend; E38 kiểm cả bằng e2e và trên trình duyệt. H34 cần trang 2 nên chèn thêm 45 lượt thử vào database local rồi xóa đi.
 - H37, H38, E43: khóa bằng API khóa tài khoản và nhập sai qua API đăng nhập, rồi xem kết quả trên trình duyệt. H39 đăng nhập trên màn hình đăng nhập. E44 đến E48, E50, R23, R24 kiểm bằng test e2e của backend.
+- TASK-1318, chạy 2026-12-25: trên app thật (backend :4000, frontend :3000, dữ liệu cài đặt ban đầu với tệp mẫu, cộng một người họ tên dài và sáu phiên chèn thẳng vào database) với quản trị viên và Giám đốc Mindra: H40, H41, H44, H45, E53 đến E55, E57, E58, E60, E62, E63, E67, E68, R25. Các case ghi "Kiểm: e2e" chạy bằng `test/access-review.e2e-spec.ts` (34/34 pass), các case ghi "test frontend" chạy trong `test:ci`.
+- E62: app chưa có hộp xác nhận khi kết thúc phiên của người khác (plan, mục "Chờ design"), nên bấm "Kết thúc phiên này" là kết thúc ngay; phần còn lại của case đúng như mong đợi.
+- E60: trong lúc danh sách người đang tải, ô hiện "Người dùng: Tất cả" một khoảnh khắc rồi mới hiện họ tên; danh sách phiên chưa lọc không hiện ra.

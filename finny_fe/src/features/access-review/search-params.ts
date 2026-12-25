@@ -57,6 +57,7 @@ export const toAccessReviewQuery = (params: TAccessReviewParams): IAccessReviewQ
 export const sessionsSearchParams = {
   tab: parseAsStringLiteral(SESSIONS_TABS).withDefault('sessions'),
   page: parseAsInteger.withDefault(1),
+  userId: parseAsString,
   state: parseAsStringLiteral([...Object.values(ESessionState), SESSION_STATE_ALL]).withDefault(
     ESessionState.Open,
   ),
@@ -69,7 +70,12 @@ export const sessionsSearchParams = {
 
 export type TSessionsParams = inferParserType<typeof sessionsSearchParams>;
 
-export const toSessionReviewQuery = ({ state, page }: TSessionsParams): ISessionReviewQuery => ({
+/** `userId` is that of a person the filter offers, which the one in the URL may not be. */
+export const toSessionReviewQuery = (
+  { state, page }: TSessionsParams,
+  userId: string | undefined,
+): ISessionReviewQuery => ({
+  userId,
   state: state === SESSION_STATE_ALL ? undefined : state,
   page,
   limit: ADMIN_LIST_PAGE_SIZE,

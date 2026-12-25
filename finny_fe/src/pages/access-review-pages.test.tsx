@@ -16,8 +16,11 @@ const EMPTY_PAGE = {
   meta: { page: 1, limit: 50, total: 0, totalPages: 0 },
 };
 
+const LAN = { id: 'u-lan', name: 'Phạm Thị Lan', email: 'qc@mindra.vn' };
+
 const renderPage = (page: React.ReactElement, permissions: string[], searchParams = '') => {
   const paths: string[] = [];
+  const queries: URLSearchParams[] = [];
   server.use(
     http.get('*/api/backend/auth/me', () =>
       HttpResponse.json({ ...sessionUserFixture, activeCompany: mindraFixture, permissions }),
@@ -25,13 +28,18 @@ const renderPage = (page: React.ReactElement, permissions: string[], searchParam
     http.get('*/api/backend/access-review/filters', () =>
       HttpResponse.json({ success: true, data: { companies: [], roles: [] } }),
     ),
+    http.get('*/api/backend/access-review/sessions/filters', () =>
+      HttpResponse.json({ success: true, data: { users: [LAN] } }),
+    ),
     http.get('*/api/backend/access-review*', ({ request }) => {
-      paths.push(new URL(request.url).pathname);
+      const { pathname, searchParams: query } = new URL(request.url);
+      paths.push(pathname);
+      queries.push(query);
       return HttpResponse.json(EMPTY_PAGE);
     }),
   );
   renderWithProviders(page, { locale: 'vi', searchParams, hasUrlMemory: true });
-  return paths;
+  return { paths, queries };
 };
 
 describe('AccessReviewPage', () => {
@@ -59,7 +67,7 @@ describe('AccessReviewPage', () => {
 
 describe('SessionsPage', () => {
   it('opens on the sessions tab and switches to the login attempts (H26, H27)', async () => {
-    const paths = renderPage(<SessionsPage />, [VIEW]);
+    const { paths } = renderPage(<SessionsPage />, [VIEW]);
 
     expect(
       await screen.findByRole('heading', { level: 1, name: 'Phiên đăng nhập' }),
@@ -79,6 +87,30 @@ describe('SessionsPage', () => {
       screen.getByText('Lượt của email không có tài khoản hiện là "không hợp lệ"'),
     ).toBeInTheDocument();
     await waitFor(() => expect(paths.at(-1)).toBe('/api/backend/access-review/login-attempts'));
+  });
+
+  it('keeps the person chosen to the sessions tab (US-08 E61)', async () => {
+    const { paths, queries } = renderPage(<SessionsPage />, [VIEW], `?userId=${LAN.id}`);
+    await waitFor(() =>
+      expect(screen.getByRole('combobox', { name: 'Người dùng' })).toHaveValue(
+        'Người dùng: Phạm Thị Lan',
+      ),
+    );
+
+    await userEvent.click(screen.getByRole('tab', { name: 'Lượt đăng nhập' }));
+
+    await waitFor(() => expect(paths.at(-1)).toBe('/api/backend/access-review/login-attempts'));
+    expect(queries.at(-1)?.has('userId')).toBe(false);
+    expect(screen.queryByRole('combobox', { name: 'Người dùng' })).not.toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole('tab', { name: 'Phiên đăng nhập' }));
+
+    expect(await screen.findByRole('combobox', { name: 'Người dùng' })).toHaveValue(
+      'Người dùng: Phạm Thị Lan',
+    );
+    const sessionQueries = queries.filter((_, index) => paths[index]?.endsWith('/sessions'));
+    expect(sessionQueries.length).toBeGreaterThan(0);
+    expect(sessionQueries.every((query) => query.get('userId') === LAN.id)).toBe(true);
   });
 
   it('is closed without View on FIN-01', async () => {

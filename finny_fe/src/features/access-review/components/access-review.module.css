@@ -167,6 +167,29 @@
   flex-shrink: 0;
 }
 
+/* The user filter: its list shows whole names and whole emails, wrapping the long ones, since the
+   email tells two people of one name apart. */
+.userFilter {
+  --lookup-code-width: calc(var(--mindra-space-10) * 4);
+  --lookup-name-white-space: normal;
+
+  overflow-wrap: anywhere;
+}
+
+/* The first column, the name: the lookup keeps its codes to one line. */
+.userFilter [role='option'] > :first-child {
+  white-space: normal;
+}
+
+.userFilter input {
+  text-overflow: ellipsis;
+}
+
+/* "Người dùng: Tất cả" is a choice, not a hint: the color of the filter next to it. */
+.userFilter input::placeholder {
+  color: var(--mindra-foreground);
+}
+
 @media (width < 48rem) {
   .cardItem:last-child {
     border-bottom: 0;
@@ -193,6 +216,11 @@
   .toolbar .filter {
     flex: 0 0 13.75rem;
     width: auto;
+  }
+
+  /* Room for most names on one line. */
+  .toolbar .userFilter {
+    --lookup-code-width: calc(var(--mindra-space-12) * 4);
   }
 
   /* Wide enough for its longest option, "Cách đăng nhập: Tài khoản Finny". */

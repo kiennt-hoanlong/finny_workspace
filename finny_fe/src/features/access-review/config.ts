@@ -1,6 +1,9 @@
 /** The value of the state filter that keeps every session: a select has no `null`. */
 export const SESSION_STATE_ALL = 'ALL';
 
+/** The row of the user filter that keeps everyone. Never sent, never in the URL. */
+export const SESSION_USER_ALL = 'ALL';
+
 /** The two tabs of the "Phiên đăng nhập" page (FIN-01 UC 4.12). */
 export const SESSIONS_TABS = ['sessions', 'attempts'] as const;
 

@@ -85,6 +85,7 @@ import {
   IPartnerSearchMatch,
   IRecordHistoryEntry,
   ISavedPartner,
+  ISessionReviewFilters,
   ITemporaryPasswordIssue,
   ITokenPair,
   IUploadedStoredFile,
@@ -645,6 +646,10 @@ export const reviewSessionSchema = z.strictObject({
   isCurrent: z.boolean(),
   canEnd: z.boolean(),
 });
+
+export const sessionReviewFiltersSchema = z.strictObject({
+  users: z.array(z.strictObject({ id: z.uuid(), name: z.string(), email: z.string() })),
+}) satisfies z.ZodType<ISessionReviewFilters>;
 
 export const reviewLoginAttemptSchema = z.strictObject({
   id: z.uuid(),

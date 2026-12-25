@@ -7,14 +7,16 @@ import { SESSION_STATE_ALL } from '../config';
 import { useSessionsParams } from '../hooks';
 import { sessionsSearchParams } from '../search-params';
 import styles from './access-review.module.css';
+import { SessionUserFilter } from './session-user-filter';
 
-/** The state filter of the sessions tab (Bảng 3.8), open sessions by default. */
+/** Filters of the sessions tab (Bảng 3.8; Figma 736:309331): user, state (open by default). */
 export const SessionToolbar = () => {
   const { t } = useTranslation('accessReview');
   const [{ state }, setParams] = useSessionsParams();
 
   return (
     <div className={styles.toolbar}>
+      <SessionUserFilter />
       <Select
         aria-label={t('sessions.filter.state')}
         className={styles.filter}

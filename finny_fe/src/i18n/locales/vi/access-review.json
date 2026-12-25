@@ -65,7 +65,12 @@
     "filter": {
       "all": "Tất cả",
       "state": "Trạng thái",
-      "stateValue": "Trạng thái: {{value}}"
+      "stateValue": "Trạng thái: {{value}}",
+      "user": "Người dùng",
+      "userValue": "Người dùng: {{value}}",
+      "userName": "Họ và tên",
+      "userEmail": "Email",
+      "userEmpty": "Không tìm thấy người dùng phù hợp. Hãy thử từ khóa khác"
     },
     "column": {
       "user": "Người dùng",
@@ -93,6 +98,7 @@
     "summary": "{{company}} · IP {{ip}} · bắt đầu {{startedAt}} · hết hạn {{endsBy}}",
     "summaryWithoutIp": "{{company}} · bắt đầu {{startedAt}} · hết hạn {{endsBy}}",
     "empty": "Không có phiên nào đang mở",
+    "emptyFiltered": "Không có dòng nào khớp điều kiện tìm, lọc",
     "end": "Kết thúc",
     "endMenu": "Kết thúc phiên của {{name}}",
     "endSession": "Kết thúc phiên này",

@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import {
   EApiErrorCode,
   EAttentionNote,
@@ -26,9 +27,16 @@ import {
   pageMetaSchema,
   reviewLoginAttemptSchema,
   reviewSessionSchema,
+  sessionReviewFiltersSchema,
   sessionsEndedSchema,
   userDetailSchema,
 } from './support/schemas';
+
+const sessionPageSchema = z.strictObject({
+  success: z.literal(true),
+  data: z.array(reviewSessionSchema),
+  meta: pageMetaSchema,
+});
 
 const loginAttemptPageSchema = z.strictObject({
   success: z.literal(true),
@@ -561,6 +569,285 @@ describe('FIN-01 UC 4.12: reviewing roles, sessions and login attempts', () => {
         expect(await totalFor(await openSession(app, viewer.email), email)).toBe(2);
         expect(await totalFor(qt, email)).toBe(0);
       });
+    });
+  });
+
+  describe('the sessions of one user (TASK-1318)', () => {
+    const HOUR_MS = 3_600_000;
+
+    /** Sessions written straight to the database, the first one the newest. */
+    const addSessions = async (
+      userId: string,
+      count: number,
+      state: ESessionState = ESessionState.Open,
+    ) => {
+      const now = Date.now();
+      await app.prisma.session.createMany({
+        data: Array.from({ length: count }, (_, index) => {
+          const createdAt = new Date(now - (index + 1) * 1000);
+          return {
+            userId,
+            refreshTokenHash: randomUUID(),
+            createdAt,
+            expiresAt: state === ESessionState.Open ? new Date(now + HOUR_MS) : createdAt,
+            endedAt: state === ESessionState.Ended ? createdAt : null,
+          };
+        }),
+      });
+    };
+    /** Someone holding one role at one company. */
+    const addHolder = async (companyId: string, data: Parameters<typeof createUser>[1] = {}) => {
+      const user = await createUser(app, { defaultCompanyId: companyId, ...data });
+      await grantRole(app, user.id, companyId, CompanyRole.REQUESTER);
+      return user;
+    };
+    const pageOf = async (session: ISession, query: Record<string, string>) => {
+      const reply = await app.api.get(
+        `/access-review/sessions?${new URLSearchParams(query).toString()}`,
+        { token: session.token },
+      );
+      expect(reply.status).toBe(200);
+      return sessionPageSchema.parse(reply.body);
+    };
+    const usersOf = async (session: ISession) => {
+      const reply = await app.api.get('/access-review/sessions/filters', { token: session.token });
+      expect(reply.status).toBe(200);
+      return sessionReviewFiltersSchema.parse(reply.data).users;
+    };
+    const idsOf = (rows: { id: string }[]) => rows.map(({ id }) => id);
+
+    it('keeps the sessions of that user, together with the state (US-08 H42)', async () => {
+      const userId = group.people.qcHead.id;
+      await addSessions(userId, 2);
+      await addSessions(userId, 1, ESessionState.Ended);
+      await addSessions(group.people.directorMindra.id, 2);
+      const unfiltered = (await pageOf(qt, {})).data.filter((row) => row.userId === userId);
+
+      const all = await pageOf(qt, { userId });
+      const open = await pageOf(qt, { userId, state: ESessionState.Open });
+      const ended = await pageOf(qt, { userId, state: ESessionState.Ended });
+
+      expect(all.meta.total).toBe(3);
+      // The same rows in the same order, `canEnd` and `isCurrent` included.
+      expect(all.data).toEqual(unfiltered);
+      expect(open.meta.total).toBe(2);
+      expect(open.data).toEqual(
+        unfiltered.filter(({ state, canEnd }) => state === ESessionState.Open && canEnd),
+      );
+      expect(open.data).toHaveLength(2);
+      expect(ended.meta.total).toBe(1);
+      expect(ended.data).toEqual(unfiltered.filter(({ state }) => state === ESessionState.Ended));
+      const startedAt = all.data.map((row) => row.startedAt);
+      expect(startedAt).toEqual([...startedAt].sort().reverse());
+      const own = await pageOf(qt, { userId: qt.userId });
+      expect(own.data).toMatchObject([{ userId: qt.userId, isCurrent: true, canEnd: true }]);
+    });
+
+    it('filters before it cuts the list into pages (US-08 E51)', async () => {
+      const userId = group.people.qcHead.id;
+      await addSessions(userId, 51);
+      await addSessions(group.people.directorMindra.id, 5);
+
+      const first = await pageOf(qt, { userId, page: '1' });
+      const second = await pageOf(qt, { userId, page: '2' });
+
+      expect([first.meta.total, second.meta.total]).toEqual([51, 51]);
+      expect([first.data.length, second.data.length]).toEqual([50, 1]);
+      const rows = [...first.data, ...second.data];
+      expect(new Set(idsOf(rows)).size).toBe(51);
+      expect(rows.every((row) => row.userId === userId)).toBe(true);
+    });
+
+    it('offers everyone holding a role at the companies in view, once each, by name (US-08 H43)', async () => {
+      const locked = await addHolder(group.mindra.id, {
+        name: 'Đặng Văn Khóa',
+        status: UserStatus.LOCKED,
+      });
+      const neverSignedIn = await addHolder(group.mindra.id, { name: 'Ánh Chưa Vào' });
+      await grantRole(app, neverSignedIn.id, group.mindra.id, CompanyRole.MANAGER);
+      await grantRole(app, neverSignedIn.id, group.hoanLong.id, CompanyRole.REQUESTER);
+      const elsewhere = await createCompany(app);
+      await addHolder(elsewhere.id);
+
+      const users = await usersOf(qt);
+
+      const holders = await app.prisma.user.findMany({
+        where: {
+          companyRoles: { some: { companyId: { in: [group.hoanLong.id, group.mindra.id] } } },
+        },
+        select: { id: true, name: true, email: true },
+      });
+      const byName = [...holders].sort((a, b) => a.name.localeCompare(b.name, 'vi'));
+      expect(users).toEqual(byName);
+      expect(idsOf(users)).toEqual(
+        expect.arrayContaining([qt.userId, locked.id, neverSignedIn.id]),
+      );
+    });
+
+    it('offers all of more than one page of people at once (US-08 E59)', async () => {
+      const before = await usersOf(qt);
+      await app.prisma.user.createMany({
+        data: Array.from({ length: 60 }, (_, index) => ({
+          email: `nguoi-${index}@mindra.vn`,
+          name: `Người ${String(index).padStart(2, '0')}`,
+          passwordHash: 'unused',
+        })),
+      });
+      const added = await app.prisma.user.findMany({
+        where: { passwordHash: 'unused' },
+        select: { id: true },
+      });
+      await app.prisma.userCompanyRole.createMany({
+        data: added.map(({ id }) => ({
+          userId: id,
+          companyId: group.mindra.id,
+          role: CompanyRole.REQUESTER,
+        })),
+      });
+
+      const users = await usersOf(qt);
+
+      expect(users).toHaveLength(before.length + 60);
+      expect(idsOf(users)).toEqual(expect.arrayContaining(idsOf(added)));
+    });
+
+    it('offers two people of one name as two rows, by email (US-08 E66)', async () => {
+      const name = 'Nguyễn Văn An';
+      const second = await addHolder(group.mindra.id, { name, email: 'an.b@mindra.vn' });
+      const first = await addHolder(group.mindra.id, { name, email: 'an.a@mindra.vn' });
+      await addSessions(first.id, 1);
+      await addSessions(second.id, 1);
+
+      const namesakes = (await usersOf(qt)).filter((user) => user.name === name);
+      const { data } = await pageOf(qt, { userId: second.id });
+
+      expect(namesakes).toEqual([
+        { id: first.id, name, email: 'an.a@mindra.vn' },
+        { id: second.id, name, email: 'an.b@mindra.vn' },
+      ]);
+      expect(data.map(({ userId }) => userId)).toEqual([second.id]);
+    });
+
+    it('keeps to Mindra for a viewer with the View cell there only (US-08 E63)', async () => {
+      const director = await openSession(app, group.people.directorMindra.email);
+      const atHoanLong = await addHolder(group.hoanLong.id);
+      const atBoth = await addHolder(group.hoanLong.id);
+      await grantRole(app, atBoth.id, group.mindra.id, CompanyRole.REQUESTER);
+      await addSessions(atHoanLong.id, 1);
+      await addSessions(atBoth.id, 2);
+
+      const users = idsOf(await usersOf(director));
+      const unfiltered = (await pageOf(director, {})).data;
+      const filtered = await pageOf(director, { userId: atBoth.id });
+
+      const holders = await app.prisma.userCompanyRole.findMany({
+        where: { companyId: group.mindra.id },
+        distinct: ['userId'],
+        select: { userId: true },
+      });
+      expect([...users].sort()).toEqual(holders.map(({ userId }) => userId).sort());
+      expect(users).toContain(atBoth.id);
+      expect(users).not.toContain(atHoanLong.id);
+      expect(filtered.data).toHaveLength(2);
+      expect(filtered.data).toEqual(unfiltered.filter(({ userId }) => userId === atBoth.id));
+      expect(filtered.data.every(({ canEnd }) => !canEnd)).toBe(true);
+    });
+
+    it('no longer finds someone whose last role was removed (US-08 E64)', async () => {
+      const person = await addHolder(group.mindra.id);
+      await addSessions(person.id, 1);
+      expect((await pageOf(qt, { userId: person.id })).meta.total).toBe(1);
+
+      const removed = await app.api.delete(
+        `/users/${person.id}/company-roles/${group.mindra.id}/${ECompanyRole.Requester}`,
+        { token: qt.token, companyId: qt.companyId },
+      );
+      expect(removed.status).toBe(204);
+
+      const after = await pageOf(qt, { userId: person.id });
+      expect(after.data).toEqual([]);
+      expect(after.meta.total).toBe(0);
+      expect(idsOf(await usersOf(qt))).not.toContain(person.id);
+    });
+
+    it('finds the earlier sessions of someone given a first role (US-08 E65)', async () => {
+      const person = await createUser(app);
+      await addSessions(person.id, 2);
+      expect((await pageOf(qt, { userId: person.id })).meta.total).toBe(0);
+
+      const assigned = await app.api.post(`/users/${person.id}/company-roles/${group.mindra.id}`, {
+        token: qt.token,
+        companyId: qt.companyId,
+        body: { roles: [ECompanyRole.Manager] },
+      });
+      expect(assigned.status).toBe(204);
+
+      expect((await pageOf(qt, { userId: person.id })).meta.total).toBe(2);
+      expect(idsOf(await usersOf(qt))).toContain(person.id);
+    });
+
+    it('answers the same for someone out of scope, nobody, and someone without a session (US-08 R26)', async () => {
+      const director = await openSession(app, group.people.directorMindra.email);
+      const outside = await addHolder(group.hoanLong.id);
+      await addSessions(outside.id, 1);
+      const withoutSession = await addHolder(group.mindra.id);
+
+      const forOutside = await pageOf(director, { userId: outside.id });
+      const forNobody = await pageOf(director, { userId: randomUUID() });
+      const forWithoutSession = await pageOf(director, { userId: withoutSession.id });
+
+      expect(forOutside.data).toEqual([]);
+      expect(forOutside.meta.total).toBe(0);
+      expect(forNobody).toEqual(forOutside);
+      expect(forWithoutSession).toEqual(forOutside);
+      expect((await pageOf(qt, { userId: outside.id })).data).toMatchObject([
+        { userId: outside.id },
+      ]);
+    });
+
+    it('does not reach an account without a role (US-08 R27)', async () => {
+      const person = await createUser(app);
+      await addSessions(person.id, 1);
+
+      const page = await pageOf(qt, { userId: person.id });
+
+      expect(page.data).toEqual([]);
+      expect(page.meta.total).toBe(0);
+      expect(idsOf(await usersOf(qt))).not.toContain(person.id);
+    });
+
+    it.each([
+      ['not an id', 'userId=abc'],
+      ['empty', 'userId='],
+      ['given twice', `userId=${randomUUID()}&userId=${randomUUID()}`],
+    ])('refuses a user %s (US-08 R28)', async (_case, query) => {
+      const reply = await app.api.get(`/access-review/sessions?${query}`, { token: qt.token });
+
+      expect(reply.status).toBe(400);
+      expect(reply.code).toBe(EApiErrorCode.ValidationFailed);
+      expect(reply.data).toBeUndefined();
+    });
+
+    it('is closed without the View cell of FIN-01, even about oneself (US-08 R29)', async () => {
+      const person = await addHolder(group.mindra.id);
+      const session = await openSession(app, person.email);
+
+      const filters = await app.api.get('/access-review/sessions/filters', {
+        token: session.token,
+      });
+      const sessions = await app.api.get(`/access-review/sessions?userId=${person.id}`, {
+        token: session.token,
+      });
+
+      expect([filters.status, sessions.status]).toEqual([403, 403]);
+      expect([filters.data, sessions.data]).toEqual([undefined, undefined]);
+    });
+
+    it('tells nobody who is not signed in whom it could filter by (US-08 R30)', async () => {
+      const reply = await app.api.get('/access-review/sessions/filters');
+
+      expect(reply.status).toBe(401);
+      expect(reply.data).toBeUndefined();
     });
   });
 });

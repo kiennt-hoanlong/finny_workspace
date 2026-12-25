@@ -96,9 +96,23 @@ export interface IReviewSession {
 }
 
 export interface ISessionReviewQuery {
+  /** Only the sessions of this user. Someone the viewer does not review gives an empty list. */
+  userId?: string;
   state?: ESessionState;
   page?: number;
   limit?: number;
+}
+
+/** Someone the sessions can be filtered by. The email tells two people of one name apart. */
+export interface ISessionReviewUser {
+  id: string;
+  name: string;
+  email: string;
+}
+
+/** What the filters of the "Phiên đăng nhập" tab offer: everyone whose sessions the viewer sees. */
+export interface ISessionReviewFilters {
+  users: ISessionReviewUser[];
 }
 
 export const ELoginAttemptResult = {

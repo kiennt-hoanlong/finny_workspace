@@ -10,6 +10,8 @@ import {
   IAccessReviewRow,
   IReviewLoginAttempt,
   IReviewSession,
+  ISessionReviewFilters,
+  ISessionReviewUser,
   ISessionsEnded,
 } from '@finny/shared';
 import { ApiProperty } from '@nestjs/swagger';
@@ -120,6 +122,22 @@ export class ReviewSessionResponseDto implements IReviewSession {
 
   @ApiProperty()
   canEnd!: boolean;
+}
+
+class SessionReviewUserDto implements ISessionReviewUser {
+  @ApiProperty({ format: 'uuid' })
+  id!: string;
+
+  @ApiProperty()
+  name!: string;
+
+  @ApiProperty({ example: 'user@example.com' })
+  email!: string;
+}
+
+export class SessionReviewFiltersResponseDto implements ISessionReviewFilters {
+  @ApiProperty({ type: [SessionReviewUserDto] })
+  users!: SessionReviewUserDto[];
 }
 
 export class ReviewLoginAttemptResponseDto implements IReviewLoginAttempt {
