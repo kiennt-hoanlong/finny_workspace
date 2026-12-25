@@ -7,6 +7,7 @@ import { IAuthUser } from '../../common/interfaces/auth-user.interface';
 import { PrismaService } from '../../database/prisma.service';
 import { AuditLogService } from '../audit-log/audit-log.service';
 import { LoginAttemptsService } from '../auth/login-attempts.service';
+import { LoginFailureWindowService } from '../auth/login-failure-window.service';
 import { PasswordConfirmationService } from '../auth/password-confirmation.service';
 import { WorkingCompanyService } from '../auth/working-company.service';
 import { ControlRecipientsService } from '../notifications/control-recipients.service';
@@ -86,6 +87,7 @@ export class UserEditsService {
     private readonly passwordMail: TemporaryPasswordMailService,
     private readonly sessions: SessionsService,
     private readonly loginAttempts: LoginAttemptsService,
+    private readonly failureWindow: LoginFailureWindowService,
     private readonly passwordConfirmation: PasswordConfirmationService,
     private readonly workingCompany: WorkingCompanyService,
     private readonly notifications: NotificationsService,
@@ -133,6 +135,9 @@ export class UserEditsService {
     const todo = await orEmailTaken(() =>
       this.prisma.$transaction((tx) => this.save(tx, edit, editor)),
     );
+    if (changesEmail) {
+      await this.failureWindow.forget([current.email, after.email]);
+    }
     if (edit.password) {
       await this.passwordMail.send({
         userId: id,

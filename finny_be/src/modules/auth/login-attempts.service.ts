@@ -149,7 +149,7 @@ export class LoginAttemptsService {
   /**
    * Forgets every count and temporary lock of these emails, at every IP address (FIN-01 QT-05 h):
    * call it in the transaction that locks or unlocks the account, issues a temporary password or
-   * changes the email.
+   * changes the email, and `LoginFailureWindowService.forget` once that is saved.
    */
   async clear(tx: Prisma.TransactionClient, emails: string[]): Promise<void> {
     await tx.loginFailureCounter.deleteMany({
@@ -189,7 +189,8 @@ export class LoginAttemptsService {
   /**
    * Removes the temporary locks of an email at every IP address, and its counts with them, in one
    * statement that deletes nothing unless a pair is locked now. Answers the locks that were
-   * running; empty: the email was not locked and nothing changed.
+   * running; empty: the email was not locked and nothing changed. As after `clear`, the caller then
+   * calls `LoginFailureWindowService.forget`.
    */
   async removeLocks(tx: Prisma.TransactionClient, email: string): Promise<IRemovedLock[]> {
     const emailHash = LoginAttemptsService.hashEmail(email);

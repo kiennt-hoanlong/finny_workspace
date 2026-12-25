@@ -7,9 +7,19 @@ import {
 } from '@finny/shared';
 import { EmployeeStatus } from '@prisma/client';
 import { isEmail } from 'class-validator';
+import { ENotificationKind } from '../notifications/notification-kinds';
 
 /** What a login attempt stores in place of an input that is not an email (FIN-01 QT-06 b). */
 export const INVALID_EMAIL_MARK = 'không hợp lệ';
+
+/** The mails about wrong passwords share one quota (FIN-01 QT-05 b, QT-05b b)... */
+export const WRONG_PASSWORD_NOTICES = [
+  ENotificationKind.TemporaryLock,
+  ENotificationKind.RepeatedWrongPasswords,
+] as const;
+
+/** ...an account gets at most one of them in this long. */
+export const WRONG_PASSWORD_NOTICE_INTERVAL_MS = 60 * 60 * 1000;
 
 export interface ILoginEmail {
   normalized: string;

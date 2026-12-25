@@ -113,4 +113,30 @@ describe('validateEnv', () => {
       );
     });
   });
+
+  describe('an email with many wrong passwords in an hour (FIN-01 QT-05b)', () => {
+    it('counts five in sixty minutes and waits five seconds unless told otherwise', () => {
+      expect(validateEnv(valid)).toMatchObject({
+        LOGIN_ALERT_ATTEMPTS: 5,
+        LOGIN_ALERT_WINDOW_MINUTES: 60,
+        LOGIN_ALERT_DELAY_MS: 5000,
+      });
+    });
+
+    it('never waits so long that the frontend server gives up on the login', () => {
+      expect(validateEnv({ ...valid, LOGIN_ALERT_DELAY_MS: '10000' }).LOGIN_ALERT_DELAY_MS).toBe(
+        10_000,
+      );
+      expect(() => validateEnv({ ...valid, LOGIN_ALERT_DELAY_MS: '10001' })).toThrow(
+        /LOGIN_ALERT_DELAY_MS/,
+      );
+    });
+
+    // A blank line in a .env file reads as 0, which would switch the wait off without a word.
+    it.each(['', '0', '-1'])('does not start with a wait of "%s"', (value) => {
+      expect(() => validateEnv({ ...valid, LOGIN_ALERT_DELAY_MS: value })).toThrow(
+        /LOGIN_ALERT_DELAY_MS/,
+      );
+    });
+  });
 });

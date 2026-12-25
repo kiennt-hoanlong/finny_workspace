@@ -1,5 +1,5 @@
 import { ConfigService } from '@nestjs/config';
-import { OutboxStatus } from '@prisma/client';
+import { OutboxStatus, Prisma } from '@prisma/client';
 import { TEnv } from '../../config/env.schema';
 import { PrismaService } from '../../database/prisma.service';
 import { MailSendError } from '../../mail/mail-transport';
@@ -27,7 +27,12 @@ const lockNotice = {
 
 describe('NotificationsService', () => {
   const prisma = {
-    notificationOutbox: { create: jest.fn(), findUnique: jest.fn(), update: jest.fn() },
+    notificationOutbox: {
+      create: jest.fn(),
+      findUnique: jest.fn(),
+      update: jest.fn(),
+      count: jest.fn(),
+    },
   };
   const users = { findEmail: jest.fn() };
   const mail = { send: jest.fn() };
@@ -286,5 +291,22 @@ describe('NotificationsService', () => {
       expect.objectContaining({ to: 'qc@mindra.vn', subject: 'Finny: email đăng nhập đã đổi' }),
       { idempotencyKey: `notice/${NOTICE_ID}` },
     );
+  });
+
+  it('looks for a recent notice among all the kinds that share a quota', async () => {
+    prisma.notificationOutbox.count.mockResolvedValue(1);
+    const kinds = [ENotificationKind.TemporaryLock, ENotificationKind.RepeatedWrongPasswords];
+
+    await expect(
+      service.hasRecent(prisma as unknown as Prisma.TransactionClient, kinds, 'user-1', NOW),
+    ).resolves.toBe(true);
+
+    expect(prisma.notificationOutbox.count).toHaveBeenCalledWith({
+      where: {
+        kind: { in: ['TEMP_LOCK', 'REPEATED_WRONG_PASSWORDS'] },
+        recipientUserIds: { has: 'user-1' },
+        createdAt: { gt: NOW },
+      },
+    });
   });
 });

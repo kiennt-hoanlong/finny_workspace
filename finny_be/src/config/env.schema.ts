@@ -105,6 +105,12 @@ const envShape = z.object({
     .transform(splitList),
   LOGIN_MAX_ATTEMPTS: z.coerce.number().int().positive().default(5),
   LOGIN_LOCK_MINUTES: z.coerce.number().int().positive().default(15),
+  // FIN-01 QT-05b: an email with this many wrong passwords at login within the window, over every IP
+  // address, has its owner told, and from that one on every login of it answers this much later. At
+  // most ten seconds: the frontend server gives up on a request after fifteen.
+  LOGIN_ALERT_ATTEMPTS: z.coerce.number().int().positive().default(5),
+  LOGIN_ALERT_WINDOW_MINUTES: z.coerce.number().int().positive().default(60),
+  LOGIN_ALERT_DELAY_MS: z.coerce.number().int().positive().max(10_000).default(5000),
   // A notice that could not be sent is tried again after this long (FIN-04 QT-28.1: 5 minutes).
   NOTIFICATION_RETRY_SECONDS: z.coerce.number().int().positive().default(300),
   // The daily jobs (the duplicate scan at 01:00, the code change reminder at 08:00) and the check

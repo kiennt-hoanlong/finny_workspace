@@ -6,6 +6,7 @@ import { IAuthUser } from '../../common/interfaces/auth-user.interface';
 import { PrismaService } from '../../database/prisma.service';
 import { AuditLogService } from '../audit-log/audit-log.service';
 import { LoginAttemptsService } from '../auth/login-attempts.service';
+import { LoginFailureWindowService } from '../auth/login-failure-window.service';
 import { WorkingCompanyService } from '../auth/working-company.service';
 import { ControlRecipientsService } from '../notifications/control-recipients.service';
 import { ENotificationKind } from '../notifications/notification-kinds';
@@ -35,6 +36,7 @@ export class UserAccountsService {
     private readonly passwordMail: TemporaryPasswordMailService,
     private readonly sessions: SessionsService,
     private readonly loginAttempts: LoginAttemptsService,
+    private readonly failureWindow: LoginFailureWindowService,
     private readonly workingCompany: WorkingCompanyService,
     private readonly notifications: NotificationsService,
     private readonly controlRecipients: ControlRecipientsService,
@@ -78,6 +80,7 @@ export class UserAccountsService {
       }),
     );
     const { id, email, name } = saved.account;
+    await this.failureWindow.forget([email]);
     const isMailed = await this.passwordMail.send({
       userId: id,
       email,
@@ -131,6 +134,7 @@ export class UserAccountsService {
       );
       return { email: account.email, noticeIds };
     });
+    await this.failureWindow.forget([saved.email]);
     const isMailed = await this.passwordMail.send({
       userId: id,
       email: saved.email,
@@ -145,7 +149,7 @@ export class UserAccountsService {
   async removeTemporaryLock(user: IAuthUser, id: string, audit: IAuditContext): Promise<void> {
     await this.scope.assertChangeable(user, id);
     const actor = await this.scope.findActorName(user);
-    const noticeIds = await this.prisma.$transaction(async (tx) => {
+    const { email, noticeIds } = await this.prisma.$transaction(async (tx) => {
       const account = await tx.user.findUnique({
         where: { id },
         select: { email: true, name: true, status: true },
@@ -177,8 +181,9 @@ export class UserAccountsService {
           after: { temporaryLocks: [] },
         }),
       );
-      return recorded;
+      return { email: account.email, noticeIds: recorded };
     });
+    await this.failureWindow.forget([email]);
     this.notifications.dispatchAll(noticeIds);
   }
 }

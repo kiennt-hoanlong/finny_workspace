@@ -16,6 +16,7 @@ import { isUniqueViolation } from '../../database/prisma-errors';
 import { PrismaService } from '../../database/prisma.service';
 import { AuditLogService, IAuditEntry } from '../audit-log/audit-log.service';
 import { LoginAttemptsService } from '../auth/login-attempts.service';
+import { LoginFailureWindowService } from '../auth/login-failure-window.service';
 import { ControlRecipientsService } from '../notifications/control-recipients.service';
 import { ENotificationKind } from '../notifications/notification-kinds';
 import { NotificationsService } from '../notifications/notifications.service';
@@ -80,6 +81,7 @@ export class InitialSetupService {
     private readonly notifications: NotificationsService,
     private readonly controlRecipients: ControlRecipientsService,
     private readonly loginAttempts: LoginAttemptsService,
+    private readonly failureWindow: LoginFailureWindowService,
   ) {}
 
   async run(input: unknown): Promise<ISetupOutcome> {
@@ -189,6 +191,7 @@ export class InitialSetupService {
         ),
       );
     });
+    await this.failureWindow.forget([user.email]);
     const isMailed = await this.mailPassword({ ...password, userId: user.id, email: user.email });
     // Awaited, not dispatched: the script ends right after this, and with it any retry.
     const sent = await Promise.all(noticeIds.map((id) => this.notifications.deliver(id)));

@@ -27,6 +27,10 @@ const SETTINGS: Readonly<Record<string, string>> = {
   TRUST_PROXY: '127.0.0.1',
   LOGIN_MAX_ATTEMPTS: '5',
   LOGIN_LOCK_MINUTES: '15',
+  LOGIN_ALERT_ATTEMPTS: '5',
+  LOGIN_ALERT_WINDOW_MINUTES: '60',
+  // Long enough to be told from an answer that did not wait, short enough for the suite.
+  LOGIN_ALERT_DELAY_MS: '200',
   // A failed notice is sent again after this long; the suite cannot wait five minutes.
   NOTIFICATION_RETRY_SECONDS: '1',
   // A test runs a daily job itself; one starting on its own would change what the test sees.

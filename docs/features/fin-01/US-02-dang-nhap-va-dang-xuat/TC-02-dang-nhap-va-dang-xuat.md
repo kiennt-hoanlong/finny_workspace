@@ -1,9 +1,10 @@
-Last run: 2026-12-23
-Last synced: 2026-12-23
+Last run: 2026-12-24
+Last synced: 2026-12-24
 
 <!-- Mode: Mixed -->
 <!-- Nguồn: docs/product/release-0/fin-01/uc-4-01-dang-nhap-va-dang-xuat.md, docs/product/release-0/fin-01/sequences.md#1-đăng-nhập -->
 <!-- Nguồn của phần bổ sung ngày 2026-12-23: repo anhdt-mindra/finny-tai-lieu-ba, docs/r0-fin-01.md mục 4.1 (2a, 3b, 3c, 5b) và 4.2 (2a, 2f), bản ngày 2026-12-22; nguyên văn câu 3b, 2a mới ở acceptance_criteria của story -->
+<!-- Nguồn của phần bổ sung ngày 2026-12-24 (bug TASK-1284): repo anhdt-mindra/finny-tai-lieu-ba, docs/r0-fin-01.md, commit 5faf683: QT-05, QT-05a, QT-05b, Bảng 3.3d (dòng Khóa tạm, dòng 5 lần nhập sai trong 1 giờ), mục 4.1 bước 3a đến 3f và bảng kiểm thêm dòng 3, mục 6 dòng 6; trả lời của BA ngày 2026-12-24 ở issue #99 đến #103 của repo đó, gồm các mục "QC kiểm" -->
 
 Dữ liệu chung: tài khoản A `qc@mindra.vn` đang hoạt động, có vai trò ở Mindra (pháp nhân mặc định, đang hoạt động). Hai địa chỉ IP1 và IP2. Mốc thời gian (12 giờ, 30 phút, 15 phút) dựng bằng cách đặt lại cột thời gian trong DB test, không chờ thật.
 
@@ -23,6 +24,29 @@ Coverage của phần bổ sung theo đặc tả ngày 2026-12-22 (H23 đến H2
 | Không có | Trường nhập mới, mốc thời gian mới, danh sách, phân quyền | — | Thay đổi chỉ là chữ trên màn hình |
 | Ngoài phạm vi | Đổi "pháp nhân" thành "công ty"; 2b bỏ trống cả hai ô, 3d nghỉ việc, 3f, 6a đổi vai trò, 4.2 bước 2a và 2f hiện câu 3b; lỗi khi gửi email | — | Xem `out_of_scope` của story; gửi email thuộc US-04, US-11 |
 | Câu hỏi mở | Câu 6 và 7 của story, không chặn | — | Làm ở TASK-1246 |
+
+Coverage của phần bổ sung ngày 2026-12-24 (H29 đến H36, E26 đến E54, R24 đến R31; bug TASK-1284: nhánh 3f, QT-05b, issue #99 đến #103). "Đủ ngưỡng" là email đã có từ 5 lần sai trong 1 giờ qua ở màn hình đăng nhập, cộng từ mọi địa chỉ IP. Số lần sai trong 1 giờ lưu ở Redis; mốc 59 và 61 phút dựng bằng cách ghi thẳng lần sai với thời điểm cũ vào Redis của stack test, mốc của hạn mức email bằng cách đặt lại thời điểm của tin trong DB test. Ở test e2e thời gian chờ thêm đặt ngắn hơn 5 giây qua cấu hình; "chờ thêm" nghĩa là câu trả lời tới không sớm hơn khoảng đó.
+
+| Kỹ thuật | Đối tượng | Đã phủ | Case |
+| --- | --- | --- | --- |
+| Điểm vào | Màn hình đăng nhập; màn hình Đổi mật khẩu và hộp hỏi lại mật khẩu (không thuộc QT-05b); các việc của QT-05 h qua transaction thường và transaction serializable | 1/1; 2/2; 3/3 | H29 đến H36; E48, E49; E36 (cấp lại mật khẩu tạm), E37 (gỡ khóa tạm), E54 (khóa tài khoản) |
+| Phân vùng | Ô Email: có tài khoản, không có tài khoản, sai dạng, tài khoản Đã khóa, Đã khóa do nghỉ việc | 5/5 | H30, H32, E38, E40, E45 |
+| Phân vùng | Ô Mật khẩu ở email đã đủ ngưỡng: sai, đúng, trống | 3/3 | H33, H31, R24 |
+| Biên | Ngưỡng 5 lần: 4, 5, 6 | 3/3 | E26, H30, H29 |
+| Biên | Cửa sổ 1 giờ của lần sai: 59 phút, 61 phút; cả 5 lần đều quá 1 giờ; chỉ lần đầu quá 1 giờ | 4/4 | E28, E27, E29, E46 |
+| Biên | Hạn mức một email mỗi giờ: trong giờ, 61 phút | 2/2 | H29, E35 |
+| Bảng quyết định | Chờ thêm: lần sai chưa tới ngưỡng; lần sai thứ 5; lần sai sau ngưỡng; nhập đúng khi chưa đủ ngưỡng; nhập đúng khi đã đủ ngưỡng; mật khẩu đúng nhưng tài khoản bị từ chối (3d, 3e chung một cột); lần gặp câu 3c; bỏ trống; vượt giới hạn số yêu cầu; sai ở hộp hỏi lại mật khẩu; sai ở Đổi mật khẩu | 11/11 cột | E26, H30, H33, E39, H31, E40, H36, R24, R26, E48, E49 |
+| Bảng quyết định | Email về nhập sai khi một lần sai làm email đủ ngưỡng: không có tài khoản; chưa có email nào trong giờ; đã có email "nhiều lần nhập sai"; đã có email khóa tạm; đã có email "nhiều lần nhập sai" và lần này khóa cặp; lần này vừa khóa cặp vừa đủ ngưỡng; email gần nhất đã quá 1 giờ; tài khoản Đã khóa | 8/8 cột | H32, H30, H29, E34, E33, E32, E35, E40 |
+| Bảng quyết định | Số ghi trong email: đúng 5 lần từ 2 địa chỉ IP; 5 lần từ 1 địa chỉ IP; quá 5 lần vì email đi muộn | 3/3 | H34, H35, E35 |
+| Trạng thái × thao tác | Số lần sai trong 1 giờ của email (dưới ngưỡng, đủ ngưỡng) × (lần sai ở đăng nhập, lần sai quá 1 giờ, đăng nhập đúng, việc của QT-05 h, lần gặp câu 3c, bỏ trống, lần sai ở QT-05 e, Redis mất dữ liệu) | 2/2 chuyển lên và xuống, 3/3 xóa, 4/4 ô không đổi | H30, E46; E36, E37, E52; E47, E41, R24, E50 |
+| Đồng thời | Bộ đếm theo email và hạn mức email khi nhiều lần sai gửi cùng lúc: từ nhiều địa chỉ IP; từ một địa chỉ IP | 2/2 | E31, E42 |
+| Phụ thuộc bên ngoài | Máy chủ thư lỗi lúc gửi email "nhiều lần nhập sai" | 1/1 | R25 |
+| Phụ thuộc bên ngoài | Redis: lỗi lúc ghi lần sai; lỗi lúc đọc đầu yêu cầu (đăng nhập đúng); không trả lời; lỗi lúc xóa theo QT-05 h; dừng hẳn; mất dữ liệu; khóa tự hết hạn | 7/7 | R27, R28, R29, R30, R31, E52, E53 |
+| Thời gian trả lời | Email có tài khoản và không có tài khoản chờ như nhau; màn hình chờ được 5 giây | 2/2 | E30, E43 |
+| Nhánh của biểu đồ | 3f; 3f cùng 3a; 3f cùng 3b; 3f cùng 3c; 3f cùng 3d; không khóa cả email | 6/6 | H29, H30, E32, H36, E40, E44 |
+| QC kiểm của BA | #99 (3 mục); #100 (1 mục); #101 (3 mục); #102 (1 mục); #103 (3 mục) | 11/11 | H35, E46, E36 và E37; H36 và E41; E48 và E49, E51, E50; E32 và E34; H34 và E35, E35, E40 và E45 |
+| Không đổi | Khóa tạm theo cặp, lượt đăng nhập, câu 3a, 3b, 3c; đếm và khóa tạm ở hai chỗ của QT-05 e | — | Case cũ chạy lại, xem bảng dưới; E51 |
+| Không có | Danh sách mới, phân quyền mới, trường nhập mới, chữ mới trên màn hình, bảng mới | — | Thay đổi chỉ ở máy chủ |
 
 | ID  | Nhánh | Điều kiện và thao tác | Kết quả mong đợi | Kết quả |
 | --- | ----- | --------------------- | ---------------- | ------- |
@@ -102,6 +126,51 @@ Coverage của phần bổ sung theo đặc tả ngày 2026-12-22 (H23 đến H2
 | R21 | 4.2 2a | Đặc tả 22/12. A đang đăng nhập, ở màn hình Đổi mật khẩu nhập sai mật khẩu hiện tại đủ số lần gây khóa | Màn hình hiện câu khóa tạm như trước khi sửa (câu 3c), không hiện câu 3b; phiên của A còn nguyên | PASS |
 | R22 | 4.2 2f | Đặc tả 22/12. Cặp email và IP của A đang khóa tạm, A mở hộp Xác nhận bằng mật khẩu, nhập mật khẩu và bấm Xác nhận | Hộp hiện câu khóa tạm như trước khi sửa (câu 3c); việc đang làm không được lưu | PASS |
 | R23 | 2b | Đặc tả 22/12. Bấm Đăng nhập khi hai ô còn trống | Ô trống tô đỏ kèm câu báo 2b như trước; chữ gợi ý vẫn hiện trong hai ô; không có lượt đăng nhập | PASS |
+| H29 | 3f, mục 4.1 kiểm thêm dòng 3 | TASK-1284. A đã sai 2 lần từ IP1 và 2 lần từ IP2 trong 1 giờ; sai lần 5 từ IP1, rồi sai lần 6 từ IP2 | Lần 5 và lần 6 đều nhận câu 3a sau khi chờ thêm 5 giây; số lần sai của mỗi cặp là 3, không cặp nào khóa tạm, không có dòng nhật ký Khóa tạm; hàng chờ có đúng 1 tin "nhiều lần nhập sai", lần 6 không thêm tin; có 6 lượt thất bại | PASS |
+| H30 | 3f, kịch bản 1 của bug | TASK-1284. A chưa có lần sai nào trong 1 giờ; sai 4 lần từ IP1, rồi sai lần 5 từ IP2 | Bốn lần đầu nhận câu 3a ngay; lần 5 nhận câu 3a sau khi chờ thêm 5 giây; không cặp nào khóa tạm; A nhận 1 email "Finny: nhiều lần nhập sai mật khẩu" | PASS |
+| H31 | 3f, kịch bản 1 của bug | TASK-1284. Ngay sau H30, A nhập đúng mật khẩu từ IP2 | Đăng nhập được sau khi chờ thêm 5 giây: có phiên, lượt thành công, dòng nhật ký Đăng nhập; không thêm email | PASS |
+| H32 | 3f, QT-05a, kịch bản 2 của bug | TASK-1284. Email không có tài khoản, chưa có lần thử nào trong 1 giờ; sai 4 lần từ IP1, rồi lần 5 từ IP2 | Bốn lần đầu nhận câu 3a ngay; lần 5 nhận câu 3a sau khi chờ thêm 5 giây; không cặp nào khóa tạm; hàng chờ không có tin, mailpit không có thư mới; 5 lượt thất bại không gắn tài khoản | PASS |
+| H33 | 3f, kịch bản 2 của bug | TASK-1284. Ngay sau H32, thử lại từ IP2 với mật khẩu bất kỳ | Câu 3a sau khi chờ thêm 5 giây; vẫn không khóa tạm, không có tin | PASS |
+| H34 | Bảng 3.3d, #103 | TASK-1284. Mở email A nhận ở H30 trên mailpit | Tiêu đề "Finny: nhiều lần nhập sai mật khẩu"; nội dung đúng từng chữ dòng "5 lần nhập sai trong 1 giờ" của Bảng 3.3d, với "5 lần" và "2 địa chỉ IP"; không có nút Mở trong Finny | PASS |
+| H35 | 3f, #99 | TASK-1284. Trong 1 giờ, từ cùng IP1: A sai 4 lần, nhập đúng 1 lần, rồi sai thêm 1 lần | Lần nhập đúng vào được ngay, không chờ thêm; lần sai sau cùng nhận câu 3a sau khi chờ thêm 5 giây; số lần sai của cặp là 1, không khóa tạm; A nhận email "nhiều lần nhập sai" ghi "5 lần" và "từ 1 địa chỉ IP" | PASS |
+| H36 | 3c, 3f, #100 | TASK-1284. A sai 5 lần liên tiếp từ IP1 nên cặp khóa tạm; A thử lại 2 lần từ IP1 lúc đang khóa | Cả hai lần nhận câu 3c sau khi chờ thêm 5 giây; lượt có lý do khóa tạm; không có email mới vì hai lần này | PASS |
+| E26 | QT-05b a | TASK-1284. A sai 2 lần từ IP1 và 2 lần từ IP2 trong 1 giờ | Cả 4 lần nhận câu 3a ngay, không chờ thêm; hàng chờ không có tin | PASS |
+| E27 | QT-05b a | TASK-1284. A có 4 lần sai cách đây 61 phút (2 lần mỗi IP), sai thêm 1 lần bây giờ | Câu 3a ngay, không chờ thêm; hàng chờ không có tin | PASS |
+| E28 | QT-05b a | TASK-1284. A có 4 lần sai cách đây 59 phút (2 lần mỗi IP), sai thêm 1 lần bây giờ | Câu 3a sau khi chờ thêm; hàng chờ có 1 tin "nhiều lần nhập sai" | PASS |
+| E29 | QT-05b d | TASK-1284. A có 5 lần sai từ 2 địa chỉ IP, tất cả cách đây 61 phút; A nhập đúng mật khẩu | Đăng nhập được ngay, không chờ thêm | PASS |
+| E30 | QT-05a, QT-05b d | TASK-1284. Hai email, một có tài khoản và một không; mỗi email sai 4 lần từ IP1 rồi lần 5 từ IP2 | Lần 5 của hai email có cùng mã trạng thái, mã lỗi và nội dung trả về; cả hai đều chờ thêm 5 giây | PASS |
+| E31 | mục 6 dòng 6 | TASK-1284. A đã sai 4 lần trong 1 giờ (2 lần mỗi IP); sáu yêu cầu sai mật khẩu của A từ sáu địa chỉ IP khác gửi cùng lúc | Cả sáu nhận câu 3a sau khi chờ thêm; có đủ 10 lượt thất bại; hàng chờ có đúng 1 tin về nhập sai | PASS |
+| E32 | 3b, 3f, #102 | TASK-1284. A sai 5 lần liên tiếp từ IP1 trong 1 giờ | Lần 5 nhận câu 3b sau khi chờ thêm 5 giây; cặp bị khóa tạm, có 1 dòng nhật ký Khóa tạm; A nhận đúng 1 email, là email khóa tạm | PASS |
+| E33 | QT-05 b | TASK-1284. Sau H29 (A đã nhận email "nhiều lần nhập sai"), trong cùng giờ A sai tiếp 2 lần từ IP2 | Lần sau cùng nhận câu 3b; cặp A và IP2 khóa tạm, có dòng nhật ký Khóa tạm; không có email khóa tạm, hàng chờ vẫn chỉ 1 tin | PASS |
+| E34 | QT-05b b, #102 | TASK-1284. A bị khóa tạm từ IP1 và đã nhận email khóa tạm; trong cùng giờ A sai 1 lần từ IP2 | Câu 3a sau khi chờ thêm; không có email "nhiều lần nhập sai", hàng chờ vẫn chỉ 1 tin | PASS |
+| E35 | QT-05b b, #103 | TASK-1284. Tin về nhập sai gần nhất của A được xếp cách đây 61 phút; trong 1 giờ qua A có 6 lần sai từ 3 địa chỉ IP (2 lần mỗi IP), chưa lần nào được gửi email vì hạn mức; A sai thêm 1 lần từ một trong ba IP đó | Hàng chờ thêm đúng 1 tin "nhiều lần nhập sai", ghi "7 lần" và "3 địa chỉ IP" | PASS |
+| E36 | QT-05 h, #99 | TASK-1284. A đã đủ 5 lần sai trong 1 giờ từ 2 địa chỉ IP; quản trị viên cấp lại mật khẩu tạm cho A; A sai thêm 1 lần | Câu 3a ngay, không chờ thêm | PASS |
+| E37 | QT-05 h, #99 | TASK-1284. A sai 5 lần liên tiếp từ IP1 và bị khóa tạm; quản trị viên bấm Gỡ khóa tạm; A nhập đúng mật khẩu từ IP1 | Đăng nhập được ngay, không chờ thêm | PASS |
+| E38 | 2b, 3f | TASK-1284. Email sai dạng `abc`: sai 3 lần từ IP1 rồi 2 lần từ IP2 | Lần 5 nhận câu 3a sau khi chờ thêm; không khóa tạm, hàng chờ không có tin; các lượt ghi email là "không hợp lệ" | PASS |
+| E39 | QT-05b d | TASK-1284. A sai 4 lần trong 1 giờ (2 lần mỗi IP) rồi nhập đúng mật khẩu | Đăng nhập được ngay, không chờ thêm | PASS |
+| E40 | 3d, 3f, #103 | TASK-1284. Tài khoản A Đã khóa; sau lúc khóa, email của A bị sai 5 lần trong 1 giờ từ 2 địa chỉ IP; rồi nhập đúng mật khẩu | Lần sai thứ 5 nhận câu 3a và lần nhập đúng nhận câu 3d, cả hai sau khi chờ thêm; không có email "nhiều lần nhập sai"; không có phiên | PASS |
+| E41 | 3c, QT-05 d, #100 | TASK-1284. A có 4 lần sai từ IP1 cách đây hơn 1 giờ, sai lần 5 từ IP1 (cặp khóa tạm), thử thêm 4 lần từ IP1 lúc đang khóa, rồi sai 1 lần từ IP2 | Lần từ IP2 nhận câu 3a ngay, không chờ thêm: lần thử lúc đang khóa tạm không cộng vào 5 lần trong 1 giờ | PASS |
+| E42 | QT-05 a, QT-05b b | TASK-1284. Mười yêu cầu sai mật khẩu của A từ IP1 gửi cùng lúc | Đúng một dòng nhật ký Khóa tạm như E04; hàng chờ có đúng 1 tin về nhập sai | PASS |
+| E43 | 3f, mục 6 dòng 17 | TASK-1284. Trên trình duyệt, email A đã đủ 5 lần sai trong 1 giờ; nhập sai mật khẩu rồi bấm Đăng nhập | Nút Đăng nhập mờ và hiện chữ đang gửi trong lúc chờ; khoảng 5 giây sau hiện câu 3a; không hiện câu lỗi kết nối hay hết thời gian chờ; ô Email giữ nguyên | PASS |
+| E44 | 3f, QT-05b d | TASK-1284. A bị sai 20 lần trong 1 giờ từ 5 địa chỉ IP, mỗi địa chỉ 4 lần; rồi A nhập đúng mật khẩu từ địa chỉ thứ sáu | Không cặp nào khóa tạm, tài khoản vẫn Đang hoạt động; A đăng nhập được sau khi chờ thêm | PASS |
+| E45 | 3d, 3f, #103 | TASK-1284. Tài khoản A Đã khóa do nghỉ việc; email của A bị sai 6 lần trong 1 giờ từ 2 địa chỉ IP; rồi nhập đúng mật khẩu | Lần sai thứ 5, thứ 6 và lần nhập đúng đều chờ thêm; lần nhập đúng nhận câu 3d của người đã nghỉ việc; không có email "nhiều lần nhập sai" | PASS |
+| E46 | QT-05b a, #99 | TASK-1284. A có 5 lần sai: lần đầu cách đây 61 phút, bốn lần sau trong 1 giờ qua; A nhập đúng mật khẩu | Đăng nhập được ngay, không chờ thêm | PASS |
+| E47 | QT-05 d, #99 | TASK-1284. Sau H31 (A vừa đăng nhập đúng khi email đã đủ ngưỡng), A đăng xuất rồi nhập đúng lần nữa trong cùng giờ | Vẫn đăng nhập được sau khi chờ thêm 5 giây; không thêm email | PASS |
+| E48 | 4.2 2f, #101 | TASK-1284. Email A đã đủ 5 lần sai trong 1 giờ; A đang đăng nhập, nhập sai mật khẩu ở hộp hỏi lại mật khẩu | Câu 2f hiện ngay, không chờ thêm; không có email "nhiều lần nhập sai" vì lần này | PASS |
+| E49 | 4.2 2a, #101 | TASK-1284. Email A đã đủ 5 lần sai trong 1 giờ; A đang đăng nhập, nhập sai ô Mật khẩu hiện tại ở Đổi mật khẩu | Câu 2a hiện ngay, không chờ thêm; không có email "nhiều lần nhập sai" vì lần này | PASS |
+| E50 | QT-05 e, #101 | TASK-1284. Trong 1 giờ: A sai 4 lần ở màn hình đăng nhập, đăng nhập đúng, sai 1 lần ở hộp hỏi lại mật khẩu, đăng xuất rồi đăng nhập đúng | Không có email "nhiều lần nhập sai"; lần đăng nhập sau cùng vào ngay, không chờ thêm | PASS |
+| E51 | QT-05 e, #101 | TASK-1284. A đang đăng nhập từ IP1, sai 5 lần liên tiếp ở hộp hỏi lại mật khẩu; rồi email A bị sai 1 lần ở màn hình đăng nhập từ IP2 | Cặp A và IP1 khóa tạm, A nhận email khóa tạm như trước; lần sai từ IP2 nhận câu 3a ngay, không chờ thêm | PASS |
+| E52 | Redis mất dữ liệu | TASK-1284. A sai 5 lần liên tiếp từ IP1 (cặp khóa tạm, email đủ ngưỡng); xóa dữ liệu của A trong Redis như khi dựng lại container; A thử lại từ IP1, rồi sai 1 lần từ IP2 | Lần từ IP1 vẫn nhận câu 3c với đúng giờ hết khóa, không chờ thêm; lần từ IP2 nhận câu 3a ngay | PASS |
+| E53 | Redis tự hết hạn | TASK-1284. A sai 1 lần; xem dữ liệu của A trong Redis | Có đúng một khóa cho email của A, hạn sống còn lại lớn hơn 0 và không quá 1 giờ | PASS |
+| E54 | QT-05 h | TASK-1284. A đã đủ 5 lần sai trong 1 giờ từ 2 địa chỉ IP; quản trị viên khóa tài khoản A; A nhập đúng mật khẩu | Câu 3d ngay, không chờ thêm | PASS |
+| R24 | 2b | TASK-1284. Email A đã đủ 5 lần sai trong 1 giờ; gọi thẳng máy chủ với mật khẩu trống | Máy chủ từ chối ngay, không chờ thêm; không có lượt đăng nhập; lần thử sau đó vẫn chờ thêm như trước | PASS |
+| R25 | 3f, phụ thuộc email | TASK-1284. Máy chủ thư đang từ chối thư gửi A; A sai lần 5 trong 1 giờ (từ 2 địa chỉ IP), rồi sai lần 6 | Cả hai lần vẫn nhận câu 3a sau khi chờ thêm; tin "nhiều lần nhập sai" ở trạng thái gửi lỗi và được gửi lại theo cơ chế sẵn có; lần 6 không tạo tin thứ hai | PASS |
+| R26 | mục 6 dòng 6 | TASK-1284. Email A đã đủ 5 lần sai trong 1 giờ; một địa chỉ IP gửi quá giới hạn số lần đăng nhập mỗi phút | Yêu cầu vượt giới hạn bị từ chối ngay bằng câu thao tác quá nhanh (MSG-CHUNG-32), không chờ thêm; không có lượt đăng nhập cho yêu cầu đó | PASS |
+| R27 | Redis lỗi | TASK-1284. Redis báo lỗi ở lệnh ghi lần sai; một email có tài khoản và một email không có tài khoản cùng nhập sai | Cả hai nhận cùng một lỗi hệ thống chung (mã 500, MSG-CHUNG-33), không phải câu 3a; lượt thất bại vẫn được ghi; không có tin trong hàng chờ | PASS |
+| R28 | Redis lỗi | TASK-1284. Redis báo lỗi ở lệnh đọc đầu yêu cầu; A nhập đúng mật khẩu | Lỗi hệ thống chung; không có phiên, không có lượt đăng nhập, số lần sai của cặp không đổi | PASS |
+| R29 | Redis không trả lời | TASK-1284. Redis nhận lệnh nhưng không trả lời; A nhập sai mật khẩu | Yêu cầu kết thúc bằng lỗi hệ thống chung khi hết thời gian chờ của lệnh Redis, không treo; lệnh ghi không được gửi lại | PASS |
+| R30 | QT-05 h, Redis lỗi | TASK-1284. A đã đủ 5 lần sai trong 1 giờ; Redis báo lỗi lúc xóa sau khi quản trị viên cấp lại mật khẩu tạm cho A | Việc cấp lại vẫn thành công và mật khẩu tạm mới dùng được; lỗi được ghi log; lần thử kế tiếp của A vẫn chờ thêm | PASS |
+| R31 | Redis dừng | TASK-1284. Trên stack dev, A đang bị khóa tạm từ IP1; dừng Redis; đăng nhập bằng email của A và bằng một email không có tài khoản; bật lại Redis rồi thử lại | Lúc dừng: hai email nhận cùng một lỗi hệ thống chung, không có phiên nào được tạo. Bật lại: đăng nhập được như thường; cặp A và IP1 vẫn khóa tạm tới đúng giờ cũ | PASS |
 
 Cách chạy ngày 2026-12-09: các case có màn hình (H01, H03 đến H06, H08, H09, E07, E14, E15, R01 đến R08, R10, R11) chạy trên Chrome thật qua `pw`, với backend và frontend chạy trên database riêng `finny_release`; ảnh chụp ở `artifacts/`. Mọi case chạy qua HTTP trên Postgres thật trong `finny_be/test/login.e2e-spec.ts`.
 
@@ -119,8 +188,44 @@ Cách chạy ngày 2026-12-23: chạy 20 case mới và 14 case cũ bị thay đ
 | E05, E06, E18, R05 | Câu 3b đổi chữ |
 | R01 | Câu 2b ở ô nay có chữ gợi ý; phần gọi thẳng máy chủ chạy ở bộ e2e |
 
+Phần bổ sung ngày 2026-12-24 (bug TASK-1284): 45 case mới, đều PASS. Không case cũ nào phải BYPASS: các case cũ về khóa tạm không ghi thời gian trả lời, nên vẫn đúng khi lần sai thứ 5 và lần gặp câu 3c nay chờ thêm 5 giây. Dòng "Ngoài phạm vi" của bảng coverage ngày 2026-12-22 còn ghi 3f; từ ngày 2026-12-24 nhánh 3f thuộc phạm vi, theo bảng coverage thứ hai.
+
+Cách kiểm:
+
+- QC chạy tay trên môi trường TEST, cần hai địa chỉ IP thật và chờ đủ 5 giây: H30, H31 (kịch bản 1 của bug), H32, H33 (kịch bản 2 của bug), H29 (ví dụ dòng 3 của mục 4.1), H34 (hộp thư), H35, H36, E32, E48, E49 (các mục "QC kiểm" làm được bằng tay), E43 (màn hình).
+- Test e2e qua HTTP trên Postgres và Redis thật: H29 đến H36, E26 đến E42, E44 đến E54, R24 đến R26. Địa chỉ IP đặt qua header mà máy chủ test tin cậy; mỗi test dùng email riêng và không xóa Redis của stack.
+- Unit test với Redis giả báo lỗi hoặc không trả lời: R27 đến R30. Test e2e làm thêm R27, R28, R30 bằng cách cho riêng một lệnh Redis của kho đếm báo lỗi. Không dừng hẳn Redis ở e2e vì dừng Redis của stack test làm mọi yêu cầu lỗi ngay ở bước giới hạn số yêu cầu, trước khi tới đăng nhập.
+- Chạy tay trên stack dev: R31.
+
+Cách chạy ngày 2026-12-24:
+
+- App thật (backend bản build, frontend, Postgres, Redis, mailpit của stack dev), thời gian chờ thật 5 giây: H29 đến H36, E26 đến E54, R24, R25, R26, R31. Hai địa chỉ IP là giả lập: gửi header `X-Forwarded-For` tới máy chủ frontend, nơi tin cậy proxy trên cùng máy như khi chạy sau nginx. Chưa thử từ hai mạng thật; QC chạy trên môi trường TEST.
+- Mốc 59 và 61 phút (E27, E28, E29, E35, E41, E46) dựng bằng cách ghi thẳng dữ liệu với thời điểm cũ, không chờ thật. Tài khoản test thêm thẳng vào database.
+- Trình duyệt (Chrome qua `pw`): E43, và màn hình của H31, H36, E32. Nút hiện "Đang đăng nhập…" và mờ trong khoảng 5,2 giây rồi mới hiện kết quả.
+- R25: dừng mailpit nên tin ở trạng thái gửi lỗi; bật lại, tin được gửi sau 5 phút.
+- R31: dừng rồi bật lại Redis của stack dev.
+- R27, R28, R30 chạy ở e2e với riêng lệnh Redis của kho đếm báo lỗi; R29 chạy ở unit test với Redis không trả lời. Không dựng được các lỗi này trên app thật mà không sửa code.
+- Case cũ ở bảng dưới chạy lại bằng bộ e2e của backend; frontend không đổi nên không chụp lại ảnh.
+
+| Case cũ chạy lại ở `/release` của TASK-1284 | Lý do |
+| --- | --- |
+| H01, H02, H13 | Đăng nhập đúng nay đi qua bước đọc số lần sai và xét chờ thêm |
+| E02 | Bốn lần sai, một lần đúng, bốn lần sai nữa từ một địa chỉ IP: vẫn không khóa tạm; theo issue #99 lần sai thứ 5 trở đi nay chờ thêm và có một email "nhiều lần nhập sai" |
+| R02, R03, R04, E11 | Lần sai ở 3a nay được cộng theo email |
+| R05, R16, R17, R18, R19, E05, E18 | Lần sai thứ 5 liên tiếp nay chờ thêm rồi mới hiện câu 3b; email khóa tạm phải còn nguyên |
+| R06, R20, E12, E16, E17 | Lần gặp câu 3c nay chờ thêm |
+| E01, E03, E04, E06, E23 | Bộ đếm của cặp, gửi cùng lúc, hạn mức một email mỗi giờ nay tính chung hai loại email |
+| R07 đến R11 | Câu 3d, 3e khi mật khẩu đúng; tài khoản Đã khóa không nhận email "nhiều lần nhập sai" |
+| R21, R22 | Màn hình Đổi mật khẩu và hộp hỏi lại mật khẩu: giữ nguyên, không chờ thêm |
+
 ## Ảnh chụp
 
+- `artifacts/E43-buoc-1-dang-cho.png`: E43. Nút Đăng nhập mờ, hiện "Đang đăng nhập…" trong lúc chờ thêm.
+- `artifacts/E43-buoc-2-cau-3a.png`: E43. Sau khoảng 5 giây hiện câu 3a, ô Email giữ nguyên.
+- `artifacts/E32-buoc-5-cau-3b.png`: E32. Lần sai thứ 5 hiện câu 3b sau khi chờ thêm.
+- `artifacts/H36-buoc-1-cau-3c.png`: H36. Thử lại lúc đang khóa tạm, hiện câu 3c sau khi chờ thêm.
+- `artifacts/H31-buoc-1-vao-duoc-sau-khi-cho.png`: H31. Nhập đúng mật khẩu khi email đã đủ ngưỡng, vào được sau khi chờ thêm.
+- `artifacts/H34-buoc-1-email.png`: H34. Email "Finny: nhiều lần nhập sai mật khẩu" trên mailpit.
 - `artifacts/H23-H25-H28-man-hinh-dang-nhap-vi.png`: H04, H23, H25, H28. Màn hình đăng nhập tiếng Việt, hai ô trống có chữ gợi ý, dòng 2a mới, phần giới thiệu ghi "pháp nhân".
 - `artifacts/H24-H26-man-hinh-dang-nhap-en.png`: H24, H26. Cùng màn hình, tiếng Anh.
 - `artifacts/H27-buoc-3-cau-5b.png`: H16, H27. Hồ sơ của tôi với câu 5b ghi "pháp nhân".
