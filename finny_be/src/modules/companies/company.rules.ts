@@ -79,7 +79,8 @@ export interface ICompanyState {
   allowDualRoles: boolean;
 }
 
-export type TCompanyEdit = Omit<IUpdateCompanyInput, 'updatedAt'>;
+/** The fields of the company itself: an evidence file is a record of its own. */
+export type TCompanyEdit = Omit<IUpdateCompanyInput, 'updatedAt' | 'evidenceFileId'>;
 
 export type TCompanyEditKey = keyof TCompanyEdit;
 
@@ -178,6 +179,7 @@ export interface ICompanyActionsInput {
   isWorkingCompanyActive: boolean;
   status: ECompanyStatus;
   isRoot: boolean;
+  isDualRoleAllowed: boolean;
 }
 
 /**
@@ -190,13 +192,14 @@ export const computeCompanyActions = ({
   isWorkingCompanyActive,
   status,
   isRoot,
+  isDualRoleAllowed,
 }: ICompanyActionsInput): ICompanyActions => {
   const may = (action: EPermissionAction): boolean =>
     mayChangeCompanies(groupCells, isWorkingCompanyActive, action);
   const isActive = status === ECompanyStatus.Active;
   return {
     canEdit: may(EPermissionAction.Update) && isActive,
-    canUploadEvidence: may(EPermissionAction.Update) && isActive,
+    canUploadEvidence: may(EPermissionAction.Update) && isActive && isDualRoleAllowed,
     canDeactivate: may(EPermissionAction.Delete) && isActive && !isRoot,
     canReactivate: may(EPermissionAction.Delete) && !isActive,
   };

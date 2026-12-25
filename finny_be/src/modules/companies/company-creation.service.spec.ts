@@ -11,6 +11,7 @@ import { NotificationsService } from '../notifications/notifications.service';
 import { UsersService } from '../users/users.service';
 import { CompanyCreationService } from './company-creation.service';
 import { CompanyDirectoryService } from './company-directory.service';
+import { CompanyEvidenceUploadsService } from './company-evidence-uploads.service';
 import { CreateCompanyDto } from './dto/create-company.dto';
 
 const USER = { id: 'user-qt', activeCompanyId: 'company-hl' } as IAuthUser;
@@ -50,6 +51,7 @@ describe('CompanyCreationService', () => {
     findForCompanyChange: jest.fn(),
   };
   const auditLog = { record: jest.fn() };
+  const evidences = { attach: jest.fn() };
   const service = new CompanyCreationService(
     prisma as unknown as PrismaService,
     users as unknown as UsersService,
@@ -57,6 +59,7 @@ describe('CompanyCreationService', () => {
     notifications as unknown as NotificationsService,
     controlRecipients as unknown as ControlRecipientsService,
     auditLog as unknown as AuditLogService,
+    evidences as unknown as CompanyEvidenceUploadsService,
   );
 
   beforeEach(() => {
@@ -160,13 +163,13 @@ describe('CompanyCreationService', () => {
     tx.user.findUnique.mockResolvedValue({ name: 'Trưởng bộ phận chiến lược' });
 
     const error = await refusalOf(
-      composeDto({ name: ' ', legalRepresentativeId: LEGAL_REP_ID, isDualRoleAllowed: true }),
+      composeDto({ name: ' ', legalRepresentativeId: LEGAL_REP_ID, evidenceFileId: 'file-1' }),
     );
 
     expect(error.code).toBe(EApiErrorCode.FieldsRejected);
     expect(error.fieldErrors).toEqual([
       { field: 'name', code: EApiErrorCode.FieldRequired, mentions: [] },
-      { field: 'isDualRoleAllowed', code: EApiErrorCode.DualRoleEvidenceInvalid, mentions: [] },
+      { field: 'evidenceFileId', code: EApiErrorCode.DualRoleEvidenceInvalid, mentions: [] },
       {
         field: 'legalRepresentativeId',
         code: EApiErrorCode.UserLocked,

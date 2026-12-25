@@ -1,5 +1,6 @@
 import { ADMIN_LIST_PAGE_SIZE } from '@finny/shared';
 
+import { uploadFile } from '@/features/stored-file';
 import { apiClient, apiFileClient, composeHistoryQuery, recordHistoryPageSchema } from '@/lib';
 
 import {
@@ -12,33 +13,36 @@ import {
 } from './schemas';
 
 import type {
-  ECompanyStatus,
   ICompanyCreateOptions,
   ICompanyDeactivationPreview,
   ICompanyDetail,
   ICompanyEditOptions,
   ICompanyListActions,
   ICompanyListItem,
-  ICreateCompanyInput,
   IRecordHistoryEntry,
 } from '@finny/shared';
 
 import type { IHistoryRange, IPaginatedResponse } from '@/lib';
 
-import type { IUpdateCompanyVariables } from './types';
+import type {
+  IAddEvidenceVariables,
+  ICompanyListFilter,
+  ICreateCompanyVariables,
+  IUpdateCompanyVariables,
+} from './types';
 
 const companyPath = (id: string): string => `/companies/${encodeURIComponent(id)}`;
 
 /**
- * One page of the companies, in the order of their codes (FIN-01 Bảng 3.8); `status` keeps those
- * in it, `null` every one.
+ * One page of the companies, in the order of their codes (FIN-01 Bảng 3.8), under the filters.
  */
 export const getCompanies = async (
   page: number,
-  status: ECompanyStatus | null,
+  { status, evidenceMissing }: ICompanyListFilter,
 ): Promise<IPaginatedResponse<ICompanyListItem>> => {
   const params = new URLSearchParams({ page: String(page), limit: String(ADMIN_LIST_PAGE_SIZE) });
   if (status) params.set('status', status);
+  if (evidenceMissing) params.set('evidenceMissing', 'true');
   return apiClient(`/companies?${params.toString()}`, companyPageSchema);
 };
 
@@ -66,14 +70,47 @@ export const getCompanyHistory = async (
 ): Promise<IPaginatedResponse<IRecordHistoryEntry>> =>
   apiClient(`${companyPath(id)}/history?${composeHistoryQuery(range)}`, recordHistoryPageSchema);
 
-export const createCompany = async (input: ICreateCompanyInput): Promise<ICompanyDetail> =>
-  apiClient('/companies', companyDetailSchema, { method: 'POST', body: JSON.stringify(input) });
+/** Sent before the save that takes it (S1f): a save refused leaves the company as it was. */
+const uploadEvidence = async (file: File): Promise<string> =>
+  (await uploadFile('/companies/attachments/upload', file)).storedFileId;
+
+/** The body of a company form, with the file chosen while the mark "Được kiêm nhiệm" is on. */
+const withEvidence = async <T extends { isDualRoleAllowed: boolean }>(
+  input: T,
+  file: File | null,
+): Promise<T> =>
+  file && input.isDualRoleAllowed
+    ? { ...input, evidenceFileId: await uploadEvidence(file) }
+    : input;
+
+export const createCompany = async ({
+  input,
+  evidenceFile,
+}: ICreateCompanyVariables): Promise<ICompanyDetail> =>
+  apiClient('/companies', companyDetailSchema, {
+    method: 'POST',
+    body: JSON.stringify(await withEvidence(input, evidenceFile)),
+  });
 
 export const updateCompany = async ({
   id,
   input,
+  evidenceFile,
 }: IUpdateCompanyVariables): Promise<ICompanyDetail> =>
-  apiClient(companyPath(id), companyDetailSchema, { method: 'PATCH', body: JSON.stringify(input) });
+  apiClient(companyPath(id), companyDetailSchema, {
+    method: 'PATCH',
+    body: JSON.stringify(await withEvidence(input, evidenceFile)),
+  });
+
+/** "Tải tệp căn cứ" (UC 4.6, edit flow, step 3): the file becomes the one in use. */
+export const addCompanyEvidence = async ({
+  companyId,
+  evidenceFile,
+}: IAddEvidenceVariables): Promise<ICompanyDetail> =>
+  apiClient(`${companyPath(companyId)}/evidences`, companyDetailSchema, {
+    method: 'POST',
+    body: JSON.stringify({ evidenceFileId: await uploadEvidence(evidenceFile) }),
+  });
 
 export const deactivateCompany = async (id: string): Promise<ICompanyDetail> =>
   apiClient(`${companyPath(id)}/deactivate`, companyDetailSchema, { method: 'POST', body: '{}' });

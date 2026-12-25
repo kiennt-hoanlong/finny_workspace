@@ -47,7 +47,7 @@ const CreateCompanyForm = ({ onClose }: Pick<ICreateCompanyDialogProps, 'onClose
     defaultValues: EMPTY_CREATE_COMPANY_FORM,
   });
   const options = useCompanyCreateOptionsQuery().data;
-  const { mutate, isPending, error } = useCreateCompanyMutation();
+  const { mutate, isPending, error, variables } = useCreateCompanyMutation();
   const saveErrorKey = getCompanySaveErrorKey(error);
   const errorText = (field: keyof TCreateCompanyFormInput, label: string): string | undefined =>
     composeCompanyFieldErrorText(t, {
@@ -57,18 +57,21 @@ const CreateCompanyForm = ({ onClose }: Pick<ICreateCompanyDialogProps, 'onClose
       label,
     });
 
-  const handleSave = (input: TCreateCompanyFormInput): void =>
-    mutate(input, {
-      onSuccess: (saved) => {
-        onClose();
-        showToast(t('toast.created', { code: saved.code }));
-        void navigate(getCompanyPath(saved.id));
+  const handleSave = ({ evidenceFile, ...input }: TCreateCompanyFormInput): void =>
+    mutate(
+      { input, evidenceFile },
+      {
+        onSuccess: (saved) => {
+          onClose();
+          showToast(t('toast.created', { code: saved.code }));
+          void navigate(getCompanyPath(saved.id));
+        },
+        onError: (failure) =>
+          pickDrawnFieldErrors(failure, CREATE_COMPANY_DRAWN_ERRORS).forEach(({ field, key }) =>
+            form.setError(field, { type: 'server', message: key }),
+          ),
       },
-      onError: (failure) =>
-        pickDrawnFieldErrors(failure, CREATE_COMPANY_DRAWN_ERRORS).forEach(({ field, key }) =>
-          form.setError(field, { type: 'server', message: key }),
-        ),
-    });
+    );
 
   return (
     <form noValidate className={styles.dialogForm} onSubmit={form.handleSubmit(handleSave)}>
@@ -79,7 +82,12 @@ const CreateCompanyForm = ({ onClose }: Pick<ICreateCompanyDialogProps, 'onClose
       {saveErrorKey ? (
         <Callout className={styles.wrapText} title={t(saveErrorKey)} tone="destructive" />
       ) : null}
-      <CreateCompanyFields errorText={errorText} form={form} options={options} />
+      <CreateCompanyFields
+        errorText={errorText}
+        evidenceFailure={{ error, file: variables?.evidenceFile ?? null }}
+        form={form}
+        options={options}
+      />
       <DialogFooter className={styles.dialogFooter}>
         <Button onClick={onClose} type="button" variant="outline">
           {t('form.cancel')}

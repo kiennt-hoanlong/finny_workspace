@@ -18,6 +18,7 @@ const FIELD_ORDER = [
   'taxCode',
   'address',
   'isDualRoleAllowed',
+  'evidenceFileId',
   'parentId',
   'ownershipRatio',
   'chiefAccountantId',
@@ -117,15 +118,6 @@ export const checkChiefAccountant = async (
   });
   return [fieldError('chiefAccountantId', EApiErrorCode.ChiefAccountantRoleMissing, [name])];
 };
-
-/** S1f: dual roles are turned on only once an evidence file is stored for the company. */
-export const checkEvidenceStored = async (
-  tx: Prisma.TransactionClient,
-  companyId: string,
-): Promise<IApiFieldError[]> =>
-  (await tx.companyDualRoleEvidence.count({ where: { companyId } })) > 0
-    ? []
-    : [fieldError('isDualRoleAllowed', EApiErrorCode.DualRoleEvidenceInvalid)];
 
 /** S1c, QT-36a b: dual roles are turned off only while nobody holds a pair they allow. */
 export const checkNoDualRoleHolders = async (

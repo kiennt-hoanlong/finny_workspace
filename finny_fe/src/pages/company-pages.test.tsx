@@ -38,9 +38,6 @@ const NO_ACTIONS = {
   canDeactivate: false,
   canReactivate: false,
 };
-const S1F =
-  'Chưa có tệp căn cứ hợp lệ cho Được kiêm nhiệm. Hãy tải lên văn bản doanh nghiệp tự xác nhận, dạng PDF hoặc ảnh, tối đa 20 MB';
-
 /** The whole app at `route`, on a desktop, for an administrator working at Hoàn Long. */
 const renderApp = (route: string, permissions = [VIEW]) => {
   stubViewportWidth(1440);
@@ -117,7 +114,9 @@ describe('company pages', () => {
         'MãTênMã số thuếCông ty mẹTỷ lệ sở hữu (%)Được kiêm nhiệmTrạng thái',
       );
       // The root company has no ratio: empty. Marked: how many people hold dual roles.
-      expect(hoanLong).toHaveTextContent(/^HLCông ty Hoàn Long01012345671 ngườiĐang hoạt động$/);
+      expect(hoanLong).toHaveTextContent(
+        /^HLCông ty Hoàn Long01012345671 ngườiThiếu tệpĐang hoạt động$/,
+      );
       // Not marked: empty.
       expect(mindra).toHaveTextContent(/^MDRCông ty TNHH Mindra0109876543HL92,00Ngừng hoạt động$/);
       expect(screen.getByRole('region', { name: 'Pháp nhân' })).toHaveTextContent(
@@ -203,7 +202,7 @@ describe('company pages', () => {
         .getAllByRole('button')
         .map((button) => button.textContent)
         .filter((text) => ['Sửa', 'Ngừng hoạt động', 'Tải tệp căn cứ', 'Mở'].includes(text));
-      expect(buttons).toEqual(['Sửa', 'Ngừng hoạt động', 'Mở', 'Mở']);
+      expect(buttons).toEqual(['Sửa', 'Tải tệp căn cứ', 'Ngừng hoạt động', 'Mở', 'Mở']);
     });
 
     it('saves an evidence file from the menu of "Mở" (step 4, QT-36c f, B4)', async () => {
@@ -258,7 +257,6 @@ describe('company pages', () => {
       expect(screen.getByRole('region', { name: 'Thông tin chung' })).toHaveTextContent(
         'Kế toán trưởngChưa chọn',
       );
-      expect(screen.queryByRole('region', { name: 'Tệp căn cứ' })).not.toBeInTheDocument();
     });
 
     it('shows the root company without a parent or a ratio (Figma 822:12743)', async () => {
@@ -362,7 +360,7 @@ describe('company pages', () => {
       expect(
         screen.getByRole('combobox', { name: 'Người đại diện theo pháp luật' }),
       ).toBeInTheDocument();
-      expect(screen.queryByText('Tệp căn cứ')).not.toBeInTheDocument();
+      expect(within(dialog).queryByText('Tệp căn cứ')).not.toBeInTheDocument();
     });
 
     it('adds the company with a dot in the ratio, then opens it with a toast (H04, step 5)', async () => {
@@ -411,19 +409,6 @@ describe('company pages', () => {
         'Mã số thuế không hợp lệ. Hãy nhập 10 chữ số, hoặc 13 chữ số dạng 0109876543-001',
       ]);
       expect(screen.getByLabelText('Tên')).toHaveAttribute('aria-invalid', 'true');
-      expect(bodies).toEqual([]);
-    });
-
-    it('asks for an evidence file once marked "Được kiêm nhiệm" (S1f, R14)', async () => {
-      const bodies = recordWrites('post', '*/api/backend/companies');
-      await openDialog();
-      await userEvent.type(screen.getByLabelText('Mã pháp nhân'), 'MDB');
-      await userEvent.type(screen.getByLabelText('Tên'), 'Công ty Mindra Bắc');
-      await userEvent.click(screen.getByLabelText('Được kiêm nhiệm'));
-
-      expect(screen.getByText('Kéo tệp vào đây hoặc bấm để chọn')).toBeInTheDocument();
-      await press('Lưu');
-      expect(await screen.findByRole('alert')).toHaveTextContent(S1F);
       expect(bodies).toEqual([]);
     });
 
@@ -624,14 +609,6 @@ describe('company pages', () => {
       expect(await screen.findByRole('alert')).toHaveTextContent(
         'Nguồn tiền Tiền mặt Mindra đang do kế toán giữ quỹ. Hãy đổi người giữ quỹ sang thủ quỹ trước',
       );
-    });
-
-    it('shows no evidence block for a company without a file', async () => {
-      answerDetail({ ...companyDetailFixture, evidences: [] });
-      const dialog = await openDialog();
-
-      await screen.findByLabelText('Địa chỉ');
-      expect(dialog).not.toHaveTextContent('Tệp căn cứ');
     });
   });
 

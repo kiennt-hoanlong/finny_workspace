@@ -4,6 +4,7 @@ import { useQueryStates } from 'nuqs';
 import { authKeys, useSessionQuery } from '@/features/auth';
 
 import {
+  addCompanyEvidence,
   createCompany,
   deactivateCompany,
   getCompanyEvidenceFile,
@@ -32,10 +33,10 @@ const FIRST_PAGE = 1;
 
 export const useCompanyListParams = () => useQueryStates(companyListSearchParams);
 
-/** The list under the status filter of the URL; the rows on screen stay while the next load. */
+/** The list under the filters of the URL; the rows on screen stay while the next load. */
 export const useCompaniesQuery = () => {
-  const [{ status }] = useCompanyListParams();
-  return useQuery({ ...companyListOptions(FIRST_PAGE, status), placeholderData: keepPreviousData });
+  const [filter] = useCompanyListParams();
+  return useQuery({ ...companyListOptions(FIRST_PAGE, filter), placeholderData: keepPreviousData });
 };
 
 export const useCompanyListActionsQuery = () => useQuery(companyListActionsOptions);
@@ -91,6 +92,14 @@ export const useUpdateCompanyMutation = () => {
       if (saved.id !== workingCompanyId) return;
       await queryClient.invalidateQueries({ queryKey: authKeys.session });
     },
+  });
+};
+
+export const useAddEvidenceMutation = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: addCompanyEvidence,
+    onSuccess: async (saved) => showSaved(queryClient, saved),
   });
 };
 

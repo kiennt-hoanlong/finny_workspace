@@ -699,6 +699,7 @@ export const companyPageFixture: IPaginatedResponse<ICompanyListItem> = {
       ownershipRatio: null,
       isDualRoleAllowed: true,
       dualRoleHolderCount: 1,
+      isEvidenceMissing: true,
       status: ECompanyStatus.Active,
     },
     {
@@ -710,6 +711,7 @@ export const companyPageFixture: IPaginatedResponse<ICompanyListItem> = {
       ownershipRatio: '92.00',
       isDualRoleAllowed: false,
       dualRoleHolderCount: 0,
+      isEvidenceMissing: false,
       status: ECompanyStatus.Inactive,
     },
   ],

@@ -23,7 +23,8 @@
     "count": "{{count}} legal entities · sorted by code",
     "statusFilter": "Status",
     "allStatuses": "All statuses",
-    "dualRoleCount": "{{count}} people"
+    "dualRoleCount": "{{count}} people",
+    "allEvidence": "All"
   },
   "detail": {
     "infoTab": "General information",
@@ -55,12 +56,19 @@
     "open": "Open",
     "openMenu": "Open file {{name}}",
     "view": "View",
-    "download": "Download"
+    "download": "Download",
+    "missing": "Missing file",
+    "empty": "No evidence file yet",
+    "emptyHint": "Press Upload evidence file",
+    "uploadTitle": "Upload evidence file",
+    "uploadDescription": "{{company}} · Dual roles allowed",
+    "uploadNote": "The company's self-declaration that it meets the micro-enterprise criteria. The new file becomes the one in use; the old one is kept."
   },
   "action": {
     "edit": "Edit",
     "deactivate": "Deactivate",
-    "reactivate": "Reactivate"
+    "reactivate": "Reactivate",
+    "uploadEvidence": "Upload evidence file"
   },
   "form": {
     "createTitle": "Add legal entity",
@@ -81,14 +89,13 @@
     "dualRole": "Dual roles allowed",
     "dualRoleHint": "Lets one person hold Accountant or Chief accountant together with Cashier, and an administrator also hold Manager, Requester",
     "evidence": "Evidence file",
-    "evidenceDrop": "Drop a file here or click to choose",
+    "evidenceDrop": "Drop a file here or press Choose file",
     "save": "Save",
     "cancel": "Cancel",
     "error": {
       "required": "{{field}} is missing. Fill in every required field",
       "codeTaken": "This legal entity code is already used. Choose another code",
       "taxCodeInvalid": "The tax code is not valid. Enter 10 digits, or 13 digits such as 0109876543-001",
-      "evidenceMissing": "There is no valid evidence file for dual roles. Upload the company's self-declaration, as a PDF or an image, at most 20 MB",
       "chiefAccountantRoleMissing": "{{name}} does not hold the Chief accountant role at this legal entity. Assign the role before choosing them",
       "taxCodeTaken": "This tax code is already declared for legal entity {{name}}. Check it again",
       "parentRequired": "No parent company is chosen. Choose an active legal entity",
@@ -96,11 +103,20 @@
       "ratioInvalid": "The ownership is not valid. Enter a number above 0 and at most 100, with at most two decimals. Enter it only once a parent company is chosen",
       "userLocked": "The account of {{name}} is locked. Choose someone else",
       "dualRoleHoldersRemain": "Dual roles cannot be turned off: {{name}} hold a pair of roles they allow at this legal entity. Remove one of the roles first",
-      "dualRoleCustodianNotCashier": "Cash source {{name}} is kept by an accountant. Change its custodian to a cashier first"
+      "dualRoleCustodianNotCashier": "Cash source {{name}} is kept by an accountant. Change its custodian to a cashier first",
+      "evidenceTooLarge": "File {{name}} is over 20 MB. Reduce its size or choose another file",
+      "evidenceInvalid": "The evidence file is not valid. Upload the company's self-declaration, as a PDF or an image",
+      "evidenceUnreadable": "The file is not valid or contains malware. Choose another file",
+      "evidenceNotStored": "The file was not uploaded. Try again"
     },
     "editDescription": "{{name}} · code, accounting currency and accounting regime are read-only",
     "chiefAccountantLater": "Choose later, before posting the first journal entry",
-    "evidenceCurrent": "In use · uploading a new file keeps the old one"
+    "evidenceCurrent": "In use · uploading a new file keeps the old one",
+    "evidenceNew": "New evidence file",
+    "evidenceChoose": "Choose file",
+    "evidenceHint": "PDF or image, at most 20 MB",
+    "evidenceRemove": "Remove",
+    "evidenceRemoveFile": "Remove file {{name}}"
   },
   "deactivate": {
     "title": "Deactivate legal entity {{code}}?",
@@ -146,7 +162,8 @@
     "isWorkingCompany": "You are working in this legal entity. Switch to another legal entity before deactivating it",
     "noActiveAdministrator": "This legal entity has no active administrator. Unlock the account of someone holding the Administrator role here, or ask the Hoàn Long CEO to sign a delegation of administration first",
     "hasActiveSubsidiaries": "This legal entity is the parent company of {{name}}. Change the parent company of those legal entities first",
-    "parentInactive": "Parent company {{name}} is inactive. Reactivate the parent company first"
+    "parentInactive": "Parent company {{name}} is inactive. Reactivate the parent company first",
+    "evidenceUploaded": "Uploaded evidence file {{name}} for {{code}}"
   },
   "reactivate": {
     "title": "Reactivate legal entity {{code}}?",

@@ -1,10 +1,12 @@
 import { COMPANY_NAME_MAX_LENGTH, COMPANY_SHORT_NAME_MAX_LENGTH } from '@finny/shared';
+import { useController, useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 
 import { SelectOption } from '@mindra-ui';
 
 import { formatCompanyRef } from '../format';
 import { CompanyDualRoleField } from './company-dual-role-field';
+import { CompanyEvidenceField } from './company-evidence-field';
 import { CompanyFixedFields } from './company-fixed-fields';
 import { CompanySelectField, CompanyTextField } from './company-form-field';
 import styles from './company.module.css';
@@ -33,11 +35,13 @@ const renderPeople = (people: IPersonOption[]) => [
 /**
  * The fields of "Sửa pháp nhân", in the order of Figma 822:11920. The code, the currency and the
  * regime are read-only: they are never edited (S1a, QT-13, QT-14) and the PATCH carries none. The
- * evidence in use shows under the mark when the company has one.
+ * evidence in use shows under the mark when the company has one, and a marked company takes a new one.
  */
 export const EditCompanyFields = ({ company, options, edit }: IEditCompanyFieldsProps) => {
   const { t } = useTranslation('company');
   const { form, errorText } = edit;
+  const isMarked = useWatch({ control: form.control, name: 'isDualRoleAllowed' });
+  const { field: evidence } = useController({ control: form.control, name: 'evidenceFile' });
   const current = company.evidences.find(({ isCurrent }) => isCurrent);
 
   return (
@@ -120,6 +124,14 @@ export const EditCompanyFields = ({ company, options, edit }: IEditCompanyFields
         inputProps={form.register('isDualRoleAllowed')}
       />
       {current ? <CurrentEvidence evidence={current} /> : null}
+      {isMarked ? (
+        <CompanyEvidenceField
+          failure={edit.evidenceFailure}
+          file={evidence.value}
+          label={t(current ? 'form.evidenceNew' : 'form.evidence')}
+          onChange={evidence.onChange}
+        />
+      ) : null}
     </div>
   );
 };

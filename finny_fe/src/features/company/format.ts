@@ -1,5 +1,6 @@
 import { EApiErrorCode, ERecordHistoryChange, ERecordHistoryField } from '@finny/shared';
 
+import { getLostFile } from '@/features/stored-file';
 import { getErrorTextKey, getFieldErrors, hasErrorCode, pickDrawnFieldErrors } from '@/lib';
 
 import type {
@@ -36,6 +37,7 @@ export const EMPTY_CREATE_COMPANY_FORM: TCreateCompanyFormValues = {
   ownershipRatio: '',
   legalRepresentativeId: '',
   isDualRoleAllowed: false,
+  evidenceFile: null,
 };
 
 export const toEditCompanyFormValues = (company: ICompanyDetail): TEditCompanyFormValues => ({
@@ -48,10 +50,11 @@ export const toEditCompanyFormValues = (company: ICompanyDetail): TEditCompanyFo
   chiefAccountantId: company.chiefAccountant?.id ?? '',
   legalRepresentativeId: company.legalRepresentative?.id ?? '',
   isDualRoleAllowed: company.isDualRoleAllowed,
+  evidenceFile: null,
 });
 
 export const toUpdateCompanyInput = (
-  input: TEditCompanyFormInput,
+  input: Omit<TEditCompanyFormInput, 'evidenceFile'>,
   { updatedAt }: ICompanyDetail,
 ): IUpdateCompanyInput => ({ ...input, updatedAt });
 
@@ -61,7 +64,7 @@ const USER_LOCKED = { [EApiErrorCode.UserLocked]: 'form.error.userLocked' };
 
 /**
  * The sentence under each field of "Thêm pháp nhân" and "Sửa pháp nhân" for a refusal of the
- * backend, as UC 4.6 words it (4a to 4d, S1b to S1d, S1f). Figma draws 4a, 4b, 4d, S1b and S1f;
+ * backend, as UC 4.6 words it (4a to 4d, S1b to S1d). Figma draws 4a, 4b, 4d and S1b;
  * the others take the same place and look.
  */
 const COMPANY_FIELD_ERRORS = {
@@ -85,7 +88,6 @@ const COMPANY_FIELD_ERRORS = {
   },
   legalRepresentativeId: USER_LOCKED,
   isDualRoleAllowed: {
-    [EApiErrorCode.DualRoleEvidenceInvalid]: 'form.error.evidenceMissing',
     [EApiErrorCode.DualRoleHoldersRemain]: 'form.error.dualRoleHoldersRemain',
     // FIN-02 QT-80 d: one entry per cash source kept by an accountant, each with its name.
     [EApiErrorCode.DualRoleCustodianNotCashier]: 'form.error.dualRoleCustodianNotCashier',
@@ -123,13 +125,30 @@ export const composeCompanyFieldErrorText = (
   return t(message, { field: label, name: mentions.join(', ') });
 };
 
+/** What S1f says of an evidence file the backend refused. */
+const EVIDENCE_ERROR_KEYS: [EApiErrorCode, string][] = [
+  [EApiErrorCode.UploadFileTooLarge, 'form.error.evidenceTooLarge'],
+  // The box has a sentence of its own for a type not taken, in place of MSG-CHUNG-28.
+  [EApiErrorCode.UploadFileTypeNotAllowed, 'form.error.evidenceInvalid'],
+  [EApiErrorCode.DualRoleEvidenceInvalid, 'form.error.evidenceInvalid'],
+  [EApiErrorCode.UploadFileInvalid, 'form.error.evidenceUnreadable'],
+  [EApiErrorCode.UploadFileNotStored, 'form.error.evidenceNotStored'],
+];
+
+/** The sentence under the evidence file for a refusal about it, by its upload or by the save. */
+export const getEvidenceErrorKey = (error: unknown): string | undefined =>
+  EVIDENCE_ERROR_KEYS.find(
+    ([code]) =>
+      hasErrorCode(error, code) || getFieldErrors(error).some((entry) => entry.code === code),
+  )?.[1];
+
 /**
  * What to say above the fields of a company dialog for a refusal that is not about one field: an
  * edit saved by someone else in between, a missing permission, a failure. `undefined` when every
- * refused field has its sentence.
+ * refused field, the evidence file among them, has its sentence.
  */
 export const getCompanySaveErrorKey = (error: unknown): string | undefined => {
-  if (!error) return undefined;
+  if (!error || getEvidenceErrorKey(error) || getLostFile(error)) return undefined;
   if (hasErrorCode(error, EApiErrorCode.FieldsRejected)) {
     return pickDrawnFieldErrors(error, COMPANY_FIELD_ERRORS).length > 0
       ? undefined

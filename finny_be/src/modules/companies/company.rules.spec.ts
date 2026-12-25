@@ -216,6 +216,7 @@ describe('company rules', () => {
       isWorkingCompanyActive: true,
       status: ECompanyStatus.Active,
       isRoot: false,
+      isDualRoleAllowed: true,
     };
     const none = {
       canEdit: false,
@@ -230,6 +231,13 @@ describe('company rules', () => {
         canUploadEvidence: true,
         canDeactivate: true,
         canReactivate: false,
+      });
+    });
+
+    it('offers an evidence file only for a company that allows dual roles (Bảng 3.8)', () => {
+      expect(computeCompanyActions({ ...input, isDualRoleAllowed: false })).toMatchObject({
+        canEdit: true,
+        canUploadEvidence: false,
       });
     });
 

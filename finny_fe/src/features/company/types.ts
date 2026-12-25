@@ -1,9 +1,29 @@
-import type { IUpdateCompanyInput } from '@finny/shared';
+import type { ECompanyStatus, ICreateCompanyInput, IUpdateCompanyInput } from '@finny/shared';
 import type { ReactNode } from 'react';
 
 export interface IUpdateCompanyVariables {
   id: string;
   input: IUpdateCompanyInput;
+  /** The new evidence file chosen, sent only with the mark "Được kiêm nhiệm". */
+  evidenceFile: File | null;
+}
+
+export interface ICreateCompanyVariables {
+  input: ICreateCompanyInput;
+  evidenceFile: File | null;
+}
+
+export interface IAddEvidenceVariables {
+  companyId: string;
+  evidenceFile: File;
+}
+
+/** The filters of the list (FIN-01 Bảng 3.8). */
+export interface ICompanyListFilter {
+  /** `null`: every status. */
+  status: ECompanyStatus | null;
+  /** Only the companies labelled "Thiếu tệp". */
+  evidenceMissing: boolean;
 }
 
 export interface ICompanyListErrorProps {

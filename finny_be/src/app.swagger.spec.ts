@@ -22,6 +22,7 @@ import { CompanyCreationService } from './modules/companies/company-creation.ser
 import { CompanyDirectoryService } from './modules/companies/company-directory.service';
 import { CompanyEditsService } from './modules/companies/company-edits.service';
 import { CompanyEvidenceFilesService } from './modules/companies/company-evidence-files.service';
+import { CompanyEvidenceUploadsService } from './modules/companies/company-evidence-uploads.service';
 import { CompanyStatusService } from './modules/companies/company-status.service';
 import { DepartmentStatusService } from './modules/departments/department-status.service';
 import { DepartmentTreeService } from './modules/departments/department-tree.service';
@@ -108,6 +109,7 @@ const SERVICES = [
   CompanyEditsService,
   CompanyStatusService,
   CompanyEvidenceFilesService,
+  CompanyEvidenceUploadsService,
   DepartmentTreeService,
   DepartmentWritesService,
   DepartmentStatusService,

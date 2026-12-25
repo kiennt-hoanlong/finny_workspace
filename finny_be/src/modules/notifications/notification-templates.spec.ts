@@ -534,6 +534,12 @@ describe('notification templates', () => {
         `Quản trị viên vừa đánh dấu Được kiêm nhiệm cho Mindra ${TAIL}`,
       ],
       [
+        'an evidence file uploaded',
+        ENotificationKind.DualRoleEvidenceUploadedControl,
+        { actor: 'Quản trị viên', companyName: 'Mindra', fileName: 'Quyet-dinh-01.pdf', at },
+        `Quản trị viên vừa tải tệp căn cứ Được kiêm nhiệm Quyet-dinh-01.pdf cho Mindra ${TAIL.replace('việc này không theo chỉ đạo', 'tệp không do Tổng giám đốc ký')}`,
+      ],
+      [
         'a company deactivated',
         ENotificationKind.CompanyDeactivatedControl,
         { actor: 'Quản trị viên', companyName: 'Mindra', at },

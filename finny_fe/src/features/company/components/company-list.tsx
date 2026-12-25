@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { isApiError } from '@/lib';
 
 import { useCompaniesQuery } from '../hooks';
+import { CompanyEvidenceFilter } from './company-evidence-filter';
 import { CompanySection } from './company-section';
 import { CompanyStatusFilter } from './company-status-filter';
 import { CompanyTable } from './company-table';
@@ -11,7 +12,7 @@ import styles from './company.module.css';
 import type { ICompanyListProps } from '../types';
 
 /**
- * The companies of the group under the status filter, in the order of their codes (FIN-01 UC
+ * The companies of the group under the filters, in the order of their codes (FIN-01 UC
  * 4.6, step 1; Figma 822:11343). An empty list has no line of its own: the design draws none.
  */
 export const CompanyList = ({ loading, renderError }: ICompanyListProps) => {
@@ -42,7 +43,10 @@ export const CompanyList = ({ loading, renderError }: ICompanyListProps) => {
 
   return (
     <>
-      <CompanyStatusFilter />
+      <div className={styles.filters}>
+        <CompanyStatusFilter />
+        <CompanyEvidenceFilter />
+      </div>
       {renderContent()}
     </>
   );

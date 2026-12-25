@@ -50,18 +50,6 @@ export const isValidOwnershipRatio = (value: string): boolean =>
 /** FIN-01 QT-36c b: "PDF or image, at most 20 MB". */
 export const DUAL_ROLE_EVIDENCE_MAX_BYTES = 20 * 1024 * 1024;
 
-/**
- * What an evidence file may be, read from its content. The spec says "PDF or image" only: JPEG
- * and PNG are the plan's proposal, waiting on the owner (plan step 19).
- */
-export const DUAL_ROLE_EVIDENCE_CONTENT_TYPES = [
-  'application/pdf',
-  'image/jpeg',
-  'image/png',
-] as const;
-
-export type TDualRoleEvidenceContentType = (typeof DUAL_ROLE_EVIDENCE_CONTENT_TYPES)[number];
-
 export interface IPersonRef {
   id: string;
   name: string;
@@ -79,6 +67,8 @@ export interface ICompanyListItem {
   isDualRoleAllowed: boolean;
   /** People holding, here, a pair of roles only dual roles allow (QT-36a); 0 when not allowed. */
   dualRoleHolderCount: number;
+  /** Dual roles are allowed but no evidence file is stored: label "Thiếu tệp" (QT-36c a). */
+  isEvidenceMissing: boolean;
   status: ECompanyStatus;
 }
 
@@ -87,6 +77,8 @@ export interface ICompanyListQuery {
   page?: number;
   limit?: number;
   status?: ECompanyStatus;
+  /** `true`: only the companies whose `isEvidenceMissing` is true (Bảng 3.8). */
+  evidenceMissing?: boolean;
 }
 
 /** `GET /companies/actions`: what the caller may do on the list. */
@@ -101,7 +93,7 @@ export interface ICompanyListActions {
 export interface ICompanyActions {
   /** And the company is active (S1e). */
   canEdit: boolean;
-  /** And the company is active, whether or not it allows dual roles (frame 736:265657). */
+  /** And the company is active and allows dual roles (Bảng 3.8). */
   canUploadEvidence: boolean;
   /**
    * And the company is active and is not the root (N1b). Being the working company (N1a) or the
@@ -153,8 +145,7 @@ export interface ICompanyDetail {
 /**
  * Body of `POST /companies`: the fields of the Add dialog. The currency (VND) and the regime
  * (Circular 99) are set by the system. No chief accountant: nobody holds that role at a company
- * not yet created (QT-38), so it is chosen later in the Edit dialog. The evidence file joins this
- * request once files can be sent from the screen (TASK-1148).
+ * not yet created (QT-38), so it is chosen later in the Edit dialog.
  */
 export interface ICreateCompanyInput {
   code: string;
@@ -166,6 +157,11 @@ export interface ICreateCompanyInput {
   ownershipRatio: string | null;
   legalRepresentativeId: string | null;
   isDualRoleAllowed: boolean;
+  /**
+   * The `storedFileId` of an evidence file the caller just uploaded; only with dual roles allowed.
+   * Without one the company is saved and shows "Thiếu tệp" (S1f).
+   */
+  evidenceFileId?: string | null;
 }
 
 /**
@@ -182,10 +178,17 @@ export interface IUpdateCompanyInput {
   ownershipRatio: string | null;
   chiefAccountantId: string | null;
   legalRepresentativeId: string | null;
-  /** Turning it on needs an evidence file already uploaded (S1f). */
   isDualRoleAllowed: boolean;
+  /** As on `ICreateCompanyInput`: a new evidence file; the ones before it are kept. */
+  evidenceFileId?: string | null;
   /** `updatedAt` of the detail the form was opened with. */
   updatedAt: string;
+}
+
+/** Body of `POST /companies/:id/evidences`: a new evidence file (edit flow, step 3). */
+export interface IAddCompanyEvidenceInput {
+  /** The `storedFileId` the upload answered. */
+  evidenceFileId: string;
 }
 
 /** A person to choose in the Edit dialog. */

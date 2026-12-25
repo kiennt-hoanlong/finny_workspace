@@ -27,7 +27,6 @@ import { UsersService } from '../users/users.service';
 import { composeCompanyEntry } from './company-audit';
 import {
   checkChiefAccountant,
-  checkEvidenceStored,
   checkLegalRepresentative,
   checkNoAccountantCustodians,
   checkNoDualRoleHolders,
@@ -36,6 +35,8 @@ import {
   sortByField,
 } from './company-checks';
 import { CompanyDirectoryService } from './company-directory.service';
+import { CompanyEvidenceUploadsService } from './company-evidence-uploads.service';
+import { checkEvidenceMarked } from './company-evidence.rules';
 import {
   IWriter,
   orCompanyTaken,
@@ -54,6 +55,8 @@ const CURRENT_SELECT = {
   chiefAccountant: { select: { name: true } },
   legalRep: { select: { name: true } },
 } as const satisfies Prisma.CompanySelect;
+
+type TCurrent = Prisma.CompanyGetPayload<{ select: typeof CURRENT_SELECT }>;
 
 /** The columns an edit writes, by the key of the form that sets them. */
 const COLUMN_OF: Readonly<Record<TCompanyEditKey, keyof TStored>> = {
@@ -91,11 +94,12 @@ export class CompanyEditsService {
     private readonly notifications: NotificationsService,
     private readonly controlRecipients: ControlRecipientsService,
     private readonly auditLog: AuditLogService,
+    private readonly evidences: CompanyEvidenceUploadsService,
   ) {}
 
   /**
    * Edit flow: the form as it was opened (`updatedAt`) of an active company (S1e); only the fields
-   * whose value changed are checked (S1d, S1f). A refusal of S1c is logged (QT-34 h).
+   * whose value changed are checked (S1d). A refusal of S1c is logged (QT-34 h).
    */
   async update(
     user: IAuthUser,
@@ -132,7 +136,7 @@ export class CompanyEditsService {
     tx: Prisma.TransactionClient,
     id: string,
     dto: UpdateCompanyDto,
-    { actor, audit }: IWriter,
+    writer: IWriter,
   ): Promise<string[]> {
     const current = await tx.company.findUnique({ where: { id }, select: CURRENT_SELECT });
     if (!current) {
@@ -144,10 +148,46 @@ export class CompanyEditsService {
     if (current.updatedAt.getTime() !== new Date(dto.updatedAt).getTime()) {
       throw companyRefusal.changed();
     }
-    const changed = findChangedCompanyFields(current, dto);
-    if (changed.size === 0) {
-      return [];
+    const evidenceErrors = checkEvidenceMarked(dto);
+    if (evidenceErrors.length > 0) {
+      throw fieldsRejected(evidenceErrors);
     }
+    const changed = findChangedCompanyFields(current, dto);
+    const noticeIds =
+      changed.size > 0 ? await this.saveFields(tx, id, { current, dto, changed, writer }) : [];
+    if (!dto.evidenceFileId) {
+      return noticeIds;
+    }
+    const { fileName } = await this.evidences.attach(tx, id, dto.evidenceFileId, writer);
+    // The notice about the mark covers the file that came with it: one save, one notice.
+    return changed.has('isDualRoleAllowed')
+      ? noticeIds
+      : [
+          ...noticeIds,
+          ...(await this.evidences.recordNotice(tx, id, {
+            actor: writer.actor,
+            companyName: displayCompanyName(dto),
+            fileName,
+          })),
+        ];
+  }
+
+  /** Writes the changed fields, with their audit line; answers the notices they send. */
+  private async saveFields(
+    tx: Prisma.TransactionClient,
+    id: string,
+    {
+      current,
+      dto,
+      changed,
+      writer: { actor, audit },
+    }: {
+      current: TCurrent;
+      dto: UpdateCompanyDto;
+      changed: ReadonlySet<TCompanyEditKey>;
+      writer: IWriter;
+    },
+  ): Promise<string[]> {
     await this.assertEdit(tx, id, dto, changed, current.parentCompanyId === null);
 
     const after: Partial<TStored> = {
@@ -218,15 +258,9 @@ export class CompanyEditsService {
     if (changed.has('legalRepresentativeId') && dto.legalRepresentativeId !== null) {
       errors.push(...(await checkLegalRepresentative(tx, dto.legalRepresentativeId)));
     }
-    if (changed.has('isDualRoleAllowed')) {
-      errors.push(
-        ...(await (dto.isDualRoleAllowed
-          ? checkEvidenceStored(tx, id)
-          : checkNoDualRoleHolders(tx, id))),
-      );
-      if (!dto.isDualRoleAllowed) {
-        errors.push(...(await checkNoAccountantCustodians(tx, id)));
-      }
+    if (changed.has('isDualRoleAllowed') && !dto.isDualRoleAllowed) {
+      errors.push(...(await checkNoDualRoleHolders(tx, id)));
+      errors.push(...(await checkNoAccountantCustodians(tx, id)));
     }
     if (errors.length > 0) {
       throw fieldsRejected(sortByField(errors));

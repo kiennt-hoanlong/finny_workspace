@@ -110,6 +110,7 @@ const FILE_UPLOAD_PATHS = [
   '/journal-entries/attachments/upload',
   '/fiscal-years/attachments/upload',
   '/cash-sources/attachments/upload',
+  '/companies/attachments/upload',
   '/approvals/attachments/upload',
   '/payroll-imports',
   '/accounting-regulations/attachments/upload',

@@ -1,5 +1,4 @@
 import {
-  EApiErrorCode,
   EAuditAction,
   EAuditModule,
   EAuditObjectType,
@@ -8,7 +7,7 @@ import {
 } from '@finny/shared';
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
-import { fieldError, fieldsRejected } from '../../common/exceptions/fields-rejected';
+import { fieldsRejected } from '../../common/exceptions/fields-rejected';
 import { IAuditContext } from '../../common/interfaces/audit-context.interface';
 import { IAuthUser } from '../../common/interfaces/auth-user.interface';
 import { displayCompanyName } from '../../common/rules/company-name';
@@ -27,6 +26,8 @@ import {
   sortByField,
 } from './company-checks';
 import { CompanyDirectoryService } from './company-directory.service';
+import { CompanyEvidenceUploadsService } from './company-evidence-uploads.service';
+import { checkEvidenceMarked } from './company-evidence.rules';
 import {
   IWriter,
   orCompanyTaken,
@@ -55,6 +56,7 @@ export class CompanyCreationService {
     private readonly notifications: NotificationsService,
     private readonly controlRecipients: ControlRecipientsService,
     private readonly auditLog: AuditLogService,
+    private readonly evidences: CompanyEvidenceUploadsService,
   ) {}
 
   /**
@@ -83,11 +85,7 @@ export class CompanyCreationService {
   ): Promise<{ id: string; noticeIds: string[] }> {
     const errors = checkCompanyFields({ ...dto, isRoot: false }, () => true);
     const isClean = (field: string): boolean => errors.every((error) => error.field !== field);
-    // S1f: a creation cannot carry an evidence file until files can be sent from the screen
-    // (TASK-1148), so it cannot allow dual roles yet.
-    if (dto.isDualRoleAllowed) {
-      errors.push(fieldError('isDualRoleAllowed', EApiErrorCode.DualRoleEvidenceInvalid));
-    }
+    errors.push(...checkEvidenceMarked(dto));
     if (isClean('code')) {
       errors.push(...(await checkCodeFree(tx, dto.code)));
     }
@@ -138,6 +136,7 @@ export class CompanyCreationService {
         },
       })),
       ...(await this.recordLegalRepresentativeNotice(tx, company, actor)),
+      ...(dto.isDualRoleAllowed ? await this.recordDualRolesNotice(tx, company, actor) : []),
     ];
     await this.auditLog.record(tx, audit, [
       composeCompanyEntry(EAuditAction.Create, company.id, { after: toAuditValues(company) }),
@@ -150,7 +149,24 @@ export class CompanyCreationService {
         after: { userId: user.id, companyId: company.id, role },
       },
     ]);
+    // The notice about the mark covers the file that came with it: one save, one notice.
+    if (dto.evidenceFileId) {
+      await this.evidences.attach(tx, company.id, dto.evidenceFileId, { user, audit });
+    }
     return { id: company.id, noticeIds };
+  }
+
+  /** QT-36c c, Bảng 3.3a: a new company has no director, so the one of the root company is told. */
+  private async recordDualRolesNotice(
+    tx: Prisma.TransactionClient,
+    company: TStored,
+    actor: string,
+  ): Promise<string[]> {
+    const recipients = await this.controlRecipients.findForCompanyChange(tx, company.id, []);
+    return this.notifications.recordForAll(tx, recipients, {
+      kind: ENotificationKind.DualRolesAllowedControl,
+      payload: { actor, companyName: displayCompanyName(company), at: new Date().toISOString() },
+    });
   }
 
   /**

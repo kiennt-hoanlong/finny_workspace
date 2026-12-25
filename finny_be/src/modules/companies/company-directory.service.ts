@@ -15,6 +15,7 @@ import {
   IRecordHistoryEntry,
 } from '@finny/shared';
 import { Injectable, NotFoundException } from '@nestjs/common';
+import { Prisma } from '@prisma/client';
 import { PaginatedResult } from '../../common/dto/paginated-result';
 import { IAuthUser } from '../../common/interfaces/auth-user.interface';
 import { collectSubtree } from '../../common/rules/tree';
@@ -36,6 +37,12 @@ import {
   toRoleHolding,
 } from './company.view';
 import { CompanyListQueryDto } from './dto/company-list-query.dto';
+
+/** The filter "Thiếu tệp" (Bảng 3.8): dual roles allowed, no evidence file (QT-36c a). */
+const EVIDENCE_MISSING_WHERE = {
+  allowDualRoles: true,
+  dualRoleEvidences: { none: {} },
+} as const satisfies Prisma.CompanyWhereInput;
 
 interface ICompanyViewer {
   groupCells: string[];
@@ -61,8 +68,12 @@ export class CompanyDirectoryService {
     limit,
     skip,
     status,
+    evidenceMissing,
   }: CompanyListQueryDto): Promise<PaginatedResult<ICompanyListItem>> {
-    const where = { status };
+    const where: Prisma.CompanyWhereInput = {
+      status,
+      ...(evidenceMissing ? EVIDENCE_MISSING_WHERE : {}),
+    };
     const [rows, total] = await Promise.all([
       this.prisma.company.findMany({
         where,
@@ -115,6 +126,7 @@ export class CompanyDirectoryService {
         ...viewer,
         status: row.status,
         isRoot: row.parentCompanyId === null,
+        isDualRoleAllowed: row.allowDualRoles,
       }),
     );
   }
