@@ -4,6 +4,9 @@ import type { IUser } from './user';
 export const PASSWORD_MIN_LENGTH = 8;
 export const PASSWORD_MAX_LENGTH = 128;
 
+/** The login page of the web application: where a guest is sent, and what a mail points to. */
+export const LOGIN_PATH = '/login';
+
 /** Returned by login and refresh. */
 export interface ITokenPair {
   accessToken: string;

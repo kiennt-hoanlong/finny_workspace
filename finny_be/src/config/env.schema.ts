@@ -89,7 +89,8 @@ const envShape = z.object({
   FILE_STORAGE_TIMEOUT_MS: z.coerce.number().int().positive().default(60_000),
   CORS_ORIGINS: z.string().default(''),
   // The address users open Finny at, such as https://finny.hoanlong.vn: a notice links to the
-  // page it is about. Left out, notices carry no link.
+  // page it is about, and the mail with a temporary password names the login page. Left out, they
+  // carry no address.
   WEB_APP_URL: z
     .union([z.url(), z.literal('')])
     .default('')

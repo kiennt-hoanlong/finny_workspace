@@ -33,6 +33,7 @@ import {
   userListFiltersSchema,
   userListItemSchema,
 } from './support/schemas';
+import { TEMP_PASSWORD_TEXT } from './support/temporary-password-mail';
 
 const MAX_ATTEMPTS = Number(process.env.LOGIN_MAX_ATTEMPTS);
 const HOUR = 3_600_000;
@@ -464,11 +465,7 @@ describe('FIN-01 UC 4.4: the list of users and adding one', () => {
 
       const password = mailedPassword(NEW_PERSON.email);
       expect(mailsTo(NEW_PERSON.email, TEMP_PASSWORD_SUBJECT)).toHaveLength(1);
-      expect(mailsTo(NEW_PERSON.email, TEMP_PASSWORD_SUBJECT)[0]?.text).toMatch(
-        new RegExp(
-          `^Mật khẩu tạm của bạn là \\S+, dùng được đến ${TIME}\\. Hãy đăng nhập và đổi mật khẩu trước giờ đó$`,
-        ),
-      );
+      expect(mailsTo(NEW_PERSON.email, TEMP_PASSWORD_SUBJECT)[0]?.text).toMatch(TEMP_PASSWORD_TEXT);
       expect(JSON.stringify(reply.body)).not.toContain(password);
 
       await waitFor(() => mailsTo(ceo.email, CONTROL_SUBJECT).length === 1);
@@ -604,6 +601,7 @@ describe('FIN-01 UC 4.4: the list of users and adding one', () => {
 
       expect(reissued.data).toMatchObject({ email: NEW_PERSON.email, isMailed: true });
       expect(mailsTo(NEW_PERSON.email, TEMP_PASSWORD_SUBJECT)).toHaveLength(1);
+      expect(mailsTo(NEW_PERSON.email, TEMP_PASSWORD_SUBJECT)[0]?.text).toMatch(TEMP_PASSWORD_TEXT);
       const login = await signIn(app, NEW_PERSON.email, {
         password: mailedPassword(NEW_PERSON.email),
       });

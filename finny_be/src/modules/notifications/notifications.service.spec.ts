@@ -36,7 +36,17 @@ describe('NotificationsService', () => {
   };
   const users = { findEmail: jest.fn() };
   const mail = { send: jest.fn() };
-  const config = { get: () => RETRY_MS / 1000 } as unknown as ConfigService<TEnv, true>;
+  const configWith = (webAppUrl: string) =>
+    ({
+      get: (key: keyof TEnv) => (key === 'WEB_APP_URL' ? webAppUrl : RETRY_MS / 1000),
+    }) as unknown as ConfigService<TEnv, true>;
+  const serviceWith = (webAppUrl: string) =>
+    new NotificationsService(
+      prisma as unknown as PrismaService,
+      mail as unknown as MailService,
+      users as unknown as UsersService,
+      configWith(webAppUrl),
+    );
   let service: NotificationsService;
   let attempts: number;
 
@@ -50,12 +60,7 @@ describe('NotificationsService', () => {
       return Promise.resolve({ attempts });
     });
     users.findEmail.mockResolvedValue('qc@mindra.vn');
-    service = new NotificationsService(
-      prisma as unknown as PrismaService,
-      mail as unknown as MailService,
-      users as unknown as UsersService,
-      config,
-    );
+    service = serviceWith('https://finny.test');
   });
 
   afterEach(() => {
@@ -254,6 +259,18 @@ describe('NotificationsService', () => {
           sentAt: NOW,
         },
       });
+    });
+
+    it.each([
+      ['https://finny.test', 'Hãy đăng nhập Finny tại https://finny.test/login và đổi mật khẩu'],
+      ['', 'Hãy đăng nhập và đổi mật khẩu'],
+    ])('points to the login page of the address set, "%s"', async (webAppUrl, sentence) => {
+      await serviceWith(webAppUrl).sendTemporaryPassword(input);
+
+      expect(mail.send).toHaveBeenCalledWith(
+        expect.objectContaining({ text: expect.stringContaining(sentence) as string }),
+        undefined,
+      );
     });
 
     it('is marked failed and never tried again when the mail server refuses it', async () => {

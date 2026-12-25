@@ -87,10 +87,17 @@ const escapeHtml = (text: string): string =>
     .replaceAll('>', '&gt;')
     .replaceAll('"', '&quot;');
 
-/** The texts are those of FIN-01 Bảng 3.3a and 3.3d, word for word. */
-export const composeTemporaryPasswordMail = (password: string, validUntil: Date): TMailContent => ({
+/**
+ * The texts are those of FIN-01 Bảng 3.3a and 3.3d, word for word. `loginUrl` is `null` when the
+ * address of the web application is not set: the mail then names no address.
+ */
+export const composeTemporaryPasswordMail = (
+  password: string,
+  validUntil: Date,
+  loginUrl: string | null,
+): TMailContent => ({
   subject: 'Finny: mật khẩu tạm',
-  text: `Mật khẩu tạm của bạn là ${password}, dùng được đến ${formatDateTime(validUntil)}. Hãy đăng nhập và đổi mật khẩu trước giờ đó`,
+  text: `Mật khẩu tạm của bạn là ${password}, dùng được đến ${formatDateTime(validUntil)}. Hãy đăng nhập ${loginUrl === null ? '' : `Finny tại ${loginUrl} `}và đổi mật khẩu trước giờ đó`,
 });
 
 const composeTemporaryLockMail = (notice: ITemporaryLockNotice): TMailContent => ({

@@ -184,6 +184,8 @@ Finny gửi email bảo mật và thông báo kiểm soát ngay sau khi thay đ�
 
 ### Email mật khẩu tạm
 
+Email ghi địa chỉ trang đăng nhập, dạng chữ, lấy từ `WEB_APP_URL`. Môi trường chưa đặt biến này thì email không có địa chỉ.
+
 Email có mật khẩu tạm (tạo tài khoản, cấp lại, mở khóa, đổi email) chỉ gửi một lần và không bao giờ tự gửi lại, vì mật khẩu tạm không được lưu ở đâu ngoài email (FIN-04 QT-41). Gửi lỗi thì dòng thông báo ghi `FAILED` kèm lý do, màn hình báo cho quản trị viên, và quản trị viên bấm "Cấp mật khẩu tạm": việc đó sinh mật khẩu mới và một dòng thông báo mới.
 
 ## 10. Image cũ và dung lượng đĩa
