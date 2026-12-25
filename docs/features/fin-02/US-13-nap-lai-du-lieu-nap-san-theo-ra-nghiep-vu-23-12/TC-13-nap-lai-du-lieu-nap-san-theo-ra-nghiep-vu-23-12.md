@@ -136,3 +136,4 @@ Tên bước: 1a `account-attributes`, 1b `account-chart-23-12`, 2 `report-lines
 - E21: dòng gắn 1388 với Dư Nợ đưa thẳng vào database để giống dữ liệu có từ trước. Mở Sửa thì ô Cách lấy số để trống, vì cách cũ không còn trong danh sách chọn.
 - R05: màn hình gửi thẳng kiểm tài khoản 112; tài khoản con 11211 kiểm bằng e2e.
 - Thấy khi test, đã sửa trong story: Lịch sử thay đổi của tài khoản để trống tên người khi thay đổi do lệnh chạy tay. Nay hiện họ tên người chạy (`--run-by`).
+- Sửa kèm theo góp ý ngày 25/12/2026, lỗi có từ trước US-12: ba bảng của màn Chính sách kế toán cuộn ngang trong khung của bảng, cả trang không còn cuộn ngang ở cửa sổ 1440x900. Ảnh: artifacts/man-hinh-lua-chon-chinh-sach-bang-cuon-trong-khung.png.

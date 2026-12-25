@@ -61,7 +61,7 @@ export const PolicyChoiceTable = ({
   };
 
   return (
-    <DataGrid>
+    <DataGrid className={styles.tableScroll}>
       <GridHead>
         <GridRow>
           <GridHeaderCell>{t('policy.column.name')}</GridHeaderCell>

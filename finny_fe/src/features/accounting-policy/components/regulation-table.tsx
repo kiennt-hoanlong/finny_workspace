@@ -46,7 +46,7 @@ export const RegulationTable = ({
   }
 
   return (
-    <DataGrid>
+    <DataGrid className={styles.tableScroll}>
       <GridHead>
         <GridRow>
           <GridHeaderCell>{t('regulation.column.documentNo')}</GridHeaderCell>

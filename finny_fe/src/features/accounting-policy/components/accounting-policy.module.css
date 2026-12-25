@@ -121,3 +121,8 @@
   justify-content: flex-end;
   gap: var(--mindra-space-1);
 }
+
+/* A wide table scrolls in its own card, so the page and its heading stay in place. */
+.tableScroll {
+  overflow-x: auto;
+}
