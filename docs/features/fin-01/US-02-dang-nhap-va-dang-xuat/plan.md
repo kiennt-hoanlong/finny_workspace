@@ -367,7 +367,7 @@ TASK-1317 không đọc lại phiên, không thêm lời gọi `/auth/me`, khôn
 
 Khi rebase lên cơ chế đó, nếu `require-auth.tsx` bị sửa: giữ thứ tự chưa đăng nhập, nghỉ việc, mật khẩu tạm, không có pháp nhân.
 
-### Nếu BA trả lời khác đề xuất ở câu 16
+### Nếu sau này đổi quyết định ở câu 16
 
 | Trả lời | Chỗ phải đổi |
 | --- | --- |
