@@ -49,6 +49,20 @@ const tile = (
   path,
 });
 
+/** The two screens of FIN-01-HR, which the home page of Nhân sự leads to as well. */
+export const DEPARTMENTS_TILE = tile(
+  'departments',
+  GridIcon,
+  EAuditModule.Fin01Hr,
+  APP_PATHS.departments,
+);
+export const EMPLOYEES_TILE = tile(
+  'employees',
+  FileTextIcon,
+  EAuditModule.Fin01Hr,
+  APP_PATHS.employees,
+);
+
 /**
  * The tiles whose screen exists, in the order of the design (Figma "Hệ thống — tổng quan"). A
  * screen that ships adds its tile here, with its section when it is the first of it.
@@ -60,8 +74,8 @@ export const SYSTEM_SECTIONS: ISystemSection[] = [
     tiles: [
       tile('users', UsersIcon, EAuditModule.Fin01, APP_PATHS.users),
       tile('companies', BuildingIcon, EAuditModule.Fin01, APP_PATHS.companies),
-      tile('departments', GridIcon, EAuditModule.Fin01Hr, APP_PATHS.departments),
-      tile('employees', FileTextIcon, EAuditModule.Fin01Hr, APP_PATHS.employees),
+      DEPARTMENTS_TILE,
+      EMPLOYEES_TILE,
       tile('roles', LockIcon, EAuditModule.Fin01, APP_PATHS.roles),
       tile('accessReview', FileCheckIcon, EAuditModule.Fin01, APP_PATHS.accessReview),
       tile('sessions', HistoryIcon, EAuditModule.Fin01, APP_PATHS.sessions),
