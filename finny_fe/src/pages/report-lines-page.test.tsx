@@ -1,5 +1,7 @@
 import {
+  EAccountTermSplit,
   EApiErrorCode,
+  EBalanceNature,
   EPermissionAction,
   EReportLineMethod,
   EReportSign,
@@ -21,7 +23,7 @@ import {
 
 import { routes } from '../router';
 
-import type { IReportLine, IReportLineAccount } from '@finny/shared';
+import type { IAccountView, IReportLine, IReportLineAccount } from '@finny/shared';
 
 const { View, Create, Update, Delete } = EPermissionAction;
 const ROUTE = '/catalogs/report-lines';
@@ -88,7 +90,14 @@ const CASH = makeReportLineAccount({
 });
 const ACCOUNTS = [
   makeAccount({ id: 'acc-111', code: '111', name: 'Tiền mặt', parentId: null }),
-  makeAccount({ id: 'acc-131', code: '131', name: 'Phải thu của khách hàng', parentId: null }),
+  makeAccount({
+    id: 'acc-131',
+    code: '131',
+    name: 'Phải thu của khách hàng',
+    parentId: null,
+    balanceNature: EBalanceNature.Both,
+    termSplit: EAccountTermSplit.Split,
+  }),
   makeAccount({ id: 'acc-511', code: '511', name: 'Doanh thu', parentId: null }),
   makeAccount({ id: 'acc-911', code: '911', name: 'Xác định kết quả', parentId: null }),
 ];
@@ -102,7 +111,11 @@ interface IDb {
 /** The backend of the screen: answers `db`; the test answers the writes it checks. */
 const renderLines = (
   query = '',
-  options: { actions?: EPermissionAction[]; rows?: Record<string, IReportLineAccount[]> } = {},
+  options: {
+    actions?: EPermissionAction[];
+    rows?: Record<string, IReportLineAccount[]>;
+    accounts?: IAccountView[];
+  } = {},
 ) => {
   const db: IDb = {
     lines: [...B01, ...B02, ...B03],
@@ -117,7 +130,7 @@ const renderLines = (
     http.get('*/api/backend/report-lines/:lineId/accounts', ({ params }) =>
       HttpResponse.json(db.rows[String(params.lineId)] ?? []),
     ),
-    http.get('*/api/backend/accounts', () => HttpResponse.json(ACCOUNTS)),
+    http.get('*/api/backend/accounts', () => HttpResponse.json(options.accounts ?? ACCOUNTS)),
   );
   renderFin02App({
     routes,
@@ -305,12 +318,17 @@ describe('Danh mục › Chỉ tiêu báo cáo (FIN-02 UC 4.5)', () => {
     });
   });
 
-  it('E08, E12 offers the methods and terms the account takes', async () => {
+  it('E08, E12, US-13 H05 offers the methods and terms the account takes', async () => {
     renderLines('?line=134');
     const dialog = await openAdd();
 
     await pickAccount(dialog, 'Tài khoản', '131');
     expect(await optionsOf(dialog, 'Cách lấy số')).toHaveLength(11);
+    expect(
+      within(dialog).getByText(
+        'Tài khoản 131 là tài khoản lưỡng tính: chỉ chọn được cách lấy số chi tiết theo đối tác hoặc từng đối tượng',
+      ),
+    ).toBeInTheDocument();
     expect(await optionsOf(dialog, 'Kỳ hạn')).toEqual([
       'Chọn kỳ hạn',
       'Ngắn hạn',
@@ -320,6 +338,81 @@ describe('Danh mục › Chỉ tiêu báo cáo (FIN-02 UC 4.5)', () => {
     await pickAccount(dialog, 'Tài khoản', '111');
     expect(await optionsOf(dialog, 'Cách lấy số')).toHaveLength(18);
     expect(await optionsOf(dialog, 'Kỳ hạn')).toEqual(['Chọn kỳ hạn', 'Không tách']);
+  });
+
+  describe('US-13: what is offered follows the account itself, whatever its number', () => {
+    const dual = { balanceNature: EBalanceNature.Both, parentId: null };
+    const CHART = [
+      makeAccount({ id: 'acc-112', code: '112', parentId: null }),
+      makeAccount({ id: 'acc-1282', code: '1282', termSplit: EAccountTermSplit.Split }),
+      makeAccount({
+        id: 'acc-1288',
+        code: '1288',
+        termSplit: EAccountTermSplit.SplitWithCashEquivalent,
+      }),
+      makeAccount({ id: 'acc-1311', code: '1311', ...dual }),
+      makeAccount({ id: 'acc-1381', code: '1381' }),
+      makeAccount({ id: 'acc-3383', code: '3383', ...dual, balanceBySubAccount: true }),
+      makeAccount({ id: 'acc-1388', code: '1388', ...dual, termSplit: EAccountTermSplit.Split }),
+    ];
+    const openForm = async () => {
+      renderLines('?line=134', { accounts: CHART });
+      return openAdd();
+    };
+    const BY_SUB_ACCOUNT = 'Tổng dư Nợ từng tài khoản chi tiết';
+
+    it('H06, E19, E20, E17 the methods', async () => {
+      const dialog = await openForm();
+
+      await pickAccount(dialog, 'Tài khoản', '3383');
+      const methods = await optionsOf(dialog, 'Cách lấy số');
+      expect(methods).toHaveLength(13);
+      expect(methods).toContain(BY_SUB_ACCOUNT);
+      expect(
+        within(dialog).getByText(
+          'Tài khoản 3383 là tài khoản lưỡng tính: chỉ chọn được cách lấy số chi tiết theo đối tác, từng đối tượng hoặc từng tài khoản chi tiết',
+        ),
+      ).toBeInTheDocument();
+      await pickAccount(dialog, 'Tài khoản', '1311');
+      expect(await optionsOf(dialog, 'Cách lấy số')).toHaveLength(11);
+      await pickAccount(dialog, 'Tài khoản', '1381');
+      expect(await optionsOf(dialog, 'Cách lấy số')).toHaveLength(18);
+      expect(within(dialog).queryByText(/là tài khoản lưỡng tính/)).not.toBeInTheDocument();
+    });
+
+    it('H07 the terms, filled in when there is only one', async () => {
+      const dialog = await openForm();
+
+      await pickAccount(dialog, 'Tài khoản', '1282');
+      expect(await optionsOf(dialog, 'Kỳ hạn')).toEqual([
+        'Chọn kỳ hạn',
+        'Ngắn hạn',
+        'Dài hạn',
+        'Không tách',
+      ]);
+      await pickAccount(dialog, 'Tài khoản', '1288');
+      expect(await optionsOf(dialog, 'Kỳ hạn')).toContain('Tương đương tiền');
+      await pickAccount(dialog, 'Tài khoản', '112');
+      expect(await optionsOf(dialog, 'Kỳ hạn')).toEqual(['Chọn kỳ hạn', 'Không tách']);
+      expect(within(dialog).getByRole('combobox', { name: 'Kỳ hạn' })).toHaveTextContent(
+        'Không tách',
+      );
+    });
+
+    it('E22 another account clears the choice it does not take', async () => {
+      const dialog = await openForm();
+      const choiceOf = (field: string) => within(dialog).getByRole('combobox', { name: field });
+
+      await pickAccount(dialog, 'Tài khoản', '1288');
+      await choose(dialog, 'Kỳ hạn', 'Tương đương tiền');
+      await pickAccount(dialog, 'Tài khoản', '1282');
+      expect(choiceOf('Kỳ hạn')).toHaveTextContent('Chọn kỳ hạn');
+
+      await pickAccount(dialog, 'Tài khoản', '3383');
+      await choose(dialog, 'Cách lấy số', BY_SUB_ACCOUNT);
+      await pickAccount(dialog, 'Tài khoản', '1388');
+      expect(choiceOf('Cách lấy số')).toHaveTextContent('Chọn cách lấy số');
+    });
   });
 
   it('E11, H15 asks for a contra account on B02 with a turnover only, and drops it after', async () => {

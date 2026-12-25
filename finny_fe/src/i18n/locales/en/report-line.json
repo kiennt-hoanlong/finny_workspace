@@ -83,7 +83,8 @@
     "signPlaceholder": "Choose a sign",
     "term": "Term",
     "termPlaceholder": "Choose a term",
-    "dualHint": "Account {{account}} can hold both balances: choose an amount detailed by partner or by object"
+    "dualHint": "Account {{account}} can hold both balances: choose an amount detailed by partner or by object",
+    "dualHintBySubAccount": "Account {{account}} can hold both balances: choose an amount detailed by partner, by object or by sub-account"
   },
   "method": {
     "DEBIT_BALANCE": "Debit balance",
@@ -132,9 +133,10 @@
     },
     "REPORT_LINE_ACCOUNT_TAKEN": "This row is already on the line. Edit the existing row",
     "REPORT_LINE_ACCOUNT_METHOD_NOT_ALLOWED": "Account {{account}} can hold both balances. Choose an amount detailed by partner or by object",
+    "REPORT_LINE_ACCOUNT_METHOD_NOT_ALLOWED_BY_SUB_ACCOUNT": "Account {{account}} can hold both balances. Choose an amount detailed by partner, by object or by sub-account",
     "REPORT_LINE_ACCOUNT_CONTRA_NOT_TURNOVER": "A contra account goes with a turnover only. Remove the contra account or change the amount taken",
     "REPORT_LINE_ACCOUNT_TERM_NOT_ALLOWED": "Account {{account}} is not split by term. Choose Not split",
-    "REPORT_LINE_ACCOUNT_CASH_EQUIVALENT": "Only account 1281 takes Cash equivalent. Choose another term",
+    "REPORT_LINE_ACCOUNT_CASH_EQUIVALENT": "Account {{account}} does not take Cash equivalent. Choose another term",
     "REPORT_LINE_ACCOUNT_PRIVATE": "Account {{account}} belongs to {{company}} alone. Choose a shared account",
     "REPORT_LINE_ACCOUNT_INACTIVE": "Account {{account}} is no longer in use. Choose an account in use",
     "REPORT_LINE_ACCOUNT_CONTRA_ON_B01": "A contra account is for B02 and B03 only. Remove the contra account",

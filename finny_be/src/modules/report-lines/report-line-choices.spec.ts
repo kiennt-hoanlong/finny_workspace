@@ -1,4 +1,6 @@
 import {
+  EAccountTermSplit,
+  EBalanceNature,
   EReportLineMethod,
   EReportTemplate,
   EReportTerm,
@@ -6,6 +8,7 @@ import {
   getReportLineTitle,
   getReportTerms,
   takesContraAccount,
+  TReportAccount,
 } from '@finny/shared';
 
 const { Short, Long, CashEquivalent, None } = EReportTerm;
@@ -23,17 +26,26 @@ const QT_26_B: EReportLineMethod[] = [
   EReportLineMethod.CreditTurnoverExclClosing,
 ];
 
-/** The rules both sides share (`@finny/shared`), which has no test runner of its own. */
-describe('getReportLineMethods (QT-26, issue #73)', () => {
-  it.each(['131', '331', '138', '338', '334', '141'])(
-    'E08 gives %s the ten methods of QT-26 b',
-    (code) => {
-      expect(getReportLineMethods(code)).toEqual(QT_26_B);
-    },
-  );
+const accountOf = (
+  balanceNature: EBalanceNature | null,
+  attributes: Partial<TReportAccount> = {},
+): TReportAccount => ({
+  balanceNature,
+  termSplit: EAccountTermSplit.None,
+  balanceBySubAccount: false,
+  ...attributes,
+});
 
-  it('E08, E09 gives 333 the two methods per sub-account as well', () => {
-    expect(new Set(getReportLineMethods('333'))).toEqual(
+/** The rules both sides share (`@finny/shared`), which has no test runner of its own. */
+describe('getReportLineMethods (QT-26)', () => {
+  it('H05, E19 gives an account of both balances the ten methods of QT-26 b', () => {
+    expect(getReportLineMethods(accountOf(EBalanceNature.Both))).toEqual(QT_26_B);
+  });
+
+  it('H06, E20 gives it the two methods per sub-account when it may read them', () => {
+    const account = accountOf(EBalanceNature.Both, { balanceBySubAccount: true });
+
+    expect(new Set(getReportLineMethods(account))).toEqual(
       new Set([
         ...QT_26_B,
         EReportLineMethod.DebitBalanceBySubAccount,
@@ -42,35 +54,31 @@ describe('getReportLineMethods (QT-26, issue #73)', () => {
     );
   });
 
-  it.each(['111', '3387', '1381', null])(
-    'E08, E09 gives %s every method but the one of B03',
-    (code) => {
-      const methods = getReportLineMethods(code);
-      expect(methods).toHaveLength(17);
-      expect(methods).not.toContain(EReportLineMethod.CashFlowLine);
-    },
-  );
+  it.each([
+    accountOf(EBalanceNature.Debit),
+    accountOf(EBalanceNature.Credit),
+    accountOf(EBalanceNature.Credit, { balanceBySubAccount: true }),
+    accountOf(null),
+    null,
+  ])('E17 gives %j every method but the one of B03', (account) => {
+    const methods = getReportLineMethods(account);
+
+    expect(methods).toHaveLength(17);
+    expect(methods).not.toContain(EReportLineMethod.CashFlowLine);
+  });
 });
 
-describe('getReportTerms (Bảng 4.5 dòng 6, issue #73)', () => {
+describe('getReportTerms (Bảng 4.5 trường 6)', () => {
   it.each([
-    [['111'], [None]],
-    [['131'], [Short, Long, None]],
-    [
-      ['3411', '341'],
-      [Short, Long, None],
-    ],
-    [
-      ['1281', '128'],
-      [Short, Long, CashEquivalent, None],
-    ],
-    [
-      ['12811', '1281', '128'],
-      [Short, Long, CashEquivalent, None],
-    ],
-    [['128'], [None]],
-  ])('E12, E55 gives the chain %j the terms %j', (chain, terms) => {
-    expect(getReportTerms(chain)).toEqual(terms);
+    [EAccountTermSplit.None, [None]],
+    [EAccountTermSplit.Split, [Short, Long, None]],
+    [EAccountTermSplit.SplitWithCashEquivalent, [Short, Long, CashEquivalent, None]],
+  ])('H07 gives an account %s the terms %j', (termSplit, terms) => {
+    expect(getReportTerms(accountOf(EBalanceNature.Debit, { termSplit }))).toEqual(terms);
+  });
+
+  it('gives no choice before an account is chosen', () => {
+    expect(getReportTerms(null)).toEqual([None]);
   });
 });
 

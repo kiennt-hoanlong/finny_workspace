@@ -939,13 +939,13 @@ export const EApiErrorCode = {
   ReportLineAccountFieldRequired: 'REPORT_LINE_ACCOUNT_FIELD_REQUIRED',
   /** 5a (QT-25). */
   ReportLineAccountTaken: 'REPORT_LINE_ACCOUNT_TAKEN',
-  /** 5b (QT-26). `mentions`: the account. */
+  /** 5b (QT-26). `mentions`: the account, then `BY_SUB_ACCOUNT_MENTION` when it takes that too. */
   ReportLineAccountMethodNotAllowed: 'REPORT_LINE_ACCOUNT_METHOD_NOT_ALLOWED',
   /** 5d: a contra account without a turnover method. */
   ReportLineAccountContraNotTurnover: 'REPORT_LINE_ACCOUNT_CONTRA_NOT_TURNOVER',
-  /** Issue #69 dòng 11: an account that is not split by term. `mentions`: the account. */
+  /** 5e: an account that is not split by term. `mentions`: the account. */
   ReportLineAccountTermNotAllowed: 'REPORT_LINE_ACCOUNT_TERM_NOT_ALLOWED',
-  /** Issue #69 dòng 11: "Tương đương tiền" on an account other than 1281 and those under it. */
+  /** 5e: "Tương đương tiền" on an account split without it. `mentions`: the account. */
   ReportLineAccountCashEquivalent: 'REPORT_LINE_ACCOUNT_CASH_EQUIVALENT',
   /**
    * QT-04, issue #69 dòng 17: a company's own account. `mentions`: the account, the company, the

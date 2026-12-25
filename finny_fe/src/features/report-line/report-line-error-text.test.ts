@@ -29,6 +29,11 @@ describe('getReportLineErrorText (UC 4.5)', () => {
       'Tài khoản 131 là tài khoản lưỡng tính. Hãy chọn cách lấy số chi tiết theo đối tác hoặc từng đối tượng',
     ],
     [
+      EApiErrorCode.ReportLineAccountMethodNotAllowed,
+      ['333', 'BY_SUB_ACCOUNT'],
+      'Tài khoản 333 là tài khoản lưỡng tính. Hãy chọn cách lấy số chi tiết theo đối tác, từng đối tượng hoặc từng tài khoản chi tiết',
+    ],
+    [
       EApiErrorCode.ReportLineAccountContraNotTurnover,
       [],
       'Tài khoản đối ứng chỉ dùng với cách lấy số phát sinh. Hãy bỏ tài khoản đối ứng hoặc đổi cách lấy số',
@@ -40,8 +45,8 @@ describe('getReportLineErrorText (UC 4.5)', () => {
     ],
     [
       EApiErrorCode.ReportLineAccountCashEquivalent,
-      [],
-      'Chỉ tài khoản 1281 chọn được Tương đương tiền. Hãy chọn kỳ hạn khác',
+      ['131'],
+      'Tài khoản 131 không chọn được Tương đương tiền. Hãy chọn kỳ hạn khác',
     ],
     [
       EApiErrorCode.ReportLineAccountPrivate,

@@ -1,8 +1,11 @@
 import {
+  BY_SUB_ACCOUNT_MENTION,
+  EAccountScope,
   EApiErrorCode,
   EAuditAction,
   EAuditModule,
   EAuditObjectType,
+  EBalanceNature,
   EPermissionAction,
   EReportLineMethod,
   EReportSign,
@@ -11,11 +14,13 @@ import {
 } from '@finny/shared';
 import { CompanyRole } from '@prisma/client';
 import { z } from 'zod';
+import { DEFAULT_ATTRIBUTES } from '../src/testing/report-attributes.fixtures';
 import { allow, IGroup, ISession, openSession, setUpGroup } from './support/actors';
 import { IReply } from './support/api';
 import { ITestApp, startApp } from './support/app';
 import { reportLineAccountSchema, reportLineSchema } from './support/catalog-schemas';
 import { resetDatabase } from './support/database';
+import { setReportAttributes } from './support/report-attributes';
 import { mentionsSchema } from './support/schemas';
 import { seedCatalogs } from './support/seed-catalogs';
 
@@ -58,6 +63,24 @@ describe('FIN-02 UC 4.5: accounts of the report lines (e2e)', () => {
     term: EReportTerm.Short,
     ...overrides,
   });
+
+  /** "Thêm tài khoản con", shared, on the screen of the chart. */
+  const addChildOf = async (parent: string, code: string, balanceNature: EBalanceNature) => {
+    const { id, type } = await app.prisma.account.findFirstOrThrow({ where: { code: parent } });
+    const reply = await app.api.post('/accounts', {
+      ...as(ktt),
+      body: {
+        scope: EAccountScope.Shared,
+        parentId: id,
+        code,
+        name: `Tài khoản con ${code}`,
+        type,
+        balanceNature,
+        acknowledgeMissingRegulation: true,
+      },
+    });
+    expect(reply.status).toBe(201);
+  };
 
   const as = (session: ISession) => ({ ...session, ip: IP });
   const add = (session: ISession, line: string, sent: object): Promise<IReply> =>
@@ -135,6 +158,7 @@ describe('FIN-02 UC 4.5: accounts of the report lines (e2e)', () => {
   beforeEach(async () => {
     await resetDatabase(app.prisma);
     seedCatalogs();
+    await setReportAttributes(app.prisma);
     group = await setUpGroup(app);
     ktt = await openSession(app, group.people.chiefAccountant.email, {
       ip: IP,
@@ -405,12 +429,9 @@ describe('FIN-02 UC 4.5: accounts of the report lines (e2e)', () => {
     expect(await rowsOf(line)).toEqual([row]);
   });
 
-  it('E55 an account under 1281 or 341 follows it', async () => {
-    const parent = await app.prisma.account.findFirstOrThrow({ where: { code: '1281' } });
-    await app.prisma.account.create({
-      data: { code: '12811', name: 'Kỳ hạn 3 tháng', level: 3, type: 'ASSET', parentId: parent.id },
-    });
-    const line = await lineId('B01', '134');
+  it('E55, US-13 H08 a child added under 1281 takes cash equivalents, as its parent does', async () => {
+    await addChildOf('1281', '12811', EBalanceNature.Debit);
+    const line = await lineId('B01', '112');
 
     const replies = [
       await add(
@@ -422,6 +443,110 @@ describe('FIN-02 UC 4.5: accounts of the report lines (e2e)', () => {
     ];
 
     expect(replies.map(({ status }) => status)).toEqual([201, 201]);
+  });
+
+  it('US-13 R01, R02, R03, R04 5b reads the balance of the account itself', async () => {
+    await addChildOf('131', '1311', EBalanceNature.Both);
+    const line = await lineId('B01', '136');
+    const none = { term: EReportTerm.None };
+    const { NetBalance, DebitBalanceBySubAccount, CreditBalanceBySubAccount } = EReportLineMethod;
+    const refused = EApiErrorCode.ReportLineAccountMethodNotAllowed;
+    const preloaded = await rowsOf(line);
+
+    const answers = [
+      await add(ktt, line, await body('1388', { method: NetBalance, ...none })),
+      await add(ktt, line, await body('333', { method: CreditBalance, ...none })),
+      await add(ktt, line, await body('1388', { method: DebitBalanceBySubAccount, ...none })),
+      await add(ktt, line, await body('1311', { method: NetBalance, ...none })),
+    ].map(answerOf);
+
+    expect(answers).toEqual([
+      [refused, ['1388']],
+      [refused, ['333', BY_SUB_ACCOUNT_MENTION]],
+      [refused, ['1388']],
+      [refused, ['1311']],
+    ]);
+    expect(await rowsOf(line)).toEqual(preloaded);
+    expect(
+      await app.prisma.auditLog.count({
+        where: { objectType: EAuditObjectType.ReportLineAccount },
+      }),
+    ).toBe(0);
+    // H06, E20, E17: what the same rules let through.
+    await added(line, await body('3383', { method: DebitBalanceBySubAccount, ...none }));
+    await added(line, await body('33311', { method: CreditBalanceBySubAccount, ...none }));
+    await added(line, await body('1381', { method: NetBalance, ...none }));
+  });
+
+  it('US-13 R05, R06, R07 5e reads how the account is split by term', async () => {
+    await addChildOf('1121', '11211', EBalanceNature.Debit);
+    const line = await lineId('B01', '134');
+    const { Short, Long, CashEquivalent } = EReportTerm;
+    const method = DebitBalance;
+
+    const answers = [
+      await add(ktt, line, await body('112', { method, term: Short })),
+      await add(ktt, line, await body('11211', { method, term: Long })),
+      await add(ktt, line, await body('131', { term: CashEquivalent })),
+      await add(ktt, line, await body('1282', { method, term: CashEquivalent })),
+    ].map(answerOf);
+
+    expect(answers).toEqual([
+      [EApiErrorCode.ReportLineAccountTermNotAllowed, ['112']],
+      [EApiErrorCode.ReportLineAccountTermNotAllowed, ['11211']],
+      [EApiErrorCode.ReportLineAccountCashEquivalent, ['131']],
+      [EApiErrorCode.ReportLineAccountCashEquivalent, ['1282']],
+    ]);
+    expect(await rowsOf(line)).toEqual([]);
+  });
+
+  it('US-13 E21 a row from before the rules still shows, and is saved once its method is one', async () => {
+    const line = await lineId('B01', '136');
+    const none = { term: EReportTerm.None };
+    await app.prisma.reportLineAccount.create({
+      data: {
+        reportLineId: line,
+        accountId: await accountId('1388'),
+        method: DebitBalance,
+        sign: EReportSign.Plus,
+        term: EReportTerm.None,
+      },
+    });
+    const row = (await rowsOf(line)).find(({ account }) => account?.code === '1388');
+    if (!row) throw new Error('The row is not listed');
+
+    expect(answerOf(await edit(ktt, line, row))).toEqual([
+      EApiErrorCode.ReportLineAccountMethodNotAllowed,
+      ['1388'],
+    ]);
+    const saved = await edit(ktt, line, row, {
+      ...none,
+      method: EReportLineMethod.DebitBalanceByObject,
+    });
+    expect(saved.status).toBe(200);
+  });
+
+  it('US-13 E18 before the seed update every account is refused by the values of the columns', async () => {
+    await app.prisma.account.updateMany({ data: DEFAULT_ATTRIBUTES });
+    await app.prisma.account.updateMany({
+      where: { code: '1381' },
+      data: { balanceNature: EBalanceNature.Both },
+    });
+    const line = await lineId('B01', '134');
+    const none = { term: EReportTerm.None };
+    const bySubAccount = EReportLineMethod.DebitBalanceBySubAccount;
+
+    const answers = [
+      await add(ktt, line, await body('1282', { method: DebitBalance })),
+      await add(ktt, line, await body('3383', { method: bySubAccount, ...none })),
+      await add(ktt, line, await body('1381', { method: DebitBalance, ...none })),
+    ].map(answerOf);
+
+    expect(answers).toEqual([
+      [EApiErrorCode.ReportLineAccountTermNotAllowed, ['1282']],
+      [EApiErrorCode.ReportLineAccountMethodNotAllowed, ['3383']],
+      [EApiErrorCode.ReportLineAccountMethodNotAllowed, ['1381']],
+    ]);
   });
 
   it('R01, R02, R03, R56 names every empty field (5c)', async () => {
@@ -495,14 +620,14 @@ describe('FIN-02 UC 4.5: accounts of the report lines (e2e)', () => {
 
     expect(answers).toEqual([
       [code.ReportLineAccountMethodNotAllowed, ['131']],
-      [code.ReportLineAccountMethodNotAllowed, ['333']],
+      [code.ReportLineAccountMethodNotAllowed, ['333', BY_SUB_ACCOUNT_MENTION]],
       [code.ReportLineAccountMethodNotAllowed, ['131']],
       [code.ReportLineAccountContraNotTurnover, []],
       [code.ReportLineAccountContraOnB01, []],
       [code.ReportLineAccountPrivate, ['64171', group.hoanLong.name, 'accountId']],
       [code.ReportLineAccountPrivate, ['64171', group.hoanLong.name, 'contraAccountId']],
       [code.ReportLineAccountTermNotAllowed, ['111']],
-      [code.ReportLineAccountCashEquivalent, []],
+      [code.ReportLineAccountCashEquivalent, ['131']],
       [code.ReportLineAccountCashFlowMethod, []],
       [code.ReportLineAccountCashFlowMethod, []],
     ]);

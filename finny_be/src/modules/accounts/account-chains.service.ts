@@ -1,10 +1,10 @@
-import { ECatalogStatus } from '@finny/shared';
+import { ECatalogStatus, TReportAccount } from '@finny/shared';
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { visibleAt } from './account.view';
 
 /** What a catalogue shared by the group checks of an account at any level (QT-04, QT-02 b). */
-export interface IAccountChainFact {
+export interface IAccountChainFact extends TReportAccount {
   id: string;
   code: string;
   /** The company whose own account it is, as messages name it; `null`: shared by the group. */
@@ -19,6 +19,9 @@ const LINK_SELECT = {
   code: true,
   parentId: true,
   status: true,
+  balanceNature: true,
+  termSplit: true,
+  balanceBySubAccount: true,
   company: { select: { name: true } },
 } satisfies Prisma.AccountSelect;
 
@@ -56,6 +59,9 @@ export class AccountChainsService {
           code: row.code,
           companyName: row.company?.name ?? null,
           isActive: row.status === ECatalogStatus.Active,
+          balanceNature: row.balanceNature,
+          termSplit: row.termSplit,
+          balanceBySubAccount: row.balanceBySubAccount,
           chain: chainOf(row),
         };
         return [[id, fact] as const];

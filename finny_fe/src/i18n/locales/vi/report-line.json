@@ -83,7 +83,8 @@
     "signPlaceholder": "Chọn dấu",
     "term": "Kỳ hạn",
     "termPlaceholder": "Chọn kỳ hạn",
-    "dualHint": "Tài khoản {{account}} là tài khoản lưỡng tính: chỉ chọn được cách lấy số chi tiết theo đối tác hoặc từng đối tượng"
+    "dualHint": "Tài khoản {{account}} là tài khoản lưỡng tính: chỉ chọn được cách lấy số chi tiết theo đối tác hoặc từng đối tượng",
+    "dualHintBySubAccount": "Tài khoản {{account}} là tài khoản lưỡng tính: chỉ chọn được cách lấy số chi tiết theo đối tác, từng đối tượng hoặc từng tài khoản chi tiết"
   },
   "method": {
     "DEBIT_BALANCE": "Dư Nợ",
@@ -132,9 +133,10 @@
     },
     "REPORT_LINE_ACCOUNT_TAKEN": "Dòng này đã có trong chỉ tiêu. Hãy sửa dòng đã có",
     "REPORT_LINE_ACCOUNT_METHOD_NOT_ALLOWED": "Tài khoản {{account}} là tài khoản lưỡng tính. Hãy chọn cách lấy số chi tiết theo đối tác hoặc từng đối tượng",
+    "REPORT_LINE_ACCOUNT_METHOD_NOT_ALLOWED_BY_SUB_ACCOUNT": "Tài khoản {{account}} là tài khoản lưỡng tính. Hãy chọn cách lấy số chi tiết theo đối tác, từng đối tượng hoặc từng tài khoản chi tiết",
     "REPORT_LINE_ACCOUNT_CONTRA_NOT_TURNOVER": "Tài khoản đối ứng chỉ dùng với cách lấy số phát sinh. Hãy bỏ tài khoản đối ứng hoặc đổi cách lấy số",
     "REPORT_LINE_ACCOUNT_TERM_NOT_ALLOWED": "Tài khoản {{account}} không tách kỳ hạn. Hãy chọn Không tách",
-    "REPORT_LINE_ACCOUNT_CASH_EQUIVALENT": "Chỉ tài khoản 1281 chọn được Tương đương tiền. Hãy chọn kỳ hạn khác",
+    "REPORT_LINE_ACCOUNT_CASH_EQUIVALENT": "Tài khoản {{account}} không chọn được Tương đương tiền. Hãy chọn kỳ hạn khác",
     "REPORT_LINE_ACCOUNT_PRIVATE": "Tài khoản {{account}} là tài khoản riêng của {{company}}. Hãy chọn tài khoản dùng chung",
     "REPORT_LINE_ACCOUNT_INACTIVE": "Tài khoản {{account}} đã ngừng dùng. Hãy chọn tài khoản đang dùng",
     "REPORT_LINE_ACCOUNT_CONTRA_ON_B01": "Tài khoản đối ứng chỉ dùng cho B02, B03. Hãy bỏ tài khoản đối ứng",

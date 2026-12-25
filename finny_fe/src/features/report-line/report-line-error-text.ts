@@ -1,4 +1,8 @@
-import { EApiErrorCode, REPORT_LINE_ACCOUNT_REQUIRED_FIELDS } from '@finny/shared';
+import {
+  BY_SUB_ACCOUNT_MENTION,
+  EApiErrorCode,
+  REPORT_LINE_ACCOUNT_REQUIRED_FIELDS,
+} from '@finny/shared';
 
 import {
   formatVnMomentText,
@@ -33,7 +37,7 @@ const MENTIONS: Partial<Record<EApiErrorCode, readonly string[]>> = {
   [EApiErrorCode.ReportLineAccountMethodNotAllowed]: ['account'],
   [EApiErrorCode.ReportLineAccountContraNotTurnover]: [],
   [EApiErrorCode.ReportLineAccountTermNotAllowed]: ['account'],
-  [EApiErrorCode.ReportLineAccountCashEquivalent]: [],
+  [EApiErrorCode.ReportLineAccountCashEquivalent]: ['account'],
   [EApiErrorCode.ReportLineAccountPrivate]: ['account', 'company'],
   [EApiErrorCode.ReportLineAccountInactive]: ['account'],
   [EApiErrorCode.ReportLineAccountContraOnB01]: [],
@@ -110,6 +114,12 @@ export const getReportLineErrorText = (
   if (code === EApiErrorCode.ReportLineAccountFieldRequired) {
     const [field] = getReportLineErrorFields(error);
     return field ? t(`error.required.${field}`) : tCommon(getErrorTextKey(error));
+  }
+  if (
+    code === EApiErrorCode.ReportLineAccountMethodNotAllowed &&
+    mentions.includes(BY_SUB_ACCOUNT_MENTION)
+  ) {
+    return t(`error.${code}_BY_SUB_ACCOUNT`, { account: mentions[0] ?? '' });
   }
   const names = MENTIONS[code];
   if (names) return t(`error.${code}`, pickMentionValues(error, names));

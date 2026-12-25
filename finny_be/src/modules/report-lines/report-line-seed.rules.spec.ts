@@ -8,8 +8,14 @@ import {
   takesContraAccount,
   getReportLineMethods,
   getReportTerms,
+  TReportAccount,
 } from '@finny/shared';
-import { parseCsv } from '../accounts/account-seed.rules';
+import {
+  DEFAULT_ATTRIBUTES,
+  SEEDED_ATTRIBUTES,
+  SEEDED_NATURES,
+} from '../../testing/report-attributes.fixtures';
+import { parseCsv, toSeedAccounts } from '../accounts/account-seed.rules';
 import {
   composeReportLineAccountsSql,
   composeReportLinesSql,
@@ -101,23 +107,28 @@ describe('toSeedReportLineAccounts (QT-24 c, nap-san-dong-gan-chi-tieu.csv)', ()
     );
   });
 
-  it('E04 holds no row of B01, B02 the rules of the form would refuse (issue #73)', () => {
-    const parents = new Map(
-      read('nap-san-tai-khoan-tt99.csv')
-        .slice(1)
-        .map((fields) => [fields[0] ?? '', fields[3] ?? '']),
+  it('E04 holds no row of B01, B02 the rules of the form would refuse', () => {
+    const chart = new Map(
+      toSeedAccounts(read('nap-san-tai-khoan-tt99.csv')).accounts.map(
+        ({ code, balanceNature }): [string, TReportAccount] => [
+          code,
+          {
+            ...DEFAULT_ATTRIBUTES,
+            ...SEEDED_ATTRIBUTES[code],
+            balanceNature: SEEDED_NATURES[code] ?? balanceNature,
+          },
+        ],
+      ),
     );
-    const chainOf = (code: string): string[] =>
-      code === '' ? [] : [code, ...chainOf(parents.get(code) ?? '')];
-    const refused = accounts.filter(
-      (row) =>
-        row.accountCode !== null &&
-        !(
-          getReportLineMethods(row.accountCode).includes(row.method) &&
-          getReportTerms(chainOf(row.accountCode)).includes(row.term) &&
-          (row.contraAccountCode === null || takesContraAccount(row.template, row.method))
-        ),
-    );
+    const refused = accounts.filter((row) => {
+      if (row.accountCode === null) return false;
+      const account = chart.get(row.accountCode) ?? null;
+      return !(
+        getReportLineMethods(account).includes(row.method) &&
+        getReportTerms(account).includes(row.term) &&
+        (row.contraAccountCode === null || takesContraAccount(row.template, row.method))
+      );
+    });
 
     expect(refused).toEqual([]);
   });

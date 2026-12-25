@@ -1,10 +1,19 @@
+import { EAccountTermSplit, EBalanceNature } from './account';
+import type { IAccountView } from './account';
 import { EReportLineMethod, EReportTemplate, EReportTerm } from './report-line';
 
 /**
- * Which "Cách lấy số" and "Kỳ hạn" an account may take (FIN-02 QT-26, Bảng 4.5 dòng 6, as the BA
- * settled them in issue #73). The one place these rules are written: the backend refuses by them,
- * the form offers by them, and a test checks the preloaded rows by them.
+ * Which "Cách lấy số" and "Kỳ hạn" an account may take (FIN-02 QT-26, Bảng 4.5 trường 3, 6), read
+ * from the account itself, never from its number or the accounts above it: a new child has the
+ * values of its parent. The one place these rules are written: the backend refuses by them, the
+ * form offers by them, and a test checks the preloaded rows by them.
  */
+
+/** What the rules read of an account. */
+export type TReportAccount = Pick<
+  IAccountView,
+  'balanceNature' | 'termSplit' | 'balanceBySubAccount'
+>;
 
 const {
   DebitTurnover,
@@ -15,20 +24,6 @@ const {
   CreditBalanceBySubAccount,
   CashFlowLine,
 } = EReportLineMethod;
-
-/** QT-26 a: these numbers alone, not the accounts under them (3387) nor those added later. */
-const DUAL_BALANCE_ACCOUNTS: ReadonlySet<string> = new Set([
-  '131',
-  '331',
-  '138',
-  '338',
-  '333',
-  '334',
-  '141',
-]);
-
-/** Each account under 333 is one tax, so its own balance per sub-account nets nothing out. */
-const TAX_ACCOUNT = '333';
 
 const TURNOVER_METHODS: ReadonlySet<EReportLineMethod> = new Set([
   DebitTurnover,
@@ -53,46 +48,40 @@ const CHOSEN_METHODS: readonly EReportLineMethod[] = Object.values(EReportLineMe
   (method) => method !== CashFlowLine,
 );
 
-export const isDualBalanceAccount = (accountCode: string): boolean =>
-  DUAL_BALANCE_ACCOUNTS.has(accountCode);
+/** "Lấy số từng tài khoản chi tiết": each account below holds one object, so nothing nets out. */
+const SUB_ACCOUNT_METHODS: ReadonlySet<EReportLineMethod> = new Set([
+  DebitBalanceBySubAccount,
+  CreditBalanceBySubAccount,
+]);
+
+/** QT-26 a: "Tài khoản lưỡng tính". */
+export const isDualBalanceAccount = ({ balanceNature }: TReportAccount): boolean =>
+  balanceNature === EBalanceNature.Both;
 
 /** The methods an account may take, in the order of Bảng 4.5; every one before it is chosen. */
-export const getReportLineMethods = (accountCode: string | null): EReportLineMethod[] => {
-  if (accountCode === null || !isDualBalanceAccount(accountCode)) return [...CHOSEN_METHODS];
+export const getReportLineMethods = (account: TReportAccount | null): EReportLineMethod[] => {
+  if (account === null || !isDualBalanceAccount(account)) return [...CHOSEN_METHODS];
   return CHOSEN_METHODS.filter(
     (method) =>
       DUAL_BALANCE_METHODS.has(method) ||
-      (accountCode === TAX_ACCOUNT &&
-        (method === DebitBalanceBySubAccount || method === CreditBalanceBySubAccount)),
+      (account.balanceBySubAccount && SUB_ACCOUNT_METHODS.has(method)),
   );
 };
 
-/** Bảng 4.5 dòng 6: the accounts split by term, with every account under them. */
-const TERM_ACCOUNTS: ReadonlySet<string> = new Set([
-  '131',
-  '1281',
-  '1283',
-  '1388',
-  '242',
-  '244',
-  '331',
-  '3387',
-  '3388',
-  '341',
-  '344',
-]);
-
-/** "Tương đương tiền" is a term of this account and of those under it only. */
-export const CASH_EQUIVALENT_ACCOUNT = '1281';
-
 /**
- * The terms an account may take. `accountChain` holds its number, then the number of each account
- * above it, since a child follows its parent.
+ * The second of the `mentions` of `REPORT_LINE_ACCOUNT_METHOD_NOT_ALLOWED`, when the account may
+ * also be read per sub-account: 5b then offers it too.
  */
-export const getReportTerms = (accountChain: readonly string[]): EReportTerm[] => {
-  if (!accountChain.some((code) => TERM_ACCOUNTS.has(code))) return [EReportTerm.None];
+export const BY_SUB_ACCOUNT_MENTION = 'BY_SUB_ACCOUNT';
+
+/** The terms an account may take; before it is chosen, "Không tách" alone. */
+export const getReportTerms = (account: TReportAccount | null): EReportTerm[] => {
+  const termSplit = account?.termSplit ?? EAccountTermSplit.None;
+  if (termSplit === EAccountTermSplit.None) return [EReportTerm.None];
   return Object.values(EReportTerm).filter(
-    (term) => term !== EReportTerm.CashEquivalent || accountChain.includes(CASH_EQUIVALENT_ACCOUNT),
+    (term) =>
+      term !== EReportTerm.CashEquivalent ||
+      termSplit === EAccountTermSplit.SplitWithCashEquivalent,
   );
 };
 
