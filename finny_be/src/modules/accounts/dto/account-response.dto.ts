@@ -1,4 +1,6 @@
 import {
+  EAccountDueDateSource,
+  EAccountTermSplit,
   EAccountType,
   EBalanceNature,
   ECatalogStatus,
@@ -67,6 +69,18 @@ export class AccountResponseDto implements IAccountView {
 
   @ApiProperty({ enum: ECatalogStatus })
   status!: ECatalogStatus;
+
+  @ApiProperty({
+    enum: EAccountTermSplit,
+    description: '"Kỳ hạn": the terms its rows on a report may take',
+  })
+  termSplit!: EAccountTermSplit;
+
+  @ApiProperty({ description: '"Lấy số từng tài khoản chi tiết" on the reports' })
+  balanceBySubAccount!: boolean;
+
+  @ApiProperty({ enum: EAccountDueDateSource, nullable: true })
+  dueDateSource!: EAccountDueDateSource | null;
 
   @ApiProperty({ description: '"Riêng": an own account of the working company' })
   isOwn!: boolean;

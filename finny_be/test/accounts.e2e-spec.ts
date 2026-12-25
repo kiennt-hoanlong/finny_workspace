@@ -1,5 +1,7 @@
 import {
+  EAccountDueDateSource,
   EAccountScope,
+  EAccountTermSplit,
   EAccountType,
   EApiErrorCode,
   EAuditAction,
@@ -247,6 +249,90 @@ describe('FIN-02 UC 4.1, 4.2: chart of accounts', () => {
         status: ECatalogStatus.Active,
       });
       expect(await lines(EAuditAction.Create)).toHaveLength(1);
+    });
+
+    it('US-13 H03, E06, E07 a new child takes the three report attributes of its parent', async () => {
+      const deposits = {
+        termSplit: EAccountTermSplit.SplitWithCashEquivalent,
+        balanceBySubAccount: false,
+        dueDateSource: EAccountDueDateSource.TermDepositList,
+      };
+      const byHand = {
+        termSplit: EAccountTermSplit.Split,
+        balanceBySubAccount: false,
+        dueDateSource: EAccountDueDateSource.PaymentTermManual,
+      };
+      const tax = { termSplit: EAccountTermSplit.None, balanceBySubAccount: true };
+      const defaults = {
+        termSplit: EAccountTermSplit.None,
+        balanceBySubAccount: false,
+        dueDateSource: null,
+      };
+      const parents = {
+        '12811': (await shared('1281', null, deposits)).id,
+        '33341': (await shared('3334', null, tax)).id,
+        '64211': (await shared('6421', null)).id,
+      };
+      const other = await shared('3388', null, byHand);
+      const addChild = async (scope: EAccountScope, code: string, parentId: string) => {
+        const reply = await add(ktt, { scope, parentId, code, name: `Tài khoản con ${code}` });
+        expect(reply.status).toBe(201);
+        return accountSchema.parse(reply.data);
+      };
+
+      const deposit = await addChild(EAccountScope.Shared, '12811', parents['12811']);
+      expect(deposit).toMatchObject(deposits);
+      // A child of an account a user added: as its own parent, whatever the seeded one above says.
+      expect(await addChild(EAccountScope.Shared, '128111', deposit.id)).toMatchObject(deposits);
+      expect(await addChild(EAccountScope.Company, '33881', other.id)).toMatchObject(byHand);
+      expect(await addChild(EAccountScope.Shared, '33341', parents['33341'])).toMatchObject({
+        ...tax,
+        dueDateSource: null,
+      });
+      expect(await addChild(EAccountScope.Shared, '64211', parents['64211'])).toMatchObject(
+        defaults,
+      );
+    });
+
+    it('US-13 E08 its balance is the one chosen, not the one of the parent', async () => {
+      const parent = await shared('1381', null, { type: EAccountType.Asset });
+
+      const reply = await add(ktt, {
+        scope: EAccountScope.Shared,
+        parentId: parent.id,
+        code: '13812',
+        name: 'Tài sản thiếu tại kho',
+        type: EAccountType.Asset,
+        balanceNature: EBalanceNature.Both,
+      });
+
+      expect(accountSchema.parse(reply.data).balanceNature).toBe(EBalanceNature.Both);
+    });
+
+    it('US-13 R08 refuses an attribute sent by the caller, on a new account and on an edit', async () => {
+      const parent = await shared('6421', null);
+      const body = { scope: EAccountScope.Shared, parentId: parent.id, code: '64211', name: 'Con' };
+
+      for (const attribute of [
+        { termSplit: EAccountTermSplit.Split },
+        { balanceBySubAccount: true },
+        { dueDateSource: EAccountDueDateSource.AllocationSchedule },
+      ]) {
+        const refusal = `property ${Object.keys(attribute).join()} should not exist`;
+        const added = await add(ktt, { ...body, ...attribute });
+        expect(added.status).toBe(400);
+        expect(JSON.stringify(added.body)).toContain(refusal);
+        const edit = await app.api.patch(`/accounts/${parent.id}`, {
+          ...ktt,
+          ip: IP,
+          body: attribute,
+        });
+        expect(edit.status).toBe(400);
+        expect(JSON.stringify(edit.body)).toContain(refusal);
+      }
+
+      expect(await app.prisma.account.count({ where: { code: '64211' } })).toBe(0);
+      expect(await lines(EAuditAction.Create)).toHaveLength(0);
     });
 
     it('R07, R08, R09, R09b, E03 apply QT-05 to codes', async () => {

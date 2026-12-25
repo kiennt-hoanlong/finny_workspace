@@ -5,7 +5,7 @@ import {
   OPENING_CASH_LINE_CODE,
 } from '@finny/shared';
 
-import type { IAccountView, IReportLine, IReportLineAccount } from '@finny/shared';
+import type { IAccountView, IReportLine, IReportLineAccount, TReportAccount } from '@finny/shared';
 
 import type { TTreeNodeKind } from '@mindra-ui';
 
@@ -75,14 +75,7 @@ export const composeLineText = ({ code, name }: IReportLine): string =>
   `${code} ${getReportLineTitle(name)}`;
 
 /** What the form reads of an account. */
-export type TAccountRow = Pick<IAccountView, 'id' | 'code' | 'parentId'>;
-
-/** The number of an account, then of those above it: a term follows the account above. */
-export const getAccountChain = (accounts: readonly TAccountRow[], id: string): string[] => {
-  const account = accounts.find((row) => row.id === id);
-  if (!account) return [];
-  return [account.code, ...getAccountChain(accounts, account.parentId ?? '')];
-};
+export type TAccountRow = Pick<IAccountView, 'id' | 'code'> & TReportAccount;
 
 /** Bảng 4.5 of a row to edit, or of a new one: every field is chosen. */
 export const toFormValues = (row: IReportLineAccount | null): IReportLineAccountFormValues => ({

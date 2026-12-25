@@ -72,7 +72,7 @@ export interface IRecordHistoryEntry {
   /** Unique in the answer: one log line can give several rows. */
   id: string;
   occurredAt: string;
-  /** `null` when the system acted on its own. */
+  /** Who ran the command for a change no user made; `null` when the system acted on its own. */
   actorName: string | null;
   change: ERecordHistoryChange;
   /** Set exactly when `change` is `UPDATED`. */

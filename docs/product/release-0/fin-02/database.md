@@ -215,6 +215,9 @@ erDiagram
         enum manualControlLevel
         boolean isStandard
         enum status
+        enum termSplit
+        boolean balanceBySubAccount
+        enum dueDateSource
     }
     fiscal_years {
         text id PK
@@ -701,6 +704,11 @@ Bước 2, trường thêm vì chức năng (số là số chức năng trong us
 | `postingLocked` | boolean | 4. Sửa | khóa ghi sổ (QT-11) |
 | `unlockRegulationId` | FK `accounting_regulations`, trống được | 4. Sửa | căn cứ khi bỏ khóa ghi sổ; khóa ngoại thêm ở đợt 4 |
 | `manualControlLevel` | enum | 5. Đổi mức kiểm soát lập tay | `FREE` (lập tay bình thường), `SENSITIVE` (lập tay cần đính kèm tệp), `BLOCKED` (không lập tay được) (QT-81) |
+| `termSplit` | enum | 14. Gắn tài khoản vào chỉ tiêu | cột Kỳ hạn của tệp: quyết định các kỳ hạn dòng gắn được chọn (Bảng 4.5 trường 6). Mặc định `NONE` |
+| `balanceBySubAccount` | boolean | 14 | cột Lấy số từng tài khoản chi tiết: tài khoản lưỡng tính được chọn thêm hai cách từng tài khoản chi tiết (QT-26 b). Mặc định Không |
+| `dueDateSource` | enum, trống được | FIN-13, FIN-14 | cột Nguồn ngày đến hạn; FIN-02 chỉ lưu. Trống: tài khoản không tách kỳ hạn |
+
+Ba cột cuối thêm 25/12/2026 (US-13) bằng migration `20261225090000_fin02_account_report_attributes`. Không màn hình nào của Release 0 hiện hay sửa được; API tài khoản có trả. Tài khoản con mới thêm chép cả ba của tài khoản cấp trên. Tính chất số dư quyết định tài khoản có phải lưỡng tính không (QT-26 a), không còn danh sách số hiệu trong code.
 
 Chức năng không cần cột riêng: 1 tìm không phân biệt dấu (dùng `unaccent`) và cột "Được hạch toán" (tính lúc đọc); 2 xuất Excel; 6 ngừng dùng, dùng lại (đổi `status`); 7 xóa (khóa ngoại `Restrict` chặn).
 
@@ -726,12 +734,21 @@ Giá trị enum:
 | `type` | `RESULT` | Xác định kết quả kinh doanh | Tài khoản 911 |
 | `balanceNature` | `DEBIT` | Dư Nợ | Số dư bình thường nằm bên Nợ |
 | `balanceNature` | `CREDIT` | Dư Có | Số dư bình thường nằm bên Có |
-| `balanceNature` | `BOTH` | Lưỡng tính | Có thể dư Nợ hoặc dư Có theo từng đối tượng (131, 331, 138, 338, 333, 334, 141); báo cáo phải lấy số chi tiết theo đối tượng, không bù trừ (QT-26) |
+| `balanceNature` | `BOTH` | Lưỡng tính | Có thể dư Nợ hoặc dư Có theo từng đối tượng (131, 331, 138, 338, 333, 334, 141 và tài khoản con, trừ 1381, 1383, 3381, 3387); báo cáo phải lấy số chi tiết theo đối tượng, không bù trừ (QT-26) |
 | `manualControlLevel` | `FREE` | Tự do | Bút toán lập tay ghi vào bình thường |
 | `manualControlLevel` | `SENSITIVE` | Nhạy cảm | Bút toán lập tay cần đính kèm tệp; thiếu tệp vẫn ghi sổ, bút toán hiện nhãn Thiếu tệp (QT-81 d) |
 | `manualControlLevel` | `BLOCKED` | Chặn | Không nhận dòng của bút toán lập tay; phải lập bằng chứng từ của phân hệ tương ứng |
 | `status` | `ACTIVE` | Đang dùng | Chọn được trên chứng từ và khai báo mới |
 | `status` | `INACTIVE` | Ngừng dùng | Không chọn được trên chứng từ và khai báo mới; sổ và báo cáo cũ vẫn hiện (QT-02) |
+| `termSplit` | `NONE` | Không tách | Dòng gắn chỉ chọn được Không tách |
+| `termSplit` | `SPLIT` | Tách | Thêm Ngắn hạn, Dài hạn. Ví dụ 131, 1282 |
+| `termSplit` | `SPLIT_WITH_CASH_EQUIVALENT` | Tách, có Tương đương tiền | Thêm cả Tương đương tiền: 1281, 1288 |
+| `dueDateSource` | `PAYMENT_TERM_RECEIVABLE` | Hạn thanh toán, tự tính theo số ngày Phải thu | 131 |
+| `dueDateSource` | `PAYMENT_TERM_PAYABLE` | Hạn thanh toán, tự tính theo số ngày Phải trả | 331 |
+| `dueDateSource` | `PAYMENT_TERM_MANUAL` | Hạn thanh toán, nhập tay | 1282, 1288, 1388, 244, 3388, 344 |
+| `dueDateSource` | `ALLOCATION_SCHEDULE` | Lịch phân bổ | 242, 3387 |
+| `dueDateSource` | `LOAN_REPAYMENT_SCHEDULE` | Lịch trả nợ khoản vay | 1283, 341, 3411, 3412 |
+| `dueDateSource` | `TERM_DEPOSIT_LIST` | Danh sách tiền gửi có kỳ hạn | 1281 |
 
 Dữ liệu minh họa:
 
@@ -742,7 +759,7 @@ Dữ liệu minh họa:
 | 13881 | Phải thu khác, chi tiết riêng | Hoàn Long | 1388 | ASSET | false | ACTIVE |
 | 136 | Phải thu nội bộ | trống | trống | ASSET | true | ACTIVE |
 
-Dữ liệu nạp: 195 tài khoản theo `finny_be/prisma/seed-data/nap-san-tai-khoan-tt99.csv` (16 cột đầu), `isStandard` bật. 1111 và 1121 được bật thêm Theo dõi nguyên tệ theo QT-08 vì cấp trên 111, 112 có bật mà tệp để Không.
+Dữ liệu nạp: 195 tài khoản theo `finny_be/prisma/seed-data/nap-san-tai-khoan-tt99.csv` (16 cột đầu), `isStandard` bật. 1111 và 1121 được bật thêm Theo dõi nguyên tệ theo QT-08 vì cấp trên 111, 112 có bật mà tệp để Không. Sau khi chạy lệnh cập nhật dữ liệu nạp sẵn (mục 6) là 199 tài khoản.
 
 ### Đợt 2: năm tài chính và kỳ (4.3)
 
@@ -1686,7 +1703,7 @@ Bước 2, trường thêm vì chức năng:
 | `term` | enum | 14 | kỳ hạn: `SHORT` (ngắn hạn), `LONG` (dài hạn), `CASH_EQUIVALENT` (tương đương tiền), `NONE` (không tách) |
 | `isSeeded` | boolean | 14 | dòng gắn nạp sẵn: không xóa (ngoại lệ 6a); dòng nạp sẵn của B03 không sửa, không xóa (QT-91 e) |
 
-Ràng buộc: unique `(reportLineId, accountId, method, contraAccountId, term)` coi `NULL` là trùng (QT-25). CHECK: `accountId` trống khi và chỉ khi `method` là `CASH_FLOW_LINE` (chốt 23/12/2026). Nạp sẵn 155 dòng: B01 111, B02 23, B03 21, bằng migration `20261223090100_fin02_seed_report_lines`.
+Ràng buộc: unique `(reportLineId, accountId, method, contraAccountId, term)` coi `NULL` là trùng (QT-25). CHECK: `accountId` trống khi và chỉ khi `method` là `CASH_FLOW_LINE` (chốt 23/12/2026). Nạp sẵn 155 dòng: B01 111, B02 23, B03 21, bằng migration `20261223090100_fin02_seed_report_lines`; 164 dòng (B01 115, B02 28, B03 21) sau khi chạy lệnh cập nhật dữ liệu nạp sẵn.
 
 Giá trị enum:
 
@@ -1851,6 +1868,19 @@ Năm tệp CSV của BA đã đưa vào `finny_be/prisma/seed-data/`, chép nguy
 | `nap-san-dong-gan-chi-tieu.csv` | 155 (B01 111, B02 23, B03 21) | mẫu báo cáo, mã số, tài khoản, cách lấy số, tài khoản đối ứng, dấu, kỳ hạn; bản fa60771 của repo BA (23/12/2026, issue #77) | `report_line_accounts` |
 | `nap-san-anh-xa-luu-chuyen-tien.csv` | 84 | chiều, tài khoản đối ứng, nghiệp vụ mẫu, mã chỉ tiêu, tên chỉ tiêu | `cash_flow_mappings` |
 
+**Bản 23/12/2026 (US-13).** Bốn tệp của BA ở bản `8d57d9a` nằm trong thư mục riêng `finny_be/prisma/seed-data/2026-12-23/`, cùng `nap-san-anh-xa-luu-chuyen-tien.csv` 93 dòng do dev chép từ Bảng 4.19b của đặc tả (BA không có tệp này). Tệp ở bảng trên giữ nguyên từng byte vì migration đã merge sinh ra từ chúng. Không có migration nạp lại: database dựng từ migration mang dữ liệu cũ, rồi lệnh `node dist/seed-update.js` so hai bản tệp và đổi những dòng người dùng chưa sửa ([operations.md mục 13](../../../operations.md#13-cập-nhật-dữ-liệu-nạp-sẵn)).
+
+| Bước của lệnh | Bảng | Đổi gì | Sau bước |
+| --- | --- | --- | --- |
+| `account-attributes` | `accounts` | ba cột mới của 33 tài khoản nạp sẵn và của tài khoản con người dùng đã thêm dưới chúng | |
+| `account-chart-23-12` | `accounts` | tính chất số dư của 1381, 1383, 3381, 3387; thêm 5112, 5118, 215121, 215122 | 199 tài khoản nạp sẵn |
+| `report-lines-23-12` | `report_lines`, `report_line_accounts` | B01 411 thôi là dòng tổng; đổi 12, thêm 9 dòng gắn | 164 dòng gắn nạp sẵn |
+| `sample-entries-23-12` | `sample_entry_lines` | 29 dòng của 24 nghiệp vụ sang 1111, 1121, 3341 | 87 dòng |
+| `cash-flow-mappings-23-12` | `cash_flow_mappings` | thêm 11 dòng nối | 95 dòng nối nạp sẵn |
+| `misa-lookup-23-12` | `misa_accounts` | tài khoản Finny của 7 dòng tra | 95 dòng có, 23 dòng trống |
+
+Để lại tới khi TASK-1306 xong: xóa hai dòng nối 413 (bước `cash-flow-mappings-413` đã viết, chưa nằm trong danh sách chạy, sau đó còn 93 dòng) và xóa 4131, 4132 (197 tài khoản, 22 dòng tra trống).
+
 Còn thiếu. BA đã trả lời năm mục đầu ngày 14/12/2026 và mục 6 ngày 15/12/2026 trên trang câu hỏi gửi BA; trạng thái từng mục ở bảng dưới:
 
 | # | Thiếu gì | BA trả lời | Trạng thái |
@@ -1863,7 +1893,7 @@ Còn thiếu. BA đã trả lời năm mục đầu ngày 14/12/2026 và mục 6
 | 7 | Chỉ tiêu cấp trên của từng chỉ tiêu báo cáo (để hiện cây chỉ tiêu ở 4.5) | Tệp mẫu báo cáo có cột Chỉ tiêu cấp trên; QT-24 e: cây dựng từ cột này, không suy từ công thức | xong: nạp `report_lines.parentId` bằng migration `20261223090100_fin02_seed_report_lines` |
 | 6 | Danh mục tài khoản MISA theo Thông tư 133 và bảng gợi ý nối Thông tư 99 sang Thông tư 133 | 15/12/2026: Finny vẫn nạp sẵn cả hai, như đặc tả v1.70; tệp tài khoản Thông tư 99 giữ hai cột MISA (tài khoản MISA gợi ý, trạng thái chọn). Kiểm cùng ngày: tài liệu bàn giao vẫn là v1.68, tệp tài khoản chỉ có sáu cột, chưa có tệp danh mục tài khoản MISA | xong 23/12/2026: BA bỏ bảng gợi ý nối, thay bằng bảng tra một chiều; tệp 118 tài khoản và tệp tài khoản 17 cột ở bản `d246e9e` |
 
-Khi BA đính lại tệp: chép vào `finny_be/prisma/seed-data/` rồi sinh một migration mới bằng `prisma/generate-account-seed.ts` (tài khoản) hoặc `prisma/generate-report-seed.ts` (chỉ tiêu, dòng gắn, dòng nối); không sửa migration đã merge.
+Khi BA đính lại tệp (chủ dự án chốt 24/12/2026): chép vào một thư mục mới trong `finny_be/prisma/seed-data/`, đặt tên theo ngày, và viết một bước của lệnh `seed-update`; không sinh migration dữ liệu mới, không sửa migration và tệp đã merge.
 
 ## 7. Các bước làm
 

@@ -1,15 +1,18 @@
 import {
   ACCOUNT_TRACKING_FIELDS,
+  EAccountDueDateSource,
+  EAccountTermSplit,
   EAccountType,
   EBalanceNature,
   EManualControlLevel,
   isLooserControlLevel,
 } from '@finny/shared';
 import type { TAccountTracking, TAccountTrackingField } from '@finny/shared';
-import { hasParentCodePrefix, inheritTracking } from './account.rules';
+import { hasParentCodePrefix, inheritReportAttributes, inheritTracking } from './account.rules';
+import type { TReportAttributes } from './account.rules';
 
 /** One account of the BA's file `nap-san-tai-khoan-tt99.csv`, as the chart stores it. */
-export interface ISeedAccount extends TAccountTracking {
+export interface ISeedAccount extends TAccountTracking, TReportAttributes {
   code: string;
   name: string;
   nameEn: string | null;
@@ -39,22 +42,42 @@ const TYPE_WORDS: Readonly<Record<string, EAccountType>> = {
   'Xác định kết quả kinh doanh': EAccountType.Result,
 };
 
-const BALANCE_WORDS: Readonly<Record<string, EBalanceNature>> = {
+export const BALANCE_WORDS: Readonly<Record<string, EBalanceNature>> = {
   'Dư Nợ': EBalanceNature.Debit,
   'Dư Có': EBalanceNature.Credit,
   'Lưỡng tính': EBalanceNature.Both,
 };
 
-const CONTROL_WORDS: Readonly<Record<string, EManualControlLevel>> = {
+export const CONTROL_WORDS: Readonly<Record<string, EManualControlLevel>> = {
   'Tự do': EManualControlLevel.Free,
   'Nhạy cảm': EManualControlLevel.Sensitive,
   Chặn: EManualControlLevel.Blocked,
+};
+
+export const TERM_SPLIT_WORDS: Readonly<Record<string, EAccountTermSplit>> = {
+  'Không tách': EAccountTermSplit.None,
+  Tách: EAccountTermSplit.Split,
+  'Tách, có Tương đương tiền': EAccountTermSplit.SplitWithCashEquivalent,
+};
+
+export const DUE_DATE_WORDS: Readonly<Record<string, EAccountDueDateSource | null>> = {
+  '': null,
+  'Hạn thanh toán, tự tính theo số ngày Phải thu': EAccountDueDateSource.PaymentTermReceivable,
+  'Hạn thanh toán, tự tính theo số ngày Phải trả': EAccountDueDateSource.PaymentTermPayable,
+  'Hạn thanh toán, nhập tay': EAccountDueDateSource.PaymentTermManual,
+  'Lịch phân bổ': EAccountDueDateSource.AllocationSchedule,
+  'Lịch trả nợ khoản vay': EAccountDueDateSource.LoanRepaymentSchedule,
+  'Danh sách tiền gửi có kỳ hạn': EAccountDueDateSource.TermDepositList,
 };
 
 const YES_NO: Readonly<Record<string, boolean>> = { Có: true, Không: false };
 
 /** Columns 7 to 13 of the file, in the order of `ACCOUNT_TRACKING_FIELDS`. */
 const FIRST_TRACKING_COLUMN = 6;
+
+/** The word the file writes for `value`: how a value is named to whoever runs the seed update. */
+export const toSeedWord = <T>(words: Readonly<Record<string, T>>, value: T): string =>
+  Object.entries(words).find(([, known]) => known === value)?.[0] ?? String(value);
 
 /** RFC 4180: a quoted field may hold commas, line ends and doubled quotes. */
 export const parseCsv = (text: string): string[][] => {
@@ -109,6 +132,8 @@ const wordOf = <T>(
 
 /** The 16 columns the chart reads; the 17th is for the old MISA accounts (`misa-account-seed.rules`). */
 const CHART_COLUMNS = 16;
+/** Columns 18 to 20, "Kỳ hạn" to "Nguồn ngày đến hạn": in the BA's file since 23/12/2026. */
+const FIRST_ATTRIBUTE_COLUMN = 17;
 
 const cell = (fields: readonly string[], column: number): string => fields[column]?.trim() ?? '';
 
@@ -125,6 +150,14 @@ const toAccount = (fields: string[], header: string[]): Omit<ISeedAccount, 'leve
       word(YES_NO, FIRST_TRACKING_COLUMN + offset),
     ]),
   ) as TAccountTracking;
+  const attributes: TReportAttributes =
+    header.length > FIRST_ATTRIBUTE_COLUMN
+      ? {
+          termSplit: word(TERM_SPLIT_WORDS, FIRST_ATTRIBUTE_COLUMN),
+          balanceBySubAccount: word(YES_NO, FIRST_ATTRIBUTE_COLUMN + 1),
+          dueDateSource: word(DUE_DATE_WORDS, FIRST_ATTRIBUTE_COLUMN + 2),
+        }
+      : inheritReportAttributes(null);
   return {
     code,
     name: cell(fields, 1),
@@ -136,6 +169,7 @@ const toAccount = (fields: string[], header: string[]): Omit<ISeedAccount, 'leve
     isForeignMonetaryItem: word(YES_NO, 13),
     postingLocked: word(YES_NO, 14),
     manualControlLevel: word(CONTROL_WORDS, 15),
+    ...attributes,
   };
 };
 

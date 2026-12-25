@@ -1,5 +1,8 @@
 import {
+  BY_SUB_ACCOUNT_MENTION,
+  EAccountTermSplit,
   EApiErrorCode,
+  EBalanceNature,
   EReportLineMethod,
   EReportSign,
   EReportTemplate,
@@ -10,20 +13,27 @@ import {
   findLineConflict,
   findMissingFields,
   findSaveConflict,
+  IAccountFacts,
   ISaveFacts,
 } from './report-line-account.rules';
 
-const accountOf = (code: string, chain: string[] = [code]) => ({
+const accountOf = (code: string, attributes: Partial<IAccountFacts> = {}): IAccountFacts => ({
   code,
-  chain,
+  balanceNature: EBalanceNature.Debit,
+  termSplit: EAccountTermSplit.None,
+  balanceBySubAccount: false,
   companyName: null,
   isActive: true,
   isKept: false,
+  ...attributes,
 });
+const { Split, SplitWithCashEquivalent } = EAccountTermSplit;
+const RECEIVABLE = accountOf('131', { balanceNature: EBalanceNature.Both, termSplit: Split });
+const TAX = accountOf('333', { balanceNature: EBalanceNature.Both, balanceBySubAccount: true });
 
 const VALID: ISaveFacts = {
   template: EReportTemplate.B01,
-  account: accountOf('131'),
+  account: RECEIVABLE,
   method: EReportLineMethod.DebitBalanceByPartner,
   contraAccount: null,
   term: EReportTerm.Short,
@@ -72,16 +82,39 @@ describe('findSaveConflict (4.5 bước 5, the diagram)', () => {
   });
 
   it.each([
-    ['131', EReportLineMethod.DebitBalance],
-    ['131', EReportLineMethod.NetBalance],
-    ['331', EReportLineMethod.OpeningCreditBalance],
-    ['131', EReportLineMethod.DebitBalanceBySubAccount],
-    ['333', EReportLineMethod.CreditBalance],
-  ])('R04 to R08 5b refuses %s with %s', (code, method) => {
-    expect(conflictOf({ account: accountOf(code), method, term: EReportTerm.None })).toEqual({
+    [RECEIVABLE, EReportLineMethod.DebitBalance],
+    [RECEIVABLE, EReportLineMethod.NetBalance],
+    [RECEIVABLE, EReportLineMethod.OpeningCreditBalance],
+    [RECEIVABLE, EReportLineMethod.DebitBalanceBySubAccount],
+    [
+      accountOf('1311', { balanceNature: EBalanceNature.Both, termSplit: Split }),
+      EReportLineMethod.NetBalance,
+    ],
+  ])('US-13 R01, R03, R04 5b refuses %j with %s, naming the account', (account, method) => {
+    expect(conflictOf({ account, method, term: EReportTerm.None })).toEqual({
       code: EApiErrorCode.ReportLineAccountMethodNotAllowed,
-      mentions: [code],
+      mentions: [account.code],
     });
+  });
+
+  it('US-13 R02 5b says so of an account that may be read per sub-account', () => {
+    const none = { account: TAX, term: EReportTerm.None };
+
+    expect(conflictOf({ ...none, method: EReportLineMethod.CreditBalance })).toEqual({
+      code: EApiErrorCode.ReportLineAccountMethodNotAllowed,
+      mentions: ['333', BY_SUB_ACCOUNT_MENTION],
+    });
+    expect(conflictOf({ ...none, method: EReportLineMethod.CreditBalanceBySubAccount })).toBeNull();
+  });
+
+  it('US-13 E17 lets every method through once the account holds one balance', () => {
+    expect(
+      conflictOf({
+        account: accountOf('1381'),
+        method: EReportLineMethod.NetBalance,
+        term: EReportTerm.None,
+      }),
+    ).toBeNull();
   });
 
   it('R10 5d a contra account without a turnover, before B01 is looked at', () => {
@@ -97,29 +130,36 @@ describe('findSaveConflict (4.5 bước 5, the diagram)', () => {
     ).toBe(EApiErrorCode.ReportLineAccountContraOnB01);
   });
 
-  it('R16 a term the account does not take (issue #69 dòng 11)', () => {
-    const cash = { account: accountOf('111'), method: EReportLineMethod.DebitBalance };
-    expect(conflictOf(cash)).toEqual({
-      code: EApiErrorCode.ReportLineAccountTermNotAllowed,
-      mentions: ['111'],
-    });
-    expect(conflictOf({ term: EReportTerm.CashEquivalent })?.code).toBe(
-      EApiErrorCode.ReportLineAccountCashEquivalent,
-    );
-    expect(conflictOf({ ...cash, term: EReportTerm.CashEquivalent })?.code).toBe(
-      EApiErrorCode.ReportLineAccountCashEquivalent,
-    );
-  });
+  it.each([EReportTerm.Short, EReportTerm.Long, EReportTerm.CashEquivalent])(
+    'US-13 R05 5e refuses %s on an account that is not split',
+    (term) => {
+      const facts = { account: accountOf('11211'), method: EReportLineMethod.DebitBalance, term };
 
-  it('E55 an account follows the one above it', () => {
-    expect(
-      conflictOf({
-        account: accountOf('12811', ['12811', '1281', '128']),
-        method: EReportLineMethod.DebitBalance,
-        term: EReportTerm.CashEquivalent,
-      }),
-    ).toBeNull();
-  });
+      expect(conflictOf(facts)).toEqual({
+        code: EApiErrorCode.ReportLineAccountTermNotAllowed,
+        mentions: ['11211'],
+      });
+    },
+  );
+
+  it.each([RECEIVABLE, accountOf('1282', { termSplit: Split })])(
+    'US-13 R06, R07 5e refuses cash equivalents on an account split without them: %j',
+    (account) => {
+      expect(conflictOf({ account, term: EReportTerm.CashEquivalent })).toEqual({
+        code: EApiErrorCode.ReportLineAccountCashEquivalent,
+        mentions: [account.code],
+      });
+    },
+  );
+
+  it.each([EReportTerm.Short, EReportTerm.CashEquivalent, EReportTerm.None])(
+    'US-13 H08 lets %s through on an account split with cash equivalents',
+    (term) => {
+      const account = accountOf('12811', { termSplit: SplitWithCashEquivalent });
+
+      expect(conflictOf({ account, method: EReportLineMethod.DebitBalance, term })).toBeNull();
+    },
+  );
 
   it('R14 names the company of its own account, either side (issue #69 dòng 17)', () => {
     const own = { ...accountOf('64171'), companyName: 'Hoàn Long' };

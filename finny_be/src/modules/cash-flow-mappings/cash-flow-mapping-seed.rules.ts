@@ -10,7 +10,7 @@ export interface ISeedCashFlowMapping {
   lineCode: string | null;
 }
 
-const DIRECTION_WORDS: Readonly<Record<string, CashFlowDirection>> = {
+export const DIRECTION_WORDS: Readonly<Record<string, CashFlowDirection>> = {
   'Tiền vào': CashFlowDirection.INFLOW,
   'Tiền ra': CashFlowDirection.OUTFLOW,
 };

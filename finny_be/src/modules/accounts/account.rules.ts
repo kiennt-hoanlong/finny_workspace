@@ -2,6 +2,7 @@ import {
   ACCOUNT_TRACKING_FIELDS,
   ALWAYS_POSTABLE_ACCOUNT_CODE,
   EAccountPostingBlock,
+  EAccountTermSplit,
   ECatalogStatus,
   ECatalogStatusFilter,
   EManualControlLevel,
@@ -97,6 +98,19 @@ export const inheritTracking = (
   Object.fromEntries(
     ACCOUNT_TRACKING_FIELDS.map((field) => [field, parent[field] || asked[field] === true]),
   ) as TAccountTracking;
+
+/** What the reports read of an account, on no screen: "Kỳ hạn" and the two beside it (Bảng 4.5). */
+export type TReportAttributes = Pick<
+  IAccountView,
+  'termSplit' | 'balanceBySubAccount' | 'dueDateSource'
+>;
+
+/** UC 4.2 bước 2: a new account has those of its parent; without one, the values of the columns. */
+export const inheritReportAttributes = (parent: TReportAttributes | null): TReportAttributes => ({
+  termSplit: parent?.termSplit ?? EAccountTermSplit.None,
+  balanceBySubAccount: parent?.balanceBySubAccount ?? false,
+  dueDateSource: parent?.dueDateSource ?? null,
+});
 
 /**
  * Issue #14: what one reader is told of the accounts raised. A shared account, or an own account

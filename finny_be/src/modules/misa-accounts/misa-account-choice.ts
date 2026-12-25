@@ -18,6 +18,20 @@ const valuesOf = (account: IChosenAccount | null) => ({
   finnyAccountCode: account?.code ?? null,
 });
 
+/** The line of the log of a row that changes its account. The lookup is shared by the group. */
+export const composeMisaAccountEntry = (
+  row: IMisaAccountChoice['row'],
+  account: IChosenAccount,
+): IAuditEntry => ({
+  action: EAuditAction.Update,
+  module: EAuditModule.Fin02,
+  objectType: EAuditObjectType.MisaAccount,
+  objectId: row.id,
+  companyId: null,
+  before: valuesOf(row.finnyAccount),
+  after: valuesOf(account),
+});
+
 /**
  * Gives a row its Finny account, with who chose it and when (QT-30 e, g): from the screen of UC 4.6
  * or while typing in old entries. Answers the log line, written last by the caller. The lookup is
@@ -31,13 +45,5 @@ export const saveMisaAccountChoice = async (
     where: { id: row.id },
     data: { finnyAccountId: account.id, editedById: actorId, editedAt: new Date() },
   });
-  return {
-    action: EAuditAction.Update,
-    module: EAuditModule.Fin02,
-    objectType: EAuditObjectType.MisaAccount,
-    objectId: row.id,
-    companyId: null,
-    before: valuesOf(row.finnyAccount),
-    after: valuesOf(account),
-  };
+  return composeMisaAccountEntry(row, account);
 };

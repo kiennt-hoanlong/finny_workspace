@@ -1,4 +1,10 @@
-import { EAccountType, EBalanceNature, ECatalogStatus, EManualControlLevel } from '@finny/shared';
+import {
+  EAccountTermSplit,
+  EAccountType,
+  EBalanceNature,
+  ECatalogStatus,
+  EManualControlLevel,
+} from '@finny/shared';
 
 import type { IAccountView } from '@finny/shared';
 
@@ -23,6 +29,9 @@ export const makeAccount = (overrides: Partial<IAccountView> = {}): IAccountView
   postingLocked: false,
   manualControlLevel: EManualControlLevel.Sensitive,
   status: ECatalogStatus.Active,
+  termSplit: EAccountTermSplit.None,
+  balanceBySubAccount: false,
+  dueDateSource: null,
   isOwn: false,
   isPostable: true,
   updatedAt: '2026-12-16T00:00:00.000Z',

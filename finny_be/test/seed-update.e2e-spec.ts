@@ -8,16 +8,19 @@ import { Prisma, VoucherType } from '@prisma/client';
 import { composeSystemAuditContext } from '../src/common/decorators/audit-context.decorator';
 import { PermissionSyncService } from '../src/modules/access-control/permission-sync.service';
 import { AuditLogService } from '../src/modules/audit-log/audit-log.service';
+import { readNewSeedRows } from '../src/modules/seed-update/seed-files';
 import { SeedUpdateCommandModule } from '../src/modules/seed-update/seed-update-command.module';
-import { ISeedUpdateStep } from '../src/modules/seed-update/seed-update-step';
+import { EMPTY_PLAN, ISeedUpdateStep } from '../src/modules/seed-update/seed-update-step';
 import { SeedUpdateService } from '../src/modules/seed-update/seed-update.service';
-import { SEED_UPDATE_STEPS } from '../src/modules/seed-update/seed-update.steps';
+import { pctCustomFormStep } from '../src/modules/seed-update/steps/pct-custom-form.step';
 import { composeVoucherTypeEntry } from '../src/modules/voucher-types/voucher-type.errors';
 import { ITestApp, startApp } from './support/app';
 import { resetDatabase } from './support/database';
 
 const runScript = promisify(execFile);
 const RUNNER = 'Nguyễn Văn A';
+/** The step this file checks row by row; the ones of US-13 have a file each. */
+const PCT_STEPS = [pctCustomFormStep];
 const CHANGE = 'Loại chứng từ PCT, ô Mẫu tự thiết kế: Không -> Có';
 
 /** US-12 nhóm 13: `node dist/seed-update.js`, through the function the command calls. */
@@ -48,8 +51,8 @@ describe('The update of the seeded data, run by hand (e2e)', () => {
           composeVoucherTypeEntry(EAuditAction.Update, seeded.id, before, after),
         ),
     );
-  const outcomeOf = async (runBy: string | null, steps?: readonly ISeedUpdateStep[]) => {
-    const { steps: outcomes } = await service.run({ runBy }, steps);
+  const outcomeOf = async (runBy: string | null) => {
+    const { steps: outcomes } = await service.run({ runBy }, PCT_STEPS);
     return outcomes.map(({ status, changed, kept, upToDate, missing }) => ({
       status,
       changed,
@@ -225,6 +228,7 @@ describe('The update of the seeded data, run by hand (e2e)', () => {
       title: 'Bước thử lỗi',
       plan: () =>
         Promise.resolve({
+          ...EMPTY_PLAN,
           changes: [
             {
               text: 'đổi tên',
@@ -244,17 +248,10 @@ describe('The update of the seeded data, run by hand (e2e)', () => {
               entry: composeVoucherTypeEntry(EAuditAction.Update, seeded.id, {}, {}),
             },
           ],
-          kept: [],
-          upToDate: [],
-          missing: [],
         }),
     };
 
-    const { steps } = await service.run({ runBy: RUNNER }, [
-      ...SEED_UPDATE_STEPS,
-      failing,
-      ...SEED_UPDATE_STEPS,
-    ]);
+    const { steps } = await service.run({ runBy: RUNNER }, [...PCT_STEPS, failing, ...PCT_STEPS]);
 
     expect(steps.map(({ status, error }) => [status, error])).toEqual([
       ['DONE', null],
@@ -263,5 +260,58 @@ describe('The update of the seeded data, run by hand (e2e)', () => {
     ]);
     expect(await readPct()).toMatchObject({ name: seeded.name, isCustomForm: true });
     expect(await logLines()).toHaveLength(1);
+  });
+
+  it('US-13 a blocked step writes nothing of what it found, and the step after it runs', async () => {
+    const write = jest.fn(() => Promise.resolve());
+    const blocked: ISeedUpdateStep = {
+      name: 'blocked',
+      title: 'Bước bị dừng',
+      plan: () =>
+        Promise.resolve({
+          ...EMPTY_PLAN,
+          changes: [
+            {
+              text: 'đổi tên',
+              write,
+              entry: composeVoucherTypeEntry(EAuditAction.Update, seeded.id, {}, {}),
+            },
+          ],
+          notes: ['xem lại'],
+          blocked: ['trùng số hiệu'],
+        }),
+    };
+
+    const { steps } = await service.run({ runBy: RUNNER }, [blocked, ...PCT_STEPS]);
+
+    expect(steps[0]).toMatchObject({
+      status: 'BLOCKED',
+      changed: [],
+      notes: ['xem lại'],
+      blocked: ['trùng số hiệu'],
+    });
+    expect(steps[1]).toMatchObject({ status: 'DONE', changed: [CHANGE] });
+    expect(write).not.toHaveBeenCalled();
+    expect(await app.prisma.auditLog.count()).toBe(1);
+  });
+
+  it('US-13 R11 a step whose file is missing names it, and the steps after it do not run', async () => {
+    const lacking: ISeedUpdateStep = {
+      name: 'lacking',
+      title: 'Bước thiếu tệp',
+      plan: () => {
+        readNewSeedRows('nap-san-khong-co.csv');
+        return Promise.resolve(EMPTY_PLAN);
+      },
+    };
+
+    const { steps } = await service.run({ runBy: RUNNER }, [...PCT_STEPS, lacking, ...PCT_STEPS]);
+
+    expect(steps.map(({ status, error }) => [status, error])).toEqual([
+      ['DONE', null],
+      ['FAILED', 'Thiếu tệp nạp sẵn prisma/seed-data/2026-12-23/nap-san-khong-co.csv'],
+      ['NOT_RUN', null],
+    ]);
+    expect((await readPct()).isCustomForm).toBe(true);
   });
 });

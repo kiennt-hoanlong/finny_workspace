@@ -66,7 +66,7 @@ export const ControlSettingTable = ({
   };
 
   return (
-    <DataGrid>
+    <DataGrid className={styles.tableScroll}>
       <GridHead>
         <GridRow>
           <GridHeaderCell>

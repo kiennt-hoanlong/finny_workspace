@@ -2,7 +2,7 @@
 
 Mục lục tra cứu của phân hệ. Mỗi use case một file; mở đúng file cần, không đọc cả thư mục.
 
-> **Bản chép dừng ở v1.68** (lấy ngày 14 và 15/12/2026), không chép tiếp. Bản đang có hiệu lực là `docs/r0-fin-02.md` ở repo `anhdt-mindra/finny-tai-lieu-ba`; chỗ khác nhau thì theo repo đó. Các file viết tay (`sequences.md`, `use-cases.md`, `database.md`) được sửa theo story; đầu mỗi file ghi phần nào đã soát theo bản mới.
+> **Bản chép dừng ở v1.68** (lấy ngày 14 và 15/12/2026), không chép tiếp. Bản đang có hiệu lực là `docs/r0-fin-02.md` ở repo `anhdt-mindra/finny-tai-lieu-ba`; chỗ khác nhau thì theo repo đó. Các file viết tay (`sequences.md`, `use-cases.md`, `database.md`) được sửa theo story; đầu mỗi file ghi phần nào đã soát theo bản mới. Dữ liệu nạp sẵn đang dùng là bản 23/12/2026, xem mục 6 của [database.md](database.md).
 
 - Đặc tả gốc: [tài liệu bàn giao R0](https://claude.ai/artifact/PGmuWENSWmtMtWFcVkxR88)
 - Figma: [page FIN-02](https://www.figma.com/design/7PUbmoUj7hNky7AcbRKt8d/?node-id=383-697), màn hình lối vào [383:700](https://www.figma.com/design/7PUbmoUj7hNky7AcbRKt8d/?node-id=383-700)

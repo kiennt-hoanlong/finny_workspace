@@ -1,8 +1,8 @@
 import { EReportTemplate } from '@finny/shared';
 
-import { makeAccount, makeReportLine } from '@/test-utils';
+import { makeReportLine } from '@/test-utils';
 
-import { getAccountChain, getReportLineRows, isLineUnassigned } from './report-line-view';
+import { getReportLineRows, isLineUnassigned } from './report-line-view';
 
 import type { TReportLineFilter } from './search-params';
 
@@ -75,17 +75,5 @@ describe('isLineUnassigned (QT-91 c)', () => {
     expect(isLineUnassigned(makeReportLine({ template: EReportTemplate.B03, code: '60' }))).toBe(
       false,
     );
-  });
-});
-
-describe('getAccountChain (issue #73)', () => {
-  const ACCOUNTS = [
-    makeAccount({ id: 'a-341', code: '341', parentId: null }),
-    makeAccount({ id: 'a-3411', code: '3411', parentId: 'a-341' }),
-  ];
-
-  it('E12 gives an account with those above it', () => {
-    expect(getAccountChain(ACCOUNTS, 'a-3411')).toEqual(['3411', '341']);
-    expect(getAccountChain(ACCOUNTS, '')).toEqual([]);
   });
 });

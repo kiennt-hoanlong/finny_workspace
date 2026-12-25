@@ -34,8 +34,8 @@ export const ReportLineFormFields = ({
 }: IReportLineFormFieldsProps) => {
   const { t } = useTranslation('reportLine');
   const choices = useReportLineChoices(form, line.template, accounts);
-  const { accountCode } = choices;
-  const isDual = accountCode !== null && isDualBalanceAccount(accountCode);
+  const { account } = choices;
+  const dualHint = account?.balanceBySubAccount ? 'field.dualHintBySubAccount' : 'field.dualHint';
 
   return (
     <div className={styles.formFields}>
@@ -59,10 +59,12 @@ export const ReportLineFormFields = ({
         className={styles.wide}
         errors={errors}
         form={form}
-        hint={isDual ? t('field.dualHint', { account: accountCode }) : null}
         name="method"
         onChoose={(value) => choices.setMethod(isMethod(value) ? value : '')}
         options={choices.methods.map((value) => ({ value, label: t(`method.${value}`) }))}
+        hint={
+          account && isDualBalanceAccount(account) ? t(dualHint, { account: account.code }) : null
+        }
       />
       {choices.hasContraAccount ? (
         <ReportLineAccountField

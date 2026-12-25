@@ -1,4 +1,6 @@
 import {
+  BY_SUB_ACCOUNT_MENTION,
+  EAccountTermSplit,
   EApiErrorCode,
   EReportLineMethod,
   EReportTemplate,
@@ -9,6 +11,7 @@ import {
   isDualBalanceAccount,
   isTurnoverMethod,
   REPORT_LINE_ACCOUNT_REQUIRED_FIELDS,
+  TReportAccount,
 } from '@finny/shared';
 
 /** A refused change of the accounts of a report line, with what its message names. */
@@ -43,10 +46,8 @@ export const findMissingFields = (input: IReportLineAccountInput): IReportLineCo
     : null;
 };
 
-export interface IAccountFacts {
+export interface IAccountFacts extends TReportAccount {
   code: string;
-  /** Its number, then those of the accounts above it. */
-  chain: readonly string[];
   /** The company whose own account it is; `null`: shared by the group. */
   companyName: string | null;
   isActive: boolean;
@@ -81,23 +82,30 @@ const findAccountConflict = (
     : conflict(EApiErrorCode.ReportLineAccountInactive, [account.code, field]);
 };
 
-/** 5b, 5d, then the term (issue #69 dòng 11). */
+/** 5b, 5d, then the term (5e). */
 const findChoiceConflict = ({
   account,
   method,
   contraAccount,
   term,
 }: ISaveFacts): IReportLineConflict | null => {
-  if (isDualBalanceAccount(account.code) && !getReportLineMethods(account.code).includes(method)) {
-    return conflict(EApiErrorCode.ReportLineAccountMethodNotAllowed, [account.code]);
+  if (isDualBalanceAccount(account) && !getReportLineMethods(account).includes(method)) {
+    return conflict(EApiErrorCode.ReportLineAccountMethodNotAllowed, [
+      account.code,
+      ...(account.balanceBySubAccount ? [BY_SUB_ACCOUNT_MENTION] : []),
+    ]);
   }
   if (contraAccount && !isTurnoverMethod(method)) {
     return conflict(EApiErrorCode.ReportLineAccountContraNotTurnover);
   }
-  if (getReportTerms(account.chain).includes(term)) return null;
-  return term === EReportTerm.CashEquivalent
-    ? conflict(EApiErrorCode.ReportLineAccountCashEquivalent)
-    : conflict(EApiErrorCode.ReportLineAccountTermNotAllowed, [account.code]);
+  if (getReportTerms(account).includes(term)) return null;
+  // An account split by term takes every one but "Tương đương tiền".
+  return conflict(
+    account.termSplit === EAccountTermSplit.None
+      ? EApiErrorCode.ReportLineAccountTermNotAllowed
+      : EApiErrorCode.ReportLineAccountCashEquivalent,
+    [account.code],
+  );
 };
 
 /** 4.5 bước 5 in the order of the diagram: 5a, 5b, 5d, the term, then what only a direct call sends. */

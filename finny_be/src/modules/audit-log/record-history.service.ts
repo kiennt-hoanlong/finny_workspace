@@ -79,11 +79,12 @@ export class RecordHistoryService {
         before: true,
         after: true,
         actor: { select: { name: true } },
+        runBy: true,
       },
     });
-    const rows = lines.flatMap(({ actor, ...line }) =>
+    const rows = lines.flatMap(({ actor, runBy, ...line }) =>
       explodeHistoryLine(
-        { ...line, actorName: actor?.name ?? null },
+        { ...line, actorName: actor?.name ?? runBy },
         FIELDS[subject.objectType],
         (stored) => this.cipher.decrypt(stored),
       ),

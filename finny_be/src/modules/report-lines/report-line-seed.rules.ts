@@ -34,7 +34,7 @@ const TEMPLATES: Readonly<Record<string, EReportTemplate>> = {
 const YES_NO: Readonly<Record<string, boolean>> = { Có: true, Không: false };
 
 /** "Cách lấy số" as Bảng 4.5 dòng 3 names each. */
-const METHOD_WORDS: Readonly<Record<string, EReportLineMethod>> = {
+export const METHOD_WORDS: Readonly<Record<string, EReportLineMethod>> = {
   'Dư Nợ': EReportLineMethod.DebitBalance,
   'Dư Có': EReportLineMethod.CreditBalance,
   'Số dư thuần': EReportLineMethod.NetBalance,
@@ -60,7 +60,7 @@ const SIGN_WORDS: Readonly<Record<string, EReportSign>> = {
   Trừ: EReportSign.Minus,
 };
 
-const TERM_WORDS: Readonly<Record<string, EReportTerm>> = {
+export const TERM_WORDS: Readonly<Record<string, EReportTerm>> = {
   'Ngắn hạn': EReportTerm.Short,
   'Dài hạn': EReportTerm.Long,
   'Tương đương tiền': EReportTerm.CashEquivalent,

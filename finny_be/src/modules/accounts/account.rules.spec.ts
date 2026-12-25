@@ -1,5 +1,7 @@
 import {
+  EAccountDueDateSource,
   EAccountPostingBlock,
+  EAccountTermSplit,
   EAccountType,
   ECatalogStatus,
   ECatalogStatusFilter,
@@ -14,6 +16,7 @@ import {
   findRaisedChildren,
   splitRaisedCodes,
   hasParentCodePrefix,
+  inheritReportAttributes,
   inheritTracking,
   TFilterableAccount,
 } from './account.rules';
@@ -188,6 +191,28 @@ describe('inheritTracking (QT-08)', () => {
     expect(inheritTracking(parent, { tracksPartner: false, requiresProject: true })).toEqual({
       ...parent,
       requiresProject: true,
+    });
+  });
+});
+
+describe('inheritReportAttributes (UC 4.2 bước 2, Bảng 4.5 trường 6)', () => {
+  it('H03, E06 takes the three from the parent, and nothing else of it', () => {
+    const attributes = {
+      termSplit: EAccountTermSplit.SplitWithCashEquivalent,
+      balanceBySubAccount: true,
+      dueDateSource: EAccountDueDateSource.TermDepositList,
+    };
+
+    expect(inheritReportAttributes({ ...attributes, code: '1281' } as typeof attributes)).toEqual(
+      attributes,
+    );
+  });
+
+  it('E07 gives an account without a parent the values of the columns', () => {
+    expect(inheritReportAttributes(null)).toEqual({
+      termSplit: EAccountTermSplit.None,
+      balanceBySubAccount: false,
+      dueDateSource: null,
     });
   });
 });

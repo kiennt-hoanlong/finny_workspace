@@ -231,6 +231,15 @@ Các quyết định của từng migration nằm ở mục E (E3 đến E7); b�
 - Database dựng từ migration (CI, test e2e, production lần đầu, dev dựng lại) mang dữ liệu nạp sẵn cũ cho tới khi chạy lệnh với `--apply`: 195 tài khoản còn 4131, 4132; PCT là Không. Sau mọi bước trừ bước xóa: 199 tài khoản, 23 dòng tra chưa có tài khoản Finny; sau bước xóa: 197 và 22. Câu "test e2e phải chạy thêm các migration mới" ở trên đổi thành: test gọi thẳng service của lệnh sau khi nạp SQL cũ.
 - Các điểm cần trả lời trước khi viết các bước của US-13 nằm ở Open questions 3 đến 6 của story US-13, mỗi điểm kèm đề xuất.
 
+**Cập nhật 25/12/2026, sau khi lập plan của US-13 (đã đếm lại trên tệp thật):**
+
+- M1 là migration duy nhất: `20261225090000_fin02_account_report_attributes`, thêm `termSplit`, `balanceBySubAccount`, `dueDateSource` và hai enum; không đổi dữ liệu. Trước khi tạo phải kiểm develop và các PR đang mở chưa có cột cùng nghĩa.
+- Các dòng M2 đến M6 thành bảy bước của lệnh: 1a `account-attributes` (33 tài khoản mang thuộc tính khác mặc định, cùng tài khoản con người dùng đã thêm), 1b `account-chart-23-12` (4 tài khoản đổi Tính chất số dư, thêm 4 tài khoản), 2 `report-lines-23-12` (chỉ tiêu 411, đổi 12, thêm 9), 3 `sample-entries-23-12` (29 dòng của 24 nghiệp vụ, 32 ô tài khoản và 1 diễn giải), 4a `cash-flow-mappings-23-12` (thêm 11), 4b `cash-flow-mappings-413` (xóa 2), 5 `misa-lookup-23-12` (7 dòng). Bước 6 (xóa 4131, 4132, dòng tra 413) để lại, chờ TASK-1306.
+- Số "đổi 8 dòng" của tệp tài khoản là so với bản fa60771. So với database hiện nay: ba dòng (1282, 1288, 344) nằm trong 33 tài khoản của bước 1a; năm dòng (511, 3348, 3523, 521, 82112) chỉ đổi cột Tài khoản MISA cũ, cột này không lưu trong database, chỉ dùng để sinh bảng tra.
+- Tệp nạp sẵn cũ trong `finny_be/prisma/seed-data/` giữ nguyên; tệp bản 8d57d9a nằm ở `finny_be/prisma/seed-data/2026-12-23/`. Luật sinh bảng tra có hai bộ, để test so với migration đã merge không đổi.
+- Bước 2, 3, 4a chỉ trỏ tới tài khoản đã có trong danh mục cũ nên không phụ thuộc bước tài khoản; chỉ dòng tra 5112, 5118 của bước 5 cần bước 1b.
+- Phát hiện mới về hai dòng nối 413 (bước 4b): trên develop, bút toán đánh giá lại còn ghi đối ứng 4131 và dòng nối áp cho cả tài khoản con, nên hai dòng này đang đưa dòng tiền của bút toán đó vào chỉ tiêu 61. Câu "không bao giờ khớp" của issue #77 chỉ đúng sau việc 8. Plan để 4b chưa vào danh sách chạy cho tới khi chủ dự án chọn thời điểm.
+
 ## E. Quyết định cần chủ dự án
 
 | Mã | Quyết định | Lựa chọn | Đề xuất |
@@ -254,6 +263,15 @@ Các quyết định của từng migration nằm ở mục E (E3 đến E7); b�
 - E4 đã chốt: xóa 4131, 4132 chỉ khi không còn dòng nào trỏ tới, còn thì chuyển Ngừng dùng, không tự xóa bút toán (lựa chọn (a); lựa chọn (c) không được chọn); chỉ chạy sau khi FIN-13 xong issue #77 việc 8 (lựa chọn (ii)). Cách xử lý dữ liệu thử còn trỏ tới hai tài khoản (dựng lại database dev, hoặc xóa tay sau khi sao lưu) chưa được duyệt; trả lời của BA ở issue #85 khớp cả hai hướng.
 - E5 coi như chốt theo thiết kế script, cho dữ liệu chạy bằng script: chỉ đổi ô còn đúng giá trị nạp sẵn cũ, dòng người dùng đã sửa thì giữ và in ra (lựa chọn (a)). Các điểm của E5 nằm ngoài ý đó hỏi lại khi tới US-13: dòng cần thêm mới trùng dòng người dùng đã tự thêm; dòng mới sửa một phần thì đổi từng ô hay giữ cả dòng; bảng tra có dùng thêm `editedById` trống hay không (Open questions 3 của story US-13).
 - E3, E6, E7 vẫn chưa quyết.
+
+**Cập nhật 25/12/2026, quyết định của chủ dự án:**
+
+- E3 đã chốt: phương án (a) và (i). TASK-1263 thêm ba cột Kỳ hạn, Lấy số từng tài khoản chi tiết, Nguồn ngày đến hạn vào `accounts` bằng migration cấu trúc. TASK-1263 cũng làm cả ba mục trùng với TASK-1305 của FIN-13: ba cột mới, đổi Tính chất số dư của 1381, 1383, 3381, 3387, và dòng gắn 3382, 3383, 3384, 3386; TASK-1305 chỉ đọc các cột đó. Lý do: danh mục tài khoản thuộc FIN-02 và các bước nạp lại của US-13 cần đúng ba cột này; để một bên thêm thì không có hai migration trùng nhau. Migration ba cột là nhóm đầu của plan, tách được thành PR nhỏ nếu TASK-1305 cần sớm. Điều kiện trước khi tạo migration: kiểm develop và các PR đang mở chưa có cột cùng nghĩa, báo tên cột cho người làm TASK-1305.
+- E6 đã chốt: xóa hai dòng nối 413 vào chỉ tiêu 61, kể cả khi đã có người sửa. Thời điểm chạy bước xóa còn chờ chọn (mục D).
+- E7 đã chốt: số hiệu mới trùng tài khoản dùng chung đã tự thêm thì giữ, chỉ bổ sung thuộc tính còn thiếu; trùng tài khoản riêng của một pháp nhân thì dừng bước đó, không ghi gì, báo ra; chạy thử cũng in có trùng hay không.
+- Các điểm của E5: dòng người dùng đã sửa một phần, hoặc dòng cần thêm mà người dùng đã tự thêm trùng khóa, thì giữ nguyên cả dòng và in ra; ngoại lệ duy nhất là hai dòng nối 413. Bảng tra dùng thêm điều kiện chưa ai sửa, và ô đổi rồi đổi lại thì vẫn đổi: hai điểm này chưa chốt riêng, làm theo mặc định của dev.
+- Chủ dự án tự chạy lệnh trên dev ngay sau khi US-13 lên dev; không viết code dự phòng cho khoảng giữa.
+- Bước xóa 4131, 4132 (E4) để riêng, chờ TASK-1306 (issue #77 việc 8).
 
 ## F. Câu hỏi BA
 

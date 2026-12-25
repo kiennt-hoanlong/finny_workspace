@@ -1,7 +1,11 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { parseCsv } from '../accounts/account-seed.rules';
-import { composeMisaSeedSql, toSeedMisaAccounts } from './misa-account-seed.rules';
+import {
+  composeMisaSeedSql,
+  MISA_RULES_2026_12_23,
+  toSeedMisaAccounts,
+} from './misa-account-seed.rules';
 
 const PRISMA_DIR = path.join(__dirname, '../../../prisma');
 
@@ -128,6 +132,56 @@ describe('the seeded lookup of old MISA accounts (QT-30 b, c)', () => {
       );
 
       expect(migration.endsWith(`\n${composeMisaSeedSql(accounts)}\n`)).toBe(true);
+    });
+  });
+
+  describe('US-13: the rules of QT-30 c as of 23/12/2026', () => {
+    const misaRows = readRows('nap-san-tai-khoan-misa.csv');
+    const newChart = readRows('2026-12-23/nap-san-tai-khoan-tt99.csv');
+    /** 4131, 4132 stay in the chart until TASK-1306. */
+    const chartNow = [
+      ...newChart,
+      ...readRows('nap-san-tai-khoan-tt99.csv').filter(([code]) =>
+        ['4131', '4132'].includes(code ?? ''),
+      ),
+    ];
+    const before = toSeedMisaAccounts(misaRows, readRows('nap-san-tai-khoan-tt99.csv'));
+    const changesOf = (chartRows: string[][]) =>
+      toSeedMisaAccounts(misaRows, chartRows, MISA_RULES_2026_12_23)
+        .map(({ code, finnyCode }, index) => [code, before[index]?.finnyCode, finnyCode])
+        .filter(([, was, now]) => was !== now);
+    const filledOf = (chartRows: string[][]) =>
+      toSeedMisaAccounts(misaRows, chartRows, MISA_RULES_2026_12_23).filter(
+        ({ finnyCode }) => finnyCode !== null,
+      ).length;
+
+    it('H16 change seven rows while 4131 and 4132 are in the chart: 95 filled, 23 empty', () => {
+      expect(new Set(changesOf(chartNow).map((row) => row.join()))).toEqual(
+        new Set([
+          '1368,1368,1388',
+          '334,,3341',
+          '3368,3368,3388',
+          '3524,,3525',
+          '5112,,5112',
+          '5118,,5118',
+          '821,,82111',
+        ]),
+      );
+      expect(filledOf(chartNow)).toBe(95);
+    });
+
+    it('fill 413 too once they are gone: 96 filled, 22 empty', () => {
+      expect(changesOf(newChart)).toHaveLength(8);
+      expect(changesOf(newChart)).toContainEqual(['413', null, '413']);
+      expect(filledOf(newChart)).toBe(96);
+    });
+
+    it('refuse an exception to an account that is not in the chart', () => {
+      const withoutTarget = newChart.filter(([code]) => code !== '1388');
+
+      expect(() => toSeedMisaAccounts(misaRows, withoutTarget, MISA_RULES_2026_12_23)).toThrow(
+        '1388',
+      );
     });
   });
 
