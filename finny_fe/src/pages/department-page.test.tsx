@@ -483,10 +483,10 @@ describe('department page', () => {
     await press('Lịch sử thay đổi');
     const dialog = screen.getByRole('dialog');
     await userEvent.type(within(dialog).getByLabelText('Từ ngày'), '01/01/2027');
-    await userEvent.type(within(dialog).getByLabelText('Đến ngày'), '12/01/2027');
+    await userEvent.type(within(dialog).getByLabelText('Đến ngày'), '12/01/2027{Enter}');
 
     await waitFor(() =>
-      expect(asked.at(-1)).toBe('?page=1&limit=50&from=2027-01-01&to=2027-01-12'),
+      expect(asked.at(-1)).toBe('?page=1&limit=20&from=2027-01-01&to=2027-01-12'),
     );
   });
 

@@ -1,12 +1,10 @@
 import { EManualControlLevel } from '@finny/shared';
 import { z } from 'zod';
+import { EAdminCommandJob, TAdminCommandJob } from '../../common/rules/admin-command-job';
+import { formatDay } from '../../common/rules/calendar';
 import { IMailMessage } from '../../mail/mail-transport';
 import { composeCashMail } from './cash-notice-templates';
-import {
-  composeEmployeeMail,
-  findEmployeeMailAddress,
-  formatDay,
-} from './employee-notice-templates';
+import { composeEmployeeMail, findEmployeeMailAddress } from './employee-notice-templates';
 import { composeLedgerMail } from './ledger-notice-templates';
 import {
   ECompanyOfficer,
@@ -14,6 +12,7 @@ import {
   IAccountChangeNotice,
   IAccountCreatedNotice,
   IAccountLockedNotice,
+  IAdminCommandNotice,
   ICompanyNotice,
   ICompanyOfficersNotice,
   IControlNotice,
@@ -131,6 +130,18 @@ const composeEmergencyLockMail = (notice: IEmergencyLockNotice): TMailContent =>
     text: `${notice.actor} vừa khóa khẩn tài khoản quản trị viên ${notice.accountName} lúc ${formatDateTime(new Date(notice.at))}.${consequence} Hãy ký văn bản giao quyền quản trị nếu cần người thay`,
   };
 };
+
+/** What each job of the administration command did, as Bảng 3.3a words it. */
+const describeAdminCommand: Record<TAdminCommandJob, (notice: IAdminCommandNotice) => string> = {
+  [EAdminCommandJob.Unlock]: ({ accountName, companyNames }) =>
+    `mở khóa tài khoản của ${accountName} tại ${companyNames.join(', ')}`,
+};
+
+const composeAdminCommandMail = (notice: IAdminCommandNotice): TMailContent =>
+  composeControlMail(
+    { actor: `Đội phát triển, người chạy lệnh ${notice.runBy},`, at: notice.at },
+    `${describeAdminCommand[notice.job](notice)} theo văn bản số ${notice.documentNo} ngày ${formatDay(notice.documentDate)}`,
+  );
 
 const composePasswordChangedMail = (notice: IPasswordChangedNotice): TMailContent => ({
   subject: 'Finny: mật khẩu đã đổi',
@@ -342,6 +353,16 @@ const emergencyLockSchema = accountChangeSchema.extend({
   companiesWithoutAdministrator: z.array(z.string()),
 }) satisfies z.ZodType<IEmergencyLockNotice>;
 
+const adminCommandSchema = z.object({
+  job: z.enum(EAdminCommandJob),
+  runBy: z.string(),
+  accountName: z.string(),
+  companyNames: z.array(z.string()).min(1),
+  documentNo: z.string(),
+  documentDate: z.iso.date(),
+  at: isoMoment,
+}) satisfies z.ZodType<IAdminCommandNotice>;
+
 const passwordChangedNoticeSchema = z.object({
   at: isoMoment,
 }) satisfies z.ZodType<IPasswordChangedNotice>;
@@ -490,6 +511,8 @@ const composeAccountControlMail = (kind: string, payload: unknown): TMailContent
     }
     case ENotificationKind.EmergencyLockControl:
       return composeEmergencyLockMail(emergencyLockSchema.parse(payload));
+    case ENotificationKind.AdminCommandControl:
+      return composeAdminCommandMail(adminCommandSchema.parse(payload));
     default:
       return null;
   }

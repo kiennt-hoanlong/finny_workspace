@@ -1,10 +1,17 @@
-import { EApiErrorCode, EAuditAction, EAuditModule, EPermissionAction } from '@finny/shared';
+import {
+  EApiErrorCode,
+  EAuditAction,
+  EAuditModule,
+  EAuditObjectType,
+  EPermissionAction,
+} from '@finny/shared';
 import { CompanyRole } from '@prisma/client';
 import { ResignationJobService } from '../src/modules/scheduler/resignation-job.service';
 import { BANK_DOCUMENT_FOLDER, FileStorageService } from '../src/storage/file-storage.service';
 import { allow, IGroup, openSession, PASSWORD, setUpGroup, SETUP_SAMPLE } from './support/actors';
 import { ITestApp, startApp } from './support/app';
 import { resetDatabase } from './support/database';
+import { expectHistoryInTwenties } from './support/history';
 
 const CITIZEN_ID = '001190012345';
 
@@ -446,5 +453,25 @@ describe('Employee records (e2e)', () => {
     ]);
     expect(deleted === 0 && requests > 0).toBe(false);
     expect(deleted === 0 || requests > 0).toBe(true);
+  });
+
+  it('gives 45 changes of a record 20 at a time, none twice or skipped while one more is written (H61, E63)', async () => {
+    const hr = await hrAtMindra();
+    const { id } = await app.prisma.employee.findFirstOrThrow({
+      where: { companyId: group.mindra.id },
+      select: { id: true },
+    });
+
+    await expectHistoryInTwenties(
+      app,
+      {
+        objectType: EAuditObjectType.Employee,
+        objectId: id,
+        module: EAuditModule.Fin01Hr,
+        nameKey: 'fullName',
+      },
+      async (query) =>
+        (await app.api.get(`/employees/${id}/history${query}`, { token: hr.token })).body,
+    );
   });
 });

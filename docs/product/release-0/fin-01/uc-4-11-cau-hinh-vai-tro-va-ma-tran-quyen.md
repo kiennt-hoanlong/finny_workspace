@@ -1,6 +1,6 @@
 # FIN-01 UC 4.11 Cấu hình vai trò và ma trận quyền
 
-> Chép từ đặc tả FIN-01 v2.5 ([tài liệu bàn giao R0](https://claude.ai/artifact/PGmuWENSWmtMtWFcVkxR88)), lấy ngày 2026-12-09. Bản gốc là artifact đó; BA cập nhật thì chép lại, không sửa tay ở đây.
+> Chép từ đặc tả FIN-01 v2.5 ([tài liệu bàn giao R0](https://claude.ai/artifact/PGmuWENSWmtMtWFcVkxR88)), lấy ngày 2026-12-09. Bản gốc là artifact đó; BA cập nhật thì chép lại, không sửa tay ở đây. Các đoạn sau chép từ repo `finny-tai-lieu-ba`, `docs/r0-fin-01.md` bản `5f69317` (2026-12-25, TASK-1358): bước 7 của luồng chính, sơ đồ luồng và luồng sửa vai trò, ngoại lệ S1a, S1b, Z1a, Bảng 4.11e; các đoạn khác còn theo bản cũ.
 
 ### 4.11 Cấu hình vai trò và ma trận quyền
 
@@ -81,10 +81,38 @@
 4. Quản trị viên tại Hoàn Long bật, tắt các ô; ô Xem tự bật theo QT-30. Ô đã đổi được tô nền để dễ soát.
 5. Quản trị viên bấm "Lưu". Hệ thống hiện tóm tắt các ô sẽ bật, sẽ tắt và số người dùng bị ảnh hưởng, hỏi xác nhận và nhập lại mật khẩu (QT-03b). Số người bị ảnh hưởng đếm **người dùng** đang hoạt động giữ vai trò đó ở mọi pháp nhân, không đếm tài khoản Đã khóa.
 6. Hệ thống lưu, ghi **nhật ký truy cập** từng ô đã đổi, hiện "Đã cập nhật quyền của vai trò Kế toán: bật 3, tắt 3". Lần lưu thuộc một dòng của Bảng 3.3a thì **Tổng giám đốc** của mọi pháp nhân nhận ngay **thông báo kiểm soát** (QT-40 d). Ví dụ: bật ô ở hàng FIN-02 FIN_Danh muc ke toan, FIN-03 FIN_Danh ba doi tac, FIN-13 FIN_But toan va so cai, FIN-21, FIN-07 FIN_Luong; từ Release 1 thêm bật hoặc tắt mọi ô ở hàng FIN-10.
+7. Người có quyền Xem bấm "Lịch sử thay đổi" cạnh nút "Sửa" của một vai trò. Nút này cho xem các lần sửa tên, mô tả và ma trận quyền của vai trò đó (QT-34, Bảng 3.8). Hệ thống mở hộp Lịch sử thay đổi của vai trò đang xem, có nút "Đóng"; bấm "Đóng" thì về màn hình vai trò, giữ nguyên ô đang chọn.
+
+**Sơ đồ luồng: Sửa tên, mô tả vai trò**
+
+```mermaid
+flowchart TD
+S([Quản trị viên tại Hoàn Long bấm Sửa ở một vai trò]) --> A["Đổi tên hiển thị hoặc mô tả, bấm Lưu<br/>QT-24"]:::h
+A --> B{"Bỏ trống tên?"}
+B -->|Có| X1["Không lưu.<br/>Ngoại lệ S1a"]:::x
+B -->|Không| C{"Tên trùng vai trò khác hoặc tên<br/>mục menu của Finny, không phân biệt hoa thường?"}
+C -->|Có| X2["Không lưu.<br/>Ngoại lệ S1b"]:::x
+C -->|Không| D["Lưu, báo đã lưu"]:::s
+D --> F{"Đổi tên?"}
+F -->|Có| F1["Báo ngay Tổng giám đốc mọi pháp nhân,<br/>kèm tên gốc<br/>QT-24, QT-46.1"]:::t --> E1([Kết thúc]):::e
+F -->|Không| E2([Kết thúc]):::e
+
+classDef u fill:#dbeafe,stroke:#3f8fd6,color:#1c2330
+classDef s fill:#eef0f4,stroke:#7a8599,color:#1c2330
+classDef a fill:#fde9d4,stroke:#c77d2e,color:#1c2330
+classDef h fill:#f6d6b8,stroke:#b5651d,color:#1c2330
+classDef n fill:#d7f2e4,stroke:#2e9e6b,color:#1c2330
+classDef k fill:#ebe0fb,stroke:#8e5bd6,color:#1c2330
+classDef t fill:#fbdcdc,stroke:#d64b4b,color:#1c2330
+classDef x fill:#fde2e2,stroke:#d64b4b,color:#9b1c1c
+classDef e fill:#ffffff,stroke:#7a8599,color:#1c2330
+class S e
+linkStyle default stroke:#3d4a5c,stroke-width:2px
+```
 
 **Luồng sửa vai trò**
 
-1. Quản trị viên tại Hoàn Long bấm "Sửa" ở một vai trò, đổi tên hiển thị hoặc mô tả, bấm "Lưu". Hệ thống kiểm tra các bước S1a, S1b, lưu, ghi nhật ký truy cập và hiện câu ở Bảng 3.6. Đổi tên thì Tổng giám đốc của mọi pháp nhân nhận ngay thông báo kiểm soát, kèm tên gốc (QT-24, Bảng 3.3a).
+1. Quản trị viên tại Hoàn Long bấm "Sửa" ở một vai trò, đổi tên hiển thị hoặc mô tả, bấm "Lưu". Hệ thống kiểm tra các bước S1a, S1b, lưu và hiện câu ở Bảng 3.6. Đổi tên thì Tổng giám đốc của mọi pháp nhân nhận ngay thông báo kiểm soát, kèm tên gốc (QT-24, Bảng 3.3a).
 2. Màn hình không có nút thêm, xóa hay tắt vai trò (QT-24).
 
 **Luồng ngoại lệ**
@@ -100,8 +128,9 @@ Số 1a đến 5a theo bước của luồng chính; số bắt đầu bằng S 
 7. 4f. Quản trị viên bật thêm ô ở hàng của phân hệ chứa số liệu kế toán (QT-31.5 b, từ Release 1 gồm cả FIN-10), hoặc ô Tạo, Sửa, Xóa ở hàng FIN-03, cho một vai trò mình đang giữ: hiện "Bạn đang giữ vai trò này nên không bật thêm được quyền ở phân hệ có số liệu kế toán hoặc tài khoản ngân hàng của đối tác. Hãy nhờ quản trị viên khác, hoặc gỡ vai trò này của chính bạn trước (4.9)", ô giữ nguyên (QT-40).
 8. 4g. Ô khóa cứng ở Bảng 3.1a, dòng 7 (QT-31.6): ô Tạo, Sửa, Xóa ở hàng FIN-01-HR của vai trò Quản trị. Rê chuột hiện "Quản trị viên không ghi phòng ban, hồ sơ nhân viên".
 9. 5a. Rời màn hình khi chưa lưu: hệ thống hỏi "Thay đổi chưa lưu sẽ mất. Vẫn rời đi?".
-10. S1a. Bỏ trống tên vai trò: hiện "Chưa nhập Tên vai trò. Hãy nhập tên vai trò", không lưu.
+10. S1a. Bỏ trống tên vai trò: hiện "Chưa nhập Tên vai trò. Hãy nhập tên vai trò" (MSG-CHUNG-14), không lưu. Khoảng trắng đầu và cuối tự cắt; tên chỉ có khoảng trắng coi như trống (mục 6, dòng 22).
 11. S1b. Tên vai trò trùng tên một vai trò khác, không phân biệt hoa thường: hiện "Tên vai trò đã được dùng cho vai trò Kế toán. Hãy chọn tên khác", không lưu. Tên vai trò cũng không được trùng tên một mục menu của Finny: hiện "Tên này trùng tên màn hình Nhân viên. Hãy chọn tên khác", không lưu.
+12. Z1a. Lưu vai trò bị lỗi giữa chừng: hoàn lại hết, hiện "Lưu vai trò không thành công, dữ liệu chưa thay đổi. Hãy thử lại" (MSG-CHUNG-36). Tên, mô tả, các ô quyền của vai trò, phiên đăng nhập và tin đều không đổi; màn hình giữ nguyên các ô đã sửa.
 
 **Kiểm thêm khi nghiệm thu**
 

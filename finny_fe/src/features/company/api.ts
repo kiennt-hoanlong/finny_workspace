@@ -22,7 +22,7 @@ import type {
   IRecordHistoryEntry,
 } from '@finny/shared';
 
-import type { IHistoryRange, IPaginatedResponse } from '@/lib';
+import type { IHistoryPage, IHistoryRange, IPaginatedResponse } from '@/lib';
 
 import type {
   IAddEvidenceVariables,
@@ -67,8 +67,12 @@ export const getCompanyDeactivationPreview = async (
 export const getCompanyHistory = async (
   id: string,
   range: IHistoryRange,
+  page: IHistoryPage,
 ): Promise<IPaginatedResponse<IRecordHistoryEntry>> =>
-  apiClient(`${companyPath(id)}/history?${composeHistoryQuery(range)}`, recordHistoryPageSchema);
+  apiClient(
+    `${companyPath(id)}/history?${composeHistoryQuery(range, page)}`,
+    recordHistoryPageSchema,
+  );
 
 /** Sent before the save that takes it (S1f): a save refused leaves the company as it was. */
 const uploadEvidence = async (file: File): Promise<string> =>

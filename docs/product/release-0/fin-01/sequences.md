@@ -1,6 +1,8 @@
 # FIN-01: biểu đồ tuần tự
 
 > File này viết tay, dựng từ đặc tả FIN-01 v2.5 (các file `uc-4-xx-*.md` cùng thư mục). Không phải bản chép: khi chép lại đặc tả, giữ file này và soát lại theo bản mới.
+>
+> Biểu đồ 22, 23 dựng ngày 2026-12-25 (TASK-1358) theo repo `finny-tai-lieu-ba` bản `5f69317`: `docs/r0-fin-01.md` (4.5 bước 7, 4.11 bước 7 và luồng sửa vai trò, QT-34 e, Bảng 3.8) và `docs/r0-fin-21/03-lich-su-thay-doi.md` (FIN-21 UC-03).
 
 Mục đích: thấy thứ tự các bước giữa người dùng, Finny và các bên nhận tin trong những luồng có nhiều bước kiểm tra hoặc nhiều người tham gia. Câu báo lỗi nguyên văn và mọi ngoại lệ nằm trong file use case; ở đây chỉ vẽ các nhánh quyết định hướng đi của luồng.
 
@@ -36,8 +38,10 @@ Mục đích: thấy thứ tự các bước giữa người dùng, Finny và c�
 | 19 | [Rà soát quyền, phiên và lượt đăng nhập](#19-rà-soát-quyền-phiên-và-lượt-đăng-nhập) | 4.12 | phạm vi người xem được, dòng cần chú ý, in |
 | 20 | [Cài đặt ban đầu và lệnh khôi phục](#20-cài-đặt-ban-đầu-và-lệnh-khôi-phục) | QT-47, QT-48 | việc làm ngoài giao diện, theo văn bản giấy |
 | 21 | [Xóa dữ liệu hết hạn và báo cáo cuối tháng](#21-xóa-dữ-liệu-hết-hạn-và-báo-cáo-cuối-tháng) | QT-49, QT-46 | việc hệ thống tự chạy theo giờ |
+| 22 | [Lịch sử thay đổi của người dùng và của vai trò](#22-lịch-sử-thay-đổi-của-người-dùng-và-của-vai-trò) | 4.5, 4.11, FIN-21 UC-03 | ai xem được, lần gán vai trò theo pháp nhân, dòng không hiện |
+| 23 | [Sửa tên, mô tả vai trò](#23-sửa-tên-mô-tả-vai-trò) | 4.11 | chỉ quản trị viên tại Hoàn Long, tên không trùng, báo Tổng giám đốc khi đổi tên |
 
-Biểu đồ 1 đến 10 là các luồng nhiều nhánh hoặc nhiều người. Biểu đồ 11 đến 21 là phần còn lại của FIN-01, để mọi chức năng đều có biểu đồ.
+Biểu đồ 1 đến 10 là các luồng nhiều nhánh hoặc nhiều người. Biểu đồ 11 đến 21 là phần còn lại của FIN-01, để mọi chức năng đều có biểu đồ. Biểu đồ 22, 23 thêm theo đặc tả ngày 2026-12-25.
 
 ## 1. Đăng nhập
 
@@ -280,18 +284,23 @@ sequenceDiagram
 
     rect rgba(128,128,128,0.12)
     Note over QT,X: Mở khóa
-    QT->>F: Bấm Mở khóa, nhập lại mật khẩu của mình (QT-03b)
-    alt Chủ tài khoản đã nghỉ việc (M1a)
-        F-->>QT: Không mở, Nhân sự phải ghi nhận làm việc lại trước
-    else Mở được
-        F->>F: Về Đang hoạt động, xóa khóa tạm và số lần sai, ghi nhật ký
-        F->>M: Gửi mật khẩu tạm mới (QT-04)
-        M-->>X: Mật khẩu tạm
+    QT->>F: Mở trang chi tiết của tài khoản Đã khóa
+    alt Tài khoản bị khóa khẩn (M1b)
+        F-->>QT: Không có nút Mở khóa, chỗ đó hiện chữ xám: chỉ mở được theo văn bản của Tổng giám đốc
+    else Không bị khóa khẩn
+        QT->>F: Bấm Mở khóa, nhập lại mật khẩu của mình (QT-03b)
+        alt Chủ tài khoản đã nghỉ việc (M1a)
+            F-->>QT: Không mở, Nhân sự phải ghi nhận làm việc lại trước
+        else Mở được
+            F->>F: Về Đang hoạt động, xóa khóa tạm và số lần sai, ghi nhật ký
+            F->>M: Gửi mật khẩu tạm mới (QT-04)
+            M-->>X: Mật khẩu tạm
+        end
     end
     end
 ```
 
-Tài khoản bị khóa khẩn chỉ mở lại được bởi một quản trị viên khác. Không còn quản trị viên nào thì theo lệnh khôi phục (QT-48). Hệ thống tự khóa khi nghỉ việc ở biểu đồ 10.
+Tài khoản bị khóa khẩn không mở được trên màn hình, kể cả bởi một quản trị viên khác: chỉ mở theo văn bản do Tổng giám đốc ký, bằng lệnh quản trị dựng sẵn (QT-10a e, QT-48, QT-48a). Hệ thống tự khóa khi nghỉ việc ở biểu đồ 10.
 
 ## 7. Gán và gỡ vai trò
 
@@ -376,7 +385,7 @@ sequenceDiagram
     F-->>X: Được phép hay từ chối theo ma trận mới (QT-33)
 ```
 
-Đổi tên hoặc mô tả vai trò: kiểm tên không trống và không trùng vai trò khác (không phân biệt hoa thường), lưu, ghi nhật ký, báo ngay Tổng giám đốc mọi pháp nhân kèm tên gốc (QT-24).
+Đổi tên hoặc mô tả vai trò: xem [biểu đồ 23](#23-sửa-tên-mô-tả-vai-trò). Nút "Lịch sử thay đổi" của vai trò: xem [biểu đồ 22](#22-lịch-sử-thay-đổi-của-người-dùng-và-của-vai-trò).
 
 ## 9. Đề nghị và duyệt đổi tài khoản nhận lương
 
@@ -959,22 +968,34 @@ sequenceDiagram
     end
 
     rect rgba(128,128,128,0.12)
-    Note over TGD,TGDs: Lệnh khôi phục (QT-48)
-    Note over TGD: Khi mọi quản trị viên của một công ty không đăng nhập được,<br/>hoặc cần gán vai trò Tổng giám đốc
-    TGD->>DEV: Văn bản giấy đã ký: số, ngày, việc, lý do, người được giao
-    DEV->>F: Chạy lệnh, nhập họ tên người chạy, số và ngày văn bản
-    alt Số văn bản đã dùng
-        F-->>DEV: Lệnh dừng
-    else Người chạy là người được giao, hoặc đang giữ vai trò trên Finny
-        F-->>DEV: Lệnh dừng (QT-48b)
+    Note over TGD,TGDs: Lệnh quản trị dựng sẵn (QT-48, Bảng 3.4)
+    Note over TGD: Khi mọi quản trị viên của một pháp nhân không đăng nhập được,<br/>cần gán vai trò Tổng giám đốc, hoặc cần mở khóa tài khoản bị khóa khẩn
+    TGD->>DEV: Văn bản giấy đã ký: số, ngày, việc, lý do, người được giao, các pháp nhân
+    DEV->>F: Chạy lệnh, nhập họ tên người chạy, họ tên người ký, số và ngày văn bản,<br/>việc cần làm, email người được giao, các pháp nhân
+    alt Thiếu thông tin bắt buộc (3a)
+        F-->>DEV: Câu nêu đúng trường thiếu, không đổi gì
+    else Người chạy lệnh hoặc người ký là người được giao (3b)
+        F-->>DEV: Lệnh dừng, không đổi gì (QT-48b b)
+    else Số văn bản đã dùng (3c)
+        F-->>DEV: Lệnh dừng, không đổi gì
+    else Pháp nhân còn quản trị viên đang hoạt động khác và văn bản không ghi người đó quên mật khẩu hay vắng mặt dài (3d)
+        F-->>DEV: Lệnh dừng, hãy nhờ quản trị viên đó làm trên màn hình
+    else Pháp nhân không có trong hệ thống, hoặc người được giao đã nghỉ việc hay đã ghi ngày nghỉ việc (3f)
+        F-->>DEV: Lệnh dừng, không đổi gì
     else Hợp lệ
-        F->>F: Làm một trong năm việc của Bảng 3.4, có hiệu lực ngay
-        F->>F: Ghi nhật ký
+        F->>F: Làm việc ghi trong văn bản trong một lần lưu, có hiệu lực ngay.<br/>Mở khóa: về Đang hoạt động, kết thúc mọi phiên, xóa khóa tạm và số lần sai
+        F->>F: Ghi nhật ký kèm họ tên người chạy, số và ngày văn bản
+        opt Việc có cấp mật khẩu tạm (mở khóa, cấp lại mật khẩu tạm, giao quyền cho người chưa có tài khoản)
+            F->>M: Gửi mật khẩu tạm mới (QT-04)
+        end
         F->>L: Thông báo kiểm soát
         L-->>TGDs: Tin báo ngay
+        F-->>DEV: Câu kết quả theo việc (Bảng 3.4, bước 6)
     end
     end
 ```
+
+Khối lệnh quản trị vẽ lại ngày 2026-12-25 theo Bảng 3.4 của bản BA (commit `5f69317` của repo `finny-tai-lieu-ba`). Các nhánh 3a đến 3d và 3f áp dụng cho việc mở khóa; nhánh 3d không xét khi mở khóa tài khoản bị khóa khẩn (QT-48 d). Ngoại lệ 3e chỉ áp dụng cho giao quyền quản trị và gán vai trò Tổng giám đốc nên không vẽ. Số văn bản chỉ tính là đã dùng khi lệnh làm xong; lệnh dừng vì lỗi thì dùng lại được số đó (QT-48b c).
 
 ## 21. Xóa dữ liệu hết hạn và báo cáo cuối tháng
 
@@ -1005,5 +1026,95 @@ sequenceDiagram
     Note over F: Số tài khoản nhận lương chỉ hiện 4 số cuối (QT-46.2)
     F->>L: Gửi báo cáo theo từng công ty
     L-->>TGD: Báo cáo ngoại lệ hằng tháng
+    end
+```
+
+## 22. Lịch sử thay đổi của người dùng và của vai trò
+
+Xem các lần thay đổi của một bản ghi ngay trên màn hình của bản ghi đó (QT-34 e, Bảng 3.8; FIN-21 UC-03). Người dùng: thẻ "Lịch sử thay đổi" ở trang chi tiết (4.5, bước 7). Vai trò: nút "Lịch sử thay đổi" cạnh nút "Sửa" (4.11, bước 7). Không cần ô quyền ở hàng FIN-21.
+
+```mermaid
+sequenceDiagram
+    actor X as Người có quyền Xem trên FIN-01
+    participant F as Finny
+
+    rect rgba(128,128,128,0.12)
+    Note over X,F: Người dùng (4.5, bước 7)
+    X->>F: Mở trang chi tiết một người dùng, bấm thẻ Lịch sử thay đổi
+    alt Không có quyền Xem trên FIN-01 tại pháp nhân đang làm việc
+        Note over F: Gồm cả Tổng giám đốc mở trang theo QT-10a mà không có ô Xem:<br/>trang chỉ để bấm Khóa khẩn, không có thẻ này
+        F-->>X: Không có thẻ, gọi thẳng thì từ chối (MSG-CHUNG-01)
+    else Người dùng ngoài phạm vi xem trang chi tiết (Bảng 3.8, QT-10a f)
+        F-->>X: Không tìm thấy
+    else Được xem
+        F->>F: Lấy dòng nhật ký của tài khoản: thêm, sửa, khóa, khóa khẩn, mở khóa,<br/>đổi mật khẩu, cấp mật khẩu tạm, gỡ khóa tạm (ba việc sau không kèm giá trị)
+        F->>F: Lấy lần gán, gỡ vai trò của người này,<br/>chỉ ở pháp nhân người xem có quyền Xem trên FIN-01
+        Note over F: Không lấy dòng Bị từ chối, Đăng nhập, Khóa tạm.<br/>Không hiện mật khẩu, địa chỉ IP, thiết bị
+        F-->>X: Các lần thay đổi, mới nhất ở trên: thời điểm, người thao tác<br/>(việc tự chạy ghi Hệ thống), việc, giá trị trước và sau
+    end
+    end
+
+    rect rgba(128,128,128,0.12)
+    Note over X,F: Vai trò (4.11, bước 7)
+    X->>F: Ở Vai trò và quyền, bấm Lịch sử thay đổi của vai trò đang xem
+    F->>F: Lấy các lần sửa tên, mô tả và từng ô quyền đã bật, tắt của vai trò đó
+    F-->>X: Hộp Lịch sử thay đổi, mới nhất ở trên, có nút Đóng
+    X->>F: Bấm Đóng
+    F-->>X: Về màn hình vai trò, giữ nguyên ô đang chọn
+    end
+
+    opt Lọc theo khoảng ngày (Bảng 3.8)
+        X->>F: Chọn Từ ngày, Đến ngày (để trống một ô thì lọc một phía)
+        alt Từ ngày sau Đến ngày
+            F-->>X: Ngày bắt đầu phải trước hoặc bằng ngày kết thúc, không lọc
+        else Hợp lệ
+            F-->>X: Các lần thay đổi trong khoảng ngày, tính theo giờ Việt Nam
+        end
+    end
+    opt Hơn 20 mốc trong khoảng ngày (FIN-21 UC-03, A1)
+        F-->>X: 20 mốc mới nhất và nút Xem thêm
+        X->>F: Bấm Xem thêm
+        F-->>X: Thêm 20 mốc cũ hơn nối xuống dưới, hết mốc thì ẩn nút.<br/>Mốc mới ghi từ lúc mở không làm lặp hay sót mốc
+    end
+    opt Không có mốc nào (FIN-21 UC-03, E1, E2)
+        F-->>X: Chưa lọc: Chưa có thay đổi nào.<br/>Có lọc: Không có thay đổi nào trong khoảng ngày đã chọn
+    end
+```
+
+## 23. Sửa tên, mô tả vai trò
+
+Danh sách vai trò (tên, mô tả) là dữ liệu dùng chung, chỉ quản trị viên tại Hoàn Long sửa (QT-32). Chín vai trò cố định: không thêm, không xóa, không tắt (QT-24).
+
+```mermaid
+sequenceDiagram
+    actor QT as Quản trị viên tại Hoàn Long
+    participant F as Finny
+    participant L as Lark và email kiểm soát
+    actor TGD as Tổng giám đốc mọi pháp nhân
+
+    QT->>F: Ở Vai trò và quyền, bấm Sửa ở một vai trò
+    Note over F: Người không phải quản trị viên tại Hoàn Long<br/>không có nút Sửa (1a), gọi thẳng thì từ chối
+    F-->>QT: Hộp sửa: Tên vai trò (bắt buộc, tối đa 100 ký tự),<br/>Mô tả (tối đa 500 ký tự), theo Bảng 4.11e
+    QT->>F: Đổi tên hoặc mô tả, bấm Lưu
+    alt Tên trống hoặc chỉ có khoảng trắng (S1a)
+        F-->>QT: Chưa nhập Tên vai trò (MSG-CHUNG-14), không lưu
+    else Tên trùng vai trò khác, không phân biệt hoa thường (S1b)
+        F-->>QT: Nêu vai trò đang dùng tên đó, không lưu
+    else Tên trùng tên một mục menu của Finny (S1b)
+        F-->>QT: Nêu tên màn hình bị trùng, không lưu
+    else Tên, mô tả gửi lên giống bản đang lưu (mục 6, dòng 7)
+        F-->>QT: Hiện câu thành công, không ghi, không gửi tin
+    else Vai trò đã được sửa tên, mô tả từ lúc mở hộp (mục 6, dòng 7)
+        F-->>QT: Người khác sửa: MSG-CHUNG-02 nêu người đã đổi và lúc đổi.<br/>Chính mình ở thẻ khác: MSG-CHUNG-03. Không lưu
+    else Lỗi giữa chừng (Z1a)
+        F->>F: Hoàn lại hết
+        F-->>QT: Lưu vai trò không thành công, dữ liệu chưa thay đổi (MSG-CHUNG-36),<br/>hộp giữ nguyên các ô đã sửa
+    else Hợp lệ
+        F->>F: Lưu tên, mô tả, ghi nhật ký
+        opt Có đổi tên
+            F->>L: Thông báo kiểm soát kèm tên gốc (QT-24 d, Bảng 3.3a)
+            L-->>TGD: Tin báo ngay
+        end
+        F-->>QT: Đóng hộp, ở lại màn hình vai trò, hiện câu Sửa vai trò của Bảng 3.6
     end
 ```

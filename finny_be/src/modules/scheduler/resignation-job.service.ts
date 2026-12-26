@@ -311,7 +311,7 @@ export class ResignationJobService {
     const lockedAt = new Date();
     const { count } = await tx.user.updateMany({
       where: { id: userId, status: UserStatus.ACTIVE },
-      data: { status: UserStatus.LOCKED, lockedAt, lockedById: null },
+      data: { status: UserStatus.LOCKED, lockedAt, lockedById: null, isEmergencyLocked: false },
     });
     if (count === 0) {
       return [];
@@ -338,7 +338,12 @@ export class ResignationJobService {
       companyId: null,
       relatedCompanyIds: [...new Set(roles.map(({ companyId }) => companyId))],
       before: { status: UserStatus.ACTIVE, lockedAt: null },
-      after: { status: UserStatus.LOCKED, lockedAt: lockedAt.toISOString(), reason: 'RESIGNED' },
+      after: {
+        status: UserStatus.LOCKED,
+        lockedAt: lockedAt.toISOString(),
+        isEmergencyLocked: false,
+        reason: 'RESIGNED',
+      },
     });
     return [noticeId];
   }
@@ -394,7 +399,13 @@ export class ResignationJobService {
         module: EAuditModule.Fin01,
         objectId: `${userId}:${companyId}`,
         companyId,
-        before: { userId, companyId, roles: kept.map((row) => row.role) },
+        before: {
+          userId,
+          companyId,
+          roles: kept.map((row) => row.role),
+          // As a removal by hand: a deletion keeps no `after`.
+          removedRoles: [role],
+        },
         after: {
           userId,
           companyId,

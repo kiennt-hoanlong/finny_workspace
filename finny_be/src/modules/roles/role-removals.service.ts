@@ -149,7 +149,13 @@ export class RoleRemovalsService {
       module: EAuditModule.Fin01,
       objectId: composeAssignmentKey(subjectId, companyId),
       companyId,
-      before: { userId: subjectId, companyId, roles: before.map((row) => row.role) },
+      before: {
+        userId: subjectId,
+        companyId,
+        roles: before.map((row) => row.role),
+        // The history of the user tells it from here: a deletion keeps no `after`.
+        removedRoles: [role],
+      },
       after: {
         userId: subjectId,
         companyId,

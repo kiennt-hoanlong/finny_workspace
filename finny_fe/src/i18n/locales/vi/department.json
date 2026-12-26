@@ -61,13 +61,6 @@
     "description": "Mới nhất ở trên",
     "createdUnder": "{{record}} · thuộc {{parent}}",
     "close": "Đóng",
-    "column": {
-      "at": "Thời điểm",
-      "actor": "Người thao tác",
-      "change": "Việc",
-      "before": "Trước",
-      "after": "Sau"
-    },
     "change": {
       "CREATED": "Thêm phòng ban",
       "DEACTIVATED": "Ngừng dùng",

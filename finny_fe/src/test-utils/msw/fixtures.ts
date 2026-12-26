@@ -665,6 +665,7 @@ export const userDetailFixture: IUserDetail = {
     canReissuePassword: true,
     canLock: true,
     canUnlock: false,
+    isUnlockByDocumentOnly: false,
     canRemoveTempLock: false,
     canEmergencyLock: false,
     canEndSessions: false,
@@ -855,6 +856,8 @@ export const departmentHistoryFixture: IPaginatedResponse<IRecordHistoryEntry> =
       after: 'Đặng Thu Trang',
       parentName: null,
       followedCode: null,
+      companyName: null,
+      permissionCode: null,
     },
     {
       id: 'h-1',
@@ -866,9 +869,11 @@ export const departmentHistoryFixture: IPaginatedResponse<IRecordHistoryEntry> =
       after: 'QC · Phòng QC',
       parentName: 'Ban Giám đốc',
       followedCode: null,
+      companyName: null,
+      permissionCode: null,
     },
   ],
-  meta: { page: 1, limit: 50, total: 2, totalPages: 1 },
+  meta: { page: 1, limit: 20, total: 2, totalPages: 1 },
 };
 
 /** "Hiện" on `partnerFixture`: its numbers in full. */

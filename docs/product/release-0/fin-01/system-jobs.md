@@ -1,6 +1,6 @@
 # FIN-01 Quản trị hệ thống và phân quyền: hệ thống tự làm
 
-> Chép từ đặc tả FIN-01 v2.5 ([tài liệu bàn giao R0](https://claude.ai/artifact/PGmuWENSWmtMtWFcVkxR88)), lấy ngày 2026-12-09. Bản gốc là artifact đó; BA cập nhật thì chép lại, không sửa tay ở đây.
+> Chép từ đặc tả FIN-01 v2.5 ([tài liệu bàn giao R0](https://claude.ai/artifact/PGmuWENSWmtMtWFcVkxR88)), lấy ngày 2026-12-09. Bản gốc là artifact đó; BA cập nhật thì chép lại, không sửa tay ở đây. Ngày 2026-12-25 (TASK-1360, TASK-1364) sửa ba gạch đầu dòng của mục "Chạy khi cần: lệnh khôi phục" cho khớp QT-10a e, QT-48a a, QT-48b a đến c của `docs/r0-fin-01.md` trong repo `finny-tai-lieu-ba` (commit `5f69317`); bản BA đó không còn mục tóm tắt này nên ba dòng được viết lại theo các quy tắc trên.
 
 ### Hệ thống tự làm
 
@@ -79,11 +79,11 @@ linkStyle default stroke:#3d4a5c,stroke-width:2px
 
 ##### Chạy khi cần: lệnh khôi phục
 
-- Khi nào: mọi quản trị viên của một công ty không đăng nhập được, hoặc văn bản ghi người đó quên mật khẩu, vắng mặt dài. Đây cũng là lối duy nhất gán vai trò Tổng giám đốc sau cài đặt. Không ai sửa tay trong cơ sở dữ liệu. QT-48
+- Khi nào: mọi quản trị viên của một công ty không đăng nhập được, hoặc văn bản ghi người đó quên mật khẩu, vắng mặt dài. Đây cũng là lối duy nhất gán vai trò Tổng giám đốc sau cài đặt và mở khóa tài khoản bị khóa khẩn (QT-10a e). Không ai sửa tay trong cơ sở dữ liệu. QT-48
 
-- Văn bản giấy do Tổng giám đốc Hoàn Long ký (Hoàn Long không còn Tổng giám đốc thì Tổng giám đốc công ty kia ký), ghi số, ngày, việc, lý do, người được giao. Một trong năm việc: cấp lại mật khẩu tạm cho quản trị viên; đổi email của Tổng giám đốc, kế toán trưởng, kế toán; mở khóa quản trị viên; giao quyền quản trị; gán vai trò Tổng giám đốc. QT-48a
+- Văn bản giấy do Tổng giám đốc Hoàn Long ký (Hoàn Long không còn Tổng giám đốc đang hoạt động thì Tổng giám đốc đang hoạt động của pháp nhân khác có mã nhỏ nhất ký; người ký không được là người được giao), ghi số, ngày, việc, lý do, người được giao. Một trong năm việc: cấp lại mật khẩu tạm cho quản trị viên; đổi email của Tổng giám đốc, kế toán trưởng, kế toán; mở khóa quản trị viên, kể cả tài khoản bị khóa khẩn; giao quyền quản trị; gán vai trò Tổng giám đốc. QT-48a
 
-- Người chạy lệnh nhập họ tên, số và ngày văn bản; không được là người được giao và không giữ vai trò nào trên Finny; số văn bản đã dùng thì lệnh dừng. Có hiệu lực ngay, ghi nhật ký, báo ngay mọi Tổng giám đốc. QT-48b
+- Người chạy lệnh nhập họ tên mình, họ tên người ký, số và ngày văn bản; người chạy lệnh và người ký không được là người được giao (lệnh so họ tên); số văn bản đã dùng thì lệnh dừng, lệnh dừng vì lỗi không tính là đã dùng số. Có hiệu lực ngay, ghi nhật ký, báo ngay mọi Tổng giám đốc. QT-48b
 
 ### Luôn đúng ở mọi use case
 

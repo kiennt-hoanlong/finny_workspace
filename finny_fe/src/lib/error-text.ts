@@ -31,6 +31,7 @@ const TEXT_BY_CODE: Partial<Record<EApiErrorCode, TErrorTextKey>> = {
   // The record was saved by someone else since the page read it: trying again cannot help.
   [EApiErrorCode.ChangedSinceRead]: 'error.changedSinceRead',
   [EApiErrorCode.JournalEntryStale]: 'error.changedSinceRead',
+  [EApiErrorCode.RoleDetailsChanged]: 'error.changedSinceRead',
   [EApiErrorCode.UpstreamUnavailable]: 'error.unavailable',
   [EApiErrorCode.AuditLogWriteFailed]: 'error.auditLogWriteFailed',
   [EApiErrorCode.LedgerBusy]: 'error.ledgerBusy',

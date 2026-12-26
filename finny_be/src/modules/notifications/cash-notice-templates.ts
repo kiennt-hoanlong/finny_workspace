@@ -1,6 +1,6 @@
 import { z } from 'zod';
+import { formatDay } from '../../common/rules/calendar';
 import { IMailMessage } from '../../mail/mail-transport';
-import { formatDay } from './employee-notice-templates';
 import {
   ENotificationKind,
   IApprovalDecidedNotice,

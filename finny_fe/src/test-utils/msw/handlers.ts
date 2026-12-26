@@ -58,6 +58,7 @@ import {
   userLockResultFixture,
   userPageFixture,
 } from './fixtures';
+import { roleHistoryFixture, userHistoryFixture } from './history-fixtures';
 import {
   amendedJournalEntryFixture,
   cancelledJournalEntryDetailFixture,
@@ -393,6 +394,8 @@ export const handlers = [
   http.get('*/api/backend/users/filters', () => HttpResponse.json(userFiltersFixture)),
   http.get('*/api/backend/users/:id', () => HttpResponse.json(userDetailFixture)),
   http.get('*/api/backend/users/:id/company-roles', () => HttpResponse.json([companyRolesFixture])),
+  http.get('*/api/backend/users/:id/history', () => HttpResponse.json(userHistoryFixture)),
+  http.get('*/api/backend/roles/:role/history', () => HttpResponse.json(roleHistoryFixture)),
   http.get('*/api/backend/roles', () => HttpResponse.json(roleMatrixPageFixture)),
   http.get<{ role: ECompanyRole }>('*/api/backend/roles/:role/matrix', ({ params }) =>
     HttpResponse.json(composeRoleMatrixFixture(params.role)),

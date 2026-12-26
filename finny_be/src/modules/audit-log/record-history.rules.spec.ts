@@ -8,6 +8,7 @@ import {
   ACCOUNT_HISTORY_FIELDS,
   collectHistoryReferences,
   COMPANY_HISTORY_FIELDS,
+  composeHistoryDraft,
   composeHistoryRange,
   DEPARTMENT_HISTORY_FIELDS,
   EMPLOYEE_HISTORY_FIELDS,
@@ -15,6 +16,7 @@ import {
   formatHistoryRatio,
   IHistoryLine,
   resolveHistoryRows,
+  toHistoryRows,
 } from './record-history.rules';
 
 const AT = new Date('2027-01-05T02:15:00.000Z');
@@ -25,6 +27,7 @@ const line = (overrides: Partial<IHistoryLine>): IHistoryLine => ({
   actorName: 'Quản trị viên',
   action: EAuditAction.Update,
   objectType: EAuditObjectType.Company,
+  objectId: 'record-1',
   before: null,
   after: null,
   ...overrides,
@@ -102,7 +105,9 @@ describe('record history rules', () => {
         after: 'MDR · Mindra',
         reference: null,
         createdUnderId: null,
+        companyId: null,
         followedCode: null,
+        permissionCode: null,
       },
     ]);
   });
@@ -214,6 +219,7 @@ describe('record history rules', () => {
     );
     const names = {
       COMPANY: new Map<string, string>(),
+      COMPANY_DISPLAY: new Map<string, string>(),
       DEPARTMENT: new Map([['department-2', 'QC · Bộ phận QC']]),
       USER: new Map([
         ['user-1', 'Trưởng bộ phận QC'],
@@ -221,6 +227,7 @@ describe('record history rules', () => {
       ]),
       EMPLOYEE: new Map<string, string>(),
       BANK: new Map<string, string>(),
+      ROLE: new Map<string, string>(),
     };
 
     expect(
@@ -247,10 +254,12 @@ describe('record history rules', () => {
       );
     const names = {
       COMPANY: new Map(),
+      COMPANY_DISPLAY: new Map(),
       DEPARTMENT: new Map(),
       USER: new Map(),
       EMPLOYEE: new Map(),
       BANK: new Map(),
+      ROLE: new Map(),
     };
     const departmentNames = new Map([['department-1', 'Ban Giám đốc']]);
 
@@ -264,6 +273,40 @@ describe('record history rules', () => {
       ['QC · Phòng QC', 'Ban Giám đốc'],
       ['QC · Phòng QC', null],
       ['QC · Phòng QC', null],
+    ]);
+  });
+
+  it('names the company and the role of an assignment, null for a company deleted since', () => {
+    const drafts = ['mdr', 'gone'].map((companyId) =>
+      composeHistoryDraft(ERecordHistoryChange.RoleAssigned, {
+        after: 'REQUESTER',
+        reference: 'ROLE',
+        companyId,
+      }),
+    );
+    const rows = toHistoryRows(line({}), drafts);
+    const names = {
+      COMPANY: new Map(),
+      COMPANY_DISPLAY: new Map([['mdr', 'Mindra']]),
+      DEPARTMENT: new Map(),
+      USER: new Map(),
+      EMPLOYEE: new Map(),
+      BANK: new Map(),
+      ROLE: new Map([['REQUESTER', 'Nhân viên (Người lập phiếu)']]),
+    };
+
+    expect(collectHistoryReferences(rows)).toMatchObject({
+      COMPANY_DISPLAY: ['mdr', 'gone'],
+      ROLE: ['REQUESTER'],
+    });
+    expect(
+      resolveHistoryRows(rows, names, new Map()).map(({ after, companyName }) => [
+        after,
+        companyName,
+      ]),
+    ).toEqual([
+      ['Nhân viên (Người lập phiếu)', 'Mindra'],
+      ['Nhân viên (Người lập phiếu)', null],
     ]);
   });
 

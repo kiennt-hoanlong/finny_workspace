@@ -122,5 +122,37 @@
       "confirm": "Leave page"
     },
     "holdersOnly": "{{count}} holders"
+  },
+  "edit": {
+    "action": "Edit",
+    "title": "Edit role {{role}}",
+    "description": "The new name shows everywhere this role is used",
+    "name": "Role name",
+    "note": "Description",
+    "cancel": "Cancel",
+    "save": "Save",
+    "done": "Saved the role {{role}}",
+    "error": {
+      "nameRequired": "The role name is missing. Enter the role name",
+      "tooLong": "{{field}} takes at most {{max}} characters. Shorten it",
+      "cut": "{{field}} takes at most {{max}} characters, the rest was cut. Check it again",
+      "nameTaken": "The role name is already used for the role {{name}}. Choose another name",
+      "nameIsMenuName": "This is the name of the screen {{name}}. Choose another name",
+      "notSaved": "The role was not saved and nothing has changed. Please try again",
+      "connectionLost": "Finny could not be reached. Nothing was saved. Check the network, then press Save again",
+      "changed": "The role {{role}} was changed by {{name}}, {{holds}}, at {{time}}. Reload the page to see the latest version",
+      "changedByYou": "You changed the role {{role}} in another browser tab at {{time}}. Reload the page to see the latest version"
+    }
+  },
+  "history": {
+    "action": "Change history",
+    "title": "Change history · {{role}}",
+    "close": "Close",
+    "on": "On",
+    "off": "Off",
+    "field": {
+      "NAME": "Renamed",
+      "DESCRIPTION": "Changed description"
+    }
   }
 }

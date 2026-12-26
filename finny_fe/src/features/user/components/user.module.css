@@ -164,6 +164,11 @@
   gap: var(--mindra-space-4);
 }
 
+/* A tab panel that is not selected stays hidden although it is a flex column. */
+.detail[hidden] {
+  display: none;
+}
+
 .detailHeader {
   display: flex;
   flex-wrap: wrap;
@@ -179,8 +184,20 @@
 
 .detailControls {
   display: flex;
+  align-items: center;
   gap: var(--mindra-space-2);
+  min-width: 0;
   margin-inline-start: auto;
+}
+
+/* In the place of "Mở khóa" (UC 4.5, M1b): beside the buttons, on as many lines as it needs. */
+.unlockNote {
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 24rem;
+  margin: 0;
+  color: var(--mindra-muted-foreground);
+  overflow-wrap: anywhere;
 }
 
 .detailActions {

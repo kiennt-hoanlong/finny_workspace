@@ -5,6 +5,8 @@ import {
   EAuditModule,
   EEmployeeStatus,
   EPermissionAction,
+  ERecordHistoryChange,
+  ERecordHistoryField,
 } from '@finny/shared';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, render, screen, waitFor, within } from '@testing-library/react';
@@ -15,6 +17,8 @@ import { RouterProvider } from 'react-router/dom';
 
 import { I18nProvider } from '@/i18n';
 import {
+  composeHistoryEntry,
+  composeHistoryPage,
   employeeDetailFixture,
   employeeFormOptionsFixture,
   employeeListRowFixture,
@@ -64,7 +68,7 @@ const renderApp = (
     http.get('*/api/backend/employees/:id', () => HttpResponse.json(employeeDetailFixture)),
     http.get('*/api/backend/employees/:id/payroll-requests', () => HttpResponse.json([])),
     http.get('*/api/backend/employees/:id/history', () =>
-      HttpResponse.json({ items: [], meta: { page: 1, limit: 50, total: 0, totalPages: 0 } }),
+      HttpResponse.json(composeHistoryPage([])),
     ),
   );
   const queryClient = new QueryClient({
@@ -210,21 +214,45 @@ describe('employee pages (FIN-01 UC 4.8)', () => {
     ).toBeInTheDocument();
   });
 
+  it('shows the history in its card, the numbers as masked by the backend (Figma 739:103059)', async () => {
+    const changes = [
+      composeHistoryEntry({ change: ERecordHistoryChange.Resigned }),
+      composeHistoryEntry({
+        change: ERecordHistoryChange.Updated,
+        field: ERecordHistoryField.CitizenId,
+        before: '********1111',
+        after: '********2345',
+      }),
+    ];
+    renderApp(RECORD, {
+      handlers: [
+        http.get('*/api/backend/employees/:id/history', () =>
+          HttpResponse.json(composeHistoryPage(changes)),
+        ),
+      ],
+    });
+    await userEvent.click(await screen.findByRole('tab', { name: 'Lịch sử thay đổi' }));
+
+    const history = await screen.findByRole('region', { name: 'Lịch sử thay đổi' });
+    const [header, resigned, citizenId] = await within(history).findAllByRole('row');
+    expect(history).toHaveTextContent('2 mốc, mới nhất ở trên');
+    expect(header).toHaveTextContent('Thời điểmNgười thao tácViệcTrướcSau');
+    expect(resigned).toHaveTextContent(/Quản trị viênChuyển Đã nghỉ việc$/);
+    expect(citizenId).toHaveTextContent(/Số CCCD\*{8}1111\*{8}2345$/);
+  });
+
   it('narrows the history to the days chosen (Figma 739:103059)', async () => {
     renderApp(RECORD);
     const asked: string[] = [];
     server.use(
       http.get('*/api/backend/employees/:id/history', ({ request }) => {
         asked.push(new URL(request.url).search);
-        return HttpResponse.json({
-          items: [],
-          meta: { page: 1, limit: 50, total: 0, totalPages: 0 },
-        });
+        return HttpResponse.json(composeHistoryPage([]));
       }),
     );
 
     await userEvent.click(await screen.findByRole('tab', { name: 'Lịch sử thay đổi' }));
-    await userEvent.type(await screen.findByLabelText('Từ ngày'), '05/01/2027');
+    await userEvent.type(await screen.findByLabelText('Từ ngày'), '05/01/2027{Enter}');
 
     await waitFor(() => {
       expect(asked.some((search) => search.includes('from=2027-01-05'))).toBe(true);
@@ -232,25 +260,11 @@ describe('employee pages (FIN-01 UC 4.8)', () => {
   });
 
   it('names every column of the history', async () => {
+    const added = composeHistoryEntry({ change: ERecordHistoryChange.Created });
     renderApp(RECORD, {
       handlers: [
         http.get('*/api/backend/employees/:id/history', () =>
-          HttpResponse.json({
-            items: [
-              {
-                id: 'history-1',
-                occurredAt: '2026-12-26T03:00:00.000Z',
-                actorName: 'Kế toán trưởng',
-                change: 'CREATED',
-                field: null,
-                before: null,
-                after: null,
-                parentName: null,
-                followedCode: null,
-              },
-            ],
-            meta: { page: 1, limit: 50, total: 1, totalPages: 1 },
-          }),
+          HttpResponse.json(composeHistoryPage([added])),
         ),
       ],
     });
@@ -286,9 +300,7 @@ describe('employee pages (FIN-01 UC 4.8)', () => {
     it('says no row matches when the search or the filters find nothing (E31)', async () => {
       renderApp('/system/employees');
       server.use(
-        http.get('*/api/backend/employees', () =>
-          HttpResponse.json({ items: [], meta: { page: 1, limit: 50, total: 0, totalPages: 0 } }),
-        ),
+        http.get('*/api/backend/employees', () => HttpResponse.json(composeHistoryPage([]))),
       );
       await userEvent.type(await screen.findByRole('searchbox'), 'không ai');
 

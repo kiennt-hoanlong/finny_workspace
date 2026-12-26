@@ -9,6 +9,7 @@ import { TemporaryPasswordMailService } from './temporary-password-mail.service'
 import { UserAccountsService } from './user-accounts.service';
 import { UserDirectoryService } from './user-directory.service';
 import { UserEditsService } from './user-edits.service';
+import { UserHistoryService } from './user-history.service';
 import { UserLocksService } from './user-locks.service';
 import { UserScopeService } from './user-scope.service';
 import { UserStandingService } from './user-standing.service';
@@ -34,11 +35,12 @@ import { UsersModule } from './users.module';
     UserScopeService,
     UserStandingService,
     UserDirectoryService,
+    UserHistoryService,
     UserAccountsService,
     UserEditsService,
     UserLocksService,
     TemporaryPasswordMailService,
   ],
-  exports: [UserScopeService],
+  exports: [UserScopeService, TemporaryPasswordMailService],
 })
 export class UserAdminModule {}

@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { TemporaryPasswordService } from './temporary-password.service';
 import { UserAffiliationsService } from './user-affiliations.service';
 import { UserCredentialsService } from './user-credentials.service';
+import { UserRecoveryService } from './user-recovery.service';
 import { UsersService } from './users.service';
 
 /**
@@ -14,12 +15,14 @@ import { UsersService } from './users.service';
     UserCredentialsService,
     TemporaryPasswordService,
     UserAffiliationsService,
+    UserRecoveryService,
   ],
   exports: [
     UsersService,
     UserCredentialsService,
     TemporaryPasswordService,
     UserAffiliationsService,
+    UserRecoveryService,
   ],
 })
 export class UsersModule {}

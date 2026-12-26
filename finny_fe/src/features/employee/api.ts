@@ -38,7 +38,7 @@ import type {
   ISubmittedPayrollRequest,
 } from '@finny/shared';
 
-import type { IHistoryRange, IPaginatedResponse } from '@/lib';
+import type { IHistoryPage, IHistoryRange, IPaginatedResponse } from '@/lib';
 
 import type {
   IDeleteEmployeeVariables,
@@ -74,13 +74,14 @@ export const getEmployee = async (id: string, signal?: AbortSignal): Promise<IEm
 export const getEmployeeFormOptions = async (): Promise<IEmployeeFormOptions> =>
   apiClient('/employees/form-options', employeeFormOptionsSchema);
 
-/** "Lịch sử thay đổi", newest first; `from` and `to` (`YYYY-MM-DD`) narrow it to a range of days. */
+/** "Lịch sử thay đổi" of a record, newest first, narrowed to `range` (QT-34 e). */
 export const getEmployeeHistory = async (
   id: string,
-  { from, to }: IHistoryRange,
+  range: IHistoryRange,
+  page: IHistoryPage,
 ): Promise<IPaginatedResponse<IRecordHistoryEntry>> =>
   apiClient(
-    `${employeePath(id)}/history?${composeHistoryQuery({ from, to })}`,
+    `${employeePath(id)}/history?${composeHistoryQuery(range, page)}`,
     recordHistoryPageSchema,
   );
 

@@ -50,6 +50,8 @@ export const EApiErrorCode = {
   UserLocked: 'USER_LOCKED',
   UserNotLocked: 'USER_NOT_LOCKED',
   UserNotTempLocked: 'USER_NOT_TEMP_LOCKED',
+  /** Locked by a CEO in an emergency: only the administration command unlocks it (FIN-01 QT-10a e). */
+  UserEmergencyLocked: 'USER_EMERGENCY_LOCKED',
   /** Locking would leave a company without its last active administrator or CEO. */
   LastHolder: 'LAST_HOLDER',
   /** The owner has resigned everywhere: HR records a return to work first. */
@@ -150,6 +152,13 @@ export const EApiErrorCode = {
   RoleNameTaken: 'ROLE_NAME_TAKEN',
   /** The name is the name of a menu item (S1b). `mentions`: the menu item. */
   RoleNameIsMenuName: 'ROLE_NAME_IS_MENU_NAME',
+  /**
+   * Someone saved the name or the description of the role since the form read them (MSG-CHUNG-02).
+   * `mentions`: the role, then who, the name of the role they did it with, when.
+   */
+  RoleDetailsChanged: 'ROLE_DETAILS_CHANGED',
+  /** The caller did, in another browser tab (MSG-CHUNG-03). `mentions`: the role, when. */
+  RoleDetailsChangedByYou: 'ROLE_DETAILS_CHANGED_BY_YOU',
 
   /**
    * Someone saved the record after the page read it ("Hai người sửa cùng lúc", FIN-03 mục 6):

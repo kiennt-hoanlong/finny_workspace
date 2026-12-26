@@ -1,8 +1,9 @@
-Last run: 2026-12-25 (H40 đến H45, E51 đến E68, R25 đến R32 của TASK-1318; H37 đến H39, E43 đến E50, R22 đến R24 của TASK-1311 chạy 2026-12-24; H31 đến H36, E29 đến E42, R21 của TASK-1236 chạy 2026-12-23; các case khác chạy 2026-12-10)
+Last run: 2026-12-25 (H40 đến H45, E51 đến E68, R25 đến R32 của TASK-1318; H46 đến H52, E69 đến E89, R33 đến R46 của TASK-1358; H37 đến H39, E43 đến E50, R22 đến R24 của TASK-1311 chạy 2026-12-24; H31 đến H36, E29 đến E42, R21 của TASK-1236 chạy 2026-12-23; các case khác chạy 2026-12-10)
 Last synced: 2026-12-25
 
 <!-- Mode: Mixed -->
 <!-- Nguồn: uc-4-09, uc-4-10, uc-4-11, uc-4-12; sequences.md#7-gán-và-gỡ-vai-trò, #8-lưu-ma-trận-quyền, #18-vai-trò-xem-báo-cáo, #19-rà-soát-quyền-phiên-và-lượt-đăng-nhập -->
+<!-- Nguồn TASK-1358: uc-4-11 bước 7, luồng sửa vai trò, S1a, S1b, Z1a, Bảng 4.11e; rules.md QT-24, QT-32, QT-34 e, Bảng 3.6, 3.8; sequences.md biểu đồ 22, 23; finny-tai-lieu-ba @5f69317 docs/r0-fin-01.md mục 6 dòng 7, 8, 12, 17, 19, 22 và docs/r0-fin-21/03-lich-su-thay-doi.md -->
 
 Dữ liệu: lệnh cài đặt ban đầu (QT-47), Hoàn Long (HL) và Mindra (MDR) đều có đánh dấu Được kiêm nhiệm trừ khi case ghi khác. "QTV" là quản trị viên nạp sẵn (Quản trị tại HL và MDR). Case ghi "gọi API" kiểm ở máy chủ, không qua màn hình. Case đồng thời (E01 đến E06) viết thành test e2e, chủ dự án chạy.
 
@@ -41,6 +42,34 @@ Coverage của phần bổ sung TASK-1318 (H40 đến H45, E51 đến E68, R25 �
 | Không có | Mốc thời gian mới; trạng thái dùng chung và đồng thời (chỉ đọc, không ghi); phụ thuộc ngoài database ở backend | — | — |
 | Ngoài phạm vi | Chọn nhiều người một lúc; lọc theo người ở tab Lượt đăng nhập (đã có ô email); phiên của tài khoản không còn vai trò nào (4.12 bước 1, không hiện ở tab); UUID viết hoa gọi thẳng API (frontend chỉ gửi id lấy từ danh sách); sắp xếp theo cột của QT-29 f; hạn lưu phiên 1 năm (US-09); khung điện thoại của Figma (chưa mở được) | — | Story, câu hỏi 9 |
 | Câu hỏi mở | Không còn: BA đã trả lời issue #111, #112 ở finny-tai-lieu-ba | — | Story, câu hỏi 10, 11 |
+
+Coverage của phần bổ sung TASK-1358 (H46 đến H52, E69 đến E89, R33 đến R46): nút "Sửa" và hộp sửa tên, mô tả vai trò; nút và hộp "Lịch sử thay đổi" của vai trò. "QTV2" là quản trị viên thứ hai tại HL; "XB" là người chỉ có quyền Xem FIN-01 (Giám đốc Mindra). Phần bảng lịch sử dùng chung với US-06 (cột, câu trống do lọc, 20 và 21 mốc, khoảng ngày ngược, ngày không có thật, lỗi tải) kiểm ở TC-06, ở đây chỉ kiểm phần riêng của vai trò.
+
+| Kỹ thuật | Đối tượng | Đã phủ | Case |
+| --- | --- | --- | --- |
+| Điểm vào | Nút "Sửa" và hộp sửa (mới); `PATCH /roles/:role` (đã có, sửa thêm); nút "Lịch sử thay đổi" và hộp (mới); `GET /roles/:role/history` (mới) | 4/4 | H46, H49, E69 |
+| Phân vùng | Tên vai trò: hợp lệ; trống; chỉ khoảng trắng; khoảng trắng hai đầu; trùng vai trò khác khác hoa thường; trùng tên mục menu; chỉ đổi hoa thường của chính nó; tên gốc trùng mục menu | 8/8 | H46, R33, E70, R34, R35, E85 |
+| Phân vùng | Mô tả: có chữ; để trống; không đổi | 3/3 | H46, E72, H47 |
+| Biên | Tên 100 và 101 ký tự; mô tả 500 và 501 ký tự; dán quá dài trên màn hình | 5/5 | E71, R41, E73 |
+| Bảng quyết định | Lưu vai trò: tên đổi hay không × mô tả đổi hay không, ra nhật ký và tin gì: đổi tên (có tin kèm tên gốc); chỉ đổi mô tả (không tin); không đổi gì (không nhật ký, không tin) | 3/3 cột | H46, H47, E69 |
+| Bảng quyết định | Ai có nút Sửa và gọi được PATCH: quản trị viên tại HL hay không × pháp nhân đang làm việc hoạt động hay ngừng | 3/3 cột | H46, R39, R40 |
+| Trạng thái dùng chung | Tên vai trò duy nhất (chỉ mục duy nhất); hai người sửa cùng một vai trò; bấm Lưu hai lần; hai yêu cầu giống nhau cùng lúc; sửa tên khi ma trận có ô chưa lưu; bản màn hình cũ | 6/6, có case đồng thời | E74, E75, E78, E86, E76, E89 |
+| Phụ thuộc lỗi | Lỗi giữa chừng lúc ghi (Z1a); mất kết nối lúc lưu; gửi tin đổi tên lỗi | 3/3 | R37, R38, R45 |
+| Biểu mẫu | Rời hộp đã nhập, chưa nhập: Hủy, Esc, Back (mục 6 dòng 19 g) | 3/3 | E77, E87 |
+| Danh sách: cột | Hộp lịch sử: Thời điểm; Người thao tác; Việc (đổi tên, đổi mô tả, ô quyền nêu hành động và phân hệ); Trước; Sau (Tắt, Bật với ô quyền) | 5/5 | H49, E80 |
+| Danh sách: lọc | Từ ngày; Đến ngày | 2/2 | H51 |
+| Danh sách: sắp xếp | Thời điểm, mới nhất ở trên (cố định) | 1/1 | H49 |
+| Danh sách: biên | Chưa có thay đổi nào; một lần lưu nhiều ô; 41 mốc với "Xem thêm" | 3/3 | E79, E80, E88 |
+| Bảng quyết định | Dòng nhật ký nào ra hàng: sửa tên, mô tả; ô đã bật, tắt; không ra hàng: ô nạp sẵn lúc cài đặt, Bị từ chối, dòng sửa không đổi gì, dòng của vai trò khác | 6/6 | H49, E79, E81, E82 |
+| Phân quyền | Lịch sử: có ô Xem FIN-01 hay không; xét lại ở mỗi yêu cầu (L-001); mã vai trò lạ | 3/3 | H49, R42, R43 |
+| Phân vùng | Tham số của API lịch sử: from, to, limit, page sai | mọi vùng sai | R44 |
+| Làm mới (L-004) | Tên mới ở mọi nơi và sau Back; hộp lịch sử có dòng mới sau khi lưu; phiên bị kết thúc | 3/3 | H48, H52, R46 |
+| Giữ trạng thái | Đóng hộp lịch sử: vai trò đang chọn và ô chưa lưu giữ nguyên | 1/1 | H50 |
+| Chữ hiện ra | Bản VI và EN; cửa sổ 768, 390 | 2/2 | E83, E84 |
+| Nhánh của biểu đồ | Biểu đồ 23: S1a; S1b trùng vai trò; S1b trùng mục menu; Z1a; hợp lệ có đổi tên; hợp lệ không đổi tên. Biểu đồ 22, phần vai trò: mở hộp, Đóng | 8/8 | R33, R34, R35, R37, H46, H47, H49, H50 |
+| Không có | Thực thể có vòng đời (vai trò không thêm, xóa, tắt: R19 cũ), mốc thời gian mới | — | — |
+| Ngoài phạm vi | Bảng lịch sử dùng chung: kiểm ở TC-06 (E17, E20, E26, E27, R24, R33, R36). Các chỗ khác của UC 4.11 lệch đặc tả 25/12/2026. Dòng thời gian của FIN-21 UC-03 | — | Story, out_of_scope |
+| Câu hỏi mở | Không còn. Ô nạp sẵn và chữ cột Việc (câu 9), hai người sửa cùng lúc (câu 10), danh sách mục menu và tên gốc (câu 11): chủ dự án chốt 2026-12-25, theo đề xuất | — | E79, E75, R36, E85; story câu 12 đến 14 |
 
 | ID | Nhánh | Điều kiện và thao tác | Kết quả mong đợi | Kết quả |
 | --- | --- | --- | --- | --- |
@@ -189,10 +218,61 @@ Coverage của phần bổ sung TASK-1318 (H40 đến H45, E51 đến E68, R25 �
 | R30 | QT-33 | Gọi API danh sách người để chọn không kèm phiên đăng nhập. Kiểm: e2e | 401, không trả dữ liệu | PASS |
 | R31 | Bảng 3.8 | API danh sách người để chọn trả lỗi 500; QTV mở tab (URL không có `userId`), rồi mở ô Người dùng. Kiểm: test frontend | Danh sách phiên vẫn hiện đủ như chưa lọc; ô Người dùng mở ra hiện câu lỗi chung của `common:error.*`, không có lựa chọn người nào | PASS |
 | R32 | Bảng 3.8 | API danh sách người để chọn trả lỗi 500; QTV mở thẳng URL của tab có `userId` của một người trong phạm vi; sau đó API chạy lại, QTV bấm Thử lại. Kiểm: test frontend | Lúc lỗi: tab hiện trạng thái lỗi chung có nút Thử lại, không gửi yêu cầu danh sách phiên nào; sau khi Thử lại: ô hiện người đó, danh sách chỉ có phiên của người đó | PASS |
+| H46 | Sửa vai trò, Bảng 3.6 | TASK-1358. QTV tại HL mở Vai trò và quyền, bấm "Sửa" ở vai trò Thủ quỹ, đổi tên thành "Thủ quỹ tiền mặt" và đổi mô tả, bấm Lưu. Kiểm: test frontend, e2e, app thật | Hộp mở với tên và mô tả đang có, có nút Hủy và Lưu; lưu xong hộp đóng, ở lại màn hình, hiện câu "Sửa vai trò" của Bảng 3.6 với tên mới; danh sách vai trò và tiêu đề ma trận hiện tên, mô tả mới; một dòng nhật ký; Tổng giám đốc mọi pháp nhân nhận tin kèm tên gốc | PASS |
+| H47 | Sửa vai trò, QT-24 d | TASK-1358. QTV tại HL chỉ đổi mô tả của vai trò Quản lý, giữ tên. Kiểm: e2e, test frontend | Lưu được, hiện câu của Bảng 3.6; một dòng nhật ký; không ai nhận tin | PASS |
+| H48 | QT-24 d, L-004 | TASK-1358. Sau H46, mở khối vai trò ở trang một người dùng, hộp Gán vai trò, ô lọc vai trò của danh sách Người dùng, Rà soát quyền; rồi bấm Back về Vai trò và quyền. Kiểm: app thật, test frontend | Mọi nơi hiện "Thủ quỹ tiền mặt"; sau Back không nơi nào còn tên cũ | PASS |
+| H49 | 4.11 bước 7, Bảng 3.8 | TASK-1358. Vai trò Kế toán đã được sửa tên, sửa mô tả và lưu ma trận (bật Tạo, Sửa ở hàng FIN-04, tắt Xem ở hàng FIN-21); XB chọn Kế toán, bấm "Lịch sử thay đổi". Kiểm: e2e, test frontend, app thật | XB không có nút Sửa nhưng có nút "Lịch sử thay đổi" ở chỗ của vai trò đang xem; hộp nêu tên vai trò, bảng năm cột Thời điểm, Người thao tác, Việc, Trước, Sau, mới nhất ở trên: một dòng đổi tên, một dòng đổi mô tả có giá trị trước và sau, ba dòng ô quyền nêu hành động và phân hệ với Trước, Sau là Tắt, Bật; có nút Đóng | PASS |
+| H50 | 4.11 bước 7, Đóng | TASK-1358. QTV tại HL chọn vai trò Quản lý, bật hai ô chưa lưu, bấm "Lịch sử thay đổi", rồi bấm Đóng; mở lại rồi bấm Esc. Kiểm: test frontend, app thật | Mở hộp không bị hỏi rời trang; đóng xong vẫn ở vai trò Quản lý, hai ô đã đổi còn tô nền, nhãn "2 ô chưa lưu" còn, nút Lưu còn bấm được | PASS |
+| H51 | Bảng 3.8, lọc khoảng ngày | TASK-1358. Trong hộp lịch sử của Kế toán, chọn Từ ngày và Đến ngày bao một phần các lần thay đổi; rồi chỉ một ô. Kiểm: e2e, test frontend | Chỉ còn dòng trong khoảng, tính cả hai ngày đầu mút; một ô thì lọc một phía; số mốc đổi theo | PASS |
+| H52 | L-004 | TASK-1358. QTV tại HL xem hộp lịch sử của Kế toán, đóng, lưu ma trận (bật một ô), sửa mô tả, mở lại hộp. Kiểm: test frontend | Hai dòng mới đứng đầu, không cần tải lại trang | PASS |
+| E69 | Mục 6 dòng 7 | TASK-1358. Mở hộp Sửa rồi bấm Lưu khi chưa đổi gì; gọi PATCH với tên và mô tả y như đang có. Kiểm: e2e, test frontend | Hiện câu thành công, hộp đóng; không có dòng nhật ký mới, không tin, thời điểm sửa của vai trò không đổi; hộp lịch sử không thêm dòng | PASS |
+| E70 | S1a, S1b, mục 6 dòng 22 a | TASK-1358. Gõ "  Thủ quỹ tiền mặt  " (có khoảng trắng hai đầu); rồi đổi tên vai trò Kế toán thành "KẾ TOÁN". Kiểm: e2e | Tên lưu không còn khoảng trắng hai đầu; đổi hoa thường của chính vai trò đó lưu được, coi là đổi tên nên có tin | PASS |
+| E71 | Bảng 4.11e, biên | TASK-1358. Tên đúng 100 ký tự, mô tả đúng 500 ký tự. Kiểm: e2e, test frontend | Lưu được, hiện đủ không bị cắt | PASS |
+| E72 | Bảng 4.11e, mô tả không bắt buộc | TASK-1358. Xóa trống ô Mô tả của một vai trò đang có mô tả, Lưu. Kiểm: e2e, test frontend | Lưu được; danh sách vai trò không còn dòng mô tả của vai trò đó; hộp lịch sử có dòng đổi mô tả với ô Sau trống | PASS |
+| E73 | Mục 6 dòng 22 d, MSG-CHUNG-20 | TASK-1358. Dán 150 ký tự vào ô Tên vai trò, 600 ký tự vào ô Mô tả. Kiểm: test frontend | Ô chỉ giữ 100 và 500 ký tự, dưới mỗi ô hiện câu MSG-CHUNG-20 với tên ô và số ký tự | PASS |
+| E74 | S1b, đồng thời | TASK-1358. Hai yêu cầu đổi tên hai vai trò khác nhau sang cùng một tên mới, gửi cùng lúc. Kiểm: e2e | Đúng một yêu cầu thành công; yêu cầu kia bị từ chối với mã trùng tên vai trò kèm tên vai trò vừa lấy tên đó; không có hai vai trò cùng tên | PASS |
+| E75 | Mục 6 dòng 7, câu hỏi 13 | TASK-1358. QTV và QTV2 cùng mở hộp Sửa của vai trò Quản lý; QTV lưu mô tả mới; QTV2 đổi tên rồi bấm Lưu; QTV tự làm lại hai bước đó ở hai thẻ trình duyệt. Kiểm: e2e, test frontend | QTV2 không lưu được, nhận câu MSG-CHUNG-02 nêu vai trò, người đã đổi và lúc đổi; mô tả của QTV còn nguyên, tên không đổi, hộp vẫn mở; cùng một người ở hai thẻ thì nhận MSG-CHUNG-03 | PASS |
+| E76 | Mục 6 dòng 7 | TASK-1358. QTV tại HL bật hai ô của vai trò Quản lý chưa lưu, sửa tên vai trò đó và lưu, rồi bấm Lưu ma trận. Kiểm: test frontend, e2e | Tên lưu được; hai ô còn tô nền; lưu ma trận thành công, không bị báo dữ liệu đã đổi | PASS |
+| E77 | Mục 6 dòng 19 g, MSG-CHUNG-37 | TASK-1358. Trong hộp Sửa: gõ tên mới rồi bấm Hủy, chọn "Ở lại"; bấm Esc, chọn "Vẫn rời đi"; mở lại hộp, không gõ gì, bấm Hủy. Kiểm: test frontend | Đã nhập thì hỏi câu MSG-CHUNG-37 với hai nút; "Ở lại" giữ nguyên chữ đã gõ; "Vẫn rời đi" đóng hộp, không lưu; chưa nhập thì đóng ngay, không hỏi | PASS |
+| E78 | Mục 6 dòng 12, 17 | TASK-1358. Bấm Lưu hai lần liền trong hộp Sửa. Kiểm: test frontend | Nút Lưu khóa và hiện dấu chờ khi đang gửi; chỉ một yêu cầu tới máy chủ, một dòng nhật ký, một tin | PASS |
+| E79 | 4.11 bước 7, Bảng 3.8, câu hỏi 12 | TASK-1358. Ngay sau lệnh cài đặt, mở "Lịch sử thay đổi" của vai trò Nhân sự (chưa ai sửa). Kiểm: e2e, test frontend | Hộp hiện "Chưa có thay đổi nào"; các ô nạp sẵn không ra dòng | PASS |
+| E80 | 4.11 bước 6, 7 | TASK-1358. QTV tại HL lưu ma trận của Kế toán một lần bật 3 ô, tắt 3 ô; mở hộp lịch sử. Kiểm: e2e | Sáu dòng cùng thời điểm, cùng người thao tác, mỗi ô một dòng; số mốc tăng 6 | PASS |
+| E81 | FIN-21 UC-03 bước 1 | TASK-1358. Vai trò Tổng giám đốc có một yêu cầu gửi thẳng bật ô Ghi sổ bị từ chối (có dòng Bị từ chối), và một dòng Sửa vai trò cũ có trước và sau giống hệt nhau. Kiểm: e2e, unit | Cả hai không ra dòng nào, không tính vào số mốc | PASS |
+| E82 | 4.11 bước 7 | TASK-1358. Kế toán và Kế toán trưởng đều có lần sửa tên và lần lưu ma trận; mở hộp lịch sử của Kế toán. Kiểm: e2e | Chỉ có dòng của vai trò Kế toán | PASS |
+| E83 | Chữ hiện ra | TASK-1358. Đổi sang tiếng Anh: mở hộp Sửa, gây lỗi S1a, S1b, lưu thành công, mở hộp lịch sử. Kiểm: test frontend, `i18n:check` | Nhãn, nút, các câu báo và chữ của cột Việc đều có bản tiếng Anh, không lộ khóa i18n | PASS |
+| E84 | Màn hình hẹp | TASK-1358. Mở hộp Sửa và hộp lịch sử ở cửa sổ 768 và 390. Kiểm: app thật | Hai hộp vừa màn hình; bảng lịch sử cuộn ngang trong hộp; nút Sửa và Lịch sử thay đổi không đè lên tên vai trò | PASS |
+| E85 | S1b, mục 6 dòng 8, câu hỏi 14 | TASK-1358. Đổi tên vai trò Kế toán thành "Kế toán viên" rồi đổi lại thành "Kế toán"; chỉ sửa mô tả của vai trò Quản trị. Kiểm: e2e, unit | Đặt lại tên gốc được; chỉ sửa mô tả thì tên không bị kiểm lại, lưu được | PASS |
+| E86 | Mục 6 dòng 12, đồng thời | TASK-1358. Hai yêu cầu PATCH giống hệt nhau (đổi tên và mô tả vai trò Thủ quỹ) gửi cùng lúc, làm năm lần. Kiểm: e2e | Cả hai trả 204; mỗi lần đúng một dòng nhật ký của vai trò, mỗi Tổng giám đốc một tin | PASS |
+| E87 | Mục 6 dòng 19 g, MSG-CHUNG-37 | TASK-1358. Trong hộp Sửa gõ tên mới rồi bấm Back; "Ở lại"; bấm Back lần nữa, "Vẫn rời đi". Làm lại khi ma trận cũng có ô chưa lưu; làm lại khi hộp mở mà chưa gõ gì. Kiểm: test frontend, app thật | Back hỏi MSG-CHUNG-37, "Ở lại" giữ chữ đã gõ, "Vẫn rời đi" về trang trước; ma trận có ô chưa lưu thì hỏi câu của ma trận như cũ và chữ trong hộp vẫn còn khi ở lại; chưa gõ gì thì rời ngay | PASS |
+| E88 | FIN-21 UC-03 A1, US-06 câu 7 | TASK-1358. Vai trò có 41 mốc (sửa mô tả nhiều lần, lưu ma trận); mở hộp lịch sử, bấm "Xem thêm" hai lần; đóng rồi mở lại. Kiểm: e2e, test frontend, app thật | Hiện 20, 40, 41 mốc, nút ẩn sau lần hai, không mốc nào lặp hay sót, tổng 41; mở lại thì về 20 mốc đầu; một lần lưu nhiều ô nằm vắt qua mốc thứ 20 vẫn đủ ô | PASS |
+| E89 | Mục 6 dòng 7, bản cũ | TASK-1358. Trang mở từ trước khi deploy gửi PATCH không kèm tên, mô tả đã đọc, sau khi người khác vừa sửa vai trò. Kiểm: e2e | Lưu được như trước TASK-1358 (plan, mục "Khi làm") | PASS |
+| R33 | S1a, MSG-CHUNG-14 | TASK-1358. Trong hộp Sửa, xóa trống ô Tên vai trò rồi bấm Lưu; gõ toàn khoảng trắng rồi bấm Lưu. Kiểm: test frontend | Câu S1a hiện dưới ô, ô tô đỏ, hộp vẫn mở; không lưu, không có dòng nhật ký | PASS |
+| R34 | S1b, trùng vai trò | TASK-1358. Đổi tên vai trò Thủ quỹ thành "kế toán" (khác hoa thường với vai trò Kế toán). Kiểm: test frontend, e2e | Câu S1b thứ nhất nêu tên hiển thị của vai trò đang dùng tên đó, hiện dưới ô; không lưu, không tin, không dòng nhật ký; hộp giữ chữ đã gõ | PASS |
+| R35 | S1b, trùng mục menu | TASK-1358. Đổi tên một vai trò thành "nhân viên". Kiểm: test frontend, e2e | Câu S1b thứ hai nêu tên màn hình "Nhân viên"; không lưu | PASS |
+| R36 | S1b, câu hỏi 14 | TASK-1358. Gọi PATCH lần lượt với tên của từng mục đang hiện trên app: menu bên trái, thanh tab Quản trị, trang Danh mục, menu tài khoản. Kiểm: unit so danh sách ở máy chủ với chữ tiếng Việt của app, e2e một tên mỗi nhóm | Mọi tên bị từ chối với mã trùng tên mục menu, trừ tên gốc của chính vai trò đang sửa; danh sách ở máy chủ không thừa tên app không có | PASS |
+| R37 | Z1a, MSG-CHUNG-36 | TASK-1358. Máy chủ lỗi giữa chừng khi lưu vai trò (trả 500). Kiểm: test frontend, unit | Hiện câu Z1a; hộp vẫn mở với chữ đã gõ; tên, mô tả không đổi, không dòng nhật ký, không tin | PASS |
+| R38 | Mục 6 dòng 17, MSG-CHUNG-34 | TASK-1358. Mất kết nối đúng lúc bấm Lưu ở hộp Sửa. Kiểm: test frontend | Hiện câu MSG-CHUNG-34, hộp giữ chữ đã gõ; màn hình không tự gửi lại | PASS |
+| R39 | 1a, QT-32 | TASK-1358. Trưởng bộ phận kinh doanh (Quản trị chỉ tại MDR) và XB mở Vai trò và quyền; gọi thẳng PATCH. Kiểm: test frontend, e2e | Không có nút "Sửa", có nút "Lịch sử thay đổi"; PATCH bị từ chối 403, không lưu, có dòng Bị từ chối | PASS |
+| R40 | 4.11 điều kiện trước, QT-16.2 | TASK-1358. QTV tại HL đang làm việc ở một pháp nhân đang ngừng hoạt động, mở Vai trò và quyền; gọi thẳng PATCH. Kiểm: e2e, test frontend | Không có nút "Sửa"; PATCH bị từ chối, không lưu; nút "Lịch sử thay đổi" vẫn mở được hộp | PASS |
+| R41 | Bảng 4.11e, mục 6 dòng 22 d | TASK-1358. Gọi PATCH với tên 101 ký tự; với mô tả 501 ký tự. Kiểm: e2e | Mỗi lần 400, không lưu | PASS |
+| R42 | QT-33, MSG-CHUNG-01 | TASK-1358. Người không có quyền Xem FIN-01 gọi `GET /roles/ACCOUNTANT/history`; người có quyền gọi `/roles/KHONG_CO/history`. Kiểm: e2e | 403 kèm một dòng Bị từ chối; mã vai trò lạ thì 400; không trả dòng nào | PASS |
+| R43 | QT-33 d, L-001 | TASK-1358. Một người giữ vai trò Kế toán (đang có ô Xem FIN-01) mở hộp lịch sử; quản trị viên tại HL tắt ô đó; người kia đổi khoảng ngày bằng phiên đang mở, rồi gọi API bằng phiên mới. Kiểm: e2e | Cả hai yêu cầu bị từ chối 403, không cần đăng nhập lại | PASS |
+| R44 | Phân vùng tham số | TASK-1358. Gọi API lịch sử của vai trò với `from=05/01/2027`; `limit=51`; `page=0`, mỗi lần sai một tham số. Kiểm: e2e | Mỗi lần 400, không trả dữ liệu | PASS |
+| R45 | QT-46, FIN-04 QT-41 | TASK-1358. Máy chủ thư từ chối tin báo đổi tên vai trò. Kiểm: e2e hoặc unit với máy chủ thư giả | Tên vẫn lưu, màn hình vẫn hiện câu thành công; dòng thông báo ghi Gửi lỗi; hệ thống không tự gửi lại và không ghi lại tên | PASS |
+| R46 | 4.1 bước 6a, L-004 | TASK-1358. Phiên của QTV bị kết thúc ở máy chủ khi hộp Sửa đang mở; bấm Lưu. Làm lại với nút "Lịch sử thay đổi". Kiểm: test frontend, app thật | Về màn hình đăng nhập với câu 6a; tên vai trò không đổi; Back không hiện lại hộp hay dữ liệu cũ | PASS |
+
+## Ghi chú của phần TASK-1358
+
+- Đã chạy 2026-12-25: 42 PASS (HAPPY 7, EDGE 21, ERROR 14). Không case cũ nào bị đánh BYPASS: H17, E21, R18 (sửa vai trò qua API) vẫn đúng với đặc tả 25/12/2026.
+- E75, E79, E85, R36 theo câu 12 đến 14 của story: chủ dự án chốt 2026-12-25, theo đề xuất.
+- R46: test frontend phủ phần dùng cơ chế phiên đã có (PATCH hoặc API lịch sử trả 401 thì về màn hình đăng nhập với câu 6a, kể cả khi hộp hay ma trận có dữ liệu chưa lưu; Back không hiện lại hộp). Back, Forward tới trang không gọi API và trang lấy lại từ bfcache còn chờ cơ chế dùng chung của L-004.
+- R37, R45 có test e2e ở máy chủ. R45 thử lần từ chối hẳn (dịch vụ thư nói gửi lại cũng không được): dòng thông báo Gửi lỗi, một lần gửi. Lỗi tạm thời thì hệ thống tự gửi lại tối đa 3 lần (FIN-04 QT-28.1); FIN-04 QT-41 chỉ nói về thư mật khẩu tạm.
+- E76: ma trận lưu theo bản đọc lúc bật ô đầu tiên, nên người khác lưu ma trận trong lúc đó thì lần lưu sau bị báo dữ liệu đã đổi, kể cả khi sửa tên làm màn hình đọc lại.
+- R18 cũ ghi lỗi tên trống trả mã kiểm dữ liệu chung: giữ nguyên ở máy chủ; câu S1a trên màn hình do biểu mẫu hiện (R33).
 
 ## Ảnh chụp
 
-Chỉ có cho các case của TASK-1236 và TASK-1311:
+Chỉ có cho các case của TASK-1236, TASK-1311 và TASK-1358:
 
 - artifacts/man-hinh-truoc-luot-dang-nhap.png: ảnh của người báo lỗi, bảng chưa có cột Cách đăng nhập.
 - artifacts/H31-buoc-3-bay-cot-moi-dong-tai-khoan-finny.png: H31 và H32, bảng bảy cột ở cửa sổ 1440.
@@ -229,7 +309,34 @@ Của TASK-1318:
 - artifacts/E68-buoc-1-tieng-anh.png, artifacts/E68-buoc-2-cau-trong.png: E68, bản tiếng Anh.
 - artifacts/R25-buoc-2-uuid-la.png: R25, `userId` lạ trên URL thì danh sách như chưa lọc.
 
+TASK-1358, chạy 2026-12-25:
+
+- artifacts/man-hinh-vai-tro-va-quyen.png, artifacts/vai-tro-chi-xem.png: màn hình với quản trị viên tại Hoàn Long (có Sửa và Lịch sử thay đổi) và với người chỉ xem (R39).
+- artifacts/H46-buoc-1-hop-sua.png, artifacts/H46-buoc-2-da-luu.png: H46, hộp sửa và câu báo sau khi lưu.
+- artifacts/H48-buoc-2-ra-soat-quyen.png: H48, tên mới ở ô lọc của Rà soát quyền.
+- artifacts/H49-buoc-1-lich-su-ke-toan.png: H49, E80, lịch sử của Kế toán với người chỉ xem.
+- artifacts/H50-buoc-1-hop-lich-su.png, artifacts/H50-buoc-2-giu-o-da-doi.png: H50, đóng hộp vẫn giữ hai ô chưa lưu.
+- artifacts/H51-buoc-1-loc-ngay.png, artifacts/H52-buoc-1-dong-moi.png: H51, lọc ngày; H52, dòng mới đứng đầu.
+- artifacts/E73-buoc-1-cat-chu.png: E73, câu báo phần thừa đã bị cắt.
+- artifacts/E75-buoc-2-du-lieu-da-doi.png: E75, người lưu sau bị chặn.
+- artifacts/E77-buoc-1-hoi-roi-hop.png, artifacts/E87-buoc-1-hoi-khi-back.png: E77, E87, câu hỏi khi rời.
+- artifacts/E79-buoc-1-chua-co-thay-doi.png: E79, vai trò chưa sửa.
+- artifacts/E83-buoc-1-loi-tieng-anh.png, artifacts/E83-buoc-2-lich-su-tieng-anh.png: E83, bản tiếng Anh.
+- artifacts/E84-kich-thuoc-768-trang.png, artifacts/E84-kich-thuoc-768-sua.png, artifacts/E84-kich-thuoc-768-lich-su.png, artifacts/E84-kich-thuoc-390-trang.png, artifacts/E84-kich-thuoc-390-sua.png, artifacts/E84-kich-thuoc-390-lich-su.png: E84, trang và hai hộp ở hai kích thước.
+- artifacts/R33-buoc-1-bo-trong-ten.png, artifacts/R34-buoc-1-trung-vai-tro.png, artifacts/R35-buoc-1-trung-muc-menu.png: S1a, S1b.
+- artifacts/R37-buoc-1-loi-giua-chung.png, artifacts/R38-buoc-1-mat-ket-noi.png: R37, R38.
+- artifacts/R40-buoc-1-phap-nhan-ngung-hoat-dong.png: R40, không có nút Sửa, vẫn mở được lịch sử.
+- artifacts/R46-buoc-1-phien-da-ket-thuc.png: R46, về màn hình đăng nhập với câu 6a.
+
 ## Ghi chú kết quả
+
+Lần chạy 2026-12-25 (TASK-1358), trên app thật với dữ liệu của lệnh cài đặt, trình duyệt và API: 42 PASS, 0 FAIL. H17, E21, R18 (sửa vai trò qua API) chạy lại cùng H46, R33 đến R36, vẫn PASS.
+
+- E78, R45, vế máy chủ của R37, vế dòng Sửa cũ không đổi gì của E81: kết quả lấy từ test e2e và test frontend, chưa làm tay trên app.
+- E88: app thật chạy với 25 mốc và một lần ghi chen giữa hai trang; 41 mốc và lần lưu vắt qua hai trang lấy từ test e2e.
+- R39: app thật thử với Giám đốc Mindra (chỉ xem); người giữ Quản trị chỉ tại Mindra lấy từ test e2e.
+- E76: người khác lưu ma trận xen giữa thì lần lưu sau bị máy chủ từ chối, hộp chưa có câu báo (chờ design, có từ trước TASK-1358).
+
 
 Lần chạy 2026-12-10 trên database riêng `finny_release_us08` (Postgres của bộ test, cổng 55432), backend :4200, frontend :3200, máy nhận thư riêng. Dữ liệu: lệnh cài đặt ban đầu với tệp mẫu, cộng dữ liệu riêng của lần chạy: tài khoản `us08.a` đến `us08.d`, `us08.f@mindra.vn` (Người thử A, B, C, D, F, không gắn hồ sơ nhân viên) và hai pháp nhân con của Hoàn Long không đánh dấu Được kiêm nhiệm, U8X (Công ty thử X) và U8Y (Công ty thử Y). Trình duyệt 1728×931. Trên màn hình: H01 đến H09, H10 đến H16, H18 đến H30, E09, E11, E12, E13 (phần đăng nhập), E15, E18 đến E20, E22 đến E28, R05, R07, R14, R15, R19. Các case "gọi API" và phần máy chủ của các case trên gọi HTTP thật tới :4200. 69 PASS, 3 FAIL, 6 BYPASS.
 

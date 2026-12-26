@@ -202,6 +202,7 @@ export const STALE_ACCOUNT_CODES: EApiErrorCode[] = [
   EApiErrorCode.UserLocked,
   EApiErrorCode.UserNotLocked,
   EApiErrorCode.UserNotTempLocked,
+  EApiErrorCode.UserEmergencyLocked,
   EApiErrorCode.EmergencyLockNotAllowed,
   EApiErrorCode.LastHolder,
 ];

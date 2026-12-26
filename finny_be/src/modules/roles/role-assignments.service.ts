@@ -222,7 +222,13 @@ export class RoleAssignmentsService {
       objectId: composeAssignmentKey(subjectId, companyId),
       companyId,
       before: { userId: subjectId, companyId, roles: before },
-      after: { userId: subjectId, companyId, roles: [...before, ...roles] },
+      after: {
+        userId: subjectId,
+        companyId,
+        roles: [...before, ...roles],
+        // The history of the user tells them from here: a creation keeps no `before`.
+        assignedRoles: roles,
+      },
     });
     return noticeIds;
   }

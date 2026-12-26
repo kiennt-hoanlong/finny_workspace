@@ -1,10 +1,61 @@
-Last run: 2026-12-10
-Last synced: 2026-12-10
+Last run: 2026-12-25 (H27 đến H30, E10 đến E19, R18 đến R21 của TASK-1360; H31 đến H38, E20 đến E37, R22 đến R32 của TASK-1358; các case khác chạy 2026-12-10)
+Last synced: 2026-12-25
 
 <!-- Mode: Mixed -->
 <!-- Nguồn: docs/product/release-0/fin-01/uc-4-04-them-va-sua-nguoi-dung.md, uc-4-05-khoa-va-mo-khoa-nguoi-dung.md, sequences.md biểu đồ 5, 6, 12 -->
+<!-- Nguồn TASK-1358: uc-4-05 bước 7, rules.md QT-34 e và Bảng 3.8, sequences.md biểu đồ 22; finny-tai-lieu-ba @5f69317 docs/r0-fin-21/03-lich-su-thay-doi.md (FIN-21 UC-03) -->
 
 Dữ liệu chung: dữ liệu của script cài đặt (Hoàn Long, Mindra, tám tài khoản). QT là quản trị viên của cả hai pháp nhân, đang làm việc ở Mindra. QC là Trưởng bộ phận QC (Quản lý, Người lập phiếu ở Mindra, trưởng phòng Bộ phận QC). NS là trưởng bộ phận nhân sự (vai trò Nhân sự ở cả hai pháp nhân). TGĐ là Tổng giám đốc Hoàn Long, GĐ là Giám đốc Mindra.
+
+Coverage của phần bổ sung TASK-1360 (H27 đến H30, E10 đến E19, R18 đến R21), theo bản BA ngày 2026-12-25 (finny-tai-lieu-ba `docs/r0-fin-01.md`, commit `5f69317`): QT-10a e, Bảng 3.7, UC 4.5 M1b và kiểm thêm 5. Trong các case này: QT2 và QT3 là hai quản trị viên khác của Mindra, có ô Xóa của FIN-01; "bị khóa khẩn" là GĐ đã bấm Khóa khẩn và nhập lại mật khẩu. Cuối ô thao tác ghi "Kiểm:" bằng test e2e của backend, test frontend hay trên app thật. Các case cũ của file chưa có bảng coverage.
+
+| Kỹ thuật | Đối tượng | Đã phủ | Case |
+| --- | --- | --- | --- |
+| Điểm vào | API chi tiết người dùng; API mở khóa; API khóa khẩn và khóa tay; việc 00:00 tự khóa; migration; trang chi tiết | 6/6 | H27, R18, H28, E15, E13 |
+| Bảng quyết định | Trang chi tiết của tài khoản Đã khóa: người xem có quyền mở khóa hay không × lần khóa là khóa khẩn hay không → nút Mở khóa, chữ xám | 4/4 cột | H28 (và H13 cũ), H27, E10, R14 cũ |
+| Bảng quyết định | API mở khóa: Đã khóa × bị khóa khẩn × chủ tài khoản đã nghỉ việc | 5/5 cột | R11 cũ (không khóa; đã nghỉ việc), H28, R18, R19 |
+| Trạng thái × thao tác | Tài khoản bị khóa khẩn × mười thao tác: mở khóa, cấp lại mật khẩu tạm, khóa tay, khóa khẩn, gỡ khóa tạm, lệnh cài đặt gửi lại mật khẩu tạm (sáu ô cấm); đổi email, gỡ vai trò, tự khóa khi nghỉ việc, làm việc lại (bốn ô cho phép, giữ dấu khóa khẩn) | 4/4 cho phép, 6/6 ô cấm | E19; R18, R20 |
+| Trạng thái × thao tác | Dấu khóa khẩn: đặt khi khóa khẩn; không đặt khi khóa tay và khi tự khóa; chuỗi mở khóa rồi khóa khẩn | 3/3 chuyển, 1 chuỗi | H27, H28, E15, E11 |
+| Đồng thời | Mở khóa và khóa khẩn tới cùng lúc trên một tài khoản | 1/1 | E12 |
+| Dữ liệu cũ | Migration với năm lịch sử khóa; câu lệnh của bản backend trước chạy trên cơ sở dữ liệu mới; dấu sót lại sau khi quay lui | 5/5 lịch sử, 3/3 | E13, E14, E15, E16 |
+| Phân quyền | Người gọi API mở khóa tài khoản bị khóa khẩn: có ô Xóa; không có ô Xóa; chính người bị khóa bằng phiên cũ | 3/3 | R18, R21 |
+| Chữ hiện ra | Chữ xám M1b bản tiếng Việt, tiếng Anh; ba cỡ màn hình (máy tính, máy tính bảng, điện thoại) | 2/2, 3/3 | H27, H29, E17 |
+| Chuyển trang (bài học L-004) | Back sau thao tác khóa khẩn; Back về trang còn trong bộ nhớ đệm; trang mở sẵn từ trước lúc khóa khẩn | 3/3 | H30, E18, E11 |
+| Nhánh của biểu đồ | Biểu đồ 6, khối Mở khóa: nhánh mới "tài khoản bị khóa khẩn (M1b)" | 1/1 | H27 |
+| Không có | Trường nhập mới; mốc thời gian mới; thay đổi ở danh sách Người dùng; phụ thuộc bên ngoài mới trên đường ghi (lời từ chối không gửi thư) | — | — |
+| Ngoài phạm vi | Lệnh quản trị mở khóa theo văn bản (US-15); Tổng giám đốc không có ô Xem FIN-01 mở danh sách Người dùng; các khác biệt khác của bản BA ngày 2026-12-25 | — | Story |
+| Câu hỏi mở | Không có: hai điểm đặc tả không nói thẳng đã chốt ở mục 4 và 5 của story | — | Story |
+
+Coverage của phần bổ sung TASK-1358 (H31 đến H38, E20 đến E37, R22 đến R32): thẻ "Lịch sử thay đổi" của người dùng. Mỗi case ghi "Kiểm:" bằng test e2e của backend, unit test, test frontend hay trên app thật. "XB" là người chỉ có quyền Xem FIN-01 (Giám đốc Mindra, chỉ ở MDR). Các case cũ của file chưa có bảng coverage.
+
+| Kỹ thuật | Đối tượng | Đã phủ | Case |
+| --- | --- | --- | --- |
+| Điểm vào | `GET /users/:id/history`; thẻ "Lịch sử thay đổi" ở trang chi tiết | 2/2 | H31 |
+| Danh sách: cột | Thời điểm (giờ Việt Nam) | 1/1 | H31, E27 |
+| Danh sách: cột | Người thao tác, việc tự chạy ghi "Hệ thống" | 2/2 | H31, E20, E21 |
+| Danh sách: cột | Việc | 13/13 loại ở dòng "Bảng quyết định" dưới | H31 đến H36, E22 |
+| Danh sách: cột | Trước | 1/1 | H32, H33, H36 |
+| Danh sách: cột | Sau | 1/1 | H32, H33, H36 |
+| Danh sách: lọc | Từ ngày | hai phía, một phía, bỏ lọc | H37 |
+| Danh sách: lọc | Đến ngày | hai phía, một phía, bỏ lọc | H37 |
+| Danh sách: sắp xếp | Thời điểm, mới nhất ở trên (cố định, không bấm tiêu đề cột) | 1/1 | H31 |
+| Danh sách: biên | Trống khi chưa lọc; trống do lọc; 20, 21 và 41 mốc; mốc mới ghi giữa hai lần "Xem thêm" | 6/6 | E31, E30, E36, E37 |
+| Bảng quyết định | Loại dòng nhật ký ra hàng nào: thêm; sửa họ tên, email, số điện thoại, pháp nhân mặc định; đổi mật khẩu; cấp mật khẩu tạm; gỡ khóa tạm; khóa tay; khóa khẩn; tự khóa khi nghỉ việc; mở khóa; gán; gỡ | 13/13 loại | H31 (thêm), H32, H33, E22, H34, H35, E20, H36 |
+| Bảng quyết định | Dòng không ra hàng: Khóa tạm, Bị từ chối, Đăng nhập, kết thúc phiên, lần lưu không đổi trường nào | 5/5 | E23, E29 |
+| Bảng quyết định | Hai dạng dòng gán vai trò: ghi một vai trò (cài đặt, tạo pháp nhân), ghi danh sách trước và sau (gán, gỡ, nghỉ việc) | 2/2 | E21, H36, E20 |
+| Bảng quyết định | Ai xem được: có ô Xem FIN-01 tại pháp nhân đang làm việc hay không × người dùng trong phạm vi quản lý, có vai trò ở pháp nhân khác người xem có quyền Xem, chỉ mở được theo QT-10a f, ngoài phạm vi | 5/5 cột | H31, E24, E25, R22, R23, R24 |
+| Phân quyền | Lần gán, gỡ vai trò theo pháp nhân người xem có quyền Xem; xét lại ở mỗi yêu cầu (L-001) | 2/2 | E24, E25, R25 |
+| Phân vùng | Tham số: id (hợp lệ, lạ, sai dạng), from và to (hợp lệ, sai dạng, ngày không có thật), limit (50, 51), page (1, 0) | mọi vùng sai | R26, R27 |
+| Mốc thời gian | Nửa đêm giờ Việt Nam so với UTC; Từ ngày bằng Đến ngày; khoảng ngược; ngày không có thật | 4/4 | E27, R28, R29 |
+| Dữ liệu nhạy cảm | Mật khẩu, mật khẩu tạm và hạn của nó, địa chỉ IP, thiết bị, mã truy vết không có trong trả lời | 1/1 | R30, E22 |
+| Tên hiện ra | Vai trò theo tên hiển thị (kèm tên gốc trong ngoặc khi khác), pháp nhân, pháp nhân mặc định: tên lúc xem | 2/2 | E26, E34, H32 |
+| Làm mới (L-004) | Sau khi sửa, khóa, gán vai trò; bấm Back; phiên bị kết thúc | 3/3 | H38, R31 |
+| Phụ thuộc lỗi | API lịch sử lỗi hoặc mất mạng lúc tải | 1/1 | R32 |
+| Chữ hiện ra | Bản VI và EN; cửa sổ 768, 390 | 2/2 | E32, E33 |
+| Nhánh của biểu đồ | Biểu đồ 22, phần người dùng: không có quyền Xem; ngoài phạm vi; được xem; lọc khoảng ngược; lọc hợp lệ; không có lần thay đổi nào | 6/6 | R22, R23, R24, H31, R28, H37, E30, E31 |
+| Không có | Thực thể có vòng đời mới, trạng thái dùng chung (chỉ đọc, không có case đồng thời), phụ thuộc bên ngoài trên đường ghi | — | — |
+| Ngoài phạm vi | Dòng thời gian, bấm mốc xem bảng so sánh (FIN-21 UC-03 bước 2, 3); mở lịch sử từ nhật ký truy cập; bấm tiêu đề cột để sắp xếp (QT-29 f); giữ họ tên lúc ghi; lịch sử của pháp nhân, phòng ban (TC-07), hồ sơ nhân viên (TC-09) | — | Story, out_of_scope |
+| Câu hỏi mở | Không còn. Chữ của cột Việc và ba dòng về mật khẩu, khóa tạm (câu 6), cách xem tiếp (câu 7): chủ dự án chốt 2026-12-25, theo đề xuất | — | E22, E36, E37; story câu 6, 7 |
 
 | ID  | Nhánh | Điều kiện và thao tác | Kết quả mong đợi | Kết quả |
 | --- | ----- | --------------------- | ---------------- | ------- |
@@ -48,7 +99,7 @@ Dữ liệu chung: dữ liệu của script cài đặt (Hoàn Long, Mindra, tá
 | R09 | 2b | Khóa người giữ vai trò Tổng giám đốc đang hoạt động duy nhất của Mindra | Câu báo 2b; không khóa | PASS |
 | R10 | 1b, QT-09 | Mở trang chi tiết; gọi `DELETE /users/:id` | Không có nút xóa, có dòng chữ xám của 1b; máy chủ không có đường xóa | PASS |
 | R11 | M1a | Chủ tài khoản Đã khóa có mọi hồ sơ nhân viên Đã nghỉ việc; QT mở khóa | Câu báo M1a; tài khoản vẫn Đã khóa, không gửi mật khẩu tạm | PASS |
-| R12 | M1b | QT bị khóa khẩn; một quản trị viên khác mở khóa; QT (bằng phiên cũ, nếu còn) tự mở khóa mình | Quản trị viên khác mở được; phiên của QT đã kết thúc nên không tự mở được | PASS |
+| R12 | M1b | QT bị khóa khẩn; một quản trị viên khác mở khóa; QT (bằng phiên cũ, nếu còn) tự mở khóa mình | Quản trị viên khác mở được; phiên của QT đã kết thúc nên không tự mở được | BYPASS |
 | R13 | K1a | Người không giữ vai trò Tổng giám đốc gọi khóa khẩn; TGĐ gọi khóa khẩn một người không giữ vai trò Quản trị; TGĐ đã nghỉ việc gọi khóa khẩn | Cả ba bị từ chối; trên màn hình không có nút Khóa khẩn | PASS |
 | R14 | QT-31.3, kiểm thêm 2 | TGĐ chỉ có quyền Xem trên FIN-01 mở danh sách và trang chi tiết QC; gọi thẳng máy chủ thêm, sửa, cấp lại, khóa, mở khóa, gỡ khóa tạm | Chỉ xem được, không có nút nào; mọi lời gọi bị từ chối và có dòng nhật ký Bị từ chối | PASS |
 | R15 | QT-33 | Người không có quyền Xem trên FIN-01 mở menu Người dùng và gọi danh sách | Menu không có mục Người dùng; máy chủ từ chối | PASS |
@@ -60,11 +111,116 @@ Dữ liệu chung: dữ liệu của script cài đặt (Hoàn Long, Mindra, tá
 | H25 | 4.5 K2 | v2.39. Khóa khẩn từ trang chi tiết | Trang chi tiết giữ nguyên, nhãn Đã khóa, nút Khóa khẩn không còn | PASS |
 | H26 | Bảng 4.4 dòng 4 | v2.39. Mở hộp Thêm người dùng và trang chi tiết của người chưa có pháp nhân mặc định | Ô Pháp nhân mặc định trống, chữ gợi ý nói hệ thống tự điền ở lần gán vai trò đầu tiên | PASS |
 | E09 | QT-05 b | v2.39. LOGIN_MAX_ATTEMPTS là 3, tài khoản bị khóa tạm, mở trang chi tiết | Câu khóa tạm nêu "3 lần", lấy từ số lần sai của cặp đó | PASS |
+| H27 | TASK-1360. M1b, kiểm thêm 5 | Mindra có hai quản trị viên QT và QT2; GĐ khóa khẩn QT; QT2 mở trang chi tiết của QT. Kiểm: e2e, frontend, app thật | Nhãn Đã khóa; không có nút Mở khóa, Khóa tài khoản, Cấp mật khẩu tạm; ở chỗ của nút Mở khóa hiện chữ xám đúng từng chữ câu M1b; nút Sửa vẫn như mọi tài khoản Đã khóa | PASS |
+| H28 | TASK-1360. Bảng 3.7 | QT2 khóa bằng tay quản trị viên QT3, mở trang chi tiết của QT3, bấm Mở khóa và nhập lại mật khẩu. Kiểm: e2e, frontend, app thật | Trang có nút Mở khóa, không có chữ xám M1b; mở được như H16: QT3 về Đang hoạt động và nhận đúng một email mật khẩu tạm | PASS |
+| H29 | TASK-1360. M1b, tiếng Anh | Như H27, giao diện tiếng Anh. Kiểm: frontend, `i18n:check`, app thật | Chữ xám hiện bằng bản tiếng Anh của câu M1b; hai tệp locale có cùng khóa | PASS |
+| H30 | TASK-1360. L-004, K2 | GĐ khóa khẩn QT từ trang chi tiết, bấm sang danh sách Người dùng, rồi bấm Back của trình duyệt. Kiểm: frontend, app thật | Trang chi tiết hiện lại theo dữ liệu mới của máy chủ: nhãn Đã khóa, không có nút Khóa khẩn; không hiện lại các nút của lúc trước khi khóa | PASS |
+| E10 | TASK-1360. M1b, người xem không có quyền mở khóa | QT bị khóa khẩn; lần lượt mở trang chi tiết của QT: GĐ vừa khóa khẩn (không có ô Xóa); TGĐ chỉ có quyền Xem FIN-01; người có ô Xóa nhưng QT nằm ngoài phạm vi quản trị của pháp nhân đang làm việc. Kiểm: e2e, unit của `computeUserActions`, app thật | Cả ba thấy nhãn Đã khóa, không có nút Mở khóa và không có chữ xám M1b | PASS |
+| E11 | TASK-1360. Trang mở từ trước lúc khóa khẩn | QT3 đang bị khóa bằng tay; QT2 mở trang chi tiết của QT3 (có nút Mở khóa) và để nguyên; ở phiên khác QT mở khóa QT3 rồi GĐ khóa khẩn QT3; QT2 bấm Mở khóa trên trang cũ và nhập đúng mật khẩu. Kiểm: frontend, app thật | Máy chủ từ chối bằng mã lỗi của khóa khẩn; hộp hỏi mật khẩu đóng; hiện câu "tài khoản đã thay đổi" đang có của trang; trang tải lại, nút Mở khóa mất, chữ xám M1b hiện; QT3 vẫn Đã khóa; không có email mật khẩu tạm nào ngoài email của lần mở khóa hợp lệ trước đó | PASS |
+| E12 | TASK-1360. QT-10a e, đồng thời | Quản trị viên QT3 đang bị khóa bằng tay; gửi cùng lúc hai lệnh mở khóa (của QT và QT2) và một lệnh khóa khẩn (của GĐ); lặp nhiều vòng trên tài khoản mới. Kiểm: e2e | Mỗi vòng: nhiều nhất một lệnh mở khóa thành công và số email mật khẩu tạm đúng bằng số đó; nếu lệnh khóa khẩn thành công thì tài khoản kết thúc ở Đã khóa, bị khóa khẩn, và lệnh mở khóa gửi tiếp sau bị từ chối; không vòng nào khóa khẩn thành công mà tài khoản kết thúc ở Đang hoạt động | PASS |
+| E13 | TASK-1360. Dữ liệu cũ | Cơ sở dữ liệu ở bản ngay trước migration có năm tài khoản: A bị khóa khẩn, vẫn Đã khóa; B bị khóa khẩn rồi được quản trị viên khác mở; C bị khóa khẩn, được mở, rồi bị khóa bằng tay; D chỉ bị khóa bằng tay; E tự khóa khi nghỉ việc. Chạy migration. Kiểm: e2e trên cơ sở dữ liệu riêng | Chỉ A mang dấu khóa khẩn; thời điểm sửa gần nhất (`updatedAt`) của cả năm không đổi; bảng nhật ký không thêm, không đổi dòng nào; sau đó mở khóa A bị từ chối như R18, mở khóa C và D được | PASS |
+| E14 | TASK-1360. Bản backend trước chạy tiếp | Sau migration, chạy các câu lệnh ghi bảng người dùng theo đúng dạng của bản backend trước (không nhắc tới cột mới): thêm tài khoản, khóa bằng tay, mở khóa. Kiểm: e2e trên cơ sở dữ liệu riêng | Cả ba chạy được; tài khoản mới và tài khoản vừa khóa không mang dấu khóa khẩn | PASS |
+| E15 | TASK-1360. Dấu sót lại | Tài khoản Đang hoạt động còn mang dấu khóa khẩn (bản backend trước đã mở khóa trong lúc quay lui); QT2 khóa bằng tay rồi mở khóa. Lặp lại với tài khoản thứ hai: hết ngày nghỉ việc hệ thống tự khóa, Nhân sự ghi nhận làm việc lại, QT2 mở khóa. Kiểm: e2e | Trang chi tiết của tài khoản Đang hoạt động không có chữ xám; lần khóa mới ghi lại dấu là không khóa khẩn; cả hai tài khoản có nút Mở khóa và mở được | PASS |
+| E16 | TASK-1360. Sau khi quay lui | Có tài khoản bị bản backend trước khóa khẩn (không có dấu) và tài khoản bị khóa bằng tay còn dấu sót; chạy câu lệnh tính lại dấu khóa khẩn ghi ở `docs/operations.md`. Kiểm: e2e | Tài khoản thứ nhất mang dấu và không mở được trên màn hình; tài khoản thứ hai mất dấu và mở được; chạy lần hai không đổi gì thêm | PASS |
+| E17 | TASK-1360. M1b, màn hình hẹp | Như H27, ở chiều rộng máy tính bảng và điện thoại. Kiểm: frontend, app thật | Chữ xám hiện ngay trên trang, không nằm trong menu "…"; menu "…" không có mục Mở khóa; chữ tự xuống dòng, không tràn khỏi khung | PASS |
+| E18 | TASK-1360. L-004, trang còn trong bộ nhớ đệm | QT2 mở trang chi tiết của QT3 đang bị khóa bằng tay (có nút Mở khóa) rồi sang danh sách; trong vòng một phút QT mở khóa QT3 và GĐ khóa khẩn QT3; QT2 bấm Back. Kiểm: frontend, app thật | Trang chi tiết đọc lại từ máy chủ khi hiện lại: không có nút Mở khóa, có chữ xám M1b | PASS |
+| E19 | TASK-1360. Bảng 3.7, các việc vẫn làm được | QT bị khóa khẩn; lần lượt: QT2 đổi email của QT; QT2 gỡ vai trò Quản trị của QT; Nhân sự ghi ngày nghỉ việc của QT và việc 00:00 chạy; Nhân sự ghi nhận làm việc lại. Kiểm: e2e | Bốn việc đều làm được như với mọi tài khoản Đã khóa; sau mỗi việc QT vẫn Đã khóa và vẫn bị khóa khẩn (QT2 vẫn thấy chữ xám, gọi mở khóa vẫn bị từ chối như R18); không có mật khẩu tạm nào được gửi; việc 00:00 không gửi email khóa lần hai | PASS |
+| R18 | TASK-1360. QT-10a e, kiểm thêm 5 | QT bị khóa khẩn; QT2 gọi thẳng `POST /users/:id/unlock` với mật khẩu xác nhận đúng. Kiểm: e2e | Từ chối 409 với mã lỗi mới của khóa khẩn; QT vẫn Đã khóa, vẫn bị khóa khẩn, thời điểm khóa, người khóa và mật khẩu không đổi; khóa tạm và số lần sai của QT không bị xóa; không có email mật khẩu tạm, không có thông báo kiểm soát, bảng tin gửi đi không thêm dòng; nhật ký không thêm dòng nào, kể cả dòng Bị từ chối; QT đăng nhập vẫn bị báo tài khoản đã khóa | PASS |
+| R19 | TASK-1360. M1a cùng M1b | QT bị khóa khẩn và mọi hồ sơ nhân viên của QT đều Đã nghỉ việc; QT2 mở trang chi tiết rồi gọi thẳng API mở khóa. Kiểm: e2e, frontend | Trang không có nút Mở khóa, hiện chữ xám M1b, không mở được hộp có câu M1a; API từ chối bằng mã lỗi của khóa khẩn; không có gì thay đổi | PASS |
+| R20 | TASK-1360. Bảng 3.7, ô cấm | QT bị khóa khẩn; gọi thẳng API cấp lại mật khẩu tạm, khóa bằng tay, khóa khẩn lần nữa, gỡ khóa tạm; chạy lệnh cài đặt gửi lại mật khẩu tạm cho QT. Kiểm: e2e | Cả năm bị từ chối như với mọi tài khoản Đã khóa; QT vẫn Đã khóa và vẫn bị khóa khẩn; không gửi mật khẩu tạm hay tin nào | PASS |
+| R21 | TASK-1360. QT-31.3, phiên cũ | QT bị khóa khẩn; TGĐ chỉ có quyền Xem gọi API mở khóa QT; QT dùng phiên mở từ trước khi bị khóa gọi API mở khóa chính mình. Kiểm: e2e | TGĐ bị từ chối vì thiếu quyền, có dòng nhật ký Bị từ chối; phiên của QT đã kết thúc nên bị từ chối 401; QT vẫn Đã khóa | PASS |
+| H31 | 4.5 bước 7, Bảng 3.8 | TASK-1358. QC đã được thêm, sửa họ tên, khóa, mở khóa; QT mở trang chi tiết QC ở Mindra, bấm thẻ "Lịch sử thay đổi". Kiểm: e2e, test frontend, app thật | Trang có hai thẻ, thẻ thông tin mở sẵn; thẻ lịch sử là bảng năm cột Thời điểm, Người thao tác, Việc, Trước, Sau; mỗi lần thay đổi một dòng, mới nhất ở trên, dòng dưới cùng là "Thêm người dùng" kèm họ tên và email; thời điểm theo giờ Việt Nam; có dòng đếm số mốc | PASS |
+| H32 | 4.5 bước 7, lần sửa | TASK-1358. QT sửa cùng lúc họ tên, số điện thoại, pháp nhân mặc định của QC; sau đó QC tự sửa số điện thoại ở Hồ sơ của tôi. Kiểm: e2e | Lần sửa của QT ra ba dòng cùng thời điểm, mỗi trường một dòng, có giá trị trước và sau; pháp nhân mặc định hiện bằng tên pháp nhân; lần tự sửa ra một dòng, người thao tác là QC | PASS |
+| H33 | 4.5 bước 7, đổi email | TASK-1358. QC còn mật khẩu tạm chưa dùng; QT đổi email của QC. Kiểm: e2e | Một dòng đổi email, Trước là email cũ, Sau là email mới; không có dòng riêng cho mật khẩu tạm được cấp lại | PASS |
+| H34 | 4.5 bước 7, khóa và mở khóa | TASK-1358. QT khóa QC rồi mở khóa. Kiểm: e2e, app thật | Hai dòng "Khóa tài khoản" và "Mở khóa", người thao tác là QT; lần mở khóa chỉ ra một dòng (không thêm dòng cấp mật khẩu tạm) | PASS |
+| H35 | 4.5 bước 7, QT-10a | TASK-1358. GĐ khóa khẩn tài khoản của một quản trị viên. Kiểm: e2e | Một dòng "Khóa khẩn", người thao tác là GĐ; chữ khác với dòng khóa tay | PASS |
+| H36 | 4.5 bước 7, gán và gỡ | TASK-1358. QT gán cùng lúc Xem báo cáo và Nhân sự cho QC tại MDR, rồi gỡ Nhân sự. Kiểm: e2e, test frontend | Lần gán ra hai dòng "Gán vai trò", ô Sau ghi tên hiển thị của vai trò kèm tên pháp nhân; lần gỡ ra một dòng "Gỡ vai trò", ô Trước ghi vai trò kèm pháp nhân | PASS |
+| H37 | Bảng 3.8, lọc khoảng ngày | TASK-1358. QC có thay đổi ở ba ngày khác nhau; chọn Từ ngày và Đến ngày bao ngày giữa; rồi chỉ Từ ngày; rồi chỉ Đến ngày; rồi xóa cả hai. Kiểm: e2e, test frontend | Hai ô đều trống lúc mở; chọn cả hai thì chỉ còn dòng trong khoảng, tính cả hai ngày đầu mút; một ô thì lọc một phía; xóa cả hai thì hiện lại mọi dòng; số mốc đổi theo | PASS |
+| H38 | L-004, mục 6 dòng 19 a | TASK-1358. QT xem thẻ lịch sử của QC, sang thẻ thông tin sửa số điện thoại rồi gán một vai trò, quay lại thẻ lịch sử; sang trang Người dùng rồi bấm Back. Kiểm: test frontend, app thật | Thẻ lịch sử có ngay hai dòng mới mà không tải lại trang; sau Back trang chi tiết đọc lại từ máy chủ, không hiện danh sách cũ | PASS |
+| E20 | QT-43, FIN-21 UC-03 A2 | TASK-1358. Hồ sơ nhân viên duy nhất của một người tới ngày nghỉ việc; việc 00:00 tự khóa tài khoản và gỡ vai trò tại pháp nhân đó. Kiểm: e2e | Dòng "Khóa tài khoản" và dòng "Gỡ vai trò" của từng vai trò, người thao tác ghi "Hệ thống" | PASS |
+| E21 | QT-47, 4.6 bước 5 | TASK-1358. Mở lịch sử của một tài khoản nạp sẵn bằng lệnh cài đặt; mở lịch sử của người vừa thêm một pháp nhân mới. Kiểm: e2e | Tài khoản nạp sẵn có dòng "Thêm người dùng" và mỗi vai trò nạp sẵn một dòng "Gán vai trò", người thao tác "Hệ thống"; người thêm pháp nhân có dòng "Gán vai trò" Quản trị tại pháp nhân mới do chính họ làm | PASS |
+| E22 | FIN-21 UC-03 bước 1, câu hỏi 6 | TASK-1358. QC tự đổi mật khẩu; QT cấp mật khẩu tạm cho QC; QC bị khóa tạm rồi QT gỡ khóa tạm. Kiểm: e2e, unit | Ba dòng "Đổi mật khẩu", "Cấp mật khẩu tạm", "Gỡ khóa tạm", đúng người thao tác, ô Trước và Sau trống | PASS |
+| E23 | FIN-21 UC-03 bước 1 | TASK-1358. Với QC: nhập sai mật khẩu tới khi bị khóa tạm; đăng nhập thành công; QT kết thúc mọi phiên của QC; một lần khóa QC bị từ chối vì quy tắc người cuối cùng. Kiểm: e2e | Không việc nào trong bốn việc đó ra dòng; số mốc không đổi | PASS |
+| E24 | FIN-21 UC-03 bước 1, 4.9 bước 1 | TASK-1358. QC được gán vai trò ở cả MDR và HL và được sửa họ tên; XB mở lịch sử của QC. Kiểm: e2e | XB thấy lần gán ở MDR và lần sửa họ tên; lần gán ở HL không có trong danh sách và không tính vào số mốc; QT (có quyền Xem ở cả hai) thấy đủ | PASS |
+| E25 | QT-10a f | TASK-1358. TGĐ chỉ giữ Tổng giám đốc ở HL, đang làm việc ở HL, mở trang của quản trị viên chỉ giữ Quản trị ở MDR và bấm thẻ lịch sử. Kiểm: e2e | Có thẻ; thấy các dòng thêm, sửa, khóa của tài khoản; không thấy lần gán vai trò ở MDR | PASS |
+| E26 | QT-24 d | TASK-1358. QC có dòng gán Thủ quỹ tại MDR và dòng đổi pháp nhân mặc định sang MDR; sau đó vai trò Thủ quỹ đổi tên hiển thị và MDR đổi tên viết tắt. Kiểm: e2e | Các dòng cũ hiện tên vai trò và tên pháp nhân theo lúc xem | PASS |
+| E27 | Bảng 3.8, giờ Việt Nam | TASK-1358. Một lần sửa lúc 23:59 ngày D và một lần lúc 00:00 ngày D+1 theo giờ Việt Nam; lọc Từ ngày và Đến ngày cùng là D. Kiểm: e2e | Chỉ có dòng 23:59 ngày D; cột Thời điểm ghi đúng giờ Việt Nam | PASS |
+| E28 | Bảng 3.8 chia trang 50, câu hỏi 7 | TASK-1358. Một người dùng có 50 dòng lịch sử, rồi 51 dòng. Kiểm: e2e, test frontend | 50 dòng: một trang, không có thanh chia trang; 51 dòng: trang đầu 50 dòng, tổng 51, sang được trang 2 có 1 dòng cũ nhất; đổi khoảng ngày thì về trang 1 | BYPASS (chủ dự án chốt 2026-12-25: 20 mốc và nút "Xem thêm" thay cho 50 dòng một trang; kiểm ở E36, E37) |
+| E29 | QT-34 e | TASK-1358. QT mở Sửa người dùng của QC rồi bấm Lưu mà không đổi trường nào. Kiểm: unit, e2e | Lịch sử không thêm dòng nào, số mốc không đổi | PASS |
+| E30 | FIN-21 UC-03 E1 | TASK-1358. Lọc một khoảng ngày mà QC không có thay đổi nào. Kiểm: test frontend, app thật | Bảng không có dòng, hiện "Không có thay đổi nào trong khoảng ngày đã chọn"; hai ô ngày giữ giá trị | PASS |
+| E31 | Bảng 3.8, FIN-21 UC-03 E2 | TASK-1358. Tài khoản không có dòng nhật ký nào (dựng thẳng trong database), chưa lọc. Kiểm: test frontend | Hiện "Chưa có thay đổi nào" | PASS |
+| E32 | Chữ hiện ra | TASK-1358. Đổi sang tiếng Anh, mở thẻ lịch sử có đủ các loại dòng. Kiểm: test frontend, `i18n:check` | Tên thẻ, tiêu đề cột, chữ của cột Việc, "Hệ thống", hai câu trống, nhãn hai ô ngày đều có bản tiếng Anh, không lộ khóa i18n | PASS |
+| E33 | Màn hình hẹp | TASK-1358. Mở thẻ lịch sử ở cửa sổ 768 và 390. Kiểm: app thật | Bảng cuộn ngang trong khung của nó, trang không tràn ngang; hai ô ngày xuống dòng gọn | PASS |
+| E34 | FIN-21 quy-tac, "Giá trị trước và giá trị sau"; QT-24 d | TASK-1358. QC được gán Nhân sự tại MDR; vai trò Nhân sự đổi tên hiển thị thành "Hành chính nhân sự"; vai trò Người lập phiếu của QC giữ tên gốc. Kiểm: unit, e2e, test frontend | Dòng gán ghi "Hành chính nhân sự (Nhân sự) tại Mindra"; vai trò giữ tên gốc thì không có phần trong ngoặc; dòng gỡ cũng theo cách này | PASS |
+| E35 | QT-43 | TASK-1358. Một người có hồ sơ ở hai pháp nhân, tới ngày nghỉ việc ở một pháp nhân; việc 00:00 không khóa tài khoản, chỉ gỡ vai trò tại pháp nhân đã nghỉ. Kiểm: e2e | Mỗi vai trò bị gỡ một dòng "Gỡ vai trò" kèm pháp nhân, người thao tác ghi "Hệ thống"; không có dòng "Khóa tài khoản" | PASS |
+| E36 | FIN-21 UC-03 A1, câu 7 | TASK-1358. Ba người dùng có 20, 21 và 41 mốc; mở thẻ lịch sử, bấm "Xem thêm" tới hết; rồi đổi khoảng ngày. Kiểm: e2e, test frontend | 20 mốc: không có nút; 21 mốc: hiện 20 mốc mới nhất, bấm một lần thêm 1 mốc cũ nhất ở dưới rồi nút ẩn; 41 mốc: 20, 40, 41, nút ẩn sau lần hai; tổng số mốc luôn là 20, 21, 41; đổi khoảng ngày thì về 20 mốc đầu | PASS |
+| E37 | FIN-21 UC-03 A1, câu 7 | TASK-1358. QC có 21 mốc, QT mở thẻ lịch sử; người khác sửa QC; QT bấm "Xem thêm"; mở lại thẻ. Làm lại với API trả lỗi ở lần "Xem thêm". Kiểm: e2e, test frontend | "Xem thêm" ra đúng mốc cũ nhất, không mốc nào lặp hay sót, tổng vẫn 21; mở lại thẻ thì có mốc mới, tổng 22; lần "Xem thêm" lỗi thì 20 mốc đã hiện còn nguyên, có câu báo và nút tải lại | PASS |
+| R22 | QT-33, MSG-CHUNG-01 | TASK-1358. Người không có quyền Xem FIN-01 tại pháp nhân đang làm việc gọi `GET /users/:id/history`; mở thẳng trang chi tiết. Kiểm: e2e | 403, không trả dòng nào, có một dòng nhật ký Bị từ chối; màn hình không có thẻ lịch sử | PASS |
+| R23 | QT-10a, 4.5 bước 7 | TASK-1358. TGĐ HL đang làm việc ở MDR, nơi chỉ giữ Người lập phiếu (không có ô Xem FIN-01), mở trang của một quản trị viên. Kiểm: e2e, test frontend | Trang mở ở dạng chỉ xem, có nút Khóa khẩn, không có thẻ "Lịch sử thay đổi"; gọi thẳng API lịch sử thì 403 | PASS |
+| R24 | Bảng 3.8 phạm vi người dùng | TASK-1358. XB gọi lịch sử của một người chỉ có vai trò ở pháp nhân mà XB không có quyền Xem. Kiểm: e2e | 404 như khi mở trang chi tiết của người đó; không trả dòng nào | PASS |
+| R25 | QT-33 d, L-001 | TASK-1358. Vai trò Kế toán đang có ô Xem FIN-01; một người giữ Kế toán đang mở thẻ lịch sử; quản trị viên tại HL tắt ô đó; người kia đổi khoảng ngày bằng phiên đang mở, rồi gọi API bằng một phiên mới. Kiểm: e2e | Cả hai yêu cầu bị từ chối 403, không cần đăng nhập lại; màn hình báo không có quyền, không còn dòng cũ | PASS |
+| R26 | Phân vùng id | TASK-1358. Gọi `GET /users/<uuid không có>/history` và `/users/abc/history`. Kiểm: e2e | 404 và 400 | PASS |
+| R27 | Phân vùng tham số | TASK-1358. Gọi API với `from=05/01/2027`; `to=2027-02-30`; `limit=51`; `page=0`, mỗi lần sai một tham số. Kiểm: e2e | Mỗi lần 400, không trả dữ liệu | PASS |
+| R28 | Bảng 3.8 khoảng ngày ngược | TASK-1358. Đang có Đến ngày 05/01/2027, gõ Từ ngày 10/01/2027. Kiểm: test frontend, app thật | Hiện "Ngày bắt đầu phải trước hoặc bằng ngày kết thúc. Hãy chọn lại"; không lọc, danh sách giữ như trước, không gọi API | PASS |
+| R29 | FIN-21 UC-03 bước 2, MSG-CHUNG-16 | TASK-1358. Gõ 31/31/2027 vào ô Từ ngày rồi bấm Enter. Kiểm: test frontend | Hiện câu MSG-CHUNG-16 cho ô đó; không lọc, danh sách giữ như trước | PASS |
+| R30 | QT-34 f, FIN-21 UC-03 quy tắc luôn đúng | TASK-1358. Một tài khoản đã qua: thêm, cấp mật khẩu tạm, mở khóa, đổi mật khẩu, khóa tạm, gỡ khóa tạm; đọc toàn bộ trả lời của API lịch sử. Kiểm: e2e | Không trường nào chứa mật khẩu, mã băm, hạn mật khẩu tạm, địa chỉ IP, thiết bị, mã truy vết; mỗi dòng chỉ có các trường của dòng lịch sử | PASS |
+| R31 | 4.1 bước 6a, L-004 | TASK-1358. Phiên của người xem bị kết thúc ở máy chủ khi đang ở thẻ thông tin; bấm thẻ "Lịch sử thay đổi"; đăng nhập lại rồi bấm Back. Kiểm: test frontend, app thật | Về màn hình đăng nhập với câu 6a; Back không hiện lại dòng lịch sử cũ | PASS |
+| R32 | Mục 6 dòng 17, MSG-CHUNG-35 | TASK-1358. API lịch sử trả 500; rồi mất mạng lúc tải. Kiểm: test frontend | Thẻ hiện khung lỗi có nút tải lại, không hiện câu trống; thẻ thông tin vẫn dùng được | PASS |
+
+## Ghi chú của phần TASK-1358
+
+- Đã chạy 2026-12-25: 36 PASS (HAPPY 8, EDGE 17, ERROR 11), 1 BYPASS (E28). Không case nào có trước TASK-1358 bị đánh BYPASS: phần lịch sử là phần thêm mới.
+- E22, E36, E37 theo câu 6, 7 của story: chủ dự án chốt 2026-12-25, theo đề xuất.
+- R31: test frontend phủ phần dùng cơ chế phiên đã có (API trả 401 thì về màn hình đăng nhập với câu 6a, Back không hiện lại dòng cũ). Còn chờ cơ chế dùng chung ở tầng router của L-004: bấm Back hay Forward tới trang không gọi API, trang lấy lại từ bfcache của trình duyệt; phần đó kiểm trên app thật sau khi cơ chế được merge.
+- E34, E35 thêm khi code (2026-12-25). E35 bổ sung cho E20: theo QT-43 và code của việc 00:00, người chỉ có một hồ sơ thì tài khoản bị khóa và **giữ nguyên vai trò**, vai trò chỉ bị gỡ khi người đó còn hồ sơ đang làm việc ở pháp nhân khác. Vế "gỡ vai trò tại pháp nhân đó" trong E20 vì vậy không xảy ra với hồ sơ duy nhất; khi chạy E20 chỉ kiểm dòng "Khóa tài khoản", vế gỡ kiểm ở E35.
+- Dòng gán, gỡ ghi trước bản có TASK-1358 không cho biết vai trò nào vừa đổi nên không ra dòng lịch sử (plan, mục "Khi làm"). Dữ liệu kiểm phải gán, gỡ bằng bản mới; dòng của lệnh cài đặt và lúc thêm pháp nhân vẫn hiện.
+- Câu báo ghi nguyên văn ở R28, E30, E31 lấy từ Bảng 3.8 và FIN-21 UC-03 E1, E2.
+
+## Ảnh chụp
+
+TASK-1358, chạy 2026-12-25:
+
+- artifacts/H31-buoc-1-the-thong-tin.png, artifacts/H31-buoc-2-the-lich-su.png: H31 và H32 đến H36, hai thẻ, bảng năm cột với đủ các loại dòng.
+- artifacts/H38-buoc-2-dong-moi.png: H38, dòng mới đứng đầu ngay sau khi sửa.
+- artifacts/E30-buoc-2-khong-co-trong-khoang.png: E30, H37, câu trống khi lọc.
+- artifacts/E32-buoc-1-tieng-anh.png: E32, bản tiếng Anh.
+- artifacts/E33-kich-thuoc-768.png, artifacts/E33-kich-thuoc-390.png: E33, bảng cuộn trong khung.
+- artifacts/E36-buoc-1-xem-them.png, artifacts/E36-buoc-2-sau-xem-them.png: E36, 20 mốc và nút Xem thêm, rồi đủ mốc và nút ẩn.
+- artifacts/R23-buoc-1-khong-co-the-lich-su.png: R23, Tổng giám đốc chỉ có Khóa khẩn, không có thẻ.
+- artifacts/R28-buoc-2-khoang-nguoc.png, artifacts/R29-buoc-2-ngay-khong-hop-le.png: R28, R29, câu báo dưới ô ngày, danh sách giữ nguyên.
+- artifacts/R31-buoc-1-phien-da-ket-thuc.png: R31, về màn hình đăng nhập với câu 6a.
+- artifacts/R32-buoc-1-khung-loi.png: R32, khung lỗi có nút Tải lại.
 
 ## Ghi chú kết quả
 
+Lần chạy 2026-12-25 cho TASK-1360: 18 case mới, 18 PASS, 0 FAIL. Ứng dụng thật chạy bằng Chrome tại `http://localhost:3000`, dữ liệu của lệnh cài đặt mẫu; Trưởng bộ phận chiến lược và Trưởng bộ phận QC được thêm vai trò Quản trị ở Mindra.
+
+- Chạy trên ứng dụng thật: H27 đến H30, E10, E11, E17, E18, R18.
+- Chỉ chạy bằng test e2e với cơ sở dữ liệu thật, đúng như cột "Kiểm": E12 đến E16, E19, R19 đến R21.
+- E10: trên ứng dụng thật đã xem bằng Giám đốc Mindra và Tổng giám đốc Hoàn Long. Trường hợp thứ ba (có ô Xóa nhưng tài khoản ngoài phạm vi quản trị) chỉ kiểm bằng e2e và unit test.
+- E14: bản backend trước được mô phỏng bằng câu lệnh SQL cùng dạng, không chạy bản build cũ.
+
+| Case | Ảnh |
+| --- | --- |
+| H27 | `artifacts/H27-buoc-1-chu-xam-khoa-khan.png` |
+| H28 | `artifacts/H28-buoc-1-khoa-thuong-co-nut-mo-khoa.png`, `artifacts/H28-buoc-2-da-mo-khoa.png` |
+| H29 | `artifacts/H29-buoc-1-tieng-anh.png` |
+| H30 | `artifacts/H30-buoc-3-back-sau-khoa-khan.png` |
+| E10 | `artifacts/E10-buoc-1-giam-doc-khong-co-chu-xam.png`, `artifacts/E10-buoc-2-tong-giam-doc-chi-xem.png` |
+| E11 | `artifacts/E11-buoc-1-trang-cu-con-nut.png`, `artifacts/E11-buoc-2-bi-tu-choi-va-tai-lai.png` |
+| E17 | `artifacts/E17-kich-thuoc-may-tinh-bang.png`, `artifacts/E17-kich-thuoc-dien-thoai.png` |
+| E18 | `artifacts/E18-buoc-2-back-khong-con-nut-mo-khoa.png` |
+
+Lần chạy 2026-12-25 (TASK-1358), trên app thật với dữ liệu của lệnh cài đặt, trình duyệt và API: 36 PASS, 0 FAIL, 1 BYPASS (E28).
+
+- E20, E27, E31, E35, vế thêm pháp nhân của E21, vế ba ngày khác nhau của H37: cần chỉnh giờ hoặc dựng dữ liệu thẳng trong database nên kết quả lấy từ test e2e và test frontend, chưa làm tay trên app. H37 trên app thật đã thử lọc hai phía, một phía và bỏ lọc trong một ngày.
+- E36: app thật chạy với 19 và 22 mốc; đúng biên 20, 21, 41 mốc lấy từ test e2e và test frontend. E37: kết quả lấy từ test; trên app thật đã thử cùng cách với lịch sử của vai trò (E88 của US-08).
+- R31: đã thử trên app thật phần phiên bị kết thúc rồi mở thẻ, và bấm Back sau khi đăng nhập lại. Trang lấy lại từ bfcache còn chờ cơ chế dùng chung của L-004.
+- E28: BYPASS vì cách chia trang đổi sang 20 mốc và "Xem thêm", thay bằng E36, E37.
+
 Lần chạy 2026-12-10 trên cơ sở dữ liệu `finny_release`, dữ liệu riêng của lần chạy (tài khoản `us06.*@mindra.vn`, bốn công ty phụ U6A, U6B, U6X, U6Y). 45 PASS, 0 FAIL, 1 BYPASS.
 
+- R12: BYPASS từ 2026-12-25 (TASK-1360). Bản BA ngày 2026-12-25 đổi QT-10a e và M1b: tài khoản bị khóa khẩn không mở được trên màn hình, kể cả bởi quản trị viên khác, nên vế "quản trị viên khác mở được" không còn đúng. Thay bằng H27, R18 (quản trị viên khác không mở được) và R21 (người bị khóa không tự mở được bằng phiên cũ). Test e2e `R12` trong `finny_be/test/user-locks.e2e-spec.ts` đã đổi theo thành R18, R21.
 - E07: BYPASS. Máy nhận thư của môi trường kiểm nhận mọi thư, không có cách làm một lần gửi thất bại mà không sửa code hay dừng dịch vụ. Phần "gửi lỗi" (dòng thông báo Gửi lỗi kèm lý do, không tự gửi lại, câu báo chưa gửi được email) chỉ được kiểm bằng unit test và e2e test, chưa kiểm trên hệ thống thật. Phần "Cấp mật khẩu tạm sinh mật khẩu mới và một dòng thông báo mới" đã thấy ở H10.
 
 Phần chưa làm theo quyết định của story, không tính vào kết quả:

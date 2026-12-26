@@ -115,3 +115,11 @@ Chưa làm trên màn hình: nút In của danh sách (task QT-29 f); tải và 
 ### Điểm có thể xung đột với TASK-1353
 
 TASK-1353 đang sửa phần đề nghị đổi tài khoản nhận lương. Task này không sửa file nào trong `modules/employees/payroll/` và `use-payroll-requests.ts`, nhưng cùng đụng các file dùng chung: `employee-writes.service.ts` (việc 4, 6), `employee.rules.ts`, `employees.controller.ts`, `employees.module.ts`, `employee-form-dialog.tsx`, `employee-form-fields.tsx`, hai tệp `employee.json`, `packages/shared/src/employee.ts`, `api-error.ts`. Việc 4 làm thành commit riêng; nếu xung đột nặng thì bỏ việc 4 và đặt hàm mới ngay trong `EmployeeWritesService`. Nhánh nào merge sau thì rebase theo `rules/shared/git-workflow.md`.
+
+## TASK-1358: lịch sử thay đổi dùng bảng chung
+
+BA trả lời issue #129 ở finny-tai-lieu-ba (25/12/2026): cả năm màn Lịch sử thay đổi hiện 20 mốc mới nhất rồi nút "Xem thêm", không chia trang 50 dòng, không phải chờ Figma. Case H61, H62, E61 đến E64, R59, R60.
+
+- Tab của hồ sơ dùng `RecordHistoryPanel` của `features/record-history` như người dùng, vai trò (US-06, US-08): hai ô ngày, bảng năm cột, hai câu trống, câu khoảng ngày ngược và ngày sai, khung lỗi có nút Tải lại, `limit` 20 và `upTo` từ trang hai. Phần riêng của màn chỉ còn cách viết một dòng (`features/employee/history-format.ts`).
+- Tab Lịch sử thay đổi chỉ đọc API khi được mở, và đọc lại mỗi lần mở; thẻ Thông tin chung ẩn hẳn khi sang tab lịch sử (`.column[hidden]`).
+- Backend không đổi: route đã nhận `page`, `limit`, `upTo`. Thêm test e2e đọc 45 mốc trong lúc có người sửa (`test/support/history.ts`).

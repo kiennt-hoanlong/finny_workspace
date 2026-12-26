@@ -1,4 +1,4 @@
-import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useQueryStates } from 'nuqs';
 import { useTranslation } from 'react-i18next';
 
@@ -33,9 +33,8 @@ export const useDepartmentCreateOptionsQuery = () => useQuery(departmentCreateOp
 export const useDepartmentEditOptionsQuery = (id: string) =>
   useQuery(departmentEditOptionsOptions(id));
 
-/** The rows of the previous range stay on screen while the next range loads. */
 export const useDepartmentHistoryQuery = (id: string, range: IHistoryRange) =>
-  useQuery({ ...departmentHistoryOptions(id, range), placeholderData: keepPreviousData });
+  useInfiniteQuery(departmentHistoryOptions(id, range));
 
 /**
  * The row the buttons act on, kept in the URL so a link opens the page with it selected. An id

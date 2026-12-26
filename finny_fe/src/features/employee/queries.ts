@@ -1,4 +1,6 @@
-import { queryOptions } from '@tanstack/react-query';
+import { infiniteQueryOptions, queryOptions } from '@tanstack/react-query';
+
+import { HISTORY_PAGES } from '@/features/record-history';
 
 import {
   getEmployee,
@@ -60,10 +62,10 @@ export const employeeDetailOptions = (id: string) =>
   });
 
 export const employeeHistoryOptions = (id: string, range: IHistoryRange) =>
-  queryOptions({
+  infiniteQueryOptions({
     queryKey: employeeKeys.history(id, range),
-    queryFn: async () => getEmployeeHistory(id, range),
-    staleTime: 0,
+    queryFn: async ({ pageParam }) => getEmployeeHistory(id, range, pageParam),
+    ...HISTORY_PAGES,
   });
 
 export const payrollRequestsOptions = (id: string, status: EPayrollRequestStatus | '') =>

@@ -1,4 +1,4 @@
-import type { ECompanyRole, IRoleCellChange } from '@finny/shared';
+import type { ECompanyRole, IRoleCellChange, IUpdateRoleInput } from '@finny/shared';
 
 export interface IAssignRolesVariables {
   userId: string;
@@ -12,6 +12,11 @@ export interface IRemoveRoleVariables {
   userId: string;
   companyId: string;
   role: ECompanyRole;
+}
+
+export interface IUpdateRoleVariables {
+  role: ECompanyRole;
+  input: IUpdateRoleInput;
 }
 
 /** A sentence shown above the account after a change of its roles. */

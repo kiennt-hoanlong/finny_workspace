@@ -1,4 +1,10 @@
-import { apiClient, composeConfirmPasswordHeaders, emptyResponseSchema } from '@/lib';
+import {
+  apiClient,
+  composeConfirmPasswordHeaders,
+  composeHistoryQuery,
+  emptyResponseSchema,
+  recordHistoryPageSchema,
+} from '@/lib';
 
 import {
   companyRolesListSchema,
@@ -12,6 +18,7 @@ import {
 import type {
   ECompanyRole,
   ICompanyRoles,
+  IRecordHistoryEntry,
   IRoleMatrix,
   IRoleMatrixPage,
   IRoleMatrixPreview,
@@ -19,7 +26,9 @@ import type {
   ISaveRoleMatrixInput,
 } from '@finny/shared';
 
-import type { IAssignRolesVariables, IRemoveRoleVariables } from './types';
+import type { IHistoryPage, IHistoryRange, IPaginatedResponse } from '@/lib';
+
+import type { IAssignRolesVariables, IRemoveRoleVariables, IUpdateRoleVariables } from './types';
 
 const userPath = (id: string): string => `/users/${encodeURIComponent(id)}`;
 
@@ -88,3 +97,18 @@ export const saveRoleMatrix = async (
     body: JSON.stringify(input),
     headers: composeConfirmPasswordHeaders(password),
   });
+
+/** A new name and description (FIN-01 UC 4.11, role edit flow); saving what is there does nothing. */
+export const updateRole = async ({ role, input }: IUpdateRoleVariables): Promise<void> =>
+  apiClient(rolePath(role), emptyResponseSchema, { method: 'PATCH', body: JSON.stringify(input) });
+
+/** "Lịch sử thay đổi" of the role (FIN-01 UC 4.11 step 7), newest first. */
+export const getRoleHistory = async (
+  role: ECompanyRole,
+  range: IHistoryRange,
+  page: IHistoryPage,
+): Promise<IPaginatedResponse<IRecordHistoryEntry>> =>
+  apiClient(
+    `${rolePath(role)}/history?${composeHistoryQuery(range, page)}`,
+    recordHistoryPageSchema,
+  );

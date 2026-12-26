@@ -1,3 +1,6 @@
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+
 import {
   composePermissionCode,
   CONFIRM_PASSWORD_HEADER,
@@ -5,6 +8,7 @@ import {
   EAuditModule,
   ELastHolderKind,
   EPermissionAction,
+  ERecordHistoryChange,
   EUserAccountStatus,
   EUserStandingKind,
 } from '@finny/shared';
@@ -14,6 +18,8 @@ import { http, HttpResponse } from 'msw';
 
 import { formatVnDateTime } from '@/lib';
 import {
+  composeHistoryEntry,
+  composeHistoryPage,
   mindraFixture,
   renderWithProviders,
   server,
@@ -26,6 +32,7 @@ import {
 import { formatValidUntil } from '../format';
 import { useUserQuery } from '../hooks';
 import { UserDetail } from './user-detail';
+import styles from './user.module.css';
 
 import type { IUserActions, IUserDetail, IUserLockResult, IUserStanding } from '@finny/shared';
 
@@ -36,6 +43,7 @@ const NO_ACTIONS: IUserActions = {
   canReissuePassword: false,
   canLock: false,
   canUnlock: false,
+  isUnlockByDocumentOnly: false,
   canRemoveTempLock: false,
   canEmergencyLock: false,
   canEndSessions: false,
@@ -725,6 +733,75 @@ describe('UserDetail', () => {
     });
   });
 
+  describe('an account locked in an emergency (M1b, QT-10a e)', () => {
+    const BY_DOCUMENT =
+      'Tài khoản này do Tổng giám đốc khóa khẩn. Chỉ mở được theo văn bản của Tổng giám đốc';
+    const lockedInEmergency = withActions(
+      { canEdit: true, isUnlockByDocumentOnly: true },
+      { status: EUserAccountStatus.Locked },
+    );
+
+    it('says who locked it and what opens it, where "Mở khóa" would be (H27)', async () => {
+      await renderAccount(lockedInEmergency);
+
+      expect(screen.getByText(BY_DOCUMENT)).toBeInTheDocument();
+      expect(actionNames()).toEqual(['Sửa']);
+    });
+
+    it('says so in English too (H29)', async () => {
+      server.use(http.get('*/api/backend/users/:id', () => HttpResponse.json(lockedInEmergency)));
+      renderWithProviders(<AccountPage />, { locale: 'en' });
+
+      expect(
+        await screen.findByText(
+          'This account was locked in an emergency by the CEO. It can only be unlocked by a document signed by the CEO',
+        ),
+      ).toBeInTheDocument();
+    });
+
+    it('keeps the sentence on the page and out of "…", which offers no unlock (E17)', async () => {
+      await renderAccount({
+        ...lockedInEmergency,
+        actions: { ...lockedInEmergency.actions, canEndSessions: true },
+      });
+      const [phone] = screen.getAllByRole('button', { name: 'Thao tác khác' });
+      await userEvent.click(phone as HTMLElement);
+
+      const menu = screen.getByRole('menu');
+      expect(within(menu).queryByText(BY_DOCUMENT)).not.toBeInTheDocument();
+      expect(within(menu).queryByRole('menuitem', { name: 'Mở khóa' })).not.toBeInTheDocument();
+      expect(screen.getByText(BY_DOCUMENT)).toBeInTheDocument();
+    });
+
+    it('does not say it of an account locked by hand (H28), nor to someone who only views (E10)', async () => {
+      const view = await renderAccount(
+        withActions({ canUnlock: true }, { status: EUserAccountStatus.Locked }),
+      );
+      expect(screen.queryByText(BY_DOCUMENT)).not.toBeInTheDocument();
+      view.unmount();
+
+      await renderAccount(withActions({}, { status: EUserAccountStatus.Locked }));
+      expect(screen.queryByText(BY_DOCUMENT)).not.toBeInTheDocument();
+    });
+
+    it('closes the dialog of a page opened before the lock, says it changed and reads it again (E11)', async () => {
+      answerAction('unlock', () => refuse(EApiErrorCode.UserEmergencyLocked));
+      const { setAccount } = await renderAccount(
+        withActions({ canUnlock: true }, { status: EUserAccountStatus.Locked }),
+      );
+      await press('Mở khóa');
+      setAccount(lockedInEmergency);
+      await confirmWith('password123');
+
+      expect(await screen.findByRole('alert')).toHaveTextContent(
+        'Tài khoản đã thay đổi nên không làm được việc này. Thông tin trên trang đã được tải lại',
+      );
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+      expect(await screen.findByText(BY_DOCUMENT)).toBeInTheDocument();
+      expect(actionNames()).toEqual(['Sửa']);
+    });
+  });
+
   describe('remove the temporary lock', () => {
     it('lifts it in one click and says so (H17)', async () => {
       let calls = 0;
@@ -799,6 +876,137 @@ describe('UserDetail', () => {
       expect(await screen.findByRole('alert')).toHaveTextContent(
         'Tài khoản đã thay đổi nên không làm được việc này',
       );
+    });
+  });
+
+  describe('the change history (FIN-01 UC 4.5 step 7; Figma 1474:196180)', () => {
+    const VIEWER = [composePermissionCode(EAuditModule.Fin01, EPermissionAction.View)];
+    const openHistory = async (): Promise<void> =>
+      userEvent.click(await screen.findByRole('tab', { name: 'Lịch sử thay đổi' }));
+    const rowsShown = (): (string | null)[][] =>
+      screen
+        .getAllByRole('row')
+        .slice(1)
+        .map((row) =>
+          within(row)
+            .getAllByRole('cell')
+            .slice(1)
+            .map(({ textContent }) => textContent),
+        );
+
+    it('opens on the details, with the history in a tab of its own, in the words of each change (H31, H36)', async () => {
+      await renderAccount(userDetailFixture, undefined, VIEWER);
+      expect(await screen.findByRole('tab', { name: 'Thông tin chung' })).toHaveAttribute(
+        'aria-selected',
+        'true',
+      );
+      expect(screen.getByRole('region', { name: 'Thông tin' })).toBeVisible();
+
+      await openHistory();
+
+      await screen.findByRole('row', { name: /Thêm người dùng/ });
+      expect(rowsShown()).toEqual([
+        ['Quản trị viên', 'Gỡ vai trò', 'Nhân sự tại Mindra', ''],
+        ['Quản trị viên', 'Gán vai trò', '', 'Thủ quỹ tiền mặt (Thủ quỹ) tại Mindra'],
+        ['Trưởng bộ phận QC', 'Đổi mật khẩu', '', ''],
+        ['Quản trị viên', 'Cấp mật khẩu tạm', '', ''],
+        ['Quản trị viên', 'Gỡ khóa tạm', '', ''],
+        ['Quản trị viên', 'Mở khóa', '', ''],
+        ['Giám đốc Mindra', 'Khóa khẩn', '', ''],
+        ['Hệ thống', 'Khóa tài khoản', '', ''],
+        ['Quản trị viên', 'Đổi pháp nhân mặc định', 'Hoàn Long', 'Mindra'],
+        ['Quản trị viên', 'Đổi số điện thoại', '', '0912 345 678'],
+        ['Quản trị viên', 'Đổi email', 'cu@mindra.vn', 'qc@mindra.vn'],
+        ['Quản trị viên', 'Đổi họ tên', 'QC', 'Trưởng bộ phận QC'],
+        ['Hệ thống', 'Thêm người dùng', '', 'QC · cu@mindra.vn'],
+      ]);
+    });
+
+    it('takes the details off the screen while the history shows', async () => {
+      await renderAccount(userDetailFixture, undefined, VIEWER);
+      await openHistory();
+
+      const [details] = screen.getAllByRole('tabpanel', { hidden: true });
+      expect(details).toHaveAttribute('hidden');
+      expect(details).toHaveClass(styles.detail ?? '');
+      // jsdom reads no stylesheet: `hidden` does nothing on a flex column unless a rule says so.
+      const css = readFileSync(path.join(import.meta.dirname, 'user.module.css'), 'utf8');
+      expect(css).toMatch(/\.detail\[hidden\]\s*\{\s*display:\s*none;/);
+    });
+
+    it('has no history for someone who opens the page without the View cell (R23)', async () => {
+      await renderAccount(withActions({ canEmergencyLock: true }));
+
+      expect(await screen.findByRole('region', { name: 'Thông tin' })).toBeInTheDocument();
+      expect(screen.queryByRole('tab')).not.toBeInTheDocument();
+      expect(actionNames()).toEqual(['Khóa khẩn']);
+    });
+
+    it('sends the days chosen, both, one or none (H37)', async () => {
+      const queries: string[] = [];
+      server.use(
+        http.get('*/api/backend/users/:id/history', ({ request }) => {
+          queries.push(new URL(request.url).search);
+          return HttpResponse.json(composeHistoryPage([]));
+        }),
+      );
+      await renderAccount(userDetailFixture, undefined, VIEWER);
+      await openHistory();
+      await userEvent.type(screen.getByRole('textbox', { name: 'Từ ngày' }), '05/01/2027{Enter}');
+
+      await waitFor(() =>
+        expect(queries).toEqual(['?page=1&limit=20', '?page=1&limit=20&from=2027-01-05']),
+      );
+    });
+
+    it('reads the history again after an edit, a lock, and each time the tab opens (H38, L-004)', async () => {
+      let reads = 0;
+      server.use(
+        http.get('*/api/backend/users/:id/history', () => {
+          reads += 1;
+          return HttpResponse.json(
+            composeHistoryPage(
+              Array.from({ length: reads }, () =>
+                composeHistoryEntry({ change: ERecordHistoryChange.Unlocked }),
+              ),
+            ),
+          );
+        }),
+      );
+      answerAction('lock', () => HttpResponse.json(userLockResultFixture));
+      await renderAccount(withActions({ canEdit: true, canLock: true }), undefined, VIEWER);
+      await openHistory();
+      expect(await screen.findByText('1 mốc, mới nhất ở trên')).toBeInTheDocument();
+
+      await press('Khóa tài khoản');
+      await userEvent.click(
+        within(screen.getByRole('dialog')).getByRole('button', { name: 'Khóa' }),
+      );
+      expect(await screen.findByText('2 mốc, mới nhất ở trên')).toBeInTheDocument();
+
+      await press('Sửa');
+      await userEvent.click(
+        within(screen.getByRole('dialog')).getByRole('button', { name: 'Lưu' }),
+      );
+      expect(await screen.findByText('3 mốc, mới nhất ở trên')).toBeInTheDocument();
+
+      await userEvent.click(screen.getByRole('tab', { name: 'Thông tin chung' }));
+      await openHistory();
+      expect(await screen.findByText('4 mốc, mới nhất ở trên')).toBeInTheDocument();
+    });
+
+    it('keeps the details usable when the history cannot be read (R32)', async () => {
+      server.use(
+        http.get('*/api/backend/users/:id/history', () =>
+          HttpResponse.json({ code: EApiErrorCode.Internal }, { status: 500 }),
+        ),
+      );
+      await renderAccount(userDetailFixture, undefined, VIEWER);
+      await openHistory();
+
+      expect(await screen.findByRole('button', { name: 'Tải lại' })).toBeInTheDocument();
+      await userEvent.click(screen.getByRole('tab', { name: 'Thông tin chung' }));
+      expect(screen.getByRole('region', { name: 'Thông tin' })).toBeVisible();
     });
   });
 });

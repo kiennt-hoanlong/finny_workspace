@@ -1,4 +1,6 @@
-import { queryOptions } from '@tanstack/react-query';
+import { infiniteQueryOptions, queryOptions } from '@tanstack/react-query';
+
+import { HISTORY_PAGES } from '@/features/record-history';
 
 import {
   getCompanies,
@@ -64,10 +66,9 @@ export const companyDeactivationPreviewOptions = (id: string) =>
     staleTime: 0,
   });
 
-/** Every write adds to the history: it is read again each time the tab shows. */
 export const companyHistoryOptions = (id: string, range: IHistoryRange) =>
-  queryOptions({
+  infiniteQueryOptions({
     queryKey: companyKeys.history(id, range),
-    queryFn: async () => getCompanyHistory(id, range),
-    staleTime: 0,
+    queryFn: async ({ pageParam }) => getCompanyHistory(id, range, pageParam),
+    ...HISTORY_PAGES,
   });

@@ -2,15 +2,39 @@ import {
   EApiErrorCode,
   EAuditAction,
   EAuditModule,
+  EAuditObjectType,
   EAuditRejectionReason,
+  EAuditSource,
   ECompanyRole,
+  ECompanyStatus,
   EPermissionAction,
+  ERecordHistoryChange,
+  ERecordHistoryField,
 } from '@finny/shared';
-import { CompanyRole, SessionEndReason, UserStatus } from '@prisma/client';
-import { IGroup, ISession, openSession, PASSWORD, setUpGroup } from './support/actors';
+import { CompanyRole, OutboxStatus, SessionEndReason, UserStatus } from '@prisma/client';
+import { composeSystemAuditContext } from '../src/common/decorators/audit-context.decorator';
+import { MailSendError } from '../src/mail/mail-transport';
+import { MailService } from '../src/mail/mail.service';
+import { AuditLogService } from '../src/modules/audit-log/audit-log.service';
+import { NotificationsService } from '../src/modules/notifications/notifications.service';
+import {
+  allow,
+  createCompany,
+  grantRole,
+  IGroup,
+  ISession,
+  openSession,
+  PASSWORD,
+  setUpGroup,
+  waitFor,
+} from './support/actors';
 import { ITestApp, startApp } from './support/app';
 import { resetDatabase } from './support/database';
-import { roleMatrixPageSchema, roleMatrixSavedSchema } from './support/schemas';
+import {
+  recordHistoryPageSchema,
+  roleMatrixPageSchema,
+  roleMatrixSavedSchema,
+} from './support/schemas';
 
 const CONTROL_SUBJECT = 'Finny: thông báo kiểm soát';
 
@@ -507,6 +531,536 @@ describe('FIN-01 UC 4.9 and 4.11: roles and the permission matrix', () => {
       });
       expect(reply.status).toBe(204);
       expect(await recipientsOf('CONTROL_ROLE_RENAMED')).toHaveLength(2);
+    });
+  });
+
+  describe('the edit form of a role (TASK-1358, sequence diagram 23)', () => {
+    const patch = (role: ECompanyRole, body: object, session: ISession = qt) =>
+      app.api.patch(`/roles/${role}`, { ...session, body });
+    const roleOf = (role: ECompanyRole) =>
+      app.prisma.companyRoleDefinition.findUniqueOrThrow({ where: { code: role } });
+    const roleLines = () => app.prisma.auditLog.count({ where: { objectType: 'ROLE' } });
+
+    it('H47: a new description alone is logged and told to nobody', async () => {
+      const reply = await patch(ECompanyRole.Manager, {
+        name: 'Quản lý',
+        description: 'Trưởng các bộ phận',
+      });
+
+      expect(reply.status).toBe(204);
+      expect((await roleOf(ECompanyRole.Manager)).description).toBe('Trưởng các bộ phận');
+      expect(await roleLines()).toBe(1);
+      expect(await recipientsOf('CONTROL_ROLE_RENAMED')).toEqual([]);
+    });
+
+    it('E69: a save that changes nothing succeeds and writes nothing', async () => {
+      const before = await roleOf(ECompanyRole.Manager);
+
+      const reply = await patch(ECompanyRole.Manager, {
+        name: ` ${before.displayName} `,
+        description: before.description,
+      });
+
+      expect(reply.status).toBe(204);
+      expect(await roleOf(ECompanyRole.Manager)).toEqual(before);
+      expect(await roleLines()).toBe(0);
+      expect(await recipientsOf('CONTROL_ROLE_RENAMED')).toEqual([]);
+    });
+
+    it('E70, E71, E72: trims, takes the longest texts and an empty description', async () => {
+      const longest = { name: 'T'.repeat(100), description: 'M'.repeat(500) };
+      expect((await patch(ECompanyRole.Cashier, longest)).status).toBe(204);
+      expect(await roleOf(ECompanyRole.Cashier)).toMatchObject({
+        displayName: longest.name,
+        description: longest.description,
+      });
+
+      await patch(ECompanyRole.Cashier, { name: '  Thủ quỹ tiền mặt  ', description: '  ' });
+      expect(await roleOf(ECompanyRole.Cashier)).toMatchObject({
+        displayName: 'Thủ quỹ tiền mặt',
+        description: null,
+      });
+
+      // The name of this very role in another case is a rename, told as one.
+      await app.prisma.notificationOutbox.deleteMany();
+      expect(
+        (await patch(ECompanyRole.Accountant, { name: 'KẾ TOÁN', description: null })).status,
+      ).toBe(204);
+      expect(await recipientsOf('CONTROL_ROLE_RENAMED')).toHaveLength(2);
+    });
+
+    it('E86: one save sent twice at the same moment is written and told once', async () => {
+      const directors = [group.people.ceoHoanLong.id, group.people.directorMindra.id].sort();
+      // A race: several rounds, so that one lucky order does not pass for the rule.
+      for (let round = 1; round <= 5; round += 1) {
+        await app.prisma.notificationOutbox.deleteMany();
+        const body = { name: `Thủ quỹ ${round}`, description: `Lần ${round}` };
+
+        const replies = await Promise.all([
+          patch(ECompanyRole.Cashier, body),
+          patch(ECompanyRole.Cashier, body),
+        ]);
+
+        expect(replies.map(({ status }) => status)).toEqual([204, 204]);
+        expect(await roleLines()).toBe(round);
+        expect(await recipientsOf('CONTROL_ROLE_RENAMED')).toEqual(directors);
+      }
+    });
+
+    it('R37: a failure at the last write takes the name, the audit line and the notices back', async () => {
+      const before = await roleOf(ECompanyRole.Cashier);
+      const notifications = app.get(NotificationsService);
+      const record = notifications.record.bind(notifications);
+      // The first director's notice is stored, the second one's is not.
+      const spy = jest
+        .spyOn(notifications, 'record')
+        .mockImplementationOnce(record)
+        .mockRejectedValueOnce(new Error('the database went away'));
+
+      const reply = await patch(ECompanyRole.Cashier, { name: 'Thủ quỹ mới', description: 'Mới' });
+
+      expect(spy).toHaveBeenCalledTimes(2);
+      spy.mockRestore();
+      expect(reply.status).toBe(500);
+      expect(await roleOf(ECompanyRole.Cashier)).toEqual(before);
+      expect(await roleLines()).toBe(0);
+      expect(await recipientsOf('CONTROL_ROLE_RENAMED')).toEqual([]);
+    });
+
+    it('R45: keeps the new name when the mail server refuses a notice, and does not send it again', async () => {
+      const { ceoHoanLong, directorMindra } = group.people;
+      const mail = app.get(MailService);
+      const send = mail.send.bind(mail);
+      // A lasting refusal, as the mail service says it; one that may pass is tried again (FIN-04 QT-28).
+      const spy = jest
+        .spyOn(mail, 'send')
+        .mockImplementation((message, options) =>
+          message.to === ceoHoanLong.email
+            ? Promise.reject(new MailSendError('The mail server refused the message', false))
+            : send(message, options),
+        );
+      const noticesTo = (userId: string) =>
+        app.prisma.notificationOutbox.findMany({
+          where: { kind: 'CONTROL_ROLE_RENAMED', recipientUserIds: { has: userId } },
+          select: { status: true, attempts: true, lastError: true },
+        });
+      const refused = {
+        status: OutboxStatus.FAILED,
+        attempts: 1,
+        lastError: 'The mail server refused the message',
+      };
+
+      const reply = await patch(ECompanyRole.Cashier, { name: 'Thủ quỹ mới', description: null });
+
+      expect(reply.status).toBe(204);
+      await waitFor(async () => (await noticesTo(ceoHoanLong.id))[0]?.status === refused.status);
+      await waitFor(
+        async () => (await noticesTo(directorMindra.id))[0]?.status === OutboxStatus.SENT,
+      );
+      // Longer than the wait before another try (`NOTIFICATION_RETRY_SECONDS`, 1 in this suite).
+      await new Promise((resolve) => {
+        setTimeout(resolve, 2500);
+      });
+      spy.mockRestore();
+      expect(await noticesTo(ceoHoanLong.id)).toEqual([refused]);
+      expect((await roleOf(ECompanyRole.Cashier)).displayName).toBe('Thủ quỹ mới');
+      expect(await roleLines()).toBe(1);
+    });
+
+    describe('someone else saved it since the form was opened (mục 6 dòng 7)', () => {
+      /** A second administrator at the root company, working at Mindra. */
+      const secondAdministrator = async () => {
+        const { hoanLong, mindra, people } = group;
+        const other = people.strategyHead;
+        await grantRole(app, other.id, hoanLong.id, CompanyRole.COMPANY_ADMIN);
+        await grantRole(app, other.id, mindra.id, CompanyRole.COMPANY_ADMIN);
+        return {
+          user: other,
+          session: await openSession(app, other.email, { companyId: mindra.id }),
+        };
+      };
+      const read = { name: 'Quản lý', description: 'Quản lý cấp phòng ban' };
+
+      it('E75: refuses the later save, naming who changed it and when, and keeps the first', async () => {
+        const { session: other } = await secondAdministrator();
+        const first = { name: read.name, description: 'Trưởng các bộ phận' };
+        expect((await patch(ECompanyRole.Manager, { ...first, expected: read })).status).toBe(204);
+        await app.prisma.notificationOutbox.deleteMany();
+
+        const refused = await patch(
+          ECompanyRole.Manager,
+          { name: 'Trưởng bộ phận', description: read.description, expected: read },
+          other,
+        );
+
+        expect(refused.status).toBe(409);
+        expect(refused.body).toMatchObject({
+          code: EApiErrorCode.RoleDetailsChanged,
+          mentions: [
+            read.name,
+            group.people.administrator.name,
+            'Quản trị',
+            expect.stringMatching(/^\d{4}-\d{2}-\d{2}T/) as unknown,
+          ],
+        });
+        expect(await roleOf(ECompanyRole.Manager)).toMatchObject({
+          displayName: first.name,
+          description: first.description,
+        });
+        expect(await roleLines()).toBe(1);
+        expect(await recipientsOf('CONTROL_ROLE_RENAMED')).toEqual([]);
+      });
+
+      it('E75: tells the same person that they did it in another tab', async () => {
+        await patch(ECompanyRole.Manager, { ...read, description: 'Bản một', expected: read });
+
+        const refused = await patch(ECompanyRole.Manager, {
+          ...read,
+          description: 'Bản hai',
+          expected: read,
+        });
+
+        expect(refused.body).toMatchObject({
+          code: EApiErrorCode.RoleDetailsChangedByYou,
+          mentions: [read.name, expect.stringMatching(/^\d{4}-\d{2}-\d{2}T/) as unknown],
+        });
+      });
+
+      it('E75: of two different saves sent at once, one goes through and the other is told', async () => {
+        const { session: other } = await secondAdministrator();
+
+        const replies = await Promise.all([
+          patch(ECompanyRole.Manager, { ...read, description: 'Bản một', expected: read }),
+          patch(ECompanyRole.Manager, { ...read, description: 'Bản hai', expected: read }, other),
+        ]);
+
+        expect(replies.map(({ status }) => status).sort()).toEqual([204, 409]);
+        expect(replies.find(({ status }) => status === 409)?.code).toBe(
+          EApiErrorCode.RoleDetailsChanged,
+        );
+        expect(await roleLines()).toBe(1);
+      });
+
+      it('E69, E86: the same save sent again succeeds though it read the older values', async () => {
+        const body = { name: 'Trưởng bộ phận', description: null, expected: read };
+
+        const replies = [
+          await patch(ECompanyRole.Manager, body),
+          await patch(ECompanyRole.Manager, body),
+        ];
+
+        expect(replies.map(({ status }) => status)).toEqual([204, 204]);
+        expect(await roleLines()).toBe(1);
+        expect(await recipientsOf('CONTROL_ROLE_RENAMED')).toHaveLength(2);
+      });
+
+      it('E76: the name and the cells of a role do not stand in each other’s way', async () => {
+        const { version } = await roleOf(ECompanyRole.Manager);
+        const saveCell = (action: EPermissionAction, at: number) =>
+          app.api.put(`/roles/${ECompanyRole.Manager}/matrix`, {
+            ...qt,
+            confirmPassword: PASSWORD,
+            body: { version: at, changes: [{ module: EAuditModule.Fin04, action, isOn: true }] },
+          });
+
+        const renamed = { name: 'Trưởng bộ phận', description: read.description };
+        expect((await patch(ECompanyRole.Manager, { ...renamed, expected: read })).status).toBe(
+          204,
+        );
+        expect((await saveCell(EPermissionAction.View, version)).status).toBe(200);
+        const again = await patch(ECompanyRole.Manager, { ...read, expected: renamed });
+
+        expect(again.status).toBe(204);
+        expect((await roleOf(ECompanyRole.Manager)).version).toBe(version + 1);
+      });
+
+      it('a page loaded before the field existed still saves', async () => {
+        await patch(ECompanyRole.Manager, { ...read, description: 'Bản một', expected: read });
+        expect(
+          (await patch(ECompanyRole.Manager, { ...read, description: 'Bản hai' })).status,
+        ).toBe(204);
+      });
+
+      it('refuses a reading of another shape', async () => {
+        const reply = await patch(ECompanyRole.Manager, { ...read, expected: { name: 7 } });
+        expect(reply.status).toBe(400);
+      });
+    });
+
+    it.each([
+      ['the side menu', 'Tiền mặt'],
+      ['the administration tabs', 'Xác nhận của Tổng giám đốc'],
+      ['the catalogue page', 'Nguồn tiền'],
+      ['the account menu', 'Hồ sơ của tôi'],
+    ])('R36: refuses a name of %s', async (_case, name) => {
+      const reply = await patch(ECompanyRole.Cashier, { name, description: null });
+      expect(reply.body).toMatchObject({
+        code: EApiErrorCode.RoleNameIsMenuName,
+        mentions: [name],
+      });
+    });
+
+    it('E85: takes the original name back though the menu has it, and leaves a kept name unchecked', async () => {
+      const save = async (role: ECompanyRole, name: string, description: string | null) =>
+        (await patch(role, { name, description })).status;
+
+      expect(await save(ECompanyRole.Accountant, 'Kế toán viên', null)).toBe(204);
+      expect(await save(ECompanyRole.Accountant, 'Kế toán', null)).toBe(204);
+      expect(await save(ECompanyRole.CompanyAdmin, 'Quản trị', 'Người quản trị')).toBe(204);
+      await app.prisma.companyRoleDefinition.update({
+        where: { code: ECompanyRole.Cashier },
+        data: { displayName: 'Nguồn tiền' },
+      });
+      expect(await save(ECompanyRole.Cashier, 'Nguồn tiền', 'Mô tả mới')).toBe(204);
+    });
+
+    it('E74: two roles renamed to one name at once: one wins, the other is told which role has it', async () => {
+      const name = 'Phụ trách quỹ';
+      const replies = await Promise.all([
+        patch(ECompanyRole.Cashier, { name, description: null }),
+        patch(ECompanyRole.Manager, { name, description: null }),
+      ]);
+
+      expect(replies.map(({ status }) => status).sort()).toEqual([204, 409]);
+      expect(replies.find(({ status }) => status === 409)?.body).toMatchObject({
+        code: EApiErrorCode.RoleNameTaken,
+        mentions: [name],
+      });
+      expect(await app.prisma.companyRoleDefinition.count({ where: { displayName: name } })).toBe(
+        1,
+      );
+    });
+
+    it('R34, R35: a refused name says whose it is, and nothing is written', async () => {
+      const taken = await patch(ECompanyRole.Cashier, { name: 'kế toán', description: null });
+      const menu = await patch(ECompanyRole.Cashier, { name: 'nhân viên', description: null });
+
+      expect(taken.body).toMatchObject({
+        code: EApiErrorCode.RoleNameTaken,
+        mentions: ['Kế toán'],
+      });
+      expect(menu.body).toMatchObject({
+        code: EApiErrorCode.RoleNameIsMenuName,
+        mentions: ['Nhân viên'],
+      });
+      expect(await roleLines()).toBe(0);
+    });
+
+    it('R41: refuses a name over 100 characters and a description over 500', async () => {
+      const replies = [
+        await patch(ECompanyRole.Cashier, { name: 'T'.repeat(101), description: null }),
+        await patch(ECompanyRole.Cashier, { name: 'Thủ quỹ', description: 'M'.repeat(501) }),
+      ];
+
+      expect(replies.map(({ status }) => status)).toEqual([400, 400]);
+      expect(await roleLines()).toBe(0);
+    });
+
+    it('R39, R40: only an administrator at the root company, working at an active one, may edit', async () => {
+      const viewer = await openSession(app, group.people.directorMindra.email);
+      const inactive = await createCompany(app, { status: ECompanyStatus.Inactive });
+      await grantRole(app, qt.userId, inactive.id, CompanyRole.COMPANY_ADMIN);
+      const atInactive = await openSession(app, group.people.administrator.email, {
+        companyId: inactive.id,
+      });
+      const canEdit = async ({ token }: ISession) =>
+        roleMatrixPageSchema.parse((await app.api.get('/roles', { token })).data).canEdit;
+      const body = { name: 'Tên khác', description: null };
+
+      expect(await canEdit(qt)).toBe(true);
+      expect([await canEdit(viewer), await canEdit(atInactive)]).toEqual([false, false]);
+      expect((await patch(ECompanyRole.Cashier, body, viewer)).status).toBe(403);
+      expect((await patch(ECompanyRole.Cashier, body, atInactive)).code).toBe(
+        EApiErrorCode.CompanyInactive,
+      );
+      expect((await roleOf(ECompanyRole.Cashier)).displayName).toBe('Thủ quỹ');
+      // No cell could let a director through (QT-31.3): refused as a hard lock.
+      expect(await refusalsFor(EAuditRejectionReason.HardLock)).toBe(1);
+      // The history still opens there (R40).
+      expect((await app.api.get(`/roles/${ECompanyRole.Cashier}/history`, atInactive)).status).toBe(
+        200,
+      );
+    });
+  });
+
+  describe('the change history of a role (4.11 step 7, sequence diagram 22)', () => {
+    const { Fin01, Fin04, Fin13, Fin21 } = EAuditModule;
+    const { View, Create, Update, Delete, Post } = EPermissionAction;
+    const read = (role: string, session: ISession = qt, query = '') =>
+      app.api.get(`/roles/${role}/history${query}`, { token: session.token });
+    const historyOf = async (role: ECompanyRole, session: ISession = qt, query = '') =>
+      recordHistoryPageSchema.parse((await read(role, session, query)).body);
+    const rowsOf = async (role: ECompanyRole, session: ISession = qt) =>
+      (await historyOf(role, session)).data.map(
+        ({ change, field, permissionCode, before, after }) => [
+          change,
+          field,
+          permissionCode,
+          before,
+          after,
+        ],
+      );
+    const rename = (role: ECompanyRole, name: string, description: string | null) =>
+      app.api.patch(`/roles/${role}`, { ...qt, body: { name, description } });
+    const saveCells = async (
+      role: ECompanyRole,
+      cells: [EAuditModule, EPermissionAction, boolean][],
+    ) => {
+      const { version } = await app.prisma.companyRoleDefinition.findUniqueOrThrow({
+        where: { code: role },
+      });
+      return app.api.put(`/roles/${role}/matrix`, {
+        ...qt,
+        confirmPassword: PASSWORD,
+        body: {
+          version,
+          changes: cells.map(([module, action, isOn]) => ({ module, action, isOn })),
+        },
+      });
+    };
+
+    it('H49, E79, E80, E82: the edits of the name, the description and each cell, of this role only', async () => {
+      expect(await rowsOf(ECompanyRole.Accountant)).toEqual([]);
+
+      await rename(ECompanyRole.Accountant, 'Kế toán viên', 'Người làm kế toán');
+      await rename(ECompanyRole.Accountant, 'Kế toán viên', null);
+      await saveCells(ECompanyRole.Accountant, [
+        [Fin04, Create, true],
+        [Fin04, Update, true],
+        [Fin21, View, false],
+      ]);
+      await rename(ECompanyRole.ChiefAccountant, 'Trưởng phòng kế toán', null);
+      await saveCells(ECompanyRole.ChiefAccountant, [[Fin04, Create, true]]);
+
+      const xb = await openSession(app, group.people.directorMindra.email);
+      const { PermissionChanged, Updated } = ERecordHistoryChange;
+      const rows = await rowsOf(ECompanyRole.Accountant, xb);
+
+      expect(rows).toHaveLength(5);
+      expect(rows.slice(0, 3)).toEqual(
+        expect.arrayContaining([
+          [PermissionChanged, null, 'FIN-04.create', false, true],
+          [PermissionChanged, null, 'FIN-04.update', false, true],
+          [PermissionChanged, null, 'FIN-21.view', true, false],
+        ]),
+      );
+      expect(rows.slice(3)).toEqual([
+        [Updated, ERecordHistoryField.Description, null, 'Người làm kế toán', null],
+        [Updated, ERecordHistoryField.Name, null, 'Kế toán', 'Kế toán viên'],
+      ]);
+      const { meta, data } = await historyOf(ECompanyRole.Accountant);
+      expect(meta.total).toBe(5);
+      expect(data.every(({ actorName }) => actorName === group.people.administrator.name)).toBe(
+        true,
+      );
+    });
+
+    it('E81: a refused cell and an old edit that changed nothing give no row', async () => {
+      const refused = await saveCells(ECompanyRole.Ceo, [[Fin13, Post, true]]);
+      expect(refused.code).toBe(EApiErrorCode.CellHardLocked);
+      const same = { displayName: 'Tổng giám đốc', description: null };
+      await app.prisma.$transaction((tx) =>
+        app.get(AuditLogService).record(tx, composeSystemAuditContext(EAuditSource.AdminCommand), {
+          action: EAuditAction.Update,
+          objectType: EAuditObjectType.Role,
+          module: Fin01,
+          objectId: ECompanyRole.Ceo,
+          companyId: null,
+          before: same,
+          after: same,
+        }),
+      );
+
+      expect((await historyOf(ECompanyRole.Ceo)).meta.total).toBe(0);
+    });
+
+    it('E88: 41 changes come 20 at a time, the cells of one save split between two pages', async () => {
+      await app.prisma.$transaction(async (tx) => {
+        const log = app.get(AuditLogService);
+        const context = composeSystemAuditContext(EAuditSource.AdminCommand);
+        const entry = { action: EAuditAction.Update, module: Fin01, companyId: null } as const;
+        for (let round = 1; round <= 38; round += 1) {
+          await log.record(tx, context, {
+            ...entry,
+            objectType: EAuditObjectType.Role,
+            objectId: ECompanyRole.Hr,
+            before: { displayName: 'Nhân sự', description: `Bản ${round - 1}` },
+            after: { displayName: 'Nhân sự', description: `Bản ${round}` },
+          });
+          if (round === 19) {
+            await log.record(
+              tx,
+              context,
+              [Create, Update, Delete].map((action) => ({
+                ...entry,
+                objectType: EAuditObjectType.RolePermission,
+                objectId: `${ECompanyRole.Hr}:${Fin04}.${action}`,
+                before: { isOn: false },
+                after: { isOn: true },
+              })),
+            );
+          }
+        }
+      });
+
+      const first = await historyOf(ECompanyRole.Hr, qt, '?limit=20');
+      const upTo = first.data[0]?.id ?? '';
+      const rest = [
+        await historyOf(ECompanyRole.Hr, qt, `?limit=20&page=2&upTo=${upTo}`),
+        await historyOf(ECompanyRole.Hr, qt, `?limit=20&page=3&upTo=${upTo}`),
+      ];
+
+      const pages = [first, ...rest];
+      expect(pages.map(({ data }) => data.length)).toEqual([20, 20, 1]);
+      expect(pages.every(({ meta }) => meta.total === 41)).toBe(true);
+      const rows = pages.flatMap(({ data }) => data);
+      expect(new Set(rows.map(({ id }) => id)).size).toBe(41);
+      expect(rows.filter(({ permissionCode }) => permissionCode !== null)).toHaveLength(3);
+      expect(first.data.at(-1)?.permissionCode).not.toBeNull();
+      expect(rest[0]?.data[0]?.permissionCode).not.toBeNull();
+    });
+
+    it('H51: keeps the days asked for, one side or both', async () => {
+      await saveCells(ECompanyRole.Manager, [[Fin04, Delete, true]]);
+      const day = (offset: number) =>
+        new Date(Date.now() + 7 * 3_600_000 + offset * 86_400_000).toISOString().slice(0, 10);
+      const totalOf = async (query: string) =>
+        (await historyOf(ECompanyRole.Manager, qt, query)).meta.total;
+
+      // Deleting comes with View (QT-30 b): the cells the save sent, one row each.
+      const all = await totalOf('');
+      expect(all).toBeGreaterThan(0);
+      expect(await totalOf(`?from=${day(0)}&to=${day(0)}`)).toBe(all);
+      expect(await totalOf(`?to=${day(0)}`)).toBe(all);
+      expect(await totalOf(`?from=${day(1)}`)).toBe(0);
+      expect(await totalOf(`?to=${day(-1)}`)).toBe(0);
+    });
+
+    it('R42, R44: refuses whoever has no View cell, an unknown role and a bad query', async () => {
+      const requester = await openSession(app, group.people.qcHead.email);
+
+      const refused = await read(ECompanyRole.Accountant, requester);
+
+      expect(refused.status).toBe(403);
+      expect(refused.data).toBeUndefined();
+      expect(await refusalsFor(EAuditRejectionReason.MissingPermission)).toBe(1);
+      expect((await read('KHONG_CO')).status).toBe(400);
+      for (const query of ['?from=05/01/2027', '?limit=51', '?page=0']) {
+        expect((await read(ECompanyRole.Accountant, qt, query)).status).toBe(400);
+      }
+    });
+
+    it('R43: the View cell is read again on every request', async () => {
+      await allow(app, CompanyRole.ACCOUNTANT, [[Fin01, View]]);
+      const chief = group.people.chiefAccountant;
+      const open = await openSession(app, chief.email);
+      expect((await read(ECompanyRole.Accountant, open)).status).toBe(200);
+
+      expect((await saveCells(ECompanyRole.Accountant, [[Fin01, View, false]])).status).toBe(200);
+
+      expect((await read(ECompanyRole.Accountant, open, '?from=2027-01-01')).status).toBe(403);
+      const fresh = await openSession(app, chief.email);
+      expect((await read(ECompanyRole.Accountant, fresh)).status).toBe(403);
     });
   });
 });
