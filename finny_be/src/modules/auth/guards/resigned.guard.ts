@@ -21,8 +21,9 @@ import { WorkingCompanyService } from '../working-company.service';
 type TSignedInRequest = Request & IAuditRequest & { user?: IAuthUser };
 
 /**
- * Someone who resigned at every company while the account is still open only reads "my profile" and
- * logs out (FIN-01 QT-43.4 e, UC 4.1 5c). Refuses by default: a route is open to them only when its
+ * Someone who resigned at every company while the account is still open only reads "my profile",
+ * asks for the payroll account of their own record (owner decision of TASK-1353) and logs out
+ * (FIN-01 QT-43.4 e, UC 4.1 5c). Refuses by default: a route is open to them only when its
  * own handler carries `@AllowResigned()`. Runs after the JWT guard, which reads the flag with the
  * session on every request, and before `AccessGuard`, so no cell and no password is looked at.
  */

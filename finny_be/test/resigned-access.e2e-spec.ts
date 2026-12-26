@@ -524,13 +524,21 @@ describe('FIN-01 QT-43.4 e: someone who resigned everywhere, with the account st
     });
   });
 
-  it('R50 refuses every route of the application but the four allowed and the public ones', async () => {
+  it('R50 refuses every route of the application but the allowed and the public ones', async () => {
     const allowed = [
       'GET /api/v1/auth/me',
       'GET /api/v1/me/profile',
       // Lets nothing through: it only logs the refusal of a page (see screen-access.e2e-spec.ts).
       'POST /api/v1/access/screen-checks',
       'POST /api/v1/auth/logout',
+      // The payroll account requests of their own record (owner decision of TASK-1353).
+      'GET /api/v1/banks',
+      'POST /api/v1/me/payroll-documents',
+      'POST /api/v1/me/payroll-requests/checks',
+      'POST /api/v1/me/payroll-requests',
+      'GET /api/v1/me/payroll-requests',
+      'POST /api/v1/me/payroll-requests/:id/withdraw',
+      'GET /api/v1/payroll-requests/:id/document',
     ];
     const publicRoutes = [
       'GET /api/health',

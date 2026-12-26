@@ -545,8 +545,11 @@ export const myProfileFixture: IMyProfile = {
   ],
   personalData: [
     {
+      employeeId: 'emp-12',
+      employeeCode: 'NV012',
       companyId: mindraFixture.id,
       companyName: 'Mindra',
+      isCompanyActive: true,
       payrollAccount: {
         bank: { id: 'bank-vcb', code: 'VCB', name: 'Vietcombank' },
         accountNo: '*********6543',
@@ -556,6 +559,8 @@ export const myProfileFixture: IMyProfile = {
       personalTaxCode: '******4271',
       socialInsuranceNo: null,
       pendingRequest: null,
+      lastRejectedRequest: null,
+      canSubmitPayrollRequest: true,
     },
   ],
   roles: [
@@ -783,6 +788,7 @@ const departmentRow = (
 ): IDepartmentTreeRow => ({
   head: null,
   status: EDepartmentStatus.Active,
+  isHrDepartment: false,
   updatedAt: '2027-01-05T02:00:00.000Z',
   activeEmployeeCount: 1,
   actions: { canEdit: true, canDeactivate: true, canReactivate: false, canDelete: true },

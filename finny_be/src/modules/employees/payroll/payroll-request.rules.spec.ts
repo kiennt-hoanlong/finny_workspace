@@ -1,128 +1,187 @@
-import { EApiErrorCode, ECompanyRole, EPayrollRequestKind } from '@finny/shared';
+import { EApiErrorCode, EPayrollConfirmerRole, EPayrollRequestKind } from '@finny/shared';
 import {
   canOpenDocument,
   checkPayrollRequestFields,
-  chooseApprover,
-  IApproverFacts,
-  isValidApprover,
+  chooseConfirmer,
+  IConfirmerFacts,
+  isUsualConfirmer,
+  resolveConfirmers,
 } from './payroll-request.rules';
 
-const HL = { id: 'hl', code: 'HL', isRoot: true };
-const MDR = { id: 'mdr', code: 'MDR', isRoot: false };
+const HL = { id: 'hl', code: 'HL', parentId: null };
+const MDR = { id: 'mdr', code: 'MDR', parentId: 'hl' };
+const ABC = { id: 'abc', code: 'ABC', parentId: 'hl' };
+const { HrHead, Ceo } = EPayrollConfirmerRole;
 
-const facts = (overrides: Partial<IApproverFacts> = {}): IApproverFacts => ({
+/** Hoàn Long has its HR head; Mindra has no marked department yet (QT-47.2). */
+const facts = (overrides: Partial<IConfirmerFacts> = {}): IConfirmerFacts => ({
   recordCompanyId: MDR.id,
-  senderId: 'hr',
+  senderId: 'qc',
   ownerIds: ['qc'],
   companies: [HL, MDR],
-  // Active holders of each role, by company.
-  holders: {
-    [ECompanyRole.ChiefAccountant]: { [HL.id]: ['ktt'], [MDR.id]: ['ktt'] },
-    [ECompanyRole.Ceo]: { [HL.id]: ['tgd-hl'], [MDR.id]: ['gd-mdr'] },
-  },
+  hrHeads: { [HL.id]: 'ns' },
+  ceos: { [HL.id]: ['tgd-hl'], [MDR.id]: ['gd-mdr'] },
   ...overrides,
 });
 
-describe('chooseApprover (Bảng 3.2, QT-44.4, QT-44.5)', () => {
-  it('gives an ordinary record to the chief accountant of its company', () => {
-    expect(chooseApprover(facts())).toEqual({
-      role: ECompanyRole.ChiefAccountant,
+describe('chooseConfirmer (Bảng 3.2, QT-44.4, QT-44.5 a to f, h)', () => {
+  it('gives a record to the HR head of its company (Bảng 3.2 row 1, H60, H72)', () => {
+    expect(
+      chooseConfirmer(facts({ recordCompanyId: HL.id, senderId: 'ktt', ownerIds: ['ktt'] })),
+    ).toEqual({ role: HrHead, companyId: HL.id, userIds: ['ns'] });
+    expect(chooseConfirmer(facts({ hrHeads: { [HL.id]: 'ns', [MDR.id]: 'x' } }))).toEqual({
+      role: HrHead,
       companyId: MDR.id,
-      isFallback: false,
+      userIds: ['x'],
     });
   });
 
-  it('gives the record of a chief accountant to the director of its company (H13)', () => {
-    expect(chooseApprover(facts({ ownerIds: ['ktt'] }))).toEqual({
-      role: ECompanyRole.Ceo,
-      companyId: MDR.id,
-      isFallback: false,
-    });
+  it("gives the HR head's own record to the director of its company (row 2, H61)", () => {
+    expect(
+      chooseConfirmer(facts({ recordCompanyId: HL.id, senderId: 'ns', ownerIds: ['ns'] })),
+    ).toEqual({ role: Ceo, companyId: HL.id, userIds: ['tgd-hl'] });
   });
 
-  it('falls back to the director when no chief accountant may approve, and says so (Đ2d, H14)', () => {
-    const locked = facts({
-      recordCompanyId: HL.id,
-      senderId: 'hr',
-      ownerIds: ['hr'],
-      holders: {
-        [ECompanyRole.ChiefAccountant]: { [HL.id]: [] },
-        [ECompanyRole.Ceo]: { [HL.id]: ['tgd-hl'], [MDR.id]: ['gd-mdr'] },
-      },
-    });
-
-    expect(chooseApprover(locked)).toEqual({
-      role: ECompanyRole.Ceo,
+  it('goes to the HR head of the parent company when the company has none (QT-44.5 d i, H62)', () => {
+    expect(chooseConfirmer(facts())).toEqual({ role: HrHead, companyId: HL.id, userIds: ['ns'] });
+    expect(chooseConfirmer(facts({ senderId: 'gd-mdr', ownerIds: ['gd-mdr'] }))).toEqual({
+      role: HrHead,
       companyId: HL.id,
-      isFallback: true,
+      userIds: ['ns'],
     });
   });
 
-  it('never lets the sender approve: a chief accountant who sends goes to the director', () => {
-    expect(chooseApprover(facts({ senderId: 'ktt' }))).toMatchObject({
-      role: ECompanyRole.Ceo,
+  it('never lets the HR head of the parent confirm their own record there (example 3, H63)', () => {
+    expect(chooseConfirmer(facts({ senderId: 'ns', ownerIds: ['ns'] }))).toEqual({
+      role: Ceo,
       companyId: MDR.id,
-      isFallback: true,
+      userIds: ['gd-mdr'],
     });
   });
 
-  it('goes to the director of the root company when the company has none (QT-44.5 d)', () => {
-    const noDirector = facts({
-      ownerIds: ['ktt'],
-      holders: {
-        [ECompanyRole.ChiefAccountant]: { [MDR.id]: ['ktt'] },
-        [ECompanyRole.Ceo]: { [HL.id]: ['tgd-hl'], [MDR.id]: [] },
-      },
+  it('goes to the director of the company when no HR head is valid (QT-44.5 d, E41, E43)', () => {
+    expect(chooseConfirmer(facts({ hrHeads: {} }))).toEqual({
+      role: Ceo,
+      companyId: MDR.id,
+      userIds: ['gd-mdr'],
     });
+    expect(
+      chooseConfirmer(
+        facts({ recordCompanyId: HL.id, senderId: 'ktt', ownerIds: ['ktt'], hrHeads: {} }),
+      ),
+    ).toEqual({ role: Ceo, companyId: HL.id, userIds: ['tgd-hl'] });
+  });
 
-    expect(chooseApprover(noDirector)).toEqual({
-      role: ECompanyRole.Ceo,
+  it('then to the director of the root company, then of another company by code (QT-44.5 d, E43)', () => {
+    expect(chooseConfirmer(facts({ hrHeads: {}, ceos: { [HL.id]: ['tgd-hl'] } }))).toEqual({
+      role: Ceo,
       companyId: HL.id,
-      isFallback: true,
+      userIds: ['tgd-hl'],
     });
+    expect(
+      chooseConfirmer(
+        facts({
+          recordCompanyId: HL.id,
+          senderId: 'tgd-hl',
+          ownerIds: ['tgd-hl'],
+          hrHeads: {},
+          companies: [HL, MDR, ABC],
+          ceos: { [HL.id]: ['tgd-hl'], [MDR.id]: ['gd-mdr'], [ABC.id]: ['gd-abc'] },
+        }),
+      ),
+    ).toEqual({ role: Ceo, companyId: ABC.id, userIds: ['gd-abc'] });
   });
 
-  it('goes to the director of another company when the root one is the owner (QT-44.5 d)', () => {
-    const own = facts({
-      recordCompanyId: HL.id,
-      ownerIds: ['tgd-hl', 'ktt'],
-      holders: {
-        [ECompanyRole.ChiefAccountant]: { [HL.id]: ['ktt'] },
-        [ECompanyRole.Ceo]: { [HL.id]: ['tgd-hl'], [MDR.id]: ['gd-mdr'] },
-      },
-    });
-
-    expect(chooseApprover(own)).toEqual({
-      role: ECompanyRole.Ceo,
-      companyId: MDR.id,
-      isFallback: true,
-    });
+  it('counts a record of the same citizen id as the own record of its owner (QT-44.4)', () => {
+    expect(
+      chooseConfirmer(facts({ recordCompanyId: HL.id, senderId: 'x', ownerIds: ['x', 'ns'] })),
+    ).toEqual({ role: Ceo, companyId: HL.id, userIds: ['tgd-hl'] });
   });
 
-  it('is never blocked: with nobody at all it still names the director of the company (QT-44.5 f)', () => {
-    const nobody = facts({
-      holders: { [ECompanyRole.ChiefAccountant]: {}, [ECompanyRole.Ceo]: {} },
-    });
-
-    expect(chooseApprover(nobody)).toEqual({
-      role: ECompanyRole.Ceo,
-      companyId: MDR.id,
-      isFallback: true,
-    });
+  it('keeps the usual role with nobody to hold it when the order runs out (QT-44.5 h, E42)', () => {
+    expect(
+      chooseConfirmer(
+        facts({
+          recordCompanyId: HL.id,
+          senderId: 'tgd-hl',
+          ownerIds: ['tgd-hl'],
+          companies: [HL],
+          hrHeads: {},
+          ceos: { [HL.id]: ['tgd-hl'] },
+        }),
+      ),
+    ).toEqual({ role: HrHead, companyId: HL.id, userIds: [] });
   });
 });
 
-describe('isValidApprover (D1a, QT-44.5 b c, QT-44.7 g)', () => {
-  const request = { senderId: 'hr', ownerIds: ['qc'] };
+describe('isUsualConfirmer (Bảng 3.2, Bảng 3.3b)', () => {
+  it('reads the HR head of the company, or its director for that HR head, as usual', () => {
+    const atHl = facts({ recordCompanyId: HL.id });
 
-  it('lets an active holder of the fixed role approve', () => {
-    expect(isValidApprover('ktt', ['ktt'], request)).toBe(true);
+    expect(isUsualConfirmer({ role: HrHead, companyId: HL.id }, atHl)).toBe(true);
+    expect(isUsualConfirmer({ role: Ceo, companyId: HL.id }, atHl)).toBe(true);
   });
 
-  it('refuses the sender, the owner, and anyone not holding the role (R17)', () => {
-    expect(isValidApprover('hr', ['hr', 'ktt'], request)).toBe(false);
-    expect(isValidApprover('qc', ['qc', 'ktt'], request)).toBe(false);
-    expect(isValidApprover('tgd-hl', ['ktt'], request)).toBe(false);
+  it('reads the parent HR head and any director standing in as a substitute (QT-44.5 d)', () => {
+    expect(isUsualConfirmer({ role: HrHead, companyId: HL.id }, facts())).toBe(false);
+    expect(isUsualConfirmer({ role: Ceo, companyId: MDR.id }, facts())).toBe(false);
+    expect(isUsualConfirmer({ role: Ceo, companyId: HL.id }, facts())).toBe(false);
+  });
+});
+
+describe('resolveConfirmers (D1a, QT-44.5 e, QT-44.9 a to c)', () => {
+  const sentByKtt = { recordCompanyId: HL.id, senderId: 'ktt', ownerIds: ['ktt'] };
+  const fixedOnHrHead = { role: HrHead, companyId: HL.id };
+
+  it('lets whoever holds the fixed role now decide, a new head included (QT-44.9 b, H79)', () => {
+    expect(resolveConfirmers(fixedOnHrHead, facts(sentByKtt)).userIds).toEqual(['ns']);
+    expect(
+      resolveConfirmers(fixedOnHrHead, facts({ ...sentByKtt, hrHeads: { [HL.id]: 'y' } })).userIds,
+    ).toEqual(['y']);
+  });
+
+  it('keeps the fixed role when the usual one is valid again (QT-44.5 e, E41)', () => {
+    expect(resolveConfirmers({ role: Ceo, companyId: HL.id }, facts(sentByKtt))).toEqual({
+      role: Ceo,
+      companyId: HL.id,
+      userIds: ['tgd-hl'],
+    });
+  });
+
+  it('hands over to the substitute while nobody valid holds the fixed role (QT-44.9 c, E40)', () => {
+    expect(resolveConfirmers(fixedOnHrHead, facts({ ...sentByKtt, hrHeads: {} }))).toEqual({
+      role: Ceo,
+      companyId: HL.id,
+      userIds: ['tgd-hl'],
+    });
+  });
+
+  it('never counts the sender or the owner as a holder of the fixed role (QT-44.5 b)', () => {
+    expect(
+      resolveConfirmers(
+        { role: Ceo, companyId: HL.id },
+        facts({ recordCompanyId: HL.id, senderId: 'tgd-hl', ownerIds: ['tgd-hl'] }),
+      ),
+    ).toEqual({ role: HrHead, companyId: HL.id, userIds: ['ns'] });
+  });
+
+  it('gives a request sent under the old rule to the substitute (E45)', () => {
+    expect(resolveConfirmers({ role: null, companyId: MDR.id }, facts({ senderId: 'ns' }))).toEqual(
+      { role: Ceo, companyId: MDR.id, userIds: ['gd-mdr'] },
+    );
+  });
+
+  it('leaves nobody when the order runs out, and the HR head again once valid (QT-44.5 h, E42)', () => {
+    const alone = {
+      recordCompanyId: HL.id,
+      senderId: 'tgd-hl',
+      ownerIds: ['tgd-hl'],
+      companies: [HL],
+      ceos: { [HL.id]: ['tgd-hl'] },
+    };
+
+    expect(resolveConfirmers(fixedOnHrHead, facts({ ...alone, hrHeads: {} })).userIds).toEqual([]);
+    expect(resolveConfirmers(fixedOnHrHead, facts(alone)).userIds).toEqual(['ns']);
   });
 });
 
@@ -157,6 +216,12 @@ describe('checkPayrollRequestFields (Đ2a, Đ2b, Đ2c, Đ2h)', () => {
       'holder:FIELD_REQUIRED',
       'reason:FIELD_REQUIRED',
       'documentId:BANK_DOCUMENT_REQUIRED',
+    ]);
+  });
+
+  it('reads a number of only spaces and dashes as missing, not as badly formed (R43, Đ2a)', () => {
+    expect(codesOf(checkPayrollRequestFields({ ...change, accountNo: ' - -' }, current))).toEqual([
+      'accountNo:FIELD_REQUIRED',
     ]);
   });
 
@@ -222,40 +287,15 @@ describe('checkPayrollRequestFields (Đ2a, Đ2b, Đ2c, Đ2h)', () => {
 });
 
 describe('canOpenDocument (QT-44.2 g)', () => {
-  it('lets the sender, the approver, HR and the chief accountant of the company open it', () => {
-    expect(
-      canOpenDocument({ isSender: true, isApprover: false, isHrOrChiefAccountant: false }),
-    ).toBe(true);
-    expect(
-      canOpenDocument({ isSender: false, isApprover: true, isHrOrChiefAccountant: false }),
-    ).toBe(true);
-    expect(
-      canOpenDocument({ isSender: false, isApprover: false, isHrOrChiefAccountant: true }),
-    ).toBe(true);
+  const nobody = { isSender: false, isConfirmer: false, isHr: false };
+
+  it('lets the sender, the confirmer and HR of the company open it (H56, H64, H66)', () => {
+    expect(canOpenDocument({ ...nobody, isSender: true })).toBe(true);
+    expect(canOpenDocument({ ...nobody, isConfirmer: true })).toBe(true);
+    expect(canOpenDocument({ ...nobody, isHr: true })).toBe(true);
   });
 
-  it('refuses anyone else, an accountant for one (R22)', () => {
-    expect(
-      canOpenDocument({ isSender: false, isApprover: false, isHrOrChiefAccountant: false }),
-    ).toBe(false);
-  });
-});
-
-describe('checkPayrollRequestFields of a new record (UC 4.8 step 4)', () => {
-  it('needs no reason: the add form has none', () => {
-    expect(
-      checkPayrollRequestFields(
-        {
-          kind: EPayrollRequestKind.Add,
-          bankId: 'vcb',
-          accountNo: '0011009876543',
-          holder: 'NGUYEN VAN A',
-          reason: '',
-          documentId: 'doc-1',
-        },
-        null,
-        { isReasonRequired: false },
-      ),
-    ).toEqual([]);
+  it('refuses anyone else: a chief accountant or an accountant for one (R62)', () => {
+    expect(canOpenDocument(nobody)).toBe(false);
   });
 });

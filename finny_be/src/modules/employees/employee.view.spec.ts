@@ -1,4 +1,9 @@
-import { EEmployeeStatus, EPayrollRequestKind } from '@finny/shared';
+import {
+  EEmployeeStatus,
+  EPayrollConfirmerRole,
+  EPayrollRequestKind,
+  EPayrollRequestStatus,
+} from '@finny/shared';
 import {
   TEmployeeRow,
   toEmployeeDetail,
@@ -63,7 +68,7 @@ describe('employee views', () => {
       kind: EPayrollRequestKind.Change,
       submittedAt: '2027-01-11T02:00:00.000Z',
       submittedBy: 'Vũ Thị Hạnh',
-      approverRole: 'CHIEF_ACCOUNTANT' as const,
+      confirmerRole: EPayrollConfirmerRole.HrHead,
     };
 
     expect(toEmployeeDetail(row, decrypt, pending).pendingRequest).toEqual(pending);
@@ -96,16 +101,17 @@ describe('employee views', () => {
   });
 });
 
-describe('toProfilePersonalData (QT-21 j, QT-44.2 e)', () => {
-  it('gives the owner their numbers masked, per company, with their waiting request', () => {
-    expect(
-      toProfilePersonalData(row, decrypt, {
-        kind: EPayrollRequestKind.Change,
-        submittedAt: '2027-01-11T02:00:00.000Z',
-      }),
-    ).toEqual({
+describe('toProfilePersonalData (QT-21 j, QT-44.2 e, UC 4.2 H1a, H1b)', () => {
+  const nothing = { callerId: 'u-qc', isCompanyActive: true, pending: null, latest: null };
+  const sentAt = new Date('2027-01-11T02:00:00.000Z');
+
+  it('gives the owner their numbers masked, per record, and the buttons to ask for a change', () => {
+    expect(toProfilePersonalData(row, decrypt, nothing)).toEqual({
+      employeeId: 'emp-12',
+      employeeCode: 'NV012',
       companyId: 'mdr',
       companyName: 'Mindra',
+      isCompanyActive: true,
       payrollAccount: {
         bank: { id: 'vcb', code: 'VCB', name: 'Vietcombank' },
         accountNo: '*********6543',
@@ -114,7 +120,73 @@ describe('toProfilePersonalData (QT-21 j, QT-44.2 e)', () => {
       citizenId: '********2345',
       personalTaxCode: null,
       socialInsuranceNo: '******0358',
-      pendingRequest: { kind: EPayrollRequestKind.Change, submittedAt: '2027-01-11T02:00:00.000Z' },
+      pendingRequest: null,
+      lastRejectedRequest: null,
+      canSubmitPayrollRequest: true,
     });
+  });
+
+  it('shows the request that waits, which only its sender withdraws, and no button (Đ1a)', () => {
+    const pending = {
+      id: 'req-1',
+      kind: EPayrollRequestKind.Remove,
+      submittedAt: sentAt,
+      submittedById: 'u-qc',
+    };
+    const latest = {
+      status: EPayrollRequestStatus.Pending,
+      submittedAt: sentAt,
+      rejectReason: null,
+    };
+
+    expect(toProfilePersonalData(row, decrypt, { ...nothing, pending, latest })).toMatchObject({
+      pendingRequest: {
+        id: 'req-1',
+        kind: EPayrollRequestKind.Remove,
+        submittedAt: '2027-01-11T02:00:00.000Z',
+        canWithdraw: true,
+      },
+      lastRejectedRequest: null,
+      canSubmitPayrollRequest: false,
+    });
+    expect(
+      toProfilePersonalData(row, decrypt, {
+        ...nothing,
+        pending: { ...pending, submittedById: 'u-hr' },
+        latest,
+      }).pendingRequest,
+    ).toMatchObject({ canWithdraw: false });
+  });
+
+  it('tells why the latest request was rejected, and lets the owner ask again (H57, E46)', () => {
+    const latest = {
+      status: EPayrollRequestStatus.Rejected,
+      submittedAt: sentAt,
+      rejectReason: 'Sai tên chủ tài khoản',
+    };
+
+    expect(toProfilePersonalData(row, decrypt, { ...nothing, latest })).toMatchObject({
+      lastRejectedRequest: {
+        submittedAt: '2027-01-11T02:00:00.000Z',
+        reason: 'Sai tên chủ tài khoản',
+      },
+      canSubmitPayrollRequest: true,
+    });
+  });
+
+  it('says nothing of a rejection once a later request was withdrawn or approved (E53)', () => {
+    for (const status of [EPayrollRequestStatus.Withdrawn, EPayrollRequestStatus.Approved]) {
+      const latest = { status, submittedAt: sentAt, rejectReason: null };
+
+      expect(
+        toProfilePersonalData(row, decrypt, { ...nothing, latest }).lastRejectedRequest,
+      ).toBeNull();
+    }
+  });
+
+  it('offers no button while the company of the record is inactive (H58, QT-16.2 a)', () => {
+    expect(
+      toProfilePersonalData(row, decrypt, { ...nothing, isCompanyActive: false }),
+    ).toMatchObject({ isCompanyActive: false, canSubmitPayrollRequest: false });
   });
 });

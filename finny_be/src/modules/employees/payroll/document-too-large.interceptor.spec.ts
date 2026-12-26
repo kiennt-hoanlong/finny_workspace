@@ -1,5 +1,10 @@
 import { EApiErrorCode } from '@finny/shared';
-import { BadRequestException, ExecutionContext, PayloadTooLargeException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ExecutionContext,
+  HttpStatus,
+  PayloadTooLargeException,
+} from '@nestjs/common';
 import { firstValueFrom, Observable, of, throwError } from 'rxjs';
 import { AppException } from '../../../common/exceptions/app.exception';
 import { DocumentTooLargeInterceptor } from './document-too-large.interceptor';
@@ -10,13 +15,14 @@ const run = (handled: () => Observable<unknown>): Promise<unknown> =>
   );
 
 describe('DocumentTooLargeInterceptor', () => {
-  it('answers a file over 20 MB with the refusal of Đ2h on "file" (R14)', async () => {
-    const refusal = run(() => throwError(() => new PayloadTooLargeException('File too large')));
+  it('answers a file over 20 MB with the code of every upload route (R48, MSG-CHUNG-29)', async () => {
+    const refusal: unknown = await run(() =>
+      throwError(() => new PayloadTooLargeException('File too large')),
+    ).catch((error: unknown) => error);
 
-    await expect(refusal).rejects.toBeInstanceOf(AppException);
-    await expect(refusal).rejects.toMatchObject({
-      fieldErrors: [{ field: 'file', code: EApiErrorCode.BankDocumentInvalid, mentions: [] }],
-    });
+    expect(refusal).toBeInstanceOf(AppException);
+    expect(refusal).toMatchObject({ code: EApiErrorCode.UploadFileTooLarge });
+    expect((refusal as AppException).getStatus()).toBe(HttpStatus.PAYLOAD_TOO_LARGE);
   });
 
   it('lets any other error through as it is', async () => {

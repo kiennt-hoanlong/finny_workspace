@@ -50,7 +50,7 @@ Case ghi "(PR 2)" thuộc ô trang chủ, làm ở PR thứ hai của TASK-1319.
 | E12 | Bảng 3.8 | Pháp nhân có tên ngắn, người duyệt giữ vai trò ở đó, có 1 đề nghị lương và 1 yêu cầu đổi mã | Cột Pháp nhân của hai dòng ghi cùng một tên; bộ lọc Pháp nhân có một lựa chọn cho pháp nhân đó | PASS | artifacts/E12-buoc-1-mot-ten-phap-nhan.png |
 | E13 | UC 4.1 bước 6 | (PR 2) Người duyệt có 1 đề nghị lương và 2 yêu cầu đổi mã; mở trang chủ | Ô ghi (3), bằng số ở menu tài khoản | PASS | artifacts/E13-buoc-1-hai-loai.png |
 | E14 | Lọc loại | Dữ liệu H01; mở danh sách với tham số Loại lạ và mã pháp nhân không có trong danh sách trên URL | Hai bộ lọc ở "Tất cả", hiện đủ 3 dòng | PASS | artifacts/E14-buoc-1-tham-so-la.png |
-| E15 | UC 4.2 | Kế toán không giữ vai trò duyệt nào; mở menu tài khoản rồi mở danh sách | Mục menu hiện, không kèm số (ẩn mục là việc ngoài phạm vi); danh sách hiện câu trống; không có câu báo lỗi | PASS | artifacts/E15-buoc-1-nguoi-khong-duyet-danh-sach-rong.png |
+| E15 | UC 4.2 | Kế toán không giữ vai trò duyệt nào; mở menu tài khoản rồi mở danh sách | Mục menu hiện, không kèm số (ẩn mục là việc ngoài phạm vi); danh sách hiện câu trống; không có câu báo lỗi | BYPASS | artifacts/E15-buoc-1-nguoi-khong-duyet-danh-sach-rong.png |
 | E16 | Lọc loại | Đang chọn Loại "Đổi tài khoản nhận lương", chỉ còn đúng 1 đề nghị lương và không có yêu cầu đổi mã; duyệt đề nghị đó | Bảng hiện "Không có dòng nào khớp điều kiện tìm, lọc", không hiện câu trống của Bảng 3.8; không con số nào hiện; chọn lại "Tất cả" thì hiện câu trống của Bảng 3.8 (trả lời của BA ở issue #118) | PASS | artifacts/E16-buoc-1-dang-loc-het-de-nghi.png |
 | R01 | Nguồn lỗi | API đổi mã trả 500, API lương trả 2 dòng | Hiện 2 dòng lương và một dòng báo chưa tải được yêu cầu đổi mã, kèm nút "Thử lại"; không có huy hiệu số; mục menu và nút tài khoản không kèm số | PASS | artifacts/R01-buoc-1-nguon-doi-ma-loi.png |
 | R02 | Nguồn lỗi | API đổi mã trả 500, API lương trả rỗng | Không hiện câu trống; hiện dòng báo và nút "Thử lại" như R01; không con số nào hiện | PASS | |
@@ -70,6 +70,7 @@ Case ghi "(PR 2)" thuộc ô trang chủ, làm ở PR thứ hai của TASK-1319.
 - Case có ảnh chạy trên trình duyệt thật với backend, Postgres và Redis thật (dữ liệu dựng theo tình huống của QC). R01, R04, R07 đến R10 giả câu trả lời lỗi của API ngay trên trình duyệt.
 - Case PASS không có ảnh (E02 đến E07, E09, E10, R02, R03, R05, R06, R11) chạy bằng test component và test hàm thuần có giả lập API, đồng hồ giả, như ghi ở đầu file.
 - E12: Hoàn Long đặt tên đầy đủ "Công ty CP Hoàn Long", tên ngắn "Hoàn Long"; API đổi mã trả tên đầy đủ, API lương trả tên ngắn, danh sách hiện một tên.
+- E15: từ TASK-1353 (2026-12-25) mục menu chỉ hiện với Kế toán trưởng, Tổng giám đốc và Trưởng bộ phận nhân sự, nên case "mục menu hiện với người không giữ vai trò duyệt" không còn áp dụng. Kết quả PASS ngày 2026-12-25 đổi thành BYPASS; thay bằng H76 và R66 của fin-01 US-09.
 
 ## Ảnh chụp
 

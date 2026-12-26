@@ -1,6 +1,4 @@
 import {
-  CONFIRM_PASSWORD_HEADER,
-  decodeConfirmPassword,
   EAuditModule,
   EPermissionAction,
   IEmployeeDetail,
@@ -16,7 +14,6 @@ import {
   Controller,
   Delete,
   Get,
-  Headers,
   HttpCode,
   HttpStatus,
   Param,
@@ -146,7 +143,7 @@ export class EmployeesController {
     return this.reads.reveal(user, id, dto, audit);
   }
 
-  /** Steps 2 to 5. A payroll account typed here asks for the password (step 4). */
+  /** Steps 2 to 5. No payroll account is typed here: its owner asks for one (step 4). */
   @ApiEnvelope(EmployeeDetailResponseDto, { status: HttpStatus.CREATED })
   @ApiErrors(HttpStatus.CONFLICT)
   @RequireEmployeeWrite(Create)
@@ -154,10 +151,9 @@ export class EmployeesController {
   create(
     @CurrentUser() user: IAuthUser,
     @Body() dto: CreateEmployeeDto,
-    @Headers(CONFIRM_PASSWORD_HEADER) confirmPassword: string | undefined,
     @AuditContext() audit: IAuditContext,
   ): Promise<IEmployeeDetail> {
-    return this.writes.create(user, dto, decodeConfirmPassword(confirmPassword), audit);
+    return this.writes.create(user, dto, audit);
   }
 
   /** Someone who left before the group used Finny (QT-43.8): resigned from the start, no account. */

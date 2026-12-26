@@ -1,6 +1,6 @@
 import { DEPARTMENT_NAME_MAX_LENGTH, IUpdateDepartmentInput } from '@finny/shared';
-import { ApiProperty } from '@nestjs/swagger';
-import { IsISO8601 } from 'class-validator';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { IsBoolean, IsISO8601, IsOptional } from 'class-validator';
 import { NullableIdField, RequiredTextField } from '../../../common/dto/form-fields';
 
 /** The code and the company never change (QT-17 a, b): a body that carries them is refused. */
@@ -13,6 +13,13 @@ export class UpdateDepartmentDto implements IUpdateDepartmentInput {
 
   @NullableIdField('The working employee record of the head at the working company')
   headEmployeeId!: string | null;
+
+  @ApiPropertyOptional({
+    description: '"Là Bộ phận Nhân sự" (QT-17 h). Left out, the mark stays as it is',
+  })
+  @IsOptional()
+  @IsBoolean()
+  isHrDepartment?: boolean;
 
   @ApiProperty({
     format: 'date-time',

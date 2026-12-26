@@ -2,7 +2,9 @@ import {
   IProfileCashSource,
   EPayrollRequestKind,
   ESessionDevice,
+  IProfilePendingRequest,
   IProfilePersonalData,
+  IProfileRejectedRequest,
 } from '@finny/shared';
 import { ApiProperty } from '@nestjs/swagger';
 import { WorkingCompanyResponseDto } from '../../auth/dto/auth-response.dto';
@@ -13,20 +15,43 @@ import {
 } from '../../users/dto/user-affiliation-response.dto';
 import { IMyProfileView, IProfileSessionView } from '../profile.view';
 
-class OwnPendingRequestResponseDto {
+class OwnPendingRequestResponseDto implements IProfilePendingRequest {
+  @ApiProperty({ format: 'uuid' })
+  id!: string;
+
   @ApiProperty({ enum: EPayrollRequestKind })
   kind!: EPayrollRequestKind;
 
   @ApiProperty({ format: 'date-time' })
   submittedAt!: string;
+
+  @ApiProperty({ description: 'The caller sent it (QT-44.6 c)' })
+  canWithdraw!: boolean;
+}
+
+class OwnRejectedRequestResponseDto implements IProfileRejectedRequest {
+  @ApiProperty({ format: 'date-time' })
+  submittedAt!: string;
+
+  @ApiProperty()
+  reason!: string;
 }
 
 class ProfilePersonalDataResponseDto implements IProfilePersonalData {
+  @ApiProperty({ format: 'uuid' })
+  employeeId!: string;
+
+  @ApiProperty()
+  employeeCode!: string;
+
   @ApiProperty({ format: 'uuid' })
   companyId!: string;
 
   @ApiProperty()
   companyName!: string;
+
+  @ApiProperty({ description: 'QT-16.2 a: nothing is sent or withdrawn while it is not' })
+  isCompanyActive!: boolean;
 
   @ApiProperty({ type: PayrollAccountResponseDto, nullable: true })
   payrollAccount!: PayrollAccountResponseDto | null;
@@ -42,6 +67,16 @@ class ProfilePersonalDataResponseDto implements IProfilePersonalData {
 
   @ApiProperty({ type: OwnPendingRequestResponseDto, nullable: true })
   pendingRequest!: OwnPendingRequestResponseDto | null;
+
+  @ApiProperty({
+    type: OwnRejectedRequestResponseDto,
+    nullable: true,
+    description: 'Only while the latest request of the record is a rejected one',
+  })
+  lastRejectedRequest!: OwnRejectedRequestResponseDto | null;
+
+  @ApiProperty({ description: 'An active company and nothing waiting' })
+  canSubmitPayrollRequest!: boolean;
 }
 
 class ProfileSessionResponseDto implements IProfileSessionView {

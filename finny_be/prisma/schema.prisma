@@ -458,20 +458,23 @@ enum DepartmentStatus {
 /// A department tree inside one company. Composite foreign keys keep the parent and the head in
 /// the same company.
 model Department {
-  id         String           @id @default(uuid())
-  companyId  String
-  company    Company          @relation(fields: [companyId], references: [id], onDelete: Restrict)
-  code       String
-  name       String
-  parentId   String?
-  parent     Department?      @relation("DepartmentParent", fields: [companyId, parentId], references: [companyId, id], onDelete: Restrict)
+  id             String           @id @default(uuid())
+  companyId      String
+  company        Company          @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  code           String
+  name           String
+  parentId       String?
+  parent         Department?      @relation("DepartmentParent", fields: [companyId, parentId], references: [companyId, id], onDelete: Restrict)
   /// The head, by account. The foreign key goes to `employees (companyId, userId)`, so the head
   /// must have an employee record in this company.
-  headUserId String?
-  head       Employee?        @relation("DepartmentHead", fields: [companyId, headUserId], references: [companyId, userId], onDelete: Restrict)
-  status     DepartmentStatus @default(ACTIVE)
-  createdAt  DateTime         @default(now())
-  updatedAt  DateTime         @updatedAt
+  headUserId     String?
+  head           Employee?        @relation("DepartmentHead", fields: [companyId, headUserId], references: [companyId, userId], onDelete: Restrict)
+  status         DepartmentStatus @default(ACTIVE)
+  /// "Là Bộ phận Nhân sự" (FIN-01 QT-17 h): its head confirms payroll account requests. At most
+  /// one per company (partial unique index in SQL).
+  isHrDepartment Boolean          @default(false)
+  createdAt      DateTime         @default(now())
+  updatedAt      DateTime         @updatedAt
 
   children  Department[] @relation("DepartmentParent")
   employees Employee[]   @relation("EmployeeDepartment")
@@ -587,6 +590,13 @@ enum PayrollAccountRequestStatus {
   WITHDRAWN
 }
 
+/// Who confirms a payroll account request (FIN-01 Bảng 3.2). The head of the HR department is a
+/// position, the head of the department that carries the mark, not one of the company roles.
+enum PayrollConfirmerRole {
+  HR_HEAD
+  CEO
+}
+
 /// A request to change where an employee is paid. `old*` is the account at submission time, so
 /// approval can tell whether it changed in between. At most one PENDING request per employee
 /// (partial unique index in SQL). The account numbers hold ciphertext, like `Employee`.
@@ -611,8 +621,14 @@ model PayrollAccountRequest {
   /// The bank document; empty once erased with the personal numbers (QT-21b d).
   documentId        String?                     @unique
   document          StoredFile?                 @relation(fields: [documentId], references: [id], onDelete: Restrict)
-  /// Who may approve, fixed at submission.
-  approverRole      CompanyRole
+  /// Until TASK-1353: the role that approved. No longer read nor written; the default keeps the
+  /// rows of this release valid for the backend before it. Dropped in a later release.
+  approverRole      CompanyRole                 @default(CEO)
+  /// Who confirms, fixed at submission (QT-44.5 e): the head of the HR department or the director
+  /// of `approverCompanyId`. Empty on a request sent before TASK-1353 for a chief accountant to
+  /// approve, or written by the backend before it: the substitute of QT-44.9 c decides it.
+  confirmerRole     PayrollConfirmerRole?
+  /// The company the confirming role is held at.
   approverCompanyId String
   approverCompany   Company                     @relation(fields: [approverCompanyId], references: [id], onDelete: Restrict)
   status            PayrollAccountRequestStatus @default(PENDING)

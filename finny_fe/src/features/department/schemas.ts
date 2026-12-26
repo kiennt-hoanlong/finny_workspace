@@ -16,6 +16,7 @@ const departmentShape = {
   parentId: z.string().nullable(),
   head: z.object({ employeeId: z.string(), name: z.string() }).nullable(),
   status: z.enum(EDepartmentStatus),
+  isHrDepartment: z.boolean(),
   updatedAt: z.string(),
 };
 
@@ -66,6 +67,8 @@ export const departmentFormSchema = z.object({
   name: required,
   parentId: optionalId,
   headEmployeeId: optionalId,
+  /** Bảng 4.7 row 6 (QT-17 h): at most one department a company; the backend answers 3f. */
+  isHrDepartment: z.boolean(),
 }) satisfies z.ZodType<ICreateDepartmentInput>;
 
 export type TDepartmentFormValues = z.input<typeof departmentFormSchema>;

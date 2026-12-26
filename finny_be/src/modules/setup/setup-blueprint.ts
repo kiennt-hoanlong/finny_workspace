@@ -18,6 +18,8 @@ export interface IDepartmentBlueprint {
   name: string;
   head: TPersonKey | null;
   members: TPersonKey[];
+  /** QT-47.2 a, QT-17 h: carries the mark "Là Bộ phận Nhân sự". */
+  isHrDepartment?: true;
 }
 
 const { Requester, Accountant, ChiefAccountant, Manager, Ceo, CompanyAdmin, Hr } = ECompanyRole;
@@ -44,7 +46,7 @@ export const COMPANIES: readonly ICompanyBlueprint[] = [
 
 export const CHIEF_ACCOUNTANT: TPersonKey = 'chiefAccountant';
 
-/** FIN-01 QT-47.2 and QT-47.3 b to d. */
+/** FIN-01 QT-47.2 and QT-47.3 b to d. Mindra starts without an HR department (QT-17 h). */
 export const DEPARTMENTS: readonly IDepartmentBlueprint[] = [
   {
     company: 'hoanLong',
@@ -66,6 +68,7 @@ export const DEPARTMENTS: readonly IDepartmentBlueprint[] = [
     name: 'Bộ phận Nhân sự',
     head: 'hrHead',
     members: ['hrHead'],
+    isHrDepartment: true,
   },
   {
     company: 'hoanLong',

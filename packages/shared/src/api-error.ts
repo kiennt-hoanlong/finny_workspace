@@ -60,7 +60,7 @@ export const EApiErrorCode = {
 
   /** One or more fields of a form break a business rule: `fieldErrors` names each, with its code. */
   FieldsRejected: 'FIELDS_REJECTED',
-  // From here down to `DepartmentHeadNotLinked`, the codes are answered inside `fieldErrors`, as
+  // From here down to `DepartmentHrFlagTaken`, the codes are answered inside `fieldErrors`, as
   // `UserLocked` (S1d, 3d) and `CannotActOnSelf` (QT-17 g) also are on a company or department form.
   FieldRequired: 'FIELD_REQUIRED',
   CompanyCodeTaken: 'COMPANY_CODE_TAKEN',
@@ -90,6 +90,11 @@ export const EApiErrorCode = {
   DepartmentHeadNotEmployed: 'DEPARTMENT_HEAD_NOT_EMPLOYED',
   /** The record is not linked to an account (3d). */
   DepartmentHeadNotLinked: 'DEPARTMENT_HEAD_NOT_LINKED',
+  /**
+   * 3f (QT-17 h): another department of the company already carries the mark "Là Bộ phận Nhân
+   * sự". `mentions`: the name of the company, the code of that department.
+   */
+  DepartmentHrFlagTaken: 'DEPARTMENT_HR_FLAG_TAKEN',
 
   /** Someone else changed the company after the page was loaded, its status included. */
   CompanyChanged: 'COMPANY_CHANGED',
@@ -191,14 +196,26 @@ export const EApiErrorCode = {
   EmployeeLinkHasPayroll: 'EMPLOYEE_LINK_HAS_PAYROLL',
   /** 5i: a payroll request waits for approval (QT-43.7 f). */
   EmployeeLinkHasPendingRequest: 'EMPLOYEE_LINK_HAS_PENDING_REQUEST',
-  /** 5i: the linked account holds the chief accountant role (QT-43.7 c). */
-  EmployeeLinkChiefAccountant: 'EMPLOYEE_LINK_CHIEF_ACCOUNTANT',
+  /** 5i: the linked account heads a department marked "Là Bộ phận Nhân sự" (QT-43.7 c). */
+  EmployeeLinkHrHead: 'EMPLOYEE_LINK_HR_HEAD',
   /** Đ2c: bank, number and holder all equal the account in use. */
   PayrollAccountUnchanged: 'PAYROLL_ACCOUNT_UNCHANGED',
+  /**
+   * Sending, step 1: the kind does not fit the record. Only a record without a payroll account is
+   * asked to add one; only one with an account to change or remove it.
+   */
+  PayrollRequestKindMismatch: 'PAYROLL_REQUEST_KIND_MISMATCH',
+  /** Bảng 4.8b row 3: the bank of the new account is not one of the catalogue. */
+  BankNotInCatalogue: 'BANK_NOT_IN_CATALOGUE',
   /** Đ2h: no bank document attached. */
   BankDocumentRequired: 'BANK_DOCUMENT_REQUIRED',
-  /** Đ2h: not a PDF or an image, or larger than 20 MB, or not one this caller uploaded. */
+  /**
+   * Đ2h, MSG-CHUNG-27: the content is not what the name says (a PDF, a JPG or a PNG), or the file is
+   * not one this caller uploaded and may still attach.
+   */
   BankDocumentInvalid: 'BANK_DOCUMENT_INVALID',
+  /** Đ2h: the name does not end in .pdf, .jpg, .jpeg or .png. */
+  BankDocumentTypeInvalid: 'BANK_DOCUMENT_TYPE_INVALID',
   /** N1a: the resignation date is before the hire date. */
   ResignationBeforeHire: 'RESIGNATION_BEFORE_HIRE',
   /** L1a: the return date is not after the resignation date. `mentions`: that date. */
@@ -217,9 +234,12 @@ export const EApiErrorCode = {
   /** The action does not fit the record's state now (N1b, N4a, L1b, L3a). */
   EmployeeStateChanged: 'EMPLOYEE_STATE_CHANGED',
   // Warnings that do not block: sent again with the code in `acknowledged` (`EEmployeeWarning`).
-  /** 5j, Đ2f. `mentions`: the code of the record that uses the account. */
+  /**
+   * Đ2f. `mentions`: the code of the record that uses the account and the name of its company,
+   * when the caller holds View of the FIN-01-HR row there; empty otherwise (QT-44.7b a).
+   */
   PayrollAccountInUse: 'PAYROLL_ACCOUNT_IN_USE',
-  /** Đ2g. `mentions`: the code of the record the account waits for. */
+  /** Đ2g. `mentions`: the record the account waits for, as for `PAYROLL_ACCOUNT_IN_USE`. */
   PayrollAccountPending: 'PAYROLL_ACCOUNT_PENDING',
   /** N1c. `mentions`: the date. */
   ResignationDateFar: 'RESIGNATION_DATE_FAR',
@@ -233,6 +253,10 @@ export const EApiErrorCode = {
   PayrollRequestClosed: 'PAYROLL_REQUEST_CLOSED',
   /** D3e: the account in use changed after the request was sent. */
   PayrollAccountChangedSinceRequest: 'PAYROLL_ACCOUNT_CHANGED_SINCE_REQUEST',
+  /** D3f: the caller is not, or no longer, a valid confirmer of the request (QT-44.9 c). */
+  PayrollConfirmerNoLongerValid: 'PAYROLL_CONFIRMER_NO_LONGER_VALID',
+  /** D3g: the account of the record's owner is locked: the request can only be rejected. */
+  PayrollOwnerLocked: 'PAYROLL_OWNER_LOCKED',
 
   // FIN-03 partner directory.
   /** Another partner already has this code. */

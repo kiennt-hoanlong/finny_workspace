@@ -1,6 +1,8 @@
 # FIN-01 UC 4.2 Đổi mật khẩu và xem hồ sơ của mình
 
 > Chép từ đặc tả FIN-01 v2.39 ([tài liệu bàn giao R0](https://claude.ai/artifact/PGmuWENSWmtMtWFcVkxR88)), lấy ngày 2026-12-10. Bản gốc là artifact đó; BA cập nhật thì chép lại, không sửa tay ở đây.
+>
+> Cập nhật 2026-12-25 (TASK-1353): các dòng Tác nhân, Mô tả ngắn, Điều kiện trước, Quy tắc áp dụng, đoạn đầu của luồng chính bước 1, H1a, H1b và dòng 2 của bảng nghiệm thu chép lại từ `finny-tai-lieu-ba/docs/r0-fin-01.md` @5f69317. Phần còn lại vẫn theo v2.39.
 
 ### 4.2 Đổi mật khẩu và xem hồ sơ của mình
 
@@ -13,15 +15,17 @@
 | Tên use case | Đổi mật khẩu và xem hồ sơ của mình. |
 | Mức quan trọng | Cao |
 | Ai cần, để làm gì | Người dùng cần xem hồ sơ của mình và đổi mật khẩu, để tự giữ an toàn cho tài khoản. |
-| Tác nhân | **Người dùng**. <br>Người giữ **vai trò** **Kế toán trưởng** hoặc **Tổng giám đốc** (mục "Đề nghị chờ tôi duyệt", QT-44.5). |
-| Mô tả ngắn | Người dùng xem thông tin của chính mình, sửa số điện thoại và **pháp nhân mặc định**, đổi mật khẩu, kết thúc phiên trên thiết bị khác. Người có **hồ sơ nhân viên** xem **tài khoản nhận lương** đã che của mình. Menu tài khoản ở góc phải trên cùng có các mục: "Hồ sơ của tôi". <br>"Đề nghị chờ tôi duyệt" kèm số đề nghị đang chờ, gồm cả yêu cầu đổi mã đối tác (FIN-03 4.10). Mục này chỉ hiện với người giữ vai trò Kế toán trưởng hoặc Tổng giám đốc ở ít nhất một **pháp nhân** (QT-44.5); "Liên kết tài khoản Lark" (FIN-04 mục 4.9); "Đăng xuất" (4.1). |
+| Tác nhân | **Người dùng**. <br>Nhân viên có **hồ sơ nhân viên** nối với tài khoản (gửi, rút đề nghị đổi tài khoản nhận lương của hồ sơ mình, QT-44.2). <br>Trưởng bộ phận nhân sự hoặc **Tổng giám đốc** (xác nhận đề nghị, QT-44.5). <br>Người giữ **vai trò** **Kế toán trưởng** hoặc **Tổng giám đốc** (yêu cầu đổi mã đối tác, FIN-03 4.10). Cả ba dùng mục "Đề nghị chờ tôi duyệt". |
+| Mô tả ngắn | Người dùng xem thông tin của chính mình, sửa số điện thoại và **pháp nhân mặc định**, đổi mật khẩu, kết thúc phiên trên thiết bị khác. Người có **hồ sơ nhân viên** xem **tài khoản nhận lương** đã che của mình, và tự gửi, rút đề nghị nhập, đổi hoặc bỏ tài khoản nhận lương của hồ sơ đó. Menu tài khoản ở góc phải trên cùng có các mục: "Hồ sơ của tôi". <br>"Đề nghị chờ tôi duyệt" kèm số đề nghị đang chờ, gồm cả yêu cầu đổi mã đối tác (FIN-03 4.10). Có đề nghị chờ mình duyệt thì cạnh tên ở góc phải trên cùng cũng hiện số đó, ví dụ "Trưởng bộ phận nhân sự (2) ▾". Mục này chỉ hiện với người giữ vai trò Kế toán trưởng hoặc Tổng giám đốc ở ít nhất một **pháp nhân**, và với Trưởng bộ phận nhân sự (QT-44.5); "Liên kết tài khoản Lark" (FIN-04 mục 4.9); "Đăng xuất" (4.1). |
 | Điều kiện kích hoạt | Người dùng chọn "Hồ sơ của tôi", hoặc hệ thống yêu cầu đổi mật khẩu sau khi đăng nhập bằng **mật khẩu tạm**. |
-| Điều kiện trước | Người dùng đã đăng nhập. Phần tài khoản nhận lương chỉ hiện ở pháp nhân **đang hoạt động** mà người dùng có hồ sơ nhân viên, kể cả hồ sơ Đã nghỉ việc (QT-44.4). |
-| Quy tắc áp dụng | QT-03, QT-04, QT-05, QT-07, QT-08, QT-21, QT-21a, QT-33, QT-44.2, QT-44.8, QT-46. |
+| Điều kiện trước | Người dùng đã đăng nhập. Phần tài khoản nhận lương hiện ở mọi pháp nhân mà người dùng có hồ sơ nhân viên. Phần này hiện cả pháp nhân đang ngừng hoạt động và hồ sơ Đã nghỉ việc (QT-44.4, QT-16.2 d). Gửi đề nghị cần hồ sơ đang nối với tài khoản của người dùng (QT-44.2 a). Pháp nhân ngừng hoạt động thì các nút gửi bị ẩn (QT-16.2 a). |
+| Quy tắc áp dụng | QT-03, QT-03b, QT-04, QT-05, QT-07, QT-08, QT-21, QT-21a, QT-33, QT-44.1, QT-44.2, QT-44.5, QT-44.6, QT-44.8, QT-46. |
 | Kết quả | Thông tin của mình được lưu. <br>Hoặc mật khẩu mới có hiệu lực. |
 | Kết quả khi không thành công | Không lưu thay đổi. <br>Mật khẩu cũ vẫn dùng. <br>Câu báo theo luồng ngoại lệ. |
 
 **Wireframe: Trang Hồ sơ của tôi**
+
+> Wireframe dưới đây còn theo bản v2.39: chưa có các nút "Đề nghị nhập", "Đề nghị đổi", "Đề nghị bỏ", "Rút đề nghị" và mục "Đề nghị đổi tài khoản nhận lương"; chú thích về người thấy mục "Đề nghị chờ tôi duyệt" cũng theo bản cũ. Phần này làm theo luồng chính bước 1, H1a, H1b và dòng Mô tả ngắn.
 
 ```wireframe
 <div class="wf-screen">
@@ -86,7 +90,7 @@
 
 **Luồng chính (xem hồ sơ)**
 
-1. Hệ thống hiện trang "Hồ sơ của tôi": email, họ và tên, số điện thoại, pháp nhân mặc định, lần đăng nhập gần nhất (lần đăng nhập thành công trước lần đang dùng). **Phòng ban** và chức danh ở từng pháp nhân mình có hồ sơ nhân viên. **Vai trò** tại từng pháp nhân. Các phiên đang mở. Số CCCD, **mã số thuế** cá nhân, số sổ **BHXH** và tài khoản nhận lương ở từng pháp nhân mình có hồ sơ (chỉ xem, QT-21, QT-44.2). Số **CCCD**, mã số thuế cá nhân, số sổ BHXH và số tài khoản nhận lương hiện dạng che, chỉ 4 chữ số cuối (QT-21a). Muốn sửa hoặc xóa sớm **dữ liệu cá nhân**, kể cả đổi tài khoản nhận lương, thì báo bộ phận Nhân sự (QT-21c, QT-44.2). Tài khoản nhận lương được đặt hoặc đổi thì người dùng nhận **email bảo mật** (QT-44.8). Trang có thêm các thông tin chỉ xem sau:
+1. Hệ thống hiện trang "Hồ sơ của tôi": email, họ và tên, số điện thoại, pháp nhân mặc định, lần đăng nhập gần nhất (lần đăng nhập thành công trước lần đang dùng). **Phòng ban** và chức danh ở từng pháp nhân mình có hồ sơ nhân viên. **Vai trò** tại từng pháp nhân. Các phiên đang mở. Số CCCD, **mã số thuế** cá nhân, số sổ **BHXH** và tài khoản nhận lương ở từng pháp nhân mình có hồ sơ (chỉ xem, QT-21, QT-44.2). Số **CCCD**, mã số thuế cá nhân, số sổ BHXH và số tài khoản nhận lương hiện dạng che, chỉ 4 chữ số cuối (QT-21a). Muốn sửa hoặc xóa sớm **dữ liệu cá nhân** thì báo bộ phận Nhân sự (QT-21c); dưới phần "Dữ liệu cá nhân" hiện chữ xám "Muốn sửa, hãy báo bộ phận Nhân sự". Muốn nhập, đổi hoặc bỏ tài khoản nhận lương thì nhân viên tự bấm "Đề nghị nhập", "Đề nghị đổi" hoặc "Đề nghị bỏ" ở tiêu đề phần "Tài khoản nhận lương", rồi làm theo luồng gửi đề nghị ở 4.8 (QT-44.2). Tài khoản nhận lương được đặt hoặc đổi thì người dùng nhận **email bảo mật** (QT-44.8). Trang có thêm các thông tin chỉ xem sau:
    - Ô lần đăng nhập gần nhất: chưa có lần đăng nhập thành công nào trước lần đang dùng thì hiện "Chưa có". Lần đăng nhập bằng mật khẩu tạm tính là một lần đăng nhập thành công.
    - Bảng hồ sơ nhân viên có cột "Trưởng phòng của", ghi các phòng ban mình đang làm trưởng phòng (QT-17). Cột "Ngày nghỉ việc" chỉ hiện khi hồ sơ đã có ngày nghỉ việc.
    - Bảng vai trò có cột Ghi chú. Dòng vai trò Xem báo cáo ghi "Xem báo cáo: toàn bộ pháp nhân", như 4.10, bước 2.
@@ -114,10 +118,10 @@ Số 1a đến 2f theo bước của luồng đổi mật khẩu; số bắt đ�
 6. 2d. Mật khẩu mới trùng mật khẩu hiện tại: hiện "Mật khẩu mới trùng mật khẩu hiện tại. Hãy chọn mật khẩu khác", không lưu.
 7. 2e. Bỏ trống một trong ba ô mật khẩu: đánh dấu đỏ ô trống, hiện "Chưa nhập Mật khẩu mới. Hãy nhập đủ ba ô mật khẩu", không lưu, không đếm vào số lần sai.
 8. 2f. **Hỏi lại mật khẩu** trước một việc nhạy cảm (QT-03b) mà mật khẩu nhập không đúng: hiện "Mật khẩu không đúng. Hãy nhập lại mật khẩu của bạn", không lưu việc đang làm; lần sai được đếm như 2a, lần sai thứ 5 liên tiếp cũng xử lý như 2a. Cặp email và địa chỉ IP của phiên đang khóa tạm thì hộp hỏi lại không kiểm tra mật khẩu, hiện câu khóa tạm như 2a và không lưu việc đang làm (QT-05). Bỏ trống ô mật khẩu thì nút "Xác nhận" không bấm được. Hộp có nút "Xác nhận" và "Hủy"; bấm "Hủy" thì không lưu việc đang làm, giữ dữ liệu trên biểu mẫu.
-9. H1a. Hồ sơ chưa có tài khoản nhận lương: phần tài khoản nhận lương hiện "Chưa có tài khoản nhận lương. Hãy đưa giấy tờ ngân hàng cho bộ phận Nhân sự" (QT-44.2). Trang không có nút sửa tài khoản nhận lương. Hai trường hợp thay câu này, chỉ hiện ngày, không hiện số:
-   - Có đề nghị Chờ duyệt: "Đề nghị nhập tài khoản nhận lương gửi ngày 02/01/2027 đang chờ duyệt".
-   - Đề nghị gần nhất bị từ chối và chưa có đề nghị mới: "Đề nghị ngày 02/01/2027 bị từ chối. Lý do: Sai tên chủ tài khoản. Hãy liên hệ bộ phận Nhân sự".
-10. H1b. Hồ sơ đã có tài khoản nhận lương và có đề nghị đổi: dưới tài khoản đang dùng hiện câu như H1a. Đề nghị Chờ duyệt thì câu là "Đề nghị đổi tài khoản nhận lương gửi ngày 02/01/2027 đang chờ duyệt"; đề nghị bỏ thì chữ "đổi" thay bằng "bỏ". Đề nghị bị từ chối thì câu như H1a.
+10. H1a. Hồ sơ chưa có tài khoản nhận lương: phần tài khoản nhận lương hiện "Chưa có tài khoản nhận lương. Hãy bấm Đề nghị nhập và đính kèm giấy tờ ngân hàng", kèm nút "Đề nghị nhập" (QT-44.2). Pháp nhân ngừng hoạt động thì không có nút và câu thay bằng "Mindra đang ngừng hoạt động nên chưa gửi được đề nghị. Hãy chờ pháp nhân hoạt động lại" (QT-16.2 a). Trang không có ô sửa thẳng tài khoản nhận lương. Hai trường hợp thay câu này, chỉ hiện ngày, không hiện số:
+   - Có đề nghị Chờ xác nhận: "Đề nghị nhập tài khoản nhận lương gửi ngày 02/01/2027 đang chờ xác nhận", kèm nút "Rút đề nghị" (QT-44.6).
+   - Đề nghị gần nhất bị từ chối và chưa có đề nghị mới: "Đề nghị ngày 02/01/2027 bị từ chối. Lý do: Sai tên chủ tài khoản. Hãy gửi lại đề nghị", kèm nút "Đề nghị nhập".
+10. H1b. Hồ sơ đã có tài khoản nhận lương: chưa có đề nghị Chờ xác nhận thì phần này có nút "Đề nghị đổi" và "Đề nghị bỏ". Có đề nghị đổi: dưới tài khoản đang dùng hiện câu như H1a. Đề nghị Chờ xác nhận thì câu là "Đề nghị đổi tài khoản nhận lương gửi ngày 02/01/2027 đang chờ xác nhận"; đề nghị bỏ thì chữ "đổi" thay bằng "bỏ". Đề nghị gần nhất bị từ chối và chưa có đề nghị mới thì câu như H1a, kèm hai nút "Đề nghị đổi" và "Đề nghị bỏ", không có nút "Đề nghị nhập". Pháp nhân ngừng hoạt động thì không có nút "Đề nghị đổi", "Đề nghị bỏ" và câu thay bằng câu ngừng hoạt động của H1a.
 11. H1c. Người dùng không có hồ sơ nhân viên ở pháp nhân nào (ví dụ kiểm toán viên, 4.4): bảng Hồ sơ nhân viên hiện "Bạn chưa có hồ sơ nhân viên. Hãy liên hệ bộ phận Nhân sự nếu bạn là nhân viên của công ty"; phần Tài khoản nhận lương và Dữ liệu cá nhân không hiện.
 
 **Kiểm thêm khi nghiệm thu**
@@ -127,6 +131,7 @@ Mỗi dòng luồng ngoại lệ ở trên là một lần kiểm; câu báo ph�
 | # | Tình huống | Làm gì | Kết quả đúng |
 | --- | --- | --- | --- |
 | 1 | Trưởng bộ phận QC nhập mật khẩu mới dài 129 ký tự, có cả chữ và số | Bấm "Lưu" | Hiện câu đầu ở bước 2b, không đổi mật khẩu (QT-03) |
+| 2 | Trưởng bộ phận QC mở "Hồ sơ của tôi". | Xem phần Dữ liệu cá nhân. | Thấy chữ xám "Muốn sửa, hãy báo bộ phận Nhân sự", không có nút xóa (QT-21c).<br>Không đổi dữ liệu, không gửi tin. |
 
 **Bảng 4.2b Dữ liệu đổi mật khẩu**
 

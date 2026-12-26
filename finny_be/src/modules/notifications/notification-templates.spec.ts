@@ -599,6 +599,41 @@ describe('notification templates', () => {
         },
         `Trưởng bộ phận nhân sự vừa bỏ trưởng phòng của Bộ phận QC tại Mindra ${TAIL}`,
       ],
+      [
+        'the HR mark set on a department with a head (QT-17 h, H70)',
+        ENotificationKind.DepartmentHrFlagSetControl,
+        {
+          actor: 'Trưởng bộ phận nhân sự',
+          departmentName: 'Bộ phận QC',
+          companyName: 'Mindra',
+          headName: 'Trưởng bộ phận QC',
+          at,
+        },
+        `Trưởng bộ phận nhân sự vừa đặt dấu Bộ phận Nhân sự cho phòng ban Bộ phận QC tại Mindra, trưởng phòng hiện tại là Trưởng bộ phận QC, ${TAIL}`,
+      ],
+      [
+        'the HR mark set on a department without a head (H71)',
+        ENotificationKind.DepartmentHrFlagSetControl,
+        {
+          actor: 'Trưởng bộ phận nhân sự',
+          departmentName: 'Bộ phận QC',
+          companyName: 'Mindra',
+          headName: null,
+          at,
+        },
+        `Trưởng bộ phận nhân sự vừa đặt dấu Bộ phận Nhân sự cho phòng ban Bộ phận QC tại Mindra, phòng chưa có trưởng phòng, ${TAIL}`,
+      ],
+      [
+        'the HR mark taken off a department (H71)',
+        ENotificationKind.DepartmentHrFlagRemovedControl,
+        {
+          actor: 'Trưởng bộ phận nhân sự',
+          departmentName: 'Bộ phận QC',
+          companyName: 'Mindra',
+          at,
+        },
+        `Trưởng bộ phận nhân sự vừa bỏ dấu Bộ phận Nhân sự của phòng ban Bộ phận QC tại Mindra ${TAIL}`,
+      ],
     ])('words the notice of %s as Bảng 3.3a does', (_case, kind, payload, text) => {
       expect(composeStoredMail(kind, payload)).toEqual({ subject: CONTROL, text });
     });

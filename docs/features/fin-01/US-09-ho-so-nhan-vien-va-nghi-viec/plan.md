@@ -115,3 +115,186 @@ Chưa làm trên màn hình: nút In của danh sách (task QT-29 f); tải và 
 ### Điểm có thể xung đột với TASK-1353
 
 TASK-1353 đang sửa phần đề nghị đổi tài khoản nhận lương. Task này không sửa file nào trong `modules/employees/payroll/` và `use-payroll-requests.ts`, nhưng cùng đụng các file dùng chung: `employee-writes.service.ts` (việc 4, 6), `employee.rules.ts`, `employees.controller.ts`, `employees.module.ts`, `employee-form-dialog.tsx`, `employee-form-fields.tsx`, hai tệp `employee.json`, `packages/shared/src/employee.ts`, `api-error.ts`. Việc 4 làm thành commit riêng; nếu xung đột nặng thì bỏ việc 4 và đặt hàm mới ngay trong `EmployeeWritesService`. Nhánh nào merge sau thì rebase theo `rules/shared/git-workflow.md`.
+
+---
+
+# Plan TASK-1353: nhân viên tự gửi đề nghị tài khoản nhận lương, Trưởng bộ phận nhân sự xác nhận (change request, 2026-12-25)
+
+Phần trên là plan của TASK-1138, đã xong. Phần này chỉ gồm việc của TASK-1353. Đặc tả: bản BA `r0-fin-01.md` @5f69317, đã chép vào `docs/product/release-0/fin-01/` (xem dòng "Cập nhật 2026-12-25" ở đầu từng file).
+
+## Nguyên nhân
+
+| Điểm QC báo | Loại | Căn cứ ở bản đặc tả lúc code (commit `56ea9255`, 2026-12-11) |
+| --- | --- | --- |
+| Nhân viên chưa tự gửi, rút được ở Hồ sơ của tôi; Nhân sự còn gửi thay | Tài liệu thay đổi | `rules.md` dòng 119, QT-44.2 a: "Chỉ người giữ vai trò Nhân sự tại pháp nhân của hồ sơ, có ô Sửa ở hàng FIN-01-HR, nhập, đổi hoặc bỏ tài khoản nhận lương. Việc này làm ở màn hình Nhân viên (4.8)" |
+| Người xác nhận là Trưởng bộ phận nhân sự; chữ "xác nhận" | Tài liệu thay đổi | `rules.md` dòng 121, QT-44.5: "Nói gọn: Kế toán trưởng duyệt; hồ sơ của Kế toán trưởng thì Tổng giám đốc duyệt" |
+| Ô "Là Bộ phận Nhân sự" | Tài liệu thay đổi | `rules.md` dòng 36, QT-17 chỉ có mục a đến g |
+| Bỏ ô tài khoản nhận lương ở biểu mẫu Thêm | Tài liệu thay đổi | `uc-4-08`, luồng thêm mới bước 4: "người giữ vai trò Nhân sự nhập đủ ba thông tin (QT-44.1) và đính kèm..." |
+| Câu chờ ở Hồ sơ của tôi không nêu nhập, đổi, bỏ và ngày gửi; không có câu bị từ chối | Sai sót khi code | `uc-4-02` dòng 117 đến 120, H1a: "Đề nghị nhập tài khoản nhận lương gửi ngày 02/01/2027 đang chờ duyệt", "Đề nghị ngày 02/01/2027 bị từ chối. Lý do: ..."; H1b: "đề nghị bỏ thì chữ 'đổi' thay bằng 'bỏ'". Code lấy theo khung Figma 736:295904, câu cố định "Chờ duyệt: đổi tài khoản nhận lương" |
+| Mục "Đề nghị chờ tôi duyệt" hiện với mọi người | Sai sót khi code, đã biết và hoãn | `uc-4-02` dòng 17: "Mục này chỉ hiện với người giữ vai trò Kế toán trưởng hoặc Tổng giám đốc ở ít nhất một pháp nhân (QT-44.5)". US-14 ghi ở `out_of_scope` (1), TC-14 E15 |
+| Không còn ai giữ vai trò đã chốt thì không ai quyết định được | Sai sót khi code (thấy khi soát, QC chưa báo) | `rules.md` dòng 127, QT-44.9 c: "Không còn ai hợp lệ giữ vai trò đã chốt thì người duyệt thay theo thứ tự ở QT-44.5 quyết định" |
+| Mục đề nghị của hồ sơ thiếu cột Ngày quyết định | Sai sót khi code (thấy khi soát) | `rules.md` dòng 416, Bảng 3.8: "Người quyết định, ngày quyết định, lý do từ chối, giấy tờ ngân hàng" |
+
+Hộp gửi đề nghị và nút Mở giấy tờ chưa có trên màn hình là việc hoãn có ghi lại (chờ TASK-1148, TC-09 H10, H17, H19 BYPASS), không phải sai sót. Bốn dòng "Sai sót khi code" cần bài học theo `lessons.md`: đề xuất ở báo cáo, chờ session điều phối thêm.
+
+## Thứ tự làm
+
+Ba PR, mỗi PR đủ backend, frontend và test, chạy được riêng. PR A không phụ thuộc gì. PR B cần PR A. PR C cần PR B.
+
+| # | PR | Việc | TC | File |
+| - | -- | ---- | -- | ---- |
+| 1 | A | Shared: `isHrDepartment` ở kiểu phòng ban và hai body ghi; mã lỗi `DEPARTMENT_HR_FLAG_TAKEN` | — | `packages/shared/src/department.ts`, `api-error.ts` |
+| 2 | A | Migration 1: cột dấu, unique index một phần theo pháp nhân, đặt dấu cho Bộ phận Nhân sự của HL trên database đã cài; lệnh cài đặt ban đầu đặt dấu | H73, H74 | `finny_be/prisma/schema.prisma`, `prisma/migrations/20261226090000_fin01_department_hr_flag/migration.sql`, `src/modules/setup/setup-blueprint.ts` (+spec), `initial-setup.service.ts` |
+| 3 | A | Thêm, sửa phòng ban nhận dấu trong `serializable`; trùng thì trả 3f kèm tên pháp nhân và mã phòng đang mang dấu, kể cả khi unique index bắt; nhật ký ghi giá trị dấu | H70, H71, E38, R63, R68 | `src/modules/departments/dto/create-department.dto.ts`, `update-department.dto.ts`, `department-response.dto.ts`, `department-writes.service.ts`, `department.errors.ts`, `department.view.ts`, `department-store.ts`, `department.rules.ts` (+spec) |
+| 4 | A | Thông báo kiểm soát đặt dấu (nêu trưởng phòng hiện tại hoặc "phòng chưa có trưởng phòng") và bỏ dấu; dòng báo cáo hằng tháng cho đặt, bỏ dấu và đổi tên phòng | H70, H71, H78 | `src/modules/notifications/notification-kinds.ts`, `notification-templates.ts` (+spec), `src/modules/scheduler/report-change.rules.ts` (+spec) |
+| 5 | A | Biểu mẫu phòng ban: ô đánh dấu "Là Bộ phận Nhân sự", câu 3f dưới ô, chữ vi và en | H70, H71, R63 | `finny_fe/src/features/department/schemas.ts`, `types.ts`, `format.ts`, `use-department-errors.ts`, `components/department-form-fields.tsx`, `create-department-dialog.tsx`, `edit-department-dialog.tsx`, `i18n/locales/{vi,en}/department.json`, `pages/department-page.test.tsx` |
+| 6 | A | Test e2e phòng ban: hai request cùng đặt dấu, quyền, thông báo; test migration trên database riêng như `login-attempt-method-migration.e2e-spec.ts` | E38, R68, H74 (phần phòng ban) | `finny_be/test/departments.e2e-spec.ts`, `test/hr-flag-migration.e2e-spec.ts` (mới), `test/setup.e2e-spec.ts` |
+| 7 | B | Shared: `EPayrollConfirmerRole` (HR_HEAD, CEO) thay `TPayrollApproverRole`; `confirmer` trong câu trả lời gửi; `canConfirm`, `isOwnerLocked`, `inUseBy` có tên pháp nhân trong hộp xác nhận; `canOpenDocument` ở dòng đề nghị; mã lỗi `PAYROLL_CONFIRMER_NO_LONGER_VALID` (D3f), `PAYROLL_OWNER_LOCKED` (D3g), `EMPLOYEE_LINK_HR_HEAD` thay `EMPLOYEE_LINK_CHIEF_ACCOUNTANT`; `PAYROLL_REJECT_REASON_MAX_LENGTH = 1000` | — | `packages/shared/src/payroll-account-request.ts`, `employee.ts`, `api-error.ts` |
+| 8 | B | Migration 2: enum và cột `confirmerRole` cho phép trống, điền CEO cho dòng cũ có vai trò Tổng giám đốc, đặt default cho cột `approverRole` cũ | H74 | `prisma/schema.prisma`, `prisma/migrations/20261226090100_fin01_payroll_confirmer_role/migration.sql` |
+| 9 | B | Quy tắc thuần: chọn người xác nhận lúc gửi (Bảng 3.2, QT-44.5 d, h), người xác nhận hợp lệ lúc quyết định (vai trò đã chốt, rồi người thay theo QT-44.9 c), Trưởng bộ phận nhân sự hợp lệ theo QT-17 d và phòng Đang dùng, ba người mở giấy tờ | H60 đến H63, H72, H79, E40 đến E45, R55, R62 | `src/modules/employees/payroll/payroll-request.rules.ts` (+spec), `payroll-request-store.ts` (đọc trưởng phòng mang dấu, Tổng giám đốc, pháp nhân đang hoạt động) |
+| 10 | B | Quyết định: xét người xác nhận hợp lệ ngay trong giao dịch `serializable` (D3f), chặn xác nhận khi tài khoản chủ hồ sơ đã khóa (D3g), lý do từ chối tối đa 1.000, tiêu chí số trùng theo tài khoản nối; danh sách chờ tôi và hộp xác nhận theo quy tắc mới; mở giấy tờ theo ba người | H64, H65, H66, H80, H81, E37, E40, E48, E51, E58, E60, E61, R56 đến R62 | `payroll-request-decisions.service.ts`, `payroll-request-reads.service.ts`, `payroll-requests.controller.ts`, `dto/reject-payroll-request.dto.ts`, `dto/payroll-request-response.dto.ts` |
+| 11 | B | QT-43.7 c: chặn bỏ, đổi tài khoản nối của hồ sơ đang nối với trưởng phòng mang dấu; bỏ lý do Kế toán trưởng | H77 | `src/modules/employees/employee.rules.ts` (+spec), `employee-writes.service.ts`, `employee.errors.ts` |
+| 12 | B | Chữ "duyệt" thành "xác nhận" ở email bảo mật (câu mới của Bảng 3.3d), thông báo kiểm soát số trùng, báo cáo hằng tháng | H64, H78, E51 | `src/modules/notifications/employee-notice-templates.ts` (+spec), `src/modules/scheduler/report-change.rules.ts`, `monthly-report.rules.ts` (+spec) |
+| 13 | B | `GET /me/approver-status`: giữ vai trò Kế toán trưởng hoặc Tổng giám đốc ở ít nhất một pháp nhân, hoặc là trưởng phòng mang dấu (chờ quyết định 2) | H75, H76, R66 | `src/modules/profile/profile.controller.ts`, `profile.service.ts`, `dto/approver-status-response.dto.ts` (mới), `packages/shared/src/profile.ts` |
+| 14 | B | Frontend: hộp xác nhận (tiêu đề, nút, trạng thái, chữ xám dưới ô Lý do, nút Mở giấy tờ, câu D3f, D3g, D3c, Lưu ý nêu pháp nhân); mục menu chỉ hiện theo `approver-status`; tên trạng thái mới ở mọi nơi | H64, H65, H75, H76, E60, E61, R55, R56, R58, R59, R61, R66 | `finny_fe/src/features/employee/components/approval-dialog.tsx`, `approval-compare-table.tsx`, `use-refusal-text.ts`, `schemas.ts`, `api.ts`, `i18n/locales/{vi,en}/employee.json`; `features/pending-approval/api.ts` (mới), `queries.ts` (mới), `use-pending-approvals.ts`, `components/pending-approvals-menu-item.tsx`, `i18n/locales/{vi,en}/pending-approval.json`; `pages/app-layout.tsx` (+test) |
+| 15 | B | Test e2e: bảng quyết định người xác nhận, người thay, đề nghị theo quy tắc cũ, D3f, D3g, mở giấy tờ; sửa các case cũ đang dựng bằng Kế toán trưởng | H60 đến H63, H72, H79, E37, E39 đến E45, E60, R55, R60 đến R62 | `finny_be/test/payroll-requests.e2e-spec.ts`, `test/employees.e2e-spec.ts`, `test/profile.e2e-spec.ts` |
+| 16 | C | Shared: khối của Hồ sơ của tôi thêm `employeeId`, `employeeCode`, `isCompanyActive`, `canSubmitPayrollRequest`, `lastRejectedRequest`; `pendingRequest` thêm `id`, `canWithdraw`; body gửi có `employeeId`; bỏ `IInitialPayrollAccountInput`, `canRequestPayrollChange`, `canWithdrawPayrollRequest`; thêm `payrollRequestHint` cho 2b; mã lỗi `BANK_DOCUMENT_TYPE_INVALID` | — | `packages/shared/src/profile.ts`, `payroll-account-request.ts`, `employee.ts`, `api-error.ts` |
+| 17 | C | Route của chính mình, không ô quyền, tìm hồ sơ theo `userId` của người gọi chứ không theo pháp nhân đang làm việc: tải giấy tờ, kiểm trước khi gửi, gửi (hỏi lại mật khẩu), danh sách đề nghị, rút. Hồ sơ không phải của mình trả như không có và ghi dòng Bị từ chối. Kiểm pháp nhân của hồ sơ đang hoạt động, một đề nghị chờ, chốt người xác nhận trong một giao dịch `serializable` | H52 đến H56, H59, E36, E47 đến E52, E54, E59, R38 đến R54, R64, R65 | `src/modules/employees/payroll/my-payroll-requests.controller.ts` (mới), `my-payroll-requests.service.ts` (mới, +spec), `payroll-request-submissions.service.ts`, `bank-documents.service.ts`, `bank-document.rules.ts` (+spec), `dto/submit-payroll-request.dto.ts`, `dto/list-payroll-requests-query.dto.ts`, `employees.module.ts` |
+| 18 | C | Bỏ route gửi, rút, tải giấy tờ của màn hình Nhân viên; bỏ `submitForNewRecord` và trường tài khoản nhận lương của body thêm hồ sơ; chi tiết hồ sơ trả `payrollRequestHint` | H67 đến H69, R39, R67 | `payroll-requests.controller.ts`, `payroll-request-submissions.service.ts`, `employee-writes.service.ts`, `employee.rules.ts` (+spec), `employee-reads.service.ts`, `employee.view.ts` (+spec), `dto/create-employee.dto.ts`, `dto/employee-form-fields.ts` (+spec), `dto/employee-response.dto.ts` |
+| 19 | C | Hồ sơ của tôi trả khối mới: đề nghị chờ, đề nghị gần nhất bị từ chối, pháp nhân đang hoạt động, có gửi được không | H52 đến H58, E46, E53, E56, E57 | `src/modules/employees/employee-profile.service.ts`, `employee.view.ts`, `src/modules/profile/dto/my-profile-response.dto.ts`, `profile.view.ts` |
+| 20 | C | Frontend, feature mới `payroll-request` cho việc tự gửi: api, queries, hooks, schemas; hộp gửi (ba loại, tải tệp bằng `uploadFile` và `UploadReload` của `stored-file`, cảnh báo Đ2f, Đ2g, hỏi mật khẩu sau cùng); hộp rút; khối tài khoản nhận lương với câu và nút theo H1a, H1b; mục đề nghị của hồ sơ theo Bảng 3.8 | H52 đến H59, E46, E47, E49 đến E57, R42 đến R54 | `finny_fe/src/features/payroll-request/{api,queries,hooks,schemas,format,index}.ts` (mới), `components/{my-payroll-account,payroll-request-dialog,payroll-request-fields,withdraw-request-dialog,my-payroll-requests}.tsx` (+test, mới), `i18n/locales/{vi,en}/payroll-request.json` (mới), `i18n/resources.ts`; `features/profile/components/profile-personal-data.tsx`, `my-profile.test.tsx`, `schemas.ts`, `i18n/locales/{vi,en}/profile.json` |
+| 21 | C | Frontend, màn hình Nhân viên chỉ xem: bỏ nút Rút, dòng Chờ xác nhận theo loại, chữ xám 2b, bảng đề nghị thêm cột Ngày quyết định và nút Mở (dùng chung bảng với Hồ sơ của tôi); bỏ `payrollAccount` ở hộp Thêm | H66 đến H69 | `features/employee/components/pending-request-callout.tsx`, `payroll-account-card.tsx`, `payroll-requests-card.tsx`, `employee-form-dialog.tsx`, `use-payroll-requests.ts`, `api.ts`, `schemas.ts`, `types.ts`, `pages/employee-pages.test.tsx` |
+| 22 | C | Test e2e của route `/me`: gọi thẳng bằng hồ sơ của người khác, Nhân sự, pháp nhân đang làm việc khác, pháp nhân ngừng hoạt động, mật khẩu tạm, người không có hồ sơ; hai lần gửi cùng lúc; tệp | E36, E59, R38 đến R41, R52, R64, R65 | `finny_be/test/my-payroll-requests.e2e-spec.ts` (mới), `test/payroll-requests.e2e-spec.ts`, `test/employees.e2e-spec.ts` |
+
+Mọi PR chạy đủ `pnpm lint`, `pnpm prettier`, `pnpm type-check`, `pnpm test` ở hai app, `pnpm test:ci` và `pnpm i18n:check` ở frontend, `pnpm --filter @finny/shared build` sau khi sửa shared, và test e2e của backend (có đổi schema, migration, hồ sơ nhân viên).
+
+## Migration
+
+Cả hai chỉ thêm, nên bản backend ngay trước chạy tiếp được (`docs/operations.md` mục 5).
+
+Migration 1, `20261226090000_fin01_department_hr_flag`:
+
+```sql
+ALTER TABLE "departments" ADD COLUMN "isHrDepartment" BOOLEAN NOT NULL DEFAULT false;
+CREATE UNIQUE INDEX "departments_one_hr_per_company_key" ON "departments" ("companyId") WHERE "isHrDepartment";
+UPDATE "departments" d SET "isHrDepartment" = true
+FROM "companies" c
+WHERE c."id" = d."companyId" AND c."code" = 'HL' AND d."name" = 'Bộ phận Nhân sự'
+  AND (SELECT count(*) FROM "departments" x
+       WHERE x."companyId" = d."companyId" AND x."name" = 'Bộ phận Nhân sự') = 1;
+```
+
+Migration 2, `20261226090100_fin01_payroll_confirmer_role`:
+
+```sql
+CREATE TYPE "PayrollConfirmerRole" AS ENUM ('HR_HEAD', 'CEO');
+ALTER TABLE "payroll_account_requests" ADD COLUMN "confirmerRole" "PayrollConfirmerRole";
+UPDATE "payroll_account_requests" SET "confirmerRole" = 'CEO' WHERE "approverRole" = 'CEO';
+ALTER TABLE "payroll_account_requests" ALTER COLUMN "approverRole" SET DEFAULT 'CEO';
+```
+
+- Bản backend trước không biết hai cột mới: cột dấu có default, cột `confirmerRole` cho phép trống. Dòng nó chèn sau migration có `confirmerRole` trống và được xử lý như đề nghị theo quy tắc cũ.
+- Bản mới không đọc, không ghi `approverRole` nữa; default CEO để dòng mới vẫn hợp lệ với bản trước (bản trước đọc cột này là bắt buộc). Nếu phải quay về bản trước, đề nghị mới sẽ do Tổng giám đốc của pháp nhân đã chốt quyết định: vẫn nằm trong thứ tự thay của QT-44.5 d, không có lỗi máy chủ. Xóa `approverRole` ở release sau (task riêng).
+- `approverCompanyId` giữ nguyên nghĩa: pháp nhân nơi vai trò xác nhận được giữ (pháp nhân của hồ sơ, công ty mẹ, hoặc pháp nhân của Tổng giám đốc thay).
+- Unique index một phần viết tay trong SQL như `payroll_account_requests_one_pending_key`; `schema.prisma` chỉ thêm cột.
+
+## Hợp đồng API
+
+Mới, không cần ô quyền, không phụ thuộc pháp nhân đang làm việc:
+
+| Route | Body, tham số | Trả về | Lỗi riêng |
+| --- | --- | --- | --- |
+| `POST /me/payroll-documents` | multipart, trường `file` | 201 `{ id, fileName, sizeBytes }` | 400 theo ô `file`: `BANK_DOCUMENT_REQUIRED`, `BANK_DOCUMENT_TYPE_INVALID` (sai đuôi), `BANK_DOCUMENT_INVALID` (nội dung không khớp đuôi, MSG-CHUNG-27); 413 `UPLOAD_FILE_TOO_LARGE` kèm tên tệp; 503 `UPLOAD_FILE_NOT_STORED`; 403 khi người gọi không có hồ sơ nào đang nối |
+| `POST /me/payroll-requests/checks` | như body gửi | 204 khi gửi được | như route gửi, trừ mật khẩu. Không ghi gì. Có route này để kiểm Đ2a đến Đ2h và cảnh báo trước, rồi mới hỏi mật khẩu một lần (luồng gửi bước 2) |
+| `POST /me/payroll-requests` | header `x-confirm-password`; `{ employeeId, kind, bankId, accountNo, holder, reason, documentId, acknowledged }` | 201 `{ request, confirmer }`, `confirmer` là `{ role, company, isOtherCompany }` hoặc `null` khi chưa có người xác nhận hợp lệ (QT-44.5 h) | 404 khi hồ sơ không nối với người gọi; 409 `COMPANY_INACTIVE`, `PAYROLL_REQUEST_PENDING`; 409 `PAYROLL_ACCOUNT_IN_USE`, `PAYROLL_ACCOUNT_PENDING` với `mentions` là mã hồ sơ và tên pháp nhân chỉ khi người gọi có quyền Xem ở hàng FIN-01-HR tại pháp nhân đó, ngược lại rỗng; 400 theo ô như hiện nay |
+| `GET /me/payroll-requests` | `employeeId`, `status` tùy chọn | dòng theo Bảng 3.8, mới nhất ở trên, thêm `canOpenDocument` | 404 khi hồ sơ không nối với người gọi |
+| `POST /me/payroll-requests/:id/withdraw` | — | 204 | 404 khi không phải người gửi; 409 `PAYROLL_REQUEST_CLOSED`, `COMPANY_INACTIVE` |
+| `GET /me/approver-status` | — | `{ showsPendingApprovals }` | — |
+
+Đổi:
+
+| Route | Thay đổi |
+| --- | --- |
+| `GET /me/profile` | mỗi khối thêm `employeeId`, `employeeCode`, `isCompanyActive`, `canSubmitPayrollRequest`, `lastRejectedRequest: { submittedAt, reason } \| null` (chỉ khi đề nghị gần nhất bị từ chối); `pendingRequest` thêm `id`, `canWithdraw` |
+| `GET /payroll-requests/pending-for-me` | dòng tính theo người xác nhận hợp lệ lúc đọc (vai trò đã chốt, rồi người thay) |
+| `GET /payroll-requests/:id` | 403 cho người không hợp lệ (D1a); thêm `canConfirm`, `isOwnerLocked`; `inUseBy: { code, companyName } \| null` |
+| `POST /payroll-requests/:id/approve` | giữ đường dẫn; thêm 409 `PAYROLL_CONFIRMER_NO_LONGER_VALID` (D3f), `PAYROLL_OWNER_LOCKED` (D3g) |
+| `POST /payroll-requests/:id/reject` | thêm 409 `PAYROLL_CONFIRMER_NO_LONGER_VALID`; lý do tối đa 1.000 ký tự |
+| `GET /payroll-requests/:id/document` | người gửi, người xác nhận hợp lệ (hoặc người đã quyết định), Nhân sự tại pháp nhân của hồ sơ |
+| `GET /employees/:id/payroll-requests` | dòng thêm `canOpenDocument` |
+| `GET /employees/:id` | bỏ `actions.canRequestPayrollChange`, `actions.canWithdrawPayrollRequest`; thêm `payrollRequestHint: 'NOT_LINKED' \| 'RESIGNED_NO_LOGIN' \| null`; `pendingRequest.confirmerRole` thay `approverRole` |
+| `POST /employees` | bỏ `payrollAccount`, không còn hỏi lại mật khẩu |
+| `POST /departments`, `PATCH /departments/:id` | body và câu trả lời thêm `isHrDepartment`; 400 theo ô `isHrDepartment`: `DEPARTMENT_HR_FLAG_TAKEN`, `mentions` là tên pháp nhân và mã phòng đang mang dấu |
+
+Bỏ: `POST /employees/:id/payroll-requests`, `POST /payroll-requests/:id/withdraw`, `POST /employee-documents`. Frontend và backend lên cùng một lần deploy nên không giữ route cũ.
+
+## Test
+
+- Unit backend: `payroll-request.rules.spec.ts` (bảng quyết định chọn người xác nhận, 7 cột; người hợp lệ lúc quyết định, 8 cột; ba người mở giấy tờ; kiểm trường), `bank-document.rules.spec.ts` (đuôi, nội dung, cỡ), `employee.rules.spec.ts` (QT-43.7 c, `payrollRequestHint`, bỏ nút gửi và rút), `department.rules.spec.ts`, `notification-templates.spec.ts` (hai câu đặt dấu, một câu bỏ dấu), `employee-notice-templates.spec.ts` (câu email mới), `report-change.rules.spec.ts`, `setup-blueprint.spec.ts`, `my-payroll-requests.service.spec.ts`.
+- E2e backend (Postgres, Redis thật): `departments.e2e-spec.ts` (E38, R63, R68, H70, H71), `hr-flag-migration.e2e-spec.ts` (H74), `payroll-requests.e2e-spec.ts` (H60 đến H65, H72, H79, E37, E39 đến E45, E60, E61, R55 đến R62), `my-payroll-requests.e2e-spec.ts` (H52 đến H56, H59, E36, E47 đến E54, E59, R38 đến R54, R64, R65), `profile.e2e-spec.ts` (khối mới, `approver-status`), `employees.e2e-spec.ts` (H69, H77, R67), `setup.e2e-spec.ts` (H73), `scheduled-jobs.e2e-spec.ts` (H78).
+- Frontend (Vitest, MSW): khối tài khoản nhận lương theo 9 cột của bảng H1a, H1b; hộp gửi với từng câu Đ2a đến Đ2h, cảnh báo rồi mới hỏi mật khẩu; hộp rút; mục đề nghị; hộp xác nhận với D3f, D3g; mục menu theo `approver-status`; ô đánh dấu và câu 3f; màn hình Nhân viên không còn nút.
+- Trình duyệt ở `/release`: mọi case không ghi "gọi API" của phần bổ sung trong TC-09, kèm bước Back sau mỗi thao tác đổi trạng thái (E55), rồi chạy lại 84 case cũ còn PASS.
+
+## Quyết định kỹ thuật
+
+- Vai trò xác nhận lưu ở cột mới `confirmerRole` cùng `approverCompanyId`, không thêm giá trị vào enum vai trò: Trưởng bộ phận nhân sự là một vị trí (trưởng phòng của phòng mang dấu), không phải một trong chín vai trò.
+- Người xác nhận hợp lệ tính lúc đọc và lúc quyết định, không lưu theo người: ai đang giữ vai trò đã chốt và hợp lệ thì quyết định được (QT-44.9 b); không còn ai thì gọi lại đúng hàm chọn lúc gửi với dữ liệu hiện tại (QT-44.9 c). Đổi trưởng phòng hay đổi dấu vì thế không phải cập nhật đề nghị nào.
+- Đề nghị có `confirmerRole` trống (gửi theo quy tắc cũ với vai trò Kế toán trưởng, hoặc do bản backend trước chèn) được coi là không còn ai giữ vai trò đã chốt, nên đi theo QT-44.9 c (chờ quyết định 1).
+- Trưởng bộ phận nhân sự hợp lệ khi: phòng mang dấu Đang dùng, hồ sơ của trưởng phòng ở pháp nhân đó Đang làm việc, tài khoản đang hoạt động (QT-17 d). Khóa ngoại sẵn có đã bảo đảm trưởng phòng có hồ sơ nối tại pháp nhân.
+- Kiểm "còn là người xác nhận" chuyển vào trong giao dịch `serializable` của xác nhận và từ chối, để lần đổi trưởng phòng cùng lúc không lọt (D3f).
+- D1a và D3f tách bằng nơi xảy ra: mở hộp thoại trả 403 `PERMISSION_DENIED`; bấm quyết định trả 409 `PAYROLL_CONFIRMER_NO_LONGER_VALID`.
+- D3g chỉ xét tài khoản của chủ hồ sơ đã khóa; trường hợp đã nghỉ việc mà tài khoản còn mở chờ câu hỏi 10 của story.
+- Số trùng (Đ2f, Đ2g, dòng Lưu ý, thông báo kiểm soát) so theo "không cùng nối một tài khoản người dùng" thay cho "không cùng số CCCD", gom về một hàm ở `payroll-request-store.ts`. Câu cảnh báo cho người gửi không nêu mã hồ sơ kia khi người gửi không có quyền Xem ở đó: nay người gửi là mọi nhân viên.
+- Tải giấy tờ giữ `BankDocumentsService` (kiểm PDF, JPG, PNG theo nội dung), thêm kiểm đuôi; câu trả lời và mã lỗi quá cỡ, lưu lỗi dùng chung với `uploadFile` của frontend để có câu MSG-CHUNG-29, MSG-CHUNG-35.
+- Ngày trong câu H1a, H1b là ngày gửi theo giờ Việt Nam (câu chờ và câu từ chối trong đặc tả dùng cùng một ngày mẫu).
+- Việc tự gửi nằm ở feature frontend mới `payroll-request`; `profile` và `employee` dùng qua `@/features/payroll-request`. Bảng đề nghị dùng chung cho Hồ sơ của tôi và màn hình Nhân viên.
+- Không tự viết cách kiểm phiên (bài học L-004): mọi dữ liệu mới đọc qua TanStack Query; sau gửi, rút, xác nhận, từ chối thì làm mới query hồ sơ của tôi, đề nghị và danh sách chờ.
+- Biểu đồ tuần tự 9, 11, 15, 16 đã soát lại theo bản BA; code không làm khác biểu đồ, trừ nhánh `opt` nhắc 08:00 (ngoài phạm vi).
+
+## Chờ quyết định (chủ dự án, không hỏi BA)
+
+1. Đề nghị đang chờ gửi theo quy tắc cũ (Nhân sự gửi, vai trò Kế toán trưởng): plan để người thay theo QT-44.5 d quyết định, không sửa dữ liệu (E45). Cách khác: migration đóng các đề nghị này. Ảnh hưởng bước 8, 9, 15.
+2. Dữ liệu "có phải người xác nhận" cho mục menu: plan dùng route riêng `GET /me/approver-status` đọc bằng TanStack Query. Cách khác: thêm vào `GET /auth/me`, nhưng phiên đang giữ `staleTime: Infinity` và cơ chế kiểm lại ở tầng router của L-004 chưa vào `develop`. Ảnh hưởng bước 13, 14.
+3. Đặt dấu cho Bộ phận Nhân sự của Hoàn Long trên database đã cài bằng migration, nhận phòng theo mã pháp nhân `HL` và tên phòng nạp sẵn; lần đặt này không có dòng nhật ký và không gửi thông báo kiểm soát. Cách khác: không đặt, để Nhân sự tự đánh dấu. Ảnh hưởng bước 2, 6.
+
+## Rủi ro
+
+- Phạm vi lớn hơn một ngày làm: 22 bước, 89 case mới. Chia ba PR để dev và QC nhận từng phần.
+- `/release` của change request phải chạy lại 84 case cũ còn PASS của TC-09.
+- Câu "hệ thống đã báo quản trị viên" (QT-44.5 h) hiện trong khi tin Lark chưa có; người xác nhận cũng chưa nhận tin nào khi có đề nghị mới, chỉ thấy qua mục Đề nghị chờ tôi duyệt.
+- Chưa có QT-44.5 g: Trưởng bộ phận nhân sự vắng mà còn hoạt động thì đề nghị chờ tới khi người này quay lại, hoặc chủ hồ sơ rút rồi gửi lại.
+- Đặc tả trong `docs/product` nay có những điểm chưa làm (liệt kê ở `out_of_scope` của story); người đọc sau cần xem cùng story.
+- US-14 ghi việc đổi người xác nhận và nhãn Thiếu tệp thuộc TASK-1289, TASK-1290: cần đối chiếu trên Tasky để không làm trùng.
+- Chưa mở lại Figma cho task này. Theo ghi chú ngày 2026-12-11 của story, khung Hồ sơ của tôi (736:369342) còn câu "hãy đưa giấy tờ ngân hàng cho bộ phận Nhân sự" và không có nút đề nghị. Trước `/work` cần xem lại khung này; nếu vẫn chưa vẽ thì dựng từ hộp 739:101901 và khung sẵn có, chủ dự án duyệt như bảng "Phần Figma chưa vẽ" ở trên.
+
+## Ghi chú sau `/work` (2026-12-25)
+
+Chủ dự án duyệt cả ba khối vào **một PR** (không chia ba như bảng trên) và quyết ba điểm ở mục "Chờ quyết định": (1) giữ nguyên dữ liệu, người thay quyết định; (2) dùng `GET /me/approver-status` cùng cơ chế sẵn có của mục menu (`usePendingRequestCount`, `useFrameDataEnabled`); (3) **không** đặt dấu trong migration, thay bằng bước `hr-department-flag` của lệnh `seed-update` (`finny_be/src/modules/seed-update/steps/hr-department-flag.step.ts`), chỉ đặt khi Hoàn Long có đúng một phòng Đang dùng tên "Bộ phận Nhân sự" và chưa phòng nào mang dấu. Migration 1 vì vậy không có câu `UPDATE`. Sau khi deploy cần chạy cập nhật dữ liệu nạp sẵn (`docs/operations.md` mục 13).
+
+Chỗ làm khác plan:
+
+| Điểm | Plan | Đã làm | Lý do |
+| --- | --- | --- | --- |
+| Câu trả lời của `POST /me/payroll-documents` | `{ id, fileName, sizeBytes }` | `{ storedFileId, fileName, byteSize, duplicateOf: null }` | Dùng lại `uploadFile` và `UploadReload` của feature `stored-file` (cùng hình dạng với mọi route tải tệp khác) |
+| Kiểm trước khi hỏi mật khẩu ở hộp xác nhận | không có route | thêm `POST /payroll-requests/:id/approve/checks` (204, không ghi gì) | Luồng xác nhận bước 3: D3b, D3c, D3f, D3g phải báo ngay lúc bấm, trước khi hỏi mật khẩu (R58, R61, E61) |
+| `canConfirm` ở `GET /payroll-requests/:id` | có | không có | Hộp chỉ mở cho người xác nhận hợp lệ (D1a trả 403), nên trường này luôn đúng |
+| `acknowledged` ở body thêm hồ sơ | giữ | bỏ cùng `payrollAccount` | Cảnh báo duy nhất của lần thêm là số tài khoản trùng, nay không còn |
+| Thông báo dấu Bộ phận Nhân sự | trong `department-writes.service.ts` | tách `department-notices.service.ts` | Giữ file dưới giới hạn độ dài |
+| Mục menu | `pages/app-layout.tsx` | `features/pending-approval` (`useShowsPendingApprovals`, `usePendingRequestCount` chỉ đọc khi mục hiện) | Theo quyết định 2 |
+| Câu Đã xác nhận, Đã từ chối | chữ "đổi" cố định | theo loại đề nghị (nhập, đổi, bỏ) như câu Đã gửi, Đã rút | Bảng 3.6 chỉ nêu mẫu "đổi"; Đ1a quy định thay chữ theo loại |
+| Người đã nghỉ ở mọi pháp nhân (câu hỏi 10) | gửi được | đã mở bảy route bằng `@AllowResigned()` | Chủ dự án duyệt danh sách route ngày 2026-12-26 (ghi ở story) |
+| Người không giữ vai trò nào (TASK-1317) | chưa nêu | Trưởng bộ phận nhân sự không có vai trò thì không thấy mục, không quyết định được; đề nghị chờ, không chuyển người thay | Quyết định của chủ dự án ở TASK-1317 |
+| Chữ xám dưới Dữ liệu cá nhân | chưa nêu | thêm "Muốn sửa, hãy báo bộ phận Nhân sự", bỏ câu "hãy đưa giấy tờ ngân hàng cho bộ phận Nhân sự" | Đoạn 4.2 bước 1 đã chép cho task này; câu cũ trái với việc nhân viên tự gửi |
+
+Phần Figma chưa vẽ (dựng từ khung có sẵn và câu chữ của đặc tả, chưa mở lại Figma trong lần `/work` này): các nút đề nghị và câu H1a, H1b ở khối Tài khoản nhận lương của Hồ sơ của tôi (khung 736:369342), mục đề nghị ở Hồ sơ của tôi, hộp gửi đề nghị cho nhân viên (dựng theo hộp 739:101901), hộp Rút đề nghị, ô đánh dấu "Là Bộ phận Nhân sự", câu D3f, D3g trong hộp xác nhận (khung 736:296659).
+
+Câu hỏi 12 (dấu trên phòng Ngừng dùng): BA trả lời ngày 2026-12-25 ở issue #125 của finny-tai-lieu-ba, đúng cách đã làm (E44, R77).
+
+Bổ sung sau vòng review 1 (PASS, 12 ghi chú minor):
+
+- Bước `hr-department-flag` của `seed-update` chỉ ghi một dòng nhật ký, **không** gửi thông báo kiểm soát của QT-17 h (như phương án migration ở mục "Chờ quyết định", điểm 3): đây là dữ liệu nạp sẵn theo QT-47.2 a, không phải thao tác của người dùng.
+- Mục Test ở trên ghi `my-payroll-requests.service.spec.ts`: không viết file này, hành vi của service được kiểm ở `finny_be/test/my-payroll-requests.e2e-spec.ts` (service chỉ gọi database và các service khác).
+- Thêm sau review: máy chủ từ chối loại đề nghị không khớp trạng thái tài khoản (`PAYROLL_REQUEST_KIND_MISMATCH`, R72) và ngân hàng không có trong danh mục (`BANK_NOT_IN_CATALOGUE`, R73); người không phải người xác nhận luôn nhận D3f dù đề nghị ở trạng thái nào (R74); báo cáo hằng tháng nêu mã và tên phòng ban ở các dòng Phòng ban, và dòng thêm phòng kèm trưởng phòng có vế "đặt trưởng phòng".
+- Chưa làm, để lại (minor): gộp truy vấn ở `findPendingForMe` và `mayOpenDocument` (M9); test e2e mới đọc response bằng ép kiểu, chưa có schema zod trong `test/support/schemas.ts` (M10).
+- Vòng review 2 (PASS): đã sửa thứ tự kiểm trong giao dịch của xác nhận, từ chối (người xác nhận trước, trạng thái sau) và thêm test gửi Đổi, Bỏ thành công. Còn để lại: hai mã `PAYROLL_REQUEST_KIND_MISMATCH`, `BANK_NOT_IN_CATALOGUE` chưa có câu riêng ở frontend (hiện câu lỗi chung; chỉ gặp khi gọi thẳng máy chủ hoặc trang đã cũ) vì đặc tả chưa có câu cho hai trường hợp này.
+

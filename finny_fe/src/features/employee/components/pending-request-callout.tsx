@@ -1,56 +1,29 @@
-import { useState } from 'react';
-
 import { useTranslation } from 'react-i18next';
 
 import { formatVnDateTime } from '@/lib';
-import { Button, Callout } from '@mindra-ui';
-
-import { useWithdrawPayrollRequestMutation } from '../use-payroll-requests';
-import { ConfirmDialog } from './confirm-dialog';
-import styles from './employee.module.css';
-import { useRefusalText } from './use-refusal-text';
+import { Callout } from '@mindra-ui';
 
 import type { IEmployeeDetail } from '@finny/shared';
 
 /**
- * "Chờ duyệt: đổi tài khoản nhận lương" (Đ1a, Figma 736:295904); its sender may withdraw it, with
- * the question the project owner approved (story question 4).
+ * "Chờ xác nhận: đổi tài khoản nhận lương" (Đ1a, Figma 736:295904), with the kind of the request.
+ * Nobody withdraws or sends a request here (2b): its owner does on "Hồ sơ của tôi".
  */
 export const PendingRequestCallout = ({ employee }: { employee: IEmployeeDetail }) => {
   const { t } = useTranslation('employee');
-  const refusal = useRefusalText();
-  const [isAsking, setIsAsking] = useState(false);
-  const withdraw = useWithdrawPayrollRequestMutation();
   const pending = employee.pendingRequest;
   if (!pending) return null;
+  const sent = {
+    name: pending.submittedBy,
+    time: formatVnDateTime(new Date(pending.submittedAt)),
+  };
 
   return (
-    <div className={styles.pendingRow}>
-      <Callout className={styles.pendingCallout} title={t('pending.title')} tone="info">
-        {t('pending.detail', {
-          name: pending.submittedBy,
-          time: formatVnDateTime(new Date(pending.submittedAt)),
-          role: t(`approverRole.${pending.approverRole}`),
-        })}
-      </Callout>
-      {employee.actions.canWithdrawPayrollRequest ? (
-        <Button onClick={() => setIsAsking(true)} type="button" variant="outline">
-          {t('action.withdraw')}
-        </Button>
-      ) : null}
-      <ConfirmDialog
-        confirmLabel={t('action.withdraw')}
-        error={refusal(withdraw.error)}
-        isOpen={isAsking}
-        isPending={withdraw.isPending}
-        message={t('pending.withdrawConfirm', { code: employee.code })}
-        onConfirm={() => withdraw.mutate(pending.id, { onSuccess: () => setIsAsking(false) })}
-        title={t('pending.withdrawTitle')}
-        onClose={() => {
-          setIsAsking(false);
-          withdraw.reset();
-        }}
-      />
-    </div>
+    <Callout title={t('pending.title', { kind: t(`pending.kind.${pending.kind}`) })} tone="info">
+      {/* A request sent before TASK-1353 has no confirmer role: the substitute decides it. */}
+      {pending.confirmerRole
+        ? t('pending.detail', { ...sent, role: t(`confirmerRole.${pending.confirmerRole}`) })
+        : t('pending.detailNoRole', sent)}
+    </Callout>
   );
 };

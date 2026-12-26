@@ -13,10 +13,9 @@ import {
   IPayrollRequestSummary,
   IRecordHistoryEntry,
   IRevealedEmployeeField,
-  TPayrollApproverRole,
 } from '@finny/shared';
 import { Injectable, NotFoundException } from '@nestjs/common';
-import { Prisma } from '@prisma/client';
+import { Prisma, UserStatus } from '@prisma/client';
 import { PiiCipherService } from '../../common/crypto/pii-cipher.service';
 import { PaginatedResult } from '../../common/dto/paginated-result';
 import { IAuditContext } from '../../common/interfaces/audit-context.interface';
@@ -32,7 +31,7 @@ import { RevealEmployeeFieldDto } from './dto/reveal-employee-field.dto';
 import { EmployeeAccessService, workingCompanyOf } from './employee-access.service';
 import { composeEmployeeListWhere } from './employee-list.rules';
 import { employeeRefusal } from './employee.errors';
-import { computeEmployeeActions } from './employee.rules';
+import { computeEmployeeActions, computePayrollRequestHint } from './employee.rules';
 import {
   EMPLOYEE_SELECT,
   TEmployeeRow,
@@ -45,15 +44,14 @@ import {
 export const findPending = async (
   db: Prisma.TransactionClient | PrismaService,
   employeeId: string,
-): Promise<(IPayrollRequestSummary & { submittedById: string }) | null> => {
+): Promise<IPayrollRequestSummary | null> => {
   const pending = await db.payrollAccountRequest.findFirst({
     where: { employeeId, status: EPayrollRequestStatus.Pending },
     select: {
       id: true,
       kind: true,
       submittedAt: true,
-      submittedById: true,
-      approverRole: true,
+      confirmerRole: true,
       submittedBy: { select: { name: true } },
     },
   });
@@ -63,8 +61,7 @@ export const findPending = async (
       kind: pending.kind,
       submittedAt: pending.submittedAt.toISOString(),
       submittedBy: pending.submittedBy.name,
-      submittedById: pending.submittedById,
-      approverRole: pending.approverRole as TPayrollApproverRole,
+      confirmerRole: pending.confirmerRole,
     }
   );
 };
@@ -134,7 +131,13 @@ export class EmployeeReadsService {
       await this.access.assertInCompany(companyId, id, audit, `/employees/${id}`);
     }
     const [row, caller, pending] = await Promise.all([
-      this.prisma.employee.findFirst({ where: { id, companyId }, select: EMPLOYEE_SELECT }),
+      this.prisma.employee.findFirst({
+        where: { id, companyId },
+        select: {
+          ...EMPLOYEE_SELECT,
+          user: { select: { ...EMPLOYEE_SELECT.user.select, status: true } },
+        },
+      }),
       this.access.findCaller(user, companyId),
       findPending(this.prisma, id),
     ]);
@@ -142,20 +145,17 @@ export class EmployeeReadsService {
       throw new NotFoundException('Employee record not found');
     }
     const record = row as TEmployeeRow;
-    const summary = pending && {
-      id: pending.id,
-      kind: pending.kind,
-      submittedAt: pending.submittedAt,
-      submittedBy: pending.submittedBy,
-      approverRole: pending.approverRole,
-    };
     return {
-      ...toEmployeeDetail(record, (stored) => this.cipher.decrypt(stored), summary),
+      ...toEmployeeDetail(record, (stored) => this.cipher.decrypt(stored), pending),
+      payrollRequestHint: computePayrollRequestHint({
+        status: record.status,
+        isLinked: row.user !== null,
+        canSignIn: row.user?.status === UserStatus.ACTIVE,
+      }),
       actions: computeEmployeeActions(caller, {
         status: record.status,
         resignationDate: toCalendarDate(record.resignationDate),
         rehireDate: toCalendarDate(record.rehireDate),
-        pendingRequestSenderId: pending?.submittedById ?? null,
       }),
     };
   }

@@ -1,81 +1,135 @@
 import {
   BANK_ACCOUNT_NO_PATTERN,
   EApiErrorCode,
-  ECompanyRole,
+  EPayrollConfirmerRole,
   EPayrollRequestKind,
   IApiFieldError,
   normalizePersonalNumber,
-  TPayrollApproverRole,
 } from '@finny/shared';
 import { fieldError } from '../../../common/exceptions/fields-rejected';
 
 const isBlank = (value: string | null | undefined): boolean => !value?.trim();
 
-/** A company of the group, as the fallback order reads it. */
+/** An active company of the group, as the order of QT-44.5 d reads it. */
 export interface IGroupCompany {
   id: string;
   code: string;
-  isRoot: boolean;
+  /** `null` for the root company (Hoàn Long). */
+  parentId: string | null;
 }
 
-/** What `chooseApprover` reads when a request is sent. */
-export interface IApproverFacts {
+/** What decides who confirms a request, read when it is sent and again at every decision. */
+export interface IConfirmerFacts {
   recordCompanyId: string;
   senderId: string;
   /** The users for whom the record is their own (QT-44.4): the linked one and same citizen id. */
   ownerIds: readonly string[];
   /** Active companies of the group. */
   companies: readonly IGroupCompany[];
-  /** Active users holding each approving role, by company id. */
-  holders: Record<TPayrollApproverRole, Partial<Record<string, readonly string[]>>>;
+  /**
+   * The valid HR head of each company, by company id: the head of its marked department in use,
+   * with a working record there and an active account (QT-17 d, h; QT-44.5 a, c).
+   */
+  hrHeads: Partial<Record<string, string>>;
+  /** Active users holding the director role, by company id. */
+  ceos: Partial<Record<string, readonly string[]>>;
 }
 
-export interface IApproverChoice {
-  role: TPayrollApproverRole;
+/** The confirming role and where it is held, as a request keeps it (QT-44.5 e). */
+export interface IFixedConfirmer {
+  /** `null`: sent under the rule before TASK-1353, for a chief accountant. */
+  role: EPayrollConfirmerRole | null;
   companyId: string;
-  /** Đ2d: nobody holding the usual role could approve. */
-  isFallback: boolean;
 }
 
-/** QT-44.5 b c: an active holder of the role who neither sent the request nor owns the record. */
-export const isValidApprover = (
-  callerId: string,
-  activeHolders: readonly string[],
-  { senderId, ownerIds }: { senderId: string; ownerIds: readonly string[] },
-): boolean =>
-  activeHolders.includes(callerId) && callerId !== senderId && !ownerIds.includes(callerId);
+export interface IConfirmerChoice {
+  role: EPayrollConfirmerRole;
+  companyId: string;
+  /** Who may decide now. Empty: nobody for the moment, and the request waits (QT-44.5 h). */
+  userIds: string[];
+}
 
-/**
- * Bảng 3.2, QT-44.4, QT-44.5: the role that decides, fixed when the request is sent. The chief
- * accountant of the record's company; its director when the record is a chief accountant's own;
- * when nobody of that role may decide, the director of the company, of the root company, then of
- * another company by code. A request is never blocked for want of an approver (QT-44.5 f): with
- * nobody at all, the director of the company is named all the same.
- */
-export const chooseApprover = (facts: IApproverFacts): IApproverChoice => {
-  const { recordCompanyId, holders, companies } = facts;
-  const anyValid = (role: TPayrollApproverRole, companyId: string): boolean =>
-    (holders[role][companyId] ?? []).some((userId) => isValidApprover(userId, [userId], facts));
-  const isChiefAccountantsOwn = facts.ownerIds.some((userId) =>
-    (holders[ECompanyRole.ChiefAccountant][recordCompanyId] ?? []).includes(userId),
-  );
-  const usual: TPayrollApproverRole = isChiefAccountantsOwn
-    ? ECompanyRole.Ceo
-    : ECompanyRole.ChiefAccountant;
-  if (anyValid(usual, recordCompanyId)) {
-    return { role: usual, companyId: recordCompanyId, isFallback: false };
-  }
-  const root = companies.find((company) => company.isRoot);
+/** QT-44.5 b: nobody confirms a request they sent, nor one for their own record. */
+const mayConfirm = (userId: string, { senderId, ownerIds }: IConfirmerFacts): boolean =>
+  userId !== senderId && !ownerIds.includes(userId);
+
+const directorsOf = (companyId: string, facts: IConfirmerFacts): string[] =>
+  (facts.ceos[companyId] ?? []).filter((userId) => mayConfirm(userId, facts));
+
+/** QT-44.5 d: the company of the record, the root company, then the others by code. */
+const orderDirectorCompanies = ({ recordCompanyId, companies }: IConfirmerFacts): string[] => {
+  const root = companies.find((company) => company.parentId === null);
   const others = companies
-    .filter((company) => company.id !== recordCompanyId && !company.isRoot)
+    .filter((company) => company.id !== recordCompanyId && company.id !== root?.id)
     .sort((left, right) => left.code.localeCompare(right.code));
-  const order = [
+  return [
     recordCompanyId,
     ...(root && root.id !== recordCompanyId ? [root.id] : []),
     ...others.map((company) => company.id),
   ];
-  const companyId = order.find((id) => anyValid(ECompanyRole.Ceo, id)) ?? recordCompanyId;
-  return { role: ECompanyRole.Ceo, companyId, isFallback: true };
+};
+
+/**
+ * Bảng 3.2, QT-44.5 a to f, h: who confirms, by the facts of this moment. The HR head of the
+ * record's company; its director when the record is that HR head's own. When nobody valid holds
+ * that role (QT-44.5 d): the HR head of the parent company unless the record is theirs, then the
+ * director of the company, of the root company, of another company by code. When the order runs
+ * out (QT-44.5 h) the usual role is named with nobody to hold it: the request waits.
+ */
+export const chooseConfirmer = (facts: IConfirmerFacts): IConfirmerChoice => {
+  const { recordCompanyId, companies, hrHeads } = facts;
+  const ownHead = hrHeads[recordCompanyId];
+  if (ownHead !== undefined && mayConfirm(ownHead, facts)) {
+    return { role: EPayrollConfirmerRole.HrHead, companyId: recordCompanyId, userIds: [ownHead] };
+  }
+  const { Ceo, HrHead } = EPayrollConfirmerRole;
+  if (ownHead !== undefined && directorsOf(recordCompanyId, facts).length > 0) {
+    return { role: Ceo, companyId: recordCompanyId, userIds: directorsOf(recordCompanyId, facts) };
+  }
+  const parentId = companies.find((company) => company.id === recordCompanyId)?.parentId ?? null;
+  const parentHead = parentId === null ? undefined : hrHeads[parentId];
+  if (parentId !== null && parentHead !== undefined && mayConfirm(parentHead, facts)) {
+    return { role: HrHead, companyId: parentId, userIds: [parentHead] };
+  }
+  const companyId = orderDirectorCompanies(facts).find((id) => directorsOf(id, facts).length > 0);
+  if (companyId !== undefined) {
+    return { role: Ceo, companyId, userIds: directorsOf(companyId, facts) };
+  }
+  return { role: ownHead === undefined ? HrHead : Ceo, companyId: recordCompanyId, userIds: [] };
+};
+
+/**
+ * Whether the choice is the usual one of Bảng 3.2: the HR head of the record's company, or its
+ * director for that HR head's own record. Anything else is a substitute of QT-44.5 d, which the
+ * monthly report names.
+ */
+export const isUsualConfirmer = (
+  { role, companyId }: Pick<IConfirmerChoice, 'role' | 'companyId'>,
+  { recordCompanyId, hrHeads }: Pick<IConfirmerFacts, 'recordCompanyId' | 'hrHeads'>,
+): boolean =>
+  companyId === recordCompanyId &&
+  (role === EPayrollConfirmerRole.HrHead || hrHeads[recordCompanyId] !== undefined);
+
+/**
+ * D1a, QT-44.5 e, QT-44.9 a to c: who may decide a waiting request now. Whoever validly holds the
+ * role fixed when it was sent, a new head included; while nobody does, or for a request of the rule
+ * before TASK-1353, the substitute `chooseConfirmer` names from the facts of this moment.
+ */
+export const resolveConfirmers = (
+  { role, companyId }: IFixedConfirmer,
+  facts: IConfirmerFacts,
+): IConfirmerChoice => {
+  if (role !== null) {
+    const head = facts.hrHeads[companyId];
+    const holders =
+      role === EPayrollConfirmerRole.HrHead
+        ? [...(head !== undefined && mayConfirm(head, facts) ? [head] : [])]
+        : directorsOf(companyId, facts);
+    if (holders.length > 0) {
+      return { role, companyId, userIds: holders };
+    }
+  }
+  return chooseConfirmer(facts);
 };
 
 /** The body of a request, as `checkPayrollRequestFields` reads it. */
@@ -97,13 +151,12 @@ export interface ICurrentPayrollAccount {
 
 /**
  * Đ2a, Đ2b, Đ2c, Đ2h: every broken field at once. A removal only needs a reason and the document
- * (QT-44.2 h); the request a new record starts with has no reason (step 4). The same three pieces as the account in use are refused; a new holder name alone is
+ * (QT-44.2 h). The same three pieces as the account in use are refused; a new holder name alone is
  * a change (QT-44.2 d).
  */
 export const checkPayrollRequestFields = (
   input: IPayrollRequestFields,
   current: ICurrentPayrollAccount | null,
-  { isReasonRequired = true }: { isReasonRequired?: boolean } = {},
 ): IApiFieldError[] => {
   const errors: IApiFieldError[] = [];
   const isRemoval = input.kind === EPayrollRequestKind.Remove;
@@ -112,7 +165,8 @@ export const checkPayrollRequestFields = (
     if (isBlank(input.bankId)) {
       errors.push(fieldError('bankId', EApiErrorCode.FieldRequired));
     }
-    if (isBlank(input.accountNo)) {
+    // Đ2a: a number with nothing left once spaces and dashes go is missing, not badly formed.
+    if (isBlank(accountNo)) {
       errors.push(fieldError('accountNo', EApiErrorCode.FieldRequired));
     } else if (!BANK_ACCOUNT_NO_PATTERN.test(accountNo)) {
       errors.push(fieldError('accountNo', EApiErrorCode.BankAccountNoInvalid));
@@ -121,7 +175,7 @@ export const checkPayrollRequestFields = (
       errors.push(fieldError('holder', EApiErrorCode.FieldRequired));
     }
   }
-  if (isReasonRequired && isBlank(input.reason)) {
+  if (isBlank(input.reason)) {
     errors.push(fieldError('reason', EApiErrorCode.FieldRequired));
   }
   if (isBlank(input.documentId)) {
@@ -138,15 +192,16 @@ export const checkPayrollRequestFields = (
 };
 
 /**
- * QT-44.2 g: the sender, the approver, and whoever holds HR or the chief accountant role at the
- * record's company open the bank document.
+ * QT-44.2 g: three people open the bank document: the sender, the confirmer, and whoever holds
+ * the HR role at the record's company.
  */
 export const canOpenDocument = ({
   isSender,
-  isApprover,
-  isHrOrChiefAccountant,
+  isConfirmer,
+  isHr,
 }: {
   isSender: boolean;
-  isApprover: boolean;
-  isHrOrChiefAccountant: boolean;
-}): boolean => isSender || isApprover || isHrOrChiefAccountant;
+  /** May decide the request now, or decided it. */
+  isConfirmer: boolean;
+  isHr: boolean;
+}): boolean => isSender || isConfirmer || isHr;

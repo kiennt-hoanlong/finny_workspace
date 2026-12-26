@@ -19,6 +19,8 @@ const CHANGES = {
   'sample-entries-23-12': 29,
   'cash-flow-mappings-23-12': 11,
   'misa-lookup-23-12': 7,
+  // The group of the suite is set up with the mark already on its HR department.
+  'hr-department-flag': 0,
 };
 const TOTAL = 111;
 /** One line a row, but for the 29 lines of 24 sample entries. */
@@ -107,7 +109,7 @@ describe('The whole seed update (e2e)', () => {
     // 5112 and 5118 are not there yet: a look writes nothing, so the lookup waits for two accounts.
     const seen = { ...CHANGES, 'misa-lookup-23-12': 5 };
     expect(Object.entries(countsOf(looked))).toEqual(Object.entries(seen));
-    expect(looked.steps.at(-1)?.missing).toHaveLength(2);
+    expect(looked.steps.find(({ name }) => name === 'misa-lookup-23-12')?.missing).toHaveLength(2);
     const report = composeSeedUpdateReport(looked);
     expect(report.lines[0]).toBe('CHẠY THỬ: chỉ xem, không ghi gì vào database.');
     expect(report.lines.at(-1)).toMatch(new RegExp(`^TỔNG KẾT: sẽ đổi ${TOTAL - 2} dòng, `));
@@ -195,7 +197,7 @@ describe('The whole seed update (e2e)', () => {
 
     expect(Object.values(statusesOf(outcome))).toEqual([
       ...['DONE', 'DONE', 'DONE', 'DONE'],
-      ...['FAILED', 'NOT_RUN', 'NOT_RUN'],
+      ...['FAILED', 'NOT_RUN', 'NOT_RUN', 'NOT_RUN'],
     ]);
     expect(outcome.steps[4]?.error).toBe(
       'Thiếu tệp nạp sẵn prisma/seed-data/2026-12-23/nap-san-nghiep-vu-mau-khong-co.csv',

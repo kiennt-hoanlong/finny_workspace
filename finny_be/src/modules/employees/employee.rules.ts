@@ -1,5 +1,4 @@
 import {
-  BANK_ACCOUNT_NO_PATTERN,
   CITIZEN_ID_PATTERN,
   EApiErrorCode,
   EAuditModule,
@@ -7,11 +6,11 @@ import {
   EEmployeeStatus,
   EEmployeeWarning,
   EMPLOYEE_DATE_MIN_YEAR,
+  EPayrollRequestHint,
   EPermissionAction,
   hasPermission,
   IApiFieldError,
   IEmployeeActions,
-  normalizePersonalNumber,
   PERSONAL_TAX_CODE_PATTERN,
   RESIGNATION_WARNING_DAYS,
   SOCIAL_INSURANCE_NO_PATTERN,
@@ -29,8 +28,7 @@ export type TEmployeeField =
   | 'citizenId'
   | 'personalTaxCode'
   | 'socialInsuranceNo'
-  | 'hireDate'
-  | 'payrollAccount';
+  | 'hireDate';
 
 export interface IEmployeeFieldsInput {
   code: string;
@@ -41,12 +39,6 @@ export interface IEmployeeFieldsInput {
   personalTaxCode: string | null;
   socialInsuranceNo: string | null;
   hireDate: string | null;
-  payrollAccount: {
-    bankId: string;
-    accountNo: string;
-    holder: string;
-    documentId: string;
-  } | null;
 }
 
 /** 5k: a year from 2000 to the one after this one. */
@@ -60,28 +52,6 @@ const NUMBER_FORMATS: readonly [TEmployeeField, RegExp, EApiErrorCode][] = [
   ['personalTaxCode', PERSONAL_TAX_CODE_PATTERN, EApiErrorCode.PersonalTaxCodeInvalid],
   ['socialInsuranceNo', SOCIAL_INSURANCE_NO_PATTERN, EApiErrorCode.SocialInsuranceNoInvalid],
 ];
-
-/** Step 4, 5a, 5e, Đ2h: all three pieces of the account, a valid number and the document. */
-const checkInitialPayrollAccount = (
-  account: NonNullable<IEmployeeFieldsInput['payrollAccount']>,
-): IApiFieldError[] => {
-  const errors: IApiFieldError[] = [];
-  if (isBlank(account.bankId)) {
-    errors.push(fieldError('payrollAccount.bankId', EApiErrorCode.FieldRequired));
-  }
-  if (isBlank(account.accountNo)) {
-    errors.push(fieldError('payrollAccount.accountNo', EApiErrorCode.FieldRequired));
-  } else if (!BANK_ACCOUNT_NO_PATTERN.test(normalizePersonalNumber(account.accountNo))) {
-    errors.push(fieldError('payrollAccount.accountNo', EApiErrorCode.BankAccountNoInvalid));
-  }
-  if (isBlank(account.holder)) {
-    errors.push(fieldError('payrollAccount.holder', EApiErrorCode.FieldRequired));
-  }
-  if (isBlank(account.documentId)) {
-    errors.push(fieldError('payrollAccount.documentId', EApiErrorCode.BankDocumentRequired));
-  }
-  return errors;
-};
 
 /**
  * UC 4.8, 5a, 5e, 5g, 5k: every broken field of the record form at once. `isChecked` tells which
@@ -118,9 +88,6 @@ export const checkEmployeeFields = (
   if (isChecked('hireDate') && input.hireDate !== null && !isYearInRange(input.hireDate, today)) {
     errors.push(fieldError('hireDate', EApiErrorCode.EmployeeDateYearInvalid));
   }
-  if (isChecked('payrollAccount') && input.payrollAccount !== null) {
-    errors.push(...checkInitialPayrollAccount(input.payrollAccount));
-  }
   return errors;
 };
 
@@ -132,8 +99,11 @@ export interface ILinkState {
   isAccountOpen: boolean;
   hasPayrollAccountOrRequest: boolean;
   hasPendingRequest: boolean;
-  /** The linked account holds the chief accountant role at the record's company. */
-  isChiefAccountant: boolean;
+  /**
+   * The linked account heads a department marked "Là Bộ phận Nhân sự", at any company (QT-43.7 c):
+   * with another account linked, that person could confirm their own record (QT-44.5 b).
+   */
+  isHrHead: boolean;
 }
 
 /** 5i: why the linked account may not be removed or changed now; `null` when it may. */
@@ -142,9 +112,6 @@ export const checkLinkChange = (state: ILinkState): IApiFieldError | null => {
     fieldError('userId', code, mentions);
   if (state.hasPendingRequest) {
     return refuse(EApiErrorCode.EmployeeLinkHasPendingRequest);
-  }
-  if (state.isChiefAccountant) {
-    return refuse(EApiErrorCode.EmployeeLinkChiefAccountant);
   }
   if (state.status === EEmployeeStatus.Active && state.resignationDate !== null) {
     return refuse(EApiErrorCode.EmployeeLinkHasResignation, [state.resignationDate]);
@@ -155,7 +122,7 @@ export const checkLinkChange = (state: ILinkState): IApiFieldError | null => {
   if (state.status === EEmployeeStatus.Resigned && state.hasPayrollAccountOrRequest) {
     return refuse(EApiErrorCode.EmployeeLinkHasPayroll);
   }
-  return null;
+  return state.isHrHead ? refuse(EApiErrorCode.EmployeeLinkHrHead) : null;
 };
 
 export interface IDeletionFacts {
@@ -285,7 +252,7 @@ export interface IEmployeeCaller {
   canDelete: boolean;
   /** HR or chief accountant there (QT-21a d). */
   canReveal: boolean;
-  /** HR or chief accountant there (QT-44.2 g); the sender and the approver open it elsewhere. */
+  /** HR there (QT-44.2 g); the sender and the confirmer open it whatever they hold. */
   canOpenDocuments: boolean;
   callerId: string;
 }
@@ -294,11 +261,12 @@ export interface IEmployeeState {
   status: EEmployeeStatus;
   resignationDate: string | null;
   rehireDate: string | null;
-  /** Who sent the request that waits, if one does. */
-  pendingRequestSenderId: string | null;
 }
 
-/** The buttons of a record by its state (N1b, N4a, L1b, Đ1a) and the caller (2a, 2b). */
+/**
+ * The buttons of a record by its state (N1b, N4a, L1b) and the caller (2a). None sends or withdraws
+ * a payroll account request: only the owner does, on "Hồ sơ của tôi" (2b, QT-44.2 a, QT-44.6 c).
+ */
 export const computeEmployeeActions = (
   caller: IEmployeeCaller,
   state: IEmployeeState,
@@ -313,10 +281,28 @@ export const computeEmployeeActions = (
     canRehire: write(!isWorking && state.rehireDate === null),
     canChangeRehire: write(!isWorking && state.rehireDate !== null),
     canReveal: caller.canReveal,
-    canRequestPayrollChange: write(state.pendingRequestSenderId === null),
-    canWithdrawPayrollRequest: write(state.pendingRequestSenderId === caller.callerId),
     canOpenDocuments: caller.canOpenDocuments,
   };
+};
+
+/**
+ * 2b (QT-44.2 i): why nobody can ask for a change of the payroll account of this record. A working
+ * record needs a linked account first; a resigned one needs an account that can still sign in.
+ */
+export const computePayrollRequestHint = ({
+  status,
+  isLinked,
+  canSignIn,
+}: {
+  status: EEmployeeStatus;
+  isLinked: boolean;
+  /** The linked account is not locked. */
+  canSignIn: boolean;
+}): EPayrollRequestHint | null => {
+  if (status === EEmployeeStatus.Active) {
+    return isLinked ? null : EPayrollRequestHint.NotLinked;
+  }
+  return isLinked && canSignIn ? null : EPayrollRequestHint.ResignedNoLogin;
 };
 
 /** What `composeEmployeeCaller` reads about the caller at the record's company. */
@@ -334,8 +320,8 @@ export interface ICallerFacts {
 /**
  * QT-23.1: a write needs the HR role at the company and the cell of the FIN-01-HR row, no
  * administrator role anywhere (QT-31.6) and an active company (QT-16.2). QT-21a d g: HR or the chief
- * accountant there reveal a number, never an administrator. QT-44.2 g: HR or the chief accountant
- * there open a bank document.
+ * accountant there reveal a number, never an administrator. QT-44.2 g: HR there opens a bank
+ * document.
  */
 export const composeEmployeeCaller = ({
   callerId,
@@ -357,7 +343,7 @@ export const composeEmployeeCaller = ({
     canWrite: may(EPermissionAction.Update),
     canDelete: may(EPermissionAction.Delete),
     canReveal: isHrOrChiefAccountant && !isAdministrator,
-    canOpenDocuments: isHrOrChiefAccountant,
+    canOpenDocuments: isHr,
   };
 };
 

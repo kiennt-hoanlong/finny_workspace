@@ -13,12 +13,17 @@ import type { IUploadedStoredFile } from '@finny/shared';
  * `POST <module>/attachments/upload`), as multipart/form-data, and answers its `storedFileId`. The form that takes it sends that id when
  * it is saved: only a file uploaded for that module, at the working company, is taken.
  */
-export const uploadFile = async (path: string, file: File): Promise<IUploadedStoredFile> => {
+export const uploadFile = async (
+  path: string,
+  file: File,
+  headers?: Record<string, string>,
+): Promise<IUploadedStoredFile> => {
   const body = new FormData();
   body.set(STORED_FILE_FIELD, file);
   return apiClient(path, uploadedFileSchema, {
     method: 'POST',
     body,
+    headers,
     timeoutMs: STORED_FILE_UPLOAD_TIMEOUT_MS,
   }).catch((error: unknown) => {
     // The store stops reading past 20 MB, before the name: the sentence names the file sent. So

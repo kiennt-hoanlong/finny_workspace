@@ -12,6 +12,7 @@ import {
 } from '@finny/shared';
 import { delay, http, HttpResponse } from 'msw';
 
+import { OWN_UPLOAD_HEADER } from '@/lib/endpoints';
 import { server } from '@/test-utils/msw';
 
 import { createApp } from './app';
@@ -594,6 +595,26 @@ describe('/api/backend/*', () => {
       });
 
       expect([response.status, received]).toEqual([201, 'hop-dong.pdf']);
+    });
+
+    it('takes the bank document of the caller, who may have no working company (TASK-1353)', async () => {
+      const path = '/api/backend/me/payroll-documents';
+      let received: string | null = null;
+      server.use(
+        http.post(`${API}/me/payroll-documents`, async ({ request }) => {
+          const file = (await request.formData()).get('file');
+          if (file instanceof File) received = file.name;
+          return HttpResponse.json({ success: true, data: {} }, { status: 201 });
+        }),
+      );
+
+      const own = await upload(path, { [OWN_UPLOAD_HEADER]: '1' });
+      // A form of another site cannot add the header, and the working company does not stand for it.
+      const bare = await upload(path, {});
+      const withCompany = await upload(path, { [WORKING_COMPANY_HEADER]: COMPANY_ID });
+
+      expect([own.status, received]).toEqual([201, 'hop-dong.pdf']);
+      expect([bare.status, withCompany.status]).toEqual([415, 415]);
     });
 
     it('takes a payroll file to its import, with the month and the key of the request', async () => {

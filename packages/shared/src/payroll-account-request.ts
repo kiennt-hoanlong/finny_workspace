@@ -1,10 +1,10 @@
 /**
- * FIN-01 UC 4.8, sequence diagram 9: nobody types a payroll account straight into a record. HR
- * sends a request with the bank document, another person approves it (QT-44.2, QT-44.5).
+ * FIN-01 UC 4.8, sequence diagram 9: nobody types a payroll account straight into a record. The
+ * employee sends a request for their own record on "Hồ sơ của tôi", with the bank document, and
+ * another person decides it (QT-44.2, QT-44.5).
  */
 import type { ICodedRef } from './partner';
 import type { EEmployeeWarning, IEmployeeRef } from './employee';
-import type { ECompanyRole } from './permission';
 
 export const EPayrollRequestKind = {
   /** The first account of a record: nothing to replace. */
@@ -26,22 +26,46 @@ export const EPayrollRequestStatus = {
 export type EPayrollRequestStatus =
   (typeof EPayrollRequestStatus)[keyof typeof EPayrollRequestStatus];
 
-/** Fixed when the request is sent, never changed (QT-44.5 e). */
-export type TPayrollApproverRole = typeof ECompanyRole.ChiefAccountant | typeof ECompanyRole.Ceo;
+/**
+ * Who confirms a request (Bảng 3.2), fixed when it is sent and never changed (QT-44.5 e). The head
+ * of the HR department is a position: the head of the department that carries the mark "Là Bộ phận
+ * Nhân sự" (QT-17 h), not one of the company roles.
+ */
+export const EPayrollConfirmerRole = {
+  HrHead: 'HR_HEAD',
+  Ceo: 'CEO',
+} as const;
+
+export type EPayrollConfirmerRole =
+  (typeof EPayrollConfirmerRole)[keyof typeof EPayrollConfirmerRole];
 
 // FIN-01 QT-44.1, Bảng 4.8b.
 export const BANK_ACCOUNT_NO_PATTERN = /^\d{6,20}$/;
 export const BANK_ACCOUNT_HOLDER_MAX_LENGTH = 255;
 export const PAYROLL_REQUEST_REASON_MAX_LENGTH = 500;
+export const PAYROLL_REJECT_REASON_MAX_LENGTH = 1000;
 /** QT-44.2 f: a PDF or an image, 20 MB at most. */
 export const BANK_DOCUMENT_MAX_BYTES = 20 * 1024 * 1024;
-export const BANK_DOCUMENT_CONTENT_TYPES: readonly string[] = [
-  'application/pdf',
-  'image/jpeg',
-  'image/png',
-  'image/heic',
-  'image/webp',
-];
+/** Đ2h: what the name of a bank document ends in, and the content each stands for. */
+export const BANK_DOCUMENT_TYPE_BY_EXTENSION: Readonly<Record<string, string>> = {
+  pdf: 'application/pdf',
+  jpg: 'image/jpeg',
+  jpeg: 'image/jpeg',
+  png: 'image/png',
+};
+
+/**
+ * 2b (QT-44.2 i): why the owner of a record cannot send a request, as "Nhân viên" explains it in
+ * grey under the payroll account.
+ */
+export const EPayrollRequestHint = {
+  /** A working record no account is linked to. */
+  NotLinked: 'NOT_LINKED',
+  /** A resigned record with no account that can sign in: none linked, or a locked one. */
+  ResignedNoLogin: 'RESIGNED_NO_LOGIN',
+} as const;
+
+export type EPayrollRequestHint = (typeof EPayrollRequestHint)[keyof typeof EPayrollRequestHint];
 
 /** The pending request as a record shows it (Đ1a, QT-44.6 c). */
 export interface IPayrollRequestSummary {
@@ -49,7 +73,11 @@ export interface IPayrollRequestSummary {
   kind: EPayrollRequestKind;
   submittedAt: string;
   submittedBy: string;
-  approverRole: TPayrollApproverRole;
+  /**
+   * `null`: sent before TASK-1353 for a chief accountant to approve; the substitute of QT-44.9 c
+   * decides it.
+   */
+  confirmerRole: EPayrollConfirmerRole | null;
 }
 
 /** One row of the requests of a record (step Đ5, Bảng 3.8). Numbers are masked. */
@@ -65,17 +93,25 @@ export interface IPayrollRequestRow {
   decidedAt: string | null;
   rejectReason: string | null;
   documentName: string | null;
+  /** "Mở" shows: the caller is one of the people of QT-44.2 g and the document is still kept. */
+  canOpenDocument: boolean;
 }
 
-/** Body of `POST /employees/:id/payroll-requests`; the password goes in `x-confirm-password`. */
+/**
+ * Body of `POST /me/payroll-requests` (the password goes in `x-confirm-password`) and of
+ * `POST /me/payroll-requests/checks`, which answers the same refusals and warnings and writes
+ * nothing, so the password is asked for once, last (sending, step 2).
+ */
 export interface ISubmitPayrollRequestInput {
+  /** A record linked to the caller's own account (QT-44.2 a), at any company. */
+  employeeId: string;
   kind: EPayrollRequestKind;
   /** `null` for a removal, required otherwise. */
   bankId: string | null;
   accountNo: string | null;
   holder: string | null;
   reason: string;
-  /** The id `POST /employee-documents` answered. */
+  /** `storedFileId` of what `POST /me/payroll-documents` answered. */
   documentId: string;
   acknowledged: EEmployeeWarning[];
 }
@@ -100,7 +136,7 @@ export interface IPayrollAccountView {
 }
 
 /**
- * `GET /payroll-requests/:id`: the approval dialog, only for a valid approver (D1a). The account in
+ * `GET /payroll-requests/:id`: the confirmation dialog, only for a valid confirmer (D1a). The account in
  * use is masked; the new one is in full (QT-21a e). Opening it is logged.
  */
 export interface IPayrollApproval {
@@ -115,8 +151,10 @@ export interface IPayrollApproval {
   submittedBy: string;
   submittedAt: string;
   documentName: string;
-  /** The new number is another record's payroll account (QT-44.7b a). `null` otherwise. */
-  inUseBy: string | null;
+  /** The new number is the payroll account of a record of another person (QT-44.7b a). */
+  inUseBy: { code: string; companyName: string } | null;
+  /** D3g (QT-44.9 f): the account of the record's owner is locked, so only "Từ chối" is left. */
+  isOwnerLocked: boolean;
 }
 
 /** Body of `POST /payroll-requests/:id/reject`. */
@@ -124,9 +162,18 @@ export interface IRejectPayrollRequestInput {
   reason: string;
 }
 
-/** The answer of `POST /employees/:id/payroll-requests`. */
+/** Who confirms the request just sent, as the sentence "Đã gửi" names them (Bảng 3.6, Đ2d). */
+export interface IPayrollConfirmer {
+  role: EPayrollConfirmerRole;
+  /** The company the role is held at. */
+  companyName: string;
+  /** The role is held at another company than the record's: the sentence adds "của Hoàn Long". */
+  isOtherCompany: boolean;
+}
+
+/** The answer of `POST /me/payroll-requests`. */
 export interface ISubmittedPayrollRequest {
   request: IPayrollRequestSummary;
-  /** Đ2d: nobody else could approve, so the director does. */
-  isApproverFallback: boolean;
+  /** `null`: nobody may confirm for now (QT-44.5 h); the request waits all the same. */
+  confirmer: IPayrollConfirmer | null;
 }

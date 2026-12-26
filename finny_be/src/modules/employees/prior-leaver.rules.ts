@@ -62,7 +62,7 @@ export const checkPriorLeaverFields = (
   today: string,
 ): IApiFieldError[] => {
   const errors = [
-    ...checkEmployeeFields({ ...input, userId: null, payrollAccount: null }, () => true, today, {
+    ...checkEmployeeFields({ ...input, userId: null }, () => true, today, {
       isCitizenIdRequired: false,
     }),
     ...checkCodeCharacters(input.code),

@@ -12,7 +12,12 @@ import { bodyLimit } from 'hono/body-limit';
 import { getCookie } from 'hono/cookie';
 import { z } from 'zod';
 
-import { AUTH_ENDPOINTS, BACKEND_PROXY_PATH } from '@/lib/endpoints';
+import {
+  AUTH_ENDPOINTS,
+  BACKEND_PROXY_PATH,
+  OWN_UPLOAD_HEADER,
+  PROFILE_ENDPOINTS,
+} from '@/lib/endpoints';
 
 import {
   isJsonRequest,
@@ -116,15 +121,19 @@ const FILE_UPLOAD_PATHS = [
   '/accounting-regulations/attachments/upload',
 ];
 
+/** Uploads for the caller's own record: taken from someone with no working company too. */
+const OWN_UPLOAD_PATHS: readonly string[] = [PROFILE_ENDPOINTS.payrollDocuments];
+
 /**
  * A page of another site can post a form with files but cannot add the working company header, so
- * asking for it keeps such a post out, as asking for JSON does on the other routes.
+ * asking for it keeps such a post out, as asking for JSON does on the other routes. An upload for
+ * the caller's own record names no company: it carries a header of its own instead.
  */
-const isFileUpload = (request: Request, path: string): boolean =>
-  request.method === 'POST' &&
-  FILE_UPLOAD_PATHS.includes(path) &&
-  isMultipartRequest(request) &&
-  request.headers.has(WORKING_COMPANY_HEADER);
+const isFileUpload = (request: Request, path: string): boolean => {
+  if (request.method !== 'POST' || !isMultipartRequest(request)) return false;
+  if (OWN_UPLOAD_PATHS.includes(path)) return request.headers.has(OWN_UPLOAD_HEADER);
+  return FILE_UPLOAD_PATHS.includes(path) && request.headers.has(WORKING_COMPANY_HEADER);
+};
 
 /**
  * Same-origin pass-through to the backend: adds `Authorization: Bearer` from the httpOnly

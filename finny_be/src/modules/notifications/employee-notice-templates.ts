@@ -88,7 +88,9 @@ const LOST_HOLDERS: Readonly<Record<ICompanyLostLastHolderNotice['lost'], string
   CEO: 'Tổng giám đốc',
 };
 
-const TELL_DIRECTOR = 'Nếu thông tin này không đúng, hãy báo ngay Tổng giám đốc';
+/** Bảng 3.3d: the owner asks for the account back on "Hồ sơ của tôi", and tells the director. */
+const ASK_AGAIN =
+  'Nếu thông tin này không đúng, hãy mở Hồ sơ của tôi để gửi đề nghị đổi lại, và báo ngay Tổng giám đốc';
 
 const composePayrollAccountMail = (
   notice: IPayrollAccountChangedNotice,
@@ -99,13 +101,13 @@ const composePayrollAccountMail = (
   if (notice.change === 'REMOVED') {
     return {
       subject: 'Finny: tài khoản nhận lương',
-      text: `Tài khoản nhận lương của ${subject} vừa được bỏ lúc ${at}. ${TELL_DIRECTOR}`,
+      text: `Tài khoản nhận lương của ${subject} vừa được bỏ lúc ${at}. ${ASK_AGAIN}`,
     };
   }
   const verb = notice.change === 'SET' ? 'đặt là' : 'đổi thành';
   return {
     subject: 'Finny: tài khoản nhận lương',
-    text: `Tài khoản nhận lương của ${subject} vừa được ${verb} ${notice.bankName ?? ''}, số ${notice.accountNo ?? ''}, chủ tài khoản ${notice.holder ?? ''}, lúc ${at}. ${TELL_DIRECTOR}`,
+    text: `Tài khoản nhận lương của ${subject} vừa được ${verb} ${notice.bankName ?? ''}, số ${notice.accountNo ?? ''}, chủ tài khoản ${notice.holder ?? ''}, lúc ${at}. ${ASK_AGAIN}`,
   };
 };
 
@@ -145,7 +147,7 @@ export const composeEmployeeMail = (
       const notice = payrollDuplicateSchema.parse(payload);
       return controlMail(
         notice,
-        `duyệt tài khoản nhận lương số ${notice.accountNo} cho ${notice.employeeCode} ${notice.employeeName} tại ${notice.companyName}, số này đang là tài khoản nhận lương của ${notice.otherCode},`,
+        `xác nhận tài khoản nhận lương số ${notice.accountNo} cho ${notice.employeeCode} ${notice.employeeName} tại ${notice.companyName}, số này đang là tài khoản nhận lương của ${notice.otherCode},`,
       );
     }
     case ENotificationKind.CompanyLostLastHolderControl: {

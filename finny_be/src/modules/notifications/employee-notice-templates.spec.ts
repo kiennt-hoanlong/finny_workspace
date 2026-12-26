@@ -19,7 +19,7 @@ describe('employee notices (FIN-01 Bảng 3.3a, 3.3d)', () => {
 
     expect(composeStoredMail(ENotificationKind.PayrollAccountChanged, payload)).toEqual({
       subject: 'Finny: tài khoản nhận lương',
-      text: 'Tài khoản nhận lương của hồ sơ NV012 tại Mindra vừa được đổi thành Techcombank, số *********6543, chủ tài khoản TRUONG BO PHAN QC, lúc 09:15 05/01/2027. Nếu thông tin này không đúng, hãy báo ngay Tổng giám đốc',
+      text: 'Tài khoản nhận lương của hồ sơ NV012 tại Mindra vừa được đổi thành Techcombank, số *********6543, chủ tài khoản TRUONG BO PHAN QC, lúc 09:15 05/01/2027. Nếu thông tin này không đúng, hãy mở Hồ sơ của tôi để gửi đề nghị đổi lại, và báo ngay Tổng giám đốc',
     });
     expect(findStoredAddress(ENotificationKind.PayrollAccountChanged, payload)).toBe(
       'qc-old@mindra.vn',
@@ -40,7 +40,7 @@ describe('employee notices (FIN-01 Bảng 3.3a, 3.3d)', () => {
     expect(
       composeStoredMail(ENotificationKind.PayrollAccountChanged, { ...base, change: 'SET' }).text,
     ).toBe(
-      'Tài khoản nhận lương của hồ sơ NV012 tại Mindra vừa được đặt là Vietcombank, số *********6543, chủ tài khoản TRUONG BO PHAN QC, lúc 09:15 05/01/2027. Nếu thông tin này không đúng, hãy báo ngay Tổng giám đốc',
+      'Tài khoản nhận lương của hồ sơ NV012 tại Mindra vừa được đặt là Vietcombank, số *********6543, chủ tài khoản TRUONG BO PHAN QC, lúc 09:15 05/01/2027. Nếu thông tin này không đúng, hãy mở Hồ sơ của tôi để gửi đề nghị đổi lại, và báo ngay Tổng giám đốc',
     );
     expect(
       composeStoredMail(ENotificationKind.PayrollAccountChanged, {
@@ -51,7 +51,7 @@ describe('employee notices (FIN-01 Bảng 3.3a, 3.3d)', () => {
         holder: null,
       }).text,
     ).toBe(
-      'Tài khoản nhận lương của hồ sơ NV012 tại Mindra vừa được bỏ lúc 09:15 05/01/2027. Nếu thông tin này không đúng, hãy báo ngay Tổng giám đốc',
+      'Tài khoản nhận lương của hồ sơ NV012 tại Mindra vừa được bỏ lúc 09:15 05/01/2027. Nếu thông tin này không đúng, hãy mở Hồ sơ của tôi để gửi đề nghị đổi lại, và báo ngay Tổng giám đốc',
     );
   });
 
@@ -92,7 +92,7 @@ describe('employee notices (FIN-01 Bảng 3.3a, 3.3d)', () => {
   it('tells the director an approved account pays another record too (QT-44.7b)', () => {
     expect(
       composeStoredMail(ENotificationKind.PayrollAccountDuplicateControl, {
-        actor: 'Kế toán trưởng',
+        actor: 'Trưởng bộ phận nhân sự',
         accountNo: '*********6543',
         employeeCode: 'NV012',
         employeeName: 'Trưởng bộ phận QC',
@@ -101,7 +101,7 @@ describe('employee notices (FIN-01 Bảng 3.3a, 3.3d)', () => {
         at: AT,
       }).text,
     ).toBe(
-      'Kế toán trưởng vừa duyệt tài khoản nhận lương số *********6543 cho NV012 Trưởng bộ phận QC tại Mindra, số này đang là tài khoản nhận lương của NV004, lúc 09:15 05/01/2027. Hãy xem lại nếu việc này không theo chỉ đạo',
+      'Trưởng bộ phận nhân sự vừa xác nhận tài khoản nhận lương số *********6543 cho NV012 Trưởng bộ phận QC tại Mindra, số này đang là tài khoản nhận lương của NV004, lúc 09:15 05/01/2027. Hãy xem lại nếu việc này không theo chỉ đạo',
     );
   });
 

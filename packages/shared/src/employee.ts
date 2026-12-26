@@ -6,7 +6,7 @@
 import { EApiErrorCode } from './api-error';
 import { CASH_SOURCE_CODE_PATTERN } from './cash-source';
 import type { ICodedRef } from './partner';
-import type { IPayrollRequestSummary } from './payroll-account-request';
+import type { EPayrollRequestHint, IPayrollRequestSummary } from './payroll-account-request';
 
 export const EEmployeeStatus = {
   Active: 'ACTIVE',
@@ -108,8 +108,9 @@ export interface IEmployeeListActions {
 }
 
 /**
- * What the caller may do on a record now, by its state (N1b, N4a, L1b, L3a, Đ1a) and by the
- * caller (2a, 2b, QT-21a d). Computed by the backend; every route checks again.
+ * What the caller may do on a record now, by its state (N1b, N4a, L1b, L3a) and by the caller
+ * (2a, QT-21a d). Computed by the backend; every route checks again. Nobody sends or withdraws a
+ * payroll account request from "Nhân viên" (2b): the owner does on "Hồ sơ của tôi".
  */
 export interface IEmployeeActions {
   canEdit: boolean;
@@ -120,10 +121,6 @@ export interface IEmployeeActions {
   canChangeRehire: boolean;
   /** Show the full numbers with "Hiện": HR or the chief accountant at the record's company. */
   canReveal: boolean;
-  /** "Đề nghị nhập" (no account yet) or "Đề nghị đổi" and "Đề nghị bỏ". */
-  canRequestPayrollChange: boolean;
-  /** The caller sent the pending request and may still withdraw it. */
-  canWithdrawPayrollRequest: boolean;
   /** Open the bank documents of the requests (QT-44.2 g). */
   canOpenDocuments: boolean;
 }
@@ -161,6 +158,8 @@ export interface IEmployeeDetail {
   /** The personal numbers were erased at the end of their retention (QT-21b). */
   isErased: boolean;
   pendingRequest: IPayrollRequestSummary | null;
+  /** 2b: why the owner cannot send a payroll account request; `null` when they can. */
+  payrollRequestHint: EPayrollRequestHint | null;
   /** Sent back with an edit: a save is refused when someone else saved in between. */
   updatedAt: string;
   actions: IEmployeeActions;
@@ -176,18 +175,10 @@ export interface IRevealedEmployeeField {
   value: string;
 }
 
-/** A payroll account typed when a record is added: it becomes a request (QT-44.2 b). */
-export interface IInitialPayrollAccountInput {
-  bankId: string;
-  accountNo: string;
-  holder: string;
-  /** The id `POST /employee-documents` answered. */
-  documentId: string;
-}
-
 /**
  * Body of `POST /employees`. The company is always the working company. A personal number left
- * empty is `null`.
+ * empty is `null`. A new record has no payroll account: its owner asks for one on "Hồ sơ của tôi"
+ * (UC 4.8, step 4).
  */
 export interface ICreateEmployeeInput {
   code: string;
@@ -202,9 +193,6 @@ export interface ICreateEmployeeInput {
   socialInsuranceNo: string | null;
   /** `YYYY-MM-DD`. */
   hireDate: string | null;
-  payrollAccount: IInitialPayrollAccountInput | null;
-  /** Warnings already shown and accepted ("Vẫn lưu"). */
-  acknowledged: EEmployeeWarning[];
 }
 
 /**
@@ -240,7 +228,7 @@ export interface IUpdateEmployeeInput {
 
 /**
  * The warnings that do not block: the request is sent again with the code in `acknowledged`
- * (5j, Đ2f, Đ2g, N1c, step 3 of the resignation flow, the confirmation of a delete). Each is
+ * (Đ2f, Đ2g, N1c, step 3 of the resignation flow, the confirmation of a delete). Each is
  * also the error code the first answer carries.
  */
 export const EEmployeeWarning = {
@@ -280,13 +268,6 @@ export interface IEmployeeFormOptions {
   /** Active accounts of the whole group, name and email only (QT-21k). */
   users: { id: string; name: string; email: string }[];
   banks: ICodedRef[];
-}
-
-/** `POST /employee-documents`: a bank document waiting to be attached to a request. */
-export interface IEmployeeDocument {
-  id: string;
-  fileName: string;
-  sizeBytes: number;
 }
 
 /**

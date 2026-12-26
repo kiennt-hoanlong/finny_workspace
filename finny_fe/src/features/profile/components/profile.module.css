@@ -86,7 +86,20 @@
   }
 }
 
-/* "Tại Hoàn Long" (Figma 736:369342): label on the left, value on the right. */
+/* "Tại Hoàn Long" (Figma 736:369342): the payroll account, its requests, the personal numbers. */
+.record {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mindra-space-4);
+  padding: var(--mindra-space-4);
+}
+
+.hint {
+  margin: 0;
+  color: var(--mindra-muted-foreground);
+}
+
+/* Label on the left, value on the right. */
 .pairs {
   display: flex;
   flex-direction: column;

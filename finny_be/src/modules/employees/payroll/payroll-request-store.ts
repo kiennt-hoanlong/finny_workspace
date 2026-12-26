@@ -1,6 +1,7 @@
-import { ECompanyRole, TPayrollApproverRole } from '@finny/shared';
+import { ECompanyRole, ECompanyStatus, EDepartmentStatus, EEmployeeStatus } from '@finny/shared';
 import { Prisma } from '@prisma/client';
 import { ACTIVE_USER_WHERE } from '../../users/active-user';
+import { IConfirmerFacts } from './payroll-request.rules';
 
 /**
  * QT-44.4: the users for whom a record is their own: the account linked to it, and the accounts
@@ -25,26 +26,65 @@ export const findOwnerIds = async (
   return [...ids];
 };
 
-/** Active users holding each approving role, by company (QT-10 b, QT-44.5 c). */
-export const findApproverHolders = async (
+/**
+ * QT-44.7b a: the records a duplicate account number is warned about, those of another person.
+ * Two records linked to one account are the same person's; a record nobody is linked to never is.
+ */
+export const composeOtherPersonWhere = (record: {
+  id: string;
+  userId: string | null;
+}): Prisma.EmployeeWhereInput => ({
+  id: { not: record.id },
+  ...(record.userId === null ? {} : { OR: [{ userId: null }, { userId: { not: record.userId } }] }),
+});
+
+/** Who may confirm across the group now, whatever the request: read once, used for each. */
+export type TConfirmerDirectory = Pick<IConfirmerFacts, 'companies' | 'hrHeads' | 'ceos'>;
+
+/**
+ * The people of QT-44.5 as they stand now. An HR head is the head of a department that carries
+ * the mark and is in use, with a working record at that company and an active account (QT-17 d, h;
+ * the foreign key of the head already asks for a record linked there). A director is an active
+ * holder of the role. Only active companies count (QT-16.2).
+ */
+export const findConfirmerDirectory = async (
   tx: Prisma.TransactionClient,
-  where: Prisma.UserCompanyRoleWhereInput = {},
-): Promise<Record<TPayrollApproverRole, Record<string, string[]>>> => {
-  const holdings = await tx.userCompanyRole.findMany({
-    where: {
-      ...where,
-      role: { in: [ECompanyRole.ChiefAccountant, ECompanyRole.Ceo] },
-      user: ACTIVE_USER_WHERE,
-    },
-    select: { userId: true, companyId: true, role: true },
+): Promise<TConfirmerDirectory> => {
+  const [companies, marked, directors] = await Promise.all([
+    tx.company.findMany({
+      where: { status: ECompanyStatus.Active },
+      select: { id: true, code: true, parentCompanyId: true },
+    }),
+    tx.department.findMany({
+      where: {
+        isHrDepartment: true,
+        status: EDepartmentStatus.Active,
+        head: { status: EEmployeeStatus.Active, user: ACTIVE_USER_WHERE },
+      },
+      select: { companyId: true, headUserId: true },
+    }),
+    tx.userCompanyRole.findMany({
+      where: { role: ECompanyRole.Ceo, user: ACTIVE_USER_WHERE },
+      select: { userId: true, companyId: true },
+    }),
+  ]);
+  const hrHeads: Record<string, string> = {};
+  marked.forEach(({ companyId, headUserId }) => {
+    if (headUserId !== null) {
+      hrHeads[companyId] = headUserId;
+    }
   });
-  const holders: Record<TPayrollApproverRole, Record<string, string[]>> = {
-    [ECompanyRole.ChiefAccountant]: {},
-    [ECompanyRole.Ceo]: {},
+  const ceos: Record<string, string[]> = {};
+  directors.forEach(({ userId, companyId }) => {
+    ceos[companyId] = [...(ceos[companyId] ?? []), userId];
+  });
+  return {
+    companies: companies.map(({ id, code, parentCompanyId }) => ({
+      id,
+      code,
+      parentId: parentCompanyId,
+    })),
+    hrHeads,
+    ceos,
   };
-  holdings.forEach(({ userId, companyId, role }) => {
-    const byCompany = holders[role as TPayrollApproverRole];
-    byCompany[companyId] = [...(byCompany[companyId] ?? []), userId];
-  });
-  return holders;
 };
