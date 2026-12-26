@@ -231,6 +231,38 @@ describe('employee pages (FIN-01 UC 4.8)', () => {
     });
   });
 
+  it('names every column of the history', async () => {
+    renderApp(RECORD, {
+      handlers: [
+        http.get('*/api/backend/employees/:id/history', () =>
+          HttpResponse.json({
+            items: [
+              {
+                id: 'history-1',
+                occurredAt: '2026-12-26T03:00:00.000Z',
+                actorName: 'Kế toán trưởng',
+                change: 'CREATED',
+                field: null,
+                before: null,
+                after: null,
+                parentName: null,
+                followedCode: null,
+              },
+            ],
+            meta: { page: 1, limit: 50, total: 1, totalPages: 1 },
+          }),
+        ),
+      ],
+    });
+    await userEvent.click(await screen.findByRole('tab', { name: 'Lịch sử thay đổi' }));
+    await screen.findByText('Thêm hồ sơ');
+
+    const headers = screen.getAllByRole('columnheader').map(({ textContent }) => textContent);
+    expect(headers).toEqual(
+      expect.arrayContaining(['Thời điểm', 'Người thao tác', 'Việc', 'Trước', 'Sau']),
+    );
+  });
+
   describe('release 2026-12-11 fixes', () => {
     it('shows the resignation date column of Bảng 3.8 (H01)', async () => {
       renderApp('/system/employees', {

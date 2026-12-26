@@ -180,6 +180,7 @@
     "empty": "No changes yet",
     "occurredAt": "Time",
     "actor": "By",
+    "changeLabel": "Change",
     "change": {
       "CREATED": "Record added",
       "RESIGNED": "Turned resigned",

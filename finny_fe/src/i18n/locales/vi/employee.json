@@ -180,6 +180,7 @@
     "empty": "Chưa có thay đổi nào",
     "occurredAt": "Thời điểm",
     "actor": "Người thao tác",
+    "changeLabel": "Việc",
     "change": {
       "CREATED": "Thêm hồ sơ",
       "RESIGNED": "Chuyển Đã nghỉ việc",
