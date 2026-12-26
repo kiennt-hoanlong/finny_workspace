@@ -1,6 +1,6 @@
 # FIN-01 UC 4.4 Thêm và sửa người dùng
 
-> Chép từ đặc tả FIN-01 v2.39 ([tài liệu bàn giao R0](https://claude.ai/artifact/PGmuWENSWmtMtWFcVkxR88)), lấy ngày 2026-12-10. Bản gốc là artifact đó; BA cập nhật thì chép lại, không sửa tay ở đây.
+> Chép từ đặc tả FIN-01 v2.39 ([tài liệu bàn giao R0](https://claude.ai/artifact/PGmuWENSWmtMtWFcVkxR88)), lấy ngày 2026-12-10. Bản gốc là artifact đó; BA cập nhật thì chép lại, không sửa tay ở đây. Dòng 4 của Bảng 4.4 đã cập nhật theo bản BA ngày 2026-12-25 (repo `anhdt-mindra/finny-tai-lieu-ba`, `docs/r0-fin-01.md`, commit 22596f2; TASK-1369); các phần khác còn theo v2.39.
 
 ### 4.4 Thêm và sửa người dùng
 
@@ -137,5 +137,5 @@ Mỗi dòng luồng ngoại lệ ở trên là một lần kiểm; câu báo ph�
 | 1 | Email | Tên đăng nhập (QT-01) | Chữ, tối đa 254 ký tự, dạng email. | Có | qc@mindra.vn |
 | 2 | Họ và tên | Hiện trên **chứng từ**, **lượt duyệt**, nhật ký truy cập. <br>Hồ sơ nhân viên đã nối tài khoản luôn lấy họ tên này (QT-21l). <br>Đổi họ tên chỉ đổi chỗ hiện tên hiện tại (danh sách, hồ sơ đã nối, ô chọn người). Chứng từ, lượt duyệt, dòng nhật ký đã ghi giữ họ tên lúc ghi. | Chữ, tối đa 200 ký tự | Có | Trưởng bộ phận QC |
 | 3 | Số điện thoại | Để liên hệ. <br>Chủ tài khoản tự sửa được ở "Hồ sơ của tôi" | Chữ số và dấu cách, tối đa 30 ký tự. | Không | 0912 345 678 |
-| 4 | Pháp nhân mặc định | **Pháp nhân** chọn sẵn khi đăng nhập (QT-08). <br>Để trống khi tạo; ở lần gán vai trò đầu tiên hệ thống tự điền pháp nhân của lần gán đó. Chỉ chọn trong các pháp nhân người đó có vai trò. Người dùng đổi được ở Hồ sơ của tôi, quản trị viên đổi được ở biểu mẫu Sửa. | Chọn từ danh sách pháp nhân | Không | Mindra |
+| 4 | Pháp nhân mặc định | **Pháp nhân** chọn sẵn khi đăng nhập (QT-08). <br>Để trống khi thêm; ở lần gán vai trò đầu tiên hệ thống tự điền pháp nhân của lần gán đó. Chỉ chọn trong các pháp nhân đang hoạt động mà người đó có vai trò. Người dùng đổi được ở Hồ sơ của tôi, quản trị viên đổi được ở biểu mẫu Sửa. <br>Ô không bắt buộc: bỏ chọn (để trống) rồi lưu thì hợp lệ; lần đăng nhập sau hệ thống vào pháp nhân đang hoạt động đầu tiên theo mã mà người đó có vai trò (QT-08 b), không hiện câu nào. | Chọn từ danh sách pháp nhân; đầu danh sách có một lựa chọn trống. | Không | Mindra |
 
