@@ -5,6 +5,7 @@ import { hasErrorCode } from './api-error';
 import { BACKEND_PROXY_PATH, BFF_AUTH_ENDPOINTS } from './endpoints';
 import { readBlob, readFileName, readResponse, readResponseAs, withJsonHeaders } from './http';
 import { rejectAsNetworkError } from './network-error';
+import { ESessionRefresh, readSessionEnd, refreshSession, setSessionEnd } from './session-refresh';
 import { withWorkingCompany } from './working-company';
 
 import type { z } from 'zod';
@@ -54,24 +55,8 @@ const send = async (url: string, request?: IApiRequestInit): Promise<Response> =
   }
 };
 
-let refreshInFlight: Promise<boolean> | null = null;
-
-const requestRefresh = async (): Promise<boolean> =>
-  (await send(BFF_AUTH_ENDPOINTS.refresh, { method: 'POST', body: '{}' })).ok;
-
-/** Tabs share the cookies, so they take turns (Web Locks, where the browser has it). */
-const requestRefreshExclusively = async (): Promise<boolean> =>
-  'locks' in navigator ? navigator.locks.request('auth-refresh', requestRefresh) : requestRefresh();
-
-/** One refresh at a time: refresh tokens are single-use, so concurrent 401s share one rotation. */
-const refreshSession = async (): Promise<boolean> => {
-  refreshInFlight ??= requestRefreshExclusively()
-    .catch(() => false)
-    .finally(() => {
-      refreshInFlight = null;
-    });
-  return refreshInFlight;
-};
+const requestRefresh = async (): Promise<Response> =>
+  send(BFF_AUTH_ENDPOINTS.refresh, { method: 'POST', body: '{}' });
 
 type TSessionListener = () => void;
 
@@ -89,8 +74,9 @@ const listenWith =
   };
 
 /**
- * Calls `listener` whenever the backend answers 401 and the session could not be refreshed: the
- * session, if there was one, has ended. Returns the function that stops listening.
+ * Calls `listener` whenever the backend answers 401 and the server refuses to refresh the session:
+ * the session, if there was one, has ended (`getSessionEnd` tells what is known of it). Not when
+ * the refresh fails in any other way. Returns the function that stops listening.
  */
 export const onSessionEnd = listenWith(sessionEndListeners);
 
@@ -117,15 +103,24 @@ export const bffClient = async <TSchema extends z.ZodType>(
   init?: RequestInit,
 ): Promise<z.output<TSchema>> => readResponseAs(await send(url, init), schema);
 
-/** Sends to the backend; on 401 refreshes the session once and sends again. */
+/**
+ * Sends to the backend; on 401 refreshes the session once and sends again. A refresh that gets no
+ * answer about the session rejects with that failure, not with the 401: the session may be live.
+ */
 const sendToBackend = async (path: string, init?: IApiRequestInit): Promise<Response> => {
   const url = `${BACKEND_PROXY_PATH}${path}`;
   const { timeoutMs, ...fetchInit } = init ?? {};
   const request: IApiRequestInit = { ...withWorkingCompany(fetchInit), timeoutMs };
-  let response = await send(url, request);
-  if (response.status === 401 && (await refreshSession())) response = await send(url, request);
-  if (response.status === 401) sessionEndListeners.forEach((listener) => listener());
-  return response;
+  const first = await send(url, request);
+  if (first.status !== 401) return first;
+
+  const refresh = await refreshSession(requestRefresh);
+  const last = refresh.outcome === ESessionRefresh.Renewed ? await send(url, request) : first;
+  if (last.status === 401) {
+    setSessionEnd(await readSessionEnd(last, refresh));
+    sessionEndListeners.forEach((listener) => listener());
+  }
+  return last;
 };
 
 const LISTENERS_BY_CODE = [

@@ -302,6 +302,26 @@ export class SessionsService {
     return ended === 1;
   }
 
+  /**
+   * Whether a change of roles ended this session while it was still live (FIN-01 UC 4.1, 6a). One
+   * that had already run out by then was over before the roles changed. The end moved `expiresAt`,
+   * so when it would have run out is worked out again from the login and the last request.
+   */
+  async wasEndedByRoleChange(id: string): Promise<boolean> {
+    const session = await this.prisma.session.findFirst({
+      where: { id, endReason: SessionEndReason.ROLE_CHANGED },
+      select: { createdAt: true, lastActivityAt: true, endedAt: true },
+    });
+    if (!session?.endedAt) {
+      return false;
+    }
+    const ranOutAt = Math.min(
+      session.createdAt.getTime() + this.maxSeconds * 1000,
+      session.lastActivityAt.getTime() + this.idleSeconds * 1000,
+    );
+    return session.endedAt.getTime() < ranOutAt;
+  }
+
   /** Whose session it is: the owner of a session, live or not. */
   async findOwnerId(id: string): Promise<string | null> {
     const session = await this.prisma.session.findFirst({

@@ -100,6 +100,8 @@ Với `LedgerWriteService.run`:
 - Mỗi request có JWT đều tra phiên trong database (`JwtStrategy`). Vì vậy xoá dòng là thu hồi ngay, và `request.user.role` luôn là quyền hiện tại. Không đọc quyền từ token.
 - Muốn đăng xuất một user ở mọi nơi (đổi mật khẩu, đổi quyền, khoá tài khoản): gọi `SessionsService.endAllOf` trong cùng transaction với thay đổi đó.
 - Refresh token dùng một lần. Gửi lại token cũ được coi là token đã lộ và kết thúc phiên đó.
+- `GET /auth/session` trả 204 khi phiên còn hiệu lực. Giao diện gọi route này ở mỗi lần chuyển trang nên nó có giới hạn riêng (`SESSION_CHECK_THROTTLE_LIMIT`) và được tính là thao tác như mọi request. Đừng thêm việc vào route này và đừng gọi nó theo đồng hồ: phiên sẽ không bao giờ hết hạn vì không thao tác.
+- Lý do phiên kết thúc không ra khỏi backend, trừ một: vai trò vừa đổi (`SESSION_ENDED_BY_ROLE_CHANGE`), chỉ trả cho token đúng chữ ký của phiên đó và khi phiên còn sống lúc bị kết thúc (`SessionsService.wasEndedByRoleChange`). Mọi lý do khác giữ 401 chung **(test)**.
 
 ### Nhật ký truy cập
 
@@ -198,6 +200,8 @@ Import chỉ được trỏ từ trái sang phải. Ngoài ra:
 - **State và form** có mục riêng bên dưới: [State](#state), [Form](#form).
 - **Style** viết bằng CSS Modules và biến `--mindra-*`. Repo không cài Tailwind, nên class kiểu `text-muted-foreground` không có tác dụng. Không viết mã màu, xem [Kiểu và giá trị](#kiểu-và-giá-trị).
 - **Guard ở router** (`RequireAuth`, `GuestOnly`) chỉ để người dùng khỏi vào trang họ không dùng được. Backend mới là nơi kiểm quyền.
+- **Kiểm lại phiên khi chuyển trang** là việc của `SessionGate` (`features/auth`), đặt trên mọi trang trong `router.tsx`: màn hình đích chỉ được dựng sau khi server trả lời phiên còn hay hết. Trang mới chỉ cần nằm dưới route đó, không tự gọi kiểm phiên; trang nằm ngoài `AppLayout` thì đặt dưới một `SessionGate` riêng, như màn hình đổi mật khẩu lần đầu **(test)**. Không kiểm phiên bằng `loader` của React Router: nó làm trang đích dựng trễ, trong khi các luồng đăng nhập, đăng xuất, chuyển pháp nhân cần trang đích dựng ngay.
+- **Phiên chỉ hết khi server nói là hết.** Chỉ khi server từ chối phiên bằng 401 ở bước đổi token (hoặc ngay sau khi đổi xong) thì người dùng mới về màn hình đăng nhập; cookie chỉ bị xóa vì lời từ chối đó. Riêng khi phiên kết thúc vì đổi vai trò, cookie refresh được giữ (token đó không mở được gì nữa) để thẻ nào của trình duyệt cũng hỏi được lý do **(test)**. Mất mạng, 429, 5xx, quá thời gian chờ thì giữ phiên và báo đúng lỗi đó.
 - **Dữ liệu nền của khung trang** (lời đọc mà menu, đầu trang gọi cho mọi người đăng nhập, ở trang nào cũng vậy) lấy `enabled` từ `useFrameDataEnabled()` của `@/features/auth`, và khi hook này sai thì hiện như không có dữ liệu, không dùng phần còn trong bộ nhớ đệm. Hook này sai với người chỉ có Hồ sơ của tôi: người đã nghỉ việc (backend từ chối mọi lời đọc đó) và người không có vai trò ở pháp nhân nào.
 - **Người không có vai trò ở pháp nhân nào** chỉ mở được các trang trong `isOpenWithoutCompany` của `features/auth/config.ts`; `RequireAuth` đưa mọi địa chỉ khác về Hồ sơ của tôi kèm hộp MSG-CHUNG-01. Trang mới mặc định đóng với họ, không phải làm gì. Khung trang cần biết ai chỉ có Hồ sơ của tôi thì dùng `isKeptToProfile`.
 - **Câu báo của khung trang** (cạnh `LoginNotice`) không hiện khi `user.hasResigned`: người đó chỉ đọc một câu.

@@ -537,7 +537,8 @@ describe('"Đề nghị chờ tôi duyệt" (FIN-01 Bảng 3.8)', () => {
 
       expect(await readKinds()).toEqual([PAYROLL_KIND, PAYROLL_KIND]);
       expect(screen.getByText(CODE_CHANGES_FAILED)).toBeInTheDocument();
-      expect(screen.getByRole('button', { name: 'Thử lại' })).toBeEnabled();
+      // The account button read the same list before the page opened, so the page reads it again.
+      await waitFor(() => expect(screen.getByRole('button', { name: 'Thử lại' })).toBeEnabled());
       await expectNoNumber();
     });
 
@@ -546,7 +547,8 @@ describe('"Đề nghị chờ tôi duyệt" (FIN-01 Bảng 3.8)', () => {
       renderApp();
 
       expect(await screen.findByText(CODE_CHANGES_FAILED)).toBeInTheDocument();
-      expect(screen.getByRole('button', { name: 'Thử lại' })).toBeEnabled();
+      // The account button read the same list before the page opened, so the page reads it again.
+      await waitFor(() => expect(screen.getByRole('button', { name: 'Thử lại' })).toBeEnabled());
       expect(screen.queryByText(EMPTY)).not.toBeInTheDocument();
       await expectNoNumber();
     });
@@ -581,7 +583,7 @@ describe('"Đề nghị chờ tôi duyệt" (FIN-01 Bảng 3.8)', () => {
 
       expect(await readRows()).toHaveLength(2);
       expect(screen.getByText(CODE_CHANGES_FAILED)).toBeInTheDocument();
-      expect(screen.getByText(/^Máy chủ phản hồi quá lâu/)).toBeInTheDocument();
+      expect(await screen.findByText(/^Máy chủ phản hồi quá lâu/)).toBeInTheDocument();
       await expectNoNumber();
     });
 
