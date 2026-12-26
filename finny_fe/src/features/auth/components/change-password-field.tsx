@@ -10,7 +10,7 @@ interface IChangePasswordFieldProps extends Omit<ComponentProps<'input'>, 'type'
   maxLength: number;
   label: string;
   isInvalid: boolean;
-  /** Shown under the field; an invalid field may have none (FIN-01 UC 4.2, 2e). */
+  /** Shown under the field, in place of the hint. */
   errorText?: string;
   hint?: string;
 }

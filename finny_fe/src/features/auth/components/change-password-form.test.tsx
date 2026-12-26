@@ -19,6 +19,7 @@ const POLICY = 'Mật khẩu chưa đạt yêu cầu. Hãy dùng từ 8 đến 1
 const MISMATCH = 'Mật khẩu nhập lại không khớp. Hãy nhập lại';
 const SAME = 'Mật khẩu mới trùng mật khẩu hiện tại. Hãy chọn mật khẩu khác';
 const WRONG = 'Mật khẩu hiện tại không đúng. Hãy nhập lại';
+const missing = (field: string): string => `Chưa nhập ${field}. Hãy nhập đủ ba ô mật khẩu`;
 const CURRENT = 'old-password1';
 const NEXT = 'new-password1';
 
@@ -82,6 +83,31 @@ describe('ChangePasswordForm', () => {
     },
   );
 
+  it('checks only the box being changed again (NFR 8)', async () => {
+    await renderForm();
+    await submit('', '', '');
+    await screen.findAllByRole('alert');
+    await userEvent.type(screen.getByLabelText(LABELS.current), CURRENT);
+
+    await waitFor(() => expect(screen.getAllByRole('alert')).toHaveLength(2));
+    expect(screen.getAllByRole('alert').map((alert) => alert.textContent)).toEqual([
+      missing(LABELS.next),
+      missing(LABELS.repeat),
+    ]);
+    expect(screen.getByLabelText(LABELS.current)).toHaveAttribute('aria-invalid', 'false');
+  });
+
+  it('sends a current password of spaces as typed, for the server to judge (NFR 22 f)', async () => {
+    const bodies = answerChange(() =>
+      HttpResponse.json({ code: EApiErrorCode.CurrentPasswordWrong }, { status: 403 }),
+    );
+    await renderForm();
+    await submit('  ', NEXT, NEXT);
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(WRONG);
+    expect(bodies).toEqual([{ currentPassword: '  ', newPassword: NEXT }]);
+  });
+
   it('reports unsaved input once a password is typed (v2.39, logout step 3)', async () => {
     await renderForm();
     expect(hasUnsavedChanges()).toBe(false);
@@ -91,17 +117,45 @@ describe('ChangePasswordForm', () => {
     expect(hasUnsavedChanges()).toBe(true);
   });
 
-  it('marks every empty field and names the first one (2e)', async () => {
+  it.each([
+    [
+      'names each of the three empty boxes under it',
+      ['', '', ''],
+      [missing(LABELS.current), missing(LABELS.next), missing(LABELS.repeat)],
+    ],
+    [
+      'names both new boxes when only the current one is filled in',
+      [CURRENT, '', ''],
+      [missing(LABELS.next), missing(LABELS.repeat)],
+    ],
+    [
+      'judges the policy of the new password beside empty boxes',
+      ['', 'abc', ''],
+      [missing(LABELS.current), POLICY, missing(LABELS.repeat)],
+    ],
+    [
+      'compares the current and the new password beside an empty repeat',
+      [CURRENT, CURRENT, ''],
+      [SAME, missing(LABELS.repeat)],
+    ],
+    [
+      'compares the two new passwords beside an empty current one',
+      ['', NEXT, 'new-password2'],
+      [missing(LABELS.current), MISMATCH],
+    ],
+    ['takes a box of spaces as filled in', [' ', '   ', '    '], [POLICY, MISMATCH]],
+  ] as const)('%s and sends nothing (2e, NFR 8)', async (_case, [current, next, repeat], texts) => {
+    const bodies = answerChange(() => new HttpResponse(null, { status: 204 }));
     await renderForm();
-    await submit('', '', '');
+    await submit(current, next, repeat);
 
     const alerts = await screen.findAllByRole('alert');
-    expect(alerts.map((alert) => alert.textContent)).toEqual([
-      'Chưa nhập Mật khẩu hiện tại. Hãy nhập đủ ba ô mật khẩu',
-    ]);
-    Object.values(LABELS).forEach((label) =>
-      expect(screen.getByLabelText(label)).toHaveAttribute('aria-invalid', 'true'),
+    expect(alerts.map((alert) => alert.textContent)).toEqual(texts);
+    const marked = Object.values(LABELS).filter(
+      (label) => screen.getByLabelText(label).getAttribute('aria-invalid') === 'true',
     );
+    expect(marked).toHaveLength(texts.length);
+    expect(bodies).toEqual([]);
   });
 
   it.each([
