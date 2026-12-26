@@ -41,6 +41,11 @@ export const EApiErrorCode = {
   /** The session in use ends by logging out, not from the list of sessions. */
   CannotEndCurrentSession: 'CANNOT_END_CURRENT_SESSION',
   InvalidRefreshToken: 'INVALID_REFRESH_TOKEN',
+  /**
+   * 401: a role was given to or taken from the user, which ended the session (FIN-01 UC 4.1, 6a).
+   * The one reason a caller is told, and only one who holds a token of that session.
+   */
+  SessionEndedByRoleChange: 'SESSION_ENDED_BY_ROLE_CHANGE',
   EmailTaken: 'EMAIL_TAKEN',
   /** Someone else saved the account after the form was opened. */
   UserChanged: 'USER_CHANGED',

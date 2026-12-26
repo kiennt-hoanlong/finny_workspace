@@ -39,6 +39,7 @@ const SETTINGS: Readonly<Record<string, string>> = {
   THROTTLE_TTL_MS: '60000',
   THROTTLE_LIMIT: '1000000',
   AUTH_THROTTLE_LIMIT: '1000000',
+  SESSION_CHECK_THROTTLE_LIMIT: '1000000',
   // Files go to the Cloud Storage emulator of docker-compose.test.yml, whatever the .env says: the
   // suite never writes to a real bucket. The bucket is made by global-setup.ts.
   GCS_BUCKET: 'finny-e2e',

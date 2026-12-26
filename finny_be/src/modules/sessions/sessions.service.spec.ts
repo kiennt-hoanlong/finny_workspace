@@ -147,6 +147,42 @@ describe('SessionsService', () => {
     expect(prisma.session.updateMany).not.toHaveBeenCalled();
   });
 
+  describe('wasEndedByRoleChange', () => {
+    const MINUTE = 60_000;
+    const before = (minutes: number): Date => new Date(NOW.getTime() - minutes * MINUTE);
+
+    it('asks for that reason only', async () => {
+      prisma.session.findFirst.mockResolvedValue(null);
+
+      await expect(service.wasEndedByRoleChange(SESSION_ID)).resolves.toBe(false);
+
+      expect(prisma.session.findFirst).toHaveBeenCalledWith({
+        where: { id: SESSION_ID, endReason: SessionEndReason.ROLE_CHANGED },
+        select: { createdAt: true, lastActivityAt: true, endedAt: true },
+      });
+    });
+
+    it.each([
+      ['a minute after its last request', 60, 1, true],
+      ['29 minutes after its last request', 60, 29, true],
+      ['as its thirty minutes ran out', 60, 30, false],
+      ['31 minutes after its last request', 60, 31, false],
+      ['a minute before its twelfth hour', 12 * 60 - 1, 1, true],
+      ['as its twelfth hour ran out', 12 * 60, 1, false],
+    ])(
+      'tells whether the session was live when it ended: %s',
+      async (_when, startedAgo, usedAgo, expected) => {
+        prisma.session.findFirst.mockResolvedValue({
+          createdAt: before(startedAgo),
+          lastActivityAt: before(usedAgo),
+          endedAt: NOW,
+        });
+
+        await expect(service.wasEndedByRoleChange(SESSION_ID)).resolves.toBe(expected);
+      },
+    );
+  });
+
   describe('the sessions working at a company (FIN-01 QT-16.2 a)', () => {
     const tx = { session: { count: jest.fn(), updateMany: jest.fn() } };
     const client = tx as unknown as Prisma.TransactionClient;

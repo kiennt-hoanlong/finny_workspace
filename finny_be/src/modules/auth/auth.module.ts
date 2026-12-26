@@ -18,6 +18,7 @@ import { PasswordChangeService } from './password-change.service';
 import { PasswordConfirmationService } from './password-confirmation.service';
 import { ScreenAccessController } from './screen-access.controller';
 import { ScreenAccessService } from './screen-access.service';
+import { SessionCheckController } from './session-check.controller';
 import { JwtStrategy } from './strategies/jwt.strategy';
 import { TemporaryLockService } from './temporary-lock.service';
 import { WorkingCompanyService } from './working-company.service';
@@ -32,7 +33,7 @@ import { WorkingCompanyService } from './working-company.service';
     PassportModule,
     JwtModule.register({}),
   ],
-  controllers: [AuthController, ScreenAccessController],
+  controllers: [AuthController, SessionCheckController, ScreenAccessController],
   providers: [
     AuthService,
     LoginAttemptsService,
