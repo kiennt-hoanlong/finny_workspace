@@ -66,6 +66,7 @@ export const ApprovalDialog = ({ requestId, onClose, onDecided }: IApprovalDialo
     : refusal(failure);
 
   const handleReject = (): void => {
+    approve.reset();
     const reason = form.getValues('reason').trim();
     setIsReasonMissing(!reason);
     if (!reason) return;

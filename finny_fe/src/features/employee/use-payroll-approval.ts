@@ -42,6 +42,11 @@ export const usePayrollApproval = ({ requestId, onApproved }: IPayrollApprovalOp
       setRefusal(null);
       check.mutate(requestId);
     },
+    /** Forgets what the last attempt was told: another action of the dialog begins. */
+    reset: (): void => {
+      setRefusal(null);
+      check.reset();
+    },
     error: refusal ?? check.error,
     isPending: check.isPending || confirmation.dialog.isPending,
     passwordDialog: confirmation.dialog,
