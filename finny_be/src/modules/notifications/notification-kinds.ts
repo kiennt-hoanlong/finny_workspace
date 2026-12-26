@@ -5,6 +5,7 @@ import type {
   EManualControlLevel,
   EPeriodLockConditionCode,
 } from '@finny/shared';
+import type { TAdminCommandJob } from '../../common/rules/admin-command-job';
 
 export const ENotificationKind = {
   TemporaryPassword: 'TEMP_PASSWORD',
@@ -18,6 +19,8 @@ export const ENotificationKind = {
   AccountLockedControl: 'CONTROL_ACCOUNT_LOCKED',
   AccountUnlockedControl: 'CONTROL_ACCOUNT_UNLOCKED',
   EmergencyLockControl: 'CONTROL_EMERGENCY_LOCK',
+  /** FIN-01 QT-48b d: to every CEO, the administration command did something under a document. */
+  AdminCommandControl: 'CONTROL_ADMIN_COMMAND',
   TemporaryLockRemovedControl: 'CONTROL_TEMP_LOCK_REMOVED',
   NameChangedControl: 'CONTROL_NAME_CHANGED',
   EmailChanged: 'EMAIL_CHANGED',
@@ -176,6 +179,19 @@ export interface INameChangedNotice extends IAccountChangeNotice {
 export interface IEmergencyLockNotice extends IAccountChangeNotice {
   /** Names of the companies the lock left without an active administrator. */
   companiesWithoutAdministrator: string[];
+}
+
+/** What the administration command did, under which signed document (FIN-01 Bảng 3.3a, QT-48b d). */
+export interface IAdminCommandNotice {
+  job: TAdminCommandJob;
+  /** Who ran the command. */
+  runBy: string;
+  accountName: string;
+  companyNames: string[];
+  documentNo: string;
+  /** `YYYY-MM-DD`. */
+  documentDate: string;
+  at: string;
 }
 
 /** Cells switched on for a role in the rows told at once (QT-40 d). */
@@ -585,6 +601,7 @@ export interface INotificationPayloads {
   [ENotificationKind.AccountLockedControl]: IAccountChangeNotice;
   [ENotificationKind.AccountUnlockedControl]: IAccountChangeNotice;
   [ENotificationKind.EmergencyLockControl]: IEmergencyLockNotice;
+  [ENotificationKind.AdminCommandControl]: IAdminCommandNotice;
   [ENotificationKind.TemporaryLockRemovedControl]: IAccountChangeNotice;
   [ENotificationKind.NameChangedControl]: INameChangedNotice;
   [ENotificationKind.EmailChanged]: IEmailChangedNotice;

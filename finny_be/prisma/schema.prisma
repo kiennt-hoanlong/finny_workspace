@@ -41,6 +41,9 @@ model User {
   /// Empty when the system locked the account, as it does when the employee resigns.
   lockedById         String?
   lockedBy           User?      @relation("UserLockedBy", fields: [lockedById], references: [id], onDelete: Restrict)
+  /// Written with every lock: this one is the emergency lock of a CEO (FIN-01 QT-10a), which only
+  /// the administration command opens again. Means nothing while the account is not locked.
+  isEmergencyLocked  Boolean    @default(false)
   /// Set with a temporary password: every screen but "change password" is refused until then.
   mustChangePassword Boolean    @default(false)
   /// A temporary password stops working after this moment.
@@ -71,6 +74,7 @@ model User {
   formerEmployees           Employee[]                @relation("EmployeeFormerUser")
   storedFilesUploaded       StoredFile[]              @relation("StoredFileUploadedBy")
   auditLogs                 AuditLog[]
+  adminCommandRuns          AdminCommandRun[]
 
   // FIN-03
   partnersCreated            Partner[]                   @relation("PartnerCreatedBy")
@@ -703,6 +707,29 @@ enum OutboxStatus {
   PENDING
   SENT
   FAILED
+}
+
+/// One finished run of the administration command, under the signed document it carried out
+/// (FIN-01 QT-48b). Written in the transaction of the job itself: a run that stops or fails leaves
+/// no row, and its document can still be used.
+model AdminCommandRun {
+  id           String   @id @default(uuid())
+  documentNo   String
+  /// `documentNo` without the differences of case and spacing. Unique: one document, one run.
+  documentKey  String   @unique
+  documentDate DateTime @db.Date
+  signedBy     String
+  runBy        String
+  /// A value of EAdminCommandJob. Text, because the list grows.
+  job          String   @db.VarChar(50)
+  targetUserId String
+  targetUser   User     @relation(fields: [targetUserId], references: [id], onDelete: Restrict)
+  /// The companies the document names, in its order.
+  companyIds   String[]
+  finishedAt   DateTime @default(now())
+
+  @@index([targetUserId])
+  @@map("admin_command_runs")
 }
 
 /// Control notifications, written in the same transaction as the change they report and sent

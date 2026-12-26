@@ -67,6 +67,11 @@ export interface IUserActions {
   canReissuePassword: boolean;
   canLock: boolean;
   canUnlock: boolean;
+  /**
+   * The caller would have "Mở khóa", but a CEO locked the account in an emergency: a signed
+   * document is the only way to open it again (UC 4.5, M1b). Never `true` with `canUnlock`.
+   */
+  isUnlockByDocumentOnly: boolean;
   canRemoveTempLock: boolean;
   canEmergencyLock: boolean;
   /** "Kết thúc tất cả phiên" (FIN-01 UC 4.12, K1d): someone else of the working company. */

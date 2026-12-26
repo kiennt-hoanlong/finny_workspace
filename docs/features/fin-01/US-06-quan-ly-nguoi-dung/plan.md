@@ -49,3 +49,53 @@
 - Số lần trong câu khóa tạm không vượt `LOGIN_MAX_ATTEMPTS`: các lượt gửi cùng lúc có thể đếm quá ngưỡng nhưng chỉ chừng đó mật khẩu được kiểm (review).
 - Dòng gợi ý dưới ô Pháp nhân mặc định đổi theo Bảng 4.4 dòng 4: "Chỉ chọn trong các pháp nhân người này có vai trò" (review).
 - Giới hạn đã biết (review): trang chi tiết hiện "Tự điền ở lần gán vai trò đầu tiên" khi không có pháp nhân nào chọn được, kể cả người có vai trò mà mọi pháp nhân đều ngừng hoạt động; API chi tiết chưa trả thông tin có vai trò ở đâu hay không.
+
+## Bổ sung theo bản BA ngày 2026-12-25: tài khoản bị khóa khẩn không mở khóa trên màn hình (TASK-1360)
+
+Nguyên nhân: đặc tả thay đổi. Bản v2.39 trong repo ghi "một quản trị viên khác mở ở 4.5" (QT-10a e, M1b cũ) và code làm đúng bản đó (R12). Bản BA ngày 2026-12-25 (finny-tai-lieu-ba `docs/r0-fin-01.md`, commit `5f69317`) đổi thành chỉ mở theo văn bản qua lệnh QT-48. Không phải sai sót khi code, không thêm bài học.
+
+| # | Việc | TC | File |
+| - | ---- | -- | ---- |
+| 1 | Dùng chung: mã lỗi `USER_EMERGENCY_LOCKED`; một trường boolean mới trong `IUserActions` (người xem lẽ ra có nút Mở khóa nhưng tài khoản bị khóa khẩn); build lại `@finny/shared` | — | `packages/shared/src/api-error.ts`, `user-admin.ts` |
+| 2 | Migration chỉ thêm: cột `users.isEmergencyLocked` kiểu boolean, mặc định `false`; cùng file đó đánh dấu tài khoản đang bị khóa khẩn từ trước bằng cách nối với nhật ký. Test migration viết trước, trên cơ sở dữ liệu riêng | E13, E14 | `finny_be/prisma/schema.prisma`, `prisma/migrations/<mới>/migration.sql`, `test/emergency-lock-flag-migration.e2e-spec.ts` (theo mẫu `login-attempt-method-migration.e2e-spec.ts`) |
+| 3 | Mọi câu lệnh khóa ghi dấu ngay trong câu `updateMany` đổi trạng thái: khóa khẩn ghi `true`; khóa tay và tự khóa khi nghỉ việc ghi `false`. Dòng nhật ký của lần khóa ghi thêm trường này | H27, H28, E15 | `modules/users/user-locks.service.ts` (`lockIn`), `modules/scheduler/resignation-job.service.ts` (`lock`) |
+| 4 | Mở khóa từ chối ngay trong câu lệnh ghi có điều kiện; khi không khớp thì đọc lại để nêu lý do theo thứ tự: không Đã khóa, bị khóa khẩn, đã nghỉ việc. Lần mở khóa thành công đặt dấu về `false`. Sửa test e2e `R12` cho khớp quy tắc mới (xem dưới) | R18, R19, R20, R21, E12, E19 | `modules/users/user-credentials.service.ts` (`unlock`), `user-locks.service.ts`, `user-admin.errors.ts`, `test/user-locks.e2e-spec.ts` |
+| 5 | Nút của trang chi tiết: `canUnlock` sai khi bị khóa khẩn, trường mới đúng khi người xem có quyền mở khóa; API chi tiết đọc dấu; khai Swagger; schema của test e2e và các `NO_ACTIONS` trong test | H27, H28, E10 | `modules/users/user-admin.rules.ts` và spec, `user-directory.service.ts`, `dto/user-detail-response.dto.ts`, `test/support/schemas.ts`, `test/users.e2e-spec.ts` |
+| 6 | Frontend: schema và dữ liệu mẫu thêm trường mới; chữ xám M1b đặt ở vùng nút của tiêu đề, đứng ngoài menu "…" ở máy tính bảng và điện thoại; khóa locale mới ở `vi` và `en` | H27, H29, E17, R19 | `finny_fe/src/features/user/schemas.ts`, `components/user-action-buttons.tsx` (đang 178 dòng: tách component con nếu vượt 200), `components/user.module.css`, `i18n/locales/{vi,en}/user.json`, `test-utils/msw/fixtures.ts`, `components/user-detail.test.tsx`, `pages/user-pages.test.tsx` |
+| 7 | Frontend: thêm mã lỗi mới vào `STALE_ACCOUNT_CODES`, để trang mở từ trước hiện câu "tài khoản đã thay đổi" đang có rồi tải lại | E11 | `finny_fe/src/features/user/format.ts`, `components/user-detail.test.tsx` |
+| 8 | Trang chi tiết đọc lại từ máy chủ mỗi lần hiện lại (Back, mở lại trong vòng một phút). Đặt `staleTime: 0` cho `userDetailOptions` (session điều phối đã chốt, xem dưới) | H30, E18 | `finny_fe/src/features/user/queries.ts`, `pages/user-pages.test.tsx` |
+| 9 | Câu lệnh tính lại dấu khóa khẩn, dùng sau khi quay lui về bản backend trước rồi lên lại; test chạy đúng câu lệnh trong tài liệu | E16 | `docs/operations.md` mục 5, `test/emergency-lock-flag-migration.e2e-spec.ts` |
+| 10 | Tài liệu: dòng `POST /users/:id/unlock` trong bảng route (từ chối tài khoản bị khóa khẩn) | — | `finny_be/README.md` |
+| 11 | Chạy lint, prettier, type-check, test của backend và frontend, `i18n:check`, test e2e của backend (có đổi schema Prisma và migration) | mọi case trên | — |
+
+### Test hiện có phải đổi
+
+- `finny_be/test/user-locks.e2e-spec.ts`, test `R12 is undone by another administrator, never by the locked one (M1b)`: đang mong `canUnlock: true`, lời gọi mở khóa trả 200, tài khoản về `ACTIVE` và có một email mật khẩu tạm. Đổi thành: `canUnlock: false`, trường mới `true`, lời gọi trả 409 `USER_EMERGENCY_LOCKED`, tài khoản vẫn `LOCKED`, không có email mật khẩu tạm; vế "người bị khóa tự mở bằng phiên cũ nhận 401" giữ nguyên. Đây là R18 và R21 mới.
+- Mọi chỗ so `actions` bằng `toEqual({ ...NO_ACTIONS, ... })` phải thêm trường mới vào `NO_ACTIONS`: `finny_be/test/user-locks.e2e-spec.ts`, `finny_be/test/users.e2e-spec.ts`, `finny_be/src/modules/users/user-admin.rules.spec.ts`, `finny_fe/src/features/user/components/user-detail.test.tsx`, `finny_fe/src/pages/user-pages.test.tsx`, `finny_fe/src/test-utils/msw/fixtures.ts`.
+
+### Quyết định kỹ thuật (TASK-1360)
+
+- **Lưu một cột boolean có mặc định, không suy từ nhật ký mỗi lần mở khóa.** Nhật ký bị xóa theo hạn lưu (`RETENTION_PURGE`) và chỉ `AuditLogService` được đụng tới bảng đó, nên quy tắc không thể dựa lâu dài vào dòng `EMERGENCY_LOCK`. Cột boolean không cho null vì bộ lọc `not` của Prisma bỏ qua dòng null: cột loại khóa cho phép null sẽ làm mọi tài khoản khóa thường không mở được nếu viết điều kiện sơ ý.
+- **Migration một lần là đủ** (`docs/operations.md` mục 5: thêm cột có default làm trong một release). Bản backend trước không nhắc tới cột này trong câu lệnh nào nên chạy tiếp được (E14).
+- **Đánh dấu dữ liệu cũ bằng thời điểm khóa.** Điều kiện: tài khoản đang `LOCKED` và có dòng nhật ký `action = 'EMERGENCY_LOCK'`, `objectType = 'USER'`, `objectId` là tài khoản đó, mà `after.lockedAt` bằng đúng `users.lockedAt`. Mở khóa xóa `lockedAt` và lần khóa sau ghi thời điểm mới, nên trùng thời điểm nghĩa là lần khóa hiện tại chính là lần khóa khẩn; tài khoản đã được mở, hoặc đã mở rồi khóa tay lại, không khớp. Căn cứ DEC-002: `status`, `lockedAt` trong `after` không thuộc `PERSONAL_DATA_FIELDS` nên lưu dạng thường, không mã hóa; migration chỉ đọc `audit_logs` (trigger cấm sửa, xóa); chỉ mục `(objectType, objectId, seq)` phục vụ phép nối.
+- **Migration không ghi dòng nhật ký và không đổi `updatedAt`.** Dấu chỉ chép lại một việc nhật ký đã có; migration không tính được mã kiểm tra nối chuỗi (DEC-002: chỉ `AuditLogService` ghi). Giữ `updatedAt` để biểu mẫu sửa đang mở vẫn lưu được (cơ chế của E03).
+- **Hai bản backend không phục vụ cùng lúc khi deploy bình thường**: container cũ bị thay rồi container mới mới chạy `prisma migrate deploy`. Bản trước chỉ chạy trên cơ sở dữ liệu mới khi quay lui. Trong lúc đó nó khóa khẩn mà không đặt dấu, và mở khóa hay khóa lại mà không sửa dấu. Sau khi lên lại bản mới, chạy câu lệnh tính lại dấu (việc 9): cùng điều kiện như lúc đánh dấu dữ liệu cũ, đặt cả `true` lẫn `false`. Bản mới cũng tự ghi đè dấu ở mọi lần khóa (việc 3, E15).
+- **Từ chối nằm trong chính câu lệnh ghi.** `where` của `updateMany` thêm `isEmergencyLocked: false` cạnh `status: LOCKED` và điều kiện chưa nghỉ việc; không đọc rồi kiểm rồi ghi. Mật khẩu tạm được băm trước transaction như hiện nay nhưng chỉ gửi sau khi lưu, nên lời từ chối không gửi gì.
+- **Bị khóa khẩn và đã nghỉ việc thì trả mã của khóa khẩn**: trang không có nút nên hộp M1a không mở được, và Nhân sự ghi nhận làm việc lại cũng không gỡ được lý do này.
+- **Lời từ chối không ghi dòng Bị từ chối**: QT-34 h liệt kê các lý do được ghi và không có lý do này; kiểm thêm 5 ghi "Không có số liệu". Cũng như M1a hiện nay.
+- **Máy chủ quyết định ai thấy chữ xám** qua trường mới của `actions`: đúng khi người xem có ô Xóa của FIN-01, tài khoản trong phạm vi quản trị, Đã khóa và bị khóa khẩn. Lý do chọn nhóm người này ghi ở mục 4 của story. Frontend chỉ hiện theo trường đó.
+- **Không thêm câu mới cho trang mở từ trước**: dùng câu `action.stale` đang có; sau khi tải lại, chữ xám M1b hiện ở chỗ của nút.
+- **Dấu chỉ mất khi mở khóa bằng lệnh quản trị (US-15).** Gỡ vai trò Quản trị, đổi email, làm việc lại không đổi dấu: QT-10a e gắn quy tắc với tài khoản bị khóa khẩn, không với vai trò.
+
+### Đọc lại trang chi tiết khi Back (bài học L-004), đã chốt
+
+Truy vấn chi tiết người dùng trước đây dùng `staleTime` mặc định 60 giây, nên Back trong khoảng đó còn hiện nút của trạng thái cũ (E18); máy chủ vẫn từ chối (R18). Session điều phối chốt ngày 2026-12-25: đặt `staleTime: 0` cho `userDetailOptions`, theo mẫu đang có ở `features/journal`, `cash-source`, `cash-flow`. Đây là cấu hình truy vấn, không phải cách kiểm phiên viết riêng. Trong lúc đọc lại, trang hiện dữ liệu cũ một nhịp rồi thay bằng dữ liệu mới.
+
+### Đã kiểm bằng thực nghiệm và khác với bảng việc khi làm
+
+- **So thời điểm khóa:** so dạng chữ, `after ->> 'lockedAt' = to_char("lockedAt", 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')`, không ép kiểu. Cột là `TIMESTAMP(3)` không múi giờ, Prisma ghi giờ UTC; nhật ký ghi `toISOString()`. Test migration chạy trên database đặt múi giờ `Asia/Ho_Chi_Minh` với mili giây `.120` và `.007`; E16 chạy câu lệnh trên dòng nhật ký do chính ứng dụng ghi.
+- **Câu mở khóa là một `UPDATE` duy nhất**: đã xem SQL Prisma sinh ra, điều kiện trạng thái, dấu khóa khẩn và nghỉ việc đều nằm trong `WHERE` của câu đó. Cột không cho null nên không vướng cách `not` bỏ qua null.
+- **`findDirectors` chỉ lấy người đang hoạt động**: điều kiện `ACTIVE_USER_WHERE`, loại người Đã khóa và người đã nghỉ việc ở mọi hồ sơ (test H03 của US-15).
+- Trường mới của `IUserActions` là `isUnlockByDocumentOnly`.
+- Test của TASK-1360 nằm ở file riêng `finny_be/test/emergency-lock.e2e-spec.ts`; E16 ở file đó thay vì file test migration, vì phải mở khóa qua API. Test `R12` cũ trong `user-locks.e2e-spec.ts` đổi thành R18, R21.
+- Phần "người đã nghỉ việc chỉ xem Hồ sơ của tôi" mới có trên `develop` không đụng tới các file của plan này; người đã nghỉ việc bị `ResignedGuard` chặn trước khi tới route mở khóa.

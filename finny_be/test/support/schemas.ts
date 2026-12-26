@@ -437,6 +437,7 @@ export const userDetailSchema = z.strictObject({
     canReissuePassword: z.boolean(),
     canLock: z.boolean(),
     canUnlock: z.boolean(),
+    isUnlockByDocumentOnly: z.boolean(),
     canRemoveTempLock: z.boolean(),
     canEmergencyLock: z.boolean(),
     canEndSessions: z.boolean(),
