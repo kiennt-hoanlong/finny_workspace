@@ -241,6 +241,21 @@ describe('FIN-01 UC 4.1 6a: asking whether the session still stands', () => {
     });
   });
 
+  it('refuses the sessions on the other devices once the password is changed (E60)', async () => {
+    const { token } = await open();
+    const elsewhere = await open();
+    expect((await check(elsewhere.token)).status).toBe(204);
+
+    const changed = await app.api.post('/auth/change-password', {
+      token,
+      body: { currentPassword: PASSWORD, newPassword: 'N3w-passw0rd' },
+    });
+
+    expect(changed.status).toBe(204);
+    expect(answerOf(await check(elsewhere.token))).toEqual(UNAUTHENTICATED);
+    expect(answerOf(await refresh(elsewhere.refreshToken))).toEqual(REFRESH_REFUSED);
+  });
+
   it('refuses a session that never was (R10), and a request without a token (R08)', async () => {
     const unknown = sign({ sub: qc.id, sid: randomUUID() }, accessSecret);
 

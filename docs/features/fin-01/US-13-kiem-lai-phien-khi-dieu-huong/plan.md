@@ -88,6 +88,7 @@ Story chạm vào code của TASK-1313 ở bốn chỗ và phải giữ nguyên 
 - **TASK-1335: sai sót khi code.** Bảng kiểm 4.1 dòng 1 (thao tác lúc 09:31 thì về đăng nhập) có từ v2.39 và giống hệt ở bản 25/12/2026. Chưa tìm thấy phần nào của bug này do tài liệu thay đổi.
 - **TASK-1338: cả hai.** Câu "vì vai trò của bạn vừa thay đổi" chưa có ở v2.39, có từ bản 22/12/2026 (US-02 ghi nhận ngày 23/12): tài liệu thay đổi. Lần bấm đầu vẫn ở Trang chủ: sai sót khi code, cùng gốc với TASK-1339.
 - **TASK-1341** (Back sau khi đăng xuất không có câu báo; nhận thêm ngày 26/12/2026): tài liệu thay đổi. Bản v2.39 của bước 6a chưa có phần Back sau khi đăng xuất, bản ngày 25/12/2026 có. Đã được sửa bởi cơ chế của story này (H11, H20), không cần code thêm.
+- **TASK-1347** (đổi mật khẩu, thiết bị khác vẫn ở Trang chủ; nhận thêm ngày 26/12/2026): sai sót khi code, cùng gốc với TASK-1339. Máy chủ đã kết thúc mọi phiên khi đổi mật khẩu; giao diện không biết. Đã được sửa bởi cơ chế của story này (E60), chỉ thêm test.
 - Bài học đã có: L-004. Sau khi merge, dòng "Cơ chế dùng chung" của L-004 ghi: `SessionGate` (`finny_fe/src/features/auth/components/session-gate.tsx`), gắn ở `src/router.tsx`; trang mới chỉ cần nằm dưới route đó, không tự gọi kiểm phiên.
 
 ## Ghi chú cho /work và /release
