@@ -5,6 +5,8 @@ import { useMutation } from '@tanstack/react-query';
 
 import { hasErrorCode, isApiError } from '@/lib';
 
+import { PASSWORD_REFUSAL_CODES } from './format';
+
 import type { IConfirmPasswordDialogProps } from './types';
 
 interface IPasswordConfirmationOptions<TVariables, TData> {
@@ -19,10 +21,8 @@ interface IPasswordConfirmationOptions<TVariables, TData> {
 }
 
 const PASSWORD_CODES: EApiErrorCode[] = [
-  EApiErrorCode.PasswordConfirmationWrong,
+  ...PASSWORD_REFUSAL_CODES,
   EApiErrorCode.PasswordConfirmationRequired,
-  EApiErrorCode.LoginLocked,
-  EApiErrorCode.LoginLockStarted,
 ];
 
 interface IPasswordConfirmation<TVariables> {

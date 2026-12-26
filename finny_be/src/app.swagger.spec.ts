@@ -37,6 +37,7 @@ import { PayrollRequestDecisionsService } from './modules/employees/payroll/payr
 import { PayrollRequestReadsService } from './modules/employees/payroll/payroll-request-reads.service';
 import { PayrollRequestSubmissionsService } from './modules/employees/payroll/payroll-request-submissions.service';
 import { PayrollRequestsController } from './modules/employees/payroll/payroll-requests.controller';
+import { PriorLeaverWritesService } from './modules/employees/prior-leaver-writes.service';
 import { InternalCompaniesController } from './modules/partners/internal-companies.controller';
 import { PartnerAccessService } from './modules/partners/partner-access.service';
 import { PartnerBalancesService } from './modules/partners/partner-balances.service';
@@ -115,6 +116,7 @@ const SERVICES = [
   DepartmentStatusService,
   EmployeeReadsService,
   EmployeeWritesService,
+  PriorLeaverWritesService,
   EmployeeLifecycleService,
   BankDocumentsService,
   PayrollRequestSubmissionsService,

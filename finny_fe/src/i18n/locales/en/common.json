@@ -102,9 +102,10 @@
       "mismatch": "The repeated password does not match. Please enter it again",
       "sameAsCurrent": "The new password is the same as the current one. Choose a different password",
       "currentWrong": "The current password is incorrect. Please try again",
-      "submit": "Change password",
-      "submitting": "Changing password…",
-      "backToProfile": "Back to My profile"
+      "description": "Once it is changed, all of your sessions end, including this one.",
+      "cancel": "Cancel",
+      "submit": "Save",
+      "submitting": "Saving…"
     },
     "brand": {
       "tagline": "In-house accounting for the companies of Hoàn Long",
@@ -114,14 +115,13 @@
     "confirmPassword": {
       "title": "Confirm with your password",
       "description": "Enter your current password to continue.",
-      "password": "Password",
+      "password": "Current password",
       "wrong": "Incorrect password. Please enter your password again",
       "cancel": "Cancel",
       "close": "Close",
       "submit": "Confirm",
       "submitting": "Checking…",
-      "ownPassword": "Your password",
-      "hint": "Enter your password again to confirm"
+      "deed": "{{deed}}: your password is needed again. Enter the password you use now"
     },
     "logoutUnsaved": {
       "title": "Unsaved data will be lost. Log out anyway?",

@@ -6,8 +6,10 @@ import type { IWorkingCompany } from '@finny/shared';
 
 import type {
   IChangePasswordErrorText,
+  ILockText,
   ILoginErrorText,
   IPasswordConfirmationErrorText,
+  IPasswordFieldRefusal,
   TLoginErrorKey,
 } from './types';
 
@@ -31,13 +33,20 @@ const LOGIN_ERROR_BY_CODE: Partial<Record<EApiErrorCode, TLoginErrorKey>> = {
 const LOCK_CODES: EApiErrorCode[] = [EApiErrorCode.LoginLockStarted, EApiErrorCode.LoginLocked];
 
 /**
- * When the temporary lock an attempt ran into ends: `retryAfterSeconds` after `attemptedAt`, the
- * time the attempt was sent (ms). `null` for any other failure, and for a lock that does not say
- * when it ends.
+ * What to say about the temporary lock an attempt ran into, at login or where a signed-in user types
+ * their password again: the wrong password that started it names how many there were (3b), a later
+ * try only when it ends (3c). It ends `retryAfterSeconds` after `attemptedAt`, the time the attempt
+ * was sent (ms). `null` for any other failure, and for a lock that does not say when it ends.
  */
-const getLockedUntil = (error: unknown, attemptedAt: number): Date | null => {
+const getLockText = (error: unknown, attemptedAt: number): ILockText | null => {
   if (!hasErrorCode(error, ...LOCK_CODES) || error.retryAfterSeconds === undefined) return null;
-  return new Date(attemptedAt + error.retryAfterSeconds * MS_PER_SECOND);
+  const lockedUntil = new Date(attemptedAt + error.retryAfterSeconds * MS_PER_SECOND);
+  const { code, failedAttempts } = error;
+  // Without the number, the message of a later try still says the end.
+  if (code !== EApiErrorCode.LoginLockStarted || failedAttempts === undefined) {
+    return { key: 'auth.locked', lockedUntil };
+  }
+  return { key: 'auth.lockStarted', lockedUntil, failedAttempts };
 };
 
 /** What to tell the visitor about a refused login, chosen by the error code. */
@@ -46,16 +55,15 @@ export const getLoginErrorText = (error: unknown, attemptedAt: number): ILoginEr
   if (!isApiError(error)) return { key: 'auth.unavailable' };
   const key = LOGIN_ERROR_BY_CODE[error.code] ?? 'auth.unavailable';
   if (!LOCK_CODES.includes(error.code)) return { key };
-  const lockedUntil = getLockedUntil(error, attemptedAt);
   // A lock that does not say when it ends cannot be written as "locked until".
-  if (!lockedUntil) return { key: 'auth.rateLimited' };
-  const { failedAttempts } = error;
-  if (error.code !== EApiErrorCode.LoginLockStarted) return { key, lockedUntil };
-  // 3b names the number of wrong passwords; without it, the message of 3c still says the end.
-  return failedAttempts === undefined
-    ? { key: 'auth.locked', lockedUntil }
-    : { key, lockedUntil, failedAttempts };
+  return getLockText(error, attemptedAt) ?? { key: 'auth.rateLimited' };
 };
+
+/** The refusals that are about the password typed again, not about the action itself. */
+export const PASSWORD_REFUSAL_CODES: EApiErrorCode[] = [
+  EApiErrorCode.PasswordConfirmationWrong,
+  ...LOCK_CODES,
+];
 
 /** What the dialog that asks for the password again says about a refusal (FIN-01 UC 4.2, 2f). */
 export const getPasswordConfirmationErrorText = (
@@ -65,27 +73,40 @@ export const getPasswordConfirmationErrorText = (
   if (hasErrorCode(error, EApiErrorCode.PasswordConfirmationWrong)) {
     return { key: 'auth.confirmPassword.wrong' };
   }
-  const lockedUntil = getLockedUntil(error, attemptedAt);
-  return lockedUntil ? { key: 'auth.locked', lockedUntil } : { key: getErrorTextKey(error) };
+  return getLockText(error, attemptedAt) ?? { key: getErrorTextKey(error) };
 };
 
-const CHANGE_PASSWORD_ERROR_BY_CODE: Partial<
-  Record<EApiErrorCode, IChangePasswordErrorText['key']>
-> = {
-  [EApiErrorCode.CurrentPasswordWrong]: 'auth.changePassword.currentWrong',
-  [EApiErrorCode.NewPasswordSameAsCurrent]: 'auth.changePassword.sameAsCurrent',
-  [EApiErrorCode.ValidationFailed]: 'auth.changePassword.policy',
+const PASSWORD_FIELD_REFUSALS: Partial<Record<EApiErrorCode, IPasswordFieldRefusal>> = {
+  [EApiErrorCode.CurrentPasswordWrong]: {
+    field: 'currentPassword',
+    key: 'auth.changePassword.currentWrong',
+  },
+  [EApiErrorCode.NewPasswordSameAsCurrent]: {
+    field: 'newPassword',
+    key: 'auth.changePassword.sameAsCurrent',
+  },
+  [EApiErrorCode.ValidationFailed]: { field: 'newPassword', key: 'auth.changePassword.policy' },
 };
 
-/** What the change-password form says about a refusal of the server (FIN-01 UC 4.2, 2a to 2d). */
+/** The refusal of a changed password that is about one box (FIN-01 UC 4.2, 2a, 2b and 2d). */
+export const getPasswordFieldRefusal = (error: unknown): IPasswordFieldRefusal | null =>
+  (isApiError(error) ? PASSWORD_FIELD_REFUSALS[error.code] : null) ?? null;
+
+/**
+ * What the change of password says about any other failure: the lock (2a), or the common sentence,
+ * with the code to look it up by when the failure was not expected (NFR 14).
+ */
 export const getChangePasswordErrorText = (
   error: unknown,
   attemptedAt: number,
 ): IChangePasswordErrorText => {
-  const lockedUntil = getLockedUntil(error, attemptedAt);
-  if (lockedUntil) return { key: 'auth.locked', lockedUntil };
-  const key = isApiError(error) ? CHANGE_PASSWORD_ERROR_BY_CODE[error.code] : undefined;
-  return { key: key ?? getErrorTextKey(error) };
+  const lockText = getLockText(error, attemptedAt);
+  if (lockText) return lockText;
+  const key = getErrorTextKey(error);
+  if (key === 'error.unexpected' && isApiError(error) && error.requestId) {
+    return { key: 'error.unexpectedWithCode', code: error.requestId };
+  }
+  return { key };
 };
 
 export const formatCompanyLabel = ({ code, name }: IWorkingCompany): string => `${code} · ${name}`;

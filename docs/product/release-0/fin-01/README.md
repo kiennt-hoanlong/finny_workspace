@@ -4,6 +4,8 @@ Mục lục tra cứu của phân hệ. Mỗi use case một file; mở đúng f
 
 Ngày 2026-12-10 đã cập nhật lên v2.39: use case 4.1 đến 4.5; trong `rules.md` các dòng QT-06, QT-08, QT-26.1c, QT-29, QT-46.7, QT-47.2 và dòng Bảng 3.3a về Tổng giám đốc; NFR 8 và 19 trong `examples-and-nfr.md`. Phần còn lại vẫn theo bản cũ (khoảng v2.22).
 
+Ngày 2026-12-25 (TASK-1359) đã cập nhật riêng các đoạn về hồ sơ người đã nghỉ trước khi dùng Finny (QT-43.8) theo `finny-tai-lieu-ba`, `docs/r0-fin-01.md`, commit 5f69317: `rules.md` (QT-43.8, QT-21 ý b, Bảng 3.3b, 3.6, 3.8), `uc-4-08-quan-ly-ho-so-nhan-vien.md`, `sequences.md` (biểu đồ 16), `use-cases.md` (nhóm C), `system-jobs.md` (việc 00:00, 02:00).
+
 - Đặc tả gốc: [tài liệu bàn giao R0](https://claude.ai/artifact/PGmuWENSWmtMtWFcVkxR88)
 - Figma: [page FIN-01](https://www.figma.com/design/7PUbmoUj7hNky7AcbRKt8d/?node-id=382-697), màn hình lối vào [382:700](https://www.figma.com/design/7PUbmoUj7hNky7AcbRKt8d/?node-id=382-700)
 
@@ -25,7 +27,7 @@ Ngày 2026-12-10 đã cập nhật lên v2.39: use case 4.1 đến 4.5; trong `r
 | 4.5 | [Khóa và mở khóa người dùng](uc-4-05-khoa-va-mo-khoa-nguoi-dung.md) | [382:1101](https://www.figma.com/design/7PUbmoUj7hNky7AcbRKt8d/?node-id=382-1101) | QT-02, QT-03b, QT-04, QT-05, QT-07, QT-09, QT-10, QT-10a, QT-11, QT-23.4, QT-33, QT-34, QT-43, QT-46, QT-48. |
 | 4.6 | [Khai báo pháp nhân](uc-4-06-khai-bao-phap-nhan.md) | [382:1129](https://www.figma.com/design/7PUbmoUj7hNky7AcbRKt8d/?node-id=382-1129) | QT-11 đến QT-16, QT-16.3, QT-32, QT-33, QT-34, QT-36, QT-36c, QT-37, QT-38, QT-45, QT-46, QT-48. |
 | 4.7 | [Khai báo phòng ban](uc-4-07-khai-bao-phong-ban.md) | [382:1145](https://www.figma.com/design/7PUbmoUj7hNky7AcbRKt8d/?node-id=382-1145) | QT-17, QT-20, QT-26, QT-31.6, QT-32, QT-33, QT-34, QT-46. |
-| 4.8 | [Quản lý hồ sơ nhân viên](uc-4-08-quan-ly-ho-so-nhan-vien.md) | [382:1161](https://www.figma.com/design/7PUbmoUj7hNky7AcbRKt8d/?node-id=382-1161) | QT-03b, QT-10, QT-11, QT-19, QT-21, QT-21a, QT-21b, QT-21c, QT-22, QT-23, QT-23.1a, QT-31.6, QT-32, QT-33, QT-34, QT-43, QT-43.6, QT-43.7, QT-44, QT-46. |
+| 4.8 | [Quản lý hồ sơ nhân viên](uc-4-08-quan-ly-ho-so-nhan-vien.md) | [382:1161](https://www.figma.com/design/7PUbmoUj7hNky7AcbRKt8d/?node-id=382-1161) | QT-03b, QT-10, QT-11, QT-19, QT-21, QT-21a, QT-21b, QT-21c, QT-22, QT-23, QT-23.1a, QT-31.6, QT-32, QT-33, QT-34, QT-43, QT-43.6, QT-43.7, QT-43.8, QT-44, QT-46. |
 | 4.9 | [Gán vai trò theo pháp nhân](uc-4-09-gan-vai-tro-theo-phap-nhan.md) | [382:1183](https://www.figma.com/design/7PUbmoUj7hNky7AcbRKt8d/?node-id=382-1183) | QT-03b, QT-07, QT-11, QT-16, QT-25, QT-26, QT-27, QT-32, QT-33, QT-34, QT-36, QT-37, QT-38, QT-43.7, QT-45, QT-46. |
 | 4.10 | [Vai trò Xem báo cáo xem cả pháp nhân](uc-4-10-vai-tro-xem-bao-cao-xem-ca-phap-nhan.md) | [382:1199](https://www.figma.com/design/7PUbmoUj7hNky7AcbRKt8d/?node-id=382-1199) | QT-26, QT-34 |
 | 4.11 | [Cấu hình vai trò và ma trận quyền](uc-4-11-cau-hinh-vai-tro-va-ma-tran-quyen.md) | [382:1215](https://www.figma.com/design/7PUbmoUj7hNky7AcbRKt8d/?node-id=382-1215) | QT-03b, QT-24, QT-26, QT-29 đến QT-34, QT-31.6, QT-39, QT-40, QT-41, QT-46. |

@@ -66,7 +66,7 @@ const EmployeesContent = () => {
           onClose={() => setIsCreating(false)}
           onSaved={(saved) => {
             void navigate(getEmployeePath(saved.id), {
-              state: { notice: t('done.saved', { code: saved.code }) },
+              state: { notice: t('done.added', { code: saved.code }) },
             });
           }}
         />

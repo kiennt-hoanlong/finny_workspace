@@ -86,19 +86,23 @@ const checkInitialPayrollAccount = (
 /**
  * UC 4.8, 5a, 5e, 5g, 5k: every broken field of the record form at once. `isChecked` tells which
  * fields to look at: all of them for a new record, those whose value changed for an edit (QT-22).
- * The name is not asked for when an account is linked: it comes from the account (QT-21l).
+ * The name is not asked for when an account is linked: it comes from the account (QT-21l), nor the
+ * citizen id of a prior leaver still resigned (QT-43.8 d).
  */
 export const checkEmployeeFields = (
   input: IEmployeeFieldsInput,
   isChecked: (field: TEmployeeField) => boolean,
   today: string,
+  { isCitizenIdRequired = true }: { isCitizenIdRequired?: boolean } = {},
 ): IApiFieldError[] => {
   const errors: IApiFieldError[] = [];
   const required: [TEmployeeField, string | null][] = [
     ['code', input.code],
     ['fullName', input.userId === null ? input.fullName : 'linked'],
     ['departmentId', input.departmentId],
-    ['citizenId', input.citizenId],
+    ...(isCitizenIdRequired
+      ? [['citizenId', input.citizenId] satisfies [TEmployeeField, string | null]]
+      : []),
   ];
   for (const [field, value] of required) {
     if (isChecked(field) && isBlank(value)) {

@@ -42,18 +42,30 @@ export const PasswordConfirmationError = ({
   attemptedAt: number;
 }) => {
   const { t, i18n } = useTranslation('common');
-  const { key, lockedUntil } = getPasswordConfirmationErrorText(error, attemptedAt);
+  const { key, lockedUntil, failedAttempts } = getPasswordConfirmationErrorText(error, attemptedAt);
   const time = lockedUntil ? formatClockTime(lockedUntil, i18n.language) : undefined;
-  return <Callout className={styles.wrap} title={t(key, { time })} tone="destructive" />;
+  return (
+    <Callout
+      className={styles.wrap}
+      title={t(key, { time, attempts: failedAttempts })}
+      tone="destructive"
+    />
+  );
 };
 
-/** "Mật khẩu của bạn" with its hint, as every sensitive action asks for it (QT-03b). */
-export const OwnPasswordField = ({ registration }: { registration: UseFormRegisterReturn }) => {
+interface IOwnPasswordFieldProps {
+  registration: UseFormRegisterReturn;
+  /** What the password is asked for, e.g. "Gán vai trò Quản trị". */
+  deed: string;
+}
+
+/** The current password, under it the deed it is asked for (FIN-01 UC 4.2, 2f). */
+export const OwnPasswordField = ({ registration, deed }: IOwnPasswordFieldProps) => {
   const { t } = useTranslation('common');
   return (
     <Field>
       <FieldLabel className={styles.required} htmlFor={PASSWORD_ID}>
-        {t('auth.confirmPassword.ownPassword')}
+        {t('auth.confirmPassword.password')}
       </FieldLabel>
       <LimitedInput
         aria-describedby={HINT_ID}
@@ -63,13 +75,13 @@ export const OwnPasswordField = ({ registration }: { registration: UseFormRegist
         maxLength={LOGIN_PASSWORD_MAX_LENGTH}
         type="password"
         cutNote={t('input.cut', {
-          field: t('auth.confirmPassword.ownPassword'),
+          field: t('auth.confirmPassword.password'),
           max: LOGIN_PASSWORD_MAX_LENGTH,
         })}
         {...registration}
       />
       <p className={cn(styles.hint, 'mindra-text-xs-regular')} id={HINT_ID}>
-        {t('auth.confirmPassword.hint')}
+        {t('auth.confirmPassword.deed', { deed })}
       </p>
     </Field>
   );
@@ -78,8 +90,10 @@ export const OwnPasswordField = ({ registration }: { registration: UseFormRegist
 interface IPasswordActionDialogProps extends IConfirmPasswordDialogProps {
   title: string;
   description: string;
-  /** The button is named after the action, e.g. "Mở khóa". */
-  submitLabel: string;
+  /** Names the action in the line under the password, when `title` does not say enough. */
+  deed?: string;
+  /** The name of the button when no password is asked, e.g. "Gỡ". */
+  submitLabel?: string;
   submitVariant?: TButtonVariant;
   /** Shown in place of the usual error text, when the dialog has its own words for `error`. */
   refusal?: ReactNode;
@@ -97,6 +111,7 @@ type TPasswordActionFormProps = Omit<IPasswordActionDialogProps, 'isOpen'>;
 const PasswordActionForm = ({
   title,
   description,
+  deed = title,
   submitLabel,
   submitVariant,
   refusal,
@@ -117,6 +132,7 @@ const PasswordActionForm = ({
   const password = useWatch({ control, name: 'password' });
   const hasRefusal = refusal !== undefined && refusal !== null;
   const isMissingPassword = hasPassword && password === '';
+  const confirmLabel = t('auth.confirmPassword.submit');
   const submit = hasPassword
     ? handleSubmit((values) => onConfirm(values.password))
     : (event: SyntheticEvent) => {
@@ -135,17 +151,17 @@ const PasswordActionForm = ({
       {error && shouldShowError && !hasRefusal ? (
         <PasswordConfirmationError attemptedAt={attemptedAt} error={error} />
       ) : null}
-      {hasPassword ? <OwnPasswordField registration={register('password')} /> : null}
+      {hasPassword ? <OwnPasswordField deed={deed} registration={register('password')} /> : null}
       <DialogFooter className={styles.footer}>
         <Button onClick={onCancel} type="button" variant="outline">
-          {t('auth.confirmPassword.cancel')}
+          {hasPassword ? t('auth.confirmPassword.close') : t('auth.confirmPassword.cancel')}
         </Button>
         <Button
           disabled={isPending || isMissingPassword || hasRefusal}
           type="submit"
           variant={submitVariant}
         >
-          {submitLabel}
+          {hasPassword ? confirmLabel : (submitLabel ?? confirmLabel)}
         </Button>
       </DialogFooter>
     </form>
@@ -154,8 +170,9 @@ const PasswordActionForm = ({
 
 /**
  * A sensitive action with its own words (FIN-01 QT-03b; Figma 739:87689, 736:331139, 739:89266,
- * 739:104369, 739:107551): what will happen, the user's own password, and a button named after
- * the action. Takes the `dialog` of `usePasswordConfirmation`.
+ * 739:104369, 739:107551): what will happen, then the user's own password with "Đóng" and
+ * "Xác nhận", which the spec names for every such dialog (UC 4.2, 2f). Takes the `dialog` of
+ * `usePasswordConfirmation`.
  */
 export const PasswordActionDialog = ({ isOpen, ...form }: IPasswordActionDialogProps) => (
   <Dialog onOpenChange={form.onCancel} open={isOpen}>

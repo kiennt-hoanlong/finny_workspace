@@ -168,8 +168,6 @@
   align-items: center;
   gap: var(--mindra-space-1);
   font-variant-numeric: tabular-nums;
-  /* Inter lowers a star next to a digit: off, so the eight stars stay level. */
-  font-variant-ligatures: no-contextual;
 }
 
 /* QT-93 f: a button the CEO's decision holds stays readable, dimmed as a disabled one. */

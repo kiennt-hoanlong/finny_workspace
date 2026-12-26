@@ -347,7 +347,6 @@ describe('the pages that need no cell', () => {
   it.each([
     APP_PATHS.overview,
     '/profile',
-    '/change-password',
     APP_PATHS.payrollApprovals,
     APP_PATHS.ceoApprovals,
     `${APP_PATHS.partners}/code-changes/${ID}`,

@@ -6,6 +6,7 @@ import {
   cancelRehire,
   cancelResignation,
   createEmployee,
+  createPriorLeaver,
   deleteEmployee,
   revealEmployeeField,
   saveRehire,
@@ -57,6 +58,8 @@ const useEmployeeWrite = <TVariables, TResult>(
 };
 
 export const useCreateEmployeeMutation = () => useEmployeeWrite(createEmployee);
+
+export const useCreatePriorLeaverMutation = () => useEmployeeWrite(createPriorLeaver);
 
 export const useUpdateEmployeeMutation = () => useEmployeeWrite(updateEmployee);
 

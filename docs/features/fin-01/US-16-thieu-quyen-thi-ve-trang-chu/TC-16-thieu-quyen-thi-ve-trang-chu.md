@@ -55,3 +55,4 @@ Dữ liệu chung: ma trận quyền nạp sẵn trừ khi case nói khác. KT: 
 - Chạy trên Chrome với máy chủ, Postgres và Redis thật, đếm dòng Bị từ chối trong bảng `audit_logs`: H01, H02, H03 (đủ 11 địa chỉ), E01, E02, E08, và R03 trừ Trang chủ, yêu cầu đổi mã đối tác. Mỗi lần bị đưa về có đúng một dòng.
 - Chạy bằng test của frontend: E03, E05, E06, E07, E09, E10, E11, R04 và phần câu báo đăng nhập của E04 (`finny_fe/src/refused-screens.test.tsx`); R01, R02 (`finny_fe/src/router.test.tsx`).
 - Ngoài phạm vi, có từ trước: ở E08, Tổng giám đốc mở được trang quản trị viên nhưng trang tự đọc danh sách vai trò (`GET /users/:id/company-roles`) và bị từ chối, nên nhật ký có một dòng Bị từ chối dù người đó không làm gì sai.
+- Sau khi gộp `develop` 153d8e30 (2026-12-26): `/change-password` nay mở hộp trên Hồ sơ của tôi (TASK-1349) nên bỏ khỏi test của R03; các case còn lại chạy lại bằng test của frontend, không chạy lại trên Chrome.

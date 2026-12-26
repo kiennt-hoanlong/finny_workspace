@@ -350,11 +350,12 @@ describe('login and what follows it', () => {
     const { router } = renderApp('/login?next=%2Fcatalogs%2Fpartners');
     await logIn();
 
-    expect(await screen.findByRole('heading', { name: 'Đổi mật khẩu' })).toBeInTheDocument();
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Đổi mật khẩu' }),
+    ).toBeInTheDocument();
     expect(router.state.location.pathname).toBe('/change-password');
-    // The way out for a user who will not change it now: the logout of the account menu.
-    const menu = await openAccountMenu();
-    expect(within(menu).getByRole('menuitem', { name: 'Đăng xuất' })).toBeEnabled();
+    // The way out for a user who will not change it now.
+    expect(screen.getByRole('button', { name: 'Đăng xuất' })).toBeEnabled();
   });
 
   it('returns to the login page, without a session message, on logout', async () => {
@@ -412,8 +413,8 @@ describe('a session that ended (6a)', () => {
 
   it('sends a user whose session ended on a protected page to the login page with the message', async () => {
     beSignedIn();
-    const { router, queryClient } = renderApp('/change-password');
-    expect(await screen.findByRole('heading', { name: 'Đổi mật khẩu' })).toBeInTheDocument();
+    const { router, queryClient } = renderApp('/profile');
+    expect(await screen.findByRole('heading', { name: 'Hồ sơ của tôi' })).toBeInTheDocument();
 
     beGuest();
     await queryClient.invalidateQueries();
@@ -421,7 +422,7 @@ describe('a session that ended (6a)', () => {
     expect(await screen.findByText(SESSION_ENDED)).toBeInTheDocument();
     expect(router.state.location).toMatchObject({
       pathname: '/login',
-      search: '?reason=session-ended&next=%2Fchange-password',
+      search: '?reason=session-ended&next=%2Fprofile',
     });
   });
 
@@ -445,7 +446,24 @@ describe('a session that ended (6a)', () => {
 });
 
 describe('the profile page (FIN-01 UC 4.2)', () => {
-  it('opens from the account menu for a user without any permission, and leads to the change of password (H09)', async () => {
+  const PASSWORD_DIALOG = { name: 'Đổi mật khẩu' };
+  const findPasswordDialog = async () => screen.findByRole('dialog', PASSWORD_DIALOG);
+  const expectNoPasswordDialog = (): void => {
+    expect(screen.queryByRole('dialog', PASSWORD_DIALOG)).not.toBeInTheDocument();
+  };
+  const cancel = async (): Promise<void> =>
+    userEvent.click(within(await findPasswordDialog()).getByRole('button', { name: 'Hủy' }));
+  const fillInPasswords = async (): Promise<void> => {
+    await userEvent.type(screen.getByLabelText('Mật khẩu hiện tại'), 'old-password1');
+    await userEvent.type(screen.getByLabelText('Mật khẩu mới'), 'new-password1');
+    await userEvent.type(screen.getByLabelText('Nhập lại mật khẩu mới'), 'new-password1');
+  };
+  const savePasswords = async (): Promise<void> =>
+    userEvent.click(within(await findPasswordDialog()).getByRole('button', { name: 'Lưu' }));
+
+  beforeAll(stubModalDialogs);
+
+  it('opens from the account menu for a user without any permission, with the change of password over it (H09, H13)', async () => {
     beSignedIn({ ...sessionUserFixture, permissions: [] });
     const { router } = renderApp('/');
     const menu = await openAccountMenu();
@@ -455,13 +473,118 @@ describe('the profile page (FIN-01 UC 4.2)', () => {
     expect(router.state.location.pathname).toBe('/profile');
     expect(await screen.findByLabelText('Email')).toHaveValue('qc@mindra.vn');
 
-    await userEvent.click(screen.getByRole('link', { name: 'Đổi mật khẩu' }));
-    expect(await screen.findByLabelText('Mật khẩu hiện tại')).toBeInTheDocument();
-    expect(router.state.location.pathname).toBe('/change-password');
-    expect(screen.queryByRole('status')).not.toBeInTheDocument();
+    expectNoPasswordDialog();
+    await userEvent.click(screen.getByRole('button', { name: 'Đổi mật khẩu' }));
+    expect(await findPasswordDialog()).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe('/profile');
 
-    await userEvent.click(screen.getByRole('link', { name: 'Quay lại Hồ sơ của tôi' }));
-    await waitFor(() => expect(router.state.location.pathname).toBe('/profile'));
+    await cancel();
+    expectNoPasswordDialog();
+    expect(router.state.location.pathname).toBe('/profile');
+  });
+
+  it('opens with the change of password from its old address, once (H16)', async () => {
+    beSignedIn();
+    const { router } = renderApp('/change-password');
+
+    expect(await findPasswordDialog()).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Hồ sơ của tôi' })).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe('/profile');
+    // The browser keeps the state over a reload: with none left, the dialog cannot open by itself.
+    expect(router.state.location.state).toBeNull();
+
+    await cancel();
+    expectNoPasswordDialog();
+    expect(router.state.location.pathname).toBe('/profile');
+  });
+
+  it('does not open the dialog again on Forward, left open by Back (E10)', async () => {
+    beSignedIn({ ...sessionUserFixture, permissions: [VIEW_LEDGER] });
+    const { router } = renderApp('/');
+    expect(await screen.findByRole('heading', { name: 'Finny' })).toBeInTheDocument();
+    await act(async () => router.navigate('/change-password'));
+    expect(await findPasswordDialog()).toBeInTheDocument();
+
+    await act(async () => router.navigate(-1));
+    expect(await screen.findByRole('heading', { name: 'Finny' })).toBeInTheDocument();
+    await act(async () => router.navigate(1));
+
+    expect(await screen.findByRole('heading', { name: 'Hồ sơ của tôi' })).toBeInTheDocument();
+    expectNoPasswordDialog();
+  });
+
+  it('keeps the notice of a login that asked for the change of password', async () => {
+    beGuest();
+    acceptLoginOf(sessionUserFixture, {
+      code: ELoginNotice.NoRoleAtDefaultCompany,
+      defaultCompanyName: 'Mindra',
+    });
+    renderApp('/login?next=%2Fchange-password');
+    await logIn();
+
+    expect(await findPasswordDialog()).toBeInTheDocument();
+    expect(
+      screen.getByText('Bạn không còn vai trò ở Mindra nên đang làm việc ở Hoàn Long'),
+    ).toBeInTheDocument();
+  });
+
+  it('leaves for the login page after the change, and Back shows nothing of it (H15)', async () => {
+    beSignedIn({ ...sessionUserFixture, permissions: [VIEW_LEDGER] });
+    server.use(
+      http.post('*/api/auth/change-password', () => {
+        beGuest();
+        return new HttpResponse(null, { status: 204 });
+      }),
+    );
+    const { router } = renderApp('/');
+    expect(await screen.findByRole('heading', { name: 'Finny' })).toBeInTheDocument();
+    await act(async () => router.navigate('/profile'));
+    await userEvent.click(await screen.findByRole('button', { name: 'Đổi mật khẩu' }));
+    await findPasswordDialog();
+    await fillInPasswords();
+    await savePasswords();
+
+    expect(
+      await screen.findByText('Đã đổi mật khẩu. Hãy đăng nhập lại bằng mật khẩu mới'),
+    ).toBeInTheDocument();
+    await act(async () => router.navigate(-1));
+
+    expect(await screen.findByLabelText('Mật khẩu')).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe('/login');
+    expect(screen.queryByRole('heading', { name: 'Hồ sơ của tôi' })).not.toBeInTheDocument();
+    expectNoPasswordDialog();
+  });
+
+  it('says that the session ended when the change is refused for it, asking nothing (R19)', async () => {
+    beSignedIn();
+    server.use(http.post('*/api/auth/change-password', unauthenticated));
+    const { router } = renderApp('/change-password');
+    await findPasswordDialog();
+    await fillInPasswords();
+    beGuest();
+    await savePasswords();
+
+    expect(await screen.findByText(SESSION_ENDED)).toBeInTheDocument();
+    expect(router.state.location).toMatchObject({
+      pathname: '/login',
+      search: '?reason=session-ended&next=%2Fprofile',
+    });
+    expect(screen.getByLabelText('Email')).toHaveValue(sessionUserFixture.email);
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('says so too when another request finds it ended while the dialog is being filled in', async () => {
+    beSignedIn();
+    const { router, queryClient } = renderApp('/change-password');
+    await findPasswordDialog();
+    await fillInPasswords();
+    beGuest();
+    server.use(http.get('*/api/backend/me/profile', unauthenticated));
+    await act(async () => queryClient.invalidateQueries());
+
+    expect(await screen.findByText(SESSION_ENDED)).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe('/login');
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
   it('sends a guest to the login page', async () => {
@@ -469,6 +592,36 @@ describe('the profile page (FIN-01 UC 4.2)', () => {
     const { router } = renderApp('/profile');
     expect(await screen.findByLabelText('Mật khẩu')).toBeInTheDocument();
     expect(router.state.location.search).toBe('?next=%2Fprofile');
+  });
+});
+
+describe('Back over two visits of the profile in a row (FIN-01 UC 4.2, E10)', () => {
+  const openChange = async () => {
+    beSignedIn();
+    const app = renderApp('/profile');
+    await screen.findByRole('button', { name: 'Đổi mật khẩu' });
+    await act(async () => app.router.navigate('/profile'));
+    await userEvent.click(screen.getByRole('button', { name: 'Đổi mật khẩu' }));
+    return app;
+  };
+
+  it('closes the change of password while nothing is typed', async () => {
+    const { router } = await openChange();
+    await act(async () => router.navigate(-1));
+
+    expect(router.state.location.pathname).toBe('/profile');
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('closes it and forgets what was typed once the user leaves anyway', async () => {
+    const { router } = await openChange();
+    await userEvent.type(screen.getByLabelText('Mật khẩu hiện tại'), 'a');
+    await act(async () => router.navigate(-1));
+    await userEvent.click(screen.getByRole('button', { name: 'Vẫn rời đi' }));
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    await userEvent.click(screen.getByRole('button', { name: 'Đổi mật khẩu' }));
+    expect(screen.getByLabelText('Mật khẩu hiện tại')).toHaveValue('');
   });
 });
 
@@ -489,6 +642,39 @@ describe('a temporary password (FIN-01 UC 4.2, 1a)', () => {
     expect(await screen.findByText(TEMPORARY)).toBeInTheDocument();
     expect(router.state.location.pathname).toBe('/change-password');
     expect(screen.getByLabelText('Mật khẩu hiện tại')).toBeInTheDocument();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('is changed on a screen of its own, outside the frame of the app (H17)', async () => {
+    beSignedIn(temporaryUser);
+    renderApp('/change-password');
+
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Đổi mật khẩu' }),
+    ).toBeInTheDocument();
+    expect(screen.getByText(sessionUserFixture.email)).toBeInTheDocument();
+    expect(screen.queryByRole('navigation')).not.toBeInTheDocument();
+    expect(screen.queryByRole('banner')).not.toBeInTheDocument();
+    expect(screen.getByRole('group', { name: 'Ngôn ngữ' })).toBeInTheDocument();
+  });
+
+  it('keeps the screen closed on Back after its logout (H18)', async () => {
+    beSignedIn(temporaryUser);
+    server.use(
+      http.post('*/api/auth/logout', () => {
+        beGuest();
+        return new HttpResponse(null, { status: 204 });
+      }),
+    );
+    const { router } = renderApp('/change-password');
+    await userEvent.click(await screen.findByRole('button', { name: 'Đăng xuất' }));
+    expect(await screen.findByLabelText('Mật khẩu')).toBeInTheDocument();
+    expect(router.state.location).toMatchObject({ pathname: '/login', search: '' });
+
+    await act(async () => router.navigate(-1));
+
+    expect(screen.getByLabelText('Mật khẩu')).toBeInTheDocument();
+    expect(screen.queryByText(TEMPORARY)).not.toBeInTheDocument();
   });
 
   it('sends a user there when the backend refuses a request for that reason', async () => {
@@ -517,7 +703,7 @@ describe('a temporary password (FIN-01 UC 4.2, 1a)', () => {
     await userEvent.type(await screen.findByLabelText('Mật khẩu hiện tại'), 'temp-password1');
     await userEvent.type(screen.getByLabelText('Mật khẩu mới'), 'new-password1');
     await userEvent.type(screen.getByLabelText('Nhập lại mật khẩu mới'), 'new-password1');
-    await userEvent.click(screen.getByRole('button', { name: 'Đổi mật khẩu' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Lưu' }));
 
     expect(
       await screen.findByText('Đã đổi mật khẩu. Hãy đăng nhập lại bằng mật khẩu mới'),
@@ -718,6 +904,9 @@ describe('someone who resigned everywhere (FIN-01 QT-43.4 e, UC 4.1 5c)', () => 
       const { router, queryClient } = renderApp(route);
 
       await expectOnlyProfile(router);
+      // No way to a change of password there either (US-05 R18).
+      expect(screen.queryByRole('button', { name: 'Đổi mật khẩu' })).not.toBeInTheDocument();
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
       await waitFor(() => expect(queryClient.isFetching()).toBe(0));
       expect(new Set(calls)).toEqual(new Set(['GET /auth/me', 'GET /me/profile']));
     },
@@ -1185,36 +1374,40 @@ describe('a user without a role at any company (FIN-01 UC 4.1 5b)', () => {
     await expectProfile(app);
   });
 
-  it('opens the change of password from the profile and by its address (H65)', async () => {
+  it('opens the change of password from the profile and by its address (H65, US-05 H16)', async () => {
     beSignedIn(noRoleUser);
     const app = renderApp('/profile');
     await expectProfile(app);
+    const cancelChange = async (): Promise<void> => {
+      const dialog = await screen.findByRole('dialog', { name: 'Đổi mật khẩu' });
+      await userEvent.click(within(dialog).getByRole('button', { name: 'Hủy' }));
+      expectNoDialog();
+      await expectProfile(app);
+    };
 
-    await userEvent.click(screen.getByRole('link', { name: 'Đổi mật khẩu' }));
-    expect(await screen.findByLabelText('Mật khẩu hiện tại')).toBeInTheDocument();
-    expect(app.router.state.location.pathname).toBe('/change-password');
-    expect(screen.getByText(NO_ROLE)).toBeInTheDocument();
-    await userEvent.click(screen.getByRole('link', { name: 'Quay lại Hồ sơ của tôi' }));
-    await expectProfile(app);
+    await userEvent.click(screen.getByRole('button', { name: 'Đổi mật khẩu' }));
+    await cancelChange();
     await goTo(app, '/change-password');
+    await cancelChange();
 
-    expect(await screen.findByLabelText('Mật khẩu hiện tại')).toBeInTheDocument();
-    expectNoDialog();
     expect(checks).toEqual([]);
   });
 
   it.each([
-    ['/Profile', 'Hồ sơ của tôi'],
-    ['/profile/', 'Hồ sơ của tôi'],
-    ['/profile?x=1', 'Hồ sơ của tôi'],
-    ['/CHANGE-PASSWORD', 'Đổi mật khẩu'],
-  ])('opens %s as the router matches it (E94)', async (route, heading) => {
+    ['/Profile', '/Profile', []],
+    ['/profile/', '/profile/', []],
+    ['/profile?x=1', '/profile', []],
+    ['/CHANGE-PASSWORD', '/profile', ['Đổi mật khẩu']],
+  ])('opens %s as the router matches it (E94)', async (route, pathname, dialogs) => {
     beSignedIn(noRoleUser);
     const { router } = renderApp(route);
 
-    expect(await screen.findByRole('heading', { name: heading })).toBeInTheDocument();
-    expect(router.state.location.pathname).toBe(route.split('?')[0]);
-    expectNoDialog();
+    expect(await screen.findByRole('heading', { name: 'Hồ sơ của tôi' })).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe(pathname);
+    const titles = screen
+      .queryAllByRole('dialog')
+      .map((dialog) => within(dialog).getByRole('heading').textContent);
+    expect(titles).toEqual(dialogs);
     expect(checks).toEqual([]);
   });
 
@@ -1291,9 +1484,10 @@ describe('a user without a role at any company (FIN-01 UC 4.1 5b)', () => {
         return new HttpResponse(null, { status: 204 });
       }),
     );
-    const app = renderApp('/change-password');
-    await screen.findByLabelText('Mật khẩu hiện tại');
-    await goTo(app, '/profile');
+    const app = renderApp('/profile');
+    await expectProfile(app);
+    await goTo(app, '/system/users');
+    await closeDialog();
     const menu = await openAccountMenu();
     await userEvent.click(within(menu).getByRole('menuitem', { name: 'Đăng xuất' }));
     expect(await screen.findByLabelText('Mật khẩu')).toBeInTheDocument();

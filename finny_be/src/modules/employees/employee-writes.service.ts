@@ -2,7 +2,6 @@ import {
   EApiErrorCode,
   EAuditAction,
   ECompanyRole,
-  EDepartmentStatus,
   EEmployeeStatus,
   EPayrollRequestKind,
   EPayrollRequestStatus,
@@ -20,30 +19,23 @@ import { calendarDateOf } from '../../common/rules/calendar';
 import { PrismaService } from '../../database/prisma.service';
 import { AuditLogService } from '../audit-log/audit-log.service';
 import { PasswordConfirmationService } from '../auth/password-confirmation.service';
-import { ACTIVE_USER_WHERE } from '../users/active-user';
 import { CreateEmployeeDto } from './dto/create-employee.dto';
 import { UpdateEmployeeDto } from './dto/update-employee.dto';
 import { EmployeeAccessService, workingCompanyOf } from './employee-access.service';
+import { EmployeeFormChecksService } from './employee-form-checks.service';
 import { EmployeeReadsService } from './employee-reads.service';
 import {
   composeEmployeeEntry,
   IDENTITY_FIELDS,
-  storeIdentityNumber,
+  storeIdentityNumbers,
   TEmployeeValues,
   toDateColumn,
 } from './employee-store';
-import { employeeRefusal, takenEmployeeField } from './employee.errors';
+import { employeeRefusal } from './employee.errors';
 import { checkEmployeeFields, checkLinkChange, TEmployeeField } from './employee.rules';
 import { toCalendarDate } from './employee.view';
 import { PayrollRequestSubmissionsService } from './payroll/payroll-request-submissions.service';
-
-const UNIQUE_CODES: Readonly<Record<string, EApiErrorCode>> = {
-  code: EApiErrorCode.EmployeeCodeTaken,
-  userId: EApiErrorCode.EmployeeUserTaken,
-  citizenId: EApiErrorCode.EmployeeNumberTaken,
-  personalTaxCode: EApiErrorCode.EmployeeNumberTaken,
-  socialInsuranceNo: EApiErrorCode.EmployeeNumberTaken,
-};
+import { isResignedPriorLeaver } from './prior-leaver.rules';
 
 /** What an edit may change, in clear, as compared and logged. */
 interface IEditableValues {
@@ -73,13 +65,6 @@ const EDITABLE_FIELDS: readonly (keyof IEditableValues)[] = [
 const isEditableField = (field: string): field is keyof IEditableValues =>
   (EDITABLE_FIELDS as readonly string[]).includes(field);
 
-/** The references of a form, read in the transaction that saves it. */
-interface IReferences {
-  departmentId: string;
-  managerId: string | null;
-  userId: string | null;
-}
-
 /**
  * Adding and editing employee records (FIN-01 UC 4.8, main flow and edit flow, sequence diagram
  * 16). Each save reads its rules and writes in one serializable transaction with its audit line;
@@ -96,6 +81,7 @@ export class EmployeeWritesService {
     private readonly submissions: PayrollRequestSubmissionsService,
     private readonly reads: EmployeeReadsService,
     private readonly access: EmployeeAccessService,
+    private readonly checks: EmployeeFormChecksService,
   ) {}
 
   /**
@@ -117,14 +103,14 @@ export class EmployeeWritesService {
     if (dto.payrollAccount !== null) {
       await this.passwordConfirmation.confirm(user, confirmPassword, audit);
     }
-    const id = await this.save(() =>
+    const id = await this.checks.save({ companyId, code: dto.code }, () =>
       this.prisma.serializable(async (tx) => {
-        const refs = await this.checkReferences(tx, companyId, null, dto, {
+        const refs = await this.checks.checkReferences(tx, companyId, null, dto, {
           departmentId: true,
           managerId: true,
           userId: true,
         });
-        const taken = await this.checkTaken(tx, companyId, null, dto, (field) =>
+        const taken = await this.checks.checkTaken(tx, companyId, null, dto, (field) =>
           ['code', 'userId', ...IDENTITY_FIELDS].includes(field),
         );
         if (refs.errors.length + taken.length > 0) {
@@ -140,13 +126,7 @@ export class EmployeeWritesService {
             jobTitle: dto.jobTitle,
             managerId: dto.managerId,
             hireDate: toDateColumn(dto.hireDate),
-            ...IDENTITY_FIELDS.reduce(
-              (stored, field) => ({
-                ...stored,
-                ...storeIdentityNumber(field, dto[field], this.cipher, this.hasher),
-              }),
-              {},
-            ),
+            ...storeIdentityNumbers(IDENTITY_FIELDS, dto, this.cipher, this.hasher),
           },
           select: { id: true },
         });
@@ -194,7 +174,8 @@ export class EmployeeWritesService {
 
   /**
    * The edit flow: the code stays; only fields whose value changed are checked (QT-22), but a
-   * record without a citizen id must get one (QT-21 d). The linked account changes under QT-43.7.
+   * record without a citizen id must get one (QT-21 d), save a prior leaver still resigned (QT-43.8
+   * d). The linked account changes under QT-43.7.
    */
   async update(
     user: IAuthUser,
@@ -205,7 +186,7 @@ export class EmployeeWritesService {
     const companyId = workingCompanyOf(user);
     const today = calendarDateOf(new Date());
     await this.access.assertInCompany(companyId, id, audit, `/employees/${id}`);
-    await this.save(() =>
+    await this.checks.save({ companyId }, () =>
       this.prisma.serializable(async (tx) => {
         const current = await tx.employee.findFirst({ where: { id, companyId } });
         if (!current) {
@@ -254,6 +235,7 @@ export class EmployeeWritesService {
           },
           isChecked,
           today,
+          { isCitizenIdRequired: !isResignedPriorLeaver(current) },
         );
         if (changed('managerId') && dto.managerId === id) {
           errors.push(fieldError('managerId', EApiErrorCode.EmployeeManagerSelf));
@@ -264,12 +246,12 @@ export class EmployeeWritesService {
             errors.push(linkError);
           }
         }
-        const refs = await this.checkReferences(tx, companyId, id, dto, {
+        const refs = await this.checks.checkReferences(tx, companyId, id, dto, {
           departmentId: changed('departmentId'),
           managerId: changed('managerId') && dto.managerId !== id,
           userId: changed('userId'),
         });
-        const taken = await this.checkTaken(
+        const taken = await this.checks.checkTaken(
           tx,
           companyId,
           id,
@@ -297,12 +279,11 @@ export class EmployeeWritesService {
             jobTitle: dto.jobTitle,
             managerId: dto.managerId,
             hireDate: toDateColumn(dto.hireDate),
-            ...IDENTITY_FIELDS.filter(changed).reduce(
-              (stored, field) => ({
-                ...stored,
-                ...storeIdentityNumber(field, next[field], this.cipher, this.hasher),
-              }),
-              {},
+            ...storeIdentityNumbers(
+              IDENTITY_FIELDS.filter(changed),
+              next,
+              this.cipher,
+              this.hasher,
             ),
             ...(changed('userId') && current.userId !== null
               ? { formerUserId: current.userId, formerUserUnlinkedAt: now }
@@ -328,130 +309,6 @@ export class EmployeeWritesService {
     return this.reads.findOne(user, id);
   }
 
-  /** Maps what a unique index refused to the field of the form (5b, 5c, 5d, E03, E04). */
-  private async save<T>(work: () => Promise<T>): Promise<T> {
-    try {
-      return await work();
-    } catch (error) {
-      const field = takenEmployeeField(error);
-      const code = field ? UNIQUE_CODES[field] : undefined;
-      if (field && code) {
-        throw fieldsRejected([fieldError(field, code)]);
-      }
-      throw error;
-    }
-  }
-
-  /**
-   * 5f, 5h: an active department of the company; a working manager of the company; an active
-   * account. The linked account gives the record its name (QT-21l). Only the references asked for
-   * are checked: an edit checks what changed.
-   */
-  private async checkReferences(
-    tx: Prisma.TransactionClient,
-    companyId: string,
-    id: string | null,
-    refs: IReferences,
-    check: Record<keyof IReferences, boolean>,
-  ): Promise<{ errors: IApiFieldError[]; userName: string | null }> {
-    const errors: IApiFieldError[] = [];
-    let userName: string | null = null;
-    if (check.departmentId) {
-      const department = await tx.department.findFirst({
-        where: { id: refs.departmentId },
-        select: { companyId: true, status: true, name: true },
-      });
-      if (department?.companyId !== companyId || department.status !== EDepartmentStatus.Active) {
-        errors.push(
-          fieldError(
-            'departmentId',
-            EApiErrorCode.EmployeeDepartmentUnavailable,
-            department ? [department.name] : [],
-          ),
-        );
-      }
-    }
-    if (check.managerId && refs.managerId !== null) {
-      const manager = await tx.employee.findFirst({
-        where: { id: refs.managerId },
-        select: { companyId: true, status: true, code: true },
-      });
-      if (
-        manager?.companyId !== companyId ||
-        manager.status !== EEmployeeStatus.Active ||
-        refs.managerId === id
-      ) {
-        errors.push(
-          fieldError(
-            'managerId',
-            EApiErrorCode.EmployeeManagerNotWorking,
-            manager ? [manager.code] : [],
-          ),
-        );
-      }
-    }
-    if (check.userId && refs.userId !== null) {
-      const account = await tx.user.findUnique({
-        where: { id: refs.userId },
-        select: { name: true },
-      });
-      const isActive =
-        account !== null &&
-        (await tx.user.count({ where: { id: refs.userId, ...ACTIVE_USER_WHERE } })) > 0;
-      if (!isActive) {
-        errors.push(fieldError('userId', EApiErrorCode.UserLocked, account ? [account.name] : []));
-      } else {
-        userName = account.name;
-      }
-    }
-    return { errors, userName };
-  }
-
-  /**
-   * 5b, 5c, 5d: the code, the account and the three numbers are free in the company. Read here to
-   * name the record that holds them; the unique indexes still decide between two saves.
-   */
-  private async checkTaken(
-    tx: Prisma.TransactionClient,
-    companyId: string,
-    id: string | null,
-    values: {
-      code: string;
-      userId: string | null;
-      citizenId?: string | null;
-      personalTaxCode?: string | null;
-      socialInsuranceNo?: string | null;
-    },
-    isChecked: (field: string) => boolean,
-  ): Promise<IApiFieldError[]> {
-    const others = { companyId, ...(id ? { id: { not: id } } : {}) };
-    const lookups: [string, Prisma.EmployeeWhereInput | null, EApiErrorCode][] = [
-      [
-        'code',
-        { code: { equals: values.code, mode: 'insensitive' } },
-        EApiErrorCode.EmployeeCodeTaken,
-      ],
-      ['userId', values.userId ? { userId: values.userId } : null, EApiErrorCode.EmployeeUserTaken],
-      ...IDENTITY_FIELDS.map((field): [string, Prisma.EmployeeWhereInput | null, EApiErrorCode] => {
-        const hash = this.hasher.hashOrNull(values[field] ?? null);
-        return [field, hash ? { [`${field}Hash`]: hash } : null, EApiErrorCode.EmployeeNumberTaken];
-      }),
-    ];
-    const errors: IApiFieldError[] = [];
-    for (const [field, where, code] of lookups) {
-      if (where && isChecked(field)) {
-        const holder = await tx.employee.findFirst({
-          where: { ...others, ...where },
-          select: { code: true },
-        });
-        if (holder) {
-          errors.push(fieldError(field, code, field === 'code' ? [] : [holder.code]));
-        }
-      }
-    }
-    return errors;
-  }
-
   /** 5i (QT-43.7): whether the linked account may be removed or changed now. */
   private async checkLink(
     tx: Prisma.TransactionClient,
@@ -461,11 +318,15 @@ export class EmployeeWritesService {
       userId: string | null;
       resignationDate: Date | null;
       bankAccountNo: string | null;
+      isPriorLeaver: boolean;
     },
     companyId: string,
   ): Promise<IApiFieldError | null> {
     if (current.userId === null) {
-      return null;
+      // QT-43.8 a: a prior leaver gets no account while the record is resigned.
+      return isResignedPriorLeaver(current)
+        ? fieldError('userId', EApiErrorCode.EmployeeLinkResignedUnlinked)
+        : null;
     }
     const [isAccountOpen, requests, pending, isChiefAccountant] = await Promise.all([
       tx.user.count({ where: { id: current.userId, status: UserStatus.ACTIVE } }),

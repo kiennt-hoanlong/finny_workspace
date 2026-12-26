@@ -10,6 +10,8 @@
 
 html {
   font-family: var(--mindra-font-family-sans);
+  /* Inter lowers a star next to a digit: off, so the stars of a masked number stay level. */
+  font-variant-ligatures: no-contextual;
   -webkit-font-smoothing: antialiased;
 }
 

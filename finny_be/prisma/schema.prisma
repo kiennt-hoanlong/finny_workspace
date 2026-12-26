@@ -526,6 +526,9 @@ model Employee {
   status                  EmployeeStatus @default(ACTIVE)
   /// Set once the 00:00 job has handled the resignation (QT-43.6 c); cleared by a return to work.
   resignationProcessedAt  DateTime?
+  /// Added for someone who left before the group used Finny (QT-43.8), and not back at work since:
+  /// while resigned, the record may go without a citizen id.
+  isPriorLeaver           Boolean        @default(false)
   /// When an approved request last set, changed or removed the payroll account (Bảng 4.8 row 14).
   payrollAccountChangedAt DateTime?
   /// The personal numbers were erased at the end of their retention (QT-21b).

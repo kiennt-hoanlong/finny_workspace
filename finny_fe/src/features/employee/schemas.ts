@@ -183,8 +183,12 @@ export const approvalFormSchema = z.object({ reason: z.string(), password: z.str
 
 export type TApprovalFormValues = z.input<typeof approvalFormSchema>;
 
-/** FIN-01 Bảng 4.8, shared by "add" and "edit" (the code is read-only on an edit). */
+/**
+ * FIN-01 Bảng 4.8, shared by "add" and "edit" (the code is read-only on an edit). `isPriorLeaver` and
+ * `resignationDate` are of the add form only (QT-43.8).
+ */
 export const employeeFormSchema = z.object({
+  isPriorLeaver: z.boolean(),
   code: z.string().trim(),
   fullName: z.string().trim(),
   userId: optionalText,
@@ -195,6 +199,7 @@ export const employeeFormSchema = z.object({
   personalTaxCode: optionalText,
   socialInsuranceNo: optionalText,
   hireDate: optionalText,
+  resignationDate: optionalText,
 });
 
 export type TEmployeeFormValues = z.input<typeof employeeFormSchema>;

@@ -73,7 +73,7 @@ export const EmployeeHistory = ({ employeeId }: { employeeId: string }) => {
               <GridRow>
                 <GridHeaderCell>{t('history.occurredAt')}</GridHeaderCell>
                 <GridHeaderCell>{t('history.actor')}</GridHeaderCell>
-                <GridHeaderCell>{t('history.change')}</GridHeaderCell>
+                <GridHeaderCell>{t('history.changeLabel')}</GridHeaderCell>
                 <GridHeaderCell>{t('history.before')}</GridHeaderCell>
                 <GridHeaderCell>{t('history.after')}</GridHeaderCell>
               </GridRow>

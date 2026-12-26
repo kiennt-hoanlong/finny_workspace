@@ -88,3 +88,8 @@ export const profileFormSchema = z.object({
 });
 
 export type TProfileFormInput = z.infer<typeof profileFormSchema>;
+
+/** The router navigation state that opens the profile with the change of password over it. */
+export const passwordChangeStateSchema = z.object({ isChangingPassword: z.literal(true) });
+
+export type TPasswordChangeState = z.infer<typeof passwordChangeStateSchema>;

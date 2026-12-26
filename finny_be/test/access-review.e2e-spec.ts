@@ -10,6 +10,8 @@ import {
 } from '@finny/shared';
 import { CompanyRole, LoginFailureReason, UserStatus } from '@prisma/client';
 import { z } from 'zod';
+import { calendarDateOf } from '../src/common/rules/calendar';
+import { ResignationJobService } from '../src/modules/scheduler/resignation-job.service';
 import {
   createCompany,
   createUser,
@@ -22,6 +24,7 @@ import {
 } from './support/actors';
 import { ITestApp, startApp } from './support/app';
 import { resetDatabase } from './support/database';
+import { addPriorLeaver } from './support/prior-leavers';
 import {
   accessReviewRowSchema,
   pageMetaSchema,
@@ -99,6 +102,26 @@ describe('FIN-01 UC 4.12: reviewing roles, sessions and login attempts', () => {
       const ofQc = rows.filter(({ userId }) => userId === qc.id);
       expect(ofQc.length).toBeGreaterThan(0);
       expect(ofQc.every(({ notes }) => notes.includes(EAttentionNote.LockedWithRoles))).toBe(true);
+    });
+
+    it('marks an ordinary record without a citizen id, a prior leaver only once back at work (US-09 H58, H59)', async () => {
+      const id = await addPriorLeaver(app, group);
+      const labels = async (): Promise<string[]> =>
+        (await rowsOf(qt, `&companyId=${group.mindra.id}&onlyAttention=true`))
+          .filter(({ notes }) => notes.includes(EAttentionNote.MissingCitizenId))
+          .map(({ employeeLabel }) => employeeLabel ?? '');
+
+      const whileResigned = (await labels()).join();
+      await app.prisma.employee.update({
+        where: { id },
+        data: { rehireDate: new Date(`${calendarDateOf(new Date())}T00:00:00.000Z`) },
+      });
+      await app.get(ResignationJobService).run();
+      const onceBack = (await labels()).join();
+
+      expect(whileResigned).toContain('NV012');
+      expect(whileResigned).not.toContain('NV0019');
+      expect(onceBack).toContain('NV0019');
     });
 
     it('shows a director only the companies where they hold the View cell (kiểm thêm 3, E23)', async () => {

@@ -15,7 +15,7 @@ import { createCompany, createUser, grantRole, PASSWORD, signIn } from './suppor
 import { IReply } from './support/api';
 import { ITestApp, startApp } from './support/app';
 import { resetDatabase } from './support/database';
-import { loginResultSchema, workingCompanySchema } from './support/schemas';
+import { loginLockErrorSchema, loginResultSchema, workingCompanySchema } from './support/schemas';
 
 const MAX_ATTEMPTS = Number(process.env.LOGIN_MAX_ATTEMPTS);
 const IP = '203.0.113.50';
@@ -279,6 +279,7 @@ describe('FIN-01: change password and "my profile" (UC 4.2)', () => {
       );
       expect(last?.status).toBe(429);
       expect(last?.code).toBe(EApiErrorCode.LoginLockStarted);
+      expect(loginLockErrorSchema.parse(last?.body).failedAttempts).toBe(MAX_ATTEMPTS);
       expect(whileLocked.code).toBe(EApiErrorCode.LoginLocked);
       expect(await isOpen(token)).toBe(true);
       expect((await signIn(app, user.email, { ip: OTHER_IP })).status).toBe(200);

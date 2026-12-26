@@ -37,6 +37,7 @@ import { ApiEnvelope, ApiErrors } from '../../common/swagger/api-envelope.decora
 import { RecordHistoryEntryResponseDto } from '../audit-log/dto/record-history-entry-response.dto';
 import { RecordHistoryQueryDto } from '../audit-log/dto/record-history-query.dto';
 import { CreateEmployeeDto } from './dto/create-employee.dto';
+import { CreatePriorLeaverDto } from './dto/create-prior-leaver.dto';
 import { DeleteEmployeeQueryDto } from './dto/delete-employee-query.dto';
 import {
   EmployeeDetailResponseDto,
@@ -54,6 +55,7 @@ import { UpdateEmployeeDto } from './dto/update-employee.dto';
 import { EmployeeLifecycleService } from './employee-lifecycle.service';
 import { EmployeeReadsService } from './employee-reads.service';
 import { EmployeeWritesService } from './employee-writes.service';
+import { PriorLeaverWritesService } from './prior-leaver-writes.service';
 
 const { Fin01Hr } = EAuditModule;
 const { View, Create, Update, Delete: Remove } = EPermissionAction;
@@ -76,6 +78,7 @@ export class EmployeesController {
   constructor(
     private readonly reads: EmployeeReadsService,
     private readonly writes: EmployeeWritesService,
+    private readonly priorLeavers: PriorLeaverWritesService,
     private readonly lifecycle: EmployeeLifecycleService,
   ) {}
 
@@ -155,6 +158,19 @@ export class EmployeesController {
     @AuditContext() audit: IAuditContext,
   ): Promise<IEmployeeDetail> {
     return this.writes.create(user, dto, decodeConfirmPassword(confirmPassword), audit);
+  }
+
+  /** Someone who left before the group used Finny (QT-43.8): resigned from the start, no account. */
+  @ApiEnvelope(EmployeeDetailResponseDto, { status: HttpStatus.CREATED })
+  @ApiErrors(HttpStatus.CONFLICT)
+  @RequireEmployeeWrite(Create)
+  @Post('prior-leavers')
+  createPriorLeaver(
+    @CurrentUser() user: IAuthUser,
+    @Body() dto: CreatePriorLeaverDto,
+    @AuditContext() audit: IAuditContext,
+  ): Promise<IEmployeeDetail> {
+    return this.priorLeavers.create(user, dto, audit);
   }
 
   @ApiEnvelope(EmployeeDetailResponseDto)

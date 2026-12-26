@@ -181,8 +181,8 @@ const openUnlockForm = async (): Promise<HTMLElement> => {
 /** Types the caller's password in the dialog of mục 2.3 dòng 13 and confirms. */
 const confirmPassword = async (password = 'password123') => {
   const dialog = await screen.findByRole('dialog', { name: PASSWORD_DIALOG });
-  await userEvent.clear(within(dialog).getByLabelText('Mật khẩu'));
-  await userEvent.type(within(dialog).getByLabelText('Mật khẩu'), password);
+  await userEvent.clear(within(dialog).getByLabelText('Mật khẩu hiện tại'));
+  await userEvent.type(within(dialog).getByLabelText('Mật khẩu hiện tại'), password);
   await userEvent.click(within(dialog).getByRole('button', { name: 'Xác nhận' }));
   return dialog;
 };

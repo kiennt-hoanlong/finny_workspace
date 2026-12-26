@@ -45,6 +45,7 @@
   },
   "assign": {
     "title": "Gán vai trò tại {{company}}",
+    "deed": "Gán vai trò {{roles}}",
     "subtitle": "{{name}} · {{email}}",
     "roles": "Vai trò",
     "hint": "Vai trò không tự hết hạn. Người ngoài làm xong việc thì khóa tài khoản ở trang này",
@@ -68,6 +69,7 @@
   },
   "remove": {
     "title": "Gỡ vai trò",
+    "deed": "Gỡ vai trò {{role}}",
     "question": "Gỡ vai trò {{role}} của {{name}} tại {{company}}? Người này sẽ bị đăng xuất khỏi mọi thiết bị",
     "submit": "Gỡ",
     "done": "Đã gỡ vai trò {{role}} của {{name}} tại {{company}}"
@@ -111,8 +113,7 @@
       "affectedValue": "{{count}} người đang hoạt động, mọi pháp nhân",
       "cell": "{{module}} › {{action}}",
       "notice": "Bật ô ở hàng {{modules}} gửi ngay thông báo kiểm soát cho Tổng giám đốc của mọi pháp nhân",
-      "noticeDetail": "Lần đổi này vào báo cáo cuối tháng.",
-      "submit": "Lưu"
+      "noticeDetail": "Lần đổi này vào báo cáo cuối tháng."
     },
     "leave": {
       "title": "Thay đổi chưa lưu sẽ mất. Vẫn rời đi?",

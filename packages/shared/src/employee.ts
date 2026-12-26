@@ -4,6 +4,7 @@
  * administrator role anywhere (QT-31.6).
  */
 import { EApiErrorCode } from './api-error';
+import { CASH_SOURCE_CODE_PATTERN } from './cash-source';
 import type { ICodedRef } from './partner';
 import type { IPayrollRequestSummary } from './payroll-account-request';
 
@@ -28,6 +29,8 @@ export type EEmployeePersonalField =
 
 // FIN-01 Bảng 4.8.
 export const EMPLOYEE_CODE_MAX_LENGTH = 30;
+/** The rule of every code box (FIN-01 mục 6 dòng 22 c): the record of a prior leaver keeps to it. */
+export const EMPLOYEE_CODE_PATTERN = CASH_SOURCE_CODE_PATTERN;
 export const EMPLOYEE_NAME_MAX_LENGTH = 200;
 export const EMPLOYEE_JOB_TITLE_MAX_LENGTH = 100;
 export const CITIZEN_ID_PATTERN = /^\d{12}$/;
@@ -35,6 +38,11 @@ export const SOCIAL_INSURANCE_NO_PATTERN = /^\d{10}$/;
 export const PERSONAL_TAX_CODE_PATTERN = /^(\d{10}|\d{12})$/;
 /** 5k: a date of a record lies between 2000 and the year after this one. */
 export const EMPLOYEE_DATE_MIN_YEAR = 2000;
+/**
+ * The day the group starts to use Finny (FIN-01 QT-43.8, `YYYY-MM-DD`): who left before it may get a
+ * record that is resigned from the start.
+ */
+export const FINNY_ADOPTION_DATE = '2027-01-01';
 /** N1c: a resignation date further than this from today asks to be confirmed. */
 export const RESIGNATION_WARNING_DAYS = 90;
 
@@ -197,6 +205,19 @@ export interface ICreateEmployeeInput {
   payrollAccount: IInitialPayrollAccountInput | null;
   /** Warnings already shown and accepted ("Vẫn lưu"). */
   acknowledged: EEmployeeWarning[];
+}
+
+/**
+ * Body of `POST /employees/prior-leavers`: the record of someone who left before
+ * `FINNY_ADOPTION_DATE` (QT-43.8). It is saved resigned, without an account or a payroll account,
+ * and the citizen id may stay empty.
+ */
+export interface ICreatePriorLeaverInput extends Omit<
+  ICreateEmployeeInput,
+  'userId' | 'payrollAccount' | 'acknowledged'
+> {
+  /** The last working day, `YYYY-MM-DD`; `null` is answered as a missing field. */
+  resignationDate: string | null;
 }
 
 /**

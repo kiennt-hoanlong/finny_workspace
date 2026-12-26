@@ -102,9 +102,10 @@
       "mismatch": "Mật khẩu nhập lại không khớp. Hãy nhập lại",
       "sameAsCurrent": "Mật khẩu mới trùng mật khẩu hiện tại. Hãy chọn mật khẩu khác",
       "currentWrong": "Mật khẩu hiện tại không đúng. Hãy nhập lại",
-      "submit": "Đổi mật khẩu",
-      "submitting": "Đang đổi mật khẩu…",
-      "backToProfile": "Quay lại Hồ sơ của tôi"
+      "description": "Đổi xong, mọi phiên của bạn kết thúc, kể cả phiên đang dùng.",
+      "cancel": "Hủy",
+      "submit": "Lưu",
+      "submitting": "Đang lưu…"
     },
     "brand": {
       "tagline": "Kế toán nội bộ cho các pháp nhân của Hoàn Long",
@@ -114,14 +115,13 @@
     "confirmPassword": {
       "title": "Xác nhận bằng mật khẩu",
       "description": "Hãy nhập mật khẩu đang dùng của bạn để tiếp tục.",
-      "password": "Mật khẩu",
+      "password": "Mật khẩu hiện tại",
       "wrong": "Mật khẩu không đúng. Hãy nhập lại mật khẩu của bạn",
       "cancel": "Hủy",
       "close": "Đóng",
       "submit": "Xác nhận",
       "submitting": "Đang kiểm tra…",
-      "ownPassword": "Mật khẩu của bạn",
-      "hint": "Nhập lại mật khẩu của bạn để xác nhận"
+      "deed": "{{deed}} cần nhập lại mật khẩu. Hãy nhập mật khẩu đang dùng của bạn"
     },
     "logoutUnsaved": {
       "title": "Dữ liệu chưa lưu sẽ mất. Vẫn đăng xuất?",

@@ -18,7 +18,12 @@ import { IReply } from './support/api';
 import { ITestApp, startApp } from './support/app';
 import { resetDatabase } from './support/database';
 import { ProbeController } from './support/probe.controller';
-import { loginResultSchema, sessionUserSchema, workingCompanySchema } from './support/schemas';
+import {
+  loginLockErrorSchema,
+  loginResultSchema,
+  sessionUserSchema,
+  workingCompanySchema,
+} from './support/schemas';
 
 const { Fin01, Fin03 } = EAuditModule;
 const { View, Create, Update } = EPermissionAction;
@@ -366,6 +371,7 @@ describe('FIN-01: permissions at the working company, and switching it (UC 4.3)'
         new Set([EApiErrorCode.PasswordConfirmationWrong]),
       );
       expect(last?.code).toBe(EApiErrorCode.LoginLockStarted);
+      expect(loginLockErrorSchema.parse(last?.body).failedAttempts).toBe(MAX_ATTEMPTS);
       expect(whileLocked.status).toBe(429);
       expect(whileLocked.code).toBe(EApiErrorCode.LoginLocked);
       expect(ProbeController.saves).toBe(0);
