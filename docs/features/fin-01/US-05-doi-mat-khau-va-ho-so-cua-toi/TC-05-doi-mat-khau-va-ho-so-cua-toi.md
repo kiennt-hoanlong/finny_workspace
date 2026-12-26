@@ -1,8 +1,9 @@
-Last run: 2026-12-26 (chạy 31 case của TASK-1349: H01 đến H03, H09, H13 đến H18, E07 đến E12, R01 đến R06, R11 đến R19; các case khác giữ kết quả ngày 2026-12-10)
+Last run: 2026-12-26 (chạy 31 case của TASK-1349: H01 đến H03, H09, H13 đến H18, E07 đến E12, R01 đến R06, R11 đến R19; chạy H19 đến H21, E13 đến E15 của TASK-1369; các case khác giữ kết quả ngày 2026-12-10)
 Last synced: 2026-12-26
 
 <!-- Mode: Mixed -->
 <!-- Nguồn: docs/product/release-0/fin-01/uc-4-02-doi-mat-khau-va-xem-ho-so-cua-minh.md, docs/product/release-0/fin-01/sequences.md#3-đổi-mật-khẩu, #11-hồ-sơ-của-tôi -->
+<!-- Nguồn của phần bổ sung TASK-1369 (ngày 2026-12-26): repo anhdt-mindra/finny-tai-lieu-ba, docs/r0-fin-01.md, commit 22596f2: mục 4.2 bước 2, bước 3 và H3b (đã chép vào file use case); QT-08 b; Bảng 4.4 dòng 4; Bảng 3.6 dòng Lưu "Hồ sơ của tôi" -->
 
 Cách chạy: H01 đến H09 và R01 đến R07 trên trình duyệt (Chrome, bản dev); E01 đến E06 và R08 đến R10 bằng lời gọi HTTP thật tới máy chủ với Postgres và Redis thật (`finny_be/test/profile.e2e-spec.ts`). R11 đến R16 và E07 (TASK-1348) trên trình duyệt, kèm test frontend `finny_fe/src/features/auth/components/change-password-form.test.tsx`. H13 đến H18, E08 đến E12, R17 đến R19 (TASK-1349) trên trình duyệt ở cỡ 1440, 768 và 375, kèm test frontend của modal, của màn hình đổi mật khẩu lần đầu và `finny_fe/src/router.test.tsx`.
 
@@ -34,6 +35,23 @@ Coverage của phần bổ sung TASK-1349 (H13 đến H18, E08 đến E12, R17 �
 | Không có | Trường nhập và biên mới, danh sách, trạng thái dùng chung mới | — | Ba ô và luật kiểm không đổi: R03 đến R06, R11 đến R16, E01 đến E04, E07 |
 | Ngoài phạm vi | Câu 6a khi bấm Back sau đăng xuất; hạn 24 giờ của mật khẩu tạm sau khi Đăng xuất (3e); người đã nghỉ việc gọi thẳng máy chủ | — | US-13 (TASK-1339, PR #178 chưa merge); TC-02 R10, R11; TC-02 R45 |
 | Câu hỏi mở | Trạng thái mặc định của modal | — | Story, câu hỏi 3 |
+
+Coverage của phần bổ sung TASK-1369 (H19 đến H21, E13 đến E15): ô Pháp nhân mặc định có lựa chọn trống ở đầu danh sách. Mỗi case ghi "Kiểm:" bằng test e2e của backend, test frontend hay trên app thật. Các case cũ của file chưa có bảng coverage. Ở các case này A có vai trò ở Hoàn Long (HL), Mindra (MDR) và ở một pháp nhân đang ngừng hoạt động có mã đứng trước HL; pháp nhân mặc định của A là Mindra.
+
+| Kỹ thuật | Đối tượng | Đã phủ | Case |
+| --- | --- | --- | --- |
+| Điểm vào | Ô Pháp nhân mặc định của trang Hồ sơ của tôi; lời gọi lưu hồ sơ; lần đăng nhập sau | 3/3 | H19, H20, H21 |
+| Phân vùng | Giá trị gửi khi lưu: trống; pháp nhân đang hoạt động mà mình có vai trò; pháp nhân không được chọn | 3/3 | H20, E13 (trống); E14, H07 cũ (hợp lệ); R08 cũ (không được chọn) |
+| Bảng quyết định | Dòng nào có trong danh sách: lựa chọn trống (luôn có, đứng đầu) × giá trị đang lưu (hợp lệ; trống; không còn hợp lệ) | 3/3 cột | H19 (hợp lệ), E14 (trống), E05 cũ (không còn hợp lệ) |
+| Bảng quyết định | Pháp nhân nào có trong danh sách: đang hoạt động và có vai trò; ngừng hoạt động; không có vai trò | 3/3 cột | H19 |
+| Trạng thái × thao tác | Giá trị của ô: có giá trị, trống; thao tác chọn trống, chọn pháp nhân | 2/2 chuyển; không có ô cấm | H20, E14 |
+| Danh sách | Số pháp nhân chọn được: không có, có; thứ tự: trống trước, rồi theo mã | 2/2 | E15, H19 |
+| Cách thao tác | Chuột; bàn phím | 2/2 | H19, H20 (chuột); E13 (bàn phím) |
+| Chữ hiện ra | Sau khi lưu ô trống chỉ có câu lưu thành công của Bảng 3.6; lần đăng nhập sau không có câu nào | 2/2 | H20, H21 |
+| Nhánh của biểu đồ | Biểu đồ 11, nhánh Hợp lệ của bước lưu; nhánh H3a không đổi | 1/1 | H20 (H3a: R07 cũ) |
+| Không có | Mốc thời gian, phụ thuộc bên ngoài, quy tắc mới dựa vào database (lưu ô trống không kèm điều kiện; lưu một pháp nhân vẫn là một lệnh ghi có điều kiện như cũ, R08) | — | — |
+| Ngoài phạm vi | Ô cùng tên ở biểu mẫu Sửa người dùng; câu báo H3b; gọi thẳng máy chủ với chuỗi rỗng thay cho giá trị trống (máy chủ không đổi, màn hình luôn gửi giá trị trống, kiểm ở H20); người đã nghỉ việc (trang chỉ xem, TC-02 H51) | — | Story, `out_of_scope` |
+| Câu hỏi mở | Lựa chọn trống là dòng trắng hay có chữ, để trình đọc màn hình đọc được tên dòng | — | Story, câu hỏi 4 (non-blocking) |
 
 | ID  | Nhánh | Điều kiện và thao tác | Kết quả mong đợi | Kết quả |
 | --- | ----- | --------------------- | ---------------- | ------- |
@@ -86,6 +104,12 @@ Coverage của phần bổ sung TASK-1349 (H13 đến H18, E08 đến E12, R17 �
 | R17 | Dòng 14, 19 c | TASK-1349. Trong modal A nhập ba ô hợp lệ, bấm Lưu đúng lúc máy chủ trả lỗi bất ngờ; rồi bấm Lưu lần nữa khi máy chủ chạy lại | Lần một: câu lỗi chung có mã tra cứu hiện trong modal, modal giữ mở cùng dữ liệu, mật khẩu không đổi, yêu cầu không tự gửi lại. Lần hai: đổi được mật khẩu | PASS |
 | R18 | QT-43.4 e | TASK-1349. N mở Hồ sơ của tôi rồi gõ thẳng /change-password | Trang không có nút Đổi mật khẩu; địa chỉ đưa về /profile, không có modal, không có màn hình đổi mật khẩu; chỉ có câu 5c | PASS |
 | R19 | 6a | TASK-1349. A mở modal, nhập ba ô hợp lệ; phiên của A bị kết thúc từ thiết bị khác; bấm Lưu; ở trang đăng nhập bấm Back | Về trang đăng nhập kèm câu 6a, không có câu "Đã đổi mật khẩu"; mật khẩu không đổi; Back không hiện lại Hồ sơ của tôi hay modal | PASS |
+| H19 | Bước 2 | TASK-1369. A bấm chuột mở ô Pháp nhân mặc định. Kiểm: test frontend, app thật (danh sách pháp nhân do máy chủ trả đã có test e2e ở H04) | Dòng đầu là lựa chọn trống, tiếp theo là Hoàn Long rồi Mindra theo mã; không có pháp nhân đang ngừng hoạt động và pháp nhân A không có vai trò; Mindra đang được đánh dấu chọn | PASS |
+| H20 | Bước 2, bước 3 | TASK-1369. Tiếp H19: A bấm chọn lựa chọn trống rồi bấm Lưu. Kiểm: test frontend, test e2e, app thật | Được lưu, pháp nhân mặc định của A thành trống và ô hiện trống; chỉ hiện câu lưu thành công của Bảng 3.6, không có câu nào khác; nhật ký ghi trước là Mindra, sau là trống; pháp nhân đang làm việc của phiên không đổi | PASS |
+| H21 | QT-08 b | TASK-1369. Tiếp H20: A đăng xuất rồi đăng nhập lại. Kiểm: test e2e, app thật | A vào Hoàn Long, là pháp nhân đang hoạt động đầu tiên theo mã mà A có vai trò; không vào pháp nhân đang ngừng hoạt động dù mã đứng trước; không hiện câu nào về pháp nhân mặc định | PASS |
+| E13 | Bước 2 | TASK-1369. A chỉ dùng bàn phím: Tab tới ô Pháp nhân mặc định, Enter để mở, Home, Enter để chọn, rồi Tab tới nút Lưu và Enter. Kiểm: test frontend, app thật | Danh sách mở ở dòng Mindra; Home đưa tới lựa chọn trống; chọn xong ô hiện trống, tiêu điểm vẫn ở ô; lưu được giá trị trống và hiện câu lưu thành công | PASS |
+| E14 | Bước 2 | TASK-1369. Pháp nhân mặc định của A đang trống (sau H20); A mở ô, chọn Mindra, bấm Lưu, rồi đăng nhập lại. Kiểm: test frontend, app thật | Lúc mở, lựa chọn trống đứng đầu và đang được đánh dấu chọn; lưu được Mindra; lần đăng nhập sau A vào Mindra | PASS |
+| E15 | Bước 2 | TASK-1369. Người chưa có vai trò ở pháp nhân nào mở ô Pháp nhân mặc định, sửa số điện thoại rồi bấm Lưu. Kiểm: test frontend | Danh sách chỉ có lựa chọn trống; số điện thoại được lưu, pháp nhân mặc định vẫn trống | PASS |
 
 ## Ảnh chụp
 
@@ -98,6 +122,14 @@ Tên ảnh bắt đầu bằng ID case, nằm trong `artifacts/`.
 - E08-buoc-1-hoi-truoc-khi-dong.png, E09-buoc-1-hoi-truoc-khi-dang-xuat.png, E10-buoc-2-back-khi-da-nhap.png: các câu hỏi khi đang nhập dở.
 - E12-buoc-1-modal-tieng-anh.png, E12-buoc-2-lan-dau-tieng-anh.png: tiếng Anh.
 - R01-buoc-1-cau-duoi-o.png, R02-buoc-1-lan-sai-thu-5.png, R02-buoc-2-dang-khoa-tam.png, R16-buoc-1-mat-khau-hien-tai-khong-dung.png, R17-buoc-1-loi-bat-ngo.png, R19-buoc-1-phien-da-ket-thuc.png: lỗi của máy chủ.
+Phần bổ sung TASK-1369. Dữ liệu: người dùng A có vai trò ở Hoàn Long, Mindra và một pháp nhân ngừng hoạt động mã AAA.
+
+- H19: `artifacts/H19-buoc-2-lua-chon-trong-dau-danh-sach.png`, lựa chọn trống đứng đầu, rồi Hoàn Long, Mindra; không có pháp nhân AAA.
+- H20: `artifacts/H20-buoc-3-luu-de-trong.png`, lưu để trống được, chỉ có câu lưu thành công.
+- H21: `artifacts/H21-buoc-1-vao-hoan-long.png`, đăng nhập lại vào Hoàn Long, không có câu nào về pháp nhân mặc định; khung xanh là câu thường trực của Trang chủ theo vai trò Người lập phiếu (US-12).
+- E13: `artifacts/E13-buoc-1-home-toi-dong-trong.png`, `artifacts/E13-buoc-2-luu-bang-ban-phim.png`, chọn dòng trống và lưu bằng bàn phím.
+- E14: `artifacts/E14-buoc-1-dong-trong-dang-chon.png`, `artifacts/E14-buoc-2-vao-mindra.png`, chọn lại Mindra và đăng nhập vào Mindra.
+- E15: `artifacts/E15-buoc-1-chi-co-dong-trong.png`, người chưa có vai trò chỉ thấy lựa chọn trống.
 
 ## Ghi chú kết quả
 

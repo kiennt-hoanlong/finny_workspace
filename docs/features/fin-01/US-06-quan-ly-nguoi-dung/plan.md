@@ -49,3 +49,24 @@
 - Số lần trong câu khóa tạm không vượt `LOGIN_MAX_ATTEMPTS`: các lượt gửi cùng lúc có thể đếm quá ngưỡng nhưng chỉ chừng đó mật khẩu được kiểm (review).
 - Dòng gợi ý dưới ô Pháp nhân mặc định đổi theo Bảng 4.4 dòng 4: "Chỉ chọn trong các pháp nhân người này có vai trò" (review).
 - Giới hạn đã biết (review): trang chi tiết hiện "Tự điền ở lần gán vai trò đầu tiên" khi không có pháp nhân nào chọn được, kể cả người có vai trò mà mọi pháp nhân đều ngừng hoạt động; API chi tiết chưa trả thông tin có vai trò ở đâu hay không.
+
+## Sửa bug TASK-1369: lựa chọn trống ở biểu mẫu Sửa người dùng (2026-12-26)
+
+| # | Việc | TC | File |
+| - | ---- | -- | ---- |
+| 1 | Luôn hiện lựa chọn trống ở đầu ô Pháp nhân mặc định, bỏ prop `hasNoDefaultCompany` | H27 | `finny_fe/src/features/user/components/user-form-fields.tsx`, `edit-user-dialog.tsx` và test |
+| 2 | Test e2e xóa pháp nhân mặc định đang hợp lệ, kèm nhật ký; không sửa code backend | H27 | `finny_be/test/user-edits.e2e-spec.ts` |
+
+- Nguyên nhân: tài liệu thay đổi. Bảng 4.4 dòng 4 lúc code không nói tới lựa chọn trống. Không migration, không đổi API.
+
+## Sửa bug: tự điền pháp nhân mặc định ở lần gán vai trò đầu tiên (2026-12-26)
+
+| # | Việc | TC | File |
+| - | ---- | -- | ---- |
+| 1 | Test e2e viết trước | H28, E10, E11, E12, R18 | `finny_be/test/roles.e2e-spec.ts` |
+| 2 | Trong giao dịch gán vai trò: người chưa giữ vai trò nào thì đặt pháp nhân mặc định là pháp nhân của lần gán, kèm dòng nhật ký Sửa người dùng | H28, E10, E11, E12, R18 | `finny_be/src/modules/roles/role-assignments.service.ts`, `finny_be/src/modules/users/users.service.ts` |
+
+- Nguyên nhân: sai sót khi code. QT-08 c và Bảng 4.4 dòng 4 đã có quy tắc này từ v2.39; story chỉ làm chữ gợi ý "Tự điền ở lần gán vai trò đầu tiên".
+- Chủ dự án chốt ngày 2026-12-26: người đã có vai trò từ trước và tám tài khoản của script cài đặt để yên, không điền bù; người không có vai trò nào thì ô trống, nên được gán lại thì tự điền.
+- Biểu đồ 5 và 7 trong `sequences.md` còn theo bản cũ, chưa vẽ bước tự điền; khi cần đối chiếu thì đọc repo BA.
+- Không migration, không đổi API.

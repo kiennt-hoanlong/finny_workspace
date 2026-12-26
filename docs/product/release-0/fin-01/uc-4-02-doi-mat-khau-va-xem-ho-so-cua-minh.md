@@ -1,6 +1,6 @@
 # FIN-01 UC 4.2 Đổi mật khẩu và xem hồ sơ của mình
 
-> Chép từ đặc tả FIN-01 v2.39 ([tài liệu bàn giao R0](https://claude.ai/artifact/PGmuWENSWmtMtWFcVkxR88)), lấy ngày 2026-12-10. Bản gốc là artifact đó; BA cập nhật thì chép lại, không sửa tay ở đây.
+> Chép từ đặc tả FIN-01 v2.39 ([tài liệu bàn giao R0](https://claude.ai/artifact/PGmuWENSWmtMtWFcVkxR88)), lấy ngày 2026-12-10. Bản gốc là artifact đó; BA cập nhật thì chép lại, không sửa tay ở đây. Bước 2 và bước 3 của luồng xem hồ sơ và bước H3b của luồng ngoại lệ đã cập nhật theo bản BA ngày 2026-12-25 (repo `anhdt-mindra/finny-tai-lieu-ba`, `docs/r0-fin-01.md`, commit 22596f2; TASK-1369); các phần khác còn theo v2.39.
 
 ### 4.2 Đổi mật khẩu và xem hồ sơ của mình
 
@@ -91,8 +91,8 @@
    - Bảng hồ sơ nhân viên có cột "Trưởng phòng của", ghi các phòng ban mình đang làm trưởng phòng (QT-17). Cột "Ngày nghỉ việc" chỉ hiện khi hồ sơ đã có ngày nghỉ việc.
    - Bảng vai trò có cột Ghi chú. Dòng vai trò Xem báo cáo ghi "Xem báo cáo: toàn bộ pháp nhân", như 4.10, bước 2.
    - Dòng "Người giữ quỹ của: Tiền mặt Hoàn Long" ở từng pháp nhân mình đang giữ quỹ (FIN-02 QT-80).
-2. Người dùng sửa số điện thoại hoặc pháp nhân mặc định. Pháp nhân mặc định chỉ chọn trong các pháp nhân mình có vai trò (QT-08). Ô Pháp nhân mặc định có giá trị không còn hợp lệ thì hiện trống và không chặn việc lưu. Các thông tin khác chỉ xem.
-3. Người dùng bấm "Lưu". Hệ thống kiểm tra số điện thoại theo Bảng 4.4 (bước H3a), lưu, ghi **nhật ký truy cập** và hiện câu ở Bảng 3.6.
+2. Người dùng sửa số điện thoại hoặc ô Pháp nhân mặc định. Ô này chỉ chọn trong các pháp nhân đang hoạt động mà mình có vai trò (QT-08), và có một lựa chọn trống ở đầu danh sách. Để trống rồi lưu thì hợp lệ: lần đăng nhập sau hệ thống vào pháp nhân đang hoạt động đầu tiên theo mã mà người đó có vai trò (QT-08 b), không hiện câu nào. Ô Pháp nhân mặc định có giá trị không còn hợp lệ thì hiện trống và không chặn việc lưu. Các thông tin khác chỉ xem.
+3. Người dùng bấm "Lưu". Hệ thống kiểm tra số điện thoại theo Bảng 4.4 (bước H3a, H3b), lưu và hiện câu ở Bảng 3.6.
 4. Người dùng bấm "Kết thúc" ở một phiên khác của mình để đăng xuất khỏi thiết bị đó (QT-33). Hệ thống hỏi "Kết thúc phiên trên Điện thoại, IP 113.190.25.14?". Xác nhận thì hệ thống kết thúc phiên đó, ghi nhật ký truy cập và hiện "Đã kết thúc phiên trên thiết bị đó. Nếu nghi lộ mật khẩu, hãy đổi mật khẩu để kết thúc mọi phiên".
 
 **Luồng đổi mật khẩu**
@@ -109,16 +109,17 @@ Số 1a đến 2f theo bước của luồng đổi mật khẩu; số bắt đ�
 1. 1a. Đang phải đổi mật khẩu mà người dùng mở màn hình khác: hệ thống đưa về màn hình đổi mật khẩu và hiện "Bạn đang dùng mật khẩu tạm. Hãy đổi mật khẩu trước khi tiếp tục" (QT-04). Màn hình đổi mật khẩu lần đầu có nút "Đăng xuất" để thoát mà không đổi. Bấm nút này thì hệ thống kết thúc phiên và về màn hình đăng nhập, mật khẩu tạm giữ nguyên. Người dùng vẫn bị buộc đổi mật khẩu ở lần đăng nhập sau, miễn là mật khẩu tạm còn hạn; hết hạn thì xử lý như 4.1, bước 3e.
 2. 2a. Mật khẩu hiện tại không khớp: hiện "Mật khẩu hiện tại không đúng. Hãy nhập lại", không lưu. Lần sai này được đếm vào số lần sai của QT-05, theo **địa chỉ IP** của phiên. Lần sai thứ 5 liên tiếp thì email bị **khóa tạm** với địa chỉ IP đó (4.1, bước 3b) và hiện "Tài khoản đang bị khóa tạm đến 09:20. Hãy thử lại sau". Phiên đang dùng và phiên trên thiết bị khác giữ nguyên, nhưng màn hình này bị chặn từ địa chỉ IP đó tới hết khóa tạm, không kiểm tra mật khẩu (QT-05).
 3. H3a. Số điện thoại có ký tự khác chữ số và dấu cách, hoặc dài quá 30 ký tự: hiện "Số điện thoại không hợp lệ. Hãy chỉ nhập chữ số và dấu cách, tối đa 30 ký tự", không lưu.
-4. 2b. Mật khẩu mới không đạt QT-03: hiện "Mật khẩu chưa đạt yêu cầu. Hãy dùng từ 8 đến 128 ký tự, gồm cả chữ và số", không lưu. Mật khẩu mới nằm trong **danh sách mật khẩu phổ biến**: hiện "Mật khẩu này quá phổ biến, dễ bị đoán. Hãy chọn mật khẩu khác", không lưu.
-5. 2c. Hai lần nhập mật khẩu mới khác nhau: hiện "Mật khẩu nhập lại không khớp. Hãy nhập lại", không lưu.
-6. 2d. Mật khẩu mới trùng mật khẩu hiện tại: hiện "Mật khẩu mới trùng mật khẩu hiện tại. Hãy chọn mật khẩu khác", không lưu.
-7. 2e. Bỏ trống một trong ba ô mật khẩu: đánh dấu đỏ ô trống, hiện "Chưa nhập Mật khẩu mới. Hãy nhập đủ ba ô mật khẩu", không lưu, không đếm vào số lần sai.
-8. 2f. **Hỏi lại mật khẩu** trước một việc nhạy cảm (QT-03b) mà mật khẩu nhập không đúng: hiện "Mật khẩu không đúng. Hãy nhập lại mật khẩu của bạn", không lưu việc đang làm; lần sai được đếm như 2a, lần sai thứ 5 liên tiếp cũng xử lý như 2a. Cặp email và địa chỉ IP của phiên đang khóa tạm thì hộp hỏi lại không kiểm tra mật khẩu, hiện câu khóa tạm như 2a và không lưu việc đang làm (QT-05). Bỏ trống ô mật khẩu thì nút "Xác nhận" không bấm được. Hộp có nút "Xác nhận" và "Hủy"; bấm "Hủy" thì không lưu việc đang làm, giữ dữ liệu trên biểu mẫu.
-9. H1a. Hồ sơ chưa có tài khoản nhận lương: phần tài khoản nhận lương hiện "Chưa có tài khoản nhận lương. Hãy đưa giấy tờ ngân hàng cho bộ phận Nhân sự" (QT-44.2). Trang không có nút sửa tài khoản nhận lương. Hai trường hợp thay câu này, chỉ hiện ngày, không hiện số:
+4. H3b. Ô Pháp nhân mặc định có pháp nhân đang ngừng hoạt động, hoặc pháp nhân mà người dùng không có vai trò (yêu cầu vẫn gửi tới dù ô không cho chọn): hiện "Pháp nhân mặc định phải là pháp nhân đang hoạt động mà bạn có vai trò. Hãy chọn pháp nhân khác", không lưu (QT-08 c).
+5. 2b. Mật khẩu mới không đạt QT-03: hiện "Mật khẩu chưa đạt yêu cầu. Hãy dùng từ 8 đến 128 ký tự, gồm cả chữ và số", không lưu. Mật khẩu mới nằm trong **danh sách mật khẩu phổ biến**: hiện "Mật khẩu này quá phổ biến, dễ bị đoán. Hãy chọn mật khẩu khác", không lưu.
+6. 2c. Hai lần nhập mật khẩu mới khác nhau: hiện "Mật khẩu nhập lại không khớp. Hãy nhập lại", không lưu.
+7. 2d. Mật khẩu mới trùng mật khẩu hiện tại: hiện "Mật khẩu mới trùng mật khẩu hiện tại. Hãy chọn mật khẩu khác", không lưu.
+8. 2e. Bỏ trống một trong ba ô mật khẩu: đánh dấu đỏ ô trống, hiện "Chưa nhập Mật khẩu mới. Hãy nhập đủ ba ô mật khẩu", không lưu, không đếm vào số lần sai.
+9. 2f. **Hỏi lại mật khẩu** trước một việc nhạy cảm (QT-03b) mà mật khẩu nhập không đúng: hiện "Mật khẩu không đúng. Hãy nhập lại mật khẩu của bạn", không lưu việc đang làm; lần sai được đếm như 2a, lần sai thứ 5 liên tiếp cũng xử lý như 2a. Cặp email và địa chỉ IP của phiên đang khóa tạm thì hộp hỏi lại không kiểm tra mật khẩu, hiện câu khóa tạm như 2a và không lưu việc đang làm (QT-05). Bỏ trống ô mật khẩu thì nút "Xác nhận" không bấm được. Hộp có nút "Xác nhận" và "Hủy"; bấm "Hủy" thì không lưu việc đang làm, giữ dữ liệu trên biểu mẫu.
+10. H1a. Hồ sơ chưa có tài khoản nhận lương: phần tài khoản nhận lương hiện "Chưa có tài khoản nhận lương. Hãy đưa giấy tờ ngân hàng cho bộ phận Nhân sự" (QT-44.2). Trang không có nút sửa tài khoản nhận lương. Hai trường hợp thay câu này, chỉ hiện ngày, không hiện số:
    - Có đề nghị Chờ duyệt: "Đề nghị nhập tài khoản nhận lương gửi ngày 02/01/2027 đang chờ duyệt".
    - Đề nghị gần nhất bị từ chối và chưa có đề nghị mới: "Đề nghị ngày 02/01/2027 bị từ chối. Lý do: Sai tên chủ tài khoản. Hãy liên hệ bộ phận Nhân sự".
-10. H1b. Hồ sơ đã có tài khoản nhận lương và có đề nghị đổi: dưới tài khoản đang dùng hiện câu như H1a. Đề nghị Chờ duyệt thì câu là "Đề nghị đổi tài khoản nhận lương gửi ngày 02/01/2027 đang chờ duyệt"; đề nghị bỏ thì chữ "đổi" thay bằng "bỏ". Đề nghị bị từ chối thì câu như H1a.
-11. H1c. Người dùng không có hồ sơ nhân viên ở pháp nhân nào (ví dụ kiểm toán viên, 4.4): bảng Hồ sơ nhân viên hiện "Bạn chưa có hồ sơ nhân viên. Hãy liên hệ bộ phận Nhân sự nếu bạn là nhân viên của công ty"; phần Tài khoản nhận lương và Dữ liệu cá nhân không hiện.
+11. H1b. Hồ sơ đã có tài khoản nhận lương và có đề nghị đổi: dưới tài khoản đang dùng hiện câu như H1a. Đề nghị Chờ duyệt thì câu là "Đề nghị đổi tài khoản nhận lương gửi ngày 02/01/2027 đang chờ duyệt"; đề nghị bỏ thì chữ "đổi" thay bằng "bỏ". Đề nghị bị từ chối thì câu như H1a.
+12. H1c. Người dùng không có hồ sơ nhân viên ở pháp nhân nào (ví dụ kiểm toán viên, 4.4): bảng Hồ sơ nhân viên hiện "Bạn chưa có hồ sơ nhân viên. Hãy liên hệ bộ phận Nhân sự nếu bạn là nhân viên của công ty"; phần Tài khoản nhận lương và Dữ liệu cá nhân không hiện.
 
 **Kiểm thêm khi nghiệm thu**
 

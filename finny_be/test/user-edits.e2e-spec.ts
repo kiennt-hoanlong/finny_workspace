@@ -177,6 +177,20 @@ describe('FIN-01 UC 4.4: editing a user and reissuing a temporary password', () 
       expect(app.outbox).toEqual([]);
     });
 
+    it('H27 clears a valid default company, with an audit line (TASK-1369)', async () => {
+      const defaultCompanyId = group.mindra.id;
+      await app.prisma.user.update({ where: { id: qc.id }, data: { defaultCompanyId } });
+
+      const reply = await edit(qt, qc.id, await formOf(qt, qc.id, { defaultCompanyId: null }));
+
+      expect(reply.status).toBe(200);
+      expect(userDetailSchema.parse(reply.data).defaultCompanyId).toBeNull();
+      expect((await reload(qc)).defaultCompanyId).toBeNull();
+      expect(await auditOf(qc.id)).toMatchObject([
+        { before: { defaultCompanyId }, after: { defaultCompanyId: null } },
+      ]);
+    });
+
     it('H06 needs no password for a save that keeps the email, nor for the own email', async () => {
       const own = await edit(
         qt,
