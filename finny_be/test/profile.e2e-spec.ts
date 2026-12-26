@@ -15,7 +15,12 @@ import { createCompany, createUser, grantRole, PASSWORD, signIn } from './suppor
 import { IReply } from './support/api';
 import { ITestApp, startApp } from './support/app';
 import { resetDatabase } from './support/database';
-import { loginLockErrorSchema, loginResultSchema, workingCompanySchema } from './support/schemas';
+import {
+  loginLockErrorSchema,
+  loginResultSchema,
+  sessionUserSchema,
+  workingCompanySchema,
+} from './support/schemas';
 
 const MAX_ATTEMPTS = Number(process.env.LOGIN_MAX_ATTEMPTS);
 const IP = '203.0.113.50';
@@ -492,6 +497,42 @@ describe('FIN-01: change password and "my profile" (UC 4.2)', () => {
         phone: '0912',
         defaultCompanyId: null,
       });
+    });
+
+    it('H20 H21 clears a valid default company; the next login opens the first active one by code (TASK-1369)', async () => {
+      const user = await createMember({ phone: '0900' });
+      await grantRole(app, user.id, hoanLong.id);
+      const inactive = await createCompany(app, { code: 'AAA', status: ECompanyStatus.Inactive });
+      await grantRole(app, user.id, inactive.id);
+      const token = await open(user);
+      const activeCompanyOf = async (accessToken: string) =>
+        sessionUserSchema.parse((await app.api.get('/auth/me', { token: accessToken })).data)
+          .activeCompany;
+      expect(await activeCompanyOf(token)).toEqual(mindra);
+
+      const saved = await saveProfile(token, { phone: '0900', defaultCompanyId: null });
+
+      expect(saved.status).toBe(200);
+      expect(profileSchema.parse(saved.data)).toMatchObject({
+        phone: '0900',
+        defaultCompanyId: null,
+      });
+      expect((await getProfile(token)).defaultCompanyId).toBeNull();
+      const lines = await auditOf(user.id);
+      expect(lines).toHaveLength(1);
+      expect(lines[0]).toMatchObject({
+        actorId: user.id,
+        before: { defaultCompanyId: mindra.id },
+        after: { defaultCompanyId: null },
+      });
+      // The session in use stays at the company it works in.
+      expect(await activeCompanyOf(token)).toEqual(mindra);
+
+      expect((await app.api.post('/auth/logout', { token })).status).toBe(204);
+      const next = loginResultSchema.parse((await signIn(app, user.email, { ip: IP })).data);
+
+      expect(next.user.activeCompany).toEqual(hoanLong);
+      expect(next.notice).toBeNull();
     });
 
     it('R07 refuses a phone number with other characters or more than 30 of them', async () => {

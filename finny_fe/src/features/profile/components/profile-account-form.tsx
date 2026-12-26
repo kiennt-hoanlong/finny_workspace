@@ -105,7 +105,7 @@ export const ProfileAccountForm = ({ profile }: { profile: IMyProfile }) => {
               id="profile-default-company"
               {...register('defaultCompanyId')}
             >
-              {profile.defaultCompanyId === null ? <SelectOption value="" /> : null}
+              <SelectOption value="" />
               {profile.selectableCompanies.map((company) => (
                 <SelectOption key={company.id} value={company.id}>
                   {formatCompanyLabel(company)}
