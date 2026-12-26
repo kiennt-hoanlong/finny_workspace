@@ -54,7 +54,7 @@ const renderAction = () => {
 };
 
 const confirmWith = async (password: string): Promise<void> => {
-  await userEvent.type(screen.getByLabelText('Mật khẩu'), password);
+  await userEvent.type(screen.getByLabelText('Mật khẩu hiện tại'), password);
   await userEvent.click(screen.getByRole('button', { name: 'Xác nhận' }));
 };
 
@@ -116,7 +116,7 @@ describe('ConfirmPasswordDialog', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
 
     await userEvent.click(screen.getByRole('button', { name: 'unlock' }));
-    expect(screen.getByLabelText('Mật khẩu')).toHaveValue('');
+    expect(screen.getByLabelText('Mật khẩu hiện tại')).toHaveValue('');
     expect(screen.queryByText(WRONG)).not.toBeInTheDocument();
     expect(passwords).toEqual(['wrong-password']);
     const cached = JSON.stringify(

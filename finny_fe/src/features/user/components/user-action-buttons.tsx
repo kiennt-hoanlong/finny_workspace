@@ -156,20 +156,17 @@ export const UserActionButtons = ({ user, actions }: IUserActionButtonsProps) =>
       <PasswordActionDialog
         {...reissue.dialog}
         description={t('reissue.confirm', { name, email })}
-        submitLabel={t('action.reissue')}
         title={t('action.reissue')}
       />
       <PasswordActionDialog
         {...unlock.dialog}
         description={t('unlock.confirm', { name, email })}
         refusal={isResigned ? <UnlockRefusal user={user} /> : undefined}
-        submitLabel={t('action.unlock')}
         title={t('unlock.title')}
       />
       <PasswordActionDialog
         {...emergencyLock.dialog}
         description={composeEmergencyLockQuestion(user, t)}
-        submitLabel={t('action.emergencyLock')}
         submitVariant="destructive"
         title={t('action.emergencyLock')}
       />

@@ -72,7 +72,9 @@ export const AssignRolesDialog = ({ block, user, onClose, onNotice }: IAssignRol
     });
     onClose();
   });
-  const needsPassword = roles.some(isImmediateNoticeRole);
+  const sensitiveRoles = roles.filter(isImmediateNoticeRole);
+  const needsPassword = sensitiveRoles.length > 0;
+  const deed = t('assign.deed', { roles: joinNames(sensitiveRoles.map(nameOf)) });
   const pair = assign.error === dismissed ? null : findDualRolePair(assign.error, block.options);
   const isResigned = hasErrorCode(assign.error, EApiErrorCode.RoleHolderResigned);
   const send = (values: TAssignRolesForm, isDualRoleConfirmed?: boolean): void => {
@@ -138,7 +140,9 @@ export const AssignRolesDialog = ({ block, user, onClose, onNotice }: IAssignRol
           {block.options.map(renderOption)}
         </fieldset>
         <p className={cn(styles.muted, 'mindra-text-xs-regular')}>{t('assign.hint')}</p>
-        {needsPassword ? <OwnPasswordField registration={form.register('password')} /> : null}
+        {needsPassword ? (
+          <OwnPasswordField deed={deed} registration={form.register('password')} />
+        ) : null}
         <DialogFooter className={styles.footer}>
           <Button onClick={onClose} type="button" variant="outline">
             {t('assign.cancel')}

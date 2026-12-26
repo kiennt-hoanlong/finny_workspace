@@ -45,6 +45,7 @@
   },
   "assign": {
     "title": "Assign roles at {{company}}",
+    "deed": "Assign the role {{roles}}",
     "subtitle": "{{name}} · {{email}}",
     "roles": "Roles",
     "hint": "Roles do not expire. When an outsider has finished their work, lock their account on this page",
@@ -68,6 +69,7 @@
   },
   "remove": {
     "title": "Remove role",
+    "deed": "Remove the role {{role}}",
     "question": "Remove the role {{role}} of {{name}} at {{company}}? This person will be signed out on every device",
     "submit": "Remove",
     "done": "Removed the role {{role}} of {{name}} at {{company}}"
@@ -111,8 +113,7 @@
       "affectedValue": "{{count}} active people, every company",
       "cell": "{{module}} › {{action}}",
       "notice": "Switching on a cell of {{modules}} sends a control notice to the CEO of every company at once",
-      "noticeDetail": "This change goes into the month-end report.",
-      "submit": "Save"
+      "noticeDetail": "This change goes into the month-end report."
     },
     "leave": {
       "title": "Unsaved changes will be lost. Leave anyway?",

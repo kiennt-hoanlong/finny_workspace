@@ -157,8 +157,16 @@ describe('RolesPage', () => {
     expect(dialog.getByText('Nhật ký và kiểm toán › Xem')).toBeInTheDocument();
     expect(dialog.getByText('1 người đang hoạt động, mọi pháp nhân')).toBeInTheDocument();
     expect(dialog.queryByRole('status')).not.toBeInTheDocument();
-    await userEvent.type(dialog.getByLabelText('Mật khẩu của bạn'), 'password123');
-    await userEvent.click(dialog.getByRole('button', { name: 'Lưu' }));
+    expect(
+      dialog.getByText(
+        'Lưu quyền của vai trò Kế toán cần nhập lại mật khẩu. Hãy nhập mật khẩu đang dùng của bạn',
+      ),
+    ).toBeInTheDocument();
+    expect(dialog.queryByRole('button', { name: 'Lưu' })).not.toBeInTheDocument();
+    expect(dialog.getByRole('button', { name: 'Đóng' })).toBeInTheDocument();
+    expect(dialog.getByRole('button', { name: 'Xác nhận' })).toBeDisabled();
+    await userEvent.type(dialog.getByLabelText('Mật khẩu hiện tại'), 'password123');
+    await userEvent.click(dialog.getByRole('button', { name: 'Xác nhận' }));
 
     expect(
       await screen.findByText('Đã cập nhật quyền của vai trò Kế toán: bật 2, tắt 1'),

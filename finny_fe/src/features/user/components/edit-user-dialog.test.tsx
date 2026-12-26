@@ -20,7 +20,7 @@ const NAME = userDetailFixture.name;
 const EMAIL_LOCKED =
   'Email của người giữ vai trò này chỉ đổi được theo văn bản của Tổng giám đốc. Hãy gửi văn bản cho đội phát triển';
 const CHANGED = 'Dữ liệu đã được người khác thay đổi. Hãy tải lại trang';
-const PASSWORD = 'Mật khẩu của bạn';
+const PASSWORD = 'Mật khẩu hiện tại';
 
 interface ISentSave {
   body: unknown;
@@ -183,7 +183,9 @@ describe('EditUserDialog', () => {
       `Đổi email sẽ kết thúc mọi phiên của ${NAME}Hệ thống gửi email bảo mật tới cả địa chỉ cũ và địa chỉ mới.`,
     );
     expect(
-      screen.getByText('Nhập lại mật khẩu của bạn để đổi email của người khác'),
+      screen.getByText(
+        'Đổi email của người khác cần nhập lại mật khẩu. Hãy nhập mật khẩu đang dùng của bạn',
+      ),
     ).toBeInTheDocument();
     await userEvent.type(screen.getByLabelText(PASSWORD), 'password123');
     await save();
@@ -225,7 +227,7 @@ describe('EditUserDialog', () => {
     await save();
 
     expect(
-      await screen.findByText('Chưa nhập Mật khẩu của bạn. Hãy nhập đủ các trường bắt buộc'),
+      await screen.findByText('Chưa nhập Mật khẩu hiện tại. Hãy nhập đủ các trường bắt buộc'),
     ).toBeInTheDocument();
     expect(screen.getByLabelText(PASSWORD)).toBeInvalid();
     expect(saves).toEqual([]);

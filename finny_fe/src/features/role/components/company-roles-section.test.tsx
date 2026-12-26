@@ -139,7 +139,7 @@ describe('CompanyRolesSection', () => {
     const dialog = await openAssign();
     await userEvent.click(dialog.getByRole('checkbox', { name: /Người lập phiếu/ }));
 
-    expect(dialog.queryByLabelText('Mật khẩu của bạn')).not.toBeInTheDocument();
+    expect(dialog.queryByLabelText('Mật khẩu hiện tại')).not.toBeInTheDocument();
     await userEvent.click(dialog.getByRole('button', { name: 'Lưu' }));
 
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
@@ -164,7 +164,12 @@ describe('CompanyRolesSection', () => {
     await userEvent.click(dialog.getByRole('checkbox', { name: /Nhân sự/ }));
 
     expect(dialog.getByRole('button', { name: 'Lưu' })).toBeDisabled();
-    await userEvent.type(dialog.getByLabelText('Mật khẩu của bạn'), 'password123');
+    expect(
+      dialog.getByText(
+        'Gán vai trò Xem báo cáo, Nhân sự cần nhập lại mật khẩu. Hãy nhập mật khẩu đang dùng của bạn',
+      ),
+    ).toBeInTheDocument();
+    await userEvent.type(dialog.getByLabelText('Mật khẩu hiện tại'), 'password123');
     await userEvent.click(dialog.getByRole('button', { name: 'Lưu' }));
 
     await waitFor(() => expect(requests).toHaveLength(1));
@@ -179,6 +184,19 @@ describe('CompanyRolesSection', () => {
         }),
       ),
     );
+  });
+
+  it('names only the roles the password is asked for (UC 4.2, 2f)', async () => {
+    renderSection();
+    const dialog = await openAssign();
+    await userEvent.click(dialog.getByRole('checkbox', { name: /Người lập phiếu/ }));
+    await userEvent.click(dialog.getByRole('checkbox', { name: /Nhân sự/ }));
+
+    expect(
+      dialog.getByText(
+        'Gán vai trò Nhân sự cần nhập lại mật khẩu. Hãy nhập mật khẩu đang dùng của bạn',
+      ),
+    ).toBeInTheDocument();
   });
 
   it('shows the 3i frame in the dialog when the record has a resignation date (R07)', async () => {
@@ -199,7 +217,7 @@ describe('CompanyRolesSection', () => {
     answerWith(() => refuse(EApiErrorCode.RolePairForbidden, ['Kế toán', 'Thủ quỹ']));
     const dialog = await openAssign();
     await userEvent.click(dialog.getByRole('checkbox', { name: /Thủ quỹ/ }));
-    await userEvent.type(dialog.getByLabelText('Mật khẩu của bạn'), 'password123');
+    await userEvent.type(dialog.getByLabelText('Mật khẩu hiện tại'), 'password123');
     await userEvent.click(dialog.getByRole('button', { name: 'Lưu' }));
 
     await waitFor(() => expect(requests).toHaveLength(1));
@@ -211,7 +229,7 @@ describe('CompanyRolesSection', () => {
     answerWith(() => refuse(EApiErrorCode.DualRoleConfirmationRequired, ['Kế toán trưởng']));
     const dialog = await openAssign();
     await userEvent.click(dialog.getByRole('checkbox', { name: /Thủ quỹ/ }));
-    await userEvent.type(dialog.getByLabelText('Mật khẩu của bạn'), 'password123');
+    await userEvent.type(dialog.getByLabelText('Mật khẩu hiện tại'), 'password123');
     await userEvent.click(dialog.getByRole('button', { name: 'Lưu' }));
 
     const question = await screen.findByRole('dialog', { name: 'Được kiêm nhiệm' });
@@ -267,7 +285,7 @@ describe('CompanyRolesSection', () => {
         `Gỡ vai trò Quản lý của ${NAME} tại Mindra? Người này sẽ bị đăng xuất khỏi mọi thiết bị`,
       ),
     ).toBeInTheDocument();
-    expect(dialog.queryByLabelText('Mật khẩu của bạn')).not.toBeInTheDocument();
+    expect(dialog.queryByLabelText('Mật khẩu hiện tại')).not.toBeInTheDocument();
     await userEvent.click(dialog.getByRole('button', { name: 'Gỡ' }));
 
     await waitFor(() =>
@@ -289,8 +307,14 @@ describe('CompanyRolesSection', () => {
     const { requests } = renderSection([{ ...companyRolesFixture, roles: [reportViewer] }]);
     await userEvent.click(await screen.findByRole('button', { name: 'Gỡ vai trò Xem báo cáo' }));
     const dialog = within(screen.getByRole('dialog', { name: 'Gỡ vai trò' }));
-    await userEvent.type(dialog.getByLabelText('Mật khẩu của bạn'), 'password123');
-    await userEvent.click(dialog.getByRole('button', { name: 'Gỡ' }));
+    expect(
+      dialog.getByText(
+        'Gỡ vai trò Xem báo cáo cần nhập lại mật khẩu. Hãy nhập mật khẩu đang dùng của bạn',
+      ),
+    ).toBeInTheDocument();
+    expect(dialog.getByRole('button', { name: 'Đóng' })).toBeInTheDocument();
+    await userEvent.type(dialog.getByLabelText('Mật khẩu hiện tại'), 'password123');
+    await userEvent.click(dialog.getByRole('button', { name: 'Xác nhận' }));
 
     await waitFor(() => expect(requests).toHaveLength(1));
     expect(requests[0]?.password).toBe('password123');
@@ -303,8 +327,8 @@ describe('CompanyRolesSection', () => {
     );
     await userEvent.click(await screen.findByRole('button', { name: 'Gỡ vai trò Xem báo cáo' }));
     const dialog = within(screen.getByRole('dialog', { name: 'Gỡ vai trò' }));
-    await userEvent.type(dialog.getByLabelText('Mật khẩu của bạn'), 'wrong');
-    await userEvent.click(dialog.getByRole('button', { name: 'Gỡ' }));
+    await userEvent.type(dialog.getByLabelText('Mật khẩu hiện tại'), 'wrong');
+    await userEvent.click(dialog.getByRole('button', { name: 'Xác nhận' }));
 
     expect(
       await dialog.findByText('Mật khẩu không đúng. Hãy nhập lại mật khẩu của bạn'),
