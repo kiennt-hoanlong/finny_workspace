@@ -105,6 +105,7 @@ Lần chạy 2026-12-25 cho TASK-1360: 18 case mới, 18 PASS, 0 FAIL. Ứng d�
 - Chạy trên ứng dụng thật: H27 đến H30, E10, E11, E17, E18, R18.
 - Chỉ chạy bằng test e2e với cơ sở dữ liệu thật, đúng như cột "Kiểm": E12 đến E16, E19, R19 đến R21.
 - E10: trên ứng dụng thật đã xem bằng Giám đốc Mindra và Tổng giám đốc Hoàn Long. Trường hợp thứ ba (có ô Xóa nhưng tài khoản ngoài phạm vi quản trị) chỉ kiểm bằng e2e và unit test.
+- E11: ảnh `E11-buoc-1` chụp trước khi hộp hỏi mật khẩu đổi chữ (TASK-1376, ngày 2026-12-26). Hộp nay có nhãn "Mật khẩu hiện tại" và nút "Xác nhận"; kết quả của case không đổi, test frontend đã theo chữ mới.
 - E14: bản backend trước được mô phỏng bằng câu lệnh SQL cùng dạng, không chạy bản build cũ.
 
 | Case | Ảnh |
