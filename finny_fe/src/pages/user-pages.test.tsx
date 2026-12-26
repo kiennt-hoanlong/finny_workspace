@@ -255,8 +255,8 @@ describe('user pages', () => {
       );
       await userEvent.click(screen.getByRole('button', { name: 'Khóa khẩn' }));
       const dialog = within(screen.getByRole('dialog'));
-      await userEvent.type(dialog.getByLabelText('Mật khẩu của bạn'), 'password123');
-      await userEvent.click(dialog.getByRole('button', { name: 'Khóa khẩn' }));
+      await userEvent.type(dialog.getByLabelText('Mật khẩu hiện tại'), 'password123');
+      await userEvent.click(dialog.getByRole('button', { name: 'Xác nhận' }));
       await screen.findByText(`Đã khóa khẩn tài khoản ${userDetailFixture.name}`);
 
       await leaveAndComeBack();
