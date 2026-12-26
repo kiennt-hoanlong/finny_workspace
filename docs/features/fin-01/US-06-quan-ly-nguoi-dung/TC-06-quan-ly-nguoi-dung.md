@@ -1,4 +1,4 @@
-Last run: 2026-12-26 (H27; các case cũ giữ kết quả ngày 2026-12-10)
+Last run: 2026-12-26 (H27, H28, E10 đến E12, R18; các case cũ giữ kết quả ngày 2026-12-10)
 Last synced: 2026-12-26
 
 <!-- Mode: Mixed -->
@@ -61,6 +61,11 @@ Dữ liệu chung: dữ liệu của script cài đặt (Hoàn Long, Mindra, tá
 | H26 | Bảng 4.4 dòng 4 | v2.39. Mở hộp Thêm người dùng và trang chi tiết của người chưa có pháp nhân mặc định | Ô Pháp nhân mặc định trống, chữ gợi ý nói hệ thống tự điền ở lần gán vai trò đầu tiên | PASS |
 | E09 | QT-05 b | v2.39. LOGIN_MAX_ATTEMPTS là 3, tài khoản bị khóa tạm, mở trang chi tiết | Câu khóa tạm nêu "3 lần", lấy từ số lần sai của cặp đó | PASS |
 | H27 | Bảng 4.4 dòng 4 | TASK-1369. QC đang có pháp nhân mặc định là Mindra; QT mở Sửa người dùng của QC, mở ô Pháp nhân mặc định, chọn lựa chọn trống rồi bấm Lưu. Kiểm: test frontend, test e2e, app thật | Lựa chọn trống đứng đầu danh sách, sau đó là các pháp nhân đang hoạt động QC có vai trò; được lưu, pháp nhân mặc định của QC thành trống; có dòng nhật ký ghi trước là Mindra, sau là trống | PASS |
+| H28 | QT-08 c | TASK-1369. Người chưa giữ vai trò nào, chưa có pháp nhân mặc định; QT gán vai trò Người lập phiếu tại Hoàn Long, sau đó người đó mở Hồ sơ của tôi. Kiểm: test e2e, app thật | Pháp nhân mặc định thành Hoàn Long ở trang chi tiết và ở Hồ sơ của tôi; có dòng nhật ký Sửa người dùng ghi trước là trống, sau là Hoàn Long | PASS |
+| E10 | QT-08 c | TASK-1369. Người từng có pháp nhân mặc định Hoàn Long, bị gỡ hết vai trò, nay được gán ở Mindra. Kiểm: test e2e | Pháp nhân mặc định thành Mindra, nhật ký ghi trước và sau | PASS |
+| E11 | QT-08 c, Bảng 4.4 dòng 4 | TASK-1369. Người đang giữ vai trò và để trống pháp nhân mặc định được gán thêm vai trò ở pháp nhân khác. Kiểm: test e2e | Ô vẫn trống, không có dòng nhật ký | PASS |
+| E12 | QT-08 c | TASK-1369. Hai lần gán đầu tiên ở hai pháp nhân gửi cùng lúc. Kiểm: test e2e | Cả hai vai trò được gán; pháp nhân mặc định chỉ được điền một lần, một dòng nhật ký | PASS |
+| R18 | QT-08 c | TASK-1369. Lần gán đầu tiên bị từ chối (vai trò Tổng giám đốc). Kiểm: test e2e | Pháp nhân mặc định không đổi | PASS |
 
 ## Ghi chú kết quả
 
@@ -96,3 +101,4 @@ Cách chạy khác với chữ của case:
 ## Ảnh chụp
 
 - H27: `artifacts/H27-buoc-1-lua-chon-trong.png`, lựa chọn trống đứng đầu danh sách; `artifacts/H27-buoc-2-da-luu.png`, lưu để trống được.
+- H28: `artifacts/H28-buoc-1-tu-dien-khi-gan-lan-dau.png`, gán xong thì trang chi tiết hiện pháp nhân mặc định Hoàn Long.

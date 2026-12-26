@@ -259,6 +259,99 @@ describe('FIN-01 UC 4.9 and 4.11: roles and the permission matrix', () => {
       });
       expect(held).toBe(1);
     });
+
+    describe('the default company at a first assignment (QT-08 c, TASK-1369)', () => {
+      const assign = (companyId: string, role: ECompanyRole = ECompanyRole.Manager) =>
+        app.api.post(rolesUrl(group.people.qcHead.id, companyId), {
+          token: qt.token,
+          companyId: qt.companyId,
+          body: { roles: [role] },
+          confirmPassword: PASSWORD,
+        });
+      const setDefault = (defaultCompanyId: string | null) =>
+        app.prisma.user.update({
+          where: { id: group.people.qcHead.id },
+          data: { defaultCompanyId },
+        });
+      const takeRoles = () =>
+        app.prisma.userCompanyRole.deleteMany({ where: { userId: group.people.qcHead.id } });
+      const readDefault = async () =>
+        (await app.prisma.user.findUniqueOrThrow({ where: { id: group.people.qcHead.id } }))
+          .defaultCompanyId;
+      const linesOf = () =>
+        app.prisma.auditLog.findMany({
+          where: { objectType: 'USER', action: 'UPDATE', objectId: group.people.qcHead.id },
+        });
+
+      it('is filled in with the company of the assignment, with an audit line (H28)', async () => {
+        await takeRoles();
+        await setDefault(null);
+
+        expect((await assign(group.mindra.id)).status).toBe(204);
+
+        expect(await readDefault()).toBe(group.mindra.id);
+        expect(await linesOf()).toMatchObject([
+          {
+            actorId: qt.userId,
+            relatedCompanyIds: [group.mindra.id],
+            before: { defaultCompanyId: null },
+            after: { defaultCompanyId: group.mindra.id },
+          },
+        ]);
+      });
+
+      it('replaces one left from before every role was taken away (E10)', async () => {
+        await takeRoles();
+        await setDefault(group.hoanLong.id);
+
+        expect((await assign(group.mindra.id)).status).toBe(204);
+
+        expect(await readDefault()).toBe(group.mindra.id);
+        expect(await linesOf()).toMatchObject([
+          {
+            before: { defaultCompanyId: group.hoanLong.id },
+            after: { defaultCompanyId: group.mindra.id },
+          },
+        ]);
+      });
+
+      it('stays empty for someone who already holds a role (E11)', async () => {
+        await setDefault(null);
+
+        expect((await assign(group.hoanLong.id)).status).toBe(204);
+
+        expect(await readDefault()).toBeNull();
+        expect(await linesOf()).toEqual([]);
+      });
+
+      it('is left alone when the assignment is refused (R18)', async () => {
+        await takeRoles();
+        await setDefault(null);
+
+        const reply = await assign(group.mindra.id, ECompanyRole.Ceo);
+
+        expect(reply.code).toBe(EApiErrorCode.CeoRoleNotAssignable);
+        expect(await readDefault()).toBeNull();
+        expect(await linesOf()).toEqual([]);
+      });
+
+      it('is filled in once by two first assignments sent together (E12)', async () => {
+        await takeRoles();
+        await setDefault(null);
+
+        const replies = await Promise.all([assign(group.mindra.id), assign(group.hoanLong.id)]);
+
+        expect(replies.map(({ status }) => status)).toEqual([204, 204]);
+        for (const companyId of [group.mindra.id, group.hoanLong.id]) {
+          expect(await holds(group.people.qcHead.id, companyId, CompanyRole.MANAGER)).toBe(true);
+        }
+        const lines = await linesOf();
+        expect(lines).toHaveLength(1);
+        expect([group.mindra.id, group.hoanLong.id]).toContain(await readDefault());
+        expect(lines[0]?.after).toEqual({ defaultCompanyId: await readDefault() });
+      });
+    });
+
     it('never gives a role after the account was locked at the same moment (QT-11a d, E04)', async () => {
       const qc = group.people.qcHead;
 

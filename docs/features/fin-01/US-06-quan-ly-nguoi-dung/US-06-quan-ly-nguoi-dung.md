@@ -11,7 +11,7 @@ user_story:
     figma: "382:920, 382:1101"
   tasky: TASK-1135, TASK-1144, TASK-1369
   in_scope: "UC 4.4 (xem danh sách, thêm, sửa kể cả đổi email, cấp lại mật khẩu tạm) và UC 4.5 (khóa tay, mở khóa, gỡ khóa tạm, khóa khẩn), mọi nhánh ngoại lệ trừ phần ghi ở out_of_scope. Cả backend và frontend: trang Người dùng, trang chi tiết, biểu mẫu thêm và sửa. Thay các route /users của bộ khung (đang nhận mật khẩu và vai trò kiểu cũ từ người tạo). Bổ sung theo đặc tả v2.39 (TASK-1144): Phần màn hình Người dùng của TASK-1144: câu hỏi xác nhận Cấp mật khẩu tạm và Mở khóa; Gỡ khóa tạm không hỏi; sau Khóa khẩn trang chi tiết giữ nguyên; chữ gợi ý ô Pháp nhân mặc định; câu khóa tạm ở trang chi tiết lấy số lần theo cấu hình. Bổ sung TASK-1369 (đặc tả ngày 2026-12-25, Bảng 4.4 dòng 4): ô Pháp nhân mặc định ở biểu mẫu Sửa luôn có lựa chọn trống ở đầu danh sách, để trống rồi lưu được (H27)."
-  out_of_scope: "TASK-1369: tự điền pháp nhân mặc định ở lần gán vai trò đầu tiên (QT-08 c, Bảng 4.4 dòng 4) chưa có trong code; session làm TASK-1369 nhận, làm sau trên nhánh và PR riêng. Gán vai trò và nút 'Gán vai trò' sau khi tạo (US-08). Tự khóa khi nghỉ việc và ghi nhận làm việc lại (US-09). Tin Lark cho Nhân sự và phần 'người giữ quỹ' của 5a (FIN-04, FIN-02). Số bước duyệt đang chờ trong hộp xác nhận (Release 1). Báo cáo cuối tháng. Lệnh khôi phục QT-48. Khóa cứng QT-31.5, QT-31.6 của vai trò Quản trị. Giữ họ tên lúc ghi trong nhật ký khi đổi họ tên (v2.39, Bảng 4.4 dòng 2): hoãn tới khi gộp US-07, làm cùng màn hình Lịch sử thay đổi, theo quyết định của chủ dự án ngày 2026-12-10."
+  out_of_scope: "Gán vai trò và nút 'Gán vai trò' sau khi tạo (US-08). Tự khóa khi nghỉ việc và ghi nhận làm việc lại (US-09). Tin Lark cho Nhân sự và phần 'người giữ quỹ' của 5a (FIN-04, FIN-02). Số bước duyệt đang chờ trong hộp xác nhận (Release 1). Báo cáo cuối tháng. Lệnh khôi phục QT-48. Khóa cứng QT-31.5, QT-31.6 của vai trò Quản trị. Giữ họ tên lúc ghi trong nhật ký khi đổi họ tên (v2.39, Bảng 4.4 dòng 2): hoãn tới khi gộp US-07, làm cùng màn hình Lịch sử thay đổi, theo quyết định của chủ dự án ngày 2026-12-10."
   depends_on: [US-03-kiem-quyen-va-chuyen-phap-nhan, US-04-cai-dat-ban-dau-va-thong-bao, US-05-doi-mat-khau-va-ho-so-cua-toi]
   acceptance_criteria:
     - "Danh sách: người có quyền Xem trên FIN-01 thấy người dùng với phòng ban và vai trò tại pháp nhân đang làm việc, trạng thái Đang hoạt động, Tạm khóa hoặc Đã khóa; tìm theo họ tên hoặc email, lọc theo phòng ban, vai trò, trạng thái; nút Thêm, Sửa, Cấp mật khẩu tạm, Khóa chỉ hiện với người có đúng ô quyền (Bảng 3.8, QT-31.3, C1b)"
@@ -26,6 +26,7 @@ user_story:
     - "v2.39 Bảng 4.4 dòng 4: ô Pháp nhân mặc định để trống khi tạo, chữ gợi ý nói hệ thống tự điền ở lần gán vai trò đầu tiên"
     - "v2.39 QT-05: câu khóa tạm ở trang chi tiết người dùng nêu số lần theo cấu hình, không viết cứng (QT-05 b)"
     - "TASK-1369, Bảng 4.4 dòng 4: ô Pháp nhân mặc định ở biểu mẫu Sửa luôn có lựa chọn trống ở đầu danh sách; để trống rồi lưu thì hợp lệ, có dòng nhật ký (H27)"
+    - "TASK-1369, QT-08 c: gán vai trò cho người chưa giữ vai trò ở pháp nhân nào thì pháp nhân của lần gán đó thành pháp nhân mặc định, trong cùng giao dịch, có dòng nhật ký; người đang giữ vai trò thì không đổi (H28, E10 đến E12, R18)"
   feasibility:
     verdict: FEASIBLE_WITH_CHANGES
     gaps:
