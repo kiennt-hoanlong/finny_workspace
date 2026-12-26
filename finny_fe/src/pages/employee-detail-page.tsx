@@ -26,7 +26,7 @@ const EmployeeRecord = ({ id }: { id: string }) => {
   const { t } = useTranslation('employee');
   const navigate = useNavigate();
   const query = useEmployeeQuery(id);
-  // "Đã lưu hồ sơ nhân viên NV020" (Bảng 3.6), handed over by the list after an add.
+  // "Đã thêm hồ sơ nhân viên NV020" (Bảng 3.6), handed over by the list after an add.
   const notice = useArrivalNotice();
 
   if (query.isPending) return <ListSkeleton rows={4} />;

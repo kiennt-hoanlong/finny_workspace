@@ -204,6 +204,7 @@ flowchart LR
         E6("Duyệt, từ chối đề nghị")
         E7("Tự khóa tài khoản hoặc gỡ vai trò<br/>khi hết ngày nghỉ việc")
         E8("Nhắc lại đề nghị chờ duyệt")
+        E9("Thêm hồ sơ người đã nghỉ<br/>trước khi dùng Finny")
     end
 
     QTHL --- P1
@@ -216,6 +217,7 @@ flowchart LR
     NS --- E2
     NS --- E3
     NS --- E5
+    NS --- E9
     KTT --- E4
     KTT --- E6
     TGD --- E6
@@ -227,9 +229,12 @@ flowchart LR
     E7 -.->|"extend: hết ngày nghỉ việc"| E3
     E6 -.->|"sau khi có đề nghị"| E5
     E8 -.->|"extend: quá số ngày nhắc lại"| E5
+    E9 -.->|"extend: chọn ô Đã nghỉ trước 01/01/2027"| E2
 ```
 
 Tổng giám đốc duyệt đề nghị cho hồ sơ của chính Kế toán trưởng, hoặc khi không có người duyệt khác. Không ai tự duyệt đề nghị của mình (QT-44.5).
+
+Hồ sơ người đã nghỉ trước khi dùng Finny vào thẳng trạng thái Đã nghỉ việc, không nối tài khoản người dùng; việc 00:00 của QT-43 (E7) không xét hồ sơ này (QT-43.8, bổ sung ngày 2026-12-25 theo bản BA, TASK-1359).
 
 ## D. Phân quyền (4.9, 4.10, 4.11, 4.12)
 

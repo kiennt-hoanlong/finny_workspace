@@ -1,8 +1,9 @@
-Last run: 2026-12-11
-Last synced: 2026-12-11
+Last run: 2026-12-26
+Last synced: 2026-12-25
 
 <!-- Mode: Mixed -->
 <!-- Nguồn: uc-4-08, system-jobs; sequences.md#9-đề-nghị-và-duyệt-đổi-tài-khoản-nhận-lương, #10-nghỉ-việc, #16-thêm-và-sửa-hồ-sơ-nhân-viên, #17-làm-việc-lại-và-xóa-hồ-sơ, #21-xóa-dữ-liệu-hết-hạn-và-báo-cáo-cuối-tháng -->
+<!-- Nguồn của phần bổ sung TASK-1359 (2026-12-25): repo anhdt-mindra/finny-tai-lieu-ba, docs/r0-fin-01.md, commit 5f69317: QT-43.8, QT-21 b, mục 4.8 luồng thêm hồ sơ người đã nghỉ trước khi dùng Finny, ngoại lệ 5a, 5k, 5l, câu 5i lý do 2, bảng Kiểm thêm khi nghiệm thu dòng 22, 43, 44, 47, Bảng 3.3b, 3.6, 3.8, 4.8, mục 4.12 bước 3; đã chép vào docs/product/release-0/fin-01 (uc-4-08, rules.md, sequences.md#16-thêm-và-sửa-hồ-sơ-nhân-viên), trừ câu 5i lý do 2 -->
 
 Dữ liệu: lệnh cài đặt ban đầu (QT-47), Hoàn Long (HL) và Mindra (MDR). "NS" là Trưởng bộ phận nhân sự (vai trò Nhân sự tại HL và MDR, hồ sơ NV003 ở HL), "KTT" là Kế toán trưởng, "TGĐ HL", "GĐ MDR", "QTV" là quản trị viên nạp sẵn, "NV012" là hồ sơ Trưởng bộ phận QC ở MDR nối qc@mindra.vn. Case ghi "gọi API" kiểm ở máy chủ vì Figma chưa có khung (câu hỏi 2, 3, 4 của story). Case việc chạy theo giờ gọi thẳng việc với ngày giả lập. Case đồng thời (E01 đến E06, E21, E22) viết thành test e2e, chủ dự án chạy.
 
@@ -32,6 +33,42 @@ Dữ liệu: lệnh cài đặt ban đầu (QT-47), Hoàn Long (HL) và Mindra (
 | Error guessing | Thẻ HTML trong dữ liệu đưa vào email | 1/1 | E33 |
 | Ngoài phạm vi | #9 opt nhắc lại 08:00 (QT-44.7); #10 opt còn tạm ứng (QT-23.3), opt đang là trưởng phòng (tin Lark); X1a | — | `out_of_scope` của story |
 | Câu hỏi mở | Không còn (câu 7, 9 đã chốt 2026-12-11; câu 8 có ở Bảng 3.8) | — | — |
+
+Coverage của phần bổ sung TASK-1359 (H52 đến H60, E36 đến E60, R38 đến R58): luồng thêm hồ sơ người đã nghỉ trước khi dùng Finny (QT-43.8). "Hồ sơ loại này" là hồ sơ thêm theo luồng đó. "Hồ sơ L" là hồ sơ NV0019 ở MDR thêm theo luồng đó: có họ tên, phòng ban đang dùng, ngày nghỉ việc 30/11/2026, không có số CCCD, không nối tài khoản. "Ba chỗ thiếu CCCD" là bộ lọc "Thiếu số CCCD" của danh sách Nhân viên, dòng "Hồ sơ thiếu số CCCD" của Rà soát quyền và dòng cần chú ý của báo cáo ngoại lệ hằng tháng. Case việc 00:00, việc 02:00 và báo cáo gọi thẳng việc với ngày giả lập như các case cũ.
+
+| Kỹ thuật | Đối tượng | Đã phủ | Case |
+| --- | --- | --- | --- |
+| Điểm vào | Hộp Thêm nhân viên có ô đánh dấu; API thêm hồ sơ loại này; biểu mẫu Sửa và API sửa; danh sách Nhân viên; Rà soát quyền; báo cáo đầu tháng; việc 00:00; việc 02:00; ô tìm nhân viên của bút toán | 9/9 | H52, H53; R42; H56, R48; H57; H58; H58; H55; E45; H60 |
+| Phân vùng | Mã nhân viên: hợp lệ, thiếu, trùng khác hoa thường, khoảng trắng đầu cuối, ký tự ngoài danh sách (gõ, dán, gõ trước khi chọn ô, gửi thẳng) | 5/5 | H53, R42, R43, E48, E56 đến E58 và R55 |
+| Phân vùng | Họ và tên: hợp lệ, thiếu, chỉ khoảng trắng | 3/3 | H53, R41, R42 |
+| Phân vùng | Phòng ban: đang dùng, thiếu, Ngừng dùng, của pháp nhân khác | 4/4 | H53, R42, R46 |
+| Phân vùng | Ngày nghỉ việc: hợp lệ, thiếu, sai dạng ngày, ngày không có thật | 4/4 | H53, R42, R51 |
+| Phân vùng | Số CCCD, mã số thuế, số sổ BHXH: không điền, điền đủ, chỉ điền một số, sai định dạng, trùng | 5/5 | H53, H54, E38, R45, R44 |
+| Phân vùng | Quản lý trực tiếp: trống, Đang làm việc, Đã nghỉ việc, của pháp nhân khác | 4/4 | H53, H54, R46 |
+| Phân vùng | Ngày vào làm: trống, hợp lệ, năm không hợp lý, sau ngày nghỉ việc | 4/4 | H53, H54, R40, R57 |
+| Phân vùng | Ô không thuộc biểu mẫu mà yêu cầu gửi thẳng vẫn kèm: tài khoản người dùng, tài khoản nhận lương | 2/2 | R47 |
+| Biên | Ngày nghỉ việc quanh 01/01/2027: 31/12/2026, 01/01/2027; năm quá xa về sau | 3/3 | H54, R38, R39 |
+| Biên | Năm 2000 của ngày nghỉ việc và ngày vào làm: 31/12/1999, 01/01/2000 | 2/2 | R40, E36 |
+| Biên | Độ dài mã 30, họ tên 200, chức danh 100: đúng biên và vượt một | 6/6 | E49, R52 |
+| Biên | Hạn xóa trắng tính từ ngày nghỉ việc đã nhập: đã hết hạn, chưa tới hạn | 2/2 | E45 |
+| Bảng quyết định | Miễn số CCCD khi sửa: hồ sơ loại này còn Đã nghỉ việc; có ngày làm việc lại chưa tới; đã về Đang làm việc; đã về rồi nghỉ lại; hồ sơ thường nghỉ trước 01/01/2027 | 5/5 cột | H56, H59, E41, E44, E47 |
+| Bảng quyết định | Hiện ở ba chỗ thiếu CCCD, cùng năm cột trên. Ở cột bốn và năm chỉ kiểm bộ lọc và báo cáo tháng: Rà soát quyền vẫn chỉ lấy hồ sơ Đang làm việc như trước | 5/5 cột | H57 và H58, H59, H59 và E41, E44, E47 |
+| Bảng quyết định | Nối tài khoản người dùng: hồ sơ loại này còn Đã nghỉ việc; đã về Đang làm việc | 2/2 cột | R48, E50 |
+| Bảng quyết định | Quyền thêm hồ sơ loại này: Nhân sự có ô Thêm; KTT; kế toán có ô Thêm; QTV; không có quyền Xem; pháp nhân ngừng hoạt động | 6/6 cột | H53, R49, R50 |
+| Trạng thái × thao tác | Hồ sơ loại này ở Đã nghỉ việc và ở Đã nghỉ việc có ngày làm việc lại × sửa, làm việc lại hôm nay, tới ngày làm việc lại, hủy làm việc lại, Sửa ngày nghỉ ghi nhầm, xóa, việc 00:00 của QT-43, nối tài khoản, ghi, sửa, hủy ngày nghỉ việc | 6/6 chuyển, 6/6 ô cấm, 1/1 ô không đổi | H56, E41, H59, E43, E42, E51; R48, R53; H55 |
+| Trạng thái × thao tác | Hồ sơ loại này sau khi về Đang làm việc: ghi nhận nghỉ việc lần nữa và việc 00:00 | 1/1 chuyển | E44 |
+| Thời gian | Việc 00:00 ngày kế tiếp, chạy lại, chạy cho ngày sau; trước và đúng ngày làm việc lại | Đủ | H55, H59 |
+| Đồng thời | Trùng mã giữa thêm hồ sơ thường và thêm hồ sơ loại này; thêm hồ sơ loại này trong lúc việc 00:00 chạy | 2/2 | E39, E40 |
+| Phụ thuộc bên ngoài | Không có: luồng không gửi email, không lưu tệp. Kiểm hàng chờ thông báo không thêm tin | — | H53, H55 |
+| Danh sách | Lọc Trạng thái, "Có ngày nghỉ việc", "Chưa nối tài khoản", "Thiếu số CCCD"; tìm theo mã, họ tên | 6/6 | E46, H57 |
+| Phân quyền | Xem bảng quyết định quyền ở trên; hồ sơ của pháp nhân khác không đổi so với R34 | — | R49, R50 |
+| Nhánh của biểu đồ | #16 phần QT-43.8: 5l; 5a, 5b, 5k; 5d, 5g; 5f; hợp lệ; opt sửa khi còn Đã nghỉ việc; opt về Đang làm việc | 7/7 | R38; R41, R43, R40; R44, R45; R46; H53; H56; H59 |
+| Kiểm thêm khi nghiệm thu | Dòng 22, 43 đến 47 của mục 4.8 | 6/6 | H53 và H55; H59; H53; R45; R44; R55 |
+| Error guessing | Hai ô sai cùng lúc có 5l; chọn tài khoản rồi mới chọn ô; Back và Forward; giao diện tiếng Anh; hồ sơ do bản backend trước ghi | 5/5 | R54, E52, E54, E53, E55 |
+| Câu báo dùng chung đổi theo bản BA | 5a, 5b và câu sau khi thêm ở hồ sơ thường; câu 5a ở hộp Làm việc lại tách riêng câu L1c | 2/2 | E60, R56 |
+| Không đổi | Thêm, sửa hồ sơ thường; nghỉ việc, làm việc lại; việc 00:00, 02:00; báo cáo tháng; bộ lọc danh sách | — | Chạy lại ở `/release`: H04 (câu Bảng 3.6 của thêm hồ sơ đổi thành câu thêm), H07, H08, H24 đến H31, H35 đến H39, H47 đến H50, R12, R29 đến R32, E20, E35 |
+| Ngoài phạm vi | Kiểm thêm dòng 25 và chữ xám dưới mục Tài khoản nhận lương (TASK-1353); tệp lương, tệp bút toán, số dư tạm ứng của FIN-13; quy tắc ký tự của ô mã ở hồ sơ thường (TASK-1288 ô 31); QT-43.7 g cho hồ sơ thường; tin Lark | — | `out_of_scope` của story |
+| Câu hỏi mở | Câu 10: ngày vào làm sau ngày nghỉ việc ở luồng này. Câu 11: miễn số CCCD sau khi nghỉ lại | — | Câu 10 chưa có case; E44 viết theo best guess của câu 11 |
 
 ## Case
 
@@ -88,6 +125,15 @@ Dữ liệu: lệnh cài đặt ban đầu (QT-47), Hoàn Long (HL) và Mindra (
 | H49 | QT-46.6 | Một tài khoản đang hoạt động không đăng nhập 95 ngày, một tài khoản chưa từng đăng nhập tạo 100 ngày trước, một tài khoản Đã khóa | Hai tài khoản đầu vào báo cáo kèm số ngày, ở mọi pháp nhân họ giữ vai trò (không vai trò thì HL); tài khoản Đã khóa không có | PASS |
 | H50 | Bảng 3.8 | NS ở MDR tìm theo một phần mã, lọc theo phòng ban, theo trạng thái, rồi từng bộ lọc "Có ngày nghỉ việc", "Chưa nối tài khoản", "Thiếu số CCCD" | Mỗi lần chỉ ra hồ sơ khớp, xếp theo mã nhân viên | PASS |
 | H51 | Xóa 1, X1 | NS mở một hồ sơ không vướng gì, bấm Xóa, xác nhận ở hộp hỏi | Hộp chỉ hiện câu hỏi X1, không kèm câu lỗi; xác nhận thì về danh sách với câu Bảng 3.6, hồ sơ không còn | PASS |
+| H52 | Luồng QT-43.8 bước 1 | TASK-1359. NS ở MDR bấm Thêm nhân viên, chọn ô "Đã nghỉ trước 01/01/2027", gõ vài ô, rồi bỏ chọn | Khi chọn: ô Tài khoản người dùng ẩn, có ô Ngày nghỉ việc; các ô mã nhân viên, họ và tên, phòng ban, chức danh, quản lý trực tiếp, mã số thuế, số CCCD, số sổ BHXH, ngày vào làm vẫn hiện. Khi bỏ chọn: ô Tài khoản người dùng hiện lại, ô Ngày nghỉ việc mất, chữ đã gõ ở các ô chung còn nguyên | PASS |
+| H53 | Luồng QT-43.8 bước 2, kiểm thêm 22, 44 | TASK-1359. NS chọn ô, nhập mã NV0019, họ tên, phòng ban, ngày nghỉ việc 30/11/2026, không nhập số CCCD, mã số thuế, số sổ BHXH, bấm Lưu | Lưu được, không có hộp hỏi nào; câu thêm hồ sơ của Bảng 3.6 kèm NV0019; danh sách có NV0019 trạng thái Đã nghỉ việc, ngày nghỉ việc 30/11/2026, cột tài khoản người dùng trống; trang hồ sơ có nút Làm việc lại và Sửa ngày nghỉ ghi nhầm, không có nút Ghi nhận nghỉ việc; Lịch sử thay đổi có một dòng Thêm hồ sơ; một dòng nhật ký FIN-01-HR; hàng chờ thông báo không thêm tin nào | PASS |
+| H54 | Luồng QT-43.8 bước 2, 5l | TASK-1359. NS thêm hồ sơ loại này với đủ ô: chức danh, quản lý trực tiếp NV001, số CCCD, mã số thuế, số sổ BHXH hợp lệ chưa có ở MDR, ngày vào làm 01/03/2020, ngày nghỉ việc 31/12/2026 | Lưu ở Đã nghỉ việc; trang hồ sơ hiện ngày vào làm, quản lý trực tiếp và ba số ở dạng che | PASS |
+| H55 | QT-43.8 a, QT-43.6 | TASK-1359. Có hồ sơ L và hồ sơ thường X đang nối một tài khoản, ngày nghỉ việc của X là hôm qua; chạy việc 00:00, chạy lại lần nữa, rồi chạy cho ngày kế tiếp | Hồ sơ L không đổi gì (trạng thái, các ngày, thời điểm sửa gần nhất); không có dòng nhật ký nào của hệ thống về L; hàng chờ không có tin nào về L. X chuyển Đã nghỉ việc và tài khoản của X bị khóa như H35 | PASS |
+| H56 | Sửa 1, QT-43.8 d | TASK-1359. NS mở hồ sơ L, bấm Sửa, đổi chức danh, để trống số CCCD, bấm Lưu | Lưu được với câu sửa hồ sơ của Bảng 3.6; không có câu đòi số CCCD | PASS |
+| H57 | Bảng 3.8, QT-43.8 d | TASK-1359. MDR có hồ sơ L và một hồ sơ thường Đang làm việc chưa có số CCCD; NS bật bộ lọc "Thiếu số CCCD", rồi tắt | Khi bật: có hồ sơ thường, không có L. Khi tắt: có cả hai | PASS |
+| H58 | 4.12 bước 3, Bảng 3.3b | TASK-1359. Cùng dữ liệu H57; QTV mở Rà soát quyền, bật "Chỉ hiện dòng cần chú ý"; chạy báo cáo ngoại lệ hằng tháng cho MDR | Cả hai nơi có dòng "Hồ sơ thiếu số CCCD" của hồ sơ thường, không có dòng nào của L | PASS |
+| H59 | QT-43.8 g, kiểm thêm 43 | TASK-1359. Hồ sơ L có ngày làm việc lại 01/03/2027. Trước ngày đó NS sửa L, không nhập số CCCD. Chạy việc 00:00 ngày 01/03/2027. NS sửa L không nhập số CCCD, rồi sửa lại và nhập số CCCD hợp lệ | Trước ngày đó: lưu được, L vẫn Đã nghỉ việc và không ở ba chỗ thiếu CCCD. Sau lần chạy: L Đang làm việc, ngày vào làm 01/03/2027, hiện ở cả ba chỗ thiếu CCCD. Lần sửa không nhập số: câu 5a ở ô Số CCCD, không lưu. Lần có nhập: lưu, L không còn ở ba chỗ đó | PASS |
+| H60 | QT-43.8 c, QT-43.1 b | TASK-1359. Gọi API tìm nhân viên của bút toán ở MDR ba lần: "NV0019"; ba ký tự của họ tên L; "NV00" | Hai lần đầu có L kèm dấu đã nghỉ việc; lần thứ ba không có L | PASS |
 | E01 | Đ2e, QT-44.6 | Gọi API: hai request gửi đề nghị cho cùng NV012 cùng lúc | Đúng một đề nghị Chờ duyệt; request kia nhận câu Đ2e | PASS |
 | E02 | D3b, kiểm 16 | Gọi API: KTT duyệt cùng một đề nghị từ hai phiên cùng lúc; lần khác duyệt và người gửi rút cùng lúc | Đúng một quyết định thắng; request kia nhận câu D3b, không đổi gì | PASS |
 | E03 | 5b, 5d | Gọi API: hai request thêm hồ sơ cùng mã, rồi cùng số CCCD, ở MDR cùng lúc | Mỗi lần chỉ một hồ sơ được lưu; request kia nhận câu 5b hoặc 5d | PASS |
@@ -123,6 +169,31 @@ Dữ liệu: lệnh cài đặt ban đầu (QT-47), Hoàn Long (HL) và Mindra (
 | E33 | QT-46.3 | Hồ sơ chưa nối ở MDR có họ tên `<b>Thu</b>`; gửi đề nghị cho hồ sơ này, chọn "Vẫn gửi" ở cảnh báo Đ2f; chạy báo cáo cuối tháng | Email báo cáo hiện nguyên văn `<b>Thu</b>`, không thành chữ đậm | PASS |
 | E34 | 5b, 5d, QT-44.1 d | Gọi API: thêm hồ sơ mã " NV021 ", họ tên " Lê Văn Bình ", CCCD "0011 9002-3456" | Lưu mã "NV021", họ tên không có khoảng trắng đầu cuối, CCCD 001190023456 | PASS |
 | E35 | Bảng 3.8 | MDR có đúng 50 hồ sơ; rồi thêm một hồ sơ (51) | 50 hồ sơ: một trang; 51 hồ sơ: trang 1 có 50 dòng, trang 2 có 1 dòng, xếp theo mã | PASS |
+| E36 | 5k | TASK-1359. Thêm hồ sơ loại này với ngày nghỉ việc 01/01/2000 | Lưu ở Đã nghỉ việc | PASS |
+| E37 | Luồng QT-43.8 bước 2, N1c | TASK-1359. Thêm hồ sơ loại này với ngày nghỉ việc 30/11/2016, cách hôm nay hơn 90 ngày | Lưu ngay; không có cảnh báo N1c, không có câu hỏi "sẽ chuyển Đã nghỉ việc lúc 00:00" | PASS |
+| E38 | 5d, 5g | TASK-1359. Thêm hồ sơ loại này, chỉ điền mã số thuế hợp lệ, để trống số CCCD và số sổ BHXH | Lưu; hồ sơ có mã số thuế ở dạng che, số CCCD và số sổ BHXH trống | PASS |
+| E39 | 5b, đồng thời | TASK-1359. Test e2e: hai yêu cầu gửi cùng lúc với cùng mã NV0030 ở MDR, một thêm hồ sơ thường, một thêm hồ sơ loại này | Đúng một hồ sơ NV0030 được lưu; yêu cầu kia nhận câu 5b | PASS |
+| E40 | QT-43.8 a, đồng thời | TASK-1359. Test e2e: gửi yêu cầu thêm hồ sơ loại này trong lúc việc 00:00 đang chạy, lặp nhiều lần | Mọi hồ sơ lưu ở Đã nghỉ việc và không bị việc 00:00 đổi; không có tin nào; không lần nào báo lỗi | PASS |
+| E41 | QT-43.8 g, QT-23.4 d | TASK-1359. NS bấm Làm việc lại trên hồ sơ L, nhập ngày hôm nay, xác nhận | Hộp không đòi số CCCD; L về Đang làm việc ngay, ngày vào làm là hôm nay; L hiện ở ba chỗ thiếu CCCD; lần sửa kế tiếp không nhập số CCCD nhận câu 5a | PASS |
+| E42 | QT-43.8 g, QT-23.4a | TASK-1359. NS bấm Sửa ngày nghỉ ghi nhầm trên hồ sơ L, chọn Đưa về | L về Đang làm việc ngay, ngày nghỉ việc bị xóa, ngày vào làm giữ như lúc thêm (đang trống thì vẫn trống); L hiện ở ba chỗ thiếu CCCD; lần sửa kế tiếp không nhập số CCCD nhận câu 5a | PASS |
+| E43 | QT-23.4 c, QT-43.8 d | TASK-1359. Hồ sơ L có ngày làm việc lại chưa tới; NS bấm Hủy làm việc lại, rồi sửa L không nhập số CCCD; chạy việc 00:00 | L giữ Đã nghỉ việc; lần sửa lưu được; L không hiện ở ba chỗ thiếu CCCD; việc 00:00 không đổi L | PASS |
+| E44 | QT-43.8 g, câu hỏi 11 | TASK-1359. Sau E42 (L Đang làm việc, chưa có số CCCD): NS ghi nhận nghỉ việc 30/11/2026 và chọn tiếp tục ở các câu hỏi; chạy việc 00:00; NS sửa L không nhập số CCCD | Ghi nhận không đòi số CCCD; việc 00:00 chuyển L sang Đã nghỉ việc như hồ sơ thường, có dòng nhật ký của hệ thống; L vẫn hiện ở bộ lọc "Thiếu số CCCD" và ở báo cáo tháng; lần sửa nhận câu 5a | PASS |
+| E45 | QT-43.8 d, QT-21b | TASK-1359. Hai hồ sơ loại này đều có số CCCD: A có ngày nghỉ việc 30/11 của năm chạy trừ 11, B có ngày nghỉ việc 30/11/2026; chạy việc 02:00 | A bị xóa trắng số CCCD, mã số thuế, số sổ BHXH, giữ mã và họ tên, có dòng nhật ký xóa theo hạn; B còn nguyên | PASS |
+| E46 | Bảng 3.8 | TASK-1359. Ở danh sách Nhân viên của MDR, mỗi lần một cách: lọc Trạng thái Đã nghỉ việc; bật "Có ngày nghỉ việc"; bật "Chưa nối tài khoản"; tìm "nv0019"; tìm một phần họ tên của L viết không dấu | Cả năm lần đều có hồ sơ L | PASS |
+| E47 | QT-21 b, QT-43.8 d | TASK-1359. Hồ sơ thường Y chưa có số CCCD, thêm theo luồng thêm mới, ghi nhận nghỉ việc 30/11/2026, việc 00:00 đã chuyển Y sang Đã nghỉ việc; NS bật bộ lọc "Thiếu số CCCD", chạy báo cáo tháng, rồi sửa Y không nhập số CCCD | Y hiện ở bộ lọc và ở báo cáo tháng; lần sửa nhận câu 5a: hồ sơ thường có ngày nghỉ việc trước 01/01/2027 không được miễn | PASS |
+| E48 | Câu hỏi 7 của story | TASK-1359. Gọi API thêm hồ sơ loại này với mã " NV0031 " và họ tên có khoảng trắng ở đầu và cuối | Lưu với mã "NV0031" và họ tên đã cắt khoảng trắng | PASS |
+| E49 | Bảng 4.8 | TASK-1359. Gọi API thêm hồ sơ loại này với mã 30 ký tự, họ tên 200 ký tự, chức danh 100 ký tự | Lưu được | PASS |
+| E50 | QT-43.8 a, QT-21 g | TASK-1359. Sau E41 (L đã về Đang làm việc): NS sửa L, chọn một tài khoản đang hoạt động chưa có hồ sơ ở MDR, nhập số CCCD, bấm Lưu | Lưu; hồ sơ nối với tài khoản đó, họ tên lấy theo tài khoản | PASS |
+| E51 | Xóa 1, QT-23.2 | TASK-1359. NS mở một hồ sơ loại này vừa thêm nhầm, bấm Xóa, xác nhận; rồi thêm lại hồ sơ loại này với cùng mã | Xóa được với câu Bảng 3.6; lần thêm lại lưu được | PASS |
+| E52 | Luồng QT-43.8 bước 1 | TASK-1359. Ở hộp Thêm nhân viên, NS chọn một tài khoản người dùng (họ tên tự điền, ô chỉ xem), rồi mới chọn ô "Đã nghỉ trước 01/01/2027", nhập các ô bắt buộc, bấm Lưu | Sau khi chọn ô: ô Tài khoản người dùng ẩn, ô Họ và tên gõ được; hồ sơ lưu không nối tài khoản nào | PASS |
+| E53 | Luồng QT-43.8 bước 1, 2, 5l | TASK-1359. Giao diện tiếng Anh: mở hộp Thêm nhân viên, chọn ô, thử ngày nghỉ việc 01/01/2027, rồi lưu với 30/11/2026 | Nhãn ô đánh dấu, nhãn ô Ngày nghỉ việc, câu 5l và câu thêm hồ sơ hiện bằng tiếng Anh, cùng nghĩa với bản tiếng Việt | PASS |
+| E54 | Luồng QT-43.8 bước 2 | TASK-1359. Ngay sau khi thêm hồ sơ L, bấm Back rồi Forward của trình duyệt, rồi tải lại danh sách | Không có hồ sơ thứ hai; danh sách và trang hồ sơ hiện L ở Đã nghỉ việc theo dữ liệu máy chủ | PASS |
+| E55 | Migration | TASK-1359. Test e2e trên cơ sở dữ liệu đã chạy migration: xem tám hồ sơ nạp sẵn; chèn một hồ sơ bằng câu lệnh không nêu cột mới, như bản backend trước ghi | Hồ sơ nạp sẵn và hồ sơ vừa chèn không mang dấu của hồ sơ loại này: chưa có số CCCD thì vẫn hiện ở bộ lọc "Thiếu số CCCD" và vẫn bị đòi số khi sửa | PASS |
+| E56 | 5b, mục 6 dòng 22 c | TASK-1359. Ở hộp Thêm nhân viên đã chọn ô "Đã nghỉ trước 01/01/2027", NS gõ từng ký tự "NV 0đ0/20-a_b.c" vào ô Mã nhân viên; rồi bỏ chọn ô và gõ thêm "/" | Khi ô được chọn: ô mã không nhận dấu cách, chữ có dấu và "/", còn lại "NV0020-a_b.c". Khi bỏ chọn (hồ sơ thường): ô nhận "/" như trước | PASS |
+| E57 | 5b, mục 6 dòng 22 c | TASK-1359. NS gõ mã "NV 0020" ở biểu mẫu thêm hồ sơ thường, rồi mới chọn ô "Đã nghỉ trước 01/01/2027", nhập đủ các ô bắt buộc khác, bấm Lưu | Chọn ô không tự sửa mã đã gõ, chưa báo lỗi; bấm Lưu thì ô Mã nhân viên đánh dấu đỏ với câu ký tự của 5b, không lưu | PASS |
+| E58 | 5b, mục 6 dòng 22 c | TASK-1359. MDR có hồ sơ mã NV1A9; gọi API thêm hồ sơ loại này với mã "NV1_9" | Lưu được: dấu _ là một ký tự của mã, không khớp với chữ khác | PASS |
+| E59 | 5a, 5d, 5g | TASK-1359. Gọi API thêm hồ sơ loại này, thân yêu cầu không có khóa số CCCD, mã số thuế, số sổ BHXH; lần khác thân yêu cầu không có khóa mã, họ tên, phòng ban, ngày nghỉ việc | Lần đầu lưu được, ba số trống. Lần sau bốn câu 5a cùng lúc, không lưu | PASS |
+| E60 | 5a, 5b, Bảng 3.6 | TASK-1359. NS thêm hồ sơ thường: để trống các ô bắt buộc rồi bấm Lưu; nhập mã NV012 đã có ở MDR rồi bấm Lưu; nhập mã NV020 hợp lệ rồi bấm Lưu | Lần một: "Chưa nhập Họ và tên. Hãy nhập Họ và tên" và câu cùng mẫu ở ba ô kia. Lần hai: "Mã nhân viên NV012 đã có ở Mindra. Hãy nhập mã nhân viên khác". Lần ba: "Đã thêm hồ sơ nhân viên NV020"; sửa hồ sơ thì vẫn "Đã lưu hồ sơ nhân viên NV020" | PASS |
 | R01 | 2a, QT-31.6 | QTV mở NV012; gọi API thêm, sửa, ghi nghỉ việc bằng phiên QTV | Màn hình chỉ xem, chữ xám "Chỉ người giữ vai trò Nhân sự..."; không có nút Hiện; API trả 403 và một dòng nhật ký Bị từ chối | PASS |
 | R02 | Kiểm 4, QT-23.1 | QTV bật ô Sửa FIN-01-HR cho vai trò Kế toán ở HL; KTT mở NV003 và gọi API sửa | Vẫn chỉ xem; API trả 403 | PASS |
 | R03 | 2c | Người không có quyền Xem FIN-01-HR ở MDR mở trang và gọi API danh sách | Không có mục Nhân viên; API trả 403 | PASS |
@@ -160,6 +231,27 @@ Dữ liệu: lệnh cài đặt ban đầu (QT-47), Hoàn Long (HL) và Mindra (
 | R35 | Đ2h | Nơi lưu tệp lỗi hoặc hết thời gian chờ khi NS gửi đề nghị cho NV012 | Báo lỗi chung; không có đề nghị Chờ duyệt nào; gửi lại sau đó được | PASS |
 | R36 | Bảng 4.8, 4.8b | Gọi API: mã 31 ký tự; họ tên 201; chức danh 101; tên chủ tài khoản 256; lý do 501 (mỗi lần một trường) | Mỗi lần bị từ chối theo ô, không lưu, không gửi | PASS |
 | R37 | 5b, 5d | Thêm hồ sơ ở MDR mã "nv012"; lần khác với CCCD của NV012 viết có dấu gạch và dấu cách | Lần đầu câu 5b, lần sau câu 5d nêu NV012; không lưu | PASS |
+| R38 | 5l | TASK-1359. NS thêm hồ sơ loại này với ngày nghỉ việc 01/01/2027, các ô khác hợp lệ | Câu 5l dưới ô Ngày nghỉ việc; không lưu | PASS |
+| R39 | 5l, 5k | TASK-1359. Gọi API thêm hồ sơ loại này với ngày nghỉ việc 15/06 của năm sau năm sau | Đúng một câu ở ô Ngày nghỉ việc, là câu 5l; không lưu | PASS |
+| R40 | 5k | TASK-1359. Thêm hồ sơ loại này, mỗi lần một ô sai: ngày nghỉ việc 31/12/1999; ngày vào làm 31/12/1999 | Mỗi lần câu 5k nêu đúng tên ô sai, dưới ô đó; không lưu | PASS |
+| R41 | 5a, NFR 8 | TASK-1359. NS chọn ô "Đã nghỉ trước 01/01/2027" rồi bấm Lưu khi chưa nhập gì | Bốn ô mã nhân viên, họ và tên, phòng ban, ngày nghỉ việc cùng bị đánh dấu đỏ, mỗi ô một câu 5a; ô Số CCCD không có câu; không lưu | PASS |
+| R42 | 5a | TASK-1359. Gọi API thêm hồ sơ loại này, mỗi lần thiếu một ô: mã; họ tên chỉ có khoảng trắng; phòng ban; ngày nghỉ việc | Mỗi lần một câu 5a ở đúng ô; không lưu | PASS |
+| R43 | 5b | TASK-1359. Thêm hồ sơ loại này ở MDR với mã "nv012" | Câu 5b; không lưu | PASS |
+| R44 | 5d | TASK-1359. Thêm hồ sơ loại này, mỗi lần một số trùng với hồ sơ NV012: số CCCD; mã số thuế; số sổ BHXH | Mỗi lần câu 5d của ô đó, nêu NV012; không lưu | PASS |
+| R45 | 5g | TASK-1359. Thêm hồ sơ loại này, mỗi lần một số sai định dạng: số CCCD 11 chữ số; mã số thuế 11 chữ số; số sổ BHXH 9 chữ số | Mỗi lần câu 5g của ô đó; không lưu | PASS |
+| R46 | 5f | TASK-1359. Gọi API thêm hồ sơ loại này, mỗi lần một ô: phòng ban Ngừng dùng; phòng ban của HL; quản lý trực tiếp Đã nghỉ việc; quản lý trực tiếp của HL | Mỗi lần câu 5f theo nguyên nhân; không lưu | PASS |
+| R47 | Luồng QT-43.8 bước 1, QT-43.8 a | TASK-1359. Gọi API thêm hồ sơ loại này kèm id một tài khoản đang hoạt động; lần khác kèm ba thông tin tài khoản nhận lương | Cả hai lần bị từ chối; không có hồ sơ, không có đề nghị nào được tạo | PASS |
+| R48 | QT-43.8 a, 5i | TASK-1359. NS sửa hồ sơ L, chọn một tài khoản đang hoạt động, bấm Lưu; lần khác gọi thẳng API | Cả hai lần nhận câu 5i lý do 2 của bản BA ở ô Tài khoản người dùng; hồ sơ vẫn chưa nối tài khoản | PASS |
+| R49 | 2a, QT-23.1, QT-31.6 | TASK-1359. Gọi API thêm hồ sơ loại này ở MDR, mỗi lần một người: KTT; kế toán được bật ô Thêm ở hàng FIN-01-HR; QTV; người không có quyền Xem ở hàng FIN-01-HR | Mỗi lần bị từ chối vì không có quyền, có dòng nhật ký Bị từ chối; không lưu | PASS |
+| R50 | QT-16.2 | TASK-1359. MDR đang ngừng hoạt động; NS mở danh sách Nhân viên, rồi gọi API thêm hồ sơ loại này | Không có nút Thêm nhân viên; API từ chối; không lưu | PASS |
+| R51 | Bảng 4.8 | TASK-1359. Gọi API thêm hồ sơ loại này với ngày nghỉ việc viết "30/11/2026"; lần khác với ngày không có thật 31/11/2026 | Cả hai lần bị từ chối vì dữ liệu sai dạng; không lưu | PASS |
+| R52 | Bảng 4.8 | TASK-1359. Gọi API thêm hồ sơ loại này, mỗi lần một ô quá dài: mã 31 ký tự; họ tên 201 ký tự; chức danh 101 ký tự | Mỗi lần bị từ chối theo ô; không lưu | PASS |
+| R53 | N4a, L1b | TASK-1359. Trên hồ sơ L, gọi API từng việc: ghi nhận nghỉ việc; sửa ngày nghỉ việc; hủy nghỉ việc; sửa ngày làm việc lại; hủy làm việc lại | Mỗi lần bị từ chối vì trạng thái của hồ sơ không cho, như R29 đến R32; L không đổi | PASS |
+| R54 | 5b, 5l, NFR 8 | TASK-1359. Thêm hồ sơ loại này với mã "NV012" đã có ở MDR và ngày nghỉ việc 01/01/2027 | Hai câu 5b và 5l hiện cùng lúc, mỗi câu dưới ô của mình; không lưu | PASS |
+| R55 | 5b, mục 6 dòng 22 c, kiểm thêm 47 | TASK-1359. NS chọn ô "Đã nghỉ trước 01/01/2027", dán "NV 0020" vào ô Mã nhân viên, bấm Lưu; lần khác gọi thẳng API với mã "NV 0020", "NVĐ20" | Ô giữ chuỗi đã dán, đánh dấu đỏ khi bấm Lưu, hiện "Mã nhân viên chỉ gồm chữ không dấu, chữ số và các dấu - _ . Hãy nhập lại"; API từ chối cùng quy tắc; không lưu | PASS |
+| R56 | L1c, QT-21b f | TASK-1359. Hồ sơ Đã nghỉ việc đã bị xóa trắng dữ liệu cá nhân; NS bấm Làm việc lại, để trống ngày và số CCCD, bấm Lưu | Ô Số CCCD hiện "Hồ sơ đã bị xóa trắng số CCCD. Hãy nhập lại số CCCD trước khi cho làm việc lại"; ô Ngày làm việc lại hiện câu 5a; không lưu | PASS |
+| R57 | N1a, issue #127 | TASK-1359. NS thêm hồ sơ loại này với ngày vào làm 01/12/2026 và ngày nghỉ việc 30/11/2026, bấm Lưu; rồi sửa ngày vào làm thành 30/11/2026, bấm Lưu | Lần đầu: câu N1a dưới ô Ngày nghỉ việc, không lưu. Lần sau: lưu được | PASS |
+| R58 | 5l, N1a, issue #127 | TASK-1359. Thêm hồ sơ loại này với ngày vào làm 05/02/2027 và ngày nghỉ việc 15/01/2027 | Chỉ câu 5l ở ô Ngày nghỉ việc, không có câu N1a; không lưu | PASS |
 
 ## Ghi chú kết quả
 
@@ -170,3 +262,54 @@ Dữ liệu: lệnh cài đặt ban đầu (QT-47), Hoàn Long (HL) và Mindra (
 - H19: Nút Mở giấy tờ trong hộp duyệt chờ TASK-1148. Route mở giấy tờ ở máy chủ đã kiểm ở R22
 - R13: Hộp gửi đề nghị chờ TASK-1148. Máy chủ trả FIELD_REQUIRED ở số tài khoản (đề nghị đổi) và ở lý do (đề nghị bỏ), không gửi: đạt
 - R14: Hộp gửi đề nghị chờ TASK-1148. Máy chủ: thiếu tệp BANK_DOCUMENT_REQUIRED; tệp .docx và tệp 21 MB nhận BANK_DOCUMENT_INVALID ở ô file: đạt
+
+## Lần chạy 2026-12-25 (TASK-1359)
+
+Chạy H04 và 55 case của TASK-1359. Các case khác không bị ảnh hưởng, giữ kết quả của lần chạy 2026-12-11. Case có ảnh chạy trên trình duyệt ở http://localhost:3000; case không có ảnh chạy bằng test e2e của backend trên Postgres và Redis thật (`prior-leavers`, `scheduled-jobs`, `access-review`, `accounting-lookups`), riêng R39, R58 gọi thẳng API. H58 (báo cáo tháng), H59 (việc 00:00) và phần gọi API của các case có ảnh cũng kiểm bằng e2e.
+
+Ngày 2026-12-26 chạy lại H54 và E50, chụp lại ảnh, sau khi sửa dấu `*` của số bị che hiện lệch cao thấp. Đã đo độ lệch của dấu `*` trên trình duyệt ở mọi màn trong bảng dưới: trước khi sửa lệch 1 đến 2 px ở hộp duyệt đề nghị, đối tác cá nhân và Hồ sơ của tôi (Nguồn tiền đã có bản sửa riêng nên không lệch); sau khi sửa là 0 px ở cả sáu màn.
+
+## Ảnh chụp
+
+| Case | Ảnh |
+| --- | --- |
+| H04 | artifacts/H04-buoc-1-them-ho-so-thuong.png |
+| H52 | artifacts/H52-buoc-1-chon-o-da-nghi.png, artifacts/H52-buoc-2-bo-chon.png |
+| H53 | artifacts/H53-buoc-1-da-them.png |
+| H54 | artifacts/H54-buoc-1-du-o.png |
+| H56 | artifacts/H56-buoc-1-luu-khong-cccd.png |
+| H57 | artifacts/H57-buoc-1-bat-bo-loc.png, artifacts/H57-buoc-2-tat-bo-loc.png |
+| H58 | artifacts/H58-buoc-1-ra-soat-quyen.png |
+| H59 | artifacts/H59-buoc-1-truoc-ngay-lam-lai.png |
+| E41 | artifacts/E41-buoc-1-lam-viec-lai.png, artifacts/E41-buoc-2-doi-cccd.png |
+| E42 | artifacts/E42-buoc-1-hop.png, artifacts/E42-buoc-2-ve-dang-lam-viec.png |
+| E46 | artifacts/E46-buoc-1-loc-da-nghi.png, artifacts/E46-buoc-2-tim-khong-dau.png |
+| E50 | artifacts/E50-buoc-1-noi-duoc.png |
+| E51 | artifacts/E51-buoc-1-da-xoa.png, artifacts/E51-buoc-2-them-lai.png |
+| E52 | artifacts/E52-buoc-1-bo-tai-khoan.png, artifacts/E52-buoc-2-khong-noi.png |
+| E53 | artifacts/E53-buoc-1-cau-5l-tieng-anh.png, artifacts/E53-buoc-2-da-them-tieng-anh.png |
+| E54 | artifacts/E54-buoc-1-forward.png, artifacts/E54-buoc-2-danh-sach.png |
+| E56 | artifacts/E56-buoc-1-loc-ky-tu.png |
+| E57 | artifacts/E57-buoc-1-cau-bao-ky-tu.png |
+| E60 | artifacts/E60-buoc-1-thieu-o.png, artifacts/E60-buoc-2-trung-ma.png, artifacts/E60-buoc-3-sua.png |
+| R38 | artifacts/R38-buoc-1-cau-bao-5l.png |
+| R40 | artifacts/R40-buoc-1-nam-ngay-nghi.png, artifacts/R40-buoc-2-nam-ngay-vao-lam.png |
+| R41 | artifacts/R41-buoc-1-bon-o-bat-buoc.png |
+| R43 | artifacts/R43-buoc-1-trung-ma.png |
+| R48 | artifacts/R48-buoc-1-chan-noi-tai-khoan.png |
+| R54 | artifacts/R54-buoc-1-hai-cau-bao.png |
+| R55 | artifacts/R55-buoc-1-dan-ma-sai.png |
+| R56 | artifacts/R56-buoc-1-doi-cccd.png |
+| R57 | artifacts/R57-buoc-1-nghi-truoc-vao-lam.png |
+| Cửa sổ rộng 375 px | artifacts/kich-thuoc-375-hop-them.png |
+
+Ảnh số bị che, sau khi sửa ở style chung của mindra-ui:
+
+| Màn hình | Ảnh |
+| --- | --- |
+| Hồ sơ nhân viên: dữ liệu cá nhân, tài khoản nhận lương, bảng đề nghị | artifacts/so-che-ho-so-nhan-vien.png |
+| Lịch sử thay đổi của hồ sơ | artifacts/so-che-lich-su-thay-doi.png |
+| Bảng so sánh trong hộp duyệt đề nghị | artifacts/so-che-so-sanh-de-nghi.png |
+| Hồ sơ của tôi | artifacts/so-che-ho-so-cua-toi.png |
+| Số tài khoản tiền gửi ở Nguồn tiền | artifacts/so-che-tai-khoan-tien-gui.png |
+| Đối tác cá nhân | artifacts/so-che-doi-tac-ca-nhan.png |

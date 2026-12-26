@@ -6,6 +6,7 @@ import { AuditLogModule } from '../audit-log/audit-log.module';
 import { AuthModule } from '../auth/auth.module';
 import { NotificationsModule } from '../notifications/notifications.module';
 import { EmployeeAccessService } from './employee-access.service';
+import { EmployeeFormChecksService } from './employee-form-checks.service';
 import { EmployeeLifecycleService } from './employee-lifecycle.service';
 import { EmployeeProfileService } from './employee-profile.service';
 import { EmployeeReadsService } from './employee-reads.service';
@@ -16,6 +17,7 @@ import { PayrollRequestDecisionsService } from './payroll/payroll-request-decisi
 import { PayrollRequestReadsService } from './payroll/payroll-request-reads.service';
 import { PayrollRequestSubmissionsService } from './payroll/payroll-request-submissions.service';
 import { PayrollRequestsController } from './payroll/payroll-requests.controller';
+import { PriorLeaverWritesService } from './prior-leaver-writes.service';
 
 /**
  * "Nhân viên" (FIN-01 UC 4.8): employee records and their payroll account requests, which a new
@@ -34,7 +36,9 @@ import { PayrollRequestsController } from './payroll/payroll-requests.controller
   providers: [
     EmployeeAccessService,
     EmployeeReadsService,
+    EmployeeFormChecksService,
     EmployeeWritesService,
+    PriorLeaverWritesService,
     EmployeeLifecycleService,
     EmployeeProfileService,
     BankDocumentsService,

@@ -1,5 +1,6 @@
 import { IEmployeeListQuery } from '@finny/shared';
 import { Prisma } from '@prisma/client';
+import { RESIGNED_PRIOR_LEAVER_WHERE } from './prior-leaver.rules';
 
 type TEmployeeListFilters = Pick<
   IEmployeeListQuery,
@@ -20,6 +21,6 @@ export const composeEmployeeListWhere = (
   ...(filters.departmentId ? { departmentId: filters.departmentId } : {}),
   ...(filters.hasResignationDate ? { resignationDate: { not: null } } : {}),
   ...(filters.isUnlinked ? { userId: null } : {}),
-  ...(filters.isMissingCitizenId ? { citizenId: null } : {}),
+  ...(filters.isMissingCitizenId ? { citizenId: null, NOT: RESIGNED_PRIOR_LEAVER_WHERE } : {}),
   ...(matchingIds ? { id: { in: matchingIds } } : {}),
 });

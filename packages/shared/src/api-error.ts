@@ -158,7 +158,10 @@ export const EApiErrorCode = {
   ChangedSinceRead: 'CHANGED_SINCE_READ',
   // FIN-01 employee records and payroll account requests (UC 4.8). The codes down to
   // `EmployeeIsDepartmentHead` are answered inside `fieldErrors`.
+  /** 5b. `mentions`: the code, the company. */
   EmployeeCodeTaken: 'EMPLOYEE_CODE_TAKEN',
+  /** 5b (MSG-CHUNG-19): the code of a prior leaver has a character outside the rule. */
+  EmployeeCodeInvalid: 'EMPLOYEE_CODE_INVALID',
   /** The account is linked to another record of this company (5c). `mentions`: its code. */
   EmployeeUserTaken: 'EMPLOYEE_USER_TAKEN',
   /** A citizen id, tax code or social insurance number of another record (5d). `mentions`: code. */
@@ -170,6 +173,8 @@ export const EApiErrorCode = {
   BankAccountNoInvalid: 'BANK_ACCOUNT_NO_INVALID',
   /** 5k: the year is before 2000 or after next year. */
   EmployeeDateYearInvalid: 'EMPLOYEE_DATE_YEAR_INVALID',
+  /** 5l: a prior leaver whose last working day is not before `FINNY_ADOPTION_DATE`. */
+  PriorLeaverDateTooLate: 'PRIOR_LEAVER_DATE_TOO_LATE',
   /** 5f: the manager is the record itself. */
   EmployeeManagerSelf: 'EMPLOYEE_MANAGER_SELF',
   /** 5f: the manager does not work at this company. `mentions`: the manager's code. */
@@ -178,6 +183,8 @@ export const EApiErrorCode = {
   EmployeeDepartmentUnavailable: 'EMPLOYEE_DEPARTMENT_UNAVAILABLE',
   /** 5i: the linked account cannot change, the record has a resignation date. `mentions`: it. */
   EmployeeLinkHasResignation: 'EMPLOYEE_LINK_HAS_RESIGNATION',
+  /** 5i: the record resigned and has never been linked: an account cannot be linked now. */
+  EmployeeLinkResignedUnlinked: 'EMPLOYEE_LINK_RESIGNED_UNLINKED',
   /** 5i: the person resigned and the account is still open. */
   EmployeeLinkAccountOpen: 'EMPLOYEE_LINK_ACCOUNT_OPEN',
   /** 5i: the record resigned and has a payroll account or a request. */

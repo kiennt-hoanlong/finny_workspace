@@ -1,16 +1,29 @@
 import {
   EMPLOYEE_CODE_MAX_LENGTH,
+  EMPLOYEE_CODE_PATTERN,
   EMPLOYEE_JOB_TITLE_MAX_LENGTH,
   EMPLOYEE_NAME_MAX_LENGTH,
+  FINNY_ADOPTION_DATE,
 } from '@finny/shared';
-import { Controller, useWatch } from 'react-hook-form';
+import { useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 
-import { DateInput, Field, FieldError, FieldLabel, Input, Select, SelectOption } from '@mindra-ui';
+import { filterTypedCode } from '@/lib';
+import {
+  Field,
+  FieldError,
+  FieldLabel,
+  formatIsoAsVnDate,
+  Input,
+  Select,
+  SelectOption,
+} from '@mindra-ui';
 
+import { EmployeeDateField } from './employee-date-field';
 import styles from './employee.module.css';
 
 import type { IEmployeeFormOptions } from '@finny/shared';
+import type { ChangeEvent } from 'react';
 import type { UseFormReturn } from 'react-hook-form';
 
 import type { IFieldMessage } from '../format';
@@ -35,8 +48,9 @@ interface IEmployeeFormFieldsProps {
 
 /**
  * The fields of Bảng 4.8 in the layout of Figma 739:101504; the fields Figma leaves out (account,
- * manager, tax code, social insurance) follow the record page 736:295904 (story question 4). Each
- * sentence of the backend shows under its field.
+ * manager, tax code, social insurance) follow the record page 736:295904 (story question 4). A
+ * prior leaver has a last working day in place of the account (QT-43.8), and a code box that takes
+ * only the characters of a code (mục 6 dòng 22 c). Each sentence of the backend shows under its field.
  */
 export const EmployeeFormFields = ({
   form,
@@ -46,10 +60,21 @@ export const EmployeeFormFields = ({
 }: IEmployeeFormFieldsProps) => {
   const { t } = useTranslation('employee');
   const isLinked = Boolean(useWatch({ control: form.control, name: 'userId' }));
+  const isPriorLeaver = useWatch({ control: form.control, name: 'isPriorLeaver' });
   const errorOf = (field: string): string | null => {
     const found = messages.find((message) => message.field === field);
+    if (!found) return null;
     const label = t(FIELD_LABEL_KEYS[field] ?? `form.${field}`);
-    return found ? t(found.key, { label, mention: found.mentions.join(', ') }) : null;
+    // 5b names the code and the company, 5l the day the group started to use Finny.
+    const [code, company] = found.mentions;
+    const adoptionDate = formatIsoAsVnDate(FINNY_ADOPTION_DATE);
+    return t(found.key, {
+      label,
+      mention: found.mentions.join(', '),
+      code,
+      company,
+      adoptionDate,
+    });
   };
   const text = (
     field: TTextField,
@@ -57,6 +82,11 @@ export const EmployeeFormFields = ({
     extra: { readOnly?: boolean; placeholder?: string } = {},
   ) => {
     const error = errorOf(field);
+    const registered = form.register(field);
+    const handleChange = (event: ChangeEvent<HTMLInputElement>): void => {
+      if (field === 'code' && isPriorLeaver) filterTypedCode(event, EMPLOYEE_CODE_PATTERN);
+      void registered.onChange(event);
+    };
     return (
       <Field>
         <FieldLabel htmlFor={`employee-${field}`}>{t(`form.${field}`)}</FieldLabel>
@@ -65,7 +95,8 @@ export const EmployeeFormFields = ({
           id={`employee-${field}`}
           maxLength={maxLength}
           {...extra}
-          {...form.register(field)}
+          {...registered}
+          onChange={handleChange}
         />
         {error ? <FieldError>{error}</FieldError> : null}
       </Field>
@@ -102,7 +133,14 @@ export const EmployeeFormFields = ({
       </Field>
     );
   };
-  const hireDateError = errorOf('hireDate');
+  const date = (name: 'hireDate' | 'resignationDate') => (
+    <EmployeeDateField
+      control={form.control}
+      error={errorOf(name)}
+      label={t(`form.${name}`)}
+      name={name}
+    />
+  );
 
   return (
     <div className={styles.fieldGrid}>
@@ -111,12 +149,14 @@ export const EmployeeFormFields = ({
         readOnly: isLinked,
         placeholder: isLinked ? t('form.fullNameFromUser') : t('form.fullNamePlaceholder'),
       })}
-      {select(
-        'userId',
-        'form.user',
-        options.users.map(({ id, name, email }) => ({ id, label: `${name} · ${email}` })),
-        t('form.userNone'),
-      )}
+      {isPriorLeaver
+        ? null
+        : select(
+            'userId',
+            'form.user',
+            options.users.map(({ id, name, email }) => ({ id, label: `${name} · ${email}` })),
+            t('form.userNone'),
+          )}
       {select(
         'departmentId',
         'form.department',
@@ -132,23 +172,8 @@ export const EmployeeFormFields = ({
       {text('citizenId', 20)}
       {text('personalTaxCode', 20)}
       {text('socialInsuranceNo', 20)}
-      <Field>
-        <FieldLabel htmlFor="employee-hireDate">{t('form.hireDate')}</FieldLabel>
-        <Controller
-          control={form.control}
-          name="hireDate"
-          render={({ field }) => (
-            <DateInput
-              aria-invalid={hireDateError ? true : undefined}
-              id="employee-hireDate"
-              onValueChange={(value) => field.onChange(value ?? '')}
-              pickerLabel={t('pickDate')}
-              value={field.value || null}
-            />
-          )}
-        />
-        {hireDateError ? <FieldError>{hireDateError}</FieldError> : null}
-      </Field>
+      {date('hireDate')}
+      {isPriorLeaver ? date('resignationDate') : null}
     </div>
   );
 };
