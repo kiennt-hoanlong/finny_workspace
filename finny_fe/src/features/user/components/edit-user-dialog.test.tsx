@@ -122,12 +122,22 @@ describe('EditUserDialog', () => {
     expect(router.state.location.pathname).toBe('/');
   });
 
-  it('offers the companies only, once a default company is set (Figma 736:329577)', async () => {
-    renderDialog();
-    await userEvent.click(screen.getByRole('combobox', { name: 'Pháp nhân mặc định' }));
-    expect(screen.getAllByRole('option').map((option) => option.textContent)).toEqual([
-      'MDR · Mindra',
-    ]);
+  it('offers an empty choice above the companies, saved as no default company (H27, TASK-1369)', async () => {
+    const saves = acceptSave();
+    const { onSaved } = renderDialog();
+    const company = screen.getByRole('combobox', { name: 'Pháp nhân mặc định' });
+    expect(company).toHaveTextContent('MDR · Mindra');
+    await userEvent.click(company);
+    const options = screen.getAllByRole('option');
+    expect(options.map((option) => option.textContent)).toEqual(['', 'MDR · Mindra']);
+
+    await userEvent.click(options[0] as HTMLElement);
+    expect(company).toHaveTextContent(/^$/);
+    await save();
+
+    await waitFor(() => expect(onSaved).toHaveBeenCalledTimes(1));
+    expect(saves).toHaveLength(1);
+    expect(saves[0]?.body).toMatchObject({ defaultCompanyId: null });
   });
 
   it('starts blank for an account without a default company, which can then be chosen', async () => {

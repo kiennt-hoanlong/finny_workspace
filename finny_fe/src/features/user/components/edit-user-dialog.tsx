@@ -54,7 +54,6 @@ const EditUserForm = ({ user, onClose, onSaved }: Omit<IEditUserDialogProps, 'is
       <UserFormFields
         companies={user.selectableCompanies}
         form={form}
-        hasNoDefaultCompany={user.defaultCompanyId === null}
         isEmailLocked={!user.actions.canChangeEmail}
         isEmailOnly={isCompanyInactive}
         passwordFor={isPasswordNeeded ? user.name : undefined}
