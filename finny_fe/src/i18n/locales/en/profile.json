@@ -13,7 +13,7 @@
     "saving": "Saving…",
     "saved": "Your details have been saved",
     "phoneInvalid": "The phone number is not in the right format. Use digits and spaces only, up to {{max}} characters",
-    "defaultCompanyNotAllowed": "You can no longer choose this company as your default. Choose another company"
+    "defaultCompanyNotAllowed": "The default company must be an active company where you hold a role. Choose another company"
   },
   "employments": {
     "title": "Employee records",

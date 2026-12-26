@@ -372,7 +372,7 @@ describe('MyProfile', () => {
       await save();
 
       expect(await screen.findByRole('alert')).toHaveTextContent(
-        'Bạn không còn chọn được pháp nhân này làm mặc định. Hãy chọn pháp nhân khác',
+        'Pháp nhân mặc định phải là pháp nhân đang hoạt động mà bạn có vai trò. Hãy chọn pháp nhân khác',
       );
       await waitFor(() => expect(company).toHaveTextContent('MDR · Mindra'));
       expect(counter.reads).toBe(1);

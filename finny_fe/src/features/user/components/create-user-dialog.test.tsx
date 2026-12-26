@@ -16,7 +16,7 @@ import { formatValidUntil } from '../format';
 import { CreateUserDialog } from './create-user-dialog';
 
 const PHONE_INVALID =
-  'Số điện thoại không hợp lệ. Hãy chỉ nhập chữ số và dấu cách, tối đa 30 ký tự';
+  'Số điện thoại không đúng định dạng. Hãy chỉ nhập chữ số và dấu cách, tối đa 30 ký tự';
 const EMAIL_INVALID = 'Email không hợp lệ. Hãy kiểm tra lại';
 const EMAIL_TAKEN = 'Email này đã có tài khoản. Hãy dùng tài khoản đó';
 

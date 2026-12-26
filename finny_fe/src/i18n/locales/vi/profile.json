@@ -13,7 +13,7 @@
     "saving": "Đang lưu…",
     "saved": "Đã lưu thông tin của bạn",
     "phoneInvalid": "Số điện thoại không đúng định dạng. Hãy chỉ nhập chữ số và dấu cách, tối đa {{max}} ký tự",
-    "defaultCompanyNotAllowed": "Bạn không còn chọn được pháp nhân này làm mặc định. Hãy chọn pháp nhân khác"
+    "defaultCompanyNotAllowed": "Pháp nhân mặc định phải là pháp nhân đang hoạt động mà bạn có vai trò. Hãy chọn pháp nhân khác"
   },
   "employments": {
     "title": "Hồ sơ nhân viên",
