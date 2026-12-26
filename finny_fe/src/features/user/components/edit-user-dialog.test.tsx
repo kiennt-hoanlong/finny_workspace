@@ -153,7 +153,7 @@ describe('EditUserDialog', () => {
     ).toBeInTheDocument();
     expect(
       screen.getByText(
-        'Số điện thoại không hợp lệ. Hãy chỉ nhập chữ số và dấu cách, tối đa 30 ký tự',
+        'Số điện thoại không đúng định dạng. Hãy chỉ nhập chữ số và dấu cách, tối đa 30 ký tự',
       ),
     ).toBeInTheDocument();
     expect(saves).toEqual([]);
@@ -404,7 +404,7 @@ describe('EditUserDialog', () => {
 
     expect(
       await screen.findByText(
-        'Người này không còn vai trò ở pháp nhân đã chọn. Hãy chọn pháp nhân khác',
+        'Pháp nhân mặc định phải là pháp nhân đang hoạt động mà người này có vai trò. Hãy chọn pháp nhân khác',
       ),
     ).toBeInTheDocument();
   });

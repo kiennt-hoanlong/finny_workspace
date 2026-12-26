@@ -72,7 +72,7 @@ describe('UserList', () => {
 
     expect(box).toHaveValue('q'.repeat(254));
     expect(
-      await screen.findByText('Ô tìm tối đa 254 ký tự. Phần thừa đã bị cắt, hãy kiểm tra lại'),
+      await screen.findByText('Ô tìm tối đa 254 ký tự, phần thừa đã bị cắt. Hãy kiểm tra lại'),
     ).toBeInTheDocument();
   });
 

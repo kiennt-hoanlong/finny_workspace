@@ -71,9 +71,9 @@
       "emailTaken": "This email already has an account. Use that account",
       "emailLocked": "The email of a person holding this role only changes by a document signed by the CEO. Send the document to the development team",
       "nameTooLong": "The full name is longer than {{max}} characters. Shorten it",
-      "phoneInvalid": "The phone number is not valid. Enter digits and spaces only, up to {{max}} characters",
+      "phoneInvalid": "The phone number is not in the right format. Enter digits and spaces only, up to {{max}} characters",
       "changed": "Someone else has changed this data. Reload the page",
-      "defaultCompanyNotAllowed": "This person no longer holds a role at the chosen company. Choose another company"
+      "defaultCompanyNotAllowed": "The default company must be an active company where this person holds a role. Choose another company"
     },
     "createdTitle": "Account created"
   },

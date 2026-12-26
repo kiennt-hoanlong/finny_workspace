@@ -50,6 +50,7 @@ export const ProfilePersonalData = ({ personalData }: { personalData: IProfilePe
             <Pair label={t('personal.citizenId')} value={data.citizenId} />
             <Pair label={t('personal.personalTaxCode')} value={data.personalTaxCode} />
             <Pair label={t('personal.socialInsuranceNo')} value={data.socialInsuranceNo} />
+            <p className={styles.empty}>{t('personal.correctionNote')}</p>
           </div>
         </ProfileCard>
       ))}

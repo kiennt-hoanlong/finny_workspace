@@ -116,7 +116,7 @@ describe('ChangePasswordForm', () => {
 
       expect(screen.getByLabelText(LABELS[box])).toHaveValue(`a1${'x'.repeat(126)}`);
       expect(
-        await screen.findByText(`${label} tối đa 128 ký tự. Phần thừa đã bị cắt, hãy kiểm tra lại`),
+        await screen.findByText(`${label} tối đa 128 ký tự, phần thừa đã bị cắt. Hãy kiểm tra lại`),
       ).toBeInTheDocument();
     },
   );

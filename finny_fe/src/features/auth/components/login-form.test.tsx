@@ -63,7 +63,7 @@ describe('LoginForm', () => {
 
     expect(screen.getByLabelText(LABELS.vi.email)).toHaveValue(`${'a'.repeat(250)}@m.v`);
     expect(
-      await screen.findByText('Email tối đa 254 ký tự. Phần thừa đã bị cắt, hãy kiểm tra lại'),
+      await screen.findByText('Email tối đa 254 ký tự, phần thừa đã bị cắt. Hãy kiểm tra lại'),
     ).toBeInTheDocument();
   });
 
@@ -74,7 +74,7 @@ describe('LoginForm', () => {
 
     expect(screen.getByLabelText(LABELS.vi.password)).toHaveValue('p'.repeat(128));
     expect(
-      await screen.findByText('Mật khẩu tối đa 128 ký tự. Phần thừa đã bị cắt, hãy kiểm tra lại'),
+      await screen.findByText('Mật khẩu tối đa 128 ký tự, phần thừa đã bị cắt. Hãy kiểm tra lại'),
     ).toBeInTheDocument();
   });
 
