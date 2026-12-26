@@ -1,9 +1,10 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
+import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../database/prisma.service';
 import { RESIGNED_USER_WHERE } from './active-user';
 import { IUserView, USER_VIEW_SELECT } from './user.view';
 
-/** Reads of an account that other modules need. Administering accounts is `UserAccountsService`. */
+/** What other modules need of an account. Administering accounts is `UserAccountsService`. */
 @Injectable()
 export class UsersService {
   constructor(private readonly prisma: PrismaService) {}
@@ -25,5 +26,25 @@ export class UsersService {
   /** Someone with employee records, every one of them ended (QT-43.4). */
   async hasResigned(id: string): Promise<boolean> {
     return (await this.prisma.user.count({ where: { id, ...RESIGNED_USER_WHERE } })) > 0;
+  }
+
+  /**
+   * Makes `companyId` the default company and answers the one before. Checks no role: the caller
+   * gives one at that company in the same transaction. `tx` must be serializable: this reads, then
+   * writes.
+   */
+  async setDefaultCompany(
+    tx: Prisma.TransactionClient,
+    id: string,
+    companyId: string,
+  ): Promise<string | null> {
+    const { defaultCompanyId } = await tx.user.findUniqueOrThrow({
+      where: { id },
+      select: { defaultCompanyId: true },
+    });
+    if (defaultCompanyId !== companyId) {
+      await tx.user.update({ where: { id }, data: { defaultCompanyId: companyId } });
+    }
+    return defaultCompanyId;
   }
 }
