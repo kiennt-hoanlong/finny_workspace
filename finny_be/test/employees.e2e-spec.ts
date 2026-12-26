@@ -1,8 +1,13 @@
-import { EApiErrorCode, EAuditAction, EAuditModule, EPermissionAction } from '@finny/shared';
-import { CompanyRole } from '@prisma/client';
+import {
+  EApiErrorCode,
+  EAuditAction,
+  EAuditModule,
+  EPayrollRequestHint,
+  EPermissionAction,
+} from '@finny/shared';
+import { CompanyRole, EmployeeStatus, UserStatus } from '@prisma/client';
 import { ResignationJobService } from '../src/modules/scheduler/resignation-job.service';
-import { BANK_DOCUMENT_FOLDER, FileStorageService } from '../src/storage/file-storage.service';
-import { allow, IGroup, openSession, PASSWORD, setUpGroup, SETUP_SAMPLE } from './support/actors';
+import { allow, IGroup, openSession, setUpGroup, SETUP_SAMPLE } from './support/actors';
 import { ITestApp, startApp } from './support/app';
 import { resetDatabase } from './support/database';
 
@@ -47,8 +52,6 @@ describe('Employee records (e2e)', () => {
     personalTaxCode: null,
     socialInsuranceNo: null,
     hireDate: '2027-01-05',
-    payrollAccount: null,
-    acknowledged: [],
     ...overrides,
   });
 
@@ -404,47 +407,56 @@ describe('Employee records (e2e)', () => {
     expect(deleted === 0).not.toBe(linked === 1);
   });
 
-  it('never deletes a record a request is being sent for, and answers both without a 500 (E22)', async () => {
-    const { id } = (await createAs()).data as { id: string };
-    const hr = await hrAtMindra();
-    const send = { token: hr.token, companyId: hr.companyId };
-    const storageKey = await app
-      .get(FileStorageService)
-      .save(Buffer.from('%PDF-1.7 bank'), BANK_DOCUMENT_FOLDER);
-    const document = await app.prisma.storedFile.create({
-      data: {
-        storageKey,
-        fileName: 'Giay-xac-nhan-TK.pdf',
-        contentType: 'application/pdf',
-        sizeBytes: 13,
-        uploadedById: hr.userId,
+  it('takes no payroll account on a new record, and starts no request (H69, R67)', async () => {
+    const withAccount = await createAs({
+      payrollAccount: {
+        bankId: (await app.prisma.bank.findFirstOrThrow({ select: { id: true } })).id,
+        accountNo: '1903456789012',
+        holder: 'NGUYEN VAN A',
+        documentId: 'doc-1',
       },
     });
-    const bank = await app.prisma.bank.findFirstOrThrow({ select: { id: true } });
 
-    const replies = await Promise.all([
-      app.api.delete(`/employees/${id}?acknowledged=EMPLOYEE_DELETE_IRREVERSIBLE`, send),
-      app.api.post(`/employees/${id}/payroll-requests`, {
-        ...send,
-        confirmPassword: PASSWORD,
-        body: {
-          kind: 'ADD',
-          bankId: bank.id,
-          accountNo: '1903456789012',
-          holder: 'NGUYEN VAN A',
-          reason: 'Nhân viên mới đưa giấy tờ',
-          documentId: document.id,
-          acknowledged: [],
-        },
-      }),
-    ]);
+    expect(withAccount.code).toBe(EApiErrorCode.ValidationFailed);
+    expect(await app.prisma.employee.count({ where: { code: 'NV020' } })).toBe(0);
 
-    expect(replies.map(({ status }) => status).filter((status) => status >= 500)).toEqual([]);
-    const [deleted, requests] = await Promise.all([
-      app.prisma.employee.count({ where: { id } }),
-      app.prisma.payrollAccountRequest.count({ where: { employeeId: id } }),
-    ]);
-    expect(deleted === 0 && requests > 0).toBe(false);
-    expect(deleted === 0 || requests > 0).toBe(true);
+    const plain = await createAs();
+
+    expect(plain.status).toBe(201);
+    expect(plain.data).toMatchObject({ payrollAccount: null, pendingRequest: null });
+    expect(await app.prisma.payrollAccountRequest.count()).toBe(0);
+  });
+
+  it('explains in the record why no request can be sent for it, and offers no button (H67, H68)', async () => {
+    const hr = await hrAtMindra();
+    const { id: unlinked } = (await createAs()).data as { id: string };
+    const qc = await app.prisma.employee.findFirstOrThrow({
+      where: { companyId: group.mindra.id, code: SETUP_SAMPLE.people.qcHead.employeeCode },
+      select: { id: true, userId: true },
+    });
+    const read = async (id: string) =>
+      (await app.api.get(`/employees/${id}`, { token: hr.token })).data as {
+        payrollRequestHint: string | null;
+        actions: Record<string, boolean>;
+      };
+
+    const working = await read(qc.id);
+    expect(working.payrollRequestHint).toBeNull();
+    expect(Object.keys(working.actions)).not.toContain('canRequestPayrollChange');
+    expect(Object.keys(working.actions)).not.toContain('canWithdrawPayrollRequest');
+    expect((await read(unlinked)).payrollRequestHint).toBe(EPayrollRequestHint.NotLinked);
+
+    await app.prisma.employee.updateMany({
+      where: { id: { in: [unlinked, qc.id] } },
+      data: { status: EmployeeStatus.RESIGNED, resignationDate: new Date('2027-02-01') },
+    });
+    expect((await read(unlinked)).payrollRequestHint).toBe(EPayrollRequestHint.ResignedNoLogin);
+    expect((await read(qc.id)).payrollRequestHint).toBeNull();
+
+    await app.prisma.user.update({
+      where: { id: qc.userId ?? '' },
+      data: { status: UserStatus.LOCKED },
+    });
+    expect((await read(qc.id)).payrollRequestHint).toBe(EPayrollRequestHint.ResignedNoLogin);
   });
 });

@@ -418,6 +418,52 @@ describe('Scheduled jobs (e2e)', () => {
     );
   });
 
+  it('names the department whose HR mark and name changed in the report (H78, QT-17 h)', async () => {
+    const hr = await openSession(app, SETUP_SAMPLE.people.hrHead.email, {
+      companyId: group.hoanLong.id,
+    });
+    const department = await app.prisma.department.findFirstOrThrow({
+      where: { companyId: group.hoanLong.id, isHrDepartment: true },
+    });
+    const head = await app.prisma.employee.findFirstOrThrow({
+      where: { companyId: group.hoanLong.id, userId: department.headUserId },
+    });
+    const edit = async (body: Record<string, unknown>): Promise<void> => {
+      const { updatedAt } = await app.prisma.department.findUniqueOrThrow({
+        where: { id: department.id },
+      });
+      const reply = await app.api.patch(`/departments/${department.id}`, {
+        token: hr.token,
+        companyId: hr.companyId,
+        body: {
+          name: department.name,
+          parentId: department.parentId,
+          headEmployeeId: head.id,
+          isHrDepartment: true,
+          updatedAt: updatedAt.toISOString(),
+          ...body,
+        },
+      });
+      expect(reply.status).toBe(200);
+    };
+    await edit({ isHrDepartment: false });
+    await edit({ isHrDepartment: true, name: 'Phòng Nhân sự' });
+
+    await app.get(MonthlyReportJobService).run(new Date(Date.now() + 32 * 24 * 60 * 60 * 1000));
+
+    const reports = await app.prisma.notificationOutbox.findMany({
+      where: { kind: 'MONTHLY_REPORT' },
+      select: { payload: true },
+    });
+    const lines = reports.flatMap(({ payload }) => (payload as { lines: string[] }).lines);
+    expect(lines).toEqual(
+      expect.arrayContaining([
+        expect.stringMatching(/bỏ dấu Bộ phận Nhân sự · NS Phòng Nhân sự$/),
+        expect.stringMatching(/đổi tên phòng ban, đặt dấu Bộ phận Nhân sự · NS Phòng Nhân sự$/),
+      ]),
+    );
+  });
+
   it('leaves the person as they were when settling them fails, logs it, and settles them next run (E06)', async () => {
     const qc = await resignOn('NV012', group.mindra.id, yesterday);
     const person = group.people.qcHead.id;

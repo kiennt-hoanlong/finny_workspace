@@ -371,6 +371,38 @@ describe('"Đề nghị chờ tôi duyệt" (FIN-01 Bảng 3.8)', () => {
     });
   });
 
+  describe('someone who is not asked to decide requests (UC 4.2, TASK-1353)', () => {
+    beforeEach(() => {
+      server.use(
+        http.get('*/api/backend/me/approver-status', () =>
+          HttpResponse.json({ showsPendingApprovals: false }),
+        ),
+      );
+    });
+
+    it('has no "Đề nghị chờ tôi duyệt" in the account menu, and no number, the other items as before (H76)', async () => {
+      answerCodeChanges(THREE_CODE_CHANGES);
+      const { queryClient } = renderApp('/system');
+      await screen.findByRole('button', { name: ACCOUNT });
+      await waitFor(() => expect(queryClient.isFetching()).toBe(0));
+
+      expect(accountButton()).toHaveAccessibleName(ACCOUNT);
+      const menu = within(await openMenu());
+      expect(
+        menu.queryByRole('menuitem', { name: /Đề nghị chờ tôi duyệt/ }),
+      ).not.toBeInTheDocument();
+      expect(menu.getByRole('menuitem', { name: 'Hồ sơ của tôi' })).toBeInTheDocument();
+      expect(menu.getByRole('menuitem', { name: 'Đăng xuất' })).toBeInTheDocument();
+    });
+
+    it('sees the list empty when it is opened by its address (R66)', async () => {
+      renderApp();
+
+      expect(await screen.findByText(EMPTY)).toBeInTheDocument();
+      expect(screen.queryByRole('table')).not.toBeInTheDocument();
+    });
+  });
+
   describe('the filters and the pages', () => {
     const answerFour = (): void => {
       answerPayroll([makePayroll('p1', at(5)), makePayroll('p2', at(7))]);
@@ -475,6 +507,10 @@ describe('"Đề nghị chờ tôi duyệt" (FIN-01 Bảng 3.8)', () => {
     it('says no row matches when the last request was approved under a filter (E16)', async () => {
       answerPayroll([pendingApprovalFixture]);
       server.use(
+        http.post(
+          '*/api/backend/payroll-requests/:id/approve/checks',
+          () => new HttpResponse(null, { status: 204 }),
+        ),
         http.post('*/api/backend/payroll-requests/:id/approve', () => {
           answerPayroll([]);
           return new HttpResponse(null, { status: 204 });
@@ -483,8 +519,13 @@ describe('"Đề nghị chờ tôi duyệt" (FIN-01 Bảng 3.8)', () => {
       renderApp(`${LIST}?kind=payroll-account`);
 
       await userEvent.click(await screen.findByRole('button', { name: 'NV012 Đặng Thu Trang' }));
-      await userEvent.type(await screen.findByLabelText('Mật khẩu của bạn'), 'Passw0rd!');
-      await userEvent.click(screen.getByRole('button', { name: 'Duyệt' }));
+      await userEvent.click(await screen.findByRole('button', { name: 'Xác nhận' }));
+      await userEvent.type(await screen.findByLabelText('Mật khẩu'), 'Passw0rd!');
+      await userEvent.click(
+        within(screen.getByRole('dialog', { name: 'Xác nhận bằng mật khẩu' })).getByRole('button', {
+          name: 'Xác nhận',
+        }),
+      );
 
       expect(await screen.findByText(NO_MATCH)).toBeInTheDocument();
       expect(screen.queryByText(EMPTY)).not.toBeInTheDocument();
@@ -627,7 +668,7 @@ describe('"Đề nghị chờ tôi duyệt" (FIN-01 Bảng 3.8)', () => {
       failWith(CODE_CHANGE_API, 500);
       const { queryClient } = renderApp();
       await userEvent.click(await screen.findByRole('button', { name: 'NV012 Đặng Thu Trang' }));
-      await userEvent.type(await screen.findByLabelText('Mật khẩu của bạn'), 'Passw0rd!');
+      await userEvent.type(await screen.findByLabelText('Lý do'), 'Sai tên chủ tài khoản');
 
       // As when the window comes back: a read that failed holds no data, so it is asked again.
       server.use(
@@ -639,7 +680,7 @@ describe('"Đề nghị chờ tôi duyệt" (FIN-01 Bảng 3.8)', () => {
       await act(async () => queryClient.refetchQueries({ queryKey: ['partner-code-changes'] }));
 
       expect(await accountButtonOf(4)).toBeInTheDocument();
-      expect(screen.getByLabelText('Mật khẩu của bạn')).toHaveValue('Passw0rd!');
+      expect(screen.getByLabelText('Lý do')).toHaveValue('Sai tên chủ tài khoản');
     });
   });
 

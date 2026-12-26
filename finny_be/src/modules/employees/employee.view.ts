@@ -1,5 +1,7 @@
 import {
   EEmployeeStatus,
+  EPayrollRequestKind,
+  EPayrollRequestStatus,
   IEmployeeDetail,
   IEmployeeListRow,
   IEmployeeRef,
@@ -56,7 +58,7 @@ export const toEmployeeDetail = (
   row: TEmployeeRow,
   decrypt: (stored: string) => string,
   pendingRequest: IPayrollRequestSummary | null,
-): Omit<IEmployeeDetail, 'actions'> => {
+): Omit<IEmployeeDetail, 'actions' | 'payrollRequestHint'> => {
   const masked = (stored: string | null): string | null =>
     stored === null ? null : maskPersonalNumber(decrypt(stored));
   const hasAccount = row.bank !== null && row.bankAccountNo !== null;
@@ -105,20 +107,53 @@ export const toEmployeeListRow = (row: TEmployeeRow): IEmployeeListRow => ({
   status: row.status,
 });
 
-/** The owner's own view of a record (QT-21 j): the numbers masked, with their waiting request. */
+/** The requests of a record as its owner's profile reads them. */
+export interface IOwnRecordRequests {
+  callerId: string;
+  /** The company of the record is active (QT-16.2 a). */
+  isCompanyActive: boolean;
+  /** The request that waits, if one does. */
+  pending: {
+    id: string;
+    kind: EPayrollRequestKind;
+    submittedAt: Date;
+    submittedById: string;
+  } | null;
+  /** The request sent last, in any state. */
+  latest: { status: EPayrollRequestStatus; submittedAt: Date; rejectReason: string | null } | null;
+}
+
+/**
+ * The owner's own view of a record on "Hồ sơ của tôi" (QT-21 j, UC 4.2 H1a, H1b): the numbers
+ * masked, the request that waits, the rejection of the latest one, and whether a new request may
+ * be sent now (an active company, nothing waiting).
+ */
 export const toProfilePersonalData = (
   row: TEmployeeRow,
   decrypt: (stored: string) => string,
-  pendingRequest: IProfilePersonalData['pendingRequest'],
+  { callerId, isCompanyActive, pending, latest }: IOwnRecordRequests,
 ): IProfilePersonalData => {
   const detail = toEmployeeDetail(row, decrypt, null);
   return {
+    employeeId: detail.id,
+    employeeCode: detail.code,
     companyId: detail.companyId,
     companyName: detail.companyName,
+    isCompanyActive,
     payrollAccount: detail.payrollAccount,
     citizenId: detail.citizenId,
     personalTaxCode: detail.personalTaxCode,
     socialInsuranceNo: detail.socialInsuranceNo,
-    pendingRequest,
+    pendingRequest: pending && {
+      id: pending.id,
+      kind: pending.kind,
+      submittedAt: pending.submittedAt.toISOString(),
+      canWithdraw: pending.submittedById === callerId,
+    },
+    lastRejectedRequest:
+      latest?.status === EPayrollRequestStatus.Rejected
+        ? { submittedAt: latest.submittedAt.toISOString(), reason: latest.rejectReason ?? '' }
+        : null,
+    canSubmitPayrollRequest: isCompanyActive && pending === null,
   };
 };

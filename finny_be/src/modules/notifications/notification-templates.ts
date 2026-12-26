@@ -19,6 +19,8 @@ import {
   IControlNotice,
   IDepartmentHeadRemovedNotice,
   IDepartmentHeadSetNotice,
+  IDepartmentHrFlagRemovedNotice,
+  IDepartmentHrFlagSetNotice,
   IDualRoleEvidenceNotice,
   IEmailChangedControlNotice,
   IEmailChangedNotice,
@@ -394,6 +396,14 @@ const departmentHeadSetSchema = departmentHeadRemovedSchema.extend({
   headName: z.string(),
 }) satisfies z.ZodType<IDepartmentHeadSetNotice>;
 
+const departmentHrFlagRemovedSchema = companyNoticeSchema.extend({
+  departmentName: z.string(),
+}) satisfies z.ZodType<IDepartmentHrFlagRemovedNotice>;
+
+const departmentHrFlagSetSchema = departmentHrFlagRemovedSchema.extend({
+  headName: z.string().nullable(),
+}) satisfies z.ZodType<IDepartmentHrFlagSetNotice>;
+
 /** The control notices about a company or a department (FIN-01 UC 4.6, 4.7). */
 const composeOrganisationControlMail = (kind: string, payload: unknown): TMailContent | null => {
   switch (kind) {
@@ -442,6 +452,24 @@ const composeOrganisationControlMail = (kind: string, payload: unknown): TMailCo
       return composeControlMail(
         notice,
         `bỏ trưởng phòng của ${notice.departmentName} tại ${notice.companyName}`,
+      );
+    }
+    case ENotificationKind.DepartmentHrFlagSetControl: {
+      const notice = departmentHrFlagSetSchema.parse(payload);
+      const head =
+        notice.headName === null
+          ? 'phòng chưa có trưởng phòng'
+          : `trưởng phòng hiện tại là ${notice.headName}`;
+      return composeControlMail(
+        notice,
+        `đặt dấu Bộ phận Nhân sự cho phòng ban ${notice.departmentName} tại ${notice.companyName}, ${head},`,
+      );
+    }
+    case ENotificationKind.DepartmentHrFlagRemovedControl: {
+      const notice = departmentHrFlagRemovedSchema.parse(payload);
+      return composeControlMail(
+        notice,
+        `bỏ dấu Bộ phận Nhân sự của phòng ban ${notice.departmentName} tại ${notice.companyName}`,
       );
     }
     default:

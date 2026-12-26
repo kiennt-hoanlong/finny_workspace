@@ -120,7 +120,7 @@ export class MonthlyReportJobService {
 
   /**
    * Whom each line is about: a record by its code and name (a deleted one by the values its line
-   * kept), a request by its record, an account by its name.
+   * kept), a request by its record, an account by its name, a department by its code and name.
    */
   private async findSubjects(
     lines: readonly { objectType: string; objectId: string | null; after: unknown }[],
@@ -140,7 +140,10 @@ export class MonthlyReportJobService {
     const userIds = lines.flatMap(({ objectType, objectId }) =>
       objectType === EAuditObjectType.User && objectId !== null ? [objectId] : [],
     );
-    const [records, users] = await Promise.all([
+    const departmentIds = lines.flatMap(({ objectType, objectId }) =>
+      objectType === EAuditObjectType.Department && objectId !== null ? [objectId] : [],
+    );
+    const [records, users, departments] = await Promise.all([
       this.prisma.employee.findMany({
         where: { id: { in: [...new Set(recordIds)] } },
         select: { id: true, code: true, fullName: true },
@@ -149,13 +152,22 @@ export class MonthlyReportJobService {
         where: { id: { in: [...new Set(userIds)] } },
         select: { id: true, name: true },
       }),
+      this.prisma.department.findMany({
+        where: { id: { in: [...new Set(departmentIds)] } },
+        select: { id: true, code: true, name: true },
+      }),
     ]);
+    const departmentNames = new Map(
+      departments.map(({ id, code, name }) => [id, `${code} ${name}`]),
+    );
     const recordNames = new Map(
       records.map(({ id, code, fullName }) => [id, `${code} ${fullName}`]),
     );
     const userNames = new Map(users.map(({ id, name }) => [id, name]));
     return (type, id, before, after) => {
       if (type === EAuditObjectType.User) return (id && userNames.get(id)) ?? null;
+      // Bảng 3.3b "Phòng ban": which department a head, a name or the HR mark changed on.
+      if (type === EAuditObjectType.Department) return (id && departmentNames.get(id)) ?? null;
       const recordId = recordIdOf(type, id, after);
       if (recordId === null) return null;
       const kept = readValues(before);

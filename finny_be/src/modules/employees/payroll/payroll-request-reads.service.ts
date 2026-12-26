@@ -5,7 +5,9 @@ import {
   EAuditModule,
   EAuditObjectType,
   EAuditRejectionReason,
+  EDepartmentStatus,
   EPayrollRequestStatus,
+  IApproverStatus,
   IPayrollApproval,
   IPayrollRequestRow,
   IPendingApprovalRow,
@@ -20,11 +22,19 @@ import { calendarDateOf, daysBetween } from '../../../common/rules/calendar';
 import { displayCompanyName } from '../../../common/rules/company-name';
 import { PrismaService } from '../../../database/prisma.service';
 import { AuditLogService } from '../../audit-log/audit-log.service';
-import { ACTIVE_USER_WHERE } from '../../users/active-user';
 import { BankDocumentsService } from './bank-documents.service';
-import { PayrollRequestDecisionsService } from './payroll-request-decisions.service';
-import { findOwnerIds } from './payroll-request-store';
-import { canOpenDocument, isValidApprover } from './payroll-request.rules';
+import {
+  isOwnerLocked,
+  PayrollRequestDecisionsService,
+  REQUEST_SELECT,
+  TRequestRow,
+} from './payroll-request-decisions.service';
+import {
+  composeOtherPersonWhere,
+  findConfirmerDirectory,
+  findOwnerIds,
+} from './payroll-request-store';
+import { canOpenDocument, resolveConfirmers } from './payroll-request.rules';
 
 /** What reading a request leaves in the audit log: no change, a look at full numbers. */
 const lookedAt = (
@@ -40,8 +50,8 @@ const lookedAt = (
 });
 
 /**
- * The requests of a record (step Đ5), the requests waiting for the caller ("Đề nghị chờ tôi
- * duyệt"), the approval dialog and the bank document. Opening the dialog and the document are
+ * The requests of a record (step 5), the requests waiting for the caller ("Đề nghị chờ tôi
+ * duyệt"), the confirmation dialog and the bank document. Opening the dialog and the document are
  * logged each time (QT-21a f, QT-44.2 g).
  */
 @Injectable()
@@ -54,8 +64,12 @@ export class PayrollRequestReadsService {
     private readonly auditLog: AuditLogService,
   ) {}
 
-  /** Đ5: every request of a record of the working company, newest first, numbers masked. */
+  /**
+   * Step 5 (Bảng 3.8) on "Nhân viên": every request of a record of the working company, newest
+   * first, numbers masked.
+   */
   async findForRecord(
+    user: IAuthUser,
     companyId: string,
     employeeId: string,
     status: EPayrollRequestStatus | undefined,
@@ -64,95 +78,121 @@ export class PayrollRequestReadsService {
     if (found === 0) {
       throw new NotFoundException('Employee record not found');
     }
+    return this.findRows(user, employeeId, status);
+  }
+
+  /** Step 5 on "Hồ sơ của tôi": the requests of a record linked to the caller's own account. */
+  async findForOwnRecord(
+    user: IAuthUser,
+    employeeId: string,
+    status: EPayrollRequestStatus | undefined,
+  ): Promise<IPayrollRequestRow[]> {
+    const found = await this.prisma.employee.count({
+      where: { id: employeeId, userId: user.id },
+    });
+    if (found === 0) {
+      throw new NotFoundException('Employee record not found');
+    }
+    return this.findRows(user, employeeId, status);
+  }
+
+  private async findRows(
+    user: IAuthUser,
+    employeeId: string,
+    status: EPayrollRequestStatus | undefined,
+  ): Promise<IPayrollRequestRow[]> {
     const requests = await this.prisma.payrollAccountRequest.findMany({
       where: { employeeId, ...(status ? { status } : {}) },
       orderBy: { submittedAt: 'desc' },
       select: {
-        id: true,
-        kind: true,
+        ...REQUEST_SELECT,
         submittedAt: true,
         submittedBy: { select: { name: true } },
         newBank: { select: { id: true, code: true, shortName: true } },
-        newAccountNo: true,
-        status: true,
         decidedBy: { select: { name: true } },
         decidedAt: true,
         rejectReason: true,
         document: { select: { fileName: true } },
       },
     });
-    return requests.map((request) => ({
-      id: request.id,
-      kind: request.kind,
-      submittedAt: request.submittedAt.toISOString(),
-      submittedBy: request.submittedBy.name,
-      newBank: request.newBank && {
-        id: request.newBank.id,
-        code: request.newBank.code,
-        name: request.newBank.shortName,
-      },
-      newAccountNo:
-        request.newAccountNo === null
-          ? null
-          : maskPersonalNumber(this.cipher.decrypt(request.newAccountNo)),
-      status: request.status,
-      decidedBy: request.decidedBy?.name ?? null,
-      decidedAt: request.decidedAt?.toISOString() ?? null,
-      rejectReason: request.rejectReason,
-      documentName: request.document?.fileName ?? null,
-    }));
+    const rows: IPayrollRequestRow[] = [];
+    for (const request of requests) {
+      rows.push({
+        id: request.id,
+        kind: request.kind,
+        submittedAt: request.submittedAt.toISOString(),
+        submittedBy: request.submittedBy.name,
+        newBank: request.newBank && {
+          id: request.newBank.id,
+          code: request.newBank.code,
+          name: request.newBank.shortName,
+        },
+        newAccountNo:
+          request.newAccountNo === null
+            ? null
+            : maskPersonalNumber(this.cipher.decrypt(request.newAccountNo)),
+        status: request.status,
+        decidedBy: request.decidedBy?.name ?? null,
+        decidedAt: request.decidedAt?.toISOString() ?? null,
+        rejectReason: request.rejectReason,
+        documentName: request.document?.fileName ?? null,
+        canOpenDocument: request.document !== null && (await this.mayOpenDocument(user, request)),
+      });
+    }
+    return rows;
   }
 
   /**
-   * "Đề nghị chờ tôi duyệt" (QT-44.5 e, QT-44.7 f): the waiting requests whose fixed role the
-   * caller holds, active, at the fixed company, and which the caller neither sent nor owns. Oldest
-   * first.
+   * "Đề nghị chờ tôi duyệt" (QT-44.5 e, QT-44.7 f, QT-44.9 c): the waiting requests the caller may
+   * decide now, at whatever company: as a holder of the fixed role, or as the substitute while
+   * nobody holds it. Never one the caller sent or owns. Oldest first. Someone who holds no role
+   * anywhere sees none (project owner, TASK-1317).
    */
   async findPendingForMe(user: IAuthUser): Promise<IPendingApprovalRow[]> {
-    const held = await this.prisma.userCompanyRole.findMany({
-      where: { userId: user.id, role: { in: [ECompanyRole.ChiefAccountant, ECompanyRole.Ceo] } },
-      select: { companyId: true, role: true },
-    });
-    if (held.length === 0) {
+    const roles = await this.prisma.userCompanyRole.count({ where: { userId: user.id } });
+    if (roles === 0) {
       return [];
     }
-    const requests = await this.prisma.payrollAccountRequest.findMany({
-      where: {
-        status: EPayrollRequestStatus.Pending,
-        OR: held.map(({ companyId, role }) => ({
-          approverCompanyId: companyId,
-          approverRole: role,
-        })),
-      },
-      orderBy: { submittedAt: 'asc' },
-      select: {
-        id: true,
-        kind: true,
-        submittedAt: true,
-        submittedById: true,
-        submittedBy: { select: { name: true } },
-        employee: {
-          select: {
-            id: true,
-            code: true,
-            fullName: true,
-            userId: true,
-            citizenIdHash: true,
-            company: { select: { id: true, code: true, name: true, shortName: true } },
+    const [requests, directory] = await Promise.all([
+      this.prisma.payrollAccountRequest.findMany({
+        where: { status: EPayrollRequestStatus.Pending },
+        orderBy: { submittedAt: 'asc' },
+        select: {
+          id: true,
+          kind: true,
+          submittedAt: true,
+          submittedById: true,
+          confirmerRole: true,
+          approverCompanyId: true,
+          submittedBy: { select: { name: true } },
+          employee: {
+            select: {
+              id: true,
+              code: true,
+              fullName: true,
+              companyId: true,
+              userId: true,
+              citizenIdHash: true,
+              company: { select: { id: true, code: true, name: true, shortName: true } },
+            },
           },
         },
-      },
-    });
-    const isActive =
-      (await this.prisma.user.count({ where: { id: user.id, ...ACTIVE_USER_WHERE } })) > 0;
+      }),
+      findConfirmerDirectory(this.prisma),
+    ]);
     const today = calendarDateOf(new Date());
     const rows: IPendingApprovalRow[] = [];
     for (const request of requests) {
-      const ownerIds = await findOwnerIds(this.prisma, request.employee);
-      if (
-        isActive &&
-        isValidApprover(user.id, [user.id], { senderId: request.submittedById, ownerIds })
-      ) {
+      const { userIds } = resolveConfirmers(
+        { role: request.confirmerRole, companyId: request.approverCompanyId },
+        {
+          ...directory,
+          recordCompanyId: request.employee.companyId,
+          senderId: request.submittedById,
+          ownerIds: await findOwnerIds(this.prisma, request.employee),
+        },
+      );
+      if (userIds.includes(user.id)) {
         rows.push({
           id: request.id,
           kind: request.kind,
@@ -175,16 +215,29 @@ export class PayrollRequestReadsService {
     return rows;
   }
 
-  /** D1, D2: only a valid approver (D1a); the new number in full, the opening logged. */
+  /**
+   * 4.2 "Mô tả ngắn": whether the menu shows "Đề nghị chờ tôi duyệt": the user holds the chief
+   * accountant or the director role at a company (partner code changes, payroll requests), or
+   * heads a department in use that carries the mark "Là Bộ phận Nhân sự" and holds a role
+   * somewhere. A page for nobody else: opened by its address, its list is empty.
+   */
+  async findApproverStatus(userId: string): Promise<IApproverStatus> {
+    const [deciding, roles, headed] = await Promise.all([
+      this.prisma.userCompanyRole.count({
+        where: { userId, role: { in: [ECompanyRole.ChiefAccountant, ECompanyRole.Ceo] } },
+      }),
+      this.prisma.userCompanyRole.count({ where: { userId } }),
+      this.prisma.department.count({
+        where: { headUserId: userId, isHrDepartment: true, status: EDepartmentStatus.Active },
+      }),
+    ]);
+    return { showsPendingApprovals: deciding > 0 || (roles > 0 && headed > 0) };
+  }
+
+  /** Steps 1, 2: only a valid confirmer (D1a); the new number in full, the opening logged. */
   async findApproval(user: IAuthUser, id: string, audit: IAuditContext): Promise<IPayrollApproval> {
     const request = await this.decisions.findRequest(id);
-    await this.decisions.assertApprover(
-      this.prisma,
-      user,
-      request,
-      audit,
-      `/payroll-requests/${id}`,
-    );
+    await this.decisions.assertConfirmer(user, request, audit, `/payroll-requests/${id}`);
     const full = await this.prisma.payrollAccountRequest.findUniqueOrThrow({
       where: { id },
       select: {
@@ -202,18 +255,10 @@ export class PayrollRequestReadsService {
         ? null
         : await this.prisma.employee.findFirst({
             where: {
-              id: { not: request.employee.id },
+              ...composeOtherPersonWhere(request.employee),
               bankAccountNoHash: request.newAccountNoHash,
-              ...(request.employee.citizenIdHash
-                ? {
-                    OR: [
-                      { citizenIdHash: null },
-                      { citizenIdHash: { not: request.employee.citizenIdHash } },
-                    ],
-                  }
-                : {}),
             },
-            select: { code: true },
+            select: { code: true, company: { select: { name: true, shortName: true } } },
           });
     await this.prisma.$transaction((tx) =>
       this.auditLog.record(tx, audit, lookedAt(request, { opened: 'approval' })),
@@ -258,13 +303,14 @@ export class PayrollRequestReadsService {
       submittedBy: full.submittedBy.name,
       submittedAt: full.submittedAt.toISOString(),
       documentName: full.document?.fileName ?? '',
-      inUseBy: inUse?.code ?? null,
+      inUseBy: inUse && { code: inUse.code, companyName: displayCompanyName(inUse.company) },
+      isOwnerLocked: isOwnerLocked(request),
     };
   }
 
   /**
-   * QT-44.2 g: the sender, the approver, HR or the chief accountant of the record's company open
-   * the document; each opening is logged. Anyone else is refused, and the refusal logged (R22).
+   * QT-44.2 g: the sender, the confirmer and HR of the record's company open the document; each
+   * opening is logged. Anyone else is refused, and the refusal logged (R62).
    */
   async openDocument(
     user: IAuthUser,
@@ -276,19 +322,7 @@ export class PayrollRequestReadsService {
       where: { id },
       select: { documentId: true },
     });
-    const roles = await this.prisma.userCompanyRole.findMany({
-      where: { userId: user.id, companyId: request.employee.companyId },
-      select: { role: true },
-    });
-    const isHrOrChiefAccountant = roles.some(
-      ({ role }) => role === ECompanyRole.Hr || role === ECompanyRole.ChiefAccountant,
-    );
-    const isApprover = await this.decisions.isApprover(this.prisma, user.id, request);
-    const may = canOpenDocument({
-      isSender: request.submittedById === user.id,
-      isApprover,
-      isHrOrChiefAccountant,
-    });
+    const may = await this.mayOpenDocument(user, request);
     if (!may || full.documentId === null) {
       await this.auditLog.recordRejection(audit, {
         path: `/payroll-requests/${id}/document`,
@@ -306,5 +340,34 @@ export class PayrollRequestReadsService {
       this.auditLog.record(tx, audit, lookedAt(request, { opened: 'document' })),
     );
     return document;
+  }
+
+  /**
+   * The three people of QT-44.2 g, for the route that opens a document and for the "Mở" of a row.
+   * The confirmer is whoever may decide the request while it waits, then whoever decided it.
+   * Someone who resigned everywhere opens what they sent for their own record, and no other: a role
+   * or a department they still hold on paper opens nothing (QT-43.4 e).
+   */
+  private async mayOpenDocument(
+    { id: userId, hasResigned }: IAuthUser,
+    request: TRequestRow,
+  ): Promise<boolean> {
+    if (hasResigned) {
+      return request.submittedById === userId && request.employee.userId === userId;
+    }
+    if (request.submittedById === userId || request.decidedById === userId) {
+      return true;
+    }
+    const isHr =
+      (await this.prisma.userCompanyRole.count({
+        where: { userId, companyId: request.employee.companyId, role: ECompanyRole.Hr },
+      })) > 0;
+    const isWaiting = request.status === EPayrollRequestStatus.Pending;
+    return canOpenDocument({
+      isSender: false,
+      isConfirmer:
+        !isHr && isWaiting && (await this.decisions.isConfirmer(this.prisma, userId, request)),
+      isHr,
+    });
   }
 }

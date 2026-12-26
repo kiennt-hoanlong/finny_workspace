@@ -1,14 +1,12 @@
-import { EApiErrorCode, IEmployeeDocument } from '@finny/shared';
-import { Injectable } from '@nestjs/common';
+import { EApiErrorCode, IUploadedStoredFile, UPLOAD_FILE_NAME_MAX_LENGTH } from '@finny/shared';
+import { HttpStatus, Injectable, Logger } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
+import { AppException } from '../../../common/exceptions/app.exception';
 import { fieldError, fieldsRejected } from '../../../common/exceptions/fields-rejected';
-import { IAuthUser } from '../../../common/interfaces/auth-user.interface';
 import { PrismaService } from '../../../database/prisma.service';
 import { BANK_DOCUMENT_FOLDER, FileStorageService } from '../../../storage/file-storage.service';
 import { NEVER_ATTACHED_FILE_WHERE } from '../../../storage/unattached-file';
 import { checkBankDocument } from './bank-document.rules';
-
-const FILE_NAME_MAX_LENGTH = 255;
 
 /** An uploaded file as multer hands it over, kept in memory. */
 export interface IUploadedFile {
@@ -19,11 +17,15 @@ export interface IUploadedFile {
 
 /** Multer reads the name as latin1; browsers send it as UTF-8. */
 const readFileName = (name: string): string =>
-  Buffer.from(name, 'latin1').toString('utf8').slice(0, FILE_NAME_MAX_LENGTH);
+  Buffer.from(name, 'latin1').toString('utf8').slice(0, UPLOAD_FILE_NAME_MAX_LENGTH);
 
-const invalidDocument = (field: string): never => {
-  throw fieldsRejected([fieldError(field, EApiErrorCode.BankDocumentInvalid)]);
-};
+/** MSG-CHUNG-29: over 20 MB, with the answer of every upload route. */
+export const documentTooLarge = (): AppException =>
+  new AppException(
+    HttpStatus.PAYLOAD_TOO_LARGE,
+    EApiErrorCode.UploadFileTooLarge,
+    'The file is over 20 MB',
+  );
 
 /**
  * The bank documents of payroll requests (QT-44.2 f): uploaded first, attached to one request when
@@ -31,52 +33,71 @@ const invalidDocument = (field: string): never => {
  */
 @Injectable()
 export class BankDocumentsService {
+  private readonly logger = new Logger(BankDocumentsService.name);
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly storage: FileStorageService,
   ) {}
 
-  /** Đ2h: a PDF or a photo of 20 MB at most, read from its content. */
-  async upload(user: IAuthUser, file: IUploadedFile | undefined): Promise<IEmployeeDocument> {
+  /**
+   * Đ2h: a PDF or a photo of 20 MB at most, its name and its content agreeing. A storage that
+   * fails leaves no row, and the form keeps what was typed.
+   */
+  async upload(userId: string, file: IUploadedFile | undefined): Promise<IUploadedStoredFile> {
     if (!file) {
       throw fieldsRejected([fieldError('file', EApiErrorCode.BankDocumentRequired)]);
     }
-    const contentType = checkBankDocument(file.buffer, file.size) ?? invalidDocument('file');
-    const storageKey = await this.storage.save(file.buffer, BANK_DOCUMENT_FOLDER);
+    const fileName = readFileName(file.originalname);
+    const checked = checkBankDocument(fileName, file.buffer, file.size);
+    if ('refusal' in checked) {
+      throw checked.refusal === EApiErrorCode.UploadFileTooLarge
+        ? documentTooLarge()
+        : fieldsRejected([fieldError('file', checked.refusal)]);
+    }
+    const storageKey = await this.save(file.buffer);
     const stored = await this.prisma.storedFile.create({
       data: {
         storageKey,
-        fileName: readFileName(file.originalname),
-        contentType,
+        fileName,
+        contentType: checked.contentType,
         sizeBytes: file.size,
-        uploadedById: user.id,
+        uploadedById: userId,
       },
       select: { id: true, fileName: true, sizeBytes: true },
     });
-    return stored;
+    return {
+      storedFileId: stored.id,
+      fileName: stored.fileName,
+      byteSize: stored.sizeBytes,
+      duplicateOf: null,
+    };
   }
 
   /**
-   * Attaches the document to the request being written: the caller uploaded it and no request
-   * holds it yet; the unique index on the request's document stops a second request at once.
+   * The document a request may take: the caller uploaded it and no request ever held it (R52).
+   * `null` otherwise. Reading it changes nothing: `markAttached` takes it.
    */
   async findAttachable(
     tx: Prisma.TransactionClient,
     documentId: string,
     userId: string,
-    field: string,
-  ): Promise<{ id: string; fileName: string }> {
-    const where = { id: documentId, uploadedById: userId, ...NEVER_ATTACHED_FILE_WHERE };
-    const document = await tx.storedFile.findFirst({
-      where,
+  ): Promise<{ id: string; fileName: string } | null> {
+    return tx.storedFile.findFirst({
+      where: { id: documentId, uploadedById: userId, ...NEVER_ATTACHED_FILE_WHERE },
       select: { id: true, fileName: true },
     });
-    if (!document) {
-      return invalidDocument(field);
-    }
-    // Marked for good: the 02:00 job removes only a file no record ever took.
-    await tx.storedFile.updateMany({ where, data: { attachedAt: new Date() } });
-    return document;
+  }
+
+  /**
+   * Marked for good in the transaction that writes the request: the 02:00 job removes only a file
+   * no record ever took, and the unique index on the request's document stops a second request.
+   */
+  async markAttached(tx: Prisma.TransactionClient, documentId: string): Promise<void> {
+    await tx.storedFile.updateMany({
+      where: { id: documentId, ...NEVER_ATTACHED_FILE_WHERE },
+      data: { attachedAt: new Date() },
+    });
   }
 
   async read(
@@ -91,5 +112,18 @@ export class BankDocumentsService {
       fileName: document.fileName,
       contentType: document.contentType,
     };
+  }
+
+  private async save(bytes: Buffer): Promise<string> {
+    try {
+      return await this.storage.save(bytes, BANK_DOCUMENT_FOLDER);
+    } catch (error) {
+      this.logger.error({ err: error }, 'The file storage did not keep a bank document');
+      throw new AppException(
+        HttpStatus.SERVICE_UNAVAILABLE,
+        EApiErrorCode.UploadFileNotStored,
+        'The file was not stored',
+      );
+    }
   }
 }

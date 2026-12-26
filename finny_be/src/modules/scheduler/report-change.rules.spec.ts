@@ -3,6 +3,7 @@ import {
   EAuditObjectType,
   EEmployeeStatus,
   EEmployeeWarning,
+  EPayrollConfirmerRole,
   EPayrollRequestKind,
   EPayrollRequestStatus,
 } from '@finny/shared';
@@ -93,12 +94,97 @@ describe('what a line of the monthly report says happened (Bảng 3.3b)', () => 
         }),
       ),
     ).toBe(
-      'gửi đề nghị nhập tài khoản nhận lương, số tài khoản trùng hồ sơ khác, Tổng giám đốc duyệt thay',
+      'gửi đề nghị nhập tài khoản nhận lương, số tài khoản trùng hồ sơ khác, Tổng giám đốc xác nhận thay',
     );
   });
 
   it.each([
-    [EPayrollRequestStatus.Approved, 'duyệt đề nghị tài khoản nhận lương'],
+    [{ confirmerRole: EPayrollConfirmerRole.HrHead, isConfirmerFallback: false }, ''],
+    [
+      { confirmerRole: EPayrollConfirmerRole.HrHead, isConfirmerFallback: true },
+      ', Trưởng bộ phận nhân sự của công ty mẹ xác nhận thay',
+    ],
+    [
+      { confirmerRole: EPayrollConfirmerRole.Ceo, isConfirmerFallback: true },
+      ', Tổng giám đốc xác nhận thay',
+    ],
+    [
+      {
+        confirmerRole: EPayrollConfirmerRole.HrHead,
+        isConfirmerFallback: false,
+        hasConfirmer: false,
+      },
+      ', chưa có người xác nhận hợp lệ',
+    ],
+  ])('names who confirms instead of the usual confirmer: %j (QT-44.5 d, h)', (kept, expected) => {
+    expect(
+      describeChange(
+        request({
+          action: EAuditAction.Create,
+          after: { kind: EPayrollRequestKind.Change, acknowledged: [], ...kept },
+        }),
+      ),
+    ).toBe(`gửi đề nghị đổi tài khoản nhận lương${expected}`);
+  });
+
+  const department = (before: object | null, after: object, action: string = EAuditAction.Update) =>
+    change({ objectType: EAuditObjectType.Department, action, before, after });
+
+  it.each([
+    [{ isHrDepartment: false }, { isHrDepartment: true }, 'đặt dấu Bộ phận Nhân sự'],
+    [{ isHrDepartment: true }, { isHrDepartment: false }, 'bỏ dấu Bộ phận Nhân sự'],
+    [{ name: 'Bộ phận QC' }, { name: 'Bộ phận Kiểm thử' }, 'đổi tên phòng ban'],
+    [{ headUserId: null }, { headUserId: 'u1' }, 'đặt trưởng phòng'],
+    [{ headUserId: 'u1' }, { headUserId: 'u2' }, 'đổi trưởng phòng'],
+    [{ headUserId: 'u1' }, { headUserId: null }, 'bỏ trưởng phòng'],
+    [{ parentId: null }, { parentId: 'd1' }, 'đổi phòng ban cha'],
+    [
+      { name: 'A', isHrDepartment: false },
+      { name: 'B', isHrDepartment: true },
+      'đổi tên phòng ban, đặt dấu Bộ phận Nhân sự',
+    ],
+  ])(
+    'names the change of a department from %j to %j (Bảng 3.3b, QT-17 h, H78)',
+    (before, after, expected) => {
+      expect(describeChange(department(before, after))).toBe(expected);
+    },
+  );
+
+  it('names a department added, with the HR mark it starts with', () => {
+    expect(
+      describeChange(
+        department(
+          null,
+          { code: 'NS', isHrDepartment: true, status: 'ACTIVE' },
+          EAuditAction.Create,
+        ),
+      ),
+    ).toBe('thêm phòng ban, đặt dấu Bộ phận Nhân sự');
+    expect(
+      describeChange(department(null, { code: 'QC', isHrDepartment: false }, EAuditAction.Create)),
+    ).toBe('thêm phòng ban');
+    // Bảng 3.3b: a department added with its head also has its head set.
+    expect(
+      describeChange({
+        action: EAuditAction.Create,
+        objectType: EAuditObjectType.Department,
+        before: null,
+        after: { code: 'NS', headUserId: 'u1', isHrDepartment: false },
+      }),
+    ).toBe('thêm phòng ban, đặt trưởng phòng');
+  });
+
+  it('keeps the usual words for what else happens to a department', () => {
+    expect(describeChange(department({ status: 'ACTIVE' }, { status: 'INACTIVE' }))).toBe(
+      'sửa phòng ban',
+    );
+    expect(describeChange(department({ code: 'QC' }, {}, EAuditAction.Delete))).toBe(
+      'xóa phòng ban',
+    );
+  });
+
+  it.each([
+    [EPayrollRequestStatus.Approved, 'xác nhận đề nghị tài khoản nhận lương'],
     [EPayrollRequestStatus.Rejected, 'từ chối đề nghị tài khoản nhận lương'],
     [EPayrollRequestStatus.Withdrawn, 'rút đề nghị tài khoản nhận lương'],
   ])('names the end of a request: %s', (status, expected) => {

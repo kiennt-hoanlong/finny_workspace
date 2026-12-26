@@ -217,8 +217,21 @@ describe('MyProfile', () => {
       });
       expect(screen.getByLabelText('Số điện thoại')).toHaveValue('0912 000 111');
       expect(screen.getByLabelText('Pháp nhân mặc định')).toHaveValue('MDR · Mindra');
-      expect(screen.queryByRole('combobox')).not.toBeInTheDocument();
-      expect(screen.queryByRole('button')).not.toBeInTheDocument();
+      // Nothing to save or pick in the account block; the payroll account of their record keeps
+      // its own buttons (TASK-1353).
+      const account = within(screen.getByRole('region', { name: 'Thông tin tài khoản' }));
+      expect(account.queryByRole('combobox')).not.toBeInTheDocument();
+      expect(account.queryByRole('button')).not.toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'Đổi mật khẩu' })).not.toBeInTheDocument();
+    });
+
+    it('still offers the requests for the payroll account of their record (E59, TASK-1353)', async () => {
+      await renderProfile();
+
+      const record = within(screen.getByRole('region', { name: 'Tại Mindra' }));
+      expect(
+        record.getAllByRole('button').some(({ textContent }) => textContent.startsWith('Đề nghị')),
+      ).toBe(true);
     });
 
     it('shows an empty phone and no default company as empty', async () => {

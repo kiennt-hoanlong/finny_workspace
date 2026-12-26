@@ -3,6 +3,7 @@ import {
   EAuditObjectType,
   EEmployeeStatus,
   EEmployeeWarning,
+  EPayrollConfirmerRole,
   EPayrollRequestKind,
   EPayrollRequestStatus,
 } from '@finny/shared';
@@ -46,7 +47,7 @@ const KINDS: Readonly<Record<string, string>> = {
 };
 
 const DECISIONS: Readonly<Record<string, string>> = {
-  [EPayrollRequestStatus.Approved]: 'duyệt',
+  [EPayrollRequestStatus.Approved]: 'xác nhận',
   [EPayrollRequestStatus.Rejected]: 'từ chối',
   [EPayrollRequestStatus.Withdrawn]: 'rút',
 };
@@ -115,7 +116,19 @@ const describeRecord = ({ action, before, after }: IChange): string | null => {
   }
 };
 
-/** QT-44.5, QT-44.7b: the kind sent, a number paying another record, the CEO deciding instead. */
+/**
+ * Who stands in for the usual confirmer of Bảng 3.2 (QT-44.5 d, h), as the request kept it when it
+ * was sent. A line written before TASK-1353 only says the director decided instead.
+ */
+const describeSubstitute = (values: TValues): string[] => {
+  if (values.hasConfirmer === false) return ['chưa có người xác nhận hợp lệ'];
+  if (values.isConfirmerFallback !== true && values.isApproverFallback !== true) return [];
+  return values.confirmerRole === EPayrollConfirmerRole.HrHead
+    ? ['Trưởng bộ phận nhân sự của công ty mẹ xác nhận thay']
+    : ['Tổng giám đốc xác nhận thay'];
+};
+
+/** QT-44.5, QT-44.7b: the kind sent, a number paying another record, who confirms instead. */
 const describeRequest = ({ action, after }: IChange): string | null => {
   const values = readValues(after);
   if (action === EAuditAction.Create) {
@@ -125,7 +138,7 @@ const describeRequest = ({ action, after }: IChange): string | null => {
       ...(acknowledged.some((code) => DUPLICATE_WARNINGS.includes(code))
         ? ['số tài khoản trùng hồ sơ khác']
         : []),
-      ...(values.isApproverFallback === true ? ['Tổng giám đốc duyệt thay'] : []),
+      ...describeSubstitute(values),
     ].join(', ');
   }
   const decision = DECISIONS[String(values.status)];
@@ -134,7 +147,30 @@ const describeRequest = ({ action, after }: IChange): string | null => {
     : null;
 };
 
+/** Bảng 3.3b, "Phòng ban": the head, the parent, the name and the HR mark (QT-17 h). */
+const describeDepartment = ({ action, before, after }: IChange): string | null => {
+  if (action !== EAuditAction.Update && action !== EAuditAction.Create) return null;
+  const [was, now] = [readValues(before), readValues(after)];
+  const parts: string[] = [];
+  if (action === EAuditAction.Create) {
+    parts.push('thêm phòng ban');
+    if (typeof now.headUserId === 'string') parts.push('đặt trưởng phòng');
+  }
+  if (action === EAuditAction.Update && 'headUserId' in now) {
+    if (was.headUserId === null || was.headUserId === undefined) parts.push('đặt trưởng phòng');
+    else parts.push(now.headUserId === null ? 'bỏ trưởng phòng' : 'đổi trưởng phòng');
+  }
+  if (action === EAuditAction.Update && 'parentId' in now) parts.push('đổi phòng ban cha');
+  if (action === EAuditAction.Update && 'name' in now) parts.push('đổi tên phòng ban');
+  if (now.isHrDepartment === true) parts.push('đặt dấu Bộ phận Nhân sự');
+  if (now.isHrDepartment === false && was.isHrDepartment === true) {
+    parts.push('bỏ dấu Bộ phận Nhân sự');
+  }
+  return parts.length > 0 ? parts.join(', ') : null;
+};
+
 const DESCRIBERS: Readonly<Record<string, (change: IChange) => string | null>> = {
+  [EAuditObjectType.Department]: describeDepartment,
   [EAuditObjectType.Employee]: describeRecord,
   [EAuditObjectType.PayrollAccountRequest]: describeRequest,
 };

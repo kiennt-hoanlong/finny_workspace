@@ -586,6 +586,7 @@ export const departmentSchema = z.strictObject({
   parentId: z.uuid().nullable(),
   head: z.strictObject({ employeeId: z.uuid(), name: z.string() }).nullable(),
   status: z.enum(EDepartmentStatus),
+  isHrDepartment: z.boolean(),
   updatedAt: z.iso.datetime(),
 }) satisfies z.ZodType<IDepartment>;
 

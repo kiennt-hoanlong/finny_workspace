@@ -34,6 +34,19 @@ export const isDepartmentCodeTaken = (error: unknown): boolean =>
   uniqueViolationFields(error).some((field) => CODE_TARGETS.has(field));
 
 /**
+ * Whether the partial unique index of one marked department a company refused a write (QT-17 h,
+ * 3f, E38): two saves marked two departments at the same moment.
+ */
+export const isHrFlagTaken = (error: unknown): boolean => {
+  const fields = uniqueViolationFields(error);
+  // The index is written in SQL: Prisma names it, or its one column.
+  return (
+    fields.includes('departments_one_hr_per_company_key') ||
+    (fields.length === 1 && fields[0] === 'companyId')
+  );
+};
+
+/**
  * Whether a foreign key refused a write because a department it names went, or is still named:
  * a parent deleted while a child was added under it, or a department deleted while a record or a
  * child was added to it (E09).

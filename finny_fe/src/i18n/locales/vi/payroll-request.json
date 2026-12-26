@@ -1,0 +1,99 @@
+{
+  "title": "Tài khoản nhận lương",
+  "action": {
+    "ADD": "Đề nghị nhập",
+    "CHANGE": "Đề nghị đổi",
+    "REMOVE": "Đề nghị bỏ",
+    "withdraw": "Rút đề nghị",
+    "keep": "Không",
+    "send": "Gửi đề nghị",
+    "sendAnyway": "Vẫn gửi",
+    "fixAgain": "Sửa lại",
+    "cancel": "Hủy",
+    "chooseFile": "Chọn tệp",
+    "removeFile": "Bỏ tệp",
+    "open": "Mở",
+    "openFile": "Mở {{name}}"
+  },
+  "kindWord": {
+    "ADD": "nhập",
+    "CHANGE": "đổi",
+    "REMOVE": "bỏ"
+  },
+  "kind": {
+    "ADD": "Nhập",
+    "CHANGE": "Đổi",
+    "REMOVE": "Bỏ"
+  },
+  "status": {
+    "PENDING": "Chờ xác nhận",
+    "APPROVED": "Đã xác nhận",
+    "REJECTED": "Từ chối",
+    "WITHDRAWN": "Đã rút"
+  },
+  "notice": {
+    "empty": "Chưa có tài khoản nhận lương. Hãy bấm Đề nghị nhập và đính kèm giấy tờ ngân hàng",
+    "pending": "Đề nghị {{kind}} tài khoản nhận lương gửi ngày {{date}} đang chờ xác nhận",
+    "rejected": "Đề nghị ngày {{date}} bị từ chối. Lý do: {{reason}}. Hãy gửi lại đề nghị",
+    "inactive": "{{company}} đang ngừng hoạt động nên chưa gửi được đề nghị. Hãy chờ pháp nhân hoạt động lại"
+  },
+  "dialog": {
+    "title": "Đề nghị {{kind}} tài khoản nhận lương",
+    "description": "{{code}} · {{company}}",
+    "fileHint": "Tệp PDF hoặc ảnh JPG, JPEG, PNG, tối đa 20 MB"
+  },
+  "field": {
+    "bankId": "Ngân hàng",
+    "bankPlaceholder": "Chọn ngân hàng",
+    "accountNo": "Số tài khoản",
+    "holder": "Tên chủ tài khoản",
+    "reason": "Lý do",
+    "document": "Giấy tờ ngân hàng"
+  },
+  "withdraw": {
+    "title": "Rút đề nghị",
+    "question": "Rút đề nghị {{kind}} tài khoản nhận lương của {{code}}? Người xác nhận sẽ không còn thấy đề nghị này"
+  },
+  "sent": {
+    "HR_HEAD": "Đã gửi đề nghị {{kind}} tài khoản nhận lương của {{code}}. Người xác nhận là Trưởng bộ phận nhân sự",
+    "HR_HEAD_OTHER": "Đã gửi đề nghị {{kind}} tài khoản nhận lương của {{code}}. Người xác nhận là Trưởng bộ phận nhân sự của {{company}}",
+    "CEO": "Đã gửi đề nghị {{kind}} tài khoản nhận lương của {{code}}. Người xác nhận là Tổng giám đốc",
+    "NOBODY": "Đã gửi đề nghị {{kind}} tài khoản nhận lương của {{code}}. Chưa có người xác nhận hợp lệ; hệ thống đã báo quản trị viên"
+  },
+  "withdrawn": "Đã rút đề nghị {{kind}} tài khoản nhận lương của {{code}}",
+  "requests": {
+    "title": "Đề nghị đổi tài khoản nhận lương",
+    "statusFilter": "Trạng thái",
+    "filterValue": "{{label}}: {{value}}",
+    "all": "Tất cả",
+    "empty": "Chưa có đề nghị nào",
+    "submittedAt": "Ngày gửi",
+    "submittedBy": "Người gửi",
+    "kind": "Loại",
+    "newAccountNo": "Số tài khoản mới",
+    "status": "Trạng thái",
+    "decidedBy": "Người quyết định",
+    "decidedAt": "Ngày quyết định",
+    "rejectReason": "Lý do từ chối",
+    "document": "Giấy tờ ngân hàng"
+  },
+  "warning": {
+    "PAYROLL_ACCOUNT_IN_USE": "Số tài khoản này đang là tài khoản nhận lương của {{code}} tại {{company}}. Hãy kiểm tra lại trước khi gửi",
+    "PAYROLL_ACCOUNT_IN_USE_HIDDEN": "Số tài khoản này đang là tài khoản nhận lương của một hồ sơ khác. Hãy kiểm tra lại trước khi gửi",
+    "PAYROLL_ACCOUNT_PENDING": "Số tài khoản này đang chờ xác nhận cho {{code}} tại {{company}}. Hãy kiểm tra lại trước khi gửi",
+    "PAYROLL_ACCOUNT_PENDING_HIDDEN": "Số tài khoản này đang chờ xác nhận cho một hồ sơ khác. Hãy kiểm tra lại trước khi gửi"
+  },
+  "error": {
+    "FIELD_REQUIRED": "Chưa nhập {{label}}. Hãy nhập {{label}}",
+    "BANK_ACCOUNT_NO_INVALID": "Số tài khoản không hợp lệ. Hãy nhập từ 6 đến 20 chữ số",
+    "PAYROLL_ACCOUNT_UNCHANGED": "Tài khoản nhận lương mới trùng tài khoản nhận lương đang dùng. Hãy kiểm tra lại",
+    "BANK_DOCUMENT_REQUIRED": "Hãy đính kèm giấy tờ ngân hàng trước khi gửi đề nghị",
+    "BANK_DOCUMENT_TYPE_INVALID": "Tệp giấy tờ ngân hàng không hợp lệ. Hãy tải lên tệp PDF hoặc ảnh",
+    "BANK_DOCUMENT_INVALID": "Tệp không hợp lệ hoặc có mã độc. Hãy chọn tệp khác",
+    "UPLOAD_FILE_TOO_LARGE": "Tệp {{name}} lớn hơn 20 MB. Hãy giảm dung lượng hoặc chọn tệp khác",
+    "UPLOAD_FILE_NOT_STORED": "Tải tệp không thành công. Hãy thử lại",
+    "PAYROLL_REQUEST_PENDING": "Hồ sơ đã có một đề nghị đang chờ xác nhận. Hãy chờ kết quả hoặc rút đề nghị đó",
+    "PAYROLL_REQUEST_CLOSED": "Đề nghị không còn chờ xác nhận. Hãy tải lại trang để xem kết quả",
+    "COMPANY_INACTIVE": "{{company}} đang ngừng hoạt động nên chỉ xem được. Hãy chờ pháp nhân hoạt động lại"
+  }
+}

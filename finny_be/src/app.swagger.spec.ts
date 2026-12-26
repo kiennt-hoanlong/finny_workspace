@@ -33,6 +33,8 @@ import { EmployeeReadsService } from './modules/employees/employee-reads.service
 import { EmployeeWritesService } from './modules/employees/employee-writes.service';
 import { EmployeesController } from './modules/employees/employees.controller';
 import { BankDocumentsService } from './modules/employees/payroll/bank-documents.service';
+import { MyPayrollRequestsController } from './modules/employees/payroll/my-payroll-requests.controller';
+import { MyPayrollRequestsService } from './modules/employees/payroll/my-payroll-requests.service';
 import { PayrollRequestDecisionsService } from './modules/employees/payroll/payroll-request-decisions.service';
 import { PayrollRequestReadsService } from './modules/employees/payroll/payroll-request-reads.service';
 import { PayrollRequestSubmissionsService } from './modules/employees/payroll/payroll-request-submissions.service';
@@ -86,6 +88,7 @@ const CONTROLLERS = [
   DepartmentsController,
   EmployeesController,
   PayrollRequestsController,
+  MyPayrollRequestsController,
 ];
 const SERVICES = [
   AuthService,
@@ -119,6 +122,7 @@ const SERVICES = [
   PriorLeaverWritesService,
   EmployeeLifecycleService,
   BankDocumentsService,
+  MyPayrollRequestsService,
   PayrollRequestSubmissionsService,
   PayrollRequestDecisionsService,
   PayrollRequestReadsService,
@@ -154,6 +158,7 @@ const PLAIN_LIST_ROUTES = [
   'GET /partner-code-changes/waiting-for-me',
   'GET /employees/{id}/payroll-requests',
   'GET /payroll-requests/pending-for-me',
+  'GET /me/payroll-requests',
 ];
 /** The routes that answer a file itself (an evidence file, a bank document): no envelope, no JSON. */
 const FILE_ROUTES = [
@@ -309,9 +314,13 @@ describe('OpenAPI document', () => {
         'PATCH /employees/{id}/resignation',
         'POST /employees/{id}/rehire',
         'PATCH /employees/{id}/rehire',
-        'POST /employee-documents',
-        'POST /employees/{id}/payroll-requests',
         'POST /payroll-requests/{id}/approve',
+        'POST /payroll-requests/{id}/approve/checks',
+        'POST /me/payroll-documents',
+        'POST /me/payroll-requests',
+        'POST /me/payroll-requests/checks',
+        'POST /me/payroll-requests/{id}/withdraw',
+        'GET /me/approver-status',
       ]),
     );
   });

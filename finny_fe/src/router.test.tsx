@@ -121,8 +121,11 @@ const FRAME_READS = [
   '/partner-code-changes/waiting-for-me',
   '/auth/companies',
 ];
-/** All that is read for someone who only has their profile. */
-const PROFILE_READS = ['GET /auth/me', 'GET /me/profile'];
+/**
+ * All that is read for someone who only has their profile: the requests of their own record are
+ * part of it (FIN-01 UC 4.2 step 1, TASK-1353).
+ */
+const PROFILE_READS = ['GET /auth/me', 'GET /me/profile', 'GET /me/payroll-requests'];
 
 /** Every call to the backend since the test began, as "GET /auth/me". */
 let calls: string[] = [];
@@ -689,7 +692,7 @@ describe('someone who resigned everywhere (FIN-01 QT-43.4 e, UC 4.1 5c)', () => 
     expect(items.map((item) => item.textContent)).toEqual(['Hồ sơ của tôi', 'Đăng xuất']);
 
     await waitFor(() => expect(queryClient.isFetching()).toBe(0));
-    expect(new Set(calls)).toEqual(new Set(['GET /auth/me', 'GET /me/profile']));
+    expect(new Set(calls)).toEqual(new Set(PROFILE_READS));
   });
 
   it('says so in English as well (H54)', async () => {
@@ -719,7 +722,7 @@ describe('someone who resigned everywhere (FIN-01 QT-43.4 e, UC 4.1 5c)', () => 
 
       await expectOnlyProfile(router);
       await waitFor(() => expect(queryClient.isFetching()).toBe(0));
-      expect(new Set(calls)).toEqual(new Set(['GET /auth/me', 'GET /me/profile']));
+      expect(new Set(calls)).toEqual(new Set(PROFILE_READS));
     },
   );
 
@@ -746,9 +749,7 @@ describe('someone who resigned everywhere (FIN-01 QT-43.4 e, UC 4.1 5c)', () => 
       const [path] = route.split('?');
       expect(checks).toEqual([{ module, action: EPermissionAction.View, path }]);
       // The page itself never showed, so it read nothing.
-      expect(new Set(calls)).toEqual(
-        new Set(['GET /auth/me', 'GET /me/profile', 'POST /access/screen-checks']),
-      );
+      expect(new Set(calls)).toEqual(new Set([...PROFILE_READS, 'POST /access/screen-checks']));
     },
   );
 

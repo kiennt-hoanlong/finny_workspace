@@ -20,6 +20,9 @@ export const AUTH_ENDPOINTS = {
 export const PROFILE_ENDPOINTS = {
   profile: '/me/profile',
   sessions: '/me/sessions',
+  approverStatus: '/me/approver-status',
+  payrollRequests: '/me/payroll-requests',
+  payrollDocuments: '/me/payroll-documents',
 } as const;
 
 /** Same-origin endpoints of this app's server the browser calls for the session lifecycle. */
@@ -29,6 +32,13 @@ export const BFF_AUTH_ENDPOINTS = {
   logout: '/api/auth/logout',
   changePassword: '/api/auth/change-password',
 } as const;
+
+/**
+ * Sent with the upload of a file that belongs to the caller, not to a company (the bank document of
+ * their own record): someone with no role anywhere has no working company to name, and a page of
+ * another site cannot add this header to a form any more than that one.
+ */
+export const OWN_UPLOAD_HEADER = 'x-own-upload';
 
 /** Same-origin pass-through to the backend: the browser calls `${BACKEND_PROXY_PATH}/<path>`. */
 export const BACKEND_PROXY_PATH = '/api/backend';

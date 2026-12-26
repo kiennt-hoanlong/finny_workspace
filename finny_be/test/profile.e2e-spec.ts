@@ -45,11 +45,14 @@ const profileSchema = z.strictObject({
       resignationDate: z.string().nullable(),
     }),
   ),
-  // FIN-01 UC 4.8 (QT-21 j): the owner's numbers, masked, and their waiting request.
+  // FIN-01 UC 4.2 H1a, H1b (QT-21 j): the owner's numbers, masked, and the requests of the record.
   personalData: z.array(
     z.strictObject({
+      employeeId: z.string(),
+      employeeCode: z.string(),
       companyId: z.string(),
       companyName: z.string(),
+      isCompanyActive: z.boolean(),
       payrollAccount: z
         .strictObject({
           bank: z.strictObject({ id: z.string(), code: z.string(), name: z.string() }),
@@ -61,8 +64,17 @@ const profileSchema = z.strictObject({
       personalTaxCode: z.string().nullable(),
       socialInsuranceNo: z.string().nullable(),
       pendingRequest: z
-        .strictObject({ kind: z.enum(EPayrollRequestKind), submittedAt: z.iso.datetime() })
+        .strictObject({
+          id: z.string(),
+          kind: z.enum(EPayrollRequestKind),
+          submittedAt: z.iso.datetime(),
+          canWithdraw: z.boolean(),
+        })
         .nullable(),
+      lastRejectedRequest: z
+        .strictObject({ submittedAt: z.iso.datetime(), reason: z.string() })
+        .nullable(),
+      canSubmitPayrollRequest: z.boolean(),
     }),
   ),
   roles: z.array(

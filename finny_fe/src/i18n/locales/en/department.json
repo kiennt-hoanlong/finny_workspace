@@ -40,6 +40,8 @@
     "headHint": "Only people with a working employee record at {{company}} linked to a sign-in account",
     "headNotManager": "This person does not hold the Manager role at this legal entity, so the department's requests will be approved by the CEO. Ask an administrator if the role should be assigned",
     "headNotManagerDetail": "You can still save.",
+    "isHrDepartment": "This is the HR department",
+    "isHrDepartmentHint": "The head of this department confirms payroll account change requests. At most one department a company carries this mark",
     "save": "Save",
     "cancel": "Cancel",
     "error": {
@@ -49,7 +51,8 @@
       "headNotEmployed": "This person has no working employee record at this legal entity. Choose another head",
       "headNotLinked": "This person's record is not linked to a sign-in account. Link the account on the employee record first, or choose another head",
       "headLocked": "The account of {{name}} is locked. Choose someone else",
-      "headIsSelf": "You cannot make yourself the head of a department. Ask someone else who holds the HR role"
+      "headIsSelf": "You cannot make yourself the head of a department. Ask someone else who holds the HR role",
+      "hrFlagTaken": "{{company}} already has a department marked as the HR department: {{code}}. Remove the mark from that department first"
     }
   },
   "delete": {
