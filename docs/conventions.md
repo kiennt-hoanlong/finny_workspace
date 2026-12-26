@@ -100,7 +100,7 @@ Với `LedgerWriteService.run`:
 - Mỗi request có JWT đều tra phiên trong database (`JwtStrategy`). Vì vậy xoá dòng là thu hồi ngay, và `request.user.role` luôn là quyền hiện tại. Không đọc quyền từ token.
 - Muốn đăng xuất một user ở mọi nơi (đổi mật khẩu, đổi quyền, khoá tài khoản): gọi `SessionsService.endAllOf` trong cùng transaction với thay đổi đó.
 - Refresh token dùng một lần. Gửi lại token cũ được coi là token đã lộ và kết thúc phiên đó.
-- `GET /auth/session` trả 204 khi phiên còn hiệu lực. Giao diện gọi route này ở mỗi lần chuyển trang nên nó có giới hạn riêng (`SESSION_CHECK_THROTTLE_LIMIT`) và được tính là thao tác như mọi request. Đừng thêm việc vào route này và đừng gọi nó theo đồng hồ: phiên sẽ không bao giờ hết hạn vì không thao tác.
+- `GET /auth/session` trả 204 khi phiên còn hiệu lực. Giao diện gọi route này ở mỗi lần chuyển trang nên nó có giới hạn riêng (`SESSION_CHECK_THROTTLE_LIMIT`) và được tính là thao tác như mọi request. Đừng thêm việc vào route này và đừng gọi nó theo đồng hồ: lời gọi không do người dùng làm sai "Lần thao tác gần nhất" ở màn hình Phiên đăng nhập và tốn giới hạn số yêu cầu.
 - Lý do phiên kết thúc không ra khỏi backend, trừ một: vai trò vừa đổi (`SESSION_ENDED_BY_ROLE_CHANGE`), chỉ trả cho token đúng chữ ký của phiên đó và khi phiên còn sống lúc bị kết thúc (`SessionsService.wasEndedByRoleChange`). Mọi lý do khác giữ 401 chung **(test)**.
 
 ### Nhật ký truy cập

@@ -7,7 +7,7 @@ import { SessionsService } from './sessions.service';
 
 const NOW = new Date('2026-06-01T12:00:00.000Z');
 const SESSION_ID = 'session-1';
-const SETTINGS: Record<string, number> = { SESSION_MAX_HOURS: 12, SESSION_IDLE_MINUTES: 30 };
+const SETTINGS: Record<string, number> = { SESSION_MAX_HOURS: 12 };
 /** Ended sessions stay in the table, so "live" has to say both. */
 const LIVE = { endedAt: null, expiresAt: { gt: NOW } };
 
@@ -35,7 +35,7 @@ describe('SessionsService', () => {
     jest.useRealTimers();
   });
 
-  it('opens a session that expires after the idle time, on the client it is given', async () => {
+  it('opens a session that expires twelve hours after the login, on the client it is given', async () => {
     const tx = { session: { create: jest.fn() } };
     const session = {
       id: SESSION_ID,
@@ -49,7 +49,7 @@ describe('SessionsService', () => {
     await service.start(tx as unknown as Prisma.TransactionClient, session);
 
     expect(tx.session.create).toHaveBeenCalledWith({
-      data: { ...session, expiresAt: new Date('2026-06-01T12:30:00.000Z') },
+      data: { ...session, expiresAt: new Date('2026-06-02T00:00:00.000Z') },
     });
     expect(prisma.session.create).not.toHaveBeenCalled();
   });
@@ -158,23 +158,19 @@ describe('SessionsService', () => {
 
       expect(prisma.session.findFirst).toHaveBeenCalledWith({
         where: { id: SESSION_ID, endReason: SessionEndReason.ROLE_CHANGED },
-        select: { createdAt: true, lastActivityAt: true, endedAt: true },
+        select: { createdAt: true, endedAt: true },
       });
     });
 
     it.each([
-      ['a minute after its last request', 60, 1, true],
-      ['29 minutes after its last request', 60, 29, true],
-      ['as its thirty minutes ran out', 60, 30, false],
-      ['31 minutes after its last request', 60, 31, false],
-      ['a minute before its twelfth hour', 12 * 60 - 1, 1, true],
-      ['as its twelfth hour ran out', 12 * 60, 1, false],
+      ['an hour after the login', 60, true],
+      ['a minute before its twelfth hour', 12 * 60 - 1, true],
+      ['as its twelfth hour ran out', 12 * 60, false],
     ])(
       'tells whether the session was live when it ended: %s',
-      async (_when, startedAgo, usedAgo, expected) => {
+      async (_when, startedAgo, expected) => {
         prisma.session.findFirst.mockResolvedValue({
           createdAt: before(startedAgo),
-          lastActivityAt: before(usedAgo),
           endedAt: NOW,
         });
 

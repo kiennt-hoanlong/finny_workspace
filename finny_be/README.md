@@ -121,7 +121,7 @@ Mặc định mọi route cần JWT; dùng `@Public()` để mở.
 - Mỗi lần đăng nhập tạo một phiên (bảng `sessions`), nên một tài khoản đăng nhập được trên nhiều thiết bị và đăng xuất ở thiết bị này không ảnh hưởng thiết bị khác.
 - Mỗi request có JWT đều tra phiên trong database. Phiên đã kết thúc là access token của nó hết dùng được ngay, không chờ hết hạn, và quyền (`role`) luôn là quyền hiện tại của user.
 - Refresh token dùng một lần: `refresh` trả cặp token mới và token cũ hết hiệu lực. Gửi lại một refresh token đã dùng thì phiên đó bị kết thúc (`INVALID_REFRESH_TOKEN`), vì token có thể đã lộ. Hai lệnh refresh cùng một token thì nhiều nhất một lệnh thành công; phía gọi phải tự xếp hàng các lần refresh (frontend làm việc này trong `api-client.ts`).
-- Phiên hết hạn sau `SESSION_MAX_HOURS` giờ kể từ lúc đăng nhập, hoặc sau `SESSION_IDLE_MINUTES` phút không có request, tuỳ mốc nào tới trước. Đổi refresh token không kéo dài phiên.
+- Phiên hết hạn sau `SESSION_MAX_HOURS` giờ kể từ lúc đăng nhập, dù có request hay không (QT-07 a, issue #126 của BA). Đổi refresh token không kéo dài phiên.
 - Phiên kết thúc tại chỗ (`endedAt`, `endReason`), không bị xoá, để màn hình rà soát phiên xem lại được.
 - Người giữ token của một phiên đã kết thúc chỉ được biết một lý do: vai trò vừa đổi (`SESSION_ENDED_BY_ROLE_CHANGE`), ở mọi route khi access token còn hạn và ở `refresh`. Phiên đã hết hạn từ trước lúc vai trò đổi, token sai chữ ký, access token đã hết hạn và mọi lý do khác nhận mã 401 như thường.
 - Khi đăng nhập, phiên nhận pháp nhân đang làm việc: pháp nhân mặc định của người dùng, hoặc pháp nhân đang hoạt động đầu tiên theo mã mà người đó có vai trò. Người chưa có vai trò hoặc đã nghỉ việc có phiên không có pháp nhân.

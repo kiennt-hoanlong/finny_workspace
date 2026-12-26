@@ -8,11 +8,9 @@ import {
   maskPersonalNumber,
 } from '@finny/shared';
 import { Injectable } from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
 import { PiiCipherService } from '../../common/crypto/pii-cipher.service';
 import { composeSystemAuditContext } from '../../common/decorators/audit-context.decorator';
 import { IAuditContext } from '../../common/interfaces/audit-context.interface';
-import { TEnv } from '../../config/env.schema';
 import { PrismaService } from '../../database/prisma.service';
 import { FileStorageService } from '../../storage/file-storage.service';
 import { NEVER_ATTACHED_FILE_WHERE } from '../../storage/unattached-file';
@@ -35,8 +33,6 @@ const day = (date: string): Date => new Date(`${date}T00:00:00.000Z`);
  */
 @Injectable()
 export class RetentionJobService {
-  private readonly idleMs: number;
-
   constructor(
     private readonly prisma: PrismaService,
     private readonly cipher: PiiCipherService,
@@ -44,10 +40,7 @@ export class RetentionJobService {
     private readonly auditLog: AuditLogService,
     private readonly loginAttempts: LoginAttemptsService,
     private readonly sessions: SessionsService,
-    config: ConfigService<TEnv, true>,
-  ) {
-    this.idleMs = config.get('SESSION_IDLE_MINUTES', { infer: true }) * 60 * 1000;
-  }
+  ) {}
 
   async run(now: Date = new Date()): Promise<void> {
     const cutoffs = computeRetentionCutoffs(now);
@@ -106,7 +99,7 @@ export class RetentionJobService {
   }
 
   private async purgeSessions(before: Date, audit: IAuditContext): Promise<void> {
-    const removed = await this.sessions.removeEndedBefore(before, this.idleMs);
+    const removed = await this.sessions.removeEndedBefore(before);
     await this.logPurge(audit, EAuditObjectType.Session, 'sessions', removed);
   }
 

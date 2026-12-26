@@ -8,7 +8,7 @@ Last synced: 2026-12-25
 <!-- Nguồn của phần bổ sung ngày 2026-12-25 (TASK-1313): repo anhdt-mindra/finny-tai-lieu-ba, docs/r0-fin-01.md, commit 5f69317: QT-43.4 e, mục 4.1 bước 3 và 5c, Bảng 3.7d (dòng hồ sơ cuối cùng sang Đã nghỉ việc), mục 4.2, QT-04 c, QT-34 h, mục 6 dòng 11; nguyên văn câu 5c ở acceptance_criteria của story; issue #110, #120, #121 của repo đó đã trả lời ngày 2026-12-25 -->
 <!-- Nguồn của phần bổ sung TASK-1317 (ngày 2026-12-25): repo anhdt-mindra/finny-tai-lieu-ba, docs/r0-fin-01.md, commit 5f69317: mục 4.1 bước 5b (vế người không có vai trò), 5a, 5c; mục 6 dòng 11; mục 7.1 dòng MSG-CHUNG-01 (cột Hiện ở đâu); QT-08; QT-33; QT-34 h; QT-46.3 b; mục 4.2; mục 4.9 bước G3a; trả lời của BA ở issue #120, #121 dùng làm căn cứ tương tự -->
 
-Dữ liệu chung: tài khoản A `qc@mindra.vn` đang hoạt động, có vai trò ở Mindra (pháp nhân mặc định, đang hoạt động). Hai địa chỉ IP1 và IP2. Mốc thời gian (12 giờ, 30 phút, 15 phút) dựng bằng cách đặt lại cột thời gian trong DB test, không chờ thật.
+Dữ liệu chung: tài khoản A `qc@mindra.vn` đang hoạt động, có vai trò ở Mindra (pháp nhân mặc định, đang hoạt động). Hai địa chỉ IP1 và IP2. Mốc thời gian (12 giờ, 31 phút, 15 phút) dựng bằng cách đặt lại cột thời gian trong DB test, không chờ thật.
 
 Coverage của phần bổ sung theo đặc tả ngày 2026-12-22 (H23 đến H28, E20 đến E25, R16 đến R23; TASK-1235, TASK-1237, TASK-1238):
 
@@ -61,7 +61,7 @@ Dữ liệu chung của phần này: N là tài khoản còn mở (không Đã k
 | Bảng quyết định | Loại phiên (mới, cũ) × loại route (được phép, công khai, có ô quyền, không có ô quyền, cần nhập lại mật khẩu) | 10/10 ô | H42, H44, H43, H45, R42, R44, R41, R45 đến R49, R51, R50 |
 | Bảng quyết định | Mật khẩu tạm × đã nghỉ việc: không và không; tạm và không; không và nghỉ; tạm và nghỉ | 4/4 cột | H01 (cũ), H08 (cũ), H41, E66, E67 |
 | Trạng thái × thao tác | Người dùng: Đang làm việc sang Đã nghỉ việc (phiên cũ bị giới hạn); Đã nghỉ việc về Đang làm việc (mở lại); Đã nghỉ việc rồi tài khoản bị khóa. Phiên của N: giữ Đang mở; đổi token; đăng xuất; hết hạn | 3/3 chuyển của người dùng, 4/4 thao tác trên phiên; ô cấm: mọi route ngoài ba route được phép | R44, H55, H46, H56, R52, H44, H45, H43, E69, R50 |
-| Mốc thời gian | 00:00 sau ngày nghỉ việc; ngày làm việc lại; 30 phút không thao tác | 3/3 | E61, E62, E69 |
+| Mốc thời gian | 00:00 sau ngày nghỉ việc; ngày làm việc lại; phiên quá 12 giờ | 3/3 | E61, E62, E109 |
 | Trạng thái dùng chung | Yêu cầu chạy cùng lúc với việc chuyển trạng thái hồ sơ; hai phiên của một người; nhiều lời từ chối về trình duyệt cùng lúc; dữ liệu chưa lưu và thông báo còn trên màn hình lúc bị giới hạn | 4/4 | E64, E65, E73, E80, E81 |
 | Phân quyền | Người đã nghỉ việc còn vai trò Quản trị và đủ ô quyền; người duyệt, người gửi của ba loại đề nghị; chính dữ liệu của mình (sửa hồ sơ, mật khẩu, phiên khác); lời báo mở màn hình với mọi ô của danh mục quyền | 4/4 | R44, R47 đến R49, R41, R45, R46, R53 |
 | Nhật ký và báo cáo (issue #120) | Route có ô quyền; route không có ô quyền; mở thẳng địa chỉ; người còn vai trò và người không còn vai trò nào; ô hoặc địa chỉ sai; gọi quá giới hạn | 6/6 | E68, E78, E82, E76, E77, R54, E79 |
@@ -114,7 +114,7 @@ Dữ liệu chung của phần này: K là tài khoản Đang hoạt động, kh
 | E04 | QT-05 a | Mười yêu cầu sai mật khẩu của A từ IP1 gửi cùng lúc | Đúng một dòng nhật ký Khóa tạm; nhiều nhất năm lượt có lý do sai mật khẩu, các lượt còn lại có lý do khóa tạm | PASS |
 | E05 | 3b | Năm lần sai với email không có tài khoản | Lần thứ năm nhận câu báo 3b; cặp bị khóa tạm; không có tin nào vào hàng chờ; các lượt không gắn tài khoản | PASS |
 | E06 | QT-05 b | A bị khóa tạm từ IP1 rồi từ IP2 trong vòng một giờ | Hai dòng nhật ký Khóa tạm; chỉ một tin báo chủ tài khoản trong hàng chờ | PASS |
-| E07 | 6a | Phiên của A không thao tác 31 phút, rồi gửi một yêu cầu | Yêu cầu bị từ chối; thao tác kế tiếp trong ứng dụng đưa màn hình về trang đăng nhập với câu báo 6a (tải lại cả trang thì không hiện câu báo) | PASS |
+| E07 | 6a | Phiên của A không thao tác 31 phút, rồi gửi một yêu cầu | Yêu cầu bị từ chối; thao tác kế tiếp trong ứng dụng đưa màn hình về trang đăng nhập với câu báo 6a (tải lại cả trang thì không hiện câu báo) | BYPASS |
 | E08 | 6a | Phiên của A tạo cách đây 12 giờ 1 phút, vừa thao tác một phút trước | Yêu cầu bị từ chối | PASS |
 | E09 | QT-07 a | Phiên của A đổi token làm mới nhiều lần | Hạn của phiên không bao giờ vượt quá 12 giờ kể từ lúc đăng nhập | PASS |
 | E10 | QT-07 b | Dùng lại một token làm mới đã đổi | Phiên kết thúc tại chỗ với lý do dùng lại token; dòng phiên còn trong DB | PASS |
@@ -239,7 +239,7 @@ Dữ liệu chung của phần này: K là tài khoản Đang hoạt động, kh
 | E66 | QT-04 c, issue #110 | TASK-1313. N đang dùng mật khẩu tạm còn hạn: đăng nhập rồi gọi GET /me/profile và POST /auth/change-password | Có phiên; Hồ sơ của tôi được nhận, không bị đòi đổi mật khẩu trước; đổi mật khẩu nhận mã nghỉ việc, mật khẩu tạm giữ nguyên | PASS |
 | E67 | QT-04 c, issue #110 | TASK-1313. Trình duyệt: N đang dùng mật khẩu tạm còn hạn, đăng nhập; rồi gõ địa chỉ trang Đổi mật khẩu | Mở Hồ sơ của tôi với câu 5c, không mở màn hình đổi mật khẩu và không có câu 5a; gõ địa chỉ trang Đổi mật khẩu cũng về Hồ sơ của tôi | PASS |
 | E68 | QT-34 h | TASK-1313. N bị từ chối ở hai route có ô quyền (GET /users; GET /users/:id, nơi service tự xét ô), một route không có ô quyền (PATCH /me/profile) và lời báo mở màn hình (POST /access/screen-checks) | Hai lời gọi /users và lời báo mở màn hình mỗi việc có đúng một dòng Bị từ chối, lý do thiếu quyền, đúng đường dẫn và ô quyền, không ghi pháp nhân đang làm việc, có ghi pháp nhân mà N còn vai trò; PATCH /me/profile không thêm dòng nào. Ba route đầu nhận mã nghỉ việc; lời báo mở màn hình nhận 403 `PERMISSION_DENIED` | PASS |
-| E69 | QT-07 a | TASK-1313. Phiên của N không có yêu cầu nào trong 31 phút, rồi gọi GET /me/profile | Bị từ chối vì phiên hết hạn như mọi phiên, không phải mã nghỉ việc | PASS |
+| E69 | QT-07 a | TASK-1313. Phiên của N không có yêu cầu nào trong 31 phút, rồi gọi GET /me/profile | Bị từ chối vì phiên hết hạn như mọi phiên, không phải mã nghỉ việc | BYPASS |
 | E70 | Triển khai | TASK-1313. Giao diện bản mới chạy với máy chủ bản trước: lời đọc phiên không có cờ đã nghỉ việc, kết quả đăng nhập có câu báo 5c | Giao diện coi là chưa có cờ và chạy như bản trước: vào Hồ sơ của tôi, câu 5c hiện một lần sau đăng nhập; không báo lỗi sai hợp đồng | PASS |
 | E71 | 5c | TASK-1313. Trình duyệt: N đăng nhập và ở Hồ sơ của tôi; theo dõi các lời gọi máy chủ | Chỉ có lời đọc phiên và lời đọc Hồ sơ của tôi; không có lời gọi nào tới /approvals/access, /payroll-requests/pending-for-me, /partner-code-changes/waiting-for-me, /auth/companies, /access/screen-checks; không có lời gọi nào bị từ chối | PASS |
 | E72 | Bảng 3.7d | TASK-1313. Trình duyệt đang mở bằng phiên cũ, menu tài khoản đang ghi "Đề nghị chờ tôi duyệt (2)"; N vừa nghỉ việc; cửa sổ lấy lại tiêu điểm nên khung trang đọc lại dữ liệu nền và bị từ chối | Về Hồ sơ của tôi với câu 5c, không có hộp lỗi; mục và con số đề nghị chờ duyệt không còn hiện; lấy lại tiêu điểm thêm ba lần không phát sinh lời gọi nào nữa tới các địa chỉ ở E71 | PASS |
@@ -293,6 +293,8 @@ Dữ liệu chung của phần này: K là tài khoản Đang hoạt động, kh
 | E105 | 5c, issue #121 | TASK-1317. K2 không có vai trò, có một hồ sơ nhân viên Đang làm việc; K2 gõ thẳng trang Người dùng nên hộp đang mở; hồ sơ sang Đã nghỉ việc; K2 đóng hộp rồi bấm Lưu số điện thoại | Yêu cầu bị từ chối vì nghỉ việc; trang chỉ còn câu 5c, không còn câu 5b, không có hộp không có quyền; Hồ sơ của tôi thành chỉ xem | PASS |
 | E106 | 5b | TASK-1317. Như H61 rồi H62, ở cửa sổ rộng 390 và 768 | Nút menu mở ngăn kéo không có phân hệ nào; hộp không có quyền nằm gọn trong màn hình, đọc được cả câu, nút Đóng bấm được | PASS |
 | E107 | QT-33, UC 4.2 | TASK-1317. Gọi máy chủ bằng phiên của K: GET /approvals/access, GET /approvals, GET /payroll-requests/pending-for-me, GET /partner-code-changes/waiting-for-me, GET /auth/companies | Máy chủ trả như trước khi sửa: K không tham gia yêu cầu nào, các danh sách rỗng; không có dữ liệu của người khác; không có dòng Bị từ chối (các việc này không cần ô quyền) | PASS |
+| E108 | QT-07 a, issue #126 | TASK-1378. Phiên của A không có yêu cầu nào trong 31 phút, rồi trong 11 giờ; đổi token làm mới và gửi một yêu cầu | Đổi token được, yêu cầu được chấp nhận; hạn của phiên là 12 giờ kể từ lúc đăng nhập | PASS |
+| E109 | QT-07 a | TASK-1378. Phiên của N (đã nghỉ việc) tạo cách đây 12 giờ 1 phút, rồi gọi GET /me/profile | Bị từ chối vì phiên hết hạn như mọi phiên, không phải mã nghỉ việc | PASS |
 | R61 | QT-08 a, QT-34 h | TASK-1317. Gọi máy chủ bằng phiên của K: GET /users, GET /partners, POST /users | Cả ba nhận 403 `PERMISSION_DENIED`; mỗi lần đúng một dòng Bị từ chối lý do thiếu quyền, không ghi pháp nhân; không trả dữ liệu, không có người dùng mới | PASS |
 | R62 | mục 6 dòng 11, QT-46.3 b | TASK-1317. Phiên của K gửi một lời báo mở màn hình cho ô Xem của FIN-01; rồi lập báo cáo ngoại lệ của tháng đó | 403 `PERMISSION_DENIED`; đúng một dòng Bị từ chối, đúng đường dẫn và ô quyền, không ghi pháp nhân; lần Bị từ chối có trong báo cáo của Hoàn Long, không có trong báo cáo của Mindra | PASS |
 | R63 | UC 4.3, QT-08 a | TASK-1317. Phiên của K gọi POST /auth/active-company với một pháp nhân đang hoạt động | Bị từ chối bằng 409 như trước khi sửa; phiên vẫn không có pháp nhân đang làm việc | PASS |
@@ -480,6 +482,8 @@ Các lần chạy trước:
 - `artifacts/R23-buoc-1-hai-o-trong.png`: R23. Câu 2b ở cả hai ô, chữ gợi ý vẫn hiện.
 
 ## Ghi chú kết quả
+
+- E07, E69: BYPASS từ ngày 2026-12-26 (TASK-1378). BA bỏ mốc 30 phút không thao tác ở issue #126; thay bằng E108, E109. Hai case mới chạy bằng test e2e.
 
 - TASK-1313, cách chạy ngày 2026-12-25: H41 đến H48, E61 đến E66, E68, E69, E76, E77, R41 đến R54 chạy bằng test e2e trên Postgres và Redis thật. H49 đến H56, E67, E70 đến E72, E74, E75, E78 đến E82 chạy trên Chrome thật qua `pw`, máy chủ và database thật; trạng thái hồ sơ đổi thẳng trong database. E70 bỏ cờ khỏi lời đáp và E79 giả lời đáp 429 ngay ở trình duyệt. E71 đọc từ danh sách lời gọi ghi lại ở H49 và H50.
 - R55: bỏ giới hạn riêng của lời báo mở màn hình, dùng giới hạn chung của dự án như mọi route khác (người dùng quyết định ngày 2026-12-25), nên case không còn áp dụng.

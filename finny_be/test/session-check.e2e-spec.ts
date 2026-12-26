@@ -91,9 +91,12 @@ describe('FIN-01 UC 4.1 6a: asking whether the session still stands', () => {
   afterAll(() => app.close());
 
   describe('a live session', () => {
-    it('answers 204 without a body and counts as activity (H13)', async () => {
+    // The times are those the backend before issue #126 left on a session that is open.
+    it('answers 204 without a body, counts as activity, and lasts the twelve hours (H13)', async () => {
       const { id, token } = await open();
+      const createdAt = ago(HOUR);
       await moveSession(id, {
+        createdAt,
         lastActivityAt: ago(20 * MINUTE),
         expiresAt: new Date(Date.now() + 10 * MINUTE),
       });
@@ -102,7 +105,7 @@ describe('FIN-01 UC 4.1 6a: asking whether the session still stands', () => {
 
       expect([reply.status, reply.body]).toEqual([204, undefined]);
       const { expiresAt, lastActivityAt } = await rowOf(id);
-      expect(expiresAt.getTime() - lastActivityAt.getTime()).toBe(30 * MINUTE);
+      expect(expiresAt.getTime()).toBe(createdAt.getTime() + 12 * HOUR);
       expect(lastActivityAt.getTime()).toBeGreaterThan(Date.now() - MINUTE);
     });
 
@@ -120,15 +123,17 @@ describe('FIN-01 UC 4.1 6a: asking whether the session still stands', () => {
       expect((await rowOf(id)).expiresAt.getTime()).toBe(createdAt.getTime() + 12 * HOUR);
     });
 
-    it('stays open for as long as it is asked about within thirty minutes (E25)', async () => {
+    it('stays open however long nobody asked, within the twelve hours (E61, issue #126)', async () => {
       const { id, token } = await open();
-      for (let time = 0; time < 2; time += 1) {
-        await moveSession(id, {
-          lastActivityAt: ago(29 * MINUTE),
-          expiresAt: new Date(Date.now() + MINUTE),
-        });
-        expect((await check(token)).status).toBe(204);
-      }
+      const createdAt = ago(11 * HOUR);
+      await moveSession(id, {
+        createdAt,
+        lastActivityAt: createdAt,
+        expiresAt: new Date(createdAt.getTime() + 12 * HOUR),
+      });
+
+      expect((await check(token)).status).toBe(204);
+      expect((await rowOf(id)).expiresAt.getTime()).toBe(createdAt.getTime() + 12 * HOUR);
     });
 
     it('is confirmed to someone on a temporary password (E35)', async () => {
@@ -202,15 +207,13 @@ describe('FIN-01 UC 4.1 6a: asking whether the session still stands', () => {
       expect(answerOf(await refresh(refreshToken))).toEqual(ROLE_CHANGED);
     });
 
-    it.each([
-      ['31 minutes without a request', { lastActivityAt: ago(31 * MINUTE) }],
-      [
-        'twelve hours and a minute since the login',
-        { createdAt: ago(12 * HOUR + MINUTE), lastActivityAt: ago(2 * MINUTE) },
-      ],
-    ])('does not say so when the session had already run out: %s (E18)', async (_what, times) => {
+    it('does not say so when the twelve hours had already run out (E18)', async () => {
       const { id, token, refreshToken } = await open();
-      await moveSession(id, { ...times, expiresAt: ago(MINUTE) });
+      await moveSession(id, {
+        createdAt: ago(12 * HOUR + MINUTE),
+        lastActivityAt: ago(2 * MINUTE),
+        expiresAt: ago(MINUTE),
+      });
       await assignRole();
 
       expect((await rowOf(id)).endReason).toBe(SessionEndReason.ROLE_CHANGED);
@@ -340,13 +343,6 @@ describe('FIN-01 UC 4.1 6a: asking whether the session still stands', () => {
           const pair = tokenPairSchema.parse((await refresh(refreshToken)).data);
           expect(answerOf(await refresh(refreshToken))).toEqual(REFRESH_REFUSED);
           return { token: pair.accessToken, refreshToken: pair.refreshToken };
-        },
-      ],
-      [
-        '31 minutes without a request',
-        null,
-        async ({ id }) => {
-          await moveSession(id, { lastActivityAt: ago(31 * MINUTE), expiresAt: ago(MINUTE) });
         },
       ],
       [
