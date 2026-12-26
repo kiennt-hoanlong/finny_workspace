@@ -84,19 +84,19 @@ Coverage của phần bổ sung TASK-1359 (H52 đến H60, E36 đến E60, R38 �
 | H08 | QT-21 c, d | Gọi API: NS sửa chức danh của một hồ sơ nạp sẵn còn trống CCCD, lần đầu không gửi CCCD, lần sau gửi CCCD hợp lệ | Lần đầu báo 5a ở ô CCCD, không lưu; lần sau lưu | PASS |
 | H09 | Kiểm 1, 2 | NS thêm hồ sơ mã NV012 ở HL, nối qc@mindra.vn | Lưu được: mã và tài khoản nối chỉ duy nhất trong từng pháp nhân | PASS |
 | H10 | Gửi 1, 2 | NS mở NV012 (không có đề nghị chờ), bấm Đề nghị đổi, chọn Techcombank, số 1903456789012, tên chủ, lý do, tệp PDF, nhập lại mật khẩu, Gửi đề nghị | Đề nghị Đổi Chờ duyệt, chụp tài khoản đang dùng, vai trò duyệt Kế toán trưởng; câu báo Bảng 3.6; hồ sơ hiện dòng "Chờ duyệt" và nút Rút đề nghị; một dòng nhật ký | BYPASS |
-| H11 | Gửi 1, QT-44.2 c | Gọi API: NS gửi đề nghị Nhập cho hồ sơ chưa có tài khoản nhận lương | Đề nghị Nhập Chờ duyệt, ba thông tin cũ trống | PASS |
-| H12 | Kiểm 20, QT-44.2 h | Gọi API: NS gửi đề nghị Bỏ cho NV012 chỉ kèm lý do và tệp; KTT duyệt | Ba ô tài khoản nhận lương của NV012 trống; qc@mindra.vn nhận email bảo mật báo đã bỏ, số chỉ 4 số cuối | PASS |
-| H13 | Bảng 3.2, QT-44.4, kiểm 14 | NS gửi đề nghị cho hồ sơ của KTT ở HL; rồi cho hồ sơ ở MDR chưa nối tài khoản, cùng CCCD với hồ sơ của KTT | Cả hai đề nghị chốt vai trò duyệt Tổng giám đốc của pháp nhân hồ sơ; KTT không mở được hộp duyệt | PASS |
-| H14 | Đ2d, kiểm 15, QT-44.5 d | Tài khoản KTT đang khóa; NS gửi đề nghị cho NV003 (hồ sơ của chính NS); sau đó mở khóa KTT | Gửi được, câu báo Đ2d, vai trò duyệt Tổng giám đốc; sau khi mở khóa KTT vẫn không duyệt được, TGĐ HL duyệt được | PASS |
-| H15 | Kiểm 12 | NS gửi đề nghị đổi cho một hồ sơ Đã nghỉ việc | Gửi được như hồ sơ Đang làm việc | PASS |
+| H11 | Gửi 1, QT-44.2 c | Gọi API: NS gửi đề nghị Nhập cho hồ sơ chưa có tài khoản nhận lương | Đề nghị Nhập Chờ duyệt, ba thông tin cũ trống | BYPASS |
+| H12 | Kiểm 20, QT-44.2 h | Gọi API: NS gửi đề nghị Bỏ cho NV012 chỉ kèm lý do và tệp; KTT duyệt | Ba ô tài khoản nhận lương của NV012 trống; qc@mindra.vn nhận email bảo mật báo đã bỏ, số chỉ 4 số cuối | BYPASS |
+| H13 | Bảng 3.2, QT-44.4, kiểm 14 | NS gửi đề nghị cho hồ sơ của KTT ở HL; rồi cho hồ sơ ở MDR chưa nối tài khoản, cùng CCCD với hồ sơ của KTT | Cả hai đề nghị chốt vai trò duyệt Tổng giám đốc của pháp nhân hồ sơ; KTT không mở được hộp duyệt | BYPASS |
+| H14 | Đ2d, kiểm 15, QT-44.5 d | Tài khoản KTT đang khóa; NS gửi đề nghị cho NV003 (hồ sơ của chính NS); sau đó mở khóa KTT | Gửi được, câu báo Đ2d, vai trò duyệt Tổng giám đốc; sau khi mở khóa KTT vẫn không duyệt được, TGĐ HL duyệt được | BYPASS |
+| H15 | Kiểm 12 | NS gửi đề nghị đổi cho một hồ sơ Đã nghỉ việc | Gửi được như hồ sơ Đang làm việc | BYPASS |
 | H16 | Gửi 3, QT-44.6 | NS (người gửi ở H10) bấm Rút đề nghị, xác nhận | Đề nghị Đã rút, có thời điểm rút; một dòng nhật ký; nút Đề nghị đổi hiện lại | BYPASS |
 | H17 | Gửi 5, QT-44.2 g | NS và KTT mở mục Đề nghị đổi tài khoản nhận lương của NV012; bấm Mở ở một dòng | Bảng có mọi đề nghị ở mọi trạng thái, lọc được theo trạng thái; giấy tờ mở được; mỗi lần mở một dòng nhật ký | BYPASS |
-| H18 | Duyệt 1, 2, QT-44.7b b | KTT mở trang Đề nghị chờ tôi duyệt bằng đường dẫn, bấm dòng NV012 | Trang chỉ có đề nghị chờ KTT; hộp duyệt hiện tài khoản đang dùng dạng che, tài khoản mới đủ số, giấy tờ, người gửi, thời điểm, lý do; một dòng nhật ký lần mở | PASS |
+| H18 | Duyệt 1, 2, QT-44.7b b | KTT mở trang Đề nghị chờ tôi duyệt bằng đường dẫn, bấm dòng NV012 | Trang chỉ có đề nghị chờ KTT; hộp duyệt hiện tài khoản đang dùng dạng che, tài khoản mới đủ số, giấy tờ, người gửi, thời điểm, lý do; một dòng nhật ký lần mở | BYPASS |
 | H19 | Kiểm 19, QT-44.7a a | Trong hộp duyệt, KTT bấm Mở ở dòng Giấy tờ ngân hàng | Tệp mở được trong hộp; một dòng nhật ký mở giấy tờ | BYPASS |
-| H20 | Duyệt 3, 4 | KTT bấm Duyệt, nhập đúng mật khẩu | Hồ sơ nhận tài khoản mới và thời điểm đổi; đề nghị Đã duyệt có người và thời điểm quyết định; hai dòng nhật ký cùng mã truy vết (đề nghị, hồ sơ, số che) | PASS |
-| H21 | QT-44.8 a, b | Như H20, qc@mindra.vn đã dùng hai địa chỉ email trong 90 ngày | Mỗi địa chỉ một email bảo mật, số tài khoản chỉ 4 số cuối | PASS |
-| H22 | QT-44.8 c | Gọi API: duyệt đề nghị của hồ sơ chưa nối tài khoản: lần 1 hồ sơ từng nối một người dùng trong 90 ngày; lần 2 chưa từng nối | Lần 1 email tới người dùng đó; lần 2 không gửi email | PASS |
-| H23 | Duyệt 3, 4 | KTT bấm Từ chối, nhập lý do | Đề nghị Bị từ chối kèm lý do; hồ sơ giữ tài khoản đang dùng; một dòng nhật ký trên đề nghị | PASS |
+| H20 | Duyệt 3, 4 | KTT bấm Duyệt, nhập đúng mật khẩu | Hồ sơ nhận tài khoản mới và thời điểm đổi; đề nghị Đã duyệt có người và thời điểm quyết định; hai dòng nhật ký cùng mã truy vết (đề nghị, hồ sơ, số che) | BYPASS |
+| H21 | QT-44.8 a, b | Như H20, qc@mindra.vn đã dùng hai địa chỉ email trong 90 ngày | Mỗi địa chỉ một email bảo mật, số tài khoản chỉ 4 số cuối | BYPASS |
+| H22 | QT-44.8 c | Gọi API: duyệt đề nghị của hồ sơ chưa nối tài khoản: lần 1 hồ sơ từng nối một người dùng trong 90 ngày; lần 2 chưa từng nối | Lần 1 email tới người dùng đó; lần 2 không gửi email | BYPASS |
+| H23 | Duyệt 3, 4 | KTT bấm Từ chối, nhập lý do | Đề nghị Bị từ chối kèm lý do; hồ sơ giữ tài khoản đang dùng; một dòng nhật ký trên đề nghị | BYPASS |
 | H24 | Nghỉ 1, 3, QT-43 | NS bấm Ghi nhận nghỉ việc ở NV012, ngày 20/01/2027 khi hôm nay là 18/01/2027 (hồ sơ không còn tạm ứng) | Lưu ngày nghỉ, hồ sơ vẫn Đang làm việc; một dòng nhật ký; qc@mindra.vn nhận email bảo mật | PASS |
 | H25 | Nghỉ 3 | Gọi API: ghi ngày nghỉ việc là hôm nay, lần đầu không xác nhận, lần sau xác nhận | Lần đầu trả mã cần xác nhận kèm ngày chuyển (ngày mai) và cờ có tài khoản nối, không lưu; lần sau lưu, hồ sơ vẫn Đang làm việc | PASS |
 | H26 | Nghỉ 3, QT-23.1a | Gọi API: NS ghi nghỉ việc cho hồ sơ của người giữ vai trò Gửi ngay; rồi cho NV003 (hồ sơ của chính NS) | Mỗi lần TGĐ của pháp nhân nhận ngay thông báo kiểm soát | PASS |
@@ -106,8 +106,8 @@ Coverage của phần bổ sung TASK-1359 (H52 đến H60, E36 đến E60, R38 �
 | H30 | Làm lại 1, kiểm 21, QT-23.4a | NS mở hộp Làm việc lại, chọn ô Ghi nhầm ngày nghỉ việc, lưu | Hồ sơ về Đang làm việc ngay, giữ ngày vào làm cũ, xóa ngày nghỉ; nhật ký ghi lần này để vào báo cáo cuối tháng | PASS |
 | H31 | Làm lại 3 | Gọi API: sửa ngày làm việc lại sang ngày khác trong tương lai; rồi hủy làm việc lại | Mỗi lần một dòng nhật ký; sau khi hủy hồ sơ giữ Đã nghỉ việc, không còn ngày làm việc lại | PASS |
 | H32 | Xóa 1 | Gọi API: NS xóa hồ sơ NV020 (không vướng gì), lần đầu không xác nhận, lần sau xác nhận | Lần đầu trả mã cần xác nhận; lần sau xóa, một dòng nhật ký | PASS |
-| H33 | QT-34 e | NS mở tab Lịch sử thay đổi của NV012 sau H20 | Các dòng nhật ký của hồ sơ, gồm mốc đổi tài khoản nhận lương, mọi số đều che | PASS |
-| H34 | QT-21 j, QT-44.2 e | Trưởng bộ phận QC mở Hồ sơ của tôi khi đề nghị của H10 còn chờ | Khối Tài khoản nhận lương và Dữ liệu cá nhân hiện số che, không có nút Hiện; câu "Muốn đổi tài khoản nhận lương..."; dòng đề nghị chờ duyệt của chính mình | PASS |
+| H33 | QT-34 e | NS mở tab Lịch sử thay đổi của NV012 sau H20 | Các dòng nhật ký của hồ sơ, gồm mốc đổi tài khoản nhận lương, mọi số đều che | BYPASS |
+| H34 | QT-21 j, QT-44.2 e | Trưởng bộ phận QC mở Hồ sơ của tôi khi đề nghị của H10 còn chờ | Khối Tài khoản nhận lương và Dữ liệu cá nhân hiện số che, không có nút Hiện; câu "Muốn đổi tài khoản nhận lương..."; dòng đề nghị chờ duyệt của chính mình | BYPASS |
 | H35 | 00:00 hai, ba, QT-43.2 | NV012 có ngày nghỉ 20/01/2027, chỉ có hồ sơ ở MDR; chạy việc 00:00 ngày 21/01/2027 | Hồ sơ Đã nghỉ việc; tài khoản Đã khóa; mọi phiên kết thúc; email bảo mật; nhật ký người làm là Hệ thống | PASS |
 | H36 | Kiểm 6, QT-43.2a | KTT có thêm hồ sơ Đang làm việc ở MDR; hồ sơ ở HL hết ngày nghỉ | Tài khoản giữ mở; vai trò Kế toán ở HL bị gỡ; vai trò Kế toán trưởng giữ nguyên vì đang đứng tên; TGĐ HL nhận thông báo kiểm soát | PASS |
 | H37 | Kiểm 5, QT-43.6 | Trưởng bộ phận kinh doanh có hồ sơ ở HL và MDR, cùng ngày nghỉ 20/01/2027; chạy 00:00 ngày 21/01 | Cả hai hồ sơ chuyển trước rồi mới xét khóa: tài khoản khóa ngay trong lần chạy đó | PASS |
@@ -121,7 +121,7 @@ Coverage của phần bổ sung TASK-1359 (H52 đến H60, E36 đến E60, R38 �
 | H45 | 02:00, QT-49, QT-49b | Nhật ký có dòng ghi 15/03/2027 và dòng mới hơn; chạy 02:00 ngày 01/01/2038 | Xóa các dòng cũ nhất liền một mạch tới dòng đầu chưa hết hạn; lưu số thứ tự và mã kiểm tra của dòng cuối bị xóa; chuỗi còn lại kiểm tra vẫn đúng | PASS |
 | H46 | 02:00, QT-49 c | Đề nghị quyết định 15/03/2027 và đề nghị Chờ duyệt cũ; chạy 02:00 ngày 01/01/2038 | Đề nghị đã quyết định bị xóa kèm giấy tờ; đề nghị Chờ duyệt giữ | PASS |
 | H47 | 02:00, QT-21b | Hồ sơ nghỉ 20/01/2027; chạy 02:00 ngày 01/01/2038 | CCCD, mã số thuế, BHXH, tài khoản nhận lương bị xóa trắng; giữ mã và họ tên; số trong đề nghị cũ chỉ còn 4 số cuối; giấy tờ bị xóa; một dòng nhật ký | PASS |
-| H48 | Cuối tháng, QT-46.2, QT-46.3 | Tháng 01/2027 có các việc ở Bảng 3.3b (H10, H17, H19, H30, nối tài khoản); chạy việc báo cáo ngày 01/02/2027 | Mỗi pháp nhân một email gửi Tổng giám đốc, gồm mọi việc của tháng kể cả việc đã báo ngay, số tài khoản chỉ 4 số cuối | PASS |
+| H48 | Cuối tháng, QT-46.2, QT-46.3 | Tháng 01/2027 có các việc ở Bảng 3.3b (H10, H17, H19, H30, nối tài khoản); chạy việc báo cáo ngày 01/02/2027 | Mỗi pháp nhân một email gửi Tổng giám đốc, gồm mọi việc của tháng kể cả việc đã báo ngay, số tài khoản chỉ 4 số cuối | BYPASS |
 | H49 | QT-46.6 | Một tài khoản đang hoạt động không đăng nhập 95 ngày, một tài khoản chưa từng đăng nhập tạo 100 ngày trước, một tài khoản Đã khóa | Hai tài khoản đầu vào báo cáo kèm số ngày, ở mọi pháp nhân họ giữ vai trò (không vai trò thì HL); tài khoản Đã khóa không có | PASS |
 | H50 | Bảng 3.8 | NS ở MDR tìm theo một phần mã, lọc theo phòng ban, theo trạng thái, rồi từng bộ lọc "Có ngày nghỉ việc", "Chưa nối tài khoản", "Thiếu số CCCD" | Mỗi lần chỉ ra hồ sơ khớp, xếp theo mã nhân viên | PASS |
 | H51 | Xóa 1, X1 | NS mở một hồ sơ không vướng gì, bấm Xóa, xác nhận ở hộp hỏi | Hộp chỉ hiện câu hỏi X1, không kèm câu lỗi; xác nhận thì về danh sách với câu Bảng 3.6, hồ sơ không còn | PASS |
@@ -134,19 +134,19 @@ Coverage của phần bổ sung TASK-1359 (H52 đến H60, E36 đến E60, R38 �
 | H58 | 4.12 bước 3, Bảng 3.3b | TASK-1359. Cùng dữ liệu H57; QTV mở Rà soát quyền, bật "Chỉ hiện dòng cần chú ý"; chạy báo cáo ngoại lệ hằng tháng cho MDR | Cả hai nơi có dòng "Hồ sơ thiếu số CCCD" của hồ sơ thường, không có dòng nào của L | PASS |
 | H59 | QT-43.8 g, kiểm thêm 43 | TASK-1359. Hồ sơ L có ngày làm việc lại 01/03/2027. Trước ngày đó NS sửa L, không nhập số CCCD. Chạy việc 00:00 ngày 01/03/2027. NS sửa L không nhập số CCCD, rồi sửa lại và nhập số CCCD hợp lệ | Trước ngày đó: lưu được, L vẫn Đã nghỉ việc và không ở ba chỗ thiếu CCCD. Sau lần chạy: L Đang làm việc, ngày vào làm 01/03/2027, hiện ở cả ba chỗ thiếu CCCD. Lần sửa không nhập số: câu 5a ở ô Số CCCD, không lưu. Lần có nhập: lưu, L không còn ở ba chỗ đó | PASS |
 | H60 | QT-43.8 c, QT-43.1 b | TASK-1359. Gọi API tìm nhân viên của bút toán ở MDR ba lần: "NV0019"; ba ký tự của họ tên L; "NV00" | Hai lần đầu có L kèm dấu đã nghỉ việc; lần thứ ba không có L | PASS |
-| E01 | Đ2e, QT-44.6 | Gọi API: hai request gửi đề nghị cho cùng NV012 cùng lúc | Đúng một đề nghị Chờ duyệt; request kia nhận câu Đ2e | PASS |
-| E02 | D3b, kiểm 16 | Gọi API: KTT duyệt cùng một đề nghị từ hai phiên cùng lúc; lần khác duyệt và người gửi rút cùng lúc | Đúng một quyết định thắng; request kia nhận câu D3b, không đổi gì | PASS |
+| E01 | Đ2e, QT-44.6 | Gọi API: hai request gửi đề nghị cho cùng NV012 cùng lúc | Đúng một đề nghị Chờ duyệt; request kia nhận câu Đ2e | BYPASS |
+| E02 | D3b, kiểm 16 | Gọi API: KTT duyệt cùng một đề nghị từ hai phiên cùng lúc; lần khác duyệt và người gửi rút cùng lúc | Đúng một quyết định thắng; request kia nhận câu D3b, không đổi gì | BYPASS |
 | E03 | 5b, 5d | Gọi API: hai request thêm hồ sơ cùng mã, rồi cùng số CCCD, ở MDR cùng lúc | Mỗi lần chỉ một hồ sơ được lưu; request kia nhận câu 5b hoặc 5d | PASS |
 | E04 | 5c, QT-21 h | Gọi API: hai request nối cùng một tài khoản với hai hồ sơ ở MDR cùng lúc | Một lưu được, request kia nhận câu 5c | PASS |
 | E05 | QT-43.6a | Chạy việc 00:00 hai lần cùng ngày, và hai tiến trình cùng lúc | Mỗi hồ sơ, mỗi người chỉ xử lý một lần; không gửi email, thông báo hai lần | PASS |
 | E06 | QT-43.6a | Việc 00:00 hỏng khi đang xét một người (giả lập lỗi); chạy lại | Phần của người đó không đổi gì; lần chạy sau làm trọn; lần hỏng có trong nhật ký để vào báo cáo của HL | PASS |
 | E07 | QT-43.6 | Việc 00:00 không chạy ngày 21/01 (máy tắt); chạy ngày 22/01 | Hồ sơ nghỉ 20/01 vẫn được chuyển và xét khóa ở lần 22/01 | PASS |
 | E08 | N1c | Gọi API: ghi ngày nghỉ cách hôm nay 91 ngày, lần đầu không xác nhận, lần sau xác nhận; rồi ngày cách đúng 90 ngày | Lần đầu trả mã cảnh báo N1c, không lưu; lần sau lưu; 90 ngày lưu không cảnh báo | PASS |
-| E09 | 5j, Đ2f, QT-44.7b | Gọi API: gửi đề nghị với số tài khoản đang là tài khoản nhận lương của hồ sơ khác khác CCCD (ở HL); lần sau xác nhận; rồi với hồ sơ cùng CCCD | Lần đầu trả mã cảnh báo Đ2f, không gửi; xác nhận thì gửi và vào báo cáo cuối tháng; hồ sơ cùng CCCD không cảnh báo | PASS |
-| E10 | Đ2g | Gọi API: số tài khoản trùng số mới của đề nghị Chờ duyệt ở hồ sơ khác khác CCCD | Trả mã cảnh báo Đ2g; xác nhận thì gửi | PASS |
-| E11 | Duyệt 2, 4, QT-44.7b a | Đề nghị của E09 được KTT mở rồi duyệt | Hộp duyệt có dòng "Lưu ý..."; duyệt xong TGĐ của pháp nhân nhận ngay thông báo kiểm soát | PASS |
-| E12 | Đ2b, QT-44.1 d | Gửi đề nghị với số "0011-0098-76543" | Lưu số 0011009876543 | PASS |
-| E13 | Đ2c, QT-44.2 d | Gửi đề nghị với cả ba thông tin giống tài khoản đang dùng; rồi chỉ khác tên chủ tài khoản | Lần đầu câu Đ2c, không gửi; lần sau gửi được | PASS |
+| E09 | 5j, Đ2f, QT-44.7b | Gọi API: gửi đề nghị với số tài khoản đang là tài khoản nhận lương của hồ sơ khác khác CCCD (ở HL); lần sau xác nhận; rồi với hồ sơ cùng CCCD | Lần đầu trả mã cảnh báo Đ2f, không gửi; xác nhận thì gửi và vào báo cáo cuối tháng; hồ sơ cùng CCCD không cảnh báo | BYPASS |
+| E10 | Đ2g | Gọi API: số tài khoản trùng số mới của đề nghị Chờ duyệt ở hồ sơ khác khác CCCD | Trả mã cảnh báo Đ2g; xác nhận thì gửi | BYPASS |
+| E11 | Duyệt 2, 4, QT-44.7b a | Đề nghị của E09 được KTT mở rồi duyệt | Hộp duyệt có dòng "Lưu ý..."; duyệt xong TGĐ của pháp nhân nhận ngay thông báo kiểm soát | BYPASS |
+| E12 | Đ2b, QT-44.1 d | Gửi đề nghị với số "0011-0098-76543" | Lưu số 0011009876543 | BYPASS |
+| E13 | Đ2c, QT-44.2 d | Gửi đề nghị với cả ba thông tin giống tài khoản đang dùng; rồi chỉ khác tên chủ tài khoản | Lần đầu câu Đ2c, không gửi; lần sau gửi được | BYPASS |
 | E14 | 5k | Gọi API: ngày vào làm năm 1999; ngày nghỉ năm sau của năm sau; ngày năm 2000 và năm sau | Hai lần đầu câu 5k, không lưu; hai lần sau lưu | PASS |
 | E15 | QT-22 | Gọi API: hồ sơ có quản lý trực tiếp đã nghỉ việc; NS chỉ sửa chức danh | Lưu được vì chỉ kiểm ô vừa đổi | PASS |
 | E16 | QT-21 e, QT-21b f | Gọi API: ghi nghỉ việc và làm việc lại cho hồ sơ nạp sẵn chưa có CCCD; rồi làm việc lại cho hồ sơ đã xóa trắng mà không gửi CCCD | Hai việc đầu lưu được; hồ sơ đã xóa trắng báo 5a ở ô CCCD, không lưu | PASS |
@@ -155,9 +155,9 @@ Coverage của phần bổ sung TASK-1359 (H52 đến H60, E36 đến E60, R38 �
 | E19 | Đ2h | Gửi đề nghị với tệp ảnh đúng 20 MB | Gửi được | PASS |
 | E20 | L3a, QT-43.6a | Sau H29 (NV012 đã làm việc lại), NS ghi nghỉ việc lại ngày 10/03/2027; chạy việc 00:00 ngày 11/03/2027 | Ghi được; hồ sơ chuyển Đã nghỉ việc lần nữa và được xét khóa, không bị bỏ qua vì dấu đã xét của lần trước | PASS |
 | E21 | QT-43.5, QT-43.6a | Gọi API: NS hủy nghỉ việc của NV012 đúng lúc việc 00:00 ngày 21/01/2027 đang chạy | Một bên thắng: hoặc hủy được và hồ sơ giữ Đang làm việc, hoặc hồ sơ Đã nghỉ việc và lần hủy bị từ chối; không có hồ sơ Đã nghỉ việc mà mất ngày nghỉ | PASS |
-| E22 | X1c, X1d | Gọi API: xóa NV020 cùng lúc với gửi đề nghị nhập cho NV020; lần khác cùng lúc với chọn NV020 làm quản lý trực tiếp của hồ sơ khác | Hoặc xóa được và request kia bị từ chối, hoặc request kia lưu và xóa bị chặn (X1c, X1d); không có đề nghị hay quản lý trỏ tới hồ sơ đã xóa | PASS |
+| E22 | X1c, X1d | Gọi API: xóa NV020 cùng lúc với gửi đề nghị nhập cho NV020; lần khác cùng lúc với chọn NV020 làm quản lý trực tiếp của hồ sơ khác | Hoặc xóa được và request kia bị từ chối, hoặc request kia lưu và xóa bị chặn (X1c, X1d); không có đề nghị hay quản lý trỏ tới hồ sơ đã xóa | BYPASS |
 | E23 | Bảng 4.8, 4.8b | Gọi API: thêm hồ sơ với mã 30 ký tự, họ tên 200 ký tự, chức danh 100 ký tự; gửi đề nghị với tên chủ tài khoản 255 ký tự, lý do 500 ký tự | Lưu, gửi được; đọc lại đủ ký tự | PASS |
-| E24 | QT-44.1, 5g | Thêm hồ sơ kèm số tài khoản 6 chữ số và mã số thuế 10 chữ số; gửi đề nghị với số 20 chữ số; sửa mã số thuế thành 12 chữ số | Lưu, gửi được | PASS |
+| E24 | QT-44.1, 5g | Thêm hồ sơ kèm số tài khoản 6 chữ số và mã số thuế 10 chữ số; gửi đề nghị với số 20 chữ số; sửa mã số thuế thành 12 chữ số | Lưu, gửi được | BYPASS |
 | E25 | N1a, L1a | Gọi API: ghi ngày nghỉ bằng ngày vào làm; với hồ sơ Đã nghỉ việc, ngày làm việc lại bằng ngày nghỉ cộng một ngày và là hôm nay | Lưu được; hồ sơ thứ hai về Đang làm việc ngay | PASS |
 | E26 | N1c | Gọi API: ghi ngày nghỉ cách hôm nay về trước 91 ngày; rồi về trước đúng 90 ngày | 91 ngày trả mã cảnh báo N1c, không lưu; 90 ngày không có cảnh báo N1c, chỉ hỏi xác nhận như ngày đã qua | PASS |
 | E27 | Nghỉ 3, QT-43 | Gọi API lúc 06:30 giờ Việt Nam (23:30 UTC hôm trước): ghi ngày nghỉ của NV012 là hôm nay theo giờ Việt Nam | Trả mã cần xác nhận với ngày chuyển là ngày mai theo giờ Việt Nam; việc 00:00 giờ Việt Nam đêm đó chuyển hồ sơ | PASS |
@@ -165,8 +165,8 @@ Coverage của phần bổ sung TASK-1359 (H52 đến H60, E36 đến E60, R38 �
 | E29 | QT-46.6 | Hai tài khoản đang hoạt động đăng nhập lần cuối cách ngày lập báo cáo đúng 90 ngày và 91 ngày; chạy việc báo cáo | Chỉ tài khoản 91 ngày vào báo cáo | PASS |
 | E30 | Bảng 4.8, Bảng 3.8 | NS thêm hồ sơ họ tên "Nguyễn Thị Ánh Tuyết"; tìm danh sách bằng "anh tuyet", rồi "ÁNH" | Lưu; hiện đúng dấu ở danh sách, hồ sơ, nhật ký; cả hai lần tìm đều ra hồ sơ | PASS |
 | E31 | Bảng 3.8 | NS mở Nhân viên ở pháp nhân chưa có hồ sơ nào; rồi ở MDR tìm một chuỗi không khớp hồ sơ nào | Một dòng "Không có dòng nào khớp điều kiện tìm, lọc" | PASS |
-| E32 | QT-44.8, FIN-04 QT-28.1 | Máy chủ email không trả lời khi KTT duyệt đề nghị của NV012 | Duyệt vẫn lưu; email bảo mật nằm trong hàng chờ ở trạng thái lỗi và được gửi lại tối đa ba lần; KTT không phải bấm lại | PASS |
-| E33 | QT-46.3 | Hồ sơ chưa nối ở MDR có họ tên `<b>Thu</b>`; gửi đề nghị cho hồ sơ này, chọn "Vẫn gửi" ở cảnh báo Đ2f; chạy báo cáo cuối tháng | Email báo cáo hiện nguyên văn `<b>Thu</b>`, không thành chữ đậm | PASS |
+| E32 | QT-44.8, FIN-04 QT-28.1 | Máy chủ email không trả lời khi KTT duyệt đề nghị của NV012 | Duyệt vẫn lưu; email bảo mật nằm trong hàng chờ ở trạng thái lỗi và được gửi lại tối đa ba lần; KTT không phải bấm lại | BYPASS |
+| E33 | QT-46.3 | Hồ sơ chưa nối ở MDR có họ tên `<b>Thu</b>`; gửi đề nghị cho hồ sơ này, chọn "Vẫn gửi" ở cảnh báo Đ2f; chạy báo cáo cuối tháng | Email báo cáo hiện nguyên văn `<b>Thu</b>`, không thành chữ đậm | BYPASS |
 | E34 | 5b, 5d, QT-44.1 d | Gọi API: thêm hồ sơ mã " NV021 ", họ tên " Lê Văn Bình ", CCCD "0011 9002-3456" | Lưu mã "NV021", họ tên không có khoảng trắng đầu cuối, CCCD 001190023456 | PASS |
 | E35 | Bảng 3.8 | MDR có đúng 50 hồ sơ; rồi thêm một hồ sơ (51) | 50 hồ sơ: một trang; 51 hồ sơ: trang 1 có 50 dòng, trang 2 có 1 dòng, xếp theo mã | PASS |
 | E36 | 5k | TASK-1359. Thêm hồ sơ loại này với ngày nghỉ việc 01/01/2000 | Lưu ở Đã nghỉ việc | PASS |
@@ -209,14 +209,14 @@ Coverage của phần bổ sung TASK-1359 (H52 đến H60, E36 đến E60, R38 �
 | R13 | Đ2a | Gửi đề nghị đổi thiếu số tài khoản; gửi đề nghị bỏ thiếu lý do | Câu Đ2a, đánh dấu đỏ, không gửi | BYPASS |
 | R14 | Đ2h | Gửi đề nghị không kèm tệp; tệp .docx; tệp 21 MB | Câu Đ2h tương ứng, không gửi | BYPASS |
 | R15 | QT-03b | Gửi đề nghị với mật khẩu sai | Không lưu; lần sai được đếm như đăng nhập sai | PASS |
-| R16 | 2b, QT-44.6 | Gọi API: người không giữ vai trò Nhân sự gửi đề nghị; một người giữ Nhân sự khác (không phải người gửi) rút đề nghị | Cả hai bị từ chối; người khác chỉ thấy dòng "Chờ duyệt", không có nút Rút | PASS |
-| R17 | D1a | NS (người gửi) và Trưởng bộ phận QC (chủ hồ sơ) mở hộp duyệt đề nghị của NV012 bằng đường dẫn | Không mở hộp, câu báo không có quyền ở mục 6 dòng 11; một dòng nhật ký Bị từ chối | PASS |
-| R18 | D3a | KTT bấm Từ chối không nhập lý do | Câu D3a, không lưu | PASS |
-| R19 | D3c, QT-16.2 | MDR đang ngừng hoạt động; KTT duyệt đề nghị của NV012; NS rút đề nghị | Câu D3c cho cả hai, không đổi gì | PASS |
-| R20 | D3d | KTT bấm Duyệt, nhập sai mật khẩu | Không duyệt; xử lý như 4.2 bước 2f, lần sai được đếm | PASS |
-| R21 | D3e | Gọi API: dựng dữ liệu đề nghị A Chờ duyệt mà tài khoản đang dùng của hồ sơ đã khác bản chụp lúc gửi; KTT duyệt A | Câu D3e, không duyệt | PASS |
+| R16 | 2b, QT-44.6 | Gọi API: người không giữ vai trò Nhân sự gửi đề nghị; một người giữ Nhân sự khác (không phải người gửi) rút đề nghị | Cả hai bị từ chối; người khác chỉ thấy dòng "Chờ duyệt", không có nút Rút | BYPASS |
+| R17 | D1a | NS (người gửi) và Trưởng bộ phận QC (chủ hồ sơ) mở hộp duyệt đề nghị của NV012 bằng đường dẫn | Không mở hộp, câu báo không có quyền ở mục 6 dòng 11; một dòng nhật ký Bị từ chối | BYPASS |
+| R18 | D3a | KTT bấm Từ chối không nhập lý do | Câu D3a, không lưu | BYPASS |
+| R19 | D3c, QT-16.2 | MDR đang ngừng hoạt động; KTT duyệt đề nghị của NV012; NS rút đề nghị | Câu D3c cho cả hai, không đổi gì | BYPASS |
+| R20 | D3d | KTT bấm Duyệt, nhập sai mật khẩu | Không duyệt; xử lý như 4.2 bước 2f, lần sai được đếm | BYPASS |
+| R21 | D3e | Gọi API: dựng dữ liệu đề nghị A Chờ duyệt mà tài khoản đang dùng của hồ sơ đã khác bản chụp lúc gửi; KTT duyệt A | Câu D3e, không duyệt | BYPASS |
 | R22 | QT-44.2 g | Gọi API: người giữ vai trò Kế toán tại MDR (không phải bốn người) mở giấy tờ của đề nghị NV012 | Bị từ chối, một dòng nhật ký Bị từ chối | PASS |
-| R23 | Đ3a | Gọi API: NS rút đề nghị vừa được duyệt | Câu Đ3a, không đổi gì | PASS |
+| R23 | Đ3a | Gọi API: NS rút đề nghị vừa được duyệt | Câu Đ3a, không đổi gì | BYPASS |
 | R24 | N1a | Ghi ngày nghỉ trước ngày vào làm | Câu N1a, không lưu | PASS |
 | R25 | L1a | Gọi API: ngày làm việc lại bằng ngày nghỉ việc; khi sửa ngày làm việc lại cũng vậy | Câu L1a, không lưu | PASS |
 | R26 | X1b đến X1e | Gọi API: xóa hồ sơ vừa có tài khoản nhận lương, đề nghị, là quản lý trực tiếp và trưởng phòng | Hiện mọi câu vướng, mỗi câu một dòng theo thứ tự X1b đến X1e, không xóa | PASS |
@@ -228,7 +228,7 @@ Coverage của phần bổ sung TASK-1359 (H52 đến H60, E36 đến E60, R38 �
 | R32 | L1b | Gọi API trên hồ sơ có ngày làm việc lại (sau H28): ghi nhận nghỉ việc, sửa ngày nghỉ, hủy nghỉ việc, làm việc lại, sửa ngày nghỉ ghi nhầm | Mỗi lần bị từ chối; hồ sơ không đổi | PASS |
 | R33 | D3b, Đ3a | Gọi API lần lượt (không đồng thời) trên đề nghị Đã duyệt, Bị từ chối, Đã rút: duyệt, từ chối, rút | Duyệt, từ chối nhận câu D3b; rút nhận câu Đ3a; đề nghị và hồ sơ không đổi, không gửi email | PASS |
 | R34 | QT-21, QT-21a | NS đang làm việc ở HL gọi API xem, sửa, ghi nghỉ việc và xem đủ số CCCD của NV012 (hồ sơ MDR) bằng id | Bị từ chối, không lộ dữ liệu của MDR; một dòng nhật ký Bị từ chối | PASS |
-| R35 | Đ2h | Nơi lưu tệp lỗi hoặc hết thời gian chờ khi NS gửi đề nghị cho NV012 | Báo lỗi chung; không có đề nghị Chờ duyệt nào; gửi lại sau đó được | PASS |
+| R35 | Đ2h | Nơi lưu tệp lỗi hoặc hết thời gian chờ khi NS gửi đề nghị cho NV012 | Báo lỗi chung; không có đề nghị Chờ duyệt nào; gửi lại sau đó được | BYPASS |
 | R36 | Bảng 4.8, 4.8b | Gọi API: mã 31 ký tự; họ tên 201; chức danh 101; tên chủ tài khoản 256; lý do 501 (mỗi lần một trường) | Mỗi lần bị từ chối theo ô, không lưu, không gửi | PASS |
 | R37 | 5b, 5d | Thêm hồ sơ ở MDR mã "nv012"; lần khác với CCCD của NV012 viết có dấu gạch và dấu cách | Lần đầu câu 5b, lần sau câu 5d nêu NV012; không lưu | PASS |
 | R38 | 5l | TASK-1359. NS thêm hồ sơ loại này với ngày nghỉ việc 01/01/2027, các ô khác hợp lệ | Câu 5l dưới ô Ngày nghỉ việc; không lưu | PASS |
@@ -262,6 +262,48 @@ Coverage của phần bổ sung TASK-1359 (H52 đến H60, E36 đến E60, R38 �
 - H19: Nút Mở giấy tờ trong hộp duyệt chờ TASK-1148. Route mở giấy tờ ở máy chủ đã kiểm ở R22
 - R13: Hộp gửi đề nghị chờ TASK-1148. Máy chủ trả FIELD_REQUIRED ở số tài khoản (đề nghị đổi) và ở lý do (đề nghị bỏ), không gửi: đạt
 - R14: Hộp gửi đề nghị chờ TASK-1148. Máy chủ: thiếu tệp BANK_DOCUMENT_REQUIRED; tệp .docx và tệp 21 MB nhận BANK_DOCUMENT_INVALID ở ô file: đạt
+
+Từ TASK-1353 (2026-12-25) các case dưới đây không còn áp dụng: nhân viên tự gửi đề nghị ở Hồ sơ của tôi, Trưởng bộ phận nhân sự xác nhận, biểu mẫu Thêm không còn ô tài khoản nhận lương. Kết quả PASS của ngày 2026-12-11 đổi thành BYPASS; case thay thế nằm ở phần bổ sung.
+
+- H06: TASK-1353: biểu mẫu Thêm không còn ô tài khoản nhận lương; thay bằng H69, R67
+- H10: TASK-1353: Nhân sự không còn gửi đề nghị; thay bằng H52
+- H16: TASK-1353: nút Rút đề nghị chỉ còn ở Hồ sơ của tôi; thay bằng H55
+- H17: TASK-1353: Kế toán trưởng không còn mở được giấy tờ; thay bằng H56, H66, R62
+- H19: TASK-1353: thay bằng H64
+- R13: TASK-1353: thay bằng R42, R44
+- R14: TASK-1353: thay bằng R47 đến R49
+- H11: TASK-1353: gửi qua route của Nhân sự, đã bỏ; thay bằng H53
+- H12: TASK-1353: Nhân sự gửi, Kế toán trưởng duyệt; thay bằng H54
+- H13: TASK-1353: Bảng 3.2 cũ (hồ sơ của Kế toán trưởng); thay bằng H60, H61, H63
+- H14: TASK-1353: Đ2d cũ; thay bằng E41, E43
+- H15: TASK-1353: Nhân sự không còn gửi cho hồ sơ Đã nghỉ việc; thay bằng H68, E59
+- H18: TASK-1353: Kế toán trưởng không còn là người xác nhận; thay bằng H64
+- H20: TASK-1353: thay bằng H64
+- H21: TASK-1353: dựa vào H20; thay bằng H80
+- H22: TASK-1353: hồ sơ chưa nối tài khoản không còn có đề nghị (QT-44.2 i, QT-44.7b d)
+- H23: TASK-1353: thay bằng H65
+- H33: TASK-1353: dựa vào H20; thay bằng H81
+- H34: TASK-1353: câu "Muốn đổi tài khoản nhận lương..." đã bỏ; thay bằng H52 đến H58
+- H48: TASK-1353: dựa vào H10, H17, H19; thay bằng H78
+- E01: TASK-1353: route cũ; thay bằng E36
+- E02: TASK-1353: thay bằng E37
+- E09: TASK-1353: người gửi và tiêu chí trùng đã đổi (cùng nối một tài khoản thay cho cùng CCCD); thay bằng E51, E52, E54
+- E10: TASK-1353: thay bằng E54
+- E11: TASK-1353: thay bằng E51 và H64 (dòng Lưu ý và thông báo kiểm soát kiểm ở test e2e của bước 9 trong plan)
+- E12: TASK-1353: thay bằng E47
+- E13: TASK-1353: thay bằng R46, E50
+- E22: TASK-1353: nửa đầu (gửi đề nghị cho hồ sơ chưa nối) không còn; nửa sau thay bằng E62
+- E24: TASK-1353: thêm hồ sơ không còn nhận số tài khoản; thay bằng E47 (mã số thuế 10 và 12 chữ số đã có ở R10)
+- E32: TASK-1353: thay bằng E58
+- E33: TASK-1353: hồ sơ chưa nối không còn gửi được; thay bằng E63
+- R16: TASK-1353: route cũ; thay bằng R38, R39
+- R17: TASK-1353: thay bằng R55
+- R18: TASK-1353: thay bằng R56
+- R19: TASK-1353: thay bằng E61, R41
+- R20: TASK-1353: thay bằng R59
+- R21: TASK-1353: thay bằng R60
+- R23: TASK-1353: thay bằng R53
+- R35: TASK-1353: thay bằng R51
 
 ## Lần chạy 2026-12-25 (TASK-1359)
 
@@ -313,3 +355,183 @@ Ngày 2026-12-26 chạy lại H54 và E50, chụp lại ảnh, sau khi sửa d�
 | Hồ sơ của tôi | artifacts/so-che-ho-so-cua-toi.png |
 | Số tài khoản tiền gửi ở Nguồn tiền | artifacts/so-che-tai-khoan-tien-gui.png |
 | Đối tác cá nhân | artifacts/so-che-doi-tac-ca-nhan.png |
+
+## Case bổ sung của TASK-1353 (change request, 2026-12-25)
+
+Mã case ở mục này (H52 đến H83, E36 đến E73, R38 đến R76) đánh riêng cho TASK-1353 và trùng số với một số case của TASK-1359 ở bảng trên (hai task làm song song). Khi nhắc tới case của mục này hãy ghi kèm "TASK-1353", ví dụ "TASK-1353 H52"; ảnh trong `artifacts/` có tên bắt đầu bằng mã case của mục này đều thuộc TASK-1353, trừ các ảnh liệt kê ở mục "Ảnh chụp" của TASK-1359.
+
+<!-- Mode: Mixed -->
+<!-- Nguồn: uc-4-08 (luồng gửi, luồng xác nhận, 2a, 2b, 5i, Đ1a đến Đ3a, D1a đến D3g, dòng nghiệm thu 12, 14, 15, 16, 19, 20, 25, 29 đến 32), uc-4-02 (Mô tả ngắn, bước 1, H1a, H1b), uc-4-07 (bước 3, 4, 3f); rules.md QT-17 h, QT-43.7 c, QT-44.2 đến QT-44.9, QT-47.2, Bảng 3.2, 3.3a, 3.3b, 3.6, 3.7c, 3.8; sequences.md#9, #11, #15, #16 -->
+
+Dữ liệu: như phần trên, sau migration của TASK-1353 và sau khi chạy bước `hr-department-flag` của lệnh `seed-update` (hoặc trên database cài mới): Bộ phận Nhân sự của HL mang dấu, trưởng phòng là NS; MDR chưa có phòng mang dấu. "QC" là Trưởng bộ phận QC (hồ sơ NV012 ở MDR nối qc@mindra.vn, đã có tài khoản nhận lương Vietcombank). Từ TASK-1353 trạng thái gọi là Chờ xác nhận, Đã xác nhận, Từ chối; case cũ còn ghi tên cũ.
+Route mới: `POST /me/payroll-documents`, `POST /me/payroll-requests/checks` (kiểm trước khi hỏi mật khẩu), `POST /me/payroll-requests`, `GET /me/payroll-requests`, `POST /me/payroll-requests/:id/withdraw`, `GET /me/approver-status`. Case ghi "gọi API" kiểm ở máy chủ; case đồng thời (E36 đến E39) và case migration (H74) viết thành test e2e. Sau mỗi thao tác đổi trạng thái trên màn hình (gửi, rút, xác nhận, từ chối, đặt dấu), `/release` bấm Back rồi Forward như E55.
+
+### Coverage
+
+| Kỹ thuật | Đối tượng | Đã phủ | Case |
+| --- | --- | --- | --- |
+| Điểm vào | Hồ sơ của tôi (khối tài khoản nhận lương, hộp gửi, hộp rút, mục đề nghị), màn hình Nhân viên, Đề nghị chờ tôi duyệt và hộp xác nhận, menu tài khoản, màn hình Phòng ban, sáu route `/me`, migration, lệnh cài đặt ban đầu | 9/9 | H52, H55, H56, H67, H64, H75, H70, R38, H74, H73 |
+| Phân vùng | Trường của hộp gửi (Bảng 4.8b): thiếu từng trường, số chỉ có dấu gạch, sai định dạng, giống hệt tài khoản đang dùng, chỉ khác tên chủ, có dấu cách và gạch | 8/8 | R42 đến R46, E47, E50 |
+| Phân vùng | Tệp giấy tờ (Đ2h): thiếu, sai đuôi, đổi đuôi, quá cỡ, của người khác, đã gắn, lưu lỗi, mất kết nối | 8/8 | R47 đến R52 |
+| Biên | Số tài khoản 6 và 20 chữ số; tên chủ 255; lý do 500; lý do từ chối 1.000; tệp 20 MB | Hai phía mỗi mốc | E47, R45, E48, R36 (cũ), R57, E49, R48 |
+| Bảng quyết định | Chốt người xác nhận (Bảng 3.2, QT-44.5 d, h): hồ sơ thường; hồ sơ của Trưởng bộ phận nhân sự; pháp nhân chưa có phòng mang dấu; Trưởng bộ phận nhân sự công ty mẹ là chủ hồ sơ; Trưởng bộ phận nhân sự không hợp lệ; Tổng giám đốc của pháp nhân không hợp lệ; hết người | 7/7 cột | H60, H61, H62, H63, E41, E43, E42 |
+| Bảng quyết định | Người xác nhận hợp lệ lúc quyết định (QT-17 d, QT-44.5 b c, QT-44.9 b c): giữ vai trò đã chốt và hợp lệ; là người gửi hoặc chủ hồ sơ; bị khóa; hồ sơ Đã nghỉ việc; không còn là trưởng phòng mang dấu; người mới giữ vai trò đã chốt; không còn ai giữ vai trò đã chốt; vai trò chốt theo quy tắc cũ | 8/8 cột | H64, R55, E40, E44, R61, H79, E40, E45 |
+| Bảng quyết định | Khối tài khoản nhận lương ở Hồ sơ của tôi (H1a, H1b): có hay chưa có tài khoản × không có đề nghị, đang chờ (nhập, đổi, bỏ), gần nhất bị từ chối, gần nhất đã rút × pháp nhân hoạt động hay ngừng | 9/9 cột | H52 đến H55, H57, H58, E46, E53 |
+| Bảng quyết định | Mở giấy tờ (QT-44.2 g): người gửi, người xác nhận, Nhân sự tại pháp nhân của hồ sơ, Kế toán trưởng, người khác | 5/5 cột | H56, H64, H66, R62 |
+| Bảng quyết định | Mục menu (4.2): Kế toán trưởng, Tổng giám đốc, Trưởng bộ phận nhân sự, người khác | 4/4 cột | H75, H76 |
+| Bảng quyết định | Câu cảnh báo số trùng (Đ2f, Đ2g): có và không có quyền Xem ở pháp nhân của hồ sơ trùng; hai hồ sơ cùng nối một tài khoản | 4/4 cột | E50, E51, E52, E54 |
+| Trạng thái × thao tác | Đề nghị: 4 trạng thái × xác nhận, từ chối, rút, với người gửi và người xác nhận mới | 3/3 chuyển; 9/9 ô cấm | H55, H64, H65, R53, R58, R33 (cũ) |
+| Trạng thái × thao tác | Dấu Bộ phận Nhân sự: chưa có, có ở phòng này, có ở phòng khác × đặt, bỏ | 2/2 chuyển; 1/1 ô cấm | H70, H71, R63 |
+| Mốc thời gian | Ngày gửi trong câu H1a, H1b theo giờ Việt Nam quanh nửa đêm | 2/2 | E56 |
+| Đồng thời | Một đề nghị chờ mỗi hồ sơ; xác nhận và rút; hai phòng cùng nhận dấu; gửi đề nghị lúc trưởng phòng mang dấu bị bỏ | 4/4 | E36, E37, E38, E39 |
+| Phụ thuộc ngoài | Nơi lưu tệp; email bảo mật khi xác nhận | 2/2 | R51, E58 |
+| Danh sách | Mục đề nghị của hồ sơ ở Hồ sơ của tôi: rỗng, nhiều trạng thái, lọc theo trạng thái, sắp theo ngày gửi | 4/4 | E57, H56 |
+| Phân quyền | Hồ sơ của mình và của người khác; Nhân sự; pháp nhân đang làm việc khác pháp nhân của hồ sơ; pháp nhân ngừng hoạt động; đang dùng mật khẩu tạm; người đã nghỉ còn tài khoản mở; người không có hồ sơ | 7/7 cột | H52, R38, R39, H59, R41, R64, E59, R65 |
+| Nhánh biểu đồ | #9, #11, #15, #16 trong phạm vi | Đủ | Cột Nhánh |
+| Ngoài phạm vi | #9 opt nhắc 08:00 và Tổng giám đốc từ lần nhắc đầu (QT-44.7, QT-44.5 g); tin Lark; ba dòng Lưu ý mới; nhãn Thiếu tệp; số tài khoản 34 ký tự; quét mã độc | — | `out_of_scope` của story |
+| Câu hỏi mở | Chủ hồ sơ đã nghỉ việc mà tài khoản còn mở (câu 10): chủ dự án đã chốt, E59 kiểm cả gửi và xác nhận; hồ sơ cùng CCCD chưa nối (câu 11): chủ dự án đã chốt, R40; dấu trên phòng Ngừng dùng (câu 12): BA đã trả lời ở issue #125, E44 và R77 | — | Chờ BA |
+
+### Case
+
+| ID | Nhánh | Điều kiện và thao tác | Kết quả mong đợi | Kết quả | Ảnh |
+| --- | --- | --- | --- | --- | --- |
+| H52 | Gửi 1, 2; H1b; Bảng 3.6 | QC đang làm việc ở MDR, hồ sơ NV012 không có đề nghị chờ; mở Hồ sơ của tôi, bấm Đề nghị đổi, chọn Techcombank, số 1903456789012, tên chủ, lý do, tệp PDF; bấm Gửi đề nghị; nhập lại mật khẩu | Một đề nghị Đổi Chờ xác nhận, chụp tài khoản đang dùng; câu Đã gửi của Bảng 3.6 nêu "Trưởng bộ phận nhân sự của Hoàn Long"; khối hiện câu H1b nêu "đổi" và ngày gửi kèm nút Rút đề nghị, không còn nút đề nghị; tài khoản đang dùng không đổi; một dòng nhật ký FIN-01-HR | PASS | artifacts/H52-buoc-3-da-gui-de-nghi-doi.png |
+| H53 | Gửi 1; H1a; QT-44.2 c | Nhân viên có hồ sơ ở HL chưa có tài khoản nhận lương; mở Hồ sơ của tôi | Câu H1a và chỉ nút Đề nghị nhập. Gửi xong: đề nghị Nhập, ba thông tin cũ trống; câu chờ và câu Đã gửi nêu "nhập"; người xác nhận là Trưởng bộ phận nhân sự | PASS | artifacts/H53-buoc-1-chua-co-tai-khoan-chi-nut-nhap.png, artifacts/H53-buoc-2-qc-da-gui-de-nghi-nhap.png, artifacts/H53-buoc-3-da-gui-nguoi-xac-nhan-truong-bo-phan-nhan-su.png |
+| H54 | QT-44.2 h, kiểm 20 | QC bấm Đề nghị bỏ; hộp chỉ có ô Lý do và tệp; gửi; NS xác nhận | Câu chờ nêu "bỏ"; xác nhận xong ba ô tài khoản nhận lương của NV012 trống; qc@mindra.vn nhận email bảo mật báo đã bỏ | PASS | artifacts/H54-buoc-1-hop-de-nghi-bo.png, artifacts/H54-buoc-2-da-gui-de-nghi-bo.png |
+| H55 | Gửi 3, QT-44.6 | QC có đề nghị Đổi đang chờ; bấm Rút đề nghị; ở hộp hỏi bấm Không; bấm lại rồi bấm Rút đề nghị | Hộp hỏi nêu mã NV012 và chữ "đổi". Bấm Không: không đổi gì. Rút: đề nghị Đã rút có thời điểm rút; câu Đã rút của Bảng 3.6; nút Đề nghị đổi và Đề nghị bỏ hiện lại; một dòng nhật ký | PASS | artifacts/H55-buoc-1-hop-hoi-rut.png, artifacts/H55-buoc-2-da-rut-nut-hien-lai.png |
+| H56 | Gửi 5, Bảng 3.8 | QC có bốn đề nghị ở bốn trạng thái; xem mục Đề nghị đổi tài khoản nhận lương ở Hồ sơ của tôi; lọc Trạng thái "Từ chối"; bấm Mở ở một dòng | Mỗi dòng có ngày gửi, người gửi, loại, số tài khoản mới dạng che, trạng thái, người quyết định, ngày quyết định, lý do từ chối, giấy tờ kèm nút Mở; mới nhất ở trên; lọc chỉ còn dòng Từ chối; tệp mở trong Finny, một dòng nhật ký mở giấy tờ | PASS | artifacts/H56-buoc-1-bang-de-nghi-bon-trang-thai.png, artifacts/H56-buoc-2-loc-tu-choi.png |
+| H57 | H1b từ chối | Đề nghị gần nhất của NV012 (đã có tài khoản) bị từ chối với lý do "Sai tên chủ tài khoản"; QC mở Hồ sơ của tôi | Dưới tài khoản đang dùng hiện câu từ chối nêu ngày gửi và lý do; có nút Đề nghị đổi và Đề nghị bỏ, không có Đề nghị nhập | PASS | artifacts/H57-buoc-1-cau-tu-choi-va-nut.png |
+| H58 | H1a, H1b, QT-16.2 a | MDR đang ngừng hoạt động; QC (còn vai trò ở HL) mở Hồ sơ của tôi | Khối của MDR vẫn hiện tài khoản dạng che; không có nút đề nghị nào; câu ngừng hoạt động nêu tên Mindra | PASS | artifacts/H58-buoc-1-phap-nhan-ngung-hoat-dong-khong-co-nut.png, artifacts/H58-buoc-2-chua-co-tai-khoan-phap-nhan-ngung-hoat-dong.png |
+| H59 | 4.2 điều kiện trước, QT-44.7 f | Người có hồ sơ nối ở cả HL và MDR, đang làm việc ở HL; gửi đề nghị nhập ở khối MDR | Gửi được, không phải chuyển pháp nhân; đề nghị thuộc hồ sơ MDR, người xác nhận tính theo MDR; khối HL không đổi | PASS | artifacts/H59-buoc-1-gui-o-khoi-mdr-khi-dang-lam-viec-o-hl.png |
+| H60 | Bảng 3.2 trường hợp 1, kiểm 32 | KTT gửi đề nghị đổi cho hồ sơ NV002 của mình ở HL | Vai trò xác nhận là Trưởng bộ phận nhân sự của HL; câu Đã gửi không có "của Hoàn Long"; NS thấy dòng này ở Đề nghị chờ tôi duyệt; KTT chỉ thấy câu chờ và nút Rút đề nghị, danh sách chờ duyệt của KTT không có dòng này | PASS | artifacts/H60-buoc-1-ktt-gui-nguoi-xac-nhan-truong-bo-phan-nhan-su.png, artifacts/H60-buoc-2-danh-sach-cua-ktt-khong-co-dong-nay.png |
+| H61 | Bảng 3.2 trường hợp 2 | NS gửi đề nghị đổi cho hồ sơ NV003 của mình | Vai trò xác nhận là Tổng giám đốc của HL; câu Đã gửi nêu "Tổng giám đốc"; TGĐ HL thấy dòng này, NS không thấy | PASS | artifacts/H61-buoc-1-nguoi-xac-nhan-tong-giam-doc.png, artifacts/H61-buoc-2-ns-khong-thay-dong-cua-minh.png, artifacts/H61-buoc-3-tgd-thay-dong.png |
+| H62 | QT-44.5 d, i; Đ2d; kiểm 30 | GĐ MDR gửi đề nghị cho hồ sơ NV001 của mình ở MDR | Vai trò xác nhận là Trưởng bộ phận nhân sự của HL; câu Đã gửi nêu "của Hoàn Long"; NS xác nhận được | PASS | artifacts/H62-buoc-1-giam-doc-mdr-gui-truong-bo-phan-nhan-su-cua-hoan-long.png |
+| H63 | QT-44.5 ví dụ 3, kiểm 14 | NS có thêm hồ sơ ở MDR nối tài khoản của mình; gửi đề nghị nhập cho hồ sơ đó | Vai trò xác nhận là Tổng giám đốc của MDR; câu Đã gửi nêu "Tổng giám đốc"; GĐ MDR xác nhận được | PASS | artifacts/H63-buoc-1-ns-gui-cho-ho-so-o-mdr-tong-giam-doc.png, artifacts/H63-buoc-2-giam-doc-mdr-xac-nhan.png |
+| H64 | Xác nhận 1 đến 4; QT-44.7 f; kiểm 19 | Sau H52; NS đang làm việc ở HL mở Đề nghị chờ tôi duyệt, bấm dòng NV012, bấm Mở ở giấy tờ, bấm Xác nhận, nhập đúng mật khẩu | Hộp có tiêu đề và nút "Xác nhận", tài khoản đang dùng dạng che, tài khoản mới đủ số; tệp mở trong hộp. Xác nhận xong: hồ sơ nhận tài khoản mới và thời điểm đổi; đề nghị Đã xác nhận có người và thời điểm quyết định; câu của Bảng 3.6; dòng rời danh sách, số ở menu giảm; hai dòng nhật ký cùng mã truy vết; qc@mindra.vn nhận email bảo mật theo câu mới của Bảng 3.3d | PASS | artifacts/H64-buoc-1-hop-xac-nhan.png, artifacts/H64-buoc-2-giay-to-mo-o-tab-moi.png, artifacts/H64-buoc-2-giay-to-mo-trong-finny.png, artifacts/H64-buoc-3-da-xac-nhan-dong-roi-danh-sach.png |
+| H65 | Xác nhận 3, 4 | NS gõ lý do "Sai tên chủ tài khoản" rồi bấm Từ chối | Dưới ô Lý do có chữ xám báo lý do sẽ hiện cho nhân viên; đề nghị Từ chối kèm lý do; hồ sơ giữ tài khoản đang dùng; một dòng nhật ký; QC thấy câu của H57 | PASS | artifacts/H65-buoc-1-hop-xac-nhan-de-nghi-doi.png, artifacts/H65-buoc-2-da-tu-choi.png |
+| H66 | QT-44.2 g, Bảng 3.8 | Người giữ vai trò Nhân sự tại MDR mở mục Đề nghị đổi tài khoản nhận lương của NV012 ở màn hình Nhân viên, bấm Mở | Bảng có đủ cột như H56, trạng thái theo tên mới; tệp mở được; một dòng nhật ký | PASS | artifacts/H66-buoc-1-bang-de-nghi-o-nhan-vien.png |
+| H67 | 2a, 2b, Đ1a | NS mở NV012 ở màn hình Nhân viên khi đề nghị của H52 còn chờ | Không có nút Đề nghị nhập, đổi, bỏ, không có nút Rút đề nghị; hiện dòng "Chờ xác nhận" nêu loại "đổi" | PASS | artifacts/H67-buoc-1-nhan-vien-chi-xem-cho-xac-nhan.png |
+| H68 | 2b, kiểm 12, 14, 25 | NS mở lần lượt: hồ sơ Đang làm việc chưa nối tài khoản; hồ sơ Đã nghỉ việc chưa nối; hồ sơ Đã nghỉ việc mà tài khoản nối đã khóa | Dưới mục Tài khoản nhận lương hiện chữ xám tương ứng của 2b, nêu mã hồ sơ; không có nút đề nghị | PASS | artifacts/H68-buoc-1-dang-lam-viec-chua-noi.png, artifacts/H68-buoc-2-da-nghi-chua-noi.png, artifacts/H68-buoc-3-da-nghi-tai-khoan-da-khoa.png |
+| H69 | Thêm 4, 5; #16 | NS bấm Thêm nhân viên, nhập hồ sơ có nối tài khoản, lưu | Biểu mẫu không có ô Ngân hàng, Số tài khoản, Tên chủ tài khoản, Giấy tờ; không hỏi mật khẩu; hồ sơ lưu với ba ô trống; không có đề nghị nào | PASS | artifacts/H69-buoc-1-bieu-mau-them-nhan-vien-khong-co-o-tai-khoan-nhan-luong.png, artifacts/H69-buoc-2-da-luu-khong-hoi-mat-khau.png |
+| H70 | 4.7 bước 2, 3; Bảng 4.7 dòng 6; Bảng 3.3a | Người giữ vai trò Nhân sự ở MDR thêm phòng ban, chọn trưởng phòng, đánh dấu "Là Bộ phận Nhân sự", lưu | Lưu được; mở Sửa thấy ô đang đánh dấu; GĐ MDR nhận thông báo kiểm soát câu đặt dấu, nêu trưởng phòng hiện tại; dòng nhật ký có giá trị dấu | PASS | artifacts/H70-buoc-1-them-phong-danh-dau-la-bo-phan-nhan-su.png, artifacts/H70-buoc-2-mo-sua-o-dang-danh-dau.png |
+| H71 | 4.7 bước 4 | Sau H70; sửa phòng đó, bỏ dấu, lưu; rồi đặt dấu cho một phòng chưa có trưởng phòng | Lần đầu: GĐ MDR nhận câu bỏ dấu. Lần sau: câu đặt dấu ghi "phòng chưa có trưởng phòng" | PASS | artifacts/H71-buoc-1-dat-dau-cho-phong-chua-co-truong-phong.png |
+| H72 | QT-17 h, QT-44.5 a | MDR có phòng mang dấu với trưởng phòng hợp lệ X; QC gửi đề nghị đổi | Vai trò xác nhận là Trưởng bộ phận nhân sự của MDR; câu Đã gửi không có "của Hoàn Long"; X xác nhận được, NS không thấy dòng này | PASS | artifacts/H72-buoc-1-nguoi-xac-nhan-truong-bo-phan-nhan-su-cua-mdr.png, artifacts/H72-buoc-2-ns-khong-thay.png, artifacts/H72-buoc-3-truong-phong-mang-dau-cua-mdr-xac-nhan.png |
+| H73 | QT-47.2 a | Chạy lệnh cài đặt ban đầu trên database trống | Bộ phận Nhân sự của HL mang dấu; không phòng nào của MDR mang dấu | PASS |  |
+| H74 | Migration | Database ở bản ngay trước, có Bộ phận Nhân sự của HL, một đề nghị chờ vai trò Tổng giám đốc và một đề nghị chờ vai trò Kế toán trưởng; chạy migration; rồi chèn một đề nghị như bản backend trước vẫn chèn | Migration không đặt dấu cho phòng nào (quyết định 3 của chủ dự án, 2026-12-25: dấu của HL do bước seed-update đặt, xem H83); đề nghị thứ nhất có vai trò xác nhận Tổng giám đốc, đề nghị thứ hai để trống; cột vai trò duyệt cũ còn nguyên giá trị; lần chèn kiểu cũ thành công | PASS |  |
+| H75 | 4.2 Mô tả ngắn | KTT, TGĐ HL và NS lần lượt mở menu tài khoản | Cả ba thấy mục Đề nghị chờ tôi duyệt, kèm số khi có đề nghị chờ | PASS | artifacts/H75-buoc-1-menu-truong-bo-phan-nhan-su.png, artifacts/H75-buoc-2-menu-tong-giam-doc.png, artifacts/H75-buoc-3-menu-ke-toan-truong.png |
+| H76 | 4.2 Mô tả ngắn | QC, không giữ vai trò Kế toán trưởng, Tổng giám đốc và không là trưởng phòng mang dấu, mở menu tài khoản | Không có mục Đề nghị chờ tôi duyệt; các mục khác như cũ | PASS | artifacts/H76-buoc-1-menu-qc-khong-co-muc.png |
+| H77 | 5i lý do (8), QT-43.7 c | Người giữ vai trò Nhân sự khác bỏ nối, rồi đổi tài khoản nối của hồ sơ NV003 (đang nối với tài khoản của NS, trưởng phòng mang dấu); sau đó đổi tài khoản nối của hồ sơ NV002 của KTT | Hai lần đầu: câu 5i với lý do Trưởng bộ phận nhân sự, không lưu. Hồ sơ của KTT không còn bị chặn vì lý do Kế toán trưởng | PASS | artifacts/H77-buoc-1-bo-noi-ho-so-truong-bo-phan-nhan-su.png, artifacts/H77-buoc-2-doi-noi-ho-so-truong-bo-phan-nhan-su.png, artifacts/H77-buoc-3-ho-so-ke-toan-truong.png |
+| H78 | Bảng 3.3b, QT-17 h | Trong tháng có: gửi, xác nhận, mở giấy tờ của một đề nghị; đặt dấu, bỏ dấu và đổi tên một phòng ban; chạy việc báo cáo đầu tháng sau | Email báo cáo của pháp nhân có dòng cho từng việc, chữ "xác nhận" thay "duyệt", số tài khoản chỉ 4 số cuối | PASS |  |
+| H79 | QT-44.9 a, b | Đề nghị của KTT chốt Trưởng bộ phận nhân sự của HL; người giữ vai trò Nhân sự khác đổi trưởng phòng của phòng mang dấu sang Y (hợp lệ) | Đề nghị vẫn Chờ xác nhận; Y thấy và xác nhận được; NS mở thì nhận câu D1a | PASS | artifacts/H79-buoc-1-truong-phong-moi-xac-nhan-duoc.png |
+| H80 | QT-44.8 a, b; kiểm 3 | qc@mindra.vn đã dùng hai địa chỉ email trong 90 ngày; NS xác nhận đề nghị của NV012 | Mỗi địa chỉ một email bảo mật, số tài khoản chỉ 4 số cuối | PASS |  |
+| H81 | QT-34 e | NS mở tab Lịch sử thay đổi của NV012 sau H64 | Có mốc đổi tài khoản nhận lương, người thao tác là NS, mọi số đều che | PASS | artifacts/H81-buoc-1-lich-su-thay-doi.png |
+| E36 | Đ2e, QT-44.6 a | Gọi API: QC gửi hai đề nghị cho NV012 cùng lúc | Đúng một đề nghị Chờ xác nhận; request kia nhận câu Đ2e | PASS |  |
+| E37 | D3b, Đ3a | Gọi API: NS xác nhận cùng lúc QC rút; lần khác NS xác nhận cùng một đề nghị từ hai phiên | Mỗi lần đúng một thao tác thắng; request kia nhận câu D3b hoặc Đ3a; hồ sơ chỉ đổi khi xác nhận thắng | PASS |  |
+| E38 | 3f, QT-17 h | Gọi API: hai request cùng lúc đặt dấu cho hai phòng khác nhau của MDR | Đúng một phòng mang dấu; request kia nhận câu 3f; đúng một thông báo kiểm soát | PASS |  |
+| E39 | QT-44.5 e | Gọi API: KTT gửi đề nghị cùng lúc với request bỏ trưởng phòng của phòng mang dấu ở HL | Cả hai request xong, không lỗi máy chủ; đề nghị Chờ xác nhận và có ít nhất một người xác nhận hợp lệ: TGĐ HL nếu chốt sau khi bỏ, hoặc người thay theo QT-44.9 c nếu chốt trước | PASS |  |
+| E40 | QT-44.9 a, c; Bảng 3.7c | Đề nghị của KTT chốt Trưởng bộ phận nhân sự của HL; quản trị viên khóa tài khoản NS; sau đó mở khóa | Lúc NS bị khóa: đề nghị vẫn chờ, TGĐ HL thấy ở Đề nghị chờ tôi duyệt và mở được hộp. Sau khi mở khóa: NS lại xác nhận được, TGĐ HL không còn thấy dòng này | PASS |  |
+| E41 | QT-44.5 e, kiểm 15 | Tài khoản NS đang khóa lúc KTT gửi đề nghị cho NV002; sau đó mở khóa NS | Câu Đã gửi nêu "Tổng giám đốc"; sau khi mở khóa NS mở đề nghị thì nhận câu D1a; TGĐ HL xác nhận được | PASS |  |
+| E42 | QT-44.5 h, kiểm 31 | MDR ngừng hoạt động, tài khoản NS đang khóa; TGĐ HL gửi đề nghị cho hồ sơ NV001 của mình; sau đó mở khóa NS | Gửi được; câu Đã gửi là câu chưa có người xác nhận hợp lệ; không ai mở được hộp, kể cả TGĐ HL; sau khi mở khóa NS xác nhận được | PASS |  |
+| E43 | QT-44.5 d bậc Tổng giám đốc | Tài khoản NS đang khóa; QC gửi đề nghị cho NV012 ở MDR; lần khác cả NS và GĐ MDR đều bị khóa | Lần đầu chốt Tổng giám đốc của MDR. Lần sau chốt Tổng giám đốc của HL. Cả hai lần câu Đã gửi nêu "Tổng giám đốc" | PASS |  |
+| E44 | QT-17 d, câu hỏi 12 | Trưởng phòng mang dấu của HL: hồ sơ đã chuyển Đã nghỉ việc mà tài khoản còn mở; lần khác phòng mang dấu đang Ngừng dùng; KTT gửi đề nghị | Cả hai lần không tính là Trưởng bộ phận nhân sự hợp lệ: chốt Tổng giám đốc của HL | PASS |  |
+| E45 | QT-44.9 c, đề nghị theo quy tắc cũ | Đề nghị đang chờ gửi trước TASK-1353: người gửi là NS, vai trò duyệt Kế toán trưởng, hồ sơ NV012 | Hồ sơ và danh sách hiện "Chờ xác nhận"; KTT mở thì nhận câu D1a; NS là người gửi nên không xác nhận được; người thay theo QT-44.5 d là GĐ MDR xác nhận được | PASS | artifacts/E45-buoc-1-nguoi-thay-xac-nhan-de-nghi-kieu-cu.png |
+| E46 | H1a từ chối | Hồ sơ chưa có tài khoản nhận lương, đề nghị nhập gần nhất bị từ chối | Câu từ chối nêu ngày gửi và lý do, kèm nút Đề nghị nhập | PASS | artifacts/E46-buoc-1-chua-co-tai-khoan-bi-tu-choi.png |
+| E47 | Đ2b, QT-44.1 d | QC gửi với số "0011-0098-76543"; lần khác số 6 chữ số; lần khác số 20 chữ số | Lưu 0011009876543; hai lần sau gửi được | PASS | artifacts/E47-buoc-1-so-co-gach-luu-chuan.png, artifacts/E47-buoc-2-so-6-chu-so.png, artifacts/E47-buoc-3-so-20-chu-so.png |
+| E48 | Bảng 4.8b | Gọi API: gửi với tên chủ tài khoản 255 ký tự và lý do 500 ký tự; NS từ chối với lý do 1.000 ký tự | Gửi và từ chối được; đọc lại đủ ký tự | PASS |  |
+| E49 | Đ2h | QC gửi với tệp PNG đúng 20 MB | Gửi được | PASS | artifacts/E49-buoc-1-tep-png-20mb-gui-duoc.png |
+| E50 | Đ2c, QT-44.2 d | QC gửi đề nghị đổi chỉ khác tên chủ tài khoản | Gửi được | PASS | artifacts/E50-buoc-1-chi-khac-ten-chu.png |
+| E51 | Đ2f, QT-44.7b a | QC, không có quyền Xem ở hàng FIN-01-HR tại HL, gửi số đang là tài khoản nhận lương của NV004 ở HL; bấm Sửa lại; gửi lại rồi bấm Vẫn gửi | Cảnh báo ghi "của một hồ sơ khác", câu trả về của máy chủ không chứa mã NV004; Sửa lại về hộp, dữ liệu còn nguyên; Vẫn gửi rồi mới hỏi mật khẩu, một lần; đề nghị được gửi | PASS | artifacts/E51-buoc-1-canh-bao-so-trung.png, artifacts/E51-buoc-2-sua-lai-ve-hop-du-lieu-con.png, artifacts/E51-buoc-3-van-gui-da-gui.png |
+| E52 | Đ2f có quyền Xem | NS gửi cho hồ sơ NV003 số đang là tài khoản nhận lương của NV012 ở MDR | Cảnh báo nêu "NV012 tại Mindra" | PASS | artifacts/E52-buoc-1-canh-bao-neu-ma-ho-so.png |
+| E53 | H1b sau khi đóng | Đề nghị gần nhất của NV012 là Đã rút; trước đó có một đề nghị Từ chối | Không hiện câu từ chối; có nút Đề nghị đổi và Đề nghị bỏ | PASS | artifacts/E53-buoc-1-da-rut-khong-hien-cau-tu-choi.png |
+| E54 | Đ2g; QT-44.7b a | QC gửi số trùng số mới của một đề nghị Chờ xác nhận ở hồ sơ khác; lần khác người có hai hồ sơ cùng nối một tài khoản gửi cho hồ sơ thứ hai số đang dùng ở hồ sơ thứ nhất | Lần đầu cảnh báo Đ2g, Vẫn gửi thì gửi. Lần sau không có cảnh báo | PASS | artifacts/E54-buoc-1-canh-bao-trung-de-nghi-dang-cho.png, artifacts/E54-buoc-2-canh-bao-d2g-de-nghi-dang-cho.png |
+| E55 | Bài học L-004 | QC gửi đề nghị, bấm Back rồi Forward; rút đề nghị, bấm Back rồi Forward | Mỗi lần trang hiện trạng thái mới đọc từ máy chủ: không hiện lại nút hay câu của trạng thái cũ | PASS | artifacts/E55-buoc-1-sau-gui-back-forward.png, artifacts/E55-buoc-2-sau-rut-back-forward.png |
+| E56 | H1a, H1b ngày gửi | Đề nghị gửi lúc 23:30 ngày 02/01/2027 và 00:30 ngày 03/01/2027 giờ Việt Nam | Câu chờ ghi 02/01/2027 và 03/01/2027 | PASS | artifacts/E56-buoc-1-gui-2330-ngay-0201.png, artifacts/E56-buoc-2-gui-0030-ngay-0301.png |
+| E57 | Bảng 3.8 | Hồ sơ nối tài khoản chưa có đề nghị nào; mở Hồ sơ của tôi | Mục Đề nghị đổi tài khoản nhận lương hiện câu trống của Bảng 3.8 | PASS | artifacts/E57-buoc-1-muc-de-nghi-rong.png |
+| E58 | QT-44.8, FIN-04 QT-28.1 | Máy chủ email không trả lời khi NS xác nhận đề nghị của NV012 | Xác nhận vẫn lưu; email bảo mật nằm trong hàng chờ và được gửi lại tối đa ba lần; NS không phải bấm lại | PASS |  |
+| E59 | Bảng 3.7b, câu hỏi 10 | Người có hồ sơ Đã nghỉ việc mà tài khoản còn mở, đăng nhập không có pháp nhân làm việc; gửi đề nghị đổi ở Hồ sơ của tôi | Gửi được như hồ sơ Đang làm việc. Việc xác nhận đề nghị này chờ trả lời câu hỏi 10 | PASS | artifacts/E59-buoc-1-nguoi-da-nghi-co-nut-de-nghi-nhap.png, artifacts/E59-buoc-2-da-gui-duoc.png |
+| E60 | D3g, QT-44.9 f | QC gửi đề nghị; quản trị viên khóa tài khoản QC; NS mở hộp xác nhận; gọi API xác nhận; rồi từ chối | Hộp không có nút Xác nhận, hiện câu D3g; API xác nhận bị từ chối với câu D3g, hồ sơ không đổi; từ chối được | PASS | artifacts/E60-buoc-1-chu-ho-so-bi-khoa-khong-co-nut-xac-nhan.png |
+| E61 | D3c, QT-16.2 b | MDR ngừng hoạt động khi NV012 còn đề nghị chờ; QC bấm Rút đề nghị; NS bấm Xác nhận, rồi Từ chối | Nút Rút đề nghị và hộp xác nhận vẫn hiện; cả ba lần nhận câu MSG-CHUNG-08 nêu tên Mindra, không hỏi mật khẩu, không đổi gì | PASS | artifacts/E61-buoc-1-rut-khi-phap-nhan-ngung.png, artifacts/E61-buoc-2-xac-nhan-khi-phap-nhan-ngung.png, artifacts/E61-buoc-3-tu-choi-khi-phap-nhan-ngung.png |
+| E62 | X1d | Gọi API: xóa NV020 cùng lúc với chọn NV020 làm quản lý trực tiếp của hồ sơ khác | Hoặc xóa được và request kia bị từ chối, hoặc request kia lưu và xóa bị chặn; không có quản lý trỏ tới hồ sơ đã xóa | PASS |  |
+| E63 | QT-46.3 | Hồ sơ nối tài khoản ở MDR có họ tên `<b>Thu</b>`; người đó gửi đề nghị, chọn Vẫn gửi ở cảnh báo Đ2f; chạy báo cáo đầu tháng sau | Email báo cáo hiện nguyên văn `<b>Thu</b>`, không thành chữ đậm | PASS |  |
+| R38 | QT-44.2 a, i | Gọi API: QC gửi đề nghị với id hồ sơ NV002 của MDR; đọc danh sách đề nghị của hồ sơ đó; mở giấy tờ và rút đề nghị của người khác | Mọi lần bị từ chối như hồ sơ không có, không lộ dữ liệu; không có đề nghị mới; mỗi lần một dòng nhật ký Bị từ chối | PASS |  |
+| R39 | QT-44.2 a | Gọi API: NS, giữ vai trò Nhân sự tại MDR, gửi đề nghị cho NV012 qua route `/me`; gọi route gửi và rút cũ của màn hình Nhân viên | Route `/me` từ chối vì không phải hồ sơ của NS; hai route cũ không còn | PASS |  |
+| R40 | QT-44.2 a, câu hỏi 11 | Gọi API: người dùng gửi đề nghị cho hồ sơ ở pháp nhân khác cùng số CCCD nhưng chưa nối tài khoản | Bị từ chối, không có đề nghị mới; Hồ sơ của tôi không có khối của hồ sơ đó | PASS |  |
+| R41 | QT-16.2 a | Gọi API: QC gửi đề nghị khi MDR ngừng hoạt động | Bị từ chối với câu MSG-CHUNG-08, không lưu | PASS |  |
+| R42 | Đ2a | QC gửi đề nghị đổi, bỏ trống Số tài khoản | Ô đánh dấu đỏ, câu Đ2a nêu "Số tài khoản", không gửi, không hỏi mật khẩu | PASS | artifacts/R42-buoc-1-thieu-so-tai-khoan.png |
+| R43 | Đ2a | QC gửi với Số tài khoản chỉ gồm dấu gạch và dấu cách | Câu Đ2a, không phải câu Đ2b | PASS | artifacts/R43-buoc-1-so-chi-co-gach.png |
+| R44 | Đ2a, MSG-CHUNG-14 | QC gửi đề nghị đổi bỏ trống Lý do; lần khác gửi đề nghị bỏ với Lý do chỉ có khoảng trắng | Dưới ô Lý do hiện câu chưa nhập Lý do, không gửi | PASS | artifacts/R44-buoc-1-thieu-ly-do.png, artifacts/R44-buoc-2-de-nghi-bo-ly-do-khoang-trang.png |
+| R45 | Đ2b | QC gửi với số 5 chữ số; 21 chữ số; số có chữ | Mỗi lần câu Đ2b theo quy tắc 6 đến 20 chữ số đang dùng, không gửi | PASS | artifacts/R45-buoc-1-so-5-chu-so.png, artifacts/R45-buoc-2-so-21-chu-so.png, artifacts/R45-buoc-3-so-co-chu.png |
+| R46 | Đ2c | QC gửi đề nghị đổi với cả ba thông tin giống tài khoản đang dùng | Câu Đ2c, không gửi | PASS | artifacts/R46-buoc-1-giong-tai-khoan-dang-dung.png |
+| R47 | Đ2h | QC bấm Gửi đề nghị khi chưa chọn tệp | Câu buộc đính kèm giấy tờ, không gửi (nhãn Thiếu tệp ngoài phạm vi) | PASS | artifacts/R47-buoc-1-chua-chon-tep.png |
+| R48 | Đ2h, MSG-CHUNG-29 | QC chọn tệp PDF 21 MB | Câu nêu đúng tên tệp và 20 MB; không lưu tệp; hộp và dữ liệu đã nhập giữ nguyên | PASS | artifacts/R48-buoc-1-tep-21mb.png |
+| R49 | Đ2h | QC chọn tệp .docx | Câu tệp giấy tờ ngân hàng không hợp lệ, không gửi | PASS | artifacts/R49-buoc-1-tep-docx.png |
+| R50 | Đ2h, kiểm 29, MSG-CHUNG-27 | QC chọn tệp đuôi .pdf nhưng nội dung không phải PDF | Câu MSG-CHUNG-27; không lưu tệp, không gửi | PASS | artifacts/R50-buoc-1-tep-gia-pdf.png |
+| R51 | Đ2h, MSG-CHUNG-35 | Nơi lưu tệp lỗi khi QC tải giấy tờ; lần khác kết nối bị ngắt giữa chừng | Lần đầu câu tải tệp không thành công. Lần sau câu mất kết nối kèm nút Tải lại. Cả hai lần không có đề nghị, dữ liệu đã nhập giữ nguyên, tệp không tự gửi lại | PASS | artifacts/R51-buoc-1-noi-luu-tep-loi.png, artifacts/R51-buoc-2-mat-ket-noi-co-nut-tai-lai.png |
+| R52 | Đ2h | Gọi API: QC gửi đề nghị với id tệp do người khác tải lên; lần khác với id tệp đã gắn vào một đề nghị | Bị từ chối theo ô giấy tờ, không gửi | PASS |  |
+| R53 | Đ3a | QC bấm Rút đề nghị khi NS vừa xác nhận ở phiên khác | Câu Đ3a, không đổi gì | PASS | artifacts/R53-buoc-1-rut-khi-da-xac-nhan.png |
+| R54 | QT-03b, 4.2 bước 2f | QC nhập sai mật khẩu ở hộp hỏi lại khi gửi; lần khác bấm Đóng | Không gửi; lần sai được đếm như đăng nhập sai; Đóng thì về hộp gửi, dữ liệu còn nguyên | PASS | artifacts/R54-buoc-1-sai-mat-khau.png, artifacts/R54-buoc-2-dong-ve-hop-gui-du-lieu-con.png |
+| R55 | D1a | QC (người gửi và chủ hồ sơ), KTT, và người giữ vai trò Nhân sự tại MDR không phải trưởng phòng mang dấu lần lượt mở đường dẫn hộp xác nhận đề nghị của NV012 | Không mở hộp; câu MSG-CHUNG-01; mỗi lần một dòng nhật ký Bị từ chối | PASS |  |
+| R56 | D3a | NS bấm Từ chối khi ô Lý do trống; lần khác chỉ có khoảng trắng | Câu D3a, không lưu | PASS | artifacts/R56-buoc-1-tu-choi-thieu-ly-do.png |
+| R57 | Bảng 4.8b | Gọi API: NS từ chối với lý do 1.001 ký tự | Bị từ chối theo ô lý do, đề nghị vẫn Chờ xác nhận | PASS |  |
+| R58 | D3b, kiểm 16 | TGĐ HL mở cùng một đề nghị trên hai thiết bị, xác nhận ở thiết bị thứ nhất, bấm Xác nhận ở thiết bị thứ hai | Câu D3b, không hỏi mật khẩu, không đổi gì, không gửi thêm email | PASS | artifacts/R58-buoc-1-xac-nhan-lan-hai-d3b.png |
+| R59 | D3d | NS bấm Xác nhận, nhập sai mật khẩu | Không xác nhận; xử lý như 4.2 bước 2f, lần sai được đếm | PASS | artifacts/R59-buoc-1-xac-nhan-sai-mat-khau.png |
+| R60 | D3e | Gọi API: dựng đề nghị Chờ xác nhận mà tài khoản đang dùng của hồ sơ đã khác bản chụp lúc gửi; NS xác nhận | Câu D3e, không xác nhận | PASS |  |
+| R61 | D3f, QT-44.9 c | NS mở hộp xác nhận; ở phiên khác NS bị thay khỏi ô Trưởng phòng của phòng mang dấu; NS bấm Xác nhận, rồi Từ chối có lý do | Cả hai lần câu D3f, không hỏi mật khẩu, không đổi gì | PASS | artifacts/R61-buoc-1-xac-nhan-khi-khong-con-la-truong-phong.png, artifacts/R61-buoc-2-tu-choi-khi-khong-con-la-truong-phong.png |
+| R62 | QT-44.2 g | Gọi API: KTT tại MDR và người giữ vai trò Kế toán tại MDR mở giấy tờ của đề nghị NV012 | Cả hai bị từ chối, mỗi lần một dòng nhật ký Bị từ chối | PASS |  |
+| R63 | 3f | HL đã có Bộ phận Nhân sự mang dấu; đánh dấu cho Bộ phận Kinh doanh, lưu | Câu 3f nêu Hoàn Long và mã phòng đang mang dấu; không lưu; không có thông báo kiểm soát | PASS | artifacts/R63-buoc-1-cau-3f-da-co-phong-mang-dau.png |
+| R64 | QT-04 c | Gọi API: người đang phải đổi mật khẩu tạm gửi đề nghị, tải giấy tờ, rút đề nghị | Cả ba bị chặn như các route khác, không lưu | PASS |  |
+| R65 | QT-44.2 a | Gọi API: người dùng không có hồ sơ nhân viên nào tải giấy tờ và gửi đề nghị | Bị từ chối, không lưu tệp | PASS |  |
+| R66 | 4.2 Mô tả ngắn | QC mở thẳng đường dẫn của danh sách Đề nghị chờ tôi duyệt | Danh sách hiện câu trống của Bảng 3.8, không thấy đề nghị của ai | PASS | artifacts/R66-buoc-1-qc-mo-thang-danh-sach.png |
+| R67 | Thêm 4 | Gọi API: thêm hồ sơ kèm trường tài khoản nhận lương như bản trước | Yêu cầu bị từ chối vì trường không được nhận; không có hồ sơ, không có đề nghị | PASS |  |
+| R68 | 4.7 6b, QT-31.6 | Gọi API: người chỉ có quyền Xem và quản trị viên sửa phòng ban để đặt dấu | Bị từ chối như các lần ghi phòng ban khác, dấu không đổi | PASS |  |
+| R69 | TASK-1317; 4.2 Mô tả ngắn | Trưởng phòng của phòng mang dấu chưa giữ vai trò ở pháp nhân nào; có một đề nghị chốt vai trò Trưởng bộ phận nhân sự của pháp nhân đó; người này mở menu tài khoản | Không có mục Đề nghị chờ tôi duyệt, không có số đếm cạnh tên | PASS | artifacts/R69-buoc-1-truong-phong-chua-vai-tro-khong-co-muc.png |
+| R70 | TASK-1317; D1a | Người ở R69 mở thẳng đường dẫn của danh sách Đề nghị chờ tôi duyệt và của hộp xác nhận | Không thấy đề nghị nào, không mở được hộp xác nhận; đề nghị vẫn Chờ xác nhận | PASS | artifacts/R70-buoc-1-mo-thang-danh-sach.png |
+| R71 | TASK-1317; D3f | Gọi API: người ở R69 xác nhận, rồi từ chối đề nghị đó; Tổng giám đốc của pháp nhân và Trưởng bộ phận nhân sự của công ty mẹ mở đề nghị | Hai lần quyết định bị từ chối, không đổi gì; hai người kia không mở được vì đề nghị không chuyển sang người thay (QT-44.5 g chưa làm) | PASS |  |
+| H82 | TASK-1317 | Sau R71, quản trị viên gán cho người đó một vai trò bất kỳ; người đó mở menu tài khoản, mở đề nghị, xác nhận | Thấy mục và số đếm; mở được hộp; xác nhận được như H64 | PASS | artifacts/H82-buoc-1-co-vai-tro-thay-muc-va-so.png, artifacts/H82-buoc-2-xac-nhan-duoc.png |
+| E67 | Câu hỏi 10; QT-43.4 e | Người đã nghỉ việc ở mọi pháp nhân, tài khoản còn mở, mở Hồ sơ của tôi | Thấy tài khoản nhận lương đã che và câu trạng thái; chưa có nút đề nghị và mục đề nghị (chờ chủ dự án duyệt danh sách route mở cho người đã nghỉ); gọi thẳng các route `/me/payroll-*` bị từ chối như R48 của TC-02 | BYPASS |  |
+| E68 | Gửi 2, Đ2h | QC gửi, máy chủ báo Đ2c; QC sửa tên chủ tài khoản rồi gửi lại với cùng tệp | Tệp chỉ được tải lên một lần; đề nghị gửi được | PASS | artifacts/E68-buoc-2-gui-lai-cung-tep.png |
+| E69 | Đ1a, đề nghị theo quy tắc cũ | NS mở hồ sơ có đề nghị chờ gửi trước TASK-1353 (chưa có vai trò xác nhận) ở màn hình Nhân viên | Dòng "Chờ xác nhận" nêu loại, người gửi, thời điểm gửi; không nêu người xác nhận | PASS | artifacts/E69-buoc-1-de-nghi-kieu-cu-khong-neu-nguoi-xac-nhan.png |
+| E70 | Đ2h | QC chọn một tệp bị máy chủ từ chối (R50), rồi chọn tệp khác | Câu báo của tệp cũ mất ngay khi chọn tệp mới; gửi lại thì tệp mới được tải lên | PASS | artifacts/E70-buoc-2-chon-tep-khac-cau-bao-mat.png |
+| E71 | 4.2 bước 1, dòng nghiệm thu 2 | QC mở Hồ sơ của tôi, xem phần Dữ liệu cá nhân | Có chữ xám "Muốn sửa, hãy báo bộ phận Nhân sự"; không còn câu "hãy đưa giấy tờ ngân hàng cho bộ phận Nhân sự" | PASS | artifacts/E71-buoc-1-chu-xam-du-lieu-ca-nhan.png |
+| H83 | QT-47.2 a, quyết định 3 | Database đã cài, HL có đúng một phòng Đang dùng tên "Bộ phận Nhân sự", chưa phòng nào mang dấu; chạy `seed-update` không tham số, rồi chạy với `--apply --run-by`; chạy lần nữa | Lần xem trước báo "Sẽ đổi" và không ghi gì; lần ghi đặt dấu cho đúng phòng đó, có một dòng nhật ký, không gửi thông báo kiểm soát; lần sau báo "Đã đúng". HL có hai phòng cùng tên, hoặc đã có phòng mang dấu: không đổi gì | PASS |  |
+| R72 | Gửi 1, H1a, H1b | Gọi API: gửi đề nghị Đổi hoặc Bỏ cho hồ sơ chưa có tài khoản nhận lương; gửi đề nghị Nhập cho hồ sơ đã có | Cả ba bị từ chối theo ô loại đề nghị, không có đề nghị mới | PASS |  |
+| R73 | Bảng 4.8b dòng 3 | Gọi API: kiểm trước và gửi đề nghị với mã ngân hàng không có trong danh mục | Cả hai lần bị từ chối theo ô Ngân hàng, không có lỗi máy chủ, không có đề nghị mới | PASS |  |
+| R74 | D1a, D3f | Gọi API: người không phải người xác nhận bấm kiểm, xác nhận, từ chối một đề nghị đang chờ, rồi làm lại sau khi đề nghị đã được xác nhận | Sáu lần cùng nhận câu D3f, mỗi lần một dòng nhật ký Bị từ chối; không biết được đề nghị còn chờ hay đã đóng | PASS |  |
+| E72 | D3f, QT-44.9 c | Gọi API: Trưởng bộ phận nhân sự xác nhận đúng lúc bị thay khỏi ô Trưởng phòng của phòng mang dấu | Không có lỗi máy chủ: hoặc xác nhận xong, hoặc câu D3f và đề nghị vẫn Chờ xác nhận | PASS |  |
+| E73 | Gửi 2, Đ2h; TASK-1317 | Nhân viên có hồ sơ nối tài khoản nhưng chưa giữ vai trò ở pháp nhân nào (không có pháp nhân đang làm việc) gửi đề nghị nhập kèm tệp PDF | Tệp tải lên được, đề nghị gửi được; câu Đã gửi nêu người xác nhận | PASS | artifacts/E73-buoc-1-nguoi-chua-co-vai-tro-gui-duoc.png |
+| R75 | QT-43.4 e, QT-44.2 g | Gọi API: người đã nghỉ việc ở mọi pháp nhân, còn giữ vai trò Nhân sự và là trưởng phòng mang dấu trên giấy, mở giấy tờ của đề nghị đang chờ mình xác nhận; rồi mở giấy tờ của đề nghị do chính mình gửi | Lần đầu bị từ chối, không có dòng nhật ký mở giấy tờ; lần sau mở được | PASS | |
+| R76 | QT-43.4 e, QT-44.7b a | Gọi API: người đã nghỉ việc ở mọi pháp nhân, còn vai trò Nhân sự trên giấy, từng gửi đề nghị cho hồ sơ của người khác theo luồng cũ; mở giấy tờ, rút đề nghị đó, đọc danh sách và kiểm trước cho hồ sơ kia, bằng phiên mở trước và sau khi nghỉ; rồi gửi cho hồ sơ mình số tài khoản đang là của hồ sơ khác | Bốn lần đầu bị từ chối ở cả hai phiên, đề nghị vẫn Chờ xác nhận, không có dòng nhật ký mở giấy tờ; cảnh báo số trùng ghi "của một hồ sơ khác", không nêu mã hồ sơ | PASS | |
+| R77 | QT-17 h, 3f, issue #125 | HL: phòng NS mang dấu đang Ngừng dùng, không còn trưởng phòng. Đặt dấu cho phòng KD; rồi sửa phòng NS để bỏ dấu; rồi đặt dấu cho KD | Lần đầu câu 3f nêu Hoàn Long và NS, không có thông báo kiểm soát; bỏ dấu ở phòng Ngừng dùng lưu được; đặt dấu cho KD lưu được; Tổng giám đốc nhận hai thông báo kiểm soát, mỗi lần đổi dấu một tin. Bấm Ngừng dùng không gửi tin nào về dấu | PASS | |
+
+### Ghi chú kết quả của TASK-1353 (chạy 2026-12-25 và 2026-12-26)
+
+Chạy trên hệ thống thật ở `http://localhost:3000/vi` (trình duyệt qua `pw`) và gọi API tới máy chủ đang chạy; database cài bằng lệnh cài đặt ban đầu. Ảnh ở thư mục `artifacts/`.
+
+- E67: BYPASS. Viết cho lúc chưa mở route cho người đã nghỉ việc. Chủ dự án duyệt mở bảy route ngày 2026-12-26, hành vi nay theo E59.
+- E59: người đã nghỉ việc ở mọi pháp nhân, tài khoản còn mở, gửi, mở giấy tờ, rút được đề nghị của hồ sơ mình; Trưởng bộ phận nhân sự xác nhận được (quyết định Q1 của chủ dự án). Các trang khác vẫn đưa về Hồ sơ của tôi.
+- E44: BA trả lời issue #125 ở finny-tai-lieu-ba ngày 2026-12-25, đúng cách đã làm: phòng mang dấu đang Ngừng dùng không tính là Bộ phận Nhân sự hợp lệ, chốt Tổng giám đốc; dấu không tự bỏ.
+- E43 lần hai và E42: Giám đốc Mindra là người giữ vai trò cuối nên màn hình không cho khóa; trạng thái khóa và ngừng hoạt động được đặt thẳng trong database thử.
+- H58, E61, R41: pháp nhân ngừng hoạt động được đặt thẳng trong database thử. H58 cũng là case của TASK-1363 (thiếu câu báo khi pháp nhân ngừng hoạt động): ảnh bước 2 là đúng tình huống QC nêu, hồ sơ chưa có tài khoản nhận lương.
+- H68, E44, E59: trạng thái Đã nghỉ việc được đặt thẳng trong database thử (việc chạy lúc nửa đêm đã có case riêng ở phần trên).
+- E45, E69: đề nghị theo quy tắc cũ được chèn thẳng vào database thử, như bản backend trước ghi.
+- E56: thời điểm gửi được đặt thẳng trong database thử ở 23:30 ngày 02/01/2027 và 00:30 ngày 03/01/2027 giờ Việt Nam.
+- H78, E63: gọi việc báo cáo đầu tháng với ngày 01/01/2027 trên database thử; lần mở giấy tờ nằm trong dòng "xem đủ số N lần" của từng người.
+- E58: dừng máy chủ email thử lúc xác nhận; thông báo ở trạng thái lỗi sau lần gửi đầu, năm phút sau gửi lại thành công.
+- R51: lần đầu dừng nơi lưu tệp thử; lần sau ngắt kết nối của trình duyệt tới route tải tệp.
+- R38: mở giấy tờ của đề nghị người khác trả lời "không có quyền" như R55 và R62 (ba lần còn lại trả lời như hồ sơ không có); mọi lần đều có dòng nhật ký Bị từ chối.
+- R60: bước kiểm trước mật khẩu chưa báo D3e; câu D3e hiện sau khi nhập mật khẩu, hồ sơ không đổi.
+- H74, E36 đến E39, E62, E72, R75, R76, R77: có test e2e; R77 cũng đã gọi API trên máy chủ đang chạy (R75, R76 thêm sau lượt review độc lập các bản sửa cuối); E36 đến E39, E62, E72 cũng đã gọi song song trên máy chủ đang chạy.
+- Lỗi tìm thấy khi chạy và đã sửa trong cùng nhánh: máy chủ frontend chặn route tải giấy tờ ngân hàng (H52 không gửi được); người chưa có pháp nhân đang làm việc không tải được giấy tờ (E73); người đã nghỉ còn vai trò trên giấy mở được giấy tờ của đề nghị không phải của mình sau khi mở route (R75); dòng mô tả của biểu mẫu Thêm nhân viên còn nhắc số tài khoản.
+- Lỗi có sẵn ngoài phạm vi lúc chạy: tiêu đề cột "history.change" ở tab Lịch sử thay đổi của hồ sơ nhân viên (H81 vẫn đạt về nội dung); PR #174 đã sửa trước khi merge.
+
+### Ghi chú của `/work` (TASK-1353, 2026-12-25)
+
+Hướng dẫn kiểm cho QC: người xác nhận phải giữ ít nhất một vai trò ở một pháp nhân (quyết định của chủ dự án ở TASK-1317). Khi đổi trưởng phòng của phòng mang dấu sang người khác để kiểm, hãy gán cho người đó một vai trò trước; nếu không người đó không thấy mục "Đề nghị chờ tôi duyệt" và đề nghị cứ chờ (R69 đến R71, H82).
+
+Đã có test tự động (kết quả ở báo cáo của `/work`; cột Kết quả do `/release` ghi sau khi chạy trên hệ thống thật):
+
+- Test e2e backend (Postgres, Redis, kho tệp giả lập): H52 đến H64, H66, H69 đến H77, H79; E36 đến E45, E47 đến E49, E51 đến E54, E57, E59 (vế còn hồ sơ Đang làm việc ở pháp nhân khác), E60, E61; R38 đến R41, R45, R48 đến R50, R52 đến R55, R57, R58, R61 đến R65, R67, R68, R71 đến R74; E72; H78 (dòng phòng ban của báo cáo), H83 và phần API của H82.
+- Test frontend (Vitest, MSW): H52 đến H58, H64 đến H69, H75, H76; E43, E46, E51, E52, E54, E56, E57, E60, E61, E68; R42 đến R45, R47 đến R51, R53, R54, R56, R58 đến R61, R63, R66.
+- Chỉ kiểm được trên trình duyệt ở `/release`: E49 (tệp 20 MB thật), E55 (Back, Forward), H56 và H66 phần tệp mở trong Finny, H78 (email báo cáo), H80, H81, E69 đến E71, R69, R70, và mọi case trên đây chạy lại trên hệ thống thật.
+- Lúc `/work` chưa kiểm được: E59 vế đã nghỉ ở mọi pháp nhân và E67 (khi đó chờ mở `ResignedGuard`; đã mở ngày 2026-12-26, xem ghi chú kết quả ở trên); E44 vế phòng Ngừng dùng chờ issue #125 ở finny-tai-lieu-ba.
+

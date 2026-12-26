@@ -25,6 +25,7 @@ flowchart LR
     HR(["Người có quyền<br/>hàng FIN-01-HR"])
     NS(["Nhân sự"])
     KTT(["Kế toán trưởng"])
+    TBPNS(["Trưởng bộ phận nhân sự"])
     TGD(["Tổng giám đốc"])
     HT(["Hệ thống"])
     DEV(["Đội phát triển"])
@@ -64,8 +65,8 @@ flowchart LR
     HR --- UC7
     HR --- UC8
     NS --- UC8
-    NS --- UC8L
-    KTT --- UC8L
+    ND --- UC8L
+    TBPNS --- UC8L
     TGD --- UC8L
     QT --- UC9
     QT --- UC10
@@ -86,7 +87,7 @@ Quản trị viên tại Hoàn Long là quản trị viên, nên làm được m
 ```mermaid
 flowchart LR
     ND(["Người dùng"])
-    DUYET(["Kế toán trưởng,<br/>Tổng giám đốc"])
+    DUYET(["Kế toán trưởng,<br/>Tổng giám đốc,<br/>Trưởng bộ phận nhân sự"])
 
     subgraph A ["Tự phục vụ"]
         A1("Đăng nhập · 4.1")
@@ -97,6 +98,7 @@ flowchart LR
         A6("Kết thúc phiên của mình<br/>trên thiết bị khác · 4.2")
         A7("Xem tài khoản nhận lương<br/>đã che của mình · 4.2")
         A8("Mở Đề nghị chờ tôi duyệt · 4.2")
+        A10("Gửi, rút đề nghị nhập, đổi, bỏ<br/>tài khoản nhận lương của mình · 4.2, 4.8")
         A9("Chuyển pháp nhân làm việc · 4.3")
         S1("Ghi lượt đăng nhập")
         S2("Khóa tạm sau nhiều lần sai")
@@ -116,8 +118,9 @@ flowchart LR
     S2 -.->|"extend: sai quá số lần cho phép"| A1
     A5 -.->|"extend: đang dùng mật khẩu tạm"| A1
     A7 -.->|"extend: tài khoản nối với hồ sơ nhân viên"| A3
+    A10 -.->|"extend: tài khoản nối với hồ sơ nhân viên,<br/>pháp nhân đang hoạt động"| A3
     A5 -.->|include| S3
-    A8 -.->|"dẫn tới duyệt đề nghị ở 4.8"| A3
+    A8 -.->|"dẫn tới xác nhận đề nghị ở 4.8"| A3
 ```
 
 Người chưa có vai trò ở pháp nhân đang hoạt động nào vẫn đăng nhập được, nhưng chỉ mở được Hồ sơ của tôi.
@@ -180,6 +183,8 @@ flowchart LR
     HR(["Người có quyền<br/>hàng FIN-01-HR"])
     NS(["Nhân sự"])
     KTT(["Kế toán trưởng"])
+    NV(["Nhân viên<br/>(chủ hồ sơ)"])
+    TBPNS(["Trưởng bộ phận nhân sự"])
     TGD(["Tổng giám đốc"])
     HT(["Hệ thống"])
 
@@ -200,10 +205,10 @@ flowchart LR
         E2("Thêm, sửa, xóa hồ sơ")
         E3("Ghi nhận nghỉ việc, làm việc lại")
         E4("Bấm Hiện để xem đủ số đã che")
-        E5("Gửi, rút đề nghị đổi<br/>tài khoản nhận lương")
-        E6("Duyệt, từ chối đề nghị")
+        E5("Gửi, rút đề nghị đổi<br/>tài khoản nhận lương<br/>ở Hồ sơ của tôi")
+        E6("Xác nhận, từ chối đề nghị")
         E7("Tự khóa tài khoản hoặc gỡ vai trò<br/>khi hết ngày nghỉ việc")
-        E8("Nhắc lại đề nghị chờ duyệt")
+        E8("Nhắc lại đề nghị chờ xác nhận")
         E9("Thêm hồ sơ người đã nghỉ<br/>trước khi dùng Finny")
     end
 
@@ -216,10 +221,10 @@ flowchart LR
     HR --- E1
     NS --- E2
     NS --- E3
-    NS --- E5
+    NV --- E5
     NS --- E9
     KTT --- E4
-    KTT --- E6
+    TBPNS --- E6
     TGD --- E6
     HT --- E7
     HT --- E8
@@ -232,7 +237,7 @@ flowchart LR
     E9 -.->|"extend: chọn ô Đã nghỉ trước 01/01/2027"| E2
 ```
 
-Tổng giám đốc duyệt đề nghị cho hồ sơ của chính Kế toán trưởng, hoặc khi không có người duyệt khác. Không ai tự duyệt đề nghị của mình (QT-44.5).
+Soát lại ngày 2026-12-25 theo đặc tả BA `r0-fin-01.md` @5f69317 (TASK-1353): nhân viên tự gửi và rút đề nghị ở trang "Hồ sơ của tôi"; Nhân sự chỉ xem đề nghị ở màn hình Nhân viên. Trưởng bộ phận nhân sự xác nhận; Tổng giám đốc xác nhận đề nghị cho hồ sơ của chính Trưởng bộ phận nhân sự, hoặc khi không có người xác nhận khác. Không ai xác nhận đề nghị cho hồ sơ của chính mình (QT-44.5).
 
 Hồ sơ người đã nghỉ trước khi dùng Finny vào thẳng trạng thái Đã nghỉ việc, không nối tài khoản người dùng; việc 00:00 của QT-43 (E7) không xét hồ sơ này (QT-43.8, bổ sung ngày 2026-12-25 theo bản BA, TASK-1359).
 

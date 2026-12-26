@@ -23,14 +23,14 @@ Mục đích: thấy thứ tự các bước giữa người dùng, Finny và c�
 | 6 | [Khóa, khóa khẩn và mở khóa](#6-khóa-khóa-khẩn-và-mở-khóa) | 4.5 | kiểm người cuối cùng hai lần, hai người có quyền khác nhau |
 | 7 | [Gán và gỡ vai trò](#7-gán-và-gỡ-vai-trò) | 4.9 | nhiều quy tắc kiểm, kết thúc phiên, báo Tổng giám đốc |
 | 8 | [Lưu ma trận quyền](#8-lưu-ma-trận-quyền) | 4.11 | tự bật ô Xem, khóa cứng, hiệu lực với người đang dùng |
-| 9 | [Đề nghị và duyệt đổi tài khoản nhận lương](#9-đề-nghị-và-duyệt-đổi-tài-khoản-nhận-lương) | 4.8, 4.2 | người gửi khác người duyệt, tin Lark, email cho nhân viên |
+| 9 | [Đề nghị và duyệt đổi tài khoản nhận lương](#9-đề-nghị-và-duyệt-đổi-tài-khoản-nhận-lương) | 4.8, 4.2 | nhân viên tự gửi, người xác nhận chốt lúc gửi, tin Lark, email cho nhân viên |
 | 10 | [Nghỉ việc](#10-nghỉ-việc) | 4.8, 4.5 | người ghi ngày, hệ thống xử lý lúc 00:00 |
-| 11 | [Hồ sơ của tôi](#11-hồ-sơ-của-tôi) | 4.2 | xem, sửa thông tin của mình, kết thúc phiên trên thiết bị khác |
+| 11 | [Hồ sơ của tôi](#11-hồ-sơ-của-tôi) | 4.2 | xem, sửa thông tin của mình, trạng thái đề nghị tài khoản nhận lương, kết thúc phiên trên thiết bị khác |
 | 12 | [Sửa người dùng, cấp lại mật khẩu tạm, gỡ khóa tạm](#12-sửa-người-dùng-cấp-lại-mật-khẩu-tạm-gỡ-khóa-tạm) | 4.4, 4.5 | đổi email kéo theo nhiều việc, ba cách giúp người không đăng nhập được |
 | 13 | [Thêm pháp nhân](#13-thêm-pháp-nhân) | 4.6 | tạo pháp nhân và tự gán Quản trị trong một giao dịch |
 | 14 | [Sửa, ngừng hoạt động và hoạt động lại pháp nhân](#14-sửa-ngừng-hoạt-động-và-hoạt-động-lại-pháp-nhân) | 4.6 | Được kiêm nhiệm, kế toán trưởng, kết thúc phiên ở pháp nhân |
-| 15 | [Phòng ban](#15-phòng-ban) | 4.7 | điều kiện của trưởng phòng, ngừng dùng và xóa |
-| 16 | [Thêm và sửa hồ sơ nhân viên](#16-thêm-và-sửa-hồ-sơ-nhân-viên) | 4.8 | nối tài khoản, dữ liệu cá nhân, tài khoản lương đi qua đề nghị, hồ sơ người đã nghỉ trước khi dùng Finny (QT-43.8) |
+| 15 | [Phòng ban](#15-phòng-ban) | 4.7 | điều kiện của trưởng phòng, dấu Bộ phận Nhân sự, ngừng dùng và xóa |
+| 16 | [Thêm và sửa hồ sơ nhân viên](#16-thêm-và-sửa-hồ-sơ-nhân-viên) | 4.8 | nối tài khoản, dữ liệu cá nhân, tài khoản lương do nhân viên tự đề nghị, hồ sơ người đã nghỉ trước khi dùng Finny (QT-43.8) |
 | 17 | [Làm việc lại và xóa hồ sơ](#17-làm-việc-lại-và-xóa-hồ-sơ) | 4.8 | ngày tương lai, hệ thống không tự mở khóa, điều kiện xóa |
 | 18 | [Vai trò Xem báo cáo](#18-vai-trò-xem-báo-cáo) | 4.10 | phạm vi xem cả pháp nhân |
 | 19 | [Rà soát quyền, phiên và lượt đăng nhập](#19-rà-soát-quyền-phiên-và-lượt-đăng-nhập) | 4.12 | phạm vi người xem được, dòng cần chú ý, in |
@@ -380,59 +380,94 @@ sequenceDiagram
 
 ## 9. Đề nghị và duyệt đổi tài khoản nhận lương
 
-Người gửi và người duyệt luôn là hai người khác nhau. Người duyệt được chốt lúc gửi: Kế toán trưởng, hoặc Tổng giám đốc khi hồ sơ là của chính Kế toán trưởng hay không có người duyệt khác (QT-44.5, Bảng 3.2).
+Soát lại ngày 2026-12-25 theo đặc tả BA `r0-fin-01.md` @5f69317 (TASK-1353). Nhân viên tự gửi và rút đề nghị cho hồ sơ đang nối với tài khoản của mình, ở trang "Hồ sơ của tôi", không cần ô quyền (QT-44.2). Màn hình Nhân viên chỉ xem đề nghị, kể cả với Nhân sự (4.8, ngoại lệ 2b). Người xác nhận được chốt lúc gửi: Trưởng bộ phận nhân sự của pháp nhân của hồ sơ, hoặc Tổng giám đốc khi hồ sơ là của chính Trưởng bộ phận nhân sự; không có người hợp lệ thì thay theo thứ tự ở QT-44.5 d. Không ai xác nhận hồ sơ của chính mình (QT-44.5 b).
 
 ```mermaid
 sequenceDiagram
-    actor NV as Nhân viên
-    actor NS as Nhân sự
+    actor NV as Nhân viên (chủ hồ sơ)
     participant F as Finny
     participant L as Lark
-    actor D as Người duyệt
+    actor D as Người xác nhận
     participant M as Email
     actor TGD as Tổng giám đốc
 
-    NV->>NS: Đưa giấy tờ ngân hàng
-    NS->>F: Mở hồ sơ, bấm Đề nghị nhập, đổi hoặc bỏ
-    NS->>F: Ngân hàng, số tài khoản, tên chủ tài khoản, lý do, tệp giấy tờ
-    NS->>F: Bấm Gửi đề nghị, nhập lại mật khẩu (QT-03b)
-    alt Dữ liệu sai, hoặc hồ sơ đã có đề nghị Chờ duyệt (Đ2a đến Đ2h)
-        F-->>NS: Báo lý do, không lưu
-    else Hợp lệ
-        F->>F: Chụp tài khoản đang dùng, chốt vai trò duyệt
-        F->>F: Lưu đề nghị Chờ duyệt, ghi nhật ký
-        F->>L: Tin cho mọi người duyệt hợp lệ
-        L-->>D: Có đề nghị chờ duyệt, kèm đường dẫn
+    NV->>F: Mở Hồ sơ của tôi, phần Tài khoản nhận lương
+    alt Pháp nhân của hồ sơ ngừng hoạt động (H1a, H1b, QT-16.2)
+        F-->>NV: Không có nút đề nghị, hiện câu pháp nhân ngừng hoạt động
+    else Hồ sơ đã có đề nghị Chờ xác nhận (Đ1a)
+        F-->>NV: Câu đang chờ xác nhận kèm ngày gửi, nút Rút đề nghị
+    else Gửi được
+        NV->>F: Bấm Đề nghị nhập, Đề nghị đổi hoặc Đề nghị bỏ
+        NV->>F: Ngân hàng, số tài khoản, tên chủ tài khoản, lý do, tệp giấy tờ (đề nghị bỏ: lý do và tệp)
+        NV->>F: Bấm Gửi đề nghị
+        alt Dữ liệu hoặc tệp sai, giống tài khoản đang dùng, vừa có đề nghị khác (Đ2a, Đ2b, Đ2c, Đ2e, Đ2h)
+            F-->>NV: Báo lý do, không gửi
+        else Hợp lệ
+            opt Số mới đang là tài khoản lương, hoặc đang chờ xác nhận, của hồ sơ khác (Đ2f, Đ2g)
+                F-->>NV: Cảnh báo, chọn Vẫn gửi hoặc Sửa lại
+            end
+            F-->>NV: Hỏi lại mật khẩu, một lần (QT-03b)
+            NV->>F: Nhập mật khẩu
+            F->>F: Chụp tài khoản đang dùng, chốt vai trò xác nhận (Bảng 3.2, QT-44.5, Đ2d)
+            F->>F: Lưu đề nghị Chờ xác nhận, ghi nhật ký
+            F->>L: Tin cho mọi người xác nhận hợp lệ (QT-44.7)
+            L-->>D: Có đề nghị chờ xác nhận, kèm đường dẫn
+            F-->>NV: Đã gửi, nêu người xác nhận (Bảng 3.6)
+        end
     end
 
-    opt Còn Chờ duyệt
-        NS->>F: Rút đề nghị
-        F->>F: Đề nghị sang Đã rút, ghi nhật ký
+    opt Còn Chờ xác nhận
+        NV->>F: Bấm Rút đề nghị ở Hồ sơ của tôi, đồng ý ở hộp hỏi
+        alt Đề nghị vừa được quyết định (Đ3a) hoặc pháp nhân ngừng hoạt động (D3c)
+            F-->>NV: Báo lý do, không đổi gì
+        else Được
+            F->>F: Đề nghị sang Đã rút, ghi nhật ký
+        end
     end
 
     opt Tròn bội số của Số ngày nhắc lại, lúc 08:00 (QT-44.7)
-        F->>L: Nhắc lại người duyệt
+        F->>L: Nhắc lại người xác nhận
+        Note over F,D: Từ lần nhắc đầu, Tổng giám đốc của pháp nhân cũng xác nhận được (QT-44.5 g)
     end
 
     D->>F: Mở từ tin Lark hoặc mục Đề nghị chờ tôi duyệt
-    F-->>D: Tài khoản đang dùng (che), tài khoản mới (hiện đủ), giấy tờ, người gửi, lý do
-    F->>F: Ghi nhật ký lần mở hộp thoại
-    D->>F: Bấm Mở để đối chiếu giấy tờ
-    alt Duyệt
-        D->>F: Bấm Duyệt, nhập lại mật khẩu (QT-03b)
-        F->>F: Kiểm D3a đến D3e, gồm tài khoản đang dùng có đổi từ lúc gửi không
-        F->>F: Chép tài khoản mới vào hồ sơ, đề nghị sang Đã duyệt
-        F->>L: Kết quả cho người gửi
-        F->>M: Email bảo mật cho nhân viên (QT-44.8)
-        M-->>NV: Tài khoản nhận lương vừa đổi
-        opt Số tài khoản mới trùng hồ sơ khác (QT-44.7b)
-            F->>L: Thông báo kiểm soát
-            L-->>TGD: Tin báo ngay
+    alt Không phải người xác nhận hợp lệ theo vai trò xác nhận lúc gửi, kể cả chủ hồ sơ (D1a)
+        F-->>D: Câu báo không có quyền, không mở hộp thoại
+    else Hợp lệ
+        F-->>D: Tài khoản đang dùng (che), tài khoản mới (hiện đủ), giấy tờ kèm nút Mở, người gửi, lý do, các dòng Lưu ý
+        F->>F: Ghi nhật ký lần mở hộp thoại
+        D->>F: Bấm Mở để đối chiếu giấy tờ
+        alt Chủ hồ sơ đã nghỉ việc hoặc tài khoản đã bị khóa (D3g, QT-44.9 f)
+            F-->>D: Không có nút Xác nhận, chỉ Từ chối được
+        else Xác nhận
+            D->>F: Bấm Xác nhận
+            alt Không còn chờ, pháp nhân ngừng hoạt động, người bấm không còn hợp lệ (D3b, D3c, D3f)
+                F-->>D: Báo lý do, không hỏi mật khẩu, không đổi gì
+            else Còn hợp lệ
+                D->>F: Nhập lại mật khẩu (QT-03b)
+                alt Mật khẩu sai, hoặc tài khoản đang dùng đã đổi từ lúc gửi (D3d, D3e)
+                    F-->>D: Báo lý do, không xác nhận
+                else Đạt
+                    F->>F: Chép tài khoản mới vào hồ sơ (đề nghị bỏ: để trống), đề nghị sang Đã xác nhận
+                    F->>L: Kết quả cho người gửi
+                    F->>M: Email bảo mật cho nhân viên (QT-44.8)
+                    M-->>NV: Tài khoản nhận lương vừa đặt, đổi hoặc bỏ
+                    opt Số tài khoản mới trùng hồ sơ khác (QT-44.7b)
+                        F->>L: Thông báo kiểm soát
+                        L-->>TGD: Tin báo ngay
+                    end
+                end
+            end
+        else Từ chối
+            D->>F: Gõ lý do, bấm Từ chối
+            alt Thiếu lý do (D3a), không còn chờ, pháp nhân ngừng hoạt động, không còn hợp lệ (D3b, D3c, D3f)
+                F-->>D: Báo lý do, không đổi gì
+            else Đạt
+                F->>F: Hồ sơ giữ tài khoản đang dùng, đề nghị sang Từ chối
+                F->>L: Kết quả cho người gửi, kèm câu Mở Finny để xem lý do
+                F-->>NV: Lý do hiện ở Hồ sơ của tôi (H1a, H1b)
+            end
         end
-    else Từ chối
-        D->>F: Bấm Từ chối, nhập lý do
-        F->>F: Hồ sơ giữ tài khoản đang dùng, đề nghị sang Bị từ chối
-        F->>L: Kết quả kèm lý do cho người gửi
     end
 ```
 
@@ -492,14 +527,23 @@ sequenceDiagram
     actor U as Người dùng
     participant F as Finny
 
+    Note over U,F: Menu tài khoản có mục Đề nghị chờ tôi duyệt với Kế toán trưởng, Tổng giám đốc<br/>ở ít nhất một pháp nhân, và với Trưởng bộ phận nhân sự (4.2, Mô tả ngắn)
     U->>F: Chọn Hồ sơ của tôi ở menu tài khoản
     F-->>U: Email, họ tên, số điện thoại, pháp nhân mặc định, lần đăng nhập gần nhất
     F-->>U: Phòng ban và chức danh ở từng pháp nhân, vai trò tại từng pháp nhân, các phiên đang mở
     opt Tài khoản nối với hồ sơ nhân viên
         F-->>U: CCCD, mã số thuế, BHXH, tài khoản nhận lương ở dạng che (QT-21a)
-        opt Có đề nghị đổi tài khoản nhận lương (H1a, H1b)
-            F-->>U: Dòng trạng thái đề nghị, chỉ hiện ngày, không hiện số
+        F-->>U: Mục Đề nghị đổi tài khoản nhận lương: mọi đề nghị của hồ sơ, nút Mở giấy tờ của đề nghị mình gửi (Bảng 3.8)
+        alt Pháp nhân của hồ sơ ngừng hoạt động (H1a, H1b)
+            F-->>U: Không có nút đề nghị, câu pháp nhân ngừng hoạt động
+        else Có đề nghị Chờ xác nhận (H1a, H1b)
+            F-->>U: Câu nêu loại đề nghị và ngày gửi, nút Rút đề nghị
+        else Đề nghị gần nhất bị từ chối, chưa có đề nghị mới (H1a, H1b)
+            F-->>U: Câu nêu ngày và lý do từ chối, kèm nút đề nghị
+        else Không có đề nghị chờ
+            F-->>U: Nút Đề nghị nhập khi chưa có tài khoản nhận lương, Đề nghị đổi và Đề nghị bỏ khi đã có
         end
+        Note over U,F: Gửi và rút đề nghị: biểu đồ 9
     end
 
     U->>F: Sửa số điện thoại hoặc pháp nhân mặc định, bấm Lưu
@@ -703,7 +747,7 @@ sequenceDiagram
 
     rect rgba(128,128,128,0.12)
     Note over NS,TGD: Thêm hoặc sửa
-    NS->>F: Mã, tên, phòng ban cha, trưởng phòng, bấm Lưu
+    NS->>F: Mã, tên, phòng ban cha, trưởng phòng, ô Là Bộ phận Nhân sự, bấm Lưu
     alt Thiếu mã hoặc tên, trùng mã trong pháp nhân (3a, 3b)
         F-->>NS: Báo lý do, không lưu
     else Phòng ban cha tạo vòng hoặc đang Ngừng dùng (3c)
@@ -711,10 +755,16 @@ sequenceDiagram
     else Trưởng phòng không đạt QT-17 (3d)
         Note over F: Phải có hồ sơ Đang làm việc tại pháp nhân này,<br/>hồ sơ đã nối tài khoản, tài khoản chưa bị khóa
         F-->>NS: Báo theo nguyên nhân, không lưu
+    else Pháp nhân đã có phòng khác mang dấu Bộ phận Nhân sự (3f, QT-17 h)
+        F-->>NS: Nêu mã phòng đang mang dấu, không lưu
     else Hợp lệ
         F->>F: Lưu vào pháp nhân đang làm việc, ghi nhật ký
         opt Có chọn, đổi hoặc bỏ trưởng phòng
             F->>L: Thông báo kiểm soát (QT-17, Bảng 3.3a)
+            L-->>TGD: Tin báo ngay
+        end
+        opt Đặt hoặc bỏ dấu Là Bộ phận Nhân sự (QT-17 h)
+            F->>L: Thông báo kiểm soát, nêu trưởng phòng hiện tại (Bảng 3.3a)
             L-->>TGD: Tin báo ngay
         end
         opt Trưởng phòng chưa giữ vai trò Quản lý (3e)
@@ -747,14 +797,12 @@ sequenceDiagram
 
 ## 16. Thêm và sửa hồ sơ nhân viên
 
-Chỉ người giữ vai trò Nhân sự tại pháp nhân của hồ sơ ghi được (QT-23.1). Tài khoản nhận lương không nhập thẳng: luôn đi qua đề nghị ở biểu đồ 9.
+Chỉ người giữ vai trò Nhân sự tại pháp nhân của hồ sơ ghi được (QT-23.1). Tài khoản nhận lương không nhập ở biểu mẫu Thêm hay Sửa: nhân viên tự gửi đề nghị ở trang "Hồ sơ của tôi", xem biểu đồ 9 (soát lại ngày 2026-12-25, TASK-1353).
 
 ```mermaid
 sequenceDiagram
     actor NS as Nhân sự
     participant F as Finny
-    participant L as Lark
-    actor D as Người duyệt
     actor KTT as Nhân sự hoặc Kế toán trưởng
 
     NS->>F: Chọn Quản trị, Nhân viên
@@ -765,9 +813,6 @@ sequenceDiagram
         F-->>NS: Lấy họ tên từ tài khoản, ô Họ và tên chỉ xem (QT-21l)
         Note over F: Phòng ban trên hồ sơ thành phòng ban<br/>của người dùng tại pháp nhân này (QT-19)
     end
-    opt Nhân viên đã đưa giấy tờ ngân hàng
-        NS->>F: Ngân hàng, số tài khoản, tên chủ tài khoản, tệp giấy tờ (QT-44.1, QT-44.2)
-    end
     NS->>F: Bấm Lưu
     alt Thiếu trường bắt buộc, sai định dạng CCCD, mã số thuế, BHXH (5a, 5g)
         F-->>NS: Báo mọi trường sai cùng một lần, không lưu
@@ -777,21 +822,12 @@ sequenceDiagram
     else Phòng ban, quản lý trực tiếp hoặc tài khoản nối không hợp lệ (5f, 5h, 5i)
         F-->>NS: Báo theo nguyên nhân, không lưu
     else Hợp lệ
-        opt Số tài khoản đang là tài khoản nhận lương của hồ sơ khác (5j)
-            F-->>NS: Cảnh báo, chọn Vẫn lưu hoặc Sửa lại
-        end
-        opt Có nhập tài khoản nhận lương
-            F-->>NS: Hỏi lại mật khẩu (QT-03b)
-            NS->>F: Nhập mật khẩu
-        end
         F->>F: Lưu hồ sơ, ba ô tài khoản nhận lương còn trống
         F->>F: Ghi nhật ký
-        opt Có nhập tài khoản nhận lương
-            F->>F: Tạo đề nghị Chờ duyệt, chốt vai trò duyệt (Bảng 3.2)
-            F->>L: Tin cho người duyệt
-            L-->>D: Xem tiếp biểu đồ 9
-        end
         F-->>NS: Đã lưu
+        opt Hồ sơ chưa nối tài khoản, hoặc Đã nghỉ việc mà không có tài khoản đăng nhập được (2b, QT-44.2 i)
+            F-->>NS: Chữ xám dưới mục Tài khoản nhận lương: chưa gửi được đề nghị, hoặc không đổi được
+        end
     end
 
     NS->>F: Mở hồ sơ, bấm Sửa, đổi thông tin, bấm Lưu
