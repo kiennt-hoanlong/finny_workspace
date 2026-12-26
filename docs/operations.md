@@ -468,8 +468,10 @@ Lệnh do đội phát triển chạy tay trên máy chủ, theo một văn bả
 - tài khoản bị Tổng giám đốc **khóa khẩn**: đây là cách duy nhất để mở, trên màn hình không có nút Mở khóa;
 - pháp nhân **không còn quản trị viên nào đang hoạt động** để mở khóa trên màn hình, hoặc văn bản ghi những người còn lại quên mật khẩu hay vắng mặt dài.
 
+Ví dụ viết cho môi trường `dev`, chạy trong `~/app`. Môi trường chạy bằng `docker-compose.prod.yml` thì thay phần đầu bằng `docker compose -f docker-compose.prod.yml exec be`.
+
 ```bash
-docker compose exec backend node dist/admin-command.js --job unlock \
+docker compose -f docker-compose.dev.yml --env-file .env --env-file tags.env exec be node dist/admin-command.js --job unlock \
   --run-by "Họ tên người chạy lệnh" --signed-by "Họ tên Tổng giám đốc ký" \
   --document-no "12/2027" --document-date 2027-01-04 \
   --email quantri@mindra.vn --company MDR
