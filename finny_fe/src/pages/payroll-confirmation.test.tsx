@@ -78,7 +78,7 @@ const passwordDialog = () => screen.queryByRole('dialog', { name: 'Xác nhận b
 
 const typePassword = async (password: string) => {
   const asking = within(await screen.findByRole('dialog', { name: 'Xác nhận bằng mật khẩu' }));
-  await userEvent.type(asking.getByLabelText('Mật khẩu'), password);
+  await userEvent.type(asking.getByLabelText('Mật khẩu hiện tại'), password);
   await userEvent.click(asking.getByRole('button', { name: 'Xác nhận' }));
   return asking;
 };
