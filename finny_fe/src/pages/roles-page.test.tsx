@@ -381,8 +381,8 @@ describe('RolesPage', () => {
     const saveMatrix = async () => {
       await userEvent.click(screen.getByRole('button', { name: 'Lưu' }));
       const dialog = within(await screen.findByRole('dialog'));
-      await userEvent.type(dialog.getByLabelText('Mật khẩu của bạn'), 'password123');
-      await userEvent.click(dialog.getByRole('button', { name: 'Lưu' }));
+      await userEvent.type(dialog.getByLabelText('Mật khẩu hiện tại'), 'password123');
+      await userEvent.click(dialog.getByRole('button', { name: 'Xác nhận' }));
     };
 
     /** The matrix as the server holds it: a test moves `version` on, as a save of someone else. */
