@@ -236,6 +236,32 @@ describe('the confirmation dialog of a payroll account request (UC 4.8, confirmi
     expect(passwordDialog()).toBeNull();
   });
 
+  it('drops what "Xác nhận" was told once "Từ chối" is pressed: the sentence is about the last attempt', async () => {
+    serve(
+      {},
+      {
+        approve: () => refuse(409, EApiErrorCode.PayrollAccountChangedSinceRequest),
+        reject: () => refuse(409, EApiErrorCode.PayrollRequestClosed),
+      },
+    );
+    const dialog = await openDialog();
+    const changed = /Tài khoản nhận lương của hồ sơ đã đổi sau khi đề nghị được gửi/;
+    await userEvent.click(dialog.getByRole('button', { name: 'Xác nhận' }));
+    await typePassword('Passw0rd!');
+    expect(await dialog.findByText(changed)).toBeVisible();
+
+    // No reason yet: nothing is sent, and the sentence of "Xác nhận" does not stay.
+    await userEvent.click(dialog.getByRole('button', { name: 'Từ chối' }));
+    expect(dialog.queryByText(changed)).toBeNull();
+
+    await userEvent.type(dialog.getByLabelText('Lý do'), 'Sai tên chủ tài khoản');
+    await userEvent.click(dialog.getByRole('button', { name: 'Từ chối' }));
+    expect(
+      await dialog.findByText('Đề nghị không còn chờ xác nhận. Hãy tải lại trang để xem kết quả'),
+    ).toBeVisible();
+    expect(dialog.queryByText(changed)).toBeNull();
+  });
+
   it('names the record and the company that already use the new number (QT-44.7b a)', async () => {
     serve({ inUseBy: { code: 'NV004', companyName: 'Mindra' } });
     const dialog = await openDialog();
