@@ -47,12 +47,10 @@ export const changePasswordSchema = z.object({
   newPassword: z.string().min(1).max(PASSWORD_MAX_LENGTH),
 }) satisfies z.ZodType<IChangePasswordInput>;
 
-/** In the order of the form: the first empty one is the one the message names (2e). */
+/** In the order of the form. */
 export const PASSWORD_FIELDS = ['currentPassword', 'newPassword', 'confirmPassword'] as const;
 
 export type TPasswordField = (typeof PASSWORD_FIELDS)[number];
-
-export const PASSWORD_MISSING_KEY = 'auth.changePassword.missing';
 
 /** The policy of the backend (`@StrongPassword`): the length, a letter and a digit. */
 const isStrongPassword = (password: string): boolean =>
@@ -63,8 +61,8 @@ const isStrongPassword = (password: string): boolean =>
 
 /**
  * The change-password form (FIN-01 UC 4.2). The messages are i18n keys of the `common`
- * namespace. An empty field (2e) hides every other finding: the rest is judged once all three
- * are filled in.
+ * namespace. Every wrong field has its own message at once (NFR 8): an empty one says so (2e),
+ * and two fields are compared once both are filled in. Spaces are not empty (NFR 22 f).
  */
 export const changePasswordFormSchema = z
   .object({
@@ -76,17 +74,17 @@ export const changePasswordFormSchema = z
     const report = (path: TPasswordField, message: string): void => {
       context.addIssue({ code: 'custom', path: [path], message });
     };
-    const empty = PASSWORD_FIELDS.filter((field) => values[field] === '');
-    if (empty.length > 0) {
-      empty.forEach((field) => report(field, PASSWORD_MISSING_KEY));
-      return;
-    }
-    if (!isStrongPassword(values.newPassword)) {
+    const { currentPassword, newPassword, confirmPassword } = values;
+    PASSWORD_FIELDS.filter((field) => values[field] === '').forEach((field) =>
+      report(field, 'auth.changePassword.missing'),
+    );
+    if (newPassword === '') return;
+    if (!isStrongPassword(newPassword)) {
       report('newPassword', 'auth.changePassword.policy');
-    } else if (values.newPassword === values.currentPassword) {
+    } else if (newPassword === currentPassword) {
       report('newPassword', 'auth.changePassword.sameAsCurrent');
     }
-    if (values.confirmPassword !== values.newPassword) {
+    if (confirmPassword !== '' && confirmPassword !== newPassword) {
       report('confirmPassword', 'auth.changePassword.mismatch');
     }
   });

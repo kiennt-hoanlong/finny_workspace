@@ -10,7 +10,7 @@ import { Button, buttonVariants, Callout, FieldGroup } from '@mindra-ui';
 import { PROFILE_PATH } from '../config';
 import { getChangePasswordErrorText } from '../format';
 import { useChangePasswordMutation, useSessionQuery } from '../hooks';
-import { changePasswordFormSchema, PASSWORD_FIELDS, PASSWORD_MISSING_KEY } from '../schemas';
+import { changePasswordFormSchema } from '../schemas';
 import { ChangePasswordField } from './change-password-field';
 
 import type { TChangePasswordFormInput, TPasswordField } from '../schemas';
@@ -49,14 +49,9 @@ export const ChangePasswordForm = () => {
   useUnsavedChanges(isDirty);
   const isTemporary = user?.mustChangePassword === true;
 
-  // Every empty field is marked, but the message names only the first one (2e).
-  const firstMissing = PASSWORD_FIELDS.find(
-    (field) => errors[field]?.message === PASSWORD_MISSING_KEY,
-  );
   const getErrorText = (field: TPasswordField): string | undefined => {
     const message = errors[field]?.message;
-    if (!message || (message === PASSWORD_MISSING_KEY && field !== firstMissing)) return undefined;
-    return t(message, { ...PASSWORD_LIMITS, field: t(LABEL_KEYS[field]) });
+    return message ? t(message, { ...PASSWORD_LIMITS, field: t(LABEL_KEYS[field]) }) : undefined;
   };
   const getFieldProps = (field: TPasswordField) => ({
     id: `change-password-${field}`,

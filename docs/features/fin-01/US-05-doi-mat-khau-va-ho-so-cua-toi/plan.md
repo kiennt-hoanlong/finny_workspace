@@ -32,3 +32,23 @@
 | 2 | Câu H1c khi chưa có hồ sơ nhân viên | H12 | locale `profile` (`employments.empty`), `profile-employments` test |
 
 - Nút Đăng xuất trên màn hình đổi mật khẩu lần đầu (1a) hoãn: Figma chưa vẽ, TASK-1144 ghi chỉ làm nếu Figma có.
+
+## Sửa bug TASK-1348: mỗi ô mật khẩu trống một câu báo (2026-12-26)
+
+Bỏ trống Mật khẩu mới và Nhập lại mật khẩu mới thì cả hai ô tô đỏ nhưng chỉ ô đầu có câu báo. `changePasswordFormSchema` gặp ô trống là dừng, không kiểm 2b, 2c, 2d; `change-password-form.tsx` chỉ hiện câu 2e cho ô trống đầu tiên (`firstMissing`).
+
+- **Nguyên nhân: sai sót khi code.** Mục 6 dòng 8 ("Một lần bấm Lưu hiện cùng lúc mọi trường sai, mỗi trường một câu báo") đã có ở `docs/product/release-0/fin-01/examples-and-nfr.md` từ commit f9768d61 (2026-12-09), trước commit code cb712204 (2026-12-10). Bài học L-008 trong `lessons.md`.
+- **Căn cứ:** finny-tai-lieu-ba `docs/r0-fin-01.md` commit 22596f2: 4.2 ngoại lệ 2a đến 2e, Bảng 4.2b (tên ô), mục 6 dòng 8 và dòng 22 f.
+
+| # | Việc | TC | File |
+| - | ---- | -- | ---- |
+| 1 | Test frontend viết trước cho từng case; theo code ở develop thì R06 và R16 xanh sẵn (giữ làm rào chắn), các case còn lại đỏ | R06, R11 đến R16, E07 | `finny_fe/src/features/auth/components/change-password-form.test.tsx` |
+| 2 | Schema: báo 2e cho từng ô trống rồi kiểm tiếp ô đã nhập: 2b cho ô mới; 2d khi ô hiện tại và ô mới đều đã nhập; 2c khi hai ô mật khẩu mới đều đã nhập. Bỏ `PASSWORD_MISSING_KEY` nếu không còn nơi dùng | R06, R11 đến R15 | `finny_fe/src/features/auth/schemas.ts` (`changePasswordFormSchema`) |
+| 3 | Biểu mẫu: bỏ `firstMissing`, ô nào có lỗi thì hiện câu của ô đó; sửa comment ở ô nhập | R11, R12, E07 | `components/change-password-form.tsx`, `components/change-password-field.tsx` |
+| 4 | Chạy lint, prettier, type-check, `test:ci`, `i18n:check` của frontend; kiểm trên app thật R06, R11 đến R16, E07 | mọi case trên | — |
+
+- Không migration, không đổi API, backend, `@finny/shared`, locale: khóa `auth.changePassword.missing` đã nhận `{{field}}` và nhãn ô thứ ba đã là "Nhập lại mật khẩu mới" (vi), "Repeat new password" (en).
+- Câu của ô thứ ba ghép theo tên ô ở Bảng 4.2b ("Chưa nhập Nhập lại mật khẩu mới. Hãy nhập đủ ba ô mật khẩu"), khác câu QC ghi trong bug; `/work` comment trên task nêu căn cứ.
+- Ô đã nhập không bị so với ô trống (2c, 2d chỉ xét khi cả hai ô đã nhập): đặc tả không nói, xem câu hỏi 2 của story.
+- R16 đi qua máy chủ (ô hiện tại chỉ có khoảng trắng nhận 2a): bug không đổi phần này, case chỉ để kiểm lại dòng 22 f.
+- Không đụng: câu báo khi dán quá dài (`input.cut`), danh sách mật khẩu phổ biến, giao diện biểu mẫu (TASK-1349).
