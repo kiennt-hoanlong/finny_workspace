@@ -37,7 +37,7 @@
 
 Bỏ trống Mật khẩu mới và Nhập lại mật khẩu mới thì cả hai ô tô đỏ nhưng chỉ ô đầu có câu báo. `changePasswordFormSchema` gặp ô trống là dừng, không kiểm 2b, 2c, 2d; `change-password-form.tsx` chỉ hiện câu 2e cho ô trống đầu tiên (`firstMissing`).
 
-- **Nguyên nhân: sai sót khi code.** Mục 6 dòng 8 ("Một lần bấm Lưu hiện cùng lúc mọi trường sai, mỗi trường một câu báo") đã có ở `docs/product/release-0/fin-01/examples-and-nfr.md` từ commit f9768d61 (2026-12-09), trước commit code cb712204 (2026-12-10). `/work` thêm bài học vào `lessons.md`.
+- **Nguyên nhân: sai sót khi code.** Mục 6 dòng 8 ("Một lần bấm Lưu hiện cùng lúc mọi trường sai, mỗi trường một câu báo") đã có ở `docs/product/release-0/fin-01/examples-and-nfr.md` từ commit f9768d61 (2026-12-09), trước commit code cb712204 (2026-12-10). Bài học L-008 trong `lessons.md`.
 - **Căn cứ:** finny-tai-lieu-ba `docs/r0-fin-01.md` commit 22596f2: 4.2 ngoại lệ 2a đến 2e, Bảng 4.2b (tên ô), mục 6 dòng 8 và dòng 22 f.
 
 | # | Việc | TC | File |

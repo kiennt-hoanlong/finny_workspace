@@ -34,7 +34,7 @@ user_story:
       - "Frontend chưa xử lý mã lỗi phải đổi mật khẩu; menu tài khoản chưa có mục Hồ sơ của tôi"
       - "Chưa có mẫu email bảo mật 'mật khẩu đã đổi'"
       - "v2.39: chưa có câu H1c"
-      - "TASK-1348: biểu mẫu đổi mật khẩu chỉ hiện câu 2e dưới ô trống đầu tiên (các ô trống khác chỉ tô đỏ) và bỏ qua 2b, 2c, 2d khi còn ô trống"
+      - "TASK-1348: biểu mẫu đổi mật khẩu chỉ hiện câu 2e dưới ô trống đầu tiên (các ô trống khác chỉ tô đỏ) và bỏ qua 2b, 2c, 2d khi còn ô trống (sai sót khi code, bài học L-008)"
     last_verified: 2026-12-26
 ```
 
