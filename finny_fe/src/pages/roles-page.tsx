@@ -3,8 +3,8 @@ import { useState } from 'react';
 import { EAuditModule, EPermissionAction } from '@finny/shared';
 import { useTranslation } from 'react-i18next';
 
-import { ErrorState, ForbiddenState, ListSkeleton, PageTitle } from '@/components/common';
-import { AdminTabs, usePermission } from '@/features/access';
+import { ErrorState, ListSkeleton, PageTitle } from '@/components/common';
+import { AdminTabs, PermissionGate } from '@/features/access';
 import { useSessionQuery } from '@/features/auth';
 import {
   hasErrorText,
@@ -144,17 +144,9 @@ const RoleMatrixScreen = ({ page, summary, onSelect }: IRoleMatrixScreenProps) =
   );
 };
 
-/**
- * "Vai trò và quyền" (FIN-01 UC 4.11; Figma 736:299744): the nine roles and the permission
- * matrix of the one chosen. Open with View on FIN-01; only an administrator at the root company
- * edits (QT-32), as the backend says with `canEdit`.
- */
-export const RolesPage = () => {
-  const canView = usePermission(EAuditModule.Fin01, EPermissionAction.View);
+const RolesContent = () => {
   const { data: page, error, refetch } = useRoleMatrixPageQuery();
   const [selected, setSelected] = useState<ECompanyRole | null>(null);
-
-  if (!canView) return <ForbiddenState />;
   if (error) {
     return (
       <ErrorState
@@ -172,3 +164,14 @@ export const RolesPage = () => {
     <RoleMatrixScreen key={summary.role} onSelect={setSelected} page={page} summary={summary} />
   );
 };
+
+/**
+ * "Vai trò và quyền" (FIN-01 UC 4.11; Figma 736:299744): the nine roles and the permission
+ * matrix of the one chosen. Open with View on FIN-01; only an administrator at the root company
+ * edits (QT-32), as the backend says with `canEdit`.
+ */
+export const RolesPage = () => (
+  <PermissionGate action={EPermissionAction.View} module={EAuditModule.Fin01}>
+    <RolesContent />
+  </PermissionGate>
+);

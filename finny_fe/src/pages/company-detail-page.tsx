@@ -2,7 +2,7 @@ import { EApiErrorCode, EAuditModule, EPermissionAction } from '@finny/shared';
 import { useParams } from 'react-router';
 
 import { ForbiddenState, NotFoundState, PageTitle } from '@/components/common';
-import { AdminTabs, usePermission } from '@/features/access';
+import { AdminTabs, PermissionGate } from '@/features/access';
 import { CompanyDetail, useCompanyQuery } from '@/features/company';
 import { hasErrorCode } from '@/lib';
 import { Skeleton } from '@mindra-ui';
@@ -36,14 +36,13 @@ const CompanyDetailContent = ({ id }: { id: string }) => {
 /** FIN-01 UC 4.6, the company page (Figma 822:12494), for a user with View on FIN-01. */
 export const CompanyDetailPage = () => {
   const { id = '' } = useParams();
-  const canView = usePermission(EAuditModule.Fin01, EPermissionAction.View);
-
-  if (!canView) return <ForbiddenState />;
 
   return (
-    <article className={styles.page}>
-      <AdminTabs />
-      <CompanyDetailContent id={id} />
-    </article>
+    <PermissionGate action={EPermissionAction.View} module={EAuditModule.Fin01}>
+      <article className={styles.page}>
+        <AdminTabs />
+        <CompanyDetailContent id={id} />
+      </article>
+    </PermissionGate>
   );
 };

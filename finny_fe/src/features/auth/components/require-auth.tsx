@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useCallback, useState } from 'react';
 
 import { Navigate, Outlet, useLocation } from 'react-router';
 
@@ -11,6 +11,7 @@ import {
   PROFILE_PATH,
 } from '../config';
 import { useSessionQuery } from '../hooks';
+import { RefusalContext } from '../refusal-context';
 import { useResignedSession } from '../use-resigned-session';
 import { NoPermissionDialog } from './no-permission-dialog';
 
@@ -35,6 +36,8 @@ interface IRequireAuthProps {
  * telling: a question about cells not saved cannot hold the way to the profile, and its toasts go
  * with it, so that only the sentence of the profile is read (issue #121). For everyone else a toast
  * stays while they move between the pages, and ends where this guard does, at the login page.
+ * A page that turns out closed to the user opens the same dialog through `useShowRefusal`, as it
+ * leads to the home page.
  * It only saves the visitor a page they cannot use: the backend checks all of this on every call.
  */
 export const RequireAuth = ({ refusalReport }: IRequireAuthProps) => {
@@ -43,6 +46,7 @@ export const RequireAuth = ({ refusalReport }: IRequireAuthProps) => {
   const { data: user, isPending } = useSessionQuery();
   // In memory only, so that a reload or Back does not show the dialog again.
   const [isRefusalShown, setIsRefusalShown] = useState(false);
+  const showRefusal = useCallback(() => setIsRefusalShown(true), []);
 
   if (isPending) return null;
   if (!user) return <Navigate replace to={composeLoginPath(`${pathname}${search}`)} />;
@@ -70,7 +74,9 @@ export const RequireAuth = ({ refusalReport }: IRequireAuthProps) => {
 
   return (
     <ToastProvider>
-      <Outlet />
+      <RefusalContext value={showRefusal}>
+        <Outlet />
+      </RefusalContext>
       {isRefusalShown ? <NoPermissionDialog onClose={() => setIsRefusalShown(false)} /> : null}
     </ToastProvider>
   );

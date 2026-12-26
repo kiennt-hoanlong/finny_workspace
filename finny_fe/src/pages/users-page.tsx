@@ -3,8 +3,8 @@ import { useState } from 'react';
 import { EAuditModule, EPermissionAction } from '@finny/shared';
 import { useTranslation } from 'react-i18next';
 
-import { ErrorState, ForbiddenState, ListSkeleton, PageTitle } from '@/components/common';
-import { AdminTabs, CanWrite, usePermission } from '@/features/access';
+import { ErrorState, ListSkeleton, PageTitle } from '@/components/common';
+import { AdminTabs, CanWrite, PermissionGate } from '@/features/access';
 import { useSessionQuery } from '@/features/auth';
 import { CreateUserDialog, UserBreadcrumb, UserList, UserListToolbar } from '@/features/user';
 import { Badge, Button, cn } from '@mindra-ui';
@@ -14,17 +14,10 @@ import styles from './user-page.module.css';
 /** Placeholder rows while the first page of users loads. */
 const LOADING_ROWS = 5;
 
-/**
- * FIN-01 UC 4.4, main flow "Xem danh sách" (Figma 736:264241). Open to a user with View on
- * FIN-01 at the working company; "Thêm người dùng", a dialog over the list, also needs Create.
- */
-export const UsersPage = () => {
+const UsersContent = () => {
   const { t } = useTranslation('user');
-  const canView = usePermission(EAuditModule.Fin01, EPermissionAction.View);
   const company = useSessionQuery().data?.activeCompany;
   const [isCreating, setIsCreating] = useState(false);
-
-  if (!canView) return <ForbiddenState />;
 
   return (
     <section className={styles.page}>
@@ -53,3 +46,13 @@ export const UsersPage = () => {
     </section>
   );
 };
+
+/**
+ * FIN-01 UC 4.4, main flow "Xem danh sách" (Figma 736:264241). Open to a user with View on
+ * FIN-01 at the working company; "Thêm người dùng", a dialog over the list, also needs Create.
+ */
+export const UsersPage = () => (
+  <PermissionGate action={EPermissionAction.View} module={EAuditModule.Fin01}>
+    <UsersContent />
+  </PermissionGate>
+);

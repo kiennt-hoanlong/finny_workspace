@@ -1,8 +1,8 @@
 import { EAuditModule, EPermissionAction } from '@finny/shared';
 import { useTranslation } from 'react-i18next';
 
-import { ErrorState, ForbiddenState, ListSkeleton, PageTitle } from '@/components/common';
-import { AdminTabs, usePermission } from '@/features/access';
+import { ErrorState, ListSkeleton, PageTitle } from '@/components/common';
+import { AdminTabs, PermissionGate } from '@/features/access';
 import {
   AccessReviewList,
   AccessReviewToolbar,
@@ -16,15 +16,8 @@ import styles from './access-review-pages.module.css';
 /** Placeholder rows while the first page of the review loads. */
 const LOADING_ROWS = 5;
 
-/**
- * "Rà soát quyền" (FIN-01 UC 4.12, main flow; Figma 736:300616). Open to a user with View on
- * FIN-01 at the working company; the backend keeps the rows to the companies they may review.
- */
-export const AccessReviewPage = () => {
+const AccessReviewContent = () => {
   const { t } = useTranslation('accessReview');
-  const canView = usePermission(EAuditModule.Fin01, EPermissionAction.View);
-
-  if (!canView) return <ForbiddenState />;
 
   return (
     <section className={styles.page}>
@@ -46,3 +39,13 @@ export const AccessReviewPage = () => {
     </section>
   );
 };
+
+/**
+ * "Rà soát quyền" (FIN-01 UC 4.12, main flow; Figma 736:300616). Open to a user with View on
+ * FIN-01 at the working company; the backend keeps the rows to the companies they may review.
+ */
+export const AccessReviewPage = () => (
+  <PermissionGate action={EPermissionAction.View} module={EAuditModule.Fin01}>
+    <AccessReviewContent />
+  </PermissionGate>
+);

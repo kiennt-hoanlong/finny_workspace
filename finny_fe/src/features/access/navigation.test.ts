@@ -38,12 +38,16 @@ describe('getVisibleModules', () => {
     expect(idsFor(createOnly)).toEqual(['overview']);
   });
 
-  it.each([EAuditModule.Fin01, EAuditModule.Fin01Hr, EAuditModule.Fin21])(
+  it.each([EAuditModule.Fin01, EAuditModule.Fin01Hr])(
     'opens the system module for View on %s alone',
     (module) => {
       expect(idsFor([view(module)])).toEqual(['overview', 'system']);
     },
   );
+
+  it('keeps the system module from View on FIN-21 alone: none of its screens exists yet', () => {
+    expect(idsFor([view(EAuditModule.Fin21)])).toEqual(['overview']);
+  });
 
   it('keeps the entries that need no permission for a user who holds none', () => {
     const gated = ['ledger', 'catalogs', 'system'];
@@ -64,7 +68,7 @@ describe('getVisibleModules', () => {
   });
 
   it('keeps the order of the menu for a user who may open everything', () => {
-    const all = [view(EAuditModule.Fin03), view(EAuditModule.Fin13), view(EAuditModule.Fin21)];
+    const all = [view(EAuditModule.Fin03), view(EAuditModule.Fin13), view(EAuditModule.Fin01)];
     expect(idsFor(all, SIDEBAR_MODULES)).toEqual(SIDEBAR_MODULES.map(({ id }) => id));
   });
 });

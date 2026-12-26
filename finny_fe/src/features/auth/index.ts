@@ -3,6 +3,7 @@ export * from './components';
 export * from './config';
 export * from './format';
 export * from './hooks';
+export { useShowRefusal } from './refusal-context';
 export * from './use-password-confirmation';
 export * from './use-resigned-session';
 export * from './use-working-company';

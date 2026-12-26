@@ -1378,15 +1378,15 @@ describe('a user without a role at any company (FIN-01 UC 4.1 5b)', () => {
 describe('those the pages of 5b are not for (FIN-01 UC 4.1)', () => {
   recordBackendCalls();
 
-  it('tells a user of a company without the cell on the page itself (R65)', async () => {
+  it('leads a user of a company without the cell to the home page, not to the profile (R65)', async () => {
     beSignedIn({ ...sessionUserFixture, permissions: [VIEW_PARTNERS] });
     const { router } = renderApp('/system/users');
 
-    expect(await screen.findByRole('alert')).toHaveTextContent(NO_PERMISSION);
-    expect(screen.getByRole('link', { name: 'Về trang chủ' })).toBeInTheDocument();
-    expect(router.state.location.pathname).toBe('/system/users');
+    expect(await screen.findByRole('dialog')).toHaveTextContent(NO_PERMISSION);
+    await waitFor(() => expect(router.state.location.pathname).toBe('/'));
+    await userEvent.click(screen.getByRole('button', { name: 'Đóng' }));
     expect(sideMenuLabels()).toContain('Danh mục');
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(screen.queryByText(NO_ROLE)).not.toBeInTheDocument();
   });
 
   it('opens the home page and the profile to a role without any cell (R65)', async () => {

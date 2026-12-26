@@ -9,7 +9,6 @@ import { AccessReviewPage } from './access-review-page';
 import { SessionsPage } from './sessions-page';
 
 const VIEW = composePermissionCode(EAuditModule.Fin01, EPermissionAction.View);
-const FORBIDDEN = 'Bạn không có quyền làm việc này. Hãy liên hệ quản trị viên';
 const EMPTY_PAGE = {
   success: true,
   data: [],
@@ -38,8 +37,13 @@ const renderPage = (page: React.ReactElement, permissions: string[], searchParam
       return HttpResponse.json(EMPTY_PAGE);
     }),
   );
-  renderWithProviders(page, { locale: 'vi', searchParams, hasUrlMemory: true });
-  return { paths, queries };
+  const { router } = renderWithProviders(page, {
+    locale: 'vi',
+    searchParams,
+    hasUrlMemory: true,
+    route: '/system',
+  });
+  return { paths, queries, router };
 };
 
 describe('AccessReviewPage', () => {
@@ -59,9 +63,10 @@ describe('AccessReviewPage', () => {
   });
 
   it('is closed without View on FIN-01', async () => {
-    renderPage(<AccessReviewPage />, []);
+    const { paths, router } = renderPage(<AccessReviewPage />, []);
 
-    expect(await screen.findByText(FORBIDDEN)).toBeInTheDocument();
+    await waitFor(() => expect(router.state.location.pathname).toBe('/'));
+    expect(paths).toEqual([]);
   });
 });
 
@@ -114,8 +119,9 @@ describe('SessionsPage', () => {
   });
 
   it('is closed without View on FIN-01', async () => {
-    renderPage(<SessionsPage />, []);
+    const { paths, router } = renderPage(<SessionsPage />, []);
 
-    expect(await screen.findByText(FORBIDDEN)).toBeInTheDocument();
+    await waitFor(() => expect(router.state.location.pathname).toBe('/'));
+    expect(paths).toEqual([]);
   });
 });

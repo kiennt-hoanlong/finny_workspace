@@ -2,14 +2,8 @@ import { EAuditModule, EPermissionAction } from '@finny/shared';
 import { useTranslation } from 'react-i18next';
 import { useNavigate, useParams } from 'react-router';
 
-import {
-  ErrorState,
-  ForbiddenState,
-  ListSkeleton,
-  NotFoundState,
-  PageTitle,
-} from '@/components/common';
-import { AdminTabs, usePermission } from '@/features/access';
+import { ErrorState, ListSkeleton, NotFoundState, PageTitle } from '@/components/common';
+import { AdminTabs, PermissionGate } from '@/features/access';
 import {
   EmployeeBreadcrumb,
   EmployeeDetail,
@@ -55,12 +49,9 @@ const EmployeeRecord = ({ id }: { id: string }) => {
   );
 };
 
-export const EmployeeDetailPage = () => {
+const EmployeeDetailContent = () => {
   const { t } = useTranslation('employee');
   const { id } = useParams();
-  const canView = usePermission(EAuditModule.Fin01Hr, EPermissionAction.View);
-
-  if (!canView) return <ForbiddenState />;
   return (
     <section className={styles.page}>
       <EmployeeBreadcrumb current={t('page.title')} />
@@ -69,3 +60,9 @@ export const EmployeeDetailPage = () => {
     </section>
   );
 };
+
+export const EmployeeDetailPage = () => (
+  <PermissionGate action={EPermissionAction.View} module={EAuditModule.Fin01Hr}>
+    <EmployeeDetailContent />
+  </PermissionGate>
+);

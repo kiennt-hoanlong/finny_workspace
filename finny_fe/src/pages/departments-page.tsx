@@ -1,8 +1,8 @@
 import { EAuditModule, EPermissionAction } from '@finny/shared';
 import { useTranslation } from 'react-i18next';
 
-import { ErrorState, ForbiddenState, ListSkeleton, PageTitle } from '@/components/common';
-import { AdminTabs, usePermission } from '@/features/access';
+import { ErrorState, ListSkeleton, PageTitle } from '@/components/common';
+import { AdminTabs, PermissionGate } from '@/features/access';
 import { DepartmentScreen } from '@/features/department';
 
 import styles from './admin-page.module.css';
@@ -10,15 +10,8 @@ import styles from './admin-page.module.css';
 /** Placeholder rows while the tree loads. */
 const LOADING_ROWS = 5;
 
-/**
- * FIN-01 UC 4.7 (Figma 736:295173, redrawn 824:13148 without the breadcrumb): the department tree of the working company, for a user with
- * View on the FIN-01-HR row there.
- */
-export const DepartmentsPage = () => {
+const DepartmentsContent = () => {
   const { t } = useTranslation('department');
-  const canView = usePermission(EAuditModule.Fin01Hr, EPermissionAction.View);
-
-  if (!canView) return <ForbiddenState />;
 
   return (
     <section className={styles.page}>
@@ -33,3 +26,13 @@ export const DepartmentsPage = () => {
     </section>
   );
 };
+
+/**
+ * FIN-01 UC 4.7 (Figma 736:295173, redrawn 824:13148 without the breadcrumb): the department tree of the working company, for a user with
+ * View on the FIN-01-HR row there.
+ */
+export const DepartmentsPage = () => (
+  <PermissionGate action={EPermissionAction.View} module={EAuditModule.Fin01Hr}>
+    <DepartmentsContent />
+  </PermissionGate>
+);

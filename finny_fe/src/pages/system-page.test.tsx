@@ -15,14 +15,15 @@ const renderPage = async (permissions: string[]) => {
       HttpResponse.json({ ...sessionUserFixture, activeCompany: mindraFixture, permissions }),
     ),
   );
-  renderWithProviders(
+  const { router } = renderWithProviders(
     <>
       <SystemPage />
       <p>loaded</p>
     </>,
-    { locale: 'vi' },
+    { locale: 'vi', route: '/system' },
   );
   await screen.findByText('loaded');
+  return router;
 };
 
 describe('SystemPage', () => {
@@ -53,7 +54,8 @@ describe('SystemPage', () => {
   it('shows the "Phòng ban" tile to someone with View on FIN-01-HR (H31)', async () => {
     await renderPage([view(EAuditModule.Fin01Hr)]);
 
-    const tile = (await screen.findAllByRole('listitem'))[0] as HTMLElement;
+    await screen.findByRole('heading', { level: 1, name: 'Hệ thống' });
+    const tile = screen.getAllByRole('listitem')[0] as HTMLElement;
     expect(tile).toHaveTextContent('Phòng banCây phòng ban và trưởng phòng của từng pháp nhân');
     expect(within(tile).getByRole('link', { name: 'Mở Phòng ban' })).toHaveAttribute(
       'href',
@@ -72,12 +74,13 @@ describe('SystemPage', () => {
   it.each([
     ['no permission at all', []],
     ['View on other modules only', [view(EAuditModule.Fin21), view(EAuditModule.Fin04)]],
-  ])('says there is nothing to see with %s', async (_case, permissions) => {
-    await renderPage(permissions);
+  ])('leads home with %s', async (_case, permissions) => {
+    server.use(
+      http.get('*/api/backend/approvals/access', () => HttpResponse.json({ isVisible: false })),
+    );
+    const router = await renderPage(permissions);
 
-    expect(
-      await screen.findByText('Bạn không có quyền làm việc này. Hãy liên hệ quản trị viên'),
-    ).toBeInTheDocument();
+    await waitFor(() => expect(router.state.location.pathname).toBe('/'));
     expect(screen.queryByRole('listitem')).not.toBeInTheDocument();
   });
 });

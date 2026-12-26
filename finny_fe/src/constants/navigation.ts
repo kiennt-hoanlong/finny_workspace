@@ -94,7 +94,8 @@ export const SIDEBAR_MODULES: ISidebarModule[] = [
     labelKey: 'module.system',
     path: APP_PATHS.system,
     icon: SettingsIcon,
-    viewModules: [EAuditModule.Fin01, EAuditModule.Fin01Hr, EAuditModule.Fin21],
+    // FIN-21 joins when its first screen exists: until then its cell opens nothing here.
+    viewModules: [EAuditModule.Fin01, EAuditModule.Fin01Hr],
     isForApprovalParticipants: true,
   },
 ];

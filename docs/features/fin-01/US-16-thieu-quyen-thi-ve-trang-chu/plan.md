@@ -1,6 +1,6 @@
 # Plan: thiếu quyền thì về Trang chủ (TASK-1383)
 
-Trạng thái: chờ duyệt, chưa sửa code. Đọc trên `origin/develop` c88c1d35.
+Trạng thái: người dùng duyệt ngày 2026-12-26; PR 1 đã làm, PR 2 và PR 3 chưa. Đọc trên `origin/develop` c88c1d35.
 
 Ba PR nối tiếp, chỉ frontend. Không migration, không đổi API, không đổi quyền. Máy chủ vẫn là nơi chặn thật.
 
@@ -111,3 +111,8 @@ Mỗi PR chạy `pnpm lint`, `type-check`, `test:ci`, `i18n:check`, và kiểm t
 - Người dùng không còn thấy địa chỉ mình vừa gõ, nên khó biết trang nào bị từ chối. Đây là cách đặc tả chọn; nhật ký vẫn ghi địa chỉ.
 - Lời báo mất khi mạng lỗi hoặc quá giới hạn gọi, như hiện nay. Không tự gửi lại vì có thể ghi hai dòng.
 - PR 2 sửa nhiều tệp nhưng cùng một kiểu; test duyệt 53 địa chỉ là chốt chặn chính.
+
+## Lệch so với plan khi làm PR 1
+
+- Hộp nhận câu riêng chuyển sang PR 2: các trang Hệ thống chỉ dùng câu chung nên PR 1 chưa cần.
+- `/system` báo bằng `ResignedScreenReport` có sẵn, không viết component thứ hai. Tên giữ nguyên để không sửa `router.tsx` khi TASK-1339 đang làm.

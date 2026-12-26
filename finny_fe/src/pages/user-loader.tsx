@@ -1,7 +1,8 @@
 import { EApiErrorCode } from '@finny/shared';
 import { useParams } from 'react-router';
 
-import { ForbiddenState, NotFoundState } from '@/components/common';
+import { NotFoundState } from '@/components/common';
+import { RefusedScreen } from '@/features/access';
 import { useUserQuery } from '@/features/user';
 import { hasErrorCode } from '@/lib';
 import { Skeleton } from '@mindra-ui';
@@ -19,7 +20,7 @@ interface IUserLoaderProps {
 /**
  * Loads the account of a `system/users/:id` route for the pages under it. The backend decides
  * who may see it: a CEO without View on FIN-01 still opens an administrator's account, to lock
- * it in an emergency (FIN-01 QT-10a).
+ * it in an emergency (FIN-01 QT-10a). It logs a refusal itself.
  */
 export const UserLoader = ({ children }: IUserLoaderProps) => {
   const { id = '' } = useParams();
@@ -31,7 +32,7 @@ export const UserLoader = ({ children }: IUserLoaderProps) => {
     return <NotFoundState />;
   }
   if (hasErrorCode(error, EApiErrorCode.PermissionDenied, EApiErrorCode.Forbidden)) {
-    return <ForbiddenState />;
+    return <RefusedScreen />;
   }
   // A failed background refetch keeps showing the account already on screen.
   if (!user) throw error;

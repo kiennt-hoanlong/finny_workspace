@@ -1,6 +1,6 @@
 # TC-16: thiếu quyền thì về Trang chủ
 
-Last run: chưa chạy
+Last run: 2026-12-26 (PR 1: 18 case PASS; 10 case của PR 2, PR 3 chưa chạy)
 Last synced: 2026-12-26
 
 <!-- Mode: Mixed -->
@@ -21,31 +21,37 @@ Dữ liệu chung: ma trận quyền nạp sẵn trừ khi case nói khác. KT: 
 
 | ID | Nhánh | Điều kiện và thao tác | Kết quả mong đợi | Kết quả | Ảnh |
 | --- | --- | --- | --- | --- | --- |
-| H01 | mục 6 dòng 11 | PR 1. KT gõ thẳng /system/users | Bị đưa về; dòng nhật ký ghi /system/users, ô Xem FIN-01; bấm Đóng thì ở lại Trang chủ | | |
-| H02 | 4.3 bước 2b | PR 1. NS mở Nhân viên ở Hoàn Long, chuyển sang Mindra, bấm Back | Lúc chuyển: về Trang chủ, không có hộp, không thêm dòng. Sau Back: vẫn ở Mindra, bị đưa về | | |
-| H03 | QT-34 h | TQ mở lần lượt mọi địa chỉ cần ô quyền: PR 1 là 11 địa chỉ /system, PR 2 đủ 53 | Địa chỉ nào cũng bị đưa về, mỗi lần đúng một dòng. Trang mới chưa khai ô thì test đỏ | | |
+| H01 | mục 6 dòng 11 | PR 1. KT gõ thẳng /system/users | Bị đưa về; dòng nhật ký ghi /system/users, ô Xem FIN-01; bấm Đóng thì ở lại Trang chủ | PASS | artifacts/H01-buoc-1-ke-toan-ve-trang-chu.png |
+| H02 | 4.3 bước 2b | PR 1. NS mở Nhân viên ở Hoàn Long, chuyển sang Mindra, bấm Back | Lúc chuyển: về Trang chủ, không có hộp, không thêm dòng. Sau Back: vẫn ở Mindra, bị đưa về | PASS | artifacts/H02-buoc-1-nhan-vien-o-hoan-long.png, artifacts/H02-buoc-2-chuyen-sang-mindra.png, artifacts/H02-buoc-3-back-ve-trang-chu.png |
+| H03 | QT-34 h | TQ mở lần lượt mọi địa chỉ cần ô quyền: PR 1 là 11 địa chỉ /system, PR 2 đủ 53 | Địa chỉ nào cũng bị đưa về, mỗi lần đúng một dòng. Trang mới chưa khai ô thì test đỏ | PASS (phần PR 1) |  |
 | H04 | FIN-03 QT-19 | PR 2. QL gõ thẳng Thêm, Sửa, Nhập đối tác từ Excel | Bị đưa về cả ba lần; dòng nhật ký ghi ô Tạo, Sửa, Tạo | | |
 | H05 | FIN-13 4.7 1a | PR 2. QL gõ thẳng /ledger/journal | Bị đưa về; hộp ghi "Bạn không có quyền xem sổ kế toán tại Hoàn Long. Hãy liên hệ quản trị viên" | | |
 | H06 | FIN-13 2.1 | PR 2. QL gõ thẳng địa chỉ thêm, sửa nháp, sửa đã ghi sổ và đảo một bút toán | Bị đưa về cả bốn lần; hộp dùng câu chung MSG-CHUNG-01 | | |
-| E01 | mục 6 dòng 11 | PR 1. Sau H01 bấm Back, rồi Forward | Không gặp lại /system/users, hộp không hiện lại, không thêm dòng | | |
-| E02 | MSG-CHUNG-01 | PR 1. Hộp đang mở thì tải lại trang | Ở Trang chủ, không còn hộp, không thêm dòng | | |
-| E03 | QT-34 h | PR 1. Lời báo bị trả 429 hoặc mất mạng | Vẫn về Trang chủ có hộp; không hiện lỗi khác; không tự gửi lại | | |
-| E04 | UC 4.1 | PR 1. Khách gõ /system/users rồi đăng nhập bằng một người giữ Kế toán ở cả hai pháp nhân, pháp nhân mặc định đang ngừng hoạt động | Bị đưa về; Trang chủ vẫn có câu báo của lần đăng nhập về pháp nhân mặc định | | |
-| E05 | 6b | PR 1. TQ gõ thẳng /system/users | Bị đưa về; Trang chủ hiện câu 6b phía sau hộp; không chuyển trang lần nữa | | |
-| E06 | QT-34 h | PR 1. TQ gõ thẳng Pháp nhân, Nhân viên, Vai trò và quyền | Bị đưa về; mỗi trang đúng một dòng; không có lời gọi /companies/actions, /employees/actions, /roles | | |
-| E07 | FIN-21 4.9 bước 4 | PR 1. Người không có ô nào của Hệ thống nhưng có đề nghị gửi Tổng giám đốc mở /system, câu trả lời về chậm | Chờ, rồi mở Xác nhận của Tổng giám đốc; không ghé Trang chủ, không có hộp, không có dòng | | |
-| E08 | QT-10a f | PR 1. Người giữ Tổng giám đốc ở Hoàn Long và Thủ quỹ ở Mindra, đang làm việc ở Mindra, mở chi tiết một quản trị viên, rồi chi tiết một người thường | Lần đầu mở được và có nút Khóa khẩn; lần sau bị đưa về, đúng một dòng do máy chủ ghi | | |
-| E09 | QT-26 | PR 1. Đang ở trang Nhân viên, phiên được cập nhật và mất ô Xem | Về Trang chủ có hộp; trình duyệt không gửi lời báo | | |
-| E10 | QT-26 | PR 1. Như E09, đang mở biểu mẫu chưa lưu | Như E09; dữ liệu đang nhập mất, không có gì được lưu | | |
-| E11 | FIN-21 4.9 | PR 1. Như E07 nhưng câu trả lời là lỗi | Bị đưa về; không treo ở trang trống | | |
+| E01 | mục 6 dòng 11 | PR 1. Sau H01 bấm Back, rồi Forward | Không gặp lại /system/users, hộp không hiện lại, không thêm dòng | PASS |  |
+| E02 | MSG-CHUNG-01 | PR 1. Hộp đang mở thì tải lại trang | Ở Trang chủ, không còn hộp, không thêm dòng | PASS |  |
+| E03 | QT-34 h | PR 1. Lời báo bị trả 429 hoặc mất mạng | Vẫn về Trang chủ có hộp; không hiện lỗi khác; không tự gửi lại | PASS |  |
+| E04 | UC 4.1 | PR 1. Khách gõ /system/users rồi đăng nhập bằng một người giữ Kế toán ở cả hai pháp nhân, pháp nhân mặc định đang ngừng hoạt động | Bị đưa về; Trang chủ vẫn có câu báo của lần đăng nhập về pháp nhân mặc định | PASS |  |
+| E05 | 6b | PR 1. TQ gõ thẳng /system/users | Bị đưa về; Trang chủ hiện câu 6b phía sau hộp; không chuyển trang lần nữa | PASS |  |
+| E06 | QT-34 h | PR 1. TQ gõ thẳng Pháp nhân, Nhân viên, Vai trò và quyền | Bị đưa về; mỗi trang đúng một dòng; không có lời gọi /companies/actions, /employees/actions, /roles | PASS |  |
+| E07 | FIN-21 4.9 bước 4 | PR 1. Người không có ô nào của Hệ thống nhưng có đề nghị gửi Tổng giám đốc mở /system, câu trả lời về chậm | Chờ, rồi mở Xác nhận của Tổng giám đốc; không ghé Trang chủ, không có hộp, không có dòng | PASS |  |
+| E08 | QT-10a f | PR 1. Người giữ Tổng giám đốc ở Hoàn Long và Thủ quỹ ở Mindra, đang làm việc ở Mindra, mở chi tiết một quản trị viên, rồi chi tiết một người thường | Lần đầu mở được và có nút Khóa khẩn; lần sau bị đưa về, đúng một dòng do máy chủ ghi | PASS | artifacts/E08-buoc-1-tong-giam-doc-mo-quan-tri-vien.png |
+| E09 | QT-26 | PR 1. Đang ở trang Nhân viên, phiên được cập nhật và mất ô Xem | Về Trang chủ có hộp; trình duyệt không gửi lời báo | PASS |  |
+| E10 | QT-26 | PR 1. Như E09, đang mở biểu mẫu chưa lưu | Như E09; dữ liệu đang nhập mất, không có gì được lưu | PASS |  |
+| E11 | FIN-21 4.9 | PR 1. Như E07 nhưng câu trả lời là lỗi | Bị đưa về; không treo ở trang trống | PASS |  |
 | E12 | FIN-02 4b, FIN-13 2.1 | PR 2. QTV gõ thẳng /catalogs/accounts, /ledger và /ledger/entries/new | Bị đưa về; hộp dùng câu riêng dành cho vai trò Quản trị | | |
 | E13 | FIN-03 4.2 1a | PR 2. QTV có thêm vai trò Quản lý gõ thẳng Thêm đối tác | Bị đưa về; hộp ghi "Người giữ vai trò Quản trị không thêm, sửa, xóa đối tác được. Hãy nhờ kế toán" | | |
 | E14 | issue #12 | PR 2. NS mở /catalogs; rồi người chỉ có Xem FIN-03 mở /catalogs | NS bị đưa về; người kia mở được và chỉ thấy nhóm Đối tác | | |
 | E15 | FIN-02 4.10 | PR 2. QL gõ thẳng /catalogs/voucher-types/new | Bị đưa về; dòng nhật ký ghi ô Tạo FIN-02 | | |
 | E16 | FIN-03 4b | PR 3. Hai thẻ cùng mở danh bạ; thẻ B chuyển sang pháp nhân không có quyền; ở thẻ A bấm trang kế tiếp | Thẻ A về Trang chủ có hộp; mỗi lần đọc bị từ chối một dòng, trình duyệt không báo thêm | | |
 | E17 | QT-33 d | PR 3. Đang ở danh sách tài khoản, bị tắt ô Xem trong ma trận, rồi đổi bộ lọc | Như E16 | | |
-| R01 | 5b, TASK-1317 | PR 1. Người không có vai trò gõ thẳng /system/users | Vẫn về Hồ sơ của tôi có hộp, một dòng | | |
-| R02 | 5c, TASK-1313 | PR 1. Người đã nghỉ việc gõ thẳng /system/users | Vẫn về Hồ sơ của tôi, không có hộp, một dòng | | |
-| R03 | — | PR 1. TQ mở bảy địa chỉ không cần ô quyền, kể cả /cash và một địa chỉ không có | Như trước khi sửa: không bị đưa về, không có hộp, không gửi lời báo | | |
-| R04 | 3c | PR 1. KT ở pháp nhân ngừng hoạt động mở trang có quyền, rồi trang thiếu quyền | Trang đầu mở được để xem; trang sau bị đưa về | | |
+| R01 | 5b, TASK-1317 | PR 1. Người không có vai trò gõ thẳng /system/users | Vẫn về Hồ sơ của tôi có hộp, một dòng | PASS |  |
+| R02 | 5c, TASK-1313 | PR 1. Người đã nghỉ việc gõ thẳng /system/users | Vẫn về Hồ sơ của tôi, không có hộp, một dòng | PASS |  |
+| R03 | — | PR 1. TQ mở bảy địa chỉ không cần ô quyền, kể cả /cash và một địa chỉ không có | Như trước khi sửa: không bị đưa về, không có hộp, không gửi lời báo | PASS |  |
+| R04 | 3c | PR 1. KT ở pháp nhân ngừng hoạt động mở trang có quyền, rồi trang thiếu quyền | Trang đầu mở được để xem; trang sau bị đưa về | PASS |  |
 | R05 | QT-34 h | PR 3. Bấm Lưu trong một trang đang mở được và bị từ chối | Câu báo tại chỗ như trước, không rời trang | | |
+
+## Ghi chú lần chạy 2026-12-26 (PR 1)
+
+- Chạy trên Chrome với máy chủ, Postgres và Redis thật, đếm dòng Bị từ chối trong bảng `audit_logs`: H01, H02, H03 (đủ 11 địa chỉ), E01, E02, E08, và R03 trừ Trang chủ, yêu cầu đổi mã đối tác. Mỗi lần bị đưa về có đúng một dòng.
+- Chạy bằng test của frontend: E03, E05, E06, E07, E09, E10, E11, R04 và phần câu báo đăng nhập của E04 (`finny_fe/src/refused-screens.test.tsx`); R01, R02 (`finny_fe/src/router.test.tsx`).
+- Ngoài phạm vi, có từ trước: ở E08, Tổng giám đốc mở được trang quản trị viên nhưng trang tự đọc danh sách vai trò (`GET /users/:id/company-roles`) và bị từ chối, nên nhật ký có một dòng Bị từ chối dù người đó không làm gì sai.

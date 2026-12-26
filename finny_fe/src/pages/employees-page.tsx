@@ -4,8 +4,8 @@ import { EAuditModule, EPermissionAction } from '@finny/shared';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router';
 
-import { ErrorState, ForbiddenState, ListSkeleton, PageTitle } from '@/components/common';
-import { AdminTabs, usePermission } from '@/features/access';
+import { ErrorState, ListSkeleton, PageTitle } from '@/components/common';
+import { AdminTabs, PermissionGate } from '@/features/access';
 import { useSessionQuery } from '@/features/auth';
 import {
   EmployeeBreadcrumb,
@@ -22,21 +22,14 @@ import styles from './user-page.module.css';
 
 const LOADING_ROWS = 6;
 
-/**
- * FIN-01 UC 4.8, step 1 (Figma 739:101223): the records of the working company to anyone with
- * View of the FIN-01-HR row; "Thêm nhân viên" for HR only (2a).
- */
-export const EmployeesPage = () => {
+const EmployeesContent = () => {
   const { t } = useTranslation('employee');
-  const canView = usePermission(EAuditModule.Fin01Hr, EPermissionAction.View);
   const company = useSessionQuery().data?.activeCompany;
   const { data: actions } = useEmployeeListActionsQuery();
   const [isCreating, setIsCreating] = useState(false);
   const navigate = useNavigate();
   // "Đã xóa hồ sơ nhân viên NV012" (Bảng 3.6), handed over by the record page.
   const notice = useArrivalNotice();
-
-  if (!canView) return <ForbiddenState />;
 
   return (
     <section className={styles.page}>
@@ -81,3 +74,13 @@ export const EmployeesPage = () => {
     </section>
   );
 };
+
+/**
+ * FIN-01 UC 4.8, step 1 (Figma 739:101223): the records of the working company to anyone with
+ * View of the FIN-01-HR row; "Thêm nhân viên" for HR only (2a).
+ */
+export const EmployeesPage = () => (
+  <PermissionGate action={EPermissionAction.View} module={EAuditModule.Fin01Hr}>
+    <EmployeesContent />
+  </PermissionGate>
+);
