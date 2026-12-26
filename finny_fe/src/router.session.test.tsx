@@ -286,7 +286,8 @@ describe('Back after logging out (6a)', () => {
     await userEvent.type(await screen.findByLabelText('Mật khẩu hiện tại'), 'old-password1');
     await userEvent.type(screen.getByLabelText('Mật khẩu mới'), 'new-password1');
     await userEvent.type(screen.getByLabelText('Nhập lại mật khẩu mới'), 'new-password1');
-    await userEvent.click(screen.getByRole('button', { name: 'Đổi mật khẩu' }));
+    const dialog = screen.getByRole('dialog', { name: 'Đổi mật khẩu' });
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Lưu' }));
     expect(
       await screen.findByText('Đã đổi mật khẩu. Hãy đăng nhập lại bằng mật khẩu mới'),
     ).toBeInTheDocument();
@@ -296,6 +297,19 @@ describe('Back after logging out (6a)', () => {
     await go(-1);
 
     await expectLogin(ENDED);
+  });
+
+  it('asks about the session before the change of a temporary password opens (E64)', async () => {
+    beSignedIn({ ...signedInUser, mustChangePassword: true });
+    const { go, settle } = renderApp('/change-password');
+    expect(await screen.findByLabelText('Mật khẩu hiện tại')).toBeInTheDocument();
+    await settle();
+    expect(checkCount()).toBe(1);
+
+    endSession(SessionEndedByRoleChange);
+    await go('/change-password');
+
+    await expectLogin(ROLE_CHANGED);
   });
 
   it('names the one who logged out last (E13)', async () => {

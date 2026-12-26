@@ -20,6 +20,7 @@ Ba bug cùng gốc, hạn 31/12/2026: TASK-1339, TASK-1335, TASK-1338. Lane high
 ## Quyết định kỹ thuật
 
 - **Một cơ chế, một chỗ đặt.** `SessionGate` là phần tử của route không đường dẫn đang giữ `errorElement` trong `router.tsx` ("Inside the frame…"), nằm trong `AppLayout`, trên mọi trang. Trang thêm sau này vào danh sách con đó là được kiểm, không phải gọi gì. H17 đi hết bảng route để giữ điều này. Không dùng `loader` của React Router: `loader` làm trễ lúc trang đích được dựng, mà luồng sau đăng nhập và luồng chuyển pháp nhân đang dựa vào việc trang đích dựng ngay (`flushSync`, xem chú thích ở `leaveSession` trong `features/auth/hooks.ts` và `useSwitchCompanyMutation` trong `use-working-company.ts`).
+- **Màn hình đổi mật khẩu lần đầu (TASK-1349, PR #188) nằm ngoài `AppLayout`** nên có một `SessionGate` riêng ở `router.tsx`. H17 đi hết bảng route nên báo đỏ nếu một trang sau đăng nhập không nằm dưới cổng nào (E64).
 - **Kiểm phiên là một lời gọi API thường qua `apiClient`.** Phiên đã hết thì lời gọi nhận 401 và đi đúng đường đã có: đổi token một lần, rồi `onSessionEnd`, rồi `useSessionEndRedirect`. Không có đường về đăng nhập thứ hai. Lời kiểm đặt `retry: false`, `staleTime: Infinity`, `gcTime: 0`, `networkMode: 'always'` (mất mạng thì lỗi ngay, không treo chờ mạng), tắt đọc lại khi cửa sổ lấy lại tiêu điểm, chờ tối đa 3 giây, không chạy theo đồng hồ.
 - **Khi nào kiểm, khi nào che trang (quyết định A, H):**
 

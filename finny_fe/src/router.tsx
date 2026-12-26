@@ -115,16 +115,17 @@ export const routes: RouteObject[] = [
         element: <RequireAuth refusalReport={<ResignedScreenReport />} />,
         children: [
           // Outside the frame: whoever is on a temporary password has no other page (FIN-01 UC 4.2, 1a).
+          // The session is asked about here too, as for the pages in the frame.
           {
-            path: CHANGE_PASSWORD_PATH,
-            element: <ChangePasswordPage />,
+            element: <SessionGate renderError={renderCheckError} />,
             errorElement: <RouteError />,
+            children: [{ path: CHANGE_PASSWORD_PATH, element: <ChangePasswordPage /> }],
           },
           {
             element: <AppLayout />,
             children: [
               {
-                // Every page goes here: the session is asked about before it opens (FIN-01 UC 4.1, 6a).
+                // Every page of the frame goes here: the session is asked about before it opens (FIN-01 UC 4.1, 6a).
                 element: <SessionGate renderError={renderCheckError} />,
                 // Inside the frame: a failing page keeps the side menu and the header.
                 errorElement: <RouteError />,
