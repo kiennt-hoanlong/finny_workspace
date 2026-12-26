@@ -1,11 +1,12 @@
 import { useState } from 'react';
 
+import { EApiErrorCode, PAYROLL_REJECT_REASON_MAX_LENGTH } from '@finny/shared';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 
-import { PASSWORD_REFUSAL_CODES, PasswordConfirmationError } from '@/features/auth';
-import { formatVnDateTime, hasErrorCode } from '@/lib';
+import { ConfirmPasswordDialog } from '@/features/auth';
+import { hasErrorCode } from '@/lib';
 import {
   Button,
   Callout,
@@ -23,12 +24,9 @@ import {
 } from '@mindra-ui';
 
 import { approvalFormSchema } from '../schemas';
-import {
-  useApprovePayrollRequestMutation,
-  usePayrollApprovalQuery,
-  useRejectPayrollRequestMutation,
-} from '../use-payroll-requests';
-import { ApprovalCompareTable } from './approval-compare-table';
+import { usePayrollApproval } from '../use-payroll-approval';
+import { usePayrollApprovalQuery, useRejectPayrollRequestMutation } from '../use-payroll-requests';
+import { ApprovalDetails } from './approval-details';
 import styles from './employee.module.css';
 import { useRefusalText } from './use-refusal-text';
 
@@ -41,134 +39,105 @@ interface IApprovalDialogProps {
 }
 
 /**
- * "Duyệt đề nghị đổi tài khoản nhận lương" (Figma 736:296659) and the rejection without a reason
- * (739:102177). Approving asks for the password in the dialog (QT-03b); the document opens with
- * TASK-1148, only its name shows.
+ * "Xác nhận đề nghị đổi tài khoản nhận lương" (confirming steps 2 to 4, Figma 736:296659) and the
+ * rejection without a reason (739:102177). "Xác nhận" asks for the password once the request can
+ * still be confirmed; an owner whose account is locked leaves only "Từ chối" (D3g).
  */
 export const ApprovalDialog = ({ requestId, onClose, onDecided }: IApprovalDialogProps) => {
   const { t } = useTranslation('employee');
   const refusal = useRefusalText();
   const { data: approval, error } = usePayrollApprovalQuery(requestId);
-  const approve = useApprovePayrollRequestMutation();
+  const decided = (key: string): void => {
+    if (!approval) return;
+    const kind = t(`pending.kind.${approval.kind}`);
+    onDecided(t(key, { kind, code: approval.employee.code }));
+  };
+  const approve = usePayrollApproval({ requestId, onApproved: () => decided('done.approved') });
   const reject = useRejectPayrollRequestMutation();
   const form = useForm<TApprovalFormValues>({
     resolver: zodResolver(approvalFormSchema),
-    defaultValues: { reason: '', password: '' },
+    defaultValues: { reason: '' },
   });
   const [isReasonMissing, setIsReasonMissing] = useState(false);
-  const failure = approve.error ?? reject.error ?? error;
-  const isPasswordRefused = hasErrorCode(approve.error, ...PASSWORD_REFUSAL_CODES);
+  const failure = reject.error ?? approve.error ?? error;
+  // D3c names the company of the record (MSG-CHUNG-08), whichever company is being worked at.
+  const failureText = hasErrorCode(failure, EApiErrorCode.CompanyInactive)
+    ? t('approval.companyInactive', { company: approval?.company.name })
+    : refusal(failure);
 
   const handleReject = (): void => {
-    const reason = form.getValues('reason');
-    if (!approval) return;
-    if (!reason.trim()) {
-      setIsReasonMissing(true);
-      return;
-    }
-    reject.mutate(
-      { id: requestId, reason },
-      { onSuccess: () => onDecided(t('done.rejected', { code: approval.employee.code })) },
-    );
+    const reason = form.getValues('reason').trim();
+    setIsReasonMissing(!reason);
+    if (!reason) return;
+    reject.mutate({ id: requestId, reason }, { onSuccess: () => decided('done.rejected') });
   };
   const handleApprove = (): void => {
-    if (!approval) return;
-    approve.mutate(
-      { id: requestId, password: form.getValues('password') },
-      { onSuccess: () => onDecided(t('done.approved', { code: approval.employee.code })) },
-    );
+    reject.reset();
+    approve.start();
   };
 
   return (
-    <Dialog open className={styles.dialog} onOpenChange={onClose}>
-      <DialogHeader>
-        <DialogTitle>{t('approval.title')}</DialogTitle>
+    <>
+      <Dialog open className={styles.dialog} onOpenChange={onClose}>
+        <DialogHeader>
+          <DialogTitle>{t('approval.title')}</DialogTitle>
+          {approval ? (
+            <DialogDescription>
+              {t('approval.description', {
+                code: approval.employee.code,
+                name: approval.employee.name,
+                company: `${approval.company.code} · ${approval.company.name}`,
+              })}
+            </DialogDescription>
+          ) : null}
+        </DialogHeader>
         {approval ? (
-          <DialogDescription>
-            {t('approval.description', {
-              code: approval.employee.code,
-              name: approval.employee.name,
-              company: `${approval.company.code} · ${approval.company.name}`,
-            })}
-          </DialogDescription>
-        ) : null}
-      </DialogHeader>
-      {approval ? (
-        <div className={styles.dialogBody}>
-          <ApprovalCompareTable approval={approval} />
-          {approval.inUseBy ? (
-            <Callout title={t('approval.inUse', { code: approval.inUseBy })} tone="warning" />
+          <div className={styles.dialogBody}>
+            <ApprovalDetails approval={approval} />
+            {approval.isOwnerLocked ? (
+              <Callout title={t('error.PAYROLL_OWNER_LOCKED')} tone="warning" />
+            ) : null}
+            <Field data-invalid={isReasonMissing}>
+              <FieldLabel htmlFor="approval-reason">{t('approval.rejectReason')}</FieldLabel>
+              <Input
+                aria-invalid={isReasonMissing ? true : undefined}
+                id="approval-reason"
+                maxLength={PAYROLL_REJECT_REASON_MAX_LENGTH}
+                placeholder={t('approval.rejectReasonPlaceholder')}
+                {...form.register('reason')}
+              />
+              <p className={cn(styles.note, 'mindra-text-xs-regular')}>
+                {t('approval.reasonHint')}
+              </p>
+              {isReasonMissing ? (
+                <FieldError>{t('error.REJECT_REASON_REQUIRED')}</FieldError>
+              ) : null}
+            </Field>
+          </div>
+        ) : (
+          !error && <Skeleton aria-busy="true" className={styles.empty} />
+        )}
+        {failureText ? <Callout title={failureText} tone="destructive" /> : null}
+        <DialogFooter className={styles.dialogFooter}>
+          <Button onClick={onClose} type="button" variant="outline">
+            {t('action.no')}
+          </Button>
+          <Button
+            disabled={!approval || reject.isPending}
+            onClick={handleReject}
+            type="button"
+            variant="destructive"
+          >
+            {t('action.reject')}
+          </Button>
+          {approval && !approval.isOwnerLocked ? (
+            <Button disabled={approve.isPending} onClick={handleApprove} type="button">
+              {t('action.approve')}
+            </Button>
           ) : null}
-          <dl className={cn(styles.pairs, 'mindra-text-sm-regular')}>
-            <div className={styles.pair}>
-              <dt>{t('approval.submittedBy')}</dt>
-              <dd>
-                {t('format.sentBy', {
-                  name: approval.submittedBy,
-                  time: formatVnDateTime(new Date(approval.submittedAt)),
-                })}
-              </dd>
-            </div>
-            <div className={styles.pair}>
-              <dt>{t('approval.reason')}</dt>
-              <dd>{approval.reason}</dd>
-            </div>
-            <div className={styles.pair}>
-              <dt>{t('approval.document')}</dt>
-              <dd>{approval.documentName}</dd>
-            </div>
-          </dl>
-          <Callout title={t('approval.checkTitle')} tone="warning">
-            {t('approval.checkDetail')}
-          </Callout>
-          <Field>
-            <FieldLabel htmlFor="approval-reason">{t('approval.rejectReason')}</FieldLabel>
-            <Input
-              aria-invalid={isReasonMissing ? true : undefined}
-              id="approval-reason"
-              placeholder={t('approval.rejectReasonPlaceholder')}
-              {...form.register('reason')}
-            />
-            {isReasonMissing ? <FieldError>{t('error.REJECT_REASON_REQUIRED')}</FieldError> : null}
-          </Field>
-          <Field>
-            <FieldLabel htmlFor="approval-password">{t('approval.password')}</FieldLabel>
-            <Input
-              autoComplete="current-password"
-              id="approval-password"
-              type="password"
-              {...form.register('password')}
-            />
-            <p className={cn(styles.note, 'mindra-text-xs-regular')}>
-              {t('approval.passwordHint')}
-            </p>
-          </Field>
-          {isPasswordRefused ? (
-            <PasswordConfirmationError attemptedAt={approve.submittedAt} error={approve.error} />
-          ) : null}
-          {failure && !isPasswordRefused ? (
-            <Callout title={refusal(failure) ?? ''} tone="destructive" />
-          ) : null}
-        </div>
-      ) : (
-        !error && <Skeleton aria-busy="true" className={styles.empty} />
-      )}
-      <DialogFooter className={styles.dialogFooter}>
-        <Button onClick={onClose} type="button" variant="outline">
-          {t('action.close')}
-        </Button>
-        <Button
-          disabled={!approval || reject.isPending}
-          onClick={handleReject}
-          type="button"
-          variant="destructive"
-        >
-          {t('action.reject')}
-        </Button>
-        <Button disabled={!approval || approve.isPending} onClick={handleApprove} type="button">
-          {t('action.approve')}
-        </Button>
-      </DialogFooter>
-    </Dialog>
+        </DialogFooter>
+      </Dialog>
+      <ConfirmPasswordDialog {...approve.passwordDialog} />
+    </>
   );
 };

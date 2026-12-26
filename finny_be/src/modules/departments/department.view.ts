@@ -7,6 +7,7 @@ export const DEPARTMENT_SELECT = {
   name: true,
   parentId: true,
   status: true,
+  isHrDepartment: true,
   updatedAt: true,
   head: { select: { id: true, fullName: true } },
 } as const satisfies Prisma.DepartmentSelect;
@@ -23,6 +24,7 @@ export const toDepartment = ({
   name,
   parentId,
   status,
+  isHrDepartment,
   head,
   updatedAt,
 }: TDepartmentRow): IDepartment => ({
@@ -32,5 +34,6 @@ export const toDepartment = ({
   parentId,
   head: head && { employeeId: head.id, name: head.fullName },
   status,
+  isHrDepartment,
   updatedAt: updatedAt.toISOString(),
 });

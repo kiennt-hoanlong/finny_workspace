@@ -30,6 +30,8 @@ export const ENotificationKind = {
   CompanyReactivatedControl: 'CONTROL_COMPANY_REACTIVATED',
   DepartmentHeadSetControl: 'CONTROL_DEPARTMENT_HEAD_SET',
   DepartmentHeadRemovedControl: 'CONTROL_DEPARTMENT_HEAD_REMOVED',
+  DepartmentHrFlagSetControl: 'CONTROL_DEPARTMENT_HR_FLAG_SET',
+  DepartmentHrFlagRemovedControl: 'CONTROL_DEPARTMENT_HR_FLAG_REMOVED',
   RoleRemovedControl: 'CONTROL_ROLE_REMOVED',
   RoleCellsSwitchedOnControl: 'CONTROL_ROLE_CELLS_SWITCHED_ON',
   RoleRenamedControl: 'CONTROL_ROLE_RENAMED',
@@ -260,6 +262,17 @@ export interface IDepartmentHeadRemovedNotice extends ICompanyNotice {
 /** A head set, or changed to another person (QT-17 e). */
 export interface IDepartmentHeadSetNotice extends IDepartmentHeadRemovedNotice {
   headName: string;
+}
+
+/** The mark "Là Bộ phận Nhân sự" taken off a department (QT-17 h). */
+export interface IDepartmentHrFlagRemovedNotice extends ICompanyNotice {
+  departmentName: string;
+}
+
+/** The mark set: its head now confirms payroll account requests (QT-17 h, QT-44.5). */
+export interface IDepartmentHrFlagSetNotice extends IDepartmentHrFlagRemovedNotice {
+  /** `null`: the department has no head yet. */
+  headName: string | null;
 }
 
 /** A code change request, as its notices name it. */
@@ -597,6 +610,8 @@ export interface INotificationPayloads {
   [ENotificationKind.CompanyReactivatedControl]: ICompanyNotice;
   [ENotificationKind.DepartmentHeadSetControl]: IDepartmentHeadSetNotice;
   [ENotificationKind.DepartmentHeadRemovedControl]: IDepartmentHeadRemovedNotice;
+  [ENotificationKind.DepartmentHrFlagSetControl]: IDepartmentHrFlagSetNotice;
+  [ENotificationKind.DepartmentHrFlagRemovedControl]: IDepartmentHrFlagRemovedNotice;
   [ENotificationKind.RoleRemovedControl]: IRoleAssignedNotice;
   [ENotificationKind.RoleCellsSwitchedOnControl]: IRoleCellsNotice;
   [ENotificationKind.RoleRenamedControl]: IRoleRenamedNotice;

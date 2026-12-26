@@ -43,7 +43,6 @@
     "markMistaken": "Sửa ngày nghỉ ghi nhầm",
     "changeRehire": "Sửa ngày làm việc lại",
     "cancelRehire": "Hủy làm việc lại",
-    "withdraw": "Rút đề nghị",
     "reveal": "Hiện",
     "cancel": "Hủy",
     "close": "Đóng",
@@ -52,8 +51,9 @@
     "saveAnyway": "Vẫn lưu",
     "fixAgain": "Sửa lại",
     "recordAnyway": "Vẫn ghi nhận",
-    "approve": "Duyệt",
-    "reject": "Từ chối"
+    "approve": "Xác nhận",
+    "reject": "Từ chối",
+    "no": "Không"
   },
   "viewOnly": "Chỉ người giữ vai trò Nhân sự thêm, sửa được",
   "tab": {
@@ -86,48 +86,33 @@
     "holder": "Tên chủ tài khoản",
     "changedAt": "Lần đổi gần nhất",
     "none": "Chưa có tài khoản nhận lương",
-    "pendingNote": "Đã có một đề nghị chờ duyệt nên chưa gửi được đề nghị mới.",
-    "profileNote": "Muốn đổi tài khoản nhận lương, hãy đưa giấy tờ ngân hàng cho bộ phận Nhân sự."
+    "hint": {
+      "NOT_LINKED": "{{code}} chưa nối tài khoản người dùng nên nhân viên chưa gửi được đề nghị đổi tài khoản nhận lương. Hãy thêm tài khoản người dùng cho nhân viên và nối với hồ sơ này trước",
+      "RESIGNED_NO_LOGIN": "{{code}} đã nghỉ việc và không có tài khoản đăng nhập được nên không đổi được tài khoản nhận lương"
+    }
   },
   "pending": {
-    "title": "Chờ duyệt: đổi tài khoản nhận lương",
-    "detail": "{{name}} gửi lúc {{time}}. Người duyệt: {{role}}. Tài khoản đang dùng vẫn được dùng tới khi có quyết định.",
-    "withdrawTitle": "Rút đề nghị",
-    "withdrawConfirm": "Rút đề nghị đổi tài khoản nhận lương của {{code}}? Đề nghị sẽ không còn chờ duyệt"
+    "title": "Chờ xác nhận: {{kind}} tài khoản nhận lương",
+    "detail": "{{name}} gửi lúc {{time}}. Người xác nhận: {{role}}. Tài khoản đang dùng vẫn được dùng tới khi có quyết định.",
+    "detailNoRole": "{{name}} gửi lúc {{time}}. Tài khoản đang dùng vẫn được dùng tới khi có quyết định.",
+    "kind": {
+      "ADD": "nhập",
+      "CHANGE": "đổi",
+      "REMOVE": "bỏ"
+    }
   },
-  "approverRole": {
-    "CHIEF_ACCOUNTANT": "Kế toán trưởng",
+  "confirmerRole": {
+    "HR_HEAD": "Trưởng bộ phận nhân sự",
     "CEO": "Tổng giám đốc"
   },
   "requests": {
     "title": "Đề nghị đổi tài khoản nhận lương",
-    "statusFilter": "Trạng thái",
-    "empty": "Chưa có đề nghị nào",
-    "submittedAt": "Ngày gửi",
-    "newAccountNo": "Tài khoản mới",
-    "bank": "Ngân hàng",
-    "submittedBy": "Người gửi",
-    "kind": "Loại",
-    "decidedBy": "Người duyệt",
-    "status": "Trạng thái",
-    "rejectReason": "Lý do từ chối",
-    "document": "Giấy tờ"
-  },
-  "requestKind": {
-    "ADD": "Nhập",
-    "CHANGE": "Đổi",
-    "REMOVE": "Bỏ"
-  },
-  "requestStatus": {
-    "PENDING": "Chờ duyệt",
-    "APPROVED": "Đã duyệt",
-    "REJECTED": "Bị từ chối",
-    "WITHDRAWN": "Đã rút"
+    "empty": "Chưa có đề nghị nào"
   },
   "form": {
     "createTitle": "Thêm nhân viên",
     "editTitle": "Sửa hồ sơ {{code}}",
-    "description": "{{company}} · số CCCD, mã số thuế cá nhân, số sổ BHXH, số tài khoản được che sau khi lưu",
+    "description": "{{company}} · số CCCD, mã số thuế cá nhân, số sổ BHXH được che sau khi lưu",
     "code": "Mã nhân viên",
     "fullName": "Họ và tên",
     "fullNamePlaceholder": "Nhập họ và tên",
@@ -209,7 +194,7 @@
     "to": "Đến ngày"
   },
   "approval": {
-    "title": "Duyệt đề nghị đổi tài khoản nhận lương",
+    "title": "Xác nhận đề nghị đổi tài khoản nhận lương",
     "description": "{{code}} {{name}} · {{company}}",
     "info": "Thông tin",
     "current": "Đang dùng",
@@ -217,13 +202,13 @@
     "submittedBy": "Người gửi",
     "reason": "Lý do đổi",
     "document": "Giấy tờ ngân hàng",
-    "inUse": "Lưu ý: số tài khoản mới đang là tài khoản nhận lương của {{code}}",
+    "inUse": "Lưu ý: số tài khoản mới đang là tài khoản nhận lương của {{code}} tại {{company}}",
     "checkTitle": "Hãy đối chiếu với giấy tờ ngân hàng nhân viên đưa",
-    "checkDetail": "Bấm Duyệt sẽ hỏi lại mật khẩu. Bấm Từ chối phải nhập lý do.",
-    "rejectReason": "Lý do từ chối",
+    "checkDetail": "Bấm Xác nhận sẽ hỏi lại mật khẩu. Bấm Từ chối phải nhập lý do.",
+    "rejectReason": "Lý do",
     "rejectReasonPlaceholder": "Nhập lý do khi từ chối",
-    "password": "Mật khẩu của bạn",
-    "passwordHint": "Nhập lại mật khẩu của bạn để xác nhận"
+    "reasonHint": "Lý do này hiện cho nhân viên ở trang Hồ sơ của tôi",
+    "companyInactive": "{{company}} đang ngừng hoạt động nên chỉ xem được. Hãy chờ pháp nhân hoạt động lại"
   },
   "done": {
     "added": "Đã thêm hồ sơ nhân viên {{code}}",
@@ -234,17 +219,14 @@
     "rehireCancelled": "Đã hủy làm việc lại của {{code}}",
     "backToWork": "Đã đưa {{code}} về Đang làm việc",
     "deleted": "Đã xóa hồ sơ nhân viên {{code}}",
-    "withdrawn": "Đã rút đề nghị",
-    "approved": "Đã duyệt đề nghị đổi tài khoản nhận lương của {{code}}",
-    "rejected": "Đã từ chối đề nghị đổi tài khoản nhận lương của {{code}}"
+    "approved": "Đã xác nhận đề nghị {{kind}} tài khoản nhận lương của {{code}}",
+    "rejected": "Đã từ chối đề nghị {{kind}} tài khoản nhận lương của {{code}}"
   },
   "warning": {
     "RESIGNATION_DATE_FAR": "Ngày nghỉ việc {{date}} cách hôm nay hơn 90 ngày. Hãy kiểm tra lại trước khi lưu",
     "RESIGNATION_TAKES_EFFECT": "Hồ sơ {{code}} sẽ chuyển Đã nghỉ việc lúc 00:00 ngày {{day}}. Tài khoản {{name}} chỉ bị khóa khi người này không còn hồ sơ Đang làm việc nào khác. Cần khóa ngay thì báo quản trị viên",
     "RESIGNATION_TAKES_EFFECT_UNLINKED": "Hồ sơ {{code}} sẽ chuyển Đã nghỉ việc lúc 00:00 ngày {{day}}. Cần khóa ngay thì báo quản trị viên",
-    "EMPLOYEE_DELETE_IRREVERSIBLE": "Xóa hồ sơ {{code}} {{name}} tại {{company}}? Việc này không hoàn tác được",
-    "PAYROLL_ACCOUNT_IN_USE": "Số tài khoản này đang là tài khoản nhận lương của {{code}}. Hãy kiểm tra lại trước khi lưu",
-    "PAYROLL_ACCOUNT_PENDING": "Số tài khoản này đang chờ duyệt cho {{code}}. Hãy kiểm tra lại trước khi gửi"
+    "EMPLOYEE_DELETE_IRREVERSIBLE": "Xóa hồ sơ {{code}} {{name}} tại {{company}}? Việc này không hoàn tác được"
   },
   "error": {
     "FIELD_REQUIRED": "Chưa nhập {{label}}. Hãy nhập {{label}}",
@@ -266,8 +248,8 @@
     "EMPLOYEE_LINK_RESIGNED_UNLINKED": "Không đổi được tài khoản đăng nhập của hồ sơ này vì hồ sơ đã nghỉ việc và chưa nối tài khoản nào. Hãy giữ nguyên tài khoản đăng nhập",
     "EMPLOYEE_LINK_ACCOUNT_OPEN": "Không đổi được tài khoản đăng nhập của hồ sơ này vì người này đã nghỉ việc mà tài khoản còn mở. Hãy giữ nguyên tài khoản đăng nhập",
     "EMPLOYEE_LINK_HAS_PAYROLL": "Không đổi được tài khoản đăng nhập của hồ sơ này vì hồ sơ đã nghỉ việc và đã có tài khoản nhận lương. Hãy giữ nguyên tài khoản đăng nhập",
-    "EMPLOYEE_LINK_HAS_PENDING_REQUEST": "Không đổi được tài khoản đăng nhập của hồ sơ này vì hồ sơ đang có đề nghị đổi tài khoản nhận lương chờ duyệt. Hãy giữ nguyên tài khoản đăng nhập",
-    "EMPLOYEE_LINK_CHIEF_ACCOUNTANT": "Không đổi được tài khoản đăng nhập của hồ sơ này vì tài khoản đang giữ vai trò Kế toán trưởng. Hãy giữ nguyên tài khoản đăng nhập",
+    "EMPLOYEE_LINK_HAS_PENDING_REQUEST": "Không đổi được tài khoản đăng nhập của hồ sơ này vì hồ sơ đang có đề nghị đổi tài khoản nhận lương chờ xác nhận. Hãy giữ nguyên tài khoản đăng nhập",
+    "EMPLOYEE_LINK_HR_HEAD": "Không đổi được tài khoản đăng nhập của hồ sơ này vì hồ sơ đang nối với tài khoản của Trưởng bộ phận nhân sự. Hãy giữ nguyên tài khoản đăng nhập",
     "RESIGNATION_BEFORE_HIRE": "Ngày nghỉ việc trước ngày vào làm. Hãy nhập lại ngày nghỉ việc",
     "REHIRE_NOT_AFTER_RESIGNATION": "Ngày làm việc lại không sau ngày nghỉ việc {{mention}}. Hãy nhập ngày sau ngày đó",
     "EMPLOYEE_HAS_PAYROLL_ACCOUNT": "Hồ sơ đã có tài khoản nhận lương nên không xóa được. Hãy ghi nhận nghỉ việc",
@@ -276,10 +258,12 @@
     "EMPLOYEE_IS_DEPARTMENT_HEAD": "Hồ sơ này đang là trưởng phòng của {{mention}}. Hãy đổi trưởng phòng của các phòng ban đó trước",
     "EMPLOYEE_CHANGED": "Hồ sơ vừa được người khác sửa. Hãy tải lại trang",
     "EMPLOYEE_STATE_CHANGED": "Hồ sơ vừa đổi trạng thái nên không làm được việc này. Hãy tải lại trang",
-    "PAYROLL_REQUEST_CLOSED": "Đề nghị không còn chờ duyệt. Hãy tải lại trang để xem kết quả",
+    "PAYROLL_REQUEST_CLOSED": "Đề nghị không còn chờ xác nhận. Hãy tải lại trang để xem kết quả",
+    "PAYROLL_CONFIRMER_NO_LONGER_VALID": "Bạn không còn là người xác nhận của đề nghị này. Hãy tải lại trang",
+    "PAYROLL_OWNER_LOCKED": "Chủ hồ sơ đã nghỉ việc hoặc đã bị khóa tài khoản. Hãy từ chối đề nghị này",
     "PAYROLL_ACCOUNT_CHANGED_SINCE_REQUEST": "Tài khoản nhận lương của hồ sơ đã đổi sau khi đề nghị được gửi. Hãy từ chối đề nghị này và nhờ người gửi gửi lại",
     "COMPANY_INACTIVE": "Pháp nhân đang ngừng hoạt động. Hãy chờ pháp nhân hoạt động lại hoặc báo quản trị viên tại Hoàn Long",
-    "REJECT_REASON_REQUIRED": "Chưa nhập lý do từ chối. Hãy nhập lý do"
+    "REJECT_REASON_REQUIRED": "Chưa nhập Lý do. Hãy nhập Lý do"
   },
   "pagination": {
     "first": "Trang đầu",

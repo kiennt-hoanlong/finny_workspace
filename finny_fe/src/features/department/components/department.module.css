@@ -155,3 +155,10 @@
     grid-column: 1 / -1;
   }
 }
+
+/* "Là Bộ phận Nhân sự": the box and its label on one line. */
+.checkboxField {
+  display: flex;
+  align-items: center;
+  gap: var(--mindra-space-2);
+}

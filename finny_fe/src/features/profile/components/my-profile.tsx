@@ -18,7 +18,8 @@ import type { IMyProfileProps } from '../types';
 
 /**
  * The blocks of "Hồ sơ của tôi" (FIN-01 UC 4.2), in the order of its wireframe. Someone who resigned
- * everywhere only looks at it: nothing to save and no session to end (QT-43.4 e).
+ * everywhere has nothing to save and no session to end (QT-43.4 e); the payroll account of their
+ * records keeps its requests (TASK-1353).
  */
 export const MyProfile = ({ loading, renderError }: IMyProfileProps) => {
   const { t } = useTranslation('profile');
@@ -47,6 +48,7 @@ export const MyProfile = ({ loading, renderError }: IMyProfileProps) => {
       <div className={styles.columns}>
         <ProfileEmployments employments={profile.employments} />
         <ProfileRoles custodianOf={profile.custodianOf} roles={profile.roles} />
+        {/* Someone who resigned everywhere still asks for their payroll account here (TASK-1353). */}
         <ProfilePersonalData personalData={profile.personalData} />
       </div>
       {isReadOnly ? (

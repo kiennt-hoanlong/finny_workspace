@@ -82,8 +82,6 @@ describe('Records of prior leavers (e2e)', () => {
         personalTaxCode: null,
         socialInsuranceNo: null,
         hireDate: null,
-        payrollAccount: null,
-        acknowledged: [],
         ...overrides,
       },
     });

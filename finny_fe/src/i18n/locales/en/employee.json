@@ -43,7 +43,6 @@
     "markMistaken": "Correct a mistaken resignation",
     "changeRehire": "Change rehire date",
     "cancelRehire": "Cancel rehire",
-    "withdraw": "Withdraw request",
     "reveal": "Show",
     "cancel": "Cancel",
     "close": "Close",
@@ -52,8 +51,9 @@
     "saveAnyway": "Save anyway",
     "fixAgain": "Fix it",
     "recordAnyway": "Record anyway",
-    "approve": "Approve",
-    "reject": "Reject"
+    "approve": "Confirm",
+    "reject": "Reject",
+    "no": "No"
   },
   "viewOnly": "Only the HR role can add or edit",
   "tab": {
@@ -86,48 +86,33 @@
     "holder": "Account holder",
     "changedAt": "Last changed",
     "none": "No payroll account yet",
-    "pendingNote": "A request is waiting for approval, so no new one can be sent.",
-    "profileNote": "To change your payroll account, give your bank document to HR."
+    "hint": {
+      "NOT_LINKED": "{{code}} has no user account linked, so the employee cannot send a payroll account request yet. Please add a user account for the employee and link it to this record first",
+      "RESIGNED_NO_LOGIN": "{{code}} has resigned and has no account that can sign in, so the payroll account cannot be changed"
+    }
   },
   "pending": {
-    "title": "Waiting for approval: payroll account change",
-    "detail": "Sent by {{name}} at {{time}}. Approver: {{role}}. The current account is used until a decision.",
-    "withdrawTitle": "Withdraw request",
-    "withdrawConfirm": "Withdraw the payroll account request of {{code}}? It will no longer wait for approval"
+    "title": "Awaiting confirmation: {{kind}} the payroll account",
+    "detail": "{{name}} sent it at {{time}}. Confirmer: {{role}}. The account in use stays in use until a decision is made.",
+    "detailNoRole": "{{name}} sent it at {{time}}. The account in use stays in use until a decision is made.",
+    "kind": {
+      "ADD": "add",
+      "CHANGE": "change",
+      "REMOVE": "remove"
+    }
   },
-  "approverRole": {
-    "CHIEF_ACCOUNTANT": "Chief accountant",
+  "confirmerRole": {
+    "HR_HEAD": "Head of the HR department",
     "CEO": "CEO"
   },
   "requests": {
     "title": "Payroll account requests",
-    "statusFilter": "Status",
-    "empty": "No requests yet",
-    "submittedAt": "Sent on",
-    "newAccountNo": "New account",
-    "bank": "Bank",
-    "submittedBy": "Sent by",
-    "kind": "Kind",
-    "decidedBy": "Approver",
-    "status": "Status",
-    "rejectReason": "Rejection reason",
-    "document": "Document"
-  },
-  "requestKind": {
-    "ADD": "Add",
-    "CHANGE": "Change",
-    "REMOVE": "Remove"
-  },
-  "requestStatus": {
-    "PENDING": "Waiting",
-    "APPROVED": "Approved",
-    "REJECTED": "Rejected",
-    "WITHDRAWN": "Withdrawn"
+    "empty": "No requests yet"
   },
   "form": {
     "createTitle": "Add employee",
     "editTitle": "Edit record {{code}}",
-    "description": "{{company}} · citizen ID, tax code, social insurance and account numbers are masked once saved",
+    "description": "{{company}} · citizen ID, tax code and social insurance numbers are masked once saved",
     "code": "Employee code",
     "fullName": "Full name",
     "fullNamePlaceholder": "Enter the full name",
@@ -209,7 +194,7 @@
     "to": "To"
   },
   "approval": {
-    "title": "Approve payroll account request",
+    "title": "Confirm the payroll account request",
     "description": "{{code}} {{name}} · {{company}}",
     "info": "Detail",
     "current": "In use",
@@ -217,13 +202,13 @@
     "submittedBy": "Sent by",
     "reason": "Reason",
     "document": "Bank document",
-    "inUse": "Note: the new account number is the payroll account of {{code}}",
+    "inUse": "Note: the new account number is the payroll account of {{code}} at {{company}}",
     "checkTitle": "Check it against the bank document the employee gave",
-    "checkDetail": "Approve asks for your password. Reject needs a reason.",
-    "rejectReason": "Rejection reason",
+    "checkDetail": "Confirm asks for your password again. Reject needs a reason.",
+    "rejectReason": "Reason",
     "rejectReasonPlaceholder": "Enter the reason",
-    "password": "Your password",
-    "passwordHint": "Enter your password again to confirm"
+    "reasonHint": "The employee reads this reason on My profile",
+    "companyInactive": "{{company}} is inactive, so it can only be viewed. Please wait until the company is active again"
   },
   "done": {
     "added": "Employee record {{code}} added",
@@ -234,17 +219,14 @@
     "rehireCancelled": "Rehire of {{code}} cancelled",
     "backToWork": "{{code}} is working again",
     "deleted": "Employee record {{code}} deleted",
-    "withdrawn": "Request withdrawn",
-    "approved": "Payroll account request of {{code}} approved",
-    "rejected": "Payroll account request of {{code}} rejected"
+    "approved": "Confirmed the request to {{kind}} the payroll account of {{code}}",
+    "rejected": "Rejected the request to {{kind}} the payroll account of {{code}}"
   },
   "warning": {
     "RESIGNATION_DATE_FAR": "The resignation date {{date}} is more than 90 days from today. Check it before saving",
     "RESIGNATION_TAKES_EFFECT": "Record {{code}} turns resigned at 00:00 on {{day}}. The account {{name}} is only locked when the person has no other working record. Ask an administrator to lock it now if needed",
     "RESIGNATION_TAKES_EFFECT_UNLINKED": "Record {{code}} turns resigned at 00:00 on {{day}}. Ask an administrator to lock it now if needed",
-    "EMPLOYEE_DELETE_IRREVERSIBLE": "Delete record {{code}} {{name}} at {{company}}? This cannot be undone",
-    "PAYROLL_ACCOUNT_IN_USE": "This account number is the payroll account of {{code}}. Check it before saving",
-    "PAYROLL_ACCOUNT_PENDING": "This account number waits for approval for {{code}}. Check it before sending"
+    "EMPLOYEE_DELETE_IRREVERSIBLE": "Delete record {{code}} {{name}} at {{company}}? This cannot be undone"
   },
   "error": {
     "FIELD_REQUIRED": "{{label}} is missing. Enter {{label}}",
@@ -266,8 +248,8 @@
     "EMPLOYEE_LINK_RESIGNED_UNLINKED": "The login account of this record cannot change because the record resigned and has no account. Keep it as it is",
     "EMPLOYEE_LINK_ACCOUNT_OPEN": "The login account of this record cannot change because the person resigned while the account is open. Keep the account",
     "EMPLOYEE_LINK_HAS_PAYROLL": "The login account of this record cannot change because the record resigned and has a payroll account. Keep the account",
-    "EMPLOYEE_LINK_HAS_PENDING_REQUEST": "The login account of this record cannot change because a payroll account request is waiting. Keep the account",
-    "EMPLOYEE_LINK_CHIEF_ACCOUNTANT": "The login account of this record cannot change because it holds the chief accountant role. Keep the account",
+    "EMPLOYEE_LINK_HAS_PENDING_REQUEST": "The sign-in account of this record cannot be changed because the record has a payroll account request awaiting confirmation. Please keep the sign-in account",
+    "EMPLOYEE_LINK_HR_HEAD": "The sign-in account of this record cannot be changed because the record is linked to the account of the head of the HR department. Please keep the sign-in account",
     "RESIGNATION_BEFORE_HIRE": "The resignation date is before the hire date. Enter it again",
     "REHIRE_NOT_AFTER_RESIGNATION": "The rehire date is not after the resignation date {{mention}}. Enter a later date",
     "EMPLOYEE_HAS_PAYROLL_ACCOUNT": "The record has a payroll account, so it cannot be deleted. Record a resignation",
@@ -276,10 +258,12 @@
     "EMPLOYEE_IS_DEPARTMENT_HEAD": "This record heads {{mention}}. Change the head of those departments first",
     "EMPLOYEE_CHANGED": "Someone else just changed this record. Reload the page",
     "EMPLOYEE_STATE_CHANGED": "The record just changed state, so this cannot be done. Reload the page",
-    "PAYROLL_REQUEST_CLOSED": "The request no longer waits for approval. Reload the page to see the result",
+    "PAYROLL_REQUEST_CLOSED": "The request is no longer awaiting confirmation. Please reload the page to see the result",
+    "PAYROLL_CONFIRMER_NO_LONGER_VALID": "You are no longer the confirmer of this request. Please reload the page",
+    "PAYROLL_OWNER_LOCKED": "The owner of the record has resigned or their account is locked. Please reject this request",
     "PAYROLL_ACCOUNT_CHANGED_SINCE_REQUEST": "The payroll account changed after the request was sent. Reject it and ask the sender to send again",
     "COMPANY_INACTIVE": "The legal entity is inactive. Wait until it is active again or ask an administrator at Hoàn Long",
-    "REJECT_REASON_REQUIRED": "The rejection reason is missing. Enter a reason"
+    "REJECT_REASON_REQUIRED": "The reason is missing. Please enter the reason"
   },
   "pagination": {
     "first": "First page",

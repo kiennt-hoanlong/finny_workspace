@@ -1,10 +1,11 @@
 import {
   EEmployeePersonalField,
   EEmployeeStatus,
+  EPayrollConfirmerRole,
+  EPayrollRequestHint,
   EPayrollRequestKind,
   IEmployeeActions,
   IEmployeeDetail,
-  IEmployeeDocument,
   IEmployeeFormOptions,
   IEmployeeListActions,
   IEmployeeListRow,
@@ -13,7 +14,6 @@ import {
   IPayrollRequestSummary,
   IResignationRecorded,
   IRevealedEmployeeField,
-  TPayrollApproverRole,
 } from '@finny/shared';
 import { ApiProperty } from '@nestjs/swagger';
 import { CodedRefResponseDto } from '../../../common/swagger/coded-ref-response.dto';
@@ -88,12 +88,6 @@ export class EmployeeActionsResponseDto implements IEmployeeActions {
   canReveal!: boolean;
 
   @ApiProperty()
-  canRequestPayrollChange!: boolean;
-
-  @ApiProperty()
-  canWithdrawPayrollRequest!: boolean;
-
-  @ApiProperty()
   canOpenDocuments!: boolean;
 }
 
@@ -121,8 +115,12 @@ export class PayrollRequestSummaryResponseDto implements IPayrollRequestSummary 
   @ApiProperty()
   submittedBy!: string;
 
-  @ApiProperty({ enum: ['CHIEF_ACCOUNTANT', 'CEO'] })
-  approverRole!: TPayrollApproverRole;
+  @ApiProperty({
+    enum: EPayrollConfirmerRole,
+    nullable: true,
+    description: 'Empty: sent before TASK-1353; the substitute of QT-44.9 c decides it',
+  })
+  confirmerRole!: EPayrollConfirmerRole | null;
 }
 
 class LinkedUserResponseDto {
@@ -194,6 +192,13 @@ export class EmployeeDetailResponseDto implements IEmployeeDetail {
   @ApiProperty({ type: PayrollRequestSummaryResponseDto, nullable: true })
   pendingRequest!: PayrollRequestSummaryResponseDto | null;
 
+  @ApiProperty({
+    enum: EPayrollRequestHint,
+    nullable: true,
+    description: '2b: why the owner cannot send a payroll account request',
+  })
+  payrollRequestHint!: EPayrollRequestHint | null;
+
   @ApiProperty({ format: 'date-time' })
   updatedAt!: string;
 
@@ -232,17 +237,6 @@ export class EmployeeFormOptionsResponseDto implements IEmployeeFormOptions {
 
   @ApiProperty({ type: [CodedRefResponseDto] })
   banks!: CodedRefResponseDto[];
-}
-
-export class EmployeeDocumentResponseDto implements IEmployeeDocument {
-  @ApiProperty({ format: 'uuid' })
-  id!: string;
-
-  @ApiProperty()
-  fileName!: string;
-
-  @ApiProperty()
-  sizeBytes!: number;
 }
 
 export class ResignationRecordedResponseDto implements IResignationRecorded {

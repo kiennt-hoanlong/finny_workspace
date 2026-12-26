@@ -29,8 +29,11 @@ const profileEmploymentSchema = z.object({
 
 /** The owner's personal data at one company, masked (QT-21 j). */
 const profilePersonalDataSchema = z.object({
+  employeeId: z.string(),
+  employeeCode: z.string(),
   companyId: z.string(),
   companyName: z.string(),
+  isCompanyActive: z.boolean(),
   payrollAccount: z
     .object({ bank: codedRefSchema, accountNo: z.string(), holder: z.string() })
     .nullable(),
@@ -38,8 +41,15 @@ const profilePersonalDataSchema = z.object({
   personalTaxCode: z.string().nullable(),
   socialInsuranceNo: z.string().nullable(),
   pendingRequest: z
-    .object({ kind: z.enum(EPayrollRequestKind), submittedAt: z.string() })
+    .object({
+      id: z.string(),
+      kind: z.enum(EPayrollRequestKind),
+      submittedAt: z.string(),
+      canWithdraw: z.boolean(),
+    })
     .nullable(),
+  lastRejectedRequest: z.object({ submittedAt: z.string(), reason: z.string() }).nullable(),
+  canSubmitPayrollRequest: z.boolean(),
 }) satisfies z.ZodType<IProfilePersonalData>;
 
 export const profileRoleSchema = z.object({

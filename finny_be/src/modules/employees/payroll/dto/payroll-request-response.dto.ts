@@ -1,8 +1,11 @@
 import {
+  EPayrollConfirmerRole,
   EPayrollRequestKind,
   EPayrollRequestStatus,
+  IApproverStatus,
   IPayrollAccountView,
   IPayrollApproval,
+  IPayrollConfirmer,
   IPayrollRequestRow,
   IPendingApprovalRow,
   ISubmittedPayrollRequest,
@@ -49,14 +52,37 @@ export class PayrollRequestRowResponseDto implements IPayrollRequestRow {
 
   @ApiProperty({ type: String, nullable: true })
   documentName!: string | null;
+
+  @ApiProperty({ description: 'QT-44.2 g: the caller may open the document, and it is still kept' })
+  canOpenDocument!: boolean;
+}
+
+export class PayrollConfirmerResponseDto implements IPayrollConfirmer {
+  @ApiProperty({ enum: EPayrollConfirmerRole })
+  role!: EPayrollConfirmerRole;
+
+  @ApiProperty({ description: 'The company the role is held at' })
+  companyName!: string;
+
+  @ApiProperty({ description: "Held at another company than the record's (Đ2d)" })
+  isOtherCompany!: boolean;
 }
 
 export class SubmittedPayrollRequestResponseDto implements ISubmittedPayrollRequest {
   @ApiProperty({ type: PayrollRequestSummaryResponseDto })
   request!: PayrollRequestSummaryResponseDto;
 
-  @ApiProperty({ description: 'Đ2d: nobody else could approve, so the director does' })
-  isApproverFallback!: boolean;
+  @ApiProperty({
+    type: PayrollConfirmerResponseDto,
+    nullable: true,
+    description: 'Empty: nobody may confirm for now (QT-44.5 h)',
+  })
+  confirmer!: PayrollConfirmerResponseDto | null;
+}
+
+export class ApproverStatusResponseDto implements IApproverStatus {
+  @ApiProperty({ description: 'The account menu shows "Đề nghị chờ tôi duyệt"' })
+  showsPendingApprovals!: boolean;
 }
 
 export class PendingApprovalRowResponseDto implements IPendingApprovalRow {
@@ -93,6 +119,14 @@ export class PayrollAccountViewResponseDto implements IPayrollAccountView {
   holder!: string;
 }
 
+class PayrollAccountUserResponseDto {
+  @ApiProperty()
+  code!: string;
+
+  @ApiProperty()
+  companyName!: string;
+}
+
 export class PayrollApprovalResponseDto implements IPayrollApproval {
   @ApiProperty({ format: 'uuid' })
   id!: string;
@@ -127,6 +161,13 @@ export class PayrollApprovalResponseDto implements IPayrollApproval {
   @ApiProperty()
   documentName!: string;
 
-  @ApiProperty({ type: String, nullable: true })
-  inUseBy!: string | null;
+  @ApiProperty({
+    type: PayrollAccountUserResponseDto,
+    nullable: true,
+    description: 'QT-44.7b a: the record of another person the new number pays',
+  })
+  inUseBy!: PayrollAccountUserResponseDto | null;
+
+  @ApiProperty({ description: 'D3g: only "Từ chối" is left' })
+  isOwnerLocked!: boolean;
 }

@@ -1,9 +1,7 @@
 import {
   EApiErrorCode,
   EAuditAction,
-  ECompanyRole,
   EEmployeeStatus,
-  EPayrollRequestKind,
   EPayrollRequestStatus,
   IApiFieldError,
   IEmployeeDetail,
@@ -18,7 +16,6 @@ import { IAuthUser } from '../../common/interfaces/auth-user.interface';
 import { calendarDateOf } from '../../common/rules/calendar';
 import { PrismaService } from '../../database/prisma.service';
 import { AuditLogService } from '../audit-log/audit-log.service';
-import { PasswordConfirmationService } from '../auth/password-confirmation.service';
 import { CreateEmployeeDto } from './dto/create-employee.dto';
 import { UpdateEmployeeDto } from './dto/update-employee.dto';
 import { EmployeeAccessService, workingCompanyOf } from './employee-access.service';
@@ -34,7 +31,6 @@ import {
 import { employeeRefusal } from './employee.errors';
 import { checkEmployeeFields, checkLinkChange, TEmployeeField } from './employee.rules';
 import { toCalendarDate } from './employee.view';
-import { PayrollRequestSubmissionsService } from './payroll/payroll-request-submissions.service';
 import { isResignedPriorLeaver } from './prior-leaver.rules';
 
 /** What an edit may change, in clear, as compared and logged. */
@@ -77,21 +73,18 @@ export class EmployeeWritesService {
     private readonly cipher: PiiCipherService,
     private readonly hasher: PiiHashService,
     private readonly auditLog: AuditLogService,
-    private readonly passwordConfirmation: PasswordConfirmationService,
-    private readonly submissions: PayrollRequestSubmissionsService,
     private readonly reads: EmployeeReadsService,
     private readonly access: EmployeeAccessService,
     private readonly checks: EmployeeFormChecksService,
   ) {}
 
   /**
-   * Steps 2 to 5: every broken field at once. A payroll account typed here asks for the password
-   * and becomes a request; the three fields of the record stay empty (step 4, QT-44.2).
+   * Steps 2 to 5: every broken field at once. A new record has no payroll account and starts no
+   * request: its owner asks for one on "Hồ sơ của tôi" once an account is linked (step 4, QT-44.2).
    */
   async create(
     user: IAuthUser,
     dto: CreateEmployeeDto,
-    confirmPassword: string | undefined,
     audit: IAuditContext,
   ): Promise<IEmployeeDetail> {
     const companyId = workingCompanyOf(user);
@@ -99,9 +92,6 @@ export class EmployeeWritesService {
     const errors = checkEmployeeFields(dto, () => true, today);
     if (errors.length > 0) {
       throw fieldsRejected(errors);
-    }
-    if (dto.payrollAccount !== null) {
-      await this.passwordConfirmation.confirm(user, confirmPassword, audit);
     }
     const id = await this.checks.save({ companyId, code: dto.code }, () =>
       this.prisma.serializable(async (tx) => {
@@ -130,23 +120,6 @@ export class EmployeeWritesService {
           },
           select: { id: true },
         });
-        if (dto.payrollAccount !== null) {
-          await this.submissions.submitForNewRecord(
-            tx,
-            user,
-            created.id,
-            {
-              kind: EPayrollRequestKind.Add,
-              bankId: dto.payrollAccount.bankId,
-              accountNo: dto.payrollAccount.accountNo,
-              holder: dto.payrollAccount.holder,
-              reason: '',
-              documentId: dto.payrollAccount.documentId,
-              acknowledged: dto.acknowledged,
-            },
-            audit,
-          );
-        }
         await this.auditLog.record(
           tx,
           audit,
@@ -231,7 +204,6 @@ export class EmployeeWritesService {
             code: current.code,
             fullName: next.fullName ?? '',
             departmentId: dto.departmentId,
-            payrollAccount: null,
           },
           isChecked,
           today,
@@ -241,7 +213,7 @@ export class EmployeeWritesService {
           errors.push(fieldError('managerId', EApiErrorCode.EmployeeManagerSelf));
         }
         if (changed('userId')) {
-          const linkError = await this.checkLink(tx, current, companyId);
+          const linkError = await this.checkLink(tx, current);
           if (linkError) {
             errors.push(linkError);
           }
@@ -320,7 +292,6 @@ export class EmployeeWritesService {
       bankAccountNo: string | null;
       isPriorLeaver: boolean;
     },
-    companyId: string,
   ): Promise<IApiFieldError | null> {
     if (current.userId === null) {
       // QT-43.8 a: a prior leaver gets no account while the record is resigned.
@@ -328,15 +299,14 @@ export class EmployeeWritesService {
         ? fieldError('userId', EApiErrorCode.EmployeeLinkResignedUnlinked)
         : null;
     }
-    const [isAccountOpen, requests, pending, isChiefAccountant] = await Promise.all([
+    const [isAccountOpen, requests, pending, headedHrDepartments] = await Promise.all([
       tx.user.count({ where: { id: current.userId, status: UserStatus.ACTIVE } }),
       tx.payrollAccountRequest.count({ where: { employeeId: current.id } }),
       tx.payrollAccountRequest.count({
         where: { employeeId: current.id, status: EPayrollRequestStatus.Pending },
       }),
-      tx.userCompanyRole.count({
-        where: { userId: current.userId, companyId, role: ECompanyRole.ChiefAccountant },
-      }),
+      // QT-43.7 c: at any company, whatever the state of that department.
+      tx.department.count({ where: { headUserId: current.userId, isHrDepartment: true } }),
     ]);
     return checkLinkChange({
       status: current.status as EEmployeeStatus,
@@ -344,7 +314,7 @@ export class EmployeeWritesService {
       isAccountOpen: isAccountOpen > 0,
       hasPayrollAccountOrRequest: current.bankAccountNo !== null || requests > 0,
       hasPendingRequest: pending > 0,
-      isChiefAccountant: isChiefAccountant > 0,
+      isHrHead: headedHrDepartments > 0,
     });
   }
 }

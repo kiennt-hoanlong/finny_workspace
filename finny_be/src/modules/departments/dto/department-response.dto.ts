@@ -40,6 +40,9 @@ export class DepartmentResponseDto implements IDepartment {
   @ApiProperty({ enum: EDepartmentStatus })
   status!: EDepartmentStatus;
 
+  @ApiProperty({ description: '"Là Bộ phận Nhân sự" (QT-17 h): at most one a company' })
+  isHrDepartment!: boolean;
+
   @ApiProperty({ format: 'date-time' })
   updatedAt!: string;
 }

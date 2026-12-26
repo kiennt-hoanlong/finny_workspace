@@ -321,8 +321,67 @@ describe('department page', () => {
       expect(await findToast('status', 'Đã lưu phòng ban BGD')).toBeInTheDocument();
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
       expect(bodies).toEqual([
-        { code: 'KT', name: 'Nhóm Kiểm thử tự động', parentId: 'd-qc', headEmployeeId: null },
+        {
+          code: 'KT',
+          name: 'Nhóm Kiểm thử tự động',
+          parentId: 'd-qc',
+          headEmployeeId: null,
+          isHrDepartment: false,
+        },
       ]);
+    });
+
+    it('marks the new department as the HR department when the box is ticked (H70)', async () => {
+      const bodies: unknown[] = [];
+      server.use(
+        http.post('*/api/backend/departments', async ({ request }) => {
+          bodies.push(await request.json());
+          return HttpResponse.json(departmentTreeFixture.rows[0], { status: 201 });
+        }),
+      );
+      renderApp();
+      await press('Thêm phòng ban');
+      await userEvent.type(await screen.findByLabelText('Mã phòng ban'), 'NS');
+      await userEvent.type(screen.getByLabelText('Tên phòng ban'), 'Phòng Nhân sự');
+      const box = screen.getByRole('checkbox', { name: 'Là Bộ phận Nhân sự' });
+
+      expect(box).not.toBeChecked();
+      await userEvent.click(box);
+      await press('Lưu');
+
+      await findToast('status', 'Đã lưu phòng ban BGD');
+      expect(bodies).toMatchObject([{ code: 'NS', isHrDepartment: true }]);
+    });
+
+    it('says under the box which department of the company already carries the mark (3f, R63)', async () => {
+      server.use(
+        http.post('*/api/backend/departments', () =>
+          HttpResponse.json(
+            {
+              code: EApiErrorCode.FieldsRejected,
+              fieldErrors: [
+                {
+                  field: 'isHrDepartment',
+                  code: EApiErrorCode.DepartmentHrFlagTaken,
+                  mentions: ['Mindra', 'NS'],
+                },
+              ],
+            },
+            { status: 400 },
+          ),
+        ),
+      );
+      renderApp();
+      await press('Thêm phòng ban');
+      await userEvent.type(await screen.findByLabelText('Mã phòng ban'), 'KT');
+      await userEvent.type(screen.getByLabelText('Tên phòng ban'), 'Nhóm Kiểm thử tự động');
+      await userEvent.click(screen.getByRole('checkbox', { name: 'Là Bộ phận Nhân sự' }));
+      await press('Lưu');
+
+      expect(await screen.findByRole('alert')).toHaveTextContent(
+        'Mindra đã có phòng mang dấu Bộ phận Nhân sự là NS. Hãy bỏ dấu ở phòng đó trước',
+      );
+      expect(screen.getByRole('dialog', { name: 'Thêm phòng ban' })).toBeInTheDocument();
     });
 
     it('says under each field why it was refused (3b, 3d, R25)', async () => {
@@ -405,9 +464,38 @@ describe('department page', () => {
           name: 'Bộ phận QC',
           parentId: 'd-bgd',
           headEmployeeId: 'e-bao',
+          isHrDepartment: false,
           updatedAt: departmentTreeFixture.rows[3]?.updatedAt,
         },
       ]);
+    });
+
+    it('shows the mark of the HR department ticked, and takes it off on a save (H71)', async () => {
+      const bodies: unknown[] = [];
+      answerTree({
+        ...departmentTreeFixture,
+        rows: departmentTreeFixture.rows.map((row) =>
+          row.id === 'd-qc' ? { ...row, isHrDepartment: true } : row,
+        ),
+      });
+      server.use(
+        http.patch('*/api/backend/departments/:id', async ({ request }) => {
+          bodies.push(await request.json());
+          return HttpResponse.json(departmentTreeFixture.rows[3]);
+        }),
+      );
+      renderApp('/system/departments?department=d-qc');
+      await findRow('QC');
+      await press('Sửa');
+      const dialog = await screen.findByRole('dialog', { name: 'Sửa phòng ban QC' });
+      const box = await within(dialog).findByRole('checkbox', { name: 'Là Bộ phận Nhân sự' });
+
+      expect(box).toBeChecked();
+      await userEvent.click(box);
+      await press('Lưu');
+
+      await findToast('status', 'Đã lưu phòng ban QC');
+      expect(bodies).toMatchObject([{ isHrDepartment: false }]);
     });
   });
 

@@ -159,7 +159,9 @@ describe('FIN-01 UC 4.1 5b: a session of someone without a role at any company',
     const sender = await createUser(app, { defaultCompanyId: hoanLong.id });
     await grantRole(app, sender.id, hoanLong.id, CompanyRole.ACCOUNTANT);
     const accountant = await openSession(app, sender.email, at);
-    const hr = await openSession(app, people.hrHead.email, { companyId: mindra.id });
+    // TASK-1353: the owner of the record sends, and the HR head confirms (QT-44.2, QT-44.5).
+    const hr = await openSession(app, people.hrHead.email, at);
+    const owner = await openSession(app, people.qcHead.email, { companyId: mindra.id });
     const setting = await app.api.patch(
       `/control-settings/parameters/${EControlSettingKey.FsIssueDeadlineDays}`,
       { ...chief, body: { value: 60, reason: 'Kịp kiểm toán' } },
@@ -182,13 +184,14 @@ describe('FIN-01 UC 4.1 5b: a session of someone without a role at any company',
         fileName: 'Giay-xac-nhan-TK.pdf',
         contentType: 'application/pdf',
         sizeBytes: PDF.length,
-        uploadedById: hr.userId,
+        uploadedById: owner.userId,
       },
     });
-    const payroll = await app.api.post(`/employees/${employeeId}/payroll-requests`, {
-      ...hr,
+    const payroll = await app.api.post('/me/payroll-requests', {
+      ...owner,
       confirmPassword: PASSWORD,
       body: {
+        employeeId,
         kind: EPayrollRequestKind.Add,
         bankId: (await app.prisma.bank.findFirstOrThrow()).id,
         accountNo: '1903-4567-89012',
@@ -206,7 +209,8 @@ describe('FIN-01 UC 4.1 5b: a session of someone without a role at any company',
     ];
     // Each kind really waits for someone.
     for (const path of lists) {
-      expect((await app.api.get(path, chief)).data).toHaveLength(1);
+      const reader = path === '/payroll-requests/pending-for-me' ? hr : chief;
+      expect((await app.api.get(path, reader)).data).toHaveLength(1);
     }
 
     const access = await getAsK('/approvals/access');

@@ -1,4 +1,3 @@
-import { EApiErrorCode } from '@finny/shared';
 import {
   CallHandler,
   ExecutionContext,
@@ -7,11 +6,11 @@ import {
   PayloadTooLargeException,
 } from '@nestjs/common';
 import { catchError, Observable, throwError } from 'rxjs';
-import { fieldError, fieldsRejected } from '../../../common/exceptions/fields-rejected';
+import { documentTooLarge } from './bank-documents.service';
 
 /**
  * Multer stops reading a file over its size limit with a 413. Placed before `FileInterceptor`, this
- * turns it into the refusal of Đ2h on the "file" field, as for any other document it refuses.
+ * gives that refusal its code, so the form names the file over 20 MB (Đ2h, MSG-CHUNG-29).
  */
 @Injectable()
 export class DocumentTooLargeInterceptor implements NestInterceptor {
@@ -21,9 +20,7 @@ export class DocumentTooLargeInterceptor implements NestInterceptor {
       .pipe(
         catchError((error: unknown) =>
           throwError(() =>
-            error instanceof PayloadTooLargeException
-              ? fieldsRejected([fieldError('file', EApiErrorCode.BankDocumentInvalid)])
-              : error,
+            error instanceof PayloadTooLargeException ? documentTooLarge() : error,
           ),
         ),
       );

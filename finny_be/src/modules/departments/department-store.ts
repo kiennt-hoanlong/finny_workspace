@@ -22,6 +22,7 @@ export interface IDepartmentValues {
   parentId?: string | null;
   headUserId?: string | null;
   status?: EDepartmentStatus;
+  isHrDepartment?: boolean;
 }
 
 export const composeDepartmentEntry = (

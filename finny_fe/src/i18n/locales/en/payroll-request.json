@@ -1,0 +1,99 @@
+{
+  "title": "Payroll account",
+  "action": {
+    "ADD": "Request to add",
+    "CHANGE": "Request a change",
+    "REMOVE": "Request removal",
+    "withdraw": "Withdraw request",
+    "keep": "No",
+    "send": "Send request",
+    "sendAnyway": "Send anyway",
+    "fixAgain": "Edit again",
+    "cancel": "Cancel",
+    "chooseFile": "Choose file",
+    "removeFile": "Remove file",
+    "open": "Open",
+    "openFile": "Open {{name}}"
+  },
+  "kindWord": {
+    "ADD": "add",
+    "CHANGE": "change",
+    "REMOVE": "remove"
+  },
+  "kind": {
+    "ADD": "Add",
+    "CHANGE": "Change",
+    "REMOVE": "Remove"
+  },
+  "status": {
+    "PENDING": "Awaiting confirmation",
+    "APPROVED": "Confirmed",
+    "REJECTED": "Rejected",
+    "WITHDRAWN": "Withdrawn"
+  },
+  "notice": {
+    "empty": "No payroll account yet. Press Request to add and attach the bank document",
+    "pending": "The request to {{kind}} the payroll account sent on {{date}} is awaiting confirmation",
+    "rejected": "The request of {{date}} was rejected. Reason: {{reason}}. Please send the request again",
+    "inactive": "{{company}} is inactive, so no request can be sent yet. Please wait until the company is active again"
+  },
+  "dialog": {
+    "title": "Request to {{kind}} the payroll account",
+    "description": "{{code}} · {{company}}",
+    "fileHint": "A PDF or a JPG, JPEG or PNG image, 20 MB at most"
+  },
+  "field": {
+    "bankId": "Bank",
+    "bankPlaceholder": "Choose a bank",
+    "accountNo": "Account number",
+    "holder": "Account holder",
+    "reason": "Reason",
+    "document": "Bank document"
+  },
+  "withdraw": {
+    "title": "Withdraw request",
+    "question": "Withdraw the request to {{kind}} the payroll account of {{code}}? The confirmer will no longer see this request"
+  },
+  "sent": {
+    "HR_HEAD": "Sent the request to {{kind}} the payroll account of {{code}}. The confirmer is the head of the HR department",
+    "HR_HEAD_OTHER": "Sent the request to {{kind}} the payroll account of {{code}}. The confirmer is the head of the HR department of {{company}}",
+    "CEO": "Sent the request to {{kind}} the payroll account of {{code}}. The confirmer is the CEO",
+    "NOBODY": "Sent the request to {{kind}} the payroll account of {{code}}. Nobody may confirm it yet; the administrators have been told"
+  },
+  "withdrawn": "Withdrew the request to {{kind}} the payroll account of {{code}}",
+  "requests": {
+    "title": "Payroll account requests",
+    "statusFilter": "Status",
+    "filterValue": "{{label}}: {{value}}",
+    "all": "All",
+    "empty": "No requests yet",
+    "submittedAt": "Sent on",
+    "submittedBy": "Sent by",
+    "kind": "Kind",
+    "newAccountNo": "New account number",
+    "status": "Status",
+    "decidedBy": "Decided by",
+    "decidedAt": "Decided on",
+    "rejectReason": "Rejection reason",
+    "document": "Bank document"
+  },
+  "warning": {
+    "PAYROLL_ACCOUNT_IN_USE": "This account number is the payroll account of {{code}} at {{company}}. Please check before sending",
+    "PAYROLL_ACCOUNT_IN_USE_HIDDEN": "This account number is the payroll account of another record. Please check before sending",
+    "PAYROLL_ACCOUNT_PENDING": "This account number is awaiting confirmation for {{code}} at {{company}}. Please check before sending",
+    "PAYROLL_ACCOUNT_PENDING_HIDDEN": "This account number is awaiting confirmation for another record. Please check before sending"
+  },
+  "error": {
+    "FIELD_REQUIRED": "{{label}} is missing. Please enter {{label}}",
+    "BANK_ACCOUNT_NO_INVALID": "The account number is not valid. Please enter 6 to 20 digits",
+    "PAYROLL_ACCOUNT_UNCHANGED": "The new payroll account is the same as the one in use. Please check again",
+    "BANK_DOCUMENT_REQUIRED": "Please attach the bank document before sending the request",
+    "BANK_DOCUMENT_TYPE_INVALID": "The bank document is not valid. Please upload a PDF or an image",
+    "BANK_DOCUMENT_INVALID": "The file is not valid or contains malware. Please choose another file",
+    "UPLOAD_FILE_TOO_LARGE": "The file {{name}} is larger than 20 MB. Please reduce its size or choose another file",
+    "UPLOAD_FILE_NOT_STORED": "The file could not be uploaded. Please try again",
+    "PAYROLL_REQUEST_PENDING": "The record already has a request awaiting confirmation. Please wait for the result or withdraw that request",
+    "PAYROLL_REQUEST_CLOSED": "The request is no longer awaiting confirmation. Please reload the page to see the result",
+    "COMPANY_INACTIVE": "{{company}} is inactive, so it can only be viewed. Please wait until the company is active again"
+  }
+}

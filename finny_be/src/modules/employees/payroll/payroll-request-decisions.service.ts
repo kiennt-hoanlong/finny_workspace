@@ -8,10 +8,9 @@ import {
   EPayrollRequestKind,
   EPayrollRequestStatus,
   maskPersonalNumber,
-  TPayrollApproverRole,
 } from '@finny/shared';
 import { HttpStatus, Injectable, NotFoundException } from '@nestjs/common';
-import { Prisma } from '@prisma/client';
+import { Prisma, UserStatus } from '@prisma/client';
 import { PiiCipherService } from '../../../common/crypto/pii-cipher.service';
 import { AppException } from '../../../common/exceptions/app.exception';
 import { fieldError, fieldsRejected } from '../../../common/exceptions/fields-rejected';
@@ -23,11 +22,21 @@ import { AuditLogService } from '../../audit-log/audit-log.service';
 import { ControlRecipientsService } from '../../notifications/control-recipients.service';
 import { ENotificationKind } from '../../notifications/notification-kinds';
 import { NotificationsService } from '../../notifications/notifications.service';
-import { findApproverHolders, findOwnerIds } from './payroll-request-store';
-import { isValidApprover } from './payroll-request.rules';
+import {
+  composeOtherPersonWhere,
+  findConfirmerDirectory,
+  findOwnerIds,
+} from './payroll-request-store';
+import { IConfirmerChoice, resolveConfirmers } from './payroll-request.rules';
 
 const conflict = (code: EApiErrorCode, message: string): AppException =>
   new AppException(HttpStatus.CONFLICT, code, message);
+
+const confirmerNoLongerValid = (): AppException =>
+  conflict(
+    EApiErrorCode.PayrollConfirmerNoLongerValid,
+    'You are not, or no longer, a confirmer of this request',
+  );
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 /** QT-44.8 b: the owner hears of a change at every address used in the last 90 days. */
@@ -37,9 +46,10 @@ export const REQUEST_SELECT = {
   id: true,
   kind: true,
   status: true,
-  approverRole: true,
+  confirmerRole: true,
   approverCompanyId: true,
   submittedById: true,
+  decidedById: true,
   oldBankId: true,
   oldAccountNo: true,
   oldHolder: true,
@@ -62,6 +72,7 @@ export const REQUEST_SELECT = {
       bankAccountNo: true,
       bankAccountHolder: true,
       company: { select: { name: true, shortName: true, status: true } },
+      user: { select: { status: true } },
     },
   },
 } as const satisfies Prisma.PayrollAccountRequestSelect;
@@ -70,10 +81,21 @@ export type TRequestRow = Prisma.PayrollAccountRequestGetPayload<{
   select: typeof REQUEST_SELECT;
 }>;
 
+/** What the confirmers of a request are read from. */
+type TConfirmedRequest = Pick<
+  TRequestRow,
+  'confirmerRole' | 'approverCompanyId' | 'submittedById' | 'employee'
+>;
+
+/** D3g (QT-44.9 f): the account of the record's owner is locked, by hand, by the system or urgently. */
+export const isOwnerLocked = ({ employee }: Pick<TRequestRow, 'employee'>): boolean =>
+  employee.user?.status === UserStatus.LOCKED;
+
 /**
- * Deciding a payroll account request (FIN-01 UC 4.8, steps D1 to D4, sequence diagram 9). Only an
- * approver of the role fixed when it was sent decides, never its sender nor the record's owner; the
- * first decision closes it (QT-44.5, QT-44.7).
+ * Deciding a payroll account request (FIN-01 UC 4.8, confirming steps 1 to 4, sequence diagram 9).
+ * Only a valid confirmer decides: whoever holds the role fixed when it was sent, or the substitute
+ * while nobody does (QT-44.5, QT-44.9 c); never its sender nor the record's owner. The first
+ * decision closes it (QT-44.7).
  */
 @Injectable()
 export class PayrollRequestDecisionsService {
@@ -86,39 +108,54 @@ export class PayrollRequestDecisionsService {
   ) {}
 
   /** D1a: the caller may decide this request; anyone else is refused and the refusal logged. */
-  async assertApprover(
-    db: Prisma.TransactionClient | PrismaService,
+  async assertConfirmer(
     user: IAuthUser,
     request: TRequestRow,
     audit: IAuditContext,
     path: string,
   ): Promise<void> {
-    if (!(await this.isApprover(db, user.id, request))) {
-      await this.auditLog.recordRejection(audit, {
-        path,
-        attempted: 'decide a payroll account request',
-        reason: EAuditRejectionReason.MissingPermission,
-        module: EAuditModule.Fin01Hr,
-        objectType: EAuditObjectType.PayrollAccountRequest,
-        objectId: request.id,
-        companyId: request.employee.companyId,
-      });
+    if (!(await this.isConfirmer(this.prisma, user.id, request))) {
+      await this.logRefusal(request, audit, path);
       throw new AppException(HttpStatus.FORBIDDEN, EApiErrorCode.PermissionDenied, 'Not yours');
     }
   }
 
-  async isApprover(
+  /**
+   * Whether the user may decide the request now. Someone who holds no role at any company opens
+   * no request page and decides nothing, the head of an HR department included (project owner,
+   * TASK-1317): that person still counts as the holder of the fixed role, so the request waits
+   * for them and no substitute steps in.
+   */
+  async isConfirmer(
     db: Prisma.TransactionClient | PrismaService,
     userId: string,
-    request: Pick<TRequestRow, 'approverRole' | 'approverCompanyId' | 'submittedById' | 'employee'>,
+    request: TConfirmedRequest,
   ): Promise<boolean> {
-    const holders = await findApproverHolders(db, {
-      companyId: request.approverCompanyId,
-      userId,
-    });
-    const active = holders[request.approverRole as TPayrollApproverRole][request.approverCompanyId];
-    const ownerIds = await findOwnerIds(db, request.employee);
-    return isValidApprover(userId, active ?? [], { senderId: request.submittedById, ownerIds });
+    const { userIds } = await this.findConfirmers(db, request);
+    if (!userIds.includes(userId)) {
+      return false;
+    }
+    return (await db.userCompanyRole.count({ where: { userId } })) > 0;
+  }
+
+  /** QT-44.5 e, QT-44.9 b c: the fixed role, read against the people of this moment. */
+  async findConfirmers(
+    db: Prisma.TransactionClient | PrismaService,
+    request: TConfirmedRequest,
+  ): Promise<IConfirmerChoice> {
+    const [directory, ownerIds] = await Promise.all([
+      findConfirmerDirectory(db),
+      findOwnerIds(db, request.employee),
+    ]);
+    return resolveConfirmers(
+      { role: request.confirmerRole, companyId: request.approverCompanyId },
+      {
+        ...directory,
+        recordCompanyId: request.employee.companyId,
+        senderId: request.submittedById,
+        ownerIds,
+      },
+    );
   }
 
   async findRequest(id: string): Promise<TRequestRow> {
@@ -133,18 +170,31 @@ export class PayrollRequestDecisionsService {
   }
 
   /**
-   * D3, D4: the password was checked. D3b, D3c, D3e are read again where the change is written,
-   * and the conditional update lets one decision through.
+   * Step 3, the moment "Xác nhận" is pressed: D3b, D3c, D3f and D3g are answered before the
+   * password is asked for. Changes nothing.
+   */
+  async checkApproval(user: IAuthUser, id: string, audit: IAuditContext): Promise<void> {
+    const request = await this.findRequest(id);
+    await this.assertStillConfirmer(user, request, audit, `/payroll-requests/${id}/approve/checks`);
+    this.assertDecidable(request);
+    this.assertOwnerNotLocked(request);
+  }
+
+  /**
+   * Steps 3, 4: the password was checked. D3b, D3c, D3f, D3g and D3e are read again where the
+   * change is written, and the conditional update lets one decision through.
    */
   async approve(user: IAuthUser, id: string, audit: IAuditContext): Promise<void> {
     const request = await this.findRequest(id);
-    await this.assertApprover(this.prisma, user, request, audit, `/payroll-requests/${id}/approve`);
+    await this.assertStillConfirmer(user, request, audit, `/payroll-requests/${id}/approve`);
     const noticeIds = await this.prisma.serializable(async (tx) => {
       const current = await tx.payrollAccountRequest.findUniqueOrThrow({
         where: { id },
         select: REQUEST_SELECT,
       });
+      await this.assertConfirmerInside(tx, user.id, current);
       this.assertDecidable(current);
+      this.assertOwnerNotLocked(current);
       this.assertAccountUnchanged(current);
       const decidedAt = new Date();
       const { count } = await tx.payrollAccountRequest.updateMany({
@@ -204,18 +254,19 @@ export class PayrollRequestDecisionsService {
     this.notifications.dispatchAll(noticeIds);
   }
 
-  /** D3, D3a: a reason is required; the record keeps its account. */
+  /** Steps 3, 4, D3a: a reason is required; the record keeps its account. */
   async reject(user: IAuthUser, id: string, reason: string, audit: IAuditContext): Promise<void> {
-    const request = await this.findRequest(id);
-    await this.assertApprover(this.prisma, user, request, audit, `/payroll-requests/${id}/reject`);
     if (!reason.trim()) {
       throw fieldsRejected([fieldError('reason', EApiErrorCode.FieldRequired)]);
     }
+    const request = await this.findRequest(id);
+    await this.assertStillConfirmer(user, request, audit, `/payroll-requests/${id}/reject`);
     await this.prisma.serializable(async (tx) => {
       const current = await tx.payrollAccountRequest.findUniqueOrThrow({
         where: { id },
         select: REQUEST_SELECT,
       });
+      await this.assertConfirmerInside(tx, user.id, current);
       this.assertDecidable(current);
       const { count } = await tx.payrollAccountRequest.updateMany({
         where: { id, status: EPayrollRequestStatus.Pending },
@@ -243,6 +294,64 @@ export class PayrollRequestDecisionsService {
         },
       });
     });
+  }
+
+  private async logRefusal(
+    request: TRequestRow,
+    audit: IAuditContext,
+    path: string,
+  ): Promise<void> {
+    await this.auditLog.recordRejection(audit, {
+      path,
+      attempted: 'decide a payroll account request',
+      reason: EAuditRejectionReason.MissingPermission,
+      module: EAuditModule.Fin01Hr,
+      objectType: EAuditObjectType.PayrollAccountRequest,
+      objectId: request.id,
+      companyId: request.employee.companyId,
+    });
+  }
+
+  /**
+   * D3f, before anything is written: someone who is not, or no longer, a valid confirmer of the
+   * request changes nothing, and the attempt is logged. They are told the same whatever became of
+   * the request: its state is for its confirmers only (D3b, D3c).
+   */
+  private async assertStillConfirmer(
+    user: IAuthUser,
+    request: TRequestRow,
+    audit: IAuditContext,
+    path: string,
+  ): Promise<void> {
+    if (await this.isConfirmer(this.prisma, user.id, request)) {
+      return;
+    }
+    await this.logRefusal(request, audit, path);
+    throw confirmerNoLongerValid();
+  }
+
+  /**
+   * D3f again where the decision is written (QT-44.9 c): a head replaced, or locked, by a save
+   * that commits at the same moment collides with this transaction instead of slipping by.
+   */
+  private async assertConfirmerInside(
+    tx: Prisma.TransactionClient,
+    userId: string,
+    request: TRequestRow,
+  ): Promise<void> {
+    if (!(await this.isConfirmer(tx, userId, request))) {
+      throw confirmerNoLongerValid();
+    }
+  }
+
+  /** D3g (QT-44.9 f): only "Từ chối" is left once the owner's account is locked. */
+  private assertOwnerNotLocked(request: TRequestRow): void {
+    if (isOwnerLocked(request)) {
+      throw conflict(
+        EApiErrorCode.PayrollOwnerLocked,
+        "The account of the record's owner is locked",
+      );
+    }
   }
 
   /** D3b, D3c (QT-16.2). */
@@ -333,10 +442,10 @@ export class PayrollRequestDecisionsService {
     return notices;
   }
 
-  /** QT-44.7b a: the new number pays another record of another citizen id: the director hears. */
+  /** QT-44.7b a: the new number pays a record of another person: the director hears. */
   private async recordDuplicateNotice(
     tx: Prisma.TransactionClient,
-    approver: IAuthUser,
+    confirmer: IAuthUser,
     request: TRequestRow,
     at: Date,
   ): Promise<string[]> {
@@ -346,11 +455,8 @@ export class PayrollRequestDecisionsService {
     const { employee } = request;
     const other = await tx.employee.findFirst({
       where: {
-        id: { not: employee.id },
+        ...composeOtherPersonWhere(employee),
         bankAccountNoHash: request.newAccountNoHash,
-        ...(employee.citizenIdHash
-          ? { OR: [{ citizenIdHash: null }, { citizenIdHash: { not: employee.citizenIdHash } }] }
-          : {}),
       },
       select: { code: true },
     });
@@ -358,8 +464,8 @@ export class PayrollRequestDecisionsService {
       return [];
     }
     const [recipients, actor] = await Promise.all([
-      this.controlRecipients.findForCompanyChange(tx, employee.companyId, [approver.id]),
-      tx.user.findUniqueOrThrow({ where: { id: approver.id }, select: { name: true } }),
+      this.controlRecipients.findForCompanyChange(tx, employee.companyId, [confirmer.id]),
+      tx.user.findUniqueOrThrow({ where: { id: confirmer.id }, select: { name: true } }),
     ]);
     return this.notifications.recordForAll(tx, recipients, {
       kind: ENotificationKind.PayrollAccountDuplicateControl,

@@ -1,6 +1,7 @@
 import { EApiErrorCode } from '@finny/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
+import { employeeKeys, payrollRequestKeys } from '@/features/employee';
 import { hasErrorCode } from '@/lib';
 
 import { endMySession, updateMyProfile } from './api';
@@ -37,4 +38,18 @@ export const useEndMySessionMutation = () => {
       await queryClient.invalidateQueries({ queryKey: profileKeys.me() });
     },
   });
+};
+
+/**
+ * A payroll account request of the user was sent or withdrawn: the page reads the record again,
+ * and so do the record page of "Nhân viên" and the lists of whoever confirms, should this browser
+ * hold them.
+ */
+export const useRefreshOwnRecords = () => {
+  const queryClient = useQueryClient();
+  return (): void => {
+    void queryClient.invalidateQueries({ queryKey: profileKeys.me() });
+    void queryClient.invalidateQueries({ queryKey: employeeKeys.all });
+    void queryClient.invalidateQueries({ queryKey: payrollRequestKeys.all });
+  };
 };

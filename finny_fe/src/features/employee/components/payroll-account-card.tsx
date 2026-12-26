@@ -15,7 +15,10 @@ interface IPayrollAccountCardProps {
   revealed: ReturnType<typeof useRevealedNumbers>;
 }
 
-/** "Tài khoản nhận lương" (Figma 736:295904): read-only; it changes only through a request. */
+/**
+ * "Tài khoản nhận lương" (Figma 736:295904): read-only; it changes only through a request its
+ * owner sends on "Hồ sơ của tôi". A record whose owner cannot send one says why in grey (2b).
+ */
 export const PayrollAccountCard = ({ employee, revealed }: IPayrollAccountCardProps) => {
   const { t } = useTranslation('employee');
   const account = employee.payrollAccount;
@@ -63,8 +66,10 @@ export const PayrollAccountCard = ({ employee, revealed }: IPayrollAccountCardPr
         ) : (
           <p className={cn(styles.note, 'mindra-text-sm-regular')}>{t('payroll.none')}</p>
         )}
-        {employee.pendingRequest ? (
-          <p className={cn(styles.note, 'mindra-text-xs-regular')}>{t('payroll.pendingNote')}</p>
+        {employee.payrollRequestHint ? (
+          <p className={cn(styles.note, 'mindra-text-xs-regular')}>
+            {t(`payroll.hint.${employee.payrollRequestHint}`, { code: employee.code })}
+          </p>
         ) : null}
       </div>
     </Card>

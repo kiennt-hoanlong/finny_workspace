@@ -4,6 +4,7 @@ import { AuditLogModule } from '../audit-log/audit-log.module';
 import { AuthModule } from '../auth/auth.module';
 import { NotificationsModule } from '../notifications/notifications.module';
 import { UsersModule } from '../users/users.module';
+import { DepartmentNoticesService } from './department-notices.service';
 import { DepartmentStatusService } from './department-status.service';
 import { DepartmentTreeService } from './department-tree.service';
 import { DepartmentWritesService } from './department-writes.service';
@@ -13,6 +14,11 @@ import { DepartmentsController } from './departments.controller';
 @Module({
   imports: [UsersModule, AuthModule, AuditLogModule, AccessControlModule, NotificationsModule],
   controllers: [DepartmentsController],
-  providers: [DepartmentTreeService, DepartmentWritesService, DepartmentStatusService],
+  providers: [
+    DepartmentTreeService,
+    DepartmentWritesService,
+    DepartmentStatusService,
+    DepartmentNoticesService,
+  ],
 })
 export class DepartmentsModule {}

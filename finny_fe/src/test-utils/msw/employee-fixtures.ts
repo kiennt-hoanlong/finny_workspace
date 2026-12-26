@@ -35,6 +35,7 @@ export const employeeDetailFixture: IEmployeeDetail = {
   status: EEmployeeStatus.Active,
   isErased: false,
   pendingRequest: null,
+  payrollRequestHint: null,
   updatedAt: '2027-01-11T02:00:00.000Z',
   actions: {
     canEdit: true,
@@ -44,8 +45,6 @@ export const employeeDetailFixture: IEmployeeDetail = {
     canRehire: false,
     canChangeRehire: false,
     canReveal: true,
-    canRequestPayrollChange: true,
-    canWithdrawPayrollRequest: false,
     canOpenDocuments: true,
   },
 };
@@ -73,7 +72,7 @@ export const payrollRequestRowFixture: IPayrollRequestRow = {
   id: 'req-1',
   kind: EPayrollRequestKind.Change,
   submittedAt: '2027-01-11T02:00:00.000Z',
-  submittedBy: 'Vũ Thị Hạnh',
+  submittedBy: 'Đặng Thu Trang',
   newBank: { id: 'bank-tcb', code: 'TCB', name: 'Techcombank' },
   newAccountNo: '*********9012',
   status: EPayrollRequestStatus.Pending,
@@ -81,6 +80,7 @@ export const payrollRequestRowFixture: IPayrollRequestRow = {
   decidedAt: null,
   rejectReason: null,
   documentName: 'Giay-xac-nhan-TK.pdf',
+  canOpenDocument: true,
 };
 
 export const pendingApprovalFixture: IPendingApprovalRow = {
@@ -88,7 +88,7 @@ export const pendingApprovalFixture: IPendingApprovalRow = {
   kind: EPayrollRequestKind.Change,
   company: { id: 'b1f2c3d4-0000-4000-8000-0000000000a2', code: 'MDR', name: 'Mindra' },
   employee: { id: employeeDetailFixture.id, code: 'NV012', name: 'Đặng Thu Trang' },
-  submittedBy: 'Vũ Thị Hạnh',
+  submittedBy: 'Đặng Thu Trang',
   submittedAt: '2027-01-11T02:00:00.000Z',
   daysWaiting: 1,
 };
@@ -110,8 +110,9 @@ export const payrollApprovalFixture: IPayrollApproval = {
     holder: 'PHAM THI LAN',
   },
   reason: 'Đổi sang ngân hàng gần nhà',
-  submittedBy: 'Vũ Thị Hạnh',
+  submittedBy: 'Đặng Thu Trang',
   submittedAt: '2027-01-11T02:00:00.000Z',
   documentName: 'Giay-xac-nhan-TK.pdf',
   inUseBy: null,
+  isOwnerLocked: false,
 };

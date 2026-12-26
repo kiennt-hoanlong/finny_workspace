@@ -10,6 +10,7 @@ describe('the steps the command runs', () => {
       'sample-entries-23-12',
       'cash-flow-mappings-23-12',
       'misa-lookup-23-12',
+      'hr-department-flag',
     ]);
   });
 });

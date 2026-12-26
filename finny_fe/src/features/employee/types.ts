@@ -2,7 +2,6 @@ import type {
   EEmployeeWarning,
   IRecordResignationInput,
   IRehireInput,
-  ISubmitPayrollRequestInput,
   IUpdateEmployeeInput,
 } from '@finny/shared';
 import type { ReactNode } from 'react';
@@ -24,12 +23,6 @@ export interface IRehireVariables {
   input: IRehireInput;
   /** "Sửa ngày làm việc lại". */
   isChange: boolean;
-}
-
-export interface ISubmitPayrollRequestVariables {
-  employeeId: string;
-  input: ISubmitPayrollRequestInput;
-  password: string;
 }
 
 export interface IDeleteEmployeeVariables {
