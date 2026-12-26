@@ -71,7 +71,7 @@ The backend speaks `Authorization: Bearer` and returns tokens in the JSON body. 
 | Navigate  | `<SessionGate>`, around every page in the frame, asks `GET /auth/session` before a page opens: see below                     |
 | Logout    | `POST /api/auth/logout` → backend ends the session (best effort), cookies are cleared                                        |
 
-A session is over only when the backend says so. `POST /api/auth/refresh` answers 401 and clears the cookies for a refusal alone, with the backend's code; when the backend fails, asks to wait or does not answer, the cookies stay and the browser gets that failure. `apiClient` then rejects with it, and tells `onSessionEnd` nothing.
+A session is over only when the backend says so. `POST /api/auth/refresh` answers 401 and clears the cookies for a refusal alone, with the backend's code; when the backend fails, asks to wait or does not answer, the cookies stay and the browser gets that failure. `apiClient` then rejects with it, and tells `onSessionEnd` nothing. When a change of roles ended the session, only the access token is cleared: the refresh token no longer opens anything, but it lets the backend tell the other tabs of the browser why. It goes when it expires, or at the next login or logout.
 
 `SessionGate` (`features/auth/components/session-gate.tsx`) is the one place that asks about the session on a navigation (FIN-01 UC 4.1, 6a). A page added under it in `router.tsx` is covered without doing anything:
 

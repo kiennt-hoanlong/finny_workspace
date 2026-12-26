@@ -20,6 +20,7 @@ import {
   ACCESS_TOKEN_COOKIE,
   composeAuthCookies,
   composeClearedAuthCookies,
+  composeRoleChangeCookies,
   REFRESH_TOKEN_COOKIE,
 } from './session-cookies';
 import { ERefreshOutcome, refreshTokens } from './token-refresh';
@@ -32,9 +33,13 @@ import type { IAuthCookie } from './session-cookies';
 const setCookies = (context: TAppContext, cookies: IAuthCookie[]): void =>
   cookies.forEach(({ name, value, options }) => setCookie(context, name, value, options));
 
-/** The session is over, or there was none: 401, and the browser drops the cookies. */
+/**
+ * The session is over, or there was none: 401, and the browser drops the cookies. After a change of
+ * roles the refresh token stays, for every tab to be told so and not only the first to ask.
+ */
 const answerSessionOver = (context: TAppContext, code?: EApiErrorCode): Response => {
-  setCookies(context, composeClearedAuthCookies());
+  const isRoleChange = code === EApiErrorCode.SessionEndedByRoleChange;
+  setCookies(context, isRoleChange ? composeRoleChangeCookies() : composeClearedAuthCookies());
   return respondWithError(context, 401, 'No valid session', code);
 };
 
@@ -151,9 +156,9 @@ authRoutes.post('/change-password', async (context) => {
 
 /**
  * Rotates the session: the backend's refresh token is single-use, so both cookies are replaced. A
- * refusal drops them and carries the backend's code, which tells the browser that it did hold a
- * session, and why that one ended. Without an answer about the session the cookies stay, and the
- * browser gets the failure itself.
+ * refusal drops them (`answerSessionOver`) and carries the backend's code, which tells the browser
+ * that it did hold a session, and why that one ended. Without an answer about the session the
+ * cookies stay, and the browser gets the failure itself.
  */
 authRoutes.post('/refresh', async (context) => {
   const refreshToken = getCookie(context, REFRESH_TOKEN_COOKIE);

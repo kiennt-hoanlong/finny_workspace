@@ -23,6 +23,7 @@ const getCookiePairs = (response: Response): string[] =>
   response.headers.getSetCookie().map((cookie) => cookie.split(';')[0] ?? '');
 
 const CLEARED = ['access_token=', 'refresh_token='];
+const CLEARED_BY_ROLE_CHANGE = ['access_token='];
 const PASSWORDS = { currentPassword: 'old-password1', newPassword: 'new-password1' };
 
 /** What a backend that cannot tell whether the session stands answers, and what the browser gets. */
@@ -57,21 +58,44 @@ const NO_ANSWERS: [string, () => Response | Promise<Response>, number, EApiError
 ];
 
 describe('a refresh the backend refuses (R06)', () => {
-  it.each([EApiErrorCode.InvalidRefreshToken, EApiErrorCode.SessionEndedByRoleChange])(
-    'drops the cookies and passes %s on',
-    async (code) => {
-      server.use(
-        http.post(`${API}/auth/refresh`, () => HttpResponse.json({ code }, { status: 401 })),
-      );
+  const refuseWith = (code: EApiErrorCode): void =>
+    server.use(
+      http.post(`${API}/auth/refresh`, () => HttpResponse.json({ code }, { status: 401 })),
+    );
 
-      const response = await post('/api/auth/refresh', SESSION);
+  it('drops the cookies and passes the code on', async () => {
+    const code = EApiErrorCode.InvalidRefreshToken;
+    refuseWith(code);
 
-      expect(response.status).toBe(401);
-      expect(getCookiePairs(response)).toEqual(CLEARED);
-      expect(response.headers.getSetCookie().join(';')).toContain('Max-Age=0');
-      await expect(response.json()).resolves.toMatchObject({ code });
-    },
-  );
+    const response = await post('/api/auth/refresh', SESSION);
+
+    expect(response.status).toBe(401);
+    expect(getCookiePairs(response)).toEqual(CLEARED);
+    expect(response.headers.getSetCookie().join(';')).toContain('Max-Age=0');
+    await expect(response.json()).resolves.toMatchObject({ code });
+  });
+
+  it('keeps the refresh token after a change of roles, for the other tabs to be told so (E62)', async () => {
+    const code = EApiErrorCode.SessionEndedByRoleChange;
+    refuseWith(code);
+
+    const first = await post('/api/auth/refresh', SESSION);
+    const second = await post('/api/auth/refresh', 'refresh_token=r-1');
+
+    expect(getCookiePairs(first)).toEqual(CLEARED_BY_ROLE_CHANGE);
+    expect([first.status, second.status]).toEqual([401, 401]);
+    await expect(first.json()).resolves.toMatchObject({ code });
+    await expect(second.json()).resolves.toMatchObject({ code });
+  });
+
+  it('still drops that refresh token at logout (E63)', async () => {
+    refuseWith(EApiErrorCode.SessionEndedByRoleChange);
+
+    const response = await post('/api/auth/logout', 'refresh_token=r-1');
+
+    expect(response.status).toBe(204);
+    expect(getCookiePairs(response)).toEqual(CLEARED);
+  });
 
   it('answers a browser without a session the common 401, asking the backend nothing', async () => {
     const response = await post('/api/auth/refresh', '');
@@ -139,7 +163,7 @@ describe('a refresh nobody can answer (R05)', () => {
 });
 
 describe('a change of password after the session ended', () => {
-  it('drops the cookies and says why', async () => {
+  it('says why, and keeps the refresh token for the other tabs', async () => {
     const code = EApiErrorCode.SessionEndedByRoleChange;
     server.use(
       http.post(`${API}/auth/change-password`, () => HttpResponse.json({ code }, { status: 401 })),
@@ -149,7 +173,7 @@ describe('a change of password after the session ended', () => {
     const response = await post('/api/auth/change-password', SESSION, PASSWORDS);
 
     expect(response.status).toBe(401);
-    expect(getCookiePairs(response)).toEqual(CLEARED);
+    expect(getCookiePairs(response)).toEqual(CLEARED_BY_ROLE_CHANGE);
     await expect(response.json()).resolves.toMatchObject({ code });
   });
 });

@@ -66,6 +66,15 @@ export const composeAuthCookies = ({ accessToken, refreshToken }: ITokenPair): I
   ),
 ];
 
+/**
+ * Drops the access token alone, for a session ended by a change of roles. Its refresh token opens
+ * nothing any more: it stays so that the backend can tell the other tabs of this browser why. It
+ * goes when it expires, or at the next login or logout.
+ */
+export const composeRoleChangeCookies = (): IAuthCookie[] => [
+  composeCookie(ACCESS_TOKEN_COOKIE, '', 0),
+];
+
 /** Expired cookies that make the browser drop the session. */
 export const composeClearedAuthCookies = (): IAuthCookie[] => [
   composeCookie(ACCESS_TOKEN_COOKIE, '', 0),

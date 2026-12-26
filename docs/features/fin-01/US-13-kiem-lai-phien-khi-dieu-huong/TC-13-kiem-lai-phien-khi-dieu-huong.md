@@ -14,12 +14,12 @@ N là người vừa được ghi nghỉ việc ở mọi pháp nhân, còn gi�
 | Điểm vào | Cách điều hướng: sang trang khác, bấm lại mục đang mở, Trang chủ, trang Danh mục, địa chỉ chưa có trang, Back, Forward, chuyển hướng, đổi bộ lọc hoặc tab, trang lấy lại từ bộ nhớ, tải lại, mở thẳng | 12/12 | H01 đến H06, H15, H19, E04 đến E06, E09 đến E11, E14 |
 | Điểm vào | Route: mọi route sau đăng nhập; GET /auth/session; POST /auth/refresh; cổng chuyển tiếp của server frontend | 4/4 | H13, H14, H17, R05, R06, R11 |
 | Phân vùng | Token gửi kèm: còn hạn, hết hạn, sai chữ ký, không có, phiên không tồn tại | 5/5 | H13, E03, R07 đến R10 |
-| Bảng quyết định | Câu báo: 12 cách phiên chấm dứt (hết 30 phút, hết 12 giờ, 9 lý do kết thúc khác, đổi vai trò) × token còn hạn hay đã hết | 12/12 dòng, cả hai cột | H01, H04, H07 đến H09, H14, E02, E17 đến E19, E24 |
+| Bảng quyết định | Câu báo: 12 cách phiên chấm dứt (hết 30 phút, hết 12 giờ, 9 lý do kết thúc khác, đổi vai trò) × token còn hạn hay đã hết | 12/12 dòng, cả hai cột | H01, H04, H07 đến H09, H14, E02, E17 đến E19, E24, E62 |
 | Bảng quyết định | Màn hình đăng nhập: thẻ còn nhớ người dùng, vừa đăng xuất, đã tải lại, khách × có bấm Back hay không | 6/6 cột | H01, H11, H15, E12, E14, E16 |
 | Trạng thái × thao tác | Phiên: Đang mở, Hết hạn, Đã kết thúc × kiểm phiên, đổi token | 2/2 chuyển, 4/4 ô cấm (không gia hạn, không sống lại) | H13, E01, E24, E32 |
 | Biên | 30 phút không thao tác: 29 và 31 phút; 12 giờ: 12 giờ 1 phút; token truy cập 15 phút: 16 phút | 4/4 | H04, E01 đến E03 |
 | Biên | Giới hạn kiểm phiên: 60 và 61 lần mỗi phiên; 600 và 601 lần mỗi IP; chờ 3 giây | 5/5 | E30, E31, R04 |
-| Đồng thời | Kiểm phiên cùng lúc với kết thúc phiên; hai thẻ cùng đổi token; nhiều 401 cùng lúc; điều hướng liên tiếp; StrictMode | 5/5 | E07, E08, E32, E33, R13 |
+| Đồng thời | Kiểm phiên cùng lúc với kết thúc phiên; hai thẻ cùng đổi token; hai thẻ cùng gặp phiên kết thúc vì đổi vai trò; nhiều 401 cùng lúc; điều hướng liên tiếp; StrictMode | 6/6 | E07, E08, E32, E33, E62, R13 |
 | Phụ thuộc lỗi | Backend: mất mạng, 429, 5xx, quá giờ, trả sai dạng, bản trước chưa có route; bộ đếm Redis lỗi; lúc đổi token | 8/8 | E36, R01 đến R05, R14, R15 |
 | Bảng quyết định | Trang lấy lại từ bộ nhớ: phiên còn hay đã hết × kiểm được, mất mạng, máy chủ lỗi | 5/6 cột (phiên còn và máy chủ lỗi gộp vào R17) | E10, E11, E44, E45, R17 |
 | Phân quyền | Mật khẩu tạm, người thêm pháp nhân, phiên không có pháp nhân, khách | 4/4 | E23, E35, E43, E14 |
@@ -106,12 +106,14 @@ N là người vừa được ghi nghỉ việc ở mọi pháp nhân, còn gi�
 | E58 | 19 g | Trang có hộp thoại đang mở được lấy lại từ bộ nhớ lúc máy chủ lỗi; một hộp thoại khác tự mở trong lúc trang còn ẩn (test tự động); bấm "Thử lại" | Lúc ẩn: nút "Thử lại" vẫn bấm được. Sau khi hiện lại: hộp thoại mở sau nằm trên, hộp thoại đầu còn chữ đã nhập | PASS |  |
 | E59 | 19 g | Hai hộp thoại chồng nhau, trang được lấy lại từ bộ nhớ, phiên còn hiệu lực; chưa bấm gì trên trang, nhấn Escape hai lần | Mỗi lần Escape chỉ đóng một hộp thoại, từ trên xuống; con trỏ về đúng nút đã mở hộp thoại vừa đóng | PASS |  |
 | E60 | QT-07 c, 4.2 | A đăng nhập ở hai thiết bị; đổi mật khẩu ở thiết bị 1; ở thiết bị 2, đang ở Trang chủ, bấm "Tổng quan" (TASK-1347). Gọi thêm API bằng token của phiên thiết bị 2 | Ngay lần bấm đó thiết bị 2 về đăng nhập với câu chung, ô Email giữ. GET /auth/session và POST /auth/refresh của phiên đó trả 401 | PASS | [E60-buoc-1-thiet-bi-khac](artifacts/E60-buoc-1-thiet-bi-khac.png) |
+| E62 | 6a, QT-07 c | A mở hai thẻ; QTV gán vai trò cho A; A bấm một mục menu ở thẻ 1, rồi ở thẻ 2 (TASK-1338). Làm lại khi token truy cập đã hết hạn | Cả hai thẻ về đăng nhập với câu đổi vai trò; ô Email là qc@mindra.vn | PASS | [E62-buoc-1-the-1](artifacts/E62-buoc-1-the-1.png), [E62-buoc-2-the-2](artifacts/E62-buoc-2-the-2.png) |
+| E63 | 6a | Sau E62, A đăng nhập lại ở thẻ 1 rồi điều hướng; sau đó đăng xuất và mở một thẻ mới | Đăng nhập và điều hướng như thường; sau khi đăng xuất không còn cookie phiên nào, thẻ mới không có câu 6a | PASS | [E63-buoc-1-dang-nhap-lai](artifacts/E63-buoc-1-dang-nhap-lai.png), [E63-buoc-2-the-moi](artifacts/E63-buoc-2-the-moi.png) |
 | R01 | mục 6 dòng 17 | Phiên còn hiệu lực; ngắt mạng; A bấm một mục menu; nối mạng lại rồi bấm tiếp | Không về đăng nhập; trang đích hiện, phần cần tải báo mất kết nối như hiện nay; có mạng lại thì dùng tiếp, không phải đăng nhập | PASS | [R01-buoc-1-mat-mang](artifacts/R01-buoc-1-mat-mang.png) |
 | R02 | mục 6 dòng 6 | GET /auth/session trả 429; A bấm một mục menu | Trang đích mở; không về đăng nhập; không có câu báo mới | PASS | [R02-buoc-1-trang-van-mo](artifacts/R02-buoc-1-trang-van-mo.png) |
 | R03 | mục 6 dòng 14 | GET /auth/session trả 500, 502 hoặc 504 | Trang đích mở; không về đăng nhập | PASS | [R03-buoc-1-trang-van-mo](artifacts/R03-buoc-1-trang-van-mo.png) |
 | R04 | mục 6 dòng 9 | GET /auth/session không trả lời | Trang đích hiện sau không quá 3 giây; không về đăng nhập | PASS | [R04-buoc-1-trang-van-mo](artifacts/R04-buoc-1-trang-van-mo.png) |
 | R05 | QT-07 (API) | Token truy cập đã hết hạn; lúc đổi token backend trả 503, trả 429, hoặc không trả lời | Server của frontend không xóa cookie và trả đúng loại lỗi đó, không trả 401; giao diện không về đăng nhập; lần đổi token sau thành công | PASS | [R05-buoc-1-doi-token-loi](artifacts/R05-buoc-1-doi-token-loi.png) |
-| R06 | 6a (API) | Lúc đổi token backend trả 401 | Server của frontend xóa cookie và trả 401 kèm mã của backend | PASS |  |
+| R06 | 6a (API) | Lúc đổi token backend trả 401 | Server của frontend xóa cookie và trả 401 kèm mã của backend; mã đổi vai trò thì giữ cookie refresh (E62) | PASS |  |
 | R07 | 6a (API) | GET /auth/session và POST /auth/refresh bằng token sai chữ ký, mang mã của một phiên đã kết thúc vì đổi vai trò | 401 với mã như hiện nay; không có mã đổi vai trò | PASS |  |
 | R08 | 6a (API) | GET /auth/session không gửi token | 401 | PASS |  |
 | R09 | 6a (API) | Phiên kết thúc vì đổi vai trò; GET /auth/session bằng token truy cập ký đúng nhưng đã hết hạn | 401 không có mã đổi vai trò (lý do chỉ có ở bước đổi token) | PASS |  |
