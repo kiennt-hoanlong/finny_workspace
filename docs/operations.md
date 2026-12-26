@@ -163,7 +163,7 @@ Script không chạy khi deploy và không phải migration: người vận hàn
 
 ```bash
 # Tệp dữ liệu thật do công ty cung cấp; không đưa vào repo. Mẫu: finny_be/prisma/setup-data.example.json
-docker compose exec backend node dist/setup.js --data /run/setup-data.json
+docker compose -f docker-compose.dev.yml --env-file .env --env-file tags.env exec be node dist/setup.js --data /run/setup-data.json
 ```
 
 - **Tệp dữ liệu** có họ tên, email, mã nhân viên, ngày vào làm của tám người và mã của tám phòng ban. Script kiểm tệp trước; sai chỗ nào thì dừng và nêu chỗ đó, không lưu gì.
@@ -172,7 +172,7 @@ docker compose exec backend node dist/setup.js --data /run/setup-data.json
 - **Gửi lại cho quản trị viên chưa từng đăng nhập** (mật khẩu tạm hết hạn, hoặc email lúc cài đặt bị lỗi):
 
   ```bash
-  docker compose exec backend node dist/setup.js --resend quantri@mindra.vn --run-by "Họ tên người chạy"
+  docker compose -f docker-compose.dev.yml --env-file .env --env-file tags.env exec be node dist/setup.js --resend quantri@mindra.vn --run-by "Họ tên người chạy"
   ```
 
   Lần chạy này được ghi nhật ký kèm họ tên người chạy và báo cho các Tổng giám đốc.
