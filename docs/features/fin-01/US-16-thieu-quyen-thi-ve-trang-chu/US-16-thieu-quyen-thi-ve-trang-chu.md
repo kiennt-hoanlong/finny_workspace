@@ -6,13 +6,13 @@ user_story:
   status: DRAFT
   sources:
     use_case: docs/product/release-0/fin-01/uc-4-03-chuyen-phap-nhan-lam-viec.md
-    latest_spec: "repo anhdt-mindra/finny-tai-lieu-ba, docs/r0-fin-01.md: mục 6 dòng 11, UC 4.3 bước 2b, MSG-CHUNG-01 (mục 7.1), QT-34 h. CHƯA ĐỌC LẠI TRỰC TIẾP: session lập plan không được gắn repo này. Nội dung lấy từ phiếu giao việc, từ phần trích commit 5f69317 (25/12/2026) trong US-02 và từ bản chép v2.39. Phải đối chiếu lại nguyên văn trước khi duyệt."
+    latest_spec: "repo anhdt-mindra/finny-tai-lieu-ba, commit 22596f2 (25/12/2026), đọc lại ngày 2026-12-26: docs/r0-fin-01.md UC 4.3 bước 2b, mục 6 dòng 11, mục 7.1 dòng MSG-CHUNG-01 và MSG-CHUNG-13, QT-34 h, QT-33 d, QT-10a f; docs/r0-fin-02.md UC 4.1 4b; docs/r0-fin-03.md UC 4.1 4b, UC 4.2 1a; docs/r0-fin-13.md mục 2.1, UC 4.7 1a. Bản chép ở use_case còn là v2.39, chưa có bước 2b"
     sequence: "docs/product/release-0/fin-01/sequences.md#2-một-thao-tác-sau-khi-đăng-nhập, #4-chuyển-pháp-nhân-làm-việc"
     rules: "FIN-01 QT-08, QT-10a f, QT-26, QT-30 a, QT-34 h; FIN-02 UC 4.1 4b; FIN-03 UC 4.1 4b, UC 4.2 1a, QT-24.2 f; FIN-13 mục 2.1, UC 4.7 1a"
     figma: "không có khung riêng; dùng lại hộp của TASK-1317"
   tasky: TASK-1383
   in_scope: "Người có pháp nhân đang làm việc nhưng thiếu ô quyền của màn hình, mở màn hình đó bằng địa chỉ, dấu trang, liên kết hay nút Back, Forward: về Trang chủ, hiện hộp báo, nhật ký có đúng một dòng Bị từ chối. Áp cho 53 địa chỉ cần ô quyền. Chỉ frontend."
-  out_of_scope: "Đổi quyền của bất kỳ vai trò, ô quyền hay route nào của máy chủ. Người không có vai trò (TASK-1317) và người đã nghỉ việc (TASK-1313). Cách kiểm lại phiên và quyền khi đổi trang (TASK-1339). Nút, thao tác bị từ chối bên trong một trang đang mở được. Giữ dữ liệu của biểu mẫu chưa lưu khi quyền bị thu."
+  out_of_scope: "Đổi quyền của bất kỳ vai trò, ô quyền hay route nào của máy chủ. Người không có vai trò (TASK-1317) và người đã nghỉ việc (TASK-1313). Cách kiểm lại phiên và quyền khi đổi trang (TASK-1339). Nút, thao tác bị từ chối bên trong một trang đang mở được. Giữ dữ liệu của biểu mẫu chưa lưu khi quyền bị thu. Mở liên kết tới bút toán của pháp nhân khác thì tự chuyển pháp nhân (FIN-13 4.7 1b, FIN-04 QT-23 d)."
   depends_on: [US-02-dang-nhap-va-dang-xuat, US-03-kiem-quyen-va-chuyen-phap-nhan]
   acceptance_criteria:
     - "Người thiếu ô Xem của một màn hình mở thẳng địa chỉ màn hình đó thì về Trang chủ, hiện hộp MSG-CHUNG-01 có nút Đóng; màn hình kia không hiện và không đọc dữ liệu (mục 6 dòng 11)"
@@ -36,20 +36,19 @@ user_story:
 
 ## Open questions for PO
 
-1. **(blocking cho phần Kế toán của PR 2) Các phân hệ có câu riêng thì cũng về Trang chủ chứ?**
-   Why it matters: FIN-13 mục 2.1 và UC 4.7 1a ghi "hiện câu ... không hiện số liệu", không nói ở lại hay về Trang chủ. FIN-02 4b và FIN-03 4.2 1a có câu riêng cho vai trò Quản trị.
-   Best guess: về Trang chủ như mọi màn hình khác, hộp dùng câu riêng của phân hệ. Căn cứ: mục 6 dòng 11 (bản chép v2.39) cho phân hệ khác dùng câu riêng.
+Hai câu ở bản nháp đầu đã có trả lời trong đặc tả:
 
-2. **(blocking) Trang thêm, sửa, nhập, đảo có theo cùng quy tắc không?**
-   Why it matters: ví dụ Quản lý xem được danh bạ đối tác nhưng không được thêm, mở thẳng trang Thêm đối tác. Yêu cầu ban đầu chỉ nói thiếu quyền Xem. Có 8 địa chỉ loại này.
-   Best guess: có, cùng một cách. Mục 6 dòng 11 (bản chép v2.39) nói "đường dẫn của việc mình không có quyền", không giới hạn ở Xem.
+- Trang thêm, sửa, nhập, đảo: **theo cùng quy tắc**. Mục 6 dòng 11 nói "đường dẫn của việc mình không có quyền", không giới hạn ở Xem; FIN-13 mục 2.1 nêu rõ "việc cần quyền khác, như Thêm hay Ghi sổ".
+- Câu riêng của phân hệ: **về Trang chủ, hộp dùng câu riêng**. Mục 6 dòng 11 đặt câu riêng (mẫu MSG-CHUNG-13) trong cùng quy tắc đưa về Trang chủ, và mục 7.1 ghi MSG-CHUNG-13 hiện ở hộp thông báo. FIN-13 không nói riêng về nơi về; đây là cách đọc hai dòng đó cùng nhau.
 
-3. **(non-blocking) Đang nhập dở mà bị thu quyền thì dữ liệu mất có chấp nhận được không?**
+Còn hai câu:
+
+1. **(non-blocking) Đang nhập dở mà bị thu quyền thì dữ liệu mất có chấp nhận được không?**
    Why it matters: không còn quyền thì máy chủ cũng không cho lưu; giữ lại màn hình sẽ để lộ dữ liệu không còn được xem.
    Best guess: chấp nhận, như hiện nay.
 
-4. **(non-blocking) Mục menu "Hệ thống" khi vai trò chỉ có ô Xem FIN-21.**
+2. **(non-blocking) Mục menu "Hệ thống" khi vai trò chỉ có ô Xem FIN-21.**
    Why it matters: mục này đang hiện cho họ, nhưng trang không có ô nào để mở, nên bấm vào sẽ bị đưa về kèm hộp. Ma trận nạp sẵn không có vai trò nào rơi vào đây; chỉ xảy ra khi ma trận bị sửa.
    Best guess: ẩn mục đó tới khi có màn hình FIN-21. Chỉ ẩn lối vào, không đổi quyền.
 
-Last synced: 2026-12-25
+Last synced: 2026-12-26

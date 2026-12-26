@@ -1,10 +1,10 @@
 # TC-16: thiếu quyền thì về Trang chủ
 
 Last run: chưa chạy
-Last synced: 2026-12-25
+Last synced: 2026-12-26
 
 <!-- Mode: Mixed -->
-<!-- Nguồn: như mục sources của story. Đặc tả mới nhất chưa đọc lại trực tiếp -->
+<!-- Nguồn: finny-tai-lieu-ba 22596f2 (25/12/2026), các mục ở sources của story -->
 
 "Bị đưa về" nghĩa là: về Trang chủ, có hộp với câu MSG-CHUNG-01 "Bạn không có quyền làm việc này. Hãy liên hệ quản trị viên" và nút Đóng, trang kia không hiện và không đọc dữ liệu, nhật ký thêm đúng một dòng Bị từ chối. Case nào khác thì ghi rõ.
 
@@ -13,7 +13,7 @@ Dữ liệu chung: ma trận quyền nạp sẵn trừ khi case nói khác. KT: 
 | Kỹ thuật | Đối tượng | Case |
 | --- | --- | --- |
 | Điểm vào | Gõ địa chỉ, liên kết, Back và Forward, tải lại, trang đích sau đăng nhập | H01, E01, H02, E02, E04 |
-| Bảng quyết định | Thiếu Xem; có Xem thiếu ô khác; cần một trong nhiều ô; không cần ô; máy chủ quyết định | H01, H04, E14, R03, E08 |
+| Bảng quyết định | Thiếu Xem; có Xem thiếu ô khác; cần một trong nhiều ô; không cần ô; máy chủ quyết định | H01, H04, H06, E14, R03, E08 |
 | Bảng quyết định | Ai mở: có vai trò thiếu ô; không có ô nào; Quản trị; không vai trò; đã nghỉ việc; pháp nhân ngừng hoạt động | H01, E05, E13, R01, R02, R04 |
 | Trạng thái | Quyền mất khi trang đang mở; phiên cũ còn ghi có quyền | E09, E10, E16 |
 | Số dòng nhật ký | 0, 1, không thành 2 | R03, H03, E06, E16 |
@@ -25,7 +25,8 @@ Dữ liệu chung: ma trận quyền nạp sẵn trừ khi case nói khác. KT: 
 | H02 | 4.3 bước 2b | PR 1. NS mở Nhân viên ở Hoàn Long, chuyển sang Mindra, bấm Back | Lúc chuyển: về Trang chủ, không có hộp, không thêm dòng. Sau Back: vẫn ở Mindra, bị đưa về | | |
 | H03 | QT-34 h | TQ mở lần lượt mọi địa chỉ cần ô quyền: PR 1 là 11 địa chỉ /system, PR 2 đủ 53 | Địa chỉ nào cũng bị đưa về, mỗi lần đúng một dòng. Trang mới chưa khai ô thì test đỏ | | |
 | H04 | FIN-03 QT-19 | PR 2. QL gõ thẳng Thêm, Sửa, Nhập đối tác từ Excel | Bị đưa về cả ba lần; dòng nhật ký ghi ô Tạo, Sửa, Tạo | | |
-| H05 | FIN-13 4.7 1a | PR 2. QL gõ thẳng /ledger/journal | Bị đưa về; hộp ghi "Bạn không có quyền xem sổ kế toán của Hoàn Long. Hãy liên hệ quản trị viên" | | |
+| H05 | FIN-13 4.7 1a | PR 2. QL gõ thẳng /ledger/journal | Bị đưa về; hộp ghi "Bạn không có quyền xem sổ kế toán tại Hoàn Long. Hãy liên hệ quản trị viên" | | |
+| H06 | FIN-13 2.1 | PR 2. QL gõ thẳng địa chỉ thêm, sửa nháp, sửa đã ghi sổ và đảo một bút toán | Bị đưa về cả bốn lần; hộp dùng câu chung MSG-CHUNG-01 | | |
 | E01 | mục 6 dòng 11 | PR 1. Sau H01 bấm Back, rồi Forward | Không gặp lại /system/users, hộp không hiện lại, không thêm dòng | | |
 | E02 | MSG-CHUNG-01 | PR 1. Hộp đang mở thì tải lại trang | Ở Trang chủ, không còn hộp, không thêm dòng | | |
 | E03 | QT-34 h | PR 1. Lời báo bị trả 429 hoặc mất mạng | Vẫn về Trang chủ có hộp; không hiện lỗi khác; không tự gửi lại | | |
@@ -37,7 +38,7 @@ Dữ liệu chung: ma trận quyền nạp sẵn trừ khi case nói khác. KT: 
 | E09 | QT-26 | PR 1. Đang ở trang Nhân viên, phiên được cập nhật và mất ô Xem | Về Trang chủ có hộp; trình duyệt không gửi lời báo | | |
 | E10 | QT-26 | PR 1. Như E09, đang mở biểu mẫu chưa lưu | Như E09; dữ liệu đang nhập mất, không có gì được lưu | | |
 | E11 | FIN-21 4.9 | PR 1. Như E07 nhưng câu trả lời là lỗi | Bị đưa về; không treo ở trang trống | | |
-| E12 | FIN-02 4b | PR 2. QTV gõ thẳng /catalogs/accounts và /ledger | Bị đưa về; hộp dùng câu riêng dành cho vai trò Quản trị | | |
+| E12 | FIN-02 4b, FIN-13 2.1 | PR 2. QTV gõ thẳng /catalogs/accounts, /ledger và /ledger/entries/new | Bị đưa về; hộp dùng câu riêng dành cho vai trò Quản trị | | |
 | E13 | FIN-03 4.2 1a | PR 2. QTV có thêm vai trò Quản lý gõ thẳng Thêm đối tác | Bị đưa về; hộp ghi "Người giữ vai trò Quản trị không thêm, sửa, xóa đối tác được. Hãy nhờ kế toán" | | |
 | E14 | issue #12 | PR 2. NS mở /catalogs; rồi người chỉ có Xem FIN-03 mở /catalogs | NS bị đưa về; người kia mở được và chỉ thấy nhóm Đối tác | | |
 | E15 | FIN-02 4.10 | PR 2. QL gõ thẳng /catalogs/voucher-types/new | Bị đưa về; dòng nhật ký ghi ô Tạo FIN-02 | | |

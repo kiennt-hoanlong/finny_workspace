@@ -4,7 +4,7 @@ Trạng thái: chờ duyệt, chưa sửa code. Đọc trên `origin/develop` c8
 
 Ba PR nối tiếp, chỉ frontend. Không migration, không đổi API, không đổi quyền. Máy chủ vẫn là nơi chặn thật.
 
-Giới hạn của lần lập plan này: chưa gắn được repo `finny-tai-lieu-ba` và `finny-claude-kit`. Vì vậy chưa đối chiếu lại nguyên văn đặc tả mới nhất, và story, TC, plan viết theo mẫu của US-12, US-14 chứ chưa chạy qua `/spec`, `/plan`.
+Đã đối chiếu nguyên văn với `finny-tai-lieu-ba` commit 22596f2 ngày 2026-12-26. Chưa gắn được `finny-claude-kit`, nên story, TC, plan viết theo mẫu của US-12, US-14 chứ chưa chạy qua `/spec`, `/plan`.
 
 ## Hiện trạng (đo ngày 2026-12-25)
 
@@ -40,6 +40,17 @@ Bảy địa chỉ không cần ô quyền: Trang chủ, Hồ sơ của tôi, Đ
 5. **Trang gọi máy chủ trước khi xét quyền** (Pháp nhân, Nhân viên, Vai trò và quyền): đưa cổng ra ngoài, chuyển nội dung và các hook đọc dữ liệu vào component con. Thiếu bước này sẽ thành hai dòng.
 6. **Không chặn chung theo địa chỉ ở `RequireAuth`.** Cách đó ít tệp hơn, nhưng `findScreenModule` chỉ biết ô Xem: nó sẽ chặn nhầm Tổng giám đốc mở trang quản trị viên để Khóa khẩn (QT-10a f) và không biết các trang cần ô Tạo, Sửa. Bù lại, một test duyệt mọi địa chỉ của router sẽ báo đỏ nếu trang mới quên khai ô.
 
+## Câu trong hộp
+
+| Ai, ở đâu | Câu |
+| --- | --- |
+| Mọi trường hợp còn lại, kể cả trang Thêm, Sửa, Đảo bút toán | MSG-CHUNG-01 |
+| Trang chỉ cần ô Xem FIN-13 | MSG-CHUNG-13: "Bạn không có quyền xem sổ kế toán **tại** Hoàn Long. Hãy liên hệ quản trị viên" |
+| Người giữ vai trò Quản trị, ở mọi trang FIN-02 và FIN-13 | "Vai trò Quản trị không xem, không sửa số liệu kế toán. Hãy nhờ Kế toán trưởng nếu cần số liệu" |
+| Người giữ vai trò Quản trị, ở trang thêm, sửa đối tác | "Người giữ vai trò Quản trị không thêm, sửa, xóa đối tác được. Hãy nhờ kế toán" |
+
+Code đang lệch đặc tả ở ba chỗ, sửa luôn trong PR 2: câu FIN-13 ghi "của" thay vì "tại"; trang sửa bút toán đã ghi sổ và trang đảo đang dùng câu "xem sổ kế toán" thay cho câu chung; trang thêm và trang sửa bút toán nháp chưa có câu cho vai trò Quản trị.
+
 ## Từng loại trang
 
 | Loại | Xử lý |
@@ -57,14 +68,14 @@ Bảy địa chỉ không cần ô quyền: Trang chủ, Hồ sơ của tôi, Đ
 - **Back sau khi chuyển:** trang cũ được mở ở pháp nhân mới, thiếu ô thì đi theo quy tắc chung. Đây là đúng lỗi của TASK-1383.
 - **Đăng nhập với trang đích không có quyền:** về Trang chủ kèm hộp, một dòng. Phải mang theo câu báo của lần đăng nhập (ví dụ không vào được pháp nhân mặc định), nếu không câu này mất khi chuyển trang.
 - **Quyền bị đổi giữa chừng:** phiên trên trình duyệt chỉ đọc lại ở vài chỗ. Plan này không tự thêm cách đọc lại; khi TASK-1339 cập nhật phiên thì cổng tự có tác dụng.
-- **Biểu mẫu chưa lưu:** cổng gỡ trang như hiện nay, dữ liệu đang nhập mất (câu 3 của story).
+- **Biểu mẫu chưa lưu:** cổng gỡ trang như hiện nay, dữ liệu đang nhập mất (câu 1 của story).
 
 ## Chia PR
 
 | PR | Phạm vi | Phụ thuộc |
 | --- | --- | --- |
-| 1 | Cơ chế chung và 11 địa chỉ `/system`. Sửa xong TASK-1383 và ví dụ kế toán mở `/system/users` | Câu 2. Tránh đụng PR #174 (sửa `employees-page`, `employee-detail-page`) |
-| 2 | 42 địa chỉ còn lại: Danh mục (19), Đối tác (7), Kế toán (16) | PR 1. Riêng Kế toán chờ câu 1 |
+| 1 | Cơ chế chung và 11 địa chỉ `/system`. Sửa xong TASK-1383 và ví dụ kế toán mở `/system/users` | Tránh đụng PR #174 (sửa `employees-page`, `employee-detail-page`) |
+| 2 | 42 địa chỉ còn lại: Danh mục (19), Đối tác (7), Kế toán (16) | PR 1 |
 | 3 | Khoảng 28 chỗ xử lý 403 khi trang đọc dữ liệu | PR 2 và TASK-1339, vì cùng dựa vào phiên được cập nhật |
 
 Từ PR 1 tới PR 2, `/system` về Trang chủ còn Danh mục và Kế toán vẫn đứng tại chỗ. Cả hai đều chặn đúng, chỉ khác cách hiện.
@@ -79,9 +90,9 @@ Từ PR 1 tới PR 2, `/system` về Trang chủ còn Danh mục và Kế toán 
 | 2 | 1 | `RefusedScreen`: báo, mở hộp, chuyển trang, mang theo câu báo đăng nhập | H01, H02, E01, E02, E04, E05 | `features/access/components/refused-screen.tsx` mới |
 | 3 | 1 | `PermissionGate`: không truyền `fallback` thì dùng `RefusedScreen`; nhớ trang đã từng được mở để không báo khi mất ô giữa chừng | E09, E10 | `features/access/components/permission-gate.tsx`, `features/access/hooks.ts` |
 | 4 | 1 | Chuyển 9 trang `usePermission` sang cổng; ba trang ở mục 5 tách phần đọc dữ liệu | H01, H03, E06 | `pages/users-page.tsx`, `companies-page.tsx`, `company-detail-page.tsx`, `departments-page.tsx`, `employees-page.tsx`, `employee-detail-page.tsx`, `roles-page.tsx`, `access-review-page.tsx`, `sessions-page.tsx` |
-| 5 | 1 | `/system` chờ câu trả lời; chi tiết người dùng; mục menu theo câu 4 | E07, E08, E11, R03 | `pages/system-page.tsx`, `pages/user-loader.tsx`, `features/access/hooks.ts`, `constants/navigation.ts` |
+| 5 | 1 | `/system` chờ câu trả lời; chi tiết người dùng; mục menu theo câu 2 của story | E07, E08, E11, R03 | `pages/system-page.tsx`, `pages/user-loader.tsx`, `features/access/hooks.ts`, `constants/navigation.ts` |
 | 6 | 1 | Đổi R65 trong test và test duyệt địa chỉ `/system` | H02, H03, R04 | `router.test.tsx`, test của các trang trên |
-| 7 | 2 | Bỏ `fallback` ở 38 tệp; hai `AccountingRefusal` thành hook trả câu riêng | H04, H05, E12, E13 | các trang Danh mục, Đối tác, Kế toán; `pages/accounting-refusal.tsx`; `features/journal/components/accounting-refusal.tsx` |
+| 7 | 2 | Bỏ `fallback` ở 38 tệp; hai `AccountingRefusal` thành hook trả câu riêng; sửa ba chỗ lệch câu | H04, H05, H06, E12, E13 | `i18n/locales/*/journal.json`; các trang Danh mục, Đối tác, Kế toán; `pages/accounting-refusal.tsx`; `features/journal/components/accounting-refusal.tsx` |
 | 8 | 2 | `/catalogs`; cổng ô Tạo cho Thêm loại chứng từ | E14, E15 | `pages/catalogs-page.tsx`, `pages/voucher-type-page.tsx` |
 | 9 | 2 | Test duyệt đủ 53 địa chỉ; gỡ `ForbiddenState` nếu không còn nơi dùng | H03 | `router.test.tsx`, `components/common/forbidden-state.tsx` |
 | 10 | 3 | Lần đọc của trang bị 403 thì về Trang chủ, không báo thêm. Thao tác ghi bị từ chối vẫn báo tại chỗ | E16, E17, R05 | các `*-loader.tsx`, `*-screen.tsx` có xử lý 403 |
