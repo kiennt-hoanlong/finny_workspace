@@ -67,5 +67,6 @@ Dữ liệu chung: dữ liệu của lệnh cài đặt (Hoàn Long, mã HL; Min
 
 Lần chạy 2026-12-25: 33 PASS, 0 FAIL. Mọi case chạy bằng test e2e với cơ sở dữ liệu thật.
 
-- Chạy thêm bằng lệnh thật (`node dist/admin-command.js`, bản đã build, chạy trên máy kiểm chứ chưa chạy trong container): một tài khoản bị khóa khẩn được mở (H02), thiếu số văn bản (R01), số văn bản đã dùng (R04), còn quản trị viên khác đang hoạt động (R05), email mật khẩu tạm bị từ chối (E08), hai lệnh cùng số chạy cùng lúc (E01).
+- Chạy thêm bằng lệnh thật (`node dist/admin-command.js`, bản đã build, trên máy kiểm): một tài khoản bị khóa khẩn được mở (H02), thiếu số văn bản (R01), số văn bản đã dùng (R04), còn quản trị viên khác đang hoạt động (R05), email mật khẩu tạm bị từ chối (E08), hai lệnh cùng số chạy cùng lúc (E01).
 - E09 (email thông báo kiểm soát lỗi) chỉ kiểm bằng e2e.
+- Ngày 2026-12-26 chạy thêm trong container dựng từ `finny_be/Dockerfile` (nền Debian thay cho Alpine, vì mạng của máy kiểm không tới được kho gói Alpine): H02 mã thoát 0, R01 và R04 mã thoát 1, đúng câu.
