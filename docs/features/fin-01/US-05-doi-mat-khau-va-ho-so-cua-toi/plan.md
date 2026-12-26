@@ -84,3 +84,20 @@ Thứ tự làm theo số dòng; mỗi dòng viết test trước. Đường d�
 - **TC-02 bị ảnh hưởng:** H65 (TASK-1317) ghi "bấm Quay lại Hồ sơ của tôi" và "Trang Đổi mật khẩu mở" khi gõ thẳng địa chỉ, sẽ không còn đúng: `/release` sửa lời theo H16 của file TC này. H08, H18, E15, E67, R67 của TC-02 giữ lời, chạy lại vì màn hình đích đổi.
 - **Câu báo của lần đăng nhập bằng mật khẩu tạm:** màn hình lần đầu ngoài khung app nên chỉ có câu 1a; câu 5b, 5d hiện ở lần đăng nhập sau khi đổi mật khẩu.
 - **Esc khi đang gửi:** dùng `useHoldEscape` (`lib/use-hold-escape.ts`), vì Chrome tự đóng hộp sau vài lần bị từ chối.
+
+## Sửa bug TASK-1369: lựa chọn trống ở ô Pháp nhân mặc định (2026-12-26)
+
+| # | Việc | TC | File |
+| - | ---- | -- | ---- |
+| 1 | Test frontend viết trước: ô đang có giá trị vẫn có lựa chọn trống đứng đầu, rồi Hoàn Long, Mindra; chọn trống bằng chuột rồi lưu thì gửi `defaultCompanyId: null`, chỉ hiện câu lưu thành công, ô hiện trống; chọn trống bằng bàn phím; từ trống chọn lại Mindra; người không có pháp nhân nào để chọn | H19, H20, E13, E14, E15 | `finny_fe/src/features/profile/components/my-profile.test.tsx` |
+| 2 | Luôn hiện lựa chọn trống ở đầu ô Pháp nhân mặc định: bỏ điều kiện `profile.defaultCompanyId === null` | H19, H20, E13, E14, E15 | `finny_fe/src/features/profile/components/profile-account-form.tsx` |
+| 3 | Thêm một test e2e backend, không sửa code backend: người đang có pháp nhân mặc định hợp lệ lưu giá trị trống, nhật ký ghi trước và sau; đăng nhập lại thì vào pháp nhân đang hoạt động đầu tiên theo mã, bỏ qua pháp nhân ngừng hoạt động có mã đứng trước, `notice` là null | H20, H21 | `finny_be/test/profile.e2e-spec.ts` |
+| 4 | Chạy lint, prettier, type-check, test, `i18n:check` ở frontend và e2e backend; kiểm trên app thật bằng chuột và bàn phím | H19 đến H21, E13, E14 | — |
+
+- Nguyên nhân: tài liệu thay đổi. Bản đặc tả lúc code (v2.39, `docs/product` ở commit 48ff889f) ghi ô chỉ chọn trong các pháp nhân mình có vai trò, không nói tới lựa chọn trống; BA thêm ở bản ngày 2026-12-25 (finny-tai-lieu-ba, commit 22596f2). Không thêm bài học vào `lessons.md`.
+- Không migration, không đổi API, không đổi `@finny/shared`, không thêm hay sửa chữ trong locale.
+- Backend đã đúng, đã kiểm bằng code: `UpdateMyProfileDto` nhận `null`; `ProfileService.update` lưu `null` không kèm điều kiện vai trò; `chooseWorkingCompany` chọn pháp nhân đang hoạt động đầu tiên theo mã và trả `notice: null` khi chưa có pháp nhân mặc định. Test đã có cho từng nửa: `auth.rules.spec.ts`, `login.e2e-spec.ts` (H07 của TC-02: chưa từng có pháp nhân mặc định), `profile.e2e-spec.ts` (E05: lưu trống khi giá trị cũ không còn hợp lệ). Chưa có test nào đi từ giá trị hợp lệ sang trống rồi đăng nhập lại, nên thêm việc 3.
+- Dòng trống là `<SelectOption value="" />` không có chữ, đúng nguyên văn "lựa chọn trống" và giống dòng đang hiện khi ô trống. `Select` của mindra-ui với dòng này: bấm chuột được (dòng có chiều cao tối thiểu); bàn phím tới được bằng Home hoặc mũi tên lên, chọn bằng Enter, gõ chữ cái thì không nhảy tới; trình đọc màn hình thấy một dòng `option` có `aria-selected` nhưng không có tên, vì `Select` chỉ lấy tên dòng từ chữ của `SelectOption` và không nhận `aria-label`. Không sửa mindra-ui trong bug này; BA trả lời câu hỏi 4 của story là cần chữ thì thêm khóa locale ở cả hai ngôn ngữ.
+- Đối chiếu L-005: Bảng 4.4 dòng 4 áp dụng cho hai ô. Ô ở Hồ sơ của tôi làm ở đây. Ô ở biểu mẫu Sửa người dùng (`features/user/components/user-form-fields.tsx`, US-06) có cùng lỗi, sửa trên cùng nhánh này, ghi ở US-06 (case H27 của TC-06). Hộp Thêm người dùng không cho chọn ô này nên không đổi.
+- Đối chiếu L-006: câu lưu thành công đang đúng nguyên văn Bảng 3.6 (`profile:account.saved`), không đổi. Câu H3b trong code ("Bạn không còn chọn được pháp nhân này làm mặc định. Hãy chọn pháp nhân khác") khác nguyên văn đặc tả ngày 2026-12-25; đã sửa ở PR #179 (tham chiếu TASK-1356).
+- Bản chép đặc tả: cập nhật `uc-4-02` (bước 2, bước 3, H3b), Bảng 4.4 dòng 4 trong `uc-4-04` và mục b của QT-08 trong `rules.md`. Ghi chú của biểu đồ 11 trong `sequences.md` còn theo bản cũ; khi cần đối chiếu thì đọc repo BA.
