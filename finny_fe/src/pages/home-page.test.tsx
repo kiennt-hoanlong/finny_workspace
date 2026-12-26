@@ -311,7 +311,7 @@ describe('home page of Xem báo cáo (FIN-01 UC 4.1 bước 6)', () => {
       }),
     );
 
-    expect(await within(await screen.findByRole('main')).findByRole('alert')).toHaveTextContent(
+    expect(await screen.findByRole('dialog')).toHaveTextContent(
       'Bạn không có quyền làm việc này. Hãy liên hệ quản trị viên',
     );
     expect(screen.queryByText(userListItemFixture.name)).not.toBeInTheDocument();

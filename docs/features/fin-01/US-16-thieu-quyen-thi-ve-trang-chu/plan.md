@@ -1,6 +1,6 @@
 # Plan: thiếu quyền thì về Trang chủ (TASK-1383)
 
-Trạng thái: chờ duyệt, chưa sửa code. Đọc trên `origin/develop` c88c1d35.
+Trạng thái: người dùng duyệt ngày 2026-12-26; PR 1 đã làm, PR 2 và PR 3 chưa. Đọc trên `origin/develop` c88c1d35.
 
 Ba PR nối tiếp, chỉ frontend. Không migration, không đổi API, không đổi quyền. Máy chủ vẫn là nơi chặn thật.
 
@@ -67,7 +67,7 @@ Code đang lệch đặc tả ở ba chỗ, sửa luôn trong PR 2: câu FIN-13 
 - **Chuyển pháp nhân:** `useSwitchCompanyMutation` về Trang chủ trước rồi mới nạp lại dữ liệu, nên không có hộp và không ghi dòng nào. Giữ nguyên, thêm test giữ.
 - **Back sau khi chuyển:** trang cũ được mở ở pháp nhân mới, thiếu ô thì đi theo quy tắc chung. Đây là đúng lỗi của TASK-1383.
 - **Đăng nhập với trang đích không có quyền:** về Trang chủ kèm hộp, một dòng. Phải mang theo câu báo của lần đăng nhập (ví dụ không vào được pháp nhân mặc định), nếu không câu này mất khi chuyển trang.
-- **Quyền bị đổi giữa chừng:** phiên trên trình duyệt chỉ đọc lại ở vài chỗ. Plan này không tự thêm cách đọc lại; khi TASK-1339 cập nhật phiên thì cổng tự có tác dụng.
+- **Quyền bị đổi giữa chừng:** phiên trên trình duyệt chỉ đọc lại ở vài chỗ. Plan này không tự thêm cách đọc lại. TASK-1339 chỉ kiểm phiên còn hay hết, không đọc lại quyền (xem mục cuối).
 - **Biểu mẫu chưa lưu:** cổng gỡ trang như hiện nay, dữ liệu đang nhập mất (câu 1 của story).
 
 ## Chia PR
@@ -76,7 +76,7 @@ Code đang lệch đặc tả ở ba chỗ, sửa luôn trong PR 2: câu FIN-13 
 | --- | --- | --- |
 | 1 | Cơ chế chung và 11 địa chỉ `/system`. Sửa xong TASK-1383 và ví dụ kế toán mở `/system/users` | Tránh đụng PR #174 (sửa `employees-page`, `employee-detail-page`) |
 | 2 | 42 địa chỉ còn lại: Danh mục (19), Đối tác (7), Kế toán (16) | PR 1 |
-| 3 | Khoảng 28 chỗ xử lý 403 khi trang đọc dữ liệu | PR 2 và TASK-1339, vì cùng dựa vào phiên được cập nhật |
+| 3 | Khoảng 28 chỗ xử lý 403 khi trang đọc dữ liệu | PR 2; cách đọc lại quyền phải chốt trước (xem mục cuối) |
 
 Từ PR 1 tới PR 2, `/system` về Trang chủ còn Danh mục và Kế toán vẫn đứng tại chỗ. Cả hai đều chặn đúng, chỉ khác cách hiện.
 
@@ -111,3 +111,9 @@ Mỗi PR chạy `pnpm lint`, `type-check`, `test:ci`, `i18n:check`, và kiểm t
 - Người dùng không còn thấy địa chỉ mình vừa gõ, nên khó biết trang nào bị từ chối. Đây là cách đặc tả chọn; nhật ký vẫn ghi địa chỉ.
 - Lời báo mất khi mạng lỗi hoặc quá giới hạn gọi, như hiện nay. Không tự gửi lại vì có thể ghi hai dòng.
 - PR 2 sửa nhiều tệp nhưng cùng một kiểu; test duyệt 53 địa chỉ là chốt chặn chính.
+
+## Lệch so với plan khi làm PR 1
+
+- Hộp nhận câu riêng chuyển sang PR 2: các trang Hệ thống chỉ dùng câu chung nên PR 1 chưa cần.
+- `/system` báo bằng `ResignedScreenReport` có sẵn, không viết component thứ hai. Tên giữ nguyên để không sửa `router.tsx` khi TASK-1339 đang làm.
+- TASK-1339 đã vào `develop` (PR #178). `GET /auth/session` chỉ trả lời phiên còn hay hết, `SessionGate` không cập nhật ô quyền. Vì vậy PR 3 chưa đủ thiết kế: khi máy chủ từ chối lần đọc của trang, người dùng về được Trang chủ kèm hộp, nhưng menu vẫn theo quyền cũ tới khi tải lại trang. Cách đọc lại quyền phải trình người dùng trước khi làm, và không được đổi pháp nhân của thẻ đang nhập biểu mẫu (UC 4.3 bước 3b).

@@ -1,8 +1,8 @@
 import { EAuditModule, EPermissionAction } from '@finny/shared';
 import { useTranslation } from 'react-i18next';
 
-import { ErrorState, ForbiddenState, ListSkeleton, PageTitle } from '@/components/common';
-import { AdminTabs, usePermission } from '@/features/access';
+import { ErrorState, ListSkeleton, PageTitle } from '@/components/common';
+import { AdminTabs, PermissionGate } from '@/features/access';
 import {
   LoginAttemptList,
   LoginAttemptToolbar,
@@ -45,17 +45,9 @@ const TAB_DESCRIPTION_KEYS = {
 const isSessionsTab = (value: string): value is TSessionsTab =>
   SESSIONS_TABS.some((tab) => tab === value);
 
-/**
- * "Phiên đăng nhập" (FIN-01 UC 4.12, luồng xem phiên; Figma 736:309190, 736:309861): the
- * sessions and the login attempts in two tabs, a select on a phone (Figma 736:309758). Open to
- * a user with View on FIN-01; ending a session follows what the backend allows per row.
- */
-export const SessionsPage = () => {
+const SessionsContent = () => {
   const { t } = useTranslation('accessReview');
-  const canView = usePermission(EAuditModule.Fin01, EPermissionAction.View);
   const [{ tab }, setParams] = useSessionsParams();
-
-  if (!canView) return <ForbiddenState />;
 
   const handleTabChange = (value: string): void => {
     if (isSessionsTab(value)) void setParams({ tab: value, page: null });
@@ -123,3 +115,14 @@ export const SessionsPage = () => {
     </section>
   );
 };
+
+/**
+ * "Phiên đăng nhập" (FIN-01 UC 4.12, luồng xem phiên; Figma 736:309190, 736:309861): the
+ * sessions and the login attempts in two tabs, a select on a phone (Figma 736:309758). Open to
+ * a user with View on FIN-01; ending a session follows what the backend allows per row.
+ */
+export const SessionsPage = () => (
+  <PermissionGate action={EPermissionAction.View} module={EAuditModule.Fin01}>
+    <SessionsContent />
+  </PermissionGate>
+);
