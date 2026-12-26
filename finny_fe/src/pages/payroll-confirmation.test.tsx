@@ -221,6 +221,28 @@ describe('the confirmation dialog of a payroll account request (UC 4.8, confirmi
     expect(screen.queryByText(CONFIRMED)).toBeNull();
   });
 
+  it.each([
+    [
+      'names the wrong passwords on the one that starts the lock',
+      { code: EApiErrorCode.LoginLockStarted, retryAfterSeconds: 600, failedAttempts: 5 },
+      /^Bạn đã nhập sai 5 lần\. Tài khoản bị khóa tạm đến \d{2}:\d{2}\. Hãy thử lại sau$/,
+    ],
+    [
+      'only says until when on a try made during the lock',
+      { code: EApiErrorCode.LoginLocked, retryAfterSeconds: 600 },
+      /^Tài khoản đang bị khóa tạm đến \d{2}:\d{2}\. Hãy thử lại sau$/,
+    ],
+  ])('%s, where the password is asked for (R20 of TASK-1350)', async (_case, body, text) => {
+    serve({}, { approve: () => HttpResponse.json(body, { status: 429 }) });
+    const dialog = await openDialog();
+
+    await userEvent.click(dialog.getByRole('button', { name: 'Xác nhận' }));
+    const asking = await typePassword('Sai1');
+
+    expect(await asking.findByText(text)).toBeVisible();
+    expect(screen.queryByText(CONFIRMED)).toBeNull();
+  });
+
   it('says the account in use changed since the request, once the password was right (R60, D3e)', async () => {
     serve({}, { approve: () => refuse(409, EApiErrorCode.PayrollAccountChangedSinceRequest) });
     const dialog = await openDialog();
