@@ -30,8 +30,6 @@ interface IUserFormFieldsProps {
   isEmailLocked?: boolean;
   /** What the default company is chosen from. A new account has none: it is chosen later. */
   companies?: IWorkingCompany[];
-  /** The account being edited has no default company yet. */
-  hasNoDefaultCompany?: boolean;
   /** Set while the email of someone else is being changed: whose sessions will end (QT-03b). */
   passwordFor?: string;
   /** At an inactive working company only the email may change (FIN-01 QT-16.3). */
@@ -47,7 +45,6 @@ export const UserFormFields = ({
   takenEmail,
   isEmailLocked = false,
   companies,
-  hasNoDefaultCompany = false,
   passwordFor,
   isEmailOnly = false,
 }: IUserFormFieldsProps) => {
@@ -139,8 +136,7 @@ export const UserFormFields = ({
             id="user-default-company"
             {...form.register('defaultCompanyId')}
           >
-            {/* A select has no "nothing chosen": the blank line is there only until one is. */}
-            {hasNoDefaultCompany ? <SelectOption value="" /> : null}
+            <SelectOption value="" />
             {companies.map((company) => (
               <SelectOption key={company.id} value={company.id}>
                 {formatCompanyLabel(company)}
