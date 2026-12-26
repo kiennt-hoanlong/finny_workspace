@@ -89,19 +89,25 @@ describe('ConfirmPasswordDialog', () => {
     expect(onSaved).not.toHaveBeenCalled();
   });
 
-  it.each([EApiErrorCode.LoginLocked, EApiErrorCode.LoginLockStarted])(
-    'says until when the account is locked on %s (E06)',
-    async (code) => {
-      answerUnlock(() => HttpResponse.json({ code, retryAfterSeconds: 600 }, { status: 429 }));
-      renderAction();
-      await userEvent.click(screen.getByRole('button', { name: 'unlock' }));
-      await confirmWith('password123');
-      expect(
-        await screen.findByText(/^Tài khoản đang bị khóa tạm đến \d{2}:\d{2}\. Hãy thử lại sau$/),
-      ).toBeInTheDocument();
-      expect(screen.getByRole('dialog')).toBeInTheDocument();
-    },
-  );
+  it.each([
+    [
+      'names the wrong passwords on the one that starts the lock',
+      { code: EApiErrorCode.LoginLockStarted, retryAfterSeconds: 600, failedAttempts: 5 },
+      /^Bạn đã nhập sai 5 lần\. Tài khoản bị khóa tạm đến \d{2}:\d{2}\. Hãy thử lại sau$/,
+    ],
+    [
+      'only says until when on a try made during the lock',
+      { code: EApiErrorCode.LoginLocked, retryAfterSeconds: 600 },
+      /^Tài khoản đang bị khóa tạm đến \d{2}:\d{2}\. Hãy thử lại sau$/,
+    ],
+  ])('%s (E06)', async (_case, body, text) => {
+    answerUnlock(() => HttpResponse.json(body, { status: 429 }));
+    renderAction();
+    await userEvent.click(screen.getByRole('button', { name: 'unlock' }));
+    await confirmWith('password123');
+    expect(await screen.findByText(text)).toBeInTheDocument();
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+  });
 
   it('forgets the password and the refusal when it is cancelled and opened again', async () => {
     const passwords = answerUnlock(() =>

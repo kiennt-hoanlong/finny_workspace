@@ -28,9 +28,9 @@ type TConfirmPasswordFormProps = Omit<IConfirmPasswordDialogProps, 'isOpen'>;
 
 const ConfirmPasswordError = ({ error, attemptedAt }: { error: unknown; attemptedAt: number }) => {
   const { t, i18n } = useTranslation('common');
-  const { key, lockedUntil } = getPasswordConfirmationErrorText(error, attemptedAt);
+  const { key, lockedUntil, failedAttempts } = getPasswordConfirmationErrorText(error, attemptedAt);
   const time = lockedUntil ? formatClockTime(lockedUntil, i18n.language) : undefined;
-  return <Callout title={t(key, { time })} tone="destructive" />;
+  return <Callout title={t(key, { time, attempts: failedAttempts })} tone="destructive" />;
 };
 
 /** Lives only while the dialog is open, and the password with it. */

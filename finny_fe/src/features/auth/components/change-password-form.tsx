@@ -25,9 +25,14 @@ const LABEL_KEYS = {
 
 const ChangePasswordError = ({ error, attemptedAt }: { error: unknown; attemptedAt: number }) => {
   const { t, i18n } = useTranslation('common');
-  const { key, lockedUntil } = getChangePasswordErrorText(error, attemptedAt);
+  const { key, lockedUntil, failedAttempts } = getChangePasswordErrorText(error, attemptedAt);
   const time = lockedUntil ? formatClockTime(lockedUntil, i18n.language) : undefined;
-  return <Callout title={t(key, { ...PASSWORD_LIMITS, time })} tone="destructive" />;
+  return (
+    <Callout
+      title={t(key, { ...PASSWORD_LIMITS, time, attempts: failedAttempts })}
+      tone="destructive"
+    />
+  );
 };
 
 /**

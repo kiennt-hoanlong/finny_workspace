@@ -4,7 +4,8 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 
-import { formatVnDateTime } from '@/lib';
+import { PASSWORD_REFUSAL_CODES, PasswordConfirmationError } from '@/features/auth';
+import { formatVnDateTime, hasErrorCode } from '@/lib';
 import {
   Button,
   Callout,
@@ -56,6 +57,7 @@ export const ApprovalDialog = ({ requestId, onClose, onDecided }: IApprovalDialo
   });
   const [isReasonMissing, setIsReasonMissing] = useState(false);
   const failure = approve.error ?? reject.error ?? error;
+  const isPasswordRefused = hasErrorCode(approve.error, ...PASSWORD_REFUSAL_CODES);
 
   const handleReject = (): void => {
     const reason = form.getValues('reason');
@@ -141,7 +143,12 @@ export const ApprovalDialog = ({ requestId, onClose, onDecided }: IApprovalDialo
               {t('approval.passwordHint')}
             </p>
           </Field>
-          {failure ? <Callout title={refusal(failure) ?? ''} tone="destructive" /> : null}
+          {isPasswordRefused ? (
+            <PasswordConfirmationError attemptedAt={approve.submittedAt} error={approve.error} />
+          ) : null}
+          {failure && !isPasswordRefused ? (
+            <Callout title={refusal(failure) ?? ''} tone="destructive" />
+          ) : null}
         </div>
       ) : (
         !error && <Skeleton aria-busy="true" className={styles.empty} />

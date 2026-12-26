@@ -213,13 +213,6 @@ export const getUserActionErrorTextKey = (error: unknown): string => {
   return `common:${getErrorTextKey(error)}`;
 };
 
-/** The refusals that are about the editor's own password, not about the save itself. */
-export const PASSWORD_REFUSAL_CODES: EApiErrorCode[] = [
-  EApiErrorCode.PasswordConfirmationWrong,
-  EApiErrorCode.LoginLocked,
-  EApiErrorCode.LoginLockStarted,
-];
-
 /** What to say about a refused save of the form, with its namespace. Field errors aside. */
 export const getUserSaveErrorTextKey = (error: unknown): string => {
   if (hasErrorCode(error, EApiErrorCode.CompanyInactive)) return COMPANY_INACTIVE_TEXT_KEY;

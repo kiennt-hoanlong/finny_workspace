@@ -348,20 +348,24 @@ describe('UserDetail', () => {
       expect(screen.getByRole('dialog')).toBeInTheDocument();
     });
 
-    it('says until when the caller is locked after too many wrong passwords (R05)', async () => {
-      answerAction('temporary-password', () =>
-        HttpResponse.json(
-          { code: EApiErrorCode.LoginLocked, retryAfterSeconds: 600 },
-          { status: 429 },
-        ),
-      );
+    it.each([
+      [
+        'names the wrong passwords on the one that starts the lock',
+        { code: EApiErrorCode.LoginLockStarted, retryAfterSeconds: 600, failedAttempts: 5 },
+        /^Bạn đã nhập sai 5 lần\. Tài khoản bị khóa tạm đến \d{2}:\d{2}\. Hãy thử lại sau$/,
+      ],
+      [
+        'only says until when on a try made during the lock',
+        { code: EApiErrorCode.LoginLocked, retryAfterSeconds: 600 },
+        /^Tài khoản đang bị khóa tạm đến \d{2}:\d{2}\. Hãy thử lại sau$/,
+      ],
+    ])('%s (R05)', async (_case, body, text) => {
+      answerAction('temporary-password', () => HttpResponse.json(body, { status: 429 }));
       await renderAccount();
       await press('Cấp mật khẩu tạm');
       await confirmWith('password123');
 
-      expect(
-        await screen.findByText(/^Tài khoản đang bị khóa tạm đến \d{2}:\d{2}\. Hãy thử lại sau$/),
-      ).toBeInTheDocument();
+      expect(await screen.findByText(text)).toBeInTheDocument();
     });
 
     it('reads the account again when it was locked meanwhile (C1a)', async () => {

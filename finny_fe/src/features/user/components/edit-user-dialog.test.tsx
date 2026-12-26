@@ -252,7 +252,7 @@ describe('EditUserDialog', () => {
   it('says until when the editor is locked after too many wrong passwords (R05)', async () => {
     answerSave(() =>
       HttpResponse.json(
-        { code: EApiErrorCode.LoginLockStarted, retryAfterSeconds: 900 },
+        { code: EApiErrorCode.LoginLockStarted, retryAfterSeconds: 900, failedAttempts: 5 },
         { status: 429 },
       ),
     );
@@ -262,7 +262,9 @@ describe('EditUserDialog', () => {
     await save();
 
     expect(
-      await screen.findByText(/^Tài khoản đang bị khóa tạm đến \d{2}:\d{2}\. Hãy thử lại sau$/),
+      await screen.findByText(
+        /^Bạn đã nhập sai 5 lần\. Tài khoản bị khóa tạm đến \d{2}:\d{2}\. Hãy thử lại sau$/,
+      ),
     ).toBeInTheDocument();
   });
 

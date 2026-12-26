@@ -23,26 +23,28 @@ export type TLoginErrorKey =
   | 'auth.rateLimited'
   | 'auth.unavailable';
 
-export interface ILoginErrorText {
-  key: TLoginErrorKey;
-  lockedUntil?: Date;
+export interface ILockText {
+  key: 'auth.lockStarted' | 'auth.locked';
+  lockedUntil: Date;
   /** With `auth.lockStarted`: how many wrong passwords started the lock. */
   failedAttempts?: number;
 }
 
-export interface IPasswordConfirmationErrorText {
-  key: 'auth.confirmPassword.wrong' | 'auth.locked' | TErrorTextKey;
-  lockedUntil?: Date;
+export interface ILoginErrorText extends Partial<Omit<ILockText, 'key'>> {
+  key: TLoginErrorKey;
 }
 
-export interface IChangePasswordErrorText {
+export interface IPasswordConfirmationErrorText extends Partial<Omit<ILockText, 'key'>> {
+  key: 'auth.confirmPassword.wrong' | ILockText['key'] | TErrorTextKey;
+}
+
+export interface IChangePasswordErrorText extends Partial<Omit<ILockText, 'key'>> {
   key:
     | 'auth.changePassword.currentWrong'
     | 'auth.changePassword.sameAsCurrent'
     | 'auth.changePassword.policy'
-    | 'auth.locked'
+    | ILockText['key']
     | TErrorTextKey;
-  lockedUntil?: Date;
 }
 
 /** What `usePasswordConfirmation` hands to `ConfirmPasswordDialog`. */
