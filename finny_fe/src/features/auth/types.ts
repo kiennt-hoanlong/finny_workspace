@@ -2,6 +2,8 @@ import type { ILoginNotice, ISessionState, IUser } from '@finny/shared';
 
 import type { TErrorTextKey } from '@/lib';
 
+import type { TPasswordField } from './schemas';
+
 /** The signed-in user, as far as the browser needs it (login response and GET /auth/me). */
 export type TAuthUser = Pick<IUser, 'id' | 'name' | 'email' | 'role'> & ISessionState;
 
@@ -39,12 +41,18 @@ export interface IPasswordConfirmationErrorText extends Partial<Omit<ILockText, 
 }
 
 export interface IChangePasswordErrorText extends Partial<Omit<ILockText, 'key'>> {
+  key: ILockText['key'] | TErrorTextKey | 'error.unexpectedWithCode';
+  /** With `error.unexpectedWithCode`: what the user quotes in a report. */
+  code?: string;
+}
+
+/** A refusal of the server to say under the box it is about. */
+export interface IPasswordFieldRefusal {
+  field: TPasswordField;
   key:
     | 'auth.changePassword.currentWrong'
     | 'auth.changePassword.sameAsCurrent'
-    | 'auth.changePassword.policy'
-    | ILockText['key']
-    | TErrorTextKey;
+    | 'auth.changePassword.policy';
 }
 
 /** What `usePasswordConfirmation` hands to `ConfirmPasswordDialog`. */

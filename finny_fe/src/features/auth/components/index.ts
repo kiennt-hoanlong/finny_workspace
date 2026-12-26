@@ -1,3 +1,4 @@
+export * from './change-password-fields';
 export * from './change-password-form';
 export * from './guest-only';
 export * from './login-form';

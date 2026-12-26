@@ -112,3 +112,23 @@
   padding: var(--mindra-space-3) var(--mindra-space-4);
   border-top: var(--mindra-border-width-1) solid var(--mindra-border);
 }
+
+/* Figma 739:82245: a header over a line, the boxes, then the buttons. */
+dialog.passwordDialog {
+  max-width: 30rem;
+  padding: 0;
+}
+
+.passwordHeader {
+  padding: var(--mindra-space-5);
+  border-bottom: var(--mindra-border-width-1) solid var(--mindra-border);
+}
+
+.passwordFields {
+  gap: var(--mindra-space-4);
+  padding: var(--mindra-space-5);
+}
+
+.passwordFooter {
+  padding: var(--mindra-space-4) var(--mindra-space-5);
+}

@@ -85,10 +85,10 @@ import { catalogRoutes } from './catalog-routes';
 import type { RouteObject } from 'react-router';
 
 /**
- * Guests only reach the login page, a full-screen page of its own. Every other page needs a
- * signed-in user and sits in `AppLayout`, under the path of its module from `APP_PATHS` (e.g.
- * `catalogs/partners`), so the side menu marks that module. No locale in URLs: the language
- * comes from a cookie / the browser.
+ * Guests only reach the login page, a full-screen page of its own, as is the change of a temporary
+ * password. Every other page needs a signed-in user and sits in `AppLayout`, under the path of its
+ * module from `APP_PATHS` (e.g. `catalogs/partners`), so the side menu marks that module. No locale
+ * in URLs: the language comes from a cookie / the browser.
  */
 export const routes: RouteObject[] = [
   {
@@ -103,6 +103,12 @@ export const routes: RouteObject[] = [
       {
         element: <RequireAuth refusalReport={<ResignedScreenReport />} />,
         children: [
+          // Outside the frame: whoever is on a temporary password has no other page (FIN-01 UC 4.2, 1a).
+          {
+            path: CHANGE_PASSWORD_PATH,
+            element: <ChangePasswordPage />,
+            errorElement: <RouteError />,
+          },
           {
             element: <AppLayout />,
             children: [
@@ -192,7 +198,6 @@ export const routes: RouteObject[] = [
                   { path: APP_PATHS.sessions, element: <SessionsPage /> },
                   // FIN-21 UC 4.9: open to a CEO and to whoever sent a request.
                   { path: APP_PATHS.ceoApprovals, element: <CeoApprovalsPage /> },
-                  { path: CHANGE_PASSWORD_PATH, element: <ChangePasswordPage /> },
                   // Needs no permission: every signed-in user has a profile (FIN-01 QT-33).
                   { path: PROFILE_PATH, element: <ProfilePage /> },
                   { path: '*', element: <NotFoundPage /> },

@@ -1,11 +1,12 @@
 import { EApiErrorCode } from '@finny/shared';
-import { screen, waitFor } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 
 import { hasUnsavedChanges } from '@/lib';
 import { renderWithProviders, server, sessionUserFixture } from '@/test-utils';
 
+import { useSessionQuery } from '../hooks';
 import { authKeys } from '../queries';
 import { ChangePasswordForm } from './change-password-form';
 
@@ -35,13 +36,19 @@ const answerChange = (respond: () => Response): unknown[] => {
   return bodies;
 };
 
-const renderForm = async (mustChangePassword = false) => {
+/** The form under the session, as `RequireAuth` holds it. */
+const SignedInForm = () => {
+  useSessionQuery();
+  return <ChangePasswordForm />;
+};
+
+const renderForm = async () => {
   server.use(
     http.get('*/api/backend/auth/me', () =>
-      HttpResponse.json({ ...sessionUserFixture, mustChangePassword }),
+      HttpResponse.json({ ...sessionUserFixture, mustChangePassword: true }),
     ),
   );
-  const view = renderWithProviders(<ChangePasswordForm />, {
+  const view = renderWithProviders(<SignedInForm />, {
     locale: 'vi',
     route: '/change-password',
   });
@@ -60,7 +67,7 @@ const submit = async (current: string, next: string, repeat: string): Promise<vo
   await paste(LABELS.current, current);
   await paste(LABELS.next, next);
   await paste(LABELS.repeat, repeat);
-  await userEvent.click(screen.getByRole('button', { name: 'Đổi mật khẩu' }));
+  await userEvent.click(screen.getByRole('button', { name: 'Lưu' }));
 };
 
 describe('ChangePasswordForm', () => {
@@ -224,21 +231,63 @@ describe('ChangePasswordForm', () => {
   });
 
   it.each([
-    ['2a', EApiErrorCode.CurrentPasswordWrong, 403, WRONG],
-    ['2d', EApiErrorCode.NewPasswordSameAsCurrent, 400, SAME],
-    ['2b', EApiErrorCode.ValidationFailed, 400, POLICY],
-  ])(
-    'shows the message of branch %s when the server refuses',
-    async (_branch, code, status, text) => {
+    ['2a', EApiErrorCode.CurrentPasswordWrong, 403, 'current', WRONG],
+    ['2d', EApiErrorCode.NewPasswordSameAsCurrent, 400, 'next', SAME],
+    ['2b', EApiErrorCode.ValidationFailed, 400, 'next', POLICY],
+  ] as const)(
+    'says the refusal of branch %s under its box, until that box changes (NFR 8)',
+    async (_branch, code, status, box, text) => {
       answerChange(() => HttpResponse.json({ code }, { status }));
       const { router } = await renderForm();
       await submit(CURRENT, NEXT, NEXT);
 
-      expect(await screen.findByRole('alert')).toHaveTextContent(text);
-      expect(screen.getByRole('alert').textContent).toBe(text);
+      const alert = await screen.findByRole('alert');
+      expect(alert.textContent).toBe(text);
+      const input = screen.getByLabelText(LABELS[box]);
+      expect(input.closest('[data-invalid="true"]')).toContainElement(alert);
+      expect(input).toHaveAttribute('aria-invalid', 'true');
       expect(router.state.location.pathname).toBe('/change-password');
+
+      await userEvent.type(screen.getByLabelText(LABELS.repeat), 'x');
+      await userEvent.type(screen.getByLabelText(LABELS.repeat), '{Backspace}');
+      expect(screen.getByRole('alert')).toHaveTextContent(text);
+      await userEvent.type(input, 'x');
+      await waitFor(() => expect(screen.queryByRole('alert')).not.toBeInTheDocument());
     },
   );
+
+  it('sends the same passwords again after a refusal under a box', async () => {
+    const bodies = answerChange(() =>
+      HttpResponse.json({ code: EApiErrorCode.CurrentPasswordWrong }, { status: 403 }),
+    );
+    await renderForm();
+    await submit(CURRENT, NEXT, NEXT);
+    await screen.findByText(WRONG);
+    await userEvent.click(screen.getByRole('button', { name: 'Lưu' }));
+
+    await waitFor(() => expect(bodies).toHaveLength(2));
+    expect(bodies[1]).toEqual(bodies[0]);
+  });
+
+  it.each([
+    [
+      'with the code to look it up by',
+      { requestId: 'E20270115-0932' },
+      'Hệ thống gặp lỗi, mã tra cứu E20270115-0932. Hãy thử lại hoặc gửi mã này cho quản trị viên',
+    ],
+    ['without a code', {}, 'Đã có lỗi xảy ra. Vui lòng thử lại.'],
+  ])('tells of an unexpected failure above the boxes, %s (R17)', async (_case, body, text) => {
+    const bodies = answerChange(() => HttpResponse.json(body, { status: 500 }));
+    await renderForm();
+    await submit(CURRENT, NEXT, NEXT);
+
+    const message = await screen.findByText(text);
+    expect(message.compareDocumentPosition(screen.getByLabelText(LABELS.current))).toBe(
+      Node.DOCUMENT_POSITION_FOLLOWING,
+    );
+    expect(screen.getByLabelText(LABELS.next)).toHaveValue(NEXT);
+    expect(bodies).toHaveLength(1);
+  });
 
   it.each([
     [
@@ -291,20 +340,65 @@ describe('ChangePasswordForm', () => {
     expect(new URLSearchParams(router.state.location.search).get('reason')).toBe('session-ended');
   });
 
-  it('tells a user on a temporary password to change it, with no way back to the profile (1a)', async () => {
-    await renderForm(true);
-
-    expect(screen.getByRole('status')).toHaveTextContent(TEMPORARY);
-    expect(screen.queryByRole('link', { name: 'Quay lại Hồ sơ của tôi' })).not.toBeInTheDocument();
-  });
-
-  it('offers the way back to the profile to a user who changes the password by choice', async () => {
+  it('tells why the password is to be changed, with a hint and no way back (1a)', async () => {
     await renderForm();
 
-    expect(screen.queryByText(TEMPORARY)).not.toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Quay lại Hồ sơ của tôi' })).toHaveAttribute(
-      'href',
-      '/profile',
-    );
+    expect(screen.getByRole('status')).toHaveTextContent(TEMPORARY);
+    expect(screen.getByText('Từ 8 đến 128 ký tự, gồm cả chữ và số')).toBeInTheDocument();
+    expect(screen.queryByRole('link')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Hủy' })).not.toBeInTheDocument();
+  });
+
+  it('lets the browser ask before a reload drops what was typed, and only then (NFR 19 g)', async () => {
+    await renderForm();
+    // `fireEvent` answers false when the event was prevented: the browser then asks.
+    expect(fireEvent(window, new Event('beforeunload', { cancelable: true }))).toBe(true);
+    await userEvent.type(screen.getByLabelText(LABELS.current), 'a');
+
+    expect(fireEvent(window, new Event('beforeunload', { cancelable: true }))).toBe(false);
+  });
+
+  describe('the logout (1a; UC 4.1, logout steps 2 and 3)', () => {
+    const ASK = 'Dữ liệu chưa lưu sẽ mất. Vẫn đăng xuất?';
+    const countLogouts = (): { sent: number } => {
+      const counter = { sent: 0 };
+      server.use(
+        http.post('*/api/auth/logout', () => {
+          counter.sent += 1;
+          return new HttpResponse(null, { status: 204 });
+        }),
+      );
+      return counter;
+    };
+    const askToLogOut = async (): Promise<void> =>
+      userEvent.click(screen.getByRole('button', { name: 'Đăng xuất' }));
+
+    it('leaves for the login page at once while nothing is typed (H18)', async () => {
+      const logouts = countLogouts();
+      const { router } = await renderForm();
+      await askToLogOut();
+
+      await waitFor(() => expect(router.state.location.pathname).toBe('/login'));
+      expect(router.state.location.search).toBe('');
+      expect(logouts.sent).toBe(1);
+    });
+
+    it('asks first once something is typed: "Ở lại" keeps it, "Vẫn đăng xuất" leaves (E09)', async () => {
+      const logouts = countLogouts();
+      const { router } = await renderForm();
+      await userEvent.type(screen.getByLabelText(LABELS.current), 'a');
+      await askToLogOut();
+      const dialog = within(screen.getByRole('dialog', { name: ASK }));
+      await userEvent.click(dialog.getByRole('button', { name: 'Ở lại' }));
+
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+      expect(screen.getByLabelText(LABELS.current)).toHaveValue('a');
+      expect(logouts.sent).toBe(0);
+
+      await askToLogOut();
+      await userEvent.click(screen.getByRole('button', { name: 'Vẫn đăng xuất' }));
+      await waitFor(() => expect(router.state.location.pathname).toBe('/login'));
+      expect(logouts.sent).toBe(1);
+    });
   });
 });
