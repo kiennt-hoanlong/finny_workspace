@@ -1,4 +1,4 @@
-Last run: 2026-12-25
+Last run: 2026-12-26
 Last synced: 2026-12-25
 
 <!-- Mode: Mixed -->
@@ -267,6 +267,8 @@ Coverage của phần bổ sung TASK-1359 (H52 đến H60, E36 đến E60, R38 �
 
 Chạy H04 và 55 case của TASK-1359. Các case khác không bị ảnh hưởng, giữ kết quả của lần chạy 2026-12-11. Case có ảnh chạy trên trình duyệt ở http://localhost:3000; case không có ảnh chạy bằng test e2e của backend trên Postgres và Redis thật (`prior-leavers`, `scheduled-jobs`, `access-review`, `accounting-lookups`), riêng R39, R58 gọi thẳng API. H58 (báo cáo tháng), H59 (việc 00:00) và phần gọi API của các case có ảnh cũng kiểm bằng e2e.
 
+Ngày 2026-12-26 chạy lại H54 và E50, chụp lại ảnh, sau khi sửa dấu `*` của số bị che hiện lệch cao thấp. Đã đo độ lệch của dấu `*` trên trình duyệt ở mọi màn trong bảng dưới: trước khi sửa lệch 1 đến 2 px ở hộp duyệt đề nghị, đối tác cá nhân và Hồ sơ của tôi (Nguồn tiền đã có bản sửa riêng nên không lệch); sau khi sửa là 0 px ở cả sáu màn.
+
 ## Ảnh chụp
 
 | Case | Ảnh |
@@ -300,3 +302,14 @@ Chạy H04 và 55 case của TASK-1359. Các case khác không bị ảnh hưở
 | R56 | artifacts/R56-buoc-1-doi-cccd.png |
 | R57 | artifacts/R57-buoc-1-nghi-truoc-vao-lam.png |
 | Cửa sổ rộng 375 px | artifacts/kich-thuoc-375-hop-them.png |
+
+Ảnh số bị che, sau khi sửa ở style chung của mindra-ui:
+
+| Màn hình | Ảnh |
+| --- | --- |
+| Hồ sơ nhân viên: dữ liệu cá nhân, tài khoản nhận lương, bảng đề nghị | artifacts/so-che-ho-so-nhan-vien.png |
+| Lịch sử thay đổi của hồ sơ | artifacts/so-che-lich-su-thay-doi.png |
+| Bảng so sánh trong hộp duyệt đề nghị | artifacts/so-che-so-sanh-de-nghi.png |
+| Hồ sơ của tôi | artifacts/so-che-ho-so-cua-toi.png |
+| Số tài khoản tiền gửi ở Nguồn tiền | artifacts/so-che-tai-khoan-tien-gui.png |
+| Đối tác cá nhân | artifacts/so-che-doi-tac-ca-nhan.png |
