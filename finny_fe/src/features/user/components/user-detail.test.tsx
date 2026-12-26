@@ -96,11 +96,11 @@ const refuse = (code: EApiErrorCode, status = 409) => HttpResponse.json({ code }
 const press = async (name: string): Promise<void> =>
   userEvent.click(screen.getByRole('button', { name }));
 
-/** Types the caller's own password in the open dialog and presses its button, named `action`. */
-const confirmWith = async (password: string, action: string): Promise<void> => {
+/** Types the caller's own password in the open dialog and confirms the action. */
+const confirmWith = async (password: string): Promise<void> => {
   const dialog = within(screen.getByRole('dialog'));
-  await userEvent.type(dialog.getByLabelText('Mật khẩu của bạn'), password);
-  await userEvent.click(dialog.getByRole('button', { name: action }));
+  await userEvent.type(dialog.getByLabelText('Mật khẩu hiện tại'), password);
+  await userEvent.click(dialog.getByRole('button', { name: 'Xác nhận' }));
 };
 
 const actionNames = (): (string | null)[] => {
@@ -302,8 +302,12 @@ describe('UserDetail', () => {
       expect(screen.getByRole('dialog', { name: 'Cấp mật khẩu tạm' })).toHaveTextContent(
         `Cấp mật khẩu tạm mới cho ${NAME}? Mật khẩu tạm gửi tới qc@mindra.vn và mọi phiên của người này kết thúc`,
       );
-      expect(screen.getByText('Nhập lại mật khẩu của bạn để xác nhận')).toBeInTheDocument();
-      await confirmWith('password123', 'Cấp mật khẩu tạm');
+      expect(
+        screen.getByText(
+          'Cấp mật khẩu tạm cần nhập lại mật khẩu. Hãy nhập mật khẩu đang dùng của bạn',
+        ),
+      ).toBeInTheDocument();
+      await confirmWith('password123');
 
       const validUntil = formatValidUntil(temporaryPasswordIssueFixture.validUntil);
       expect(
@@ -321,7 +325,7 @@ describe('UserDetail', () => {
       );
       await renderAccount();
       await press('Cấp mật khẩu tạm');
-      await confirmWith('password123', 'Cấp mật khẩu tạm');
+      await confirmWith('password123');
 
       expect(
         await screen.findByText(
@@ -336,7 +340,7 @@ describe('UserDetail', () => {
       );
       await renderAccount();
       await press('Cấp mật khẩu tạm');
-      await confirmWith('wrong-password', 'Cấp mật khẩu tạm');
+      await confirmWith('wrong-password');
 
       expect(
         await screen.findByText('Mật khẩu không đúng. Hãy nhập lại mật khẩu của bạn'),
@@ -353,7 +357,7 @@ describe('UserDetail', () => {
       );
       await renderAccount();
       await press('Cấp mật khẩu tạm');
-      await confirmWith('password123', 'Cấp mật khẩu tạm');
+      await confirmWith('password123');
 
       expect(
         await screen.findByText(/^Tài khoản đang bị khóa tạm đến \d{2}:\d{2}\. Hãy thử lại sau$/),
@@ -365,7 +369,7 @@ describe('UserDetail', () => {
       const { setAccount } = await renderAccount();
       setAccount(withActions({ canUnlock: true }, { status: EUserAccountStatus.Locked }));
       await press('Cấp mật khẩu tạm');
-      await confirmWith('password123', 'Cấp mật khẩu tạm');
+      await confirmWith('password123');
 
       expect(
         await screen.findByText(
@@ -661,7 +665,12 @@ describe('UserDetail', () => {
       expect(screen.getByRole('dialog', { name: 'Mở khóa tài khoản' })).toHaveTextContent(
         `Mở khóa tài khoản ${NAME}? Hệ thống sẽ gửi mật khẩu tạm mới tới qc@mindra.vn`,
       );
-      await confirmWith('password123', 'Mở khóa');
+      expect(
+        screen.getByText(
+          'Mở khóa tài khoản cần nhập lại mật khẩu. Hãy nhập mật khẩu đang dùng của bạn',
+        ),
+      ).toBeInTheDocument();
+      await confirmWith('password123');
 
       expect(
         await screen.findByText(
@@ -677,7 +686,7 @@ describe('UserDetail', () => {
       );
       await renderAccount(locked);
       await press('Mở khóa');
-      await confirmWith('password123', 'Mở khóa');
+      await confirmWith('password123');
 
       expect(
         await screen.findByText(
@@ -696,7 +705,7 @@ describe('UserDetail', () => {
         ],
       });
       await press('Mở khóa');
-      await confirmWith('password123', 'Mở khóa');
+      await confirmWith('password123');
 
       const dialog = within(screen.getByRole('dialog', { name: 'Mở khóa tài khoản' }));
       expect(await dialog.findByRole('alert')).toHaveTextContent(
@@ -708,7 +717,7 @@ describe('UserDetail', () => {
       expect(
         dialog.getByText('Hồ sơ NV021 tại Mindra: nghỉ việc từ 12/01/2027.'),
       ).toBeInTheDocument();
-      expect(dialog.getByRole('button', { name: 'Mở khóa' })).toBeDisabled();
+      expect(dialog.getByRole('button', { name: 'Xác nhận' })).toBeDisabled();
     });
   });
 
@@ -746,7 +755,10 @@ describe('UserDetail', () => {
       expect(screen.getByRole('dialog', { name: 'Khóa khẩn' })).toHaveTextContent(
         `Khóa khẩn tài khoản ${NAME}? 2 phiên đang mở sẽ bị kết thúc. ${NAME} là quản trị viên duy nhất của Hoàn Long, Mindra; sau khi khóa cần ký văn bản để đội phát triển giao quyền quản trị`,
       );
-      await confirmWith('password123', 'Khóa khẩn');
+      expect(
+        screen.getByText('Khóa khẩn cần nhập lại mật khẩu. Hãy nhập mật khẩu đang dùng của bạn'),
+      ).toBeInTheDocument();
+      await confirmWith('password123');
 
       expect(await screen.findByText(`Đã khóa khẩn tài khoản ${NAME}`)).toBeInTheDocument();
       expect(passwords).toEqual(['password123']);
@@ -758,7 +770,7 @@ describe('UserDetail', () => {
       const page = router.state.location.pathname;
       setAccount(withActions({}, { status: EUserAccountStatus.Locked }));
       await press('Khóa khẩn');
-      await confirmWith('password123', 'Khóa khẩn');
+      await confirmWith('password123');
 
       expect(await screen.findByText(`Đã khóa khẩn tài khoản ${NAME}`)).toBeInTheDocument();
       await waitFor(() => expect(actionNames()).not.toContain('Khóa khẩn'));
@@ -778,7 +790,7 @@ describe('UserDetail', () => {
       answerAction('emergency-lock', () => refuse(EApiErrorCode.EmergencyLockNotAllowed, 403));
       await renderAccount(withActions({ canEmergencyLock: true }));
       await press('Khóa khẩn');
-      await confirmWith('password123', 'Khóa khẩn');
+      await confirmWith('password123');
 
       expect(await screen.findByRole('alert')).toHaveTextContent(
         'Tài khoản đã thay đổi nên không làm được việc này',

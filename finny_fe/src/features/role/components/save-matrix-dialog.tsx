@@ -49,7 +49,6 @@ export const SaveMatrixDialog = ({
       {...dialog}
       description={t('matrix.preview.description')}
       shouldShowError={shouldShowError}
-      submitLabel={t('matrix.preview.submit')}
       title={t('matrix.preview.title', { role: roleName })}
     >
       {preview ? (

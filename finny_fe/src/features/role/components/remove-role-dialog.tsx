@@ -40,6 +40,7 @@ export const RemoveRoleDialog = ({
     <PasswordActionDialog
       isOpen
       attemptedAt={remove.attemptedAt}
+      deed={t('remove.deed', words)}
       description={t('remove.question', words)}
       error={remove.error}
       hasPassword={isImmediateNoticeRole(assigned.role)}

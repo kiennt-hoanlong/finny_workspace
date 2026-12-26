@@ -114,14 +114,13 @@
     "confirmPassword": {
       "title": "Xác nhận bằng mật khẩu",
       "description": "Hãy nhập mật khẩu đang dùng của bạn để tiếp tục.",
-      "password": "Mật khẩu",
+      "password": "Mật khẩu hiện tại",
       "wrong": "Mật khẩu không đúng. Hãy nhập lại mật khẩu của bạn",
       "cancel": "Hủy",
       "close": "Đóng",
       "submit": "Xác nhận",
       "submitting": "Đang kiểm tra…",
-      "ownPassword": "Mật khẩu của bạn",
-      "hint": "Nhập lại mật khẩu của bạn để xác nhận"
+      "deed": "{{deed}} cần nhập lại mật khẩu. Hãy nhập mật khẩu đang dùng của bạn"
     },
     "logoutUnsaved": {
       "title": "Dữ liệu chưa lưu sẽ mất. Vẫn đăng xuất?",
