@@ -139,7 +139,7 @@ const send = async (dialog: ReturnType<typeof within>) =>
 
 const confirmPassword = async (password = 'Finny@2027') => {
   const asking = within(await screen.findByRole('dialog', { name: 'Xác nhận bằng mật khẩu' }));
-  await userEvent.type(asking.getByLabelText('Mật khẩu'), password);
+  await userEvent.type(asking.getByLabelText('Mật khẩu hiện tại'), password);
   await userEvent.click(asking.getByRole('button', { name: 'Xác nhận' }));
 };
 

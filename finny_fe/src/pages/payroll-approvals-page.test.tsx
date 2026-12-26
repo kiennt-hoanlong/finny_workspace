@@ -520,7 +520,7 @@ describe('"Đề nghị chờ tôi duyệt" (FIN-01 Bảng 3.8)', () => {
 
       await userEvent.click(await screen.findByRole('button', { name: 'NV012 Đặng Thu Trang' }));
       await userEvent.click(await screen.findByRole('button', { name: 'Xác nhận' }));
-      await userEvent.type(await screen.findByLabelText('Mật khẩu'), 'Passw0rd!');
+      await userEvent.type(await screen.findByLabelText('Mật khẩu hiện tại'), 'Passw0rd!');
       await userEvent.click(
         within(screen.getByRole('dialog', { name: 'Xác nhận bằng mật khẩu' })).getByRole('button', {
           name: 'Xác nhận',
