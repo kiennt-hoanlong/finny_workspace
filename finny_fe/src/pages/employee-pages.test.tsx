@@ -260,25 +260,11 @@ describe('employee pages (FIN-01 UC 4.8)', () => {
   });
 
   it('names every column of the history', async () => {
+    const added = composeHistoryEntry({ change: ERecordHistoryChange.Created });
     renderApp(RECORD, {
       handlers: [
         http.get('*/api/backend/employees/:id/history', () =>
-          HttpResponse.json({
-            items: [
-              {
-                id: 'history-1',
-                occurredAt: '2026-12-26T03:00:00.000Z',
-                actorName: 'Kế toán trưởng',
-                change: 'CREATED',
-                field: null,
-                before: null,
-                after: null,
-                parentName: null,
-                followedCode: null,
-              },
-            ],
-            meta: { page: 1, limit: 50, total: 1, totalPages: 1 },
-          }),
+          HttpResponse.json(composeHistoryPage([added])),
         ),
       ],
     });
