@@ -9,6 +9,7 @@ import type {
   ILockText,
   ILoginErrorText,
   IPasswordConfirmationErrorText,
+  IPasswordFieldRefusal,
   TLoginErrorKey,
 } from './types';
 
@@ -75,23 +76,37 @@ export const getPasswordConfirmationErrorText = (
   return getLockText(error, attemptedAt) ?? { key: getErrorTextKey(error) };
 };
 
-const CHANGE_PASSWORD_ERROR_BY_CODE: Partial<
-  Record<EApiErrorCode, IChangePasswordErrorText['key']>
-> = {
-  [EApiErrorCode.CurrentPasswordWrong]: 'auth.changePassword.currentWrong',
-  [EApiErrorCode.NewPasswordSameAsCurrent]: 'auth.changePassword.sameAsCurrent',
-  [EApiErrorCode.ValidationFailed]: 'auth.changePassword.policy',
+const PASSWORD_FIELD_REFUSALS: Partial<Record<EApiErrorCode, IPasswordFieldRefusal>> = {
+  [EApiErrorCode.CurrentPasswordWrong]: {
+    field: 'currentPassword',
+    key: 'auth.changePassword.currentWrong',
+  },
+  [EApiErrorCode.NewPasswordSameAsCurrent]: {
+    field: 'newPassword',
+    key: 'auth.changePassword.sameAsCurrent',
+  },
+  [EApiErrorCode.ValidationFailed]: { field: 'newPassword', key: 'auth.changePassword.policy' },
 };
 
-/** What the change-password form says about a refusal of the server (FIN-01 UC 4.2, 2a to 2d). */
+/** The refusal of a changed password that is about one box (FIN-01 UC 4.2, 2a, 2b and 2d). */
+export const getPasswordFieldRefusal = (error: unknown): IPasswordFieldRefusal | null =>
+  (isApiError(error) ? PASSWORD_FIELD_REFUSALS[error.code] : null) ?? null;
+
+/**
+ * What the change of password says about any other failure: the lock (2a), or the common sentence,
+ * with the code to look it up by when the failure was not expected (NFR 14).
+ */
 export const getChangePasswordErrorText = (
   error: unknown,
   attemptedAt: number,
 ): IChangePasswordErrorText => {
   const lockText = getLockText(error, attemptedAt);
   if (lockText) return lockText;
-  const key = isApiError(error) ? CHANGE_PASSWORD_ERROR_BY_CODE[error.code] : undefined;
-  return { key: key ?? getErrorTextKey(error) };
+  const key = getErrorTextKey(error);
+  if (key === 'error.unexpected' && isApiError(error) && error.requestId) {
+    return { key: 'error.unexpectedWithCode', code: error.requestId };
+  }
+  return { key };
 };
 
 export const formatCompanyLabel = ({ code, name }: IWorkingCompany): string => `${code} · ${name}`;

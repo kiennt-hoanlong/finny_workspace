@@ -29,6 +29,6 @@ export const ChangePasswordField = ({
     </FieldLabel>
     <PasswordInput aria-invalid={isInvalid} fieldName={label} id={id} {...input} />
     {hint && !errorText ? <p className={styles.hint}>{hint}</p> : null}
-    <FieldError>{errorText}</FieldError>
+    <FieldError className={styles.error}>{errorText}</FieldError>
   </Field>
 );

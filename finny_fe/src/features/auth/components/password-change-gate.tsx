@@ -7,8 +7,8 @@ import type { ReactNode } from 'react';
 
 /**
  * Keeps a user signed in with a temporary password on the change-password page, whatever screen
- * they open, the public ones included (FIN-01 UC 4.2, 1a). The page itself carries the notice.
- * Someone who resigned everywhere is not asked to change it: they keep to their profile.
+ * they open, the public ones included (FIN-01 UC 4.2, 1a). That page is outside this frame and
+ * carries the notice. Someone who resigned everywhere is not asked to change it: they keep to their profile.
  */
 export const PasswordChangeGate = ({ children }: { children: ReactNode }) => {
   usePasswordChangeRequired();

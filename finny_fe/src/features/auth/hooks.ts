@@ -7,7 +7,6 @@ import { isApiError, onPasswordChangeRequired, onSessionEnd } from '@/lib';
 
 import { changePassword, login, logout } from './api';
 import {
-  CHANGE_PASSWORD_PATH,
   composeLoginPath,
   getLandingPath,
   LOGIN_PATH,
@@ -114,7 +113,7 @@ const NO_PASSWORDS: IChangePasswordInput = { currentPassword: '', newPassword: '
 /**
  * Changes the password (FIN-01 UC 4.2). The backend ends every session of the user, so success
  * drops the session here too and opens the login page, which says to log in again. A 401 means
- * the session had already ended.
+ * the session had already ended: the login page then leads back to the page this was asked on.
  *
  * As in `usePasswordConfirmation`, the passwords wait in a ref for the one call: the variables
  * of a mutation stay in the mutation cache.
@@ -122,6 +121,7 @@ const NO_PASSWORDS: IChangePasswordInput = { currentPassword: '', newPassword: '
 export const useChangePasswordMutation = () => {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
+  const { pathname } = useLocation();
   const passwords = useRef(NO_PASSWORDS);
   const { mutate, isPending, error, submittedAt } = useMutation({
     mutationFn: async () => changePassword(passwords.current),
@@ -131,14 +131,15 @@ export const useChangePasswordMutation = () => {
     onSuccess: async () => leaveSession(queryClient, navigate, PASSWORD_CHANGED_LOGIN_PATH),
     onError: async (failure) => {
       if (!isApiError(failure, 401)) return;
-      const loginPath = composeLoginPath(CHANGE_PASSWORD_PATH, LOGIN_REASON_SESSION_ENDED);
-      await leaveSession(queryClient, navigate, loginPath);
+      const user = queryClient.getQueryData(sessionOptions.queryKey);
+      const loginPath = composeLoginPath(pathname, LOGIN_REASON_SESSION_ENDED);
+      await leaveSession(queryClient, navigate, loginPath, user ? { email: user.email } : null);
     },
   });
 
-  const submit = (input: IChangePasswordInput): void => {
+  const submit = (input: IChangePasswordInput, onError: (failure: unknown) => void): void => {
     passwords.current = input;
-    mutate();
+    mutate(undefined, { onError });
   };
   return { submit, isPending, error, attemptedAt: submittedAt };
 };

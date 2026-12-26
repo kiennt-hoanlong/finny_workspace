@@ -1,13 +1,11 @@
-import { useState } from 'react';
-
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router';
 
-import { hasUnsavedChanges } from '@/lib';
 import { AppHeaderAvatar, ArrowLeftIcon, MenuItem, UsersIcon } from '@mindra-ui';
 
 import { isKeptToProfile, PROFILE_PATH } from '../config';
-import { useLogoutMutation, useSessionQuery } from '../hooks';
+import { useSessionQuery } from '../hooks';
+import { useLogoutQuestion } from '../use-logout-question';
 import { UnsavedChangesDialog } from './unsaved-changes-dialog';
 
 import type { ReactNode } from 'react';
@@ -38,17 +36,8 @@ interface IUserMenuProps {
 export const UserMenu = ({ children, badge }: IUserMenuProps) => {
   const { t } = useTranslation('common');
   const { data: user } = useSessionQuery();
-  const { mutate: logout, isPending } = useLogoutMutation();
+  const { logOut, isPending, dialog } = useLogoutQuestion();
   const navigate = useNavigate();
-  const [isAskingToLogOut, setIsAskingToLogOut] = useState(false);
-  const handleLogout = (): void => {
-    if (hasUnsavedChanges()) setIsAskingToLogOut(true);
-    else logout();
-  };
-  const handleConfirmLogout = (): void => {
-    setIsAskingToLogOut(false);
-    logout();
-  };
   const handleOpenProfile = (): void => {
     void navigate(PROFILE_PATH);
   };
@@ -69,17 +58,11 @@ export const UserMenu = ({ children, badge }: IUserMenuProps) => {
           {t('auth.profile')}
         </MenuItem>
         {isKeptToProfile(user) ? null : children}
-        <MenuItem disabled={isPending} icon={<ArrowLeftIcon />} onSelect={handleLogout}>
+        <MenuItem disabled={isPending} icon={<ArrowLeftIcon />} onSelect={logOut}>
           {t('auth.logout')}
         </MenuItem>
       </AppHeaderAvatar>
-      <UnsavedChangesDialog
-        confirmLabel={t('auth.logoutUnsaved.confirm')}
-        isOpen={isAskingToLogOut}
-        onConfirm={handleConfirmLogout}
-        onStay={() => setIsAskingToLogOut(false)}
-        title={t('auth.logoutUnsaved.title')}
-      />
+      <UnsavedChangesDialog {...dialog} />
     </>
   );
 };

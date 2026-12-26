@@ -41,7 +41,7 @@ export const getLandingPath = (
 
 /**
  * The pages open to a user without a role at any company (FIN-01 UC 4.1, 5b): the profile and the
- * change of password it leads to. Every other address is closed to them.
+ * change of password, which opens over it. Every other address is closed to them.
  */
 export const isOpenWithoutCompany = (pathname: string): boolean =>
   [PROFILE_PATH, CHANGE_PASSWORD_PATH].some((path) => matchPath(path, pathname) !== null);

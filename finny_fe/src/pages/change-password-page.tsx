@@ -1,26 +1,28 @@
 import { useTranslation } from 'react-i18next';
+import { Navigate } from 'react-router';
 
-import { PageTitle } from '@/components/common';
-import { ChangePasswordForm, useSessionQuery } from '@/features/auth';
-import { cn } from '@mindra-ui';
+import { AuthScreen } from '@/components/common';
+import { ChangePasswordForm, PROFILE_PATH, useLoginNotice, useSessionQuery } from '@/features/auth';
 
-import styles from './change-password-page.module.css';
+import type { TPasswordChangeState } from '@/features/profile';
 
-/** FIN-01 UC 4.2, the change-password flow (Figma 146:909). */
+const CHANGING_PASSWORD: TPasswordChangeState = { isChangingPassword: true };
+
+/**
+ * The change of a temporary password (FIN-01 UC 4.2, 1a; Figma 736:345715). Anyone else changes
+ * theirs on the profile: this address opens it there, with the notice of a login that led here.
+ */
 export const ChangePasswordPage = () => {
   const { t } = useTranslation('common');
   const { data: user } = useSessionQuery();
+  const loginNotice = useLoginNotice();
 
+  if (user?.mustChangePassword === false) {
+    return <Navigate replace state={{ ...CHANGING_PASSWORD, loginNotice }} to={PROFILE_PATH} />;
+  }
   return (
-    <section className={styles.page}>
-      <PageTitle title={t('auth.changePassword.title')} />
-      <header className={styles.heading}>
-        <h1 className={cn(styles.title, 'mindra-text-xl-semibold')}>
-          {t('auth.changePassword.title')}
-        </h1>
-        <p className={cn(styles.email, 'mindra-text-sm-regular')}>{user?.email}</p>
-      </header>
+    <AuthScreen subtitle={user?.email} title={t('auth.changePassword.title')}>
       <ChangePasswordForm />
-    </section>
+    </AuthScreen>
   );
 };

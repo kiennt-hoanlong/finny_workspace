@@ -3,6 +3,7 @@ export * from './components';
 export * from './config';
 export * from './format';
 export * from './hooks';
+export * from './use-change-password-form';
 export * from './use-password-confirmation';
 export * from './use-resigned-session';
 export * from './use-working-company';

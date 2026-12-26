@@ -102,9 +102,10 @@
       "mismatch": "Mật khẩu nhập lại không khớp. Hãy nhập lại",
       "sameAsCurrent": "Mật khẩu mới trùng mật khẩu hiện tại. Hãy chọn mật khẩu khác",
       "currentWrong": "Mật khẩu hiện tại không đúng. Hãy nhập lại",
-      "submit": "Đổi mật khẩu",
-      "submitting": "Đang đổi mật khẩu…",
-      "backToProfile": "Quay lại Hồ sơ của tôi"
+      "description": "Đổi xong, mọi phiên của bạn kết thúc, kể cả phiên đang dùng.",
+      "cancel": "Hủy",
+      "submit": "Lưu",
+      "submitting": "Đang lưu…"
     },
     "brand": {
       "tagline": "Kế toán nội bộ cho các pháp nhân của Hoàn Long",

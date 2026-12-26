@@ -1,3 +1,4 @@
+export * from './change-password-dialog';
 export * from './my-profile';
 export * from './profile-card';
 export * from './profile-roles';
