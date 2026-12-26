@@ -363,7 +363,26 @@ describe('employee pages (FIN-01 UC 4.8)', () => {
       expect(screen.queryByRole('button', { name: 'Sửa' })).not.toBeInTheDocument();
     });
 
-    it('says the password is wrong when the approval refuses it (R20)', async () => {
+    it.each([
+      [
+        'says the password is wrong',
+        403,
+        { code: EApiErrorCode.PasswordConfirmationWrong },
+        'Mật khẩu không đúng. Hãy nhập lại mật khẩu của bạn',
+      ],
+      [
+        'names the wrong passwords on the one that starts the lock',
+        429,
+        { code: EApiErrorCode.LoginLockStarted, retryAfterSeconds: 600, failedAttempts: 5 },
+        /^Bạn đã nhập sai 5 lần\. Tài khoản bị khóa tạm đến \d{2}:\d{2}\. Hãy thử lại sau$/,
+      ],
+      [
+        'only says until when on a try made during the lock',
+        429,
+        { code: EApiErrorCode.LoginLocked, retryAfterSeconds: 600 },
+        /^Tài khoản đang bị khóa tạm đến \d{2}:\d{2}\. Hãy thử lại sau$/,
+      ],
+    ])('%s when the approval refuses it (R20)', async (_case, status, body, text) => {
       server.use(
         http.get('*/api/backend/payroll-requests/pending-for-me', () =>
           HttpResponse.json([pendingApprovalFixture]),
@@ -372,10 +391,7 @@ describe('employee pages (FIN-01 UC 4.8)', () => {
           HttpResponse.json(payrollApprovalFixture),
         ),
         http.post('*/api/backend/payroll-requests/:id/approve', () =>
-          HttpResponse.json(
-            { code: EApiErrorCode.PasswordConfirmationWrong, message: 'Wrong password' },
-            { status: 403 },
-          ),
+          HttpResponse.json(body, { status }),
         ),
       );
       renderApp('/system/payroll-approvals');
@@ -383,9 +399,7 @@ describe('employee pages (FIN-01 UC 4.8)', () => {
       await userEvent.type(await screen.findByLabelText('Mật khẩu của bạn'), 'Sai1');
       await press('Duyệt');
 
-      expect(
-        await screen.findByText('Mật khẩu không đúng. Hãy nhập lại mật khẩu của bạn'),
-      ).toBeInTheDocument();
+      expect(await screen.findByText(text)).toBeInTheDocument();
     });
   });
 

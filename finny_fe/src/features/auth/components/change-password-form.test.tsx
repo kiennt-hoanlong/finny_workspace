@@ -186,18 +186,24 @@ describe('ChangePasswordForm', () => {
     },
   );
 
-  it.each([EApiErrorCode.LoginLockStarted, EApiErrorCode.LoginLocked])(
-    'says until when the account is locked on %s (2a)',
-    async (code) => {
-      answerChange(() => HttpResponse.json({ code, retryAfterSeconds: 600 }, { status: 429 }));
-      await renderForm();
-      await submit(CURRENT, NEXT, NEXT);
+  it.each([
+    [
+      'names the wrong passwords on the one that starts the lock',
+      { code: EApiErrorCode.LoginLockStarted, retryAfterSeconds: 600, failedAttempts: 5 },
+      /^Bạn đã nhập sai 5 lần\. Tài khoản bị khóa tạm đến \d{2}:\d{2}\. Hãy thử lại sau$/,
+    ],
+    [
+      'only says until when on a try made during the lock',
+      { code: EApiErrorCode.LoginLocked, retryAfterSeconds: 600 },
+      /^Tài khoản đang bị khóa tạm đến \d{2}:\d{2}\. Hãy thử lại sau$/,
+    ],
+  ])('%s (2a)', async (_case, body, text) => {
+    answerChange(() => HttpResponse.json(body, { status: 429 }));
+    await renderForm();
+    await submit(CURRENT, NEXT, NEXT);
 
-      expect(
-        await screen.findByText(/^Tài khoản đang bị khóa tạm đến \d{2}:\d{2}\. Hãy thử lại sau$/),
-      ).toBeInTheDocument();
-    },
-  );
+    expect(await screen.findByText(text)).toBeInTheDocument();
+  });
 
   it('drops the session and opens the login page with the message after the change', async () => {
     const bodies = answerChange(() => new HttpResponse(null, { status: 204 }));

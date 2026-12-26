@@ -4,7 +4,11 @@ import { EApiErrorCode } from '@finny/shared';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 
-import { getPasswordConfirmationErrorText, useSessionQuery } from '@/features/auth';
+import {
+  getPasswordConfirmationErrorText,
+  PASSWORD_REFUSAL_CODES,
+  useSessionQuery,
+} from '@/features/auth';
 import { formatClockTime, hasErrorCode } from '@/lib';
 
 import { updateUser } from './api';
@@ -12,7 +16,6 @@ import {
   composeSavedNotice,
   getUserSaveErrorTextKey,
   isSameEmail,
-  PASSWORD_REFUSAL_CODES,
   toUpdateUserInput,
 } from './format';
 import { userKeys } from './queries';
@@ -62,9 +65,12 @@ export const useEditUser = (user: IUserDetail, onSaved: (notices: IUserNotice[])
     if (!error || isEmailTaken) return undefined;
     if (!hasErrorCode(error, ...PASSWORD_REFUSAL_CODES))
       return t(getUserSaveErrorTextKey(error), { company });
-    const { key, lockedUntil } = getPasswordConfirmationErrorText(error, submittedAt);
+    const { key, lockedUntil, failedAttempts } = getPasswordConfirmationErrorText(
+      error,
+      submittedAt,
+    );
     const time = lockedUntil ? formatClockTime(lockedUntil, i18n.language) : undefined;
-    return t(`common:${key}`, { time });
+    return t(`common:${key}`, { time, attempts: failedAttempts });
   };
 
   return {

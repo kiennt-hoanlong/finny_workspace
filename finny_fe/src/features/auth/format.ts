@@ -6,6 +6,7 @@ import type { IWorkingCompany } from '@finny/shared';
 
 import type {
   IChangePasswordErrorText,
+  ILockText,
   ILoginErrorText,
   IPasswordConfirmationErrorText,
   TLoginErrorKey,
@@ -31,13 +32,20 @@ const LOGIN_ERROR_BY_CODE: Partial<Record<EApiErrorCode, TLoginErrorKey>> = {
 const LOCK_CODES: EApiErrorCode[] = [EApiErrorCode.LoginLockStarted, EApiErrorCode.LoginLocked];
 
 /**
- * When the temporary lock an attempt ran into ends: `retryAfterSeconds` after `attemptedAt`, the
- * time the attempt was sent (ms). `null` for any other failure, and for a lock that does not say
- * when it ends.
+ * What to say about the temporary lock an attempt ran into, at login or where a signed-in user types
+ * their password again: the wrong password that started it names how many there were (3b), a later
+ * try only when it ends (3c). It ends `retryAfterSeconds` after `attemptedAt`, the time the attempt
+ * was sent (ms). `null` for any other failure, and for a lock that does not say when it ends.
  */
-const getLockedUntil = (error: unknown, attemptedAt: number): Date | null => {
+const getLockText = (error: unknown, attemptedAt: number): ILockText | null => {
   if (!hasErrorCode(error, ...LOCK_CODES) || error.retryAfterSeconds === undefined) return null;
-  return new Date(attemptedAt + error.retryAfterSeconds * MS_PER_SECOND);
+  const lockedUntil = new Date(attemptedAt + error.retryAfterSeconds * MS_PER_SECOND);
+  const { code, failedAttempts } = error;
+  // Without the number, the message of a later try still says the end.
+  if (code !== EApiErrorCode.LoginLockStarted || failedAttempts === undefined) {
+    return { key: 'auth.locked', lockedUntil };
+  }
+  return { key: 'auth.lockStarted', lockedUntil, failedAttempts };
 };
 
 /** What to tell the visitor about a refused login, chosen by the error code. */
@@ -46,16 +54,15 @@ export const getLoginErrorText = (error: unknown, attemptedAt: number): ILoginEr
   if (!isApiError(error)) return { key: 'auth.unavailable' };
   const key = LOGIN_ERROR_BY_CODE[error.code] ?? 'auth.unavailable';
   if (!LOCK_CODES.includes(error.code)) return { key };
-  const lockedUntil = getLockedUntil(error, attemptedAt);
   // A lock that does not say when it ends cannot be written as "locked until".
-  if (!lockedUntil) return { key: 'auth.rateLimited' };
-  const { failedAttempts } = error;
-  if (error.code !== EApiErrorCode.LoginLockStarted) return { key, lockedUntil };
-  // 3b names the number of wrong passwords; without it, the message of 3c still says the end.
-  return failedAttempts === undefined
-    ? { key: 'auth.locked', lockedUntil }
-    : { key, lockedUntil, failedAttempts };
+  return getLockText(error, attemptedAt) ?? { key: 'auth.rateLimited' };
 };
+
+/** The refusals that are about the password typed again, not about the action itself. */
+export const PASSWORD_REFUSAL_CODES: EApiErrorCode[] = [
+  EApiErrorCode.PasswordConfirmationWrong,
+  ...LOCK_CODES,
+];
 
 /** What the dialog that asks for the password again says about a refusal (FIN-01 UC 4.2, 2f). */
 export const getPasswordConfirmationErrorText = (
@@ -65,8 +72,7 @@ export const getPasswordConfirmationErrorText = (
   if (hasErrorCode(error, EApiErrorCode.PasswordConfirmationWrong)) {
     return { key: 'auth.confirmPassword.wrong' };
   }
-  const lockedUntil = getLockedUntil(error, attemptedAt);
-  return lockedUntil ? { key: 'auth.locked', lockedUntil } : { key: getErrorTextKey(error) };
+  return getLockText(error, attemptedAt) ?? { key: getErrorTextKey(error) };
 };
 
 const CHANGE_PASSWORD_ERROR_BY_CODE: Partial<
@@ -82,8 +88,8 @@ export const getChangePasswordErrorText = (
   error: unknown,
   attemptedAt: number,
 ): IChangePasswordErrorText => {
-  const lockedUntil = getLockedUntil(error, attemptedAt);
-  if (lockedUntil) return { key: 'auth.locked', lockedUntil };
+  const lockText = getLockText(error, attemptedAt);
+  if (lockText) return lockText;
   const key = isApiError(error) ? CHANGE_PASSWORD_ERROR_BY_CODE[error.code] : undefined;
   return { key: key ?? getErrorTextKey(error) };
 };

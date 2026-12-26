@@ -42,9 +42,15 @@ export const PasswordConfirmationError = ({
   attemptedAt: number;
 }) => {
   const { t, i18n } = useTranslation('common');
-  const { key, lockedUntil } = getPasswordConfirmationErrorText(error, attemptedAt);
+  const { key, lockedUntil, failedAttempts } = getPasswordConfirmationErrorText(error, attemptedAt);
   const time = lockedUntil ? formatClockTime(lockedUntil, i18n.language) : undefined;
-  return <Callout className={styles.wrap} title={t(key, { time })} tone="destructive" />;
+  return (
+    <Callout
+      className={styles.wrap}
+      title={t(key, { time, attempts: failedAttempts })}
+      tone="destructive"
+    />
+  );
 };
 
 /** "Mật khẩu của bạn" with its hint, as every sensitive action asks for it (QT-03b). */
