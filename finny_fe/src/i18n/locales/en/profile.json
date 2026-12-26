@@ -12,7 +12,7 @@
     "save": "Save",
     "saving": "Saving…",
     "saved": "Your details have been saved",
-    "phoneInvalid": "The phone number is not valid. Use digits and spaces only, up to {{max}} characters",
+    "phoneInvalid": "The phone number is not in the right format. Use digits and spaces only, up to {{max}} characters",
     "defaultCompanyNotAllowed": "You can no longer choose this company as your default. Choose another company"
   },
   "employments": {
@@ -22,7 +22,7 @@
     "jobTitle": "Job title",
     "headOf": "Head of",
     "resignationDate": "Resignation date",
-    "empty": "You have no employee record yet. Please contact the HR department if you work for the company"
+    "empty": "You have no employee record yet. Please contact the HR department if you are an employee of the legal entity"
   },
   "roles": {
     "title": "Roles at each company",
@@ -46,7 +46,7 @@
     "cancel": "Cancel",
     "confirm": "End the session on {{device}}, IP {{ip}}?",
     "confirmWithoutIp": "End the session on {{device}}?",
-    "ended": "The session on that device has ended. If you suspect your password has leaked, change it to end every session",
+    "ended": "The session on that device has ended. If you suspect your password has leaked, change it to end every session. If you have lost a device with Lark open, ask an administrator to lock your Finny account",
     "notFound": "This session had already ended",
     "cannotEndCurrent": "The session in use cannot be ended here. Use Log out instead",
     "phone": "Phone",
@@ -66,6 +66,7 @@
     "title": "Personal data",
     "citizenId": "Citizen ID",
     "personalTaxCode": "Personal tax code",
-    "socialInsuranceNo": "Social insurance number"
+    "socialInsuranceNo": "Social insurance number",
+    "correctionNote": "To correct this data, contact the HR department"
   }
 }

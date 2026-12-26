@@ -152,7 +152,7 @@ describe('CreateUserDialog', () => {
 
     expect(screen.getByLabelText('Họ và tên')).toHaveValue('N'.repeat(200));
     expect(
-      screen.getByText('Họ và tên tối đa 200 ký tự. Phần thừa đã bị cắt, hãy kiểm tra lại'),
+      screen.getByText('Họ và tên tối đa 200 ký tự, phần thừa đã bị cắt. Hãy kiểm tra lại'),
     ).toBeInTheDocument();
   });
 

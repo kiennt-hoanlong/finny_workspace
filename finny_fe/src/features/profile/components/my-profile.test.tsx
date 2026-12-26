@@ -17,10 +17,10 @@ import { MyProfile } from './my-profile';
 import type { IMyProfile, IProfileSession } from '@finny/shared';
 
 const PHONE_INVALID =
-  'Số điện thoại không hợp lệ. Hãy chỉ nhập chữ số và dấu cách, tối đa 30 ký tự';
+  'Số điện thoại không đúng định dạng. Hãy chỉ nhập chữ số và dấu cách, tối đa 30 ký tự';
 const SAVED = 'Đã lưu thông tin của bạn';
 const ENDED =
-  'Đã kết thúc phiên trên thiết bị đó. Nếu nghi lộ mật khẩu, hãy đổi mật khẩu để kết thúc mọi phiên';
+  'Đã kết thúc phiên trên thiết bị đó. Nếu nghi lộ mật khẩu, hãy đổi mật khẩu để kết thúc mọi phiên. Nếu mất thiết bị đang mở Lark, hãy báo quản trị viên khóa tài khoản Finny của bạn';
 const [computer, phone] = myProfileFixture.sessions as [IProfileSession, IProfileSession];
 
 /** Serves `profile` and counts how often it is read. */
@@ -111,8 +111,16 @@ describe('MyProfile', () => {
     await renderProfile({ ...myProfileFixture, employments: [] });
     expect(
       await screen.findByText(
-        'Bạn chưa có hồ sơ nhân viên. Hãy liên hệ bộ phận Nhân sự nếu bạn là nhân viên của công ty',
+        'Bạn chưa có hồ sơ nhân viên. Hãy liên hệ bộ phận Nhân sự nếu bạn là nhân viên của pháp nhân',
       ),
+    ).toBeInTheDocument();
+  });
+
+  it('says under the personal data who corrects it (TASK-1354)', async () => {
+    const company = myProfileFixture.personalData[0]?.companyName ?? '';
+    await renderProfile();
+    expect(
+      getCard(`Tại ${company}`).getByText('Muốn sửa, hãy báo bộ phận Nhân sự'),
     ).toBeInTheDocument();
   });
 
@@ -302,7 +310,7 @@ describe('MyProfile', () => {
 
       expect(phoneBox).toHaveValue('1'.repeat(30));
       expect(
-        screen.getByText('Số điện thoại tối đa 30 ký tự. Phần thừa đã bị cắt, hãy kiểm tra lại'),
+        screen.getByText('Số điện thoại tối đa 30 ký tự, phần thừa đã bị cắt. Hãy kiểm tra lại'),
       ).toBeInTheDocument();
     });
 
