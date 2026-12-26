@@ -169,7 +169,7 @@ Làm thiếu so với đặc tả đã có, không phải tài liệu đổi: b�
 
 ### Câu hỏi đã chốt
 
-Câu 4 của story: chủ dự án chốt 2026-12-25, theo đề xuất; không hỏi BA. Câu 5: BA trả lời issue #129 ở finny-tai-lieu-ba (25/12/2026), áp cả năm màn.
+Câu 6 của story: chủ dự án chốt 2026-12-25, theo đề xuất; không hỏi BA. Câu 7: BA trả lời issue #129 ở finny-tai-lieu-ba (25/12/2026), áp cả năm màn.
 
 ### Khi làm (2026-12-25)
 

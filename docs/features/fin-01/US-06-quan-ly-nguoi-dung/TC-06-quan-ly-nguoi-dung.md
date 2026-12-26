@@ -55,7 +55,7 @@ Coverage của phần bổ sung TASK-1358 (H31 đến H38, E20 đến E37, R22 �
 | Nhánh của biểu đồ | Biểu đồ 22, phần người dùng: không có quyền Xem; ngoài phạm vi; được xem; lọc khoảng ngược; lọc hợp lệ; không có lần thay đổi nào | 6/6 | R22, R23, R24, H31, R28, H37, E30, E31 |
 | Không có | Thực thể có vòng đời mới, trạng thái dùng chung (chỉ đọc, không có case đồng thời), phụ thuộc bên ngoài trên đường ghi | — | — |
 | Ngoài phạm vi | Dòng thời gian, bấm mốc xem bảng so sánh (FIN-21 UC-03 bước 2, 3); mở lịch sử từ nhật ký truy cập; bấm tiêu đề cột để sắp xếp (QT-29 f); giữ họ tên lúc ghi; lịch sử của pháp nhân, phòng ban (TC-07), hồ sơ nhân viên (TC-09) | — | Story, out_of_scope |
-| Câu hỏi mở | Không còn. Chữ của cột Việc và ba dòng về mật khẩu, khóa tạm (câu 4), cách xem tiếp (câu 5): chủ dự án chốt 2026-12-25, theo đề xuất | — | E22, E36, E37; story câu 6, 5 |
+| Câu hỏi mở | Không còn. Chữ của cột Việc và ba dòng về mật khẩu, khóa tạm (câu 6), cách xem tiếp (câu 7): chủ dự án chốt 2026-12-25, theo đề xuất | — | E22, E36, E37; story câu 6, 7 |
 
 | ID  | Nhánh | Điều kiện và thao tác | Kết quả mong đợi | Kết quả |
 | --- | ----- | --------------------- | ---------------- | ------- |

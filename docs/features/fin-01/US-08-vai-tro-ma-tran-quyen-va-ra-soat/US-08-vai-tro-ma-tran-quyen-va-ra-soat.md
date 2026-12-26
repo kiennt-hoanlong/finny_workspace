@@ -94,6 +94,6 @@ user_story:
     Why it matters: đặc tả không liệt kê. Menu bên trái của app có mục "Kế toán", trùng tên gốc của vai trò Kế toán; "Quản trị" cũng là tên menu. Đổi tên vai trò Kế toán rồi muốn đặt lại tên gốc sẽ bị chặn nếu so đủ mọi mục menu.
     Chốt: so với mọi tên đang hiện ở menu bên trái, thanh tab Quản trị, trang Danh mục và menu tài khoản; chỉ kiểm khi tên đổi (mục 6 dòng 8); tên gốc của chính vai trò đó luôn đặt lại được.
 
-Câu 5 của US-06 (20 mốc và nút "Xem thêm") áp cho cả hộp lịch sử của vai trò: BA trả lời issue #129 ở finny-tai-lieu-ba (25/12/2026), áp cả năm màn Lịch sử thay đổi.
+Câu 7 của US-06 (20 mốc và nút "Xem thêm") áp cho cả hộp lịch sử của vai trò: BA trả lời issue #129 ở finny-tai-lieu-ba (25/12/2026), áp cả năm màn Lịch sử thay đổi.
 
 Last synced: 2026-12-25
