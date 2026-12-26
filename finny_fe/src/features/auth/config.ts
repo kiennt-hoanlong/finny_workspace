@@ -12,7 +12,14 @@ export const PROFILE_PATH = '/profile';
 
 export const LOGIN_REASON_PARAM = 'reason';
 export const LOGIN_REASON_SESSION_ENDED = 'session-ended';
+/** The session ended because the user was given a role or lost one: 6a has a sentence for it. */
+export const LOGIN_REASON_ROLE_CHANGED = 'role-changed';
 export const LOGIN_REASON_PASSWORD_CHANGED = 'password-changed';
+
+/** How long opening a page waits for the answer on its session; without one the page opens. */
+export const SESSION_CHECK_TIMEOUT_MS = 3000;
+/** While only the search of a page changes, its session is asked about once in this time. */
+export const SEARCH_CHECK_INTERVAL_MS = 5000;
 
 /** Only same-origin relative paths are allowed as a post-login target (prevents open redirects). */
 export const getSafeRedirectPath = (value: unknown, fallback: string): string => {

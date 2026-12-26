@@ -122,7 +122,7 @@ const FRAME_READS = [
   '/auth/companies',
 ];
 /** All that is read for someone who only has their profile. */
-const PROFILE_READS = ['GET /auth/me', 'GET /me/profile'];
+const PROFILE_READS = ['GET /auth/me', 'GET /auth/session', 'GET /me/profile'];
 
 /** Every call to the backend since the test began, as "GET /auth/me". */
 let calls: string[] = [];
@@ -723,7 +723,9 @@ describe('the working company in the app frame', () => {
     expect(await screen.findByText('HL · Hoàn Long')).toBeInTheDocument();
     expect(screen.getByRole('banner')).toHaveTextContent('HL · Hoàn Long');
     expect(
-      screen.getByText(/^Vai trò của bạn tại Hoàn Long chưa có màn hình nào ở bản hiện tại\./),
+      await screen.findByText(
+        /^Vai trò của bạn tại Hoàn Long chưa có màn hình nào ở bản hiện tại\./,
+      ),
     ).toBeInTheDocument();
     const labels = sideMenuLabels();
     expect(labels).toContain('Tổng quan');
@@ -841,6 +843,7 @@ describe('someone who resigned everywhere (FIN-01 QT-43.4 e, UC 4.1 5c)', () => 
   const resign = (): void => {
     server.use(
       http.get('*/api/backend/auth/me', () => HttpResponse.json(resignedUser)),
+      http.get('*/api/backend/auth/session', refuse),
       ...FRAME_READS.map((path) => http.get(`*/api/backend${path}`, refuse)),
       http.get('*/api/backend/users', refuse),
       http.get('*/api/backend/users/:id', refuse),
@@ -875,7 +878,9 @@ describe('someone who resigned everywhere (FIN-01 QT-43.4 e, UC 4.1 5c)', () => 
     expect(items.map((item) => item.textContent)).toEqual(['Hồ sơ của tôi', 'Đăng xuất']);
 
     await waitFor(() => expect(queryClient.isFetching()).toBe(0));
-    expect(new Set(calls)).toEqual(new Set(['GET /auth/me', 'GET /me/profile']));
+    expect(new Set(calls)).toEqual(
+      new Set(['GET /auth/me', 'GET /auth/session', 'GET /me/profile']),
+    );
   });
 
   it('says so in English as well (H54)', async () => {
@@ -908,7 +913,9 @@ describe('someone who resigned everywhere (FIN-01 QT-43.4 e, UC 4.1 5c)', () => 
       expect(screen.queryByRole('button', { name: 'Đổi mật khẩu' })).not.toBeInTheDocument();
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
       await waitFor(() => expect(queryClient.isFetching()).toBe(0));
-      expect(new Set(calls)).toEqual(new Set(['GET /auth/me', 'GET /me/profile']));
+      expect(new Set(calls)).toEqual(
+        new Set(['GET /auth/me', 'GET /auth/session', 'GET /me/profile']),
+      );
     },
   );
 
@@ -936,7 +943,12 @@ describe('someone who resigned everywhere (FIN-01 QT-43.4 e, UC 4.1 5c)', () => 
       expect(checks).toEqual([{ module, action: EPermissionAction.View, path }]);
       // The page itself never showed, so it read nothing.
       expect(new Set(calls)).toEqual(
-        new Set(['GET /auth/me', 'GET /me/profile', 'POST /access/screen-checks']),
+        new Set([
+          'GET /auth/me',
+          'GET /auth/session',
+          'GET /me/profile',
+          'POST /access/screen-checks',
+        ]),
       );
     },
   );
@@ -1002,11 +1014,11 @@ describe('someone who resigned everywhere (FIN-01 QT-43.4 e, UC 4.1 5c)', () => 
     expect(screen.queryByText(SESSION_ENDED)).not.toBeInTheDocument();
   });
 
-  it('leaves the page in use at the next refusal, and comes back after returning to work (H55, H56)', async () => {
+  it('leaves for the profile at the next page asked for, and comes back after returning to work (H55, H56)', async () => {
     beSignedIn(workingUser);
     const { router } = renderApp('/system/users');
     expect(await screen.findByRole('heading', { name: 'Người dùng' })).toBeInTheDocument();
-    const [person] = await screen.findAllByRole('link', {
+    const [person] = await screen.findAllByRole<HTMLAnchorElement>('link', {
       name: userListItemFixture.name,
     });
     if (!person) throw new Error('The list shows no user to open');
@@ -1017,8 +1029,10 @@ describe('someone who resigned everywhere (FIN-01 QT-43.4 e, UC 4.1 5c)', () => 
     await expectOnlyProfile(router);
     expect(screen.queryByText(SESSION_ENDED)).not.toBeInTheDocument();
     expect(screen.queryByText('HL · Hoàn Long')).not.toBeInTheDocument();
-    // The refused read was logged by the server: a report would count the same page twice.
-    expect(checks).toEqual([]);
+    // The session check of that page was refused before it read anything, which the server does not
+    // log: the page is reported, for the one line it has to leave (US-13 E39).
+    await waitFor(() => expect(checks).toHaveLength(1));
+    expect(checks[0]).toMatchObject({ module: EAuditModule.Fin01, path: person.pathname });
 
     // A record works again, and the page is loaded again.
     cleanup();

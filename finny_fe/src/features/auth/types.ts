@@ -2,6 +2,7 @@ import type { ILoginNotice, ISessionState, IUser } from '@finny/shared';
 
 import type { TErrorTextKey } from '@/lib';
 
+import type { LOGIN_REASON_ROLE_CHANGED, LOGIN_REASON_SESSION_ENDED } from './config';
 import type { TPasswordField } from './schemas';
 
 /** The signed-in user, as far as the browser needs it (login response and GET /auth/me). */
@@ -68,4 +69,32 @@ export interface IConfirmPasswordDialogProps {
   attemptedAt: number;
   onCancel: () => void;
   onConfirm: (password: string) => void;
+}
+
+/** What asking about the session on a navigation came to (FIN-01 UC 4.1, 6a). */
+export const ESessionCheck = {
+  Live: 'LIVE',
+  /** Refused: whoever listens to `onSessionEnd` is on the way to the login page. */
+  Ended: 'ENDED',
+  /** Live, and limited to the profile: `useResignedSession` marks the session so. */
+  Resigned: 'RESIGNED',
+  /** No answer about the session: it stands as far as anyone knows. */
+  Unknown: 'UNKNOWN',
+} as const;
+
+export type TSessionCheck =
+  | {
+      outcome:
+        typeof ESessionCheck.Live | typeof ESessionCheck.Ended | typeof ESessionCheck.Resigned;
+    }
+  | { outcome: typeof ESessionCheck.Unknown; error: unknown };
+
+/**
+ * What a tab remembers of a session that ended in it, until the next login: enough for the login
+ * page to say so and to fill the email in again, whichever way leads there (FIN-01 UC 4.1, 6a).
+ */
+export interface ISessionEndNote {
+  reason: typeof LOGIN_REASON_SESSION_ENDED | typeof LOGIN_REASON_ROLE_CHANGED;
+  /** Empty when the tab never knew the user: the page was loaded after the session had ended. */
+  email: string;
 }

@@ -1,0 +1,9 @@
+/* Not boxes of their own: the page is laid out by the frame, as if these were not there. */
+.gate,
+.page {
+  display: contents;
+}
+
+.page[hidden] {
+  display: none;
+}

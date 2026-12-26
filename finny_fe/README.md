@@ -68,9 +68,20 @@ The backend speaks `Authorization: Bearer` and returns tokens in the JSON body. 
 | API calls | `/api/backend/*` (`apiClient`) → server adds `Authorization: Bearer`. On 401, one `POST /api/auth/refresh`, then retry       |
 | Who am I  | `useSessionQuery()` → `GET /auth/me`; any failure means "guest"                                                              |
 | Guards    | `<RequireAuth>` and `<GuestOnly>` in `router.tsx`. UX only: the backend authorizes                                           |
+| Navigate  | `<SessionGate>`, around every page in the frame, asks `GET /auth/session` before a page opens: see below                     |
 | Logout    | `POST /api/auth/logout` → backend ends the session (best effort), cookies are cleared                                        |
 
-CSRF: cookies are `SameSite=Lax` and every mutating `/api/*` route accepts only `application/json`. `/api/backend/*` does not expose the backend's `/auth/*` (except `GET /auth/me`).
+A session is over only when the backend says so. `POST /api/auth/refresh` answers 401 and clears the cookies for a refusal alone, with the backend's code; when the backend fails, asks to wait or does not answer, the cookies stay and the browser gets that failure. `apiClient` then rejects with it, and tells `onSessionEnd` nothing.
+
+`SessionGate` (`features/auth/components/session-gate.tsx`) is the one place that asks about the session on a navigation (FIN-01 UC 4.1, 6a). A page added under it in `router.tsx` is covered without doing anything:
+
+- **Another page** (a link, Back, Forward, a redirect): nothing of it is mounted until the answer. A 401 leads to the login page through `useSessionEndRedirect`. Without an answer in 3 seconds, or on any other failure, the page opens.
+- **The same address again, or only its search**: asked without covering the page; for the search, once in 5 seconds.
+- **A page the browser brings back from its memory** (`pageshow` with `persisted`): stays mounted and hidden until a 204, so a form keeps its input. Its modal dialogs are closed meanwhile, since hidden ones would still block the document, and opened again with the focus where it was (`use-put-aside.ts`). A failure shows `ErrorState` with a way to try again.
+
+The tab remembers the session that ended in it (`authKeys.sessionEnd`: the reason and the email, in memory only) until the next login. `RequireAuth` reads it, so that Back after logging out says that the session has ended.
+
+CSRF: cookies are `SameSite=Lax` and every mutating `/api/*` route accepts only `application/json`. `/api/backend/*` does not expose the backend's `/auth/*` (except `GET /auth/me`, `GET /auth/session`, `GET /auth/companies` and `POST /auth/active-company`).
 
 ## Responses and errors
 

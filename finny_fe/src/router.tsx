@@ -1,3 +1,4 @@
+import { ErrorState } from '@/components/common';
 import { APP_PATHS } from '@/constants';
 import { ResignedScreenReport } from '@/features/access';
 import {
@@ -6,6 +7,7 @@ import {
   LOGIN_PATH,
   PROFILE_PATH,
   RequireAuth,
+  SessionGate,
 } from '@/features/auth';
 import { COMPANIES_PATH } from '@/features/company';
 import { DEPARTMENTS_PATH } from '@/features/department';
@@ -30,6 +32,7 @@ import {
 } from '@/features/journal';
 import { PARTNERS_PATH } from '@/features/partner';
 import { USERS_PATH } from '@/features/user';
+import { isApiError } from '@/lib';
 import {
   AccessReviewPage,
   AccountingPage,
@@ -84,6 +87,14 @@ import { catalogRoutes } from './catalog-routes';
 
 import type { RouteObject } from 'react-router';
 
+const renderCheckError = (error: unknown, onRetry: () => void) => (
+  <ErrorState
+    error={error}
+    onRetry={onRetry}
+    requestId={isApiError(error) ? error.requestId : undefined}
+  />
+);
+
 /**
  * Guests only reach the login page, a full-screen page of its own, as is the change of a temporary
  * password. Every other page needs a signed-in user and sits in `AppLayout`, under the path of its
@@ -113,6 +124,8 @@ export const routes: RouteObject[] = [
             element: <AppLayout />,
             children: [
               {
+                // Every page goes here: the session is asked about before it opens (FIN-01 UC 4.1, 6a).
+                element: <SessionGate renderError={renderCheckError} />,
                 // Inside the frame: a failing page keeps the side menu and the header.
                 errorElement: <RouteError />,
                 children: [

@@ -7,6 +7,7 @@ import { Callout } from '@mindra-ui';
 import {
   LOGIN_REASON_PARAM,
   LOGIN_REASON_PASSWORD_CHANGED,
+  LOGIN_REASON_ROLE_CHANGED,
   LOGIN_REASON_SESSION_ENDED,
 } from '../config';
 import { getLoginErrorText } from '../format';
@@ -36,6 +37,9 @@ export const LoginFormAlert = ({ error, attemptedAt }: ILoginFormAlertProps) => 
   const reason = searchParams.get(LOGIN_REASON_PARAM);
   if (reason === LOGIN_REASON_SESSION_ENDED) {
     return <Callout title={t('auth.sessionEnded')} tone="warning" />;
+  }
+  if (reason === LOGIN_REASON_ROLE_CHANGED) {
+    return <Callout title={t('auth.sessionEndedRoleChange')} tone="warning" />;
   }
   if (reason === LOGIN_REASON_PASSWORD_CHANGED) {
     return <Callout title={t('auth.passwordChanged')} tone="success" />;
