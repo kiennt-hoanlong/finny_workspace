@@ -784,7 +784,7 @@ describe('UserDetail', () => {
       );
       await press('Mở khóa');
       setAccount(lockedInEmergency);
-      await confirmWith('password123', 'Mở khóa');
+      await confirmWith('password123');
 
       expect(await screen.findByRole('alert')).toHaveTextContent(
         'Tài khoản đã thay đổi nên không làm được việc này. Thông tin trên trang đã được tải lại',
