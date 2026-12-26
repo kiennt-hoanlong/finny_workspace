@@ -51,37 +51,34 @@ type TOwnerRow = Pick<
 
 /**
  * The sessions table: one row per login. A session is live while it has not ended and `expiresAt`
- * is ahead, and `expiresAt` is the earlier of "login + SESSION_MAX_HOURS" and "last request +
- * SESSION_IDLE_MINUTES". Ended sessions stay as history. This is the only code that reads or writes
- * the table; hashes are opaque here, the auth module computes them.
+ * is ahead, and `expiresAt` is SESSION_MAX_HOURS after the login, however long nobody uses it (QT-07
+ * a, issue #126). Ended sessions stay as history. This is the only code that reads or writes the
+ * table; hashes are opaque here, the auth module computes them.
  */
 @Injectable()
 export class SessionsService {
   private readonly maxSeconds: number;
-
-  private readonly idleSeconds: number;
 
   constructor(
     private readonly prisma: PrismaService,
     config: ConfigService<TEnv, true>,
   ) {
     this.maxSeconds = config.get('SESSION_MAX_HOURS', { infer: true }) * 3600;
-    this.idleSeconds = config.get('SESSION_IDLE_MINUTES', { infer: true }) * 60;
   }
 
   /** Opens a session inside the transaction that records the login. */
   async start(tx: Prisma.TransactionClient, session: INewSession): Promise<void> {
-    const seconds = Math.min(this.idleSeconds, this.maxSeconds);
     await tx.session.create({
-      data: { ...session, expiresAt: new Date(Date.now() + seconds * 1000) },
+      data: { ...session, expiresAt: new Date(Date.now() + this.maxSeconds * 1000) },
     });
   }
 
   /**
    * Who a live session belongs to, as the user is now; `null` once it has ended or expired. Runs
-   * on every authenticated request and counts as activity: one statement both checks the session
-   * and moves its idle limit, so a request cannot slip in after the session expired. The columns
-   * hold UTC without a zone, so the clock is read in UTC whatever the server's zone.
+   * on every authenticated request and records it as the last activity, which the session screen
+   * shows: one statement does both, so a request cannot slip in after the session expired. It sets
+   * the limit again too, for a session the previous backend gave thirty minutes. The columns hold
+   * UTC without a zone, so the clock is read in UTC whatever the server's zone.
    *
    * It also says whether the user has resigned everywhere. Such a user works in no company (UC 4.1
    * 5c), so none is answered; the row keeps the one chosen, for the day a record works again.
@@ -90,10 +87,7 @@ export class SessionsService {
     const [owner] = await this.prisma.$queryRaw<TOwnerRow[]>`
       UPDATE "sessions" AS s
       SET "lastActivityAt" = timezone('UTC', now()),
-          "expiresAt" = LEAST(
-            s."createdAt" + make_interval(secs => ${this.maxSeconds}),
-            timezone('UTC', now()) + make_interval(secs => ${this.idleSeconds})
-          )
+          "expiresAt" = s."createdAt" + make_interval(secs => ${this.maxSeconds})
       FROM "users" AS u
       CROSS JOIN LATERAL (${HAS_RESIGNED_SQL}) AS r("hasResigned")
       WHERE s."id" = ${id}
@@ -212,19 +206,19 @@ export class SessionsService {
   }
 
   /**
-   * QT-49a b: removes the sessions that ended before `before`. A session ends at the earliest of
-   * its revocation, its expiry and `idleMs` after its last activity (QT-07). Answers how many went
-   * and the span of their starts.
+   * QT-49a b: removes the sessions that ended before `before`. A session ends when it is ended or
+   * twelve hours after the login, whichever comes first (issue #126). Ending one that had already
+   * run out moves `endedAt` and `expiresAt`, so the twelve hours are also counted from the login.
+   * Answers how many went and the span of their starts.
    */
   async removeEndedBefore(
     before: Date,
-    idleMs: number,
   ): Promise<{ count: number; from: Date | null; to: Date | null }> {
     const where: Prisma.SessionWhereInput = {
       OR: [
         { endedAt: { lt: before } },
         { expiresAt: { lt: before } },
-        { lastActivityAt: { lt: new Date(before.getTime() - idleMs) } },
+        { createdAt: { lt: new Date(before.getTime() - this.maxSeconds * 1000) } },
       ],
     };
     const span = await this.prisma.session.aggregate({
@@ -300,6 +294,22 @@ export class SessionsService {
       end,
     );
     return ended === 1;
+  }
+
+  /**
+   * Whether a change of roles ended this session while it was still live (FIN-01 UC 4.1, 6a). One
+   * that had already run out by then was over before the roles changed. The end moved `expiresAt`,
+   * so when it would have run out is worked out again from the login.
+   */
+  async wasEndedByRoleChange(id: string): Promise<boolean> {
+    const session = await this.prisma.session.findFirst({
+      where: { id, endReason: SessionEndReason.ROLE_CHANGED },
+      select: { createdAt: true, endedAt: true },
+    });
+    if (!session?.endedAt) {
+      return false;
+    }
+    return session.endedAt.getTime() < session.createdAt.getTime() + this.maxSeconds * 1000;
   }
 
   /** Whose session it is: the owner of a session, live or not. */

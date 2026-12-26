@@ -20,9 +20,10 @@ import {
   ACCESS_TOKEN_COOKIE,
   composeAuthCookies,
   composeClearedAuthCookies,
+  composeRoleChangeCookies,
   REFRESH_TOKEN_COOKIE,
 } from './session-cookies';
-import { refreshTokens } from './token-refresh';
+import { ERefreshOutcome, refreshTokens } from './token-refresh';
 
 import type { ITokenPair } from '@finny/shared';
 
@@ -31,6 +32,16 @@ import type { IAuthCookie } from './session-cookies';
 
 const setCookies = (context: TAppContext, cookies: IAuthCookie[]): void =>
   cookies.forEach(({ name, value, options }) => setCookie(context, name, value, options));
+
+/**
+ * The session is over, or there was none: 401, and the browser drops the cookies. After a change of
+ * roles the refresh token stays, for every tab to be told so and not only the first to ask.
+ */
+const answerSessionOver = (context: TAppContext, code?: EApiErrorCode): Response => {
+  const isRoleChange = code === EApiErrorCode.SessionEndedByRoleChange;
+  setCookies(context, isRoleChange ? composeRoleChangeCookies() : composeClearedAuthCookies());
+  return respondWithError(context, 401, 'No valid session', code);
+};
 
 export const authRoutes = new Hono<IAppEnv>();
 
@@ -86,8 +97,8 @@ authRoutes.post('/logout', async (context) => {
 
   const refreshToken = getCookie(context, REFRESH_TOKEN_COOKIE);
   if (!(await endSession(getCookie(context, ACCESS_TOKEN_COOKIE))) && refreshToken) {
-    const tokens = await refreshTokens(refreshToken, origin);
-    await endSession(tokens?.accessToken);
+    const refresh = await refreshTokens(refreshToken, origin);
+    if (refresh.outcome === ERefreshOutcome.Rotated) await endSession(refresh.tokens.accessToken);
   }
 
   setCookies(context, composeClearedAuthCookies());
@@ -98,7 +109,8 @@ authRoutes.post('/logout', async (context) => {
  * Changes the password of the signed-in user. The backend ends every session of the user on
  * success, this one included, so the cookies are cleared with it. As for logout, an access token
  * that is gone or expired is replaced through the refresh token first; a refusal that follows
- * carries the rotated pair, because the refresh token the browser holds has been used up.
+ * carries the rotated pair, because the refresh token the browser holds has been used up. When the
+ * refresh gets no answer about the session, that failure is the answer and the cookies stay.
  */
 authRoutes.post('/change-password', async (context) => {
   const input = changePasswordSchema.safeParse(await context.req.json().catch(() => null));
@@ -120,14 +132,15 @@ authRoutes.post('/change-password', async (context) => {
   let upstream = accessToken ? await changePassword(accessToken) : null;
   let rotated: ITokenPair | null = null;
   if ((!upstream || upstream.status === 401) && refreshToken) {
-    rotated = await refreshTokens(refreshToken, origin);
-    upstream = rotated ? await changePassword(rotated.accessToken) : null;
+    const refresh = await refreshTokens(refreshToken, origin);
+    if (refresh.outcome === ERefreshOutcome.Unknown) return refresh.response;
+    if (refresh.outcome === ERefreshOutcome.Refused)
+      return answerSessionOver(context, refresh.code);
+    rotated = refresh.tokens;
+    upstream = await changePassword(rotated.accessToken);
   }
 
-  if (!upstream) {
-    setCookies(context, composeClearedAuthCookies());
-    return respondWithError(context, 401, 'No valid session');
-  }
+  if (!upstream) return answerSessionOver(context);
   if (upstream.status === 204) {
     setCookies(context, composeClearedAuthCookies());
     return context.body(null, 204);
@@ -141,17 +154,19 @@ authRoutes.post('/change-password', async (context) => {
   return response;
 });
 
-/** Rotates the session: the backend's refresh token is single-use, so both cookies are replaced. */
+/**
+ * Rotates the session: the backend's refresh token is single-use, so both cookies are replaced. A
+ * refusal drops them (`answerSessionOver`) and carries the backend's code, which tells the browser
+ * that it did hold a session, and why that one ended. Without an answer about the session the
+ * cookies stay, and the browser gets the failure itself.
+ */
 authRoutes.post('/refresh', async (context) => {
   const refreshToken = getCookie(context, REFRESH_TOKEN_COOKIE);
-  const tokens = refreshToken
-    ? await refreshTokens(refreshToken, readRequestOrigin(context))
-    : null;
+  if (!refreshToken) return answerSessionOver(context);
 
-  if (!tokens) {
-    setCookies(context, composeClearedAuthCookies());
-    return respondWithError(context, 401, 'No valid session');
-  }
-  setCookies(context, composeAuthCookies(tokens));
+  const refresh = await refreshTokens(refreshToken, readRequestOrigin(context));
+  if (refresh.outcome === ERefreshOutcome.Unknown) return refresh.response;
+  if (refresh.outcome === ERefreshOutcome.Refused) return answerSessionOver(context, refresh.code);
+  setCookies(context, composeAuthCookies(refresh.tokens));
   return context.body(null, 204);
 });

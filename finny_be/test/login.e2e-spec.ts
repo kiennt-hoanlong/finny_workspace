@@ -109,10 +109,9 @@ describe('FIN-01 UC 4.1: signing in and out', () => {
       const [session] = await sessionsOf(user.id);
       expect(session).toMatchObject({ activeCompanyId: user.defaultCompanyId, endedAt: null });
       expect(session?.ip).toBe(IP1);
-      // The session lasts 30 minutes from the last request, and never past 12 hours.
-      const idleLeft = (session?.expiresAt.getTime() ?? 0) - Date.now();
-      expect(idleLeft).toBeGreaterThan(29 * MINUTE);
-      expect(idleLeft).toBeLessThanOrEqual(30 * MINUTE);
+      const timeLeft = (session?.expiresAt.getTime() ?? 0) - Date.now();
+      expect(timeLeft).toBeGreaterThan(12 * HOUR - MINUTE);
+      expect(timeLeft).toBeLessThanOrEqual(12 * HOUR);
 
       const stored = await app.prisma.user.findUniqueOrThrow({ where: { id: user.id } });
       expect(stored.lastLoginAt).not.toBeNull();
@@ -671,12 +670,23 @@ describe('FIN-01 UC 4.1: signing in and out', () => {
       expect(session.lastActivityAt.getTime()).toBeGreaterThan(Date.now() - MINUTE);
     });
 
-    it('E07 ends after thirty minutes without a request', async () => {
+    it.each([
+      ['31 minutes', 31 * MINUTE],
+      ['eleven hours', 11 * HOUR],
+    ])('E108 stays open after %s without a request (issue #126)', async (_how, idle) => {
       const { tokens, sessionId } = await openSession();
-      await moveSession(sessionId, { lastActivityAt: ago(31 * MINUTE), expiresAt: ago(MINUTE) });
+      const createdAt = ago(idle + MINUTE);
+      await moveSession(sessionId, {
+        createdAt,
+        lastActivityAt: ago(idle),
+        expiresAt: new Date(createdAt.getTime() + 12 * HOUR),
+      });
 
-      expect((await me(tokens.accessToken)).status).toBe(401);
-      expect((await refresh(tokens.refreshToken)).status).toBe(401);
+      expect((await refresh(tokens.refreshToken)).status).toBe(200);
+      expect((await me(tokens.accessToken)).status).toBe(200);
+
+      const session = await app.prisma.session.findUniqueOrThrow({ where: { id: sessionId } });
+      expect(session.expiresAt.getTime()).toBe(createdAt.getTime() + 12 * HOUR);
     });
 
     it('E08 ends twelve hours after the login even when just used', async () => {

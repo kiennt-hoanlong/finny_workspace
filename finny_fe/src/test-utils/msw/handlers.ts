@@ -384,6 +384,7 @@ export const handlers = [
   http.post('*/api/backend/access/screen-checks', () =>
     HttpResponse.json({ code: EApiErrorCode.PermissionDenied }, { status: 403 }),
   ),
+  http.get('*/api/backend/auth/session', () => new HttpResponse(null, { status: 204 })),
   http.get('*/api/backend/auth/companies', () => HttpResponse.json([hoanLongFixture])),
   http.get('*/api/backend/me/profile', () => HttpResponse.json(myProfileFixture)),
   http.patch('*/api/backend/me/profile', () => HttpResponse.json(myProfileFixture)),

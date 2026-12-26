@@ -298,8 +298,6 @@ BA đã trả lời ngày 2026-12-25 đúng như giả định; bảng này gi�
 - Màn hình rà soát phiên (4.12) vẫn hiện pháp nhân mà phiên cũ đã chọn.
 - Yêu cầu đã qua bước xét trước lúc hồ sơ chuyển trạng thái thì chạy tới cùng (mục 9 của thiết kế).
 - Việc xét theo vai trò hoặc theo người, không theo ô quyền (Khóa khẩn; xem giấy tờ, quyết định đề nghị tài khoản nhận lương), thì người đã nghỉ việc bị từ chối mà không có dòng Bị từ chối, đúng trả lời của BA ở issue #120: chỉ việc cần ô quyền mới tính.
-- Trình duyệt đang giữ phiên cũ chưa có cờ mà bấm sang một trang chỉ đọc route được phép hoặc không đọc gì (Trang chủ, trang tổng quan Hệ thống, Danh mục) thì trang đó và menu còn hiện tới lời đọc bị từ chối kế tiếp, hoặc tới khi tải lại trang. Các trang này chỉ có lối vào, không có dữ liệu nghiệp vụ; bấm vào lối nào cũng bị máy chủ từ chối và về Hồ sơ của tôi. Không đọc lại phiên ở mỗi lần đổi trang vì giới hạn số yêu cầu của `/auth/me` tính theo địa chỉ IP, cả văn phòng dùng chung.
-- Trình duyệt đang giữ phiên cũ chưa có cờ mà mở một trang không được phép: lời báo mở màn hình nhận `PERMISSION_DENIED` như người đang làm việc, nên trang hiện câu không có quyền; tới lời đọc dữ liệu kế tiếp mới về Hồ sơ của tôi. Không dữ liệu nào hiện ra.
 - Khách gõ địa chỉ một trang cần ô quyền, bị đưa tới màn hình đăng nhập rồi mới đăng nhập: vào thẳng Hồ sơ của tôi, không gửi lời báo (E74). Ví dụ của BA là đăng nhập trước rồi mới gõ địa chỉ.
 - Lời báo của trang tổng quan mà nhiều phân hệ cùng mở được (`/system`, `/catalogs`) ghi phân hệ đầu tiên của mục menu (FIN-01, FIN-02).
 
@@ -390,3 +388,19 @@ Khi rebase lên cơ chế đó, nếu `require-auth.tsx` bị sửa: giữ thứ
 - Trước TASK-1317, gõ thẳng một trang quản trị xét quyền bằng `usePermission` (Người dùng, Pháp nhân, Vai trò và quyền) không có dòng Bị từ chối; với người không có vai trò nay có một dòng. Người có pháp nhân mà thiếu quyền vẫn như cũ, thuộc phần làm sau.
 - Giao diện mới chạy với máy chủ trước TASK-1313 (không gửi `hasResigned`): người đã nghỉ việc đi theo nhánh 5b sau trang mở đầu (E70). Máy chủ đó không còn chạy sau khi PR #168 lên.
 - Tên `ResignedScreenReport` giữ nguyên để không sửa `router.tsx`; đổi tên là việc dọn dẹp, làm khi không còn session nào sửa tệp đó.
+
+## TASK-1378: bỏ mốc 30 phút không thao tác (26/12/2026)
+
+BA bỏ mốc này ở issue #126 (25/12/2026); đặc tả cập nhật ở lượt sau nên `rules.md` và `uc-4-01-dang-nhap-va-dang-xuat.md` (bản chép của đặc tả trong `docs/product`) chưa đổi; chỉ biểu đồ ở `sequences.md` do dev vẽ đã đổi theo. Loại nguyên nhân: tài liệu thay đổi.
+
+| # | Việc | TC | File |
+| - | ---- | -- | ---- |
+| 1 | Hạn của phiên là 12 giờ kể từ khi đăng nhập, lúc mở phiên và ở mỗi yêu cầu; phiên mở từ bản trước còn hạn được kéo tới đủ 12 giờ ở yêu cầu kế tiếp | E108, E109; US-13 H13, H21, E61, E18 | `finny_be/src/modules/sessions/sessions.service.ts` |
+| 2 | Hạn lưu 1 năm tính từ lúc đăng xuất, bị kết thúc hoặc hết 12 giờ, mốc nào tới trước; phiên đã hết 12 giờ rồi mới bị kết thúc vẫn tính từ mốc 12 giờ | test e2e theo ví dụ của BA | `sessions.service.ts`, `modules/scheduler/retention-job.service.ts` |
+| 3 | Bỏ biến `SESSION_IDLE_MINUTES`; máy chủ còn đặt biến này thì backend bỏ qua | — | `config/env.schema.ts`, `.env.example`, `test/support/env.ts` |
+| 4 | Dòng mô tả ở màn hình Phiên đăng nhập, tiếng Việt và tiếng Anh | US-13 H22 | `finny_fe/src/i18n/locales/{vi,en}/access-review.json` |
+
+- Không đổi schema, không có migration. `lastActivityAt` vẫn được ghi, vì màn hình Phiên đăng nhập hiện cột này.
+- Bản backend trước chạy lại (rollback) thì đọc cùng cột `expiresAt` và tự rút hạn về 30 phút ở yêu cầu kế tiếp.
+- Chỉ trong lúc chuyển bản: phiên đã hết hạn theo mốc 30 phút của bản trước mà vai trò đổi khi chưa đủ 12 giờ từ lúc đăng nhập thì nhận câu đổi vai trò thay cho câu chung. Phiên không sống lại, và ca này tự hết sau 12 giờ.
+- Người dùng không thao tác tới 12 giờ vẫn vào được phiên: BA đã cân nhắc điểm này ở issue #126.

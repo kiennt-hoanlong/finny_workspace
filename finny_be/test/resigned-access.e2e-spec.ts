@@ -237,12 +237,12 @@ describe('FIN-01 QT-43.4 e: someone who resigned everywhere, with the account st
       });
     });
 
-    it('E69 ends a session left alone for 31 minutes like any other', async () => {
+    it('E109 ends a session twelve hours after the login like any other', async () => {
       const { id, token } = await resignThenOpen();
       await app.prisma.session.update({
         where: { id },
         data: {
-          lastActivityAt: new Date(Date.now() - 31 * MINUTE),
+          createdAt: new Date(Date.now() - 12 * 60 * MINUTE - MINUTE),
           expiresAt: new Date(Date.now() - MINUTE),
         },
       });

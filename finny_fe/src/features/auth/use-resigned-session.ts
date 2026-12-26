@@ -28,7 +28,8 @@ export const useFrameDataEnabled = (): boolean => {
  *
  * Answers whether it was at the address of now that this happened. Such a page was in use, not
  * opened by its address, and the server has logged the request it refused. It holds until the
- * profile opens; the same address opened later is one opened.
+ * profile opens; the same address opened later is one opened. So is a page `SessionGate` still
+ * holds: it has read nothing yet, and the check it waits for is refused without being logged.
  */
 export const useResignedSession = (): { isLimitedHere: boolean } => {
   const queryClient = useQueryClient();
@@ -39,13 +40,19 @@ export const useResignedSession = (): { isLimitedHere: boolean } => {
   useEffect(
     () =>
       onResignedProfileOnly(() => {
+        // Read as the refusal comes: the gate has let go by the time the session is marked.
+        const isPageHeld =
+          queryClient.isFetching({
+            queryKey: authKeys.pageChecks,
+            predicate: ({ state }) => state.data === undefined,
+          }) > 0;
         // The refusal may arrive while the session is still being read: wait for that read.
         void queryClient.query(sessionOptions).then(() => {
           // As it is now: another refusal may have marked it since this one asked.
           const user = queryClient.getQueryData(sessionOptions.queryKey);
           if (!user || user.hasResigned) return;
           // Committed before the session changes, so no render sees the one without the other.
-          flushSync(() => setLimitedAt(pathname));
+          if (!isPageHeld) flushSync(() => setLimitedAt(pathname));
           queryClient.setQueryData(authKeys.session, {
             ...user,
             hasResigned: true,

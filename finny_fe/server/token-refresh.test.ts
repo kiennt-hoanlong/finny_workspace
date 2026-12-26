@@ -1,9 +1,10 @@
 // @vitest-environment node
-import { http, HttpResponse } from 'msw';
+import { EApiErrorCode } from '@finny/shared';
+import { delay, http, HttpResponse } from 'msw';
 
 import { server } from '@/test-utils/msw';
 
-import { refreshTokens } from './token-refresh';
+import { ERefreshOutcome, refreshTokens } from './token-refresh';
 
 vi.mock('./logger', () => ({ logger: { error: vi.fn() } }));
 
@@ -24,8 +25,8 @@ describe('refreshTokens', () => {
       }),
     );
     await expect(refreshTokens('r-1', ORIGIN)).resolves.toEqual({
-      accessToken: 'new-a',
-      refreshToken: 'new-r',
+      outcome: ERefreshOutcome.Rotated,
+      tokens: { accessToken: 'new-a', refreshToken: 'new-r' },
     });
   });
 
@@ -44,18 +45,36 @@ describe('refreshTokens', () => {
     expect(seen).toEqual({ forwardedFor: ORIGIN.clientIp, requestId: ORIGIN.requestId });
   });
 
-  it('returns null for a rejected refresh token', async () => {
-    server.use(http.post(REFRESH_URL, () => HttpResponse.json({}, { status: 401 })));
-    await expect(refreshTokens('revoked', ORIGIN)).resolves.toBeNull();
+  it('keeps the code of the backend when it refuses the refresh token', async () => {
+    const refusal = { code: EApiErrorCode.SessionEndedByRoleChange };
+    server.use(http.post(REFRESH_URL, () => HttpResponse.json(refusal, { status: 401 })));
+
+    await expect(refreshTokens('revoked', ORIGIN)).resolves.toEqual({
+      outcome: ERefreshOutcome.Refused,
+      code: EApiErrorCode.SessionEndedByRoleChange,
+    });
   });
 
-  it('returns null for an unexpected response shape', async () => {
-    server.use(http.post(REFRESH_URL, () => HttpResponse.json({ success: true, data: {} })));
-    await expect(refreshTokens('r-1', ORIGIN)).resolves.toBeNull();
-  });
+  // None of these says that the session is over (R05).
+  it.each([
+    ['fails', () => HttpResponse.json({}, { status: 503 }), 503],
+    ['asks to wait', () => HttpResponse.json({}, { status: 429 }), 429],
+    ['is unreachable', () => HttpResponse.error(), 502],
+    [
+      'does not answer in time',
+      async () => {
+        await delay('infinite');
+        return HttpResponse.json({});
+      },
+      504,
+    ],
+    ['answers an unexpected shape', () => HttpResponse.json({ success: true, data: {} }), 502],
+  ])('cannot tell when the backend %s', async (_what, answer, status) => {
+    server.use(http.post(REFRESH_URL, answer));
 
-  it('returns null when the backend is unreachable', async () => {
-    server.use(http.post(REFRESH_URL, () => HttpResponse.error()));
-    await expect(refreshTokens('r-1', ORIGIN)).resolves.toBeNull();
+    const refresh = await refreshTokens('r-1', ORIGIN);
+
+    if (refresh.outcome !== ERefreshOutcome.Unknown) throw new Error('It was taken as an answer');
+    expect(refresh.response.status).toBe(status);
   });
 });

@@ -96,6 +96,8 @@ Email đã đủ 5 lần sai trong 1 giờ (3f, QT-05b): Finny chờ thêm 5 gi�
 
 Áp dụng cho mọi màn hình. Quyền không nằm trong phiên: Finny tính lại ở mỗi thao tác, nên đổi vai trò hay ma trận có hiệu lực từ thao tác kế tiếp (QT-33).
 
+Chuyển trang cũng là một thao tác, kể cả khi màn hình đích không đọc dữ liệu gì, khi bấm Back, Forward, và khi trình duyệt lấy trang lại từ bộ nhớ: Finny tìm phiên trước, rồi màn hình đích mới hiện ([US-13](../../../features/fin-01/US-13-kiem-lai-phien-khi-dieu-huong/US-13-kiem-lai-phien-khi-dieu-huong.md)).
+
 ```mermaid
 sequenceDiagram
     actor U as Người dùng
@@ -110,8 +112,12 @@ sequenceDiagram
     U->>F: Thao tác bất kỳ
     F->>F: Tìm phiên
     alt Phiên đã kết thúc hoặc hết hạn (6a)
-        Note over F: Hết hạn: quá 12 giờ từ lúc đăng nhập<br/>hoặc 30 phút không thao tác (QT-07)
-        F-->>U: Về màn hình đăng nhập, báo phiên đã kết thúc
+        Note over F: Hết hạn: quá 12 giờ từ lúc đăng nhập<br/>(QT-07 a, issue #126)
+        alt Phiên đang mở bị kết thúc vì vai trò vừa được gán hoặc gỡ
+            F-->>U: Về màn hình đăng nhập, báo phiên đã kết thúc vì vai trò vừa thay đổi
+        else Lý do khác, hoặc bấm Back sau khi đăng xuất
+            F-->>U: Về màn hình đăng nhập, báo phiên đã kết thúc
+        end
     else Đang phải đổi mật khẩu tạm (4.2, 1a)
         F-->>U: Đưa về màn hình đổi mật khẩu
     else Phiên còn hiệu lực
