@@ -35,4 +35,5 @@ pnpm --filter finny_fe dev          # hoặc: cd finny_fe && pnpm dev
 - **Deploy dev** (`deploy-dev.yml`): push vào `develop` thì chạy CI, build image của app có thay đổi rồi deploy lên máy dev. Các bước nằm trong `_build-images.yml` và `_deploy.yml`. Trước khi đổi bản, database được sao lưu; health check không qua thì tự quay về bản trước.
 - **Release:** backend dùng tag `be-vX.Y.Z` (`be-release.yml`, bước deploy production còn là placeholder). Frontend chưa có workflow release.
 - **Docker image:** build từ thư mục gốc, vì lockfile và `packages/shared` nằm ở đó: `docker build -f finny_be/Dockerfile .` (tương tự với `finny_fe`). Môi trường dev dùng `<IMAGE_PREFIX>finny_be` và `<IMAGE_PREFIX>finny_fe` trên Artifact Registry; release backend đẩy lên `ghcr.io/<owner>/<repo>/be`.
-- **`.claude/`, `harness.db`, `chrome-profile/`:** công cụ cục bộ, không commit.
+- **`.claude/`:** bộ công cụ Claude Code của dự án (quy trình `/spec`, `/plan`, `/work`, `/release`, rules, skill, bài học trong `.claude/skills/03-work/lessons.md`), commit chung trong repo. Cài đặt cá nhân để ở `.claude/settings.local.json` (không commit).
+- **`harness.db`, `chrome-profile/`:** công cụ cục bộ, không commit.

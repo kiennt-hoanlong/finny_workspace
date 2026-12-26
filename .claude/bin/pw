@@ -1,0 +1,236 @@
+#!/usr/bin/env node
+"use strict";
+
+// pw — workspace-root wrapper for playwright-cli.
+//
+// Guarantees (enforced by .claude/hooks/playwright-guard.js):
+//   1. Always runs from the WORKSPACE ROOT → `.playwright-cli/` and `chrome-profile/`
+//      are created there, never inside a subfolder.
+//   2. `open` always launches a HEADED CHROME with the persistent profile
+//      `<root>/chrome-profile` (never the VS Code / extension browser).
+//   3. Every navigation (`open <url>`, `goto <url>`, `tab-new <url>`) carries the
+//      required query params (shop, host, hmac, embedded, …) that the user gave in
+//      the first URL. Params are remembered per origin in
+//      `<root>/.playwright-cli/required-params.json` and merged automatically.
+//
+// Extra commands:
+//   pw set-url <url>            remember the params of <url> for its origin
+//   pw params                   show remembered params
+//   pw reset-params [origin]    forget remembered params
+//
+// Env: PW_DRY_RUN=1 prints the resolved playwright-cli argv without running it.
+
+const path = require("node:path");
+const fs = require("node:fs");
+const { spawnSync } = require("node:child_process");
+
+const ROOT = path.resolve(__dirname, "..", "..");
+const STATE_DIR = path.join(ROOT, ".playwright-cli");
+const PARAMS_FILE = path.join(STATE_DIR, "required-params.json");
+const PROFILE_DIR = path.join(ROOT, "chrome-profile");
+const NAV_COMMANDS = new Set(["open", "goto", "tab-new"]);
+// playwright-cli sessions are global per machine: without a name every workspace shares
+// the "default" browser and they navigate each other's tabs. Scope the session per workspace.
+const SESSION =
+  process.env.PW_SESSION ||
+  path.basename(ROOT).replace(/[^a-zA-Z0-9_-]/g, "-");
+
+function hasSessionOpt(globalOpts) {
+  return globalOpts.some(
+    (o) => o === "-s" || o.startsWith("-s=") || o.startsWith("--session"),
+  );
+}
+
+function log(msg) {
+  process.stderr.write(`[pw] ${msg}\n`);
+}
+
+function readParams() {
+  try {
+    return JSON.parse(fs.readFileSync(PARAMS_FILE, "utf8"));
+  } catch {
+    return {};
+  }
+}
+
+function writeParams(map) {
+  fs.mkdirSync(STATE_DIR, { recursive: true });
+  fs.writeFileSync(PARAMS_FILE, JSON.stringify(map, null, 2) + "\n");
+}
+
+function parseUrl(raw) {
+  let s = String(raw).trim();
+  if (!/^[a-z][a-z0-9+.-]*:\/\//i.test(s)) {
+    if (
+      /^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?(\/|$|\?)/i.test(s) ||
+      /^[\w.-]+\.[a-z]{2,}(:\d+)?(\/|$|\?)/i.test(s)
+    ) {
+      s = "http://" + s;
+    } else {
+      return null; // about:blank, data:, file paths, etc. → leave untouched
+    }
+  }
+  try {
+    return new URL(s);
+  } catch {
+    return null;
+  }
+}
+
+// Merge remembered params into url; remember new params. Returns the final URL string.
+function applyRequiredParams(rawUrl) {
+  const url = parseUrl(rawUrl);
+  if (!url || !/^https?:$/.test(url.protocol)) return rawUrl;
+
+  const map = readParams();
+  const origin = url.origin;
+  const stored = map[origin] || {};
+  const present = Object.fromEntries(url.searchParams.entries());
+
+  const added = [];
+  for (const [k, v] of Object.entries(stored)) {
+    if (!url.searchParams.has(k)) {
+      url.searchParams.set(k, v);
+      added.push(k);
+    }
+  }
+
+  // Remember every param seen on this origin (fresh link from the user wins).
+  const merged = { ...stored, ...present };
+  if (
+    Object.keys(present).length &&
+    JSON.stringify(merged) !== JSON.stringify(stored)
+  ) {
+    map[origin] = merged;
+    writeParams(map);
+    log(`remembered params for ${origin}: ${Object.keys(merged).join(", ")}`);
+  }
+  if (added.length) log(`appended required params: ${added.join(", ")}`);
+  return url.toString();
+}
+
+function splitArgs(argv) {
+  // Global options come before the command (e.g. `-s=name`, `--raw`, `--json`).
+  const globalOpts = [];
+  let i = 0;
+  while (i < argv.length && argv[i].startsWith("-")) globalOpts.push(argv[i++]);
+  const command = argv[i];
+  const rest = argv.slice(i + 1);
+  return { globalOpts, command, rest };
+}
+
+function firstPositionalIndex(rest) {
+  return rest.findIndex((a) => !a.startsWith("-"));
+}
+
+function handleCustom(command, rest) {
+  if (command === "set-url") {
+    if (!rest[0]) {
+      log("usage: pw set-url <url>");
+      return 1;
+    }
+    applyRequiredParams(rest[0]);
+    return 0;
+  }
+  if (command === "params") {
+    process.stdout.write(JSON.stringify(readParams(), null, 2) + "\n");
+    return 0;
+  }
+  if (command === "reset-params") {
+    const map = readParams();
+    if (rest[0]) delete map[rest[0]];
+    else for (const k of Object.keys(map)) delete map[k];
+    writeParams(map);
+    log("params reset");
+    return 0;
+  }
+  return null;
+}
+
+function buildOpenArgs(rest) {
+  const out = [];
+  let hasBrowser = false;
+  let hasHeaded = false;
+  for (const a of rest) {
+    if (a === "--extension" || a.startsWith("--extension=")) {
+      throw new Error(
+        "`--extension` (VS Code / browser-extension mode) is not allowed. Use the headed Chrome profile.",
+      );
+    }
+    if (a === "--persistent") continue; // replaced by --profile
+    if (a.startsWith("--profile")) {
+      const val = a.includes("=") ? a.slice(a.indexOf("=") + 1) : "";
+      const abs = val ? path.resolve(ROOT, val) : PROFILE_DIR;
+      if (abs !== PROFILE_DIR)
+        log(`profile "${val}" ignored → using ${PROFILE_DIR}`);
+      continue;
+    }
+    if (a.startsWith("--browser")) {
+      if (!/=chrome$/.test(a)) {
+        log(`browser "${a}" overridden → --browser=chrome`);
+        continue;
+      }
+      hasBrowser = true;
+    }
+    if (a === "--headed") hasHeaded = true;
+    out.push(a);
+  }
+  if (!hasBrowser) out.push("--browser=chrome");
+  if (!hasHeaded) out.push("--headed");
+  out.push(`--profile=${PROFILE_DIR}`);
+  return out;
+}
+
+function main() {
+  const argv = process.argv.slice(2);
+  const { globalOpts, command, rest } = splitArgs(argv);
+  if (!hasSessionOpt(globalOpts)) globalOpts.unshift(`-s=${SESSION}`);
+
+  if (!command) {
+    log(
+      "usage: pw [global-opts] <command> [args]  (wrapper for playwright-cli, runs at workspace root)",
+    );
+    return 1;
+  }
+
+  const custom = handleCustom(command, rest);
+  if (custom !== null) return custom;
+
+  let finalRest = rest;
+  if (NAV_COMMANDS.has(command)) {
+    const idx = firstPositionalIndex(rest);
+    if (idx >= 0) {
+      finalRest = rest.slice();
+      finalRest[idx] = applyRequiredParams(rest[idx]);
+    }
+  }
+  if (command === "open") finalRest = buildOpenArgs(finalRest);
+
+  const finalArgv = [...globalOpts, command, ...finalRest];
+  if (process.env.PW_DRY_RUN) {
+    process.stdout.write(JSON.stringify({ cwd: ROOT, argv: finalArgv }) + "\n");
+    return 0;
+  }
+
+  let res = spawnSync("playwright-cli", finalArgv, {
+    cwd: ROOT,
+    stdio: "inherit",
+  });
+  // No global playwright-cli: fall back to the project's own `playwright cli`.
+  const localPlaywright = path.join(ROOT, "node_modules", ".bin", "playwright");
+  if (res.error && res.error.code === "ENOENT" && fs.existsSync(localPlaywright)) {
+    res = spawnSync(localPlaywright, ["cli", ...finalArgv], { cwd: ROOT, stdio: "inherit" });
+  }
+  if (res.error) {
+    log(`failed to run playwright-cli: ${res.error.message}`);
+    return 1;
+  }
+  return res.status ?? 1;
+}
+
+try {
+  process.exit(main());
+} catch (err) {
+  log(err.message);
+  process.exit(1);
+}

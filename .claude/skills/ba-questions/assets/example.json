@@ -1,0 +1,43 @@
+{
+  "eyebrow": "Tên dự án · Phân hệ · Màn hình hoặc use case",
+  "title": "Câu hỏi gửi BA về <phạm vi>",
+  "shortTitle": "Câu hỏi BA: <phạm vi>",
+  "lead": "Dev có 2 chỗ cần BA chốt trước khi làm <phạm vi>. Mỗi mục nêu đặc tả đang ghi gì và dev định làm thế nào. BA xem từng mục, chọn ý kiến và ghi chú nếu cần; phản hồi lưu tự động và mọi người mở trang đều thấy.",
+  "meta": [
+    ["Đặc tả đối chiếu", "Tên đặc tả, bản x.y"],
+    ["Ngày gửi", "16/12/2026"],
+    ["Người gửi", "Dev · Tên dự án"]
+  ],
+  "responder": "BA",
+  "labels": { "cur": "Đặc tả đang ghi", "new": "Dev định làm" },
+  "footer": "Những chỗ không có trong danh sách này dev làm đúng theo đặc tả.",
+  "items": [
+    {
+      "id": "Q1",
+      "title": "Tên ngắn nêu đúng điều cần chốt",
+      "where": "UC 4.2, luồng sửa, bước 4 và QT-11 c",
+      "cur": ["Bước 4 ghi: <q>câu trích nguyên văn từ đặc tả</q>", "QT-11 c lại ghi: <q>câu trích thứ hai</q>"],
+      "new": ["Làm theo QT-11 c: <q>câu hoặc cách xử lý dev sẽ làm</q>"],
+      "why": "Hai chỗ nói khác nhau; nêu hậu quả cho người dùng nếu làm theo từng cách. <b>Chỗ cần BA xem kỹ thì in đậm.</b>"
+    },
+    {
+      "id": "Q2",
+      "title": "Mục có bảng dữ liệu kèm theo",
+      "where": "Màn hình Danh sách, bộ lọc Trạng thái",
+      "cur": ["Đặc tả không nói thứ tự sắp xếp khi hai dòng trùng ngày."],
+      "new": ["Dòng trùng ngày sắp theo mã tăng dần."],
+      "why": "Không có thứ tự cố định thì mỗi lần tải lại danh sách hiện khác nhau.",
+      "added": "18/12/2026",
+      "table": {
+        "summary": "Xem ví dụ 3 dòng và thứ tự phải ra",
+        "checks": ["Thứ tự đúng: A-01, A-02, B-01."],
+        "head": ["Mã", "Ngày", "Trạng thái"],
+        "rows": [
+          ["A-01", "01/12/2026", "Đang dùng"],
+          ["A-02", "01/12/2026", "Đang dùng"],
+          ["B-01", "02/12/2026", "Ngừng dùng"]
+        ]
+      }
+    }
+  ]
+}

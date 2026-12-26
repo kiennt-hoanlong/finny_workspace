@@ -1,0 +1,208 @@
+<title>__TITLE__</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: one-column review sheet; each item is a two-pane card "current -> proposed" plus the reader's reply strip */
+:root{
+  --bg:#f3f5f8; --surface:#ffffff; --sunk:#eaeef4; --line:#d6dce6;
+  --fg:#18202c; --muted:#5a6577; --accent:#2a5bd7; --accent-soft:#e3ebfc;
+  --ok:#1f7a48; --ok-soft:#e0f2e8; --warn:#9a6200; --warn-soft:#fbf0d9; --bad:#b3261e; --bad-soft:#fbe5e3;
+  --old:#8a4b16; --old-soft:#fbeee2;
+  --f-body:"Be Vietnam Pro",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --f-mono:"JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#11151c; --surface:#181e27; --sunk:#202835; --line:#2e3846;
+  --fg:#e6eaf1; --muted:#9aa6b8; --accent:#7ea2ff; --accent-soft:#1f2a45;
+  --ok:#5cc58a; --ok-soft:#173326; --warn:#e2b257; --warn-soft:#33290f; --bad:#ff8a80; --bad-soft:#3a1b19;
+  --old:#f0a868; --old-soft:#33230f; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#11151c; --surface:#181e27; --sunk:#202835; --line:#2e3846;
+  --fg:#e6eaf1; --muted:#9aa6b8; --accent:#7ea2ff; --accent-soft:#1f2a45;
+  --ok:#5cc58a; --ok-soft:#173326; --warn:#e2b257; --warn-soft:#33290f; --bad:#ff8a80; --bad-soft:#3a1b19;
+  --old:#f0a868; --old-soft:#33230f; color-scheme:dark}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--fg);font-family:var(--f-body);font-size:15px;line-height:1.55}
+.wrap{max-width:920px;margin:0 auto;padding-block:32px 64px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));display:flex;flex-direction:column;gap:20px}
+header{display:flex;flex-direction:column;gap:10px}
+.eyebrow{font:500 12px/1 var(--f-mono);letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+h1{font-size:30px;line-height:1.2;margin:0;font-weight:700;text-wrap:balance}
+.lead{margin:0;color:var(--muted);max-width:68ch}
+.meta{display:flex;flex-wrap:wrap;gap:8px 16px;font-size:13px;color:var(--muted)}
+.meta b{color:var(--fg);font-weight:600}
+.progress{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var(--bg);padding-block:10px;display:flex;flex-wrap:wrap;align-items:center;gap:8px;border-bottom:1px solid var(--line)}
+.progress .count{font-weight:600;margin-right:6px}
+.chip{display:inline-flex;align-items:center;gap:6px;font:500 12px/1 var(--f-mono);padding:6px 9px;border-radius:999px;border:1px solid var(--line);background:var(--surface);color:var(--muted);text-decoration:none}
+.chip.fresh{border-color:var(--accent);color:var(--accent)}
+.chip[data-s="dongy"]{background:var(--ok-soft);color:var(--ok);border-color:transparent}
+.chip[data-s="sua"]{background:var(--warn-soft);color:var(--warn);border-color:transparent}
+.chip[data-s="khong"]{background:var(--bad-soft);color:var(--bad);border-color:transparent}
+.notice{background:var(--warn-soft);color:var(--warn);border-radius:8px;padding:10px 14px;font-size:14px}
+.how{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:14px 16px;display:grid;gap:6px;font-size:14px}
+.how ol{margin:0;padding-left:20px;display:grid;gap:4px}
+article{background:var(--surface);border:1px solid var(--line);border-radius:12px;display:flex;flex-direction:column;scroll-margin-top:64px}
+article.fresh{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
+.ahead{display:flex;gap:12px;align-items:baseline;padding:16px 18px 6px;flex-wrap:wrap}
+.code{font:600 13px/1 var(--f-mono);color:var(--accent);background:var(--accent-soft);padding:5px 8px;border-radius:6px}
+.badge{font:600 11px/1 var(--f-mono);letter-spacing:.06em;text-transform:uppercase;color:var(--surface);background:var(--accent);padding:5px 8px;border-radius:6px}
+h2{margin:0;font-size:18px;font-weight:600;flex:1;min-width:0;text-wrap:balance}
+.where{padding:0 18px 12px;color:var(--muted);font-size:13px}
+.cmp{display:grid;grid-template-columns:1fr 1fr;border-top:1px solid var(--line)}
+.cmp>div{padding:14px 18px;min-width:0;display:flex;flex-direction:column;gap:8px}
+.cmp>div+div{border-left:1px solid var(--line)}
+.tag{font:500 11px/1 var(--f-mono);letter-spacing:.08em;text-transform:uppercase}
+.cur .tag{color:var(--old)} .new .tag{color:var(--ok)}
+.cur q,.new q{quotes:"“" "”";display:block;padding:8px 10px;border-radius:6px;font-size:14px}
+.cur q{background:var(--old-soft)} .new q{background:var(--ok-soft)}
+.cmp ul{margin:0;padding-left:18px;display:grid;gap:6px;font-size:14px}
+.why{padding:12px 18px;border-top:1px dashed var(--line);font-size:14px;color:var(--muted)}
+.why b{color:var(--fg);font-weight:600}
+.reply{border-top:1px solid var(--line);background:var(--sunk);border-radius:0 0 12px 12px;padding:14px 18px 16px;display:grid;gap:10px}
+.reply legend{font-weight:600;font-size:14px;padding:0;margin-bottom:8px}
+fieldset{border:0;padding:0;margin:0}
+.seg{display:flex;flex-wrap:wrap;gap:8px}
+.seg label{display:inline-flex;align-items:center;gap:8px;padding:8px 12px;border:1px solid var(--line);border-radius:8px;background:var(--surface);cursor:pointer;font-size:14px}
+.seg input{accent-color:var(--accent);margin:0}
+.seg label:has(input:checked){border-color:var(--accent);background:var(--accent-soft)}
+.seg label:has(input:focus-visible){outline:2px solid var(--accent);outline-offset:2px}
+textarea{width:100%;min-height:72px;resize:vertical;font:inherit;font-size:14px;color:var(--fg);background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:8px 10px}
+textarea:focus-visible{outline:2px solid var(--accent);outline-offset:1px;border-color:transparent}
+.status{font-size:12px;color:var(--muted);min-height:1em}
+.status.err{color:var(--bad)}
+.hint{font-size:12px;color:var(--muted)}
+details{border-top:1px solid var(--line);padding:12px 18px}
+summary{cursor:pointer;font-weight:600;font-size:14px;color:var(--accent)}
+.tbl{overflow-x:auto;margin-top:10px;border:1px solid var(--line);border-radius:8px}
+table{border-collapse:collapse;font-size:12px;font-variant-numeric:tabular-nums;white-space:nowrap}
+th,td{padding:6px 8px;border-bottom:1px solid var(--line);text-align:left}
+th{position:sticky;top:0;background:var(--sunk);font-weight:600;color:var(--muted)}
+.checks{display:grid;gap:6px;font-size:14px;margin:10px 0 0;padding-left:18px}
+.general{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:16px 18px;display:grid;gap:10px}
+.general h2{flex:none}
+.general label{font-size:14px;color:var(--muted)}
+footer{font-size:13px;color:var(--muted)}
+@media (max-width:640px){.cmp{grid-template-columns:1fr}.cmp>div+div{border-left:0;border-top:1px solid var(--line)}h1{font-size:25px}}
+@media (prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
+</style>
+<div class="wrap">
+<header>
+  <span class="eyebrow" id="eyebrow"></span>
+  <h1 id="title"></h1>
+  <p class="lead" id="lead"></p>
+  <div class="meta" id="meta"></div>
+</header>
+<div id="notice" class="notice" hidden></div>
+<div class="progress" id="progress"><span class="count" id="count"></span></div>
+<div class="how">
+  <b>Cách điền</b>
+  <ol id="howto"></ol>
+</div>
+<div id="items" style="display:flex;flex-direction:column;gap:20px"></div>
+<section class="general">
+  <h2>Ý kiến chung</h2>
+  <label for="general-note" id="general-prompt"></label>
+  <textarea id="general-note"></textarea>
+  <div class="status" id="status-general"></div>
+</section>
+<footer id="footer"></footer>
+</div>
+<script>const DATA=/*__DATA__*/null;
+const OPTS=[["dongy","Đồng ý"],["sua","Đồng ý, sửa lại"],["khong","Không đồng ý"]];
+const LABEL=Object.fromEntries(OPTS);
+const state={}; // id -> {y,note,by,at}
+let db=null, user=null, myId=null;
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const N=DATA.items.length;
+
+function renderStatic(){
+  $("#eyebrow").textContent=DATA.eyebrow;
+  $("#title").textContent=DATA.title;
+  $("#lead").textContent=DATA.lead;
+  $("#meta").innerHTML=DATA.meta.map(([k,v])=>`<span>${esc(k)}: <b>${esc(v)}</b></span>`).join("");
+  const how=DATA.howto||[
+    `Đọc cột "${DATA.labels.cur}" và "${DATA.labels.new}".`,
+    `Chọn Đồng ý (làm đúng cột "${DATA.labels.new}"), Đồng ý, sửa lại (làm nhưng có chỗ đổi, ghi rõ ở ô ghi chú) hoặc Không đồng ý (ghi lý do và cách đúng).`,
+    "Ý kiến lưu ngay khi chọn; ghi chú lưu khi ngừng gõ."
+  ];
+  $("#howto").innerHTML=how.map(x=>"<li>"+esc(x)+"</li>").join("");
+  $("#general-prompt").textContent=DATA.generalPrompt||`Điều gì chưa có trong ${N} mục mà ${DATA.responder} muốn trao đổi`;
+  $("#footer").textContent=DATA.footer||"";
+}
+function renderTable(t){
+  if(!t) return "";
+  const checks=(t.checks||[]).length?`<ul class="checks">${t.checks.map(c=>"<li>"+esc(c)+"</li>").join("")}</ul>`:"";
+  const head=t.head.map(h=>"<th>"+esc(h)+"</th>").join("");
+  const rows=t.rows.map(r=>"<tr>"+r.map(v=>"<td>"+esc(v)+"</td>").join("")+"</tr>").join("");
+  return `<details><summary>${esc(t.summary)}</summary>${checks}<div class="tbl"><table><thead><tr>${head}</tr></thead><tbody>${rows}</tbody></table></div></details>`;
+}
+function renderItems(){
+  const li=a=>"<ul>"+a.map(x=>"<li>"+x+"</li>").join("")+"</ul>"; // cur/new/why are sanitized by build.mjs (only <q> and <b> survive)
+  $("#items").innerHTML=DATA.items.map(it=>`<article id="${esc(it.id)}"${it.added?' class="fresh"':""}>
+<div class="ahead"><span class="code">${esc(it.id)}</span><h2>${esc(it.title)}</h2>${it.added?`<span class="badge">Mới thêm ${esc(it.added)}</span>`:""}</div>
+<div class="where">Ở đâu: ${esc(it.where)}</div>
+<div class="cmp"><div class="cur"><span class="tag">${esc(DATA.labels.cur)}</span>${li(it.cur)}</div><div class="new"><span class="tag">${esc(DATA.labels.new)}</span>${li(it.new)}</div></div>
+<div class="why"><b>Vì sao.</b> ${it.why}</div>${renderTable(it.table)}
+<div class="reply"><fieldset><legend>Ý kiến của ${esc(DATA.responder)}</legend><div class="seg">${OPTS.map(([v,l])=>`<label><input type="radio" name="y-${esc(it.id)}" id="y-${esc(it.id)}-${v}" value="${v}"> ${l}</label>`).join("")}</div></fieldset>
+<label for="note-${esc(it.id)}" class="hint">Ghi chú (bắt buộc khi chọn "Đồng ý, sửa lại" hoặc "Không đồng ý")</label>
+<textarea id="note-${esc(it.id)}" placeholder="Ví dụ: đổi thành …, hoặc lý do không đồng ý"></textarea>
+<div class="status" id="status-${esc(it.id)}"></div></div></article>`).join("");
+  const prog=$("#progress");
+  for(const it of DATA.items){
+    const a=document.createElement("a"); a.className="chip"+(it.added?" fresh":""); a.href="#"+it.id; a.id="chip-"+it.id; prog.appendChild(a);
+    document.querySelectorAll(`input[name="y-${it.id}"]`).forEach(r=>r.addEventListener("change",()=>{ (state[it.id] ||= {}).y=r.value; save(it.id); paint(it.id); }));
+    const ta=$("#note-"+it.id); let t;
+    ta.addEventListener("input",()=>{ (state[it.id] ||= {}).note=ta.value; clearTimeout(t); setStatus(it.id,"Đang gõ…"); t=setTimeout(()=>save(it.id),900); });
+  }
+  const g=$("#general-note"); let tg;
+  g.addEventListener("input",()=>{ (state.CHUNG ||= {}).note=g.value; clearTimeout(tg); setStatus("general","Đang gõ…"); tg=setTimeout(()=>save("CHUNG"),900); });
+}
+function setStatus(id,msg,err){const el=$("#status-"+id); if(el){el.textContent=msg; el.classList.toggle("err",!!err);}}
+function paint(id){
+  const s=state[id]||{}; const chip=$("#chip-"+id);
+  if(chip){chip.dataset.s=s.y||""; chip.textContent=id+" · "+(LABEL[s.y]||"chưa trả lời");}
+  const n=DATA.items.filter(it=>state[it.id]&&LABEL[state[it.id].y]).length;
+  $("#count").textContent=n+"/"+N+" mục đã trả lời";
+}
+const writing={}, again={};
+async function save(id){
+  const sid=id==="CHUNG"?"general":id;
+  if(!db){ setStatus(sid,"Chưa lưu được: trang đang mở ở chế độ không lưu phản hồi.",true); return; }
+  if(writing[id]){again[id]=true;return;}
+  writing[id]=true;
+  try{
+    const s=state[id]||{};
+    await db.doc("phanhoi/"+id).set({y:s.y||"",note:s.note||"",by:myId||"",at:new Date().toISOString()});
+    setStatus(sid,"Đã lưu lúc "+new Date().toLocaleTimeString("vi-VN",{hour:"2-digit",minute:"2-digit"}));
+  }catch(e){
+    setStatus(sid, e&&e.code==="invalid_argument"?"Không lưu được: tài khoản của bạn chỉ có quyền xem. Nhờ người gửi cấp quyền Contributor.":"Không lưu được, thử lại sau ít phút.",true);
+  }finally{writing[id]=false; if(again[id]){again[id]=false; save(id);}}
+}
+async function applySnap(snap){
+  const ids=new Set();
+  for(const d of snap.docs){ const v=d.data(); if(v&&v.by) ids.add(v.by); }
+  let ps={}; try{ if(user&&ids.size) ps=await user.profiles([...ids]); }catch(e){}
+  for(const d of snap.docs){
+    const id=d.id, v=d.data()||{}; const sid=id==="CHUNG"?"general":id;
+    const ta=id==="CHUNG"?$("#general-note"):document.getElementById("note-"+id); if(!ta) continue;
+    if(d.metadata.hasPendingWrites) continue;
+    state[id]={...(state[id]||{}),y:v.y,note:v.note,by:v.by,at:v.at};
+    if(id!=="CHUNG"){ const r=document.getElementById(`y-${id}-${v.y}`); if(r) r.checked=true; else document.querySelectorAll(`input[name="y-${id}"]`).forEach(x=>x.checked=false); }
+    if(document.activeElement!==ta) ta.value=v.note||"";
+    const who=(v.by&&ps[v.by]&&ps[v.by].name)||"";
+    if(v.at) setStatus(sid,"Lưu gần nhất"+(who?" bởi "+who:"")+" lúc "+new Date(v.at).toLocaleString("vi-VN",{hour:"2-digit",minute:"2-digit",day:"2-digit",month:"2-digit"}));
+    if(id!=="CHUNG") paint(id);
+  }
+}
+async function boot(){
+  renderStatic(); renderItems(); DATA.items.forEach(it=>paint(it.id));
+  try{ db=await window.claude?.use?.("db"); }catch(e){ db=null; }
+  try{ user=await window.claude?.use?.("user"); }catch(e){ user=null; }
+  const n=$("#notice");
+  if(!db){ n.hidden=false; n.textContent="Trang đang mở ở chế độ chỉ xem nên chưa lưu được ý kiến. Mở trang từ đường link chia sẻ trên claude.ai khi đã đăng nhập để điền."; return; }
+  try{ myId=user?await user.id():null; }catch(e){}
+  db.collection("phanhoi").onSnapshot(applySnap,()=>{ n.hidden=false; n.textContent="Mất kết nối tới nơi lưu ý kiến. Tải lại trang để xem ý kiến mới nhất."; });
+}
+boot();
+</script>

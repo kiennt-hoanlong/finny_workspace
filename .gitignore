@@ -1,5 +1,7 @@
 # workspace-local tooling (Claude / harness / playwright)
-/.claude/
+# .claude/ is shared project tooling and is committed; personal settings stay local
+/.claude/settings.local.json
+/.claude/**/*.db
 /harness.db
 /chrome-profile/
 /.playwright-cli/
