@@ -133,6 +133,11 @@
   width: 100%;
 }
 
+/* The empty choice reads like a placeholder, not like a company. */
+.optionalSelect:has(option[value='']:checked) [role='combobox'] {
+  color: var(--mindra-muted-foreground);
+}
+
 /* A red star after the label. `aria-required` already says it to screen readers. */
 .required::after {
   color: var(--mindra-destructive);

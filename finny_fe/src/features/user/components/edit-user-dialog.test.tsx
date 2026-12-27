@@ -129,10 +129,10 @@ describe('EditUserDialog', () => {
     expect(company).toHaveTextContent('MDR · Mindra');
     await userEvent.click(company);
     const options = screen.getAllByRole('option');
-    expect(options.map((option) => option.textContent)).toEqual(['', 'MDR · Mindra']);
+    expect(options.map((option) => option.textContent)).toEqual(['Chọn pháp nhân', 'MDR · Mindra']);
 
     await userEvent.click(options[0] as HTMLElement);
-    expect(company).toHaveTextContent(/^$/);
+    expect(company).toHaveTextContent('Chọn pháp nhân');
     await save();
 
     await waitFor(() => expect(onSaved).toHaveBeenCalledTimes(1));
@@ -145,7 +145,7 @@ describe('EditUserDialog', () => {
     const saves = acceptSave(user);
     renderDialog(user);
     const company = screen.getByRole('combobox', { name: 'Pháp nhân mặc định' });
-    expect(company).toHaveTextContent(/^$/);
+    expect(company).toHaveTextContent('Chọn pháp nhân');
     await save();
     await waitFor(() => expect(saves).toHaveLength(1));
     expect(saves[0]?.body).toMatchObject({ defaultCompanyId: null });

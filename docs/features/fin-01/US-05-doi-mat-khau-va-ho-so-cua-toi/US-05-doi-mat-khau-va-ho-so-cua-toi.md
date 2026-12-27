@@ -61,8 +61,7 @@ user_story:
 3. **(non-blocking, TASK-1349, không hỏi BA: chủ dự án quyết ngày 2026-12-26 làm theo đặc tả) Figma chỉ vẽ modal ở trạng thái báo lỗi, không có trạng thái mặc định.**
    Why it matters: không rõ dòng gợi ý dưới ô Mật khẩu mới có hiện trong modal không.
    Best guess: giữ dòng gợi ý như màn hình đổi mật khẩu lần đầu; bấm ra ngoài modal không đóng, như mọi hộp khác của Finny.
-4. **(non-blocking) TASK-1369: "lựa chọn trống" ở đầu danh sách Pháp nhân mặc định là một dòng trắng không có chữ, hay có chữ (ví dụ "Không chọn")?** Chưa tạo issue ở finny-tai-lieu-ba.
-   Why it matters: dòng không có chữ thì trình đọc màn hình không đọc được tên của dòng đó; người dùng chỉ nghe "trống" hoặc không nghe gì. Có chữ thì phải thêm câu mới vào bản tiếng Việt và tiếng Anh.
-   Best guess: dòng trắng không có chữ, đúng nguyên văn "lựa chọn trống" của bước 2 và Bảng 4.4 dòng 4, giống dòng trống đang hiện khi ô chưa có giá trị.
+4. **(đã chốt, TASK-1369) "Lựa chọn trống" ở đầu danh sách Pháp nhân mặc định có chữ hay không?**
+   Chủ dự án chốt ngày 2026-12-27: hiện chữ xám "Chọn pháp nhân" (tiếng Anh "Choose a company"); giá trị lưu vẫn là trống. Đặc tả chỉ ghi "một lựa chọn trống", không nêu chữ.
 
-Last synced: 2026-12-26
+Last synced: 2026-12-27

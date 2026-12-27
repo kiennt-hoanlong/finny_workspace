@@ -51,6 +51,7 @@
     "phone": "Số điện thoại",
     "phoneHint": "Chỉ chữ số và dấu cách, tối đa {{max}} ký tự",
     "defaultCompany": "Pháp nhân mặc định",
+    "defaultCompanyPlaceholder": "Chọn pháp nhân",
     "defaultCompanyLater": "Tự điền ở lần gán vai trò đầu tiên",
     "defaultCompanyLaterHint": "Chỉ chọn trong các pháp nhân người này có vai trò",
     "save": "Lưu",

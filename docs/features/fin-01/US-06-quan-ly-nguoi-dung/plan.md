@@ -54,7 +54,7 @@
 
 | # | Việc | TC | File |
 | - | ---- | -- | ---- |
-| 1 | Luôn hiện lựa chọn trống ở đầu ô Pháp nhân mặc định, bỏ prop `hasNoDefaultCompany` | H27 | `finny_fe/src/features/user/components/user-form-fields.tsx`, `edit-user-dialog.tsx` và test |
+| 1 | Luôn hiện lựa chọn trống, chữ xám "Chọn pháp nhân" (chủ dự án chốt ngày 2026-12-27), ở đầu ô Pháp nhân mặc định, bỏ prop `hasNoDefaultCompany` | H27 | `finny_fe/src/features/user/components/user-form-fields.tsx`, `edit-user-dialog.tsx` và test |
 | 2 | Test e2e xóa pháp nhân mặc định đang hợp lệ, kèm nhật ký; không sửa code backend | H27 | `finny_be/test/user-edits.e2e-spec.ts` |
 
 - Nguyên nhân: tài liệu thay đổi. Bảng 4.4 dòng 4 lúc code không nói tới lựa chọn trống. Không migration, không đổi API.

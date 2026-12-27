@@ -8,6 +8,7 @@ import { hasErrorCode, useUnsavedChanges } from '@/lib';
 import {
   Button,
   Callout,
+  cn,
   Field,
   FieldError,
   FieldLabel,
@@ -101,11 +102,11 @@ export const ProfileAccountForm = ({ profile }: { profile: IMyProfile }) => {
           <Field>
             <FieldLabel htmlFor="profile-default-company">{t('account.defaultCompany')}</FieldLabel>
             <Select
-              className={styles.select}
+              className={cn(styles.select, styles.optionalSelect)}
               id="profile-default-company"
               {...register('defaultCompanyId')}
             >
-              <SelectOption value="" />
+              <SelectOption value="">{t('account.defaultCompanyPlaceholder')}</SelectOption>
               {profile.selectableCompanies.map((company) => (
                 <SelectOption key={company.id} value={company.id}>
                   {formatCompanyLabel(company)}

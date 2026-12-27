@@ -1,4 +1,4 @@
-Last run: 2026-12-26 (H27; các case cũ giữ kết quả ngày 2026-12-10)
+Last run: 2026-12-27 (H27; các case cũ giữ kết quả ngày 2026-12-10)
 Last synced: 2026-12-26
 
 <!-- Mode: Mixed -->
@@ -60,7 +60,7 @@ Dữ liệu chung: dữ liệu của script cài đặt (Hoàn Long, Mindra, tá
 | H25 | 4.5 K2 | v2.39. Khóa khẩn từ trang chi tiết | Trang chi tiết giữ nguyên, nhãn Đã khóa, nút Khóa khẩn không còn | PASS |
 | H26 | Bảng 4.4 dòng 4 | v2.39. Mở hộp Thêm người dùng và trang chi tiết của người chưa có pháp nhân mặc định | Ô Pháp nhân mặc định trống, chữ gợi ý nói hệ thống tự điền ở lần gán vai trò đầu tiên | PASS |
 | E09 | QT-05 b | v2.39. LOGIN_MAX_ATTEMPTS là 3, tài khoản bị khóa tạm, mở trang chi tiết | Câu khóa tạm nêu "3 lần", lấy từ số lần sai của cặp đó | PASS |
-| H27 | Bảng 4.4 dòng 4 | TASK-1369. QC đang có pháp nhân mặc định là Mindra; QT mở Sửa người dùng của QC, mở ô Pháp nhân mặc định, chọn lựa chọn trống rồi bấm Lưu. Kiểm: test frontend, test e2e, app thật | Lựa chọn trống đứng đầu danh sách, sau đó là các pháp nhân đang hoạt động QC có vai trò; được lưu, pháp nhân mặc định của QC thành trống; có dòng nhật ký ghi trước là Mindra, sau là trống | PASS |
+| H27 | Bảng 4.4 dòng 4 | TASK-1369. QC đang có pháp nhân mặc định là Mindra; QT mở Sửa người dùng của QC, mở ô Pháp nhân mặc định, chọn lựa chọn trống rồi bấm Lưu. Kiểm: test frontend, test e2e, app thật | Lựa chọn trống, chữ "Chọn pháp nhân", đứng đầu danh sách, sau đó là các pháp nhân đang hoạt động QC có vai trò; được lưu, pháp nhân mặc định của QC thành trống; có dòng nhật ký ghi trước là Mindra, sau là trống | PASS |
 
 ## Ghi chú kết quả
 

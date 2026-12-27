@@ -18,6 +18,8 @@ import type { IMyProfile, IProfileSession } from '@finny/shared';
 
 const PHONE_INVALID =
   'Số điện thoại không đúng định dạng. Hãy chỉ nhập chữ số và dấu cách, tối đa 30 ký tự';
+/** What the empty choice of the default company reads (TASK-1369). */
+const NO_COMPANY = 'Chọn pháp nhân';
 const SAVED = 'Đã lưu thông tin của bạn';
 const ENDED =
   'Đã kết thúc phiên trên thiết bị đó. Nếu nghi lộ mật khẩu, hãy đổi mật khẩu để kết thúc mọi phiên. Nếu mất thiết bị đang mở Lark, hãy báo quản trị viên khóa tài khoản Finny của bạn';
@@ -350,7 +352,9 @@ describe('MyProfile', () => {
       const profile = { ...myProfileFixture, defaultCompanyId: null };
       const bodies = answerSave(() => HttpResponse.json(profile));
       await renderProfile(profile);
-      expect(screen.getByRole('combobox', { name: 'Pháp nhân mặc định' })).toHaveTextContent(/^$/);
+      expect(screen.getByRole('combobox', { name: 'Pháp nhân mặc định' })).toHaveTextContent(
+        NO_COMPANY,
+      );
       await typePhone('0988');
       await save();
 
@@ -423,7 +427,7 @@ describe('MyProfile', () => {
       await userEvent.click(getCompanyBox());
 
       expect(getChoices()).toEqual([
-        ['', false],
+        [NO_COMPANY, false],
         ['HL · Hoàn Long', false],
         ['MDR · Mindra', true],
       ]);
@@ -438,7 +442,7 @@ describe('MyProfile', () => {
 
       expect(await screen.findByText(SAVED)).toBeInTheDocument();
       expect(bodies).toEqual([{ phone: '0912 000 111', defaultCompanyId: null }]);
-      expect(getCompanyBox()).toHaveTextContent(/^$/);
+      expect(getCompanyBox()).toHaveTextContent(NO_COMPANY);
       expect(screen.getAllByRole('status').map((status) => status.textContent)).toEqual([SAVED]);
       expect(screen.queryByRole('alert')).not.toBeInTheDocument();
     });
@@ -454,10 +458,10 @@ describe('MyProfile', () => {
       expect(getActiveChoice()).toHaveTextContent('MDR · Mindra');
       await userEvent.keyboard('{Home}');
       expect(getActiveChoice()).toBe(screen.getAllByRole('option')[0]);
-      expect(getActiveChoice()).toHaveTextContent(/^$/);
+      expect(getActiveChoice()).toHaveTextContent(NO_COMPANY);
       await userEvent.keyboard('{Enter}');
       expect(screen.queryByRole('listbox')).not.toBeInTheDocument();
-      expect(getCompanyBox()).toHaveTextContent(/^$/);
+      expect(getCompanyBox()).toHaveTextContent(NO_COMPANY);
       expect(getCompanyBox()).toHaveFocus();
 
       // The read-only previous login sits between the company and the button.
@@ -476,7 +480,7 @@ describe('MyProfile', () => {
       await renderProfile(profile);
       await userEvent.click(getCompanyBox());
       expect(getChoices()).toEqual([
-        ['', true],
+        [NO_COMPANY, true],
         ['HL · Hoàn Long', false],
         ['MDR · Mindra', false],
       ]);
@@ -489,7 +493,7 @@ describe('MyProfile', () => {
       expect(getCompanyBox()).toHaveTextContent('MDR · Mindra');
       await userEvent.click(getCompanyBox());
       expect(getChoices()).toEqual([
-        ['', false],
+        [NO_COMPANY, false],
         ['HL · Hoàn Long', false],
         ['MDR · Mindra', true],
       ]);
@@ -505,7 +509,7 @@ describe('MyProfile', () => {
       const bodies = answerWithWhatIsSent(profile);
       await renderProfile(profile);
       await userEvent.click(getCompanyBox());
-      expect(getChoices()).toEqual([['', true]]);
+      expect(getChoices()).toEqual([[NO_COMPANY, true]]);
       await userEvent.keyboard('{Escape}');
 
       await typePhone('0988');
@@ -513,7 +517,7 @@ describe('MyProfile', () => {
 
       expect(await screen.findByText(SAVED)).toBeInTheDocument();
       expect(bodies).toEqual([{ phone: '0988', defaultCompanyId: null }]);
-      expect(getCompanyBox()).toHaveTextContent(/^$/);
+      expect(getCompanyBox()).toHaveTextContent(NO_COMPANY);
     });
   });
 

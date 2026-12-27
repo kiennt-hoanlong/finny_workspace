@@ -131,12 +131,12 @@ export const UserFormFields = ({
         <FieldLabel htmlFor="user-default-company">{t('form.defaultCompany')}</FieldLabel>
         {companies ? (
           <Select
-            className={styles.select}
+            className={cn(styles.select, styles.optionalSelect)}
             disabled={isEmailOnly}
             id="user-default-company"
             {...form.register('defaultCompanyId')}
           >
-            <SelectOption value="" />
+            <SelectOption value="">{t('form.defaultCompanyPlaceholder')}</SelectOption>
             {companies.map((company) => (
               <SelectOption key={company.id} value={company.id}>
                 {formatCompanyLabel(company)}

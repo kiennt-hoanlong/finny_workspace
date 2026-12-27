@@ -1,4 +1,4 @@
-Last run: 2026-12-26 (chạy 31 case của TASK-1349: H01 đến H03, H09, H13 đến H18, E07 đến E12, R01 đến R06, R11 đến R19; chạy H19 đến H21, E13 đến E15 của TASK-1369; các case khác giữ kết quả ngày 2026-12-10)
+Last run: 2026-12-26 (chạy 31 case của TASK-1349: H01 đến H03, H09, H13 đến H18, E07 đến E12, R01 đến R06, R11 đến R19; chạy H19 đến H21, E13 đến E15 của TASK-1369 ngày 2026-12-27; các case khác giữ kết quả ngày 2026-12-10)
 Last synced: 2026-12-26
 
 <!-- Mode: Mixed -->
@@ -51,7 +51,7 @@ Coverage của phần bổ sung TASK-1369 (H19 đến H21, E13 đến E15): ô P
 | Nhánh của biểu đồ | Biểu đồ 11, nhánh Hợp lệ của bước lưu; nhánh H3a không đổi | 1/1 | H20 (H3a: R07 cũ) |
 | Không có | Mốc thời gian, phụ thuộc bên ngoài, quy tắc mới dựa vào database (lưu ô trống không kèm điều kiện; lưu một pháp nhân vẫn là một lệnh ghi có điều kiện như cũ, R08) | — | — |
 | Ngoài phạm vi | Ô cùng tên ở biểu mẫu Sửa người dùng; câu báo H3b; gọi thẳng máy chủ với chuỗi rỗng thay cho giá trị trống (máy chủ không đổi, màn hình luôn gửi giá trị trống, kiểm ở H20); người đã nghỉ việc (trang chỉ xem, TC-02 H51) | — | Story, `out_of_scope` |
-| Câu hỏi mở | Lựa chọn trống là dòng trắng hay có chữ, để trình đọc màn hình đọc được tên dòng | — | Story, câu hỏi 4 (non-blocking) |
+| Chữ hiện ra | Lựa chọn trống hiện chữ xám "Chọn pháp nhân" ở cả danh sách và ô, theo quyết định của chủ dự án ngày 2026-12-27 | 1/1 | H19, H20, E13 đến E15 |
 
 | ID  | Nhánh | Điều kiện và thao tác | Kết quả mong đợi | Kết quả |
 | --- | ----- | --------------------- | ---------------- | ------- |
@@ -104,10 +104,10 @@ Coverage của phần bổ sung TASK-1369 (H19 đến H21, E13 đến E15): ô P
 | R17 | Dòng 14, 19 c | TASK-1349. Trong modal A nhập ba ô hợp lệ, bấm Lưu đúng lúc máy chủ trả lỗi bất ngờ; rồi bấm Lưu lần nữa khi máy chủ chạy lại | Lần một: câu lỗi chung có mã tra cứu hiện trong modal, modal giữ mở cùng dữ liệu, mật khẩu không đổi, yêu cầu không tự gửi lại. Lần hai: đổi được mật khẩu | PASS |
 | R18 | QT-43.4 e | TASK-1349. N mở Hồ sơ của tôi rồi gõ thẳng /change-password | Trang không có nút Đổi mật khẩu; địa chỉ đưa về /profile, không có modal, không có màn hình đổi mật khẩu; chỉ có câu 5c | PASS |
 | R19 | 6a | TASK-1349. A mở modal, nhập ba ô hợp lệ; phiên của A bị kết thúc từ thiết bị khác; bấm Lưu; ở trang đăng nhập bấm Back | Về trang đăng nhập kèm câu 6a, không có câu "Đã đổi mật khẩu"; mật khẩu không đổi; Back không hiện lại Hồ sơ của tôi hay modal | PASS |
-| H19 | Bước 2 | TASK-1369. A bấm chuột mở ô Pháp nhân mặc định. Kiểm: test frontend, app thật (danh sách pháp nhân do máy chủ trả đã có test e2e ở H04) | Dòng đầu là lựa chọn trống, tiếp theo là Hoàn Long rồi Mindra theo mã; không có pháp nhân đang ngừng hoạt động và pháp nhân A không có vai trò; Mindra đang được đánh dấu chọn | PASS |
-| H20 | Bước 2, bước 3 | TASK-1369. Tiếp H19: A bấm chọn lựa chọn trống rồi bấm Lưu. Kiểm: test frontend, test e2e, app thật | Được lưu, pháp nhân mặc định của A thành trống và ô hiện trống; chỉ hiện câu lưu thành công của Bảng 3.6, không có câu nào khác; nhật ký ghi trước là Mindra, sau là trống; pháp nhân đang làm việc của phiên không đổi | PASS |
+| H19 | Bước 2 | TASK-1369. A bấm chuột mở ô Pháp nhân mặc định. Kiểm: test frontend, app thật (danh sách pháp nhân do máy chủ trả đã có test e2e ở H04) | Dòng đầu là lựa chọn trống, chữ "Chọn pháp nhân", tiếp theo là Hoàn Long rồi Mindra theo mã; không có pháp nhân đang ngừng hoạt động và pháp nhân A không có vai trò; Mindra đang được đánh dấu chọn | PASS |
+| H20 | Bước 2, bước 3 | TASK-1369. Tiếp H19: A bấm chọn lựa chọn trống rồi bấm Lưu. Kiểm: test frontend, test e2e, app thật | Được lưu, pháp nhân mặc định của A thành trống và ô hiện chữ xám "Chọn pháp nhân"; chỉ hiện câu lưu thành công của Bảng 3.6, không có câu nào khác; nhật ký ghi trước là Mindra, sau là trống; pháp nhân đang làm việc của phiên không đổi | PASS |
 | H21 | QT-08 b | TASK-1369. Tiếp H20: A đăng xuất rồi đăng nhập lại. Kiểm: test e2e, app thật | A vào Hoàn Long, là pháp nhân đang hoạt động đầu tiên theo mã mà A có vai trò; không vào pháp nhân đang ngừng hoạt động dù mã đứng trước; không hiện câu nào về pháp nhân mặc định | PASS |
-| E13 | Bước 2 | TASK-1369. A chỉ dùng bàn phím: Tab tới ô Pháp nhân mặc định, Enter để mở, Home, Enter để chọn, rồi Tab tới nút Lưu và Enter. Kiểm: test frontend, app thật | Danh sách mở ở dòng Mindra; Home đưa tới lựa chọn trống; chọn xong ô hiện trống, tiêu điểm vẫn ở ô; lưu được giá trị trống và hiện câu lưu thành công | PASS |
+| E13 | Bước 2 | TASK-1369. A chỉ dùng bàn phím: Tab tới ô Pháp nhân mặc định, Enter để mở, Home, Enter để chọn, rồi Tab tới nút Lưu và Enter. Kiểm: test frontend, app thật | Danh sách mở ở dòng Mindra; Home đưa tới lựa chọn trống; chọn xong ô hiện "Chọn pháp nhân", tiêu điểm vẫn ở ô; lưu được giá trị trống và hiện câu lưu thành công | PASS |
 | E14 | Bước 2 | TASK-1369. Pháp nhân mặc định của A đang trống (sau H20); A mở ô, chọn Mindra, bấm Lưu, rồi đăng nhập lại. Kiểm: test frontend, app thật | Lúc mở, lựa chọn trống đứng đầu và đang được đánh dấu chọn; lưu được Mindra; lần đăng nhập sau A vào Mindra | PASS |
 | E15 | Bước 2 | TASK-1369. Người chưa có vai trò ở pháp nhân nào mở ô Pháp nhân mặc định, sửa số điện thoại rồi bấm Lưu. Kiểm: test frontend | Danh sách chỉ có lựa chọn trống; số điện thoại được lưu, pháp nhân mặc định vẫn trống | PASS |
 

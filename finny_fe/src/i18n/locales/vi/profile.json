@@ -7,6 +7,7 @@
     "name": "Họ và tên",
     "phone": "Số điện thoại",
     "defaultCompany": "Pháp nhân mặc định",
+    "defaultCompanyPlaceholder": "Chọn pháp nhân",
     "previousLogin": "Lần đăng nhập gần nhất",
     "noPreviousLogin": "Chưa có",
     "save": "Lưu",
