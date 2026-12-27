@@ -16,7 +16,7 @@ interface IRecordHistoryTableProps {
 
 const COLUMNS = ['at', 'actor', 'change', 'before', 'after'] as const;
 
-/** The five columns of a history; on a narrow screen it scrolls sideways in its frame (E23). */
+/** The five columns of a history; on a narrow screen it scrolls sideways in its frame (E36). */
 export const RecordHistoryTable = ({ entries, formatEntry }: IRecordHistoryTableProps) => {
   const { t } = useTranslation('common');
 

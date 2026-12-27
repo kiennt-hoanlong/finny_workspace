@@ -62,7 +62,7 @@ describe('a session that ended on the screens of a history (FIN-01 4.1 bước 6
     vi.unstubAllGlobals();
   });
 
-  it('US-06 R31: opening the history of a user leads to the login page, and Back shows no row', async () => {
+  it('US-06 R32: opening the history of a user leads to the login page, and Back shows no row', async () => {
     const router = renderApp(['/system/users', USER_PATH]);
     const tab = await screen.findByRole('tab', { name: 'Lịch sử thay đổi' });
     await userEvent.click(tab);

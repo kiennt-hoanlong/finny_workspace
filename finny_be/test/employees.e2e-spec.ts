@@ -462,7 +462,7 @@ describe('Employee records (e2e)', () => {
     expect((await read(qc.id)).payrollRequestHint).toBe(EPayrollRequestHint.ResignedNoLogin);
   });
 
-  it('gives 45 changes of a record 20 at a time, none twice or skipped while one more is written (H61, E63)', async () => {
+  it('gives 45 changes of a record 20 at a time, none twice or skipped while one more is written (H84, E76)', async () => {
     const hr = await hrAtMindra();
     const { id } = await app.prisma.employee.findFirstOrThrow({
       where: { companyId: group.mindra.id },

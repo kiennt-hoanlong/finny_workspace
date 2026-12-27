@@ -79,7 +79,7 @@ const type = async (name: string, text: string) => {
 };
 
 describe('RecordHistoryPanel', () => {
-  it('shows a table of five columns, the moment in Vietnam time and "Hệ thống" for the system (H31)', async () => {
+  it('shows a table of five columns, the moment in Vietnam time and "Hệ thống" for the system (H33)', async () => {
     await renderPanel();
 
     const table = await screen.findByRole('table');
@@ -98,7 +98,7 @@ describe('RecordHistoryPanel', () => {
     expect(screen.getByText('1 mốc, mới nhất ở trên')).toBeInTheDocument();
   });
 
-  it('narrows to the days typed once Enter is pressed or the box is left, one side or both (H37)', async () => {
+  it('narrows to the days typed once Enter is pressed or the box is left, one side or both (H39)', async () => {
     const reads = await renderPanel();
     expect(box('Từ ngày')).toHaveValue('');
     expect(box('Đến ngày')).toHaveValue('');
@@ -127,7 +127,7 @@ describe('RecordHistoryPanel', () => {
     await waitFor(() => expect(reads.at(-1)).toEqual({ from: '2027-01-08', to: null }));
   });
 
-  it('refuses a range that runs backwards, asking the API nothing and keeping the list (R28)', async () => {
+  it('refuses a range that runs backwards, asking the API nothing and keeping the list (R29)', async () => {
     const reads = await renderPanel();
     await type('Đến ngày', '05/01/2027{Enter}');
     await waitFor(() => expect(reads).toHaveLength(2));
@@ -146,7 +146,7 @@ describe('RecordHistoryPanel', () => {
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 
-  it('refuses a day that does not exist under its box, keeping the list (R29, MSG-CHUNG-16)', async () => {
+  it('refuses a day that does not exist under its box, keeping the list (R30, MSG-CHUNG-16)', async () => {
     const reads = await renderPanel();
     await screen.findByRole('table');
 
@@ -162,7 +162,7 @@ describe('RecordHistoryPanel', () => {
     expect(screen.getByRole('table')).toBeInTheDocument();
   });
 
-  it('says that nothing changed yet, or nothing in the chosen days (E30, E31)', async () => {
+  it('says that nothing changed yet, or nothing in the chosen days (E33, E34)', async () => {
     await renderPanel(async () => composeHistoryPage([]));
     expect(await screen.findByText('Chưa có thay đổi nào')).toBeInTheDocument();
     expect(screen.queryByRole('table')).not.toBeInTheDocument();
@@ -187,11 +187,11 @@ describe('RecordHistoryPanel', () => {
       'Không kết nối được tới Finny. Hãy kiểm tra mạng rồi bấm Tải lại',
     ],
     [
-      'the View cell was taken away (R25)',
+      'the View cell was taken away (R26)',
       new ApiError(403, 'refused', { code: EApiErrorCode.PermissionDenied }),
       'Bạn không có quyền thực hiện thao tác này.',
     ],
-  ])('says why when %s, with "Tải lại" and no empty sentence (R32)', async (_case, error, text) => {
+  ])('says why when %s, with "Tải lại" and no empty sentence (R33)', async (_case, error, text) => {
     let isBroken = true;
     await renderPanel(async () => {
       if (isBroken) throw error;
@@ -221,7 +221,7 @@ describe('RecordHistoryPanel', () => {
       [20, []],
       [21, [1]],
       [41, [2, 1]],
-    ])('shows %i changes 20 at a time, then hides the button (E36)', async (count, oldestShown) => {
+    ])('shows %i changes 20 at a time, then hides the button (E39)', async (count, oldestShown) => {
       const changes = composeChanges(count);
       await renderPanel(async (_range, { page }) => composeHistoryPage(changes, page));
       expect(await screen.findByText(`${count} mốc, mới nhất ở trên`)).toBeInTheDocument();
@@ -237,7 +237,7 @@ describe('RecordHistoryPanel', () => {
       expect(more()).not.toBeInTheDocument();
     });
 
-    it('asks the next pages for what was there when the first was read (E37)', async () => {
+    it('asks the next pages for what was there when the first was read (E40)', async () => {
       const pages: IHistoryPage[] = [];
       const changes = composeChanges(21);
       await renderPanel(async (_range, page) => {
@@ -286,7 +286,7 @@ describe('RecordHistoryPanel', () => {
       expect(screen.queryByRole('alert')).not.toBeInTheDocument();
     });
 
-    it('keeps no row once the right to see them is gone (R25)', async () => {
+    it('keeps no row once the right to see them is gone (R26)', async () => {
       const changes = composeChanges(21);
       await renderPanel(async (_range, { page }) => {
         if (page > 1) throw new ApiError(403, 'refused', { code: EApiErrorCode.PermissionDenied });
@@ -331,7 +331,7 @@ describe('RecordHistoryPanel', () => {
     });
   });
 
-  it('reads in English too (E32)', async () => {
+  it('reads in English too (E35)', async () => {
     await renderPanel(undefined, 'en');
     expect(await screen.findByRole('columnheader', { name: 'By' })).toBeInTheDocument();
     expect(screen.getByRole('cell', { name: 'System' })).toBeInTheDocument();
