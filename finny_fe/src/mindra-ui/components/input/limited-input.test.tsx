@@ -5,7 +5,7 @@ import { LimitedInput } from './limited-input';
 
 import type { ComponentProps } from 'react';
 
-const CUT = 'Họ và tên tối đa 5 ký tự. Phần thừa đã bị cắt, hãy kiểm tra lại';
+const CUT = 'Họ và tên tối đa 5 ký tự, phần thừa đã bị cắt. Hãy kiểm tra lại';
 
 const renderName = (props: Partial<ComponentProps<typeof LimitedInput>> = {}) => {
   render(

@@ -12,8 +12,8 @@
     "save": "Lưu",
     "saving": "Đang lưu…",
     "saved": "Đã lưu thông tin của bạn",
-    "phoneInvalid": "Số điện thoại không hợp lệ. Hãy chỉ nhập chữ số và dấu cách, tối đa {{max}} ký tự",
-    "defaultCompanyNotAllowed": "Bạn không còn chọn được pháp nhân này làm mặc định. Hãy chọn pháp nhân khác"
+    "phoneInvalid": "Số điện thoại không đúng định dạng. Hãy chỉ nhập chữ số và dấu cách, tối đa {{max}} ký tự",
+    "defaultCompanyNotAllowed": "Pháp nhân mặc định phải là pháp nhân đang hoạt động mà bạn có vai trò. Hãy chọn pháp nhân khác"
   },
   "employments": {
     "title": "Hồ sơ nhân viên",
@@ -22,7 +22,7 @@
     "jobTitle": "Chức danh",
     "headOf": "Trưởng phòng của",
     "resignationDate": "Ngày nghỉ việc",
-    "empty": "Bạn chưa có hồ sơ nhân viên. Hãy liên hệ bộ phận Nhân sự nếu bạn là nhân viên của công ty"
+    "empty": "Bạn chưa có hồ sơ nhân viên. Hãy liên hệ bộ phận Nhân sự nếu bạn là nhân viên của pháp nhân"
   },
   "roles": {
     "title": "Vai trò tại từng pháp nhân",
@@ -46,7 +46,7 @@
     "cancel": "Hủy",
     "confirm": "Kết thúc phiên trên {{device}}, IP {{ip}}?",
     "confirmWithoutIp": "Kết thúc phiên trên {{device}}?",
-    "ended": "Đã kết thúc phiên trên thiết bị đó. Nếu nghi lộ mật khẩu, hãy đổi mật khẩu để kết thúc mọi phiên",
+    "ended": "Đã kết thúc phiên trên thiết bị đó. Nếu nghi lộ mật khẩu, hãy đổi mật khẩu để kết thúc mọi phiên. Nếu mất thiết bị đang mở Lark, hãy báo quản trị viên khóa tài khoản Finny của bạn",
     "notFound": "Phiên này đã kết thúc từ trước",
     "cannotEndCurrent": "Không kết thúc được phiên đang dùng ở đây. Hãy dùng Đăng xuất",
     "phone": "Điện thoại",
@@ -66,6 +66,7 @@
     "title": "Dữ liệu cá nhân",
     "citizenId": "Số CCCD",
     "personalTaxCode": "Mã số thuế cá nhân",
-    "socialInsuranceNo": "Số sổ BHXH"
+    "socialInsuranceNo": "Số sổ BHXH",
+    "correctionNote": "Muốn sửa, hãy báo bộ phận Nhân sự"
   }
 }

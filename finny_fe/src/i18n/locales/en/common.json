@@ -220,7 +220,7 @@
     }
   },
   "input": {
-    "cut": "{{field}} takes at most {{max}} characters. The rest was cut off, please check it"
+    "cut": "{{field}} takes at most {{max}} characters, the rest was cut off. Please check it"
   },
   "money": {
     "vnd": "{{amount}} đ"
