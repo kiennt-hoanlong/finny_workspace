@@ -734,14 +734,14 @@ describe('UserDetail', () => {
       { status: EUserAccountStatus.Locked },
     );
 
-    it('says who locked it and what opens it, where "Mở khóa" would be (H27)', async () => {
+    it('says who locked it and what opens it, where "Mở khóa" would be (H29)', async () => {
       await renderAccount(lockedInEmergency);
 
       expect(screen.getByText(BY_DOCUMENT)).toBeInTheDocument();
       expect(actionNames()).toEqual(['Sửa']);
     });
 
-    it('says so in English too (H29)', async () => {
+    it('says so in English too (H31)', async () => {
       server.use(http.get('*/api/backend/users/:id', () => HttpResponse.json(lockedInEmergency)));
       renderWithProviders(<AccountPage />, { locale: 'en' });
 
@@ -752,7 +752,7 @@ describe('UserDetail', () => {
       ).toBeInTheDocument();
     });
 
-    it('keeps the sentence on the page and out of "…", which offers no unlock (E17)', async () => {
+    it('keeps the sentence on the page and out of "…", which offers no unlock (E20)', async () => {
       await renderAccount({
         ...lockedInEmergency,
         actions: { ...lockedInEmergency.actions, canEndSessions: true },
@@ -766,7 +766,7 @@ describe('UserDetail', () => {
       expect(screen.getByText(BY_DOCUMENT)).toBeInTheDocument();
     });
 
-    it('does not say it of an account locked by hand (H28), nor to someone who only views (E10)', async () => {
+    it('does not say it of an account locked by hand (H30), nor to someone who only views (E13)', async () => {
       const view = await renderAccount(
         withActions({ canUnlock: true }, { status: EUserAccountStatus.Locked }),
       );
@@ -777,7 +777,7 @@ describe('UserDetail', () => {
       expect(screen.queryByText(BY_DOCUMENT)).not.toBeInTheDocument();
     });
 
-    it('closes the dialog of a page opened before the lock, says it changed and reads it again (E11)', async () => {
+    it('closes the dialog of a page opened before the lock, says it changed and reads it again (E14)', async () => {
       answerAction('unlock', () => refuse(EApiErrorCode.UserEmergencyLocked));
       const { setAccount } = await renderAccount(
         withActions({ canUnlock: true }, { status: EUserAccountStatus.Locked }),

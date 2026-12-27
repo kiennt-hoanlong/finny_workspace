@@ -892,7 +892,7 @@ describe('FIN-01 UC 4.5: locking and unlocking users', () => {
       expect(app.outbox).toEqual([]);
     });
 
-    it('R18 R21 is undone neither by another administrator nor by the locked one (M1b)', async () => {
+    it('R19 R22 is undone neither by another administrator nor by the locked one (M1b)', async () => {
       await grantRole(app, strategy.id, group.mindra.id, CompanyRole.COMPANY_ADMIN);
       const gd = await openSession(app, director.email);
       await emergencyLock(gd, admin.id, PASSWORD);

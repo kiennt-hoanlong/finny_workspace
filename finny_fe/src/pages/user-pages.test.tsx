@@ -242,7 +242,7 @@ describe('user pages', () => {
       status: EUserAccountStatus,
     ): IUserDetail => ({ ...userDetailFixture, status, actions: { ...NO_ACTIONS, ...actions } });
 
-    it('shows the account locked, without "Khóa khẩn", after an emergency lock (H30)', async () => {
+    it('shows the account locked, without "Khóa khẩn", after an emergency lock (H32)', async () => {
       const { setAccount, leaveAndComeBack } = await openAccount(
         accountWith({ canEmergencyLock: true }, EUserAccountStatus.Active),
         [VIEW],
@@ -265,7 +265,7 @@ describe('user pages', () => {
       expect(screen.queryByRole('button', { name: 'Khóa khẩn' })).not.toBeInTheDocument();
     });
 
-    it('reads the account again, though it was read a moment ago: someone else locked it (E18)', async () => {
+    it('reads the account again, though it was read a moment ago: someone else locked it (E21)', async () => {
       const { setAccount, leaveAndComeBack } = await openAccount(
         accountWith({ canUnlock: true }, EUserAccountStatus.Locked),
         [VIEW],

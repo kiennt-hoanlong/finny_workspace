@@ -86,7 +86,7 @@ describe('US-06 TASK-1360: the migration that marks emergency locks', () => {
     rmSync(earlierDir, { recursive: true });
   });
 
-  it('E13 marks only the accounts whose present lock is an emergency lock, and changes nothing else', async () => {
+  it('E16 marks only the accounts whose present lock is an emergency lock, and changes nothing else', async () => {
     const [first, second] = ['2026-12-18T17:30:15.120Z', '2026-12-19T09:00:00.007Z'];
     // A: locked in an emergency, still locked. B: opened since. C: opened, then locked by hand.
     // D: locked by hand. E: locked by the system on the resignation.
@@ -124,7 +124,7 @@ describe('US-06 TASK-1360: the migration that marks emergency locks', () => {
     expect(await readLines()).toEqual(lines);
   }, 120_000);
 
-  it('E14 lets the previous backend create, lock and unlock accounts, none of them marked', async () => {
+  it('E17 lets the previous backend create, lock and unlock accounts, none of them marked', async () => {
     await insertUser('f-created', 'ACTIVE', null);
     await insertUser('g-locked', 'ACTIVE', null);
     await prisma.$executeRaw`
@@ -141,7 +141,7 @@ describe('US-06 TASK-1360: the migration that marks emergency locks', () => {
     expect(opened).toBe(1);
   });
 
-  it('E13 then refuses to unlock only the marked account', async () => {
+  it('E16 then refuses to unlock only the marked account', async () => {
     deploy(PRISMA_DIR);
     const credentials = new UserCredentialsService(prisma as PrismaService);
     const password = { passwordHash: 'new', validUntil: new Date('2027-01-01T00:00:00.000Z') };

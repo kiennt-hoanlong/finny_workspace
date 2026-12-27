@@ -104,9 +104,9 @@ describe('what a caller may do on an account (FIN-01 Bảng 3.7)', () => {
     });
 
     it.each([
-      ['who only views (E10)', { held: cells() }],
+      ['who only views (E13)', { held: cells() }],
       ['who may edit but not unlock', { held: cells(EPermissionAction.Update) }],
-      ['whose working company does not administer the account (E10)', { isInScope: false }],
+      ['whose working company does not administer the account (E13)', { isInScope: false }],
     ])('says nothing about it to someone %s', (_who, over) => {
       expect(computeUserActions(input({ ...lockedInEmergency, ...over }))).toMatchObject({
         canUnlock: false,
@@ -114,7 +114,7 @@ describe('what a caller may do on an account (FIN-01 Bảng 3.7)', () => {
       });
     });
 
-    it('does not look at a mark left on an account that is not locked (E15)', () => {
+    it('does not look at a mark left on an account that is not locked (E18)', () => {
       expect(computeUserActions(input({ isEmergencyLocked: true }))).toEqual(
         computeUserActions(input({})),
       );

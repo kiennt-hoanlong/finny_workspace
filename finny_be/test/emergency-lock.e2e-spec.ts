@@ -135,7 +135,7 @@ describe('FIN-01 QT-10a e, UC 4.5 M1b: an account locked in an emergency (TASK-1
 
   afterAll(() => app.close());
 
-  it('H27 shows another administrator a locked account without "unlock", the document in its place', async () => {
+  it('H29 shows another administrator a locked account without "unlock", the document in its place', async () => {
     await emergencyLock();
 
     const detail = await detailOf(qt2, admin.id);
@@ -166,7 +166,7 @@ describe('FIN-01 QT-10a e, UC 4.5 M1b: an account locked in an emergency (TASK-1
     expect(await markOf(qc, EAuditAction.Update)).toMatchObject({ isEmergencyLocked: false });
   });
 
-  it('H28 still unlocks an administrator who was locked by hand', async () => {
+  it('H30 still unlocks an administrator who was locked by hand', async () => {
     await lock(qt2, admin);
     const detail = await detailOf(qt2, admin.id);
 
@@ -178,7 +178,7 @@ describe('FIN-01 QT-10a e, UC 4.5 M1b: an account locked in an emergency (TASK-1
     expect(mailsTo(admin.email, TEMP_PASSWORD_SUBJECT)).toHaveLength(1);
   });
 
-  it('E10 says nothing of the document to someone who could not unlock anyway', async () => {
+  it('E13 says nothing of the document to someone who could not unlock anyway', async () => {
     // An administrator of Mindra and of company X: the locked account has no role at X.
     const x = await createCompany(app, { code: 'X', name: 'Công ty X' });
     await grantRole(app, second.id, x.id, CompanyRole.COMPANY_ADMIN);
@@ -193,7 +193,7 @@ describe('FIN-01 QT-10a e, UC 4.5 M1b: an account locked in an emergency (TASK-1
     }
   });
 
-  it('R18 refuses the call of another administrator and changes, sends and logs nothing', async () => {
+  it('R19 refuses the call of another administrator and changes, sends and logs nothing', async () => {
     await emergencyLock();
     await signIn(app, admin.email, { ip: USER_IP, password: WRONG });
     await settled();
@@ -220,7 +220,7 @@ describe('FIN-01 QT-10a e, UC 4.5 M1b: an account locked in an emergency (TASK-1
     );
   });
 
-  it('R19 names the emergency lock, not the resignation, when both hold', async () => {
+  it('R20 names the emergency lock, not the resignation, when both hold', async () => {
     await emergencyLock();
     await app.prisma.employee.updateMany({
       where: { userId: admin.id },
@@ -230,7 +230,7 @@ describe('FIN-01 QT-10a e, UC 4.5 M1b: an account locked in an emergency (TASK-1
     await expectStillBarred(admin);
   });
 
-  it('R20 refuses every other way in, as for any locked account', async () => {
+  it('R21 refuses every other way in, as for any locked account', async () => {
     await emergencyLock();
     await settled();
     const sent = app.outbox.length;
@@ -256,7 +256,7 @@ describe('FIN-01 QT-10a e, UC 4.5 M1b: an account locked in an emergency (TASK-1
     await expectStillBarred(admin);
   });
 
-  it('R21 refuses a director who only views, and logs it, and the session from before the lock', async () => {
+  it('R22 refuses a director who only views, and logs it, and the session from before the lock', async () => {
     await emergencyLock();
     const tgd = await openSession(app, ceo.email);
 
@@ -273,7 +273,7 @@ describe('FIN-01 QT-10a e, UC 4.5 M1b: an account locked in an emergency (TASK-1
     expect((await reload(admin)).status).toBe(UserStatus.LOCKED);
   });
 
-  it('E12 lets no unlock that arrives with the emergency lock leave the account open', async () => {
+  it('E15 lets no unlock that arrives with the emergency lock leave the account open', async () => {
     let emergencyLocks = 0;
     // Several rounds, each on an account of its own: one lucky order must not make this pass.
     for (let round = 0; round < 6; round += 1) {
@@ -310,7 +310,7 @@ describe('FIN-01 QT-10a e, UC 4.5 M1b: an account locked in an emergency (TASK-1
     expect(emergencyLocks).toBeGreaterThan(0);
   });
 
-  it('E15 forgets a mark left behind at the next lock, by hand or by the 00:00 job', async () => {
+  it('E18 forgets a mark left behind at the next lock, by hand or by the 00:00 job', async () => {
     // As the previous backend leaves them: it unlocks without knowing the mark.
     await app.prisma.user.updateMany({
       where: { id: { in: [admin.id, qc.id] } },
@@ -336,7 +336,7 @@ describe('FIN-01 QT-10a e, UC 4.5 M1b: an account locked in an emergency (TASK-1
     }
   });
 
-  it('E16 puts the marks right after a rollback with the statement of docs/operations.md', async () => {
+  it('E19 puts the marks right after a rollback with the statement of docs/operations.md', async () => {
     const statement = readRecomputeStatement();
     await emergencyLock();
     await lock(qt2, qc);
@@ -356,7 +356,7 @@ describe('FIN-01 QT-10a e, UC 4.5 M1b: an account locked in an emergency (TASK-1
     expect((await unlock(qt2, qc)).status).toBe(200);
   });
 
-  it('E19 keeps the account barred through a change of email, a lost role, a resignation and a return', async () => {
+  it('E22 keeps the account barred through a change of email, a lost role, a resignation and a return', async () => {
     await emergencyLock();
     const detail = await detailOf(qt2, admin.id);
 
