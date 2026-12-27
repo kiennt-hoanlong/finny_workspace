@@ -22,7 +22,9 @@ import { ENotificationKind } from '../notifications/notification-kinds';
 import { NotificationsService } from '../notifications/notifications.service';
 import { SessionsService } from '../sessions/sessions.service';
 import { ACTIVE_USER_WHERE } from '../users/active-user';
+import { composeUserEntry } from '../users/user-audit';
 import { UserScopeService } from '../users/user-scope.service';
+import { UsersService } from '../users/users.service';
 import { roleRefusal } from './role-admin.errors';
 import { checkAssignment } from './role-assignment.rules';
 import { IRoleChangeRequest, RoleCompanyAccessService } from './role-company-access.service';
@@ -69,6 +71,7 @@ export class RoleAssignmentsService {
     private readonly prisma: PrismaService,
     private readonly access: RoleCompanyAccessService,
     private readonly scope: UserScopeService,
+    private readonly users: UsersService,
     private readonly sessions: SessionsService,
     private readonly notifications: NotificationsService,
     private readonly controlRecipients: ControlRecipientsService,
@@ -192,6 +195,9 @@ export class RoleAssignmentsService {
     await tx.userCompanyRole.createMany({
       data: roles.map((role) => ({ userId: subjectId, companyId, role, assignedById: user.id })),
     });
+    if (held.length === 0) {
+      await this.fillDefaultCompany(tx, change);
+    }
     await this.sessions.endAllOf(
       subjectId,
       { reason: SessionEndReason.ROLE_CHANGED, endedById: user.id },
@@ -225,6 +231,30 @@ export class RoleAssignmentsService {
       after: { userId: subjectId, companyId, roles: [...before, ...roles] },
     });
     return noticeIds;
+  }
+
+  /**
+   * QT-08 c: the first role of someone who holds none anywhere makes its company their default one.
+   * A default left from before is out of use without a role, so it is replaced. Someone who holds
+   * a role keeps an empty default: that is a choice of theirs (UC 4.2 step 2).
+   */
+  private async fillDefaultCompany(
+    tx: Prisma.TransactionClient,
+    { subjectId, companyId, request }: IAssignment,
+  ): Promise<void> {
+    const previous = await this.users.setDefaultCompany(tx, subjectId, companyId);
+    if (previous === companyId) {
+      return;
+    }
+    await this.auditLog.record(
+      tx,
+      request.audit,
+      composeUserEntry(EAuditAction.Update, subjectId, {
+        relatedCompanyIds: [companyId],
+        before: { defaultCompanyId: previous },
+        after: { defaultCompanyId: companyId },
+      }),
+    );
   }
 
   /** The directors told about the save: each watched role adds its own (Bảng 3.3a). */
