@@ -288,6 +288,56 @@ describe('Scheduled jobs (e2e)', () => {
     expect(await app.prisma.loginAttempt.count({ where: { ip: '10.0.0.1' } })).toBe(1);
   });
 
+  it('removes a session a year after its twelfth hour, not after its last use (QT-49a b, issue #126)', async () => {
+    // 08:00 to 20:00 on 12/01/2027 in Viet Nam, last used at 10:00.
+    const { id: userId } = group.people.qcHead;
+    const { id } = await app.prisma.session.create({
+      data: {
+        userId,
+        refreshTokenHash: 'a'.repeat(64),
+        createdAt: new Date('2027-01-12T01:00:00.000Z'),
+        lastActivityAt: new Date('2027-01-12T03:00:00.000Z'),
+        expiresAt: new Date('2027-01-12T13:00:00.000Z'),
+      },
+    });
+    const isKept = async (): Promise<boolean> =>
+      (await app.prisma.session.count({ where: { id } })) === 1;
+
+    // Within the year, though more than a year and thirty minutes after the last use.
+    await app.get(RetentionJobService).run(new Date('2028-01-12T12:59:00.000Z'));
+    expect(await isKept()).toBe(true);
+
+    // 02:00 on 13/01/2028 in Viet Nam.
+    await app.get(RetentionJobService).run(new Date('2028-01-12T19:00:00.000Z'));
+    expect(await isKept()).toBe(false);
+  });
+
+  it('counts the year from the twelfth hour when the session is ended long after it (QT-49a b)', async () => {
+    // 08:00 to 20:00 on 12/01/2027 in Viet Nam, never logged out; a role assigned on 01/06/2027
+    // ends every session of the user, this one too.
+    const { id: userId } = group.people.qcHead;
+    const endedAt = new Date('2027-06-01T03:00:00.000Z');
+    const { id } = await app.prisma.session.create({
+      data: {
+        userId,
+        refreshTokenHash: 'b'.repeat(64),
+        createdAt: new Date('2027-01-12T01:00:00.000Z'),
+        lastActivityAt: new Date('2027-01-12T03:00:00.000Z'),
+        expiresAt: endedAt,
+        endedAt,
+        endReason: 'ROLE_CHANGED',
+      },
+    });
+    const isKept = async (): Promise<boolean> =>
+      (await app.prisma.session.count({ where: { id } })) === 1;
+
+    await app.get(RetentionJobService).run(new Date('2028-01-12T12:59:00.000Z'));
+    expect(await isKept()).toBe(true);
+
+    await app.get(RetentionJobService).run(new Date('2028-01-12T19:00:00.000Z'));
+    expect(await isKept()).toBe(false);
+  });
+
   it('erases the personal numbers of a record resigned for good, keeping its code and name (H47)', async () => {
     const qc = await recordOf('NV012', group.mindra.id);
     await app.prisma.employee.update({

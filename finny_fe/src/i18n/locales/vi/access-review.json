@@ -60,7 +60,7 @@
     "tabs": "Phiên và lượt đăng nhập",
     "sessionsTab": "Phiên đăng nhập",
     "attemptsTab": "Lượt đăng nhập",
-    "sessionsDescription": "Phiên hết hạn sau 12 giờ kể từ khi đăng nhập hoặc 30 phút không thao tác, tùy mốc nào tới trước. Dữ liệu phiên lưu 1 năm.",
+    "sessionsDescription": "Phiên hết hạn sau 12 giờ kể từ khi đăng nhập. Dữ liệu phiên lưu 1 năm.",
     "attemptsDescription": "Lượt đăng nhập chỉ để xem, không sửa hay xóa. Dữ liệu lưu 2 năm.",
     "filter": {
       "all": "Tất cả",

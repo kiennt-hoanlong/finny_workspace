@@ -48,7 +48,6 @@ const envShape = z.object({
   // A refresh token outliving its session is harmless: the session row decides.
   JWT_REFRESH_EXPIRES_IN: z.string().default('12h'),
   SESSION_MAX_HOURS: z.coerce.number().int().positive().default(12),
-  SESSION_IDLE_MINUTES: z.coerce.number().int().positive().default(30),
   // Encrypts personal data at rest: 32 random bytes in base64 (`openssl rand -base64 32`).
   // Losing it loses the data, and changing it makes what is stored unreadable.
   PII_ENCRYPTION_KEY: z

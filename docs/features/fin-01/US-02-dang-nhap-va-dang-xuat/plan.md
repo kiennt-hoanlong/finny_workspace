@@ -388,3 +388,19 @@ Khi rebase lên cơ chế đó, nếu `require-auth.tsx` bị sửa: giữ thứ
 - Trước TASK-1317, gõ thẳng một trang quản trị xét quyền bằng `usePermission` (Người dùng, Pháp nhân, Vai trò và quyền) không có dòng Bị từ chối; với người không có vai trò nay có một dòng. Người có pháp nhân mà thiếu quyền vẫn như cũ, thuộc phần làm sau.
 - Giao diện mới chạy với máy chủ trước TASK-1313 (không gửi `hasResigned`): người đã nghỉ việc đi theo nhánh 5b sau trang mở đầu (E70). Máy chủ đó không còn chạy sau khi PR #168 lên.
 - Tên `ResignedScreenReport` giữ nguyên để không sửa `router.tsx`; đổi tên là việc dọn dẹp, làm khi không còn session nào sửa tệp đó.
+
+## TASK-1378: bỏ mốc 30 phút không thao tác (26/12/2026)
+
+BA bỏ mốc này ở issue #126 (25/12/2026); đặc tả cập nhật ở lượt sau nên `rules.md` và `uc-4-01-dang-nhap-va-dang-xuat.md` (bản chép của đặc tả trong `docs/product`) chưa đổi; chỉ biểu đồ ở `sequences.md` do dev vẽ đã đổi theo. Loại nguyên nhân: tài liệu thay đổi.
+
+| # | Việc | TC | File |
+| - | ---- | -- | ---- |
+| 1 | Hạn của phiên là 12 giờ kể từ khi đăng nhập, lúc mở phiên và ở mỗi yêu cầu; phiên mở từ bản trước còn hạn được kéo tới đủ 12 giờ ở yêu cầu kế tiếp | E108, E109; US-13 H13, H21, E61, E18 | `finny_be/src/modules/sessions/sessions.service.ts` |
+| 2 | Hạn lưu 1 năm tính từ lúc đăng xuất, bị kết thúc hoặc hết 12 giờ, mốc nào tới trước; phiên đã hết 12 giờ rồi mới bị kết thúc vẫn tính từ mốc 12 giờ | test e2e theo ví dụ của BA | `sessions.service.ts`, `modules/scheduler/retention-job.service.ts` |
+| 3 | Bỏ biến `SESSION_IDLE_MINUTES`; máy chủ còn đặt biến này thì backend bỏ qua | — | `config/env.schema.ts`, `.env.example`, `test/support/env.ts` |
+| 4 | Dòng mô tả ở màn hình Phiên đăng nhập, tiếng Việt và tiếng Anh | US-13 H22 | `finny_fe/src/i18n/locales/{vi,en}/access-review.json` |
+
+- Không đổi schema, không có migration. `lastActivityAt` vẫn được ghi, vì màn hình Phiên đăng nhập hiện cột này.
+- Bản backend trước chạy lại (rollback) thì đọc cùng cột `expiresAt` và tự rút hạn về 30 phút ở yêu cầu kế tiếp.
+- Chỉ trong lúc chuyển bản: phiên đã hết hạn theo mốc 30 phút của bản trước mà vai trò đổi khi chưa đủ 12 giờ từ lúc đăng nhập thì nhận câu đổi vai trò thay cho câu chung. Phiên không sống lại, và ca này tự hết sau 12 giờ.
+- Người dùng không thao tác tới 12 giờ vẫn vào được phiên: BA đã cân nhắc điểm này ở issue #126.

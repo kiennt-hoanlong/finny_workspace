@@ -16,7 +16,6 @@ const SETTINGS: Readonly<Record<string, string>> = {
   JWT_REFRESH_SECRET: 'e2e-refresh-secret-0123456789-abcdefghij',
   JWT_REFRESH_EXPIRES_IN: '12h',
   SESSION_MAX_HOURS: '12',
-  SESSION_IDLE_MINUTES: '30',
   // 32 bytes in base64. A fixed test key: nothing real is ever encrypted with it.
   PII_ENCRYPTION_KEY: 'ZTJlLXBpaS1rZXktMDEyMzQ1Njc4OS1hYmNkZWZnaGk=',
   PII_HASH_KEY: 'ZTJlLXBpaS1oYXNoLWtleS0wMTIzNDU2Nzg5LWFiY2Q=',

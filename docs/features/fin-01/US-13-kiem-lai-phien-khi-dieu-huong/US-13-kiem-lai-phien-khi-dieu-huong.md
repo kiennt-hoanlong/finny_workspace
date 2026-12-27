@@ -15,7 +15,7 @@ user_story:
   out_of_scope: "Đổi pháp nhân đang làm việc của thẻ theo phiên, và làm mới ô quyền trong thẻ khi ma trận quyền đổi mà phiên không kết thúc (QT-33 d; máy chủ đã tính lại ở mỗi yêu cầu, chỉ menu và nút trong thẻ còn cũ tới khi tải lại): chưa có story, ghi harness backlog. Về Trang chủ kèm MSG-CHUNG-01 khi Back sau chuyển pháp nhân mà không có quyền (4.3 2b, mục 6 dòng 11): TASK-1317. Khóa danh sách pháp nhân khi bấm chọn liên tục (4.3 2b): chưa có story. Hộp hỏi MSG-CHUNG-37 khi rời biểu mẫu chưa lưu ở mọi biểu mẫu, kể cả Back và Forward (mục 6 dòng 19 g): hiện chỉ màn Vai trò và quyền có; story này chỉ bảo đảm không làm hỏng phần đang có. Giới hạn 120 yêu cầu mỗi phút cho mỗi phiên và 600 cho mỗi địa chỉ IP trên toàn hệ thống kèm MSG-CHUNG-32 (mục 6 dòng 6): code đang giới hạn 100 mỗi phút cho mỗi IP ở từng route; story này chỉ đặt giới hạn cho route kiểm phiên. Làm mới Hồ sơ của tôi sau khi thêm pháp nhân (QT-07 e): xem câu 5. Tải lại trang lúc máy chủ không trả lời vẫn về màn hình đăng nhập không kèm câu (hành vi đã có của US-02; phiên không mất). Chép lại bản đặc tả trong docs/product: TASK-1246. Sửa bài học L-004 (dòng 'Cơ chế dùng chung') sau khi merge: session điều phối, ở repo finny-claude-kit. Hai người dùng chung một trình duyệt: A đăng xuất ở thẻ 2, B đăng nhập ở thẻ 2, thẻ 1 còn hiện dữ liệu của A và lệnh ghi từ thẻ 1 đi dưới tên B (lỗi có từ trước story này): chủ dự án tách sang story sau, xem mục Giới hạn đã biết của plan."
   depends_on: [US-02-dang-nhap-va-dang-xuat, US-03-kiem-quyen-va-chuyen-phap-nhan, US-08-vai-tro-ma-tran-quyen-va-ra-soat]
   acceptance_criteria:
-    - "Phiên bị kết thúc ở máy chủ hoặc đã hết hạn (30 phút không thao tác, 12 giờ) thì ngay lần điều hướng kế tiếp người dùng về màn hình đăng nhập với câu 6a, ô Email giữ địa chỉ đã đăng nhập, ô Mật khẩu trống, màn hình đích không hiện ra; đúng với bấm lại mục menu của trang đang mở, sang Trang chủ, sang địa chỉ chưa có trang, Back, Forward và trang trình duyệt lấy lại từ bộ nhớ, ở mọi route sau đăng nhập (6a, QT-07 a b, 4.12 kết thúc phiên bước 2, bảng kiểm 4.1 dòng 1 và 2; TASK-1339, TASK-1335)"
+    - "Phiên bị kết thúc ở máy chủ hoặc đã hết hạn (12 giờ) thì ngay lần điều hướng kế tiếp người dùng về màn hình đăng nhập với câu 6a, ô Email giữ địa chỉ đã đăng nhập, ô Mật khẩu trống, màn hình đích không hiện ra; đúng với bấm lại mục menu của trang đang mở, sang Trang chủ, sang địa chỉ chưa có trang, Back, Forward và trang trình duyệt lấy lại từ bộ nhớ, ở mọi route sau đăng nhập (6a, QT-07 a b, 4.12 kết thúc phiên bước 2, bảng kiểm 4.1 dòng 1 và 2; TASK-1339, TASK-1335)"
     - "Phiên kết thúc vì người dùng vừa được gán hoặc bị gỡ vai trò thì màn hình đăng nhập hiện câu 6a riêng cho đổi vai trò, ô Email giữ địa chỉ, ô Mật khẩu trống, dù token truy cập còn hạn hay đã hết hạn và cả khi tự gỡ vai trò của mình, ở mọi thẻ đang mở của trình duyệt; phiên hết hạn và mọi lý do kết thúc khác hiện câu 6a chung; người giữ token chỉ được biết thêm đúng một điều là phiên kết thúc vì đổi vai trò, token sai chữ ký không được biết gì (6a, QT-07 c, 4.3 3a, 4.9 G1a; TASK-1338)"
     - "Bấm Back sau khi đăng xuất thì về màn hình đăng nhập kèm câu 6a chung và không hiện lại dữ liệu đã xem; đăng xuất thường khi chưa bấm Back, và khách chưa từng đăng nhập mở thẳng một trang, thì không có câu này (6a, luồng đăng xuất)"
     - "Tải lại trang hoặc mở lại ứng dụng khi phiên đã kết thúc mà trình duyệt còn giữ phiên đó thì về màn hình đăng nhập kèm câu 6a đúng lý do (6a; thay dòng 'tải lại cả trang thì không kèm câu báo' của US-02, quyết định C)"
@@ -63,7 +63,7 @@ D. **(non-blocking, kèm câu 1 cho BA) Back sau khi đăng xuất: ô Email có
    Why it matters: câu "Ô Email giữ lại địa chỉ" đứng sau cả ba trường hợp của 6a. Sau khi chủ động đăng xuất ở máy dùng chung, người kế tiếp bấm Back sẽ thấy email của người trước.
    Best guess: giữ, theo đúng chữ. Địa chỉ chỉ nằm trong bộ nhớ của thẻ trình duyệt và trong trạng thái của mục lịch sử, không nằm trên đường dẫn, không ghi vào sessionStorage hay localStorage; đăng nhập bằng tài khoản khác thì xóa. Chọn không giữ thì chỉ đổi kết quả của H11, E13.
 
-E. **(non-blocking, kèm câu 3 b cho BA) Phiên đã quá 30 phút không thao tác rồi vai trò mới đổi: hiện câu nào?**
+E. **(non-blocking, kèm câu 3 b cho BA) Phiên đã quá 12 giờ rồi vai trò mới đổi: hiện câu nào?**
    Why it matters: 6a chỉ nói "vai trò vừa được gán hoặc gỡ", không nói phiên đã hết hạn từ trước.
    Best guess: câu chung, vì phiên đã hết hạn trước khi vai trò đổi. Chọn câu đổi vai trò thì đổi kết quả của E18 và bỏ điều kiện "phiên còn sống lúc bị kết thúc" ở việc 3 của plan.
 
@@ -88,15 +88,14 @@ H. **(non-blocking) Trang trình duyệt lấy lại từ bộ nhớ mà chưa k
    Best guess: không giữ, ô Email trống; cả hai cách trên đều để lộ email nhiều hơn mức cần.
 
 3. **(non-blocking, BA, chưa tạo issue) Câu riêng "vì vai trò của bạn vừa thay đổi" dùng cho những lần kết thúc phiên nào?**
-   Why it matters: 6a chỉ nói "vai trò vừa được gán hoặc gỡ". Còn ba ô chưa có trả lời: (a) vai trò bị gỡ tự động khi nghỉ việc (việc 00:00) và bởi lệnh khôi phục QT-48; (b) phiên đã hết hạn 30 phút từ trước lúc vai trò bị đổi; (c) kết thúc vì lý do khác của QT-07 c, d (khóa, đổi hoặc cấp lại mật khẩu, đổi email, ngừng hoạt động pháp nhân).
+   Why it matters: 6a chỉ nói "vai trò vừa được gán hoặc gỡ". Còn ba ô chưa có trả lời: (a) vai trò bị gỡ tự động khi nghỉ việc (việc 00:00) và bởi lệnh khôi phục QT-48; (b) phiên đã hết hạn 12 giờ từ trước lúc vai trò bị đổi; (c) kết thúc vì lý do khác của QT-07 c, d (khóa, đổi hoặc cấp lại mật khẩu, đổi email, ngừng hoạt động pháp nhân).
    Best guess: (a) câu riêng, vì phiên cũng kết thúc do vai trò đổi; (b) câu chung, vì phiên đã hết hạn trước; (c) câu chung, không lộ lý do.
 
 4. **(non-blocking, BA, chưa tạo issue) Menu bên có hiện mục của phân hệ chưa có màn hình ở Release 0 không?**
    Why it matters: đặc tả chỉ có quy tắc ẩn cho trang Danh mục (FIN-02 mục 2.3) và câu 6b cho vai trò chưa có màn hình; chưa có quy tắc cho menu bên. Không tìm thấy căn cứ nào trong docs của BA cho mục "Đề nghị & duyệt"; danh sách đề nghị chờ duyệt nằm ở menu tài khoản (4.1 bước 6, 4.2 bước 7).
    Best guess: ẩn; cho tới khi có trả lời thì giữ menu như hiện nay (quyết định G).
 
-5. **(BA, issue #126 ở finny-tai-lieu-ba, tạo ngày 25/12/2026) Đề nghị bỏ mốc hết phiên sau 30 phút không thao tác (QT-07 a), chỉ giữ 12 giờ.**
-   Why it matters: BA đồng ý thì TASK-1335 không còn là bug; các case H04, E01, E18, E25 và quyết định E phải bỏ hoặc sửa. Cơ chế kiểm phiên vẫn cần cho TASK-1339, TASK-1338 và mốc 12 giờ.
-   Best guess: chưa đổi gì ở máy chủ cho tới khi có trả lời.
+5. **(đã trả lời, issue #126 ở finny-tai-lieu-ba) Đề nghị bỏ mốc hết phiên sau 30 phút không thao tác (QT-07 a), chỉ giữ 12 giờ.**
+   Trả lời ngày 25/12/2026: bỏ mốc 30 phút, phiên chỉ hết hạn sau 12 giờ kể từ khi đăng nhập; các cách kết thúc phiên khác và câu báo 6a giữ nguyên; hạn lưu 1 năm tính từ lúc đăng xuất, bị kết thúc hoặc hết 12 giờ. TASK-1335 không còn là lỗi. Đã làm ở TASK-1378.
 
 Last synced: 2026-12-26

@@ -60,7 +60,7 @@
     "tabs": "Sessions and login attempts",
     "sessionsTab": "Login sessions",
     "attemptsTab": "Login attempts",
-    "sessionsDescription": "A session expires 12 hours after login or after 30 minutes without activity, whichever comes first. Session data is kept for 1 year.",
+    "sessionsDescription": "A session expires 12 hours after login. Session data is kept for 1 year.",
     "attemptsDescription": "Login attempts are read only: they cannot be edited or deleted. Data is kept for 2 years.",
     "filter": {
       "all": "All",

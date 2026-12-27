@@ -112,7 +112,7 @@ sequenceDiagram
     U->>F: Thao tác bất kỳ
     F->>F: Tìm phiên
     alt Phiên đã kết thúc hoặc hết hạn (6a)
-        Note over F: Hết hạn: quá 12 giờ từ lúc đăng nhập<br/>hoặc 30 phút không thao tác (QT-07)
+        Note over F: Hết hạn: quá 12 giờ từ lúc đăng nhập<br/>(QT-07 a, issue #126)
         alt Phiên đang mở bị kết thúc vì vai trò vừa được gán hoặc gỡ
             F-->>U: Về màn hình đăng nhập, báo phiên đã kết thúc vì vai trò vừa thay đổi
         else Lý do khác, hoặc bấm Back sau khi đăng xuất
