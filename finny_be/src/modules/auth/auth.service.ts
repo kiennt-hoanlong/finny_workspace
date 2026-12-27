@@ -33,6 +33,7 @@ import { LoginDto } from './dto/login.dto';
 import { LoginAlertService } from './login-alert.service';
 import { ILock, LoginAttemptsService, UNKNOWN_IP } from './login-attempts.service';
 import { LoginFailureWindowService } from './login-failure-window.service';
+import { sessionEndedByRoleChange } from './session-ended';
 import { TemporaryLockService } from './temporary-lock.service';
 import { WorkingCompanyService } from './working-company.service';
 
@@ -232,10 +233,12 @@ export class AuthService {
       throw invalidRefreshToken();
     }
     const sessionId = payload.sid;
-    const session =
-      typeof sessionId === 'string' ? await this.sessions.findForRefresh(sessionId) : null;
-    if (typeof sessionId !== 'string' || !session) {
+    if (typeof sessionId !== 'string') {
       throw invalidRefreshToken();
+    }
+    const session = await this.sessions.findForRefresh(sessionId);
+    if (!session) {
+      throw await this.toRefreshRefusal(sessionId);
     }
 
     const presented = hashToken(refreshToken);
@@ -253,10 +256,18 @@ export class AuthService {
       hashToken(tokens.refreshToken),
     );
     if (!isRotated) {
-      // Two requests exchanged the same token at the same moment; the other one's pair stands.
-      throw invalidRefreshToken();
+      // Two requests exchanged the same token at the same moment, and the other one's pair stands;
+      // or the session ended meanwhile.
+      throw await this.toRefreshRefusal(sessionId);
     }
     return tokens;
+  }
+
+  /** Why the session takes no refresh token any more: a change of roles is said, nothing else is. */
+  private async toRefreshRefusal(sessionId: string): Promise<AppException> {
+    return (await this.sessions.wasEndedByRoleChange(sessionId))
+      ? sessionEndedByRoleChange()
+      : invalidRefreshToken();
   }
 
   /** Ends the session the caller's access token belongs to; other devices stay signed in. */

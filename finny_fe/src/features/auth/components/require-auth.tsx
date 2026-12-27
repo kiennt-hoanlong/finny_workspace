@@ -12,6 +12,7 @@ import {
 } from '../config';
 import { useSessionQuery } from '../hooks';
 import { useResignedSession } from '../use-resigned-session';
+import { useSessionEndNote } from '../use-session-end';
 import { NoPermissionDialog } from './no-permission-dialog';
 
 import type { ReactNode } from 'react';
@@ -27,9 +28,11 @@ interface IRequireAuthProps {
 }
 
 /**
- * Route guard: guests go to the login page and come back afterwards through ?next=. Someone who
- * resigned everywhere is kept on their profile (FIN-01 UC 4.1, 5c), before anything else is asked
- * of them; a user signed in with a temporary password on the change-password page. A user without a
+ * Route guard: guests go to the login page and come back afterwards through ?next=. When a session
+ * ended in this tab, by logging out or otherwise, the login page says so (6a): that is where Back
+ * leads, and a page loaded after the session ended.
+ * Someone who resigned everywhere is kept on their profile (FIN-01 UC 4.1, 5c), before anything else
+ * is asked of them; a user signed in with a temporary password on the change-password page. A user without a
  * role at any company goes from any other page to their profile, where a dialog says why (5b).
  * The page of someone just found to have resigned is taken down at once, with what it was asking or
  * telling: a question about cells not saved cannot hold the way to the profile, and its toasts go
@@ -43,9 +46,15 @@ export const RequireAuth = ({ refusalReport }: IRequireAuthProps) => {
   const { data: user, isPending } = useSessionQuery();
   // In memory only, so that a reload or Back does not show the dialog again.
   const [isRefusalShown, setIsRefusalShown] = useState(false);
+  const sessionEnd = useSessionEndNote();
 
   if (isPending) return null;
-  if (!user) return <Navigate replace to={composeLoginPath(`${pathname}${search}`)} />;
+  if (!user) {
+    const loginPath = composeLoginPath(`${pathname}${search}`, sessionEnd?.reason);
+    return (
+      <Navigate replace state={sessionEnd ? { email: sessionEnd.email } : null} to={loginPath} />
+    );
+  }
   if (user.hasResigned) {
     if (pathname === PROFILE_PATH) return <Outlet />;
     return (

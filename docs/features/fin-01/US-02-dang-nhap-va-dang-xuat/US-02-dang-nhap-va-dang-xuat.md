@@ -93,6 +93,8 @@ user_story:
     last_verified: 2026-12-25
 ```
 
+> Từ ngày 2026-12-25, việc kiểm lại phiên ở mỗi lần chuyển trang, câu 6a khi vai trò đổi, khi bấm Back sau đăng xuất và khi tải lại cả trang theo [US-13](../US-13-kiem-lai-phien-khi-dieu-huong/US-13-kiem-lai-phien-khi-dieu-huong.md); dòng "tải lại cả trang thì về màn hình đăng nhập không kèm câu báo" ở tiêu chí 6a của story này không còn áp dụng.
+
 ## Open questions for PO
 
 1. **(non-blocking) "30 phút không thao tác" tính theo yêu cầu nào?**

@@ -8,7 +8,7 @@ import { apiClient } from '@/lib';
 import { renderWithProviders, server, sessionUserFixture } from '@/test-utils';
 
 import { useSessionQuery } from './hooks';
-import { sessionOptions } from './queries';
+import { pageCheckOptions, quietCheckOptions, sessionOptions } from './queries';
 import { useFrameDataEnabled, useResignedSession } from './use-resigned-session';
 
 const Probe = () => {
@@ -63,6 +63,42 @@ describe('useResignedSession', () => {
     expect(screen.getByText('opened')).toBeInTheDocument();
     await act(async () => router.navigate('/system/users'));
     expect(screen.getByText('opened')).toBeInTheDocument();
+  });
+
+  it('takes the page for one opened while it still waits for its session check (E39)', async () => {
+    const { promise: answered, resolve: answer } = Promise.withResolvers<null>();
+    server.use(
+      http.get('*/api/backend/auth/session', async () => {
+        await answered;
+        return HttpResponse.json({ code: EApiErrorCode.ResignedProfileOnly }, { status: 403 });
+      }),
+    );
+    const { queryClient } = renderWithProviders(<Probe />, { route: '/system/users' });
+    await screen.findByText('Demo User at /system/users, frame data on');
+    const check = queryClient.query(pageCheckOptions('visit-1'));
+
+    answer(null);
+    await check;
+
+    expect(
+      await screen.findByText('Demo User at /system/users, frame data off'),
+    ).toBeInTheDocument();
+    // The page read nothing, so the server logged nothing: `RequireAuth` reports it.
+    expect(screen.getByText('opened')).toBeInTheDocument();
+  });
+
+  it('takes the page for one in use when the check does not hold it', async () => {
+    server.use(
+      http.get('*/api/backend/auth/session', () =>
+        HttpResponse.json({ code: EApiErrorCode.ResignedProfileOnly }, { status: 403 }),
+      ),
+    );
+    const { queryClient } = renderWithProviders(<Probe />, { route: '/system/users' });
+    await screen.findByText('Demo User at /system/users, frame data on');
+
+    await queryClient.query(quietCheckOptions('visit-1'));
+
+    expect(await screen.findByText('limited here')).toBeInTheDocument();
   });
 
   it('does nothing for a guest', async () => {

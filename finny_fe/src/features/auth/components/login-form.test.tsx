@@ -184,6 +184,34 @@ describe('LoginForm', () => {
     });
   });
 
+  describe('the reason in the address (6a)', () => {
+    it.each([
+      ['session-ended', 'vi', 'Phiên đăng nhập đã kết thúc. Hãy đăng nhập lại'],
+      ['session-ended', 'en', 'Your session has ended. Please log in again'],
+      [
+        'role-changed',
+        'vi',
+        'Phiên đăng nhập đã kết thúc vì vai trò của bạn vừa thay đổi. Hãy đăng nhập lại',
+      ],
+      [
+        'role-changed',
+        'en',
+        'Your session has ended because your roles have just changed. Please log in again',
+      ],
+    ] as const)('says why the visitor is here: %s, %s (E34)', (reason, locale, text) => {
+      renderWithProviders(<LoginForm />, { locale, route: `/login?reason=${reason}` });
+
+      expect(screen.getByRole('status').textContent).toBe(text);
+    });
+
+    it('says nothing for a reason it does not know (R12)', () => {
+      renderWithProviders(<LoginForm />, { route: '/login?reason=abc' });
+
+      expect(screen.queryByRole('status')).not.toBeInTheDocument();
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    });
+  });
+
   it('posts the credentials and returns to ?next', async () => {
     let receivedBody: unknown = null;
     server.use(

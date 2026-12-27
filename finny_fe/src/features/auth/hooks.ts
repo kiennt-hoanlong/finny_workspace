@@ -1,35 +1,20 @@
 import { useEffect, useRef } from 'react';
 
+import { EApiErrorCode } from '@finny/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useLocation, useNavigate } from 'react-router';
 
-import { isApiError, onPasswordChangeRequired, onSessionEnd } from '@/lib';
+import { hasErrorCode, isApiError, onPasswordChangeRequired } from '@/lib';
 
 import { changePassword, login, logout } from './api';
-import {
-  composeLoginPath,
-  getLandingPath,
-  LOGIN_PATH,
-  LOGIN_REASON_SESSION_ENDED,
-  PASSWORD_CHANGED_LOGIN_PATH,
-} from './config';
+import { getLandingPath, LOGIN_PATH, PASSWORD_CHANGED_LOGIN_PATH } from './config';
 import { authKeys, sessionOptions } from './queries';
 import { loginLandingStateSchema } from './schemas';
+import { leaveEndedSession, leaveSession, rememberSessionEnd, setSession } from './session-cache';
 
 import type { IChangePasswordInput, ILoginNotice } from '@finny/shared';
-import type { QueryClient } from '@tanstack/react-query';
-import type { NavigateFunction } from 'react-router';
-
-import type { TAuthUser } from './types';
 
 export const useSessionQuery = () => useQuery(sessionOptions);
-
-/** Publishes the new session to mounted observers and drops everything the old one had cached. */
-const setSession = (queryClient: QueryClient, user: TAuthUser | null): void => {
-  queryClient.setQueryData(authKeys.session, user);
-  queryClient.removeQueries({ predicate: ({ queryKey }) => queryKey[0] !== authKeys.all[0] });
-  queryClient.removeQueries({ queryKey: authKeys.companies });
-};
 
 /**
  * After login: a temporary password leads to the change-password page and nowhere else. Otherwise
@@ -61,51 +46,17 @@ export const useLoginNotice = (): ILoginNotice | null => {
   return landing.success ? landing.data.loginNotice : null;
 };
 
-/**
- * Ends the session in the browser and opens `path`. As after login, the new page is committed
- * before any route guard hears of the change: neither the guard of the page left nor the one of
- * the login page gets to redirect on its own. This holds only while the target route has no
- * loader and is not lazy: either one delays the commit past the guards.
- */
-const leaveSession = async (
-  queryClient: QueryClient,
-  navigate: NavigateFunction,
-  path: string,
-  state: unknown = null,
-): Promise<void> => {
-  setSession(queryClient, null);
-  await navigate(path, { replace: true, flushSync: true, state });
-};
-
 export const useLogoutMutation = () => {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: logout,
-    onSettled: async () => leaveSession(queryClient, navigate, LOGIN_PATH),
+    // Back then says that the session ended (6a). The login page opened here does not.
+    onSettled: async () => {
+      rememberSessionEnd(queryClient, { isRoleChange: false });
+      await leaveSession(queryClient, navigate, LOGIN_PATH);
+    },
   });
-};
-
-/**
- * When a request of a signed-in user is answered 401 (the session expired or was ended), drops
- * the session and opens the login page, which says so. A visitor who never signed in has no
- * user in the cache, so nothing happens for them.
- */
-export const useSessionEndRedirect = (): void => {
-  const navigate = useNavigate();
-  const queryClient = useQueryClient();
-  const { pathname, search } = useLocation();
-
-  useEffect(
-    () =>
-      onSessionEnd(() => {
-        const user = queryClient.getQueryData(sessionOptions.queryKey);
-        if (!user) return;
-        const loginPath = composeLoginPath(`${pathname}${search}`, LOGIN_REASON_SESSION_ENDED);
-        void leaveSession(queryClient, navigate, loginPath, { email: user.email });
-      }),
-    [navigate, queryClient, pathname, search],
-  );
 };
 
 const NO_PASSWORDS: IChangePasswordInput = { currentPassword: '', newPassword: '' };
@@ -128,12 +79,15 @@ export const useChangePasswordMutation = () => {
     onSettled: () => {
       passwords.current = NO_PASSWORDS;
     },
-    onSuccess: async () => leaveSession(queryClient, navigate, PASSWORD_CHANGED_LOGIN_PATH),
+    // As after logging out, Back says that the session ended; the login page opened here does not.
+    onSuccess: async () => {
+      rememberSessionEnd(queryClient, { isRoleChange: false });
+      await leaveSession(queryClient, navigate, PASSWORD_CHANGED_LOGIN_PATH);
+    },
     onError: async (failure) => {
       if (!isApiError(failure, 401)) return;
-      const user = queryClient.getQueryData(sessionOptions.queryKey);
-      const loginPath = composeLoginPath(pathname, LOGIN_REASON_SESSION_ENDED);
-      await leaveSession(queryClient, navigate, loginPath, user ? { email: user.email } : null);
+      const isRoleChange = hasErrorCode(failure, EApiErrorCode.SessionEndedByRoleChange);
+      await leaveEndedSession(queryClient, navigate, { next: pathname, isRoleChange });
     },
   });
 

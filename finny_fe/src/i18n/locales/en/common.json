@@ -83,6 +83,7 @@
     "rateLimited": "Too many attempts. Please try again later.",
     "unavailable": "Can't log in right now. Please try again.",
     "sessionEnded": "Your session has ended. Please log in again",
+    "sessionEndedRoleChange": "Your session has ended because your roles have just changed. Please log in again",
     "passwordChanged": "Your password has been changed. Please log in again with the new password",
     "notice": {
       "noActiveRole": "Your account has no role at any company yet. Please contact an administrator",

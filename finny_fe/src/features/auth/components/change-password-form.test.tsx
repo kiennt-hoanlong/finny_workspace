@@ -331,14 +331,22 @@ describe('ChangePasswordForm', () => {
     expect(cached).not.toContain(NEXT);
   });
 
-  it('opens the login page with the session message when the session has ended', async () => {
-    answerChange(() => HttpResponse.json({}, { status: 401 }));
-    const { router } = await renderForm();
-    await submit(CURRENT, NEXT, NEXT);
+  it.each([
+    [EApiErrorCode.InvalidRefreshToken, 'session-ended'],
+    [EApiErrorCode.SessionEndedByRoleChange, 'role-changed'],
+  ])(
+    'opens the login page with the reason and the email when the session has ended: %s (6a)',
+    async (code, reason) => {
+      answerChange(() => HttpResponse.json({ code }, { status: 401 }));
+      const { router } = await renderForm();
+      await submit(CURRENT, NEXT, NEXT);
 
-    await waitFor(() => expect(router.state.location.pathname).toBe('/login'));
-    expect(new URLSearchParams(router.state.location.search).get('reason')).toBe('session-ended');
-  });
+      await waitFor(() => expect(router.state.location.pathname).toBe('/login'));
+      const { search, state } = router.state.location;
+      expect(new URLSearchParams(search).get('reason')).toBe(reason);
+      expect(state).toEqual({ email: sessionUserFixture.email });
+    },
+  );
 
   it('tells why the password is to be changed, with a hint and no way back (1a)', async () => {
     await renderForm();

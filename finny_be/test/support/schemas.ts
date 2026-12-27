@@ -52,6 +52,7 @@ import {
   IPeriodReopenResult,
   IAccountRaisePreview,
   IAccountView,
+  IApiErrorResponse,
   IApiFieldError,
   IBank,
   ICodedRef,
@@ -684,6 +685,17 @@ export const roleMatrixPageSchema = z.strictObject({
   ),
   canEdit: z.boolean(),
 });
+
+/** A refusal that says nothing but its code: any other field makes the test fail. */
+export const plainErrorSchema = z.strictObject({
+  success: z.literal(false),
+  statusCode: z.number().int(),
+  code: z.enum(EApiErrorCode),
+  message: z.string(),
+  path: z.string(),
+  timestamp: z.iso.datetime(),
+  requestId: z.string(),
+}) satisfies z.ZodType<IApiErrorResponse>;
 
 /** The body of a refused login once the pair is locked (FIN-01 UC 4.1, 3b and 3c). */
 export const loginLockErrorSchema = z.looseObject({

@@ -124,6 +124,9 @@ const envShape = z.object({
   THROTTLE_TTL_MS: z.coerce.number().int().positive().default(60_000),
   THROTTLE_LIMIT: z.coerce.number().int().positive().default(100),
   AUTH_THROTTLE_LIMIT: z.coerce.number().int().positive().default(10),
+  // `GET /auth/session`, which the pages ask on every navigation: twenty a minute for each of
+  // thirty people at one address.
+  SESSION_CHECK_THROTTLE_LIMIT: z.coerce.number().int().positive().default(600),
 });
 
 // Access and refresh tokens carry the same claims: the secret is all that tells them apart.

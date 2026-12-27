@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import {
   EApiErrorCode,
   EAuditAction,
@@ -85,6 +86,7 @@ describe('AuthService', () => {
     findForRefresh: jest.fn(),
     rotate: jest.fn(),
     switchCompany: jest.fn(),
+    wasEndedByRoleChange: jest.fn(),
   };
   const jwt = { signAsync: jest.fn(), verifyAsync: jest.fn() };
   const attempts = {
@@ -670,6 +672,45 @@ describe('AuthService', () => {
         EApiErrorCode.InvalidRefreshToken,
       );
       expect(sessions.findForRefresh).not.toHaveBeenCalled();
+      expect(sessions.wasEndedByRoleChange).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ['a change of roles', true, EApiErrorCode.SessionEndedByRoleChange],
+      ['anything else', false, EApiErrorCode.InvalidRefreshToken],
+    ])(
+      'refuses the token of a session ended by %s (UC 4.1, 6a)',
+      async (_what, wasEnded, expected) => {
+        jwt.verifyAsync.mockResolvedValue({ sub: account.id, sid: 'session-1' });
+        sessions.findForRefresh.mockResolvedValue(null);
+        sessions.wasEndedByRoleChange.mockResolvedValue(wasEnded);
+
+        await expect(codeOf(service.refresh('its-token'))).resolves.toBe(expected);
+        expect(sessions.wasEndedByRoleChange).toHaveBeenCalledWith('session-1');
+      },
+    );
+
+    it('gives that reason as well when the roles change while the token is exchanged', async () => {
+      jwt.verifyAsync.mockResolvedValue({ sub: account.id, sid: 'session-1' });
+      sessions.findForRefresh.mockResolvedValue({
+        refreshTokenHash: createHash('sha256').update('its-token').digest('hex'),
+        userId: account.id,
+      });
+      sessions.rotate.mockResolvedValue(false);
+      sessions.wasEndedByRoleChange.mockResolvedValue(true);
+
+      await expect(codeOf(service.refresh('its-token'))).resolves.toBe(
+        EApiErrorCode.SessionEndedByRoleChange,
+      );
+    });
+
+    it('looks up no session for a token that names none', async () => {
+      jwt.verifyAsync.mockResolvedValue({ sub: account.id });
+
+      await expect(codeOf(service.refresh('its-token'))).resolves.toBe(
+        EApiErrorCode.InvalidRefreshToken,
+      );
+      expect(sessions.wasEndedByRoleChange).not.toHaveBeenCalled();
     });
 
     it('ends the session when the token is not the one it accepts next', async () => {

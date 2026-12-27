@@ -6,6 +6,7 @@ import {
   emptyResponseSchema,
 } from '@/lib';
 
+import { SESSION_CHECK_TIMEOUT_MS } from './config';
 import { authUserSchema, loginResponseSchema, workingCompaniesSchema } from './schemas';
 
 import type { IChangePasswordInput, IWorkingCompany } from '@finny/shared';
@@ -39,6 +40,18 @@ export const changePassword = async (input: IChangePasswordInput): Promise<void>
  */
 export const getSessionUser = async (): Promise<TAuthUser | null> =>
   apiClient(AUTH_ENDPOINTS.me, authUserSchema).catch(() => null);
+
+/**
+ * Whether the session still stands (GET /auth/session): resolves, or rejects as any request would.
+ * Goes through `apiClient`, so an access token that ran out is refreshed first, and an end is told
+ * to the `onSessionEnd` listeners. Counts as activity of the user (QT-07 a): never send it on a
+ * timer.
+ */
+export const checkSession = async (signal: AbortSignal): Promise<void> =>
+  apiClient(AUTH_ENDPOINTS.session, emptyResponseSchema, {
+    signal,
+    timeoutMs: SESSION_CHECK_TIMEOUT_MS,
+  });
 
 /** Every company the user holds a role at, the inactive ones included. */
 export const getWorkingCompanies = async (): Promise<IWorkingCompany[]> =>

@@ -1,12 +1,26 @@
-import { queryOptions } from '@tanstack/react-query';
+import { EApiErrorCode } from '@finny/shared';
+import { queryOptions, skipToken } from '@tanstack/react-query';
 
-import { getSessionUser, getWorkingCompanies } from './api';
+import { hasErrorCode, isApiError } from '@/lib';
+
+import { checkSession, getSessionUser, getWorkingCompanies } from './api';
+import { SESSION_CHECK_TIMEOUT_MS } from './config';
+import { ESessionCheck } from './types';
+
+import type { ISessionEndNote, TSessionCheck } from './types';
 
 export const authKeys = {
   all: ['auth'] as const,
   session: ['auth', 'session'] as const,
   companies: ['auth', 'companies'] as const,
   switchCompany: ['auth', 'switch-company'] as const,
+  sessionEnd: ['auth', 'session-end'] as const,
+  /** The checks a page waits for before it opens, one for each time it is opened. */
+  pageChecks: ['auth', 'session-check', 'page'] as const,
+  pageCheck: (visit: string) => [...authKeys.pageChecks, visit] as const,
+  /** The checks of a page already on screen, which stays there meanwhile. */
+  quietChecks: ['auth', 'session-check', 'quiet'] as const,
+  quietCheck: (visit: string) => [...authKeys.quietChecks, visit] as const,
 };
 
 /**
@@ -21,7 +35,76 @@ export const sessionOptions = queryOptions({
   staleTime: Infinity,
 });
 
+/**
+ * The session that ended last in this tab; `null` or missing when none did since the last login.
+ * Never fetched, only written (`session-cache.ts`), and kept in memory alone: an email is personal
+ * data, so it goes neither to the address nor to the storage of the browser.
+ */
+export const sessionEndOptions = queryOptions<ISessionEndNote | null>({
+  queryKey: authKeys.sessionEnd,
+  queryFn: skipToken,
+  staleTime: Infinity,
+  gcTime: Infinity,
+});
+
 export const workingCompaniesOptions = queryOptions({
   queryKey: authKeys.companies,
   queryFn: getWorkingCompanies,
 });
+
+const readFailure = (error: unknown): TSessionCheck => {
+  if (isApiError(error, 401)) return { outcome: ESessionCheck.Ended };
+  if (hasErrorCode(error, EApiErrorCode.ResignedProfileOnly)) {
+    return { outcome: ESessionCheck.Resigned };
+  }
+  return { outcome: ESessionCheck.Unknown, error };
+};
+
+/**
+ * One check, with an answer in SESSION_CHECK_TIMEOUT_MS whatever it takes: `checkSession` limits
+ * each of its requests, not the refresh between them. That refresh goes on, and an end it finds
+ * later still leads to the login page.
+ */
+const readSessionCheck = async (signal: AbortSignal): Promise<TSessionCheck> => {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const deadline = new Promise<never>((_resolve, reject) => {
+    timer = setTimeout(() => {
+      reject(new DOMException('The session check took too long', 'TimeoutError'));
+    }, SESSION_CHECK_TIMEOUT_MS);
+  });
+  try {
+    await Promise.race([checkSession(signal), deadline]);
+    return { outcome: ESessionCheck.Live };
+  } catch (error) {
+    return readFailure(error);
+  } finally {
+    clearTimeout(timer);
+  }
+};
+
+/**
+ * Asked anew by its key alone. A failure is data here, not an error of the query: the pages read
+ * the failed queries on screen to tell a lost connection (`useConnectionLost`), and this is none of
+ * theirs. `always`: offline it fails at once, instead of holding the page until the network is back.
+ */
+const sessionCheckOptions = <TKey extends readonly string[]>(queryKey: TKey) =>
+  queryOptions({
+    queryKey,
+    queryFn: async (context) => {
+      // Reading the signal lets the query be cancelled once nothing on screen asks for it. Not in
+      // the turn it starts in: StrictMode lets go of it there for a moment, which would send twice.
+      await Promise.resolve();
+      return readSessionCheck(context.signal);
+    },
+    retry: false,
+    staleTime: Infinity,
+    gcTime: 0,
+    networkMode: 'always',
+    refetchOnMount: false,
+    refetchOnReconnect: false,
+    refetchOnWindowFocus: false,
+  });
+
+export const pageCheckOptions = (visit: string) => sessionCheckOptions(authKeys.pageCheck(visit));
+
+export const quietCheckOptions = (visit: string) => sessionCheckOptions(authKeys.quietCheck(visit));

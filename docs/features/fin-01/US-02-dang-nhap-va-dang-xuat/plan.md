@@ -298,8 +298,6 @@ BA đã trả lời ngày 2026-12-25 đúng như giả định; bảng này gi�
 - Màn hình rà soát phiên (4.12) vẫn hiện pháp nhân mà phiên cũ đã chọn.
 - Yêu cầu đã qua bước xét trước lúc hồ sơ chuyển trạng thái thì chạy tới cùng (mục 9 của thiết kế).
 - Việc xét theo vai trò hoặc theo người, không theo ô quyền (Khóa khẩn; xem giấy tờ, quyết định đề nghị tài khoản nhận lương), thì người đã nghỉ việc bị từ chối mà không có dòng Bị từ chối, đúng trả lời của BA ở issue #120: chỉ việc cần ô quyền mới tính.
-- Trình duyệt đang giữ phiên cũ chưa có cờ mà bấm sang một trang chỉ đọc route được phép hoặc không đọc gì (Trang chủ, trang tổng quan Hệ thống, Danh mục) thì trang đó và menu còn hiện tới lời đọc bị từ chối kế tiếp, hoặc tới khi tải lại trang. Các trang này chỉ có lối vào, không có dữ liệu nghiệp vụ; bấm vào lối nào cũng bị máy chủ từ chối và về Hồ sơ của tôi. Không đọc lại phiên ở mỗi lần đổi trang vì giới hạn số yêu cầu của `/auth/me` tính theo địa chỉ IP, cả văn phòng dùng chung.
-- Trình duyệt đang giữ phiên cũ chưa có cờ mà mở một trang không được phép: lời báo mở màn hình nhận `PERMISSION_DENIED` như người đang làm việc, nên trang hiện câu không có quyền; tới lời đọc dữ liệu kế tiếp mới về Hồ sơ của tôi. Không dữ liệu nào hiện ra.
 - Khách gõ địa chỉ một trang cần ô quyền, bị đưa tới màn hình đăng nhập rồi mới đăng nhập: vào thẳng Hồ sơ của tôi, không gửi lời báo (E74). Ví dụ của BA là đăng nhập trước rồi mới gõ địa chỉ.
 - Lời báo của trang tổng quan mà nhiều phân hệ cùng mở được (`/system`, `/catalogs`) ghi phân hệ đầu tiên của mục menu (FIN-01, FIN-02).
 

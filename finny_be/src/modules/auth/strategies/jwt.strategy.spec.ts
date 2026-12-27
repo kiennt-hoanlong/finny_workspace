@@ -1,4 +1,4 @@
-import { EUserRole } from '@finny/shared';
+import { EApiErrorCode, EUserRole } from '@finny/shared';
 import { UnauthorizedException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
@@ -23,7 +23,10 @@ const claims: IJwtPayload = { sub: caller.id, sid: SESSION_ID };
 type TOutcome = { user: unknown } | { refused: true } | { failure: unknown };
 
 describe('JwtStrategy', () => {
-  const sessions = { findUser: jest.fn<Promise<IAuthUser | null>, [string]>() };
+  const sessions = {
+    findUser: jest.fn<Promise<IAuthUser | null>, [string]>(),
+    wasEndedByRoleChange: jest.fn<Promise<boolean>, [string]>(),
+  };
   // Every setting answers its own name, so the access secret is the text 'JWT_ACCESS_SECRET'.
   const strategy = new JwtStrategy(
     { get: (key: string) => key } as unknown as ConfigService<TEnv, true>,
@@ -49,6 +52,7 @@ describe('JwtStrategy', () => {
   beforeEach(() => {
     jest.resetAllMocks();
     sessions.findUser.mockResolvedValue(caller);
+    sessions.wasEndedByRoleChange.mockResolvedValue(false);
   });
 
   describe('a request', () => {
@@ -72,6 +76,7 @@ describe('JwtStrategy', () => {
       await expect(authenticate(header())).resolves.toEqual({ refused: true });
 
       expect(sessions.findUser).not.toHaveBeenCalled();
+      expect(sessions.wasEndedByRoleChange).not.toHaveBeenCalled();
     });
 
     it('is turned away with 401 when its token is still valid but its session has ended', async () => {
@@ -99,6 +104,23 @@ describe('JwtStrategy', () => {
       await expect(strategy.validate(claims)).rejects.toBeInstanceOf(UnauthorizedException);
     });
 
+    it('says so when a change of roles ended the session (UC 4.1, 6a)', async () => {
+      sessions.findUser.mockResolvedValue(null);
+      sessions.wasEndedByRoleChange.mockResolvedValue(true);
+
+      await expect(strategy.validate(claims)).rejects.toMatchObject({
+        status: 401,
+        code: EApiErrorCode.SessionEndedByRoleChange,
+      });
+      expect(sessions.wasEndedByRoleChange).toHaveBeenCalledWith(SESSION_ID);
+    });
+
+    it('asks for no reason while the session is live', async () => {
+      await strategy.validate(claims);
+
+      expect(sessions.wasEndedByRoleChange).not.toHaveBeenCalled();
+    });
+
     it.each([
       ['has no session id, like one issued before sessions existed', { sub: caller.id }],
       ['carries a session id that is not a string', { sub: caller.id, sid: 42 }],
@@ -108,6 +130,7 @@ describe('JwtStrategy', () => {
       ).rejects.toBeInstanceOf(UnauthorizedException);
 
       expect(sessions.findUser).not.toHaveBeenCalled();
+      expect(sessions.wasEndedByRoleChange).not.toHaveBeenCalled();
     });
   });
 });
