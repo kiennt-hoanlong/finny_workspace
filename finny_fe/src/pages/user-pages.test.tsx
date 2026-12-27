@@ -261,7 +261,8 @@ describe('user pages', () => {
 
       await leaveAndComeBack();
 
-      expect(screen.getByText('Đã khóa')).toBeInTheDocument();
+      // The page reads the account again as it shows: the answer is what this waits for.
+      expect(await screen.findByText('Đã khóa')).toBeInTheDocument();
       expect(screen.queryByRole('button', { name: 'Khóa khẩn' })).not.toBeInTheDocument();
     });
 
