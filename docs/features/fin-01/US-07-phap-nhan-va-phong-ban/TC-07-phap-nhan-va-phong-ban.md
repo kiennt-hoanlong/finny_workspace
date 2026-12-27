@@ -1,11 +1,11 @@
-Last run: 2026-12-10
-Last synced: 2026-12-10
+Last run: 2026-12-25 (H33 đến H35, E25 đến E28, R40, R41 của TASK-1358; các case khác chạy 2026-12-10)
+Last synced: 2026-12-25
 
 <!-- Mode: Mixed -->
 <!-- Nguồn: docs/product/release-0/fin-01/uc-4-06-khai-bao-phap-nhan.md, uc-4-07-khai-bao-phong-ban.md, sequences.md biểu đồ 13, 14, 15 -->
 
 Dữ liệu chung: dữ liệu của script cài đặt (Hoàn Long = HL, Mindra = MDR, tám tài khoản và hồ sơ). QT là quản trị viên của cả hai pháp nhân, đang làm việc ở Mindra. NS là trưởng bộ phận nhân sự (vai trò Nhân sự ở cả hai). TGĐ là Tổng giám đốc Hoàn Long, GĐ là Giám đốc Mindra, KTT là Kế toán trưởng của cả hai, QC là Trưởng bộ phận QC.
-"Pháp nhân X" là pháp nhân do case tự thêm, công ty mẹ Hoàn Long. Câu báo ghi bằng mã nhánh của use case. Case đồng thời (E01 đến E10) viết thành test e2e, chủ dự án chạy. Quyết định 2026-12-10: phần không có design không dựng trên màn hình; case ghi "gọi API" hoặc "mã lỗi của ..." được kiểm ở máy chủ, mã B1 đến B10 là điểm bị chặn ở câu hỏi 1 của story. 85 PASS, 10 BYPASS.
+"Pháp nhân X" là pháp nhân do case tự thêm, công ty mẹ Hoàn Long. Câu báo ghi bằng mã nhánh của use case. Case đồng thời (E01 đến E10) viết thành test e2e, chủ dự án chạy. Quyết định 2026-12-10: phần không có design không dựng trên màn hình; case ghi "gọi API" hoặc "mã lỗi của ..." được kiểm ở máy chủ, mã B1 đến B10 là điểm bị chặn ở câu hỏi 1 của story. 94 PASS, 10 BYPASS.
 
 | ID  | Nhánh | Điều kiện và thao tác | Kết quả mong đợi | Kết quả |
 | --- | ----- | --------------------- | ---------------- | ------- |
@@ -104,8 +104,29 @@ Dữ liệu chung: dữ liệu của script cài đặt (Hoàn Long = HL, Mindra
 | R37 | Lỗi hệ thống | Nơi lưu tệp không ghi được khi tải tệp căn cứ; khi thêm pháp nhân có đánh dấu | Không có dòng tệp; pháp nhân không được tạo, không có vai trò nào được gán; phản hồi là lỗi chung, không lộ chi tiết | BYPASS |
 | R38 | Tác nhân 4.6, QT-40 b | Tắt ô Tạo ở hàng FIN-01 của vai trò Quản trị; QT mở danh sách pháp nhân, gọi API thêm pháp nhân | Không có nút Thêm pháp nhân; máy chủ từ chối (thiếu quyền), có dòng nhật ký Bị từ chối ghi ô FIN-01 Tạo; không có pháp nhân mới; nút Sửa, Ngừng hoạt động vẫn còn | PASS |
 | R39 | Tác nhân 4.6, QT-40 b | Tắt ô Xóa ở hàng FIN-01 của vai trò Quản trị; QT mở MDR và một pháp nhân đang ngừng, gọi API ngừng hoạt động MDR, hoạt động lại pháp nhân đang ngừng | Không có nút Ngừng hoạt động, Hoạt động lại (Sửa vẫn còn); hai lời gọi bị từ chối, mỗi lời gọi có dòng nhật ký Bị từ chối ghi ô FIN-01 Xóa; trạng thái không đổi | PASS |
+| H33 | 4.6 bước 9, issue #129 | TASK-1358. MDR có 45 mốc lịch sử; TGĐ (chỉ có quyền Xem FIN-01) mở tab Lịch sử thay đổi của MDR, bấm "Xem thêm" tới hết. Kiểm: e2e, test frontend, app thật | Thẻ "Lịch sử thay đổi · MDR" như khung 823:12096, dòng "Mới nhất ở trên · 45 mốc trong khoảng ngày đã chọn"; hiện 20, rồi 40, rồi 45 mốc, mốc cũ nối xuống dưới; nút ở ngay dưới dòng cuối và ẩn khi đủ 45; không mốc nào lặp hay sót | PASS |
+| H34 | 4.7 bước 7, issue #129 | TASK-1358. Bộ phận QC có 45 mốc; KTT (chỉ có ô Xem FIN-01-HR) chọn dòng QC, bấm Lịch sử thay đổi, bấm "Xem thêm" tới hết, bấm Đóng. Kiểm: e2e, test frontend, app thật | Hộp "Lịch sử thay đổi · QC Bộ phận QC" như khung 824:15244; hiện 20, 40, 45 mốc rồi nút ẩn; dòng Thêm phòng ban có "thuộc <phòng ban cha>"; đóng hộp thì dòng QC vẫn đang chọn | PASS |
+| H35 | L-004, QT-34 e | TASK-1358. QT để mở tab Lịch sử thay đổi của một pháp nhân, bấm Ngừng hoạt động rồi xác nhận; NS mở lịch sử Bộ phận QC, đóng, bấm Ngừng dùng, mở lại lịch sử. Kiểm: test frontend, app thật | Lịch sử pháp nhân có dòng "Ngừng hoạt động" ở trên cùng, không phải tải lại trang; lịch sử phòng ban mở lại có dòng "Ngừng dùng" ở trên cùng | PASS |
+| E25 | Biên, issue #129 | TASK-1358. Pháp nhân và phòng ban có đúng 20 mốc; rồi thêm một mốc (21). Kiểm: test frontend | 20 mốc: không có nút "Xem thêm"; 21 mốc: hiện 20 mốc mới nhất, bấm một lần thêm 1 mốc cũ nhất rồi nút ẩn | PASS |
+| E26 | Issue #129 | TASK-1358. 45 mốc, đã bấm "Xem thêm" (đang hiện 40); nhập Từ ngày rồi Enter. Làm ở cả pháp nhân và phòng ban. Kiểm: test frontend | Danh sách về 20 mốc mới nhất trong khoảng ngày; còn mốc cũ hơn thì có lại nút | PASS |
+| E27 | Đồng thời, FIN-21 UC-03 A1 | TASK-1358. 45 mốc, người xem đang ở 20 mốc đầu; người khác sửa tên pháp nhân (phòng ban); người xem bấm "Xem thêm" hai lần, rồi mở lại lịch sử. Kiểm: e2e | Hai lần thêm ra 20 và 5 mốc, không mốc nào lặp hay sót, tổng vẫn 45; mở lại thì mốc mới ở trên cùng | PASS |
+| E28 | Bảng 3.8 | TASK-1358. Lịch sử không có mốc nào; rồi nhập một khoảng ngày không có thay đổi. Làm ở cả pháp nhân và phòng ban. Kiểm: test frontend | Lần đầu "Chưa có thay đổi nào"; lần sau "Không có thay đổi nào trong khoảng ngày đã chọn"; không có bảng, không có nút "Xem thêm" | PASS |
+| R40 | Bảng 3.8, MSG-CHUNG-16 | TASK-1358. Ở lịch sử của pháp nhân và của phòng ban: nhập Từ ngày sau Đến ngày; rồi nhập ngày không có thật (31/31/2027). Kiểm: test frontend, app thật | Câu "Ngày bắt đầu phải trước hoặc bằng ngày kết thúc. Hãy chọn lại"; câu "Từ ngày không hợp lệ. Hãy nhập ngày dạng dd/mm/yyyy"; danh sách giữ nguyên, không gọi API | PASS |
+| R41 | MSG-CHUNG-35 | TASK-1358. API lịch sử của pháp nhân và của phòng ban trả lỗi khi mở; rồi trả lỗi ở lần bấm "Xem thêm"; bấm Tải lại. Kiểm: test frontend | Lỗi hiện tại chỗ của lịch sử kèm nút Tải lại, phần còn lại của trang vẫn dùng được; lỗi ở "Xem thêm" thì 20 mốc đã hiện còn nguyên; bấm Tải lại thì đọc tiếp được | PASS |
+
+## Ảnh chụp
+
+TASK-1358, chạy 2026-12-25:
+
+- artifacts/H33-buoc-1-20-moc.png, artifacts/H33-buoc-2-het-moc.png: H33, pháp nhân, 20 mốc kèm nút Xem thêm, rồi đủ 45 mốc và nút ẩn.
+- artifacts/H34-buoc-1-20-moc.png, artifacts/H34-buoc-2-het-moc.png: H34, hộp lịch sử của phòng ban.
+- artifacts/H35-buoc-1-phap-nhan-ngung.png, artifacts/H35-buoc-2-phong-ban-ngung-dung.png: H35, dòng mới đứng đầu, không tải lại trang.
+- artifacts/R40-buoc-1-khoang-nguoc.png, artifacts/R40-phong-ban-buoc-1-khoang-nguoc.png: R40, câu báo khoảng ngày ngược ở hai màn.
 
 ## Ghi chú kết quả
+
+Lần chạy 2026-12-25 (TASK-1358): 9 PASS, 0 FAIL. H33, H34, H35, R40 làm trên app thật; H33 dùng tài khoản quản trị viên, H34 dùng tài khoản Nhân sự và 46 mốc, H35 dùng một phòng ban thử. Người chỉ có quyền Xem, E25 đến E28 và R41 lấy từ test e2e và test frontend; các nhánh của bảng dùng chung (21 mốc, lỗi ở lần bấm Xem thêm) có test ở `features/record-history`.
+
 
 - H06: chờ design. Dòng nhắc "chưa có kế toán trưởng" (4.6 bước 6) chỉ là một phần tử màn hình chưa được vẽ; không có gì để chạy.
 
