@@ -515,7 +515,8 @@ describe('someone who resigned, on a session opened before (5c)', () => {
     await expectProfile();
     await settle();
     expect(reports).toEqual([]);
-    expect(new Set(calls)).toEqual(new Set([CHECK, 'GET /me/profile']));
+    // The profile reads the payroll account requests of their own record too (TASK-1353).
+    expect(new Set(calls)).toEqual(new Set([CHECK, 'GET /me/profile', 'GET /me/payroll-requests']));
   });
 
   it('has the page asked for logged once, and read never (E39)', async () => {
