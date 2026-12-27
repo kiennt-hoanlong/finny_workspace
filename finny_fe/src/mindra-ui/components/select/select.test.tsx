@@ -1,6 +1,6 @@
 import { useState } from 'react';
 
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
 import { Select, SelectOption } from './select';
@@ -265,9 +265,7 @@ describe('Select', () => {
       await userEvent.click(getTrigger());
       await userEvent.click(screen.getByRole('option', { name: 'Đã huỷ' }));
       screen.getByRole<HTMLFormElement>('form', { name: 'Phiếu' }).reset();
-      expect(await screen.findByRole('combobox', { name: 'Trạng thái' })).toHaveTextContent(
-        'Chưa ghi sổ',
-      );
+      await waitFor(() => expect(getTrigger()).toHaveTextContent('Chưa ghi sổ'));
     });
 
     it('hands its ref to the form element so form libraries can read the value', () => {
