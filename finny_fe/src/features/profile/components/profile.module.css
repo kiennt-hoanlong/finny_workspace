@@ -45,6 +45,11 @@
   width: 100%;
 }
 
+/* The empty choice reads like a placeholder, not like a company. */
+.optionalSelect:has(option[value='']:checked) [role='combobox'] {
+  color: var(--mindra-muted-foreground);
+}
+
 .readOnly {
   background: var(--mindra-muted);
   color: var(--mindra-muted-foreground);

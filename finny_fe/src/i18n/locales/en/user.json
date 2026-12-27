@@ -51,6 +51,7 @@
     "phone": "Phone number",
     "phoneHint": "Digits and spaces only, up to {{max}} characters",
     "defaultCompany": "Default company",
+    "defaultCompanyPlaceholder": "Choose a company",
     "defaultCompanyLater": "Filled in at the first role assignment",
     "defaultCompanyLaterHint": "Only the companies where this person holds a role can be chosen",
     "save": "Save",

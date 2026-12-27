@@ -18,6 +18,8 @@ import type { IMyProfile, IProfileSession } from '@finny/shared';
 
 const PHONE_INVALID =
   'Số điện thoại không đúng định dạng. Hãy chỉ nhập chữ số và dấu cách, tối đa 30 ký tự';
+/** What the empty choice of the default company reads (TASK-1369). */
+const NO_COMPANY = 'Chọn pháp nhân';
 const SAVED = 'Đã lưu thông tin của bạn';
 const ENDED =
   'Đã kết thúc phiên trên thiết bị đó. Nếu nghi lộ mật khẩu, hãy đổi mật khẩu để kết thúc mọi phiên. Nếu mất thiết bị đang mở Lark, hãy báo quản trị viên khóa tài khoản Finny của bạn';
@@ -350,7 +352,9 @@ describe('MyProfile', () => {
       const profile = { ...myProfileFixture, defaultCompanyId: null };
       const bodies = answerSave(() => HttpResponse.json(profile));
       await renderProfile(profile);
-      expect(screen.getByRole('combobox', { name: 'Pháp nhân mặc định' })).toHaveTextContent(/^$/);
+      expect(screen.getByRole('combobox', { name: 'Pháp nhân mặc định' })).toHaveTextContent(
+        NO_COMPANY,
+      );
       await typePhone('0988');
       await save();
 
@@ -399,6 +403,121 @@ describe('MyProfile', () => {
       await renderProfile();
       await save();
       expect(await screen.findByRole('alert')).toHaveTextContent(PHONE_INVALID);
+    });
+  });
+
+  describe('the empty choice of the default company (TASK-1369)', () => {
+    const getCompanyBox = (): HTMLElement =>
+      screen.getByRole('combobox', { name: 'Pháp nhân mặc định' });
+
+    /** The rows of the open list, top to bottom: the text and whether it is the selected one. */
+    const getChoices = (): [string, boolean][] =>
+      screen
+        .getAllByRole('option')
+        .map((option) => [option.textContent, option.getAttribute('aria-selected') === 'true']);
+
+    const getActiveChoice = (): HTMLElement | null =>
+      document.getElementById(getCompanyBox().getAttribute('aria-activedescendant') ?? '');
+
+    const answerWithWhatIsSent = (profile: IMyProfile = myProfileFixture): unknown[] =>
+      answerSave((body) => HttpResponse.json({ ...profile, ...(body as object) }));
+
+    it('comes first in the list, above the companies, while one of them is chosen (H19)', async () => {
+      await renderProfile();
+      await userEvent.click(getCompanyBox());
+
+      expect(getChoices()).toEqual([
+        [NO_COMPANY, false],
+        ['HL · Hoàn Long', false],
+        ['MDR · Mindra', true],
+      ]);
+    });
+
+    it('is saved as no default company, with nothing said but "saved" (H20)', async () => {
+      const bodies = answerWithWhatIsSent();
+      await renderProfile();
+      await userEvent.click(getCompanyBox());
+      await userEvent.click(screen.getAllByRole('option')[0] as HTMLElement);
+      await save();
+
+      expect(await screen.findByText(SAVED)).toBeInTheDocument();
+      expect(bodies).toEqual([{ phone: '0912 000 111', defaultCompanyId: null }]);
+      expect(getCompanyBox()).toHaveTextContent(NO_COMPANY);
+      expect(screen.getAllByRole('status').map((status) => status.textContent)).toEqual([SAVED]);
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    });
+
+    it('is reached, chosen and saved with the keyboard alone (E13)', async () => {
+      const bodies = answerWithWhatIsSent();
+      await renderProfile();
+      await userEvent.click(screen.getByLabelText('Số điện thoại'));
+      await userEvent.tab();
+      expect(getCompanyBox()).toHaveFocus();
+
+      await userEvent.keyboard('{Enter}');
+      expect(getActiveChoice()).toHaveTextContent('MDR · Mindra');
+      await userEvent.keyboard('{Home}');
+      expect(getActiveChoice()).toBe(screen.getAllByRole('option')[0]);
+      expect(getActiveChoice()).toHaveTextContent(NO_COMPANY);
+      await userEvent.keyboard('{Enter}');
+      expect(screen.queryByRole('listbox')).not.toBeInTheDocument();
+      expect(getCompanyBox()).toHaveTextContent(NO_COMPANY);
+      expect(getCompanyBox()).toHaveFocus();
+
+      // The read-only previous login sits between the company and the button.
+      await userEvent.tab();
+      await userEvent.tab();
+      expect(screen.getByRole('button', { name: 'Lưu' })).toHaveFocus();
+      await userEvent.keyboard('{Enter}');
+
+      expect(await screen.findByText(SAVED)).toBeInTheDocument();
+      expect(bodies).toEqual([{ phone: '0912 000 111', defaultCompanyId: null }]);
+    });
+
+    it('is the selected one when there is no default, and stays once a company is saved (E14)', async () => {
+      const profile = { ...myProfileFixture, defaultCompanyId: null };
+      const bodies = answerWithWhatIsSent(profile);
+      await renderProfile(profile);
+      await userEvent.click(getCompanyBox());
+      expect(getChoices()).toEqual([
+        [NO_COMPANY, true],
+        ['HL · Hoàn Long', false],
+        ['MDR · Mindra', false],
+      ]);
+
+      await userEvent.click(screen.getByRole('option', { name: 'MDR · Mindra' }));
+      await save();
+
+      expect(await screen.findByText(SAVED)).toBeInTheDocument();
+      expect(bodies).toEqual([{ phone: '0912 000 111', defaultCompanyId: mindraFixture.id }]);
+      expect(getCompanyBox()).toHaveTextContent('MDR · Mindra');
+      await userEvent.click(getCompanyBox());
+      expect(getChoices()).toEqual([
+        [NO_COMPANY, false],
+        ['HL · Hoàn Long', false],
+        ['MDR · Mindra', true],
+      ]);
+    });
+
+    it('is the only one for someone without a role, who still saves the phone (E15)', async () => {
+      const profile = {
+        ...myProfileFixture,
+        defaultCompanyId: null,
+        selectableCompanies: [],
+        roles: [],
+      };
+      const bodies = answerWithWhatIsSent(profile);
+      await renderProfile(profile);
+      await userEvent.click(getCompanyBox());
+      expect(getChoices()).toEqual([[NO_COMPANY, true]]);
+      await userEvent.keyboard('{Escape}');
+
+      await typePhone('0988');
+      await save();
+
+      expect(await screen.findByText(SAVED)).toBeInTheDocument();
+      expect(bodies).toEqual([{ phone: '0988', defaultCompanyId: null }]);
+      expect(getCompanyBox()).toHaveTextContent(NO_COMPANY);
     });
   });
 
