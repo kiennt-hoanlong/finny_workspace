@@ -9,7 +9,7 @@ import { assertTestDatabase } from './support/database';
 
 const ROOT = path.join(__dirname, '..');
 const PRISMA_DIR = path.join(ROOT, 'prisma');
-const MIGRATION = '20261225110000_fin01_emergency_lock_flag';
+const MIGRATION = '20261227090000_fin01_emergency_lock_flag';
 /** A database of its own: the one of the suite is already past the migration. */
 const DATABASE = 'finny_emergency_lock_test';
 const HASH = 'a'.repeat(64);
