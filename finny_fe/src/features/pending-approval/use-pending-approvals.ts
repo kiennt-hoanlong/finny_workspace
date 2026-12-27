@@ -1,4 +1,4 @@
-import { useQueries } from '@tanstack/react-query';
+import { useQueries, useQuery } from '@tanstack/react-query';
 
 import { useFrameDataEnabled, useSessionQuery, useWorkingCompaniesQuery } from '@/features/auth';
 import { pendingApprovalsOptions, usePendingApprovalsQuery } from '@/features/employee';
@@ -9,6 +9,7 @@ import {
 
 import { EPendingApprovalKind } from './config';
 import { mergePendingApprovals } from './pending-approval-view';
+import { approverStatusOptions } from './queries';
 
 import type { IFailedApprovalSource, TPendingApproval } from './types';
 
@@ -32,16 +33,34 @@ const countRequests = (sources: { data?: unknown[] }[]): IRequestCount => {
 };
 
 /**
+ * Whether the frame may read what it shows about requests. Not for a user the backend refuses:
+ * someone who only has their profile, or whose temporary password is not changed yet.
+ */
+const useRequestReadsEnabled = (): boolean => {
+  const { data: user } = useSessionQuery();
+  return useFrameDataEnabled() && user?.mustChangePassword === false;
+};
+
+/**
+ * Whether "Đề nghị chờ tôi duyệt" shows for the user (FIN-01 UC 4.2 "Mô tả ngắn"): only for someone
+ * who may be asked to decide a request, as the backend says on each page. `false` until it has
+ * answered, and when it could not be asked: the entry is then left out, never shown by guess.
+ */
+export const useShowsPendingApprovals = (): boolean => {
+  const canRead = useRequestReadsEnabled();
+  const { data } = useQuery({ ...approverStatusOptions, enabled: canRead });
+  return canRead && data?.showsPendingApprovals === true;
+};
+
+/**
  * The requests waiting for the user, of every kind, counted for the frame of every page and the
  * home page (FIN-01 UC 4.1, 4.2). A read that fails or is refused only leaves the total out: the
- * list says what is wrong. Nothing is read for a user who cannot open that list: someone who only
- * has their profile, or whose temporary password is not changed yet.
+ * list says what is wrong. Nothing is read, and nothing counted, for someone the entry does not
+ * show for.
  */
 export const usePendingRequestCount = (): IRequestCount => {
-  const { data: user } = useSessionQuery();
-  const isFrameDataEnabled = useFrameDataEnabled();
-  const canRead = isFrameDataEnabled && user?.mustChangePassword === false;
-  return useQueries({ queries: canRead ? COUNTED_READS : [], combine: countRequests });
+  const isShown = useShowsPendingApprovals();
+  return useQueries({ queries: isShown ? COUNTED_READS : [], combine: countRequests });
 };
 
 /** How many requests wait for the user, for the account button and its menu (FIN-01 UC 4.2). */

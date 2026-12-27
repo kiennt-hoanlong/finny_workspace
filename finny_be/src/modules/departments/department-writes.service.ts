@@ -14,11 +14,10 @@ import { displayCompanyName } from '../../common/rules/company-name';
 import { isAtOrBelow } from '../../common/rules/tree';
 import { PrismaService } from '../../database/prisma.service';
 import { AuditLogService } from '../audit-log/audit-log.service';
-import { ControlRecipientsService } from '../notifications/control-recipients.service';
-import { ENotificationKind } from '../notifications/notification-kinds';
 import { NotificationsService } from '../notifications/notifications.service';
 import { ACTIVE_USER_WHERE } from '../users/active-user';
 import { UsersService } from '../users/users.service';
+import { DepartmentNoticesService } from './department-notices.service';
 import {
   composeDepartmentEntry,
   composeWriter,
@@ -30,23 +29,18 @@ import {
   departmentRefusal,
   isDepartmentCodeTaken,
   isDepartmentReferenceBroken,
+  isHrFlagTaken,
 } from './department.errors';
 import { checkDepartmentFields, checkHeadCandidate } from './department.rules';
 import { DEPARTMENT_SELECT, toDepartment } from './department.view';
 import { CreateDepartmentDto } from './dto/create-department.dto';
 import { UpdateDepartmentDto } from './dto/update-department.dto';
 
-/** The head as it changes: `null` is nobody. */
-interface IHeadChange {
-  departmentName: string;
-  fromUserId: string | null;
-  toUserId: string | null;
-}
-
 /**
  * Adding and editing departments of the working company (FIN-01 UC 4.7, steps 2 to 4, sequence
  * diagram 15). Each save reads its rules and writes in one serializable transaction, with its
- * audit line and notices (QT-17); mails leave after it.
+ * audit line and notices (QT-17); mails leave after it. The mark "Là Bộ phận Nhân sự" goes on one
+ * department a company at most (QT-17 h, 3f).
  */
 @Injectable()
 export class DepartmentWritesService {
@@ -54,7 +48,7 @@ export class DepartmentWritesService {
     private readonly prisma: PrismaService,
     private readonly users: UsersService,
     private readonly notifications: NotificationsService,
-    private readonly controlRecipients: ControlRecipientsService,
+    private readonly notices: DepartmentNoticesService,
     private readonly auditLog: AuditLogService,
   ) {}
 
@@ -65,7 +59,7 @@ export class DepartmentWritesService {
     audit: IAuditContext,
   ): Promise<IDepartment> {
     const writer = composeWriter(user, (await this.users.findOne(user.id)).name, audit);
-    return this.save(() =>
+    return this.save(writer.companyId, () =>
       this.prisma.serializable(async (tx) => {
         const errors = checkDepartmentFields(dto, () => true);
         if (errors.every(({ field }) => field !== 'code')) {
@@ -76,6 +70,10 @@ export class DepartmentWritesService {
         }
         const head = await this.checkHead(tx, writer, dto.headEmployeeId);
         errors.push(...head.errors);
+        const isHrDepartment = dto.isHrDepartment ?? false;
+        if (isHrDepartment) {
+          errors.push(...(await this.checkHrFlagFree(tx, writer.companyId, null)));
+        }
         if (errors.length > 0) {
           throw fieldsRejected(errors);
         }
@@ -86,14 +84,23 @@ export class DepartmentWritesService {
             name: dto.name,
             parentId: dto.parentId,
             headUserId: head.userId,
+            isHrDepartment,
           },
           select: DEPARTMENT_SELECT,
         });
-        const noticeIds = await this.recordHeadNotice(tx, writer, {
-          departmentName: created.name,
-          fromUserId: null,
-          toUserId: head.userId,
-        });
+        const noticeIds = [
+          ...(await this.notices.recordHeadChange(tx, writer, {
+            departmentName: created.name,
+            fromUserId: null,
+            toUserId: head.userId,
+          })),
+          ...(await this.notices.recordHrFlagChange(tx, writer, {
+            departmentName: created.name,
+            headUserId: head.userId,
+            from: false,
+            to: isHrDepartment,
+          })),
+        ];
         await this.auditLog.record(
           tx,
           writer.audit,
@@ -104,6 +111,7 @@ export class DepartmentWritesService {
               parentId: created.parentId,
               headUserId: head.userId,
               status: created.status,
+              isHrDepartment,
             },
           }),
         );
@@ -123,16 +131,18 @@ export class DepartmentWritesService {
     audit: IAuditContext,
   ): Promise<IDepartment> {
     const writer = composeWriter(user, (await this.users.findOne(user.id)).name, audit);
-    return this.save(() =>
+    return this.save(writer.companyId, () =>
       this.prisma.serializable(async (tx) => {
         const current = await findCurrentDepartment(tx, writer.companyId, id);
         if (current.updatedAt.getTime() !== new Date(dto.updatedAt).getTime()) {
           throw departmentRefusal.changed();
         }
+        const isHrDepartment = dto.isHrDepartment ?? current.isHrDepartment;
         const changed = {
           name: dto.name !== current.name,
           parentId: dto.parentId !== current.parentId,
           head: dto.headEmployeeId !== (current.head?.id ?? null),
+          hrFlag: isHrDepartment !== current.isHrDepartment,
         };
         const errors = checkDepartmentFields(dto, (key) => key === 'name' && changed.name);
         if (changed.parentId && dto.parentId !== null) {
@@ -142,35 +152,53 @@ export class DepartmentWritesService {
           ? await this.checkHead(tx, writer, dto.headEmployeeId)
           : { userId: current.headUserId, errors: [] };
         errors.push(...head.errors);
+        if (changed.hrFlag && isHrDepartment) {
+          errors.push(...(await this.checkHrFlagFree(tx, writer.companyId, id)));
+        }
         if (errors.length > 0) {
           throw fieldsRejected(errors);
         }
-        if (!changed.name && !changed.parentId && !changed.head) {
+        if (!changed.name && !changed.parentId && !changed.head && !changed.hrFlag) {
           return { department: toDepartment(current), noticeIds: [] };
         }
         const { count } = await tx.department.updateMany({
           where: { id, updatedAt: current.updatedAt },
-          data: { name: dto.name, parentId: dto.parentId, headUserId: head.userId },
+          data: {
+            name: dto.name,
+            parentId: dto.parentId,
+            headUserId: head.userId,
+            isHrDepartment,
+          },
         });
         if (count === 0) {
           throw departmentRefusal.changed();
         }
-        const noticeIds = changed.head
-          ? await this.recordHeadNotice(tx, writer, {
-              departmentName: dto.name,
-              fromUserId: current.headUserId,
-              toUserId: head.userId,
-            })
-          : [];
+        const noticeIds = [
+          ...(changed.head
+            ? await this.notices.recordHeadChange(tx, writer, {
+                departmentName: dto.name,
+                fromUserId: current.headUserId,
+                toUserId: head.userId,
+              })
+            : []),
+          ...(await this.notices.recordHrFlagChange(tx, writer, {
+            departmentName: dto.name,
+            headUserId: head.userId,
+            from: current.isHrDepartment,
+            to: isHrDepartment,
+          })),
+        ];
         const before: IDepartmentValues = {
           ...(changed.name ? { name: current.name } : {}),
           ...(changed.parentId ? { parentId: current.parentId } : {}),
           ...(changed.head ? { headUserId: current.headUserId } : {}),
+          ...(changed.hrFlag ? { isHrDepartment: current.isHrDepartment } : {}),
         };
         const after: IDepartmentValues = {
           ...(changed.name ? { name: dto.name } : {}),
           ...(changed.parentId ? { parentId: dto.parentId } : {}),
           ...(changed.head ? { headUserId: head.userId } : {}),
+          ...(changed.hrFlag ? { isHrDepartment } : {}),
         };
         await this.auditLog.record(
           tx,
@@ -188,6 +216,7 @@ export class DepartmentWritesService {
 
   /** Sends the notices of a save once it is committed. */
   private async save(
+    companyId: string,
     work: () => Promise<{ department: IDepartment; noticeIds: string[] }>,
   ): Promise<IDepartment> {
     try {
@@ -195,6 +224,12 @@ export class DepartmentWritesService {
       this.notifications.dispatchAll(noticeIds);
       return department;
     } catch (error) {
+      // QT-17 h, E38: the unique index decides between two saves that mark two departments.
+      if (!isDepartmentCodeTaken(error) && isHrFlagTaken(error)) {
+        const errors = await this.checkHrFlagFree(this.prisma, companyId, null);
+        // The other department dropped the mark since: nothing to name, the form is out of date.
+        throw errors.length > 0 ? fieldsRejected(errors) : departmentRefusal.changed();
+      }
       // QT-17 b, E07: the unique index decides between two saves of one code.
       if (isDepartmentCodeTaken(error)) {
         throw fieldsRejected([fieldError('code', EApiErrorCode.DepartmentCodeTaken)]);
@@ -205,6 +240,29 @@ export class DepartmentWritesService {
       }
       throw error;
     }
+  }
+
+  /**
+   * QT-17 h, 3f: no other department of the company carries the mark "Là Bộ phận Nhân sự". The
+   * sentence names the company and the code of the one that does.
+   */
+  private async checkHrFlagFree(
+    tx: Prisma.TransactionClient,
+    companyId: string,
+    id: string | null,
+  ): Promise<IApiFieldError[]> {
+    const marked = await tx.department.findFirst({
+      where: { companyId, isHrDepartment: true, ...(id === null ? {} : { id: { not: id } }) },
+      select: { code: true, company: { select: { name: true, shortName: true } } },
+    });
+    return marked
+      ? [
+          fieldError('isHrDepartment', EApiErrorCode.DepartmentHrFlagTaken, [
+            displayCompanyName(marked.company),
+            marked.code,
+          ]),
+        ]
+      : [];
   }
 
   /** QT-17 b: the code is free in the working company (3b). */
@@ -265,43 +323,5 @@ export class DepartmentWritesService {
       user.id,
     );
     return refusal ? { userId: null, errors: [refusal] } : { userId, errors: [] };
-  }
-
-  /**
-   * QT-17 e, Bảng 3.3a: a head set or changed, or removed, is reported to the director of the
-   * company; never to the person it is about.
-   */
-  private async recordHeadNotice(
-    tx: Prisma.TransactionClient,
-    { companyId, actor }: IWriter,
-    { departmentName, fromUserId, toUserId }: IHeadChange,
-  ): Promise<string[]> {
-    const subjectId = toUserId ?? fromUserId;
-    if (subjectId === null || fromUserId === toUserId) {
-      return [];
-    }
-    const company = await tx.company.findUniqueOrThrow({
-      where: { id: companyId },
-      select: { name: true, shortName: true },
-    });
-    const at = new Date().toISOString();
-    const notice = { actor, departmentName, companyName: displayCompanyName(company), at };
-    const recipients = await this.controlRecipients.findForCompanyChange(tx, companyId, [
-      subjectId,
-    ]);
-    if (toUserId === null) {
-      return this.notifications.recordForAll(tx, recipients, {
-        kind: ENotificationKind.DepartmentHeadRemovedControl,
-        payload: notice,
-      });
-    }
-    const { name: headName } = await tx.user.findUniqueOrThrow({
-      where: { id: toUserId },
-      select: { name: true },
-    });
-    return this.notifications.recordForAll(tx, recipients, {
-      kind: ENotificationKind.DepartmentHeadSetControl,
-      payload: { ...notice, headName },
-    });
   }
 }

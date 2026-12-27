@@ -322,8 +322,6 @@ describe('EmployeeFormDialog', () => {
         personalTaxCode: null,
         socialInsuranceNo: null,
         hireDate: null,
-        payrollAccount: null,
-        acknowledged: [],
       });
     });
 

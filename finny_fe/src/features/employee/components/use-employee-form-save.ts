@@ -51,10 +51,7 @@ export const useEmployeeFormSave = (
       createPriorLeaver.mutate({ ...input, code, resignationDate }, { onSuccess: onSaved });
       return;
     }
-    create.mutate(
-      { input: { ...input, code, userId, payrollAccount: null, acknowledged: [] }, password: '' },
-      { onSuccess: onSaved },
-    );
+    create.mutate({ ...input, code, userId }, { onSuccess: onSaved });
   };
 
   return {

@@ -1,7 +1,16 @@
 import { DEPARTMENT_CODE_MAX_LENGTH, DEPARTMENT_NAME_MAX_LENGTH } from '@finny/shared';
 import { useTranslation } from 'react-i18next';
 
-import { cn, Field, FieldError, FieldLabel, Input, Select, SelectOption } from '@mindra-ui';
+import {
+  Checkbox,
+  cn,
+  Field,
+  FieldError,
+  FieldLabel,
+  Input,
+  Select,
+  SelectOption,
+} from '@mindra-ui';
 
 import { formatDepartmentRef } from '../format';
 import styles from './department.module.css';
@@ -26,7 +35,8 @@ interface IDepartmentFormFieldsProps {
 
 /**
  * The fields of FIN-01 Bảng 4.7 in the order of the dialogs (Figma 736:295173, 739:97574), each
- * with the sentence of its refusal (3a to 3d) under it.
+ * with the sentence of its refusal (3a to 3d) under it. "Là Bộ phận Nhân sự" (Bảng 4.7 row 6,
+ * QT-17 h) comes last, with 3f under it: the wireframe of the BA does not draw the box yet.
  */
 export const DepartmentFormFields = ({
   form,
@@ -41,6 +51,7 @@ export const DepartmentFormFields = ({
   const nameError = errorText('name', t('form.name'));
   const parentError = errorText('parentId');
   const headError = errorText('headEmployeeId');
+  const hrFlagError = errorText('isHrDepartment');
 
   return (
     <div className={styles.formFields}>
@@ -114,6 +125,14 @@ export const DepartmentFormFields = ({
         </Select>
         <FieldError>{headError}</FieldError>
         {headNote}
+      </Field>
+      <Field className={styles.wide} data-invalid={Boolean(hrFlagError)}>
+        <label className={cn(styles.checkboxField, 'mindra-text-sm-regular')}>
+          <Checkbox aria-invalid={Boolean(hrFlagError)} {...form.register('isHrDepartment')} />
+          {t('form.isHrDepartment')}
+        </label>
+        <p className={cn(styles.hint, 'mindra-text-xs-regular')}>{t('form.isHrDepartmentHint')}</p>
+        <FieldError>{hrFlagError}</FieldError>
       </Field>
     </div>
   );

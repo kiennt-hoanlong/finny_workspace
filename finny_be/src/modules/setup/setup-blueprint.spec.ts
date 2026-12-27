@@ -13,4 +13,13 @@ describe('DEPARTMENTS (FIN-01 QT-47.2)', () => {
       ['mindra', 'Bộ phận QC', 'qcHead'],
     ]);
   });
+
+  it('marks the HR department of Hoàn Long only (QT-47.2 a, QT-17 h, H73)', () => {
+    expect(
+      DEPARTMENTS.filter(({ isHrDepartment }) => isHrDepartment).map(({ company, name }) => [
+        company,
+        name,
+      ]),
+    ).toEqual([['hoanLong', 'Bộ phận Nhân sự']]);
+  });
 });

@@ -1,4 +1,10 @@
-import { EApiErrorCode, ECompanyRole, EEmployeeStatus, EEmployeeWarning } from '@finny/shared';
+import {
+  EApiErrorCode,
+  ECompanyRole,
+  EEmployeeStatus,
+  EEmployeeWarning,
+  EPayrollRequestHint,
+} from '@finny/shared';
 import {
   checkDeletion,
   checkEmployeeFields,
@@ -7,6 +13,7 @@ import {
   checkResignation,
   composeEmployeeCaller,
   computeEmployeeActions,
+  computePayrollRequestHint,
   IEmployeeFieldsInput,
   IEmployeeState,
   isLifecycleActionAllowed,
@@ -24,7 +31,6 @@ const valid: IEmployeeFieldsInput = {
   personalTaxCode: '8123456789',
   socialInsuranceNo: '0123456789',
   hireDate: '2027-01-05',
-  payrollAccount: null,
 };
 
 const codesOf = (errors: { field: string; code: string }[]): string[] =>
@@ -101,50 +107,6 @@ describe('checkEmployeeFields (UC 4.8, 5a, 5e, 5g, 5k)', () => {
     expect(checkEmployeeFields({ ...valid, hireDate: '2028-12-31' }, all, TODAY)).toEqual([]);
   });
 
-  describe('a payroll account typed on a new record (step 4)', () => {
-    const account = {
-      bankId: 'bank-1',
-      accountNo: '0011-0098-76543',
-      holder: 'NGUYEN VAN A',
-      documentId: 'doc-1',
-    };
-
-    it('accepts dashes and spaces in the number (QT-44.1 d)', () => {
-      expect(checkEmployeeFields({ ...valid, payrollAccount: account }, all, TODAY)).toEqual([]);
-    });
-
-    it('wants all three pieces and the document (5a, Đ2h)', () => {
-      const errors = checkEmployeeFields(
-        {
-          ...valid,
-          payrollAccount: { bankId: '', accountNo: '0011009876543', holder: ' ', documentId: '' },
-        },
-        all,
-        TODAY,
-      );
-
-      expect(codesOf(errors)).toEqual([
-        'payrollAccount.bankId:FIELD_REQUIRED',
-        'payrollAccount.holder:FIELD_REQUIRED',
-        'payrollAccount.documentId:BANK_DOCUMENT_REQUIRED',
-      ]);
-    });
-
-    it('refuses a number of fewer than 6 or more than 20 digits, or with letters (R08)', () => {
-      for (const accountNo of ['12345', '1'.repeat(21), '00110098765A']) {
-        expect(
-          codesOf(
-            checkEmployeeFields(
-              { ...valid, payrollAccount: { ...account, accountNo } },
-              all,
-              TODAY,
-            ),
-          ),
-        ).toEqual(['payrollAccount.accountNo:BANK_ACCOUNT_NO_INVALID']);
-      }
-    });
-  });
-
   it('only checks the fields it is told to: an edit checks what changed (QT-22)', () => {
     const errors = checkEmployeeFields(
       { ...valid, citizenId: '123', hireDate: '1990-01-01' },
@@ -163,7 +125,7 @@ describe('checkLinkChange (5i, QT-43.7)', () => {
     isAccountOpen: true,
     hasPayrollAccountOrRequest: false,
     hasPendingRequest: false,
-    isChiefAccountant: false,
+    isHrHead: false,
   };
 
   it('lets a working record without anything pending change its account', () => {
@@ -208,12 +170,18 @@ describe('checkLinkChange (5i, QT-43.7)', () => {
     ).toBeNull();
   });
 
-  it('keeps the account while a request waits (QT-43.7 f), and of a chief accountant (c)', () => {
+  it('keeps the account while a request waits (QT-43.7 f), and of an HR head (c, H77)', () => {
     expect(checkLinkChange({ ...free, hasPendingRequest: true })?.code).toBe(
       EApiErrorCode.EmployeeLinkHasPendingRequest,
     );
-    expect(checkLinkChange({ ...free, isChiefAccountant: true })?.code).toBe(
-      EApiErrorCode.EmployeeLinkChiefAccountant,
+    expect(checkLinkChange({ ...free, isHrHead: true })?.code).toBe(
+      EApiErrorCode.EmployeeLinkHrHead,
+    );
+  });
+
+  it('names the HR head last, after every other reason (5i, reason 8)', () => {
+    expect(checkLinkChange({ ...free, isHrHead: true, resignationDate: '2027-01-20' })?.code).toBe(
+      EApiErrorCode.EmployeeLinkHasResignation,
     );
   });
 });
@@ -451,7 +419,6 @@ describe('computeEmployeeActions (2a, 2b, N1b, N4a, L1b, L3a, Đ1a)', () => {
     status: EEmployeeStatus.Active,
     resignationDate: null,
     rehireDate: null,
-    pendingRequestSenderId: null,
   };
 
   it('gives a viewer no write button (R01)', () => {
@@ -463,8 +430,6 @@ describe('computeEmployeeActions (2a, 2b, N1b, N4a, L1b, L3a, Đ1a)', () => {
       canRehire: false,
       canChangeRehire: false,
       canReveal: false,
-      canRequestPayrollChange: false,
-      canWithdrawPayrollRequest: false,
       canOpenDocuments: false,
     });
   });
@@ -478,7 +443,6 @@ describe('computeEmployeeActions (2a, 2b, N1b, N4a, L1b, L3a, Đ1a)', () => {
       canRecordResignation: true,
       canChangeResignation: false,
       canRehire: false,
-      canRequestPayrollChange: true,
     });
   });
 
@@ -509,19 +473,45 @@ describe('computeEmployeeActions (2a, 2b, N1b, N4a, L1b, L3a, Đ1a)', () => {
     });
   });
 
-  it('hides the request buttons while one waits; only its sender may withdraw it (Đ1a)', () => {
+  it('offers nobody a payroll request button, HR included (2b, TASK-1353)', () => {
+    expect(Object.keys(computeEmployeeActions(hr, working)).sort()).toEqual([
+      'canChangeRehire',
+      'canChangeResignation',
+      'canDelete',
+      'canEdit',
+      'canOpenDocuments',
+      'canRecordResignation',
+      'canRehire',
+      'canReveal',
+    ]);
+  });
+});
+
+describe('computePayrollRequestHint (2b, QT-44.2 i)', () => {
+  const { Active, Resigned } = EEmployeeStatus;
+
+  it('explains a working record no account is linked to', () => {
+    expect(computePayrollRequestHint({ status: Active, isLinked: false, canSignIn: false })).toBe(
+      EPayrollRequestHint.NotLinked,
+    );
+  });
+
+  it('explains a resigned record nobody can sign in for: not linked, or a locked account', () => {
+    expect(computePayrollRequestHint({ status: Resigned, isLinked: false, canSignIn: false })).toBe(
+      EPayrollRequestHint.ResignedNoLogin,
+    );
+    expect(computePayrollRequestHint({ status: Resigned, isLinked: true, canSignIn: false })).toBe(
+      EPayrollRequestHint.ResignedNoLogin,
+    );
+  });
+
+  it('says nothing when the owner can send a request themselves', () => {
     expect(
-      computeEmployeeActions(hr, { ...working, pendingRequestSenderId: 'hr-1' }),
-    ).toMatchObject({
-      canRequestPayrollChange: false,
-      canWithdrawPayrollRequest: true,
-    });
+      computePayrollRequestHint({ status: Active, isLinked: true, canSignIn: true }),
+    ).toBeNull();
     expect(
-      computeEmployeeActions(hr, { ...working, pendingRequestSenderId: 'hr-2' }),
-    ).toMatchObject({
-      canRequestPayrollChange: false,
-      canWithdrawPayrollRequest: false,
-    });
+      computePayrollRequestHint({ status: Resigned, isLinked: true, canSignIn: true }),
+    ).toBeNull();
   });
 });
 
@@ -554,14 +544,14 @@ describe('composeEmployeeCaller (QT-23.1, QT-31.6, QT-21a d g, QT-44.2 g)', () =
     });
   });
 
-  it('lets the chief accountant reveal and open documents, not write', () => {
+  it('lets the chief accountant reveal, but neither write nor open bank documents (R62)', () => {
     expect(
       composeEmployeeCaller({
         ...base,
         roles: [ECompanyRole.ChiefAccountant],
         held: ['FIN-01-HR.view'],
       }),
-    ).toMatchObject({ canWrite: false, canReveal: true, canOpenDocuments: true });
+    ).toMatchObject({ canWrite: false, canReveal: true, canOpenDocuments: false });
   });
 
   it('gives an administrator anywhere no write and no "Hiện", whatever else they hold (R01, R28)', () => {
@@ -588,7 +578,6 @@ describe('isLifecycleActionAllowed (R29 to R32)', () => {
     status: EEmployeeStatus.Active,
     resignationDate: null,
     rehireDate: null,
-    pendingRequestSenderId: null,
   };
   const leaving = { ...working, resignationDate: '2027-01-20' };
   const resigned = { ...leaving, status: EEmployeeStatus.Resigned };

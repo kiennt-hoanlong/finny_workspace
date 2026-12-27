@@ -4,7 +4,6 @@ import {
   ECompanyRole,
   EControlSettingKey,
   EPartnerCodeChangeStatus,
-  EPayrollRequestKind,
   EPayrollRequestStatus,
   EPermissionAction,
   IWorkingCompany,
@@ -14,7 +13,6 @@ import { z } from 'zod';
 import { calendarDateOf } from '../src/common/rules/calendar';
 import { ENotificationKind } from '../src/modules/notifications/notification-kinds';
 import { MonthlyReportJobService } from '../src/modules/scheduler/monthly-report-job.service';
-import { BANK_DOCUMENT_FOLDER, FileStorageService } from '../src/storage/file-storage.service';
 import {
   createUser,
   grantRole,
@@ -29,6 +27,7 @@ import { IReply, uploadFile } from './support/api';
 import { ITestApp, startApp } from './support/app';
 import { resetDatabase } from './support/database';
 import { partnerBody } from './support/partners';
+import { recordIdOf, sendRequestAs } from './support/payroll-requests';
 import { answerOf, createEmployed, openSessionOf, PROFILE_ONLY, resign } from './support/resigned';
 import { partnerCodeChangeSchema, partnerSchema } from './support/schemas';
 
@@ -147,45 +146,18 @@ describe('FIN-01 QT-43.4 e: requests and reports about someone who resigned ever
     expect(await rows()).toEqual(before);
   });
 
-  it('R48 refuses the approver every step of a payroll account request, and of their own', async () => {
-    const { mindra, people } = group;
-    const chief = people.chiefAccountant;
-    // Sends one too, as someone in charge of HR at Mindra.
-    await grantRole(app, chief.id, mindra.id, CompanyRole.HR);
-    const session = await openSession(app, chief.email, { companyId: mindra.id });
-    const hr = await openSession(app, people.hrHead.email, { companyId: mindra.id });
-    const send = async (as: ISession, code: string, accountNo: string): Promise<string> => {
-      const { id: employeeId } = await app.prisma.employee.findFirstOrThrow({
-        where: { companyId: mindra.id, code },
-      });
-      const document = await app.prisma.storedFile.create({
-        data: {
-          storageKey: await app.get(FileStorageService).save(PDF, BANK_DOCUMENT_FOLDER),
-          fileName: 'Giay-xac-nhan-TK.pdf',
-          contentType: 'application/pdf',
-          sizeBytes: PDF.length,
-          uploadedById: as.userId,
-        },
-      });
-      const reply = await app.api.post(`/employees/${employeeId}/payroll-requests`, {
-        ...as,
-        confirmPassword: PASSWORD,
-        body: {
-          kind: EPayrollRequestKind.Add,
-          bankId: (await app.prisma.bank.findFirstOrThrow()).id,
-          accountNo,
-          holder: 'DANG THU TRANG',
-          reason: 'Nhân viên mới đưa giấy tờ',
-          documentId: document.id,
-          acknowledged: [],
-        },
-      });
-      expect(reply.status).toBe(201);
-      return z.looseObject({ request: z.looseObject({ id: z.uuid() }) }).parse(reply.data).request
-        .id;
-    };
-    const waitingId = await send(hr, 'NV012', '1903-4567-89012');
-    const ownId = await send(session, 'NV002', '1903-4567-89013');
+  it('R48, R75 refuses the confirmer every step of a payroll account request, and opens only their own document', async () => {
+    const { hoanLong, mindra, people } = group;
+    // Trưởng bộ phận nhân sự of Hoàn Long confirms for Mindra, which has no HR department, and
+    // sends one for their own record, which the director confirms (TASK-1353, QT-44.5).
+    const head = people.hrHead;
+    const session = await openSession(app, head.email, { companyId: mindra.id });
+    const waitingRecordId = await recordIdOf(app, mindra.id, 'NV012');
+    const ownRecordId = await recordIdOf(app, hoanLong.id, 'NV003');
+    const waitingId = await sendRequestAs(app, people.qcHead.email, waitingRecordId);
+    const ownId = await sendRequestAs(app, head.email, ownRecordId, {
+      accountNo: '1903-4567-89013',
+    });
     const pending = z.array(z.looseObject({ id: z.uuid() }));
     const mine = await read(session, '/payroll-requests/pending-for-me', pending);
     expect(mine.map(({ id }) => id)).toEqual([waitingId]);
@@ -197,13 +169,13 @@ describe('FIN-01 QT-43.4 e: requests and reports about someone who resigned ever
         where: { action: { notIn: [EAuditAction.Rejected, EAuditAction.Login] } },
       });
     const before = await rows();
-    await resign(app, chief.id);
+    await resign(app, head.id);
     const lines = await countOther();
 
-    await expectAllRefused(chief, session, [
+    await expectAllRefused(head, session, [
       (as) => app.api.get('/payroll-requests/pending-for-me', as),
       (as) => app.api.get(`/payroll-requests/${waitingId}`, as),
-      (as) => app.api.get(`/payroll-requests/${waitingId}/document`, as),
+      (as) => app.api.post(`/payroll-requests/${waitingId}/approve/checks`, as),
       (as) =>
         app.api.post(`/payroll-requests/${waitingId}/approve`, {
           ...as,
@@ -214,16 +186,29 @@ describe('FIN-01 QT-43.4 e: requests and reports about someone who resigned ever
           ...as,
           body: { reason: 'Tên chủ tài khoản không khớp giấy tờ' },
         }),
-      (as) => app.api.post(`/payroll-requests/${ownId}/withdraw`, as),
     ]);
+
+    // The document route is open to someone who resigned, for their own request only (owner
+    // decision of TASK-1353): the one waiting for them is not theirs any more.
+    const recent = await openSessionOf(app, head);
+    for (const { token } of [session, recent]) {
+      const waitingDocument = await app.api.get(`/payroll-requests/${waitingId}/document`, {
+        token,
+      });
+      expect(waitingDocument.status).toBe(403);
+    }
+    const ownDocument = await fetch(`${app.baseUrl}/payroll-requests/${ownId}/document`, {
+      headers: { authorization: `Bearer ${recent.token}` },
+    });
+    expect(ownDocument.status).toBe(200);
 
     expect(before.map(({ status }) => status)).toEqual([
       EPayrollRequestStatus.Pending,
       EPayrollRequestStatus.Pending,
     ]);
     expect(await rows()).toEqual(before);
-    // Neither the dialog nor the document was opened.
-    expect(await countOther()).toBe(lines);
+    // Neither the dialog nor the document of the waiting request was opened: only their own.
+    expect(await countOther()).toBe(lines + 1);
   });
 
   it('R49 refuses the approver every step of a partner code change, and of their own', async () => {

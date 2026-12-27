@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
-import { approvePayrollRequest, rejectPayrollRequest, withdrawPayrollRequest } from './api';
+import { rejectPayrollRequest } from './api';
 import {
   employeeKeys,
   payrollApprovalOptions,
@@ -18,21 +18,19 @@ export const usePendingApprovalsQuery = () => useQuery(pendingApprovalsOptions);
 
 export const usePayrollApprovalQuery = (id: string) => useQuery(payrollApprovalOptions(id));
 
-/** A decision changes the record, its requests and the approvers' list. */
-const usePayrollDecision = <TVariables>(mutationFn: (variables: TVariables) => Promise<void>) => {
+/** A decision changes the record, its requests and the confirmers' list. */
+export const useRefreshAfterPayrollDecision = () => {
   const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn,
-    onSuccess: async () =>
-      Promise.all([
-        queryClient.invalidateQueries({ queryKey: employeeKeys.all }),
-        queryClient.invalidateQueries({ queryKey: payrollRequestKeys.all }),
-      ]),
-  });
+  return async (): Promise<void> => {
+    await Promise.all([
+      queryClient.invalidateQueries({ queryKey: employeeKeys.all }),
+      // Not the dialog itself: reading it again would log one more opening.
+      queryClient.invalidateQueries({ queryKey: payrollRequestKeys.pendingForMe() }),
+    ]);
+  };
 };
 
-export const useWithdrawPayrollRequestMutation = () => usePayrollDecision(withdrawPayrollRequest);
-
-export const useApprovePayrollRequestMutation = () => usePayrollDecision(approvePayrollRequest);
-
-export const useRejectPayrollRequestMutation = () => usePayrollDecision(rejectPayrollRequest);
+export const useRejectPayrollRequestMutation = () => {
+  const refresh = useRefreshAfterPayrollDecision();
+  return useMutation({ mutationFn: rejectPayrollRequest, onSuccess: refresh });
+};

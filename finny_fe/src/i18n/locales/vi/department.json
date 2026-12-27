@@ -40,6 +40,8 @@
     "headHint": "Chỉ hiện người có hồ sơ Đang làm việc ở {{company}} và đã nối tài khoản đăng nhập",
     "headNotManager": "Người này chưa giữ vai trò Quản lý ở pháp nhân này nên phiếu của phòng ban sẽ do Tổng giám đốc duyệt. Hãy báo quản trị viên nếu cần gán vai trò",
     "headNotManagerDetail": "Vẫn lưu được.",
+    "isHrDepartment": "Là Bộ phận Nhân sự",
+    "isHrDepartmentHint": "Trưởng phòng của phòng ban này xác nhận đề nghị đổi tài khoản nhận lương. Mỗi pháp nhân nhiều nhất một phòng ban mang dấu này",
     "save": "Lưu",
     "cancel": "Hủy",
     "error": {
@@ -49,7 +51,8 @@
       "headNotEmployed": "Người này không có hồ sơ nhân viên đang làm việc tại pháp nhân này. Hãy chọn trưởng phòng khác",
       "headNotLinked": "Hồ sơ của người này chưa nối tài khoản đăng nhập. Hãy nối tài khoản ở hồ sơ nhân viên trước, hoặc chọn trưởng phòng khác",
       "headLocked": "Tài khoản {{name}} đã bị khóa. Hãy chọn người khác",
-      "headIsSelf": "Bạn không tự đặt mình làm trưởng phòng được. Hãy nhờ người khác giữ vai trò Nhân sự"
+      "headIsSelf": "Bạn không tự đặt mình làm trưởng phòng được. Hãy nhờ người khác giữ vai trò Nhân sự",
+      "hrFlagTaken": "{{company}} đã có phòng mang dấu Bộ phận Nhân sự là {{code}}. Hãy bỏ dấu ở phòng đó trước"
     }
   },
   "delete": {

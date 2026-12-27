@@ -3,6 +3,8 @@ import {
   DEPARTMENT_NAME_MAX_LENGTH,
   ICreateDepartmentInput,
 } from '@finny/shared';
+import { ApiPropertyOptional } from '@nestjs/swagger';
+import { IsBoolean, IsOptional } from 'class-validator';
 import { NullableIdField, RequiredTextField } from '../../../common/dto/form-fields';
 
 /**
@@ -21,4 +23,12 @@ export class CreateDepartmentDto implements ICreateDepartmentInput {
 
   @NullableIdField('The working employee record of the head at the working company')
   headEmployeeId!: string | null;
+
+  @ApiPropertyOptional({
+    description: '"Là Bộ phận Nhân sự" (QT-17 h); a second one in the company is refused (3f)',
+    default: false,
+  })
+  @IsOptional()
+  @IsBoolean()
+  isHrDepartment?: boolean;
 }

@@ -13,6 +13,8 @@ import { EmployeeReadsService } from './employee-reads.service';
 import { EmployeeWritesService } from './employee-writes.service';
 import { EmployeesController } from './employees.controller';
 import { BankDocumentsService } from './payroll/bank-documents.service';
+import { MyPayrollRequestsController } from './payroll/my-payroll-requests.controller';
+import { MyPayrollRequestsService } from './payroll/my-payroll-requests.service';
 import { PayrollRequestDecisionsService } from './payroll/payroll-request-decisions.service';
 import { PayrollRequestReadsService } from './payroll/payroll-request-reads.service';
 import { PayrollRequestSubmissionsService } from './payroll/payroll-request-submissions.service';
@@ -20,8 +22,8 @@ import { PayrollRequestsController } from './payroll/payroll-requests.controller
 import { PriorLeaverWritesService } from './prior-leaver-writes.service';
 
 /**
- * "Nhân viên" (FIN-01 UC 4.8): employee records and their payroll account requests, which a new
- * record may start with (step 4).
+ * "Nhân viên" (FIN-01 UC 4.8): employee records, and their payroll account requests, which only
+ * the owner of a record sends, on "Hồ sơ của tôi".
  */
 @Module({
   imports: [
@@ -32,7 +34,7 @@ import { PriorLeaverWritesService } from './prior-leaver-writes.service';
     AccessControlModule,
     NotificationsModule,
   ],
-  controllers: [EmployeesController, PayrollRequestsController],
+  controllers: [EmployeesController, PayrollRequestsController, MyPayrollRequestsController],
   providers: [
     EmployeeAccessService,
     EmployeeReadsService,
@@ -45,6 +47,7 @@ import { PriorLeaverWritesService } from './prior-leaver-writes.service';
     PayrollRequestSubmissionsService,
     PayrollRequestDecisionsService,
     PayrollRequestReadsService,
+    MyPayrollRequestsService,
   ],
   exports: [EmployeeAccessService, EmployeeProfileService],
 })

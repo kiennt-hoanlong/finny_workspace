@@ -23,6 +23,7 @@ export const EMPTY_DEPARTMENT_FORM: TDepartmentFormValues = {
   name: '',
   parentId: '',
   headEmployeeId: '',
+  isHrDepartment: false,
 };
 
 export const toDepartmentFormValues = (department: IDepartment): TDepartmentFormValues => ({
@@ -30,13 +31,14 @@ export const toDepartmentFormValues = (department: IDepartment): TDepartmentForm
   name: department.name,
   parentId: department.parentId ?? '',
   headEmployeeId: department.head?.employeeId ?? '',
+  isHrDepartment: department.isHrDepartment,
 });
 
 /** The code never changes (QT-17 a): an edit sends the rest. */
 export const toUpdateDepartmentInput = (
-  { name, parentId, headEmployeeId }: TDepartmentFormInput,
+  { name, parentId, headEmployeeId, isHrDepartment }: TDepartmentFormInput,
   { updatedAt }: IDepartment,
-): IUpdateDepartmentInput => ({ name, parentId, headEmployeeId, updatedAt });
+): IUpdateDepartmentInput => ({ name, parentId, headEmployeeId, isHrDepartment, updatedAt });
 
 /**
  * Note 3e: the chosen head does not hold the Manager role here (QT-26.1 c). It does not stop the
@@ -51,7 +53,7 @@ const REQUIRED = { [EApiErrorCode.FieldRequired]: 'form.error.required' };
 
 /**
  * The sentence under each field of "Thêm phòng ban" and "Sửa phòng ban" for a refusal of the
- * backend, as UC 4.7 words it (3a to 3d). Figma draws 3b; the others take the same place.
+ * backend, as UC 4.7 words it (3a to 3d, 3f). Figma draws 3b; the others take the same place.
  */
 export const DEPARTMENT_DRAWN_ERRORS: TDrawnFieldErrors<keyof TDepartmentFormInput> = {
   code: { ...REQUIRED, [EApiErrorCode.DepartmentCodeTaken]: 'form.error.codeTaken' },
@@ -63,6 +65,7 @@ export const DEPARTMENT_DRAWN_ERRORS: TDrawnFieldErrors<keyof TDepartmentFormInp
     [EApiErrorCode.UserLocked]: 'form.error.headLocked',
     [EApiErrorCode.CannotActOnSelf]: 'form.error.headIsSelf',
   },
+  isHrDepartment: { [EApiErrorCode.DepartmentHrFlagTaken]: 'form.error.hrFlagTaken' },
 };
 
 /**

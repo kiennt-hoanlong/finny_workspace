@@ -362,7 +362,6 @@ export class EmployeeLifecycleService {
       status: record.status,
       resignationDate: toCalendarDate(record.resignationDate),
       rehireDate: toCalendarDate(record.rehireDate),
-      pendingRequestSenderId: null,
     });
     if (!isAllowed) {
       throw employeeRefusal.stateChanged();

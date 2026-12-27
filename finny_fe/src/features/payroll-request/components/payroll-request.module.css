@@ -1,0 +1,116 @@
+/* The payroll account of one record on "Hồ sơ của tôi" (FIN-01 UC 4.2 H1a, H1b). */
+.block {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mindra-space-2);
+}
+
+.blockHeader {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--mindra-space-2);
+}
+
+.blockHeader h3 {
+  margin: 0;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--mindra-space-2);
+}
+
+.pair {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--mindra-space-2);
+}
+
+.pairLabel {
+  color: var(--mindra-muted-foreground);
+}
+
+.note {
+  margin: 0;
+  color: var(--mindra-muted-foreground);
+}
+
+/* The requests of the record (Bảng 3.8): nine columns scroll sideways in a narrow card. */
+.tableScroll {
+  overflow-x: auto;
+}
+
+.documentCell {
+  display: flex;
+  align-items: center;
+  gap: var(--mindra-space-2);
+}
+
+/* Dialogs. */
+.dialog {
+  width: min(100%, 40rem);
+}
+
+.dialogForm {
+  display: contents;
+}
+
+.dialogBody {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mindra-space-3);
+}
+
+.dialogFooter {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--mindra-space-2);
+}
+
+.select {
+  width: 100%;
+}
+
+.fileBox {
+  display: flex;
+  align-items: center;
+  gap: var(--mindra-space-2);
+  min-width: 0;
+  padding: var(--mindra-space-2) var(--mindra-space-3);
+  border: var(--mindra-border-width-1) solid var(--mindra-border);
+  border-radius: var(--mindra-radius-md);
+}
+
+.fileName {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.filePicker {
+  position: relative;
+  display: flex;
+}
+
+.fileInput {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.fileButton {
+  cursor: pointer;
+}
+
+.fileInput:focus-visible + .fileButton {
+  outline: var(--mindra-border-width-2) solid var(--mindra-ring);
+  outline-offset: var(--mindra-border-width-2);
+}

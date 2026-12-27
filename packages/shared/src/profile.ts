@@ -53,19 +53,52 @@ export interface IProfileSession {
   isCurrent: boolean;
 }
 
+/** The user's own request that waits, as "Hồ sơ của tôi" shows it (H1a, H1b). */
+export interface IProfilePendingRequest {
+  id: string;
+  kind: EPayrollRequestKind;
+  submittedAt: string;
+  /** The caller sent it (QT-44.6 c): "Rút đề nghị" shows. */
+  canWithdraw: boolean;
+}
+
+/** The latest request of the record, when it was rejected (H1a, H1b). */
+export interface IProfileRejectedRequest {
+  submittedAt: string;
+  reason: string;
+}
+
 /**
- * The user's own personal data at one company (QT-21 j, QT-44.2 e): masked, no "Hiện". A change
- * goes through HR, who sends a request with the bank document.
+ * The user's own record at one company (QT-21 j, QT-44.2 e): the personal numbers masked, no
+ * "Hiện". The payroll account changes through a request the user sends here (QT-44.2 a).
  */
 export interface IProfilePersonalData {
+  employeeId: string;
+  employeeCode: string;
   companyId: string;
   companyName: string;
+  /** `false`: nothing is sent or withdrawn for this record (QT-16.2 a). */
+  isCompanyActive: boolean;
   payrollAccount: IPayrollAccount | null;
   citizenId: string | null;
   personalTaxCode: string | null;
   socialInsuranceNo: string | null;
-  /** The user's own request waiting for approval, if one does. */
-  pendingRequest: { kind: EPayrollRequestKind; submittedAt: string } | null;
+  /** The request of this record that waits, if one does. */
+  pendingRequest: IProfilePendingRequest | null;
+  /** Set only while the latest request of the record is a rejected one. */
+  lastRejectedRequest: IProfileRejectedRequest | null;
+  /** The buttons "Đề nghị nhập", "Đề nghị đổi", "Đề nghị bỏ": an active company, nothing waiting. */
+  canSubmitPayrollRequest: boolean;
+}
+
+/**
+ * `GET /me/approver-status` (UC 4.2 "Mô tả ngắn"): whether the account menu shows "Đề nghị chờ tôi
+ * duyệt". Only for someone who may be asked to decide a request: a holder of the chief accountant
+ * or the director role at a company, or the head of a department marked "Là Bộ phận Nhân sự" who
+ * holds a role somewhere.
+ */
+export interface IApproverStatus {
+  showsPendingApprovals: boolean;
 }
 
 /** The answer of `GET /me/profile` and `PATCH /me/profile`. */

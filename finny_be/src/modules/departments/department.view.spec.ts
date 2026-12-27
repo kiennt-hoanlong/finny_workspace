@@ -9,6 +9,7 @@ describe('toDepartment', () => {
       name: 'Bộ phận QC',
       parentId: null,
       status: EDepartmentStatus.Active,
+      isHrDepartment: true,
       updatedAt: new Date('2027-01-05T02:15:00.000Z'),
       head: { id: 'employee-1', fullName: 'Trưởng bộ phận QC' },
       headUserId: 'user-1',
@@ -21,6 +22,7 @@ describe('toDepartment', () => {
       parentId: null,
       head: { employeeId: 'employee-1', name: 'Trưởng bộ phận QC' },
       status: EDepartmentStatus.Active,
+      isHrDepartment: true,
       updatedAt: '2027-01-05T02:15:00.000Z',
     });
   });

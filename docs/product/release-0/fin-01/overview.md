@@ -1,6 +1,8 @@
 # FIN-01 Quản trị hệ thống và phân quyền: bối cảnh và tổng quan
 
 > Chép từ đặc tả FIN-01 v2.5 ([tài liệu bàn giao R0](https://claude.ai/artifact/PGmuWENSWmtMtWFcVkxR88)), lấy ngày 2026-12-09. Bản gốc là artifact đó; BA cập nhật thì chép lại, không sửa tay ở đây.
+>
+> Cập nhật 2026-12-25 (TASK-1353), chép lại từ `finny-tai-lieu-ba/docs/r0-fin-01.md` @5f69317: thuật ngữ "Đề nghị đổi tài khoản nhận lương", "Hỏi lại mật khẩu"; tác nhân Người dùng, Kế toán trưởng, Trưởng bộ phận nhân sự (dòng mới), Tổng giám đốc; sơ đồ tổng quan (nút Trưởng bộ phận nhân sự và ba đường nối tới "Đề nghị đổi tài khoản nhận lương"); dòng 7 và 11 của bảng thủ tục. Hai chỗ còn theo bản cũ vì bản BA không có đoạn tương ứng để chép: gạch đầu dòng "Tài khoản nhận lương là chỗ dễ bị lợi dụng nhất" ở mục 1 và ví dụ của thuật ngữ COSO (đều còn ghi Nhân sự gửi, Kế toán trưởng duyệt).
 
 ## 1. Bối cảnh và thuật ngữ
 
@@ -88,7 +90,7 @@ Release 0 đăng nhập bằng email và mật khẩu, chưa có **xác thực h
 | **Gửi ngay** | Danh sách các việc hệ thống gửi thông báo kiểm soát ngay khi xảy ra, không chờ báo cáo cuối tháng (QT-46.1, Bảng 3.3a). Ví dụ: gán vai trò Kế toán. |
 | **Email bảo mật** | Email hệ thống gửi cho chủ tài khoản khi có việc liên quan tới an toàn của chính người đó. Email thuộc nhóm thông báo Bảo mật, chỉ gửi qua email, không ai tắt được. Danh sách việc và người nhận ở QT-46.5. <br>Cách gửi mô tả ở FIN-04. Ví dụ: Quản trị viên đổi email đăng nhập của Trưởng bộ phận QC. Hệ thống gửi hai email bảo mật, một tới địa chỉ cũ, một tới địa chỉ mới. |
 | **Tài khoản nhận lương** | Tài khoản ngân hàng công ty chuyển lương cho một nhân viên. Tài khoản gồm ba thông tin: Ngân hàng, Số tài khoản, Tên chủ tài khoản (QT-44.1). Ví dụ: tài khoản nhận lương của hồ sơ NV012 là Vietcombank, số 0011009876543, chủ tài khoản TRUONG BO PHAN QC. |
-| **Đề nghị đổi tài khoản nhận lương** | Yêu cầu nhập, đổi hoặc bỏ tài khoản nhận lương của một hồ sơ nhân viên. Người giữ vai trò Nhân sự gửi đề nghị kèm giấy tờ ngân hàng của nhân viên. <br>Kế toán trưởng duyệt (QT-44.2, QT-44.5). Ví dụ: Trưởng bộ phận QC đưa giấy xác nhận tài khoản Techcombank, số 1903456789012. Trưởng bộ phận nhân sự gửi đề nghị. <br>Kế toán trưởng duyệt. |
+| **Đề nghị đổi tài khoản nhận lương** | Yêu cầu nhập, đổi hoặc bỏ tài khoản nhận lương của một hồ sơ nhân viên. Nhân viên tự gửi đề nghị ở trang Hồ sơ của tôi, kèm giấy tờ ngân hàng của mình. Trưởng bộ phận nhân sự xác nhận (QT-44.2, QT-44.5). Ví dụ: Trưởng bộ phận QC có giấy xác nhận tài khoản Techcombank, số 1903456789012, và gửi đề nghị ở trang Hồ sơ của tôi. Người xác nhận theo Bảng 3.2. |
 | **Giấy tờ ngân hàng** | Ảnh chụp hoặc bản quét giấy của ngân hàng ghi chủ tài khoản và số tài khoản của nhân viên. Giấy này đính kèm đề nghị đổi tài khoản nhận lương (QT-44.2). Tệp dạng PDF hoặc ảnh, tối đa 20 MB. Ví dụ: tệp Giay-xac-nhan-TK.pdf. |
 | **Lệnh quản trị dựng sẵn** | Một lệnh đội phát triển viết sẵn, kiểm thử trước. Lệnh chạy theo văn bản giấy do Tổng giám đốc ký, khi chỉ cần một trong hai điều: một công ty không còn quản trị viên nào đăng nhập được. <br>Cần gán vai trò Tổng giám đốc (QT-48, Bảng 3.4). |
 | **Đối soát** | Việc so số liệu ở hai nơi để tìm chênh lệch. Ví dụ: so số dư trên Finny với số tính lại từ sổ (FIN-13). |
@@ -96,7 +98,7 @@ Release 0 đăng nhập bằng email và mật khẩu, chưa có **xác thực h
 | **Ghi nhầm ngày nghỉ việc** | Ô chọn khi bấm "Làm việc lại", dùng khi ngày nghỉ việc đã qua bị nhập nhầm. Hồ sơ trở lại như chưa nghỉ, giữ ngày vào làm cũ (QT-23.4). |
 | **Bảng chuyển trạng thái** | Bảng nêu mỗi đối tượng, đang ở một trạng thái và gặp một sự kiện, thì sang trạng thái nào hoặc bị chặn (Bảng 3.7 đến Bảng 3.7d). |
 | **Xác thực hai lớp** | Cách đăng nhập cần thêm một mã dùng một lần ngoài mật khẩu, lấy từ ứng dụng xác thực trên điện thoại. Tiếng Anh: two-factor authentication. Release 0 chưa có (QT-03a). |
-| **Hỏi lại mật khẩu** | Hệ thống bắt người đang làm việc nhập lại mật khẩu của mình ngay trước khi lưu một việc nhạy cảm (QT-03b). Mục đích: người khác ngồi vào máy đang mở không làm thay được. Ví dụ: Kế toán trưởng bấm "Duyệt" đề nghị đổi tài khoản nhận lương thì phải nhập lại mật khẩu. |
+| **Hỏi lại mật khẩu** | Hệ thống bắt người đang làm việc nhập lại mật khẩu của mình ngay trước khi lưu một việc nhạy cảm (QT-03b). Mục đích: người khác ngồi vào máy đang mở không làm thay được. Ví dụ: Trưởng bộ phận nhân sự bấm "Xác nhận" đề nghị đổi tài khoản nhận lương thì phải nhập lại mật khẩu. |
 | **Danh sách mật khẩu phổ biến** | Khoảng 10.000 mật khẩu hay bị đoán, lưu sẵn trong Finny. Mật khẩu mới trùng một mục trong danh sách thì bị từ chối (QT-03). Ví dụ: Matkhau1. |
 | **Khóa khẩn** | Nút để người giữ vai trò Tổng giám đốc khóa ngay tài khoản của một quản trị viên khi nghi người này lạm quyền (QT-10a). Người bấm phải đang hoạt động, ở bất kỳ công ty nào. <br>Không cần ô quyền. Ví dụ: Giám đốc Mindra khóa khẩn tài khoản của quản trị viên. |
 | **Phân loại dữ liệu** | Bảng xếp mỗi loại dữ liệu cá nhân vào một mức (Bảng 3.0). Bảng nói ai xem đủ, có che không, có mã hóa khi lưu không, có xuất không. Ví dụ: số tài khoản nhận lương ở mức nhạy cảm. |
@@ -113,12 +115,13 @@ Release 0 đăng nhập bằng email và mật khẩu, chưa có **xác thực h
 
 | Tác nhân | Mô tả |
 | --- | --- |
-| Người dùng | Bất kỳ ai có tài khoản **đang hoạt động**. Mọi tác nhân là người ở các dòng dưới, trừ Đội phát triển, đều là Người dùng, nên làm được các việc của dòng này. Các việc: đăng nhập, đăng xuất, đổi mật khẩu, chuyển **pháp nhân** làm việc, dùng trang "Hồ sơ của tôi". Ở trang này, người có **hồ sơ nhân viên** nối với tài khoản xem được hồ sơ và số **tài khoản nhận lương** đã che của mình. Không cần **quyền** nào (QT-33). |
+| Người dùng | Bất kỳ ai có tài khoản **đang hoạt động**. Mọi tác nhân là người ở các dòng dưới, trừ Đội phát triển, đều là Người dùng, nên làm được các việc của dòng này. Các việc: đăng nhập, đăng xuất, đổi mật khẩu, chuyển **pháp nhân** làm việc, dùng trang "Hồ sơ của tôi". Ở trang này, người có **hồ sơ nhân viên** nối với tài khoản xem được hồ sơ và số **tài khoản nhận lương** đã che của mình, và gửi, rút **đề nghị đổi tài khoản nhận lương** của hồ sơ đó (QT-44.2). Không cần **quyền** nào (QT-33). |
 | Người có quyền Xem trên FIN-01 FIN_Quan tri va phan quyen | Xem người dùng, pháp nhân, **vai trò**, **ma trận quyền**. Rà soát quyền. Xem phiên và **lượt đăng nhập** (QT-33). |
 | Quản trị viên | Người giữ vai trò Quản trị. Đây là vai trò duy nhất có quyền Tạo, Sửa, Xóa ở hàng FIN-01 (QT-31.3). Quản trị viên tạo, sửa, khóa, mở khóa người dùng. <br>Cấp lại **mật khẩu tạm**. <br>Gán, gỡ vai trò. <br>Khai báo pháp nhân. <br>Sửa ma trận quyền (QT-33). Việc dùng chung cả nhóm chỉ quản trị viên tại Hoàn Long làm (QT-32). |
 | Người có quyền ở hàng FIN-01-HR | Xem, thêm, sửa, ngừng dùng, xóa **phòng ban**. <br>Xem hồ sơ nhân viên (QT-33). Thêm, sửa, xóa hồ sơ nhân viên thì còn phải giữ vai trò **Nhân sự** (QT-23.1). |
-| Kế toán trưởng | Người giữ vai trò Kế toán trưởng tại pháp nhân. Ở FIN-01, Kế toán trưởng chỉ làm hai việc. Một là duyệt đề nghị đổi tài khoản nhận lương do người giữ vai trò Nhân sự gửi (QT-44.5, Bảng 3.2). Hai là bấm "Hiện" để xem đủ số đã che (QT-21a). |
-| Tổng giám đốc | Nhận **thông báo kiểm soát** và rà **báo cáo ngoại lệ hằng tháng** (QT-46). Ở FIN-01, Tổng giám đốc duyệt đề nghị đổi tài khoản nhận lương cho hồ sơ của Kế toán trưởng (QT-44.5). Tổng giám đốc ký văn bản để đội phát triển chạy **lệnh quản trị dựng sẵn** (QT-48). Người giữ vai trò Tổng giám đốc đang hoạt động ở bất kỳ pháp nhân nào có nút **Khóa khẩn** tài khoản quản trị viên (QT-10a). |
+| Kế toán trưởng | Người giữ vai trò Kế toán trưởng tại pháp nhân. Ở FIN-01, Kế toán trưởng chỉ làm một việc: bấm "Hiện" để xem đủ số đã che (QT-21a). |
+| Trưởng bộ phận nhân sự | Trưởng phòng của phòng ban mang dấu Bộ phận Nhân sự tại pháp nhân (QT-17 h). Ở FIN-01, người này xác nhận đề nghị đổi tài khoản nhận lương do nhân viên gửi, trừ hồ sơ của chính mình (QT-44.5, Bảng 3.2). Pháp nhân chưa có Trưởng bộ phận nhân sự thì Trưởng bộ phận nhân sự của công ty mẹ xác nhận (QT-44.5 d). Việc này không cần ô quyền. |
+| Tổng giám đốc | Nhận **thông báo kiểm soát** và rà **báo cáo ngoại lệ hằng tháng** (QT-46). Ở FIN-01, Tổng giám đốc xác nhận đề nghị đổi tài khoản nhận lương cho hồ sơ của Trưởng bộ phận nhân sự, và xác nhận thay khi không có Trưởng bộ phận nhân sự hợp lệ, sau bậc công ty mẹ (QT-44.5 d). Tổng giám đốc ký văn bản để đội phát triển chạy **lệnh quản trị dựng sẵn** (QT-48). Người giữ vai trò Tổng giám đốc đang hoạt động ở bất kỳ pháp nhân nào có nút **Khóa khẩn** tài khoản quản trị viên (QT-10a). |
 | Đội phát triển | Chạy lệnh cài đặt một lần khi đưa vào dùng (QT-47). **Khôi phục sao lưu** theo văn bản (mục 6, dòng 10). Chạy **lệnh quản trị dựng sẵn** theo văn bản giấy của Tổng giám đốc (QT-48, Bảng 3.4). Lệnh này dùng khi một pháp nhân không còn quản trị viên nào đăng nhập được, hoặc cần gán vai trò Tổng giám đốc. |
 | Hệ thống | Các việc hệ thống tự làm: <br>- gửi mật khẩu tạm và **email bảo mật**. <br>Gửi thông báo kiểm soát và tin **Lark** (QT-46). <br>- hết ngày nghỉ việc thì chuyển hồ sơ sang Đã nghỉ việc. Hệ thống tự **khóa tài khoản** của **người đã nghỉ việc**, hoặc chỉ gỡ vai trò ở pháp nhân đó (QT-43). <br>- tới ngày làm việc lại thì đưa hồ sơ về Đang làm việc (QT-23.4). <br>- nhắc lại đề nghị đang chờ duyệt (QT-44.7). <br>- xóa trắng **dữ liệu cá nhân** hết hạn lưu (QT-21b). <br>Xóa dữ liệu hết thời hạn lưu (QT-49). <br>- lập báo cáo ngoại lệ hằng tháng (FIN-21 FIN_Nhat ky va kiem toan). |
 
@@ -135,6 +138,7 @@ flowchart LR
         QT([Quản trị viên])
         HR([Quyền ở hàng FIN-01-HR])
         NS([Nhân sự])
+        TPNS([Trưởng bộ phận nhân sự])
         KTT([Kế toán trưởng])
         TGD([Tổng giám đốc])
     end
@@ -157,8 +161,8 @@ flowchart LR
     ND --- UC1
     ND --- UC2
     ND --- UC3
-    NS --- UC14
-    KTT --- UC14
+    ND --- UC14
+    TPNS --- UC14
     TGD --- UC14
     XEM --- UC12
     QT --- UC4
@@ -192,11 +196,11 @@ FIN-01 FIN_Quan tri va phan quyen gồm mười ba thủ tục. Mỗi thủ tụ
 | 4 | **Vai trò** và **ma trận quyền** | ISO/IEC 27001, **nguyên tắc ít quyền nhất**. **COSO**, **bất kiêm nhiệm**. | **Chín vai trò** cố định. Một bảng **khóa cứng** duy nhất (Bảng 3.1a). Ô **Được kiêm nhiệm** đánh dấu tay. | QT-24 đến QT-33, QT-39 đến QT-41, QT-45. <br>4.9 đến 4.11. |
 | 5 | **Phòng ban** | Quy chế nội bộ | **Trưởng phòng** phải có hồ sơ **nhân viên** Đang làm việc ở pháp nhân đó, nối với **tài khoản người dùng**. | QT-17, QT-19, QT-20; 4.7 |
 | 6 | **Hồ sơ nhân viên** | Bộ luật Lao động 2019. Luật Bảo vệ **dữ liệu cá nhân** 2025. | Chỉ người giữ vai trò **Nhân sự** thêm, sửa, xóa. <br>Người khác chỉ xem. Có **phân loại dữ liệu**, che, hạn lưu sau khi nghỉ việc. | QT-21 đến QT-23, Bảng 3.0; 4.8 |
-| 7 | **Tài khoản nhận lương** | COSO, bất kiêm nhiệm: người gửi khác người duyệt. | Nhân sự gửi đề nghị theo giấy tờ ngân hàng, Kế toán trưởng duyệt. Email báo nhân viên mỗi lần đặt hoặc đổi. | QT-44; 4.8 |
+| 7 | **Tài khoản nhận lương** | COSO, bất kiêm nhiệm: người gửi khác người xác nhận. | Nhân viên gửi đề nghị theo giấy tờ ngân hàng của mình, Trưởng bộ phận nhân sự xác nhận. Email báo nhân viên mỗi lần đặt hoặc đổi. | QT-44; 4.8 |
 | 8 | Rà soát **quyền** định kỳ | ISO/IEC 27001; COSO | **Báo cáo ngoại lệ hằng tháng** cho **Tổng giám đốc**. Tin ngay chỉ với các việc ở danh sách **Gửi ngay** (Bảng 3.3a). | QT-46; 4.12 |
 | 9 | **Nhật ký truy cập** | Luật Kế toán 2015. ISO/IEC 27001, ghi nhật ký. | Mọi thay đổi ghi ai, lúc nào, giá trị trước và sau. Không ai sửa, xóa. Hết thời hạn lưu thì hệ thống tự xóa. | QT-34, QT-49 |
 | 10 | Khôi phục khi không còn quản trị viên đăng nhập được. | ISO/IEC 27001, truy cập khẩn cấp | Đội phát triển chạy **lệnh quản trị dựng sẵn** theo văn bản giấy của Tổng giám đốc. Lệnh ghi nhật ký và gửi ngay mọi Tổng giám đốc. | QT-48; Bảng 3.4 |
-| 11 | Hồ sơ của tôi | Trang tự phục vụ của phần mềm nhân sự phổ biến. | Xem thông tin của mình. Sửa số điện thoại và **pháp nhân mặc định**. Xem số **tài khoản nhận lương** đã che. Kết thúc phiên khác của mình. | 4.2 |
+| 11 | Hồ sơ của tôi | Trang tự phục vụ của phần mềm nhân sự phổ biến. | Xem thông tin của mình. Sửa số điện thoại và **pháp nhân mặc định**. Xem số **tài khoản nhận lương** đã che. Gửi, rút đề nghị đổi tài khoản nhận lương của mình. Kết thúc phiên khác của mình. | 4.2 |
 | 12 | **Ứng phó sự cố** lộ mật khẩu hoặc dữ liệu cá nhân. | ISO/IEC 27001, quản lý sự cố. Luật Bảo vệ dữ liệu cá nhân 2025. | Tổng giám đốc Hoàn Long quyết định. Người giữ vai trò Tổng giám đốc dùng **Khóa khẩn** nếu nghi quản trị viên. Quản trị viên khóa tài khoản, kết thúc phiên. Công ty báo cơ quan chuyên trách trong 72 giờ. | Mục 6, dòng 13 |
 | 13 | **Khôi phục sao lưu** | ISO/IEC 27001, sao lưu | Đội phát triển khôi phục theo văn bản của người ký theo QT-48a a. Sau đó thu hồi mọi phiên, chạy bù việc 00:00, báo mọi Tổng giám đốc việc cần làm lại. | Mục 6, dòng 10 |
 

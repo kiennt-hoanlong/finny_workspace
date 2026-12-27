@@ -1,3 +1,4 @@
+import { payrollRequestRowsSchema } from '@/features/payroll-request';
 import {
   apiClient,
   composeConfirmPasswordHeaders,
@@ -12,11 +13,9 @@ import {
   employeeListActionsSchema,
   employeeListPageSchema,
   payrollApprovalSchema,
-  payrollRequestRowsSchema,
   pendingApprovalsSchema,
   resignationRecordedSchema,
   revealedFieldSchema,
-  submittedPayrollRequestSchema,
 } from './schemas';
 
 import type {
@@ -35,7 +34,6 @@ import type {
   IRecordHistoryEntry,
   IResignationRecorded,
   IRevealedEmployeeField,
-  ISubmittedPayrollRequest,
 } from '@finny/shared';
 
 import type { IHistoryRange, IPaginatedResponse } from '@/lib';
@@ -44,7 +42,6 @@ import type {
   IDeleteEmployeeVariables,
   IRehireVariables,
   IResignationVariables,
-  ISubmitPayrollRequestVariables,
   IUpdateEmployeeVariables,
 } from './types';
 
@@ -97,18 +94,8 @@ export const revealEmployeeField = async ({
     ...asJson({ field }),
   });
 
-export const createEmployee = async ({
-  input,
-  password,
-}: {
-  input: ICreateEmployeeInput;
-  password: string;
-}): Promise<IEmployeeDetail> =>
-  apiClient('/employees', employeeDetailSchema, {
-    method: 'POST',
-    ...asJson(input),
-    ...(password ? { headers: composeConfirmPasswordHeaders(password) } : {}),
-  });
+export const createEmployee = async (input: ICreateEmployeeInput): Promise<IEmployeeDetail> =>
+  apiClient('/employees', employeeDetailSchema, { method: 'POST', ...asJson(input) });
 
 /** Someone who left before the group used Finny (QT-43.8): saved resigned, without an account. */
 export const createPriorLeaver = async (input: ICreatePriorLeaverInput): Promise<IEmployeeDetail> =>
@@ -156,7 +143,7 @@ export const deleteEmployee = async ({
   });
 };
 
-/** Step Đ5: every request of a record. */
+/** Sending 5: every request of a record, for whoever holds View of FIN-01-HR at its company. */
 export const getPayrollRequests = async (
   employeeId: string,
   status: EPayrollRequestStatus | '',
@@ -166,26 +153,22 @@ export const getPayrollRequests = async (
     payrollRequestRowsSchema,
   );
 
-export const submitPayrollRequest = async ({
-  employeeId,
-  input,
-  password,
-}: ISubmitPayrollRequestVariables): Promise<ISubmittedPayrollRequest> =>
-  apiClient(`${employeePath(employeeId)}/payroll-requests`, submittedPayrollRequestSchema, {
-    method: 'POST',
-    ...asJson(input),
-    headers: composeConfirmPasswordHeaders(password),
-  });
-
-export const withdrawPayrollRequest = async (id: string): Promise<void> =>
-  apiClient(`${requestPath(id)}/withdraw`, emptyResponseSchema, { method: 'POST', body: '{}' });
-
 export const getPendingApprovals = async (): Promise<IPendingApprovalRow[]> =>
   apiClient('/payroll-requests/pending-for-me', pendingApprovalsSchema);
 
 /** D1, D2: opening it is logged by the backend. */
 export const getPayrollApproval = async (id: string): Promise<IPayrollApproval> =>
   apiClient(requestPath(id), payrollApprovalSchema);
+
+/**
+ * D3b, D3c, D3f, D3g as "Xác nhận" is pressed, nothing written: the password is asked for only
+ * once these pass (confirming, step 3).
+ */
+export const checkPayrollApproval = async (id: string): Promise<void> =>
+  apiClient(`${requestPath(id)}/approve/checks`, emptyResponseSchema, {
+    method: 'POST',
+    body: '{}',
+  });
 
 export const approvePayrollRequest = async ({
   id,

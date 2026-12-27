@@ -1,12 +1,13 @@
 import {
-  ECompanyRole,
   EEmployeePersonalField,
   EEmployeeStatus,
+  EPayrollRequestHint,
   EPayrollRequestKind,
   EPayrollRequestStatus,
 } from '@finny/shared';
 import { z } from 'zod';
 
+import { payrollRequestSummarySchema } from '@/features/payroll-request';
 import { paginatedSchema } from '@/lib';
 
 import type {
@@ -15,17 +16,14 @@ import type {
   IEmployeeListActions,
   IEmployeeListRow,
   IPayrollApproval,
-  IPayrollRequestRow,
   IPendingApprovalRow,
   IResignationRecorded,
   IRevealedEmployeeField,
-  ISubmittedPayrollRequest,
 } from '@finny/shared';
 
 /** Backend responses are external data: parse them against the contract in `@finny/shared`. */
 const codedRef = z.object({ id: z.string(), code: z.string(), name: z.string() });
 const employeeRef = codedRef;
-const approverRole = z.enum([ECompanyRole.ChiefAccountant, ECompanyRole.Ceo]);
 
 export const employeeListPageSchema = paginatedSchema(
   z.object({
@@ -44,14 +42,6 @@ export const employeeListPageSchema = paginatedSchema(
 export const employeeListActionsSchema = z.object({
   canCreate: z.boolean(),
 }) satisfies z.ZodType<IEmployeeListActions>;
-
-const payrollRequestSummary = z.object({
-  id: z.string(),
-  kind: z.enum(EPayrollRequestKind),
-  submittedAt: z.string(),
-  submittedBy: z.string(),
-  approverRole,
-});
 
 export const employeeDetailSchema = z.object({
   id: z.string(),
@@ -75,7 +65,8 @@ export const employeeDetailSchema = z.object({
   rehireDate: z.string().nullable(),
   status: z.enum(EEmployeeStatus),
   isErased: z.boolean(),
-  pendingRequest: payrollRequestSummary.nullable(),
+  pendingRequest: payrollRequestSummarySchema.nullable(),
+  payrollRequestHint: z.enum(EPayrollRequestHint).nullable(),
   updatedAt: z.string(),
   actions: z.object({
     canEdit: z.boolean(),
@@ -85,8 +76,6 @@ export const employeeDetailSchema = z.object({
     canRehire: z.boolean(),
     canChangeRehire: z.boolean(),
     canReveal: z.boolean(),
-    canRequestPayrollChange: z.boolean(),
-    canWithdrawPayrollRequest: z.boolean(),
     canOpenDocuments: z.boolean(),
   }),
 }) satisfies z.ZodType<IEmployeeDetail>;
@@ -107,27 +96,6 @@ export const employeeFormOptionsSchema = z.object({
   users: z.array(z.object({ id: z.string(), name: z.string(), email: z.string() })),
   banks: z.array(codedRef),
 }) satisfies z.ZodType<IEmployeeFormOptions>;
-
-export const payrollRequestRowsSchema = z.array(
-  z.object({
-    id: z.string(),
-    kind: z.enum(EPayrollRequestKind),
-    submittedAt: z.string(),
-    submittedBy: z.string(),
-    newBank: codedRef.nullable(),
-    newAccountNo: z.string().nullable(),
-    status: z.enum(EPayrollRequestStatus),
-    decidedBy: z.string().nullable(),
-    decidedAt: z.string().nullable(),
-    rejectReason: z.string().nullable(),
-    documentName: z.string().nullable(),
-  }) satisfies z.ZodType<IPayrollRequestRow>,
-);
-
-export const submittedPayrollRequestSchema = z.object({
-  request: payrollRequestSummary,
-  isApproverFallback: z.boolean(),
-}) satisfies z.ZodType<ISubmittedPayrollRequest>;
 
 export const pendingApprovalsSchema = z.array(
   z.object({
@@ -155,7 +123,8 @@ export const payrollApprovalSchema = z.object({
   submittedBy: z.string(),
   submittedAt: z.string(),
   documentName: z.string(),
-  inUseBy: z.string().nullable(),
+  inUseBy: z.object({ code: z.string(), companyName: z.string() }).nullable(),
+  isOwnerLocked: z.boolean(),
 }) satisfies z.ZodType<IPayrollApproval>;
 
 /** A select or a date has no `null`: nothing chosen is `''`. */
@@ -178,8 +147,8 @@ export const rehireFormSchema = z.object({
 export type TRehireFormValues = z.input<typeof rehireFormSchema>;
 export type TRehireFormInput = z.output<typeof rehireFormSchema>;
 
-/** The approval dialog: a reason to reject (D3a), the password to approve (QT-03b). */
-export const approvalFormSchema = z.object({ reason: z.string(), password: z.string() });
+/** The confirmation dialog: the reason of a rejection (D3a); confirming asks for the password apart. */
+export const approvalFormSchema = z.object({ reason: z.string() });
 
 export type TApprovalFormValues = z.input<typeof approvalFormSchema>;
 

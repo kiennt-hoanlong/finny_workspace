@@ -6,6 +6,8 @@ Ngày 2026-12-10 đã cập nhật lên v2.39: use case 4.1 đến 4.5; trong `r
 
 Ngày 2026-12-25 (TASK-1359) đã cập nhật riêng các đoạn về hồ sơ người đã nghỉ trước khi dùng Finny (QT-43.8) theo `finny-tai-lieu-ba`, `docs/r0-fin-01.md`, commit 5f69317: `rules.md` (QT-43.8, QT-21 ý b, Bảng 3.3b, 3.6, 3.8), `uc-4-08-quan-ly-ho-so-nhan-vien.md`, `sequences.md` (biểu đồ 16), `use-cases.md` (nhóm C), `system-jobs.md` (việc 00:00, 02:00).
 
+Ngày 2026-12-25 (TASK-1353) đã chép lại từ bản BA trong repo `finny-tai-lieu-ba` (`docs/r0-fin-01.md` @5f69317) các đoạn về đề nghị đổi tài khoản nhận lương và dấu "Là Bộ phận Nhân sự": xem dòng "Cập nhật 2026-12-25" ở đầu `rules.md`, `overview.md`, `examples-and-nfr.md`, `uc-4-02`, `uc-4-07`, `uc-4-08`; `sequences.md` (biểu đồ 9, 11, 15, 16) và `use-cases.md` đã soát lại theo đó. Từ ngày này bản gốc để đối chiếu là repo BA, không còn là artifact.
+
 - Đặc tả gốc: [tài liệu bàn giao R0](https://claude.ai/artifact/PGmuWENSWmtMtWFcVkxR88)
 - Figma: [page FIN-01](https://www.figma.com/design/7PUbmoUj7hNky7AcbRKt8d/?node-id=382-697), màn hình lối vào [382:700](https://www.figma.com/design/7PUbmoUj7hNky7AcbRKt8d/?node-id=382-700)
 
@@ -21,7 +23,7 @@ Ngày 2026-12-25 (TASK-1359) đã cập nhật riêng các đoạn về hồ sơ
 | UC | Tên | Figma | Quy tắc áp dụng |
 | --- | --- | --- | --- |
 | 4.1 | [Đăng nhập và đăng xuất](uc-4-01-dang-nhap-va-dang-xuat.md) | [382:706](https://www.figma.com/design/7PUbmoUj7hNky7AcbRKt8d/?node-id=382-706) | QT-01, QT-03 đến QT-08, QT-10, QT-43.4, QT-48 |
-| 4.2 | [Đổi mật khẩu và xem hồ sơ của mình](uc-4-02-doi-mat-khau-va-xem-ho-so-cua-minh.md) | [382:732](https://www.figma.com/design/7PUbmoUj7hNky7AcbRKt8d/?node-id=382-732) | QT-03, QT-04, QT-05, QT-07, QT-08, QT-21, QT-21a, QT-33, QT-44.2, QT-44.8, QT-46. |
+| 4.2 | [Đổi mật khẩu và xem hồ sơ của mình](uc-4-02-doi-mat-khau-va-xem-ho-so-cua-minh.md) | [382:732](https://www.figma.com/design/7PUbmoUj7hNky7AcbRKt8d/?node-id=382-732) | QT-03, QT-03b, QT-04, QT-05, QT-07, QT-08, QT-21, QT-21a, QT-33, QT-44.1, QT-44.2, QT-44.5, QT-44.6, QT-44.8, QT-46. |
 | 4.3 | [Chuyển pháp nhân làm việc](uc-4-03-chuyen-phap-nhan-lam-viec.md) | [382:906](https://www.figma.com/design/7PUbmoUj7hNky7AcbRKt8d/?node-id=382-906) | QT-08, QT-16, QT-26 |
 | 4.4 | [Thêm và sửa người dùng](uc-4-04-them-va-sua-nguoi-dung.md) | [382:920](https://www.figma.com/design/7PUbmoUj7hNky7AcbRKt8d/?node-id=382-920) | QT-01 đến QT-05, QT-03b, QT-07, QT-19, QT-32, QT-33, QT-34, QT-46. |
 | 4.5 | [Khóa và mở khóa người dùng](uc-4-05-khoa-va-mo-khoa-nguoi-dung.md) | [382:1101](https://www.figma.com/design/7PUbmoUj7hNky7AcbRKt8d/?node-id=382-1101) | QT-02, QT-03b, QT-04, QT-05, QT-07, QT-09, QT-10, QT-10a, QT-11, QT-23.4, QT-33, QT-34, QT-43, QT-46, QT-48. |

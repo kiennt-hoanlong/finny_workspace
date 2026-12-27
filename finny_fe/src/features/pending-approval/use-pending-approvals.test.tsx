@@ -14,6 +14,7 @@ import { usePendingApprovalCount } from './use-pending-approvals';
 
 const PAYROLL_API = '*/api/backend/payroll-requests/pending-for-me';
 const CODE_CHANGE_API = '*/api/backend/partner-code-changes/waiting-for-me';
+const STATUS_API = '*/api/backend/me/approver-status';
 
 const ApprovalCount = () => <output>{String(usePendingApprovalCount())}</output>;
 
@@ -66,7 +67,7 @@ describe('usePendingApprovalCount', () => {
       http.get('*/api/backend/auth/me', () =>
         HttpResponse.json({ ...sessionUserFixture, ...state }),
       ),
-      ...[PAYROLL_API, CODE_CHANGE_API].map((path) =>
+      ...[PAYROLL_API, CODE_CHANGE_API, STATUS_API].map((path) =>
         http.get(path, () => {
           read(path);
           return HttpResponse.json({}, { status: 403 });
@@ -78,5 +79,31 @@ describe('usePendingApprovalCount', () => {
     await waitFor(() => expect(queryClient.getQueryData(authKeys.session)).toBeTruthy());
     await waitFor(() => expect(queryClient.isFetching()).toBe(0));
     expect(read).not.toHaveBeenCalled();
+  });
+
+  it('counts nothing, and reads no list, for someone who is not asked to decide requests (H76)', async () => {
+    const read = vi.fn();
+    server.use(
+      http.get(STATUS_API, () => HttpResponse.json({ showsPendingApprovals: false })),
+      ...[PAYROLL_API, CODE_CHANGE_API].map((path) =>
+        http.get(path, () => {
+          read(path);
+          return HttpResponse.json([pendingApprovalFixture]);
+        }),
+      ),
+    );
+    const { queryClient } = renderCount();
+
+    await waitFor(() => expect(queryClient.isFetching()).toBe(0));
+    expect(screen.getByRole('status')).toHaveTextContent('null');
+    expect(read).not.toHaveBeenCalled();
+  });
+
+  it('counts nothing while it is not known whether the user decides requests', async () => {
+    server.use(http.get(STATUS_API, () => HttpResponse.json({}, { status: 500 })));
+    const { queryClient } = renderCount();
+
+    await waitFor(() => expect(queryClient.isFetching()).toBe(0));
+    expect(screen.getByRole('status')).toHaveTextContent('null');
   });
 });

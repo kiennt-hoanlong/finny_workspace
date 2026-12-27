@@ -1,6 +1,8 @@
 # FIN-01 UC 4.7 Khai báo phòng ban
 
 > Chép từ đặc tả FIN-01 v2.5 ([tài liệu bàn giao R0](https://claude.ai/artifact/PGmuWENSWmtMtWFcVkxR88)), lấy ngày 2026-12-09. Bản gốc là artifact đó; BA cập nhật thì chép lại, không sửa tay ở đây.
+>
+> Cập nhật 2026-12-25 (TASK-1353): luồng chính bước 3, 4, ngoại lệ 3f (nối sau 3e, 3e giữ bản cũ) và dòng 6 của Bảng 4.7 chép lại từ `finny-tai-lieu-ba/docs/r0-fin-01.md` @5f69317. Câu "Đổi Phòng ban cha cũng gửi như bước 3" ở bước 4 nằm trong đoạn chép nhưng chưa làm (ngoài phạm vi TASK-1353). Wireframe biểu mẫu chưa có ô "Là Bộ phận Nhân sự". Phần còn lại vẫn theo bản cũ.
 
 ### 4.7 Khai báo phòng ban
 
@@ -70,8 +72,8 @@
 
 1. Hệ thống hiện cây phòng ban của pháp nhân đang làm việc: mã, tên, trưởng phòng, số nhân viên (chỉ đếm hồ sơ Đang làm việc), trạng thái. Cây sắp theo mã phòng ban trong từng cấp.
 2. Người có quyền Tạo bấm "Thêm phòng ban", nhập thông tin theo Bảng 4.7, bấm "Lưu".
-3. Hệ thống kiểm tra dữ liệu (các bước 3a đến 3e), báo mọi trường sai cùng một lần. Hợp lệ thì hệ thống lưu phòng ban vào pháp nhân đang làm việc, ghi **nhật ký truy cập** và hiện câu ở Bảng 3.6. Có chọn trưởng phòng thì hệ thống **gửi ngay** **thông báo kiểm soát** cho **Tổng giám đốc** của pháp nhân (QT-17, Bảng 3.3a).
-4. Người có quyền Sửa bấm "Sửa" để đổi thông tin, trừ mã phòng ban chỉ xem (QT-17). Hệ thống kiểm tra như bước 3, chỉ kiểm các ô vừa đổi giá trị, lưu và ghi nhật ký truy cập. Đổi trưởng phòng, hoặc bỏ trống ô Trưởng phòng đang có người, thì gửi thông báo kiểm soát như bước 3 (QT-17, Bảng 3.3a).
+3. Hệ thống kiểm tra dữ liệu (các bước 3a đến 3f), báo mọi trường sai cùng một lần. Hợp lệ thì hệ thống lưu phòng ban vào pháp nhân đang làm việc và hiện câu ở Bảng 3.6. Có chọn trưởng phòng, hoặc có đánh dấu "Là Bộ phận Nhân sự", thì hệ thống **gửi ngay** **thông báo kiểm soát** cho **Tổng giám đốc** của pháp nhân (QT-17, QT-17 h, Bảng 3.3a).
+4. Người có quyền Sửa bấm "Sửa" để đổi thông tin, trừ mã phòng ban chỉ xem (QT-17). Hệ thống kiểm tra như bước 3, chỉ kiểm các ô vừa đổi giá trị, lưu. Đổi trưởng phòng, hoặc bỏ trống ô Trưởng phòng đang có người, thì gửi thông báo kiểm soát như bước 3 (QT-17, Bảng 3.3a). Đặt hoặc bỏ dấu "Là Bộ phận Nhân sự" cũng gửi như bước 3 (QT-17 h). Đổi Phòng ban cha cũng gửi như bước 3 (QT-17 e, Bảng 3.3a).
 5. Người có quyền Xóa bấm "Ngừng dùng" hoặc "Dùng lại" (QT-20, bước 5a, 5b). Hệ thống lưu và ghi nhật ký truy cập.
 6. Người có quyền Xóa bấm "Xóa" với phòng ban tạo nhầm. Hệ thống kiểm tra QT-20 rồi hỏi "Xóa phòng ban Bộ phận QC? Việc này không hoàn tác được". Người đó xác nhận thì hệ thống xóa.
 7. Người có quyền Xem chọn một phòng ban trên cây, bấm "Lịch sử thay đổi" để xem các lần sửa, kể cả đổi trưởng phòng (QT-34, Bảng 3.8).
@@ -82,7 +84,7 @@
 2. 3b. Mã đã có trong pháp nhân đang làm việc: hiện "Mã phòng ban đã được dùng trong pháp nhân này. Hãy chọn mã khác", không lưu (QT-17).
 3. 3c. Phòng ban cha tạo vòng, hoặc đang Ngừng dùng: phòng ban Ngừng dùng không có trong danh sách chọn. Nếu yêu cầu vẫn gửi tới, hoặc chọn tạo vòng, hiện "Phòng ban cha không hợp lệ vì tạo vòng lặp trong cây phòng ban hoặc đang ngừng dùng. Hãy chọn phòng ban khác", không lưu (QT-17).
 4. 3d. Trưởng phòng không đạt QT-17: người đó không có trong danh sách chọn. Nếu yêu cầu vẫn gửi tới, hệ thống báo theo nguyên nhân, không lưu. Không có hồ sơ Đang làm việc tại pháp nhân: "Người này không có hồ sơ nhân viên đang làm việc tại pháp nhân này. Hãy chọn trưởng phòng khác". Hồ sơ chưa nối **tài khoản người dùng**: "Hồ sơ của người này chưa nối tài khoản đăng nhập. Hãy nối tài khoản ở hồ sơ nhân viên trước, hoặc chọn trưởng phòng khác". Tài khoản đã khóa: "Tài khoản Trưởng bộ phận QC đã bị khóa. Hãy chọn người khác". Người thao tác chọn chính mình, trái QT-17g: "Bạn không tự đặt mình làm trưởng phòng được. Hãy nhờ người khác giữ vai trò Nhân sự".
-5. 3e. Trưởng phòng được chọn chưa giữ vai trò Quản lý ở pháp nhân này: hệ thống vẫn lưu. Hệ thống hiện lưu ý, không chặn: "Người này chưa giữ vai trò Quản lý ở pháp nhân này nên phiếu của phòng ban sẽ do Tổng giám đốc duyệt. Hãy báo quản trị viên nếu cần gán vai trò" (QT-26.1c).
+5. 3e. Trưởng phòng được chọn chưa giữ vai trò Quản lý ở pháp nhân này: hệ thống vẫn lưu. Hệ thống hiện lưu ý, không chặn: "Người này chưa giữ vai trò Quản lý ở pháp nhân này nên phiếu của phòng ban sẽ do Tổng giám đốc duyệt. Hãy báo quản trị viên nếu cần gán vai trò" (QT-26.1c). <br>3f. Đặt dấu "Là Bộ phận Nhân sự" cho phòng thứ hai trong cùng pháp nhân (QT-17 h: nhiều nhất một phòng): hiện "Mindra đã có phòng mang dấu Bộ phận Nhân sự là NS. Hãy bỏ dấu ở phòng đó trước", không lưu.
 6. 5a. Ngừng dùng phòng ban còn phòng ban con đang dùng: hiện "Phòng ban còn phòng ban con đang dùng. Hãy ngừng dùng các phòng ban con trước", không đổi (QT-20).
 7. 5b. Dùng lại phòng ban con khi phòng ban cha đang Ngừng dùng: hiện "Phòng ban cha PT đang ngừng dùng. Hãy dùng lại phòng ban cha trước", không đổi (QT-20).
 8. 6a. Phòng ban đã được dùng: hiện "Phòng ban đã được dùng nên không xóa được. Hãy ngừng dùng phòng ban này", không xóa (QT-20).
@@ -106,4 +108,5 @@ Mỗi dòng luồng ngoại lệ ở trên là một lần kiểm; câu báo ph�
 | 3 | Tên phòng ban | Tên hiện trên **chứng từ** và cây phòng ban. | Chữ, tối đa 200 ký tự | Có | Bộ phận QC |
 | 4 | Phòng ban cha | Theo QT-17. <br>Để trống nếu là cấp cao nhất. | Chọn từ cây phòng ban | Không | |
 | 5 | Trưởng phòng | Theo QT-17 | Chọn từ danh sách **người dùng** | Không | Trưởng bộ phận QC |
+| 6 | Là Bộ phận Nhân sự | Ô đánh dấu theo QT-17 h. Mỗi pháp nhân nhiều nhất một phòng ban có dấu. | Ô đánh dấu | Không | Bỏ trống |
 

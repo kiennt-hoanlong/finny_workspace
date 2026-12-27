@@ -45,6 +45,11 @@ export interface IDepartment {
   parentId: string | null;
   head: IDepartmentHead | null;
   status: EDepartmentStatus;
+  /**
+   * "Là Bộ phận Nhân sự" (QT-17 h): the head of this department confirms payroll account requests
+   * (QT-44.5). At most one department a company carries the mark.
+   */
+  isHrDepartment: boolean;
   /** Sent back with an edit: a save is refused when someone else saved in between. */
   updatedAt: string;
 }
@@ -70,6 +75,8 @@ export interface ICreateDepartmentInput {
   name: string;
   parentId: string | null;
   headEmployeeId: string | null;
+  /** Left out: not marked. A second marked department of the company is refused (3f). */
+  isHrDepartment?: boolean;
 }
 
 /**
@@ -80,6 +87,8 @@ export interface IUpdateDepartmentInput {
   name: string;
   parentId: string | null;
   headEmployeeId: string | null;
+  /** Left out: the mark stays as it is. */
+  isHrDepartment?: boolean;
   /** `updatedAt` of the row the form was opened with. */
   updatedAt: string;
 }

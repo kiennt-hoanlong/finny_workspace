@@ -1,40 +1,19 @@
 import { useState } from 'react';
 
-import { EPayrollRequestStatus } from '@finny/shared';
 import { useTranslation } from 'react-i18next';
 
-import { formatVnDate } from '@/lib';
-import {
-  Badge,
-  Card,
-  CardHeader,
-  CardTitle,
-  cn,
-  DataGrid,
-  GridBody,
-  GridCell,
-  GridHead,
-  GridHeaderCell,
-  GridRow,
-  Select,
-  SelectOption,
-} from '@mindra-ui';
+import { PayrollRequestsTable, PayrollRequestStatusFilter } from '@/features/payroll-request';
+import { Card, CardHeader, CardTitle, cn } from '@mindra-ui';
 
 import { usePayrollRequestsQuery } from '../use-payroll-requests';
 import styles from './employee.module.css';
 
-import type { TBadgeVariant } from '@mindra-ui';
-
-const STATUS_VARIANTS = {
-  [EPayrollRequestStatus.Pending]: 'warning',
-  [EPayrollRequestStatus.Approved]: 'success',
-  [EPayrollRequestStatus.Rejected]: 'destructive',
-  [EPayrollRequestStatus.Withdrawn]: 'secondary',
-} as const satisfies Record<EPayrollRequestStatus, TBadgeVariant>;
+import type { EPayrollRequestStatus } from '@finny/shared';
 
 /**
- * "Đề nghị đổi tài khoản nhận lương" (step Đ5, Figma 736:295904): every request of the record, in
- * any state, numbers masked. The documents open with TASK-1148: only their names show.
+ * "Đề nghị đổi tài khoản nhận lương" (sending step 5, Figma 736:295904): every request of the
+ * record, in any state, in the table "Hồ sơ của tôi" shows its owner (Bảng 3.8). "Mở" shows to
+ * whoever holds the HR role at the record's company (QT-44.2 g).
  */
 export const PayrollRequestsCard = ({ employeeId }: { employeeId: string }) => {
   const { t } = useTranslation('employee');
@@ -45,63 +24,10 @@ export const PayrollRequestsCard = ({ employeeId }: { employeeId: string }) => {
     <Card className={cn(styles.card, styles.wide)}>
       <CardHeader className={styles.cardHeader}>
         <CardTitle>{t('requests.title')}</CardTitle>
-        <Select
-          aria-label={t('requests.statusFilter')}
-          onChange={(event) => setStatus(event.target.value as EPayrollRequestStatus | '')}
-          value={status}
-        >
-          <SelectOption value="">
-            {t('format.filterValue', { label: t('requests.statusFilter'), value: t('filter.all') })}
-          </SelectOption>
-          {Object.values(EPayrollRequestStatus).map((value) => (
-            <SelectOption key={value} value={value}>
-              {t('format.filterValue', {
-                label: t('requests.statusFilter'),
-                value: t(`requestStatus.${value}`),
-              })}
-            </SelectOption>
-          ))}
-        </Select>
+        <PayrollRequestStatusFilter onChange={setStatus} value={status} />
       </CardHeader>
       {rows && rows.length > 0 ? (
-        <DataGrid className={styles.table}>
-          <GridHead>
-            <GridRow>
-              <GridHeaderCell>{t('requests.submittedAt')}</GridHeaderCell>
-              <GridHeaderCell>{t('requests.kind')}</GridHeaderCell>
-              <GridHeaderCell>{t('requests.newAccountNo')}</GridHeaderCell>
-              <GridHeaderCell className={styles.wideOnly}>{t('requests.bank')}</GridHeaderCell>
-              <GridHeaderCell className={styles.wideOnly}>
-                {t('requests.submittedBy')}
-              </GridHeaderCell>
-              <GridHeaderCell className={styles.wideOnly}>{t('requests.decidedBy')}</GridHeaderCell>
-              <GridHeaderCell>{t('requests.status')}</GridHeaderCell>
-              <GridHeaderCell className={styles.wideOnly}>
-                {t('requests.rejectReason')}
-              </GridHeaderCell>
-              <GridHeaderCell className={styles.wideOnly}>{t('requests.document')}</GridHeaderCell>
-            </GridRow>
-          </GridHead>
-          <GridBody>
-            {rows.map((row) => (
-              <GridRow key={row.id}>
-                <GridCell>{formatVnDate(new Date(row.submittedAt))}</GridCell>
-                <GridCell>{t(`requestKind.${row.kind}`)}</GridCell>
-                <GridCell>{row.newAccountNo}</GridCell>
-                <GridCell className={styles.wideOnly}>{row.newBank?.name}</GridCell>
-                <GridCell className={styles.wideOnly}>{row.submittedBy}</GridCell>
-                <GridCell className={styles.wideOnly}>{row.decidedBy}</GridCell>
-                <GridCell type="status">
-                  <Badge variant={STATUS_VARIANTS[row.status]}>
-                    {t(`requestStatus.${row.status}`)}
-                  </Badge>
-                </GridCell>
-                <GridCell className={styles.wideOnly}>{row.rejectReason}</GridCell>
-                <GridCell className={styles.wideOnly}>{row.documentName}</GridCell>
-              </GridRow>
-            ))}
-          </GridBody>
-        </DataGrid>
+        <PayrollRequestsTable rows={rows} />
       ) : (
         <p className={cn(styles.empty, 'mindra-text-sm-regular')}>{t('requests.empty')}</p>
       )}

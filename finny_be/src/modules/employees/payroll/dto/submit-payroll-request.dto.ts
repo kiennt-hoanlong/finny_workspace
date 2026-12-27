@@ -19,6 +19,10 @@ import { NullableIdField, NullableTextField } from '../../../../common/dto/form-
 
 /** The body of a request (Bảng 4.8b). Missing pieces are answered by the service, all at once. */
 export class SubmitPayrollRequestDto implements ISubmitPayrollRequestInput {
+  @ApiProperty({ format: 'uuid', description: "A record linked to the caller's own account" })
+  @IsUUID()
+  employeeId!: string;
+
   @ApiProperty({ enum: EPayrollRequestKind })
   @IsIn(Object.values(EPayrollRequestKind))
   kind!: EPayrollRequestKind;
@@ -37,7 +41,10 @@ export class SubmitPayrollRequestDto implements ISubmitPayrollRequestInput {
   @MaxLength(PAYROLL_REQUEST_REASON_MAX_LENGTH)
   reason!: string;
 
-  @ApiProperty({ format: 'uuid', description: 'What `POST /employee-documents` answered' })
+  @ApiProperty({
+    format: 'uuid',
+    description: '`storedFileId` of what `POST /me/payroll-documents` answered',
+  })
   @ValidateIf((_object: object, value: unknown) => value !== '')
   @IsUUID()
   documentId!: string;

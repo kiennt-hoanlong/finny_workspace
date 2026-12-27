@@ -7,30 +7,38 @@ import {
   EEmployeeWarning,
   EPayrollRequestKind,
   EPayrollRequestStatus,
+  EPermissionAction,
+  hasPermission,
   ISubmittedPayrollRequest,
   normalizePersonalNumber,
 } from '@finny/shared';
-import { HttpStatus, Injectable } from '@nestjs/common';
+import { HttpStatus, Injectable, NotFoundException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PiiCipherService } from '../../../common/crypto/pii-cipher.service';
 import { PiiHashService } from '../../../common/crypto/pii-hash.service';
 import { AppException } from '../../../common/exceptions/app.exception';
-import { fieldsRejected } from '../../../common/exceptions/fields-rejected';
+import { fieldError, fieldsRejected } from '../../../common/exceptions/fields-rejected';
 import { IAuditContext } from '../../../common/interfaces/audit-context.interface';
 import { IAuthUser } from '../../../common/interfaces/auth-user.interface';
+import { displayCompanyName } from '../../../common/rules/company-name';
 import { isForeignKeyViolation } from '../../../database/prisma-errors';
 import { PrismaService } from '../../../database/prisma.service';
+import { PermissionsService } from '../../access-control/permissions.service';
 import { AuditLogService } from '../../audit-log/audit-log.service';
-import { EmployeeAccessService } from '../employee-access.service';
 import { isRequestAlreadyPending } from '../employee.errors';
 import { BankDocumentsService } from './bank-documents.service';
-import { findApproverHolders, findOwnerIds } from './payroll-request-store';
+import {
+  composeOtherPersonWhere,
+  findConfirmerDirectory,
+  findOwnerIds,
+} from './payroll-request-store';
 import {
   checkPayrollRequestFields,
-  chooseApprover,
-  IApproverChoice,
+  chooseConfirmer,
+  IConfirmerChoice,
   ICurrentPayrollAccount,
   IPayrollRequestFields,
+  isUsualConfirmer,
 } from './payroll-request.rules';
 
 const conflict = (code: EApiErrorCode, message: string, mentions: string[] = []): AppException =>
@@ -42,18 +50,6 @@ export interface IPayrollRequestDraft extends IPayrollRequestFields {
   acknowledged: readonly string[];
 }
 
-/** What a request is written from: the record as it stands, read in the same transaction. */
-interface IRecordForRequest {
-  id: string;
-  code: string;
-  companyId: string;
-  userId: string | null;
-  citizenIdHash: string | null;
-  bankId: string | null;
-  bankAccountNo: string | null;
-  bankAccountHolder: string | null;
-}
-
 const RECORD_SELECT = {
   id: true,
   code: true,
@@ -63,13 +59,61 @@ const RECORD_SELECT = {
   bankId: true,
   bankAccountNo: true,
   bankAccountHolder: true,
+  company: { select: { status: true } },
+} as const satisfies Prisma.EmployeeSelect;
+
+/** What a request is written from: the record as it stands, read in the same transaction. */
+type TRecordForRequest = Prisma.EmployeeGetPayload<{ select: typeof RECORD_SELECT }>;
+
+/** The record another person's account number was found on (Đ2f, Đ2g). */
+interface IOtherRecord {
+  code: string;
+  companyId: string;
+  company: { name: string; shortName: string | null };
+}
+
+const OTHER_RECORD_SELECT = {
+  code: true,
+  companyId: true,
+  company: { select: { name: true, shortName: true } },
 } as const satisfies Prisma.EmployeeSelect;
 
 /**
- * Sending a payroll account request (FIN-01 UC 4.8, sequence diagram 9, Đ1a to Đ2h) and taking it
- * back (step 3, Đ3a). Nobody changes a payroll account directly: every change waits for another
- * person to approve it (QT-44.2).
+ * Đ2f, Đ2g, raised where the rules are read. Its sentence names the other record only to a caller
+ * who may see it, which is looked up once the transaction is over.
  */
+class DuplicateAccountWarning extends Error {
+  constructor(
+    readonly code: EEmployeeWarning,
+    readonly other: IOtherRecord,
+  ) {
+    super('The account number is known for another record');
+  }
+}
+
+/** Everything a request is written from, once every rule of Đ2a to Đ2h let it through. */
+interface IPreparedRequest {
+  record: TRecordForRequest;
+  accountNo: string | null;
+  accountNoHash: string | null;
+  document: { id: string; fileName: string };
+  confirmer: IConfirmerChoice & {
+    /** The company the role is held at, as the sentence "Đã gửi" names it. */
+    companyName: string;
+    /** Not the usual confirmer of Bảng 3.2: a substitute of QT-44.5 d. */
+    isFallback: boolean;
+  };
+}
+
+/**
+ * Sending a payroll account request (FIN-01 UC 4.8, sequence diagram 9, Đ1a to Đ2h) and taking it
+ * back (step 3, Đ3a). Only for a record linked to the caller's own account, at whatever company
+ * (QT-44.2 a, i); nobody changes a payroll account directly, every change waits for another person
+ * to decide it (QT-44.2 b).
+ */
+/** Who sends or withdraws: the session's user, with whether they resigned everywhere. */
+export type TPayrollSender = Pick<IAuthUser, 'id' | 'hasResigned'>;
+
 @Injectable()
 export class PayrollRequestSubmissionsService {
   constructor(
@@ -78,89 +122,66 @@ export class PayrollRequestSubmissionsService {
     private readonly hasher: PiiHashService,
     private readonly documents: BankDocumentsService,
     private readonly auditLog: AuditLogService,
-    private readonly access: EmployeeAccessService,
+    private readonly permissions: PermissionsService,
   ) {}
 
-  /** Steps 1, 2 of sending, for a record of the working company. The password was checked. */
+  /**
+   * Step 2 before the password is asked for: the refusals and the warnings of sending, read as
+   * sending reads them. Nothing is written, the document stays free.
+   */
+  async check(sender: TPayrollSender, draft: IPayrollRequestDraft): Promise<void> {
+    await this.answer(sender, () =>
+      this.prisma.$transaction(async (tx) => {
+        await this.prepare(tx, sender.id, draft);
+      }),
+    );
+  }
+
+  /** Steps 1, 2 of sending. The password was checked. */
   async submit(
-    user: IAuthUser,
-    companyId: string,
+    sender: TPayrollSender,
     draft: IPayrollRequestDraft,
     audit: IAuditContext,
   ): Promise<ISubmittedPayrollRequest> {
-    await this.access.assertInCompany(
-      companyId,
-      draft.employeeId,
-      audit,
-      `/employees/${draft.employeeId}/payroll-requests`,
+    return this.answer(sender, () =>
+      this.prisma.serializable(async (tx) =>
+        this.write(tx, sender.id, await this.prepare(tx, sender.id, draft), draft, audit),
+      ),
     );
-    try {
-      return await this.prisma.serializable(async (tx) => {
-        const record = await tx.employee.findFirst({
-          where: { id: draft.employeeId, companyId },
-          select: RECORD_SELECT,
-        });
-        if (!record) {
-          throw new AppException(HttpStatus.NOT_FOUND, EApiErrorCode.NotFound, 'Not found');
-        }
-        const pending = await tx.payrollAccountRequest.count({
-          where: { employeeId: record.id, status: EPayrollRequestStatus.Pending },
-        });
-        if (pending > 0) {
-          throw conflict(EApiErrorCode.PayrollRequestPending, 'A request already waits');
-        }
-        return this.writeRequest(tx, user, record, draft, audit);
-      });
-    } catch (error) {
-      // Đ2e: a request for the record committed first; the index keeps only one waiting.
-      if (isRequestAlreadyPending(error)) {
-        throw conflict(EApiErrorCode.PayrollRequestPending, 'A request already waits');
-      }
-      // E22: the record was deleted after it was read.
-      if (isForeignKeyViolation(error, 'employeeId')) {
-        throw new AppException(HttpStatus.NOT_FOUND, EApiErrorCode.NotFound, 'Not found');
-      }
-      throw error;
-    }
   }
 
   /**
-   * The request a new record starts with (UC 4.8 step 4), written in the transaction that creates
-   * the record. Its three fields stay empty until the request is approved.
+   * Step 3: only the sender, while it waits (QT-44.6 c); a closed one answers Đ3a. Someone who
+   * resigned everywhere withdraws for their own record only (QT-43.4 e).
    */
-  async submitForNewRecord(
-    tx: Prisma.TransactionClient,
-    user: IAuthUser,
-    employeeId: string,
-    draft: Omit<IPayrollRequestDraft, 'employeeId'>,
-    audit: IAuditContext,
-  ): Promise<ISubmittedPayrollRequest> {
-    const record = await tx.employee.findUniqueOrThrow({
-      where: { id: employeeId },
-      select: RECORD_SELECT,
-    });
-    return this.writeRequest(tx, user, record, { ...draft, employeeId }, audit, false);
-  }
-
-  /** Step 3: only the sender, while it waits (QT-44.6 c); a closed one answers Đ3a. */
-  async withdraw(
-    user: IAuthUser,
-    companyId: string,
-    requestId: string,
-    audit: IAuditContext,
-  ): Promise<void> {
+  async withdraw(sender: TPayrollSender, requestId: string, audit: IAuditContext): Promise<void> {
+    const userId = sender.id;
     await this.prisma.serializable(async (tx) => {
       const request = await tx.payrollAccountRequest.findFirst({
-        where: { id: requestId, employee: { companyId } },
-        select: { id: true, status: true, submittedById: true, employeeId: true },
+        where: {
+          id: requestId,
+          submittedById: userId,
+          ...(sender.hasResigned ? { employee: { userId } } : {}),
+        },
+        select: {
+          status: true,
+          employeeId: true,
+          employee: { select: { companyId: true, company: { select: { status: true } } } },
+        },
       });
-      if (!request || request.submittedById !== user.id) {
-        throw new AppException(HttpStatus.FORBIDDEN, EApiErrorCode.PermissionDenied, 'Not yours');
+      if (!request) {
+        throw new NotFoundException('Payroll account request not found');
       }
-      const withdrawnAt = new Date();
+      if (request.status !== EPayrollRequestStatus.Pending) {
+        throw conflict(EApiErrorCode.PayrollRequestClosed, 'The request no longer waits');
+      }
+      // D3c (QT-16.2 b): nothing of an inactive company changes, a withdrawal included.
+      if (request.employee.company.status !== ECompanyStatus.Active) {
+        throw conflict(EApiErrorCode.CompanyInactive, 'The company is inactive');
+      }
       const { count } = await tx.payrollAccountRequest.updateMany({
         where: { id: requestId, status: EPayrollRequestStatus.Pending },
-        data: { status: EPayrollRequestStatus.Withdrawn, withdrawnAt },
+        data: { status: EPayrollRequestStatus.Withdrawn, withdrawnAt: new Date() },
       });
       if (count === 0) {
         throw conflict(EApiErrorCode.PayrollRequestClosed, 'The request no longer waits');
@@ -170,55 +191,138 @@ export class PayrollRequestSubmissionsService {
         objectType: EAuditObjectType.PayrollAccountRequest,
         module: EAuditModule.Fin01Hr,
         objectId: requestId,
-        companyId,
+        companyId: request.employee.companyId,
         before: { status: EPayrollRequestStatus.Pending },
         after: { status: EPayrollRequestStatus.Withdrawn, employeeId: request.employeeId },
       });
     });
   }
 
-  private async writeRequest(
+  /** Turns what the database and the rules raised into the answers of Đ2e, Đ2f, Đ2g. */
+  private async answer<TResult>(
+    sender: TPayrollSender,
+    work: () => Promise<TResult>,
+  ): Promise<TResult> {
+    try {
+      return await work();
+    } catch (error) {
+      if (error instanceof DuplicateAccountWarning) {
+        throw conflict(
+          error.code,
+          'The account number is known for another record',
+          await this.composeMentions(sender, error.other),
+        );
+      }
+      // Đ2e: a request for the record committed first; the index keeps only one waiting.
+      if (isRequestAlreadyPending(error)) {
+        throw conflict(EApiErrorCode.PayrollRequestPending, 'A request already waits');
+      }
+      // The record was deleted after it was read.
+      if (isForeignKeyViolation(error, 'employeeId')) {
+        throw new NotFoundException('Employee record not found');
+      }
+      throw error;
+    }
+  }
+
+  /**
+   * QT-44.7b a: the other record is named, with its company, to a sender who holds View of the
+   * FIN-01-HR row there. Anyone else reads "một hồ sơ khác": every employee sends requests now.
+   * So does someone who resigned everywhere, whatever role they still hold on paper (QT-43.4 e).
+   */
+  private async composeMentions(sender: TPayrollSender, other: IOtherRecord): Promise<string[]> {
+    if (sender.hasResigned) {
+      return [];
+    }
+    const held = await this.permissions.findHeld(sender.id, other.companyId);
+    return hasPermission(held, EAuditModule.Fin01Hr, EPermissionAction.View)
+      ? [other.code, displayCompanyName(other.company)]
+      : [];
+  }
+
+  /**
+   * Đ1a to Đ2h in the order the form shows them: the record is the caller's own, its company is
+   * active (QT-16.2 a), nothing waits (Đ2e), the fields (Đ2a to Đ2c), the warnings (Đ2f, Đ2g), the
+   * document (Đ2h); then who confirms. Reads only.
+   */
+  private async prepare(
     tx: Prisma.TransactionClient,
-    user: IAuthUser,
-    record: IRecordForRequest,
+    userId: string,
     draft: IPayrollRequestDraft,
-    audit: IAuditContext,
-    isReasonRequired = true,
-  ): Promise<ISubmittedPayrollRequest> {
+  ): Promise<IPreparedRequest> {
+    const record = await tx.employee.findFirst({
+      where: { id: draft.employeeId, userId },
+      select: RECORD_SELECT,
+    });
+    if (!record) {
+      throw new NotFoundException('Employee record not found');
+    }
+    if (record.company.status !== ECompanyStatus.Active) {
+      throw conflict(EApiErrorCode.CompanyInactive, 'The company is inactive');
+    }
+    const pending = await tx.payrollAccountRequest.count({
+      where: { employeeId: record.id, status: EPayrollRequestStatus.Pending },
+    });
+    if (pending > 0) {
+      throw conflict(EApiErrorCode.PayrollRequestPending, 'A request already waits');
+    }
     const current = this.currentAccountOf(record);
-    const errors = checkPayrollRequestFields(draft, current, { isReasonRequired });
+    // Step 1 (H1a, H1b): only what the page offers for the record, also when the route is called.
+    if ((draft.kind === EPayrollRequestKind.Add) === (current !== null)) {
+      throw fieldsRejected([fieldError('kind', EApiErrorCode.PayrollRequestKindMismatch)]);
+    }
+    const errors = checkPayrollRequestFields(draft, current);
     if (errors.length > 0) {
       throw fieldsRejected(errors);
     }
     const isRemoval = draft.kind === EPayrollRequestKind.Remove;
+    const bank = isRemoval
+      ? null
+      : await tx.bank.findUnique({ where: { id: draft.bankId ?? '' }, select: { id: true } });
+    if (!isRemoval && !bank) {
+      throw fieldsRejected([fieldError('bankId', EApiErrorCode.BankNotInCatalogue)]);
+    }
     const accountNo = isRemoval ? null : normalizePersonalNumber(draft.accountNo ?? '');
     const accountNoHash = this.hasher.hashOrNull(accountNo);
     if (accountNoHash !== null) {
       await this.warnAboutDuplicates(tx, record, accountNoHash, draft.acknowledged);
     }
-    const document = await this.documents.findAttachable(
-      tx,
-      draft.documentId ?? '',
-      user.id,
-      'documentId',
-    );
-    const approver = await this.chooseApprover(tx, record, user.id);
+    const document = await this.documents.findAttachable(tx, draft.documentId ?? '', userId);
+    if (!document) {
+      throw fieldsRejected([fieldError('documentId', EApiErrorCode.BankDocumentInvalid)]);
+    }
+    const confirmer = await this.chooseConfirmer(tx, record, userId);
+    return { record, accountNo, accountNoHash, document, confirmer };
+  }
+
+  private async write(
+    tx: Prisma.TransactionClient,
+    userId: string,
+    { record, accountNo, accountNoHash, document, confirmer }: IPreparedRequest,
+    draft: IPayrollRequestDraft,
+    audit: IAuditContext,
+  ): Promise<ISubmittedPayrollRequest> {
+    const isRemoval = draft.kind === EPayrollRequestKind.Remove;
+    const account = {
+      newBankId: isRemoval ? null : draft.bankId,
+      newHolder: isRemoval ? null : (draft.holder?.trim() ?? null),
+      reason: draft.reason.trim(),
+    };
+    await this.documents.markAttached(tx, document.id);
     const created = await tx.payrollAccountRequest.create({
       data: {
+        ...account,
         employeeId: record.id,
         kind: draft.kind,
         oldBankId: record.bankId,
         oldAccountNo: record.bankAccountNo,
         oldHolder: record.bankAccountHolder,
-        newBankId: isRemoval ? null : draft.bankId,
         newAccountNo: accountNo === null ? null : this.cipher.encrypt(accountNo),
         newAccountNoHash: accountNoHash,
-        newHolder: isRemoval ? null : (draft.holder?.trim() ?? null),
-        reason: draft.reason.trim() || null,
         documentId: document.id,
-        approverRole: approver.role,
-        approverCompanyId: approver.companyId,
-        submittedById: user.id,
+        confirmerRole: confirmer.role,
+        approverCompanyId: confirmer.companyId,
+        submittedById: userId,
       },
       select: { id: true, submittedAt: true, submittedBy: { select: { name: true } } },
     });
@@ -229,16 +333,15 @@ export class PayrollRequestSubmissionsService {
       objectId: created.id,
       companyId: record.companyId,
       after: {
+        ...account,
         employeeId: record.id,
         kind: draft.kind,
-        newBankId: isRemoval ? null : draft.bankId,
         newAccountNo: accountNo,
-        newHolder: isRemoval ? null : (draft.holder?.trim() ?? null),
-        reason: draft.reason.trim() || null,
         documentName: document.fileName,
-        approverRole: approver.role,
-        approverCompanyId: approver.companyId,
-        isApproverFallback: approver.isFallback,
+        confirmerRole: confirmer.role,
+        confirmerCompanyId: confirmer.companyId,
+        isConfirmerFallback: confirmer.isFallback,
+        hasConfirmer: confirmer.userIds.length > 0,
         acknowledged: [...draft.acknowledged],
         status: EPayrollRequestStatus.Pending,
       },
@@ -249,13 +352,21 @@ export class PayrollRequestSubmissionsService {
         kind: draft.kind,
         submittedAt: created.submittedAt.toISOString(),
         submittedBy: created.submittedBy.name,
-        approverRole: approver.role,
+        confirmerRole: confirmer.role,
       },
-      isApproverFallback: approver.isFallback,
+      // QT-44.5 h: with nobody to confirm for now, the sentence says so and the request waits.
+      confirmer:
+        confirmer.userIds.length === 0
+          ? null
+          : {
+              role: confirmer.role,
+              companyName: confirmer.companyName,
+              isOtherCompany: confirmer.companyId !== record.companyId,
+            },
     };
   }
 
-  private currentAccountOf(record: IRecordForRequest): ICurrentPayrollAccount | null {
+  private currentAccountOf(record: TRecordForRequest): ICurrentPayrollAccount | null {
     return record.bankId !== null && record.bankAccountNo !== null
       ? {
           bankId: record.bankId,
@@ -266,30 +377,23 @@ export class PayrollRequestSubmissionsService {
   }
 
   /**
-   * 5j, Đ2f, Đ2g (QT-44.7b a): the number is another record's payroll account, or waits for one,
-   * and that record has another citizen id. Asked once; never blocks.
+   * Đ2f, Đ2g (QT-44.7b a): the number is the payroll account of a record of another person, or
+   * waits for one. Asked once each; never blocks.
    */
   private async warnAboutDuplicates(
     tx: Prisma.TransactionClient,
-    record: IRecordForRequest,
+    record: TRecordForRequest,
     accountNoHash: string,
     acknowledged: readonly string[],
   ): Promise<void> {
-    const other: Prisma.EmployeeWhereInput = {
-      id: { not: record.id },
-      ...(record.citizenIdHash
-        ? { OR: [{ citizenIdHash: null }, { citizenIdHash: { not: record.citizenIdHash } }] }
-        : {}),
-    };
+    const other = composeOtherPersonWhere(record);
     if (!acknowledged.includes(EEmployeeWarning.PayrollAccountInUse)) {
       const inUse = await tx.employee.findFirst({
         where: { ...other, bankAccountNoHash: accountNoHash },
-        select: { code: true },
+        select: OTHER_RECORD_SELECT,
       });
       if (inUse) {
-        throw conflict(EApiErrorCode.PayrollAccountInUse, 'The account pays another record', [
-          inUse.code,
-        ]);
+        throw new DuplicateAccountWarning(EEmployeeWarning.PayrollAccountInUse, inUse);
       }
     }
     if (!acknowledged.includes(EEmployeeWarning.PayrollAccountPending)) {
@@ -299,42 +403,34 @@ export class PayrollRequestSubmissionsService {
           newAccountNoHash: accountNoHash,
           employee: other,
         },
-        select: { employee: { select: { code: true } } },
+        select: { employee: { select: OTHER_RECORD_SELECT } },
       });
       if (waiting) {
-        throw conflict(
-          EApiErrorCode.PayrollAccountPending,
-          'The account waits for another record',
-          [waiting.employee.code],
-        );
+        throw new DuplicateAccountWarning(EEmployeeWarning.PayrollAccountPending, waiting.employee);
       }
     }
   }
 
-  /** Bảng 3.2, QT-44.4, QT-44.5: who decides, read now and fixed for good. */
-  private async chooseApprover(
+  /** Bảng 3.2, QT-44.4, QT-44.5: who confirms, read now and fixed for good. */
+  private async chooseConfirmer(
     tx: Prisma.TransactionClient,
-    record: IRecordForRequest,
+    record: TRecordForRequest,
     senderId: string,
-  ): Promise<IApproverChoice> {
-    const [companies, holders, ownerIds] = await Promise.all([
-      tx.company.findMany({
-        where: { status: ECompanyStatus.Active },
-        select: { id: true, code: true, parentCompanyId: true },
-      }),
-      findApproverHolders(tx),
+  ): Promise<IPreparedRequest['confirmer']> {
+    const [directory, ownerIds] = await Promise.all([
+      findConfirmerDirectory(tx),
       findOwnerIds(tx, record),
     ]);
-    return chooseApprover({
-      recordCompanyId: record.companyId,
-      senderId,
-      ownerIds,
-      companies: companies.map(({ id, code, parentCompanyId }) => ({
-        id,
-        code,
-        isRoot: parentCompanyId === null,
-      })),
-      holders,
+    const facts = { ...directory, recordCompanyId: record.companyId, senderId, ownerIds };
+    const choice = chooseConfirmer(facts);
+    const company = await tx.company.findUniqueOrThrow({
+      where: { id: choice.companyId },
+      select: { name: true, shortName: true },
     });
+    return {
+      ...choice,
+      companyName: displayCompanyName(company),
+      isFallback: !isUsualConfirmer(choice, facts),
+    };
   }
 }

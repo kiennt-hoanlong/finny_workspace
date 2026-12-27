@@ -286,8 +286,9 @@ export class InitialSetupService {
           companyId,
           code: need(codes[department.codeKey], `code for department ${department.name}`),
           name: department.name,
+          isHrDepartment: department.isHrDepartment ?? false,
         },
-        select: { id: true, code: true, name: true },
+        select: { id: true, code: true, name: true, isHrDepartment: true },
       });
       for (const member of department.members) {
         const person = people[member];

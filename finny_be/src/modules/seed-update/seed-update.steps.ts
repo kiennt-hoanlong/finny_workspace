@@ -2,6 +2,7 @@ import { ISeedUpdateStep } from './seed-update-step';
 import { accountAttributesStep } from './steps/account-attributes.step';
 import { accountChartStep } from './steps/account-chart.step';
 import { cashFlowMappingsStep } from './steps/cash-flow-mappings.step';
+import { hrDepartmentFlagStep } from './steps/hr-department-flag.step';
 import { misaLookupStep } from './steps/misa-lookup.step';
 import { pctCustomFormStep } from './steps/pct-custom-form.step';
 import { reportLinesStep } from './steps/report-lines.step';
@@ -20,4 +21,5 @@ export const SEED_UPDATE_STEPS: readonly ISeedUpdateStep[] = [
   sampleEntriesStep,
   cashFlowMappingsStep,
   misaLookupStep,
+  hrDepartmentFlagStep,
 ];

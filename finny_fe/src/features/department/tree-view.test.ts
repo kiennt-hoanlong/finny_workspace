@@ -11,6 +11,7 @@ const row = (id: string, depth: number): IDepartmentTreeRow => ({
   parentId: null,
   head: null,
   status: EDepartmentStatus.Active,
+  isHrDepartment: false,
   updatedAt: '2027-01-05T02:00:00.000Z',
   depth,
   activeEmployeeCount: 0,
