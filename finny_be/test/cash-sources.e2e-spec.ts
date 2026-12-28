@@ -237,8 +237,8 @@ describe('FIN-02 UC 4.16 and FIN-21 UC 4.9: cash sources and the CEO', () => {
     });
 
     it.each([
-      ['US-21 R03 no account number', { accountNumber: null }, ['accountNumber']],
-      ['US-21 R04 neither', { bankId: null, accountNumber: null }, ['bankId', 'accountNumber']],
+      ['R118 no account number', { accountNumber: null }, ['accountNumber']],
+      ['R119 neither', { bankId: null, accountNumber: null }, ['bankId', 'accountNumber']],
     ])('%s is 3c under each field missing', async (_case, rest, fields) => {
       const reply = await check(rest);
 
@@ -251,7 +251,7 @@ describe('FIN-02 UC 4.16 and FIN-21 UC 4.9: cash sources and the CEO', () => {
       );
     });
 
-    it('US-21 E01 R02 tells 3d under each negative amount and 3e beside it, saving nothing', async () => {
+    it('E106 R117 tells 3d under each negative amount and 3e beside it, saving nothing', async () => {
       const both = { minBalance: -1, maxCashBalance: -1 };
       const cashBox = {
         kind: 'CASH',
@@ -284,25 +284,22 @@ describe('FIN-02 UC 4.16 and FIN-21 UC 4.9: cash sources and the CEO', () => {
     });
 
     it.each([
-      ['H02 R05 the bank picked, not the name sent with it', true, 'MoMo', 'Vietcombank', null],
-      ['H03 the name typed', false, 'MoMo', 'MoMo', 'MoMo'],
-    ])(
-      'US-21 an e-wallet keeps %s, and the CEO reads it',
-      async (_case, isPicked, typed, told, kept) => {
-        const picked = isPicked ? bankId : null;
-        const source = sourceOf(
-          await send(ktt, { kind: 'E_WALLET', bankId: picked, walletProvider: typed }),
-        );
+      ['H115 R120 the bank picked, not the name sent with it', true, 'MoMo', 'Vietcombank', null],
+      ['H116 the name typed', false, 'MoMo', 'MoMo', 'MoMo'],
+    ])('an e-wallet keeps %s, and the CEO reads it', async (_case, isPicked, typed, told, kept) => {
+      const picked = isPicked ? bankId : null;
+      const source = sourceOf(
+        await send(ktt, { kind: 'E_WALLET', bankId: picked, walletProvider: typed }),
+      );
 
-        expect(
-          await app.prisma.cashSource.findUniqueOrThrow({ where: { id: source.id } }),
-        ).toMatchObject({ bankId: picked, walletProvider: kept });
-        // What the CEO reads stands in `items` (approvals.service, `submit`).
-        expect((await pendingRequest(source.id)).changes).toMatchObject({
-          items: expect.arrayContaining([{ field: 'bank', before: null, after: told }]) as unknown,
-        });
-      },
-    );
+      expect(
+        await app.prisma.cashSource.findUniqueOrThrow({ where: { id: source.id } }),
+      ).toMatchObject({ bankId: picked, walletProvider: kept });
+      // What the CEO reads stands in `items` (approvals.service, `submit`).
+      expect((await pendingRequest(source.id)).changes).toMatchObject({
+        items: expect.arrayContaining([{ field: 'bank', before: null, after: told }]) as unknown,
+      });
+    });
 
     it('E15 a USD bank source on 1122 passes', async () => {
       expect((await check({ currencyCode: 'USD', accountId: accounts['1122'] })).status).toBe(200);
@@ -366,7 +363,7 @@ describe('FIN-02 UC 4.16 and FIN-21 UC 4.9: cash sources and the CEO', () => {
         select: { actorId: true, companyId: true, objectType: true, objectId: true, after: true },
       });
 
-    it('US-21 E12 writes one line of the log at each press, without the number', async () => {
+    it('E111 writes one line of the log at each press, without the number', async () => {
       const source = sourceOf(await send(ktt));
 
       expect((await reveal(tgd, source.id)).data).toEqual({ accountNumber: '0071000123456' });
@@ -382,7 +379,7 @@ describe('FIN-02 UC 4.16 and FIN-21 UC 4.9: cash sources and the CEO', () => {
       expect(await reveals()).toEqual([line, line]);
     });
 
-    it('US-21 E12 writes nothing for a source of another company', async () => {
+    it('E111 writes nothing for a source of another company', async () => {
       const source = sourceOf(await send(ktt));
       const elsewhere = await openSession(app, group.people.directorMindra.email, {
         ip: IP,
@@ -700,7 +697,7 @@ describe('FIN-02 UC 4.16 and FIN-21 UC 4.9: cash sources and the CEO', () => {
       expect((await edit({ code: 'VCB1-HL' })).code).toBe(EApiErrorCode.CashSourceCodeLocked);
     });
 
-    it('US-21 E02 the bank of an e-wallet stays while its name changes', async () => {
+    it('E107 the bank of an e-wallet stays while its name changes', async () => {
       const wallet = { kind: 'E_WALLET', name: 'Ví thu tiền' };
       const source = await confirmed(wallet);
       const reply = await app.api.patch(`/cash-sources/${source.id}`, {
@@ -715,7 +712,7 @@ describe('FIN-02 UC 4.16 and FIN-21 UC 4.9: cash sources and the CEO', () => {
       ).toMatchObject({ name: 'Ví mới', bankId, walletProvider: null });
     });
 
-    it('US-21 R02 an edit to a negative amount is refused under its field', async () => {
+    it('R117 an edit to a negative amount is refused under its field', async () => {
       const source = await confirmed();
       const reply = await app.api.patch(`/cash-sources/${source.id}`, {
         ...ktt,

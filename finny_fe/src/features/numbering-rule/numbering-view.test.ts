@@ -98,7 +98,7 @@ describe('numbering-view', () => {
     ).toBe('27GBN-0001');
   });
 
-  describe('US-21 the year of the fiscal year that holds the day (QT-71 c)', () => {
+  describe('the year of the fiscal year that holds the day (QT-71 c)', () => {
     const YEARS = [
       { year: 2027, startDate: '2026-04-01', endDate: '2027-03-31' },
       { year: 2028, startDate: '2027-04-01', endDate: '2028-03-31' },
@@ -123,13 +123,13 @@ describe('numbering-view', () => {
       expect(getNumberingYear(day, YEARS)).toBe(year);
     });
 
-    it('E05 prints that year with the month of the day, in both dialogs', () => {
+    it('E36 prints that year with the month of the day, in both dialogs', () => {
       const row = makeRow([makeRule()]);
       expect(composeSampleNumber(draft, '2026-12-28', YEARS)).toBe('PC2805/0001');
       expect(composeChangeSampleNumber(row, draft, '2026-12-28', YEARS)).toBe('PC2805/0001');
     });
 
-    it('E04 goes by today while the date is empty', () => {
+    it('E35 goes by today while the date is empty', () => {
       const undated = { ...draft, effectiveFrom: '' };
       expect(composeSampleNumber(undated, '2026-12-28', YEARS)).toBe('PC2712/0001');
     });
