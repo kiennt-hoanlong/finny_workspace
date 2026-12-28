@@ -203,6 +203,23 @@
     "chooseFile": "Choose file",
     "removeFile": "Remove file"
   },
+  "stale": {
+    "parameter": {
+      "changed": "The parameter {{name}} was changed by {{who}}, {{role}}, at {{time}}. Reload the page to see the latest version",
+      "changedNoRole": "The parameter {{name}} was changed by {{who}} at {{time}}. Reload the page to see the latest version",
+      "byYou": "You just changed the parameter {{name}} in another browser tab at {{time}}. Reload the page to see the latest version"
+    },
+    "ceoOption": {
+      "changed": "The CEO option {{name}} was changed by {{who}}, {{role}}, at {{time}}. Reload the page to see the latest version",
+      "changedNoRole": "The CEO option {{name}} was changed by {{who}} at {{time}}. Reload the page to see the latest version",
+      "byYou": "You just changed the CEO option {{name}} in another browser tab at {{time}}. Reload the page to see the latest version"
+    },
+    "policyChoice": {
+      "changed": "The policy choice {{name}} of {{year}} was changed by {{who}}, {{role}}, at {{time}}. Reload the page to see the latest version",
+      "changedNoRole": "The policy choice {{name}} of {{year}} was changed by {{who}} at {{time}}. Reload the page to see the latest version",
+      "byYou": "You just changed the policy choice {{name}} of {{year}} in another browser tab at {{time}}. Reload the page to see the latest version"
+    }
+  },
   "error": {
     "required": "{{field}} is empty. Fill in every required field",
     "tooLong": "{{field}} is too long. Shorten it",

@@ -51,17 +51,23 @@ const makeYear = (isApplied: boolean): IAccountingPolicyYear => ({
     isFixed: definition.isFixed,
     isLocked: false,
     isAtLaw: isPolicyValueAtLaw(definition.key, definition.lawValue),
+    updatedAt: isApplied ? '2027-01-12T03:05:00.000Z' : null,
   })),
 });
 
 const makeSettings = (overrides: Partial<IControlSettings> = {}): IControlSettings => ({
   parameters: [
-    { key: EControlSettingKey.PeriodLockDeadlineDay, value: 20, pending: null },
-    { key: EControlSettingKey.FsIssueDeadlineDays, value: 90, pending: null },
+    { key: EControlSettingKey.PeriodLockDeadlineDay, value: 20, pending: null, updatedAt: null },
+    { key: EControlSettingKey.FsIssueDeadlineDays, value: 90, pending: null, updatedAt: null },
   ],
   ceoOptions: [
-    { key: EControlSettingKey.CeoConfirmsThresholdChange, value: 1, pending: null },
-    { key: EControlSettingKey.ReminderIntervalDays, value: 5, pending: null },
+    {
+      key: EControlSettingKey.CeoConfirmsThresholdChange,
+      value: 1,
+      pending: null,
+      updatedAt: null,
+    },
+    { key: EControlSettingKey.ReminderIntervalDays, value: 5, pending: null, updatedAt: null },
   ],
   requiresCeoConfirmation: true,
   canEditCeoOptions: false,
@@ -568,8 +574,14 @@ describe('Chính sách kế toán (FIN-02 UC 4.7)', () => {
               key: EControlSettingKey.PeriodLockDeadlineDay,
               value: 20,
               pending: { requestId: 'r-1', value: 15, canWithdraw: true },
+              updatedAt: null,
             },
-            { key: EControlSettingKey.FsIssueDeadlineDays, value: 90, pending: null },
+            {
+              key: EControlSettingKey.FsIssueDeadlineDays,
+              value: 90,
+              pending: null,
+              updatedAt: null,
+            },
           ],
         });
         return HttpResponse.json(db.settings);

@@ -6,6 +6,7 @@ import { AuthModule } from '../auth/auth.module';
 import { NotificationsModule } from '../notifications/notifications.module';
 import { ControlSettingApprovalsService } from './control-setting-approvals.service';
 import { ControlSettingValuesModule } from './control-setting-values.module';
+import { ControlSettingVersionsService } from './control-setting-versions.service';
 import { ControlSettingsController } from './control-settings.controller';
 import { ControlSettingsService } from './control-settings.service';
 
@@ -20,6 +21,10 @@ import { ControlSettingsService } from './control-settings.service';
     ControlSettingValuesModule,
   ],
   controllers: [ControlSettingsController],
-  providers: [ControlSettingsService, ControlSettingApprovalsService],
+  providers: [
+    ControlSettingsService,
+    ControlSettingVersionsService,
+    ControlSettingApprovalsService,
+  ],
 })
 export class ControlSettingsModule {}

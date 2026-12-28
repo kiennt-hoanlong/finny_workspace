@@ -1,7 +1,7 @@
-import { EApiErrorCode, POLICY_TEXT_MAX_LENGTH } from '@finny/shared';
+import { CONTROL_SETTING_DEFINITIONS, EApiErrorCode, POLICY_TEXT_MAX_LENGTH } from '@finny/shared';
 
 import { describePendingTarget } from '@/features/approval';
-import { getErrorTextKey, hasErrorCode, isApiError } from '@/lib';
+import { formatVnMomentText, getErrorTextKey, hasErrorCode, isApiError } from '@/lib';
 
 import type { IApiFieldError } from '@finny/shared';
 import type { TFunction } from 'i18next';
@@ -55,6 +55,58 @@ export const getRegulationFieldErrorText = (
   return t(`error.${code}`, { field: label, documentNo, company });
 };
 
+interface IStaleRecord {
+  /** Under `stale`: the sentences of the kind of record. */
+  kind: 'parameter' | 'ceoOption' | 'policyChoice';
+  values: { name: string; year?: string };
+  /** Who, their role and when; only when, if the caller saved it themselves. */
+  change: string[];
+}
+
+const findStaleRecord = (error: unknown, t: TFunction<'accountingPolicy'>): IStaleRecord | null => {
+  if (
+    hasErrorCode(error, EApiErrorCode.ControlSettingChanged) ||
+    hasErrorCode(error, EApiErrorCode.ControlSettingChangedByYou)
+  ) {
+    const [key = '', ...change] = error.mentions;
+    const definition = CONTROL_SETTING_DEFINITIONS.find((item) => item.key === key);
+    return {
+      kind: definition?.isCeoOption ? 'ceoOption' : 'parameter',
+      values: { name: t(`setting.short.${key}`) },
+      change,
+    };
+  }
+  if (
+    hasErrorCode(error, EApiErrorCode.PolicyChoiceChanged) ||
+    hasErrorCode(error, EApiErrorCode.PolicyChoiceChangedByYou)
+  ) {
+    const [key = '', year = '', ...change] = error.mentions;
+    return { kind: 'policyChoice', values: { name: t(`policy.name.${key}`), year }, change };
+  }
+  return null;
+};
+
+/** MSG-CHUNG-02, 03: who saved it and when; their role only when they hold just one. */
+const describeStaleRecord = (
+  { kind, values, change }: IStaleRecord,
+  isOwn: boolean,
+  t: TFunction<'accountingPolicy'>,
+  tCommon: TFunction<'common'>,
+): string => {
+  if (isOwn) {
+    const [time = ''] = change;
+    return t(`stale.${kind}.byYou`, { ...values, time: formatVnMomentText(time) });
+  }
+  const [who = '', role = '', time = ''] = change;
+  if (!who || !time) return tCommon('error.changedSinceRead');
+  return t(`stale.${kind}.${role ? 'changed' : 'changedNoRole'}`, {
+    ...values,
+    who,
+    role: tCommon(`companyRole.${role}`, { defaultValue: role }),
+    time: formatVnMomentText(time),
+  });
+};
+
 /**
  * The sentence of a refusal on "Chính sách kế toán": the feature's own codes, then the files of
  * 3f, 3g, then whatever `common:error` says for the rest (timeouts, rights, outages).
@@ -64,6 +116,13 @@ export const findPolicyErrorText = (
   t: TFunction<'accountingPolicy'>,
   tCommon: TFunction<'common'>,
 ): string => {
+  const stale = findStaleRecord(error, t);
+  if (stale) {
+    const isOwn =
+      hasErrorCode(error, EApiErrorCode.ControlSettingChangedByYou) ||
+      hasErrorCode(error, EApiErrorCode.PolicyChoiceChangedByYou);
+    return describeStaleRecord(stale, isOwn, t, tCommon);
+  }
   if (hasErrorCode(error, EApiErrorCode.RegulationReferencedByAccount)) {
     const [documentNo = '', account = '', others = 0] = error.mentions;
     return describeUnlockedAccounts({ documentNo, account, others: Number(others) }, t);

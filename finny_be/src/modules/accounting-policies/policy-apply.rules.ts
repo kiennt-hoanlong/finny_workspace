@@ -5,8 +5,8 @@ import {
   findPolicyDefinition,
   IApiFieldError,
   IApplyPolicyChoiceInput,
+  IPolicyChoiceInput,
   isPolicyValueAtLaw,
-  IUpdatePolicyChoiceInput,
 } from '@finny/shared';
 import { fieldError } from '../../common/exceptions/fields-rejected';
 import { composeStoredValue, IStoredChoice } from './policy.rules';
@@ -14,7 +14,7 @@ import { composeStoredValue, IStoredChoice } from './policy.rules';
 /** What was typed, as a row keeps it. */
 export const toStoredChoice = (
   key: EAccountingPolicyKey,
-  { value, legalBasis, regulationId, reason }: IUpdatePolicyChoiceInput,
+  { value, legalBasis, regulationId, reason }: IPolicyChoiceInput,
 ): IStoredChoice => ({
   key,
   value: composeStoredValue(key, value),

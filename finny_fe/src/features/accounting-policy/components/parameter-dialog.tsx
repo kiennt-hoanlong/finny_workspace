@@ -35,6 +35,7 @@ import type { TControlSettingFormValues } from '../schemas';
 
 interface IParameterDialogProps {
   company: string;
+  /** As it was when the dialog opened: its version is the one sent (2.3 dòng 6). */
   setting: IControlSetting;
   /** "Tổng giám đốc xác nhận khi đổi ngưỡng" is on: the value goes through the send dialog. */
   requiresCeoConfirmation: boolean;
@@ -65,6 +66,7 @@ export const ParameterDialog = ({
   const { t } = useTranslation('accountingPolicy');
   const { t: tCommon } = useTranslation('common');
   const { showToast } = useToast();
+  const { key, updatedAt: expectedUpdatedAt } = setting;
   const [sending, setSending] = useState<number | null>(null);
   const refresh = useRefreshAccountingPolicy();
   const form = useForm<TControlSettingFormValues>({
@@ -89,7 +91,7 @@ export const ParameterDialog = ({
   const handleSave = (values: TControlSettingFormValues): void => {
     const value = Number(values.value);
     if (requiresCeoConfirmation) setSending(value);
-    else change.mutate({ key: setting.key, input: { value, reason: values.reason } });
+    else change.mutate({ key, input: { value, reason: values.reason, expectedUpdatedAt } });
   };
 
   if (sending !== null) {
@@ -105,7 +107,7 @@ export const ParameterDialog = ({
           onDone();
         }}
         send={(input) =>
-          changeControlParameter({ key: setting.key, input: { value: sending, ...input } })
+          changeControlParameter({ key, input: { value: sending, expectedUpdatedAt, ...input } })
         }
         summary={t('setting.sendSummary', {
           name,

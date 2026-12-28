@@ -22,6 +22,7 @@ import { isUniqueViolation } from '../../database/prisma-errors';
 import { PrismaService } from '../../database/prisma.service';
 import { TReadBooks, writeBehindRowLock } from '../../database/row-lock';
 import { PermissionsService } from '../access-control/permissions.service';
+import { StaleRecordService } from '../access-control/stale-record.service';
 import { RegulationReadsService } from '../accounting-regulations/regulation-reads.service';
 import { workingCompanyOf } from '../accounts/account-reads.service';
 import { AuditLogService, IAuditEntry } from '../audit-log/audit-log.service';
@@ -70,6 +71,7 @@ export class PolicyWritesService {
     private readonly notifications: NotificationsService,
     private readonly permissions: PermissionsService,
     private readonly ledgerCatalog: LedgerCatalogService,
+    private readonly staleRecords: StaleRecordService,
   ) {}
 
   /**
@@ -130,13 +132,14 @@ export class PolicyWritesService {
   /**
    * Lựa chọn bước 4, 5: checks 5a, 5c, 5e, then saves one choice of an applied year. A posting
    * holds its period FOR SHARE, so the periods of the year are held here before 5b is read: the
-   * entry under way is waited for and seen, the next one waits until the choice is saved.
+   * entry under way is waited for and seen, the next one waits until the choice is saved. Whoever
+   * saves the choice first keeps it: a save made from an older reading changes nothing (2.3 dòng 6).
    */
   async update(
     user: IAuthUser,
     fiscalYearId: string,
     key: EAccountingPolicyKey,
-    input: IUpdatePolicyChoiceInput,
+    { expectedUpdatedAt, ...input }: IUpdatePolicyChoiceInput,
     context: IAuditContext,
   ): Promise<IAccountingPolicyYear> {
     const companyId = workingCompanyOf(user);
@@ -165,8 +168,8 @@ export class PolicyWritesService {
         );
       }
       await this.assertNotLocked(tx, readBooks, year);
-      await tx.accountingPolicyChoice.updateMany({
-        where: { fiscalYearId, policyKey: key },
+      const { count } = await tx.accountingPolicyChoice.updateMany({
+        where: { fiscalYearId, policyKey: key, updatedAt: new Date(expectedUpdatedAt) },
         data: {
           value: next.value,
           legalBasis: next.legalBasis,
@@ -174,6 +177,9 @@ export class PolicyWritesService {
           reason: next.reason,
         },
       });
+      if (count === 0) {
+        throw await this.composeStaleRefusal(tx, year, key, context);
+      }
       await this.auditLog.record(tx, context, entry(year, { ...current }, { ...next }));
       return this.tellIfOffLaw(tx, user.id, year, next);
     });
@@ -221,6 +227,42 @@ export class PolicyWritesService {
         { mentions: [String(year.year), String(year.year + 1)] },
       );
     }
+  }
+
+  /**
+   * MSG-CHUNG-02, 03. The log keeps the choices of a year under the year: the line of this one, or
+   * the "Áp dụng cho năm" that first saved it.
+   */
+  private async composeStaleRefusal(
+    tx: TClient,
+    { id, companyId, year }: IPolicyYearRow,
+    key: EAccountingPolicyKey,
+    context: IAuditContext,
+  ): Promise<AppException> {
+    const { updatedAt } = await tx.accountingPolicyChoice.findUniqueOrThrow({
+      where: { fiscalYearId_policyKey: { fiscalYearId: id, policyKey: key } },
+      select: { updatedAt: true },
+    });
+    const { isOwn, mentions } = await this.staleRecords.describeChange(
+      tx,
+      {
+        objectType: EAuditObjectType.AccountingPolicy,
+        objectId: id,
+        companyId,
+        actions: [EAuditAction.ChangePolicy],
+        match: {
+          OR: [{ after: { path: ['key'], equals: key } }, { before: { equals: Prisma.DbNull } }],
+        },
+      },
+      updatedAt,
+      context,
+    );
+    return new AppException(
+      HttpStatus.CONFLICT,
+      isOwn ? EApiErrorCode.PolicyChoiceChangedByYou : EApiErrorCode.PolicyChoiceChanged,
+      'The choice was saved after it was read; nothing was saved',
+      { mentions: [key, String(year), ...mentions] },
+    );
   }
 
   /** Bảng 3.1 dòng 24: a value off the law is told to the CEO. Answers the notices to send. */

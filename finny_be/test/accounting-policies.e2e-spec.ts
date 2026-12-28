@@ -25,6 +25,7 @@ const policyYearSchema = z.looseObject({
     z.looseObject({
       key: z.string(),
       value: z.string(),
+      updatedAt: z.iso.datetime().nullable(),
       regulation: z.looseObject({ id: z.uuid(), documentNo: z.string() }).nullable(),
     }),
   ),
@@ -57,7 +58,9 @@ describe('FIN-02 UC 4.7: accounting policy choices', () => {
       ip: IP,
       ...(body === undefined ? {} : { body }),
     });
-  const edit = (session: ISession, fiscalYearId: string, body: object): Promise<IReply> =>
+  const versionOf = async (session: ISession, fiscalYearId: string, key: EAccountingPolicyKey) =>
+    (await read(session, fiscalYearId)).choices.find((choice) => choice.key === key)?.updatedAt;
+  const edit = async (session: ISession, fiscalYearId: string, body: object): Promise<IReply> =>
     app.api.patch(`/accounting-policies/${fiscalYearId}/${ToolAllocationMaxMonths}`, {
       ...session,
       ip: IP,
@@ -66,6 +69,7 @@ describe('FIN-02 UC 4.7: accounting policy choices', () => {
         legalBasis: 'Quy chế riêng',
         regulationId: null,
         reason: 'Công cụ dùng không quá 2 năm',
+        expectedUpdatedAt: await versionOf(session, fiscalYearId, ToolAllocationMaxMonths),
         ...body,
       },
     });
@@ -136,7 +140,13 @@ describe('FIN-02 UC 4.7: accounting policy choices', () => {
       const reply = await app.api.patch(`/accounting-policies/${year2027}/${SettlementRate}`, {
         ...ktt,
         ip: IP,
-        body: { value: 'a'.repeat(length), legalBasis: 'TT 99', regulationId: null, reason: 'x' },
+        body: {
+          value: 'a'.repeat(length),
+          legalBasis: 'TT 99',
+          regulationId: null,
+          reason: 'x',
+          expectedUpdatedAt: await versionOf(ktt, year2027, SettlementRate),
+        },
       });
       return fieldsRejectedSchema.parse(reply.body).fieldErrors;
     };
@@ -163,7 +173,11 @@ describe('FIN-02 UC 4.7: accounting policy choices', () => {
     const edited = await app.api.patch(`/accounting-policies/${year2027}/${FixedAssetThreshold}`, {
       ...ktt,
       ip: IP,
-      body: { ...huge, value: '10000000000000' },
+      body: {
+        ...huge,
+        value: '10000000000000',
+        expectedUpdatedAt: await versionOf(ktt, year2027, FixedAssetThreshold),
+      },
     });
 
     expect(fieldsRejectedSchema.parse(refused.body).fieldErrors).toEqual([
