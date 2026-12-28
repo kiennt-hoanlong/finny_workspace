@@ -14,7 +14,6 @@ import { Prisma } from '@prisma/client';
 export interface IJournalLineContext {
   /** The currency of the entry: one for all its lines (QT-15 a). */
   entryCurrency: string;
-  accountCode: string;
   /** The account follows the foreign currency, such as 1122 (QT-15 b). */
   tracksForeignCurrency: boolean;
   /** The account asks for a fund source, such as 111 and 112 (QT-13). */

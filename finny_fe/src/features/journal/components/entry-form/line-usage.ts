@@ -27,7 +27,8 @@ const NO_USAGE: ILineUsage = {
 
 /**
  * QT-12 to QT-14a: who the amount is of is a partner or an employee, so an account that tracks
- * partners takes both; the due date goes with them. A row without an account uses nothing yet.
+ * partners takes both. The due date goes by a source of its own: 411 has partners and no due date,
+ * 1282 a due date and no partner. A row without an account uses nothing yet.
  */
 export const getLineUsage = (account: IAccountView | undefined): ILineUsage =>
   account
@@ -58,7 +59,7 @@ export const keepUsedBoxes = <TLine extends TEntrySideFormValues>(
   dueDate: usage.dueDate ? line.dueDate : null,
 });
 
-/** Accounts whose due date is filled from the days of credit of the partner (Bảng 4.2b row 16). */
+/** Receivables from customers, for the rate "Ghi sổ" (QT-15 f), which still goes by number. */
 export const RECEIVABLE_PREFIX = '131';
 /** Accounts payable to suppliers. */
 export const PAYABLE_PREFIX = '331';

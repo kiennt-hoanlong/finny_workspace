@@ -28,7 +28,6 @@ const FULL_LINE: TNormalizableLine = {
 
 const USD_BANK_ACCOUNT: IJournalLineContext = {
   entryCurrency: 'USD',
-  accountCode: '1122',
   tracksForeignCurrency: true,
   tracksFundSource: true,
   fundSourceCurrency: 'USD',
@@ -38,7 +37,6 @@ const USD_BANK_ACCOUNT: IJournalLineContext = {
 
 const EXPENSE_IN_DONG: IJournalLineContext = {
   entryCurrency: 'VND',
-  accountCode: '6427',
   tracksForeignCurrency: false,
   tracksFundSource: false,
   fundSourceCurrency: 'VND',
@@ -97,7 +95,7 @@ describe('normalizeLine (UC 4.2 step 5)', () => {
 
   it('keeps the kind of rate on a line whose account does not follow the currency (QT-15 g)', () => {
     const line = { ...FULL_LINE, rateType: EExchangeRateType.Advance };
-    const revenue = { ...USD_BANK_ACCOUNT, accountCode: '5111', tracksForeignCurrency: false };
+    const revenue = { ...USD_BANK_ACCOUNT, tracksForeignCurrency: false };
 
     expect(normalizeLine(line, revenue)).toMatchObject({
       foreignAmount: null,
@@ -133,11 +131,15 @@ describe('normalizeLine (UC 4.2 step 5)', () => {
     [EAccountDueDateSource.PaymentTermPayable, true],
     [EAccountDueDateSource.PaymentTermManual, true],
     [EAccountDueDateSource.AllocationSchedule, false],
+    [EAccountDueDateSource.LoanRepaymentSchedule, false],
     [EAccountDueDateSource.TermDepositList, false],
     [null, false],
-  ] as const)('dueDateSource %s keeps the due date: %s', (dueDateSource, isKept) => {
-    expect(normalizeLine(FULL_LINE, { ...EXPENSE_IN_DONG, dueDateSource }).dueDate).toBe(
-      isKept ? '2027-02-14' : null,
-    );
-  });
+  ] as const)(
+    'keeps the due date of an account whose source is %s: %s',
+    (dueDateSource, isKept) => {
+      expect(normalizeLine(FULL_LINE, { ...EXPENSE_IN_DONG, dueDateSource }).dueDate).toBe(
+        isKept ? '2027-02-14' : null,
+      );
+    },
+  );
 });
