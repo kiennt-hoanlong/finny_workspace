@@ -88,11 +88,15 @@ const READS_APART: Record<string, string> = {
     'says once that both parts lost the connection, while neither has anything to show',
   'cash-flow-mapping/use-cash-flow-lookup.ts': 'the answer of "Thử tra", under its own button',
   'cash-source/components/cash-source-bank-fields.tsx': 'a sentence in the list of banks',
+  'cash-source/components/cash-source-wallet-field.tsx': 'a sentence in the list of wallets',
   'cash-source/components/custodian-dialog.tsx': 'a sentence in the form, which stays',
+  'cash-source/use-linked-cash-source.ts':
+    'the source a link names, read once before the list shows',
   'fiscal-year/components/period-history-dialog.tsx': 'a sentence under the lines, which stay',
   'fiscal-year/components/period-lock-dialog.tsx': 'looks at the data first; no form is lost',
   'misa-account/use-misa-account-edit.ts': 'a sentence in the form, which stays',
   'numbering-rule/components/numbering-rule-head.tsx': 'a sentence in the form, which stays',
+  'numbering-rule/use-numbering-rule-form.ts': 'a sentence in the form, which stays',
   'sample-entry/use-sample-entry-cash-flow.ts': 'a sentence in the field it is about',
 };
 

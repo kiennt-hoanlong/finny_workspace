@@ -138,6 +138,12 @@ const openChart = async (
 const clickIn = async (dialog: HTMLElement, name: string) =>
   userEvent.click(within(dialog).getByRole('button', { name }));
 
+/** Out of a form with something typed: "Hủy" asks first (MSG-CHUNG-37). */
+const leaveForm = async (form: HTMLElement) => {
+  await clickIn(form, 'Hủy');
+  await userEvent.click(await screen.findByRole('button', { name: 'Vẫn rời đi' }));
+};
+
 const typeEnglishName = async (form: HTMLElement, text: string) =>
   userEvent.type(within(form).getByLabelText(/^Tên tiếng Anh/), text);
 
@@ -268,7 +274,7 @@ describe('an account saved since its dialog was opened (US-23, FIN-02 2.3 dòng 
       ]);
 
       // Closed, the detail follows the list again.
-      await clickIn(form, 'Hủy');
+      await leaveForm(form);
       await waitFor(() => expect(detail).not.toBeInTheDocument());
     },
   );
@@ -309,7 +315,7 @@ describe('an account saved since its dialog was opened (US-23, FIN-02 2.3 dòng 
     expect(within(form).getByLabelText(/^Số hiệu/)).toHaveValue('64171');
     expect(within(form).getByLabelText(/^Tên tài khoản/)).toHaveValue('Chi phí khác');
     expect(within(form).getByLabelText(/^Tên tiếng Anh/)).toHaveValue('Outside services');
-    await clickIn(form, 'Hủy');
+    await leaveForm(form);
     await waitFor(() => expect(detail).not.toBeInTheDocument());
   });
 
