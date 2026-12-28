@@ -57,7 +57,7 @@ export const UserTable = ({ users, companyName, className }: IUserRowsProps) => 
             <GridCell className={styles.wideOnly}>
               {formatUserTime(user.lastLoginAt) || t('list.neverLoggedIn')}
               {user.temporaryPasswordUntil ? (
-                <p className={cn(styles.hint, 'mindra-text-xs-regular')}>
+                <p className={cn(styles.cellNote, 'mindra-text-xs-regular')}>
                   {t('list.temporaryPasswordUntil', {
                     validUntil: formatValidUntil(user.temporaryPasswordUntil),
                   })}

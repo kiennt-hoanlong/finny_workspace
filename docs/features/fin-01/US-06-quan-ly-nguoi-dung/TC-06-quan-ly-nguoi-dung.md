@@ -263,7 +263,7 @@ TASK-1358, chạy 2026-12-25:
 
 ## Ghi chú kết quả
 
-TASK-1412, chạy 2026-12-28: H58, E49, 2 PASS. Kiểm bằng unit test, e2e với cơ sở dữ liệu thật và test frontend; chưa mở trên ứng dụng thật.
+TASK-1412, chạy 2026-12-28: H58, E49, 2 PASS. Kiểm bằng unit test, e2e với cơ sở dữ liệu thật và test frontend; H58 (người chưa đăng nhập, còn mật khẩu tạm) đã xem trên ứng dụng thật ở cửa sổ rộng 1280 (cột này ẩn từ 1024 trở xuống).
 
 Lần chạy 2026-12-28 cho phần sửa của TASK-1360 (Tổng giám đốc không có ô Xem FIN-01 mở danh sách Người dùng; lỗi đọc bộ lọc): 21 case, 21 PASS, 0 FAIL.
 

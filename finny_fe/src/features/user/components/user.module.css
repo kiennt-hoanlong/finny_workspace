@@ -58,6 +58,14 @@
   overflow-wrap: anywhere;
 }
 
+/* A line under the value of a cell. Cells keep to one line; this one wraps, or it would push the
+   next columns out of the card. */
+.cellNote {
+  margin: 0;
+  color: var(--mindra-muted-foreground);
+  white-space: normal;
+}
+
 .nameLink {
   color: var(--mindra-primary);
   text-decoration: none;
