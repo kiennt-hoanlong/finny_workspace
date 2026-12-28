@@ -154,7 +154,7 @@ const hasSilentChoices = (source: string): boolean => {
 const findSilentChoices = (files: ISourceFile[]): string[] =>
   files.filter(({ source }) => hasSilentChoices(source)).map(({ name }) => name);
 
-/** No check across fields waits here; "Thử tra" tells 3a before 3b, as in the flowchart of 4.19. */
+/** Given up on in a field only: no check across fields waits there, and the others are told. */
 const GIVES_UP = [
   'cash-flow-mapping/schemas.ts',
   'default-account/schemas.ts',

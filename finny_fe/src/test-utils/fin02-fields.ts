@@ -1,5 +1,6 @@
 import {
   ACCOUNT_QUERY_MAX_LENGTH,
+  CURRENCY_CODE_LENGTH,
   EXPENSE_ITEM_CODE_MAX_LENGTH,
   EXPENSE_ITEM_DOCUMENT_MAX_ORDER,
   EXPENSE_ITEM_DOCUMENT_NAME_MAX_LENGTH,
@@ -9,6 +10,7 @@ import {
   NUMBERING_SEQ_LENGTH_MAX,
   PROJECT_CODE_MAX_LENGTH,
   PROJECT_SUB_ITEM_CODE_MAX_LENGTH,
+  REGULATION_DOCUMENT_NO_MAX_LENGTH,
   SAMPLE_ENTRY_TEXT_MAX_LENGTH,
 } from '@finny/shared';
 import { screen, within } from '@testing-library/react';
@@ -71,6 +73,18 @@ export const FIN02_LIMITED_FIELDS: IFin02Field[] = [
     file: 'project/components/code-field.tsx',
     label: 'Mã hạng mục con',
     max: PROJECT_SUB_ITEM_CODE_MAX_LENGTH,
+  }),
+  ofForm('Thêm loại tiền', {
+    name: 'Mã loại tiền',
+    file: 'currency/components/currency-form-dialog.tsx',
+    label: 'Mã loại tiền',
+    max: CURRENCY_CODE_LENGTH,
+  }),
+  ofForm('Thêm quy chế', {
+    name: 'Số văn bản',
+    file: 'accounting-policy/components/regulation-form-dialog.tsx',
+    label: 'Số văn bản',
+    max: REGULATION_DOCUMENT_NO_MAX_LENGTH,
   }),
   ofForm('Thiết lập đánh số', {
     name: 'Tiền tố',

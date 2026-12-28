@@ -101,7 +101,7 @@ Dữ liệu của R80 (rà soát 28/12/2026): Kế toán trưởng ở Hoàn Lon
 | Điểm vào | API; màn Chính sách kế toán; chi tiết yêu cầu; danh sách nguồn tiền; trình duyệt thật (rà soát 28/12/2026) | 5/5 | R93, H91, H96, H100; US-03 H121 |
 | Mốc thời gian, phụ thuộc bên ngoài, danh sách phân trang | không có trong phạm vi (rà soát 28/12/2026) | — | — |
 | Ngoài phạm vi | MSG-CHUNG-10: tham số, lựa chọn của Tổng giám đốc, lựa chọn chính sách không có thao tác xóa; hộp gửi Tổng giám đốc giữ 500 ký tự; yêu cầu của pháp nhân khác pháp nhân đang làm việc (rà soát 28/12/2026) | — | Xem Ghi chú kết quả |
-| Rà soát 28/12/2026 | Dữ liệu cũ sau thao tác: nhãn Chờ xác nhận của tham số sau khi Tổng giám đốc từ chối; lựa chọn đang sửa dở khi đọc lại năm bị lỗi | 2/2 | H66, E56 |
+| Rà soát 28/12/2026 | Dữ liệu cũ sau thao tác: nhãn Chờ xác nhận của tham số sau khi Tổng giám đốc xác nhận hoặc từ chối; lựa chọn đang sửa dở khi đọc lại năm bị lỗi | 2/2 | H66, E56 |
 | Rà soát 28/12/2026 | Ô Ngày ban hành, Áp dụng từ của quy chế gõ ngày không có thật; phần chung ở US-02 | 1/1 | R80 |
 
 | ID  | Nhánh | Điều kiện và thao tác | Kết quả mong đợi | Kết quả | Ảnh |
