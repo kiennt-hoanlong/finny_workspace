@@ -1,6 +1,6 @@
 import { useTranslation } from 'react-i18next';
 
-import { DateInput, formatIsoAsVnDate, GridCustomEditCell } from '@mindra-ui';
+import { DateInput, formatDayText, GridCustomEditCell } from '@mindra-ui';
 
 import { AccountPicker, PartnerPicker, POSTING_ACCOUNT_FILTER } from '../pickers';
 import { CatalogLookup, EmployeeLookup } from './catalog-lookups';
@@ -91,6 +91,7 @@ export const EmployeeCell = ({ label, value, onChange }: ICellProps<ICodedRef | 
 
 interface IDueDateCellProps {
   label: string;
+  /** As `DateInput` holds it: the cell shows a text that is no day as typed. */
   value: string | null;
   onChange: (value: string | null) => void;
 }
@@ -99,7 +100,7 @@ interface IDueDateCellProps {
 export const DueDateCell = ({ label, value, onChange }: IDueDateCellProps) => {
   const { t } = useTranslation('journal');
   return (
-    <GridCustomEditCell display={value ? formatIsoAsVnDate(value) : ''} label={label}>
+    <GridCustomEditCell display={formatDayText(value)} label={label}>
       {({ className, close }) => (
         <DateInput
           aria-label={label}

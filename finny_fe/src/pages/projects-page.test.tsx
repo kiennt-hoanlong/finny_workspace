@@ -4,9 +4,12 @@ import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 
 import {
+  dayInvalidText,
+  expectDayRefused,
   makeProject,
   makeProjectFormOptions,
   renderFin02App,
+  retypeDay,
   server,
   stubModalDialogs,
 } from '@/test-utils';
@@ -550,6 +553,121 @@ describe('Danh mục › Dự án (FIN-02 UC 4.15)', () => {
       ).toBeInTheDocument();
       await userEvent.click(within(blocked).getByRole('button', { name: 'Đóng' }));
       await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    });
+  });
+
+  describe('a date that does not exist (US-18, MSG-CHUNG-16)', () => {
+    const DATED = makeProject({ startDate: '2027-01-04', endDate: '2027-06-30' });
+    const START = 'Ngày bắt đầu';
+    const END = 'Ngày kết thúc';
+    const box = (label: string) => screen.getByLabelText<HTMLInputElement>(label);
+    const save = async () => userEvent.click(screen.getByRole('button', { name: 'Lưu' }));
+
+    /** Every body a save sends; each is answered with the project as saved. */
+    const recordSaves = () => {
+      const bodies: unknown[] = [];
+      const answer = async ({ request }: { request: Request }) => {
+        bodies.push(await request.json());
+        return HttpResponse.json(DATED);
+      };
+      server.use(
+        http.patch('*/api/backend/projects/:id', answer),
+        http.put('*/api/backend/projects/:id', answer),
+        http.post('*/api/backend/projects', answer),
+      );
+      return bodies;
+    };
+    const openEditDated = async (project = DATED) => {
+      renderProjects([project]);
+      await runRowAction(await rowOf(DATED.code), 'Sửa');
+      await screen.findByRole('dialog');
+      return recordSaves();
+    };
+
+    it.each([
+      ['R06', END, '31/06/2027'],
+      ['R09', START, '29/02/2027'],
+    ])('%s editing "%s" to %s saves nothing', async (_id, label, text) => {
+      const bodies = await openEditDated();
+      await retypeDay(box(label), text);
+      // E12: the box is red like on every other form, before "Lưu" too.
+      expect(box(label)).toHaveAttribute('aria-invalid', 'true');
+      await save();
+
+      await expectDayRefused(box(label), label, text);
+      expect(bodies).toEqual([]);
+    });
+
+    it('E11 a day pasted in another form is refused', async () => {
+      const bodies = await openEditDated();
+      await userEvent.clear(box(START));
+      await userEvent.click(box(START));
+      await userEvent.paste('2027-06-30');
+      await save();
+
+      await expectDayRefused(box(START), START, '20/27/0630');
+      expect(bodies).toEqual([]);
+    });
+
+    it('R05, H04 adding a project with a wrong start adds none, with 29/02 of a leap year one', async () => {
+      renderProjects();
+      const bodies = recordSaves();
+      const dialog = await openAdd();
+      await userEvent.type(within(dialog).getByLabelText('Mã dự án'), 'DA-2027-09');
+      await userEvent.type(within(dialog).getByLabelText('Tên dự án'), 'Kho');
+      await retypeDay(box(START), '31/06/2027');
+      await save();
+
+      await expectDayRefused(box(START), START, '31/06/2027');
+      expect(bodies).toEqual([]);
+
+      await retypeDay(box(START), '29/02/2028');
+      await save();
+      await waitFor(() => expect(bodies).toHaveLength(1));
+      expect(bodies[0]).toMatchObject({ startDate: '2028-02-29' });
+    });
+
+    it('R07, E03 two wrong dates have two sentences, and each goes when its box is right', async () => {
+      const bodies = await openEditDated();
+      await retypeDay(box(START), '31/06/2027');
+      await retypeDay(box(END), '31/04/2027');
+      await save();
+
+      await expectDayRefused(box(START), START, '31/06/2027');
+      await expectDayRefused(box(END), END, '31/04/2027');
+      expect(screen.getAllByRole('alert')).toHaveLength(2);
+
+      await retypeDay(box(START), '30/06/2027');
+      expect(screen.queryByText(dayInvalidText(START))).not.toBeInTheDocument();
+      expect(box(START)).not.toHaveAttribute('aria-invalid', 'true');
+      expect(screen.getByText(dayInvalidText(END))).toBeInTheDocument();
+      expect(bodies).toEqual([]);
+    });
+
+    it('H05 a day picked in the calendar clears the sentence and is saved', async () => {
+      // The day picked is today, which is after this start.
+      const bodies = await openEditDated({ ...DATED, startDate: '2020-01-01' });
+      await retypeDay(box(END), '31/06/2027');
+      await save();
+      await expectDayRefused(box(END), END, '31/06/2027');
+
+      await userEvent.click(screen.getByRole('button', { name: 'Chọn ngày kết thúc' }));
+      await userEvent.keyboard('{Enter}');
+      expect(screen.queryByText(dayInvalidText(END))).not.toBeInTheDocument();
+      expect(box(END)).not.toHaveAttribute('aria-invalid', 'true');
+      expect(box(END).value).toMatch(/^\d{2}\/\d{2}\/\d{4}$/);
+      await save();
+      await waitFor(() => expect(bodies).toHaveLength(1));
+    });
+
+    it('H02, H04 empty boxes and 29/02 of a leap year are saved', async () => {
+      const bodies = await openEditDated();
+      await retypeDay(box(START), '');
+      await retypeDay(box(END), '29/02/2028');
+      await save();
+
+      await waitFor(() => expect(bodies).toHaveLength(1));
+      expect(bodies[0]).toMatchObject({ startDate: null, endDate: '2028-02-29' });
     });
   });
 });

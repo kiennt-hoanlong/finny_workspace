@@ -4,6 +4,7 @@ import { useForm, useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 
 import { getFieldErrors, useUnsavedChanges } from '@/lib';
+import { readIsoDate } from '@mindra-ui';
 
 import { reversalDraftFormSchema } from '../../form-schemas';
 import { useNextDocumentNumberQuery } from '../../hooks';
@@ -39,9 +40,10 @@ export const useReversalDraftForm = (entry: IJournalEntryDetail, saving: TEntryS
   const values = { ...toSavedEntryFormValues(entry), postingDate, documentDate: postingDate };
 
   const { documentTypeId } = values;
+  const postingDay = readIsoDate(postingDate);
   const nextNumber = useNextDocumentNumberQuery(
-    entry.documentNumber === null && documentTypeId && postingDate
-      ? { documentTypeId, documentDate: postingDate }
+    entry.documentNumber === null && documentTypeId && postingDay
+      ? { documentTypeId, documentDate: postingDay }
       : null,
   );
   const expectedNumber = entry.documentNumber === null ? (nextNumber.data?.number ?? null) : null;

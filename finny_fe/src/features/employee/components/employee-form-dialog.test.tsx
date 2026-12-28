@@ -1,19 +1,22 @@
-import { EApiErrorCode, EEmployeeStatus } from '@finny/shared';
+import { EApiErrorCode, EEmployeeStatus, EPayrollRequestKind } from '@finny/shared';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 
 import {
+  dayInvalidText,
   employeeDetailFixture,
   employeeFormOptionsFixture,
+  expectDayRefused,
   renderWithProviders,
+  retypeDay,
   server,
   stubModalDialogs,
 } from '@/test-utils';
 
 import { EmployeeFormDialog } from './employee-form-dialog';
 
-import type { IApiFieldError, IEmployeeDetail } from '@finny/shared';
+import type { IApiFieldError, IEmployeeDetail, IEmployeeFormOptions } from '@finny/shared';
 
 import type { TLocale } from '@/i18n';
 
@@ -29,13 +32,14 @@ const priorLeaverFixture: IEmployeeDetail = {
 const renderDialog = ({
   employee,
   locale = 'vi',
-}: { employee?: IEmployeeDetail; locale?: TLocale } = {}) => {
+  options = employeeFormOptionsFixture,
+}: {
+  employee?: IEmployeeDetail;
+  locale?: TLocale;
+  options?: IEmployeeFormOptions;
+} = {}) => {
   const onSaved = vi.fn<(saved: IEmployeeDetail) => void>();
-  server.use(
-    http.get('*/api/backend/employees/form-options', () =>
-      HttpResponse.json(employeeFormOptionsFixture),
-    ),
-  );
+  server.use(http.get('*/api/backend/employees/form-options', () => HttpResponse.json(options)));
   renderWithProviders(
     <EmployeeFormDialog
       companyName="Mindra"
@@ -349,6 +353,230 @@ describe('EmployeeFormDialog', () => {
         hireDate: '2027-01-05',
         updatedAt: priorLeaverFixture.updatedAt,
       });
+    });
+  });
+
+  describe('a date that does not exist (US-18, MSG-CHUNG-16)', () => {
+    const HIRE = 'Ngày vào làm';
+    const RESIGNED = 'Ngày nghỉ việc';
+    const nameNeeded = 'Chưa nhập Họ và tên. Hãy nhập Họ và tên';
+
+    it('R13 "Ngày vào làm" of a record is refused, and nothing is sent', async () => {
+      const bodies = answerSaves('/employees/:id');
+      renderDialog({ employee: employeeDetailFixture });
+      const dateBox = await screen.findByLabelText(HIRE);
+      await retypeDay(dateBox, '31/06/2027');
+      await save();
+
+      await expectDayRefused(dateBox, HIRE, '31/06/2027');
+      expect(bodies).toEqual([]);
+
+      await userEvent.clear(dateBox);
+      expect(screen.queryByText(dayInvalidText(HIRE))).not.toBeInTheDocument();
+      await save();
+      await waitFor(() => expect(bodies).toHaveLength(1));
+      expect(bodies[0]).toMatchObject({ hireDate: null });
+    });
+
+    it('R14 both dates of a prior leaver are told with the boxes left empty, at once', async () => {
+      const bodies = answerSaves('/employees/prior-leavers');
+      renderDialog();
+      await userEvent.click(await box());
+      await retypeDay(screen.getByLabelText(HIRE), '31/0');
+      await retypeDay(screen.getByLabelText(RESIGNED), '31/11/2026');
+      await save();
+
+      await expectDayRefused(screen.getByLabelText(HIRE), HIRE, '31/0');
+      await expectDayRefused(screen.getByLabelText(RESIGNED), RESIGNED, '31/11/2026');
+      [
+        'Chưa nhập Mã nhân viên. Hãy nhập Mã nhân viên',
+        nameNeeded,
+        'Chưa nhập Phòng ban. Hãy nhập Phòng ban',
+      ].forEach((sentence) => expect(screen.getByText(sentence)).toBeInTheDocument());
+      // A prior leaver goes without the citizen id (QT-43.8 d).
+      expect(screen.queryByText(/^Chưa nhập Số CCCD/)).not.toBeInTheDocument();
+      expect(bodies).toEqual([]);
+    });
+
+    it('tells the wrong formats and the empty last day beside a wrong hire date', async () => {
+      answerSaves('/employees/prior-leavers');
+      renderDialog();
+      await userEvent.click(await box());
+      await userEvent.type(screen.getByLabelText('Số CCCD'), '123');
+      await retypeDay(screen.getByLabelText(HIRE), '31/0');
+      await save();
+
+      await expectDayRefused(screen.getByLabelText(HIRE), HIRE, '31/0');
+      expect(screen.getByLabelText('Số CCCD')).toHaveAttribute('aria-invalid', 'true');
+      expect(
+        screen.getByText('Chưa nhập Ngày nghỉ việc. Hãy nhập Ngày nghỉ việc'),
+      ).toBeInTheDocument();
+    });
+
+    it.each([
+      [
+        'a last day from 2027 on (5l)',
+        ['31/06/2020', '05/01/2027'],
+        [
+          dayInvalidText(HIRE),
+          'Chỉ thêm hồ sơ đã nghỉ việc cho người nghỉ trước 01/01/2027. Hãy thêm như hồ sơ thường rồi ghi nhận nghỉ việc',
+        ],
+      ],
+      [
+        'a hire date before 2000 (5k)',
+        ['01/01/1990', '31/11/2026'],
+        [`${HIRE} có năm không hợp lý. Hãy kiểm tra lại năm`, dayInvalidText(RESIGNED)],
+      ],
+      [
+        'a last day before 2000 (5k)',
+        ['31/0', '01/01/1990'],
+        [dayInvalidText(HIRE), `${RESIGNED} có năm không hợp lý. Hãy kiểm tra lại năm`],
+      ],
+    ])(
+      'tells %s beside a date that does not exist, on one "Lưu"',
+      async (_case, [hired = '', resigned = ''], sentences) => {
+        const bodies = answerSaves('/employees/prior-leavers');
+        renderDialog();
+        await userEvent.click(await box());
+        await userEvent.type(screen.getByLabelText('Mã nhân viên'), 'NV0019');
+        await userEvent.type(screen.getByLabelText('Họ và tên'), 'Hoàng Thị Lụa');
+        await choose('Phòng ban', 'QC · Bộ phận QC');
+        await retypeDay(screen.getByLabelText(HIRE), hired);
+        await retypeDay(screen.getByLabelText(RESIGNED), resigned);
+        await save();
+
+        await waitFor(() =>
+          expect(screen.getAllByRole('alert').map((alert) => alert.textContent)).toEqual(sentences),
+        );
+        expect(bodies).toEqual([]);
+      },
+    );
+
+    it('tells a code of other characters, pasted, beside a wrong date (5b)', async () => {
+      const bodies = answerSaves('/employees/prior-leavers');
+      renderDialog();
+      await userEvent.click(await box());
+      await userEvent.click(screen.getByLabelText('Mã nhân viên'));
+      await userEvent.paste('NV#19');
+      await userEvent.type(screen.getByLabelText('Họ và tên'), 'Hoàng Thị Lụa');
+      await choose('Phòng ban', 'QC · Bộ phận QC');
+      await retypeDay(screen.getByLabelText(HIRE), '31/06/2020');
+      await retypeDay(screen.getByLabelText(RESIGNED), '30/11/2026');
+      await save();
+
+      await waitFor(() =>
+        expect(screen.getAllByRole('alert').map((alert) => alert.textContent)).toEqual([
+          'Mã nhân viên chỉ gồm chữ không dấu, chữ số và các dấu - _ . Hãy nhập lại',
+          dayInvalidText(HIRE),
+        ]),
+      );
+      expect(bodies).toEqual([]);
+    });
+
+    describe('on an edit, beside a wrong hire date (C2)', () => {
+      /** Edits the record with a hire date that does not exist; the sentences "Lưu" then shows. */
+      const saveWithWrongHireDate = async (
+        employee: IEmployeeDetail,
+        change?: () => Promise<void>,
+      ) => {
+        const bodies = answerSaves('/employees/:id');
+        const { id, code, fullName } = employee;
+        const { managers } = employeeFormOptionsFixture;
+        renderDialog({
+          employee,
+          options: {
+            ...employeeFormOptionsFixture,
+            managers: [...managers, { id, code, name: fullName }],
+          },
+        });
+        const dateBox = await screen.findByLabelText(HIRE);
+        await change?.();
+        await retypeDay(dateBox, '31/06/2027');
+        await save();
+        await expectDayRefused(dateBox, HIRE, '31/06/2027');
+        expect(bodies).toEqual([]);
+        return screen.getAllByRole('alert').map((alert) => alert.textContent);
+      };
+      const WRONG_HIRE = dayInvalidText(HIRE);
+      const CITIZEN_NEEDED = 'Chưa nhập Số CCCD. Hãy nhập Số CCCD';
+
+      it('asks for the citizen id of a working record that has none (QT-21 d)', async () => {
+        expect(await saveWithWrongHireDate({ ...employeeDetailFixture, citizenId: null })).toEqual([
+          CITIZEN_NEEDED,
+          WRONG_HIRE,
+        ]);
+      });
+
+      it('leaves the citizen id of a resigned record to the backend (QT-43.8 d)', async () => {
+        expect(await saveWithWrongHireDate({ ...priorLeaverFixture, citizenId: null })).toEqual([
+          WRONG_HIRE,
+        ]);
+      });
+
+      it('refuses the person as their own manager', async () => {
+        const self = `${employeeDetailFixture.code} ${employeeDetailFixture.fullName}`;
+        expect(
+          await saveWithWrongHireDate(employeeDetailFixture, () =>
+            choose('Quản lý trực tiếp', self),
+          ),
+        ).toEqual([
+          'Quản lý trực tiếp không được là chính nhân viên này. Hãy chọn người khác',
+          WRONG_HIRE,
+        ]);
+      });
+
+      it('refuses to change the account of a record with a resignation date (5i)', async () => {
+        const leaving = { ...employeeDetailFixture, resignationDate: '2027-06-20' };
+        expect(
+          await saveWithWrongHireDate(leaving, () =>
+            choose('Tài khoản người dùng', 'Không nối tài khoản'),
+          ),
+        ).toEqual([
+          'Không đổi được tài khoản đăng nhập của hồ sơ này vì hồ sơ đã có ngày nghỉ việc 20/06/2027. Hãy giữ nguyên tài khoản đăng nhập',
+          WRONG_HIRE,
+        ]);
+      });
+
+      it('refuses to change the account while a request waits, before the resignation (5i)', async () => {
+        const waiting = {
+          ...employeeDetailFixture,
+          resignationDate: '2027-06-20',
+          pendingRequest: {
+            id: 'req-1',
+            kind: EPayrollRequestKind.Change,
+            submittedAt: '2027-01-02T02:00:00.000Z',
+            submittedBy: employeeDetailFixture.fullName,
+            confirmerRole: null,
+          },
+        };
+        const [account] = await saveWithWrongHireDate(waiting, () =>
+          choose('Tài khoản người dùng', 'Không nối tài khoản'),
+        );
+        expect(account).toMatch(/đang có đề nghị đổi tài khoản nhận lương chờ xác nhận/);
+      });
+    });
+
+    it('leaves the last working day out once the record is no prior leaver', async () => {
+      const bodies = answerSaves('/employees');
+      renderDialog();
+      await userEvent.click(await box());
+      await retypeDay(screen.getByLabelText(RESIGNED), '31/11/2026');
+      await userEvent.click(await box());
+      await save();
+
+      await waitFor(() => expect(bodies).toHaveLength(1));
+      expect(bodies[0]).not.toHaveProperty('resignationDate');
+    });
+
+    it('E05 speaks English on the English screen', async () => {
+      renderDialog({ employee: employeeDetailFixture, locale: 'en' });
+      const dateBox = await screen.findByLabelText('Hire date');
+      await retypeDay(dateBox, '31/06/2027');
+      await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+
+      expect(
+        await screen.findByText('Hire date is not valid. Enter the date as dd/mm/yyyy'),
+      ).toBeInTheDocument();
     });
   });
 });

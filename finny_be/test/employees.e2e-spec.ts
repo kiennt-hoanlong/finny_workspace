@@ -11,6 +11,7 @@ import { ResignationJobService } from '../src/modules/scheduler/resignation-job.
 import { allow, IGroup, openSession, setUpGroup, SETUP_SAMPLE } from './support/actors';
 import { ITestApp, startApp } from './support/app';
 import { resetDatabase } from './support/database';
+import { UNREAL_DAYS } from './support/days';
 import { expectHistoryInTwenties } from './support/history';
 
 const CITIZEN_ID = '001190012345';
@@ -103,6 +104,37 @@ describe('Employee records (e2e)', () => {
       'code:EMPLOYEE_CODE_TAKEN',
       'citizenId:EMPLOYEE_NUMBER_TAKEN',
     ]);
+  });
+
+  it('takes no day that does not exist, and keeps the saved one (US-18 R20, R21)', async () => {
+    const added = await createAs();
+    const { id, updatedAt } = added.data as { id: string; updatedAt: string };
+    const hr = await hrAtMindra();
+    const as = { token: hr.token, companyId: hr.companyId };
+    const resign = (date: unknown) =>
+      app.api.post(`/employees/${id}/resignation`, { ...as, body: { date } });
+
+    for (const day of [...UNREAL_DAYS, '']) {
+      const replies = [
+        await createAs({ code: 'NV021', citizenId: '001190099999', hireDate: day }),
+        await app.api.patch(`/employees/${id}`, {
+          ...as,
+          body: { ...newRecord(), code: undefined, hireDate: day, updatedAt },
+        }),
+        await resign(day),
+        await app.api.post(`/employees/${id}/rehire`, {
+          ...as,
+          body: { date: day, isResignationMistaken: false, citizenId: null },
+        }),
+      ];
+      expect([day, ...replies.map(({ status }) => status)]).toEqual([day, 400, 400, 400, 400]);
+    }
+    expect((await resign(null)).status).toBe(400);
+    const rows = await app.prisma.employee.findMany({
+      where: { code: { in: ['NV020', 'NV021'] } },
+      select: { hireDate: true, resignationDate: true },
+    });
+    expect(rows).toEqual([{ hireDate: new Date('2027-01-05'), resignationDate: null }]);
   });
 
   it('takes the same code and citizen id at another company (H09)', async () => {

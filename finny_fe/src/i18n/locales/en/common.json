@@ -139,7 +139,8 @@
     "required": "This field is required",
     "email": "Invalid email address",
     "min": "At least {{count}} characters",
-    "positive": "Must be greater than 0"
+    "positive": "Must be greater than 0",
+    "dateInvalid": "{{field}} is not valid. Enter the date as dd/mm/yyyy"
   },
   "companyRole": {
     "REQUESTER": "Requester",

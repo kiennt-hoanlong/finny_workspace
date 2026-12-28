@@ -11,6 +11,8 @@ import {
   pickRuleInForce,
 } from '@finny/shared';
 
+import { readIsoDate } from '@mindra-ui';
+
 import { JOURNAL_ROW_KEY } from './config';
 
 import type {
@@ -132,7 +134,7 @@ export const composeNumberingWays = (type: IVoucherTypeNumberingDefault): INumbe
 export interface INumberingDraft extends INumberingFormat {
   resetCycle: ENumberResetCycle;
   startNumber: number | null;
-  /** `YYYY-MM-DD`, or empty. */
+  /** As `DateInput` holds it, `''` while empty: `YYYY-MM-DD`, or a text that is no day. */
   effectiveFrom: string;
 }
 
@@ -145,10 +147,10 @@ export const isWayChosen = (way: INumberingWay, draft: INumberingDraft): boolean
 
 /**
  * Bảng 4.17a dòng 10: the first number the rule gives, at its effective date (`today` while the
- * date is empty). The year printed is the year of that date.
+ * date is empty or no real day). The year printed is the year of that date.
  */
 export const composeSampleNumber = (draft: INumberingDraft, today: string): string => {
-  const date = draft.effectiveFrom === '' ? today : draft.effectiveFrom;
+  const date = readIsoDate(draft.effectiveFrom) ?? today;
   return formatDocumentNumber(
     draft,
     { year: Number(date.slice(0, 4)), month: Number(date.slice(5, 7)) },

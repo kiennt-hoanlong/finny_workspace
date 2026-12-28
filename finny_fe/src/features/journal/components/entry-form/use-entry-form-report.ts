@@ -2,7 +2,8 @@ import { EApiErrorCode, EJournalEntryInputMode, EJournalIssueCode } from '@finny
 import { useTranslation } from 'react-i18next';
 
 import { useSessionQuery } from '@/features/auth';
-import { getErrorTextKey, hasErrorCode, isApiError } from '@/lib';
+import { DATE_INVALID_KEY, getErrorTextKey, hasErrorCode, isApiError } from '@/lib';
+import { readIsoDate } from '@mindra-ui';
 
 import { formatJournalErrorCode, useJournalIssueText } from '../../issue-text';
 import { readJournalIssues } from '../../issues';
@@ -14,7 +15,7 @@ import type { FieldErrors } from 'react-hook-form';
 import type { TEntryFormValues } from '../../form-schemas';
 
 /** The boxes of "Thông tin chung" a sentence can go under. */
-const FIELD_NAMES = ['postingDate', 'documentNumber', 'exchangeRate'] as const;
+const FIELD_NAMES = ['postingDate', 'documentDate', 'documentNumber', 'exchangeRate'] as const;
 
 export type TEntryFieldName = (typeof FIELD_NAMES)[number];
 
@@ -53,7 +54,12 @@ const getUnfilledRows = (
   if (values.inputMode === EJournalEntryInputMode.Pair) {
     return values.pairs.flatMap((_pair, row) => {
       const pairErrors = errors.pairs?.[row];
-      const keys = [pairErrors?.debitAccount?.message, pairErrors?.creditAccount?.message];
+      const keys = [
+        pairErrors?.debitAccount?.message,
+        pairErrors?.creditAccount?.message,
+        // Said once for the row, whichever side it is on.
+        pairErrors?.debit?.dueDate?.message ?? pairErrors?.credit?.dueDate?.message,
+      ];
       return keys.flatMap((key) => (key ? [{ row, key }] : []));
     });
   }
@@ -63,6 +69,7 @@ const getUnfilledRows = (
       lineErrors?.account?.message,
       lineErrors?.foreignAmount?.message,
       lineErrors?.lineExchangeRate?.message,
+      lineErrors?.dueDate?.message,
     ];
     return keys.flatMap((key) => (key ? [{ row, key }] : []));
   });
@@ -94,13 +101,28 @@ export const useEntryFormReport = ({
   const slots = getEntryLineSlots(values);
   const describe = useJournalIssueText();
   const tell = (issue: IJournalIssue): string | null =>
-    describe(issue, { documentDate: values.documentDate, slots, documentNumber });
+    describe(issue, { documentDate: readIsoDate(values.documentDate), slots, documentNumber });
 
   const fieldTexts: IEntryFormReport['fieldTexts'] = {};
-  if (errors.postingDate?.message) fieldTexts.postingDate = t(errors.postingDate.message);
+  // MSG-CHUNG-16 names the box of a date that is no real day.
+  if (errors.postingDate?.message) {
+    const field = t('entryForm.general.postingDate');
+    fieldTexts.postingDate = t(errors.postingDate.message, { field });
+  }
+  if (errors.documentDate?.message) {
+    const field = t('entryForm.general.documentDate');
+    fieldTexts.documentDate = t(errors.documentDate.message, { field });
+  }
   if (errors.exchangeRate?.message) fieldTexts.exchangeRate = t(errors.exchangeRate.message);
   const unfilled = getUnfilledRows(errors, values);
-  const lineTexts = unfilled.map(({ row, key }) => t(key, { lineNo: row + 1 }));
+  const tellRow = (key: string, lineNo: number): string =>
+    key === DATE_INVALID_KEY
+      ? t('entryForm.error.ofLine', {
+          lineNo,
+          sentence: t(DATE_INVALID_KEY, { field: t('entryForm.lines.dueDate') }),
+        })
+      : t(key, { lineNo });
+  const lineTexts = unfilled.map(({ row, key }) => tellRow(key, row + 1));
   const invalidRows = unfilled.map(({ row }) => row);
   const general: string[] = [];
 

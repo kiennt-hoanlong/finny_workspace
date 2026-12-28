@@ -59,7 +59,8 @@ export const ProjectFormDialog = ({ project, onClose, onSaved }: IProjectFormDia
 
   const errorOf = (field: keyof IProjectFormValues): string | undefined => {
     const message = errors[field]?.message;
-    if (message) return t(message);
+    // MSG-CHUNG-16 names the box of a date that is no real day.
+    if (message) return t(message, { field: t(`field.${field}`) });
     const isUnchanged = sentValues !== null && form.watch(field) === sentValues[field];
     return serverField === field && isUnchanged ? errorText(save.error) : undefined;
   };

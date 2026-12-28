@@ -1,6 +1,8 @@
 import { EReconciliationRunKind, EReconciliationRunStatus } from '@finny/shared';
 import { parseAsBoolean, parseAsInteger, parseAsString, parseAsStringLiteral } from 'nuqs';
 
+import { parseAsIsoDay } from '@/lib';
+
 import type { IReconciliationRunListQuery } from '@finny/shared';
 import type { inferParserType } from 'nuqs';
 
@@ -25,8 +27,8 @@ export const reconciliationSearchParams = {
   linePage: parseAsInteger.withDefault(1),
   /** The page of "Dòng chưa xử lý". */
   openPage: parseAsInteger.withDefault(1),
-  from: parseAsString,
-  to: parseAsString,
+  from: parseAsIsoDay,
+  to: parseAsIsoDay,
   kind: parseAsStringLiteral(Object.values(EReconciliationRunKind)),
   status: parseAsStringLiteral(Object.values(EReconciliationRunStatus)),
   openOnly: parseAsBoolean.withDefault(false),

@@ -11,6 +11,7 @@ import { http, HttpResponse } from 'msw';
 
 import {
   earlierNightlyRunFixture,
+  expectDayRefused,
   failedRecalculationRunFixture,
   findReconciliationRunDetailFixture,
   mindraFixture,
@@ -21,6 +22,7 @@ import {
   reconciliationRunHistoryPageFixture,
   reconciliationRunPageFixture,
   renderWithProviders,
+  retypeDay,
   runningRecalculationRunFixture,
   server,
   signInWith,
@@ -499,4 +501,29 @@ describe('ReconciliationView', () => {
 
     expect(await screen.findByText('forbidden')).toBeInTheDocument();
   });
+
+  it.each(['', '?from=31/06/2027&to=abc'])(
+    'US-18 E16 asks the runs of no day that does not exist, address "%s"',
+    async (searchParams) => {
+      signInWith(CONFIRM, mindraFixture);
+      const asked: string[] = [];
+      server.use(
+        http.get(RUNS_URL, ({ request }) => {
+          asked.push(new URL(request.url).search);
+          return HttpResponse.json(reconciliationRunHistoryPageFixture);
+        }),
+      );
+      renderView(searchParams);
+      await rowsOf('Lượt đối soát');
+      const from = screen.getByRole('textbox', { name: 'Từ ngày' });
+      expect(from).toHaveValue('');
+      await retypeDay(from, '31/06/2027');
+
+      await expectDayRefused(from, 'Từ ngày', '31/06/2027');
+      expect(asked.filter((search) => /from|to=/.test(search))).toEqual([]);
+
+      await retypeDay(from, '30/01/2027');
+      await vi.waitFor(() => expect(asked.at(-1)).toContain('from=2027-01-30'));
+    },
+  );
 });

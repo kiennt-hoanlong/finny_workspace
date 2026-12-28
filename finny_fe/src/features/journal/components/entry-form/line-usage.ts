@@ -1,3 +1,5 @@
+import { readIsoDate } from '@mindra-ui';
+
 import type { IAccountView } from '@finny/shared';
 
 import type { TEntrySideFormValues } from '../../form-schemas';
@@ -74,7 +76,8 @@ const addDays = (day: string, days: number): string => {
 
 /**
  * The due date a partner brings to a row of 131 or 331: the document date plus the days the
- * partner is given. `null` where the partner sets no term, or the row is of another account.
+ * partner is given. `null` without a real document date, where the partner sets no term, or the row
+ * is of another account.
  */
 export const getDueDateOfPartner = (
   accountCode: string,
@@ -87,7 +90,8 @@ export const getDueDateOfPartner = (
     return null;
   };
   const days = getDays();
-  return documentDate === null || days === null ? null : addDays(documentDate, days);
+  const firstDay = readIsoDate(documentDate);
+  return firstDay === null || days === null ? null : addDays(firstDay, days);
 };
 
 /** The side of a pair: its debit line or its credit line. */

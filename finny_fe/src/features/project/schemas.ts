@@ -11,6 +11,9 @@ import {
 } from '@finny/shared';
 import { z } from 'zod';
 
+import { dayBoxSchema } from '@/lib';
+import { readIsoDate } from '@mindra-ui';
+
 import type {
   IProject,
   IProjectDetail,
@@ -75,7 +78,7 @@ export const projectFormOptionsSchema = z.object({
   }),
 }) satisfies z.ZodType<IProjectFormOptions>;
 
-/** The form of "Thêm dự án" and "Sửa": selects hold `''` for "none", dates are ISO or null. */
+/** The form of "Thêm dự án" and "Sửa": selects hold `''` for "none", dates are as `DateInput` holds them. */
 export interface IProjectFormValues {
   code: string;
   name: string;
@@ -118,11 +121,13 @@ export const projectFormSchema = z
       .max(PROJECT_NAME_MAX_LENGTH, 'error.nameTooLong'),
     customerPartnerId: z.string(),
     managerUserId: z.string(),
-    startDate: z.string().nullable(),
-    endDate: z.string().nullable(),
+    startDate: dayBoxSchema,
+    endDate: dayBoxSchema,
   })
   .superRefine(({ startDate, endDate }, context) => {
-    if (startDate !== null && endDate !== null && endDate < startDate) {
+    // Compared once both are real days: a text that is no day has its own sentence.
+    const [firstDay, lastDay] = [readIsoDate(startDate), readIsoDate(endDate)];
+    if (firstDay !== null && lastDay !== null && lastDay < firstDay) {
       context.addIssue({
         code: 'custom',
         path: ['endDate'],

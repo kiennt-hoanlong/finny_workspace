@@ -36,7 +36,10 @@ export const ReversalFieldsCard = ({ entry, check, reversal }: IReversalFieldsCa
   const hintClass = cn(styles.hint, 'mindra-text-xs-regular');
   const say = (key: string | undefined): string | undefined =>
     key ? t(key, { max: JOURNAL_REASON_MAX_LENGTH }) : undefined;
-  const postingDateText = say(errors.postingDate?.message) ?? refusal.fieldTexts.postingDate;
+  // MSG-CHUNG-16 names the box of a date that is no real day.
+  const postingDateText = errors.postingDate?.message
+    ? t(errors.postingDate.message, { field: t('reverse.postingDate') })
+    : refusal.fieldTexts.postingDate;
   const basisText = say(errors.reversalBasis?.message) ?? refusal.fieldTexts.reversalBasis;
   const numberText = say(errors.documentNumber?.message) ?? refusal.fieldTexts.documentNumber;
   const filesText = lacksFiles ? t('reverse.filesRequired') : refusal.fieldTexts.basisFileIds;

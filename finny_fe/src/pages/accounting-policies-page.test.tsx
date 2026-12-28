@@ -10,7 +10,14 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 
-import { makeFiscalYear, renderFin02App, server, stubModalDialogs } from '@/test-utils';
+import {
+  expectDayRefused,
+  makeFiscalYear,
+  renderFin02App,
+  retypeDay,
+  server,
+  stubModalDialogs,
+} from '@/test-utils';
 
 import { routes } from '../router';
 
@@ -766,5 +773,30 @@ describe('Chính sách kế toán (FIN-02 UC 4.7)', () => {
     ).toBeInTheDocument();
     const row = screen.getByRole('row', { name: /Số ngày nhắc lại/ });
     expect(within(row).getByRole('button', { name: 'Sửa' })).toBeDisabled();
+  });
+
+  it('US-18 R12 (MSG-CHUNG-16): both dates that do not exist are told apart from empty ones', async () => {
+    const bodies: unknown[] = [];
+    serve();
+    server.use(
+      http.patch('*/api/backend/accounting-regulations/:id', async ({ request }) => {
+        bodies.push(await request.json());
+        return HttpResponse.json(makeRegulation());
+      }),
+    );
+    renderFin02App({ routes, route: REGULATIONS, actions: ALL });
+    const row = await screen.findByRole('row', { name: /01\/2027\/QC-HL/ });
+    await userEvent.click(within(row).getByRole('button', { name: 'Sửa' }));
+    const dialog = await screen.findByRole('dialog');
+    const issuedOn = within(dialog).getByRole('textbox', { name: 'Ngày ban hành' });
+    const appliesFrom = within(dialog).getByRole('textbox', { name: 'Áp dụng từ' });
+    await retypeDay(issuedOn, '31/06/2027');
+    await retypeDay(appliesFrom, '31/0');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Lưu' }));
+
+    await expectDayRefused(issuedOn, 'Ngày ban hành', '31/06/2027');
+    await expectDayRefused(appliesFrom, 'Áp dụng từ', '31/0');
+    expect(within(dialog).getAllByRole('alert')).toHaveLength(2);
+    expect(bodies).toEqual([]);
   });
 });

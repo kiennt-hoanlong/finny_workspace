@@ -8,7 +8,15 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 
-import { mindraFixture, renderFin02App, server, stubModalDialogs } from '@/test-utils';
+import {
+  dayInvalidText,
+  expectDayRefused,
+  mindraFixture,
+  renderFin02App,
+  retypeDay,
+  server,
+  stubModalDialogs,
+} from '@/test-utils';
 
 import { routes } from '../router';
 
@@ -888,6 +896,46 @@ describe('Danh mục › Đánh số chứng từ (FIN-02 UC 4.17)', () => {
 
       expect(
         within(await rowOf('Phiếu thu')).queryByRole('button', { name: /Thao tác khác/ }),
+      ).not.toBeInTheDocument();
+    });
+  });
+
+  describe('a date that does not exist (US-18 R11, MSG-CHUNG-16)', () => {
+    it('is refused under "Hiệu lực từ ngày" of Thiết lập', async () => {
+      const later: INumberingRow = {
+        ...PC,
+        rules: [makeRule({ id: 'r-pc-2', prefix: 'PC', effectiveFrom: '2028-01-01' }), ...PC.rules],
+      };
+      renderNumbering({ screen: { rows: [later] } });
+      const sent = answerWrite('put', 'setup', later);
+      await userEvent.click(await screen.findByRole('button', { name: 'Thiết lập' }));
+      const dialog = await screen.findByRole('dialog', { name: 'Thiết lập đánh số Phiếu chi' });
+      const box = within(dialog).getByLabelText('Hiệu lực từ ngày');
+      const thisYear = new Date().getFullYear();
+      await retypeDay(box, '31/06/2027');
+      // The sample reads the date as empty: the number of today.
+      expect(sampleOf(dialog)).toHaveTextContent(`PC-${thisYear}-00001`);
+      await press('Lưu', dialog);
+
+      await expectDayRefused(box, 'Hiệu lực từ ngày', '31/06/2027');
+      expect(sent).toEqual([]);
+    });
+
+    it('is refused under "Ngày hiệu lực mới" of Đổi từ ngày, asking nothing', async () => {
+      renderNumbering();
+      const calls = answerChange(PC);
+      await press('Đổi từ ngày', await rowOf('Phiếu chi'));
+      const dialog = await screen.findByRole('dialog', { name: 'Đổi từ ngày: Phiếu chi' });
+      const box = within(dialog).getByLabelText('Ngày hiệu lực mới');
+      await retypeDay(box, '31/06/2027');
+      await press('Lưu', dialog);
+
+      await expectDayRefused(box, 'Ngày hiệu lực mới', '31/06/2027');
+      expect(calls).toEqual({ checked: [], sent: [] });
+
+      await userEvent.clear(box);
+      expect(
+        within(dialog).queryByText(dayInvalidText('Ngày hiệu lực mới')),
       ).not.toBeInTheDocument();
     });
   });

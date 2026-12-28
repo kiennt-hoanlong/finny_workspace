@@ -1,6 +1,8 @@
 import { ERecordHistoryChange, ERecordHistoryField } from '@finny/shared';
 import { z } from 'zod';
 
+import { readIsoDate } from '@mindra-ui';
+
 import type { ICodedRef, IPaginationMeta, IRecordHistoryEntry, IUserRef } from '@finny/shared';
 
 /** A record named by its code: a company, a partner, an account... */
@@ -55,6 +57,21 @@ export const recordHistoryPageSchema = paginatedSchema(
   }) satisfies z.ZodType<IRecordHistoryEntry>,
 );
 
+/** MSG-CHUNG-16, the sentence of a date box that holds no real day; it takes `field`, the label. */
+export const DATE_INVALID_KEY = 'common:validation.dateInvalid';
+
+/** Whether a date box holds a text that is no real day; an empty box (`null` or `''`) does not. */
+export const isUnreadableDay = (value: string | null): boolean =>
+  Boolean(value) && readIsoDate(value) === null;
+
+const isDayBoxReadable = (value: string | null): boolean => !isUnreadableDay(value);
+
+/** A date box of a form, as `DateInput` reports it: empty, or a real day. */
+export const dayBoxSchema = z.string().nullable().refine(isDayBoxReadable, DATE_INVALID_KEY);
+
+/** The same for a form whose empty box is `''`. */
+export const dayTextSchema = z.string().refine(isDayBoxReadable, DATE_INVALID_KEY);
+
 /** Days that narrow a history (`YYYY-MM-DD`, both included); `null` leaves that end open. */
 export interface IHistoryRange {
   from: string | null;
@@ -75,8 +92,9 @@ export const composeHistoryQuery = (
   { page, limit, upTo }: IHistoryPage,
 ): string => {
   const params = new URLSearchParams({ page: String(page), limit: String(limit) });
-  if (from) params.set('from', from);
-  if (to) params.set('to', to);
+  const [firstDay, lastDay] = [readIsoDate(from), readIsoDate(to)];
+  if (firstDay) params.set('from', firstDay);
+  if (lastDay) params.set('to', lastDay);
   if (upTo) params.set('upTo', upTo);
   return params.toString();
 };

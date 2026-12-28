@@ -13,6 +13,7 @@ import {
 import { z } from 'zod';
 
 import { isDocumentFile, isFileTooLarge, storedFileSchema } from '@/features/stored-file';
+import { dayTextSchema } from '@/lib';
 
 import { toPolicyInputValue } from './format';
 
@@ -101,8 +102,8 @@ const requiredText = (max: number) =>
  */
 export const regulationFormSchema = z.object({
   documentNo: requiredText(REGULATION_DOCUMENT_NO_MAX_LENGTH),
-  issuedOn: z.string().min(1, 'validation.required'),
-  appliesFrom: z.string().min(1, 'validation.required'),
+  issuedOn: dayTextSchema.min(1, 'validation.required'),
+  appliesFrom: dayTextSchema.min(1, 'validation.required'),
   topic: z.enum(ERegulationTopic, { error: 'validation.required' }),
   content: z.string().trim().min(1, 'validation.required'),
   signedFile: z

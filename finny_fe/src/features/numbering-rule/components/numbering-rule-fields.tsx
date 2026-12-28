@@ -41,7 +41,10 @@ export const NumberingRuleFields = ({ ruleForm, isJournal }: INumberingRuleField
   const errorOf = (name: TNumberingField): string | undefined => {
     const error = errors[name];
     if (!error?.message) return undefined;
-    return error.type === 'server' ? error.message : t(error.message);
+    if (error.type === 'server') return error.message;
+    // MSG-CHUNG-16 names the box of a date that is no real day.
+    const dateLabel = isChange ? t('field.newEffectiveFrom') : t('field.effectiveFrom');
+    return t(error.message, { field: dateLabel });
   };
   const renderError = (name: TNumberingField) => {
     const text = errorOf(name);

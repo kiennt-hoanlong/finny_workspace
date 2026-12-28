@@ -4,9 +4,12 @@ import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 
 import {
+  dayInvalidText,
+  expectDayRefused,
   firstYearDefaultsFixture,
   makeFiscalYear,
   renderFiscalYearApp,
+  retypeDay,
   server,
   stubModalDialogs,
 } from '@/test-utils';
@@ -851,6 +854,62 @@ describe('Mở năm tài chính (FIN-02 UC 4.3 luồng chính)', () => {
 
       expect(await screen.findByText(/^Đã mở năm tài chính 2026/)).toBeInTheDocument();
       expect(requests).toBe(1);
+    });
+  });
+
+  describe('a date that does not exist (US-18, MSG-CHUNG-16)', () => {
+    it('R08 a required box left empty and a wrong date are both told on one "Lưu"', async () => {
+      const { db } = await openForm();
+      const bodies = answerCreate(db);
+      await retypeDay(field('Ngày bắt đầu'), '');
+      await retypeDay(field('Ngày thông báo'), '31/06/2027');
+      await save();
+
+      await expectDayRefused(field('Ngày thông báo'), 'Ngày thông báo', '31/06/2027');
+      expect(screen.getByText(/^Chưa nhập Ngày bắt đầu/)).toBeInTheDocument();
+      expect(screen.getAllByRole('alert')).toHaveLength(2);
+      expect(bodies).toEqual([]);
+    });
+
+    it('four wrong dates have a sentence each, and the two of the year are not compared', async () => {
+      await openForm();
+      const labels = [
+        'Ngày bắt đầu',
+        'Ngày kết thúc',
+        'Ngày thông báo',
+        'Ngày phát hành báo cáo tài chính năm',
+      ];
+      await labels.reduce(
+        (previous, label) => previous.then(() => retypeDay(field(label), '31/06/2027')),
+        Promise.resolve(),
+      );
+      await save();
+
+      expect(await screen.findByText(dayInvalidText('Ngày bắt đầu'))).toBeInTheDocument();
+      expect(screen.getAllByRole('alert').map((alert) => alert.textContent)).toEqual(
+        labels.map(dayInvalidText),
+      );
+    });
+
+    it('takes the statements once the issue date is a real day, not while it is typed', async () => {
+      await openForm();
+      const issuedOn = field('Ngày phát hành báo cáo tài chính năm');
+      const statements = () => field('Tệp báo cáo tài chính đã nộp');
+      expect(statements()).toHaveAttribute('readonly');
+      await userEvent.type(issuedOn, '25/0');
+      expect(statements()).toHaveAttribute('readonly');
+      await userEvent.type(issuedOn, '3/2027');
+      expect(statements()).toHaveAttribute('type', 'file');
+    });
+
+    it('E07 counts no period and picks no first period from a text that is no day', async () => {
+      await openForm({ defaults: { ...firstYearDefaultsFixture, canChooseFirstPeriod: false } });
+      expect(field('Kỳ đầu tiên dùng Finny')).toHaveValue('Kỳ 01/2026');
+      await retypeDay(field('Ngày bắt đầu'), '01/13/2025');
+
+      expect(screen.queryByText(/12 tháng/)).not.toBeInTheDocument();
+      expect(field('Kỳ đầu tiên dùng Finny')).toHaveValue('');
+      expect(field('Chế độ kế toán của version gốc')).toHaveValue('Thông tư 99');
     });
   });
 });

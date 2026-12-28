@@ -1,7 +1,7 @@
 import { EFiscalYearFileKind, TAX_NOTICE_NO_MAX_LENGTH } from '@finny/shared';
 import { useTranslation } from 'react-i18next';
 
-import { Field, FieldLabel, LimitedInput } from '@mindra-ui';
+import { Field, FieldLabel, LimitedInput, readIsoDate } from '@mindra-ui';
 
 import { composeFiscalYearFileUrl } from '../config';
 import { FiscalYearDateField } from './fiscal-year-date-field';
@@ -48,8 +48,8 @@ export const FiscalYearNoticeFields = ({
     'fsIssuedOn',
     'fsFile',
   ]);
-  // The statements are attached with an issue date.
-  const isFsFileReadOnly = fsIssuedOn === null;
+  // The statements are attached with an issue date, a real one; those held stay while it is retyped.
+  const isFsFileReadOnly = readIsoDate(fsIssuedOn) === null && fsFile === null;
   const fsFileHint = isFsFileReadOnly ? null : t('hint.file');
 
   return (
