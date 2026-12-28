@@ -877,6 +877,20 @@ describe('Danh mục › Đánh số chứng từ (FIN-02 UC 4.17)', () => {
       expect(within(dialog).queryByRole('button', { name: 'Tải lại' })).not.toBeInTheDocument();
     });
 
+    it('E39 a lost connection while they are read is no lost save (MSG-CHUNG-35)', async () => {
+      renderNumbering();
+      server.use(http.get('*/api/backend/fiscal-years', () => HttpResponse.error()));
+      const dialog = await openSetup('Phiếu thu');
+
+      expect(
+        await within(dialog).findByText(
+          'Không kết nối được tới Finny. Hãy kiểm tra mạng rồi bấm Tải lại',
+        ),
+      ).toBeInTheDocument();
+      expect(within(dialog).getByRole('button', { name: 'Tải lại' })).toBeInTheDocument();
+      expect(within(dialog).queryByText(/Dữ liệu chưa được lưu/)).not.toBeInTheDocument();
+    });
+
     it('H36 sets up the journal numbers: Theo năm and 1 fixed, no ways', async () => {
       renderNumbering({ company: mindraFixture });
       const sent = answerWrite('put', 'setup', JOURNAL);

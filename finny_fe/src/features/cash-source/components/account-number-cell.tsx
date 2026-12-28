@@ -1,6 +1,6 @@
 import { useTranslation } from 'react-i18next';
 
-import { isConnectionLost } from '@/lib';
+import { getNoSaveErrorText } from '@/lib';
 import { Button, useToast } from '@mindra-ui';
 
 import { useRevealAccountNumberMutation } from '../hooks';
@@ -15,7 +15,8 @@ import type { ICashSource } from '@finny/shared';
  * another press asks again.
  */
 export const AccountNumberCell = ({ source }: { source: ICashSource }) => {
-  const { t } = useTranslation(['cashSource', 'common']);
+  const { t } = useTranslation('cashSource');
+  const { t: tCommon } = useTranslation('common');
   const { showToast } = useToast();
   const errorText = useCashSourceErrorText();
   const { data, isPending, mutate } = useRevealAccountNumberMutation();
@@ -25,11 +26,7 @@ export const AccountNumberCell = ({ source }: { source: ICashSource }) => {
   }
   const handleReveal = (): void =>
     mutate(source.id, {
-      onError: (error) => {
-        // Nothing was being saved: not the sentence of a lost "Lưu".
-        const text = isConnectionLost(error) ? t('common:error.network') : errorText(error);
-        showToast(text, 'destructive');
-      },
+      onError: (error) => showToast(getNoSaveErrorText(error, tCommon, errorText), 'destructive'),
     });
 
   return (

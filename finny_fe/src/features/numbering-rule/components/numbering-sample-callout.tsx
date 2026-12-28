@@ -1,6 +1,7 @@
 import { useTranslation } from 'react-i18next';
 
-import { Button, Callout, formatIsoAsVnDate } from '@mindra-ui';
+import { ReadFailure } from '@/features/approval';
+import { Callout, formatIsoAsVnDate, readIsoDate } from '@mindra-ui';
 
 import { useNumberingErrorText } from '../use-numbering-error-text';
 
@@ -22,28 +23,30 @@ export const NumberingSampleCallout = ({
   companyName,
   typeName,
 }: INumberingSampleCalloutProps) => {
-  const { t } = useTranslation(['numberingRule', 'common']);
+  const { t } = useTranslation('numberingRule');
   const errorText = useNumberingErrorText();
   const { draft, isChange, sampleNumber: sample, yearsError } = ruleForm;
-  const date = draft.effectiveFrom === '' ? '' : formatIsoAsVnDate(draft.effectiveFrom);
+  const day = readIsoDate(draft.effectiveFrom);
   const who = typeName === null ? 'journal' : 'type';
-  const description = isChange
-    ? t(`sample.change.${who}`, { name: typeName, date })
-    : t(`sample.setup.${who}`, { name: typeName, company: companyName });
+  const describe = (): string | null => {
+    if (!isChange) return t(`sample.setup.${who}`, { name: typeName, company: companyName });
+    // The sentence is about the day: nothing to say while the box holds none.
+    return day ? t(`sample.change.${who}`, { name: typeName, date: formatIsoAsVnDate(day) }) : null;
+  };
 
   if (yearsError) {
     return (
-      <Callout title={errorText(yearsError).text} tone="destructive">
-        <Button onClick={ruleForm.reloadYears} type="button" variant="outline">
-          {t('common:error.reload')}
-        </Button>
-      </Callout>
+      <ReadFailure
+        describeError={(error) => errorText(error).text}
+        error={yearsError}
+        onRetry={ruleForm.reloadYears}
+      />
     );
   }
   if (sample === null) return null;
   return (
     <Callout title={t('sample.title', { sample })} tone="success">
-      {description}
+      {describe()}
     </Callout>
   );
 };

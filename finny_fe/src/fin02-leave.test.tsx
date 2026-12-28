@@ -7,7 +7,7 @@ import { http, HttpResponse } from 'msw';
 
 import {
   FIN02_FORMS,
-  FIN02_POLICY_YEAR,
+  FIN02_UNAPPLIED_YEAR,
   FIN02_VOUCHER_TYPE,
   makeAccount,
   makeFiscalYear,
@@ -478,7 +478,7 @@ describe('one question at a time (E38)', () => {
     const { form, router } = await openForm('Sửa lựa chọn chính sách', () => {
       server.use(
         http.get('*/api/backend/accounting-policies/:id', () =>
-          HttpResponse.json({ ...FIN02_POLICY_YEAR, isApplied: false }),
+          HttpResponse.json(FIN02_UNAPPLIED_YEAR),
         ),
       );
     });
@@ -502,7 +502,7 @@ describe('what keeps its own way (E26, E29)', () => {
     const { form, router } = await openForm('Sửa lựa chọn chính sách', () => {
       server.use(
         http.get('*/api/backend/accounting-policies/:id', () =>
-          HttpResponse.json({ ...FIN02_POLICY_YEAR, isApplied: false }),
+          HttpResponse.json(FIN02_UNAPPLIED_YEAR),
         ),
       );
     });

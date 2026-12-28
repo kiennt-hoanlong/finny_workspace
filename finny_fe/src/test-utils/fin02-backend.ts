@@ -75,8 +75,14 @@ export const FIN02_POLICY_YEAR: IAccountingPolicyYear = {
     isFixed,
     isLocked: false,
     isAtLaw: isPolicyValueAtLaw(key, lawValue),
-    updatedAt: null,
+    updatedAt: '2027-01-12T03:05:00.000Z',
   })),
+};
+/** Before "Áp dụng cho năm": the values the law gives, none of them saved yet. */
+export const FIN02_UNAPPLIED_YEAR: IAccountingPolicyYear = {
+  ...FIN02_POLICY_YEAR,
+  isApplied: false,
+  choices: FIN02_POLICY_YEAR.choices.map((choice) => ({ ...choice, updatedAt: null })),
 };
 const SETTINGS: IControlSettings = {
   parameters: [
