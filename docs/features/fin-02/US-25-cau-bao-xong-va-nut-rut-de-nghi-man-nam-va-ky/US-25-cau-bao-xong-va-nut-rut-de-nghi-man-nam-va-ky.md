@@ -7,11 +7,11 @@ user_story:
   sources:
     use_case: "docs/product/release-0/fin-02/uc-4-03-mo-nam-tai-chinh-va-sinh-ky-ke-toan.md (bước 6, 7; luồng sửa 3c, 3e); uc-4-04 (Khóa kỳ, Kiểm tra sổ); uc-4-01 bước 6; uc-4-02"
     rules: "QT-14.1, QT-63 a, QT-83 c và c2, QT-93 a, c, f; Bảng 3.2 dòng 1, 2, 3"
-    review: "docs/reviews/fin-02-ra-soat-2026-12-28.md (nhánh chore/fin-02-ra-soat-2026-12-28), dòng V6, V11, T6, T10"
+    review: "docs/reviews/fin-02-ra-soat-2026-12-28.md (nhánh chore/fin-02-ra-soat-2026-12-28), dòng V6, V11, T6, T10, V5 (phần kỳ)"
     figma: "không có khung mới; dùng Toast có sẵn của mindra-ui"
   tasky: "chưa có mã"
-  in_scope: "Chỉ frontend. V6: màn danh sách kỳ. V11: màn Năm và kỳ, màn Hệ thống tài khoản, gồm câu xuất Excel (Bảng 3.2 dòng 2). T6: nút Rút đề nghị ở danh sách năm. T10: dòng mô tả hộp Mở năm tài chính. V5, chỉ phần kỳ: câu pháp nhân ngừng hoạt động ở Khóa kỳ, Mở lại kỳ, Kiểm tra sổ."
-  out_of_scope: "Quyền ở backend; câu lỗi dùng chung (PR #195, #196); hộp Sửa năm; câu lỗi nằm trong hộp thoại"
+  in_scope: "Chỉ frontend. V6: màn danh sách kỳ. V11: màn Năm và kỳ, màn Hệ thống tài khoản, gồm câu xuất Excel (Bảng 3.2 dòng 2). T6: nút Rút đề nghị ở danh sách năm. T10: dòng mô tả hộp Mở năm tài chính. V5, chỉ phần kỳ: câu pháp nhân ngừng hoạt động ở Khóa kỳ, Mở lại kỳ (Kiểm tra sổ vẫn dùng được khi pháp nhân ngừng hoạt động)."
+  out_of_scope: "Quyền ở backend; câu lỗi dùng chung (PR #195, #196); hộp Sửa năm; câu lỗi nằm trong hộp thoại, trừ câu của V5"
   depends_on: [US-01-he-thong-tai-khoan, US-02-nam-tai-chinh-va-ky, US-05-khoa-va-mo-lai-ky, US-14-hop-xac-nhan-phim-enter-va-nam-da-xem-truoc-khoa-ky]
   acceptance_criteria:
     - "V6: khóa kỳ lỗi rồi khóa lại được thì khung đỏ của lần lỗi mất; Mở lại kỳ, Rút đề nghị, Kiểm tra sổ khớp cũng bỏ khung đó. Câu sổ kỳ bị sửa ngoài Finny chỉ mất khi kiểm lại chính kỳ đó thấy khớp"
