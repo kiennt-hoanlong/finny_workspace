@@ -46,8 +46,8 @@ const UsersContent = () => {
       <UserListToolbar />
       <UserList
         loading={<ListSkeleton rows={LOADING_ROWS} />}
-        renderError={({ onRetry, requestId }) => (
-          <ErrorState onRetry={onRetry} requestId={requestId} />
+        renderError={({ onRetry, requestId, error }) => (
+          <ErrorState error={error} onRetry={onRetry} requestId={requestId} />
         )}
       />
       <CreateUserDialog isOpen={isCreating} onClose={() => setIsCreating(false)} />

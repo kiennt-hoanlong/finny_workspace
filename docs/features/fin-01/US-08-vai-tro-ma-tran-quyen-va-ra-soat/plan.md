@@ -216,6 +216,8 @@ Câu 12, 13, 14 của story: chủ dự án chốt 2026-12-25, theo đề xuất
 | # | Việc | TC | File |
 | - | ---- | -- | ---- |
 | 1 | Hai ô lọc Pháp nhân, Vai trò báo lỗi đọc và có nút đọc lại, dùng chung với danh sách Người dùng (US-06 E47). Mã E92 vì PR #192 đã dùng E90, E91 | E92 | `finny_fe/src/features/list-filter/`, `features/access-review/components/access-review-filters.tsx`, `access-review-toolbar.tsx`, `access-review-list.tsx`, `pages/list-filters-failure.test.tsx` |
+| 2 | Ba danh sách của feature đưa lỗi của chính nó cho `ErrorState`, như US-06 E48 | E93 | `finny_fe/src/features/access-review/`, `pages/access-review-page.tsx`, `pages/sessions-page.tsx` |
+| 3 | Ô Người dùng của tab Phiên đăng nhập báo lỗi đọc bằng `FiltersFailure`; danh sách đang chờ danh sách người thì để danh sách báo (R32) | E94 | `finny_fe/src/features/access-review/components/{access-review-filters,session-toolbar,session-list,session-user-filter}.tsx` |
 
 ### Khi làm (2026-12-25)
 
