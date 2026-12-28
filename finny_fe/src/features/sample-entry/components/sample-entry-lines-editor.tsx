@@ -30,19 +30,13 @@ import styles from './sample-entry.module.css';
 
 import type { ISampleEntryRef } from '@finny/shared';
 
-import type {
-  ISentSampleEntry,
-  TSampleEntryForm,
-  TSampleEntryLines,
-} from '../use-sample-entry-form';
+import type { TSampleEntryForm, TSampleEntryLines } from '../use-sample-entry-form';
 
 interface ISampleEntryLinesEditorProps {
   form: TSampleEntryForm;
   accounts: ISampleEntryRef[];
-  /** The last refusal of "Lưu": 4b, 4c, 4e are said under the table (Figma a1). */
-  saveError: unknown;
-  /** What that "Lưu" sent. */
-  sent: ISentSampleEntry | null;
+  /** The lines the last "Lưu" checked: only their empty accounts are marked (4c). */
+  checkedLineIds: ReadonlySet<string>;
   lineArray: TSampleEntryLines;
 }
 
@@ -55,8 +49,7 @@ const AMOUNT_METHODS = Object.values(EEntryAmountMethod);
 export const SampleEntryLinesEditor = ({
   form,
   accounts,
-  saveError,
-  sent,
+  checkedLineIds,
   lineArray,
 }: ISampleEntryLinesEditorProps) => {
   const { t } = useTranslation('sampleEntry');
@@ -64,8 +57,7 @@ export const SampleEntryLinesEditor = ({
   const errorId = useId();
   const { sentences, isLineNoInvalid, isAccountInvalid } = useSampleEntryLineErrors(
     form,
-    saveError,
-    sent,
+    checkedLineIds,
     fields.map(({ id }) => id),
   );
 

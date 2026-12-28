@@ -219,6 +219,42 @@ describe('Chính sách kế toán (FIN-02 UC 4.7)', () => {
     ).toBeInTheDocument();
   });
 
+  it('R71: every empty field is marked and named by one "Lưu"', async () => {
+    serve({ regulations: [] });
+    renderFin02App({ routes, route: REGULATIONS, actions: ALL });
+    await userEvent.click(await screen.findByRole('button', { name: 'Thêm quy chế' }));
+    const dialog = await screen.findByRole('dialog');
+
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Lưu' }));
+
+    const labels = ['Số văn bản', 'Ngày ban hành', 'Áp dụng từ', 'Chủ đề', 'Nội dung'];
+    await within(dialog).findByText(/^Chưa nhập Số văn bản/);
+    labels.forEach((label) => {
+      expect(within(dialog).getByText(new RegExp(`^Chưa nhập ${label}`))).toBeInTheDocument();
+      expect(within(dialog).getAllByLabelText(label)[0]).toBeInvalid();
+    });
+  });
+
+  it('R07, R72: the number box stops at 50 characters and says when a paste was cut', async () => {
+    serve({ regulations: [] });
+    renderFin02App({ routes, route: REGULATIONS, actions: ALL });
+    await userEvent.click(await screen.findByRole('button', { name: 'Thêm quy chế' }));
+    const dialog = await screen.findByRole('dialog');
+    const number = within(dialog).getByLabelText('Số văn bản');
+    await userEvent.type(number, 'A'.repeat(51));
+    expect(number).toHaveValue('A'.repeat(50));
+
+    await userEvent.clear(number);
+    await userEvent.paste('B'.repeat(60));
+
+    expect(number).toHaveValue('B'.repeat(50));
+    expect(
+      await within(dialog).findByText(
+        'Số văn bản tối đa 50 ký tự, phần thừa đã bị cắt. Hãy kiểm tra lại',
+      ),
+    ).toBeInTheDocument();
+  });
+
   it('R01, R67 (3a): a number taken is shown under its field and the form stays', async () => {
     serve();
     server.use(

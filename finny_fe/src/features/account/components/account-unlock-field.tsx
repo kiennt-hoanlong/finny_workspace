@@ -20,7 +20,11 @@ export const AccountUnlockField = <TOutput,>({ form }: { form: TAccountFormApi<T
   return (
     <Field className={styles.wide} data-invalid={error !== undefined}>
       <FieldLabel htmlFor="account-unlock-regulation">{t('field.unlockRegulation')}</FieldLabel>
-      <Select id="account-unlock-regulation" {...form.register('unlockRegulationId')}>
+      <Select
+        aria-invalid={error !== undefined}
+        id="account-unlock-regulation"
+        {...form.register('unlockRegulationId')}
+      >
         <SelectOption value="">{t('field.unlockRegulationPlaceholder')}</SelectOption>
         {(options.data ?? []).map((regulation) => (
           <SelectOption key={regulation.id} value={regulation.id}>

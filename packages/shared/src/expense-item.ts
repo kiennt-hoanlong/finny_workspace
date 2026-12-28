@@ -1,3 +1,4 @@
+import { EApiErrorCode } from './api-error';
 import { CASH_SOURCE_CODE_PATTERN } from './cash-source';
 
 /**
@@ -94,6 +95,23 @@ export const COST_OF_SALES_ACCOUNT_CODES = ['154', '632'] as const;
 
 /** QT-39 c: an "other" item suggests 811 or one of its children. */
 export const OTHER_EXPENSE_ACCOUNT_CODE = '811';
+
+/** 4.8 5e, 5g: why an item of `nature` cannot suggest the account, or `null`. */
+export const findExpenseAccountRefusal = (
+  nature: EExpenseNature,
+  accountCode: string,
+): EApiErrorCode | null => {
+  const isSellingOrAdmin = nature === EExpenseNature.Selling || nature === EExpenseNature.Admin;
+  if (
+    isSellingOrAdmin &&
+    COST_OF_SALES_ACCOUNT_CODES.some((root) => accountCode.startsWith(root))
+  ) {
+    return EApiErrorCode.ExpenseItemAccountNotForNature;
+  }
+  return nature === EExpenseNature.Other && !accountCode.startsWith(OTHER_EXPENSE_ACCOUNT_CODE)
+    ? EApiErrorCode.ExpenseItemOtherNeeds811
+    : null;
+};
 
 export interface IExpenseItemDocument {
   name: string;

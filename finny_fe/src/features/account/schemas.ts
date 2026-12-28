@@ -13,6 +13,8 @@ import {
 } from '@finny/shared';
 import { z } from 'zod';
 
+import { isUnlockingAccount } from './account-view';
+
 import type {
   IAccountBalanceRefusal,
   IAccountExport,
@@ -131,6 +133,17 @@ export const accountCreateFormSchema = accountFormSchema
       return z.NEVER;
     }
     return { ...values, balanceNature };
+  });
+
+/** "Sửa": lifting the posting lock needs its ground (luồng sửa 3a). */
+export const makeAccountEditFormSchema = (account: Pick<IAccountView, 'postingLocked'>) =>
+  accountFormSchema.superRefine((values, context) => {
+    if (!isUnlockingAccount(account, values) || values.unlockRegulationId !== '') return;
+    context.addIssue({
+      code: 'custom',
+      path: ['unlockRegulationId'],
+      message: 'error.ACCOUNT_UNLOCK_REGULATION_REQUIRED',
+    });
   });
 
 export type TAccountFormValues = z.input<typeof accountFormSchema>;

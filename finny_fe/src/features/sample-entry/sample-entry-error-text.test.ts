@@ -144,7 +144,7 @@ describe('getSampleEntryErrorText (4.11 luồng ngoại lệ, word for word)', (
 });
 
 describe('getSampleEntryErrorField', () => {
-  it('puts 4a under the code, 4d under the name, 4b, 4c, 4e under the lines', () => {
+  it('puts 4a under the code, 4d under the name, any other above the buttons', () => {
     expect(getSampleEntryErrorField(refusal(EApiErrorCode.SampleEntryCodeTaken))).toBe('code');
     expect(getSampleEntryErrorField(refusal(EApiErrorCode.SampleEntryCodeReserved))).toBe('code');
     expect(getSampleEntryErrorField(refusal(EApiErrorCode.SampleEntryNameRequired, [], 400))).toBe(
@@ -152,7 +152,7 @@ describe('getSampleEntryErrorField', () => {
     );
     expect(
       getSampleEntryErrorField(refusal(EApiErrorCode.SampleEntryLineNoTaken, ['2'], 400)),
-    ).toBe('lines');
+    ).toBeNull();
     expect(getSampleEntryErrorField(refusal(EApiErrorCode.SampleEntryInUse))).toBeNull();
   });
 });

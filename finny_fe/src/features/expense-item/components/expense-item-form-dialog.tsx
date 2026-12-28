@@ -49,9 +49,9 @@ export const ExpenseItemFormDialog = ({
 }: IExpenseItemFormDialogProps) => {
   const { t } = useTranslation('expenseItem');
   const errorText = useExpenseItemErrorText();
-  const form = useExpenseItemForm(item, hasNewDocument);
   const items = useExpenseItemListQuery().data ?? [];
   const accounts = useSharedAccountChoicesQuery(item?.suggestedAccount ?? null).data ?? [];
+  const form = useExpenseItemForm(item, accounts, hasNewDocument);
   const create = useCreateExpenseItemMutation(onSaved);
   const update = useUpdateExpenseItemMutation(onSaved);
   const save = item ? update : create;
@@ -84,7 +84,11 @@ export const ExpenseItemFormDialog = ({
   return (
     <>
       <Dialog open className={styles.dialog} onOpenChange={leaving.requestClose}>
-        <form noValidate className={styles.dialogForm} onSubmit={form.handleSubmit(handleSave)}>
+        <form
+          noValidate
+          className={styles.dialogForm}
+          onSubmit={form.handleSubmit(handleSave, () => save.reset())}
+        >
           <DialogHeader>
             <DialogTitle>
               {item ? t('dialog.editTitle', { code: item.code }) : t('dialog.addTitle')}
