@@ -172,7 +172,7 @@ describe('Mở lại kỳ (FIN-02 UC 4.4 luồng mở lại; Figma 743:101845)',
     expect(screen.getByRole('combobox', { name: 'Trạng thái' })).toHaveTextContent('Tất cả');
   });
 
-  it('US-25 R07 a reason the backend finds too long is told by its own sentence', async () => {
+  it('US-05 R44 a reason the backend finds too long is told by its own sentence', async () => {
     const { dialog } = await openReopen({
       status: 400,
       body: { code: EApiErrorCode.PeriodLockReasonTooLong },
@@ -183,7 +183,7 @@ describe('Mở lại kỳ (FIN-02 UC 4.4 luồng mở lại; Figma 743:101845)',
     expect(await screen.findByText('Lý do tối đa 1.000 ký tự. Hãy rút gọn')).toBeInTheDocument();
   });
 
-  it('US-25 R06 a company gone inactive meanwhile is named (MSG-CHUNG-08)', async () => {
+  it('US-05 R43 a company gone inactive meanwhile is named (MSG-CHUNG-08)', async () => {
     const { dialog } = await openReopen({
       status: 403,
       body: { code: EApiErrorCode.CompanyInactive },
@@ -395,13 +395,13 @@ describe('Mở lại kỳ (FIN-02 UC 4.4 luồng mở lại; Figma 743:101845)',
     );
   });
 
-  describe('only the button goes on (US-14; mục 2.3 dòng 8)', () => {
+  describe('only the button goes on (US-05; mục 2.3 dòng 8)', () => {
     const passwordDialog = () => screen.queryByRole('dialog', { name: /mật khẩu/i });
     const reopenDialog = () => screen.queryByRole('dialog', { name: 'Mở lại kỳ' });
     const pressReopen = async (dialog: HTMLElement) =>
       userEvent.click(within(dialog).getByRole('button', { name: 'Mở lại kỳ' }));
 
-    it('US-14 H02 Enter in a read-only field asks no password; the button does', async () => {
+    it('US-05 H48 Enter in a read-only field asks no password; the button does', async () => {
       const { dialog, bodies } = await openReopen();
       expect(focusAsOpened(dialog)).toBe(within(dialog).getByLabelText('Kỳ kế toán'));
       const box = within(dialog).getByLabelText('Lý do');
@@ -419,7 +419,7 @@ describe('Mở lại kỳ (FIN-02 UC 4.4 luồng mở lại; Figma 743:101845)',
       expect(bodies).toEqual([]);
     });
 
-    it('US-14 E01 Enter in "Lý do" starts a new line', async () => {
+    it('US-05 E45 Enter in "Lý do" starts a new line', async () => {
       const { dialog, bodies } = await openReopen();
       const box = within(dialog).getByLabelText('Lý do');
 
@@ -430,7 +430,7 @@ describe('Mở lại kỳ (FIN-02 UC 4.4 luồng mở lại; Figma 743:101845)',
       expect(bodies).toEqual([]);
     });
 
-    it('US-14 E02 the button with no reason says 3a and asks no password', async () => {
+    it('US-05 E46 the button with no reason says 3a and asks no password', async () => {
       const { dialog, bodies } = await openReopen();
 
       await pressReopen(dialog);
@@ -440,7 +440,7 @@ describe('Mở lại kỳ (FIN-02 UC 4.4 luồng mở lại; Figma 743:101845)',
       expect(bodies).toEqual([]);
     });
 
-    it('US-14 E03 Esc closes, and so does "Không" when it is opened again; nothing is sent', async () => {
+    it('US-05 E47 Esc closes, and so does "Không" when it is opened again; nothing is sent', async () => {
       const { dialog, bodies } = await openReopen();
       focusAsOpened(dialog);
 
@@ -454,7 +454,7 @@ describe('Mở lại kỳ (FIN-02 UC 4.4 luồng mở lại; Figma 743:101845)',
       expect(bodies).toEqual([]);
     });
 
-    it('US-14 R01 Enter in the password dialog still sends the reopening (FIN-01)', async () => {
+    it('US-05 R41 Enter in the password dialog still sends the reopening (FIN-01)', async () => {
       const { dialog, bodies } = await openReopen();
       await typeReason(dialog, 'Sửa BT-2025-00012');
       const asked = await screen.findByRole('dialog', { name: /mật khẩu/i });

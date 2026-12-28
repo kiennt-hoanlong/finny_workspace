@@ -28,7 +28,7 @@ describe('ConfirmQuestionDialog (FIN-02 QT-93 d)', () => {
     stubModalDialogs();
   });
 
-  it('US-14 H03 opens on "Không": Enter only closes', async () => {
+  it('US-03 H117 opens on "Không": Enter only closes', async () => {
     const { onConfirm, onClose, dialog } = renderDialog();
     expect(focusAsOpened(dialog)).toBe(within(dialog).getByRole('button', { name: 'Không' }));
 
@@ -38,7 +38,7 @@ describe('ConfirmQuestionDialog (FIN-02 QT-93 d)', () => {
     expect(onConfirm).not.toHaveBeenCalled();
   });
 
-  it('US-14 H03 a press of the button does it, once', async () => {
+  it('US-03 H117 a press of the button does it, once', async () => {
     const { onConfirm, onClose, dialog } = renderDialog();
 
     await userEvent.click(within(dialog).getByRole('button', { name: 'Xóa' }));

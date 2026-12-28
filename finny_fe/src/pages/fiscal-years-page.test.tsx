@@ -236,7 +236,7 @@ describe('Danh mục › Năm và kỳ (FIN-02 UC 4.3): the list of years', () =
       },
     );
 
-    describe('US-25 "Rút đề nghị" goes with the request, not with the cell Sửa (QT-63 a)', () => {
+    describe('US-02 "Rút đề nghị" goes with the request, not with the cell Sửa (QT-63 a)', () => {
       const waiting = (canWithdraw: boolean) => ({
         ...Y2025,
         pendingStatementsChange: {
@@ -250,9 +250,9 @@ describe('Danh mục › Năm và kỳ (FIN-02 UC 4.3): the list of years', () =
       const inactive = { ...hoanLongFixture, isActive: false };
 
       it.each([
-        ['H08 the requester who may only view', true, hoanLongFixture, ['Rút đề nghị']],
-        ['R02 someone else who may only view', false, hoanLongFixture, []],
-        ['R03 the requester at an inactive company', true, inactive, []],
+        ['H29 the requester who may only view', true, hoanLongFixture, ['Rút đề nghị']],
+        ['R44 someone else who may only view', false, hoanLongFixture, []],
+        ['R45 the requester at an inactive company', true, inactive, []],
       ])('%s', async (_who, canWithdraw, company, names) => {
         renderYears({ years: [waiting(canWithdraw)], actions: [View], company });
 

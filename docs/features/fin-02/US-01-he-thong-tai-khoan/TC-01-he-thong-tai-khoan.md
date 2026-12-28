@@ -1,4 +1,4 @@
-Last run: 2026-12-28 (sửa lỗi lẻ 28/12/2026: case mới H31, H32, H33, H34, H35, H36, H37, H38, E22, E23, E24, E25, E26, R38, R39, R40). Trước đó: 2026-12-24 (TASK-1247 phần 2: case mới H21, H22, H23, H24, H25, H26, H27, H28, H29, H30, E15, E16, E17, E18, E19, E20, E21, R25, R26, R27, R28, R29, R30, R31, R32, R33, R34, R35, R36, R37; chạy lại H01, H04, H05, H10, H11, H12, H13, R07, R08, R09, R12, R15, R16, R17, E09). Trước đó: 2026-12-17
+Last run: 2026-12-28 (rà soát FIN-02: case mới H39, H40, H41, E27, E28, R41). Trước đó: 2026-12-28 (sửa lỗi lẻ 28/12/2026: case mới H31, H32, H33, H34, H35, H36, H37, H38, E22, E23, E24, E25, E26, R38, R39, R40). Trước đó: 2026-12-24 (TASK-1247 phần 2: case mới H21, H22, H23, H24, H25, H26, H27, H28, H29, H30, E15, E16, E17, E18, E19, E20, E21, R25, R26, R27, R28, R29, R30, R31, R32, R33, R34, R35, R36, R37; chạy lại H01, H04, H05, H10, H11, H12, H13, R07, R08, R09, R12, R15, R16, R17, E09). Trước đó: 2026-12-17
 Last synced: 2026-12-28
 
 <!-- Mode: Mixed (Browser cho màn hình, Integration cho lệnh gửi thẳng, đồng thời và nạp sẵn) -->
@@ -47,6 +47,7 @@ Lần chạy 2026-12-17: cài đặt mới trên stack test (dữ liệu cài đ
 | Hồi quy | Component chung ErrorState ở phân hệ khác, mỗi phân hệ một màn: FIN-01 Người dùng, FIN-03 Đối tác, FIN-13 Sổ nhật ký chung | 3/3 | R34, R35, R36 |
 | Bảng quyết định | Lần lưu đổi gì × hỏi mật khẩu (issue #81, BA đã trả lời): chỉ bỏ Khóa ghi sổ; chỉ đổi mức kiểm soát lập tay; cả hai, đúng mật khẩu; cả hai, sai mật khẩu hoặc Đóng | 4/4 cột | US-04 H65, H28, H30, R37 |
 | Ngoài phạm vi | Thứ tự 1c và 3b của 4.2 khi tài khoản gắn nguồn tiền; câu hộp mật khẩu và tin khi bỏ Khóa ghi sổ | — | Kiểm ở TC của US-03 (R102, R103, E101) và US-04 (H65) |
+| Rà soát 28/12/2026 | Câu báo xong ở góc màn hình, câu lỗi cũ mất; hộp Ngừng dùng và phím Enter | 6/6 | H39, H40, H41, E27, E28, R41 |
 
 ## Case
 
@@ -157,6 +158,12 @@ Lần chạy 2026-12-17: cài đặt mới trên stack test (dữ liệu cài đ
 | R38 | 2.3 dòng 12 (sửa lỗi lẻ 28/12/2026) | Lần đọc tài khoản cấp trên trả lỗi 500 có mã tra cứu; bấm nút đọc lại vẫn lỗi. Cách kiểm: Test (`accounts-page.test.tsx`, MSW) | Chi tiết hiện câu có mã tra cứu và nút "Thử lại"; bấm lại thì nút mờ trong lúc đọc rồi câu hiện lại; nút Sửa vẫn mờ; các nút Ngừng dùng, Xóa, lịch sử dùng bình thường | PASS |  |
 | R39 | Issue #7 câu 1 (sửa lỗi lẻ 28/12/2026) | Dán "641 79" và dán "6417A ". Cách kiểm: Test; Trình duyệt: lần dán đầu | Ô giữ đoạn dán đã bỏ khoảng trắng hai đầu ("641 79", "6417A"), viền đỏ, câu "Số hiệu tài khoản chỉ gồm chữ số. Hãy nhập lại", không lưu | PASS |  |
 | R40 | 2.3 dòng 7 (sửa lỗi lẻ 28/12/2026) | Chọn tài khoản cấp 1 (không có cấp trên) khi mạng mất; chọn 64171 trong lúc lần đọc cấp trên chưa trả lời. Cách kiểm: Test | Cấp 1: không câu báo, nút Sửa bấm được; đang đọc: nút Sửa mờ, không câu báo | PASS |  |
+| H39 | QT-93 d (rà soát 28/12/2026) | AccountConfirmDialog (Ngừng dùng tài khoản): con trỏ ở nút Không, bấm Enter; mở lại, bấm nút Ngừng dùng | Enter: hộp đóng, `onConfirm` không chạy. Bấm nút: `onConfirm` chạy một lần | PASS |  |
+| H40 | QT-93 c (rà soát 28/12/2026) | Xuất 3 tài khoản ra Excel | "Đã xuất 3 tài khoản ra Excel" ở góc (Bảng 3.2 dòng 2) | PASS |  |
+| H41 | QT-93 c (rà soát 28/12/2026) | Thêm, sửa, ngừng dùng, dùng lại, xóa tài khoản | Câu của Bảng 3.2 dòng 1 ở góc | PASS |  |
+| E27 | QT-93 c (rà soát 28/12/2026) | Dùng lại tài khoản bị lỗi, bấm lại thì được | Câu ở góc; khung đỏ mất | PASS |  |
+| E28 | QT-93 c (rà soát 28/12/2026) | Xuất Excel bị từ chối, rồi ngừng dùng tài khoản được | Khung đỏ của lần xuất không hiện lại | PASS |  |
+| R41 | QT-93 c (rà soát 28/12/2026) | Dùng lại tài khoản bị lỗi | Câu lỗi là khung đỏ trong trang | PASS |  |
 
 ## Ảnh chụp
 
@@ -175,3 +182,4 @@ Lần chạy 2026-12-17: cài đặt mới trên stack test (dữ liệu cài đ
 - Từ TASK-1247 phần 2, mọi case đổi mức kiểm soát lập tay của tài khoản đã có (H10, H18, H19, E12) có thêm bước nhập lại mật khẩu trước khi lưu (mục 2.3 dòng 13); kết quả mong đợi còn lại không đổi.
 - Case cũ chạy lại theo đặc tả 4ff10ef: H01, H04, H05, H10, H11, H12, H13, R07, R08, R09, R12, R15, R16, R17, E09. H11, H12: dòng không còn rời khỏi cây sau khi đổi trạng thái (xem H24, H25).
 - R34 đến R36 là hồi quy của component chung ErrorState, ghi ở đây thay vì ở TC của FIN-01, FIN-03, FIN-13: thay đổi xuất phát từ mục 2.3 của FIN-02 và các story kia không có case nào về câu mất kết nối.
+- Rà soát 28/12/2026: H39, H40, H41, E27, E28, R41 kiểm bằng test frontend với API giả lập, không chụp ảnh trên app.

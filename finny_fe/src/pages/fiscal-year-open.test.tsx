@@ -232,7 +232,7 @@ describe('Mở năm tài chính (FIN-02 UC 4.3 luồng chính)', () => {
       ]);
     });
 
-    describe('US-25 the sentence of a year opened (QT-93 c, Bảng 3.2 dòng 3)', () => {
+    describe('US-02 the sentence of a year opened (QT-93 c, Bảng 3.2 dòng 3)', () => {
       const OPENED = 'Đã mở năm tài chính 2026 của Hoàn Long, sinh 12 kỳ';
 
       afterEach(() => {
@@ -240,7 +240,7 @@ describe('Mở năm tài chính (FIN-02 UC 4.3 luồng chính)', () => {
         configure({ reactStrictMode: false });
       });
 
-      it('H03, E03 is in the corner for five seconds, and not back on Back, forward or a reload', async () => {
+      it('H25, E24 is in the corner for five seconds, and not back on Back, forward or a reload', async () => {
         expect(TOAST_DURATION_MS).toBe(5000);
         const { db, router } = await openForm();
         answerCreate(db);
@@ -260,7 +260,7 @@ describe('Mở năm tài chính (FIN-02 UC 4.3 luồng chính)', () => {
         expect(JSON.stringify(router.state.location.state)).not.toContain(OPENED);
       });
 
-      it('E04 is shown once under StrictMode', async () => {
+      it('E25 is shown once under StrictMode', async () => {
         configure({ reactStrictMode: true });
         const { db } = await openForm();
         answerCreate(db);
@@ -282,7 +282,7 @@ describe('Mở năm tài chính (FIN-02 UC 4.3 luồng chính)', () => {
       });
     });
 
-    it('US-25 H10, E07 says which periods the first period locks, as soon as it changes', async () => {
+    it('US-02 H31, E26 says which periods the first period locks, as soon as it changes', async () => {
       const { dialog } = await openForm();
       const allOpen =
         'Năm tài chính đầu tiên của Hoàn Long. Lưu xong hệ thống sinh 12 kỳ tháng Đang mở của năm 2026.';
@@ -892,7 +892,7 @@ describe('Mở năm tài chính (FIN-02 UC 4.3 luồng chính)', () => {
       expect(
         await screen.findByText('Chưa gắn tệp báo cáo tài chính đã nộp. Nên gắn tệp'),
       ).toBeInTheDocument();
-      // US-25 R01: the reminder stays on the page, what was done is in the corner.
+      // US-02 R43: the reminder stays on the page, what was done is in the corner.
       expect(
         within(screen.getByRole('main')).getByText(
           'Chưa gắn tệp báo cáo tài chính đã nộp. Nên gắn tệp',

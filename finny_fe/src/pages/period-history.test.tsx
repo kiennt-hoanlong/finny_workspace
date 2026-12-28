@@ -175,7 +175,7 @@ describe('Lịch sử và Kiểm tra sổ (FIN-02 UC 4.4; Figma 752:24732, 1475:
     );
   });
 
-  it('US-25 E02 a check that matches takes the red sentence before it off the page', async () => {
+  it('US-05 E51 a check that matches takes the red sentence before it off the page', async () => {
     renderHistory();
     answerCheck(EPeriodLedgerCheckOutcome.Changed);
     await choosePeriodAction(await july(), 'Kiểm tra sổ');
@@ -188,7 +188,7 @@ describe('Lịch sử và Kiểm tra sổ (FIN-02 UC 4.4; Figma 752:24732, 1475:
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 
-  describe('US-25 two locked periods', () => {
+  describe('US-05 two locked periods', () => {
     /** Answers each period with its own outcome, as the backend does. */
     const answerEach = (outcomes: Record<string, EPeriodLedgerCheckOutcome>) =>
       server.use(
@@ -222,7 +222,7 @@ describe('Lịch sử và Kiểm tra sổ (FIN-02 UC 4.4; Figma 752:24732, 1475:
     const august = async () => (await screen.findByText('01/08/2025')).closest('tr') as HTMLElement;
     const { Changed, Matched } = EPeriodLedgerCheckOutcome;
 
-    it('E08 a check that matches at another period keeps the red sentence', async () => {
+    it('E52 a check that matches at another period keeps the red sentence', async () => {
       renderTwoLocked();
       answerEach({ 'p-2025-07': Changed, 'p-2025-08': Matched });
 
@@ -234,7 +234,7 @@ describe('Lịch sử và Kiểm tra sổ (FIN-02 UC 4.4; Figma 752:24732, 1475:
       expect(screen.getByRole('alert')).toHaveTextContent('07/2025');
     });
 
-    it('E09 two periods changed are both told, and each goes when it matches again', async () => {
+    it('E53 two periods changed are both told, and each goes when it matches again', async () => {
       renderTwoLocked();
       answerEach({ 'p-2025-07': Changed, 'p-2025-08': Changed });
 

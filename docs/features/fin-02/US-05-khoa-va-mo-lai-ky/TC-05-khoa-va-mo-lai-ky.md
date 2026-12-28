@@ -1,4 +1,4 @@
-Last run: 2026-12-24 (TASK-1247 phần 2: case mới H42, H43, H44, H45, H46, E42, E43, E44, R40; chạy lại H04, H16, H17, H18, H24, H31, H38, E19, E36, E38, R04, R05, R21, R39). Trước đó: 2026-12-23 (TASK-1247: case mới H40, H41; chạy lại H19). Trước đó: 2026-12-21
+Last run: 2026-12-28 (rà soát FIN-02: case mới H47, H48, E45, E46, E47, E48, E49, R41, H49, E50, E51, E52, E53, R42, R43, R44, R45). Trước đó: 2026-12-24 (TASK-1247 phần 2: case mới H42, H43, H44, H45, H46, E42, E43, E44, R40; chạy lại H04, H16, H17, H18, H24, H31, H38, E19, E36, E38, R04, R05, R21, R39). Trước đó: 2026-12-23 (TASK-1247: case mới H40, H41; chạy lại H19). Trước đó: 2026-12-21
 Last synced: 2026-12-24
 
 <!-- Mode: Mixed (Browser cho màn hình, Integration cho lệnh gửi thẳng, đồng thời, mã kiểm tra sổ và việc chạy theo lịch) -->
@@ -53,6 +53,7 @@ Ba điều kiện (d), (g), (h) hiện Đạt theo out_of_scope của story; kh�
 | Phụ thuộc | Mất kết nối lúc tải tệp báo cáo tài chính đã nộp (MSG-CHUNG-35; ô Bản chụp thông báo dùng cùng component) | 1/1 | R40 |
 | Câu chữ (TASK-1247 phần 2) | Theo đặc tả 4ff10ef: câu 3f và nhãn liên kết của nó; tin dòng 5 ghi "pháp nhân chưa khai báo kế toán trưởng"; nút Đóng của hộp mật khẩu khi mở lại kỳ | 3/3 | H45, H44, H38 |
 | Câu hỏi đã trả lời | Mã bằng lần khóa trước nhưng có bút toán của kỳ được sửa rồi sửa lại như cũ: tin dòng 1, không nhãn (issue #90) | — | Như code đang làm (cần cả mã khác và có bút toán đổi); phủ bằng test đơn vị của `composeLedgerChange` |
+| Rà soát 28/12/2026 | Hộp Khóa kỳ, Mở lại kỳ và phím Enter; câu lỗi cũ mất; pháp nhân ngừng hoạt động; lý do gửi thẳng quá dài | 17/17 | H47, H48, E45, E46, E47, E48, E49, R41, H49, E50, E51, E52, E53, R42, R43, R44, R45 |
 
 | ID | Nhánh | Điều kiện và thao tác | Kết quả mong đợi | Kết quả | Ảnh |
 | --- | --- | --- | --- | --- | --- |
@@ -186,6 +187,23 @@ Ba điều kiện (d), (g), (h) hiện Đạt theo out_of_scope của story; kh�
 | E43 | QT-22 e, cả hai kỳ cùng đổi (TASK-1247 phần 2) | Dựng như H42. KTT mở lại N+1 rồi N, sửa một bút toán của N và hủy một bút toán của N+1, khóa lại N rồi N+1 | Khóa lại N+1: tin dòng 2 chỉ liệt kê bút toán hủy của N+1, không liệt kê bút toán của N; dòng lịch sử mới của N+1 có nhãn | PASS |  |
 | E44 | QT-22 e, đồng thời (TASK-1247 phần 2, e2e) | Một bút toán của kỳ N đang được ghi (chưa xong) thì KTT bấm Khóa kỳ N | Lệnh khóa chờ ghi xong rồi mới khóa; thời điểm khóa ghi ở kỳ và ở lịch sử sau lúc bút toán ghi xong, nên lần khóa sau không báo nhầm bút toán đó là mới | PASS |  |
 | R40 | FIN-01 mục 6 dòng 17, MSG-CHUNG-35 (TASK-1247 phần 2) | Dựng: năm 2026 HL đã điền ngày phát hành, đang Thiếu tệp; DevTools chặn request tới `/fiscal-years/attachments/upload`. KTT sửa năm, chọn Tệp báo cáo tài chính đã nộp, bấm Lưu; rồi bấm Tải lại | Không lưu; dưới ô tệp hiện "Không kết nối được tới Finny. Hãy kiểm tra mạng rồi bấm Tải lại" và nút "Tải lại"; bấm thì ô tệp về trống và mở hộp chọn tệp, không tự gửi lại tệp; năm vẫn Thiếu tệp | PASS | artifacts/R40-buoc-1-tai-tep-mat-ket-noi.png, artifacts/R40-buoc-2-o-tep-trong.png |
+| H47 | mục 2.3 dòng 8 (rà soát 28/12/2026) | Hộp Khóa kỳ đủ sáu điều kiện, con trỏ ở ô Kỳ; bấm Enter; rồi bấm nút Khóa kỳ | Enter: không làm. Bấm nút: gửi một lệnh khóa, hộp đóng, có câu báo | PASS | artifacts/H47-buoc-1-enter-khong-khoa-ky.png, artifacts/H47-buoc-2-bam-nut-khoa-duoc.png |
+| H48 | mục 2.3 dòng 8 (rà soát 28/12/2026) | Hộp Mở lại kỳ đã nhập lý do, con trỏ ở ô Thao tác; bấm Enter; rồi bấm nút Mở lại kỳ | Enter: không làm, hộp mật khẩu không mở. Bấm nút: hộp mật khẩu mở | PASS | artifacts/H48-buoc-1-enter-khong-mo-lai.png, artifacts/H48-buoc-2-bam-nut-hoi-mat-khau.png |
+| E45 | mục 2.3 dòng 8 (rà soát 28/12/2026) | Hộp Khóa kỳ và hộp Mở lại kỳ: gõ một dòng ở ô Lý do, bấm Enter, gõ tiếp | Không làm; ô Lý do có hai dòng | PASS |  |
+| E46 | 4.4 Mở lại 3a (rà soát 28/12/2026) | Hộp Mở lại kỳ, lý do trống, bấm nút Mở lại kỳ | Câu báo bắt buộc ở ô Lý do; hộp mật khẩu không mở | PASS |  |
+| E47 | QT-93 d (rà soát 28/12/2026) | Hai hộp: bấm Esc; mở lại, bấm Không | Hộp đóng cả hai lần, không gửi lệnh nào | PASS |  |
+| E48 | mục 2.3 dòng 8 (rà soát 28/12/2026) | Hộp Khóa kỳ đủ điều kiện: Tab tới nút Khóa kỳ rồi bấm Enter | Gửi một lệnh khóa (tính là bấm nút) | PASS |  |
+| E49 | 4.4 3i (rà soát 28/12/2026) | Hộp Khóa kỳ còn điều kiện chưa đạt: bấm Enter ở ô Kỳ | Không làm; nút Khóa kỳ vẫn mờ | PASS |  |
+| R41 | FIN-01 (rà soát 28/12/2026) | Hộp nhập mật khẩu của Mở lại kỳ: gõ mật khẩu, bấm Enter | Như trước khi sửa: gửi lệnh mở lại | PASS |  |
+| H49 | QT-93 a, c (rà soát 28/12/2026) | Khóa kỳ 08/2025 lỗi 500; mở lại hộp, khóa được | "Đã khóa kỳ 08/2025 của Hoàn Long" ở góc; khung đỏ mất | PASS | artifacts/H49-buoc-1-khoa-ky-loi.png, artifacts/H49-buoc-2-khoa-duoc-khung-do-mat.png |
+| E50 | QT-93 a, c (rà soát 28/12/2026) | Như H49, hộp mở lại nhưng chưa bấm Khóa kỳ | Khung đỏ còn | PASS |  |
+| E51 | QT-93 a, c (rà soát 28/12/2026) | Kiểm tra sổ báo lệch, kiểm tra lại thì khớp | Khung đỏ mất | PASS |  |
+| E52 | QT-93 a, c (rà soát 28/12/2026) | Kiểm tra sổ kỳ 07/2025 báo lệch, rồi kiểm kỳ 08/2025 thì khớp | Câu đỏ của kỳ 07/2025 còn | PASS |  |
+| E53 | QT-93 a, c (rà soát 28/12/2026) | Kỳ 07/2025 và 08/2025 đều báo lệch; kiểm lại kỳ 07/2025 thì khớp | Hai câu đỏ cùng hiện; sau đó chỉ còn câu của kỳ 08/2025 | PASS |  |
+| R42 | MSG-CHUNG-08 (rà soát 28/12/2026) | Pháp nhân ngừng hoạt động khi hộp Khóa kỳ đang mở; bấm Khóa kỳ | "Hoàn Long đang ngừng hoạt động nên chỉ xem được. Hãy chờ pháp nhân hoạt động lại" (MSG-CHUNG-08) trong hộp | PASS |  |
+| R43 | MSG-CHUNG-08 (rà soát 28/12/2026) | Như R42 với hộp Mở lại kỳ | Như R42 | PASS |  |
+| R44 | mục 2.3 dòng 9 (rà soát 28/12/2026) | Gửi thẳng lệnh Khóa kỳ, rồi Mở lại kỳ, với lý do 1.001 ký tự; gửi lại với 1.000 ký tự | 400 `PERIOD_LOCK_REASON_TOO_LONG` (Mở lại kỳ: trước khi hỏi mật khẩu), không lưu, không tạo lượt đối soát; hộp hiện "Lý do tối đa 1.000 ký tự. Hãy rút gọn"; 1.000 ký tự thì làm được | PASS |  |
+| R45 | mục 2.3 dòng 9 (rà soát 28/12/2026) | Kỳ cần Tổng giám đốc xác nhận mở lại; gửi thẳng lý do 501 ký tự | 400 `APPROVAL_REASON_TOO_LONG` của hộp gửi chung, không tạo đề nghị | PASS |  |
 
 ## Ảnh chụp
 
@@ -232,3 +250,4 @@ Lần chạy lại 21/12/2026 (đặc tả ac14a21, nối FIN-13): chỉ chạy 
 - E26: chạy lại, kiểm trên backend đồng hồ giả :4022 lúc 09:00 28/12/2027, khởi động với cổng mail sai: khóa kỳ 09/2027 thành công, có dòng lịch sử; hai tin dòng 1 ở `notification_outbox` trạng thái FAILED, attempts 1, lỗi ESOCKET, được hẹn gửi lại; kỳ không bị mở lại.
 - E30: kiểm trên backend đồng hồ giả :4022 lúc 10:00 08/03/2027: hai Tổng giám đốc nhận tin nhắc dòng 2 cho đề nghị mở lại kỳ 12/2026 và cho đề nghị sửa ngày phát hành năm 2026. Thời điểm tạo đề nghị do Postgres ghi theo giờ thật (21/12/2026) nên câu ghi "từ ngày 21/12/2026" và không kiểm được đúng mốc Số ngày nhắc lại.
 - TASK-1247 phần 2, case cũ chạy lại theo đặc tả 4ff10ef: H04, H16, H17, H18, H24, E19 (QT-22 e); R04, R05, E36, E38 (câu 3f và liên kết); H31 (tin dòng 5); H38, R39 (hộp mật khẩu có nút "Đóng" thay "Hủy"). E36 nhắc "trang thông tin công ty" như tên trang cũ; nhãn liên kết mới kiểm ở H45.
+- Rà soát 28/12/2026: H47, H48, H49 bấm trên app thật (Chromium, backend và database thật); lần khóa lỗi đầu tiên của H49 là lỗi 500 giả lập. Các case còn lại chỉ kiểm bằng test: R44 bằng e2e backend và test frontend, R45 bằng e2e backend, phần còn lại bằng test frontend.

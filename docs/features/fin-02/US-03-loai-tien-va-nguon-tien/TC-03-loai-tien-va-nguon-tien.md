@@ -1,4 +1,4 @@
-Last run: 2026-12-28 (sửa lỗi lẻ 28/12/2026: case mới H114, H115, H116, E106, E107, E108, E109, E110, E111, R116, R117, R118, R119, R120). Trước đó: 2026-12-24 (TASK-1247 phần 3, liên kết Xem sổ: case mới H110, H111, H112, H113, R114, R115). Trước đó: 2026-12-24 (TASK-1247 phần 2: case mới H106, H107, H108, H109, E96, E97, E98, E99, E100, E101, E102, E103, E104, E105, R94, R95, R96, R97, R98, R99, R100, R101, R102, R103, R104, R105, R106, R107, R108, R109, R110, R111, R112, R113; chạy lại H03, H05, H11, H14, H22, H24, H25, H32, H35, H42, H43, E05, E14, E44, R01, R09, R10, R20, R44b, R51, R51b, R51c, R51d, R51e, R51f, R53, R54, R57, R65, R80, R81). Trước đó: 2026-12-23 (TASK-1247: case mới H98, H99, H100, H101, H102, H103, H104, H105, R91, R92, R93; chạy lại H04, H05, H11, H26, H30, H32, H40, H41, H50, R07, R40). Trước đó: 2026-12-18
+Last run: 2026-12-28 (rà soát FIN-02: case mới H117). Trước đó: 2026-12-28 (sửa lỗi lẻ 28/12/2026: case mới H114, H115, H116, E106, E107, E108, E109, E110, E111, R116, R117, R118, R119, R120). Trước đó: 2026-12-24 (TASK-1247 phần 3, liên kết Xem sổ: case mới H110, H111, H112, H113, R114, R115). Trước đó: 2026-12-24 (TASK-1247 phần 2: case mới H106, H107, H108, H109, E96, E97, E98, E99, E100, E101, E102, E103, E104, E105, R94, R95, R96, R97, R98, R99, R100, R101, R102, R103, R104, R105, R106, R107, R108, R109, R110, R111, R112, R113; chạy lại H03, H05, H11, H14, H22, H24, H25, H32, H35, H42, H43, E05, E14, E44, R01, R09, R10, R20, R44b, R51, R51b, R51c, R51d, R51e, R51f, R53, R54, R57, R65, R80, R81). Trước đó: 2026-12-23 (TASK-1247: case mới H98, H99, H100, H101, H102, H103, H104, H105, R91, R92, R93; chạy lại H04, H05, H11, H26, H30, H32, H40, H41, H50, R07, R40). Trước đó: 2026-12-18
 Last synced: 2026-12-28
 
 <!-- Mode: Mixed (Browser cho màn hình có design, Integration cho phần chờ design, lệnh gửi thẳng, đồng thời và việc chạy theo lịch) -->
@@ -87,6 +87,7 @@ Case ghi "API" kiểm thêm bằng lệnh gửi thẳng; phần Figma chưa vẽ
 | Câu hỏi đã trả lời | Ngừng dùng, xóa loại tiền: hỏi trước, bấm đồng ý mới kiểm (issue #80) | — | Như app đang làm; R91 |
 | Ngoài phạm vi | Câu 3j, 3b của nguồn tiền | — | TASK-1263 |
 | Phân vùng | Xem sổ: nguồn tiền Đang dùng, Ngừng dùng, không có ở pháp nhân; có và không có quyền Xem FIN-13; lọc một nguồn, tất cả nguồn, kỳ trước | 7/7 | H110, H111, H112, H113, R114, R115 |
+| Rà soát 28/12/2026 | Hộp Xóa loại tiền và phím Enter | 1/1 | H117 |
 
 ## Case
 
@@ -328,6 +329,7 @@ Case ghi "API" kiểm thêm bằng lệnh gửi thẳng; phần Figma chưa vẽ
 | R118 | 3c (T16) (sửa lỗi lẻ 28/12/2026) | Trình duyệt. Thêm nguồn tiền Ngân hàng, chọn Vietcombank, để trống Số tài khoản, Lưu | Câu 3c dưới ô Số tài khoản; ô Ngân hàng không đỏ | PASS (trình duyệt, test) |  |
 | R119 | 3c (T16) (sửa lỗi lẻ 28/12/2026) | Test backend và test màn hình. Thiếu Ngân hàng, có Số tài khoản; lần khác thiếu cả hai | Thiếu ngân hàng: lỗi ở `bankId`. Thiếu cả hai: hai lỗi, `bankId` và `accountNumber`, cả hai ô đỏ và có câu 3c | PASS (trình duyệt, test) | artifacts/R119-buoc-1-thieu-ca-hai.png |
 | R120 | Bảng 4.16 dòng 5 (V25) (sửa lỗi lẻ 28/12/2026) | Test backend. Ví điện tử gửi `bankId` của dòng Ngân hàng nước ngoài; lần khác gửi cả `bankId` hợp lệ và `walletProvider` | Lần đầu bị từ chối ở `bankId` như nguồn Ngân hàng; lần hai lưu `bankId`, `walletProvider` trống. Ô chọn trên màn hình không có dòng Ngân hàng nước ngoài | PASS (test) |  |
+| H117 | QT-93 d (rà soát 28/12/2026) | ConfirmQuestionDialog (Xóa loại tiền): con trỏ ở nút Không, bấm Enter; mở lại, bấm nút Xóa | Enter: hộp đóng, `onConfirm` không chạy. Bấm nút: `onConfirm` chạy một lần | PASS |  |
 
 ## Ảnh chụp
 
@@ -353,3 +355,4 @@ Case ghi "API" kiểm thêm bằng lệnh gửi thẳng; phần Figma chưa vẽ
 - Case cũ chạy lại theo đặc tả 4ff10ef: H03, H05, H11, H14, H22, H24, H25, H32, H35, H42, H43, E05, E14, E44, R01, R09, R10, R20, R44b, R51d, R51e, R51f, R53, R54, R57, R65, R80, R81.
 - R109 là hồi quy của hộp FIN-01, ghi ở đây thay vì ở TC của FIN-01: thay đổi xuất phát từ việc tách khóa locale của hộp nhập lại mật khẩu FIN-02 dùng.
 - Sửa lỗi lẻ 28/12/2026 (PR #198; đặc tả bản 22596f2): Chạy 28/12/2026 trên app dựng tại chỗ (Postgres 17, dữ liệu từ lệnh setup), Kế toán trưởng của Hoàn Long. E2e backend `cash-sources`, `cash-source-balance` đạt 81 test. Hai cách làm sau do dev chọn, chưa có trả lời của BA: nguồn tiền Ngân hàng thiếu cả hai ô thì mỗi ô một câu 3c; ở ô Nhà cung cấp ví, gõ đúng tên một ngân hàng mà không chọn dòng thì lưu thành tên gõ. Nhà cung cấp ví không bắt buộc vì đặc tả không có câu báo. Các mã V, T trong case là mã của báo cáo rà soát FIN-02 ngày 28/12/2026.
+- Rà soát 28/12/2026: H117 kiểm bằng test frontend của component dùng chung, không chụp ảnh trên app.
