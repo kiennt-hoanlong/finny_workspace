@@ -1,5 +1,7 @@
+import { useState } from 'react';
+
 import { CONFIRM_PASSWORD_HEADER, EApiErrorCode } from '@finny/shared';
-import { screen, waitFor } from '@testing-library/react';
+import { fireEvent, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 
@@ -228,6 +230,64 @@ describe('EditUserDialog', () => {
     expect(screen.getByLabelText(PASSWORD)).toBeInTheDocument();
     await retype('Email', 'QC@mindra.vn');
     expect(screen.queryByLabelText(PASSWORD)).not.toBeInTheDocument();
+  });
+
+  it('asks nothing on "Hủy" once the email is typed back, though a password was typed (H54)', async () => {
+    const { onClose } = renderDialog();
+    await retype('Email', 'lan@mindra.vn');
+    await userEvent.type(screen.getByLabelText(PASSWORD), 'password123');
+    await retype('Email', userDetailFixture.email);
+
+    await userEvent.click(screen.getByRole('button', { name: 'Hủy' }));
+
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not close the form opened after a slow save was left (H56)', async () => {
+    let release = (): void => undefined;
+    const answered = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    server.use(
+      http.patch('*/api/backend/users/:id', async () => {
+        await answered;
+        return HttpResponse.json(userDetailFixture);
+      }),
+    );
+    const { onSaved, onClose, unmount } = renderDialog();
+    await retype('Họ và tên', 'Phạm Thị Lan');
+    await save();
+
+    unmount();
+    release();
+
+    await waitFor(() => expect(onSaved).toHaveBeenCalledTimes(1));
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it('saves over the version the form was opened with, not one read meanwhile (H57)', async () => {
+    const saves = acceptSave();
+    const newer = { ...userDetailFixture, name: 'Tên mới', updatedAt: '2027-01-05T03:00:00.000Z' };
+    const Page = () => {
+      const [user, setUser] = useState<IUserDetail>(userDetailFixture);
+      return (
+        <>
+          <button onClick={() => setUser(newer)} type="button">
+            read again
+          </button>
+          <EditUserDialog isOpen onClose={vi.fn()} onSaved={vi.fn()} user={user} />
+        </>
+      );
+    };
+    renderWithProviders(<Page />, { locale: 'vi' });
+    await retype('Số điện thoại', '0987 111 222');
+
+    fireEvent.click(screen.getByText('read again'));
+    expect(await screen.findByText('Tên mới')).toBeInTheDocument();
+    await save();
+
+    await waitFor(() => expect(saves).toHaveLength(1));
+    expect(saves[0]?.body).toMatchObject({ updatedAt: userDetailFixture.updatedAt });
   });
 
   it('does not save a new email without the password (R05)', async () => {

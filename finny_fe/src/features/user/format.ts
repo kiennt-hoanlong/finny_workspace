@@ -78,7 +78,7 @@ export const toCreateUserInput = ({ email, name, phone }: TUserFormInput): ICrea
 
 export const toUpdateUserInput = (
   { email, name, phone, defaultCompanyId }: Omit<TUserFormInput, 'password'>,
-  { updatedAt }: IUserDetail,
+  updatedAt: string,
 ): IUpdateUserInput => ({ email, name, phone, defaultCompanyId, updatedAt });
 
 /** FIN-01 UC 4.4, step 5 of "add"; another sentence while the email is still being sent. */
