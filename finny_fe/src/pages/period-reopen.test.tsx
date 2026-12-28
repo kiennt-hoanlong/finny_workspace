@@ -13,6 +13,7 @@ import { http, HttpResponse } from 'msw';
 
 import {
   choosePeriodAction,
+  focusAsOpened,
   makeApprovalRequest,
   makeFiscalYear,
   makeMonthlyPeriods,
@@ -366,5 +367,76 @@ describe('Mở lại kỳ (FIN-02 UC 4.4 luồng mở lại; Figma 743:101845)',
     await waitFor(() =>
       expect(screen.queryByText('Đang chờ Tổng giám đốc xác nhận mở lại')).not.toBeInTheDocument(),
     );
+  });
+
+  describe('only the button goes on (US-14; mục 2.3 dòng 8)', () => {
+    const passwordDialog = () => screen.queryByRole('dialog', { name: /mật khẩu/i });
+    const reopenDialog = () => screen.queryByRole('dialog', { name: 'Mở lại kỳ' });
+    const pressReopen = async (dialog: HTMLElement) =>
+      userEvent.click(within(dialog).getByRole('button', { name: 'Mở lại kỳ' }));
+
+    it('US-14 H02 Enter in a read-only field asks no password; the button does', async () => {
+      const { dialog, bodies } = await openReopen();
+      expect(focusAsOpened(dialog)).toBe(within(dialog).getByLabelText('Kỳ kế toán'));
+      const box = within(dialog).getByLabelText('Lý do');
+      await userEvent.type(box, 'Sửa BT-2025-00012');
+
+      await userEvent.click(within(dialog).getByLabelText('Thao tác'));
+      await userEvent.keyboard('{Enter}');
+      // Something else done meanwhile: what Enter had started would show by now.
+      await userEvent.type(box, ' và 00013');
+      expect(passwordDialog()).not.toBeInTheDocument();
+      expect(dialog).toBeInTheDocument();
+      await pressReopen(dialog);
+
+      expect(await screen.findByRole('dialog', { name: /mật khẩu/i })).toBeInTheDocument();
+      expect(bodies).toEqual([]);
+    });
+
+    it('US-14 E01 Enter in "Lý do" starts a new line', async () => {
+      const { dialog, bodies } = await openReopen();
+      const box = within(dialog).getByLabelText('Lý do');
+
+      await userEvent.type(box, 'Dòng một{Enter}Dòng hai');
+
+      expect(box).toHaveValue('Dòng một\nDòng hai');
+      expect(passwordDialog()).not.toBeInTheDocument();
+      expect(bodies).toEqual([]);
+    });
+
+    it('US-14 E02 the button with no reason says 3a and asks no password', async () => {
+      const { dialog, bodies } = await openReopen();
+
+      await pressReopen(dialog);
+
+      expect(await within(dialog).findByText(REASON_REQUIRED)).toBeInTheDocument();
+      expect(passwordDialog()).not.toBeInTheDocument();
+      expect(bodies).toEqual([]);
+    });
+
+    it('US-14 E03 Esc closes, and so does "Không" when it is opened again; nothing is sent', async () => {
+      const { dialog, bodies } = await openReopen();
+      focusAsOpened(dialog);
+
+      await userEvent.keyboard('{Escape}');
+      expect(reopenDialog()).not.toBeInTheDocument();
+
+      await choosePeriodAction(await julyRow(), 'Mở lại kỳ');
+      const again = await screen.findByRole('dialog', { name: 'Mở lại kỳ' });
+      await userEvent.click(within(again).getByRole('button', { name: 'Không' }));
+      expect(reopenDialog()).not.toBeInTheDocument();
+      expect(bodies).toEqual([]);
+    });
+
+    it('US-14 R01 Enter in the password dialog still sends the reopening (FIN-01)', async () => {
+      const { dialog, bodies } = await openReopen();
+      await typeReason(dialog, 'Sửa BT-2025-00012');
+      const asked = await screen.findByRole('dialog', { name: /mật khẩu/i });
+
+      await userEvent.type(within(asked).getByLabelText(/Mật khẩu/), 'Secret123{Enter}');
+
+      expect(await screen.findByText('Đã mở lại kỳ 07/2025 của Hoàn Long')).toBeInTheDocument();
+      expect(bodies).toEqual([{ reason: 'Sửa BT-2025-00012' }]);
+    });
   });
 });

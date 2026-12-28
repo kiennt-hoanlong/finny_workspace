@@ -10,6 +10,7 @@ import { http, HttpResponse } from 'msw';
 
 import {
   choosePeriodAction,
+  focusAsOpened,
   hoanLongFixture,
   makeFiscalYear,
   makeMonthlyPeriods,
@@ -492,5 +493,85 @@ describe('Khóa kỳ (FIN-02 UC 4.4 luồng khóa; Figma 743:99905)', () => {
     expect(
       within(dialog).getByText('Lý do tối đa 1.000 ký tự, phần thừa đã bị cắt. Hãy kiểm tra lại'),
     ).toBeInTheDocument();
+  });
+
+  describe('only the button locks (US-14; mục 2.3 dòng 8)', () => {
+    const LOCKED = 'Đã khóa kỳ 08/2025 của Hoàn Long';
+
+    it('US-14 H01 Enter as the dialog opens locks nothing; the button does', async () => {
+      const { dialog, bodies } = await openLock();
+      expect(focusAsOpened(dialog)).toBe(within(dialog).getByLabelText('Kỳ kế toán'));
+
+      await userEvent.keyboard('{Enter}');
+      // Typed after Enter: a lock Enter had sent would carry no reason.
+      await userEvent.type(within(dialog).getByLabelText('Lý do'), 'Bấm nút');
+      expect(dialog).toBeInTheDocument();
+      expect(bodies).toEqual([]);
+      await pressLock(dialog);
+
+      expect(await screen.findByText(LOCKED)).toBeInTheDocument();
+      expect(bodies).toEqual([{ reason: 'Bấm nút' }]);
+      expect(screen.queryByRole('dialog', { name: 'Khóa kỳ' })).not.toBeInTheDocument();
+    });
+
+    it('US-14 E01 Enter in "Lý do" starts a new line', async () => {
+      const { dialog, bodies } = await openLock();
+      const box = within(dialog).getByLabelText('Lý do');
+
+      await userEvent.type(box, 'Dòng một{Enter}Dòng hai');
+
+      expect(box).toHaveValue('Dòng một\nDòng hai');
+      expect(dialog).toBeInTheDocument();
+      expect(bodies).toEqual([]);
+    });
+
+    it('US-14 E03 Esc closes, and so does "Không" when it is opened again; nothing is sent', async () => {
+      const { dialog, bodies } = await openLock();
+      focusAsOpened(dialog);
+
+      await userEvent.keyboard('{Escape}');
+      expect(screen.queryByRole('dialog', { name: 'Khóa kỳ' })).not.toBeInTheDocument();
+
+      await choosePeriodAction(await augustRow(), 'Khóa kỳ');
+      const again = await screen.findByRole('dialog', { name: 'Khóa kỳ' });
+      await userEvent.click(within(again).getByRole('button', { name: 'Không' }));
+      expect(screen.queryByRole('dialog', { name: 'Khóa kỳ' })).not.toBeInTheDocument();
+      expect(bodies).toEqual([]);
+    });
+
+    it('US-14 E04 Enter on the button reached by Tab is a press of it', async () => {
+      const { dialog, bodies } = await openLock();
+      focusAsOpened(dialog);
+
+      // "Thao tác", "Lý do", "Không", then the button.
+      await userEvent.tab();
+      await userEvent.tab();
+      await userEvent.tab();
+      await userEvent.tab();
+      expect(within(dialog).getByRole('button', { name: 'Khóa kỳ' })).toHaveFocus();
+      await userEvent.keyboard('{Enter}');
+
+      expect(await screen.findByText(LOCKED)).toBeInTheDocument();
+      expect(bodies).toEqual([{ reason: null }]);
+    });
+
+    it('US-14 E05 with a condition not met, Enter locks nothing and the button stays off', async () => {
+      const { dialog, bodies } = await openLock(
+        makePreview({
+          areConditionsMet: false,
+          conditions: makeConditions({
+            [EPeriodLockConditionCode.NoDraftEntries]: ['2025-08', '3'],
+          }),
+        }),
+      );
+      focusAsOpened(dialog);
+
+      await userEvent.keyboard('{Enter}');
+      await userEvent.type(within(dialog).getByLabelText('Lý do'), 'Thử');
+
+      expect(dialog).toBeInTheDocument();
+      expect(within(dialog).getByRole('button', { name: 'Khóa kỳ' })).toBeDisabled();
+      expect(bodies).toEqual([]);
+    });
   });
 });
