@@ -19,7 +19,7 @@ describe('getLineUsage', () => {
     expect(Object.values(getLineUsage(undefined))).not.toContain(true);
   });
 
-  it('gives an account that tracks partners a partner, an employee and a due date', () => {
+  it('gives 331 a partner, an employee and a due date', () => {
     expect(getLineUsage(PAYABLE)).toEqual({
       partner: true,
       employee: true,
@@ -29,6 +29,25 @@ describe('getLineUsage', () => {
       dueDate: true,
     });
   });
+
+  it.each([
+    ['411', { tracksPartner: true, dueDateSource: null }, { partner: true, dueDate: false }],
+    [
+      '1282',
+      { tracksPartner: false, dueDateSource: EAccountDueDateSource.PaymentTermManual },
+      { partner: false, dueDate: true },
+    ],
+    [
+      '1281',
+      { tracksPartner: false, dueDateSource: EAccountDueDateSource.TermDepositList },
+      { partner: false, dueDate: false },
+    ],
+  ])(
+    'goes by the source of the account for the due date, not by its partners: %s',
+    (code, flags, usage) => {
+      expect(getLineUsage(makeAccount({ code, ...flags }))).toMatchObject(usage);
+    },
+  );
 });
 
 describe('keepUsedBoxes', () => {

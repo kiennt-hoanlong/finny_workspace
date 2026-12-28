@@ -35,6 +35,7 @@ const ACCOUNT: IPostingAccount = {
   requiresExpenseItem: false,
   requiresCashSource: false,
   isForeignMonetaryItem: false,
+  dueDateSource: null,
 };
 
 const LINE: IJournalEntryLineInput = {

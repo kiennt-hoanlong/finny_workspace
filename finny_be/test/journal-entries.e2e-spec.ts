@@ -26,6 +26,7 @@ import { createCompany } from './support/actors';
 import { ITestApp, startApp } from './support/app';
 import { resetDatabase } from './support/database';
 import {
+  addAccount,
   addJournalCatalogues,
   consultingLines,
   dropJournalCatalogues,
@@ -206,6 +207,38 @@ describe('Journal entries: drafts (e2e)', () => {
       expect(saved.lines).toHaveLength(JOURNAL_LINES_MAX);
       const changed = await api.update(saved.id, { ...body, version: saved.version });
       expect(changed.status).toBe(200);
+    });
+
+    it('keeps the due date typed where the account has a payment term, and only there', async () => {
+      const dueDate = '2027-06-30';
+      const partnerId = books.partners.songHong.id;
+      const loan = await addAccount(app, '1282', { dueDateSource: 'PAYMENT_TERM_MANUAL' });
+      const deposit = await addAccount(app, '344', {
+        type: 'LIABILITY',
+        balanceNature: 'CREDIT',
+        tracksPartner: true,
+        dueDateSource: 'PAYMENT_TERM_MANUAL',
+      });
+      const capital = await addAccount(app, '411', {
+        type: 'EQUITY',
+        balanceNature: 'CREDIT',
+        tracksPartner: true,
+      });
+
+      const draft = await createDraft(
+        entryOf(books, [
+          lineOf(loan, { debit: 9_000_000 }, { dueDate }),
+          lineOf(deposit, { credit: 4_000_000 }, { partnerId }),
+          lineOf(capital, { credit: 5_000_000 }, { partnerId, dueDate }),
+        ]),
+      );
+
+      const { lines } = journalEntryDetailSchema.parse((await api.read(draft.id)).data);
+      expect(lines.map((line) => [line.account.code, line.dueDate])).toEqual([
+        ['1282', dueDate],
+        ['344', null],
+        ['411', null],
+      ]);
     });
 
     it('refuses a draft with every error at once, and saves nothing (UC 4.2 step 9)', async () => {
