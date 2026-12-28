@@ -2,6 +2,7 @@ import {
   EApiErrorCode,
   EAuditAction,
   EAuditModule,
+  EAuditObjectType,
   EPayrollRequestHint,
   EPermissionAction,
 } from '@finny/shared';
@@ -10,6 +11,7 @@ import { ResignationJobService } from '../src/modules/scheduler/resignation-job.
 import { allow, IGroup, openSession, setUpGroup, SETUP_SAMPLE } from './support/actors';
 import { ITestApp, startApp } from './support/app';
 import { resetDatabase } from './support/database';
+import { expectHistoryInTwenties } from './support/history';
 
 const CITIZEN_ID = '001190012345';
 
@@ -458,5 +460,25 @@ describe('Employee records (e2e)', () => {
       data: { status: UserStatus.LOCKED },
     });
     expect((await read(qc.id)).payrollRequestHint).toBe(EPayrollRequestHint.ResignedNoLogin);
+  });
+
+  it('gives 45 changes of a record 20 at a time, none twice or skipped while one more is written (H84, E76)', async () => {
+    const hr = await hrAtMindra();
+    const { id } = await app.prisma.employee.findFirstOrThrow({
+      where: { companyId: group.mindra.id },
+      select: { id: true },
+    });
+
+    await expectHistoryInTwenties(
+      app,
+      {
+        objectType: EAuditObjectType.Employee,
+        objectId: id,
+        module: EAuditModule.Fin01Hr,
+        nameKey: 'fullName',
+      },
+      async (query) =>
+        (await app.api.get(`/employees/${id}/history${query}`, { token: hr.token })).body,
+    );
   });
 });

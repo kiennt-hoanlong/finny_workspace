@@ -127,14 +127,6 @@
   "history": {
     "title": "Lịch sử thay đổi · {{code}}",
     "note": "Mới nhất ở trên · {{count}} mốc trong khoảng ngày đã chọn",
-    "system": "Hệ thống",
-    "column": {
-      "at": "Thời điểm",
-      "actor": "Người thao tác",
-      "change": "Việc",
-      "before": "Trước",
-      "after": "Sau"
-    },
     "change": {
       "CREATED": "Thêm pháp nhân",
       "DEACTIVATED": "Ngừng hoạt động",

@@ -31,6 +31,7 @@ import { IReply, uploadFile } from './support/api';
 import { ITestApp, startApp } from './support/app';
 import { resetDatabase } from './support/database';
 import { BLANK_PDF } from './support/documents';
+import { expectHistoryInTwenties } from './support/history';
 import {
   companyCreateOptionsSchema,
   companyDeactivationPreviewSchema,
@@ -1555,6 +1556,24 @@ describe('FIN-01 UC 4.6: companies', () => {
       expect(
         (await app.api.get(`/companies/${group.mindra.id}/history?from=05-01-2027`, qt)).code,
       ).toBe(EApiErrorCode.ValidationFailed);
+    });
+
+    it('H33, E27: gives 45 changes 20 at a time, none twice or skipped while one more is written', async () => {
+      const ceoAtHoanLong = await openSession(app, ceo.email, { ip: USER_IP });
+      const { id } = group.mindra;
+
+      await expectHistoryInTwenties(
+        app,
+        {
+          objectType: EAuditObjectType.Company,
+          objectId: id,
+          module: EAuditModule.Fin01,
+          nameKey: 'name',
+        },
+        async (query) =>
+          (await app.api.get(`/companies/${id}/history${query}`, { token: ceoAtHoanLong.token }))
+            .body,
+      );
     });
   });
 });

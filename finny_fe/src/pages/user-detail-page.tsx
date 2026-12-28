@@ -16,7 +16,7 @@ const renderPage = (user: IUserDetail) => (
 );
 
 /**
- * FIN-01 UC 4.5 "Khóa và mở khóa người dùng" (Figma 736:330071). The change history and the
- * role assignment of the design belong to later stories.
+ * FIN-01 UC 4.5 "Khóa và mở khóa người dùng" (Figma 736:330071), with the roles of
+ * UC 4.9 and the change history of step 7.
  */
 export const UserDetailPage = () => <UserLoader>{renderPage}</UserLoader>;

@@ -1,4 +1,10 @@
-import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+  keepPreviousData,
+  useInfiniteQuery,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from '@tanstack/react-query';
 import { useQueryStates } from 'nuqs';
 import { useLocation } from 'react-router';
 
@@ -44,7 +50,7 @@ export const useEmployeeFormOptionsQuery = () => useQuery(employeeFormOptionsOpt
 export const useEmployeeQuery = (id: string) => useQuery(employeeDetailOptions(id));
 
 export const useEmployeeHistoryQuery = (id: string, range: IHistoryRange) =>
-  useQuery({ ...employeeHistoryOptions(id, range), placeholderData: keepPreviousData });
+  useInfiniteQuery(employeeHistoryOptions(id, range));
 
 /** Every write changes the record, the lists and the history. */
 const useEmployeeWrite = <TVariables, TResult>(

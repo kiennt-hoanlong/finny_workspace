@@ -1,4 +1,10 @@
-import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+  keepPreviousData,
+  useInfiniteQuery,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from '@tanstack/react-query';
 import { useQueryStates } from 'nuqs';
 
 import { authKeys, useSessionQuery } from '@/features/auth';
@@ -48,7 +54,7 @@ export const useCompanyQuery = (id: string) => useQuery(companyDetailOptions(id)
 export const useCompanyEditOptionsQuery = (id: string) => useQuery(companyEditOptionsOptions(id));
 
 export const useCompanyHistoryQuery = (id: string, range: IHistoryRange) =>
-  useQuery({ ...companyHistoryOptions(id, range), placeholderData: keepPreviousData });
+  useInfiniteQuery(companyHistoryOptions(id, range));
 
 export const useCompanyDeactivationPreviewQuery = (id: string) =>
   useQuery(companyDeactivationPreviewOptions(id));

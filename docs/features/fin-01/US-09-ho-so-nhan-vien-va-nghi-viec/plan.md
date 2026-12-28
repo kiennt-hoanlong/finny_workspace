@@ -298,3 +298,12 @@ Bổ sung sau vòng review 1 (PASS, 12 ghi chú minor):
 - Chưa làm, để lại (minor): gộp truy vấn ở `findPendingForMe` và `mayOpenDocument` (M9); test e2e mới đọc response bằng ép kiểu, chưa có schema zod trong `test/support/schemas.ts` (M10).
 - Vòng review 2 (PASS): đã sửa thứ tự kiểm trong giao dịch của xác nhận, từ chối (người xác nhận trước, trạng thái sau) và thêm test gửi Đổi, Bỏ thành công. Còn để lại: hai mã `PAYROLL_REQUEST_KIND_MISMATCH`, `BANK_NOT_IN_CATALOGUE` chưa có câu riêng ở frontend (hiện câu lỗi chung; chỉ gặp khi gọi thẳng máy chủ hoặc trang đã cũ) vì đặc tả chưa có câu cho hai trường hợp này.
 
+---
+
+## TASK-1358: lịch sử thay đổi dùng bảng chung
+
+BA trả lời issue #129 ở finny-tai-lieu-ba (25/12/2026): cả năm màn Lịch sử thay đổi hiện 20 mốc mới nhất rồi nút "Xem thêm", không chia trang 50 dòng, không phải chờ Figma. Case H84, H85, E74 đến E77, R78, R79.
+
+- Tab của hồ sơ dùng `RecordHistoryPanel` của `features/record-history` như người dùng, vai trò (US-06, US-08): hai ô ngày, bảng năm cột, hai câu trống, câu khoảng ngày ngược và ngày sai, khung lỗi có nút Tải lại, `limit` 20 và `upTo` từ trang hai. Phần riêng của màn chỉ còn cách viết một dòng (`features/employee/history-format.ts`).
+- Tab Lịch sử thay đổi chỉ đọc API khi được mở, và đọc lại mỗi lần mở; thẻ Thông tin chung ẩn hẳn khi sang tab lịch sử (`.column[hidden]`).
+- Backend không đổi: route đã nhận `page`, `limit`, `upTo`. Thêm test e2e đọc 45 mốc trong lúc có người sửa (`test/support/history.ts`).

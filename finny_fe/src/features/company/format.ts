@@ -1,15 +1,9 @@
-import { EApiErrorCode, ERecordHistoryChange, ERecordHistoryField } from '@finny/shared';
+import { EApiErrorCode } from '@finny/shared';
 
 import { getLostFile } from '@/features/stored-file';
 import { getErrorTextKey, getFieldErrors, hasErrorCode, pickDrawnFieldErrors } from '@/lib';
 
-import type {
-  ICodedRef,
-  ICompanyDetail,
-  IRecordHistoryEntry,
-  IUpdateCompanyInput,
-  TRecordHistoryValue,
-} from '@finny/shared';
+import type { ICodedRef, ICompanyDetail, IUpdateCompanyInput } from '@finny/shared';
 import type { TFunction } from 'i18next';
 
 import type { TDrawnFieldErrors } from '@/lib';
@@ -171,28 +165,6 @@ const STATUS_REFUSAL_KEYS: [EApiErrorCode, string][] = [
 export const getCompanyStatusRefusalKey = (error: unknown): string =>
   STATUS_REFUSAL_KEYS.find(([code]) => hasErrorCode(error, code))?.[1] ??
   `common:${getErrorTextKey(error)}`;
-
-/** What a history line did, as a key of the `company` namespace (Figma 823:12096). */
-export const getCompanyHistoryChangeKey = ({ change, field }: IRecordHistoryEntry): string =>
-  change === ERecordHistoryChange.Updated && field
-    ? `history.field.${field}`
-    : `history.change.${change}`;
-
-/**
- * A value of a history line as the tab writes it: a ratio as `92,00%`, yes or no in words, and an
- * empty value of a change as "(chưa có)". A new company has nothing before.
- */
-export const formatCompanyHistoryValue = (
-  { change, field }: IRecordHistoryEntry,
-  value: TRecordHistoryValue,
-  t: TFunction<'company'>,
-): string => {
-  if (typeof value === 'boolean') return value ? t('yes') : t('no');
-  if (value === null) return change === ERecordHistoryChange.Updated ? t('history.unset') : '';
-  return field === ERecordHistoryField.OwnershipRatio
-    ? t('detail.percent', { ratio: formatOwnershipRatio(value) })
-    : value;
-};
 
 /** Whether the viewer may change anything on the company now, as the backend says. */
 export const canActOnCompany = ({ actions }: ICompanyDetail): boolean =>

@@ -1,0 +1,87 @@
+/* "Lịch sử thay đổi" of a record (FIN-01 Bảng 3.8; as Figma 823:12096 and 824:15244). */
+.panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mindra-space-4);
+  min-width: 0;
+}
+
+/* The two days, and why they do not narrow the list. */
+.range {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mindra-space-1-5);
+}
+
+/* "Từ ngày" and "Đến ngày": two boxes of 180px, one under the other when there is no room. */
+.days {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 11.25rem));
+  gap: var(--mindra-space-3);
+}
+
+.frame {
+  overflow-x: auto;
+  border: var(--mindra-border-width-1) solid var(--mindra-border);
+  border-radius: var(--mindra-radius-md);
+  background: var(--mindra-card);
+}
+
+.table {
+  min-width: 40rem;
+}
+
+.table td {
+  overflow-wrap: anywhere;
+}
+
+.muted {
+  margin: 0;
+  color: var(--mindra-muted-foreground);
+}
+
+/* "Xem thêm" under the last row read. */
+.more {
+  align-self: center;
+}
+
+.skeleton {
+  width: 100%;
+  height: var(--mindra-space-24);
+}
+
+/* The history as a tab of a page: a table runs edge to edge in its card, the rest keeps off the
+   edge. `clip`, unlike `hidden`, keeps the sticky header of the grid. */
+.card {
+  gap: 0;
+  min-width: 0;
+  padding: 0;
+  overflow: clip;
+}
+
+.cardHeader {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--mindra-space-2);
+  padding: var(--mindra-space-3) var(--mindra-space-4);
+  border-bottom: var(--mindra-border-width-1) solid var(--mindra-border);
+}
+
+.cardTitle {
+  margin: 0;
+}
+
+.card .frame {
+  border: 0;
+  border-radius: 0;
+}
+
+.card > :not(.cardHeader, .frame) {
+  margin: var(--mindra-space-3) var(--mindra-space-4);
+}
+
+.card .skeleton {
+  width: auto;
+}

@@ -7,7 +7,7 @@ import {
 } from '@finny/shared';
 import { z } from 'zod';
 
-import { formatVnDate, hasErrorCode, isApiError } from '@/lib';
+import { formatVnDate, formatVnMomentText, hasErrorCode, isApiError } from '@/lib';
 
 import { MATRIX_ACTIONS } from './config';
 
@@ -42,6 +42,12 @@ const REFUSALS_WITHOUT_DESIGN: EApiErrorCode[] = [
 export const hasErrorText = (error: unknown): boolean =>
   error !== null && !hasErrorCode(error, ...REFUSALS_WITHOUT_DESIGN);
 
+const ACCESS_REFUSED = [401, 403];
+
+/** Whether the server refuses to show the data at all: what was read before goes too. */
+export const isAccessRefused = (error: unknown): boolean =>
+  isApiError(error) && ACCESS_REFUSED.includes(error.status);
+
 const mentionsSchema = z.object({ mentions: z.array(z.string()) });
 
 /** What the sentence of a refusal quotes (`IApiErrorResponse.mentions`). */
@@ -49,6 +55,29 @@ export const getErrorMentions = (error: unknown): string[] => {
   if (!isApiError(error)) return [];
   const parsed = mentionsSchema.safeParse(error.body);
   return parsed.success ? parsed.data.mentions : [];
+};
+
+/**
+ * MSG-CHUNG-02 and 03: who saved the role since the form read it and when, as a key of the `role`
+ * namespace with its values; `null` for another failure, or when the log could not name them.
+ */
+export const findRoleChange = (
+  error: unknown,
+): {
+  key: 'edit.error.changed' | 'edit.error.changedByYou';
+  values: Record<string, string>;
+} | null => {
+  if (hasErrorCode(error, EApiErrorCode.RoleDetailsChangedByYou)) {
+    const [role = '', time = ''] = getErrorMentions(error);
+    return { key: 'edit.error.changedByYou', values: { role, time: formatVnMomentText(time) } };
+  }
+  if (!hasErrorCode(error, EApiErrorCode.RoleDetailsChanged)) return null;
+  const [role = '', name = '', holds = '', time = ''] = getErrorMentions(error);
+  if (!name) return null;
+  return {
+    key: 'edit.error.changed',
+    values: { role, name, holds, time: formatVnMomentText(time) },
+  };
 };
 
 /** A date of the API (`yyyy-MM-dd`) as the sentences write it. */

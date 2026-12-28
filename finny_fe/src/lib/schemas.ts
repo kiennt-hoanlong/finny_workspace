@@ -1,4 +1,4 @@
-import { ADMIN_LIST_PAGE_SIZE, ERecordHistoryChange, ERecordHistoryField } from '@finny/shared';
+import { ERecordHistoryChange, ERecordHistoryField } from '@finny/shared';
 import { z } from 'zod';
 
 import type { ICodedRef, IPaginationMeta, IRecordHistoryEntry, IUserRef } from '@finny/shared';
@@ -50,6 +50,8 @@ export const recordHistoryPageSchema = paginatedSchema(
     after: z.union([z.string(), z.boolean()]).nullable(),
     parentName: z.string().nullable(),
     followedCode: z.string().nullable(),
+    companyName: z.string().nullable(),
+    permissionCode: z.string().nullable(),
   }) satisfies z.ZodType<IRecordHistoryEntry>,
 );
 
@@ -59,10 +61,22 @@ export interface IHistoryRange {
   to: string | null;
 }
 
-/** The query of a history route: the first page of 50, narrowed to `range`. */
-export const composeHistoryQuery = ({ from, to }: IHistoryRange): string => {
-  const params = new URLSearchParams({ page: '1', limit: String(ADMIN_LIST_PAGE_SIZE) });
+/** A page of a history. */
+export interface IHistoryPage {
+  page: number;
+  limit: number;
+  /** The first row of the first page: what was written since is left out (`IRecordHistoryQuery`). */
+  upTo?: string;
+}
+
+/** The query of a page of a history route, narrowed to a range of days. */
+export const composeHistoryQuery = (
+  { from, to }: IHistoryRange,
+  { page, limit, upTo }: IHistoryPage,
+): string => {
+  const params = new URLSearchParams({ page: String(page), limit: String(limit) });
   if (from) params.set('from', from);
   if (to) params.set('to', to);
+  if (upTo) params.set('upTo', upTo);
   return params.toString();
 };

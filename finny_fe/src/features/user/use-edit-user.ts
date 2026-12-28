@@ -45,7 +45,10 @@ export const useEditUser = (user: IUserDetail, onSaved: (notices: IUserNotice[])
     onSuccess: async (saved) => {
       queryClient.setQueryData(userKeys.detail(saved.id), saved);
       onSaved([composeSavedNotice(saved, !isSameEmail(saved.email, user.email), t)]);
-      await queryClient.invalidateQueries({ queryKey: userKeys.lists() });
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: userKeys.lists() }),
+        queryClient.invalidateQueries({ queryKey: userKeys.histories(saved.id) }),
+      ]);
     },
     // The list the form offered is out of date: the account is read again.
     onError: async (failure) => {

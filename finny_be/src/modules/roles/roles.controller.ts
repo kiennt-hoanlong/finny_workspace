@@ -3,6 +3,7 @@ import {
   EAuditModule,
   ECompanyRole,
   EPermissionAction,
+  IRecordHistoryEntry,
   IRoleMatrix,
   IRoleMatrixPage,
   IRoleMatrixPreview,
@@ -19,6 +20,7 @@ import {
   Patch,
   Post,
   Put,
+  Query,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiHeader, ApiNoContentResponse, ApiTags } from '@nestjs/swagger';
 import { AuditContext } from '../../common/decorators/audit-context.decorator';
@@ -27,9 +29,12 @@ import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { RequestPath } from '../../common/decorators/request-path.decorator';
 import { RequireGroupAdministrator } from '../../common/decorators/require-group-administrator.decorator';
 import { RequirePermission } from '../../common/decorators/require-permission.decorator';
+import { PaginatedResult } from '../../common/dto/paginated-result';
 import { IAuditContext } from '../../common/interfaces/audit-context.interface';
 import { IAuthUser } from '../../common/interfaces/auth-user.interface';
 import { ApiEnvelope, ApiErrors } from '../../common/swagger/api-envelope.decorator';
+import { RecordHistoryEntryResponseDto } from '../audit-log/dto/record-history-entry-response.dto';
+import { RecordHistoryQueryDto } from '../audit-log/dto/record-history-query.dto';
 import {
   RoleMatrixPageResponseDto,
   RoleMatrixPreviewResponseDto,
@@ -75,6 +80,17 @@ export class RolesController {
   @Get(':role/matrix')
   findMatrix(@Param('role', ROLE_PARAM) role: ECompanyRole): Promise<IRoleMatrix> {
     return this.matrix.findMatrix(role);
+  }
+
+  /** UC 4.11 step 7: the edits of the name, the description and the cells of the role. */
+  @ApiEnvelope(RecordHistoryEntryResponseDto, { paginated: true })
+  @RequirePermission(EAuditModule.Fin01, EPermissionAction.View)
+  @Get(':role/history')
+  findHistory(
+    @Param('role', ROLE_PARAM) role: ECompanyRole,
+    @Query() query: RecordHistoryQueryDto,
+  ): Promise<PaginatedResult<IRecordHistoryEntry>> {
+    return this.definitions.findHistory(role, query);
   }
 
   @HttpCode(HttpStatus.OK)

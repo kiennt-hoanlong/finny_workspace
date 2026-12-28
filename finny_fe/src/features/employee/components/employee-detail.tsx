@@ -23,6 +23,9 @@ import type { IEmployeeDetail } from '@finny/shared';
 
 import type { TEmployeeDialog } from './employee-actions';
 
+const GENERAL_TAB = 'general';
+const HISTORY_TAB = 'history';
+
 interface IEmployeeDetailProps {
   employee: IEmployeeDetail;
   onDeleted: (code: string) => void;
@@ -47,6 +50,7 @@ export const EmployeeDetail = ({ employee, onDeleted, initialNotice }: IEmployee
   const [notice, setNotice] = useState<INotice | null>(
     initialNotice ? { text: initialNotice, headOf: [] } : null,
   );
+  const [tab, setTab] = useState(GENERAL_TAB);
   const revealed = useRevealedNumbers(employee.id);
   const deletion = useEmployeeDelete(employee.id, () => onDeleted(employee.code));
 
@@ -83,12 +87,12 @@ export const EmployeeDetail = ({ employee, onDeleted, initialNotice }: IEmployee
             : null}
         </Callout>
       ) : null}
-      <Tabs defaultValue="general">
+      <Tabs className={styles.column} defaultValue={GENERAL_TAB} onValueChange={setTab} value={tab}>
         <TabsList variant="line">
-          <TabsTrigger value="general">{t('tab.general')}</TabsTrigger>
-          <TabsTrigger value="history">{t('tab.history')}</TabsTrigger>
+          <TabsTrigger value={GENERAL_TAB}>{t('tab.general')}</TabsTrigger>
+          <TabsTrigger value={HISTORY_TAB}>{t('tab.history')}</TabsTrigger>
         </TabsList>
-        <TabsContent className={styles.column} value="general">
+        <TabsContent className={styles.column} value={GENERAL_TAB}>
           <PendingRequestCallout employee={employee} />
           <div className={styles.layout}>
             <div className={styles.column}>
@@ -99,8 +103,9 @@ export const EmployeeDetail = ({ employee, onDeleted, initialNotice }: IEmployee
             <PayrollRequestsCard employeeId={employee.id} />
           </div>
         </TabsContent>
-        <TabsContent value="history">
-          <EmployeeHistory employeeId={employee.id} />
+        <TabsContent value={HISTORY_TAB}>
+          {/* The history is read only once its tab is opened. */}
+          {tab === HISTORY_TAB ? <EmployeeHistory employeeId={employee.id} /> : null}
         </TabsContent>
       </Tabs>
       <EmployeeDialogs

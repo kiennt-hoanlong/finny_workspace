@@ -16,8 +16,10 @@
 }
 
 .cardTitle {
+  min-width: 0;
   margin: 0;
   margin-inline-end: auto;
+  overflow-wrap: anywhere;
 }
 
 .muted {
@@ -130,4 +132,26 @@
 
 .wrap {
   overflow-wrap: anywhere;
+}
+
+/* "Sửa" and "Lịch sử thay đổi" after the summary of the role; they wrap under it on a phone. */
+.roleActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--mindra-space-2);
+}
+
+.dialogForm {
+  display: contents;
+}
+
+.required::after {
+  color: var(--mindra-destructive);
+  content: '*';
+  content: '*' / '';
+}
+
+/* As wide as the history of a department (Figma 824:15244). */
+.historyDialog {
+  max-width: 55rem;
 }

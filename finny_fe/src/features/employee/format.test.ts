@@ -1,16 +1,9 @@
-import {
-  EApiErrorCode,
-  EEmployeeWarning,
-  ERecordHistoryChange,
-  ERecordHistoryField,
-} from '@finny/shared';
+import { EApiErrorCode, EEmployeeWarning } from '@finny/shared';
 import { describe, expect, it } from 'vitest';
 
 import { ApiError } from '@/lib';
 
-import { getHistoryChangeKey, readFieldMessages, readWarning } from './format';
-
-import type { IRecordHistoryEntry } from '@finny/shared';
+import { readFieldMessages, readWarning } from './format';
 
 const apiError = (status: number, body: Record<string, unknown>): ApiError =>
   new ApiError(status, 'refused', body);
@@ -51,19 +44,5 @@ describe('readWarning', () => {
 
   it('reads no warning from a refusal', () => {
     expect(readWarning(apiError(409, { code: EApiErrorCode.EmployeeChanged }))).toBeNull();
-  });
-});
-
-describe('getHistoryChangeKey', () => {
-  const entry = (change: ERecordHistoryChange, field: ERecordHistoryField | null) =>
-    ({ change, field }) as Pick<IRecordHistoryEntry, 'change' | 'field'>;
-
-  it('names a changed field and a change of state', () => {
-    expect(
-      getHistoryChangeKey(entry(ERecordHistoryChange.Updated, ERecordHistoryField.CitizenId)),
-    ).toBe('history.field.CITIZEN_ID');
-    expect(getHistoryChangeKey(entry(ERecordHistoryChange.Resigned, null))).toBe(
-      'history.change.RESIGNED',
-    );
   });
 });
