@@ -413,6 +413,56 @@ describe('SampleEntriesPage (FIN-02 UC 4.11)', () => {
     expect(isDeleted).toBe(true);
   });
 
+  describe('R49 an entry someone else deleted while the list was open (MSG-CHUNG-10)', () => {
+    const SENTENCE =
+      'Nghiệp vụ mẫu NV060 đã được Trần Thị B, Kế toán trưởng, xóa lúc 10:05 12/01/2027. Hãy tải lại trang';
+    const removed = () =>
+      HttpResponse.json(
+        {
+          success: false,
+          statusCode: 409,
+          code: EApiErrorCode.SampleEntryRemoved,
+          message: 'Sample entry refused: SAMPLE_ENTRY_REMOVED',
+          mentions: ['NV060', 'Trần Thị B', 'CHIEF_ACCOUNTANT', '2027-01-12T03:05:00.000Z'],
+        },
+        { status: 409 },
+      );
+
+    it('says so in the question of "Ngừng dùng"', async () => {
+      renderEntries();
+      server.use(http.post('*/api/backend/sample-entries/se-nv060/deactivate', removed));
+
+      await press('Ngừng dùng', await rowOf('NV060'));
+      const question = await screen.findByRole('dialog', {
+        name: 'Ngừng dùng nghiệp vụ mẫu NV060?',
+      });
+      await press('Ngừng dùng', question);
+
+      expect(await within(question).findByText(SENTENCE)).toBeInTheDocument();
+    });
+
+    it('says so in the question of "Xóa"', async () => {
+      renderEntries();
+      server.use(http.delete('*/api/backend/sample-entries/se-nv060', removed));
+
+      await press('Xóa', await rowOf('NV060'));
+      const question = await screen.findByRole('dialog', { name: 'Xóa nghiệp vụ mẫu NV060?' });
+      await press('Xóa', question);
+
+      expect(await within(question).findByText(SENTENCE)).toBeInTheDocument();
+    });
+
+    it('says so in the corner for "Dùng lại", which asks nothing', async () => {
+      const stopped = { ...NV060, status: ECatalogStatus.Inactive };
+      renderEntries({ rows: [stopped], route: `${ROUTE}?status=INACTIVE` });
+      server.use(http.post('*/api/backend/sample-entries/se-nv060/reactivate', removed));
+
+      await press('Dùng lại', await rowOf('NV060'));
+
+      expect(await screen.findByText(SENTENCE)).toBeInTheDocument();
+    });
+  });
+
   it('R19 refuses to delete a preloaded entry before asking (2a)', async () => {
     renderEntries();
 

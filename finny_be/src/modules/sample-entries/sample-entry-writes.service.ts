@@ -1,23 +1,20 @@
 import {
-  EApiErrorCode,
   EAuditAction,
-  EAuditObjectType,
   ECatalogStatus,
   ISampleEntry,
   ISampleEntryInput,
   IUpdateSampleEntryInput,
 } from '@finny/shared';
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { IAuditContext } from '../../common/interfaces/audit-context.interface';
 import { PrismaService } from '../../database/prisma.service';
-import { PermissionsService } from '../access-control/permissions.service';
 import { AccountLinksService } from '../accounts/account-links.service';
-import { AuditLogService, ILastChange } from '../audit-log/audit-log.service';
-import { describeChangeActor } from '../audit-log/change-actor';
+import { AuditLogService } from '../audit-log/audit-log.service';
 import { ExpenseItemReadsService } from '../expense-items/expense-item-reads.service';
 import { VoucherTypeReadsService } from '../voucher-types/voucher-type-reads.service';
-import { findSampleEntryRow, SampleEntryReadsService } from './sample-entry-reads.service';
+import { SampleEntryReadsService } from './sample-entry-reads.service';
+import { SampleEntryStaleService } from './sample-entry-stale.service';
 import {
   composeSampleEntryEntry,
   sampleEntryRefusal,
@@ -81,8 +78,8 @@ export class SampleEntryWritesService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly auditLog: AuditLogService,
-    private readonly permissions: PermissionsService,
     private readonly reads: SampleEntryReadsService,
+    private readonly stale: SampleEntryStaleService,
     private readonly accounts: AccountLinksService,
     private readonly voucherTypes: VoucherTypeReadsService,
     private readonly expenseItems: ExpenseItemReadsService,
@@ -129,7 +126,7 @@ export class SampleEntryWritesService {
     context: IAuditContext,
   ): Promise<ISampleEntry> {
     await this.saving(input.code, async (tx) => {
-      const row = await this.findForEdit(tx, id, context);
+      const row = await this.stale.findForWrite(tx, id, context);
       refuse(
         findCodeLockConflict(
           { code: row.code, isSeeded: row.isSeeded, isUsed: isUsedRow(row) },
@@ -137,7 +134,7 @@ export class SampleEntryWritesService {
         ),
       );
       await this.assertSavable(tx, input, id, currentOf(row));
-      await this.assertUnchanged(tx, row, input.expectedUpdatedAt, context);
+      await this.stale.assertUnchanged(tx, row, input.expectedUpdatedAt, context);
       const lines = composeLines(input);
       await tx.sampleEntryLine.deleteMany({ where: { sampleEntryId: id } });
       await tx.sampleEntry.update({
@@ -264,84 +261,4 @@ export class SampleEntryWritesService {
       ]),
     );
   }
-
-  /** MSG-CHUNG-10: an entry deleted since the form read it names who deleted it. */
-  private async findForEdit(
-    tx: TClient,
-    id: string,
-    context: IAuditContext,
-  ): Promise<TSampleEntryRow> {
-    try {
-      return await findSampleEntryRow(tx, id);
-    } catch (error) {
-      if (!(error instanceof NotFoundException)) {
-        throw error;
-      }
-      const line = await this.auditLog.findLastChange(tx, {
-        objectType: EAuditObjectType.SampleEntry,
-        objectId: id,
-        companyId: null,
-        actions: [EAuditAction.Delete],
-      });
-      if (!line) {
-        throw error;
-      }
-      throw sampleEntryRefusal({
-        code: EApiErrorCode.SampleEntryRemoved,
-        mentions: [
-          codeOf(line.before),
-          ...(await this.describeActor(tx, line, line.occurredAt, context)),
-        ],
-      });
-    }
-  }
-
-  /** FIN-02 mục 2.3 dòng 6: names who saved the entry since the form read it, and when. */
-  private async assertUnchanged(
-    tx: TClient,
-    row: TSampleEntryRow,
-    expectedUpdatedAt: string,
-    context: IAuditContext,
-  ): Promise<void> {
-    if (row.updatedAt.getTime() === Date.parse(expectedUpdatedAt)) {
-      return;
-    }
-    const line = await this.auditLog.findLastChange(tx, {
-      objectType: EAuditObjectType.SampleEntry,
-      objectId: row.id,
-      companyId: null,
-      actions: [EAuditAction.Update, EAuditAction.Create],
-    });
-    // MSG-CHUNG-03: the caller's own save, in another tab.
-    if (line?.actorId && line.actorId === context.actorId) {
-      throw sampleEntryRefusal({
-        code: EApiErrorCode.SampleEntryChangedByYou,
-        mentions: [row.code, line.occurredAt.toISOString()],
-      });
-    }
-    throw sampleEntryRefusal({
-      code: EApiErrorCode.SampleEntryChanged,
-      mentions: [row.code, ...(await this.describeActor(tx, line, row.updatedAt, context))],
-    });
-  }
-
-  private describeActor(
-    tx: TClient,
-    line: ILastChange | null,
-    fallback: Date,
-    { companyId }: IAuditContext,
-  ): Promise<[string, string, string]> {
-    return describeChangeActor(line, fallback, (actorId) =>
-      companyId ? this.permissions.findRolesAt(tx, actorId, companyId) : Promise.resolve([]),
-    );
-  }
 }
-
-/** The code a log line kept of the entry it is about. */
-const codeOf = (values: Prisma.JsonValue | null): string => {
-  const code =
-    values !== null && typeof values === 'object' && !Array.isArray(values)
-      ? values.code
-      : undefined;
-  return typeof code === 'string' ? code : '';
-};

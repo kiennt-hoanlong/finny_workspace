@@ -1,4 +1,4 @@
-Last run: 2026-12-23
+Last run: 2026-12-28 (R49, R50; các case khác chạy ngày 2026-12-23)
 Last synced: 2026-12-22
 
 <!-- Mode: Mixed (Browser cho màn hình, Integration cho lệnh gửi thẳng, đồng thời và phần gợi ý định khoản của FIN-13) -->
@@ -152,6 +152,8 @@ Tài khoản ngầm định: D1 chung "PC, Tiền, Có 1111"; D2 riêng HL "tr�
 | E31 | Bảng 4.11a dòng 1 | KTT mở Sửa NV060 (tự thêm, chưa dùng), đổi mã thành "NV-THUE_1.A"; Lưu | Lưu được, câu "Đã lưu nghiệp vụ mẫu NV-THUE_1.A"; mã gồm chữ không dấu, số và - _ . được nhận | PASS | artifacts/E31-buoc-1-doi-ma.png |
 | R48 | QT-93 h | API: sửa NV001 đổi mã thành NV001A; sửa NV061 đổi mã thành NV061A | Từ chối cả hai, câu QT-93 h, không lưu | PASS |  |
 | E32 | 2.3 dòng 6, MSG-CHUNG-03 | KTT mở sửa NV060; cùng tài khoản đó sửa và lưu NV060 ở thẻ khác; quay lại thẻ cũ bấm Lưu | Không lưu, câu "Bạn vừa đổi nghiệp vụ mẫu NV060 ở thẻ trình duyệt khác lúc {giờ ngày}. Hãy tải lại trang để xem bản mới nhất"; dữ liệu của thẻ mới giữ nguyên | PASS | artifacts/E32-buoc-1-vua-doi-o-the-khac.png |
+| R49 | 2.3 dòng 6, MSG-CHUNG-10 | QL (được cấp thêm ô Xóa) mở danh sách có NV060; KTT xóa NV060; QL bấm Ngừng dùng, Dùng lại, Xóa ở NV060 (Dùng lại khi NV060 đang Ngừng dùng) | Cả ba lệnh bị từ chối (409), câu "Nghiệp vụ mẫu NV060 đã được {họ tên}, Kế toán trưởng, xóa lúc {giờ ngày}. Hãy tải lại trang": trong hộp hỏi với Ngừng dùng và Xóa, ở góc màn hình với Dùng lại; không ghi thêm nhật ký | PASS | artifacts/R49-ngung-dung.png, artifacts/R49-xoa.png, artifacts/R49-dung-lai.png |
+| R50 | 2.3 dòng 6 | API: ngừng dùng, dùng lại, xóa nghiệp vụ mẫu có id không tồn tại, nhật ký không có dòng nào | Không tìm thấy (404), không đổi gì | PASS |  |
 
 ## Ảnh chụp
 
@@ -174,3 +176,4 @@ Tài khoản ngầm định: D1 chung "PC, Tiền, Có 1111"; D2 riêng HL "tr�
 - Ngày 23/12/2026 chạy lại toàn bộ case trên app sau khi rebase lên develop 31d776f.
 - Ngày 23/12/2026 chạy lại toàn bộ case trên app sau khi rebase lên develop e3353cc1, lô cuối (E01, E31, R05, R10 đến R12) trên adb14324 (PT, PC, HDM, HDB, PCT đã nạp sẵn, ô chọn loại chứng từ có đủ sáu loại): 103 PASS, 0 FAIL. H23 lấy từ test e2e như trên. Ảnh giữ của lần chạy trước.
 - E32 thêm ngày 23/12/2026 khi đối chiếu với đặc tả gốc: trước đó app chặn đúng nhưng hiện câu của người khác sửa.
+- R49, R50 thêm ngày 28/12/2026 theo V14 của lần rà soát FIN-02 ngày 28/12/2026: trước đó ngừng dùng, dùng lại, xóa nghiệp vụ đã bị người khác xóa chỉ trả 404, không nêu ai xóa. Kết quả lấy từ `sample-entries.e2e-spec.ts` (lệnh gửi thẳng trên Postgres) và `sample-entries-page.test.tsx` (câu hiện trên màn hình). R49 chạy thêm trên Chromium với backend và Postgres thật ngày 28/12/2026, hai người dùng đều giữ vai trò Kế toán trưởng, dùng NV901 đến NV903 tự thêm thay cho NV060; ảnh `artifacts/R49-*`.
