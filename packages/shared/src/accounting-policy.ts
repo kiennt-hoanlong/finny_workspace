@@ -254,7 +254,7 @@ const findPolicyValueError = (key: EAccountingPolicyKey, raw: string): EApiError
 
 /**
  * Lựa chọn 5a, 5c, 5e, 5f, 5g, every field at once, for the dialog and for the save. A value by
- * law needs neither a regulation nor a reason (QT-35 c, e).
+ * law needs neither a regulation nor a reason (QT-35 c, e); no reason is over 1.000 characters.
  */
 export const findPolicyChoiceErrors = (
   key: EAccountingPolicyKey,
@@ -275,6 +275,9 @@ export const findPolicyChoiceErrors = (
     if (isBlank(input.reason)) {
       errors.push({ field: 'reason', code: EApiErrorCode.PolicyReasonRequired });
     }
+  }
+  if ((input.reason ?? '').trim().length > POLICY_REASON_MAX_LENGTH) {
+    errors.push({ field: 'reason', code: EApiErrorCode.PolicyReasonTooLong });
   }
   return errors;
 };

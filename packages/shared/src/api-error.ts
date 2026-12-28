@@ -835,6 +835,11 @@ export const EApiErrorCode = {
   PolicyRegulationRequired: 'POLICY_REGULATION_REQUIRED',
   /** Lựa chọn 5e (QT-35 e). */
   PolicyReasonRequired: 'POLICY_REASON_REQUIRED',
+  /**
+   * Mục 2.3 dòng 9 (MSG-CHUNG-21): "Lý do" of a policy choice over 1.000 characters, sent around
+   * the form.
+   */
+  PolicyReasonTooLong: 'POLICY_REASON_TOO_LONG',
   /** Lựa chọn 5c (QT-35 b). */
   PolicyLegalBasisRequired: 'POLICY_LEGAL_BASIS_REQUIRED',
   /** Bảng 4.7b (MSG-CHUNG-21): a value over 500 characters, sent around the form. */
@@ -862,6 +867,8 @@ export const EApiErrorCode = {
   ControlValueOutOfRange: 'CONTROL_VALUE_OUT_OF_RANGE',
   /** Tham số 3a, confirmation off: no reason. */
   ControlReasonRequired: 'CONTROL_REASON_REQUIRED',
+  /** Mục 2.3 dòng 9 (MSG-CHUNG-21), confirmation off: over 1.000 characters. */
+  ControlReasonTooLong: 'CONTROL_REASON_TOO_LONG',
   /** Lựa chọn của Tổng giám đốc 2a (QT-88 b). `mentions`: the company. */
   CeoOptionNotCeo: 'CEO_OPTION_NOT_CEO',
   /** A parameter key sent to the CEO options route, or the other way round. */

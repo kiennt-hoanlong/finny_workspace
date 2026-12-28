@@ -383,6 +383,37 @@ describe('Chính sách kế toán, tham số và lựa chọn của Tổng giám
       expect(await within(dialog).findByText(REASON_TOO_LONG)).toBeInTheDocument();
       expect(sent).toEqual([]);
     });
+
+    it.each([
+      [
+        'R24 "Sửa tham số"',
+        openParameter,
+        { code: EApiErrorCode.ControlReasonTooLong, message: 'refused' },
+      ],
+      [
+        'R25 "Sửa lựa chọn"',
+        openChoice,
+        {
+          code: EApiErrorCode.FieldsRejected,
+          message: 'refused',
+          fieldErrors: [{ field: 'reason', code: EApiErrorCode.PolicyReasonTooLong, mentions: [] }],
+        },
+      ],
+    ])('%s: one the backend refuses is told under "Lý do"', async (_case, start, body) => {
+      const { dialog } = await start();
+      const refuse = () => HttpResponse.json(body, { status: 400 });
+      server.use(
+        http.patch('*/api/backend/control-settings/parameters/:key', refuse),
+        http.patch('*/api/backend/accounting-policies/:id/:key', refuse),
+      );
+      const reason = within(dialog).getByLabelText('Lý do');
+      await userEvent.type(reason, 'Rút ngắn');
+      await press('Lưu', dialog);
+
+      expect(await within(dialog).findByText(REASON_TOO_LONG)).toBeInTheDocument();
+      expect(within(dialog).getAllByRole('alert')).toHaveLength(1);
+      expect(reason).toHaveAttribute('aria-invalid', 'true');
+    });
   });
 
   describe('R19 a company made inactive while the screen is open (MSG-CHUNG-08)', () => {

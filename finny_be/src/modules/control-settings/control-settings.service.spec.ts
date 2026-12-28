@@ -66,15 +66,23 @@ describe('ControlSettingsService', () => {
       throw error;
     }
   };
-  /** The confirmation switch, then the setting's own value. */
-  const settingsAre = (isConfirmOn: boolean, current = 20, updatedAt: Date | null = null) => {
+  /** The confirmation switch, the setting's own value and version, then the switch's version. */
+  const settingsAre = (
+    isConfirmOn: boolean,
+    current = 20,
+    updatedAt: Date | null = null,
+    confirmationUpdatedAt: Date | null = null,
+  ) => {
     const valueOf = (key: EControlSettingKey) =>
       key === CeoConfirmsThresholdChange ? Number(isConfirmOn) : current;
     values.findValue.mockImplementation((_client, _companyId, key: EControlSettingKey) =>
       Promise.resolve(valueOf(key)),
     );
     values.findCurrent.mockImplementation((_client, _companyId, key: EControlSettingKey) =>
-      Promise.resolve({ value: valueOf(key), updatedAt }),
+      Promise.resolve({
+        value: valueOf(key),
+        updatedAt: key === CeoConfirmsThresholdChange ? confirmationUpdatedAt : updatedAt,
+      }),
     );
   };
 
@@ -108,7 +116,12 @@ describe('ControlSettingsService', () => {
       await service.changeParameter(
         user,
         PeriodLockDeadlineDay,
-        { value: 15, reason: 'Rút ngắn', expectedUpdatedAt: null },
+        {
+          value: 15,
+          reason: 'Rút ngắn',
+          expectedUpdatedAt: null,
+          expectedConfirmationUpdatedAt: null,
+        },
         context,
       );
 
@@ -130,7 +143,13 @@ describe('ControlSettingsService', () => {
       await service.changeParameter(
         user,
         PeriodLockDeadlineDay,
-        { value: 15, reason: 'Rút ngắn', expectedUpdatedAt: null, evidenceFileIds: ['f-1'] },
+        {
+          value: 15,
+          reason: 'Rút ngắn',
+          expectedUpdatedAt: null,
+          expectedConfirmationUpdatedAt: null,
+          evidenceFileIds: ['f-1'],
+        },
         context,
       );
 
@@ -159,7 +178,7 @@ describe('ControlSettingsService', () => {
         service.changeParameter(
           user,
           PeriodLockDeadlineDay,
-          { value, reason: 'x', expectedUpdatedAt: null },
+          { value, reason: 'x', expectedUpdatedAt: null, expectedConfirmationUpdatedAt: null },
           context,
         ),
       );
@@ -175,12 +194,33 @@ describe('ControlSettingsService', () => {
         service.changeParameter(
           user,
           PeriodLockDeadlineDay,
-          { value: 15, reason: '  ', expectedUpdatedAt: null },
+          { value: 15, reason: '  ', expectedUpdatedAt: null, expectedConfirmationUpdatedAt: null },
           context,
         ),
       );
 
       expect(failure?.code).toBe(EApiErrorCode.ControlReasonRequired);
+      expectNothingWritten();
+    });
+
+    it('US-27 R21: with the confirmation off, a reason over 1.000 characters is refused', async () => {
+      settingsAre(false);
+
+      const failure = await failureOf(
+        service.changeParameter(
+          user,
+          PeriodLockDeadlineDay,
+          {
+            value: 15,
+            reason: 'a'.repeat(1001),
+            expectedUpdatedAt: null,
+            expectedConfirmationUpdatedAt: null,
+          },
+          context,
+        ),
+      );
+
+      expect(failure?.code).toBe(EApiErrorCode.ControlReasonTooLong);
       expectNothingWritten();
     });
 
@@ -192,7 +232,7 @@ describe('ControlSettingsService', () => {
         service.changeParameter(
           user,
           PeriodLockDeadlineDay,
-          { value: 15, reason: 'x', expectedUpdatedAt: null },
+          { value: 15, reason: 'x', expectedUpdatedAt: null, expectedConfirmationUpdatedAt: null },
           context,
         ),
       );
@@ -211,7 +251,7 @@ describe('ControlSettingsService', () => {
         service.changeParameter(
           user,
           ReminderIntervalDays,
-          { value: 3, reason: 'x', expectedUpdatedAt: null },
+          { value: 3, reason: 'x', expectedUpdatedAt: null, expectedConfirmationUpdatedAt: null },
           context,
         ),
       );
@@ -292,7 +332,7 @@ describe('ControlSettingsService', () => {
       service.changeParameter(
         user,
         PeriodLockDeadlineDay,
-        { value, reason: 'x', expectedUpdatedAt },
+        { value, reason: 'x', expectedUpdatedAt, expectedConfirmationUpdatedAt: null },
         context,
       );
     const taken = () =>
@@ -386,6 +426,56 @@ describe('ControlSettingsService', () => {
 
       await expect(save(READ_AT)).rejects.toBeInstanceOf(BadRequestException);
       expectNothingWritten();
+    });
+  });
+
+  describe('the confirmation switched since the parameter was read (US-27 V13)', () => {
+    const save = (expectedConfirmationUpdatedAt: string | null) =>
+      service.changeParameter(
+        user,
+        PeriodLockDeadlineDay,
+        { value: 15, reason: 'x', expectedUpdatedAt: null, expectedConfirmationUpdatedAt },
+        context,
+      );
+
+    it.each([
+      ['E01 off by now', false],
+      ['E02 on by now', true],
+    ])('%s: names the switch, writes and sends nothing', async (_case, isConfirmOn) => {
+      settingsAre(isConfirmOn, 20, null, SAVED_AT);
+
+      const failure = await failureOf(save(READ_AT));
+
+      expect(failure).toMatchObject({
+        code: EApiErrorCode.ControlSettingChanged,
+        mentions: [CeoConfirmsThresholdChange, 'B', 'CEO', READ_AT],
+      });
+      expectNothingWritten();
+      expect(approvals.submit).not.toHaveBeenCalled();
+      expect(auditLog.record).not.toHaveBeenCalled();
+    });
+
+    it('E23 tells the caller they switched it themselves', async () => {
+      settingsAre(false, 20, null, SAVED_AT);
+      staleRecords.describeChange.mockResolvedValue({ isOwn: true, mentions: [READ_AT] });
+
+      expect(await failureOf(save(null))).toMatchObject({
+        code: EApiErrorCode.ControlSettingChangedByYou,
+        mentions: [CeoConfirmsThresholdChange, READ_AT],
+      });
+    });
+
+    it('E24 a request already waiting is told first', async () => {
+      settingsAre(false, 20, null, SAVED_AT);
+      approvals.findPending.mockResolvedValue([{ id: 'r-1' }]);
+
+      expect((await failureOf(save(null)))?.code).toBe(EApiErrorCode.ApprovalTargetLocked);
+    });
+
+    it.each([true, false])('H05, H06 the same switch lets it through (on: %p)', async (isOn) => {
+      settingsAre(isOn, 20, null, SAVED_AT);
+
+      expect(await failureOf(save(SAVED_AT.toISOString()))).toBeUndefined();
     });
   });
 });

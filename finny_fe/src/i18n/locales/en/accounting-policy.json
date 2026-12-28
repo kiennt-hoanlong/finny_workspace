@@ -224,7 +224,7 @@
     "required": "{{field}} is empty. Fill in every required field",
     "tooLong": "{{field}} is too long. Shorten it",
     "reasonCut": "The reason is at most 1,000 characters; the extra was cut. Please check it",
-    "reasonTooLong": "The reason is at most 1,000 characters. Please shorten it",
+    "POLICY_REASON_TOO_LONG": "The reason is at most 1,000 characters. Please shorten it",
     "REGULATION_DOCUMENT_NO_TAKEN": "Document number {{documentNo}} already exists at {{company}}. Enter another document number",
     "REGULATION_ISSUED_IN_FUTURE": "The issue date cannot be after today. Enter it again",
     "REGULATION_APPLIES_BEFORE_ISSUED": "The start date cannot be before the issue date. Enter it again",
@@ -253,6 +253,7 @@
       "CEO_CONFIRMS_THRESHOLD_CHANGE": "Choose On or Off"
     },
     "CONTROL_REASON_REQUIRED": "No Reason entered. Enter a Reason",
+    "CONTROL_REASON_TOO_LONG": "The reason is at most 1,000 characters. Please shorten it",
     "CEO_OPTION_NOT_CEO": "Only a CEO of {{company}} can change this option",
     "APPROVAL_TARGET_LOCKED": "The record is waiting for the CEO and cannot change yet. Wait for the decision or withdraw the request",
     "REGULATION_FILE_NOT_ATTACHABLE": "This file cannot be attached to the regulation. Choose the file again and save"

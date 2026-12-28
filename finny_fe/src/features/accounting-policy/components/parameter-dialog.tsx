@@ -33,19 +33,28 @@ import type { IControlSetting } from '@finny/shared';
 
 import type { TControlSettingFormValues } from '../schemas';
 
+/** "Tổng giám đốc xác nhận khi đổi ngưỡng" as it was when the dialog opened, with its version. */
+export interface IConfirmationRead {
+  isOn: boolean;
+  updatedAt: string | null;
+}
+
 interface IParameterDialogProps {
   company: string;
   /** As it was when the dialog opened: its version is the one sent (2.3 dòng 6). */
   setting: IControlSetting;
-  /** "Tổng giám đốc xác nhận khi đổi ngưỡng" is on: the value goes through the send dialog. */
-  requiresCeoConfirmation: boolean;
+  /** On: the value goes through the send dialog. Turned since, the backend refuses the save. */
+  confirmation: IConfirmationRead;
   onDone: () => void;
   onCancel: () => void;
 }
 
 /** Tham số 3a: a reason too long has its own sentence; empty, blank or refused is the missing one. */
 const findReasonErrorKey = (formError: string | undefined, sendError: unknown) => {
-  if (formError === 'validation.tooLong') return 'error.reasonTooLong';
+  const isRefusedAsLong = hasErrorCode(sendError, EApiErrorCode.ControlReasonTooLong);
+  if (formError === 'validation.tooLong' || (formError === undefined && isRefusedAsLong)) {
+    return 'error.CONTROL_REASON_TOO_LONG';
+  }
   if (formError !== undefined || hasErrorCode(sendError, EApiErrorCode.ControlReasonRequired)) {
     return 'error.CONTROL_REASON_REQUIRED';
   }
@@ -59,14 +68,19 @@ const findReasonErrorKey = (formError: string | undefined, sendError: unknown) =
 export const ParameterDialog = ({
   company,
   setting,
-  requiresCeoConfirmation,
+  confirmation,
   onDone,
   onCancel,
 }: IParameterDialogProps) => {
   const { t } = useTranslation('accountingPolicy');
   const errorText = usePolicyErrorText();
   const { showToast } = useToast();
-  const { key, updatedAt: expectedUpdatedAt } = setting;
+  const { key } = setting;
+  const requiresCeoConfirmation = confirmation.isOn;
+  const versions = {
+    expectedUpdatedAt: setting.updatedAt,
+    expectedConfirmationUpdatedAt: confirmation.updatedAt,
+  };
   const [sending, setSending] = useState<number | null>(null);
   const refresh = useRefreshAccountingPolicy();
   const form = useForm<TControlSettingFormValues>({
@@ -90,7 +104,7 @@ export const ParameterDialog = ({
   const handleSave = (values: TControlSettingFormValues): void => {
     const value = Number(values.value);
     if (requiresCeoConfirmation) setSending(value);
-    else change.mutate({ key, input: { value, reason: values.reason, expectedUpdatedAt } });
+    else change.mutate({ key, input: { value, reason: values.reason, ...versions } });
   };
 
   if (sending !== null) {
@@ -106,7 +120,7 @@ export const ParameterDialog = ({
           onDone();
         }}
         send={(input) =>
-          changeControlParameter({ key, input: { value: sending, expectedUpdatedAt, ...input } })
+          changeControlParameter({ key, input: { value: sending, ...versions, ...input } })
         }
         summary={t('setting.sendSummary', {
           name,

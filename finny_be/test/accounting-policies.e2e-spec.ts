@@ -159,6 +159,43 @@ describe('FIN-02 UC 4.7: accounting policy choices', () => {
     ]);
   });
 
+  it('US-27 R23, E26 a reason over 1.000 characters is refused by both commands; 1.000 are saved', async () => {
+    const regulationId = (await regulation(group.hoanLong.id)).id;
+    const lines = () =>
+      app.prisma.auditLog.count({ where: { action: 'CHANGE_POLICY', objectId: year2027 } });
+    const rows = () =>
+      app.prisma.accountingPolicyChoice.findMany({ where: { fiscalYearId: year2027 } });
+    const tooLong = (field: string) => [
+      { field, code: EApiErrorCode.PolicyReasonTooLong, mentions: [] },
+    ];
+
+    const applied = await apply(ktt, year2027, {
+      choices: [
+        {
+          key: ToolAllocationMaxMonths,
+          value: '24',
+          legalBasis: 'Quy chế riêng',
+          regulationId,
+          reason: 'a'.repeat(1001),
+        },
+      ],
+    });
+    expect(fieldsRejectedSchema.parse(applied.body).fieldErrors).toEqual(
+      tooLong(`choices.${ToolAllocationMaxMonths}.reason`),
+    );
+    expect([await rows(), await lines()]).toEqual([[], 0]);
+
+    await apply(ktt, year2027);
+    const before = [await rows(), await lines()];
+    const edited = await edit(ktt, year2027, { regulationId, reason: 'a'.repeat(1001) });
+    expect(edited.status).toBe(400);
+    expect(fieldsRejectedSchema.parse(edited.body).fieldErrors).toEqual(tooLong('reason'));
+    expect([await rows(), await lines()]).toEqual(before);
+
+    const saved = await edit(ktt, year2027, { regulationId, reason: 'a'.repeat(1000) });
+    expect(saved.status).toBe(200);
+  });
+
   it('R59 an amount of more than 13 digits is refused by both commands, and nothing is saved', async () => {
     const huge = {
       value: '9'.repeat(400),

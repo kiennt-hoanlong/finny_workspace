@@ -53,7 +53,6 @@ class PolicyChoiceInputDto implements IPolicyChoiceInput {
   @IsOptional()
   @Transform(trimTextOrNull)
   @IsString()
-  @MaxLength(POLICY_REASON_MAX_LENGTH)
   reason!: string | null;
 }
 

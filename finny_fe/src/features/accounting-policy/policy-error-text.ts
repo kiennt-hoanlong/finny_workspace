@@ -15,6 +15,7 @@ const OWN_CODES = [
   EApiErrorCode.RegulationFileNotAttachable,
   EApiErrorCode.PolicyRegulationRequired,
   EApiErrorCode.PolicyReasonRequired,
+  EApiErrorCode.PolicyReasonTooLong,
   EApiErrorCode.PolicyLegalBasisRequired,
   EApiErrorCode.PolicyAmountNotPositive,
   EApiErrorCode.PolicyMonthsOutOfRange,
@@ -22,6 +23,7 @@ const OWN_CODES = [
   EApiErrorCode.PolicyYearAlreadyApplied,
   EApiErrorCode.PolicyYearNotApplied,
   EApiErrorCode.ControlReasonRequired,
+  EApiErrorCode.ControlReasonTooLong,
 ] as const;
 
 /**

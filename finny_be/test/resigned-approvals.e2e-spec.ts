@@ -104,7 +104,7 @@ describe('FIN-01 QT-43.4 e: requests and reports about someone who resigned ever
     const change = (as: ISession, key: EControlSettingKey, body: object): Promise<IReply> =>
       app.api.patch(`/control-settings/parameters/${key}`, {
         ...as,
-        body: { ...body, expectedUpdatedAt: null },
+        body: { ...body, expectedUpdatedAt: null, expectedConfirmationUpdatedAt: null },
       });
     const sent = [
       await change(accountant, EControlSettingKey.PeriodLockDeadlineDay, {

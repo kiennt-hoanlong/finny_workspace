@@ -41,7 +41,7 @@ export class ControlSettingVersionsService {
     const { updatedAt } = edit.current;
     if (updatedAt === null) {
       if (expectedUpdatedAt === null) return;
-      throw new BadRequestException('expectedUpdatedAt: the setting was never saved');
+      throw new BadRequestException('The setting was never saved: its version is null');
     }
     if (expectedUpdatedAt === null || Date.parse(expectedUpdatedAt) !== updatedAt.getTime()) {
       throw await this.composeRefusal(tx, edit, updatedAt, context);

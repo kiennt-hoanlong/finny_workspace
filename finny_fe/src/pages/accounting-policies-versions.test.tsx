@@ -53,6 +53,7 @@ const makeSettings = (
   requiresCeoConfirmation: boolean,
   updatedAt: string | null = null,
   value = 20,
+  confirmationUpdatedAt: string | null = null,
 ): IControlSettings => ({
   parameters: [
     { key: PeriodLockDeadlineDay, value, pending: null, updatedAt },
@@ -63,7 +64,7 @@ const makeSettings = (
       key: CeoConfirmsThresholdChange,
       value: Number(requiresCeoConfirmation),
       pending: null,
-      updatedAt: null,
+      updatedAt: confirmationUpdatedAt,
     },
     { key: ReminderIntervalDays, value: 5, pending: null, updatedAt },
   ],
@@ -153,7 +154,14 @@ describe('a record saved since its dialog was opened (US-16, FIN-02 2.3 dòng 6)
     await press(dialog, 'Lưu');
 
     expect(await within(dialog).findByText(PARAMETER_CHANGED)).toBeInTheDocument();
-    expect(sent).toEqual([{ value: 15, reason: 'Kịp báo cáo', expectedUpdatedAt: at }]);
+    expect(sent).toEqual([
+      {
+        value: 15,
+        reason: 'Kịp báo cáo',
+        expectedUpdatedAt: at,
+        expectedConfirmationUpdatedAt: null,
+      },
+    ]);
     expect(screen.queryByText(/^Đã đổi tham số/)).not.toBeInTheDocument();
   });
 
@@ -249,5 +257,60 @@ describe('a record saved since its dialog was opened (US-16, FIN-02 2.3 dòng 6)
 
     expect(await within(send).findByText(PARAMETER_CHANGED)).toBeInTheDocument();
     expect(sent).toEqual([expect.objectContaining({ value: 15, expectedUpdatedAt: READ_AT })]);
+  });
+
+  describe('the confirmation switched while "Sửa tham số" is open (US-27 V13)', () => {
+    const switched = {
+      code: EApiErrorCode.ControlSettingChanged,
+      mentions: [CeoConfirmsThresholdChange, 'Nguyễn Văn Long', 'CEO', SAVED_AT],
+    };
+    const SWITCHED =
+      /^Lựa chọn của Tổng giám đốc .+ đã được Nguyễn Văn Long, Tổng giám đốc, đổi lúc 11:00 12\/01\/2027\. Hãy tải lại trang để xem bản mới nhất$/;
+    const expectNoToast = () =>
+      expect(screen.queryByText(/^(Đã đổi tham số|Đã gửi Tổng giám đốc)/)).not.toBeInTheDocument();
+
+    it('E10, E11 off when opened, on by now: keeps its form and its version, and says so', async () => {
+      const { db, sent, readAgain } = await openTab(
+        { settings: makeSettings(false, null, 20, READ_AT) },
+        switched,
+      );
+      const dialog = await openDialog(LOCK_DAY);
+      await userEvent.type(within(dialog).getByLabelText('Lý do'), 'Kịp báo cáo');
+      db.settings = makeSettings(true, null, 12, SAVED_AT);
+      await readAgain();
+      await waitFor(() => expect(rowOf(LOCK_DAY)).toHaveTextContent('12'));
+
+      expect(within(dialog).getByLabelText('Lý do')).toHaveValue('Kịp báo cáo');
+      await press(dialog, 'Lưu');
+
+      expect(await within(dialog).findByText(SWITCHED)).toBeInTheDocument();
+      expect(sent).toEqual([
+        expect.objectContaining({ reason: 'Kịp báo cáo', expectedConfirmationUpdatedAt: READ_AT }),
+      ]);
+      expectNoToast();
+    });
+
+    it('E10, E11 on when opened, off by now: still goes to the send dialog, which says so', async () => {
+      const { db, sent, readAgain } = await openTab(
+        { settings: makeSettings(true, null, 20, READ_AT) },
+        switched,
+      );
+      const dialog = await openDialog(LOCK_DAY);
+      db.settings = makeSettings(false, null, 12, SAVED_AT);
+      await readAgain();
+      await waitFor(() => expect(rowOf(LOCK_DAY)).toHaveTextContent('12'));
+
+      expect(within(dialog).queryByLabelText('Lý do')).not.toBeInTheDocument();
+      await press(dialog, 'Lưu');
+      const send = await screen.findByRole('dialog', { name: 'Gửi Tổng giám đốc xác nhận' });
+      await userEvent.type(within(send).getByLabelText(/Lý do/), 'Rút ngắn');
+      await press(send, 'Gửi');
+
+      expect(await within(send).findByText(SWITCHED)).toBeInTheDocument();
+      expect(sent).toEqual([
+        expect.objectContaining({ reason: 'Rút ngắn', expectedConfirmationUpdatedAt: READ_AT }),
+      ]);
+      expectNoToast();
+    });
   });
 });

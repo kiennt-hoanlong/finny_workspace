@@ -47,6 +47,7 @@ describe('FIN-02 UC 4.7: control parameters and CEO options', () => {
         value: 15,
         reason: 'Rút ngắn hạn khóa kỳ',
         expectedUpdatedAt: await versionOf(session, PeriodLockDeadlineDay),
+        expectedConfirmationUpdatedAt: await versionOf(session, CeoConfirmsThresholdChange),
         ...body,
       },
     });
@@ -133,7 +134,16 @@ describe('FIN-02 UC 4.7: control parameters and CEO options', () => {
     const blocked = await changeParameter(ktt, { value: 10 });
     const other = await app.api.patch(
       `/control-settings/parameters/${EControlSettingKey.FsIssueDeadlineDays}`,
-      { ...ktt, ip: IP, body: { value: 60, reason: 'Kịp kiểm toán', expectedUpdatedAt: null } },
+      {
+        ...ktt,
+        ip: IP,
+        body: {
+          value: 60,
+          reason: 'Kịp kiểm toán',
+          expectedUpdatedAt: null,
+          expectedConfirmationUpdatedAt: await versionOf(ktt, CeoConfirmsThresholdChange),
+        },
+      },
     );
 
     expect(blocked.status).toBe(409);
@@ -239,6 +249,38 @@ describe('FIN-02 UC 4.7: control parameters and CEO options', () => {
       });
       expect(await traces()).toEqual(before);
       expect((await findRequest()).status).toBe('PENDING');
+    });
+  });
+
+  describe('US-27 a reason sent around the form (2.3 dòng 9, MSG-CHUNG-21)', () => {
+    const traces = async () => ({
+      settings: await app.prisma.companyControlSetting.findMany({ orderBy: { key: 'asc' } }),
+      requests: await app.prisma.approvalRequest.count(),
+      lines: await app.prisma.auditLog.count({ where: { action: EAuditAction.ChangePolicy } }),
+    });
+
+    it('R21, E25 the confirmation off: 1.001 characters are refused, 1.000 are saved', async () => {
+      await changeOption(tgd, CeoConfirmsThresholdChange, 0);
+      const before = await traces();
+
+      const long = await changeParameter(ktt, { reason: 'a'.repeat(1001) });
+      expect(long.status).toBe(400);
+      expect(long.code).toBe(EApiErrorCode.ControlReasonTooLong);
+      expect(await traces()).toEqual(before);
+
+      expect((await changeParameter(ktt, { reason: 'a'.repeat(1000) })).status).toBe(200);
+      expect(await lockDayOf(ktt)).toMatchObject({ value: 15, pending: null });
+    });
+
+    it('R22 the confirmation on: the limit stays the 500 of the send dialog', async () => {
+      const before = await traces();
+
+      for (const length of [501, 1001]) {
+        const reply = await changeParameter(ktt, { reason: 'a'.repeat(length) });
+        expect(reply.status).toBe(400);
+        expect(reply.code).toBe(EApiErrorCode.ApprovalReasonTooLong);
+      }
+      expect(await traces()).toEqual(before);
     });
   });
 });

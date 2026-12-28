@@ -106,7 +106,7 @@ export const PolicyChoiceDialog = ({
     const own = form.formState.errors[field]?.message;
     if (own === 'validation.tooLong') {
       return field === 'reason'
-        ? t('error.reasonTooLong')
+        ? t('error.POLICY_REASON_TOO_LONG')
         : t('error.tooLong', { field: t(LABEL_KEYS[field]) });
     }
     const code = own ?? serverErrors.find((item) => item.field === field)?.code;
