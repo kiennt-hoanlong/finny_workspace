@@ -1,5 +1,4 @@
 import {
-  CASH_SOURCE_CODE_PATTERN,
   DEFAULT_SUGGESTED_PATTERN,
   EAuditModule,
   ECatalogStatus,
@@ -13,12 +12,13 @@ import {
   NUMBERING_SEQ_LENGTH_MAX,
   NUMBERING_SEQ_LENGTH_MIN,
   VOUCHER_TYPE_CODE_MAX_LENGTH,
+  VOUCHER_TYPE_CODE_PATTERN,
   VOUCHER_TYPE_NAME_MAX_LENGTH,
   VOUCHER_TYPE_TT99_FORM_MAX_LENGTH,
 } from '@finny/shared';
 import { z } from 'zod';
 
-import { getNumberingIssueKey } from '@/features/numbering-rule';
+import { getNumberingIssueKey, patternUnreadSchema } from '@/features/numbering-rule';
 
 import { ATTACHMENT_RULE_NOTE_MAX_LENGTH } from './config';
 
@@ -79,6 +79,8 @@ export interface IVoucherTypeFormValues {
   isDirectPosting: boolean;
   defaultResetCycle: ENumberResetCycle;
   suggestedPattern: string;
+  /** The text left in the pattern box that cannot be read, else ''. */
+  patternUnread: string;
   suggestedSeqLength: string;
 }
 
@@ -153,7 +155,7 @@ export const voucherTypeFormSchema = z
       .trim()
       .min(1, { error: 'error.codeRequired' })
       .max(VOUCHER_TYPE_CODE_MAX_LENGTH, { error: 'error.codeTooLong' })
-      .regex(CASH_SOURCE_CODE_PATTERN, { error: 'error.codeChars' }),
+      .regex(VOUCHER_TYPE_CODE_PATTERN, { error: 'error.codeChars' }),
     name: z
       .string()
       .trim()
@@ -169,10 +171,12 @@ export const voucherTypeFormSchema = z
     isDirectPosting: z.boolean(),
     defaultResetCycle: z.enum(ENumberResetCycle),
     suggestedPattern: optionalText(NUMBERING_PATTERN_MAX_LENGTH, 'error.patternTooLong'),
+    patternUnread: patternUnreadSchema,
     suggestedSeqLength: seqLengthSchema,
   })
   .superRefine((input, ctx) => {
-    checkSuggestedNumbering(input, ctx);
+    // The pattern is not known yet: the text not read is told alone.
+    if (input.patternUnread === '') checkSuggestedNumbering(input, ctx);
     if (input.isDirectPosting && input.retention === ERetentionPeriod.FiveYears) {
       ctx.addIssue({
         code: 'custom',
@@ -180,7 +184,11 @@ export const voucherTypeFormSchema = z
         message: 'error.VOUCHER_TYPE_RETENTION_TOO_SHORT',
       });
     }
-  }) satisfies z.ZodType<TVoucherTypeOutput, IVoucherTypeFormValues>;
+  })
+  .transform(({ patternUnread: _patternUnread, ...input }) => input) satisfies z.ZodType<
+  TVoucherTypeOutput,
+  IVoucherTypeFormValues
+>;
 
 /** Bảng 4.10b: what the rule dialog holds; the company only when a company's own rule is added. */
 export interface IAttachmentRuleFormValues {

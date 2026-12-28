@@ -25,6 +25,7 @@ import { RetentionJobService } from '../src/modules/scheduler/retention-job.serv
 import { createCompany } from './support/actors';
 import { ITestApp, startApp } from './support/app';
 import { resetDatabase } from './support/database';
+import { UNREAL_DAYS } from './support/days';
 import {
   addJournalCatalogues,
   consultingLines,
@@ -138,6 +139,36 @@ describe('Journal entries: drafts (e2e)', () => {
     await resetDatabase(app.prisma);
     await dropJournalCatalogues(app, catalogues);
     await app.close();
+  });
+
+  it('FIN-02 US-02 R57, R58: saves no day that does not exist, and keeps the ones it has', async () => {
+    const draft = await createDraft();
+    const lines = consultingLines(books);
+    const withDueDate = (dueDate: string) => lines.map((line) => ({ ...line, dueDate }));
+    const wrong = [
+      ...[...UNREAL_DAYS, ''].flatMap((day) => [
+        { postingDate: day },
+        { documentDate: day },
+        { lines: withDueDate(day) },
+      ]),
+      { postingDate: null },
+    ];
+    for (const over of wrong) {
+      const body = { ...entryOf(books, lines), ...over };
+      const replies = [
+        await api.create(body),
+        await api.update(draft.id, { ...body, version: draft.version }),
+        await api.validate(body),
+      ];
+      expect([over, ...replies.map(({ status }) => status)]).toEqual([over, 400, 400, 400]);
+    }
+    expect(await countEntries()).toBe(1);
+    const kept = journalEntryDetailSchema.parse((await api.read(draft.id)).data);
+    expect(kept).toMatchObject({
+      postingDate: draft.postingDate,
+      documentDate: draft.documentDate,
+      version: draft.version,
+    });
   });
 
   describe('1.1 POST /journal-entries', () => {

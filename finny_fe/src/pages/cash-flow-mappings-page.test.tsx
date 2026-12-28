@@ -139,6 +139,8 @@ const openLookup = async () => {
   return screen.findByRole('region', { name: 'Thử tra' });
 };
 
+const CONNECTION_LOST = 'Không kết nối được tới Finny. Hãy kiểm tra mạng rồi bấm Tải lại';
+
 describe('Danh mục › Nối lưu chuyển tiền (FIN-02 UC 4.19)', () => {
   beforeEach(() => {
     stubModalDialogs();
@@ -225,6 +227,48 @@ describe('Danh mục › Nối lưu chuyển tiền (FIN-02 UC 4.19)', () => {
     ['Thêm dòng', 'Sửa', 'Xóa'].forEach((name) =>
       expect(screen.queryByRole('button', { name })).not.toBeInTheDocument(),
     );
+  });
+
+  it('looks up again on "Tải lại" when the connection was lost (MSG-CHUNG-35)', async () => {
+    const db = renderMappings();
+    server.use(
+      http.get('*/api/backend/cash-flow-mappings/lookup', () => HttpResponse.error(), {
+        once: true,
+      }),
+    );
+    const panel = await openLookup();
+    await choose(panel, 'Chiều', 'Tiền ra');
+    await choose(panel, 'Tài khoản đối ứng', /^331/);
+    await press('Xem chỉ tiêu', panel);
+
+    expect(await within(panel).findByText(CONNECTION_LOST)).toBeInTheDocument();
+    await press('Tải lại', panel);
+
+    expect(
+      await within(panel).findByText('02 Tiền chi trả cho người cung cấp'),
+    ).toBeInTheDocument();
+    expect(within(panel).queryByText(CONNECTION_LOST)).not.toBeInTheDocument();
+    expect(db.lookups).toEqual(['?direction=OUT&accountId=acc-331']);
+  });
+
+  it('opens the form on "Tải lại" once its choices are read (MSG-CHUNG-35)', async () => {
+    renderMappings();
+    // The filters of the screen read the choices too.
+    let isLost = true;
+    server.use(
+      http.get('*/api/backend/cash-flow-mappings/choices', () =>
+        isLost ? HttpResponse.error() : undefined,
+      ),
+    );
+    const failed = await openAdd();
+    expect(await within(failed).findByText(CONNECTION_LOST)).toBeInTheDocument();
+    expect(within(failed).queryByRole('button', { name: 'Lưu' })).not.toBeInTheDocument();
+    isLost = false;
+    await press('Tải lại', failed);
+
+    await screen.findByRole('button', { name: 'Lưu' });
+    await choose(screen.getByRole('dialog', { name: 'Thêm dòng nối' }), 'Chỉ tiêu', /^21 /);
+    expect(screen.queryByText(CONNECTION_LOST)).not.toBeInTheDocument();
   });
 
   it('E24 says a cash line no row fits is "Chưa phân loại"', async () => {
@@ -456,6 +500,55 @@ describe('Danh mục › Nối lưu chuyển tiền (FIN-02 UC 4.19)', () => {
         'Đã có dòng Tiền ra, tài khoản 331, không có nghiệp vụ mẫu. Hãy sửa dòng đã có',
       ),
     ).toBeInTheDocument();
+  });
+
+  describe('a refused field is right again once it changes (FIN-01 mục 6 dòng 8)', () => {
+    const isMarked = (dialog: HTMLElement, name: string) =>
+      within(dialog).getByRole('combobox', { name }).getAttribute('aria-invalid') === 'true';
+
+    it('R61 drops the mark and the sentence of a stopped sample transaction (5e)', async () => {
+      renderMappings();
+      refuseWrite('post', EApiErrorCode.CashFlowMappingEntryInactive, ['NV060']);
+      const dialog = await openAdd();
+      await choose(dialog, 'Nghiệp vụ mẫu', /^NV060 /);
+      await press('Lưu', dialog);
+      const refusal = await within(dialog).findByText(/NV060 .*ngừng dùng/i);
+      expect(isMarked(dialog, 'Nghiệp vụ mẫu')).toBe(true);
+
+      await choose(dialog, 'Nghiệp vụ mẫu', /^Không/);
+
+      expect(isMarked(dialog, 'Nghiệp vụ mẫu')).toBe(false);
+      expect(refusal).not.toBeInTheDocument();
+      expect(within(dialog).queryByRole('alert')).not.toBeInTheDocument();
+    });
+
+    it('R61 moves the sentence to the next field still empty (5e)', async () => {
+      renderMappings();
+      refuseWrite('post', EApiErrorCode.CashFlowMappingFieldRequired, ['direction', 'indicatorId']);
+      const dialog = await openAdd();
+      await press('Lưu', dialog);
+      await within(dialog).findByText('Chưa chọn chiều. Hãy chọn Tiền vào hoặc Tiền ra');
+
+      await choose(dialog, 'Chiều', 'Tiền ra');
+
+      expect(isMarked(dialog, 'Chiều')).toBe(false);
+      expect(isMarked(dialog, 'Chỉ tiêu')).toBe(true);
+      expect(within(dialog).getByText('Chưa chọn Chỉ tiêu. Hãy chọn Chỉ tiêu')).toBeInTheDocument();
+      expect(within(dialog).queryByText(/^Chưa chọn chiều/)).not.toBeInTheDocument();
+    });
+
+    it('E59 keeps a refusal of no field above the buttons (5a)', async () => {
+      renderMappings();
+      refuseWrite('post', EApiErrorCode.CashFlowMappingTaken, ['OUT', '331', '']);
+      const dialog = await openAdd();
+      await press('Lưu', dialog);
+      const refusal = await within(dialog).findByText(/^Đã có dòng Tiền ra, tài khoản 331/);
+
+      await choose(dialog, 'Chiều', 'Tiền ra');
+
+      expect(refusal).toBeInTheDocument();
+      expect(isMarked(dialog, 'Chiều')).toBe(false);
+    });
   });
 
   it('H31 deletes an added row after the question and selects the row above', async () => {

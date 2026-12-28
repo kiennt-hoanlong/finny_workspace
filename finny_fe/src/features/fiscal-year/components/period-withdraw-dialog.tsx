@@ -2,10 +2,11 @@ import { useTranslation } from 'react-i18next';
 
 import {
   ConfirmQuestionDialog,
-  getApprovalErrorText,
+  findApprovalErrorText,
   useWithdrawApprovalMutation,
 } from '@/features/approval';
 import { useSessionQuery } from '@/features/auth';
+import { getWriteErrorText } from '@/lib';
 
 import { getPeriodLabel } from '../fiscal-year-view';
 import { useRefreshFiscalYears } from '../hooks';
@@ -35,6 +36,9 @@ export const PeriodWithdrawDialog = ({ period, onClose, onDone }: IPeriodWithdra
     );
   });
   const requestId = period.pendingReopen?.requestId;
+  const { error } = withdraw;
+  const refusal =
+    error && (findApprovalErrorText(error, tApproval) ?? getWriteErrorText(error, tCommon));
 
   return (
     <ConfirmQuestionDialog
@@ -42,7 +46,7 @@ export const PeriodWithdrawDialog = ({ period, onClose, onDone }: IPeriodWithdra
       cancelLabel={t('action.no')}
       confirmLabel={t('action.withdraw')}
       consequence={t('periodReopen.withdrawConsequence', { period: label })}
-      errorText={withdraw.error ? getApprovalErrorText(withdraw.error, tApproval, tCommon) : null}
+      errorText={refusal}
       isPending={withdraw.isPending}
       onCancel={onClose}
       question={t('periodReopen.withdrawQuestion', { period: label })}

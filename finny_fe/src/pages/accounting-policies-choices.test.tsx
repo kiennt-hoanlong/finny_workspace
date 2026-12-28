@@ -48,6 +48,7 @@ const makeYear = (
     isFixed,
     isLocked,
     isAtLaw: isPolicyValueAtLaw(key, values[key] ?? lawValue),
+    updatedAt: isApplied ? '2027-01-12T03:05:00.000Z' : null,
   })),
 });
 
@@ -372,6 +373,25 @@ describe('Lựa chọn chính sách của một năm (FIN-02 UC 4.7 bước 3 đ
     // The settings below, read again too, say it; the choices are still there to apply.
     expect(await screen.findByText(/Không kết nối được tới Finny/)).toBeInTheDocument();
 
+    expect(rowOf(THRESHOLD)).toHaveTextContent('20.000.000');
+  });
+
+  it.each([
+    ['fails', 500, EApiErrorCode.Internal],
+    ['is refused', 403, EApiErrorCode.PermissionDenied],
+    ['finds nothing', 404, EApiErrorCode.NotFound],
+  ])('E56 keeps the values changed when reading the years again %s', async (_, status, code) => {
+    const { queryClient } = await openChoices();
+    await changeThreshold();
+    const failed = vi.fn(() => HttpResponse.json({ code, message: 'x' }, { status }));
+    server.use(http.get('*/api/backend/fiscal-years', failed));
+    await act(async () => {
+      await queryClient.invalidateQueries();
+      // The screen is told of the failure in the turn after.
+      await delay(10);
+    });
+
+    expect(failed).toHaveBeenCalled();
     expect(rowOf(THRESHOLD)).toHaveTextContent('20.000.000');
   });
 

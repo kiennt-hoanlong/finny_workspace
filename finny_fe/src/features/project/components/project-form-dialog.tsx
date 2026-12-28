@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 
 import { LeaveFormQuestion } from '@/features/approval';
 import { useSessionQuery } from '@/features/auth';
+import { useFormLeave } from '@/lib';
 import {
   Button,
   Callout,
@@ -48,7 +49,6 @@ export const ProjectFormDialog = ({ project, onClose, onSaved }: IProjectFormDia
   const form = useProjectForm(project);
   const create = useCreateProjectMutation(onSaved);
   const update = useUpdateProjectMutation(onSaved);
-  const [isAskingToLeave, setIsAskingToLeave] = useState(false);
   // What the fields held when Lưu was pressed: a refusal of the backend stays under its field
   // only while the field still holds it.
   const [sentValues, setSentValues] = useState<IProjectFormValues | null>(null);
@@ -57,9 +57,11 @@ export const ProjectFormDialog = ({ project, onClose, onSaved }: IProjectFormDia
   // Read while rendering, so the form tracks them.
   const { errors, isDirty } = form.formState;
 
+  const leaving = useFormLeave({ isDirty, onClose });
   const errorOf = (field: keyof IProjectFormValues): string | undefined => {
     const message = errors[field]?.message;
-    if (message) return t(message);
+    // MSG-CHUNG-16 names the box of a date that is no real day.
+    if (message) return t(message, { field: t(`field.${field}`) });
     const isUnchanged = sentValues !== null && form.watch(field) === sentValues[field];
     return serverField === field && isUnchanged ? errorText(save.error) : undefined;
   };
@@ -68,14 +70,10 @@ export const ProjectFormDialog = ({ project, onClose, onSaved }: IProjectFormDia
     if (project) update.mutate({ id: project.id, input });
     else create.mutate(input);
   };
-  const handleCancel = (): void => {
-    if (isDirty) setIsAskingToLeave(true);
-    else onClose();
-  };
 
   return (
     <>
-      <Dialog open className={styles.dialog} onOpenChange={handleCancel}>
+      <Dialog open className={styles.dialog} onOpenChange={leaving.requestClose}>
         <form noValidate className={styles.dialogForm} onSubmit={form.handleSubmit(handleSave)}>
           <DialogHeader>
             <DialogTitle>
@@ -96,7 +94,7 @@ export const ProjectFormDialog = ({ project, onClose, onSaved }: IProjectFormDia
             ) : null}
           </div>
           <DialogFooter>
-            <Button onClick={handleCancel} type="button" variant="outline">
+            <Button onClick={leaving.requestClose} type="button" variant="outline">
               {t('action.cancel')}
             </Button>
             <Button disabled={save.isPending} type="submit">
@@ -105,11 +103,7 @@ export const ProjectFormDialog = ({ project, onClose, onSaved }: IProjectFormDia
           </DialogFooter>
         </form>
       </Dialog>
-      <LeaveFormQuestion
-        isOpen={isAskingToLeave}
-        onLeave={onClose}
-        onStay={() => setIsAskingToLeave(false)}
-      />
+      <LeaveFormQuestion {...leaving.question} />
     </>
   );
 };

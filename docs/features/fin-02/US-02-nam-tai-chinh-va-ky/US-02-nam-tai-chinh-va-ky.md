@@ -3,7 +3,7 @@ user_story:
   id: US-02-nam-tai-chinh-va-ky
   group: fin-02
   title: "Năm tài chính và kỳ: mở năm và sinh kỳ tháng, chọn kỳ đầu tiên dùng Finny, sửa và xóa năm, điền ngày phát hành báo cáo tài chính lần đầu"
-  status: DONE
+  status: IN_PROGRESS # TC-02 R42 FAIL, chờ chủ dự án quyết
   sources:
     use_case: "finny-tai-lieu-ba/docs/r0-fin-02.md mục 4.3 (bản 17/12/2026, commit 8586a38). Bản chép docs/product/release-0/fin-02/uc-4-03-mo-nam-tai-chinh-va-sinh-ky-ke-toan.md là v1.68, đã cũ ở ba chỗ: chế độ kế toán version MISA (nay là Thông tư 99), đoạn Release 4 của ngày phát hành (đã bỏ), nhãn Pháp nhân (đặc tả nay ghi Công ty). Chữ của TASK-1247 đối chiếu bản fb1f16c, 23/12/2026"
     sequence: "docs/product/release-0/fin-02/sequences.md#5-mở-năm-tài-chính, #6-sửa-năm-ngày-phát-hành-báo-cáo-tài-chính-xóa-năm"
@@ -76,5 +76,13 @@ user_story:
 
 9. **(đã trả lời 17/12/2026) issue #16 ở finny-tai-lieu-ba: ba chỗ trên màn hình chưa có chữ.**
    Trả lời: giữ câu lọc không ra năm của dev; hộp thoại Sửa có dòng mô tả theo sáu trường hợp (story này làm hai trường hợp "năm đã có kỳ từng khóa", ba trường hợp cần bút toán chờ FIN-13); kỳ khóa sẵn ghi "Trước kỳ đầu tiên dùng Finny" ở cột Ghi chú. Bộ lọc trạng thái của danh sách kỳ và câu "Không tìm thấy kỳ phù hợp. Hãy đổi bộ lọc" thuộc story 5.
+
+10. **(chờ BA, rà soát 28/12/2026) Câu của hộp Mở năm khi kỳ đầu tiên không phải kỳ 1.** Đặc tả không có nguyên văn.
+   Đang dùng: "Năm tài chính đầu tiên của Hoàn Long. Lưu xong hệ thống sinh 12 kỳ tháng của năm 2026: các kỳ trước kỳ 07/2026 Đã khóa, từ kỳ 07/2026 trở đi Đang mở."
+
+11. **(chủ dự án quyết 28/12/2026, chờ BA cập nhật đặc tả) Xóa năm chưa có bút toán thì xóa luôn lượt đối soát và dòng lệch ở kỳ của năm đó, kèm ghi chú và phần gắn tệp.** Đây là ngoại lệ của FIN-13 QT-58. Tệp gốc giữ trong kho theo FIN-21 QT-22. Sửa ngày, kỳ đầu tiên chưa quyết (TC-02 R42).
+
+12. **(chờ BA, rà soát 28/12/2026) Năm đầu tiên chỉ có bút toán nháp hoặc đã hủy có khóa ô Kỳ đầu tiên dùng Finny không?** QT-14.1 e chỉ nói bút toán đã ghi sổ.
+   Đang làm: khóa, vì đổi kỳ đầu tiên phải sinh lại kỳ mà bút toán đang nằm trong đó.
 
 Last synced: 2026-12-23

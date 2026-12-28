@@ -58,6 +58,7 @@ export const useResignedSession = (): { isLimitedHere: boolean } => {
             hasResigned: true,
             activeCompany: null,
             permissions: [],
+            rootPermissions: [],
             isActiveDirector: false,
           });
         });

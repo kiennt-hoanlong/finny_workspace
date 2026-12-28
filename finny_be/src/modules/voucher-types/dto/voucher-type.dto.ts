@@ -14,6 +14,7 @@ import {
   NUMBERING_PATTERN_MAX_LENGTH,
   NUMBERING_PREFIX_MAX_LENGTH,
   VOUCHER_TYPE_CODE_MAX_LENGTH,
+  VOUCHER_TYPE_CODE_PATTERN,
   VOUCHER_TYPE_NAME_MAX_LENGTH,
   VOUCHER_TYPE_TT99_FORM_MAX_LENGTH,
 } from '@finny/shared';
@@ -28,6 +29,7 @@ import {
   IsOptional,
   IsString,
   IsUUID,
+  Matches,
   MaxLength,
   ValidateIf,
 } from 'class-validator';
@@ -48,6 +50,7 @@ export class VoucherTypeInputDto implements IVoucherTypeInput {
   @IsString()
   @IsNotEmpty()
   @MaxLength(VOUCHER_TYPE_CODE_MAX_LENGTH)
+  @Matches(VOUCHER_TYPE_CODE_PATTERN)
   code!: string;
 
   @ApiProperty({ maxLength: VOUCHER_TYPE_NAME_MAX_LENGTH, example: 'Phiếu chi' })

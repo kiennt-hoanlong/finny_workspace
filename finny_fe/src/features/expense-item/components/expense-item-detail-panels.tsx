@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 
 import { Badge, Button, Card, cn } from '@mindra-ui';
 
+import { needsRequiredDocument } from '../expense-item-view';
 import styles from './expense-item.module.css';
 
 import type { IExpenseItem } from '@finny/shared';
@@ -136,7 +137,10 @@ export const ExpenseItemDocumentsPanel = ({
     >
       {item.documents.length === 0 ? (
         <div className={cn(styles.panelBody, styles.noDocuments)}>
-          <p className={cn(styles.hint, 'mindra-text-sm-regular')}>{t('detail.noDocuments')}</p>
+          <p className={cn(styles.hint, 'mindra-text-sm-regular')}>
+            {t('detail.noDocuments')}
+            {needsRequiredDocument(item) ? ` ${t('detail.documentNeeded')}` : null}
+          </p>
           {canAdd ? (
             <Button onClick={onAdd} size="sm" variant="outline">
               {t('action.addFirstDocument')}

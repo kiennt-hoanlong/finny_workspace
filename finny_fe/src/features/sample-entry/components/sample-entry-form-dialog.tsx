@@ -1,6 +1,7 @@
 import { useTranslation } from 'react-i18next';
 
-import { Button, Callout, Dialog, DialogFooter, DialogHeader, DialogTitle } from '@mindra-ui';
+import { ReadFailureDialog } from '@/features/approval';
+import { useKeptRead } from '@/lib';
 
 import {
   useCreateSampleEntryMutation,
@@ -86,40 +87,39 @@ interface ISampleEntryFormDialogProps {
 
 /**
  * "Thêm nghiệp vụ mẫu" and "Sửa" once the accounts, voucher types, expense items and, to add, the
- * next code are read (4.11 bước 2, 3); a failed read says so.
+ * next code are read (4.11 bước 2, 3); a failed read says so. Once open, it stays open when reading
+ * them again fails: what was read is still there to choose from.
  */
 export const SampleEntryFormDialog = ({ entry, onClose, onSaved }: ISampleEntryFormDialogProps) => {
   const { t } = useTranslation('sampleEntry');
   const errorText = useSampleEntryErrorText();
-  const accounts = useLineAccountChoicesQuery(entry);
-  const voucherTypes = useVoucherTypeChoicesQuery(entry);
-  const expenseItems = useExpenseItemChoices(entry);
-  const nextCode = useNextSampleEntryCodeQuery(entry === null);
+  const accounts = useKeptRead(useLineAccountChoicesQuery(entry));
+  const voucherTypes = useKeptRead(useVoucherTypeChoicesQuery(entry));
+  const { choices: expenseItemChoices, ...expenseItemQuery } = useExpenseItemChoices(entry);
+  const expenseItems = useKeptRead(expenseItemQuery);
+  const nextCode = useKeptRead(useNextSampleEntryCodeQuery(entry === null));
   const reads = [accounts, voucherTypes, expenseItems, ...(entry ? [] : [nextCode])];
-  const failed = reads.find((read) => read.isError);
+  const failures = reads.flatMap(({ failure }) => failure ?? []);
+  const [failure] = failures;
+  const handleRetry = (): void => failures.forEach(({ onRetry }) => onRetry());
 
-  if (failed) {
+  if (failure) {
     return (
-      <Dialog open onOpenChange={onClose}>
-        <DialogHeader>
-          <DialogTitle>
-            {entry ? t('dialog.editTitle', { code: entry.code }) : t('dialog.addTitle')}
-          </DialogTitle>
-        </DialogHeader>
-        <Callout title={errorText(failed.error)} tone="destructive" />
-        <DialogFooter>
-          <Button onClick={onClose} variant="outline">
-            {t('action.close')}
-          </Button>
-        </DialogFooter>
-      </Dialog>
+      <ReadFailureDialog
+        closeLabel={t('action.close')}
+        describeError={errorText}
+        error={failure.error}
+        onClose={onClose}
+        onRetry={handleRetry}
+        title={entry ? t('dialog.editTitle', { code: entry.code }) : t('dialog.addTitle')}
+      />
     );
   }
   if (!accounts.data || !voucherTypes.data || !expenseItems.data) return null;
   const choices = {
     accounts: accounts.data,
     voucherTypes: voucherTypes.data,
-    expenseItems: expenseItems.choices,
+    expenseItems: expenseItemChoices,
   };
   const props = { choices, onClose, onSaved };
   if (entry) return <EditSampleEntryForm {...props} entry={entry} />;

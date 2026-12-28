@@ -12,6 +12,7 @@ interface ICashFlowPreview {
   targets: ICashFlowTarget[];
   /** Why the last reading failed: said in the field, which then shows no line. */
   error: Error | null;
+  retry: () => void;
 }
 
 /**
@@ -24,8 +25,12 @@ export const useCashFlowTargets = (
 ): ICashFlowPreview => {
   const lines = useWatch({ control: form.control, name: 'lines' });
   const input = composeCashFlowPreviewInput(entry?.id ?? null, lines);
-  const { data, error } = useQuery(sampleEntryCashFlowOptions(input));
+  const { data, error, refetch } = useQuery(sampleEntryCashFlowOptions(input));
 
-  if (input === null || error) return { targets: [], error };
-  return { targets: data ?? entry?.cashFlowTargets ?? [], error: null };
+  const retry = (): void => {
+    void refetch();
+  };
+
+  if (input === null || error) return { targets: [], error, retry };
+  return { targets: data ?? entry?.cashFlowTargets ?? [], error: null, retry };
 };

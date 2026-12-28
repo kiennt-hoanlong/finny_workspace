@@ -1,11 +1,10 @@
-import { useState } from 'react';
-
 import { EApiErrorCode } from '@finny/shared';
 import { useTranslation } from 'react-i18next';
 
+import { LeaveFormQuestion } from '@/features/approval';
 import { useSessionQuery } from '@/features/auth';
 import { findFileRefusal, getLostFile, isRefusedForItself } from '@/features/stored-file';
-import { hasErrorCode } from '@/lib';
+import { hasErrorCode, useFormLeave, useIsMounted } from '@/lib';
 import {
   Button,
   Callout,
@@ -48,8 +47,8 @@ interface IFiscalYearFormProps {
   savedYear?: IFiscalYearDetail;
   write: TWriteFiscalYear;
   onClose: () => void;
-  /** `isSent`: the change waits for the CEO (4.3 3c) rather than saved. */
-  onSaved: (saved: IFiscalYearDetail, isSent: boolean) => void;
+  /** `isSent`: the change waits for the CEO (4.3 3c) rather than saved. `isLeft`: the form was closed meanwhile. */
+  onSaved: (saved: IFiscalYearDetail, isSent: boolean, isLeft: boolean) => void;
 }
 
 /** The file a field of the form holds, for the sentences about it; `null` for any other field. */
@@ -79,10 +78,16 @@ export const FiscalYearForm = ({
   const errorText = useFiscalYearErrorText();
   const companyName = useSessionQuery().data?.activeCompany?.name ?? '';
   const { form, isDirty, ...handlers } = useFiscalYearForm(defaultValues, datesBase);
+  const leaving = useFormLeave({ isDirty, onClose });
+  const isMounted = useIsMounted();
+  // Saved: the periods of a year just opened show next, and nothing is asked before them.
+  const handleSaved = (saved: IFiscalYearDetail, isSent: boolean): void => {
+    leaving.release();
+    onSaved(saved, isSent, !isMounted());
+  };
   const { save, sendForApproval, refresh } = useFiscalYearSave(write, (saved) =>
-    onSaved(saved, false),
+    handleSaved(saved, false),
   );
-  const [isAskingToLeave, setIsAskingToLeave] = useState(false);
   const { errors } = form.formState;
   const values = form.watch();
 
@@ -114,8 +119,9 @@ export const FiscalYearForm = ({
     const held = readFormFile(values[name]);
     const refusedFile = findFileRefusal(save.error, held?.file);
     const message = errors[name]?.message ?? (refusedFile ? `error.${refusedFile}` : null);
-    // A file not taken is named (5g, 3e): the field holds the file picked.
-    if (message) return t(message, { name: held?.fileName });
+    // A file not taken is named (5g, 3e): the field holds the file picked. A date that is no real
+    // day is named by its label (MSG-CHUNG-16).
+    if (message) return t(message, { name: held?.fileName, field: t(`field.${name}`) });
     const refusedHere = refusalOf(name);
     return refusedHere ? errorText(refusedHere) : null;
   };
@@ -127,17 +133,13 @@ export const FiscalYearForm = ({
     form.handleSubmit((checked) =>
       save.mutate({ values: dropStatementsWithoutDate(checked), isConfirmed }),
     );
-  const handleCancel = (): void => {
-    if (isDirty) setIsAskingToLeave(true);
-    else onClose();
-  };
   const handleConfirm = (): void => {
     void submit(true)();
   };
 
   return (
     <>
-      <Dialog open className={styles.dialog} onOpenChange={handleCancel}>
+      <Dialog open className={styles.dialog} onOpenChange={leaving.requestClose}>
         <form noValidate className={styles.dialogForm} onSubmit={submit(false)}>
           <DialogHeader>
             <DialogTitle>{title}</DialogTitle>
@@ -163,7 +165,7 @@ export const FiscalYearForm = ({
             <Callout title={errorText(wholeYearRefusal)} tone="destructive" />
           ) : null}
           <DialogFooter>
-            <Button onClick={handleCancel} type="button" variant="outline">
+            <Button onClick={leaving.requestClose} type="button" variant="outline">
               {t('action.cancel')}
             </Button>
             <Button disabled={save.isPending} type="submit">
@@ -178,7 +180,7 @@ export const FiscalYearForm = ({
           send={sendForApproval}
           year={Number(values.year)}
           onSent={(saved) => {
-            void refresh().then(() => onSaved(saved, true));
+            void refresh().then(() => handleSaved(saved, true));
           }}
         />
       ) : null}
@@ -190,14 +192,7 @@ export const FiscalYearForm = ({
         onConfirm={handleConfirm}
         question={t('dialog.unusualFirstYear')}
       />
-      <FiscalYearConfirmDialog
-        cancelLabel={t('action.stay')}
-        confirmLabel={t('action.leave')}
-        isOpen={isAskingToLeave}
-        onCancel={() => setIsAskingToLeave(false)}
-        onConfirm={onClose}
-        question={t('dialog.unsaved')}
-      />
+      <LeaveFormQuestion {...leaving.question} />
     </>
   );
 };

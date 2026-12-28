@@ -1,6 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useQueryStates } from 'nuqs';
 
+import { refreshAfterWrite } from '@/lib';
+
 import { deleteFiscalYear } from './api';
 import { SELECTED_FISCAL_YEAR_PARAM, SELECTED_PERIOD_PARAM } from './config';
 import {
@@ -69,11 +71,7 @@ export const usePeriodHistoryQuery = (id: string) => useQuery(periodHistoryOptio
 /** What a write on a year or a period makes stale; resolves once it is read again. */
 export const useRefreshFiscalYears = () => {
   const queryClient = useQueryClient();
-  return async () => {
-    await Promise.all(
-      STALE_AFTER_WRITE.map(async (queryKey) => queryClient.invalidateQueries({ queryKey })),
-    );
-  };
+  return async () => refreshAfterWrite(queryClient, STALE_AFTER_WRITE);
 };
 
 /** The year marked on the list after a write (QT-93 a, b), kept in the URL. */
@@ -94,9 +92,7 @@ export const useDeleteFiscalYearMutation = (onDone: () => void) => {
   return useMutation({
     mutationFn: deleteFiscalYear,
     onSuccess: async () => {
-      await Promise.all(
-        STALE_AFTER_WRITE.map(async (queryKey) => queryClient.invalidateQueries({ queryKey })),
-      );
+      await refreshAfterWrite(queryClient, STALE_AFTER_WRITE);
       onDone();
     },
   });

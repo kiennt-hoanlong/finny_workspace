@@ -4,7 +4,7 @@ import { EApiErrorCode } from '@finny/shared';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router';
 
-import { hasErrorCode } from '@/lib';
+import { hasErrorCode, useIsMounted } from '@/lib';
 import { useToast } from '@mindra-ui';
 
 import { composeVoucherTypePath, DECLARE_REGULATION_PATH } from './config';
@@ -14,6 +14,19 @@ import { readMissingRegulation } from './voucher-type-view';
 import type { IVoucherTypeDetail, IVoucherTypeInput } from '@finny/shared';
 
 import type { IMissingRegulation, TRegulationChoice } from './types';
+
+/**
+ * Before another page opens, so that the form is no more an unsaved one by then. `isLeft`: the form
+ * was left while it was saving.
+ */
+type TOnSaved = (saved: IVoucherTypeDetail, isLeft: boolean) => void;
+
+/** One "Lưu", with its second sending of 3b: a later one may be on its way when this is answered. */
+interface ISaveAttempt {
+  onSaved: TOnSaved;
+  choice: TRegulationChoice | null;
+  isLeft: boolean;
+}
 
 /** 3b: the save the warning holds back, and who lacks a regulation. */
 interface IHeldSave {
@@ -25,24 +38,27 @@ interface IHeldSave {
  * "Lưu" of the detail (4.10 bước 2, 3, 3b). Added: "Đã thêm loại chứng từ PC", the detail of the new
  * type opens. Saved: "Đã lưu loại chứng từ PC", the detail stays. A custom form with no regulation
  * holds the save until "Vẫn lưu" or "Khai báo quy chế" sends it again, acknowledged; the latter
- * then opens the regulations (UC 4.7).
+ * then opens the regulations (UC 4.7). A form left while it was saving (`reset`, or another page)
+ * only says that it was saved: nothing opens.
  */
-export const useVoucherTypeSave = (
-  type: IVoucherTypeDetail | null,
-  onSaved: (saved: IVoucherTypeDetail) => void,
-) => {
+export const useVoucherTypeSave = (type: IVoucherTypeDetail | null) => {
   const { t } = useTranslation('voucherType');
   const { showToast } = useToast();
   const navigate = useNavigate();
+  const isMounted = useIsMounted();
   const [held, setHeld] = useState<IHeldSave | null>(null);
-  // Read once the save is done; the choice is made before it is sent.
-  const choice = useRef<TRegulationChoice | null>(null);
+  /** The save of the form as it is now, and which save each sending was for. */
+  const current = useRef<ISaveAttempt | null>(null);
+  const attempts = useRef(new WeakMap<object, ISaveAttempt>());
 
-  const handleSaved = (saved: IVoucherTypeDetail): void => {
-    setHeld(null);
+  const handleSaved = (saved: IVoucherTypeDetail, sent: object): void => {
+    const attempt = attempts.current.get(sent);
+    const isLeft = attempt?.isLeft !== false || !isMounted();
     showToast(t(type ? 'notice.saved' : 'notice.added', { code: saved.code }));
-    onSaved(saved);
-    if (choice.current === 'declare') {
+    attempt?.onSaved(saved, isLeft);
+    if (isLeft) return;
+    setHeld(null);
+    if (attempt.choice === 'declare') {
       void navigate(DECLARE_REGULATION_PATH);
     } else if (type === null) {
       void navigate(composeVoucherTypePath(saved.id), { replace: true });
@@ -52,23 +68,36 @@ export const useVoucherTypeSave = (
   const update = useUpdateVoucherTypeMutation(handleSaved);
   const mutation = type ? update : create;
 
-  const send = (input: IVoucherTypeInput): void => {
-    const onError = (error: unknown): void => {
-      if (!hasErrorCode(error, EApiErrorCode.VoucherTypeRegulationMissing)) return;
-      setHeld({ input, missing: readMissingRegulation(error.mentions) });
-    };
-    if (type) update.mutate({ id: type.id, input }, { onError });
-    else create.mutate(input, { onError });
+  /** The held save failed for another reason: back to the form, which says it; "Lưu" starts over. */
+  const dropHeldSave = (): void => {
+    setHeld(null);
+    if (current.current) current.current.choice = null;
   };
 
-  const save = (input: IVoucherTypeInput): void => {
-    choice.current = null;
+  const send = (input: IVoucherTypeInput): void => {
+    const onError = (error: unknown): void => {
+      if (hasErrorCode(error, EApiErrorCode.VoucherTypeRegulationMissing)) {
+        setHeld({ input, missing: readMissingRegulation(error.mentions) });
+      } else {
+        dropHeldSave();
+      }
+    };
+    const remember = <T extends object>(sent: T): T => {
+      if (current.current) attempts.current.set(sent, current.current);
+      return sent;
+    };
+    if (type) update.mutate(remember({ id: type.id, input }), { onError });
+    else create.mutate(remember(input), { onError });
+  };
+
+  const save = (input: IVoucherTypeInput, handleDone: TOnSaved): void => {
+    current.current = { onSaved: handleDone, choice: null, isLeft: false };
     send(input);
   };
 
   const choose = (chosen: TRegulationChoice): void => {
-    if (held === null) return;
-    choice.current = chosen;
+    if (held === null || current.current === null) return;
+    current.current.choice = chosen;
     send({
       ...held.input,
       acknowledgeMissingRegulation: true,
@@ -83,8 +112,12 @@ export const useVoucherTypeSave = (
     choose,
     held: held?.missing ?? null,
     isPending: mutation.isPending,
-    /** Forgets the last refusal, as the form goes back to reading. */
-    reset: mutation.reset,
+    /** The form goes back to reading: whatever "Lưu" is answered now is not asked about there. */
+    leave: () => {
+      if (current.current) current.current.isLeft = true;
+      setHeld(null);
+      mutation.reset();
+    },
     /** The refusal to show on the form; the 3b warning is the dialog, not a refusal. */
     error: isHeldError ? null : mutation.error,
   };

@@ -14,8 +14,10 @@ import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 
 import {
+  expectDayRefused,
   orbisJournalEntryDetailFixture,
   renderWithProviders,
+  retypeDay,
   reversedJournalEntryFixture,
   savedJournalEntryFixture,
   server,
@@ -173,5 +175,24 @@ describe('ReversalDraftForm', () => {
       screen.getByText('Bạn chưa đính kèm tệp căn cứ. Hãy chọn tệp rồi lưu lại'),
     ).toBeInTheDocument();
     expect(screen.getByText('Sửa các ô và dòng được đánh dấu đỏ rồi lưu lại.')).toBeInTheDocument();
+  });
+
+  it('FIN-02 US-02 R56 refuses a posting date that does not exist, asking no number for it', async () => {
+    const sent = renderReversal();
+    const asked: string[] = [];
+    server.use(
+      http.get('*/journal-entries/next-document-number', ({ request }) => {
+        asked.push(new URL(request.url).searchParams.get('documentDate') ?? '');
+        return HttpResponse.json({ number: 'PKT-2027-00006' });
+      }),
+    );
+    const postingDate = await screen.findByRole('textbox', { name: 'Ngày hạch toán' });
+    await retypeDay(postingDate, '31/06/2027');
+    expect(screen.getByRole('textbox', { name: 'Ngày chứng từ' })).toHaveValue('');
+    await userEvent.click(screen.getByRole('button', { name: 'Lưu nháp' }));
+
+    await expectDayRefused(postingDate, 'Ngày hạch toán', '31/06/2027');
+    expect(sent).toEqual([]);
+    expect(asked.filter((day) => day.includes('/'))).toEqual([]);
   });
 });

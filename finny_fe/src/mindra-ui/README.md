@@ -139,10 +139,14 @@ handlers to it; the trigger's own handlers still run.
 Days are ISO strings (`YYYY-MM-DD`) everywhere; the calendar arithmetic runs in UTC so no time zone shifts a day,
 and "today" is the user's local day (`getTodayIso()`).
 
-- `DateInput`: typed as dd/mm/yyyy, reported as ISO through `onValueChange`. The calendar button or Alt+Arrow Down
+- `DateInput`: typed as dd/mm/yyyy, reported as ISO through `onValueChange`; a text that is no real day is
+  reported as typed, `null` only means empty. Read the box with `readIsoDate` before comparing, computing or sending,
+  and refuse the text with the form's rules. The calendar button or Alt+Arrow Down
   opens the `Calendar` under the field; picking a day fills the field and gives it the focus back. `min` / `max`
   only lock days in the calendar: validate typed dates with the form's rules. `calendarLabels` overrides the
   calendar texts.
+- `DateRange`, `DayFilterField`: date boxes that filter as they are typed in. They hand over real days or `null` only;
+  `invalidText` is the sentence under a box left with a text that is no day.
 - `Calendar`: `value`, `onValueChange`, `min`, `max`, `today`, `autoFocus`. Weeks start on Monday; texts are
   Vietnamese by default (`T2` … `CN`, "Tháng 12, 2026", day names read as "Thứ Ba, 15 tháng 12, 2026") and can be
   replaced with `weekdayLabels`, `formatMonthTitle`, `formatDayLabel`, `previousMonthLabel`, `nextMonthLabel`.

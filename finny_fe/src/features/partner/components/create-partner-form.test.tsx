@@ -490,7 +490,9 @@ describe('CreatePartnerForm', () => {
     await save();
 
     expect(await screen.findByText('The partner was not saved')).toBeInTheDocument();
-    expect(screen.getByText('You do not have permission to do this.')).toBeInTheDocument();
+    expect(
+      screen.getByText('You do not have permission to do this. Contact your administrator'),
+    ).toBeInTheDocument();
   });
 
   it('shows the refusal of the search for likely duplicates, and creates nothing', async () => {
@@ -508,7 +510,9 @@ describe('CreatePartnerForm', () => {
     await save();
 
     expect(await screen.findByText('The partner was not saved')).toBeInTheDocument();
-    expect(screen.getByText('You do not have permission to do this.')).toBeInTheDocument();
+    expect(
+      screen.getByText('You do not have permission to do this. Contact your administrator'),
+    ).toBeInTheDocument();
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(requests.bodies).toEqual([]);
     expect(router.state.location.pathname).toBe('/');
@@ -1062,7 +1066,9 @@ describe('CreatePartnerForm', () => {
 
     const alert = await within(prompt).findByRole('alert');
     expect(alert).toHaveTextContent('This partner could not be used');
-    expect(alert).toHaveTextContent('You do not have permission to do this.');
+    expect(alert).toHaveTextContent(
+      'You do not have permission to do this. Contact your administrator',
+    );
     expect(within(prompt).getByRole('button', { name: 'Use again' })).toBeEnabled();
     expect(within(dialog).queryByRole('alert')).not.toBeInTheDocument();
     expect(sent).toEqual([{ method: 'PATCH', id: 'pt-140', body: { status: 'ACTIVE' } }]);
@@ -1295,7 +1301,7 @@ describe('CreatePartnerForm', () => {
     {
       refused: 'a refused Update cell (403)',
       failure: refusal(EApiErrorCode.PermissionDenied, 403),
-      text: 'You do not have permission to do this.',
+      text: 'You do not have permission to do this. Contact your administrator',
     },
     {
       refused: 'a merged partner (PARTNER_MERGED)',

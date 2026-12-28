@@ -5,6 +5,7 @@ import { ApprovalsModule } from '../approvals/approvals.module';
 import { AuditLogModule } from '../audit-log/audit-log.module';
 import { AuthModule } from '../auth/auth.module';
 import { FilesModule } from '../files/files.module';
+import { JournalModule } from '../journal/journal.module';
 import { NotificationsModule } from '../notifications/notifications.module';
 import { UsersModule } from '../users/users.module';
 import { FiscalYearFilesService } from './fiscal-year-files.service';
@@ -25,6 +26,7 @@ import { FsIssueDateApprovalHandler } from './fs-issue-date.approval-handler';
     NotificationsModule,
     StorageModule,
     FilesModule,
+    JournalModule,
   ],
   controllers: [FiscalYearsController],
   providers: [

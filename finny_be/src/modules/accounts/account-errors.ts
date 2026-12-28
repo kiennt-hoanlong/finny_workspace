@@ -81,6 +81,18 @@ export const accountParentNotActiveError = (parentCode: string): AppException =>
 export const accountStatusChangedError = (): AppException =>
   conflict(EApiErrorCode.AccountStatusChanged, 'The account is not in the expected status');
 
+/** MSG-CHUNG-02; `change`: who, their role, when. */
+export const accountChangedError = (code: string, change: string[]): AppException =>
+  conflict(EApiErrorCode.AccountChanged, 'Someone else changed the account', [code, ...change]);
+
+/** MSG-CHUNG-03; `change`: when. */
+export const accountChangedByYouError = (code: string, change: string[]): AppException =>
+  conflict(EApiErrorCode.AccountChangedByYou, 'You changed the account since', [code, ...change]);
+
+/** MSG-CHUNG-10; `removal`: who, their role, when. */
+export const accountRemovedError = (code: string, removal: string[]): AppException =>
+  conflict(EApiErrorCode.AccountRemoved, 'The account was deleted', [code, ...removal]);
+
 /** 3a of the deletion (QT-02). */
 export const accountInUseError = (): AppException =>
   conflict(EApiErrorCode.AccountInUse, 'The account is used and cannot be deleted');

@@ -8,6 +8,7 @@ export * from './departments-page';
 export * from './edit-partner-page';
 export * from './home-page';
 export * from './import-partners-page';
+export * from './leave-guard';
 export * from './login-page';
 export * from './misa-accounts-page';
 export * from './amend-journal-entry-page';

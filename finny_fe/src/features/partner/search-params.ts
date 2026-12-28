@@ -1,7 +1,8 @@
 import { EPartnerStatus } from '@finny/shared';
-import { createParser, parseAsInteger, parseAsString, parseAsStringLiteral } from 'nuqs';
+import { parseAsInteger, parseAsString, parseAsStringLiteral } from 'nuqs';
 
-import { formatIsoAsVnDate, parseVnDate } from '@mindra-ui';
+import { parseAsIsoDay } from '@/lib';
+import { readIsoDate } from '@mindra-ui';
 
 import type { IPartnerListQuery, TPartnerExportQuery } from '@finny/shared';
 import type { inferParserType } from 'nuqs';
@@ -30,10 +31,7 @@ export type TPartnerStatusFilter = (typeof PARTNER_STATUS_FILTERS)[number];
  * A day of the "Ngày tạo" filter as the API takes it: `yyyy-mm-dd`, a day that exists. Anything
  * else, as in a hand-edited address, is no day: the list then ignores it instead of failing.
  */
-export const toPartnerDay = (text: string): string | null =>
-  parseVnDate(formatIsoAsVnDate(text)) === text ? text : null;
-
-const parseAsPartnerDay = createParser({ parse: toPartnerDay, serialize: (day: string) => day });
+export const toPartnerDay = (text: string): string | null => readIsoDate(text);
 
 /**
  * URL state of the partner list. The list opens on partners in use, as in the design; "all
@@ -44,8 +42,8 @@ export const partnerListSearchParams = {
   page: parseAsInteger.withDefault(1),
   role: parseAsStringLiteral(PARTNER_ROLE_FILTERS).withDefault(PARTNER_FILTER_ALL),
   status: parseAsStringLiteral(PARTNER_STATUS_FILTERS).withDefault(EPartnerStatus.Active),
-  createdFrom: parseAsPartnerDay,
-  createdTo: parseAsPartnerDay,
+  createdFrom: parseAsIsoDay,
+  createdTo: parseAsIsoDay,
 };
 
 export type TPartnerListParams = inferParserType<typeof partnerListSearchParams>;

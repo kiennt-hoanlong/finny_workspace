@@ -46,7 +46,7 @@ export const ExpenseItemFormFields = ({
   accounts,
 }: IExpenseItemFormFieldsProps) => {
   const { t } = useTranslation('expenseItem');
-  const { errors } = form.formState;
+  const { errors, isSubmitted } = form.formState;
   const [parentId, nature, suggestedAccountId] = useWatch({
     control: form.control,
     name: ['parentId', 'nature', 'suggestedAccountId'],
@@ -71,7 +71,10 @@ export const ExpenseItemFormFields = ({
     const account = element
       ? accounts.find(({ code }) => code === getSuggestedCostAccount(element))
       : undefined;
-    if (account) form.setValue('suggestedAccountId', account.id, { shouldDirty: true });
+    if (!account || account.id === form.getValues('suggestedAccountId')) return;
+    // From the first "Lưu" on, checked again as a chosen one is: an old refusal goes.
+    const options = { shouldDirty: true, shouldValidate: isSubmitted };
+    form.setValue('suggestedAccountId', account.id, options);
   };
 
   return (

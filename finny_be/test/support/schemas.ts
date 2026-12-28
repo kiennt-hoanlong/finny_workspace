@@ -138,6 +138,7 @@ export const sessionUserSchema = userSchema.extend({
   activeCompany: workingCompanySchema.nullable(),
   mustChangePassword: z.boolean(),
   permissions: z.array(z.string()),
+  rootPermissions: z.array(z.string()),
   isAdministrator: z.boolean(),
   isActiveDirector: z.boolean(),
   hasResigned: z.boolean(),
@@ -905,6 +906,7 @@ export const fiscalYearSchema = z.strictObject({
   firstPeriodStart: calendarDaySchema.nullable(),
   areDatesLocked: z.boolean(),
   isFirstPeriodLocked: z.boolean(),
+  hasEntries: z.boolean(),
   updatedAt: z.iso.datetime(),
   pendingStatementsChange: z
     .strictObject({

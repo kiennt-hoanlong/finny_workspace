@@ -160,7 +160,6 @@
     "custodianRequired": "No custodian chosen. Choose a custodian",
     "custodianDualRole": "The custodian must hold the Accountant, Chief accountant or Cashier role at {{company}}. Choose someone else",
     "custodianCashierOnly": "The custodian must hold the Cashier role at {{company}}. Choose someone else",
-    "workingCompanyChanged": "You switched to another company. Open the form again at the company to save",
     "CASH_SOURCE_CODE_TAKEN": "Cash source code {{code}} already exists at {{company}}. Enter another cash source code",
     "CASH_SOURCE_NAME_REQUIRED": "The cash source name is missing. Enter it",
     "CASH_SOURCE_ACCOUNT_REQUIRED": "No accounting account chosen. Choose a detail account of group 111 or 112, such as 1121",

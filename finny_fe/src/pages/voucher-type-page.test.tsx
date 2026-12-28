@@ -46,6 +46,9 @@ const GBN = makeVoucherTypeDetail({
   hasDocuments: false,
 });
 
+/** The title of the 3b dialog. */
+const HELD = 'Chưa có quy chế về chứng từ';
+
 const refuse = (code: EApiErrorCode, mentions: string[] = []) =>
   HttpResponse.json({ code, message: 'refused', mentions }, { status: 409 });
 
@@ -209,6 +212,44 @@ describe('Loại chứng từ, the detail (FIN-02 UC 4.10 bước 2 to 6)', () =
       await press('Lưu');
 
       expect(await screen.findByText(sentence)).toBeInTheDocument();
+    });
+
+    it('R49 the pattern box takes no character a pattern cannot hold', async () => {
+      renderType(null);
+      const box = await screen.findByLabelText('Mẫu số gợi ý');
+      await userEvent.type(box, 'P#C');
+
+      expect(box).toHaveValue('PC');
+    });
+
+    it('R50 refuses Lưu while the pattern box keeps a text not read, with every other field', async () => {
+      const { db } = renderType(null);
+      server.use(
+        http.post('*/api/backend/voucher-types', async ({ request }) => {
+          db.bodies.push(await request.json());
+          return HttpResponse.json(GBN, { status: 201 });
+        }),
+      );
+      await fillNewType(null);
+      const box = screen.getByLabelText('Mẫu số gợi ý');
+      await userEvent.click(box);
+      await userEvent.paste('PC-##-001');
+      await press('Lưu');
+
+      const sentence =
+        'Không nhận ra mẫu số từ PC-##-001. Hãy chọn một cách gợi ý hoặc bấm nút chèn thành phần';
+      expect(await screen.findByText(sentence)).toBeInTheDocument();
+      expect(box).toHaveValue('PC-##-001');
+      expect(box).toHaveAttribute('aria-invalid', 'true');
+      expect(screen.getAllByRole('alert')).toHaveLength(2);
+      expect(db.bodies).toEqual([]);
+
+      await userEvent.clear(box);
+      await waitFor(() => expect(screen.queryByText(sentence)).not.toBeInTheDocument());
+      await choose('Thời hạn lưu trữ', '10 năm');
+      await press('Lưu');
+      await waitFor(() => expect(db.bodies).toHaveLength(1));
+      expect(db.bodies[0]).not.toHaveProperty('patternUnread');
     });
 
     it('R14 refuses the default pattern without a prefix (5f)', async () => {
@@ -411,6 +452,62 @@ describe('Loại chứng từ, the detail (FIN-02 UC 4.10 bước 2 to 6)', () =
         acknowledgeMissingRegulation: true,
         isDeclaringRegulation: true,
       });
+    });
+
+    it('R51 a lost connection after "Vẫn lưu" closes 3b, keeps the form, and starts over', async () => {
+      const { db } = renderType(TU);
+      let isOffline = true;
+      server.use(
+        http.patch('*/api/backend/voucher-types/vt-tu', async ({ request }) => {
+          const body = (await request.json()) as Record<string, unknown>;
+          db.bodies.push(body);
+          if (body.acknowledgeMissingRegulation !== true) {
+            return refuse(EApiErrorCode.VoucherTypeRegulationMissing, ['0', 'Hoàn Long']);
+          }
+          return isOffline
+            ? HttpResponse.error()
+            : HttpResponse.json({ ...TU, isCustomForm: true });
+        }),
+      );
+      await pressEdit();
+      await choose('Mẫu tự thiết kế', 'Có');
+      await press('Lưu');
+      await press('Vẫn lưu', await screen.findByRole('dialog', { name: HELD }));
+
+      expect(await screen.findByText(/^Không kết nối được tới/)).toBeInTheDocument();
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+      expect(screen.getByRole('combobox', { name: 'Mẫu tự thiết kế' })).toHaveTextContent('Có');
+
+      isOffline = false;
+      await press('Lưu');
+      const again = await screen.findByRole('dialog', { name: HELD });
+      expect(db.bodies.at(-1)).not.toHaveProperty('acknowledgeMissingRegulation');
+      await press('Vẫn lưu', again);
+
+      expect(await screen.findByText('Đã lưu loại chứng từ TU')).toBeInTheDocument();
+    });
+
+    it('R52 a refusal after "Khai báo quy chế" shows under its field and stays here', async () => {
+      const { router } = renderType(null);
+      server.use(
+        http.post('*/api/backend/voucher-types', async ({ request }) => {
+          const body = (await request.json()) as Record<string, unknown>;
+          return body.acknowledgeMissingRegulation === true
+            ? refuse(EApiErrorCode.VoucherTypeCodeTaken, ['GBN'])
+            : refuse(EApiErrorCode.VoucherTypeRegulationMissing, ['0', 'Hoàn Long']);
+        }),
+      );
+      await fillNewType();
+      await choose('Mẫu tự thiết kế', 'Có');
+      await press('Lưu');
+      await press('Khai báo quy chế', await screen.findByRole('dialog', { name: HELD }));
+
+      expect(
+        await screen.findByText('Mã loại chứng từ GBN đã có. Hãy nhập mã loại chứng từ khác'),
+      ).toBeInTheDocument();
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+      expect(screen.getByLabelText('Mã loại chứng từ')).toHaveValue('GBN');
+      expect(router.state.location.pathname).toBe(`${LIST}/new`);
     });
 
     it('E15 shows Sửa of the rules but no add or delete to whoever may only edit', async () => {

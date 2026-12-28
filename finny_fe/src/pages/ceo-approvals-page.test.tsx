@@ -4,6 +4,7 @@ import {
   EApprovalRequestKind,
   EApprovalRequestStatus,
   EApprovalTargetType,
+  EControlSettingKey,
 } from '@finny/shared';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -105,7 +106,7 @@ describe('Quản trị › Xác nhận của Tổng giám đốc (FIN-21 UC 4.9)
     );
     expect(screen.getByRole('link', { name: 'Mở bản ghi đích' })).toHaveAttribute(
       'href',
-      '/catalogs/cash-sources?source=cs-vcb',
+      '/catalogs/cash-sources?source=cs-vcb&linked=true',
     );
     expect(screen.getByRole('button', { name: 'Xác nhận' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Từ chối' })).toBeInTheDocument();
@@ -263,5 +264,67 @@ describe('Quản trị › Xác nhận của Tổng giám đốc (FIN-21 UC 4.9)
     ).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Xác nhận' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Từ chối' })).not.toBeInTheDocument();
+  });
+
+  describe('a request to change a control parameter (FIN-02 UC 4.7)', () => {
+    const KEPT = 'Giá trị cũ vẫn giữ nguyên';
+    const parameterRequest = (status: EApprovalRequestStatus): IApprovalRequest =>
+      makeApprovalRequest({
+        kind: EApprovalRequestKind.ControlSettingChange,
+        targetType: EApprovalTargetType.ControlSetting,
+        targetLabel: 'Hạn khóa kỳ',
+        targetId: `c-1:${EControlSettingKey.PeriodLockDeadlineDay}`,
+        changes: [{ field: EControlSettingKey.PeriodLockDeadlineDay, before: '20', after: '15' }],
+        status,
+        ...(status === EApprovalRequestStatus.Rejected && {
+          decidedBy: { id: 'u-ceo', fullName: 'Nguyễn Văn Long' },
+          decidedAt: '2027-01-05T04:00:00.000Z',
+          decisionNote: 'Chưa cần đổi',
+        }),
+        rights: { canDecide: false, canWithdraw: false },
+      });
+
+    it('US-04 H96 "Mở bản ghi đích" opens "Lựa chọn chính sách", where the parameters are', async () => {
+      renderApprovals([parameterRequest(EApprovalRequestStatus.Pending)]);
+      await openDetail('Hạn khóa kỳ');
+
+      expect(screen.getByRole('link', { name: 'Mở bản ghi đích' })).toHaveAttribute(
+        'href',
+        '/catalogs/accounting-policies?tab=choices',
+      );
+    });
+
+    it('US-04 H97 a rejected one says the old value is kept, with the note (Tham số 4a)', async () => {
+      renderApprovals([parameterRequest(EApprovalRequestStatus.Rejected)]);
+      await openDetail('Hạn khóa kỳ');
+
+      expect(screen.getByText(KEPT)).toBeInTheDocument();
+      expect(screen.getByText('Chưa cần đổi')).toBeInTheDocument();
+    });
+
+    it.each([
+      EApprovalRequestStatus.Pending,
+      EApprovalRequestStatus.Approved,
+      EApprovalRequestStatus.Withdrawn,
+    ])('US-04 E80 one that is %s does not', async (status) => {
+      renderApprovals([parameterRequest(status)]);
+      await openDetail('Hạn khóa kỳ');
+
+      expect(screen.queryByText(KEPT)).not.toBeInTheDocument();
+    });
+
+    it('US-04 E81 nor does a rejected request of another kind', async () => {
+      renderApprovals([
+        makeApprovalRequest({
+          kind: EApprovalRequestKind.CashSourceDeactivate,
+          status: EApprovalRequestStatus.Rejected,
+          decisionNote: 'Còn dùng',
+        }),
+      ]);
+      await openDetail('VCB-HL');
+
+      expect(screen.getByText('Còn dùng')).toBeInTheDocument();
+      expect(screen.queryByText(KEPT)).not.toBeInTheDocument();
+    });
   });
 });

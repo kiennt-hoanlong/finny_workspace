@@ -88,6 +88,8 @@ export interface IControlSetting {
   /** The value in force; a switch is 1 or 0. */
   value: number;
   pending: IPendingControlValue | null;
+  /** When the value was last saved (ISO date-time): the version an edit sends back. `null`: never. */
+  updatedAt: string | null;
 }
 
 /** The two groups of "Lựa chọn chính sách" that are not per year. */
@@ -108,8 +110,17 @@ export interface IChangeControlSettingInput {
   value: number;
   reason: string;
   evidenceFileIds?: string[];
+  /** `updatedAt` of the setting as it was read: a value saved since then is kept (2.3 dòng 6). */
+  expectedUpdatedAt: string | null;
+  /**
+   * `updatedAt` of "Tổng giám đốc xác nhận khi đổi ngưỡng" as it was read with the setting: the
+   * switch decides whether the change waits, so one turned since then stops the save.
+   */
+  expectedConfirmationUpdatedAt: string | null;
 }
 
 export interface IChangeCeoOptionInput {
   value: number;
+  /** As `IChangeControlSettingInput`. */
+  expectedUpdatedAt: string | null;
 }

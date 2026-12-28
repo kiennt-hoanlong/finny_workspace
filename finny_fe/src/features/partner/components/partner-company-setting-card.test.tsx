@@ -525,7 +525,7 @@ describe('PartnerCompanySettingCard', () => {
     [
       'the cell is missing, or the user is an administrator',
       EApiErrorCode.PermissionDenied,
-      'You do not have permission to do this.',
+      'You do not have permission to do this. Contact your administrator',
     ],
     [
       'the working company has stopped',

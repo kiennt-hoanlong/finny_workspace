@@ -1,7 +1,7 @@
 import { EApiErrorCode } from '@finny/shared';
 
 import { describePendingTarget } from '@/features/approval';
-import { ApiError, formatVnMomentText, getErrorTextKey, isApiError } from '@/lib';
+import { ApiError, formatVnMomentText, getWriteErrorText, isApiError } from '@/lib';
 import { formatIsoAsVnDate } from '@mindra-ui';
 
 import type { TFunction } from 'i18next';
@@ -162,7 +162,7 @@ export const getFiscalYearErrorText = (
   error: unknown,
   { t, tAccount, tCommon, companyName, isAdministrator }: IFiscalYearErrorTextContext,
 ): string => {
-  if (!isApiError(error)) return tCommon(getErrorTextKey(error));
+  if (!isApiError(error)) return getWriteErrorText(error, tCommon);
   if (FISCAL_YEAR_CODES.has(error.code)) {
     const values = Object.fromEntries(
       (MENTIONS[error.code] ?? []).map(([name, kind], index) => [
@@ -184,5 +184,5 @@ export const getFiscalYearErrorText = (
   if (error.code === EApiErrorCode.PermissionDenied) {
     return isAdministrator ? tAccount('error.administrator') : tAccount('error.forbidden');
   }
-  return describePendingTarget(error.code, error.mentions, t) ?? tCommon(getErrorTextKey(error));
+  return describePendingTarget(error.code, error.mentions, t) ?? getWriteErrorText(error, tCommon);
 };

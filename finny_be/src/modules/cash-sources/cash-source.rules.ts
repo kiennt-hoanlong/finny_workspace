@@ -57,24 +57,24 @@ const findAccountError = (draft: ICashSourceDraft): IApiFieldError | null => {
   return fits ? null : error('accountId', EApiErrorCode.CashSourceAccountMismatch);
 };
 
-/** 3c, 3d, 3e: what the kind of source asks for, and no negative amount. */
+/** 3c, 3d, 3e: what the kind of source asks for, and no negative amount, each under its field. */
 const findKindErrors = (draft: ICashSourceDraft): IApiFieldError[] => {
   const errors: IApiFieldError[] = [];
-  if (
-    draft.kind === CashSourceKind.BANK &&
-    (isBlank(draft.bankId) || isBlank(draft.accountNumber))
-  ) {
-    errors.push(error('bankId', EApiErrorCode.CashSourceBankRequired));
+  if (draft.kind === CashSourceKind.BANK) {
+    if (isBlank(draft.bankId)) {
+      errors.push(error('bankId', EApiErrorCode.CashSourceBankRequired));
+    }
+    if (isBlank(draft.accountNumber)) {
+      errors.push(error('accountNumber', EApiErrorCode.CashSourceBankRequired));
+    }
   }
-  const negative = [draft.minBalance, draft.maxCashBalance].some(
-    (amount) => amount !== null && amount < 0,
-  );
-  if (negative) {
+  if ((draft.minBalance ?? 0) < 0) {
+    errors.push(error('minBalance', EApiErrorCode.CashSourceAmountNegative));
+  }
+  const maximum = draft.maxCashBalance ?? 0;
+  if (maximum < 0) {
     errors.push(error('maxCashBalance', EApiErrorCode.CashSourceAmountNegative));
-  } else if (
-    draft.kind === CashSourceKind.CASH &&
-    !(draft.maxCashBalance && draft.maxCashBalance > 0)
-  ) {
+  } else if (draft.kind === CashSourceKind.CASH && maximum === 0) {
     errors.push(error('maxCashBalance', EApiErrorCode.CashSourceMaxBalanceRequired));
   }
   return errors;
@@ -95,6 +95,12 @@ export const findDraftErrors = (draft: ICashSourceDraft): IApiFieldError[] => {
   }
   return [...errors, ...findKindErrors(draft)];
 };
+
+/** Bảng 4.16 dòng 5: a provider is picked in the bank catalogue or typed, never both. */
+export const pickWalletProvider = (input: {
+  bankId: string | null;
+  walletProvider: string | null;
+}): string | null => (input.bankId ? null : input.walletProvider);
 
 /** What is left in a source: in dong, or in its own currency once nothing is in dong. */
 export interface ISourceLeft {

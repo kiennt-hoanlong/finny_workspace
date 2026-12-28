@@ -3,13 +3,14 @@ import {
   EReconciliationRunStatus,
   ELedgerIntegrityRunKind,
 } from '@finny/shared';
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { toDateColumn } from '../../database/date-column';
+import { isForeignKeyViolation } from '../../database/prisma-errors';
 import { PrismaService } from '../../database/prisma.service';
 import { ELedgerCheckWork, TLedgerCheckWork } from '../notifications/notification-kinds';
 import { JobFailureService } from '../scheduler/job-failure.service';
-import { RUN_LOST_AFTER_MS } from './balance-reconciliation.rules';
+import { RUN_LOST_AFTER_MS, RUN_PERIOD_KEY } from './balance-reconciliation.rules';
 import { LedgerCheckNoticesService } from './ledger-check-notices.service';
 
 const HEARTBEAT_MS = 30_000;
@@ -139,22 +140,32 @@ export class LedgerCheckRunsService {
     });
   }
 
-  /** The comparison a person asks for by locking a period (QT-55 d). */
+  /**
+   * The comparison a person asks for by locking a period (QT-55 d). The period may have gone since
+   * the caller read it, its year deleted or given new dates: it is not found then.
+   */
   async startPeriodLock(ask: IPeriodRunAsk, at: Date): Promise<ILedgerRun> {
     const { companyId, periodId, actorId } = ask;
-    const { id } = await this.prisma.balanceReconciliationRun.create({
-      data: {
-        companyId,
-        kind: EReconciliationRunKind.PeriodLock,
-        status: Running,
-        startedAt: at,
-        heartbeatAt: at,
-        periodId,
-        triggeredById: actorId,
-      },
-      select: { id: true },
-    });
-    return { id, companyId, startedAt: at };
+    try {
+      const { id } = await this.prisma.balanceReconciliationRun.create({
+        data: {
+          companyId,
+          kind: EReconciliationRunKind.PeriodLock,
+          status: Running,
+          startedAt: at,
+          heartbeatAt: at,
+          periodId,
+          triggeredById: actorId,
+        },
+        select: { id: true },
+      });
+      return { id, companyId, startedAt: at };
+    } catch (error) {
+      if (isForeignKeyViolation(error, RUN_PERIOD_KEY)) {
+        throw new NotFoundException('Accounting period not found');
+      }
+      throw error;
+    }
   }
 
   /** The check of one locked period a person asks for by "Kiểm tra sổ" (FIN-02 QT-22 g). */

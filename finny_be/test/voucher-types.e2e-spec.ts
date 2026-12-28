@@ -385,6 +385,36 @@ describe('FIN-02 UC 4.10: voucher types (e2e)', () => {
       expect(await app.prisma.voucherType.count({ where: { code: { startsWith: OWN } } })).toBe(0);
     });
 
+    it('R53 a code with other characters is refused, and nothing is saved', async () => {
+      const type = await created();
+      for (const code of [`${OWN}PHIẾU`, `${OWN} 01`, `${OWN}/01`]) {
+        expect((await api.create(bodyOf({ code }))).status).toBe(400);
+      }
+      expect((await api.update(type.id, bodyFrom(type, { code: `${OWN}PHIẾU` }))).status).toBe(400);
+
+      const own = await app.prisma.voucherType.findMany({
+        where: { code: { startsWith: OWN, mode: 'insensitive' } },
+        select: { code: true },
+      });
+      expect(own).toEqual([{ code: type.code }]);
+    });
+
+    it('E40 a type already holding such a code is not saved with it', async () => {
+      const type = await created();
+      const code = `${OWN}PHIẾU-X`;
+      await app.prisma.voucherType.update({ where: { id: type.id }, data: { code } });
+
+      const reply = await api.update(type.id, bodyFrom({ ...type, code }, { name: 'Tên khác' }));
+
+      expect(reply.status).toBe(400);
+      expect(
+        await app.prisma.voucherType.findUniqueOrThrow({
+          where: { id: type.id },
+          select: { code: true, name: true },
+        }),
+      ).toEqual({ code, name: type.name });
+    });
+
     it('H05, E06, E07 warns of the companies without a regulation on vouchers (3b)', async () => {
       const other = await createCompany(app, { name: 'Công ty X' });
       await createCompany(app, { name: 'Công ty Y', status: ECompanyStatus.Inactive });

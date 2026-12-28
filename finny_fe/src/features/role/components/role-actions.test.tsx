@@ -210,7 +210,7 @@ describe('RoleActions', () => {
       [
         'the right to edit is gone',
         refuse(EApiErrorCode.PermissionDenied, [], 403),
-        'Bạn không có quyền thực hiện thao tác này.',
+        'Bạn không có quyền làm việc này. Hãy liên hệ quản trị viên',
       ],
     ])('keeps what was typed when %s, and sends nothing again', async (_case, respond, text) => {
       const sent = answerSave(respond);

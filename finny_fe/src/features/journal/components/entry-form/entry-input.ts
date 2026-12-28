@@ -5,6 +5,8 @@ import {
   JOURNAL_LINES_MIN,
 } from '@finny/shared';
 
+import { readIsoDate } from '@mindra-ui';
+
 import {
   EMPTY_ENTRY_LINE,
   EMPTY_ENTRY_PAIR,
@@ -74,14 +76,14 @@ export const getEntryLineSlots = (
                 side: 'debit',
                 lineId: pair.debitLineId,
                 account: pair.debitAccount,
-                dueDate: pair.debit.dueDate,
+                dueDate: readIsoDate(pair.debit.dueDate),
               },
               {
                 row,
                 side: 'credit',
                 lineId: pair.creditLineId,
                 account: pair.creditAccount,
-                dueDate: pair.credit.dueDate,
+                dueDate: readIsoDate(pair.credit.dueDate),
               },
             ],
       )
@@ -94,7 +96,7 @@ export const getEntryLineSlots = (
                 side: null,
                 lineId: line.id,
                 account: line.account,
-                dueDate: line.dueDate,
+                dueDate: readIsoDate(line.dueDate),
               },
             ],
       );
@@ -199,6 +201,27 @@ export const toJournalEntryInput = (
   };
 };
 
+const withRealDueDate = <TSide extends { dueDate: string | null }>(side: TSide): TSide => ({
+  ...side,
+  dueDate: readIsoDate(side.dueDate),
+});
+
+/**
+ * The form as it is while it is filled in: a box whose text is no real day counts as empty. Never
+ * for a save, which refuses such a text.
+ */
+export const dropUnreadableDays = (values: TEntryFormValues): TEntryFormValues => ({
+  ...values,
+  postingDate: readIsoDate(values.postingDate),
+  documentDate: readIsoDate(values.documentDate),
+  lines: values.lines.map(withRealDueDate),
+  pairs: values.pairs.map((pair) => ({
+    ...pair,
+    debit: withRealDueDate(pair.debit),
+    credit: withRealDueDate(pair.credit),
+  })),
+});
+
 /**
  * Whether the form holds enough for the server to say what saving would find: a posting date, and
  * two lines with their account at least.
@@ -206,7 +229,7 @@ export const toJournalEntryInput = (
 export const canPreviewEntry = (values: TEntryFormValues): boolean => {
   const slots = getEntryLineSlots(values);
   return (
-    Boolean(values.postingDate) &&
+    readIsoDate(values.postingDate) !== null &&
     values.exchangeRate !== null &&
     slots.length >= JOURNAL_LINES_MIN &&
     slots.every((slot) => slot.account !== null)

@@ -308,7 +308,7 @@ describe('PartnerMergeSuggestDialog', () => {
     );
     expect(invalidate).toHaveBeenCalledWith({ queryKey: partnerKeys.detail('pt-125') });
     expect(invalidate).toHaveBeenCalledWith({ queryKey: partnerKeys.lists() });
-    await sendAndRead('You do not have permission to do this.');
+    await sendAndRead('You do not have permission to do this. Contact your administrator');
     await sendAndRead(
       'The server took too long to answer. Your action may have gone through: check before you try again.',
     );
@@ -343,7 +343,7 @@ describe('PartnerMergeSuggestDialog', () => {
     await pick('DT00125');
     await userEvent.click(screen.getByRole('button', { name: 'Create suggestion' }));
     expect(await screen.findByRole('alert')).toHaveTextContent(
-      'You do not have permission to do this.',
+      'You do not have permission to do this. Contact your administrator',
     );
 
     await pick('DT00128');
@@ -359,7 +359,7 @@ describe('PartnerMergeSuggestDialog', () => {
     await pick('DT00125');
     await userEvent.click(screen.getByRole('button', { name: 'Create suggestion' }));
     expect(await screen.findByRole('alert')).toHaveTextContent(
-      'You do not have permission to do this.',
+      'You do not have permission to do this. Contact your administrator',
     );
     await pick('DT00128');
 
@@ -378,13 +378,15 @@ describe('PartnerMergeSuggestDialog', () => {
     await pick('DT00125');
     await userEvent.click(screen.getByRole('button', { name: 'Create suggestion' }));
     expect(await screen.findByRole('alert')).toHaveTextContent(
-      'You do not have permission to do this.',
+      'You do not have permission to do this. Contact your administrator',
     );
 
     await pick('DT00125');
 
     expect(getField()).toHaveValue('DT00125');
-    expect(screen.getByRole('alert')).toHaveTextContent('You do not have permission to do this.');
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'You do not have permission to do this. Contact your administrator',
+    );
   });
 
   it('sends the next pair, though a partner was picked while the last one was on its way', async () => {
@@ -409,7 +411,7 @@ describe('PartnerMergeSuggestDialog', () => {
     await waitFor(() => expect(bodies).toHaveLength(2));
     expect(bodies[1]).toEqual({ firstPartnerId: 'pt-131', secondPartnerId: 'pt-128' });
     expect(await screen.findByRole('alert')).toHaveTextContent(
-      'You do not have permission to do this.',
+      'You do not have permission to do this. Contact your administrator',
     );
   });
 

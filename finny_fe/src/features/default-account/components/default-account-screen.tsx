@@ -2,7 +2,7 @@ import { EAuditModule, ECatalogStatus, EPermissionAction } from '@finny/shared';
 import { useTranslation } from 'react-i18next';
 
 import { useWritePermission } from '@/features/access';
-import { isApiError } from '@/lib';
+import { isApiError, useKeptRead } from '@/lib';
 import { Button, Callout, Card, cn } from '@mindra-ui';
 
 import {
@@ -110,19 +110,15 @@ const DefaultAccountListView = ({ rows }: { rows: IDefaultAccount[] }) => {
  * administrator role, shows its sentence in the page's place.
  */
 export const DefaultAccountScreen = ({ loading, renderError }: IDefaultAccountScreenProps) => {
-  const query = useDefaultAccountListQuery();
+  const { data, failure } = useKeptRead(useDefaultAccountListQuery());
   const errorText = useDefaultAccountErrorText();
 
-  if (query.isPending) return loading;
-  if (query.isError) {
-    if (isApiError(query.error, 403)) {
-      return <Callout title={errorText(query.error)} tone="destructive" />;
+  if (failure) {
+    if (isApiError(failure.error, 403)) {
+      return <Callout title={errorText(failure.error)} tone="destructive" />;
     }
-    const requestId = isApiError(query.error) ? query.error.requestId : undefined;
-    const handleRetry = (): void => {
-      void query.refetch();
-    };
-    return renderError({ onRetry: handleRetry, requestId });
+    return renderError(failure);
   }
-  return <DefaultAccountListView rows={query.data} />;
+  if (!data) return loading;
+  return <DefaultAccountListView rows={data} />;
 };

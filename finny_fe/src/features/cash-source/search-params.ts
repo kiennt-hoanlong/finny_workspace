@@ -1,6 +1,8 @@
 import { ECashSourceKind, ECashSourceStatus } from '@finny/shared';
 import { parseAsBoolean, parseAsInteger, parseAsString, parseAsStringLiteral } from 'nuqs';
 
+import { CASH_SOURCE_LINKED_PARAM } from '@/constants';
+
 import { SELECTED_CASH_SOURCE_PARAM } from './config';
 
 import type { ICashSourceQuery } from '@finny/shared';
@@ -51,6 +53,7 @@ export const cashSourcePageSearchParams = {
   status: parseAsStringLiteral(CASH_SOURCE_STATUS_FILTERS).withDefault(CASH_SOURCE_FILTER_ALL),
   missingFile: parseAsBoolean.withDefault(false),
   [SELECTED_CASH_SOURCE_PARAM]: parseAsString,
+  [CASH_SOURCE_LINKED_PARAM]: parseAsBoolean.withDefault(false),
 };
 
 export type TCashSourcePageParams = inferParserType<typeof cashSourcePageSearchParams>;

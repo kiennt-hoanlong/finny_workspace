@@ -1,4 +1,4 @@
-import { EApiErrorCode, EControlSettingKey } from '@finny/shared';
+import { EApiErrorCode, EAuditAction, ECompanyStatus, EControlSettingKey } from '@finny/shared';
 import { OutboxStatus } from '@prisma/client';
 import { z } from 'zod';
 import { ApprovalsService } from '../src/modules/approvals/approvals.service';
@@ -6,7 +6,7 @@ import { IGroup, ISession, openSession, PASSWORD, setUpGroup, waitFor } from './
 import { IReply } from './support/api';
 import { ITestApp, startApp } from './support/app';
 import { resetDatabase } from './support/database';
-import { mentionsSchema } from './support/schemas';
+import { errorCodeSchema, mentionsSchema } from './support/schemas';
 
 const IP = '203.0.113.143';
 const { PeriodLockDeadlineDay, CeoConfirmsThresholdChange, ReminderIntervalDays } =
@@ -15,6 +15,7 @@ const { PeriodLockDeadlineDay, CeoConfirmsThresholdChange, ReminderIntervalDays 
 const settingSchema = z.looseObject({
   key: z.string(),
   value: z.number(),
+  updatedAt: z.iso.datetime().nullable(),
   pending: z.looseObject({ requestId: z.uuid(), value: z.number() }).nullable(),
 });
 const settingsSchema = z.looseObject({
@@ -34,14 +35,28 @@ describe('FIN-02 UC 4.7: control parameters and CEO options', () => {
     settingsSchema.parse((await app.api.get('/control-settings', { token: session.token })).data);
   const lockDayOf = async (session: ISession) =>
     (await read(session)).parameters.find((item) => item.key === PeriodLockDeadlineDay);
-  const changeParameter = (session: ISession, body: object): Promise<IReply> =>
+  const versionOf = async (session: ISession, key: EControlSettingKey) => {
+    const { parameters, ceoOptions } = await read(session);
+    return [...parameters, ...ceoOptions].find((item) => item.key === key)?.updatedAt;
+  };
+  const changeParameter = async (session: ISession, body: object): Promise<IReply> =>
     app.api.patch(`/control-settings/parameters/${PeriodLockDeadlineDay}`, {
       ...session,
       ip: IP,
-      body: { value: 15, reason: 'Rút ngắn hạn khóa kỳ', ...body },
+      body: {
+        value: 15,
+        reason: 'Rút ngắn hạn khóa kỳ',
+        expectedUpdatedAt: await versionOf(session, PeriodLockDeadlineDay),
+        expectedConfirmationUpdatedAt: await versionOf(session, CeoConfirmsThresholdChange),
+        ...body,
+      },
     });
-  const changeOption = (session: ISession, key: EControlSettingKey, value: number) =>
-    app.api.patch(`/control-settings/ceo-options/${key}`, { ...session, ip: IP, body: { value } });
+  const changeOption = async (session: ISession, key: EControlSettingKey, value: number) =>
+    app.api.patch(`/control-settings/ceo-options/${key}`, {
+      ...session,
+      ip: IP,
+      body: { value, expectedUpdatedAt: await versionOf(session, key) },
+    });
 
   beforeAll(async () => {
     app = await startApp();
@@ -119,7 +134,16 @@ describe('FIN-02 UC 4.7: control parameters and CEO options', () => {
     const blocked = await changeParameter(ktt, { value: 10 });
     const other = await app.api.patch(
       `/control-settings/parameters/${EControlSettingKey.FsIssueDeadlineDays}`,
-      { ...ktt, ip: IP, body: { value: 60, reason: 'Kịp kiểm toán' } },
+      {
+        ...ktt,
+        ip: IP,
+        body: {
+          value: 60,
+          reason: 'Kịp kiểm toán',
+          expectedUpdatedAt: null,
+          expectedConfirmationUpdatedAt: await versionOf(ktt, CeoConfirmsThresholdChange),
+        },
+      },
     );
 
     expect(blocked.status).toBe(409);
@@ -154,5 +178,109 @@ describe('FIN-02 UC 4.7: control parameters and CEO options', () => {
 
     expect(await approvals.remindDue(after(2))).toBe(0);
     expect(await approvals.remindDue(after(3))).toBe(1);
+  });
+
+  const withdraw = (session: ISession, id: string) =>
+    app.api.post(`/approvals/${id}/withdraw`, { ...session, ip: IP });
+  const findRequest = () => app.prisma.approvalRequest.findFirstOrThrow();
+
+  it.each([
+    ['confirmed', 'approve', {}, 'APPROVED'],
+    ['rejected', 'reject', { note: 'Chưa cần đổi' }, 'REJECTED'],
+  ])(
+    'US-04 R82 a request the CEO %s is not withdrawn (QT-83 c)',
+    async (_case, decision, body, status) => {
+      await changeParameter(ktt, {});
+      const { id } = await findRequest();
+      const decided = await app.api.post(`/approvals/${id}/${decision}`, {
+        ...tgd,
+        ip: IP,
+        body,
+        confirmPassword: PASSWORD,
+      });
+
+      const reply = await withdraw(ktt, id);
+
+      expect(decided.status).toBe(200);
+      expect(reply.status).toBe(409);
+      expect(mentionsSchema.parse(reply.body).code).toBe(EApiErrorCode.ApprovalWithdrawDecided);
+      expect((await findRequest()).status).toBe(status);
+    },
+  );
+
+  describe('US-04 an inactive company is view only (QT-83 c2, FIN-01 QT-16.2 a)', () => {
+    const stopCompany = () =>
+      app.prisma.company.update({
+        where: { id: group.hoanLong.id },
+        data: { status: ECompanyStatus.Inactive },
+      });
+    /** Everything a write would leave behind. */
+    const traces = async () => ({
+      settings: await app.prisma.companyControlSetting.findMany({ orderBy: { key: 'asc' } }),
+      requests: await app.prisma.approvalRequest.findMany(),
+      lines: await app.prisma.auditLog.count({ where: { action: EAuditAction.ChangePolicy } }),
+    });
+
+    it.each([
+      ['R93 a parameter', () => changeParameter(ktt, {})],
+      ['R94 a CEO option', () => changeOption(tgd, CeoConfirmsThresholdChange, 0)],
+    ])('%s is not changed', async (_case, send) => {
+      await stopCompany();
+      const before = await traces();
+
+      const reply = await send();
+
+      expect(reply.status).toBe(403);
+      expect(errorCodeSchema.parse(reply.body).code).toBe(EApiErrorCode.CompanyInactive);
+      expect(await traces()).toEqual(before);
+    });
+
+    it('R95 a request that waits is not withdrawn, even by its requester', async () => {
+      await changeParameter(ktt, {});
+      const { id } = await findRequest();
+      await stopCompany();
+      const before = await traces();
+
+      const reply = await withdraw(ktt, id);
+
+      expect(mentionsSchema.parse(reply.body)).toMatchObject({
+        code: EApiErrorCode.ApprovalCompanyInactive,
+        mentions: ['Hoàn Long'],
+      });
+      expect(await traces()).toEqual(before);
+      expect((await findRequest()).status).toBe('PENDING');
+    });
+  });
+
+  describe('US-04 a reason sent around the form (2.3 dòng 9, MSG-CHUNG-21)', () => {
+    const traces = async () => ({
+      settings: await app.prisma.companyControlSetting.findMany({ orderBy: { key: 'asc' } }),
+      requests: await app.prisma.approvalRequest.count(),
+      lines: await app.prisma.auditLog.count({ where: { action: EAuditAction.ChangePolicy } }),
+    });
+
+    it('R100, E90 the confirmation off: 1.001 characters are refused, 1.000 are saved', async () => {
+      await changeOption(tgd, CeoConfirmsThresholdChange, 0);
+      const before = await traces();
+
+      const long = await changeParameter(ktt, { reason: 'a'.repeat(1001) });
+      expect(long.status).toBe(400);
+      expect(long.code).toBe(EApiErrorCode.ControlReasonTooLong);
+      expect(await traces()).toEqual(before);
+
+      expect((await changeParameter(ktt, { reason: 'a'.repeat(1000) })).status).toBe(200);
+      expect(await lockDayOf(ktt)).toMatchObject({ value: 15, pending: null });
+    });
+
+    it('R101 the confirmation on: the limit stays the 500 of the send dialog', async () => {
+      const before = await traces();
+
+      for (const length of [501, 1001]) {
+        const reply = await changeParameter(ktt, { reason: 'a'.repeat(length) });
+        expect(reply.status).toBe(400);
+        expect(reply.code).toBe(EApiErrorCode.ApprovalReasonTooLong);
+      }
+      expect(await traces()).toEqual(before);
+    });
   });
 });

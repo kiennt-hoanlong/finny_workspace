@@ -6,6 +6,7 @@ import {
   EApiErrorCode,
   EAuditAction,
   EAuditModule,
+  EAuditRejectionReason,
   ECatalogStatus,
   EManualControlLevel,
   EPermissionAction,
@@ -15,7 +16,7 @@ import {
   isLooserControlLevel,
   TAccountTracking,
 } from '@finny/shared';
-import { ForbiddenException, HttpStatus, Injectable, NotFoundException } from '@nestjs/common';
+import { ForbiddenException, HttpStatus, Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { AppException } from '../../common/exceptions/app.exception';
 import { fieldError, fieldsRejected } from '../../common/exceptions/fields-rejected';
@@ -54,6 +55,7 @@ import {
 } from './account-errors';
 import { AccountReadsService, workingCompanyOf } from './account-reads.service';
 import { decidePostingLock, findRegulationCompanyId } from './account-regulation.rules';
+import { AccountVersionsService } from './account-versions.service';
 import {
   findRaisedChildren,
   hasParentCodePrefix,
@@ -88,13 +90,25 @@ const RAISE_SELECT = {
 const CHANGE_POLICY = composePermissionCode(EAuditModule.Fin02, EPermissionAction.ChangePolicy);
 
 /**
- * Whether the caller may change a control level, the company a refusal names (3c), and the role
- * the control notice names when they may (issue #6).
+ * Whether the caller holds "Đổi chính sách" at a company, what a refusal calls that company (3c),
+ * and the role the control notice names when they do (issue #6).
  */
 interface IPolicyRight {
   mayChange: boolean;
   companyName: string;
   roleName: string;
+}
+
+/** QT-63 f: at Hoàn Long for a shared account, at the working company for one of its own. */
+interface IPolicyRights {
+  shared: IPolicyRight;
+  own: IPolicyRight;
+}
+
+/** Who sent a request, and the path it asked for: a refusal of 3c is logged under it. */
+interface IAccountRequest {
+  audit: IAuditContext;
+  path: string;
 }
 
 /** The children a new level raised (QT-81 c), and a log line each. */
@@ -106,14 +120,14 @@ interface IRaised {
 const FIN02_VIEW = composePermissionCode(EAuditModule.Fin02, EPermissionAction.View);
 const FIN02_UPDATE = composePermissionCode(EAuditModule.Fin02, EPermissionAction.Update);
 
+/** The right that counts for an account: a shared one belongs to no company. */
+const policyFor = (rights: IPolicyRights, account: { companyId: string | null }): IPolicyRight =>
+  account.companyId === null ? rights.shared : rights.own;
+
 /** 3c: a level other than the one it starts from needs "Đổi chính sách" (QT-81). */
-const assertPolicyRight = (
-  policy: IPolicyRight,
-  level: EManualControlLevel,
-  from: EManualControlLevel,
-): void => {
-  if (level !== from && !policy.mayChange) {
-    throw accountPolicyChangeDeniedError(policy.companyName);
+const assertPolicyRight = ({ mayChange, companyName }: IPolicyRight): void => {
+  if (!mayChange) {
+    throw accountPolicyChangeDeniedError(companyName);
   }
 };
 
@@ -146,29 +160,73 @@ export class AccountWritesService {
     private readonly passwordConfirmation: PasswordConfirmationService,
     private readonly cashUse: AccountCashUseService,
     private readonly usage: CatalogueUsageService,
+    private readonly versions: AccountVersionsService,
   ) {}
 
-  async create(
+  create(
+    dto: CreateAccountDto,
+    user: IAuthUser,
+    request: IAccountRequest,
+  ): Promise<IAccountViewRow> {
+    return this.loggingPolicyRefusal(request, () => this.saveNew(dto, user, request.audit));
+  }
+
+  update(
+    id: string,
+    dto: UpdateAccountDto,
+    user: IAuthUser,
+    request: IAccountRequest,
+    confirmPassword?: string,
+  ): Promise<IAccountViewRow> {
+    return this.loggingPolicyRefusal(request, () =>
+      this.saveChanges(id, dto, user, request.audit, confirmPassword),
+    );
+  }
+
+  /**
+   * FIN-02 mục 2.3 dòng 14: a request refused by 3c leaves a "Bị từ chối" line, like the one of the
+   * guard. Around all of its work: a transaction is over by then, however often it ran.
+   */
+  private async loggingPolicyRefusal<T>(
+    { audit, path }: IAccountRequest,
+    work: () => Promise<T>,
+  ): Promise<T> {
+    try {
+      return await work();
+    } catch (error) {
+      if (error instanceof AppException && error.code === EApiErrorCode.AccountPolicyChangeDenied) {
+        await this.auditLog.recordRejection(audit, {
+          path,
+          attempted: CHANGE_POLICY,
+          reason: EAuditRejectionReason.MissingPermission,
+          module: EAuditModule.Fin02,
+        });
+      }
+      throw error;
+    }
+  }
+
+  private async saveNew(
     dto: CreateAccountDto,
     user: IAuthUser,
     context: IAuditContext,
   ): Promise<IAccountViewRow> {
     const companyId = workingCompanyOf(user);
-    const policy = await this.readPolicyRight(user, companyId);
+    const rights = await this.readPolicyRights(user, companyId);
     const ownerId = dto.scope === EAccountScope.Shared ? null : companyId;
     const save = async (
       tx: Prisma.TransactionClient,
       askTheBooks: (parent: TParentRow) => Promise<void>,
     ): Promise<string> => {
       // In the order of the flowchart of UC 4.2: 4a to 4g, 4d1, 4d, 4e.
-      const { data, parent } = await this.composeNewAccount(tx, dto, companyId, policy);
+      const { data, parent } = await this.composeNewAccount(tx, dto, companyId, rights, context);
       if (parent) {
         await this.assertNoCashSource(tx, parent, ownerId, user);
         await askTheBooks(parent);
       }
       const hasRegulation = await this.regulations.hasTopic(
         tx,
-        findRegulationCompanyId(ownerId, await this.findRootCompanyId(tx)),
+        findRegulationCompanyId(ownerId, (await this.findRootCompany(tx)).id),
         ERegulationTopic.Account,
       );
       // 4e: warned first; either button sends it again and it is saved (QT-12).
@@ -199,7 +257,7 @@ export class AccountWritesService {
     }
   }
 
-  async update(
+  private async saveChanges(
     id: string,
     dto: UpdateAccountDto,
     user: IAuthUser,
@@ -207,8 +265,8 @@ export class AccountWritesService {
     confirmPassword?: string,
   ): Promise<IAccountViewRow> {
     const companyId = workingCompanyOf(user);
-    const policy = await this.readPolicyRight(user, companyId);
-    const isLevelChangeAsked = await this.checkLevelChange(id, dto, companyId, policy);
+    const rights = await this.readPolicyRights(user, companyId);
+    const isLevelChangeAsked = await this.checkBeforePassword(id, dto, companyId, rights, context);
     // Mục 2.3 dòng 13: once for the save, whichever of the two asks for it (issue #81). Outside the
     // transaction, which may run again: a wrong password must be counted once.
     const isConfirmed = isLevelChangeAsked || dto.postingLocked === false;
@@ -218,19 +276,18 @@ export class AccountWritesService {
     // Read before the transaction: it calls nothing outside the database it may run again on.
     const actor = await this.users.findOne(user.id);
     const noticeIds = await this.prisma.serializable(async (tx) => {
-      const account = await tx.account.findFirst({
-        where: { id, ...visibleAt(companyId) },
-        select: ACCOUNT_SELECT,
-      });
-      if (!account) {
-        throw new NotFoundException('Account not found');
-      }
+      const account = await this.versions.findRow(tx, id, companyId, context);
+      // Again: another save may have come while the password was checked.
+      await this.versions.assertUnchanged(tx, account, dto.expectedUpdatedAt, context);
       const lock = await this.decideLock(tx, user, account, dto);
-      const parent = await this.findParent(tx, account.parentId, companyId);
+      const parent = await this.findParent(tx, account.parentId, companyId, context);
       const level = dto.manualControlLevel ?? account.manualControlLevel;
       const isLevelChanged = level !== account.manualControlLevel;
       assertNotLooser(level, parent);
-      assertPolicyRight(policy, level, account.manualControlLevel);
+      const policy = policyFor(rights, account);
+      if (isLevelChanged) {
+        assertPolicyRight(policy);
+      }
       // Someone else changed the level after it was read above: this save would put it back.
       if (isLevelChanged && !isConfirmed) {
         throw passwordConfirmationRequiredError();
@@ -248,13 +305,18 @@ export class AccountWritesService {
         ...(lock.kind === 'UNLOCK' && { unlockRegulationId: lock.regulation.id }),
         ...(lock.kind === 'LOCK' && { unlockRegulationId: null }),
       };
+      const changes = composeUpdateEntries(account, fields, level);
+      // A new version without a line of its own would be told as the save before it.
+      if (changes.length === 0) {
+        return [];
+      }
       await tx.account.update({ where: { id }, data: { ...fields, manualControlLevel: level } });
       const raised = isLevelChanged
         ? await this.raiseChildren(tx, account, level)
         : { accounts: [], entries: [] };
       const entries = [
         ...(await this.cascadeTracking(tx, account, tracking)),
-        ...composeUpdateEntries(account, fields, level),
+        ...changes,
         ...raised.entries,
       ];
       const ids = isLevelChanged
@@ -288,59 +350,61 @@ export class AccountWritesService {
   }
 
   /**
-   * Luồng sửa 3a, 3b, 3c, before the password is asked: a save that would be refused anyway does
-   * not count a wrong one. Answers whether the level sent differs from the stored one; the
-   * transaction reads both again.
+   * Luồng sửa 3a, the version (mục 2.3 dòng 6), 3b, 3c, before the password is asked: a save that
+   * would be refused anyway does not count a wrong one. Answers whether the level sent differs from
+   * the stored one; the transaction reads both again.
    */
-  private async checkLevelChange(
+  private async checkBeforePassword(
     id: string,
     dto: UpdateAccountDto,
     companyId: string,
-    policy: IPolicyRight,
+    rights: IPolicyRights,
+    context: IAuditContext,
   ): Promise<boolean> {
     if (dto.postingLocked === false && !dto.unlockRegulationId) {
       throw fieldsRejected([
         fieldError('unlockRegulationId', EApiErrorCode.AccountUnlockRegulationRequired),
       ]);
     }
-    if (dto.manualControlLevel === undefined) {
-      return false;
-    }
-    const account = await this.prisma.account.findFirst({
-      where: { id, ...visibleAt(companyId) },
-      select: { manualControlLevel: true, parentId: true },
-    });
-    if (!account) {
-      throw new NotFoundException('Account not found');
-    }
-    if (dto.manualControlLevel === account.manualControlLevel) {
+    const account = await this.versions.findRow(this.prisma, id, companyId, context);
+    await this.versions.assertUnchanged(this.prisma, account, dto.expectedUpdatedAt, context);
+    if (
+      dto.manualControlLevel === undefined ||
+      dto.manualControlLevel === account.manualControlLevel
+    ) {
       return false;
     }
     assertNotLooser(
       dto.manualControlLevel,
-      await this.findParent(this.prisma, account.parentId, companyId),
+      await this.findParent(this.prisma, account.parentId, companyId, context),
     );
-    assertPolicyRight(policy, dto.manualControlLevel, account.manualControlLevel);
+    assertPolicyRight(policyFor(rights, account));
     return true;
   }
 
   /**
    * Issue #5: the accounts below that a stricter level would raise with it, for the confirm
-   * dialog of "Sửa". The save reads them again: what it raises is what its notice names.
+   * dialog of "Sửa". The save reads them again: what it raises is what its notice names. Refused
+   * to whoever may not change the level (3c): the guard does not know the scope of the account.
    */
-  async previewRaise(
+  previewRaise(
     id: string,
     level: EManualControlLevel,
     user: IAuthUser,
+    request: IAccountRequest,
+  ): Promise<IAccountRaisePreview> {
+    return this.loggingPolicyRefusal(request, () => this.readRaise(id, level, user, request.audit));
+  }
+
+  private async readRaise(
+    id: string,
+    level: EManualControlLevel,
+    user: IAuthUser,
+    context: IAuditContext,
   ): Promise<IAccountRaisePreview> {
     const companyId = workingCompanyOf(user);
-    const account = await this.prisma.account.findFirst({
-      where: { id, ...visibleAt(companyId) },
-      select: { id: true },
-    });
-    if (!account) {
-      throw new NotFoundException('Account not found');
-    }
+    const account = await this.versions.findRow(this.prisma, id, companyId, context);
+    assertPolicyRight(policyFor(await this.readPolicyRights(user, companyId), account));
     const all = await this.prisma.account.findMany({ select: RAISE_SELECT });
     const seen = await this.permissions.findCompaniesWithCell(this.prisma, [user.id], FIN02_VIEW);
     return splitRaisedCodes(findRaisedChildren(all, id, level), seen.get(user.id) ?? new Set());
@@ -369,7 +433,7 @@ export class AccountWritesService {
     if (decision.kind !== 'UNLOCK') {
       return { kind: decision.kind };
     }
-    const rootCompanyId = await this.findRootCompanyId(tx);
+    const { id: rootCompanyId } = await this.findRootCompany(tx);
     if (account.companyId === null) {
       const held = await this.permissions.findCompaniesWithCell(tx, [user.id], FIN02_UPDATE);
       if (!held.get(user.id)?.has(rootCompanyId)) {
@@ -390,12 +454,11 @@ export class AccountWritesService {
   }
 
   /** Hoàn Long, the company without a parent. */
-  private async findRootCompanyId(tx: Prisma.TransactionClient): Promise<string> {
-    const root = await tx.company.findFirstOrThrow({
+  private findRootCompany(db: Prisma.TransactionClient): Promise<{ id: string; name: string }> {
+    return db.company.findFirstOrThrow({
       where: { parentCompanyId: null },
-      select: { id: true },
+      select: { id: true, name: true },
     });
-    return root.id;
   }
 
   /**
@@ -459,11 +522,12 @@ export class AccountWritesService {
     tx: Prisma.TransactionClient,
     dto: CreateAccountDto,
     companyId: string,
-    policy: IPolicyRight,
+    rights: IPolicyRights,
+    context: IAuditContext,
   ): Promise<{ data: Prisma.AccountUncheckedCreateInput; parent: TParentRow | null }> {
     const isShared = dto.scope === EAccountScope.Shared;
     await this.assertCodeFree(tx, dto.code, isShared ? null : companyId);
-    const parent = await this.findParent(tx, dto.parentId, companyId);
+    const parent = await this.findParent(tx, dto.parentId, companyId, context);
     if (!isShared && !parent) {
       throw accountParentRequiredError();
     }
@@ -479,7 +543,9 @@ export class AccountWritesService {
     const parentLevel = parent?.manualControlLevel ?? EManualControlLevel.Free;
     const manualControlLevel = dto.manualControlLevel ?? parentLevel;
     assertNotLooser(manualControlLevel, parent);
-    assertPolicyRight(policy, manualControlLevel, parentLevel);
+    if (manualControlLevel !== parentLevel) {
+      assertPolicyRight(isShared ? rights.shared : rights.own);
+    }
     const data = {
       companyId: isShared ? null : companyId,
       code: dto.code,
@@ -521,11 +587,15 @@ export class AccountWritesService {
     }
   }
 
-  /** A parent the working company sees, or none; a parent of another company is not found. */
+  /**
+   * A parent the working company sees, or none. One deleted since the form was opened names who
+   * deleted it (MSG-CHUNG-10); a parent of another company is not found.
+   */
   private async findParent(
     db: Prisma.TransactionClient,
     parentId: string | null | undefined,
     companyId: string,
+    context: IAuditContext,
   ): Promise<TParentRow | null> {
     if (!parentId) {
       return null;
@@ -534,10 +604,7 @@ export class AccountWritesService {
       where: { id: parentId, ...visibleAt(companyId) },
       select: PARENT_SELECT,
     });
-    if (!parent) {
-      throw new NotFoundException('Parent account not found');
-    }
-    return parent;
+    return parent ?? this.versions.refuseMissing(db, parentId, companyId, context);
   }
 
   /** QT-08: a dimension turned on here is turned on in every account below, at any company. */
@@ -590,20 +657,33 @@ export class AccountWritesService {
   }
 
   /**
-   * 3c: whether the caller holds "Đổi chính sách" at the working company. Read before the
-   * transaction, which may run again: the level it is compared with is read inside it.
+   * 3c: the right at either company the level of an account may ask for. Read before the
+   * transaction, which may run again: the level and the scope are read inside it.
    */
-  private async readPolicyRight(user: IAuthUser, companyId: string): Promise<IPolicyRight> {
-    const held = await this.permissions.findHeld(user.id, companyId);
-    if (hasPermission(held, EAuditModule.Fin02, EPermissionAction.ChangePolicy)) {
-      const roleName = await this.permissions.findGrantingRoleName(
-        user.id,
-        companyId,
-        CHANGE_POLICY,
-      );
-      return { mayChange: true, companyName: '', roleName: roleName ?? '' };
-    }
-    const company = await this.workingCompany.findById(companyId);
-    return { mayChange: false, companyName: company?.name ?? '', roleName: '' };
+  private async readPolicyRights(user: IAuthUser, companyId: string): Promise<IPolicyRights> {
+    const [root, working] = await Promise.all([
+      this.findRootCompany(this.prisma),
+      this.workingCompany.findById(companyId),
+    ]);
+    const [shared, own] = await Promise.all([
+      this.readPolicyRightAt(user, root),
+      this.readPolicyRightAt(user, { id: companyId, name: working?.name ?? '' }),
+    ]);
+    return { shared, own };
+  }
+
+  private async readPolicyRightAt(
+    user: IAuthUser,
+    company: { id: string; name: string },
+  ): Promise<IPolicyRight> {
+    const [held, roleName] = await Promise.all([
+      this.permissions.findHeld(user.id, company.id),
+      this.permissions.findGrantingRoleName(user.id, company.id, CHANGE_POLICY),
+    ]);
+    return {
+      mayChange: hasPermission(held, EAuditModule.Fin02, EPermissionAction.ChangePolicy),
+      companyName: company.name,
+      roleName: roleName ?? '',
+    };
   }
 }

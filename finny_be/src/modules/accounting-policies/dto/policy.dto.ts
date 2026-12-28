@@ -4,6 +4,7 @@ import {
   IAccountingPolicyYear,
   IApplyPolicyChoiceInput,
   IApplyPolicyYearInput,
+  IPolicyChoiceInput,
   IUpdatePolicyChoiceInput,
   POLICY_DEFINITIONS,
   POLICY_LEGAL_BASIS_MAX_LENGTH,
@@ -23,6 +24,7 @@ import {
   MaxLength,
   ValidateNested,
 } from 'class-validator';
+import { IsInstant } from '../../../common/decorators/is-instant.decorator';
 import { trimText, trimTextOrNull } from '../../../common/dto/transforms';
 
 /**
@@ -30,7 +32,7 @@ import { trimText, trimTextOrNull } from '../../../common/dto/transforms';
  * 5c, 5e, every field at once, and a value too long by its own (MSG-CHUNG-21), so the DTO checks
  * only the shape, and the length of the rest.
  */
-export class UpdatePolicyChoiceDto implements IUpdatePolicyChoiceInput {
+class PolicyChoiceInputDto implements IPolicyChoiceInput {
   @ApiProperty({ maxLength: POLICY_TEXT_MAX_LENGTH })
   @Transform(trimText)
   @IsString()
@@ -51,11 +53,19 @@ export class UpdatePolicyChoiceDto implements IUpdatePolicyChoiceInput {
   @IsOptional()
   @Transform(trimTextOrNull)
   @IsString()
-  @MaxLength(POLICY_REASON_MAX_LENGTH)
   reason!: string | null;
 }
 
-class ApplyPolicyChoiceDto extends UpdatePolicyChoiceDto implements IApplyPolicyChoiceInput {
+export class UpdatePolicyChoiceDto
+  extends PolicyChoiceInputDto
+  implements IUpdatePolicyChoiceInput
+{
+  @ApiProperty({ format: 'date-time', description: '`updatedAt` of the choice as it was read' })
+  @IsInstant()
+  expectedUpdatedAt!: string;
+}
+
+class ApplyPolicyChoiceDto extends PolicyChoiceInputDto implements IApplyPolicyChoiceInput {
   @ApiProperty({ enum: EAccountingPolicyKey })
   @IsEnum(EAccountingPolicyKey)
   key!: EAccountingPolicyKey;
@@ -108,6 +118,14 @@ class PolicyChoiceResponseDto implements IAccountingPolicyChoice {
 
   @ApiProperty()
   isAtLaw!: boolean;
+
+  @ApiProperty({
+    type: String,
+    format: 'date-time',
+    nullable: true,
+    description: '`null` while the choice is only suggested',
+  })
+  updatedAt!: string | null;
 }
 
 export class PolicyYearResponseDto implements IAccountingPolicyYear {

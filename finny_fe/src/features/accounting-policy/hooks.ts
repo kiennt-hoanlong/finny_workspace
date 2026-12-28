@@ -3,6 +3,8 @@ import { useRef } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useQueryStates } from 'nuqs';
 
+import { refreshAfterWrite } from '@/lib';
+
 import {
   changeCeoOption,
   changeControlParameter,
@@ -44,7 +46,7 @@ export const useControlSettingsQuery = () => useQuery(controlSettingsOptions());
 /** Reads every part of the screen again after a write, here or on the screen of requests. */
 export const useRefreshAccountingPolicy = () => {
   const queryClient = useQueryClient();
-  return async () => queryClient.invalidateQueries({ queryKey: accountingPolicyKeys.all });
+  return async () => refreshAfterWrite(queryClient, [accountingPolicyKeys.all]);
 };
 
 const toRegulationInput = (

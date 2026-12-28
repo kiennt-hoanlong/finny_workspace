@@ -1,6 +1,6 @@
 import { EApiErrorCode, EPeriodLockConditionCode } from '@finny/shared';
 
-import { getErrorTextKey, hasErrorCode, isApiError } from '@/lib';
+import { getNoSaveErrorText, getWriteErrorText, hasErrorCode, isApiError } from '@/lib';
 
 import { formatPeriodMention } from './fiscal-year-view';
 
@@ -15,6 +15,7 @@ const PERIOD_MENTIONS: Partial<Record<EApiErrorCode, readonly string[]>> = {
   [EApiErrorCode.PeriodPreLocked]: ['period', 'first'],
   [EApiErrorCode.PeriodNotLastLocked]: ['period'],
   [EApiErrorCode.PeriodReopenReasonRequired]: [],
+  [EApiErrorCode.PeriodLockReasonTooLong]: [],
 };
 
 /** What each condition not met quotes (3a, 3b, 3f), in the order of its `mentions`. */
@@ -93,9 +94,17 @@ export const getPeriodErrorText = (
   error: unknown,
   { t, tCommon, companyName, failedKey }: IPeriodErrorTextContext,
 ): string => {
-  if (!isApiError(error)) return tCommon(getErrorTextKey(error));
+  const describeRest = (rest: unknown): string => getWriteErrorText(rest, tCommon);
+  const restText =
+    failedKey === 'ledgerCheck'
+      ? getNoSaveErrorText(error, tCommon, describeRest)
+      : describeRest(error);
+  if (!isApiError(error)) return restText;
   const names = PERIOD_MENTIONS[error.code];
   if (names) return t(`error.${error.code}`, nameMentions(error.mentions, names));
+  if (error.code === EApiErrorCode.CompanyInactive) {
+    return tCommon('company.inactiveNotice', { company: companyName });
+  }
   // Mở lại 1a: the guard refuses whoever holds no role with "Mở lại" on.
   if (failedKey === 'periodReopen.failed' && isRefusedByRole(error)) {
     return t('error.reopenForbidden', { company: companyName });
@@ -104,5 +113,5 @@ export const getPeriodErrorText = (
   if (isFailedMidway(error) && error.requestId) {
     return tCommon('error.unexpectedWithCode', { code: error.requestId });
   }
-  return tCommon(getErrorTextKey(error));
+  return restText;
 };

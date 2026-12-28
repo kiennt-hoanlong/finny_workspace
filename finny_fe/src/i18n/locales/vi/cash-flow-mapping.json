@@ -88,8 +88,6 @@
   },
   "error": {
     "cut": "{{field}} tối đa {{max}} ký tự, phần thừa đã bị cắt. Hãy kiểm tra lại",
-    "connectionLost": "Không kết nối được tới Finny. Dữ liệu chưa được lưu. Hãy kiểm tra mạng rồi bấm Lưu lại",
-    "WORKING_COMPANY_CHANGED": "Bạn đã chuyển sang pháp nhân khác. Hãy mở lại biểu mẫu ở pháp nhân cần lưu",
     "required": {
       "direction": "Chưa chọn chiều. Hãy chọn Tiền vào hoặc Tiền ra",
       "contraAccountId": "Chưa chọn tài khoản đối ứng. Hãy chọn tài khoản",

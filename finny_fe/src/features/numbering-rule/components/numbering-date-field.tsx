@@ -13,6 +13,8 @@ const ERROR_ID = `${ID}-error`;
 
 interface INumberingDateFieldProps {
   ruleForm: TNumberingRuleForm;
+  /** The label, which a refusal also names. */
+  label: string;
   /** The sentence of a refusal under the field, in words. */
   error: string | undefined;
 }
@@ -22,7 +24,7 @@ interface INumberingDateFieldProps {
  * Figma 753:29418. The first rule of a row is read only at 01/01/2027 (QT-73 h), told as the fixed
  * start number is ("Cố định là 1").
  */
-export const NumberingDateField = ({ ruleForm, error }: INumberingDateFieldProps) => {
+export const NumberingDateField = ({ ruleForm, label, error }: INumberingDateFieldProps) => {
   const { t } = useTranslation('numberingRule');
   const { form, isChange, isDateFixed } = ruleForm;
   const hint = (text: string) => (
@@ -33,7 +35,7 @@ export const NumberingDateField = ({ ruleForm, error }: INumberingDateFieldProps
   return (
     <Field>
       <FieldLabel className={styles.required} htmlFor={ID}>
-        {isChange ? t('field.newEffectiveFrom') : t('field.effectiveFrom')}
+        {label}
       </FieldLabel>
       {isDateFixed ? (
         <Input readOnly className={styles.readOnly} id={ID} value={firstDate} />

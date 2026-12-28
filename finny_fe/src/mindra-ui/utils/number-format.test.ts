@@ -17,6 +17,18 @@ describe('Vietnamese number format', () => {
     ]).toEqual([1250000, 1250.5, null, null]);
   });
 
+  it.each([
+    ['(5.000.000)', '-5.000.000', -5_000_000],
+    ['\u22125.000.000', '-5.000.000', -5_000_000],
+    [' ( 1.250,5 )', '-1.250,5', -1250.5],
+    ['(', '-', null],
+  ])('reads the negative amount "%s" of a spreadsheet when allowed', (text, kept, value) => {
+    const options = { fractionDigits: 2, allowNegative: true };
+    expect(sanitizeNumberText(text, options)).toBe(kept);
+    expect(parseVnNumber(text, options)).toBe(value);
+    expect(sanitizeNumberText(text, { ...options, allowNegative: false })).toBe(kept.slice(1));
+  });
+
   it('drops characters that cannot be part of the number', () => {
     expect([
       sanitizeNumberText('12a3', { fractionDigits: 0, allowNegative: false }),

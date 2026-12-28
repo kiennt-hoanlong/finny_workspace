@@ -1,21 +1,19 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useQueryStates } from 'nuqs';
 
+import { refreshAfterWrite } from '@/lib';
+
 import {
   changeCashSourceCustodian,
   checkCashSourceDeactivation,
   createCashSource,
   deactivateCashSource,
   deleteCashSource,
+  getCashSourceAccountNumber,
   reactivateCashSource,
 } from './api';
 import { SELECTED_CASH_SOURCE_PARAM } from './config';
-import {
-  cashSourceAccountNumberOptions,
-  cashSourceFormOptions,
-  cashSourceKeys,
-  cashSourceListOptions,
-} from './queries';
+import { cashSourceFormOptions, cashSourceKeys, cashSourceListOptions } from './queries';
 import { cashSourcePageSearchParams, toCashSourceQuery } from './search-params';
 
 import type { ICashSourceQuery } from '@finny/shared';
@@ -31,9 +29,9 @@ export const useCashSourceListQuery = (query: ICashSourceQuery) =>
 
 export const useCashSourceOptionsQuery = () => useQuery(cashSourceFormOptions());
 
-/** "Hiện": read only once pressed. */
-export const useAccountNumberQuery = (id: string, isRevealed: boolean) =>
-  useQuery({ ...cashSourceAccountNumberOptions(id), enabled: isRevealed });
+/** "Hiện": asked at each press; the number is forgotten with the row that shows it. */
+export const useRevealAccountNumberMutation = () =>
+  useMutation({ mutationFn: getCashSourceAccountNumber, gcTime: 0 });
 
 /** The source marked on the list after a write (QT-93 a, b), kept in the URL. */
 export const useSelectedCashSource = () => {
@@ -48,7 +46,7 @@ export const useSelectedCashSource = () => {
 /** Reads the sources again after a write, here or on the screen of requests. */
 export const useRefreshCashSources = () => {
   const queryClient = useQueryClient();
-  return async () => queryClient.invalidateQueries({ queryKey: cashSourceKeys.all });
+  return async () => refreshAfterWrite(queryClient, [cashSourceKeys.all]);
 };
 
 /** The writes that go to the CEO, as the send dialog calls them (it reads the list again). */

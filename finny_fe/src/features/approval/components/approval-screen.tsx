@@ -1,6 +1,6 @@
 import { useTranslation } from 'react-i18next';
 
-import { isApiError } from '@/lib';
+import { isApiError, useKeptRead } from '@/lib';
 import { Callout, Card, cn } from '@mindra-ui';
 
 import { filterApprovals, getApprovalCompanies } from '../approval-view';
@@ -78,22 +78,18 @@ const ApprovalListView = ({ rows }: { rows: IApprovalRequest[] }) => {
  */
 export const ApprovalScreen = ({ header, loading, renderError }: IApprovalScreenProps) => {
   const { t } = useTranslation('approval');
-  const query = useApprovalListQuery();
+  const { data, failure } = useKeptRead(useApprovalListQuery());
   const errorText = useApprovalErrorText();
 
   const renderBody = () => {
-    if (query.isPending) return loading;
-    if (query.isError) {
-      if (isApiError(query.error, 403)) {
-        return <Callout title={errorText(query.error)} tone="destructive" />;
+    if (failure) {
+      if (isApiError(failure.error, 403)) {
+        return <Callout title={errorText(failure.error)} tone="destructive" />;
       }
-      const requestId = isApiError(query.error) ? query.error.requestId : undefined;
-      const handleRetry = (): void => {
-        void query.refetch();
-      };
-      return renderError({ onRetry: handleRetry, requestId });
+      return renderError(failure);
     }
-    return <ApprovalListView rows={query.data} />;
+    if (!data) return loading;
+    return <ApprovalListView rows={data} />;
   };
 
   return (

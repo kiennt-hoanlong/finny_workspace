@@ -129,13 +129,15 @@ export const isUnlockingAccount = (account: IAccountView, values: TAccountFormIn
   account.postingLocked && !values.postingLocked;
 
 /**
- * "Sửa": the fields an edit may change. The level only when it changed (3c); the posting lock
- * only when it changed, lifting it with the regulation chosen as its ground (3a).
+ * "Sửa": the version the account was read with (mục 2.3 dòng 6) and the fields an edit may change.
+ * The level only when it changed (3c); the posting lock only when it changed, lifting it with the
+ * regulation chosen as its ground (3a).
  */
 export const composeUpdateInput = (
   account: IAccountView,
   values: TAccountFormInput,
 ): IUpdateAccountInput => ({
+  expectedUpdatedAt: account.updatedAt,
   name: values.name,
   nameEn: values.nameEn === '' ? null : values.nameEn,
   ...getTracking(values),

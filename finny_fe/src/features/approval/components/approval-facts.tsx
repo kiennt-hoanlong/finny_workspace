@@ -1,3 +1,4 @@
+import { EApprovalRequestKind, EApprovalRequestStatus } from '@finny/shared';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 
@@ -25,6 +26,10 @@ const Fact = ({ label, children }: { label: string; children: ReactNode }) => (
 export const ApprovalFacts = ({ request }: { request: IApprovalRequest }) => {
   const { t } = useTranslation('approval');
   const { decidedBy, decidedAt } = request;
+  // FIN-02 4.7, Tham số 4a.
+  const isOldValueKept =
+    request.kind === EApprovalRequestKind.ControlSettingChange &&
+    request.status === EApprovalRequestStatus.Rejected;
 
   return (
     <>
@@ -62,6 +67,9 @@ export const ApprovalFacts = ({ request }: { request: IApprovalRequest }) => {
           <Fact label={t('detail.note')}>{request.decisionNote}</Fact>
         </dl>
       )}
+      {isOldValueKept ? (
+        <p className={cn(styles.muted, 'mindra-text-sm-regular')}>{t('detail.oldValueKept')}</p>
+      ) : null}
       {request.evidenceFiles.length > 0 ? (
         <dl className={styles.facts}>
           <Fact label={t('detail.evidence')}>

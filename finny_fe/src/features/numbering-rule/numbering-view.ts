@@ -11,9 +11,12 @@ import {
   pickRuleInForce,
 } from '@finny/shared';
 
+import { readIsoDate } from '@mindra-ui';
+
 import { JOURNAL_ROW_KEY } from './config';
 
 import type {
+  IFiscalYearView,
   INumberingFormat,
   INumberingIssue,
   INumberingRow,
@@ -99,6 +102,9 @@ export const getNumberingIssueKey = ({ issue, part }: INumberingIssue): string =
     ? `numberingRule:issue.${issue}.${part ?? ENumberingPart.Sequence}`
     : `numberingRule:issue.${issue}`;
 
+/** What a sample number reads of a fiscal year. */
+export type TNumberingYear = Pick<IFiscalYearView, 'year' | 'startDate' | 'endDate'>;
+
 export interface INumberingWay {
   resetCycle: ENumberResetCycle;
   /** QT-72 b: the first way is the type's own suggestion. */
@@ -129,10 +135,15 @@ export const composeNumberingWays = (type: IVoucherTypeNumberingDefault): INumbe
   }));
 };
 
+/** The year FIN-13 prints on a number of `day` (QT-71 c): its fiscal year, else the calendar one. */
+export const getNumberingYear = (day: string, years: readonly TNumberingYear[]): number =>
+  years.find(({ startDate, endDate }) => startDate <= day && day <= endDate)?.year ??
+  Number(day.slice(0, 4));
+
 export interface INumberingDraft extends INumberingFormat {
   resetCycle: ENumberResetCycle;
   startNumber: number | null;
-  /** `YYYY-MM-DD`, or empty. */
+  /** As `DateInput` holds it, `''` while empty: `YYYY-MM-DD`, or a text that is no day. */
   effectiveFrom: string;
 }
 
@@ -145,13 +156,17 @@ export const isWayChosen = (way: INumberingWay, draft: INumberingDraft): boolean
 
 /**
  * Bảng 4.17a dòng 10: the first number the rule gives, at its effective date (`today` while the
- * date is empty). The year printed is the year of that date.
+ * date is empty or no real day).
  */
-export const composeSampleNumber = (draft: INumberingDraft, today: string): string => {
-  const date = draft.effectiveFrom === '' ? today : draft.effectiveFrom;
+export const composeSampleNumber = (
+  draft: INumberingDraft,
+  today: string,
+  years: readonly TNumberingYear[],
+): string => {
+  const date = readIsoDate(draft.effectiveFrom) ?? today;
   return formatDocumentNumber(
     draft,
-    { year: Number(date.slice(0, 4)), month: Number(date.slice(5, 7)) },
+    { year: getNumberingYear(date, years), month: Number(date.slice(5, 7)) },
     draft.startNumber ?? 1,
   );
 };
@@ -164,13 +179,14 @@ export const composeChangeSampleNumber = (
   row: INumberingRow,
   draft: INumberingDraft,
   today: string,
+  years: readonly TNumberingYear[],
 ): string => {
   const isContinued =
     getCurrentRule(row)?.resetCycle === ENumberResetCycle.Never &&
     draft.resetCycle === ENumberResetCycle.Never &&
     row.lastIssued !== null;
   const startNumber = isContinued ? (row.lastIssued ?? 0) + 1 : draft.startNumber;
-  return composeSampleNumber({ ...draft, startNumber }, today);
+  return composeSampleNumber({ ...draft, startNumber }, today, years);
 };
 
 /** The first day of the month after `today` (`YYYY-MM-DD`). */

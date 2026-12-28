@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { EApiErrorCode } from '@finny/shared';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
-import { hasErrorCode } from '@/lib';
+import { hasErrorCode, refreshAfterWrite } from '@/lib';
 
 import {
   createJournalEntry,
@@ -93,7 +93,10 @@ const useJournalEntryRefresh = () => {
     );
     if (isOutdated) void refresh();
   };
-  return { onSuccess: refresh, onError: refreshWhenOutdated };
+  return {
+    onSuccess: async () => refreshAfterWrite(queryClient, [journalEntryKeys.all]),
+    onError: refreshWhenOutdated,
+  };
 };
 
 /**

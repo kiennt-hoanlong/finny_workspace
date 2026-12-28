@@ -4,13 +4,7 @@ import {
   REPORT_LINE_ACCOUNT_REQUIRED_FIELDS,
 } from '@finny/shared';
 
-import {
-  formatVnMomentText,
-  getErrorTextKey,
-  isApiError,
-  isConnectionLost,
-  pickMentionValues,
-} from '@/lib';
+import { formatVnMomentText, getWriteErrorText, isApiError, pickMentionValues } from '@/lib';
 
 import type { TFunction } from 'i18next';
 
@@ -44,7 +38,6 @@ const MENTIONS: Partial<Record<EApiErrorCode, readonly string[]>> = {
   [EApiErrorCode.ReportLineAccountCashFlowMethod]: [],
   [EApiErrorCode.ReportLineLocked]: [],
   [EApiErrorCode.ReportLineAccountSeeded]: [],
-  [EApiErrorCode.WorkingCompanyChanged]: [],
 };
 
 const FIELD_OF_CODE: Partial<Record<EApiErrorCode, TReportLineField>> = {
@@ -103,8 +96,7 @@ export const getReportLineErrorText = (
   context: IReportLineErrorTextContext,
 ): string => {
   const { t, tAccount, tCommon, companyName, isAdministrator } = context;
-  if (isConnectionLost(error)) return t('error.connectionLost');
-  if (!isApiError(error)) return tCommon(getErrorTextKey(error));
+  if (!isApiError(error)) return getWriteErrorText(error, tCommon);
   const { code, mentions } = error;
   if (SOMEONE_ELSE_CODES.has(code)) return describeSomeoneElse(error, context);
   if (code === EApiErrorCode.ReportLineAccountChangedByYou) {
@@ -113,7 +105,7 @@ export const getReportLineErrorText = (
   }
   if (code === EApiErrorCode.ReportLineAccountFieldRequired) {
     const [field] = getReportLineErrorFields(error);
-    return field ? t(`error.required.${field}`) : tCommon(getErrorTextKey(error));
+    return field ? t(`error.required.${field}`) : getWriteErrorText(error, tCommon);
   }
   if (
     code === EApiErrorCode.ReportLineAccountMethodNotAllowed &&
@@ -129,5 +121,5 @@ export const getReportLineErrorText = (
   if (code === EApiErrorCode.PermissionDenied) {
     return isAdministrator ? tAccount('error.administrator') : tAccount('error.forbidden');
   }
-  return tCommon(getErrorTextKey(error));
+  return getWriteErrorText(error, tCommon);
 };

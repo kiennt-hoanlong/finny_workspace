@@ -22,7 +22,7 @@ import {
 import { EmployeeDateField } from './employee-date-field';
 import styles from './employee.module.css';
 
-import type { IEmployeeFormOptions } from '@finny/shared';
+import type { IEmployeeDetail, IEmployeeFormOptions } from '@finny/shared';
 import type { ChangeEvent } from 'react';
 import type { UseFormReturn } from 'react-hook-form';
 
@@ -43,7 +43,8 @@ interface IEmployeeFormFieldsProps {
   form: UseFormReturn<TEmployeeFormValues, unknown, TEmployeeFormInput>;
   options: IEmployeeFormOptions;
   messages: IFieldMessage[];
-  isCodeLocked: boolean;
+  /** The record edited: its code is read-only. */
+  employee: IEmployeeDetail | undefined;
 }
 
 /**
@@ -56,18 +57,25 @@ export const EmployeeFormFields = ({
   form,
   options,
   messages,
-  isCodeLocked,
+  employee,
 }: IEmployeeFormFieldsProps) => {
   const { t } = useTranslation('employee');
   const isLinked = Boolean(useWatch({ control: form.control, name: 'userId' }));
   const isPriorLeaver = useWatch({ control: form.control, name: 'isPriorLeaver' });
-  const errorOf = (field: string): string | null => {
+  const { errors } = form.formState;
+  const errorOf = (field: keyof TEmployeeFormValues): string | null => {
+    const label = t(FIELD_LABEL_KEYS[field] ?? `form.${field}`);
+    // 5l names the day the group started to use Finny.
+    const adoptionDate = formatIsoAsVnDate(FINNY_ADOPTION_DATE);
+    // What stopped the form itself; MSG-CHUNG-16 names the box as `field`.
+    const own = errors[field]?.message;
+    // 5i names the resignation date of the record.
+    const mention = formatIsoAsVnDate(employee?.resignationDate ?? '');
+    if (own) return t(own, { label, field: label, adoptionDate, mention });
     const found = messages.find((message) => message.field === field);
     if (!found) return null;
-    const label = t(FIELD_LABEL_KEYS[field] ?? `form.${field}`);
-    // 5b names the code and the company, 5l the day the group started to use Finny.
+    // 5b names the code and the company.
     const [code, company] = found.mentions;
-    const adoptionDate = formatIsoAsVnDate(FINNY_ADOPTION_DATE);
     return t(found.key, {
       label,
       mention: found.mentions.join(', '),
@@ -144,7 +152,7 @@ export const EmployeeFormFields = ({
 
   return (
     <div className={styles.fieldGrid}>
-      {text('code', EMPLOYEE_CODE_MAX_LENGTH, { readOnly: isCodeLocked })}
+      {text('code', EMPLOYEE_CODE_MAX_LENGTH, { readOnly: employee !== undefined })}
       {text('fullName', EMPLOYEE_NAME_MAX_LENGTH, {
         readOnly: isLinked,
         placeholder: isLinked ? t('form.fullNameFromUser') : t('form.fullNamePlaceholder'),

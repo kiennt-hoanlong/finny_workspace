@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { LeaveFormQuestion } from '@/features/approval';
+import { useFormLeave } from '@/lib';
 import {
   Button,
   Callout,
@@ -13,7 +14,11 @@ import {
   DialogTitle,
 } from '@mindra-ui';
 
-import { useSampleEntryFieldErrors } from '../use-sample-entry-form';
+import {
+  composeSentSampleEntry,
+  useSampleEntryFieldErrors,
+  useSampleEntryLines,
+} from '../use-sample-entry-form';
 import { SampleEntryCashFlowField } from './sample-entry-cash-flow';
 import { SampleEntryFormFields } from './sample-entry-form-fields';
 import { SampleEntryLinesEditor } from './sample-entry-lines-editor';
@@ -22,7 +27,7 @@ import styles from './sample-entry.module.css';
 import type { ISampleEntry, ISampleEntryRef } from '@finny/shared';
 
 import type { TSampleEntryFormValues } from '../schemas';
-import type { TSampleEntryForm } from '../use-sample-entry-form';
+import type { ISentSampleEntry, TSampleEntryForm } from '../use-sample-entry-form';
 
 export interface ISampleEntryChoices {
   accounts: ISampleEntryRef[];
@@ -61,20 +66,24 @@ export const SampleEntryFormShell = ({
   onClose,
 }: ISampleEntryFormShellProps) => {
   const { t } = useTranslation('sampleEntry');
-  const [isAskingToLeave, setIsAskingToLeave] = useState(false);
-  const { errorOf, refusal } = useSampleEntryFieldErrors(form, error);
+  // What the last "Lưu" sent, so a refusal under a field goes once that field changes.
+  const [sent, setSent] = useState<ISentSampleEntry | null>(null);
+  const lineArray = useSampleEntryLines(form);
+  const { errorOf, refusal } = useSampleEntryFieldErrors(form, error, sent);
   // Read during render so react-hook-form tracks it.
   const { isDirty } = form.formState;
+  const leaving = useFormLeave({ isDirty, onClose });
 
-  const handleCancel = (): void => {
-    if (isDirty) setIsAskingToLeave(true);
-    else onClose();
+  const handleSave = (values: TSampleEntryFormValues): void => {
+    const lineIds = lineArray.fields.map(({ id }) => id);
+    setSent(composeSentSampleEntry(form.getValues(), lineIds));
+    onSave(values);
   };
 
   return (
     <>
-      <Dialog open className={styles.dialog} onOpenChange={handleCancel}>
-        <form noValidate className={styles.dialogForm} onSubmit={form.handleSubmit(onSave)}>
+      <Dialog open className={styles.dialog} onOpenChange={leaving.requestClose}>
+        <form noValidate className={styles.dialogForm} onSubmit={form.handleSubmit(handleSave)}>
           <DialogHeader>
             <DialogTitle>{title}</DialogTitle>
             <DialogDescription>{t('dialog.addDescription')}</DialogDescription>
@@ -89,12 +98,14 @@ export const SampleEntryFormShell = ({
           <SampleEntryCashFlowField entry={entry} form={form} />
           <SampleEntryLinesEditor
             accounts={choices.accounts}
-            errorText={errorOf('lines')}
             form={form}
+            lineArray={lineArray}
+            saveError={error}
+            sent={sent}
           />
           {refusal ? <Callout title={refusal} tone="destructive" /> : null}
           <DialogFooter>
-            <Button onClick={handleCancel} type="button" variant="outline">
+            <Button onClick={leaving.requestClose} type="button" variant="outline">
               {t('action.cancel')}
             </Button>
             <Button disabled={isPending} type="submit">
@@ -103,11 +114,7 @@ export const SampleEntryFormShell = ({
           </DialogFooter>
         </form>
       </Dialog>
-      <LeaveFormQuestion
-        isOpen={isAskingToLeave}
-        onLeave={onClose}
-        onStay={() => setIsAskingToLeave(false)}
-      />
+      <LeaveFormQuestion {...leaving.question} />
     </>
   );
 };

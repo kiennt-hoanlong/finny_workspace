@@ -2,7 +2,7 @@ import { useId, useRef, useState } from 'react';
 
 import { useControllableState, usePopup } from '../../hooks';
 import { CalendarIcon } from '../../icons';
-import { cn, formatIsoAsVnDate, maskVnDateText, parseVnDate } from '../../utils';
+import { cn, formatDayText, maskVnDateText, parseVnDate, readIsoDate } from '../../utils';
 import { Calendar } from '../calendar';
 import groupStyles from '../input/input-group.module.css';
 import { PopoverPanel } from '../popover';
@@ -22,9 +22,14 @@ type TDateInputProps = Omit<
    */
   min?: string;
   max?: string;
-  /** ISO date `YYYY-MM-DD`, or null. */
+  /**
+   * `null` while empty, the ISO date `YYYY-MM-DD` of a real day, or the very text of the box when
+   * it is no real day (`31/06/2026`, `31/0`): refuse that one with the form's rules, and read the
+   * day with `readIsoDate`.
+   */
   value?: string | null;
   defaultValue?: string | null;
+  /** Told one of the three forms of `value`. */
   onValueChange?: (value: string | null) => void;
   /** Name of the calendar button and of the calendar, e.g. "Chọn ngày". */
   pickerLabel: string;
@@ -40,7 +45,9 @@ type TDateInputProps = Omit<
 };
 
 /**
- * Figma "Date Input": typed as dd/mm/yyyy (slashes added automatically), reported as ISO.
+ * Figma "Date Input": typed as dd/mm/yyyy (slashes added automatically), reported as ISO. A text
+ * that is no real day is reported as typed, never as an empty box, and marks the field once it is
+ * left.
  * The calendar button or Alt+Arrow Down opens the Figma "Calendar" under the field
  * (State=Open); picking a day fills the field and gives it the focus back.
  */
@@ -52,6 +59,7 @@ export const DateInput = ({
   calendarLabels,
   min,
   max,
+  'aria-invalid': isRefused,
   className,
   disabled,
   onBlur,
@@ -66,18 +74,17 @@ export const DateInput = ({
     defaultValue,
     onChange: onValueChange,
   });
-  const [draft, setDraft] = useState<string | null>(null);
   const [isEditing, setIsEditing] = useState(false);
   const { triggerRef, popupRef, isOpen, open, close } = usePopup<true>({
     side: 'bottom',
     align: 'end',
     returnFocusRef: inputRef,
   });
-  const text = draft ?? (current ? formatIsoAsVnDate(current) : '');
-  const isInvalid = !isEditing && text !== '' && parseVnDate(text) === null;
+  const day = readIsoDate(current);
+  const isUnreadable = !isEditing && Boolean(current) && day === null;
 
-  const commit = (iso: string | null) => {
-    if (iso !== current) setCurrent(iso);
+  const commit = (next: string | null) => {
+    if (next !== current) setCurrent(next);
   };
 
   const handleKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
@@ -96,21 +103,20 @@ export const DateInput = ({
     >
       <input
         ref={inputRef}
-        aria-invalid={isInvalid || undefined}
+        // The owner marks the field too, but cannot unmark a text that is no day.
+        aria-invalid={isUnreadable ? true : isRefused}
         className={groupStyles.control}
         disabled={disabled}
         inputMode="numeric"
         onKeyDown={handleKeyDown}
-        value={text}
+        value={formatDayText(current)}
         onBlur={(event) => {
           setIsEditing(false);
-          if (text === '' || parseVnDate(text) !== null) setDraft(null);
           onBlur?.(event);
         }}
         onChange={(event) => {
           const masked = maskVnDateText(event.target.value);
-          setDraft(masked);
-          commit(parseVnDate(masked));
+          commit(masked === '' ? null : (parseVnDate(masked) ?? masked));
         }}
         onFocus={(event) => {
           setIsEditing(true);
@@ -136,9 +142,8 @@ export const DateInput = ({
             autoFocus
             max={max}
             min={min}
-            value={current}
+            value={day}
             onValueChange={(iso) => {
-              setDraft(null);
               commit(iso);
               close(true);
             }}

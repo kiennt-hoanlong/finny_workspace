@@ -1,10 +1,8 @@
-import { useState } from 'react';
-
 import { CURRENCY_NAME_MAX_LENGTH, EApiErrorCode } from '@finny/shared';
 import { useTranslation } from 'react-i18next';
 
 import { LeaveFormQuestion } from '@/features/approval';
-import { hasErrorCode } from '@/lib';
+import { hasErrorCode, useFormLeave } from '@/lib';
 import {
   Button,
   Callout,
@@ -49,12 +47,12 @@ export const CurrencyFormDialog = ({ currency, onClose, onSaved }: ICurrencyForm
   const form = useCurrencyForm(currency);
   const create = useCreateCurrencyMutation(onSaved);
   const update = useUpdateCurrencyMutation(onSaved);
-  const [isAskingToLeave, setIsAskingToLeave] = useState(false);
   const { errors, isDirty } = form.formState;
   const save = currency ? update : create;
   const isEdit = currency !== null;
   // MSG-CHUNG-24 is shown under the code, every other refusal at the foot of the form.
   const isCodeTaken = hasErrorCode(save.error, EApiErrorCode.CurrencyCodeTaken);
+  const leaving = useFormLeave({ isDirty, onClose });
   const errorOf = (name: keyof typeof errors): string | undefined => {
     const message = errors[name]?.message;
     if (message) return t(message);
@@ -65,14 +63,10 @@ export const CurrencyFormDialog = ({ currency, onClose, onSaved }: ICurrencyForm
     if (currency) update.mutate({ code: currency.code, input });
     else create.mutate({ code, ...input });
   };
-  const handleCancel = (): void => {
-    if (isDirty) setIsAskingToLeave(true);
-    else onClose();
-  };
 
   return (
     <>
-      <Dialog open className={styles.dialog} onOpenChange={handleCancel}>
+      <Dialog open className={styles.dialog} onOpenChange={leaving.requestClose}>
         <form noValidate className={styles.dialogForm} onSubmit={form.handleSubmit(handleSave)}>
           <DialogHeader>
             <DialogTitle>
@@ -137,7 +131,7 @@ export const CurrencyFormDialog = ({ currency, onClose, onSaved }: ICurrencyForm
             <Callout title={errorText(save.error)} tone="destructive" />
           ) : null}
           <DialogFooter>
-            <Button onClick={handleCancel} type="button" variant="outline">
+            <Button onClick={leaving.requestClose} type="button" variant="outline">
               {t('action.cancel')}
             </Button>
             <Button disabled={save.isPending} type="submit">
@@ -146,11 +140,7 @@ export const CurrencyFormDialog = ({ currency, onClose, onSaved }: ICurrencyForm
           </DialogFooter>
         </form>
       </Dialog>
-      <LeaveFormQuestion
-        isOpen={isAskingToLeave}
-        onLeave={onClose}
-        onStay={() => setIsAskingToLeave(false)}
-      />
+      <LeaveFormQuestion {...leaving.question} />
     </>
   );
 };

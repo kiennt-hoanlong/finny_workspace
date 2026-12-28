@@ -23,7 +23,10 @@ interface ICashSourceAmountFieldProps {
   errorText: string | undefined;
 }
 
-/** "Mức tồn quỹ tối đa" or "Số dư tối thiểu" (Bảng 4.16 rows 11, 12): an amount, never below 0. */
+/**
+ * "Mức tồn quỹ tối đa" or "Số dư tối thiểu" (Bảng 4.16 rows 11, 12). A minus sign is taken, for 3d to refuse the
+ * amount rather than have the sign dropped in silence.
+ */
 export const CashSourceAmountField = ({
   form,
   name,
@@ -45,6 +48,7 @@ export const CashSourceAmountField = ({
       </FieldLabel>
       <NumberInput
         ref={ref}
+        allowNegative
         aria-invalid={Boolean(errorText)}
         className={cn(isReadOnly && styles.readOnly)}
         fractionDigits={AMOUNT_FRACTION_DIGITS}

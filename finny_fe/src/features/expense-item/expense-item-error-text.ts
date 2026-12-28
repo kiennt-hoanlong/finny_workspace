@@ -1,6 +1,6 @@
 import { EApiErrorCode, EExpenseItemMissing, EExpenseItemStatus } from '@finny/shared';
 
-import { formatVnMomentText, getErrorTextKey, isApiError } from '@/lib';
+import { formatVnMomentText, getWriteErrorText, isApiError } from '@/lib';
 
 import type { TFunction } from 'i18next';
 
@@ -86,7 +86,7 @@ export const getExpenseItemErrorText = (
   context: IExpenseItemErrorTextContext,
 ): string => {
   const { t, tAccount, tCommon, companyName, isAdministrator } = context;
-  if (!isApiError(error)) return tCommon(getErrorTextKey(error));
+  if (!isApiError(error)) return getWriteErrorText(error, tCommon);
   const { code, mentions } = error;
   if (SOMEONE_ELSE_CODES.has(code)) return describeChange(code, mentions, context);
   if (code === EApiErrorCode.ExpenseItemChangedByYou) {
@@ -111,5 +111,5 @@ export const getExpenseItemErrorText = (
   if (code === EApiErrorCode.PermissionDenied) {
     return isAdministrator ? tAccount('error.administrator') : tAccount('error.forbidden');
   }
-  return tCommon(getErrorTextKey(error));
+  return getWriteErrorText(error, tCommon);
 };

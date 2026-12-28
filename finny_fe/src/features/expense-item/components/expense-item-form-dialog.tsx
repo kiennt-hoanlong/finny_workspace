@@ -1,8 +1,7 @@
-import { useState } from 'react';
-
 import { useTranslation } from 'react-i18next';
 
 import { LeaveFormQuestion } from '@/features/approval';
+import { useFormLeave } from '@/lib';
 import {
   Button,
   Callout,
@@ -55,7 +54,6 @@ export const ExpenseItemFormDialog = ({
   const accounts = useSharedAccountChoicesQuery(item?.suggestedAccount ?? null).data ?? [];
   const create = useCreateExpenseItemMutation(onSaved);
   const update = useUpdateExpenseItemMutation(onSaved);
-  const [isAskingToLeave, setIsAskingToLeave] = useState(false);
   const save = item ? update : create;
   // Read while rendering: react-hook-form only tracks the state a render has read.
   const { isDirty } = form.formState;
@@ -63,6 +61,7 @@ export const ExpenseItemFormDialog = ({
   const hasFormRefusal = save.error !== null && getRefusedField(save.error) === undefined;
   const editDescription = item?.isUsed ? 'dialog.editUsedDescription' : 'dialog.editDescription';
 
+  const leaving = useFormLeave({ isDirty, onClose });
   const showRefusal = (error: unknown): void => {
     const field = getRefusedField(error);
     if (!field) return;
@@ -81,14 +80,10 @@ export const ExpenseItemFormDialog = ({
       );
     } else create.mutate(input, options);
   };
-  const handleCancel = (): void => {
-    if (isDirty) setIsAskingToLeave(true);
-    else onClose();
-  };
 
   return (
     <>
-      <Dialog open className={styles.dialog} onOpenChange={handleCancel}>
+      <Dialog open className={styles.dialog} onOpenChange={leaving.requestClose}>
         <form noValidate className={styles.dialogForm} onSubmit={form.handleSubmit(handleSave)}>
           <DialogHeader>
             <DialogTitle>
@@ -109,7 +104,7 @@ export const ExpenseItemFormDialog = ({
           </div>
           {hasFormRefusal ? <Callout title={errorText(save.error)} tone="destructive" /> : null}
           <DialogFooter>
-            <Button onClick={handleCancel} type="button" variant="outline">
+            <Button onClick={leaving.requestClose} type="button" variant="outline">
               {t('action.cancel')}
             </Button>
             <Button disabled={save.isPending} type="submit">
@@ -118,11 +113,7 @@ export const ExpenseItemFormDialog = ({
           </DialogFooter>
         </form>
       </Dialog>
-      <LeaveFormQuestion
-        isOpen={isAskingToLeave}
-        onLeave={onClose}
-        onStay={() => setIsAskingToLeave(false)}
-      />
+      <LeaveFormQuestion {...leaving.question} />
     </>
   );
 };

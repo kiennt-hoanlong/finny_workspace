@@ -22,6 +22,7 @@ import { allow, createCompany, createEmployee, createUser, registerAt } from './
 import { IReply } from './support/api';
 import { ITestApp, startApp } from './support/app';
 import { assertTestDatabase, resetDatabase } from './support/database';
+import { UNREAL_DAYS } from './support/days';
 import {
   addJournalCatalogues,
   dropJournalCatalogues,
@@ -328,6 +329,27 @@ describe('FIN-02 UC 4.15: projects and their sub items', () => {
   });
 
   describe('projects', () => {
+    it('US-02 R57: a day that does not exist adds nothing and leaves the saved dates', async () => {
+      const project = await newProject();
+      const wrong = ['startDate', 'endDate'].flatMap((field) =>
+        [...UNREAL_DAYS, ''].map((day) => ({ [field]: day })),
+      );
+      for (const over of wrong) {
+        const added = await addProject(kt, { code: 'DA-2027-09', ...over });
+        const edited = await editProject(kt, project.id, over);
+        expect([over, added.status, edited.status]).toEqual([over, 400, 400]);
+      }
+      const rows = await app.prisma.project.findMany({
+        select: { startDate: true, endDate: true },
+      });
+      expect(rows).toEqual([
+        { startDate: new Date('2027-01-04'), endDate: new Date('2027-06-30') },
+      ]);
+
+      const cleared = await editProject(kt, project.id, { startDate: null, endDate: null });
+      expect(projectOf(cleared)).toMatchObject({ startDate: null, endDate: null });
+    });
+
     it('E11 offers active customers, active managers and active cost types of level 2', async () => {
       const reply = await app.api.get('/projects/form-options', { token: kt.token });
 

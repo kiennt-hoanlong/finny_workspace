@@ -4,6 +4,7 @@ import { EApprovalRequestKind } from '@finny/shared';
 import { useTranslation } from 'react-i18next';
 
 import { useWithdrawApprovalMutation } from '@/features/approval';
+import { getNoSaveErrorText } from '@/lib';
 import { useToast } from '@mindra-ui';
 
 import { findRestartRefusal, getRowAfterRemoval } from './cash-source-view';
@@ -34,6 +35,7 @@ export type TCashSourceRowAction =
  */
 export const useCashSourceActions = (rows: ICashSource[]) => {
   const { t } = useTranslation('cashSource');
+  const { t: tCommon } = useTranslation('common');
   const { showToast } = useToast();
   const errorText = useCashSourceErrorText();
   const refresh = useRefreshCashSources();
@@ -84,7 +86,7 @@ export const useCashSourceActions = (rows: ICashSource[]) => {
     if (action === 'deactivate') {
       check.mutate(source.id, {
         onSuccess: () => setDialog({ kind: action, source }),
-        onError: (error) => showToast(errorText(error), 'destructive'),
+        onError: (error) => showToast(getNoSaveErrorText(error, tCommon, errorText), 'destructive'),
       });
       return;
     }

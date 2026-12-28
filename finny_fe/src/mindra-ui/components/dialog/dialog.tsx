@@ -3,7 +3,7 @@ import { useId } from 'react';
 import { cn } from '../../utils';
 import { DialogContext, useDialogContext } from './dialog-context';
 import styles from './dialog.module.css';
-import { showAsModal } from './show-as-modal';
+import { useModal } from './use-modal';
 
 import type { ComponentProps, SyntheticEvent } from 'react';
 
@@ -17,9 +17,11 @@ type TDialogProps = Omit<ComponentProps<'dialog'>, 'open'> & {
 export const Dialog = ({ open, onOpenChange, className, children, ...props }: TDialogProps) => {
   const titleId = useId();
   const descriptionId = useId();
+  const modalRef = useModal(open, () => onOpenChange(false));
 
   if (!open) return null;
 
+  // Any other way the browser asks to close, such as the Back gesture of Android.
   const handleCancel = (event: SyntheticEvent<HTMLDialogElement>) => {
     // React passes a nested dialog's cancel up the tree; Escape there is not meant for this one.
     if (event.target !== event.currentTarget) return;
@@ -30,7 +32,7 @@ export const Dialog = ({ open, onOpenChange, className, children, ...props }: TD
   return (
     <DialogContext value={{ titleId, descriptionId }}>
       <dialog
-        ref={showAsModal}
+        ref={modalRef}
         aria-describedby={descriptionId}
         aria-labelledby={titleId}
         className={cn(styles.dialog, className)}

@@ -325,7 +325,7 @@ describe('PartnerCodeChangePage', () => {
 
     const alert = await screen.findByRole('alert');
     expect(alert).toHaveTextContent('Chưa thực hiện được thao tác');
-    expect(alert).toHaveTextContent('Bạn không có quyền thực hiện thao tác này.');
+    expect(alert).toHaveTextContent('Bạn không có quyền làm việc này. Hãy liên hệ quản trị viên');
     expect(screen.getByRole('button', { name: 'Duyệt' })).toBeEnabled();
   });
 

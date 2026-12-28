@@ -26,42 +26,49 @@ const row = (rest: Partial<TFiscalYearRow> = {}): TFiscalYearRow => ({
 
 describe('toFiscalYearView', () => {
   it('H04: counts the locked periods; periods locked from the start lock no field', () => {
-    expect(toFiscalYearView(row(), { id: 'fy-2025', firstPeriodStart: day('2025-07-01') })).toEqual(
-      {
-        id: 'fy-2025',
-        year: 2025,
-        startDate: '2025-01-01',
-        endDate: '2025-12-31',
-        status: ELockStatus.Open,
-        periodCount: 12,
-        lockedPeriodCount: 6,
-        taxNoticeNo: null,
-        taxNoticeDate: null,
-        taxNoticeFile: null,
-        fsIssuedOn: null,
-        fsFile: null,
-        isFirstYear: true,
-        firstPeriodStart: '2025-07-01',
-        areDatesLocked: false,
-        isFirstPeriodLocked: false,
-        updatedAt: new Date('2026-12-17T02:00:00Z'),
-      },
-    );
+    expect(
+      toFiscalYearView(row(), { id: 'fy-2025', firstPeriodStart: day('2025-07-01') }, false),
+    ).toEqual({
+      id: 'fy-2025',
+      year: 2025,
+      startDate: '2025-01-01',
+      endDate: '2025-12-31',
+      status: ELockStatus.Open,
+      periodCount: 12,
+      lockedPeriodCount: 6,
+      taxNoticeNo: null,
+      taxNoticeDate: null,
+      taxNoticeFile: null,
+      fsIssuedOn: null,
+      fsFile: null,
+      isFirstYear: true,
+      firstPeriodStart: '2025-07-01',
+      areDatesLocked: false,
+      isFirstPeriodLocked: false,
+      hasEntries: false,
+      updatedAt: new Date('2026-12-17T02:00:00Z'),
+    });
   });
 
   it('H15 (QT-15 c, QT-14.1 e): a period locked or reopened once locks the dates', () => {
     const locked = row({ periods: [period(ELockStatus.Open, 2), period(ELockStatus.Open)] });
 
     expect(
-      toFiscalYearView(locked, { id: 'fy-2025', firstPeriodStart: day('2025-01-01') }),
-    ).toMatchObject({ areDatesLocked: true, isFirstPeriodLocked: true });
+      toFiscalYearView(locked, { id: 'fy-2025', firstPeriodStart: day('2025-01-01') }, false),
+    ).toMatchObject({ areDatesLocked: true, isFirstPeriodLocked: true, hasEntries: false });
+  });
+
+  it('US-02 H22 (QT-15 c): an entry of the year locks them too, with no period ever locked', () => {
+    expect(
+      toFiscalYearView(row(), { id: 'fy-2025', firstPeriodStart: day('2025-07-01') }, true),
+    ).toMatchObject({ areDatesLocked: true, isFirstPeriodLocked: true, hasEntries: true });
   });
 
   it('only the first year of the company shows the first period kept on Finny', () => {
     const later = row({ id: 'fy-2026', year: 2026 });
 
     expect(
-      toFiscalYearView(later, { id: 'fy-2025', firstPeriodStart: day('2025-07-01') }),
+      toFiscalYearView(later, { id: 'fy-2025', firstPeriodStart: day('2025-07-01') }, false),
     ).toMatchObject({ isFirstYear: false, firstPeriodStart: null });
   });
 
@@ -70,6 +77,7 @@ describe('toFiscalYearView', () => {
     const view = toFiscalYearView(
       row({ taxNoticeDate: day('2025-07-15'), fsIssuedOn: day('2026-03-20'), fsFile: file }),
       { id: 'fy-2025', firstPeriodStart: null },
+      false,
     );
 
     expect(view).toMatchObject({

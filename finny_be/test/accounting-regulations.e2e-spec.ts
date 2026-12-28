@@ -11,6 +11,7 @@ import { allow, IGroup, ISession, openSession, setUpGroup } from './support/acto
 import { IReply, uploadFile } from './support/api';
 import { ITestApp, startApp } from './support/app';
 import { resetDatabase } from './support/database';
+import { UNREAL_DAYS } from './support/days';
 import { BLANK_PDF, composePdf } from './support/documents';
 import {
   fieldsRejectedSchema,
@@ -149,6 +150,28 @@ describe('FIN-02 UC 4.7: accounting regulations', () => {
     expect(fieldsRejectedSchema.parse(early.body).fieldErrors[0]?.code).toBe(
       EApiErrorCode.RegulationAppliesBeforeIssued,
     );
+  });
+
+  it('US-02 R57, R58: a date that does not exist, or none, is saved nowhere', async () => {
+    const regulation = await added(ktt);
+    const wrong = ['issuedOn', 'appliesFrom'].flatMap((field) =>
+      [...UNREAL_DAYS, '', null].map((day) => ({ [field]: day })),
+    );
+    for (const over of wrong) {
+      const created = await add(ktt, { documentNo: '09/2026/QC-HL', ...over });
+      const edited = await app.api.patch(`/accounting-regulations/${regulation.id}`, {
+        ...ktt,
+        ip: IP,
+        body: body(over),
+      });
+      expect([over, created.status, edited.status]).toEqual([over, 400, 400]);
+    }
+    const rows = await app.prisma.accountingRegulation.findMany({
+      select: { issuedOn: true, appliesFrom: true },
+    });
+    expect(rows).toEqual([
+      { issuedOn: new Date('2026-01-02'), appliesFrom: new Date('2026-01-02') },
+    ]);
   });
 
   it('H54, R10 a regulation an account points at keeps its number but takes a new content', async () => {

@@ -3,7 +3,12 @@ import { ECashFlowClassification } from '@finny/shared';
 import { useDebouncedValue } from '@/lib';
 
 import { useJournalEntryPreviewQuery } from '../../hooks';
-import { canPreviewEntry, getEntryLineSlots, toJournalEntryInput } from './entry-input';
+import {
+  canPreviewEntry,
+  dropUnreadableDays,
+  getEntryLineSlots,
+  toJournalEntryInput,
+} from './entry-input';
 
 import type { ICodedRef } from '@finny/shared';
 
@@ -38,7 +43,9 @@ export const useEntryPreview = (
   values: TEntryFormValues,
   extras: IEntryInputExtras,
 ): IEntryPreviewView => {
-  const input = canPreviewEntry(values) ? toJournalEntryInput(values, extras) : null;
+  const input = canPreviewEntry(values)
+    ? toJournalEntryInput(dropUnreadableDays(values), extras)
+    : null;
   // Compared as text: the form gives a new object on every render.
   const text = JSON.stringify(input);
   const isSettled = useDebouncedValue(text, PREVIEW_DELAY_MS) === text;

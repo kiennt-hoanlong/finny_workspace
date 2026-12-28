@@ -11,15 +11,18 @@ export const formatVnNumber = (value: number, fractionDigits: number): string =>
     maximumFractionDigits: fractionDigits,
   }).format(value);
 
+/** A leading minus, "-" or the "\u2212" a paste may hold, or the parenthesis accountants write. */
+const NEGATIVE_START = /^\s*[-\u2212(]/;
+
 /**
  * Keeps only what can be part of a vi-VN number while the user types: digits, group dots,
- * one decimal comma (when decimals are allowed) and a leading minus (when allowed).
+ * one decimal comma (when decimals are allowed) and a leading minus (when allowed; `(5)` reads as `-5`).
  */
 export const sanitizeNumberText = (
   text: string,
   { fractionDigits, allowNegative }: INumberFormatOptions,
 ): string => {
-  const sign = allowNegative && text.trimStart().startsWith('-') ? '-' : '';
+  const sign = allowNegative && NEGATIVE_START.test(text) ? '-' : '';
   const body = text.replace(/[^\d.,]/g, '');
   if (fractionDigits === 0) return sign + body.replaceAll(',', '');
   const [integer = '', ...decimalParts] = body.split(',');

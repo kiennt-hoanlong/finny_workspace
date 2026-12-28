@@ -4,6 +4,7 @@ import { useQueryStates } from 'nuqs';
 
 import { accountListOptions } from '@/features/account';
 import { voucherTypeListOptions } from '@/features/voucher-type';
+import { refreshAfterWrite } from '@/lib';
 
 import {
   createDefaultAccount,
@@ -55,7 +56,7 @@ const useDefaultAccountWrite = <TVariables>(
   return useMutation({
     mutationFn,
     onSuccess: async (saved) => {
-      await queryClient.invalidateQueries({ queryKey: defaultAccountKeys.all });
+      await refreshAfterWrite(queryClient, [defaultAccountKeys.all]);
       onDone(saved);
     },
   });
