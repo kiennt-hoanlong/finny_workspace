@@ -17,13 +17,13 @@ user_story:
     - "Hộp Mở lại kỳ: Enter ở ô chỉ đọc không mở hộp mật khẩu; bấm nút Mở lại kỳ khi lý do trống vẫn báo lỗi ở ô Lý do; Enter trong ô Lý do là xuống dòng; Esc và Không đóng hộp"
     - "Ba hộp xác nhận dùng chung (ConfirmQuestionDialog, AccountConfirmDialog, FiscalYearConfirmDialog) có test giữ: con trỏ ở nút Không trước, Enter chỉ đóng hộp, bấm nút mới làm"
     - "Năm chưa có bút toán và chưa có kỳ từng khóa, đã mở hộp Khóa kỳ hoặc có lệnh khóa bị từ chối: xóa năm, đổi ngày, đổi kỳ đầu tiên thành công (4.3 luồng sửa 1, 4; QT-16)"
-    - "Xóa năm trống thì xóa luôn các lượt đối soát của kỳ trong năm (chủ dự án quyết 28/12/2026). Lượt đã tìm ra hoặc đã đóng một dòng lệch thì giữ cùng dòng lệch, chỉ thôi trỏ tới kỳ"
+    - "Xóa năm trống thì xóa luôn các lượt đối soát của kỳ trong năm (chủ dự án quyết 28/12/2026). Dòng lệch ở kỳ của năm đó, kể cả dòng mang sang từ năm trước, cũng xóa cùng ghi chú và phần gắn tệp (chủ dự án quyết 28/12/2026); tệp gốc giữ lại (FIN-21 QT-22). Lượt đã tìm ra hoặc đã đóng dòng lệch của năm khác thì giữ cùng dòng lệch đó, chỉ thôi trỏ tới kỳ"
     - "Sửa năm, ngày, kỳ đầu tiên: lượt đối soát của các kỳ sinh lại còn nguyên, chỉ thôi trỏ tới kỳ, và vẫn hiện ở lịch sử đối soát (FIN-13 QT-58)"
     - "Lượt của năm khác và lượt Hằng đêm không đổi"
     - "Năm có kỳ từng khóa: bị từ chối như cũ, lượt đối soát giữ nguyên kỳ của nó"
     - "Năm đã có bút toán ở bất kỳ trạng thái nào, kể cả bút toán từng nằm ở kỳ của năm: xóa trả câu 4a; đổi năm, ngày, kỳ đầu tiên trả câu QT-93 h; biểu mẫu Sửa khóa các ô đó (QT-15 c, QT-14.1 e)"
     - "Hộp Sửa nêu đúng lý do khóa ô, nguyên văn issue #16: có bút toán thì nêu bút toán, kể cả khi năm cũng có kỳ từng khóa; chưa có bút toán thì nêu kỳ từng khóa"
-    - "CHƯA ĐẠT: năm trống có dòng lệch mang sang vẫn không xóa, không sửa ngày được (đặc tả: xóa, sửa được vì chưa có bút toán; TC R16)"
+    - "CHƯA ĐẠT: năm chưa có bút toán mà còn dòng lệch ở kỳ của nó thì không sửa được ngày, kỳ đầu tiên (đặc tả: sửa được; TC R17)"
     - "Khóa ngoại nào khác còn chặn việc xóa kỳ hoặc xóa năm thì trả hai câu trên, không trả lỗi 500"
   feasibility:
     verdict: FEASIBLE_WITH_CHANGES
@@ -50,8 +50,8 @@ user_story:
    Cùng câu hỏi cho Ngừng dùng nguồn tiền: thao tác này cũng mở hộp Gửi Tổng giám đốc xác nhận (`ApprovalSendDialog`).
    Best guess: không cho cả hai, vì đó là biểu mẫu nhập lý do và bằng chứng dùng chung của FIN-21 4.9.
 
-3. **Năm trống nhưng có dòng lệch của đối soát: có xóa dòng lệch để xóa, sửa được năm không?** (chờ chủ dự án)
-   Why it matters: CHƯA ĐẠT, năm trống có dòng lệch mang sang vẫn không xóa, không sửa ngày được. Năm 2026 lệch số dư thì đối soát mang chênh lệch cuối kỳ sang mọi kỳ tới ngày hiện tại, kể cả kỳ của năm 2027 chưa từng có bút toán. Hiện xóa bị trả câu 4a, sửa bị trả câu QT-93 h, không dòng nào mất.
+3. **Năm trống còn dòng lệch của đối soát: sửa ngày, kỳ đầu tiên có xóa dòng lệch không?** (chủ dự án mới quyết cho việc xóa năm: xóa luôn)
+   Why it matters: CHƯA ĐẠT: năm chưa có bút toán mà còn dòng lệch ở kỳ của nó thì không sửa được ngày, kỳ đầu tiên. Năm 2026 lệch số dư thì đối soát mang chênh lệch cuối kỳ sang mọi kỳ tới ngày hiện tại, kể cả kỳ của năm 2027 chưa từng có bút toán. Hiện sửa bị trả câu QT-93 h, không dòng nào mất. Cách tránh khi năm nằm đầu hoặc cuối và kỳ của nó không còn số dư lưu: xóa năm rồi mở lại với ngày đúng.
    Dữ liệu phụ khác (dòng số dư bằng 0 của bút toán đã chuyển đi, lượt xuất MISA) chỉ có khi kỳ từng có bút toán, cũng trả hai câu này.
 
 Last synced: 2026-12-28
