@@ -315,4 +315,48 @@ describe('Fund sources: a stop and a correction of the books at once (e2e)', () 
     expect(await readSource(sourceId)).toEqual({ status: 'INACTIVE', balance: 0 });
     expect(await readSource(otherId)).toEqual({ status: 'ACTIVE', balance: -AMOUNT });
   });
+
+  /**
+   * FIN-13, the rules on a catalogue row out of use: "Ghi đảo, hủy | Không xét trạng thái danh mục",
+   * and an amendment only needs a row in use for the field it changes. As when done one by one, the
+   * stopped source may end with a balance.
+   */
+  describe('a correction that comes after the stop is let through', () => {
+    const correctAfterStop = async (correct: () => Promise<IReply>): Promise<void> => {
+      await askStop(sourceId);
+
+      const [stopped, corrected] = await runInOrder(
+        app,
+        holdLog,
+        () => approveStop(sourceId),
+        correct,
+      );
+
+      expect([stopped.status, corrected.status]).toEqual([200, 200]);
+      expect(await readSource(sourceId)).toEqual({ status: 'INACTIVE', balance: AMOUNT });
+    };
+
+    it('the cancellation of an entry', async () => {
+      await post(move('debit', sourceId));
+      const paid = await post(move('credit', sourceId));
+
+      await correctAfterStop(() => cancel(paid));
+    });
+
+    it('the cancellation of a payroll import', async () => {
+      await post(move('debit', sourceId));
+      const importId = await postImportFromSource();
+
+      await correctAfterStop(() =>
+        payrollApi(app, clerk).cancel(importId, { version: 1, reason: 'Nhập nhầm tháng' }),
+      );
+    });
+
+    it('an amendment that moves an entry to a source in use', async () => {
+      await post(move('debit', sourceId));
+      const paid = await post(move('credit', sourceId));
+
+      await correctAfterStop(() => amend(paid, move('credit', otherId)));
+    });
+  });
 });
