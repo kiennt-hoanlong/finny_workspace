@@ -454,7 +454,7 @@ describe('Loại chứng từ, the detail (FIN-02 UC 4.10 bước 2 to 6)', () =
       });
     });
 
-    it('US-22 R04 a lost connection after "Vẫn lưu" closes 3b, keeps the form, and starts over', async () => {
+    it('R51 a lost connection after "Vẫn lưu" closes 3b, keeps the form, and starts over', async () => {
       const { db } = renderType(TU);
       let isOffline = true;
       server.use(
@@ -487,7 +487,7 @@ describe('Loại chứng từ, the detail (FIN-02 UC 4.10 bước 2 to 6)', () =
       expect(await screen.findByText('Đã lưu loại chứng từ TU')).toBeInTheDocument();
     });
 
-    it('US-22 R05 a refusal after "Khai báo quy chế" shows under its field and stays here', async () => {
+    it('R52 a refusal after "Khai báo quy chế" shows under its field and stays here', async () => {
       const { router } = renderType(null);
       server.use(
         http.post('*/api/backend/voucher-types', async ({ request }) => {

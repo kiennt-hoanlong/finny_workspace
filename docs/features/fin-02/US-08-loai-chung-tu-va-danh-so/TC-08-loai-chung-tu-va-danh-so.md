@@ -1,5 +1,5 @@
-Last run: 2026-12-24 (TASK-1247 phần 2: case mới H40, H41, E32, E33; chạy lại H21, H30, H34, E23). Trước đó: 2026-12-23
-Last synced: 2026-12-24
+Last run: 2026-12-28 (sửa lỗi lẻ 28/12/2026: case mới H43, E40, R51, R52, R53). Trước đó: 2026-12-24 (TASK-1247 phần 2: case mới H40, H41, E32, E33; chạy lại H21, H30, H34, E23). Trước đó: 2026-12-23
+Last synced: 2026-12-28
 
 <!-- Mode: Mixed (Browser cho màn hình, Integration cho lệnh gửi thẳng, đồng thời và phần cấp số của FIN-13) -->
 <!-- Nguồn: finny-tai-lieu-ba docs/r0-fin-02.md 4.10, 4.17, QT-43 đến QT-46, QT-70 đến QT-76, QT-93, Bảng 3.1 dòng 25 (bản 61eeb22); sequences.md#19, #20 -->
@@ -155,10 +155,15 @@ Case ghi "API" kiểm bằng lệnh gửi thẳng; "FIN-13" là ghi sổ bút to
 | R46 | Phân quyền | Người dùng có vai trò không có ô Xem FIN-02 mở hai màn hình | Trang không có quyền, nhật ký ghi Bị từ chối | PASS | artifacts/R46-buoc-1-khong-quyen-danh-so.png, artifacts/R46-buoc-2-khong-quyen-loai-chung-tu.png |
 | R47 | Số bút toán, QT-75 | API: thiết lập số bút toán với chu kỳ Theo tháng; với số bắt đầu 5 | Không lưu | PASS | |
 | R48 | QT-73 h | KTT bấm Thiết lập ở PT (chưa có quy tắc); API gửi quy tắc đầu tiên hiệu lực 01/03/2027 | Ô Hiệu lực từ ngày chỉ xem, cố định 01/01/2027; lệnh gửi thẳng không lưu, trả NUMBERING_VALUE_FIXED | PASS | artifacts/R48-buoc-1-hieu-luc-co-dinh.png |
+| R51 | 3b, F1-6 dòng 17, 19 c (chủ dự án chốt 28/12/2026) (sửa lỗi lẻ 28/12/2026) | Sửa TU, đổi Mẫu tự thiết kế sang Có, Lưu; hộp 3b hiện thì ngắt mạng, bấm Vẫn lưu; nối mạng lại, bấm Lưu, bấm Vẫn lưu. Cách kiểm: Trình duyệt + Test | Lần 1: hộp đóng, biểu mẫu còn ở chế độ sửa với giá trị đã nhập, hiện câu mất kết nối (chữ theo FIN-01 mục 6 dòng 17 do PR #195 làm); lần 2: hộp 3b hiện lại, lưu được, câu Đã lưu | PASS (trình duyệt, test) | artifacts/R51-buoc-1-hop-dong-con-du-lieu.png |
+| R52 | 3b, 3a, 19 c (sửa lỗi lẻ 28/12/2026) | Thêm loại chứng từ, hộp 3b hiện; lần gửi sau khi bấm Khai báo quy chế bị từ chối vì trùng mã (3a). Cách kiểm: Test | Hộp đóng; câu 3a dưới ô Mã; dữ liệu giữ; không chuyển sang màn quy chế; hai nút của hộp không còn trên màn hình | PASS (test) |  |
+| R53 | 2.3 dòng 15 (sửa lỗi lẻ 28/12/2026) | Gửi thẳng Thêm loại chứng từ mã "PHIẾU", "PC 01", "PC/01"; gửi thẳng Sửa đổi mã sang "PHIẾU". Cách kiểm: Test | Cả bốn bị từ chối 400, không dòng nào được thêm hay đổi | PASS (e2e) |  |
 | H40 | QT-93 a, 4.17 bước 6 (TASK-1247 phần 2) | Dựng: PT của HL đang dùng gợi ý, chưa cấp số. KT (có Sửa) chọn ô lọc "Đang dùng gợi ý", bấm Thiết lập ở PT, chọn gợi ý thứ hai, bấm Lưu | Hộp đóng; ô lọc tự chuyển sang "Đã tự chọn"; dòng PT hiện và được chọn sẵn; góc màn hình hiện câu đã thiết lập kèm số đầu tiên sẽ cấp | PASS | artifacts/H40-buoc-1-o-loc-da-tu-chon.png |
 | H41 | QT-93 a, 4.17 Xóa bước 2 (TASK-1247 phần 2) | Tiếp H40 (ô lọc "Đã tự chọn"). KTT bấm Xóa ở quy tắc của PT, rồi Xóa ở hộp hỏi | Ô lọc tự chuyển sang "Đang dùng gợi ý"; dòng PT hiện với gợi ý mặc định và được chọn sẵn; góc màn hình hiện câu đã xóa quy tắc | PASS | artifacts/H41-buoc-1-o-loc-goi-y.png |
+| H43 | 2.3 dòng 15 (sửa lỗi lẻ 28/12/2026) | Gửi thẳng Thêm loại chứng từ mã "PC-01_a.b". Cách kiểm: Test | Lưu được | PASS (test) |  |
 | E32 | QT-93 a (TASK-1247 phần 2) | Dựng: TU của HL đang dùng gợi ý, chưa cấp số. Ô lọc "Tất cả"; KT bấm Thiết lập ở TU, lưu | Ô lọc giữ "Tất cả" (dòng còn khớp); dòng TU được chọn sẵn, trạng thái Đã tự chọn | PASS | artifacts/E32-buoc-1-giu-tat-ca.png |
 | E33 | QT-93 a, Đổi từ ngày bước 4 (TASK-1247 phần 2) | Dựng: quy tắc của PC ở HL đã cấp số (đã khóa). Ô lọc "Đã khóa"; KT bấm Đổi từ ngày ở PC, nhập ngày đầu chu kỳ kế tiếp, xác nhận | Ô lọc giữ "Đã khóa" (dòng vẫn có quy tắc đã khóa); dòng PC được chọn sẵn và hiện cả hai quy tắc | PASS | artifacts/E33-buoc-1-giu-da-khoa.png |
+| E40 | 2.3 dòng 15 (sửa lỗi lẻ 28/12/2026) | Loại chứng từ có sẵn trong database với mã "PHIẾU-X" (chèn thẳng); gửi lệnh sửa chỉ đổi tên, giữ mã. Cách kiểm: Test | Từ chối, không lưu: mọi mã nhập qua màn hình đều hợp lệ nên không nới phép kiểm | PASS (e2e) |  |
 
 ## Ảnh chụp
 
@@ -207,3 +212,4 @@ Case ghi "API" kiểm bằng lệnh gửi thẳng; "FIN-13" là ghi sổ bút to
 - R42 (chạy lại 23/12/2026, theo trả lời của BA ở issue #53): nút Xóa hiện cả ở quy tắc đã khóa, bấm thì hộp "Chưa xóa được quy tắc đánh số Phiếu chi" hiện ngay câu 2a. Dữ liệu: đặt `lockedAt` cho quy tắc PC bằng SQL thay cho ghi sổ; bản không có quyền Sửa kiểm bằng cách tắt ô Sửa FIN-02 của mọi vai trò. Gợi ý đã khóa (PT) và quy tắc chưa khóa (GBN) cũng đã bấm thử. Ảnh của các case khác chụp trước khi có nút này ở dòng đã khóa.
 - R30 (chạy lại 23/12/2026, theo trả lời BA-Q-079 ở issue #62): dán "PC-2027-2027" thì ô không nhận và hiện câu 5h; gõ thì ô dừng ở "PC-2027-202". Dán "PC-2027-00001" thì tách thành các ô thành phần; ô Tiền tố không đổi theo chuỗi dán. Ô Mẫu số gợi ý ở 4.10 dùng chung nên chạy giống vậy. Lệnh gửi thẳng không đổi, không chạy lại.
 - TASK-1247 phần 2, case cũ chạy lại: H21, H30, H34, E23.
+- Sửa lỗi lẻ 28/12/2026 (PR #201; đặc tả bản 22596f2): Chạy 28/12/2026 trên app dựng tại chỗ (Postgres 17, dữ liệu từ lệnh setup), Kế toán trưởng của Hoàn Long. R51 trên app dùng Phiếu thu; ảnh R51 chụp trước khi có câu của PR #195 nên còn câu mất kết nối cũ; chạy lại R51 và thay ảnh khi PR đó đã merge. E2e backend `voucher-types` đạt 31 test (có R53, E40). Chủ dự án chốt 28/12/2026: lần lưu sau hộp Chưa có quy chế bị lỗi thì đóng hộp, về biểu mẫu còn dữ liệu kèm câu lỗi (R51, R52), dù FIN-01 mục 6 dòng 19 c ghi "Lỗi thì giữ hộp mở cùng dữ liệu đã nhập". E40 do dev chọn, chưa có trả lời của BA. Các mã V, T trong case là mã của báo cáo rà soát FIN-02 ngày 28/12/2026.

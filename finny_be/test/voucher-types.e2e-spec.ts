@@ -385,7 +385,7 @@ describe('FIN-02 UC 4.10: voucher types (e2e)', () => {
       expect(await app.prisma.voucherType.count({ where: { code: { startsWith: OWN } } })).toBe(0);
     });
 
-    it('US-22 R08 a code with other characters is refused, and nothing is saved', async () => {
+    it('R53 a code with other characters is refused, and nothing is saved', async () => {
       const type = await created();
       for (const code of [`${OWN}PHIẾU`, `${OWN} 01`, `${OWN}/01`]) {
         expect((await api.create(bodyOf({ code }))).status).toBe(400);
@@ -399,7 +399,7 @@ describe('FIN-02 UC 4.10: voucher types (e2e)', () => {
       expect(own).toEqual([{ code: type.code }]);
     });
 
-    it('US-22 E05 a type already holding such a code is not saved with it', async () => {
+    it('E40 a type already holding such a code is not saved with it', async () => {
       const type = await created();
       const code = `${OWN}PHIẾU-X`;
       await app.prisma.voucherType.update({ where: { id: type.id }, data: { code } });

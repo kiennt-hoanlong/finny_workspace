@@ -328,7 +328,7 @@ describe('Danh mục › Hạng mục chi phí (FIN-02 UC 4.8, 4.9)', () => {
     expect(within(dialog).getByLabelText('Tên hạng mục')).toBeInvalid();
   });
 
-  it('US-22 R14 a refused account is right again once the cost element suggests another', async () => {
+  it('R64 a refused account is right again once the cost element suggests another', async () => {
     renderExpenseItems([VP]);
     server.use(
       http.get('*/api/backend/accounts', () =>
@@ -361,7 +361,7 @@ describe('Danh mục › Hạng mục chi phí (FIN-02 UC 4.8, 4.9)', () => {
     expect(account).not.toBeInvalid();
   });
 
-  it('US-22 E10 a refused account stays so when the cost element suggests the same one', async () => {
+  it('E33 a refused account stays so when the cost element suggests the same one', async () => {
     renderExpenseItems([VP]);
     server.use(
       http.get('*/api/backend/accounts', () =>
