@@ -59,7 +59,11 @@ const choice = z.string();
  * 4b: the form leaves it, so the sentence shown is the first of the diagram.
  */
 export const sampleEntryLineFormSchema = z.object({
-  lineNo: z.number().int().min(1, 'error.lineNoInvalid'),
+  // An emptied number box holds NaN.
+  lineNo: z
+    .number({ error: 'error.lineNoRequired' })
+    .int('error.lineNoInvalid')
+    .min(1, 'error.lineNoInvalid'),
   debitAccountId: choice,
   creditAccountId: choice,
   amountMethod: z.union([z.enum(EEntryAmountMethod), z.literal('')]),

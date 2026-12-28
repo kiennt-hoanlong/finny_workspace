@@ -322,6 +322,242 @@ describe('SampleEntriesPage (FIN-02 UC 4.11)', () => {
     expect(name).toHaveAttribute('aria-invalid', 'true');
   });
 
+  describe('US-22: the line numbers (Bảng 4.11b dòng 1, 4e)', () => {
+    const NOT_WHOLE = 'Số thứ tự dòng phải là số nguyên từ 1. Hãy nhập lại';
+    const EMPTY = 'Chưa nhập Số thứ tự dòng. Hãy nhập Số thứ tự dòng';
+
+    /** "Thêm" with four lines, 1 to 4; keeps what is sent, refused with 4e or 4c when asked. */
+    const openWithLines = async (refusal?: { code: EApiErrorCode; at: string[] }) => {
+      renderEntries();
+      const sent: unknown[] = [];
+      server.use(
+        http.post('*/api/backend/sample-entries', async ({ request }) => {
+          sent.push(await request.json());
+          return refusal
+            ? HttpResponse.json(
+                { code: refusal.code, message: 'refused', mentions: refusal.at },
+                { status: 409 },
+              )
+            : HttpResponse.json(NV060, { status: 201 });
+        }),
+      );
+      const dialog = await openAddForm();
+      const add = within(dialog).getByRole('button', { name: 'Thêm dòng' });
+      await userEvent.tripleClick(add);
+      await userEvent.click(add);
+      const numbers = within(dialog).getAllByRole('spinbutton');
+      const type = async (index: number, text: string) => {
+        const box = numbers[index];
+        if (!box) throw new Error(`No line ${index}`);
+        await userEvent.clear(box);
+        if (text) await userEvent.type(box, text);
+      };
+      const areInvalid = () => numbers.map((box) => box.getAttribute('aria-invalid') === 'true');
+      const areAccountsInvalid = () =>
+        within(dialog)
+          .getAllByRole('combobox', { name: /^Tài khoản/ })
+          .map((box) => box.getAttribute('aria-invalid') === 'true');
+      return { dialog, sent, type, areInvalid, areAccountsInvalid };
+    };
+
+    it.each(['0', '-1', '1.5'])('R01 refuses the number %s and sends nothing', async (text) => {
+      const { dialog, sent, type, areInvalid, areAccountsInvalid } = await openWithLines();
+      await type(0, text);
+
+      await press('Lưu', dialog);
+
+      expect(await within(dialog).findByText(NOT_WHOLE)).toBeInTheDocument();
+      expect(areInvalid()).toEqual([true, false, false, false]);
+      expect(areAccountsInvalid()).not.toContain(true);
+      expect(sent).toEqual([]);
+    });
+
+    it('R02 asks for an empty number with MSG-CHUNG-14', async () => {
+      const { dialog, sent, type, areInvalid } = await openWithLines();
+      await type(0, '');
+
+      await press('Lưu', dialog);
+
+      expect(await within(dialog).findByText(EMPTY)).toBeInTheDocument();
+      expect(areInvalid()).toEqual([true, false, false, false]);
+      expect(
+        within(dialog).getByRole('spinbutton', { name: 'Số thứ tự dòng 1' }),
+      ).toHaveAccessibleDescription(EMPTY);
+      expect(sent).toEqual([]);
+    });
+
+    it('E01 says every wrong field at once, each sentence once, and drops a fixed one', async () => {
+      const { dialog, sent, type, areInvalid, areAccountsInvalid } = await openWithLines();
+      await userEvent.clear(within(dialog).getByLabelText('Mã nghiệp vụ'));
+      await type(0, '');
+      await type(1, '0');
+      await type(3, '0');
+
+      await press('Lưu', dialog);
+
+      expect(
+        await within(dialog).findByText('Chưa nhập Mã nghiệp vụ. Hãy nhập Mã nghiệp vụ'),
+      ).toBeInTheDocument();
+      expect(within(dialog).getByText(EMPTY)).toBeInTheDocument();
+      expect(within(dialog).getAllByText(NOT_WHOLE)).toHaveLength(1);
+      expect(areInvalid()).toEqual([true, true, false, true]);
+      expect(areAccountsInvalid()).not.toContain(true);
+      expect(sent).toEqual([]);
+
+      await type(0, '2');
+
+      await waitFor(() => expect(within(dialog).queryByText(EMPTY)).not.toBeInTheDocument());
+      expect(within(dialog).getByText(NOT_WHOLE)).toBeInTheDocument();
+      expect(areInvalid()).toEqual([false, true, false, true]);
+    });
+
+    it('R03 marks the numbers used twice, not the accounts, until one changes (4e)', async () => {
+      const refusal = { code: EApiErrorCode.SampleEntryLineNoTaken, at: ['2'] };
+      const { dialog, type, areInvalid, areAccountsInvalid } = await openWithLines(refusal);
+      await type(2, '2');
+
+      await press('Lưu', dialog);
+
+      const sentence = 'Số thứ tự dòng 2 bị trùng. Hãy đổi số thứ tự';
+      expect(await within(dialog).findByText(sentence)).toBeInTheDocument();
+      expect(areInvalid()).toEqual([false, true, true, false]);
+      expect(areAccountsInvalid()).not.toContain(true);
+
+      await type(2, '5');
+
+      expect(areInvalid()).not.toContain(true);
+      expect(within(dialog).queryByText(sentence)).not.toBeInTheDocument();
+    });
+
+    it('4c still marks the empty accounts, not the numbers', async () => {
+      const refusal = { code: EApiErrorCode.SampleEntryLineAccountMissing, at: [] };
+      const { dialog, areInvalid, areAccountsInvalid } = await openWithLines(refusal);
+
+      await press('Lưu', dialog);
+
+      await within(dialog).findByText(/^Có dòng thiếu tài khoản Nợ hoặc tài khoản Có/);
+      expect(areInvalid()).not.toContain(true);
+      expect(areAccountsInvalid()).not.toContain(false);
+    });
+  });
+
+  describe('US-22: a refusal goes once what it is about changes (FIN-01 mục 6 dòng 8)', () => {
+    /** "Thêm" with `lineCount` empty lines, its "Lưu" refused with `code`. */
+    const openRefused = async (code: EApiErrorCode, mentions: string[], lineCount = 0) => {
+      renderEntries();
+      server.use(
+        http.post('*/api/backend/sample-entries', () =>
+          HttpResponse.json({ code, message: 'refused', mentions }, { status: 409 }),
+        ),
+      );
+      const dialog = await openAddForm();
+      if (lineCount > 0) await press('Thêm dòng', dialog);
+      if (lineCount > 1) await press('Thêm dòng', dialog);
+      await press('Lưu', dialog);
+      return dialog;
+    };
+
+    it.each([
+      ['R10 (4a)', EApiErrorCode.SampleEntryCodeTaken, 'Mã nghiệp vụ', /^Mã nghiệp vụ NV061 đã có/],
+      ['R11 (4d)', EApiErrorCode.SampleEntryNameRequired, 'Tên nghiệp vụ', /^Chưa nhập Tên/],
+    ])('%s leaves its field once it is typed in', async (_name, code, label, sentence) => {
+      const dialog = await openRefused(code, ['NV061']);
+      const box = within(dialog).getByLabelText(label);
+      await within(dialog).findByText(sentence);
+      expect(box).toBeInvalid();
+
+      const other = label === 'Mã nghiệp vụ' ? 'Tên nghiệp vụ' : 'Mã nghiệp vụ';
+      await userEvent.type(within(dialog).getByLabelText(other), 'X');
+      expect(within(dialog).getByText(sentence)).toBeInTheDocument();
+
+      await userEvent.type(box, 'X');
+
+      expect(within(dialog).queryByText(sentence)).not.toBeInTheDocument();
+      expect(box).not.toBeInvalid();
+    });
+
+    it('R12 (4b) goes once a line is added, whose accounts are not marked', async () => {
+      const dialog = await openRefused(EApiErrorCode.SampleEntryNoLines, []);
+      await within(dialog).findByText(/^Nghiệp vụ mẫu chưa có dòng định khoản/);
+
+      await press('Thêm dòng', dialog);
+
+      expect(within(dialog).queryByText(/chưa có dòng định khoản/)).not.toBeInTheDocument();
+      within(dialog)
+        .getAllByRole('combobox', { name: /^Tài khoản/ })
+        .forEach((box) => expect(box).not.toBeInvalid());
+    });
+
+    const isAccountMarked = (dialog: HTMLElement, name: string) =>
+      within(dialog).getByRole('combobox', { name }).getAttribute('aria-invalid') === 'true';
+    const MISSING = /^Có dòng thiếu tài khoản Nợ hoặc tài khoản Có/;
+
+    /** Line 1 complete, line 2 without accounts, refused with 4c. */
+    const openHalfRefused = async () => {
+      const dialog = await openRefused(EApiErrorCode.SampleEntryLineAccountMissing, [], 2);
+      await chooseAccount(dialog, 'Tài khoản Nợ dòng 1', '6427');
+      await chooseAccount(dialog, 'Tài khoản Có dòng 1', '1111');
+      await press('Lưu', dialog);
+      await within(dialog).findByText(MISSING);
+      return dialog;
+    };
+
+    it('R15 (4c) does not come back for a new line that takes the number of a removed one', async () => {
+      const dialog = await openHalfRefused();
+      await press('Xóa dòng 2', dialog);
+      expect(within(dialog).queryByText(MISSING)).not.toBeInTheDocument();
+
+      await press('Thêm dòng', dialog);
+
+      expect(within(dialog).queryByText(MISSING)).not.toBeInTheDocument();
+      expect(isAccountMarked(dialog, 'Tài khoản Nợ dòng 2')).toBe(false);
+    });
+
+    it('R16 (4c) stays when only the number of the line changes', async () => {
+      const dialog = await openHalfRefused();
+
+      const box = within(dialog).getByRole('spinbutton', { name: 'Số thứ tự dòng 2' });
+      await userEvent.type(box, '0');
+
+      expect(box).toHaveValue(20);
+      expect(within(dialog).getByText(MISSING)).toBeInTheDocument();
+      expect(isAccountMarked(dialog, 'Tài khoản Nợ dòng 20')).toBe(true);
+    });
+
+    it('R17 (4c) marks only the accounts sent empty, not those of a line added since', async () => {
+      const dialog = await openHalfRefused();
+
+      await press('Thêm dòng', dialog);
+
+      expect(within(dialog).getByText(MISSING)).toBeInTheDocument();
+      expect(isAccountMarked(dialog, 'Tài khoản Có dòng 2')).toBe(true);
+      expect(isAccountMarked(dialog, 'Tài khoản Nợ dòng 3')).toBe(false);
+      expect(isAccountMarked(dialog, 'Tài khoản Có dòng 3')).toBe(false);
+    });
+
+    it('R13 (4c) stays while an account sent empty still is, then goes for good', async () => {
+      const dialog = await openRefused(EApiErrorCode.SampleEntryLineAccountMissing, [], 2);
+      const isMarked = (name: string) =>
+        within(dialog).getByRole('combobox', { name }).getAttribute('aria-invalid') === 'true';
+      const sentence = /^Có dòng thiếu tài khoản Nợ hoặc tài khoản Có/;
+      await within(dialog).findByText(sentence);
+      await press('Xóa dòng 1', dialog);
+
+      await chooseAccount(dialog, 'Tài khoản Nợ dòng 2', '6427');
+
+      expect(within(dialog).getByText(sentence)).toBeInTheDocument();
+      expect(isMarked('Tài khoản Nợ dòng 2')).toBe(false);
+      expect(isMarked('Tài khoản Có dòng 2')).toBe(true);
+
+      await chooseAccount(dialog, 'Tài khoản Có dòng 2', '1111');
+      expect(within(dialog).queryByText(sentence)).not.toBeInTheDocument();
+
+      await press('Thêm dòng', dialog);
+      expect(within(dialog).queryByText(sentence)).not.toBeInTheDocument();
+      expect(isMarked('Tài khoản Nợ dòng 3')).toBe(false);
+    });
+  });
+
   it('E06 asks MSG-CHUNG-37 before leaving a typed form', async () => {
     renderEntries();
     const dialog = await openAddForm();

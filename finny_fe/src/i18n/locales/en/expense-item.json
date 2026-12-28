@@ -105,7 +105,8 @@
     "atLeastOne": "At least one required document",
     "documents": "Documents",
     "documentCount": "{{count}} documents",
-    "noDocuments": "No documents yet. The item needs at least one required document to be activated.",
+    "noDocuments": "No documents yet.",
+    "documentNeeded": "The item needs at least one required document to be activated.",
     "none": "None",
     "notFound": "This expense item was not found"
   },

@@ -5,7 +5,7 @@ import {
   EExpenseNature,
   EPermissionAction,
 } from '@finny/shared';
-import { screen, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 
@@ -77,7 +77,7 @@ const rowOf = async (code: string) => screen.findByRole('row', { name: new RegEx
 /** Picks `option` in the mindra-ui select named `name`. */
 const choose = async (
   name: string | RegExp,
-  option: string,
+  option: string | RegExp,
   scope: HTMLElement = document.body,
 ) => {
   await userEvent.click(within(scope).getByRole('combobox', { name }));
@@ -326,6 +326,73 @@ describe('Danh mục › Hạng mục chi phí (FIN-02 UC 4.8, 4.9)', () => {
       ),
     ).toBeInTheDocument();
     expect(within(dialog).getByLabelText('Tên hạng mục')).toBeInvalid();
+  });
+
+  it('US-22 R14 a refused account is right again once the cost element suggests another', async () => {
+    renderExpenseItems([VP]);
+    server.use(
+      http.get('*/api/backend/accounts', () =>
+        HttpResponse.json([
+          makeAccount({ id: 'acc-621', code: '621' }),
+          makeAccount({ id: 'acc-622', code: '622' }),
+        ]),
+      ),
+      http.post('*/api/backend/expense-items', () =>
+        refuse(EApiErrorCode.ExpenseItemAccountInactive, ['621']),
+      ),
+    );
+    await rowOf('VP');
+    await userEvent.click(screen.getByRole('button', { name: 'Thêm hạng mục' }));
+    const dialog = screen.getByRole('dialog', { name: 'Thêm hạng mục' });
+    await userEvent.type(within(dialog).getByLabelText('Mã hạng mục'), 'VT');
+    await userEvent.type(within(dialog).getByLabelText('Tên hạng mục'), 'Vật tư');
+    await choose(/Tính chất chi phí/, 'Trực tiếp dịch vụ', dialog);
+    await choose('Yếu tố chi phí', 'Nguyên vật liệu trực tiếp', dialog);
+    const account = within(dialog).getByRole('combobox', { name: 'Tài khoản chi phí gợi ý' });
+    expect(account).toHaveTextContent('621');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Lưu' }));
+    const refusal = await within(dialog).findByText(/^Tài khoản 621 đang ngừng dùng/);
+    expect(account).toBeInvalid();
+
+    await choose('Yếu tố chi phí', 'Nhân công trực tiếp', dialog);
+
+    expect(account).toHaveTextContent('622');
+    await waitFor(() => expect(refusal).not.toBeInTheDocument());
+    expect(account).not.toBeInvalid();
+  });
+
+  it('US-22 E10 a refused account stays so when the cost element suggests the same one', async () => {
+    renderExpenseItems([VP]);
+    server.use(
+      http.get('*/api/backend/accounts', () =>
+        HttpResponse.json([
+          makeAccount({ id: 'acc-621', code: '621' }),
+          makeAccount({ id: 'acc-622', code: '622' }),
+        ]),
+      ),
+      http.post('*/api/backend/expense-items', () =>
+        refuse(EApiErrorCode.ExpenseItemAccountInactive, ['621']),
+      ),
+    );
+    await rowOf('VP');
+    await userEvent.click(screen.getByRole('button', { name: 'Thêm hạng mục' }));
+    const dialog = screen.getByRole('dialog', { name: 'Thêm hạng mục' });
+    await userEvent.type(within(dialog).getByLabelText('Mã hạng mục'), 'VT');
+    await userEvent.type(within(dialog).getByLabelText('Tên hạng mục'), 'Vật tư');
+    await choose(/Tính chất chi phí/, 'Trực tiếp dịch vụ', dialog);
+    await choose('Yếu tố chi phí', 'Nhân công trực tiếp', dialog);
+    await choose('Tài khoản chi phí gợi ý', /^621/, dialog);
+    const account = within(dialog).getByRole('combobox', { name: 'Tài khoản chi phí gợi ý' });
+    expect(account).toHaveTextContent('621');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Lưu' }));
+    const refusal = await within(dialog).findByText(/^Tài khoản 621 đang ngừng dùng/);
+    expect(account).toBeInvalid();
+
+    await choose('Yếu tố chi phí', 'Nguyên vật liệu trực tiếp', dialog);
+
+    expect(account).toHaveTextContent('621');
+    expect(refusal).toBeInTheDocument();
+    expect(account).toBeInvalid();
   });
 
   it('Figma 752:28910: a refused deletion closes the question and says why in the corner', async () => {

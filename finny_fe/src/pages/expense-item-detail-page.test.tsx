@@ -86,6 +86,33 @@ describe('Hạng mục chi phí, trang của một hạng mục (Figma 673:15524
     expect(within(panel).queryByText('Ít nhất một hồ sơ bắt buộc')).not.toBeInTheDocument();
   });
 
+  describe('US-22: "Hồ sơ" with no document (QT-41 b, d)', () => {
+    const NONE = 'Chưa có hồ sơ nào.';
+
+    it.each([
+      ['H01 a group', makeExpenseGroup({ documents: [] })],
+      ['H02 an item not deductible', makeExpenseItem({ isDeductible: false, documents: [] })],
+      ['H03 LUONG', makeExpenseItem({ code: 'LUONG', isSystem: true, documents: [] })],
+      ['H03 CP-DUAN', makeExpenseItem({ code: 'CP-DUAN', isSystem: true, documents: [] })],
+    ])('%s is not asked for a required document', async (_name, item) => {
+      renderDetail(item);
+
+      expect(await screen.findByText(NONE)).toBeInTheDocument();
+      expect(screen.queryByText(/cần ít nhất một hồ sơ bắt buộc/)).not.toBeInTheDocument();
+    });
+
+    it('E02 a deductible item is asked for one', async () => {
+      renderDetail(WAITING);
+
+      expect(
+        await screen.findByText(
+          `${NONE} Hạng mục cần ít nhất một hồ sơ bắt buộc mới kích hoạt được.`,
+        ),
+      ).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Thêm hồ sơ' })).toBeInTheDocument();
+    });
+  });
+
   it('E30 marks the missing reason of an item not deductible', async () => {
     renderDetail(
       makeExpenseItem({

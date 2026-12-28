@@ -107,9 +107,12 @@ export const getStatusFilterAfter = (
   status: ECatalogStatus,
 ): ECatalogStatusFilter => (filter === ECatalogStatusFilter.All ? filter : status);
 
-/** 4.11 bước 3: "Thêm dòng" numbers the line after the largest number. */
+/**
+ * 4.11 bước 3: "Thêm dòng" numbers the line after the largest number. One typed wrong (empty, not
+ * whole) does not count.
+ */
 export const composeNextLineNo = (lineNos: readonly number[]): number =>
-  Math.max(0, ...lineNos) + 1;
+  Math.max(0, ...lineNos.filter(Number.isInteger)) + 1;
 
 export const EMPTY_SAMPLE_ENTRY_FORM: TSampleEntryFormValues = {
   code: '',
