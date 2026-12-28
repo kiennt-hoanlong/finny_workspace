@@ -222,9 +222,7 @@ describe('PartnerImportRowList', () => {
     renderWithProviders(<PartnerImportRowList rows={reviewRows} />);
     const [, error, skipped, pending] = within(screen.getByRole('table')).getAllByRole('row');
 
-    expect(error).toHaveTextContent(
-      '3DT00128ErrorPartner name is missing. Fill in every required field',
-    );
+    expect(error).toHaveTextContent('3DT00128ErrorPartner name is missing. Enter it');
     expect(skipped).toHaveTextContent('4DT00125Minh AnSkippedThe partner code already exists');
     expect(pending).toHaveTextContent(
       '5DT00131Cty Minh AnAwaiting choiceHandle it in the Awaiting choice tab' +

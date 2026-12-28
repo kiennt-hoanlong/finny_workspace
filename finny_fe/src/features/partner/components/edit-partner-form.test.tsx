@@ -177,9 +177,7 @@ describe('EditPartnerForm', () => {
     await userEvent.type(screen.getByLabelText('Email'), 'not-an-email');
     await save();
 
-    expect(
-      await screen.findByText('Enter the tax code. Fill in every required field'),
-    ).toBeInTheDocument();
+    expect(await screen.findByText('The tax code is missing. Enter it')).toBeInTheDocument();
     expect(screen.getByLabelText('Email')).toBeInvalid();
     expect(updates).toEqual([]);
     expect(router.state.location.pathname).toBe('/');

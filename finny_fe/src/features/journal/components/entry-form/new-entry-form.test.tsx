@@ -163,11 +163,9 @@ describe('NewEntryForm', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Lưu nháp' }));
 
     expect(
-      await screen.findByText('Chưa nhập ngày hạch toán. Hãy nhập đủ các trường bắt buộc'),
+      await screen.findByText('Chưa nhập Ngày hạch toán. Hãy nhập Ngày hạch toán'),
     ).toBeInTheDocument();
-    expect(
-      screen.getByText('Chưa nhập tài khoản ở dòng 1. Hãy nhập đủ các trường bắt buộc'),
-    ).toBeInTheDocument();
+    expect(screen.getByText('Dòng 1: chưa chọn Tài khoản. Hãy chọn Tài khoản')).toBeInTheDocument();
     expect(sent).toHaveLength(0);
   });
 

@@ -163,13 +163,13 @@
       "stale": "Someone else has just changed this entry. Reload the page, then edit it"
     },
     "error": {
-      "postingDateRequired": "The posting date is missing. Fill in all required fields",
-      "exchangeRateRequired": "The exchange rate is missing. Fill in all required fields",
-      "accountRequired": "The account of line {{lineNo}} is missing. Fill in all required fields",
-      "debitAccountRequired": "The debit account of line {{lineNo}} is missing. Fill in all required fields",
-      "creditAccountRequired": "The credit account of line {{lineNo}} is missing. Fill in all required fields",
-      "foreignAmountRequired": "Line {{lineNo}} has no foreign amount. Fill in all required fields",
-      "lineRateRequired": "Line {{lineNo}} has no exchange rate. Fill in all required fields",
+      "postingDateRequired": "The posting date is missing. Enter it",
+      "exchangeRateRequired": "The exchange rate is missing. Enter it",
+      "accountRequired": "Line {{lineNo}}: the account is missing. Pick it",
+      "debitAccountRequired": "Line {{lineNo}}: the debit account is missing. Pick it",
+      "creditAccountRequired": "Line {{lineNo}}: the credit account is missing. Pick it",
+      "foreignAmountRequired": "Line {{lineNo}}: the foreign amount is missing. Enter it",
+      "lineRateRequired": "Line {{lineNo}}: the rate is missing. Enter it",
       "ofLine": "Line {{lineNo}}: {{sentence}}"
     },
     "issue": {

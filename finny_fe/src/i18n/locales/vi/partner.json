@@ -147,13 +147,13 @@
       "codeTooLong": "Mã đối tác dài quá {{max}} ký tự. Hãy nhập mã ngắn hơn",
       "codeFormat": "Mã chỉ gồm chữ không dấu, chữ số và các dấu . _ -, bắt đầu bằng chữ hoặc số",
       "codeTaken": "Mã đối tác đã được dùng. Hãy nhập mã khác",
-      "nameRequired": "Chưa nhập Tên đối tác. Hãy nhập đủ các trường bắt buộc",
+      "nameRequired": "Chưa nhập Tên đối tác. Hãy nhập Tên đối tác",
       "taxCodeFormat": "Mã số thuế không đúng định dạng. Hãy nhập 10 chữ số hoặc dạng 0123456789-001 với tổ chức, 10 hoặc 12 chữ số với cá nhân",
-      "taxCodeRequired": "Chưa nhập Mã số thuế. Hãy nhập đủ các trường bắt buộc",
+      "taxCodeRequired": "Chưa nhập Mã số thuế. Hãy nhập Mã số thuế",
       "identityNoFormat": "Số giấy tờ chỉ gồm chữ số và chữ không dấu",
       "maskedNumber": "Hãy nhập đủ số, không để dấu *",
       "roleRequired": "Chưa chọn tư cách. Hãy chọn Là khách hàng, Là nhà cung cấp hoặc cả hai",
-      "internalCompanyRequired": "Chưa nhập Pháp nhân tương ứng. Hãy nhập đủ các trường bắt buộc",
+      "internalCompanyRequired": "Chưa chọn Pháp nhân tương ứng. Hãy chọn Pháp nhân tương ứng",
       "companyUnavailable": "Pháp nhân này không còn hoạt động. Hãy chọn pháp nhân khác",
       "creditDays": "Số ngày được nợ là số nguyên từ 0 đến {{max}}",
       "merged": "Đối tác này đã gộp vào đối tác khác nên không sửa được",
@@ -408,9 +408,9 @@
     "deleting": "Đang xóa…",
     "deleteFailed": "Chưa xóa được tài khoản",
     "error": {
-      "bankRequired": "Chưa nhập Ngân hàng. Hãy nhập đủ các trường bắt buộc",
-      "accountNoRequired": "Chưa nhập Số tài khoản. Hãy nhập đủ các trường bắt buộc",
-      "accountHolderRequired": "Chưa nhập Chủ tài khoản. Hãy nhập đủ các trường bắt buộc",
+      "bankRequired": "Chưa chọn Ngân hàng. Hãy chọn Ngân hàng",
+      "accountNoRequired": "Chưa nhập Số tài khoản. Hãy nhập Số tài khoản",
+      "accountHolderRequired": "Chưa nhập Chủ tài khoản. Hãy nhập Chủ tài khoản",
       "accountNoFormat": "Số tài khoản chỉ gồm chữ số, dài 6 đến 20 chữ số. Hãy nhập lại",
       "merged": "Đối tác này đã gộp vào đối tác khác nên không sửa được tài khoản",
       "inactive": "Tài khoản đang ngừng dùng không đặt làm mặc định được",
@@ -696,7 +696,7 @@
         "suggestion": "Đối tác gợi ý"
       },
       "reason": {
-        "REQUIRED": "Chưa nhập {{column}}. Hãy nhập đủ các trường bắt buộc",
+        "REQUIRED": "Chưa nhập {{column}}. Hãy nhập {{column}}",
         "ROLE_REQUIRED": "Chưa chọn tư cách. Hãy chọn Là khách hàng, Là nhà cung cấp hoặc cả hai",
         "CODE_TOO_LONG": "Mã đối tác dài quá {{codeMax}} ký tự. Hãy nhập mã ngắn hơn",
         "INVALID_TAX_CODE": "Mã số thuế không đúng định dạng. Hãy nhập 10 chữ số hoặc dạng 0123456789-001 với tổ chức, 10 hoặc 12 chữ số với cá nhân",
@@ -715,6 +715,7 @@
         "NOT_PROCESSED": "Chưa nhập: lượt nhập dừng trước dòng này"
       },
       "suggestionMore": "{{partner}} và {{more}} đối tác khác",
+      "notPicked": "Chưa chọn {{column}}. Hãy chọn {{column}}",
       "tooLong": "{{column}} dài quá {{max}} ký tự. Hãy nhập ngắn hơn",
       "result": {
         "IMPORTED": "Đã nhập",

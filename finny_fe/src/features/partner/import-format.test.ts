@@ -56,7 +56,26 @@ describe('formatPartnerImportReason', () => {
         },
         t,
       ),
-    ).toBe('Chưa nhập Tên đối tác. Hãy nhập đủ các trường bắt buộc');
+    ).toBe('Chưa nhập Tên đối tác. Hãy nhập Tên đối tác');
+  });
+
+  it.each([
+    [EPartnerImportColumn.Kind, 'Loại đối tác'],
+    [EPartnerImportColumn.BankShortName, 'Ngân hàng'],
+  ])('asks to choose %s, which takes a value of a list (MSG-CHUNG-15)', (column, label) => {
+    expect(
+      formatPartnerImportReason(
+        {
+          result: EPartnerImportRowResult.Error,
+          reason: {
+            code: EPartnerImportRowReason.Required,
+            column,
+            value: null,
+          },
+        },
+        t,
+      ),
+    ).toBe(`Chưa chọn ${label}. Hãy chọn ${label}`);
   });
 
   it('names the group that is missing from the catalog', () => {

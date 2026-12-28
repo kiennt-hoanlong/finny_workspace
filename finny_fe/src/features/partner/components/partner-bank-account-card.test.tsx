@@ -579,9 +579,7 @@ describe('PartnerBankAccountCard', () => {
 
     // Enter with no row to take does not send the form.
     await userEvent.type(bank, 'vcb{Enter}');
-    expect(
-      within(dialog).queryByText('Pick the bank. Fill in every required field'),
-    ).not.toBeInTheDocument();
+    expect(within(dialog).queryByText('The bank is missing. Pick it')).not.toBeInTheDocument();
   });
 
   it('says in the field and in its list that the bank catalogue could not be read', async () => {
@@ -608,15 +606,9 @@ describe('PartnerBankAccountCard', () => {
 
     await save(dialog);
     // Each empty field says which it is (UC 4.5, 3b): three words, each once.
-    expect(
-      await within(dialog).findByText('Pick the bank. Fill in every required field'),
-    ).toBeInTheDocument();
-    expect(
-      within(dialog).getByText('Enter the account number. Fill in every required field'),
-    ).toBeInTheDocument();
-    expect(
-      within(dialog).getByText('Enter the account holder. Fill in every required field'),
-    ).toBeInTheDocument();
+    expect(await within(dialog).findByText('The bank is missing. Pick it')).toBeInTheDocument();
+    expect(within(dialog).getByText('The account number is missing. Enter it')).toBeInTheDocument();
+    expect(within(dialog).getByText('The account holder is missing. Enter it')).toBeInTheDocument();
     expect(within(dialog).getByRole('combobox', { name: 'Bank' })).toHaveFocus();
 
     await fillAccount(dialog, { number: '12345' });
@@ -711,7 +703,7 @@ describe('PartnerBankAccountCard', () => {
     // An account saved without a holder gets one before it can be saved again (C7).
     await save(dialog);
     expect(
-      await within(dialog).findByText('Enter the account holder. Fill in every required field'),
+      await within(dialog).findByText('The account holder is missing. Enter it'),
     ).toBeInTheDocument();
     await userEvent.type(within(dialog).getByLabelText('Account holder'), '  Ky Thuat Co  ');
     await save(dialog);
@@ -1079,13 +1071,13 @@ describe('PartnerBankAccountCard', () => {
     let dialog = await screen.findByRole('dialog', { name: 'Thêm tài khoản' });
     await userEvent.click(within(dialog).getByRole('button', { name: 'Lưu' }));
     expect(
-      await within(dialog).findByText('Chưa nhập Ngân hàng. Hãy nhập đủ các trường bắt buộc'),
+      await within(dialog).findByText('Chưa chọn Ngân hàng. Hãy chọn Ngân hàng'),
     ).toBeInTheDocument();
     expect(
-      within(dialog).getByText('Chưa nhập Số tài khoản. Hãy nhập đủ các trường bắt buộc'),
+      within(dialog).getByText('Chưa nhập Số tài khoản. Hãy nhập Số tài khoản'),
     ).toBeInTheDocument();
     expect(
-      within(dialog).getByText('Chưa nhập Chủ tài khoản. Hãy nhập đủ các trường bắt buộc'),
+      within(dialog).getByText('Chưa nhập Chủ tài khoản. Hãy nhập Chủ tài khoản'),
     ).toBeInTheDocument();
     await userEvent.type(within(dialog).getByLabelText('Số tài khoản'), '12345');
     await userEvent.click(within(dialog).getByRole('button', { name: 'Lưu' }));

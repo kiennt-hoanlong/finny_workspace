@@ -1202,14 +1202,7 @@ describe('ImportPartnersPage, uploading', () => {
       ]);
       await waitFor(() =>
         expect(readRowTable()).toEqual([
-          [
-            '3',
-            'DT00128',
-            '',
-            'Error',
-            'Partner name is missing. Fill in every required field',
-            '',
-          ],
+          ['3', 'DT00128', '', 'Error', 'Partner name is missing. Enter it', ''],
           ['4', 'DT00125', 'Minh An', 'Skipped', 'The partner code already exists', ''],
           [
             '5',
