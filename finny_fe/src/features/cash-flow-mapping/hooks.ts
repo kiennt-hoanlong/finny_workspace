@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useQueryStates } from 'nuqs';
 
-import { sampleEntryKeys } from '@/features/sample-entry';
+import { refreshAfterWrite } from '@/lib';
 
 import { createCashFlowMapping, deleteCashFlowMapping, updateCashFlowMapping } from './api';
 import {
@@ -32,11 +32,7 @@ const useMappingWrite = <TVariables, TData>(
   return useMutation({
     mutationFn,
     onSuccess: async (data) => {
-      // The sample transactions show the line their cash lines go to (Bảng 4.11a dòng 7).
-      await Promise.all([
-        queryClient.invalidateQueries({ queryKey: cashFlowMappingKeys.all }),
-        queryClient.invalidateQueries({ queryKey: sampleEntryKeys.all }),
-      ]);
+      await refreshAfterWrite(queryClient, [cashFlowMappingKeys.all]);
       onDone(data);
     },
   });

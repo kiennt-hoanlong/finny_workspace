@@ -5,7 +5,13 @@ import {
   EApprovalTargetType,
 } from '@finny/shared';
 
-import { getErrorTextKey, hasErrorCode, isApiError, pickMentionValues } from '@/lib';
+import {
+  getErrorTextKey,
+  getWriteErrorText,
+  hasErrorCode,
+  isApiError,
+  pickMentionValues,
+} from '@/lib';
 
 import type { TFunction } from 'i18next';
 
@@ -107,4 +113,7 @@ export const getApprovalErrorText = (
 ): string =>
   findReopenLacksText(error, kind, t, tCommon) ??
   findApprovalErrorText(error, t) ??
-  tCommon(getErrorTextKey(error));
+  // FIN-21: the sentence of FIN-01 for a company moved in another tab, not the one of FIN-02.
+  (hasErrorCode(error, EApiErrorCode.WorkingCompanyChanged)
+    ? tCommon(getErrorTextKey(error))
+    : getWriteErrorText(error, tCommon));

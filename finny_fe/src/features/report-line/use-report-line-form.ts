@@ -1,4 +1,5 @@
 import {
+  EApiErrorCode,
   getReportLineMethods,
   getReportTerms,
   REPORT_LINE_ACCOUNT_REQUIRED_FIELDS,
@@ -7,6 +8,8 @@ import {
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm, useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
+
+import { hasErrorCode } from '@/lib';
 
 import { getReportLineErrorFields } from './report-line-error-text';
 import { toFormValues } from './report-line-view';
@@ -28,28 +31,50 @@ export const useReportLineForm = (row: IReportLineAccount | null) =>
 
 export type TReportLineForm = ReturnType<typeof useReportLineForm>;
 
-const REQUIRED_ORDER: readonly TReportLineField[] = REPORT_LINE_ACCOUNT_REQUIRED_FIELDS;
+/** Bảng 4.5, in the order of the form. */
+const FIELD_ORDER: readonly TReportLineField[] = [
+  'accountId',
+  'method',
+  'contraAccountId',
+  'sign',
+  'term',
+];
 
 /**
  * Every field marked and the one sentence under the first of them (issue #69 dòng 16), from the
  * check of the form or from the refusal of "Lưu"; a refusal of no field shows above the buttons.
+ * A refused field is marked only while it holds what was sent (FIN-01 mục 6 dòng 8).
  */
-export const useReportLineFieldErrors = (form: TReportLineForm, saveError: unknown) => {
+export const useReportLineFieldErrors = (
+  form: TReportLineForm,
+  saveError: unknown,
+  sentValues: IReportLineAccountFormValues | null,
+) => {
   const { t } = useTranslation('reportLine');
   const errorText = useReportLineErrorText();
   const { errors } = form.formState;
-  const emptyFields = REQUIRED_ORDER.filter((field) => errors[field]);
-  const refusedFields = saveError ? getReportLineErrorFields(saveError) : [];
-  const marked = emptyFields.length > 0 ? emptyFields : refusedFields;
+  const values = form.watch();
+  const refusedFields = getReportLineErrorFields(saveError);
+  const isStillRefused = (field: TReportLineField): boolean =>
+    refusedFields.includes(field) && sentValues?.[field] === values[field];
+  const marked = FIELD_ORDER.filter((field) => errors[field] ?? isStillRefused(field));
   const [first] = marked;
-  const firstMessage = first ? errors[first]?.message : undefined;
   const refusal = saveError ? errorText(saveError) : null;
-  const sentence = firstMessage ? t(firstMessage) : refusal;
+
+  const composeSentence = (): string | null => {
+    const message = first ? errors[first]?.message : undefined;
+    if (message) return t(message);
+    // The refusal names its first empty field, which may have been filled in since.
+    const isEmptyRefused = hasErrorCode(saveError, EApiErrorCode.ReportLineAccountFieldRequired);
+    const field = REPORT_LINE_ACCOUNT_REQUIRED_FIELDS.find((required) => required === first);
+    return isEmptyRefused && field ? t(`error.required.${field}`) : refusal;
+  };
+  const sentence = composeSentence();
 
   return {
     isInvalid: (field: TReportLineField): boolean => marked.includes(field),
     errorOf: (field: TReportLineField): string | null => (field === first ? sentence : null),
-    refusal: marked.length === 0 ? refusal : null,
+    refusal: refusedFields.length === 0 ? refusal : null,
   };
 };
 
@@ -70,18 +95,21 @@ export const useReportLineChoices = (
     return { account, methods: getReportLineMethods(account), terms: getReportTerms(account) };
   };
   const current = readOf(accountId);
+  // As a typed field does: checked again on each change, from the first "Lưu" on.
+  const { isSubmitted } = form.formState;
+  const changed = { shouldDirty: true, shouldValidate: isSubmitted };
 
   const setMethod = (next: IReportLineAccountFormValues['method']): void => {
-    form.setValue('method', next, { shouldDirty: true });
+    form.setValue('method', next, changed);
     if (!takesContraAccount(template, next || null)) form.setValue('contraAccountId', '');
   };
   const setAccount = (id: string): void => {
     const { methods, terms } = readOf(id);
     const values = form.getValues();
-    form.setValue('accountId', id, { shouldDirty: true });
+    form.setValue('accountId', id, changed);
     if (values.method !== '' && !methods.includes(values.method)) setMethod('');
     if (terms.length === 1 || (values.term !== '' && !terms.includes(values.term))) {
-      form.setValue('term', terms.length === 1 ? (terms[0] ?? '') : '', { shouldDirty: true });
+      form.setValue('term', terms.length === 1 ? (terms[0] ?? '') : '', changed);
     }
   };
 

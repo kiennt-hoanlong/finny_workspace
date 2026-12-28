@@ -70,6 +70,11 @@ export class FiscalYearResponseDto implements IFiscalYearView {
   @ApiProperty({ description: 'QT-14.1 e' })
   isFirstPeriodLocked!: boolean;
 
+  @ApiProperty({
+    description: 'The books have an entry of the year, a draft or a cancelled one too',
+  })
+  hasEntries!: boolean;
+
   @ApiProperty({ format: 'date-time' })
   updatedAt!: string;
 }

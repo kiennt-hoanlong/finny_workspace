@@ -37,6 +37,19 @@ describe('ControlSettingValuesService', () => {
     ).resolves.toBe(1);
   });
 
+  it('US-04 H72: reads the value with its version, none when the company never set one', async () => {
+    const updatedAt = new Date('2027-01-12T03:05:00.000Z');
+    companyControlSetting.findUnique.mockResolvedValueOnce({ value: '7', updatedAt });
+    companyControlSetting.findUnique.mockResolvedValueOnce(null);
+    const key = EControlSettingKey.ReminderIntervalDays;
+
+    await expect(service.findCurrent(client, 'hl', key)).resolves.toEqual({ value: 7, updatedAt });
+    await expect(service.findCurrent(client, 'md', key)).resolves.toEqual({
+      value: 5,
+      updatedAt: null,
+    });
+  });
+
   it('H41: reads the reminder days of many companies at once, a default for the others', async () => {
     companyControlSetting.findMany.mockResolvedValue([{ companyId: 'md', value: '2' }]);
 

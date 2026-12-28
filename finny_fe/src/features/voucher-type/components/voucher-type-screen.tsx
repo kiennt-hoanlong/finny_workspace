@@ -4,7 +4,7 @@ import { Link } from 'react-router';
 
 import { useWritePermission } from '@/features/access';
 import { getCompanyShortName, useWorkingCompaniesQuery } from '@/features/auth';
-import { isApiError } from '@/lib';
+import { isApiError, useKeptRead } from '@/lib';
 import { buttonVariants, Callout, Card, cn } from '@mindra-ui';
 
 import { NEW_VOUCHER_TYPE_PATH } from '../config';
@@ -128,19 +128,15 @@ const VoucherTypeListView = ({ rows }: { rows: IVoucherType[] }) => {
  * administrator role, shows its sentence in the page's place.
  */
 export const VoucherTypeScreen = ({ loading, renderError }: IVoucherTypeScreenProps) => {
-  const query = useVoucherTypeListQuery();
+  const { data, failure } = useKeptRead(useVoucherTypeListQuery());
   const errorText = useVoucherTypeErrorText();
 
-  if (query.isPending) return loading;
-  if (query.isError) {
-    if (isApiError(query.error, 403)) {
-      return <Callout title={errorText(query.error)} tone="destructive" />;
+  if (failure) {
+    if (isApiError(failure.error, 403)) {
+      return <Callout title={errorText(failure.error)} tone="destructive" />;
     }
-    const requestId = isApiError(query.error) ? query.error.requestId : undefined;
-    const handleRetry = (): void => {
-      void query.refetch();
-    };
-    return renderError({ onRetry: handleRetry, requestId });
+    return renderError(failure);
   }
-  return <VoucherTypeListView rows={query.data} />;
+  if (!data) return loading;
+  return <VoucherTypeListView rows={data} />;
 };

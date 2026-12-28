@@ -161,8 +161,6 @@
     "PROJECT_SUB_ITEM_COST_TYPE_NOT_ACTIVE": "Cost type {{code}} {{name}} is {{status}}. Choose a cost type in use",
     "PROJECT_SUB_ITEM_COST_TYPE_NOT_ITEM": "The cost type must be a level 2 item, not Project costs or a group. Choose again",
     "PROJECT_SUB_ITEM_IN_USE": "The sub item is in use and cannot be deleted. Deactivate it instead",
-    "PROJECT_SUB_ITEM_STATUS_CHANGED": "Sub item {{name}} is now {{status}}. Reload the page to see the new status",
-    "connectionLost": "Finny cannot be reached. The data is not saved. Check the network, then click Save again",
-    "workingCompanyChanged": "You switched to another company. Open the form again at the company to save in"
+    "PROJECT_SUB_ITEM_STATUS_CHANGED": "Sub item {{name}} is now {{status}}. Reload the page to see the new status"
   }
 }

@@ -46,6 +46,14 @@ type TLookupProps = Omit<
    * focus leaving. Closing drops what was typed, so a caller that searches the server drops it too.
    */
   onOpenChange?: (isOpen: boolean) => void;
+  /**
+   * Set (to '' when there is none) for a field that also takes a text of its own: what is typed is
+   * kept when the list closes instead of dropped. A row or a text, never both: typing lets go of
+   * the row picked, picking a row empties the text.
+   */
+  typedText?: string;
+  /** Told the text at each change of the field, and '' once a row is picked. */
+  onTypedTextChange?: (text: string) => void;
   /** Edge of the field the menu lines up with (Figma Align): `start` (default) or `end`. */
   align?: TPopupAlign;
 };
@@ -71,6 +79,8 @@ export const Lookup = ({
   rankOption,
   formatSelected,
   onOpenChange,
+  typedText,
+  onTypedTextChange,
   align = 'start',
   className,
   onBlur,
@@ -90,7 +100,10 @@ export const Lookup = ({
   const selected = options.find((option) => option.value === current);
   const getSelectedText = (option: ILookupOption): string =>
     isOpen || !formatSelected ? option.code : formatSelected(option);
-  const visible = getVisibleOptions(options, query, filterOption, rankOption);
+  const takesText = typedText !== undefined;
+  // With a row picked the text is not shown, so it filters nothing either.
+  const keptText = takesText && current === null ? typedText : '';
+  const visible = getVisibleOptions(options, query ?? keptText, filterOption, rankOption);
   const getOptionId = (index: number) => `${listboxId}-option-${index}`;
   const activeOption = isOpen ? visible[activeIndex] : undefined;
 
@@ -118,7 +131,16 @@ export const Lookup = ({
   const select = (option: ILookupOption) => {
     setCurrent(option.value);
     onValueChange?.(option.value, option);
+    if (takesText) onTypedTextChange?.('');
     close();
+  };
+
+  const keepText = (text: string) => {
+    if (current !== null) {
+      setCurrent(null);
+      onValueChange?.(null);
+    }
+    onTypedTextChange?.(text);
   };
 
   // A press on the field around the text box (its edge, the ▾) works as on a Select: the text box
@@ -145,6 +167,9 @@ export const Lookup = ({
     } else if (event.key === 'Enter' && activeOption) {
       event.preventDefault();
       select(activeOption);
+    } else if (event.key === 'Enter' && isOpen && takesText) {
+      event.preventDefault();
+      close();
     } else if (event.key === 'Escape' && isOpen) {
       event.preventDefault();
       close();
@@ -173,7 +198,7 @@ export const Lookup = ({
         className={groupStyles.control}
         onKeyDown={handleKeyDown}
         role="combobox"
-        value={query ?? (selected ? getSelectedText(selected) : '')}
+        value={query ?? (selected ? getSelectedText(selected) : keptText)}
         onBlur={(event) => {
           close();
           onBlur?.(event);
@@ -183,6 +208,7 @@ export const Lookup = ({
           setActiveIndex(0);
           setOpen(true);
           onQueryChange?.(event.target.value);
+          if (takesText) keepText(event.target.value);
         }}
         onClick={(event) => {
           // Opens only: clicking again must not throw away what is being typed.

@@ -169,6 +169,8 @@ export interface IAccountingPolicyChoice {
   /** QT-36 a: the year is applied and has a posted entry, so every choice of it stays (5b). */
   isLocked: boolean;
   isAtLaw: boolean;
+  /** When it was last saved (ISO date-time): the version an edit sends back. `null`: suggested. */
+  updatedAt: string | null;
 }
 
 /** "Lựa chọn chính sách" of one fiscal year. */
@@ -181,15 +183,21 @@ export interface IAccountingPolicyYear {
 }
 
 /** Lựa chọn bước 4: the edit form. */
-export interface IUpdatePolicyChoiceInput {
+export interface IPolicyChoiceInput {
   value: string;
   legalBasis: string;
   regulationId: string | null;
   reason: string | null;
 }
 
+/** "Lưu" of one choice of an applied year. */
+export interface IUpdatePolicyChoiceInput extends IPolicyChoiceInput {
+  /** `updatedAt` of the choice as it was read: one saved since then is kept (2.3 dòng 6). */
+  expectedUpdatedAt: string;
+}
+
 /** One of the choices on the screen when "Áp dụng cho năm" is pressed. */
-export interface IApplyPolicyChoiceInput extends IUpdatePolicyChoiceInput {
+export interface IApplyPolicyChoiceInput extends IPolicyChoiceInput {
   key: EAccountingPolicyKey;
 }
 
@@ -202,7 +210,7 @@ export interface IApplyPolicyYearInput {
 }
 
 export interface IPolicyChoiceError {
-  field: keyof IUpdatePolicyChoiceInput;
+  field: keyof IPolicyChoiceInput;
   code: EApiErrorCode;
 }
 
@@ -246,11 +254,11 @@ const findPolicyValueError = (key: EAccountingPolicyKey, raw: string): EApiError
 
 /**
  * Lựa chọn 5a, 5c, 5e, 5f, 5g, every field at once, for the dialog and for the save. A value by
- * law needs neither a regulation nor a reason (QT-35 c, e).
+ * law needs neither a regulation nor a reason (QT-35 c, e); no reason is over 1.000 characters.
  */
 export const findPolicyChoiceErrors = (
   key: EAccountingPolicyKey,
-  input: IUpdatePolicyChoiceInput,
+  input: IPolicyChoiceInput,
 ): IPolicyChoiceError[] => {
   const valueError = findPolicyValueError(key, input.value);
   if (valueError) {
@@ -267,6 +275,9 @@ export const findPolicyChoiceErrors = (
     if (isBlank(input.reason)) {
       errors.push({ field: 'reason', code: EApiErrorCode.PolicyReasonRequired });
     }
+  }
+  if ((input.reason ?? '').trim().length > POLICY_REASON_MAX_LENGTH) {
+    errors.push({ field: 'reason', code: EApiErrorCode.PolicyReasonTooLong });
   }
   return errors;
 };

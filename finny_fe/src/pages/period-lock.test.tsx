@@ -10,6 +10,8 @@ import { http, HttpResponse } from 'msw';
 
 import {
   choosePeriodAction,
+  findToast,
+  focusAsOpened,
   hoanLongFixture,
   makeFiscalYear,
   makeMonthlyPeriods,
@@ -481,6 +483,54 @@ describe('Khóa kỳ (FIN-02 UC 4.4 luồng khóa; Figma 743:99905)', () => {
     expect(screen.queryByRole('dialog', { name: 'Khóa kỳ' })).not.toBeInTheDocument();
   });
 
+  it('US-05 H49, E50 the failure leaves the page once the lock is done, and only then', async () => {
+    const failed = 'Khóa kỳ không thành công, dữ liệu chưa thay đổi. Hãy thử lại';
+    const { db, dialog } = await openLock(makePreview(), {
+      status: 500,
+      body: { code: EApiErrorCode.Internal },
+    });
+    await pressLock(dialog);
+    await screen.findByText(failed);
+
+    answerLock(db);
+    await choosePeriodAction(await augustRow(), 'Khóa kỳ');
+    const again = await screen.findByRole('dialog', { name: 'Khóa kỳ' });
+    await within(again).findByText('1. Mọi kỳ trước đã khóa');
+    expect(screen.getByText(failed)).toBeInTheDocument();
+    await pressLock(again);
+
+    await findToast('Đã khóa kỳ 08/2025 của Hoàn Long');
+    expect(screen.queryByText(failed)).not.toBeInTheDocument();
+  });
+
+  it('US-05 R42 a company gone inactive meanwhile is named in the dialog (MSG-CHUNG-08)', async () => {
+    const { dialog } = await openLock(makePreview(), {
+      status: 403,
+      body: { code: EApiErrorCode.CompanyInactive },
+    });
+
+    await pressLock(dialog);
+
+    expect(
+      await within(dialog).findByText(
+        'Hoàn Long đang ngừng hoạt động nên chỉ xem được. Hãy chờ pháp nhân hoạt động lại',
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it('US-05 R44 a reason the backend finds too long is told by its own sentence', async () => {
+    const { dialog } = await openLock(makePreview(), {
+      status: 400,
+      body: { code: EApiErrorCode.PeriodLockReasonTooLong },
+    });
+
+    await pressLock(dialog);
+
+    expect(
+      await within(dialog).findByText('Lý do tối đa 1.000 ký tự. Hãy rút gọn'),
+    ).toBeInTheDocument();
+  });
+
   it('R25 cuts a pasted reason at 1.000 characters and says so', async () => {
     const { dialog } = await openLock();
     const box = within(dialog).getByLabelText('Lý do');
@@ -492,5 +542,85 @@ describe('Khóa kỳ (FIN-02 UC 4.4 luồng khóa; Figma 743:99905)', () => {
     expect(
       within(dialog).getByText('Lý do tối đa 1.000 ký tự, phần thừa đã bị cắt. Hãy kiểm tra lại'),
     ).toBeInTheDocument();
+  });
+
+  describe('only the button locks (US-05; mục 2.3 dòng 8)', () => {
+    const LOCKED = 'Đã khóa kỳ 08/2025 của Hoàn Long';
+
+    it('US-05 H47 Enter as the dialog opens locks nothing; the button does', async () => {
+      const { dialog, bodies } = await openLock();
+      expect(focusAsOpened(dialog)).toBe(within(dialog).getByLabelText('Kỳ kế toán'));
+
+      await userEvent.keyboard('{Enter}');
+      // Typed after Enter: a lock Enter had sent would carry no reason.
+      await userEvent.type(within(dialog).getByLabelText('Lý do'), 'Bấm nút');
+      expect(dialog).toBeInTheDocument();
+      expect(bodies).toEqual([]);
+      await pressLock(dialog);
+
+      expect(await screen.findByText(LOCKED)).toBeInTheDocument();
+      expect(bodies).toEqual([{ reason: 'Bấm nút' }]);
+      expect(screen.queryByRole('dialog', { name: 'Khóa kỳ' })).not.toBeInTheDocument();
+    });
+
+    it('US-05 E45 Enter in "Lý do" starts a new line', async () => {
+      const { dialog, bodies } = await openLock();
+      const box = within(dialog).getByLabelText('Lý do');
+
+      await userEvent.type(box, 'Dòng một{Enter}Dòng hai');
+
+      expect(box).toHaveValue('Dòng một\nDòng hai');
+      expect(dialog).toBeInTheDocument();
+      expect(bodies).toEqual([]);
+    });
+
+    it('US-05 E47 Esc closes, and so does "Không" when it is opened again; nothing is sent', async () => {
+      const { dialog, bodies } = await openLock();
+      focusAsOpened(dialog);
+
+      await userEvent.keyboard('{Escape}');
+      expect(screen.queryByRole('dialog', { name: 'Khóa kỳ' })).not.toBeInTheDocument();
+
+      await choosePeriodAction(await augustRow(), 'Khóa kỳ');
+      const again = await screen.findByRole('dialog', { name: 'Khóa kỳ' });
+      await userEvent.click(within(again).getByRole('button', { name: 'Không' }));
+      expect(screen.queryByRole('dialog', { name: 'Khóa kỳ' })).not.toBeInTheDocument();
+      expect(bodies).toEqual([]);
+    });
+
+    it('US-05 E48 Enter on the button reached by Tab is a press of it', async () => {
+      const { dialog, bodies } = await openLock();
+      focusAsOpened(dialog);
+
+      // "Thao tác", "Lý do", "Không", then the button.
+      await userEvent.tab();
+      await userEvent.tab();
+      await userEvent.tab();
+      await userEvent.tab();
+      expect(within(dialog).getByRole('button', { name: 'Khóa kỳ' })).toHaveFocus();
+      await userEvent.keyboard('{Enter}');
+
+      expect(await screen.findByText(LOCKED)).toBeInTheDocument();
+      expect(bodies).toEqual([{ reason: null }]);
+    });
+
+    it('US-05 E49 with a condition not met, Enter locks nothing and the button stays off', async () => {
+      const { dialog, bodies } = await openLock(
+        makePreview({
+          areConditionsMet: false,
+          conditions: makeConditions({
+            [EPeriodLockConditionCode.NoDraftEntries]: ['2025-08', '3'],
+          }),
+        }),
+      );
+      focusAsOpened(dialog);
+
+      await userEvent.keyboard('{Enter}');
+      await userEvent.type(within(dialog).getByLabelText('Lý do'), 'Thử');
+
+      expect(dialog).toBeInTheDocument();
+      expect(within(dialog).getByRole('button', { name: 'Khóa kỳ' })).toBeDisabled();
+      expect(bodies).toEqual([]);
+    });
   });
 });

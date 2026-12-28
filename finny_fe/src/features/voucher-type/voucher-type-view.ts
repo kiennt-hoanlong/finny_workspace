@@ -110,6 +110,7 @@ const EMPTY_VALUES: IVoucherTypeFormValues = {
   isDirectPosting: false,
   defaultResetCycle: ENumberResetCycle.Yearly,
   suggestedPattern: '',
+  patternUnread: '',
   suggestedSeqLength: '',
 };
 
@@ -126,6 +127,7 @@ export const toVoucherTypeFormValues = (type: IVoucherType | null): IVoucherType
         isDirectPosting: type.isDirectPosting,
         defaultResetCycle: type.defaultResetCycle,
         suggestedPattern: type.suggestedPattern,
+        patternUnread: '',
         suggestedSeqLength: String(type.suggestedSeqLength),
       }
     : EMPTY_VALUES;

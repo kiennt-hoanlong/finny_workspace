@@ -59,5 +59,7 @@ describe('getDueDateOfPartner', () => {
       null,
     );
     expect(getDueDateOfPartner('331', null, terms)).toBeNull();
+    // FIN-02 US-02 E35: a text that is no day brings nothing, and does not throw.
+    expect(getDueDateOfPartner('331', '31/06/2027', terms)).toBeNull();
   });
 });

@@ -1,11 +1,10 @@
-import { useState } from 'react';
-
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 
 import { ApprovalTextField, LeaveFormQuestion } from '@/features/approval';
 import { getCompanyShortName, useWorkingCompaniesQuery } from '@/features/auth';
+import { useFormLeave } from '@/lib';
 import {
   Button,
   Callout,
@@ -81,7 +80,6 @@ export const AttachmentRuleDialog = ({
   const create = useCreateAttachmentRuleMutation(onDone);
   const update = useUpdateAttachmentRuleMutation(onDone);
   const save = isAdd ? create : update;
-  const [isAskingToLeave, setIsAskingToLeave] = useState(false);
   const { errors, isDirty } = form.formState;
   const companyError = errors.companyId?.message;
   const noteError = errors.note?.message;
@@ -91,20 +89,17 @@ export const AttachmentRuleDialog = ({
         type: type.name,
       })
     : t('rule.add');
+  const leaving = useFormLeave({ isDirty, onClose });
 
   const handleSave = ({ companyId, attachmentRequired, note }: TRuleOutput): void => {
     if (rule)
       update.mutate({ typeId: type.id, ruleId: rule.id, input: { attachmentRequired, note } });
     else create.mutate({ typeId: type.id, input: { companyId, attachmentRequired, note } });
   };
-  const handleCancel = (): void => {
-    if (isDirty) setIsAskingToLeave(true);
-    else onClose();
-  };
 
   return (
     <>
-      <Dialog open className={styles.dialog} onOpenChange={handleCancel}>
+      <Dialog open className={styles.dialog} onOpenChange={leaving.requestClose}>
         <form noValidate className={styles.dialogForm} onSubmit={form.handleSubmit(handleSave)}>
           <DialogHeader>
             <DialogTitle>{title}</DialogTitle>
@@ -146,7 +141,7 @@ export const AttachmentRuleDialog = ({
           />
           {save.error ? <Callout title={errorText(save.error)} tone="destructive" /> : null}
           <DialogFooter>
-            <Button onClick={handleCancel} type="button" variant="outline">
+            <Button onClick={leaving.requestClose} type="button" variant="outline">
               {t('action.cancel')}
             </Button>
             <Button disabled={save.isPending} type="submit">
@@ -155,11 +150,7 @@ export const AttachmentRuleDialog = ({
           </DialogFooter>
         </form>
       </Dialog>
-      <LeaveFormQuestion
-        isOpen={isAskingToLeave}
-        onLeave={onClose}
-        onStay={() => setIsAskingToLeave(false)}
-      />
+      <LeaveFormQuestion {...leaving.question} />
     </>
   );
 };

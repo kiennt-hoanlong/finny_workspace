@@ -1,5 +1,7 @@
 import { queryOptions } from '@tanstack/react-query';
 
+import { KEPT_AFTER_WRITE } from '@/lib';
+
 import { checkScreenAccess, getApprovalAccess } from './api';
 
 import type { IScreenCheckInput } from '@finny/shared';
@@ -28,6 +30,7 @@ export const screenCheckOptions = (input: IScreenCheckInput) =>
     queryKey: accessKeys.screenCheck(input),
     queryFn: () => checkScreenAccess(input),
     staleTime: Infinity,
+    meta: KEPT_AFTER_WRITE,
     gcTime: 0,
     retry: false,
     retryOnMount: false,

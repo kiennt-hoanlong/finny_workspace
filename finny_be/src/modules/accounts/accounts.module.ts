@@ -16,6 +16,7 @@ import { AccountLinksService } from './account-links.service';
 import { AccountReadsService } from './account-reads.service';
 import { AccountStatusService } from './account-status.service';
 import { AccountUsabilityService } from './account-usability.service';
+import { AccountVersionsService } from './account-versions.service';
 import { AccountWritesService } from './account-writes.service';
 import { AccountsController } from './accounts.controller';
 
@@ -43,6 +44,7 @@ import { AccountsController } from './accounts.controller';
     AccountControlNoticesService,
     AccountLinksService,
     AccountUsabilityService,
+    AccountVersionsService,
   ],
   exports: [AccountLinksService, AccountChainsModule, AccountUsabilityService],
 })

@@ -32,12 +32,11 @@ export const SampleEntryAccountCell = ({
   const {
     field: { ref, name, value, onChange, onBlur },
   } = useController({ control: form.control, name: `lines.${index}.${side}` });
-  const isMissing = isInvalid && value === '';
 
   return (
     <Lookup
       ref={ref}
-      aria-invalid={isMissing}
+      aria-invalid={isInvalid}
       aria-label={label}
       className={styles.account}
       codeLabel={t('line.accountCode')}

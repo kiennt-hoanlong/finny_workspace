@@ -1215,7 +1215,7 @@ describe('PartnerBankAccountCard when the backend refuses a user it shows the bu
    * no write cell of FIN-03 and so shows them no button.
    */
   const refuse = () => HttpResponse.json({ code: EApiErrorCode.PermissionDenied }, { status: 403 });
-  const NO_PERMISSION = 'You do not have permission to do this.';
+  const NO_PERMISSION = 'You do not have permission to do this. Contact your administrator';
 
   beforeEach(() => {
     signInWith(fin03Cells(EPermissionAction.Update, EPermissionAction.Delete));

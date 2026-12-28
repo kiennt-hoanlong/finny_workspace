@@ -238,3 +238,8 @@
 .menuItemHint {
   color: var(--mindra-muted-foreground);
 }
+
+.cutNote {
+  margin: 0;
+  color: var(--mindra-destructive);
+}

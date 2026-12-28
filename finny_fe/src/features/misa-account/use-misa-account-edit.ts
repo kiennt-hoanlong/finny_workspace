@@ -2,8 +2,6 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { useController, useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 
-import { isConnectionLost } from '@/lib';
-
 import { useFinnyAccountChoicesQuery, useUpdateMisaAccountMutation } from './hooks';
 import { getFinnyAccountErrorText } from './misa-account-error-text';
 import { misaAccountFormSchema } from './schemas';
@@ -48,9 +46,7 @@ export const useMisaAccountEdit = (row: IMisaAccount, onSaved: TMisaAccountSaved
   const refusedNow = isAsSent ? (refused ?? undefined) : undefined;
 
   const saveError = update.error && refused === null ? errorText(update.error) : null;
-  const isOffline = choices.isError && isConnectionLost(choices.error);
-  const choicesError = choices.isError && !isOffline ? errorText(choices.error) : null;
-  const reload = (): void => {
+  const reloadChoices = (): void => {
     void choices.refetch();
   };
 
@@ -62,10 +58,12 @@ export const useMisaAccountEdit = (row: IMisaAccount, onSaved: TMisaAccountSaved
     isDirty: formState.isDirty,
     isSaving: update.isPending,
     fieldError: required ? t(required, { code: row.code }) : refusedNow,
-    /** Why nothing was saved, or why the accounts could not be read. */
-    dialogError: saveError ?? choicesError,
-    /** The accounts could not be read since Finny did not answer: asks for them again. */
-    reloadChoices: isOffline ? reload : null,
+    /** Why nothing was saved. */
+    saveError,
+    /** Why the accounts could not be read. */
+    choicesError: choices.error,
+    describeError: errorText,
+    reloadChoices,
     submit: handleSubmit(({ finnyAccountId }) =>
       update.mutate({ id: row.id, input: { finnyAccountId, expectedUpdatedAt: row.updatedAt } }),
     ),

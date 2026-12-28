@@ -30,6 +30,7 @@ const user = {
   activeCompany: { id: COMPANY_ID, code: 'HL', name: 'Hoan Long', shortName: null, isActive: true },
   mustChangePassword: false,
   permissions: ['FIN-01.view'],
+  rootPermissions: ['FIN-02.view'],
   isAdministrator: false,
   isActiveDirector: false,
   hasResigned: false,
@@ -142,6 +143,26 @@ describe('POST /api/auth/login', () => {
       user: { ...user, isActiveDirector: told },
       notice: null,
     });
+  });
+
+  it('tells no cell at Hoàn Long for a backend from before the field (FIN-02 US-01 E49)', async () => {
+    server.use(
+      http.post(`${API}/auth/login`, () =>
+        HttpResponse.json({
+          success: true,
+          data: {
+            user: { ...user, rootPermissions: undefined },
+            notice: null,
+            accessToken: 'a-1',
+            refreshToken: 'r-1',
+          },
+        }),
+      ),
+    );
+
+    const response = await post('/api/auth/login', { body: credentials });
+
+    expect(await response.json()).toEqual({ user: { ...user, rootPermissions: [] }, notice: null });
   });
 
   it.each([EApiErrorCode.LoginLocked, EApiErrorCode.LoginLockStarted])(

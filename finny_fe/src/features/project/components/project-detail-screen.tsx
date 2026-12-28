@@ -2,7 +2,7 @@ import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router';
 
 import { useSessionQuery } from '@/features/auth';
-import { isApiError } from '@/lib';
+import { isApiError, useKeptRead } from '@/lib';
 import { Badge, Button, Callout, Card, cn, useToast } from '@mindra-ui';
 
 import { PROJECT_PARAMS, PROJECTS_PATH } from '../config';
@@ -120,20 +120,16 @@ export const ProjectDetailScreen = ({
   notFound,
   renderError,
 }: IProjectDetailScreenProps) => {
-  const query = useProjectQuery(id);
+  const { data, failure } = useKeptRead(useProjectQuery(id));
   const errorText = useProjectErrorText();
 
-  if (query.isPending) return loading;
-  if (query.isError) {
-    if (isApiError(query.error, 404)) return notFound;
-    if (isApiError(query.error, 403)) {
-      return <Callout title={errorText(query.error)} tone="destructive" />;
+  if (failure) {
+    if (isApiError(failure.error, 404)) return notFound;
+    if (isApiError(failure.error, 403)) {
+      return <Callout title={errorText(failure.error)} tone="destructive" />;
     }
-    const requestId = isApiError(query.error) ? query.error.requestId : undefined;
-    const handleRetry = (): void => {
-      void query.refetch();
-    };
-    return renderError({ onRetry: handleRetry, requestId });
+    return renderError(failure);
   }
-  return <ProjectDetailView project={query.data} />;
+  if (!data) return loading;
+  return <ProjectDetailView project={data} />;
 };

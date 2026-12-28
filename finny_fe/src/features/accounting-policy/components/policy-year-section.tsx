@@ -2,12 +2,11 @@ import { EAuditModule, EPermissionAction } from '@finny/shared';
 import { useTranslation } from 'react-i18next';
 
 import { useWritePermission } from '@/features/access';
-import { LeaveFormQuestion } from '@/features/approval';
-import { getFieldErrors, isApiError } from '@/lib';
+import { getFieldErrors, useKeptRead } from '@/lib';
 import { Button, Callout, Card, cn, useToast } from '@mindra-ui';
 
 import { usePolicyYearQuery } from '../hooks';
-import { findApplyErrorText } from '../policy-error-text';
+import { useApplyErrorText } from '../use-policy-error-text';
 import { usePolicyYearEditor } from '../use-policy-year-editor';
 import styles from './accounting-policy.module.css';
 import { PolicyChoiceDialog } from './policy-choice-dialog';
@@ -29,7 +28,7 @@ interface IPolicyYearSectionProps extends IAccountingPolicyScreenProps {
 
 const PolicyYearCard = ({ company, data }: IPolicyYearCardProps) => {
   const { t } = useTranslation('accountingPolicy');
-  const { t: tCommon } = useTranslation('common');
+  const errorText = useApplyErrorText();
   const { showToast } = useToast();
   const canChange = useWritePermission(EAuditModule.Fin02, EPermissionAction.ChangePolicy);
   const { year, isApplied } = data;
@@ -41,9 +40,7 @@ const PolicyYearCard = ({ company, data }: IPolicyYearCardProps) => {
   const lockedCount = choices.filter((choice) => choice.isFixed || choice.isLocked).length;
   // A refusal of the values is said at their rows.
   const applyRefusal =
-    apply.error && getFieldErrors(apply.error).length === 0
-      ? findApplyErrorText(apply.error, t, tCommon)
-      : null;
+    apply.error && getFieldErrors(apply.error).length === 0 ? errorText(apply.error) : null;
   const notAppliedKey = canChange ? 'policy.notApplied' : 'policy.notAppliedReadOnly';
 
   return (
@@ -87,7 +84,6 @@ const PolicyYearCard = ({ company, data }: IPolicyYearCardProps) => {
           year={year}
         />
       ) : null}
-      <LeaveFormQuestion {...editor.leaveQuestion} />
     </Card>
   );
 };
@@ -103,18 +99,11 @@ export const PolicyYearSection = ({
   loading,
   renderError,
 }: IPolicyYearSectionProps) => {
-  const query = usePolicyYearQuery(fiscalYearId);
+  const { data, failure } = useKeptRead(usePolicyYearQuery(fiscalYearId), {
+    isKeptWhenRefused: true,
+  });
 
-  if (query.isPending) return loading;
-  // Read before, the choices stay when reading them again fails, with what was changed on them.
-  if (query.isLoadingError) {
-    const requestId = isApiError(query.error) ? query.error.requestId : undefined;
-    return renderError({
-      onRetry: () => {
-        void query.refetch();
-      },
-      requestId,
-    });
-  }
-  return <PolicyYearCard company={company} data={query.data} />;
+  if (failure) return renderError(failure);
+  if (!data) return loading;
+  return <PolicyYearCard company={company} data={data} />;
 };

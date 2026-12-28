@@ -1,9 +1,8 @@
-import { useState } from 'react';
-
 import { useTranslation } from 'react-i18next';
 
 import { LeaveFormQuestion } from '@/features/approval';
 import { useSessionQuery } from '@/features/auth';
+import { useFormLeave } from '@/lib';
 import {
   Button,
   Callout,
@@ -61,26 +60,22 @@ export const DefaultAccountFormDialog = ({
   const accounts = useAccountChoicesQuery().data ?? [];
   const create = useCreateDefaultAccountMutation((saved) => onSaved(saved, true));
   const update = useUpdateDefaultAccountMutation((saved) => onSaved(saved, false));
-  const [isAskingToLeave, setIsAskingToLeave] = useState(false);
   const save = row ? update : create;
   // Read during render: react-hook-form only tracks the parts of formState read here.
   const { isDirty } = form.formState;
   const errorField = getDefaultAccountErrorField(save.error);
   const serverErrorOf = (field: TDefaultAccountErrorField): string | null =>
     save.error && errorField === field ? errorText(save.error) : null;
+  const leaving = useFormLeave({ isDirty, onClose });
 
   const handleSave = (input: IDefaultAccountInput): void => {
     if (row) update.mutate({ id: row.id, input });
     else create.mutate(input);
   };
-  const handleCancel = (): void => {
-    if (isDirty) setIsAskingToLeave(true);
-    else onClose();
-  };
 
   return (
     <>
-      <Dialog open className={styles.dialog} onOpenChange={handleCancel}>
+      <Dialog open className={styles.dialog} onOpenChange={leaving.requestClose}>
         <form noValidate className={styles.dialogForm} onSubmit={form.handleSubmit(handleSave)}>
           <DialogHeader>
             <DialogTitle>{row ? t('dialog.editTitle') : t('dialog.addTitle')}</DialogTitle>
@@ -98,7 +93,7 @@ export const DefaultAccountFormDialog = ({
             <Callout title={errorText(save.error)} tone="destructive" />
           ) : null}
           <DialogFooter>
-            <Button onClick={handleCancel} type="button" variant="outline">
+            <Button onClick={leaving.requestClose} type="button" variant="outline">
               {t('action.cancel')}
             </Button>
             <Button disabled={save.isPending} type="submit">
@@ -107,11 +102,7 @@ export const DefaultAccountFormDialog = ({
           </DialogFooter>
         </form>
       </Dialog>
-      <LeaveFormQuestion
-        isOpen={isAskingToLeave}
-        onLeave={onClose}
-        onStay={() => setIsAskingToLeave(false)}
-      />
+      <LeaveFormQuestion {...leaving.question} />
     </>
   );
 };

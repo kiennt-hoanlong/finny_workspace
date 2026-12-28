@@ -2,6 +2,7 @@ import { EApiErrorCode } from '@finny/shared';
 
 import { createI18n } from '@/i18n';
 import { ApiError, NetworkError } from '@/lib';
+import { WRITE_ERROR_CASES } from '@/test-utils';
 
 import {
   getCashFlowMappingErrorFields,
@@ -130,6 +131,10 @@ describe('getCashFlowMappingErrorText (UC 4.19)', () => {
       context.tAccount('error.administrator'),
     );
     expect(textOf(denied)).toBe(context.tAccount('error.forbidden'));
+  });
+
+  it.each(WRITE_ERROR_CASES)('says %s', (_, error, sentence) => {
+    expect(textOf(error)).toBe(sentence);
   });
 });
 

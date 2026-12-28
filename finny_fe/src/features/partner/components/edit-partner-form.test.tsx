@@ -335,7 +335,9 @@ describe('EditPartnerForm', () => {
     await save();
 
     expect(await screen.findByText('The partner was not saved')).toBeInTheDocument();
-    expect(screen.getByText('You do not have permission to do this.')).toBeInTheDocument();
+    expect(
+      screen.getByText('You do not have permission to do this. Contact your administrator'),
+    ).toBeInTheDocument();
   });
 
   it('says that a partner merged in the meantime can no longer change', async () => {

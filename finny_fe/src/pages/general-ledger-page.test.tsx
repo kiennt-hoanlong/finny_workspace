@@ -9,11 +9,13 @@ import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 
 import {
+  dayInvalidText,
   expectRefusedPage,
   ledgerExportFileNameFixture,
   makeAccount,
   mindraFixture,
   renderWithProviders,
+  retypeDay,
   server,
   signInWith,
 } from '@/test-utils';
@@ -345,5 +347,34 @@ describe('GeneralLedgerPage', () => {
     );
     renderPage(PAYABLES);
     expect(await screen.findByText(REFUSAL)).toBeInTheDocument();
+  });
+
+  it('FIN-02 US-02 E38 keeps the ledger on a day that does not exist, and says so once the box is left', async () => {
+    renderPage(PAYABLES);
+    await rowOf('Số dư cuối kỳ');
+    const requests = countLedgerRequests();
+    const from = screen.getByRole('textbox', { name: 'Từ ngày' });
+    await userEvent.clear(from);
+    await userEvent.type(from, '31/06/2027');
+    expect(screen.queryByText(dayInvalidText('Từ ngày'))).not.toBeInTheDocument();
+    await userEvent.tab();
+
+    expect(await screen.findByText(dayInvalidText('Từ ngày'))).toBeInTheDocument();
+    expect(from).toHaveValue('31/06/2027');
+    expect(from).toHaveAttribute('aria-invalid', 'true');
+    expect(from).toHaveAccessibleDescription(dayInvalidText('Từ ngày'));
+    expect(cellsOf(await rowOf('Số dư cuối kỳ')).at(-1)).toBe('130.200.000 Có');
+    expect(requests()).toBe(0);
+
+    // Two wrong days have a sentence each; a right one takes its own away.
+    const to = screen.getByRole('textbox', { name: 'Đến ngày' });
+    await retypeDay(to, '31/0');
+    expect(await screen.findByText(dayInvalidText('Đến ngày'))).toBeInTheDocument();
+    await retypeDay(from, '01/01/2027');
+    expect(screen.queryByText(dayInvalidText('Từ ngày'))).not.toBeInTheDocument();
+    expect(requests()).toBe(0);
+    await retypeDay(to, '15/01/2027');
+    await waitFor(() => expect(requests()).toBe(1));
+    expect(screen.queryByText(dayInvalidText('Đến ngày'))).not.toBeInTheDocument();
   });
 });

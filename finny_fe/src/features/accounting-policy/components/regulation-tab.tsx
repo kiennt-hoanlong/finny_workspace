@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next';
 
 import { useWritePermission } from '@/features/access';
 import { ConfirmQuestionDialog } from '@/features/approval';
-import { isApiError } from '@/lib';
+import { useKeptRead } from '@/lib';
 import { Button, Card, cn, useToast } from '@mindra-ui';
 
 import { SELECTED_REGULATION_PARAM } from '../config';
@@ -14,8 +14,8 @@ import {
   useDeleteRegulationMutation,
   useRegulationListQuery,
 } from '../hooks';
-import { findPolicyErrorText } from '../policy-error-text';
 import { findNeighbourId, findRegulationDeleteRefusal } from '../regulation-view';
+import { usePolicyErrorText } from '../use-policy-error-text';
 import styles from './accounting-policy.module.css';
 import { RegulationDetailDialog } from './regulation-detail-dialog';
 import { RegulationFilters } from './regulation-filters';
@@ -40,9 +40,9 @@ type TOpenDialog =
 /** Quy chế bước 1 to 3: the list, its filters, and the add, edit, detail and delete dialogs. */
 export const RegulationTab = ({ company, loading, renderError }: IRegulationTabProps) => {
   const { t } = useTranslation('accountingPolicy');
-  const { t: tCommon } = useTranslation('common');
+  const errorText = usePolicyErrorText();
   const { showToast } = useToast();
-  const query = useRegulationListQuery();
+  const { data: rows, failure } = useKeptRead(useRegulationListQuery());
   const [params, setParams] = useAccountingPolicyParams();
   const [open, setOpen] = useState<TOpenDialog>(null);
   const canCreate = useWritePermission(EAuditModule.Fin02, EPermissionAction.Create);
@@ -60,17 +60,8 @@ export const RegulationTab = ({ company, loading, renderError }: IRegulationTabP
     close();
   });
 
-  if (query.isPending) return loading;
-  if (query.isError) {
-    const requestId = isApiError(query.error) ? query.error.requestId : undefined;
-    return renderError({
-      onRetry: () => {
-        void query.refetch();
-      },
-      requestId,
-    });
-  }
-  const rows = query.data;
+  if (failure) return renderError(failure);
+  if (!rows) return loading;
   const isFiltered = params.topic !== 'all' || params.missingFile;
   const emptyText = isFiltered ? t('regulation.emptyFiltered') : t('regulation.empty', { company });
   const handleSaved = (saved: IAccountingRegulation): void => {
@@ -140,7 +131,7 @@ export const RegulationTab = ({ company, loading, renderError }: IRegulationTabP
       <ConfirmQuestionDialog
         isDestructive
         confirmLabel={t('action.delete')}
-        errorText={removal.error ? findPolicyErrorText(removal.error, t, tCommon) : null}
+        errorText={removal.error ? errorText(removal.error) : null}
         isOpen={open?.kind === 'delete'}
         isPending={removal.isPending}
         onCancel={close}

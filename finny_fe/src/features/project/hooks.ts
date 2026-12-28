@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useQueryStates } from 'nuqs';
 
-import { accountingLookupKeys } from '@/features/journal';
+import { refreshAfterWrite } from '@/lib';
 
 import {
   changeProjectStatus,
@@ -68,12 +68,9 @@ export const useProjectPageParams = () => {
   };
 };
 
-const isSameKey = (key: readonly unknown[], other: readonly unknown[]): boolean =>
-  key.length === other.length && key.every((part, index) => part === other[index]);
-
 /**
- * A write on the projects, then the projects and the pickers of FIN-13 read again before `onDone`
- * runs. `onDone` lives here: TanStack drops the callbacks of `mutate` once its component is gone.
+ * A write on the projects, then the projects read again before `onDone` runs. `onDone` lives here:
+ * TanStack drops the callbacks of `mutate` once its component is gone.
  */
 const useProjectWrite = <TVariables, TData>(
   mutationFn: (variables: TVariables) => Promise<TData>,
@@ -85,14 +82,7 @@ const useProjectWrite = <TVariables, TData>(
     mutationFn,
     onSuccess: async (data, variables) => {
       // A deleted project is not read again: it would only answer 404 while its page closes.
-      const goneKey = getGoneKey?.(variables);
-      await Promise.all([
-        queryClient.invalidateQueries({
-          queryKey: projectKeys.all,
-          predicate: ({ queryKey }) => !goneKey || !isSameKey(queryKey, goneKey),
-        }),
-        queryClient.invalidateQueries({ queryKey: accountingLookupKeys.all }),
-      ]);
+      await refreshAfterWrite(queryClient, [projectKeys.all], getGoneKey?.(variables));
       onDone(data, variables);
     },
   });

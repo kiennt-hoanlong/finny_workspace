@@ -189,7 +189,7 @@ describe('RecordHistoryPanel', () => {
     [
       'the View cell was taken away (R26)',
       new ApiError(403, 'refused', { code: EApiErrorCode.PermissionDenied }),
-      'Bạn không có quyền thực hiện thao tác này.',
+      'Bạn không có quyền làm việc này. Hãy liên hệ quản trị viên',
     ],
   ])('says why when %s, with "Tải lại" and no empty sentence (R33)', async (_case, error, text) => {
     let isBroken = true;
@@ -295,7 +295,7 @@ describe('RecordHistoryPanel', () => {
       await userEvent.click(await screen.findByRole('button', { name: 'Xem thêm' }));
 
       expect(await screen.findByRole('alert')).toHaveTextContent(
-        'Bạn không có quyền thực hiện thao tác này.',
+        'Bạn không có quyền làm việc này. Hãy liên hệ quản trị viên',
       );
       expect(screen.queryByRole('table')).not.toBeInTheDocument();
     });

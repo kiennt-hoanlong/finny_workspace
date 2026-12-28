@@ -6,7 +6,7 @@ import { useNavigate } from 'react-router';
 
 import { useWritePermission } from '@/features/access';
 import { LeaveFormQuestion } from '@/features/approval';
-import { useUnsavedChanges } from '@/lib';
+import { useFormLeave } from '@/lib';
 import { Badge, Button, Callout, Card, cn } from '@mindra-ui';
 
 import { composeVoucherTypeListPath } from '../config';
@@ -89,43 +89,43 @@ export const VoucherTypeDetail = ({ type }: { type: IVoucherTypeDetail | null })
   const errorText = useVoucherTypeErrorText();
   const form = useVoucherTypeForm(type);
   const [isEditing, setIsEditing] = useState(type === null);
-  const saving = useVoucherTypeSave(type, (saved) => {
-    form.reset(toVoucherTypeFormValues(saved));
-    setIsEditing(false);
-  });
-  const saveErrorText = saving.error ? errorText(saving.error) : null;
-  // What the last "Lưu" sent, so a refusal under a field goes once that field changes.
-  const [sentValues, setSentValues] = useState<IVoucherTypeFormValues | null>(null);
-  const errorOf = useVoucherTypeFieldError(form, saving.error, saveErrorText, sentValues);
-  const handleSave = (input: IVoucherTypeInput): void => {
-    setSentValues(form.getValues());
-    saving.save(input);
-  };
-  const canWrite = useWritePermission(
-    Fin02,
-    type ? EPermissionAction.Update : EPermissionAction.Create,
-  );
-  const [isAskingToLeave, setIsAskingToLeave] = useState(false);
-  const { isDirty } = form.formState;
-  useUnsavedChanges(isDirty);
-  const isFormError = saving.error !== null && getVoucherTypeErrorField(saving.error) === null;
-  const isOpen = canWrite && isEditing;
-
+  const saving = useVoucherTypeSave(type);
   /** "Thêm loại chứng từ" goes back to the list; a saved type back to reading. */
   const leave = (): void => {
-    setIsAskingToLeave(false);
     if (type === null) {
       void navigate(composeVoucherTypeListPath(null));
       return;
     }
     form.reset();
-    saving.reset();
+    saving.leave();
     setIsEditing(false);
   };
-  const handleCancel = (): void => {
-    if (isDirty) setIsAskingToLeave(true);
-    else leave();
+  const leaving = useFormLeave({ isDirty: form.formState.isDirty, onClose: leave });
+  const saveErrorText = saving.error ? errorText(saving.error) : null;
+  // What the last "Lưu" sent, so a refusal under a field goes once that field changes.
+  const [sentValues, setSentValues] = useState<IVoucherTypeFormValues | null>(null);
+  const errorOf = useVoucherTypeFieldError(form, saving.error, saveErrorText, sentValues);
+  const handleSaved = (saved: IVoucherTypeDetail, isLeft: boolean): void => {
+    const values = toVoucherTypeFormValues(saved);
+    if (isLeft) {
+      // Another edit may have begun: what was typed in it stays.
+      form.reset(values, { keepDirtyValues: true });
+      return;
+    }
+    leaving.release();
+    form.reset(values);
+    setIsEditing(false);
   };
+  const handleSave = (input: IVoucherTypeInput): void => {
+    setSentValues(form.getValues());
+    saving.save(input, handleSaved);
+  };
+  const canWrite = useWritePermission(
+    Fin02,
+    type ? EPermissionAction.Update : EPermissionAction.Create,
+  );
+  const isFormError = saving.error !== null && getVoucherTypeErrorField(saving.error) === null;
+  const isOpen = canWrite && isEditing;
 
   return (
     <div className={styles.screen}>
@@ -137,7 +137,7 @@ export const VoucherTypeDetail = ({ type }: { type: IVoucherTypeDetail | null })
             formId={formId}
             isEditing={isEditing}
             isPending={saving.isPending}
-            onCancel={handleCancel}
+            onCancel={leaving.requestClose}
             onEdit={() => setIsEditing(true)}
           />
         ) : null}
@@ -172,11 +172,7 @@ export const VoucherTypeDetail = ({ type }: { type: IVoucherTypeDetail | null })
           onChoose={saving.choose}
         />
       ) : null}
-      <LeaveFormQuestion
-        isOpen={isAskingToLeave}
-        onLeave={leave}
-        onStay={() => setIsAskingToLeave(false)}
-      />
+      <LeaveFormQuestion {...leaving.question} />
     </div>
   );
 };

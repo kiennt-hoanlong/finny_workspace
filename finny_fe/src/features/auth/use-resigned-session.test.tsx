@@ -40,7 +40,11 @@ describe('useResignedSession', () => {
     // A director, whose way to the list of users has to go with the rest (QT-10a f).
     server.use(
       http.get('*/api/backend/auth/me', () =>
-        HttpResponse.json({ ...sessionUserFixture, isActiveDirector: true }),
+        HttpResponse.json({
+          ...sessionUserFixture,
+          rootPermissions: ['FIN-02.view'],
+          isActiveDirector: true,
+        }),
       ),
     );
     const { queryClient, router } = renderWithProviders(<Probe />, { route: '/system/users' });
@@ -62,6 +66,7 @@ describe('useResignedSession', () => {
       hasResigned: true,
       activeCompany: null,
       permissions: [],
+      rootPermissions: [],
       isActiveDirector: false,
     });
 

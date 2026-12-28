@@ -15,6 +15,7 @@ import {
   getNumberingIssueField,
   getNumberingIssueKey,
   getNumberingRowActions,
+  getNumberingYear,
   getPatternWordKeys,
   isEffectiveDateFixed,
   isStartNumberFixed,
@@ -92,8 +93,46 @@ describe('numbering-view', () => {
           effectiveFrom: '2027-01-01',
         },
         '2026-12-21',
+        [],
       ),
     ).toBe('27GBN-0001');
+  });
+
+  describe('the year of the fiscal year that holds the day (QT-71 c)', () => {
+    const YEARS = [
+      { year: 2027, startDate: '2026-04-01', endDate: '2027-03-31' },
+      { year: 2028, startDate: '2027-04-01', endDate: '2028-03-31' },
+    ];
+    const draft = {
+      prefix: 'PC',
+      pattern: '{PREFIX}{YY}{MM}/{SEQ}',
+      seqLength: 4,
+      resetCycle: Monthly,
+      startNumber: 1,
+      effectiveFrom: '2027-05-01',
+    };
+
+    it.each([
+      ['2026-04-01', 2027],
+      ['2027-03-31', 2027],
+      ['2027-04-01', 2028],
+      ['2028-03-31', 2028],
+      ['2026-03-31', 2026],
+      ['2030-01-01', 2030],
+    ])('%s is of the year %i, the calendar one when no fiscal year holds it', (day, year) => {
+      expect(getNumberingYear(day, YEARS)).toBe(year);
+    });
+
+    it('E36 prints that year with the month of the day, in both dialogs', () => {
+      const row = makeRow([makeRule()]);
+      expect(composeSampleNumber(draft, '2026-12-28', YEARS)).toBe('PC2805/0001');
+      expect(composeChangeSampleNumber(row, draft, '2026-12-28', YEARS)).toBe('PC2805/0001');
+    });
+
+    it('E35 goes by today while the date is empty', () => {
+      const undated = { ...draft, effectiveFrom: '' };
+      expect(composeSampleNumber(undated, '2026-12-28', YEARS)).toBe('PC2712/0001');
+    });
   });
 
   it('describes a pattern piece by piece', () => {
@@ -138,20 +177,21 @@ describe('numbering-view', () => {
       effectiveFrom: '2027-02-01',
     };
 
-    expect(composeChangeSampleNumber(row, draft, '2027-01-20')).toBe('PT/000351');
+    expect(composeChangeSampleNumber(row, draft, '2027-01-20', [])).toBe('PT/000351');
     expect(
       composeChangeSampleNumber(
         row,
         { ...draft, pattern: '{PREFIX}/{YYYY}/{SEQ}', resetCycle: Yearly },
         '2027-01-20',
+        [],
       ),
     ).toBe('PT/2027/000001');
-    expect(composeChangeSampleNumber({ ...row, lastIssued: null }, draft, '2027-01-20')).toBe(
+    expect(composeChangeSampleNumber({ ...row, lastIssued: null }, draft, '2027-01-20', [])).toBe(
       'PT/000001',
     );
-    expect(composeChangeSampleNumber({ ...row, rules: [makeRule()] }, draft, '2027-01-20')).toBe(
-      'PT/000001',
-    );
+    expect(
+      composeChangeSampleNumber({ ...row, rules: [makeRule()] }, draft, '2027-01-20', []),
+    ).toBe('PT/000001');
   });
 
   it('fills the date of Đổi từ ngày when the cycle tells it', () => {

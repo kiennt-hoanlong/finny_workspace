@@ -1,2 +1,2 @@
 export * from './dialog';
-export * from './show-as-modal';
+export { showAsModal } from './show-as-modal';

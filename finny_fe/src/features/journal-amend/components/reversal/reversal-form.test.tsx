@@ -5,12 +5,14 @@ import { http, HttpResponse } from 'msw';
 
 import { journalEntryPath, journalEntryReversePath } from '@/features/journal';
 import {
+  expectDayRefused,
   journalAmendCheckFixture,
   journalAmendRefusalFixtures,
   nextDocumentNumberFixture,
   orbisJournalEntryDetailFixture,
   pendingReversalAmendCheckFixture,
   renderWithProviders,
+  retypeDay,
   reversedJournalEntryFixture,
   server,
   stubModalDialogs,
@@ -238,5 +240,29 @@ describe('ReversalForm', () => {
     const { router } = renderForm({ ...entry, allowedActions: [EJournalEntryAction.Duplicate] });
 
     await waitFor(() => expect(router.state.location.pathname).toBe(journalEntryPath(entry.id)));
+  });
+
+  it('FIN-02 US-02 R55 refuses a posting date that does not exist, asking no number for it', async () => {
+    const sent: unknown[] = [];
+    const asked: string[] = [];
+    server.use(
+      http.post(REVERSAL_URL, async ({ request }) => {
+        sent.push(await request.json());
+        return HttpResponse.json(reversedJournalEntryFixture, { status: 201 });
+      }),
+      http.get('*/journal-entries/next-document-number', ({ request }) => {
+        asked.push(new URL(request.url).searchParams.get('documentDate') ?? '');
+        return HttpResponse.json(nextDocumentNumberFixture);
+      }),
+    );
+    renderForm();
+    const postingDate = screen.getByLabelText('Ngày hạch toán');
+    await retypeDay(postingDate, '31/06/2027');
+    await fillAndSend();
+
+    await expectDayRefused(postingDate, 'Ngày hạch toán', '31/06/2027');
+    expect(screen.queryByText(/Bạn chưa chọn ngày hạch toán/)).not.toBeInTheDocument();
+    expect(sent).toEqual([]);
+    expect(asked.filter((day) => day.includes('/'))).toEqual([]);
   });
 });

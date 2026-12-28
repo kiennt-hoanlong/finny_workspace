@@ -16,11 +16,18 @@ export interface IRecordChange {
   mentions: string[];
 }
 
-/** A record shared by the group, as the log names it. */
+/** A record as the log names it: one shared by the group, unless `companyId` says whose it is. */
 export interface ISharedRecord {
   objectType: EAuditObjectType;
   objectId: string;
+  companyId?: string;
+  /** What a save of it is logged as; "Sửa" and "Thêm" when left out. */
+  actions?: readonly EAuditAction[];
+  /** Tells its lines from those of the other records logged under `objectId`. */
+  match?: Prisma.AuditLogWhereInput;
 }
+
+const SAVE_ACTIONS: readonly EAuditAction[] = [EAuditAction.Update, EAuditAction.Create];
 
 /** The values a line of the log kept, by field name. */
 type TLoggedValues = Readonly<Record<string, Prisma.JsonValue | undefined>>;
@@ -29,7 +36,7 @@ const toValues = (before: Prisma.JsonValue | null): TLoggedValues =>
   before !== null && typeof before === 'object' && !Array.isArray(before) ? before : {};
 
 /**
- * What happened to a record of the group since a form read it, from the audit log (FIN-02 2.3 dòng
+ * What happened to a record since a form read it, from the audit log (FIN-02 2.3 dòng
  * 6): the words of the refusal belong to the catalogue that asks.
  */
 @Injectable()
@@ -46,7 +53,7 @@ export class StaleRecordService {
     updatedAt: Date,
     context: IAuditContext,
   ): Promise<IRecordChange> {
-    const line = await this.findLastChange(tx, record, [EAuditAction.Update, EAuditAction.Create]);
+    const line = await this.findLastChange(tx, record, record.actions ?? SAVE_ACTIONS);
     if (line?.actorId && line.actorId === context.actorId) {
       return { isOwn: true, mentions: [line.occurredAt.toISOString()] };
     }
@@ -74,9 +81,13 @@ export class StaleRecordService {
   private findLastChange(
     tx: TClient,
     record: ISharedRecord,
-    actions: EAuditAction[],
+    actions: readonly EAuditAction[],
   ): Promise<ILastChange | null> {
-    return this.auditLog.findLastChange(tx, { ...record, companyId: null, actions });
+    return this.auditLog.findLastChange(tx, {
+      ...record,
+      companyId: record.companyId ?? null,
+      actions,
+    });
   }
 
   private describeActor(

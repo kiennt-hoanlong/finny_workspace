@@ -11,7 +11,13 @@ import {
 } from '@finny/shared';
 import { z } from 'zod';
 
-import { codedRefSchema, getVnTodayIso } from '@/lib';
+import {
+  codedRefSchema,
+  DATE_INVALID_KEY,
+  dayBoxSchema,
+  getVnTodayIso,
+  isUnreadableDay,
+} from '@/lib';
 
 /**
  * One row of "Các dòng Nợ Có". What a row points at is kept with its code and name, so that a cell
@@ -28,6 +34,7 @@ export const entryLineFormSchema = z.object({
   department: codedRefSchema.nullable(),
   expenseItem: codedRefSchema.nullable(),
   fundSource: codedRefSchema.nullable(),
+  /** A text that is no real day is refused for the way chosen only, in `entryFormSchema`. */
   dueDate: z.string().nullable(),
   description: z.string().max(JOURNAL_DESCRIPTION_MAX_LENGTH),
   /**
@@ -125,10 +132,10 @@ export const isBlankEntryPair = (pair: TEntryPairFormValues): boolean =>
   isBlankSide(pair.debit) &&
   isBlankSide(pair.credit);
 
-const postingDateSchema = z
-  .string()
-  .nullable()
-  .refine((day) => Boolean(day), 'entryForm.error.postingDateRequired');
+const postingDateSchema = dayBoxSchema.refine(
+  (day) => Boolean(day),
+  'entryForm.error.postingDateRequired',
+);
 
 /**
  * Bảng 4.2a and 4.2b as the form holds them. Only what keeps the form from being sent is checked
@@ -137,7 +144,7 @@ const postingDateSchema = z
 export const entryFormSchema = z
   .object({
     postingDate: postingDateSchema,
-    documentDate: z.string().nullable(),
+    documentDate: dayBoxSchema,
     /** Empty: none chosen. */
     documentTypeId: z.string(),
     documentNumberSource: z.enum(EDocumentNumberSource),
@@ -173,6 +180,11 @@ export const entryFormSchema = z
         if (pair.creditAccount === null) {
           refuse(['pairs', index, 'creditAccount'], 'entryForm.error.creditAccountRequired');
         }
+        (['debit', 'credit'] as const).forEach((side) => {
+          if (isUnreadableDay(pair[side].dueDate)) {
+            refuse(['pairs', index, side, 'dueDate'], DATE_INVALID_KEY);
+          }
+        });
       });
       return;
     }
@@ -180,6 +192,7 @@ export const entryFormSchema = z
       if (isBlankEntryLine(line)) return;
       if (line.account === null)
         refuse(['lines', index, 'account'], 'entryForm.error.accountRequired');
+      if (isUnreadableDay(line.dueDate)) refuse(['lines', index, 'dueDate'], DATE_INVALID_KEY);
       // QT-15 b: a line in a foreign currency has its foreign amount and its rate.
       if (line.rateType === null) return;
       if ((line.foreignAmount ?? 0) <= 0) {

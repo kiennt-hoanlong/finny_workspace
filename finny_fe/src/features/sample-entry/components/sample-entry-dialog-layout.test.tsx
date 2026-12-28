@@ -5,7 +5,7 @@ import { screen } from '@testing-library/react';
 
 import { makeSampleEntry, renderWithProviders, stubModalDialogs } from '@/test-utils';
 
-import { useSampleEntryForm } from '../use-sample-entry-form';
+import { useSampleEntryForm, useSampleEntryLines } from '../use-sample-entry-form';
 import { SampleEntryDetailDialog } from './sample-entry-detail-dialog';
 import { SampleEntryLinesEditor } from './sample-entry-lines-editor';
 import styles from './sample-entry.module.css';
@@ -14,7 +14,16 @@ const ENTRY = makeSampleEntry();
 
 const LinesOfEntry = () => {
   const form = useSampleEntryForm(ENTRY, '');
-  return <SampleEntryLinesEditor accounts={[]} errorText={undefined} form={form} />;
+  const lineArray = useSampleEntryLines(form);
+  return (
+    <SampleEntryLinesEditor
+      accounts={[]}
+      form={form}
+      lineArray={lineArray}
+      saveError={null}
+      sent={null}
+    />
+  );
 };
 
 /** The declarations of `.name`: jsdom lays nothing out and reads no CSS. */

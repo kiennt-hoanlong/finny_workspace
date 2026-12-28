@@ -31,8 +31,7 @@
     "editRow": "Edit lookup row {{code}}",
     "export": "Export to Excel",
     "save": "Save",
-    "cancel": "Cancel",
-    "reload": "Reload"
+    "cancel": "Cancel"
   },
   "dialog": {
     "title": "Edit lookup row of old MISA account {{code}}",
@@ -64,9 +63,6 @@
   },
   "error": {
     "exportFailed": "The file could not be exported. Try again",
-    "connectionLost": "Cannot reach Finny. Nothing was saved. Check the network, then press Save again",
-    "loadFailed": "Cannot reach Finny. Check the network, then press Reload",
-    "workingCompanyChanged": "You switched to another company. Open the form again at the company to save in",
     "MISA_ACCOUNT_FINNY_REQUIRED": "Row {{code}} has no Finny account. Choose a Finny account",
     "MISA_ACCOUNT_FINNY_UNUSABLE": "Finny account {{code}} cannot be used. Choose an account in use without child accounts",
     "MISA_ACCOUNT_FINNY_UNUSABLE_SUBSTITUTE": "Finny account {{code}} cannot be used. Choose an account in use without child accounts, such as {{substitute}}",

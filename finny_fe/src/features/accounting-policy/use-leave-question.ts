@@ -1,6 +1,6 @@
 import { useState } from 'react';
 
-import { hasUnsavedChanges } from '@/lib';
+import { hasUnsavedChanges, useCloseQuestion } from '@/lib';
 
 /**
  * Lựa chọn bước 3a: a change of the year or of the tab only writes the address, which the router
@@ -8,6 +8,7 @@ import { hasUnsavedChanges } from '@/lib';
  */
 export const useLeaveQuestion = () => {
   const [pending, setPending] = useState<(() => unknown) | null>(null);
+  useCloseQuestion(() => setPending(null));
 
   return {
     ask: (leave: () => unknown) => {

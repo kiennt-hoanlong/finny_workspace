@@ -1,8 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useQueryStates } from 'nuqs';
 
-import { useRefreshApprovalAccess } from '@/features/access';
 import { usePasswordConfirmation } from '@/features/auth';
+import { refreshAfterWrite } from '@/lib';
 
 import { approveApproval, rejectApproval, uploadApprovalEvidence, withdrawApproval } from './api';
 import { approvalKeys, approvalListOptions } from './queries';
@@ -16,10 +16,10 @@ export const useApprovalPageParams = () => useQueryStates(approvalPageSearchPara
 
 export const useApprovalListQuery = () => useQuery(approvalListOptions());
 
-/** The list and the detail read again; the records of the modules too (`onDone` of the caller). */
+/** The list and the detail read again; the records the request is about are stale from then on. */
 const useRefreshApprovals = () => {
   const queryClient = useQueryClient();
-  return async () => queryClient.invalidateQueries({ queryKey: approvalKeys.all });
+  return async () => refreshAfterWrite(queryClient, [approvalKeys.all]);
 };
 
 /**
@@ -70,7 +70,6 @@ export const useApprovalSendMutation = <TData>(
   send: TApprovalSend<TData>,
   onSent: (data: TData) => void,
 ) => {
-  const refreshAccess = useRefreshApprovalAccess();
   const refreshApprovals = useRefreshApprovals();
   return useMutation({
     mutationFn: async ({ reason, files }: IApprovalSendDraft) => {
@@ -78,7 +77,7 @@ export const useApprovalSendMutation = <TData>(
       return send({ reason, evidenceFileIds: uploaded.map(({ storedFileId }) => storedFileId) });
     },
     onSuccess: async (data) => {
-      await Promise.all([refreshAccess(), refreshApprovals()]);
+      await refreshApprovals();
       onSent(data);
     },
   });

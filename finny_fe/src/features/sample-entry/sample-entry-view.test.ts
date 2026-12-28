@@ -83,6 +83,12 @@ describe('composeNextLineNo (4.11 bước 3, E05)', () => {
     expect(composeNextLineNo([])).toBe(1);
     expect(composeNextLineNo([1, 5])).toBe(6);
   });
+
+  it('E34 counts only whole numbers from 1', () => {
+    expect(composeNextLineNo([1, Number.NaN])).toBe(2);
+    expect(composeNextLineNo([1.5])).toBe(1);
+    expect(composeNextLineNo([2, 7.5, -3])).toBe(3);
+  });
 });
 
 describe('toSampleEntryFormValues, toSampleEntryInput', () => {

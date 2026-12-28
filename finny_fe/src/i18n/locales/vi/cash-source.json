@@ -160,7 +160,6 @@
     "custodianRequired": "Chưa chọn Người giữ quỹ. Hãy chọn Người giữ quỹ",
     "custodianDualRole": "Người giữ quỹ phải là người dùng đang giữ vai trò Kế toán, Kế toán trưởng hoặc Thủ quỹ tại {{company}}. Hãy chọn người khác",
     "custodianCashierOnly": "Người giữ quỹ phải là người dùng đang giữ vai trò Thủ quỹ tại {{company}}. Hãy chọn người khác",
-    "workingCompanyChanged": "Bạn đã chuyển sang pháp nhân khác. Hãy mở lại biểu mẫu ở pháp nhân cần lưu",
     "CASH_SOURCE_CODE_TAKEN": "Mã nguồn tiền {{code}} đã có ở {{company}}. Hãy nhập mã nguồn tiền khác",
     "CASH_SOURCE_NAME_REQUIRED": "Chưa nhập Tên nguồn tiền. Hãy nhập Tên nguồn tiền",
     "CASH_SOURCE_ACCOUNT_REQUIRED": "Chưa chọn Tài khoản kế toán. Hãy chọn tài khoản chi tiết thuộc nhóm 111 hoặc 112, như 1121",

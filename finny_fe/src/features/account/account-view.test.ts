@@ -127,6 +127,14 @@ describe('composeCreateInput, composeUpdateInput', () => {
     ).not.toHaveProperty('postingLocked');
   });
 
+  it('US-01 H73: an edit goes with the version the account was read with', () => {
+    const account = makeAccount({ updatedAt: '2027-01-12T03:05:00.000Z' });
+
+    expect(
+      composeUpdateInput(account, accountFormSchema.parse(toAccountFormValues(account))),
+    ).toHaveProperty('expectedUpdatedAt', '2027-01-12T03:05:00.000Z');
+  });
+
   it('H53, R60 (FIN-02 US-04): lifting the lock sends it with the regulation chosen', () => {
     const locked = makeAccount({ id: 'a-4132', code: '4132', postingLocked: true });
     const lockedValues = toAccountFormValues(locked);

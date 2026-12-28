@@ -23,7 +23,7 @@ import {
 
 import { readFieldMessages } from '../format';
 import { useSaveRehireMutation } from '../hooks';
-import { rehireFormSchema } from '../schemas';
+import { composeRehireFormSchema } from '../schemas';
 import styles from './employee.module.css';
 import { useRefusalText } from './use-refusal-text';
 
@@ -57,7 +57,7 @@ export const RehireDialog = ({
   const refusal = useRefusalText();
   const save = useSaveRehireMutation();
   const form = useForm<TRehireFormValues, unknown, TRehireFormInput>({
-    resolver: zodResolver(rehireFormSchema),
+    resolver: zodResolver(composeRehireFormSchema(employee.isErased)),
     defaultValues: {
       date: employee.rehireDate ?? '',
       isResignationMistaken: isMistaken,
@@ -65,6 +65,7 @@ export const RehireDialog = ({
     },
   });
   const isMistakenNow = useWatch({ control: form.control, name: 'isResignationMistaken' });
+  const { errors } = form.formState;
   const messages = readFieldMessages(save.error);
   const messageOf = (field: string, label: string): string | null => {
     const found = messages.find((message) => message.field === field);
@@ -72,14 +73,23 @@ export const RehireDialog = ({
       ? t(found.key, { label, mention: found.mentions.map(formatIsoAsVnDate).join(', ') })
       : null;
   };
-  const dateError = messageOf('date', t('rehire.date'));
+  // MSG-CHUNG-16, told by the form; any other sentence is the backend's.
+  const dateError = errors.date?.message
+    ? t(errors.date.message, { field: t('rehire.date') })
+    : messageOf('date', t('rehire.date'));
   // L1c: an erased number is asked for with its own sentence.
-  const isCitizenIdMissing = messages.some(
-    ({ field, key }) => field === 'citizenId' && key === `error.${EApiErrorCode.FieldRequired}`,
-  );
-  const citizenError = isCitizenIdMissing
-    ? t('rehire.citizenIdErased')
-    : messageOf('citizenId', t('rehire.citizenId'));
+  const ownCitizenError = errors.citizenId?.message;
+  const isCitizenIdMissing =
+    ownCitizenError === `error.${EApiErrorCode.FieldRequired}` ||
+    messages.some(
+      ({ field, key }) => field === 'citizenId' && key === `error.${EApiErrorCode.FieldRequired}`,
+    );
+  const composeCitizenError = (): string | null => {
+    if (isCitizenIdMissing) return t('rehire.citizenIdErased');
+    const label = t('rehire.citizenId');
+    return ownCitizenError ? t(ownCitizenError, { label }) : messageOf('citizenId', label);
+  };
+  const citizenError = composeCitizenError();
   const resignedOn = formatIsoAsVnDate(employee.resignationDate ?? '');
 
   return (
@@ -87,11 +97,14 @@ export const RehireDialog = ({
       <form
         noValidate
         className={styles.dialogForm}
-        onSubmit={form.handleSubmit((input) =>
-          save.mutate(
-            { id: employee.id, isChange, input },
-            { onSuccess: () => onSaved(input.isResignationMistaken ? null : input.date) },
-          ),
+        onSubmit={form.handleSubmit(
+          (input) =>
+            save.mutate(
+              { id: employee.id, isChange, input },
+              { onSuccess: () => onSaved(input.isResignationMistaken ? null : input.date) },
+            ),
+          // What the backend said was about the values before.
+          () => save.reset(),
         )}
       >
         <DialogHeader>

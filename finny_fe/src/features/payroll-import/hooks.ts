@@ -10,7 +10,7 @@ import {
 } from '@tanstack/react-query';
 
 import { journalEntryKeys } from '@/features/journal';
-import { hasErrorCode } from '@/lib';
+import { hasErrorCode, refreshAfterWrite } from '@/lib';
 
 import {
   cancelPayrollImport,
@@ -78,7 +78,11 @@ const usePayrollImportRefresh = () => {
   const refreshWhenOutdated = (error: Error): void => {
     if (hasErrorCode(error, ...OUTDATED_CODES)) void refresh();
   };
-  return { onSuccess: refresh, onError: refreshWhenOutdated };
+  return {
+    onSuccess: async () =>
+      refreshAfterWrite(queryClient, [payrollImportKeys.all, journalEntryKeys.all]),
+    onError: refreshWhenOutdated,
+  };
 };
 
 /**
@@ -140,10 +144,8 @@ export const useDeletePayrollImportMutation = () => {
   const queryClient = useQueryClient();
   const { onError: refreshWhenOutdated } = usePayrollImportRefresh();
   const forget = (id: string): void => {
-    const queryKey = payrollImportKeys.detail(id);
-    void queryClient.invalidateQueries({ queryKey, refetchType: 'none' });
-    void queryClient.invalidateQueries({ queryKey: payrollImportKeys.lists() });
-    void queryClient.invalidateQueries({ queryKey: journalEntryKeys.all });
+    const own = [payrollImportKeys.lists(), journalEntryKeys.all];
+    void refreshAfterWrite(queryClient, own, payrollImportKeys.detail(id));
   };
   return useMutation({
     mutationFn: deletePayrollImport,

@@ -1,5 +1,3 @@
-import { useState } from 'react';
-
 import { ERegulationTopic } from '@finny/shared';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Controller, useForm } from 'react-hook-form';
@@ -7,7 +5,7 @@ import { useTranslation } from 'react-i18next';
 
 import { LeaveFormQuestion } from '@/features/approval';
 import { getLostFile, isRefusedForItself } from '@/features/stored-file';
-import { getFieldErrors } from '@/lib';
+import { DATE_INVALID_KEY, getFieldErrors, useFormLeave } from '@/lib';
 import {
   Button,
   Callout,
@@ -26,8 +24,9 @@ import {
 } from '@mindra-ui';
 
 import { useSaveRegulationMutation } from '../hooks';
-import { findPolicyErrorText, getRegulationFieldErrorText } from '../policy-error-text';
+import { getRegulationFieldErrorText } from '../policy-error-text';
 import { regulationFormSchema } from '../schemas';
+import { usePolicyErrorText } from '../use-policy-error-text';
 import styles from './accounting-policy.module.css';
 import { RegulationFileField } from './regulation-file-field';
 
@@ -42,6 +41,12 @@ interface IRegulationFormDialogProps {
   onSaved: (saved: IAccountingRegulation) => void;
   onCancel: () => void;
 }
+
+/** The sentence of each check of the form; the box left empty is what the others mean. */
+const OWN_ERROR_KEYS: Readonly<Record<string, string>> = {
+  'validation.tooLong': 'error.tooLong',
+  [DATE_INVALID_KEY]: DATE_INVALID_KEY,
+};
 
 type TField = 'documentNo' | 'issuedOn' | 'appliesFrom' | 'topic' | 'content';
 
@@ -62,8 +67,7 @@ export const RegulationFormDialog = ({
   onCancel,
 }: IRegulationFormDialogProps) => {
   const { t } = useTranslation('accountingPolicy');
-  const { t: tCommon } = useTranslation('common');
-  const [isAskingToLeave, setIsAskingToLeave] = useState(false);
+  const errorText = usePolicyErrorText();
   const form = useForm<TRegulationFormValues>({
     resolver: zodResolver(regulationFormSchema),
     defaultValues: valuesOf(regulation),
@@ -74,17 +78,13 @@ export const RegulationFormDialog = ({
   // Said at the file: one refused for itself, or whose upload got no answer.
   const isAboutFile = isRefusedForItself(save.error) || getLostFile(save.error) !== null;
   const refusal = save.error && !isAboutFile && serverErrors.length === 0 ? save.error : null;
+  const leaving = useFormLeave({ isDirty: form.formState.isDirty, onClose: onCancel });
   const errorOf = (field: TField): string | undefined => {
     const label = t(`regulation.field.${field}`);
     const own = form.formState.errors[field]?.message;
-    if (own)
-      return t(own === 'validation.tooLong' ? 'error.tooLong' : 'error.required', { field: label });
+    if (own) return t(OWN_ERROR_KEYS[own] ?? 'error.required', { field: label });
     const server = serverErrors.find((item) => item.field === field);
     return server ? getRegulationFieldErrorText(server, label, t) : undefined;
-  };
-  const handleCancel = (): void => {
-    if (form.formState.isDirty) setIsAskingToLeave(true);
-    else onCancel();
   };
   const renderDate = (name: 'issuedOn' | 'appliesFrom', isDisabled: boolean) => (
     <Field data-invalid={errorOf(name) !== undefined}>
@@ -108,7 +108,7 @@ export const RegulationFormDialog = ({
 
   return (
     <>
-      <Dialog open className={styles.dialog} onOpenChange={handleCancel}>
+      <Dialog open className={styles.dialog} onOpenChange={leaving.requestClose}>
         <form
           noValidate
           className={styles.dialogForm}
@@ -163,11 +163,9 @@ export const RegulationFormDialog = ({
             </Field>
             <RegulationFileField control={form.control} refusal={save.error} />
           </div>
-          {refusal ? (
-            <Callout title={findPolicyErrorText(refusal, t, tCommon)} tone="destructive" />
-          ) : null}
+          {refusal ? <Callout title={errorText(refusal)} tone="destructive" /> : null}
           <DialogFooter>
-            <Button onClick={handleCancel} type="button" variant="outline">
+            <Button onClick={leaving.requestClose} type="button" variant="outline">
               {t('action.cancel')}
             </Button>
             <Button disabled={save.isPending} type="submit">
@@ -176,11 +174,7 @@ export const RegulationFormDialog = ({
           </DialogFooter>
         </form>
       </Dialog>
-      <LeaveFormQuestion
-        isOpen={isAskingToLeave}
-        onLeave={onCancel}
-        onStay={() => setIsAskingToLeave(false)}
-      />
+      <LeaveFormQuestion {...leaving.question} />
     </>
   );
 };

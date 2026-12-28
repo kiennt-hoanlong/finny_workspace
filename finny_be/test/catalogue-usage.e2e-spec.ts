@@ -124,12 +124,14 @@ describe('Usage of the catalogues by the books (e2e)', () => {
     const answers = async () => ({
       entry: await usage.yearHasEntry(app.prisma, company.id, year.id),
       posted: await usage.yearHasPostedEntry(app.prisma, company.id, year.id),
+      amongYears: [...(await usage.findYearsWithEntry(app.prisma, company.id))],
       ofCompany: await usage.companyHasPostedEntry(app.prisma, company.id),
       number: await usage.yearHasEntryNumber(app.prisma, company.id, year.id),
     });
     expect(await answers()).toEqual({
       entry: false,
       posted: false,
+      amongYears: [],
       ofCompany: false,
       number: false,
     });
@@ -138,12 +140,22 @@ describe('Usage of the catalogues by the books (e2e)', () => {
     expect(await answers()).toEqual({
       entry: true,
       posted: false,
+      amongYears: [year.id],
       ofCompany: false,
       number: false,
     });
 
     await postEntry();
-    expect(await answers()).toEqual({ entry: true, posted: true, ofCompany: true, number: true });
+    expect(await answers()).toEqual({
+      entry: true,
+      posted: true,
+      amongYears: [year.id],
+      ofCompany: true,
+      number: true,
+    });
+    // Of this company only.
+    const other = await createCompany(app);
+    expect((await usage.findYearsWithEntry(app.prisma, other.id)).size).toBe(0);
   });
 
   it('finds an account that nets to nothing between two parties', async () => {

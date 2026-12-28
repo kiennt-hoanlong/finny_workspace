@@ -241,6 +241,38 @@ describe('Danh mục › Chỉ tiêu báo cáo (FIN-02 UC 4.5)', () => {
     expect(within(row).getByRole('button', { name: 'Sửa' })).toBeInTheDocument();
   });
 
+  it('says the rows could not be read, and reads them again on "Tải lại" (MSG-CHUNG-35)', async () => {
+    renderLines('?template=B02&line=01');
+    server.use(
+      http.get('*/api/backend/report-lines/:lineId/accounts', () => HttpResponse.error(), {
+        once: true,
+      }),
+    );
+
+    expect(
+      await screen.findByText('Không kết nối được tới Finny. Hãy kiểm tra mạng rồi bấm Tải lại'),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/Dữ liệu chưa được lưu/)).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Tải lại' }));
+
+    expect(await screen.findByRole('row', { name: /^511 / })).toBeInTheDocument();
+  });
+
+  it('opens the form on "Tải lại" once the chart is read (MSG-CHUNG-35)', async () => {
+    renderLines('?template=B02&line=01');
+    await screen.findByRole('row', { name: /^511 / });
+    server.use(http.get('*/api/backend/accounts', () => HttpResponse.error(), { once: true }));
+
+    await userEvent.click(screen.getByRole('button', { name: 'Thêm dòng' }));
+    const failed = await screen.findByRole('dialog');
+    expect(failed).toHaveTextContent(
+      'Không kết nối được tới Finny. Hãy kiểm tra mạng rồi bấm Tải lại',
+    );
+    await userEvent.click(within(failed).getByRole('button', { name: 'Tải lại' }));
+
+    expect(await screen.findByRole('button', { name: 'Lưu' })).toBeEnabled();
+  });
+
   it('H08, H23 shows the one row of a B03 line, read only, and the way to the mapping', async () => {
     renderLines('?template=B03&line=02');
 
@@ -449,6 +481,134 @@ describe('Danh mục › Chỉ tiêu báo cáo (FIN-02 UC 4.5)', () => {
       );
     });
     expect(db.sent).toEqual([]);
+  });
+
+  describe('a refused field is right again once it changes (FIN-01 mục 6 dòng 8)', () => {
+    const openRow = async () => {
+      renderLines('?line=134', { rows: { 'rl-134': [G1] } });
+      await press('Sửa', await screen.findByRole('row', { name: /^131 / }));
+      const dialog = await screen.findByRole('dialog', { name: 'Sửa dòng' });
+      const isMarked = (name: string) =>
+        within(dialog).getByRole('combobox', { name }).getAttribute('aria-invalid') === 'true';
+      return { dialog, isMarked };
+    };
+
+    it('R60 drops the mark and the sentence of a stopped account (5c)', async () => {
+      const { dialog, isMarked } = await openRow();
+      refuseWrite('patch', EApiErrorCode.ReportLineAccountInactive, ['131', 'accountId']);
+      await press('Lưu', dialog);
+      const refusal = await within(dialog).findByText(/^Tài khoản 131 .*ngừng dùng/i);
+      expect(isMarked('Tài khoản')).toBe(true);
+
+      await pickAccount(dialog, 'Tài khoản', '511');
+
+      expect(isMarked('Tài khoản')).toBe(false);
+      expect(refusal).not.toBeInTheDocument();
+      expect(within(dialog).queryByRole('alert')).not.toBeInTheDocument();
+    });
+
+    it('E58 keeps the other refused field, with its own sentence', async () => {
+      const { dialog, isMarked } = await openRow();
+      refuseWrite('patch', EApiErrorCode.ReportLineAccountFieldRequired, ['method', 'term']);
+      await press('Lưu', dialog);
+      await within(dialog).findByText('Chưa chọn Cách lấy số. Hãy chọn Cách lấy số');
+      expect(['Cách lấy số', 'Kỳ hạn'].map(isMarked)).toEqual([true, true]);
+
+      await choose(dialog, 'Cách lấy số', 'Tổng dư Có chi tiết theo đối tác');
+
+      expect(['Cách lấy số', 'Kỳ hạn'].map(isMarked)).toEqual([false, true]);
+      expect(within(dialog).getByText('Chưa chọn Kỳ hạn. Hãy chọn Kỳ hạn')).toBeInTheDocument();
+      expect(within(dialog).queryByText(/^Chưa chọn Cách lấy số/)).not.toBeInTheDocument();
+    });
+
+    it('E60 keeps the other refused field when the changed one is emptied', async () => {
+      const { dialog, isMarked } = await openRow();
+      refuseWrite('patch', EApiErrorCode.ReportLineAccountFieldRequired, ['method', 'term']);
+      await press('Lưu', dialog);
+      await within(dialog).findByText('Chưa chọn Cách lấy số. Hãy chọn Cách lấy số');
+
+      await choose(dialog, 'Cách lấy số', 'Chọn cách lấy số');
+
+      expect(['Cách lấy số', 'Kỳ hạn'].map(isMarked)).toEqual([true, true]);
+    });
+
+    it('E62 keeps a refusal of no field while another check marks a field (5a)', async () => {
+      renderLines('?line=134');
+      refuseWrite('post', EApiErrorCode.ReportLineAccountTaken);
+      const dialog = await openAdd();
+      await pickAccount(dialog, 'Tài khoản', '111');
+      await choose(dialog, 'Cách lấy số', 'Dư Nợ');
+      await choose(dialog, 'Dấu', 'Cộng');
+      await press('Lưu', dialog);
+      const taken = 'Dòng này đã có trong chỉ tiêu. Hãy sửa dòng đã có';
+      await within(dialog).findByText(taken);
+
+      // 131 does not take "Dư Nợ": the method is cleared and asked for.
+      await pickAccount(dialog, 'Tài khoản', '131');
+
+      expect(
+        await within(dialog).findByText('Chưa chọn Cách lấy số. Hãy chọn Cách lấy số'),
+      ).toBeInTheDocument();
+      expect(within(dialog).getByText(taken)).toBeInTheDocument();
+    });
+
+    it('R62 an account or a method chosen after an empty "Lưu" is no longer said to be missing', async () => {
+      renderLines('?line=134');
+      const dialog = await openAdd();
+      const isMarked = (name: string) =>
+        within(dialog).getByRole('combobox', { name }).getAttribute('aria-invalid') === 'true';
+      await press('Lưu', dialog);
+      await within(dialog).findByText('Chưa chọn Tài khoản. Hãy chọn Tài khoản');
+
+      // 511 takes one term only, filled in with the account.
+      await pickAccount(dialog, 'Tài khoản', '511');
+
+      expect(
+        await within(dialog).findByText('Chưa chọn Cách lấy số. Hãy chọn Cách lấy số'),
+      ).toBeInTheDocument();
+      expect(within(dialog).queryByText(/^Chưa chọn Tài khoản/)).not.toBeInTheDocument();
+      expect(['Tài khoản', 'Cách lấy số', 'Dấu', 'Kỳ hạn'].map(isMarked)).toEqual([
+        false,
+        true,
+        true,
+        false,
+      ]);
+
+      await choose(dialog, 'Cách lấy số', 'Phát sinh Có');
+
+      expect(await within(dialog).findByText('Chưa chọn Dấu. Hãy chọn Dấu')).toBeInTheDocument();
+      expect(isMarked('Cách lấy số')).toBe(false);
+    });
+
+    it('E61 marks nothing before the first "Lưu", even a choice the account takes away', async () => {
+      renderLines('?line=134');
+      const dialog = await openAdd();
+      await pickAccount(dialog, 'Tài khoản', '111');
+      await choose(dialog, 'Cách lấy số', 'Dư Nợ');
+
+      await pickAccount(dialog, 'Tài khoản', '131');
+
+      const method = within(dialog).getByRole('combobox', { name: 'Cách lấy số' });
+      expect(method).toHaveTextContent('Chọn cách lấy số');
+      ['Tài khoản', 'Cách lấy số', 'Dấu', 'Kỳ hạn'].forEach((name) =>
+        expect(within(dialog).getByRole('combobox', { name })).not.toBeInvalid(),
+      );
+      expect(within(dialog).queryByText(/^Chưa chọn/)).not.toBeInTheDocument();
+    });
+
+    it('E59 keeps a refusal of no field above the buttons (5a)', async () => {
+      const { dialog, isMarked } = await openRow();
+      refuseWrite('patch', EApiErrorCode.ReportLineAccountTaken);
+      await press('Lưu', dialog);
+      const refusal = await within(dialog).findByText(
+        'Dòng này đã có trong chỉ tiêu. Hãy sửa dòng đã có',
+      );
+
+      await choose(dialog, 'Dấu', 'Trừ');
+
+      expect(refusal).toBeInTheDocument();
+      expect(['Tài khoản', 'Cách lấy số', 'Dấu', 'Kỳ hạn'].map(isMarked)).not.toContain(true);
+    });
   });
 
   it('H16 saves an edit with the time it read', async () => {

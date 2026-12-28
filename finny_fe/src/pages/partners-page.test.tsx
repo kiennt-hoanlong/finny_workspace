@@ -179,7 +179,12 @@ describe('PartnersPage, "Xuất ra Excel"', () => {
       422,
       'More than 20.000 partners match the filters. Narrow them, for example by Created, then export again',
     ],
-    ['a refusal', EApiErrorCode.PermissionDenied, 403, 'You do not have permission to do this.'],
+    [
+      'a refusal',
+      EApiErrorCode.PermissionDenied,
+      403,
+      'You do not have permission to do this. Contact your administrator',
+    ],
   ])('says why no file came after %s', async (_answer, code, status, text) => {
     answerExport(() => HttpResponse.json({ code }, { status }));
     renderPage();

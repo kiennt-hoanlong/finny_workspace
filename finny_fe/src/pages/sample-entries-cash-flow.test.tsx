@@ -139,24 +139,55 @@ describe('"Chỉ tiêu lưu chuyển tiền" of a sample transaction (Bảng 4.1
     await waitFor(() => expect(within(dialog).queryByLabelText(LABEL)).not.toBeInTheDocument());
   });
 
-  it('R59 says the lines could not be read when the preview fails, and keeps the field', async () => {
+  it.each([
+    [
+      'R59 a failure, with its lookup code (2.3 dòng 12)',
+      { status: 500, code: EApiErrorCode.Internal, requestId: 'E20270115-0932' },
+      'Hệ thống gặp lỗi, mã tra cứu E20270115-0932. Hãy thử lại hoặc gửi mã này cho quản trị viên',
+    ],
+    [
+      'another working company (2.3 dòng 9)',
+      { status: 409, code: EApiErrorCode.WorkingCompanyChanged },
+      'Bạn đã chuyển sang pháp nhân khác. Hãy mở lại biểu mẫu ở pháp nhân cần lưu',
+    ],
+  ])('says why the preview failed and keeps the field: %s', async (_, answer, sentence) => {
     renderEntries();
     server.use(
       http.post('*/api/backend/sample-entries/cash-flow-preview', () =>
-        HttpResponse.json(
-          { code: EApiErrorCode.Internal, message: 'down', mentions: [] },
-          { status: 500 },
-        ),
+        HttpResponse.json(answer, { status: answer.status }),
       ),
     );
     await press('Sửa', await openDetail('NV061'));
 
     const dialog = await screen.findByRole('dialog', { name: 'Sửa nghiệp vụ mẫu NV061' });
-    expect(
-      await within(dialog).findByText('Đã có lỗi xảy ra. Vui lòng thử lại.'),
-    ).toBeInTheDocument();
+    expect(await within(dialog).findByText(sentence)).toBeInTheDocument();
     expect(within(dialog).getByText(LABEL)).toBeInTheDocument();
     expect(within(dialog).queryByText(/Tiền chi trả/)).not.toBeInTheDocument();
+  });
+
+  it('reads the lines again on "Tải lại" when the connection was lost (MSG-CHUNG-35)', async () => {
+    renderEntries();
+    server.use(
+      http.post('*/api/backend/sample-entries/cash-flow-preview', () => HttpResponse.error(), {
+        once: true,
+      }),
+    );
+    await press('Sửa', await openDetail('NV061'));
+    const dialog = await screen.findByRole('dialog', { name: 'Sửa nghiệp vụ mẫu NV061' });
+
+    expect(
+      await within(dialog).findByText(
+        'Không kết nối được tới Finny. Hãy kiểm tra mạng rồi bấm Tải lại',
+      ),
+    ).toBeInTheDocument();
+    await press('Tải lại', dialog);
+
+    await waitFor(() =>
+      expect(within(dialog).getByLabelText(LABEL)).toHaveTextContent(
+        '02 Tiền chi trả cho người cung cấp',
+      ),
+    );
+    expect(within(dialog).queryByRole('button', { name: 'Tải lại' })).not.toBeInTheDocument();
   });
 
   it('H34 opens "Sửa" on the lines of the entry, asked for that entry', async () => {

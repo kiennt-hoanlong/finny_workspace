@@ -1,16 +1,14 @@
-import { useId } from 'react';
-
 import { useTranslation } from 'react-i18next';
 
+import { DATE_INVALID_KEY } from '@/lib';
 import {
   Button,
   ChevronDownIcon,
   cn,
-  DateInput,
-  Field,
-  FieldLabel,
+  DayFilterBox,
   formatIsoAsVnDate,
   Popover,
+  useDayFilter,
 } from '@mindra-ui';
 
 import { usePartnerListParams } from '../hooks';
@@ -22,7 +20,7 @@ import type { TFunction } from 'i18next';
 const getCreatedText = (
   from: string | null,
   to: string | null,
-  t: TFunction<'partner'>,
+  t: TFunction<['partner', 'common']>,
 ): string => {
   if (from && to)
     return t('list.filter.createdRange', {
@@ -40,14 +38,27 @@ const getCreatedText = (
  * keep the first day before the last. A change goes back to page 1, as every filter does.
  */
 export const PartnerCreatedFilter = ({ className }: { className?: string }) => {
-  const { t } = useTranslation('partner');
-  const fromId = useId();
-  const toId = useId();
+  const { t } = useTranslation(['partner', 'common']);
   const [{ createdFrom, createdTo }, setParams] = usePartnerListParams();
-  const hasDays = createdFrom !== null || createdTo !== null;
+  const from = useDayFilter({
+    day: createdFrom,
+    onDayChange: (day) => {
+      void setParams({ createdFrom: day, page: null });
+    },
+  });
+  const to = useDayFilter({
+    day: createdTo,
+    onDayChange: (day) => {
+      void setParams({ createdTo: day, page: null });
+    },
+  });
+  const hasDays = createdFrom !== null || createdTo !== null || from.hasDraft || to.hasDraft;
   const value = getCreatedText(createdFrom, createdTo, t);
 
+  const invalidText = (field: string): string => t(DATE_INVALID_KEY, { field });
   const handleClear = (): void => {
+    from.dropDraft();
+    to.dropDraft();
     void setParams({ createdFrom: null, createdTo: null, page: null });
   };
 
@@ -63,35 +74,27 @@ export const PartnerCreatedFilter = ({ className }: { className?: string }) => {
       }
     >
       <div className={styles.days}>
-        <Field>
-          <FieldLabel htmlFor={fromId}>{t('list.filter.createdFrom')}</FieldLabel>
-          <DateInput
-            id={fromId}
-            max={createdTo ?? undefined}
-            pickerLabel={t('list.filter.pickFrom')}
-            value={createdFrom}
-            onValueChange={(day) => {
-              void setParams({ createdFrom: day, page: null });
-            }}
-          />
-        </Field>
-        <Field>
-          <FieldLabel htmlFor={toId}>{t('list.filter.createdTo')}</FieldLabel>
-          <DateInput
-            id={toId}
-            min={createdFrom ?? undefined}
-            pickerLabel={t('list.filter.pickTo')}
-            value={createdTo}
-            onValueChange={(day) => {
-              void setParams({ createdTo: day, page: null });
-            }}
-          />
-        </Field>
+        <DayFilterBox
+          filter={from}
+          invalidText={invalidText}
+          label={t('list.filter.createdFrom')}
+          max={createdTo ?? undefined}
+          pickerLabel={t('list.filter.pickFrom')}
+        />
+        <DayFilterBox
+          filter={to}
+          invalidText={invalidText}
+          label={t('list.filter.createdTo')}
+          min={createdFrom ?? undefined}
+          pickerLabel={t('list.filter.pickTo')}
+        />
       </div>
       <Button
         className={styles.clear}
         disabled={!hasDays}
         onClick={handleClear}
+        // The box pressed from keeps the focus until the click: its sentence would push the button away.
+        onMouseDown={(event) => event.preventDefault()}
         size="sm"
         variant="ghost"
       >

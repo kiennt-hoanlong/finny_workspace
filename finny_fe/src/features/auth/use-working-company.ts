@@ -13,6 +13,7 @@ import { APP_PATHS } from '@/constants';
 import {
   beginWorkingCompanyChange,
   endSessionElsewhere,
+  releaseUnsavedChanges,
   setWorkingCompanyMoveReader,
   setWorkingCompanyReader,
 } from '@/lib';
@@ -93,6 +94,8 @@ export const useSwitchCompanyMutation = () => {
         });
         return;
       }
+      // Asked before the request left (2a): the page left does not ask again.
+      releaseUnsavedChanges();
       await navigate(APP_PATHS.overview, { flushSync: true });
       await waitForCacheDrawn();
       await Promise.all([
