@@ -1,5 +1,3 @@
-import { useState } from 'react';
-
 import { ECatalogStatus } from '@finny/shared';
 import { useTranslation } from 'react-i18next';
 
@@ -24,6 +22,9 @@ interface IAccountTreeTableProps {
   rows: IAccountView[];
   selectedId: string | undefined;
   onSelect: (id: string) => void;
+  closedIds: ReadonlySet<string>;
+  /** Opens or closes a branch. */
+  onToggle: (id: string) => void;
 }
 
 const SELECT_KEYS = new Set(['Enter', ' ']);
@@ -33,16 +34,14 @@ const SELECT_KEYS = new Set(['Enter', ' ']);
  * "Được hạch toán", tracking, control level and status; "Riêng" and a lock where they apply. The
  * MISA column comes with UC 4.6 (story 11).
  */
-export const AccountTreeTable = ({ rows, selectedId, onSelect }: IAccountTreeTableProps) => {
+export const AccountTreeTable = ({
+  rows,
+  selectedId,
+  onSelect,
+  closedIds,
+  onToggle,
+}: IAccountTreeTableProps) => {
   const { t } = useTranslation('account');
-  const [closedIds, setClosedIds] = useState<ReadonlySet<string>>(new Set());
-
-  const toggle = (id: string): void =>
-    setClosedIds((previous) => {
-      const next = new Set(previous);
-      if (!next.delete(id)) next.add(id);
-      return next;
-    });
   const handleKeyDown = (event: KeyboardEvent<HTMLTableRowElement>, id: string): void => {
     if (event.target !== event.currentTarget || !SELECT_KEYS.has(event.key)) return;
     event.preventDefault();
@@ -79,7 +78,7 @@ export const AccountTreeTable = ({ rows, selectedId, onSelect }: IAccountTreeTab
               kind={kind}
               level={depth}
               lockLabel={t('badge.locked')}
-              onToggle={() => toggle(row.id)}
+              onToggle={() => onToggle(row.id)}
               toggleLabel={row.code}
             >
               {row.code}

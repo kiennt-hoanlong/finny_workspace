@@ -15,6 +15,7 @@ export * from './session-refresh';
 export * from './typed-code';
 export * from './use-debounced-value';
 export * from './use-hold-escape';
+export * from './use-tree-folds';
 export * from './use-unsaved-changes';
 export * from './working-company';
 export * from './file-download';

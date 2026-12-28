@@ -1,5 +1,3 @@
-import { useState } from 'react';
-
 import { useTranslation } from 'react-i18next';
 
 import {
@@ -24,6 +22,9 @@ interface IDepartmentTreeTableProps {
   rows: IDepartmentTreeRow[];
   selectedId: string | undefined;
   onSelect: (id: string) => void;
+  closedIds: ReadonlySet<string>;
+  /** Opens or closes a branch. */
+  onToggle: (id: string) => void;
 }
 
 const SELECT_KEYS = new Set(['Enter', ' ']);
@@ -33,16 +34,14 @@ const SELECT_KEYS = new Set(['Enter', ' ']);
  * (plan B10), a branch opens and closes, and a click selects the row the buttons act on. An empty
  * tree has no line of its own: the design draws none.
  */
-export const DepartmentTreeTable = ({ rows, selectedId, onSelect }: IDepartmentTreeTableProps) => {
+export const DepartmentTreeTable = ({
+  rows,
+  selectedId,
+  onSelect,
+  closedIds,
+  onToggle,
+}: IDepartmentTreeTableProps) => {
   const { t } = useTranslation('department');
-  const [closedIds, setClosedIds] = useState<ReadonlySet<string>>(new Set());
-
-  const toggle = (id: string): void =>
-    setClosedIds((previous) => {
-      const next = new Set(previous);
-      if (!next.delete(id)) next.add(id);
-      return next;
-    });
   const handleKeyDown = (event: KeyboardEvent<HTMLTableRowElement>, id: string): void => {
     if (event.target !== event.currentTarget || !SELECT_KEYS.has(event.key)) return;
     event.preventDefault();
@@ -73,7 +72,7 @@ export const DepartmentTreeTable = ({ rows, selectedId, onSelect }: IDepartmentT
             <GridTreeCell
               kind={kind}
               level={row.depth}
-              onToggle={() => toggle(row.id)}
+              onToggle={() => onToggle(row.id)}
               toggleLabel={row.code}
             >
               {row.code}

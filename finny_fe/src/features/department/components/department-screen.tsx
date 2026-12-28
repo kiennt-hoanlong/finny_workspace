@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { getCompanyShortName, useSessionQuery } from '@/features/auth';
-import { isApiError } from '@/lib';
+import { isApiError, useTreeFolds } from '@/lib';
 import { Card, cn } from '@mindra-ui';
 
 import { useDepartmentTreeQuery, useSelectedDepartment } from '../hooks';
@@ -22,6 +22,7 @@ const DepartmentTreeView = ({ tree }: { tree: IDepartmentTree }) => {
   const { t } = useTranslation('department');
   const company = useSessionQuery().data?.activeCompany;
   const { selected, select } = useSelectedDepartment(tree.rows);
+  const folds = useTreeFolds(tree.rows);
   const [isCreating, setIsCreating] = useState(false);
   const openCreate = (): void => setIsCreating(true);
   const isEmpty = tree.rows.length === 0;
@@ -37,6 +38,7 @@ const DepartmentTreeView = ({ tree }: { tree: IDepartmentTree }) => {
           canCreate={tree.canCreate}
           onCreate={openCreate}
           onDeleted={() => select(null)}
+          onEdited={folds.reveal}
           selected={selected}
         />
       </header>
@@ -58,12 +60,22 @@ const DepartmentTreeView = ({ tree }: { tree: IDepartmentTree }) => {
               </span>
             </header>
             <div className={styles.tableScroll}>
-              <DepartmentTreeTable onSelect={select} rows={tree.rows} selectedId={selected?.id} />
+              <DepartmentTreeTable
+                closedIds={folds.closedIds}
+                onSelect={select}
+                onToggle={folds.toggle}
+                rows={tree.rows}
+                selectedId={selected?.id}
+              />
             </div>
           </>
         )}
       </Card>
-      <CreateDepartmentDialog isOpen={isCreating} onClose={() => setIsCreating(false)} />
+      <CreateDepartmentDialog
+        isOpen={isCreating}
+        onClose={() => setIsCreating(false)}
+        onSaved={folds.reveal}
+      />
     </>
   );
 };

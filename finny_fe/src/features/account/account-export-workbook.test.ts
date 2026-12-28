@@ -57,6 +57,23 @@ describe('buildAccountExportSheets (UC 4.1 bước 6, H05)', () => {
     ]);
   });
 
+  it('US-20 H01, H02 a typed text that starts like a formula gets an apostrophe (QT-89 p)', () => {
+    const [typed] = buildAccountExportSheets(
+      {
+        companyName: '=Hoàn Long',
+        exportedAt: '2027-01-05T02:15:00.000Z',
+        exportedBy: '@ke.toan',
+        rows: [makeAccount({ code: '64171', name: '=SUM(A1)' })],
+      },
+      t,
+    );
+    const texts = (typed?.data ?? []).map((row) => row.map(getText));
+
+    expect(texts[0]).toEqual(['Pháp nhân', "'=Hoàn Long"]);
+    expect(texts[2]).toEqual(['Người xuất', "'@ke.toan"]);
+    expect(texts[5]?.slice(0, 2)).toEqual(['64171', "'=SUM(A1)"]);
+  });
+
   it('names the file by the day', () => {
     expect(getAccountExportFileName('2027-01-05', t)).toBe('he-thong-tai-khoan-2027-01-05.xlsx');
   });

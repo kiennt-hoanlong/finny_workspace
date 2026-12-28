@@ -1,4 +1,4 @@
-import { formatVnDateTime, headerCell, textCell } from '@/lib';
+import { formatVnDateTime, headerCell, textCell, typedTextCell } from '@/lib';
 
 import { getTrackingLabels } from './account-view';
 
@@ -23,7 +23,7 @@ const yesNo = (value: boolean, t: TTranslate): string => (value ? t('filter.yes'
 /** UC 4.1 bước 6: the columns of the tree, in its order, and "Riêng" last. */
 export const ACCOUNT_EXPORT_COLUMNS: readonly IAccountExportColumn[] = [
   { header: 'column.code', width: 14, toCell: (row) => textCell(row.code) },
-  { header: 'column.name', width: 44, toCell: (row) => row.name },
+  { header: 'column.name', width: 44, toCell: (row) => typedTextCell(row.name) },
   { header: 'column.level', width: 6, toCell: (row) => row.level },
   { header: 'column.type', width: 22, toCell: (row, t) => t(`type.${row.type}`) },
   {
@@ -58,9 +58,9 @@ export const buildAccountExportSheets = (
     sheet: t('export.sheet'),
     columns: ACCOUNT_EXPORT_COLUMNS.map(({ width }) => ({ width })),
     data: [
-      [headerCell(t('export.company')), companyName],
+      [headerCell(t('export.company')), typedTextCell(companyName)],
       [headerCell(t('export.exportedAt')), formatVnDateTime(new Date(exportedAt))],
-      [headerCell(t('export.exportedBy')), exportedBy],
+      [headerCell(t('export.exportedBy')), typedTextCell(exportedBy)],
       [],
       ACCOUNT_EXPORT_COLUMNS.map(({ header }) => headerCell(t(header))),
       ...rows.map((row): Row => ACCOUNT_EXPORT_COLUMNS.map(({ toCell }) => toCell(row, t))),

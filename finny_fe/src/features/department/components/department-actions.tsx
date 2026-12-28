@@ -30,6 +30,8 @@ interface IDepartmentActionsProps {
   onCreate: () => void;
   /** The selected row was deleted: nothing is selected any more. */
   onDeleted: () => void;
+  /** The selected row was saved, maybe under another parent: the tree shows it. */
+  onEdited: (id: string) => void;
 }
 
 interface IDepartmentAction {
@@ -55,6 +57,7 @@ export const DepartmentActions = ({
   canCreate,
   onCreate,
   onDeleted,
+  onEdited,
 }: IDepartmentActionsProps) => {
   const { t } = useTranslation('department');
   const isDesktop = useMediaQuery(BREAKPOINT_QUERIES.desktop);
@@ -155,6 +158,7 @@ export const DepartmentActions = ({
             department={selected}
             isOpen={openDialog === 'edit'}
             onClose={close}
+            onSaved={onEdited}
           />
           <DeleteDepartmentDialog
             department={selected}
