@@ -5,7 +5,7 @@ Last synced: 2026-12-28
 
 <!-- Mode: Mixed -->
 
-"Ở góc" nghĩa là câu nằm ngoài vùng nội dung của trang, trong Toast. Mọi case chạy bằng test của frontend với API giả lập. Case có ảnh đã bấm lại trên app thật (backend và database thật); ở H01 chỉ lần khóa đầu là lỗi 500 giả lập.
+"Ở góc" nghĩa là câu nằm ngoài vùng nội dung của trang, trong Toast. Mọi case chạy bằng test của frontend với API giả lập, trừ R07 (cả e2e backend và frontend) và R08 (e2e backend). Case có ảnh đã bấm lại trên app thật (backend và database thật); ở H01 chỉ lần khóa đầu là lỗi 500 giả lập.
 
 | ID | Nhánh | Điều kiện và thao tác | Kết quả mong đợi | Kết quả | Ảnh |
 | --- | --- | --- | --- | --- | --- |
@@ -34,3 +34,5 @@ Last synced: 2026-12-28
 | R04 | V11 | Dùng lại tài khoản bị lỗi | Câu lỗi là khung đỏ trong trang | PASS | |
 | R05 | V5 | Pháp nhân ngừng hoạt động khi hộp Khóa kỳ đang mở; bấm Khóa kỳ | "Hoàn Long đang ngừng hoạt động nên chỉ xem được. Hãy chờ pháp nhân hoạt động lại" (MSG-CHUNG-08) trong hộp | PASS | |
 | R06 | V5 | Như R05 với hộp Mở lại kỳ | Như R05 | PASS | |
+| R07 | mục 2.3 dòng 9 | Gửi thẳng lệnh Khóa kỳ, rồi Mở lại kỳ, với lý do 1.001 ký tự; gửi lại với 1.000 ký tự | 400 `PERIOD_LOCK_REASON_TOO_LONG` (Mở lại kỳ: trước khi hỏi mật khẩu), không lưu, không tạo lượt đối soát; hộp hiện "Lý do tối đa 1.000 ký tự. Hãy rút gọn"; 1.000 ký tự thì làm được | PASS | |
+| R08 | mục 2.3 dòng 9 | Kỳ cần Tổng giám đốc xác nhận mở lại; gửi thẳng lý do 501 ký tự | 400 `APPROVAL_REASON_TOO_LONG` của hộp gửi chung, không tạo đề nghị | PASS | |

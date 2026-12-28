@@ -15,6 +15,7 @@ const PERIOD_MENTIONS: Partial<Record<EApiErrorCode, readonly string[]>> = {
   [EApiErrorCode.PeriodPreLocked]: ['period', 'first'],
   [EApiErrorCode.PeriodNotLastLocked]: ['period'],
   [EApiErrorCode.PeriodReopenReasonRequired]: [],
+  [EApiErrorCode.PeriodLockReasonTooLong]: [],
 };
 
 /** What each condition not met quotes (3a, 3b, 3f), in the order of its `mentions`. */

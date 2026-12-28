@@ -9,6 +9,7 @@ import {
   hasPermission,
   IPeriodLockInput,
   IPeriodLockPreview,
+  PERIOD_LOCK_REASON_MAX_LENGTH,
 } from '@finny/shared';
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
@@ -121,6 +122,9 @@ export class PeriodLockService {
     context: IAuditContext,
   ): Promise<IAccountingPeriodListRow> {
     const companyId = periodCompanyOf(user);
+    if ((input.reason ?? '').length > PERIOD_LOCK_REASON_MAX_LENGTH) {
+      throw periodLockRefusal.reasonTooLong();
+    }
     // A period locked already (QT-93 e), or from the start, is told before a reconciliation runs
     // for nothing; the conditional update below stays the guard against a lock at the same time.
     const found = await this.facts.findOwn(this.prisma, companyId, id);

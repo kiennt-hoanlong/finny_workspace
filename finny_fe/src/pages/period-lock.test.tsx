@@ -518,6 +518,19 @@ describe('Khóa kỳ (FIN-02 UC 4.4 luồng khóa; Figma 743:99905)', () => {
     ).toBeInTheDocument();
   });
 
+  it('US-25 R07 a reason the backend finds too long is told by its own sentence', async () => {
+    const { dialog } = await openLock(makePreview(), {
+      status: 400,
+      body: { code: EApiErrorCode.PeriodLockReasonTooLong },
+    });
+
+    await pressLock(dialog);
+
+    expect(
+      await within(dialog).findByText('Lý do tối đa 1.000 ký tự. Hãy rút gọn'),
+    ).toBeInTheDocument();
+  });
+
   it('R25 cuts a pasted reason at 1.000 characters and says so', async () => {
     const { dialog } = await openLock();
     const box = within(dialog).getByLabelText('Lý do');

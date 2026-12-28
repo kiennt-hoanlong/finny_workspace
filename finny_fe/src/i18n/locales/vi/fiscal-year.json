@@ -165,6 +165,7 @@
     "PERIOD_PRE_LOCKED": "Kỳ {{period}} nằm trước kỳ đầu tiên dùng Finny nên không mở lại được. Hãy chọn kỳ từ {{first}} trở đi",
     "PERIOD_NOT_LAST_LOCKED": "Chỉ mở lại được kỳ đã khóa sau cùng. Hãy mở lại kỳ {{period}} trước",
     "PERIOD_REOPEN_REASON_REQUIRED": "Chưa nhập Lý do. Hãy nhập Lý do",
+    "PERIOD_LOCK_REASON_TOO_LONG": "Lý do tối đa 1.000 ký tự. Hãy rút gọn",
     "reopenForbidden": "Bạn không có quyền mở lại kỳ tại {{company}}. Hãy liên hệ quản trị viên"
   },
   "periodLock": {
@@ -199,7 +200,6 @@
     "reasonPlaceholder": "Nhập ghi chú nếu cần",
     "reasonHint": "Mã kiểm tra sổ của kỳ được gửi cho Tổng giám đốc trong thông báo kiểm soát.",
     "reasonCut": "Lý do tối đa 1.000 ký tự, phần thừa đã bị cắt. Hãy kiểm tra lại",
-    "reasonTooLong": "Lý do tối đa 1.000 ký tự. Hãy rút gọn",
     "failed": "Khóa kỳ không thành công, dữ liệu chưa thay đổi. Hãy thử lại",
     "unclassifiedNote": "Khóa kỳ thì không sửa được chỉ tiêu nữa. Hãy sửa chỉ tiêu trước khi khóa kỳ",
     "unsettledTitle": "Tài khoản {{code}} còn số dư {{balance}} chưa kết chuyển",

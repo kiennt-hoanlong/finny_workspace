@@ -10,7 +10,7 @@ user_story:
     review: "docs/reviews/fin-02-ra-soat-2026-12-28.md (nhánh chore/fin-02-ra-soat-2026-12-28), dòng V6, V11, T6, T10, V5 (phần kỳ)"
     figma: "không có khung mới; dùng Toast có sẵn của mindra-ui"
   tasky: "chưa có mã"
-  in_scope: "Chỉ frontend. V6: màn danh sách kỳ. V11: màn Năm và kỳ, màn Hệ thống tài khoản, gồm câu xuất Excel (Bảng 3.2 dòng 2). T6: nút Rút đề nghị ở danh sách năm. T10: dòng mô tả hộp Mở năm tài chính. V5, chỉ phần kỳ: câu pháp nhân ngừng hoạt động ở Khóa kỳ, Mở lại kỳ (Kiểm tra sổ vẫn dùng được khi pháp nhân ngừng hoạt động)."
+  in_scope: "V6: màn danh sách kỳ. V11: màn Năm và kỳ, màn Hệ thống tài khoản, gồm câu xuất Excel (Bảng 3.2 dòng 2). T6: nút Rút đề nghị ở danh sách năm. T10: dòng mô tả hộp Mở năm tài chính. V5, chỉ phần kỳ: câu pháp nhân ngừng hoạt động ở Khóa kỳ, Mở lại kỳ (Kiểm tra sổ vẫn dùng được khi pháp nhân ngừng hoạt động). Mục 2.3 dòng 9, phần Khóa kỳ và Mở lại kỳ: lý do gửi thẳng quá 1.000 ký tự (backend và frontend)."
   out_of_scope: "Quyền ở backend; câu lỗi dùng chung (PR #195, #196); hộp Sửa năm; câu lỗi nằm trong hộp thoại, trừ câu của V5"
   depends_on: [US-01-he-thong-tai-khoan, US-02-nam-tai-chinh-va-ky, US-05-khoa-va-mo-lai-ky, US-14-hop-xac-nhan-phim-enter-va-nam-da-xem-truoc-khoa-ky]
   acceptance_criteria:
@@ -21,6 +21,7 @@ user_story:
     - "T6: người đề nghị chỉ có quyền Xem vẫn thấy và rút được; người khác không thấy; công ty ngừng hoạt động không có nút (QT-83 c2)"
     - "T10: chọn kỳ đầu tiên sau kỳ 1 thì dòng mô tả nói các kỳ trước kỳ đó Đã khóa, đổi ngay khi đổi ô; kỳ 1 giữ câu cũ"
     - "V5: lệnh bị từ chối vì pháp nhân ngừng hoạt động thì hiện đúng MSG-CHUNG-08, có tên pháp nhân"
+    - "Mục 2.3 dòng 9: lý do Khóa kỳ, Mở lại kỳ gửi thẳng quá 1.000 ký tự thì không lưu, trả mã riêng, màn hình hiện 'Lý do tối đa 1.000 ký tự. Hãy rút gọn'"
 ```
 
 ## Nguyên nhân
@@ -32,6 +33,7 @@ user_story:
 | T6 | QT-63 a: 6cfb79df, 15/12/2026 | a99ba187, 24/12/2026 | Sai sót khi code: đòi thêm quyền Sửa |
 | T10 | Bước 6: f9768d61, 09/12/2026 | 9f84574a, 18/12/2026 | Sai sót khi code: câu chỉ đúng khi chọn kỳ 1 |
 | V5 (phần kỳ) | MSG-CHUNG-08: 7824fccf, 26/12/2026 | f805e906, 22/12/2026 | Tài liệu thay đổi: câu mới có sau khi code |
+| Mục 2.3 dòng 9 | 6cfb79df, 15/12/2026 | f805e906, 22/12/2026 | Sai sót khi code: kiểm độ dài ở DTO nên chỉ có mã chung `VALIDATION_FAILED` |
 
 ## Câu đề xuất, chờ BA
 

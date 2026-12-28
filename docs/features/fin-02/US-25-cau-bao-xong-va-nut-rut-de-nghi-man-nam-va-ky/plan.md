@@ -1,6 +1,6 @@
 # Plan: câu báo xong, nút Rút đề nghị, câu mở năm (chưa có mã Tasky)
 
-Trạng thái: đã sửa code 28/12/2026. Nhánh `fix/fin-02-year-screen-notices`, xếp trên nhánh của US-14 (PR #200). Chỉ frontend.
+Trạng thái: đã sửa code 28/12/2026. Nhánh `fix/fin-02-year-screen-notices`, xếp trên nhánh của US-14 (PR #200). Việc 7 làm ở nhánh `fix/fin-02-period-reason-too-long`, PR riêng xếp trên.
 
 | # | Dòng | Việc | TC | File (`finny_fe/src/features/`) |
 | - | --- | --- | --- | --- |
@@ -10,7 +10,8 @@ Trạng thái: đã sửa code 28/12/2026. Nhánh `fix/fin-02-year-screen-notice
 | 4 | T6 | Nút theo `canWithdraw` của API và công ty đang hoạt động, như bảng kỳ | H08, H09, R02, R03 | `fiscal-year/components/fiscal-year-row-actions.tsx`, `fiscal-year-table.tsx` |
 | 5 | T10 | Thêm khóa `dialog.openFirstLockedDescription` | H10, E07 | `fiscal-year/components/fiscal-year-form-dialog.tsx`, hai file locale |
 | 6 | V5 (phần kỳ) | Pháp nhân ngừng hoạt động: dùng câu chung `company.inactiveNotice` thay câu cũ | R05, R06 | `fiscal-year/period-error-text.ts` |
+| 7 | Mục 2.3 dòng 9 | Bỏ `@MaxLength` ở DTO, kiểm trong service và trả `PERIOD_LOCK_REASON_TOO_LONG`; nhánh cần Tổng giám đốc giữ mã của hộp gửi chung | R07, R08 | `finny_be/src/modules/period-locks/`, `fiscal-year/period-error-text.ts`, `schemas.ts` |
 
-Thời gian 5 giây là `TOAST_DURATION_MS` có sẵn của mindra-ui. Backend không đổi: `POST /approvals/:id/withdraw` không đòi quyền riêng, chỉ nhận người đề nghị (người khác nhận 404, hoặc 403 `ApprovalNotRequester` nếu là người quyết định).
+Thời gian 5 giây là `TOAST_DURATION_MS` có sẵn của mindra-ui. Backend của việc rút không đổi: `POST /approvals/:id/withdraw` không đòi quyền riêng, chỉ nhận người đề nghị (người khác nhận 404, hoặc 403 `ApprovalNotRequester` nếu là người quyết định).
 
 Rủi ro: PR #195 cùng sửa `account-screen.tsx`, có thể xung đột vài dòng. Khi gộp: giữ `onNotice={handleNotice}` và không đưa lại nhánh `exportedCount`. Phần của #196 đã gộp sẵn trên nhánh này.
