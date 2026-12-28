@@ -86,15 +86,15 @@ describe('a write, then another screen of the same tab (US-17)', () => {
 
   it('H01 V12: a request rejected leaves no "Chờ xác nhận" on the parameters', async () => {
     const request = makeApprovalRequest();
+    const parameter = {
+      key: EControlSettingKey.PeriodLockDeadlineDay,
+      value: 20,
+      pending: { requestId: request.id, value: 15, canWithdraw: false },
+      updatedAt: null,
+    };
     const db: { settings: IControlSettings; status: EApprovalRequestStatus } = {
       settings: {
-        parameters: [
-          {
-            key: EControlSettingKey.PeriodLockDeadlineDay,
-            value: 20,
-            pending: { requestId: request.id, value: 15, canWithdraw: false },
-          },
-        ],
+        parameters: [parameter],
         ceoOptions: [],
         requiresCeoConfirmation: true,
         canEditCeoOptions: false,
