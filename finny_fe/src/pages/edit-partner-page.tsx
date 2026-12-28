@@ -2,7 +2,7 @@ import { EAuditModule, EPartnerStatus, EPermissionAction } from '@finny/shared';
 import { useTranslation } from 'react-i18next';
 import { Navigate } from 'react-router';
 
-import { ForbiddenState, PageTitle } from '@/components/common';
+import { PageTitle } from '@/components/common';
 import { PermissionGate } from '@/features/access';
 import {
   EditPartnerForm,
@@ -47,8 +47,8 @@ export const EditPartnerPage = () => {
       <PageTitle title={t('form.editTitle')} />
       <PermissionGate
         action={EPermissionAction.Update}
-        fallback={<ForbiddenState title={refusalTitle} />}
         module={EAuditModule.Fin03}
+        refusalTitle={refusalTitle}
       >
         <PartnerLoader>{renderPage}</PartnerLoader>
       </PermissionGate>

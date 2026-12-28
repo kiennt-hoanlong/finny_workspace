@@ -10,7 +10,7 @@
     "addEntry": "Thêm bút toán",
     "open": "Mở",
     "openTile": "Mở {{title}}",
-    "forbidden": "Bạn không có quyền xem sổ kế toán của {{company}}. Hãy liên hệ quản trị viên",
+    "forbidden": "Bạn không có quyền xem sổ kế toán tại {{company}}. Hãy liên hệ quản trị viên",
     "drafts": {
       "title": "Bút toán nháp",
       "badge": "Nháp",

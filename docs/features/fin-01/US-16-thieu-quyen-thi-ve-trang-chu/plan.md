@@ -1,6 +1,6 @@
 # Plan: thiếu quyền thì về Trang chủ (TASK-1383)
 
-Trạng thái: người dùng duyệt ngày 2026-12-26; PR 1 đã làm, PR 2 và PR 3 chưa. Đọc trên `origin/develop` c88c1d35.
+Trạng thái: người dùng duyệt ngày 2026-12-26; PR 1, PR 2 đã làm, PR 3 chưa. Đọc trên `origin/develop` c88c1d35.
 
 Ba PR nối tiếp, chỉ frontend. Không migration, không đổi API, không đổi quyền. Máy chủ vẫn là nơi chặn thật.
 
@@ -117,3 +117,8 @@ Mỗi PR chạy `pnpm lint`, `type-check`, `test:ci`, `i18n:check`, và kiểm t
 - Hộp nhận câu riêng chuyển sang PR 2: các trang Hệ thống chỉ dùng câu chung nên PR 1 chưa cần.
 - `/system` báo bằng `ResignedScreenReport` có sẵn, không viết component thứ hai. Tên giữ nguyên để không sửa `router.tsx` khi TASK-1339 đang làm.
 - TASK-1339 đã vào `develop` (PR #178). `GET /auth/session` chỉ trả lời phiên còn hay hết, `SessionGate` không cập nhật ô quyền. Vì vậy PR 3 chưa đủ thiết kế: khi máy chủ từ chối lần đọc của trang, người dùng về được Trang chủ kèm hộp, nhưng menu vẫn theo quyền cũ tới khi tải lại trang. Cách đọc lại quyền phải trình người dùng trước khi làm, và không được đổi pháp nhân của thẻ đang nhập biểu mẫu (UC 4.3 bước 3b).
+
+## Lệch so với plan khi làm PR 2
+
+- `ForbiddenState` và hai `AccountingRefusal` còn lại: các chỗ xử lý 403 khi đọc dữ liệu vẫn dùng, PR 3 xét tiếp.
+- Câu riêng cho vai trò Quản trị ở trang thêm, sửa đối tác xét ngay ở `PartnerPagesLayout`, vì ma trận nạp sẵn không cho vai trò này ô Xem FIN-03 nên họ dừng ở cổng ngoài.

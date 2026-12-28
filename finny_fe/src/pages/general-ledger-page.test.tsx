@@ -9,6 +9,7 @@ import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 
 import {
+  expectRefusedPage,
   ledgerExportFileNameFixture,
   makeAccount,
   mindraFixture,
@@ -17,12 +18,13 @@ import {
   signInWith,
 } from '@/test-utils';
 
+import { routes } from '../router';
 import { GeneralLedgerPage } from './general-ledger-page';
 
 const VIEW = [composePermissionCode(EAuditModule.Fin13, EPermissionAction.View)];
 const JANUARY = 'from=2027-01-01&to=2027-01-31';
 const PAYABLES = `?account=acc-331&${JANUARY}`;
-const REFUSAL = 'Bạn không có quyền xem sổ kế toán của Mindra. Hãy liên hệ quản trị viên';
+const REFUSAL = 'Bạn không có quyền xem sổ kế toán tại Mindra. Hãy liên hệ quản trị viên';
 
 const CHART = [
   makeAccount({ id: 'acc-111', code: '111', name: 'Tiền mặt' }),
@@ -335,9 +337,7 @@ describe('GeneralLedgerPage', () => {
 
   it('shows the refusal of FIN-13 without the cell, or when the backend refuses', async () => {
     signInWith([], mindraFixture);
-    const { unmount } = renderPage(PAYABLES);
-    expect(await screen.findByText(REFUSAL)).toBeInTheDocument();
-    unmount();
+    await expectRefusedPage({ routes, route: '/ledger/general-ledger', sentence: REFUSAL });
 
     signInWith(VIEW, mindraFixture);
     server.use(

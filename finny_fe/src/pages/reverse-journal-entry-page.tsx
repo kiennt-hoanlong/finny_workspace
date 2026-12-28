@@ -4,7 +4,7 @@ import { useParams } from 'react-router';
 
 import { ErrorState, ListSkeleton, NotFoundState, PageTitle } from '@/components/common';
 import { PermissionGate } from '@/features/access';
-import { AccountingRefusal, useJournalEntryQuery } from '@/features/journal';
+import { AccountingRefusal, useBooksRefusalTitle, useJournalEntryQuery } from '@/features/journal';
 import { ReversalForm, useAmendCheckQuery } from '@/features/journal-amend';
 import { hasErrorCode, isApiError } from '@/lib';
 
@@ -63,13 +63,14 @@ const ReversalLoader = ({ entryId }: { entryId: string }) => {
  */
 export const ReverseJournalEntryPage = () => {
   const { entryId = '' } = useParams();
+  const refusalTitle = useBooksRefusalTitle(EPermissionAction.Post);
 
   return (
     <section className={styles.section}>
       <PermissionGate
         action={EPermissionAction.Post}
-        fallback={<AccountingRefusal />}
         module={EAuditModule.Fin13}
+        refusalTitle={refusalTitle}
       >
         <ReversalLoader key={entryId} entryId={entryId} />
       </PermissionGate>

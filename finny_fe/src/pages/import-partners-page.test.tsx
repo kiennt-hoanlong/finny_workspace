@@ -60,6 +60,7 @@ const AfterSession = ({ children }: { children: ReactElement }) =>
 const renderPage = (searchParams = '', locale: 'en' | 'vi' = 'en') =>
   renderWithProviders(
     <Routes>
+      <Route element={<p>home</p>} path="/" />
       <Route
         path="catalogs/partners/import"
         element={
@@ -538,13 +539,8 @@ describe('ImportPartnersPage, who may use it', () => {
       const reads = recordImportReads();
       const { queryClient } = renderPage('?run=imp-1&tab=pending');
 
-      expect(
-        await screen.findByRole('heading', {
-          name: 'You do not have permission to do this. Contact your administrator',
-        }),
-      ).toBeVisible();
+      expect(await screen.findByText('home')).toBeVisible();
       expect(screen.queryByRole('heading', { name: 'Import from Excel' })).not.toBeInTheDocument();
-      await waitFor(() => expect(document.title).toContain('Import from Excel'));
       await waitFor(() => {
         expect(checks).toHaveLength(1);
         expect(queryClient.isFetching()).toBe(0);
@@ -712,11 +708,7 @@ describe('ImportPartnersPage, switching the company', () => {
     const checks = recordScreenChecks();
     const askedAfterSwitch = recordAfterSwitch([EPermissionAction.View]);
     const { queryClient } = renderPageWithSwitch();
-    expect(
-      await screen.findByRole('heading', {
-        name: 'You do not have permission to do this. Contact your administrator',
-      }),
-    ).toBeVisible();
+    expect(await screen.findByText('home')).toBeVisible();
     await waitFor(() => {
       expect(checks).toHaveLength(1);
       expect(queryClient.isFetching()).toBe(0);

@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { useParams } from 'react-router';
 
 import { ListSkeleton, NotFoundState, PageTitle } from '@/components/common';
-import { PermissionGate, usePermission } from '@/features/access';
+import { PermissionGate } from '@/features/access';
 import {
   NEW_VOUCHER_TYPE_SEGMENT,
   useVoucherTypeQuery,
@@ -13,6 +13,7 @@ import { hasErrorCode } from '@/lib';
 
 import { AccountingRefusal } from './accounting-refusal';
 import styles from './admin-page.module.css';
+import { useCatalogRefusalTitle } from './use-catalog-refusal-title';
 
 const LOADING_ROWS = 3;
 
@@ -43,14 +44,17 @@ const VoucherTypeContent = ({ id }: { id: string }) => {
 /** "Thêm loại chứng từ" (4.10 bước 2), for Create of FIN-02. */
 const NewVoucherType = () => {
   const { t } = useTranslation('voucherType');
-  const canCreate = usePermission(EAuditModule.Fin02, EPermissionAction.Create);
+  const refusalTitle = useCatalogRefusalTitle();
 
-  if (!canCreate) return <AccountingRefusal />;
   return (
-    <>
+    <PermissionGate
+      action={EPermissionAction.Create}
+      module={EAuditModule.Fin02}
+      refusalTitle={refusalTitle}
+    >
       <PageTitle title={t('page.addTitle')} />
       <VoucherTypeDetail type={null} />
-    </>
+    </PermissionGate>
   );
 };
 
@@ -60,13 +64,14 @@ const NewVoucherType = () => {
  */
 export const VoucherTypePage = () => {
   const { id = '' } = useParams();
+  const refusalTitle = useCatalogRefusalTitle();
 
   return (
     <section className={styles.page}>
       <PermissionGate
         action={EPermissionAction.View}
-        fallback={<AccountingRefusal />}
         module={EAuditModule.Fin02}
+        refusalTitle={refusalTitle}
       >
         {id === NEW_VOUCHER_TYPE_SEGMENT ? <NewVoucherType /> : <VoucherTypeContent id={id} />}
       </PermissionGate>

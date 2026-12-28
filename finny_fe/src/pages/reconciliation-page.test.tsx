@@ -3,6 +3,7 @@ import { screen } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
 
 import {
+  expectRefusedPage,
   mindraFixture,
   renderWithProviders,
   server,
@@ -10,6 +11,7 @@ import {
   signInWith,
 } from '@/test-utils';
 
+import { routes } from '../router';
 import { ReconciliationPage } from './reconciliation-page';
 
 const VIEW = [composePermissionCode(EAuditModule.Fin13, EPermissionAction.View)];
@@ -44,10 +46,11 @@ describe('ReconciliationPage', () => {
   it('tells someone without View why, and reads no figure', async () => {
     const reads = countReads();
     signInWith([], mindraFixture);
-    renderPage();
-
-    expect(await screen.findByRole('alert')).toBeInTheDocument();
-    expect(screen.queryByRole('heading', { level: 1 })).not.toBeInTheDocument();
+    await expectRefusedPage({
+      routes,
+      route: '/ledger/reconciliation',
+      sentence: 'Bạn không có quyền xem sổ kế toán tại Mindra. Hãy liên hệ quản trị viên',
+    });
     expect(reads.count).toBe(0);
   });
 
@@ -64,11 +67,12 @@ describe('ReconciliationPage', () => {
       ),
       http.get(RECONCILIATION_URL, () => HttpResponse.json({}, { status: 403 })),
     );
-    renderPage();
-
-    expect(await screen.findByRole('alert')).toHaveTextContent(
-      'Vai trò Quản trị không xem, không sửa số liệu kế toán',
-    );
+    await expectRefusedPage({
+      routes,
+      route: '/ledger/reconciliation',
+      sentence:
+        'Vai trò Quản trị không xem, không sửa số liệu kế toán. Hãy nhờ Kế toán trưởng nếu cần số liệu',
+    });
     expect(reads.count).toBe(0);
   });
 });

@@ -1,11 +1,10 @@
 import { EApiErrorCode, EAuditModule, EPermissionAction } from '@finny/shared';
 import { focusManager, onlineManager } from '@tanstack/react-query';
-import { act, screen, waitFor } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { Route, Routes } from 'react-router';
 
-import { APP_NAME } from '@/constants';
 import { RequireAuth } from '@/features/auth';
 import {
   fin03Cells,
@@ -38,6 +37,7 @@ const renderAt = (route: string, locale?: TLocale) =>
   renderWithProviders(
     <Routes>
       <Route element={<RequireAuth />}>
+        <Route index element={<p>home</p>} />
         <Route element={<PartnerPagesLayout />} path="catalogs/partners">
           <Route index element={<PartnersPage />} />
           <Route element={<NewPartnerPage />} path="new" />
@@ -49,6 +49,13 @@ const renderAt = (route: string, locale?: TLocale) =>
     { route, errorElement: <RouteError />, locale },
   );
 
+/** The dialog over the home page, where a page closed to the user leads. */
+const findRefusal = async (sentence: string) => {
+  expect(await screen.findByText('home')).toBeInTheDocument();
+  return within(await screen.findByRole('dialog')).findByRole('heading', { name: sentence });
+};
+
+/** In the place of what the backend refuses to read. */
 const findNoAccess = async () => screen.findByRole('heading', { name: NO_ACCESS });
 
 /** The refusals the pages report for the server to log (FIN-01 NFR 11), refused as it would. */
@@ -81,10 +88,7 @@ describe('the pages of the directory for a user without View (UC 4.1 4b)', () =>
     signInWith([]);
     const { queryClient } = renderAt(route);
 
-    expect(await findNoAccess()).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Back to home' })).toHaveAttribute('href', '/');
-    // The tab is named after the directory, not left to show the address.
-    await waitFor(() => expect(document.title).toBe(`Partner directory | ${APP_NAME}`));
+    expect(await findRefusal(NO_ACCESS)).toBeInTheDocument();
     await waitFor(() => {
       expect(checks).toHaveLength(1);
       expect(queryClient.isFetching()).toBe(0);
@@ -126,8 +130,7 @@ describe('"Thêm đối tác" for the cells of the user (QT-19 c)', () => {
     );
     renderAt('/catalogs/partners/new');
 
-    expect(await findNoAccess()).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Back to home' })).toHaveAttribute('href', '/');
+    expect(await findRefusal(NO_ACCESS)).toBeInTheDocument();
     expect(screen.queryByRole('region', { name: 'Partner details' })).not.toBeInTheDocument();
     await waitFor(() => {
       expect(checks).toEqual([
@@ -168,7 +171,7 @@ describe('"Sửa đối tác" for the cells of the user (QT-19 d)', () => {
     signInWith(fin03Cells(EPermissionAction.Create, EPermissionAction.Delete));
     renderAt('/catalogs/partners/pt-1/edit');
 
-    expect(await findNoAccess()).toBeInTheDocument();
+    expect(await findRefusal(NO_ACCESS)).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Save' })).not.toBeInTheDocument();
     await waitFor(() => {
       expect(checks).toEqual([
@@ -206,12 +209,12 @@ describe('an administrator who opens "Thêm đối tác" or "Sửa đối tác" 
     'Users with the Administrator role cannot add, edit or delete partners. Ask an accountant';
 
   /** The session of a user who holds the Quản trị role: FIN-03 leaves them View alone. */
-  const signInAsAdministrator = () => {
+  const signInAsAdministrator = (permissions = fin03Cells()) => {
     server.use(
       http.get('*/api/backend/auth/me', () =>
         HttpResponse.json({
           ...sessionUserFixture,
-          permissions: fin03Cells(),
+          permissions,
           activeCompany: hoanLongFixture,
           isAdministrator: true,
         }),
@@ -229,13 +232,29 @@ describe('an administrator who opens "Thêm đối tác" or "Sửa đối tác" 
     signInAsAdministrator();
     renderAt(path);
 
-    expect(await screen.findByRole('heading', { name: ADMINISTRATOR_REFUSED })).toBeInTheDocument();
+    expect(await findRefusal(ADMINISTRATOR_REFUSED)).toBeInTheDocument();
     expect(screen.queryByText(NO_ACCESS)).not.toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Back to home' })).toHaveAttribute('href', '/');
     await waitFor(() => {
       expect(checks).toEqual([{ module: EAuditModule.Fin03, action, path }]);
     });
     expect(readPartner).not.toHaveBeenCalled();
+  });
+
+  it('says why without View too, the cell the line then names (UC 4.2 1a)', async () => {
+    const checks = recordScreenChecks();
+    signInAsAdministrator([]);
+    renderAt('/catalogs/partners/new');
+
+    expect(await findRefusal(ADMINISTRATOR_REFUSED)).toBeInTheDocument();
+    await waitFor(() => {
+      expect(checks).toEqual([
+        {
+          module: EAuditModule.Fin03,
+          action: EPermissionAction.View,
+          path: '/catalogs/partners/new',
+        },
+      ]);
+    });
   });
 
   it('says it in the words of the spec', async () => {
@@ -243,9 +262,9 @@ describe('an administrator who opens "Thêm đối tác" or "Sửa đối tác" 
     renderAt('/catalogs/partners/new', 'vi');
 
     expect(
-      await screen.findByRole('heading', {
-        name: 'Người giữ vai trò Quản trị không thêm, sửa, xóa đối tác được. Hãy nhờ kế toán',
-      }),
+      await findRefusal(
+        'Người giữ vai trò Quản trị không thêm, sửa, xóa đối tác được. Hãy nhờ kế toán',
+      ),
     ).toBeInTheDocument();
   });
 
@@ -253,7 +272,7 @@ describe('an administrator who opens "Thêm đối tác" or "Sửa đối tác" 
     signInWith(fin03Cells());
     renderAt('/catalogs/partners/new');
 
-    expect(await findNoAccess()).toBeInTheDocument();
+    expect(await findRefusal(NO_ACCESS)).toBeInTheDocument();
     expect(screen.queryByText(ADMINISTRATOR_REFUSED)).not.toBeInTheDocument();
   });
 });

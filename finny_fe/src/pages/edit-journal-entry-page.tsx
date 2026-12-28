@@ -2,9 +2,9 @@ import { EAuditModule, EPermissionAction } from '@finny/shared';
 import { useTranslation } from 'react-i18next';
 import { useParams } from 'react-router';
 
-import { ErrorState, ForbiddenState, ListSkeleton, PageTitle } from '@/components/common';
+import { ErrorState, ListSkeleton, PageTitle } from '@/components/common';
 import { PermissionGate } from '@/features/access';
-import { EditEntryForm, EntryFormHeader } from '@/features/journal';
+import { EditEntryForm, EntryFormHeader, useBooksRefusalTitle } from '@/features/journal';
 import { EntryLinesTable } from '@/features/journal-book';
 
 import styles from './journal-entry-page.module.css';
@@ -16,14 +16,15 @@ const LOADING_ROWS = 6;
 export const EditJournalEntryPage = () => {
   const { t } = useTranslation('journal');
   const { entryId = '' } = useParams();
+  const refusalTitle = useBooksRefusalTitle(EPermissionAction.Update);
 
   return (
     <section className={styles.page}>
       <PageTitle title={t('entryForm.editTitle')} />
       <PermissionGate
         action={EPermissionAction.Update}
-        fallback={<ForbiddenState />}
         module={EAuditModule.Fin13}
+        refusalTitle={refusalTitle}
       >
         <EntryFormHeader crumb={t('entryForm.editTitle')} title={t('entryForm.editTitle')} />
         <EditEntryForm

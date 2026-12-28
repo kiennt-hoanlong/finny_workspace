@@ -240,7 +240,10 @@ describe('the roles of the user changed (6a, TASK-1338)', () => {
     // The new role opens no catalogue: the menu follows at once.
     acceptLogin({ ...signedInUser, permissions: [VIEW_USERS] });
     await logIn(signedInUser.email);
-    await waitFor(() => expect(router.state.location.pathname).toBe('/catalogs'));
+    // Back to the page asked for, which that role closes: the home page says so (US-16).
+    expect(await screen.findByRole('dialog')).toHaveTextContent('Bạn không có quyền làm việc này');
+    await waitFor(() => expect(router.state.location.pathname).toBe('/'));
+    await userEvent.click(screen.getByRole('button', { name: 'Đóng' }));
     const menu = await screen.findByRole('navigation', { name: 'Menu chính' });
     expect(within(menu).queryByRole('link', { name: 'Danh mục' })).not.toBeInTheDocument();
 

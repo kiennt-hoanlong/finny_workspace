@@ -10,7 +10,7 @@
     "addEntry": "Add entry",
     "open": "Open",
     "openTile": "Open {{title}}",
-    "forbidden": "You do not have permission to see the books of {{company}}. Contact your administrator",
+    "forbidden": "You do not have permission to see the books at {{company}}. Contact your administrator",
     "drafts": {
       "title": "Draft entries",
       "badge": "Draft",

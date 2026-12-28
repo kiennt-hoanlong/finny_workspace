@@ -134,7 +134,7 @@ Case ghi "e2e" hoặc "test tự động" chạy bằng test của repo, không 
 | R16 | 3c, 2.3 dòng 14 | Người chỉ có Xem gửi thẳng lệnh sửa dòng 5118 | Bị từ chối (403), câu không có quyền; dòng không đổi; nhật ký có dòng Bị từ chối | PASS | |
 | R17 | QT-63 a | Người có Tạo ở FIN-13, không có Sửa ở FIN-02, gửi thẳng lệnh sửa của màn bảng tra | Bị từ chối (403); dòng không đổi | PASS | |
 | R18 | QT-63 f | Người có Sửa ở HL, chỉ Xem ở MDR, đang làm việc ở MDR, gửi thẳng lệnh sửa | Bị từ chối (403); dòng không đổi | PASS | |
-| R19 | 2.3 dòng 16, UC 4.1 4b | Người không có Xem ở FIN-02 mở Danh mục, rồi mở thẳng địa chỉ trang bảng tra | Trang Danh mục không có mục này; mở thẳng thì hiện màn không có quyền, lệnh đọc danh sách bị từ chối (403) | PASS | artifacts/R19-buoc-1-danh-muc-khong-co-muc.png, artifacts/R19-buoc-2-khong-co-quyen.png |
+| R19 | 2.3 dòng 16, UC 4.1 4b | Người không có Xem ở FIN-02 mở Danh mục, rồi mở thẳng địa chỉ trang bảng tra | Trang Danh mục không có mục này; mở thẳng thì hiện màn không có quyền, lệnh đọc danh sách bị từ chối (403). Từ TASK-1383 (fin-01 US-16): không ở lại trang mà về Trang chủ, câu này hiện trong hộp. | PASS | artifacts/R19-buoc-1-danh-muc-khong-co-muc.png, artifacts/R19-buoc-2-khong-co-quyen.png |
 | R20 | UC 4.1 4b | Người giữ vai trò Quản trị viên gọi lệnh đọc danh sách | Bị từ chối (403) | PASS | |
 | R21 | FIN-01 QT-16.2 | Pháp nhân đang làm việc ngừng hoạt động; Kế toán trưởng gửi thẳng lệnh sửa, rồi lệnh xuất | Cả hai bị từ chối bằng câu pháp nhân đang ngừng hoạt động; dòng không đổi, không có dòng nhật ký Xuất | PASS | |
 | R22 | 2.3 dòng 9 | Gửi lệnh sửa kèm pháp nhân khác pháp nhân đang làm việc của phiên | Bị từ chối (409), câu đã chuyển sang pháp nhân khác; dòng không đổi | PASS | |

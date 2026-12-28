@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react';
+import { useState } from 'react';
 
 import { Navigate, Outlet, useLocation } from 'react-router';
 
@@ -17,6 +17,8 @@ import { useSessionEndNote } from '../use-session-end';
 import { NoPermissionDialog } from './no-permission-dialog';
 
 import type { ReactNode } from 'react';
+
+import type { IRefusal } from '../refusal-context';
 
 interface IRequireAuthProps {
   /**
@@ -48,9 +50,8 @@ export const RequireAuth = ({ refusalReport }: IRequireAuthProps) => {
   const { pathname, search } = useLocation();
   const { data: user, isPending } = useSessionQuery();
   // In memory only, so that a reload or Back does not show the dialog again.
-  const [isRefusalShown, setIsRefusalShown] = useState(false);
+  const [refusal, setRefusal] = useState<IRefusal | null>(null);
   const sessionEnd = useSessionEndNote();
-  const showRefusal = useCallback(() => setIsRefusalShown(true), []);
 
   if (isPending) return null;
   if (!user) {
@@ -72,7 +73,7 @@ export const RequireAuth = ({ refusalReport }: IRequireAuthProps) => {
     return <Navigate replace to={CHANGE_PASSWORD_PATH} />;
   }
   if (user.activeCompany === null && !isOpenWithoutCompany(pathname)) {
-    if (!isRefusalShown) setIsRefusalShown(true);
+    if (!refusal) setRefusal({});
     return (
       <>
         {refusalReport}
@@ -83,10 +84,12 @@ export const RequireAuth = ({ refusalReport }: IRequireAuthProps) => {
 
   return (
     <ToastProvider>
-      <RefusalContext value={showRefusal}>
+      <RefusalContext value={setRefusal}>
         <Outlet />
       </RefusalContext>
-      {isRefusalShown ? <NoPermissionDialog onClose={() => setIsRefusalShown(false)} /> : null}
+      {refusal ? (
+        <NoPermissionDialog onClose={() => setRefusal(null)} title={refusal.title} />
+      ) : null}
     </ToastProvider>
   );
 };

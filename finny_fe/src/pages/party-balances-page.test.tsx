@@ -9,6 +9,7 @@ import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 
 import {
+  expectRefusedPage,
   ledgerIntegrityIncidentFixture,
   makeAccount,
   mindraFixture,
@@ -19,12 +20,13 @@ import {
   signInWith,
 } from '@/test-utils';
 
+import { routes } from '../router';
 import { PartyBalancesPage } from './party-balances-page';
 
 const VIEW = [composePermissionCode(EAuditModule.Fin13, EPermissionAction.View)];
 const TABLE_URL = '*/ledger/party-balances';
 const JANUARY = 'fromPeriod=ap-2027-01&toPeriod=ap-2027-01';
-const REFUSAL = 'Bạn không có quyền xem sổ kế toán của Mindra. Hãy liên hệ quản trị viên';
+const REFUSAL = 'Bạn không có quyền xem sổ kế toán tại Mindra. Hãy liên hệ quản trị viên';
 
 const chartAccount = (code: string, name: string, tracksPartner = true) =>
   makeAccount({ id: `acc-${code}`, code, name, tracksPartner });
@@ -313,10 +315,7 @@ describe('PartyBalancesPage', () => {
 
   it('shows the refusal of FIN-13 in the page, without the cell or when the backend refuses', async () => {
     signInWith([], mindraFixture);
-    const { unmount } = renderPage(`?account=acc-331&${JANUARY}`);
-    expect(await screen.findByText(REFUSAL)).toBeInTheDocument();
-    expect(screen.queryByRole('heading', { level: 1 })).not.toBeInTheDocument();
-    unmount();
+    await expectRefusedPage({ routes, route: '/ledger/party-balances', sentence: REFUSAL });
 
     signInWith(VIEW, mindraFixture);
     server.use(http.get(TABLE_URL, () => HttpResponse.json({}, { status: 403 })));

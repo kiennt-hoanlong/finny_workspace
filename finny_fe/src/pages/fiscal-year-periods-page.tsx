@@ -6,8 +6,8 @@ import { ErrorState, ListSkeleton, NotFoundState, PageTitle } from '@/components
 import { PermissionGate } from '@/features/access';
 import { AccountingPeriodScreen, fiscalYearNoticeStateSchema } from '@/features/fiscal-year';
 
-import { AccountingRefusal } from './accounting-refusal';
 import styles from './admin-page.module.css';
+import { useCatalogRefusalTitle } from './use-catalog-refusal-title';
 
 /** Placeholder rows while the periods load: a year has twelve of them, as a rule. */
 const LOADING_ROWS = 12;
@@ -19,6 +19,7 @@ const LOADING_ROWS = 12;
 export const FiscalYearPeriodsPage = () => {
   const { t } = useTranslation('fiscalYear');
   const { id } = useParams();
+  const refusalTitle = useCatalogRefusalTitle();
   // What "Mở năm tài chính" says on the way here; anything else in the state is not ours.
   const arrival = fiscalYearNoticeStateSchema.safeParse(useLocation().state);
 
@@ -27,8 +28,8 @@ export const FiscalYearPeriodsPage = () => {
       <PageTitle title={t('page.title')} />
       <PermissionGate
         action={EPermissionAction.View}
-        fallback={<AccountingRefusal />}
         module={EAuditModule.Fin02}
+        refusalTitle={refusalTitle}
       >
         {id === undefined ? (
           <NotFoundState />

@@ -10,6 +10,7 @@ import { http, HttpResponse } from 'msw';
 
 import {
   accountingOverviewFixture,
+  expectRefusedPage,
   mindraFixture,
   renderWithProviders,
   server,
@@ -17,6 +18,7 @@ import {
   signInWith,
 } from '@/test-utils';
 
+import { routes } from '../router';
 import { AccountingPage } from './accounting-page';
 
 import type { IAccountingOverview } from '@finny/shared';
@@ -174,14 +176,11 @@ describe('AccountingPage', () => {
       }),
     );
     signInWith([], mindraFixture);
-    renderPage();
-
-    expect(
-      await screen.findByText(
-        'Bạn không có quyền xem sổ kế toán của Mindra. Hãy liên hệ quản trị viên',
-      ),
-    ).toBeInTheDocument();
-    expect(screen.queryByRole('heading', { level: 1 })).not.toBeInTheDocument();
+    await expectRefusedPage({
+      routes,
+      route: '/ledger',
+      sentence: 'Bạn không có quyền xem sổ kế toán tại Mindra. Hãy liên hệ quản trị viên',
+    });
     expect(reads).toBe(0);
   });
 

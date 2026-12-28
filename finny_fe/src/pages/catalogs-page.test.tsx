@@ -1,8 +1,9 @@
 import { composePermissionCode, EAuditModule, EPermissionAction } from '@finny/shared';
 import { screen, within } from '@testing-library/react';
 
-import { renderWithProviders, signInWith } from '@/test-utils';
+import { expectRefusedPage, renderWithProviders, signInWith } from '@/test-utils';
 
+import { routes } from '../router';
 import { CatalogsPage } from './catalogs-page';
 
 const view = (module: EAuditModule) => composePermissionCode(module, EPermissionAction.View);
@@ -73,9 +74,12 @@ describe('Lối vào Danh mục (FIN-02, Figma 383:700, issue #12)', () => {
   });
 
   it('refuses whoever may view no catalogue', async () => {
-    renderCatalogs([EAuditModule.Fin01]);
+    signInWith([view(EAuditModule.Fin01)]);
 
-    expect(await screen.findByRole('alert')).toBeInTheDocument();
-    expect(screen.queryByRole('heading', { level: 1 })).not.toBeInTheDocument();
+    await expectRefusedPage({
+      routes,
+      route: '/catalogs',
+      sentence: 'Bạn không có quyền làm việc này. Hãy liên hệ quản trị viên',
+    });
   });
 });

@@ -12,6 +12,7 @@ import { Route, Routes } from 'react-router';
 import { PAYROLL_IMPORT_ROUTE } from '@/features/journal';
 import {
   composePayrollImportEntryPage,
+  expectRefusedPage,
   maskedPayrollImportDetailFixture,
   maskedPayrollImportEntryPageFixture,
   mindraFixture,
@@ -21,6 +22,7 @@ import {
   signInWith,
 } from '@/test-utils';
 
+import { routes } from '../router';
 import { PayrollImportPage } from './payroll-import-page';
 
 import type { IPayrollImportEntry } from '@finny/shared';
@@ -30,7 +32,7 @@ import type { IPaginatedResponse } from '@/lib';
 const cells = (...actions: EPermissionAction[]) =>
   actions.map((action) => composePermissionCode(EAuditModule.Fin13, action));
 
-const REFUSAL = 'Bạn không có quyền xem sổ kế toán của Mindra. Hãy liên hệ quản trị viên';
+const REFUSAL = 'Bạn không có quyền xem sổ kế toán tại Mindra. Hãy liên hệ quản trị viên';
 
 const renderPage = (id: string, searchParams = '') =>
   renderWithProviders(
@@ -289,9 +291,12 @@ describe('PayrollImportPage', () => {
 
   it('keeps the import from who may not look at the books', async () => {
     signInWith([], mindraFixture);
-    renderPage('pi-2026-09');
 
-    expect(await screen.findByText(REFUSAL)).toBeInTheDocument();
+    await expectRefusedPage({
+      routes,
+      route: '/ledger/payroll-imports/pi-2026-09',
+      sentence: REFUSAL,
+    });
   });
 
   it('offers to read the import again when it could not be read', async () => {

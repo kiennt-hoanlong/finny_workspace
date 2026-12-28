@@ -8,8 +8,15 @@ import { screen, waitFor } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
 import { Route, Routes } from 'react-router';
 
-import { mindraFixture, renderWithProviders, server, signInWith } from '@/test-utils';
+import {
+  expectRefusedPage,
+  mindraFixture,
+  renderWithProviders,
+  server,
+  signInWith,
+} from '@/test-utils';
 
+import { routes } from '../router';
 import { JournalEntryPage } from './journal-entry-page';
 
 const VIEW = [composePermissionCode(EAuditModule.Fin13, EPermissionAction.View)];
@@ -64,13 +71,11 @@ describe('JournalEntryPage', () => {
       }),
     );
     signInWith([], mindraFixture);
-    renderPage();
-
-    expect(
-      await screen.findByText(
-        'Bạn không có quyền xem sổ kế toán của Mindra. Hãy liên hệ quản trị viên',
-      ),
-    ).toBeInTheDocument();
+    await expectRefusedPage({
+      routes,
+      route: '/ledger/entries/je-1',
+      sentence: 'Bạn không có quyền xem sổ kế toán tại Mindra. Hãy liên hệ quản trị viên',
+    });
     expect(asked).not.toHaveBeenCalled();
   });
 });

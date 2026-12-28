@@ -13,7 +13,7 @@ import {
   QueryClient,
   QueryClientProvider,
 } from '@tanstack/react-query';
-import { act, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { delay, http, HttpResponse } from 'msw';
 import { createMemoryRouter } from 'react-router';
@@ -35,9 +35,10 @@ import { ToastProvider } from '@mindra-ui';
 import { routes } from './router';
 
 import type { ILoginNotice, IScreenCheckInput } from '@finny/shared';
+import type { RouteObject } from 'react-router';
 
-const { Fin01, Fin01Hr, Fin02, Fin21 } = EAuditModule;
-const { View } = EPermissionAction;
+const { Fin01, Fin01Hr, Fin02, Fin03, Fin13, Fin21 } = EAuditModule;
+const { View, Create, Update, Post, AmendPosted } = EPermissionAction;
 const NO_PERMISSION = 'Bạn không có quyền làm việc này. Hãy liên hệ quản trị viên';
 const ID = '3f0f7a52-6f0e-4d0a-9a49-0d7f7a1c0b11';
 const view = (module: EAuditModule): string => composePermissionCode(module, View);
@@ -55,6 +56,33 @@ const SYSTEM_PAGES: [string, EAuditModule][] = [
   [APP_PATHS.accessReview, Fin01],
   [APP_PATHS.sessions, Fin01],
 ];
+
+const NO_BOOKS = 'Bạn không có quyền xem sổ kế toán tại Hoàn Long. Hãy liên hệ quản trị viên';
+const ADMINISTRATOR =
+  'Vai trò Quản trị không xem, không sửa số liệu kế toán. Hãy nhờ Kế toán trưởng nếu cần số liệu';
+
+/** Every address of the router that has a page, its parameters filled in. */
+const listAddresses = (entries: RouteObject[], parent = ''): string[] =>
+  entries.flatMap(({ path = '', index, element, children }) => {
+    const own = path.startsWith('/') ? path : `${parent}/${path}`.replace(/\/$/, '');
+    if (children) return listAddresses(children, path ? own : parent);
+    if (element === undefined) return [];
+    return [(index ? parent || '/' : own).replace(/:\w+/g, ID)];
+  });
+
+/** The pages that need no cell, and the login page. A page added anywhere else declares its cell. */
+const OPEN_PAGES = [
+  APP_PATHS.overview,
+  '/*',
+  '/login',
+  '/profile',
+  '/change-password',
+  APP_PATHS.payrollApprovals,
+  APP_PATHS.ceoApprovals,
+  `${APP_PATHS.partners}/code-changes/${ID}`,
+];
+/** The server decides on it, and logs its own refusal (QT-10a). */
+const ACCOUNT_PAGE = `${APP_PATHS.users}/${ID}`;
 
 let calls: string[] = [];
 let checks: IScreenCheckInput[] = [];
@@ -94,15 +122,18 @@ const renderApp = (route: string) => {
 
 type TApp = ReturnType<typeof renderApp>;
 
-const expectRefusedToHome = async ({ router, settle }: TApp): Promise<void> => {
+const expectRefusedToHome = async (
+  { router, settle }: TApp,
+  sentence = NO_PERMISSION,
+): Promise<void> => {
   const dialog = await screen.findByRole('dialog');
-  expect(within(dialog).getByText(NO_PERMISSION)).toBeInTheDocument();
+  expect(within(dialog).getByText(sentence)).toBeInTheDocument();
   // The home page stands behind the dialog, and the sentence is not on it a second time.
   expect(
     await screen.findByText('Kế toán nội bộ cho các pháp nhân của Hoàn Long'),
   ).toBeInTheDocument();
   expect(router.state.location.pathname).toBe(APP_PATHS.overview);
-  expect(screen.getAllByText(NO_PERMISSION)).toHaveLength(1);
+  expect(screen.getAllByText(sentence)).toHaveLength(1);
   await settle();
 };
 
@@ -375,5 +406,104 @@ describe('the pages that need no cell', () => {
     await act(async () => app.router.navigate(APP_PATHS.users));
 
     await expectRefusedToHome(app);
+  });
+});
+
+describe('every page that needs a cell (FIN-01 mục 6 dòng 11, QT-34 h)', () => {
+  const closed = listAddresses(routes).filter(
+    (path) => !OPEN_PAGES.includes(path) && path !== ACCOUNT_PAGE,
+  );
+
+  it.each(closed)(
+    'leads from %s home, with one report and no read of its own (H03)',
+    async (path) => {
+      beSignedIn({ ...sessionUserFixture, permissions: [] });
+      const app = renderApp(path);
+
+      expect(await screen.findByRole('dialog')).toBeInTheDocument();
+      await waitFor(() => expect(app.router.state.location.pathname).toBe(APP_PATHS.overview));
+      await app.settle();
+
+      expect(checks).toHaveLength(1);
+      expect(checks[0]?.path).toBe(path);
+      const pageReads = calls.filter((call) =>
+        /^GET \/(accounts|accounting|cash|currencies|default|expense|fiscal|general|journal|ledger|misa|numbering|partners|partner-(import|merge)|payroll-imports|projects|report|sample|trial|voucher|balance)/.test(
+          call,
+        ),
+      );
+      expect(pageReads).toEqual([]);
+    },
+  );
+});
+
+describe('a page that needs another cell than View', () => {
+  const entry = `${APP_PATHS.journalEntries}/${ID}`;
+
+  it.each([
+    [`${APP_PATHS.partners}/new`, Fin03, Create],
+    [`${APP_PATHS.partners}/${ID}/edit`, Fin03, Update],
+    [`${APP_PATHS.partners}/import`, Fin03, Create],
+    [`${APP_PATHS.voucherTypes}/new`, Fin02, Create],
+    [APP_PATHS.journalEntryNew, Fin13, Create],
+    [`${entry}/edit`, Fin13, Update],
+    [`${entry}/amend`, Fin13, AmendPosted],
+    [`${entry}/reverse`, Fin13, Post],
+  ])(
+    'closes %s to who may only view, in the common words (H04, H06, E15)',
+    async (path, module, action) => {
+      beSignedIn({ ...sessionUserFixture, permissions: [view(module)] });
+      const app = renderApp(path);
+
+      await expectRefusedToHome(app);
+      expect(checks).toEqual([{ module, action, path }]);
+    },
+  );
+});
+
+describe('the sentence of a module that has its own (MSG-CHUNG-13)', () => {
+  it.each([APP_PATHS.ledger, APP_PATHS.journal, APP_PATHS.reconciliation])(
+    'names the company at %s (H05)',
+    async (path) => {
+      beSignedIn({ ...sessionUserFixture, permissions: [view(Fin02)] });
+
+      await expectRefusedToHome(renderApp(path), NO_BOOKS);
+    },
+  );
+
+  it.each([
+    APP_PATHS.accounts,
+    `${APP_PATHS.voucherTypes}/new`,
+    APP_PATHS.ledger,
+    APP_PATHS.journalEntryNew,
+  ])('tells an administrator whose work the figures at %s are (E12)', async (path) => {
+    beSignedIn({ ...sessionUserFixture, permissions: [view(Fin01)], isAdministrator: true });
+
+    await expectRefusedToHome(renderApp(path), ADMINISTRATOR);
+  });
+
+  it('is not said of a later page that has none', async () => {
+    beSignedIn({ ...sessionUserFixture, permissions: [] });
+    const app = renderApp(APP_PATHS.ledger);
+    await expectRefusedToHome(app, NO_BOOKS);
+    await closeDialog();
+
+    await act(async () => app.router.navigate(APP_PATHS.users));
+
+    await expectRefusedToHome(app);
+  });
+});
+
+describe('the "Danh mục" page (issue #12)', () => {
+  it('is closed to who may view no catalogue, and open to who may view one (E14)', async () => {
+    beSignedIn({ ...sessionUserFixture, permissions: [view(Fin01Hr)] });
+    await expectRefusedToHome(renderApp(APP_PATHS.catalogs));
+    expect(checks).toEqual([{ module: Fin02, action: View, path: APP_PATHS.catalogs }]);
+    cleanup();
+
+    beSignedIn({ ...sessionUserFixture, permissions: [view(Fin03)] });
+    const app = renderApp(APP_PATHS.catalogs);
+    expect(await screen.findByRole('heading', { level: 1, name: 'Danh mục' })).toBeInTheDocument();
+    await app.settle();
+    expect(checks).toHaveLength(1);
   });
 });

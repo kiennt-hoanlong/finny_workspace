@@ -4,7 +4,7 @@ import { useParams } from 'react-router';
 
 import { ErrorState, ListSkeleton, NotFoundState, PageTitle } from '@/components/common';
 import { PermissionGate } from '@/features/access';
-import { AccountingRefusal, useJournalEntryQuery } from '@/features/journal';
+import { AccountingRefusal, useBooksRefusalTitle, useJournalEntryQuery } from '@/features/journal';
 import { JournalEntryDetail } from '@/features/journal-book';
 import { hasErrorCode, isApiError } from '@/lib';
 
@@ -62,13 +62,14 @@ const JournalEntryLoader = ({ entryId }: { entryId: string }) => {
  */
 export const JournalEntryPage = () => {
   const { entryId = '' } = useParams();
+  const refusalTitle = useBooksRefusalTitle(EPermissionAction.View);
 
   return (
     <section className={styles.section}>
       <PermissionGate
         action={EPermissionAction.View}
-        fallback={<AccountingRefusal />}
         module={EAuditModule.Fin13}
+        refusalTitle={refusalTitle}
       >
         <JournalEntryLoader key={entryId} entryId={entryId} />
       </PermissionGate>

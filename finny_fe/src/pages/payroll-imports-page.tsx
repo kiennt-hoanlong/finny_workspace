@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 
 import { ErrorState, ListSkeleton, PageTitle } from '@/components/common';
 import { PermissionGate } from '@/features/access';
-import { AccountingRefusal } from '@/features/journal';
+import { AccountingRefusal, useBooksRefusalTitle } from '@/features/journal';
 import { PayrollImportsView } from '@/features/payroll-import';
 
 /** Placeholder rows while the imports load. */
@@ -15,14 +15,15 @@ const LOADING_ROWS = 4;
  */
 export const PayrollImportsPage = () => {
   const { t } = useTranslation('payrollImport');
+  const refusalTitle = useBooksRefusalTitle(EPermissionAction.View);
 
   return (
     <section>
       <PageTitle title={t('list.title')} />
       <PermissionGate
         action={EPermissionAction.View}
-        fallback={<AccountingRefusal />}
         module={EAuditModule.Fin13}
+        refusalTitle={refusalTitle}
       >
         <PayrollImportsView
           forbidden={<AccountingRefusal />}
