@@ -1,4 +1,4 @@
-import { CURRENCY_NAME_MAX_LENGTH, EApiErrorCode } from '@finny/shared';
+import { CURRENCY_CODE_LENGTH, CURRENCY_NAME_MAX_LENGTH, EApiErrorCode } from '@finny/shared';
 import { useTranslation } from 'react-i18next';
 
 import { LeaveFormQuestion } from '@/features/approval';
@@ -78,10 +78,12 @@ export const CurrencyFormDialog = ({ currency, onClose, onSaved }: ICurrencyForm
               <FieldLabel className={styles.required} htmlFor="currency-code">
                 {t('field.code')}
               </FieldLabel>
-              <Input
+              <LimitedInput
                 aria-invalid={Boolean(errorOf('code'))}
                 className={cn(isEdit && styles.readOnly)}
+                cutNote={t('error.codeCut')}
                 id="currency-code"
+                maxLength={CURRENCY_CODE_LENGTH}
                 readOnly={isEdit}
                 {...form.register('code')}
               />
