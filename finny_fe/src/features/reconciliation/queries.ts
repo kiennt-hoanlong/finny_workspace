@@ -38,7 +38,8 @@ export const reconciliationRunListOptions = (query: IReconciliationRunListQuery)
 
 /**
  * The next read of a run that is watched. Only a run still `RUNNING` is read again. A refusal (4xx)
- * stops the watch: asking again gets the same answer.
+ * stops the watch: asking again gets the same answer. Told by `fetchFailureReason`: `error` is cleared
+ * while the page keeps what it shows (`useRefusedReads`).
  */
 const nextRunRead = (
   run: IReconciliationRunDetail | undefined,
@@ -58,7 +59,8 @@ export const reconciliationRunOptions = (
   queryOptions({
     queryKey: reconciliationKeys.runDetail(query),
     queryFn: query ? async ({ signal }) => getReconciliationRun(query, signal) : skipToken,
-    refetchInterval: ({ state }) => nextRunRead(state.data, state.error, refetchInterval),
+    refetchInterval: ({ state }) =>
+      nextRunRead(state.data, state.fetchFailureReason, refetchInterval),
   });
 
 export const openDiscrepancyListOptions = (query: IOpenDiscrepancyListQuery) =>

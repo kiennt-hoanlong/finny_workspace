@@ -5,6 +5,7 @@ import {
   EApiErrorCode,
   EAuditModule,
   ELoginNotice,
+  EPartnerImportStatus,
   EPermissionAction,
 } from '@finny/shared';
 import {
@@ -21,11 +22,14 @@ import { RouterProvider } from 'react-router/dom';
 
 import { APP_PATHS } from '@/constants';
 import { authKeys } from '@/features/auth';
+import { PARTNER_IMPORT_POLL_MS } from '@/features/partner';
 import { I18nProvider } from '@/i18n';
 import { beginWorkingCompanyChange } from '@/lib';
 import {
   hoanLongFixture,
   mindraFixture,
+  partnerImportFixture,
+  partnerImportPageFixture,
   server,
   sessionUserFixture,
   stubModalDialogs,
@@ -613,6 +617,80 @@ describe('a page the server refuses to read, open by a session read before (QT-3
     expect(app.router.state.location.pathname).toBe(ACCOUNT_PAGE);
     expect(name).toBeInTheDocument();
     expect(name).toHaveValue(typed);
+  });
+
+  it('keeps what was typed in a new journal entry when its lists are read again elsewhere (E18)', async () => {
+    signInAsHolder();
+    const app = renderApp(APP_PATHS.journalEntryNew);
+    const [box] = await screen.findAllByRole('textbox', { name: /Diễn giải/ });
+    await app.settle();
+    await userEvent.type(box as HTMLElement, 'Thu tiền An Phát');
+    moveSession();
+
+    comeBackToTheWindow();
+    await waitFor(() => expect(calls.filter((call) => call === 'GET /auth/me')).toHaveLength(2));
+    await app.settle();
+
+    expect(app.router.state.location.pathname).toBe(APP_PATHS.journalEntryNew);
+    expect(box).toBeInTheDocument();
+    expect(box).toHaveValue('Thu tiền An Phát');
+  });
+
+  it('asks before another company takes a partner not saved with it (UC 4.3, 2a, E27)', async () => {
+    signInAsHolder();
+    const { asked } = moveSession();
+    beSignedIn(holder);
+    server.use(http.get('*/api/backend/partners/:id', () => undefined));
+    const app = renderApp(`${APP_PATHS.partners}/new`);
+    await userEvent.type(await screen.findByRole('textbox', { name: /^Tên đối tác/ }), 'An Phát');
+
+    await userEvent.click(screen.getByRole('button', { name: /HL · Hoàn Long/ }));
+    await userEvent.click(screen.getByRole('menuitemradio', { name: /MDR · Mindra/ }));
+
+    expect(await screen.findByText(/Dữ liệu chưa lưu sẽ mất/)).toBeInTheDocument();
+    expect(asked).toEqual([]);
+    expect(app.router.state.location.pathname).toBe(`${APP_PATHS.partners}/new`);
+  });
+
+  it('stops reading an import that runs, once refused elsewhere (E28)', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    signInAsHolder();
+    server.use(
+      http.get('*/api/backend/partner-imports', () =>
+        HttpResponse.json({
+          ...partnerImportPageFixture,
+          items: [{ ...partnerImportFixture, status: EPartnerImportStatus.Pending }],
+        }),
+      ),
+    );
+    const reads = (): number =>
+      calls.filter((call) => call.startsWith('GET /partner-imports')).length;
+    renderApp(`${APP_PATHS.partners}/import`);
+    await waitFor(() => expect(reads()).toBeGreaterThan(0));
+    await act(async () => vi.advanceTimersByTimeAsync(PARTNER_IMPORT_POLL_MS * 2));
+    const before = reads();
+    // It repeats while the import runs, or the rest of the test says nothing.
+    expect(before).toBeGreaterThan(1);
+    moveSession();
+
+    await act(async () => vi.advanceTimersByTimeAsync(PARTNER_IMPORT_POLL_MS * 6));
+    vi.useRealTimers();
+
+    expect(reads() - before).toBe(1);
+  });
+
+  it('shows the refusal of a page read again when the permissions cannot be read (E20)', async () => {
+    signInAsHolder();
+    const app = renderApp(`${APP_PATHS.partners}/${ID}`);
+    await screen.findByRole('heading', { level: 1 });
+    await app.settle();
+    moveSession();
+    server.use(http.get('*/api/backend/auth/me', () => HttpResponse.json({}, { status: 500 })));
+
+    comeBackToTheWindow();
+
+    expect(await screen.findByRole('heading', { name: NO_PERMISSION })).toBeInTheDocument();
+    expect(app.router.state.location.pathname).toBe(`${APP_PATHS.partners}/${ID}`);
   });
 
   it('takes the session back from the home page it led to (E24)', async () => {

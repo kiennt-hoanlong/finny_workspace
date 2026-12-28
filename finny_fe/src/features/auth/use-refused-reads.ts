@@ -38,8 +38,17 @@ interface IRefusedRead {
 const isFillingIn = (): boolean =>
   hasUnsavedChanges() || document.querySelector('dialog[open]') !== null;
 
-/** The user of the session as it is now; `null` when it cannot be told, or is of another moment. */
-const readSessionAgain = async (queryClient: QueryClient): Promise<TAuthUser | null> => {
+/**
+ * Which session refused a read, as far as it could be told: at the company of this tab, at the one
+ * another tab moved it to, or at the one of before a change made meanwhile, after which every read
+ * starts over on its own.
+ */
+type TRefusedBy = 'own' | 'other' | 'past' | 'unknown';
+
+/** The user of the session; `null` when it cannot be read, `undefined` when it changed meanwhile. */
+const readSessionAgain = async (
+  queryClient: QueryClient,
+): Promise<TAuthUser | null | undefined> => {
   const changes = getWorkingCompanyChangeCount();
   const fresh = await queryClient
     .query({
@@ -51,12 +60,12 @@ const readSessionAgain = async (queryClient: QueryClient): Promise<TAuthUser | n
     })
     .catch(() => null);
   const isOfNow = changes === getWorkingCompanyChangeCount() && !isWorkingCompanyChanging();
-  return isOfNow ? fresh : null;
+  return isOfNow ? fresh : undefined;
 };
 
 /**
- * Asks once what the user may do now, and answers whether it was this tab's own company that refused
- * them. There the answer becomes the session: the menu follows it, and the gate of a page they lost
+ * Asks once what the user may do now, and answers who refused them. At the company of this tab the
+ * answer becomes the session: the menu follows it, and the gate of a page they lost
  * leads home. At another one, which another tab moved the session to, the tab keeps its company, for
  * the forms opened there (FIN-01 UC 4.3, 3b), and may take the session back; only the visit whose
  * page has nothing left to show is told what is allowed there.
@@ -64,14 +73,15 @@ const readSessionAgain = async (queryClient: QueryClient): Promise<TAuthUser | n
 const readPermissionsAgain = async (
   queryClient: QueryClient,
   { visit, isShown }: IRefusedRead,
-): Promise<boolean> => {
+): Promise<TRefusedBy> => {
   const fresh = await readSessionAgain(queryClient);
+  if (fresh === undefined) return 'past';
   const own = queryClient.getQueryData(sessionOptions.queryKey);
-  if (!fresh || fresh.id !== own?.id) return false;
+  if (!fresh || fresh.id !== own?.id) return 'unknown';
   if (fresh.activeCompany?.id === own.activeCompany?.id) {
     endSessionElsewhere();
     queryClient.setQueryData(sessionOptions.queryKey, fresh);
-    return true;
+    return 'own';
   }
   noteSessionElsewhere();
   if (!isShown && !isFillingIn()) {
@@ -80,13 +90,14 @@ const readPermissionsAgain = async (
       permissions: fresh.permissions,
     });
   }
-  return false;
+  return 'other';
 };
 
 /**
  * Keeps on screen what an earlier answer gave, with the form filled in over it, until it is known
- * which company refused the read. The function returned shows the refusal after all, unless the
- * query has been read again.
+ * which company refused the read. `fetchFailureReason` still has the refusal, for a read that repeats
+ * on its own to stop. The function returned shows the refusal after all, unless the query has been
+ * read again.
  */
 const holdAnswer = (query: Query, error: Error): (() => void) => {
   const { dataUpdatedAt } = query.state;
@@ -119,9 +130,12 @@ export const useRefusedReads = (): void => {
         const { query, action } = event;
         if (!isRefusedRead(query, action.error) || isWorkingCompanyChanging()) return;
         const isShown = query.state.data !== undefined;
-        const release = isShown ? holdAnswer(query, action.error) : undefined;
-        void readPermissionsAgain(queryClient, { visit, isShown }).then((isOwnRefusal) => {
-          if (isOwnRefusal) release?.();
+        // A list that could not be read further says so below what it has.
+        const isReplaced = isShown && !query.state.fetchMeta?.fetchMore;
+        const release = isReplaced ? holdAnswer(query, action.error) : undefined;
+        void readPermissionsAgain(queryClient, { visit, isShown }).then((refusedBy) => {
+          const isToldNow = refusedBy === 'own' || (refusedBy === 'unknown' && !isFillingIn());
+          if (isToldNow) release?.();
         });
       }),
     [queryClient, visit],
