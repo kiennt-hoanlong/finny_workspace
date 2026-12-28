@@ -502,11 +502,11 @@ describe('Danh mục › Nối lưu chuyển tiền (FIN-02 UC 4.19)', () => {
     ).toBeInTheDocument();
   });
 
-  describe('US-22: a refused field is right again once it changes (FIN-01 mục 6 dòng 8)', () => {
+  describe('a refused field is right again once it changes (FIN-01 mục 6 dòng 8)', () => {
     const isMarked = (dialog: HTMLElement, name: string) =>
       within(dialog).getByRole('combobox', { name }).getAttribute('aria-invalid') === 'true';
 
-    it('R07 drops the mark and the sentence of a stopped sample transaction (5e)', async () => {
+    it('R61 drops the mark and the sentence of a stopped sample transaction (5e)', async () => {
       renderMappings();
       refuseWrite('post', EApiErrorCode.CashFlowMappingEntryInactive, ['NV060']);
       const dialog = await openAdd();
@@ -522,7 +522,7 @@ describe('Danh mục › Nối lưu chuyển tiền (FIN-02 UC 4.19)', () => {
       expect(within(dialog).queryByRole('alert')).not.toBeInTheDocument();
     });
 
-    it('R07 moves the sentence to the next field still empty (5e)', async () => {
+    it('R61 moves the sentence to the next field still empty (5e)', async () => {
       renderMappings();
       refuseWrite('post', EApiErrorCode.CashFlowMappingFieldRequired, ['direction', 'indicatorId']);
       const dialog = await openAdd();
@@ -537,7 +537,7 @@ describe('Danh mục › Nối lưu chuyển tiền (FIN-02 UC 4.19)', () => {
       expect(within(dialog).queryByText(/^Chưa chọn chiều/)).not.toBeInTheDocument();
     });
 
-    it('E04 keeps a refusal of no field above the buttons (5a)', async () => {
+    it('E59 keeps a refusal of no field above the buttons (5a)', async () => {
       renderMappings();
       refuseWrite('post', EApiErrorCode.CashFlowMappingTaken, ['OUT', '331', '']);
       const dialog = await openAdd();

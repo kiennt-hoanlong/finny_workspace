@@ -483,7 +483,7 @@ describe('Danh mục › Chỉ tiêu báo cáo (FIN-02 UC 4.5)', () => {
     expect(db.sent).toEqual([]);
   });
 
-  describe('US-22: a refused field is right again once it changes (FIN-01 mục 6 dòng 8)', () => {
+  describe('a refused field is right again once it changes (FIN-01 mục 6 dòng 8)', () => {
     const openRow = async () => {
       renderLines('?line=134', { rows: { 'rl-134': [G1] } });
       await press('Sửa', await screen.findByRole('row', { name: /^131 / }));
@@ -493,7 +493,7 @@ describe('Danh mục › Chỉ tiêu báo cáo (FIN-02 UC 4.5)', () => {
       return { dialog, isMarked };
     };
 
-    it('R06 drops the mark and the sentence of a stopped account (5c)', async () => {
+    it('R60 drops the mark and the sentence of a stopped account (5c)', async () => {
       const { dialog, isMarked } = await openRow();
       refuseWrite('patch', EApiErrorCode.ReportLineAccountInactive, ['131', 'accountId']);
       await press('Lưu', dialog);
@@ -507,7 +507,7 @@ describe('Danh mục › Chỉ tiêu báo cáo (FIN-02 UC 4.5)', () => {
       expect(within(dialog).queryByRole('alert')).not.toBeInTheDocument();
     });
 
-    it('E03 keeps the other refused field, with its own sentence', async () => {
+    it('E58 keeps the other refused field, with its own sentence', async () => {
       const { dialog, isMarked } = await openRow();
       refuseWrite('patch', EApiErrorCode.ReportLineAccountFieldRequired, ['method', 'term']);
       await press('Lưu', dialog);
@@ -521,7 +521,7 @@ describe('Danh mục › Chỉ tiêu báo cáo (FIN-02 UC 4.5)', () => {
       expect(within(dialog).queryByText(/^Chưa chọn Cách lấy số/)).not.toBeInTheDocument();
     });
 
-    it('E03 keeps the other refused field when the changed one is emptied', async () => {
+    it('E60 keeps the other refused field when the changed one is emptied', async () => {
       const { dialog, isMarked } = await openRow();
       refuseWrite('patch', EApiErrorCode.ReportLineAccountFieldRequired, ['method', 'term']);
       await press('Lưu', dialog);
@@ -532,7 +532,7 @@ describe('Danh mục › Chỉ tiêu báo cáo (FIN-02 UC 4.5)', () => {
       expect(['Cách lấy số', 'Kỳ hạn'].map(isMarked)).toEqual([true, true]);
     });
 
-    it('E08 keeps a refusal of no field while another check marks a field (5a)', async () => {
+    it('E62 keeps a refusal of no field while another check marks a field (5a)', async () => {
       renderLines('?line=134');
       refuseWrite('post', EApiErrorCode.ReportLineAccountTaken);
       const dialog = await openAdd();
@@ -552,7 +552,7 @@ describe('Danh mục › Chỉ tiêu báo cáo (FIN-02 UC 4.5)', () => {
       expect(within(dialog).getByText(taken)).toBeInTheDocument();
     });
 
-    it('R09 an account or a method chosen after an empty "Lưu" is no longer said to be missing', async () => {
+    it('R62 an account or a method chosen after an empty "Lưu" is no longer said to be missing', async () => {
       renderLines('?line=134');
       const dialog = await openAdd();
       const isMarked = (name: string) =>
@@ -580,7 +580,7 @@ describe('Danh mục › Chỉ tiêu báo cáo (FIN-02 UC 4.5)', () => {
       expect(isMarked('Cách lấy số')).toBe(false);
     });
 
-    it('E07 marks nothing before the first "Lưu", even a choice the account takes away', async () => {
+    it('E61 marks nothing before the first "Lưu", even a choice the account takes away', async () => {
       renderLines('?line=134');
       const dialog = await openAdd();
       await pickAccount(dialog, 'Tài khoản', '111');
@@ -596,7 +596,7 @@ describe('Danh mục › Chỉ tiêu báo cáo (FIN-02 UC 4.5)', () => {
       expect(within(dialog).queryByText(/^Chưa chọn/)).not.toBeInTheDocument();
     });
 
-    it('E04 keeps a refusal of no field above the buttons (5a)', async () => {
+    it('E59 keeps a refusal of no field above the buttons (5a)', async () => {
       const { dialog, isMarked } = await openRow();
       refuseWrite('patch', EApiErrorCode.ReportLineAccountTaken);
       await press('Lưu', dialog);

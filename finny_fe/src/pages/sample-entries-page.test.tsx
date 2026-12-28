@@ -322,7 +322,7 @@ describe('SampleEntriesPage (FIN-02 UC 4.11)', () => {
     expect(name).toHaveAttribute('aria-invalid', 'true');
   });
 
-  describe('US-22: the line numbers (Bảng 4.11b dòng 1, 4e)', () => {
+  describe('the line numbers (Bảng 4.11b dòng 1, 4e)', () => {
     const NOT_WHOLE = 'Số thứ tự dòng phải là số nguyên từ 1. Hãy nhập lại';
     const EMPTY = 'Chưa nhập Số thứ tự dòng. Hãy nhập Số thứ tự dòng';
 
@@ -360,7 +360,7 @@ describe('SampleEntriesPage (FIN-02 UC 4.11)', () => {
       return { dialog, sent, type, areInvalid, areAccountsInvalid };
     };
 
-    it.each(['0', '-1', '1.5'])('R01 refuses the number %s and sends nothing', async (text) => {
+    it.each(['0', '-1', '1.5'])('R51 refuses the number %s and sends nothing', async (text) => {
       const { dialog, sent, type, areInvalid, areAccountsInvalid } = await openWithLines();
       await type(0, text);
 
@@ -372,7 +372,7 @@ describe('SampleEntriesPage (FIN-02 UC 4.11)', () => {
       expect(sent).toEqual([]);
     });
 
-    it('R02 asks for an empty number with MSG-CHUNG-14', async () => {
+    it('R52 asks for an empty number with MSG-CHUNG-14', async () => {
       const { dialog, sent, type, areInvalid } = await openWithLines();
       await type(0, '');
 
@@ -386,7 +386,7 @@ describe('SampleEntriesPage (FIN-02 UC 4.11)', () => {
       expect(sent).toEqual([]);
     });
 
-    it('E01 says every wrong field at once, each sentence once, and drops a fixed one', async () => {
+    it('E33 says every wrong field at once, each sentence once, and drops a fixed one', async () => {
       const { dialog, sent, type, areInvalid, areAccountsInvalid } = await openWithLines();
       await userEvent.clear(within(dialog).getByLabelText('Mã nghiệp vụ'));
       await type(0, '');
@@ -411,7 +411,7 @@ describe('SampleEntriesPage (FIN-02 UC 4.11)', () => {
       expect(areInvalid()).toEqual([false, true, false, true]);
     });
 
-    it('R03 marks the numbers used twice, not the accounts, until one changes (4e)', async () => {
+    it('R53 marks the numbers used twice, not the accounts, until one changes (4e)', async () => {
       const refusal = { code: EApiErrorCode.SampleEntryLineNoTaken, at: ['2'] };
       const { dialog, type, areInvalid, areAccountsInvalid } = await openWithLines(refusal);
       await type(2, '2');
@@ -441,7 +441,7 @@ describe('SampleEntriesPage (FIN-02 UC 4.11)', () => {
     });
   });
 
-  describe('US-22: a refusal goes once what it is about changes (FIN-01 mục 6 dòng 8)', () => {
+  describe('a refusal goes once what it is about changes (FIN-01 mục 6 dòng 8)', () => {
     /** "Thêm" with `lineCount` empty lines, its "Lưu" refused with `code`. */
     const openRefused = async (code: EApiErrorCode, mentions: string[], lineCount = 0) => {
       renderEntries();
@@ -458,8 +458,8 @@ describe('SampleEntriesPage (FIN-02 UC 4.11)', () => {
     };
 
     it.each([
-      ['R10 (4a)', EApiErrorCode.SampleEntryCodeTaken, 'Mã nghiệp vụ', /^Mã nghiệp vụ NV061 đã có/],
-      ['R11 (4d)', EApiErrorCode.SampleEntryNameRequired, 'Tên nghiệp vụ', /^Chưa nhập Tên/],
+      ['R54 (4a)', EApiErrorCode.SampleEntryCodeTaken, 'Mã nghiệp vụ', /^Mã nghiệp vụ NV061 đã có/],
+      ['R55 (4d)', EApiErrorCode.SampleEntryNameRequired, 'Tên nghiệp vụ', /^Chưa nhập Tên/],
     ])('%s leaves its field once it is typed in', async (_name, code, label, sentence) => {
       const dialog = await openRefused(code, ['NV061']);
       const box = within(dialog).getByLabelText(label);
@@ -476,7 +476,7 @@ describe('SampleEntriesPage (FIN-02 UC 4.11)', () => {
       expect(box).not.toBeInvalid();
     });
 
-    it('R12 (4b) goes once a line is added, whose accounts are not marked', async () => {
+    it('R56 (4b) goes once a line is added, whose accounts are not marked', async () => {
       const dialog = await openRefused(EApiErrorCode.SampleEntryNoLines, []);
       await within(dialog).findByText(/^Nghiệp vụ mẫu chưa có dòng định khoản/);
 
@@ -502,7 +502,7 @@ describe('SampleEntriesPage (FIN-02 UC 4.11)', () => {
       return dialog;
     };
 
-    it('R15 (4c) does not come back for a new line that takes the number of a removed one', async () => {
+    it('R58 (4c) does not come back for a new line that takes the number of a removed one', async () => {
       const dialog = await openHalfRefused();
       await press('Xóa dòng 2', dialog);
       expect(within(dialog).queryByText(MISSING)).not.toBeInTheDocument();
@@ -513,7 +513,7 @@ describe('SampleEntriesPage (FIN-02 UC 4.11)', () => {
       expect(isAccountMarked(dialog, 'Tài khoản Nợ dòng 2')).toBe(false);
     });
 
-    it('R16 (4c) stays when only the number of the line changes', async () => {
+    it('R59 (4c) stays when only the number of the line changes', async () => {
       const dialog = await openHalfRefused();
 
       const box = within(dialog).getByRole('spinbutton', { name: 'Số thứ tự dòng 2' });
@@ -524,7 +524,7 @@ describe('SampleEntriesPage (FIN-02 UC 4.11)', () => {
       expect(isAccountMarked(dialog, 'Tài khoản Nợ dòng 20')).toBe(true);
     });
 
-    it('R17 (4c) marks only the accounts sent empty, not those of a line added since', async () => {
+    it('R60 (4c) marks only the accounts sent empty, not those of a line added since', async () => {
       const dialog = await openHalfRefused();
 
       await press('Thêm dòng', dialog);
@@ -535,7 +535,7 @@ describe('SampleEntriesPage (FIN-02 UC 4.11)', () => {
       expect(isAccountMarked(dialog, 'Tài khoản Có dòng 3')).toBe(false);
     });
 
-    it('R13 (4c) stays while an account sent empty still is, then goes for good', async () => {
+    it('R57 (4c) stays while an account sent empty still is, then goes for good', async () => {
       const dialog = await openRefused(EApiErrorCode.SampleEntryLineAccountMissing, [], 2);
       const isMarked = (name: string) =>
         within(dialog).getByRole('combobox', { name }).getAttribute('aria-invalid') === 'true';
