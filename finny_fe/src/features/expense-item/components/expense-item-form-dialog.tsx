@@ -52,16 +52,21 @@ export const ExpenseItemFormDialog = ({
   const form = useExpenseItemForm(item, hasNewDocument);
   const items = useExpenseItemListQuery().data ?? [];
   const accounts = useSharedAccountChoicesQuery(item?.suggestedAccount ?? null).data ?? [];
-  const create = useCreateExpenseItemMutation(onSaved);
-  const update = useUpdateExpenseItemMutation(onSaved);
-  const save = item ? update : create;
   // Read while rendering: react-hook-form only tracks the state a render has read.
   const { isDirty } = form.formState;
+  const leaving = useFormLeave({ isDirty, onClose });
+  // Saved: the page of the item goes back to the tree, and nothing is asked before it.
+  const handleSaved = (saved: IExpenseItem): void => {
+    leaving.release();
+    onSaved(saved);
+  };
+  const create = useCreateExpenseItemMutation(handleSaved);
+  const update = useUpdateExpenseItemMutation(handleSaved);
+  const save = item ? update : create;
 
   const hasFormRefusal = save.error !== null && getRefusedField(save.error) === undefined;
   const editDescription = item?.isUsed ? 'dialog.editUsedDescription' : 'dialog.editDescription';
 
-  const leaving = useFormLeave({ isDirty, onClose });
   const showRefusal = (error: unknown): void => {
     const field = getRefusedField(error);
     if (!field) return;
