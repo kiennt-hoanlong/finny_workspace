@@ -231,8 +231,8 @@ describe('Ledger books (e2e)', () => {
       data: { parentId: overhead.id, level: 2 },
     });
     const cash = await addAccount('111');
-    const receivable = await addAccount('131', { tracksPartner: true });
-    const advance = await addAccount('141', { requiresEmployee: true });
+    const receivable = await addAccount('131', { tracksPartner: true, balanceNature: 'BOTH' });
+    const advance = await addAccount('141', { requiresEmployee: true, balanceNature: 'BOTH' });
     const equity = { type: 'EQUITY', balanceNature: 'CREDIT' } as const;
     const accounts = {
       overhead,
@@ -297,7 +297,7 @@ describe('Ledger books (e2e)', () => {
   const postPay = async () => {
     const payable = await addAccount('334', {
       type: 'LIABILITY',
-      balanceNature: 'CREDIT',
+      balanceNature: 'BOTH',
       requiresEmployee: true,
     });
     const an = await addEmployee('NV012', 'Nguyễn An');
@@ -565,6 +565,116 @@ describe('Ledger books (e2e)', () => {
         periodDebit: 0,
         periodCredit: 0,
       });
+    });
+  });
+
+  describe('QT-73, Bảng 3.5: the side a balance stands on', () => {
+    const TAX = { type: 'LIABILITY', balanceNature: 'BOTH' } as const;
+    const PROFIT = { type: 'EQUITY', balanceNature: 'CREDIT' } as const;
+
+    const closingOf = (row: IBalanceFigures): [number, number] => [
+      row.closingDebit / MILLION,
+      row.closingCredit / MILLION,
+    ];
+    /** The closing debit and credit of every account at the end of January, in millions. */
+    const readClosings = async () => {
+      const { rows, total } = await readTrialBalance();
+      expect(total.closingDebit).toBe(total.closingCredit);
+      return rows.map((row) => [row.account.code, ...closingOf(row)]);
+    };
+
+    it('keeps both sides of 333, which is dual, and sets 4211 off against 4212 in 421', async () => {
+      const tax = await addAccount('333', TAX);
+      const vat = await addAccount('3331', { ...TAX, parentId: tax.id, level: 2 });
+      const outputVat = await addAccount('33311', { ...TAX, parentId: vat.id, level: 3 });
+      const incomeTax = await addAccount('3334', { ...TAX, parentId: tax.id, level: 2 });
+      const profit = await addAccount('421', PROFIT);
+      const ofBefore = await addAccount('4211', { ...PROFIT, parentId: profit.id, level: 2 });
+      const ofThisYear = await addAccount('4212', { ...PROFIT, parentId: profit.id, level: 2 });
+
+      await post([
+        lineOf(books.accounts.expense, { debit: 110 * MILLION }),
+        lineOf(incomeTax, { debit: 10 * MILLION }),
+        lineOf(ofThisYear, { debit: 30 * MILLION }),
+        lineOf(outputVat, { credit: 50 * MILLION }),
+        lineOf(ofBefore, { credit: 100 * MILLION }),
+      ]);
+
+      expect(await readClosings()).toEqual([
+        ['333', 10, 50],
+        ['3331', 0, 50],
+        ['33311', 0, 50],
+        ['3334', 10, 0],
+        ['421', 0, 70],
+        ['4211', 0, 100],
+        ['4212', 30, 0],
+        ['6427', 110, 0],
+      ]);
+    });
+
+    it('counts what was posted on an account before it had children, in its ledger too (QT-34)', async () => {
+      const { expense, vat } = books.accounts;
+      const incomeTax = await addAccount('3334', TAX);
+      await post([
+        lineOf(expense, { debit: 4 * MILLION }),
+        lineOf(vat, { debit: 46 * MILLION }),
+        lineOf(incomeTax, { credit: 50 * MILLION }),
+      ]);
+      const services = await addAccount('64271', {
+        type: 'EXPENSE',
+        parentId: expense.id,
+        level: 2,
+      });
+      const paidOver = await addAccount('33341', { ...TAX, parentId: incomeTax.id, level: 2 });
+      await post([
+        lineOf(services, { debit: MILLION }),
+        lineOf(paidOver, { debit: 10 * MILLION }),
+        lineOf(vat, { credit: 11 * MILLION }),
+      ]);
+
+      expect(await readClosings()).toEqual([
+        ['133', 35, 0],
+        ['3334', 10, 50],
+        ['33341', 10, 0],
+        ['6427', 5, 0],
+        ['64271', 1, 0],
+      ]);
+      expect(await readLedger(expense.id)).toMatchObject({
+        lines: [{ debit: 4 * MILLION }, { debit: MILLION }],
+        totalDebit: 5 * MILLION,
+        closingBalance: { side: Debit, amount: 5 * MILLION },
+      });
+      // One net balance, where the trial balance keeps the two sides apart.
+      expect((await readLedger(incomeTax.id)).closingBalance).toEqual({
+        side: Credit,
+        amount: 40 * MILLION,
+      });
+    });
+
+    it('sets the partners of 344 off against each other, in the total by partner too (QT-35)', async () => {
+      const deposits = await addAccount('344', {
+        type: 'LIABILITY',
+        balanceNature: 'CREDIT',
+        tracksPartner: true,
+      });
+      const { songHong, minhAn } = books.partners;
+      await post([
+        lineOf(books.accounts.vat, { debit: 25 * MILLION }),
+        lineOf(deposits, { debit: 5 * MILLION }, { partnerId: minhAn.id }),
+        lineOf(deposits, { credit: 30 * MILLION }, { partnerId: songHong.id }),
+      ]);
+
+      const table = await readParties(deposits.id);
+
+      expect(table.rows.map((row) => [row.party?.id, ...closingOf(row)])).toEqual([
+        [songHong.id, 0, 30],
+        [minhAn.id, 5, 0],
+      ]);
+      expect(closingOf(table.total)).toEqual([0, 25]);
+      expect(await readClosings()).toEqual([
+        ['133', 25, 0],
+        ['344', 0, 25],
+      ]);
     });
   });
 

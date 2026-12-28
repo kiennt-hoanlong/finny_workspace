@@ -40,8 +40,9 @@ export interface IPartyKey {
 }
 
 /**
- * The smallest thing that stands on one side: a party of an account an entry can be posted to, or
- * what the account holds without a party. Only here is a debit set off against a credit (QT-73).
+ * The smallest thing that stands on one side: a party of an account, or what the account holds
+ * without a party. Whether the units of an account are set off against each other is for its
+ * nature to say (QT-73).
  */
 export interface IBalanceUnit {
   accountId: string;

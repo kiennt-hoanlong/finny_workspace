@@ -29,6 +29,8 @@ export type TChartAccount = Prisma.AccountGetPayload<{ select: typeof CHART_SELE
 export interface ILedgerAccountScope {
   account: ILedgerAccount;
   accountIds: string[];
+  /** The rows of `accountIds`, by code. */
+  accounts: TChartAccount[];
 }
 
 /** What the ledger and the balance tables share: their days, and the accounts they are about. */
@@ -66,7 +68,10 @@ export class LedgerScopeService {
     });
   }
 
-  /** QT-34: a parent account holds the lines of all its children, 4111 its own ones too. */
+  /**
+   * QT-34: a parent account holds the lines of all its children and its own: those of 4111, and
+   * those posted to an account before it had children.
+   */
   async readAccount(tx: TTx, companyId: string, accountId: string): Promise<ILedgerAccountScope> {
     const chart = await this.readChart(tx, companyId);
     const account = chart.find(({ id }) => id === accountId);
@@ -74,18 +79,18 @@ export class LedgerScopeService {
       throw ledgerErrors.notFound('account');
     }
     const parentOf = new Map(chart.map(({ id, parentId }) => [id, parentId]));
-    const accountIds = collectSubtree(accountId, parentOf);
+    const subtree = collectSubtree(accountId, parentOf);
+    const accounts = chart.filter(({ id }) => subtree.has(id));
     return {
       account: {
         id: account.id,
         code: account.code,
         name: account.name,
         tracksParty: partyDimensionOf(account) !== null,
-        tracksForeignCurrency: chart.some(
-          ({ id, tracksForeignCurrency }) => tracksForeignCurrency && accountIds.has(id),
-        ),
+        tracksForeignCurrency: accounts.some(({ tracksForeignCurrency }) => tracksForeignCurrency),
       },
-      accountIds: [...accountIds],
+      accountIds: accounts.map(({ id }) => id),
+      accounts,
     };
   }
 }

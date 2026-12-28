@@ -257,7 +257,7 @@ describe('Books that agree (e2e)', () => {
         name: 'Phải trả người lao động',
         level: 1,
         type: 'LIABILITY',
-        balanceNature: 'CREDIT',
+        balanceNature: 'BOTH',
         requiresEmployee: true,
       },
     }),
