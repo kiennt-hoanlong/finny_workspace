@@ -1,5 +1,6 @@
 import {
   composePermissionCode,
+  EApiErrorCode,
   EAuditModule,
   ECompanyRole,
   EPermissionAction,
@@ -89,6 +90,7 @@ const WORDS = {
     edit: 'Sửa',
     editTitle: 'Sửa vai trò Người lập phiếu',
     editName: 'Tên vai trò',
+    editDone: 'Đã lưu vai trò Người lập phiếu',
     history: 'Lịch sử thay đổi',
     historyTitle: 'Lịch sử thay đổi · Người lập phiếu',
     assign: 'Gán vai trò',
@@ -100,6 +102,16 @@ const WORDS = {
     userFilter: 'Lọc theo vai trò',
     reviewFilter: 'Vai trò',
     managers: 'Vai trò: Quản lý',
+    save: 'Lưu',
+    password: /Mật khẩu/,
+    dualRole: /giữ cả hai việc Kế toán trưởng và Thủ quỹ,/,
+    assignAnyway: 'Vẫn gán',
+    assignDone: 'Đã gán vai trò Kế toán trưởng cho Trưởng bộ phận QC tại Mindra',
+    removeSubmit: 'Gỡ',
+    removeDone: 'Đã gỡ vai trò Quản lý của Trưởng bộ phận QC tại Mindra',
+    leave: 'Có 1 ô quyền của vai trò Người lập phiếu chưa lưu.',
+    stay: 'Ở lại',
+    preview: 'Lưu quyền của vai trò Người lập phiếu',
     deed: /Gán vai trò Kế toán trưởng/,
   },
   en: {
@@ -129,6 +141,7 @@ const WORDS = {
     edit: 'Edit',
     editTitle: 'Edit role Requester',
     editName: 'Role name',
+    editDone: 'Saved the role Requester',
     history: 'Change history',
     historyTitle: 'Change history · Requester',
     assign: 'Assign roles',
@@ -140,6 +153,16 @@ const WORDS = {
     userFilter: 'Filter by role',
     reviewFilter: 'Role',
     managers: 'Role: Manager',
+    save: 'Save',
+    password: /password/i,
+    dualRole: /hold both Chief accountant and Cashier,/,
+    assignAnyway: 'Assign anyway',
+    assignDone: 'Assigned the role Chief accountant to Trưởng bộ phận QC at Mindra',
+    removeSubmit: 'Remove',
+    removeDone: 'Removed the role Manager of Trưởng bộ phận QC at Mindra',
+    leave: '1 permission cells of the role Requester are not saved.',
+    stay: 'Stay',
+    preview: 'Save the permissions of the role Requester',
     deed: /Assign the role Chief accountant/,
   },
 } as const;
@@ -151,6 +174,9 @@ const expectNoOriginalName = (locale: 'vi' | 'en'): void => {
     expect(screen.queryByText(name)).not.toBeInTheDocument();
   });
 };
+
+const findCard = (text: string): HTMLElement | undefined =>
+  screen.getAllByRole('listitem').find((item) => item.textContent.includes(text));
 
 describe.each(['vi', 'en'] as const)('the names of the roles on the screens in %s', (locale) => {
   const words = WORDS[locale];
@@ -175,7 +201,12 @@ describe.each(['vi', 'en'] as const)('the names of the roles on the screens in %
     expectNoOriginalName(locale);
 
     await press(words.history);
-    expect(await screen.findByRole('dialog', { name: words.historyTitle })).toBeInTheDocument();
+    const history = within(await screen.findByRole('dialog', { name: words.historyTitle }));
+    // A renaming is told as it was stored, in both languages.
+    expect(
+      await history.findByRole('cell', { name: ROLE_ORIGINAL_NAMES.ACCOUNTANT }),
+    ).toBeVisible();
+    expect(history.getByRole('cell', { name: RENAMED })).toBeVisible();
   });
 
   it('edits the name and the description as they are stored', async () => {
@@ -185,6 +216,14 @@ describe.each(['vi', 'en'] as const)('the names of the roles on the screens in %
 
     expect(await screen.findByRole('dialog', { name: words.editTitle })).toBeInTheDocument();
     expect(screen.getByLabelText(words.editName)).toHaveValue(ROLE_ORIGINAL_NAMES.REQUESTER);
+
+    server.use(
+      http.patch('*/api/backend/roles/:role', () => new HttpResponse(null, { status: 204 })),
+    );
+    await userEvent.click(
+      within(screen.getByRole('dialog')).getByRole('button', { name: words.save }),
+    );
+    expect(await screen.findByText(words.editDone)).toBeInTheDocument();
   });
 
   it('keeps what an administrator wrote for a role', async () => {
@@ -228,6 +267,8 @@ describe.each(['vi', 'en'] as const)('the names of the roles on the screens in %
     renderApp('/system/users', locale);
 
     expect(await screen.findByRole('cell', { name: words.listRoles })).toBeInTheDocument();
+    // The cards of a phone, which only the style sheet hides on a wide window.
+    expect(findCard(userListItemFixture.email)).toHaveTextContent(words.listRoles);
     await userEvent.click(screen.getByRole('combobox', { name: words.userFilter }));
     expect(await screen.findByRole('option', { name: words.managers })).toBeInTheDocument();
   });
@@ -270,6 +311,7 @@ describe.each(['vi', 'en'] as const)('the names of the roles on the screens in %
     renderApp('/system/access-review', locale);
 
     expect(await screen.findByRole('cell', { name: words.names.REQUESTER })).toBeInTheDocument();
+    expect(findCard('Thành Be')).toHaveTextContent(words.names.REQUESTER);
     await userEvent.click(screen.getByRole('combobox', { name: words.reviewFilter }));
     expect(await screen.findByRole('option', { name: words.managers })).toBeInTheDocument();
   });
@@ -310,5 +352,66 @@ describe.each(['vi', 'en'] as const)('the names of the roles on the screens in %
     await userEvent.click(dialog.getByRole('checkbox', { name: words.names.CHIEF_ACCOUNTANT }));
 
     expect(dialog.getByText(words.deed)).toBeInTheDocument();
+  });
+
+  it('names both roles in the question of a dual role, then what was assigned', async () => {
+    server.use(
+      http.get('*/api/backend/users/:id/company-roles', () =>
+        HttpResponse.json([{ ...companyRolesFixture, roles: [] }]),
+      ),
+      http.post('*/api/backend/users/:id/company-roles/:companyId', async ({ request }) => {
+        const sent: unknown = await request.json();
+        if (typeof sent === 'object' && sent !== null && 'isDualRoleConfirmed' in sent) {
+          return new HttpResponse(null, { status: 204 });
+        }
+        return HttpResponse.json(
+          {
+            code: EApiErrorCode.DualRoleConfirmationRequired,
+            mentions: [ROLE_ORIGINAL_NAMES.CHIEF_ACCOUNTANT],
+          },
+          { status: 409 },
+        );
+      }),
+    );
+    renderApp('/system/users/u-qc', locale);
+    await press(words.assign);
+    const dialog = within(await screen.findByRole('dialog'));
+    await userEvent.click(dialog.getByRole('checkbox', { name: words.names.CHIEF_ACCOUNTANT }));
+    await userEvent.type(dialog.getByLabelText(words.password), 'password123');
+    await userEvent.click(dialog.getByRole('button', { name: words.save }));
+
+    expect(await screen.findByText(words.dualRole)).toBeInTheDocument();
+    await press(words.assignAnyway);
+    expect(await screen.findByText(words.assignDone)).toBeInTheDocument();
+  });
+
+  it('names the role removed', async () => {
+    server.use(
+      http.delete(
+        '*/api/backend/users/:id/company-roles/:companyId/:role',
+        () => new HttpResponse(null, { status: 204 }),
+      ),
+    );
+    renderApp('/system/users/u-qc', locale);
+    await press(words.remove);
+    await userEvent.click(
+      within(await screen.findByRole('dialog')).getByRole('button', { name: words.removeSubmit }),
+    );
+
+    expect(await screen.findByText(words.removeDone)).toBeInTheDocument();
+  });
+
+  it('names the role whose cells are being saved, or left', async () => {
+    renderApp('/system/roles', locale);
+    const grid = within(await screen.findByRole('table', { name: words.names.REQUESTER }));
+    const [box] = grid.getAllByRole('checkbox').filter((each) => !each.hasAttribute('disabled'));
+    if (!box) throw new Error('No cell to switch');
+    await userEvent.click(box);
+
+    await press(words.names.CASHIER);
+    expect(await screen.findByText(words.leave)).toBeInTheDocument();
+    await press(words.stay);
+    await press(words.save);
+    expect(await screen.findByRole('dialog', { name: words.preview })).toBeInTheDocument();
   });
 });

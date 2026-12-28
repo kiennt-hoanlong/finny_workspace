@@ -1,4 +1,4 @@
-Last run: 2026-12-27 (H27; H28, E10 đến E12, R18 chạy ngày 2026-12-26; các case của TASK-1360 và H33 đến H40, E23 đến E40, R23 đến R33 của TASK-1358 chạy ngày 2026-12-25, riêng E28 chạy lại 2026-12-27; các case cũ giữ kết quả ngày 2026-12-10)
+Last run: 2026-12-28 (E35); 2026-12-27 (H27; H28, E10 đến E12, R18 chạy ngày 2026-12-26; các case của TASK-1360 và H33 đến H40, E23 đến E40, R23 đến R33 của TASK-1358 chạy ngày 2026-12-25, riêng E28 chạy lại 2026-12-27; các case cũ giữ kết quả ngày 2026-12-10)
 Last synced: 2026-12-27
 
 <!-- Mode: Mixed -->
@@ -155,7 +155,7 @@ Coverage của phần bổ sung TASK-1358 (H33 đến H40, E23 đến E40, R23 �
 | E32 | QT-34 e | TASK-1358. QT mở Sửa người dùng của QC rồi bấm Lưu mà không đổi trường nào. Kiểm: unit, e2e | Lịch sử không thêm dòng nào, số mốc không đổi | PASS |
 | E33 | FIN-21 UC-03 E1 | TASK-1358. Lọc một khoảng ngày mà QC không có thay đổi nào. Kiểm: test frontend, app thật | Bảng không có dòng, hiện "Không có thay đổi nào trong khoảng ngày đã chọn"; hai ô ngày giữ giá trị | PASS |
 | E34 | Bảng 3.8, FIN-21 UC-03 E2 | TASK-1358. Tài khoản không có dòng nhật ký nào (dựng thẳng trong database), chưa lọc. Kiểm: test frontend | Hiện "Chưa có thay đổi nào" | PASS |
-| E35 | Chữ hiện ra | TASK-1358. Đổi sang tiếng Anh, mở thẻ lịch sử có đủ các loại dòng. Kiểm: test frontend, `i18n:check` | Tên thẻ, tiêu đề cột, chữ của cột Việc, "Hệ thống", hai câu trống, nhãn hai ô ngày đều có bản tiếng Anh, không lộ khóa i18n | PASS |
+| E35 | Chữ hiện ra | TASK-1358. Đổi sang tiếng Anh, mở thẻ lịch sử có đủ các loại dòng. Kiểm: test frontend, `i18n:check` | Tên thẻ, tiêu đề cột, chữ của cột Việc, "Hệ thống", hai câu trống, nhãn hai ô ngày và tên vai trò còn giữ tên gốc đều có bản tiếng Anh, không lộ khóa i18n | PASS |
 | E36 | Màn hình hẹp | TASK-1358. Mở thẻ lịch sử ở cửa sổ 768 và 390. Kiểm: app thật | Bảng cuộn ngang trong khung của nó, trang không tràn ngang; hai ô ngày xuống dòng gọn | PASS |
 | E37 | FIN-21 quy-tac, "Giá trị trước và giá trị sau"; QT-24 d | TASK-1358. QC được gán Nhân sự tại MDR; vai trò Nhân sự đổi tên hiển thị thành "Hành chính nhân sự"; vai trò Người lập phiếu của QC giữ tên gốc. Kiểm: unit, e2e, test frontend | Dòng gán ghi "Hành chính nhân sự (Nhân sự) tại Mindra"; vai trò giữ tên gốc thì không có phần trong ngoặc; dòng gỡ cũng theo cách này | PASS |
 | E38 | QT-43 | TASK-1358. Một người có hồ sơ ở hai pháp nhân, tới ngày nghỉ việc ở một pháp nhân; việc 00:00 không khóa tài khoản, chỉ gỡ vai trò tại pháp nhân đã nghỉ. Kiểm: e2e | Mỗi vai trò bị gỡ một dòng "Gỡ vai trò" kèm pháp nhân, người thao tác ghi "Hệ thống"; không có dòng "Khóa tài khoản" | PASS |
@@ -221,7 +221,7 @@ Lần chạy 2026-12-25 cho TASK-1360: 18 case mới, 18 PASS, 0 FAIL. Ứng d�
 Lần chạy 2026-12-25 (TASK-1358), trên app thật với dữ liệu của lệnh cài đặt, trình duyệt và API: 36 PASS, 0 FAIL, 1 BYPASS (E31).
 
 - E23, E30, E34, E38, vế thêm pháp nhân của E24, vế ba ngày khác nhau của H39: cần chỉnh giờ hoặc dựng dữ liệu thẳng trong database nên kết quả lấy từ test e2e và test frontend, chưa làm tay trên app. H39 trên app thật đã thử lọc hai phía, một phía và bỏ lọc trong một ngày.
-- E39: app thật chạy với 19 và 22 mốc; đúng biên 20, 21, 41 mốc lấy từ test e2e và test frontend. E40: kết quả lấy từ test; trên app thật đã thử cùng cách với lịch sử của vai trò (E91 của US-08).
+- E39: app thật chạy với 19 và 22 mốc; đúng biên 20, 21, 41 mốc lấy từ test e2e và test frontend. E40: kết quả lấy từ test; trên app thật đã thử cùng cách với lịch sử của vai trò (E88 của US-08).
 - R32: đã thử trên app thật phần phiên bị kết thúc rồi mở thẻ, và bấm Back sau khi đăng nhập lại. Trang lấy lại từ bfcache còn chờ cơ chế dùng chung của L-004.
 - E31: BYPASS vì cách chia trang đổi sang 20 mốc và "Xem thêm", thay bằng E39, E40.
 
