@@ -1212,5 +1212,20 @@ describe('Danh mục › Đánh số chứng từ (FIN-02 UC 4.17)', () => {
         within(dialog).queryByText(dayInvalidText('Ngày hiệu lực mới')),
       ).not.toBeInTheDocument();
     });
+
+    it('leaves the sentence of the sample out, and reads the latest number all the same', async () => {
+      renderNumbering();
+      await press('Đổi từ ngày', await rowOf('Phiếu chi'));
+      const dialog = await screen.findByRole('dialog', { name: 'Đổi từ ngày: Phiếu chi' });
+      const box = within(dialog).getByLabelText('Ngày hiệu lực mới');
+      await retypeDay(box, '01/01/2028');
+      expect(await within(dialog).findByText(/có ngày từ 01\/01\/2028/)).toBeInTheDocument();
+      await retypeDay(box, '31/06/2027');
+
+      expect(within(dialog).queryByText(/đầu tiên có ngày từ/)).not.toBeInTheDocument();
+      const latest = within(dialog).getByLabelText('Số chứng từ gần nhất');
+      await userEvent.type(latest, 'PT-2027-00128{Enter}');
+      expect(await within(dialog).findByText(/số tiếp theo 129/)).toBeInTheDocument();
+    });
   });
 });
