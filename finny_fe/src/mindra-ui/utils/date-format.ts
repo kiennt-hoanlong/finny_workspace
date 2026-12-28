@@ -24,3 +24,15 @@ export const formatIsoAsVnDate = (iso: string): string => {
   const [, year = '', month = '', day = ''] = ISO_DATE.exec(iso) ?? [];
   return year ? `${day}/${month}/${year}` : '';
 };
+
+/**
+ * What a `DateInput` holds, read as a day: the ISO date when it is a real one, `null` for an empty
+ * box and for a text that is no day (`31/06/2026`, `31/0`). Read a box through this before
+ * comparing it, computing from it or sending it.
+ */
+export const readIsoDate = (value: string | null | undefined): string | null =>
+  value && parseVnDate(formatIsoAsVnDate(value)) === value ? value : null;
+
+/** What a `DateInput` holds, as its box shows it: a day as dd/mm/yyyy, any other text as typed. */
+export const formatDayText = (value: string | null): string =>
+  value ? formatIsoAsVnDate(value) || value : '';

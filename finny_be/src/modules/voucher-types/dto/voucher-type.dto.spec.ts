@@ -34,3 +34,13 @@ describe('VoucherTypeInputDto retention', () => {
     expect(await refusedOf(withoutRetention)).toEqual(['retention']);
   });
 });
+
+describe('VoucherTypeInputDto code (FIN-02 mục 2.3 dòng 15)', () => {
+  it('H43 takes letters without marks, digits and - _ .', async () => {
+    expect(await refusedOf({ ...body, code: 'PC-01_a.b' })).toEqual([]);
+  });
+
+  it.each(['PHIẾU', 'PC 01', 'PC/01'])('R53 refuses the code "%s"', async (code) => {
+    expect(await refusedOf({ ...body, code })).toEqual(['code']);
+  });
+});

@@ -58,6 +58,8 @@ export interface ILastChangeQuery {
   objectId: string;
   companyId: string | null;
   actions: readonly EAuditAction[];
+  /** What else the line must hold, when the lines of `objectId` tell of several records. */
+  match?: Prisma.AuditLogWhereInput;
 }
 
 /** The newest line about a record: who wrote it, when, and the values it replaced. */
@@ -144,10 +146,10 @@ export class AuditLogService {
    */
   async findLastChange(
     tx: Prisma.TransactionClient,
-    { objectType, objectId, companyId, actions }: ILastChangeQuery,
+    { objectType, objectId, companyId, actions, match }: ILastChangeQuery,
   ): Promise<ILastChange | null> {
     const line = await tx.auditLog.findFirst({
-      where: { objectType, objectId, companyId, action: { in: [...actions] } },
+      where: { ...match, objectType, objectId, companyId, action: { in: [...actions] } },
       orderBy: { seq: 'desc' },
       select: { occurredAt: true, actorId: true, before: true, actor: { select: { name: true } } },
     });

@@ -1,6 +1,8 @@
 import { EDocumentNumberSource } from '@finny/shared';
 import { useWatch } from 'react-hook-form';
 
+import { readIsoDate } from '@mindra-ui';
+
 import { useNextDocumentNumberQuery } from '../../hooks';
 
 import type { TEntryFormApi } from './use-entry-lines';
@@ -12,10 +14,11 @@ import type { TEntryFormApi } from './use-entry-lines';
  * expected.
  */
 export const useDocumentNumber = ({ control, setValue }: TEntryFormApi, isLocked = false) => {
-  const [documentTypeId, documentDate, source, typed] = useWatch({
+  const [documentTypeId, documentDateText, source, typed] = useWatch({
     control,
     name: ['documentTypeId', 'documentDate', 'documentNumberSource', 'documentNumber'],
   });
+  const documentDate = readIsoDate(documentDateText);
   const { data } = useNextDocumentNumberQuery(
     !isLocked && documentTypeId && documentDate ? { documentTypeId, documentDate } : null,
   );

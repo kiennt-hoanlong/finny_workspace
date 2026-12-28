@@ -2,7 +2,7 @@ import { useRef } from 'react';
 
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 
-import { holdSessionUser } from '@/lib';
+import { holdSessionUser, refreshAfterWrite } from '@/lib';
 
 import { createFiscalYear, updateFiscalYear, uploadFiscalYearFile } from './api';
 import { composeCreateInput, composeUpdateInput } from './fiscal-year-view';
@@ -93,11 +93,7 @@ export const useFiscalYearSave = (
     stopIfUserChanged();
     return write(values, { taxNoticeFileId, fsFileId }, { isConfirmed, approval });
   };
-  const refresh = async () => {
-    await Promise.all(
-      STALE_AFTER_WRITE.map(async (queryKey) => queryClient.invalidateQueries({ queryKey })),
-    );
-  };
+  const refresh = async () => refreshAfterWrite(queryClient, STALE_AFTER_WRITE);
 
   const save = useMutation({
     mutationFn: async (variables: ISaveVariables) => writeWith(variables),

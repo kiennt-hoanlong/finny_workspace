@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { NUMBERING_LATEST_NUMBER_MAX_LENGTH, readLatestNumber } from '@finny/shared';
 import { useTranslation } from 'react-i18next';
 
-import { cn, Field, FieldError, FieldLabel, Input } from '@mindra-ui';
+import { cn, Field, FieldError, FieldLabel, Input, readIsoDate } from '@mindra-ui';
 
 import { FIRST_NUMBERING_DATE } from '../config';
 import { getPatternWordKeys } from '../numbering-view';
@@ -41,7 +41,8 @@ export const LatestNumberField = ({ ruleForm, onReadChange }: ILatestNumberField
       setResult(null);
       return;
     }
-    const reading = readLatestNumber(trimmed, draft.effectiveFrom || FIRST_NUMBERING_DATE);
+    const day = readIsoDate(draft.effectiveFrom) ?? FIRST_NUMBERING_DATE;
+    const reading = readLatestNumber(trimmed, day);
     setResult(reading ? { kind: 'read', reading } : { kind: 'unread', text: trimmed });
     onReadChange(reading !== null);
     if (reading) applyReading(reading);

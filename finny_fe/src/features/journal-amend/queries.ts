@@ -1,6 +1,7 @@
 import { queryOptions, skipToken } from '@tanstack/react-query';
 
 import { journalEntryKeys } from '@/features/journal';
+import { KEPT_AFTER_WRITE } from '@/lib';
 
 import { getJournalAmendCheck, getJournalRevision, getJournalRevisions } from './api';
 
@@ -40,4 +41,5 @@ export const journalRevisionOptions = (ref: IJournalRevisionRef | null) =>
     queryKey: journalAmendKeys.revision(ref),
     queryFn: ref ? async ({ signal }) => getJournalRevision(ref, signal) : skipToken,
     staleTime: Infinity,
+    meta: KEPT_AFTER_WRITE,
   });

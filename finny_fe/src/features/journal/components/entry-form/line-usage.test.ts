@@ -91,5 +91,9 @@ describe('getDueDateOfPartner', () => {
       }),
     ).toBeNull();
     expect(getDueDateOfPartner(EAccountDueDateSource.PaymentTermPayable, null, terms)).toBeNull();
+    // FIN-02 US-02 E35: a text that is no day brings nothing, and does not throw.
+    expect(
+      getDueDateOfPartner(EAccountDueDateSource.PaymentTermPayable, '31/06/2027', terms),
+    ).toBeNull();
   });
 });

@@ -3,11 +3,11 @@ import { Fragment } from 'react';
 import { EPeriodLockAction } from '@finny/shared';
 import { useTranslation } from 'react-i18next';
 
+import { ReadFailure } from '@/features/approval';
 import { useSessionQuery } from '@/features/auth';
 import { formatVnd, formatVnDateTime } from '@/lib';
 import {
   Button,
-  Callout,
   DataGrid,
   Dialog,
   DialogDescription,
@@ -122,7 +122,7 @@ export const PeriodHistoryDialog = ({ period, onClose }: IPeriodHistoryDialogPro
   const { t } = useTranslation('fiscalYear');
   const company = useSessionQuery().data?.activeCompany?.name ?? '';
   const errorText = usePeriodErrorText('ledgerCheck');
-  const { data, error } = usePeriodHistoryQuery(period.id);
+  const { data, error, refetch } = usePeriodHistoryQuery(period.id);
 
   return (
     <Dialog open className={styles.wideDialog} onOpenChange={onClose}>
@@ -137,7 +137,15 @@ export const PeriodHistoryDialog = ({ period, onClose }: IPeriodHistoryDialogPro
           <HistoryTable events={data} />
         </div>
       ) : null}
-      {error ? <Callout title={errorText(error)} tone="destructive" /> : null}
+      {error ? (
+        <ReadFailure
+          describeError={errorText}
+          error={error}
+          onRetry={() => {
+            void refetch();
+          }}
+        />
+      ) : null}
       <DialogFooter>
         <Button onClick={onClose} variant="outline">
           {t('action.close')}

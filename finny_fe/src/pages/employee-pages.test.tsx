@@ -18,13 +18,16 @@ import { I18nProvider } from '@/i18n';
 import {
   composeHistoryEntry,
   composeHistoryPage,
+  dayInvalidText,
   employeeDetailFixture,
   employeeFormOptionsFixture,
   employeeListRowFixture,
+  expectDayRefused,
   mindraFixture,
   myProfileFixture,
   payrollApprovalFixture,
   pendingApprovalFixture,
+  retypeDay,
   server,
   sessionUserFixture,
   stubModalDialogs,
@@ -513,5 +516,116 @@ describe('employee pages (FIN-01 UC 4.8)', () => {
     expect(screen.getByText('*********6543')).toBeInTheDocument();
     expect(screen.getByText('********2345')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Hiện' })).not.toBeInTheDocument();
+  });
+
+  describe('a date that does not exist (US-09 R81, MSG-CHUNG-16)', () => {
+    /** Every request that writes; none is answered with a success. */
+    const recordWrites = () => {
+      const urls: string[] = [];
+      server.use(
+        http.post('*/api/backend/employees/:id/:action', ({ request }) => {
+          urls.push(request.url);
+          return HttpResponse.json(
+            { code: EApiErrorCode.ResignationDateFar, mentions: ['2027-06-20'] },
+            { status: 409 },
+          );
+        }),
+      );
+      return urls;
+    };
+
+    it('is refused in "Ghi nhận nghỉ việc"; an empty box is still the backend\'s to answer', async () => {
+      const urls = recordWrites();
+      renderApp(RECORD);
+      await press('Ghi nhận nghỉ việc');
+      const box = await screen.findByLabelText('Ngày nghỉ việc');
+      await retypeDay(box, '31/06/2027');
+      await press('Lưu');
+
+      await expectDayRefused(box, 'Ngày nghỉ việc', '31/06/2027');
+      expect(urls).toEqual([]);
+    });
+
+    it('is refused by "Vẫn lưu" too, when typed over the date a warning was about', async () => {
+      const urls = recordWrites();
+      renderApp(RECORD);
+      await press('Ghi nhận nghỉ việc');
+      const box = await screen.findByLabelText('Ngày nghỉ việc');
+      await retypeDay(box, '20/06/2027');
+      await press('Lưu');
+      await screen.findByRole('button', { name: 'Vẫn lưu' });
+      await retypeDay(box, '31/06/2027');
+      await press('Vẫn lưu');
+
+      await expectDayRefused(box, 'Ngày nghỉ việc', '31/06/2027');
+      expect(urls).toHaveLength(1);
+    });
+
+    const resigned = http.get('*/api/backend/employees/:id', () =>
+      HttpResponse.json({
+        ...employeeDetailFixture,
+        status: EEmployeeStatus.Resigned,
+        resignationDate: '2027-01-30',
+        isErased: true,
+        actions: { ...employeeDetailFixture.actions, canRehire: true },
+      }),
+    );
+
+    it('is refused in "Làm việc lại", with the citizen id asked for at once', async () => {
+      const urls = recordWrites();
+      renderApp(RECORD, { handlers: [resigned] });
+      await press('Làm việc lại');
+      const box = await screen.findByLabelText('Ngày làm việc lại');
+      await retypeDay(box, '31/06/2027');
+      await press('Lưu');
+
+      await expectDayRefused(box, 'Ngày làm việc lại', '31/06/2027');
+      expect(screen.getByText(/^Hồ sơ đã bị xóa trắng số CCCD/)).toBeInTheDocument();
+      expect(urls).toEqual([]);
+    });
+
+    it('does not stop "Làm việc lại" of a mistaken resignation, whose date box is gone', async () => {
+      const bodies: unknown[] = [];
+      renderApp(RECORD, {
+        handlers: [
+          resigned,
+          http.post('*/api/backend/employees/:id/rehire', async ({ request }) => {
+            bodies.push(await request.json());
+            return HttpResponse.json(employeeDetailFixture);
+          }),
+        ],
+      });
+      await press('Làm việc lại');
+      await retypeDay(await screen.findByLabelText('Ngày làm việc lại'), '31/06/2027');
+      await userEvent.click(screen.getByRole('checkbox'));
+      await press('Lưu');
+
+      await waitFor(() => expect(bodies).toHaveLength(1));
+      expect(bodies[0]).toMatchObject({ date: null, isResignationMistaken: true });
+    });
+
+    it('US-08 E95 does not narrow the history, and is told under the box', async () => {
+      const asked: string[] = [];
+      renderApp(RECORD, {
+        handlers: [
+          http.get('*/api/backend/employees/:id/history', ({ request }) => {
+            asked.push(new URL(request.url).search);
+            return HttpResponse.json({
+              items: [],
+              meta: { page: 1, limit: 50, total: 0, totalPages: 0 },
+            });
+          }),
+        ],
+      });
+      await userEvent.click(await screen.findByRole('tab', { name: 'Lịch sử thay đổi' }));
+      await retypeDay(await screen.findByLabelText('Từ ngày'), '31/06/2027');
+
+      await expectDayRefused(screen.getByLabelText('Từ ngày'), 'Từ ngày', '31/06/2027');
+      // The other end alone does not narrow while this one is wrong, and the text stays.
+      await retypeDay(screen.getByLabelText('Đến ngày'), '31/01/2027');
+      expect(asked).toEqual(['?page=1&limit=20']);
+      expect(screen.getByLabelText('Từ ngày')).toHaveValue('31/06/2027');
+      expect(screen.getByText(dayInvalidText('Từ ngày'))).toBeInTheDocument();
+    });
   });
 });

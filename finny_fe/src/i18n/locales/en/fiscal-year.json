@@ -44,8 +44,6 @@
     "no": "No",
     "confirmOpen": "Open year",
     "removeFile": "Remove",
-    "stay": "Stay",
-    "leave": "Leave anyway",
     "pickDate": "Pick a date",
     "chooseFile": "Choose file",
     "lock": "Lock period",
@@ -83,11 +81,13 @@
   "dialog": {
     "openTitle": "Open fiscal year",
     "openFirstDescription": "The first fiscal year of {{company}}. Saving creates {{count}} Open monthly periods of {{year}}.",
+    "openFirstLockedDescription": "The first fiscal year of {{company}}. Saving creates {{count}} monthly periods of {{year}}: those before {{period}} Locked, those from {{period}} on Open.",
     "openNextDescription": "The next year of {{company}}. Saving creates {{count}} Open monthly periods.",
     "editTitle": "Edit fiscal year {{year}}",
     "unusualFirstYear": "A first fiscal year that is not 12 months long or does not start on the first day of a quarter is only for a newly founded company. Are you sure?",
     "delete": "Delete fiscal year {{year}}? This cannot be undone",
-    "unsaved": "Unsaved data will be lost. Leave anyway?",
+    "entriesFirstYear": "The year has journal entries: the year, the start date, the end date and the first period on Finny cannot be changed.",
+    "entriesYear": "The year has journal entries: the year, the start date and the end date cannot be changed.",
     "lockedFirstYear": "The year has a period that was locked: the year, the start date, the end date and the first period on Finny cannot be changed.",
     "lockedYear": "The year has a period that was locked: the year, the start date and the end date cannot be changed."
   },
@@ -162,6 +162,7 @@
     "PERIOD_PRE_LOCKED": "Period {{period}} is before the first period on Finny and cannot be reopened. Choose a period from {{first}} on",
     "PERIOD_NOT_LAST_LOCKED": "Only the period locked last can be reopened. Reopen period {{period}} first",
     "PERIOD_REOPEN_REASON_REQUIRED": "No Reason entered. Enter a Reason",
+    "PERIOD_LOCK_REASON_TOO_LONG": "The reason is at most 1,000 characters. Please shorten it",
     "reopenForbidden": "You may not reopen periods at {{company}}. Contact an administrator"
   },
   "periodLock": {
@@ -196,7 +197,6 @@
     "reasonPlaceholder": "Add a note if needed",
     "reasonHint": "The ledger check code of the period is sent to the CEO in the control notice.",
     "reasonCut": "The reason is at most 1,000 characters; the extra was cut. Please check it",
-    "reasonTooLong": "The reason is at most 1,000 characters. Please shorten it",
     "failed": "Locking the period failed, nothing changed. Please try again",
     "unclassifiedNote": "Their indicators cannot be changed once the period is locked. Fix the indicators before locking",
     "unsettledTitle": "Account {{code}} still has a balance of {{balance}} not closed out",

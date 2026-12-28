@@ -201,6 +201,8 @@ export interface ICreateAccountInput extends Partial<TAccountTracking> {
 }
 
 export interface IUpdateAccountInput extends Partial<TAccountTracking> {
+  /** `updatedAt` of the account the form was opened with: a newer one is refused. */
+  expectedUpdatedAt: string;
   name?: string;
   nameEn?: string | null;
   isForeignMonetaryItem?: boolean;

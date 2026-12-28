@@ -7,16 +7,16 @@ import type {
   EApiErrorCode,
   IAccountingPolicyChoice,
   IApplyPolicyYearInput,
+  IPolicyChoiceInput,
   IRegulationOption,
-  IUpdatePolicyChoiceInput,
 } from '@finny/shared';
 
 /** The choices changed on the screen since they were suggested, kept until "Áp dụng cho năm". */
-export type TPolicyDrafts = ReadonlyMap<EAccountingPolicyKey, IUpdatePolicyChoiceInput>;
+export type TPolicyDrafts = ReadonlyMap<EAccountingPolicyKey, IPolicyChoiceInput>;
 
 export const NO_DRAFTS: TPolicyDrafts = new Map();
 
-const toChoiceInput = (choice: IAccountingPolicyChoice): IUpdatePolicyChoiceInput => ({
+const toChoiceInput = (choice: IAccountingPolicyChoice): IPolicyChoiceInput => ({
   value: choice.value,
   legalBasis: choice.legalBasis,
   regulationId: choice.regulation?.id ?? null,
@@ -28,7 +28,7 @@ const isSameValue = (key: EAccountingPolicyKey, a: string, b: string): boolean =
     ? a.trim() === b.trim()
     : Number(a) === Number(b);
 
-const isSameGround = (a: IUpdatePolicyChoiceInput, b: IUpdatePolicyChoiceInput): boolean =>
+const isSameGround = (a: IPolicyChoiceInput, b: IPolicyChoiceInput): boolean =>
   a.legalBasis === b.legalBasis && a.regulationId === b.regulationId;
 
 /**
@@ -39,7 +39,7 @@ const isSameGround = (a: IUpdatePolicyChoiceInput, b: IUpdatePolicyChoiceInput):
 export const keepDraft = (
   drafts: TPolicyDrafts,
   suggested: IAccountingPolicyChoice,
-  input: IUpdatePolicyChoiceInput,
+  input: IPolicyChoiceInput,
 ): TPolicyDrafts => {
   const { key } = suggested;
   const original = toChoiceInput(suggested);

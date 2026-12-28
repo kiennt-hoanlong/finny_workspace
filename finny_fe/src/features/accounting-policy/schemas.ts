@@ -13,6 +13,7 @@ import {
 import { z } from 'zod';
 
 import { isDocumentFile, isFileTooLarge, storedFileSchema } from '@/features/stored-file';
+import { dayTextSchema } from '@/lib';
 
 import { toPolicyInputValue } from './format';
 
@@ -21,8 +22,8 @@ import type {
   IAccountingRegulation,
   IAccountingRegulationDetail,
   IControlSettings,
+  IPolicyChoiceInput,
   IRegulationOption,
-  IUpdatePolicyChoiceInput,
 } from '@finny/shared';
 
 export const regulationSchema = z.object({
@@ -72,6 +73,7 @@ export const policyYearSchema = z.object({
       isFixed: z.boolean(),
       isLocked: z.boolean(),
       isAtLaw: z.boolean(),
+      updatedAt: z.string().nullable(),
     }),
   ),
 }) satisfies z.ZodType<IAccountingPolicyYear>;
@@ -82,6 +84,7 @@ const controlSettingSchema = z.object({
   pending: z
     .object({ requestId: z.string(), value: z.number(), canWithdraw: z.boolean() })
     .nullable(),
+  updatedAt: z.string().nullable(),
 });
 
 export const controlSettingsSchema = z.object({
@@ -101,8 +104,8 @@ const requiredText = (max: number) =>
  */
 export const regulationFormSchema = z.object({
   documentNo: requiredText(REGULATION_DOCUMENT_NO_MAX_LENGTH),
-  issuedOn: z.string().min(1, 'validation.required'),
-  appliesFrom: z.string().min(1, 'validation.required'),
+  issuedOn: dayTextSchema.min(1, 'validation.required'),
+  appliesFrom: dayTextSchema.min(1, 'validation.required'),
   topic: z.enum(ERegulationTopic, { error: 'validation.required' }),
   content: z.string().trim().min(1, 'validation.required'),
   signedFile: z
@@ -132,7 +135,7 @@ export type TPolicyChoiceFormValues = z.infer<typeof policyChoiceFormSchema>;
 export const toPolicyChoiceInput = (
   key: EAccountingPolicyKey,
   { value, legalBasis, regulationId, reason }: TPolicyChoiceFormValues,
-): IUpdatePolicyChoiceInput => {
+): IPolicyChoiceInput => {
   const typed = toPolicyInputValue(key, value);
   return {
     value: typed,

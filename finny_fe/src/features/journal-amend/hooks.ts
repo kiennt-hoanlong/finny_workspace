@@ -4,7 +4,7 @@ import { EApiErrorCode } from '@finny/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { journalEntryKeys } from '@/features/journal';
-import { hasErrorCode } from '@/lib';
+import { hasErrorCode, refreshAfterWrite } from '@/lib';
 
 import {
   amendJournalEntry,
@@ -64,7 +64,10 @@ const useAmendRefresh = () => {
     );
     if (isOutdated) void refresh();
   };
-  return { onSuccess: refresh, onError: refreshWhenOutdated };
+  return {
+    onSuccess: async () => refreshAfterWrite(queryClient, [journalEntryKeys.all]),
+    onError: refreshWhenOutdated,
+  };
 };
 
 /**

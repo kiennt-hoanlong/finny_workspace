@@ -80,6 +80,20 @@ describe('toCashSourceInput (Bảng 4.16 rows 5, 6, 13)', () => {
       confirmationFileId: null,
     });
   });
+
+  it.each([
+    ['the bank picked', 'bk-1', '', { bankId: 'bk-1', walletProvider: null }],
+    ['the name typed', '', ' MoMo ', { bankId: null, walletProvider: 'MoMo' }],
+    ['never both', 'bk-1', 'MoMo', { bankId: 'bk-1', walletProvider: null }],
+    ['neither', '', ' ', { bankId: null, walletProvider: null }],
+  ])('sends of an e-wallet %s', (_case, bankId, walletProvider, sent) => {
+    const values = toCashSourceValues(makeCashSource());
+    const wallet = { ...values, kind: ECashSourceKind.EWallet, bankId, walletProvider };
+    expect(toCashSourceInput(wallet, null)).toMatchObject(sent);
+    expect(
+      toCashSourceInput({ ...wallet, kind: ECashSourceKind.Bank }, null).walletProvider,
+    ).toBeNull();
+  });
 });
 
 describe('getRowAfterRemoval (QT-93 b)', () => {

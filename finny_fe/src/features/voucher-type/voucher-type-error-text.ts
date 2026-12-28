@@ -1,7 +1,7 @@
 import { EApiErrorCode, ENumberingIssue, ENumberingPart } from '@finny/shared';
 
 import { getNumberingIssueKey } from '@/features/numbering-rule';
-import { getErrorTextKey, isApiError, pickMentionValues } from '@/lib';
+import { getWriteErrorText, isApiError, pickMentionValues } from '@/lib';
 
 import { getRetentionsFrom, joinNames } from './voucher-type-view';
 
@@ -109,7 +109,7 @@ export const getVoucherTypeErrorText = (
   error: unknown,
   { t, tAccount, tCommon, companyName, isAdministrator }: IVoucherTypeErrorTextContext,
 ): string => {
-  if (!isApiError(error)) return tCommon(getErrorTextKey(error));
+  if (!isApiError(error)) return getWriteErrorText(error, tCommon);
   const own = describeVoucherTypeRefusal(error, t);
   if (own !== null) return own;
   if (error.code === EApiErrorCode.CompanyInactive) {
@@ -118,5 +118,5 @@ export const getVoucherTypeErrorText = (
   if (error.code === EApiErrorCode.PermissionDenied) {
     return isAdministrator ? tAccount('error.administrator') : tAccount('error.forbidden');
   }
-  return tCommon(getErrorTextKey(error));
+  return getWriteErrorText(error, tCommon);
 };

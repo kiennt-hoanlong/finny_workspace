@@ -17,6 +17,7 @@ import type {
   IAccountingRegulation,
   IAccountingRegulationDetail,
   IApplyPolicyYearInput,
+  IChangeCeoOptionInput,
   IChangeControlSettingInput,
   IControlSettings,
   IRegulationInput,
@@ -122,9 +123,9 @@ export const changeControlParameter = async ({
 
 export const changeCeoOption = async ({
   key,
-  value,
+  input,
 }: {
   key: EControlSettingKey;
-  value: number;
+  input: IChangeCeoOptionInput;
 }): Promise<IControlSettings> =>
-  apiClient(`${SETTINGS}/ceo-options/${key}`, controlSettingsSchema, write('PATCH', { value }));
+  apiClient(`${SETTINGS}/ceo-options/${key}`, controlSettingsSchema, write('PATCH', input));

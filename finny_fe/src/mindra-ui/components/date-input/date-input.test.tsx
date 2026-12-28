@@ -26,7 +26,7 @@ describe('DateInput', () => {
     ]);
   });
 
-  it('flags a day that does not exist and clears the date it held', async () => {
+  it('flags a day that does not exist and reports the text typed, not an empty box', async () => {
     const onValueChange = vi.fn();
     render(
       <DateInput
@@ -41,8 +41,74 @@ describe('DateInput', () => {
     await userEvent.tab();
     expect([getDate().getAttribute('aria-invalid'), onValueChange.mock.lastCall]).toEqual([
       'true',
-      [null],
+      ['31/02/2026'],
     ]);
+  });
+
+  it('reports an empty box, a text cut short and a real day apart (FIN-02 US-02 E30, H32)', async () => {
+    const onValueChange = vi.fn();
+    renderDate(onValueChange);
+    await userEvent.type(getDate(), '31/0');
+    expect(onValueChange).toHaveBeenLastCalledWith('31/0');
+    await userEvent.clear(getDate());
+    expect(onValueChange).toHaveBeenLastCalledWith(null);
+    await userEvent.type(getDate(), '29/02/2028');
+    expect(onValueChange).toHaveBeenLastCalledWith('2028-02-29');
+  });
+
+  it('marks a text cut short only once the box is left (FIN-02 US-02 E29)', async () => {
+    renderDate();
+    await userEvent.type(getDate(), '31/0');
+    expect(getDate()).not.toHaveAttribute('aria-invalid');
+    await userEvent.tab();
+    expect(getDate()).toHaveAttribute('aria-invalid', 'true');
+  });
+
+  it('shows a pasted text of another form as it reads it (FIN-02 US-07 E29)', async () => {
+    const { onValueChange } = renderDate();
+    await userEvent.click(getDate());
+    await userEvent.paste('2027-06-30');
+    await userEvent.tab();
+    expect(getDate()).toHaveValue('20/27/0630');
+    expect(getDate()).toHaveAttribute('aria-invalid', 'true');
+    expect(onValueChange).toHaveBeenLastCalledWith('20/27/0630');
+  });
+
+  it('shows what its owner holds, and nothing left of an earlier text (FIN-02 US-02 E36)', async () => {
+    const props = { 'aria-label': 'Ngày hạch toán', pickerLabel: 'Chọn ngày' };
+    const { rerender } = render(<DateInput {...props} value="31/06/2027" />);
+    expect(getDate()).toHaveValue('31/06/2027');
+    expect(getDate()).toHaveAttribute('aria-invalid', 'true');
+    rerender(<DateInput {...props} value="2028-01-01" />);
+    expect(getDate()).toHaveValue('01/01/2028');
+    expect(getDate()).not.toHaveAttribute('aria-invalid');
+  });
+
+  it.each([false, undefined])(
+    'stays marked when its owner passes aria-invalid %s (FIN-02 US-02 E37)',
+    (invalid) => {
+      render(
+        <DateInput
+          aria-invalid={invalid}
+          aria-label="Ngày hạch toán"
+          pickerLabel="Chọn ngày"
+          value="31/06/2027"
+        />,
+      );
+      expect(getDate()).toHaveAttribute('aria-invalid', 'true');
+    },
+  );
+
+  it('is marked by its owner while it holds a real day', () => {
+    render(
+      <DateInput
+        aria-invalid
+        aria-label="Ngày hạch toán"
+        pickerLabel="Chọn ngày"
+        value="2027-06-30"
+      />,
+    );
+    expect(getDate()).toHaveAttribute('aria-invalid', 'true');
   });
 
   describe('calendar (Figma Date Input State=Open)', () => {

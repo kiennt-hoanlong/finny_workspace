@@ -1,6 +1,6 @@
 import { useTranslation } from 'react-i18next';
 
-import { isApiError } from '@/lib';
+import { isApiError, useKeptRead } from '@/lib';
 import { Badge, Callout, Card, cn } from '@mindra-ui';
 
 import { useReportLineListQuery, useReportLinePageParams, useSelectedReportLine } from '../hooks';
@@ -48,23 +48,17 @@ const ReportLineListView = ({ lines }: { lines: IReportLine[] }) => {
 export const ReportLineScreen = ({ loading, renderError }: IReportLineScreenProps) => {
   const { t } = useTranslation('reportLine');
   const [{ template }] = useReportLinePageParams();
-  const query = useReportLineListQuery(template);
+  const { data, failure } = useKeptRead(useReportLineListQuery(template));
   const errorText = useReportLineErrorText();
 
   const renderLines = () => {
-    if (query.isPending) return loading;
-    if (query.isError) {
-      const requestId = isApiError(query.error) ? query.error.requestId : undefined;
-      const handleRetry = (): void => {
-        void query.refetch();
-      };
-      return renderError({ onRetry: handleRetry, requestId });
-    }
-    return <ReportLineListView lines={query.data} />;
+    if (failure) return renderError(failure);
+    if (!data) return loading;
+    return <ReportLineListView lines={data} />;
   };
 
-  if (isApiError(query.error, 403)) {
-    return <Callout title={errorText(query.error)} tone="destructive" />;
+  if (failure && isApiError(failure.error, 403)) {
+    return <Callout title={errorText(failure.error)} tone="destructive" />;
   }
   return (
     <div className={styles.screen}>

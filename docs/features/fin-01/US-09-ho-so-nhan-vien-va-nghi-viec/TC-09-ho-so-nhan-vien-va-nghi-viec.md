@@ -1,5 +1,5 @@
-Last run: 2026-12-26
-Last synced: 2026-12-25
+Last run: 2026-12-28 (rà soát 28/12/2026: ô ngày không hợp lệ, case mới R80, R81). Trước đó: 2026-12-26
+Last synced: 2026-12-28
 
 <!-- Mode: Mixed -->
 <!-- Nguồn: uc-4-08, system-jobs; sequences.md#9-đề-nghị-và-duyệt-đổi-tài-khoản-nhận-lương, #10-nghỉ-việc, #16-thêm-và-sửa-hồ-sơ-nhân-viên, #17-làm-việc-lại-và-xóa-hồ-sơ, #21-xóa-dữ-liệu-hết-hạn-và-báo-cáo-cuối-tháng -->
@@ -69,6 +69,7 @@ Coverage của phần bổ sung TASK-1359 (H52 đến H60, E36 đến E60, R38 �
 | Không đổi | Thêm, sửa hồ sơ thường; nghỉ việc, làm việc lại; việc 00:00, 02:00; báo cáo tháng; bộ lọc danh sách | — | Chạy lại ở `/release`: H04 (câu Bảng 3.6 của thêm hồ sơ đổi thành câu thêm), H07, H08, H24 đến H31, H35 đến H39, H47 đến H50, R12, R29 đến R32, E20, E35 |
 | Ngoài phạm vi | Kiểm thêm dòng 25 và chữ xám dưới mục Tài khoản nhận lương (TASK-1353); tệp lương, tệp bút toán, số dư tạm ứng của FIN-13; quy tắc ký tự của ô mã ở hồ sơ thường (TASK-1288 ô 31); QT-43.7 g cho hồ sơ thường; tin Lark | — | `out_of_scope` của story |
 | Câu hỏi mở | Câu 10: ngày vào làm sau ngày nghỉ việc ở luồng này. Câu 11: miễn số CCCD sau khi nghỉ lại | — | Câu 10 chưa có case; E44 viết theo best guess của câu 11 |
+| Rà soát 28/12/2026 | Ô ngày gõ ngày không có thật ở hồ sơ nhân viên, nghỉ việc, làm việc lại; phần chung ở FIN-02 US-02 | 2/2 | R80, R81 |
 
 ## Case
 
@@ -260,6 +261,8 @@ Coverage của phần bổ sung TASK-1359 (H52 đến H60, E36 đến E60, R38 �
 | E77 | Bảng 3.8 | TASK-1358. Hồ sơ không có mốc nào; rồi nhập một khoảng ngày không có thay đổi. Kiểm: test frontend | Lần đầu "Chưa có thay đổi nào"; lần sau "Không có thay đổi nào trong khoảng ngày đã chọn"; không có bảng, không có nút "Xem thêm" | PASS |
 | R78 | Bảng 3.8, MSG-CHUNG-16 | TASK-1358. Ở lịch sử của hồ sơ: nhập Từ ngày sau Đến ngày; rồi nhập ngày không có thật (31/31/2027). Kiểm: test frontend, app thật | Câu "Ngày bắt đầu phải trước hoặc bằng ngày kết thúc. Hãy chọn lại"; câu "Từ ngày không hợp lệ. Hãy nhập ngày dạng dd/mm/yyyy"; danh sách giữ nguyên, không gọi API | PASS |
 | R79 | MSG-CHUNG-35 | TASK-1358. API lịch sử của hồ sơ trả lỗi khi mở; rồi trả lỗi ở lần bấm "Xem thêm"; bấm Tải lại. Kiểm: test frontend | Lỗi hiện tại chỗ của lịch sử kèm nút Tải lại, phần còn lại của trang vẫn dùng được; lỗi ở "Xem thêm" thì 20 mốc đã hiện còn nguyên; bấm Tải lại thì đọc tiếp được | PASS |
+| R80 | MSG-CHUNG-16 (rà soát 28/12/2026) | FIN-01 Sửa hồ sơ nhân viên có Ngày vào làm 05/01/2027: gõ 31/06/2027, Lưu | Bị từ chối, tên ô Ngày vào làm; mở lại vẫn 05/01/2027 | PASS |
+| R81 | MSG-CHUNG-16 (rà soát 28/12/2026) | FIN-01 Ghi nhận nghỉ việc; Làm việc lại; Thêm hồ sơ nghỉ trước 2027: gõ ô ngày 31/06/2027, Lưu | Cả ba bị từ chối với tên ô Ngày nghỉ việc, Ngày làm việc lại, Ngày nghỉ việc; không phải câu chưa nhập hay câu chung | PASS |
 
 ## Ảnh chụp của phần TASK-1358, chạy 2026-12-25
 
@@ -321,6 +324,9 @@ Từ TASK-1353 (2026-12-25) các case dưới đây không còn áp dụng: nhâ
 - R21: TASK-1353: thay bằng R60
 - R23: TASK-1353: thay bằng R53
 - R35: TASK-1353: thay bằng R51
+- Rà soát 28/12/2026, ô ngày không hợp lệ (phần chung ở FIN-02 US-02) (R80, R81):
+  - R80 chạy trên Chrome, đọc database thấy ngày cũ còn nguyên: artifacts/R80-buoc-2-ho-so-nhan-vien.png. R81 chỉ có test tự động. "Bị từ chối" nghĩa là: không lưu gì, ngày đã lưu trước đó còn nguyên khi mở lại, ô vẫn hiện đúng chữ đã gõ, ô có viền đỏ, dưới ô có câu MSG-CHUNG-16 với tên ô của case.
+  - Khi có ô ngày sai, trình duyệt báo kèm các lỗi nó tự kiểm được; lỗi chỉ máy chủ biết (trùng mã, trùng CCCD, tài khoản bị khóa) hiện ở lần Lưu sau. Phần này chưa đúng FIN-01 mục 6 dòng 8, đang chờ chủ dự án.
 
 ## Lần chạy 2026-12-25 (TASK-1359)
 
@@ -551,4 +557,3 @@ Hướng dẫn kiểm cho QC: người xác nhận phải giữ ít nhất một
 - Test frontend (Vitest, MSW): H52 đến H58, H64 đến H69, H75, H76; E43, E46, E51, E52, E54, E56, E57, E60, E61, E68; R42 đến R45, R47 đến R51, R53, R54, R56, R58 đến R61, R63, R66.
 - Chỉ kiểm được trên trình duyệt ở `/release`: E49 (tệp 20 MB thật), E55 (Back, Forward), H56 và H66 phần tệp mở trong Finny, H78 (email báo cáo), H80, H81, E69 đến E71, R69, R70, và mọi case trên đây chạy lại trên hệ thống thật.
 - Lúc `/work` chưa kiểm được: E59 vế đã nghỉ ở mọi pháp nhân và E67 (khi đó chờ mở `ResignedGuard`; đã mở ngày 2026-12-26, xem ghi chú kết quả ở trên); E44 vế phòng Ngừng dùng chờ issue #125 ở finny-tai-lieu-ba.
-

@@ -1,7 +1,8 @@
 import { ELoginAttemptResult, ELoginMethod } from '@finny/shared';
 import { useTranslation } from 'react-i18next';
 
-import { cn, DateInput, Select, SelectOption } from '@mindra-ui';
+import { DATE_INVALID_KEY } from '@/lib';
+import { cn, DayFilterField, Select, SelectOption } from '@mindra-ui';
 
 import { useSessionsParams } from '../hooks';
 import { sessionsSearchParams } from '../search-params';
@@ -13,29 +14,32 @@ const ALL = '';
 
 /** Filters of the attempts tab (Bảng 3.8): date range, email, login method, result. */
 export const LoginAttemptToolbar = () => {
-  const { t } = useTranslation('accessReview');
+  const { t } = useTranslation(['accessReview', 'common']);
   const [{ from, to, method, result }, setParams] = useSessionsParams();
+  const invalidText = (field: string): string => t(DATE_INVALID_KEY, { field });
 
   return (
     <div className={styles.toolbar}>
       <AttemptEmailInput className={cn(styles.filter, styles.search)} />
-      <DateInput
-        aria-label={t('attempts.from')}
+      <DayFilterField
+        isLabelHidden
         className={styles.dateFilter}
+        invalidText={invalidText}
+        label={t('attempts.from')}
         max={to ?? undefined}
         pickerLabel={t('attempts.pickDate')}
-        placeholder={t('attempts.from')}
         value={from}
         onValueChange={(value) => {
           void setParams({ from: value, page: null });
         }}
       />
-      <DateInput
-        aria-label={t('attempts.to')}
+      <DayFilterField
+        isLabelHidden
         className={styles.dateFilter}
+        invalidText={invalidText}
+        label={t('attempts.to')}
         min={from ?? undefined}
         pickerLabel={t('attempts.pickDate')}
-        placeholder={t('attempts.to')}
         value={to}
         onValueChange={(value) => {
           void setParams({ to: value, page: null });

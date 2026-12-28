@@ -77,8 +77,8 @@ user_story:
 9. **(đã trả lời 17/12/2026, đã làm) issue #6: thông báo đổi mức kiểm soát ghi tên hay chức danh.**
    Trả lời: họ tên người đổi kèm vai trò trong ngoặc, là vai trò cho người đó quyền Đổi chính sách ở công ty đang làm việc (quy tắc chung FIN-01 mục 6 dòng 23). Làm ở việc 13, case H19.
 
-10. **(đã trả lời 17/12/2026, đã làm trừ một câu) issue #7: sáu câu báo lỗi dev tự viết.**
-    Trả lời: giữ câu 1, 4; sửa câu 2, 3 (ô cắt phần thừa và báo), câu 5 (nêu số hiệu cấp trên), câu 6 (dùng câu chung của Finny). Làm ở việc 14 đến 16, case E13, E14, R22 đến R24. Câu thứ hai của câu 6 (người khác vừa sửa tài khoản theo cách khác) để lại: user chốt 17/12/2026, ghi ở mục Việc để lại của [index.md](../index.md).
+10. **(đã trả lời 17/12/2026, đã làm) issue #7: sáu câu báo lỗi dev tự viết.**
+    Trả lời: giữ câu 1, 4; sửa câu 2, 3 (ô cắt phần thừa và báo), câu 5 (nêu số hiệu cấp trên), câu 6 (dùng câu chung của Finny). Làm ở việc 14 đến 16, case E13, E14, R22 đến R24. Câu thứ hai của câu 6 (người khác vừa sửa tài khoản theo cách khác) ban đầu để lại (user chốt 17/12/2026), đã làm ngày 28/12/2026 theo quyết định của chủ dự án: TC-01 H61 đến H85, E53 đến E73, R69 đến R76.
 
 11. **(đã trả lời 17/12/2026, đã làm) issue #14 ở finny-tai-lieu-ba: nâng mức theo tài khoản dùng chung có nêu số hiệu tài khoản riêng của công ty khác không.**
     Trả lời: lựa chọn 2. Vẫn nâng mọi công ty; hộp xác nhận và mỗi tin gửi Tổng giám đốc chỉ nêu số hiệu người xem có quyền Xem, tài khoản riêng của công ty khác ghi "và N tài khoản của công ty khác"; nút "Nâng và lưu", "Không". Báo cáo ngoại lệ hằng tháng theo cùng cách khi FIN-02 có báo cáo đó (chưa có, xem gap ở trên). Case H20.

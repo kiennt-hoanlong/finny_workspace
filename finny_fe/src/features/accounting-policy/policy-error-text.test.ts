@@ -1,9 +1,17 @@
-import { EApiErrorCode, EApprovalBlockedAction, EApprovalTargetType } from '@finny/shared';
+import {
+  EAccountingPolicyKey,
+  EApiErrorCode,
+  EApprovalBlockedAction,
+  EApprovalTargetType,
+  EControlSettingKey,
+} from '@finny/shared';
 
 import { createI18n } from '@/i18n';
-import { ApiError } from '@/lib';
+import { ApiError, NetworkError } from '@/lib';
+import { WRITE_ERROR_CASES } from '@/test-utils';
 
 import {
+  findApplyErrorText,
   findPolicyErrorText,
   getPolicyFieldErrorText,
   getRegulationFieldErrorText,
@@ -33,6 +41,10 @@ describe('findPolicyErrorText, a parameter waiting for the CEO (FIN-21 4.9 1d)',
     expect(findPolicyErrorText(locked([]), t, tCommon)).toBe(
       'Bản ghi đang chờ Tổng giám đốc xác nhận nên chưa sửa được. Hãy chờ kết quả hoặc rút yêu cầu',
     );
+  });
+
+  it.each(WRITE_ERROR_CASES)('says %s', (_, error, sentence) => {
+    expect(findPolicyErrorText(error, t, tCommon)).toBe(sentence);
   });
 });
 
@@ -98,5 +110,122 @@ describe('getPolicyFieldErrorText (Lựa chọn bước 5)', () => {
         t,
       ),
     ).toBe('Tỷ giá ghi sổ khi thu nợ, trả nợ tối đa 500 ký tự. Hãy rút gọn');
+  });
+});
+
+describe('a record saved since it was read (US-04 H81, MSG-CHUNG-02, 03)', () => {
+  // 10:05 on 12/01/2027 in Vietnam.
+  const AT = '2027-01-12T03:05:00.000Z';
+  const NAME = 'Trần Thị B';
+  const { PeriodLockDeadlineDay, ReminderIntervalDays } = EControlSettingKey;
+  const { ToolAllocationMaxMonths } = EAccountingPolicyKey;
+  const {
+    ControlSettingChanged,
+    ControlSettingChangedByYou,
+    PolicyChoiceChanged,
+    PolicyChoiceChangedByYou,
+  } = EApiErrorCode;
+  const textOf = (locale: 'vi' | 'en', code: EApiErrorCode, mentions: string[]) => {
+    const instance = createI18n(locale);
+    return findPolicyErrorText(
+      new ApiError(409, 'refused', { code, mentions }),
+      instance.getFixedT(locale, 'accountingPolicy'),
+      instance.getFixedT(locale, 'common'),
+    );
+  };
+
+  it.each([
+    [
+      ControlSettingChanged,
+      [PeriodLockDeadlineDay, NAME, 'CHIEF_ACCOUNTANT', AT],
+      'Tham số Hạn khóa kỳ đã được Trần Thị B, Kế toán trưởng, đổi lúc 10:05 12/01/2027. Hãy tải lại trang để xem bản mới nhất',
+      'The parameter Period lock deadline was changed by Trần Thị B, Chief accountant, at 10:05 12/01/2027. Reload the page to see the latest version',
+    ],
+    [
+      ControlSettingChanged,
+      [PeriodLockDeadlineDay, NAME, '', AT],
+      'Tham số Hạn khóa kỳ đã được Trần Thị B đổi lúc 10:05 12/01/2027. Hãy tải lại trang để xem bản mới nhất',
+      'The parameter Period lock deadline was changed by Trần Thị B at 10:05 12/01/2027. Reload the page to see the latest version',
+    ],
+    [
+      ControlSettingChangedByYou,
+      [PeriodLockDeadlineDay, AT],
+      'Bạn vừa đổi tham số Hạn khóa kỳ ở thẻ trình duyệt khác lúc 10:05 12/01/2027. Hãy tải lại trang để xem bản mới nhất',
+      'You just changed the parameter Period lock deadline in another browser tab at 10:05 12/01/2027. Reload the page to see the latest version',
+    ],
+    [
+      ControlSettingChanged,
+      [ReminderIntervalDays, NAME, 'CEO', AT],
+      'Lựa chọn của Tổng giám đốc Số ngày nhắc lại đã được Trần Thị B, Tổng giám đốc, đổi lúc 10:05 12/01/2027. Hãy tải lại trang để xem bản mới nhất',
+      'The CEO option Reminder interval was changed by Trần Thị B, CEO, at 10:05 12/01/2027. Reload the page to see the latest version',
+    ],
+    [
+      ControlSettingChanged,
+      [ReminderIntervalDays, NAME, '', AT],
+      'Lựa chọn của Tổng giám đốc Số ngày nhắc lại đã được Trần Thị B đổi lúc 10:05 12/01/2027. Hãy tải lại trang để xem bản mới nhất',
+      'The CEO option Reminder interval was changed by Trần Thị B at 10:05 12/01/2027. Reload the page to see the latest version',
+    ],
+    [
+      ControlSettingChangedByYou,
+      [ReminderIntervalDays, AT],
+      'Bạn vừa đổi lựa chọn của Tổng giám đốc Số ngày nhắc lại ở thẻ trình duyệt khác lúc 10:05 12/01/2027. Hãy tải lại trang để xem bản mới nhất',
+      'You just changed the CEO option Reminder interval in another browser tab at 10:05 12/01/2027. Reload the page to see the latest version',
+    ],
+    [
+      PolicyChoiceChanged,
+      [ToolAllocationMaxMonths, '2027', NAME, 'CHIEF_ACCOUNTANT', AT],
+      'Lựa chọn chính sách Số tháng phân bổ công cụ dụng cụ tối đa năm 2027 đã được Trần Thị B, Kế toán trưởng, đổi lúc 10:05 12/01/2027. Hãy tải lại trang để xem bản mới nhất',
+      /^The policy choice .+ of 2027 was changed by Trần Thị B, Chief accountant, at 10:05 12\/01\/2027\. Reload the page to see the latest version$/,
+    ],
+    [
+      PolicyChoiceChanged,
+      [ToolAllocationMaxMonths, '2027', NAME, '', AT],
+      'Lựa chọn chính sách Số tháng phân bổ công cụ dụng cụ tối đa năm 2027 đã được Trần Thị B đổi lúc 10:05 12/01/2027. Hãy tải lại trang để xem bản mới nhất',
+      /^The policy choice .+ of 2027 was changed by Trần Thị B at 10:05 12\/01\/2027\. Reload/,
+    ],
+    [
+      PolicyChoiceChangedByYou,
+      [ToolAllocationMaxMonths, '2027', AT],
+      'Bạn vừa đổi lựa chọn chính sách Số tháng phân bổ công cụ dụng cụ tối đa năm 2027 ở thẻ trình duyệt khác lúc 10:05 12/01/2027. Hãy tải lại trang để xem bản mới nhất',
+      /^You just changed the policy choice .+ of 2027 in another browser tab at 10:05 12\/01\/2027\. Reload/,
+    ],
+  ])('%s %j', (code, mentions, vi, en) => {
+    expect(textOf('vi', code, mentions)).toBe(vi);
+    expect(textOf('en', code, mentions)).toEqual(
+      typeof en === 'string' ? en : expect.stringMatching(en),
+    );
+  });
+
+  it.each([
+    [ControlSettingChanged, [PeriodLockDeadlineDay, '', '', AT]],
+    [PolicyChoiceChanged, [ToolAllocationMaxMonths, '2027', '', '', AT]],
+  ])('E65 %s: nobody to name', (code, mentions) => {
+    expect(textOf('vi', code, mentions)).toBe(
+      'Dữ liệu đã được người khác thay đổi. Hãy tải lại trang',
+    );
+  });
+});
+
+describe('findApplyErrorText (MSG-CHUNG-36)', () => {
+  const failed = 'Áp dụng lựa chọn chính sách không thành công, dữ liệu chưa thay đổi. Hãy thử lại';
+
+  it.each([
+    ['with a reference code', { code: EApiErrorCode.Internal, requestId: 'E20270115-0932' }],
+    ['without one', { code: EApiErrorCode.Internal }],
+  ])('says nothing changed for a failure half way, %s', (_, body) => {
+    expect(findApplyErrorText(new ApiError(500, 'English', body), t, tCommon)).toBe(failed);
+  });
+
+  it('says someone else did it when the year was deleted meanwhile (MSG-CHUNG-04)', () => {
+    const gone = new ApiError(404, 'English', { code: EApiErrorCode.NotFound });
+    expect(findApplyErrorText(gone, t, tCommon)).toBe(
+      'Việc này vừa được người khác làm. Hãy tải lại trang',
+    );
+  });
+
+  it('leaves a refusal and a lost connection to their own sentences', () => {
+    expect(findApplyErrorText(new NetworkError(), t, tCommon)).toBe(tCommon('error.notSaved'));
+    const applied = new ApiError(409, 'English', { code: EApiErrorCode.PolicyYearAlreadyApplied });
+    expect(findApplyErrorText(applied, t, tCommon)).toBe(t('error.POLICY_YEAR_ALREADY_APPLIED'));
   });
 });

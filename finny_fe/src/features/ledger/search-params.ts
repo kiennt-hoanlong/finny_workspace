@@ -1,6 +1,7 @@
 import { ELedgerPartnerScope } from '@finny/shared';
-import { createParser, parseAsBoolean, parseAsString, parseAsStringLiteral } from 'nuqs';
-import { z } from 'zod';
+import { parseAsBoolean, parseAsString, parseAsStringLiteral } from 'nuqs';
+
+import { parseAsIsoDay } from '@/lib';
 
 import type { IAccountingOverviewPeriod, ILedgerDayRange } from '@finny/shared';
 
@@ -81,14 +82,6 @@ export const PARTNER_SCOPES = ['kept', 'original'] as const;
 
 export type TPartnerScope = (typeof PARTNER_SCOPES)[number];
 
-const daySchema = z.iso.date();
-
-/** A day of the calendar. Anything else, such as the end of a link cut short, is no day at all. */
-export const parseAsLedgerDay = createParser({
-  parse: (text) => daySchema.safeParse(text).data ?? null,
-  serialize: (day: string) => day,
-});
-
 /**
  * URL state of "Sổ cái" and of "Sổ chi tiết". Days are `YYYY-MM-DD`. "Sổ cái" reads only `account`,
  * `from`, `to` and `q`; `partner` narrows "Sổ chi tiết" to one partner, read as `partnerScope` says,
@@ -96,8 +89,8 @@ export const parseAsLedgerDay = createParser({
  */
 export const accountLedgerSearchParams = {
   account: parseAsString,
-  from: parseAsLedgerDay,
-  to: parseAsLedgerDay,
+  from: parseAsIsoDay,
+  to: parseAsIsoDay,
   q: parseAsString.withDefault(''),
   partner: parseAsString,
   cashSource: parseAsString,

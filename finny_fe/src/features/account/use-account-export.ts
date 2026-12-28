@@ -3,6 +3,7 @@ import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { getVnTodayIso, holdSessionUser, saveWorkbook } from '@/lib';
+import { useToast } from '@mindra-ui';
 
 import { buildAccountExportSheets, getAccountExportFileName } from './account-export-workbook';
 import { useExportAccountsMutation, useRecordAccountExportMutation } from './hooks';
@@ -20,21 +21,21 @@ export interface IAccountExport {
   start: (filter: IAccountListFilter) => void;
   isExporting: boolean;
   failure: TAccountExportFailure | null;
-  /** How many accounts the last file held, for "Đã xuất 152 tài khoản ra Excel". */
-  exportedCount: number | null;
+  clearFailure: () => void;
 }
 
 /**
  * UC 4.1 bước 6: the API gives the rows under the filters, the browser writes the file, and only
- * then asks the API to log the export (6b leaves no line). One export at a time.
+ * then asks the API to log the export (6b leaves no line). One export at a time. The toast says how
+ * many accounts (Bảng 3.2 dòng 2).
  */
 export const useAccountExport = (): IAccountExport => {
   const { t } = useTranslation('account');
+  const { showToast } = useToast();
   const { mutateAsync, reset } = useExportAccountsMutation();
   const record = useRecordAccountExportMutation();
   const [isExporting, setIsExporting] = useState(false);
   const [failure, setFailure] = useState<TAccountExportFailure | null>(null);
-  const [exportedCount, setExportedCount] = useState<number | null>(null);
   // A second click lands before the button is disabled: it must not ask for a second file.
   const isBusy = useRef(false);
 
@@ -43,7 +44,6 @@ export const useAccountExport = (): IAccountExport => {
     isBusy.current = true;
     setIsExporting(true);
     setFailure(null);
-    setExportedCount(null);
     const isSameUser = holdSessionUser();
     try {
       const data = await mutateAsync(filter);
@@ -60,7 +60,7 @@ export const useAccountExport = (): IAccountExport => {
       }
       if (!isSameUser()) return;
       await record.mutateAsync(filter).then(
-        () => setExportedCount(data.rows.length),
+        () => showToast(t('notice.exported', { count: data.rows.length })),
         (error: unknown) => setFailure({ step: 'log', error }),
       );
     } catch (error) {
@@ -79,6 +79,6 @@ export const useAccountExport = (): IAccountExport => {
     },
     isExporting,
     failure,
-    exportedCount,
+    clearFailure: () => setFailure(null),
   };
 };

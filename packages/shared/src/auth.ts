@@ -60,6 +60,12 @@ export interface ISessionState {
   mustChangePassword: boolean;
   permissions: string[];
   /**
+   * The cells held at Hoàn Long, whatever company the session works in: some data shared by the
+   * group is changed with the right held there (FIN-02 QT-63 f). Without the cells an
+   * administrator may not use, like `permissions` (FIN-01 QT-31.5); empty without a working company.
+   */
+  rootPermissions: string[];
+  /**
    * Holds the Quản trị role at any company. FIN-03 refuses such a user every change to the
    * directory, whatever other role they hold, so `permissions` lists no write of FIN-03, and its
    * pages say why (FIN-03 §1, UC 4.2 1a).

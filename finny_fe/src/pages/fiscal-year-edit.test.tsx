@@ -1,13 +1,17 @@
-import { EApiErrorCode } from '@finny/shared';
+import { EApiErrorCode, EPermissionAction } from '@finny/shared';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 
 import {
+  dayInvalidText,
+  expectDayRefused,
+  findToast,
   firstYearDefaultsFixture,
   makeApprovalRequest,
   makeFiscalYear,
   renderFiscalYearApp,
+  retypeDay,
   server,
   stubModalDialogs,
 } from '@/test-utils';
@@ -130,6 +134,16 @@ describe('Sửa năm tài chính (FIN-02 UC 4.3 luồng sửa)', () => {
           taxNoticeNo: '15/TB-HL',
         },
       ]);
+    });
+
+    it('US-02 R34 Enter in a field of one line saves the form', async () => {
+      const { db } = await openEdit();
+      const bodies = answerUpdate(db, { taxNoticeNo: '15/TB-HL' });
+
+      await retype('Số văn bản thông báo cơ quan thuế', '15/TB-HL{Enter}');
+
+      expect(await screen.findByText('Đã lưu năm tài chính 2025')).toBeInTheDocument();
+      expect(bodies).toEqual([{ expectedUpdatedAt: Y2025.updatedAt, taxNoticeNo: '15/TB-HL' }]);
     });
 
     it('H08 a change of "Năm" fills both dates and puts the first period back to period 1', async () => {
@@ -354,6 +368,31 @@ describe('Sửa năm tài chính (FIN-02 UC 4.3 luồng sửa)', () => {
       );
     });
 
+    // A period once locked as well changes nothing: the API tells `hasEntries` all the same.
+    it.each([
+      [
+        'the first year',
+        { isFirstYear: true },
+        'Năm đã có bút toán: năm, ngày bắt đầu, ngày kết thúc và kỳ đầu tiên dùng Finny không sửa được.',
+      ],
+      [
+        'a later year',
+        { isFirstYear: false, firstPeriodStart: null },
+        'Năm đã có bút toán: năm, ngày bắt đầu và ngày kết thúc không sửa được.',
+      ],
+    ])('US-02 H23 names the entries that lock %s', async (_name, year, sentence) => {
+      const { dialog } = await openEdit(
+        makeFiscalYear({
+          ...year,
+          areDatesLocked: true,
+          isFirstPeriodLocked: true,
+          hasEntries: true,
+        }),
+      );
+
+      expect(dialog).toHaveAccessibleDescription(sentence);
+    });
+
     it('H13 has no line under the title when only the chief accountant rule applies', async () => {
       const { dialog } = await openEdit(Y2025, {
         defaults: { ...firstYearDefaultsFixture, canChooseFirstPeriod: false },
@@ -465,9 +504,12 @@ describe('Sửa năm tài chính (FIN-02 UC 4.3 luồng sửa)', () => {
 
       await save();
 
-      expect(await screen.findByText('Đã lưu năm tài chính 2025')).toBeInTheDocument();
+      // US-02 H26, R43: what was done in the corner, the reminder on the page.
+      await findToast('Đã lưu năm tài chính 2025');
       expect(
-        screen.getByText('Chưa gắn tệp báo cáo tài chính đã nộp. Nên gắn tệp'),
+        within(screen.getByRole('main')).getByText(
+          'Chưa gắn tệp báo cáo tài chính đã nộp. Nên gắn tệp',
+        ),
       ).toBeInTheDocument();
       expect(
         await within(screen.getByRole('row', { name: /^2025 / })).findByText('Thiếu tệp'),
@@ -595,7 +637,7 @@ describe('Sửa năm tài chính (FIN-02 UC 4.3 luồng sửa)', () => {
       await userEvent.type(within(send).getByLabelText('Lý do'), 'Nộp lại báo cáo sau kiểm toán');
       await userEvent.click(within(send).getByRole('button', { name: 'Gửi' }));
 
-      expect(await screen.findByText(SENT_TEXT)).toBeInTheDocument();
+      await findToast(SENT_TEXT);
       expect(bodies).toEqual([
         { expectedUpdatedAt: FILED.updatedAt, fsIssuedOn: '2026-04-05' },
         {
@@ -608,6 +650,18 @@ describe('Sửa năm tài chính (FIN-02 UC 4.3 luồng sửa)', () => {
       expect(
         within(screen.getByRole('row', { name: /^2025 / })).getByText('Rút đề nghị'),
       ).toBeInTheDocument();
+    });
+
+    it('US-02 R34 in the send dialog Enter is a new line of the reason, and sends on "Gửi"', async () => {
+      const { bodies, send } = await changeDateAndSave();
+
+      await userEvent.type(within(send).getByLabelText('Lý do'), 'Dòng một{Enter}Dòng hai');
+      expect(bodies).toHaveLength(1);
+      within(send).getByRole('button', { name: 'Gửi' }).focus();
+      await userEvent.keyboard('{Enter}');
+
+      expect(await screen.findByText(SENT_TEXT)).toBeInTheDocument();
+      expect(bodies.at(-1)).toMatchObject({ approvalReason: 'Dòng một\nDòng hai' });
     });
 
     it('says at once that another change already waits, and opens no send dialog', async () => {
@@ -669,9 +723,10 @@ describe('Sửa năm tài chính (FIN-02 UC 4.3 luồng sửa)', () => {
       expect(link.parentElement).toHaveTextContent('Đã thay');
     });
 
-    it('H30 the requester withdraws the change from the list, after a question', async () => {
+    it('US-05 H30, US-02 H30 the requester withdraws the change from the list, after a question, with View alone', async () => {
       const app = renderFiscalYearApp({
         routes,
+        actions: [EPermissionAction.View],
         years: [
           {
             ...FILED,
@@ -701,10 +756,83 @@ describe('Sửa năm tài chính (FIN-02 UC 4.3 luồng sửa)', () => {
       });
       await userEvent.click(within(question).getByRole('button', { name: 'Rút đề nghị' }));
 
-      expect(
-        await screen.findByText('Đã rút đề nghị sửa ngày phát hành báo cáo tài chính năm 2025'),
-      ).toBeInTheDocument();
+      await findToast('Đã rút đề nghị sửa ngày phát hành báo cáo tài chính năm 2025');
       expect(withdrawn).toEqual(['r-fs']);
+    });
+  });
+
+  describe('a date that does not exist (US-02, MSG-CHUNG-16)', () => {
+    const DATED = { ...Y2025, taxNoticeDate: '2025-07-15' };
+    const ISSUED = {
+      ...DATED,
+      fsIssuedOn: '2026-03-20',
+      fsFile: { id: 'fs-1', fileName: 'bctc-2025.pdf', sizeBytes: 10 },
+    };
+
+    it.each([
+      ['R46', 'Ngày thông báo', '31/06/2026'],
+      ['E30', 'Ngày thông báo', '31/0'],
+      ['R47', 'Ngày phát hành báo cáo tài chính năm', '31/06/2026'],
+      ['R48', 'Ngày bắt đầu', '31/06/2027'],
+      ['R49', 'Ngày kết thúc', '31/06/2028'],
+    ])('%s "%s" holding %s is refused, and nothing is saved', async (_id, label, text) => {
+      const { db } = await openEdit(ISSUED);
+      const bodies = answerUpdate(db);
+
+      await retypeDay(field(label), text);
+      // As before: red once the box is left, the sentence only on "Lưu" (E29).
+      expect(field(label)).toHaveAttribute('aria-invalid', 'true');
+      expect(screen.queryByText(dayInvalidText(label))).not.toBeInTheDocument();
+      await save();
+
+      await expectDayRefused(field(label), label, text);
+      expect(screen.getAllByRole('alert')).toHaveLength(1);
+      expect(bodies).toEqual([]);
+    });
+
+    it('H32, E31 an emptied box drops the sentence and takes the saved date off', async () => {
+      const { db } = await openEdit(DATED);
+      const bodies = answerUpdate(db, { taxNoticeDate: null });
+      await retypeDay(field('Ngày thông báo'), '31/06/2026');
+      await save();
+      await expectDayRefused(field('Ngày thông báo'), 'Ngày thông báo', '31/06/2026');
+
+      await userEvent.clear(field('Ngày thông báo'));
+      expect(screen.queryByText(dayInvalidText('Ngày thông báo'))).not.toBeInTheDocument();
+      await save();
+
+      await waitFor(() => expect(bodies).toHaveLength(1));
+      expect(bodies[0]).toEqual({ expectedUpdatedAt: DATED.updatedAt, taxNoticeDate: null });
+    });
+
+    it('H33 another real day is saved', async () => {
+      const { db } = await openEdit(DATED);
+      const bodies = answerUpdate(db);
+      await retypeDay(field('Ngày thông báo'), '16/07/2025');
+      await save();
+
+      await waitFor(() => expect(bodies).toHaveLength(1));
+      expect(bodies[0]).toEqual({
+        expectedUpdatedAt: DATED.updatedAt,
+        taxNoticeDate: '2025-07-16',
+      });
+    });
+
+    it('E33 the statements stay attached while the issue date cannot be read', async () => {
+      await openEdit(ISSUED);
+      await retypeDay(field('Ngày phát hành báo cáo tài chính năm'), '31/06/2026');
+
+      expect(screen.getByRole('link', { name: 'bctc-2025.pdf' })).toBeInTheDocument();
+    });
+
+    it('E36 another year fills both dates again over a text that is no day', async () => {
+      await openEdit();
+      await retypeDay(field('Ngày bắt đầu'), '31/06/2027');
+      await retype('Năm', '2026');
+
+      expect(field('Ngày bắt đầu')).toHaveValue('01/01/2026');
+      expect(field('Ngày bắt đầu')).not.toHaveAttribute('aria-invalid');
+      expect(field('Ngày kết thúc')).toHaveValue('31/12/2026');
     });
   });
 });

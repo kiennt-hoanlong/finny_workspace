@@ -6,13 +6,25 @@ import {
 } from '@finny/shared';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { http, HttpResponse } from 'msw';
+import { delay, http, HttpResponse } from 'msw';
 
-import { mindraFixture, renderFin02App, server, stubModalDialogs } from '@/test-utils';
+import { sessionOptions } from '@/features/auth';
+import {
+  dayInvalidText,
+  expectDayRefused,
+  hoanLongFixture,
+  makeFiscalYear,
+  mindraFixture,
+  renderFin02App,
+  retypeDay,
+  server,
+  stubModalDialogs,
+} from '@/test-utils';
 
 import { routes } from '../router';
 
 import type {
+  IFiscalYearView,
   INumberingRow,
   INumberingRuleInput,
   INumberingRuleView,
@@ -86,6 +98,8 @@ interface IRenderOptions {
   screen?: Partial<INumberingScreen>;
   actions?: EPermissionAction[];
   company?: typeof mindraFixture;
+  /** The fiscal years opened; `null` when they cannot be read. */
+  years?: IFiscalYearView[] | null;
 }
 
 const refusal = (code: EApiErrorCode, mentions: string[] = [], status = 409) =>
@@ -96,16 +110,21 @@ const renderNumbering = ({
   screen: data = {},
   actions = [View, Create, Update, Delete],
   company,
+  years = [],
 }: IRenderOptions = {}) => {
   const db = {
     screen: { rows: [GBN, PC, PT, JOURNAL], suggestedTypeCount: 0, ...data },
     searches: [] as string[],
+    years,
   };
   server.use(
     http.get('*/api/backend/numbering-rules', ({ request }) => {
       db.searches.push(new URL(request.url).search);
       return HttpResponse.json(db.screen);
     }),
+    http.get('*/api/backend/fiscal-years', () =>
+      db.years === null ? HttpResponse.json({}, { status: 500 }) : HttpResponse.json(db.years),
+    ),
     http.get('*/api/backend/voucher-types/:id', ({ params }) =>
       HttpResponse.json({
         id: params.id,
@@ -116,8 +135,8 @@ const renderNumbering = ({
       }),
     ),
   );
-  renderFin02App({ routes, route: ROUTE, actions, ...(company ? { company } : {}) });
-  return db;
+  const app = renderFin02App({ routes, route: ROUTE, actions, ...(company ? { company } : {}) });
+  return Object.assign(db, { queryClient: app.queryClient });
 };
 
 const rowOf = async (name: string) => screen.findByRole('row', { name: new RegExp(`^${name} `) });
@@ -171,6 +190,20 @@ const refuseChangeCheck = (code: EApiErrorCode, mentions: string[] = []) => {
   );
   return sent;
 };
+
+/** A company whose year 2028 runs from 01/04/2027 to 31/03/2028. */
+const APRIL_YEAR = makeFiscalYear({
+  id: 'y-2028',
+  year: 2028,
+  startDate: '2027-04-01',
+  endDate: '2028-03-31',
+});
+
+/** The sentence of a text left in "Mẫu số" that no pattern can be read from. */
+const notRead = (text: string): string =>
+  `Không nhận ra mẫu số từ ${text}. Hãy chọn một cách gợi ý hoặc bấm nút chèn thành phần`;
+
+const INACTIVE = { ...hoanLongFixture, isActive: false };
 
 const sampleOf = (dialog: HTMLElement) => within(dialog).getByText(/^Số ví dụ: /);
 
@@ -368,6 +401,29 @@ describe('Danh mục › Đánh số chứng từ (FIN-02 UC 4.17)', () => {
       expect(screen.getByText('Hãy nhờ người có quyền Sửa đổi từ ngày')).toBeInTheDocument();
     });
 
+    it.each([
+      ['with Sửa', [View, Create, Update, Delete]],
+      ['without Sửa', [View]],
+    ])(
+      'E37 at an inactive company tells no one %s to do anything (1a, 2a)',
+      async (_who, actions) => {
+        renderNumbering({ screen: { suggestedTypeCount: 4 }, actions, company: INACTIVE });
+
+        await rowOf('Phiếu chi');
+        expect(
+          screen.getByText('Quy tắc đã dùng để cấp số nên không sửa được'),
+        ).toBeInTheDocument();
+        expect(screen.queryByText(/đang dùng gợi ý mặc định/)).not.toBeInTheDocument();
+        expect(screen.queryByText(/Hãy (bấm|nhờ)/)).not.toBeInTheDocument();
+        expect(screen.queryByRole('button', { name: /Thiết lập|Đổi từ ngày/ })).toBeNull();
+        expect(
+          screen.getByText(
+            'Hoàn Long đang ngừng hoạt động nên chỉ xem được. Hãy chờ pháp nhân hoạt động lại',
+          ),
+        ).toBeInTheDocument();
+      },
+    );
+
     it('R35 gives a locked rule Đổi từ ngày, no Thiết lập, and the 2a text', async () => {
       renderNumbering();
 
@@ -430,6 +486,24 @@ describe('Danh mục › Đánh số chứng từ (FIN-02 UC 4.17)', () => {
         },
       ]);
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
+
+    it('reads the ways again on "Tải lại" when the connection was lost (MSG-CHUNG-35)', async () => {
+      renderNumbering();
+      server.use(
+        http.get('*/api/backend/voucher-types/:id', () => HttpResponse.error(), { once: true }),
+      );
+      const dialog = await openSetup('Phiếu thu');
+
+      expect(
+        await within(dialog).findByText(
+          'Không kết nối được tới Finny. Hãy kiểm tra mạng rồi bấm Tải lại',
+        ),
+      ).toBeInTheDocument();
+      await press('Tải lại', dialog);
+
+      expect(await within(dialog).findAllByRole('radio')).not.toHaveLength(0);
+      expect(within(dialog).queryByRole('button', { name: 'Tải lại' })).not.toBeInTheDocument();
     });
 
     it('H22 fills the form from the latest number (3b)', async () => {
@@ -563,6 +637,108 @@ describe('Danh mục › Đánh số chứng từ (FIN-02 UC 4.17)', () => {
       expect(sent).toEqual([]);
     });
 
+    it('R49 takes no character a pattern cannot hold as it is typed', async () => {
+      renderNumbering();
+      const dialog = await openSetup('Phiếu thu');
+      const box = within(dialog).getByLabelText('Mẫu số');
+
+      await userEvent.type(box, '#');
+      expect(box).toHaveValue('');
+      expect(sampleOf(dialog)).toHaveTextContent('Số ví dụ: PT-2027-00001');
+      await userEvent.keyboard('{Backspace>5/}');
+      await userEvent.type(box, 'P@C%');
+      expect(box).toHaveValue('PC');
+    });
+
+    it('a pasted text with such a character stays in the box and can be erased', async () => {
+      renderNumbering();
+      const dialog = await openSetup('Phiếu thu');
+      const box = within(dialog).getByLabelText('Mẫu số');
+      await userEvent.click(box);
+      await userEvent.paste('##');
+      expect(box).toHaveValue('##');
+
+      await userEvent.keyboard('{Backspace}');
+      expect(box).toHaveValue('#');
+      await userEvent.keyboard('{Backspace}');
+      expect(box).toHaveValue('');
+    });
+
+    it.each([
+      ['paste', 'PC-##-001'],
+      ['paste', '12345678901'],
+      ['type', '1'],
+    ] as const)('R50 refuses Lưu while the box keeps %s "%s"', async (way, text) => {
+      renderNumbering();
+      const sent = answerWrite('put', 'setup', PT);
+      const dialog = await openSetup('Phiếu thu');
+      const box = within(dialog).getByLabelText('Mẫu số');
+      await userEvent.click(box);
+      if (way === 'paste') await userEvent.paste(text);
+      else await userEvent.keyboard(text);
+      expect(within(dialog).queryByRole('alert')).not.toBeInTheDocument();
+      await press('Lưu', dialog);
+
+      expect(await within(dialog).findByText(notRead(text))).toBeInTheDocument();
+      expect(box).toHaveValue(text);
+      expect(box).toHaveAttribute('aria-invalid', 'true');
+      expect(sent).toEqual([]);
+
+      await userEvent.clear(box);
+      await waitFor(() => expect(within(dialog).queryByRole('alert')).not.toBeInTheDocument());
+      await press('Lưu', dialog);
+      await waitFor(() => expect(sent).toHaveLength(1));
+    });
+
+    it('R50 keeps the text not read while a part is inserted or removed', async () => {
+      renderNumbering();
+      const dialog = await openSetup('Phiếu thu');
+      const box = within(dialog).getByLabelText('Mẫu số');
+      await userEvent.click(box);
+      await userEvent.paste('##');
+      await press('Tháng', dialog);
+      expect(within(dialog).getByRole('button', { name: 'Bỏ Tháng' })).toBeInTheDocument();
+      await press('Bỏ Tháng', dialog);
+
+      expect(box).toHaveValue('##');
+    });
+
+    it('R50 tells only that sentence of the pattern, and a way chosen settles it', async () => {
+      renderNumbering();
+      const sent = answerWrite('put', 'setup', PT);
+      const dialog = await openSetup('Phiếu thu');
+      const box = within(dialog).getByLabelText('Mẫu số');
+      await userEvent.click(box);
+      await userEvent.keyboard('{Backspace>5/}');
+      await userEvent.paste('PC-##-001');
+      await press('Lưu', dialog);
+      expect(await within(dialog).findByText(notRead('PC-##-001'))).toBeInTheDocument();
+      expect(within(dialog).getAllByRole('alert')).toHaveLength(1);
+
+      await userEvent.click(within(dialog).getByRole('radio', { name: /Liên tục/ }));
+      expect(box).toHaveValue('');
+      expect(within(dialog).queryByRole('alert')).not.toBeInTheDocument();
+      await press('Lưu', dialog);
+      await waitFor(() => expect(sent).toHaveLength(1));
+      expect(sent[0]).toMatchObject({ pattern: '{PREFIX}-{SEQ}' });
+      expect(sent[0]).not.toHaveProperty('patternUnread');
+    });
+
+    it('E34 reads a number typed key by key, and tokens pasted, as before', async () => {
+      renderNumbering();
+      const dialog = await openSetup('Phiếu thu');
+      const box = within(dialog).getByLabelText('Mẫu số');
+      await userEvent.click(box);
+      await userEvent.keyboard('{Backspace>5/}PC/2027/00001');
+      expect(sampleOf(dialog)).toHaveTextContent('Số ví dụ: PT/2027/00001');
+
+      await userEvent.keyboard('{Enter}{Backspace>5/}');
+      await userEvent.paste('{PREFIX}-{SEQ}');
+      expect(box).toHaveValue('');
+      expect(sampleOf(dialog)).toHaveTextContent('Số ví dụ: PT-00001');
+      expect(within(dialog).queryByRole('alert')).not.toBeInTheDocument();
+    });
+
     it('Backspace removes the last piece', async () => {
       renderNumbering();
       const dialog = await openSetup('Phiếu thu');
@@ -648,6 +824,71 @@ describe('Danh mục › Đánh số chứng từ (FIN-02 UC 4.17)', () => {
 
       expect(within(dialog).getByLabelText('Hiệu lực từ ngày')).not.toHaveAttribute('readonly');
       expect(within(dialog).queryByText('Cố định là 01/01/2027')).not.toBeInTheDocument();
+
+      await userEvent.clear(within(dialog).getByLabelText('Hiệu lực từ ngày'));
+      await press('Lưu', dialog);
+      expect(
+        await within(dialog).findByText('Chưa nhập Hiệu lực từ ngày. Hãy nhập Hiệu lực từ ngày'),
+      ).toBeInTheDocument();
+    });
+
+    it('H42 prints the fiscal year that holds the date, in the sample and in each way', async () => {
+      const later: INumberingRow = {
+        ...PC,
+        rules: [makeRule({ id: 'r-pc-2', prefix: 'PT', effectiveFrom: '2027-04-01' }), ...PC.rules],
+      };
+      renderNumbering({ screen: { rows: [later] }, years: [APRIL_YEAR] });
+      await userEvent.click(await screen.findByRole('button', { name: 'Thiết lập' }));
+      const dialog = await screen.findByRole('dialog', { name: 'Thiết lập đánh số Phiếu chi' });
+
+      await waitFor(() => expect(sampleOf(dialog)).toHaveTextContent('Số ví dụ: PT-2028-00001'));
+      const ways = await within(dialog).findAllByRole('radio');
+      expect(ways.map((way) => way.closest('label')?.textContent)).toEqual([
+        expect.stringContaining('PT-2028-00001'),
+        expect.stringContaining('PT2804/0001'),
+        expect.stringContaining('PT-000001'),
+      ]);
+    });
+
+    it('E39 shows no sample number while the fiscal years are being read', async () => {
+      renderNumbering();
+      server.use(http.get('*/api/backend/fiscal-years', async () => delay('infinite')));
+      const dialog = await openSetup('Phiếu thu');
+
+      const ways = await within(dialog).findAllByRole('radio');
+      expect(ways.map((way) => way.closest('label')?.textContent)).toEqual([
+        'Theo năm (gợi ý mặc định)Đã tự chọn',
+        'Theo năm và tháng',
+        'Liên tục, không đánh lại',
+      ]);
+      expect(within(dialog).queryByText(/^Số ví dụ: /)).not.toBeInTheDocument();
+    });
+
+    it('E39 says that the fiscal years could not be read, and reads them again', async () => {
+      const db = renderNumbering({ years: null });
+      const dialog = await openSetup('Phiếu thu');
+
+      const reload = await within(dialog).findByRole('button', { name: 'Tải lại' });
+      expect(within(dialog).queryByText(/PT-2027-00001/)).not.toBeInTheDocument();
+      db.years = [];
+      await userEvent.click(reload);
+
+      expect(await within(dialog).findByText('Số ví dụ: PT-2027-00001')).toBeInTheDocument();
+      expect(within(dialog).queryByRole('button', { name: 'Tải lại' })).not.toBeInTheDocument();
+    });
+
+    it('E39 a lost connection while they are read is no lost save (MSG-CHUNG-35)', async () => {
+      renderNumbering();
+      server.use(http.get('*/api/backend/fiscal-years', () => HttpResponse.error()));
+      const dialog = await openSetup('Phiếu thu');
+
+      expect(
+        await within(dialog).findByText(
+          'Không kết nối được tới Finny. Hãy kiểm tra mạng rồi bấm Tải lại',
+        ),
+      ).toBeInTheDocument();
+      expect(within(dialog).getByRole('button', { name: 'Tải lại' })).toBeInTheDocument();
+      expect(within(dialog).queryByText(/Dữ liệu chưa được lưu/)).not.toBeInTheDocument();
     });
 
     it('H36 sets up the journal numbers: Theo năm and 1 fixed, no ways', async () => {
@@ -721,6 +962,32 @@ describe('Danh mục › Đánh số chứng từ (FIN-02 UC 4.17)', () => {
       expect(calls.checked[0]).toMatchObject(expected);
       expect(calls.sent[0]).toMatchObject(expected);
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
+
+    it('names an empty date as the form labels it (MSG-CHUNG-14)', async () => {
+      renderNumbering();
+      const dialog = await openChange();
+
+      await press('Lưu', dialog);
+
+      expect(
+        await within(dialog).findByText('Chưa nhập Ngày hiệu lực mới. Hãy nhập Ngày hiệu lực mới'),
+      ).toBeInTheDocument();
+    });
+
+    it('E35, E36 follows the date to its fiscal year, or to the calendar one', async () => {
+      renderNumbering({ years: [APRIL_YEAR] });
+      const dialog = await openChange();
+      const date = within(dialog).getByLabelText('Ngày hiệu lực mới');
+      await userEvent.click(
+        await within(dialog).findByRole('radio', { name: /Theo năm và tháng/ }),
+      );
+      await userEvent.type(date, '01/05/2027');
+      expect(sampleOf(dialog)).toHaveTextContent('Số ví dụ: PT2805/0001');
+
+      await userEvent.clear(date);
+      await userEvent.type(date, '01/01/2030');
+      expect(sampleOf(dialog)).toHaveTextContent('Số ví dụ: PT3001/0001');
     });
 
     it('E24 keeps the dialog and its data on "Không"', async () => {
@@ -839,6 +1106,21 @@ describe('Danh mục › Đánh số chứng từ (FIN-02 UC 4.17)', () => {
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     });
 
+    it('E37 a company made inactive meanwhile leaves Xóa 2a without its advice', async () => {
+      const { queryClient } = renderNumbering();
+      await press('Thao tác khác của Phiếu chi', await rowOf('Phiếu chi'));
+      await userEvent.click(await screen.findByRole('menuitem', { name: 'Xóa' }));
+      const dialog = await screen.findByRole('dialog');
+      expect(dialog).toHaveTextContent(/Hãy bấm Đổi từ ngày/);
+
+      queryClient.setQueryData(sessionOptions.queryKey, (session) =>
+        session ? { ...session, activeCompany: INACTIVE } : session,
+      );
+
+      await waitFor(() => expect(dialog).not.toHaveTextContent(/Hãy/));
+      expect(dialog).toHaveTextContent('Quy tắc đã dùng để cấp số nên không xóa được');
+    });
+
     it.each([
       {
         who: 'with Sửa',
@@ -889,6 +1171,61 @@ describe('Danh mục › Đánh số chứng từ (FIN-02 UC 4.17)', () => {
       expect(
         within(await rowOf('Phiếu thu')).queryByRole('button', { name: /Thao tác khác/ }),
       ).not.toBeInTheDocument();
+    });
+  });
+
+  describe('a date that does not exist (US-08 R60, MSG-CHUNG-16)', () => {
+    it('is refused under "Hiệu lực từ ngày" of Thiết lập', async () => {
+      const later: INumberingRow = {
+        ...PC,
+        rules: [makeRule({ id: 'r-pc-2', prefix: 'PC', effectiveFrom: '2028-01-01' }), ...PC.rules],
+      };
+      renderNumbering({ screen: { rows: [later] } });
+      const sent = answerWrite('put', 'setup', later);
+      await userEvent.click(await screen.findByRole('button', { name: 'Thiết lập' }));
+      const dialog = await screen.findByRole('dialog', { name: 'Thiết lập đánh số Phiếu chi' });
+      const box = within(dialog).getByLabelText('Hiệu lực từ ngày');
+      const thisYear = new Date().getFullYear();
+      await retypeDay(box, '31/06/2027');
+      // The sample reads the date as empty: the number of today.
+      expect(sampleOf(dialog)).toHaveTextContent(`PC-${thisYear}-00001`);
+      await press('Lưu', dialog);
+
+      await expectDayRefused(box, 'Hiệu lực từ ngày', '31/06/2027');
+      expect(sent).toEqual([]);
+    });
+
+    it('is refused under "Ngày hiệu lực mới" of Đổi từ ngày, asking nothing', async () => {
+      renderNumbering();
+      const calls = answerChange(PC);
+      await press('Đổi từ ngày', await rowOf('Phiếu chi'));
+      const dialog = await screen.findByRole('dialog', { name: 'Đổi từ ngày: Phiếu chi' });
+      const box = within(dialog).getByLabelText('Ngày hiệu lực mới');
+      await retypeDay(box, '31/06/2027');
+      await press('Lưu', dialog);
+
+      await expectDayRefused(box, 'Ngày hiệu lực mới', '31/06/2027');
+      expect(calls).toEqual({ checked: [], sent: [] });
+
+      await userEvent.clear(box);
+      expect(
+        within(dialog).queryByText(dayInvalidText('Ngày hiệu lực mới')),
+      ).not.toBeInTheDocument();
+    });
+
+    it('leaves the sentence of the sample out, and reads the latest number all the same', async () => {
+      renderNumbering();
+      await press('Đổi từ ngày', await rowOf('Phiếu chi'));
+      const dialog = await screen.findByRole('dialog', { name: 'Đổi từ ngày: Phiếu chi' });
+      const box = within(dialog).getByLabelText('Ngày hiệu lực mới');
+      await retypeDay(box, '01/01/2028');
+      expect(await within(dialog).findByText(/có ngày từ 01\/01\/2028/)).toBeInTheDocument();
+      await retypeDay(box, '31/06/2027');
+
+      expect(within(dialog).queryByText(/đầu tiên có ngày từ/)).not.toBeInTheDocument();
+      const latest = within(dialog).getByLabelText('Số chứng từ gần nhất');
+      await userEvent.type(latest, 'PT-2027-00128{Enter}');
+      expect(await within(dialog).findByText(/số tiếp theo 129/)).toBeInTheDocument();
     });
   });
 });

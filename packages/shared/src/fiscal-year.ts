@@ -52,10 +52,18 @@ export interface IFiscalYearView {
   isFirstYear: boolean;
   /** First day of the first period kept on Finny, for the first year only. */
   firstPeriodStart: string | null;
-  /** QT-15 c: a period of the year was locked or reopened, so year and dates no longer change. */
+  /**
+   * QT-15 c: a period of the year was locked or reopened once, or `hasEntries`, so year and dates
+   * no longer change.
+   */
   areDatesLocked: boolean;
-  /** QT-14.1 e. */
+  /** QT-14.1 e: for the same reasons, the first period kept on Finny no longer changes. */
   isFirstPeriodLocked: boolean;
+  /**
+   * The books have an entry of the year, a draft or a cancelled one too: the reason the form tells
+   * for the two locks above, before a period once locked (issue #16).
+   */
+  hasEntries: boolean;
   updatedAt: string;
 }
 

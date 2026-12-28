@@ -14,6 +14,8 @@ import type { IAccountView } from '@finny/shared';
 
 interface IAccountDetailPanelProps {
   account: IAccountView;
+  /** Kept on screen while a form on it is open; `null` once it closes. */
+  onHold: (account: IAccountView | null) => void;
   onNotice: (text: string, tone: 'success' | 'destructive') => void;
   onSelect: (id: string | null) => void;
   onMoved: (account: IAccountView) => void;
@@ -26,6 +28,7 @@ interface IAccountDetailPanelProps {
  */
 export const AccountDetailPanel = ({
   account,
+  onHold,
   onNotice,
   onSelect,
   onMoved,
@@ -61,6 +64,7 @@ export const AccountDetailPanel = ({
       <AccountParentFailure key={account.parentId} read={parentRead} />
       <AccountRowActions
         account={account}
+        onHold={onHold}
         onMoved={onMoved}
         onNotice={onNotice}
         onSelect={onSelect}

@@ -11,7 +11,7 @@ import {
   useNextDocumentNumberQuery,
 } from '@/features/journal';
 import { getVnTodayIso } from '@/lib';
-import { useToast } from '@mindra-ui';
+import { readIsoDate, useToast } from '@mindra-ui';
 
 import { reverseEntrySchema } from '../../form-schemas';
 import { useReverseJournalEntryMutation } from '../../hooks';
@@ -58,9 +58,10 @@ export const useReversalForm = (entry: IJournalEntryDetail, check: IJournalAmend
     },
   });
   const postingDate = useWatch({ control: form.control, name: 'postingDate' });
+  const postingDay = readIsoDate(postingDate);
   const documentTypeId = entry.documentType?.id ?? null;
   const nextNumber = useNextDocumentNumberQuery(
-    documentTypeId && postingDate ? { documentTypeId, documentDate: postingDate } : null,
+    documentTypeId && postingDay ? { documentTypeId, documentDate: postingDay } : null,
   );
   const needsNumber = nextNumber.data?.number === null;
   const lacksFiles = isTried && uploads.files.length === 0;

@@ -2,6 +2,7 @@ import { EApiErrorCode, ECompanyRole } from '@finny/shared';
 
 import { createI18n } from '@/i18n';
 import { ApiError, NetworkError } from '@/lib';
+import { WRITE_ERROR_CASES } from '@/test-utils';
 
 import { getFinnyAccountErrorText, getMisaAccountErrorText } from './misa-account-error-text';
 
@@ -112,5 +113,9 @@ describe('the sentence of a refused request', () => {
     ],
   ])('%s', (_, error, text) => {
     expect(textOf(error)).toBe(text);
+  });
+
+  it.each(WRITE_ERROR_CASES)('says %s', (_, error, sentence) => {
+    expect(textOf(error)).toBe(sentence);
   });
 });

@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 
 import { LeaveFormQuestion } from '@/features/approval';
 import { getLostFile, isRefusedForItself } from '@/features/stored-file';
-import { getFieldErrors } from '@/lib';
+import { getFieldErrors, useFormLeave } from '@/lib';
 import {
   Button,
   Callout,
@@ -62,22 +62,24 @@ export const CashSourceFormShell = ({
 }: ICashSourceFormShellProps) => {
   const { t } = useTranslation('cashSource');
   const errorText = useCashSourceErrorText();
-  const [isAskingToLeave, setIsAskingToLeave] = useState(false);
-  const errorOf = useCashSourceFieldErrors(form.formState.errors, error, t);
+  const leaving = useFormLeave({ isDirty: form.formState.isDirty, onClose });
+  // What the last "Lưu" sent, as typed: the refusals under the fields are about it.
+  const [sentValues, setSentValues] = useState<ICashSourceFormValues | null>(null);
+  const errorOf = useCashSourceFieldErrors(form, error, sentValues, t);
   // Said at the file: one refused for itself, or whose upload got no answer.
   const isAboutFile = isRefusedForItself(error) || getLostFile(error) !== null;
   const refusal = error && !isAboutFile && getFieldErrors(error).length === 0 ? error : null;
   const fieldsProps = { form, rules, errorOf, source, options };
 
-  const handleCancel = (): void => {
-    if (form.formState.isDirty) setIsAskingToLeave(true);
-    else onClose();
+  const handleSave = (values: ICashSourceFormValues): void => {
+    setSentValues(form.getValues());
+    onSave(values);
   };
 
   return (
     <>
-      <Dialog open className={styles.dialog} onOpenChange={handleCancel}>
-        <form noValidate className={styles.dialogForm} onSubmit={form.handleSubmit(onSave)}>
+      <Dialog open className={styles.dialog} onOpenChange={leaving.requestClose}>
+        <form noValidate className={styles.dialogForm} onSubmit={form.handleSubmit(handleSave)}>
           <DialogHeader>
             <DialogTitle>{title}</DialogTitle>
             {description ? <DialogDescription>{description}</DialogDescription> : null}
@@ -90,7 +92,7 @@ export const CashSourceFormShell = ({
           </div>
           {refusal ? <Callout title={errorText(refusal)} tone="destructive" /> : null}
           <DialogFooter>
-            <Button onClick={handleCancel} type="button" variant="outline">
+            <Button onClick={leaving.requestClose} type="button" variant="outline">
               {t('action.cancel')}
             </Button>
             <Button disabled={isPending} type="submit">
@@ -99,11 +101,7 @@ export const CashSourceFormShell = ({
           </DialogFooter>
         </form>
       </Dialog>
-      <LeaveFormQuestion
-        isOpen={isAskingToLeave}
-        onLeave={onClose}
-        onStay={() => setIsAskingToLeave(false)}
-      />
+      <LeaveFormQuestion {...leaving.question} />
     </>
   );
 };

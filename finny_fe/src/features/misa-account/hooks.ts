@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useQueryStates } from 'nuqs';
 
 import { accountListOptions } from '@/features/account';
+import { refreshAfterWrite } from '@/lib';
 
 import { exportMisaAccounts, recordMisaAccountExport, updateMisaAccount } from './api';
 import { MISA_ACCOUNT_PARAMS } from './config';
@@ -81,7 +82,7 @@ export const useUpdateMisaAccountMutation = (onSaved: TMisaAccountSaved) => {
       queryClient.setQueryData(queryKey, (rows) =>
         rows?.map((row) => (row.id === saved.id ? saved : row)),
       );
-      await queryClient.invalidateQueries({ queryKey: misaAccountKeys.all });
+      await refreshAfterWrite(queryClient, [misaAccountKeys.all]);
       onSaved(saved, queryClient.getQueryData(queryKey) ?? [saved]);
     },
   });

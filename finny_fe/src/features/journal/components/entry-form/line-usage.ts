@@ -1,5 +1,7 @@
 import { dueDateCreditDaysField, hasDueDateField } from '@finny/shared';
 
+import { readIsoDate } from '@mindra-ui';
+
 import type { EAccountDueDateSource, IAccountView } from '@finny/shared';
 
 import type { TEntrySideFormValues } from '../../form-schemas';
@@ -77,7 +79,8 @@ const addDays = (day: string, days: number): string => {
 
 /**
  * The due date a partner brings to a row whose account auto-fills from credit days: the document
- * date plus the days the partner is given. `null` for manual, no source, or no term.
+ * date plus the days the partner is given. `null` for manual, no source, no term, or without a real
+ * document date.
  */
 export const getDueDateOfPartner = (
   dueDateSource: EAccountDueDateSource | null,
@@ -87,7 +90,8 @@ export const getDueDateOfPartner = (
   const field = dueDateCreditDaysField(dueDateSource);
   if (field === null) return null;
   const days = partner[field];
-  return documentDate === null || days === null ? null : addDays(documentDate, days);
+  const firstDay = readIsoDate(documentDate);
+  return firstDay === null || days === null ? null : addDays(firstDay, days);
 };
 
 /** The side of a pair: its debit line or its credit line. */

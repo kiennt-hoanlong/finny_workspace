@@ -838,7 +838,7 @@ describe('a page the server refuses to read, open by a session read before (QT-3
     await userEvent.click(within(form).getByRole('button', { name: 'Lưu' }));
 
     expect(
-      await within(form).findByText('Bạn không có quyền thực hiện thao tác này.'),
+      await within(form).findByText('Bạn không có quyền làm việc này. Hãy liên hệ quản trị viên'),
     ).toBeInTheDocument();
     expect(app.router.state.location.pathname).toBe(APP_PATHS.users);
     expect(calls.filter((call) => call === 'GET /auth/me')).toHaveLength(1);

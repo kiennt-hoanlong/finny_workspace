@@ -5,8 +5,8 @@ import { useTranslation } from 'react-i18next';
 
 import { useWritePermission } from '@/features/access';
 import { useSessionQuery } from '@/features/auth';
-import { isApiError, useTreeFolds } from '@/lib';
-import { Button, Callout, Card, cn } from '@mindra-ui';
+import { getNoSaveErrorText, isApiError, isConnectionLost, useKeptRead, useTreeFolds } from '@/lib';
+import { Button, Callout, Card, cn, useToast } from '@mindra-ui';
 
 import { useAccountFilter, useAccountListQuery, useSelectedAccount } from '../hooks';
 import { useAccountErrorText } from '../use-account-error-text';
@@ -21,7 +21,7 @@ import type { ReactNode } from 'react';
 
 interface INotice {
   text: string;
-  tone: 'success' | 'destructive';
+  tone: 'destructive';
 }
 
 interface IAccountScreenProps {
@@ -29,15 +29,21 @@ interface IAccountScreenProps {
   renderError: (props: { onRetry: () => void; requestId: string | undefined }) => ReactNode;
 }
 
-/** The sentence of the last export: how many accounts, 6a or 6b. */
+/** Why the last export went wrong: 6a or 6b. */
 const useExportNotice = (exporter: ReturnType<typeof useAccountExport>): INotice | null => {
   const { t } = useTranslation('account');
+  const { t: tCommon } = useTranslation('common');
   const errorText = useAccountErrorText();
   if (exporter.failure?.step === 'write')
     return { text: t('error.exportFailed'), tone: 'destructive' };
-  if (exporter.failure) return { text: errorText(exporter.failure.error), tone: 'destructive' };
-  if (exporter.exportedCount !== null) {
-    return { text: t('notice.exported', { count: exporter.exportedCount }), tone: 'success' };
+  if (exporter.failure) {
+    const { step, error } = exporter.failure;
+    // Without its rows there is no file (6b); once written, only its log is missing.
+    const hasNoFile = step === 'read' && isConnectionLost(error);
+    const text = hasNoFile
+      ? t('error.exportFailed')
+      : getNoSaveErrorText(error, tCommon, errorText);
+    return { text, tone: 'destructive' };
   }
   return null;
 };
@@ -45,9 +51,10 @@ const useExportNotice = (exporter: ReturnType<typeof useAccountExport>): INotice
 /** The title, the filters, the tree and the detail of the selected account, once the tree is here. */
 const AccountTreeView = ({ rows }: { rows: IAccountView[] }) => {
   const { t } = useTranslation('account');
+  const { showToast } = useToast();
   const company = useSessionQuery().data?.activeCompany;
   const filter = useAccountFilter();
-  const { selected, select, selectMoved } = useSelectedAccount(rows);
+  const { selected, select, selectMoved, hold } = useSelectedAccount(rows);
   const folds = useTreeFolds(rows.map(({ id, level }) => ({ id, depth: level })));
   const [notice, setNotice] = useState<INotice | null>(null);
   const exporter = useAccountExport();
@@ -69,6 +76,16 @@ const AccountTreeView = ({ rows }: { rows: IAccountView[] }) => {
       rows.length === 0 ? { text: t('error.ACCOUNT_EXPORT_EMPTY'), tone: 'destructive' } : null,
     );
     if (rows.length > 0) exporter.start(filter);
+  };
+  // QT-93 c: what was done is a toast, and takes the failure before it off the page.
+  const handleNotice = (text: string, tone: 'success' | 'destructive'): void => {
+    if (tone === 'destructive') {
+      setNotice({ text, tone });
+      return;
+    }
+    showToast(text);
+    setNotice(null);
+    exporter.clearFailure();
   };
 
   return (
@@ -107,8 +124,9 @@ const AccountTreeView = ({ rows }: { rows: IAccountView[] }) => {
         {selected ? (
           <AccountDetailPanel
             account={selected}
+            onHold={hold}
             onMoved={handleMoved}
-            onNotice={(text, tone) => setNotice({ text, tone })}
+            onNotice={handleNotice}
             onSelect={handleSaved}
           />
         ) : null}
@@ -123,19 +141,15 @@ const AccountTreeView = ({ rows }: { rows: IAccountView[] }) => {
  */
 export const AccountScreen = ({ loading, renderError }: IAccountScreenProps) => {
   const filter = useAccountFilter();
-  const query = useAccountListQuery(filter);
+  const { data, failure } = useKeptRead(useAccountListQuery(filter));
   const errorText = useAccountErrorText();
 
-  if (query.isPending) return loading;
-  if (query.isError) {
-    if (isApiError(query.error) && query.error.status === 403) {
-      return <Callout title={errorText(query.error)} tone="destructive" />;
+  if (failure) {
+    if (isApiError(failure.error, 403)) {
+      return <Callout title={errorText(failure.error)} tone="destructive" />;
     }
-    const requestId = isApiError(query.error) ? query.error.requestId : undefined;
-    const handleRetry = (): void => {
-      void query.refetch();
-    };
-    return renderError({ onRetry: handleRetry, requestId });
+    return renderError(failure);
   }
-  return <AccountTreeView rows={query.data} />;
+  if (!data) return loading;
+  return <AccountTreeView rows={data} />;
 };

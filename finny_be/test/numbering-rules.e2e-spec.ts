@@ -16,6 +16,7 @@ import { allow, createCompany, ICompanyActor, registerAt } from './support/actor
 import { IReply } from './support/api';
 import { ITestApp, startApp } from './support/app';
 import { resetDatabase } from './support/database';
+import { UNREAL_DAYS } from './support/days';
 import {
   addJournalCatalogues,
   consultingLines,
@@ -350,6 +351,25 @@ describe('Numbering rules (e2e)', () => {
           : ['PKT2701/0001', 'PKT2701/0002'],
       );
     });
+  });
+
+  it('US-02 R57, R58: a rule takes no date that does not exist, nor an empty one', async () => {
+    for (const effectiveFrom of [...UNREAL_DAYS, '', null as unknown as string]) {
+      const replies = [
+        await setup(ruleInput({ effectiveFrom })),
+        await changeFromDate(ruleInput({ effectiveFrom })),
+        await checkChangeFromDate(ruleInput({ effectiveFrom })),
+      ];
+      expect([effectiveFrom, ...replies.map(({ status }) => status)]).toEqual([
+        effectiveFrom,
+        400,
+        400,
+        400,
+      ]);
+    }
+    expect((await rowOf(books.voucherType.id))?.rules).toEqual([
+      expect.objectContaining({ choiceStatus: ENumberingChoiceStatus.Suggested }),
+    ]);
   });
 
   describe('Thiết lập and Xóa', () => {

@@ -27,6 +27,7 @@ import { toDateColumn } from '../src/database/date-column';
 import { FileStorageService } from '../src/storage/file-storage.service';
 import { ITestApp, startApp } from './support/app';
 import { resetDatabase } from './support/database';
+import { UNREAL_DAYS } from './support/days';
 import {
   addAccount,
   addJournalCatalogues,
@@ -604,6 +605,30 @@ describe('Journal entries: corrections after posting (e2e)', () => {
   });
 
   describe('3.4 reversal', () => {
+    it('FIN-02 US-02 R57, R58: neither a reversal nor an amendment takes a day that does not exist', async () => {
+      const lines = paymentLines(books);
+      const entry = await postEntry(lines);
+      const basis = await storeEvidence(app, books.company.id, corrector.userId);
+      for (const postingDate of [...UNREAL_DAYS, '', null]) {
+        const reversed = await g3.reverse(entry.id, reversalOf(entry, basis.id, { postingDate }));
+        const amended = await g3.amend(entry.id, {
+          version: entry.version,
+          reason: 'Sửa ngày hạch toán',
+          entry: amendedOf(entry, lines, { postingDate }),
+        });
+        expect([postingDate, reversed.status, amended.status]).toEqual([postingDate, 400, 400]);
+      }
+      expect(await app.prisma.journalEntry.count({ where: { companyId: books.company.id } })).toBe(
+        1,
+      );
+      const kept = journalEntryDetailSchema.parse((await api.read(entry.id)).data);
+      expect(kept).toMatchObject({
+        status: EJournalEntryStatus.Posted,
+        postingDate: entry.postingDate,
+        version: entry.version,
+      });
+    });
+
     it('makes and posts the reversal; the same key answers it again, another key is refused', async () => {
       const entry = await postEntry(paymentLines(books));
       const basis = await storeEvidence(app, books.company.id, corrector.userId);

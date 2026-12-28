@@ -13,6 +13,8 @@ import {
 import { z } from 'zod';
 
 import { isDocumentFile } from '@/features/stored-file';
+import { dayBoxSchema } from '@/lib';
+import { readIsoDate } from '@mindra-ui';
 
 import type {
   IAccountingPeriodListItem,
@@ -50,6 +52,7 @@ export const fiscalYearSchema = z.object({
   firstPeriodStart: z.string().nullable(),
   areDatesLocked: z.boolean(),
   isFirstPeriodLocked: z.boolean(),
+  hasEntries: z.boolean(),
   updatedAt: z.string(),
   /** UC 4.3 3c: a new issue date or statements file waiting for the CEO. */
   pendingStatementsChange: z
@@ -170,7 +173,9 @@ export const periodLedgerCheckSchema = z.object({
  * The reason of "Khóa kỳ" (optional) and of "Mở lại kỳ" (required, 3a), up to 1.000 characters
  * (Bảng 4.4 row 3). Messages are keys of the `fiscalYear` namespace.
  */
-const periodReason = z.string().max(PERIOD_LOCK_REASON_MAX_LENGTH, 'periodLock.reasonTooLong');
+const periodReason = z
+  .string()
+  .max(PERIOD_LOCK_REASON_MAX_LENGTH, 'error.PERIOD_LOCK_REASON_TOO_LONG');
 
 export const periodLockFormSchema = z.object({ reason: periodReason });
 
@@ -229,14 +234,14 @@ const formFileSchema = (tooLargeKey: string) =>
 export const fiscalYearFormSchema = z
   .object({
     year: z.string().min(1, 'error.yearRequired').regex(FISCAL_YEAR_PATTERN, 'error.yearDigits'),
-    startDate: z.string().nullable(),
-    endDate: z.string().nullable(),
+    startDate: dayBoxSchema,
+    endDate: dayBoxSchema,
     /** First day of the chosen period; empty on a year that is not the first. */
     firstPeriodStart: z.string(),
     taxNoticeNo: z.string().trim().max(TAX_NOTICE_NO_MAX_LENGTH),
-    taxNoticeDate: z.string().nullable(),
+    taxNoticeDate: dayBoxSchema,
     taxNoticeFile: formFileSchema('error.fileTooLarge'),
-    fsIssuedOn: z.string().nullable(),
+    fsIssuedOn: dayBoxSchema,
     fsFile: formFileSchema('error.fileTooLarge'),
   })
   .superRefine(({ startDate, endDate }, context) => {
@@ -245,7 +250,9 @@ export const fiscalYearFormSchema = z
     };
     if (startDate === null) report('startDate', 'error.startDateRequired');
     if (endDate === null) report('endDate', 'error.endDateRequired');
-    if (startDate !== null && endDate !== null && endDate <= startDate) {
+    // Compared once both are real days: a text that is no day has its own sentence.
+    const [firstDay, lastDay] = [readIsoDate(startDate), readIsoDate(endDate)];
+    if (firstDay !== null && lastDay !== null && lastDay <= firstDay) {
       report('endDate', `error.FISCAL_YEAR_END_NOT_AFTER_START`);
     }
   });

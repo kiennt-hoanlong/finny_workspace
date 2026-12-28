@@ -354,7 +354,9 @@ describe('usePartnerDeleteAction', () => {
       const dialog = screen.getByRole('dialog', { name: 'Delete NCC0001?' });
       const callout = await within(dialog).findByRole('alert');
       expect(callout).toHaveTextContent('The partner was not deleted');
-      expect(callout).toHaveTextContent('You do not have permission to do this.');
+      expect(callout).toHaveTextContent(
+        'You do not have permission to do this. Contact your administrator',
+      );
       expect(within(dialog).getByRole('button', { name: 'Delete' })).toBeEnabled();
       expect(router.state.location.pathname).toBe(PARTNER_ROUTE);
     });

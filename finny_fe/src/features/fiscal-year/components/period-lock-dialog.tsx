@@ -3,6 +3,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 
+import { ReadFailure } from '@/features/approval';
 import { hasErrorCode } from '@/lib';
 import {
   Button,
@@ -52,6 +53,9 @@ const RECHECK_CODES = [
 /**
  * The dialog once the conditions are read (bước 4, 3i, 4a, 4b, 5a). 4a is a yellow line, not a
  * question of its own (BA on issue #40): "Khóa kỳ" confirms it, "Không" and Esc close.
+ *
+ * Not a <form>: the dialog opens with the cursor in "Kỳ kế toán", where Enter would submit it and
+ * lock the period. Only a press of the button does (mục 2.3 dòng 8).
  */
 const PeriodLockForm = ({
   period,
@@ -96,7 +100,7 @@ const PeriodLockForm = ({
 
   return (
     <Dialog open className={styles.dialog} onOpenChange={onClose}>
-      <form noValidate className={styles.dialogForm} onSubmit={handleSubmit}>
+      <div className={styles.dialogForm}>
         <DialogHeader>
           <DialogTitle>{t('periodLock.title')}</DialogTitle>
           <DialogDescription>
@@ -119,13 +123,14 @@ const PeriodLockForm = ({
           </Button>
           <Button
             disabled={!preview.areConditionsMet || lock.isPending}
-            type="submit"
+            onClick={handleSubmit}
+            type="button"
             variant="destructive"
           >
             {t('action.lock')}
           </Button>
         </DialogFooter>
-      </form>
+      </div>
     </Dialog>
   );
 };
@@ -166,7 +171,13 @@ export const PeriodLockDialog = ({
       <DialogHeader>
         <DialogTitle>{t('periodLock.title')}</DialogTitle>
       </DialogHeader>
-      <Callout title={errorText(preview.error)} tone="destructive" />
+      <ReadFailure
+        describeError={errorText}
+        error={preview.error}
+        onRetry={() => {
+          void preview.refetch();
+        }}
+      />
       <DialogFooter>
         <Button onClick={onClose} variant="outline">
           {t('action.close')}

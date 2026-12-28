@@ -21,7 +21,6 @@ import {
   IsOptional,
   IsString,
   IsUUID,
-  Matches,
   MaxLength,
   Min,
   ValidateIf,
@@ -29,12 +28,15 @@ import {
 } from 'class-validator';
 import { NullableTextField, RequiredTextField } from '../../../common/dto/form-fields';
 import { trimText, trimTextOrNull } from '../../../common/dto/transforms';
-import { JournalAttachmentInputDto, JournalEntryInputDto } from './journal-entry-input.dto';
+import {
+  DayField,
+  JournalAttachmentInputDto,
+  JournalEntryInputDto,
+} from './journal-entry-input.dto';
 
 /** The files one request may attach or name as the basis of a reversal. */
 const FILES_PER_REQUEST_MAX = 20;
 const FILE_CATEGORY_MAX_LENGTH = 40;
-const DAY_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 
 /** The version of the record as the screen read it. */
 export const VersionField = (): PropertyDecorator =>
@@ -77,9 +79,7 @@ export class ReverseJournalEntryDto implements IReverseJournalEntryInput {
   @VersionField()
   version!: number;
 
-  @ApiProperty({ type: String, format: 'date' })
-  @IsString()
-  @Matches(DAY_PATTERN)
+  @DayField('The posting date of the reversal')
   postingDate!: string;
 
   @RequiredTextField(JOURNAL_REASON_MAX_LENGTH)

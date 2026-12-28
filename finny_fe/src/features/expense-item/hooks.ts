@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useQueryStates } from 'nuqs';
 
 import { accountListOptions } from '@/features/account';
-import { accountingLookupKeys } from '@/features/journal';
+import { refreshAfterWrite } from '@/lib';
 
 import {
   changeExpenseItemStatus,
@@ -72,11 +72,7 @@ const useExpenseItemWrite = <TVariables, TData>(
   return useMutation({
     mutationFn,
     onSuccess: async (data, variables) => {
-      // The item picker of FIN-13 lists the items in use too.
-      await Promise.all([
-        queryClient.invalidateQueries({ queryKey: expenseItemKeys.all }),
-        queryClient.invalidateQueries({ queryKey: accountingLookupKeys.all }),
-      ]);
+      await refreshAfterWrite(queryClient, [expenseItemKeys.all]);
       onDone(data, variables);
     },
   });

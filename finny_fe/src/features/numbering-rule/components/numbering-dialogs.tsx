@@ -1,7 +1,6 @@
-import { EApiErrorCode, EAuditModule, EPermissionAction } from '@finny/shared';
+import { EApiErrorCode } from '@finny/shared';
 import { useTranslation } from 'react-i18next';
 
-import { useWritePermission } from '@/features/access';
 import { ConfirmQuestionDialog } from '@/features/approval';
 import {
   Button,
@@ -15,6 +14,7 @@ import {
 } from '@mindra-ui';
 
 import { useDeleteNumberingMutation } from '../hooks';
+import { useNumberingAdvice } from '../use-numbering-advice';
 import { useNumberingErrorText } from '../use-numbering-error-text';
 import { NumberingRuleDialog } from './numbering-rule-dialog';
 import styles from './numbering-rule.module.css';
@@ -72,9 +72,8 @@ interface ILockedRuleDialogProps {
 /** Xóa 2a on a rule that gave numbers: told at once, with no question before it. */
 const LockedNumberingDialog = ({ row, onClose }: ILockedRuleDialogProps) => {
   const { t } = useTranslation('numberingRule');
-  const canUpdate = useWritePermission(EAuditModule.Fin02, EPermissionAction.Update);
+  const advice = useNumberingAdvice();
   const name = row.voucherType?.name ?? t('journalName');
-  const version = canUpdate ? 'update' : 'view';
 
   return (
     <Dialog open className={styles.dialog} onOpenChange={onClose}>
@@ -82,7 +81,7 @@ const LockedNumberingDialog = ({ row, onClose }: ILockedRuleDialogProps) => {
         <LockIcon aria-hidden="true" className={styles.blockedIcon} />
         <DialogTitle>{t('dialog.lockedDeleteTitle', { name })}</DialogTitle>
         <DialogDescription>
-          {t(`error.${EApiErrorCode.NumberingRuleInUse}.${version}`)}
+          {t(`error.${EApiErrorCode.NumberingRuleInUse}.${advice}`)}
         </DialogDescription>
       </DialogHeader>
       <DialogFooter>

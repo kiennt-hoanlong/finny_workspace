@@ -1,5 +1,7 @@
 import { queryOptions, skipToken } from '@tanstack/react-query';
 
+import { KEPT_AFTER_WRITE } from '@/lib';
+
 import {
   getAccountingLookups,
   getAccountingOverview,
@@ -99,6 +101,7 @@ export const journalEntryCopyOptions = (query: IJournalEntryCopyQuery | null) =>
     queryKey: journalEntryCopyKeys.detail(query),
     queryFn: query ? async () => getJournalEntryCopy(query) : skipToken,
     staleTime: Infinity,
+    meta: KEPT_AFTER_WRITE,
     gcTime: 0,
   });
 

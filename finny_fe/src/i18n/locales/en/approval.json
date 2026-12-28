@@ -49,6 +49,7 @@
     "reason": "Reason",
     "note": "Comment",
     "notePlaceholder": "Required to reject",
+    "oldValueKept": "The old value stays in force",
     "evidence": "Supporting files",
     "openTarget": "Open the record",
     "changeAdded": "{{label}}: {{after}}",

@@ -18,6 +18,7 @@ import {
   ICashSourceDraft,
   isEligibleCustodian,
   maskAccountNumber,
+  pickWalletProvider,
 } from './cash-source.rules';
 
 const bank: ICashSourceDraft = {
@@ -40,6 +41,8 @@ const cash: ICashSourceDraft = {
   maxCashBalance: 50_000_000,
 };
 const codes = (draft: ICashSourceDraft) => findDraftErrors(draft).map((error) => error.code);
+const fieldCodes = (draft: ICashSourceDraft) =>
+  findDraftErrors(draft).map(({ field, code }) => [field, code]);
 
 describe('cash source rules (FIN-02 UC 4.16)', () => {
   describe('findDraftErrors', () => {
@@ -87,17 +90,30 @@ describe('cash source rules (FIN-02 UC 4.16)', () => {
       expect(codes({ ...cash, currencyCode: 'USD', accountCode: '1112' })).toEqual([]);
     });
 
-    it('3c: a bank source without a bank, or without an account number (R28)', () => {
-      expect(codes({ ...bank, bankId: null })).toEqual([EApiErrorCode.CashSourceBankRequired]);
-      expect(codes({ ...bank, accountNumber: ' ' })).toEqual([
-        EApiErrorCode.CashSourceBankRequired,
-      ]);
+    it.each([
+      ['the bank', { bankId: null }, ['bankId']],
+      ['the account number', { accountNumber: ' ' }, ['accountNumber']],
+      ['both', { bankId: null, accountNumber: null }, ['bankId', 'accountNumber']],
+    ])('3c: a bank source without %s is told under each field missing', (_case, over, fields) => {
+      expect(fieldCodes({ ...bank, ...over })).toEqual(
+        fields.map((field) => [field, EApiErrorCode.CashSourceBankRequired]),
+      );
     });
 
-    it('3d: a negative minimum or maximum balance (R26)', () => {
-      expect(codes({ ...bank, minBalance: -1 })).toEqual([EApiErrorCode.CashSourceAmountNegative]);
-      expect(codes({ ...cash, maxCashBalance: -1 })).toEqual([
-        EApiErrorCode.CashSourceAmountNegative,
+    it.each([
+      ['the minimum', { minBalance: -1 }, ['minBalance']],
+      ['the maximum', { maxCashBalance: -1 }, ['maxCashBalance']],
+      ['both', { minBalance: -1, maxCashBalance: -1 }, ['minBalance', 'maxCashBalance']],
+    ])('3d: a negative amount is told under its own field: %s', (_case, over, fields) => {
+      const errors = fields.map((field) => [field, EApiErrorCode.CashSourceAmountNegative]);
+      expect(fieldCodes({ ...bank, ...over })).toEqual(errors);
+      expect(fieldCodes({ ...cash, ...over })).toEqual(errors);
+    });
+
+    it('3d, 3e: a negative minimum does not hide the missing maximum of a cash box', () => {
+      expect(fieldCodes({ ...cash, minBalance: -1, maxCashBalance: null })).toEqual([
+        ['minBalance', EApiErrorCode.CashSourceAmountNegative],
+        ['maxCashBalance', EApiErrorCode.CashSourceMaxBalanceRequired],
       ]);
     });
 
@@ -117,6 +133,13 @@ describe('cash source rules (FIN-02 UC 4.16)', () => {
           ({ field }) => field,
         ),
       ).toEqual(['name', 'accountId', 'bankId']);
+    });
+  });
+
+  describe('pickWalletProvider (Bảng 4.16 dòng 5)', () => {
+    it('keeps the name typed only when no bank was picked', () => {
+      expect(pickWalletProvider({ bankId: 'vcb', walletProvider: 'MoMo' })).toBeNull();
+      expect(pickWalletProvider({ bankId: null, walletProvider: 'MoMo' })).toBe('MoMo');
     });
   });
 

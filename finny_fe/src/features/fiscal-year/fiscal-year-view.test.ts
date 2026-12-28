@@ -103,6 +103,8 @@ describe('getBaseRegimeKey (QT-15 a)', () => {
     ['2025-12-31', 'regimeConverted'],
     ['2026-01-01', 'regime'],
     [null, 'regime'],
+    // A text that is no day reads as an empty box (US-02 E34).
+    ['01/13/2025', 'regime'],
   ])('E46 a year from %s reads %s', (startDate, key) => {
     expect(getBaseRegimeKey(startDate)).toBe(key);
   });
@@ -284,22 +286,37 @@ describe('isFsFileMissing', () => {
 });
 
 describe('getLockedDescriptionKey (issue #16)', () => {
-  it('names the first period too on a locked first year', () => {
-    expect(
-      getLockedDescriptionKey(
-        makeFiscalYear({ areDatesLocked: true, isFirstPeriodLocked: true, isFirstYear: true }),
-      ),
-    ).toBe('dialog.lockedFirstYear');
-  });
+  const datesLocked = { areDatesLocked: true, isFirstPeriodLocked: true };
 
-  it('names the year and both dates on a locked later year', () => {
-    expect(
-      getLockedDescriptionKey(makeFiscalYear({ areDatesLocked: true, isFirstYear: false })),
-    ).toBe('dialog.lockedYear');
-  });
-
-  it('has no line when no rule locks a field', () => {
-    expect(getLockedDescriptionKey(makeFiscalYear())).toBeNull();
+  it.each([
+    [
+      '1: entries, the first period locked',
+      { ...datesLocked, hasEntries: true, isFirstYear: true },
+      'dialog.entriesFirstYear',
+    ],
+    [
+      '2: entries, a year without the first period',
+      { ...datesLocked, hasEntries: true, isFirstYear: false },
+      'dialog.entriesYear',
+    ],
+    [
+      '2: entries, the first period still open',
+      { ...datesLocked, hasEntries: true, isFirstYear: true, isFirstPeriodLocked: false },
+      'dialog.entriesYear',
+    ],
+    [
+      '3: a period once locked, the first year',
+      { ...datesLocked, isFirstYear: true },
+      'dialog.lockedFirstYear',
+    ],
+    [
+      '4: a period once locked, a later year',
+      { ...datesLocked, isFirstYear: false },
+      'dialog.lockedYear',
+    ],
+    ['6: nothing locked', {}, null],
+  ])('US-02 H23 line %s', (_line, year, key) => {
+    expect(getLockedDescriptionKey(makeFiscalYear(year))).toBe(key);
   });
 });
 
