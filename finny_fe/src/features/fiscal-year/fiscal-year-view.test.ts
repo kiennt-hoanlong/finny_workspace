@@ -313,7 +313,7 @@ describe('getLockedDescriptionKey (issue #16)', () => {
       'dialog.lockedYear',
     ],
     ['6: nothing locked', {}, null],
-  ])('US-14 H14 line %s', (_line, year, key) => {
+  ])('US-02 H23 line %s', (_line, year, key) => {
     expect(getLockedDescriptionKey(makeFiscalYear(year))).toBe(key);
   });
 });

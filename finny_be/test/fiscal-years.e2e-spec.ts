@@ -1149,8 +1149,8 @@ describe('FIN-02 UC 4.3: fiscal years and periods', () => {
     expect(kept.updatedAt.toISOString()).toBe(year.updatedAt);
   };
 
-  describe('a year whose "Khóa kỳ" dialog was only opened (US-14, QT-15 c, QT-16)', () => {
-    it('H10 is deleted, its periods and their reconciliations with it', async () => {
+  describe('a year whose "Khóa kỳ" dialog was only opened (US-02, QT-15 c, QT-16)', () => {
+    it('H19 is deleted, its periods and their reconciliations with it', async () => {
       const year = await opened(ktt, calendarYear(2026));
       const periodId = await previewLock(year, 1);
       const [run] = await runs();
@@ -1168,7 +1168,7 @@ describe('FIN-02 UC 4.3: fiscal years and periods', () => {
       expect(detail.status).toBe(404);
     });
 
-    it('H11 takes new dates, its periods made anew; the reconciliation stays, of no period any more (QT-58)', async () => {
+    it('H20 takes new dates, its periods made anew; the reconciliation stays, of no period any more (QT-58)', async () => {
       const year = await opened(ktt, calendarYear(2026));
       await previewLock(year, 1);
       const [run] = await runs();
@@ -1194,7 +1194,7 @@ describe('FIN-02 UC 4.3: fiscal years and periods', () => {
       expect(runDetailSchema.parse(detail.data).id).toBe(run?.id);
     });
 
-    it('H12 takes a new first period, those before it locked from the start', async () => {
+    it('H21 takes a new first period, those before it locked from the start', async () => {
       const year = await opened(ktt, calendarYear(2026));
       await previewLock(year, 1);
 
@@ -1214,7 +1214,7 @@ describe('FIN-02 UC 4.3: fiscal years and periods', () => {
       expect((await runs()).map(({ periodId }) => periodId)).toEqual([null]);
     });
 
-    it('E15 a reconciliation let go by an edit is not deleted with the year later', async () => {
+    it('E23 a reconciliation let go by an edit is not deleted with the year later', async () => {
       const year = await opened(ktt, calendarYear(2026));
       await previewLock(year, 1);
       const [run] = await runs();
@@ -1243,7 +1243,7 @@ describe('FIN-02 UC 4.3: fiscal years and periods', () => {
         (year: { id: string; updatedAt: string }) =>
           edit(ktt, year.id, { expectedUpdatedAt: year.updatedAt, ...calendarYear(2027) }),
       ],
-    ])('E10 is %s after a lock that was refused', async (_name, status, left, send) => {
+    ])('E18 is %s after a lock that was refused', async (_name, status, left, send) => {
       const year = await opened(ktt, calendarYear(2026));
       const refused = await askLock((await periodAt(year.id, 2)).id);
       expect(refused.code).toBe(EApiErrorCode.PeriodLockConditionsUnmet);
@@ -1256,7 +1256,7 @@ describe('FIN-02 UC 4.3: fiscal years and periods', () => {
       expect(await runs()).toEqual([{ ...before, periodId: null }].slice(0, left));
     });
 
-    it('E11 only the reconciliations of its own periods go with it', async () => {
+    it('E19 only the reconciliations of its own periods go with it', async () => {
       const kept = await opened(ktt, calendarYear(2026));
       const gone = await opened(ktt, calendarYear(2027));
       const at = new Date('2026-12-01T16:00:00Z');
@@ -1284,7 +1284,7 @@ describe('FIN-02 UC 4.3: fiscal years and periods', () => {
       );
     });
 
-    it('E14 a reconciliation that found or closed a line of another year stays, and so does the line', async () => {
+    it('E22 a reconciliation that found or closed a line of another year stays, and so does the line', async () => {
       const kept = await opened(ktt, calendarYear(2026));
       const gone = await opened(ktt, calendarYear(2027));
       const account = await app.prisma.account.create({
@@ -1351,7 +1351,7 @@ describe('FIN-02 UC 4.3: fiscal years and periods', () => {
       );
     });
 
-    it('E12 a period locked once keeps the year, and every reconciliation its period', async () => {
+    it('E20 a period locked once keeps the year, and every reconciliation its period', async () => {
       const year = await opened(ktt, calendarYear(2026));
       expect((await askLock((await periodAt(year.id, 1)).id)).status).toBe(200);
       await previewLock(year, 2);
@@ -1364,7 +1364,7 @@ describe('FIN-02 UC 4.3: fiscal years and periods', () => {
       expect(await runs()).toEqual(before);
     });
 
-    describe('E13 while the year is being deleted', () => {
+    describe('E21 while the year is being deleted', () => {
       it('five openings and a delete at once: each is answered, none is a failure', async () => {
         const year = await opened(ktt, calendarYear(2026));
         const { id } = await periodAt(year.id, 1);
@@ -1479,7 +1479,7 @@ describe('FIN-02 UC 4.3: fiscal years and periods', () => {
     });
   });
 
-  describe('a year the books have an entry of (US-14, QT-15 c, QT-16 a)', () => {
+  describe('a year the books have an entry of (US-02, QT-15 c, QT-16 a)', () => {
     /** Written straight: the fiscal year only asks whether there is one. */
     const addEntry = async (
       year: { id: string },
@@ -1528,7 +1528,7 @@ describe('FIN-02 UC 4.3: fiscal years and periods', () => {
       });
     };
 
-    it('H13 the form locks its fields, those of an empty year beside it stay open', async () => {
+    it('H22 the form locks its fields, those of an empty year beside it stay open', async () => {
       const used = await opened(ktt, calendarYear(2026));
       const empty = await opened(ktt, calendarYear(2027));
       await addEntry(used);
@@ -1550,7 +1550,7 @@ describe('FIN-02 UC 4.3: fiscal years and periods', () => {
       expect(flagsOf(await detailOf(used.id))).toEqual([true, true, true]);
       expect(flagsOf(await detailOf(empty.id))).toEqual([false, false, false]);
 
-      // H14: a period once locked locks the same fields, and hides no entry.
+      // H23: a period once locked locks the same fields, and hides no entry.
       await lockOnce(empty.id, 1);
       await lockOnce(used.id, 1);
       expect(flagsOf(await detailOf(empty.id))).toEqual([true, true, false]);
@@ -1558,9 +1558,9 @@ describe('FIN-02 UC 4.3: fiscal years and periods', () => {
     });
 
     it.each([
-      ['R10, R11 a draft', 'DRAFT'],
-      ['R12 a posted entry', 'POSTED'],
-      ['R12 a cancelled entry', 'CANCELLED'],
+      ['R35, R36 a draft', 'DRAFT'],
+      ['R37 a posted entry', 'POSTED'],
+      ['R37 a cancelled entry', 'CANCELLED'],
     ])('%s keeps the year, its dates and its first period', async (_name, status) => {
       const year = await opened(ktt, calendarYear(2026));
       const { id } = await addEntry(year, { status });
@@ -1576,7 +1576,7 @@ describe('FIN-02 UC 4.3: fiscal years and periods', () => {
       expect(notice.status).toBe(200);
     });
 
-    it('R13 an entry that was in a period of the year before it was amended keeps it too', async () => {
+    it('R38 an entry that was in a period of the year before it was amended keeps it too', async () => {
       const year = await opened(ktt, calendarYear(2026));
       const next = await opened(ktt, calendarYear(2027));
       const periodId = await previewLock(year, 3);
@@ -1605,7 +1605,7 @@ describe('FIN-02 UC 4.3: fiscal years and periods', () => {
       expect((await list(ktt)).map(({ areDatesLocked }) => areDatesLocked)).toEqual([true, true]);
     });
 
-    it('R14 data no check knows of still answers 4a and QT-93 h, not a failure', async () => {
+    it('R39 data no check knows of still answers 4a and QT-93 h, not a failure', async () => {
       const year = await opened(ktt, calendarYear(2026));
       const { id: periodId } = await periodAt(year.id, 1);
       const account = await app.prisma.account.create({
@@ -1636,7 +1636,7 @@ describe('FIN-02 UC 4.3: fiscal years and periods', () => {
       expect((await runs()).map((run) => run.periodId)).toEqual([periodId]);
     });
 
-    describe('R16, R17 an empty year with lines of a reconciliation', () => {
+    describe('R41, R42 an empty year with lines of a reconciliation', () => {
       /** A balance kept with no entry behind it: every run finds it off from that period on. */
       const skewBalance = async (periodId: string): Promise<void> => {
         const account = await app.prisma.account.create({
@@ -1665,7 +1665,7 @@ describe('FIN-02 UC 4.3: fiscal years and periods', () => {
         runs: await runs(),
       });
 
-      it('R16 is deleted with the lines a difference of the year before left at its periods', async () => {
+      it('R41 is deleted with the lines a difference of the year before left at its periods', async () => {
         const first = await opened(ktt, calendarYear(2025));
         const empty = await opened(ktt, calendarYear(2026));
         const december = await periodAt(first.id, 12);
@@ -1709,7 +1709,7 @@ describe('FIN-02 UC 4.3: fiscal years and periods', () => {
 
       // Not what the spec asks: the edit should pass. Until the lines are decided on for an edit,
       // this keeps only that the refusal is clean: no failure, and nothing lost.
-      it('R17 (not met yet) an edit is refused while a line of an earlier reconciliation names its periods', async () => {
+      it('R42 (not met yet) an edit is refused while a line of an earlier reconciliation names its periods', async () => {
         const year = await opened(ktt, calendarYear(2026));
         await skewBalance((await periodAt(year.id, 1)).id);
         await previewLock(year, 1);
@@ -1727,7 +1727,7 @@ describe('FIN-02 UC 4.3: fiscal years and periods', () => {
       });
     });
 
-    it('R15 a file that is not in the store is refused as before, not as a locked field', async () => {
+    it('R40 a file that is not in the store is refused as before, not as a locked field', async () => {
       const year = await opened(ktt, calendarYear(2026));
 
       const reply = await edit(ktt, year.id, {

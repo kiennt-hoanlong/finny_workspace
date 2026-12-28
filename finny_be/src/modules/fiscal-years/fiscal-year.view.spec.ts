@@ -58,7 +58,7 @@ describe('toFiscalYearView', () => {
     ).toMatchObject({ areDatesLocked: true, isFirstPeriodLocked: true, hasEntries: false });
   });
 
-  it('US-14 H13 (QT-15 c): an entry of the year locks them too, with no period ever locked', () => {
+  it('US-02 H22 (QT-15 c): an entry of the year locks them too, with no period ever locked', () => {
     expect(
       toFiscalYearView(row(), { id: 'fy-2025', firstPeriodStart: day('2025-07-01') }, true),
     ).toMatchObject({ areDatesLocked: true, isFirstPeriodLocked: true, hasEntries: true });

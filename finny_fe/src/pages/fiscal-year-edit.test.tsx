@@ -133,7 +133,7 @@ describe('Sửa năm tài chính (FIN-02 UC 4.3 luồng sửa)', () => {
       ]);
     });
 
-    it('US-14 R02 Enter in a field of one line saves the form', async () => {
+    it('US-02 R34 Enter in a field of one line saves the form', async () => {
       const { db } = await openEdit();
       const bodies = answerUpdate(db, { taxNoticeNo: '15/TB-HL' });
 
@@ -377,7 +377,7 @@ describe('Sửa năm tài chính (FIN-02 UC 4.3 luồng sửa)', () => {
         { isFirstYear: false, firstPeriodStart: null },
         'Năm đã có bút toán: năm, ngày bắt đầu và ngày kết thúc không sửa được.',
       ],
-    ])('US-14 H14 names the entries that lock %s', async (_name, year, sentence) => {
+    ])('US-02 H23 names the entries that lock %s', async (_name, year, sentence) => {
       const { dialog } = await openEdit(
         makeFiscalYear({
           ...year,
@@ -501,7 +501,7 @@ describe('Sửa năm tài chính (FIN-02 UC 4.3 luồng sửa)', () => {
 
       await save();
 
-      // US-25 H04, R01: what was done in the corner, the reminder on the page.
+      // US-02 H26, R43: what was done in the corner, the reminder on the page.
       await findToast('Đã lưu năm tài chính 2025');
       expect(
         within(screen.getByRole('main')).getByText(
@@ -649,7 +649,7 @@ describe('Sửa năm tài chính (FIN-02 UC 4.3 luồng sửa)', () => {
       ).toBeInTheDocument();
     });
 
-    it('US-14 R02 in the send dialog Enter is a new line of the reason, and sends on "Gửi"', async () => {
+    it('US-02 R34 in the send dialog Enter is a new line of the reason, and sends on "Gửi"', async () => {
       const { bodies, send } = await changeDateAndSave();
 
       await userEvent.type(within(send).getByLabelText('Lý do'), 'Dòng một{Enter}Dòng hai');
@@ -720,7 +720,7 @@ describe('Sửa năm tài chính (FIN-02 UC 4.3 luồng sửa)', () => {
       expect(link.parentElement).toHaveTextContent('Đã thay');
     });
 
-    it('H30, US-25 H09 the requester withdraws the change from the list, after a question, with View alone', async () => {
+    it('US-05 H30, US-02 H30 the requester withdraws the change from the list, after a question, with View alone', async () => {
       const app = renderFiscalYearApp({
         routes,
         actions: [EPermissionAction.View],

@@ -821,7 +821,7 @@ describe('FiscalYearWritesService', () => {
     });
   });
 
-  describe('data that holds a period or the year (US-14)', () => {
+  describe('data that holds a period or the year (US-02)', () => {
     const heldBy = (constraint: string): Error =>
       new Prisma.PrismaClientKnownRequestError('Foreign key constraint violated', {
         code: 'P2003',
@@ -831,7 +831,7 @@ describe('FiscalYearWritesService', () => {
     const move = (id: string) =>
       update(id, { year: 2028, startDate: '2028-01-01', endDate: '2028-12-31' });
 
-    it('R10, R11: an entry of the year refuses before anything is written', async () => {
+    it('R35, R36: an entry of the year refuses before anything is written', async () => {
       const year = db.seed(2027);
       db.firstPeriodStart = day('2027-01-01');
       usage.yearHasEntry.mockResolvedValue(true);
@@ -854,7 +854,7 @@ describe('FiscalYearWritesService', () => {
       'journal_entry_revisions_previousPeriodId_fkey',
       'journal_number_counters_fiscalYearId_fkey',
       'accounting_periods_companyId_fiscalYearId_fkey',
-    ])('R14: %s is 4a on a delete, QT-93 h on an edit', async (constraint) => {
+    ])('R39: %s is 4a on a delete, QT-93 h on an edit', async (constraint) => {
       const year = db.seed(2027);
       failures = [heldBy(constraint), heldBy(constraint)];
 
@@ -864,7 +864,7 @@ describe('FiscalYearWritesService', () => {
       await expect(codeOf(move(year.id))).resolves.toBe(EApiErrorCode.FiscalYearFieldLocked);
     });
 
-    it('R15: another foreign key goes on as it is', async () => {
+    it('R40: another foreign key goes on as it is', async () => {
       const year = db.seed(2027);
       const failure = heldBy('fiscal_years_taxNoticeFileId_fkey');
       failures = [failure, failure];
@@ -873,7 +873,7 @@ describe('FiscalYearWritesService', () => {
       await expect(move(year.id)).rejects.toBe(failure);
     });
 
-    it('H11: an edit lets the reconciliations go and deletes none', async () => {
+    it('H20: an edit lets the reconciliations go and deletes none', async () => {
       const year = db.seed(2027);
 
       await move(year.id);
@@ -883,7 +883,7 @@ describe('FiscalYearWritesService', () => {
     });
 
     it.each(['balance_reconciliation_runs_periodId_fkey', 'balance_discrepancies_periodId_fkey'])(
-      'E13: %s of a reconciliation meanwhile is no data: the delete is made again',
+      'E21: %s of a reconciliation meanwhile is no data: the delete is made again',
       async (key) => {
         jest.useRealTimers();
         const year = db.seed(2027);
@@ -896,7 +896,7 @@ describe('FiscalYearWritesService', () => {
       },
     );
 
-    it('E13: after five times it says the books are busy, never that the year has data', async () => {
+    it('E21: after five times it says the books are busy, never that the year has data', async () => {
       jest.useRealTimers();
       const year = db.seed(2027);
       failures = Array.from({ length: 5 }, () =>

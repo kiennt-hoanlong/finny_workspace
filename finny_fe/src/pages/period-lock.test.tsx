@@ -483,7 +483,7 @@ describe('Khóa kỳ (FIN-02 UC 4.4 luồng khóa; Figma 743:99905)', () => {
     expect(screen.queryByRole('dialog', { name: 'Khóa kỳ' })).not.toBeInTheDocument();
   });
 
-  it('US-25 H01, E01 the failure leaves the page once the lock is done, and only then', async () => {
+  it('US-05 H49, E50 the failure leaves the page once the lock is done, and only then', async () => {
     const failed = 'Khóa kỳ không thành công, dữ liệu chưa thay đổi. Hãy thử lại';
     const { db, dialog } = await openLock(makePreview(), {
       status: 500,
@@ -503,7 +503,7 @@ describe('Khóa kỳ (FIN-02 UC 4.4 luồng khóa; Figma 743:99905)', () => {
     expect(screen.queryByText(failed)).not.toBeInTheDocument();
   });
 
-  it('US-25 R05 a company gone inactive meanwhile is named in the dialog (MSG-CHUNG-08)', async () => {
+  it('US-05 R42 a company gone inactive meanwhile is named in the dialog (MSG-CHUNG-08)', async () => {
     const { dialog } = await openLock(makePreview(), {
       status: 403,
       body: { code: EApiErrorCode.CompanyInactive },
@@ -518,7 +518,7 @@ describe('Khóa kỳ (FIN-02 UC 4.4 luồng khóa; Figma 743:99905)', () => {
     ).toBeInTheDocument();
   });
 
-  it('US-25 R07 a reason the backend finds too long is told by its own sentence', async () => {
+  it('US-05 R44 a reason the backend finds too long is told by its own sentence', async () => {
     const { dialog } = await openLock(makePreview(), {
       status: 400,
       body: { code: EApiErrorCode.PeriodLockReasonTooLong },
@@ -544,10 +544,10 @@ describe('Khóa kỳ (FIN-02 UC 4.4 luồng khóa; Figma 743:99905)', () => {
     ).toBeInTheDocument();
   });
 
-  describe('only the button locks (US-14; mục 2.3 dòng 8)', () => {
+  describe('only the button locks (US-05; mục 2.3 dòng 8)', () => {
     const LOCKED = 'Đã khóa kỳ 08/2025 của Hoàn Long';
 
-    it('US-14 H01 Enter as the dialog opens locks nothing; the button does', async () => {
+    it('US-05 H47 Enter as the dialog opens locks nothing; the button does', async () => {
       const { dialog, bodies } = await openLock();
       expect(focusAsOpened(dialog)).toBe(within(dialog).getByLabelText('Kỳ kế toán'));
 
@@ -563,7 +563,7 @@ describe('Khóa kỳ (FIN-02 UC 4.4 luồng khóa; Figma 743:99905)', () => {
       expect(screen.queryByRole('dialog', { name: 'Khóa kỳ' })).not.toBeInTheDocument();
     });
 
-    it('US-14 E01 Enter in "Lý do" starts a new line', async () => {
+    it('US-05 E45 Enter in "Lý do" starts a new line', async () => {
       const { dialog, bodies } = await openLock();
       const box = within(dialog).getByLabelText('Lý do');
 
@@ -574,7 +574,7 @@ describe('Khóa kỳ (FIN-02 UC 4.4 luồng khóa; Figma 743:99905)', () => {
       expect(bodies).toEqual([]);
     });
 
-    it('US-14 E03 Esc closes, and so does "Không" when it is opened again; nothing is sent', async () => {
+    it('US-05 E47 Esc closes, and so does "Không" when it is opened again; nothing is sent', async () => {
       const { dialog, bodies } = await openLock();
       focusAsOpened(dialog);
 
@@ -588,7 +588,7 @@ describe('Khóa kỳ (FIN-02 UC 4.4 luồng khóa; Figma 743:99905)', () => {
       expect(bodies).toEqual([]);
     });
 
-    it('US-14 E04 Enter on the button reached by Tab is a press of it', async () => {
+    it('US-05 E48 Enter on the button reached by Tab is a press of it', async () => {
       const { dialog, bodies } = await openLock();
       focusAsOpened(dialog);
 
@@ -604,7 +604,7 @@ describe('Khóa kỳ (FIN-02 UC 4.4 luồng khóa; Figma 743:99905)', () => {
       expect(bodies).toEqual([{ reason: null }]);
     });
 
-    it('US-14 E05 with a condition not met, Enter locks nothing and the button stays off', async () => {
+    it('US-05 E49 with a condition not met, Enter locks nothing and the button stays off', async () => {
       const { dialog, bodies } = await openLock(
         makePreview({
           areConditionsMet: false,

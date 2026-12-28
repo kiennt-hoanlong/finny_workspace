@@ -1,4 +1,4 @@
-Last run: 2026-12-23 (TASK-1247: case mới H18; chạy lại H11). Trước đó: 2026-12-17
+Last run: 2026-12-28 (rà soát FIN-02: case mới H24, R34, H19, H20, H21, H22, H23, E18, E19, E20, E21, E22, E23, R35, R36, R37, R38, R39, R40, R41, R42, H25, H26, H27, H28, H29, H30, H31, E24, E25, E26, R43, R44, R45). Trước đó: 2026-12-23 (TASK-1247: case mới H18; chạy lại H11). Trước đó: 2026-12-17
 Last synced: 2026-12-23
 
 <!-- Mode: Mixed (Browser cho màn hình, Integration cho lệnh gửi thẳng, đồng thời và dữ liệu dựng qua database) -->
@@ -36,6 +36,7 @@ Sau lượt chạy, sửa ba lỗi giao diện thấy trong lúc chạy (không 
 | Ngoài phạm vi | Khóa ô và chặn xóa vì đã có bút toán, chứng từ; khóa ô kỳ đầu tiên sau lần ghi sổ đầu; mang số dư sang năm sau | — | Chờ FIN-13 (mục Việc để lại) |
 | Trạng thái × thao tác | Năm đang Thiếu tệp × gắn tệp lần đầu, gắn tệp kèm đổi ngày (issue #13, BA trả lời 17/12/2026) | 1/1 chuyển hợp lệ, 1/1 ô cấm | H16; R33 |
 | Câu chữ (TASK-1247) | Chữ đổi theo đặc tả fb1f16c: hộp xác nhận xóa năm | 1/1 câu | H18 |
+| Rà soát 28/12/2026 | Năm trống đã mở hộp Khóa kỳ hoặc còn dòng lệch, năm đã có bút toán; câu báo xong, nút Rút đề nghị, câu hộp Mở năm; hộp Xóa và phím Enter | 34/34 | H24, R34, H19, H20, H21, H22, H23, E18, E19, E20, E21, E22, E23, R35, R36, R37, R38, R39, R40, R41, R42, H25, H26, H27, H28, H29, H30, H31, E24, E25, E26, R43, R44, R45 |
 
 ## Case
 
@@ -109,6 +110,40 @@ Sau lượt chạy, sửa ba lỗi giao diện thấy trong lúc chạy (không 
 | E16 | issue #16 chỗ 3 | HL có năm 2025 với kỳ đầu tiên 07/2025; QL mở danh sách kỳ của 2025 | Kỳ 1 đến 6 có Ghi chú "Trước kỳ đầu tiên dùng Finny", cột Người khóa và Thời điểm khóa trống; kỳ 7 đến 12 Ghi chú trống | PASS | artifacts/E16-buoc-1-ghi-chu-ky-khoa-san.png |
 | E17 | issue #16 chỗ 1 | HL có năm 2025, 2026 đều Đang mở; QL lọc Đã khóa | Đầu bảng và ô lọc còn nguyên; thân bảng hiện "Không tìm thấy năm tài chính phù hợp. Hãy đổi bộ lọc", không có nút | PASS | artifacts/E17-buoc-1-loc-khong-ra-nam.png |
 | H18 | Sửa 4, QT-93 d (TASK-1247) | HL có 2025, 2026 đều trống; KTT bấm Xóa ở dòng 2026, rồi bấm Không | Hộp xác nhận ghi "Xóa năm tài chính 2026? Việc này không hoàn tác được", nút Xóa tô đỏ và Không; bấm Không thì năm 2026 còn | PASS | artifacts/H18-buoc-1-hop-xac-nhan-xoa-nam.png |
+| H24 | QT-93 d (rà soát 28/12/2026) | FiscalYearConfirmDialog (Xóa năm tài chính): con trỏ ở nút Không, bấm Enter; mở lại, bấm nút Xóa | Enter: hộp đóng, `onConfirm` không chạy. Bấm nút: `onConfirm` chạy một lần | PASS |  |
+| R34 | mục 2.3 dòng 8 (rà soát 28/12/2026) | Biểu mẫu Sửa năm tài chính: bấm Enter ở ô một dòng. Hộp Gửi Tổng giám đốc xác nhận (không có ô một dòng): Enter ở ô Lý do, rồi Enter ở nút Gửi | Như trước khi sửa: lưu; ô Lý do xuống dòng, nút Gửi thì gửi | PASS |  |
+| H19 | 4.3 luồng sửa 4 (rà soát 28/12/2026) | Năm 2026 trống; KTT xem trước kỳ 1; xóa năm | 204; năm và 12 kỳ mất; lượt Khóa kỳ của năm bị xóa, không còn trong `GET` lịch sử đối soát, mở chi tiết trả 404 | PASS | artifacts/H19-buoc-1-xoa-duoc-nam-da-xem-truoc-khoa-ky.png |
+| H20 | 4.3 luồng sửa 1 (rà soát 28/12/2026) | Như H19 nhưng đổi ngày sang năm dương lịch 2027 | 200; kỳ sinh lại theo ngày mới; lượt còn, `periodId` rỗng, có trong `GET` lịch sử đối soát và mở được chi tiết | PASS |  |
+| H21 | 4.3 luồng sửa 1 (rà soát 28/12/2026) | Năm đầu tiên trống; xem trước kỳ 1; đổi kỳ đầu tiên sang 07/2026 | 200; kỳ 1 đến 6 Đã khóa sẵn; `firstPeriodStart` của công ty đổi; lượt còn, `periodId` rỗng | PASS |  |
+| H22 | QT-15 c (rà soát 28/12/2026) | Năm có một bút toán nháp; đọc danh sách và chi tiết năm | `areDatesLocked` và `isFirstPeriodLocked` là `true`; năm trống cạnh đó là `false` | PASS |  |
+| H23 | issue #16 (rà soát 28/12/2026) | Mở hộp Sửa: (1) có bút toán, ô kỳ đầu tiên bị khóa; (2) có bút toán, không có ô kỳ đầu tiên hoặc ô chưa bị khóa; (3) chỉ có kỳ từng khóa, năm đầu tiên; (4) như 3, năm khác; (6) không ô nào khóa; và năm có cả bút toán lẫn kỳ từng khóa | Đúng từng chữ câu của issue #16 cho từng dòng; có cả hai thì ra câu bút toán; dòng 6 không hiện câu nào | PASS |  |
+| E18 | QT-55 d (rà soát 28/12/2026) | Năm trống; KTT gửi lệnh khóa kỳ 2 khi kỳ 1 còn mở (bị từ chối, đã sinh lượt); xóa năm; làm lại với đổi ngày | 204 và 200; không kỳ nào có lịch sử khóa; xóa năm thì lượt bị xóa, đổi ngày thì lượt còn, `periodId` rỗng | PASS |  |
+| E19 | QT-58 (rà soát 28/12/2026) | Năm 2026 và 2027 trống, mỗi năm xem trước hai kỳ; công ty có một lượt Hằng đêm; xóa năm 2027 | Chỉ hai lượt của năm 2027 bị xóa; lượt của năm 2026 còn và giữ `periodId`; lượt Hằng đêm không đổi | PASS |  |
+| E20 | QT-16 a, QT-15 c (rà soát 28/12/2026) | Năm có kỳ 1 đã khóa (có lượt Khóa kỳ) và đã xem trước kỳ 2; xóa năm; rồi đổi ngày | Câu 4a; câu QT-93 h; mọi lượt giữ nguyên `periodId` | PASS | artifacts/E20-buoc-1-nam-co-ky-tung-khoa-khong-xoa.png |
+| E21 | QT-16 (rà soát 28/12/2026) | Năm trống; gửi cùng lúc 5 lần xem trước kỳ 1 và một lệnh xóa năm | Lệnh xóa trả 204 hoặc 409, không 500; xem trước trả 200 hoặc 404, không 500; không trả câu 4a vì năm trống; năm đã xóa thì không còn lượt nào của nó | PASS |  |
+| E22 | QT-58 (rà soát 28/12/2026) | Năm 2026 và 2027 trống; ba lượt xem trước ở năm 2027: một lượt tìm ra dòng lệch ở kỳ của năm 2026, một lượt đã đóng dòng lệch của một lượt Hằng đêm cũ, một lượt không có dòng nào; xóa năm 2027 | 204; hai lượt đầu còn, `periodId` rỗng; lượt thứ ba bị xóa; hai dòng lệch không đổi | PASS |  |
+| E23 | QT-58 (rà soát 28/12/2026) | Năm trống; xem trước kỳ 1; đổi ngày sang năm 2027; rồi xóa năm | 204; lượt đã thả khi sửa còn nguyên, `periodId` rỗng | PASS |  |
+| R35 | 4.3 4a (rà soát 28/12/2026) | Năm có một bút toán nháp, chưa có kỳ từng khóa; xóa năm | Câu 4a nêu năm; năm, kỳ, bút toán còn nguyên | PASS |  |
+| R36 | QT-93 h (rà soát 28/12/2026) | Như R35; đổi năm; đổi ngày; đổi kỳ đầu tiên (ba lệnh) | Câu QT-93 h cả ba lần; không kỳ nào đổi | PASS |  |
+| R37 | QT-16 a (rà soát 28/12/2026) | Như R35, R36 với bút toán đã ghi sổ, rồi với bút toán đã hủy | Như R35, R36 | PASS |  |
+| R38 | QT-15 c (rà soát 28/12/2026) | Bút toán của năm 2027 có dòng `journal_entry_revisions` trỏ tới kỳ 3 của năm 2026 (test chèn thẳng: luồng Sửa thẳng hiện không cho đổi sang năm khác); đã xem trước kỳ 3; xóa và đổi ngày năm 2026 | Câu 4a; câu QT-93 h; lượt giữ nguyên `periodId` | PASS |  |
+| R39 | lưới cuối (rà soát 28/12/2026) | Năm trống; test chèn thẳng một dòng `account_balances` cho kỳ 1; xóa năm; đổi ngày | Câu 4a; câu QT-93 h; không 500; năm và kỳ còn nguyên | PASS |  |
+| R40 | lưới cuối (rà soát 28/12/2026) | Năm trống; gửi lệnh sửa với `taxNoticeFileId` không có trong kho tệp | Như trước khi sửa, không bị đổi thành câu QT-93 h | PASS |  |
+| R41 | 4.3 luồng sửa 4 (rà soát 28/12/2026) | Năm 2025 lệch số dư; năm 2026 chưa có bút toán, đã xem trước kỳ 1 nên có dòng lệch mang sang, mỗi dòng gắn một tệp; xóa năm 2026 | 204; dòng lệch ở kỳ của năm 2026 mất cùng ghi chú và phần gắn tệp; dòng lệch của năm 2025, tệp gắn với nó và tệp gốc trong kho còn nguyên | PASS |  |
+| R42 | 4.3 luồng sửa 1 (rà soát 28/12/2026) | Năm đầu tiên chưa có bút toán, còn dòng lệch của lần đối soát cũ; đổi ngày, đổi kỳ đầu tiên | 200, sửa được | FAIL: trả câu QT-93 h. E2e chỉ chốt không 500 và không mất năm, kỳ, lượt, dòng lệch |  |
+| H25 | QT-93 c (rà soát 28/12/2026) | Mở năm 2026 | Câu "Đã mở năm..." ở góc, hết 5 giây thì mất | PASS | artifacts/H25-buoc-1-mo-nam-cau-bao-o-goc.png |
+| H26 | QT-93 c (rà soát 28/12/2026) | Sửa năm, lưu | "Đã lưu năm tài chính 2025" ở góc | PASS | artifacts/H26-buoc-1-luu-nam-cau-bao-o-goc.png |
+| H27 | QT-93 c (rà soát 28/12/2026) | Gửi Tổng giám đốc ngày phát hành | Câu "Đã gửi..." ở góc | PASS |  |
+| H28 | QT-93 c (rà soát 28/12/2026) | Xóa năm | "Đã xóa năm tài chính 2025" ở góc | PASS |  |
+| H29 | QT-63 a (rà soát 28/12/2026) | Người đề nghị chỉ có quyền Xem mở danh sách năm | Cột Thao tác còn, có đúng một nút "Rút đề nghị" | PASS | artifacts/H29-buoc-1-khong-quyen-sua-van-rut-duoc.png |
+| H30 | QT-63 a, QT-93 c (rà soát 28/12/2026) | Người ở H29 rút đề nghị | Gửi một lệnh rút; câu "Đã rút đề nghị..." ở góc | PASS | artifacts/H30-buoc-1-da-rut-de-nghi.png |
+| H31 | 4.3 bước 6, QT-14.1 (rà soát 28/12/2026) | Năm đầu tiên, chọn kỳ 07/2026, rồi chọn lại 01/2026 | Câu nói các kỳ trước 07/2026 Đã khóa; rồi về câu cũ | PASS | artifacts/H31-buoc-1-cau-mo-nam-co-ky-khoa-san.png |
+| E24 | QT-93 c (rà soát 28/12/2026) | Sau H25: Back, rồi Forward; đọc lại trạng thái của địa chỉ như khi tải lại trang | Câu mở năm không hiện lại, không nằm trong trạng thái của địa chỉ | PASS |  |
+| E25 | QT-93 c (rà soát 28/12/2026) | Mở năm dưới React StrictMode | Toast hiện đúng một lần | PASS |  |
+| E26 | 4.3 bước 6, QT-14.1 (rà soát 28/12/2026) | Chọn kỳ 07/2026 rồi đổi Năm sang 2025 | Kỳ đầu tiên về kỳ 1, câu về câu cũ của năm 2025 | PASS |  |
+| R43 | QT-93 c (rà soát 28/12/2026) | Mở năm, sửa năm: có ngày phát hành, thiếu tệp (3e) | Câu nhắc 3e là khung trong trang, câu xong ở góc | PASS |  |
+| R44 | QT-63 a (rà soát 28/12/2026) | Người khác, chỉ có quyền Xem | Không có nút nào | PASS |  |
+| R45 | QT-63 a (rà soát 28/12/2026) | Người đề nghị ở công ty ngừng hoạt động | Không có nút nào | PASS |  |
 
 ## Ảnh chụp
 
@@ -127,3 +162,5 @@ Sau lượt chạy, sửa ba lỗi giao diện thấy trong lúc chạy (không 
 ## Ghi chú kết quả
 
 - H11: chạy lại ngày 23/12/2026 với HL có 2025, 2026, 2027, xóa năm 2027 còn trống; dòng 2026 kế tiếp được chọn.
+- Rà soát 28/12/2026: case có ảnh (H19, H25, H26, H29, H30, H31, E20) bấm trên app thật (Chromium, backend và database thật); H19 lúc bấm chưa có phần xóa dòng lệch của R41. Các case còn lại chỉ kiểm bằng test: H20 đến H22, E18 đến E23, R35 đến R42 bằng e2e backend, phần còn lại bằng test frontend.
+- R42 chưa đạt: năm chưa có bút toán mà còn dòng lệch ở kỳ của nó thì không sửa được ngày, kỳ đầu tiên. Chủ dự án mới quyết xóa dòng lệch khi xóa năm (R41), chưa quyết khi sửa.

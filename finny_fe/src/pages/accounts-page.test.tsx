@@ -1086,7 +1086,7 @@ describe('Hệ thống tài khoản (FIN-02 UC 4.1, 4.2)', () => {
       expect(within(parentDetail).getByText('641 · Chi phí bán hàng')).toBeInTheDocument();
     });
 
-    it('US-25 E05, R04 a refusal is on the page until the next action is done', async () => {
+    it('US-01 E27, R41 a refusal is on the page until the next action is done', async () => {
       renderAccounts({ route: `${ROUTE}?status=INACTIVE` });
       serveMoving(ECatalogStatus.Inactive);
       server.use(
@@ -1107,7 +1107,7 @@ describe('Hệ thống tài khoản (FIN-02 UC 4.1, 4.2)', () => {
       expect(screen.queryByRole('alert')).not.toBeInTheDocument();
     });
 
-    it('US-25 E06 the refusal of an export does not come back once an action is done', async () => {
+    it('US-01 E28 the refusal of an export does not come back once an action is done', async () => {
       renderAccounts({ route: `${ROUTE}?status=ALL` });
       serveMoving(ECatalogStatus.Active);
       server.use(

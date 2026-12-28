@@ -1,4 +1,4 @@
-Last run: 2026-12-24 (TASK-1247 phần 2: case mới H21, H22, H23, H24, H25, H26, H27, H28, H29, H30, E15, E16, E17, E18, E19, E20, E21, R25, R26, R27, R28, R29, R30, R31, R32, R33, R34, R35, R36, R37; chạy lại H01, H04, H05, H10, H11, H12, H13, R07, R08, R09, R12, R15, R16, R17, E09). Trước đó: 2026-12-17
+Last run: 2026-12-28 (rà soát FIN-02: case mới H39, H40, H41, E27, E28, R41). Trước đó: 2026-12-24 (TASK-1247 phần 2: case mới H21, H22, H23, H24, H25, H26, H27, H28, H29, H30, E15, E16, E17, E18, E19, E20, E21, R25, R26, R27, R28, R29, R30, R31, R32, R33, R34, R35, R36, R37; chạy lại H01, H04, H05, H10, H11, H12, H13, R07, R08, R09, R12, R15, R16, R17, E09). Trước đó: 2026-12-17
 Last synced: 2026-12-24
 
 <!-- Mode: Mixed (Browser cho màn hình, Integration cho lệnh gửi thẳng, đồng thời và nạp sẵn) -->
@@ -47,6 +47,7 @@ Lần chạy 2026-12-17: cài đặt mới trên stack test (dữ liệu cài đ
 | Hồi quy | Component chung ErrorState ở phân hệ khác, mỗi phân hệ một màn: FIN-01 Người dùng, FIN-03 Đối tác, FIN-13 Sổ nhật ký chung | 3/3 | R34, R35, R36 |
 | Bảng quyết định | Lần lưu đổi gì × hỏi mật khẩu (issue #81, BA đã trả lời): chỉ bỏ Khóa ghi sổ; chỉ đổi mức kiểm soát lập tay; cả hai, đúng mật khẩu; cả hai, sai mật khẩu hoặc Đóng | 4/4 cột | US-04 H65, H28, H30, R37 |
 | Ngoài phạm vi | Thứ tự 1c và 3b của 4.2 khi tài khoản gắn nguồn tiền; câu hộp mật khẩu và tin khi bỏ Khóa ghi sổ | — | Kiểm ở TC của US-03 (R102, R103, E101) và US-04 (H65) |
+| Rà soát 28/12/2026 | Câu báo xong ở góc màn hình, câu lỗi cũ mất; hộp Ngừng dùng và phím Enter | 6/6 | H39, H40, H41, E27, E28, R41 |
 
 ## Case
 
@@ -141,6 +142,12 @@ Lần chạy 2026-12-17: cài đặt mới trên stack test (dữ liệu cài đ
 | R35 | Hồi quy FIN-03, MSG-CHUNG-35 (TASK-1247 phần 2) | KT ngắt mạng rồi mở Danh mục › Đối tác; bật mạng lại, bấm Tải lại | Như R32 với danh sách đối tác | PASS | artifacts/R35-buoc-1-mat-ket-noi.png |
 | R36 | Hồi quy FIN-13, MSG-CHUNG-35 (TASK-1247 phần 2) | KT ngắt mạng rồi mở Sổ nhật ký chung; bật mạng lại, bấm Tải lại | Như R32 với Sổ nhật ký chung | PASS | artifacts/R36-buoc-1-mat-ket-noi.png |
 | R37 | Mục 2.3 dòng 13, issue #81 (TASK-1247 phần 2) | Như H30, ở hộp mật khẩu nhập sai rồi bấm Xác nhận; sau đó bấm Đóng | Cả hai lần không lưu thay đổi nào: 4132 vẫn Khóa ghi sổ, mức vẫn Tự do, không có tin nào; biểu mẫu Sửa còn mở với giá trị đã nhập | PASS | artifacts/R37-buoc-1-sai-mat-khau.png |
+| H39 | QT-93 d (rà soát 28/12/2026) | AccountConfirmDialog (Ngừng dùng tài khoản): con trỏ ở nút Không, bấm Enter; mở lại, bấm nút Ngừng dùng | Enter: hộp đóng, `onConfirm` không chạy. Bấm nút: `onConfirm` chạy một lần | PASS |  |
+| H40 | QT-93 c (rà soát 28/12/2026) | Xuất 3 tài khoản ra Excel | "Đã xuất 3 tài khoản ra Excel" ở góc (Bảng 3.2 dòng 2) | PASS |  |
+| H41 | QT-93 c (rà soát 28/12/2026) | Thêm, sửa, ngừng dùng, dùng lại, xóa tài khoản | Câu của Bảng 3.2 dòng 1 ở góc | PASS |  |
+| E27 | QT-93 c (rà soát 28/12/2026) | Dùng lại tài khoản bị lỗi, bấm lại thì được | Câu ở góc; khung đỏ mất | PASS |  |
+| E28 | QT-93 c (rà soát 28/12/2026) | Xuất Excel bị từ chối, rồi ngừng dùng tài khoản được | Khung đỏ của lần xuất không hiện lại | PASS |  |
+| R41 | QT-93 c (rà soát 28/12/2026) | Dùng lại tài khoản bị lỗi | Câu lỗi là khung đỏ trong trang | PASS |  |
 
 ## Ảnh chụp
 
@@ -158,3 +165,4 @@ Lần chạy 2026-12-17: cài đặt mới trên stack test (dữ liệu cài đ
 - Từ TASK-1247 phần 2, mọi case đổi mức kiểm soát lập tay của tài khoản đã có (H10, H18, H19, E12) có thêm bước nhập lại mật khẩu trước khi lưu (mục 2.3 dòng 13); kết quả mong đợi còn lại không đổi.
 - Case cũ chạy lại theo đặc tả 4ff10ef: H01, H04, H05, H10, H11, H12, H13, R07, R08, R09, R12, R15, R16, R17, E09. H11, H12: dòng không còn rời khỏi cây sau khi đổi trạng thái (xem H24, H25).
 - R34 đến R36 là hồi quy của component chung ErrorState, ghi ở đây thay vì ở TC của FIN-01, FIN-03, FIN-13: thay đổi xuất phát từ mục 2.3 của FIN-02 và các story kia không có case nào về câu mất kết nối.
+- Rà soát 28/12/2026: H39, H40, H41, E27, E28, R41 kiểm bằng test frontend với API giả lập, không chụp ảnh trên app.
