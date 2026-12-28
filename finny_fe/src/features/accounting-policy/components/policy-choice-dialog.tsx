@@ -34,7 +34,7 @@ import { findPolicyErrorText, getPolicyFieldErrorText } from '../policy-error-te
 import { composePolicyChoiceFormSchema, toPolicyChoiceInput } from '../schemas';
 import styles from './accounting-policy.module.css';
 
-import type { IAccountingPolicyChoice, IUpdatePolicyChoiceInput } from '@finny/shared';
+import type { IAccountingPolicyChoice, IPolicyChoiceInput } from '@finny/shared';
 
 import type { TPolicyChoiceFormValues } from '../schemas';
 
@@ -44,7 +44,7 @@ interface IPolicyChoiceDialogProps {
   /** Why the last save was refused, and whether one is under way: of an applied year only. */
   error: unknown;
   isSaving: boolean;
-  onSave: (input: IUpdatePolicyChoiceInput) => void;
+  onSave: (input: IPolicyChoiceInput) => void;
   onCancel: () => void;
 }
 

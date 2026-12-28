@@ -13,7 +13,15 @@ import {
 } from '@finny/shared';
 import { CompanyRole } from '@prisma/client';
 import { z } from 'zod';
-import { allow, IGroup, ISession, openSession, setUpGroup } from './support/actors';
+import {
+  allow,
+  createUser,
+  grantRole,
+  IGroup,
+  ISession,
+  openSession,
+  setUpGroup,
+} from './support/actors';
 import { IReply } from './support/api';
 import { ITestApp, startApp } from './support/app';
 import { assertTestDatabase, resetDatabase } from './support/database';
@@ -534,6 +542,31 @@ describe('FIN-02 UC 4.8, 4.9: expense items', () => {
     expect(mentionsOf(byOther).slice(0, 2)).toEqual(['VP-THUE', group.people.chiefAccountant.name]);
     expect(codeOf(bySelf)).toBe(EApiErrorCode.ExpenseItemChangedByYou);
     expect(mentionsOf(bySelf)[0]).toBe('VP-THUE');
+  });
+
+  it('US-16 H14 a save that changed only a required document is kept over a later one', async () => {
+    const { item } = await groupWithItem();
+    const other = await createUser(app, {
+      name: 'Phạm Thị Hai',
+      defaultCompanyId: group.hoanLong.id,
+    });
+    await grantRole(app, other.id, group.hoanLong.id, CompanyRole.CHIEF_ACCOUNTANT);
+    const ktt2 = await openSession(app, other.email, { ip: IP, companyId: group.hoanLong.id });
+    const [document] = body().documents;
+    const renamed = { ...document, name: 'Hợp đồng thuê có công chứng' };
+    const first = await edit(ktt, item, { parentId: item.parentId, documents: [renamed] });
+
+    const late = await edit(ktt2, item, { parentId: item.parentId });
+
+    expect(first.status).toBe(200);
+    expect(codeOf(late)).toBe(EApiErrorCode.ExpenseItemChanged);
+    expect(mentionsOf(late).slice(0, 2)).toEqual(['VP-THUE', group.people.chiefAccountant.name]);
+    expect(
+      await app.prisma.expenseItem.findUniqueOrThrow({
+        where: { id: item.id },
+        select: { documents: { select: { name: true } } },
+      }),
+    ).toEqual({ documents: [{ name: renamed.name }] });
   });
 
   it('E26 a write on an item deleted since names who deleted it', async () => {

@@ -38,6 +38,11 @@ const CHOICE_SELECT = {
   reason: true,
 } satisfies Prisma.AccountingPolicyChoiceSelect;
 
+/** A choice as the screen shows it: with its version, `null` while it is only suggested. */
+interface IShownChoice extends IStoredChoice {
+  updatedAt: Date | null;
+}
+
 const SCREEN_ORDER = new Map(POLICY_DEFINITIONS.map((item, index) => [item.key, index]));
 
 const byScreenOrder = (a: IStoredChoice, b: IStoredChoice): number =>
@@ -56,9 +61,9 @@ export class PolicyReadsService {
 
   async findYear(companyId: string, fiscalYearId: string): Promise<IAccountingPolicyYear> {
     const year = await this.findYearRow(this.prisma, companyId, fiscalYearId);
-    const stored = await this.findStoredChoices(this.prisma, year.id);
-    const isApplied = stored.length > 0;
-    const choices = isApplied ? stored : await this.findSuggested(this.prisma, year);
+    const saved = await this.findSavedChoices(year.id);
+    const isApplied = saved.length > 0;
+    const choices = isApplied ? saved : await this.composeUnsavedChoices(year);
     const isLocked = isApplied && (await this.hasPostedEntry(this.prisma, year));
     return {
       fiscalYearId: year.id,
@@ -135,8 +140,22 @@ export class PolicyReadsService {
     return rows.map((row) => ({ ...row, key: row.policyKey })).sort(byScreenOrder);
   }
 
+  /** The value and its version come from one row: an edit is made from what was shown. */
+  private async findSavedChoices(fiscalYearId: string): Promise<IShownChoice[]> {
+    const rows = await this.prisma.accountingPolicyChoice.findMany({
+      where: { fiscalYearId },
+      select: { ...CHOICE_SELECT, updatedAt: true },
+    });
+    return rows.map((row) => ({ ...row, key: row.policyKey })).sort(byScreenOrder);
+  }
+
+  private async composeUnsavedChoices(year: IPolicyYearRow): Promise<IShownChoice[]> {
+    const suggested = await this.findSuggested(this.prisma, year);
+    return suggested.map((choice) => ({ ...choice, updatedAt: null }));
+  }
+
   private async toViews(
-    choices: readonly IStoredChoice[],
+    choices: readonly IShownChoice[],
     isLocked: boolean,
   ): Promise<IAccountingPolicyChoice[]> {
     const ids = choices.flatMap((choice) => (choice.regulationId ? [choice.regulationId] : []));
@@ -162,6 +181,7 @@ export class PolicyReadsService {
         isFixed: findPolicyDefinition(choice.key).isFixed,
         isLocked,
         isAtLaw: isPolicyValueAtLaw(choice.key, choice.value),
+        updatedAt: choice.updatedAt?.toISOString() ?? null,
       };
     });
   }

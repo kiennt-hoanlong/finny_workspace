@@ -851,6 +851,13 @@ export const EApiErrorCode = {
   PolicyYearAlreadyApplied: 'POLICY_YEAR_ALREADY_APPLIED',
   /** 5b (QT-36 a): applied, with an entry posted in the year (mentions: the year, the next one). */
   PolicyYearLocked: 'POLICY_YEAR_LOCKED',
+  /**
+   * MSG-CHUNG-02: someone else saved the choice after it was read. `mentions`: its key, the year,
+   * then who, their role at the working company (empty when several or none), when (ISO date-time).
+   */
+  PolicyChoiceChanged: 'POLICY_CHOICE_CHANGED',
+  /** MSG-CHUNG-03: the caller saved it themselves since. `mentions`: its key, the year, when. */
+  PolicyChoiceChangedByYou: 'POLICY_CHOICE_CHANGED_BY_YOU',
   /** Tham số 3a. `mentions`: the setting key. */
   ControlValueOutOfRange: 'CONTROL_VALUE_OUT_OF_RANGE',
   /** Tham số 3a, confirmation off: no reason. */
@@ -859,6 +866,13 @@ export const EApiErrorCode = {
   CeoOptionNotCeo: 'CEO_OPTION_NOT_CEO',
   /** A parameter key sent to the CEO options route, or the other way round. */
   ControlSettingWrongGroup: 'CONTROL_SETTING_WRONG_GROUP',
+  /**
+   * MSG-CHUNG-02, a parameter or a CEO option. `mentions`: its key, then who, their role, when, as
+   * `PolicyChoiceChanged`.
+   */
+  ControlSettingChanged: 'CONTROL_SETTING_CHANGED',
+  /** MSG-CHUNG-03. `mentions`: its key, when. */
+  ControlSettingChangedByYou: 'CONTROL_SETTING_CHANGED_BY_YOU',
   /** UC 4.2 nhánh 4e (QT-12): the company has no regulation on accounts; save anyway or declare. */
   AccountRegulationMissing: 'ACCOUNT_REGULATION_MISSING',
   /** UC 4.2 luồng sửa 3a (QT-11 c). */

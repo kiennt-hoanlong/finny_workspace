@@ -15,6 +15,7 @@ const { PeriodLockDeadlineDay, CeoConfirmsThresholdChange, ReminderIntervalDays 
 const settingSchema = z.looseObject({
   key: z.string(),
   value: z.number(),
+  updatedAt: z.iso.datetime().nullable(),
   pending: z.looseObject({ requestId: z.uuid(), value: z.number() }).nullable(),
 });
 const settingsSchema = z.looseObject({
@@ -34,14 +35,27 @@ describe('FIN-02 UC 4.7: control parameters and CEO options', () => {
     settingsSchema.parse((await app.api.get('/control-settings', { token: session.token })).data);
   const lockDayOf = async (session: ISession) =>
     (await read(session)).parameters.find((item) => item.key === PeriodLockDeadlineDay);
-  const changeParameter = (session: ISession, body: object): Promise<IReply> =>
+  const versionOf = async (session: ISession, key: EControlSettingKey) => {
+    const { parameters, ceoOptions } = await read(session);
+    return [...parameters, ...ceoOptions].find((item) => item.key === key)?.updatedAt;
+  };
+  const changeParameter = async (session: ISession, body: object): Promise<IReply> =>
     app.api.patch(`/control-settings/parameters/${PeriodLockDeadlineDay}`, {
       ...session,
       ip: IP,
-      body: { value: 15, reason: 'Rút ngắn hạn khóa kỳ', ...body },
+      body: {
+        value: 15,
+        reason: 'Rút ngắn hạn khóa kỳ',
+        expectedUpdatedAt: await versionOf(session, PeriodLockDeadlineDay),
+        ...body,
+      },
     });
-  const changeOption = (session: ISession, key: EControlSettingKey, value: number) =>
-    app.api.patch(`/control-settings/ceo-options/${key}`, { ...session, ip: IP, body: { value } });
+  const changeOption = async (session: ISession, key: EControlSettingKey, value: number) =>
+    app.api.patch(`/control-settings/ceo-options/${key}`, {
+      ...session,
+      ip: IP,
+      body: { value, expectedUpdatedAt: await versionOf(session, key) },
+    });
 
   beforeAll(async () => {
     app = await startApp();
@@ -119,7 +133,7 @@ describe('FIN-02 UC 4.7: control parameters and CEO options', () => {
     const blocked = await changeParameter(ktt, { value: 10 });
     const other = await app.api.patch(
       `/control-settings/parameters/${EControlSettingKey.FsIssueDeadlineDays}`,
-      { ...ktt, ip: IP, body: { value: 60, reason: 'Kịp kiểm toán' } },
+      { ...ktt, ip: IP, body: { value: 60, reason: 'Kịp kiểm toán', expectedUpdatedAt: null } },
     );
 
     expect(blocked.status).toBe(409);

@@ -7,6 +7,7 @@ import {
   IControlSettings,
   IPendingControlValue,
 } from '@finny/shared';
+import { applyDecorators } from '@nestjs/common';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Transform } from 'class-transformer';
 import {
@@ -17,8 +18,23 @@ import {
   IsString,
   IsUUID,
   MaxLength,
+  ValidateIf,
 } from 'class-validator';
+import { IsInstant } from '../../../common/decorators/is-instant.decorator';
 import { trimText } from '../../../common/dto/transforms';
+
+/** `null` is a version too, of a setting never saved; leaving it out is refused. */
+const ExpectedVersion = (): PropertyDecorator =>
+  applyDecorators(
+    ApiProperty({
+      type: String,
+      format: 'date-time',
+      nullable: true,
+      description: '`updatedAt` of the setting as it was read; `null` when it had none',
+    }),
+    ValidateIf((_input, value) => value !== null),
+    IsInstant(),
+  );
 
 /**
  * Tham số bước 2, 3. The range is checked by the service (3a names the parameter); the reason is
@@ -41,12 +57,18 @@ export class ChangeControlSettingDto implements IChangeControlSettingInput {
   @ArrayMaxSize(10)
   @IsUUID('all', { each: true })
   evidenceFileIds?: string[];
+
+  @ExpectedVersion()
+  expectedUpdatedAt!: string | null;
 }
 
 export class ChangeCeoOptionDto implements IChangeCeoOptionInput {
   @ApiProperty({ description: 'A switch is 1 for on, 0 for off' })
   @IsNumber({ allowNaN: false, allowInfinity: false })
   value!: number;
+
+  @ExpectedVersion()
+  expectedUpdatedAt!: string | null;
 }
 
 class PendingControlValueDto implements IPendingControlValue {
@@ -69,6 +91,9 @@ class ControlSettingResponseDto implements IControlSetting {
 
   @ApiPropertyOptional({ type: PendingControlValueDto, nullable: true })
   pending!: PendingControlValueDto | null;
+
+  @ApiProperty({ type: String, format: 'date-time', nullable: true })
+  updatedAt!: string | null;
 }
 
 export class ControlSettingsResponseDto implements IControlSettings {

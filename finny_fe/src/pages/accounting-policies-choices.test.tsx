@@ -48,6 +48,7 @@ const makeYear = (
     isFixed,
     isLocked,
     isAtLaw: isPolicyValueAtLaw(key, values[key] ?? lawValue),
+    updatedAt: isApplied ? '2027-01-12T03:05:00.000Z' : null,
   })),
 });
 
