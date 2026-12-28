@@ -18,7 +18,7 @@ interface IAccountFormFieldsProps<TOutput> {
   companyName: string;
   /** "Sửa": the code, scope, type and balance are not changed here. */
   isEdit: boolean;
-  /** Without "Đổi chính sách" the control level is read only (3c). */
+  /** Whether the user may set the control level at the scope chosen; else it is read only (3c). */
   canChangePolicy: boolean;
   /** 4b, shown under the code. */
   codeRefusal: string | null;
@@ -42,6 +42,11 @@ export const AccountFormFields = <TOutput,>({
   // Bảng 4.2 row 7: computed from the parent, one below it.
   const level = String((parent?.level ?? 0) + 1);
 
+  // The right to set the level follows the scope: one chosen under the other goes back to the
+  // parent's, so nothing the user can no longer change is sent.
+  const resetLevel = () =>
+    form.setValue('manualControlLevel', parent?.manualControlLevel ?? EManualControlLevel.Free);
+
   return (
     <div className={styles.formFields}>
       <Field>
@@ -56,7 +61,7 @@ export const AccountFormFields = <TOutput,>({
             value={t(`scope.${scope}`)}
           />
         ) : (
-          <Select id="account-scope" {...form.register('scope')}>
+          <Select id="account-scope" {...form.register('scope', { onChange: resetLevel })}>
             {Object.values(EAccountScope).map((value) => (
               <SelectOption key={value} value={value}>
                 {t(`scope.${value}`)}

@@ -23,6 +23,7 @@ import {
 import { ApiBearerAuth, ApiHeader, ApiNoContentResponse, ApiTags } from '@nestjs/swagger';
 import { AuditContext } from '../../common/decorators/audit-context.decorator';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
+import { RequestPath } from '../../common/decorators/request-path.decorator';
 import { RequireAccountingPermission } from '../../common/decorators/require-accounting-permission.decorator';
 import { PaginatedResult } from '../../common/dto/paginated-result';
 import { IAuditContext } from '../../common/interfaces/audit-context.interface';
@@ -45,7 +46,7 @@ import { CreateAccountDto } from './dto/create-account.dto';
 import { UpdateAccountDto } from './dto/update-account.dto';
 
 const { Fin02 } = EAuditModule;
-const { View, Create, Update, Delete: Remove, Export, ChangePolicy } = EPermissionAction;
+const { View, Create, Update, Delete: Remove, Export } = EPermissionAction;
 
 /**
  * "Hệ thống tài khoản" (FIN-02 UC 4.1, 4.2). Each route names its FIN-02 cell at the working
@@ -128,16 +129,22 @@ export class AccountsController {
     return this.reads.findHistory(user, id, query);
   }
 
+  /**
+   * The step before "Sửa" saves a stricter level, so it asks for "Sửa" here; "Đổi chính sách" is
+   * asked for by the service, at the company the scope of the account names (QT-63 f).
+   */
   @ApiEnvelope(AccountRaisePreviewResponseDto)
   @ApiErrors(HttpStatus.NOT_FOUND)
-  @RequireAccountingPermission(Fin02, ChangePolicy)
+  @RequireAccountingPermission(Fin02, Update)
   @Get(':id/control-raise')
   previewRaise(
     @Param('id', ParseUUIDPipe) id: string,
     @Query() query: AccountRaiseQueryDto,
     @CurrentUser() user: IAuthUser,
+    @AuditContext() audit: IAuditContext,
+    @RequestPath() path: string,
   ): Promise<IAccountRaisePreview> {
-    return this.writes.previewRaise(id, query.level, user);
+    return this.writes.previewRaise(id, query.level, user, { audit, path });
   }
 
   @ApiEnvelope(AccountResponseDto, { status: HttpStatus.CREATED })
@@ -147,9 +154,10 @@ export class AccountsController {
   create(
     @Body() dto: CreateAccountDto,
     @CurrentUser() user: IAuthUser,
-    @AuditContext() context: IAuditContext,
+    @AuditContext() audit: IAuditContext,
+    @RequestPath() path: string,
   ): Promise<IAccountViewRow> {
-    return this.writes.create(dto, user, context);
+    return this.writes.create(dto, user, { audit, path });
   }
 
   /**
@@ -170,10 +178,12 @@ export class AccountsController {
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: UpdateAccountDto,
     @CurrentUser() user: IAuthUser,
-    @AuditContext() context: IAuditContext,
+    @AuditContext() audit: IAuditContext,
+    @RequestPath() path: string,
     @Headers(CONFIRM_PASSWORD_HEADER) confirmPassword: string | undefined,
   ): Promise<IAccountViewRow> {
-    return this.writes.update(id, dto, user, context, decodeConfirmPassword(confirmPassword));
+    const password = decodeConfirmPassword(confirmPassword);
+    return this.writes.update(id, dto, user, { audit, path }, password);
   }
 
   @ApiEnvelope(AccountResponseDto)

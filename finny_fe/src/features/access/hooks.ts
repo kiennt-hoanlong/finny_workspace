@@ -31,6 +31,13 @@ import type { IAdminTab, ICatalogGroup, ISidebarModule, ISystemSection } from '@
 export const usePermission = (module: EAuditModule, action: EPermissionAction): boolean =>
   hasPermission(useSessionQuery().data?.permissions ?? [], module, action);
 
+/**
+ * `usePermission` at Hoàn Long, whatever company the user works in: some data shared by the group
+ * is changed with the right held there (FIN-02 QT-63 f).
+ */
+export const useRootPermission = (module: EAuditModule, action: EPermissionAction): boolean =>
+  hasPermission(useSessionQuery().data?.rootPermissions ?? [], module, action);
+
 /** `usePermission` for a write: also `false` while the working company is inactive (QT-16.2). */
 export const useWritePermission = (module: EAuditModule, action: EPermissionAction): boolean => {
   const isCompanyActive = useSessionQuery().data?.activeCompany?.isActive === true;
