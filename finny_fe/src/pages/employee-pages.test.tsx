@@ -291,9 +291,7 @@ describe('employee pages (FIN-01 UC 4.8)', () => {
       );
       await userEvent.type(await screen.findByRole('searchbox'), 'không ai');
 
-      expect(
-        await screen.findByText('Không có dòng nào khớp điều kiện tìm, lọc'),
-      ).toBeInTheDocument();
+      expect(await screen.findByText('Không tìm thấy kết quả phù hợp')).toBeInTheDocument();
     });
 
     it('shows the sentence of Bảng 3.6 on the record just added (H04)', async () => {

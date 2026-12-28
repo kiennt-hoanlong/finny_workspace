@@ -20,7 +20,7 @@ const keepPageSize = (): void => {};
 
 /** The users of the working company (FIN-01 UC 4.4, main flow), a page at a time. */
 export const UserList = ({ loading, renderError }: IUserListProps) => {
-  const { t } = useTranslation('user');
+  const { t } = useTranslation(['user', 'common']);
   const [params, setParams] = useUserListParams();
   const query = useUsersQuery(toUserListQuery(params));
   const companyName = useSessionQuery().data?.activeCompany?.name;
@@ -49,7 +49,7 @@ export const UserList = ({ loading, renderError }: IUserListProps) => {
           <UserCardList users={items} />
         </>
       ) : (
-        <p className={cn(styles.empty, 'mindra-text-sm-regular')}>{t('list.empty')}</p>
+        <p className={cn(styles.empty, 'mindra-text-sm-regular')}>{t('common:list.noMatch')}</p>
       )}
       <Pagination
         className={styles.pagination}

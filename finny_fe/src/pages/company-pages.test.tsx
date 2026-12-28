@@ -32,6 +32,8 @@ import type { ICompanyDetail } from '@finny/shared';
 
 const VIEW = composePermissionCode(EAuditModule.Fin01, EPermissionAction.View);
 const MDR_PATH = `/system/companies/${companyDetailFixture.id}`;
+const NO_MATCH = 'Không tìm thấy kết quả phù hợp';
+const NO_COMPANY = { items: [], meta: { page: 1, limit: 50, total: 0, totalPages: 0 } };
 const NO_ACTIONS = {
   canEdit: false,
   canUploadEvidence: false,
@@ -143,6 +145,45 @@ describe('company pages', () => {
       await choose('Trạng thái', 'Ngừng hoạt động');
 
       await waitFor(() => expect(statuses).toEqual([null, ECompanyStatus.Inactive]));
+    });
+
+    it.each([
+      ['status', `?status=${ECompanyStatus.Inactive}`],
+      ['evidence', '?evidenceMissing=true'],
+    ])('says nothing matches the %s filter alone (E25)', async (_filter, search) => {
+      server.use(http.get('*/api/backend/companies', () => HttpResponse.json(NO_COMPANY)));
+      renderApp(`/system/companies${search}`);
+
+      expect(await screen.findByText(NO_MATCH)).toBeVisible();
+      expect(screen.queryByRole('table')).not.toBeInTheDocument();
+    });
+
+    it('does not say nothing matches when nothing is filtered (E25)', async () => {
+      server.use(http.get('*/api/backend/companies', () => HttpResponse.json(NO_COMPANY)));
+      renderApp('/system/companies');
+
+      expect(await screen.findByRole('table')).toBeInTheDocument();
+      expect(screen.queryByText(NO_MATCH)).not.toBeInTheDocument();
+    });
+
+    it('says nothing of the new filter while an empty list gives way to it (E25)', async () => {
+      const held = Promise.withResolvers<null>();
+      server.use(
+        http.get('*/api/backend/companies', async ({ request }) => {
+          const status = new URL(request.url).searchParams.get('status');
+          if (status === ECompanyStatus.Inactive) return HttpResponse.json(NO_COMPANY);
+          await held.promise;
+          return HttpResponse.json(companyPageFixture);
+        }),
+      );
+      renderApp(`/system/companies?status=${ECompanyStatus.Inactive}`);
+      await screen.findByText(NO_MATCH);
+
+      await choose('Trạng thái', 'Đang hoạt động');
+
+      await waitFor(() => expect(screen.queryByText(NO_MATCH)).not.toBeInTheDocument());
+      held.resolve(null);
+      expect(await screen.findByRole('table')).toBeInTheDocument();
     });
 
     it('offers "Thêm pháp nhân" only when the backend says so (2a, R01)', async () => {

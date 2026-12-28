@@ -39,6 +39,12 @@
   overflow-x: auto;
 }
 
+.empty {
+  margin: 0;
+  padding: var(--mindra-space-4);
+  color: var(--mindra-muted-foreground);
+}
+
 .nameLink {
   color: var(--mindra-primary);
   text-decoration: none;

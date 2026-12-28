@@ -19,7 +19,7 @@ import { PendingApprovalsTable } from './pending-approvals-table';
  * that misses a kind says so: it neither counts its rows nor says that nothing waits.
  */
 export const PendingApprovals = () => {
-  const { t } = useTranslation('pendingApproval');
+  const { t } = useTranslation(['pendingApproval', 'common']);
   const { rows, failedSources } = usePendingApprovals();
   const [{ kind, companyId }] = usePendingApprovalParams();
   const [openId, setOpenId] = useState<string | null>(null);
@@ -58,7 +58,7 @@ export const PendingApprovals = () => {
             <PendingApprovalsTable onOpenPayroll={setOpenId} rows={shown} />
           ) : (
             <p className={cn(styles.empty, 'mindra-text-sm-regular')}>
-              {isFiltered ? t('noMatch') : t('empty')}
+              {isFiltered ? t('common:list.noMatch') : t('empty')}
             </p>
           )}
         </Card>

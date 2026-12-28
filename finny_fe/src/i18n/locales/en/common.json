@@ -53,6 +53,9 @@
     "back": "Back to home"
   },
   "loading": "Loading…",
+  "list": {
+    "noMatch": "No matching results found"
+  },
   "language": "Language",
   "auth": {
     "title": "Log in",

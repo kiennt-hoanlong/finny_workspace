@@ -17,7 +17,7 @@ const keepPageSize = (): void => {};
 
 /** "Hồ sơ nhân viên" of the working company (UC 4.8 step 1), a page at a time. */
 export const EmployeeList = ({ loading, renderError }: IEmployeeListProps) => {
-  const { t } = useTranslation('employee');
+  const { t } = useTranslation(['employee', 'common']);
   const [, setParams] = useEmployeeListParams();
   const query = useEmployeePageQuery();
 
@@ -46,7 +46,7 @@ export const EmployeeList = ({ loading, renderError }: IEmployeeListProps) => {
       {items.length > 0 ? (
         <EmployeeTable rows={items} />
       ) : (
-        <p className={cn(styles.empty, 'mindra-text-sm-regular')}>{t('page.noMatch')}</p>
+        <p className={cn(styles.empty, 'mindra-text-sm-regular')}>{t('common:list.noMatch')}</p>
       )}
       {meta.totalPages > 1 ? (
         <Pagination

@@ -10,8 +10,7 @@
     "title": "Nhân viên",
     "atCompany": "Tại {{company}}",
     "listTitle": "Hồ sơ nhân viên",
-    "count": "{{count}} hồ sơ",
-    "noMatch": "Không có dòng nào khớp điều kiện tìm, lọc"
+    "count": "{{count}} hồ sơ"
   },
   "filter": {
     "search": "Tìm theo mã hoặc họ tên",

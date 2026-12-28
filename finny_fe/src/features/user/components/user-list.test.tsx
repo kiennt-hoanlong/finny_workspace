@@ -20,7 +20,7 @@ import type { IUserListItem } from '@finny/shared';
 
 import type { IPaginatedResponse } from '@/lib';
 
-const EMPTY_LINE = 'Không có dòng nào khớp điều kiện tìm, lọc';
+const EMPTY_LINE = 'Không tìm thấy kết quả phù hợp';
 
 /** The toolbar writes the URL; the list shows what it asks the API for. */
 const renderList = (

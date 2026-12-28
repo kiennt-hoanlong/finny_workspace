@@ -56,6 +56,8 @@ const filters: IAccessReviewFilters = {
   ],
 };
 
+const NO_MATCH = 'Không tìm thấy kết quả phù hợp';
+
 const envelope = (rows: IAccessReviewRow[]) => ({
   success: true,
   data: rows,
@@ -265,6 +267,52 @@ describe('AccessReviewList', () => {
     ).toBeInTheDocument();
     expect(screen.getByText('0 dòng')).toBeInTheDocument();
     expect(screen.queryByRole('table')).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ['company', `?companyId=${mindraFixture.id}`],
+    ['role', `?role=${ECompanyRole.ChiefAccountant}`],
+    ['account status', `?accountStatus=${EReviewAccountStatus.Locked}`],
+  ])('says nothing matches the %s filter alone (E69)', async (_filter, searchParams) => {
+    renderReview(searchParams, []);
+
+    expect(await screen.findByText(NO_MATCH)).toBeVisible();
+    expect(screen.queryByRole('table')).not.toBeInTheDocument();
+  });
+
+  it('keeps the sentence of 3a when another filter is on too (E69)', async () => {
+    renderReview(`?onlyAttention=true&companyId=${mindraFixture.id}`, []);
+
+    expect(await screen.findByText('Không có trường hợp nào cần chú ý')).toBeVisible();
+    expect(screen.queryByText(NO_MATCH)).not.toBeInTheDocument();
+  });
+
+  it('does not say nothing matches when nothing is filtered (E69)', async () => {
+    renderReview('', []);
+
+    expect(await screen.findByRole('table')).toBeInTheDocument();
+    expect(screen.queryByText(NO_MATCH)).not.toBeInTheDocument();
+  });
+
+  it('loads, and says nothing of the new filter, while an empty list gives way to it (E69)', async () => {
+    const held = Promise.withResolvers<null>();
+    renderReview('?onlyAttention=true', []);
+    await screen.findByText('Không có trường hợp nào cần chú ý');
+    server.use(
+      http.get('*/api/backend/access-review', async () => {
+        await held.promise;
+        return HttpResponse.json(envelope([lockedRow]));
+      }),
+    );
+
+    await chooseOption('Pháp nhân', 'Pháp nhân: Mindra');
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Chỉ hiện dòng cần chú ý' }));
+
+    expect(await screen.findByText('loading')).toBeInTheDocument();
+    expect(screen.queryByText(NO_MATCH)).not.toBeInTheDocument();
+
+    held.resolve(null);
+    expect(await screen.findByRole('link', { name: 'Thành Be' })).toBeInTheDocument();
   });
 
   it('records the print with the filters in use, then prints (H25)', async () => {

@@ -71,7 +71,7 @@ export const SessionList = ({ loading, renderError }: IReviewListProps) => {
           </>
         ) : (
           <p className={cn(styles.empty, 'mindra-text-sm-regular')}>
-            {t(isFiltered ? 'sessions.emptyFiltered' : 'sessions.empty')}
+            {t(isFiltered ? 'common:list.noMatch' : 'sessions.empty')}
           </p>
         )}
         <ReviewPagination

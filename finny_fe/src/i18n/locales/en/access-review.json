@@ -98,7 +98,6 @@
     "summary": "{{company}} · IP {{ip}} · started {{startedAt}} · expires {{endsBy}}",
     "summaryWithoutIp": "{{company}} · started {{startedAt}} · expires {{endsBy}}",
     "empty": "No open sessions",
-    "emptyFiltered": "No rows match the search and filters",
     "end": "End",
     "endMenu": "End the session of {{name}}",
     "endSession": "End this session",

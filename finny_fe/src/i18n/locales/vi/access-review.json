@@ -98,7 +98,6 @@
     "summary": "{{company}} · IP {{ip}} · bắt đầu {{startedAt}} · hết hạn {{endsBy}}",
     "summaryWithoutIp": "{{company}} · bắt đầu {{startedAt}} · hết hạn {{endsBy}}",
     "empty": "Không có phiên nào đang mở",
-    "emptyFiltered": "Không có dòng nào khớp điều kiện tìm, lọc",
     "end": "Kết thúc",
     "endMenu": "Kết thúc phiên của {{name}}",
     "endSession": "Kết thúc phiên này",

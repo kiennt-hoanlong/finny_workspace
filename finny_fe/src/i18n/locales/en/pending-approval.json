@@ -15,7 +15,6 @@
   "filterKind": "Kind",
   "filterCompany": "Legal entity",
   "menuCount": "Requests waiting for me ({{count}})",
-  "noMatch": "No rows match the search and filters",
   "filterAll": "All",
   "kindName": {
     "payroll-account": "Payroll account change",

@@ -15,10 +15,10 @@ import type { IReviewListProps } from '../types';
 /**
  * The review, a page at a time (UC 4.12, steps 1 to 3). With "Chỉ hiện dòng cần chú ý" on, the
  * card is headed by the number of rows (Figma 736:300616) and an empty result says so (3a,
- * Figma 739:108402).
+ * Figma 739:108402). Without it, a filter that leaves no row says that nothing matches.
  */
 export const AccessReviewList = ({ loading, renderError }: IReviewListProps) => {
-  const { t } = useTranslation('accessReview');
+  const { t } = useTranslation(['accessReview', 'common']);
   const [params, setParams] = useAccessReviewParams();
   const query = useAccessReviewQuery(toAccessReviewQuery(params));
 
@@ -34,7 +34,11 @@ export const AccessReviewList = ({ loading, renderError }: IReviewListProps) => 
   }
 
   const { items, meta } = query.data;
+  // An empty list kept from the filter before would be told with the sentence of the new one.
+  if (query.isPlaceholderData && items.length === 0) return loading;
   const isAttentionEmpty = params.onlyAttention && items.length === 0;
+  const isFiltered =
+    params.companyId !== null || params.role !== null || params.accountStatus !== null;
 
   return (
     <Card aria-busy={query.isFetching} className={styles.listCard}>
@@ -58,8 +62,14 @@ export const AccessReviewList = ({ loading, renderError }: IReviewListProps) => 
         </div>
       ) : (
         <>
-          <AccessReviewTable rows={items} />
-          <AccessReviewCardList rows={items} />
+          {isFiltered && items.length === 0 ? (
+            <p className={cn(styles.empty, 'mindra-text-sm-regular')}>{t('common:list.noMatch')}</p>
+          ) : (
+            <>
+              <AccessReviewTable rows={items} />
+              <AccessReviewCardList rows={items} />
+            </>
+          )}
           <ReviewPagination
             meta={meta}
             onPageChange={(page) => {

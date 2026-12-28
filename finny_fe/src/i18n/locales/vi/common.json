@@ -53,6 +53,9 @@
     "back": "Về trang chủ"
   },
   "loading": "Đang tải…",
+  "list": {
+    "noMatch": "Không tìm thấy kết quả phù hợp"
+  },
   "language": "Ngôn ngữ",
   "auth": {
     "title": "Đăng nhập",
