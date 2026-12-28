@@ -1,7 +1,12 @@
 import { composeNumberingPattern, ENumberingPart, parseNumberingPattern } from '@finny/shared';
 import { describe, expect, it } from 'vitest';
 
-import { findTypedRepeat, getSettledText, readTypedPattern } from './typed-pattern';
+import {
+  addsForeignCharacter,
+  findTypedRepeat,
+  getSettledText,
+  readTypedPattern,
+} from './typed-pattern';
 
 const read = (text: string, base = ''): string | null => {
   const pieces = readTypedPattern(text, parseNumberingPattern(base) ?? []);
@@ -44,5 +49,18 @@ describe('typed-pattern', () => {
     expect(getSettledText('PC-202')).toBe('PC-');
     expect(getSettledText('PC-2027')).toBe('PC-2027');
     expect(getSettledText('PC-00001')).toBe('PC-');
+  });
+
+  it.each([
+    ['PC', 'PC#', true],
+    ['PC', 'PCĐ', true],
+    ['', '(', true],
+    ['PC-##', 'PC-##@', true],
+    ['PC-#', 'PC-@', true],
+    ['PC-##', 'PC-#', false],
+    ['PC-##', 'PC-##1', false],
+    ['', 'pC1{}-/._ ', false],
+  ])('US-21 R06 from "%s" to "%s" adds a character no pattern holds: %s', (before, after, adds) => {
+    expect(addsForeignCharacter(before, after)).toBe(adds);
   });
 });

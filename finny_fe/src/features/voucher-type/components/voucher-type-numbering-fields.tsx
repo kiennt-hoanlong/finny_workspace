@@ -1,5 +1,5 @@
 import { DEFAULT_SUGGESTED_PATTERN, NUMBERING_SEQ_LENGTH_MAX } from '@finny/shared';
-import { Controller } from 'react-hook-form';
+import { Controller, useController } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 
 import { NumberingPatternEditor } from '@/features/numbering-rule';
@@ -42,7 +42,8 @@ export const VoucherTypeNumberingFields = ({
   const sample = trimmedName
     ? t('field.sample', { name: trimmedName, year, number })
     : t('field.sampleUnnamed', { year, number });
-  const patternError = errorOf('suggestedPattern');
+  const { field: unread } = useController({ control: form.control, name: 'patternUnread' });
+  const patternError = errorOf('patternUnread') ?? errorOf('suggestedPattern');
   const lengthError = errorOf('suggestedSeqLength');
 
   return (
@@ -58,6 +59,8 @@ export const VoucherTypeNumberingFields = ({
                 id="voucher-type-pattern"
                 isInvalid={Boolean(patternError)}
                 onChange={field.onChange}
+                onUnreadChange={unread.onChange}
+                unread={unread.value}
                 value={field.value}
               />
             )}

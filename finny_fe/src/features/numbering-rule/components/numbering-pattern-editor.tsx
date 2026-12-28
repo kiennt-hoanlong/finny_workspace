@@ -16,9 +16,15 @@ interface INumberingPatternEditorProps {
   /** The pattern in tokens: `{PREFIX}-{YYYY}-{SEQ}`. */
   value: string;
   onChange: (pattern: string) => void;
+  /** The text in the box no pattern can be read from, else '': the form refuses "Lưu" with it. */
+  unread: string;
+  onUnreadChange: (text: string) => void;
   isInvalid?: boolean;
   disabled?: boolean;
 }
+
+/** Text put in whole: a paste, or a selection dragged into the box. */
+const PASTES = ['insertFromPaste', 'insertFromDrop'];
 
 const PARTS = Object.values(ENumberingPart);
 
@@ -43,19 +49,20 @@ export const NumberingPatternEditor = ({
   id,
   value,
   onChange,
+  unread,
+  onUnreadChange,
   isInvalid = false,
   disabled = false,
 }: INumberingPatternEditorProps) => {
   const { t } = useTranslation('numberingRule');
-  const typing = usePatternTyping(value, onChange);
+  const typing = usePatternTyping({ value, onChange, unread, onUnreadChange });
   const { pieces, repeated } = typing;
   const parts = getPatternParts(typing.allPieces);
   const errorId = `${id}-repeated`;
 
   const handleChange = (event: ChangeEvent<HTMLInputElement>): void => {
     const { nativeEvent } = event;
-    const isPasted =
-      nativeEvent instanceof InputEvent && nativeEvent.inputType === 'insertFromPaste';
+    const isPasted = nativeEvent instanceof InputEvent && PASTES.includes(nativeEvent.inputType);
     typing.type(event.target.value, isPasted);
   };
   const handleKeyDown = (event: KeyboardEvent<HTMLInputElement>): void => {

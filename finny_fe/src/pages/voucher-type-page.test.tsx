@@ -211,6 +211,44 @@ describe('Loại chứng từ, the detail (FIN-02 UC 4.10 bước 2 to 6)', () =
       expect(await screen.findByText(sentence)).toBeInTheDocument();
     });
 
+    it('US-21 R06 the pattern box takes no character a pattern cannot hold', async () => {
+      renderType(null);
+      const box = await screen.findByLabelText('Mẫu số gợi ý');
+      await userEvent.type(box, 'P#C');
+
+      expect(box).toHaveValue('PC');
+    });
+
+    it('US-21 R07 refuses Lưu while the pattern box keeps a text not read, with every other field', async () => {
+      const { db } = renderType(null);
+      server.use(
+        http.post('*/api/backend/voucher-types', async ({ request }) => {
+          db.bodies.push(await request.json());
+          return HttpResponse.json(GBN, { status: 201 });
+        }),
+      );
+      await fillNewType(null);
+      const box = screen.getByLabelText('Mẫu số gợi ý');
+      await userEvent.click(box);
+      await userEvent.paste('PC-##-001');
+      await press('Lưu');
+
+      const sentence =
+        'Không nhận ra mẫu số từ PC-##-001. Hãy chọn một cách gợi ý hoặc bấm nút chèn thành phần';
+      expect(await screen.findByText(sentence)).toBeInTheDocument();
+      expect(box).toHaveValue('PC-##-001');
+      expect(box).toHaveAttribute('aria-invalid', 'true');
+      expect(screen.getAllByRole('alert')).toHaveLength(2);
+      expect(db.bodies).toEqual([]);
+
+      await userEvent.clear(box);
+      await waitFor(() => expect(screen.queryByText(sentence)).not.toBeInTheDocument());
+      await choose('Thời hạn lưu trữ', '10 năm');
+      await press('Lưu');
+      await waitFor(() => expect(db.bodies).toHaveLength(1));
+      expect(db.bodies[0]).not.toHaveProperty('patternUnread');
+    });
+
     it('R14 refuses the default pattern without a prefix (5f)', async () => {
       renderType(null);
       await userEvent.type(await screen.findByLabelText('Mã loại chứng từ'), 'GBN');

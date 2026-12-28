@@ -6,6 +6,8 @@ import { WRITE_ERROR_CASES } from '@/test-utils';
 
 import { getNumberingErrorText } from './numbering-error-text';
 
+import type { TNumberingAdvice } from './types';
+
 const i18n = createI18n('vi');
 const context = {
   t: i18n.getFixedT('vi', 'numberingRule'),
@@ -13,7 +15,7 @@ const context = {
   tCommon: i18n.getFixedT('vi', 'common'),
   companyName: 'Mindra',
   isAdministrator: false,
-  canUpdate: true,
+  advice: 'update' as TNumberingAdvice,
 };
 
 describe('getNumberingErrorText', () => {
