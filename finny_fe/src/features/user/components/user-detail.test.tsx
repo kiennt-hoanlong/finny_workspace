@@ -37,6 +37,7 @@ import styles from './user.module.css';
 import type { IUserActions, IUserDetail, IUserLockResult, IUserStanding } from '@finny/shared';
 
 const NAME = userDetailFixture.name;
+const VIEW_USERS = composePermissionCode(EAuditModule.Fin01, EPermissionAction.View);
 const NO_ACTIONS: IUserActions = {
   canEdit: false,
   canChangeEmail: false,
@@ -118,7 +119,7 @@ const actionNames = (): (string | null)[] => {
 
 describe('UserDetail', () => {
   it('shows the account as the design does, and the line that stands for delete (1b)', async () => {
-    await renderAccount();
+    await renderAccount(userDetailFixture, undefined, [VIEW_USERS]);
 
     expect(
       await screen.findByText('qc@mindra.vn · Trưởng bộ phận QC · Bộ phận QC · Mindra'),
@@ -143,9 +144,28 @@ describe('UserDetail', () => {
     expect(screen.queryByRole('button', { name: /xóa/i })).not.toBeInTheDocument();
   });
 
+  it('does not read the roles for a director without View on FIN-01 (QT-10a, TASK-1383)', async () => {
+    let reads = 0;
+    server.use(
+      http.get('*/api/backend/users/:id/company-roles', () => {
+        reads += 1;
+        return refuse(EApiErrorCode.PermissionDenied, 403);
+      }),
+    );
+    const { queryClient } = await renderAccount(withActions({ canEmergencyLock: true }));
+    expect(await screen.findByText(/Mindra/, { selector: 'p' })).toBeInTheDocument();
+    await waitFor(() => expect(queryClient.isFetching()).toBe(0));
+
+    expect(actionNames()).toEqual(['Khóa khẩn']);
+    expect(screen.queryByText('Vai trò theo pháp nhân')).not.toBeInTheDocument();
+    expect(reads).toBe(0);
+  });
+
   it('keeps the roles of a locked account on the page (H13)', async () => {
     await renderAccount(
       withActions({ canEdit: true, canUnlock: true }, { status: EUserAccountStatus.Locked }),
+      undefined,
+      [VIEW_USERS],
     );
     expect(actionNames()).toEqual(['Sửa', 'Mở khóa']);
     await waitFor(() =>
@@ -162,15 +182,19 @@ describe('UserDetail', () => {
 
   it('says so for an account without a role, a default company or the other details', async () => {
     server.use(http.get('*/api/backend/users/:id/company-roles', () => HttpResponse.json([])));
-    await renderAccount({
-      ...userDetailFixture,
-      roles: [],
-      selectableCompanies: [],
-      defaultCompanyId: null,
-      departmentName: null,
-      phone: null,
-      lastLoginAt: null,
-    });
+    await renderAccount(
+      {
+        ...userDetailFixture,
+        roles: [],
+        selectableCompanies: [],
+        defaultCompanyId: null,
+        departmentName: null,
+        phone: null,
+        lastLoginAt: null,
+      },
+      undefined,
+      [VIEW_USERS],
+    );
     expect(await screen.findByText('Chưa có vai trò ở pháp nhân nào')).toBeInTheDocument();
     expect(screen.getByText('Tự điền ở lần gán vai trò đầu tiên')).toBeInTheDocument();
     expect(screen.getAllByText('—')).toHaveLength(3);

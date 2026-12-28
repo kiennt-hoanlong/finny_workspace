@@ -13,6 +13,7 @@ import { createMemoryRouter } from 'react-router';
 import { RouterProvider } from 'react-router/dom';
 
 import { I18nProvider } from '@/i18n';
+import { isSessionElsewhere, learnWorkingCompanyMove, setWorkingCompanyMoveReader } from '@/lib';
 import {
   accountingOverviewFixture,
   companyPageFixture,
@@ -638,6 +639,61 @@ describe('home page of Kế toán and Kế toán trưởng (FIN-01 UC 4.1 bướ
     observer.disconnect();
     expect(underNewName.at(-1)).toContain('7 bút toán');
     expect(underNewName.filter((text) => text.includes('3 bút toán'))).toEqual([]);
+  });
+
+  it('does not ask for them once View is gone when the tab takes its company back (4.3, 3b)', async () => {
+    const { queryClient } = renderHome(chiefAccountant);
+    answerOverview(hoanLongOverview);
+    expect(await screen.findByText('3 bút toán')).toBeVisible();
+    let reads = 0;
+    server.use(
+      http.get('*/api/backend/accounting/overview', () => {
+        reads += 1;
+        return HttpResponse.json({ code: EApiErrorCode.PermissionDenied }, { status: 403 });
+      }),
+    );
+    // Another tab moved the session: a write of this one was refused and said so.
+    const removeReader = setWorkingCompanyMoveReader(async () =>
+      Promise.resolve({ movedCompany: 'Mindra', tabCompany: 'Hoàn Long' }),
+    );
+    await learnWorkingCompanyMove();
+    removeReader();
+    acceptSwitch({ [hoanLongFixture.id]: [VIEW_HR] });
+
+    await switchTo(/HL · Hoàn Long/, /Hoàn Long/);
+    await waitFor(() => expect(tileTitles()).not.toContain('Bút toán nháp'));
+    await waitFor(() => expect(queryClient.isMutating() + queryClient.isFetching()).toBe(0));
+
+    expect(screen.queryByText('3 bút toán')).not.toBeInTheDocument();
+    expect(isSessionElsewhere()).toBe(false);
+    expect(reads).toBe(0);
+  });
+
+  it('does not ask for the figures at a company that closes the books (TASK-1383)', async () => {
+    const { queryClient } = renderHome({
+      ...chiefAccountant,
+      roles: [
+        roleAt(hoanLongFixture, ECompanyRole.ChiefAccountant),
+        roleAt(mindraFixture, ECompanyRole.Hr),
+      ],
+    });
+    answerOverview(hoanLongOverview);
+    acceptSwitch({ [mindraFixture.id]: [VIEW_HR] });
+    expect(await screen.findByText('3 bút toán')).toBeVisible();
+    let reads = 0;
+    server.use(
+      http.get('*/api/backend/accounting/overview', () => {
+        reads += 1;
+        return HttpResponse.json({ code: EApiErrorCode.PermissionDenied }, { status: 403 });
+      }),
+    );
+
+    await switchTo(/HL · Hoàn Long/, /Mindra/);
+    await findTiles(HR_TILES);
+    await waitFor(() => expect(queryClient.isFetching()).toBe(0));
+
+    // The server would log a rejected access the user never made (QT-34 h).
+    expect(reads).toBe(0);
   });
 });
 

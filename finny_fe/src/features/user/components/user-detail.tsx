@@ -1,5 +1,7 @@
+import { EAuditModule, EPermissionAction } from '@finny/shared';
 import { useTranslation } from 'react-i18next';
 
+import { usePermission } from '@/features/access';
 import { useSessionQuery } from '@/features/auth';
 import { CompanyRolesSection } from '@/features/role';
 import { formatClockTime } from '@/lib';
@@ -21,11 +23,13 @@ import type { IUserDetail } from '@finny/shared';
  * The account page (FIN-01 UC 4.5; Figma 736:330071): name, status and the actions, the
  * temporary locks in force, the result of the last action, then the account's details and its
  * roles by company (UC 4.9; Figma 739:104622), with the change history in a tab beside them. The
- * roles stay on the page of a locked account (QT-10).
+ * roles stay on the page of a locked account (QT-10). They are for whoever holds View on FIN-01, as
+ * the history is: a director may open the page without it, only to lock in an emergency (QT-10a).
  */
 export const UserDetail = ({ user }: { user: IUserDetail }) => {
   const { t, i18n } = useTranslation('user');
   const actions = useUserActions(user, useArrivalNotices());
+  const canViewRoles = usePermission(EAuditModule.Fin01, EPermissionAction.View);
   const company = useSessionQuery().data?.activeCompany?.name;
   const formatTime = (iso: string): string => formatClockTime(new Date(iso), i18n.language);
 
@@ -65,7 +69,7 @@ export const UserDetail = ({ user }: { user: IUserDetail }) => {
       ))}
       <UserDetailTabs userId={user.id}>
         <UserInfoCard user={user} />
-        <CompanyRolesSection onNotice={actions.report} user={user} />
+        {canViewRoles ? <CompanyRolesSection onNotice={actions.report} user={user} /> : null}
       </UserDetailTabs>
     </div>
   );
