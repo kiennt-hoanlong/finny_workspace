@@ -55,7 +55,7 @@ Dữ liệu chung: ma trận quyền nạp sẵn trừ khi case nói khác. KT: 
 | E26 | QT-31.5 | Người giữ Quản trị ở Mindra và Quản lý ở Hoàn Long gõ thẳng /catalogs/accounts, /ledger/journal khi làm việc ở Hoàn Long | Bị đưa về, hộp dùng câu riêng dành cho vai trò Quản trị; mỗi địa chỉ đúng một dòng | PASS |  |
 | E27 | 4.3 bước 2a | Phát hiện thêm. Đang nhập đối tác chưa lưu, chọn pháp nhân khác trên thanh trên cùng | Hỏi "Dữ liệu chưa lưu sẽ mất. Vẫn chuyển pháp nhân?"; chưa chuyển | PASS |  |
 | E28 | QT-34 h | Trang Nhập đối tác đang tự đọc lại trong lúc nhập tệp; thẻ khác chuyển sang pháp nhân không cho xem | Lần đọc bị từ chối đầu tiên là lần cuối: dừng tự đọc lại, một dòng | PASS |  |
-| E29 | QT-34 h | Đang xem Lịch sử thay đổi của một tài khoản, thẻ khác chuyển sang pháp nhân không cho xem, bấm Xem thêm | Các dòng đang xem còn nguyên, bên dưới có câu báo và nút Tải lại | PASS |  |
+| E29 | QT-34 h | Đang xem Lịch sử thay đổi của một tài khoản, thẻ khác chuyển sang pháp nhân không cho xem, bấm Xem thêm | Thay cho danh sách là câu báo từ chối và nút Tải lại; không im lặng | PASS |  |
 | R01 | 5b, TASK-1317 | PR 1. Người không có vai trò gõ thẳng /system/users | Vẫn về Hồ sơ của tôi có hộp, một dòng | PASS |  |
 | R02 | 5c, TASK-1313 | PR 1. Người đã nghỉ việc gõ thẳng /system/users | Vẫn về Hồ sơ của tôi, không có hộp, một dòng | PASS |  |
 | R03 | — | PR 1. TQ mở bảy địa chỉ không cần ô quyền, kể cả /cash và một địa chỉ không có | Như trước khi sửa: không bị đưa về, không có hộp, không gửi lời báo | PASS |  |

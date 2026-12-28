@@ -659,7 +659,7 @@ describe('a page the server refuses to read, open by a session read before (QT-3
     },
   );
 
-  it('says below a list that it could not be read further (E29)', async () => {
+  it('tells the user who asked for more of a list that it was refused (E29)', async () => {
     signInAsHolder();
     server.use(
       http.get('*/api/backend/users/:id/history', () =>
@@ -682,6 +682,8 @@ describe('a page the server refuses to read, open by a session read before (QT-3
     await app.settle();
 
     expect(await screen.findByRole('button', { name: 'Tải lại' })).toBeInTheDocument();
+    // The history shows none of its rows once refused.
+    expect(screen.queryByRole('button', { name: 'Xem thêm' })).not.toBeInTheDocument();
     expect(app.router.state.location.pathname).toBe(ACCOUNT_PAGE);
   });
 

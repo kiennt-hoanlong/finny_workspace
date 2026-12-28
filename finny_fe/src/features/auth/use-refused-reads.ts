@@ -130,7 +130,7 @@ export const useRefusedReads = (): void => {
         const { query, action } = event;
         if (!isRefusedRead(query, action.error) || isWorkingCompanyChanging()) return;
         const isShown = query.state.data !== undefined;
-        // A list that could not be read further says so below what it has.
+        // Asked for by the user, as "Xem thêm" is: the list answers with the refusal.
         const isReplaced = isShown && !query.state.fetchMeta?.fetchMore;
         const release = isReplaced ? holdAnswer(query, action.error) : undefined;
         void readPermissionsAgain(queryClient, { visit, isShown }).then((refusedBy) => {
