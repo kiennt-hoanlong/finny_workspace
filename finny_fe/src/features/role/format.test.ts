@@ -61,6 +61,7 @@ describe('findDualRolePair', () => {
     { role: ECompanyRole.CompanyAdmin, name: 'Quản trị', block: null },
     { role: ECompanyRole.Cashier, name: 'Thủ quỹ', block: null },
   ];
+  const sayRole = (role: ECompanyRole): string => `said ${role}`;
   const refusal = (mentions: string[]) =>
     new ApiError(409, 'confirm', {
       code: EApiErrorCode.DualRoleConfirmationRequired,
@@ -68,13 +69,13 @@ describe('findDualRolePair', () => {
     });
 
   it('names the accounting role and Cashier of the question 3d', () => {
-    expect(findDualRolePair(refusal(['Kế toán trưởng']), options)).toEqual({
-      accounting: 'Kế toán trưởng',
-      cashier: 'Thủ quỹ',
+    expect(findDualRolePair(refusal(['Kế toán trưởng']), options, sayRole)).toEqual({
+      accounting: 'said CHIEF_ACCOUNTANT',
+      cashier: 'said CASHIER',
     });
   });
 
   it('has no pair for the administrator question 3g, which has no design', () => {
-    expect(findDualRolePair(refusal(['Quản trị']), options)).toBeNull();
+    expect(findDualRolePair(refusal(['Quản trị']), options, sayRole)).toBeNull();
   });
 });

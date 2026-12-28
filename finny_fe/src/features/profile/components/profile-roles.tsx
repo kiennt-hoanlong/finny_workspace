@@ -1,6 +1,7 @@
 import { ECompanyRole } from '@finny/shared';
 import { useTranslation } from 'react-i18next';
 
+import { useRoleNames } from '@/lib';
 import { DataGrid, GridBody, GridCell, GridHead, GridHeaderCell, GridRow } from '@mindra-ui';
 
 import { ProfileCard } from './profile-card';
@@ -20,6 +21,7 @@ interface IProfileRolesProps {
 /** "Vai trò tại từng pháp nhân" (FIN-01 UC 4.2, step 1): one row per role held at a company. */
 export const ProfileRoles = ({ roles, custodianOf = [], title, emptyText }: IProfileRolesProps) => {
   const { t } = useTranslation('profile');
+  const { nameOf } = useRoleNames();
   const sources = custodianOf.map(({ label }) => label).join(', ');
 
   return (
@@ -40,7 +42,7 @@ export const ProfileRoles = ({ roles, custodianOf = [], title, emptyText }: IPro
               {roles.map(({ companyId, companyName, role, roleName }) => (
                 <GridRow key={`${companyId}-${role}`}>
                   <GridCell>{companyName}</GridCell>
-                  <GridCell>{roleName}</GridCell>
+                  <GridCell>{nameOf(role, roleName)}</GridCell>
                   <GridCell>
                     {role === ECompanyRole.ReportViewer ? t('roles.reportViewerNote') : null}
                   </GridCell>

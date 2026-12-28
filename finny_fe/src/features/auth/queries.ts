@@ -17,6 +17,7 @@ export const authKeys = {
   companies: ['auth', 'companies'] as const,
   switchCompany: ['auth', 'switch-company'] as const,
   sessionEnd: ['auth', 'session-end'] as const,
+  sessionUserChanged: ['auth', 'session-user-changed'] as const,
   /** The checks a page waits for before it opens, one for each time it is opened. */
   pageChecks: ['auth', 'session-check', 'page'] as const,
   pageCheck: (visit: string) => [...authKeys.pageChecks, visit] as const,
@@ -35,6 +36,9 @@ export const sessionOptions = queryOptions({
   queryKey: authKeys.session,
   queryFn: () => getSessionUser(),
   staleTime: Infinity,
+  // Not even after a read that failed, which leaves it stale: a covered tab sends nothing.
+  refetchOnWindowFocus: false,
+  refetchOnReconnect: false,
 });
 
 /**
@@ -49,13 +53,26 @@ export const sessionEndOptions = queryOptions<ISessionEndNote | null>({
   gcTime: Infinity,
 });
 
+/**
+ * Whether the session of the browser was found to be of another user than the one this tab is open
+ * for. Never fetched, only written, and kept until the tab logs in again or leaves the session.
+ */
+export const sessionUserChangedOptions = queryOptions<boolean>({
+  queryKey: authKeys.sessionUserChanged,
+  queryFn: skipToken,
+  staleTime: Infinity,
+  gcTime: Infinity,
+});
+
 export const workingCompaniesOptions = queryOptions({
   queryKey: authKeys.companies,
   queryFn: getWorkingCompanies,
 });
 
 const readFailure = (error: unknown): TSessionCheck => {
-  if (isApiError(error, 401)) return { outcome: ESessionCheck.Ended };
+  if (isApiError(error, 401) || hasErrorCode(error, EApiErrorCode.SessionUserChanged)) {
+    return { outcome: ESessionCheck.Ended };
+  }
   if (hasErrorCode(error, EApiErrorCode.ResignedProfileOnly)) {
     return { outcome: ESessionCheck.Resigned };
   }

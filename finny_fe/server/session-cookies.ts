@@ -22,19 +22,30 @@ export interface IAuthCookie {
   };
 }
 
-/** Seconds until a JWT's `exp` (read without verifying: the backend verifies on every call). */
-const getSecondsUntilExpiry = (token: string, fallback: number): number => {
+/** One claim of a JWT, read without verifying: the backend verifies on every call. */
+const readClaim = (token: string, name: string): unknown => {
   try {
     const [, payload = ''] = token.split('.');
     const claims: unknown = JSON.parse(Buffer.from(payload, 'base64url').toString('utf8'));
-    if (typeof claims === 'object' && claims !== null && 'exp' in claims) {
-      const { exp } = claims;
-      if (typeof exp === 'number') return Math.max(Math.floor(exp - Date.now() / 1000), 1);
-    }
+    return typeof claims === 'object' && claims !== null
+      ? (claims as Record<string, unknown>)[name]
+      : undefined;
   } catch {
-    // Not a readable JWT: use the fallback.
+    // Not a readable JWT: it claims nothing.
+    return undefined;
   }
-  return fallback;
+};
+
+/** Seconds until a JWT's `exp`. */
+const getSecondsUntilExpiry = (token: string, fallback: number): number => {
+  const exp = readClaim(token, 'exp');
+  return typeof exp === 'number' ? Math.max(Math.floor(exp - Date.now() / 1000), 1) : fallback;
+};
+
+/** The user a token was given to; `null` without a token, or when it does not say. */
+export const readTokenUserId = (token: string | undefined): string | null => {
+  const userId = token ? readClaim(token, 'sub') : undefined;
+  return typeof userId === 'string' ? userId : null;
 };
 
 const composeCookie = (name: string, value: string, maxAge: number): IAuthCookie => ({

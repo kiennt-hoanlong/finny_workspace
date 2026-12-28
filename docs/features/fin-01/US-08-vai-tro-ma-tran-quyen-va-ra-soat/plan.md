@@ -220,3 +220,13 @@ Câu 12, 13, 14 của story: chủ dự án chốt 2026-12-25, theo đề xuất
 - **Câu MSG-CHUNG-02 nêu vai trò Quản trị** (tên hiển thị hiện tại): chỉ vai trò này sửa được tên, mô tả vai trò (QT-32). Hàm dùng chung chỉ nêu vai trò khi người đó giữ đúng một vai trò tại pháp nhân đang làm việc nên không dùng phần vai trò của nó.
 - **Danh sách mục menu** gồm 14 mục menu trái, 8 tab Quản trị, 15 mục trang Danh mục, 2 mục menu tài khoản (kể cả "Đăng xuất"). Bỏ "Tổng hợp" vì app không còn. Tên các nhóm ở trang Danh mục và chữ "Quản trị" trên thanh tab là tiêu đề, không phải mục.
 - **Rời trang khi hộp Sửa có chữ chưa lưu** (mục 6 dòng 19 g): react-router chỉ có một blocker một lúc nên blocker của ma trận đọc `hasUnsavedChanges()`, nơi hộp Sửa cũng đăng ký. Ma trận có ô chưa lưu thì hỏi câu của ma trận, không thì hỏi MSG-CHUNG-37. Đường về màn hình đăng nhập không bị chặn: trước đây phiên hết hạn khi ma trận có ô chưa lưu thì câu hỏi rời trang giữ người dùng lại.
+
+## Tên vai trò ở giao diện tiếng Anh (28/12/2026, PR #192)
+
+Chủ dự án yêu cầu: vai trò có sẵn phải có chữ tiếng Anh. Đặc tả chỉ có tên gốc tiếng Việt (QT-24 a) và không nói về giao diện tiếng Anh.
+
+- Vai trò còn giữ tên gốc thì hiện theo `common:companyRole`, mô tả gốc theo `role:description`. Tên hoặc mô tả đã được Quản trị sửa thì hiện đúng chữ đã gõ. Hai phần xét riêng.
+- Một chỗ dùng chung: `src/lib/role-name.ts`. So theo mã vai trò kèm tên, không dò theo chữ: khi Thủ quỹ đã đổi tên thì vai trò khác đặt được tên "Thủ quỹ". Riêng lịch sử của người dùng chỉ có chữ, nhưng vai trò đã đổi tên luôn kèm tên gốc trong ngoặc nên không nhầm được. Câu "tên đã được dùng" trích đúng tên đang lưu.
+- Không đổi máy chủ, không đổi schema. Ô nhập trong hộp Sửa và lịch sử đổi tên của vai trò giữ chữ đang lưu, vì đó là dữ liệu.
+- Tin nhắn và email do máy chủ soạn vẫn bằng tiếng Việt như mọi tin khác.
+- Giới hạn: máy chủ chỉ so tên với tên đang lưu, nên Quản trị vẫn đặt được tên "Accountant" cho một vai trò khác.

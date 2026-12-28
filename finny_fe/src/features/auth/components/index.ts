@@ -6,6 +6,7 @@ export * from './login-notice';
 export * from './password-change-gate';
 export * from './require-auth';
 export * from './session-gate';
+export * from './session-user-changed-notice';
 export * from './user-menu';
 export * from './company-switcher';
 export * from './confirm-password-dialog';

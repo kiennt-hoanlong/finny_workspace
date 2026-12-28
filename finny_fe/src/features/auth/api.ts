@@ -1,9 +1,12 @@
+import { EApiErrorCode } from '@finny/shared';
+
 import {
   apiClient,
   AUTH_ENDPOINTS,
   BFF_AUTH_ENDPOINTS,
   bffClient,
   emptyResponseSchema,
+  hasErrorCode,
 } from '@/lib';
 
 import { SESSION_CHECK_TIMEOUT_MS } from './config';
@@ -36,10 +39,15 @@ export const changePassword = async (input: IChangePasswordInput): Promise<void>
 
 /**
  * Who is signed in, according to the backend (GET /auth/me). `apiClient` refreshes an expired
- * session first. Fails closed: a 401 or an unreachable backend both mean "no user".
+ * session first. Fails closed: a 401 or an unreachable backend both mean "no user". Only a session
+ * of someone else rejects: the cache then keeps the user this tab is open for, whose email the
+ * login page fills in.
  */
 export const getSessionUser = async (timeoutMs?: number): Promise<TAuthUser | null> =>
-  apiClient(AUTH_ENDPOINTS.me, authUserSchema, { timeoutMs }).catch(() => null);
+  apiClient(AUTH_ENDPOINTS.me, authUserSchema, { timeoutMs }).catch((error: unknown) => {
+    if (hasErrorCode(error, EApiErrorCode.SessionUserChanged)) throw error;
+    return null;
+  });
 
 /**
  * Whether the session still stands (GET /auth/session): resolves, or rejects as any request would.

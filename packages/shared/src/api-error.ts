@@ -40,6 +40,11 @@ export const EApiErrorCode = {
   SessionNotFound: 'SESSION_NOT_FOUND',
   /** The session in use ends by logging out, not from the list of sessions. */
   CannotEndCurrentSession: 'CANNOT_END_CURRENT_SESSION',
+  /**
+   * 409, from the server of the web application alone: the tab was opened for another user than the
+   * one the cookies of the request belong to. Someone else has logged in on this browser since.
+   */
+  SessionUserChanged: 'SESSION_USER_CHANGED',
   InvalidRefreshToken: 'INVALID_REFRESH_TOKEN',
   /**
    * 401: a role was given to or taken from the user, which ended the session (FIN-01 UC 4.1, 6a).

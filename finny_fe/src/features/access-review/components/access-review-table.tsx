@@ -4,7 +4,7 @@ import { useNavigate } from 'react-router';
 import { getUserPath } from '@/features/user';
 import { cn, DataGrid, GridBody, GridCell, GridHead, GridHeaderCell, GridRow } from '@mindra-ui';
 
-import { composeReviewNotes, formatReviewDate, joinReviewNotes } from '../format';
+import { composeReviewNotes, formatReviewDate, formatReviewRole, joinReviewNotes } from '../format';
 import { AccessReviewUser } from './access-review-user';
 import styles from './access-review.module.css';
 import { AccountStatusBadge } from './account-status-badge';
@@ -24,6 +24,7 @@ export interface IAccessReviewRowsProps {
  */
 export const AccessReviewTable = ({ rows, className }: IAccessReviewRowsProps) => {
   const { t } = useTranslation('accessReview');
+  const { t: tCommon } = useTranslation('common');
   const navigate = useNavigate();
   // The name is a link of its own: a click on it must not open the page a second time.
   const openUser = async (
@@ -69,7 +70,7 @@ export const AccessReviewTable = ({ rows, className }: IAccessReviewRowsProps) =
                 {row.accountStatus ? <AccountStatusBadge status={row.accountStatus} /> : null}
               </GridCell>
               <GridCell className={styles.wideOnly}>{row.companyName}</GridCell>
-              <GridCell>{row.roleName}</GridCell>
+              <GridCell>{formatReviewRole(row, tCommon)}</GridCell>
               <GridCell>{joinReviewNotes(composeReviewNotes(row, t))}</GridCell>
               <GridCell className={styles.wideOnly}>{row.assignedByName}</GridCell>
               <GridCell className={styles.wideOnly}>{formatReviewDate(row.assignedAt)}</GridCell>

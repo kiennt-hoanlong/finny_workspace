@@ -4,6 +4,7 @@ import { ROLE_DESCRIPTION_MAX_LENGTH, ROLE_NAME_MAX_LENGTH } from '@finny/shared
 import { useTranslation } from 'react-i18next';
 
 import { LeaveFormQuestion } from '@/features/approval';
+import { useRoleNames } from '@/lib';
 import {
   Button,
   Callout,
@@ -38,6 +39,7 @@ interface IEditRoleDialogProps {
  */
 export const EditRoleDialog = ({ summary, onClose, onSaved }: IEditRoleDialogProps) => {
   const { t } = useTranslation('role');
+  const { nameOf } = useRoleNames();
   const id = useId();
   const form = useEditRole(summary, onSaved);
   const [isAskingToLeave, setIsAskingToLeave] = useState(false);
@@ -74,7 +76,7 @@ export const EditRoleDialog = ({ summary, onClose, onSaved }: IEditRoleDialogPro
         <form noValidate className={styles.dialogForm} onSubmit={form.submit}>
           <DialogHeader>
             <DialogTitle className={styles.wrap}>
-              {t('edit.title', { role: summary.name })}
+              {t('edit.title', { role: nameOf(summary.role, summary.name) })}
             </DialogTitle>
             <DialogDescription>{t('edit.description')}</DialogDescription>
           </DialogHeader>

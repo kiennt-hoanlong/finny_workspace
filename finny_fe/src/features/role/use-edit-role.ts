@@ -1,11 +1,22 @@
 import { useState } from 'react';
 
-import { EApiErrorCode, ROLE_DESCRIPTION_MAX_LENGTH, ROLE_NAME_MAX_LENGTH } from '@finny/shared';
+import {
+  EApiErrorCode,
+  ECompanyRole,
+  ROLE_DESCRIPTION_MAX_LENGTH,
+  ROLE_NAME_MAX_LENGTH,
+} from '@finny/shared';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 
-import { getErrorTextKey, hasErrorCode, isConnectionLost, useUnsavedChanges } from '@/lib';
+import {
+  getErrorTextKey,
+  hasErrorCode,
+  isConnectionLost,
+  useRoleNames,
+  useUnsavedChanges,
+} from '@/lib';
 
 import { findRoleChange, getErrorMentions } from './format';
 import { useUpdateRole } from './hooks';
@@ -33,6 +44,7 @@ const FIELDS = {
  */
 export const useEditRole = (summary: IRoleSummary, onSaved: (name: string) => void) => {
   const { t } = useTranslation(['role', 'common']);
+  const { nameOf } = useRoleNames();
   // What the form opened on, whatever the page reads again behind it: a save is refused when the
   // role has been saved since (mục 6 dòng 7).
   const [expected] = useState<IRoleReading>(() => ({
@@ -57,7 +69,15 @@ export const useEditRole = (summary: IRoleSummary, onSaved: (name: string) => vo
     if (!error || nameRefusal) return undefined;
     if (isConnectionLost(error)) return t('edit.error.connectionLost');
     const roleChange = findRoleChange(error);
-    if (roleChange) return t(roleChange.key, roleChange.values);
+    if (roleChange) {
+      const { role = '', holds = '' } = roleChange.values;
+      return t(roleChange.key, {
+        ...roleChange.values,
+        role: nameOf(summary.role, role),
+        // Only an administrator edits a role (QT-32): the server names that role alone.
+        holds: nameOf(ECompanyRole.CompanyAdmin, holds),
+      });
+    }
     const key = getErrorTextKey(error);
     return key === 'error.unexpected' ? t('edit.error.notSaved') : t(key, { ns: 'common' });
   };

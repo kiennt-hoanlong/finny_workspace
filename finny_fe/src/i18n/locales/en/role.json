@@ -1,4 +1,15 @@
 {
+  "description": {
+    "REQUESTER": "Prepares receipt and payment requests",
+    "ACCOUNTANT": "Does the accounting work",
+    "CHIEF_ACCOUNTANT": "Heads the accounting department",
+    "MANAGER": "Manages a department",
+    "CEO": "Runs the company",
+    "COMPANY_ADMIN": "Manages user accounts and permissions",
+    "REPORT_VIEWER": "Only views the figures",
+    "CASHIER": "Keeps the cash fund",
+    "HR": "Looks after the employee records"
+  },
   "module": {
     "FIN-01": "System administration",
     "FIN-01-HR": "Employees and departments",

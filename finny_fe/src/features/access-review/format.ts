@@ -1,6 +1,7 @@
 import { EApiErrorCode, EAttentionNote } from '@finny/shared';
 
 import {
+  formatRoleName,
   formatVnDate,
   formatVnDateTime,
   formatVnDateTimeSeconds,
@@ -11,6 +12,12 @@ import {
 
 import type { IAccessReviewRow, IReviewSession } from '@finny/shared';
 import type { TFunction } from 'i18next';
+
+/** The role of a row, if it is about one; `t` of `useTranslation('common')`. */
+export const formatReviewRole = (
+  { role, roleName }: IAccessReviewRow,
+  t: TFunction<'common'>,
+): string => (role && roleName ? formatRoleName(role, roleName, t) : '');
 
 /** A day the API sends as an ISO string, as `dd/MM/yyyy` in Vietnam time. */
 export const formatReviewDate = (iso: string | null): string =>

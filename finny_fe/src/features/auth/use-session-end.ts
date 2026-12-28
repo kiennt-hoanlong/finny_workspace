@@ -5,7 +5,7 @@ import { useLocation, useNavigate } from 'react-router';
 
 import { getSessionEnd, onSessionEnd } from '@/lib';
 
-import { authKeys, sessionEndOptions, sessionOptions } from './queries';
+import { authKeys, sessionEndOptions, sessionOptions, sessionUserChangedOptions } from './queries';
 import { leaveEndedSession, rememberSessionEnd } from './session-cache';
 
 import type { ISessionEndNote } from './types';
@@ -19,6 +19,7 @@ export const useSessionEndNote = (): ISessionEndNote | null =>
  * the session and opens the login page, which says so. A visitor who never signed in has no user
  * in the cache, so nothing happens for them. Neither has a page just loaded: when the server
  * refused a session the browser still held, that is only remembered, and `RequireAuth` says it.
+ * A tab covered because someone else logged in stays where it is: the user chooses the way out.
  */
 export const useSessionEndRedirect = (): void => {
   const navigate = useNavigate();
@@ -30,6 +31,7 @@ export const useSessionEndRedirect = (): void => {
   useEffect(
     () =>
       onSessionEnd(() => {
+        if (queryClient.getQueryData(sessionUserChangedOptions.queryKey)) return;
         const { hadSession, isRoleChange } = getSessionEnd();
         if (queryClient.getQueryData(sessionOptions.queryKey)) {
           const next = `${pathname}${search}`;

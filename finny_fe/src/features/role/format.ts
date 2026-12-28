@@ -4,6 +4,7 @@ import {
   ECompanyRole,
   EPermissionAction,
   hasCell,
+  ROLE_SEEDED_DESCRIPTIONS,
 } from '@finny/shared';
 import { z } from 'zod';
 
@@ -12,6 +13,7 @@ import { formatVnDate, formatVnMomentText, hasErrorCode, isApiError } from '@/li
 import { MATRIX_ACTIONS } from './config';
 
 import type { EAuditModule, IRoleCellChange, IRoleMatrixCell, IRoleOption } from '@finny/shared';
+import type { TFunction } from 'i18next';
 
 import type { TCellChanges, TCellKey } from './types';
 
@@ -80,6 +82,17 @@ export const findRoleChange = (
   };
 };
 
+/**
+ * What a role is for, as `formatRoleName` says its name: the description it came with in the
+ * language of the app, one an administrator wrote as typed.
+ */
+export const formatRoleDescription = (
+  role: ECompanyRole,
+  description: string | null,
+  t: TFunction<'role'>,
+): string | null =>
+  description === ROLE_SEEDED_DESCRIPTIONS[role] ? t(`description.${role}`) : description;
+
 /** A date of the API (`yyyy-MM-dd`) as the sentences write it. */
 export const formatRoleDate = (iso: string): string => formatVnDate(new Date(iso));
 
@@ -99,16 +112,21 @@ const ACCOUNTING_ROLES: readonly ECompanyRole[] = [
 export const findDualRolePair = (
   error: unknown,
   options: IRoleOption[],
+  sayRole: (role: ECompanyRole) => string,
 ): { accounting: string; cashier: string } | null => {
   if (!hasErrorCode(error, EApiErrorCode.DualRoleConfirmationRequired)) return null;
-  const mentioned = getErrorMentions(error).map(
-    (name) => options.find((option) => option.name === name)?.role,
+  const mentions = getErrorMentions(error);
+  const accounting = mentions.flatMap((name) =>
+    options.flatMap((option) =>
+      option.name === name && ACCOUNTING_ROLES.includes(option.role) ? [option.role] : [],
+    ),
   );
-  const cashier = options.find(({ role }) => role === ECompanyRole.Cashier);
-  const isAccountingPair =
-    mentioned.length > 0 && mentioned.every((role) => role && ACCOUNTING_ROLES.includes(role));
-  if (!isAccountingPair || !cashier) return null;
-  return { accounting: joinNames(getErrorMentions(error)), cashier: cashier.name };
+  const isAccountingPair = mentions.length > 0 && accounting.length === mentions.length;
+  if (!isAccountingPair || !options.some(({ role }) => role === ECompanyRole.Cashier)) return null;
+  return {
+    accounting: joinNames(accounting.map(sayRole)),
+    cashier: sayRole(ECompanyRole.Cashier),
+  };
 };
 
 export const composeCellKey = (module: EAuditModule, action: EPermissionAction): TCellKey =>

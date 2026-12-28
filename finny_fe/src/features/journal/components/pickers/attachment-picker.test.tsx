@@ -3,6 +3,7 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 
+import { setSessionUserReader } from '@/lib';
 import { renderWithProviders, server, uploadedJournalFileFixture } from '@/test-utils';
 
 import { AttachmentPicker } from './attachment-picker';
@@ -140,6 +141,23 @@ describe('AttachmentPicker', () => {
     expect(await screen.findByText(FIVE_FILES_ONLY.message)).toBeInTheDocument();
     await waitFor(() => expect(getSaved()).toBe('kept-a kept-b kept-c kept-d sf-1'));
     expect(getSent()).toBe(1);
+  });
+
+  it('sends no more of the files once another user logged in on the tab (FIN-01 QT-08 d)', async () => {
+    let userId = 'u-1';
+    const stop = setSessionUserReader(() => userId);
+    const upload = vi.fn(() => {
+      userId = 'u-2';
+      return HttpResponse.json(uploadedJournalFileFixture, { status: 201 });
+    });
+    server.use(http.post('*/journal-entries/attachments/upload', upload));
+    renderWithProviders(<Harness />, { locale: 'vi' });
+
+    await userEvent.upload(getInput(), [makeFile('a.pdf'), makeFile('b.pdf')]);
+
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Lưu' })).toBeEnabled());
+    expect(upload).toHaveBeenCalledTimes(1);
+    stop();
   });
 
   it('says the upload failed and keeps the file out of the list (FIN-21 UC 4.5 5a)', async () => {

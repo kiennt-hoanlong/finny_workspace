@@ -2,7 +2,7 @@ import { useRef, useState } from 'react';
 
 import { useTranslation } from 'react-i18next';
 
-import { getVnTodayIso, saveWorkbook } from '@/lib';
+import { getVnTodayIso, holdSessionUser, saveWorkbook } from '@/lib';
 
 import { buildAccountExportSheets, getAccountExportFileName } from './account-export-workbook';
 import { useExportAccountsMutation, useRecordAccountExportMutation } from './hooks';
@@ -44,6 +44,7 @@ export const useAccountExport = (): IAccountExport => {
     setIsExporting(true);
     setFailure(null);
     setExportedCount(null);
+    const isSameUser = holdSessionUser();
     try {
       const data = await mutateAsync(filter);
       const isWritten = await saveWorkbook(
@@ -57,6 +58,7 @@ export const useAccountExport = (): IAccountExport => {
         setFailure({ step: 'write' });
         return;
       }
+      if (!isSameUser()) return;
       await record.mutateAsync(filter).then(
         () => setExportedCount(data.rows.length),
         (error: unknown) => setFailure({ step: 'log', error }),

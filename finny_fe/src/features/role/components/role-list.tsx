@@ -4,8 +4,10 @@ import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 
 import { APP_PATHS } from '@/constants';
+import { useRoleNames } from '@/lib';
 import { Card, cn } from '@mindra-ui';
 
+import { formatRoleDescription } from '../format';
 import styles from './role-matrix.module.css';
 
 import type { ECompanyRole, IRoleSummary } from '@finny/shared';
@@ -31,6 +33,7 @@ const composeReviewLink = (role: ECompanyRole, companyId: string | undefined): s
  */
 export const RoleList = ({ roles, selected, companyId, onSelect }: IRoleListProps) => {
   const { t } = useTranslation('role');
+  const { nameOf } = useRoleNames();
   const titleId = useId();
 
   return (
@@ -47,17 +50,17 @@ export const RoleList = ({ roles, selected, companyId, onSelect }: IRoleListProp
               <button
                 aria-current={role === selected ? 'true' : undefined}
                 aria-describedby={`${titleId}-${role}`}
-                aria-label={name}
+                aria-label={nameOf(role, name)}
                 className={styles.roleButton}
                 onClick={() => onSelect(role)}
                 type="button"
               >
-                <span className="mindra-text-sm-medium">{name}</span>
+                <span className="mindra-text-sm-medium">{nameOf(role, name)}</span>
                 <span
                   className={cn(styles.muted, 'mindra-text-xs-regular')}
                   id={`${titleId}-${role}`}
                 >
-                  {description}
+                  {formatRoleDescription(role, description, t)}
                 </span>
               </button>
               <Link

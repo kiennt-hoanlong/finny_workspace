@@ -1,10 +1,11 @@
-import { StrictMode } from 'react';
+import { isValidElement, StrictMode } from 'react';
 
 import {
   composePermissionCode,
   EApiErrorCode,
   EAuditModule,
   EPermissionAction,
+  SESSION_USER_HEADER,
 } from '@finny/shared';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
@@ -12,9 +13,11 @@ import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { createMemoryRouter } from 'react-router';
 import { RouterProvider } from 'react-router/dom';
+import { z } from 'zod';
 
-import { SessionGate } from '@/features/auth';
+import { RequireAuth, SessionGate } from '@/features/auth';
 import { I18nProvider } from '@/i18n';
+import { apiClient } from '@/lib';
 import {
   hoanLongFixture,
   mindraFixture,
@@ -30,7 +33,8 @@ import { routes } from './router';
 import type { IScreenCheckInput } from '@finny/shared';
 import type { RouteObject } from 'react-router';
 
-const { InvalidRefreshToken, ResignedProfileOnly, SessionEndedByRoleChange } = EApiErrorCode;
+const { InvalidRefreshToken, ResignedProfileOnly, SessionEndedByRoleChange, SessionUserChanged } =
+  EApiErrorCode;
 
 /** The two sentences of UC 4.1, 6a. */
 const ENDED = 'Phiên đăng nhập đã kết thúc. Hãy đăng nhập lại';
@@ -575,6 +579,401 @@ describe('someone who resigned, on a session opened before (5c)', () => {
   });
 });
 
+describe('a tab still open for a user after someone else logged in, in another tab (US-17)', () => {
+  /** Whose session the cookies hold; `null` for none. The tabs of a browser share them. */
+  let cookieUser: string | null;
+  /** Every request of the tab, those to the server of this app included. */
+  let sent: string[];
+  const recordSent = ({ request }: { request: Request }): void => {
+    sent.push(`${request.method} ${new URL(request.url).pathname}`);
+  };
+  const LOGOUT = 'POST /api/auth/logout';
+
+  const readMark = (request: Request): string | null => request.headers.get(SESSION_USER_HEADER);
+  const refuse = (): Response => HttpResponse.json({ code: SessionUserChanged }, { status: 409 });
+
+  /** What the server of this app does before anything else; tested on its own in `server/`. */
+  const compareUsers = (): void =>
+    server.use(
+      http.post('*/api/auth/logout', () => {
+        cookieUser = null;
+        return new HttpResponse(null, { status: 204 });
+      }),
+      http.all(/\/api\/(backend\/.*|auth\/(refresh|change-password))$/, ({ request }) => {
+        const mark = readMark(request);
+        return mark && cookieUser && mark !== cookieUser ? refuse() : undefined;
+      }),
+    );
+  const beInBrowser = (user = signedInUser): void => {
+    cookieUser = user.id;
+    beSignedIn(user);
+    compareUsers();
+  };
+  /** Someone logs in, in another tab. */
+  const changeUser = (user = otherUser): void => {
+    cookieUser = user.id;
+    sent = [];
+    calls = [];
+  };
+
+  const findCover = async (): Promise<HTMLElement> => {
+    expect(await screen.findByRole('button', { name: 'Đăng xuất' })).toBeInTheDocument();
+    return screen.getByRole('status');
+  };
+  /** The whole frame is gone, with the name, the menu and the data of the user before. */
+  const expectCover = async (): Promise<void> => {
+    expect(await findCover()).toHaveTextContent(ENDED);
+    expect(screen.getByRole('button', { name: 'Đăng nhập' })).toBeInTheDocument();
+    expect(screen.queryByRole('navigation')).not.toBeInTheDocument();
+    expect(screen.queryByRole('banner')).not.toBeInTheDocument();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(screen.queryByLabelText('Mật khẩu')).not.toBeInTheDocument();
+    expect(document.body).not.toHaveTextContent(signedInUser.name);
+    expect(document.body).not.toHaveTextContent(signedInUser.email);
+  };
+  /** The tab comes to the front: what is on screen is read again. */
+  const bringToFront = async (): Promise<void> =>
+    act(async () => {
+      fireEvent(window, new Event('visibilitychange'));
+    });
+  const expectNothingSent = async (settle: () => Promise<void>): Promise<void> => {
+    await settle();
+    expect(sent).toEqual([]);
+  };
+  const openCovered = async () => {
+    const app = await openHome();
+    changeUser();
+    await clickMenu('Danh mục');
+    await expectCover();
+    await app.settle();
+    sent = [];
+    return app;
+  };
+
+  beforeEach(() => {
+    sent = [];
+    server.events.on('request:start', recordSent);
+    beInBrowser();
+  });
+
+  afterEach(() => {
+    server.events.removeListener('request:start', recordSent);
+  });
+
+  it('sends the user it is open for from the first request after the login', async () => {
+    cookieUser = null;
+    endSession(EApiErrorCode.Unauthenticated);
+    renderApp('/login');
+    acceptLogin(otherUser);
+    const marks: (string | null)[] = [];
+    const recordMark = ({ request }: { request: Request }): void => {
+      if (request.url.includes('/api/backend/')) marks.push(readMark(request));
+    };
+    await screen.findByLabelText('Email');
+    server.events.on('request:start', recordMark);
+    try {
+      await logIn(otherUser.email);
+      expect(await screen.findByRole('heading', { name: 'Finny' })).toBeInTheDocument();
+      await waitFor(() => expect(marks.length).toBeGreaterThan(0));
+      expect(new Set(marks)).toEqual(new Set([otherUser.id]));
+    } finally {
+      server.events.removeListener('request:start', recordMark);
+    }
+  });
+
+  it('is covered on the next navigation, and the page asked for is never read (H02)', async () => {
+    const { settle } = await openHome();
+
+    changeUser();
+    await clickMenu('Danh mục');
+
+    await expectCover();
+    expect(screen.queryByRole('heading', { name: 'Danh mục' })).not.toBeInTheDocument();
+    expect(new Set(calls)).toEqual(new Set([CHECK]));
+    sent = [];
+    await expectNothingSent(settle);
+  });
+
+  it('is covered by a read in the background, where it is (H03)', async () => {
+    const { router, go, settle } = await openHome();
+    await go('/system/users');
+    await screen.findByRole('heading', { level: 1, name: 'Người dùng' });
+    await settle();
+
+    changeUser();
+    await bringToFront();
+
+    await expectCover();
+    expect(router.state.location.pathname).toBe('/system/users');
+    expect(document.title).not.toContain('Người dùng');
+    sent = [];
+    await bringToFront();
+    await expectNothingSent(settle);
+  });
+
+  it('is covered by a write that is refused (H01)', async () => {
+    const saved = vi.fn();
+    const { settle } = renderApp('/profile');
+    server.use(
+      http.patch('*/api/backend/me/profile', () => {
+        saved();
+        return HttpResponse.json({});
+      }),
+    );
+    compareUsers();
+    const box = await screen.findByLabelText('Số điện thoại');
+    await settle();
+    await userEvent.clear(box);
+    await userEvent.type(box, '0900000017');
+
+    changeUser();
+    await userEvent.click(screen.getByRole('button', { name: 'Lưu' }));
+
+    await expectCover();
+    expect(sent).toEqual(['PATCH /api/backend/me/profile']);
+    expect(saved).not.toHaveBeenCalled();
+  });
+
+  it('is covered once by several refusals together, with nothing else said (E07)', async () => {
+    const { router, go, settle } = await openHome();
+    await go('/system/users');
+    await screen.findByRole('heading', { level: 1, name: 'Người dùng' });
+    await settle();
+    const visited = vi.fn();
+    router.subscribe(visited);
+
+    changeUser();
+    await act(async () =>
+      Promise.all([
+        bringToFront(),
+        apiClient('/users', z.unknown(), { method: 'POST', body: '{}' }).catch(() => undefined),
+      ]),
+    );
+
+    await expectCover();
+    expect(sent.length).toBeGreaterThan(2);
+    expect(visited).not.toHaveBeenCalled();
+    sent = [];
+    await expectNothingSent(settle);
+  });
+
+  it('logs out whoever the browser holds the session of (H04, E22)', async () => {
+    const { router } = await openCovered();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Đăng xuất' }));
+
+    expect(await screen.findByLabelText('Mật khẩu')).toHaveValue('');
+    expect(sent).toEqual([LOGOUT]);
+    expect(cookieUser).toBeNull();
+    expect(router.state.location.pathname + router.state.location.search).toBe('/login');
+    expect(screen.queryByRole('status')).not.toBeInTheDocument();
+  });
+
+  it('opens the login page all the same when the logout gets no answer (R05)', async () => {
+    await openCovered();
+    server.use(http.post('*/api/auth/logout', () => HttpResponse.json({}, { status: 504 })));
+
+    await userEvent.click(screen.getByRole('button', { name: 'Đăng xuất' }));
+
+    expect(await screen.findByLabelText('Mật khẩu')).toBeInTheDocument();
+  });
+
+  it('still knows the user when the session itself was being read again (H05)', async () => {
+    beInBrowser();
+    const { queryClient, settle } = await openHome();
+    changeUser();
+
+    await act(async () => queryClient.invalidateQueries({ queryKey: ['auth', 'session'] }));
+    await expectCover();
+    await settle();
+    sent = [];
+    // The tab is brought to the front again.
+    fireEvent(document, new Event('visibilitychange', { bubbles: true }));
+    await settle();
+    expect(sent).toEqual([]);
+    await userEvent.click(screen.getByRole('button', { name: 'Đăng nhập' }));
+
+    await expectLogin(ENDED);
+  });
+
+  it('leads to the login page and back, leaving the other session alone (H05, H06)', async () => {
+    const { router, settle } = await openCovered();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Đăng nhập' }));
+    await expectLogin(ENDED);
+    expect(sent).toEqual([]);
+    expect(cookieUser).toBe(otherUser.id);
+
+    server.use(
+      http.post('*/api/auth/login', () => {
+        cookieUser = signedInUser.id;
+        return HttpResponse.json({ user: signedInUser, notice: null });
+      }),
+    );
+    await logIn(signedInUser.email);
+
+    expect(await screen.findByRole('heading', { name: 'Danh mục', level: 1 })).toBeInTheDocument();
+    await settle();
+    expect(router.state.location.pathname).toBe('/catalogs');
+    expect(screen.getByRole('button', { name: ACCOUNT })).toBeInTheDocument();
+  });
+
+  it('stays covered on Back and Forward, asking nothing (E04)', async () => {
+    const { go, settle } = await openCovered();
+
+    await go(-1);
+    await expectCover();
+    await go(1);
+    await expectCover();
+
+    await expectNothingSent(settle);
+  });
+
+  it('stays covered when the cookies are of the first user again (E18)', async () => {
+    const { go, settle } = await openCovered();
+
+    changeUser(signedInUser);
+    await go('/');
+
+    await expectCover();
+    await expectNothingSent(settle);
+  });
+
+  it('stays covered when a request sent before is told that the session ended', async () => {
+    const { router } = await openCovered();
+    endSession();
+
+    await act(async () => apiClient('/late', z.unknown()).catch(() => undefined));
+
+    await expectCover();
+    expect(router.state.location.pathname).toBe('/catalogs');
+  });
+
+  it('drops a dialog and input not saved, and logs out without a question (E08)', async () => {
+    server.use(http.get('*/api/backend/roles', () => HttpResponse.json(roleMatrixPageFixture)));
+    compareUsers();
+    const { settle } = renderApp('/system/roles');
+    const [box] = await screen.findAllByRole('checkbox', { checked: false });
+    if (!box) throw new Error('The matrix has no cell to switch on');
+    await userEvent.click(box);
+    await settle();
+    await clickMenu('Tổng quan');
+    expect(await screen.findByRole('dialog')).toBeInTheDocument();
+
+    changeUser();
+    await bringToFront();
+    await expectCover();
+    await userEvent.click(screen.getByRole('button', { name: 'Đăng xuất' }));
+
+    expect(await screen.findByLabelText('Mật khẩu')).toBeInTheDocument();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('never shows a page again that the browser brings back from its memory (E03)', async () => {
+    const { settle } = renderApp('/system/users');
+    const title = await screen.findByRole('heading', { level: 1, name: 'Người dùng' });
+    await settle();
+    fireEvent(window, Object.assign(new Event('pagehide'), { persisted: true }));
+    changeUser();
+    fireEvent(window, Object.assign(new Event('pageshow'), { persisted: true }));
+
+    expect(title).not.toBeVisible();
+    await expectCover();
+    expect(title).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ['someone who resigned (E10)', { activeCompany: null, hasResigned: true }],
+    ['someone without a role', { activeCompany: null }],
+  ])('covers the profile of %s', async (_who, state) => {
+    beInBrowser({ ...signedInUser, ...state });
+    const { go, settle } = renderApp('/profile');
+    expect(await screen.findByRole('heading', { name: 'Hồ sơ của tôi' })).toBeInTheDocument();
+    await settle();
+
+    changeUser();
+    await go('/profile');
+
+    await expectCover();
+    await userEvent.click(screen.getByRole('button', { name: 'Đăng xuất' }));
+    expect(await screen.findByLabelText('Mật khẩu')).toBeInTheDocument();
+  });
+
+  it('covers the change of a temporary password that is refused (E20)', async () => {
+    beInBrowser({ ...signedInUser, mustChangePassword: true });
+    const { settle } = renderApp('/change-password');
+    await userEvent.type(await screen.findByLabelText('Mật khẩu hiện tại'), 'old-password1');
+    await userEvent.type(screen.getByLabelText('Mật khẩu mới'), 'new-password1');
+    await userEvent.type(screen.getByLabelText('Nhập lại mật khẩu mới'), 'new-password1');
+    await settle();
+
+    changeUser();
+    await userEvent.click(screen.getByRole('button', { name: 'Lưu' }));
+
+    await expectCover();
+    expect(sent).toEqual(['POST /api/auth/change-password']);
+  });
+
+  it('is not covered when the same user logged in again (H07)', async () => {
+    const { settle } = await openHome();
+
+    changeUser(signedInUser);
+    await clickMenu('Danh mục');
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'Danh mục' })).toBeInTheDocument();
+    await settle();
+    expect(screen.getByRole('button', { name: ACCOUNT })).toBeInTheDocument();
+  });
+
+  it('is not covered when the company changed in another tab (H08, E17)', async () => {
+    const code = EApiErrorCode.WorkingCompanyChanged;
+    renderApp('/profile');
+    const box = await screen.findByLabelText('Số điện thoại');
+    server.use(
+      http.patch('*/api/backend/me/profile', () => HttpResponse.json({ code }, { status: 409 })),
+    );
+    await userEvent.clear(box);
+    await userEvent.type(box, '0900000017');
+
+    await userEvent.click(screen.getByRole('button', { name: 'Lưu' }));
+
+    await waitFor(() => expect(sent).toContain('PATCH /api/backend/me/profile'));
+    expect(await screen.findByRole('alert')).toBeInTheDocument();
+    expect(box).toHaveValue('0900000017');
+  });
+
+  it.each([500, 504])('is not covered by a failure of the backend: %i (R03)', async (status) => {
+    const { go, settle } = await openHome();
+    server.use(http.get('*/api/backend/auth/session', () => HttpResponse.json({}, { status })));
+
+    await go('/catalogs');
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'Danh mục' })).toBeInTheDocument();
+    await settle();
+    expect(screen.getByRole('button', { name: ACCOUNT })).toBeInTheDocument();
+  });
+
+  it('goes to the login page when the browser holds no session any more (6a)', async () => {
+    const { go } = await openHome();
+    cookieUser = null;
+    endSession(EApiErrorCode.Unauthenticated);
+
+    await go('/catalogs');
+
+    await expectLogin(ENDED);
+  });
+
+  it('opens under the name of the one signed in after a reload (H10)', async () => {
+    changeUser();
+    beInBrowser(otherUser);
+    await openHome();
+
+    expect(screen.getByRole('button', { name: `Tài khoản ${otherUser.name}` })).toBeInTheDocument();
+    expect(screen.queryByText(signedInUser.name)).not.toBeInTheDocument();
+  });
+});
+
 describe('every page after login (H17)', () => {
   /** The addresses under a route, parameters filled in, each with the routes that lead to it. */
   const listPages = (
@@ -591,17 +990,20 @@ describe('every page after login (H17)', () => {
       return [{ address: address || '/', line }];
     });
   const pages = listPages(routes).filter(({ address }) => address !== '/login');
-  const isGate = ({ element }: RouteObject): boolean =>
-    typeof element === 'object' &&
-    element !== null &&
-    'type' in element &&
-    element.type === SessionGate;
+  const isOf =
+    (component: unknown) =>
+    ({ element }: RouteObject): boolean =>
+      isValidElement(element) && element.type === component;
 
-  it('has every one of them under the gate', () => {
-    const outside = pages.filter(({ line }) => !line.some(isGate)).map(({ address }) => address);
+  // The guard is what covers the page once someone else has logged in (US-17).
+  it.each([
+    ['the gate', SessionGate],
+    ['the guard', RequireAuth],
+  ])('has every one of them under %s', (_what, component) => {
+    const outside = pages.filter(({ line }) => !line.some(isOf(component)));
 
     expect(pages.length).toBeGreaterThan(50);
-    expect(outside).toEqual([]);
+    expect(outside.map(({ address }) => address)).toEqual([]);
   });
 
   it.each(pages.map(({ address }) => address))(

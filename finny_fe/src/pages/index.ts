@@ -25,6 +25,7 @@ export * from './profile-page';
 export * from './roles-page';
 export * from './root-layout';
 export * from './route-error';
+export * from './session-user-changed-page';
 export * from './sessions-page';
 export * from './system-page';
 export * from './user-detail-page';

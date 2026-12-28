@@ -35,7 +35,8 @@ export const useWorkingCompanyHeader = (): void => {
   useEffect(
     () =>
       setWorkingCompanyMoveReader(async () => {
-        const session = await getSessionUser(SESSION_CHECK_TIMEOUT_MS);
+        // Rejects once someone else has logged in, which covers the tab: there is no move to name.
+        const session = await getSessionUser(SESSION_CHECK_TIMEOUT_MS).catch(() => null);
         const moved = session?.activeCompany;
         const own = queryClient.getQueryData(sessionOptions.queryKey)?.activeCompany;
         if (!moved || !own || moved.id === own.id) return null;

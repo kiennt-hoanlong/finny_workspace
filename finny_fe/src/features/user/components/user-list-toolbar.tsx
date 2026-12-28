@@ -1,6 +1,7 @@
 import { EUserAccountStatus } from '@finny/shared';
 import { useTranslation } from 'react-i18next';
 
+import { useRoleNames } from '@/lib';
 import { cn, Select, SelectOption } from '@mindra-ui';
 
 import { useUserFiltersQuery, useUserListParams } from '../hooks';
@@ -17,6 +18,7 @@ const ALL = '';
  */
 export const UserListToolbar = () => {
   const { t } = useTranslation('user');
+  const { nameOf } = useRoleNames();
   const [{ departmentId, role, status }, setParams] = useUserListParams();
   const { data: filters } = useUserFiltersQuery();
   const allText = t('list.filter.all');
@@ -53,7 +55,7 @@ export const UserListToolbar = () => {
         <SelectOption value={ALL}>{t('list.filter.roleValue', { value: allText })}</SelectOption>
         {filters?.roles.map((option) => (
           <SelectOption key={option.role} value={option.role}>
-            {t('list.filter.roleValue', { value: option.roleName })}
+            {t('list.filter.roleValue', { value: nameOf(option.role, option.roleName) })}
           </SelectOption>
         ))}
       </Select>

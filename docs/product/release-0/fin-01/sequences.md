@@ -100,6 +100,8 @@ Email đã đủ 5 lần sai trong 1 giờ (3f, QT-05b): Finny chờ thêm 5 gi�
 
 Áp dụng cho mọi màn hình. Quyền không nằm trong phiên: Finny tính lại ở mỗi thao tác, nên đổi vai trò hay ma trận có hiệu lực từ thao tác kế tiếp (QT-33).
 
+Các tab của một trình duyệt dùng chung một phiên. Khi một người khác đã đăng nhập ở tab khác, tab còn mở của người trước không đọc và không ghi được gì dưới tên người mới ([US-17](../../../features/fin-01/US-17-hai-nguoi-dung-chung-trinh-duyet/US-17-hai-nguoi-dung-chung-trinh-duyet.md)). Cùng một người đăng nhập lại ở tab khác thì tab cũ dùng tiếp.
+
 Chuyển trang cũng là một thao tác, kể cả khi màn hình đích không đọc dữ liệu gì, khi bấm Back, Forward, và khi trình duyệt lấy trang lại từ bộ nhớ: Finny tìm phiên trước, rồi màn hình đích mới hiện ([US-13](../../../features/fin-01/US-13-kiem-lai-phien-khi-dieu-huong/US-13-kiem-lai-phien-khi-dieu-huong.md)).
 
 ```mermaid
@@ -114,8 +116,18 @@ sequenceDiagram
     end
 
     U->>F: Thao tác bất kỳ
+    F->>F: So người mà tab đang mở với người của phiên trong trình duyệt
     F->>F: Tìm phiên
-    alt Phiên đã kết thúc hoặc hết hạn (6a)
+    alt Tab mở cho người khác: người khác đã đăng nhập ở tab khác (US-17)
+        Note over F: Không đọc, không lưu, không ghi nhật ký,<br/>phiên của người mới không đổi
+        F-->>U: Che cả màn hình, báo phiên đã kết thúc, có nút Đăng nhập và Đăng xuất
+        alt Bấm Đăng xuất
+            F->>F: Kết thúc phiên hiện có của trình duyệt, kể cả của người mới
+            F-->>U: Về màn hình đăng nhập
+        else Bấm Đăng nhập
+            F-->>U: Về màn hình đăng nhập, báo phiên đã kết thúc, phiên của người mới giữ nguyên
+        end
+    else Phiên đã kết thúc hoặc hết hạn (6a)
         Note over F: Hết hạn: quá 12 giờ từ lúc đăng nhập<br/>(QT-07 a, issue #126)
         alt Phiên đang mở bị kết thúc vì vai trò vừa được gán hoặc gỡ
             F-->>U: Về màn hình đăng nhập, báo phiên đã kết thúc vì vai trò vừa thay đổi

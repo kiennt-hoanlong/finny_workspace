@@ -3,6 +3,7 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 
+import { setSessionUserReader } from '@/lib';
 import {
   firstYearDefaultsFixture,
   makeFiscalYear,
@@ -655,6 +656,30 @@ describe('Mở năm tài chính (FIN-02 UC 4.3 luồng chính)', () => {
         taxNoticeDate: '2025-07-15',
         taxNoticeFileId: 'f-1',
       });
+    });
+
+    it('saves nothing once another user logged in on the tab (FIN-01 QT-08 d)', async () => {
+      const { db } = await openForm();
+      const bodies = answerCreate(db);
+      let userId = 'u-1';
+      const stop = setSessionUserReader(() => userId);
+      server.use(
+        http.post('*/api/backend/fiscal-years/attachments/upload', () => {
+          userId = 'u-2';
+          return HttpResponse.json(
+            { storedFileId: 'f-1', fileName: 'thong-bao.pdf', byteSize: 3, duplicateOf: null },
+            { status: 201 },
+          );
+        }),
+      );
+      await userEvent.upload(field('Bản chụp thông báo'), new File(['pdf'], 'thong-bao.pdf'));
+
+      await save();
+
+      await waitFor(() => expect(userId).toBe('u-2'));
+      await waitFor(() => expect(screen.getByRole('button', { name: 'Lưu' })).toBeEnabled());
+      expect(bodies).toEqual([]);
+      stop();
     });
 
     it('H05 "Gỡ" takes a picked file off the form', async () => {

@@ -7,6 +7,13 @@ export const PASSWORD_MAX_LENGTH = 128;
 /** The login page of the web application: where a guest is sent, and what a mail points to. */
 export const LOGIN_PATH = '/login';
 
+/**
+ * The id of the user a tab of the web application was opened for, on every request it sends. Only
+ * the server of the web application reads it: it refuses the request when the cookies are someone
+ * else's (`SESSION_USER_CHANGED`), and never passes it on.
+ */
+export const SESSION_USER_HEADER = 'x-session-user';
+
 /** Returned by login and refresh. */
 export interface ITokenPair {
   accessToken: string;

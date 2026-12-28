@@ -76,6 +76,7 @@ import {
   RootLayout,
   RouteError,
   SessionsPage,
+  SessionUserChangedPage,
   SubLedgerPage,
   SystemPage,
   TrialBalancePage,
@@ -112,7 +113,12 @@ export const routes: RouteObject[] = [
         children: [{ path: LOGIN_PATH, element: <LoginPage />, errorElement: <RouteError /> }],
       },
       {
-        element: <RequireAuth refusalReport={<ResignedScreenReport />} />,
+        element: (
+          <RequireAuth
+            refusalReport={<ResignedScreenReport />}
+            userChangedScreen={<SessionUserChangedPage />}
+          />
+        ),
         children: [
           // Outside the frame: whoever is on a temporary password has no other page (FIN-01 UC 4.2, 1a).
           // The session is asked about here too, as for the pages in the frame.
