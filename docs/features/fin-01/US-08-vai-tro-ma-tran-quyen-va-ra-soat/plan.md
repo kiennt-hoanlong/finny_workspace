@@ -226,6 +226,7 @@ Câu 12, 13, 14 của story: chủ dự án chốt 2026-12-25, theo đề xuất
 Chủ dự án yêu cầu: vai trò có sẵn phải có chữ tiếng Anh. Đặc tả chỉ có tên gốc tiếng Việt (QT-24 a) và không nói về giao diện tiếng Anh.
 
 - Vai trò còn giữ tên gốc thì hiện theo `common:companyRole`, mô tả gốc theo `role:description`. Tên hoặc mô tả đã được Quản trị sửa thì hiện đúng chữ đã gõ. Hai phần xét riêng.
-- Một chỗ dùng chung: `src/lib/role-name.ts`. Nơi API có gửi mã vai trò thì so theo mã; lịch sử và câu báo lỗi chỉ có chữ thì so theo tên gốc, kể cả dạng "<tên đã đổi> (<tên gốc>)".
+- Một chỗ dùng chung: `src/lib/role-name.ts`. So theo mã vai trò kèm tên, không dò theo chữ: khi Thủ quỹ đã đổi tên thì vai trò khác đặt được tên "Thủ quỹ". Riêng lịch sử của người dùng chỉ có chữ, nhưng vai trò đã đổi tên luôn kèm tên gốc trong ngoặc nên không nhầm được. Câu "tên đã được dùng" trích đúng tên đang lưu.
 - Không đổi máy chủ, không đổi schema. Ô nhập trong hộp Sửa và lịch sử đổi tên của vai trò giữ chữ đang lưu, vì đó là dữ liệu.
 - Tin nhắn và email do máy chủ soạn vẫn bằng tiếng Việt như mọi tin khác.
+- Giới hạn: máy chủ chỉ so tên với tên đang lưu, nên Quản trị vẫn đặt được tên "Accountant" cho một vai trò khác.

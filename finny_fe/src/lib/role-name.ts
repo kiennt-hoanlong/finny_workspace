@@ -17,8 +17,9 @@ const findByOriginalName = (name: string): ECompanyRole | undefined =>
 const RENAMED_ROLE = /^(.+) \((.+)\)$/;
 
 /**
- * As `formatRoleName`, for a name the API sends without its role: in the history of a user, in what
- * a refusal quotes. Of "Kế toán viên (Kế toán)" only the original name in the brackets changes.
+ * As `formatRoleName`, for the history of a user, which has no role code beside the name. A renamed
+ * role always carries its original name there, so a name alone is the original one. Of "Kế toán viên
+ * (Kế toán)" only the original name in the brackets changes.
  */
 export const formatRoleText = (text: string, t: TFunction<'common'>): string => {
   const role = findByOriginalName(text);

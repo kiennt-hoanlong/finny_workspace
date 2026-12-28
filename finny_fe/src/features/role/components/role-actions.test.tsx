@@ -382,4 +382,32 @@ describe('RoleActions', () => {
     await press('Change history');
     expect(await screen.findByRole('cell', { name: 'Create, System connections' })).toBeVisible();
   });
+
+  it.each([
+    [
+      'a name taken is quoted as it is stored',
+      EApiErrorCode.RoleNameTaken,
+      ['Thủ quỹ'],
+      'The role name is already used for the role Thủ quỹ. Choose another name',
+    ],
+    [
+      'the role and the administrator are said in English',
+      EApiErrorCode.RoleDetailsChanged,
+      ['Kế toán', 'Trần Đức Toàn', 'Quản trị', '2027-01-12T03:05:00.000Z'],
+      'The role Accountant was changed by Trần Đức Toàn, Administrator, at 10:05 12/01/2027',
+    ],
+    [
+      'a name since given to the role is kept, though another role came with it',
+      EApiErrorCode.RoleDetailsChangedByYou,
+      ['Thủ quỹ', '2027-01-12T03:05:00.000Z'],
+      'You changed the role Thủ quỹ in another browser tab at 10:05 12/01/2027',
+    ],
+  ])('in the refusal of a save in English, %s (E90, E91)', async (_case, code, mentions, text) => {
+    answerSave(refuse(code, mentions));
+    renderActions(true, 'en');
+    await press('Edit');
+    await press('Save');
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(text);
+  });
 });

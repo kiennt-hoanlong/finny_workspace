@@ -1,6 +1,11 @@
 import { useState } from 'react';
 
-import { EApiErrorCode, ROLE_DESCRIPTION_MAX_LENGTH, ROLE_NAME_MAX_LENGTH } from '@finny/shared';
+import {
+  EApiErrorCode,
+  ECompanyRole,
+  ROLE_DESCRIPTION_MAX_LENGTH,
+  ROLE_NAME_MAX_LENGTH,
+} from '@finny/shared';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
@@ -39,7 +44,7 @@ const FIELDS = {
  */
 export const useEditRole = (summary: IRoleSummary, onSaved: (name: string) => void) => {
   const { t } = useTranslation(['role', 'common']);
-  const { inText } = useRoleNames();
+  const { nameOf } = useRoleNames();
   // What the form opened on, whatever the page reads again behind it: a save is refused when the
   // role has been saved since (mục 6 dòng 7).
   const [expected] = useState<IRoleReading>(() => ({
@@ -58,7 +63,7 @@ export const useEditRole = (summary: IRoleSummary, onSaved: (name: string) => vo
   const refusal = NAME_REFUSALS.find(({ code }) => hasErrorCode(error, code));
   // Without a name to quote the sentence says nothing: it is told as a save that failed.
   const [holder] = getErrorMentions(error);
-  const nameRefusal = refusal && holder ? t(refusal.key, { name: inText(holder) }) : undefined;
+  const nameRefusal = refusal && holder ? t(refusal.key, { name: holder }) : undefined;
 
   const getFailureText = (): string | undefined => {
     if (!error || nameRefusal) return undefined;
@@ -66,7 +71,12 @@ export const useEditRole = (summary: IRoleSummary, onSaved: (name: string) => vo
     const roleChange = findRoleChange(error);
     if (roleChange) {
       const { role = '', holds = '' } = roleChange.values;
-      return t(roleChange.key, { ...roleChange.values, role: inText(role), holds: inText(holds) });
+      return t(roleChange.key, {
+        ...roleChange.values,
+        role: nameOf(summary.role, role),
+        // Only an administrator edits a role (QT-32): the server names that role alone.
+        holds: nameOf(ECompanyRole.CompanyAdmin, holds),
+      });
     }
     const key = getErrorTextKey(error);
     return key === 'error.unexpected' ? t('edit.error.notSaved') : t(key, { ns: 'common' });
