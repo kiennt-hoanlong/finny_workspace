@@ -64,8 +64,8 @@ interface IAmendActor {
 
 /**
  * "Sửa" and "Hủy" of a posted entry (UC 4.5, data-design 5.4 and 5.5), each inside
- * `LedgerWriteService.run`: the lock of the books, the entry row, its periods, its accounts, then
- * the balances taken away and, for an amendment, added again with the new lines, the revision
+ * `LedgerWriteService.run`: the lock of the books, the entry row, its periods, its accounts and
+ * fund sources, then the balances taken away and, for an amendment, added again with the new lines, the revision
  * kept and the log written last.
  */
 @Injectable()

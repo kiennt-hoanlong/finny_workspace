@@ -28,7 +28,7 @@ import {
   journalEntryDetailSchema,
   savedJournalEntrySchema,
 } from './support/journal-schemas';
-import { runInOrder } from './support/overlap';
+import { holdRows, runInOrder, waitForBlocked } from './support/overlap';
 import {
   addPayrollCatalogues,
   dropPayrollCatalogues,
@@ -168,7 +168,7 @@ describe('Fund sources: a stop and a correction of the books at once (e2e)', () 
     });
     expect(reply.status).toBe(200);
   };
-  const approveStop = async (id: string): Promise<IReply> =>
+  const approve = async (id: string): Promise<IReply> =>
     app.api.post(`/approvals/${(await requestOf(id)).id}/approve`, {
       ...as(ceo),
       confirmPassword: PASSWORD,
@@ -195,6 +195,23 @@ describe('Fund sources: a stop and a correction of the books at once (e2e)', () 
     expect([reply.status, reply.code]).toEqual([409, EApiErrorCode.ApprovalCashSourceHasBalance]);
     expect((await requestOf(sourceId)).status).toBe(EApprovalRequestStatus.Pending);
     expect(await readSource(sourceId)).toEqual({ status: 'ACTIVE', balance });
+  };
+
+  /** Whether nobody holds the row: one that is held is passed over. */
+  const isFree = (query: Prisma.Sql): Promise<boolean> =>
+    app.prisma.$transaction(async (tx) => (await tx.$queryRaw<unknown[]>(query)).length > 0);
+  const isSourceFree = (id: string) =>
+    isFree(Prisma.sql`SELECT "id" FROM "cash_sources" WHERE "id" = ${id} FOR UPDATE SKIP LOCKED`);
+  const isLogFree = () =>
+    isFree(Prisma.sql`SELECT "id" FROM "audit_log_head" FOR UPDATE SKIP LOCKED`);
+
+  /**
+   * Sent while the correction waits for the log: by then it holds the source. The log alone would
+   * put the two in order too, so the answers do not tell whether the source was held.
+   */
+  const stopWhileHeld = async (): Promise<IReply> => {
+    expect(await isSourceFree(sourceId)).toBe(false);
+    return approve(sourceId);
   };
 
   beforeAll(async () => {
@@ -249,12 +266,7 @@ describe('Fund sources: a stop and a correction of the books at once (e2e)', () 
     const paid = await post(move('credit', sourceId));
     await askStop(sourceId);
 
-    const [cancelled, stopped] = await runInOrder(
-      app,
-      holdLog,
-      () => cancel(paid),
-      () => approveStop(sourceId),
-    );
+    const [cancelled, stopped] = await runInOrder(app, holdLog, () => cancel(paid), stopWhileHeld);
 
     expect(cancelled.status).toBe(200);
     await expectStopRefused(stopped, AMOUNT);
@@ -269,7 +281,7 @@ describe('Fund sources: a stop and a correction of the books at once (e2e)', () 
       app,
       holdLog,
       () => payrollApi(app, clerk).cancel(importId, { version: 1, reason: 'Nhập nhầm tháng' }),
-      () => approveStop(sourceId),
+      stopWhileHeld,
     );
 
     expect(cancelled.status).toBe(200);
@@ -285,7 +297,7 @@ describe('Fund sources: a stop and a correction of the books at once (e2e)', () 
       app,
       holdLog,
       () => amend(paid, move('credit', otherId)),
-      () => approveStop(sourceId),
+      stopWhileHeld,
     );
 
     expect(amended.status).toBe(200);
@@ -299,7 +311,7 @@ describe('Fund sources: a stop and a correction of the books at once (e2e)', () 
     const [stopped, amended] = await runInOrder(
       app,
       holdLog,
-      () => approveStop(sourceId),
+      () => approve(sourceId),
       () => amend(paid, move('credit', sourceId)),
     );
 
@@ -325,12 +337,7 @@ describe('Fund sources: a stop and a correction of the books at once (e2e)', () 
     const correctAfterStop = async (correct: () => Promise<IReply>): Promise<void> => {
       await askStop(sourceId);
 
-      const [stopped, corrected] = await runInOrder(
-        app,
-        holdLog,
-        () => approveStop(sourceId),
-        correct,
-      );
+      const [stopped, corrected] = await runInOrder(app, holdLog, () => approve(sourceId), correct);
 
       expect([stopped.status, corrected.status]).toEqual([200, 200]);
       expect(await readSource(sourceId)).toEqual({ status: 'INACTIVE', balance: AMOUNT });
@@ -357,6 +364,50 @@ describe('Fund sources: a stop and a correction of the books at once (e2e)', () 
       const paid = await post(move('credit', sourceId));
 
       await correctAfterStop(() => amend(paid, move('credit', otherId)));
+    });
+  });
+
+  describe('a decision of the CEO and a correction take the source, then the log', () => {
+    /** The decision waits for the source without the log, which the correction needs to end. */
+    const decideWhileCorrecting = async (correct: () => Promise<IReply>): Promise<void> => {
+      const letGo = await holdRows(
+        app,
+        (tx) => tx.$queryRaw`SELECT "id" FROM "cash_sources" WHERE "id" = ${sourceId} FOR UPDATE`,
+      );
+      const correcting = correct();
+      await waitForBlocked(app, 1);
+      const deciding = approve(sourceId);
+      await waitForBlocked(app, 2);
+      const wasLogFree = await isLogFree();
+      await letGo();
+
+      expect([(await correcting).status, (await deciding).status]).toEqual([200, 200]);
+      expect(wasLogFree).toBe(true);
+    };
+
+    it('a new custodian', async () => {
+      const paid = await post(move('credit', sourceId));
+      const reply = await app.api.post(`/cash-sources/${sourceId}/custodian`, {
+        ...as(clerk),
+        body: { custodianUserId: books.accountant.userId, reason: 'Bàn giao' },
+      });
+      expect(reply.status).toBe(200);
+
+      await decideWhileCorrecting(() => cancel(paid));
+    });
+
+    it('a source used again', async () => {
+      await post(move('debit', sourceId));
+      const paid = await post(move('credit', sourceId));
+      await askStop(sourceId);
+      expect((await approve(sourceId)).status).toBe(200);
+      const reply = await app.api.post(`/cash-sources/${sourceId}/reactivate`, {
+        ...as(clerk),
+        body: { reason: 'Mở lại' },
+      });
+      expect(reply.status).toBe(200);
+
+      await decideWhileCorrecting(() => cancel(paid));
     });
   });
 });
