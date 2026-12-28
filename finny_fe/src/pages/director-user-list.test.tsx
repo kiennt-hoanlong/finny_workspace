@@ -392,6 +392,24 @@ describe('the list of users for a director without the View cell (FIN-01 QT-10a 
         within(await findMenu()).queryByRole('link', { name: 'Hệ thống' }),
       ).not.toBeInTheDocument();
     });
+
+    it('leads home as well once reading again what is on screen is refused (R35)', async () => {
+      const { router, queryClient, state } = renderApp(USERS);
+      await findNames();
+      state.session = { ...directorAtMindra, isActiveDirector: false };
+      server.use(
+        http.get('*/api/backend/users', refuse),
+        http.get('*/api/backend/users/filters', refuse),
+      );
+
+      await act(async () =>
+        queryClient.invalidateQueries({ predicate: ({ queryKey }) => queryKey[0] !== 'auth' }),
+      );
+
+      expect(await screen.findByText(FORBIDDEN)).toBeInTheDocument();
+      expect(router.state.location.pathname).toBe('/');
+      expect(screen.queryByText(administrator.name)).not.toBeInTheDocument();
+    });
   });
 
   it.each(['/system/companies', '/system/roles', '/system/access-review', '/system/sessions'])(

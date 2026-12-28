@@ -97,4 +97,4 @@ user_story:
 
 Câu 7 của US-06 (20 mốc và nút "Xem thêm") áp cho cả hộp lịch sử của vai trò: BA trả lời issue #129 ở finny-tai-lieu-ba (25/12/2026), áp cả năm màn Lịch sử thay đổi.
 
-Last synced: 2026-12-25
+Last synced: 2026-12-28
