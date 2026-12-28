@@ -27,6 +27,7 @@
     "db:seed": "ts-node prisma/seed.ts",
     "setup": "node dist/setup.js",
     "seed-update": "node dist/seed-update.js",
+    "admin-command": "node dist/admin-command.js",
     "db:studio": "prisma studio"
   },
   "dependencies": {

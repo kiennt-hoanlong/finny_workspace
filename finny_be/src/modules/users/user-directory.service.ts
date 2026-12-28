@@ -46,6 +46,7 @@ const DETAIL_SELECT = {
   defaultCompanyId: true,
   status: true,
   lockedAt: true,
+  isEmergencyLocked: true,
   lastLoginAt: true,
   updatedAt: true,
 } as const satisfies Prisma.UserSelect;
@@ -146,10 +147,12 @@ export class UserDirectoryService {
   }
 
   private async compose(user: IAuthUser, id: string, viewer: IViewer): Promise<IUserDetailView> {
-    const account = await this.prisma.user.findUnique({ where: { id }, select: DETAIL_SELECT });
-    if (!account) {
+    const found = await this.prisma.user.findUnique({ where: { id }, select: DETAIL_SELECT });
+    if (!found) {
       throw new NotFoundException('User not found');
     }
+    // The answer tells it through `actions` only, to whoever could unlock the account.
+    const { isEmergencyLocked, ...account } = found;
     const [companies, roles, openSessionCount, runningLocks, reach] = await Promise.all([
       this.workingCompany.findSelectable(id),
       this.affiliations.findRoles(id),
@@ -192,6 +195,7 @@ export class UserDirectoryService {
         isCallerActiveDirector: viewer.isActiveDirector,
         isTargetAdministrator: held.has(ECompanyRole.CompanyAdmin),
         holdsEmailProtectedRole: EMAIL_PROTECTED_ROLES.some((role) => held.has(role)),
+        isEmergencyLocked,
       }),
       lockBlockers,
       lastAdministratorOf:

@@ -5,6 +5,7 @@ import {
   daysBetween,
   endOfFiscalYearPlus,
   firstOfMonth,
+  formatDay,
   lastOfMonth,
 } from './calendar';
 
@@ -13,6 +14,10 @@ describe('calendar dates', () => {
     // 23:30 UTC on 20/01 is already 06:30 on 21/01 in Viet Nam.
     expect(calendarDateOf(new Date('2027-01-20T23:30:00Z'))).toBe('2027-01-21');
     expect(calendarDateOf(new Date('2027-01-20T16:59:59Z'))).toBe('2027-01-20');
+  });
+
+  it('writes a day as a person reads it', () => {
+    expect(formatDay('2027-01-04')).toBe('04/01/2027');
   });
 
   it('adds days across a month and a year', () => {

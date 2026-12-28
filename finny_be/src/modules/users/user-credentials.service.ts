@@ -118,21 +118,43 @@ export class UserCredentialsService {
 
   /**
    * Opens a locked account again with a temporary password; the one from before the lock is gone
-   * (FIN-01 QT-10 e). One statement, which does not match an account that is not locked or whose
-   * owner has resigned everywhere (QT-10 f). `false`: nothing changed.
+   * (FIN-01 QT-10 e). One statement, which does not match an account that is not locked, that was
+   * locked in an emergency (QT-10a e) or whose owner has resigned everywhere (QT-10 f). `false`:
+   * nothing changed.
    */
   async unlock(
     tx: Prisma.TransactionClient,
     id: string,
     password: TStoredTemporaryPassword,
   ): Promise<boolean> {
+    return this.open(tx, { id, isEmergencyLocked: false }, password);
+  }
+
+  /**
+   * The same for the administration command, the only one to open an emergency lock (QT-10a e,
+   * QT-48 d).
+   */
+  async unlockByDocument(
+    tx: Prisma.TransactionClient,
+    id: string,
+    password: TStoredTemporaryPassword,
+  ): Promise<boolean> {
+    return this.open(tx, { id }, password);
+  }
+
+  private async open(
+    tx: Prisma.TransactionClient,
+    account: { id: string; isEmergencyLocked?: false },
+    password: TStoredTemporaryPassword,
+  ): Promise<boolean> {
     const { count } = await tx.user.updateMany({
-      where: { id, status: UserStatus.LOCKED, NOT: RESIGNED_USER_WHERE },
+      where: { ...account, status: UserStatus.LOCKED, NOT: RESIGNED_USER_WHERE },
       data: {
         ...asTemporary(password),
         status: UserStatus.ACTIVE,
         lockedAt: null,
         lockedById: null,
+        isEmergencyLocked: false,
       },
     });
     return count === 1;

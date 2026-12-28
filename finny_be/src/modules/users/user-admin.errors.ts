@@ -27,6 +27,11 @@ export const userRefusal = {
   notLocked: () => conflict(EApiErrorCode.UserNotLocked, 'The account is not locked'),
   notTemporarilyLocked: () =>
     conflict(EApiErrorCode.UserNotTempLocked, 'The account is not temporarily locked'),
+  emergencyLocked: () =>
+    conflict(
+      EApiErrorCode.UserEmergencyLocked,
+      'The account was locked in an emergency: only a signed document of a CEO unlocks it',
+    ),
   resigned: () => conflict(EApiErrorCode.UserResigned, 'The owner of the account has resigned'),
   lastHolder: () =>
     conflict(

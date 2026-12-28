@@ -155,8 +155,9 @@ export class UserLocksService {
   }
 
   /**
-   * Opens a locked account again with a new temporary password (QT-10 e). Refused while the owner
-   * has resigned everywhere (M1a), in the statement that unlocks.
+   * Opens a locked account again with a new temporary password (QT-10 e). Refused for an account
+   * locked in an emergency (M1b, QT-10a e) and while the owner has resigned everywhere (M1a), in
+   * the statement that unlocks.
    */
   async unlock(
     user: IAuthUser,
@@ -175,10 +176,7 @@ export class UserLocksService {
         throw new NotFoundException('User not found');
       }
       if (!(await this.credentials.unlock(tx, id, password))) {
-        // Read again: another unlock may have gone through since `before` was read, and then
-        // the reason is that the account is not locked, not that its owner resigned.
-        const now = await tx.user.findUnique({ where: { id }, select: { status: true } });
-        throw now?.status === UserStatus.LOCKED ? userRefusal.resigned() : userRefusal.notLocked();
+        throw await this.explainUnlockRefusal(tx, id);
       }
       await this.loginAttempts.clear(tx, [before.email]);
       const recipients = await this.controlRecipients.findForAccountChange(tx, id);
@@ -219,6 +217,25 @@ export class UserLocksService {
   }
 
   /**
+   * Why no unlock went through. The account is read again: another unlock may have gone through
+   * since the first read. An emergency lock comes before a resignation, which HR could undo
+   * without the account becoming one to unlock here.
+   */
+  private async explainUnlockRefusal(
+    tx: Prisma.TransactionClient,
+    id: string,
+  ): Promise<AppException> {
+    const now = await tx.user.findUnique({
+      where: { id },
+      select: { status: true, isEmergencyLocked: true },
+    });
+    if (now?.status !== UserStatus.LOCKED) {
+      return userRefusal.notLocked();
+    }
+    return now.isEmergencyLocked ? userRefusal.emergencyLocked() : userRefusal.resigned();
+  }
+
+  /**
    * What every lock does (QT-10 a): the account goes to LOCKED in one statement that only matches
    * while it is not, its sessions end, its temporary locks and counts go (QT-05 h), the owner is
    * mailed and the directors are told. Uses only `tx`: it runs inside a serializable transaction.
@@ -234,7 +251,13 @@ export class UserLocksService {
     const lockedAt = new Date();
     const { count } = await tx.user.updateMany({
       where: { id, status: UserStatus.ACTIVE, ...(isEmergency ? ADMINISTRATOR_WHERE : {}) },
-      data: { status: UserStatus.LOCKED, lockedAt, lockedById: actorId },
+      // Written by every lock, so a mark left from an earlier one cannot outlive it.
+      data: {
+        status: UserStatus.LOCKED,
+        lockedAt,
+        lockedById: actorId,
+        isEmergencyLocked: isEmergency,
+      },
     });
     if (count === 0) {
       throw userRefusal.locked();
@@ -287,7 +310,12 @@ export class UserLocksService {
       composeUserEntry(action, id, {
         relatedCompanyIds: await this.workingCompany.findRoleCompanyIds(tx, id),
         before: { status: UserStatus.ACTIVE, lockedAt: null, lockedById: null },
-        after: { status: UserStatus.LOCKED, lockedAt: at, lockedById: actorId },
+        after: {
+          status: UserStatus.LOCKED,
+          lockedAt: at,
+          lockedById: actorId,
+          isEmergencyLocked: isEmergency,
+        },
       }),
     );
     return { email: account.email, endedSessionCount, standings, noticeIds };

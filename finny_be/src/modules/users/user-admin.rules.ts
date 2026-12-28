@@ -26,6 +26,8 @@ export interface IUserActionsInput {
   isCallerActiveDirector: boolean;
   isTargetAdministrator: boolean;
   holdsEmailProtectedRole: boolean;
+  /** The mark of the account. It says nothing unless the account is locked. */
+  isEmergencyLocked: boolean;
 }
 
 /**
@@ -41,6 +43,7 @@ export const computeUserActions = ({
   isCallerActiveDirector,
   isTargetAdministrator,
   holdsEmailProtectedRole,
+  isEmergencyLocked,
 }: IUserActionsInput): IUserActions => {
   const may = (action: EPermissionAction): boolean =>
     isInScope && hasPermission(held, EAuditModule.Fin01, action);
@@ -54,7 +57,9 @@ export const computeUserActions = ({
     canChangeEmail,
     canReissuePassword: canUpdate && !isSelf && !isLocked,
     canLock: canRemove && !isSelf && !isLocked,
-    canUnlock: canRemove && isLocked,
+    canUnlock: canRemove && isLocked && !isEmergencyLocked,
+    // M1b takes the place of the button, so it is for whoever would have the button.
+    isUnlockByDocumentOnly: canRemove && isLocked && isEmergencyLocked,
     canRemoveTempLock: canRemove && !isCompanyInactive && status === EUserAccountStatus.TempLocked,
     canEmergencyLock: isCallerActiveDirector && isTargetAdministrator && !isSelf && !isLocked,
     // Ending sessions needs an active working company (QT-16.2); one's own go through K1c.
