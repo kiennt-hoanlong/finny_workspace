@@ -1,7 +1,7 @@
 import { EAuditModule, EPermissionAction } from '@finny/shared';
 import { useTranslation } from 'react-i18next';
 
-import { ErrorState, ForbiddenState, ListSkeleton, PageTitle } from '@/components/common';
+import { ErrorState, ListSkeleton, PageTitle } from '@/components/common';
 import { PermissionGate } from '@/features/access';
 import {
   PartnerBreadcrumb,
@@ -26,11 +26,7 @@ export const ImportPartnersPage = () => {
   return (
     <>
       <PageTitle title={t('import.title')} />
-      <PermissionGate
-        action={EPermissionAction.Create}
-        fallback={<ForbiddenState />}
-        module={EAuditModule.Fin03}
-      >
+      <PermissionGate action={EPermissionAction.Create} module={EAuditModule.Fin03}>
         <section className={styles.page}>
           <PartnerBreadcrumb current={t('import.title')} />
           <header className={styles.header}>

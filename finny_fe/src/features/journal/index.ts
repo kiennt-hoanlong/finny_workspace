@@ -8,4 +8,5 @@ export * from './issues';
 export * from './queries';
 export * from './schemas';
 export * from './use-balance-format';
+export * from './use-books-refusal-title';
 export type * from './types';

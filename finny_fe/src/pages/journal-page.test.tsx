@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 
 import {
+  expectRefusedPage,
   ledgerIntegrityIncidentFixture,
   mindraFixture,
   renderWithProviders,
@@ -12,6 +13,7 @@ import {
   stubViewportWidth,
 } from '@/test-utils';
 
+import { routes } from '../router';
 import { JournalPage } from './journal-page';
 
 const VIEW = [composePermissionCode(EAuditModule.Fin13, EPermissionAction.View)];
@@ -84,14 +86,11 @@ describe('JournalPage', () => {
       }),
     );
     signInWith([], mindraFixture);
-    renderPage();
-
-    expect(
-      await screen.findByText(
-        'Bạn không có quyền xem sổ kế toán của Mindra. Hãy liên hệ quản trị viên',
-      ),
-    ).toBeInTheDocument();
-    expect(screen.queryByRole('heading', { level: 1 })).not.toBeInTheDocument();
+    await expectRefusedPage({
+      routes,
+      route: '/ledger/journal',
+      sentence: 'Bạn không có quyền xem sổ kế toán tại Mindra. Hãy liên hệ quản trị viên',
+    });
     expect(asked).not.toHaveBeenCalled();
   });
 });

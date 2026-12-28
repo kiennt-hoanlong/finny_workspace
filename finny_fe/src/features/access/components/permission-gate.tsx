@@ -7,11 +7,8 @@ import type { ReactNode } from 'react';
 interface IPermissionGateProps {
   module: EAuditModule;
   action: EPermissionAction;
-  /**
-   * What shows in the page's place for a user without the cell. Without it they are led to the home
-   * page, as the spec asks; the pages that still pass one are to drop it (TASK-1383, PR 2).
-   */
-  fallback?: ReactNode;
+  /** Why, for a module with a sentence of its own; the common sentence without it. */
+  refusalTitle?: string;
   children: ReactNode;
 }
 
@@ -23,10 +20,10 @@ interface IPermissionGateProps {
 export const PermissionGate = ({
   module,
   action,
-  fallback = <RefusedScreen />,
+  refusalTitle,
   children,
 }: IPermissionGateProps) => {
   const isAllowed = useScreenPermission(module, action);
   if (isAllowed === undefined) return null;
-  return isAllowed ? children : fallback;
+  return isAllowed ? children : <RefusedScreen title={refusalTitle} />;
 };

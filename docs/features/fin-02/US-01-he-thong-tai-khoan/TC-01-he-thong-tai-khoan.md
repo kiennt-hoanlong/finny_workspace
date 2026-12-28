@@ -80,8 +80,8 @@ Lần chạy 2026-12-17: cài đặt mới trên stack test (dữ liệu cài đ
 | E09 | Đồng thời | Hai KTT cùng lúc thêm con 64172 dưới 6417 cho HL | Đúng một lệnh lưu được; lệnh kia nhận câu báo 4b; chỉ một dòng trong database (test e2e) | PASS | |
 | E10 | Đồng thời | Cùng lúc: KTT ở HL thêm riêng 13882, KTT khác thêm dùng chung 13882 | Chỉ một lệnh lưu được; không có cặp riêng và dùng chung trùng số hiệu (test e2e) | PASS | |
 | E11 | Nạp sẵn | Chạy nạp sẵn lần thứ hai | Không có dòng trùng, số tài khoản không đổi | PASS | |
-| R01 | 4b | Người không có quyền Xem FIN-02 ở HL mở thẳng đường dẫn | Menu không có nhóm Danh mục; câu từ chối của 4b; nhật ký có dòng Bị từ chối | PASS | artifacts/R01-buoc-1-menu-khong-co-danh-muc.png, artifacts/R01-buoc-2-mo-thang-duong-dan.png |
-| R02 | 4b, kiểm thêm 4.1 #1 | QTV (Quản trị ở cả hai, Quản lý ở MD) mở thẳng đường dẫn ở MD | Câu riêng cho vai trò Quản trị, không mở được | PASS | artifacts/R02-buoc-1-quan-tri-o-mindra.png |
+| R01 | 4b | Người không có quyền Xem FIN-02 ở HL mở thẳng đường dẫn | Menu không có nhóm Danh mục; câu từ chối của 4b; nhật ký có dòng Bị từ chối. Từ TASK-1383 (fin-01 US-16): không ở lại trang mà về Trang chủ, câu này hiện trong hộp. | PASS | artifacts/R01-buoc-1-menu-khong-co-danh-muc.png, artifacts/R01-buoc-2-mo-thang-duong-dan.png |
+| R02 | 4b, kiểm thêm 4.1 #1 | QTV (Quản trị ở cả hai, Quản lý ở MD) mở thẳng đường dẫn ở MD | Câu riêng cho vai trò Quản trị, không mở được. Từ TASK-1383 (fin-01 US-16): không ở lại trang mà về Trang chủ, câu này hiện trong hộp. | PASS | artifacts/R02-buoc-1-quan-tri-o-mindra.png |
 | R03 | Phân quyền | QL (chỉ Xem) mở cây và chi tiết | Không thấy nút Thêm, Sửa, Ngừng dùng, Dùng lại, Xóa, Xuất ra Excel | PASS | artifacts/R03-buoc-1-chi-xem-khong-co-nut.png |
 | R04 | QT-63 b | Người chỉ có quyền Tạo gửi thẳng lệnh sửa tài khoản | Từ chối, không lưu | PASS | |
 | R05 | 4a | Lưu biểu mẫu thêm khi để trống tên | Câu báo 4a, ô tên tô đỏ, không lưu | PASS | artifacts/R05-buoc-1-thieu-ten.png |

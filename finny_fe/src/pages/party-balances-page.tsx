@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 
 import { ErrorState, ListSkeleton, PageTitle } from '@/components/common';
 import { PermissionGate } from '@/features/access';
-import { AccountingRefusal } from '@/features/journal';
+import { useBooksRefusalTitle } from '@/features/journal';
 import { PartyBalancesScreen } from '@/features/ledger';
 
 /** Placeholder rows while the table loads. */
@@ -15,14 +15,15 @@ const LOADING_ROWS = 4;
  */
 export const PartyBalancesPage = () => {
   const { t } = useTranslation('ledger');
+  const refusalTitle = useBooksRefusalTitle(EPermissionAction.View);
 
   return (
     <section>
       <PageTitle title={t('partyBalances.title')} />
       <PermissionGate
         action={EPermissionAction.View}
-        fallback={<AccountingRefusal />}
         module={EAuditModule.Fin13}
+        refusalTitle={refusalTitle}
       >
         <PartyBalancesScreen
           loading={<ListSkeleton rows={LOADING_ROWS} />}

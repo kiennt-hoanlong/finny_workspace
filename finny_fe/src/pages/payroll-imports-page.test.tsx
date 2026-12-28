@@ -11,6 +11,7 @@ import { delay, http, HttpResponse } from 'msw';
 import {
   accountingOverviewFixture,
   emptyPayrollImportPageFixture,
+  expectRefusedPage,
   mindraFixture,
   payrollImportPageFixture,
   payrollImportRefusalFixtures,
@@ -20,6 +21,7 @@ import {
   stubModalDialogs,
 } from '@/test-utils';
 
+import { routes } from '../router';
 import { PayrollImportsPage } from './payroll-imports-page';
 
 const cells = (...actions: EPermissionAction[]) =>
@@ -27,7 +29,7 @@ const cells = (...actions: EPermissionAction[]) =>
 
 const IMPORTS_URL = '*/payroll-imports';
 const XLSX_TYPE = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
-const REFUSAL = 'Bạn không có quyền xem sổ kế toán của Mindra. Hãy liên hệ quản trị viên';
+const REFUSAL = 'Bạn không có quyền xem sổ kế toán tại Mindra. Hãy liên hệ quản trị viên';
 
 const payrollFile = (name = 'bang-luong-09-2026.xlsx', type = XLSX_TYPE) =>
   new File(['PK'], name, { type });
@@ -199,10 +201,7 @@ describe('PayrollImportsPage', () => {
 
   it('tells who may not see the books why, in the place of the page', async () => {
     signInWith(cells(EPermissionAction.Create), mindraFixture);
-    const withoutView = renderPage();
-    expect(await screen.findByText(REFUSAL)).toBeInTheDocument();
-    expect(screen.queryByRole('table')).not.toBeInTheDocument();
-    withoutView.unmount();
+    await expectRefusedPage({ routes, route: '/ledger/payroll-imports', sentence: REFUSAL });
 
     // The cell was taken away after the session was read: the backend refuses.
     signInWith(cells(EPermissionAction.View), mindraFixture);

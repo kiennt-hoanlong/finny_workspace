@@ -1,7 +1,7 @@
 import { EAuditModule, EPermissionAction } from '@finny/shared';
 import { useTranslation } from 'react-i18next';
 
-import { ForbiddenState, PageTitle } from '@/components/common';
+import { PageTitle } from '@/components/common';
 import { PermissionGate } from '@/features/access';
 import {
   CreatePartnerForm,
@@ -27,8 +27,8 @@ export const NewPartnerPage = () => {
       <PageTitle title={t('form.createTitle')} />
       <PermissionGate
         action={EPermissionAction.Create}
-        fallback={<ForbiddenState title={refusalTitle} />}
         module={EAuditModule.Fin03}
+        refusalTitle={refusalTitle}
       >
         <section className={styles.page}>
           <PartnerBreadcrumb current={t('form.createTitle')} />

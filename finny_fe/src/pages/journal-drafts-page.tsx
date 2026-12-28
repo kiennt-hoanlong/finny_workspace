@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 
 import { ErrorState, ListSkeleton, PageTitle } from '@/components/common';
 import { PermissionGate } from '@/features/access';
-import { AccountingRefusal } from '@/features/journal';
+import { AccountingRefusal, useBooksRefusalTitle } from '@/features/journal';
 import {
   BookTabs,
   DraftEntries,
@@ -24,14 +24,15 @@ const LOADING_ROWS = 8;
  */
 export const JournalDraftsPage = () => {
   const { t } = useTranslation('journalBook');
+  const refusalTitle = useBooksRefusalTitle(EPermissionAction.View);
 
   return (
     <section className={styles.section}>
       <PageTitle title={t('drafts.title')} />
       <PermissionGate
         action={EPermissionAction.View}
-        fallback={<AccountingRefusal />}
         module={EAuditModule.Fin13}
+        refusalTitle={refusalTitle}
       >
         <GeneralJournalHeader />
         <LedgerIncidentBanner />

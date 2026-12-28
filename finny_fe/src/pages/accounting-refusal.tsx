@@ -1,19 +1,15 @@
 import { useTranslation } from 'react-i18next';
 
-import { useSessionQuery } from '@/features/auth';
 import { Callout } from '@mindra-ui';
 
+import { useCatalogRefusalTitle } from './use-catalog-refusal-title';
+
 /**
- * FIN-02 UC 4.1 4b: the refusal of a catalogue of FIN-02, with its own sentence for whoever holds
- * the administrator role.
+ * FIN-02 UC 4.1 4b: in the place of what the server refuses to read on a page already open, with its
+ * own sentence for whoever holds the administrator role.
  */
 export const AccountingRefusal = () => {
   const { t } = useTranslation('account');
-  const isAdministrator = useSessionQuery().data?.isAdministrator === true;
-  return (
-    <Callout
-      title={isAdministrator ? t('error.administrator') : t('error.forbidden')}
-      tone="destructive"
-    />
-  );
+  const title = useCatalogRefusalTitle();
+  return <Callout title={title ?? t('error.forbidden')} tone="destructive" />;
 };

@@ -4,7 +4,7 @@ import { useParams } from 'react-router';
 
 import { ErrorState, ListSkeleton, PageTitle } from '@/components/common';
 import { PermissionGate } from '@/features/access';
-import { AccountingRefusal } from '@/features/journal';
+import { AccountingRefusal, useBooksRefusalTitle } from '@/features/journal';
 import { PayrollImportView } from '@/features/payroll-import';
 
 /** Placeholder rows while the import loads. */
@@ -18,14 +18,15 @@ const LOADING_ROWS = 4;
 export const PayrollImportPage = () => {
   const { t } = useTranslation('payrollImport');
   const { importId = '' } = useParams();
+  const refusalTitle = useBooksRefusalTitle(EPermissionAction.View);
 
   return (
     <section>
       <PageTitle title={t('list.title')} />
       <PermissionGate
         action={EPermissionAction.View}
-        fallback={<AccountingRefusal />}
         module={EAuditModule.Fin13}
+        refusalTitle={refusalTitle}
       >
         <PayrollImportView
           key={importId}

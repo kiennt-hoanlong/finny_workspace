@@ -10,6 +10,7 @@ import { http, HttpResponse } from 'msw';
 
 import {
   accountingOverviewFixture,
+  expectRefusedPage,
   findTrialBalanceFixture,
   mindraFixture,
   renderWithProviders,
@@ -19,6 +20,7 @@ import {
   trialBalanceFixture,
 } from '@/test-utils';
 
+import { routes } from '../router';
 import { TrialBalancePage } from './trial-balance-page';
 
 import type { ITrialBalance } from '@finny/shared';
@@ -26,7 +28,7 @@ import type { ITrialBalance } from '@finny/shared';
 const VIEW = [composePermissionCode(EAuditModule.Fin13, EPermissionAction.View)];
 const TABLE_URL = '*/ledger/trial-balance';
 const EXPORT_URL = '*/ledger/trial-balance/export';
-const REFUSAL = 'Bạn không có quyền xem sổ kế toán của Mindra. Hãy liên hệ quản trị viên';
+const REFUSAL = 'Bạn không có quyền xem sổ kế toán tại Mindra. Hãy liên hệ quản trị viên';
 
 const renderPage = (searchParams = '') =>
   renderWithProviders(<TrialBalancePage />, {
@@ -341,10 +343,7 @@ describe('TrialBalancePage', () => {
 
   it('shows the refusal of FIN-13 in the page, without the cell or when the backend refuses', async () => {
     signInWith([], mindraFixture);
-    const { unmount } = renderPage();
-    expect(await screen.findByText(REFUSAL)).toBeInTheDocument();
-    expect(screen.queryByRole('heading', { level: 1 })).not.toBeInTheDocument();
-    unmount();
+    await expectRefusedPage({ routes, route: '/ledger/balances', sentence: REFUSAL });
 
     signInWith(VIEW, mindraFixture);
     server.use(http.get(TABLE_URL, () => HttpResponse.json({}, { status: 403 })));

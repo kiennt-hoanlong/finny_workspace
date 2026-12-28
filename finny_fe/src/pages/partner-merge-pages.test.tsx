@@ -11,6 +11,7 @@ import { http, HttpResponse } from 'msw';
 import { Route, Routes } from 'react-router';
 
 import { APP_NAME } from '@/constants';
+import { RequireAuth } from '@/features/auth';
 import {
   partnerMergeSuggestionRejectedFixture,
   renderWithProviders,
@@ -37,9 +38,12 @@ const FORBIDDEN = 'You do not have permission to do this. Contact your administr
 const renderAt = (route: string) =>
   renderWithProviders(
     <Routes>
-      <Route element={<PartnerPagesLayout />} path="catalogs/partners">
-        <Route element={<PartnerMergeSuggestionsPage />} path="merge-suggestions" />
-        <Route element={<PartnerMergeSuggestionPage />} path="merge-suggestions/:suggestionId" />
+      <Route element={<RequireAuth />}>
+        <Route index element={<p>home</p>} />
+        <Route element={<PartnerPagesLayout />} path="catalogs/partners">
+          <Route element={<PartnerMergeSuggestionsPage />} path="merge-suggestions" />
+          <Route element={<PartnerMergeSuggestionPage />} path="merge-suggestions/:suggestionId" />
+        </Route>
       </Route>
     </Routes>,
     { route, hasUrlMemory: true },
@@ -196,12 +200,8 @@ describe('the merge pages, behind the View cell the directory asks for (QT-19 a,
       const checks = recordScreenChecks();
       const { queryClient } = renderAt(route);
 
-      const refusal = await screen.findByRole('alert');
-      expect(within(refusal).getByRole('heading', { level: 2, name: FORBIDDEN })).toBeVisible();
-      expect(within(refusal).getByRole('link', { name: 'Back to home' })).toHaveAttribute(
-        'href',
-        '/',
-      );
+      expect(await screen.findByRole('dialog')).toHaveTextContent(FORBIDDEN);
+      expect(await screen.findByText('home')).toBeInTheDocument();
       // Nothing of either page: no way back, no heading of its own, no filter, no partner card.
       expect(screen.queryByRole('navigation', { name: 'Breadcrumb' })).not.toBeInTheDocument();
       expect(screen.queryByRole('heading', { level: 1 })).not.toBeInTheDocument();

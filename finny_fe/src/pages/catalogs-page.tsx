@@ -3,8 +3,13 @@ import { useId } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 
-import { ForbiddenState, PageTitle } from '@/components/common';
-import { useCatalogGroups } from '@/features/access';
+import { PageTitle } from '@/components/common';
+import {
+  RefusedScreen,
+  ResignedScreenReport,
+  useCatalogGroups,
+  useWasOpen,
+} from '@/features/access';
 import { useSessionQuery } from '@/features/auth';
 import { Card, cn } from '@mindra-ui';
 
@@ -43,9 +48,17 @@ export const CatalogsPage = () => {
   const { t } = useTranslation('common');
   const groups = useCatalogGroups();
   const isSessionRead = useSessionQuery().data !== undefined;
+  const wasOpen = useWasOpen(groups.length > 0);
 
   if (!isSessionRead) return null;
-  if (groups.length === 0) return <ForbiddenState />;
+  if (groups.length === 0) {
+    return (
+      <>
+        {wasOpen ? null : <ResignedScreenReport />}
+        <RefusedScreen />
+      </>
+    );
+  }
 
   return (
     <div className={styles.page}>

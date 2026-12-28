@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { ErrorState, ListSkeleton, PageTitle } from '@/components/common';
 import { PermissionGate } from '@/features/access';
 import { CashFlowScreen } from '@/features/cash-flow';
-import { AccountingRefusal } from '@/features/journal';
+import { useBooksRefusalTitle } from '@/features/journal';
 
 /** Placeholder rows while the lines load. */
 const LOADING_ROWS = 6;
@@ -15,14 +15,15 @@ const LOADING_ROWS = 6;
  */
 export const CashFlowPage = () => {
   const { t } = useTranslation('cashFlow');
+  const refusalTitle = useBooksRefusalTitle(EPermissionAction.View);
 
   return (
     <section>
       <PageTitle title={t('title')} />
       <PermissionGate
         action={EPermissionAction.View}
-        fallback={<AccountingRefusal />}
         module={EAuditModule.Fin13}
+        refusalTitle={refusalTitle}
       >
         <CashFlowScreen
           loading={<ListSkeleton rows={LOADING_ROWS} />}

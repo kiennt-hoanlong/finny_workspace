@@ -7,6 +7,7 @@ import { PermissionGate } from '@/features/access';
 import {
   AccountingRefusal,
   useAccountingLookupsQuery,
+  useBooksRefusalTitle,
   useJournalEntryQuery,
 } from '@/features/journal';
 import { AmendEntryForm, useAmendCheckQuery } from '@/features/journal-amend';
@@ -71,13 +72,14 @@ const AmendLoader = ({ entryId }: { entryId: string }) => {
  */
 export const AmendJournalEntryPage = () => {
   const { entryId = '' } = useParams();
+  const refusalTitle = useBooksRefusalTitle(EPermissionAction.AmendPosted);
 
   return (
     <section className={styles.page}>
       <PermissionGate
         action={EPermissionAction.AmendPosted}
-        fallback={<AccountingRefusal />}
         module={EAuditModule.Fin13}
+        refusalTitle={refusalTitle}
       >
         <AmendLoader key={entryId} entryId={entryId} />
       </PermissionGate>

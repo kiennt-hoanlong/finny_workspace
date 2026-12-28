@@ -6,8 +6,8 @@ import { ErrorState, ListSkeleton, NotFoundState, PageTitle } from '@/components
 import { PermissionGate } from '@/features/access';
 import { ExpenseItemDetailScreen } from '@/features/expense-item';
 
-import { AccountingRefusal } from './accounting-refusal';
 import styles from './admin-page.module.css';
+import { useCatalogRefusalTitle } from './use-catalog-refusal-title';
 
 /** Placeholder rows while the item loads. */
 const LOADING_ROWS = 4;
@@ -16,14 +16,15 @@ const LOADING_ROWS = 4;
 export const ExpenseItemDetailPage = () => {
   const { t } = useTranslation('expenseItem');
   const { id = '' } = useParams();
+  const refusalTitle = useCatalogRefusalTitle();
 
   return (
     <section className={styles.page}>
       <PageTitle title={t('page.title')} />
       <PermissionGate
         action={EPermissionAction.View}
-        fallback={<AccountingRefusal />}
         module={EAuditModule.Fin02}
+        refusalTitle={refusalTitle}
       >
         <ExpenseItemDetailScreen
           key={id}

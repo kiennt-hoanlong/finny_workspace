@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 
 import { ErrorState, ListSkeleton, PageTitle } from '@/components/common';
 import { PermissionGate } from '@/features/access';
-import { AccountingRefusal } from '@/features/journal';
+import { AccountingRefusal, useBooksRefusalTitle } from '@/features/journal';
 import { ReconciliationView } from '@/features/reconciliation';
 
 /** Placeholder rows while a list of the screen loads. */
@@ -15,14 +15,15 @@ const LOADING_ROWS = 4;
  */
 export const ReconciliationPage = () => {
   const { t } = useTranslation('reconciliation');
+  const refusalTitle = useBooksRefusalTitle(EPermissionAction.View);
 
   return (
     <section>
       <PageTitle title={t('title')} />
       <PermissionGate
         action={EPermissionAction.View}
-        fallback={<AccountingRefusal />}
         module={EAuditModule.Fin13}
+        refusalTitle={refusalTitle}
       >
         <ReconciliationView
           forbidden={<AccountingRefusal />}

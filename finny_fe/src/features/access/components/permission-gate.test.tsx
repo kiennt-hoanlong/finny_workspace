@@ -36,7 +36,7 @@ const renderGate = (permissions: string[]) => {
     }),
   );
   const { queryClient } = renderWithProviders(
-    <PermissionGate action={Create} fallback={<p>refused</p>} module={Fin03}>
+    <PermissionGate action={Create} module={Fin03}>
       <p>partner form</p>
     </PermissionGate>,
     { locale: 'vi', route: '/partners/new' },
@@ -85,7 +85,7 @@ const renderGatedPage = (permissions: string[]) => {
           {
             path: 'partners/new',
             element: (
-              <PermissionGate action={Create} fallback={<p>refused</p>} module={Fin03}>
+              <PermissionGate action={Create} module={Fin03}>
                 <p>partner form</p>
               </PermissionGate>
             ),
@@ -116,14 +116,13 @@ describe('PermissionGate', () => {
     ]);
 
     expect(await screen.findByText('partner form')).toBeInTheDocument();
-    expect(screen.queryByText('refused')).not.toBeInTheDocument();
     expect(checks).toEqual([]);
   });
 
-  it('shows the fallback in its place, and has the server log it once (FIN-01 NFR 11)', async () => {
-    const { checks } = renderGate([composePermissionCode(Fin03, View)]);
+  it('leads to the home page, and has the server log it once (FIN-01 NFR 11)', async () => {
+    const { checks } = renderGatedPage([composePermissionCode(Fin03, View)]);
 
-    expect(await screen.findByText('refused')).toBeInTheDocument();
+    expect(await screen.findByText('home')).toBeInTheDocument();
     await waitFor(() => {
       expect(checks).toEqual([{ module: Fin03, action: Create, path: '/partners/new' }]);
     });
@@ -131,7 +130,7 @@ describe('PermissionGate', () => {
   });
 
   it('asks once a visit, however often the window comes back or the network returns', async () => {
-    const { checks, queryClient } = renderGate([composePermissionCode(Fin03, View)]);
+    const { checks, queryClient } = renderGatedPage([composePermissionCode(Fin03, View)]);
     await waitFor(() => {
       expect(checks).toHaveLength(1);
       expect(queryClient.isFetching()).toBe(0);

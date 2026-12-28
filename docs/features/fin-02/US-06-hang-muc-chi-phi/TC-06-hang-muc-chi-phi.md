@@ -151,7 +151,7 @@ Vai trò thử quyền ở HL: Chỉ Xem; Xem + Tạo; Xem + Sửa; Xem + Xóa; 
 | R47 | QT-02 | Gửi thẳng đổi mã VP-THUE đã có trên bút toán | Không lưu; ô Mã bị khóa trên biểu mẫu | PASS |  |
 | R48 | QT-38 d | Gửi thẳng đổi CP-DUAN sang nhóm NS | Từ chối, câu 2c | PASS |  |
 | R49 | 4.1 6b | Lập tệp Excel lỗi (giả lập lỗi khi tạo tệp) | Không tải tệp, câu lỗi của 4.1 ngoại lệ 6b | PASS | artifacts/R49-buoc-1-loi-lap-tep.png |
-| R50 | QT-63 f | Người không có quyền Xem FIN-02 mở Danh mục và gõ thẳng đường dẫn trang | Không có mục Hạng mục chi phí; trang hiện màn không có quyền | PASS | artifacts/R50-buoc-1-khong-co-muc-danh-muc.png, artifacts/R50-buoc-2-mo-thang-duong-dan.png |
+| R50 | QT-63 f | Người không có quyền Xem FIN-02 mở Danh mục và gõ thẳng đường dẫn trang | Không có mục Hạng mục chi phí; trang hiện màn không có quyền. Từ TASK-1383 (fin-01 US-16): không ở lại trang mà về Trang chủ, câu này hiện trong hộp. | PASS | artifacts/R50-buoc-1-khong-co-muc-danh-muc.png, artifacts/R50-buoc-2-mo-thang-duong-dan.png |
 | R51 | 2.3 dòng 14 | Người chỉ có quyền Tạo gửi thẳng Sửa, Kích hoạt; người chỉ có quyền Sửa gửi thẳng Thêm, Ngừng dùng, Xóa | Mỗi lệnh 403, câu "Bạn không có quyền làm việc này. Hãy liên hệ quản trị viên", không đổi gì, nhật ký ghi bị từ chối | PASS |  |
 | R52 | FIN-01 QT-16.2 | Công ty làm việc đang ngừng hoạt động, gửi thẳng Thêm hạng mục | Từ chối, không lưu; màn hình chỉ xem | PASS |  |
 | R53 | Quy tắc cứng | Gửi Thêm với x-company-id khác công ty làm việc | 409 WORKING_COMPANY_CHANGED, không lưu | PASS |  |
