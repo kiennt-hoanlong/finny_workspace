@@ -19,23 +19,28 @@ type TTextField = 'code' | 'name' | 'nameEn';
 /** The key of the sentence a paste leaves under the field, or `null` when it is fine. */
 const getPasteErrorKey = (field: TTextField, value: string, isCut: boolean): string | null => {
   if (isCut) return `error.${field}TooLong`;
-  if (field === 'code' && !ACCOUNT_CODE_PATTERN.test(value)) return 'error.codeDigits';
+  // Spaces only are dropped and leave nothing to refuse.
+  if (field === 'code' && value !== '' && !ACCOUNT_CODE_PATTERN.test(value)) {
+    return 'error.codeDigits';
+  }
   return null;
 };
 
 /**
  * Issue #7: typing stops at the limit (`maxLength`); a paste past it is cut and the field says so.
- * A code pasted with a letter keeps it and says so (câu 1).
+ * A code pasted with a letter keeps it and says so (câu 1); spaces around it, as Excel copies them,
+ * are dropped as the backend does.
  */
 const handlePaste =
   <TOutput,>(form: TAccountFormApi<TOutput>, field: TTextField, max: number) =>
   (event: ClipboardEvent<HTMLInputElement>): void => {
     const input = event.currentTarget;
+    const text = event.clipboardData.getData('text');
     const { value, isCut } = composePastedValue({
       value: input.value,
       start: input.selectionStart ?? input.value.length,
       end: input.selectionEnd ?? input.value.length,
-      pasted: event.clipboardData.getData('text'),
+      pasted: field === 'code' ? text.trim() : text,
       max,
     });
     event.preventDefault();

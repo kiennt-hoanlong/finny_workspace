@@ -31,13 +31,16 @@ import type { TDepartmentFormInput } from '../schemas';
 interface ICreateDepartmentDialogProps {
   isOpen: boolean;
   onClose: () => void;
+  /** The tree shows the new department, which is not selected. */
+  onSaved: (id: string) => void;
 }
 
 /** Lives only while the dialog is open, and what was typed with it. */
 const CreateDepartmentForm = ({
   options,
   onClose,
-}: Pick<ICreateDepartmentDialogProps, 'onClose'> & { options: IDepartmentFormOptions }) => {
+  onSaved,
+}: Omit<ICreateDepartmentDialogProps, 'isOpen'> & { options: IDepartmentFormOptions }) => {
   const { t } = useTranslation(['department', 'common']);
   const company = useSessionQuery().data?.activeCompany;
   const form = useDepartmentForm();
@@ -50,6 +53,7 @@ const CreateDepartmentForm = ({
     mutate(input, {
       onSuccess: (created) => {
         onClose();
+        onSaved(created.id);
         showDone('toast.saved', created);
       },
       onError: refusals.applyRefusal,
@@ -91,20 +95,20 @@ const CreateDepartmentForm = ({
 };
 
 /** The form waits for the departments and people it chooses from. */
-const CreateDepartmentContent = ({ onClose }: Pick<ICreateDepartmentDialogProps, 'onClose'>) => {
+const CreateDepartmentContent = (props: Omit<ICreateDepartmentDialogProps, 'isOpen'>) => {
   const { data: options, error } = useDepartmentCreateOptionsQuery();
 
   if (error) throw error;
   if (!options) return <Skeleton aria-busy="true" className={styles.skeleton} />;
-  return <CreateDepartmentForm onClose={onClose} options={options} />;
+  return <CreateDepartmentForm {...props} options={options} />;
 };
 
 /**
  * "Thêm phòng ban" (FIN-01 UC 4.7, steps 2 and 3; Figma 736:295173). Note 3e shows as in the
  * edit dialog (739:97574).
  */
-export const CreateDepartmentDialog = ({ isOpen, onClose }: ICreateDepartmentDialogProps) => (
-  <Dialog className={styles.dialog} onOpenChange={onClose} open={isOpen}>
-    <CreateDepartmentContent onClose={onClose} />
+export const CreateDepartmentDialog = ({ isOpen, ...props }: ICreateDepartmentDialogProps) => (
+  <Dialog className={styles.dialog} onOpenChange={props.onClose} open={isOpen}>
+    <CreateDepartmentContent {...props} />
   </Dialog>
 );

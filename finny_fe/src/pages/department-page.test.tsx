@@ -25,7 +25,7 @@ import { ToastProvider } from '@mindra-ui';
 
 import { routes } from '../router';
 
-import type { IDepartmentTree } from '@finny/shared';
+import type { IDepartmentTree, IDepartmentTreeRow } from '@finny/shared';
 
 const VIEW = composePermissionCode(EAuditModule.Fin01Hr, EPermissionAction.View);
 /** Figma names the company by its short name on this page (736:295173, 739:97574). */
@@ -151,6 +151,107 @@ describe('department page', () => {
     expect(within(screen.getByRole('table')).getAllByRole('row')).toHaveLength(2);
     await userEvent.click(screen.getByRole('button', { name: 'BGD' }));
     expect(within(screen.getByRole('table')).getAllByRole('row')).toHaveLength(5);
+  });
+
+  describe('a saved department is seen on the tree', () => {
+    const [BGD, CL, KD, QC] = departmentTreeFixture.rows as [
+      IDepartmentTreeRow,
+      IDepartmentTreeRow,
+      IDepartmentTreeRow,
+      IDepartmentTreeRow,
+    ];
+    const KT1 = { ...CL, id: 'd-kt1', code: 'KT1', parentId: QC.id, depth: 2 };
+    const KT2 = { ...KT1, id: 'd-kt2', code: 'KT2' };
+    const queryRow = (code: string) => screen.queryByRole('row', { name: new RegExp(`^${code} `) });
+    /** Answers the save with `saved`, and the reads after it with `rows`. */
+    const answerSave = (method: 'post' | 'patch', saved: IDepartmentTreeRow, rows: unknown[]) => {
+      const bodies: unknown[] = [];
+      server.use(
+        http[method](
+          `*/api/backend/departments${method === 'patch' ? '/:id' : ''}`,
+          async ({ request }) => {
+            bodies.push(await request.json());
+            server.use(
+              http.get('*/api/backend/departments', () =>
+                HttpResponse.json({ canCreate: true, rows }),
+              ),
+            );
+            return HttpResponse.json(saved);
+          },
+        ),
+      );
+      return bodies;
+    };
+
+    it('H36, E29 "Thêm phòng ban" opens the branches of the new row, without selecting it', async () => {
+      answerTree({ canCreate: true, rows: [BGD, CL, KD, QC, KT1] });
+      answerSave('post', KT2, [BGD, CL, KD, QC, KT1, KT2]);
+      renderApp('/system/departments?department=d-bgd');
+      await findRow('KT1');
+      await press('QC');
+      await press('BGD');
+      expect(queryRow('QC')).not.toBeInTheDocument();
+
+      await press('Thêm phòng ban');
+      await userEvent.type(await screen.findByLabelText('Mã phòng ban'), 'KT2');
+      await userEvent.type(screen.getByLabelText('Tên phòng ban'), 'Nhóm 2');
+      await press('Lưu');
+
+      await findToast('status', 'Đã lưu phòng ban KT2');
+      expect(await screen.findByRole('row', { name: /^KT2 / })).toHaveAttribute(
+        'aria-selected',
+        'false',
+      );
+      expect(await findRow('BGD')).toHaveAttribute('aria-selected', 'true');
+      // By hand as before: it stays closed.
+      await press('QC');
+      expect(queryRow('KT2')).not.toBeInTheDocument();
+    });
+
+    it('H37 "Sửa" opens the closed branch the department moved to', async () => {
+      const moved = { ...CL, parentId: QC.id, depth: 2 };
+      answerTree({ canCreate: true, rows: [BGD, CL, KD, QC, KT1] });
+      const bodies = answerSave('patch', moved, [BGD, KD, QC, moved, KT1]);
+      renderApp('/system/departments?department=d-cl');
+      await findRow('KT1');
+      // By the keyboard: a click on the arrow selects QC too.
+      screen.getByRole('button', { name: 'QC' }).focus();
+      await userEvent.keyboard('{ArrowLeft}');
+      expect(queryRow('KT1')).not.toBeInTheDocument();
+
+      await press('Sửa');
+      await userEvent.click(await screen.findByRole('combobox', { name: 'Phòng ban cha' }));
+      await userEvent.click(await screen.findByRole('option', { name: 'QC · Bộ phận QC' }));
+      await press('Lưu');
+
+      await findToast('status', 'Đã lưu phòng ban CL');
+      expect(bodies).toMatchObject([{ parentId: QC.id }]);
+      expect(await screen.findByRole('row', { name: /^KT1 / })).toBeInTheDocument();
+      expect(queryRow('CL')).toHaveAttribute('aria-selected', 'true');
+    });
+
+    it('E30 the branch stays open once the new department is deleted', async () => {
+      const before = [BGD, CL, KD, QC, KT1];
+      answerTree({ canCreate: true, rows: before });
+      answerSave('post', KT2, [...before, KT2]);
+      renderApp();
+      await findRow('KT1');
+      await press('QC');
+      await press('Thêm phòng ban');
+      await userEvent.type(await screen.findByLabelText('Mã phòng ban'), 'KT2');
+      await userEvent.type(screen.getByLabelText('Tên phòng ban'), 'Nhóm 2');
+      await press('Lưu');
+      await userEvent.click(await screen.findByRole('row', { name: /^KT2 / }));
+
+      await press('Xóa');
+      answerTree({ canCreate: true, rows: before });
+      const dialog = screen.getByRole('dialog', { name: 'Xóa phòng ban' });
+      await userEvent.click(within(dialog).getByRole('button', { name: 'Xóa' }));
+
+      await findToast('status', 'Đã xóa phòng ban KT2');
+      await waitFor(() => expect(queryRow('KT2')).not.toBeInTheDocument());
+      expect(queryRow('KT1')).toBeInTheDocument();
+    });
   });
 
   it('offers the row buttons the selected row allows (H20, B9)', async () => {
