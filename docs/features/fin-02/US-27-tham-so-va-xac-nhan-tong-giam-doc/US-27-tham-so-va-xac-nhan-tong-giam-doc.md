@@ -3,7 +3,7 @@ user_story:
   id: US-27-tham-so-va-xac-nhan-tong-giam-doc
   group: fin-02
   title: "Tham số kiểm soát và xác nhận của Tổng giám đốc: sửa chín lỗi của đợt rà soát 28/12/2026 (V3, V4, V5 phần tham số, V13, V16, V17, V19, V27, T5)"
-  status: DONE # PR A #208; PR B review PASS
+  status: DONE # PR A #208; PR B #213
   sources:
     use_case: docs/product/release-0/fin-02/uc-4-07-khai-bao-quy-che-va-lua-chon-chinh-sach-ke-toan.md
     use_case_khac: "docs/product/release-0/fin-21/uc-4-09-xac-nhan-thay-doi-nhay-cam.md (bước 5, 6e, Bảng 4.9b dòng 10); docs/product/release-0/fin-02/uc-4-16-khai-bao-nguon-tien.md (bước 1)"
