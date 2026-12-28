@@ -96,6 +96,9 @@ export const getPeriodErrorText = (
   if (!isApiError(error)) return tCommon(getErrorTextKey(error));
   const names = PERIOD_MENTIONS[error.code];
   if (names) return t(`error.${error.code}`, nameMentions(error.mentions, names));
+  if (error.code === EApiErrorCode.CompanyInactive) {
+    return tCommon('company.inactiveNotice', { company: companyName });
+  }
   // Mở lại 1a: the guard refuses whoever holds no role with "Mở lại" on.
   if (failedKey === 'periodReopen.failed' && isRefusedByRole(error)) {
     return t('error.reopenForbidden', { company: companyName });
