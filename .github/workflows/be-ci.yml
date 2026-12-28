@@ -58,8 +58,16 @@ jobs:
       - run: pnpm test:cov
 
   # Postgres and Redis on the ports of docker-compose.test.yml, so the suite needs no settings here.
+  # The suite runs on one worker against one database, so it is split by file across jobs, each
+  # with its own stack. Add a shard to the list when the slowest one grows past ~10 minutes.
   integration:
+    name: integration (${{ matrix.shard }}/${{ strategy.job-total }})
     runs-on: ubuntu-latest
+    strategy:
+      # Every shard finishes, so one run shows every failing file.
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
     services:
       postgres:
         image: postgres:17-alpine
@@ -97,11 +105,12 @@ jobs:
       # Fails when schema.prisma was edited without a migration, or a migration was edited by hand
       # and no longer gives the schema.
       - name: Check that the migrations give exactly schema.prisma
+        if: matrix.shard == 1
         run: >-
           pnpm exec prisma migrate diff --from-url "$DATABASE_URL"
           --to-schema-datamodel prisma/schema.prisma --exit-code
       - name: End-to-end tests against Postgres and Redis
-        run: pnpm test:e2e
+        run: pnpm test:e2e --shard=${{ matrix.shard }}/${{ strategy.job-total }}
 
   # Known vulnerabilities in what ships: the production dependencies of the whole workspace.
   # An advisory that cannot be fixed yet goes to `auditConfig.ignoreGhsas` in pnpm-workspace.yaml,
