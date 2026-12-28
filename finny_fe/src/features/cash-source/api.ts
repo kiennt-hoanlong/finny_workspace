@@ -54,12 +54,8 @@ export const getCashSourceOptions = async (signal?: AbortSignal): Promise<ICashS
   apiClient(`${CASH_SOURCES}/options`, cashSourceOptionsSchema, { signal });
 
 /** "Hiện" (QT-59 k): the whole account number, for a viewer who sees it masked. */
-export const getCashSourceAccountNumber = async (
-  id: string,
-  signal?: AbortSignal,
-): Promise<string | null> =>
-  (await apiClient(`${sourcePath(id)}/account-number`, revealedAccountNumberSchema, { signal }))
-    .accountNumber;
+export const getCashSourceAccountNumber = async (id: string): Promise<string | null> =>
+  (await apiClient(`${sourcePath(id)}/account-number`, revealedAccountNumberSchema)).accountNumber;
 
 /** "Lưu" of the add form: 3a to 3k, nothing saved; the warnings of 3f and 3k. */
 export const checkCashSource = async (input: ICreateCashSourceInput): Promise<ICashSourceCheck> =>

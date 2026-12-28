@@ -251,6 +251,40 @@ describe('Danh mục › Nguồn tiền (FIN-02 UC 4.16)', () => {
       expect(within(row).queryByRole('button', { name: /Hiện/ })).not.toBeInTheDocument();
     });
 
+    it.each([
+      {
+        name: 'a lost connection',
+        answer: () => HttpResponse.error(),
+        text: 'Không kết nối được tới máy chủ. Kiểm tra mạng rồi thử lại.',
+      },
+      {
+        name: 'a refusal',
+        answer: () => HttpResponse.json({ code: EApiErrorCode.PermissionDenied }, { status: 403 }),
+        text: 'Bạn không có quyền làm việc này. Hãy liên hệ quản trị viên',
+      },
+    ])('US-21 E11 says why "Hiện" failed after $name, and asks again', async ({ answer, text }) => {
+      renderSources({
+        rows: [{ ...VCB, accountNumber: '********3456', isAccountNumberMasked: true }],
+        actions: [View],
+      });
+      server.use(http.get('*/api/backend/cash-sources/:id/account-number', answer));
+      const row = await rowOf('VCB-HL');
+
+      await press('Hiện số tài khoản VCB-HL', row);
+
+      expect(await screen.findByRole('alert')).toHaveTextContent(text);
+      expect(row).toHaveTextContent('********3456');
+
+      server.use(
+        http.get('*/api/backend/cash-sources/:id/account-number', () =>
+          HttpResponse.json({ accountNumber: '0071000123456' }),
+        ),
+      );
+      await press('Hiện số tài khoản VCB-HL', row);
+
+      expect(await within(row).findByText('0071000123456')).toBeInTheDocument();
+    });
+
     it('E25 shows 50 rows a page, row 51 on page two, and sorts by the header pressed', async () => {
       const many = Array.from({ length: 51 }, (_, index) => {
         const number = String(index + 1).padStart(2, '0');
