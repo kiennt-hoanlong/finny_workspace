@@ -338,6 +338,21 @@ describe('EditUserDialog', () => {
     expect(onClose).not.toHaveBeenCalled();
   });
 
+  it('says nothing was saved and keeps what was typed when the connection is lost (R51)', async () => {
+    answerSave(() => HttpResponse.error());
+    const { onClose } = renderDialog();
+    await retype('Họ và tên', 'Phạm Thị Lan');
+    await save();
+
+    expect(
+      await screen.findByText(
+        'Không kết nối được tới Finny. Dữ liệu chưa được lưu. Hãy kiểm tra mạng rồi bấm Lưu lại',
+      ),
+    ).toBeInTheDocument();
+    expect(screen.getByLabelText('Họ và tên')).toHaveValue('Phạm Thị Lan');
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
   it('keeps the general message for any other server error (FIN-21 6a, R07)', async () => {
     answerSave(() => HttpResponse.json({ code: EApiErrorCode.Internal }, { status: 500 }));
     renderDialog();

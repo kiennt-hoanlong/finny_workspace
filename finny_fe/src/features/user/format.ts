@@ -1,6 +1,6 @@
 import { EApiErrorCode, EUserStandingKind } from '@finny/shared';
 
-import { formatRoleName, formatVnDateTime, getErrorTextKey, hasErrorCode } from '@/lib';
+import { formatRoleName, formatVnDateTime, getErrorTextKey, hasErrorCode, isSaveLost } from '@/lib';
 
 import type {
   ICreatedUser,
@@ -222,5 +222,5 @@ export const getUserSaveErrorTextKey = (error: unknown): string => {
   if (hasErrorCode(error, EApiErrorCode.DefaultCompanyNotAllowed)) {
     return 'user:form.error.defaultCompanyNotAllowed';
   }
-  return `common:${getErrorTextKey(error)}`;
+  return isSaveLost(error) ? 'common:error.notSaved' : `common:${getErrorTextKey(error)}`;
 };

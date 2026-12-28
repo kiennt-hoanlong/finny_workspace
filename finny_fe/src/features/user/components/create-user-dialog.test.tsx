@@ -46,6 +46,9 @@ const fill = async (label: string, value: string): Promise<void> => {
   if (value) await userEvent.type(box, value);
 };
 
+const NOT_SAVED =
+  'Không kết nối được tới Finny. Dữ liệu chưa được lưu. Hãy kiểm tra mạng rồi bấm Lưu lại';
+
 const save = async (): Promise<void> =>
   userEvent.click(screen.getByRole('button', { name: 'Lưu' }));
 
@@ -279,6 +282,40 @@ describe('CreateUserDialog', () => {
         },
       ],
     });
+  });
+
+  it.each([
+    ['no answer from the server of the app', () => HttpResponse.error()],
+    [
+      'no answer from the backend behind it',
+      () => HttpResponse.json({ code: EApiErrorCode.UpstreamUnavailable }, { status: 502 }),
+    ],
+  ])(
+    'says nothing was saved and keeps what was typed: %s (mục 6 dòng 17, R51)',
+    async (_, reply) => {
+      answerCreate(reply);
+      renderForm();
+      await fill('Email', 'qc@mindra.vn');
+      await fill('Họ và tên', 'Trưởng bộ phận QC');
+      await save();
+
+      expect(await screen.findByText(NOT_SAVED)).toBeInTheDocument();
+      expect(screen.getByLabelText('Email')).toHaveValue('qc@mindra.vn');
+      expect(screen.getByLabelText('Họ và tên')).toHaveValue('Trưởng bộ phận QC');
+    },
+  );
+
+  it('does not say so of a save that ran out of time: it may have been carried out', async () => {
+    answerCreate(() =>
+      HttpResponse.json({ code: EApiErrorCode.UpstreamUnavailable }, { status: 504 }),
+    );
+    renderForm();
+    await fill('Email', 'qc@mindra.vn');
+    await fill('Họ và tên', 'Trưởng bộ phận QC');
+    await save();
+
+    expect(await screen.findByText(/^Máy chủ phản hồi quá lâu/)).toBeInTheDocument();
+    expect(screen.queryByText(NOT_SAVED)).not.toBeInTheDocument();
   });
 
   it('says why a save failed for another reason, and stays on the form', async () => {
