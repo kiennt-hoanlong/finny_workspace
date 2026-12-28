@@ -45,6 +45,7 @@ Case ghi "e2e" hoặc "test tự động" chạy bằng test của repo, không 
 | Ngoài phạm vi | Bảng tra không có dòng nào; MSG-CHUNG-10 (bản ghi bị xóa) | — | Bảng luôn nạp sẵn 118 dòng và không có chức năng xóa dòng (QT-27 b) |
 | Ngoài phạm vi | Bố trí tablet, điện thoại | — | Theo `out_of_scope` của story |
 | Câu hỏi mở | không có | — | Issue #64 đến #68 BA đã trả lời 23/12/2026; case đã theo câu trả lời: #64 ở E11, E12, E37, R10; #65 ở R04, R06, R08; #66 ở H14; #67 ở E14, E17, E43 đến E46; #68 ở H01, H21, H22, E19, R13, R14 |
+| Rà soát 28/12/2026 | Dữ liệu cũ sau thao tác: tên tài khoản ở bảng tra sau khi đổi tên; dòng vừa lưu giữ được chọn | 2/2 | H23, E47 |
 
 | ID  | Nhánh | Điều kiện và thao tác | Kết quả mong đợi | Kết quả | Ảnh |
 | --- | ----- | --------------------- | ---------------- | ------- | --- |

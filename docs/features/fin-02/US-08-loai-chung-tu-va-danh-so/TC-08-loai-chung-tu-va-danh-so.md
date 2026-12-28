@@ -55,6 +55,10 @@ Dữ liệu của R60 (rà soát 28/12/2026): Kế toán trưởng ở Hoàn Lon
 | Hồi quy | Màn có blocker riêng hoặc sổ đăng ký cũ: lựa chọn chính sách theo năm, Vai trò và quyền, Đổi mật khẩu, bút toán (giữ dữ liệu đang nhập 28/12/2026) | 4/4 | E59, E61; US-04 E58 |
 | Bảng quyết định | Lệnh lưu bị từ chối vì lệch pháp nhân, chọn lại đúng pháp nhân (giữ dữ liệu đang nhập 28/12/2026) | 1/1 | E68 |
 | Rà soát 28/12/2026 | Ô Hiệu lực từ ngày, Ngày hiệu lực mới gõ ngày không có thật; phần chung ở US-02 | 1/1 | R60 |
+| Rà soát 28/12/2026 | Dữ liệu cũ sau thao tác: ô Loại chứng từ của bút toán sau khi ngừng dùng; nút ở Đánh số sau khi ghi sổ | 2/2 | H44, H45 |
+| Rà soát 28/12/2026 | Hàm làm mới dùng chung: query đang hiện, không hiện, cố ý đứng yên | 7/7 | E41 đến E47 |
+| Rà soát 28/12/2026 | Hàm làm mới dùng chung, đồng thời: chỉ chờ màn của mình; lần đọc đang chạy; không có màn của mình; hai lệnh ghi liên tiếp | 4/4 | H46, E48, E49, E50 |
+| Rà soát 28/12/2026 | Hàm làm mới dùng chung: đọc lại lỗi; mọi lệnh ghi trong bảng của test; lệnh ghi bị từ chối | 5/5 | R54, R55, R56, R57, E51 |
 
 | ID | Nhánh | Điều kiện và thao tác | Kết quả mong đợi | Kết quả | Ảnh |
 | --- | --- | --- | --- | --- | --- |

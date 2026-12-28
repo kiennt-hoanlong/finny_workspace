@@ -47,6 +47,7 @@ Tài khoản ngầm định: D1 chung "PC, Tiền, Có 1111"; D2 riêng HL "tr�
 | Câu hỏi mở | Dùng lại mục trỏ tới tài khoản đã Ngừng dùng | — | Issue #58, làm theo đề xuất (E06) |
 | Câu hỏi mở | Ô Mã có khóa khi sửa nghiệp vụ đã có | — | Issue #59, làm theo đề xuất (E03) |
 | Phụ thuộc | Đọc lại các danh sách để chọn bị lỗi 500 lúc hộp đang mở (giữ dữ liệu đang nhập 28/12/2026) | 5/5 hộp | E35 |
+| Rà soát 28/12/2026 | Dữ liệu cũ sau thao tác: tên loại chứng từ ở Tài khoản ngầm định và Nghiệp vụ mẫu sau khi đổi tên | 1/1 | H25 |
 
 | ID  | Nhánh | Điều kiện và thao tác | Kết quả mong đợi | Kết quả | Ảnh |
 | --- | ----- | --------------------- | ---------------- | ------- | --- |

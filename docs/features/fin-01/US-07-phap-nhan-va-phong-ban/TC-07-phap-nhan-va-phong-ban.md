@@ -7,6 +7,12 @@ Last synced: 2026-12-28
 Dữ liệu chung: dữ liệu của script cài đặt (Hoàn Long = HL, Mindra = MDR, tám tài khoản và hồ sơ). QT là quản trị viên của cả hai pháp nhân, đang làm việc ở Mindra. NS là trưởng bộ phận nhân sự (vai trò Nhân sự ở cả hai). TGĐ là Tổng giám đốc Hoàn Long, GĐ là Giám đốc Mindra, KTT là Kế toán trưởng của cả hai, QC là Trưởng bộ phận QC.
 "Pháp nhân X" là pháp nhân do case tự thêm, công ty mẹ Hoàn Long. Câu báo ghi bằng mã nhánh của use case. Case đồng thời (E01 đến E10) viết thành test e2e, chủ dự án chạy. Quyết định 2026-12-10: phần không có design không dựng trên màn hình; case ghi "gọi API" hoặc "mã lỗi của ..." được kiểm ở máy chủ, mã B1 đến B10 là điểm bị chặn ở câu hỏi 1 của story. 94 PASS, 10 BYPASS.
 
+Coverage của phần rà soát 28/12/2026:
+
+| Kỹ thuật | Đối tượng | Đã phủ | Case |
+| --- | --- | --- | --- |
+| Rà soát 28/12/2026 | Ô lọc Đến ngày của lịch sử thay đổi gõ ngày không có thật; phần chung ở FIN-02 US-02 | 2/2 màn | E31 |
+
 | ID  | Nhánh | Điều kiện và thao tác | Kết quả mong đợi | Kết quả |
 | --- | ----- | --------------------- | ---------------- | ------- |
 | H01 | 4.6 bước 1 | QT mở trang Hệ thống, bấm ô Pháp nhân | Danh sách có các cột của khung 736:265657 (mã, tên, mã số thuế, công ty mẹ, Tỷ lệ sở hữu, Được kiêm nhiệm, trạng thái), xếp theo mã; MDR hiện 92,00 ở cột Tỷ lệ sở hữu, HL để trống; HL và MDR hiện "Có" ở cột Được kiêm nhiệm; bấm tên thì mở trang chi tiết; tiêu đề thẻ kèm dòng đếm "N pháp nhân" chưa dựng (B10, chờ quyết) | PASS |

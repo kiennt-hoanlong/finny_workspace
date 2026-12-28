@@ -18,6 +18,9 @@ Sau lượt chạy, sửa ba lỗi giao diện thấy trong lúc chạy (không 
 Dữ liệu của H32 đến H34, E29 đến E38, R46 đến R58 (rà soát 28/12/2026): Kế toán trưởng ở Hoàn Long. Năm 2025 có Ngày thông báo 15/07/2025, Ngày phát hành 20/03/2026 kèm tệp báo cáo. Dự án DA-01 có Ngày bắt đầu 04/01/2027, Ngày kết thúc 30/06/2027.
 "Bị từ chối" nghĩa là: không lưu gì, ngày đã lưu trước đó còn nguyên khi mở lại, ô vẫn hiện đúng chữ đã gõ, ô có viền đỏ, dưới ô có câu MSG-CHUNG-16 với tên ô của case. Case nào khác thì ghi rõ.
 
+Dữ liệu của H19 đến H24, E18 đến E23, R34 đến R42 (rà soát 28/12/2026): KTT là Kế toán trưởng ở Hoàn Long. "Năm trống" là năm chưa có bút toán, lựa chọn chính sách và kỳ từng khóa.
+"Câu 4a" là mã `FISCAL_YEAR_HAS_DATA` (409), "câu QT-93 h" là mã `FISCAL_YEAR_FIELD_LOCKED` (409); cả hai không lưu gì. "Xem trước" là `GET /accounting-periods/:id/lock-preview`, tức mở hộp Khóa kỳ.
+
 ## Coverage
 
 | Kỹ thuật | Đối tượng | Đã phủ | Case |

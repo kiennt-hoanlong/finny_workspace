@@ -101,6 +101,8 @@ Dữ liệu của R80 (rà soát 28/12/2026): Kế toán trưởng ở Hoàn Lon
 | Điểm vào | API; màn Chính sách kế toán; chi tiết yêu cầu; danh sách nguồn tiền; trình duyệt thật (rà soát 28/12/2026) | 5/5 | R93, H91, H96, H100; US-03 H121 |
 | Mốc thời gian, phụ thuộc bên ngoài, danh sách phân trang | không có trong phạm vi (rà soát 28/12/2026) | — | — |
 | Ngoài phạm vi | MSG-CHUNG-10: tham số, lựa chọn của Tổng giám đốc, lựa chọn chính sách không có thao tác xóa; hộp gửi Tổng giám đốc giữ 500 ký tự; yêu cầu của pháp nhân khác pháp nhân đang làm việc (rà soát 28/12/2026) | — | Xem Ghi chú kết quả |
+| Rà soát 28/12/2026 | Dữ liệu cũ sau thao tác: nhãn Chờ xác nhận của tham số sau khi Tổng giám đốc từ chối; lựa chọn đang sửa dở khi đọc lại năm bị lỗi | 2/2 | H66, E56 |
+| Rà soát 28/12/2026 | Ô Ngày ban hành, Áp dụng từ của quy chế gõ ngày không có thật; phần chung ở US-02 | 1/1 | R80 |
 
 | ID  | Nhánh | Điều kiện và thao tác | Kết quả mong đợi | Kết quả | Ảnh |
 | --- | ----- | --------------------- | ---------------- | ------- | --- |
@@ -372,3 +374,5 @@ Dữ liệu của R80 (rà soát 28/12/2026): Kế toán trưởng ở Hoàn Lon
   - E77: hộp gửi mở lúc Bật, Tổng giám đốc đổi sang Tắt. Gửi bị từ chối bằng cùng câu; tham số vẫn 90 ngày, không có đề nghị mới (đọc database). Lần chạy này không kèm tệp; phần tệp chỉ kiểm bằng e2e. Hai bước trước có ảnh artifacts/E77-buoc-1-hop-gui-luc-bat.png, artifacts/E77-buoc-2-tong-giam-doc-doi-sang-tat.png.
   - Các case còn lại chỉ có test tự động.
   - Đặc tả chưa nói, đang trình chủ dự án: lựa chọn xác nhận đổi khi hộp Sửa tham số đang mở thì từ chối và báo MSG-CHUNG-02 của lựa chọn đó (E77, E78); câu "Giá trị cũ vẫn giữ nguyên" hiện ở chi tiết yêu cầu bị từ chối, mọi người xem được yêu cầu đều thấy (H97); pháp nhân ngừng hoạt động thì ẩn nút Sửa của lựa chọn Tổng giám đốc với mọi người (R88, R89). Trả lời khác thì sửa code và case.
+  - Chưa làm, có dòng ở "Việc để lại" của [index.md](../index.md): Mở bản ghi đích của yêu cầu thuộc pháp nhân khác pháp nhân đang làm việc mở màn của pháp nhân đang làm việc, nên tham số hiện là của pháp nhân khác và nguồn tiền không tìm thấy; Mở bản ghi đích của kỳ kế toán chỉ mở danh sách năm; rút đề nghị ở màn tham số và nguồn tiền không hỏi lại; dòng nhật ký lúc Tổng giám đốc xác nhận đổi tham số không có lý do.
+  - Giới hạn giữ nguyên: hộp gửi Tổng giám đốc tối đa 500 ký tự (FIN-21 4.9 bước 2); MSG-CHUNG-10 không áp cho tham số, lựa chọn của Tổng giám đốc và lựa chọn chính sách vì không có thao tác xóa.

@@ -6,6 +6,12 @@ Last synced: 2026-12-28. Trước đó: 2026-12-11 (thêm test máy chủ cho H0
 
 Dữ liệu chung: hai pháp nhân đang hoạt động Hoàn Long và Mindra. Người dùng: kế toán ở Hoàn Long (đủ hàng FIN-03); Quản lý chỉ có ô Xem; Thủ quỹ không có ô nào của FIN-03; một người giữ vai trò Quản trị; Trưởng bộ phận kinh doanh giữ vai trò Người lập phiếu, được bật thêm ô Thêm (tình huống kiểm thử của UC 4.2). Ma trận quyền FIN-03 theo bảng nạp sẵn của FIN-01, case nào cần thì bật thêm ô. Đối tác mẫu theo examples-and-nfr.md: DT00125 Công ty TNHH Vật tư Minh An, mã số thuế 0101234567, nhà cung cấp; DT00127 Nguyễn Văn Bình, cá nhân, số giấy tờ 001085012345; DT00131 Cty Minh An, đã gộp vào DT00125 nên "Cty Minh An" là tên gọi khác của DT00125. Case E02 dùng thêm DT00126 Công ty CP In Hoa Sen, đã đổi mã thành DT00200. Lấy từ test e2e: NCC0001 Công ty TNHH Giấy An Phát (thêm ở H06), NCC-09 Giấy An Phát, KH0007 và nhóm VPP Văn phòng phẩm. Case R11, R12 ghi dữ liệu riêng của test. Mã số thuế và số tài khoản là số giả để thử.
 
+Coverage của phần rà soát 28/12/2026:
+
+| Kỹ thuật | Đối tượng | Đã phủ | Case |
+| --- | --- | --- | --- |
+| Rà soát 28/12/2026 | Bộ lọc Ngày tạo gõ ngày không có thật: không lọc, câu báo dưới ô, Back và Forward; phần chung ở FIN-02 US-02 | 2/2 | E13, E14 |
+
 | ID  | Nhánh | Điều kiện và thao tác | Kết quả mong đợi | Kết quả |
 | --- | ----- | --------------------- | ---------------- | ------- |
 | H01 | Chính, bước 1, 2, 5 | Kế toán mở Danh bạ đối tác (menu Danh mục). Danh bạ có 120 đối tác Đang dùng và vài đối tác Ngừng dùng. Bấm trang sau | Chỉ hiện đối tác Đang dùng, xếp theo mã tăng dần, 50 dòng một trang. Mỗi dòng có mã (bấm vào thì mở trang chi tiết), tên, mã số thuế, tư cách, điện thoại, trạng thái. Đầu bảng ghi số đối tác, chân bảng ghi "1–50 / 120". Bấm trang sau thì tải trang 2 | PASS |

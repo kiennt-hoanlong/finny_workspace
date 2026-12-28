@@ -49,6 +49,7 @@ Dữ liệu của H25 đến H27, E27 đến E29, R51 đến R54 (rà soát 28/1
 | Câu hỏi mở | không có | — | — |
 | Bảng quyết định | Đọc lại trang chi tiết khi bản ghi đã bị xóa (404) (giữ dữ liệu đang nhập 28/12/2026) | 1/1 | R50 |
 | Rà soát 28/12/2026 | Ô Ngày bắt đầu, Ngày kết thúc của dự án: trống, ngày thật, gõ sai, dán dạng khác, hai ô cùng sai; phần chung ở US-02 | 10/10 | H25 đến H27, E27 đến E29, R51 đến R54 |
+| Rà soát 28/12/2026 | Dữ liệu cũ sau thao tác: tên loại chi phí ở dự án sau khi đổi tên hạng mục; xóa dự án không đọc lại dự án đã xóa | 2/2 | H24, E26 |
 
 | ID  | Nhánh | Điều kiện và thao tác | Kết quả mong đợi | Kết quả | Ảnh |
 | --- | ----- | --------------------- | ---------------- | ------- | --- |

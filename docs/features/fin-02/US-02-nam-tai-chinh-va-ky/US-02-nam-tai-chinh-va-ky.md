@@ -3,7 +3,7 @@ user_story:
   id: US-02-nam-tai-chinh-va-ky
   group: fin-02
   title: "Năm tài chính và kỳ: mở năm và sinh kỳ tháng, chọn kỳ đầu tiên dùng Finny, sửa và xóa năm, điền ngày phát hành báo cáo tài chính lần đầu"
-  status: DONE
+  status: IN_PROGRESS # TC-02 R42 FAIL, chờ chủ dự án quyết
   sources:
     use_case: "finny-tai-lieu-ba/docs/r0-fin-02.md mục 4.3 (bản 17/12/2026, commit 8586a38). Bản chép docs/product/release-0/fin-02/uc-4-03-mo-nam-tai-chinh-va-sinh-ky-ke-toan.md là v1.68, đã cũ ở ba chỗ: chế độ kế toán version MISA (nay là Thông tư 99), đoạn Release 4 của ngày phát hành (đã bỏ), nhãn Pháp nhân (đặc tả nay ghi Công ty). Chữ của TASK-1247 đối chiếu bản fb1f16c, 23/12/2026"
     sequence: "docs/product/release-0/fin-02/sequences.md#5-mở-năm-tài-chính, #6-sửa-năm-ngày-phát-hành-báo-cáo-tài-chính-xóa-năm"

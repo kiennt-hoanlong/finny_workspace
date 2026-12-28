@@ -71,7 +71,7 @@ Case Trình duyệt chạy bằng hai phiên thật: hai profile riêng qua `.cl
 | Phụ thuộc | Lệnh lưu bị từ chối hoặc mất mạng: hộp còn dữ liệu và vẫn hỏi khi Hủy (giữ dữ liệu đang nhập 28/12/2026) | 2/2 | R47; US-03 R121 |
 | Chốt chặn | Màn hoặc biểu mẫu FIN-02 thêm sau không dùng chỗ dùng chung thì test đỏ (giữ dữ liệu đang nhập 28/12/2026) | 2/2 | R48 |
 | Trường nhập, mốc thời gian, danh sách, phân quyền | Không có: lần sửa 28/12/2026 không thêm ô nhập, mốc thời gian, cột hay quyền mới (giữ dữ liệu đang nhập 28/12/2026) | — | — |
-| Ngoài phạm vi | Màn FIN-01, FIN-03, FIN-13 cùng mẫu code; hộp Khóa kỳ và phím Enter; ô ngày; quyền thêm tài khoản con; case trình duyệt riêng cho phần dời sau Release 4 (giữ dữ liệu đang nhập 28/12/2026) | — | Danh sách ở mô tả PR gộp |
+| Ngoài phạm vi | Màn FIN-01, FIN-03, FIN-13 cùng mẫu code; hộp Khóa kỳ và phím Enter; ô ngày; quyền thêm tài khoản con; case trình duyệt riêng cho phần dời sau Release 4 (giữ dữ liệu đang nhập 28/12/2026) | — | Màn ngoài FIN-02: danh sách ở Ghi chú kết quả, mục "Ngoài FIN-02, cùng mẫu code"; việc để lại ở [index.md](../index.md) |
 | Câu hỏi mở | Vị trí khung báo khi có hộp thoại; Back ở hộp xác nhận có ô lý do; nơi sửa phím Esc liên tiếp (giữ dữ liệu đang nhập 28/12/2026) | — | Đã làm theo lựa chọn mặc định, ghi ở mô tả PR gộp; khóa nút Hủy lúc đang lưu: đã quyết không khóa |
 | Đồng thời | Dữ liệu mới về lúc đang nhập; lưu lúc đọc lại lỗi; quyền Xem bị gỡ lúc đang nhập (giữ dữ liệu đang nhập 28/12/2026) | 3/3 | E29, E33, E45 |
 | Điểm vào | `POST /accounts`, `PATCH /accounts/:id`, `GET /accounts/:id/control-raise`, phiên (`GET /auth/me`, đăng nhập, chuyển pháp nhân), hộp Thêm, hộp Sửa (rà soát 28/12/2026) | 6/6 | R49, R50, R57, E48, H55, H56 |
@@ -382,3 +382,17 @@ Case Trình duyệt chạy bằng hai phiên thật: hai profile riêng qua `.cl
   - E68 chạy thêm trên Chrome: lần đầu hỏng (lịch sử trả 404 làm sập trang), sau khi sửa thì đạt.
   - H85: câu báo nêu tài khoản cấp trên 64172 và người xóa Lê Thị Hai, Kế toán trưởng. Hai bước trước có ảnh artifacts/H85-buoc-1-mo-hop-them-tai-khoan-con.png, artifacts/H85-buoc-2-nguoi-khac-xoa-cap-tren.png.
   - Đặc tả chưa nói, đang làm: người đổi không giữ vai trò, hoặc giữ nhiều hơn một vai trò, ở pháp nhân người xem thì câu không nêu vai trò (E56, E57); tài khoản con đổi theo cấp trên thì nêu người đổi cấp trên (H65, H66); thay đổi do `seed-update` ghi thì hiện câu chung (E58); Ngừng dùng, Dùng lại, Xóa không so phiên bản; câu báo hiện sau khi đã gõ mật khẩu, lần gõ sai không bị đếm (E53).
+- Ngoài FIN-02, cùng mẫu code (đọc code ngày 28/12/2026, chưa chạy thử trên app; đường dẫn tính từ `finny_fe/src/features` trừ khi ghi `pages`):
+  - C4, đọc lại bị lỗi thì màn lỗi thay màn đang có dữ liệu:
+    - FIN-01, danh sách và trang: `user/components/user-list.tsx`, `access-review/components/access-review-list.tsx`, `login-attempt-list.tsx`, `session-list.tsx`, `profile/components/my-profile.tsx`, `employee/components/employee-list.tsx`, `company/components/company-list.tsx`, `department/components/department-screen.tsx`, `pages/employee-detail-page.tsx`.
+    - FIN-01, hộp ném lỗi nên mất cả trang: `employee/components/employee-form-dialog.tsx`, `company/components/edit-company-dialog.tsx`, `department/components/create-department-dialog.tsx`, `edit-department-dialog.tsx`.
+    - FIN-03: `partner/components/partner-list.tsx`, `partner-merge-suggestion-list.tsx`.
+    - FIN-13: `journal/components/accounting-overview.tsx`, `journal/components/entry-form/new-entry-form.tsx`, `journal-book/components/general-journal.tsx`, `draft-entries.tsx`, `entry-history-line.tsx`, `ledger/components/account-ledger-card.tsx`, `account-ledger-screen.tsx`, `party-balances-screen.tsx`, `trial-balance-screen.tsx`, `cash-flow/components/cash-flow-screen.tsx`, `reconciliation/components/open-tab.tsx`, `payroll-import/components/payroll-imports-view.tsx`, `pages/reverse-journal-entry-page.tsx`, `pages/amend-journal-entry-page.tsx`.
+    - Đã xong, không còn trong danh sách: lịch sử của nhân viên, pháp nhân, phòng ban (`record-history`) và Đề nghị chờ tôi duyệt (`pending-approval/use-pending-approvals.ts`).
+  - C5, hộp nhập liệu đóng ngay khi bấm Hủy hoặc Esc dù đã nhập:
+    - FIN-01: thêm, sửa nhân viên; nghỉ việc; làm việc lại; hộp duyệt đề nghị; thêm, sửa pháp nhân; thêm, sửa phòng ban; gán vai trò.
+    - FIN-03: thêm, sửa tài khoản ngân hàng; thiết lập theo pháp nhân; đề xuất gộp, từ chối gộp; đổi mã đối tác; sửa dòng nhập Excel.
+    - FIN-13: hủy bút toán, đính kèm tệp, gán và sửa chỉ tiêu lưu chuyển tiền, nhập và hủy lần nhập lương.
+  - C6, rời trang bằng Back hoặc menu không hỏi:
+    - Chỉ báo có dữ liệu chưa lưu cho đăng xuất và chuyển pháp nhân: người dùng (`user/use-user-form.ts`), hồ sơ của tôi (`profile/components/profile-account-form.tsx`), đối tác (`partner/components/partner-form.tsx`), bút toán, sửa bút toán đã ghi sổ và nháp của bút toán đảo (`journal/components/entry-form/`).
+    - Không báo gì, nên đăng xuất và chuyển pháp nhân cũng không hỏi: Đảo bút toán (`journal-amend/components/reversal/`) và các hộp ở mục C5.

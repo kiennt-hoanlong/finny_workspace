@@ -11,6 +11,8 @@ Dữ liệu dựng sẵn: Hoàn Long (HL) và Mindra (MD) đang hoạt động, 
 Case ghi "API" kiểm bằng lệnh gửi thẳng. Case ghi "giờ giả" chạy việc theo lịch với đồng hồ đặt sẵn (test e2e). Tin Lark kiểm ở hộp thư email (chưa nối Lark). Câu báo ghi bằng mã nhánh hoặc dòng của Bảng 3.1, 3.2; câu Kiểm tra sổ (khớp, lệch) và thông báo Bảng 3.1 dòng 4 theo cột "Chưa có FIN-21" của issue #37.
 Ba điều kiện (d), (g), (h) hiện Đạt theo out_of_scope của story; không có case chặn cho ba điều kiện này.
 
+Cách ghi của H47, H48, E45 đến E49, R41 (rà soát 28/12/2026): "Không làm" nghĩa là: trình duyệt không gửi lệnh ghi nào, hộp vẫn mở.
+
 ## Coverage
 
 | Kỹ thuật | Đối tượng | Đã phủ | Case |
@@ -56,6 +58,7 @@ Ba điều kiện (d), (g), (h) hiện Đạt theo out_of_scope của story; kh�
 | Câu chữ (TASK-1247 phần 2) | Theo đặc tả 4ff10ef: câu 3f và nhãn liên kết của nó; tin dòng 5 ghi "pháp nhân chưa khai báo kế toán trưởng"; nút Đóng của hộp mật khẩu khi mở lại kỳ | 3/3 | H45, H44, H38 |
 | Câu hỏi đã trả lời | Mã bằng lần khóa trước nhưng có bút toán của kỳ được sửa rồi sửa lại như cũ: tin dòng 1, không nhãn (issue #90) | — | Như code đang làm (cần cả mã khác và có bút toán đổi); phủ bằng test đơn vị của `composeLedgerChange` |
 | Rà soát 28/12/2026 | Hộp Khóa kỳ, Mở lại kỳ và phím Enter; câu lỗi cũ mất; pháp nhân ngừng hoạt động; lý do gửi thẳng quá dài | 17/17 | H47, H48, E45, E46, E47, E48, E49, R41, H49, E50, E51, E52, E53, R42, R43, R44, R45 |
+| Rà soát 28/12/2026 | Dữ liệu cũ sau thao tác: nhãn chờ của kỳ sau khi rút hoặc bị từ chối đề nghị; nút trên bút toán và trang Tổng hợp sau khi khóa kỳ | 2/2 | H50, H51 |
 
 | ID | Nhánh | Điều kiện và thao tác | Kết quả mong đợi | Kết quả | Ảnh |
 | --- | --- | --- | --- | --- | --- |

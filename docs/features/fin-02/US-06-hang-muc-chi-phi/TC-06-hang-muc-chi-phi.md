@@ -45,6 +45,8 @@ Vai trò thử quyền ở HL: Chỉ Xem; Xem + Tạo; Xem + Sửa; Xem + Xóa; 
 | Câu chữ (TASK-1247) | Chữ đổi theo đặc tả fb1f16c: câu 2c của nhóm CP, NS ghi do Finny quản lý | 1/1 câu | R60 |
 | Bảng quyết định (TASK-1247 phần 2) | Câu còn thiếu × Được trừ: Có và thiếu điều kiện (R24); Không và thiếu lý do; Không và thiếu cả căn cứ lẫn lý do; Dùng lại khi Không và thiếu lý do; khối Điều kiện kích hoạt của hạng mục không được trừ | 5/5 cột | R24, R61, R62, R63, E30 |
 | Rà soát 28/12/2026 | Hai người cùng sửa một hạng mục, người trước chỉ đổi dòng hồ sơ bắt buộc | 1/1 | H35 |
+| Rà soát 28/12/2026 | Dữ liệu cũ sau thao tác: nút Xóa của hạng mục sau khi ghi sổ bút toán dùng nó | 1/1 | H32 |
+| Rà soát 28/12/2026 | Bộ lọc của cây sau khi sửa, thêm hồ sơ, dùng lại hạng mục (Đang dùng, Ngừng dùng) ở trang chi tiết và trên cây | 4/4 | H33, H34, E34, E35 |
 
 | ID  | Nhánh | Điều kiện và thao tác | Kết quả mong đợi | Kết quả | Ảnh |
 | --- | ----- | --------------------- | ---------------- | ------- | --- |

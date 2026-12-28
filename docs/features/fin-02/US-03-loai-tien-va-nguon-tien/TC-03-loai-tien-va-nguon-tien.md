@@ -93,6 +93,7 @@ Case ghi "API" kiểm thêm bằng lệnh gửi thẳng; phần Figma chưa vẽ
 | Phụ thuộc | Đọc lại danh sách khi mất mạng; lưu khi mất kết nối; đọc lại dữ liệu của hộp bị từ chối 403, 404 (giữ dữ liệu đang nhập 28/12/2026) | 3/3 | H120, R121, E114 |
 | Đồng thời | Hủy, Esc lúc đang lưu; máy chủ trả lời khi hộp hỏi còn mở (giữ dữ liệu đang nhập 28/12/2026) | 1/1 | E113 |
 | Rà soát 28/12/2026 | Mở nguồn tiền từ yêu cầu gửi Tổng giám đốc: Đang dùng, Chờ xác nhận, Ngừng dùng, đã xóa, mã sai dạng, mất kết nối; bộ lọc người dùng đổi lại, Back, F5 | 12/12, 1 bỏ (R122) | H121, E115 đến E125, R122 |
+| Rà soát 28/12/2026 | Dữ liệu cũ sau thao tác: ô Nguồn tiền, Loại tiền của bút toán sau khi ngừng dùng; rút đề nghị ở màn Nguồn tiền | 3/3 | H118, H119, E112 |
 
 ## Case
 
