@@ -7,7 +7,7 @@ import { useTranslation } from 'react-i18next';
 
 import { LeaveFormQuestion } from '@/features/approval';
 import { getLostFile, isRefusedForItself } from '@/features/stored-file';
-import { getFieldErrors } from '@/lib';
+import { DATE_INVALID_KEY, getFieldErrors } from '@/lib';
 import {
   Button,
   Callout,
@@ -44,6 +44,12 @@ interface IRegulationFormDialogProps {
   onCancel: () => void;
 }
 
+/** The sentence of each check of the form; the box left empty is what the others mean. */
+const OWN_ERROR_KEYS: Readonly<Record<string, string>> = {
+  'validation.tooLong': 'error.tooLong',
+  [DATE_INVALID_KEY]: DATE_INVALID_KEY,
+};
+
 type TField = 'documentNo' | 'issuedOn' | 'appliesFrom' | 'topic' | 'content';
 
 const valuesOf = (regulation: IAccountingRegulation | null) =>
@@ -78,8 +84,7 @@ export const RegulationFormDialog = ({
   const errorOf = (field: TField): string | undefined => {
     const label = t(`regulation.field.${field}`);
     const own = form.formState.errors[field]?.message;
-    if (own)
-      return t(own === 'validation.tooLong' ? 'error.tooLong' : 'error.required', { field: label });
+    if (own) return t(OWN_ERROR_KEYS[own] ?? 'error.required', { field: label });
     const server = serverErrors.find((item) => item.field === field);
     return server ? getRegulationFieldErrorText(server, label, t) : undefined;
   };

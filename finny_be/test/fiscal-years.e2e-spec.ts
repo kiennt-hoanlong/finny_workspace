@@ -30,6 +30,7 @@ import {
 import { IReply, uploadFile } from './support/api';
 import { ITestApp, startApp } from './support/app';
 import { resetDatabase } from './support/database';
+import { UNREAL_DAYS } from './support/days';
 import { BLANK_PDF, composePdf } from './support/documents';
 import { holdRows, runInOrder, waitForBlocked } from './support/overlap';
 import { runDetailSchema, runPageSchema } from './support/reconciliation';
@@ -171,6 +172,39 @@ describe('FIN-02 UC 4.3: fiscal years and periods', () => {
   );
 
   afterAll(() => app.close());
+
+  describe('a day that does not exist (US-18 R20, R21)', () => {
+    const FIELDS = ['startDate', 'endDate', 'taxNoticeDate', 'fsIssuedOn'];
+
+    it('opens no year with one, nor without its two dates', async () => {
+      const wrong = FIELDS.flatMap((field) => UNREAL_DAYS.map((day) => ({ [field]: day })));
+      const empty = ['startDate', 'endDate'].flatMap((field) => [
+        { [field]: null },
+        { [field]: '' },
+      ]);
+      for (const over of [...wrong, ...empty, { taxNoticeDate: '' }, { fsIssuedOn: '' }]) {
+        const reply = await open(ktt, { ...calendarYear(2025), ...over });
+        expect([over, reply.status]).toEqual([over, 400]);
+      }
+      expect(await list(ktt)).toEqual([]);
+    });
+
+    it('leaves the saved dates as they were, which only an empty one clears', async () => {
+      const year = await opened(ktt, { ...calendarYear(2025), taxNoticeDate: '2025-07-15' });
+      const wrong = FIELDS.flatMap((field) => UNREAL_DAYS.map((day) => ({ [field]: day })));
+      for (const over of [...wrong, { startDate: '' }, { endDate: '' }]) {
+        const reply = await edit(ktt, year.id, { expectedUpdatedAt: year.updatedAt, ...over });
+        expect([over, reply.status]).toEqual([over, 400]);
+      }
+      expect(await list(ktt)).toEqual([year]);
+
+      const cleared = await edit(ktt, year.id, {
+        expectedUpdatedAt: year.updatedAt,
+        taxNoticeDate: null,
+      });
+      expect(fiscalYearSchema.parse(cleared.data).taxNoticeDate).toBeNull();
+    });
+  });
 
   describe('opening a year (luồng chính)', () => {
     it('H01, H02 the form opens with the current year; the first year locks the periods before the first one', async () => {

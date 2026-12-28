@@ -14,7 +14,7 @@ interface IEmployeeDateFieldProps {
   error: string | null;
 }
 
-/** A date of the record form; nothing chosen is `''`. */
+/** A date of the record form; nothing chosen is `''`, a text that is no day stays as typed. */
 export const EmployeeDateField = ({ control, name, label, error }: IEmployeeDateFieldProps) => {
   const { t } = useTranslation('employee');
   const id = `employee-${name}`;
@@ -26,7 +26,7 @@ export const EmployeeDateField = ({ control, name, label, error }: IEmployeeDate
         name={name}
         render={({ field }) => (
           <DateInput
-            {...(error ? { 'aria-invalid': true } : {})}
+            aria-invalid={error ? true : undefined}
             id={id}
             onValueChange={(value) => field.onChange(value ?? '')}
             pickerLabel={t('pickDate')}

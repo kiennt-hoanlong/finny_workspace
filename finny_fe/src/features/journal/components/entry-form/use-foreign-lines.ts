@@ -2,7 +2,7 @@ import { EExchangeRateType } from '@finny/shared';
 import { useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 
-import { useToast } from '@mindra-ui';
+import { readIsoDate, useToast } from '@mindra-ui';
 
 import { bookRateOptions } from '../../queries';
 import { POSTING_ACCOUNT_FILTER, useAccountOptions } from '../pickers';
@@ -42,7 +42,7 @@ export const useForeignLines = (
 
   const fillBookRate = (index: number): void => {
     const line = getValues(`lines.${index}`);
-    const postingDate = getValues('postingDate');
+    const postingDate = readIsoDate(getValues('postingDate'));
     if (line.rateType !== EExchangeRateType.Book || !line.fundSource || !postingDate) return;
     const fundSourceId = line.fundSource.id;
     const query = {

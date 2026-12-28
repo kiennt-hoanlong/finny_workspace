@@ -57,6 +57,32 @@ describe('projectFormSchema (Bảng 4.15, 3b, 3c)', () => {
   });
 });
 
+describe('projectFormSchema, days that do not exist (US-18)', () => {
+  const base = { ...EMPTY_PROJECT_FORM, code: 'DA', name: 'Kho' };
+
+  it('tells each of them, with whatever else is wrong, and does not compare them (R07, E10)', () => {
+    expect(
+      messagesOf(
+        projectFormSchema.safeParse({
+          ...EMPTY_PROJECT_FORM,
+          name: 'Kho',
+          startDate: '31/06/2027',
+          endDate: '01/0',
+        }),
+      ),
+    ).toEqual([
+      'error.codeRequired',
+      'common:validation.dateInvalid',
+      'common:validation.dateInvalid',
+    ]);
+    expect(
+      messagesOf(
+        projectFormSchema.safeParse({ ...base, startDate: '31/06/2027', endDate: '2027-01-01' }),
+      ),
+    ).toEqual(['common:validation.dateInvalid']);
+  });
+});
+
 describe('subItemFormSchema (Bảng 4.15b, 1e)', () => {
   it('asks for the code, the name and the cost type', () => {
     expect(

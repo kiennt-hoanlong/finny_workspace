@@ -2,7 +2,10 @@ import { DateInput, Field, FieldGroup, FieldLabel } from '../../components';
 import { DemoLog, useDemoLog } from './demo-log';
 import styles from './sections.module.css';
 
-/** Figma "Date Input" with the calendar: empty, holding a date, and disabled; picks are logged. */
+/**
+ * Figma "Date Input" with the calendar: empty, holding a date, and disabled. What is
+ * reported is logged: `null` for an empty box, the ISO day, or the text typed when it is no day.
+ */
 export const DateInputDemo = () => {
   const [entry, log] = useDemoLog();
   const logValue = (field: string) => (value: string | null) => log(`${field}: ${value ?? 'null'}`);

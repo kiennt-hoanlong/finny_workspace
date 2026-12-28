@@ -8,6 +8,8 @@ import {
 } from '@finny/shared';
 import { z } from 'zod';
 
+import { dayTextSchema } from '@/lib';
+
 import { getNumberingIssueField, getNumberingIssueKey } from './numbering-view';
 
 import type { INumberingRow, INumberingRuleView, INumberingScreen } from '@finny/shared';
@@ -62,7 +64,7 @@ export const numberingRuleFormSchema = z
     seqLength: z.number().nullable(),
     resetCycle: z.enum(ENumberResetCycle),
     startNumber: z.number().nullable(),
-    effectiveFrom: z.string().min(1, REQUIRED),
+    effectiveFrom: dayTextSchema.min(1, REQUIRED),
   })
   .superRefine((values, context) => {
     const issues = findNumberingIssues({

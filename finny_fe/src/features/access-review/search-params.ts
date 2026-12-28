@@ -8,6 +8,8 @@ import {
 } from '@finny/shared';
 import { parseAsBoolean, parseAsInteger, parseAsString, parseAsStringLiteral } from 'nuqs';
 
+import { parseAsIsoDay } from '@/lib';
+
 import { SESSION_STATE_ALL, SESSIONS_TABS } from './config';
 
 import type {
@@ -61,8 +63,8 @@ export const sessionsSearchParams = {
   state: parseAsStringLiteral([...Object.values(ESessionState), SESSION_STATE_ALL]).withDefault(
     ESessionState.Open,
   ),
-  from: parseAsString,
-  to: parseAsString,
+  from: parseAsIsoDay,
+  to: parseAsIsoDay,
   email: parseAsString.withDefault(''),
   method: parseAsStringLiteral(Object.values(ELoginMethod)),
   result: parseAsStringLiteral(Object.values(ELoginAttemptResult)),

@@ -2,6 +2,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm } from 'react-hook-form';
 
 import { useUnsavedChanges } from '@/lib';
+import { readIsoDate } from '@mindra-ui';
 
 import { getDatesForYear } from './fiscal-year-view';
 import { FISCAL_YEAR_PATTERN, fiscalYearFormSchema } from './schemas';
@@ -54,7 +55,8 @@ export const useFiscalYearForm = (
       year === defaultValues.year &&
       startDate === defaultValues.startDate &&
       endDate === defaultValues.endDate;
-    set('firstPeriodStart', isAsOpened ? defaultValues.firstPeriodStart : (startDate ?? ''));
+    const firstPeriodStart = readIsoDate(startDate) ?? '';
+    set('firstPeriodStart', isAsOpened ? defaultValues.firstPeriodStart : firstPeriodStart);
   };
 
   const changeYear = (text: string): void => {

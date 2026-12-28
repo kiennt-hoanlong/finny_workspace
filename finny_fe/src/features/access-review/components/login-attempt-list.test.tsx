@@ -4,7 +4,13 @@ import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 
 import { formatVnDateTimeSeconds } from '@/lib';
-import { renderWithProviders, server } from '@/test-utils';
+import {
+  dayInvalidText,
+  expectDayRefused,
+  renderWithProviders,
+  retypeDay,
+  server,
+} from '@/test-utils';
 
 import { LoginAttemptList } from './login-attempt-list';
 import { LoginAttemptToolbar } from './login-attempt-toolbar';
@@ -286,4 +292,29 @@ describe('LoginAttemptList', () => {
       await screen.findByText('Không có lượt đăng nhập nào trong khoảng ngày đã chọn'),
     ).toBeInTheDocument();
   });
+
+  it.each(['?tab=attempts', '?tab=attempts&from=31/06/2027&to=abc'])(
+    'US-18 E16 filters by no day that does not exist, address "%s"',
+    async (searchParams) => {
+      const urls: string[] = [];
+      const requests = renderAttempts(undefined, {
+        searchParams,
+        onUrlUpdate: ({ queryString }) => urls.push(queryString),
+      });
+      await screen.findByRole('table');
+      const from = screen.getByRole('textbox', { name: 'Từ ngày' });
+      expect(from).toHaveValue('');
+      await retypeDay(from, '31/06/2027');
+
+      await expectDayRefused(from, 'Từ ngày', '31/06/2027');
+      expect(urls).toEqual([]);
+      expect(requests.every((query) => !query.has('from') && !query.has('to'))).toBe(true);
+
+      await retypeDay(from, '12/01/2027');
+      expect(screen.queryByText(dayInvalidText('Từ ngày'))).not.toBeInTheDocument();
+      await waitFor(() =>
+        expect(requests.at(-1)?.get('from')).toBe('2027-01-12T00:00:00.000+07:00'),
+      );
+    },
+  );
 });

@@ -114,8 +114,9 @@ export const FiscalYearForm = ({
     const held = readFormFile(values[name]);
     const refusedFile = findFileRefusal(save.error, held?.file);
     const message = errors[name]?.message ?? (refusedFile ? `error.${refusedFile}` : null);
-    // A file not taken is named (5g, 3e): the field holds the file picked.
-    if (message) return t(message, { name: held?.fileName });
+    // A file not taken is named (5g, 3e): the field holds the file picked. A date that is no real
+    // day is named by its label (MSG-CHUNG-16).
+    if (message) return t(message, { name: held?.fileName, field: t(`field.${name}`) });
     const refusedHere = refusalOf(name);
     return refusedHere ? errorText(refusedHere) : null;
   };

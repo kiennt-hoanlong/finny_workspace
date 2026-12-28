@@ -4,10 +4,13 @@ import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 
 import {
+  dayInvalidText,
+  expectDayRefused,
   firstYearDefaultsFixture,
   makeApprovalRequest,
   makeFiscalYear,
   renderFiscalYearApp,
+  retypeDay,
   server,
   stubModalDialogs,
 } from '@/test-utils';
@@ -752,6 +755,81 @@ describe('Sửa năm tài chính (FIN-02 UC 4.3 luồng sửa)', () => {
         await screen.findByText('Đã rút đề nghị sửa ngày phát hành báo cáo tài chính năm 2025'),
       ).toBeInTheDocument();
       expect(withdrawn).toEqual(['r-fs']);
+    });
+  });
+
+  describe('a date that does not exist (US-18, MSG-CHUNG-16)', () => {
+    const DATED = { ...Y2025, taxNoticeDate: '2025-07-15' };
+    const ISSUED = {
+      ...DATED,
+      fsIssuedOn: '2026-03-20',
+      fsFile: { id: 'fs-1', fileName: 'bctc-2025.pdf', sizeBytes: 10 },
+    };
+
+    it.each([
+      ['R01', 'Ngày thông báo', '31/06/2026'],
+      ['E02', 'Ngày thông báo', '31/0'],
+      ['R02', 'Ngày phát hành báo cáo tài chính năm', '31/06/2026'],
+      ['R03', 'Ngày bắt đầu', '31/06/2027'],
+      ['R04', 'Ngày kết thúc', '31/06/2028'],
+    ])('%s "%s" holding %s is refused, and nothing is saved', async (_id, label, text) => {
+      const { db } = await openEdit(ISSUED);
+      const bodies = answerUpdate(db);
+
+      await retypeDay(field(label), text);
+      // As before: red once the box is left, the sentence only on "Lưu" (E01).
+      expect(field(label)).toHaveAttribute('aria-invalid', 'true');
+      expect(screen.queryByText(dayInvalidText(label))).not.toBeInTheDocument();
+      await save();
+
+      await expectDayRefused(field(label), label, text);
+      expect(screen.getAllByRole('alert')).toHaveLength(1);
+      expect(bodies).toEqual([]);
+    });
+
+    it('H01, E04 an emptied box drops the sentence and takes the saved date off', async () => {
+      const { db } = await openEdit(DATED);
+      const bodies = answerUpdate(db, { taxNoticeDate: null });
+      await retypeDay(field('Ngày thông báo'), '31/06/2026');
+      await save();
+      await expectDayRefused(field('Ngày thông báo'), 'Ngày thông báo', '31/06/2026');
+
+      await userEvent.clear(field('Ngày thông báo'));
+      expect(screen.queryByText(dayInvalidText('Ngày thông báo'))).not.toBeInTheDocument();
+      await save();
+
+      await waitFor(() => expect(bodies).toHaveLength(1));
+      expect(bodies[0]).toEqual({ expectedUpdatedAt: DATED.updatedAt, taxNoticeDate: null });
+    });
+
+    it('H03 another real day is saved', async () => {
+      const { db } = await openEdit(DATED);
+      const bodies = answerUpdate(db);
+      await retypeDay(field('Ngày thông báo'), '16/07/2025');
+      await save();
+
+      await waitFor(() => expect(bodies).toHaveLength(1));
+      expect(bodies[0]).toEqual({
+        expectedUpdatedAt: DATED.updatedAt,
+        taxNoticeDate: '2025-07-16',
+      });
+    });
+
+    it('E06 the statements stay attached while the issue date cannot be read', async () => {
+      await openEdit(ISSUED);
+      await retypeDay(field('Ngày phát hành báo cáo tài chính năm'), '31/06/2026');
+
+      expect(screen.getByRole('link', { name: 'bctc-2025.pdf' })).toBeInTheDocument();
+    });
+
+    it('E09 another year fills both dates again over a text that is no day', async () => {
+      await openEdit();
+      await retypeDay(field('Ngày bắt đầu'), '31/06/2027');
+      await retype('Năm', '2026');
+
+      expect(field('Ngày bắt đầu')).toHaveValue('01/01/2026');
+      expect(field('Ngày bắt đầu')).not.toHaveAttribute('aria-invalid');
+      expect(field('Ngày kết thúc')).toHaveValue('31/12/2026');
     });
   });
 });

@@ -169,7 +169,8 @@
       "debitAccountRequired": "The debit account of line {{lineNo}} is missing. Fill in all required fields",
       "creditAccountRequired": "The credit account of line {{lineNo}} is missing. Fill in all required fields",
       "foreignAmountRequired": "Line {{lineNo}} has no foreign amount. Fill in all required fields",
-      "lineRateRequired": "Line {{lineNo}} has no exchange rate. Fill in all required fields"
+      "lineRateRequired": "Line {{lineNo}} has no exchange rate. Fill in all required fields",
+      "ofLine": "Line {{lineNo}}: {{sentence}}"
     },
     "issue": {
       "PERIOD_NOT_OPEN": "Period {{period}} is locked. Choose a posting date in an open period",

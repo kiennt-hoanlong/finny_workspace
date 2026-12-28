@@ -15,7 +15,9 @@ import { I18nProvider } from '@/i18n';
 import {
   departmentHistoryFixture,
   departmentTreeFixture,
+  expectDayRefused,
   mindraFixture,
+  retypeDay,
   server,
   sessionUserFixture,
   stubModalDialogs,
@@ -677,6 +679,25 @@ describe('department page', () => {
     await waitFor(() =>
       expect(asked.at(-1)).toBe('?page=1&limit=20&from=2027-01-01&to=2027-01-12'),
     );
+  });
+
+  it('US-18 E14 narrows the history by no day that does not exist', async () => {
+    const asked: string[] = [];
+    server.use(
+      http.get('*/api/backend/departments/:id/history', ({ request }) => {
+        asked.push(new URL(request.url).search);
+        return HttpResponse.json(departmentHistoryFixture);
+      }),
+    );
+    renderApp('/system/departments?department=d-qc');
+    await findRow('QC');
+    await press('Lịch sử thay đổi');
+    const dialog = screen.getByRole('dialog');
+    const to = within(dialog).getByLabelText('Đến ngày');
+    await retypeDay(to, '31/06/2027');
+
+    await expectDayRefused(to, 'Đến ngày', '31/06/2027');
+    expect(asked).toEqual(['?page=1&limit=20']);
   });
 
   it('shows a department created without a parent by code and name alone', async () => {

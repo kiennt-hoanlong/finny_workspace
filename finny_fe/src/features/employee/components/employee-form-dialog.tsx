@@ -15,7 +15,7 @@ import {
 
 import { readFieldMessages } from '../format';
 import { useEmployeeFormOptionsQuery } from '../hooks';
-import { employeeFormSchema } from '../schemas';
+import { composeEmployeeFormSchema } from '../schemas';
 import { EmployeeFormFields } from './employee-form-fields';
 import styles from './employee.module.css';
 import { PriorLeaverToggle } from './prior-leaver-toggle';
@@ -60,13 +60,22 @@ const EmployeeForm = ({
   const refusal = useRefusalText();
   const { save, failure, isPending, forgetFailure } = useEmployeeFormSave(employee, onSaved);
   const form = useForm<TEmployeeFormValues, unknown, TEmployeeFormInput>({
-    resolver: zodResolver(employeeFormSchema),
+    resolver: zodResolver(composeEmployeeFormSchema(employee)),
     defaultValues: toValues(employee),
   });
   const messages = readFieldMessages(failure);
+  /** The other kind of record has other boxes: what was said of the last save goes. */
+  const forgetSentences = (): void => {
+    forgetFailure();
+    form.clearErrors();
+  };
 
   return (
-    <form noValidate className={styles.dialogForm} onSubmit={form.handleSubmit(save)}>
+    <form
+      noValidate
+      className={styles.dialogForm}
+      onSubmit={form.handleSubmit(save, forgetFailure)}
+    >
       <DialogHeader>
         <DialogTitle>
           {employee ? t('form.editTitle', { code: employee.code }) : t('form.createTitle')}
@@ -75,14 +84,9 @@ const EmployeeForm = ({
       </DialogHeader>
       <div className={styles.dialogBody}>
         {employee ? null : (
-          <PriorLeaverToggle form={form} isDisabled={isPending} onChanged={forgetFailure} />
+          <PriorLeaverToggle form={form} isDisabled={isPending} onChanged={forgetSentences} />
         )}
-        <EmployeeFormFields
-          form={form}
-          isCodeLocked={Boolean(employee)}
-          messages={messages}
-          options={options}
-        />
+        <EmployeeFormFields employee={employee} form={form} messages={messages} options={options} />
         {employee ? <p className={styles.note}>{t('form.keepNumber')}</p> : null}
         {failure && messages.length === 0 ? (
           <Callout title={refusal(failure) ?? ''} tone="destructive" />

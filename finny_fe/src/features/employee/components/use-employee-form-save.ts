@@ -58,10 +58,14 @@ export const useEmployeeFormSave = (
     save,
     failure: create.error ?? createPriorLeaver.error ?? update.error,
     isPending: create.isPending || createPriorLeaver.isPending || update.isPending,
-    /** The sentences of the last save go: they were about the other kind of record. */
+    /**
+     * The sentences of the last save go: they were about the other kind of record, or about boxes the
+     * form has just checked itself.
+     */
     forgetFailure: () => {
       create.reset();
       createPriorLeaver.reset();
+      update.reset();
     },
   };
 };

@@ -9,6 +9,7 @@ export * from './format-time';
 export * from './http';
 export * from './lost-read';
 export * from './network-error';
+export * from './parse-iso-day';
 export * from './query-client';
 export * from './schemas';
 export * from './role-name';

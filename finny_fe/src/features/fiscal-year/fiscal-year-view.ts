@@ -1,5 +1,7 @@
 import { FISCAL_YEAR_MONTHS } from '@finny/shared';
 
+import { readIsoDate } from '@mindra-ui';
+
 import type {
   ICreateFiscalYearInput,
   IFiscalYearDefaults,
@@ -120,8 +122,10 @@ const CIRCULAR_99_START = '2026-01-01';
  * QT-15 a: what "Chế độ kế toán của version gốc" reads. A year that starts before Thông tư 99 is
  * entered back, its figures converted from Thông tư 133.
  */
-export const getBaseRegimeKey = (startDate: string | null): 'regime' | 'regimeConverted' =>
-  startDate !== null && startDate < CIRCULAR_99_START ? 'regimeConverted' : 'regime';
+export const getBaseRegimeKey = (startDate: string | null): 'regime' | 'regimeConverted' => {
+  const firstDay = readIsoDate(startDate);
+  return firstDay !== null && firstDay < CIRCULAR_99_START ? 'regimeConverted' : 'regime';
+};
 
 /** "Mở năm tài chính" as it opens (UC 4.3 bước 3, 3a). */
 export const toCreateFormValues = (defaults: IFiscalYearDefaults): TFiscalYearFormValues => ({
