@@ -392,6 +392,8 @@ describe('Danh mục › Nguồn tiền (FIN-02 UC 4.16)', () => {
         await userEvent.click(statusFilter());
         await userEvent.click(await screen.findByRole('option', { name: ALL_BUT_INACTIVE }));
         await rowOf('TM-HL');
+        // The address follows the filter a moment later than the rows (nuqs holds quick updates back).
+        await waitFor(() => expect(window.location.search).toBe('?source=cs-vcb'));
 
         await leaveAndComeBack(router);
 
