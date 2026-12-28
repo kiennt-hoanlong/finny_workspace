@@ -40,6 +40,11 @@ interface IAccountingPeriodScreenProps {
   renderError: (props: { onRetry: () => void; requestId: string | undefined }) => ReactNode;
 }
 
+interface IPeriodMismatch {
+  notice: TFiscalYearNotice;
+  periodId: string;
+}
+
 interface IPeriodListViewProps {
   year: IFiscalYearDetail;
   periods: IAccountingPeriodListItem[];
@@ -54,8 +59,22 @@ const PeriodListView = ({ year, periods, arrivalNotices }: IPeriodListViewProps)
   const { selectedId, select } = useSelectedPeriod();
   const { showToast } = useToast();
   const [dialog, setDialog] = useState<IPeriodDialog | null>(null);
-  const [notices, setNotices] = useState<readonly TFiscalYearNotice[]>(arrivalNotices);
-  const check = usePeriodLedgerCheck((notice) => setNotices([notice]));
+  /** The last write that failed: gone with the next one that is done. */
+  const [failure, setFailure] = useState<TFiscalYearNotice | null>(null);
+  /** The periods whose books were changed outside Finny: each told until it matches again. */
+  const [mismatches, setMismatches] = useState<readonly IPeriodMismatch[]>([]);
+  const check = usePeriodLedgerCheck((periodId, notice) => {
+    setMismatches((shown) => [
+      ...shown.filter((mismatch) => mismatch.periodId !== periodId),
+      ...(notice ? [{ notice, periodId }] : []),
+    ]);
+    if (!notice) setFailure(null);
+  });
+  const notices = [
+    ...arrivalNotices,
+    ...mismatches.map(({ notice }) => notice),
+    ...(failure ? [failure] : []),
+  ];
 
   // QT-93 a, c: the dialog closes, the toast says what was done, the row is selected.
   const handleDone = (
@@ -64,13 +83,14 @@ const PeriodListView = ({ year, periods, arrivalNotices }: IPeriodListViewProps)
     description?: string,
   ): void => {
     setDialog(null);
+    setFailure(null);
     showToast(text, 'success', description);
     select(period);
   };
   // Khóa 5a (Figma 1475:266945): the dialog closes, the page says nothing changed.
   const handleFailed = (text: string): void => {
     setDialog(null);
-    setNotices([{ text, tone: 'destructive' }]);
+    setFailure({ text, tone: 'destructive' });
   };
   const handleAction = (action: TPeriodAction, period: IAccountingPeriodListItem): void => {
     if (action === 'checkLedger') check.mutate(period.id);

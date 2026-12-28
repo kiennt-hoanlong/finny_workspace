@@ -4,7 +4,7 @@ import {
   EPeriodLedgerCheckOutcome,
   EPeriodLockAction,
 } from '@finny/shared';
-import { screen, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
 
 import {
@@ -173,6 +173,82 @@ describe('Lịch sử và Kiểm tra sổ (FIN-02 UC 4.4; Figma 752:24732, 1475:
     expect(await screen.findByRole('alert')).toHaveTextContent(
       'Sổ kế toán kỳ 07/2025 đã bị sửa ngoài Finny sau khi khóa kỳ. Finny đã báo Tổng giám đốc. Hãy báo Kế toán trưởng kiểm tra lại sổ kỳ này',
     );
+  });
+
+  it('US-25 E02 a check that matches takes the red sentence before it off the page', async () => {
+    renderHistory();
+    answerCheck(EPeriodLedgerCheckOutcome.Changed);
+    await choosePeriodAction(await july(), 'Kiểm tra sổ');
+    await screen.findByRole('alert');
+
+    answerCheck(EPeriodLedgerCheckOutcome.Matched);
+    await choosePeriodAction(await july(), 'Kiểm tra sổ');
+
+    await screen.findByText('Sổ kế toán kỳ 07/2025 không thay đổi từ lúc khóa kỳ');
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  describe('US-25 two locked periods', () => {
+    /** Answers each period with its own outcome, as the backend does. */
+    const answerEach = (outcomes: Record<string, EPeriodLedgerCheckOutcome>) =>
+      server.use(
+        http.post('*/api/backend/accounting-periods/:id/ledger-check', ({ params }) => {
+          const id = String(params.id);
+          const outcome = outcomes[id] ?? EPeriodLedgerCheckOutcome.Matched;
+          return HttpResponse.json({
+            periodId: id,
+            period: id.replace('p-', ''),
+            isMatched: outcome === EPeriodLedgerCheckOutcome.Matched,
+            outcome,
+            checkedAt: '2025-10-01T01:00:00.000Z',
+          });
+        }),
+      );
+    const renderTwoLocked = () =>
+      renderFiscalYearApp({
+        routes,
+        years: [makeFiscalYear()],
+        route: ROUTE,
+        periods: makePeriods().map((period) =>
+          period.number === 8
+            ? {
+                ...period,
+                status: ELockStatus.Locked,
+                rights: { ...NO_PERIOD_RIGHTS, canCheckLedger: true },
+              }
+            : period,
+        ),
+      });
+    const august = async () => (await screen.findByText('01/08/2025')).closest('tr') as HTMLElement;
+    const { Changed, Matched } = EPeriodLedgerCheckOutcome;
+
+    it('E08 a check that matches at another period keeps the red sentence', async () => {
+      renderTwoLocked();
+      answerEach({ 'p-2025-07': Changed, 'p-2025-08': Matched });
+
+      await choosePeriodAction(await july(), 'Kiểm tra sổ');
+      await screen.findByRole('alert');
+      await choosePeriodAction(await august(), 'Kiểm tra sổ');
+
+      await screen.findByText('Sổ kế toán kỳ 08/2025 không thay đổi từ lúc khóa kỳ');
+      expect(screen.getByRole('alert')).toHaveTextContent('07/2025');
+    });
+
+    it('E09 two periods changed are both told, and each goes when it matches again', async () => {
+      renderTwoLocked();
+      answerEach({ 'p-2025-07': Changed, 'p-2025-08': Changed });
+
+      await choosePeriodAction(await july(), 'Kiểm tra sổ');
+      await screen.findByRole('alert');
+      await choosePeriodAction(await august(), 'Kiểm tra sổ');
+      await waitFor(() => expect(screen.getAllByRole('alert')).toHaveLength(2));
+
+      answerEach({ 'p-2025-07': Matched, 'p-2025-08': Changed });
+      await choosePeriodAction(await july(), 'Kiểm tra sổ');
+
+      await waitFor(() => expect(screen.getAllByRole('alert')).toHaveLength(1));
+      expect(screen.getByRole('alert')).toHaveTextContent('08/2025');
+    });
   });
 
   it('a check that fails unexpectedly says so with the reference code (FIN-01 mục 6 dòng 14)', async () => {

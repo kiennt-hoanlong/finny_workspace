@@ -6,7 +6,7 @@ import { useTranslation } from 'react-i18next';
 import { useWritePermission } from '@/features/access';
 import { useSessionQuery } from '@/features/auth';
 import { isApiError, useTreeFolds } from '@/lib';
-import { Button, Callout, Card, cn } from '@mindra-ui';
+import { Button, Callout, Card, cn, useToast } from '@mindra-ui';
 
 import { useAccountFilter, useAccountListQuery, useSelectedAccount } from '../hooks';
 import { useAccountErrorText } from '../use-account-error-text';
@@ -21,7 +21,7 @@ import type { ReactNode } from 'react';
 
 interface INotice {
   text: string;
-  tone: 'success' | 'destructive';
+  tone: 'destructive';
 }
 
 interface IAccountScreenProps {
@@ -29,22 +29,20 @@ interface IAccountScreenProps {
   renderError: (props: { onRetry: () => void; requestId: string | undefined }) => ReactNode;
 }
 
-/** The sentence of the last export: how many accounts, 6a or 6b. */
+/** Why the last export went wrong: 6a or 6b. */
 const useExportNotice = (exporter: ReturnType<typeof useAccountExport>): INotice | null => {
   const { t } = useTranslation('account');
   const errorText = useAccountErrorText();
   if (exporter.failure?.step === 'write')
     return { text: t('error.exportFailed'), tone: 'destructive' };
   if (exporter.failure) return { text: errorText(exporter.failure.error), tone: 'destructive' };
-  if (exporter.exportedCount !== null) {
-    return { text: t('notice.exported', { count: exporter.exportedCount }), tone: 'success' };
-  }
   return null;
 };
 
 /** The title, the filters, the tree and the detail of the selected account, once the tree is here. */
 const AccountTreeView = ({ rows }: { rows: IAccountView[] }) => {
   const { t } = useTranslation('account');
+  const { showToast } = useToast();
   const company = useSessionQuery().data?.activeCompany;
   const filter = useAccountFilter();
   const { selected, select, selectMoved, hold } = useSelectedAccount(rows);
@@ -69,6 +67,16 @@ const AccountTreeView = ({ rows }: { rows: IAccountView[] }) => {
       rows.length === 0 ? { text: t('error.ACCOUNT_EXPORT_EMPTY'), tone: 'destructive' } : null,
     );
     if (rows.length > 0) exporter.start(filter);
+  };
+  // QT-93 c: what was done is a toast, and takes the failure before it off the page.
+  const handleNotice = (text: string, tone: 'success' | 'destructive'): void => {
+    if (tone === 'destructive') {
+      setNotice({ text, tone });
+      return;
+    }
+    showToast(text);
+    setNotice(null);
+    exporter.clearFailure();
   };
 
   return (
@@ -109,7 +117,7 @@ const AccountTreeView = ({ rows }: { rows: IAccountView[] }) => {
             account={selected}
             onHold={hold}
             onMoved={handleMoved}
-            onNotice={(text, tone) => setNotice({ text, tone })}
+            onNotice={handleNotice}
             onSelect={handleSaved}
           />
         ) : null}

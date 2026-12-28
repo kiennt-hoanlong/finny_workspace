@@ -7,7 +7,7 @@ import { useNavigate } from 'react-router';
 import { useWritePermission } from '@/features/access';
 import { useSessionQuery } from '@/features/auth';
 import { isApiError } from '@/lib';
-import { Badge, Button, Callout, Card, cn, FileTextIcon } from '@mindra-ui';
+import { Badge, Button, Callout, Card, cn, FileTextIcon, useToast } from '@mindra-ui';
 
 import { composeFiscalYearPath } from '../config';
 import { getRowAfterDelete, isFsFileMissing } from '../fiscal-year-view';
@@ -54,6 +54,7 @@ const FiscalYearListView = ({ rows }: { rows: IFiscalYearDetail[] }) => {
   const filter = useFiscalYearFilter();
   const [params, setParams] = useFiscalYearPageParams();
   const { selectedId, select } = useSelectedFiscalYear();
+  const { showToast } = useToast();
   const [dialog, setDialog] = useState<TOpenDialog>(null);
   const [notices, setNotices] = useState<TFiscalYearNotice[]>([]);
   const canCreate = useWritePermission(Fin02, EPermissionAction.Create);
@@ -64,37 +65,34 @@ const FiscalYearListView = ({ rows }: { rows: IFiscalYearDetail[] }) => {
     void navigate(composeFiscalYearPath(year.id), { state });
   };
   // 3e: an issue date saved without its file is kept, with a reminder.
-  const withReminder = (text: string, saved: IFiscalYearDetail): TFiscalYearNotice[] => [
-    { text, tone: 'success' },
-    ...(isFsFileMissing(saved)
-      ? [{ text: t('notice.missingFsFile'), tone: 'warning' } as const]
-      : []),
-  ];
+  const composeReminder = (saved: IFiscalYearDetail): TFiscalYearNotice[] =>
+    isFsFileMissing(saved) ? [{ text: t('notice.missingFsFile'), tone: 'warning' }] : [];
+  // QT-93 a, c: the dialog closes, the toast says what was done, the row is selected.
+  const finish = (
+    text: string,
+    selectId: string | null,
+    reminder: TFiscalYearNotice[] = [],
+  ): void => {
+    setDialog(null);
+    showToast(text);
+    setNotices(reminder);
+    select(selectId);
+  };
   const handleOpened = (created: IFiscalYearDetail): void => {
     const values = { year: created.year, company: company?.name ?? '', count: created.periodCount };
-    // UC 4.3 bước 7: the sentence, then the periods of the new year.
-    openPeriods(created, { notices: withReminder(t('notice.opened', values), created) });
+    // UC 4.3 bước 7: the sentence, then the periods of the new year. The toast outlives this page;
+    // in the state of the address the sentence would come back with a reload or "Back".
+    showToast(t('notice.opened', values));
+    openPeriods(created, { notices: composeReminder(created) });
   };
   const handleSaved = (saved: IFiscalYearDetail, before: IFiscalYearDetail, isSent: boolean) => {
     const text = t(isSent ? 'notice.issueDateSent' : 'notice.saved', { year: saved.year });
-    setDialog(null);
-    setNotices(
-      before.fsIssuedOn === null && !isSent
-        ? withReminder(text, saved)
-        : [{ text, tone: 'success' }],
-    );
-    select(saved.id);
+    finish(text, saved.id, before.fsIssuedOn === null && !isSent ? composeReminder(saved) : []);
   };
-  const handleWithdrawn = (year: IFiscalYearDetail): void => {
-    setDialog(null);
-    setNotices([{ text: t('notice.issueDateWithdrawn', { year: year.year }), tone: 'success' }]);
-    select(year.id);
-  };
-  const handleDeleted = (deleted: IFiscalYearDetail): void => {
-    setDialog(null);
-    setNotices([{ text: t('notice.deleted', { year: deleted.year }), tone: 'success' }]);
-    select(getRowAfterDelete(rows, deleted.id));
-  };
+  const handleWithdrawn = (year: IFiscalYearDetail): void =>
+    finish(t('notice.issueDateWithdrawn', { year: year.year }), year.id);
+  const handleDeleted = (deleted: IFiscalYearDetail): void =>
+    finish(t('notice.deleted', { year: deleted.year }), getRowAfterDelete(rows, deleted.id));
   const isFiltered = filter.status !== undefined;
 
   return (
@@ -129,6 +127,7 @@ const FiscalYearListView = ({ rows }: { rows: IFiscalYearDetail[] }) => {
             <FiscalYearTable
               canDelete={canDelete}
               canUpdate={canUpdate}
+              canWrite={company?.isActive !== false}
               onDelete={(year) => setDialog({ kind: 'delete', year })}
               onEdit={(year) => setDialog({ kind: 'edit', year })}
               onOpen={(year) => openPeriods(year)}

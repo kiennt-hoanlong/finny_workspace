@@ -83,6 +83,7 @@
   "dialog": {
     "openTitle": "Open fiscal year",
     "openFirstDescription": "The first fiscal year of {{company}}. Saving creates {{count}} Open monthly periods of {{year}}.",
+    "openFirstLockedDescription": "The first fiscal year of {{company}}. Saving creates {{count}} monthly periods of {{year}}: those before {{period}} Locked, those from {{period}} on Open.",
     "openNextDescription": "The next year of {{company}}. Saving creates {{count}} Open monthly periods.",
     "editTitle": "Edit fiscal year {{year}}",
     "unusualFirstYear": "A first fiscal year that is not 12 months long or does not start on the first day of a quarter is only for a newly founded company. Are you sure?",

@@ -1,4 +1,4 @@
-import { EApiErrorCode } from '@finny/shared';
+import { EApiErrorCode, EPermissionAction } from '@finny/shared';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
@@ -6,6 +6,7 @@ import { http, HttpResponse } from 'msw';
 import {
   dayInvalidText,
   expectDayRefused,
+  findToast,
   firstYearDefaultsFixture,
   makeApprovalRequest,
   makeFiscalYear,
@@ -503,9 +504,12 @@ describe('Sửa năm tài chính (FIN-02 UC 4.3 luồng sửa)', () => {
 
       await save();
 
-      expect(await screen.findByText('Đã lưu năm tài chính 2025')).toBeInTheDocument();
+      // US-25 H04, R01: what was done in the corner, the reminder on the page.
+      await findToast('Đã lưu năm tài chính 2025');
       expect(
-        screen.getByText('Chưa gắn tệp báo cáo tài chính đã nộp. Nên gắn tệp'),
+        within(screen.getByRole('main')).getByText(
+          'Chưa gắn tệp báo cáo tài chính đã nộp. Nên gắn tệp',
+        ),
       ).toBeInTheDocument();
       expect(
         await within(screen.getByRole('row', { name: /^2025 / })).findByText('Thiếu tệp'),
@@ -633,7 +637,7 @@ describe('Sửa năm tài chính (FIN-02 UC 4.3 luồng sửa)', () => {
       await userEvent.type(within(send).getByLabelText('Lý do'), 'Nộp lại báo cáo sau kiểm toán');
       await userEvent.click(within(send).getByRole('button', { name: 'Gửi' }));
 
-      expect(await screen.findByText(SENT_TEXT)).toBeInTheDocument();
+      await findToast(SENT_TEXT);
       expect(bodies).toEqual([
         { expectedUpdatedAt: FILED.updatedAt, fsIssuedOn: '2026-04-05' },
         {
@@ -719,9 +723,10 @@ describe('Sửa năm tài chính (FIN-02 UC 4.3 luồng sửa)', () => {
       expect(link.parentElement).toHaveTextContent('Đã thay');
     });
 
-    it('H30 the requester withdraws the change from the list, after a question', async () => {
+    it('H30, US-25 H09 the requester withdraws the change from the list, after a question, with View alone', async () => {
       const app = renderFiscalYearApp({
         routes,
+        actions: [EPermissionAction.View],
         years: [
           {
             ...FILED,
@@ -751,9 +756,7 @@ describe('Sửa năm tài chính (FIN-02 UC 4.3 luồng sửa)', () => {
       });
       await userEvent.click(within(question).getByRole('button', { name: 'Rút đề nghị' }));
 
-      expect(
-        await screen.findByText('Đã rút đề nghị sửa ngày phát hành báo cáo tài chính năm 2025'),
-      ).toBeInTheDocument();
+      await findToast('Đã rút đề nghị sửa ngày phát hành báo cáo tài chính năm 2025');
       expect(withdrawn).toEqual(['r-fs']);
     });
   });

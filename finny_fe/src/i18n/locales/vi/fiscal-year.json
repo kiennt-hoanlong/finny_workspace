@@ -83,6 +83,7 @@
   "dialog": {
     "openTitle": "Mở năm tài chính",
     "openFirstDescription": "Năm tài chính đầu tiên của {{company}}. Lưu xong hệ thống sinh {{count}} kỳ tháng Đang mở của năm {{year}}.",
+    "openFirstLockedDescription": "Năm tài chính đầu tiên của {{company}}. Lưu xong hệ thống sinh {{count}} kỳ tháng của năm {{year}}: các kỳ trước kỳ {{period}} Đã khóa, từ kỳ {{period}} trở đi Đang mở.",
     "openNextDescription": "Năm tiếp theo của {{company}}. Lưu xong hệ thống sinh {{count}} kỳ tháng Đang mở.",
     "editTitle": "Sửa năm tài chính {{year}}",
     "unusualFirstYear": "Năm tài chính đầu tiên khác 12 tháng hoặc không bắt đầu ngày đầu quý chỉ dùng cho doanh nghiệp mới thành lập. Bạn có chắc không?",

@@ -23,7 +23,7 @@ interface IAccountRowActionsProps {
   parent: IAccountView | undefined;
   /** Kept on screen while a form on it is open; `null` once it closes. */
   onHold: (account: IAccountView | null) => void;
-  /** A sentence of what was done, or why it was refused, shown over the tree. */
+  /** A sentence of what was done, in the corner, or why it was refused, over the tree. */
   onNotice: (text: string, tone: 'success' | 'destructive') => void;
   onSelect: (id: string | null) => void;
   /** Its status changed: selected, on a filter that shows it (QT-93 a). */

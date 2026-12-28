@@ -12,6 +12,8 @@ interface IFiscalYearRowActionsProps {
   /** Each button shows with its cell of FIN-02 at an active company (QT-63, QT-16.2). */
   canUpdate: boolean;
   canDelete: boolean;
+  /** An active company: "Rút đề nghị" needs no cell, only the requester (QT-63 a, QT-83 c2). */
+  canWrite: boolean;
   onEdit: (year: IFiscalYearDetail) => void;
   onDelete: (year: IFiscalYearDetail) => void;
   /** 4.3 3c: the requester withdraws the change of the issue date waiting for the CEO. */
@@ -26,6 +28,7 @@ export const FiscalYearRowActions = ({
   year,
   canUpdate,
   canDelete,
+  canWrite,
   onEdit,
   onDelete,
   onWithdraw,
@@ -60,7 +63,7 @@ export const FiscalYearRowActions = ({
   return (
     <span className={styles.rowActions}>
       {canUpdate ? renderButton(t('action.edit'), onEdit) : null}
-      {canUpdate && pending?.canWithdraw ? (
+      {canWrite && pending?.canWithdraw ? (
         <Button onClick={(event) => act(event, onWithdraw)} size="sm" variant="outline">
           {t('action.withdraw')}
         </Button>

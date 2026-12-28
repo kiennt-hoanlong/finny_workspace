@@ -1,5 +1,5 @@
 import { EApiErrorCode, UPLOAD_FILE_MAX_BYTES } from '@finny/shared';
-import { screen, waitFor, within } from '@testing-library/react';
+import { act, configure, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 
@@ -7,6 +7,7 @@ import { setSessionUserReader } from '@/lib';
 import {
   dayInvalidText,
   expectDayRefused,
+  findToast,
   firstYearDefaultsFixture,
   makeFiscalYear,
   renderFiscalYearApp,
@@ -14,6 +15,7 @@ import {
   server,
   stubModalDialogs,
 } from '@/test-utils';
+import { TOAST_DURATION_MS } from '@mindra-ui';
 
 import { routes } from '../router';
 
@@ -212,7 +214,7 @@ describe('Mở năm tài chính (FIN-02 UC 4.3 luồng chính)', () => {
         await screen.findByText('Đã mở năm tài chính 2025 của Hoàn Long, sinh 12 kỳ'),
       ).toBeInTheDocument();
       expect(
-        screen.getByRole('heading', { name: 'Danh sách kỳ của năm tài chính 2025' }),
+        await screen.findByRole('heading', { name: 'Danh sách kỳ của năm tài chính 2025' }),
       ).toBeInTheDocument();
       expect(router.state.location.pathname).toBe('/catalogs/fiscal-years/y-2025');
       expect(bodies).toEqual([
@@ -228,6 +230,79 @@ describe('Mở năm tài chính (FIN-02 UC 4.3 luồng chính)', () => {
           fsFileId: null,
         },
       ]);
+    });
+
+    describe('US-25 the sentence of a year opened (QT-93 c, Bảng 3.2 dòng 3)', () => {
+      const OPENED = 'Đã mở năm tài chính 2026 của Hoàn Long, sinh 12 kỳ';
+
+      afterEach(() => {
+        vi.useRealTimers();
+        configure({ reactStrictMode: false });
+      });
+
+      it('H03, E03 is in the corner for five seconds, and not back on Back, forward or a reload', async () => {
+        expect(TOAST_DURATION_MS).toBe(5000);
+        const { db, router } = await openForm();
+        answerCreate(db);
+        vi.useFakeTimers({ shouldAdvanceTime: true });
+
+        await save();
+        await findToast(OPENED);
+        await act(async () => vi.advanceTimersByTimeAsync(TOAST_DURATION_MS));
+        expect(screen.queryByText(OPENED)).not.toBeInTheDocument();
+
+        await act(async () => router.navigate(-1));
+        await screen.findByRole('heading', { level: 1, name: 'Năm và kỳ' });
+        await act(async () => router.navigate(1));
+        await screen.findByRole('heading', { name: 'Danh sách kỳ của năm tài chính 2026' });
+        expect(screen.queryByText(OPENED)).not.toBeInTheDocument();
+        // A reload reads the state of the address again: the sentence is not in it.
+        expect(JSON.stringify(router.state.location.state)).not.toContain(OPENED);
+      });
+
+      it('E04 is shown once under StrictMode', async () => {
+        configure({ reactStrictMode: true });
+        const { db } = await openForm();
+        answerCreate(db);
+        const shown: string[] = [];
+        const observer = new MutationObserver((records) => {
+          records
+            .flatMap(({ addedNodes }) => [...addedNodes])
+            .filter((node) => node.textContent?.includes(OPENED))
+            .forEach((node) => shown.push(node.nodeName));
+        });
+        observer.observe(document.body, { childList: true, subtree: true });
+
+        await save();
+        await findToast(OPENED);
+        await screen.findByRole('heading', { name: 'Danh sách kỳ của năm tài chính 2026' });
+        observer.disconnect();
+
+        expect(shown).toHaveLength(1);
+      });
+    });
+
+    it('US-25 H10, E07 says which periods the first period locks, as soon as it changes', async () => {
+      const { dialog } = await openForm();
+      const allOpen =
+        'Năm tài chính đầu tiên của Hoàn Long. Lưu xong hệ thống sinh 12 kỳ tháng Đang mở của năm 2026.';
+      const choose = async (name: string) => {
+        await userEvent.click(screen.getByRole('combobox', { name: 'Kỳ đầu tiên dùng Finny' }));
+        await userEvent.click(await screen.findByRole('option', { name }));
+      };
+
+      await choose('Kỳ 07/2026');
+      expect(dialog).toHaveTextContent(
+        'Năm tài chính đầu tiên của Hoàn Long. Lưu xong hệ thống sinh 12 kỳ tháng của năm 2026: các kỳ trước kỳ 07/2026 Đã khóa, từ kỳ 07/2026 trở đi Đang mở.',
+      );
+      expect(dialog).not.toHaveTextContent('12 kỳ tháng Đang mở');
+
+      await choose('Kỳ 01/2026');
+      expect(dialog).toHaveTextContent(allOpen);
+
+      await choose('Kỳ 07/2026');
+      await retype('Năm', '2025');
+      expect(dialog).toHaveTextContent(allOpen.replace('2026', '2025'));
     });
 
     it('E08 a change of "Năm" puts the first period back to period 1 of the new year', async () => {
@@ -817,6 +892,13 @@ describe('Mở năm tài chính (FIN-02 UC 4.3 luồng chính)', () => {
       expect(
         await screen.findByText('Chưa gắn tệp báo cáo tài chính đã nộp. Nên gắn tệp'),
       ).toBeInTheDocument();
+      // US-25 R01: the reminder stays on the page, what was done is in the corner.
+      expect(
+        within(screen.getByRole('main')).getByText(
+          'Chưa gắn tệp báo cáo tài chính đã nộp. Nên gắn tệp',
+        ),
+      ).toBeInTheDocument();
+      await findToast('Đã mở năm tài chính 2026 của Hoàn Long, sinh 12 kỳ');
     });
   });
 
