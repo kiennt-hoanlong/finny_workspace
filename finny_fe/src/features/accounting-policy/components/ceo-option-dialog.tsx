@@ -34,6 +34,7 @@ const SWITCH_ON = '1';
 const SWITCH_OFF = '0';
 
 interface ICeoOptionDialogProps {
+  /** As it was when the dialog opened: its version is the one sent (2.3 dòng 6). */
   setting: IControlSetting;
   onDone: () => void;
   onCancel: () => void;
@@ -67,7 +68,10 @@ export const CeoOptionDialog = ({ setting, onDone, onCancel }: ICeoOptionDialogP
         noValidate
         className={styles.dialogForm}
         onSubmit={form.handleSubmit(({ value }) =>
-          change.mutate({ key: setting.key, value: Number(value) }),
+          change.mutate({
+            key: setting.key,
+            input: { value: Number(value), expectedUpdatedAt: setting.updatedAt },
+          }),
         )}
       >
         <DialogHeader>

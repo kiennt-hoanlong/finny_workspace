@@ -5,6 +5,7 @@ import { IAuditContext } from '../../common/interfaces/audit-context.interface';
 import { IAuthUser } from '../../common/interfaces/auth-user.interface';
 import { PrismaService } from '../../database/prisma.service';
 import { PermissionsService } from '../access-control/permissions.service';
+import { StaleRecordService } from '../access-control/stale-record.service';
 import { RegulationReadsService } from '../accounting-regulations/regulation-reads.service';
 import { AuditLogService } from '../audit-log/audit-log.service';
 import { LedgerCatalogService } from '../journal/ledger-catalog.service';
@@ -17,6 +18,7 @@ import { composeSuggestedChoices } from './policy.rules';
 const { ToolAllocationMaxMonths, CashFlowMethod } = EAccountingPolicyKey;
 const user = { id: 'ktt', activeCompanyId: 'hl' } as IAuthUser;
 const context = {} as IAuditContext;
+const READ_AT = '2027-01-12T03:05:00.000Z';
 const year = { id: 'fy-2027', companyId: 'hl', year: 2027, company: { name: 'Hoàn Long' } };
 const stored = {
   key: ToolAllocationMaxMonths,
@@ -29,7 +31,12 @@ const stored = {
 describe('PolicyWritesService', () => {
   const tx = {
     $executeRaw: jest.fn(),
-    accountingPolicyChoice: { count: jest.fn(), createMany: jest.fn(), updateMany: jest.fn() },
+    accountingPolicyChoice: {
+      count: jest.fn(),
+      createMany: jest.fn(),
+      updateMany: jest.fn(),
+      findUniqueOrThrow: jest.fn(),
+    },
   };
   const prisma = {
     serializable: jest.fn((run: (client: typeof tx) => Promise<unknown>) => run(tx)),
@@ -45,6 +52,7 @@ describe('PolicyWritesService', () => {
   const ledgerCatalog = { readYearPeriods: jest.fn(), lockPeriodsForChange: jest.fn() };
   const regulations = { isOfCompany: jest.fn() };
   const auditLog = { record: jest.fn() };
+  const staleRecords = { describeChange: jest.fn() };
   const recipients = { findForCatalogueChange: jest.fn() };
   const notifications = { recordForAll: jest.fn(), dispatchAll: jest.fn() };
   const permissions = { composeActorLabel: jest.fn() };
@@ -57,6 +65,7 @@ describe('PolicyWritesService', () => {
     notifications as unknown as NotificationsService,
     permissions as unknown as PermissionsService,
     ledgerCatalog as unknown as LedgerCatalogService,
+    staleRecords as unknown as StaleRecordService,
   );
   const failureOf = async (promise: Promise<unknown>): Promise<AppException | undefined> => {
     try {
@@ -237,13 +246,18 @@ describe('PolicyWritesService', () => {
       legalBasis: 'QC riêng',
       regulationId: 'qc-1',
       reason: 'Công cụ dùng không quá 2 năm',
+      expectedUpdatedAt: READ_AT,
     };
 
     it('H14: a value off the law is saved, logged and told once to the CEO (dòng 24)', async () => {
       await service.update(user, 'fy-2027', ToolAllocationMaxMonths, offLaw, context);
 
       expect(tx.accountingPolicyChoice.updateMany).toHaveBeenCalledWith({
-        where: { fiscalYearId: 'fy-2027', policyKey: ToolAllocationMaxMonths },
+        where: {
+          fiscalYearId: 'fy-2027',
+          policyKey: ToolAllocationMaxMonths,
+          updatedAt: new Date(READ_AT),
+        },
         data: { value: '24', legalBasis: 'QC riêng', regulationId: 'qc-1', reason: offLaw.reason },
       });
       expect(recipients.findForCatalogueChange).toHaveBeenCalledWith(tx, 'hl', 'ktt');
@@ -262,7 +276,13 @@ describe('PolicyWritesService', () => {
     });
 
     it('H13: a value by law tells nobody', async () => {
-      await service.update(user, 'fy-2027', ToolAllocationMaxMonths, { ...stored }, context);
+      await service.update(
+        user,
+        'fy-2027',
+        ToolAllocationMaxMonths,
+        { ...stored, expectedUpdatedAt: READ_AT },
+        context,
+      );
 
       expect(tx.accountingPolicyChoice.updateMany).toHaveBeenCalled();
       expect(notifications.recordForAll).not.toHaveBeenCalled();
@@ -285,7 +305,13 @@ describe('PolicyWritesService', () => {
 
     it('R29 (QT-93 h): dòng 10 is never changed', async () => {
       const failure = await failureOf(
-        service.update(user, 'fy-2027', CashFlowMethod, { ...stored, value: 'Gián tiếp' }, context),
+        service.update(
+          user,
+          'fy-2027',
+          CashFlowMethod,
+          { ...stored, value: 'Gián tiếp', expectedUpdatedAt: READ_AT },
+          context,
+        ),
       );
 
       expect(failure?.code).toBe(EApiErrorCode.PolicyFixed);
@@ -305,6 +331,29 @@ describe('PolicyWritesService', () => {
       expect(ledgerCatalog.lockPeriodsForChange).toHaveBeenCalledWith(tx, 'hl', ['p-01', 'p-02']);
       expect(tx.accountingPolicyChoice.updateMany).not.toHaveBeenCalled();
     });
+
+    it.each([
+      ['H11', false, EApiErrorCode.PolicyChoiceChanged, ['B', 'CHIEF_ACCOUNTANT', READ_AT]],
+      ['H12', true, EApiErrorCode.PolicyChoiceChangedByYou, [READ_AT]],
+    ])(
+      'US-16 %s (2.3 dòng 6): a choice saved since it was read is kept',
+      async (_case, isOwn, code, mentions) => {
+        tx.accountingPolicyChoice.updateMany.mockResolvedValue({ count: 0 });
+        tx.accountingPolicyChoice.findUniqueOrThrow.mockResolvedValue({ updatedAt: new Date() });
+        staleRecords.describeChange.mockResolvedValue({ isOwn, mentions });
+
+        const failure = await failureOf(
+          service.update(user, 'fy-2027', ToolAllocationMaxMonths, offLaw, context),
+        );
+
+        expect(failure).toMatchObject({
+          code,
+          mentions: [ToolAllocationMaxMonths, '2027', ...mentions],
+        });
+        expect(auditLog.record).not.toHaveBeenCalled();
+        expect(notifications.recordForAll).not.toHaveBeenCalled();
+      },
+    );
 
     it('R31: a year nobody applied takes no single change', async () => {
       reads.findStoredChoice.mockResolvedValue(null);

@@ -203,6 +203,23 @@
     "chooseFile": "Chọn tệp",
     "removeFile": "Bỏ tệp"
   },
+  "stale": {
+    "parameter": {
+      "changed": "Tham số {{name}} đã được {{who}}, {{role}}, đổi lúc {{time}}. Hãy tải lại trang để xem bản mới nhất",
+      "changedNoRole": "Tham số {{name}} đã được {{who}} đổi lúc {{time}}. Hãy tải lại trang để xem bản mới nhất",
+      "byYou": "Bạn vừa đổi tham số {{name}} ở thẻ trình duyệt khác lúc {{time}}. Hãy tải lại trang để xem bản mới nhất"
+    },
+    "ceoOption": {
+      "changed": "Lựa chọn của Tổng giám đốc {{name}} đã được {{who}}, {{role}}, đổi lúc {{time}}. Hãy tải lại trang để xem bản mới nhất",
+      "changedNoRole": "Lựa chọn của Tổng giám đốc {{name}} đã được {{who}} đổi lúc {{time}}. Hãy tải lại trang để xem bản mới nhất",
+      "byYou": "Bạn vừa đổi lựa chọn của Tổng giám đốc {{name}} ở thẻ trình duyệt khác lúc {{time}}. Hãy tải lại trang để xem bản mới nhất"
+    },
+    "policyChoice": {
+      "changed": "Lựa chọn chính sách {{name}} năm {{year}} đã được {{who}}, {{role}}, đổi lúc {{time}}. Hãy tải lại trang để xem bản mới nhất",
+      "changedNoRole": "Lựa chọn chính sách {{name}} năm {{year}} đã được {{who}} đổi lúc {{time}}. Hãy tải lại trang để xem bản mới nhất",
+      "byYou": "Bạn vừa đổi lựa chọn chính sách {{name}} năm {{year}} ở thẻ trình duyệt khác lúc {{time}}. Hãy tải lại trang để xem bản mới nhất"
+    }
+  },
   "error": {
     "required": "Chưa nhập {{field}}. Hãy nhập đủ các trường bắt buộc",
     "tooLong": "{{field}} quá dài. Hãy rút ngắn",

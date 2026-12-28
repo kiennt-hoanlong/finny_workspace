@@ -21,8 +21,8 @@ import type {
   IAccountingRegulation,
   IAccountingRegulationDetail,
   IControlSettings,
+  IPolicyChoiceInput,
   IRegulationOption,
-  IUpdatePolicyChoiceInput,
 } from '@finny/shared';
 
 export const regulationSchema = z.object({
@@ -72,6 +72,7 @@ export const policyYearSchema = z.object({
       isFixed: z.boolean(),
       isLocked: z.boolean(),
       isAtLaw: z.boolean(),
+      updatedAt: z.string().nullable(),
     }),
   ),
 }) satisfies z.ZodType<IAccountingPolicyYear>;
@@ -82,6 +83,7 @@ const controlSettingSchema = z.object({
   pending: z
     .object({ requestId: z.string(), value: z.number(), canWithdraw: z.boolean() })
     .nullable(),
+  updatedAt: z.string().nullable(),
 });
 
 export const controlSettingsSchema = z.object({
@@ -132,7 +134,7 @@ export type TPolicyChoiceFormValues = z.infer<typeof policyChoiceFormSchema>;
 export const toPolicyChoiceInput = (
   key: EAccountingPolicyKey,
   { value, legalBasis, regulationId, reason }: TPolicyChoiceFormValues,
-): IUpdatePolicyChoiceInput => {
+): IPolicyChoiceInput => {
   const typed = toPolicyInputValue(key, value);
   return {
     value: typed,

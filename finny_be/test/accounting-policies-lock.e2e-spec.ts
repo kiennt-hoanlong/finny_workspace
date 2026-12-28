@@ -43,14 +43,27 @@ describe('Accounting policies and the entries of their year (e2e)', () => {
     (await app.api.get(`/accounting-policies/${fiscalYearId}`, ktt)).data as IAccountingPolicyYear;
   const apply = (fiscalYearId = books.year.id, body: object = {}): Promise<IReply> =>
     app.api.post(`/accounting-policies/${fiscalYearId}/apply`, { ...ktt, ip: IP, body });
-  const edit = (value = '24', fiscalYearId = books.year.id): Promise<IReply> =>
+  const choiceOf = async (fiscalYearId?: string) =>
+    (await read(fiscalYearId)).choices.find(({ key }) => key === ToolAllocationMaxMonths);
+  const valueOf = async (fiscalYearId?: string) => (await choiceOf(fiscalYearId))?.value;
+  const versionOf = async (fiscalYearId?: string) => (await choiceOf(fiscalYearId))?.updatedAt;
+  /** Made from the choice as it is now, unless a version read before is given. */
+  const edit = async (
+    value = '24',
+    fiscalYearId = books.year.id,
+    version?: string | null,
+  ): Promise<IReply> =>
     app.api.patch(`/accounting-policies/${fiscalYearId}/${ToolAllocationMaxMonths}`, {
       ...ktt,
       ip: IP,
-      body: { value, legalBasis: 'Quy chế riêng', regulationId, reason: 'Dùng không quá 2 năm' },
+      body: {
+        value,
+        legalBasis: 'Quy chế riêng',
+        regulationId,
+        reason: 'Dùng không quá 2 năm',
+        expectedUpdatedAt: version ?? (await versionOf(fiscalYearId)),
+      },
     });
-  const valueOf = async (fiscalYearId?: string) =>
-    (await read(fiscalYearId)).choices.find(({ key }) => key === ToolAllocationMaxMonths)?.value;
   const saveDraft = async () => {
     const reply = await journalApi(app.api, books.accountant).create(
       entryOf(books, consultingLines(books)),
@@ -143,6 +156,16 @@ describe('Accounting policies and the entries of their year (e2e)', () => {
     expect(await valueOf(next)).toBe('30');
   });
 
+  it('US-16 R08: a locked year is told before a choice saved since it was read', async () => {
+    await apply();
+    const version = await versionOf();
+    expect((await edit('24')).status).toBe(200);
+    await post();
+
+    expect((await edit('30', books.year.id, version)).code).toBe(EApiErrorCode.PolicyYearLocked);
+    expect(await valueOf()).toBe('24');
+  });
+
   it('E71: an entry cancelled since leaves the year free', async () => {
     await apply();
     await post();
@@ -205,13 +228,14 @@ describe('Accounting policies and the entries of their year (e2e)', () => {
       await app.prisma.$executeRaw`ALTER TABLE "journal_entries" ENABLE TRIGGER USER`;
       await apply();
       const draft = await saveDraft();
+      const version = await versionOf();
       const pause = new Promise((resolve) => {
         setTimeout(resolve, round * 5);
       });
 
       const [posted, edited] = await Promise.all([
         journalApi(app.api, books.accountant).post(draft.id, draft.version),
-        pause.then(() => edit()),
+        pause.then(() => edit('24', books.year.id, version)),
       ]);
 
       expect(posted.status).toBe(200);

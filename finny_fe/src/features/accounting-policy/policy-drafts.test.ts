@@ -26,6 +26,7 @@ const suggest = (
   isFixed: false,
   isLocked: false,
   isAtLaw: true,
+  updatedAt: null,
   ...overrides,
 });
 

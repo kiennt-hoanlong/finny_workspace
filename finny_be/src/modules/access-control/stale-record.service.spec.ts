@@ -43,6 +43,28 @@ describe('StaleRecordService (FIN-02 2.3 dòng 6)', () => {
     });
   });
 
+  it('US-16 E12 asks for the lines of a record of a company, logged under its own action', async () => {
+    lastChange('other');
+    const match = { after: { path: ['key'], equals: 'K' } };
+    const asked = {
+      objectType: EAuditObjectType.AccountingPolicy,
+      objectId: 'fy-1',
+      companyId: 'company-hl',
+      actions: [EAuditAction.ChangePolicy],
+      match,
+    };
+
+    await service.describeChange(tx, record, AT, context as never);
+    await service.describeChange(tx, asked, AT, context as never);
+
+    expect(auditLog.findLastChange).toHaveBeenNthCalledWith(1, tx, {
+      ...record,
+      companyId: null,
+      actions: [EAuditAction.Update, EAuditAction.Create],
+    });
+    expect(auditLog.findLastChange).toHaveBeenNthCalledWith(2, tx, asked);
+  });
+
   it('E41 names who deleted the record, with the values it had (MSG-CHUNG-10)', async () => {
     lastChange('other', { code: '331' });
 

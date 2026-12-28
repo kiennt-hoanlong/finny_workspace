@@ -36,6 +36,7 @@ import {
   describeControlChange,
 } from '../notifications/policy-notice-templates';
 import { ControlSettingValuesService } from './control-setting-values.service';
+import { ControlSettingVersionsService, isSettingTaken } from './control-setting-versions.service';
 import { composeSettingTargetKey, isSettingValueAllowed } from './control-setting.rules';
 
 type TClient = Prisma.TransactionClient;
@@ -72,6 +73,7 @@ export class ControlSettingsService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly values: ControlSettingValuesService,
+    private readonly versions: ControlSettingVersionsService,
     private readonly approvals: ApprovalsService,
     private readonly auditLog: AuditLogService,
     private readonly recipients: ControlRecipientsService,
@@ -93,9 +95,11 @@ export class ControlSettingsService {
         const request = pending.find(
           (row) => row.targetKey === composeSettingTargetKey(companyId, key),
         );
+        const { value, updatedAt } = await this.values.findCurrent(this.prisma, companyId, key);
         return {
           key,
-          value: await this.values.findValue(this.prisma, companyId, key),
+          value,
+          updatedAt: updatedAt?.toISOString() ?? null,
           pending: request
             ? {
                 requestId: request.id,
@@ -121,7 +125,8 @@ export class ControlSettingsService {
   /**
    * Tham số bước 2, 3. With "Tổng giám đốc xác nhận khi đổi ngưỡng" on, the value waits in a
    * request and the old one stays in force (QT-82 e); off, it applies at once with the form's own
-   * reason and the CEO is told (QT-82 f, g).
+   * reason and the CEO is told (QT-82 f, g). A request already waiting is told first (3b), then a
+   * value saved since the form read it (2.3 dòng 6); while a request waits, nobody changes it.
    */
   async changeParameter(
     user: IAuthUser,
@@ -131,16 +136,25 @@ export class ControlSettingsService {
   ): Promise<IControlSettings> {
     const companyId = workingCompanyOf(user);
     this.assertValue(key, input.value, false);
-    const noticeIds = await this.prisma.serializable(async (tx) => {
+    const noticeIds = await this.saving(async (tx) => {
       const isConfirmOn =
         (await this.values.findValue(
           tx,
           companyId,
           EControlSettingKey.CeoConfirmsThresholdChange,
         )) === 1;
-      const before = await this.values.findValue(tx, companyId, key);
+      const current = await this.values.findCurrent(tx, companyId, key);
+      const before = current.value;
       const targetKey = composeSettingTargetKey(companyId, key);
+      const isWaiting =
+        (await this.approvals.findPending(tx, EApprovalTargetType.ControlSetting, [targetKey]))
+          .length > 0;
+      const edit = { companyId, key, current };
       if (isConfirmOn) {
+        // One waiting is refused by `submit`, in its own words.
+        if (!isWaiting) {
+          await this.versions.assertFresh(tx, edit, input.expectedUpdatedAt, context);
+        }
         return this.approvals.submit(
           tx,
           {
@@ -163,17 +177,15 @@ export class ControlSettingsService {
       if (reason.length === 0) {
         throw badRequest(EApiErrorCode.ControlReasonRequired, 'A reason is required');
       }
-      const pending = await this.approvals.findPending(tx, EApprovalTargetType.ControlSetting, [
-        targetKey,
-      ]);
-      if (pending.length > 0) {
+      if (isWaiting) {
         throw approvalRefusal.targetLocked(
           EApprovalTargetType.ControlSetting,
           CONTROL_SETTING_LABELS[key],
           EApprovalBlockedAction.Update,
         );
       }
-      await this.save(tx, companyId, key, input.value, user.id);
+      await this.versions.assertFresh(tx, edit, input.expectedUpdatedAt, context);
+      await this.versions.write(tx, edit, input.value, context);
       await this.auditLog.record(
         tx,
         context,
@@ -201,7 +213,7 @@ export class ControlSettingsService {
   ): Promise<IControlSettings> {
     const companyId = workingCompanyOf(user);
     this.assertValue(key, input.value, true);
-    const noticeIds = await this.prisma.serializable(async (tx) => {
+    const noticeIds = await this.saving(async (tx) => {
       if (!(await this.isCeo(tx, user.id, companyId))) {
         const company = await tx.company.findUniqueOrThrow({
           where: { id: companyId },
@@ -214,8 +226,11 @@ export class ControlSettingsService {
           { mentions: [company.name] },
         );
       }
-      const before = await this.values.findValue(tx, companyId, key);
-      await this.save(tx, companyId, key, input.value, user.id);
+      const current = await this.values.findCurrent(tx, companyId, key);
+      const before = current.value;
+      const edit = { companyId, key, current };
+      await this.versions.assertFresh(tx, edit, input.expectedUpdatedAt, context);
+      await this.versions.write(tx, edit, input.value, context);
       await this.auditLog.record(
         tx,
         context,
@@ -234,7 +249,7 @@ export class ControlSettingsService {
     return this.findAll(user);
   }
 
-  /** Writes a value in force; also used when the CEO confirms a request. */
+  /** Writes the value of a request the CEO confirms: nobody changed the parameter while it waited. */
   async save(
     tx: TClient,
     companyId: string,
@@ -247,6 +262,16 @@ export class ControlSettingsService {
       create: { companyId, key, value: String(value), updatedById: userId },
       update: { value: String(value), updatedById: userId },
     });
+  }
+
+  /** Once more when a parallel save added the row first: that run sees it, and refuses. */
+  private async saving<T>(work: (tx: TClient) => Promise<T>): Promise<T> {
+    try {
+      return await this.prisma.serializable(work);
+    } catch (error) {
+      if (!isSettingTaken(error)) throw error;
+      return this.prisma.serializable(work);
+    }
   }
 
   private assertValue(key: EControlSettingKey, value: number, isCeoOption: boolean): void {
