@@ -409,6 +409,8 @@ describe('the list of users for a director without the View cell (FIN-01 QT-10a 
       expect(await screen.findByText(FORBIDDEN)).toBeInTheDocument();
       expect(router.state.location.pathname).toBe('/');
       expect(screen.queryByText(administrator.name)).not.toBeInTheDocument();
+      await waitFor(() => expect(queryClient.isFetching()).toBe(0));
+      expect(state.checks).toEqual([]);
     });
   });
 
