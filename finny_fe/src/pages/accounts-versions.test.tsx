@@ -35,6 +35,8 @@ const HISTORY = {
       id: '7-0',
       occurredAt: READ_AT,
       actorName: 'Phạm Thị Hai',
+      companyName: null,
+      permissionCode: null,
       parentName: null,
       followedCode: null,
       change: ERecordHistoryChange.Created,
