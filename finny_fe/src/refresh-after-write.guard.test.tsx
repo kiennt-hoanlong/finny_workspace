@@ -139,15 +139,15 @@ const KEPT: {
   name: string;
   options: Pick<QueryObserverOptions, 'meta'> & { queryKey: readonly unknown[] };
 }[] = [
-  { name: 'E01 the session', options: sessionOptions },
-  { name: 'E03 the copy a form is filled from', options: journalEntryCopyOptions(null) },
-  { name: 'E04 the session check of a page', options: pageCheckOptions('visit') },
-  { name: 'E04 the quiet session check', options: quietCheckOptions('visit') },
+  { name: 'E41 the session', options: sessionOptions },
+  { name: 'E43 the copy a form is filled from', options: journalEntryCopyOptions(null) },
+  { name: 'E44 the session check of a page', options: pageCheckOptions('visit') },
+  { name: 'E44 the quiet session check', options: quietCheckOptions('visit') },
   { name: 'the defaults of the form of a year', options: fiscalYearDefaultsOptions() },
 ];
 
-describe('what a write leaves stale (US-17)', () => {
-  it.each(WRITES)('R04 $name: a query of any other feature', async ({ useSend, answer }) => {
+describe('what a write leaves stale (FIN-02 US-08)', () => {
+  it.each(WRITES)('R56 $name: a query of any other feature', async ({ useSend, answer }) => {
     server.use(
       http.all('*/api/backend/*', () =>
         answer ? HttpResponse.json(answer) : new HttpResponse(null, { status: 204 }),
@@ -158,7 +158,7 @@ describe('what a write leaves stale (US-17)', () => {
     await waitFor(() => expect(queryClient.getQueryState(OTHER)?.isInvalidated).toBe(true));
   });
 
-  it('R05, E16 a refused write reads nothing of another feature again', async () => {
+  it('R57, E51 a refused write reads nothing of another feature again', async () => {
     const refused = vi.fn(() =>
       HttpResponse.json({ code: EApiErrorCode.JournalEntryStale }, { status: 409 }),
     );
@@ -189,7 +189,7 @@ describe('what a write leaves stale (US-17)', () => {
     expect(queryClient.getQueryState(queryKey)?.isInvalidated).toBe(false);
   });
 
-  it('E05 a query read once for good says that a write keeps it', () => {
+  it('E45 a query read once for good says that a write keeps it', () => {
     const files = import.meta.glob<string>('./features/*/queries.ts', {
       query: '?raw',
       import: 'default',

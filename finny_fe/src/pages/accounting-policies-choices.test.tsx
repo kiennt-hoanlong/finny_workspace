@@ -376,7 +376,7 @@ describe('Lựa chọn chính sách của một năm (FIN-02 UC 4.7 bước 3 đ
     expect(rowOf(THRESHOLD)).toHaveTextContent('20.000.000');
   });
 
-  it('US-17 keeps the values changed on the screen when the years cannot be read again', async () => {
+  it('E56 keeps the values changed on the screen when the years cannot be read again', async () => {
     const { queryClient } = await openChoices();
     await changeThreshold();
     const failed = vi.fn(() => HttpResponse.json({}, { status: 500 }));

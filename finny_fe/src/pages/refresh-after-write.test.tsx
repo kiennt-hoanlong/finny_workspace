@@ -78,13 +78,13 @@ const retype = async (field: HTMLElement, text: string) => {
 
 const findRow = async (name: RegExp) => screen.findByRole('row', { name });
 
-describe('a write, then another screen of the same tab (US-17)', () => {
+describe('a write, then another screen of the same tab', () => {
   beforeEach(() => {
     stubModalDialogs();
     Element.prototype.scrollIntoView = vi.fn();
   });
 
-  it('H01 V12: a request rejected leaves no "Chờ xác nhận" on the parameters', async () => {
+  it('US-04 H66 V12: a request rejected leaves no "Chờ xác nhận" on the parameters', async () => {
     const request = makeApprovalRequest();
     const parameter = {
       key: EControlSettingKey.PeriodLockDeadlineDay,
@@ -131,7 +131,7 @@ describe('a write, then another screen of the same tab (US-17)', () => {
     await waitFor(() => expect(screen.queryByText('Chờ xác nhận')).not.toBeInTheDocument());
   });
 
-  it('H03 V15: a voucher type stopped is no longer a choice of a new entry', async () => {
+  it('US-08 H44 V15: a voucher type stopped is no longer a choice of a new entry', async () => {
     const PC = makeVoucherType();
     const db = { types: [PC], lookups: accountingLookupsFixture };
     server.use(
@@ -169,7 +169,7 @@ describe('a write, then another screen of the same tab (US-17)', () => {
     );
   });
 
-  it('H06 T14: an account renamed shows its new name on the MISA lookup', async () => {
+  it('US-11 H23 T14: an account renamed shows its new name on the MISA lookup', async () => {
     const db = { account: makeAccount({ parentId: null, level: 1 }) };
     server.use(
       http.get('*/api/backend/misa-accounts', () => {
@@ -200,7 +200,7 @@ describe('a write, then another screen of the same tab (US-17)', () => {
     expect(await findRow(/Dịch vụ thuê ngoài/)).toBeInTheDocument();
   });
 
-  it('H07 T14: an expense item renamed shows its new name on a project', async () => {
+  it('US-07 H24 T14: an expense item renamed shows its new name on a project', async () => {
     const group = makeExpenseGroup();
     const db = { item: makeExpenseItem() };
     const project = makeProjectDetail();
@@ -234,7 +234,7 @@ describe('a write, then another screen of the same tab (US-17)', () => {
     expect(await screen.findByText(/Thuê trụ sở/)).toBeInTheDocument();
   });
 
-  it('H08 T14: an entry posted locks the numbering of its type', async () => {
+  it('US-08 H45 T14: an entry posted locks the numbering of its type', async () => {
     const makeScreen = (isLocked: boolean): INumberingScreen => ({
       suggestedTypeCount: 0,
       rows: [

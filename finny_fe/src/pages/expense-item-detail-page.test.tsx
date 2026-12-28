@@ -191,8 +191,8 @@ describe('Hạng mục chi phí, trang của một hạng mục (Figma 673:15524
   });
 
   it.each([
-    ['H14 "Sửa"', 'Sửa', 'Tên hạng mục', 'Thuê kho cũ'],
-    ['H15 "Thêm hồ sơ"', 'Thêm hồ sơ', 'Tên hồ sơ', 'Biên bản bàn giao'],
+    ['H33 "Sửa"', 'Sửa', 'Tên hạng mục', 'Thuê kho cũ'],
+    ['H34 "Thêm hồ sơ"', 'Thêm hồ sơ', 'Tên hồ sơ', 'Biên bản bàn giao'],
   ])('%s of a stopped item goes back to the tree on Ngừng dùng', async (_id, open, field, text) => {
     stubModalDialogs();
     const stopped = makeExpenseItem({ status: EExpenseItemStatus.Inactive, documents: [] });

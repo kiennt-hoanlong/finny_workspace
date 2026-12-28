@@ -1,4 +1,4 @@
-Last run: 2026-12-28 (sửa lỗi lẻ 28/12/2026: case mới R49, R50, E33, E34, R51, R52, R53, R54, R55, R56, R57, R58, R59, R60). Trước đó: 2026-12-23
+Last run: 2026-12-28 (sửa lỗi rà soát 28/12/2026: case mới H25). Trước đó: 2026-12-28 (sửa lỗi lẻ 28/12/2026: case mới R49, R50, E33, E34, R51, R52, R53, R54, R55, R56, R57, R58, R59, R60). Trước đó: 2026-12-23
 Last synced: 2026-12-28
 
 <!-- Mode: Mixed (Browser cho màn hình, Integration cho lệnh gửi thẳng, đồng thời và phần gợi ý định khoản của FIN-13) -->
@@ -149,6 +149,7 @@ Tài khoản ngầm định: D1 chung "PC, Tiền, Có 1111"; D2 riêng HL "tr�
 | R46 | 2.3 dòng 7 | Ngắt mạng rồi bấm Lưu ở biểu mẫu Thêm nghiệp vụ mẫu | Câu MSG-CHUNG-34, dữ liệu đã nhập giữ trên biểu mẫu, không tự gửi lại | PASS | artifacts/R46-buoc-1-mat-ket-noi.png |
 | R47 | Thứ tự kiểm | Thêm nghiệp vụ vừa thiếu tên vừa trùng mã NV001 vừa không có dòng | Chỉ hiện câu 4d (kiểm theo thứ tự 4d, 4e, 4a, 4b, 4c) | PASS | artifacts/R47-buoc-1-chi-hien-cau-4d.png |
 | H24 | Bảng 4.11a dòng 1 | KTT mở Sửa NV001 (nạp sẵn), rồi NV061 (tự thêm, đã có bút toán) | Ô Mã chỉ xem ở cả hai; ô Tên và các dòng định khoản vẫn sửa được; Lưu được với mã cũ | PASS | artifacts/H24-buoc-1-o-ma-chi-xem-nv001.png, artifacts/H24-buoc-1-o-ma-chi-xem-nv061.png |
+| H25 | FIN-01 mục 6 dòng 19 a (sửa lỗi rà soát 28/12/2026) | ĐK: loại chứng từ PC có dòng ở Tài khoản ngầm định và ở Nghiệp vụ mẫu. KTT. Bước: 1. Mở Tài khoản ngầm định và Nghiệp vụ mẫu: thấy tên cũ của PC. 2. Trong 60 giây, Sửa tên PC ở Loại chứng từ, Lưu. 3. Mở lại hai màn đó. Cách kiểm: Trình duyệt | Bước 3: cả hai hiện tên mới của PC | PASS | artifacts/H25-buoc-3-nghiep-vu-mau.png, artifacts/H25-buoc-3.png, artifacts/truoc-H25-nghiep-vu-mau.png, artifacts/truoc-H25.png |
 | E31 | Bảng 4.11a dòng 1 | KTT mở Sửa NV060 (tự thêm, chưa dùng), đổi mã thành "NV-THUE_1.A"; Lưu | Lưu được, câu "Đã lưu nghiệp vụ mẫu NV-THUE_1.A"; mã gồm chữ không dấu, số và - _ . được nhận | PASS | artifacts/E31-buoc-1-doi-ma.png |
 | R48 | QT-93 h | API: sửa NV001 đổi mã thành NV001A; sửa NV061 đổi mã thành NV061A | Từ chối cả hai, câu QT-93 h, không lưu | PASS |  |
 | R51 | Bảng 4.11b dòng 1 (sửa lỗi lẻ 28/12/2026) | Thêm nghiệp vụ mẫu, sửa số thứ tự dòng 1 thành 0; lặp lại với -1 và 1,5; Lưu. Cách kiểm: Trình duyệt + Test | Không gửi gì; ô số thứ tự đỏ; dưới bảng hiện câu "Số thứ tự dòng phải là số nguyên từ 1. Hãy nhập lại"; biểu mẫu giữ dữ liệu | PASS (trình duyệt, test) |  |
@@ -177,6 +178,7 @@ Tài khoản ngầm định: D1 chung "PC, Tiền, Có 1111"; D2 riêng HL "tr�
 
 ## Ghi chú kết quả
 
+- Sửa lỗi rà soát 28/12/2026 (V15; H25): Loại PC, một dòng Tài khoản ngầm định (Chi phí, Nợ 6427) và nghiệp vụ mẫu NV900. Tên cũ "Phiếu chi"; đổi thành "Phiếu chi tên A" trên bản chưa sửa, "Phiếu chi tên B" trên bản đã sửa. Trên trình duyệt: Chromium với backend và Postgres thật, không tải lại trang giữa các bước. "Trong 60 giây": màn đích vừa được xem chưa tới 60 giây (ô chọn của bút toán: 5 phút), là điều kiện để lỗi lộ ra. Ảnh `truoc-*` là bản chưa sửa.
 - E03: BA trả lời issue #59 (22/12/2026): mã nghiệp vụ đã được dùng bị khóa, nên đổi mã của NV061 không còn là kết quả đúng. Thay bằng H24, E31, R48.
 - R46: lần chạy ngày 22/12/2026 FAIL (không có câu báo, có mạng lại thì tự gửi lệnh lưu). Ngày 23/12/2026 PASS sau khi rebase lấy commit 3f07f1d của US-07 (lệnh ghi không chờ mạng) và thêm câu MSG-CHUNG-34 cho hai màn.
 - E09, E22, E29, R12: lần chạy đầu ngày 22/12/2026 FAIL, đã sửa và chạy lại PASS cùng ngày.
