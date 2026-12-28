@@ -183,7 +183,7 @@ describe('department page', () => {
       return bodies;
     };
 
-    it('H33, E25 "Thêm phòng ban" opens the branches of the new row, without selecting it', async () => {
+    it('H36, E29 "Thêm phòng ban" opens the branches of the new row, without selecting it', async () => {
       answerTree({ canCreate: true, rows: [BGD, CL, KD, QC, KT1] });
       answerSave('post', KT2, [BGD, CL, KD, QC, KT1, KT2]);
       renderApp('/system/departments?department=d-bgd');
@@ -208,7 +208,7 @@ describe('department page', () => {
       expect(queryRow('KT2')).not.toBeInTheDocument();
     });
 
-    it('H34 "Sửa" opens the closed branch the department moved to', async () => {
+    it('H37 "Sửa" opens the closed branch the department moved to', async () => {
       const moved = { ...CL, parentId: QC.id, depth: 2 };
       answerTree({ canCreate: true, rows: [BGD, CL, KD, QC, KT1] });
       const bodies = answerSave('patch', moved, [BGD, KD, QC, moved, KT1]);
@@ -230,7 +230,7 @@ describe('department page', () => {
       expect(queryRow('CL')).toHaveAttribute('aria-selected', 'true');
     });
 
-    it('E26 the branch stays open once the new department is deleted', async () => {
+    it('E30 the branch stays open once the new department is deleted', async () => {
       const before = [BGD, CL, KD, QC, KT1];
       answerTree({ canCreate: true, rows: before });
       answerSave('post', KT2, [...before, KT2]);
