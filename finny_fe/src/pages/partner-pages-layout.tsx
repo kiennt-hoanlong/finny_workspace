@@ -15,12 +15,14 @@ export const PartnerPagesLayout = () => {
   const writeRefusalTitle = usePartnerWriteRefusalTitle();
   const isAdding = useMatch(`${PARTNERS_PATH}/new`) !== null;
   const isEditing = useMatch(`${PARTNERS_PATH}/:id/edit`) !== null;
+  const isFormPage = isAdding || isEditing;
 
   return (
     <PermissionGate
       action={EPermissionAction.View}
+      isFormPage={isFormPage || undefined}
       module={EAuditModule.Fin03}
-      refusalTitle={isAdding || isEditing ? writeRefusalTitle : undefined}
+      refusalTitle={isFormPage ? writeRefusalTitle : undefined}
     >
       <Outlet />
     </PermissionGate>

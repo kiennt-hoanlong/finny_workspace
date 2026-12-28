@@ -98,3 +98,11 @@ export interface ISessionEndNote {
   /** Empty when the tab never knew the user: the page was loaded after the session had ended. */
   email: string;
 }
+
+/** A page refused at the company another tab moved the session to. */
+export interface ILostVisit {
+  /** The `location.key` the page was open at. */
+  visit: string;
+  /** The permission codes the user holds at that company. */
+  permissions: string[];
+}

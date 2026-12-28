@@ -9,6 +9,8 @@ interface IPermissionGateProps {
   action: EPermissionAction;
   /** Why, for a module with a sentence of its own; the common sentence without it. */
   refusalTitle?: string;
+  /** Around a page that is a form; told by the cell, unless a gate inside asks for another one. */
+  isFormPage?: boolean;
   children: ReactNode;
 }
 
@@ -21,9 +23,10 @@ export const PermissionGate = ({
   module,
   action,
   refusalTitle,
+  isFormPage,
   children,
 }: IPermissionGateProps) => {
-  const isAllowed = useScreenPermission(module, action);
+  const isAllowed = useScreenPermission(module, action, isFormPage);
   if (isAllowed === undefined) return null;
   return isAllowed ? children : <RefusedScreen title={refusalTitle} />;
 };

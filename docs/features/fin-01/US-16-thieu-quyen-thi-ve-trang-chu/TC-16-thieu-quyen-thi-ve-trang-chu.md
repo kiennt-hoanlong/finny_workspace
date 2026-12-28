@@ -1,6 +1,6 @@
 # TC-16: thiếu quyền thì về Trang chủ
 
-Last run: 2026-12-28 (PR 1 và PR 2: 25 case PASS; 3 case của PR 3 chưa chạy)
+Last run: 2026-12-28 (31 case PASS)
 Last synced: 2026-12-28
 
 <!-- Mode: Mixed -->
@@ -15,7 +15,7 @@ Dữ liệu chung: ma trận quyền nạp sẵn trừ khi case nói khác. KT: 
 | Điểm vào | Gõ địa chỉ, liên kết, Back và Forward, tải lại, trang đích sau đăng nhập | H01, E01, H02, E02, E04 |
 | Bảng quyết định | Thiếu Xem; có Xem thiếu ô khác; cần một trong nhiều ô; không cần ô; máy chủ quyết định | H01, H04, H06, E14, R03, E08 |
 | Bảng quyết định | Ai mở: có vai trò thiếu ô; không có ô nào; Quản trị; không vai trò; đã nghỉ việc; pháp nhân ngừng hoạt động | H01, E05, E13, R01, R02, R04 |
-| Trạng thái | Quyền mất khi trang đang mở; phiên cũ còn ghi có quyền | E09, E10, E16 |
+| Trạng thái | Quyền mất khi trang đang mở; phiên cũ còn ghi có quyền | E09, E10, E16 đến E20 |
 | Số dòng nhật ký | 0, 1, không thành 2 | R03, H03, E06, E16 |
 | Phụ thuộc bên ngoài | Câu trả lời chậm, lỗi; lời báo bị quá giới hạn | E07, E11, E03 |
 
@@ -42,13 +42,16 @@ Dữ liệu chung: ma trận quyền nạp sẵn trừ khi case nói khác. KT: 
 | E13 | FIN-03 4.2 1a | PR 2. QTV có thêm vai trò Quản lý gõ thẳng Thêm đối tác | Bị đưa về; hộp ghi "Người giữ vai trò Quản trị không thêm, sửa, xóa đối tác được. Hãy nhờ kế toán" | PASS |  |
 | E14 | issue #12 | PR 2. NS mở /catalogs; rồi người chỉ có Xem FIN-03 mở /catalogs | NS bị đưa về; người kia mở được và chỉ thấy nhóm Đối tác | PASS |  |
 | E15 | FIN-02 4.10 | PR 2. QL gõ thẳng /catalogs/voucher-types/new | Bị đưa về; dòng nhật ký ghi ô Tạo FIN-02 | PASS |  |
-| E16 | FIN-03 4b | PR 3. Hai thẻ cùng mở danh bạ; thẻ B chuyển sang pháp nhân không có quyền; ở thẻ A bấm trang kế tiếp | Thẻ A về Trang chủ có hộp; mỗi lần đọc bị từ chối một dòng, trình duyệt không báo thêm | | |
-| E17 | QT-33 d | PR 3. Đang ở danh sách tài khoản, bị tắt ô Xem trong ma trận, rồi đổi bộ lọc | Như E16 | | |
+| E16 | FIN-03 4b | PR 3. Hai thẻ cùng mở danh bạ; thẻ B chuyển sang pháp nhân không có quyền; ở thẻ A bấm trang kế tiếp | Thẻ A về Trang chủ có hộp; mỗi lần đọc bị từ chối một dòng, trình duyệt không báo thêm | PASS | artifacts/E16-buoc-1-the-cu-ve-trang-chu.png |
+| E17 | QT-33 d | PR 3. Đang ở danh sách tài khoản, bị tắt ô Xem trong ma trận, rồi đổi bộ lọc | Như E16 | PASS | artifacts/E17-buoc-1-mat-o-xem-ve-trang-chu.png |
+| E18 | 4.3 bước 3b | PR 3. Đang mở trang có biểu mẫu (sửa đối tác, thêm hoặc sửa bút toán), biểu mẫu chưa lưu, hoặc một hộp; thẻ khác chuyển pháp nhân, rồi một lần đọc bị từ chối | Ở lại trang, không có hộp báo; chọn lại pháp nhân rồi lưu được như US-03 H13 | PASS |  |
+| E19 | QT-10a f | PR 3. Một lần đọc của trang bị từ chối nhưng người dùng vẫn còn ô của trang | Ở lại trang, phần bị từ chối báo tại chỗ; đọc lại quyền đúng một lần | PASS |  |
+| E20 | — | PR 3. Như E17 nhưng lần đọc lại quyền bị lỗi | Ở lại trang với câu báo tại chỗ, quyền trên trình duyệt giữ nguyên | PASS |  |
 | R01 | 5b, TASK-1317 | PR 1. Người không có vai trò gõ thẳng /system/users | Vẫn về Hồ sơ của tôi có hộp, một dòng | PASS |  |
 | R02 | 5c, TASK-1313 | PR 1. Người đã nghỉ việc gõ thẳng /system/users | Vẫn về Hồ sơ của tôi, không có hộp, một dòng | PASS |  |
 | R03 | — | PR 1. TQ mở bảy địa chỉ không cần ô quyền, kể cả /cash và một địa chỉ không có | Như trước khi sửa: không bị đưa về, không có hộp, không gửi lời báo | PASS |  |
 | R04 | 3c | PR 1. KT ở pháp nhân ngừng hoạt động mở trang có quyền, rồi trang thiếu quyền | Trang đầu mở được để xem; trang sau bị đưa về | PASS |  |
-| R05 | QT-34 h | PR 3. Bấm Lưu trong một trang đang mở được và bị từ chối | Câu báo tại chỗ như trước, không rời trang | | |
+| R05 | QT-34 h | PR 3. Bấm Lưu trong một trang đang mở được và bị từ chối | Câu báo tại chỗ như trước, không rời trang | PASS |  |
 
 ## Ghi chú lần chạy 2026-12-26 (PR 1)
 
@@ -62,3 +65,10 @@ Dữ liệu chung: ma trận quyền nạp sẵn trừ khi case nói khác. KT: 
 - Chạy trên Chrome với máy chủ, Postgres và Redis thật, đếm dòng Bị từ chối trong `audit_logs`: H03 (đủ 42 địa chỉ Danh mục, Đối tác, Kế toán, mỗi địa chỉ đúng một dòng), H04 (phần Thêm đối tác), H05, H06 (trừ sửa nháp), E12, E13, E14 (phần Nhân sự), E15.
 - Các phần còn lại chạy bằng test của frontend (`refused-screens.test.tsx`, `partner-page-access.test.tsx`). Test duyệt địa chỉ lấy thẳng từ `router.tsx`: trang mới chưa khai ô thì đỏ.
 - E13: người giữ Quản trị không có ô Xem FIN-03 vẫn đọc câu riêng; dòng nhật ký khi đó ghi ô Xem.
+
+## Ghi chú lần chạy 2026-12-28 (PR 3)
+
+- Chạy trên Chrome với máy chủ, Postgres và Redis thật: E16 (gõ ô tìm thay cho bấm trang kế tiếp; thẻ cũ vẫn ghi Hoàn Long) và E17 (xóa ô quyền thẳng trong cơ sở dữ liệu). Lần đọc của trang để lại đúng một dòng, trình duyệt không gửi lời báo.
+- Chạy bằng test của frontend (`refused-screens.test.tsx`): E17 ở 49 địa chỉ có đọc dữ liệu, E16, E18 đến E20, R05.
+- Ở E16, Trang chủ của thẻ cũ đọc `/accounting/overview` theo quyền ở Hoàn Long trong khi phiên đã ở Mindra, nên có thêm một dòng Bị từ chối của lần đọc đó.
+- Có từ trước, ngoài phạm vi: chuyển pháp nhân khi đang ở Trang chủ, sang nơi không có ô Xem FIN-13, cũng đọc `/accounting/overview` và ghi một dòng Bị từ chối. `develop` c1e7a84e có cùng kết quả.

@@ -436,6 +436,151 @@ describe('every page that needs a cell (FIN-01 mục 6 dòng 11, QT-34 h)', () =
   );
 });
 
+describe('a page the server refuses to read, open by a session read before (QT-33 d, FIN-03 4b)', () => {
+  /** Every cell a page of the app asks for. */
+  const ALL_CELLS = [Fin01, Fin01Hr, Fin02, Fin03, Fin13].flatMap((module) =>
+    [View, Create, Update, Post, AmendPosted].map((action) =>
+      composePermissionCode(module, action),
+    ),
+  );
+  const holder = { ...sessionUserFixture, permissions: ALL_CELLS };
+  /** Signed in with every cell; from the first refused read on, the server answers `after`. */
+  const loseCells = (after: typeof sessionUserFixture): void => {
+    let isRefused = false;
+    server.use(
+      http.get('*/api/backend/*', ({ request }) => {
+        const { pathname } = new URL(request.url);
+        if (pathname.endsWith('/auth/me')) {
+          return HttpResponse.json(isRefused ? after : holder);
+        }
+        if (pathname.endsWith('/auth/session')) return new HttpResponse(null, { status: 204 });
+        if (pathname.endsWith('/auth/companies')) {
+          return HttpResponse.json([hoanLongFixture, mindraFixture]);
+        }
+        if (pathname.endsWith('/approvals/access')) return HttpResponse.json({ isVisible: false });
+        // Asked by the frame, of everyone.
+        if (pathname.includes('/me/')) return HttpResponse.json({}, { status: 404 });
+        isRefused = true;
+        return refuse();
+      }),
+    );
+  };
+  const closed = listAddresses(routes).filter(
+    (path) => !OPEN_PAGES.includes(path) && path !== ACCOUNT_PAGE,
+  );
+  /** They read nothing before the user acts, so nothing is refused. */
+  const SILENT = [APP_PATHS.system, APP_PATHS.catalogs, `${APP_PATHS.partners}/new`];
+
+  it.each(closed.filter((path) => !SILENT.includes(path)))(
+    'leads from %s home once the cell is gone, reporting nothing more (E17)',
+    async (path) => {
+      loseCells({ ...sessionUserFixture, permissions: [] });
+      const app = renderApp(path);
+
+      expect(await screen.findByRole('dialog')).toBeInTheDocument();
+      await waitFor(() => expect(app.router.state.location.pathname).toBe(APP_PATHS.overview));
+      await app.settle();
+
+      expect(checks).toEqual([]);
+      const menu = screen.getByRole('navigation', { name: 'Menu chính', hidden: true });
+      expect(within(menu).queryByText('Hệ thống')).not.toBeInTheDocument();
+    },
+  );
+
+  it('stays when what was refused is not the cell of the page', async () => {
+    loseCells(holder);
+    const app = renderApp(APP_PATHS.accounts);
+    await waitFor(() => expect(calls.filter((call) => call === 'GET /auth/me')).toHaveLength(2));
+    await app.settle();
+
+    expect(app.router.state.location.pathname).toBe(APP_PATHS.accounts);
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(calls.filter((call) => call === 'GET /auth/me')).toHaveLength(2);
+  });
+
+  it('stays, with its refusal, when the permissions cannot be read again', async () => {
+    loseCells(holder);
+    let reads = 0;
+    server.use(
+      http.get('*/api/backend/auth/me', () => {
+        reads += 1;
+        return reads === 1 ? HttpResponse.json(holder) : HttpResponse.json({}, { status: 500 });
+      }),
+    );
+    const app = renderApp(APP_PATHS.accounts);
+    await waitFor(() => expect(reads).toBe(2));
+    await app.settle();
+
+    expect(app.router.state.location.pathname).toBe(APP_PATHS.accounts);
+    expect(app.queryClient.getQueryData(authKeys.session)).toEqual(holder);
+  });
+
+  it('leads home when another tab moved the session, keeping the company of the tab (E16)', async () => {
+    loseCells({ ...sessionUserFixture, permissions: [], activeCompany: mindraFixture });
+    const app = renderApp(APP_PATHS.partners);
+
+    await expectRefusedToHome(app);
+    expect(checks).toEqual([]);
+    expect(app.queryClient.getQueryData(authKeys.session)).toEqual(holder);
+    // Opened again, the page is judged anew: the session may be back by then.
+    await closeDialog();
+    server.use(http.get('*/api/backend/auth/me', () => HttpResponse.json(holder)));
+    await act(async () => app.router.navigate(APP_PATHS.partners));
+    await app.settle();
+    expect(app.router.state.location.pathname).toBe(APP_PATHS.partners);
+  });
+
+  it.each([
+    `${APP_PATHS.partners}/${ID}/edit`,
+    APP_PATHS.journalEntryNew,
+    `${APP_PATHS.journalEntries}/${ID}/amend`,
+  ])('keeps the form page %s when another tab moved the session (UC 4.3, 3b)', async (path) => {
+    loseCells({ ...sessionUserFixture, permissions: [], activeCompany: mindraFixture });
+    const app = renderApp(path);
+    await waitFor(() =>
+      expect(calls.filter((call) => call === 'GET /auth/me').length).toBeGreaterThan(1),
+    );
+    await app.settle();
+
+    expect(app.router.state.location.pathname).toBe(path);
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('keeps a page with a dialog open when another tab moved the session (UC 4.3, 3b)', async () => {
+    loseCells({ ...sessionUserFixture, permissions: [], activeCompany: mindraFixture });
+    const dialog = document.createElement('dialog');
+    dialog.setAttribute('open', '');
+    document.body.append(dialog);
+    const app = renderApp(APP_PATHS.partners);
+    await waitFor(() => expect(calls.filter((call) => call === 'GET /auth/me')).toHaveLength(2));
+    await app.settle();
+    dialog.remove();
+
+    expect(app.router.state.location.pathname).toBe(APP_PATHS.partners);
+  });
+
+  it('says a refused write where it was made, and asks for nothing again (R05)', async () => {
+    const user = {
+      ...sessionUserFixture,
+      permissions: [view(Fin01), composePermissionCode(Fin01, Create)],
+    };
+    beSignedIn(user);
+    server.use(http.post('*/api/backend/users', refuse));
+    const app = renderApp(APP_PATHS.users);
+    await userEvent.click(await screen.findByRole('button', { name: 'Thêm người dùng' }));
+    const form = await screen.findByRole('dialog');
+    await userEvent.type(within(form).getByRole('textbox', { name: /Họ và tên/ }), 'Lan');
+    await userEvent.type(within(form).getByRole('textbox', { name: /Email/ }), 'lan@example.com');
+    await userEvent.click(within(form).getByRole('button', { name: 'Lưu' }));
+
+    expect(
+      await within(form).findByText('Bạn không có quyền thực hiện thao tác này.'),
+    ).toBeInTheDocument();
+    expect(app.router.state.location.pathname).toBe(APP_PATHS.users);
+    expect(calls.filter((call) => call === 'GET /auth/me')).toHaveLength(1);
+  });
+});
+
 describe('a page that needs another cell than View', () => {
   const entry = `${APP_PATHS.journalEntries}/${ID}`;
 

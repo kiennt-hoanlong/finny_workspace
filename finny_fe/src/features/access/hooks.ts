@@ -1,11 +1,16 @@
 import { useState } from 'react';
 
-import { hasPermission } from '@finny/shared';
+import { EPermissionAction, hasPermission } from '@finny/shared';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useLocation } from 'react-router';
 
 import { ADMIN_TABS, CATALOG_GROUPS, SIDEBAR_MODULES, SYSTEM_SECTIONS } from '@/constants';
-import { isKeptToProfile, useFrameDataEnabled, useSessionQuery } from '@/features/auth';
+import {
+  isKeptToProfile,
+  useFrameDataEnabled,
+  useLostVisitPermissions,
+  useSessionQuery,
+} from '@/features/auth';
 
 import {
   getVisibleAdminTabs,
@@ -15,7 +20,7 @@ import {
 } from './navigation';
 import { accessKeys, approvalAccessOptions, screenCheckOptions } from './queries';
 
-import type { EAuditModule, EPermissionAction } from '@finny/shared';
+import type { EAuditModule } from '@finny/shared';
 
 import type { IAdminTab, ICatalogGroup, ISidebarModule, ISystemSection } from '@/constants';
 
@@ -46,11 +51,14 @@ export const useWasOpen = (isOpen: boolean): boolean => {
 /**
  * FIN-01 NFR 11 for a page that needs one cell: whether the user may open it, `undefined` until
  * a signed-in session is read. When they may not, the server is told once, and logs the refusal; not
- * when they lost the cell with the page open.
+ * when they lost the cell with the page open, nor when a read of the page was refused at the company
+ * another tab moved the session to. A form page stays then: its form is saved once the
+ * company is chosen again (FIN-01 UC 4.3, 3b).
  */
 export const useScreenPermission = (
   module: EAuditModule,
   action: EPermissionAction,
+  isFormPage = action !== EPermissionAction.View,
 ): boolean | undefined => {
   const { data: user } = useSessionQuery();
   const { pathname } = useLocation();
@@ -60,7 +68,10 @@ export const useScreenPermission = (
     ...screenCheckOptions({ module, action, path: pathname }),
     enabled: isAllowed === false && !wasOpen,
   });
-  return isAllowed;
+  const lostPermissions = useLostVisitPermissions();
+  const isLost =
+    !isFormPage && lostPermissions !== null && !hasPermission(lostPermissions, module, action);
+  return isAllowed === true && isLost ? false : isAllowed;
 };
 
 /**
