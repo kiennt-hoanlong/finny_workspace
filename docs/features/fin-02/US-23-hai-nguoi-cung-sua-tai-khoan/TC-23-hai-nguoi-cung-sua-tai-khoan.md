@@ -17,11 +17,11 @@ Case Trình duyệt chạy bằng hai phiên thật: hai profile riêng qua `.cl
 | Bảng quyết định | Việc làm đổi phiên bản: sửa ô thường; chỉ đổi mức; nhiều dòng một lần Lưu; con nâng theo cha; con bật chiều theo cha; ngừng dùng, dùng lại; seed-update; lưu không đổi gì (không đổi phiên bản) | H01, H04, H09, H05, H06, H07, E06, H10 |
 | Bảng quyết định | Ai lưu trước và vai trò của họ ở pháp nhân người xem: người khác, một vai trò; chính mình; không vai trò ở đó; hai vai trò; không có người | H01, H03, E04, E05, E06 |
 | Bảng quyết định | Phiên bản cũ gặp cùng lúc với: 3a; 3b; 3c; mật khẩu sai; không gửi mật khẩu; thiếu quyền Sửa | E10, E08, E09, E01, E02, R03 |
-| Chuyển trạng thái | Tài khoản đã bị xóa, với từng lệnh: Sửa; Ngừng dùng; Dùng lại; Xóa; đọc tài khoản con sẽ nâng; của pháp nhân khác | H11, H12, R05, R04 |
-| Đồng thời | Hai lệnh cùng phiên bản gửi cùng lúc: sửa ô thường; đổi mức; nâng cha cùng lúc sửa con; đổi giữa lúc kiểm trước và giao dịch | E03, E12, E13, E14 |
+| Chuyển trạng thái | Tài khoản đã bị xóa, với từng lệnh: Sửa; Ngừng dùng; Dùng lại; Xóa; đọc tài khoản con sẽ nâng; Thêm tài khoản con dưới nó; của pháp nhân khác | H11, H12, H24, H25, R05, R04, R08 |
+| Đồng thời | Hai lệnh cùng phiên bản gửi cùng lúc: sửa ô thường; đổi mức; nâng cha cùng lúc sửa con; đổi giữa lúc kiểm trước và giao dịch; xóa tài khoản cấp trên cùng lúc thêm tài khoản con | E03, E12, E13, E14, E21 |
 | Điểm vào | API; hộp Sửa; hộp Nâng tài khoản con; hộp mật khẩu; hộp xác nhận Ngừng dùng, Xóa; hai phiên trình duyệt; hai thẻ một phiên | H01, H13, H17, H18, H16, H19, H20 |
 | Trạng thái màn hình | Danh sách tải lại khi hộp đang mở; danh sách tải lại không còn tài khoản (bị xóa, bị bộ lọc loại, cha của hộp Thêm); lịch sử đọc lại lỗi; bị từ chối rồi bấm Lưu lần nữa; tải lại trang rồi lưu | H15, E16 đến E20, E15, H22 |
-| Ngoài phạm vi | Ngừng dùng, Dùng lại, Xóa không gửi phiên bản (story, câu 3); lệnh Thêm; báo trước khi hỏi mật khẩu trên màn hình (câu 5) | — |
+| Ngoài phạm vi | Ngừng dùng, Dùng lại, Xóa không gửi phiên bản (story, câu 3); phiên bản của tài khoản cấp trên ở lệnh Thêm; báo trước khi hỏi mật khẩu trên màn hình (câu 5) | — |
 
 | ID | Nhánh | Điều kiện và thao tác | Kết quả mong đợi | Kết quả | Ảnh |
 | --- | --- | --- | --- | --- | --- |
@@ -48,6 +48,8 @@ Case Trình duyệt chạy bằng hai phiên thật: hai profile riêng qua `.cl
 | H21 | QT-81 c | Trình duyệt, hai phiên. KTT2 mở hộp Sửa của C1. KTT1 nâng mức của S (hộp Nâng tài khoản con nêu C1, nhập mật khẩu). KTT2 bấm Lưu | KTT2 thấy MSG-CHUNG-02 nêu C1 và KTT1; Lịch sử thay đổi của C1 có dòng nâng theo S | PASS | artifacts/H21-buoc-3-tai-khoan-con-bi-nang.png |
 | H22 | 2.3 dòng 6 | Trình duyệt. Tiếp H19, KTT2 tải lại trang, mở lại hộp Sửa, đổi tên tiếng Anh, Lưu | Hộp điền tên mới của KTT1; lưu được, cả hai thay đổi đều còn | PASS | artifacts/H22-buoc-2-luu-lai-duoc.png |
 | H23 | MSG-CHUNG-10 | Trình duyệt, hai phiên. KTT2 mở hộp Sửa của D. KTT1 xóa D. KTT2 bấm Lưu | KTT2 thấy câu MSG-CHUNG-10 nêu D, KTT1, giờ | PASS | artifacts/H23-buoc-3-tai-khoan-da-bi-xoa.png |
+| H24 | MSG-CHUNG-10 | e2e. KTT1 xóa tài khoản dùng chung C1; KTT2 thêm tài khoản con dưới C1, lần đầu và lần gửi lại đã chọn "Thêm" ở 4d. KTM1 xóa tài khoản riêng của MD; KTM2 thêm tài khoản riêng dưới nó | Bị từ chối 10 nêu số hiệu tài khoản cấp trên, người xóa, Kế toán trưởng, giờ xóa; không ghi gì | PASS | |
+| H25 | MSG-CHUNG-10 | Test frontend và trình duyệt, hai phiên. KTT1 mở hộp Thêm tài khoản con, gõ số hiệu và tên. KTT2 xóa tài khoản cấp trên. KTT1 bấm Lưu | Hộp hiện MSG-CHUNG-10 nêu tài khoản cấp trên, người xóa, giờ; phần đã gõ còn nguyên | PASS | artifacts/H25-buoc-3-cau-bao-cap-tren-da-bi-xoa.png |
 | E01 | Dòng 13 | e2e. KTT2 đọc S (v0), KTT1 lưu. KTT2 gửi lệnh đổi mức với v0 kèm mật khẩu sai, ba lần | Mỗi lần bị từ chối 02, không phải câu sai mật khẩu; bộ đếm mật khẩu sai của KTT2 không tăng, tài khoản không bị khóa, không có dòng nhật ký mật khẩu sai; sau đó KTT2 gửi lệnh khác với mật khẩu đúng vẫn qua | PASS | |
 | E02 | Dòng 13 | e2e. Như E01 nhưng không gửi mật khẩu; và lệnh bỏ Khóa ghi sổ có quy chế, không mật khẩu, phiên bản cũ | Cả hai bị từ chối 02, không phải `PASSWORD_CONFIRMATION_REQUIRED` | PASS | |
 | E03 | Đồng thời | e2e. KTT1 và KTT2 đọc S (v0), gửi cùng lúc hai lệnh sửa tên khác nhau với v0 (lặp vài lần) | Đúng một lệnh 200, lệnh kia bị từ chối 02 nêu người thắng; tên là của lệnh 200; thêm đúng một dòng nhật ký; không lệnh nào 500 | PASS | |
@@ -68,6 +70,7 @@ Case Trình duyệt chạy bằng hai phiên thật: hai profile riêng qua `.cl
 | E18 | 2.3 dòng 6 | Test frontend. Mở hộp Thêm tài khoản con, gõ tên tiếng Anh; tài khoản cha bị xóa (danh sách không còn dòng, đọc nó và lịch sử của nó đều 404); bấm Hủy | Hộp còn mở, phần đã gõ còn nguyên; đóng hộp thì khung chi tiết đóng | PASS | |
 | E19 | 2.3 dòng 6 | Test frontend. Hộp Sửa đang mở, lịch sử đã hiện; lần đọc lại lịch sử trả 500 | Trang và hộp Sửa còn nguyên, lịch sử giữ các dòng cũ | PASS | |
 | E20 | UC 4.1 bước 5 | Test frontend. Bấm vào một tài khoản đã bị người khác xóa mà danh sách chưa tải lại; lịch sử trả 404 | Khung chi tiết hiện như thường, phần lịch sử trống, không thành trang lỗi | PASS | |
+| E21 | Đồng thời | e2e. Xóa tài khoản cấp trên và thêm tài khoản con dưới nó gửi cùng lúc (lặp vài lần, có và không có lựa chọn "Thêm" của 4d) | Không lệnh nào 500. Xóa được thì lệnh Thêm bị từ chối 10; không xóa được thì vì tài khoản đã có con (`ACCOUNT_IN_USE`) và lệnh Thêm được lưu | PASS | |
 | R01 | 2.3 dòng 6 | e2e. PATCH không có `expectedUpdatedAt`; test DTO | 400, tài khoản và nhật ký không đổi | PASS | |
 | R02 | 2.3 dòng 6 | e2e và test DTO. `expectedUpdatedAt` là chuỗi không phải ngày giờ, số, null | 400 | PASS | |
 | R03 | UC 4.1 4b | e2e. Người không có quyền Sửa gửi PATCH với phiên bản cũ | 403 của guard như trước, một dòng Bị từ chối của guard; không lộ ai đã đổi | PASS | |
@@ -75,6 +78,7 @@ Case Trình duyệt chạy bằng hai phiên thật: hai profile riêng qua `.cl
 | R05 | MSG-CHUNG-10 | e2e. PATCH, Ngừng dùng tới một id chưa từng có | 404 như trước | PASS | |
 | R06 | 2.3 dòng 6 | e2e. `expectedUpdatedAt` là một giờ hợp lệ nhưng không phải phiên bản nào của S (ví dụ giờ tương lai) | Bị từ chối 02 theo dòng nhật ký mới nhất; tài khoản chưa có dòng nhật ký nào thì họ tên trống, giờ là `updatedAt` | PASS | |
 | R07 | Hồi quy | Chạy lại `accounts.e2e-spec.ts`, `account-regulations`, `default-accounts`, `misa-accounts`, `misa-account-lookup`, `report-lines`, `partner-entries`, `seed-update-report-lines` (đều gọi PATCH /accounts) và `accounts-page.test.tsx`, `accounts-ledger.test.tsx`, `misa-accounts-page.test.tsx` sau khi thêm phiên bản vào lệnh gửi | Tất cả xanh; không còn lệnh PATCH /accounts nào trong test thiếu phiên bản | PASS | |
+| R08 | MSG-CHUNG-10, QT-01 | e2e. Thêm tài khoản con dưới một id chưa từng có; dưới tài khoản riêng của pháp nhân khác, đang có và đã bị xóa | 404 như trước, không nêu người xóa | PASS | |
 
 ## Ghi chú lần chạy trình duyệt 2026-12-28
 
@@ -83,3 +87,4 @@ Case Trình duyệt chạy bằng hai phiên thật: hai profile riêng qua `.cl
 - H22: tên của người lưu trước và tên tiếng Anh của người lưu sau đều còn (đọc database).
 - E16 chạy thêm trên Chrome: lần đầu hỏng (lịch sử trả 404 làm sập trang), sau khi sửa thì đạt.
 - H19, H22 chạy lại trên Chrome sau bản sửa của review vòng 1.
+- H25: câu báo nêu tài khoản cấp trên 64172 và người xóa Lê Thị Hai, Kế toán trưởng.
