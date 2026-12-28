@@ -245,6 +245,26 @@ describe('Employee records (e2e)', () => {
     expect(reply.status).toBe(403);
   });
 
+  it('refuses a save over a newer one (E78, EMPLOYEE_CHANGED)', async () => {
+    const { id, updatedAt } = (await createAs()).data as { id: string; updatedAt: string };
+    const hr = await hrAtMindra();
+    const save = (jobTitle: string) =>
+      app.api.patch(`/employees/${id}`, {
+        token: hr.token,
+        companyId: hr.companyId,
+        body: { ...newRecord(), code: undefined, jobTitle, updatedAt },
+      });
+
+    expect((await save('Một')).status).toBe(200);
+    expect((await save('Hai')).code).toBe(EApiErrorCode.EmployeeChanged);
+
+    const { jobTitle } = await app.prisma.employee.findUniqueOrThrow({
+      where: { id },
+      select: { jobTitle: true },
+    });
+    expect(jobTitle).toBe('Một');
+  });
+
   it('shows the full number to HR and logs the look (H03)', async () => {
     const created = await createAs();
     const { id } = created.data as { id: string };
