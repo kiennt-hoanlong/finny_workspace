@@ -89,6 +89,7 @@ const openChart = async (
       db.account = saved;
       return HttpResponse.json(saved);
     }),
+    http.post('*/api/backend/accounts', refuse),
     http.post('*/api/backend/accounts/:id/deactivate', refuse),
     http.delete('*/api/backend/accounts/:id', refuse),
   );
@@ -289,7 +290,7 @@ describe('an account saved since its dialog was opened (US-23, FIN-02 2.3 dòng 
     expect(within(detail).getByRole('button', { name: 'Sửa' })).toBeInTheDocument();
   });
 
-  it('E18 so does the form of a new child when its parent leaves the list', async () => {
+  it('E18, H25 so does the form of a new child when its parent leaves the list, and "Lưu" says so', async () => {
     const { detail, press, leaveList } = await openChart(REMOVED);
     expect(await within(detail).findByText('Thêm tài khoản')).toBeInTheDocument();
     const form = await press('Thêm tài khoản con');
@@ -297,6 +298,11 @@ describe('an account saved since its dialog was opened (US-23, FIN-02 2.3 dòng 
     await leaveList({ isDeleted: true });
 
     expect(form).toBeInTheDocument();
+    expect(within(form).getByLabelText(/^Tên tiếng Anh/)).toHaveValue('Outside services');
+    await userEvent.type(within(form).getByLabelText(/^Số hiệu/), '64171');
+    await userEvent.type(within(form).getByLabelText(/^Tên tài khoản/), 'Chi phí khác');
+    await clickIn(form, 'Lưu');
+    expect(await within(form).findByText(REMOVED_TEXT)).toBeInTheDocument();
     expect(within(form).getByLabelText(/^Tên tiếng Anh/)).toHaveValue('Outside services');
     await clickIn(form, 'Hủy');
     await waitFor(() => expect(detail).not.toBeInTheDocument());

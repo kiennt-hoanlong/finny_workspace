@@ -88,6 +88,20 @@ describe('Accounts changed since they were read (e2e, US-23)', () => {
     expectedUpdatedAt: string,
     password = PASSWORD,
   ) => save(session, id, { manualControlLevel, expectedUpdatedAt }, password);
+  const addChild = (session: ISession, parentId: string, code: string, rest: object = {}) =>
+    app.api.post('/accounts', {
+      ...sender(session),
+      body: {
+        scope: EAccountScope.Shared,
+        parentId,
+        code,
+        name: 'Mới',
+        type: EAccountType.Expense,
+        balanceNature: EBalanceNature.Debit,
+        acknowledgeMissingRegulation: true,
+        ...rest,
+      },
+    });
   const step = (session: ISession, id: string, name: 'deactivate' | 'reactivate') =>
     app.api.post(`/accounts/${id}/${name}`, sender(session));
   const remove = (session: ISession, id: string) =>
@@ -281,24 +295,7 @@ describe('Accounts changed since they were read (e2e, US-23)', () => {
 
     it('E11 the version of a new account is the one its first edit starts from', async () => {
       const add = async (code: string) =>
-        accountSchema.parse(
-          (
-            await done(
-              app.api.post('/accounts', {
-                ...sender(ktt1),
-                body: {
-                  scope: EAccountScope.Shared,
-                  parentId: sharedId,
-                  code,
-                  name: 'Mới',
-                  type: EAccountType.Expense,
-                  balanceNature: EBalanceNature.Debit,
-                  acknowledgeMissingRegulation: true,
-                },
-              }),
-            )
-          ).data,
-        );
+        accountSchema.parse((await done(addChild(ktt1, sharedId, code))).data);
       const { id, updatedAt } = await add('64178');
 
       await done(rename(ktt2, id, 'KTT2 sửa', updatedAt));
@@ -513,6 +510,46 @@ describe('Accounts changed since they were read (e2e, US-23)', () => {
       });
     });
 
+    it('H24 a child added under it is refused too, naming the parent', async () => {
+      await done(remove(ktt1, childId));
+      const expected = {
+        status: 409,
+        code: AccountRemoved,
+        mentions: ['64171', ktt1.name, CHIEF_ACCOUNTANT, await lastLineAt(childId)],
+      };
+
+      expect(await refused(() => addChild(ktt2, childId, '641711'))).toEqual(expected);
+      // "Thêm" of 4d is saved without the lock on the parent.
+      expect(
+        await refused(() => addChild(ktt2, childId, '641711', { acknowledgeParentEntries: true })),
+      ).toEqual(expected);
+    });
+
+    it('H24 so is an own child under an own account', async () => {
+      await done(remove(ktm1, ownId));
+
+      expect(
+        await refused(() => addChild(ktm2, ownId, '641721', { scope: EAccountScope.Company })),
+      ).toEqual({
+        status: 409,
+        code: AccountRemoved,
+        mentions: ['64172', ktm1.name, CHIEF_ACCOUNTANT, await lastLineAt(ownId)],
+      });
+    });
+
+    it('R08 a parent nobody ever had, or of another company, is not found', async () => {
+      const own = { scope: EAccountScope.Company };
+      const replies = [
+        await addChild(ktt1, randomUUID(), '641721', own),
+        await addChild(ktt1, ownId, '641721', own),
+      ];
+      await done(remove(ktm1, ownId));
+      replies.push(await addChild(ktt1, ownId, '641721', own));
+
+      expect(replies.map(({ status }) => status)).toEqual([404, 404, 404]);
+      replies.forEach(({ body }) => expect(JSON.stringify(body)).not.toContain(ktm1.name));
+    });
+
     it('R04 an own account of another company is not found, there or deleted', async () => {
       const v0 = (await rowOf(ownId)).updatedAt.toISOString();
       const statuses = async () => {
@@ -612,5 +649,29 @@ describe('Accounts changed since they were read (e2e, US-23)', () => {
         }
       }
     });
+
+    it.each([false, true])(
+      'E21 a parent deleted while a child is added under it (entries acknowledged: %s)',
+      async (acknowledgeParentEntries) => {
+        for (let round = 0; round < RACE_ROUNDS; round += 1) {
+          const parentId = await account(`6418${round}`, null);
+
+          const [removal, added] = await Promise.all([
+            remove(ktt1, parentId),
+            addChild(ktt2, parentId, `6418${round}1`, { acknowledgeParentEntries }),
+          ]);
+
+          if (removal.status < 300) {
+            expect(refusalOf(added)).toEqual({
+              status: 409,
+              code: AccountRemoved,
+              mentions: [`6418${round}`, ktt1.name, CHIEF_ACCOUNTANT, await lastLineAt(parentId)],
+            });
+          } else {
+            expect([removal.code, added.status]).toEqual([EApiErrorCode.AccountInUse, 201]);
+          }
+        }
+      },
+    );
   });
 });

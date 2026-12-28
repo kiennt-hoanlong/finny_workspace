@@ -35,9 +35,16 @@ export class AccountVersionsService {
       where: { id, ...visibleAt(companyId) },
       select: ACCOUNT_SELECT,
     });
-    if (row) {
-      return row;
-    }
+    return row ?? this.refuseMissing(db, id, companyId, context);
+  }
+
+  /** The refusal of `findRow`, for an account read another way: the parent of a new one. */
+  async refuseMissing(
+    db: Prisma.TransactionClient,
+    id: string,
+    companyId: string,
+    context: IAuditContext,
+  ): Promise<never> {
     // The log keeps a shared account under no company, an own one under its company.
     for (const ownerId of [undefined, companyId]) {
       const record = { objectType: EAuditObjectType.Account, objectId: id, companyId: ownerId };
