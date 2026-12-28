@@ -1,6 +1,6 @@
 ```yaml
 user_story:
-  id: US-14-lam-moi-du-lieu-sau-thao-tac
+  id: US-17-lam-moi-du-lieu-sau-thao-tac
   group: fin-02
   title: "Làm mới dữ liệu sau thao tác: sau một lệnh ghi trên Danh mục kế toán, trên bút toán hoặc trên đề nghị chờ Tổng giám đốc, mọi màn hình khác đọc lại dữ liệu ở lần mở kế tiếp, bằng một cơ chế dùng chung"
   status: IN_PROGRESS
@@ -40,7 +40,7 @@ user_story:
 
 Không còn câu nào mở. Ngày 28/12/2026 chủ dự án chốt câu 1 đến 3 theo đề xuất (Best guess), quyết định A chọn (a), quyết định B không đặt hạn chờ.
 
-Số story: US-14, không refine story cũ. Nhà gần nhất là US-08 (V15) và US-06 (V18), nhưng cơ chế chạm hooks của cả 11 story FIN-02, của FIN-13 và FIN-21, nên để riêng như US-13 của FIN-01. Kiểm ngày 28/12/2026 trên develop e7b0dc06: chưa ai dùng số 14 ở fin-02.
+Số story: US-17 (viết lần đầu là US-14, đổi ngày 28/12/2026 vì PR #200 đã dùng US-14), không refine story cũ. Nhà gần nhất là US-08 (V15) và US-06 (V18), nhưng cơ chế chạm hooks của cả 11 story FIN-02, của FIN-13 và FIN-21, nên để riêng như US-13 của FIN-01.
 
 A. **(đã chốt: a) Cơ chế chung đặt ở đâu: hàm gọi trong từng hooks (a), bảng phụ thuộc (b), hay tự chạy sau mọi mutation (c)?**
    Why it matters: bài học L-004 đòi một cách chung. (c) không ai quên được nhưng đổi hành vi của cả FIN-01, FIN-03 trong một PR sửa lỗi FIN-02; (a) chỉ chạm lệnh ghi của FIN-02, FIN-13, FIN-21 nhưng hook mới phải nhớ gọi.

@@ -78,7 +78,7 @@ const retype = async (field: HTMLElement, text: string) => {
 
 const findRow = async (name: RegExp) => screen.findByRole('row', { name });
 
-describe('a write, then another screen of the same tab (US-14)', () => {
+describe('a write, then another screen of the same tab (US-17)', () => {
   beforeEach(() => {
     stubModalDialogs();
     Element.prototype.scrollIntoView = vi.fn();

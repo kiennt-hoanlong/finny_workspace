@@ -146,7 +146,7 @@ const KEPT: {
   { name: 'the defaults of the form of a year', options: fiscalYearDefaultsOptions() },
 ];
 
-describe('what a write leaves stale (US-14)', () => {
+describe('what a write leaves stale (US-17)', () => {
   it.each(WRITES)('R04 $name: a query of any other feature', async ({ useSend, answer }) => {
     server.use(
       http.all('*/api/backend/*', () =>
