@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 
 import {
   getErrorTextKey,
+  getNoSaveErrorText,
   getVnTodayIso,
   hasErrorCode,
   holdSessionUser,
@@ -42,9 +43,11 @@ export const useMisaAccountExport = (
 
   /** The file is with the user already: never told as a failed file, nor as nothing to export. */
   const showLogFailure = (error: unknown): void => {
-    const isAboutTheFile =
-      isConnectionLost(error) || hasErrorCode(error, EApiErrorCode.MisaAccountExportEmpty);
-    showToast(isAboutTheFile ? tCommon(getErrorTextKey(error)) : errorText(error), 'destructive');
+    const isAboutTheFile = hasErrorCode(error, EApiErrorCode.MisaAccountExportEmpty);
+    const text = isAboutTheFile
+      ? tCommon(getErrorTextKey(error))
+      : getNoSaveErrorText(error, tCommon, errorText);
+    showToast(text, 'destructive');
   };
 
   const run = async (filter: IMisaAccountListFilter): Promise<void> => {

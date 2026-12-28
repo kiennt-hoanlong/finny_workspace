@@ -2,7 +2,8 @@ import { EAuditModule, EPermissionAction, getReportLineTitle } from '@finny/shar
 import { useTranslation } from 'react-i18next';
 
 import { useWritePermission } from '@/features/access';
-import { Button, Callout, Card, cn, Skeleton } from '@mindra-ui';
+import { ReadFailure } from '@/features/approval';
+import { Button, Card, cn, Skeleton } from '@mindra-ui';
 
 import { useReportLineAccountsQuery } from '../hooks';
 import { isOpeningCashLine } from '../report-line-view';
@@ -43,10 +44,7 @@ export const ReportLineAccountsPanel = ({ line }: { line: IReportLine }) => {
     if (query.isError) {
       return (
         <div className={styles.failure}>
-          <Callout title={errorText(query.error)} tone="destructive" />
-          <Button onClick={handleReload} variant="outline">
-            {t('action.reload')}
-          </Button>
+          <ReadFailure describeError={errorText} error={query.error} onRetry={handleReload} />
         </div>
       );
     }

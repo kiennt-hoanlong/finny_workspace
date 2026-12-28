@@ -139,6 +139,8 @@ const openLookup = async () => {
   return screen.findByRole('region', { name: 'Thử tra' });
 };
 
+const CONNECTION_LOST = 'Không kết nối được tới Finny. Hãy kiểm tra mạng rồi bấm Tải lại';
+
 describe('Danh mục › Nối lưu chuyển tiền (FIN-02 UC 4.19)', () => {
   beforeEach(() => {
     stubModalDialogs();
@@ -225,6 +227,48 @@ describe('Danh mục › Nối lưu chuyển tiền (FIN-02 UC 4.19)', () => {
     ['Thêm dòng', 'Sửa', 'Xóa'].forEach((name) =>
       expect(screen.queryByRole('button', { name })).not.toBeInTheDocument(),
     );
+  });
+
+  it('looks up again on "Tải lại" when the connection was lost (MSG-CHUNG-35)', async () => {
+    const db = renderMappings();
+    server.use(
+      http.get('*/api/backend/cash-flow-mappings/lookup', () => HttpResponse.error(), {
+        once: true,
+      }),
+    );
+    const panel = await openLookup();
+    await choose(panel, 'Chiều', 'Tiền ra');
+    await choose(panel, 'Tài khoản đối ứng', /^331/);
+    await press('Xem chỉ tiêu', panel);
+
+    expect(await within(panel).findByText(CONNECTION_LOST)).toBeInTheDocument();
+    await press('Tải lại', panel);
+
+    expect(
+      await within(panel).findByText('02 Tiền chi trả cho người cung cấp'),
+    ).toBeInTheDocument();
+    expect(within(panel).queryByText(CONNECTION_LOST)).not.toBeInTheDocument();
+    expect(db.lookups).toEqual(['?direction=OUT&accountId=acc-331']);
+  });
+
+  it('opens the form on "Tải lại" once its choices are read (MSG-CHUNG-35)', async () => {
+    renderMappings();
+    // The filters of the screen read the choices too.
+    let isLost = true;
+    server.use(
+      http.get('*/api/backend/cash-flow-mappings/choices', () =>
+        isLost ? HttpResponse.error() : undefined,
+      ),
+    );
+    const failed = await openAdd();
+    expect(await within(failed).findByText(CONNECTION_LOST)).toBeInTheDocument();
+    expect(within(failed).queryByRole('button', { name: 'Lưu' })).not.toBeInTheDocument();
+    isLost = false;
+    await press('Tải lại', failed);
+
+    await screen.findByRole('button', { name: 'Lưu' });
+    await choose(screen.getByRole('dialog', { name: 'Thêm dòng nối' }), 'Chỉ tiêu', /^21 /);
+    expect(screen.queryByText(CONNECTION_LOST)).not.toBeInTheDocument();
   });
 
   it('E24 says a cash line no row fits is "Chưa phân loại"', async () => {

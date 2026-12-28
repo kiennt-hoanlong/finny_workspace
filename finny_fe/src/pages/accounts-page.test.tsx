@@ -1697,6 +1697,41 @@ describe('Hệ thống tài khoản (FIN-02 UC 4.1, 4.2)', () => {
       stop();
     });
 
+    it('says 6b when the connection is lost before the rows came, not that nothing was saved', async () => {
+      server.use(http.post('*/api/backend/accounts/export', () => HttpResponse.error()));
+      renderAccounts();
+
+      await userEvent.click(await screen.findByRole('button', { name: 'Xuất ra Excel' }));
+
+      expect(await screen.findByText('Xuất tệp không thành công. Hãy thử lại')).toBeInTheDocument();
+      expect(writer.toFile).not.toHaveBeenCalled();
+      expect(screen.queryByText(/Dữ liệu chưa được lưu/)).not.toBeInTheDocument();
+    });
+
+    it('does not say the file failed when the connection is lost while it is logged', async () => {
+      server.use(
+        http.post('*/api/backend/accounts/export', () =>
+          HttpResponse.json({
+            companyName: 'HL',
+            exportedAt: '2027-01-05T02:15:00.000Z',
+            exportedBy: 'KT',
+            rows: CHART,
+          }),
+        ),
+        http.post('*/api/backend/accounts/export/done', () => HttpResponse.error()),
+      );
+      renderAccounts();
+
+      await userEvent.click(await screen.findByRole('button', { name: 'Xuất ra Excel' }));
+
+      expect(
+        await screen.findByText('Không kết nối được tới máy chủ. Kiểm tra mạng rồi thử lại.'),
+      ).toBeInTheDocument();
+      expect(writer.toFile).toHaveBeenCalledTimes(1);
+      expect(screen.queryByText(/^Xuất tệp không thành công/)).not.toBeInTheDocument();
+      expect(screen.queryByText(/Dữ liệu chưa được lưu/)).not.toBeInTheDocument();
+    });
+
     it('R13 says 6b when the file fails, and has nothing logged', async () => {
       writer.toFile.mockRejectedValueOnce(new Error('disk'));
       const logged = vi.fn();

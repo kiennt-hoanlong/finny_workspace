@@ -1170,6 +1170,20 @@ describe('Danh mục › Nguồn tiền (FIN-02 UC 4.16)', () => {
       },
     );
 
+    it('the check before "Ngừng dùng" got no answer: never says that data was not saved', async () => {
+      renderSources();
+      server.use(
+        http.post('*/api/backend/cash-sources/:id/deactivate/check', () => HttpResponse.error()),
+      );
+      await chooseInMenu('Ngừng dùng', await rowOf('VCB-HL'));
+
+      expect(
+        await screen.findByText('Không kết nối được tới máy chủ. Kiểm tra mạng rồi thử lại.'),
+      ).toBeInTheDocument();
+      expect(screen.queryByText(/Dữ liệu chưa được lưu/)).not.toBeInTheDocument();
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
+
     it('H24, H104 "Ngừng dùng" opens the send dialog in the place of its question', async () => {
       renderSources();
       server.use(

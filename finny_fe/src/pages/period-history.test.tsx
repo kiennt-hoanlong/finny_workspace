@@ -271,6 +271,20 @@ describe('Lịch sử và Kiểm tra sổ (FIN-02 UC 4.4; Figma 752:24732, 1475:
     ).toBeInTheDocument();
   });
 
+  it('a check that got no answer never says that data was not saved', async () => {
+    renderHistory();
+    server.use(
+      http.post('*/api/backend/accounting-periods/:id/ledger-check', () => HttpResponse.error()),
+    );
+
+    await choosePeriodAction(await july(), 'Kiểm tra sổ');
+
+    expect(
+      await screen.findByText('Không kết nối được tới máy chủ. Kiểm tra mạng rồi thử lại.'),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/Dữ liệu chưa được lưu/)).not.toBeInTheDocument();
+  });
+
   it('R28 a refused check says why', async () => {
     renderHistory();
     server.use(

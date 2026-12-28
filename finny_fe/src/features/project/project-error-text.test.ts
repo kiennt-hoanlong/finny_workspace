@@ -2,6 +2,7 @@ import { EApiErrorCode } from '@finny/shared';
 
 import { createI18n } from '@/i18n';
 import { ApiError, NetworkError } from '@/lib';
+import { WRITE_ERROR_CASES } from '@/test-utils';
 
 import { getProjectErrorText } from './project-error-text';
 
@@ -170,5 +171,9 @@ describe('getProjectErrorText (UC 4.15 luồng ngoại lệ)', () => {
     expect(getProjectErrorText(new NetworkError(), context)).toBe(lost);
     const gateway = new ApiError(502, 'English', { code: EApiErrorCode.UpstreamUnavailable });
     expect(getProjectErrorText(gateway, context)).toBe(lost);
+  });
+
+  it.each(WRITE_ERROR_CASES)('says %s', (_, error, sentence) => {
+    expect(getProjectErrorText(error, context)).toBe(sentence);
   });
 });

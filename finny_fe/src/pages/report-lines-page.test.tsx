@@ -241,6 +241,38 @@ describe('Danh mục › Chỉ tiêu báo cáo (FIN-02 UC 4.5)', () => {
     expect(within(row).getByRole('button', { name: 'Sửa' })).toBeInTheDocument();
   });
 
+  it('says the rows could not be read, and reads them again on "Tải lại" (MSG-CHUNG-35)', async () => {
+    renderLines('?template=B02&line=01');
+    server.use(
+      http.get('*/api/backend/report-lines/:lineId/accounts', () => HttpResponse.error(), {
+        once: true,
+      }),
+    );
+
+    expect(
+      await screen.findByText('Không kết nối được tới Finny. Hãy kiểm tra mạng rồi bấm Tải lại'),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/Dữ liệu chưa được lưu/)).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Tải lại' }));
+
+    expect(await screen.findByRole('row', { name: /^511 / })).toBeInTheDocument();
+  });
+
+  it('opens the form on "Tải lại" once the chart is read (MSG-CHUNG-35)', async () => {
+    renderLines('?template=B02&line=01');
+    await screen.findByRole('row', { name: /^511 / });
+    server.use(http.get('*/api/backend/accounts', () => HttpResponse.error(), { once: true }));
+
+    await userEvent.click(screen.getByRole('button', { name: 'Thêm dòng' }));
+    const failed = await screen.findByRole('dialog');
+    expect(failed).toHaveTextContent(
+      'Không kết nối được tới Finny. Hãy kiểm tra mạng rồi bấm Tải lại',
+    );
+    await userEvent.click(within(failed).getByRole('button', { name: 'Tải lại' }));
+
+    expect(await screen.findByRole('button', { name: 'Lưu' })).toBeEnabled();
+  });
+
   it('H08, H23 shows the one row of a B03 line, read only, and the way to the mapping', async () => {
     renderLines('?template=B03&line=02');
 

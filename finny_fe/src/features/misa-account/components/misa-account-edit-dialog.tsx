@@ -2,7 +2,7 @@ import { useState } from 'react';
 
 import { useTranslation } from 'react-i18next';
 
-import { LeaveFormQuestion } from '@/features/approval';
+import { LeaveFormQuestion, ReadFailure } from '@/features/approval';
 import {
   Button,
   Callout,
@@ -18,7 +18,6 @@ import {
 } from '@mindra-ui';
 
 import { useMisaAccountEdit } from '../use-misa-account-edit';
-import { MisaAccountLoadFailure } from './misa-account-load-failure';
 import styles from './misa-account.module.css';
 
 import type { IMisaAccount } from '@finny/shared';
@@ -88,8 +87,14 @@ export const MisaAccountEditDialog = ({ row, onClose, onSaved }: IMisaAccountEdi
             </p>
             <FieldError>{edit.fieldError}</FieldError>
           </Field>
-          {edit.reloadChoices ? <MisaAccountLoadFailure onRetry={edit.reloadChoices} /> : null}
-          {edit.dialogError ? <Callout title={edit.dialogError} tone="destructive" /> : null}
+          {edit.choicesError ? (
+            <ReadFailure
+              describeError={edit.describeError}
+              error={edit.choicesError}
+              onRetry={edit.reloadChoices}
+            />
+          ) : null}
+          {edit.saveError ? <Callout title={edit.saveError} tone="destructive" /> : null}
           <DialogFooter>
             <Button onClick={handleCancel} type="button" variant="outline">
               {t('action.cancel')}

@@ -1,6 +1,6 @@
 import { EApiErrorCode } from '@finny/shared';
 
-import { formatVnMomentText, getErrorTextKey, isApiError } from '@/lib';
+import { formatVnMomentText, getWriteErrorText, isApiError } from '@/lib';
 
 import { describeBalanceLeft, findBalanceRefusal } from './account-balance-text';
 
@@ -110,7 +110,7 @@ const describeChange = (
 /** The sentence of a failed request on the chart, word for word as UC 4.1 and 4.2 write it. */
 export const getAccountErrorText = (error: unknown, context: IAccountErrorTextContext): string => {
   const { t, tCommon, companyName, isAdministrator } = context;
-  if (!isApiError(error)) return tCommon(getErrorTextKey(error));
+  if (!isApiError(error)) return getWriteErrorText(error, tCommon);
   const balance = findBalanceRefusal(error);
   if (balance) return describeBalanceLeft(balance, t);
   if (CATALOG_USE_CODES.has(error.code)) return describeCatalogUse(error, t);
@@ -130,5 +130,5 @@ export const getAccountErrorText = (error: unknown, context: IAccountErrorTextCo
   if (error.code === EApiErrorCode.PermissionDenied) {
     return isAdministrator ? t('error.administrator') : t('error.forbidden');
   }
-  return tCommon(getErrorTextKey(error));
+  return getWriteErrorText(error, tCommon);
 };

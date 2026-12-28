@@ -125,6 +125,25 @@ describe('SampleEntriesPage (FIN-02 UC 4.11)', () => {
     expect(within(dialog).getByRole('button', { name: 'Sửa' })).toBeInTheDocument();
   });
 
+  it('opens the form on "Tải lại" once what it needs is read (MSG-CHUNG-35)', async () => {
+    renderEntries();
+    server.use(
+      http.get('*/api/backend/sample-entries/next-code', () => HttpResponse.error(), {
+        once: true,
+      }),
+    );
+    const dialog = await openAddForm();
+
+    expect(
+      await within(dialog).findByText(
+        'Không kết nối được tới Finny. Hãy kiểm tra mạng rồi bấm Tải lại',
+      ),
+    ).toBeInTheDocument();
+    await press('Tải lại', dialog);
+
+    expect(await screen.findByDisplayValue('NV061')).toBeInTheDocument();
+  });
+
   it('H02 adds an entry with the next code filled in and numbers each new line', async () => {
     const db = renderEntries();
     let sent: unknown = null;

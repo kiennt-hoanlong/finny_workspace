@@ -490,7 +490,7 @@ describe('company pages', () => {
       await press('Lưu');
 
       expect(await screen.findByRole('alert')).toHaveTextContent(
-        'Bạn không có quyền thực hiện thao tác này.',
+        'Bạn không có quyền làm việc này. Hãy liên hệ quản trị viên',
       );
     });
   });

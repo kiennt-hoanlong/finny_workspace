@@ -1,6 +1,6 @@
 import { EApiErrorCode, ENumberingIssue, ENumberingPart } from '@finny/shared';
 
-import { getErrorTextKey, hasErrorCode, isApiError } from '@/lib';
+import { getWriteErrorText, hasErrorCode, isApiError } from '@/lib';
 import { formatIsoAsVnDate } from '@mindra-ui';
 
 import { getNumberingIssueField, getNumberingIssueKey } from './numbering-view';
@@ -10,9 +10,10 @@ import type { TFunction } from 'i18next';
 import type { TNumberingField } from './types';
 
 export interface INumberingErrorContext {
-  t: TFunction<['numberingRule', 'common']>;
+  t: TFunction<'numberingRule'>;
   /** The refusals every catalogue of FIN-02 shares are written once, with the chart of accounts. */
   tAccount: TFunction<'account'>;
+  tCommon: TFunction<'common'>;
   companyName: string;
   isAdministrator: boolean;
   /** 2a, Xóa 2a: the user sees "Đổi từ ngày", or must ask someone who holds Sửa. */
@@ -91,13 +92,10 @@ export const getNumberingErrorText = (
   error: unknown,
   context: INumberingErrorContext,
 ): INumberingErrorText => {
-  const { t, tAccount, companyName, isAdministrator } = context;
-  if (!isApiError(error)) return { field: null, text: t(`common:${getErrorTextKey(error)}`) };
+  const { tAccount, tCommon, companyName, isAdministrator } = context;
+  if (!isApiError(error)) return { field: null, text: getWriteErrorText(error, tCommon) };
   const own = describeNumberingRefusal(error.code, error.mentions, context);
   if (own) return own;
-  if (hasErrorCode(error, EApiErrorCode.WorkingCompanyChanged)) {
-    return { field: null, text: t('numberingRule:error.workingCompanyChanged') };
-  }
   if (hasErrorCode(error, EApiErrorCode.CompanyInactive)) {
     return { field: null, text: tAccount('error.companyInactive', { company: companyName }) };
   }
@@ -105,5 +103,5 @@ export const getNumberingErrorText = (
     const key = isAdministrator ? 'error.administrator' : 'error.forbidden';
     return { field: null, text: tAccount(key) };
   }
-  return { field: null, text: t(`common:${getErrorTextKey(error)}`) };
+  return { field: null, text: getWriteErrorText(error, tCommon) };
 };

@@ -34,17 +34,17 @@ const ID = (name: string): string => `numbering-${name}`;
  * ngày (753:29418), "Mẫu số" as the pattern editor on its own row. Fixed values show read only.
  */
 export const NumberingRuleFields = ({ ruleForm, isJournal }: INumberingRuleFieldsProps) => {
-  const { t } = useTranslation(['numberingRule', 'common']);
+  const { t } = useTranslation('numberingRule');
   const { form, isChange, isStartFixed } = ruleForm;
   const { errors } = form.formState;
+
+  const dateLabel = t(isChange ? 'field.newEffectiveFrom' : 'field.effectiveFrom');
 
   const errorOf = (name: TNumberingField): string | undefined => {
     const error = errors[name];
     if (!error?.message) return undefined;
-    if (error.type === 'server') return error.message;
-    // MSG-CHUNG-16 names the box of a date that is no real day.
-    const dateLabel = isChange ? t('field.newEffectiveFrom') : t('field.effectiveFrom');
-    return t(error.message, { field: dateLabel });
+    // Only the date can be empty: the one sentence that names a field names it.
+    return error.type === 'server' ? error.message : t(error.message, { field: dateLabel });
   };
   const renderError = (name: TNumberingField) => {
     const text = errorOf(name);
@@ -154,7 +154,9 @@ export const NumberingRuleFields = ({ ruleForm, isJournal }: INumberingRuleField
       {isStartFixed ? hint(t('field.fixedOne')) : renderError('startNumber')}
     </Field>
   );
-  const dateField = <NumberingDateField error={errorOf('effectiveFrom')} ruleForm={ruleForm} />;
+  const dateField = (
+    <NumberingDateField error={errorOf('effectiveFrom')} label={dateLabel} ruleForm={ruleForm} />
+  );
 
   if (isChange) {
     return (

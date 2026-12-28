@@ -1,8 +1,7 @@
 import { EApprovalRequestKind } from '@finny/shared';
 import { useTranslation } from 'react-i18next';
 
-import { ConfirmQuestionDialog } from '@/features/approval';
-import { Button, Callout, Dialog, DialogFooter, DialogHeader, DialogTitle } from '@mindra-ui';
+import { ConfirmQuestionDialog, ReadFailureDialog } from '@/features/approval';
 
 import { getRowAfterRemoval } from '../cash-source-view';
 import { useCashSourceOptionsQuery, useDeleteCashSourceMutation } from '../hooks';
@@ -43,17 +42,16 @@ const AddCashSourceGate = ({
   }
   if (!options.error) return null;
   return (
-    <Dialog open onOpenChange={onClose}>
-      <DialogHeader>
-        <DialogTitle>{t('dialog.addTitle')}</DialogTitle>
-      </DialogHeader>
-      <Callout title={errorText(options.error)} tone="destructive" />
-      <DialogFooter>
-        <Button onClick={onClose} variant="outline">
-          {t('action.cancel')}
-        </Button>
-      </DialogFooter>
-    </Dialog>
+    <ReadFailureDialog
+      closeLabel={t('action.cancel')}
+      describeError={errorText}
+      error={options.error}
+      onClose={onClose}
+      title={t('dialog.addTitle')}
+      onRetry={() => {
+        void options.refetch();
+      }}
+    />
   );
 };
 

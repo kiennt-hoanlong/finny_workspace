@@ -1,12 +1,6 @@
 import { CASH_FLOW_MAPPING_REQUIRED_FIELDS, EApiErrorCode } from '@finny/shared';
 
-import {
-  formatVnMomentText,
-  getErrorTextKey,
-  isApiError,
-  isConnectionLost,
-  pickMentionValues,
-} from '@/lib';
+import { formatVnMomentText, getWriteErrorText, isApiError, pickMentionValues } from '@/lib';
 
 import { composeMappingName } from './cash-flow-mapping-view';
 
@@ -39,7 +33,6 @@ const MENTIONS: Partial<Record<EApiErrorCode, readonly string[]>> = {
   [EApiErrorCode.CashFlowMappingEntryInactive]: ['entry'],
   [EApiErrorCode.CashFlowMappingLocked]: [],
   [EApiErrorCode.CashFlowMappingSeeded]: [],
-  [EApiErrorCode.WorkingCompanyChanged]: [],
 };
 
 const FIELD_OF_CODE: Partial<Record<EApiErrorCode, TCashFlowMappingField>> = {
@@ -108,14 +101,13 @@ export const getCashFlowMappingErrorText = (
   context: ICashFlowMappingErrorTextContext,
 ): string => {
   const { t, tAccount, tCommon, companyName, isAdministrator } = context;
-  if (isConnectionLost(error)) return t('error.connectionLost');
-  if (!isApiError(error)) return tCommon(getErrorTextKey(error));
+  if (!isApiError(error)) return getWriteErrorText(error, tCommon);
   const { code } = error;
   if (STALE_CODES.has(code)) return describeStaleRow(error, context);
   if (code === EApiErrorCode.CashFlowMappingTaken) return describeTakenRow(error, context);
   if (code === EApiErrorCode.CashFlowMappingFieldRequired) {
     const [field] = getCashFlowMappingErrorFields(error);
-    return field ? t(`error.required.${field}`) : tCommon(getErrorTextKey(error));
+    return field ? t(`error.required.${field}`) : getWriteErrorText(error, tCommon);
   }
   const names = MENTIONS[code];
   if (names) return t(`error.${code}`, pickMentionValues(error, names));
@@ -125,5 +117,5 @@ export const getCashFlowMappingErrorText = (
   if (code === EApiErrorCode.PermissionDenied) {
     return isAdministrator ? tAccount('error.administrator') : tAccount('error.forbidden');
   }
-  return tCommon(getErrorTextKey(error));
+  return getWriteErrorText(error, tCommon);
 };

@@ -1,6 +1,6 @@
 import { EApiErrorCode } from '@finny/shared';
 
-import { getErrorTextKey, hasErrorCode, isApiError } from '@/lib';
+import { getErrorTextKey, getErrorTextWithCode, hasErrorCode, isApiError } from '@/lib';
 
 import type { IWorkingCompany } from '@finny/shared';
 
@@ -101,12 +101,7 @@ export const getChangePasswordErrorText = (
   attemptedAt: number,
 ): IChangePasswordErrorText => {
   const lockText = getLockText(error, attemptedAt);
-  if (lockText) return lockText;
-  const key = getErrorTextKey(error);
-  if (key === 'error.unexpected' && isApiError(error) && error.requestId) {
-    return { key: 'error.unexpectedWithCode', code: error.requestId };
-  }
-  return { key };
+  return lockText ?? getErrorTextWithCode(error);
 };
 
 export const formatCompanyLabel = ({ code, name }: IWorkingCompany): string => `${code} · ${name}`;

@@ -440,6 +440,24 @@ describe('Danh mục › Đánh số chứng từ (FIN-02 UC 4.17)', () => {
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     });
 
+    it('reads the ways again on "Tải lại" when the connection was lost (MSG-CHUNG-35)', async () => {
+      renderNumbering();
+      server.use(
+        http.get('*/api/backend/voucher-types/:id', () => HttpResponse.error(), { once: true }),
+      );
+      const dialog = await openSetup('Phiếu thu');
+
+      expect(
+        await within(dialog).findByText(
+          'Không kết nối được tới Finny. Hãy kiểm tra mạng rồi bấm Tải lại',
+        ),
+      ).toBeInTheDocument();
+      await press('Tải lại', dialog);
+
+      expect(await within(dialog).findAllByRole('radio')).not.toHaveLength(0);
+      expect(within(dialog).queryByRole('button', { name: 'Tải lại' })).not.toBeInTheDocument();
+    });
+
     it('H22 fills the form from the latest number (3b)', async () => {
       renderNumbering();
       const dialog = await openSetup('Giấy báo nợ');
@@ -656,6 +674,12 @@ describe('Danh mục › Đánh số chứng từ (FIN-02 UC 4.17)', () => {
 
       expect(within(dialog).getByLabelText('Hiệu lực từ ngày')).not.toHaveAttribute('readonly');
       expect(within(dialog).queryByText('Cố định là 01/01/2027')).not.toBeInTheDocument();
+
+      await userEvent.clear(within(dialog).getByLabelText('Hiệu lực từ ngày'));
+      await press('Lưu', dialog);
+      expect(
+        await within(dialog).findByText('Chưa nhập Hiệu lực từ ngày. Hãy nhập Hiệu lực từ ngày'),
+      ).toBeInTheDocument();
     });
 
     it('H36 sets up the journal numbers: Theo năm and 1 fixed, no ways', async () => {
@@ -729,6 +753,17 @@ describe('Danh mục › Đánh số chứng từ (FIN-02 UC 4.17)', () => {
       expect(calls.checked[0]).toMatchObject(expected);
       expect(calls.sent[0]).toMatchObject(expected);
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
+
+    it('names an empty date as the form labels it (MSG-CHUNG-14)', async () => {
+      renderNumbering();
+      const dialog = await openChange();
+
+      await press('Lưu', dialog);
+
+      expect(
+        await within(dialog).findByText('Chưa nhập Ngày hiệu lực mới. Hãy nhập Ngày hiệu lực mới'),
+      ).toBeInTheDocument();
     });
 
     it('E24 keeps the dialog and its data on "Không"', async () => {

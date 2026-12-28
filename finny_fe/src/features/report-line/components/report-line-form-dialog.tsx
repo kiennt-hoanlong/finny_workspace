@@ -2,7 +2,7 @@ import { useState } from 'react';
 
 import { useTranslation } from 'react-i18next';
 
-import { LeaveFormQuestion } from '@/features/approval';
+import { LeaveFormQuestion, ReadFailureDialog } from '@/features/approval';
 import {
   Button,
   Callout,
@@ -37,31 +37,20 @@ interface IReportLineFormDialogProps {
 
 interface IReportLineFormProps extends IReportLineFormDialogProps {
   accounts: TAccountRow[];
-  /** Why the chart could not be read: said in the form, which then offers no account. */
-  loadError: unknown;
 }
 
 /**
  * "Thêm dòng" and "Sửa" (4.5 bước 4 đến 6; Figma 673:139320). A refusal stays in the dialog with
  * what was typed; "Hủy" or Esc after a choice asks first (QT-93 i).
  */
-const ReportLineForm = ({
-  line,
-  row,
-  accounts,
-  loadError,
-  onClose,
-  onSaved,
-}: IReportLineFormProps) => {
+const ReportLineForm = ({ line, row, accounts, onClose, onSaved }: IReportLineFormProps) => {
   const { t } = useTranslation('reportLine');
-  const errorText = useReportLineErrorText();
   const form = useReportLineForm(row);
   const create = useCreateReportLineAccountMutation(onSaved);
   const update = useUpdateReportLineAccountMutation(onSaved);
   const [isAskingToLeave, setIsAskingToLeave] = useState(false);
   const save = row ? update : create;
   const errors = useReportLineFieldErrors(form, save.error);
-  const refusal = errors.refusal ?? (loadError ? errorText(loadError) : null);
   // Read during render: react-hook-form only tracks the parts of formState read here.
   const { isDirty } = form.formState;
 
@@ -96,7 +85,7 @@ const ReportLineForm = ({
             line={line}
             row={row}
           />
-          {refusal ? <Callout title={refusal} tone="destructive" /> : null}
+          {errors.refusal ? <Callout title={errors.refusal} tone="destructive" /> : null}
           <DialogFooter>
             <Button onClick={handleCancel} type="button" variant="outline">
               {t('action.cancel')}
@@ -116,9 +105,27 @@ const ReportLineForm = ({
   );
 };
 
-/** Opens once the chart is read: the methods and terms offered follow the account of the row. */
+/**
+ * Opens once the chart is read: the methods and terms offered follow the account of the row. A read
+ * that fails says so in the place of the form.
+ */
 export const ReportLineFormDialog = (props: IReportLineFormDialogProps) => {
-  const { data, error, isPending } = useAccountsQuery();
-  if (isPending) return null;
-  return <ReportLineForm {...props} accounts={data ?? []} loadError={error} />;
+  const { t } = useTranslation('reportLine');
+  const errorText = useReportLineErrorText();
+  const { row, onClose } = props;
+  const { data, error, refetch } = useAccountsQuery();
+  if (data) return <ReportLineForm {...props} accounts={data} />;
+  if (!error) return null;
+  return (
+    <ReadFailureDialog
+      closeLabel={t('action.cancel')}
+      describeError={errorText}
+      error={error}
+      onClose={onClose}
+      title={t(row ? 'dialog.editTitle' : 'dialog.addTitle')}
+      onRetry={() => {
+        void refetch();
+      }}
+    />
+  );
 };

@@ -48,7 +48,8 @@ export const voucherTypeNumberingSchema = z.object({
   defaultResetCycle: z.enum(ENumberResetCycle),
 });
 
-const REQUIRED = 'common:validation.required';
+/** MSG-CHUNG-14: the field is named as the form labels it. */
+const REQUIRED = 'numberingRule:error.required';
 
 /**
  * Bảng 4.17a. The checks of 4.17 5a to 5f and 5h run before sending, with the same function the

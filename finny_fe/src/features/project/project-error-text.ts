@@ -1,6 +1,6 @@
 import { EApiErrorCode, ECatalogStatus, EExpenseItemStatus, EProjectStatus } from '@finny/shared';
 
-import { getErrorTextKey, isApiError, isConnectionLost } from '@/lib';
+import { getWriteErrorText, isApiError } from '@/lib';
 
 import type { TFunction } from 'i18next';
 
@@ -91,16 +91,13 @@ const describeTextField = (
 /** The sentence of a failed request on the projects, word for word as UC 4.15 writes it. */
 export const getProjectErrorText = (error: unknown, context: IProjectErrorTextContext): string => {
   const { t, tAccount, tCommon, companyName, isAdministrator } = context;
-  if (isConnectionLost(error)) return t('error.connectionLost');
-  if (!isApiError(error)) return tCommon(getErrorTextKey(error));
+  if (!isApiError(error)) return getWriteErrorText(error, tCommon);
   const { code, mentions } = error;
   const withStatus = describeStatus(code, mentions, t);
   if (withStatus !== null) return withStatus;
   const textField = describeTextField(code, mentions, t);
   if (textField !== null) return textField;
   if (LOCKED_CODES.has(code)) return t('error.locked');
-  // NFR 9: the form was opened at another company than the one now worked in.
-  if (code === EApiErrorCode.WorkingCompanyChanged) return t('error.workingCompanyChanged');
   const names = MENTIONS[code];
   if (names) {
     const quoted = Object.fromEntries(names.map((name, i) => [name, mentions[i]]));
@@ -112,5 +109,5 @@ export const getProjectErrorText = (error: unknown, context: IProjectErrorTextCo
   if (code === EApiErrorCode.PermissionDenied) {
     return isAdministrator ? tAccount('error.administrator') : tAccount('error.forbidden');
   }
-  return tCommon(getErrorTextKey(error));
+  return getWriteErrorText(error, tCommon);
 };

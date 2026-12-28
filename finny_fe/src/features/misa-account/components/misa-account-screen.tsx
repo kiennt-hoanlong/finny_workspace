@@ -4,6 +4,7 @@ import { EAuditModule, EPermissionAction, filterMisaAccounts } from '@finny/shar
 import { useTranslation } from 'react-i18next';
 
 import { useWritePermission } from '@/features/access';
+import { ReadFailure } from '@/features/approval';
 import { isApiError, isConnectionLost } from '@/lib';
 import { Button, Callout, Card, cn, useToast } from '@mindra-ui';
 
@@ -20,7 +21,6 @@ import { useMisaAccountExport } from '../use-misa-account-export';
 import { MisaAccountBreadcrumb } from './misa-account-breadcrumb';
 import { MisaAccountEditDialog } from './misa-account-edit-dialog';
 import { MisaAccountFilters } from './misa-account-filters';
-import { MisaAccountLoadFailure } from './misa-account-load-failure';
 import { MisaAccountPagination } from './misa-account-pagination';
 import { MisaAccountTable } from './misa-account-table';
 import styles from './misa-account.module.css';
@@ -120,7 +120,7 @@ export const MisaAccountScreen = ({ loading, renderError }: IMisaAccountScreenPr
     return <Callout title={errorText(query.error)} tone="destructive" />;
   }
   if (isConnectionLost(query.error)) {
-    return <MisaAccountLoadFailure onRetry={handleRetry} />;
+    return <ReadFailure describeError={errorText} error={query.error} onRetry={handleRetry} />;
   }
   const requestId = isApiError(query.error) ? query.error.requestId : undefined;
   return renderError({ onRetry: handleRetry, requestId });

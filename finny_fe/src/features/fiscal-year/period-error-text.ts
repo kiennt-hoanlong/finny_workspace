@@ -1,6 +1,6 @@
 import { EApiErrorCode, EPeriodLockConditionCode } from '@finny/shared';
 
-import { getErrorTextKey, hasErrorCode, isApiError } from '@/lib';
+import { getNoSaveErrorText, getWriteErrorText, hasErrorCode, isApiError } from '@/lib';
 
 import { formatPeriodMention } from './fiscal-year-view';
 
@@ -94,7 +94,12 @@ export const getPeriodErrorText = (
   error: unknown,
   { t, tCommon, companyName, failedKey }: IPeriodErrorTextContext,
 ): string => {
-  if (!isApiError(error)) return tCommon(getErrorTextKey(error));
+  const describeRest = (rest: unknown): string => getWriteErrorText(rest, tCommon);
+  const restText =
+    failedKey === 'ledgerCheck'
+      ? getNoSaveErrorText(error, tCommon, describeRest)
+      : describeRest(error);
+  if (!isApiError(error)) return restText;
   const names = PERIOD_MENTIONS[error.code];
   if (names) return t(`error.${error.code}`, nameMentions(error.mentions, names));
   if (error.code === EApiErrorCode.CompanyInactive) {
@@ -108,5 +113,5 @@ export const getPeriodErrorText = (
   if (isFailedMidway(error) && error.requestId) {
     return tCommon('error.unexpectedWithCode', { code: error.requestId });
   }
-  return tCommon(getErrorTextKey(error));
+  return restText;
 };

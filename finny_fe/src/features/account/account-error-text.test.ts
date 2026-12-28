@@ -1,7 +1,8 @@
 import { EApiErrorCode } from '@finny/shared';
 
 import { createI18n } from '@/i18n';
-import { ApiError, NetworkError } from '@/lib';
+import { ApiError } from '@/lib';
+import { WRITE_ERROR_CASES } from '@/test-utils';
 
 import { getAccountErrorText } from './account-error-text';
 
@@ -176,7 +177,7 @@ describe('getAccountErrorText', () => {
     });
   });
 
-  it('anything else: the common sentence of its status', () => {
-    expect(textOf(new NetworkError())).toBe(tCommon('error.network'));
+  it.each(WRITE_ERROR_CASES)('says %s', (_, error, sentence) => {
+    expect(textOf(error)).toBe(sentence);
   });
 });

@@ -183,7 +183,7 @@
     "NUMBERING_EFFECTIVE_DATE_PAST": "Ngày hiệu lực mới không được trước ngày hôm nay. Hãy chọn từ hôm nay trở đi",
     "NUMBERING_NUMBER_ISSUED": "Số đầu tiên {{number}} trùng số đã cấp. Hãy đổi mẫu số",
     "patternTooLong": "Mẫu số tối đa 60 ký tự. Hãy rút gọn",
-    "workingCompanyChanged": "Bạn đã chuyển sang pháp nhân khác. Hãy mở lại biểu mẫu ở pháp nhân cần lưu"
+    "required": "Chưa nhập {{field}}. Hãy nhập {{field}}"
   },
   "confirm": {
     "changeQuestion": "Đổi cách đánh số {{name}} từ ngày {{date}}?",

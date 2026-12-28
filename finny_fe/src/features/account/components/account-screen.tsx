@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next';
 
 import { useWritePermission } from '@/features/access';
 import { useSessionQuery } from '@/features/auth';
-import { isApiError, useTreeFolds } from '@/lib';
+import { getNoSaveErrorText, isApiError, isConnectionLost, useTreeFolds } from '@/lib';
 import { Button, Callout, Card, cn, useToast } from '@mindra-ui';
 
 import { useAccountFilter, useAccountListQuery, useSelectedAccount } from '../hooks';
@@ -32,10 +32,19 @@ interface IAccountScreenProps {
 /** Why the last export went wrong: 6a or 6b. */
 const useExportNotice = (exporter: ReturnType<typeof useAccountExport>): INotice | null => {
   const { t } = useTranslation('account');
+  const { t: tCommon } = useTranslation('common');
   const errorText = useAccountErrorText();
   if (exporter.failure?.step === 'write')
     return { text: t('error.exportFailed'), tone: 'destructive' };
-  if (exporter.failure) return { text: errorText(exporter.failure.error), tone: 'destructive' };
+  if (exporter.failure) {
+    const { step, error } = exporter.failure;
+    // Without its rows there is no file (6b); once written, only its log is missing.
+    const hasNoFile = step === 'read' && isConnectionLost(error);
+    const text = hasNoFile
+      ? t('error.exportFailed')
+      : getNoSaveErrorText(error, tCommon, errorText);
+    return { text, tone: 'destructive' };
+  }
   return null;
 };
 
