@@ -2,8 +2,7 @@ import { EVoucherTypeStatusFilter } from '@finny/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useQueryStates } from 'nuqs';
 
-import { journalEntryKeys } from '@/features/journal';
-import { numberingRuleKeys } from '@/features/numbering-rule';
+import { refreshAfterWrite } from '@/lib';
 
 import {
   createAttachmentRule,
@@ -57,13 +56,7 @@ const useVoucherTypeWrite = <TVariables, TData>(
   return useMutation({
     mutationFn,
     onSuccess: async (data, variables) => {
-      // The numbering screen lists the active types with their suggestions (4.17 bước 1), and the
-      // entries show "Thiếu tệp" by the attachment rules (QT-46 e: gone at once when turned off).
-      await Promise.all([
-        queryClient.invalidateQueries({ queryKey: voucherTypeKeys.all }),
-        queryClient.invalidateQueries({ queryKey: numberingRuleKeys.all }),
-        queryClient.invalidateQueries({ queryKey: journalEntryKeys.all }),
-      ]);
+      await refreshAfterWrite(queryClient, [voucherTypeKeys.all]);
       onDone(data, variables);
     },
   });

@@ -267,6 +267,7 @@ return <div>{canEdit ? <EditButton /> : null}</div>;
 - Giá trị tính được từ props hoặc state thì tính ngay khi render: `const total = price * quantity`. Không dùng `useState` cùng `useEffect` để giữ nó **(lint)**. Phép tính nặng thì bọc `useMemo`.
 - `useEffect`, `useMemo` và `useCallback` khai đủ dependency **(lint)**.
 - Query key lấy từ key factory trong `queries.ts`, ví dụ `partnerKeys.list(filter)`. Không viết mảng key ở file khác **(lint)**: lệch một chữ là `invalidateQueries` không còn tìm thấy query.
+- Hook ghi mới của FIN-02, FIN-13 và đề nghị chờ Tổng giám đốc, sau khi ghi thành công, gọi `refreshAfterWrite(queryClient, [key của chính feature])` của `@/lib`. Hàm đánh dấu cũ mọi query khác, nên không liệt kê key của feature khác. Các hook ghi sẵn có đã theo cách này, trừ `cash-flow`, `reconciliation` và lệnh xuất MISA của `journal-book` còn liệt kê key bằng tay. Query không được tự đọc lại (phiên, bản sao đang điền vào biểu mẫu) khai `meta: KEPT_AFTER_WRITE`; query có `staleTime: Infinity` luôn phải khai **(test)**.
 - Tham số của route đọc bằng `useParams()` và xử lý trường hợp thiếu, không ép kiểu `as string`. Query string đọc qua parser của nuqs, không tự đọc `URLSearchParams` trong component.
 
 ### Kiểu và giá trị
@@ -295,7 +296,7 @@ return <div>{canEdit ? <EditButton /> : null}</div>;
 ### Thêm một màn hình gọi API
 
 1. Thêm schema của response vào `features/<tên>/schemas.ts`, hàm gọi vào `api.ts`.
-2. Thêm query key và `queryOptions` vào `queries.ts`, hook vào `hooks.ts`.
+2. Thêm query key và `queryOptions` vào `queries.ts`, hook vào `hooks.ts`. Hook ghi làm mới dữ liệu như mục [State](#state).
 3. Viết component trong `components/`, export qua `index.ts`.
 4. Thêm page trong `src/pages/` và route trong `src/router.tsx`, bên trong `AppLayout`, dưới đường dẫn của phân hệ trong `APP_PATHS` (ví dụ danh bạ đối tác là `catalogs/partners`). Menu bên đánh dấu phân hệ theo đường dẫn này. Phân hệ mới thêm mục menu của mình vào `SIDEBAR_MODULES` trong `src/constants/navigation.ts`.
 5. Thêm chữ vào file locale của mọi ngôn ngữ, chạy `pnpm i18n:check`.

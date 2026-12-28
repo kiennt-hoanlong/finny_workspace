@@ -1,7 +1,7 @@
 import { EApiErrorCode } from '@finny/shared';
 import { queryOptions, skipToken } from '@tanstack/react-query';
 
-import { hasErrorCode, isApiError } from '@/lib';
+import { hasErrorCode, isApiError, KEPT_AFTER_WRITE } from '@/lib';
 
 import { checkSession, getSessionUser, getWorkingCompanies } from './api';
 import { SESSION_CHECK_TIMEOUT_MS } from './config';
@@ -39,6 +39,7 @@ export const sessionOptions = queryOptions({
   // Not even after a read that failed, which leaves it stale: a covered tab sends nothing.
   refetchOnWindowFocus: false,
   refetchOnReconnect: false,
+  meta: KEPT_AFTER_WRITE,
 });
 
 /**
@@ -51,6 +52,7 @@ export const sessionEndOptions = queryOptions<ISessionEndNote | null>({
   queryFn: skipToken,
   staleTime: Infinity,
   gcTime: Infinity,
+  meta: KEPT_AFTER_WRITE,
 });
 
 /**
@@ -62,6 +64,7 @@ export const sessionUserChangedOptions = queryOptions<boolean>({
   queryFn: skipToken,
   staleTime: Infinity,
   gcTime: Infinity,
+  meta: KEPT_AFTER_WRITE,
 });
 
 export const workingCompaniesOptions = queryOptions({
@@ -117,6 +120,7 @@ const sessionCheckOptions = <TKey extends readonly string[]>(queryKey: TKey) =>
     },
     retry: false,
     staleTime: Infinity,
+    meta: KEPT_AFTER_WRITE,
     gcTime: 0,
     networkMode: 'always',
     refetchOnMount: false,
@@ -137,4 +141,5 @@ export const lostVisitOptions = queryOptions<ILostVisit | null>({
   queryFn: skipToken,
   staleTime: Infinity,
   gcTime: Infinity,
+  meta: KEPT_AFTER_WRITE,
 });

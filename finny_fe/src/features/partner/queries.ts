@@ -1,7 +1,7 @@
 import { EPartnerImportStatus } from '@finny/shared';
 import { hashKey, queryOptions } from '@tanstack/react-query';
 
-import { isApiError, isWorkingCompanyChanging } from '@/lib';
+import { isApiError, isWorkingCompanyChanging, KEPT_AFTER_WRITE } from '@/lib';
 
 import {
   getBanks,
@@ -78,6 +78,7 @@ export const bankListOptions = queryOptions({
   queryFn: getBanks,
   // The catalogue changes with a release, not while the app is open.
   staleTime: Infinity,
+  meta: KEPT_AFTER_WRITE,
 });
 
 export const internalCompanyListOptions = queryOptions({

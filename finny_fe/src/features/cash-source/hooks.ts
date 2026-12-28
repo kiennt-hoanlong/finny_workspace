@@ -1,6 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useQueryStates } from 'nuqs';
 
+import { refreshAfterWrite } from '@/lib';
+
 import {
   changeCashSourceCustodian,
   checkCashSourceDeactivation,
@@ -48,7 +50,7 @@ export const useSelectedCashSource = () => {
 /** Reads the sources again after a write, here or on the screen of requests. */
 export const useRefreshCashSources = () => {
   const queryClient = useQueryClient();
-  return async () => queryClient.invalidateQueries({ queryKey: cashSourceKeys.all });
+  return async () => refreshAfterWrite(queryClient, [cashSourceKeys.all]);
 };
 
 /** The writes that go to the CEO, as the send dialog calls them (it reads the list again). */

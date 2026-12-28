@@ -4,8 +4,8 @@ import { useQueryStates } from 'nuqs';
 
 import { accountListOptions } from '@/features/account';
 import { useExpenseItemListQuery } from '@/features/expense-item';
-import { journalEntryKeys } from '@/features/journal';
 import { voucherTypeListOptions } from '@/features/voucher-type';
+import { refreshAfterWrite } from '@/lib';
 
 import {
   createSampleEntry,
@@ -100,11 +100,7 @@ const useSampleEntryWrite = <TVariables, TData>(
   return useMutation({
     mutationFn,
     onSuccess: async (data, variables) => {
-      // The suggestions of FIN-13 come from the entries in use (4.11 luồng ngừng dùng bước 1).
-      await Promise.all([
-        queryClient.invalidateQueries({ queryKey: sampleEntryKeys.all }),
-        queryClient.invalidateQueries({ queryKey: journalEntryKeys.all }),
-      ]);
+      await refreshAfterWrite(queryClient, [sampleEntryKeys.all]);
       onDone(data, variables);
     },
   });

@@ -116,8 +116,9 @@ const getRowAfterDelete = (
 };
 
 /**
- * QT-93 a, b: the row just changed is selected. One whose new status the filter hides moves the
- * filter to that status; nothing else changes the filter.
+ * QT-93 a, b: the row just changed is selected. When the tree no longer has it
+ * because of its status, the filter moves to that status: a stopped item may be edited from its own
+ * page. A group still shown for the items under it changes nothing.
  */
 export const composeExpensePlace = (
   items: readonly IExpenseItem[],
@@ -127,7 +128,9 @@ export const composeExpensePlace = (
   if (kind === 'deleted') {
     return { status: filter.status, selected: getRowAfterDelete(items, filter, item) };
   }
-  const isHidden = kind === 'status' && !matchesStatus(item, filter.status);
+  const changed = [...items.filter(({ id }) => id !== item.id), item];
+  const isShown = composeExpenseTree(changed, filter).some((row) => row.item.id === item.id);
+  const isHidden = !isShown && !matchesStatus(item, filter.status);
   return { status: isHidden ? item.status : filter.status, selected: item.id };
 };
 

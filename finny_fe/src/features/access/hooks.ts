@@ -1,7 +1,7 @@
 import { useState } from 'react';
 
 import { EPermissionAction, hasPermission } from '@finny/shared';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { useLocation } from 'react-router';
 
 import { ADMIN_TABS, CATALOG_GROUPS, SIDEBAR_MODULES, SYSTEM_SECTIONS } from '@/constants';
@@ -18,7 +18,7 @@ import {
   getVisibleModules,
   getVisibleSystemSections,
 } from './navigation';
-import { accessKeys, approvalAccessOptions, screenCheckOptions } from './queries';
+import { approvalAccessOptions, screenCheckOptions } from './queries';
 
 import type { EAuditModule } from '@finny/shared';
 
@@ -90,12 +90,6 @@ export const useApprovalParticipation = (): boolean | undefined => {
 
 /** `useApprovalParticipation` for what only shows on a "yes". */
 export const useIsApprovalParticipant = (): boolean => useApprovalParticipation() === true;
-
-/** Reads again whether the user takes part in a request, once they sent one. */
-export const useRefreshApprovalAccess = (): (() => Promise<void>) => {
-  const queryClient = useQueryClient();
-  return async () => queryClient.invalidateQueries({ queryKey: accessKeys.approvals() });
-};
 
 /**
  * The entries of the side menu for the user at the working company; it follows a switch. None for
