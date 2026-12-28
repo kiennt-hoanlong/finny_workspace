@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { useSessionQuery } from '@/features/auth';
-import { isApiError, useKeptRead } from '@/lib';
+import { isApiError, useKeptRead, useOpenDialog } from '@/lib';
 import { Badge, Callout, Card, cn, useToast } from '@mindra-ui';
 
 import {
@@ -58,7 +58,7 @@ const PeriodListView = ({ year, periods, arrivalNotices }: IPeriodListViewProps)
   const [params, setParams] = usePeriodPageParams();
   const { selectedId, select } = useSelectedPeriod();
   const { showToast } = useToast();
-  const [dialog, setDialog] = useState<IPeriodDialog | null>(null);
+  const { dialog, open, close, finish } = useOpenDialog<IPeriodDialog>();
   /** The last write that failed: gone with the next one that is done. */
   const [failure, setFailure] = useState<TFiscalYearNotice | null>(null);
   /** The periods whose books were changed outside Finny: each told until it matches again. */
@@ -82,19 +82,18 @@ const PeriodListView = ({ year, periods, arrivalNotices }: IPeriodListViewProps)
     text: string,
     description?: string,
   ): void => {
-    setDialog(null);
     setFailure(null);
     showToast(text, 'success', description);
-    select(period);
+    if (finish()) select(period);
   };
   // Khóa 5a (Figma 1475:266945): the dialog closes, the page says nothing changed.
   const handleFailed = (text: string): void => {
-    setDialog(null);
+    finish();
     setFailure({ text, tone: 'destructive' });
   };
   const handleAction = (action: TPeriodAction, period: IAccountingPeriodListItem): void => {
     if (action === 'checkLedger') check.mutate(period.id);
-    else setDialog({ action, period });
+    else open({ action, period });
   };
 
   return (
@@ -143,7 +142,7 @@ const PeriodListView = ({ year, periods, arrivalNotices }: IPeriodListViewProps)
       <PeriodDialogs
         dialog={dialog}
         fiscalYear={year}
-        onClose={() => setDialog(null)}
+        onClose={close}
         onDone={handleDone}
         onFailed={handleFailed}
       />

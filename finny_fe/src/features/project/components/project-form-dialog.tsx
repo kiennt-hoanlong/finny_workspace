@@ -2,9 +2,9 @@ import { useState } from 'react';
 
 import { useTranslation } from 'react-i18next';
 
-import { LeaveFormQuestion } from '@/features/approval';
+import { ChoiceReadNotice, LeaveFormQuestion } from '@/features/approval';
 import { useSessionQuery } from '@/features/auth';
-import { useFormLeave } from '@/lib';
+import { useFormLeave, useKeptRead } from '@/lib';
 import {
   Button,
   Callout,
@@ -45,7 +45,7 @@ export const ProjectFormDialog = ({ project, onClose, onSaved }: IProjectFormDia
   const { t } = useTranslation('project');
   const errorText = useProjectErrorText();
   const companyName = useSessionQuery().data?.activeCompany?.name ?? '';
-  const options = useProjectFormOptionsQuery().data;
+  const options = useKeptRead(useProjectFormOptionsQuery(), { isKeptWhenRefused: true });
   const form = useProjectForm(project);
   const create = useCreateProjectMutation(onSaved);
   const update = useUpdateProjectMutation(onSaved);
@@ -86,9 +86,10 @@ export const ProjectFormDialog = ({ project, onClose, onSaved }: IProjectFormDia
               companyName={companyName}
               errorOf={errorOf}
               form={form}
-              options={options}
+              options={options.data}
               project={project}
             />
+            <ChoiceReadNotice describeError={errorText} reads={[options]} />
             {save.error && serverField === null ? (
               <Callout title={errorText(save.error)} tone="destructive" />
             ) : null}

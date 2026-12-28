@@ -1,6 +1,6 @@
 import { useTranslation } from 'react-i18next';
 
-import { ReadFailureDialog } from '@/features/approval';
+import { ReadGateDialog } from '@/features/approval';
 import { useKeptRead } from '@/lib';
 
 import {
@@ -87,42 +87,38 @@ interface ISampleEntryFormDialogProps {
 
 /**
  * "Thêm nghiệp vụ mẫu" and "Sửa" once the accounts, voucher types, expense items and, to add, the
- * next code are read (4.11 bước 2, 3); a failed read says so. Once open, it stays open when reading
- * them again fails: what was read is still there to choose from.
+ * next code are read (4.11 bước 2, 3). Once open, it stays open when reading them again fails: what
+ * was read is still there to choose from.
  */
 export const SampleEntryFormDialog = ({ entry, onClose, onSaved }: ISampleEntryFormDialogProps) => {
   const { t } = useTranslation('sampleEntry');
   const errorText = useSampleEntryErrorText();
-  const accounts = useKeptRead(useLineAccountChoicesQuery(entry));
-  const voucherTypes = useKeptRead(useVoucherTypeChoicesQuery(entry));
+  const accounts = useKeptRead(useLineAccountChoicesQuery(entry), { isKeptWhenRefused: true });
+  const voucherTypes = useKeptRead(useVoucherTypeChoicesQuery(entry), { isKeptWhenRefused: true });
   const { choices: expenseItemChoices, ...expenseItemQuery } = useExpenseItemChoices(entry);
-  const expenseItems = useKeptRead(expenseItemQuery);
-  const nextCode = useKeptRead(useNextSampleEntryCodeQuery(entry === null));
+  const expenseItems = useKeptRead(expenseItemQuery, { isKeptWhenRefused: true });
+  const nextCode = useKeptRead(useNextSampleEntryCodeQuery(entry === null), {
+    isKeptWhenRefused: true,
+  });
   const reads = [accounts, voucherTypes, expenseItems, ...(entry ? [] : [nextCode])];
-  const failures = reads.flatMap(({ failure }) => failure ?? []);
-  const [failure] = failures;
-  const handleRetry = (): void => failures.forEach(({ onRetry }) => onRetry());
 
-  if (failure) {
-    return (
-      <ReadFailureDialog
-        closeLabel={t('action.close')}
-        describeError={errorText}
-        error={failure.error}
-        onClose={onClose}
-        onRetry={handleRetry}
-        title={entry ? t('dialog.editTitle', { code: entry.code }) : t('dialog.addTitle')}
-      />
-    );
+  if (accounts.data && voucherTypes.data && expenseItems.data) {
+    const choices = {
+      accounts: accounts.data,
+      voucherTypes: voucherTypes.data,
+      expenseItems: expenseItemChoices,
+    };
+    const props = { choices, onClose, onSaved };
+    if (entry) return <EditSampleEntryForm {...props} entry={entry} />;
+    if (nextCode.data) return <AddSampleEntryForm {...props} nextCode={nextCode.data.code} />;
   }
-  if (!accounts.data || !voucherTypes.data || !expenseItems.data) return null;
-  const choices = {
-    accounts: accounts.data,
-    voucherTypes: voucherTypes.data,
-    expenseItems: expenseItemChoices,
-  };
-  const props = { choices, onClose, onSaved };
-  if (entry) return <EditSampleEntryForm {...props} entry={entry} />;
-  if (!nextCode.data) return null;
-  return <AddSampleEntryForm {...props} nextCode={nextCode.data.code} />;
+  return (
+    <ReadGateDialog
+      closeLabel={t('action.close')}
+      describeError={errorText}
+      onClose={onClose}
+      reads={reads}
+      title={entry ? t('dialog.editTitle', { code: entry.code }) : t('dialog.addTitle')}
+    />
+  );
 };

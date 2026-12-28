@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { NUMBERING_LATEST_NUMBER_MAX_LENGTH, readLatestNumber } from '@finny/shared';
 import { useTranslation } from 'react-i18next';
 
-import { cn, Field, FieldError, FieldLabel, Input, readIsoDate } from '@mindra-ui';
+import { cn, Field, FieldError, FieldLabel, LimitedInput, readIsoDate } from '@mindra-ui';
 
 import { FIRST_NUMBERING_DATE } from '../config';
 import { getPatternWordKeys } from '../numbering-view';
@@ -31,6 +31,7 @@ const FIELD_ID = 'numbering-latest-number';
  */
 export const LatestNumberField = ({ ruleForm, onReadChange }: ILatestNumberFieldProps) => {
   const { t } = useTranslation('numberingRule');
+  const { t: tCommon } = useTranslation('common');
   const { form, draft, applyReading } = ruleForm;
   const [result, setResult] = useState<TReading | null>(null);
   const field = form.register('latestNumber');
@@ -66,12 +67,16 @@ export const LatestNumberField = ({ ruleForm, onReadChange }: ILatestNumberField
   return (
     <Field className={styles.wide}>
       <FieldLabel htmlFor={FIELD_ID}>{t('field.latestNumber')}</FieldLabel>
-      <Input
+      <LimitedInput
         {...field}
         aria-invalid={result?.kind === 'unread' || undefined}
         id={FIELD_ID}
         maxLength={NUMBERING_LATEST_NUMBER_MAX_LENGTH}
         onKeyDown={handleKeyDown}
+        cutNote={tCommon('input.cut', {
+          field: t('field.latestNumber'),
+          max: NUMBERING_LATEST_NUMBER_MAX_LENGTH,
+        })}
         onBlur={(event) => {
           void field.onBlur(event);
           read(event.target.value);

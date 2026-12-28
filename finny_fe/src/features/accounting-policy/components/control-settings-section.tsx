@@ -1,12 +1,10 @@
-import { useState } from 'react';
-
 import { EAuditModule, EControlSettingKey, EPermissionAction } from '@finny/shared';
 import { useTranslation } from 'react-i18next';
 
 import { useWritePermission } from '@/features/access';
 import { findApprovalErrorText, useWithdrawApprovalMutation } from '@/features/approval';
 import { useSessionQuery } from '@/features/auth';
-import { useKeptRead } from '@/lib';
+import { useKeptRead, useOpenDialog } from '@/lib';
 import { Callout, Card, cn, useToast } from '@mindra-ui';
 
 import { formatSettingValue } from '../format';
@@ -28,8 +26,7 @@ interface IControlSettingsSectionProps extends IAccountingPolicyScreenProps {
 
 type TEditing =
   | { group: 'parameter'; setting: IControlSetting; confirmation: IConfirmationRead }
-  | { group: 'ceo'; setting: IControlSetting }
-  | null;
+  | { group: 'ceo'; setting: IControlSetting };
 
 /**
  * "Tham số kiểm soát" (Tham số bước 1 to 4) and "Lựa chọn của Tổng giám đốc" (bước 1 to 3) of
@@ -48,7 +45,7 @@ export const ControlSettingsSection = ({
   const { showToast } = useToast();
   const { data: settings, failure } = useKeptRead(useControlSettingsQuery());
   const refresh = useRefreshAccountingPolicy();
-  const [editing, setEditing] = useState<TEditing>(null);
+  const { dialog: editing, open, close, finish } = useOpenDialog<TEditing>();
   const canChange = useWritePermission(EAuditModule.Fin02, EPermissionAction.ChangePolicy);
   const isCompanyActive = useSessionQuery().data?.activeCompany?.isActive === true;
   const withdraw = useWithdrawApprovalMutation(() => {
@@ -58,10 +55,9 @@ export const ControlSettingsSection = ({
   if (failure) return renderError(failure);
   if (!settings) return loading;
   const waiting = settings.parameters.filter((setting) => setting.pending !== null);
-  const close = (): void => setEditing(null);
   // Kept as it is now: read again behind the dialog, it changes neither its form nor what it sends.
   const editParameter = (setting: IControlSetting): void =>
-    setEditing({
+    open({
       group: 'parameter',
       setting,
       confirmation: {
@@ -122,7 +118,7 @@ export const ControlSettingsSection = ({
         <ControlSettingTable
           isEditOff={!settings.canEditCeoOptions}
           isParameter={false}
-          onEdit={isCompanyActive ? (setting) => setEditing({ group: 'ceo', setting }) : null}
+          onEdit={isCompanyActive ? (setting) => open({ group: 'ceo', setting }) : null}
           rows={settings.ceoOptions}
         />
         {settings.canEditCeoOptions ? null : (
@@ -136,12 +132,12 @@ export const ControlSettingsSection = ({
           company={company}
           confirmation={editing.confirmation}
           onCancel={close}
-          onDone={close}
+          onDone={finish}
           setting={editing.setting}
         />
       ) : null}
       {editing?.group === 'ceo' ? (
-        <CeoOptionDialog onCancel={close} onDone={close} setting={editing.setting} />
+        <CeoOptionDialog onCancel={close} onDone={finish} setting={editing.setting} />
       ) : null}
     </>
   );

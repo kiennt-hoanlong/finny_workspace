@@ -20,6 +20,7 @@
   },
   "filter": {
     "search": "Search by account code or name",
+    "searchField": "The search box",
     "show": "Show:",
     "ALL": "All",
     "MISSING": "No Finny account yet",

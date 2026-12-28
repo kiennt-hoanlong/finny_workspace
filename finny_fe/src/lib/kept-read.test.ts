@@ -1,6 +1,7 @@
 import { ApiError } from './api-error';
 import {
   addFailedReload,
+  gateView,
   getFailedReloads,
   readView,
   retryFailedReloads,
@@ -22,7 +23,16 @@ describe('readView', () => {
       data: read.data,
       failure: null,
       reloadFailure: null,
+      waiting: read.data ? null : 'reading',
     });
+  });
+
+  it('says why nothing is here yet: being read, tried again, or held back offline', () => {
+    const waitingOf = (fetchStatus: 'fetching' | 'paused') =>
+      readView({ data: undefined, error: null, fetchStatus }).waiting;
+    expect(waitingOf('fetching')).toBe('reading');
+    expect(waitingOf('paused')).toBe('offline');
+    expect(readView({ data: ROWS, error: null, fetchStatus: 'paused' }).waiting).toBeNull();
   });
 
   it.each([makeError(500), makeError(403), makeError(404), new NetworkError(), timeout])(
@@ -32,6 +42,7 @@ describe('readView', () => {
         data: undefined,
         failure: error,
         reloadFailure: null,
+        waiting: null,
       });
     },
   );
@@ -52,6 +63,7 @@ describe('readView', () => {
       data: undefined,
       failure: error,
       reloadFailure: null,
+      waiting: null,
     });
   });
 
@@ -70,6 +82,7 @@ describe('readView', () => {
       data: ROWS,
       failure: null,
       reloadFailure: null,
+      waiting: null,
     });
   });
 
@@ -80,6 +93,55 @@ describe('readView', () => {
     expect(isLost(null, 'paused')).toBe(true);
     expect(isLost(makeError(500), 'idle')).toBe(false);
     expect(isLost(timeout, 'idle')).toBe(false);
+  });
+});
+
+describe('gateView', () => {
+  const makeRead = (view: Partial<Parameters<typeof gateView>[0][number]> = {}) => ({
+    data: undefined,
+    failure: null,
+    waiting: null,
+    isReading: false,
+    retry: vi.fn(),
+    ...view,
+  });
+  const failed = (error: Error) =>
+    makeRead({ failure: { error, requestId: undefined, onRetry: vi.fn() } });
+
+  it('is ready once each read has something, even an empty list', () => {
+    expect(gateView([makeRead({ data: [] }), makeRead({ data: null })])).toEqual({
+      state: 'ready',
+    });
+  });
+
+  it('waits while one is still read', () => {
+    const view = gateView([makeRead({ data: ROWS }), makeRead({ waiting: 'reading' })]);
+    expect(view).toEqual({ state: 'reading' });
+  });
+
+  it('is offline when one is held back, and asks for that one only', () => {
+    const [here, held] = [makeRead({ data: ROWS }), makeRead({ waiting: 'offline' })];
+    const view = gateView([here, held]);
+    expect(view.state).toBe('offline');
+    if (view.state === 'offline') view.onRetry();
+    expect(held.retry).toHaveBeenCalledTimes(1);
+    expect(here.retry).not.toHaveBeenCalled();
+  });
+
+  it('US-09 E36 tells the first failure, and asks again for each that failed, no other', () => {
+    const error = makeError(500);
+    const [first, second] = [failed(error), failed(new NetworkError())];
+    const others = [makeRead({ data: ROWS }), makeRead({ waiting: 'reading' })];
+    const view = gateView([...others, first, second]);
+    expect(view).toMatchObject({ state: 'failed', error });
+    if (view.state === 'failed') view.onRetry();
+    expect(first.retry).toHaveBeenCalledTimes(1);
+    expect(second.retry).toHaveBeenCalledTimes(1);
+    others.forEach(({ retry }) => expect(retry).not.toHaveBeenCalled());
+  });
+
+  it('says nothing of an ended session: the login page is on its way (US-03 R133)', () => {
+    expect(gateView([failed(makeError(401))])).toEqual({ state: 'reading' });
   });
 });
 

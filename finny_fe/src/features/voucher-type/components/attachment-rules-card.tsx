@@ -1,10 +1,9 @@
-import { useState } from 'react';
-
 import { EAuditModule, EPermissionAction } from '@finny/shared';
 import { useTranslation } from 'react-i18next';
 
 import { useWritePermission } from '@/features/access';
 import { ConfirmQuestionDialog } from '@/features/approval';
+import { useOpenDialog } from '@/lib';
 import {
   Button,
   Card,
@@ -67,14 +66,14 @@ const DeleteRuleQuestion = ({ type, rule, company, onClose, onDone }: IDeleteRul
 export const AttachmentRulesCard = ({ type }: { type: IVoucherTypeDetail }) => {
   const { t } = useTranslation('voucherType');
   const { showToast } = useToast();
-  const [dialog, setDialog] = useState<TRuleDialog>(null);
+  const { dialog, open, close, finish: finishDialog } = useOpenDialog<NonNullable<TRuleDialog>>();
   const canCreate = useWritePermission(Fin02, EPermissionAction.Create);
   const canUpdate = useWritePermission(Fin02, EPermissionAction.Update);
   const canDelete = useWritePermission(Fin02, EPermissionAction.Delete);
 
   const finish = (key: string, company: string | undefined): void => {
-    setDialog(null);
     showToast(t(key, { company, type: type.name }));
+    finishDialog();
   };
   const handleSaved = (saved: IVoucherAttachmentRule): void => {
     if (dialog?.kind === 'add') finish('notice.ownRuleAdded', saved.company?.name);
@@ -85,12 +84,12 @@ export const AttachmentRulesCard = ({ type }: { type: IVoucherTypeDetail }) => {
   const renderActions = (rule: IVoucherAttachmentRule) => (
     <span className={styles.rowActions}>
       {canUpdate ? (
-        <Button onClick={() => setDialog({ kind: 'edit', rule })} size="sm" variant="ghost">
+        <Button onClick={() => open({ kind: 'edit', rule })} size="sm" variant="ghost">
           {t('action.edit')}
         </Button>
       ) : null}
       {canDelete && rule.company ? (
-        <Button onClick={() => setDialog({ kind: 'delete', rule })} size="sm" variant="ghost">
+        <Button onClick={() => open({ kind: 'delete', rule })} size="sm" variant="ghost">
           {t('action.delete')}
         </Button>
       ) : null}
@@ -127,14 +126,14 @@ export const AttachmentRulesCard = ({ type }: { type: IVoucherTypeDetail }) => {
       </div>
       {canCreate ? (
         <div className={styles.rulesFooter}>
-          <Button onClick={() => setDialog({ kind: 'add' })} variant="outline">
+          <Button onClick={() => open({ kind: 'add' })} variant="outline">
             {t('rule.add')}
           </Button>
         </div>
       ) : null}
       {dialog?.kind === 'add' || dialog?.kind === 'edit' ? (
         <AttachmentRuleDialog
-          onClose={() => setDialog(null)}
+          onClose={close}
           onDone={handleSaved}
           rule={dialog.kind === 'edit' ? dialog.rule : null}
           type={type}
@@ -143,7 +142,7 @@ export const AttachmentRulesCard = ({ type }: { type: IVoucherTypeDetail }) => {
       {dialog?.kind === 'delete' ? (
         <DeleteRuleQuestion
           company={dialog.rule.company?.name ?? ''}
-          onClose={() => setDialog(null)}
+          onClose={close}
           onDone={() => finish('notice.ownRuleDeleted', dialog.rule.company?.name)}
           rule={dialog.rule}
           type={type}

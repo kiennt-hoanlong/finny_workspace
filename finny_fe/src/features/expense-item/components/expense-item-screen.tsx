@@ -43,6 +43,7 @@ const ExpenseItemListView = ({ items }: { items: IExpenseItem[] }) => {
   const actions = useExpenseItemActions({
     onDone: (notice, change) => {
       showToast(notice);
+      if (change === null) return;
       // The row just changed is selected (QT-93 a): no closed group may hide it.
       setClosedIds(new Set());
       goTo(composeExpensePlace(items, filter, change));

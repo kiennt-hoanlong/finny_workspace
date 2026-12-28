@@ -2,6 +2,7 @@ import { useState } from 'react';
 
 import { useTranslation } from 'react-i18next';
 
+import { useOpenDialog } from '@/lib';
 import { useToast } from '@mindra-ui';
 
 import { useSubItemStatusMutation } from './hooks';
@@ -23,14 +24,13 @@ export const useSubItemActions = (projectId: string) => {
   const { t } = useTranslation('project');
   const { showToast } = useToast();
   const errorText = useProjectErrorText();
-  const [dialog, setDialog] = useState<TSubItemDialog>(null);
+  const opened = useOpenDialog<NonNullable<TSubItemDialog>>();
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const reactivate = useSubItemStatusMutation(() => undefined);
 
   const finish = (notice: string, selected: string | null): void => {
-    setDialog(null);
-    setSelectedId(selected);
     showToast(notice);
+    if (opened.finish()) setSelectedId(selected);
   };
 
   const run = (action: TSubItemAction, subItem: IProjectSubItem): void => {
@@ -38,22 +38,24 @@ export const useSubItemActions = (projectId: string) => {
       reactivate.mutate(
         { projectId, subItemId: subItem.id, action },
         {
-          onSuccess: (saved) =>
-            finish(t('notice.subItemReactivated', { name: saved.name }), saved.id),
+          onSuccess: (saved) => {
+            showToast(t('notice.subItemReactivated', { name: saved.name }));
+            if (opened.isClear()) setSelectedId(saved.id);
+          },
           onError: (error) => showToast(errorText(error), 'destructive'),
         },
       );
       return;
     }
-    setDialog({ kind: action, subItem });
+    opened.open({ kind: action, subItem });
   };
 
   return {
-    dialog,
+    dialog: opened.dialog,
     selectedId,
     isPending: reactivate.isPending,
-    openAdd: () => setDialog({ kind: 'add' }),
-    close: () => setDialog(null),
+    openAdd: () => opened.open({ kind: 'add' }),
+    close: opened.close,
     finish,
     run,
   };

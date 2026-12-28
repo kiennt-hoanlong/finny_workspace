@@ -5,9 +5,9 @@ import {
   EExpenseNature,
   EPermissionAction,
 } from '@finny/shared';
-import { screen, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { http, HttpResponse } from 'msw';
+import { delay, http, HttpResponse } from 'msw';
 
 import {
   makeExpenseGroup,
@@ -197,6 +197,11 @@ describe('Hạng mục chi phí, trang của một hạng mục (Figma 673:15524
     stubModalDialogs();
     const stopped = makeExpenseItem({ status: EExpenseItemStatus.Inactive, documents: [] });
     const { router } = renderDetail(stopped);
+    // Saved, the form holds nothing unsaved any more: the way to the tree is not held even for a turn.
+    const held = vi.fn();
+    router.subscribe(({ blockers }) => {
+      if ([...blockers.values()].some(({ state }) => state === 'blocked')) held();
+    });
     server.use(
       http.get('*/api/backend/accounts', () => HttpResponse.json([])),
       http.patch('*/api/backend/expense-items/:id', () => HttpResponse.json(stopped)),
@@ -212,9 +217,37 @@ describe('Hạng mục chi phí, trang của một hạng mục (Figma 673:15524
     await userEvent.click(within(dialog).getByRole('button', { name: 'Lưu' }));
 
     expect(await screen.findByText('Đã lưu hạng mục VP-THUE')).toBeInTheDocument();
-    expect(router.state.location).toMatchObject({
-      pathname: '/catalogs/expense-items',
-      search: `?status=INACTIVE&item=${stopped.id}`,
-    });
+    await waitFor(() =>
+      expect(router.state.location).toMatchObject({
+        pathname: '/catalogs/expense-items',
+        search: `?status=INACTIVE&item=${stopped.id}`,
+      }),
+    );
+    expect(held).not.toHaveBeenCalled();
+  });
+
+  it('US-06 E44 "Xóa" goes back to the tree though the item is gone before the tree is read', async () => {
+    stubModalDialogs();
+    const { router } = renderDetail(WAITING);
+    const remove = await screen.findByRole('button', { name: 'Xóa' });
+    server.use(
+      http.delete('*/api/backend/expense-items/:id', () => new HttpResponse(null, { status: 204 })),
+      http.get('*/api/backend/expense-items/:id', () =>
+        HttpResponse.json({ code: EApiErrorCode.NotFound, message: 'gone' }, { status: 404 }),
+      ),
+      http.get('*/api/backend/expense-items', async () => {
+        await delay(100);
+        return HttpResponse.json([VP]);
+      }),
+    );
+
+    await userEvent.click(remove);
+    await userEvent.click(
+      within(await screen.findByRole('dialog')).getByRole('button', { name: 'Xóa' }),
+    );
+
+    expect(await screen.findByText('Đã xóa hạng mục VP-THUE')).toBeInTheDocument();
+    await waitFor(() => expect(router.state.location.pathname).toBe('/catalogs/expense-items'));
+    expect(await screen.findByRole('link', { name: VP.code })).toBeInTheDocument();
   });
 });

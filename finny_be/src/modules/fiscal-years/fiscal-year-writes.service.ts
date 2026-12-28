@@ -41,11 +41,13 @@ import { fiscalYearRefusal } from './fiscal-year-errors';
 import { FiscalYearNoticesService } from './fiscal-year-notices.service';
 import { FiscalYearReadsService, workingCompanyOf } from './fiscal-year-reads.service';
 import {
+  composeFieldViolations,
   composePeriods,
   findEditViolations,
   findFirstPeriodRefusal,
   findOpeningViolations,
   findStatementsRefusal,
+  IFieldViolation,
   ISpanViolation,
   isStatementsChangeAwaitingCeo,
   IStatements,
@@ -136,10 +138,13 @@ const refuse = (violation: IYearViolation | null): void => {
   }
 };
 
-const refuseSpan = ([first, ...others]: ISpanViolation[]): void => {
+/** Every wrong field at once (FIN-01 mục 6 dòng 8), then what is about the caller or a lock. */
+const refuseAll = (span: ISpanViolation[], later: (IYearViolation | null)[]): void => {
+  const [first, ...others]: IFieldViolation[] = composeFieldViolations(span, later);
   if (first) {
     throw fiscalYearRefusal.fields([first, ...others]);
   }
+  later.forEach(refuse);
 };
 
 const valuesOf = (row: TWriteRow): IYearValues => ({
@@ -198,15 +203,19 @@ export class FiscalYearWritesService {
     const span: IYearSpan = { year: dto.year, startDate: dto.startDate, endDate: dto.endDate };
     const saved = await this.saving(caller, dto.year, async (tx) => {
       const siblings = await this.findSiblings(tx, caller.companyId);
-      refuseSpan(findOpeningViolations(span, siblings, caller.companyName));
       const isFirstYear = siblings.length === 0;
-      const firstPeriodStart = isFirstYear ? this.chooseFirstPeriod(dto, span, caller, null) : null;
+      const firstPeriodStart = isFirstYear ? (dto.firstPeriodStart ?? span.startDate) : null;
+      const noStatements: IStatements = { fsIssuedOn: null, fsFileId: null };
+      refuseAll(findOpeningViolations(span, siblings, caller.companyName), [
+        this.findFirstPeriodRefusal(firstPeriodStart, span, caller, null),
+        this.findStatementsRefusal(dto, noStatements, span, caller),
+      ]);
       const values: IYearValues = {
         ...span,
         taxNoticeNo: dto.taxNoticeNo ?? null,
         taxNoticeDate: dto.taxNoticeDate ?? null,
         taxNoticeFileId: dto.taxNoticeFileId ?? null,
-        ...this.resolveStatements(dto, { fsIssuedOn: null, fsFileId: null }, span, caller),
+        ...this.resolveStatements(dto, noStatements),
       };
       // Last of the checks on what was typed: the question of 5d is asked of a year that would save.
       this.assertConfirmed(dto, span, isFirstYear);
@@ -280,16 +289,14 @@ export class FiscalYearWritesService {
       if (isPeriodsChanged && (await this.isLockedByData(tx, row))) {
         throw fiscalYearRefusal.fieldLocked();
       }
-      if (isSpanChanged) {
-        refuseSpan(findEditViolations(span, neighbours, caller.companyName));
-      }
-      if (firstPeriodStart !== null) {
-        this.chooseFirstPeriod({ firstPeriodStart }, span, caller, {
+      refuseAll(isSpanChanged ? findEditViolations(span, neighbours, caller.companyName) : [], [
+        this.findFirstPeriodRefusal(firstPeriodStart, span, caller, {
           current: savedFirst,
           isSpanChanged,
-        });
-      }
-      const statements = this.resolveStatements(dto, before, span, caller);
+        }),
+        this.findStatementsRefusal(dto, before, span, caller),
+      ]);
+      const statements = this.resolveStatements(dto, before);
       const after: IYearValues = {
         ...span,
         taxNoticeNo: keep(dto.taxNoticeNo, before.taxNoticeNo),
@@ -596,24 +603,18 @@ export class FiscalYearWritesService {
     return firstPeriodStart;
   }
 
-  /** QT-14.1 a: the period asked for, or the first of the year; `saved` is set for an edit. */
-  private chooseFirstPeriod(
-    { firstPeriodStart }: Pick<FiscalYearOptionalFieldsDto, 'firstPeriodStart'>,
+  /** QT-14.1 a: about the period chosen, on the first year only; `saved` is set for an edit. */
+  private findFirstPeriodRefusal(
+    chosen: string | null,
     span: IYearSpan,
-    caller: ICaller,
+    { isChiefAccountant }: ICaller,
     saved: { current: string | null; isSpanChanged: boolean } | null,
-  ): string {
-    const chosen = firstPeriodStart ?? span.startDate;
-    refuse(
-      findFirstPeriodRefusal({
-        span,
-        current: saved?.current ?? null,
-        isSpanChanged: saved?.isSpanChanged ?? true,
-        chosen,
-        isChiefAccountant: caller.isChiefAccountant,
-      }),
-    );
-    return chosen;
+  ): IYearViolation | null {
+    if (chosen === null) {
+      return null;
+    }
+    const { current, isSpanChanged } = saved ?? { current: null, isSpanChanged: true };
+    return findFirstPeriodRefusal({ span, current, isSpanChanged, chosen, isChiefAccountant });
   }
 
   /** 5d, 5e1: an unusual first year is saved only once the caller has confirmed it. */
@@ -627,21 +628,21 @@ export class FiscalYearWritesService {
     }
   }
 
-  /** Luồng sửa 3: the issue date and its file as the request leaves them. */
+  /** Luồng sửa 3: 3a, 3b, and a file that stays. */
+  private findStatementsRefusal(
+    { fsIssuedOn, fsFileId }: FiscalYearOptionalFieldsDto,
+    saved: IStatements,
+    { endDate }: IYearSpan,
+    { today }: ICaller,
+  ): IYearViolation | null {
+    return findStatementsRefusal({ asked: { fsIssuedOn, fsFileId }, saved, endDate, today });
+  }
+
+  /** Luồng sửa 3: the issue date and its file as the request leaves them, once checked. */
   private resolveStatements(
     { fsIssuedOn, fsFileId }: FiscalYearOptionalFieldsDto,
     saved: IStatements,
-    span: IYearSpan,
-    caller: ICaller,
   ): IStatements {
-    refuse(
-      findStatementsRefusal({
-        asked: { fsIssuedOn, fsFileId },
-        saved,
-        endDate: span.endDate,
-        today: caller.today,
-      }),
-    );
     if (saved.fsIssuedOn !== null) {
       return { fsIssuedOn: saved.fsIssuedOn, fsFileId: saved.fsFileId ?? fsFileId ?? null };
     }

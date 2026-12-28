@@ -1,8 +1,11 @@
 import { useTranslation } from 'react-i18next';
 
 import { useRegulationOptionsQuery } from '@/features/accounting-policy';
+import { ChoiceReadNotice } from '@/features/approval';
+import { useKeptRead } from '@/lib';
 import { Field, FieldError, FieldLabel, Select, SelectOption } from '@mindra-ui';
 
+import { useAccountErrorText } from '../use-account-error-text';
 import styles from './account.module.css';
 
 import type { TAccountFormApi } from '../use-account-form';
@@ -14,7 +17,8 @@ import type { TAccountFormApi } from '../use-account-form';
  */
 export const AccountUnlockField = <TOutput,>({ form }: { form: TAccountFormApi<TOutput> }) => {
   const { t } = useTranslation('account');
-  const options = useRegulationOptionsQuery();
+  const errorText = useAccountErrorText();
+  const options = useKeptRead(useRegulationOptionsQuery(), { isKeptWhenRefused: true });
   const error = form.formState.errors.unlockRegulationId?.message;
 
   return (
@@ -29,6 +33,7 @@ export const AccountUnlockField = <TOutput,>({ form }: { form: TAccountFormApi<T
         ))}
       </Select>
       <FieldError>{error ? t(error) : null}</FieldError>
+      <ChoiceReadNotice describeError={errorText} reads={[options]} />
     </Field>
   );
 };

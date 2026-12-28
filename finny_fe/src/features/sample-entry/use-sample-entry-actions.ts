@@ -1,7 +1,6 @@
-import { useState } from 'react';
-
 import { useTranslation } from 'react-i18next';
 
+import { useOpenDialog } from '@/lib';
 import { useToast } from '@mindra-ui';
 
 import { SELECTED_SAMPLE_ENTRY_PARAM } from './config';
@@ -26,24 +25,27 @@ export const useSampleEntryActions = () => {
   const { showToast } = useToast();
   const errorText = useSampleEntryErrorText();
   const [params, setParams] = useSampleEntryPageParams();
-  const [dialog, setDialog] = useState<TSampleEntryDialog | null>(null);
+  const opened = useOpenDialog<TSampleEntryDialog>();
 
-  const finish = (key: string, entry: ISampleEntry, selectedId: string | null): void => {
-    setDialog(null);
-    showToast(t(key, { code: entry.code }));
+  const show = (entry: ISampleEntry, selectedId: string | null): void => {
     void setParams({
       status: getStatusFilterAfter(params.status, entry.status),
       page: null,
       [SELECTED_SAMPLE_ENTRY_PARAM]: selectedId,
     });
   };
-  const reactivate = useReactivateSampleEntryMutation((saved) =>
-    finish('notice.reactivated', saved, saved.id),
-  );
+  const finish = (key: string, entry: ISampleEntry, selectedId: string | null): void => {
+    showToast(t(key, { code: entry.code }));
+    if (opened.finish()) show(entry, selectedId);
+  };
+  const reactivate = useReactivateSampleEntryMutation((saved) => {
+    showToast(t('notice.reactivated', { code: saved.code }));
+    if (opened.isClear()) show(saved, saved.id);
+  });
 
   const handleAction = (action: TSampleEntryAction, entry: ISampleEntry): void => {
     if (action === 'reactivate') {
-      setDialog(null);
+      opened.close();
       reactivate.mutate(entry.id, {
         onError: (error) => showToast(errorText(error), 'destructive'),
       });
@@ -51,7 +53,7 @@ export const useSampleEntryActions = () => {
     }
     const refusal = action === 'delete' ? getSampleEntryDeleteRefusal(entry) : null;
     if (refusal) {
-      setDialog(null);
+      opened.close();
       showToast(
         t('dialog.deleteBlockedTitle', { code: entry.code }),
         'destructive',
@@ -59,13 +61,13 @@ export const useSampleEntryActions = () => {
       );
       return;
     }
-    setDialog({ kind: action, entry });
+    opened.open({ kind: action, entry });
   };
 
   return {
-    dialog,
-    open: setDialog,
-    close: () => setDialog(null),
+    dialog: opened.dialog,
+    open: opened.open,
+    close: opened.close,
     handleAction,
     finish,
     isBusy: reactivate.isPending,

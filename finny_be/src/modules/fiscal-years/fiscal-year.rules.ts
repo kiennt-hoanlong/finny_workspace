@@ -35,6 +35,11 @@ export interface ISpanViolation extends IYearViolation {
   field: TSpanField;
 }
 
+/** A rule the value of one field of the form breaks. */
+export interface IFieldViolation extends IYearViolation {
+  field: TSpanField | 'firstPeriodStart' | 'fsIssuedOn';
+}
+
 export interface IPeriodDraft {
   number: number;
   startDate: string;
@@ -363,6 +368,31 @@ export const findStatementsRefusal = ({
   return isIssueDateValid(issuedOn, endDate, issuedOn === saved.fsIssuedOn ? issuedOn : today)
     ? null
     : violation(EApiErrorCode.FsIssuedOnInvalid);
+};
+
+/** The rules about the value of a later field; the others are about who may do what. */
+const LATER_FIELD_BY_CODE: Partial<Record<EApiErrorCode, IFieldViolation['field']>> = {
+  [EApiErrorCode.FirstPeriodOutsideYear]: 'firstPeriodStart',
+  [EApiErrorCode.FsIssuedOnInvalid]: 'fsIssuedOn',
+  [EApiErrorCode.FsIssuedOnCannotClear]: 'fsIssuedOn',
+};
+
+/**
+ * Every field a save has wrong, in the order of the form (FIN-01 mục 6 dòng 8): the span, then what
+ * `findFirstPeriodRefusal` and `findStatementsRefusal` found. A year that ends before it starts has
+ * no period at all: that is told under its end, not again under the first period.
+ */
+export const composeFieldViolations = (
+  span: readonly ISpanViolation[],
+  later: readonly (IYearViolation | null)[],
+): IFieldViolation[] => {
+  const hasPeriods = !span.some(({ code }) => code === EApiErrorCode.FiscalYearEndNotAfterStart);
+  const others = later.flatMap((found): IFieldViolation[] => {
+    const field = found ? LATER_FIELD_BY_CODE[found.code] : undefined;
+    const isTold = field === 'firstPeriodStart' && !hasPeriods;
+    return found && field && !isTold ? [{ field, ...found }] : [];
+  });
+  return [...span, ...others];
 };
 
 /**

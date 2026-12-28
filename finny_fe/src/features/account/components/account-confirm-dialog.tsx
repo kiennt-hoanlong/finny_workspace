@@ -12,7 +12,10 @@ import {
 } from '@mindra-ui';
 
 import { findBalanceRefusal, findLedgerPath } from '../account-balance-text';
+import { useDeactivateAccountMutation, useDeleteAccountMutation } from '../hooks';
 import { useAccountErrorText } from '../use-account-error-text';
+
+import type { IAccountView } from '@finny/shared';
 
 interface IAccountConfirmDialogProps {
   title: string;
@@ -20,7 +23,6 @@ interface IAccountConfirmDialogProps {
   confirmLabel: string;
   /** Red, for what cannot be undone (QT-93 d). */
   isDestructive?: boolean;
-  isOpen: boolean;
   isPending: boolean;
   /** Why the last try failed (1a with "Xem sổ", 1b, 2a, 3a): the dialog stays open and says so. */
   error: unknown;
@@ -34,7 +36,6 @@ export const AccountConfirmDialog = ({
   description,
   confirmLabel,
   isDestructive = false,
-  isOpen,
   isPending,
   error,
   onConfirm,
@@ -45,7 +46,7 @@ export const AccountConfirmDialog = ({
   const ledgerPath = findLedgerPath(findBalanceRefusal(error));
 
   return (
-    <Dialog onOpenChange={onClose} open={isOpen}>
+    <Dialog open onOpenChange={onClose}>
       <DialogHeader>
         <DialogTitle>{title}</DialogTitle>
         <DialogDescription>{description}</DialogDescription>
@@ -68,5 +69,54 @@ export const AccountConfirmDialog = ({
         </Button>
       </DialogFooter>
     </Dialog>
+  );
+};
+
+interface IAccountQuestionProps<TResult> {
+  account: IAccountView;
+  onClose: () => void;
+  onDone: (result: TResult) => void;
+}
+
+/** "Ngừng dùng". Its request is its own: a question about another account knows none of it. */
+export const DeactivateAccountQuestion = ({
+  account,
+  onClose,
+  onDone,
+}: IAccountQuestionProps<IAccountView>) => {
+  const { t } = useTranslation('account');
+  const deactivate = useDeactivateAccountMutation(onDone);
+  return (
+    <AccountConfirmDialog
+      confirmLabel={t('action.deactivate')}
+      description={t('dialog.deactivateBody')}
+      error={deactivate.error}
+      isPending={deactivate.isPending}
+      onClose={onClose}
+      onConfirm={() => deactivate.mutate(account.id)}
+      title={t('dialog.deactivateTitle', { code: account.code })}
+    />
+  );
+};
+
+/** "Xóa", with a request of its own too. */
+export const DeleteAccountQuestion = ({
+  account,
+  onClose,
+  onDone,
+}: IAccountQuestionProps<void>) => {
+  const { t } = useTranslation('account');
+  const remove = useDeleteAccountMutation(onDone);
+  return (
+    <AccountConfirmDialog
+      isDestructive
+      confirmLabel={t('action.delete')}
+      description={t('dialog.deleteBody')}
+      error={remove.error}
+      isPending={remove.isPending}
+      onClose={onClose}
+      onConfirm={() => remove.mutate(account.id)}
+      title={t('dialog.deleteTitle', { code: account.code })}
+    />
   );
 };

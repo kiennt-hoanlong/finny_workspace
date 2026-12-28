@@ -9,6 +9,7 @@ import {
   ECashSourceKind,
   ECashSourceStatus,
   ECashSourceWarning,
+  findCashSourceKindIssues,
 } from '@finny/shared';
 import { z } from 'zod';
 
@@ -87,12 +88,10 @@ export interface ICashSourceFormValues {
 }
 
 /**
- * The checks the form makes before anything is sent: what is required or too long (3h, 3j,
- * FIN-01 mục 6 dòng 8, 22 b), the characters of a code (FIN-02 mục 2.3 dòng 15). The rules that
- * need the database (3a to 3k) come back from `POST /cash-sources/check`, all at once. Messages
- * are keys of the `cashSource` namespace.
+ * An inactive source only takes a new name (issue #20): what its kind asks for is not asked again,
+ * as the backend does not, and could not be mended in the form.
  */
-export const cashSourceFormSchema = z.object({
+export const cashSourceNameFormSchema = z.object({
   code: z
     .string()
     .trim()
@@ -118,6 +117,19 @@ export const cashSourceFormSchema = z.object({
   maxCashBalance: z.number().nullable(),
   confirmationFile: z.custom<TCashSourceFormFile>().nullable(),
 }) satisfies z.ZodType<ICashSourceFormValues>;
+
+/**
+ * The checks the form makes before anything is sent, all told at once (FIN-01 mục 6 dòng 8): what
+ * is required or too long (3h, 3j, 22 b), the characters of a code (FIN-02 mục 2.3 dòng 15), what
+ * the kind asks for and no negative amount (3c to 3e). The rules that need the database (3a to 3k)
+ * come back from `POST /cash-sources/check`, all at once. Messages are keys of the `cashSource`
+ * namespace.
+ */
+export const cashSourceFormSchema = cashSourceNameFormSchema.superRefine((values, ctx) =>
+  findCashSourceKindIssues(values).forEach(({ field, code }) => {
+    ctx.addIssue({ code: 'custom', path: [field], message: `error.${code}` });
+  }),
+) satisfies z.ZodType<ICashSourceFormValues>;
 
 /** "Đổi người giữ quỹ" (luồng sửa bước 2): the new custodian, chosen. */
 export const custodianFormSchema = z.object({

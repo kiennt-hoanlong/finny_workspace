@@ -2,7 +2,7 @@ import { useState } from 'react';
 
 import { useTranslation } from 'react-i18next';
 
-import { LeaveFormQuestion, ReadFailure } from '@/features/approval';
+import { ChoiceReadNotice, LeaveFormQuestion } from '@/features/approval';
 import { useFormLeave } from '@/lib';
 import {
   Button,
@@ -83,13 +83,7 @@ export const MisaAccountEditDialog = ({ row, onClose, onSaved }: IMisaAccountEdi
             </p>
             <FieldError>{edit.fieldError}</FieldError>
           </Field>
-          {edit.choicesError ? (
-            <ReadFailure
-              describeError={edit.describeError}
-              error={edit.choicesError}
-              onRetry={edit.reloadChoices}
-            />
-          ) : null}
+          <ChoiceReadNotice describeError={edit.describeError} reads={[edit.choices]} />
           {edit.saveError ? <Callout title={edit.saveError} tone="destructive" /> : null}
           <DialogFooter>
             <Button onClick={leaving.requestClose} type="button" variant="outline">

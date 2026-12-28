@@ -1,4 +1,5 @@
 import { ECashSourceKind } from './accounting-lookups';
+import { EApiErrorCode } from './api-error';
 import { EApprovalRequestKind, IApprovalSendInput } from './approval-request';
 import { IStoredFileRef } from './stored-file';
 
@@ -122,3 +123,46 @@ export interface ICashSourceOptions {
   /** The chief accountant of the company, when eligible (QT-80 c). */
   defaultCustodianId: string | null;
 }
+
+/** What 3c, 3d and 3e read: the backend from the request, the form while it is typed in. */
+export interface ICashSourceKindDraft {
+  kind: ECashSourceKind;
+  bankId: string | null;
+  accountNumber: string | null;
+  minBalance: number | null;
+  maxCashBalance: number | null;
+}
+
+/** A field of the form and the rule it breaks. */
+export interface ICashSourceKindIssue {
+  field: 'bankId' | 'accountNumber' | 'minBalance' | 'maxCashBalance';
+  code: EApiErrorCode;
+}
+
+const isBlank = (text: string | null): boolean => (text ?? '').trim() === '';
+
+/**
+ * 3c, 3d, 3e of UC 4.16: what the kind of source asks for, and no negative amount, each under its
+ * field. They need no data, so the form tells them with its other fields (FIN-01 mục 6 dòng 8).
+ */
+export const findCashSourceKindIssues = (draft: ICashSourceKindDraft): ICashSourceKindIssue[] => {
+  const issues: ICashSourceKindIssue[] = [];
+  if (draft.kind === ECashSourceKind.Bank) {
+    if (isBlank(draft.bankId)) {
+      issues.push({ field: 'bankId', code: EApiErrorCode.CashSourceBankRequired });
+    }
+    if (isBlank(draft.accountNumber)) {
+      issues.push({ field: 'accountNumber', code: EApiErrorCode.CashSourceBankRequired });
+    }
+  }
+  if ((draft.minBalance ?? 0) < 0) {
+    issues.push({ field: 'minBalance', code: EApiErrorCode.CashSourceAmountNegative });
+  }
+  const maximum = draft.maxCashBalance ?? 0;
+  if (maximum < 0) {
+    issues.push({ field: 'maxCashBalance', code: EApiErrorCode.CashSourceAmountNegative });
+  } else if (draft.kind === ECashSourceKind.Cash && maximum === 0) {
+    issues.push({ field: 'maxCashBalance', code: EApiErrorCode.CashSourceMaxBalanceRequired });
+  }
+  return issues;
+};

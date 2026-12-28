@@ -1,4 +1,4 @@
-Last run: 2026-12-28 (rà soát 28/12/2026: ô ngày không hợp lệ, case mới H25 đến H27, E27 đến E29, R51 đến R54). Trước đó: 2026-12-28 (giữ dữ liệu đang nhập 28/12/2026: case mới R50). Trước đó: 2026-12-28 (sửa lỗi rà soát 28/12/2026: case mới H24, E26). Trước đó: 2026-12-22
+Last run: 2026-12-28 (biểu mẫu báo đủ lỗi 28/12/2026: case mới H28, H29, H30, E30, E31, E32, E33, E34, E35, E36, R62, R63, R64). Trước đó: 2026-12-28 (rà soát 28/12/2026: ô ngày không hợp lệ, case mới H25 đến H27, E27 đến E29, R51 đến R54). Trước đó: 2026-12-28 (giữ dữ liệu đang nhập 28/12/2026: case mới R50). Trước đó: 2026-12-28 (sửa lỗi rà soát 28/12/2026: case mới H24, E26). Trước đó: 2026-12-22
 Last synced: 2026-12-28
 
 <!-- Mode: Mixed (Browser cho màn hình, Integration cho lệnh gửi thẳng, ô chọn FIN-13 và case đồng thời) -->
@@ -163,6 +163,19 @@ Dữ liệu của H25 đến H27, E27 đến E29, R51 đến R54 (rà soát 28/1
 | R52 | MSG-CHUNG-16 (rà soát 28/12/2026) | Sửa DA-01: gõ Ngày kết thúc 31/06/2027, Lưu | Bị từ chối, tên ô Ngày kết thúc; mở lại vẫn 30/06/2027 | PASS |  |
 | R53 | mục 6 dòng 8 (rà soát 28/12/2026) | Sửa DA-01: Ngày bắt đầu 31/06/2027 và Ngày kết thúc 31/04/2027, Lưu | Hai câu MSG-CHUNG-16, mỗi ô một câu đúng tên; không có câu so hai ngày | PASS | artifacts/R53-buoc-2-sua-du-an-hai-o-sai.png |
 | R54 | MSG-CHUNG-16 (rà soát 28/12/2026) | Sửa DA-01: gõ Ngày bắt đầu 29/02/2027, Lưu | Bị từ chối, tên ô Ngày bắt đầu | PASS |  |
+| H28 | V9, dòng 7 (biểu mẫu báo đủ lỗi 28/12/2026) | Dự án, lần đọc danh sách chọn của biểu mẫu bị lỗi; bấm "Thêm dự án", gõ Tên; bỏ chặn; bấm "Tải lại" trong hộp. Cách kiểm: Trình duyệt + Test (`fin02-choices.test.tsx`) | Biểu mẫu mở, trong hộp có câu báo và nút "Tải lại"; sau khi bấm câu báo mất, ô Khách hàng và Người phụ trách có lựa chọn, Tên đã gõ còn | PASS | artifacts/H28-buoc-1-cau-bao.png, artifacts/H28-buoc-2-het-bao.png |
+| H29 | V9 (biểu mẫu báo đủ lỗi 28/12/2026) | Với từng dòng của bảng `FIN02_CHOICES`: mở biểu mẫu khi lần đọc đó lỗi; rồi "Tải lại" khi đọc được. Cách kiểm: Test (`fin02-choices.test.tsx`) | Mỗi biểu mẫu: có câu báo và nút "Tải lại" trong biểu mẫu; đọc lại được thì hết câu, có lựa chọn | PASS |  |
+| H30 | V21, dòng 8 (biểu mẫu báo đủ lỗi 28/12/2026) | Thêm dự án, dán 31 ký tự hợp lệ vào Mã dự án. Cách kiểm: Trình duyệt + Test (`fin02-fields.test.tsx`) | Ô giữ 30 ký tự, dưới ô hiện câu NFR 8 nêu Mã dự án và 30 | PASS | artifacts/H30-buoc-1-da-cat.png |
+| E30 | V9 (biểu mẫu báo đủ lỗi 28/12/2026) | Thêm hạng mục con khi lần đọc danh sách chọn chậm. Cách kiểm: Test (`fin02-choices.test.tsx`) | Biểu mẫu mở ngay, có dấu chờ của danh sách trong biểu mẫu; đọc xong thì dấu chờ mất, ô Loại chi phí có lựa chọn | PASS |  |
+| E31 | V9 (biểu mẫu báo đủ lỗi 28/12/2026) | Sửa dự án đang có Khách hàng và Người phụ trách, lần đọc danh sách chọn lỗi. Cách kiểm: Test (`fin02-choices.test.tsx`) | Hai ô vẫn hiện giá trị đang lưu; có câu báo và "Tải lại"; không ô nào bị xóa | PASS |  |
+| E32 | V9, 19 c (biểu mẫu báo đủ lỗi 28/12/2026) | Biểu mẫu đang báo danh sách chọn đọc lỗi, điền các ô khác rồi bấm Lưu. Cách kiểm: Test (`fin02-choices.test.tsx`) | Các ô được kiểm như thường; hộp và dữ liệu đã nhập còn; không gửi yêu cầu lưu khi ô bắt buộc của danh sách còn trống | PASS |  |
+| E33 | V21 (biểu mẫu báo đủ lỗi 28/12/2026) | Mã dự án: dán 35 ký tự có một ký tự ngoài quy tắc trong 30 ký tự đầu. Cách kiểm: Test (`fin02-fields.test.tsx`) | Ô giữ 30 ký tự như đã dán; hiện câu luật ký tự (đỏ) và câu đã cắt | PASS |  |
+| E34 | V21 (biểu mẫu báo đủ lỗi 28/12/2026) | Sửa dự án đã dùng (Mã chỉ đọc), dán vào ô Mã. Cách kiểm: Test (`fin02-fields.test.tsx`) | Ô không đổi, không có câu | PASS |  |
+| E35 | Lưu muộn, trang chi tiết (biểu mẫu báo đủ lỗi 28/12/2026) | Trang chi tiết dự án, trang chi tiết hạng mục: "lưu muộn", mở lại Sửa và gõ. Cách kiểm: Test (`fin02-late-saves.test.tsx`) | Biểu mẫu mở lại còn nguyên, có câu đã lưu, không chuyển trang | PASS |  |
+| E36 | Xóa, QT-93 b (biểu mẫu báo đủ lỗi 28/12/2026) | Trang chi tiết một dự án chưa dùng: như US-06 E44. Cách kiểm: Test (`project-detail-page.test.tsx`) | Có câu đã xóa; về danh sách dự án, không dừng ở trang "không tìm thấy" | PASS |  |
+| R62 | V9, MSG-CHUNG-35 (biểu mẫu báo đủ lỗi 28/12/2026) | Chi tiết dự án, mất mạng; bấm "Thêm hạng mục con". Cách kiểm: Trình duyệt + Test (`fin02-choices.test.tsx`) | Biểu mẫu mở, trong hộp có MSG-CHUNG-35 và "Tải lại"; không có câu "Dữ liệu chưa được lưu" | PASS | artifacts/R62-buoc-1-mat-mang.png |
+| R63 | V9 (biểu mẫu báo đủ lỗi 28/12/2026) | Lần đọc danh sách chọn trả dữ liệu sai dạng. Cách kiểm: Test (`fin02-choices.test.tsx`) | Câu lỗi của màn kèm "Tải lại" trong biểu mẫu; biểu mẫu không vỡ | PASS |  |
+| R64 | V21 (biểu mẫu báo đủ lỗi 28/12/2026) | Gửi thẳng mã dự án 31 ký tự tới máy chủ. Cách kiểm: Test e2e (`projects.e2e-spec.ts`) | Từ chối như trước lần sửa này; không lưu | PASS |  |
 
 ## Ảnh chụp
 
@@ -182,6 +195,10 @@ Dữ liệu của H25 đến H27, E27 đến E29, R51 đến R54 (rà soát 28/1
 
 ## Ghi chú kết quả
 
+- Biểu mẫu báo đủ lỗi 28/12/2026 (đặc tả FIN-02 mục 2.3 dòng 7, 8; FIN-01 mục 6 dòng 8, 17, 19 c, 19 g): case trình duyệt chạy 28/12/2026 trên Chrome với app dựng tại chỗ, Kế toán trưởng của Hoàn Long. Mã lỗi trong báo cáo rà soát 28/12/2026: V2 hộp tự đọc trước khi mở, V9 danh sách chọn đọc lỗi, V20 một lần Lưu hiện mọi ô sai, V21 và T17 ô có độ dài tối đa.
+- "Đọc chậm" là giữ yêu cầu GET của hộp 5 giây; "đọc lỗi" là trả lỗi máy chủ cho yêu cầu đó; "mất mạng" là chế độ offline của trình duyệt.
+- "Lưu chậm" là giữ yêu cầu ghi 5 giây. "Lưu muộn" là: sửa một ô, bấm Lưu khi lưu chậm, bấm Hủy, chọn "Vẫn rời đi", mở biểu mẫu Thêm của cùng màn và gõ một ô, rồi chờ lần lưu đầu trả lời.
+- Bảng của test nằm ở `finny_fe/src/test-utils`: `FIN02_OPENERS` (hộp tự đọc trước khi mở), `FIN02_CHOICES` (danh sách chọn trong biểu mẫu), `FIN02_LIMITED_FIELDS` (ô có độ dài tối đa), `FIN02_DIALOG_SCREENS` (màn giữ hộp thoại).
 - Sửa lỗi rà soát 28/12/2026 (T14; H24, E26): Chỉ chạy bằng test, không có ảnh. H24: test mở trang chi tiết dự án; danh sách Dự án chưa kiểm. "Trong 60 giây": màn đích vừa được xem chưa tới 60 giây.
 - Ngày 22/12/2026 chỉ chạy lại các case bị ảnh hưởng bởi đặc tả bản fe3109e và phần sửa giao diện: H01, H05, H06, H07, H09, H11, H12, H18, H22, H23, E09, E23, R04, R46. Ảnh của các case khác chụp ngày 21/12, trước khi sửa bố cục, nên còn hiện nút thao tác rời và hộp thoại hẹp hơn.
 
