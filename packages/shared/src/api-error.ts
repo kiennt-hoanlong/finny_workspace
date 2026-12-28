@@ -369,6 +369,15 @@ export const EApiErrorCode = {
   AccountParentNotActive: 'ACCOUNT_PARENT_NOT_ACTIVE',
   /** The account is no longer in the status the request expects: someone changed it first. */
   AccountStatusChanged: 'ACCOUNT_STATUS_CHANGED',
+  /**
+   * Someone else saved the account after the form read it (MSG-CHUNG-02). `mentions`: the code, who,
+   * their role at the working company (empty when several or none), when (ISO date-time).
+   */
+  AccountChanged: 'ACCOUNT_CHANGED',
+  /** MSG-CHUNG-03: the caller saved it themselves since. `mentions`: the code, when (ISO date-time). */
+  AccountChangedByYou: 'ACCOUNT_CHANGED_BY_YOU',
+  /** MSG-CHUNG-10: the account was deleted since it was read. `mentions`: as `AccountChanged`. */
+  AccountRemoved: 'ACCOUNT_REMOVED',
   /** 3a: a child account or another catalogue uses it (QT-02). */
   AccountInUse: 'ACCOUNT_IN_USE',
   /** 1a (QT-10): the books leave something on it. `details`: one `IAccountBalanceRefusal`. */

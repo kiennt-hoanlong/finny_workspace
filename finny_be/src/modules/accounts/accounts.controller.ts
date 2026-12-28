@@ -134,7 +134,7 @@ export class AccountsController {
    * asked for by the service, at the company the scope of the account names (QT-63 f).
    */
   @ApiEnvelope(AccountRaisePreviewResponseDto)
-  @ApiErrors(HttpStatus.NOT_FOUND)
+  @ApiErrors(HttpStatus.NOT_FOUND, HttpStatus.CONFLICT)
   @RequireAccountingPermission(Fin02, Update)
   @Get(':id/control-raise')
   previewRaise(

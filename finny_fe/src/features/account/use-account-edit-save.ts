@@ -42,7 +42,8 @@ const getPasswordReason = (input: IUpdateAccountInput): TPasswordReason | null =
 /**
  * "Sửa": a stricter control level first reads the children it would raise (QT-81 c). None: saved
  * straight away; some: held in `raise` until `confirmRaise`, or dropped by `cancelRaise`. The
- * password comes last, once for the whole save.
+ * password comes last, once for the whole save. `account` is the one the dialog was
+ * opened with, whose version is sent (mục 2.3 dòng 6).
  */
 export const useAccountEditSave = (
   account: IAccountView,
@@ -56,12 +57,13 @@ export const useAccountEditSave = (
   const [passwordReason, setPasswordReason] = useState<TPasswordReason>('controlLevel');
   const [refusal, setRefusal] = useState<unknown>(null);
   const confirmation = usePasswordConfirmation({
-    mutationFn: async (input: IUpdateAccountInput, password: string) =>
-      updateAccountWithPassword({ id: account.id, input }, password),
-    onSuccess: (saved) => {
-      void refreshAfterWrite(queryClient, [accountKeys.all]);
-      onSaved(saved);
+    // Done once the chart is read again: the next "Sửa" starts from the new version.
+    mutationFn: async (input: IUpdateAccountInput, password: string) => {
+      const saved = await updateAccountWithPassword({ id: account.id, input }, password);
+      await refreshAfterWrite(queryClient, [accountKeys.all]);
+      return saved;
     },
+    onSuccess: onSaved,
     // Another password would not help: the form says why.
     onRefusal: (error) => {
       setRefusal(error);

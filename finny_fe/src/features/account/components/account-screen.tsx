@@ -47,7 +47,7 @@ const AccountTreeView = ({ rows }: { rows: IAccountView[] }) => {
   const { t } = useTranslation('account');
   const company = useSessionQuery().data?.activeCompany;
   const filter = useAccountFilter();
-  const { selected, select, selectMoved } = useSelectedAccount(rows);
+  const { selected, select, selectMoved, hold } = useSelectedAccount(rows);
   const folds = useTreeFolds(rows.map(({ id, level }) => ({ id, depth: level })));
   const [notice, setNotice] = useState<INotice | null>(null);
   const exporter = useAccountExport();
@@ -107,6 +107,7 @@ const AccountTreeView = ({ rows }: { rows: IAccountView[] }) => {
         {selected ? (
           <AccountDetailPanel
             account={selected}
+            onHold={hold}
             onMoved={handleMoved}
             onNotice={(text, tone) => setNotice({ text, tone })}
             onSelect={handleSaved}
