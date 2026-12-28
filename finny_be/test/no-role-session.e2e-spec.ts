@@ -149,6 +149,7 @@ describe('FIN-01 UC 4.1 5b: a session of someone without a role at any company',
       activeCompany: null,
       hasResigned: false,
       permissions: [],
+      rootPermissions: [],
     });
   });
 

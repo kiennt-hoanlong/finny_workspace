@@ -43,6 +43,16 @@ export class SessionUserResponseDto extends UserResponseDto implements TSessionU
   permissions!: string[];
 
   @ApiProperty({
+    type: [String],
+    example: ['FIN-02.view'],
+    description:
+      'The cells held at the root company, whatever company the session works in (FIN-02 QT-63 f); ' +
+      'without the cells an administrator may not use, like `permissions` (FIN-01 QT-31.5); empty ' +
+      'without a working company',
+  })
+  rootPermissions!: string[];
+
+  @ApiProperty({
     description:
       'Holds the Quản trị role at any company: FIN-03 refuses them every write, so `permissions` ' +
       'lists none of FIN-03, and its pages say why (FIN-03 §1, UC 4.2 1a)',

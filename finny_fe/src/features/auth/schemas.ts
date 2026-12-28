@@ -100,7 +100,9 @@ export const authUserSchema = z.object({
   activeCompany: workingCompanySchema.nullable(),
   mustChangePassword: z.boolean(),
   permissions: z.array(z.string()),
-  // A backend from before the field sends none: the pages then give the common refusal.
+  // A backend from before the field sends none: what needs a right at Hoàn Long is then read only.
+  rootPermissions: z.array(z.string()).default([]),
+  // Likewise: the pages then give the common refusal.
   isAdministrator: z.boolean().default(false),
   // Likewise: the list of users then asks for the View cell of everyone.
   isActiveDirector: z.boolean().default(false),

@@ -342,6 +342,7 @@ export const sessionUserFixture: TAuthUser = {
   activeCompany: hoanLongFixture,
   mustChangePassword: false,
   permissions: [],
+  rootPermissions: [],
   isAdministrator: false,
   isActiveDirector: false,
   hasResigned: false,

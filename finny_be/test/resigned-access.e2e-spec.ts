@@ -122,7 +122,12 @@ describe('FIN-01 QT-43.4 e: someone who resigned everywhere, with the account st
 
       expect(reply.status).toBe(200);
       const { user, notice, accessToken } = loginResultSchema.parse(reply.data);
-      const expected = { hasResigned: true, activeCompany: null, permissions: [] };
+      const expected = {
+        hasResigned: true,
+        activeCompany: null,
+        permissions: [],
+        rootPermissions: [],
+      };
       expect(user).toMatchObject({ ...expected, isAdministrator: true });
       expect(notice).toEqual({ code: ELoginNotice.Resigned, defaultCompanyName: null });
       expect(await me(accessToken)).toMatchObject(expected);
@@ -191,6 +196,7 @@ describe('FIN-01 QT-43.4 e: someone who resigned everywhere, with the account st
         hasResigned: true,
         activeCompany: null,
         permissions: [],
+        rootPermissions: [],
       });
       expect((await getAs(token, '/me/profile')).status).toBe(200);
       // Only what the session answers changed: the row still knows where it was working.

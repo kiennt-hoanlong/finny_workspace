@@ -22,6 +22,7 @@ import { setSessionUserReader } from '@/lib';
 import {
   hoanLongFixture,
   makeAccount,
+  mindraFixture,
   server,
   sessionUserFixture,
   stubModalDialogs,
@@ -72,6 +73,8 @@ const cells = (actions: TAction[]) =>
 
 interface IRenderOptions {
   actions?: TAction[];
+  /** The cells held at Hoàn Long, those of `actions` unless told; `null`: not sent (E04). */
+  rootActions?: TAction[] | null;
   company?: IWorkingCompany;
   isAdministrator?: boolean;
   chart?: IAccountView[];
@@ -80,6 +83,7 @@ interface IRenderOptions {
 
 const renderAccounts = ({
   actions = ALL,
+  rootActions = actions,
   company = hoanLongFixture,
   isAdministrator = false,
   chart = CHART,
@@ -92,6 +96,7 @@ const renderAccounts = ({
         ...sessionUserFixture,
         activeCompany: company,
         permissions: cells(actions),
+        rootPermissions: rootActions === null ? undefined : cells(rootActions),
         isAdministrator,
       }),
     ),
@@ -889,6 +894,196 @@ describe('Hệ thống tài khoản (FIN-02 UC 4.1, 4.2)', () => {
       await userEvent.type(code, 'A1');
 
       expect(code).toHaveValue('64171');
+    });
+  });
+
+  describe('US-15: the control level of a shared account needs the right at Hoàn Long', () => {
+    const LEVEL = 'Mức kiểm soát lập tay';
+    const READ_ONLY = 'Chỉ người có quyền Đổi chính sách đổi được';
+    const AT_MINDRA_ONLY: IRenderOptions = { company: mindraFixture, rootActions: [] };
+    const AT_BOTH: IRenderOptions = { company: mindraFixture };
+
+    const openAdd = async () => {
+      const detail = await select('6417');
+      await userEvent.click(within(detail).getByRole('button', { name: 'Thêm tài khoản con' }));
+      return screen.findByRole('dialog');
+    };
+    const openEdit = async (code: string) => {
+      const detail = await select(code);
+      await userEvent.click(within(detail).getByRole('button', { name: 'Sửa' }));
+      return screen.findByRole('dialog');
+    };
+    const choose = async (dialog: HTMLElement, field: string, option: string) => {
+      await userEvent.click(within(dialog).getByRole('combobox', { name: field }));
+      await userEvent.click(await screen.findByRole('option', { name: option }));
+    };
+    const expectReadOnly = (dialog: HTMLElement, level: string) => {
+      expect(within(dialog).getByRole('textbox', { name: LEVEL })).toHaveValue(level);
+      expect(within(dialog).getByText(READ_ONLY)).toBeInTheDocument();
+    };
+    const expectEditable = (dialog: HTMLElement, level: string) => {
+      expect(within(dialog).getByRole('combobox', { name: LEVEL })).toHaveTextContent(level);
+      expect(within(dialog).queryByText(READ_ONLY)).not.toBeInTheDocument();
+    };
+    const fillAndSave = async (dialog: HTMLElement) => {
+      await userEvent.type(within(dialog).getByLabelText('Số hiệu tài khoản'), '9');
+      await userEvent.type(within(dialog).getByLabelText('Tên tài khoản'), 'Phí sàn');
+      await userEvent.click(within(dialog).getByRole('button', { name: 'Lưu' }));
+    };
+    /** Answers an added 64179 and keeps what was sent. */
+    const captureAdd = () => {
+      const bodies: unknown[] = [];
+      server.use(
+        http.post('*/api/backend/accounts', async ({ request }) => {
+          bodies.push(await request.json());
+          return HttpResponse.json(
+            makeAccount({ id: 'a-64179', code: '64179', parentId: 'a-6417', level: 3 }),
+            { status: 201 },
+          );
+        }),
+      );
+      return bodies;
+    };
+
+    it('H06 held at Mindra only: "Thêm" follows the scope chosen', async () => {
+      renderAccounts(AT_MINDRA_ONLY);
+      const dialog = await openAdd();
+      expectEditable(dialog, 'Nhạy cảm');
+
+      await choose(dialog, 'Phạm vi', 'Dùng chung cả nhóm');
+      expectReadOnly(dialog, 'Nhạy cảm');
+
+      await choose(dialog, 'Phạm vi', 'Riêng của pháp nhân');
+      expectEditable(dialog, 'Nhạy cảm');
+    });
+
+    it('H07 held at Mindra only: "Sửa" of a shared account shows the level read only', async () => {
+      renderAccounts(AT_MINDRA_ONLY);
+
+      expectReadOnly(await openEdit('6417'), 'Nhạy cảm');
+    });
+
+    it('H07 held at Mindra only: "Sửa" of an own account lets the level be chosen', async () => {
+      renderAccounts(AT_MINDRA_ONLY);
+
+      expectEditable(await openEdit('13881'), 'Nhạy cảm');
+    });
+
+    it('H08 held at both: a shared child is added with a stricter level', async () => {
+      const bodies = captureAdd();
+      renderAccounts(AT_BOTH);
+      const dialog = await openAdd();
+      expectEditable(dialog, 'Nhạy cảm');
+
+      await choose(dialog, 'Phạm vi', 'Dùng chung cả nhóm');
+      await choose(dialog, LEVEL, 'Chặn');
+      await fillAndSave(dialog);
+
+      expect(await screen.findByText('Đã thêm tài khoản 64179')).toBeInTheDocument();
+      expect(bodies).toEqual([
+        expect.objectContaining({
+          scope: 'SHARED',
+          manualControlLevel: EManualControlLevel.Blocked,
+        }),
+      ]);
+    });
+
+    it('E01 a level chosen while "Riêng" is dropped with the scope, and not sent', async () => {
+      const bodies = captureAdd();
+      renderAccounts(AT_MINDRA_ONLY);
+      const dialog = await openAdd();
+      await choose(dialog, LEVEL, 'Chặn');
+
+      await choose(dialog, 'Phạm vi', 'Dùng chung cả nhóm');
+      expectReadOnly(dialog, 'Nhạy cảm');
+      await fillAndSave(dialog);
+
+      expect(await screen.findByText('Đã thêm tài khoản 64179')).toBeInTheDocument();
+      expect(bodies).toEqual([expect.objectContaining({ scope: 'SHARED' })]);
+      expect(bodies[0]).not.toHaveProperty('manualControlLevel');
+    });
+
+    it.each([
+      ['held at Mindra only', AT_MINDRA_ONLY],
+      ['held at both', AT_BOTH],
+    ])('E02 the level dropped does not come back with "Riêng" (%s)', async (_who, options) => {
+      renderAccounts(options);
+      const dialog = await openAdd();
+      await choose(dialog, LEVEL, 'Chặn');
+
+      await choose(dialog, 'Phạm vi', 'Dùng chung cả nhóm');
+      await choose(dialog, 'Phạm vi', 'Riêng của pháp nhân');
+
+      expectEditable(dialog, 'Nhạy cảm');
+    });
+
+    it('E04 a server from before the field: a shared account is read only', async () => {
+      renderAccounts({ rootActions: null });
+
+      expectReadOnly(await openEdit('6417'), 'Nhạy cảm');
+    });
+
+    it('E04 a server from before the field: an own account is still editable', async () => {
+      renderAccounts({ rootActions: null });
+
+      expectEditable(await openEdit('13881'), 'Nhạy cảm');
+    });
+
+    const AT_HOAN_LONG_ONLY: IRenderOptions = {
+      company: mindraFixture,
+      actions: [View, Create, Update],
+      rootActions: ALL,
+    };
+
+    it('E06 held at Hoàn Long only: the level of a shared account can be chosen in Mindra', async () => {
+      renderAccounts(AT_HOAN_LONG_ONLY);
+
+      expectEditable(await openEdit('6417'), 'Nhạy cảm');
+    });
+
+    it('E06 held at Hoàn Long only: the level of an own account of Mindra is read only', async () => {
+      renderAccounts(AT_HOAN_LONG_ONLY);
+
+      expectReadOnly(await openEdit('13881'), 'Nhạy cảm');
+    });
+
+    it('E07 held at Hoàn Long only: "Thêm" opens the level with "Dùng chung"', async () => {
+      renderAccounts(AT_HOAN_LONG_ONLY);
+      const dialog = await openAdd();
+      expectReadOnly(dialog, 'Nhạy cảm');
+
+      await choose(dialog, 'Phạm vi', 'Dùng chung cả nhóm');
+      expectEditable(dialog, 'Nhạy cảm');
+      await choose(dialog, LEVEL, 'Chặn');
+
+      await choose(dialog, 'Phạm vi', 'Riêng của pháp nhân');
+      expectReadOnly(dialog, 'Nhạy cảm');
+    });
+
+    it('E05 the right was lost at Hoàn Long meanwhile: 3c is told on the form, no password asked', async () => {
+      const patched = vi.fn();
+      server.use(http.patch('*/api/backend/accounts/:id', patched));
+      renderAccounts(AT_BOTH);
+      server.use(
+        http.get('*/api/backend/accounts/:id/control-raise', () =>
+          HttpResponse.json(
+            { code: EApiErrorCode.AccountPolicyChangeDenied, mentions: ['Hoàn Long'] },
+            { status: 403 },
+          ),
+        ),
+      );
+      const form = await pickLevel('Chặn');
+
+      await userEvent.click(within(form).getByRole('button', { name: 'Lưu' }));
+
+      expect(
+        await within(form).findByText(
+          'Bạn không có quyền đổi chính sách kế toán tại Hoàn Long. Hãy liên hệ quản trị viên',
+        ),
+      ).toBeInTheDocument();
+      expect(screen.queryByRole('dialog', { name: PASSWORD_DIALOG })).not.toBeInTheDocument();
+      expectEditable(form, 'Chặn');
+      expect(patched).not.toHaveBeenCalled();
     });
   });
 

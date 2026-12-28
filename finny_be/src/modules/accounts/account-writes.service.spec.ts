@@ -2,6 +2,7 @@ import {
   composePermissionCode,
   EApiErrorCode,
   EAuditModule,
+  EAuditRejectionReason,
   EManualControlLevel,
   EPermissionAction,
 } from '@finny/shared';
@@ -24,8 +25,9 @@ import { AccountReadsService } from './account-reads.service';
 import { AccountWritesService } from './account-writes.service';
 
 const { Free, Sensitive, Blocked } = EManualControlLevel;
-const user = { id: 'ktt', activeCompanyId: 'hl' } as IAuthUser;
-const context = {} as IAuditContext;
+const user = { id: 'ktt', activeCompanyId: 'md' } as IAuthUser;
+const audit = {} as IAuditContext;
+const request = { audit, path: '/accounts/64171' };
 const PASSWORD = 'right-Passw0rd';
 
 const wrongPassword = new AppException(
@@ -68,11 +70,24 @@ describe('AccountWritesService.update: the password of a new control level', () 
   };
   const prisma = {
     account: { findFirst: finder(() => outside) },
+    company: { findFirstOrThrow: jest.fn().mockResolvedValue({ id: 'hl', name: 'Hoàn Long' }) },
     serializable: jest.fn((work: (client: Prisma.TransactionClient) => Promise<unknown>) =>
       work(tx as unknown as Prisma.TransactionClient),
     ),
   };
-  const permissions = { findHeld: jest.fn(), findGrantingRoleName: jest.fn() };
+  const permissions = {
+    findHeld: jest.fn(),
+    findGrantingRoleName: jest.fn(),
+  };
+  const auditLog = { record: jest.fn(), recordRejection: jest.fn() };
+  const holdPolicy = (atWorkingCompany: boolean, atRoot: boolean): void => {
+    const cells = [EPermissionAction.View, EPermissionAction.ChangePolicy].map((action) =>
+      composePermissionCode(EAuditModule.Fin02, action),
+    );
+    permissions.findHeld.mockImplementation((_userId: string, companyId: string) =>
+      Promise.resolve((companyId === 'hl' ? atRoot : atWorkingCompany) ? cells : []),
+    );
+  };
   const passwordConfirmation = { confirm: jest.fn() };
   const notices = { recordLevelChanged: jest.fn(), dispatch: jest.fn() };
   const service = new AccountWritesService(
@@ -80,9 +95,9 @@ describe('AccountWritesService.update: the password of a new control level', () 
     { findOne: jest.fn().mockResolvedValue({ id: '64171' }) } as unknown as AccountReadsService,
     permissions as unknown as PermissionsService,
     {
-      findById: jest.fn().mockResolvedValue({ name: 'Hoàn Long' }),
+      findById: jest.fn().mockResolvedValue({ name: 'Mindra' }),
     } as unknown as WorkingCompanyService,
-    { record: jest.fn() } as unknown as AuditLogService,
+    auditLog as unknown as AuditLogService,
     notices as unknown as AccountControlNoticesService,
     { findOne: jest.fn().mockResolvedValue({ name: 'KTT' }) } as unknown as UsersService,
     {} as RegulationReadsService,
@@ -91,7 +106,7 @@ describe('AccountWritesService.update: the password of a new control level', () 
     {} as CatalogueUsageService,
   );
   const save = (dto: object, password?: string) =>
-    service.update('64171', dto, user, context, password);
+    service.update('64171', dto, user, request, password);
   const codeOf = async (promise: Promise<unknown>): Promise<EApiErrorCode | undefined> => {
     const error: unknown = await promise.catch((caught: unknown) => caught);
     return error instanceof AppException ? error.code : undefined;
@@ -101,11 +116,7 @@ describe('AccountWritesService.update: the password of a new control level', () 
     jest.clearAllMocks();
     outside = { '6417': Free, '64171': Free };
     inside = outside;
-    permissions.findHeld.mockResolvedValue(
-      [EPermissionAction.View, EPermissionAction.ChangePolicy].map((action) =>
-        composePermissionCode(EAuditModule.Fin02, action),
-      ),
-    );
+    holdPolicy(true, true);
     permissions.findGrantingRoleName.mockResolvedValue('Kế toán trưởng');
     passwordConfirmation.confirm.mockResolvedValue(undefined);
     notices.recordLevelChanged.mockResolvedValue([]);
@@ -114,7 +125,7 @@ describe('AccountWritesService.update: the password of a new control level', () 
   it('H28: the password is checked before the transaction that writes the new level', async () => {
     await save({ manualControlLevel: Sensitive }, PASSWORD);
 
-    expect(passwordConfirmation.confirm).toHaveBeenCalledWith(user, PASSWORD, context);
+    expect(passwordConfirmation.confirm).toHaveBeenCalledWith(user, PASSWORD, audit);
     expect(passwordConfirmation.confirm.mock.invocationCallOrder[0]).toBeLessThan(
       prisma.serializable.mock.invocationCallOrder[0] ?? 0,
     );
@@ -151,7 +162,7 @@ describe('AccountWritesService.update: the password of a new control level', () 
   });
 
   it('R30, 3c: without "Đổi chính sách" the password is not even looked at', async () => {
-    permissions.findHeld.mockResolvedValue([]);
+    holdPolicy(false, false);
 
     expect(await codeOf(save({ manualControlLevel: Sensitive }, 'wrong'))).toBe(
       EApiErrorCode.AccountPolicyChangeDenied,
@@ -170,7 +181,7 @@ describe('AccountWritesService.update: the password of a new control level', () 
   });
 
   it('R31, 3b before 3c: looser than the parent and without "Đổi chính sách"', async () => {
-    permissions.findHeld.mockResolvedValue([]);
+    holdPolicy(false, false);
     outside = { '6417': Sensitive, '64171': Sensitive };
     inside = outside;
 
@@ -200,5 +211,74 @@ describe('AccountWritesService.update: the password of a new control level', () 
     );
 
     expect(passwordConfirmation.confirm).toHaveBeenCalledTimes(1);
+  });
+
+  it('US-15 R08: held at the working company only, a shared level is refused before the password', async () => {
+    holdPolicy(true, false);
+
+    expect(await codeOf(save({ manualControlLevel: Sensitive }, 'wrong'))).toBe(
+      EApiErrorCode.AccountPolicyChangeDenied,
+    );
+    expect(passwordConfirmation.confirm).not.toHaveBeenCalled();
+    expect(prisma.serializable).not.toHaveBeenCalled();
+  });
+
+  it('US-15 H10: held at Hoàn Long only, a shared level is changed, told with the role held there', async () => {
+    holdPolicy(false, true);
+    permissions.findGrantingRoleName.mockImplementation((_userId: string, companyId: string) =>
+      Promise.resolve(companyId === 'hl' ? 'Kế toán trưởng' : null),
+    );
+
+    await save({ manualControlLevel: Sensitive }, PASSWORD);
+
+    expect(notices.recordLevelChanged).toHaveBeenCalledWith(
+      tx,
+      expect.objectContaining({ actorRole: 'Kế toán trưởng' }),
+    );
+  });
+
+  it('US-15 R16: a refusal inside a transaction that ran twice is logged once, after it', async () => {
+    holdPolicy(false, false);
+    // Read outside, the level is the one sent; someone else changed it before the transaction.
+    outside = { '6417': Free, '64171': Sensitive };
+    inside = { '6417': Free, '64171': Blocked };
+    let isOpen = false;
+    prisma.serializable.mockImplementationOnce(async (work) => {
+      isOpen = true;
+      const client = tx as unknown as Prisma.TransactionClient;
+      await work(client).catch(() => undefined);
+      return work(client).finally(() => {
+        isOpen = false;
+      });
+    });
+    auditLog.recordRejection.mockImplementationOnce(() => {
+      expect(isOpen).toBe(false);
+      return Promise.resolve();
+    });
+
+    expect(await codeOf(save({ name: 'Đổi tên', manualControlLevel: Sensitive }))).toBe(
+      EApiErrorCode.AccountPolicyChangeDenied,
+    );
+    expect(auditLog.recordRejection.mock.calls).toEqual([
+      [
+        audit,
+        {
+          path: request.path,
+          attempted: composePermissionCode(EAuditModule.Fin02, EPermissionAction.ChangePolicy),
+          reason: EAuditRejectionReason.MissingPermission,
+          module: EAuditModule.Fin02,
+        },
+      ],
+    ]);
+  });
+
+  it('US-15 R15: no other refusal is logged as one', async () => {
+    passwordConfirmation.confirm.mockRejectedValue(wrongPassword);
+    await codeOf(save({ manualControlLevel: Sensitive }, 'wrong'));
+    outside = { '6417': Sensitive, '64171': Sensitive };
+    holdPolicy(false, false);
+    await codeOf(save({ manualControlLevel: Free }));
+
+    expect(auditLog.recordRejection).not.toHaveBeenCalled();
   });
 });

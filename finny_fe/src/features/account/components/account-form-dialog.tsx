@@ -1,9 +1,8 @@
-import { EApiErrorCode, EAuditModule, EPermissionAction } from '@finny/shared';
+import { EApiErrorCode } from '@finny/shared';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router';
 
 import { APP_PATHS } from '@/constants';
-import { usePermission } from '@/features/access';
 import { ConfirmPasswordDialog, useSessionQuery } from '@/features/auth';
 import { hasErrorCode } from '@/lib';
 import { Button, Callout, Dialog, DialogFooter, DialogHeader, DialogTitle } from '@mindra-ui';
@@ -13,6 +12,7 @@ import { useAccountCreateSave } from '../use-account-create-save';
 import { useAccountEditSave } from '../use-account-edit-save';
 import { useAccountErrorText } from '../use-account-error-text';
 import { useAccountCreateForm, useAccountEditForm } from '../use-account-form';
+import { useAccountPolicyRight } from '../use-account-policy-right';
 import { AccountFormFields } from './account-form-fields';
 import { AccountParentEntriesDialog } from './account-parent-entries-dialog';
 import { AccountRaiseDialog } from './account-raise-dialog';
@@ -48,7 +48,7 @@ const AccountForm = <TOutput,>({
   const { t } = useTranslation('account');
   const errorText = useAccountErrorText();
   const companyName = useSessionQuery().data?.activeCompany?.name ?? '';
-  const canChangePolicy = usePermission(EAuditModule.Fin02, EPermissionAction.ChangePolicy);
+  const canChangePolicy = useAccountPolicyRight(form.watch('scope'));
   const isCodeTaken = hasErrorCode(error, EApiErrorCode.AccountCodeTaken);
 
   return (

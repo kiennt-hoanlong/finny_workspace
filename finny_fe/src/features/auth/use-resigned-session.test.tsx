@@ -37,6 +37,11 @@ describe('useResignedSession', () => {
   });
 
   it('marks the session once for refusals that come together, and says it was at this page (E73)', async () => {
+    server.use(
+      http.get('*/api/backend/auth/me', () =>
+        HttpResponse.json({ ...sessionUserFixture, rootPermissions: ['FIN-02.view'] }),
+      ),
+    );
     const { queryClient, router } = renderWithProviders(<Probe />, { route: '/system/users' });
     expect(
       await screen.findByText('Demo User at /system/users, frame data on'),
@@ -56,6 +61,7 @@ describe('useResignedSession', () => {
       hasResigned: true,
       activeCompany: null,
       permissions: [],
+      rootPermissions: [],
     });
 
     // Once the profile was opened, the same address is one opened.
