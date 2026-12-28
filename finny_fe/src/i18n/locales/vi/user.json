@@ -114,6 +114,7 @@
   "lock": {
     "title": "Khóa tài khoản",
     "confirm": "Khóa tài khoản {{name}}? {{sessions}} phiên đang mở sẽ bị kết thúc và khóa tạm được gỡ. Chủ tài khoản sẽ nhận email báo việc khóa.",
+    "reportViewerReminder": "Tài khoản này còn vai trò Xem báo cáo. Hãy gỡ ở màn hình Gán vai trò nếu người này đã xong việc",
     "submit": "Khóa",
     "submitting": "Đang khóa…",
     "done": "Đã khóa tài khoản {{name}}, kết thúc {{sessions}} phiên đăng nhập",

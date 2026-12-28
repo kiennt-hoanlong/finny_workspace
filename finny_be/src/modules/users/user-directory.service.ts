@@ -181,9 +181,10 @@ export class UserDirectoryService {
       this.loginAttempts.findLocks(account.email),
       this.scope.findReach(user, id),
     ]);
-    const [position, resignations] = await Promise.all([
+    const [position, resignations, hasEmployeeRecord] = await Promise.all([
       this.affiliations.findPosition(id, user.activeCompanyId),
       this.affiliations.findResignations(id),
+      this.affiliations.hasEmployeeRecord(id),
     ]);
     // A locked account is not "temporarily locked", whatever was typed against it since.
     const temporaryLocks = account.status === UserStatus.LOCKED ? [] : runningLocks;
@@ -218,6 +219,7 @@ export class UserDirectoryService {
         holdsEmailProtectedRole: EMAIL_PROTECTED_ROLES.some((role) => held.has(role)),
         isEmergencyLocked,
       }),
+      isReportViewerWithoutEmployee: held.has(ECompanyRole.ReportViewer) && !hasEmployeeRecord,
       lockBlockers,
       lastAdministratorOf:
         lockBlockers.find(({ kind }) => kind === ELastHolderKind.Administrator)?.companyNames ?? [],

@@ -446,6 +446,7 @@ export const userDetailSchema = z.strictObject({
     canEmergencyLock: z.boolean(),
     canEndSessions: z.boolean(),
   }),
+  isReportViewerWithoutEmployee: z.boolean(),
   lockBlockers: z.array(
     z.strictObject({ kind: z.enum(ELastHolderKind), companyNames: z.array(z.string()).min(1) }),
   ),

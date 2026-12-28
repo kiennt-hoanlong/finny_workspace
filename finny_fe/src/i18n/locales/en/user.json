@@ -114,6 +114,7 @@
   "lock": {
     "title": "Lock account",
     "confirm": "Lock the account of {{name}}? {{sessions}} open sessions will be ended and the temporary lock removed. The owner will be notified by email.",
+    "reportViewerReminder": "This account still holds the Report viewer role. Remove it on the Assign roles screen if this person has finished their work",
     "submit": "Lock",
     "submitting": "Locking…",
     "done": "Locked the account of {{name}} and ended {{sessions}} sessions",

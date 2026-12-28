@@ -124,6 +124,11 @@ export interface IUserDetail {
   openSessionCount: number;
   roles: IProfileRole[];
   actions: IUserActions;
+  /**
+   * Holds "Xem báo cáo" somewhere and has no employee record at any company, so no resignation
+   * will ever take the role away: the lock dialog reminds to remove it (UC 4.5 step 3, QT-02 e).
+   */
+  isReportViewerWithoutEmployee: boolean;
   /** Not empty: a manual lock is refused, for these reasons (UC 4.5, 2a and 2b). */
   lockBlockers: ILastHolder[];
   /** Companies left without an active administrator if this account is locked (emergency lock). */
