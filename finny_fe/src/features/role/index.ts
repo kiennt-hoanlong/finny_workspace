@@ -1,5 +1,6 @@
 export * from './api';
 export * from './components';
+export { COMPANY_ROLES_HASH } from './config';
 export { hasErrorText, isAccessRefused } from './format';
 export * from './hooks';
 export * from './queries';
