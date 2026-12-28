@@ -28,7 +28,10 @@ interface IPolicyTabProps extends IAccountingPolicyScreenProps {
  */
 export const PolicyTab = ({ company, loading, renderError }: IPolicyTabProps) => {
   const { t } = useTranslation('accountingPolicy');
-  const { data: years, failure } = useKeptRead(useFiscalYearListQuery({}));
+  const { data: years, failure } = useKeptRead(useFiscalYearListQuery({}), {
+    // The values changed for the year shown live below: they are not dropped for a list.
+    isKeptWhenRefused: true,
+  });
   const [params, setParams] = useAccountingPolicyParams();
   const leaving = useLeaveQuestion();
   const canOpenYear = usePermission(EAuditModule.Fin02, EPermissionAction.Create);

@@ -83,12 +83,12 @@ const FiscalYearListView = ({ rows }: { rows: IFiscalYearDetail[] }) => {
     const reminder = composeReminder(created);
     // UC 4.3 bước 7: the sentence, then the periods of the new year. The toast outlives this page;
     // in the state of the address the sentence would come back with a reload or "Back".
-    showToast(t('notice.opened', values));
     if (isLeft) {
-      // Wherever the user is by now, they are told, and stay there.
-      reminder.forEach((notice) => showToast(notice.text));
+      // Wherever the user is by now, they are told, and stay there. One toast: a second replaces it.
+      showToast(t('notice.opened', values), 'success', reminder[0]?.text);
       return;
     }
+    showToast(t('notice.opened', values));
     openPeriods(created, { notices: reminder });
   };
   const handleSaved = (saved: IFiscalYearDetail, before: IFiscalYearDetail, isSent: boolean) => {
