@@ -66,6 +66,12 @@ export interface ISessionState {
    */
   isAdministrator: boolean;
   /**
+   * Holds the Tổng giám đốc role at any company, and is active (FIN-01 QT-10a a, QT-10 b). The pages
+   * open the list of users to such a user without the View cell of FIN-01, for the emergency lock
+   * (QT-10a f). It only shows the way: the backend reads it again on every request.
+   */
+  isActiveDirector: boolean;
+  /**
    * FIN-01 QT-43.4 e: resigned at every company while the account is still open. The session only
    * reads "my profile" and logs out; every other request is refused with `RESIGNED_PROFILE_ONLY`.
    */

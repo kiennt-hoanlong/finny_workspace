@@ -70,12 +70,12 @@ Test e2e dựng app thật và gọi qua HTTP, chỉ thay phần gửi mail. Ch�
 | Endpoint | Quyền |
 |---|---|
 | `POST /api/v1/auth/login`, `/refresh` | public |
-| `POST /api/v1/auth/logout`, `GET /api/v1/auth/me` | đã đăng nhập |
+| `POST /api/v1/auth/logout`, `GET /api/v1/auth/me` | đã đăng nhập. `isActiveDirector` cho biết người dùng là Tổng giám đốc đang hoạt động, chỉ để giao diện hiện lối vào danh sách Người dùng |
 | `GET /api/v1/auth/session` | đã đăng nhập, kể cả bằng mật khẩu tạm. 204 khi phiên còn hiệu lực, không trả dữ liệu; tính là một thao tác |
 | `GET /api/v1/auth/companies`, `POST /api/v1/auth/active-company` `{ companyId }` | đã đăng nhập |
 | `POST /api/v1/auth/change-password` `{ currentPassword, newPassword }` | đã đăng nhập, kể cả bằng mật khẩu tạm. Đổi xong thì mọi phiên kết thúc |
 | `GET /api/v1/me/profile`, `PATCH /api/v1/me/profile` `{ phone, defaultCompanyId }`, `DELETE /api/v1/me/sessions/:id` | đã đăng nhập, không cần ô quyền nào |
-| `GET /api/v1/users?page=&limit=&q=&departmentId=&role=&status=` (`limit` tối đa 50), `GET /api/v1/users/filters` | ô Xem của FIN-01 |
+| `GET /api/v1/users?page=&limit=&q=&departmentId=&role=&status=` (`limit` tối đa 50), `GET /api/v1/users/filters` | ô Xem của FIN-01, hoặc Tổng giám đốc đang hoạt động: chỉ các tài khoản giữ vai trò Quản trị |
 | `GET /api/v1/users/:id` | ô Xem của FIN-01, hoặc Tổng giám đốc đang hoạt động xem tài khoản quản trị viên |
 | `POST /api/v1/users` `{ email, name, phone }` | ô Tạo của FIN-01 |
 | `PATCH /api/v1/users/:id` `{ email, name, phone, defaultCompanyId, updatedAt }` | ô Sửa của FIN-01; đổi email của người khác thì kèm mật khẩu hỏi lại |
@@ -144,7 +144,7 @@ Mặc định mọi route cần JWT; dùng `@Public()` để mở.
 - Việc nào xóa khóa tạm và số lần sai của một email (`LoginAttemptsService.clear`, `removeLocks`) thì sau khi transaction đã lưu phải gọi `LoginFailureWindowService.forget`.
 
 ### Người dùng (FIN-01 UC 4.4, 4.5)
-- Danh sách hiện người có vai trò tại pháp nhân đang làm việc và người chưa có vai trò ở đâu; Tổng giám đốc đang hoạt động thấy thêm mọi tài khoản giữ vai trò Quản trị. Xếp theo họ tên (collation `vi-x-icu`), tìm họ tên không phân biệt dấu và chữ hoa (`unaccent`), tìm email theo một phần.
+- Danh sách hiện người có vai trò tại pháp nhân đang làm việc và người chưa có vai trò ở đâu; Tổng giám đốc đang hoạt động thấy thêm mọi tài khoản giữ vai trò Quản trị. Tổng giám đốc đang hoạt động không có ô Xem tại pháp nhân đang làm việc chỉ thấy các tài khoản Quản trị đó, kể cả khi tìm, lọc và đếm; tùy chọn của bộ lọc chỉ gồm phòng ban, vai trò của chính các tài khoản này tại pháp nhân đang làm việc (QT-10a f). `UserScopeService.findListScope` quyết định ở mỗi request, mặc định từ chối. Xếp theo họ tên (collation `vi-x-icu`), tìm họ tên không phân biệt dấu và chữ hoa (`unaccent`), tìm email theo một phần.
 - Trạng thái `TEMP_LOCKED` không lưu trên tài khoản: tài khoản chưa khóa và có ít nhất một cặp email, IP đang bị khóa tạm.
 - Route sửa, cấp lại, khóa, mở khóa, gỡ khóa tạm chỉ tác động được tài khoản trong danh sách của pháp nhân đang làm việc; tài khoản khác trả 404.
 - `GET /users/:id` trả kèm `actions` (nút nào được hiện với người gọi), `lockBlockers` (lý do khóa tay bị chặn) và `lastAdministratorOf`.

@@ -6,6 +6,7 @@ import { cn, Select, SelectOption } from '@mindra-ui';
 
 import { useUserFiltersQuery, useUserListParams } from '../hooks';
 import { userListSearchParams } from '../search-params';
+import { UserFiltersFailure, UserOptionFilter } from './user-filters';
 import { UserSearchInput } from './user-search-input';
 import styles from './user.module.css';
 
@@ -26,9 +27,11 @@ export const UserListToolbar = () => {
   return (
     <div className={styles.toolbar}>
       <UserSearchInput className={styles.search} />
-      <Select
+      <UserOptionFilter
         aria-label={t('list.filter.department')}
         className={cn(styles.filter, styles.wideFilter)}
+        composeText={(value) => t('list.filter.departmentValue', { value })}
+        offered={filters?.departments.map(({ id }) => id)}
         value={departmentId ?? ALL}
         onChange={(event) => {
           void setParams({ departmentId: event.target.value || null, page: null });
@@ -42,10 +45,12 @@ export const UserListToolbar = () => {
             {t('list.filter.departmentValue', { value: name })}
           </SelectOption>
         ))}
-      </Select>
-      <Select
+      </UserOptionFilter>
+      <UserOptionFilter
         aria-label={t('list.filter.role')}
         className={cn(styles.filter, styles.wideFilter)}
+        composeText={(value) => t('list.filter.roleValue', { value })}
+        offered={filters?.roles.map((option) => option.role)}
         value={role ?? ALL}
         onChange={(event) => {
           const next = userListSearchParams.role.parse(event.target.value);
@@ -58,7 +63,7 @@ export const UserListToolbar = () => {
             {t('list.filter.roleValue', { value: nameOf(option.role, option.roleName) })}
           </SelectOption>
         ))}
-      </Select>
+      </UserOptionFilter>
       <Select
         aria-label={t('list.filter.status')}
         className={cn(styles.filter, styles.statusFilter)}
@@ -75,6 +80,7 @@ export const UserListToolbar = () => {
           </SelectOption>
         ))}
       </Select>
+      <UserFiltersFailure />
     </div>
   );
 };

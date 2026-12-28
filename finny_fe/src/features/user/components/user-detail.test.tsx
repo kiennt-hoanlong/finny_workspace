@@ -958,11 +958,14 @@ describe('UserDetail', () => {
       expect(css).toMatch(/\.detail\[hidden\]\s*\{\s*display:\s*none;/);
     });
 
-    it('has no history for someone who opens the page without the View cell (R24)', async () => {
+    it('has neither history nor roles for someone who opens the page without the View cell (R24, H46)', async () => {
       await renderAccount(withActions({ canEmergencyLock: true }));
 
       expect(await screen.findByRole('region', { name: 'Thông tin' })).toBeInTheDocument();
       expect(screen.queryByRole('tab')).not.toBeInTheDocument();
+      expect(
+        screen.queryByRole('region', { name: 'Vai trò theo pháp nhân' }),
+      ).not.toBeInTheDocument();
       expect(actionNames()).toEqual(['Khóa khẩn']);
     });
 

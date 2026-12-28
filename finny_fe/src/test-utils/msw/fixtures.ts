@@ -343,6 +343,7 @@ export const sessionUserFixture: TAuthUser = {
   mustChangePassword: false,
   permissions: [],
   isAdministrator: false,
+  isActiveDirector: false,
   hasResigned: false,
 };
 

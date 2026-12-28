@@ -54,6 +54,7 @@
     "back": "Back to home"
   },
   "loading": "Loading…",
+  "unnamed": "—",
   "language": "Language",
   "auth": {
     "title": "Log in",

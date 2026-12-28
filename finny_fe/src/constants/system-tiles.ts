@@ -25,6 +25,8 @@ export interface ISystemTile {
   icon: (props: TIconProps) => ReactNode;
   /** The tile shows to a user who may View this permission module (FIN-01 QT-33). */
   viewModule: EAuditModule;
+  /** The tile also shows to an active director, without the cell (FIN-01 QT-10a f). */
+  isForActiveDirector?: boolean;
   /** Where the tile leads. A tile without it is not shown: its screen does not exist yet. */
   path?: string;
 }
@@ -50,7 +52,10 @@ const tile = (
 });
 
 /** Two of the FIN-01 screens: the home page of Quản trị leads to them as well (BA, issue #114). */
-export const USERS_TILE = tile('users', UsersIcon, EAuditModule.Fin01, APP_PATHS.users);
+export const USERS_TILE: ISystemTile = {
+  ...tile('users', UsersIcon, EAuditModule.Fin01, APP_PATHS.users),
+  isForActiveDirector: true,
+};
 export const COMPANIES_TILE = tile(
   'companies',
   BuildingIcon,
@@ -104,6 +109,8 @@ export interface IAdminTab {
    * bước 4).
    */
   viewModule: EAuditModule | null;
+  /** The tab also shows to an active director, without the cell (FIN-01 QT-10a f). */
+  isForActiveDirector?: boolean;
 }
 
 /**
@@ -116,6 +123,7 @@ export const ADMIN_TABS: IAdminTab[] = [
     labelKey: 'admin.tab.users',
     path: APP_PATHS.users,
     viewModule: EAuditModule.Fin01,
+    isForActiveDirector: true,
   },
   {
     id: 'companies',

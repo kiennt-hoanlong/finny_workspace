@@ -67,6 +67,13 @@ describe('getVisibleModules', () => {
     expect(getVisibleModules(MENU, [], false).map(({ id }) => id)).toEqual(['overview']);
   });
 
+  it('opens the system module, and no other, to an active director without a cell (US-06 H41, R34)', () => {
+    const idsOf = (isActiveDirector: boolean): string[] =>
+      getVisibleModules(MENU, [], false, isActiveDirector).map(({ id }) => id);
+    expect(idsOf(true)).toEqual(['overview', 'system']);
+    expect(idsOf(false)).toEqual(['overview']);
+  });
+
   it('keeps the order of the menu for a user who may open everything', () => {
     const all = [view(EAuditModule.Fin03), view(EAuditModule.Fin13), view(EAuditModule.Fin01)];
     expect(idsFor(all, SIDEBAR_MODULES)).toEqual(SIDEBAR_MODULES.map(({ id }) => id));
@@ -130,6 +137,15 @@ describe('getVisibleSystemSections', () => {
     );
   });
 
+  it('shows the tile of the users alone to an active director without a cell (US-06 H41)', () => {
+    const idsOf = (isActiveDirector: boolean): string[] =>
+      getVisibleSystemSections(SYSTEM_SECTIONS, [], isActiveDirector).flatMap(({ tiles }) =>
+        tiles.map(({ id }) => id),
+      );
+    expect(idsOf(true)).toEqual(['users']);
+    expect(idsOf(false)).toEqual([]);
+  });
+
   it('leaves out a tile without a path and a section without a visible tile', () => {
     const sections = getVisibleSystemSections(sectionsWith(EAuditModule.Fin04), [
       view(EAuditModule.Fin04),
@@ -166,6 +182,16 @@ describe('getVisibleAdminTabs', () => {
     expect(
       getVisibleAdminTabs(ADMIN_TABS, [view(EAuditModule.Fin01)], false).map(({ id }) => id),
     ).not.toContain('ceoApprovals');
+  });
+});
+
+describe('getVisibleAdminTabs for an active director without a cell', () => {
+  it('shows the tab of the users, and no other of FIN-01 (US-06 H41)', () => {
+    const idsOf = (isParticipant: boolean, isActiveDirector: boolean): string[] =>
+      getVisibleAdminTabs(ADMIN_TABS, [], isParticipant, isActiveDirector).map(({ id }) => id);
+    expect(idsOf(false, true)).toEqual(['users']);
+    expect(idsOf(true, true)).toEqual(['users', 'ceoApprovals']);
+    expect(idsOf(false, false)).toEqual([]);
   });
 });
 

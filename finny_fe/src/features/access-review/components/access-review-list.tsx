@@ -1,9 +1,11 @@
 import { useTranslation } from 'react-i18next';
 
+import { useRereadLostFilters } from '@/features/list-filter';
 import { isApiError } from '@/lib';
 import { Card, cn, FileCheckIcon } from '@mindra-ui';
 
 import { useAccessReviewParams, useAccessReviewQuery } from '../hooks';
+import { accessReviewKeys } from '../queries';
 import { toAccessReviewQuery } from '../search-params';
 import { AccessReviewCardList } from './access-review-card-list';
 import { AccessReviewTable } from './access-review-table';
@@ -21,6 +23,7 @@ export const AccessReviewList = ({ loading, renderError }: IReviewListProps) => 
   const { t } = useTranslation('accessReview');
   const [params, setParams] = useAccessReviewParams();
   const query = useAccessReviewQuery(toAccessReviewQuery(params));
+  const rereadLostFilters = useRereadLostFilters(accessReviewKeys.filters());
 
   if (query.isPending) return loading;
   if (query.isError) {
@@ -28,6 +31,7 @@ export const AccessReviewList = ({ loading, renderError }: IReviewListProps) => 
     return renderError({
       onRetry: () => {
         void query.refetch();
+        rereadLostFilters();
       },
       requestId,
     });

@@ -296,19 +296,22 @@ export class AuthService {
   /**
    * The cells the session lists, for the pages to hide what the user may not do. The guards read
    * the matrix itself; only FIN-03's rule for an administrator is applied here as well (FIN-03 §1),
-   * and the session says the user is one, for the pages to give that reason.
+   * and the session says the user is one, for the pages to give that reason. It also says who is an
+   * active director, for the way to the list of users (FIN-01 QT-10a f).
    */
   private async sessionAccess(
     userId: string,
     companyId: string | null,
-  ): Promise<Pick<ISessionState, 'permissions' | 'isAdministrator'>> {
-    const [held, isAdministrator] = await Promise.all([
+  ): Promise<Pick<ISessionState, 'permissions' | 'isAdministrator' | 'isActiveDirector'>> {
+    const [held, isAdministrator, isActiveDirector] = await Promise.all([
       this.permissions.findHeld(userId, companyId),
       this.workingCompany.isAdministrator(userId),
+      this.workingCompany.isActiveDirector(userId),
     ]);
     return {
       permissions: isAdministrator ? withoutPartnerWrites(held) : held,
       isAdministrator,
+      isActiveDirector,
     };
   }
 

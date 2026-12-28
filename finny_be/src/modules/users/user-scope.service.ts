@@ -15,7 +15,7 @@ import { IAuthUser } from '../../common/interfaces/auth-user.interface';
 import { PrismaService } from '../../database/prisma.service';
 import { PermissionsService } from '../access-control/permissions.service';
 import { AuditLogService } from '../audit-log/audit-log.service';
-import { ACTIVE_USER_WHERE } from './active-user';
+import { WorkingCompanyService } from '../auth/working-company.service';
 
 export const ADMINISTRATOR_WHERE = {
   companyRoles: { some: { role: CompanyRole.COMPANY_ADMIN } },
@@ -47,6 +47,14 @@ export interface IViewer {
   isActiveDirector: boolean;
 }
 
+/** Whose accounts the list of users holds for a caller. With neither, it holds nobody. */
+export interface IListScope {
+  /** The accounts administered from the working company (Bảng 3.8). */
+  hasCompanyAccounts: boolean;
+  /** Whoever holds the administrator role at any company (QT-10a f). */
+  hasAdministrators: boolean;
+}
+
 /** Which accounts a caller reaches, by the working company and by QT-10a. */
 @Injectable()
 export class UserScopeService {
@@ -54,17 +62,12 @@ export class UserScopeService {
     private readonly prisma: PrismaService,
     private readonly permissions: PermissionsService,
     private readonly auditLog: AuditLogService,
+    private readonly workingCompany: WorkingCompanyService,
   ) {}
 
-  /** FIN-01 QT-10a a: holds the director role at any company, and is active (QT-10 b). */
-  async isActiveDirector(
-    userId: string,
-    client: Prisma.TransactionClient = this.prisma,
-  ): Promise<boolean> {
-    const held = await client.userCompanyRole.count({
-      where: { userId, role: CompanyRole.CEO, user: ACTIVE_USER_WHERE },
-    });
-    return held > 0;
+  /** The one meaning of an active director, which the session tells the pages as well. */
+  isActiveDirector(userId: string): Promise<boolean> {
+    return this.workingCompany.isActiveDirector(userId);
   }
 
   async describe(user: IAuthUser): Promise<IViewer> {
@@ -109,6 +112,23 @@ export class UserScopeService {
     };
   }
 
+  /**
+   * Whose accounts the list and its filters hold, read again on every request. The View cell at the
+   * working company opens the list of that company, with the administrators of the others for an
+   * active director. Without the cell an active director "at any working company" gets the
+   * administrators alone (QT-10a f). Everyone else is refused, and that is logged.
+   */
+  async findListScope(user: IAuthUser, audit: IAuditContext, path: string): Promise<IListScope> {
+    const { held, isActiveDirector } = await this.describe(user);
+    if (hasPermission(held, EAuditModule.Fin01, EPermissionAction.View)) {
+      return { hasCompanyAccounts: true, hasAdministrators: isActiveDirector };
+    }
+    if (isActiveDirector && user.activeCompanyId !== null) {
+      return { hasCompanyAccounts: false, hasAdministrators: true };
+    }
+    return this.refuseView(audit, path);
+  }
+
   /** For a route that changes an account: the same answer for "elsewhere" and "nowhere". */
   async assertChangeable(user: IAuthUser, id: string): Promise<void> {
     if (!(await this.findReach(user, id)).isChangeable) {
@@ -144,17 +164,7 @@ export class UserScopeService {
     if (hasView) {
       throw new NotFoundException('User not found');
     }
-    await this.auditLog.recordRejection(audit, {
-      path,
-      attempted: composePermissionCode(EAuditModule.Fin01, EPermissionAction.View),
-      reason: EAuditRejectionReason.MissingPermission,
-      module: EAuditModule.Fin01,
-    });
-    throw new AppException(
-      HttpStatus.FORBIDDEN,
-      EApiErrorCode.PermissionDenied,
-      'You do not have permission to do this',
-    );
+    return this.refuseView(audit, path);
   }
 
   /**
@@ -167,6 +177,21 @@ export class UserScopeService {
       select: { name: true },
     });
     return name;
+  }
+
+  /** Logs that the View cell is missing, as the access guard does, then refuses. */
+  private async refuseView(audit: IAuditContext, path: string): Promise<never> {
+    await this.auditLog.recordRejection(audit, {
+      path,
+      attempted: composePermissionCode(EAuditModule.Fin01, EPermissionAction.View),
+      reason: EAuditRejectionReason.MissingPermission,
+      module: EAuditModule.Fin01,
+    });
+    throw new AppException(
+      HttpStatus.FORBIDDEN,
+      EApiErrorCode.PermissionDenied,
+      'You do not have permission to do this',
+    );
   }
 
   /** The account holds a role at a company where the caller holds the View cell of FIN-01. */

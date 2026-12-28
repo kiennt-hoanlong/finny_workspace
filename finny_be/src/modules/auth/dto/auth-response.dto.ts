@@ -51,6 +51,13 @@ export class SessionUserResponseDto extends UserResponseDto implements TSessionU
 
   @ApiProperty({
     description:
+      'Holds the Tổng giám đốc role at any company and is active: the pages show the way to the ' +
+      'list of administrators without the View cell of FIN-01 (FIN-01 QT-10a f)',
+  })
+  isActiveDirector!: boolean;
+
+  @ApiProperty({
+    description:
       'Resigned at every company while the account is still open (FIN-01 QT-43.4 e): no company, no ' +
       'permission, and every request but the profile and logging out answers RESIGNED_PROFILE_ONLY',
   })

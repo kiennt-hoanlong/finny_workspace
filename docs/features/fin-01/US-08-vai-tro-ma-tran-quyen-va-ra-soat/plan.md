@@ -211,6 +211,12 @@ Thay quyết định cũ "Lọc Người dùng ở tab Phiên đăng nhập: ch�
 
 Câu 12, 13, 14 của story: chủ dự án chốt 2026-12-25, theo đề xuất; không hỏi BA. Câu 7 của US-06: BA trả lời issue #129 ở finny-tai-lieu-ba (25/12/2026), áp cả năm màn.
 
+### Bổ sung TASK-1360 (2026-12-28): lần đọc bộ lọc của Rà soát quyền bị lỗi
+
+| # | Việc | TC | File |
+| - | ---- | -- | ---- |
+| 1 | Hai ô lọc Pháp nhân, Vai trò báo lỗi đọc và có nút đọc lại, dùng chung với danh sách Người dùng (US-06 E47). Mã E92 vì PR #192 đã dùng E90, E91 | E92 | `finny_fe/src/features/list-filter/`, `features/access-review/components/access-review-filters.tsx`, `access-review-toolbar.tsx`, `access-review-list.tsx`, `pages/list-filters-failure.test.tsx` |
+
 ### Khi làm (2026-12-25)
 
 - Đường đọc lịch sử nằm ở `RoleDefinitionsService.findHistory`: `RoleDirectoryService` là khối vai trò ở trang người dùng, không phải danh mục vai trò.

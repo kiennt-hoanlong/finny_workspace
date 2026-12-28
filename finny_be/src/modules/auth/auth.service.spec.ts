@@ -102,6 +102,7 @@ describe('AuthService', () => {
     findById: jest.fn(),
     findRoleCompanyIds: jest.fn(),
     isAdministrator: jest.fn(),
+    isActiveDirector: jest.fn(),
   };
   const permissions = { findHeld: jest.fn() };
   const notifications = { record: jest.fn(), dispatch: jest.fn(), hasRecent: jest.fn() };
@@ -133,6 +134,7 @@ describe('AuthService', () => {
     workingCompany.chooseAtLogin.mockResolvedValue({ activeCompany: company, notice: null });
     workingCompany.findRoleCompanyIds.mockResolvedValue([]);
     workingCompany.isAdministrator.mockResolvedValue(false);
+    workingCompany.isActiveDirector.mockResolvedValue(false);
     users.hasResigned.mockResolvedValue(false);
     permissions.findHeld.mockResolvedValue(['FIN-01.view']);
     notifications.record.mockResolvedValue('notice-1');
@@ -399,6 +401,7 @@ describe('AuthService', () => {
             activeCompany: company,
             permissions: ['FIN-01.view'],
             isAdministrator: false,
+            isActiveDirector: false,
             mustChangePassword: false,
             hasResigned: false,
           },
@@ -805,6 +808,17 @@ describe('AuthService', () => {
         permissions: ['FIN-01.view', 'FIN-03.export', 'FIN-03.view'],
         isAdministrator: true,
       });
+    });
+
+    it('says that the user is an active director (FIN-01 QT-10a f)', async () => {
+      sessions.switchCompany.mockResolvedValue(true);
+      workingCompany.findById.mockResolvedValue(company);
+      workingCompany.isActiveDirector.mockResolvedValue(true);
+
+      await expect(service.switchCompany(caller, company.id)).resolves.toMatchObject({
+        isActiveDirector: true,
+      });
+      expect(workingCompany.isActiveDirector).toHaveBeenCalledWith(account.id);
     });
 
     it('refuses when the session did not move: the user holds no role there', async () => {

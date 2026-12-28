@@ -4,7 +4,13 @@ import { EAuditModule, EPermissionAction } from '@finny/shared';
 import { useTranslation } from 'react-i18next';
 
 import { ErrorState, ListSkeleton, PageTitle } from '@/components/common';
-import { AdminTabs, CanWrite, PermissionGate } from '@/features/access';
+import {
+  AdminTabs,
+  CanWrite,
+  PermissionGate,
+  useIsActiveDirector,
+  usePermission,
+} from '@/features/access';
 import { useSessionQuery } from '@/features/auth';
 import { CreateUserDialog, UserBreadcrumb, UserList, UserListToolbar } from '@/features/user';
 import { Badge, Button, cn } from '@mindra-ui';
@@ -17,6 +23,8 @@ const LOADING_ROWS = 5;
 const UsersContent = () => {
   const { t } = useTranslation('user');
   const company = useSessionQuery().data?.activeCompany;
+  // Without the cell the list is of the administrators of every company, not of this one.
+  const isOfCompany = usePermission(EAuditModule.Fin01, EPermissionAction.View);
   const [isCreating, setIsCreating] = useState(false);
 
   return (
@@ -26,7 +34,7 @@ const UsersContent = () => {
       <AdminTabs />
       <header className={styles.header}>
         <h1 className={cn(styles.title, 'mindra-text-xl-semibold')}>{t('list.title')}</h1>
-        {company ? (
+        {company && isOfCompany ? (
           <Badge variant="secondary">{t('list.atCompany', { company: company.name })}</Badge>
         ) : null}
         <CanWrite action={EPermissionAction.Create} module={EAuditModule.Fin01}>
@@ -50,9 +58,19 @@ const UsersContent = () => {
 /**
  * FIN-01 UC 4.4, main flow "Xem danh sách" (Figma 736:264241). Open to a user with View on
  * FIN-01 at the working company; "Thêm người dùng", a dialog over the list, also needs Create.
+ * Without the cell it is open to an active director, whom the server then answers with the
+ * administrators alone, to lock one in an emergency (QT-10a f).
  */
-export const UsersPage = () => (
-  <PermissionGate action={EPermissionAction.View} module={EAuditModule.Fin01}>
-    <UsersContent />
-  </PermissionGate>
-);
+export const UsersPage = () => {
+  const isActiveDirector = useIsActiveDirector();
+
+  return (
+    <PermissionGate
+      action={EPermissionAction.View}
+      isOpenWithoutCell={isActiveDirector}
+      module={EAuditModule.Fin01}
+    >
+      <UsersContent />
+    </PermissionGate>
+  );
+};

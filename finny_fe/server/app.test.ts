@@ -31,6 +31,7 @@ const user = {
   mustChangePassword: false,
   permissions: ['FIN-01.view'],
   isAdministrator: false,
+  isActiveDirector: false,
   hasResigned: false,
 };
 const credentials = { email: user.email, password: 'password123' };
@@ -115,6 +116,32 @@ describe('POST /api/auth/login', () => {
     const response = await post('/api/auth/login', { body: credentials });
 
     expect(await response.json()).toEqual({ user: { ...user, hasResigned: told }, notice });
+  });
+
+  it.each([
+    ['what the backend says', { isActiveDirector: true }, true],
+    ['no, for a backend from before the field', { isActiveDirector: undefined }, false],
+  ])('tells whether the user is an active director: %s (US-06 E46)', async (_what, sent, told) => {
+    server.use(
+      http.post(`${API}/auth/login`, () =>
+        HttpResponse.json({
+          success: true,
+          data: {
+            user: { ...user, ...sent },
+            notice: null,
+            accessToken: 'a-1',
+            refreshToken: 'r-1',
+          },
+        }),
+      ),
+    );
+
+    const response = await post('/api/auth/login', { body: credentials });
+
+    expect(await response.json()).toEqual({
+      user: { ...user, isActiveDirector: told },
+      notice: null,
+    });
   });
 
   it.each([EApiErrorCode.LoginLocked, EApiErrorCode.LoginLockStarted])(

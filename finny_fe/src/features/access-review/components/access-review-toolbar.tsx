@@ -6,6 +6,7 @@ import { Checkbox, Select, SelectOption } from '@mindra-ui';
 
 import { useAccessReviewFiltersQuery, useAccessReviewParams } from '../hooks';
 import { accessReviewSearchParams } from '../search-params';
+import { ReviewFiltersFailure, ReviewOptionFilter } from './access-review-filters';
 import styles from './access-review.module.css';
 
 /** Value of the option that keeps everything: a select has no `null`. */
@@ -24,9 +25,11 @@ export const AccessReviewToolbar = () => {
 
   return (
     <div className={styles.toolbar}>
-      <Select
+      <ReviewOptionFilter
         aria-label={t('review.filter.company')}
         className={styles.filter}
+        composeText={(value) => t('review.filter.companyValue', { value })}
+        offered={filters?.companies.map(({ id }) => id)}
         value={companyId ?? ALL}
         onChange={(event) => {
           void setParams({ companyId: event.target.value || null, page: null });
@@ -40,10 +43,12 @@ export const AccessReviewToolbar = () => {
             {t('review.filter.companyValue', { value: name })}
           </SelectOption>
         ))}
-      </Select>
-      <Select
+      </ReviewOptionFilter>
+      <ReviewOptionFilter
         aria-label={t('review.filter.role')}
         className={styles.filter}
+        composeText={(value) => t('review.filter.roleValue', { value })}
+        offered={filters?.roles.map((option) => option.role)}
         value={role ?? ALL}
         onChange={(event) => {
           const next = accessReviewSearchParams.role.parse(event.target.value);
@@ -56,7 +61,7 @@ export const AccessReviewToolbar = () => {
             {t('review.filter.roleValue', { value: nameOf(option.role, option.name) })}
           </SelectOption>
         ))}
-      </Select>
+      </ReviewOptionFilter>
       <Select
         aria-label={t('review.filter.accountStatus')}
         className={styles.filter}
@@ -84,6 +89,7 @@ export const AccessReviewToolbar = () => {
         />
         <span className="mindra-text-sm-medium">{t('review.filter.onlyAttention')}</span>
       </label>
+      <ReviewFiltersFailure />
     </div>
   );
 };
