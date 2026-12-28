@@ -1,4 +1,4 @@
-Last run: 2026-12-28 (biểu mẫu báo đủ lỗi 28/12/2026: case mới H28, H29, H30, E30, E31, E32, E33, E34, E35, E36, R62, R63, R64). Trước đó: 2026-12-28 (rà soát 28/12/2026: ô ngày không hợp lệ, case mới H25 đến H27, E27 đến E29, R51 đến R54). Trước đó: 2026-12-28 (giữ dữ liệu đang nhập 28/12/2026: case mới R50). Trước đó: 2026-12-28 (sửa lỗi rà soát 28/12/2026: case mới H24, E26). Trước đó: 2026-12-22
+Last run: 2026-12-28 (báo mọi ô sai cùng lúc: case mới R61). Trước đó: 2026-12-28 (biểu mẫu báo đủ lỗi 28/12/2026: case mới H28, H29, H30, E30, E31, E32, E33, E34, E35, E36, R62, R63, R64). Trước đó: 2026-12-28 (rà soát 28/12/2026: ô ngày không hợp lệ, case mới H25 đến H27, E27 đến E29, R51 đến R54). Trước đó: 2026-12-28 (giữ dữ liệu đang nhập 28/12/2026: case mới R50). Trước đó: 2026-12-28 (sửa lỗi rà soát 28/12/2026: case mới H24, E26). Trước đó: 2026-12-22
 Last synced: 2026-12-28
 
 <!-- Mode: Mixed (Browser cho màn hình, Integration cho lệnh gửi thẳng, ô chọn FIN-13 và case đồng thời) -->
@@ -176,6 +176,7 @@ Dữ liệu của H25 đến H27, E27 đến E29, R51 đến R54 (rà soát 28/1
 | R62 | V9, MSG-CHUNG-35 (biểu mẫu báo đủ lỗi 28/12/2026) | Chi tiết dự án, mất mạng; bấm "Thêm hạng mục con". Cách kiểm: Trình duyệt + Test (`fin02-choices.test.tsx`) | Biểu mẫu mở, trong hộp có MSG-CHUNG-35 và "Tải lại"; không có câu "Dữ liệu chưa được lưu" | PASS | artifacts/R62-buoc-1-mat-mang.png |
 | R63 | V9 (biểu mẫu báo đủ lỗi 28/12/2026) | Lần đọc danh sách chọn trả dữ liệu sai dạng. Cách kiểm: Test (`fin02-choices.test.tsx`) | Câu lỗi của màn kèm "Tải lại" trong biểu mẫu; biểu mẫu không vỡ | PASS |  |
 | R64 | V21 (biểu mẫu báo đủ lỗi 28/12/2026) | Gửi thẳng mã dự án 31 ký tự tới máy chủ. Cách kiểm: Test e2e (`projects.e2e-spec.ts`) | Từ chối như trước lần sửa này; không lưu | PASS |  |
+| R61 | Bảng 4.15 dòng 5, FIN-01 mục 6 dòng 8 (báo mọi ô sai cùng lúc, 28/12/2026) | Sửa dự án, máy chủ từ chối người quản lý vì không còn chọn được; lần khác từ chối vì bỏ trống Khách hàng (R17). Cách kiểm: Test (`projects-page.test.tsx`) | Ô Người quản lý dự án, ô Khách hàng đỏ, câu nằm dưới ô | PASS |  |
 
 ## Ảnh chụp
 
@@ -210,3 +211,4 @@ Dữ liệu của H25 đến H27, E27 đến E29, R51 đến R54 (rà soát 28/1
 - Rà soát 28/12/2026, ô ngày không hợp lệ (H25 đến H27, E27 đến E29, R51 đến R54):
   - Chạy trên Chrome với máy chủ và Postgres thật ngày 28/12/2026: R51, R53, E27, H26, H25 (chỉ Ngày kết thúc), H27. Các case khác chỉ có test tự động.
   - H27: ngày chọn từ lịch là 28/12/2026, trước Ngày bắt đầu của dữ liệu dựng, nên câu MSG-CHUNG-16 mất và hiện câu so hai ngày; phần lưu được kiểm bằng test tự động.
+- Báo mọi ô sai cùng lúc, 28/12/2026 (FIN-01 mục 6 dòng 8): chạy trên app dựng tại chỗ (Postgres 17, dữ liệu từ lệnh setup), Kế toán trưởng của Hoàn Long. Hạng mục con (R22) vốn đã báo đủ Mã, Tên, Loại chi phí cùng lúc, chỉ thêm test. Khách hàng, Người quản lý chỉ máy chủ biết còn chọn được hay không nên chỉ sửa viền đỏ.

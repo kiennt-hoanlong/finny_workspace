@@ -219,7 +219,7 @@ describe('Chính sách kế toán (FIN-02 UC 4.7)', () => {
     ).toBeInTheDocument();
   });
 
-  it('R71: every empty field is marked and named by one "Lưu"', async () => {
+  it('R111: every empty field is marked and named by one "Lưu"', async () => {
     serve({ regulations: [] });
     renderFin02App({ routes, route: REGULATIONS, actions: ALL });
     await userEvent.click(await screen.findByRole('button', { name: 'Thêm quy chế' }));
@@ -235,7 +235,7 @@ describe('Chính sách kế toán (FIN-02 UC 4.7)', () => {
     });
   });
 
-  it('R07, R72: the number box stops at 50 characters and says when a paste was cut', async () => {
+  it('R07, R112: the number box stops at 50 characters and says when a paste was cut', async () => {
     serve({ regulations: [] });
     renderFin02App({ routes, route: REGULATIONS, actions: ALL });
     await userEvent.click(await screen.findByRole('button', { name: 'Thêm quy chế' }));

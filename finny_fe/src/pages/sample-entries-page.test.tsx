@@ -330,7 +330,7 @@ describe('SampleEntriesPage (FIN-02 UC 4.11)', () => {
     expect(sent).toEqual([]);
   });
 
-  it('R61 one "Lưu" names the code, the name and the missing lines at once', async () => {
+  it('R71 one "Lưu" names the code, the name and the missing lines at once', async () => {
     renderEntries();
     const sent = countSaves();
     const dialog = await openAddForm();
@@ -450,7 +450,7 @@ describe('SampleEntriesPage (FIN-02 UC 4.11)', () => {
       expect(sent).toEqual([]);
     });
 
-    it('R62 one "Lưu" names the name, an empty number, numbers used twice and missing accounts', async () => {
+    it('R72 one "Lưu" names the name, an empty number, numbers used twice and missing accounts', async () => {
       const { dialog, sent, type, areInvalid, areAccountsInvalid } = await openWithLines();
       await type(0, '');
       await type(2, '4');

@@ -418,7 +418,7 @@ describe('Danh mục › Dự án (FIN-02 UC 4.15)', () => {
       expect(customer).toBeInvalid();
     });
 
-    it('R50 marks the manager who can no longer be chosen', async () => {
+    it('R61 marks the manager who can no longer be chosen', async () => {
       renderProjects([DA01]);
       server.use(
         http.patch('*/api/backend/projects/:id', () =>

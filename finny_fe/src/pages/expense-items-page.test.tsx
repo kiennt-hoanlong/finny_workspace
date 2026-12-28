@@ -306,7 +306,7 @@ describe('Danh mục › Hạng mục chi phí (FIN-02 UC 4.8, 4.9)', () => {
     ).toBeInTheDocument();
   });
 
-  describe('R65 the account does not fit the nature (5e, 5g)', () => {
+  describe('R71 the account does not fit the nature (5e, 5g)', () => {
     const NOT_FOR_NATURE = /^Hạng mục bán hàng, quản lý không dùng tài khoản 154, 632/;
     const NEEDS_811 = /^Hạng mục chi phí khác chỉ dùng tài khoản thuộc 811/;
 
@@ -366,7 +366,7 @@ describe('Danh mục › Hạng mục chi phí (FIN-02 UC 4.8, 4.9)', () => {
       await waitFor(() => expect(account).not.toBeInvalid());
     });
 
-    it('E34 keeps the refusal of the backend about an account that did not change', async () => {
+    it('E41 keeps the refusal of the backend about an account that did not change', async () => {
       const { dialog, account, save, sent } = await openWithAccounts();
       await userEvent.type(within(dialog).getByLabelText('Mã hạng mục'), 'VP-P');
       await userEvent.type(within(dialog).getByLabelText('Tên hạng mục'), 'Phạt');
@@ -382,7 +382,7 @@ describe('Danh mục › Hạng mục chi phí (FIN-02 UC 4.8, 4.9)', () => {
     });
   });
 
-  it('R66 names an empty order of a document and the missing cost element at once', async () => {
+  it('R72 names an empty order of a document and the missing cost element at once', async () => {
     renderExpenseItems([VP]);
     await rowOf('VP');
     await userEvent.click(screen.getByRole('button', { name: 'Thêm hạng mục' }));
