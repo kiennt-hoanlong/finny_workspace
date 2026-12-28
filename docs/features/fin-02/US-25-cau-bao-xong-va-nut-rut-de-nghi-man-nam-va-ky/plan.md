@@ -9,6 +9,7 @@ Trạng thái: đã sửa code 28/12/2026. Nhánh `fix/fin-02-year-screen-notice
 | 3 | V11 | Như việc 2 cho tài khoản và xuất Excel; thao tác xong bỏ cả câu lỗi của lần xuất trước | H02, H07, E05, E06, R04 | `account/components/account-screen.tsx`, `account/use-account-export.ts` |
 | 4 | T6 | Nút theo `canWithdraw` của API và công ty đang hoạt động, như bảng kỳ | H08, H09, R02, R03 | `fiscal-year/components/fiscal-year-row-actions.tsx`, `fiscal-year-table.tsx` |
 | 5 | T10 | Thêm khóa `dialog.openFirstLockedDescription` | H10, E07 | `fiscal-year/components/fiscal-year-form-dialog.tsx`, hai file locale |
+| 6 | V5 (phần kỳ) | Pháp nhân ngừng hoạt động: dùng câu chung `company.inactiveNotice` thay câu cũ | R05, R06 | `fiscal-year/period-error-text.ts` |
 
 Thời gian 5 giây là `TOAST_DURATION_MS` có sẵn của mindra-ui. Backend không đổi: `POST /approvals/:id/withdraw` không đòi quyền riêng, chỉ nhận người đề nghị (người khác nhận 404, hoặc 403 `ApprovalNotRequester` nếu là người quyết định).
 

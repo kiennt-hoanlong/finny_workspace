@@ -172,6 +172,21 @@ describe('Mở lại kỳ (FIN-02 UC 4.4 luồng mở lại; Figma 743:101845)',
     expect(screen.getByRole('combobox', { name: 'Trạng thái' })).toHaveTextContent('Tất cả');
   });
 
+  it('US-25 R06 a company gone inactive meanwhile is named (MSG-CHUNG-08)', async () => {
+    const { dialog } = await openReopen({
+      status: 403,
+      body: { code: EApiErrorCode.CompanyInactive },
+    });
+
+    await typeReasonAndReopen(dialog);
+
+    expect(
+      await screen.findByText(
+        'Hoàn Long đang ngừng hoạt động nên chỉ xem được. Hãy chờ pháp nhân hoạt động lại',
+      ),
+    ).toBeInTheDocument();
+  });
+
   it('H11 under "Đã khóa", switches the filter to "Đang mở" so the period reopened stays in view', async () => {
     const { dialog } = await openReopen(null, '/catalogs/fiscal-years/y-2025?status=LOCKED');
 

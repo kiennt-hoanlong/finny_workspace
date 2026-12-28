@@ -32,3 +32,5 @@ Last synced: 2026-12-28
 | R02 | T6 | Người khác, chỉ có quyền Xem | Không có nút nào | PASS | |
 | R03 | T6 | Người đề nghị ở công ty ngừng hoạt động | Không có nút nào | PASS | |
 | R04 | V11 | Dùng lại tài khoản bị lỗi | Câu lỗi là khung đỏ trong trang | PASS | |
+| R05 | V5 | Pháp nhân ngừng hoạt động khi hộp Khóa kỳ đang mở; bấm Khóa kỳ | "Hoàn Long đang ngừng hoạt động nên chỉ xem được. Hãy chờ pháp nhân hoạt động lại" (MSG-CHUNG-08) trong hộp | PASS | |
+| R06 | V5 | Như R05 với hộp Mở lại kỳ | Như R05 | PASS | |

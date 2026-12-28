@@ -10,7 +10,7 @@ user_story:
     review: "docs/reviews/fin-02-ra-soat-2026-12-28.md (nhánh chore/fin-02-ra-soat-2026-12-28), dòng V6, V11, T6, T10"
     figma: "không có khung mới; dùng Toast có sẵn của mindra-ui"
   tasky: "chưa có mã"
-  in_scope: "Chỉ frontend. V6: màn danh sách kỳ. V11: màn Năm và kỳ, màn Hệ thống tài khoản, gồm câu xuất Excel (Bảng 3.2 dòng 2). T6: nút Rút đề nghị ở danh sách năm. T10: dòng mô tả hộp Mở năm tài chính."
+  in_scope: "Chỉ frontend. V6: màn danh sách kỳ. V11: màn Năm và kỳ, màn Hệ thống tài khoản, gồm câu xuất Excel (Bảng 3.2 dòng 2). T6: nút Rút đề nghị ở danh sách năm. T10: dòng mô tả hộp Mở năm tài chính. V5, chỉ phần kỳ: câu pháp nhân ngừng hoạt động ở Khóa kỳ, Mở lại kỳ, Kiểm tra sổ."
   out_of_scope: "Quyền ở backend; câu lỗi dùng chung (PR #195, #196); hộp Sửa năm; câu lỗi nằm trong hộp thoại"
   depends_on: [US-01-he-thong-tai-khoan, US-02-nam-tai-chinh-va-ky, US-05-khoa-va-mo-lai-ky, US-14-hop-xac-nhan-phim-enter-va-nam-da-xem-truoc-khoa-ky]
   acceptance_criteria:
@@ -20,6 +20,7 @@ user_story:
     - "V11: câu lỗi và câu nhắc 3e vẫn là khung trong trang; thao tác sau thành công thì bỏ câu lỗi cũ"
     - "T6: người đề nghị chỉ có quyền Xem vẫn thấy và rút được; người khác không thấy; công ty ngừng hoạt động không có nút (QT-83 c2)"
     - "T10: chọn kỳ đầu tiên sau kỳ 1 thì dòng mô tả nói các kỳ trước kỳ đó Đã khóa, đổi ngay khi đổi ô; kỳ 1 giữ câu cũ"
+    - "V5: lệnh bị từ chối vì pháp nhân ngừng hoạt động thì hiện đúng MSG-CHUNG-08, có tên pháp nhân"
 ```
 
 ## Nguyên nhân
@@ -30,6 +31,7 @@ user_story:
 | V11 | QT-93 c: 6cfb79df, 15/12/2026 | bc540b1e, 17/12/2026; 9f84574a, 18/12/2026 | Sai sót khi code: plan US-02 ghi "app chưa có cơ chế" rồi để lại, trong khi Toast đã có từ 3266960f, 17/12/2026 |
 | T6 | QT-63 a: 6cfb79df, 15/12/2026 | a99ba187, 24/12/2026 | Sai sót khi code: đòi thêm quyền Sửa |
 | T10 | Bước 6: f9768d61, 09/12/2026 | 9f84574a, 18/12/2026 | Sai sót khi code: câu chỉ đúng khi chọn kỳ 1 |
+| V5 (phần kỳ) | MSG-CHUNG-08: 7824fccf, 26/12/2026 | f805e906, 22/12/2026 | Tài liệu thay đổi: câu mới có sau khi code |
 
 ## Câu đề xuất, chờ BA
 

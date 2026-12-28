@@ -503,6 +503,21 @@ describe('Khóa kỳ (FIN-02 UC 4.4 luồng khóa; Figma 743:99905)', () => {
     expect(screen.queryByText(failed)).not.toBeInTheDocument();
   });
 
+  it('US-25 R05 a company gone inactive meanwhile is named in the dialog (MSG-CHUNG-08)', async () => {
+    const { dialog } = await openLock(makePreview(), {
+      status: 403,
+      body: { code: EApiErrorCode.CompanyInactive },
+    });
+
+    await pressLock(dialog);
+
+    expect(
+      await within(dialog).findByText(
+        'Hoàn Long đang ngừng hoạt động nên chỉ xem được. Hãy chờ pháp nhân hoạt động lại',
+      ),
+    ).toBeInTheDocument();
+  });
+
   it('R25 cuts a pasted reason at 1.000 characters and says so', async () => {
     const { dialog } = await openLock();
     const box = within(dialog).getByLabelText('Lý do');
