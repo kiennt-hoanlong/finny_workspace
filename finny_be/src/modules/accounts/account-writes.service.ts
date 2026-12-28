@@ -16,7 +16,7 @@ import {
   isLooserControlLevel,
   TAccountTracking,
 } from '@finny/shared';
-import { ForbiddenException, HttpStatus, Injectable, NotFoundException } from '@nestjs/common';
+import { ForbiddenException, HttpStatus, Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { AppException } from '../../common/exceptions/app.exception';
 import { fieldError, fieldsRejected } from '../../common/exceptions/fields-rejected';
@@ -219,7 +219,7 @@ export class AccountWritesService {
       askTheBooks: (parent: TParentRow) => Promise<void>,
     ): Promise<string> => {
       // In the order of the flowchart of UC 4.2: 4a to 4g, 4d1, 4d, 4e.
-      const { data, parent } = await this.composeNewAccount(tx, dto, companyId, rights);
+      const { data, parent } = await this.composeNewAccount(tx, dto, companyId, rights, context);
       if (parent) {
         await this.assertNoCashSource(tx, parent, ownerId, user);
         await askTheBooks(parent);
@@ -280,7 +280,7 @@ export class AccountWritesService {
       // Again: another save may have come while the password was checked.
       await this.versions.assertUnchanged(tx, account, dto.expectedUpdatedAt, context);
       const lock = await this.decideLock(tx, user, account, dto);
-      const parent = await this.findParent(tx, account.parentId, companyId);
+      const parent = await this.findParent(tx, account.parentId, companyId, context);
       const level = dto.manualControlLevel ?? account.manualControlLevel;
       const isLevelChanged = level !== account.manualControlLevel;
       assertNotLooser(level, parent);
@@ -376,7 +376,7 @@ export class AccountWritesService {
     }
     assertNotLooser(
       dto.manualControlLevel,
-      await this.findParent(this.prisma, account.parentId, companyId),
+      await this.findParent(this.prisma, account.parentId, companyId, context),
     );
     assertPolicyRight(policyFor(rights, account));
     return true;
@@ -523,10 +523,11 @@ export class AccountWritesService {
     dto: CreateAccountDto,
     companyId: string,
     rights: IPolicyRights,
+    context: IAuditContext,
   ): Promise<{ data: Prisma.AccountUncheckedCreateInput; parent: TParentRow | null }> {
     const isShared = dto.scope === EAccountScope.Shared;
     await this.assertCodeFree(tx, dto.code, isShared ? null : companyId);
-    const parent = await this.findParent(tx, dto.parentId, companyId);
+    const parent = await this.findParent(tx, dto.parentId, companyId, context);
     if (!isShared && !parent) {
       throw accountParentRequiredError();
     }
@@ -586,11 +587,15 @@ export class AccountWritesService {
     }
   }
 
-  /** A parent the working company sees, or none; a parent of another company is not found. */
+  /**
+   * A parent the working company sees, or none. One deleted since the form was opened names who
+   * deleted it (MSG-CHUNG-10); a parent of another company is not found.
+   */
   private async findParent(
     db: Prisma.TransactionClient,
     parentId: string | null | undefined,
     companyId: string,
+    context: IAuditContext,
   ): Promise<TParentRow | null> {
     if (!parentId) {
       return null;
@@ -599,10 +604,7 @@ export class AccountWritesService {
       where: { id: parentId, ...visibleAt(companyId) },
       select: PARENT_SELECT,
     });
-    if (!parent) {
-      throw new NotFoundException('Parent account not found');
-    }
-    return parent;
+    return parent ?? this.versions.refuseMissing(db, parentId, companyId, context);
   }
 
   /** QT-08: a dimension turned on here is turned on in every account below, at any company. */
