@@ -153,11 +153,16 @@ describe('NewEntryForm, "Cặp Nợ Có"', () => {
     await userEvent.click(screen.getByRole('radio', { name: 'Cặp Nợ Có' }));
     await pickAccount('Tài khoản Nợ', 1, '6427');
     await typeAmount(1, '1000000');
+    await pickAccount('Tài khoản Có', 2, '6427');
+    await typeAmount(2, '1000000');
 
     await userEvent.click(screen.getByRole('button', { name: 'Lưu nháp' }));
 
     expect(
-      await screen.findByText('Chưa nhập tài khoản Có ở dòng 1. Hãy nhập đủ các trường bắt buộc'),
+      await screen.findByText('Dòng 1: chưa chọn Tài khoản Có. Hãy chọn Tài khoản Có'),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText('Dòng 2: chưa chọn Tài khoản Nợ. Hãy chọn Tài khoản Nợ'),
     ).toBeInTheDocument();
     expect(sent).toHaveLength(0);
   });

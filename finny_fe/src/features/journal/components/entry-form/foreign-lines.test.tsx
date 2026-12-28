@@ -201,6 +201,20 @@ describe('lines of an entry in a foreign currency (T02.7)', () => {
     expect(asked).toHaveLength(2);
   });
 
+  it('names the rate of the entry and of the line that is missing', async () => {
+    const sent = serve();
+    await renderForm();
+    await userEvent.click(screen.getByRole('combobox', { name: 'Loại tiền' }));
+    await userEvent.click(screen.getByRole('option', { name: 'USD' }));
+    await pickAccount(1, '1122');
+    await typeCell('Số nguyên tệ', 1, '100');
+    await userEvent.click(screen.getByRole('button', { name: 'Lưu nháp' }));
+
+    expect(await screen.findByText('Chưa nhập Tỷ giá. Hãy nhập Tỷ giá')).toBeInTheDocument();
+    expect(screen.getByText('Dòng 1: chưa nhập Tỷ giá. Hãy nhập Tỷ giá')).toBeInTheDocument();
+    expect(sent).toHaveLength(0);
+  });
+
   it('asks for the foreign amount before sending anything', async () => {
     const sent = serve();
     await renderForm();
@@ -208,7 +222,7 @@ describe('lines of an entry in a foreign currency (T02.7)', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Lưu nháp' }));
 
     expect(
-      await screen.findByText('Chưa nhập số nguyên tệ ở dòng 2. Hãy nhập đủ các trường bắt buộc'),
+      await screen.findByText('Dòng 2: chưa nhập Số nguyên tệ. Hãy nhập Số nguyên tệ'),
     ).toBeInTheDocument();
     expect(sent).toHaveLength(0);
   });

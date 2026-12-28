@@ -224,13 +224,13 @@ const saveIntoDialog = async () => {
   return screen.findByRole('dialog');
 };
 
-const NAME_REQUIRED = 'Enter the partner name. Fill in every required field';
-const TAX_CODE_REQUIRED = 'Enter the tax code. Fill in every required field';
+const NAME_REQUIRED = 'The partner name is missing. Enter it';
+const TAX_CODE_REQUIRED = 'The tax code is missing. Enter it';
 const TAX_CODE_FORMAT =
   'The tax code is not in a valid form. Type 10 digits or the form 0123456789-001 for an ' +
   'organization, 10 or 12 digits for an individual';
 const ROLE_REQUIRED = 'No role is picked. Pick Is a customer, Is a supplier or both';
-const COMPANY_REQUIRED = 'Pick the matching company. Fill in every required field';
+const COMPANY_REQUIRED = 'The matching company is missing. Pick it';
 const INTERNAL_PROMPT =
   'This tax code belongs to DT00141, a group company. The new partner will not be marked as a ' +
   'group company. Create it anyway?';

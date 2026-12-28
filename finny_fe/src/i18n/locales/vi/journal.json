@@ -163,13 +163,13 @@
       "stale": "Bút toán vừa được người khác sửa. Hãy tải lại rồi sửa"
     },
     "error": {
-      "postingDateRequired": "Chưa nhập ngày hạch toán. Hãy nhập đủ các trường bắt buộc",
-      "exchangeRateRequired": "Chưa nhập tỷ giá. Hãy nhập đủ các trường bắt buộc",
-      "accountRequired": "Chưa nhập tài khoản ở dòng {{lineNo}}. Hãy nhập đủ các trường bắt buộc",
-      "debitAccountRequired": "Chưa nhập tài khoản Nợ ở dòng {{lineNo}}. Hãy nhập đủ các trường bắt buộc",
-      "creditAccountRequired": "Chưa nhập tài khoản Có ở dòng {{lineNo}}. Hãy nhập đủ các trường bắt buộc",
-      "foreignAmountRequired": "Chưa nhập số nguyên tệ ở dòng {{lineNo}}. Hãy nhập đủ các trường bắt buộc",
-      "lineRateRequired": "Chưa nhập tỷ giá ở dòng {{lineNo}}. Hãy nhập đủ các trường bắt buộc",
+      "postingDateRequired": "Chưa nhập Ngày hạch toán. Hãy nhập Ngày hạch toán",
+      "exchangeRateRequired": "Chưa nhập Tỷ giá. Hãy nhập Tỷ giá",
+      "accountRequired": "Dòng {{lineNo}}: chưa chọn Tài khoản. Hãy chọn Tài khoản",
+      "debitAccountRequired": "Dòng {{lineNo}}: chưa chọn Tài khoản Nợ. Hãy chọn Tài khoản Nợ",
+      "creditAccountRequired": "Dòng {{lineNo}}: chưa chọn Tài khoản Có. Hãy chọn Tài khoản Có",
+      "foreignAmountRequired": "Dòng {{lineNo}}: chưa nhập Số nguyên tệ. Hãy nhập Số nguyên tệ",
+      "lineRateRequired": "Dòng {{lineNo}}: chưa nhập Tỷ giá. Hãy nhập Tỷ giá",
       "ofLine": "Dòng {{lineNo}}: {{sentence}}"
     },
     "issue": {

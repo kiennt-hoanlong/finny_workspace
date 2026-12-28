@@ -110,7 +110,7 @@ describe('buildPartnerImportErrorFile', () => {
     expect(data?.data[0]?.slice(0, 3).map(getText)).toEqual(['Dòng', 'Lý do', 'Mã đối tác']);
     expect(data?.data[1]?.slice(0, 3).map(getText)).toEqual([
       3,
-      'Chưa nhập Tên đối tác. Hãy nhập đủ các trường bắt buộc',
+      'Chưa nhập Tên đối tác. Hãy nhập Tên đối tác',
       'DT00128',
     ]);
   });
