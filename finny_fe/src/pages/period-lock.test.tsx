@@ -10,6 +10,7 @@ import { http, HttpResponse } from 'msw';
 
 import {
   choosePeriodAction,
+  findToast,
   focusAsOpened,
   hoanLongFixture,
   makeFiscalYear,
@@ -480,6 +481,26 @@ describe('Khóa kỳ (FIN-02 UC 4.4 luồng khóa; Figma 743:99905)', () => {
       'Khóa kỳ không thành công, dữ liệu chưa thay đổi. Hãy thử lại',
     );
     expect(screen.queryByRole('dialog', { name: 'Khóa kỳ' })).not.toBeInTheDocument();
+  });
+
+  it('US-25 H01, E01 the failure leaves the page once the lock is done, and only then', async () => {
+    const failed = 'Khóa kỳ không thành công, dữ liệu chưa thay đổi. Hãy thử lại';
+    const { db, dialog } = await openLock(makePreview(), {
+      status: 500,
+      body: { code: EApiErrorCode.Internal },
+    });
+    await pressLock(dialog);
+    await screen.findByText(failed);
+
+    answerLock(db);
+    await choosePeriodAction(await augustRow(), 'Khóa kỳ');
+    const again = await screen.findByRole('dialog', { name: 'Khóa kỳ' });
+    await within(again).findByText('1. Mọi kỳ trước đã khóa');
+    expect(screen.getByText(failed)).toBeInTheDocument();
+    await pressLock(again);
+
+    await findToast('Đã khóa kỳ 08/2025 của Hoàn Long');
+    expect(screen.queryByText(failed)).not.toBeInTheDocument();
   });
 
   it('R25 cuts a pasted reason at 1.000 characters and says so', async () => {

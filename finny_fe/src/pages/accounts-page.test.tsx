@@ -19,13 +19,14 @@ import { RouterProvider } from 'react-router/dom';
 import { accountKeys } from '@/features/account';
 import { I18nProvider } from '@/i18n';
 import {
+  findToast,
   hoanLongFixture,
   makeAccount,
   server,
   sessionUserFixture,
   stubModalDialogs,
 } from '@/test-utils';
-import { buttonVariants } from '@mindra-ui';
+import { buttonVariants, ToastProvider } from '@mindra-ui';
 
 import { routes } from '../router';
 
@@ -113,7 +114,9 @@ const renderAccounts = ({
   render(
     <QueryClientProvider client={queryClient}>
       <I18nProvider locale="vi">
-        <RouterProvider router={router} />
+        <ToastProvider>
+          <RouterProvider router={router} />
+        </ToastProvider>
       </I18nProvider>
     </QueryClientProvider>,
   );
@@ -307,7 +310,7 @@ describe('Hệ thống tài khoản (FIN-02 UC 4.1, 4.2)', () => {
       await userEvent.type(within(dialog).getByLabelText('Tên tài khoản'), 'Phí sàn');
       await userEvent.click(within(dialog).getByRole('button', { name: 'Lưu' }));
 
-      expect(await screen.findByText('Đã thêm tài khoản 64171')).toBeInTheDocument();
+      await findToast('Đã thêm tài khoản 64171');
       expect(body).toMatchObject({
         scope: 'COMPANY',
         parentId: 'a-6417',
@@ -427,7 +430,7 @@ describe('Hệ thống tài khoản (FIN-02 UC 4.1, 4.2)', () => {
       const dialog = await screen.findByRole('dialog');
       await userEvent.click(within(dialog).getByRole('button', { name: 'Lưu' }));
 
-      expect(await screen.findByText('Đã lưu tài khoản 6417')).toBeInTheDocument();
+      await findToast('Đã lưu tài khoản 6417');
       expect(patched).toHaveBeenCalledTimes(1);
     });
 
@@ -490,7 +493,7 @@ describe('Hệ thống tài khoản (FIN-02 UC 4.1, 4.2)', () => {
       expect(patches).toEqual([]);
       await confirmPassword();
 
-      expect(await screen.findByText('Đã lưu tài khoản 6417')).toBeInTheDocument();
+      await findToast('Đã lưu tài khoản 6417');
       expect(patches).toEqual([
         {
           body: expect.objectContaining({
@@ -518,7 +521,7 @@ describe('Hệ thống tài khoản (FIN-02 UC 4.1, 4.2)', () => {
       await userEvent.type(within(form).getByLabelText('Tên tài khoản'), 'Tên mới');
       await userEvent.click(within(form).getByRole('button', { name: 'Lưu' }));
 
-      expect(await screen.findByText('Đã lưu tài khoản 6417')).toBeInTheDocument();
+      await findToast('Đã lưu tài khoản 6417');
       expect(passwords).toEqual([null]);
       expect(screen.queryByRole('dialog', { name: PASSWORD_DIALOG })).not.toBeInTheDocument();
     });
@@ -617,7 +620,7 @@ describe('Hệ thống tài khoản (FIN-02 UC 4.1, 4.2)', () => {
 
       await submit();
       await confirmPassword();
-      expect(await screen.findByText('Đã lưu tài khoản 6417')).toBeInTheDocument();
+      await findToast('Đã lưu tài khoản 6417');
       expect(passwords).toEqual(['password123']);
     });
 
@@ -655,7 +658,7 @@ describe('Hệ thống tài khoản (FIN-02 UC 4.1, 4.2)', () => {
       expect(patched).not.toHaveBeenCalled();
       expect(await screen.findByText(CONTROL_LEVEL_PASSWORD)).toBeInTheDocument();
       await confirmPassword();
-      expect(await screen.findByText('Đã lưu tài khoản 6417')).toBeInTheDocument();
+      await findToast('Đã lưu tài khoản 6417');
       expect(patched).toHaveBeenCalledTimes(1);
     });
 
@@ -721,7 +724,7 @@ describe('Hệ thống tài khoản (FIN-02 UC 4.1, 4.2)', () => {
       await userEvent.click(within(form).getByRole('button', { name: 'Lưu' }));
       await confirmPassword();
 
-      expect(await screen.findByText('Đã lưu tài khoản 6417')).toBeInTheDocument();
+      await findToast('Đã lưu tài khoản 6417');
       expect(preview).not.toHaveBeenCalled();
     });
 
@@ -951,7 +954,7 @@ describe('Hệ thống tài khoản (FIN-02 UC 4.1, 4.2)', () => {
 
       await deactivate();
 
-      expect(await screen.findByText('Đã ngừng dùng tài khoản 6417')).toBeInTheDocument();
+      await findToast('Đã ngừng dùng tài khoản 6417');
       expect(await findDetailWith('Dùng lại')).toBeInTheDocument();
       expect(statusFilter()).toHaveTextContent('Ngừng dùng');
       expect(screen.getByRole('row', { name: /^6417/ })).toBeInTheDocument();
@@ -964,7 +967,7 @@ describe('Hệ thống tài khoản (FIN-02 UC 4.1, 4.2)', () => {
 
       await userEvent.click(within(detail).getByRole('button', { name: 'Dùng lại' }));
 
-      expect(await screen.findByText('Đã dùng lại tài khoản 6417')).toBeInTheDocument();
+      await findToast('Đã dùng lại tài khoản 6417');
       expect(await findDetailWith('Ngừng dùng')).toBeInTheDocument();
       expect(statusFilter()).toHaveTextContent('Đang dùng');
     });
@@ -983,7 +986,7 @@ describe('Hệ thống tài khoản (FIN-02 UC 4.1, 4.2)', () => {
 
       await deactivate();
 
-      expect(await screen.findByText('Đã ngừng dùng tài khoản 6417')).toBeInTheDocument();
+      await findToast('Đã ngừng dùng tài khoản 6417');
       expect(statusFilter()).toHaveTextContent(label);
       expect(screen.getByRole('region', { name: 'Chi tiết tài khoản' })).toBeInTheDocument();
     });
@@ -1020,7 +1023,7 @@ describe('Hệ thống tài khoản (FIN-02 UC 4.1, 4.2)', () => {
       await leaveTree(queryClient);
       write.open();
 
-      expect(await screen.findByText('Đã ngừng dùng tài khoản 6417')).toBeInTheDocument();
+      await findToast('Đã ngừng dùng tài khoản 6417');
       expect(statusFilter()).toHaveTextContent('Ngừng dùng');
     });
 
@@ -1078,9 +1081,48 @@ describe('Hệ thống tài khoản (FIN-02 UC 4.1, 4.2)', () => {
       await leaveTree(queryClient);
       write.open();
 
-      expect(await screen.findByText('Đã xóa tài khoản 6417')).toBeInTheDocument();
+      await findToast('Đã xóa tài khoản 6417');
       const parentDetail = await screen.findByRole('region', { name: 'Chi tiết tài khoản' });
       expect(within(parentDetail).getByText('641 · Chi phí bán hàng')).toBeInTheDocument();
+    });
+
+    it('US-25 E05, R04 a refusal is on the page until the next action is done', async () => {
+      renderAccounts({ route: `${ROUTE}?status=INACTIVE` });
+      serveMoving(ECatalogStatus.Inactive);
+      server.use(
+        http.post(
+          '*/api/backend/accounts/:id/reactivate',
+          () => HttpResponse.json({ code: EApiErrorCode.Internal }, { status: 500 }),
+          { once: true },
+        ),
+      );
+      const detail = await select('6417');
+      const main = screen.getByRole('main');
+
+      await userEvent.click(within(detail).getByRole('button', { name: 'Dùng lại' }));
+      expect(await within(main).findByRole('alert')).toBeInTheDocument();
+      await userEvent.click(within(detail).getByRole('button', { name: 'Dùng lại' }));
+
+      await findToast('Đã dùng lại tài khoản 6417');
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    });
+
+    it('US-25 E06 the refusal of an export does not come back once an action is done', async () => {
+      renderAccounts({ route: `${ROUTE}?status=ALL` });
+      serveMoving(ECatalogStatus.Active);
+      server.use(
+        http.post('*/api/backend/accounts/export', () =>
+          HttpResponse.json({ code: EApiErrorCode.PermissionDenied }, { status: 403 }),
+        ),
+      );
+      const refusal = 'Bạn không có quyền làm việc này. Hãy liên hệ quản trị viên';
+      await userEvent.click(await screen.findByRole('button', { name: 'Xuất ra Excel' }));
+      await screen.findByText(refusal);
+
+      await deactivate();
+
+      await findToast('Đã ngừng dùng tài khoản 6417');
+      expect(screen.queryByText(refusal)).not.toBeInTheDocument();
     });
 
     it('H12 offers "Dùng lại" on an inactive account', async () => {
@@ -1396,7 +1438,7 @@ describe('Hệ thống tài khoản (FIN-02 UC 4.1, 4.2)', () => {
 
       await userEvent.click(await screen.findByRole('button', { name: 'Xuất ra Excel' }));
 
-      expect(await screen.findByText('Đã xuất 3 tài khoản ra Excel')).toBeInTheDocument();
+      await findToast('Đã xuất 3 tài khoản ra Excel');
       expect(writer.toFile).toHaveBeenCalledTimes(1);
       expect(logged).toHaveBeenCalledTimes(1);
       expect(logged.mock.calls[0]?.[0]).toContain('type=EXPENSE');

@@ -6,6 +6,7 @@ import { Button, Callout, Dialog, DialogFooter, DialogHeader, DialogTitle } from
 import {
   getLockedDescriptionKey,
   getMonthlyPeriods,
+  getPeriodLabel,
   toCreateFormValues,
   toEditFormValues,
 } from '../fiscal-year-view';
@@ -67,13 +68,22 @@ export const OpenFiscalYearDialog = ({ isOpen, onClose, onOpened }: IOpenFiscalY
 
   const describeFor =
     (defaults: IFiscalYearDefaults) =>
-    ({ year, startDate, endDate }: TFiscalYearFormValues): string | null => {
-      const count = getMonthlyPeriods(startDate, endDate).length;
+    ({ year, startDate, endDate, firstPeriodStart }: TFiscalYearFormValues): string | null => {
+      const periods = getMonthlyPeriods(startDate, endDate);
+      const count = periods.length;
       // Nothing to promise while the year or the dates are half typed.
       if (count === 0 || !FISCAL_YEAR_PATTERN.test(year)) return null;
-      return defaults.isFirstYear
-        ? t('dialog.openFirstDescription', { company: companyName, count, year })
-        : t('dialog.openNextDescription', { company: companyName, count });
+      if (!defaults.isFirstYear) {
+        return t('dialog.openNextDescription', { company: companyName, count });
+      }
+      const values = { company: companyName, count, year };
+      // Bước 6, QT-14.1: the periods before the first one on Finny are locked from the start.
+      return periods.findIndex((period) => period.startDate === firstPeriodStart) > 0
+        ? t('dialog.openFirstLockedDescription', {
+            ...values,
+            period: getPeriodLabel(firstPeriodStart),
+          })
+        : t('dialog.openFirstDescription', values);
     };
 
   return (

@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 
 import {
+  findToast,
   hoanLongFixture,
   makeFiscalYear,
   renderFiscalYearApp,
@@ -235,6 +236,33 @@ describe('Danh mục › Năm và kỳ (FIN-02 UC 4.3): the list of years', () =
       },
     );
 
+    describe('US-25 "Rút đề nghị" goes with the request, not with the cell Sửa (QT-63 a)', () => {
+      const waiting = (canWithdraw: boolean) => ({
+        ...Y2025,
+        pendingStatementsChange: {
+          requestId: 'r-fs',
+          fsIssuedOn: '2026-04-05',
+          fsFile: null,
+          requesterName: 'Trần Thị Hạnh',
+          canWithdraw,
+        },
+      });
+      const inactive = { ...hoanLongFixture, isActive: false };
+
+      it.each([
+        ['H08 the requester who may only view', true, hoanLongFixture, ['Rút đề nghị']],
+        ['R02 someone else who may only view', false, hoanLongFixture, []],
+        ['R03 the requester at an inactive company', true, inactive, []],
+      ])('%s', async (_who, canWithdraw, company, names) => {
+        renderYears({ years: [waiting(canWithdraw)], actions: [View], company });
+
+        const buttons = within(await rowOf(2025)).queryAllByRole('button');
+
+        expect(buttons.map((button) => button.textContent)).toEqual(names);
+        expect(screen.getByRole('columnheader', { name: 'Thao tác' })).toBeInTheDocument();
+      });
+    });
+
     it('H09 does not mark a year whose statements are attached', async () => {
       const fsFile = { id: 'f-1', fileName: 'bctc.pdf', sizeBytes: 10 };
       renderYears({ years: [{ ...Y2025, fsIssuedOn: '2026-03-20', fsFile }] });
@@ -357,7 +385,7 @@ describe('Danh mục › Năm và kỳ (FIN-02 UC 4.3): the list of years', () =
 
       await userEvent.click(within(dialog).getByRole('button', { name: 'Xóa' }));
 
-      expect(await screen.findByText('Đã xóa năm tài chính 2025')).toBeInTheDocument();
+      await findToast('Đã xóa năm tài chính 2025');
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
       expect(yearsShown()).toEqual(['2026']);
       expect(await rowOf(2026)).toHaveAttribute('aria-selected', 'true');
