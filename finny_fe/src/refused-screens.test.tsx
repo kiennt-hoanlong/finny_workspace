@@ -4,8 +4,12 @@ import {
   composePermissionCode,
   EApiErrorCode,
   EAuditModule,
+  EJournalEntryAction,
+  EJournalEntryStatus,
   ELoginNotice,
+  EPartnerImportStatus,
   EPermissionAction,
+  ERecordHistoryChange,
 } from '@finny/shared';
 import {
   focusManager,
@@ -21,10 +25,17 @@ import { RouterProvider } from 'react-router/dom';
 
 import { APP_PATHS } from '@/constants';
 import { authKeys } from '@/features/auth';
+import { PARTNER_IMPORT_POLL_MS } from '@/features/partner';
 import { I18nProvider } from '@/i18n';
+import { beginWorkingCompanyChange } from '@/lib';
 import {
+  composeHistoryEntry,
+  composeHistoryPage,
   hoanLongFixture,
+  journalEntryDetailFixture,
   mindraFixture,
+  partnerImportFixture,
+  partnerImportPageFixture,
   server,
   sessionUserFixture,
   stubModalDialogs,
@@ -528,6 +539,259 @@ describe('a page the server refuses to read, open by a session read before (QT-3
     await act(async () => app.router.navigate(APP_PATHS.partners));
     await app.settle();
     expect(app.router.state.location.pathname).toBe(APP_PATHS.partners);
+  });
+
+  /** The page is on screen with its data; then another tab moves the session to Mindra, which closes it. */
+  const moveSession = (): { asked: unknown[] } => {
+    const asked: unknown[] = [];
+    let isBack = false;
+    server.use(
+      http.get('*/api/backend/*', ({ request }) => {
+        const { pathname } = new URL(request.url);
+        if (isBack) return undefined;
+        if (pathname.endsWith('/auth/me')) {
+          return HttpResponse.json({
+            ...sessionUserFixture,
+            permissions: [],
+            activeCompany: mindraFixture,
+          });
+        }
+        if (/\/(auth\/(session|companies)|approvals\/access|me\/)/.test(pathname)) return undefined;
+        return refuse();
+      }),
+      http.post('*/api/backend/auth/active-company', async ({ request }) => {
+        asked.push(await request.json());
+        isBack = true;
+        return HttpResponse.json(holder);
+      }),
+    );
+    return { asked };
+  };
+  const signInAsHolder = (): void => {
+    beSignedIn(holder);
+    server.use(
+      http.get('*/api/backend/auth/companies', () =>
+        HttpResponse.json([hoanLongFixture, mindraFixture]),
+      ),
+    );
+  };
+  const chooseOwnCompany = async (): Promise<void> => {
+    await userEvent.click(screen.getByRole('button', { name: /HL · Hoàn Long/ }));
+    await userEvent.click(screen.getByRole('menuitemradio', { name: /HL · Hoàn Long/ }));
+  };
+  const comeBackToTheWindow = (): void =>
+    act(() => {
+      focusManager.setFocused(false);
+      focusManager.setFocused(true);
+    });
+
+  it('keeps what was typed when the page is read again elsewhere, and takes the session back (E18)', async () => {
+    signInAsHolder();
+    const app = renderApp(`${APP_PATHS.partners}/${ID}/edit`);
+    const name = await screen.findByRole('textbox', { name: /^Tên đối tác/ });
+    await app.settle();
+    await userEvent.clear(name);
+    await userEvent.type(name, 'An Phát mới');
+    const { asked } = moveSession();
+
+    comeBackToTheWindow();
+    await waitFor(() => expect(calls.filter((call) => call === 'GET /auth/me')).toHaveLength(2));
+    await app.settle();
+    expect(screen.getByRole('textbox', { name: /^Tên đối tác/ })).toHaveValue('An Phát mới');
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+
+    await chooseOwnCompany();
+    await waitFor(() => expect(asked).toEqual([{ companyId: hoanLongFixture.id }]));
+    await app.settle();
+    expect(screen.getByRole('textbox', { name: /^Tên đối tác/ })).toHaveValue('An Phát mới');
+  });
+
+  it('keeps the dialog over an account when the account is read again elsewhere (E18)', async () => {
+    signInAsHolder();
+    const app = renderApp(ACCOUNT_PAGE);
+    await userEvent.click(await screen.findByRole('button', { name: 'Sửa' }));
+    const name = within(screen.getByRole('dialog')).getByRole('textbox', { name: /Họ và tên/ });
+    await app.settle();
+    await userEvent.type(name, ' sửa');
+    const typed = (name as HTMLInputElement).value;
+    moveSession();
+
+    comeBackToTheWindow();
+    await waitFor(() => expect(calls.filter((call) => call === 'GET /auth/me')).toHaveLength(2));
+    await app.settle();
+
+    expect(app.router.state.location.pathname).toBe(ACCOUNT_PAGE);
+    expect(name).toBeInTheDocument();
+    expect(name).toHaveValue(typed);
+  });
+
+  it.each([
+    [APP_PATHS.journalEntryNew, /Diễn giải/],
+    [`${APP_PATHS.journalEntries}/${ID}/amend`, 'Lý do sửa'],
+  ])(
+    'keeps what was typed at %s when the page is read again elsewhere (E18)',
+    async (path, label) => {
+      signInAsHolder();
+      server.use(
+        http.get('*/api/backend/journal-entries/:id', () =>
+          HttpResponse.json({
+            ...journalEntryDetailFixture,
+            status: EJournalEntryStatus.Posted,
+            entryNumber: 'BT-2027-00002',
+            allowedActions: [EJournalEntryAction.Amend],
+          }),
+        ),
+      );
+      const app = renderApp(path);
+      const [box] = await screen.findAllByRole('textbox', { name: label });
+      await app.settle();
+      await userEvent.type(box as HTMLElement, 'An Phát');
+      const typed = (box as HTMLInputElement).value;
+      moveSession();
+
+      comeBackToTheWindow();
+      await waitFor(() => expect(calls.filter((call) => call === 'GET /auth/me')).toHaveLength(2));
+      await app.settle();
+
+      expect(app.router.state.location.pathname).toBe(path);
+      expect(box).toBeInTheDocument();
+      expect(box).toHaveValue(typed);
+    },
+  );
+
+  it('tells the user who asked for more of a list that it was refused (E29)', async () => {
+    signInAsHolder();
+    server.use(
+      http.get('*/api/backend/users/:id/history', () =>
+        HttpResponse.json(
+          composeHistoryPage(
+            Array.from({ length: 25 }, () =>
+              composeHistoryEntry({ change: ERecordHistoryChange.Deactivated }),
+            ),
+          ),
+        ),
+      ),
+    );
+    const app = renderApp(ACCOUNT_PAGE);
+    await userEvent.click(await screen.findByRole('tab', { name: 'Lịch sử thay đổi' }));
+    const more = await screen.findByRole('button', { name: 'Xem thêm' });
+    await app.settle();
+    moveSession();
+
+    await userEvent.click(more);
+    await app.settle();
+
+    expect(await screen.findByRole('button', { name: 'Tải lại' })).toBeInTheDocument();
+    // The history shows none of its rows once refused.
+    expect(screen.queryByRole('button', { name: 'Xem thêm' })).not.toBeInTheDocument();
+    expect(app.router.state.location.pathname).toBe(ACCOUNT_PAGE);
+  });
+
+  it('asks before another company takes a partner not saved with it (UC 4.3, 2a, E27)', async () => {
+    signInAsHolder();
+    const { asked } = moveSession();
+    beSignedIn(holder);
+    server.use(http.get('*/api/backend/partners/:id', () => undefined));
+    const app = renderApp(`${APP_PATHS.partners}/new`);
+    await userEvent.type(await screen.findByRole('textbox', { name: /^Tên đối tác/ }), 'An Phát');
+
+    await userEvent.click(screen.getByRole('button', { name: /HL · Hoàn Long/ }));
+    await userEvent.click(screen.getByRole('menuitemradio', { name: /MDR · Mindra/ }));
+
+    expect(await screen.findByText(/Dữ liệu chưa lưu sẽ mất/)).toBeInTheDocument();
+    expect(asked).toEqual([]);
+    expect(app.router.state.location.pathname).toBe(`${APP_PATHS.partners}/new`);
+  });
+
+  it('stops reading an import that runs, once refused elsewhere (E28)', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    signInAsHolder();
+    server.use(
+      http.get('*/api/backend/partner-imports', () =>
+        HttpResponse.json({
+          ...partnerImportPageFixture,
+          items: [{ ...partnerImportFixture, status: EPartnerImportStatus.Pending }],
+        }),
+      ),
+    );
+    const reads = (): number =>
+      calls.filter((call) => call.startsWith('GET /partner-imports')).length;
+    renderApp(`${APP_PATHS.partners}/import`);
+    await waitFor(() => expect(reads()).toBeGreaterThan(0));
+    await act(async () => vi.advanceTimersByTimeAsync(PARTNER_IMPORT_POLL_MS * 2));
+    const before = reads();
+    // It repeats while the import runs, or the rest of the test says nothing.
+    expect(before).toBeGreaterThan(1);
+    moveSession();
+
+    await act(async () => vi.advanceTimersByTimeAsync(PARTNER_IMPORT_POLL_MS * 6));
+    vi.useRealTimers();
+
+    expect(reads() - before).toBe(1);
+  });
+
+  it('shows the refusal of a page read again when the permissions cannot be read (E20)', async () => {
+    signInAsHolder();
+    const app = renderApp(`${APP_PATHS.partners}/${ID}`);
+    await screen.findByRole('heading', { level: 1 });
+    await app.settle();
+    moveSession();
+    server.use(http.get('*/api/backend/auth/me', () => HttpResponse.json({}, { status: 500 })));
+
+    comeBackToTheWindow();
+
+    expect(await screen.findByRole('heading', { name: NO_PERMISSION })).toBeInTheDocument();
+    expect(app.router.state.location.pathname).toBe(`${APP_PATHS.partners}/${ID}`);
+  });
+
+  it('takes the session back from the home page it led to (E24)', async () => {
+    signInAsHolder();
+    const app = renderApp(APP_PATHS.overview);
+    await app.settle();
+    const { asked } = moveSession();
+    await act(async () => app.router.navigate(APP_PATHS.partners));
+    await expectRefusedToHome(app);
+    await closeDialog();
+
+    await chooseOwnCompany();
+    await waitFor(() => expect(asked).toEqual([{ companyId: hoanLongFixture.id }]));
+    await app.settle();
+    await act(async () => app.router.navigate(APP_PATHS.partners));
+    await app.settle();
+
+    expect(app.router.state.location.pathname).toBe(APP_PATHS.partners);
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('drops an answer about the company of before a change (E25)', async () => {
+    signInAsHolder();
+    const app = renderApp(APP_PATHS.overview);
+    await app.settle();
+    moveSession();
+    let answer = (): void => undefined;
+    const isAnswered = new Promise<void>((resolve) => {
+      answer = resolve;
+    });
+    server.use(
+      http.get('*/api/backend/auth/me', async () => {
+        await isAnswered;
+        return HttpResponse.json({
+          ...sessionUserFixture,
+          permissions: [],
+          activeCompany: mindraFixture,
+        });
+      }),
+    );
+    await act(async () => app.router.navigate(APP_PATHS.partners));
+    await waitFor(() => expect(calls.filter((call) => call === 'GET /auth/me')).toHaveLength(2));
+    // The session comes back meanwhile, as when the company is chosen again.
+    act(() => beginWorkingCompanyChange()());
+
+    answer();
+    await app.settle();
+
+    expect(app.router.state.location.pathname).toBe(APP_PATHS.partners);
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
   it.each([

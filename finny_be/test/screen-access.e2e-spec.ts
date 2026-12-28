@@ -17,7 +17,7 @@ import { resetDatabase } from './support/database';
 import { allowPartnerDirectory } from './support/partners';
 import { answerOf, createEmployed, openSessionOf, resign } from './support/resigned';
 
-const { Fin03 } = EAuditModule;
+const { Fin02, Fin03, Fin13 } = EAuditModule;
 const { View, Create } = EPermissionAction;
 
 describe('FIN-01 NFR 11: a page opened without its cell is refused and logged', () => {
@@ -98,6 +98,33 @@ describe('FIN-01 NFR 11: a page opened without its cell is refused and logged', 
         },
       },
     ]);
+  });
+
+  it('refuses an administrator the accounting pages, whatever their other role holds (FIN-01 QT-31.5)', async () => {
+    await allow(app, CompanyRole.MANAGER, [
+      [Fin02, View],
+      [Fin13, View],
+    ]);
+    const mindra = await createCompany(app, { code: 'MDR', name: 'Công ty Mindra' });
+    const both = await registerAt(app, hoanLong, [CompanyRole.MANAGER]);
+    await grantRole(app, both.user.id, mindra.id, CompanyRole.COMPANY_ADMIN);
+
+    const catalogue = await check(both, {
+      module: Fin02,
+      action: View,
+      path: '/catalogs/accounts',
+    });
+    const books = await check(both, { module: Fin13, action: View, path: '/ledger' });
+    const me = await app.api.get('/auth/me', { token: both.accessToken });
+
+    expect([catalogue.status, books.status]).toEqual([403, 403]);
+    expect(await rejections()).toMatchObject(
+      ['FIN-02.view', 'FIN-13.view'].map((attempted) => ({
+        after: { attempted, reason: EAuditRejectionReason.HardLock },
+      })),
+    );
+    const { permissions } = me.data as { permissions: string[] };
+    expect(permissions.filter((code) => /^FIN-(02|13)/.test(code))).toEqual([]);
   });
 
   it('refuses a cell the module does not have and an address with a query, logging nothing', async () => {

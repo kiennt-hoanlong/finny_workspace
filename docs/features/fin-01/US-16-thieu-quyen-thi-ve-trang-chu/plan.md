@@ -131,7 +131,7 @@ Khi máy chủ từ chối một lần đọc của trang, trình duyệt đọc
 | --- | --- |
 | Cùng pháp nhân | Cập nhật phiên: menu và nút theo quyền mới; mất ô của trang thì `PermissionGate` đưa về Trang chủ kèm hộp, không báo thêm |
 | Pháp nhân khác (thẻ khác đã chuyển) | Thẻ giữ pháp nhân của mình. Trang không còn gì để hiện và pháp nhân mới không cho xem thì về Trang chủ. Trang có biểu mẫu, biểu mẫu chưa lưu hoặc hộp đang mở thì ở lại (UC 4.3 bước 3b) |
-| Đọc lại không được, hoặc vẫn còn ô của trang | Ở lại, câu báo tại chỗ như trước |
+| Đọc lại không được, hoặc vẫn còn ô của trang | Ở lại, câu báo tại chỗ như trước. Đọc lại không được mà đang nhập dở thì giữ dữ liệu đang nhập |
 
 Lệch so với việc số 10: không sửa từng `*-loader.tsx`, `*-screen.tsx`. Đọc lại ở một nơi (`features/auth/use-refused-reads.ts`, gọi trong `AppLayout`) rồi để cổng quyết định, nên các trang chưa phân biệt lỗi 403 cũng theo quy tắc, và một phần phụ của trang bị từ chối thì không đẩy người dùng ra. Câu báo tại chỗ có thể hiện thoáng qua trong lúc đọc lại quyền.
 
@@ -145,3 +145,18 @@ Cả hai là sai sót khi code, có từ trước story này: frontend gọi rou
 | --- | --- | --- |
 | E21, E23 | Chuyển pháp nhân khi đang ở Trang chủ: trang không bị gỡ, nên các lần đọc được nạp lại trước khi trang biết quyền mới | `useSwitchCompanyMutation` chờ trang vẽ theo phiên mới rồi mới nạp lại, cả khi chọn lại pháp nhân của thẻ (E23) |
 | E22 | Trang tài khoản luôn đọc vai trò theo pháp nhân, kể cả với Tổng giám đốc chỉ vào để Khóa khẩn (QT-10a) | Phần này chỉ hiện khi có Xem FIN-01, như thẻ Lịch sử thay đổi. Trước đây người đó thấy một câu báo lỗi ở chỗ này |
+
+## Sửa theo review độc lập (2026-12-28)
+
+Bốn lỗi đều là sai sót khi code của các PR trước.
+
+| TC | Lỗi | Sửa |
+| --- | --- | --- |
+| E24 | Biết phiên đã sang pháp nhân khác từ một lần đọc bị từ chối nhưng không ghi lại, nên chọn lại pháp nhân của thẻ không gửi gì | `use-refused-reads.ts` ghi lại như khi một lần ghi bị từ chối |
+| E18 | Lần đọc lại ở nền bị từ chối làm trang thay biểu mẫu bằng câu báo | Giữ dữ liệu đang hiện cho tới khi biết pháp nhân nào từ chối; chỉ hiện từ chối khi đó là pháp nhân của thẻ. Làm một nơi, áp cho mọi trang |
+| E26 | Phiên của người giữ Quản trị vẫn liệt kê ô FIN-02, FIN-13 của vai trò khác, nên cổng mở trang | Máy chủ bỏ các ô mà QT-31.5 khóa khỏi `permissions` của phiên, và `POST /access/screen-checks` ghi một dòng cho chúng. Chỉ bớt ô vốn bị mọi route từ chối |
+| E25 | Câu trả lời về quyền của lúc trước được dùng sau khi phiên đã đổi | Bỏ câu trả lời nếu đã có lần chuyển pháp nhân từ lúc hỏi |
+| E27 | Biểu mẫu đối tác không khai có dữ liệu chưa lưu (có từ trước) | `useUnsavedChanges` trong `PartnerForm` |
+| E28 | Giữ dữ liệu làm mất dấu lần từ chối, nên chỗ tự đọc lại theo chu kỳ không dừng | Nhập đối tác và đối soát xét `fetchFailureReason`, còn nhớ lần từ chối |
+
+E26 có sửa máy chủ: không migration, không đổi hình dạng API; `withoutPartnerWrites` thành `withoutAdministratorRefusals`.

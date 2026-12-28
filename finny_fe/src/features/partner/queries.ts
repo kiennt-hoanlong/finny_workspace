@@ -145,7 +145,8 @@ const readInTurn = async <TData>(
 
 /**
  * The next turn of a read that repeats, while `isRunning`. A refusal (4xx) stops it: asking again
- * gets the same answer, and the server logs each one (another tab may have moved the session).
+ * gets the same answer, and the server logs each one (another tab may have moved the session). Told
+ * by `fetchFailureReason`: `error` is cleared while the page keeps what it shows (`useRefusedReads`).
  */
 const nextTurn = (isRunning: boolean, error: Error | null): number | false =>
   isRunning && !(isApiError(error) && error.status < 500) ? PARTNER_IMPORT_POLL_MS : false;
@@ -156,7 +157,7 @@ export const partnerImportListOptions = (filter: IPartnerImportListQuery) =>
     queryKey: partnerImportKeys.list(filter),
     queryFn: async (context) => readInTurn(context, async () => getPartnerImports(filter)),
     refetchInterval: ({ state }) =>
-      nextTurn(state.data?.items.some(isPartnerImportRunning) ?? false, state.error),
+      nextTurn(state.data?.items.some(isPartnerImportRunning) ?? false, state.fetchFailureReason),
   });
 
 /** Read again until the import is completed or failed. */
@@ -165,7 +166,7 @@ export const partnerImportDetailOptions = (id: string) =>
     queryKey: partnerImportKeys.detail(id),
     queryFn: async (context) => readInTurn(context, async () => getPartnerImportById(id)),
     refetchInterval: ({ state }) =>
-      nextTurn(state.data ? isPartnerImportRunning(state.data) : false, state.error),
+      nextTurn(state.data ? isPartnerImportRunning(state.data) : false, state.fetchFailureReason),
   });
 
 export const partnerImportRowListOptions = (id: string, filter: IPartnerImportRowQuery) =>

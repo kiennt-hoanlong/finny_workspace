@@ -1,6 +1,7 @@
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 
+import { useUnsavedChanges } from '@/lib';
 import { Button, buttonVariants, Callout } from '@mindra-ui';
 
 import { PartnerFormFields } from './partner-form-fields';
@@ -33,6 +34,7 @@ export const PartnerForm = ({
   onSubmit,
 }: IPartnerFormProps) => {
   const { t } = useTranslation('partner');
+  useUnsavedChanges(form.formState.isDirty);
 
   return (
     <form noValidate onSubmit={form.handleSubmit(onSubmit)}>
