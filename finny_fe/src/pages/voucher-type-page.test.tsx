@@ -252,6 +252,24 @@ describe('Loại chứng từ, the detail (FIN-02 UC 4.10 bước 2 to 6)', () =
       expect(db.bodies[0]).not.toHaveProperty('patternUnread');
     });
 
+    it('US-08 E70 tells a text not read beside an empty name, and nothing else of the pattern', async () => {
+      const { db } = renderType(null);
+      await userEvent.type(await screen.findByLabelText('Mã loại chứng từ'), 'GBN');
+      await choose('Thời hạn lưu trữ', '10 năm');
+      const box = screen.getByLabelText('Mẫu số gợi ý');
+      await userEvent.click(box);
+      await userEvent.paste('PC-##-001');
+      await press('Lưu');
+
+      expect(await screen.findByText(/^Không nhận ra mẫu số từ PC-##-001/)).toBeInTheDocument();
+      const name = screen.getByLabelText('Tên loại chứng từ');
+      expect(name).toHaveAttribute('aria-invalid', 'true');
+      expect(screen.getByText(/^Chưa nhập Tên loại chứng từ/)).toBeInTheDocument();
+      // Not 5f: the prefix is empty, but the pattern is not known yet.
+      expect(screen.getAllByRole('alert')).toHaveLength(2);
+      expect(db.bodies).toEqual([]);
+    });
+
     it('R14 refuses the default pattern without a prefix (5f)', async () => {
       renderType(null);
       await userEvent.type(await screen.findByLabelText('Mã loại chứng từ'), 'GBN');

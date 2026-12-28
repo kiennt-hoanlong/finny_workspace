@@ -12,6 +12,7 @@ import {
   FIN02_SCREENS,
   makeAccount,
   makeCurrency,
+  mindraFixture,
   renderFin02App,
   serveFin02,
   server,
@@ -57,6 +58,10 @@ const openForm = async (name: string) => {
   await row.change(form);
   return { ...app, form };
 };
+
+/** What the boxes of a form hold. */
+const readFields = (form: HTMLElement): string[] =>
+  [...form.querySelectorAll('input')].map((field) => `${field.id}=${field.value}`);
 
 /** The one notice above the page. The screen of a failed load has the sentence as its heading. */
 const findNotice = async (text: string): Promise<HTMLElement> => {
@@ -249,6 +254,50 @@ describe('a cell of FIN-02 taken away while a form is filled in (US-01 E45)', ()
   });
 });
 
+describe('a form open while another tab moves the session to a company of no right (UC 4.3, 3b)', () => {
+  it.each([
+    ['Sửa tài khoản', '/accounts'],
+    ['Thêm nguồn tiền', '/cash-sources/options'],
+    ['Thêm dự án', '/projects/form-options'],
+  ] satisfies [string, TFin02Read][])(
+    'US-01 R96 %s stays, as typed, once refused',
+    async (name, path) => {
+      const { form, router, queryClient } = await openForm(name);
+      const typed = readFields(form);
+      const askedWhereItIs = vi.fn();
+      server.use(
+        http.get('*/api/backend/auth/me', () => {
+          askedWhereItIs();
+          return HttpResponse.json({
+            ...sessionUserFixture,
+            activeCompany: mindraFixture,
+            permissions: [],
+          });
+        }),
+        ...[router.state.location.pathname.replace('/catalogs', ''), path].map((read) =>
+          http.get(`*/api/backend${read}`, () =>
+            HttpResponse.json({ code: EApiErrorCode.PermissionDenied }, { status: 403 }),
+          ),
+        ),
+      );
+
+      // The session is not among them: a tab reads it once, and hears of it from a refusal.
+      await act(async () =>
+        queryClient.refetchQueries({
+          type: 'active',
+          predicate: ({ queryKey }) => queryKey[0] !== 'auth',
+        }),
+      );
+      await waitFor(() => expect(askedWhereItIs).toHaveBeenCalled());
+      await waitFor(() => expect(queryClient.isFetching()).toBe(0));
+
+      expect(form).toBeInTheDocument();
+      expect(readFields(form)).toEqual(typed);
+      expect(router.state.location.pathname).not.toBe('/');
+    },
+  );
+});
+
 describe('a dialog open while a reload fails or brings other data', () => {
   it('US-01 H42 keeps what was typed', async () => {
     const { form, reload } = await openForm('Sửa tài khoản');
@@ -312,15 +361,13 @@ describe('a dialog open while a reload fails or brings other data', () => {
     'US-09 E35 %s stays open, as typed, when %s fail',
     async (name, reads) => {
       const { form, reload } = await openForm(name);
-      const readFields = () =>
-        [...form.querySelectorAll('input')].map((field) => `${field.id}=${field.value}`);
-      const typed = readFields();
+      const typed = readFields(form);
 
       failFin02(reads);
       await reload();
 
       expect(form).toBeInTheDocument();
-      expect(readFields()).toEqual(typed);
+      expect(readFields(form)).toEqual(typed);
       expect(within(form).queryByRole('alert')).not.toBeInTheDocument();
       // Told behind the dialog, where a failed list is told too.
       expect(await findNotice(FAILED)).toBeInTheDocument();
@@ -341,15 +388,13 @@ describe('a dialog open while a reload fails or brings other data', () => {
     ).flatMap(([name, reads]) => [403, 404].map((status) => ({ name, reads, status }))),
   )('US-03 E114 $name stays open, as typed, when $reads is refused with $status', async (row) => {
     const { form, reload } = await openForm(row.name);
-    const readFields = () =>
-      [...form.querySelectorAll('input')].map((field) => `${field.id}=${field.value}`);
-    const typed = readFields();
+    const typed = readFields(form);
 
     failFin02(row.reads, row.status);
     await reload();
 
     expect(form).toBeInTheDocument();
-    expect(readFields()).toEqual(typed);
+    expect(readFields(form)).toEqual(typed);
   });
 });
 

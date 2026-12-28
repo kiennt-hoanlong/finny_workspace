@@ -354,6 +354,50 @@ describe('FIN-02 UC 4.3: fiscal years and periods', () => {
       });
     });
 
+    it('US-02 E43 tells the dates, the first period and the issue date at once, nothing written', async () => {
+      const reply = await open(ktt, {
+        year: 2025,
+        startDate: '2025-01-01',
+        endDate: '2025-08-31',
+        firstPeriodStart: '2025-07-15',
+        fsIssuedOn: addDays(calendarDateOf(new Date()), 1),
+      });
+
+      expect(reply.status).toBe(409);
+      expect(reply.code).toBe(EApiErrorCode.FirstFiscalYearEndNotQuarter);
+      expect(reply.body).toMatchObject({
+        fieldErrors: [
+          { field: 'endDate', code: EApiErrorCode.FirstFiscalYearEndNotQuarter },
+          { field: 'firstPeriodStart', code: EApiErrorCode.FirstPeriodOutsideYear },
+          { field: 'fsIssuedOn', code: EApiErrorCode.FsIssuedOnInvalid },
+        ],
+      });
+      expect(await app.prisma.fiscalYear.count()).toBe(0);
+      expect(await app.prisma.accountingPeriod.count()).toBe(0);
+      expect(await lines(EAuditAction.Create)).toHaveLength(0);
+    });
+
+    it('US-02 R59 tells a wrong end and an issue date taken off at once, the year as it was', async () => {
+      const year = await opened(ktt, { ...calendarYear(2025), fsIssuedOn: '2026-02-01' });
+
+      const reply = await edit(ktt, year.id, {
+        expectedUpdatedAt: year.updatedAt,
+        endDate: '2025-08-31',
+        fsIssuedOn: null,
+      });
+
+      expect(reply.status).toBe(409);
+      expect(reply.body).toMatchObject({
+        fieldErrors: [
+          { field: 'endDate', code: EApiErrorCode.FirstFiscalYearEndNotQuarter },
+          { field: 'fsIssuedOn', code: EApiErrorCode.FsIssuedOnCannotClear },
+        ],
+      });
+      const kept = await app.prisma.fiscalYear.findUniqueOrThrow({ where: { id: year.id } });
+      expect(kept).toMatchObject({ endDate: day('2025-12-31'), fsIssuedOn: day('2026-02-01') });
+      expect(await lines(EAuditAction.Update)).toHaveLength(0);
+    });
+
     it('R05 (5e) a later year that does not start on the first day of a quarter is refused', async () => {
       await app.prisma.fiscalYear.create({
         data: {

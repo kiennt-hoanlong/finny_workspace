@@ -1,7 +1,6 @@
-import { useState } from 'react';
-
 import { useTranslation } from 'react-i18next';
 
+import { useOpenDialog } from '@/lib';
 import { useToast } from '@mindra-ui';
 
 import { useReactivateDefaultAccountMutation, useSelectedDefaultAccount } from './hooks';
@@ -30,18 +29,20 @@ export const useDefaultAccountListActions = () => {
   const errorText = useDefaultAccountErrorText();
   const { rowNameOf, sideOf } = useDefaultAccountLabels();
   const { show } = useSelectedDefaultAccount();
-  const [dialog, setDialog] = useState<IDefaultAccountListDialog | null>(null);
+  const opened = useOpenDialog<IDefaultAccountListDialog>();
 
-  const finish = (key: TNoticeKey, saved: IDefaultAccount): void => {
-    setDialog(null);
+  const tell = (key: TNoticeKey, saved: IDefaultAccount): void =>
     showToast(
       t(key, { ...rowNameOf(saved), side: sideOf(saved.side), account: saved.account.code }),
     );
-    show(saved);
+  const finish = (key: TNoticeKey, saved: IDefaultAccount): void => {
+    tell(key, saved);
+    if (opened.finish()) show(saved);
   };
-  const reactivate = useReactivateDefaultAccountMutation((saved) =>
-    finish('notice.reactivated', saved),
-  );
+  const reactivate = useReactivateDefaultAccountMutation((saved) => {
+    tell('notice.reactivated', saved);
+    if (opened.isClear()) show(saved);
+  });
 
   const handleAction = (action: TDefaultAccountRowAction, row: IDefaultAccount): void => {
     if (action === 'reactivate') {
@@ -51,13 +52,13 @@ export const useDefaultAccountListActions = () => {
       });
       return;
     }
-    setDialog({ kind: action === 'edit' ? 'form' : 'deactivate', row });
+    opened.open({ kind: action === 'edit' ? 'form' : 'deactivate', row });
   };
 
   return {
-    dialog,
-    close: () => setDialog(null),
-    handleAdd: () => setDialog({ kind: 'form', row: null }),
+    dialog: opened.dialog,
+    close: opened.close,
+    handleAdd: () => opened.open({ kind: 'form', row: null }),
     handleAction,
     handleSaved: (saved: IDefaultAccount, isNew: boolean) =>
       finish(isNew ? 'notice.added' : 'notice.saved', saved),

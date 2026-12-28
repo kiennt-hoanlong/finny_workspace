@@ -20,6 +20,7 @@
   },
   "filter": {
     "search": "Tìm theo mã hoặc tên tài khoản",
+    "searchField": "Ô tìm",
     "show": "Hiện:",
     "ALL": "Tất cả",
     "MISSING": "Chưa có tài khoản Finny",

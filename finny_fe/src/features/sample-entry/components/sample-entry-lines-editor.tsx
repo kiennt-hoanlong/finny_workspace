@@ -18,6 +18,7 @@ import {
   GridRow,
   IconButton,
   Input,
+  LimitedInput,
   Select,
   SelectOption,
   TrashIcon,
@@ -149,9 +150,13 @@ export const SampleEntryLinesEditor = ({
                       </Select>
                     </GridCell>
                     <GridCell>
-                      <Input
+                      <LimitedInput
                         aria-label={t('line.descriptionOf', { lineNo })}
                         maxLength={SAMPLE_ENTRY_TEXT_MAX_LENGTH}
+                        cutNote={t('error.cut', {
+                          field: t('line.description'),
+                          max: SAMPLE_ENTRY_TEXT_MAX_LENGTH,
+                        })}
                         {...form.register(`lines.${index}.description`)}
                       />
                     </GridCell>

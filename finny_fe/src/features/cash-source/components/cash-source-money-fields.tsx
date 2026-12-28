@@ -2,7 +2,6 @@ import { ECashSourceKind, ECatalogStatus } from '@finny/shared';
 import { useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 
-import { useCurrencyListQuery } from '@/features/currency';
 import { Field, FieldError, FieldLabel, Select, SelectOption } from '@mindra-ui';
 
 import { CashSourceAccountField } from './cash-source-account-field';
@@ -24,14 +23,17 @@ export const CashSourceMoneyFields = ({
   errorOf,
   source,
   options,
+  lists,
 }: ICashSourceFieldsProps) => {
   const { t } = useTranslation('cashSource');
-  const currencies = useCurrencyListQuery();
   const kind = useWatch({ control: form.control, name: 'kind' });
   const isLocked = rules.areConfirmedFieldsLocked || rules.isOnlyNameEditable;
-  const activeCurrencies = (currencies.data ?? []).filter(
-    ({ status }) => status === ECatalogStatus.Active,
-  );
+  // Until the list is read, the one the source has: an edit shows what is saved.
+  const saved = source ? [source.currencyCode] : [];
+  const currencyCodes =
+    lists.currencies.data
+      ?.filter(({ status }) => status === ECatalogStatus.Active)
+      .map(({ code }) => code) ?? saved;
 
   return (
     <>
@@ -47,7 +49,7 @@ export const CashSourceMoneyFields = ({
             {t('field.currency')}
           </FieldLabel>
           <Select id="cash-source-currency" {...form.register('currencyCode')}>
-            {activeCurrencies.map(({ code }) => (
+            {currencyCodes.map((code) => (
               <SelectOption key={code} value={code}>
                 {code}
               </SelectOption>

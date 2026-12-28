@@ -1,7 +1,6 @@
-import { useState } from 'react';
-
 import { useTranslation } from 'react-i18next';
 
+import { useOpenDialog } from '@/lib';
 import { useToast } from '@mindra-ui';
 
 import type { IReportLine, IReportLineAccount } from '@finny/shared';
@@ -19,22 +18,22 @@ type TNoticeKey = 'notice.added' | 'notice.saved' | 'notice.deleted';
 export const useReportLineActions = (line: IReportLine) => {
   const { t } = useTranslation('reportLine');
   const { showToast } = useToast();
-  const [dialog, setDialog] = useState<TReportLineDialog | null>(null);
+  const opened = useOpenDialog<TReportLineDialog>();
 
   return {
-    dialog,
-    close: () => setDialog(null),
-    handleAdd: () => setDialog({ kind: 'form', row: null }),
-    handleEdit: (row: IReportLineAccount) => setDialog({ kind: 'form', row }),
+    dialog: opened.dialog,
+    close: opened.close,
+    handleAdd: () => opened.open({ kind: 'form', row: null }),
+    handleEdit: (row: IReportLineAccount) => opened.open({ kind: 'form', row }),
     handleDelete: (row: IReportLineAccount) => {
       if (row.isSeeded) showToast(t('error.REPORT_LINE_ACCOUNT_SEEDED'), 'destructive');
-      else setDialog({ kind: 'delete', row });
+      else opened.open({ kind: 'delete', row });
     },
     finish: (key: TNoticeKey, row: IReportLineAccount) => {
-      setDialog(null);
       showToast(
         t(key, { account: row.account?.code ?? '', line: line.code, template: line.template }),
       );
+      opened.finish();
     },
   };
 };

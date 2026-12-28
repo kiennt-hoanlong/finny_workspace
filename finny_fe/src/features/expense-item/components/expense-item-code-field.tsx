@@ -2,7 +2,7 @@ import { EXPENSE_ITEM_CODE_MAX_LENGTH, EXPENSE_ITEM_CODE_PATTERN } from '@finny/
 import { useTranslation } from 'react-i18next';
 
 import { filterTypedCode } from '@/lib';
-import { cn, Field, FieldError, FieldLabel, Input } from '@mindra-ui';
+import { cn, Field, FieldError, FieldLabel, LimitedInput } from '@mindra-ui';
 
 import styles from './expense-item.module.css';
 
@@ -21,6 +21,7 @@ interface IExpenseItemCodeFieldProps {
 /** Bảng 4.8a dòng 1. */
 export const ExpenseItemCodeField = ({ form, errorText, isLocked }: IExpenseItemCodeFieldProps) => {
   const { t } = useTranslation('expenseItem');
+  const { t: tCommon } = useTranslation('common');
   const codeField = form.register('code');
 
   return (
@@ -28,12 +29,16 @@ export const ExpenseItemCodeField = ({ form, errorText, isLocked }: IExpenseItem
       <FieldLabel className={styles.required} htmlFor="expense-code">
         {t('field.code')}
       </FieldLabel>
-      <Input
+      <LimitedInput
         aria-invalid={Boolean(errorText)}
         className={cn(isLocked && styles.readOnly)}
         id="expense-code"
         maxLength={EXPENSE_ITEM_CODE_MAX_LENGTH}
         readOnly={isLocked}
+        cutNote={tCommon('input.cut', {
+          field: t('field.code'),
+          max: EXPENSE_ITEM_CODE_MAX_LENGTH,
+        })}
         {...codeField}
         onChange={(event) => {
           filterTypedCode(event, EXPENSE_ITEM_CODE_PATTERN);

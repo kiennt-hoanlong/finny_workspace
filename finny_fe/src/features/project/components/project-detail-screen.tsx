@@ -97,11 +97,8 @@ const ProjectDetailView = ({ project }: { project: IProjectDetail }) => {
         getRowAfterDelete={() => null}
         onClose={actions.close}
         onDone={actions.finish}
+        onEdited={actions.finishEdit}
         onOpen={actions.open}
-        onEdited={(notice) => {
-          actions.close();
-          showToast(notice);
-        }}
       />
       <SubItemDialogs
         dialog={subItems.dialog}

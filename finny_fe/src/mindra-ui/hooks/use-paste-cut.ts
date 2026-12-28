@@ -13,20 +13,19 @@ interface IPasteBefore {
 
 /** Whether the browser had to drop part of `pasted` to keep the box within its limit. */
 const isPasteCut = (box: HTMLInputElement, pasted: string, before: IPasteBefore): boolean => {
-  // A cut always leaves the box full.
-  if (box.value.length < box.maxLength) return false;
   if (before.replaced === null) {
-    // An email box also drops the spaces around a paste: those are not cut text.
-    return !box.value.includes(pasted.trim());
+    // A cut always leaves the box full. An email box also drops the spaces around a paste: those
+    // are not cut text.
+    return box.value.length >= box.maxLength && !box.value.includes(pasted.trim());
   }
-  const added = box.value.length - before.length + before.replaced;
-  return added < pasted.length;
+  // Counted, not read from the box: it may have dropped characters its rule does not take.
+  return before.length - before.replaced + pasted.length > box.maxLength;
 };
 
 /**
  * A box with a length limit takes no more than that, and a paste the browser had to cut says so
- * (Finny FIN-01 NFR 8). `maxLength` on the input does the cutting; this compares the box once the
- * paste is in. A change of the text hides the note.
+ * (Finny FIN-01 NFR 8). `maxLength` on the input does the cutting; this counts, or compares the
+ * box once the paste is in. A change of the text hides the note.
  */
 export const usePasteCut = () => {
   const [isCut, setIsCut] = useState(false);

@@ -1,6 +1,15 @@
 import { useTranslation } from 'react-i18next';
 
-import { cn, Field, FieldError, FieldLabel, Input, Select, SelectOption } from '@mindra-ui';
+import {
+  cn,
+  Field,
+  FieldError,
+  FieldLabel,
+  Input,
+  LimitedInput,
+  Select,
+  SelectOption,
+} from '@mindra-ui';
 
 import {
   getBaseRegimeKey,
@@ -37,6 +46,7 @@ export const FiscalYearPeriodFields = ({
   companyName,
 }: IFiscalYearFieldsProps & { companyName: string }) => {
   const { t } = useTranslation('fiscalYear');
+  const { t: tCommon } = useTranslation('common');
   const [year, startDate, endDate, firstPeriodStart] = form.watch([
     'year',
     'startDate',
@@ -63,10 +73,11 @@ export const FiscalYearPeriodFields = ({
         <FieldLabel className={styles.required} htmlFor="fiscal-year-year">
           {t('field.year')}
         </FieldLabel>
-        <Input
+        <LimitedInput
           aria-invalid={Boolean(errorOf('year'))}
           autoComplete="off"
           className={cn(rules.areDatesLocked && styles.readOnly)}
+          cutNote={tCommon('input.cut', { field: t('field.year'), max: FOUR_DIGITS })}
           id="fiscal-year-year"
           inputMode="numeric"
           maxLength={FOUR_DIGITS}

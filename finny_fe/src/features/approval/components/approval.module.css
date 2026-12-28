@@ -251,3 +251,12 @@
   outline: var(--mindra-border-width-2) solid var(--mindra-ring);
   outline-offset: var(--mindra-border-width-2);
 }
+
+.reading {
+  margin: 0;
+  color: var(--mindra-muted-foreground);
+}
+
+.gate {
+  min-height: var(--mindra-space-12);
+}

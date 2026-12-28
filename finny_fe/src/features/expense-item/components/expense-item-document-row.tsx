@@ -1,4 +1,8 @@
-import { EDocumentRequiredAt, EXPENSE_ITEM_DOCUMENT_MAX_ORDER } from '@finny/shared';
+import {
+  EDocumentRequiredAt,
+  EXPENSE_ITEM_DOCUMENT_MAX_ORDER,
+  EXPENSE_ITEM_DOCUMENT_NAME_MAX_LENGTH,
+} from '@finny/shared';
 import { Controller, useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 
@@ -9,10 +13,11 @@ import {
   FieldError,
   GridCell,
   GridRow,
-  Input,
+  LimitedInput,
   NumberInput,
   Select,
   SelectOption,
+  usePasteCut,
 } from '@mindra-ui';
 
 import { DOCUMENT_NAME_TAKEN_KEY } from '../schemas';
@@ -23,6 +28,8 @@ import type { UseFormReturn } from 'react-hook-form';
 
 import type { IExpenseItemFormValues } from '../schemas';
 
+const ORDER_DIGITS = String(EXPENSE_ITEM_DOCUMENT_MAX_ORDER).length;
+
 interface IExpenseItemDocumentRowProps {
   form: UseFormReturn<IExpenseItemFormValues, unknown, ISaveExpenseItemInput>;
   index: number;
@@ -32,17 +39,24 @@ interface IExpenseItemDocumentRowProps {
 /** One document of Bảng 4.8b. "Cần có lúc" is for a required document only (dòng 4). */
 export const ExpenseItemDocumentRow = ({ form, index, onRemove }: IExpenseItemDocumentRowProps) => {
   const { t } = useTranslation('expenseItem');
+  const { t: tCommon } = useTranslation('common');
   const isRequired = useWatch({ control: form.control, name: `documents.${index}.isRequired` });
   const errors = form.formState.errors.documents?.[index];
   const nameError = errors?.name?.message;
+  const { isCut, handlePaste, handleChange } = usePasteCut();
   const orderError = errors?.sortOrder?.message;
 
   return (
     <GridRow>
       <GridCell className={styles.documentCell}>
-        <Input
+        <LimitedInput
           aria-invalid={Boolean(nameError)}
           aria-label={t('field.documentName')}
+          maxLength={EXPENSE_ITEM_DOCUMENT_NAME_MAX_LENGTH}
+          cutNote={tCommon('input.cut', {
+            field: t('field.documentName'),
+            max: EXPENSE_ITEM_DOCUMENT_NAME_MAX_LENGTH,
+          })}
           {...form.register(`documents.${index}.name`)}
         />
         <FieldError>
@@ -82,13 +96,22 @@ export const ExpenseItemDocumentRow = ({ form, index, onRemove }: IExpenseItemDo
               aria-invalid={Boolean(orderError)}
               aria-label={t('field.sortOrder')}
               className={styles.documentOrder}
-              maxLength={String(EXPENSE_ITEM_DOCUMENT_MAX_ORDER).length}
+              maxLength={ORDER_DIGITS}
               onBlur={field.onBlur}
-              onValueChange={field.onChange}
+              onPaste={handlePaste}
               value={field.value}
+              onValueChange={(order) => {
+                handleChange();
+                field.onChange(order);
+              }}
             />
           )}
         />
+        {isCut ? (
+          <p className={cn(styles.cutNote, 'mindra-text-sm-regular')} role="status">
+            {tCommon('input.cut', { field: t('field.sortOrder'), max: ORDER_DIGITS })}
+          </p>
+        ) : null}
         <FieldError>{orderError ? t(orderError) : undefined}</FieldError>
       </GridCell>
       <GridCell className={styles.documentCell} type="actions">

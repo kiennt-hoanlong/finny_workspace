@@ -8,6 +8,7 @@ import {
   FieldError,
   FieldLabel,
   Input,
+  LimitedInput,
   NumberInput,
   Select,
   SelectOption,
@@ -35,6 +36,7 @@ const ID = (name: string): string => `numbering-${name}`;
  */
 export const NumberingRuleFields = ({ ruleForm, isJournal }: INumberingRuleFieldsProps) => {
   const { t } = useTranslation('numberingRule');
+  const { t: tCommon } = useTranslation('common');
   const { form, isChange, isStartFixed } = ruleForm;
   const { errors } = form.formState;
   const { field: unread } = useController({ control: form.control, name: 'patternUnread' });
@@ -70,11 +72,15 @@ export const NumberingRuleFields = ({ ruleForm, isJournal }: INumberingRuleField
   const prefixField = (
     <Field>
       {label('prefix', t('field.prefix'))}
-      <Input
+      <LimitedInput
         {...form.register('prefix')}
         {...invalidProps('prefix')}
         id={ID('prefix')}
         maxLength={NUMBERING_PREFIX_MAX_LENGTH}
+        cutNote={tCommon('input.cut', {
+          field: t('field.prefix'),
+          max: NUMBERING_PREFIX_MAX_LENGTH,
+        })}
       />
       {renderError('prefix')}
     </Field>

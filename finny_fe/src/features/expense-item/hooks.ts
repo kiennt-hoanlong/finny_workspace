@@ -67,12 +67,14 @@ export const useExpenseItemPageParams = () => {
 const useExpenseItemWrite = <TVariables, TData>(
   mutationFn: (variables: TVariables) => Promise<TData>,
   onDone: (data: TData, variables: TVariables) => void,
+  getGoneKey?: (variables: TVariables) => readonly unknown[],
 ) => {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn,
     onSuccess: async (data, variables) => {
-      await refreshAfterWrite(queryClient, [expenseItemKeys.all]);
+      // A deleted item is not read again: its 404 would take the page away before `onDone` leaves it.
+      await refreshAfterWrite(queryClient, [expenseItemKeys.all], getGoneKey?.(variables));
       onDone(data, variables);
     },
   });
@@ -88,4 +90,4 @@ export const useExpenseItemStatusMutation = (onDone: (saved: IExpenseItem) => vo
   useExpenseItemWrite(changeExpenseItemStatus, onDone);
 
 export const useDeleteExpenseItemMutation = (onDone: () => void) =>
-  useExpenseItemWrite(deleteExpenseItem, onDone);
+  useExpenseItemWrite(deleteExpenseItem, onDone, (id: string) => expenseItemKeys.detail(id));

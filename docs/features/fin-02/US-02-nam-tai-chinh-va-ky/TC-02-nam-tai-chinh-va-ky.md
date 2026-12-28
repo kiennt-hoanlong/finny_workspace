@@ -1,4 +1,4 @@
-Last run: 2026-12-28 (rà soát 28/12/2026: ô ngày không hợp lệ, case mới H32 đến H34, E29 đến E38, R46 đến R58). Trước đó: 2026-12-28 (giữ dữ liệu đang nhập 28/12/2026: case mới E27, E28). Trước đó: 2026-12-28 (rà soát FIN-02: case mới H24, R34, H19, H20, H21, H22, H23, E18, E19, E20, E21, E22, E23, R35, R36, R37, R38, R39, R40, R41, R42, H25, H26, H27, H28, H29, H30, H31, E24, E25, E26, R43, R44, R45). Trước đó: 2026-12-23 (TASK-1247: case mới H18; chạy lại H11). Trước đó: 2026-12-17
+Last run: 2026-12-28 (biểu mẫu báo đủ lỗi 28/12/2026: case mới H35, H37, H38, E39, E40, E41, E42, E43, R59; chưa chạy xong H36). Trước đó: 2026-12-28 (rà soát 28/12/2026: ô ngày không hợp lệ, case mới H32 đến H34, E29 đến E38, R46 đến R58). Trước đó: 2026-12-28 (giữ dữ liệu đang nhập 28/12/2026: case mới E27, E28). Trước đó: 2026-12-28 (rà soát FIN-02: case mới H24, R34, H19, H20, H21, H22, H23, E18, E19, E20, E21, E22, E23, R35, R36, R37, R38, R39, R40, R41, R42, H25, H26, H27, H28, H29, H30, H31, E24, E25, E26, R43, R44, R45). Trước đó: 2026-12-23 (TASK-1247: case mới H18; chạy lại H11). Trước đó: 2026-12-17
 Last synced: 2026-12-28
 
 <!-- Mode: Mixed (Browser cho màn hình, Integration cho lệnh gửi thẳng, đồng thời và dữ liệu dựng qua database) -->
@@ -194,6 +194,16 @@ Dữ liệu của H19 đến H24, E18 đến E23, R34 đến R42 (rà soát 28/1
 | R56 | MSG-CHUNG-16 (rà soát 28/12/2026) | FIN-13 sửa nháp của bút toán đảo: gõ Ngày hạch toán 31/06/2027, Lưu | Bị từ chối, tên ô Ngày hạch toán | PASS |  |
 | R57 | Máy chủ (rà soát 28/12/2026) | API: gửi "31/06/2027", rồi "2027-06-31", vào từng ô ngày của các route ghi: năm tài chính, dự án, quy tắc đánh số, quy chế, hồ sơ nhân viên, nghỉ việc, làm việc lại, bút toán, đảo bút toán | Mỗi lần 400, không lưu, dữ liệu cũ còn nguyên | PASS |  |
 | R58 | Máy chủ (rà soát 28/12/2026) | API: gửi null hoặc chuỗi rỗng vào ô ngày bắt buộc: Ngày bắt đầu, Ngày kết thúc khi mở năm; Hiệu lực từ ngày; Ngày ban hành, Áp dụng từ; Ngày hạch toán; Ngày nghỉ việc | Mỗi lần 400, không lưu | PASS |  |
+| H35 | V2, dòng 17 (biểu mẫu báo đủ lỗi 28/12/2026) | Năm tài chính, đọc lỗi; bấm "Mở năm tài chính"; bỏ chặn; bấm "Tải lại". Cách kiểm: Trình duyệt + Test (`fin02-openers.test.tsx`) | Hộp hiện câu của lỗi và nút "Tải lại"; bấm thì hộp không ẩn, hiện dấu chờ rồi biểu mẫu Mở năm | PASS | artifacts/H35-buoc-1-loi.png, artifacts/H35-buoc-2-bieu-mau.png |
+| H36 | V2 (biểu mẫu báo đủ lỗi 28/12/2026) | Các kỳ của năm 2027, mất mạng; bấm "Khóa kỳ" ở một kỳ Đang mở; nối mạng; "Tải lại". Cách kiểm: Trình duyệt + Test (`fin02-openers.test.tsx`) | Hộp Khóa kỳ hiện MSG-CHUNG-35 và "Tải lại"; sau khi bấm hiện các điều kiện khóa; chưa có gì bị khóa | PENDING: chưa chạy trên Chrome; phần test đã PASS |  |
+| H37 | V20, UC 4.3 3a (biểu mẫu báo đủ lỗi 28/12/2026) | Sửa năm 2027 chưa có ngày phát hành: đổi Ngày bắt đầu sang ngày không phải đầu quý, nhập Ngày phát hành sau hôm nay; bấm Lưu. Cách kiểm: Trình duyệt + Test (`fiscal-year-edit.test.tsx`) | Hai câu cùng lúc dưới Ngày bắt đầu và Ngày phát hành; năm không đổi | PASS | artifacts/H37-buoc-1-hai-cau.png |
+| H38 | Lưu muộn (biểu mẫu báo đủ lỗi 28/12/2026) | Năm tài chính, lưu chậm: Sửa năm 2027 đổi Số văn bản, Lưu, Hủy, "Vẫn rời đi", bấm "Mở năm tài chính" và gõ Năm. Cách kiểm: Trình duyệt + Test (`fin02-late-saves.test.tsx`) | Khi lần lưu trả lời: biểu mẫu Mở năm còn, Năm đã gõ còn; có câu đã lưu năm 2027 | PASS | artifacts/H38-buoc-1-hop-con.png |
+| E39 | V2, ô cấm (biểu mẫu báo đủ lỗi 28/12/2026) | Hộp đang báo lỗi, bấm "Tải lại" khi máy chủ vẫn lỗi. Cách kiểm: Test (`fin02-openers.test.tsx`) | Hộp không ẩn ở bất kỳ lúc nào: dấu chờ rồi lại câu báo và nút "Tải lại" | PASS |  |
+| E40 | Hồi quy (biểu mẫu báo đủ lỗi 28/12/2026) | Khóa kỳ khi lần đọc điều kiện được. Cách kiểm: Test (`period-lock.test.tsx`) | Hộp Khóa kỳ như trước lần sửa này: câu hỏi, các điều kiện, ô lý do, nút "Không" và "Khóa kỳ" | PASS |  |
+| E41 | V20, 3a (biểu mẫu báo đủ lỗi 28/12/2026) | Sửa năm: Ngày kết thúc sai luật và Ngày phát hành không sau Ngày kết thúc đã gõ; Lưu. Cách kiểm: Test (`fiscal-year-edit.test.tsx`, `fiscal-year-writes.service.spec.ts`) | Hai câu cùng lúc dưới hai ô | PASS |  |
+| E42 | V20, 5d; hồi quy (biểu mẫu báo đủ lỗi 28/12/2026) | Mở năm đầu tiên bất thường, mọi ô đúng, chưa xác nhận. Cách kiểm: Test (`fiscal-year-open.test.tsx`) | Vẫn hỏi câu 5d như trước; không có câu dưới ô nào | PASS |  |
+| E43 | V20, QT-14.1 a (biểu mẫu báo đủ lỗi 28/12/2026) | Gọi tạo năm: ngày bắt đầu sai luật, kỳ đầu tiên ngoài năm, ngày phát hành sau hôm nay. Cách kiểm: Test e2e (`fiscal-years.e2e-spec.ts`) | 409, `fieldErrors` có đủ dòng của ba ô theo thứ tự biểu mẫu; không dòng năm, kỳ, nhật ký nào được ghi | PASS |  |
+| R59 | V20 (biểu mẫu báo đủ lỗi 28/12/2026) | Gọi sửa năm: ngày kết thúc sai luật và xóa ngày phát hành đã có. Cách kiểm: Test e2e (`fiscal-years.e2e-spec.ts`) | 409 với `fieldErrors` của cả hai ô; năm không đổi, không có dòng nhật ký | PASS |  |
 
 ## Ảnh chụp
 
@@ -211,6 +221,11 @@ Dữ liệu của H19 đến H24, E18 đến E23, R34 đến R42 (rà soát 28/1
 
 ## Ghi chú kết quả
 
+- Biểu mẫu báo đủ lỗi 28/12/2026 (đặc tả FIN-02 mục 2.3 dòng 7, 8; FIN-01 mục 6 dòng 8, 17, 19 c, 19 g): case trình duyệt chạy 28/12/2026 trên Chrome với app dựng tại chỗ, Kế toán trưởng của Hoàn Long. Mã lỗi trong báo cáo rà soát 28/12/2026: V2 hộp tự đọc trước khi mở, V9 danh sách chọn đọc lỗi, V20 một lần Lưu hiện mọi ô sai, V21 và T17 ô có độ dài tối đa.
+- "Đọc chậm" là giữ yêu cầu GET của hộp 5 giây; "đọc lỗi" là trả lỗi máy chủ cho yêu cầu đó; "mất mạng" là chế độ offline của trình duyệt.
+- "Lưu chậm" là giữ yêu cầu ghi 5 giây. "Lưu muộn" là: sửa một ô, bấm Lưu khi lưu chậm, bấm Hủy, chọn "Vẫn rời đi", mở biểu mẫu Thêm của cùng màn và gõ một ô, rồi chờ lần lưu đầu trả lời.
+- H37: Lần chạy trên Chrome đổi Ngày bắt đầu 15/02/2027 và giữ Ngày kết thúc 31/12/2027 nên có thêm câu thứ ba "phải dài đúng 12 tháng" dưới Ngày kết thúc, vẫn cùng một lần Lưu.
+- E43: Năm đầu không có luật cho ngày bắt đầu, và kỳ đầu tiên chỉ xét ở năm đầu, nên case dùng ngày kết thúc sai luật.
 - H11: chạy lại ngày 23/12/2026 với HL có 2025, 2026, 2027, xóa năm 2027 còn trống; dòng 2026 kế tiếp được chọn.
 - Rà soát 28/12/2026: case có ảnh (H19, H25, H26, H29, H30, H31, E20) bấm trên app thật (Chromium, backend và database thật); H19 lúc bấm chưa có phần xóa dòng lệch của R41. Các case còn lại chỉ kiểm bằng test: H20 đến H22, E18 đến E23, R35 đến R42 bằng e2e backend, phần còn lại bằng test frontend.
 - R42 chưa đạt: năm chưa có bút toán mà còn dòng lệch ở kỳ của nó thì không sửa được ngày, kỳ đầu tiên. Chủ dự án mới quyết xóa dòng lệch khi xóa năm (R41), chưa quyết khi sửa.

@@ -233,6 +233,7 @@ G1 là dòng gắn tự thêm ở B01 chỉ tiêu 134 (131, Tổng dư Nợ chi 
 
 ## Ghi chú kết quả
 
+- Biểu mẫu báo đủ lỗi 28/12/2026, không có case riêng ở đây, các dòng của màn này nằm trong test bảng: hộp Gắn tài khoản vào chỉ tiêu và hộp dòng nối kiểm ở US-09 H27 (dấu chờ), US-02 H35, US-02 E39 (Tải lại), US-03 H122 (mất mạng); danh sách tài khoản trong hai hộp và trong khung Thử tra ở US-07 H29; lưu muộn ở US-03 H125, US-03 E138. Biểu mẫu Gắn tài khoản vào chỉ tiêu chưa đạt FIN-01 mục 6 dòng 8: để trống Cách lấy số, Dấu, Kỳ hạn thì tô đỏ mà không có câu (chỉ ô trống đầu tiên có câu theo 5c), xem US-01 R95.
 - BA đổi tệp dòng gắn nạp sẵn từ 151 sang 155 dòng ngày 23/12/2026 (issue #77): chỉ tiêu 135 của B01 có thêm 4 dòng. Ảnh chụp ở lần chạy đầu có thể còn số dòng cũ của chỉ tiêu 135.
 - Chạy ngày 23/12/2026 trên backend và frontend thật (Postgres, Redis, trình duyệt Chrome có giao diện, cửa sổ 1440 x 900), database nạp bằng migration. Case ghi "API", "DB" không có ảnh.
 - E17, E18, E39, E41, E57: người thứ hai thao tác bằng lệnh gửi thẳng trong lúc người thứ nhất đang mở hộp trên trình duyệt. E40 dùng hai thẻ trình duyệt thật.

@@ -1,7 +1,6 @@
-import { useState } from 'react';
-
 import { useTranslation } from 'react-i18next';
 
+import { useOpenDialog } from '@/lib';
 import { useToast } from '@mindra-ui';
 
 import {
@@ -28,27 +27,28 @@ export const useCashFlowMappingActions = (rows: readonly ICashFlowMapping[]) => 
   const { t } = useTranslation('cashFlowMapping');
   const { showToast } = useToast();
   const [params, setParams] = useMappingPageParams();
-  const [dialog, setDialog] = useState<TMappingDialog | null>(null);
+  const opened = useOpenDialog<TMappingDialog>();
 
+  /** Tells what was done; whether the list may show it, no other dialog being open. */
   const finish = (
     notice: 'notice.added' | 'notice.saved' | 'notice.deleted',
     row: ICashFlowMapping,
-  ): void => {
-    setDialog(null);
+  ): boolean => {
     showToast(
       t(notice, {
         row: composeMappingName(t, getMappingParts(row)),
         target: composeTargetText(t, row),
       }),
     );
+    return opened.finish();
   };
 
   return {
-    dialog,
-    open: setDialog,
-    close: () => setDialog(null),
+    dialog: opened.dialog,
+    open: opened.open,
+    close: opened.close,
     finishSave: (saved: ICashFlowMapping, isNew: boolean): void => {
-      finish(isNew ? 'notice.added' : 'notice.saved', saved);
+      if (!finish(isNew ? 'notice.added' : 'notice.saved', saved)) return;
       void setParams({
         ...getFiltersShowing(saved, params),
         page: null,
@@ -56,7 +56,7 @@ export const useCashFlowMappingActions = (rows: readonly ICashFlowMapping[]) => 
       });
     },
     finishDelete: (row: ICashFlowMapping): void => {
-      finish('notice.deleted', row);
+      if (!finish('notice.deleted', row)) return;
       void setParams({ page: null, [SELECTED_MAPPING_PARAM]: getRowAfterRemoval(rows, row.id) });
     },
   };

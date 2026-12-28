@@ -2,7 +2,7 @@ import { useState } from 'react';
 
 import { useTranslation } from 'react-i18next';
 
-import { LeaveFormQuestion, ReadFailureDialog } from '@/features/approval';
+import { LeaveFormQuestion, ReadGateDialog } from '@/features/approval';
 import { useFormLeave, useKeptRead } from '@/lib';
 import {
   Button,
@@ -100,25 +100,21 @@ const CashFlowMappingForm = ({ row, choices, onClose, onSaved }: ICashFlowMappin
 };
 
 /**
- * Opens once the lines and sample transactions to choose from are read; a read that fails says so
- * in the place of the form.
+ * Opens once the lines and sample transactions to choose from are read;
+ * `ReadGateDialog` stands there until then.
  */
 export const CashFlowMappingFormDialog = (props: ICashFlowMappingFormDialogProps) => {
   const { t } = useTranslation('cashFlowMapping');
   const errorText = useCashFlowMappingErrorText();
   const { row, onClose } = props;
-  const { data, failure } = useKeptRead(useCashFlowMappingChoicesQuery(), {
-    isKeptWhenRefused: true,
-  });
-  if (data) return <CashFlowMappingForm {...props} choices={data} />;
-  if (!failure) return null;
+  const choices = useKeptRead(useCashFlowMappingChoicesQuery(), { isKeptWhenRefused: true });
+  if (choices.data) return <CashFlowMappingForm {...props} choices={choices.data} />;
   return (
-    <ReadFailureDialog
+    <ReadGateDialog
       closeLabel={t('action.cancel')}
       describeError={errorText}
-      error={failure.error}
       onClose={onClose}
-      onRetry={failure.onRetry}
+      reads={[choices]}
       title={t(row ? 'dialog.editTitle' : 'dialog.addTitle')}
     />
   );

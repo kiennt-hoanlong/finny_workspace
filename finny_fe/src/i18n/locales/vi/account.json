@@ -78,6 +78,7 @@
   },
   "filter": {
     "search": "Tìm theo số hiệu, tên, tên tiếng Anh",
+    "searchField": "Ô tìm",
     "type": "Loại tài khoản",
     "status": "Trạng thái",
     "isPostable": "Được hạch toán",

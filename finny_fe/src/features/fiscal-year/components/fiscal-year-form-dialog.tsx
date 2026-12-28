@@ -1,9 +1,8 @@
 import { useTranslation } from 'react-i18next';
 
-import { ReadFailure } from '@/features/approval';
+import { ReadGateDialog } from '@/features/approval';
 import { useSessionQuery } from '@/features/auth';
 import { useKeptRead } from '@/lib';
-import { Button, Dialog, DialogFooter, DialogHeader, DialogTitle } from '@mindra-ui';
 
 import {
   getLockedDescriptionKey,
@@ -31,27 +30,22 @@ interface IFormDefaultsProps {
 
 /**
  * Reads what a form needs before it opens: the year to fill, and whether the user may choose the
- * first period (QT-14.1 a). A read that fails says so in the dialog's place.
+ * first period (QT-14.1 a).
  */
 const FormDefaults = ({ title, onClose, children }: IFormDefaultsProps) => {
   const { t } = useTranslation('fiscalYear');
   const errorText = useFiscalYearErrorText();
-  const { data, failure } = useKeptRead(useFiscalYearDefaultsQuery(), { isKeptWhenRefused: true });
+  const defaults = useKeptRead(useFiscalYearDefaultsQuery(), { isKeptWhenRefused: true });
 
-  if (data) return children(data);
-  if (!failure) return null;
+  if (defaults.data) return children(defaults.data);
   return (
-    <Dialog open onOpenChange={onClose}>
-      <DialogHeader>
-        <DialogTitle>{title}</DialogTitle>
-      </DialogHeader>
-      <ReadFailure describeError={errorText} error={failure.error} onRetry={failure.onRetry} />
-      <DialogFooter>
-        <Button onClick={onClose} variant="outline">
-          {t('action.cancel')}
-        </Button>
-      </DialogFooter>
-    </Dialog>
+    <ReadGateDialog
+      closeLabel={t('action.cancel')}
+      describeError={errorText}
+      onClose={onClose}
+      reads={[defaults]}
+      title={title}
+    />
   );
 };
 

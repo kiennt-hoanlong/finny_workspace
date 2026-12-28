@@ -1,4 +1,4 @@
-Last run: 2026-12-28 (giữ dữ liệu đang nhập 28/12/2026: case mới E35). Trước đó: 2026-12-28 (sửa lỗi rà soát 28/12/2026: case mới H25). Trước đó: 2026-12-28 (sửa lỗi lẻ 28/12/2026: case mới R49, R50, E33, E34, R51, R52, R53, R54, R55, R56, R57, R58, R59, R60). Trước đó: 2026-12-23
+Last run: 2026-12-28 (biểu mẫu báo đủ lỗi 28/12/2026: case mới H26, H27, E36, E37). Trước đó: 2026-12-28 (giữ dữ liệu đang nhập 28/12/2026: case mới E35). Trước đó: 2026-12-28 (sửa lỗi rà soát 28/12/2026: case mới H25). Trước đó: 2026-12-28 (sửa lỗi lẻ 28/12/2026: case mới R49, R50, E33, E34, R51, R52, R53, R54, R55, R56, R57, R58, R59, R60). Trước đó: 2026-12-23
 Last synced: 2026-12-28
 
 <!-- Mode: Mixed (Browser cho màn hình, Integration cho lệnh gửi thẳng, đồng thời và phần gợi ý định khoản của FIN-13) -->
@@ -171,6 +171,10 @@ Tài khoản ngầm định: D1 chung "PC, Tiền, Có 1111"; D2 riêng HL "tr�
 | E33 | F1-6 dòng 8 (sửa lỗi lẻ 28/12/2026) | Thêm nghiệp vụ mẫu ba dòng: xóa trắng Mã nghiệp vụ, dòng 1 số thứ tự trống, dòng 2 số thứ tự 0, dòng 3 đúng; Lưu; rồi gõ 2 vào ô trống. Cách kiểm: Trình duyệt + Test | Không gửi gì; câu của Mã dưới ô Mã; dưới bảng có đủ hai câu (trống, không phải số nguyên từ 1), mỗi câu một lần; hai ô số thứ tự sai đỏ, ô dòng 3 và các ô tài khoản không đỏ; gõ 2 thì câu "Chưa nhập" mất ngay, câu kia còn | PASS (trình duyệt, test) | artifacts/E33-buoc-1-so-thu-tu-sai.png |
 | E34 | 4.11 bước 3 (sửa lỗi lẻ 28/12/2026) | (review vòng 1, 28/12/2026) Thêm dòng khi đang có số thứ tự trống hoặc 1,5. Cách kiểm: Test | Dòng mới có số nguyên: chỉ tính các số nguyên từ 1 | PASS (test) |  |
 | E35 | C4, 19 c (giữ dữ liệu đang nhập 28/12/2026) | Áp cho Thêm nghiệp vụ mẫu, Thêm nguồn tiền (US-03), Mở năm (US-02), Gắn tài khoản vào chỉ tiêu và Thêm dòng nối (US-10). (test) Mở Thêm nghiệp vụ mẫu đã gõ Tên; lần đọc lại danh sách tài khoản để chọn trả 500. Làm lại với Thêm nguồn tiền, Mở năm, Gắn tài khoản vào chỉ tiêu, Thêm dòng nối | Hộp còn mở, chữ đã gõ còn, các lựa chọn cũ còn chọn được; không đổi sang hộp báo lỗi | PASS |  |
+| H26 | V2, dòng 17 (biểu mẫu báo đủ lỗi 28/12/2026) | Nghiệp vụ mẫu, đọc chậm; KTT bấm "Thêm nghiệp vụ mẫu". Cách kiểm: Trình duyệt + Test (`fin02-openers.test.tsx`) | Hộp hiện ngay với tiêu đề của biểu mẫu, dấu chờ và nút đóng; hết 5 giây thành biểu mẫu Thêm, có mã gợi ý | PASS | artifacts/H26-buoc-1-dau-cho.png, artifacts/H26-buoc-2-bieu-mau.png |
+| H27 | V2 (biểu mẫu báo đủ lỗi 28/12/2026) | Với từng hộp của bảng `FIN02_OPENERS`: giữ lần đọc, bấm nút mở; rồi cho đọc xong. Cách kiểm: Test (`fin02-openers.test.tsx`) | Mỗi hộp: có hộp với tiêu đề và dấu chờ trước khi đọc xong; đọc xong là biểu mẫu | PASS |  |
+| E36 | V2 (biểu mẫu báo đủ lỗi 28/12/2026) | Thêm nghiệp vụ mẫu: bốn lần đọc, một lần lỗi; bấm "Tải lại". Cách kiểm: Test (`fin02-openers.test.tsx`, `kept-read.test.ts`) | Hộp hiện một câu báo; "Tải lại" chỉ gọi lại lần đọc đã lỗi, ba lần kia không gọi lại | PASS |  |
+| E37 | V21 (biểu mẫu báo đủ lỗi 28/12/2026) | Sau khi câu đã cắt hiện ở Diễn giải dòng, gõ hoặc xóa một ký tự. Cách kiểm: Test (`fin02-fields.test.tsx`) | Câu ẩn | PASS |  |
 
 ## Ảnh chụp
 
@@ -182,6 +186,10 @@ Tài khoản ngầm định: D1 chung "PC, Tiền, Có 1111"; D2 riêng HL "tr�
 
 ## Ghi chú kết quả
 
+- Biểu mẫu báo đủ lỗi 28/12/2026 (đặc tả FIN-02 mục 2.3 dòng 7, 8; FIN-01 mục 6 dòng 8, 17, 19 c, 19 g): case trình duyệt chạy 28/12/2026 trên Chrome với app dựng tại chỗ, Kế toán trưởng của Hoàn Long. Mã lỗi trong báo cáo rà soát 28/12/2026: V2 hộp tự đọc trước khi mở, V9 danh sách chọn đọc lỗi, V20 một lần Lưu hiện mọi ô sai, V21 và T17 ô có độ dài tối đa.
+- "Đọc chậm" là giữ yêu cầu GET của hộp 5 giây; "đọc lỗi" là trả lỗi máy chủ cho yêu cầu đó; "mất mạng" là chế độ offline của trình duyệt.
+- Bảng của test nằm ở `finny_fe/src/test-utils`: `FIN02_OPENERS` (hộp tự đọc trước khi mở), `FIN02_CHOICES` (danh sách chọn trong biểu mẫu), `FIN02_LIMITED_FIELDS` (ô có độ dài tối đa), `FIN02_DIALOG_SCREENS` (màn giữ hộp thoại).
+- H27: Đủ 6 hộp, 7 dòng (gồm Sửa năm).
 - Sửa lỗi rà soát 28/12/2026 (V15; H25): Loại PC, một dòng Tài khoản ngầm định (Chi phí, Nợ 6427) và nghiệp vụ mẫu NV900. Tên cũ "Phiếu chi"; đổi thành "Phiếu chi tên A" trên bản chưa sửa, "Phiếu chi tên B" trên bản đã sửa. Trên trình duyệt: Chromium với backend và Postgres thật, không tải lại trang giữa các bước. "Trong 60 giây": màn đích vừa được xem chưa tới 60 giây (ô chọn của bút toán: 5 phút), là điều kiện để lỗi lộ ra. Ảnh `truoc-*` là bản chưa sửa.
 - E03: BA trả lời issue #59 (22/12/2026): mã nghiệp vụ đã được dùng bị khóa, nên đổi mã của NV061 không còn là kết quả đúng. Thay bằng H24, E31, R48.
 - R46: lần chạy ngày 22/12/2026 FAIL (không có câu báo, có mạng lại thì tự gửi lệnh lưu). Ngày 23/12/2026 PASS sau khi rebase lấy commit 3f07f1d của US-07 (lệnh ghi không chờ mạng) và thêm câu MSG-CHUNG-34 cho hai màn.

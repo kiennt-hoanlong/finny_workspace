@@ -1,7 +1,7 @@
 import { useTranslation } from 'react-i18next';
 
-import { LeaveFormQuestion } from '@/features/approval';
-import { useFormLeave } from '@/lib';
+import { ChoiceReadNotice, LeaveFormQuestion } from '@/features/approval';
+import { useFormLeave, useKeptRead } from '@/lib';
 import {
   Button,
   Callout,
@@ -13,7 +13,7 @@ import {
 } from '@mindra-ui';
 
 import { getRefusedField, REFUSED_FIELD_ERROR } from '../expense-item-form-refusal';
-import { getParentChoices } from '../expense-item-view';
+import { getParentChoices, getSharedAccountChoices } from '../expense-item-view';
 import {
   useCreateExpenseItemMutation,
   useExpenseItemListQuery,
@@ -50,8 +50,11 @@ export const ExpenseItemFormDialog = ({
   const { t } = useTranslation('expenseItem');
   const errorText = useExpenseItemErrorText();
   const form = useExpenseItemForm(item, hasNewDocument);
-  const items = useExpenseItemListQuery().data ?? [];
-  const accounts = useSharedAccountChoicesQuery(item?.suggestedAccount ?? null).data ?? [];
+  const items = useKeptRead(useExpenseItemListQuery(), { isKeptWhenRefused: true });
+  const keptAccount = item?.suggestedAccount ?? null;
+  const accounts = useKeptRead(useSharedAccountChoicesQuery(keptAccount), {
+    isKeptWhenRefused: true,
+  });
   // Read while rendering: react-hook-form only tracks the state a render has read.
   const { isDirty } = form.formState;
   const leaving = useFormLeave({ isDirty, onClose });
@@ -100,11 +103,12 @@ export const ExpenseItemFormDialog = ({
           </DialogHeader>
           <div className={styles.dialogBody}>
             <ExpenseItemFormFields
-              accounts={accounts}
+              accounts={accounts.data ?? getSharedAccountChoices([], keptAccount)}
               form={form}
               item={item}
-              parents={getParentChoices(items, item?.id ?? null, item?.parentId ?? null)}
+              parents={getParentChoices(items.data ?? [], item?.id ?? null, item?.parentId ?? null)}
             />
+            <ChoiceReadNotice describeError={errorText} reads={[items, accounts]} />
             <ExpenseItemDocumentRows form={form} />
           </div>
           {hasFormRefusal ? <Callout title={errorText(save.error)} tone="destructive" /> : null}

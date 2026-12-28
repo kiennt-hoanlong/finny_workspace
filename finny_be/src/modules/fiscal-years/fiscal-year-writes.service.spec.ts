@@ -220,6 +220,18 @@ describe('FiscalYearWritesService', () => {
       throw error;
     }
   };
+  /** Every field a refused save names, with its code. */
+  const fieldsOf = async (promise: Promise<unknown>): Promise<string[]> => {
+    try {
+      await promise;
+      return [];
+    } catch (error) {
+      if (error instanceof AppException) {
+        return (error.fieldErrors ?? []).map(({ field, code }) => `${field}: ${code}`);
+      }
+      throw error;
+    }
+  };
   const entries = (): IAuditEntry[] =>
     (auditLog.record.mock.calls as [unknown, unknown, IAuditEntry | IAuditEntry[]][]).flatMap(
       ([, , entry]) => entry,
@@ -361,6 +373,32 @@ describe('FiscalYearWritesService', () => {
       ).resolves.toBe(EApiErrorCode.FsIssuedOnInvalid);
     });
 
+    it('US-02 E43: the dates, the first period and the issue date are told at once', async () => {
+      const body = {
+        year: 2026,
+        endDate: '2025-08-31',
+        firstPeriodStart: '2025-07-15',
+        fsIssuedOn: '2030-01-01',
+      };
+
+      await expect(fieldsOf(create(body))).resolves.toEqual([
+        `year: ${EApiErrorCode.FiscalYearEndMismatch}`,
+        `endDate: ${EApiErrorCode.FirstFiscalYearEndNotQuarter}`,
+        `firstPeriodStart: ${EApiErrorCode.FirstPeriodOutsideYear}`,
+        `fsIssuedOn: ${EApiErrorCode.FsIssuedOnInvalid}`,
+      ]);
+      expect(db.years).toHaveLength(0);
+      expect(db.periods).toHaveLength(0);
+      expect(auditLog.record).not.toHaveBeenCalled();
+    });
+
+    it('US-02 E43: an end before the start is not told again as a wrong first period', async () => {
+      await expect(fieldsOf(create({ endDate: '2024-12-31' }))).resolves.toEqual([
+        `year: ${EApiErrorCode.FiscalYearEndMismatch}`,
+        `endDate: ${EApiErrorCode.FiscalYearEndNotAfterStart}`,
+      ]);
+    });
+
     it('R07: a refused first year is refused before the question is asked', async () => {
       await expect(
         codeOf(create({ year: 2028, startDate: '2027-01-01', endDate: '2028-06-30' })),
@@ -487,6 +525,31 @@ describe('FiscalYearWritesService', () => {
       await expect(
         codeOf(update(year.id, { endDate: '2025-09-30', fsIssuedOn: '2025-09-30' })),
       ).resolves.toBe(EApiErrorCode.FsIssuedOnInvalid);
+    });
+
+    it('US-02 H37, E41: wrong dates and a wrong issue date are told at once', async () => {
+      db.seed(2025);
+      const year = db.seed(2026);
+
+      await expect(
+        fieldsOf(update(year.id, { startDate: '2026-02-01', fsIssuedOn: '2030-01-01' })),
+      ).resolves.toEqual([
+        `startDate: ${EApiErrorCode.FiscalYearGapWithPrevious}`,
+        `endDate: ${EApiErrorCode.FiscalYearNotTwelveMonths}`,
+        `fsIssuedOn: ${EApiErrorCode.FsIssuedOnInvalid}`,
+      ]);
+    });
+
+    it('US-02 R59: a wrong end and an issue date taken off are told at once', async () => {
+      const year = db.seed(2025, { fsIssuedOn: day('2026-02-01') });
+
+      await expect(
+        fieldsOf(update(year.id, { endDate: '2025-08-31', fsIssuedOn: null })),
+      ).resolves.toEqual([
+        `endDate: ${EApiErrorCode.FirstFiscalYearEndNotQuarter}`,
+        `fsIssuedOn: ${EApiErrorCode.FsIssuedOnCannotClear}`,
+      ]);
+      expect(auditLog.record).not.toHaveBeenCalled();
     });
 
     it('M13: a file the year holds as its notice is not its statements too, nor the reverse', async () => {

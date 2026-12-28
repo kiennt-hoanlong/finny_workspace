@@ -5,6 +5,7 @@ import {
   EApprovalRequestKind,
   EApprovalTargetType,
   ECompanyRole,
+  findCashSourceKindIssues,
   IApiFieldError,
   MASKED_VISIBLE_DIGITS,
 } from '@finny/shared';
@@ -57,29 +58,6 @@ const findAccountError = (draft: ICashSourceDraft): IApiFieldError | null => {
   return fits ? null : error('accountId', EApiErrorCode.CashSourceAccountMismatch);
 };
 
-/** 3c, 3d, 3e: what the kind of source asks for, and no negative amount, each under its field. */
-const findKindErrors = (draft: ICashSourceDraft): IApiFieldError[] => {
-  const errors: IApiFieldError[] = [];
-  if (draft.kind === CashSourceKind.BANK) {
-    if (isBlank(draft.bankId)) {
-      errors.push(error('bankId', EApiErrorCode.CashSourceBankRequired));
-    }
-    if (isBlank(draft.accountNumber)) {
-      errors.push(error('accountNumber', EApiErrorCode.CashSourceBankRequired));
-    }
-  }
-  if ((draft.minBalance ?? 0) < 0) {
-    errors.push(error('minBalance', EApiErrorCode.CashSourceAmountNegative));
-  }
-  const maximum = draft.maxCashBalance ?? 0;
-  if (maximum < 0) {
-    errors.push(error('maxCashBalance', EApiErrorCode.CashSourceAmountNegative));
-  } else if (draft.kind === CashSourceKind.CASH && maximum === 0) {
-    errors.push(error('maxCashBalance', EApiErrorCode.CashSourceMaxBalanceRequired));
-  }
-  return errors;
-};
-
 /**
  * Every field of the form that is wrong, each with its message (FIN-01 mục 6 dòng 8). What needs
  * the database (3a, 3g, 3k, a currency or account no longer usable) is checked by the service.
@@ -93,7 +71,10 @@ export const findDraftErrors = (draft: ICashSourceDraft): IApiFieldError[] => {
   if (accountError) {
     errors.push(accountError);
   }
-  return [...errors, ...findKindErrors(draft)];
+  return [
+    ...errors,
+    ...findCashSourceKindIssues(draft).map(({ field, code }) => error(field, code)),
+  ];
 };
 
 /** Bảng 4.16 dòng 5: a provider is picked in the bank catalogue or typed, never both. */

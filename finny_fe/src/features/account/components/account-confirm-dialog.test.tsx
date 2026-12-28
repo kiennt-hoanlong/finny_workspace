@@ -10,7 +10,6 @@ const renderDialog = () => {
   const onClose = vi.fn();
   renderWithProviders(
     <AccountConfirmDialog
-      isOpen
       confirmLabel="Ngừng dùng"
       description="Tài khoản không chọn được ở bút toán mới"
       error={null}
