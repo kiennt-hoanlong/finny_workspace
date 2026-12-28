@@ -359,7 +359,7 @@ describe('FIN-01 UC 4.4: the list of users and adding one', () => {
       expect((await detailOf(atHoanLong, strategy.id)).actions).toEqual(NO_ACTIONS);
     });
 
-    it('H19 lets an active director open an administrator without the View cell, and nothing else (QT-10a)', async () => {
+    it('H19, H41 lets an active director without the View cell list and open the administrators, and nobody else (QT-10a)', async () => {
       await app.prisma.rolePermission.deleteMany({
         where: {
           role: CompanyRole.CEO,
@@ -373,10 +373,12 @@ describe('FIN-01 UC 4.4: the list of users and adding one', () => {
         canEmergencyLock: true,
       });
       expect((await getDetail(tgd, hr.id)).code).toBe(EApiErrorCode.PermissionDenied);
-      expect((await app.api.get('/users', { token: tgd.token })).code).toBe(
-        EApiErrorCode.PermissionDenied,
-      );
-      expect((await app.api.get('/users/filters', { token: tgd.token })).status).toBe(403);
+      expect(await namesOf(tgd)).toEqual([admin.name]);
+      const filters = await app.api.get('/users/filters', { token: tgd.token });
+      expect(userListFiltersSchema.parse(filters.data)).toEqual({
+        departments: [],
+        roles: [{ role: ECompanyRole.CompanyAdmin, roleName: 'Quản trị' }],
+      });
       expect((await getDetail(tgd, '6f0c4b06-6f0e-4b53-9d0c-2f5b7a1f8f11')).status).toBe(403);
     });
 

@@ -16,7 +16,7 @@ import {
 } from './user-admin.rules';
 import { IUserDetailView, IUserListItemView } from './user-admin.view';
 import { UserAffiliationsService } from './user-affiliations.service';
-import { IViewer, UserScopeService } from './user-scope.service';
+import { ADMINISTRATOR_WHERE, IViewer, UserScopeService } from './user-scope.service';
 import { UserStandingService } from './user-standing.service';
 
 interface IListedRow {
@@ -65,17 +65,18 @@ export class UserDirectoryService {
   ) {}
 
   /**
-   * One page of the accounts administered from the working company, by name. An active director
-   * also sees whoever holds the administrator role at any company (QT-10a f). The status is
-   * computed in the query, because "Tạm khóa" is not stored on the account: it is a pair of the
-   * email and some IP address that is locked now.
+   * One page of the accounts the caller may list, by name (`findListScope`): search, filters and
+   * total all run within that scope. The status is computed in the query, because "Tạm khóa" is not
+   * stored on the account: it is a pair of the email and some IP address that is locked now.
    */
   async findPage(
     user: IAuthUser,
     query: UserListQueryDto,
+    audit: IAuditContext,
+    path: string,
   ): Promise<PaginatedResult<IUserListItemView>> {
+    const scope = await this.scope.findListScope(user, audit, path);
     const companyId = user.activeCompanyId ?? '';
-    const seesAdministrators = await this.scope.isActiveDirector(user.id);
     const pattern = composeSearchPattern(query.q);
     const status = Prisma.sql`CASE
       WHEN u."status" = 'LOCKED' THEN 'LOCKED'
@@ -83,10 +84,11 @@ export class UserDirectoryService {
       ELSE 'ACTIVE' END`;
     const matching = Prisma.sql`FROM "users" AS u
       WHERE (
-        EXISTS (SELECT 1 FROM "user_company_roles" AS r
-                WHERE r."userId" = u."id" AND r."companyId" = ${companyId})
-        OR NOT EXISTS (SELECT 1 FROM "user_company_roles" AS r WHERE r."userId" = u."id")
-        OR (${seesAdministrators}::boolean AND EXISTS (
+        (${scope.hasCompanyAccounts}::boolean AND (
+              EXISTS (SELECT 1 FROM "user_company_roles" AS r
+                      WHERE r."userId" = u."id" AND r."companyId" = ${companyId})
+              OR NOT EXISTS (SELECT 1 FROM "user_company_roles" AS r WHERE r."userId" = u."id")))
+        OR (${scope.hasAdministrators}::boolean AND EXISTS (
               SELECT 1 FROM "user_company_roles" AS r
               WHERE r."userId" = u."id" AND r."role" = 'COMPANY_ADMIN'))
       )
@@ -112,15 +114,31 @@ export class UserDirectoryService {
     return new PaginatedResult(await this.toItems(rows, companyId), count?.total ?? 0, query);
   }
 
-  /** What the list can be narrowed by: the departments of the working company and the nine roles. */
-  async findFilters(user: IAuthUser): Promise<IUserListFilters> {
+  /**
+   * What the list can be narrowed by: the departments of the working company and the nine roles. When
+   * it holds the administrators alone, only the departments and roles they have there: what the two
+   * columns show, and nothing else of the company.
+   */
+  async findFilters(
+    user: IAuthUser,
+    audit: IAuditContext,
+    path: string,
+  ): Promise<IUserListFilters> {
+    const { hasCompanyAccounts } = await this.scope.findListScope(user, audit, path);
+    const companyId = user.activeCompanyId ?? '';
     const [departments, roles] = await Promise.all([
       this.prisma.department.findMany({
-        where: { companyId: user.activeCompanyId ?? '' },
+        where: {
+          companyId,
+          ...(hasCompanyAccounts ? {} : { employees: { some: { user: ADMINISTRATOR_WHERE } } }),
+        },
         orderBy: [{ name: 'asc' }, { id: 'asc' }],
         select: { id: true, name: true },
       }),
       this.prisma.companyRoleDefinition.findMany({
+        where: hasCompanyAccounts
+          ? {}
+          : { holders: { some: { companyId, user: ADMINISTRATOR_WHERE } } },
         orderBy: { sortOrder: 'asc' },
         select: { code: true, displayName: true },
       }),

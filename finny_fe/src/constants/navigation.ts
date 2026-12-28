@@ -42,6 +42,8 @@ export interface ISidebarModule {
    * (FIN-21 UC 4.9 bước 4), as `GET /approvals/access` tells.
    */
   isForApprovalParticipants?: boolean;
+  /** The entry also shows to an active director, without the cell (FIN-01 QT-10a f). */
+  isForActiveDirector?: boolean;
 }
 
 /** The two entries the home page of Xem báo cáo leads to as well. */
@@ -97,5 +99,6 @@ export const SIDEBAR_MODULES: ISidebarModule[] = [
     // FIN-21 joins when its first screen exists: until then its cell opens nothing here.
     viewModules: [EAuditModule.Fin01, EAuditModule.Fin01Hr],
     isForApprovalParticipants: true,
+    isForActiveDirector: true,
   },
 ];

@@ -2,6 +2,7 @@ import { ECompanyStatus, IWorkingCompany } from '@finny/shared';
 import { Injectable } from '@nestjs/common';
 import { Company, CompanyRole, Prisma } from '@prisma/client';
 import { PrismaService } from '../../database/prisma.service';
+import { ACTIVE_USER_WHERE } from '../users/active-user';
 import { chooseWorkingCompany, IWorkingCompanyChoice } from './auth.rules';
 
 const COMPANY_SELECT = { id: true, code: true, name: true, shortName: true, status: true } as const;
@@ -80,6 +81,14 @@ export class WorkingCompanyService {
   async isAdministrator(userId: string): Promise<boolean> {
     const held = await this.prisma.userCompanyRole.count({
       where: { userId, role: CompanyRole.COMPANY_ADMIN },
+    });
+    return held > 0;
+  }
+
+  /** FIN-01 QT-10a a: holds the director role at any company, and is active (QT-10 b). */
+  async isActiveDirector(userId: string): Promise<boolean> {
+    const held = await this.prisma.userCompanyRole.count({
+      where: { userId, role: CompanyRole.CEO, user: ACTIVE_USER_WHERE },
     });
     return held > 0;
   }

@@ -139,6 +139,7 @@ export const sessionUserSchema = userSchema.extend({
   mustChangePassword: z.boolean(),
   permissions: z.array(z.string()),
   isAdministrator: z.boolean(),
+  isActiveDirector: z.boolean(),
   hasResigned: z.boolean(),
 }) satisfies z.ZodType<TSessionUser>;
 

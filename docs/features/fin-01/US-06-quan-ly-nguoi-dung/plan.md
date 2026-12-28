@@ -201,3 +201,62 @@ Câu 6 của story: chủ dự án chốt 2026-12-25, theo đề xuất; không 
 - **Ba dòng về mật khẩu và khóa tạm** chỉ ra hàng khi dòng nhật ký không đổi trường nào khác và không đổi trạng thái (`findAccessChange`), nên đổi email kèm cấp lại mật khẩu tạm và mở khóa vẫn một hàng (H35, H36). Hàng không mang giá trị nào.
 - **`.detail[hidden]`** trong `user.module.css`: thẻ là cột flex nên thuộc tính `hidden` không tự ẩn; test đọc file CSS vì jsdom không áp stylesheet.
 - **Thứ tự deploy**: máy chủ trước, màn hình sau. Máy chủ cũ từ chối tham số lạ (`upTo`, và `expected` của US-08) bằng 400.
+
+## Sửa bug TASK-1360: Tổng giám đốc không có ô Xem mở danh sách Người dùng (2026-12-28)
+
+Nguyên nhân: sai sót khi code. QT-10a f và dòng "Người dùng (4.4)" của Bảng 3.8 có từ bản chép `f9768d61` (2026-12-09), trước khi màn hình được code (`5784f256`, 2026-12-10), và không đổi ở bản BA `250bcb0`. Code gắn ô Xem ở guard cho `GET /users`, `GET /users/filters` và ở cổng của trang; test e2e H19 thứ hai khẳng định đúng hành vi sai đó. Lần bổ sung ngày 2026-12-25 thấy lỗi nhưng chỉ ghi vào `out_of_scope`, không có task nhận. Test case: H41 đến H46, E41 đến E46, R34 đến R40. Không migration, không route mới, không chữ mới.
+
+| # | Việc | TC | File |
+| - | ---- | -- | ---- |
+| 1 | Shared: `ISessionState.isActiveDirector` (giữ vai trò Tổng giám đốc ở bất kỳ pháp nhân nào và đang hoạt động, QT-10 b); build lại gói | E46 | `packages/shared/src/auth.ts` |
+| 2 | Test e2e viết trước: danh sách hẹp, tìm, ba bộ lọc, tổng số, chia trang, ô Xem bật tắt, mất vai trò, đã nghỉ việc, bị khóa, pháp nhân ngừng hoạt động, phiên không có pháp nhân làm việc, không dò được, không mở thêm gì, nhật ký. Sửa test H19 thứ hai (xem dưới) | H41, H43 đến H45, E41 đến E43, R34 đến R39 | `finny_be/test/users.e2e-spec.ts`, file mới `finny_be/test/director-user-list.e2e-spec.ts` |
+| 3 | Một hàm quyết định phạm vi danh sách ở mỗi yêu cầu: có ô Xem tại pháp nhân đang làm việc thì đầy đủ (như hiện nay); không có ô Xem, là Tổng giám đốc đang hoạt động và phiên có pháp nhân làm việc thì hẹp; còn lại ghi dòng Bị từ chối rồi 403, như `assertMayView` | H41, H45, E41, R34 đến R37 | `finny_be/src/modules/users/user-scope.service.ts` |
+| 4 | `GET /users` và `GET /users/filters` đổi `@RequirePermission` thành `@PermissionReadByService`, service gọi hàm ở việc 3. Danh sách hẹp: điều kiện phạm vi của câu truy vấn chỉ còn "giữ vai trò Quản trị ở bất kỳ pháp nhân nào"; tìm, ba bộ lọc, tổng số dùng nguyên phần còn lại của câu đó. Bộ lọc hẹp: phòng ban và vai trò tại pháp nhân đang làm việc của chính các tài khoản đó | H41, H43, H44, E42, E43, R39 | `users.controller.ts`, `user-directory.service.ts` (238 dòng: tách phần danh sách và bộ lọc sang `user-list.service.ts` nếu vượt giới hạn) |
+| 5 | Phiên trả `isActiveDirector`, đọc lại ở mỗi lần `GET /auth/me`; một định nghĩa dùng chung với `UserScopeService.isActiveDirector` (không viết câu đếm thứ hai); khai Swagger và schema của test e2e | E46, R35 | `modules/auth/auth.service.ts`, `working-company.service.ts`, `dto/auth-response.dto.ts`, `test/support/schemas.ts` |
+| 6 | Frontend: schema phiên thêm `isActiveDirector: z.boolean().default(false)`; dữ liệu mẫu | E46 | `finny_fe/src/features/auth/schemas.ts`, `test-utils/msw/fixtures.ts` |
+| 7 | Lối vào: mục Hệ thống của menu, ô Người dùng, tab Người dùng khai thêm "mở cho Tổng giám đốc đang hoạt động"; ba hàm lọc trong `navigation.ts` nhận thêm cờ đó, theo mẫu `isForApprovalParticipants` | H41, E45, R34 | `finny_fe/src/constants/navigation.ts`, `system-tiles.ts`, `features/access/navigation.ts` (+test), `hooks.ts` (125 dòng, giới hạn 150) |
+| 8 | Cổng của trang: `PermissionGate` và `useScreenPermission` nhận `isOpenWithoutCell`; khi đúng thì cho qua, không gọi `screenCheckOptions`, không xét `useLostVisitPermissions`. `users-page.tsx` truyền cờ của phiên; ẩn nhãn "tại pháp nhân" khi người xem không có ô Xem | H41, H42, E44, E45, R34, R35, R40 | `features/access/components/permission-gate.tsx` (+test), `features/access/hooks.ts` (+test), `pages/users-page.tsx`, `pages/user-pages.test.tsx` |
+| 9 | Tài liệu: bảng route (`GET /users`, `GET /users/filters`), trường mới của phiên, lệch bản khi deploy (không cần thứ tự) | — | `finny_be/README.md`, `docs/operations.md` |
+| 10 | Lint, prettier, type-check, test ở shared, backend, frontend; `i18n:check`; e2e backend (đổi phần users và auth); mở app bằng `.claude/bin/pw` với phiên TGĐ-M | mọi case trên | — |
+| 11 | Trang chi tiết: người xem không có ô Xem FIN-01 tại pháp nhân đang làm việc thì không hiện khối "Vai trò theo pháp nhân" và không gọi `GET /users/:id/company-roles` (route gắn ô Xem ở cấp class, giữ nguyên) | H46 | `finny_fe/src/features/user/components/user-detail.tsx` (+test), `pages/director-user-list.test.tsx`, `finny_be/test/director-user-list.e2e-spec.ts` |
+
+### Cột, bộ lọc, sắp xếp của danh sách hẹp (L-002)
+
+| Loại | Tên | Danh sách hẹp |
+| --- | --- | --- |
+| Cột | Họ và tên, Email, Lần đăng nhập gần nhất, Trạng thái | như danh sách đầy đủ |
+| Cột | Phòng ban, Vai trò tại pháp nhân đang làm việc | của chính tài khoản quản trị đó, trống nếu không có; trang chi tiết mà QT-10a f cho mở đã trả hai thông tin này |
+| Tìm | Họ tên, email | chỉ trong các tài khoản quản trị |
+| Lọc | Trạng thái | ba giá trị cố định |
+| Lọc | Phòng ban, Vai trò | tùy chọn rút từ các tài khoản quản trị (mục dưới) |
+| Sắp xếp | Họ và tên, A đến Z | không đổi |
+
+### Quyết định kỹ thuật
+
+- **Màn hình biết qua phiên, máy chủ không tin phiên.** `isActiveDirector` đi cùng `isAdministrator` trong `ISessionState`; `SessionGate` chỉ hỏi phiên còn hay hết ở mỗi lần điều hướng, không đọc lại quyền; menu và cổng theo kịp khi một lần đọc bị 403 (`useRefusedReads` đọc lại phiên). Trường chỉ để hiện lối vào: mỗi lời gọi `GET /users`, `GET /users/filters` đọc lại ô Xem, vai trò Tổng giám đốc và trạng thái đang hoạt động trong database (L-001).
+- **Mặc định từ chối.** Hàm ở việc 3 chỉ có hai lối cho qua, liệt kê rõ; mọi trường hợp khác rơi vào nhánh từ chối có dòng Bị từ chối. Người đã nghỉ việc ở mọi pháp nhân bị `ResignedGuard` chặn trước; người bị khóa không còn phiên.
+- **Người có ô Xem không đổi gì**: cùng câu truy vấn, cùng bộ lọc. Tổng giám đốc có ô Xem vẫn thấy danh sách của pháp nhân cộng quản trị viên nơi khác (H19).
+- **Chỉ mở hai route đọc.** `GET /users/:id/history`, khối vai trò, mọi route ghi và mọi màn FIN-01 khác giữ nguyên ô quyền (R38, R24).
+- **Cổng cho qua thì không có gì để ghi.** Dòng Bị từ chối của màn hình do `screenCheckOptions` gửi khi cổng từ chối; cổng đã cho qua nên không gửi. Máy chủ cũng không ghi vì lời gọi được phép. Khi người này mất vai trò lúc trang đang mở, lần đọc danh sách bị 403 và máy chủ ghi một dòng; `useRefusedReads` đọc lại phiên, cổng đưa về Trang chủ; `useWasOpen` giữ cho cổng không ghi dòng thứ hai (R35).
+- **`useLostVisitPermissions` không áp cho lối này**: dữ liệu đó chỉ mang ô quyền tại pháp nhân mà tab khác vừa chuyển tới, còn vai trò Tổng giám đốc không theo pháp nhân làm việc. Ở pháp nhân mới, lần đọc danh sách trả danh sách hẹp chứ không bị từ chối.
+- **Lệch bản khi deploy**: không cần thứ tự nào (`docs/operations.md` mục 5). Màn hình mới gặp máy chủ cũ thì trường thiếu thành `false`, chạy như trước khi sửa; màn hình cũ bỏ qua trường thừa (E46). `findUserByEmail` gọi `GET /users?q=` và chỉ dùng ở hộp Thêm người dùng (cần ô Tạo), nên không tới được từ danh sách hẹp; gọi thẳng thì chỉ ra tài khoản quản trị (R39).
+- **Trang chi tiết không gửi lời gọi bị từ chối.** Khối vai trò theo cùng điều kiện với thẻ Lịch sử thay đổi (R24): `GET /users/:id/company-roles` cần ô Xem, nên gọi nó cho người này sẽ hiện câu báo lỗi và ghi một dòng Bị từ chối cho một lần mở trang hợp lệ. Không mở route; các lời đọc còn lại của trang và khung trang đều được phép (H46).
+- **Tham số sai trả 400 trước khi xét quyền, không có dòng Bị từ chối.** Quyền của `GET /users`, `GET /users/filters` do service xét, sau bước kiểm tham số, nhất quán với `GET /users/:id` khi mã sai dạng. Câu trả lời 400 không mang dữ liệu nào. "Mỗi lần một dòng Bị từ chối" tính trên yêu cầu đúng dạng (R34).
+- **Tác dụng phụ ở menu Hệ thống.** Tổng giám đốc không có ô nào mở `/system` trước đây được chuyển thẳng tới Xác nhận của Tổng giám đốc; nay thấy trang Hệ thống có ô Người dùng, lối tới trang xác nhận là tab cùng tên ở trang Người dùng.
+- **Không có chữ mới**: không có câu nào của đặc tả cho danh sách hẹp, nên chỉ ẩn nhãn "tại pháp nhân" (danh sách không còn là của pháp nhân đó) và dùng lại câu trống đang có.
+
+### Phần trình chủ dự án
+
+Hai điểm dưới đây đã chọn phương án không nới quyền, đã báo chủ dự án qua session điều phối ngày 2026-12-28 (story câu 8, 9).
+
+| # | Điểm | Đã chọn | Phương án khác |
+| - | ---- | ------- | -------------- |
+| 1 | Tùy chọn của ô lọc phòng ban, vai trò. Trả đủ như hiện nay thì lộ tên mọi phòng ban của pháp nhân đang làm việc, ngoài QT-10a f | Giữ cả ba bộ lọc của Bảng 3.8; tùy chọn chỉ gồm phòng ban, vai trò tại pháp nhân đang làm việc của các tài khoản quản trị (đúng dữ liệu hai cột đang hiện) | (a) Ẩn hai ô lọc với người này, `GET /users/filters` giữ 403: ít code hơn, nhưng lệch chữ của Bảng 3.8 nên phải hỏi BA. (b) Trả đủ phòng ban và chín vai trò: nới quyền, không đề xuất |
+| 2 | Phiên của Tổng giám đốc không có pháp nhân làm việc | Từ chối danh sách (R37), theo "từ bất kỳ pháp nhân đang làm việc nào" và UC 4.1 bước 5b | Cho qua như trang chi tiết và lệnh Khóa khẩn hiện nay (hai chỗ đó không đòi pháp nhân làm việc; không đổi trong lần sửa này) |
+
+Cột Phòng ban và Vai trò của các dòng quản trị viên được giữ vì trang chi tiết, thứ QT-10a f cho mở, đã trả cùng thông tin; nếu chủ dự án muốn để trống hai cột với người này thì H41, H44 đổi theo.
+
+### Test hiện có phải đổi
+
+- `finny_be/test/users.e2e-spec.ts`, test `H19 lets an active director open an administrator without the View cell, and nothing else (QT-10a)`: giữ ba khẳng định về trang chi tiết; bỏ hai khẳng định `GET /users` trả `PERMISSION_DENIED` và `GET /users/filters` trả 403, thay bằng kết quả của H41, H44. Test `R15` và test H19 thứ nhất giữ nguyên.
+- Test của `navigation.ts`, `PermissionGate`, `useScreenPermission`, `AdminTabs`, trang Hệ thống và dữ liệu mẫu của phiên thêm trường mới với giá trị `false`; kết quả cũ không đổi.

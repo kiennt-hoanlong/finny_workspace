@@ -68,11 +68,12 @@ const CONFIRM_HEADER = {
 } as const;
 
 /**
- * "Người dùng" (FIN-01 UC 4.4 and 4.5). There is no route that deletes a user (QT-09). Two routes
+ * "Người dùng" (FIN-01 UC 4.4 and 4.5). There is no route that deletes a user (QT-09). Four routes
  * carry no cell that a guard checks because an active director reaches them without one (QT-10a): the
- * user page and the emergency lock; their service checks who may. Two routes ask for the caller's
- * password in their service, not through `@ConfirmPassword()`: an edit only needs it when it
- * changes the email of someone else, and the emergency lock first checks who is asking.
+ * list, its filters, the user page and the emergency lock; their service checks who may. Two routes
+ * ask for the caller's password in their service, not through `@ConfirmPassword()`: an edit only
+ * needs it when it changes the email of someone else, and the emergency lock first checks who is
+ * asking.
  * At an inactive working company the edit only goes through for a change of the email alone
  * (QT-16.3 b): its service refuses the rest.
  */
@@ -95,20 +96,26 @@ export class UsersController {
   ) {}
 
   @ApiEnvelope(UserListItemResponseDto, { paginated: true })
-  @RequirePermission(Fin01, View)
+  @PermissionReadByService(Fin01, View)
   @Get()
   findPage(
     @CurrentUser() user: IAuthUser,
     @Query() query: UserListQueryDto,
+    @AuditContext() audit: IAuditContext,
+    @RequestPath() path: string,
   ): Promise<PaginatedResult<IUserListItemView>> {
-    return this.directory.findPage(user, query);
+    return this.directory.findPage(user, query, audit, path);
   }
 
   @ApiEnvelope(UserListFiltersResponseDto)
-  @RequirePermission(Fin01, View)
+  @PermissionReadByService(Fin01, View)
   @Get('filters')
-  findFilters(@CurrentUser() user: IAuthUser): Promise<IUserListFilters> {
-    return this.directory.findFilters(user);
+  findFilters(
+    @CurrentUser() user: IAuthUser,
+    @AuditContext() audit: IAuditContext,
+    @RequestPath() path: string,
+  ): Promise<IUserListFilters> {
+    return this.directory.findFilters(user, audit, path);
   }
 
   @ApiEnvelope(UserDetailResponseDto)

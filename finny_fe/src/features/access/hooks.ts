@@ -38,6 +38,12 @@ export const useWritePermission = (module: EAuditModule, action: EPermissionActi
 };
 
 /**
+ * Whether the user is an active director, to whom the list of users is open without the View cell of
+ * FIN-01 (QT-10a f). Like `usePermission` it only shows the way: the backend decides on every read.
+ */
+export const useIsActiveDirector = (): boolean => useSessionQuery().data?.isActiveDirector === true;
+
+/**
  * Whether the page was open to the user at the address of now: if they may not see it any more, they
  * lost it while using it and opened nothing, so there is no refusal to report (FIN-01 QT-34 h).
  */
@@ -53,16 +59,20 @@ export const useWasOpen = (isOpen: boolean): boolean => {
  * a signed-in session is read. When they may not, the server is told once, and logs the refusal; not
  * when they lost the cell with the page open, nor when a read of the page was refused at the company
  * another tab moved the session to. A form page stays then: its form is saved once the
- * company is chosen again (FIN-01 UC 4.3, 3b).
+ * company is chosen again (FIN-01 UC 4.3, 3b). `isOpenWithoutCell`: something else than the cell lets
+ * the user in, at whatever company, so there is no cell to ask about or to lose.
  */
 export const useScreenPermission = (
   module: EAuditModule,
   action: EPermissionAction,
   isFormPage = action !== EPermissionAction.View,
+  isOpenWithoutCell = false,
 ): boolean | undefined => {
   const { data: user } = useSessionQuery();
   const { pathname } = useLocation();
-  const isAllowed = user ? hasPermission(user.permissions, module, action) : undefined;
+  const isAllowed = user
+    ? isOpenWithoutCell || hasPermission(user.permissions, module, action)
+    : undefined;
   const wasOpen = useWasOpen(isAllowed === true);
   useQuery({
     ...screenCheckOptions({ module, action, path: pathname }),
@@ -70,7 +80,10 @@ export const useScreenPermission = (
   });
   const lostPermissions = useLostVisitPermissions();
   const isLost =
-    !isFormPage && lostPermissions !== null && !hasPermission(lostPermissions, module, action);
+    !isFormPage &&
+    !isOpenWithoutCell &&
+    lostPermissions !== null &&
+    !hasPermission(lostPermissions, module, action);
   return isAllowed === true && isLost ? false : isAllowed;
 };
 
@@ -104,13 +117,23 @@ export const useRefreshApprovalAccess = (): (() => Promise<void>) => {
 export const useSidebarModules = (): ISidebarModule[] => {
   const { data: user } = useSessionQuery();
   const isApprovalParticipant = useIsApprovalParticipant();
+  const isActiveDirector = useIsActiveDirector();
   if (user && isKeptToProfile(user)) return [];
-  return getVisibleModules(SIDEBAR_MODULES, user?.permissions ?? [], isApprovalParticipant);
+  return getVisibleModules(
+    SIDEBAR_MODULES,
+    user?.permissions ?? [],
+    isApprovalParticipant,
+    isActiveDirector,
+  );
 };
 
 /** The tiles of the "Hệ thống" overview for the user at the working company. */
 export const useSystemSections = (): ISystemSection[] =>
-  getVisibleSystemSections(SYSTEM_SECTIONS, useSessionQuery().data?.permissions ?? []);
+  getVisibleSystemSections(
+    SYSTEM_SECTIONS,
+    useSessionQuery().data?.permissions ?? [],
+    useIsActiveDirector(),
+  );
 
 /** The tabs of the "Quản trị" bar for the user at the working company. */
 export const useAdminTabs = (): IAdminTab[] =>
@@ -118,6 +141,7 @@ export const useAdminTabs = (): IAdminTab[] =>
     ADMIN_TABS,
     useSessionQuery().data?.permissions ?? [],
     useIsApprovalParticipant(),
+    useIsActiveDirector(),
   );
 
 /** The groups of the "Danh mục" page for the user at the working company. */

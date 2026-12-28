@@ -1,9 +1,10 @@
-Last run: 2026-12-28 (E35); 2026-12-27 (H27; H28, E10 đến E12, R18 chạy ngày 2026-12-26; các case của TASK-1360 và H33 đến H40, E23 đến E40, R23 đến R33 của TASK-1358 chạy ngày 2026-12-25, riêng E28 chạy lại 2026-12-27; các case cũ giữ kết quả ngày 2026-12-10)
-Last synced: 2026-12-27
+Last run: 2026-12-28 (E35; H41 đến H46, E41 đến E46, R34 đến R40 của TASK-1360); 2026-12-27 (H27; H28, E10 đến E12, R18 chạy ngày 2026-12-26; các case của TASK-1360 và H33 đến H40, E23 đến E40, R23 đến R33 của TASK-1358 chạy ngày 2026-12-25, riêng E28 chạy lại 2026-12-27; các case cũ giữ kết quả ngày 2026-12-10)
+Last synced: 2026-12-28
 
 <!-- Mode: Mixed -->
 <!-- Nguồn: docs/product/release-0/fin-01/uc-4-04-them-va-sua-nguoi-dung.md, uc-4-05-khoa-va-mo-khoa-nguoi-dung.md, sequences.md biểu đồ 5, 6, 12 -->
 <!-- Nguồn TASK-1358: uc-4-05 bước 7, rules.md QT-34 e và Bảng 3.8, sequences.md biểu đồ 22; finny-tai-lieu-ba @5f69317 docs/r0-fin-21/03-lich-su-thay-doi.md (FIN-21 UC-03) -->
+<!-- Nguồn TASK-1360, phần sửa sai sót khi code (2026-12-28): rules.md QT-10a a, b, f và Bảng 3.8 dòng "Người dùng (4.4)"; uc-4-05 Điều kiện trước và bước 1 của luồng khóa khẩn; finny-tai-lieu-ba docs/r0-fin-01.md @250bcb0 (hai dòng này không đổi) -->
 
 Dữ liệu chung: dữ liệu của script cài đặt (Hoàn Long, Mindra, tám tài khoản). QT là quản trị viên của cả hai pháp nhân, đang làm việc ở Mindra. QC là Trưởng bộ phận QC (Quản lý, Người lập phiếu ở Mindra, trưởng phòng Bộ phận QC). NS là trưởng bộ phận nhân sự (vai trò Nhân sự ở cả hai pháp nhân). TGĐ là Tổng giám đốc Hoàn Long, GĐ là Giám đốc Mindra.
 
@@ -56,6 +57,38 @@ Coverage của phần bổ sung TASK-1358 (H33 đến H40, E23 đến E40, R23 �
 | Không có | Thực thể có vòng đời mới, trạng thái dùng chung (chỉ đọc, không có case đồng thời), phụ thuộc bên ngoài trên đường ghi | — | — |
 | Ngoài phạm vi | Dòng thời gian, bấm mốc xem bảng so sánh (FIN-21 UC-03 bước 2, 3); mở lịch sử từ nhật ký truy cập; bấm tiêu đề cột để sắp xếp (QT-29 f); giữ họ tên lúc ghi; lịch sử của pháp nhân, phòng ban (TC-07), hồ sơ nhân viên (TC-09) | — | Story, out_of_scope |
 | Câu hỏi mở | Không còn. Chữ của cột Việc và ba dòng về mật khẩu, khóa tạm (câu 6), cách xem tiếp (câu 7): chủ dự án chốt 2026-12-25, theo đề xuất | — | E25, E39, E40; story câu 6, 7 |
+
+Coverage của phần sửa sai sót khi code trong TASK-1360 (H41 đến H46, E41 đến E46, R34 đến R40), thêm ngày 2026-12-28: Tổng giám đốc đang hoạt động không có ô Xem FIN-01 mở danh sách Người dùng (QT-10a f, Bảng 3.8). Trong các case này: "TGĐ-M" là Tổng giám đốc Hoàn Long được gán thêm Người lập phiếu ở Mindra và đang làm việc ở Mindra, nơi không có ô Xem FIN-01 (như R24); "A1" là quản trị viên chỉ giữ Quản trị ở Hoàn Long; QT giữ Quản trị ở cả hai pháp nhân; "A3" là quản trị viên của Mindra đang Đã khóa; "N" là tài khoản chưa có vai trò; QC là người dùng thường của Mindra. "Danh sách hẹp" là danh sách chỉ gồm tài khoản giữ vai trò Quản trị ở bất kỳ pháp nhân nào. Mỗi case ghi "Kiểm:" bằng test e2e của backend, test frontend hay trên app thật.
+
+| Kỹ thuật | Đối tượng | Đã phủ | Case |
+| --- | --- | --- | --- |
+| Điểm vào | `GET /users`; `GET /users/filters`; `GET /auth/me` (trường mới của phiên); menu Hệ thống; ô Người dùng của trang Hệ thống; tab Người dùng; mở thẳng `/system/users`; liên kết về danh sách ở trang chi tiết | 8/8 | H41, H42, H44, E46 |
+| Bảng quyết định | Người gọi danh sách: có ô Xem hay không × là Tổng giám đốc đang hoạt động hay không → danh sách đầy đủ, danh sách hẹp, từ chối | 4/4 cột | H45 (có ô Xem, là hoặc không là Tổng giám đốc: H19, H01 cũ), H41, R34 |
+| Trạng thái × thao tác | Tổng giám đốc không có ô Xem × mở danh sách: đang hoạt động, pháp nhân đang làm việc ngừng hoạt động (hai ô cho phép); mất vai trò giữa phiên, đã nghỉ việc ở mọi pháp nhân, tài khoản bị khóa, phiên không có pháp nhân làm việc (bốn ô cấm) | 2/2 cho phép, 4/4 ô cấm | H41, E42; R35, R36, R37 |
+| Trạng thái × thao tác | Ô Xem đổi giữa phiên: bật (hẹp sang đầy đủ), tắt (đầy đủ sang hẹp); chuyển pháp nhân làm việc giữa nơi có và nơi không có ô Xem, cả hai chiều | 4/4 chuyển | E41, E45 |
+| Danh sách: cột | Họ và tên | 1/1 | H41 |
+| Danh sách: cột | Email | 1/1 | H41 |
+| Danh sách: cột | Phòng ban tại pháp nhân đang làm việc | có, trống | H41, H44 |
+| Danh sách: cột | Vai trò tại pháp nhân đang làm việc | có, trống | H41, H44 |
+| Danh sách: cột | Lần đăng nhập gần nhất | 1/1 | H41 |
+| Danh sách: cột | Trạng thái | Đang hoạt động, Đã khóa | H41, H42 |
+| Danh sách: tìm | Theo họ tên (không dấu, một phần), theo email | 2/2 | H43, R39 |
+| Danh sách: lọc | Phòng ban | tùy chọn và kết quả | H44 |
+| Danh sách: lọc | Vai trò | tùy chọn và kết quả | H44 |
+| Danh sách: lọc | Trạng thái | 1/1 | H43 |
+| Danh sách: sắp xếp | Họ và tên, A đến Z | 1/1 | H41 |
+| Danh sách: biên | Không dòng nào khớp; 50 và 51 tài khoản quản trị; tổng số bản ghi | 3/3 | H43, E43 |
+| Phân quyền và phạm vi dữ liệu | Không thấy: người chưa có vai trò, người dùng khác của pháp nhân đang làm việc, phòng ban và vai trò ngoài các dòng đang hiện; không dò được qua tìm kiếm, tham số lọc, tổng số | 4/4 | H41, H44, R39 |
+| Phân quyền | Không mở thêm: các route ghi của `/users`, lịch sử, trang chi tiết của người không là quản trị, các màn hình và API khác của FIN-01 | 4/4 nhóm | R38 (và R24 cũ) |
+| Nhật ký | Tổng giám đốc đang hoạt động: không dòng Bị từ chối từ máy chủ lẫn từ cổng của trang; người khác: mỗi yêu cầu đúng dạng một dòng (tham số sai trả 400 trước khi xét quyền, không có dòng); trang chi tiết không gửi lời gọi nào bị từ chối | 3/3 | H41, H46, E41, R34, R35 |
+| Chuyển trang (L-004) | Back về danh sách sau Khóa khẩn; chuyển pháp nhân; mất vai trò khi trang đang mở | 3/3 | E44, E45, R35 |
+| Phụ thuộc lỗi | API danh sách lỗi 500, mất mạng ở danh sách hẹp | 1/1 | R40 |
+| Lệch bản khi deploy | Màn hình mới với máy chủ bản trước; máy chủ mới với màn hình bản trước | 2/2 | E46 |
+| Chữ hiện ra | Không có chữ mới: danh sách hẹp dùng lại tiêu đề, cột, câu trống đang có; nhãn "tại pháp nhân" ẩn | — | H41, H43 |
+| Nhánh của biểu đồ | Không có biểu đồ tuần tự cho việc xem danh sách; biểu đồ 6 (khóa khẩn) không đổi | — | H42 |
+| Không có | Trường nhập mới; mốc thời gian; trạng thái dùng chung trên đường ghi (chỉ đọc, không có case đồng thời); phụ thuộc bên ngoài mới | — | — |
+| Ngoài phạm vi | Ô lối vào ở Trang chủ; thay đổi ở trang chi tiết mở theo QT-10a; câu báo khi tùy chọn bộ lọc đọc lỗi (backlog harness) | — | Story, out_of_scope |
+| Câu hỏi mở | Tùy chọn của ô lọc phòng ban, vai trò (câu 8) và phiên không có pháp nhân làm việc (câu 9): đã chọn phương án không nới quyền, đã báo chủ dự án qua session điều phối ngày 2026-12-28 | — | H44, R37; story câu 8, 9 |
 
 | ID  | Nhánh | Điều kiện và thao tác | Kết quả mong đợi | Kết quả |
 | --- | ----- | --------------------- | ---------------- | ------- |
@@ -172,6 +205,33 @@ Coverage của phần bổ sung TASK-1358 (H33 đến H40, E23 đến E40, R23 �
 | R31 | QT-34 f, FIN-21 UC-03 quy tắc luôn đúng | TASK-1358. Một tài khoản đã qua: thêm, cấp mật khẩu tạm, mở khóa, đổi mật khẩu, khóa tạm, gỡ khóa tạm; đọc toàn bộ trả lời của API lịch sử. Kiểm: e2e | Không trường nào chứa mật khẩu, mã băm, hạn mật khẩu tạm, địa chỉ IP, thiết bị, mã truy vết; mỗi dòng chỉ có các trường của dòng lịch sử | PASS |
 | R32 | 4.1 bước 6a, L-004 | TASK-1358. Phiên của người xem bị kết thúc ở máy chủ khi đang ở thẻ thông tin; bấm thẻ "Lịch sử thay đổi"; đăng nhập lại rồi bấm Back. Kiểm: test frontend, app thật | Về màn hình đăng nhập với câu 6a; Back không hiện lại dòng lịch sử cũ | PASS |
 | R33 | Mục 6 dòng 17, MSG-CHUNG-35 | TASK-1358. API lịch sử trả 500; rồi mất mạng lúc tải. Kiểm: test frontend | Thẻ hiện khung lỗi có nút tải lại, không hiện câu trống; thẻ thông tin vẫn dùng được | PASS |
+| H41 | TASK-1360. QT-10a f, Bảng 3.8 | TGĐ-M đăng nhập, bấm "Hệ thống" trên menu, bấm ô Người dùng; rồi mở thẳng `/system/users`. Kiểm: e2e, test frontend, app thật | Menu có mục Hệ thống; trang Hệ thống chỉ có ô Người dùng; thanh tab không có tab nào của FIN-01 ngoài Người dùng. Danh sách có A1, QT, A3 (nhãn Đã khóa), xếp theo họ tên A đến Z, đủ sáu cột của Bảng 3.8 (phòng ban, vai trò là của tài khoản đó tại Mindra, trống nếu không có); không có N, QC, không có chính TGĐ-M; tổng số bản ghi bằng số tài khoản quản trị. Không có nút Thêm người dùng, không có nhãn "tại pháp nhân". Nhật ký không thêm dòng Bị từ chối nào | PASS |
+| H42 | TASK-1360. UC 4.5 luồng khóa khẩn bước 1, 2 | Từ danh sách của H41, TGĐ-M bấm dòng A1, bấm Khóa khẩn, nhập lại mật khẩu; rồi bấm liên kết "Người dùng" ở đầu trang chi tiết. Kiểm: test frontend, app thật | Trang chi tiết mở ở dạng chỉ xem, chỉ có nút Khóa khẩn, không có thẻ Lịch sử thay đổi (như R24); khóa xong nhãn Đã khóa; liên kết đưa về danh sách hẹp, A1 vẫn có trong danh sách với nhãn Đã khóa | PASS |
+| H43 | TASK-1360. Bảng 3.8, tìm và lọc trạng thái | TGĐ-M gõ một phần họ tên không dấu của A1; rồi một phần email của QT; rồi lọc trạng thái Đã khóa; rồi gõ đúng họ tên của QC. Kiểm: e2e, test frontend | Hai lần tìm đầu ra đúng A1, QT; lọc Đã khóa chỉ còn A3; tìm QC thì hiện "Không có dòng nào khớp điều kiện tìm, lọc", tổng số 0 | PASS |
+| H44 | TASK-1360. Bảng 3.8, lọc phòng ban và vai trò; story câu 8 | QT là trưởng Bộ phận Phát triển của Mindra và giữ Quản trị, Quản lý, Người lập phiếu ở Mindra (dữ liệu cài đặt), được gán thêm Xem báo cáo ở Mindra; A1 không có gì ở Mindra; Mindra còn các phòng ban khác. TGĐ-M mở hai ô lọc, chọn Bộ phận Phát triển, rồi chọn vai trò Xem báo cáo; gọi thẳng `GET /users/filters`. Kiểm: e2e, test frontend | Ô phòng ban chỉ có "Tất cả" và Bộ phận Phát triển; ô vai trò chỉ có "Tất cả" và các vai trò tài khoản quản trị đang giữ ở Mindra (ở dữ liệu này: Quản trị, Quản lý, Người lập phiếu, Xem báo cáo); hai lựa chọn trên thu danh sách về đúng QT. Trả lời của API không có phòng ban nào khác của Mindra và không có vai trò nào khác | PASS |
+| H45 | TASK-1360. Người có ô Xem giữ nguyên | TGĐ Hoàn Long làm việc ở Hoàn Long (có ô Xem); QT làm việc ở Mindra; mỗi người mở danh sách và hai ô lọc. Kiểm: e2e (test H19 thứ nhất, H01 đến H03 giữ nguyên), test frontend | Như H19, H01 đến H03: TGĐ thấy người của Hoàn Long, tài khoản chưa có vai trò và thêm quản trị viên của pháp nhân khác; QT thấy như trước; ô lọc có mọi phòng ban của pháp nhân đang làm việc và chín vai trò; có nhãn "tại pháp nhân"; QT có nút Thêm người dùng | PASS |
+| H46 | TASK-1360. QT-10a f, QT-34 h | TGĐ-M mở trang chi tiết của A1. Kiểm: e2e, test frontend, app thật | Trang hiện thẻ Thông tin và chỉ có nút Khóa khẩn; không có khối "Vai trò theo pháp nhân", không có thẻ Lịch sử thay đổi, không có câu báo lỗi; màn hình không gửi yêu cầu nào cần ô Xem FIN-01 và nhật ký không thêm dòng Bị từ chối nào. Gọi thẳng `GET /users/:id/company-roles` vẫn 403 | PASS |
+| E41 | TASK-1360. Ô Xem đổi giữa phiên (L-001) | TGĐ-M đang mở danh sách hẹp; quản trị viên tại Hoàn Long bật ô Xem FIN-01 cho vai trò Người lập phiếu; TGĐ-M đọc lại danh sách bằng phiên đang mở; ô đó bị tắt lại; TGĐ-M đọc lại lần nữa. Kiểm: e2e | Lần đọc sau khi bật trả danh sách đầy đủ của Mindra (có QC, N); lần đọc sau khi tắt trả lại danh sách hẹp, không 403; không lần nào có dòng Bị từ chối | PASS |
+| E42 | TASK-1360. QT-10a f "từ bất kỳ pháp nhân đang làm việc nào" | Tổng giám đốc Hoàn Long giữ thêm Người lập phiếu ở công ty X đang ngừng hoạt động và đang làm việc ở X; mở danh sách, mở trang của A1. Kiểm: e2e | Danh sách hẹp hiện như H41; trang chi tiết của A1 mở được và có nút Khóa khẩn | PASS |
+| E43 | TASK-1360. Bảng 3.8 chia trang 50 dòng | Có đúng 50 tài khoản quản trị, rồi 51; ngoài ra có hơn 50 người dùng thường. TGĐ-M mở danh sách, sang trang 2. Kiểm: e2e | 50: một trang, tổng 50; 51: trang đầu 50 dòng, tổng 51, trang 2 có 1 dòng; tổng số và số trang không tính người dùng thường | PASS |
+| E44 | TASK-1360. L-004, Back sau Khóa khẩn | TGĐ-M khóa khẩn A1 ở trang chi tiết rồi bấm Back của trình duyệt về danh sách. Kiểm: test frontend, app thật | Danh sách đọc lại từ máy chủ: A1 mang nhãn Đã khóa, không hiện trạng thái cũ | PASS |
+| E45 | TASK-1360. UC 4.3, chuyển pháp nhân làm việc | TGĐ-M đang ở danh sách hẹp chuyển pháp nhân làm việc sang Hoàn Long (có ô Xem), mở lại Người dùng; rồi chuyển về Mindra. Kiểm: test frontend, app thật | Ở Hoàn Long: danh sách đầy đủ như H45, có nhãn "tại pháp nhân", trang Hệ thống có đủ các ô theo quyền; về Mindra: lại là danh sách hẹp, trang Hệ thống chỉ còn ô Người dùng; không có dòng của pháp nhân trước còn sót trên màn hình | PASS |
+| E46 | TASK-1360. Lệch bản khi deploy | Màn hình bản mới nhận phiên của máy chủ bản trước (không có trường Tổng giám đốc đang hoạt động) cho TGĐ-M; màn hình bản trước nhận phiên của máy chủ bản mới. Kiểm: test frontend của schema phiên, e2e của `GET /auth/me` | Lần đầu: phiên đọc được, trường thiếu coi như "không"; TGĐ-M không có mục Hệ thống, mở thẳng `/system/users` thì về Trang chủ như trước khi sửa; không lỗi. Lần sau: trường thừa bị bỏ qua, màn hình chạy như trước | PASS |
+| R34 | TASK-1360. QT-33, QT-34 h, US-16 | QC (không có ô Xem, không giữ Tổng giám đốc) gọi `GET /users`, `GET /users/filters`; mở thẳng `/system/users`. Kiểm: e2e (test R15 giữ nguyên), test frontend | Hai lời gọi đúng dạng đều 403, mỗi lời một dòng Bị từ chối; tham số sai (ví dụ `limit=51`) trả 400, không có dòng nào; màn hình về Trang chủ kèm hộp không có quyền, đúng một dòng Bị từ chối; menu không có mục Hệ thống | PASS |
+| R35 | TASK-1360. QT-10a a, L-001, mất vai trò giữa phiên | TGĐ-M đang mở danh sách hẹp; vai trò Tổng giám đốc của người này bị xóa thẳng trong database (phiên còn mở); gọi `GET /users`, `GET /users/filters` bằng phiên đang mở, rồi bằng một phiên mới; trên màn hình đổi ô tìm. Kiểm: e2e, test frontend | Cả bốn lời gọi 403, không trả dòng nào, mỗi lời một dòng Bị từ chối; màn hình về Trang chủ kèm hộp không có quyền, không còn dòng cũ, cổng của trang không ghi thêm dòng nào; lần điều hướng kế tiếp menu không còn mục Hệ thống | PASS |
+| R36 | TASK-1360. QT-10 b, đang hoạt động | Tổng giám đốc không có ô Xem mà mọi hồ sơ nhân viên đều Đã nghỉ việc, tài khoản còn mở, gọi danh sách; Tổng giám đốc vừa bị khóa gọi danh sách bằng phiên mở từ trước. Kiểm: e2e | Người đã nghỉ việc: bị từ chối như mọi yêu cầu ngoài Hồ sơ của tôi (`RESIGNED_PROFILE_ONLY`), màn hình chỉ có Hồ sơ của tôi; người bị khóa: 401 vì phiên đã kết thúc. Không lời gọi nào trả dòng | PASS |
+| R37 | TASK-1360. Phiên không có pháp nhân làm việc; story câu 9 | Phiên của một Tổng giám đốc đang hoạt động được đặt không có pháp nhân làm việc thẳng trong database; gọi `GET /users`, `GET /users/filters`. Kiểm: e2e | Cả hai 403, không trả dòng nào, có dòng Bị từ chối; màn hình của phiên như vậy chỉ có Hồ sơ của tôi (UC 4.1 bước 5b) | PASS |
+| R38 | TASK-1360. Không mở thêm gì ngoài QT-10a f | TGĐ-M gọi thẳng: thêm, sửa, cấp mật khẩu tạm, khóa, mở khóa, gỡ khóa tạm trên A1; `GET /users/:id/history` của A1; `GET /users/:id` của QC và của N; danh sách pháp nhân, vai trò, phiên đăng nhập, rà soát quyền; mở thẳng các trang đó. Kiểm: e2e, test frontend | Mọi lời gọi 403 kèm dòng Bị từ chối, không có gì thay đổi; các trang đưa về Trang chủ kèm hộp không có quyền | PASS |
+| R39 | TASK-1360. Không dò được ngoài tài khoản quản trị | TGĐ-M gọi `GET /users` với `q` là đúng email của QC, của N, của một địa chỉ không có tài khoản; với `departmentId` của Bộ phận QC (QC là trưởng phòng, không quản trị viên nào thuộc phòng này); với `role` là Nhân sự (NS giữ, không quản trị viên nào giữ ở Mindra). Kiểm: e2e | Mọi lời gọi trả không dòng nào và tổng số 0, giống hệt nhau giữa "có tài khoản nhưng không là quản trị" và "không có tài khoản" | PASS |
+| R40 | TASK-1360. Mục 6 dòng 17, L-012 | Ở danh sách hẹp, API danh sách trả 500; rồi mất mạng lúc tải. Kiểm: test frontend | Hiện khung lỗi có nút tải lại, không hiện câu trống; không bị đưa về Trang chủ, không có hộp không có quyền; tải lại được thì danh sách hẹp hiện lại | PASS |
+
+## Ghi chú của phần TASK-1360, danh sách cho Tổng giám đốc không có ô Xem (2026-12-28)
+
+- Nguyên nhân: sai sót khi code. QT-10a f và dòng "Người dùng (4.4)" của Bảng 3.8 đã có từ bản chép `f9768d61` (2026-12-09), trước khi màn hình được code (`5784f256`, 2026-12-10), và không đổi ở bản BA `250bcb0`.
+- H19 không BYPASS: case tả Tổng giám đốc làm việc ở nơi có ô Xem, vẫn đúng (nay kiểm lại ở H45). Vế "trang chi tiết mở được ở dạng chỉ xem, chỉ có nút Khóa khẩn" cũng còn đúng cho người không có ô Xem (H42, R24).
+- Test hiện có phải đổi: `finny_be/test/users.e2e-spec.ts`, test `H19 lets an active director open an administrator without the View cell, and nothing else (QT-10a)`. Giữ ba khẳng định về trang chi tiết (mở được quản trị viên với `canEmergencyLock`, người thường bị `PERMISSION_DENIED`, mã lạ bị 403). Bỏ hai khẳng định `GET /users` trả `PERMISSION_DENIED` và `GET /users/filters` trả 403, thay bằng kết quả của H41 và H44; đổi tên test theo H41. Test `R15` và test `H19` thứ nhất giữ nguyên.
+- R35, R37 dựng trạng thái thẳng trong database: gỡ vai trò qua màn hình thì mọi phiên của người đó kết thúc (QT-07 c), và người đang giữ vai trò Tổng giám đốc luôn có pháp nhân làm việc khi đăng nhập. Hai case kiểm việc máy chủ mặc định từ chối, không dựa vào hai điều đó.
+- H44 và R37 theo phương án không nới quyền đã chọn cho câu 8, 9 của story, đã báo chủ dự án qua session điều phối ngày 2026-12-28; chủ dự án chọn khác thì sửa hai case này cùng code.
 
 ## Ghi chú của phần TASK-1358
 
@@ -198,6 +258,20 @@ TASK-1358, chạy 2026-12-25:
 - artifacts/R33-buoc-1-khung-loi.png: R33, khung lỗi có nút Tải lại.
 
 ## Ghi chú kết quả
+
+Lần chạy 2026-12-28 cho phần sửa của TASK-1360 (Tổng giám đốc không có ô Xem FIN-01 mở danh sách Người dùng): 19 case, 19 PASS, 0 FAIL.
+
+- Chạy trên ứng dụng thật bằng Chrome, dữ liệu của lệnh cài đặt mẫu: H41, H42, H46, E44, E45, R34. Các case còn lại chạy bằng test e2e với cơ sở dữ liệu thật và test frontend.
+- H41 trên ứng dụng thật dùng Tổng giám đốc Hoàn Long, tắt ô Xem FIN-01 của vai trò Tổng giám đốc. Người này còn ô Xem của hồ sơ nhân viên nên trang Hệ thống có thêm Phòng ban, Nhân viên; trường hợp chỉ có ô Người dùng thấy ở E45 (Giám đốc Mindra làm việc tại Hoàn Long, ma trận quyền mặc định).
+
+| Case | Ảnh |
+| --- | --- |
+| H41 | `artifacts/H41-buoc-1-trang-he-thong.png`, `artifacts/H41-buoc-2-chi-thay-quan-tri-vien.png`, `artifacts/H41-kich-thuoc-dien-thoai.png` |
+| H42 | `artifacts/H42-buoc-2-khoa-khan-tu-danh-sach.png` |
+| H46 | `artifacts/H46-buoc-1-chi-tiet-chi-co-khoa-khan.png` |
+| E44 | `artifacts/E44-buoc-2-back-ve-danh-sach.png` |
+| E45 | `artifacts/E45-buoc-1-hoan-long-danh-sach-hep.png`, `artifacts/E45-buoc-2-mindra-day-du.png` |
+| R34 | `artifacts/R34-buoc-1-nguoi-thuong-ve-trang-chu.png` |
 
 Lần chạy 2026-12-25 cho TASK-1360: 18 case mới, 18 PASS, 0 FAIL. Ứng dụng thật chạy bằng Chrome tại `http://localhost:3000`, dữ liệu của lệnh cài đặt mẫu; Trưởng bộ phận chiến lược và Trưởng bộ phận QC được thêm vai trò Quản trị ở Mindra.
 

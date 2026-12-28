@@ -16,7 +16,7 @@ import { http, HttpResponse } from 'msw';
 import { createMemoryRouter, Outlet } from 'react-router';
 import { RouterProvider } from 'react-router/dom';
 
-import { useSwitchCompanyMutation } from '@/features/auth';
+import { authKeys, useSwitchCompanyMutation } from '@/features/auth';
 import { mindraFixture, renderWithProviders, server, sessionUserFixture } from '@/test-utils';
 
 import { PermissionGate } from './permission-gate';
@@ -24,7 +24,7 @@ import { PermissionGate } from './permission-gate';
 const { Fin03 } = EAuditModule;
 const { View, Create } = EPermissionAction;
 
-const renderGate = (permissions: string[]) => {
+const renderGate = (permissions: string[], isOpenWithoutCell?: boolean) => {
   const checks: unknown[] = [];
   server.use(
     http.get('*/api/backend/auth/me', () =>
@@ -36,7 +36,7 @@ const renderGate = (permissions: string[]) => {
     }),
   );
   const { queryClient } = renderWithProviders(
-    <PermissionGate action={Create} module={Fin03}>
+    <PermissionGate action={Create} isOpenWithoutCell={isOpenWithoutCell} module={Fin03}>
       <p>partner form</p>
     </PermissionGate>,
     { locale: 'vi', route: '/partners/new' },
@@ -118,6 +118,68 @@ describe('PermissionGate', () => {
     expect(await screen.findByText('partner form')).toBeInTheDocument();
     expect(checks).toEqual([]);
   });
+
+  it('opens a page something else than the cell lets the user into, and tells the server nothing (US-06 H41)', async () => {
+    const { checks, queryClient } = renderGate([], true);
+
+    expect(await screen.findByText('partner form')).toBeInTheDocument();
+    await waitFor(() => expect(queryClient.isFetching()).toBe(0));
+    expect(checks).toEqual([]);
+  });
+
+  it.each([
+    ['stays open to someone let in without the cell (US-06 H41)', true, 'the list'],
+    ['closes for someone let in by the cell', false, 'home'],
+  ])(
+    'when this visit was refused a read at the company another tab moved to, %s',
+    async (_what, isOpenWithoutCell, shown) => {
+      server.use(
+        http.get('*/api/backend/auth/me', () =>
+          HttpResponse.json({
+            ...sessionUserFixture,
+            permissions: [composePermissionCode(Fin03, View)],
+          }),
+        ),
+      );
+      const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+      const router = createMemoryRouter(
+        [
+          { path: '/', element: <p>home</p> },
+          {
+            path: '/list',
+            element: (
+              <PermissionGate action={View} isOpenWithoutCell={isOpenWithoutCell} module={Fin03}>
+                <p>the list</p>
+              </PermissionGate>
+            ),
+          },
+        ],
+        { initialEntries: ['/list'] },
+      );
+      render(
+        <QueryClientProvider client={queryClient}>
+          <RouterProvider router={router} />
+        </QueryClientProvider>,
+      );
+      await screen.findByText('the list');
+
+      act(() => {
+        queryClient.setQueryData(authKeys.lostVisit, {
+          visit: router.state.location.key,
+          permissions: [],
+        });
+      });
+      // The change is told to the page on the next tick.
+      await act(
+        async () =>
+          new Promise((resolve) => {
+            setTimeout(resolve, 0);
+          }),
+      );
+
+      expect(await screen.findByText(shown)).toBeInTheDocument();
+    },
+  );
 
   it('leads to the home page, and has the server log it once (FIN-01 NFR 11)', async () => {
     const { checks } = renderGatedPage([composePermissionCode(Fin03, View)]);

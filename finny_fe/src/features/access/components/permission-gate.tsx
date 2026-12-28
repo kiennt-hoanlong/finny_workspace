@@ -11,6 +11,8 @@ interface IPermissionGateProps {
   refusalTitle?: string;
   /** Around a page that is a form; told by the cell, unless a gate inside asks for another one. */
   isFormPage?: boolean;
+  /** Something else than the cell lets this user in; the server must know the same rule. */
+  isOpenWithoutCell?: boolean;
   children: ReactNode;
 }
 
@@ -24,9 +26,10 @@ export const PermissionGate = ({
   action,
   refusalTitle,
   isFormPage,
+  isOpenWithoutCell,
   children,
 }: IPermissionGateProps) => {
-  const isAllowed = useScreenPermission(module, action, isFormPage);
+  const isAllowed = useScreenPermission(module, action, isFormPage, isOpenWithoutCell);
   if (isAllowed === undefined) return null;
   return isAllowed ? children : <RefusedScreen title={refusalTitle} />;
 };
