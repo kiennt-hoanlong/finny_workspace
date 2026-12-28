@@ -375,7 +375,7 @@ describe('Lịch sử thay đổi of an account (US-01 E32)', () => {
     await waitFor(() => expect(within(detail).queryByText(HISTORY_FAILED)).not.toBeInTheDocument());
   });
 
-  it('keeps the lines read before when reading them again fails', async () => {
+  it.each([500, 403, 404])('keeps the lines read before when read again: %d', async (status) => {
     serveFin02();
     server.use(
       http.get(`*/api/backend${HISTORY}`, () =>
@@ -388,7 +388,7 @@ describe('Lịch sử thay đổi of an account (US-01 E32)', () => {
     const { detail, reload } = await openDetail();
     const empty = await within(detail).findByText(/^Chưa có/);
 
-    failFin02([HISTORY]);
+    failFin02([HISTORY], status);
     await reload();
 
     expect(await findNotice(FAILED)).toBeInTheDocument();

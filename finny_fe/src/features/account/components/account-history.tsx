@@ -17,7 +17,7 @@ import styles from './account.module.css';
 export const AccountHistory = ({ id }: { id: string }) => {
   const { t } = useTranslation('account');
   const errorText = useAccountErrorText();
-  const { data, failure } = useKeptRead(useAccountHistoryQuery(id));
+  const { data, failure } = useKeptRead(useAccountHistoryQuery(id), { isKeptWhenRefused: true });
 
   if (failure && isApiError(failure.error, 404)) return null;
   if (failure) {

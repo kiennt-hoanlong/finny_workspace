@@ -51,6 +51,7 @@ export const FIN02_SCREENS: IFin02Screen[] = [
     name: 'Chính sách kế toán, năm',
     route: '/catalogs/accounting-policies?tab=choices',
     reads: ['/fiscal-years'],
+    isKeptWhenRefused: true,
     shows: 'Lựa chọn chính sách năm 2027',
   },
   {

@@ -376,10 +376,14 @@ describe('Lựa chọn chính sách của một năm (FIN-02 UC 4.7 bước 3 đ
     expect(rowOf(THRESHOLD)).toHaveTextContent('20.000.000');
   });
 
-  it('E56 keeps the values changed on the screen when the years cannot be read again', async () => {
+  it.each([
+    ['fails', 500, EApiErrorCode.Internal],
+    ['is refused', 403, EApiErrorCode.PermissionDenied],
+    ['finds nothing', 404, EApiErrorCode.NotFound],
+  ])('E56 keeps the values changed when reading the years again %s', async (_, status, code) => {
     const { queryClient } = await openChoices();
     await changeThreshold();
-    const failed = vi.fn(() => HttpResponse.json({}, { status: 500 }));
+    const failed = vi.fn(() => HttpResponse.json({ code, message: 'x' }, { status }));
     server.use(http.get('*/api/backend/fiscal-years', failed));
     await act(async () => {
       await queryClient.invalidateQueries();

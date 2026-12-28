@@ -30,6 +30,7 @@ import type { RouteObject } from 'react-router';
 const { View, Create, Update, Delete, ChangePolicy } = EPermissionAction;
 const LEAVE = 'Dữ liệu chưa lưu sẽ mất. Vẫn rời đi?';
 const CATALOGS = '/catalogs';
+const MISSING_FS_FILE = 'Chưa gắn tệp báo cáo tài chính đã nộp. Nên gắn tệp';
 
 const openPage = (route: string, prepare = (): void => undefined) => {
   serveFin02();
@@ -470,6 +471,26 @@ describe('left while it is saving: what the server answers then moves nobody', (
 
     expect(await screen.findByText(/^Đã mở năm tài chính 2028/)).toBeInTheDocument();
     expect(router.state.location.pathname).toBe(target);
+  });
+
+  it('E37 a year opened without its statements after the user left: both are told', async () => {
+    const { form } = await openForm('Mở năm tài chính');
+    await userEvent.type(within(form).getByLabelText('Số văn bản thông báo cơ quan thuế'), '9');
+    const write = holdWrite('post', '/fiscal-years');
+    await press('Lưu', form);
+    await waitFor(() => expect(write.countSent()).toBe(1));
+    await press('Hủy', form);
+    await press('Vẫn rời đi', await askedToLeave());
+
+    await write.answer(
+      HttpResponse.json(
+        makeFiscalYear({ id: 'fy-2028', year: 2028, fsIssuedOn: '2029-03-01', fsFile: null }),
+      ),
+    );
+
+    const toast = await screen.findByText(/^Đã mở năm tài chính 2028/);
+    expect(toast).toBeInTheDocument();
+    expect(screen.getByText(MISSING_FS_FILE)).toBeInTheDocument();
   });
 });
 
