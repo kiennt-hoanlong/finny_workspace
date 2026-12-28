@@ -28,6 +28,7 @@ import { FileStorageService } from '../src/storage/file-storage.service';
 import { ITestApp, startApp } from './support/app';
 import { resetDatabase } from './support/database';
 import {
+  addAccount,
   addJournalCatalogues,
   consultingLines,
   dropJournalCatalogues,
@@ -36,6 +37,7 @@ import {
   IJournalBooks,
   IJournalCatalogues,
   journalApi,
+  lineOf,
   openJournalBooks,
   paymentLines,
   registerClerk,
@@ -650,6 +652,39 @@ describe('Journal entries: corrections after posting (e2e)', () => {
       expect(mentionsSchema.parse(second.body)).toMatchObject({
         code: EApiErrorCode.JournalEntryReversalExists,
         mentions: [reversed.entry.id],
+      });
+    });
+
+    it('keeps the due date of a line when amended, then when reversed past that day (9j)', async () => {
+      const dueDate = '2027-01-20';
+      const loan = await addAccount(app, '1282', { dueDateSource: 'PAYMENT_TERM_MANUAL' });
+      const loanLines = (amount: number) => [
+        lineOf(loan, { debit: amount }, { dueDate }),
+        lineOf(books.accounts.bank, { credit: amount }, { fundSourceId: books.vietcombankId }),
+      ];
+      const entry = await postEntry(loanLines(9_000_000));
+
+      const amended = await g3.amend(entry.id, {
+        version: entry.version,
+        reason: 'Gõ nhầm số tiền',
+        entry: amendedOf(entry, loanLines(8_000_000)),
+      });
+
+      expect(amended.status).toBe(200);
+      const current = journalEntryDetailSchema.parse((await api.read(entry.id)).data);
+      expect(current.lines).toMatchObject([{ debit: 8_000_000, dueDate }, { dueDate: null }]);
+      const basis = await storeEvidence(app, books.company.id, corrector.userId);
+
+      const reply = await g3.reverse(entry.id, reversalOf(current, basis.id));
+
+      const reversed = reversedSchema.parse(reply.data);
+      expect(reversed.postResult).toEqual({ posted: true, code: null, issues: [] });
+      expect(reversed.entry).toMatchObject({
+        documentDate: '2027-02-05',
+        lines: [
+          { debit: 0, credit: 8_000_000, dueDate },
+          { debit: 8_000_000, credit: 0, dueDate: null },
+        ],
       });
     });
 

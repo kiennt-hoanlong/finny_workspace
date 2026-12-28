@@ -147,6 +147,7 @@ const findIssuesOfLine = (
     documentDate: entry.documentDate,
     // QT-68: a reversal still turns an old entry around, and a payroll import is not made by hand.
     isManualBlockApplied: origin === EJournalEntryOrigin.Manual && reversalOf === null,
+    isReversal: reversalOf !== null,
     savedLine: line.id === undefined ? undefined : savedLines?.get(line.id),
   });
   // Without its account nothing says what the line owes the currency; the account is refused.

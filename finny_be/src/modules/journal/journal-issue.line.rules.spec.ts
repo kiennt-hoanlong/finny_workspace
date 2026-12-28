@@ -72,7 +72,7 @@ const REFERENCES: ILineReferences = {
 interface ICase {
   line?: Partial<IJournalEntryLineInput>;
   account?: Partial<IPostingAccount> | null;
-  check?: Partial<Pick<ILineIssueCheck, 'documentDate' | 'isManualBlockApplied' | 'savedLine'>>;
+  check?: Partial<Omit<ILineIssueCheck, 'line' | 'account' | 'references'>>;
 }
 
 const find = ({ line, account, check }: ICase = {}): TLineIssue[] =>
@@ -82,6 +82,7 @@ const find = ({ line, account, check }: ICase = {}): TLineIssue[] =>
     references: REFERENCES,
     documentDate: '2026-07-10',
     isManualBlockApplied: true,
+    isReversal: false,
     savedLine: undefined,
     ...check,
   });
@@ -210,6 +211,10 @@ describe('the due date of a line (UC 4.2 exception 9j)', () => {
 
   it('takes the document date itself', () => {
     expect(find({ line: { dueDate: '2026-07-10' } })).toEqual([]);
+  });
+
+  it('lets a reversal keep the date of the entry it turns around, long past', () => {
+    expect(find({ line: { dueDate: '2026-01-31' }, check: { isReversal: true } })).toEqual([]);
   });
 
   it('compares with nothing while the draft has no document date', () => {
