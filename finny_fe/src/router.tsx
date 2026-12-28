@@ -55,6 +55,7 @@ import {
   JournalDraftsPage,
   JournalEntryPage,
   JournalPage,
+  LeaveGuard,
   LoginPage,
   NewJournalEntryPage,
   NewPartnerPage,
@@ -194,7 +195,9 @@ export const routes: RouteObject[] = [
                   // The overview of "Hệ thống": the way to its screens (FIN-01 UC 4.12).
                   { path: APP_PATHS.system, element: <SystemPage /> },
                   {
+                    // One question for every way out of the user form (mục 6 dòng 19 g).
                     path: USERS_PATH,
+                    element: <LeaveGuard />,
                     children: [
                       { index: true, element: <UsersPage /> },
                       { path: ':id', element: <UserDetailPage /> },

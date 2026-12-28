@@ -5,6 +5,7 @@ import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 
+import { USERS_PATH } from '@/features/user';
 import {
   FIN02_FORMS,
   FIN02_UNAPPLIED_YEAR,
@@ -540,7 +541,7 @@ describe('what keeps its own way (US-04 E58, US-08 E61)', () => {
     await waitFor(() => expect(router.state.location.pathname).toBe(CATALOGS));
   });
 
-  it('US-08 E61 only the pages of FIN-02 are under the question of LeaveGuard', () => {
+  it('US-08 E61 only the pages of FIN-02 and of the users are under the question of LeaveGuard', () => {
     const guards: RouteObject[] = [];
     const collect = (route: RouteObject): void => {
       if (isValidElement(route.element) && route.element.type === LeaveGuard) guards.push(route);
@@ -548,6 +549,10 @@ describe('what keeps its own way (US-04 E58, US-08 E61)', () => {
     };
     routes.forEach(collect);
 
-    expect(guards).toEqual(catalogRoutes);
+    expect(guards).toHaveLength(catalogRoutes.length + 1);
+    expect(guards).toEqual(expect.arrayContaining(catalogRoutes));
+    expect(
+      guards.filter((route) => !catalogRoutes.includes(route)).map(({ path }) => path),
+    ).toEqual([USERS_PATH]);
   });
 });
