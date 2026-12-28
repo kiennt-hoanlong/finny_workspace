@@ -11,6 +11,7 @@ export * from './lost-read';
 export * from './network-error';
 export * from './query-client';
 export * from './schemas';
+export * from './role-name';
 export * from './session-refresh';
 export * from './session-user';
 export * from './typed-code';

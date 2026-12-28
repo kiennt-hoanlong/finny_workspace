@@ -3,6 +3,7 @@ import { useId } from 'react';
 import { hasCell } from '@finny/shared';
 import { useTranslation } from 'react-i18next';
 
+import { useRoleNames } from '@/lib';
 import {
   Card,
   Checkbox,
@@ -18,7 +19,7 @@ import {
 } from '@mindra-ui';
 
 import { MATRIX_ACTIONS, MATRIX_MODULES } from '../config';
-import { composeCellKey, isCellOn } from '../format';
+import { composeCellKey, formatRoleDescription, isCellOn } from '../format';
 import styles from './role-matrix.module.css';
 
 import type { EAuditModule, EPermissionAction, IRoleMatrixCell, IRoleSummary } from '@finny/shared';
@@ -50,11 +51,13 @@ export const RoleMatrixGrid = ({
   actions,
 }: IRoleMatrixGridProps) => {
   const { t } = useTranslation('role');
+  const { nameOf } = useRoleNames();
   const titleId = useId();
+  const description = formatRoleDescription(summary.role, summary.description, t);
   const header =
-    summary.description === null
+    description === null
       ? t('matrix.holdersOnly', { count: summary.holderCount })
-      : t('matrix.summary', { description: summary.description, count: summary.holderCount });
+      : t('matrix.summary', { description, count: summary.holderCount });
 
   const renderCell = (module: EAuditModule, action: EPermissionAction) => {
     const key = composeCellKey(module, action);
@@ -88,7 +91,7 @@ export const RoleMatrixGrid = ({
     <Card className={styles.card}>
       <div className={styles.cardHeader}>
         <h2 className={cn(styles.cardTitle, 'mindra-text-base-semibold')} id={titleId}>
-          {summary.name}
+          {nameOf(summary.role, summary.name)}
         </h2>
         <p className={cn(styles.muted, 'mindra-text-xs-regular')}>
           {changes.size > 0 ? t('matrix.editing', { summary: header }) : header}

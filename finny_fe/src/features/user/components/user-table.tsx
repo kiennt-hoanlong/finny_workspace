@@ -23,6 +23,7 @@ export interface IUserRowsProps {
  */
 export const UserTable = ({ users, companyName, className }: IUserRowsProps) => {
   const { t } = useTranslation('user');
+  const { t: tCommon } = useTranslation('common');
   const department = companyName
     ? t('list.column.departmentAt', { company: companyName })
     : t('list.column.department');
@@ -52,7 +53,7 @@ export const UserTable = ({ users, companyName, className }: IUserRowsProps) => 
             </GridCell>
             <GridCell className={styles.wideOnly}>{user.email}</GridCell>
             <GridCell className={styles.wideOnly}>{user.departmentName}</GridCell>
-            <GridCell>{formatUserRoles(user.roles)}</GridCell>
+            <GridCell>{formatUserRoles(user.roles, tCommon)}</GridCell>
             <GridCell className={styles.wideOnly}>{formatUserTime(user.lastLoginAt)}</GridCell>
             <GridCell type="status">
               <UserStatusBadge status={user.status} />

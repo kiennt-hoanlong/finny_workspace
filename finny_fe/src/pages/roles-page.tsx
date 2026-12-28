@@ -18,7 +18,7 @@ import {
   useRoleMatrixEditor,
   useRoleMatrixPageQuery,
 } from '@/features/role';
-import { getErrorTextKey } from '@/lib';
+import { getErrorTextKey, useRoleNames } from '@/lib';
 import { Badge, Button, Callout, cn } from '@mindra-ui';
 
 import styles from './roles-page.module.css';
@@ -39,6 +39,8 @@ interface IRoleMatrixScreenProps {
 /** The screen while one role is shown; another role is another screen, its changes dropped. */
 const RoleMatrixScreen = ({ page, summary, onSelect, onRetry }: IRoleMatrixScreenProps) => {
   const { t } = useTranslation('role');
+  const { nameOf } = useRoleNames();
+  const roleName = nameOf(summary.role, summary.name);
   const company = useSessionQuery().data?.activeCompany;
   const editor = useRoleMatrixEditor(summary.role);
   /** The name the role was just saved under, until its matrix is saved. */
@@ -91,13 +93,13 @@ const RoleMatrixScreen = ({ page, summary, onSelect, onRetry }: IRoleMatrixScree
   const renderNotices = () => (
     <>
       {renamedTo === null ? null : (
-        <Callout title={t('edit.done', { role: renamedTo })} tone="success" />
+        <Callout title={t('edit.done', { role: nameOf(summary.role, renamedTo) })} tone="success" />
       )}
       {editor.saved ? (
         <Callout
           tone="success"
           title={t('matrix.saved', {
-            role: summary.name,
+            role: roleName,
             on: editor.saved.switchedOnCount,
             off: editor.saved.switchedOffCount,
           })}
@@ -158,7 +160,7 @@ const RoleMatrixScreen = ({ page, summary, onSelect, onRetry }: IRoleMatrixScree
       <SaveMatrixDialog
         {...editor.save.dialog}
         preview={editor.preview}
-        roleName={summary.name}
+        roleName={roleName}
         shouldShowError={editor.save.shouldShowError}
       />
       <LeaveMatrixDialog
@@ -166,7 +168,7 @@ const RoleMatrixScreen = ({ page, summary, onSelect, onRetry }: IRoleMatrixScree
         isOpen={isLeavingCells}
         onLeave={leave}
         onStay={stay}
-        roleName={summary.name}
+        roleName={roleName}
       />
       <LeaveFormQuestion isOpen={isLeavingForm} onLeave={leave} onStay={stay} />
     </section>

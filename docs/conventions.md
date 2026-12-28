@@ -199,6 +199,7 @@ Import chỉ được trỏ từ trái sang phải. Ngoài ra:
 - **Không nuốt lỗi.** `catch` rỗng bị chặn **(lint)**, và `catch` chỉ để ghi log cũng không được. Lỗi của query và mutation đọc từ `error` của hook rồi hiện cho người dùng. Chỗ nào cố ý bỏ qua lỗi thì comment nói rõ vì sao, như `getSessionUser`.
 - **Không dùng `alert`, `confirm`, `prompt` của trình duyệt (lint).** Hỏi lại người dùng bằng `Dialog` của mindra-ui. Báo lỗi bằng `FieldError`, `Callout` hoặc `ErrorState`.
 - **Chữ hiện cho người dùng** nằm trong `src/i18n/locales/<locale>/<namespace>.json`, đủ ở mọi locale. `pnpm i18n:check` kiểm việc này. Không viết chữ thẳng vào code **(lint)**: ESLint chặn chữ trong JSX, chữ trong các thuộc tính người dùng đọc được (`placeholder`, `title`, `alt`, `label`, `aria-label`) và mọi chuỗi có dấu tiếng Việt.
+- **Tên vai trò từ API** hiện qua `useRoleNames()` (hoặc `formatRoleName`, `formatRoleText`) của `src/lib/role-name.ts`, không hiện thẳng `roleName`: vai trò còn giữ tên gốc thì hiện theo ngôn ngữ đang chọn, vai trò Quản trị đã đổi tên thì giữ nguyên chữ đã gõ **(test)**.
 - **State và form** có mục riêng bên dưới: [State](#state), [Form](#form).
 - **Style** viết bằng CSS Modules và biến `--mindra-*`. Repo không cài Tailwind, nên class kiểu `text-muted-foreground` không có tác dụng. Không viết mã màu, xem [Kiểu và giá trị](#kiểu-và-giá-trị).
 - **Guard ở router** (`RequireAuth`, `GuestOnly`) chỉ để người dùng khỏi vào trang họ không dùng được. Backend mới là nơi kiểm quyền.

@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { EMPTY_HISTORY_RANGE, RecordHistoryPanel } from '@/features/record-history';
+import { useRoleNames } from '@/lib';
 import { Button, Dialog, DialogFooter, DialogHeader, DialogTitle } from '@mindra-ui';
 
 import { formatRoleHistoryEntry } from '../history-format';
@@ -22,6 +23,7 @@ interface IRoleHistoryDialogProps {
  */
 export const RoleHistoryDialog = ({ summary, onClose }: IRoleHistoryDialogProps) => {
   const { t } = useTranslation('role');
+  const { nameOf } = useRoleNames();
   const [range, setRange] = useState(EMPTY_HISTORY_RANGE);
   const query = useRoleHistoryQuery(summary.role, range);
 
@@ -29,7 +31,7 @@ export const RoleHistoryDialog = ({ summary, onClose }: IRoleHistoryDialogProps)
     <Dialog open className={styles.historyDialog} onOpenChange={onClose}>
       <DialogHeader>
         <DialogTitle className={styles.wrap}>
-          {t('history.title', { role: summary.name })}
+          {t('history.title', { role: nameOf(summary.role, summary.name) })}
         </DialogTitle>
       </DialogHeader>
       <RecordHistoryPanel

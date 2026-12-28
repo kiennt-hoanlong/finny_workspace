@@ -1,6 +1,7 @@
 import { EReviewAccountStatus } from '@finny/shared';
 import { useTranslation } from 'react-i18next';
 
+import { useRoleNames } from '@/lib';
 import { Checkbox, Select, SelectOption } from '@mindra-ui';
 
 import { useAccessReviewFiltersQuery, useAccessReviewParams } from '../hooks';
@@ -16,6 +17,7 @@ const ALL = '';
  */
 export const AccessReviewToolbar = () => {
   const { t } = useTranslation('accessReview');
+  const { nameOf } = useRoleNames();
   const [{ companyId, role, accountStatus, onlyAttention }, setParams] = useAccessReviewParams();
   const { data: filters } = useAccessReviewFiltersQuery();
   const allText = t('review.filter.all');
@@ -51,7 +53,7 @@ export const AccessReviewToolbar = () => {
         <SelectOption value={ALL}>{t('review.filter.roleValue', { value: allText })}</SelectOption>
         {filters?.roles.map((option) => (
           <SelectOption key={option.role} value={option.role}>
-            {t('review.filter.roleValue', { value: option.name })}
+            {t('review.filter.roleValue', { value: nameOf(option.role, option.name) })}
           </SelectOption>
         ))}
       </Select>

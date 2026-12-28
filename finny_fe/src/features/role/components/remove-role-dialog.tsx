@@ -2,6 +2,7 @@ import { isImmediateNoticeRole } from '@finny/shared';
 import { useTranslation } from 'react-i18next';
 
 import { PasswordActionDialog } from '@/features/auth';
+import { useRoleNames } from '@/lib';
 
 import { hasErrorText } from '../format';
 import { useRemoveRole } from '../hooks';
@@ -30,7 +31,12 @@ export const RemoveRoleDialog = ({
   onNotice,
 }: IRemoveRoleDialogProps) => {
   const { t } = useTranslation('role');
-  const words = { role: assigned.name, name: user.name, company: block.companyName };
+  const { nameOf } = useRoleNames();
+  const words = {
+    role: nameOf(assigned.role, assigned.name),
+    name: user.name,
+    company: block.companyName,
+  };
   const remove = useRemoveRole(() => {
     onNotice({ tone: 'success', text: t('remove.done', words) });
     onClose();

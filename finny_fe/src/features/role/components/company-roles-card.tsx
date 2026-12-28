@@ -3,6 +3,7 @@ import { useId } from 'react';
 import { EAssignBlock, ECompanyRole } from '@finny/shared';
 import { useTranslation } from 'react-i18next';
 
+import { useRoleNames } from '@/lib';
 import {
   Button,
   Callout,
@@ -34,6 +35,7 @@ interface ICompanyRolesCardProps {
  */
 export const CompanyRolesCard = ({ block, onAssign, onRemove }: ICompanyRolesCardProps) => {
   const { t } = useTranslation('role');
+  const { nameOf } = useRoleNames();
   const titleId = useId();
   const hasReportViewer = block.roles.some(({ role }) => role === ECompanyRole.ReportViewer);
 
@@ -59,18 +61,20 @@ export const CompanyRolesCard = ({ block, onAssign, onRemove }: ICompanyRolesCar
 
   const renderRow = (assigned: IAssignedRole) => (
     <GridRow key={assigned.role}>
-      <GridCell>{assigned.name}</GridCell>
+      <GridCell>{nameOf(assigned.role, assigned.name)}</GridCell>
       <GridCell className={styles.wide}>{getNote(assigned)}</GridCell>
       <GridCell className={styles.wide}>{assigned.assignedByName}</GridCell>
       <GridCell className={styles.wide}>{formatRoleDate(assigned.assignedAt)}</GridCell>
       <GridCell>
         {assigned.canRemove ? (
           <Button
-            aria-label={t('companyRoles.removeLabel', { role: assigned.name })}
             className={styles.remove}
             onClick={() => onRemove(assigned)}
             size="sm"
             variant="link"
+            aria-label={t('companyRoles.removeLabel', {
+              role: nameOf(assigned.role, assigned.name),
+            })}
           >
             {t('companyRoles.remove')}
           </Button>

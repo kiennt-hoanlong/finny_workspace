@@ -1,6 +1,6 @@
 import { EApiErrorCode, EUserStandingKind } from '@finny/shared';
 
-import { formatVnDateTime, getErrorTextKey, hasErrorCode } from '@/lib';
+import { formatRoleName, formatVnDateTime, getErrorTextKey, hasErrorCode } from '@/lib';
 
 import type {
   ICreatedUser,
@@ -23,8 +23,8 @@ type TTranslate = TFunction<'user'>;
 const LIST_SEPARATOR = ', ';
 
 /** Roles as the list names them: "Kế toán, Kế toán trưởng". */
-export const formatUserRoles = (roles: IUserRoleLabel[]): string =>
-  roles.map(({ roleName }) => roleName).join(LIST_SEPARATOR);
+export const formatUserRoles = (roles: IUserRoleLabel[], t: TFunction<'common'>): string =>
+  roles.map(({ role, roleName }) => formatRoleName(role, roleName, t)).join(LIST_SEPARATOR);
 
 /** A moment of the API as `dd/MM/yyyy HH:mm` in Vietnam time; empty when there is none. */
 export const formatUserTime = (iso: string | null): string =>

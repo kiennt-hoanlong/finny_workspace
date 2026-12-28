@@ -6,7 +6,7 @@ import { useForm, useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 
 import { OwnPasswordField, PasswordConfirmationError } from '@/features/auth';
-import { hasErrorCode } from '@/lib';
+import { hasErrorCode, useRoleNames } from '@/lib';
 import {
   Button,
   Callout,
@@ -31,7 +31,7 @@ import { assignRolesFormSchema } from '../schemas';
 import styles from './company-roles.module.css';
 import { DualRoleDialog } from './dual-role-dialog';
 
-import type { ICompanyRoles, IRoleOption, IUserDetail } from '@finny/shared';
+import type { ECompanyRole, ICompanyRoles, IRoleOption, IUserDetail } from '@finny/shared';
 
 import type { TAssignRolesForm } from '../schemas';
 import type { IAssignRolesVariables, IRoleNotice } from '../types';
@@ -58,13 +58,16 @@ export const AssignRolesDialog = ({ block, user, onClose, onNotice }: IAssignRol
   });
   const [roles, password] = useWatch({ control: form.control, name: ['roles', 'password'] });
   const [dismissed, setDismissed] = useState<unknown>(null);
-  const nameOf = (role: string): string =>
-    block.options.find((option) => option.role === role)?.name ?? role;
+  const { nameOf } = useRoleNames();
+  const sayRole = (role: ECompanyRole): string => {
+    const option = block.options.find((each) => each.role === role);
+    return option ? nameOf(role, option.name) : role;
+  };
   const assign = useAssignRoles((variables) => {
     onNotice({
       tone: 'success',
       text: t('assign.done', {
-        roles: joinNames(variables.roles.map(nameOf)),
+        roles: joinNames(variables.roles.map(sayRole)),
         name: user.name,
         company: block.companyName,
       }),
@@ -74,8 +77,9 @@ export const AssignRolesDialog = ({ block, user, onClose, onNotice }: IAssignRol
   });
   const sensitiveRoles = roles.filter(isImmediateNoticeRole);
   const needsPassword = sensitiveRoles.length > 0;
-  const deed = t('assign.deed', { roles: joinNames(sensitiveRoles.map(nameOf)) });
-  const pair = assign.error === dismissed ? null : findDualRolePair(assign.error, block.options);
+  const deed = t('assign.deed', { roles: joinNames(sensitiveRoles.map(sayRole)) });
+  const pair =
+    assign.error === dismissed ? null : findDualRolePair(assign.error, block.options, sayRole);
   const isResigned = hasErrorCode(assign.error, EApiErrorCode.RoleHolderResigned);
   const send = (values: TAssignRolesForm, isDualRoleConfirmed?: boolean): void => {
     const variables: IAssignRolesVariables = {
@@ -112,7 +116,7 @@ export const AssignRolesDialog = ({ block, user, onClose, onNotice }: IAssignRol
         <Checkbox disabled readOnly checked={why === ERoleOptionBlock.Assigned} />
       )}
       <span className={styles.optionText}>
-        <span className="mindra-text-sm-medium">{name}</span>
+        <span className="mindra-text-sm-medium">{nameOf(role, name)}</span>
         {why === null ? null : (
           <span className={cn(styles.muted, 'mindra-text-xs-regular')}>
             {t(`assign.block.${why}`)}

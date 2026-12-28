@@ -1,4 +1,15 @@
 {
+  "description": {
+    "REQUESTER": "Người lập phiếu đề nghị thu, chi",
+    "ACCOUNTANT": "Người làm kế toán",
+    "CHIEF_ACCOUNTANT": "Người đứng đầu bộ phận kế toán",
+    "MANAGER": "Quản lý cấp phòng ban",
+    "CEO": "Người điều hành pháp nhân",
+    "COMPANY_ADMIN": "Người quản lý tài khoản người dùng và phân quyền",
+    "REPORT_VIEWER": "Người chỉ xem số liệu",
+    "CASHIER": "Người giữ quỹ tiền mặt",
+    "HR": "Người lo hồ sơ nhân viên"
+  },
   "module": {
     "FIN-01": "Quản trị hệ thống",
     "FIN-01-HR": "Nhân viên, phòng ban",

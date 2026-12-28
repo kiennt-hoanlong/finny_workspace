@@ -5,7 +5,13 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 
-import { getErrorTextKey, hasErrorCode, isConnectionLost, useUnsavedChanges } from '@/lib';
+import {
+  getErrorTextKey,
+  hasErrorCode,
+  isConnectionLost,
+  useRoleNames,
+  useUnsavedChanges,
+} from '@/lib';
 
 import { findRoleChange, getErrorMentions } from './format';
 import { useUpdateRole } from './hooks';
@@ -33,6 +39,7 @@ const FIELDS = {
  */
 export const useEditRole = (summary: IRoleSummary, onSaved: (name: string) => void) => {
   const { t } = useTranslation(['role', 'common']);
+  const { inText } = useRoleNames();
   // What the form opened on, whatever the page reads again behind it: a save is refused when the
   // role has been saved since (mục 6 dòng 7).
   const [expected] = useState<IRoleReading>(() => ({
@@ -51,13 +58,16 @@ export const useEditRole = (summary: IRoleSummary, onSaved: (name: string) => vo
   const refusal = NAME_REFUSALS.find(({ code }) => hasErrorCode(error, code));
   // Without a name to quote the sentence says nothing: it is told as a save that failed.
   const [holder] = getErrorMentions(error);
-  const nameRefusal = refusal && holder ? t(refusal.key, { name: holder }) : undefined;
+  const nameRefusal = refusal && holder ? t(refusal.key, { name: inText(holder) }) : undefined;
 
   const getFailureText = (): string | undefined => {
     if (!error || nameRefusal) return undefined;
     if (isConnectionLost(error)) return t('edit.error.connectionLost');
     const roleChange = findRoleChange(error);
-    if (roleChange) return t(roleChange.key, roleChange.values);
+    if (roleChange) {
+      const { role = '', holds = '' } = roleChange.values;
+      return t(roleChange.key, { ...roleChange.values, role: inText(role), holds: inText(holds) });
+    }
     const key = getErrorTextKey(error);
     return key === 'error.unexpected' ? t('edit.error.notSaved') : t(key, { ns: 'common' });
   };
