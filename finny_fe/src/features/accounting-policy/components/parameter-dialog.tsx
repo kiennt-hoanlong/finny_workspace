@@ -1,11 +1,11 @@
 import { useState } from 'react';
 
-import { EApiErrorCode } from '@finny/shared';
+import { CONTROL_REASON_MAX_LENGTH, EApiErrorCode } from '@finny/shared';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 
-import { ApprovalSendDialog } from '@/features/approval';
+import { ApprovalSendDialog, ApprovalTextField } from '@/features/approval';
 import { hasErrorCode } from '@/lib';
 import {
   Button,
@@ -25,8 +25,8 @@ import {
 import { changeControlParameter } from '../api';
 import { formatSettingValue } from '../format';
 import { useChangeParameterMutation, useRefreshAccountingPolicy } from '../hooks';
-import { findPolicyErrorText } from '../policy-error-text';
 import { composeControlSettingFormSchema } from '../schemas';
+import { usePolicyErrorText } from '../use-policy-error-text';
 import styles from './accounting-policy.module.css';
 
 import type { IControlSetting } from '@finny/shared';
@@ -45,7 +45,7 @@ interface IParameterDialogProps {
 
 /** Tham số 3a: a reason too long has its own sentence; empty, blank or refused is the missing one. */
 const findReasonErrorKey = (formError: string | undefined, sendError: unknown) => {
-  if (formError === 'validation.tooLong') return 'error.tooLong';
+  if (formError === 'validation.tooLong') return 'error.reasonTooLong';
   if (formError !== undefined || hasErrorCode(sendError, EApiErrorCode.ControlReasonRequired)) {
     return 'error.CONTROL_REASON_REQUIRED';
   }
@@ -64,7 +64,7 @@ export const ParameterDialog = ({
   onCancel,
 }: IParameterDialogProps) => {
   const { t } = useTranslation('accountingPolicy');
-  const { t: tCommon } = useTranslation('common');
+  const errorText = usePolicyErrorText();
   const { showToast } = useToast();
   const { key, updatedAt: expectedUpdatedAt } = setting;
   const [sending, setSending] = useState<number | null>(null);
@@ -84,10 +84,9 @@ export const ParameterDialog = ({
       ? rangeText
       : undefined;
   const reasonErrorKey = findReasonErrorKey(form.formState.errors.reason?.message, change.error);
-  const reasonError = reasonErrorKey && t(reasonErrorKey, { field: t('setting.form.reason') });
+  const reasonError = reasonErrorKey && t(reasonErrorKey);
   const isOwnError = valueError !== undefined || reasonError !== undefined;
-  const refusal =
-    change.error && !isOwnError ? findPolicyErrorText(change.error, t, tCommon) : null;
+  const refusal = change.error && !isOwnError ? errorText(change.error) : null;
   const handleSave = (values: TControlSettingFormValues): void => {
     const value = Number(values.value);
     if (requiresCeoConfirmation) setSending(value);
@@ -97,7 +96,7 @@ export const ParameterDialog = ({
   if (sending !== null) {
     return (
       <ApprovalSendDialog
-        describeError={(error) => findPolicyErrorText(error, t, tCommon)}
+        describeError={errorText}
         note={t('setting.sendNote')}
         onCancel={() => setSending(null)}
         onSent={() => {
@@ -141,11 +140,14 @@ export const ParameterDialog = ({
           <FieldError>{valueError}</FieldError>
         </Field>
         {requiresCeoConfirmation ? null : (
-          <Field data-invalid={reasonError !== undefined}>
-            <FieldLabel htmlFor="parameter-reason">{t('setting.form.reason')}</FieldLabel>
-            <Input id="parameter-reason" {...form.register('reason')} />
-            <FieldError>{reasonError}</FieldError>
-          </Field>
+          <ApprovalTextField
+            cutNote={t('error.reasonCut')}
+            errorText={reasonError}
+            id="parameter-reason"
+            label={t('setting.form.reason')}
+            maxLength={CONTROL_REASON_MAX_LENGTH}
+            {...form.register('reason')}
+          />
         )}
         {refusal ? <Callout title={refusal} tone="destructive" /> : null}
         <DialogFooter>

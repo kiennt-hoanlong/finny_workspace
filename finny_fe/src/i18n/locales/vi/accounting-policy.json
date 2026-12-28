@@ -223,6 +223,8 @@
   "error": {
     "required": "Chưa nhập {{field}}. Hãy nhập đủ các trường bắt buộc",
     "tooLong": "{{field}} quá dài. Hãy rút ngắn",
+    "reasonCut": "Lý do tối đa 1.000 ký tự, phần thừa đã bị cắt. Hãy kiểm tra lại",
+    "reasonTooLong": "Lý do tối đa 1.000 ký tự. Hãy rút gọn",
     "REGULATION_DOCUMENT_NO_TAKEN": "Số văn bản {{documentNo}} đã có ở {{company}}. Hãy nhập số văn bản khác",
     "REGULATION_ISSUED_IN_FUTURE": "Ngày ban hành không được sau hôm nay. Hãy nhập lại",
     "REGULATION_APPLIES_BEFORE_ISSUED": "Ngày áp dụng không được trước ngày ban hành. Hãy nhập lại",

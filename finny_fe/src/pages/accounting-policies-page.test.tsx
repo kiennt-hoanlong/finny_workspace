@@ -737,7 +737,7 @@ describe('Chính sách kế toán (FIN-02 UC 4.7)', () => {
     expect(sent).not.toHaveBeenCalled();
   });
 
-  it('R41, R63 (3a): a reason over 1.000 characters is told it is too long', async () => {
+  it('R41, R63 (3a, MSG-CHUNG-20): a pasted reason over 1.000 characters is cut and says so', async () => {
     serve({ settings: makeSettings({ requiresCeoConfirmation: false }) });
     renderFin02App({ routes, route: CHOICES, actions: ALL });
 
@@ -748,9 +748,11 @@ describe('Chính sách kế toán (FIN-02 UC 4.7)', () => {
     await userEvent.type(within(dialog).getByLabelText('Giá trị mới'), '15');
     await userEvent.click(within(dialog).getByLabelText('Lý do'));
     await userEvent.paste('a'.repeat(1001));
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Lưu' }));
 
-    expect(await within(dialog).findByText('Lý do quá dài. Hãy rút ngắn')).toBeInTheDocument();
+    expect(within(dialog).getByLabelText('Lý do')).toHaveValue('a'.repeat(1000));
+    expect(
+      within(dialog).getByText('Lý do tối đa 1.000 ký tự, phần thừa đã bị cắt. Hãy kiểm tra lại'),
+    ).toBeInTheDocument();
   });
 
   it('R40 (3a): a lock deadline outside 1 to 28 is refused before it is sent', async () => {

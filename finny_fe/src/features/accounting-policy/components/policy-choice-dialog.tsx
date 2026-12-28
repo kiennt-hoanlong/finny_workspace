@@ -4,12 +4,14 @@ import {
   findPolicyDefinition,
   getPolicyValueMaxLength,
   isPolicyValueAtLaw,
+  POLICY_REASON_MAX_LENGTH,
   POLICY_TEXT_MAX_LENGTH,
 } from '@finny/shared';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm, useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 
+import { ApprovalTextField } from '@/features/approval';
 import { getFieldErrors } from '@/lib';
 import {
   Button,
@@ -30,8 +32,9 @@ import {
 
 import { formatPolicyValue, toPolicyFormValue, toPolicyInputValue } from '../format';
 import { useRegulationOptionsQuery } from '../hooks';
-import { findPolicyErrorText, getPolicyFieldErrorText } from '../policy-error-text';
+import { getPolicyFieldErrorText } from '../policy-error-text';
 import { composePolicyChoiceFormSchema, toPolicyChoiceInput } from '../schemas';
+import { usePolicyErrorText } from '../use-policy-error-text';
 import styles from './accounting-policy.module.css';
 
 import type { IAccountingPolicyChoice, IPolicyChoiceInput } from '@finny/shared';
@@ -78,7 +81,7 @@ export const PolicyChoiceDialog = ({
   onCancel,
 }: IPolicyChoiceDialogProps) => {
   const { t } = useTranslation('accountingPolicy');
-  const { t: tCommon } = useTranslation('common');
+  const errorText = usePolicyErrorText();
   const regulations = useRegulationOptionsQuery();
   const form = useForm<TPolicyChoiceFormValues>({
     resolver: zodResolver(composePolicyChoiceFormSchema(choice.key)),
@@ -101,7 +104,11 @@ export const PolicyChoiceDialog = ({
   const serverErrors = getFieldErrors(error);
   const errorOf = (field: TField): string | undefined => {
     const own = form.formState.errors[field]?.message;
-    if (own === 'validation.tooLong') return t('error.tooLong', { field: t(LABEL_KEYS[field]) });
+    if (own === 'validation.tooLong') {
+      return field === 'reason'
+        ? t('error.reasonTooLong')
+        : t('error.tooLong', { field: t(LABEL_KEYS[field]) });
+    }
     const code = own ?? serverErrors.find((item) => item.field === field)?.code;
     if (code === EApiErrorCode.FieldRequired) {
       return t('error.required', { field: t(LABEL_KEYS[field]) });
@@ -110,8 +117,7 @@ export const PolicyChoiceDialog = ({
       ? getPolicyFieldErrorText(code, name, t, getPolicyValueMaxLength(choice.key))
       : undefined;
   };
-  const refusal =
-    error && serverErrors.length === 0 ? findPolicyErrorText(error, t, tCommon) : null;
+  const refusal = error && serverErrors.length === 0 ? errorText(error) : null;
   const handleSave = (values: TPolicyChoiceFormValues): void =>
     onSave(toPolicyChoiceInput(choice.key, values));
 
@@ -164,15 +170,15 @@ export const PolicyChoiceDialog = ({
           ) : null}
         </Field>
         {isOffLaw ? (
-          <Field data-invalid={errorOf('reason') !== undefined}>
-            <FieldLabel htmlFor="policy-reason">{t('policy.form.reason')}</FieldLabel>
-            <Input
-              id="policy-reason"
-              placeholder={t('policy.form.reasonPlaceholder')}
-              {...form.register('reason')}
-            />
-            <FieldError>{errorOf('reason')}</FieldError>
-          </Field>
+          <ApprovalTextField
+            cutNote={t('error.reasonCut')}
+            errorText={errorOf('reason')}
+            id="policy-reason"
+            label={t('policy.form.reason')}
+            maxLength={POLICY_REASON_MAX_LENGTH}
+            placeholder={t('policy.form.reasonPlaceholder')}
+            {...form.register('reason')}
+          />
         ) : null}
         {refusal ? <Callout title={refusal} tone="destructive" /> : null}
         <DialogFooter>

@@ -26,8 +26,9 @@ import {
 } from '@mindra-ui';
 
 import { useSaveRegulationMutation } from '../hooks';
-import { findPolicyErrorText, getRegulationFieldErrorText } from '../policy-error-text';
+import { getRegulationFieldErrorText } from '../policy-error-text';
 import { regulationFormSchema } from '../schemas';
+import { usePolicyErrorText } from '../use-policy-error-text';
 import styles from './accounting-policy.module.css';
 import { RegulationFileField } from './regulation-file-field';
 
@@ -62,7 +63,7 @@ export const RegulationFormDialog = ({
   onCancel,
 }: IRegulationFormDialogProps) => {
   const { t } = useTranslation('accountingPolicy');
-  const { t: tCommon } = useTranslation('common');
+  const errorText = usePolicyErrorText();
   const [isAskingToLeave, setIsAskingToLeave] = useState(false);
   const form = useForm<TRegulationFormValues>({
     resolver: zodResolver(regulationFormSchema),
@@ -163,9 +164,7 @@ export const RegulationFormDialog = ({
             </Field>
             <RegulationFileField control={form.control} refusal={save.error} />
           </div>
-          {refusal ? (
-            <Callout title={findPolicyErrorText(refusal, t, tCommon)} tone="destructive" />
-          ) : null}
+          {refusal ? <Callout title={errorText(refusal)} tone="destructive" /> : null}
           <DialogFooter>
             <Button onClick={handleCancel} type="button" variant="outline">
               {t('action.cancel')}

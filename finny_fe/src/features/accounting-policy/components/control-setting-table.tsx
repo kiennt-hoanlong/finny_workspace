@@ -21,18 +21,21 @@ interface IControlSettingTableProps {
   rows: IControlSetting[];
   /** Bảng 4.7d has a new value and a status; Bảng 4.7e has neither. */
   isParameter: boolean;
-  canEdit: boolean;
-  onEdit: (setting: IControlSetting) => void;
-  onWithdraw?: (setting: IControlSetting) => void;
+  /** Shows "Sửa" off: a CEO option for someone who is no CEO (2a). */
+  isEditOff?: boolean;
+  /** `null`: no "Sửa" at all (Tham số 4a; an inactive company, FIN-01 QT-16.2 a). */
+  onEdit: ((setting: IControlSetting) => void) | null;
+  /** `null`: no "Rút đề nghị", as at an inactive company (QT-83 c2). */
+  onWithdraw?: ((setting: IControlSetting) => void) | null;
 }
 
 /** One group of Bảng 4.7d or 4.7e: name, owner, value in force, and for a parameter its request. */
 export const ControlSettingTable = ({
   rows,
   isParameter,
-  canEdit,
+  isEditOff = false,
   onEdit,
-  onWithdraw,
+  onWithdraw = null,
 }: IControlSettingTableProps) => {
   const { t } = useTranslation('accountingPolicy');
   const owner = isParameter ? t('setting.owner.chiefAccountant') : t('setting.owner.ceo');
@@ -43,11 +46,13 @@ export const ControlSettingTable = ({
       });
       return (
         <div className={styles.actions}>
-          <Tooltip content={tooltip}>
-            <Button disabled size="sm" variant="ghost">
-              {t('action.edit')}
-            </Button>
-          </Tooltip>
+          {onEdit ? (
+            <Tooltip content={tooltip}>
+              <Button disabled size="sm" variant="ghost">
+                {t('action.edit')}
+              </Button>
+            </Tooltip>
+          ) : null}
           {setting.pending.canWithdraw && onWithdraw ? (
             <Button onClick={() => onWithdraw(setting)} size="sm" variant="ghost">
               {t('setting.withdraw')}
@@ -56,10 +61,9 @@ export const ControlSettingTable = ({
         </div>
       );
     }
-    // 4a: no "Sửa" on a parameter without "Đổi chính sách"; a CEO option keeps it off (2a).
-    if (isParameter && !canEdit) return null;
+    if (!onEdit) return null;
     return (
-      <Button disabled={!canEdit} onClick={() => onEdit(setting)} size="sm" variant="ghost">
+      <Button disabled={isEditOff} onClick={() => onEdit(setting)} size="sm" variant="ghost">
         {t('action.edit')}
       </Button>
     );

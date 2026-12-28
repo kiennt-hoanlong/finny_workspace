@@ -10,10 +10,11 @@ import {
   FOREIGN_BANK_CODE,
   UPLOAD_FILE_MAX_BYTES,
 } from '@finny/shared';
-import { screen, waitFor, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 
+import { composeApprovalTargetPath } from '@/features/approval';
 import {
   cashSourceOptionsFixture,
   hoanLongFixture,
@@ -83,11 +84,21 @@ const renderSources = ({
       () => new HttpResponse(null, { status: 204 }),
     ),
   );
-  renderFin02App({ routes, route, actions, canViewLedger });
-  return db;
+  const { router } = renderFin02App({ routes, route, actions, canViewLedger });
+  return Object.assign(db, { router });
 };
 
 const rowOf = async (code: string) => screen.findByRole('row', { name: new RegExp(`^${code} `) });
+
+const rowOfNow = (code: string) => screen.queryByRole('row', { name: new RegExp(`^${code} `) });
+
+/** Lets a read or a turn of the filter that must not come have its time. */
+const settle = async () =>
+  act(async () => {
+    await new Promise((resolve) => {
+      setTimeout(resolve, 150);
+    });
+  });
 
 const press = async (name: string, inside: HTMLElement = document.body) =>
   userEvent.click(within(inside).getByRole('button', { name }));
@@ -269,6 +280,184 @@ describe('Danh mục › Nguồn tiền (FIN-02 UC 4.16)', () => {
       const row = await rowOf('NT-55');
       expect(row).toHaveAttribute('aria-selected', 'true');
       expect(vi.mocked(Element.prototype.scrollIntoView).mock.contexts).toContain(row);
+    });
+
+    describe('"Mở bản ghi đích" of a request (FIN-21 4.9 bước 5, Bảng 4.9b dòng 10)', () => {
+      const STOPPED = makeCashSource({ status: ECashSourceStatus.Inactive });
+      const ALL_BUT_INACTIVE = 'Tất cả, trừ Ngừng dùng';
+      const statusFilter = () => screen.getByRole('combobox', { name: 'Trạng thái' });
+
+      const requestLink = (id: string) =>
+        composeApprovalTargetPath(EApprovalTargetType.CashSource, id);
+      /** Shows an address in the app already open, by a press, "Back" or F5. */
+      const show = async (router: ReturnType<typeof renderSources>['router'], url: string) => {
+        // nuqs reads and writes the window, which a memory router does not move.
+        window.history.replaceState(null, '', url);
+        await act(async () => router.navigate(url));
+      };
+      /** Leaves for another page and comes back to the address the list was left at. */
+      const leaveAndComeBack = async (router: ReturnType<typeof renderSources>['router']) => {
+        const left = `${ROUTE}${window.location.search}`;
+        await show(router, '/catalogs/currencies');
+        await screen.findByRole('heading', { name: 'Loại tiền', level: 1 });
+        await show(router, left);
+      };
+
+      /** A backend that leaves inactive sources out unless asked, and reads one source alone. */
+      const openAt = (rows: ICashSource[], route: string) => {
+        const { router } = renderSources({ route });
+        const reads: string[] = [];
+        server.use(
+          http.get('*/api/backend/cash-sources', ({ request }) => {
+            const { searchParams } = new URL(request.url);
+            const status = searchParams.get('status');
+            const kind = searchParams.get('kind');
+            return HttpResponse.json(
+              rows
+                .filter((row) => kind === null || row.kind === kind)
+                .filter((row) =>
+                  status === null
+                    ? row.status !== ECashSourceStatus.Inactive
+                    : row.status === status,
+                ),
+            );
+          }),
+          http.get('*/api/backend/cash-sources/:id', ({ params }) => {
+            reads.push(String(params.id));
+            const row = rows.find((item) => item.id === params.id);
+            return row
+              ? HttpResponse.json(row)
+              : HttpResponse.json({ code: EApiErrorCode.NotFound }, { status: 404 });
+          }),
+        );
+        return { reads, router };
+      };
+      const openLink = (rows: ICashSource[], id: string) => openAt(rows, requestLink(id));
+
+      it('H08 of a source out of use sets the filter to "Ngừng dùng" and selects it', async () => {
+        openLink([TM, STOPPED], 'cs-vcb');
+
+        expect(await rowOf('VCB-HL')).toHaveAttribute('aria-selected', 'true');
+        expect(statusFilter()).toHaveTextContent('Ngừng dùng');
+        expect(statusFilter()).not.toHaveTextContent(ALL_BUT_INACTIVE);
+      });
+
+      it('E14 the user may turn the filter back: it is set on opening only', async () => {
+        openLink([TM, STOPPED], 'cs-vcb');
+        await rowOf('VCB-HL');
+
+        await userEvent.click(statusFilter());
+        await userEvent.click(await screen.findByRole('option', { name: ALL_BUT_INACTIVE }));
+
+        expect(await rowOf('TM-HL')).toBeInTheDocument();
+        expect(screen.queryByRole('row', { name: /^VCB-HL / })).not.toBeInTheDocument();
+        expect(statusFilter()).toHaveTextContent(ALL_BUT_INACTIVE);
+      });
+
+      it.each([
+        ['E04 in use', VCB],
+        ['E15 waiting to be created', makeCashSource({ status: ECashSourceStatus.Pending })],
+      ])('%s: the filter stays and the source is selected', async (_case, source) => {
+        const { reads } = openLink([TM, source], 'cs-vcb');
+
+        expect(await rowOf('VCB-HL')).toHaveAttribute('aria-selected', 'true');
+        expect(statusFilter()).toHaveTextContent(ALL_BUT_INACTIVE);
+        expect(reads).toEqual([]);
+      });
+
+      it('E05 of a source that is gone opens the list as usual, and says nothing', async () => {
+        openLink([TM], 'cs-gone');
+
+        expect(await rowOf('TM-HL')).toHaveAttribute('aria-selected', 'false');
+        expect(statusFilter()).toHaveTextContent(ALL_BUT_INACTIVE);
+        expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+      });
+
+      it('E17 a source stopped since the list was last seen is found too', async () => {
+        const rows = [TM, VCB];
+        const { router } = openAt(rows, ROUTE);
+        await rowOf('VCB-HL');
+        await act(async () => router.navigate('/catalogs/currencies'));
+        rows[1] = STOPPED;
+
+        await show(router, requestLink('cs-vcb'));
+
+        await waitFor(() => expect(statusFilter()).not.toHaveTextContent(ALL_BUT_INACTIVE));
+        expect(await rowOf('VCB-HL')).toHaveAttribute('aria-selected', 'true');
+      });
+
+      it('E18 the filter turned back stays so after leaving and "Back", or F5', async () => {
+        const { router } = openLink([TM, STOPPED], 'cs-vcb');
+        await rowOf('VCB-HL');
+        await userEvent.click(statusFilter());
+        await userEvent.click(await screen.findByRole('option', { name: ALL_BUT_INACTIVE }));
+        await rowOf('TM-HL');
+
+        await leaveAndComeBack(router);
+
+        expect(await rowOf('TM-HL')).toBeInTheDocument();
+        await settle();
+        expect(statusFilter()).toHaveTextContent(ALL_BUT_INACTIVE);
+        expect(rowOfNow('TM-HL')).toBeInTheDocument();
+      });
+
+      it('E19 a source selected by a write, stopped since, turns no filter on "Back"', async () => {
+        const rows = [TM, VCB];
+        const { router } = openAt(rows, `${ROUTE}?source=cs-vcb`);
+        await rowOf('VCB-HL');
+        rows[1] = STOPPED;
+
+        await leaveAndComeBack(router);
+
+        await waitFor(() => expect(rowOfNow('VCB-HL')).not.toBeInTheDocument());
+        await settle();
+        expect(statusFilter()).toHaveTextContent(ALL_BUT_INACTIVE);
+        expect(rowOfNow('TM-HL')).toBeInTheDocument();
+      });
+
+      it.each([
+        ['a kind', 'kind=CASH'],
+        ['"Thiếu tệp"', 'missingFile=true'],
+      ])('E20 a list filtered by %s keeps its filters', async (_case, filter) => {
+        openAt([TM, STOPPED], `${requestLink('cs-vcb')}&${filter}`);
+
+        await rowOf('TM-HL');
+        await settle();
+        expect(statusFilter()).toHaveTextContent(ALL_BUT_INACTIVE);
+        expect(rowOfNow('TM-HL')).toBeInTheDocument();
+      });
+
+      it('E21 once followed, the address keeps the source and drops the mark of the link', async () => {
+        openLink([TM, VCB], 'cs-vcb');
+        await rowOf('VCB-HL');
+
+        await waitFor(() => expect(window.location.search).toBe('?source=cs-vcb'));
+      });
+
+      it('E22 an address whose id is no id opens the list as usual, and says nothing', async () => {
+        openLink([TM], 'abc');
+        server.use(
+          http.get('*/api/backend/cash-sources/:id', () =>
+            HttpResponse.json({ code: EApiErrorCode.BadRequest }, { status: 400 }),
+          ),
+        );
+
+        await rowOf('TM-HL');
+        await settle();
+        expect(rowOfNow('TM-HL')).toBeInTheDocument();
+        expect(screen.queryByRole('button', { name: 'Tải lại' })).not.toBeInTheDocument();
+      });
+
+      it('E16 a connection lost while the source is read is told, with "Tải lại"', async () => {
+        openLink([TM, STOPPED], 'cs-vcb');
+        server.use(
+          http.get('*/api/backend/cash-sources/:id', () => HttpResponse.error(), { once: true }),
+        );
+
+        await userEvent.click(await screen.findByRole('button', { name: 'Tải lại' }));
+
+        expect(await rowOf('VCB-HL')).toHaveAttribute('aria-selected', 'true');
+      });
     });
 
     it('says so when the filters leave no source', async () => {

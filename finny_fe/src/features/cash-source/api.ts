@@ -6,6 +6,7 @@ import {
   cashSourceListSchema,
   cashSourceOptionsSchema,
   cashSourceSavedSchema,
+  cashSourceSchema,
   revealedAccountNumberSchema,
 } from './schemas';
 
@@ -48,6 +49,10 @@ export const getCashSources = async (
   const suffix = search.size > 0 ? `?${search.toString()}` : '';
   return apiClient(`${CASH_SOURCES}${suffix}`, cashSourceListSchema, { signal });
 };
+
+/** One source of the working company, whatever its status. */
+export const getCashSource = async (id: string, signal?: AbortSignal): Promise<ICashSource> =>
+  apiClient(sourcePath(id), cashSourceSchema, { signal });
 
 /** The accounts, "Gợi ý" first, and the eligible custodians of the add form (bước 2). */
 export const getCashSourceOptions = async (signal?: AbortSignal): Promise<ICashSourceOptions> =>

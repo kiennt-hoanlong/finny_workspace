@@ -15,6 +15,7 @@ import {
 } from '../hooks';
 import { useCashSourceActions } from '../use-cash-source-actions';
 import { useCashSourceErrorText } from '../use-cash-source-error-text';
+import { useLinkedCashSource } from '../use-linked-cash-source';
 import { CashSourceBreadcrumb } from './cash-source-breadcrumb';
 import { CashSourceDialogs } from './cash-source-dialogs';
 import { CashSourceFilters } from './cash-source-filters';
@@ -125,16 +126,18 @@ const CashSourceListView = ({ rows }: { rows: ICashSource[] }) => {
  */
 export const CashSourceScreen = ({ loading, renderError }: ICashSourceScreenProps) => {
   const query = useCashSourceListQuery(useCashSourceQuery());
+  const linked = useLinkedCashSource(query);
   const errorText = useCashSourceErrorText();
+  const error = query.error ?? linked.error;
 
-  if (query.isPending) return loading;
-  if (query.isError) {
-    if (isApiError(query.error, 403)) {
-      return <Callout title={errorText(query.error)} tone="destructive" />;
+  if (query.isPending || linked.isPending) return loading;
+  if (query.isError || error) {
+    if (isApiError(error, 403)) {
+      return <Callout title={errorText(error)} tone="destructive" />;
     }
-    const requestId = isApiError(query.error) ? query.error.requestId : undefined;
+    const requestId = isApiError(error) ? error.requestId : undefined;
     const handleRetry = (): void => {
-      void query.refetch();
+      void (query.isError ? query.refetch() : linked.refetch());
     };
     return renderError({ onRetry: handleRetry, requestId });
   }

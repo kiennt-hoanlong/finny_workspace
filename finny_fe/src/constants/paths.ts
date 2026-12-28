@@ -61,3 +61,16 @@ export const APP_PATHS = {
  * a write, and by the links that lead to a source ("Mở bản ghi đích", the lock of a custodian).
  */
 export const CASH_SOURCE_PARAM = 'source';
+
+/**
+ * Set by "Mở bản ghi đích" only, and dropped once followed: the list may turn its filter to show
+ * the source. Without it an address, as on "Back", keeps the filters it has.
+ */
+export const CASH_SOURCE_LINKED_PARAM = 'linked';
+
+/**
+ * The search param of "Danh mục › Chính sách kế toán" that names the tab shown, and the tab that
+ * holds the control parameters ("Mở bản ghi đích" of a parameter).
+ */
+export const POLICY_TAB_PARAM = 'tab';
+export const POLICY_CHOICES_TAB = 'choices';
