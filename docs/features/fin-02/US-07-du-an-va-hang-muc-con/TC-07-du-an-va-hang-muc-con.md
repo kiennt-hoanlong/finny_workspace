@@ -1,5 +1,5 @@
-Last run: 2026-12-22
-Last synced: 2026-12-22
+Last run: 2026-12-28 (sửa lỗi rà soát 28/12/2026: case mới H24, E26). Trước đó: 2026-12-22
+Last synced: 2026-12-28
 
 <!-- Mode: Mixed (Browser cho màn hình, Integration cho lệnh gửi thẳng, ô chọn FIN-13 và case đồng thời) -->
 <!-- Nguồn: finny-tai-lieu-ba docs/r0-fin-02.md mục 4.15 (bản fe3109e, 22/12/2026); docs/product/release-0/fin-02/sequences.md#18-dự-án-và-hạng-mục-con (cũ hơn đặc tả, làm theo đặc tả); issue #42, #44 -->
@@ -68,6 +68,7 @@ Vai trò thử quyền ở MDR: Chỉ Xem; Xem + Tạo; Xem + Sửa; Xem + Xóa 
 | H21 | QT-93 g | LT Ngừng dùng ở DA-2027-01; người có quyền Sửa bấm Sửa ở LT, đổi tên, bấm Lưu | Dòng LT có Sửa và Dùng lại; lưu được, câu báo Đã lưu hạng mục con, LT vẫn Ngừng dùng | PASS | artifacts/H21-buoc-1-lt-ngung-co-sua-dung-lai.png, artifacts/H21-buoc-2-luu-van-ngung-dung.png |
 | H22 | Hạng mục con bước 1 | Mở dự án DA-2027-02 chưa có hạng mục con; mở một dự án nội bộ chưa có hạng mục con | Câu "Dự án DA-2027-02 chưa có hạng mục con. Bấm Thêm hạng mục con để khai báo"; dự án nội bộ, dự án Đã đóng chỉ có vế đầu | PASS | artifacts/H22-buoc-1-chua-co-hang-muc-con.png |
 | H23 | Figma 681:60177, 1481:76916, 1481:48884, 1481:76484 | So danh sách, trang dự án, biểu mẫu Thêm dự án, Thêm hạng mục con với khung ở cửa sổ 1440 × 900 | Hộp thoại rộng 640px có đường kẻ dưới tiêu đề, ô chọn rộng hết cột, thao tác của dòng là một menu, tên dài bị cắt bằng dấu ba chấm; chỉ khác ở các điểm đặc tả yêu cầu (plan.md) | PASS | artifacts/man-hinh-danh-sach-du-an-mac-dinh.png, artifacts/man-hinh-trang-du-an-mac-dinh.png, artifacts/man-hinh-them-du-an-mac-dinh.png, artifacts/H09-buoc-2-chon-ct-phi-khong-duoc-tru.png |
+| H24 | FIN-01 mục 6 dòng 19 a (T14 ý 2) (sửa lỗi rà soát 28/12/2026) | ĐK: dự án DA-01 có hạng mục con dùng loại chi phí là hạng mục VP-THUE. KTT. Bước: 1. Mở chi tiết dự án DA-01: cột Loại chi phí ghi tên cũ của VP-THUE. 2. Trong 60 giây, mở Hạng mục chi phí, Sửa VP-THUE, đổi tên, Lưu. 3. Mở lại chi tiết dự án DA-01 và danh sách Dự án. Cách kiểm: Test (`pages/refresh-after-write.test.tsx`) | Bước 3: Loại chi phí hiện tên mới ở cả hai màn | PASS |  |
 | E01 | Bảng 4.15 dòng 2 | Thêm dự án mã dài 30 ký tự hợp lệ | Lưu được | PASS | artifacts/E01-buoc-1-ma-30-ten-255.png, artifacts/E01-buoc-2-luu-duoc.png |
 | E02 | Bảng 4.15 dòng 3 | Thêm dự án tên dài 255 ký tự | Lưu được | PASS | artifacts/E02-buoc-1-ten-255.png, artifacts/E02-buoc-2-luu-duoc.png |
 | E03 | Bảng 4.15b dòng 3, 4 | Thêm hạng mục con mã 30 ký tự, tên 255 ký tự | Lưu được | PASS | artifacts/E03-buoc-1-nhap-ma-30-ten-255.png, artifacts/E03-buoc-2-luu-duoc.png |
@@ -93,6 +94,7 @@ Vai trò thử quyền ở MDR: Chỉ Xem; Xem + Tạo; Xem + Sửa; Xem + Xóa 
 | E23 | Hạng mục con bước 4 | DA-2027-03 Đã đóng; mở trang dự án | Không có nút Thêm hạng mục con; hạng mục con có Sửa (chỉ ô Tên), Ngừng dùng khi đã dùng hoặc Xóa khi chưa dùng, không có Dùng lại | PASS | artifacts/E23-buoc-1-du-an-da-dong-chi-sua-ten.png, artifacts/E23-buoc-2-hang-muc-con-chi-sua-ten.png |
 | E24 | QT-93 b | Xóa dự án ở dòng đầu danh sách; ở HL xóa dự án duy nhất | Lần 1 dòng liền dưới được chọn; lần 2 danh sách trống, câu trạng thái trống của bước 1 | PASS | artifacts/E24-buoc-1-xoa-dong-dau-chon-dong-duoi.png, artifacts/E24-buoc-2-hl-xoa-du-an-duy-nhat-trong.png |
 | E25 | 1d, luồng sửa | DA-2027-01 có GD; sửa dự án bỏ khách hàng; mở trang dự án; gửi thẳng Sửa GD | Hạng mục con không có nút Sửa (Ngừng dùng, Xóa vẫn theo trạng thái); gửi thẳng Sửa nhận câu 1d | PASS | artifacts/E25-buoc-1-du-an-bo-khach-hang-an-nut-sua.png |
+| E26 | QT-93 b (sửa lỗi rà soát 28/12/2026) | ĐK: đang ở trang chi tiết một dự án chưa dùng. Bước: Xóa dự án. Cách kiểm: Test (`lib/refresh-after-write.test.ts`) + Test (`pages/project-detail-page.test.tsx`) | Không có lời gọi GET nào tới dự án vừa xóa (không có 404); về danh sách như hiện nay | PASS |  |
 | R01 | 3c | Thêm dự án thiếu mã | Không lưu, câu 3c "Chưa nhập Mã dự án. Hãy nhập Mã dự án" | PASS | artifacts/R01-buoc-1-cau-3c-thieu-ma.png |
 | R02 | 3c | Thêm dự án thiếu tên | Không lưu, câu 3c nêu Tên dự án | PASS | artifacts/R02-buoc-1-cau-3c-thieu-ten.png |
 | R03 | 3c | Mã chỉ gồm khoảng trắng (gửi thẳng) | Không lưu, câu 3c nêu Mã dự án | PASS | |
@@ -161,6 +163,7 @@ Vai trò thử quyền ở MDR: Chỉ Xem; Xem + Tạo; Xem + Sửa; Xem + Xóa 
 
 ## Ghi chú kết quả
 
+- Sửa lỗi rà soát 28/12/2026 (T14; H24, E26): Chỉ chạy bằng test, không có ảnh. H24: test mở trang chi tiết dự án; danh sách Dự án chưa kiểm. "Trong 60 giây": màn đích vừa được xem chưa tới 60 giây.
 - Ngày 22/12/2026 chỉ chạy lại các case bị ảnh hưởng bởi đặc tả bản fe3109e và phần sửa giao diện: H01, H05, H06, H07, H09, H11, H12, H18, H22, H23, E09, E23, R04, R46. Ảnh của các case khác chụp ngày 21/12, trước khi sửa bố cục, nên còn hiện nút thao tác rời và hộp thoại hẹp hơn.
 
 - R24 (dữ liệu thay): database chạy thử đã có VP-DIEN ở Đang dùng, nên loại Chưa kích hoạt dùng VP-NUOC "Nước sinh hoạt văn phòng"; câu trả về nêu VP-NUOC kèm "Chưa kích hoạt".

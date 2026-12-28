@@ -69,7 +69,7 @@ describe('the data of the frame', () => {
   });
 });
 
-it('US-17 E02 a write does not ask again whether a screen may open: each refusal is logged', async () => {
+it('FIN-02 US-08 E35 a write does not ask again whether a screen may open: each refusal is logged', async () => {
   const queryClient = new QueryClient();
   const queryFn = vi.fn();
   const { queryKey, meta } = screenCheckOptions({

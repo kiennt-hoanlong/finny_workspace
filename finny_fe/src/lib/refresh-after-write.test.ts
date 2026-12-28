@@ -29,8 +29,8 @@ const setup = () => {
 const never = async () => Promise.withResolvers<string>().promise;
 const after = async () => Promise.resolve('after');
 
-describe('refreshAfterWrite', () => {
-  it('E06, E07 reads what is on screen once, and marks the rest stale without reading it', async () => {
+describe('refreshAfterWrite (FIN-02 US-08)', () => {
+  it('E39, E40 reads what is on screen once, and marks the rest stale without reading it', async () => {
     const { queryClient, isStale, show } = setup();
     const own = show(OWN, after);
     const shown = show(['numbering'], after);
@@ -45,7 +45,7 @@ describe('refreshAfterWrite', () => {
     expect(queryClient.getQueryData(PICKER)).toBe('before');
   });
 
-  it('H10 waits for its own keys only', async () => {
+  it('H44 waits for its own keys only', async () => {
     const { queryClient, show } = setup();
     show(OWN, after);
     const slow = show(PICKER, never);
@@ -55,7 +55,7 @@ describe('refreshAfterWrite', () => {
     expect(slow).toHaveBeenCalledTimes(1);
   });
 
-  it('E11 marks everything stale without a key of its own', async () => {
+  it('E42 marks everything stale without a key of its own', async () => {
     const { queryClient, isStale } = setup();
     queryClient.setQueryData(PICKER, 'before');
 
@@ -74,7 +74,7 @@ describe('refreshAfterWrite', () => {
     expect(isStale(['copy'])).toBe(false);
   });
 
-  it('E13 marks what was deleted, with what is under it, and does not read it', async () => {
+  it('US-07 E26 marks what was deleted, with what is under it, and does not read it', async () => {
     const { queryClient, isStale, show } = setup();
     const gone = [...OWN, 'detail', 'x'];
     const detail = show(gone, after);
@@ -89,7 +89,7 @@ describe('refreshAfterWrite', () => {
     expect(isStale(gone)).toBe(true);
   });
 
-  it('E08, E12 a read that began before the write does not stand for one made after it', async () => {
+  it('E41, E43 a read that began before the write does not stand for one made after it', async () => {
     const { queryClient, show } = setup();
     const first = Promise.withResolvers<string>();
     const shown = show(PICKER, async () =>
@@ -223,7 +223,7 @@ describe('refreshAfterWrite', () => {
     expect(isStale(revision)).toBe(false);
   });
 
-  it('R01, R02 a read that fails is not a failure of the write', async () => {
+  it('R49, R50 a read that fails is not a failure of the write', async () => {
     const { queryClient, show } = setup();
     const fail = async () => Promise.reject(new Error('500'));
     show(OWN, fail);
