@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 
 import { usePermission, useWritePermission } from '@/features/access';
 import { useSessionQuery } from '@/features/auth';
-import { isApiError } from '@/lib';
+import { isApiError, useKeptRead } from '@/lib';
 import { Badge, Button, Callout, Card, cn } from '@mindra-ui';
 
 import { getCashSourcePage, resolveCashSourcePage, sortCashSources } from '../cash-source-view';
@@ -127,19 +127,22 @@ const CashSourceListView = ({ rows }: { rows: ICashSource[] }) => {
 export const CashSourceScreen = ({ loading, renderError }: ICashSourceScreenProps) => {
   const query = useCashSourceListQuery(useCashSourceQuery());
   const linked = useLinkedCashSource(query);
+  const { data, failure } = useKeptRead(query);
   const errorText = useCashSourceErrorText();
-  const error = query.error ?? linked.error;
 
-  if (query.isPending || linked.isPending) return loading;
-  if (query.isError || error) {
-    if (isApiError(error, 403)) {
-      return <Callout title={errorText(error)} tone="destructive" />;
-    }
-    const requestId = isApiError(error) ? error.requestId : undefined;
-    const handleRetry = (): void => {
-      void (query.isError ? query.refetch() : linked.refetch());
-    };
-    return renderError({ onRetry: handleRetry, requestId });
+  const renderFailure = (error: Error, onRetry: () => void): ReactNode =>
+    isApiError(error, 403) ? (
+      <Callout title={errorText(error)} tone="destructive" />
+    ) : (
+      renderError({ onRetry, requestId: isApiError(error) ? error.requestId : undefined })
+    );
+
+  if (failure) return renderFailure(failure.error, failure.onRetry);
+  if (!data || linked.isPending) return loading;
+  if (linked.error) {
+    return renderFailure(linked.error, () => {
+      void linked.refetch();
+    });
   }
-  return <CashSourceListView rows={query.data} />;
+  return <CashSourceListView rows={data} />;
 };

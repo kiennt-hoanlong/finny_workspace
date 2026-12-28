@@ -5,7 +5,7 @@ import { Link } from 'react-router';
 import { usePermission } from '@/features/access';
 import { LeaveFormQuestion } from '@/features/approval';
 import { FISCAL_YEARS_PATH, useFiscalYearListQuery } from '@/features/fiscal-year';
-import { isApiError } from '@/lib';
+import { useKeptRead } from '@/lib';
 import { Callout, Field, FieldLabel, Select, SelectOption } from '@mindra-ui';
 
 import { useAccountingPolicyParams } from '../hooks';
@@ -28,22 +28,14 @@ interface IPolicyTabProps extends IAccountingPolicyScreenProps {
  */
 export const PolicyTab = ({ company, loading, renderError }: IPolicyTabProps) => {
   const { t } = useTranslation('accountingPolicy');
-  const years = useFiscalYearListQuery({});
+  const { data: years, failure } = useKeptRead(useFiscalYearListQuery({}));
   const [params, setParams] = useAccountingPolicyParams();
   const leaving = useLeaveQuestion();
   const canOpenYear = usePermission(EAuditModule.Fin02, EPermissionAction.Create);
 
-  if (years.isPending) return loading;
-  if (years.isLoadingError) {
-    const requestId = isApiError(years.error) ? years.error.requestId : undefined;
-    return renderError({
-      onRetry: () => {
-        void years.refetch();
-      },
-      requestId,
-    });
-  }
-  const sorted = [...years.data].sort((a, b) => b.year - a.year);
+  if (failure) return renderError(failure);
+  if (!years) return loading;
+  const sorted = [...years].sort((a, b) => b.year - a.year);
   const yearId = sorted.find((item) => item.id === params.year)?.id ?? sorted[0]?.id ?? null;
   const handleYear = (event: ChangeEvent<HTMLSelectElement>): void => {
     const next = event.currentTarget.value;

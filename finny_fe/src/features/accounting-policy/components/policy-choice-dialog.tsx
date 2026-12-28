@@ -11,8 +11,8 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm, useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 
-import { ApprovalTextField } from '@/features/approval';
-import { getFieldErrors } from '@/lib';
+import { ApprovalTextField, LeaveFormQuestion } from '@/features/approval';
+import { getFieldErrors, useFormLeave } from '@/lib';
 import {
   Button,
   Callout,
@@ -92,6 +92,7 @@ export const PolicyChoiceDialog = ({
       reason: choice.reason ?? '',
     },
   });
+  const leaving = useFormLeave({ isDirty: form.formState.isDirty, onClose: onCancel });
   const [value, regulationId] = useWatch({
     control: form.control,
     name: ['value', 'regulationId'],
@@ -122,74 +123,77 @@ export const PolicyChoiceDialog = ({
     onSave(toPolicyChoiceInput(choice.key, values));
 
   return (
-    <Dialog open className={styles.dialog} onOpenChange={onCancel}>
-      <form noValidate className={styles.dialogForm} onSubmit={form.handleSubmit(handleSave)}>
-        <DialogHeader>
-          <DialogTitle>{t('policy.form.title', { name })}</DialogTitle>
-          <DialogDescription>
-            {t('policy.form.description', {
-              year,
-              lawValue: formatPolicyValue(choice.key, definition.lawValue, t),
-            })}
-          </DialogDescription>
-        </DialogHeader>
-        <Field data-invalid={errorOf('value') !== undefined}>
-          <FieldLabel htmlFor="policy-value">{t('policy.form.value')}</FieldLabel>
-          <div className={styles.inline}>
-            <LimitedInput
-              cutNote={t('policy.form.valueCut', { name, max: POLICY_TEXT_MAX_LENGTH })}
-              id="policy-value"
-              inputMode={definition.valueKind === EPolicyValueKind.Text ? 'text' : 'numeric'}
-              maxLength={POLICY_TEXT_MAX_LENGTH}
-              {...form.register('value')}
+    <>
+      <Dialog open className={styles.dialog} onOpenChange={leaving.requestClose}>
+        <form noValidate className={styles.dialogForm} onSubmit={form.handleSubmit(handleSave)}>
+          <DialogHeader>
+            <DialogTitle>{t('policy.form.title', { name })}</DialogTitle>
+            <DialogDescription>
+              {t('policy.form.description', {
+                year,
+                lawValue: formatPolicyValue(choice.key, definition.lawValue, t),
+              })}
+            </DialogDescription>
+          </DialogHeader>
+          <Field data-invalid={errorOf('value') !== undefined}>
+            <FieldLabel htmlFor="policy-value">{t('policy.form.value')}</FieldLabel>
+            <div className={styles.inline}>
+              <LimitedInput
+                cutNote={t('policy.form.valueCut', { name, max: POLICY_TEXT_MAX_LENGTH })}
+                id="policy-value"
+                inputMode={definition.valueKind === EPolicyValueKind.Text ? 'text' : 'numeric'}
+                maxLength={POLICY_TEXT_MAX_LENGTH}
+                {...form.register('value')}
+              />
+              {suffixKey ? <span className="mindra-text-sm-regular">{t(suffixKey)}</span> : null}
+            </div>
+            <FieldError>{errorOf('value')}</FieldError>
+          </Field>
+          <Field data-invalid={errorOf('legalBasis') !== undefined}>
+            <FieldLabel htmlFor="policy-legal-basis">{t('policy.form.legalBasis')}</FieldLabel>
+            <Input id="policy-legal-basis" {...form.register('legalBasis')} />
+            <FieldError>{errorOf('legalBasis')}</FieldError>
+          </Field>
+          <Field data-invalid={errorOf('regulationId') !== undefined}>
+            <FieldLabel htmlFor="policy-regulation">{t('policy.form.regulation')}</FieldLabel>
+            <Select id="policy-regulation" {...form.register('regulationId')}>
+              <SelectOption value="">{t('policy.form.regulationPlaceholder')}</SelectOption>
+              {(regulations.data ?? []).map((item) => (
+                <SelectOption key={item.id} value={item.id}>
+                  {item.documentNo}
+                </SelectOption>
+              ))}
+            </Select>
+            <FieldError>{errorOf('regulationId')}</FieldError>
+            {chosen?.isMissingFile ? (
+              <p className={`${styles.warning} mindra-text-xs-regular`}>
+                {t('policy.form.missingFile', { documentNo: chosen.documentNo })}
+              </p>
+            ) : null}
+          </Field>
+          {isOffLaw ? (
+            <ApprovalTextField
+              cutNote={t('error.reasonCut')}
+              errorText={errorOf('reason')}
+              id="policy-reason"
+              label={t('policy.form.reason')}
+              maxLength={POLICY_REASON_MAX_LENGTH}
+              placeholder={t('policy.form.reasonPlaceholder')}
+              {...form.register('reason')}
             />
-            {suffixKey ? <span className="mindra-text-sm-regular">{t(suffixKey)}</span> : null}
-          </div>
-          <FieldError>{errorOf('value')}</FieldError>
-        </Field>
-        <Field data-invalid={errorOf('legalBasis') !== undefined}>
-          <FieldLabel htmlFor="policy-legal-basis">{t('policy.form.legalBasis')}</FieldLabel>
-          <Input id="policy-legal-basis" {...form.register('legalBasis')} />
-          <FieldError>{errorOf('legalBasis')}</FieldError>
-        </Field>
-        <Field data-invalid={errorOf('regulationId') !== undefined}>
-          <FieldLabel htmlFor="policy-regulation">{t('policy.form.regulation')}</FieldLabel>
-          <Select id="policy-regulation" {...form.register('regulationId')}>
-            <SelectOption value="">{t('policy.form.regulationPlaceholder')}</SelectOption>
-            {(regulations.data ?? []).map((item) => (
-              <SelectOption key={item.id} value={item.id}>
-                {item.documentNo}
-              </SelectOption>
-            ))}
-          </Select>
-          <FieldError>{errorOf('regulationId')}</FieldError>
-          {chosen?.isMissingFile ? (
-            <p className={`${styles.warning} mindra-text-xs-regular`}>
-              {t('policy.form.missingFile', { documentNo: chosen.documentNo })}
-            </p>
           ) : null}
-        </Field>
-        {isOffLaw ? (
-          <ApprovalTextField
-            cutNote={t('error.reasonCut')}
-            errorText={errorOf('reason')}
-            id="policy-reason"
-            label={t('policy.form.reason')}
-            maxLength={POLICY_REASON_MAX_LENGTH}
-            placeholder={t('policy.form.reasonPlaceholder')}
-            {...form.register('reason')}
-          />
-        ) : null}
-        {refusal ? <Callout title={refusal} tone="destructive" /> : null}
-        <DialogFooter>
-          <Button onClick={onCancel} type="button" variant="outline">
-            {t('action.cancel')}
-          </Button>
-          <Button disabled={isSaving} type="submit">
-            {t('action.save')}
-          </Button>
-        </DialogFooter>
-      </form>
-    </Dialog>
+          {refusal ? <Callout title={refusal} tone="destructive" /> : null}
+          <DialogFooter>
+            <Button onClick={leaving.requestClose} type="button" variant="outline">
+              {t('action.cancel')}
+            </Button>
+            <Button disabled={isSaving} type="submit">
+              {t('action.save')}
+            </Button>
+          </DialogFooter>
+        </form>
+      </Dialog>
+      <LeaveFormQuestion {...leaving.question} />
+    </>
   );
 };

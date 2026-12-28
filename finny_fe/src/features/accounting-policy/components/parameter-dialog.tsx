@@ -5,8 +5,8 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 
-import { ApprovalSendDialog, ApprovalTextField } from '@/features/approval';
-import { hasErrorCode } from '@/lib';
+import { ApprovalSendDialog, ApprovalTextField, LeaveFormQuestion } from '@/features/approval';
+import { hasErrorCode, useFormLeave } from '@/lib';
 import {
   Button,
   Callout,
@@ -87,6 +87,7 @@ export const ParameterDialog = ({
     resolver: zodResolver(composeControlSettingFormSchema(setting.key, !requiresCeoConfirmation)),
     defaultValues: { value: String(setting.value), reason: '' },
   });
+  const leaving = useFormLeave({ isDirty: form.formState.isDirty, onClose: onCancel });
   const name = t(`setting.short.${setting.key}`);
   const change = useChangeParameterMutation(() => {
     showToast(t('setting.toast.changed', { name, value: form.getValues('value') }));
@@ -133,46 +134,51 @@ export const ParameterDialog = ({
   }
 
   return (
-    <Dialog open className={styles.dialog} onOpenChange={onCancel}>
-      <form noValidate className={styles.dialogForm} onSubmit={form.handleSubmit(handleSave)}>
-        <DialogHeader>
-          <DialogTitle>
-            {t('setting.form.parameterTitle', { name: t(`setting.name.${setting.key}`) })}
-          </DialogTitle>
-          <DialogDescription>
-            {t(
-              requiresCeoConfirmation ? 'setting.form.parameterWaits' : 'setting.form.parameterNow',
-              {
-                value: formatSettingValue(setting.key, setting.value, t),
-              },
-            )}
-          </DialogDescription>
-        </DialogHeader>
-        <Field data-invalid={valueError !== undefined}>
-          <FieldLabel htmlFor="parameter-value">{t('setting.form.newValue')}</FieldLabel>
-          <Input id="parameter-value" inputMode="numeric" {...form.register('value')} />
-          <FieldError>{valueError}</FieldError>
-        </Field>
-        {requiresCeoConfirmation ? null : (
-          <ApprovalTextField
-            cutNote={t('error.reasonCut')}
-            errorText={reasonError}
-            id="parameter-reason"
-            label={t('setting.form.reason')}
-            maxLength={CONTROL_REASON_MAX_LENGTH}
-            {...form.register('reason')}
-          />
-        )}
-        {refusal ? <Callout title={refusal} tone="destructive" /> : null}
-        <DialogFooter>
-          <Button onClick={onCancel} type="button" variant="outline">
-            {t('action.cancel')}
-          </Button>
-          <Button disabled={change.isPending} type="submit">
-            {t('action.save')}
-          </Button>
-        </DialogFooter>
-      </form>
-    </Dialog>
+    <>
+      <Dialog open className={styles.dialog} onOpenChange={leaving.requestClose}>
+        <form noValidate className={styles.dialogForm} onSubmit={form.handleSubmit(handleSave)}>
+          <DialogHeader>
+            <DialogTitle>
+              {t('setting.form.parameterTitle', { name: t(`setting.name.${setting.key}`) })}
+            </DialogTitle>
+            <DialogDescription>
+              {t(
+                requiresCeoConfirmation
+                  ? 'setting.form.parameterWaits'
+                  : 'setting.form.parameterNow',
+                {
+                  value: formatSettingValue(setting.key, setting.value, t),
+                },
+              )}
+            </DialogDescription>
+          </DialogHeader>
+          <Field data-invalid={valueError !== undefined}>
+            <FieldLabel htmlFor="parameter-value">{t('setting.form.newValue')}</FieldLabel>
+            <Input id="parameter-value" inputMode="numeric" {...form.register('value')} />
+            <FieldError>{valueError}</FieldError>
+          </Field>
+          {requiresCeoConfirmation ? null : (
+            <ApprovalTextField
+              cutNote={t('error.reasonCut')}
+              errorText={reasonError}
+              id="parameter-reason"
+              label={t('setting.form.reason')}
+              maxLength={CONTROL_REASON_MAX_LENGTH}
+              {...form.register('reason')}
+            />
+          )}
+          {refusal ? <Callout title={refusal} tone="destructive" /> : null}
+          <DialogFooter>
+            <Button onClick={leaving.requestClose} type="button" variant="outline">
+              {t('action.cancel')}
+            </Button>
+            <Button disabled={change.isPending} type="submit">
+              {t('action.save')}
+            </Button>
+          </DialogFooter>
+        </form>
+      </Dialog>
+      <LeaveFormQuestion {...leaving.question} />
+    </>
   );
 };

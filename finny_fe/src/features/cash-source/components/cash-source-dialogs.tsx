@@ -2,6 +2,7 @@ import { EApprovalRequestKind } from '@finny/shared';
 import { useTranslation } from 'react-i18next';
 
 import { ConfirmQuestionDialog, ReadFailureDialog } from '@/features/approval';
+import { useKeptRead } from '@/lib';
 
 import { getRowAfterRemoval } from '../cash-source-view';
 import { useCashSourceOptionsQuery, useDeleteCashSourceMutation } from '../hooks';
@@ -29,28 +30,28 @@ const AddCashSourceGate = ({
 }: Omit<ICashSourceDialogsProps, 'dialog' | 'rows'>) => {
   const { t } = useTranslation('cashSource');
   const errorText = useCashSourceErrorText();
-  const options = useCashSourceOptionsQuery();
+  const { data: options, failure } = useKeptRead(useCashSourceOptionsQuery(), {
+    isKeptWhenRefused: true,
+  });
 
-  if (options.data) {
+  if (options) {
     return (
       <AddCashSourceDialog
         onClose={onClose}
         onSent={({ source }) => onDone('notice.sent.CASH_SOURCE_CREATE', source.code, source.id)}
-        options={options.data}
+        options={options}
       />
     );
   }
-  if (!options.error) return null;
+  if (!failure) return null;
   return (
     <ReadFailureDialog
       closeLabel={t('action.cancel')}
       describeError={errorText}
-      error={options.error}
+      error={failure.error}
       onClose={onClose}
+      onRetry={failure.onRetry}
       title={t('dialog.addTitle')}
-      onRetry={() => {
-        void options.refetch();
-      }}
     />
   );
 };

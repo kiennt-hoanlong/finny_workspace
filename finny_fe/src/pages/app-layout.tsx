@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Outlet, useLocation } from 'react-router';
 
-import { AppSidebar, LocaleSwitcher } from '@/components/common';
+import { AppSidebar, LocaleSwitcher, ReloadFailureNotice } from '@/components/common';
 import { APP_NAME } from '@/constants';
 import { useSidebarModules } from '@/features/access';
 import {
@@ -25,7 +25,8 @@ import type { TSidebarMode } from '@mindra-ui';
  * Frame of every signed-in page (Figma app frame): the sidebar at full height, then the header
  * above the page. The sidebar starts expanded on Desktop and collapsed on Tablet; on Mobile the
  * header's menu button opens it as a drawer. It lists the modules the user may open at the
- * working company. Above the page go the notices of the login and of the working company.
+ * working company. Above the page go the notices of the login, of the working company and
+ * of a reload that failed.
  * What the server refuses to a page is told here, to the menu and to the page alike.
  */
 export const AppLayout = () => {
@@ -77,6 +78,7 @@ export const AppLayout = () => {
           <div className={styles.content}>
             <LoginNotice />
             <WorkingCompanyNotice />
+            <ReloadFailureNotice />
             <PasswordChangeGate>
               <Outlet />
             </PasswordChangeGate>

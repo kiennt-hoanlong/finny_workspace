@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { createSearchParams, useNavigate } from 'react-router';
 
 import { APP_PATHS } from '@/constants';
-import { isApiError } from '@/lib';
+import { isApiError, useKeptRead } from '@/lib';
 import { Callout, cn, useToast } from '@mindra-ui';
 
 import { EXPENSE_ITEM_PARAMS } from '../config';
@@ -115,20 +115,16 @@ export const ExpenseItemDetailScreen = ({
   renderError,
   notFound,
 }: IExpenseItemDetailScreenProps) => {
-  const query = useExpenseItemQuery(id);
+  const { data, failure } = useKeptRead(useExpenseItemQuery(id));
   const errorText = useExpenseItemErrorText();
 
-  if (query.isPending) return loading;
-  if (query.isError) {
-    if (isApiError(query.error, 404)) return notFound;
-    if (isApiError(query.error, 403)) {
-      return <Callout title={errorText(query.error)} tone="destructive" />;
+  if (failure) {
+    if (isApiError(failure.error, 404)) return notFound;
+    if (isApiError(failure.error, 403)) {
+      return <Callout title={errorText(failure.error)} tone="destructive" />;
     }
-    const requestId = isApiError(query.error) ? query.error.requestId : undefined;
-    const handleRetry = (): void => {
-      void query.refetch();
-    };
-    return renderError({ onRetry: handleRetry, requestId });
+    return renderError(failure);
   }
-  return <ExpenseItemDetailView item={query.data} />;
+  if (!data) return loading;
+  return <ExpenseItemDetailView item={data} />;
 };

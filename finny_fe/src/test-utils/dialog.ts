@@ -1,11 +1,16 @@
 /**
  * Escape while a modal dialog is open asks the browser to close it, which fires `cancel` on it.
- * A key a listener has handled (`preventDefault`) asks nothing, so this listens on `window`,
- * after every listener of the document, and lets such a key go.
+ * A key a listener has handled (`preventDefault`) asks nothing, so this decides once every
+ * listener has run, and lets such a key go: the `Dialog` of mindra-ui handles its own.
  */
 const cancelOpenDialogOnEscape = (event: KeyboardEvent): void => {
-  if (event.key !== 'Escape' || event.defaultPrevented) return;
-  document.querySelector('dialog[open]')?.dispatchEvent(new Event('cancel', { cancelable: true }));
+  if (event.key !== 'Escape') return;
+  queueMicrotask(() => {
+    if (event.defaultPrevented) return;
+    document
+      .querySelector('dialog[open]')
+      ?.dispatchEvent(new Event('cancel', { cancelable: true }));
+  });
 };
 
 /**

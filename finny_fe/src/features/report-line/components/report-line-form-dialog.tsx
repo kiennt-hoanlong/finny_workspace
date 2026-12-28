@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { LeaveFormQuestion, ReadFailureDialog } from '@/features/approval';
+import { useFormLeave, useKeptRead } from '@/lib';
 import {
   Button,
   Callout,
@@ -49,13 +50,13 @@ const ReportLineForm = ({ line, row, accounts, onClose, onSaved }: IReportLineFo
   const form = useReportLineForm(row);
   const create = useCreateReportLineAccountMutation(onSaved);
   const update = useUpdateReportLineAccountMutation(onSaved);
-  const [isAskingToLeave, setIsAskingToLeave] = useState(false);
   const save = row ? update : create;
   // What the last "Lưu" sent, so a refusal under a field goes once that field changes.
   const [sentValues, setSentValues] = useState<IReportLineAccountFormValues | null>(null);
   const errors = useReportLineFieldErrors(form, save.error, sentValues);
   // Read during render: react-hook-form only tracks the parts of formState read here.
   const { isDirty } = form.formState;
+  const leaving = useFormLeave({ isDirty, onClose });
 
   const handleSave = (input: IReportLineAccountInput): void => {
     setSentValues(form.getValues());
@@ -69,14 +70,10 @@ const ReportLineForm = ({ line, row, accounts, onClose, onSaved }: IReportLineFo
       create.mutate({ lineId: line.id, input });
     }
   };
-  const handleCancel = (): void => {
-    if (isDirty) setIsAskingToLeave(true);
-    else onClose();
-  };
 
   return (
     <>
-      <Dialog open className={styles.dialog} onOpenChange={handleCancel}>
+      <Dialog open className={styles.dialog} onOpenChange={leaving.requestClose}>
         <form noValidate className={styles.dialogForm} onSubmit={form.handleSubmit(handleSave)}>
           <DialogHeader>
             <DialogTitle>{t(row ? 'dialog.editTitle' : 'dialog.addTitle')}</DialogTitle>
@@ -91,7 +88,7 @@ const ReportLineForm = ({ line, row, accounts, onClose, onSaved }: IReportLineFo
           />
           {errors.refusal ? <Callout title={errors.refusal} tone="destructive" /> : null}
           <DialogFooter>
-            <Button onClick={handleCancel} type="button" variant="outline">
+            <Button onClick={leaving.requestClose} type="button" variant="outline">
               {t('action.cancel')}
             </Button>
             <Button disabled={save.isPending} type="submit">
@@ -100,11 +97,7 @@ const ReportLineForm = ({ line, row, accounts, onClose, onSaved }: IReportLineFo
           </DialogFooter>
         </form>
       </Dialog>
-      <LeaveFormQuestion
-        isOpen={isAskingToLeave}
-        onLeave={onClose}
-        onStay={() => setIsAskingToLeave(false)}
-      />
+      <LeaveFormQuestion {...leaving.question} />
     </>
   );
 };
@@ -117,19 +110,17 @@ export const ReportLineFormDialog = (props: IReportLineFormDialogProps) => {
   const { t } = useTranslation('reportLine');
   const errorText = useReportLineErrorText();
   const { row, onClose } = props;
-  const { data, error, refetch } = useAccountsQuery();
+  const { data, failure } = useKeptRead(useAccountsQuery(), { isKeptWhenRefused: true });
   if (data) return <ReportLineForm {...props} accounts={data} />;
-  if (!error) return null;
+  if (!failure) return null;
   return (
     <ReadFailureDialog
       closeLabel={t('action.cancel')}
       describeError={errorText}
-      error={error}
+      error={failure.error}
       onClose={onClose}
+      onRetry={failure.onRetry}
       title={t(row ? 'dialog.editTitle' : 'dialog.addTitle')}
-      onRetry={() => {
-        void refetch();
-      }}
     />
   );
 };

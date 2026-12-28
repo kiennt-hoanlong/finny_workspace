@@ -6,6 +6,7 @@ import { useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 
 import { LeaveFormQuestion, ReadFailure } from '@/features/approval';
+import { useFormLeave } from '@/lib';
 import {
   Button,
   Dialog,
@@ -47,21 +48,16 @@ export const CustodianDialog = ({ source, onClose, onSent }: ICustodianDialogPro
   const errorText = useCashSourceErrorText();
   const options = useCashSourceOptionsQuery();
   const [chosen, setChosen] = useState<string | null>(null);
-  const [isAskingToLeave, setIsAskingToLeave] = useState(false);
   const { register, handleSubmit, formState } = useForm<TCustodianFormValues>({
     resolver: zodResolver(custodianFormSchema),
     defaultValues: { custodianUserId: '' },
   });
   const message = formState.errors.custodianUserId?.message;
 
-  const handleCancel = (): void => {
-    if (formState.isDirty) setIsAskingToLeave(true);
-    else onClose();
-  };
-
+  const leaving = useFormLeave({ isDirty: formState.isDirty, onClose });
   return (
     <>
-      <Dialog open className={styles.smallDialog} onOpenChange={handleCancel}>
+      <Dialog open className={styles.smallDialog} onOpenChange={leaving.requestClose}>
         <form
           noValidate
           className={styles.dialogForm}
@@ -102,7 +98,7 @@ export const CustodianDialog = ({ source, onClose, onSent }: ICustodianDialogPro
             />
           ) : null}
           <DialogFooter>
-            <Button onClick={handleCancel} type="button" variant="outline">
+            <Button onClick={leaving.requestClose} type="button" variant="outline">
               {t('action.cancel')}
             </Button>
             <Button type="submit">{t('action.save')}</Button>
@@ -118,11 +114,7 @@ export const CustodianDialog = ({ source, onClose, onSent }: ICustodianDialogPro
           source={source}
         />
       ) : null}
-      <LeaveFormQuestion
-        isOpen={isAskingToLeave}
-        onLeave={onClose}
-        onStay={() => setIsAskingToLeave(false)}
-      />
+      <LeaveFormQuestion {...leaving.question} />
     </>
   );
 };

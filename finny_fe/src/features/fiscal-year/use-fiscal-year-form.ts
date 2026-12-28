@@ -1,7 +1,6 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm } from 'react-hook-form';
 
-import { useUnsavedChanges } from '@/lib';
 import { readIsoDate } from '@mindra-ui';
 
 import { getDatesForYear } from './fiscal-year-view';
@@ -30,8 +29,6 @@ export const useFiscalYearForm = (
     defaultValues,
   });
   const { isDirty, isSubmitted } = form.formState;
-  // A change of the working company asks before it drops what was typed here.
-  useUnsavedChanges(isDirty);
 
   const set = <TName extends keyof TFiscalYearFormValues>(
     name: TName,

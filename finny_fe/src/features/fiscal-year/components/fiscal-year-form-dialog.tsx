@@ -2,6 +2,7 @@ import { useTranslation } from 'react-i18next';
 
 import { ReadFailure } from '@/features/approval';
 import { useSessionQuery } from '@/features/auth';
+import { useKeptRead } from '@/lib';
 import { Button, Dialog, DialogFooter, DialogHeader, DialogTitle } from '@mindra-ui';
 
 import {
@@ -35,22 +36,16 @@ interface IFormDefaultsProps {
 const FormDefaults = ({ title, onClose, children }: IFormDefaultsProps) => {
   const { t } = useTranslation('fiscalYear');
   const errorText = useFiscalYearErrorText();
-  const { data, error, refetch } = useFiscalYearDefaultsQuery();
+  const { data, failure } = useKeptRead(useFiscalYearDefaultsQuery(), { isKeptWhenRefused: true });
 
   if (data) return children(data);
-  if (!error) return null;
+  if (!failure) return null;
   return (
     <Dialog open onOpenChange={onClose}>
       <DialogHeader>
         <DialogTitle>{title}</DialogTitle>
       </DialogHeader>
-      <ReadFailure
-        describeError={errorText}
-        error={error}
-        onRetry={() => {
-          void refetch();
-        }}
-      />
+      <ReadFailure describeError={errorText} error={failure.error} onRetry={failure.onRetry} />
       <DialogFooter>
         <Button onClick={onClose} variant="outline">
           {t('action.cancel')}
@@ -63,7 +58,8 @@ const FormDefaults = ({ title, onClose, children }: IFormDefaultsProps) => {
 interface IOpenFiscalYearDialogProps {
   isOpen: boolean;
   onClose: () => void;
-  onOpened: (created: IFiscalYearDetail) => void;
+  /** `isLeft`: the form was closed, or its page left, before the server answered. */
+  onOpened: (created: IFiscalYearDetail, isLeft: boolean) => void;
 }
 
 /** "Mở năm tài chính" (UC 4.3 bước 2 to 7), filled with the next year, or this year (3a). */
@@ -101,7 +97,7 @@ export const OpenFiscalYearDialog = ({ isOpen, onClose, onOpened }: IOpenFiscalY
           defaultValues={toCreateFormValues(defaults)}
           describe={describeFor(defaults)}
           onClose={onClose}
-          onSaved={onOpened}
+          onSaved={(created, _isSent, isLeft) => onOpened(created, isLeft)}
           title={t('dialog.openTitle')}
           write={composeOpenWrite(defaults)}
           rules={{

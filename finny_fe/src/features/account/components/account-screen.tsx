@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next';
 
 import { useWritePermission } from '@/features/access';
 import { useSessionQuery } from '@/features/auth';
-import { getNoSaveErrorText, isApiError, isConnectionLost, useTreeFolds } from '@/lib';
+import { getNoSaveErrorText, isApiError, isConnectionLost, useKeptRead, useTreeFolds } from '@/lib';
 import { Button, Callout, Card, cn, useToast } from '@mindra-ui';
 
 import { useAccountFilter, useAccountListQuery, useSelectedAccount } from '../hooks';
@@ -141,19 +141,15 @@ const AccountTreeView = ({ rows }: { rows: IAccountView[] }) => {
  */
 export const AccountScreen = ({ loading, renderError }: IAccountScreenProps) => {
   const filter = useAccountFilter();
-  const query = useAccountListQuery(filter);
+  const { data, failure } = useKeptRead(useAccountListQuery(filter));
   const errorText = useAccountErrorText();
 
-  if (query.isPending) return loading;
-  if (query.isError) {
-    if (isApiError(query.error) && query.error.status === 403) {
-      return <Callout title={errorText(query.error)} tone="destructive" />;
+  if (failure) {
+    if (isApiError(failure.error, 403)) {
+      return <Callout title={errorText(failure.error)} tone="destructive" />;
     }
-    const requestId = isApiError(query.error) ? query.error.requestId : undefined;
-    const handleRetry = (): void => {
-      void query.refetch();
-    };
-    return renderError({ onRetry: handleRetry, requestId });
+    return renderError(failure);
   }
-  return <AccountTreeView rows={query.data} />;
+  if (!data) return loading;
+  return <AccountTreeView rows={data} />;
 };

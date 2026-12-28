@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 
 import { LeaveFormQuestion } from '@/features/approval';
 import { getLostFile, isRefusedForItself } from '@/features/stored-file';
-import { getFieldErrors } from '@/lib';
+import { getFieldErrors, useFormLeave } from '@/lib';
 import {
   Button,
   Callout,
@@ -62,7 +62,7 @@ export const CashSourceFormShell = ({
 }: ICashSourceFormShellProps) => {
   const { t } = useTranslation('cashSource');
   const errorText = useCashSourceErrorText();
-  const [isAskingToLeave, setIsAskingToLeave] = useState(false);
+  const leaving = useFormLeave({ isDirty: form.formState.isDirty, onClose });
   // What the last "Lưu" sent, as typed: the refusals under the fields are about it.
   const [sentValues, setSentValues] = useState<ICashSourceFormValues | null>(null);
   const errorOf = useCashSourceFieldErrors(form, error, sentValues, t);
@@ -75,14 +75,10 @@ export const CashSourceFormShell = ({
     setSentValues(form.getValues());
     onSave(values);
   };
-  const handleCancel = (): void => {
-    if (form.formState.isDirty) setIsAskingToLeave(true);
-    else onClose();
-  };
 
   return (
     <>
-      <Dialog open className={styles.dialog} onOpenChange={handleCancel}>
+      <Dialog open className={styles.dialog} onOpenChange={leaving.requestClose}>
         <form noValidate className={styles.dialogForm} onSubmit={form.handleSubmit(handleSave)}>
           <DialogHeader>
             <DialogTitle>{title}</DialogTitle>
@@ -96,7 +92,7 @@ export const CashSourceFormShell = ({
           </div>
           {refusal ? <Callout title={errorText(refusal)} tone="destructive" /> : null}
           <DialogFooter>
-            <Button onClick={handleCancel} type="button" variant="outline">
+            <Button onClick={leaving.requestClose} type="button" variant="outline">
               {t('action.cancel')}
             </Button>
             <Button disabled={isPending} type="submit">
@@ -105,11 +101,7 @@ export const CashSourceFormShell = ({
           </DialogFooter>
         </form>
       </Dialog>
-      <LeaveFormQuestion
-        isOpen={isAskingToLeave}
-        onLeave={onClose}
-        onStay={() => setIsAskingToLeave(false)}
-      />
+      <LeaveFormQuestion {...leaving.question} />
     </>
   );
 };

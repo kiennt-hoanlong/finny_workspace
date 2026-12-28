@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { useSessionQuery } from '@/features/auth';
-import { isApiError } from '@/lib';
+import { isApiError, useKeptRead } from '@/lib';
 import { Badge, Callout, Card, cn, useToast } from '@mindra-ui';
 
 import {
@@ -160,25 +160,22 @@ export const AccountingPeriodScreen = ({
   renderError,
 }: IAccountingPeriodScreenProps) => {
   const filter = usePeriodFilter();
-  const yearQuery = useFiscalYearQuery(yearId);
-  const periodsQuery = useFiscalYearPeriodsQuery(yearId, filter);
+  const year = useKeptRead(useFiscalYearQuery(yearId));
+  const periods = useKeptRead(useFiscalYearPeriodsQuery(yearId, filter));
   const errorText = useFiscalYearErrorText();
-  const error = yearQuery.error ?? periodsQuery.error;
+  const failure = year.failure ?? periods.failure;
 
-  if (error) {
-    if (isApiError(error, 404)) return notFound;
-    if (isApiError(error, 403)) return <Callout title={errorText(error)} tone="destructive" />;
+  if (failure) {
+    if (isApiError(failure.error, 404)) return notFound;
+    if (isApiError(failure.error, 403)) {
+      return <Callout title={errorText(failure.error)} tone="destructive" />;
+    }
     const handleRetry = (): void => {
-      void yearQuery.refetch();
-      void periodsQuery.refetch();
+      year.failure?.onRetry();
+      periods.failure?.onRetry();
     };
-    return renderError({
-      onRetry: handleRetry,
-      requestId: isApiError(error) ? error.requestId : undefined,
-    });
+    return renderError({ onRetry: handleRetry, requestId: failure.requestId });
   }
-  if (!yearQuery.data || !periodsQuery.data) return loading;
-  return (
-    <PeriodListView arrivalNotices={notices} periods={periodsQuery.data} year={yearQuery.data} />
-  );
+  if (!year.data || !periods.data) return loading;
+  return <PeriodListView arrivalNotices={notices} periods={periods.data} year={year.data} />;
 };

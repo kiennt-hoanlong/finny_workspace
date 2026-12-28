@@ -5,7 +5,7 @@ import { Link } from 'react-router';
 import { APP_PATHS } from '@/constants';
 import { useWritePermission } from '@/features/access';
 import { useSessionQuery } from '@/features/auth';
-import { isApiError } from '@/lib';
+import { isApiError, useKeptRead } from '@/lib';
 import {
   Badge,
   Callout,
@@ -133,19 +133,15 @@ const NumberingRuleView = ({ screen }: { screen: INumberingScreen }) => {
  */
 export const NumberingRuleScreen = ({ loading, renderError }: INumberingRuleScreenProps) => {
   const [{ filter }] = useNumberingPageParams();
-  const query = useNumberingScreenQuery(filter);
+  const { data, failure } = useKeptRead(useNumberingScreenQuery(filter));
   const errorText = useNumberingErrorText();
 
-  if (query.isPending) return loading;
-  if (query.isError) {
-    if (isApiError(query.error, 403)) {
-      return <Callout title={errorText(query.error).text} tone="destructive" />;
+  if (failure) {
+    if (isApiError(failure.error, 403)) {
+      return <Callout title={errorText(failure.error).text} tone="destructive" />;
     }
-    const requestId = isApiError(query.error) ? query.error.requestId : undefined;
-    const handleRetry = (): void => {
-      void query.refetch();
-    };
-    return renderError({ onRetry: handleRetry, requestId });
+    return renderError(failure);
   }
-  return <NumberingRuleView screen={query.data} />;
+  if (!data) return loading;
+  return <NumberingRuleView screen={data} />;
 };

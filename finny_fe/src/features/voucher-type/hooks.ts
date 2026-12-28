@@ -62,11 +62,14 @@ const useVoucherTypeWrite = <TVariables, TData>(
   });
 };
 
-export const useCreateVoucherTypeMutation = (onDone: (saved: IVoucherTypeDetail) => void) =>
-  useVoucherTypeWrite(createVoucherType, onDone);
+/** `onDone` also gets what was sent, the very object: it tells one save from another. */
+export const useCreateVoucherTypeMutation = (
+  onDone: (saved: IVoucherTypeDetail, sent: object) => void,
+) => useVoucherTypeWrite(createVoucherType, onDone);
 
-export const useUpdateVoucherTypeMutation = (onDone: (saved: IVoucherTypeDetail) => void) =>
-  useVoucherTypeWrite(updateVoucherType, onDone);
+export const useUpdateVoucherTypeMutation = (
+  onDone: (saved: IVoucherTypeDetail, sent: object) => void,
+) => useVoucherTypeWrite(updateVoucherType, onDone);
 
 export const useDeactivateVoucherTypeMutation = (onDone: (saved: IVoucherType) => void) =>
   useVoucherTypeWrite(deactivateVoucherType, onDone);

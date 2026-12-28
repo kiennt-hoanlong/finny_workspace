@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 
 import { useWritePermission } from '@/features/access';
 import { ReadFailure } from '@/features/approval';
+import { useKeptRead } from '@/lib';
 import { Button, Card, cn, Skeleton } from '@mindra-ui';
 
 import { useReportLineAccountsQuery } from '../hooks';
@@ -25,36 +26,33 @@ const { Fin02 } = EAuditModule;
 export const ReportLineAccountsPanel = ({ line }: { line: IReportLine }) => {
   const { t } = useTranslation('reportLine');
   const errorText = useReportLineErrorText();
-  const query = useReportLineAccountsQuery(line.id);
+  const { data: rows, failure } = useKeptRead(useReportLineAccountsQuery(line.id));
   const actions = useReportLineActions(line);
   const canCreate = useWritePermission(Fin02, EPermissionAction.Create) && line.isAssignable;
   const canUpdate = useWritePermission(Fin02, EPermissionAction.Update) && line.isAssignable;
   const canDelete = useWritePermission(Fin02, EPermissionAction.Delete) && line.isAssignable;
   const { dialog } = actions;
 
-  const handleReload = (): void => {
-    void query.refetch();
-  };
   const getEmptyText = (): string => {
     if (isOpeningCashLine(line)) return t('accounts.openingCash');
     return t(canCreate ? 'accounts.emptyAdd' : 'accounts.empty', { code: line.code });
   };
   const renderRows = () => {
-    if (query.isPending) return <Skeleton className={styles.loading} />;
-    if (query.isError) {
+    if (failure) {
       return (
         <div className={styles.failure}>
-          <ReadFailure describeError={errorText} error={query.error} onRetry={handleReload} />
+          <ReadFailure describeError={errorText} error={failure.error} onRetry={failure.onRetry} />
         </div>
       );
     }
-    if (query.data.length === 0) return <p className={styles.empty}>{getEmptyText()}</p>;
+    if (!rows) return <Skeleton className={styles.loading} />;
+    if (rows.length === 0) return <p className={styles.empty}>{getEmptyText()}</p>;
     return (
       <ReportLineAccountsTable
         actions={actions}
         canDelete={canDelete}
         canUpdate={canUpdate}
-        rows={query.data}
+        rows={rows}
       />
     );
   };

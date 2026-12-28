@@ -1,5 +1,3 @@
-import { useState } from 'react';
-
 import { ERegulationTopic } from '@finny/shared';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Controller, useForm } from 'react-hook-form';
@@ -7,7 +5,7 @@ import { useTranslation } from 'react-i18next';
 
 import { LeaveFormQuestion } from '@/features/approval';
 import { getLostFile, isRefusedForItself } from '@/features/stored-file';
-import { DATE_INVALID_KEY, getFieldErrors } from '@/lib';
+import { DATE_INVALID_KEY, getFieldErrors, useFormLeave } from '@/lib';
 import {
   Button,
   Callout,
@@ -70,7 +68,6 @@ export const RegulationFormDialog = ({
 }: IRegulationFormDialogProps) => {
   const { t } = useTranslation('accountingPolicy');
   const errorText = usePolicyErrorText();
-  const [isAskingToLeave, setIsAskingToLeave] = useState(false);
   const form = useForm<TRegulationFormValues>({
     resolver: zodResolver(regulationFormSchema),
     defaultValues: valuesOf(regulation),
@@ -81,16 +78,13 @@ export const RegulationFormDialog = ({
   // Said at the file: one refused for itself, or whose upload got no answer.
   const isAboutFile = isRefusedForItself(save.error) || getLostFile(save.error) !== null;
   const refusal = save.error && !isAboutFile && serverErrors.length === 0 ? save.error : null;
+  const leaving = useFormLeave({ isDirty: form.formState.isDirty, onClose: onCancel });
   const errorOf = (field: TField): string | undefined => {
     const label = t(`regulation.field.${field}`);
     const own = form.formState.errors[field]?.message;
     if (own) return t(OWN_ERROR_KEYS[own] ?? 'error.required', { field: label });
     const server = serverErrors.find((item) => item.field === field);
     return server ? getRegulationFieldErrorText(server, label, t) : undefined;
-  };
-  const handleCancel = (): void => {
-    if (form.formState.isDirty) setIsAskingToLeave(true);
-    else onCancel();
   };
   const renderDate = (name: 'issuedOn' | 'appliesFrom', isDisabled: boolean) => (
     <Field data-invalid={errorOf(name) !== undefined}>
@@ -114,7 +108,7 @@ export const RegulationFormDialog = ({
 
   return (
     <>
-      <Dialog open className={styles.dialog} onOpenChange={handleCancel}>
+      <Dialog open className={styles.dialog} onOpenChange={leaving.requestClose}>
         <form
           noValidate
           className={styles.dialogForm}
@@ -171,7 +165,7 @@ export const RegulationFormDialog = ({
           </div>
           {refusal ? <Callout title={errorText(refusal)} tone="destructive" /> : null}
           <DialogFooter>
-            <Button onClick={handleCancel} type="button" variant="outline">
+            <Button onClick={leaving.requestClose} type="button" variant="outline">
               {t('action.cancel')}
             </Button>
             <Button disabled={save.isPending} type="submit">
@@ -180,11 +174,7 @@ export const RegulationFormDialog = ({
           </DialogFooter>
         </form>
       </Dialog>
-      <LeaveFormQuestion
-        isOpen={isAskingToLeave}
-        onLeave={onCancel}
-        onStay={() => setIsAskingToLeave(false)}
-      />
+      <LeaveFormQuestion {...leaving.question} />
     </>
   );
 };

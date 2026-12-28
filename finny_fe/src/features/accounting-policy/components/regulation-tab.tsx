@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next';
 
 import { useWritePermission } from '@/features/access';
 import { ConfirmQuestionDialog } from '@/features/approval';
-import { isApiError } from '@/lib';
+import { useKeptRead } from '@/lib';
 import { Button, Card, cn, useToast } from '@mindra-ui';
 
 import { SELECTED_REGULATION_PARAM } from '../config';
@@ -42,7 +42,7 @@ export const RegulationTab = ({ company, loading, renderError }: IRegulationTabP
   const { t } = useTranslation('accountingPolicy');
   const errorText = usePolicyErrorText();
   const { showToast } = useToast();
-  const query = useRegulationListQuery();
+  const { data: rows, failure } = useKeptRead(useRegulationListQuery());
   const [params, setParams] = useAccountingPolicyParams();
   const [open, setOpen] = useState<TOpenDialog>(null);
   const canCreate = useWritePermission(EAuditModule.Fin02, EPermissionAction.Create);
@@ -60,17 +60,8 @@ export const RegulationTab = ({ company, loading, renderError }: IRegulationTabP
     close();
   });
 
-  if (query.isPending) return loading;
-  if (query.isError) {
-    const requestId = isApiError(query.error) ? query.error.requestId : undefined;
-    return renderError({
-      onRetry: () => {
-        void query.refetch();
-      },
-      requestId,
-    });
-  }
-  const rows = query.data;
+  if (failure) return renderError(failure);
+  if (!rows) return loading;
   const isFiltered = params.topic !== 'all' || params.missingFile;
   const emptyText = isFiltered ? t('regulation.emptyFiltered') : t('regulation.empty', { company });
   const handleSaved = (saved: IAccountingRegulation): void => {

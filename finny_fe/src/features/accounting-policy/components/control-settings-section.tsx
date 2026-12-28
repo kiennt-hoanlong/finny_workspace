@@ -6,7 +6,7 @@ import { useTranslation } from 'react-i18next';
 import { useWritePermission } from '@/features/access';
 import { findApprovalErrorText, useWithdrawApprovalMutation } from '@/features/approval';
 import { useSessionQuery } from '@/features/auth';
-import { isApiError } from '@/lib';
+import { useKeptRead } from '@/lib';
 import { Callout, Card, cn, useToast } from '@mindra-ui';
 
 import { formatSettingValue } from '../format';
@@ -46,7 +46,7 @@ export const ControlSettingsSection = ({
   const { t: tApproval } = useTranslation('approval');
   const errorText = usePolicyErrorText();
   const { showToast } = useToast();
-  const query = useControlSettingsQuery();
+  const { data: settings, failure } = useKeptRead(useControlSettingsQuery());
   const refresh = useRefreshAccountingPolicy();
   const [editing, setEditing] = useState<TEditing>(null);
   const canChange = useWritePermission(EAuditModule.Fin02, EPermissionAction.ChangePolicy);
@@ -55,17 +55,8 @@ export const ControlSettingsSection = ({
     void refresh();
   });
 
-  if (query.isPending) return loading;
-  if (query.isError) {
-    const requestId = isApiError(query.error) ? query.error.requestId : undefined;
-    return renderError({
-      onRetry: () => {
-        void query.refetch();
-      },
-      requestId,
-    });
-  }
-  const settings = query.data;
+  if (failure) return renderError(failure);
+  if (!settings) return loading;
   const waiting = settings.parameters.filter((setting) => setting.pending !== null);
   const close = (): void => setEditing(null);
   // Kept as it is now: read again behind the dialog, it changes neither its form nor what it sends.

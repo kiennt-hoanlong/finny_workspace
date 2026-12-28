@@ -2,7 +2,6 @@ import { useState } from 'react';
 
 import { EApiErrorCode } from '@finny/shared';
 import { useMutation } from '@tanstack/react-query';
-import { useBeforeUnload, useBlocker } from 'react-router';
 
 import { ApiError, hasErrorCode, useUnsavedChanges } from '@/lib';
 
@@ -51,8 +50,9 @@ const saveChoice = async ({ fiscalYearId, key, updatedAt, input }: ISaveChoiceIn
 /**
  * The choices of one year while they are edited (Lựa chọn bước 3 to 5). Until the year is applied,
  * "Lưu" of the dialog keeps the value on the screen only, and leaving with one kept is asked first
- * (MSG-CHUNG-37). Once applied, each choice is saved on its own, unless an entry locked them (5b). The
- * year may be read again while the dialog is open: what is sent stays the version it was opened on.
+ * (MSG-CHUNG-37, by `LeaveGuard` around the page). Once applied, each choice is saved on its own,
+ * unless an entry locked them (5b). The year may be read again while the dialog is open: what is
+ * sent stays the version it was opened on.
  */
 export const usePolicyYearEditor = (
   data: IAccountingPolicyYear,
@@ -66,10 +66,6 @@ export const usePolicyYearEditor = (
   const [isLockTold, setIsLockTold] = useState(false);
   const isDirty = !isApplied && drafts.size > 0;
   useUnsavedChanges(isDirty);
-  const blocker = useBlocker(isDirty);
-  useBeforeUnload((event) => {
-    if (isDirty) event.preventDefault();
-  });
 
   const choices = isApplied
     ? data.choices
@@ -99,11 +95,6 @@ export const usePolicyYearEditor = (
     choices,
     editing: choices.find(({ key }) => key === edited?.key) ?? null,
     isLockTold,
-    leaveQuestion: {
-      isOpen: blocker.state === 'blocked',
-      onStay: () => blocker.reset?.(),
-      onLeave: () => blocker.proceed?.(),
-    },
     apply: {
       error: apply.error,
       isPending: apply.isPending,

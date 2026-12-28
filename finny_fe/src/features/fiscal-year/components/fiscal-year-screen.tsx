@@ -6,7 +6,7 @@ import { useNavigate } from 'react-router';
 
 import { useWritePermission } from '@/features/access';
 import { useSessionQuery } from '@/features/auth';
-import { isApiError } from '@/lib';
+import { isApiError, useKeptRead } from '@/lib';
 import { Badge, Button, Callout, Card, cn, FileTextIcon, useToast } from '@mindra-ui';
 
 import { composeFiscalYearPath } from '../config';
@@ -50,11 +50,11 @@ const { Fin02 } = EAuditModule;
 const FiscalYearListView = ({ rows }: { rows: IFiscalYearDetail[] }) => {
   const { t } = useTranslation('fiscalYear');
   const navigate = useNavigate();
+  const { showToast } = useToast();
   const company = useSessionQuery().data?.activeCompany;
   const filter = useFiscalYearFilter();
   const [params, setParams] = useFiscalYearPageParams();
   const { selectedId, select } = useSelectedFiscalYear();
-  const { showToast } = useToast();
   const [dialog, setDialog] = useState<TOpenDialog>(null);
   const [notices, setNotices] = useState<TFiscalYearNotice[]>([]);
   const canCreate = useWritePermission(Fin02, EPermissionAction.Create);
@@ -78,12 +78,18 @@ const FiscalYearListView = ({ rows }: { rows: IFiscalYearDetail[] }) => {
     setNotices(reminder);
     select(selectId);
   };
-  const handleOpened = (created: IFiscalYearDetail): void => {
+  const handleOpened = (created: IFiscalYearDetail, isLeft: boolean): void => {
     const values = { year: created.year, company: company?.name ?? '', count: created.periodCount };
+    const reminder = composeReminder(created);
     // UC 4.3 bước 7: the sentence, then the periods of the new year. The toast outlives this page;
     // in the state of the address the sentence would come back with a reload or "Back".
     showToast(t('notice.opened', values));
-    openPeriods(created, { notices: composeReminder(created) });
+    if (isLeft) {
+      // Wherever the user is by now, they are told, and stay there.
+      reminder.forEach((notice) => showToast(notice.text));
+      return;
+    }
+    openPeriods(created, { notices: reminder });
   };
   const handleSaved = (saved: IFiscalYearDetail, before: IFiscalYearDetail, isSent: boolean) => {
     const text = t(isSent ? 'notice.issueDateSent' : 'notice.saved', { year: saved.year });
@@ -188,19 +194,15 @@ const FiscalYearListView = ({ rows }: { rows: IFiscalYearDetail[] }) => {
  */
 export const FiscalYearScreen = ({ loading, renderError }: IFiscalYearScreenProps) => {
   const filter = useFiscalYearFilter();
-  const query = useFiscalYearListQuery(filter);
+  const { data, failure } = useKeptRead(useFiscalYearListQuery(filter));
   const errorText = useFiscalYearErrorText();
 
-  if (query.isPending) return loading;
-  if (query.isError) {
-    if (isApiError(query.error, 403)) {
-      return <Callout title={errorText(query.error)} tone="destructive" />;
+  if (failure) {
+    if (isApiError(failure.error, 403)) {
+      return <Callout title={errorText(failure.error)} tone="destructive" />;
     }
-    const requestId = isApiError(query.error) ? query.error.requestId : undefined;
-    const handleRetry = (): void => {
-      void query.refetch();
-    };
-    return renderError({ onRetry: handleRetry, requestId });
+    return renderError(failure);
   }
-  return <FiscalYearListView rows={query.data} />;
+  if (!data) return loading;
+  return <FiscalYearListView rows={data} />;
 };

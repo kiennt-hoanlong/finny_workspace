@@ -1,0 +1,397 @@
+import { EApiErrorCode, EPermissionAction } from '@finny/shared';
+import { act, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { http, HttpResponse } from 'msw';
+
+import {
+  FAILED_REQUEST_ID,
+  failFin02,
+  FIN02_EXPENSE_ITEM,
+  FIN02_FORMS,
+  FIN02_PROJECT,
+  FIN02_SCREENS,
+  makeAccount,
+  makeCurrency,
+  renderFin02App,
+  serveFin02,
+  server,
+  sessionUserFixture,
+  stubModalDialogs,
+} from '@/test-utils';
+
+import { routes } from './router';
+
+import type { TFin02Read } from '@/test-utils';
+
+const { View, Create, Update, Delete, ChangePolicy } = EPermissionAction;
+const FAILED = 'Đã có lỗi xảy ra';
+const LOST = 'Không kết nối được tới Finny. Hãy kiểm tra mạng rồi bấm Tải lại';
+const REQUEST_LINE = `Mã yêu cầu: ${FAILED_REQUEST_ID}`;
+
+const openPage = (route: string) => {
+  const app = renderFin02App({
+    routes,
+    route,
+    actions: [View, Create, Update, Delete, ChangePolicy],
+    isApprovalParticipant: true,
+  });
+  /** Reads again everything on screen, as coming back to the window does. */
+  const reload = async (): Promise<void> =>
+    act(async () => {
+      await app.queryClient.refetchQueries({ type: 'active' });
+      // TanStack Query tells the screen in a task of its own.
+      await new Promise((resolve) => {
+        setTimeout(resolve, 0);
+      });
+    });
+  return { ...app, reload };
+};
+
+const openForm = async (name: string) => {
+  const row = FIN02_FORMS.find((form) => form.name === name);
+  if (!row) throw new Error(`No form ${name}`);
+  serveFin02();
+  const app = openPage(row.route);
+  await row.open();
+  const form = await screen.findByRole('dialog');
+  await row.change(form);
+  return { ...app, form };
+};
+
+/** The one notice above the page. The screen of a failed load has the sentence as its heading. */
+const findNotice = async (text: string): Promise<HTMLElement> => {
+  const notice = (await screen.findByText(text)).closest('[role="alert"]');
+  if (!(notice instanceof HTMLElement)) throw new Error('The sentence is in no alert');
+  expect(screen.queryByRole('heading', { name: text })).not.toBeInTheDocument();
+  return notice;
+};
+
+beforeEach(() => {
+  stubModalDialogs();
+  Element.prototype.scrollIntoView = vi.fn();
+});
+
+afterEach(() => {
+  window.history.replaceState(null, '', '/');
+});
+
+describe('every screen of FIN-02 when a read fails (mục 2.3 dòng 7; FIN-01 mục 6 dòng 17, 19 c)', () => {
+  it.each(FIN02_SCREENS)(
+    'H04, H02 $name: a failed reload keeps the page and is told above it',
+    async ({ route, reads, shows }) => {
+      serveFin02();
+      const { reload } = openPage(route);
+      const main = within(await screen.findByRole('main'));
+      expect((await main.findAllByText(shows))[0]).toBeInTheDocument();
+
+      failFin02(reads);
+      await reload();
+
+      const notice = await findNotice(FAILED);
+      expect(notice).toHaveTextContent(REQUEST_LINE);
+      expect(main.getAllByText(shows)[0]).toBeInTheDocument();
+
+      serveFin02();
+      await userEvent.click(within(notice).getByRole('button', { name: 'Thử lại' }));
+      await waitFor(() => expect(screen.queryByText(FAILED)).not.toBeInTheDocument());
+      expect(main.getAllByText(shows)[0]).toBeInTheDocument();
+    },
+  );
+
+  it.each(
+    FIN02_SCREENS.flatMap((screenRow) => [403, 404].map((status) => ({ ...screenRow, status }))),
+  )(
+    'R03, R05 $name: a reload refused with $status',
+    async ({ route, reads, shows, isKeptWhenRefused = false, status }) => {
+      serveFin02();
+      const { reload } = openPage(route);
+      const main = within(await screen.findByRole('main'));
+      await main.findAllByText(shows);
+
+      failFin02(reads, status);
+      await reload();
+
+      expect(main.queryAllByText(shows).length > 0).toBe(isKeptWhenRefused);
+    },
+  );
+
+  it.each(FIN02_SCREENS.filter(({ ownFailure }) => !ownFailure))(
+    'R01 $name: a failed first read takes the place of the page',
+    async ({ route, reads }) => {
+      serveFin02();
+      failFin02(reads);
+      openPage(route);
+
+      const title = await screen.findByRole('heading', { name: FAILED });
+      const failure = within(title.parentElement as HTMLElement);
+      expect(failure.getByText(REQUEST_LINE)).toBeInTheDocument();
+      expect(failure.getByRole('button', { name: 'Thử lại' })).toBeInTheDocument();
+      expect(screen.getAllByText(FAILED)).toHaveLength(1);
+    },
+  );
+});
+
+describe('the notice of a failed reload', () => {
+  const openPeriods = async () => {
+    serveFin02();
+    const app = openPage('/catalogs/fiscal-years/fy-2027');
+    await screen.findByText('01/01/2027');
+    return app;
+  };
+
+  it('E06 tells of two at once, and one press reads both again', async () => {
+    const { reload } = await openPeriods();
+    failFin02(['/fiscal-years/:id', '/fiscal-years/:id/periods']);
+    await reload();
+    const notice = await findNotice(FAILED);
+    expect(screen.getAllByText(FAILED)).toHaveLength(1);
+
+    const read: string[] = [];
+    const record = ({ request }: { request: Request }): void => {
+      read.push(new URL(request.url).pathname.replace('/api/backend', ''));
+    };
+    server.events.on('request:start', record);
+    await userEvent.click(within(notice).getByRole('button', { name: 'Thử lại' }));
+    await waitFor(() =>
+      expect(read.toSorted()).toEqual(['/fiscal-years/fy-2027', '/fiscal-years/fy-2027/periods']),
+    );
+    server.events.removeListener('request:start', record);
+
+    // R06: refused again, the page and the notice stay.
+    expect(await findNotice(FAILED)).toBeInTheDocument();
+    expect(screen.getByText('01/01/2027')).toBeInTheDocument();
+  });
+
+  it('H03 a lost connection has its own sentence and button', async () => {
+    const { reload } = await openPeriods();
+    failFin02(['/fiscal-years/:id', '/fiscal-years/:id/periods'], 'offline');
+    await reload();
+
+    const notice = await findNotice(LOST);
+    expect(within(notice).getByRole('button', { name: 'Tải lại' })).toBeInTheDocument();
+  });
+
+  it('E07 a lost connection beside another failure is told as a failure', async () => {
+    const { reload } = await openPeriods();
+    failFin02(['/fiscal-years/:id'], 'offline');
+    failFin02(['/fiscal-years/:id/periods']);
+    await reload();
+
+    expect(await findNotice(FAILED)).toBeInTheDocument();
+    expect(screen.queryByText(LOST)).not.toBeInTheDocument();
+  });
+
+  it('goes with the screen it is about', async () => {
+    const { reload, router } = await openPeriods();
+    failFin02(['/fiscal-years/:id']);
+    await reload();
+    await findNotice(FAILED);
+
+    await act(async () => router.navigate('/catalogs'));
+
+    await waitFor(() => expect(screen.queryByText(FAILED)).not.toBeInTheDocument());
+  });
+});
+
+describe('what the server refuses to show again', () => {
+  it.each([
+    ['dự án', `/catalogs/projects/${FIN02_PROJECT.id}`, '/projects/:id', FIN02_PROJECT.code],
+    [
+      'hạng mục chi phí',
+      `/catalogs/expense-items/${FIN02_EXPENSE_ITEM.id}`,
+      '/expense-items/:id',
+      FIN02_EXPENSE_ITEM.code,
+    ],
+  ] satisfies [string, string, TFin02Read, string][])(
+    'R05 a deleted %s is not found any more',
+    async (_what, route, read, code) => {
+      serveFin02();
+      const { reload } = openPage(route);
+      await screen.findAllByText(code);
+
+      failFin02([read], 404);
+      await reload();
+
+      expect(await screen.findByText('Không tìm thấy trang')).toBeInTheDocument();
+      expect(screen.queryByText(FAILED)).not.toBeInTheDocument();
+    },
+  );
+
+  it('R03 a right taken away takes the page and its dialog away', async () => {
+    const { form, reload } = await openForm('Sửa tài khoản');
+
+    failFin02(['/accounts'], 403);
+    await reload();
+
+    await waitFor(() => expect(form).not.toBeInTheDocument());
+    expect(screen.queryByText('Chi phí bán hàng')).not.toBeInTheDocument();
+    expect(screen.queryByText(FAILED)).not.toBeInTheDocument();
+  });
+});
+
+describe('a cell of FIN-02 taken away while a form is filled in (E42)', () => {
+  it('leads to the home page, and asks nothing about the form', async () => {
+    const { reload, router } = await openForm('Sửa tài khoản');
+    server.use(
+      http.get('*/api/backend/auth/me', () =>
+        HttpResponse.json({ ...sessionUserFixture, permissions: [] }),
+      ),
+      http.get('*/api/backend/accounts', () =>
+        HttpResponse.json({ code: EApiErrorCode.PermissionDenied }, { status: 403 }),
+      ),
+    );
+
+    await reload();
+
+    await waitFor(() => expect(router.state.location.pathname).toBe('/'));
+    expect(screen.queryByText('Dữ liệu chưa lưu sẽ mất. Vẫn rời đi?')).not.toBeInTheDocument();
+    expect(screen.queryByText(FAILED)).not.toBeInTheDocument();
+  });
+});
+
+describe('a dialog open while a reload fails or brings other data', () => {
+  it('H01 keeps what was typed', async () => {
+    const { form, reload } = await openForm('Sửa tài khoản');
+    failFin02(['/accounts', '/accounts/:id']);
+    await reload();
+
+    expect(await findNotice(FAILED)).toBeInTheDocument();
+    expect(form).toBeInTheDocument();
+    expect(within(form).getByLabelText('Tên tài khoản')).toHaveValue('Chi phí bán hàng9');
+  });
+
+  it('E08 is saved all the same: the dialog closes and the page stays', async () => {
+    const { form, reload } = await openForm('Thêm loại tiền');
+    let answer = (): void => undefined;
+    const answered = new Promise<void>((resolve) => {
+      answer = resolve;
+    });
+    server.use(
+      http.post('*/api/backend/currencies', async () => {
+        await answered;
+        return HttpResponse.json(makeCurrency({ code: 'EUR', name: 'Euro' }), { status: 201 });
+      }),
+    );
+    await userEvent.type(within(form).getByLabelText('Mã loại tiền'), 'EUR');
+    await userEvent.click(within(form).getByRole('button', { name: 'Lưu' }));
+    failFin02(['/currencies']);
+    await reload();
+    expect(form).toBeInTheDocument();
+
+    answer();
+
+    expect(await screen.findByText('Đã thêm loại tiền EUR')).toBeInTheDocument();
+    expect(form).not.toBeInTheDocument();
+    expect(await findNotice(FAILED)).toBeInTheDocument();
+    expect(screen.getByText('VND')).toBeInTheDocument();
+  });
+
+  it('E01 does not write over what was typed', async () => {
+    const { form, reload } = await openForm('Sửa tài khoản');
+    server.use(
+      http.get('*/api/backend/accounts', () =>
+        HttpResponse.json([
+          makeAccount({ id: 'a-641', code: '641', name: 'Tên từ phiên khác', parentId: null }),
+        ]),
+      ),
+    );
+    await reload();
+
+    expect((await screen.findAllByText(/Tên từ phiên khác/))[0]).toBeInTheDocument();
+    expect(within(form).getByLabelText('Tên tài khoản')).toHaveValue('Chi phí bán hàng9');
+  });
+
+  it.each([
+    ['Thêm nghiệp vụ mẫu', ['/accounts', '/voucher-types', '/expense-items']],
+    ['Thêm nghiệp vụ mẫu', ['/sample-entries/next-code']],
+    ['Thêm nguồn tiền', ['/cash-sources/options']],
+    ['Mở năm tài chính', ['/fiscal-years/defaults']],
+    ['Gắn tài khoản vào chỉ tiêu', ['/accounts']],
+    ['Thêm dòng nối lưu chuyển tiền', ['/cash-flow-mappings/choices', '/accounts']],
+  ] satisfies [string, TFin02Read[]][])(
+    'E04 %s stays open, as typed, when %s fail',
+    async (name, reads) => {
+      const { form, reload } = await openForm(name);
+      const readFields = () =>
+        [...form.querySelectorAll('input')].map((field) => `${field.id}=${field.value}`);
+      const typed = readFields();
+
+      failFin02(reads);
+      await reload();
+
+      expect(form).toBeInTheDocument();
+      expect(readFields()).toEqual(typed);
+      expect(within(form).queryByRole('alert')).not.toBeInTheDocument();
+      // Told behind the dialog, where a failed list is told too.
+      expect(await findNotice(FAILED)).toBeInTheDocument();
+    },
+  );
+
+  it.each(
+    (
+      [
+        ['Thêm nguồn tiền', ['/cash-sources/options']],
+        ['Mở năm tài chính', ['/fiscal-years/defaults']],
+        ['Sửa năm tài chính', ['/fiscal-years/defaults']],
+        ['Gắn tài khoản vào chỉ tiêu', ['/accounts']],
+        ['Thêm dòng nối lưu chuyển tiền', ['/cash-flow-mappings/choices']],
+        ['Sửa lựa chọn chính sách', ['/accounting-policies/:id']],
+        ['Sửa dòng tra MISA', ['/misa-accounts']],
+      ] satisfies [string, TFin02Read[]][]
+    ).flatMap(([name, reads]) => [403, 404].map((status) => ({ name, reads, status }))),
+  )('E43 $name stays open, as typed, when $reads is refused with $status', async (row) => {
+    const { form, reload } = await openForm(row.name);
+    const readFields = () =>
+      [...form.querySelectorAll('input')].map((field) => `${field.id}=${field.value}`);
+    const typed = readFields();
+
+    failFin02(row.reads, row.status);
+    await reload();
+
+    expect(form).toBeInTheDocument();
+    expect(readFields()).toEqual(typed);
+  });
+});
+
+describe('Lịch sử thay đổi of an account (E05)', () => {
+  const HISTORY: TFin02Read = '/accounts/:id/history';
+  const HISTORY_FAILED = `Hệ thống gặp lỗi, mã tra cứu ${FAILED_REQUEST_ID}. Hãy thử lại hoặc gửi mã này cho quản trị viên`;
+  const openDetail = async () => {
+    const app = openPage('/catalogs/accounts');
+    await userEvent.click(await screen.findByText('Chi phí bán hàng'));
+    return { ...app, detail: await screen.findByRole('region', { name: 'Chi tiết tài khoản' }) };
+  };
+
+  it('says in its own place that it could not be read, and reads again', async () => {
+    serveFin02();
+    failFin02([HISTORY]);
+    const { detail } = await openDetail();
+
+    expect(await within(detail).findByText(HISTORY_FAILED)).toBeInTheDocument();
+    expect(screen.getByRole('table')).toBeInTheDocument();
+
+    serveFin02();
+    await userEvent.click(within(detail).getByRole('button', { name: 'Tải lại' }));
+    await waitFor(() => expect(within(detail).queryByText(HISTORY_FAILED)).not.toBeInTheDocument());
+  });
+
+  it('keeps the lines read before when reading them again fails', async () => {
+    serveFin02();
+    server.use(
+      http.get(`*/api/backend${HISTORY}`, () =>
+        HttpResponse.json({
+          items: [],
+          meta: { page: 1, limit: 50, total: 0, totalPages: 0 },
+        }),
+      ),
+    );
+    const { detail, reload } = await openDetail();
+    const empty = await within(detail).findByText(/^Chưa có/);
+
+    failFin02([HISTORY]);
+    await reload();
+
+    expect(await findNotice(FAILED)).toBeInTheDocument();
+    expect(empty).toBeInTheDocument();
+  });
+});

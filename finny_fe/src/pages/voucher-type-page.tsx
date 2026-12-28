@@ -2,14 +2,14 @@ import { EApiErrorCode, EAuditModule, EPermissionAction } from '@finny/shared';
 import { useTranslation } from 'react-i18next';
 import { useParams } from 'react-router';
 
-import { ListSkeleton, NotFoundState, PageTitle } from '@/components/common';
+import { ErrorState, ListSkeleton, NotFoundState, PageTitle } from '@/components/common';
 import { PermissionGate } from '@/features/access';
 import {
   NEW_VOUCHER_TYPE_SEGMENT,
   useVoucherTypeQuery,
   VoucherTypeDetail,
 } from '@/features/voucher-type';
-import { hasErrorCode } from '@/lib';
+import { hasErrorCode, useKeptRead } from '@/lib';
 
 import { AccountingRefusal } from './accounting-refusal';
 import styles from './admin-page.module.css';
@@ -19,9 +19,9 @@ const LOADING_ROWS = 3;
 
 /** The type named by the route, once it is here. */
 const VoucherTypeContent = ({ id }: { id: string }) => {
-  const { data: type, error, isPending } = useVoucherTypeQuery(id);
+  const { data: type, failure } = useKeptRead(useVoucherTypeQuery(id));
+  const error = failure?.error;
 
-  if (isPending) return <ListSkeleton rows={LOADING_ROWS} />;
   // BAD_REQUEST: the id in the URL is not a UUID, so no such type can exist.
   if (hasErrorCode(error, EApiErrorCode.NotFound, EApiErrorCode.BadRequest)) {
     return <NotFoundState />;
@@ -29,8 +29,10 @@ const VoucherTypeContent = ({ id }: { id: string }) => {
   if (hasErrorCode(error, EApiErrorCode.PermissionDenied, EApiErrorCode.Forbidden)) {
     return <AccountingRefusal />;
   }
-  // A failed background refetch keeps showing the type already on screen.
-  if (!type) throw error;
+  if (failure) {
+    return <ErrorState error={error} onRetry={failure.onRetry} requestId={failure.requestId} />;
+  }
+  if (!type) return <ListSkeleton rows={LOADING_ROWS} />;
 
   return (
     <>
