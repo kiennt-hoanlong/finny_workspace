@@ -146,7 +146,7 @@ export class CashSourcesController {
     return this.reads.findOne(user, id);
   }
 
-  /** "Hiện" (QT-59 k). */
+  /** "Hiện" (QT-59 k): each call is a line of the log. */
   @ApiEnvelope(RevealResponseDto)
   @ApiErrors(HttpStatus.NOT_FOUND)
   @RequireAccountingPermission(Fin02, View)
@@ -154,8 +154,9 @@ export class CashSourcesController {
   reveal(
     @Param('id', ParseUUIDPipe) id: string,
     @CurrentUser() user: IAuthUser,
+    @AuditContext() context: IAuditContext,
   ): Promise<{ accountNumber: string | null }> {
-    return this.reads.reveal(user, id);
+    return this.reads.reveal(user, id, context);
   }
 
   @ApiEnvelope(CashSourceSavedResponseDto)

@@ -13,6 +13,7 @@
 | 7 | T11: hàm thuần `getNumberingYear(day, years)` (Năm của năm tài chính chứa ngày, không có thì năm dương lịch); `composeSampleNumber`, `composeChangeSampleNumber` nhận danh sách năm; `useNumberingRuleForm` đọc năm bằng `useFiscalYearListQuery({})`, truyền xuống `NumberingWayOptions`. Năm chưa đọc xong thì không hiện số ví dụ, đọc lỗi thì hiện lỗi kèm nút Tải lại; chỉ in năm dương lịch khi đã biết các năm mà không năm nào chứa ngày | H04, E04, E05 | `finny_fe/src/features/numbering-rule/numbering-view.ts`, `numbering-view.test.ts`, `use-numbering-rule-form.ts`, `components/numbering-way-options.tsx`, `finny_fe/src/pages/numbering-rules-page.test.tsx` |
 | 8 | T7 (chủ dự án chốt 28/12/2026, phương án a): tách "có quyền Sửa" (`usePermission`) khỏi "ghi được" (`useWritePermission`) ở ba chỗ chọn câu `update` hay `view`; ở pháp nhân ngừng hoạt động ẩn câu nhắc 1a và bỏ câu "Hãy…" của 2a, Xóa 2a | E06, E07 | `finny_fe/src/features/numbering-rule/components/numbering-rule-screen.tsx`, `components/numbering-dialogs.tsx`, `use-numbering-error-text.ts`, `finny_fe/src/pages/numbering-rules-page.test.tsx` |
 | 9 | Phát hiện thêm (session điều phối giao 28/12/2026): bấm Hiện số tài khoản mà yêu cầu lỗi thì không báo gì, bấm lại cũng không gọi lại. Đổi `useAccountNumberQuery` thành `useRevealAccountNumberMutation`, lỗi báo ở góc màn hình; mất kết nối dùng `common:error.network` vì không có gì đang lưu | E11 | `account-number-cell.tsx`, `hooks.ts`, `queries.ts`, `api.ts`, `cash-sources-page.test.tsx` |
+| 10 | Phát hiện thêm (câu H2, session điều phối chốt 28/12/2026): `reveal` ghi một dòng `EAuditAction.Reveal` trong cùng giao dịch với lần đọc, `after` chỉ có tên ô, không có số. Báo cáo cuối tháng tự đếm theo người (QT-21a f) vì đọc mọi dòng nhật ký của pháp nhân | E12 | `cash-source-reads.service.ts`, `cash-sources.controller.ts`, `test/cash-sources.e2e-spec.ts` |
 
 ## Quyết định kỹ thuật
 
@@ -50,3 +51,4 @@
 | T11 | Sai sót khi code | QT-71 c "năm tài chính chứa ngày chứng từ" có trong rules.md từ 15/12/2026 (6cfb79df), code 22/12/2026 (3e3a3d84); backend làm đúng, frontend lệch | chưa có bài học khớp |
 | T7 | Đặc tả không nói | 1a (cả bản 22596f2) không có câu cho pháp nhân ngừng hoạt động | câu hỏi 1 |
 | E11, nút Hiện | Sai sót khi code | 2.3 dòng 7, 12 có từ trước khi code màn này | cùng dạng bài học về lần đọc phụ bị lỗi (US-20, T20) |
+| E12, nhật ký của nút Hiện | Sai sót khi code | QT-59 k ghi rõ "mỗi lần bấm ghi nhật ký"; hai màn nhân viên và đối tác đã làm | L-005 |

@@ -7,7 +7,7 @@ Last synced: 2026-12-28
 Dữ liệu dựng sẵn: Kế toán trưởng `claude.test@mindra.vn` tại Hoàn Long (HL, đang hoạt động) và một pháp nhân ngừng hoạt động (CY) có loại chứng từ đang dùng gợi ý; người chỉ có quyền Xem FIN-02 ở HL.
 Năm tài chính ở HL cho T11: thêm một pháp nhân thử có năm tài chính lệch năm dương lịch (01/04/2027 đến 31/03/2028, Năm 2028); HL giữ năm 01/01 đến 31/12.
 
-Chạy 28/12/2026 trên app dựng tại chỗ (Postgres 17, dữ liệu từ lệnh setup), Kế toán trưởng của Hoàn Long. H04 trên app: quy tắc Hóa đơn mua đã khóa, Đổi từ ngày 01/04/2027, chỉ xem số ví dụ, chưa bấm Lưu. E06 trên app: Kế toán trưởng, Hoàn Long tạm chuyển ngừng hoạt động; người chỉ có quyền Xem và hộp Xóa kiểm bằng test. E2e backend: `cash-sources`, `cash-source-balance` đạt 79 test.
+Chạy 28/12/2026 trên app dựng tại chỗ (Postgres 17, dữ liệu từ lệnh setup), Kế toán trưởng của Hoàn Long. H04 trên app: quy tắc Hóa đơn mua đã khóa, Đổi từ ngày 01/04/2027, chỉ xem số ví dụ, chưa bấm Lưu. E06 trên app: Kế toán trưởng, Hoàn Long tạm chuyển ngừng hoạt động; người chỉ có quyền Xem và hộp Xóa kiểm bằng test. E2e backend: `cash-sources`, `cash-source-balance` đạt 81 test.
 
 ## Coverage
 
@@ -38,6 +38,7 @@ Chạy 28/12/2026 trên app dựng tại chỗ (Postgres 17, dữ liệu từ l�
 | E09 | QT-71 c, Bảng 4.17a dòng 10 (T11) | Test màn hình. Mở Thiết lập khi năm tài chính đang đọc; lần khác đọc lỗi rồi bấm Tải lại | Đang đọc: không có số ví dụ ở hộp và ở các cách gợi ý. Lỗi: câu báo lỗi và nút Tải lại, không có số ví dụ; đọc lại được thì số ví dụ hiện | PASS (test) |  |
 | E10 | 3d (V22) | Trình duyệt. Dán "(5.000.000)" rồi "−5.000.000" (dấu trừ U+2212) vào Số dư tối thiểu | Ô hiện -5.000.000,00, Lưu báo câu 3d | PASS (trình duyệt, test) |  |
 | E11 | QT-59 k, 2.3 dòng 7, 12 (phát hiện thêm, ngoài báo cáo rà soát, session điều phối giao 28/12/2026) | Trình duyệt. Tổng giám đốc (chỉ có quyền Xem) bấm Hiện số tài khoản TCB-HL lúc mất mạng; nối mạng lại, bấm Hiện lần nữa. Lần khác máy chủ từ chối vì thiếu quyền (test) | Lần 1: câu mất kết nối ở góc màn hình, số vẫn che, nút Hiện còn bấm được; lần 2: hiện đủ số. Thiếu quyền: câu thiếu quyền | PASS (trình duyệt, test) | [ảnh](artifacts/E11-hien-so-loi.png) |
+| E12 | QT-59 k, FIN-01 QT-21a f (phát hiện thêm, câu H2 của báo cáo rà soát, session điều phối chốt 28/12/2026) | Test backend. Tổng giám đốc bấm Hiện hai lần ở một nguồn tiền; lần khác người ở Mindra gọi với nguồn tiền của Hoàn Long | Hai dòng nhật ký Xem đủ số ở pháp nhân Hoàn Long, đúng người, đúng nguồn tiền, không kèm số; nguồn của pháp nhân khác: không tìm thấy, không ghi dòng nào | PASS (e2e) |  |
 | R01 | 3d (V22) | Trình duyệt. Thêm nguồn tiền Ngân hàng, gõ -5.000.000 vào Số dư tối thiểu, Lưu | Ô hiện -5.000.000,00 (không thành 5.000.000,00); không lưu; câu 3d dưới ô Số dư tối thiểu, ô Mức tồn quỹ tối đa không đỏ | PASS (trình duyệt, test) | [ảnh](artifacts/R01-so-am.png) |
 | R02 | 3d (V22) | Test backend (check, tạo, sửa) và test màn hình. Cả hai ô âm; lần khác chỉ Mức tồn quỹ tối đa âm ở biểu mẫu Sửa | Mỗi ô âm một lỗi 3d ở đúng ô; không ghi DB | PASS (test) |  |
 | R03 | 3c (T16) | Trình duyệt. Thêm nguồn tiền Ngân hàng, chọn Vietcombank, để trống Số tài khoản, Lưu | Câu 3c dưới ô Số tài khoản; ô Ngân hàng không đỏ | PASS (trình duyệt, test) |  |

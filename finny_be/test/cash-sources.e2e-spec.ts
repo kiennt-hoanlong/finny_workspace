@@ -357,6 +357,43 @@ describe('FIN-02 UC 4.16 and FIN-21 UC 4.9: cash sources and the CEO', () => {
     });
   });
 
+  describe('"Hiện" (QT-59 k, FIN-01 QT-21a f)', () => {
+    const reveal = (session: ISession, id: string): Promise<IReply> =>
+      app.api.get(`/cash-sources/${id}/account-number`, { ...session, ip: IP });
+    const reveals = () =>
+      app.prisma.auditLog.findMany({
+        where: { action: EAuditAction.Reveal },
+        select: { actorId: true, companyId: true, objectType: true, objectId: true, after: true },
+      });
+
+    it('US-21 E12 writes one line of the log at each press, without the number', async () => {
+      const source = sourceOf(await send(ktt));
+
+      expect((await reveal(tgd, source.id)).data).toEqual({ accountNumber: '0071000123456' });
+      await reveal(tgd, source.id);
+
+      const line = {
+        actorId: group.people.ceoHoanLong.id,
+        companyId: group.hoanLong.id,
+        objectType: EAuditObjectType.CashSource,
+        objectId: source.id,
+        after: { field: 'accountNumber' },
+      };
+      expect(await reveals()).toEqual([line, line]);
+    });
+
+    it('US-21 E12 writes nothing for a source of another company', async () => {
+      const source = sourceOf(await send(ktt));
+      const elsewhere = await openSession(app, group.people.directorMindra.email, {
+        ip: IP,
+        companyId: group.mindra.id,
+      });
+
+      expect((await reveal(elsewhere, source.id)).status).toBe(404);
+      expect(await reveals()).toEqual([]);
+    });
+  });
+
   describe('the decision (FIN-21 4.9)', () => {
     it('H40 confirms with the password: active, logged twice with one trace, both told', async () => {
       const source = sourceOf(await send(ktt));
