@@ -1,6 +1,8 @@
 # FIN-01 UC 4.1 Đăng nhập và đăng xuất
 
 > Chép từ đặc tả FIN-01 v2.39 ([tài liệu bàn giao R0](https://claude.ai/artifact/PGmuWENSWmtMtWFcVkxR88)), lấy ngày 2026-12-10. Bản gốc là artifact đó; BA cập nhật thì chép lại, không sửa tay ở đây.
+>
+> Ngày 2026-12-28 (TASK-1373): bước 3f và dòng 3 của bảng kiểm thêm sửa theo bA cập nhật ngày 2026-12-25 ở issue #99 và #101 của repo `finny-tai-lieu-ba` (TASK-1373); `docs/r0-fin-01.md` @22596f2 chưa phản ánh, bình luận của BA là căn cứ. Dòng 3 là ví dụ của BA trong bình luận đó. Các đoạn khác không đổi.
 
 ### 4.1 Đăng nhập và đăng xuất
 
@@ -76,7 +78,7 @@
 5. 3c. Email đang khóa tạm với địa chỉ IP đang dùng, có tài khoản hay không: hiện "Tài khoản đang bị khóa tạm đến 09:20. Hãy thử lại sau", không kiểm tra mật khẩu, ghi lượt thất bại, không tăng số lần sai (QT-05). Nút "Đăng nhập" mờ và không bấm được khi ô Email vẫn là email đang khóa tạm; đổi ô Email thì nút bật lại, vì khóa tạm tính theo từng cặp email và địa chỉ IP (QT-05).
 6. 3d. Tài khoản Đã khóa và mật khẩu đúng: hiện "Tài khoản đã bị khóa. Hãy liên hệ quản trị viên", ghi lượt thất bại. Tài khoản của người giữ **vai trò** Quản trị thì hiện "Tài khoản đã bị khóa. Hãy liên hệ quản trị viên khác, hoặc báo Tổng giám đốc Hoàn Long nếu bạn là quản trị viên duy nhất". Mật khẩu sai thì xử lý như 3a, để người đoán mò không biết tài khoản đã bị khóa. Tài khoản Đã khóa của người đã nghỉ việc (QT-43.4) và mật khẩu đúng: hiện "Tài khoản đã bị khóa vì bạn đã nghỉ việc. Nếu bạn vẫn đang làm, hãy báo bộ phận Nhân sự", ghi lượt thất bại. Quản trị viên không mở khóa được tài khoản này (QT-10 f).
 7. 3e. Mật khẩu tạm đã quá hạn: hiện "Mật khẩu tạm đã hết hạn. Hãy nhờ quản trị viên cấp lại", ghi lượt thất bại. Tài khoản của người giữ vai trò Quản trị thì hiện "Mật khẩu tạm đã hết hạn. Hãy nhờ quản trị viên cấp lại, hoặc báo Tổng giám đốc Hoàn Long nếu bạn là quản trị viên duy nhất". Ở bước này mật khẩu đã khớp, nên tách câu theo người không làm lộ gì.
-8. 3f. Một email bị sai đủ 20 lần trong 1 giờ, cộng từ mọi địa chỉ IP: hệ thống vẫn hiện câu ở 3a hoặc 3b, không khóa thêm, và gửi chủ tài khoản email bảo mật "Finny: nhiều lần nhập sai mật khẩu" ở Bảng 3.3d, nhiều nhất một email trong 1 giờ (QT-05b).
+8. 3f. Đã bỏ ở Release 0 cùng QT-05b: không cộng lần sai trong 1 giờ, không chờ thêm 5 giây, không gửi email "nhiều lần nhập sai mật khẩu". Giữ QT-05 và QT-05a (3a đến 3c).
 9. 5a. Người dùng đang dùng mật khẩu tạm: hệ thống mở ngay màn hình đổi mật khẩu (4.2) và hiện "Bạn đang dùng mật khẩu tạm. Hãy đổi mật khẩu trước khi tiếp tục". Đổi xong, mọi phiên kết thúc (QT-07); người dùng đăng nhập lại bằng mật khẩu mới rồi mới tới bước 6.
 10. 5b. Người dùng chỉ còn **vai trò** ở **pháp nhân** đang ngừng hoạt động: hệ thống vào pháp nhân đó ở chế độ chỉ xem, hiện câu ở 4.3 bước 3c (QT-08 a, QT-16.2). Người dùng không có vai trò ở pháp nhân nào: phiên không có pháp nhân đang làm việc, hệ thống chỉ mở trang "Hồ sơ của tôi" và hiện "Tài khoản chưa có vai trò ở pháp nhân nào. Hãy liên hệ quản trị viên".
 11. 5c. Người dùng là **người đã nghỉ việc** mà tài khoản còn mở: phiên không có pháp nhân đang làm việc. Hệ thống chỉ mở trang "Hồ sơ của tôi", dù người đó còn vai trò. Người đó chỉ xem trang này và đăng xuất được (QT-43.4 e), và hiện "Bạn đã nghỉ việc ở mọi công ty nên chỉ xem được Hồ sơ của tôi. Nếu bạn đã đi làm lại, hãy báo bộ phận Nhân sự".
@@ -92,7 +94,7 @@ Mỗi dòng luồng ngoại lệ ở trên là một lần kiểm; câu báo ph�
 | --- | --- | --- | --- |
 | 1 | Trưởng bộ phận QC đăng nhập lúc 08:00, không thao tác gì từ 09:00 | Thao tác lúc 09:31 | Phiên đã quá 30 phút không thao tác nên hết hạn.<br>Hệ thống về màn hình đăng nhập, hiện câu ở bước 6a (QT-07) |
 | 2 | Trưởng bộ phận QC đăng nhập lúc 08:00 và thao tác liên tục | Thao tác lúc 20:01 | Phiên đã quá 12 giờ nên hết hạn.<br>Hệ thống hiện câu ở bước 6a (QT-07) |
-| 3 | Email qc@mindra.vn bị nhập sai mật khẩu 20 lần trong 1 giờ, từ 5 địa chỉ IP khác nhau, mỗi địa chỉ 4 lần | Nhập sai lần thứ 20 lúc 09:15 | Tài khoản không bị khóa, số lần sai của từng cặp email và địa chỉ IP vẫn như cũ.<br>Màn hình hiện câu ở bước 3a.<br>Chủ tài khoản nhận 1 email bảo mật "Finny: nhiều lần nhập sai mật khẩu" (Bảng 3.3d); lần sai thứ 21 trong cùng giờ không gửi thêm email.<br>Có 20 lượt đăng nhập thất bại, mỗi lượt ghi email, địa chỉ IP, lý do (QT-06) |
+| 3 | Trong 1 giờ: sai 4 lần, đăng nhập đúng, đăng xuất, sai 1 lần | Thử lần tiếp theo | Lần thử tiếp theo được kiểm ngay, không chờ |
 | 4 | Người dùng đang nhập dở biểu mẫu sửa hồ sơ nhân viên | Bấm "Đăng xuất", chọn "Ở lại" | Hệ thống hỏi "Dữ liệu chưa lưu sẽ mất. Vẫn đăng xuất?".<br>Phiên vẫn mở, dữ liệu trên biểu mẫu giữ nguyên, không ghi dòng nhật ký nào |
 
 **Bảng 4.1 Dữ liệu đăng nhập**

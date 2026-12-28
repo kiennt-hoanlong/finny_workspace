@@ -61,9 +61,6 @@ sequenceDiagram
             F->>F: Khóa tạm email với IP đó, giữ nguyên phiên đang mở
             F->>M: Báo chủ tài khoản, nếu email có tài khoản
         end
-        opt Email đủ 5 lần sai trong 1 giờ, cộng mọi IP (3f)
-            F->>M: Báo chủ tài khoản, nếu tài khoản đang hoạt động và chưa có email về nhập sai trong giờ
-        end
         F-->>U: Báo "Email hoặc mật khẩu không đúng"
     else Mật khẩu đúng, tài khoản Đã khóa (3d)
         F->>F: Ghi lượt thất bại
@@ -88,7 +85,7 @@ sequenceDiagram
     end
 ```
 
-Email đã đủ 5 lần sai trong 1 giờ (3f, QT-05b): Finny chờ thêm 5 giây rồi mới trả kết quả của mọi nhánh trên, trừ nhánh bỏ trống ô (2b). Email không có tài khoản cũng vậy.
+Nhánh 3f và QT-05b đã bỏ ở Release 0 (TASK-1373): Finny không cộng lần sai của một email trong 1 giờ, không chờ thêm 5 giây và không gửi email "nhiều lần nhập sai mật khẩu".
 
 Đăng xuất: Finny kết thúc phiên hiện tại và về màn hình đăng nhập. Phiên trên thiết bị khác giữ nguyên.
 

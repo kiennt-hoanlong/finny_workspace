@@ -8,6 +8,8 @@ Ngày 2026-12-25 (TASK-1359) đã cập nhật riêng các đoạn về hồ sơ
 
 Ngày 2026-12-25 (TASK-1353) đã chép lại từ bản BA trong repo `finny-tai-lieu-ba` (`docs/r0-fin-01.md` @5f69317) các đoạn về đề nghị đổi tài khoản nhận lương và dấu "Là Bộ phận Nhân sự": xem dòng "Cập nhật 2026-12-25" ở đầu `rules.md`, `overview.md`, `examples-and-nfr.md`, `uc-4-02`, `uc-4-07`, `uc-4-08`; `sequences.md` (biểu đồ 9, 11, 15, 16) và `use-cases.md` đã soát lại theo đó. Từ ngày này bản gốc để đối chiếu là repo BA, không còn là artifact.
 
+Ngày 2026-12-28 (TASK-1373) đã ghi QT-05b là đã bỏ ở Release 0, theo bA cập nhật ngày 2026-12-25 ở issue #99 và #101 của repo `finny-tai-lieu-ba` (TASK-1373); `docs/r0-fin-01.md` @22596f2 chưa phản ánh, bình luận của BA là căn cứ: `rules.md` (dòng QT-05b, Bảng 3.3d), `uc-4-01-dang-nhap-va-dang-xuat.md` (bước 3f, bảng kiểm thêm dòng 3), `sequences.md` (biểu đồ 1).
+
 - Đặc tả gốc: [tài liệu bàn giao R0](https://claude.ai/artifact/PGmuWENSWmtMtWFcVkxR88)
 - Figma: [page FIN-01](https://www.figma.com/design/7PUbmoUj7hNky7AcbRKt8d/?node-id=382-697), màn hình lối vào [382:700](https://www.figma.com/design/7PUbmoUj7hNky7AcbRKt8d/?node-id=382-700)
 
