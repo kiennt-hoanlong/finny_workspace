@@ -54,6 +54,7 @@
     "codePattern": "Mã loại tiền phải là 3 chữ cái in hoa, ví dụ USD. Hãy nhập lại",
     "nameRequired": "Chưa nhập Tên loại tiền. Hãy nhập Tên loại tiền",
     "nameTooLong": "Tên loại tiền tối đa 100 ký tự. Hãy rút gọn",
+    "codeCut": "Mã loại tiền tối đa 3 ký tự, phần thừa đã bị cắt. Hãy kiểm tra lại",
     "nameCut": "Tên loại tiền tối đa 100 ký tự, phần thừa đã bị cắt. Hãy kiểm tra lại",
     "CURRENCY_CODE_TAKEN": "Mã loại tiền {{code}} đã có. Hãy nhập mã loại tiền khác",
     "CURRENCY_BASE_ONLY_VND": "Đồng tiền hạch toán đã là VND. Hãy bỏ đánh dấu đồng tiền hạch toán",
