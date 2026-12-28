@@ -299,10 +299,13 @@ describe('an account saved since its dialog was opened (US-23, FIN-02 2.3 dòng 
 
     expect(form).toBeInTheDocument();
     expect(within(form).getByLabelText(/^Tên tiếng Anh/)).toHaveValue('Outside services');
-    await userEvent.type(within(form).getByLabelText(/^Số hiệu/), '64171');
+    // The form starts the code with the one of the parent.
+    await userEvent.type(within(form).getByLabelText(/^Số hiệu/), '1');
     await userEvent.type(within(form).getByLabelText(/^Tên tài khoản/), 'Chi phí khác');
     await clickIn(form, 'Lưu');
     expect(await within(form).findByText(REMOVED_TEXT)).toBeInTheDocument();
+    expect(within(form).getByLabelText(/^Số hiệu/)).toHaveValue('64171');
+    expect(within(form).getByLabelText(/^Tên tài khoản/)).toHaveValue('Chi phí khác');
     expect(within(form).getByLabelText(/^Tên tiếng Anh/)).toHaveValue('Outside services');
     await clickIn(form, 'Hủy');
     await waitFor(() => expect(detail).not.toBeInTheDocument());

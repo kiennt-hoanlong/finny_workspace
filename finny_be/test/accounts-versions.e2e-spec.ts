@@ -546,8 +546,16 @@ describe('Accounts changed since they were read (e2e, US-23)', () => {
       await done(remove(ktm1, ownId));
       replies.push(await addChild(ktt1, ownId, '641721', own));
 
-      expect(replies.map(({ status }) => status)).toEqual([404, 404, 404]);
-      replies.forEach(({ body }) => expect(JSON.stringify(body)).not.toContain(ktm1.name));
+      const { NotFound } = EApiErrorCode;
+      expect(replies.map(({ status, code }) => [status, code])).toEqual([
+        [404, NotFound],
+        [404, NotFound],
+        [404, NotFound],
+      ]);
+      replies.forEach(({ body }) => {
+        expect(JSON.stringify(body)).not.toContain(ktm1.name);
+        expect(JSON.stringify(body)).not.toContain('64172');
+      });
     });
 
     it('R04 an own account of another company is not found, there or deleted', async () => {
