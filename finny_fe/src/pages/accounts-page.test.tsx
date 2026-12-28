@@ -471,6 +471,45 @@ describe('Hệ thống tài khoản (FIN-02 UC 4.1, 4.2)', () => {
       expect(patched).not.toHaveBeenCalled();
     });
 
+    it('asks for the regulation afresh once the lock was put back and lifted again', async () => {
+      server.use(
+        http.get('*/api/backend/accounting-regulations/options', () => HttpResponse.json([])),
+      );
+      renderAccounts({ chart: [makeAccount({ postingLocked: true, parentId: null })] });
+      await userEvent.click(within(await select('6417')).getByRole('button', { name: 'Sửa' }));
+      const dialog = await screen.findByRole('dialog');
+      const lock = within(dialog).getByRole('switch', { name: 'Khóa ghi sổ' });
+      await userEvent.click(lock);
+      await userEvent.click(within(dialog).getByRole('button', { name: 'Lưu' }));
+      await within(dialog).findByText(/^Chưa chọn quy chế/);
+
+      await userEvent.click(lock);
+      await userEvent.click(lock);
+
+      expect(
+        await within(dialog).findByRole('combobox', {
+          name: 'Quy chế làm căn cứ bỏ khóa ghi sổ',
+        }),
+      ).not.toBeInvalid();
+      expect(within(dialog).queryByText(/^Chưa chọn quy chế/)).not.toBeInTheDocument();
+    });
+
+    it('drops what the backend said once the form refuses the next "Lưu" itself', async () => {
+      server.use(http.patch('*/api/backend/accounts/:id', () => HttpResponse.error()));
+      renderAccounts({ chart: [makeAccount({ parentId: null })] });
+      await userEvent.click(within(await select('6417')).getByRole('button', { name: 'Sửa' }));
+      const dialog = await screen.findByRole('dialog');
+      await userEvent.type(within(dialog).getByLabelText('Tên tài khoản'), ' mới');
+      await userEvent.click(within(dialog).getByRole('button', { name: 'Lưu' }));
+      const lost = await within(dialog).findByText(/^Không kết nối được/);
+
+      await userEvent.clear(within(dialog).getByLabelText('Tên tài khoản'));
+      await userEvent.click(within(dialog).getByRole('button', { name: 'Lưu' }));
+
+      expect(await within(dialog).findByText(/^Chưa nhập Tên tài khoản/)).toBeInTheDocument();
+      expect(lost).not.toBeInTheDocument();
+    });
+
     it('H09 names the parent and keeps its dimensions on when a filter hides it', async () => {
       const parent = makeAccount({ id: 'a-641', code: '641', parentId: null, level: 1 });
       const child = makeAccount({ parentId: 'a-641', status: ECatalogStatus.Inactive });

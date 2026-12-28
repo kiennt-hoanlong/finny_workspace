@@ -1,3 +1,5 @@
+import { useState } from 'react';
+
 import { EApiErrorCode } from '@finny/shared';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router';
@@ -51,9 +53,18 @@ const AccountForm = <TOutput,>({
   const companyName = useSessionQuery().data?.activeCompany?.name ?? '';
   const canChangePolicy = useAccountPolicyRight(form.watch('scope'));
   const isCodeTaken = hasErrorCode(error, EApiErrorCode.AccountCodeTaken);
+  // The form refused the last "Lưu" itself: what the backend said before is no longer about it.
+  const [isRefusedHere, setIsRefusedHere] = useState(false);
+  const handleSubmit = form.handleSubmit(
+    (values) => {
+      setIsRefusedHere(false);
+      onSave(values);
+    },
+    () => setIsRefusedHere(true),
+  );
 
   return (
-    <form noValidate className={styles.dialogForm} onSubmit={form.handleSubmit(onSave)}>
+    <form noValidate className={styles.dialogForm} onSubmit={handleSubmit}>
       <DialogHeader>
         <DialogTitle>{title}</DialogTitle>
       </DialogHeader>
@@ -65,7 +76,9 @@ const AccountForm = <TOutput,>({
         isEdit={isEdit}
         parent={parent}
       />
-      {error && !isCodeTaken ? <Callout title={errorText(error)} tone="destructive" /> : null}
+      {error && !isCodeTaken && !isRefusedHere ? (
+        <Callout title={errorText(error)} tone="destructive" />
+      ) : null}
       <DialogFooter>
         <Button onClick={onClose} type="button" variant="outline">
           {t('action.cancel')}
