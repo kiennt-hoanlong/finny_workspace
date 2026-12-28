@@ -46,6 +46,9 @@ const GBN = makeVoucherTypeDetail({
   hasDocuments: false,
 });
 
+/** The title of the 3b dialog. */
+const HELD = 'Chưa có quy chế về chứng từ';
+
 const refuse = (code: EApiErrorCode, mentions: string[] = []) =>
   HttpResponse.json({ code, message: 'refused', mentions }, { status: 409 });
 
@@ -449,6 +452,62 @@ describe('Loại chứng từ, the detail (FIN-02 UC 4.10 bước 2 to 6)', () =
         acknowledgeMissingRegulation: true,
         isDeclaringRegulation: true,
       });
+    });
+
+    it('US-22 R04 a lost connection after "Vẫn lưu" closes 3b, keeps the form, and starts over', async () => {
+      const { db } = renderType(TU);
+      let isOffline = true;
+      server.use(
+        http.patch('*/api/backend/voucher-types/vt-tu', async ({ request }) => {
+          const body = (await request.json()) as Record<string, unknown>;
+          db.bodies.push(body);
+          if (body.acknowledgeMissingRegulation !== true) {
+            return refuse(EApiErrorCode.VoucherTypeRegulationMissing, ['0', 'Hoàn Long']);
+          }
+          return isOffline
+            ? HttpResponse.error()
+            : HttpResponse.json({ ...TU, isCustomForm: true });
+        }),
+      );
+      await pressEdit();
+      await choose('Mẫu tự thiết kế', 'Có');
+      await press('Lưu');
+      await press('Vẫn lưu', await screen.findByRole('dialog', { name: HELD }));
+
+      expect(await screen.findByText(/^Không kết nối được tới/)).toBeInTheDocument();
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+      expect(screen.getByRole('combobox', { name: 'Mẫu tự thiết kế' })).toHaveTextContent('Có');
+
+      isOffline = false;
+      await press('Lưu');
+      const again = await screen.findByRole('dialog', { name: HELD });
+      expect(db.bodies.at(-1)).not.toHaveProperty('acknowledgeMissingRegulation');
+      await press('Vẫn lưu', again);
+
+      expect(await screen.findByText('Đã lưu loại chứng từ TU')).toBeInTheDocument();
+    });
+
+    it('US-22 R05 a refusal after "Khai báo quy chế" shows under its field and stays here', async () => {
+      const { router } = renderType(null);
+      server.use(
+        http.post('*/api/backend/voucher-types', async ({ request }) => {
+          const body = (await request.json()) as Record<string, unknown>;
+          return body.acknowledgeMissingRegulation === true
+            ? refuse(EApiErrorCode.VoucherTypeCodeTaken, ['GBN'])
+            : refuse(EApiErrorCode.VoucherTypeRegulationMissing, ['0', 'Hoàn Long']);
+        }),
+      );
+      await fillNewType();
+      await choose('Mẫu tự thiết kế', 'Có');
+      await press('Lưu');
+      await press('Khai báo quy chế', await screen.findByRole('dialog', { name: HELD }));
+
+      expect(
+        await screen.findByText('Mã loại chứng từ GBN đã có. Hãy nhập mã loại chứng từ khác'),
+      ).toBeInTheDocument();
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+      expect(screen.getByLabelText('Mã loại chứng từ')).toHaveValue('GBN');
+      expect(router.state.location.pathname).toBe(`${LIST}/new`);
     });
 
     it('E15 shows Sửa of the rules but no add or delete to whoever may only edit', async () => {

@@ -32,6 +32,8 @@ import type {
   ICashFlowMappingInput,
 } from '@finny/shared';
 
+import type { ICashFlowMappingFormValues } from '../schemas';
+
 interface ICashFlowMappingFormDialogProps {
   /** The row to edit; `null` adds one. */
   row: ICashFlowMapping | null;
@@ -54,11 +56,14 @@ const CashFlowMappingForm = ({ row, choices, onClose, onSaved }: ICashFlowMappin
   const update = useUpdateMappingMutation(onSaved);
   const [isAskingToLeave, setIsAskingToLeave] = useState(false);
   const save = row ? update : create;
-  const errors = useCashFlowMappingFieldErrors(save.error);
+  // What the last "Lưu" sent, so a refusal under a field goes once that field changes.
+  const [sentValues, setSentValues] = useState<ICashFlowMappingFormValues | null>(null);
+  const errors = useCashFlowMappingFieldErrors(form, save.error, sentValues);
   // Read during render: react-hook-form only tracks the parts of formState read here.
   const { isDirty } = form.formState;
 
   const handleSave = (input: ICashFlowMappingInput): void => {
+    setSentValues(form.getValues());
     if (row) update.mutate({ id: row.id, input: { ...input, expectedUpdatedAt: row.updatedAt } });
     else create.mutate(input);
   };

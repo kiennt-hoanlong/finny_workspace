@@ -1,5 +1,4 @@
 import {
-  CASH_SOURCE_CODE_PATTERN,
   DEFAULT_SUGGESTED_PATTERN,
   EAuditModule,
   ECatalogStatus,
@@ -13,6 +12,7 @@ import {
   NUMBERING_SEQ_LENGTH_MAX,
   NUMBERING_SEQ_LENGTH_MIN,
   VOUCHER_TYPE_CODE_MAX_LENGTH,
+  VOUCHER_TYPE_CODE_PATTERN,
   VOUCHER_TYPE_NAME_MAX_LENGTH,
   VOUCHER_TYPE_TT99_FORM_MAX_LENGTH,
 } from '@finny/shared';
@@ -155,7 +155,7 @@ export const voucherTypeFormSchema = z
       .trim()
       .min(1, { error: 'error.codeRequired' })
       .max(VOUCHER_TYPE_CODE_MAX_LENGTH, { error: 'error.codeTooLong' })
-      .regex(CASH_SOURCE_CODE_PATTERN, { error: 'error.codeChars' }),
+      .regex(VOUCHER_TYPE_CODE_PATTERN, { error: 'error.codeChars' }),
     name: z
       .string()
       .trim()

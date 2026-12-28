@@ -52,10 +52,19 @@ export const useVoucherTypeSave = (
   const update = useUpdateVoucherTypeMutation(handleSaved);
   const mutation = type ? update : create;
 
+  /** The held save failed for another reason: back to the form, which says it; "Lưu" starts over. */
+  const dropHeldSave = (): void => {
+    setHeld(null);
+    choice.current = null;
+  };
+
   const send = (input: IVoucherTypeInput): void => {
     const onError = (error: unknown): void => {
-      if (!hasErrorCode(error, EApiErrorCode.VoucherTypeRegulationMissing)) return;
-      setHeld({ input, missing: readMissingRegulation(error.mentions) });
+      if (hasErrorCode(error, EApiErrorCode.VoucherTypeRegulationMissing)) {
+        setHeld({ input, missing: readMissingRegulation(error.mentions) });
+      } else {
+        dropHeldSave();
+      }
     };
     if (type) update.mutate({ id: type.id, input }, { onError });
     else create.mutate(input, { onError });

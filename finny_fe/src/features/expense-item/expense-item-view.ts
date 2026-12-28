@@ -142,6 +142,11 @@ export const getSuggestedCostAccount = (element: ECostElement): string =>
 export const isProjectCostItem = (item: Pick<IExpenseItem, 'code' | 'isSystem'>): boolean =>
   item.isSystem && item.code === PROJECT_COST_ITEM_CODE;
 
+/** QT-41 b, d: a group, an item not deductible and the ones Finny loads need no document. */
+export const needsRequiredDocument = (
+  item: Pick<IExpenseItem, 'level' | 'isDeductible' | 'isSystem'>,
+): boolean => item.level === 2 && item.isDeductible && !item.isSystem;
+
 /** A choice of "Tài khoản chi phí gợi ý": a shared account (QT-04), by code. */
 export interface IAccountChoice {
   id: string;

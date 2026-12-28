@@ -26,6 +26,7 @@ import styles from './report-line.module.css';
 import type { IReportLine, IReportLineAccount, IReportLineAccountInput } from '@finny/shared';
 
 import type { TAccountRow } from '../report-line-view';
+import type { IReportLineAccountFormValues } from '../schemas';
 
 interface IReportLineFormDialogProps {
   line: IReportLine;
@@ -50,11 +51,14 @@ const ReportLineForm = ({ line, row, accounts, onClose, onSaved }: IReportLineFo
   const update = useUpdateReportLineAccountMutation(onSaved);
   const [isAskingToLeave, setIsAskingToLeave] = useState(false);
   const save = row ? update : create;
-  const errors = useReportLineFieldErrors(form, save.error);
+  // What the last "Lưu" sent, so a refusal under a field goes once that field changes.
+  const [sentValues, setSentValues] = useState<IReportLineAccountFormValues | null>(null);
+  const errors = useReportLineFieldErrors(form, save.error, sentValues);
   // Read during render: react-hook-form only tracks the parts of formState read here.
   const { isDirty } = form.formState;
 
   const handleSave = (input: IReportLineAccountInput): void => {
+    setSentValues(form.getValues());
     if (row) {
       update.mutate({
         lineId: line.id,

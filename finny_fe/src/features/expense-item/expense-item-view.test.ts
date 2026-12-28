@@ -17,6 +17,7 @@ import {
   getSharedAccountChoices,
   getSuggestedCostAccount,
   isProjectCostItem,
+  needsRequiredDocument,
   pickChoice,
   splitRefusal,
 } from './expense-item-view';
@@ -290,5 +291,16 @@ describe('composeExpensePlace (QT-93 a, b)', () => {
   it('a group the filter no longer shows gives way to the row below', () => {
     const items = [...ROWS, row({ code: 'XE', status: Inactive })];
     expect(place('deleted', itemOf('VP-CU'), { status: Inactive }, items).selected).toBe('XE');
+  });
+});
+
+describe('needsRequiredDocument (QT-41 b, d)', () => {
+  it.each([
+    ['a group', { level: 1 }, false],
+    ['a deductible item', { level: 2 }, true],
+    ['an item not deductible', { level: 2, isDeductible: false }, false],
+    ['an item Finny loads', { level: 2, isSystem: true }, false],
+  ])('%s: %o gives %s', (_name, overrides, expected) => {
+    expect(needsRequiredDocument(row(overrides))).toBe(expected);
   });
 });
