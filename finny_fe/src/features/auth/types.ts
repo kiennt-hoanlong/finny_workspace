@@ -74,7 +74,10 @@ export interface IConfirmPasswordDialogProps {
 /** What asking about the session on a navigation came to (FIN-01 UC 4.1, 6a). */
 export const ESessionCheck = {
   Live: 'LIVE',
-  /** Refused: whoever listens to `onSessionEnd` is on the way to the login page. */
+  /**
+   * Refused: whoever listens to `onSessionEnd` is on the way to the login page. Or of another user
+   * by now: `RequireAuth` covers the tab.
+   */
   Ended: 'ENDED',
   /** Live, and limited to the profile: `useResignedSession` marks the session so. */
   Resigned: 'RESIGNED',

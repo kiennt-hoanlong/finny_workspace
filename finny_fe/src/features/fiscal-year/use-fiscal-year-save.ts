@@ -2,6 +2,8 @@ import { useRef } from 'react';
 
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 
+import { holdSessionUser } from '@/lib';
+
 import { createFiscalYear, updateFiscalYear, uploadFiscalYearFile } from './api';
 import { composeCreateInput, composeUpdateInput } from './fiscal-year-view';
 import { STALE_AFTER_WRITE } from './queries';
@@ -81,8 +83,14 @@ export const useFiscalYearSave = (
     { values, isConfirmed }: ISaveVariables,
     approval?: IApprovalSendInput,
   ) => {
+    const isSameUser = holdSessionUser();
+    const stopIfUserChanged = (): void => {
+      if (!isSameUser()) throw new Error('Another user logged in on this tab during the save');
+    };
     const taxNoticeFileId = await resolveFileId(values.taxNoticeFile);
+    stopIfUserChanged();
     const fsFileId = await resolveFileId(values.fsFile);
+    stopIfUserChanged();
     return write(values, { taxNoticeFileId, fsFileId }, { isConfirmed, approval });
   };
   const refresh = async () => {

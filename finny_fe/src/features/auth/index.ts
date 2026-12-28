@@ -9,6 +9,7 @@ export * from './use-password-confirmation';
 export * from './use-refused-reads';
 export * from './use-resigned-session';
 export * from './use-session-end';
+export * from './use-session-user';
 export * from './use-working-company';
 export * from './queries';
 export * from './schemas';

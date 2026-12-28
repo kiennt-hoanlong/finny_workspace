@@ -10,12 +10,14 @@ import type { ISessionEndNote, TAuthUser } from './types';
 
 /**
  * Publishes the new session to mounted observers and drops everything the old one had cached. A
- * login also makes the tab forget the session that ended before it.
+ * login also makes the tab forget the session that ended before it. Either way the tab is no longer
+ * open for a user someone else has taken the place of.
  */
 export const setSession = (queryClient: QueryClient, user: TAuthUser | null): void => {
   queryClient.setQueryData(authKeys.session, user);
   endSessionElsewhere();
   if (user) queryClient.setQueryData(authKeys.sessionEnd, null);
+  queryClient.setQueryData(authKeys.sessionUserChanged, false);
   queryClient.removeQueries({ predicate: ({ queryKey }) => queryKey[0] !== authKeys.all[0] });
   queryClient.removeQueries({ queryKey: authKeys.companies });
 };

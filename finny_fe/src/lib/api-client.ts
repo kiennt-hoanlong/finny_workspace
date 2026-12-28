@@ -6,6 +6,7 @@ import { BACKEND_PROXY_PATH, BFF_AUTH_ENDPOINTS } from './endpoints';
 import { readBlob, readFileName, readResponse, readResponseAs, withJsonHeaders } from './http';
 import { rejectAsNetworkError } from './network-error';
 import { ESessionRefresh, readSessionEnd, refreshSession, setSessionEnd } from './session-refresh';
+import { isSessionOfOtherUser, withSessionUser } from './session-user';
 import { learnWorkingCompanyMove, withWorkingCompany } from './working-company';
 
 import type { z } from 'zod';
@@ -30,8 +31,8 @@ export interface IApiRequestInit extends RequestInit {
  * A write that timed out may still have been carried out, so nothing here sends it again; a query
  * is retried by the query client like any other failure.
  */
-const send = async (url: string, request?: IApiRequestInit): Promise<Response> => {
-  const { timeoutMs = REQUEST_TIMEOUT_MS, ...init } = request ?? {};
+const fetchInTime = async (url: string, request: IApiRequestInit): Promise<Response> => {
+  const { timeoutMs = REQUEST_TIMEOUT_MS, ...init } = request;
   const headers = withJsonHeaders(init);
   const controller = new AbortController();
   const timer = setTimeout(() => {
@@ -55,14 +56,12 @@ const send = async (url: string, request?: IApiRequestInit): Promise<Response> =
   }
 };
 
-const requestRefresh = async (): Promise<Response> =>
-  send(BFF_AUTH_ENDPOINTS.refresh, { method: 'POST', body: '{}' });
-
 type TSessionListener = () => void;
 
 const sessionEndListeners = new Set<TSessionListener>();
 const passwordChangeListeners = new Set<TSessionListener>();
 const resignedListeners = new Set<TSessionListener>();
+const sessionUserListeners = new Set<TSessionListener>();
 
 const listenWith =
   (listeners: Set<TSessionListener>) =>
@@ -94,6 +93,30 @@ export const onPasswordChangeRequired = listenWith(passwordChangeListeners);
 export const onResignedProfileOnly = listenWith(resignedListeners);
 
 /**
+ * Calls `listener` whenever the server of this app refuses a request because the session of the
+ * browser belongs to another user than the one this tab is open for: someone else has logged in, in
+ * another tab. Returns the function that stops listening.
+ */
+export const onSessionUserChanged = listenWith(sessionUserListeners);
+
+/**
+ * Every request goes through here. It carries the user this tab is open for, and a refusal because
+ * the session is of someone else is told to the `onSessionUserChanged` listeners here, whichever
+ * call it answers: the refresh and the calls of `bffClient` included.
+ */
+const send = async (url: string, init: IApiRequestInit = {}): Promise<Response> => {
+  const request = withSessionUser(init);
+  const response = await fetchInTime(url, request);
+  if (await isSessionOfOtherUser(response, request)) {
+    sessionUserListeners.forEach((listener) => listener());
+  }
+  return response;
+};
+
+const requestRefresh = async (): Promise<Response> =>
+  send(BFF_AUTH_ENDPOINTS.refresh, { method: 'POST', body: '{}' });
+
+/**
  * Browser → this app's own server (login, logout). No refresh-and-retry.
  * The response is checked against `schema`, like every response: it is external data.
  */
@@ -110,7 +133,11 @@ export const bffClient = async <TSchema extends z.ZodType>(
 const sendToBackend = async (path: string, init?: IApiRequestInit): Promise<Response> => {
   const url = `${BACKEND_PROXY_PATH}${path}`;
   const { timeoutMs, ...fetchInit } = init ?? {};
-  const request: IApiRequestInit = { ...withWorkingCompany(fetchInit), timeoutMs };
+  // Both marks are taken once: sent again, the request is still of the same user and company.
+  const request: IApiRequestInit = withSessionUser({
+    ...withWorkingCompany(fetchInit),
+    timeoutMs,
+  });
   const first = await send(url, request);
   if (first.status !== 401) return first;
 

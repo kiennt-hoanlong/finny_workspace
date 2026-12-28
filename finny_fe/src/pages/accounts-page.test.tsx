@@ -18,6 +18,7 @@ import { RouterProvider } from 'react-router/dom';
 
 import { accountKeys } from '@/features/account';
 import { I18nProvider } from '@/i18n';
+import { setSessionUserReader } from '@/lib';
 import {
   hoanLongFixture,
   makeAccount,
@@ -1078,6 +1079,36 @@ describe('Hệ thống tài khoản (FIN-02 UC 4.1, 4.2)', () => {
         await screen.findByText('Bạn không có quyền làm việc này. Hãy liên hệ quản trị viên'),
       ).toBeInTheDocument();
       expect(screen.queryByText('Đã xuất 3 tài khoản ra Excel')).not.toBeInTheDocument();
+    });
+
+    it('has nothing logged once another user logged in on the tab (FIN-01 QT-08 d)', async () => {
+      let userId = 'u-1';
+      const logged = vi.fn();
+      server.use(
+        http.post('*/api/backend/accounts/export', () => {
+          userId = 'u-2';
+          return HttpResponse.json({
+            companyName: 'HL',
+            exportedAt: '2027-01-05T02:15:00.000Z',
+            exportedBy: 'KT',
+            rows: CHART,
+          });
+        }),
+        http.post('*/api/backend/accounts/export/done', () => {
+          logged();
+          return new HttpResponse(null, { status: 204 });
+        }),
+      );
+      renderAccounts();
+
+      const button = await screen.findByRole('button', { name: 'Xuất ra Excel' });
+      const stop = setSessionUserReader(() => userId);
+      await userEvent.click(button);
+
+      await waitFor(() => expect(writer.toFile).toHaveBeenCalledTimes(1));
+      await waitFor(() => expect(button).toBeEnabled());
+      expect(logged).not.toHaveBeenCalled();
+      stop();
     });
 
     it('R13 says 6b when the file fails, and has nothing logged', async () => {

@@ -7,6 +7,7 @@ import {
   getErrorTextKey,
   getVnTodayIso,
   hasErrorCode,
+  holdSessionUser,
   isConnectionLost,
   saveWorkbook,
 } from '@/lib';
@@ -47,6 +48,7 @@ export const useMisaAccountExport = (
   };
 
   const run = async (filter: IMisaAccountListFilter): Promise<void> => {
+    const isSameUser = holdSessionUser();
     const file = await readRows(filter);
     try {
       await saveWorkbook(
@@ -57,6 +59,7 @@ export const useMisaAccountExport = (
       showToast(t('error.exportFailed'), 'destructive');
       return;
     }
+    if (!isSameUser()) return;
     await record(filter).then(
       () => showToast(t('notice.exported', { count: file.rows.length })),
       showLogFailure,

@@ -6,6 +6,7 @@ import { authRoutes } from './auth-routes';
 import { forwardToBackend, limitBackendBody } from './backend-proxy';
 import { logger } from './logger';
 import { assignRequestId, respondWithError } from './request-context';
+import { refuseOtherUser } from './session-user';
 
 import type { IAppEnv } from './request-context';
 
@@ -33,7 +34,7 @@ export const createApp = (): Hono<IAppEnv> => {
 
   app.get('/api/health', (context) => context.json({ status: 'ok', uptime: process.uptime() }));
   app.route('/api/auth', authRoutes);
-  app.all(`${BACKEND_PROXY_PATH}/*`, limitBackendBody, forwardToBackend);
+  app.all(`${BACKEND_PROXY_PATH}/*`, refuseOtherUser, limitBackendBody, forwardToBackend);
   app.all('/api/*', (context) => respondWithError(context, 404, 'Not found'));
 
   return app;

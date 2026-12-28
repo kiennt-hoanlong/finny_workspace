@@ -1,0 +1,5 @@
+.notice {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mindra-space-4);
+}

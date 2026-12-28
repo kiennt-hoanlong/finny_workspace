@@ -164,6 +164,8 @@ page / component → hooks.ts → queries.ts → api.ts → apiClient (lib) → 
 
 Component và hook không gọi `fetch` hay `apiClient` trực tiếp. Chỉ `api.ts` của feature được import `apiClient` và `bffClient`, và chỉ `src/lib` được gọi `fetch` **(lint)**. Nhờ vậy path của backend chỉ nằm trong `api.ts`. Path mà `server/` cũng dùng thì khai ở `lib/endpoints.ts`.
 
+Mọi lời gọi qua `apiClient`, `apiFileClient`, `apiNamedFileClient` và `bffClient` tự mang id của người mà tab đang mở (header `x-session-user`, `SESSION_USER_HEADER`). Các tab dùng chung cookie, nên khi người khác đã đăng nhập ở tab khác thì `server/` từ chối bằng 409 `SESSION_USER_CHANGED` và `RequireAuth` che cả khung **(test)**. Feature không gắn header này và không xử lý mã này. Liên kết `<a href>` tới `/api/backend/` không mang được header nên không được bảo vệ: chỉ dùng cho lời đọc.
+
 ### Các tầng và chiều import (lint)
 
 ```
@@ -286,6 +288,8 @@ return <div>{canEdit ? <EditButton /> : null}</div>;
 - Mọi lời gọi sang backend đi qua `requestBackend`: nó gắn Bearer token, IP của trình duyệt và request id, và đặt thời gian chờ `BACKEND_TIMEOUT_MS`. Quá thời gian thì trả 504, không gọi lại.
 - Lỗi do chính server này trả dùng `respondWithError`, để trình duyệt đọc mọi lỗi theo cùng một hình dạng. Lỗi của backend được chuyển tiếp nguyên vẹn.
 - Token chỉ nằm trong cookie httpOnly và trong `server/`. Không trả token về trình duyệt.
+- Route nào dùng token trong cookie thay cho người gọi thì đặt `refuseOtherUser` (`server/session-user.ts`) trước hàm xử lý, và trước khi đọc thân yêu cầu. Nó so `x-session-user` với người dùng trong mọi cookie token của chính yêu cầu đó; khác thì 409, không gọi backend, không đụng cookie. Yêu cầu không có header thì đi qua. Đăng nhập và đăng xuất không so: hai việc này phải chạy được dù cookie là của ai **(test)**.
+- Trả lời 401 chỉ xóa cookie khi yêu cầu có mang cookie token: trả lời về trễ không được xóa phiên của người vừa đăng nhập **(test)**.
 
 ### Thêm một màn hình gọi API
 

@@ -80,8 +80,7 @@ Story chạm vào code của TASK-1313 ở bốn chỗ và phải giữ nguyên 
 
 ## Giới hạn đã biết
 
-- **Hai người dùng chung một trình duyệt (tách sang story sau).** A đăng xuất ở thẻ 2, B đăng nhập ở thẻ 2: các thẻ dùng chung cookie nên thẻ 1 còn hiện dữ liệu của A, lời kiểm phiên nhận 204 của phiên B, và lệnh ghi từ thẻ 1 đi dưới tên B. Lỗi có từ trước story này.
-  - Đã thử chặn ở frontend (mã ngẫu nhiên của lần đăng nhập trong localStorage, thẻ lệch mã không gửi gì) rồi gỡ ra. Bài học: khung trang tự đọc lại số đề nghị chờ duyệt khi mở menu tài khoản và khi thẻ được đưa lên trước, lời đọc nền đó đẩy thẻ cũ về đăng nhập trước khi bấm được Đăng xuất, trong khi phiên của trình duyệt vẫn sống. Story sau nên cân nhắc để máy chủ so phiên của yêu cầu với phiên mà thẻ đang mở.
+- **Hai người dùng chung một trình duyệt:** đã sửa ở [US-17](../US-17-hai-nguoi-dung-chung-trinh-duyet/US-17-hai-nguoi-dung-chung-trinh-duyet.md) (28/12/2026). Máy chủ của giao diện so người dùng của thẻ với người dùng trong cookie của từng yêu cầu.
 
 ## Nguyên nhân bug và bài học
 

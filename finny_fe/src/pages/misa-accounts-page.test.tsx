@@ -11,6 +11,7 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 
+import { setSessionUserReader } from '@/lib';
 import {
   hoanLongFixture,
   makeAccount,
@@ -589,6 +590,23 @@ describe('Danh mục › Bảng tra tài khoản MISA cũ (FIN-02 UC 4.6)', () =
       expect(await screen.findByText('Đã xuất 1 dòng tra ra Excel')).toBeInTheDocument();
       expect(writer.toFile).toHaveBeenCalledTimes(1);
       expect(db.logged).toEqual(['?q=33&show=MISSING']);
+    });
+
+    it('has nothing logged once another user logged in on the tab (FIN-01 QT-08 d)', async () => {
+      const { db } = renderLookup();
+      const button = await screen.findByRole('button', { name: 'Xuất ra Excel' });
+      let userId = 'u-1';
+      const stop = setSessionUserReader(() => userId);
+      writer.toFile.mockImplementationOnce(async () => {
+        userId = 'u-2';
+      });
+
+      await userEvent.click(button);
+
+      await waitFor(() => expect(writer.toFile).toHaveBeenCalledTimes(1));
+      await waitFor(() => expect(button).toBeEnabled());
+      expect(db.logged).toEqual([]);
+      stop();
     });
 
     it('R25 writes no file for a filter without a row', async () => {

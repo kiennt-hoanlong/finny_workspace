@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { JOURNAL_ATTACHMENT_MAX_BYTES } from '@finny/shared';
 import { useTranslation } from 'react-i18next';
 
-import { getErrorTextKey, isApiError } from '@/lib';
+import { getErrorTextKey, holdSessionUser, isApiError } from '@/lib';
 
 import { useUploadJournalFileMutation } from '../../hooks';
 
@@ -115,10 +115,16 @@ export const useAttachmentUploads = ({
       ...current,
       ...accepted.map(({ key, file }) => ({ key, fileName: file.name })),
     ]);
-    void accepted.reduce(async (earlier, { key, file }) => {
-      await earlier;
-      await send(key, file);
-    }, Promise.resolve());
+    const isSameUser = holdSessionUser();
+    void accepted
+      .reduce(async (earlier, { key, file }) => {
+        await earlier;
+        if (isSameUser()) await send(key, file);
+      }, Promise.resolve())
+      .then(() => {
+        // What was left out because the user changed is on its way no more.
+        if (!isSameUser()) setUploading([]);
+      });
   };
 
   return {

@@ -103,6 +103,17 @@ describe('a refresh the backend refuses (R06)', () => {
     expect(response.status).toBe(401);
     await expect(response.json()).resolves.toMatchObject({ code: EApiErrorCode.Unauthenticated });
   });
+
+  // Its answer may arrive after someone logged in: it must not drop cookies the request never had.
+  it.each([
+    ['/api/auth/refresh', {}],
+    ['/api/auth/change-password', PASSWORDS],
+  ])('drops no cookie for a request that carried none: %s (E14)', async (path, body) => {
+    const response = await post(path, '', body);
+
+    expect(response.status).toBe(401);
+    expect(response.headers.getSetCookie()).toEqual([]);
+  });
 });
 
 describe('a refresh nobody can answer (R05)', () => {

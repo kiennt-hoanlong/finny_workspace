@@ -33,7 +33,8 @@ export type TSessionRefresh =
   | { outcome: typeof ESessionRefresh.Renewed }
   | { outcome: typeof ESessionRefresh.Refused; code: EApiErrorCode };
 
-const readRefusalCode = async (response: Response): Promise<EApiErrorCode | undefined> => {
+/** The code of a refusal; `undefined` when its body is cut off. Reads the body. */
+export const readRefusalCode = async (response: Response): Promise<EApiErrorCode | undefined> => {
   const error: unknown = await readResponse(response).catch((refusal: unknown) => refusal);
   return isApiError(error) ? error.code : undefined;
 };

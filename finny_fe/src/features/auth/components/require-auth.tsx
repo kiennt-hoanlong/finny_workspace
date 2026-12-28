@@ -14,6 +14,7 @@ import { useSessionQuery } from '../hooks';
 import { RefusalContext } from '../refusal-context';
 import { useResignedSession } from '../use-resigned-session';
 import { useSessionEndNote } from '../use-session-end';
+import { useIsSessionUserChanged } from '../use-session-user';
 import { NoPermissionDialog } from './no-permission-dialog';
 
 import type { ReactNode } from 'react';
@@ -28,6 +29,11 @@ interface IRequireAuthProps {
    * feature.
    */
   refusalReport?: ReactNode;
+  /**
+   * In the place of every page once someone else has logged in, in another tab. Passed in, since a
+   * feature does not import `components/`.
+   */
+  userChangedScreen?: ReactNode;
 }
 
 /**
@@ -43,17 +49,21 @@ interface IRequireAuthProps {
  * stays while they move between the pages, and ends where this guard does, at the login page.
  * A page that turns out closed to the user opens the same dialog through `useShowRefusal`, as it
  * leads to the home page.
+ * When someone else has logged in, in another tab, the frame, its dialogs and its reads all go at once,
+ * for `userChangedScreen`. The tab stays there until the user acts.
  * It only saves the visitor a page they cannot use: the backend checks all of this on every call.
  */
-export const RequireAuth = ({ refusalReport }: IRequireAuthProps) => {
+export const RequireAuth = ({ refusalReport, userChangedScreen }: IRequireAuthProps) => {
   const { isLimitedHere } = useResignedSession();
   const { pathname, search } = useLocation();
   const { data: user, isPending } = useSessionQuery();
   // In memory only, so that a reload or Back does not show the dialog again.
   const [refusal, setRefusal] = useState<IRefusal | null>(null);
   const sessionEnd = useSessionEndNote();
+  const isUserChanged = useIsSessionUserChanged();
 
   if (isPending) return null;
+  if (isUserChanged) return userChangedScreen;
   if (!user) {
     const loginPath = composeLoginPath(`${pathname}${search}`, sessionEnd?.reason);
     return (
