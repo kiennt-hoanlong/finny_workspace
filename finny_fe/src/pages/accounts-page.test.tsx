@@ -458,7 +458,7 @@ describe('Hệ thống tài khoản (FIN-02 UC 4.1, 4.2)', () => {
       await userEvent.clear(within(dialog).getByLabelText('Tên tài khoản'));
       await userEvent.click(within(dialog).getByRole('button', { name: 'Lưu' }));
 
-      // R41: the name and the regulation are said by one "Lưu".
+      // R91: the name and the regulation are said by one "Lưu".
       expect(await within(dialog).findByText(/^Chưa nhập Tên tài khoản/)).toBeInTheDocument();
       expect(
         within(dialog).getByRole('combobox', { name: 'Quy chế làm căn cứ bỏ khóa ghi sổ' }),
@@ -471,7 +471,7 @@ describe('Hệ thống tài khoản (FIN-02 UC 4.1, 4.2)', () => {
       expect(patched).not.toHaveBeenCalled();
     });
 
-    it('asks for the regulation afresh once the lock was put back and lifted again', async () => {
+    it('R92 asks for the regulation afresh once the lock was put back and lifted again', async () => {
       server.use(
         http.get('*/api/backend/accounting-regulations/options', () => HttpResponse.json([])),
       );
@@ -494,7 +494,7 @@ describe('Hệ thống tài khoản (FIN-02 UC 4.1, 4.2)', () => {
       expect(within(dialog).queryByText(/^Chưa chọn quy chế/)).not.toBeInTheDocument();
     });
 
-    it('drops what the backend said once the form refuses the next "Lưu" itself', async () => {
+    it('R93 drops what the backend said once the form refuses the next "Lưu" itself', async () => {
       server.use(http.patch('*/api/backend/accounts/:id', () => HttpResponse.error()));
       renderAccounts({ chart: [makeAccount({ parentId: null })] });
       await userEvent.click(within(await select('6417')).getByRole('button', { name: 'Sửa' }));

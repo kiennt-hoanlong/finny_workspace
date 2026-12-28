@@ -96,7 +96,7 @@ describe('Danh mục › Loại tiền (FIN-02 UC 4.13, issue #24 phần A)', ()
     expect(await rowOf('USD')).toHaveAttribute('aria-selected', 'true');
   });
 
-  it('R121 the code box stops at 3 characters and says when a paste was cut', async () => {
+  it('R131 the code box stops at 3 characters and says when a paste was cut', async () => {
     renderCurrencies([VND]);
     await rowOf('VND');
     await press('Thêm loại tiền');

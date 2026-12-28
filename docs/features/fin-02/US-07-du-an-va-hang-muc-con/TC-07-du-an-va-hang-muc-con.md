@@ -1,4 +1,4 @@
-Last run: 2026-12-28 (rà soát 28/12/2026: ô ngày không hợp lệ, case mới H25 đến H27, E27 đến E29, R51 đến R54). Trước đó: 2026-12-28 (giữ dữ liệu đang nhập 28/12/2026: case mới R50). Trước đó: 2026-12-28 (sửa lỗi rà soát 28/12/2026: case mới H24, E26). Trước đó: 2026-12-22
+Last run: 2026-12-28 (báo mọi ô sai cùng lúc: case mới R61). Trước đó: 2026-12-28 (rà soát 28/12/2026: ô ngày không hợp lệ, case mới H25 đến H27, E27 đến E29, R51 đến R54). Trước đó: 2026-12-28 (giữ dữ liệu đang nhập 28/12/2026: case mới R50). Trước đó: 2026-12-28 (sửa lỗi rà soát 28/12/2026: case mới H24, E26). Trước đó: 2026-12-22
 Last synced: 2026-12-28
 
 <!-- Mode: Mixed (Browser cho màn hình, Integration cho lệnh gửi thẳng, ô chọn FIN-13 và case đồng thời) -->
@@ -163,6 +163,7 @@ Dữ liệu của H25 đến H27, E27 đến E29, R51 đến R54 (rà soát 28/1
 | R52 | MSG-CHUNG-16 (rà soát 28/12/2026) | Sửa DA-01: gõ Ngày kết thúc 31/06/2027, Lưu | Bị từ chối, tên ô Ngày kết thúc; mở lại vẫn 30/06/2027 | PASS |  |
 | R53 | mục 6 dòng 8 (rà soát 28/12/2026) | Sửa DA-01: Ngày bắt đầu 31/06/2027 và Ngày kết thúc 31/04/2027, Lưu | Hai câu MSG-CHUNG-16, mỗi ô một câu đúng tên; không có câu so hai ngày | PASS | artifacts/R53-buoc-2-sua-du-an-hai-o-sai.png |
 | R54 | MSG-CHUNG-16 (rà soát 28/12/2026) | Sửa DA-01: gõ Ngày bắt đầu 29/02/2027, Lưu | Bị từ chối, tên ô Ngày bắt đầu | PASS |  |
+| R61 | Bảng 4.15 dòng 5, FIN-01 mục 6 dòng 8 (báo mọi ô sai cùng lúc, 28/12/2026) | Sửa dự án, máy chủ từ chối người quản lý vì không còn chọn được; lần khác từ chối vì bỏ trống Khách hàng (R17). Cách kiểm: Test (`projects-page.test.tsx`) | Ô Người quản lý dự án, ô Khách hàng đỏ, câu nằm dưới ô | PASS |  |
 
 ## Ảnh chụp
 
@@ -193,3 +194,4 @@ Dữ liệu của H25 đến H27, E27 đến E29, R51 đến R54 (rà soát 28/1
 - Rà soát 28/12/2026, ô ngày không hợp lệ (H25 đến H27, E27 đến E29, R51 đến R54):
   - Chạy trên Chrome với máy chủ và Postgres thật ngày 28/12/2026: R51, R53, E27, H26, H25 (chỉ Ngày kết thúc), H27. Các case khác chỉ có test tự động.
   - H27: ngày chọn từ lịch là 28/12/2026, trước Ngày bắt đầu của dữ liệu dựng, nên câu MSG-CHUNG-16 mất và hiện câu so hai ngày; phần lưu được kiểm bằng test tự động.
+- Báo mọi ô sai cùng lúc, 28/12/2026 (FIN-01 mục 6 dòng 8): chạy trên app dựng tại chỗ (Postgres 17, dữ liệu từ lệnh setup), Kế toán trưởng của Hoàn Long. Hạng mục con (R22) vốn đã báo đủ Mã, Tên, Loại chi phí cùng lúc, chỉ thêm test. Khách hàng, Người quản lý chỉ máy chủ biết còn chọn được hay không nên chỉ sửa viền đỏ.
