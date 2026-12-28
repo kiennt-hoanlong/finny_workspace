@@ -1,15 +1,19 @@
-import { EMAIL_MAX_LENGTH, PHONE_MAX_LENGTH, USER_NAME_MAX_LENGTH } from '@finny/shared';
+import {
+  EMAIL_MAX_LENGTH,
+  LOGIN_PASSWORD_MAX_LENGTH,
+  PHONE_MAX_LENGTH,
+  USER_NAME_MAX_LENGTH,
+} from '@finny/shared';
 import { useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 
-import { formatCompanyLabel } from '@/features/auth';
+import { formatCompanyLabel, PasswordInput } from '@/features/auth';
 import {
   Callout,
   cn,
   Field,
   FieldError,
   FieldLabel,
-  Input,
   LimitedInput,
   Select,
   SelectOption,
@@ -167,13 +171,14 @@ export const UserFormFields = ({
             <FieldLabel className={styles.required} htmlFor="user-password">
               {t('form.password')}
             </FieldLabel>
-            <Input
+            <PasswordInput
               aria-describedby="user-password-hint"
               aria-invalid={Boolean(errors.password)}
               aria-required="true"
               autoComplete="current-password"
+              fieldName={t('form.password')}
               id="user-password"
-              type="password"
+              maxLength={LOGIN_PASSWORD_MAX_LENGTH}
               {...form.register('password')}
             />
             <p className={cn(styles.hint, 'mindra-text-xs-regular')} id="user-password-hint">
