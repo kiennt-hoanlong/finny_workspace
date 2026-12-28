@@ -260,6 +260,17 @@ describe('composeExpensePlace (QT-93 a, b)', () => {
     });
   });
 
+  it('V18 a stopped item saved from its own page moves the filter to Ngừng dùng', () => {
+    expect(place('saved', itemOf('VP-CU'))).toEqual({ status: Inactive, selected: 'VP-CU' });
+  });
+
+  it('a group shown for the stopped item under it keeps the filter Ngừng dùng', () => {
+    expect(place('saved', itemOf('VP', { name: 'Văn phòng mới' }), { status: Inactive })).toEqual({
+      status: Inactive,
+      selected: 'VP',
+    });
+  });
+
   it('H14 a deleted item selects its group', () => {
     expect(place('deleted', itemOf('VP-THUE')).selected).toBe('VP');
   });

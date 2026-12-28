@@ -11,6 +11,7 @@ export * from './lost-read';
 export * from './network-error';
 export * from './parse-iso-day';
 export * from './query-client';
+export * from './refresh-after-write';
 export * from './schemas';
 export * from './role-name';
 export * from './session-refresh';

@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useQueryStates } from 'nuqs';
 
 import { accountListOptions } from '@/features/account';
+import { refreshAfterWrite } from '@/lib';
 
 import { createReportLineAccount, deleteReportLineAccount, updateReportLineAccount } from './api';
 import { SELECTED_REPORT_LINE_PARAM } from './config';
@@ -46,7 +47,7 @@ const useReportLineWrite = <TVariables, TData>(
   return useMutation({
     mutationFn,
     onSuccess: async (data) => {
-      await queryClient.invalidateQueries({ queryKey: reportLineKeys.all });
+      await refreshAfterWrite(queryClient, [reportLineKeys.all]);
       onDone(data);
     },
   });

@@ -4,6 +4,7 @@ import { isLooserControlLevel } from '@finny/shared';
 import { useQueryClient } from '@tanstack/react-query';
 
 import { usePasswordConfirmation } from '@/features/auth';
+import { refreshAfterWrite } from '@/lib';
 
 import { composeUpdateInput } from './account-view';
 import { updateAccountWithPassword } from './api';
@@ -58,7 +59,7 @@ export const useAccountEditSave = (
     mutationFn: async (input: IUpdateAccountInput, password: string) =>
       updateAccountWithPassword({ id: account.id, input }, password),
     onSuccess: (saved) => {
-      void queryClient.invalidateQueries({ queryKey: accountKeys.all });
+      void refreshAfterWrite(queryClient, [accountKeys.all]);
       onSaved(saved);
     },
     // Another password would not help: the form says why.

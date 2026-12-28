@@ -34,7 +34,7 @@ export const PolicyTab = ({ company, loading, renderError }: IPolicyTabProps) =>
   const canOpenYear = usePermission(EAuditModule.Fin02, EPermissionAction.Create);
 
   if (years.isPending) return loading;
-  if (years.isError) {
+  if (years.isLoadingError) {
     const requestId = isApiError(years.error) ? years.error.requestId : undefined;
     return renderError({
       onRetry: () => {

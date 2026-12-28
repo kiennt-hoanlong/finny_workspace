@@ -1,11 +1,13 @@
 import { composePermissionCode, EAuditModule, EPermissionAction } from '@finny/shared';
+import { QueryClient, QueryObserver } from '@tanstack/react-query';
 import { act, screen, waitFor } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
 
+import { refreshAfterWrite } from '@/lib';
 import { renderWithProviders, server, sessionUserFixture } from '@/test-utils';
 
 import { useIsApprovalParticipant, useSidebarModules } from './hooks';
-import { accessKeys } from './queries';
+import { accessKeys, screenCheckOptions } from './queries';
 
 import type { TAuthUser } from '@/features/auth';
 
@@ -65,4 +67,25 @@ describe('the data of the frame', () => {
     await act(async () => queryClient.invalidateQueries());
     expect(counter.reads).toBe(0);
   });
+});
+
+it('US-14 E02 a write does not ask again whether a screen may open: each refusal is logged', async () => {
+  const queryClient = new QueryClient();
+  const queryFn = vi.fn();
+  const { queryKey, meta } = screenCheckOptions({
+    path: '/catalogs/accounts',
+    module: EAuditModule.Fin02,
+    action: EPermissionAction.View,
+  });
+  new QueryObserver(queryClient, {
+    queryKey,
+    queryFn,
+    meta,
+    initialData: null,
+    staleTime: Infinity,
+  }).subscribe(vi.fn());
+
+  await refreshAfterWrite(queryClient);
+
+  expect(queryFn).not.toHaveBeenCalled();
 });

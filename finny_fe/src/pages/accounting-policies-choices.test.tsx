@@ -376,6 +376,21 @@ describe('Lựa chọn chính sách của một năm (FIN-02 UC 4.7 bước 3 đ
     expect(rowOf(THRESHOLD)).toHaveTextContent('20.000.000');
   });
 
+  it('US-14 keeps the values changed on the screen when the years cannot be read again', async () => {
+    const { queryClient } = await openChoices();
+    await changeThreshold();
+    const failed = vi.fn(() => HttpResponse.json({}, { status: 500 }));
+    server.use(http.get('*/api/backend/fiscal-years', failed));
+    await act(async () => {
+      await queryClient.invalidateQueries();
+      // The screen is told of the failure in the turn after.
+      await delay(10);
+    });
+
+    expect(failed).toHaveBeenCalled();
+    expect(rowOf(THRESHOLD)).toHaveTextContent('20.000.000');
+  });
+
   it('changes nothing while the year is being applied', async () => {
     await openChoices();
     server.use(

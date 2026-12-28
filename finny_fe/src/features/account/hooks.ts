@@ -2,6 +2,8 @@ import { ECatalogStatusFilter } from '@finny/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useQueryStates } from 'nuqs';
 
+import { refreshAfterWrite } from '@/lib';
+
 import {
   createAccount,
   deactivateAccount,
@@ -68,7 +70,7 @@ const useAccountWrite = <TVariables, TResult>(
   return useMutation({
     mutationFn,
     onSuccess: async (result) => {
-      await queryClient.invalidateQueries({ queryKey: accountKeys.all });
+      await refreshAfterWrite(queryClient, [accountKeys.all]);
       onDone?.(result);
     },
   });

@@ -162,4 +162,32 @@ describe('Hạng mục chi phí, trang của một hạng mục (Figma 673:15524
       search: `?status=INACTIVE&item=${active.id}`,
     });
   });
+
+  it.each([
+    ['H14 "Sửa"', 'Sửa', 'Tên hạng mục', 'Thuê kho cũ'],
+    ['H15 "Thêm hồ sơ"', 'Thêm hồ sơ', 'Tên hồ sơ', 'Biên bản bàn giao'],
+  ])('%s of a stopped item goes back to the tree on Ngừng dùng', async (_id, open, field, text) => {
+    stubModalDialogs();
+    const stopped = makeExpenseItem({ status: EExpenseItemStatus.Inactive, documents: [] });
+    const { router } = renderDetail(stopped);
+    server.use(
+      http.get('*/api/backend/accounts', () => HttpResponse.json([])),
+      http.patch('*/api/backend/expense-items/:id', () => HttpResponse.json(stopped)),
+    );
+
+    await userEvent.click(await screen.findByRole('button', { name: open }));
+    const dialog = screen.getByRole('dialog', { name: 'Sửa hạng mục VP-THUE' });
+    const box = within(dialog)
+      .getAllByRole('textbox', { name: new RegExp(`^${field}`) })
+      .at(-1) as HTMLElement;
+    await userEvent.clear(box);
+    await userEvent.type(box, text);
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Lưu' }));
+
+    expect(await screen.findByText('Đã lưu hạng mục VP-THUE')).toBeInTheDocument();
+    expect(router.state.location).toMatchObject({
+      pathname: '/catalogs/expense-items',
+      search: `?status=INACTIVE&item=${stopped.id}`,
+    });
+  });
 });

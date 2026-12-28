@@ -1,5 +1,7 @@
 import { keepPreviousData, queryOptions } from '@tanstack/react-query';
 
+import { KEPT_AFTER_WRITE } from '@/lib';
+
 import {
   getFiscalYear,
   getFiscalYearDefaults,
@@ -42,6 +44,8 @@ export const fiscalYearDefaultsOptions = () =>
   queryOptions({
     queryKey: fiscalYearKeys.defaults(),
     queryFn: async ({ signal }) => getFiscalYearDefaults(signal),
+    // The open form must not change under the user (`STALE_AFTER_WRITE`).
+    meta: KEPT_AFTER_WRITE,
     staleTime: 0,
     gcTime: 0,
   });

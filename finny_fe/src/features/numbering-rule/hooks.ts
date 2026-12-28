@@ -1,6 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useQueryStates } from 'nuqs';
 
+import { refreshAfterWrite } from '@/lib';
+
 import {
   changeNumberingRuleFromDate,
   checkNumberingRuleChange,
@@ -24,7 +26,7 @@ export const useVoucherTypeNumberingQuery = (id: string | null) =>
 /** Reads every filter of the screen again after a write. */
 const useRefreshNumbering = () => {
   const queryClient = useQueryClient();
-  return async () => queryClient.invalidateQueries({ queryKey: numberingRuleKeys.all });
+  return async () => refreshAfterWrite(queryClient, [numberingRuleKeys.all]);
 };
 
 /** `onDone` once the screen is read again, with the row as the backend left it and the body. */
