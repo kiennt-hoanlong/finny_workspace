@@ -1659,7 +1659,7 @@ describe('ImportPartnersPage, choosing for a row', () => {
       EApiErrorCode.PermissionDenied,
       403,
       'No, create a new one',
-      'You do not have permission to do this.',
+      'You do not have permission to do this. Contact your administrator',
     ],
     [
       EApiErrorCode.PartnerMerged,
@@ -1744,7 +1744,7 @@ describe('ImportPartnersPage, choosing for a row', () => {
     await userEvent.click(dialog.getByRole('button', { name: 'Skip row' }));
 
     expect(await dialog.findByRole('alert')).toHaveTextContent(
-      'You do not have permission to do this.',
+      'You do not have permission to do this. Contact your administrator',
     );
   });
 

@@ -1,6 +1,6 @@
 import { EApiErrorCode } from '@finny/shared';
 
-import { getErrorTextKey, isApiError, pickMentionValues } from '@/lib';
+import { getWriteErrorText, isApiError, pickMentionValues } from '@/lib';
 
 import type { TFunction } from 'i18next';
 
@@ -35,7 +35,7 @@ export const getCurrencyErrorText = (
   error: unknown,
   { t, tAccount, tCommon, companyName, isAdministrator }: ICurrencyErrorTextContext,
 ): string => {
-  if (!isApiError(error)) return tCommon(getErrorTextKey(error));
+  if (!isApiError(error)) return getWriteErrorText(error, tCommon);
   const mentions = CURRENCY_MENTIONS[error.code];
   if (mentions) return t(`error.${error.code}`, pickMentionValues(error, mentions));
   if (error.code === EApiErrorCode.CompanyInactive) {
@@ -44,5 +44,5 @@ export const getCurrencyErrorText = (
   if (error.code === EApiErrorCode.PermissionDenied) {
     return isAdministrator ? tAccount('error.administrator') : tAccount('error.forbidden');
   }
-  return tCommon(getErrorTextKey(error));
+  return getWriteErrorText(error, tCommon);
 };

@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next';
 
 import { useWritePermission } from '@/features/access';
 import { useSessionQuery } from '@/features/auth';
-import { isApiError, useTreeFolds } from '@/lib';
+import { getErrorTextKey, isApiError, isConnectionLost, useTreeFolds } from '@/lib';
 import { Button, Callout, Card, cn } from '@mindra-ui';
 
 import { useAccountFilter, useAccountListQuery, useSelectedAccount } from '../hooks';
@@ -32,10 +32,17 @@ interface IAccountScreenProps {
 /** The sentence of the last export: how many accounts, 6a or 6b. */
 const useExportNotice = (exporter: ReturnType<typeof useAccountExport>): INotice | null => {
   const { t } = useTranslation('account');
+  const { t: tCommon } = useTranslation('common');
   const errorText = useAccountErrorText();
   if (exporter.failure?.step === 'write')
     return { text: t('error.exportFailed'), tone: 'destructive' };
-  if (exporter.failure) return { text: errorText(exporter.failure.error), tone: 'destructive' };
+  if (exporter.failure) {
+    const { step, error } = exporter.failure;
+    if (!isConnectionLost(error)) return { text: errorText(error), tone: 'destructive' };
+    // Nothing to save here: no file, or a file the user has and only its log is missing.
+    const text = step === 'read' ? t('error.exportFailed') : tCommon(getErrorTextKey(error));
+    return { text, tone: 'destructive' };
+  }
   if (exporter.exportedCount !== null) {
     return { text: t('notice.exported', { count: exporter.exportedCount }), tone: 'success' };
   }

@@ -1,6 +1,6 @@
 import { useTranslation } from 'react-i18next';
 
-import { Button, Callout, Dialog, DialogFooter, DialogHeader, DialogTitle } from '@mindra-ui';
+import { ReadFailureDialog } from '@/features/approval';
 
 import {
   useCreateSampleEntryMutation,
@@ -96,23 +96,24 @@ export const SampleEntryFormDialog = ({ entry, onClose, onSaved }: ISampleEntryF
   const expenseItems = useExpenseItemChoices(entry);
   const nextCode = useNextSampleEntryCodeQuery(entry === null);
   const reads = [accounts, voucherTypes, expenseItems, ...(entry ? [] : [nextCode])];
-  const failed = reads.find((read) => read.isError);
+  const failedReads = reads.filter((read) => read.isError);
+  const [failed] = failedReads;
+  const handleRetry = (): void => {
+    failedReads.forEach((read) => {
+      void read.refetch();
+    });
+  };
 
   if (failed) {
     return (
-      <Dialog open onOpenChange={onClose}>
-        <DialogHeader>
-          <DialogTitle>
-            {entry ? t('dialog.editTitle', { code: entry.code }) : t('dialog.addTitle')}
-          </DialogTitle>
-        </DialogHeader>
-        <Callout title={errorText(failed.error)} tone="destructive" />
-        <DialogFooter>
-          <Button onClick={onClose} variant="outline">
-            {t('action.close')}
-          </Button>
-        </DialogFooter>
-      </Dialog>
+      <ReadFailureDialog
+        closeLabel={t('action.close')}
+        describeError={errorText}
+        error={failed.error}
+        onClose={onClose}
+        onRetry={handleRetry}
+        title={entry ? t('dialog.editTitle', { code: entry.code }) : t('dialog.addTitle')}
+      />
     );
   }
   if (!accounts.data || !voucherTypes.data || !expenseItems.data) return null;

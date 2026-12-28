@@ -3,6 +3,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 
+import { ReadFailure } from '@/features/approval';
 import { hasErrorCode } from '@/lib';
 import {
   Button,
@@ -166,7 +167,13 @@ export const PeriodLockDialog = ({
       <DialogHeader>
         <DialogTitle>{t('periodLock.title')}</DialogTitle>
       </DialogHeader>
-      <Callout title={errorText(preview.error)} tone="destructive" />
+      <ReadFailure
+        describeError={errorText}
+        error={preview.error}
+        onRetry={() => {
+          void preview.refetch();
+        }}
+      />
       <DialogFooter>
         <Button onClick={onClose} variant="outline">
           {t('action.close')}

@@ -1,12 +1,6 @@
 import { EApiErrorCode } from '@finny/shared';
 
-import {
-  formatVnMomentText,
-  getErrorTextKey,
-  getFieldErrors,
-  isApiError,
-  isConnectionLost,
-} from '@/lib';
+import { formatVnMomentText, getFieldErrors, getWriteErrorText, isApiError } from '@/lib';
 
 import type { TFunction } from 'i18next';
 
@@ -62,8 +56,7 @@ export const getMisaAccountErrorText = (
   context: IMisaAccountErrorTextContext,
 ): string => {
   const { t, tAccount, tCommon, companyName, isAdministrator } = context;
-  if (isConnectionLost(error)) return t('error.connectionLost');
-  if (!isApiError(error)) return tCommon(getErrorTextKey(error));
+  if (!isApiError(error)) return getWriteErrorText(error, tCommon);
   const { code, mentions } = error;
   switch (code) {
     case EApiErrorCode.MisaAccountChanged:
@@ -75,14 +68,11 @@ export const getMisaAccountErrorText = (
     case EApiErrorCode.MisaAccountLocked:
     case EApiErrorCode.MisaAccountExportEmpty:
       return t(`error.${code}`);
-    // 2.3 dòng 9: the form was opened at another company than the one now worked in.
-    case EApiErrorCode.WorkingCompanyChanged:
-      return t('error.workingCompanyChanged');
     case EApiErrorCode.CompanyInactive:
       return tAccount('error.companyInactive', { company: companyName });
     case EApiErrorCode.PermissionDenied:
       return isAdministrator ? tAccount('error.administrator') : tAccount('error.forbidden');
     default:
-      return tCommon(getErrorTextKey(error));
+      return getWriteErrorText(error, tCommon);
   }
 };

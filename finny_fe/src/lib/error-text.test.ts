@@ -1,9 +1,12 @@
 import { EApiErrorCode } from '@finny/shared';
 import { z } from 'zod';
 
+import { createI18n } from '@/i18n';
+import { WRITE_ERROR_CASES } from '@/test-utils';
+
 import { ApiContractError } from './api-contract-error';
 import { ApiError } from './api-error';
-import { getErrorTextKey, isConnectionLost } from './error-text';
+import { getErrorTextKey, getWriteErrorText, isConnectionLost } from './error-text';
 import { NetworkError } from './network-error';
 
 const apiError = (status: number, code?: EApiErrorCode): ApiError =>
@@ -98,5 +101,26 @@ describe('isConnectionLost', () => {
     ['a bug of this app', new TypeError('x is not a function'), false],
   ])('%s', (_case, error, isLost) => {
     expect(isConnectionLost(error)).toBe(isLost);
+  });
+});
+
+describe('getWriteErrorText (FIN-02 2.3)', () => {
+  const tCommon = createI18n('vi').getFixedT('vi', 'common');
+
+  it.each(WRITE_ERROR_CASES)('says %s', (_case, error, sentence) => {
+    expect(getWriteErrorText(error, tCommon)).toBe(sentence);
+  });
+
+  it.each([
+    ['a backend that could not be reached', apiError(502), 'error.notSaved'],
+    [
+      'a rule that gave no number yet',
+      apiError(409, EApiErrorCode.NumberingRuleNotLocked),
+      'error.doneBySomeoneElse',
+    ],
+    ['a missing permission', apiError(403), 'error.forbidden'],
+    ['a request that may have gone through', apiError(504), 'error.timeout'],
+  ] as const)('says %s', (_case, error, key) => {
+    expect(getWriteErrorText(error, tCommon)).toBe(tCommon(key));
   });
 });

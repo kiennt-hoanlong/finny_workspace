@@ -2,6 +2,7 @@ import { EApiErrorCode, ECatalogStatus } from '@finny/shared';
 
 import { createI18n } from '@/i18n';
 import { ApiError, NetworkError } from '@/lib';
+import { WRITE_ERROR_CASES } from '@/test-utils';
 
 import {
   getDefaultAccountErrorField,
@@ -78,5 +79,9 @@ describe('getDefaultAccountErrorText (UC 4.12)', () => {
     expect(textOf(refusal(EApiErrorCode.CompanyInactive, [], 403))).toBe(
       'Hoàn Long đang ngừng hoạt động nên chỉ xem được. Hãy chờ pháp nhân hoạt động lại',
     );
+  });
+
+  it.each(WRITE_ERROR_CASES)('says %s', (_, error, sentence) => {
+    expect(getDefaultAccountErrorText(error, context)).toBe(sentence);
   });
 });

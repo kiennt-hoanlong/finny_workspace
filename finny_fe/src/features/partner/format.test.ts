@@ -506,7 +506,7 @@ describe('getPartnerMergeErrorKey', () => {
       }),
     ).toBe('Mã vừa gõ khác mã đối tác bị gộp. Hãy gõ đúng mã DT00131');
     expect(t(getPartnerMergeErrorKey(refusal(EApiErrorCode.Forbidden, 403), 'reject'))).toBe(
-      'Bạn không có quyền thực hiện thao tác này.',
+      'Bạn không có quyền làm việc này. Hãy liên hệ quản trị viên',
     );
     expect(
       t(getPartnerMergeErrorKey(refusal(EApiErrorCode.PartnerMergeSamePartner), 'create')),

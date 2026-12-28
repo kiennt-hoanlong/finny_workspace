@@ -1,7 +1,7 @@
 import { BASE_CURRENCY_CODE, EApiErrorCode } from '@finny/shared';
 
 import { describePendingTarget, findApprovalErrorText } from '@/features/approval';
-import { formatVnd, getErrorTextKey, isApiError, pickMentionValues } from '@/lib';
+import { formatVnd, getWriteErrorText, isApiError, pickMentionValues } from '@/lib';
 import { formatVnNumber } from '@mindra-ui';
 
 import type { IApiFieldError } from '@finny/shared';
@@ -95,7 +95,7 @@ export const getCashSourceErrorText = (
   context: ICashSourceErrorTextContext,
 ): string => {
   const { t, tApproval, tAccount, tCommon, companyName, isAdministrator } = context;
-  if (!isApiError(error)) return tCommon(getErrorTextKey(error));
+  if (!isApiError(error)) return getWriteErrorText(error, tCommon);
   const [firstField] = error.fieldErrors;
   if (firstField) return getCashSourceFieldErrorText(firstField, context);
   if (error.code === EApiErrorCode.CashSourceFieldLocked) {
@@ -111,12 +111,11 @@ export const getCashSourceErrorText = (
   if (mentions) return t(`error.${error.code}`, pickMentionValues(error, mentions));
   const approvalText = findApprovalErrorText(error, tApproval);
   if (approvalText) return approvalText;
-  if (error.code === EApiErrorCode.WorkingCompanyChanged) return t('error.workingCompanyChanged');
   if (error.code === EApiErrorCode.CompanyInactive) {
     return tAccount('error.companyInactive', { company: companyName });
   }
   if (error.code === EApiErrorCode.PermissionDenied) {
     return isAdministrator ? tAccount('error.administrator') : tAccount('error.forbidden');
   }
-  return tCommon(getErrorTextKey(error));
+  return getWriteErrorText(error, tCommon);
 };
