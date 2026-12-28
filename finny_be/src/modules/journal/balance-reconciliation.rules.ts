@@ -21,6 +21,9 @@ export const RUN_LOST_AFTER_MS = 15 * 60_000;
 /** The foreign key from a comparison to the period it was run for, as Postgres names it. */
 export const RUN_PERIOD_KEY = 'balance_reconciliation_runs_periodId_fkey';
 
+/** The foreign key from a line of a comparison to the period it is about. */
+export const LINE_PERIOD_KEY = 'balance_discrepancies_periodId_fkey';
+
 /**
  * The day a nightly run started at `now` is for: the last 23:00 that came. A run made up in the
  * morning, after the backend was down in the night, is still the one of the night before.

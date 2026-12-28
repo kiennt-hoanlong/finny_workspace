@@ -57,10 +57,16 @@ const ON_BOOKS: Prisma.JournalEntryWhereInput = { status: { in: [...ON_BOOK_ENTR
 const entriesNaming = (row: TCatalogueRow): Prisma.JournalEntryWhereInput =>
   'documentTypeId' in row || 'templateId' in row ? row : { lines: { some: row } };
 
+/** What an empty year took with it when it was deleted. */
+export interface IDeletedReconciliation {
+  discrepancyCount: number;
+  reconciliationCount: number;
+}
+
 /**
  * What FIN-13 tells FIN-02 before a row of a catalogue is changed, deleted or put out of use
  * (fin02-needs C7 to C11). Everything runs on the client the caller gives and locks nothing; only
- * `releaseRunsOfYear` and `deleteRunsOfYear` write.
+ * `releaseRunsOfYear` and `deleteReconciliationOfYear` write.
  *
  * To act on an answer, the caller has to hold the row asked about FOR UPDATE before it asks: a
  * posting holds the rows its lines name FOR SHARE until it ends, so what is read after that lock is
@@ -137,20 +143,27 @@ export class CatalogueUsageService {
   }
 
   /**
-   * The empty year itself is about to be deleted (FIN-02 UC 4.3 luồng sửa 4): its reconciliations
-   * go with it. A run compares every balance of the company, so it may have found or closed a line
-   * of another year, with the note and the files of whoever looked into it: that one is only let go.
+   * The empty year itself is about to be deleted (FIN-02 UC 4.3 luồng sửa 4): what the
+   * reconciliations left at its periods goes with it. A difference of the year before runs on into
+   * periods nothing was posted to, so an empty year may have lines too: they go with their notes
+   * and the links to their files. The files stay in the store, as documents to keep (FIN-21 QT-22).
+   *
+   * A run compares every balance of the company, so it may also have found or closed a line of
+   * another year: that run is only let go. Answers how many of each went, for the audit log.
    */
-  async deleteRunsOfYear(tx: TTx, companyId: string, fiscalYearId: string): Promise<void> {
-    await tx.balanceReconciliationRun.deleteMany({
-      where: {
-        companyId,
-        period: { fiscalYearId },
-        discrepancies: { none: {} },
-        closedDiscrepancies: { none: {} },
-      },
+  async deleteReconciliationOfYear(
+    tx: TTx,
+    companyId: string,
+    fiscalYearId: string,
+  ): Promise<IDeletedReconciliation> {
+    const ofYear = { companyId, period: { fiscalYearId } };
+    await tx.balanceDiscrepancyAttachment.deleteMany({ where: { discrepancy: ofYear } });
+    const lines = await tx.balanceDiscrepancy.deleteMany({ where: ofYear });
+    const runs = await tx.balanceReconciliationRun.deleteMany({
+      where: { ...ofYear, discrepancies: { none: {} }, closedDiscrepancies: { none: {} } },
     });
     await this.releaseRunsOfYear(tx, companyId, fiscalYearId);
+    return { discrepancyCount: lines.count, reconciliationCount: runs.count };
   }
 
   companyHasPostedEntry(tx: TTx, companyId: string): Promise<boolean> {

@@ -1408,6 +1408,56 @@ describe('FIN-02 UC 4.3: fiscal years and periods', () => {
         expect(await runs()).toEqual([]);
       });
 
+      it('a line of a reconciliation saved after the others were deleted goes too', async () => {
+        const year = await opened(ktt, calendarYear(2026));
+        const { id: periodId } = await periodAt(year.id, 1);
+        const account = await app.prisma.account.create({
+          data: {
+            code: '6427',
+            name: 'Chi phí',
+            level: 1,
+            type: 'EXPENSE',
+            balanceNature: 'DEBIT',
+          },
+        });
+        const { id: runId } = await app.prisma.balanceReconciliationRun.create({
+          data: {
+            companyId: group.hoanLong.id,
+            kind: 'NIGHTLY',
+            status: 'DONE',
+            scheduledFor: day('2026-12-01'),
+            startedAt: new Date(),
+          },
+        });
+        const letGo = await holdRows(app, (tx) =>
+          tx.balanceDiscrepancy.create({
+            data: {
+              runId,
+              companyId: group.hoanLong.id,
+              periodId,
+              accountId: account.id,
+              partyKey: '-',
+              mismatchedFields: ['CLOSING'],
+              storedDebit: 0,
+              recomputedDebit: 0,
+              storedCredit: 0,
+              recomputedCredit: 0,
+              storedClosing: 1,
+              recomputedClosing: 0,
+              status: 'OPEN',
+            },
+          }),
+        );
+        const removing = remove(ktt, year.id, year.updatedAt);
+        await waitForBlocked(app, 1);
+        await letGo();
+
+        expect((await removing).status).toBe(204);
+        expect(await app.prisma.balanceDiscrepancy.count()).toBe(0);
+        // The nightly run is no run of the year: it stays.
+        expect((await runs()).map(({ id }) => id)).toEqual([runId]);
+      });
+
       it.each([
         ['the dialog', askPreview],
         ['a lock', askLock],
@@ -1586,9 +1636,7 @@ describe('FIN-02 UC 4.3: fiscal years and periods', () => {
       expect((await runs()).map((run) => run.periodId)).toEqual([periodId]);
     });
 
-    // Not what the spec asks: an empty year should go. Until the lines of a reconciliation are
-    // decided on, these keep only that the refusal is clean: no failure, and nothing lost.
-    describe('R16 an empty year with lines of a reconciliation (not met yet)', () => {
+    describe('R16, R17 an empty year with lines of a reconciliation', () => {
       /** A balance kept with no entry behind it: every run finds it off from that period on. */
       const skewBalance = async (periodId: string): Promise<void> => {
         const account = await app.prisma.account.create({
@@ -1617,22 +1665,51 @@ describe('FIN-02 UC 4.3: fiscal years and periods', () => {
         runs: await runs(),
       });
 
-      it('a delete is refused when a difference of the year before was carried into it', async () => {
+      it('R16 is deleted with the lines a difference of the year before left at its periods', async () => {
         const first = await opened(ktt, calendarYear(2025));
         const empty = await opened(ktt, calendarYear(2026));
-        await skewBalance((await periodAt(first.id, 12)).id);
+        const december = await periodAt(first.id, 12);
+        await skewBalance(december.id);
         const periodId = await previewLock(empty, 1);
         const before = await saved();
         // The closing balance runs on: the empty year has lines though nothing was posted to it.
         expect(before.lines.map((line) => line.periodId)).toContain(periodId);
+        const kept = before.lines.filter((line) => line.periodId === december.id);
+        expect(kept).toHaveLength(1);
+        const file = await uploaded(ktt, 'giai-trinh.pdf', BLANK_PDF);
+        await app.prisma.balanceDiscrepancyAttachment.createMany({
+          data: before.lines.map(({ id }) => ({
+            discrepancyId: id,
+            storedFileId: file.id,
+            attachedById: ktt.userId,
+            attachedAt: new Date(),
+          })),
+        });
 
         const removed = await remove(ktt, empty.id, empty.updatedAt);
 
-        expect([removed.status, removed.code]).toEqual([409, EApiErrorCode.FiscalYearHasData]);
-        expect(await saved()).toEqual(before);
+        expect(removed.status).toBe(204);
+        const after = await saved();
+        expect(after.years.map(({ id }) => id)).toEqual([first.id]);
+        expect(after.lines).toEqual(kept);
+        // The run found the line of 2025 as well: it stays, and names no period.
+        expect(after.runs).toEqual(before.runs.map((run) => ({ ...run, periodId: null })));
+        expect(
+          (await app.prisma.balanceDiscrepancyAttachment.findMany()).map(
+            ({ discrepancyId }) => discrepancyId,
+          ),
+        ).toEqual(kept.map(({ id }) => id));
+        expect(await app.prisma.storedFile.count({ where: { id: file.id } })).toBe(1);
+        const [entry] = await lines(EAuditAction.Delete);
+        expect(entry?.before).toMatchObject({
+          discrepancyCount: before.lines.length - 1,
+          reconciliationCount: 0,
+        });
       });
 
-      it('an edit is refused while a line of an earlier reconciliation names its periods', async () => {
+      // Not what the spec asks: the edit should pass. Until the lines are decided on for an edit,
+      // this keeps only that the refusal is clean: no failure, and nothing lost.
+      it('R17 (not met yet) an edit is refused while a line of an earlier reconciliation names its periods', async () => {
         const year = await opened(ktt, calendarYear(2026));
         await skewBalance((await periodAt(year.id, 1)).id);
         await previewLock(year, 1);

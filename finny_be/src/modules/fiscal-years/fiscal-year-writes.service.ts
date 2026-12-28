@@ -25,7 +25,7 @@ import { ApprovalsService } from '../approvals/approvals.service';
 import { AuditLogService, ILastChange } from '../audit-log/audit-log.service';
 import { describeChangeActor } from '../audit-log/change-actor';
 import { WorkingCompanyService } from '../auth/working-company.service';
-import { RUN_PERIOD_KEY } from '../journal/balance-reconciliation.rules';
+import { LINE_PERIOD_KEY, RUN_PERIOD_KEY } from '../journal/balance-reconciliation.rules';
 import { CatalogueUsageService } from '../journal/catalogue-usage.service';
 import { ledgerBusy } from '../journal/ledger-write.service';
 import { UsersService } from '../users/users.service';
@@ -360,7 +360,7 @@ export class FiscalYearWritesService {
       }
       const isFirstYear = place === 0;
       const savedFirst = isFirstYear ? await this.findFirstPeriod(tx, companyId) : null;
-      await this.usage.deleteRunsOfYear(tx, companyId, id);
+      const reconciliation = await this.usage.deleteReconciliationOfYear(tx, companyId, id);
       await tx.accountingPeriod.deleteMany({ where: { fiscalYearId: id } });
       await tx.fiscalYear.delete({ where: { id } });
       const newFirst = isFirstYear
@@ -369,7 +369,12 @@ export class FiscalYearWritesService {
       const deleted = composeFiscalYearEntry(
         EAuditAction.Delete,
         { id, companyId },
-        { ...valuesOf(row), firstPeriodStart: savedFirst, periodCount: row.periods.length },
+        {
+          ...valuesOf(row),
+          firstPeriodStart: savedFirst,
+          periodCount: row.periods.length,
+          ...reconciliation,
+        },
         null,
       );
       await this.auditLog.record(
@@ -380,7 +385,10 @@ export class FiscalYearWritesService {
           : deleted,
       );
     };
-    await this.replacingPeriods(work, () => fiscalYearRefusal.hasData(year));
+    await this.replacingPeriods(work, () => fiscalYearRefusal.hasData(year), [
+      RUN_PERIOD_KEY,
+      LINE_PERIOD_KEY,
+    ]);
   }
 
   /**
@@ -395,7 +403,7 @@ export class FiscalYearWritesService {
     work: (tx: Prisma.TransactionClient) => Promise<T>,
   ): Promise<T> {
     try {
-      return await this.replacingPeriods(work, fiscalYearRefusal.fieldLocked);
+      return await this.replacingPeriods(work, fiscalYearRefusal.fieldLocked, [RUN_PERIOD_KEY]);
     } catch (error) {
       if (isYearTaken(error) && year !== undefined) {
         throw fiscalYearRefusal.rule({
@@ -415,16 +423,18 @@ export class FiscalYearWritesService {
    *
    * A reconciliation is no data: "Khóa kỳ" was opened on a period after its runs were dealt with,
    * and the year is as empty as before. The transaction is run again, and deals with that one too.
+   * `reconciliationKeys`: the foreign keys `work` itself clears, so that a second run helps.
    */
   private async replacingPeriods<T>(
     work: (tx: Prisma.TransactionClient) => Promise<T>,
     refusal: () => AppException,
+    reconciliationKeys: readonly string[],
   ): Promise<T> {
     for (let attempt = 1; ; attempt += 1) {
       try {
         return await this.prisma.serializable(work);
       } catch (error) {
-        if (isForeignKeyViolation(error, RUN_PERIOD_KEY)) {
+        if (reconciliationKeys.some((key) => isForeignKeyViolation(error, key))) {
           if (attempt === MAX_ATTEMPTS) {
             throw ledgerBusy();
           }

@@ -16,9 +16,9 @@ Dữ liệu chung: KTT là Kế toán trưởng ở Hoàn Long. "Năm trống" l
 | Hồi quy | Hộp và biểu mẫu giữ Enter | R01, R02 |
 | Bảng quyết định | Thứ sinh lượt (xem trước, lệnh khóa bị từ chối) × thao tác (xóa, đổi ngày, đổi kỳ đầu tiên) | H10 đến H12, E10 |
 | Phân vùng | Năm trống; có kỳ từng khóa; có bút toán nháp, ghi sổ, đã hủy; bút toán từng ở kỳ của năm | H10, H14, E12, R10 đến R13 |
-| Phạm vi ghi | Chỉ lượt của kỳ trong năm bị xóa; lượt của năm khác, lượt hằng đêm giữ nguyên; lượt có dòng lệch không bị xóa | E11, E14 |
+| Phạm vi ghi | Chỉ lượt của kỳ trong năm bị xóa; lượt của năm khác, lượt hằng đêm giữ nguyên; lượt có dòng lệch của năm khác không bị xóa | E11, E14, R16 |
 | Đồng thời | Xem trước và xóa năm cùng lúc | E13 |
-| Lỗi database | Khóa ngoại khác chặn xóa kỳ, xóa năm | R14 đến R16 |
+| Lỗi database | Khóa ngoại khác chặn xóa kỳ, xóa năm | R14 đến R17 |
 
 | ID | Nhánh | Điều kiện và thao tác | Kết quả mong đợi | Kết quả | Ảnh |
 | --- | --- | --- | --- | --- | --- |
@@ -51,4 +51,5 @@ Dữ liệu chung: KTT là Kế toán trưởng ở Hoàn Long. "Năm trống" l
 | R13 | QT-15 c | C2. Bút toán của năm 2027 có dòng `journal_entry_revisions` trỏ tới kỳ 3 của năm 2026 (test chèn thẳng: luồng Sửa thẳng hiện không cho đổi sang năm khác); đã xem trước kỳ 3; xóa và đổi ngày năm 2026 | Câu 4a; câu QT-93 h; lượt giữ nguyên `periodId` | PASS | |
 | R14 | lưới cuối | C2. Năm trống; test chèn thẳng một dòng `account_balances` cho kỳ 1; xóa năm; đổi ngày | Câu 4a; câu QT-93 h; không 500; năm và kỳ còn nguyên | PASS | |
 | R15 | lưới cuối | C2. Năm trống; gửi lệnh sửa với `taxNoticeFileId` không có trong kho tệp | Như trước khi sửa, không bị đổi thành câu QT-93 h | PASS | |
-| R16 | 4.3 luồng sửa 1, 4 | C2. Năm chưa có bút toán: a) năm 2025 lệch số dư, năm 2026 đã xem trước kỳ 1 nên có dòng lệch mang sang; xóa năm 2026. b) năm đầu tiên còn dòng lệch của lần đối soát cũ; đổi ngày, đổi kỳ đầu tiên | a) 204, xóa được. b) 200, sửa được | FAIL: trả câu 4a, câu QT-93 h. E2e chỉ chốt không 500 và không mất năm, kỳ, lượt, dòng lệch | |
+| R16 | 4.3 luồng sửa 4 | C2. Năm 2025 lệch số dư; năm 2026 chưa có bút toán, đã xem trước kỳ 1 nên có dòng lệch mang sang, mỗi dòng gắn một tệp; xóa năm 2026 | 204; dòng lệch ở kỳ của năm 2026 mất cùng ghi chú và phần gắn tệp; dòng lệch của năm 2025, tệp gắn với nó và tệp gốc trong kho còn nguyên | PASS | |
+| R17 | 4.3 luồng sửa 1 | C2. Năm đầu tiên chưa có bút toán, còn dòng lệch của lần đối soát cũ; đổi ngày, đổi kỳ đầu tiên | 200, sửa được | FAIL: trả câu QT-93 h. E2e chỉ chốt không 500 và không mất năm, kỳ, lượt, dòng lệch | |

@@ -201,7 +201,9 @@ describe('FiscalYearWritesService', () => {
   const usage = {
     yearHasEntry: jest.fn(),
     releaseRunsOfYear: jest.fn(),
-    deleteRunsOfYear: jest.fn(),
+    deleteReconciliationOfYear: jest.fn(() =>
+      Promise.resolve({ discrepancyCount: 0, reconciliationCount: 0 }),
+    ),
   };
   /** What breaks the transactions to come, one each, once their work is done: nothing is kept. */
   let failures: Error[];
@@ -842,7 +844,7 @@ describe('FiscalYearWritesService', () => {
 
       expect(usage.yearHasEntry).toHaveBeenCalledWith(db, HL, year.id);
       expect(usage.releaseRunsOfYear).not.toHaveBeenCalled();
-      expect(usage.deleteRunsOfYear).not.toHaveBeenCalled();
+      expect(usage.deleteReconciliationOfYear).not.toHaveBeenCalled();
       expect(db.periodsOf(year.id)).toHaveLength(12);
     });
 
@@ -877,19 +879,22 @@ describe('FiscalYearWritesService', () => {
       await move(year.id);
 
       expect(usage.releaseRunsOfYear).toHaveBeenCalledWith(db, HL, year.id);
-      expect(usage.deleteRunsOfYear).not.toHaveBeenCalled();
+      expect(usage.deleteReconciliationOfYear).not.toHaveBeenCalled();
     });
 
-    it('E13: a reconciliation started meanwhile is no data: the delete is made again', async () => {
-      jest.useRealTimers();
-      const year = db.seed(2027);
-      failures = [heldBy('balance_reconciliation_runs_periodId_fkey')];
+    it.each(['balance_reconciliation_runs_periodId_fkey', 'balance_discrepancies_periodId_fkey'])(
+      'E13: %s of a reconciliation meanwhile is no data: the delete is made again',
+      async (key) => {
+        jest.useRealTimers();
+        const year = db.seed(2027);
+        failures = [heldBy(key)];
 
-      await remove(year.id);
+        await remove(year.id);
 
-      expect(db.years).toEqual([]);
-      expect(usage.deleteRunsOfYear).toHaveBeenCalledTimes(2);
-    });
+        expect(db.years).toEqual([]);
+        expect(usage.deleteReconciliationOfYear).toHaveBeenCalledTimes(2);
+      },
+    );
 
     it('E13: after five times it says the books are busy, never that the year has data', async () => {
       jest.useRealTimers();
