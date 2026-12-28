@@ -50,6 +50,7 @@ export const fiscalYearSchema = z.object({
   firstPeriodStart: z.string().nullable(),
   areDatesLocked: z.boolean(),
   isFirstPeriodLocked: z.boolean(),
+  hasEntries: z.boolean(),
   updatedAt: z.string(),
   /** UC 4.3 3c: a new issue date or statements file waiting for the CEO. */
   pendingStatementsChange: z

@@ -13,6 +13,7 @@ import { PrismaService } from '../../database/prisma.service';
 import { UploadedFilesService } from '../../storage/uploaded-files.service';
 import { PermissionsService } from '../access-control/permissions.service';
 import { ApprovalsService } from '../approvals/approvals.service';
+import { CatalogueUsageService } from '../journal/catalogue-usage.service';
 import { composeYearDefaults } from './fiscal-year.rules';
 import {
   FISCAL_YEAR_SELECT,
@@ -41,6 +42,7 @@ export class FiscalYearReadsService {
     private readonly permissions: PermissionsService,
     private readonly approvals: ApprovalsService,
     private readonly files: UploadedFilesService,
+    private readonly usage: CatalogueUsageService,
   ) {}
 
   /** The newest year first. */
@@ -131,7 +133,7 @@ export class FiscalYearReadsService {
   }
 
   private async findYearViews(companyId: string): Promise<IFiscalYearViewRow[]> {
-    const [company, years] = await Promise.all([
+    const [company, years, withEntry] = await Promise.all([
       this.prisma.company.findUnique({
         where: { id: companyId },
         select: { firstPeriodStart: true },
@@ -141,11 +143,12 @@ export class FiscalYearReadsService {
         orderBy: { startDate: 'desc' },
         select: FISCAL_YEAR_SELECT,
       }),
+      this.usage.findYearsWithEntry(this.prisma, companyId),
     ]);
     const first = {
       id: years.at(-1)?.id ?? null,
       firstPeriodStart: company?.firstPeriodStart ?? null,
     };
-    return years.map((year) => toFiscalYearView(year, first));
+    return years.map((year) => toFiscalYearView(year, first, withEntry.has(year.id)));
   }
 }

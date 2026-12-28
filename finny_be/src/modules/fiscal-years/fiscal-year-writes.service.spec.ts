@@ -18,6 +18,7 @@ import { PermissionsService } from '../access-control/permissions.service';
 import { ApprovalsService } from '../approvals/approvals.service';
 import { AuditLogService, IAuditEntry } from '../audit-log/audit-log.service';
 import { WorkingCompanyService } from '../auth/working-company.service';
+import { CatalogueUsageService } from '../journal/catalogue-usage.service';
 import { UsersService } from '../users/users.service';
 import { FiscalYearNoticesService } from './fiscal-year-notices.service';
 import { FiscalYearReadsService } from './fiscal-year-reads.service';
@@ -197,6 +198,13 @@ describe('FiscalYearWritesService', () => {
   const approvals = { submit: jest.fn(), findPending: jest.fn() };
   const fileOwner = { uploadedById: 'ktt-1', companyId: HL, purpose: 'FISCAL_YEAR_DOCUMENT' };
   const reads = { findOne: jest.fn() };
+  const usage = {
+    yearHasEntry: jest.fn(),
+    releaseRunsOfYear: jest.fn(),
+    deleteRunsOfYear: jest.fn(),
+  };
+  /** What breaks the transactions to come, one each, once their work is done: nothing is kept. */
+  let failures: Error[];
   let service: FiscalYearWritesService;
 
   const codeOf = async (promise: Promise<unknown>): Promise<string | undefined> => {
@@ -234,9 +242,20 @@ describe('FiscalYearWritesService', () => {
     files.findRefs.mockResolvedValue([]);
     approvals.findPending.mockResolvedValue([]);
     approvals.submit.mockResolvedValue(['request-notice']);
+    usage.yearHasEntry.mockResolvedValue(false);
+    failures = [];
     service = new FiscalYearWritesService(
       {
-        serializable: <T>(work: (tx: FakeDatabase) => Promise<T>) => work(db),
+        serializable: async <T>(work: (tx: FakeDatabase) => Promise<T>) => {
+          const failure = failures.shift();
+          const before = { years: [...db.years], periods: [...db.periods] };
+          const result = await work(db);
+          if (failure) {
+            Object.assign(db, before);
+            throw failure;
+          }
+          return result;
+        },
       } as unknown as PrismaService,
       reads as unknown as FiscalYearReadsService,
       files as unknown as UploadedFilesService,
@@ -248,6 +267,7 @@ describe('FiscalYearWritesService', () => {
       notices as unknown as FiscalYearNoticesService,
       { findOne: () => Promise.resolve({ name: 'Kế toán' }) } as unknown as UsersService,
       approvals as unknown as ApprovalsService,
+      usage as unknown as CatalogueUsageService,
     );
   });
 
@@ -796,6 +816,91 @@ describe('FiscalYearWritesService', () => {
       await expect(codeOf(update(year.id, { fsIssuedOn: '2025-12-31' }))).resolves.toBe(
         EApiErrorCode.FsIssuedOnInvalid,
       );
+    });
+  });
+
+  describe('data that holds a period or the year (US-14)', () => {
+    const heldBy = (constraint: string): Error =>
+      new Prisma.PrismaClientKnownRequestError('Foreign key constraint violated', {
+        code: 'P2003',
+        clientVersion: 'test',
+        meta: { constraint },
+      });
+    const move = (id: string) =>
+      update(id, { year: 2028, startDate: '2028-01-01', endDate: '2028-12-31' });
+
+    it('R10, R11: an entry of the year refuses before anything is written', async () => {
+      const year = db.seed(2027);
+      db.firstPeriodStart = day('2027-01-01');
+      usage.yearHasEntry.mockResolvedValue(true);
+
+      await expect(codeOf(remove(year.id))).resolves.toBe(EApiErrorCode.FiscalYearHasData);
+      await expect(codeOf(move(year.id))).resolves.toBe(EApiErrorCode.FiscalYearFieldLocked);
+      await expect(codeOf(update(year.id, { firstPeriodStart: '2027-07-01' }))).resolves.toBe(
+        EApiErrorCode.FiscalYearFieldLocked,
+      );
+
+      expect(usage.yearHasEntry).toHaveBeenCalledWith(db, HL, year.id);
+      expect(usage.releaseRunsOfYear).not.toHaveBeenCalled();
+      expect(usage.deleteRunsOfYear).not.toHaveBeenCalled();
+      expect(db.periodsOf(year.id)).toHaveLength(12);
+    });
+
+    it.each([
+      'account_balances_periodId_fkey',
+      'document_number_sequences_closedByPeriodId_fkey',
+      'journal_entry_revisions_previousPeriodId_fkey',
+      'journal_number_counters_fiscalYearId_fkey',
+      'accounting_periods_companyId_fiscalYearId_fkey',
+    ])('R14: %s is 4a on a delete, QT-93 h on an edit', async (constraint) => {
+      const year = db.seed(2027);
+      failures = [heldBy(constraint), heldBy(constraint)];
+
+      const removed = await remove(year.id).catch((caught: unknown) => caught);
+
+      expect(removed).toMatchObject({ code: EApiErrorCode.FiscalYearHasData, mentions: ['2027'] });
+      await expect(codeOf(move(year.id))).resolves.toBe(EApiErrorCode.FiscalYearFieldLocked);
+    });
+
+    it('R15: another foreign key goes on as it is', async () => {
+      const year = db.seed(2027);
+      const failure = heldBy('fiscal_years_taxNoticeFileId_fkey');
+      failures = [failure, failure];
+
+      await expect(remove(year.id)).rejects.toBe(failure);
+      await expect(move(year.id)).rejects.toBe(failure);
+    });
+
+    it('H11: an edit lets the reconciliations go and deletes none', async () => {
+      const year = db.seed(2027);
+
+      await move(year.id);
+
+      expect(usage.releaseRunsOfYear).toHaveBeenCalledWith(db, HL, year.id);
+      expect(usage.deleteRunsOfYear).not.toHaveBeenCalled();
+    });
+
+    it('E13: a reconciliation started meanwhile is no data: the delete is made again', async () => {
+      jest.useRealTimers();
+      const year = db.seed(2027);
+      failures = [heldBy('balance_reconciliation_runs_periodId_fkey')];
+
+      await remove(year.id);
+
+      expect(db.years).toEqual([]);
+      expect(usage.deleteRunsOfYear).toHaveBeenCalledTimes(2);
+    });
+
+    it('E13: after five times it says the books are busy, never that the year has data', async () => {
+      jest.useRealTimers();
+      const year = db.seed(2027);
+      failures = Array.from({ length: 5 }, () =>
+        heldBy('balance_reconciliation_runs_periodId_fkey'),
+      );
+
+      await expect(codeOf(remove(year.id))).resolves.toBe(EApiErrorCode.LedgerBusy);
+      expect(failures).toEqual([]);
+      expect(db.years).toHaveLength(1);
     });
   });
 

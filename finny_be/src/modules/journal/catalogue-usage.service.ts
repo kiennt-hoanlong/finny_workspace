@@ -59,7 +59,8 @@ const entriesNaming = (row: TCatalogueRow): Prisma.JournalEntryWhereInput =>
 
 /**
  * What FIN-13 tells FIN-02 before a row of a catalogue is changed, deleted or put out of use
- * (fin02-needs C7 to C11). Everything runs on the client the caller gives and locks nothing.
+ * (fin02-needs C7 to C11). Everything runs on the client the caller gives and locks nothing; only
+ * `releaseRunsOfYear` and `deleteRunsOfYear` write.
  *
  * To act on an answer, the caller has to hold the row asked about FOR UPDATE before it asks: a
  * posting holds the rows its lines name FOR SHARE until it ends, so what is read after that lock is
@@ -94,9 +95,62 @@ export class CatalogueUsageService {
     return this.exists(tx, { ...ON_BOOKS, companyId, fiscalYearId });
   }
 
-  /** Any entry of the year, a draft or a cancelled one too: the year cannot be deleted. */
+  /**
+   * Any entry of the year, a draft or a cancelled one too, and one that an amendment moved out of
+   * it: its history still names the period. The year keeps its dates and cannot be deleted (FIN-02
+   * QT-15 c, QT-16 a).
+   */
   yearHasEntry(tx: TTx, companyId: string, fiscalYearId: string): Promise<boolean> {
-    return this.exists(tx, { companyId, fiscalYearId });
+    return this.exists(tx, {
+      companyId,
+      OR: [{ fiscalYearId }, { revisions: { some: { previousPeriod: { fiscalYearId } } } }],
+    });
+  }
+
+  /**
+   * `yearHasEntry` for every year of the company at once: the ids of those that have one. Asked
+   * year by year, so the first entry found answers for a year and the rest are not read.
+   */
+  async findYearsWithEntry(tx: TTx, companyId: string): Promise<Set<string>> {
+    const years = await tx.$queryRaw<{ id: string }[]>`
+      SELECT y."id" FROM "fiscal_years" y
+      WHERE y."companyId" = ${companyId} AND (
+        EXISTS (SELECT 1 FROM "journal_entries" e
+          WHERE e."companyId" = y."companyId" AND e."fiscalYearId" = y."id")
+        OR EXISTS (SELECT 1 FROM "journal_entry_revisions" r
+          JOIN "accounting_periods" p ON p."id" = r."previousPeriodId"
+          WHERE p."fiscalYearId" = y."id"))`;
+    return new Set(years.map(({ id }) => id));
+  }
+
+  /**
+   * The periods of the year are about to be made anew (FIN-02 UC 4.3 luồng sửa 1): the
+   * reconciliations run for them, one each time "Khóa kỳ" is opened, stay as history (QT-58) but
+   * name no period any more. The caller has refused a year that has data before, and deletes the
+   * periods with the same `tx`.
+   */
+  async releaseRunsOfYear(tx: TTx, companyId: string, fiscalYearId: string): Promise<void> {
+    await tx.balanceReconciliationRun.updateMany({
+      where: { companyId, period: { fiscalYearId } },
+      data: { periodId: null },
+    });
+  }
+
+  /**
+   * The empty year itself is about to be deleted (FIN-02 UC 4.3 luồng sửa 4): its reconciliations
+   * go with it. A run compares every balance of the company, so it may have found or closed a line
+   * of another year, with the note and the files of whoever looked into it: that one is only let go.
+   */
+  async deleteRunsOfYear(tx: TTx, companyId: string, fiscalYearId: string): Promise<void> {
+    await tx.balanceReconciliationRun.deleteMany({
+      where: {
+        companyId,
+        period: { fiscalYearId },
+        discrepancies: { none: {} },
+        closedDiscrepancies: { none: {} },
+      },
+    });
+    await this.releaseRunsOfYear(tx, companyId, fiscalYearId);
   }
 
   companyHasPostedEntry(tx: TTx, companyId: string): Promise<boolean> {

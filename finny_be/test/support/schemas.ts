@@ -905,6 +905,7 @@ export const fiscalYearSchema = z.strictObject({
   firstPeriodStart: calendarDaySchema.nullable(),
   areDatesLocked: z.boolean(),
   isFirstPeriodLocked: z.boolean(),
+  hasEntries: z.boolean(),
   updatedAt: z.iso.datetime(),
   pendingStatementsChange: z
     .strictObject({

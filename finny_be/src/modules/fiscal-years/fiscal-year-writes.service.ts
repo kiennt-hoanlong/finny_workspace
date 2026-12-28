@@ -11,11 +11,13 @@ import {
 } from '@finny/shared';
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
+import { AppException } from '../../common/exceptions/app.exception';
 import { IAuditContext } from '../../common/interfaces/audit-context.interface';
 import { IAuthUser } from '../../common/interfaces/auth-user.interface';
 import { calendarDateOf } from '../../common/rules/calendar';
-import { uniqueViolationFields } from '../../database/prisma-errors';
+import { isForeignKeyViolation, uniqueViolationFields } from '../../database/prisma-errors';
 import { PrismaService } from '../../database/prisma.service';
+import { pauseBeforeRetry } from '../../database/retry';
 import { UploadedFilesService } from '../../storage/uploaded-files.service';
 import { PermissionsService } from '../access-control/permissions.service';
 import { approvalRefusal } from '../approvals/approval-errors';
@@ -23,6 +25,9 @@ import { ApprovalsService } from '../approvals/approvals.service';
 import { AuditLogService, ILastChange } from '../audit-log/audit-log.service';
 import { describeChangeActor } from '../audit-log/change-actor';
 import { WorkingCompanyService } from '../auth/working-company.service';
+import { RUN_PERIOD_KEY } from '../journal/balance-reconciliation.rules';
+import { CatalogueUsageService } from '../journal/catalogue-usage.service';
+import { ledgerBusy } from '../journal/ledger-write.service';
 import { UsersService } from '../users/users.service';
 import { CreateFiscalYearDto } from './dto/create-fiscal-year.dto';
 import { FiscalYearOptionalFieldsDto } from './dto/fiscal-year-fields';
@@ -108,6 +113,15 @@ const YEAR_UNIQUE_TARGETS: ReadonlySet<string> = new Set([
 const isYearTaken = (error: unknown): boolean =>
   uniqueViolationFields(error).some((field) => YEAR_UNIQUE_TARGETS.has(field));
 
+/** The ends of the names of every foreign key to a period or to a year (`closedByPeriodId` too). */
+const YEAR_REFERENCE_KEYS = ['eriodId_fkey', 'fiscalYearId_fkey'] as const;
+
+const isYearReferenced = (error: unknown): boolean =>
+  YEAR_REFERENCE_KEYS.some((key) => isForeignKeyViolation(error, key));
+
+/** How often periods are taken away again while "Khóa kỳ" keeps being opened on them. */
+const MAX_ATTEMPTS = 5;
+
 /** The year of a deleted fiscal year, as its audit line kept it. */
 const readYear = (before: Prisma.JsonValue | null): string => {
   if (before === null || typeof before !== 'object' || Array.isArray(before)) {
@@ -171,6 +185,7 @@ export class FiscalYearWritesService {
     private readonly notices: FiscalYearNoticesService,
     private readonly users: UsersService,
     private readonly approvals: ApprovalsService,
+    private readonly usage: CatalogueUsageService,
   ) {}
 
   /** UC 4.3 bước 4 to 6. */
@@ -260,8 +275,9 @@ export class FiscalYearWritesService {
         savedFirst === null
           ? null
           : (dto.firstPeriodStart ?? (isSpanChanged ? span.startDate : savedFirst));
+      const isPeriodsChanged = isSpanChanged || firstPeriodStart !== savedFirst;
       // QT-15 c, QT-14.1 e, QT-93 h: checked first, a locked field takes no value but its own.
-      if (hasLockHistory(row) && (isSpanChanged || firstPeriodStart !== savedFirst)) {
+      if (isPeriodsChanged && (await this.isLockedByData(tx, row))) {
         throw fiscalYearRefusal.fieldLocked();
       }
       if (isSpanChanged) {
@@ -291,7 +307,6 @@ export class FiscalYearWritesService {
         ? await this.submitStatementsChange(tx, row, before, dto, caller, context)
         : [];
       const year = { id, companyId: caller.companyId };
-      const isPeriodsChanged = isSpanChanged || firstPeriodStart !== savedFirst;
       // Nothing to save: the row is left alone, so nobody is told the year changed meanwhile.
       if (
         !isPeriodsChanged &&
@@ -329,10 +344,13 @@ export class FiscalYearWritesService {
     context: IAuditContext,
   ): Promise<void> {
     const companyId = workingCompanyOf(user);
-    await this.prisma.serializable(async (tx) => {
+    // Named by 4a, which may be told only once the transaction is over.
+    let year = 0;
+    const work = async (tx: Prisma.TransactionClient): Promise<void> => {
       const row = await this.findOwn(tx, id, companyId, expectedUpdatedAt);
+      year = row.year;
       await this.assertNothingPending(tx, row, EApprovalBlockedAction.Delete);
-      if (row._count.policyChoices > 0 || hasLockHistory(row)) {
+      if (row._count.policyChoices > 0 || (await this.isLockedByData(tx, row))) {
         throw fiscalYearRefusal.hasData(row.year);
       }
       const siblings = await this.findSiblings(tx, companyId);
@@ -342,6 +360,7 @@ export class FiscalYearWritesService {
       }
       const isFirstYear = place === 0;
       const savedFirst = isFirstYear ? await this.findFirstPeriod(tx, companyId) : null;
+      await this.usage.deleteRunsOfYear(tx, companyId, id);
       await tx.accountingPeriod.deleteMany({ where: { fiscalYearId: id } });
       await tx.fiscalYear.delete({ where: { id } });
       const newFirst = isFirstYear
@@ -360,13 +379,15 @@ export class FiscalYearWritesService {
           ? [deleted, composeFirstPeriodMoveEntry(companyId, savedFirst, newFirst)]
           : deleted,
       );
-    });
+    };
+    await this.replacingPeriods(work, () => fiscalYearRefusal.hasData(year));
   }
 
   /**
    * Runs the transaction of a save. Of two requests for one year at once, the unique index on the
    * company and the year refuses the second: 5a, for the year that request asked for. Any other
-   * unique index is no rule of the screen: its error goes on as it is.
+   * unique index is no rule of the screen: its error goes on as it is. A period that cannot be
+   * taken away for its data locks the dates (QT-93 h).
    */
   private async saving<T>(
     caller: ICaller,
@@ -374,7 +395,7 @@ export class FiscalYearWritesService {
     work: (tx: Prisma.TransactionClient) => Promise<T>,
   ): Promise<T> {
     try {
-      return await this.prisma.serializable(work);
+      return await this.replacingPeriods(work, fiscalYearRefusal.fieldLocked);
     } catch (error) {
       if (isYearTaken(error) && year !== undefined) {
         throw fiscalYearRefusal.rule({
@@ -383,6 +404,37 @@ export class FiscalYearWritesService {
         });
       }
       throw error;
+    }
+  }
+
+  /**
+   * `prisma.serializable` for a transaction that may delete periods. Data the checks do not know
+   * of, or saved since they read, still holds a period or the year by its foreign key: that is
+   * `refusal`, made out here because the violation has already broken the transaction. Any other
+   * foreign key goes on as it is.
+   *
+   * A reconciliation is no data: "Khóa kỳ" was opened on a period after its runs were dealt with,
+   * and the year is as empty as before. The transaction is run again, and deals with that one too.
+   */
+  private async replacingPeriods<T>(
+    work: (tx: Prisma.TransactionClient) => Promise<T>,
+    refusal: () => AppException,
+  ): Promise<T> {
+    for (let attempt = 1; ; attempt += 1) {
+      try {
+        return await this.prisma.serializable(work);
+      } catch (error) {
+        if (isForeignKeyViolation(error, RUN_PERIOD_KEY)) {
+          if (attempt === MAX_ATTEMPTS) {
+            throw ledgerBusy();
+          }
+          await pauseBeforeRetry(attempt);
+        } else if (isYearReferenced(error)) {
+          throw refusal();
+        } else {
+          throw error;
+        }
+      }
     }
   }
 
@@ -720,9 +772,14 @@ export class FiscalYearWritesService {
     return periods.length;
   }
 
+  /** QT-15 c, QT-16 a: a period of the year was locked once, or the books have an entry of it. */
+  private async isLockedByData(tx: Prisma.TransactionClient, row: TWriteRow): Promise<boolean> {
+    return hasLockHistory(row) || (await this.usage.yearHasEntry(tx, row.companyId, row.id));
+  }
+
   /**
    * Luồng sửa 1: new dates, or a new first period, make the periods anew. No period of the year
-   * has a lock history then (QT-15 c), so none that was ever locked by someone is touched.
+   * has a lock history or an entry then (QT-15 c), so none that was ever used is touched.
    */
   private async rewritePeriods(
     tx: Prisma.TransactionClient,
@@ -734,6 +791,7 @@ export class FiscalYearWritesService {
     if (!isChanged) {
       return { firstPeriodStart, periodCount: row.periods.length };
     }
+    await this.usage.releaseRunsOfYear(tx, companyId, row.id);
     await tx.accountingPeriod.deleteMany({ where: { fiscalYearId: row.id } });
     await tx.fiscalYear.update({ where: { id: row.id }, data: { status: ELockStatus.Open } });
     const periodCount = await this.writePeriods(tx, companyId, row.id, span, firstPeriodStart);

@@ -88,6 +88,8 @@
     "unusualFirstYear": "A first fiscal year that is not 12 months long or does not start on the first day of a quarter is only for a newly founded company. Are you sure?",
     "delete": "Delete fiscal year {{year}}? This cannot be undone",
     "unsaved": "Unsaved data will be lost. Leave anyway?",
+    "entriesFirstYear": "The year has journal entries: the year, the start date, the end date and the first period on Finny cannot be changed.",
+    "entriesYear": "The year has journal entries: the year, the start date and the end date cannot be changed.",
     "lockedFirstYear": "The year has a period that was locked: the year, the start date, the end date and the first period on Finny cannot be changed.",
     "lockedYear": "The year has a period that was locked: the year, the start date and the end date cannot be changed."
   },
