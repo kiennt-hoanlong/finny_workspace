@@ -1,6 +1,6 @@
 # TC-16: thiếu quyền thì về Trang chủ
 
-Last run: 2026-12-28 (33 case PASS)
+Last run: 2026-12-28 (34 case PASS)
 Last synced: 2026-12-28
 
 <!-- Mode: Mixed -->
@@ -49,6 +49,7 @@ Dữ liệu chung: ma trận quyền nạp sẵn trừ khi case nói khác. KT: 
 | E20 | — | PR 3. Như E17 nhưng lần đọc lại quyền bị lỗi | Ở lại trang với câu báo tại chỗ, quyền trên trình duyệt giữ nguyên | PASS |  |
 | E21 | 4.3 bước 3, QT-34 h | Người giữ Kế toán ở Hoàn Long và Nhân sự ở Mindra đang ở Trang chủ, chuyển sang Mindra rồi chuyển về | Trang chủ theo vai trò ở nơi mới; không gửi yêu cầu đọc số liệu kế toán ở Mindra; không thêm dòng Bị từ chối | PASS |  |
 | E22 | QT-10a f, QT-34 h | Như lần đầu của E08 | Có nút Khóa khẩn; không có phần Vai trò theo pháp nhân và không đọc phần đó; không thêm dòng Bị từ chối | PASS |  |
+| E23 | 4.3 bước 3b, QT-34 h | Kế toán trưởng ở Trang chủ, thẻ khác đã chuyển pháp nhân và ô Xem FIN-13 vừa bị gỡ; chọn lại pháp nhân của thẻ | Phiên quay về, Trang chủ theo quyền mới; không đọc số liệu kế toán, không thêm dòng Bị từ chối | PASS |  |
 | R01 | 5b, TASK-1317 | PR 1. Người không có vai trò gõ thẳng /system/users | Vẫn về Hồ sơ của tôi có hộp, một dòng | PASS |  |
 | R02 | 5c, TASK-1313 | PR 1. Người đã nghỉ việc gõ thẳng /system/users | Vẫn về Hồ sơ của tôi, không có hộp, một dòng | PASS |  |
 | R03 | — | PR 1. TQ mở bảy địa chỉ không cần ô quyền, kể cả /cash và một địa chỉ không có | Như trước khi sửa: không bị đưa về, không có hộp, không gửi lời báo | PASS |  |
@@ -78,3 +79,4 @@ Dữ liệu chung: ma trận quyền nạp sẵn trừ khi case nói khác. KT: 
 ## Ghi chú lần chạy 2026-12-28 (hai dòng Bị từ chối thừa)
 
 - E21 và E22 chạy trên Chrome với máy chủ, Postgres và Redis thật, đếm dòng Bị từ chối trong `audit_logs`: 0 dòng ở cả hai. Test giữ: `home-page.test.tsx`, `user-detail.test.tsx`.
+- E23 do review độc lập của PR tìm ra; chạy bằng test của frontend (`home-page.test.tsx`), không chạy trên Chrome.

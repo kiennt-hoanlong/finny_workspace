@@ -143,5 +143,5 @@ Cả hai là sai sót khi code, có từ trước story này: frontend gọi rou
 
 | TC | Nguyên nhân | Sửa |
 | --- | --- | --- |
-| E21 | Chuyển pháp nhân khi đang ở Trang chủ: trang không bị gỡ, nên các lần đọc được nạp lại trước khi trang biết quyền mới | `useSwitchCompanyMutation` chờ trang vẽ theo phiên mới rồi mới nạp lại |
+| E21, E23 | Chuyển pháp nhân khi đang ở Trang chủ: trang không bị gỡ, nên các lần đọc được nạp lại trước khi trang biết quyền mới | `useSwitchCompanyMutation` chờ trang vẽ theo phiên mới rồi mới nạp lại, cả khi chọn lại pháp nhân của thẻ (E23) |
 | E22 | Trang tài khoản luôn đọc vai trò theo pháp nhân, kể cả với Tổng giám đốc chỉ vào để Khóa khẩn (QT-10a) | Phần này chỉ hiện khi có Xem FIN-01, như thẻ Lịch sử thay đổi. Trước đây người đó thấy một câu báo lỗi ở chỗ này |

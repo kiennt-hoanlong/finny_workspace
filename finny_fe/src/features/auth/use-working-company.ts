@@ -65,8 +65,8 @@ export const useWorkingCompaniesQuery = (isEnabled: boolean) =>
  * query starts over, so no screen keeps data or permissions of the company left. The home page is
  * committed first (`flushSync`): a page still mounted would have its queries asked again at the
  * new company, and each refused read there logs a rejected access the user never made (NFR 11).
- * The home page itself stays when it is the one on screen, so it first hears what the user may see at
- * the new company.
+ * A page that stays on screen, the home page or any page once the session is back, first hears what
+ * the user may see now, and only then asks again.
  * A refusal keeps the company; the list is read again, because a role taken away is why (3a).
  * The company this tab works in already is chosen again after another tab moved the session: the
  * session comes back, and the page stays with what was typed (3b). Only what it read is asked for
@@ -86,6 +86,7 @@ export const useSwitchCompanyMutation = () => {
       queryClient.setQueryData(authKeys.session, user);
       endSessionElsewhere();
       if (user.activeCompany?.id === tabCompany?.id) {
+        await waitForCacheDrawn();
         await queryClient.invalidateQueries({
           predicate: ({ queryKey }) => queryKey[0] !== authKeys.all[0],
         });
