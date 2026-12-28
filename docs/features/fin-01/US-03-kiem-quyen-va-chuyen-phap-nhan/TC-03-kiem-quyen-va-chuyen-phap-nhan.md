@@ -1,5 +1,5 @@
-Last run: 2026-12-10
-Last synced: 2026-12-10
+Last run: 2026-12-28 (H12, H13, E10 đến E12; các case khác chạy ngày 2026-12-10)
+Last synced: 2026-12-28
 
 <!-- Mode: Mixed -->
 <!-- Nguồn: docs/product/release-0/fin-01/uc-4-03-chuyen-phap-nhan-lam-viec.md, docs/product/release-0/fin-01/sequences.md#2-một-thao-tác-sau-khi-đăng-nhập, #4-chuyển-pháp-nhân-làm-việc -->
@@ -19,7 +19,7 @@ Dữ liệu chung: hai pháp nhân đang hoạt động Hoàn Long và Mindra. N
 | H09 | QT-03b | A gọi một việc được đánh dấu nhạy cảm, nhập đúng mật khẩu trong hộp hỏi lại | Việc được lưu | PASS |
 | H10 | QT-29 | Khởi động ứng dụng trên database chưa có ô quyền nào; khởi động lần nữa | Bảng ô quyền có đúng các ô của Bảng 4.11d cho bảy hàng Release 0; lần sau không đổi gì | PASS |
 | E01 | QT-33 d | A đang đăng nhập và có ô Xem; quản trị tắt ô đó | Yêu cầu xem kế tiếp của A bị từ chối | PASS |
-| E02 | 3b | A mở biểu mẫu ở Hoàn Long, chuyển sang Mindra ở tab khác, rồi bấm Lưu ở tab cũ | Không lưu gì; hiện câu báo 3b | PASS |
+| E02 | 3b | A mở biểu mẫu ở Hoàn Long, chuyển sang Mindra ở tab khác, rồi bấm Lưu ở tab cũ | Không lưu gì; hiện câu báo 3b. Từ TASK-1379: câu báo theo H12. | PASS |
 | E03 | 2a | A đang nhập dở một biểu mẫu rồi chọn pháp nhân khác | Hỏi câu 2a; chọn Ở lại thì không chuyển và dữ liệu còn nguyên; đồng ý thì chuyển | PASS |
 | E04 | QT-26 a | Vai trò của A ở Hoàn Long có ô Xem FIN-01, vai trò ở Mindra thì không; A đang làm việc ở Mindra | Yêu cầu xem người dùng bị từ chối, dù ở Hoàn Long A có quyền | PASS |
 | E05 | 6b | Vai trò của A tại pháp nhân đang làm việc không có ô quyền nào | Trang chủ hiện câu báo 6b với tên pháp nhân | PASS |
@@ -37,5 +37,12 @@ Dữ liệu chung: hai pháp nhân đang hoạt động Hoàn Long và Mindra. N
 | R08 | 5b | Người có phiên không có pháp nhân đang làm việc gọi một việc cần ô quyền | Bị từ chối | PASS |
 | R09 | QT-31 | Tài khoản mang quyền ADMIN cũ nhưng không có ô quyền nào gọi quản trị người dùng | Bị từ chối: quyền cũ không còn tác dụng trên các route này | PASS |
 | H11 | 2a | v2.39. Đang nhập dở biểu mẫu, chọn pháp nhân khác | Hộp hỏi có hai nút Ở lại và Vẫn chuyển; Vẫn chuyển thì bỏ dữ liệu và chuyển | PASS |
+| H12 | 3b | TASK-1379. A mở biểu mẫu ở Mindra và nhập dữ liệu; ở tab khác chuyển sang Hoàn Long; bấm Lưu ở tab cũ | Không lưu gì; hiện "Pháp nhân đang làm việc đã đổi sang Hoàn Long ở tab khác. Hãy chọn lại Mindra trên thanh trên cùng rồi bấm Lưu lại"; dữ liệu đã nhập còn nguyên; tab cũ vẫn ghi Mindra | PASS |
+| H13 | 3b, 2a | TASK-1379. Sau H12, biểu mẫu nằm trên trang: chọn lại Mindra trên thanh trên cùng rồi bấm Lưu | Phiên về Mindra; không hỏi, không rời trang, dữ liệu còn nguyên; lưu được | PASS |
+| E10 | 3b | TASK-1379. Sau H13, chọn Mindra lần nữa | Không gửi yêu cầu nào | PASS |
+| E11 | 2a | TASK-1379. Sau H12, chọn Hoàn Long thay vì Mindra | Vẫn hỏi "Dữ liệu chưa lưu sẽ mất. Vẫn chuyển pháp nhân?" | PASS |
+| E12 | 3b | TASK-1379. Như H12 nhưng không đọc được pháp nhân mới của phiên | Không lưu gì; hiện câu chung "Pháp nhân đang làm việc đã đổi ở tab khác. Hãy tải lại trang" | PASS |
 
 Cách chạy ngày 2026-12-09: các case H04, H06, H07, H08, E03, E05, R03 chạy trên Chrome thật qua `pw`, với backend và frontend trên database riêng `finny_release`; ảnh chụp ở `artifacts/`. Mọi case phía máy chủ chạy qua HTTP trên Postgres thật trong `finny_be/test/access.e2e-spec.ts`. Các case chưa có màn hình thật để bấm (H05 menu theo quyền, H09, E06, R06, R07 hộp hỏi lại mật khẩu, E02 câu báo 3b) kiểm bằng test của frontend cùng test e2e của máy chủ, vì các màn hình FIN-01 dùng chúng thuộc story sau.
+
+Cách chạy ngày 2026-12-28 (TASK-1379): H12 và H13 chạy trên Chrome với máy chủ và Postgres thật, trên hộp Sửa người dùng (phải đóng hộp mới chọn lại được) và trang Thêm đối tác; ảnh ở `artifacts/H12-*`, `artifacts/H13-*`. E10 đến E12 chạy bằng test của frontend (`company-switcher.test.tsx`).

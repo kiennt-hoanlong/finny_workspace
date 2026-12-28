@@ -2,7 +2,7 @@ import { useState } from 'react';
 
 import { useTranslation } from 'react-i18next';
 
-import { hasUnsavedChanges } from '@/lib';
+import { hasUnsavedChanges, isSessionElsewhere } from '@/lib';
 import { AppHeaderEntity, Badge, BuildingIcon, MenuGroup, MenuItem } from '@mindra-ui';
 
 import { formatCompanyLabel, formatCompanyShortLabel } from '../format';
@@ -28,7 +28,11 @@ export const CompanySwitcher = () => {
   if (!activeCompany) return null;
 
   const handleSelectCompany = (company: IWorkingCompany): void => {
-    if (company.id === activeCompany.id) return;
+    if (company.id === activeCompany.id) {
+      // The session went elsewhere: it comes back, and the form stays, so there is nothing to ask.
+      if (isSessionElsewhere()) mutate(company.id);
+      return;
+    }
     if (hasUnsavedChanges()) setAskedCompany(company);
     else mutate(company.id);
   };

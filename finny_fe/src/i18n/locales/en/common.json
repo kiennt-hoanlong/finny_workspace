@@ -42,6 +42,7 @@
     "companyInactive": "The company you work in is inactive. You can view, but not change anything.",
     "unavailable": "The service is temporarily unavailable. Please try again later.",
     "unexpected": "Something went wrong. Please try again.",
+    "workingCompanyMoved": "The working company was changed to {{movedCompany}} in another tab. Please choose {{tabCompany}} again in the top bar, then save again",
     "workingCompanyChanged": "The working company was changed in another tab. Please reload the page",
     "auditLogWriteFailed": "The audit log could not be written, so the action was not carried out. Please try again",
     "ledgerBusy": "Another action is writing to the books of the company, so nothing was saved. Please try again in a few minutes",

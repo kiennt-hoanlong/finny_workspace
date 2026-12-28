@@ -1,3 +1,5 @@
+import { endSessionElsewhere } from '@/lib';
+
 import { composeLoginPath, LOGIN_REASON_ROLE_CHANGED, LOGIN_REASON_SESSION_ENDED } from './config';
 import { authKeys, sessionOptions } from './queries';
 
@@ -12,6 +14,7 @@ import type { ISessionEndNote, TAuthUser } from './types';
  */
 export const setSession = (queryClient: QueryClient, user: TAuthUser | null): void => {
   queryClient.setQueryData(authKeys.session, user);
+  endSessionElsewhere();
   if (user) queryClient.setQueryData(authKeys.sessionEnd, null);
   queryClient.removeQueries({ predicate: ({ queryKey }) => queryKey[0] !== authKeys.all[0] });
   queryClient.removeQueries({ queryKey: authKeys.companies });
