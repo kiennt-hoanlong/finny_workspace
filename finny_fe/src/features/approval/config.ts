@@ -1,6 +1,12 @@
 import { EApprovalTargetType } from '@finny/shared';
 
-import { APP_PATHS, CASH_SOURCE_PARAM } from '@/constants';
+import {
+  APP_PATHS,
+  CASH_SOURCE_LINKED_PARAM,
+  CASH_SOURCE_PARAM,
+  POLICY_CHOICES_TAB,
+  POLICY_TAB_PARAM,
+} from '@/constants';
 import { BACKEND_PROXY_PATH } from '@/lib';
 
 /** "Quản trị › Xác nhận của Tổng giám đốc" (FIN-21 UC 4.9). */
@@ -19,7 +25,11 @@ export const composeApprovalTargetPath = (
   targetId: string,
 ): string => {
   if (targetType === EApprovalTargetType.CashSource) {
-    return `${APP_PATHS.cashSources}?${new URLSearchParams({ [CASH_SOURCE_PARAM]: targetId }).toString()}`;
+    return `${APP_PATHS.cashSources}?${new URLSearchParams({ [CASH_SOURCE_PARAM]: targetId, [CASH_SOURCE_LINKED_PARAM]: 'true' }).toString()}`;
+  }
+  // FIN-02 4.7: the tab with "Tham số kiểm soát".
+  if (targetType === EApprovalTargetType.ControlSetting) {
+    return `${APP_PATHS.accountingPolicies}?${new URLSearchParams({ [POLICY_TAB_PARAM]: POLICY_CHOICES_TAB }).toString()}`;
   }
   // FIN-02 4.3 3c: the year selected on the list (its search param `year`).
   if (targetType === EApprovalTargetType.FiscalYear) {

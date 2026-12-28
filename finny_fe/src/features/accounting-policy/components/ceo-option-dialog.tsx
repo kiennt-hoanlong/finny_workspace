@@ -21,8 +21,8 @@ import {
 } from '@mindra-ui';
 
 import { useChangeCeoOptionMutation } from '../hooks';
-import { findPolicyErrorText } from '../policy-error-text';
 import { composeControlSettingFormSchema } from '../schemas';
+import { usePolicyErrorText } from '../use-policy-error-text';
 import styles from './accounting-policy.module.css';
 
 import type { IControlSetting } from '@finny/shared';
@@ -46,7 +46,7 @@ interface ICeoOptionDialogProps {
  */
 export const CeoOptionDialog = ({ setting, onDone, onCancel }: ICeoOptionDialogProps) => {
   const { t } = useTranslation('accountingPolicy');
-  const { t: tCommon } = useTranslation('common');
+  const errorText = usePolicyErrorText();
   const { showToast } = useToast();
   const { isSwitch } = findControlSettingDefinition(setting.key);
   const form = useForm<TControlSettingFormValues>({
@@ -60,7 +60,7 @@ export const CeoOptionDialog = ({ setting, onDone, onCancel }: ICeoOptionDialogP
   const valueError = form.formState.errors.value
     ? t(`error.CONTROL_VALUE_OUT_OF_RANGE.${setting.key}`)
     : undefined;
-  const refusal = change.error ? findPolicyErrorText(change.error, t, tCommon) : null;
+  const refusal = change.error ? errorText(change.error) : null;
 
   return (
     <Dialog open className={styles.dialog} onOpenChange={onCancel}>

@@ -14,8 +14,8 @@ import {
   useDeleteRegulationMutation,
   useRegulationListQuery,
 } from '../hooks';
-import { findPolicyErrorText } from '../policy-error-text';
 import { findNeighbourId, findRegulationDeleteRefusal } from '../regulation-view';
+import { usePolicyErrorText } from '../use-policy-error-text';
 import styles from './accounting-policy.module.css';
 import { RegulationDetailDialog } from './regulation-detail-dialog';
 import { RegulationFilters } from './regulation-filters';
@@ -40,7 +40,7 @@ type TOpenDialog =
 /** Quy chế bước 1 to 3: the list, its filters, and the add, edit, detail and delete dialogs. */
 export const RegulationTab = ({ company, loading, renderError }: IRegulationTabProps) => {
   const { t } = useTranslation('accountingPolicy');
-  const { t: tCommon } = useTranslation('common');
+  const errorText = usePolicyErrorText();
   const { showToast } = useToast();
   const query = useRegulationListQuery();
   const [params, setParams] = useAccountingPolicyParams();
@@ -140,7 +140,7 @@ export const RegulationTab = ({ company, loading, renderError }: IRegulationTabP
       <ConfirmQuestionDialog
         isDestructive
         confirmLabel={t('action.delete')}
-        errorText={removal.error ? findPolicyErrorText(removal.error, t, tCommon) : null}
+        errorText={removal.error ? errorText(removal.error) : null}
         isOpen={open?.kind === 'delete'}
         isPending={removal.isPending}
         onCancel={close}

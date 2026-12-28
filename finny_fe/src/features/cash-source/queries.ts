@@ -1,6 +1,11 @@
 import { keepPreviousData, queryOptions } from '@tanstack/react-query';
 
-import { getCashSourceAccountNumber, getCashSourceOptions, getCashSources } from './api';
+import {
+  getCashSource,
+  getCashSourceAccountNumber,
+  getCashSourceOptions,
+  getCashSources,
+} from './api';
 
 import type { ICashSourceQuery } from '@finny/shared';
 
@@ -8,6 +13,7 @@ export const cashSourceKeys = {
   all: ['cash-sources'] as const,
   lists: () => [...cashSourceKeys.all, 'list'] as const,
   list: (query: ICashSourceQuery) => [...cashSourceKeys.lists(), query] as const,
+  detail: (id: string) => [...cashSourceKeys.all, 'detail', id] as const,
   options: () => [...cashSourceKeys.all, 'options'] as const,
   accountNumber: (id: string) => [...cashSourceKeys.all, 'account-number', id] as const,
 };
@@ -20,6 +26,14 @@ export const cashSourceListOptions = (query: ICashSourceQuery) =>
     placeholderData: keepPreviousData,
     // `isAccountUsable` and `isCurrencyActive` follow catalogues that change on other pages.
     staleTime: 0,
+  });
+
+/** Read when a link names a source the list does not show; never told from an earlier visit. */
+export const cashSourceDetailOptions = (id: string) =>
+  queryOptions({
+    queryKey: cashSourceKeys.detail(id),
+    queryFn: async ({ signal }) => getCashSource(id, signal),
+    gcTime: 0,
   });
 
 /** Read each time a form opens: who may keep the cash changes with the roles (QT-80). */

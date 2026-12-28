@@ -223,6 +223,8 @@
   "error": {
     "required": "{{field}} is empty. Fill in every required field",
     "tooLong": "{{field}} is too long. Shorten it",
+    "reasonCut": "The reason is at most 1,000 characters; the extra was cut. Please check it",
+    "reasonTooLong": "The reason is at most 1,000 characters. Please shorten it",
     "REGULATION_DOCUMENT_NO_TAKEN": "Document number {{documentNo}} already exists at {{company}}. Enter another document number",
     "REGULATION_ISSUED_IN_FUTURE": "The issue date cannot be after today. Enter it again",
     "REGULATION_APPLIES_BEFORE_ISSUED": "The start date cannot be before the issue date. Enter it again",
