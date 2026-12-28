@@ -83,6 +83,8 @@ services:
       - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
       - ./certs:/etc/nginx/certs:ro
       - ./acme-webroot:/var/www/acme:ro
+      # Server blocks of other sites on this VM (see the include in nginx/nginx.conf). Kept on the VM.
+      - ./nginx-extra:/etc/nginx/extra:ro
 
 networks:
   infra:
