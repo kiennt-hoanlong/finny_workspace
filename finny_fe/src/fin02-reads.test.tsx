@@ -77,7 +77,7 @@ afterEach(() => {
 
 describe('every screen of FIN-02 when a read fails (mục 2.3 dòng 7; FIN-01 mục 6 dòng 17, 19 c)', () => {
   it.each(FIN02_SCREENS)(
-    'H04, H02 $name: a failed reload keeps the page and is told above it',
+    'US-01 H44, H43 $name: a failed reload keeps the page and is told above it',
     async ({ route, reads, shows }) => {
       serveFin02();
       const { reload } = openPage(route);
@@ -101,7 +101,7 @@ describe('every screen of FIN-02 when a read fails (mục 2.3 dòng 7; FIN-01 m�
   it.each(
     FIN02_SCREENS.flatMap((screenRow) => [403, 404].map((status) => ({ ...screenRow, status }))),
   )(
-    'R03, R05 $name: a reload refused with $status',
+    'US-01 R44, US-07 R50 $name: a reload refused with $status',
     async ({ route, reads, shows, isKeptWhenRefused = false, status }) => {
       serveFin02();
       const { reload } = openPage(route);
@@ -116,7 +116,7 @@ describe('every screen of FIN-02 when a read fails (mục 2.3 dòng 7; FIN-01 m�
   );
 
   it.each(FIN02_SCREENS.filter(({ ownFailure }) => !ownFailure))(
-    'R01 $name: a failed first read takes the place of the page',
+    'US-01 R42 $name: a failed first read takes the place of the page',
     async ({ route, reads }) => {
       serveFin02();
       failFin02(reads);
@@ -139,7 +139,7 @@ describe('the notice of a failed reload', () => {
     return app;
   };
 
-  it('E06 tells of two at once, and one press reads both again', async () => {
+  it('US-02 E27 tells of two at once, and one press reads both again', async () => {
     const { reload } = await openPeriods();
     failFin02(['/fiscal-years/:id', '/fiscal-years/:id/periods']);
     await reload();
@@ -157,12 +157,12 @@ describe('the notice of a failed reload', () => {
     );
     server.events.removeListener('request:start', record);
 
-    // R06: refused again, the page and the notice stay.
+    // US-01 R46: refused again, the page and the notice stay.
     expect(await findNotice(FAILED)).toBeInTheDocument();
     expect(screen.getByText('01/01/2027')).toBeInTheDocument();
   });
 
-  it('H03 a lost connection has its own sentence and button', async () => {
+  it('US-03 H120 a lost connection has its own sentence and button', async () => {
     const { reload } = await openPeriods();
     failFin02(['/fiscal-years/:id', '/fiscal-years/:id/periods'], 'offline');
     await reload();
@@ -171,7 +171,7 @@ describe('the notice of a failed reload', () => {
     expect(within(notice).getByRole('button', { name: 'Tải lại' })).toBeInTheDocument();
   });
 
-  it('E07 a lost connection beside another failure is told as a failure', async () => {
+  it('US-02 E28 a lost connection beside another failure is told as a failure', async () => {
     const { reload } = await openPeriods();
     failFin02(['/fiscal-years/:id'], 'offline');
     failFin02(['/fiscal-years/:id/periods']);
@@ -203,7 +203,7 @@ describe('what the server refuses to show again', () => {
       FIN02_EXPENSE_ITEM.code,
     ],
   ] satisfies [string, string, TFin02Read, string][])(
-    'R05 a deleted %s is not found any more',
+    'US-07 R50 a deleted %s is not found any more',
     async (_what, route, read, code) => {
       serveFin02();
       const { reload } = openPage(route);
@@ -217,7 +217,7 @@ describe('what the server refuses to show again', () => {
     },
   );
 
-  it('R03 a right taken away takes the page and its dialog away', async () => {
+  it('US-01 R44 a right taken away takes the page and its dialog away', async () => {
     const { form, reload } = await openForm('Sửa tài khoản');
 
     failFin02(['/accounts'], 403);
@@ -229,7 +229,7 @@ describe('what the server refuses to show again', () => {
   });
 });
 
-describe('a cell of FIN-02 taken away while a form is filled in (E42)', () => {
+describe('a cell of FIN-02 taken away while a form is filled in (US-01 E45)', () => {
   it('leads to the home page, and asks nothing about the form', async () => {
     const { reload, router } = await openForm('Sửa tài khoản');
     server.use(
@@ -250,7 +250,7 @@ describe('a cell of FIN-02 taken away while a form is filled in (E42)', () => {
 });
 
 describe('a dialog open while a reload fails or brings other data', () => {
-  it('H01 keeps what was typed', async () => {
+  it('US-01 H42 keeps what was typed', async () => {
     const { form, reload } = await openForm('Sửa tài khoản');
     failFin02(['/accounts', '/accounts/:id']);
     await reload();
@@ -260,7 +260,7 @@ describe('a dialog open while a reload fails or brings other data', () => {
     expect(within(form).getByLabelText('Tên tài khoản')).toHaveValue('Chi phí bán hàng9');
   });
 
-  it('E08 is saved all the same: the dialog closes and the page stays', async () => {
+  it('US-01 E33 is saved all the same: the dialog closes and the page stays', async () => {
     const { form, reload } = await openForm('Thêm loại tiền');
     let answer = (): void => undefined;
     const answered = new Promise<void>((resolve) => {
@@ -286,7 +286,7 @@ describe('a dialog open while a reload fails or brings other data', () => {
     expect(screen.getByText('VND')).toBeInTheDocument();
   });
 
-  it('E01 does not write over what was typed', async () => {
+  it('US-01 E29 does not write over what was typed', async () => {
     const { form, reload } = await openForm('Sửa tài khoản');
     server.use(
       http.get('*/api/backend/accounts', () =>
@@ -309,7 +309,7 @@ describe('a dialog open while a reload fails or brings other data', () => {
     ['Gắn tài khoản vào chỉ tiêu', ['/accounts']],
     ['Thêm dòng nối lưu chuyển tiền', ['/cash-flow-mappings/choices', '/accounts']],
   ] satisfies [string, TFin02Read[]][])(
-    'E04 %s stays open, as typed, when %s fail',
+    'US-09 E35 %s stays open, as typed, when %s fail',
     async (name, reads) => {
       const { form, reload } = await openForm(name);
       const readFields = () =>
@@ -339,7 +339,7 @@ describe('a dialog open while a reload fails or brings other data', () => {
         ['Sửa dòng tra MISA', ['/misa-accounts']],
       ] satisfies [string, TFin02Read[]][]
     ).flatMap(([name, reads]) => [403, 404].map((status) => ({ name, reads, status }))),
-  )('E43 $name stays open, as typed, when $reads is refused with $status', async (row) => {
+  )('US-03 E114 $name stays open, as typed, when $reads is refused with $status', async (row) => {
     const { form, reload } = await openForm(row.name);
     const readFields = () =>
       [...form.querySelectorAll('input')].map((field) => `${field.id}=${field.value}`);
@@ -353,7 +353,7 @@ describe('a dialog open while a reload fails or brings other data', () => {
   });
 });
 
-describe('Lịch sử thay đổi of an account (E05)', () => {
+describe('Lịch sử thay đổi of an account (US-01 E32)', () => {
   const HISTORY: TFin02Read = '/accounts/:id/history';
   const HISTORY_FAILED = `Hệ thống gặp lỗi, mã tra cứu ${FAILED_REQUEST_ID}. Hãy thử lại hoặc gửi mã này cho quản trị viên`;
   const openDetail = async () => {

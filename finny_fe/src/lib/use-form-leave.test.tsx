@@ -12,7 +12,7 @@ const renderLeave = (isDirty: boolean) => {
 };
 
 describe('useFormLeave', () => {
-  it('closes at once while nothing was typed (E09)', () => {
+  it('closes at once while nothing was typed (US-01 E34)', () => {
     const { result, onClose } = renderLeave(false);
 
     act(() => result.current.requestClose());
@@ -21,7 +21,7 @@ describe('useFormLeave', () => {
     expect(result.current.question.isOpen).toBe(false);
   });
 
-  it('asks once something was typed; "Ở lại" keeps the form, "Vẫn rời đi" closes it (H05)', () => {
+  it('asks once something was typed; "Ở lại" keeps the form, "Vẫn rời đi" closes it (US-01 H45)', () => {
     const { result, onClose } = renderLeave(true);
 
     act(() => result.current.requestClose());

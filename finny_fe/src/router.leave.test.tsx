@@ -133,7 +133,7 @@ afterEach(() => {
 });
 
 describe('leaving a page of FIN-02 with typed data (mục 2.3 dòng 8; FIN-01 mục 6 dòng 19 g)', () => {
-  it('H09, E19 a menu item asks once; "Ở lại" keeps the page and asks the server nothing', async () => {
+  it('US-08 H47, E52 a menu item asks once; "Ở lại" keeps the page and asks the server nothing', async () => {
     const { path } = await openNewType();
 
     await clickMenu('Tổng quan');
@@ -143,7 +143,7 @@ describe('leaving a page of FIN-02 with typed data (mục 2.3 dòng 8; FIN-01 m�
     expect(countChecks()).toBe(0);
   });
 
-  it('H09, E20 "Vẫn rời đi" opens the page asked for, checked once', async () => {
+  it('US-08 H47, E53 "Vẫn rời đi" opens the page asked for, checked once', async () => {
     const { path } = await openNewType();
 
     await clickMenu('Tổng quan');
@@ -159,7 +159,7 @@ describe('leaving a page of FIN-02 with typed data (mục 2.3 dòng 8; FIN-01 m�
   it.each([
     ['Danh mục', CATALOGS],
     ['Loại chứng từ', LIST],
-  ])('H10 "%s" above the title asks, then leads there', async (name, target) => {
+  ])('US-08 H48 "%s" above the title asks, then leads there', async (name, target) => {
     const { path } = await openNewType();
     const pressCrumb = async (): Promise<void> => {
       const main = within(screen.getByRole('main'));
@@ -175,7 +175,7 @@ describe('leaving a page of FIN-02 with typed data (mục 2.3 dòng 8; FIN-01 m�
     await waitFor(() => expect(path()).toBe(target));
   });
 
-  it('H11, E19, E20 Back asks each time; then it goes back, checked once', async () => {
+  it('US-01 H48, US-08 E52, E53 Back asks each time; then it goes back, checked once', async () => {
     const { go, path } = await openNewType();
 
     await go(-1);
@@ -190,7 +190,7 @@ describe('leaving a page of FIN-02 with typed data (mục 2.3 dòng 8; FIN-01 m�
     expect(countChecks()).toBe(1);
   });
 
-  it('H12 Forward asks too', async () => {
+  it('US-01 H49 Forward asks too', async () => {
     const { go, path } = await openNewType('');
     await go(LIST);
     await go(-1);
@@ -205,7 +205,7 @@ describe('leaving a page of FIN-02 with typed data (mục 2.3 dòng 8; FIN-01 m�
     await waitFor(() => expect(path()).toBe(LIST));
   });
 
-  it('H13, H14 F5 and closing the tab are held by the browser only while something is typed', async () => {
+  it('US-08 H49, H50 F5 and closing the tab are held by the browser only while something is typed', async () => {
     await openNewType('');
     expect(isUnloadHeld()).toBe(false);
 
@@ -216,7 +216,7 @@ describe('leaving a page of FIN-02 with typed data (mục 2.3 dòng 8; FIN-01 m�
     expect(isUnloadHeld()).toBe(false);
   });
 
-  it('H14 nothing typed: nothing asked', async () => {
+  it('US-08 H50 nothing typed: nothing asked', async () => {
     const { path } = await openNewType('');
 
     await clickMenu('Tổng quan');
@@ -225,7 +225,7 @@ describe('leaving a page of FIN-02 with typed data (mục 2.3 dòng 8; FIN-01 m�
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
-  it('E17 Back while "Hủy" asks leaves one question, and "Ở lại" leaves none', async () => {
+  it('US-01 E39 Back while "Hủy" asks leaves one question, and "Ở lại" leaves none', async () => {
     const { go, path } = await openNewType();
     await userEvent.click(screen.getByRole('button', { name: 'Hủy' }));
     expect(await screen.findByRole('dialog', { name: LEAVE })).toBeInTheDocument();
@@ -236,7 +236,7 @@ describe('leaving a page of FIN-02 with typed data (mục 2.3 dòng 8; FIN-01 m�
     await expectStillTyping(path());
   });
 
-  it('E18 Back again while Back asks keeps the question', async () => {
+  it('US-01 E40 Back again while Back asks keeps the question', async () => {
     const { go, path } = await openNewType();
 
     await go(-1);
@@ -249,8 +249,8 @@ describe('leaving a page of FIN-02 with typed data (mục 2.3 dòng 8; FIN-01 m�
   });
 
   it.each([
-    ['E21 only the search changes', `${NEW}?q=1`],
-    ['E28 the page itself again', NEW],
+    ['US-08 E54 only the search changes', `${NEW}?q=1`],
+    ['US-08 E60 the page itself again', NEW],
   ])('%s: nothing asked, what was typed stays', async (_what, target) => {
     const { go, path } = await openNewType();
 
@@ -271,7 +271,7 @@ describe('what asks nothing more', () => {
     ],
   };
 
-  it('H15 a save that leads to another page', async () => {
+  it('US-08 H51 a save that leads to another page', async () => {
     const { path } = await openNewType();
 
     const release = await saveSlowly();
@@ -286,7 +286,7 @@ describe('what asks nothing more', () => {
     ['Back', CATALOGS, async (go: (to: number) => Promise<void>) => go(-1)],
     ['a menu item', HOME, async () => clickMenu('Tổng quan')],
   ])(
-    'E25 saved while %s asks: the question goes, and so does the user',
+    'US-08 E58 saved while %s asks: the question goes, and so does the user',
     async (_way, to, leave) => {
       const { go, path } = await openNewType();
       const release = await saveSlowly();
@@ -301,7 +301,7 @@ describe('what asks nothing more', () => {
     },
   );
 
-  it('E22 a logout already agreed to', async () => {
+  it('US-08 E55 a logout already agreed to', async () => {
     const { path } = await openNewType();
     server.use(http.post('*/api/auth/logout', () => new HttpResponse(null, { status: 204 })));
     const pressLogout = async (): Promise<void> => {
@@ -321,7 +321,7 @@ describe('what asks nothing more', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
-  it('E23 a change of company already agreed to', async () => {
+  it('US-08 E56 a change of company already agreed to', async () => {
     const { path } = await openNewType();
     server.use(
       http.post('*/api/backend/auth/active-company', () => HttpResponse.json(userAtMindra)),
@@ -341,7 +341,7 @@ describe('what asks nothing more', () => {
     await userEvent.click(screen.getByRole('menuitemradio', { name: /MDR · Mindra/ }));
   };
 
-  it('E39 a change of company that goes through while Back asks leads to the home page', async () => {
+  it('US-08 E66 a change of company that goes through while Back asks leads to the home page', async () => {
     const { go, path } = await openNewType();
     let accept = (): void => undefined;
     const accepted = new Promise<void>((resolve) => {
@@ -379,7 +379,7 @@ describe('what asks nothing more', () => {
       },
     ],
     ['a change of company', SWITCH, chooseMindra],
-  ])('E38 Back while %s asks leaves one question', async (_what, question, ask) => {
+  ])('US-04 E59 Back while %s asks leaves one question', async (_what, question, ask) => {
     const { go, path } = await openNewType();
     await ask();
     expect(await screen.findByRole('dialog', { name: question })).toBeInTheDocument();
@@ -390,7 +390,7 @@ describe('what asks nothing more', () => {
     await expectStillTyping(path());
   });
 
-  it('E41 the company of the tab chosen again: the session comes back, the form stays unsaved', async () => {
+  it('US-08 E68 the company of the tab chosen again: the session comes back, the form stays unsaved', async () => {
     const { go, path } = await openNewType();
     server.use(
       http.post('*/api/backend/voucher-types', () =>
@@ -418,7 +418,7 @@ describe('what asks nothing more', () => {
     expect(await screen.findByRole('dialog', { name: LEAVE })).toBeInTheDocument();
   });
 
-  it('E24 a change of company refused: the form stays, and Back asks', async () => {
+  it('US-08 E57 a change of company refused: the form stays, and Back asks', async () => {
     const { go, path } = await openNewType();
     server.use(
       http.post('*/api/backend/auth/active-company', () =>
@@ -438,7 +438,7 @@ describe('what asks nothing more', () => {
     expect(await screen.findByRole('dialog', { name: LEAVE })).toBeInTheDocument();
   });
 
-  it('R07, R08 a session that ended, found by the page opened or while the question is open', async () => {
+  it('US-08 R58, R59 a session that ended, found by the page opened or while the question is open', async () => {
     const { go, queryClient } = await openNewType();
     await go(-1);
     expect(await screen.findByRole('dialog', { name: LEAVE })).toBeInTheDocument();

@@ -49,7 +49,7 @@ const openFormInBrowser = async () => {
 
 refuseConsoleErrors();
 
-describe('LeaveGuard, in the history of the browser (E18)', () => {
+describe('LeaveGuard, in the history of the browser (US-01 E40)', () => {
   afterEach(() => {
     vi.restoreAllMocks();
     window.history.replaceState(null, '', '/');

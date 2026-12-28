@@ -68,7 +68,7 @@ describe('useKeptRead', () => {
     expect(getFailedReloads()).toHaveLength(0);
   });
 
-  it('E02, E03 tells the page only after the tries of the app are used up', async () => {
+  it('US-01 E30, E31 tells the page only after the tries of the app are used up', async () => {
     const late = Object.assign(new Error('late'), { name: 'TimeoutError' });
     const answers = ['first', new ApiError(500, 'down'), 'second', late, late, late];
     /** How many failures the page was told of as each try began. */

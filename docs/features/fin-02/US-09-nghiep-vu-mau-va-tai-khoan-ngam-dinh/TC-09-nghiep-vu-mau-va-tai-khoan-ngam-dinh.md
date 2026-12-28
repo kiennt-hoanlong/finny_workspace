@@ -1,8 +1,9 @@
-Last run: 2026-12-28 (sửa lỗi rà soát 28/12/2026: case mới H25). Trước đó: 2026-12-28 (sửa lỗi lẻ 28/12/2026: case mới R49, R50, E33, E34, R51, R52, R53, R54, R55, R56, R57, R58, R59, R60). Trước đó: 2026-12-23
+Last run: 2026-12-28 (giữ dữ liệu đang nhập 28/12/2026: case mới E35). Trước đó: 2026-12-28 (sửa lỗi rà soát 28/12/2026: case mới H25). Trước đó: 2026-12-28 (sửa lỗi lẻ 28/12/2026: case mới R49, R50, E33, E34, R51, R52, R53, R54, R55, R56, R57, R58, R59, R60). Trước đó: 2026-12-23
 Last synced: 2026-12-28
 
 <!-- Mode: Mixed (Browser cho màn hình, Integration cho lệnh gửi thẳng, đồng thời và phần gợi ý định khoản của FIN-13) -->
 <!-- Nguồn: finny-tai-lieu-ba docs/r0-fin-02.md 4.11, 4.12, QT-02, QT-04, QT-48 đến QT-50, QT-63, QT-85, QT-93, mục 2.3, 4.2 nhánh 1c và Xóa 3a (bản fe3109e, 22/12/2026; issue #59); sequences.md#21 -->
+<!-- Giữ dữ liệu đang nhập (28/12/2026): thêm E35. Nguồn: finny-tai-lieu-ba docs/r0-fin-02.md mục 2.3 dòng 7, 8; docs/r0-fin-01.md bản 22596f2 mục 6 dòng 17, 19 c, 19 d, 19 f, 19 g; MSG-CHUNG-35, MSG-CHUNG-37; FIN-01 UC 4.1 bước 3 và 6a, UC 4.3 2a -->
 
 Dữ liệu dựng sẵn: Hoàn Long (HL), Mindra (MD), Công ty X (CX) đang hoạt động, Công ty Y (CY) ngừng hoạt động. Kế toán trưởng (KTT: Xem, Tạo, Sửa, Xóa FIN-02 ở HL, MD, CY, không có vai trò ở CX); Kế toán (KT: Xem, Sửa ở HL); Người thêm (NT: Xem, Tạo ở HL); Quản lý (QL: chỉ Xem ở HL); Nhân viên (NV0: không có ô Xem FIN-02).
 Nghiệp vụ mẫu: 56 nghiệp vụ nạp sẵn NV001 đến NV056; tự thêm NV060 (Đang dùng, chưa dùng, Nợ 6427 / Có 1121, từ khóa "thuê kho"), NV061 (Đang dùng, HL đã có bút toán dùng), NV062 (Ngừng dùng, Nợ 64271X / Có 1121 với 64271X là tài khoản dùng chung). Loại chứng từ PKT, PC, PT Đang dùng, TU Ngừng dùng. Hạng mục VP-THUE Đang dùng, VP-CU Ngừng dùng. Tài khoản riêng 64279 của HL, 11219 của MD.
@@ -45,6 +46,7 @@ Tài khoản ngầm định: D1 chung "PC, Tiền, Có 1111"; D2 riêng HL "tr�
 | Câu hỏi mở | Tên dòng trong câu báo khi để trống loại chứng từ | — | Issue #57, làm theo đề xuất (E17) |
 | Câu hỏi mở | Dùng lại mục trỏ tới tài khoản đã Ngừng dùng | — | Issue #58, làm theo đề xuất (E06) |
 | Câu hỏi mở | Ô Mã có khóa khi sửa nghiệp vụ đã có | — | Issue #59, làm theo đề xuất (E03) |
+| Phụ thuộc | Đọc lại các danh sách để chọn bị lỗi 500 lúc hộp đang mở (giữ dữ liệu đang nhập 28/12/2026) | 5/5 hộp | E35 |
 
 | ID  | Nhánh | Điều kiện và thao tác | Kết quả mong đợi | Kết quả | Ảnh |
 | --- | ----- | --------------------- | ---------------- | ------- | --- |
@@ -167,6 +169,7 @@ Tài khoản ngầm định: D1 chung "PC, Tiền, Có 1111"; D2 riêng HL "tr�
 | R50 | 2.3 dòng 6 | API: ngừng dùng, dùng lại, xóa nghiệp vụ mẫu có id không tồn tại, nhật ký không có dòng nào | Không tìm thấy (404), không đổi gì | PASS |  |
 | E33 | F1-6 dòng 8 (sửa lỗi lẻ 28/12/2026) | Thêm nghiệp vụ mẫu ba dòng: xóa trắng Mã nghiệp vụ, dòng 1 số thứ tự trống, dòng 2 số thứ tự 0, dòng 3 đúng; Lưu; rồi gõ 2 vào ô trống. Cách kiểm: Trình duyệt + Test | Không gửi gì; câu của Mã dưới ô Mã; dưới bảng có đủ hai câu (trống, không phải số nguyên từ 1), mỗi câu một lần; hai ô số thứ tự sai đỏ, ô dòng 3 và các ô tài khoản không đỏ; gõ 2 thì câu "Chưa nhập" mất ngay, câu kia còn | PASS (trình duyệt, test) | artifacts/E33-buoc-1-so-thu-tu-sai.png |
 | E34 | 4.11 bước 3 (sửa lỗi lẻ 28/12/2026) | (review vòng 1, 28/12/2026) Thêm dòng khi đang có số thứ tự trống hoặc 1,5. Cách kiểm: Test | Dòng mới có số nguyên: chỉ tính các số nguyên từ 1 | PASS (test) |  |
+| E35 | C4, 19 c (giữ dữ liệu đang nhập 28/12/2026) | Áp cho Thêm nghiệp vụ mẫu, Thêm nguồn tiền (US-03), Mở năm (US-02), Gắn tài khoản vào chỉ tiêu và Thêm dòng nối (US-10). (test) Mở Thêm nghiệp vụ mẫu đã gõ Tên; lần đọc lại danh sách tài khoản để chọn trả 500. Làm lại với Thêm nguồn tiền, Mở năm, Gắn tài khoản vào chỉ tiêu, Thêm dòng nối | Hộp còn mở, chữ đã gõ còn, các lựa chọn cũ còn chọn được; không đổi sang hộp báo lỗi | PASS |  |
 
 ## Ảnh chụp
 
@@ -192,3 +195,6 @@ Tài khoản ngầm định: D1 chung "PC, Tiền, Có 1111"; D2 riêng HL "tr�
 - E32 thêm ngày 23/12/2026 khi đối chiếu với đặc tả gốc: trước đó app chặn đúng nhưng hiện câu của người khác sửa.
 - R49, R50 thêm ngày 28/12/2026 theo V14 của lần rà soát FIN-02 ngày 28/12/2026: trước đó ngừng dùng, dùng lại, xóa nghiệp vụ đã bị người khác xóa chỉ trả 404, không nêu ai xóa. Kết quả lấy từ `sample-entries.e2e-spec.ts` (lệnh gửi thẳng trên Postgres) và `sample-entries-page.test.tsx` (câu hiện trên màn hình). R49 chạy thêm trên Chromium với backend và Postgres thật ngày 28/12/2026, hai người dùng đều giữ vai trò Kế toán trưởng, dùng NV901 đến NV903 tự thêm thay cho NV060; ảnh `artifacts/R49-*`.
 - Sửa lỗi lẻ 28/12/2026 (PR #201; đặc tả bản 22596f2): Chạy 28/12/2026 trên app dựng tại chỗ (Postgres 17, dữ liệu từ lệnh setup), Kế toán trưởng của Hoàn Long. Câu cho số thứ tự dòng 0, âm, lẻ giữ như US-09; ô trống dùng MSG-CHUNG-14 (dev chọn, chưa có trả lời của BA). "Cùng dạng T18": ô bị máy chủ từ chối hết đỏ, hết câu khi đổi giá trị. Các mã V, T trong case là mã của báo cáo rà soát FIN-02 ngày 28/12/2026.
+- Case giữ dữ liệu đang nhập 28/12/2026 (E35): chạy 28/12/2026 trên nhánh sửa lỗi, backend và frontend cục bộ, Chrome thật mở bằng `pw`; case "(test)" chạy bằng `pnpm test:ci`, 4881 test qua. Dữ liệu: pháp nhân Hoàn Long (HL) và Mindra (MD) với dữ liệu nạp sẵn của develop, năm 2027 đã mở; Kế toán trưởng (KTT) có đủ quyền FIN-02, Tổng giám đốc (TGĐ) của HL.
+- Cách ghi của các case này: C4 là lỗi đọc lại không được thay màn hình đang có dữ liệu; C5 là Hủy, Esc hỏi lại khi biểu mẫu đã nhập; C6 là rời biểu mẫu đã nhập bằng menu, đường dẫn, Back, Forward thì hỏi; dòng 7, 8 là mục 2.3 của FIN-02; dòng 17, 19 là mục 6 của FIN-01. "(trình duyệt)" bắt buộc chạy trên Chrome thật bằng `pw` ở `/release` và có ảnh; "(test)" chạy bằng test của frontend, không có ảnh. "Đọc lại lỗi" là chặn yêu cầu GET của danh sách đang mở (trả 500, hoặc ngắt mạng) rồi chuyển sang cửa sổ khác quá 60 giây và quay lại. "Đã nhập" là đã đổi ít nhất một ô so với lúc mở.
+- Tệp test của các case này, trong `finny_fe/src`: `fin02-reads.test.tsx` (E35).

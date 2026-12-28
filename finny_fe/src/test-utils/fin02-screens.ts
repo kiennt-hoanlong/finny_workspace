@@ -16,7 +16,7 @@ interface IFin02Screen {
 }
 
 /**
- * Every screen of FIN-02 that reads from the server (plan.md of US-19, "Màn hình C4"). A new one
+ * Every screen of FIN-02 that reads from the server (US-01 H44). A new one
  * goes here: the test over this table checks that a failed reload does not take the screen away.
  */
 export const FIN02_SCREENS: IFin02Screen[] = [

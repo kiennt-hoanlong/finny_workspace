@@ -58,7 +58,7 @@ const openAccount = async (button: string): Promise<void> => {
 };
 
 /**
- * Every form of FIN-02 (plan.md of US-19, "Bảng rà biểu mẫu" dòng 1 to 21). A new one goes here:
+ * Every form of FIN-02 (US-01 H47). A new one goes here:
  * the test over this table checks how it is left.
  */
 export const FIN02_FORMS: IFin02Form[] = [

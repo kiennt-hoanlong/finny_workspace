@@ -102,7 +102,7 @@ afterEach(() => {
 });
 
 describe('a form of FIN-02 while it is left (mục 2.3 dòng 8; FIN-01 mục 6 dòng 19 f, 19 g)', () => {
-  it('E09 typed and taken back is nothing typed', async () => {
+  it('US-01 E34 typed and taken back is nothing typed', async () => {
     const { form } = await openForm('Sửa tài khoản');
     const name = within(form).getByLabelText('Tên tài khoản');
     await userEvent.type(name, 'x');
@@ -114,7 +114,7 @@ describe('a form of FIN-02 while it is left (mục 2.3 dòng 8; FIN-01 mục 6 d
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
-  it('E14 "Hủy" while it is saving asks as ever; the save ends the question and the form', async () => {
+  it('US-03 E113 "Hủy" while it is saving asks as ever; the save ends the question and the form', async () => {
     const { form, answer } = await saveCurrencySlowly();
 
     await press('Hủy', form);
@@ -125,7 +125,7 @@ describe('a form of FIN-02 while it is left (mục 2.3 dòng 8; FIN-01 mục 6 d
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
-  it('E25 Back while it is saving asks; once saved the user goes back', async () => {
+  it('US-08 E58 Back while it is saving asks; once saved the user goes back', async () => {
     const { router, answer } = await saveCurrencySlowly();
 
     await act(async () => router.navigate(-1));
@@ -136,7 +136,7 @@ describe('a form of FIN-02 while it is left (mục 2.3 dòng 8; FIN-01 mục 6 d
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
-  it('E15 five Escapes in a row never close it', async () => {
+  it('US-01 E37 five Escapes in a row never close it', async () => {
     const { form } = await openForm('Sửa tài khoản');
     const name = within(form).getByLabelText('Tên tài khoản');
     await userEvent.type(name, ' mới');
@@ -157,7 +157,7 @@ describe('a form of FIN-02 while it is left (mục 2.3 dòng 8; FIN-01 mục 6 d
 
   it.each([
     ['Lưu bị từ chối', () => refuse(EApiErrorCode.CurrencyCodeTaken, ['EUR'])],
-    ['R10 mất kết nối', () => HttpResponse.error()],
+    ['US-03 R121 mất kết nối', () => HttpResponse.error()],
   ])('%s: the form keeps what was typed, and Esc asks', async (_why, answer) => {
     const { form } = await openForm('Thêm loại tiền');
     server.use(http.post('*/api/backend/currencies', answer));
@@ -180,7 +180,7 @@ describe('a dialog over a form (FIN-01 mục 6 dòng 19 f)', () => {
     await userEvent.type(within(form).getByLabelText('Tên tài khoản'), 'Chi phí khác');
   };
 
-  it('E10 Esc closes the question of 4d only; the next Esc asks about the form', async () => {
+  it('US-01 E35 Esc closes the question of 4d only; the next Esc asks about the form', async () => {
     const { form } = await openForm('Thêm tài khoản con');
     server.use(
       http.post('*/api/backend/accounts', () =>
@@ -199,7 +199,7 @@ describe('a dialog over a form (FIN-01 mục 6 dòng 19 f)', () => {
     expect(await askedToLeave()).toBeInTheDocument();
   });
 
-  it('E16 the choice about a missing regulation holds Esc', async () => {
+  it('US-01 E38 the choice about a missing regulation holds Esc', async () => {
     const { form } = await openForm('Thêm tài khoản con');
     server.use(
       http.post('*/api/backend/accounts', () => refuse(EApiErrorCode.AccountRegulationMissing)),
@@ -214,7 +214,7 @@ describe('a dialog over a form (FIN-01 mục 6 dòng 19 f)', () => {
     expect(screen.queryByRole('dialog', { name: LEAVE })).not.toBeInTheDocument();
   });
 
-  it('H15 "Khai báo quy chế" saves, then opens the regulations and asks nothing', async () => {
+  it('US-08 H51 "Khai báo quy chế" saves, then opens the regulations and asks nothing', async () => {
     const { form, router } = await openForm('Thêm tài khoản con');
     let isAsked = false;
     server.use(
@@ -234,7 +234,7 @@ describe('a dialog over a form (FIN-01 mục 6 dòng 19 f)', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
-  it('E12 Esc closes the send dialog, reason typed or not; the parameter stays as typed', async () => {
+  it('US-04 E57 Esc closes the send dialog, reason typed or not; the parameter stays as typed', async () => {
     const { form } = await openForm('Sửa tham số');
     const value = within(form).getByLabelText('Giá trị mới');
     await userEvent.clear(value);
@@ -278,7 +278,7 @@ describe('a confirmation with a reason (mục 2.3 dòng 8)', () => {
     return dialog;
   };
 
-  it('E13 Esc closes it at once, reason typed or not', async () => {
+  it('US-05 E54 Esc closes it at once, reason typed or not', async () => {
     const dialog = await openReopen();
 
     await pressEscape();
@@ -287,7 +287,7 @@ describe('a confirmation with a reason (mục 2.3 dòng 8)', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
-  it('E13 so does "Không"', async () => {
+  it('US-05 E54 so does "Không"', async () => {
     const dialog = await openReopen();
 
     await press('Không', dialog);
@@ -297,7 +297,7 @@ describe('a confirmation with a reason (mục 2.3 dòng 8)', () => {
   });
 });
 
-describe('Sửa loại chứng từ, a form in the page (H16)', () => {
+describe('Sửa loại chứng từ, a form in the page (US-08 H52)', () => {
   it('Back asks and "Ở lại" keeps the form; "Hủy" then goes back to reading', async () => {
     const { router } = openPage(`${CATALOGS}/voucher-types/${FIN02_VOUCHER_TYPE.id}`);
     const [edit] = await screen.findAllByRole('button', { name: 'Sửa' });
@@ -357,7 +357,7 @@ describe('left while it is saving: what the server answers then moves nobody', (
     return { ...app, name, write };
   };
 
-  it('E36 "Sửa loại chứng từ" refused for want of a regulation asks nothing more', async () => {
+  it('US-08 E64 "Sửa loại chứng từ" refused for want of a regulation asks nothing more', async () => {
     const { write } = await editAndLeave();
 
     await write.answer(refuse(EApiErrorCode.VoucherTypeRegulationMissing));
@@ -370,7 +370,7 @@ describe('left while it is saving: what the server answers then moves nobody', (
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 
-  it('E36 saved after all, it is said, and another edit begun since stays', async () => {
+  it('US-08 E64 saved after all, it is said, and another edit begun since stays', async () => {
     const { name, write } = await editAndLeave();
     const [edit] = screen.getAllByRole('button', { name: 'Sửa' });
     await userEvent.click(edit as HTMLElement);
@@ -389,7 +389,7 @@ describe('left while it is saving: what the server answers then moves nobody', (
     ['refused', () => refuse(EApiErrorCode.VoucherTypeCodeTaken, ['PC'])],
     ['saved', () => HttpResponse.json({ ...FIN02_VOUCHER_TYPE, name: 'Lần hai' })],
   ])(
-    'E40 the save of an edit left answers while the next one is saving, then %s',
+    'US-08 E67 the save of an edit left answers while the next one is saving, then %s',
     async (how, second) => {
       const { name, write } = await editAndLeave();
       const [edit] = screen.getAllByRole('button', { name: 'Sửa' });
@@ -413,7 +413,7 @@ describe('left while it is saving: what the server answers then moves nobody', (
     },
   );
 
-  it('E40 a year opened late leaves alone the form opened since', async () => {
+  it('US-08 E67 a year opened late leaves alone the form opened since', async () => {
     const { form } = await openForm('Mở năm tài chính');
     const label = 'Số văn bản thông báo cơ quan thuế';
     await userEvent.type(within(form).getByLabelText(label), '9');
@@ -432,7 +432,7 @@ describe('left while it is saving: what the server answers then moves nobody', (
     expect(within(next).getByLabelText(label)).toHaveValue('10');
   });
 
-  it('E37 "Thêm loại chứng từ" added after the user went elsewhere', async () => {
+  it('US-08 E65 "Thêm loại chứng từ" added after the user went elsewhere', async () => {
     const { router } = openPage(`${CATALOGS}/voucher-types/new`);
     await userEvent.type(await screen.findByLabelText('Mã loại chứng từ'), 'GBN');
     await userEvent.type(screen.getByLabelText('Tên loại chứng từ'), 'Giấy báo nợ');
@@ -455,7 +455,7 @@ describe('left while it is saving: what the server answers then moves nobody', (
   it.each([
     ['another page', CATALOGS],
     ['the list, the form closed', `${CATALOGS}/fiscal-years`],
-  ])('E37 a year opened after the user went to %s', async (_where, target) => {
+  ])('US-08 E65 a year opened after the user went to %s', async (_where, target) => {
     const { form, router } = await openForm('Mở năm tài chính');
     await userEvent.type(within(form).getByLabelText('Số văn bản thông báo cơ quan thuế'), '9');
     const write = holdWrite('post', '/fiscal-years');
@@ -473,7 +473,7 @@ describe('left while it is saving: what the server answers then moves nobody', (
   });
 });
 
-describe('one question at a time (E38)', () => {
+describe('one question at a time (US-04 E59)', () => {
   it('Back while a change of the year asks', async () => {
     const { form, router } = await openForm('Sửa lựa chọn chính sách', () => {
       server.use(
@@ -497,8 +497,8 @@ describe('one question at a time (E38)', () => {
   });
 });
 
-describe('what keeps its own way (E26, E29)', () => {
-  it('E26 a policy value changed and not applied: Back asks once, "Ở lại" keeps it', async () => {
+describe('what keeps its own way (US-04 E58, US-08 E61)', () => {
+  it('US-04 E58 a policy value changed and not applied: Back asks once, "Ở lại" keeps it', async () => {
     const { form, router } = await openForm('Sửa lựa chọn chính sách', () => {
       server.use(
         http.get('*/api/backend/accounting-policies/:id', () =>
@@ -519,7 +519,7 @@ describe('what keeps its own way (E26, E29)', () => {
     await waitFor(() => expect(router.state.location.pathname).toBe(CATALOGS));
   });
 
-  it('E29 only the pages of FIN-02 are under the question of LeaveGuard', () => {
+  it('US-08 E61 only the pages of FIN-02 are under the question of LeaveGuard', () => {
     const guards: RouteObject[] = [];
     const collect = (route: RouteObject): void => {
       if (isValidElement(route.element) && route.element.type === LeaveGuard) guards.push(route);

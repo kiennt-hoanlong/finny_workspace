@@ -102,7 +102,7 @@ describe('the failed reloads of the page', () => {
     expect(summarizeFailedReloads(getFailedReloads())).toBeNull();
   });
 
-  it('are a lost connection only when every one is (E07)', () => {
+  it('are a lost connection only when every one is (US-02 E28)', () => {
     add(true);
     expect(summarizeFailedReloads(getFailedReloads())?.isConnectionLost).toBe(true);
     add(false, 'req-1');
@@ -112,7 +112,7 @@ describe('the failed reloads of the page', () => {
     });
   });
 
-  it('are all asked for again together (E06)', () => {
+  it('are all asked for again together (US-02 E27)', () => {
     const first = add(false);
     const second = add(false);
     retryFailedReloads();

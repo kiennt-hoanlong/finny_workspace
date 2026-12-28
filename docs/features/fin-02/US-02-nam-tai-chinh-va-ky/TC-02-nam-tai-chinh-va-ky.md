@@ -1,9 +1,10 @@
-Last run: 2026-12-28 (rà soát FIN-02: case mới H24, R34, H19, H20, H21, H22, H23, E18, E19, E20, E21, E22, E23, R35, R36, R37, R38, R39, R40, R41, R42, H25, H26, H27, H28, H29, H30, H31, E24, E25, E26, R43, R44, R45). Trước đó: 2026-12-23 (TASK-1247: case mới H18; chạy lại H11). Trước đó: 2026-12-17
-Last synced: 2026-12-23
+Last run: 2026-12-28 (giữ dữ liệu đang nhập 28/12/2026: case mới E27, E28). Trước đó: 2026-12-28 (rà soát FIN-02: case mới H24, R34, H19, H20, H21, H22, H23, E18, E19, E20, E21, E22, E23, R35, R36, R37, R38, R39, R40, R41, R42, H25, H26, H27, H28, H29, H30, H31, E24, E25, E26, R43, R44, R45). Trước đó: 2026-12-23 (TASK-1247: case mới H18; chạy lại H11). Trước đó: 2026-12-17
+Last synced: 2026-12-28
 
 <!-- Mode: Mixed (Browser cho màn hình, Integration cho lệnh gửi thẳng, đồng thời và dữ liệu dựng qua database) -->
 <!-- Nguồn: finny-tai-lieu-ba/docs/r0-fin-02.md mục 4.3 (bản 17/12/2026); docs/product/release-0/fin-02/sequences.md#5, #6; issue #8 đến #12 ở finny-tai-lieu-ba -->
 <!-- TASK-1247 (23/12/2026): thêm H18; chữ đối chiếu finny-tai-lieu-ba docs/r0-fin-02.md bản fb1f16c. Kế hoạch: ../US-03-loai-tien-va-nguon-tien/plan.md, mục TASK-1247 -->
+<!-- Giữ dữ liệu đang nhập (28/12/2026): thêm E27, E28. Nguồn: finny-tai-lieu-ba docs/r0-fin-02.md mục 2.3 dòng 7, 8; docs/r0-fin-01.md bản 22596f2 mục 6 dòng 17, 19 c, 19 d, 19 f, 19 g; MSG-CHUNG-35, MSG-CHUNG-37; FIN-01 UC 4.1 bước 3 và 6a, UC 4.3 2a -->
 
 Dữ liệu dựng sẵn: hai công ty Hoàn Long (HL) và Mindra (MD), chưa có năm tài chính nào; Kế toán trưởng (KTT) ở cả hai, có đủ Xem, Tạo, Sửa, Xóa ở FIN-02; Kế toán (KT) ở HL có Xem, Tạo, Sửa, không giữ vai trò Kế toán trưởng; Quản lý (QL) ở HL chỉ Xem; Tổng giám đốc (TGĐ) ở HL; Quản trị (QTV).
 "Dựng qua DB" là chèn thẳng dòng vào database vì chức năng tạo dữ liệu đó thuộc story sau (khóa kỳ, lựa chọn chính sách). Mỗi case bắt đầu từ trạng thái ghi trong cột điều kiện; ngày "hôm nay" tính theo giờ Việt Nam.
@@ -37,6 +38,7 @@ Sau lượt chạy, sửa ba lỗi giao diện thấy trong lúc chạy (không 
 | Trạng thái × thao tác | Năm đang Thiếu tệp × gắn tệp lần đầu, gắn tệp kèm đổi ngày (issue #13, BA trả lời 17/12/2026) | 1/1 chuyển hợp lệ, 1/1 ô cấm | H16; R33 |
 | Câu chữ (TASK-1247) | Chữ đổi theo đặc tả fb1f16c: hộp xác nhận xóa năm | 1/1 câu | H18 |
 | Rà soát 28/12/2026 | Năm trống đã mở hộp Khóa kỳ hoặc còn dòng lệch, năm đã có bút toán; câu báo xong, nút Rút đề nghị, câu hộp Mở năm; hộp Xóa và phím Enter | 34/34 | H24, R34, H19, H20, H21, H22, H23, E18, E19, E20, E21, E22, E23, R35, R36, R37, R38, R39, R40, R41, R42, H25, H26, H27, H28, H29, H30, H31, E24, E25, E26, R43, R44, R45 |
+| Bảng quyết định | Khung báo đọc lại lỗi khi hai lần đọc của trang các kỳ cùng lỗi: cùng 500; một mất kết nối, một 500 (giữ dữ liệu đang nhập 28/12/2026) | 2/2 cột | E27, E28 |
 
 ## Case
 
@@ -109,6 +111,8 @@ Sau lượt chạy, sửa ba lỗi giao diện thấy trong lúc chạy (không 
 | E15 | issue #16 chỗ 2 | Năm 2025 là năm đầu, có kỳ từng khóa (dựng qua DB), KTT mở Sửa; năm 2026 không phải năm đầu, có kỳ từng khóa, KTT mở Sửa; năm không bị khóa ô, KT (không phải Kế toán trưởng) mở Sửa | Lần lượt: dòng mô tả câu 3 của issue #16 (có "kỳ đầu tiên dùng Finny"); dòng mô tả câu 4; không có dòng mô tả dù ô Kỳ đầu tiên chỉ xem | PASS | artifacts/E15-buoc-1-nam-dau-co-ky-tung-khoa.png, artifacts/E15-buoc-2-nam-sau-co-ky-tung-khoa.png, artifacts/E15-buoc-3-khong-khoa-o-khong-co-dong-mo-ta.png |
 | E16 | issue #16 chỗ 3 | HL có năm 2025 với kỳ đầu tiên 07/2025; QL mở danh sách kỳ của 2025 | Kỳ 1 đến 6 có Ghi chú "Trước kỳ đầu tiên dùng Finny", cột Người khóa và Thời điểm khóa trống; kỳ 7 đến 12 Ghi chú trống | PASS | artifacts/E16-buoc-1-ghi-chu-ky-khoa-san.png |
 | E17 | issue #16 chỗ 1 | HL có năm 2025, 2026 đều Đang mở; QL lọc Đã khóa | Đầu bảng và ô lọc còn nguyên; thân bảng hiện "Không tìm thấy năm tài chính phù hợp. Hãy đổi bộ lọc", không có nút | PASS | artifacts/E17-buoc-1-loc-khong-ra-nam.png |
+| E27 | C4 (giữ dữ liệu đang nhập 28/12/2026) | Áp cho mọi màn FIN-02 đọc dữ liệu từ máy chủ (US-01 đến US-04, US-06 đến US-11). (test) Trang các kỳ của một năm: lần đọc lại năm và lần đọc lại danh sách kỳ cùng trả 500 | Một khung báo duy nhất; bấm "Thử lại" đọc lại cả hai | PASS |  |
+| E28 | C4 (giữ dữ liệu đang nhập 28/12/2026) | Áp cho mọi màn FIN-02 đọc dữ liệu từ máy chủ (US-01 đến US-04, US-06 đến US-11). (test) Một lần đọc lại mất kết nối, một lần đọc lại khác trả 500 trên cùng trang | Khung báo hiện câu lỗi chung kèm "Thử lại", không hiện MSG-CHUNG-35 | PASS |  |
 | H18 | Sửa 4, QT-93 d (TASK-1247) | HL có 2025, 2026 đều trống; KTT bấm Xóa ở dòng 2026, rồi bấm Không | Hộp xác nhận ghi "Xóa năm tài chính 2026? Việc này không hoàn tác được", nút Xóa tô đỏ và Không; bấm Không thì năm 2026 còn | PASS | artifacts/H18-buoc-1-hop-xac-nhan-xoa-nam.png |
 | H24 | QT-93 d (rà soát 28/12/2026) | FiscalYearConfirmDialog (Xóa năm tài chính): con trỏ ở nút Không, bấm Enter; mở lại, bấm nút Xóa | Enter: hộp đóng, `onConfirm` không chạy. Bấm nút: `onConfirm` chạy một lần | PASS |  |
 | R34 | mục 2.3 dòng 8 (rà soát 28/12/2026) | Biểu mẫu Sửa năm tài chính: bấm Enter ở ô một dòng. Hộp Gửi Tổng giám đốc xác nhận (không có ô một dòng): Enter ở ô Lý do, rồi Enter ở nút Gửi | Như trước khi sửa: lưu; ô Lý do xuống dòng, nút Gửi thì gửi | PASS |  |
@@ -164,3 +168,6 @@ Sau lượt chạy, sửa ba lỗi giao diện thấy trong lúc chạy (không 
 - H11: chạy lại ngày 23/12/2026 với HL có 2025, 2026, 2027, xóa năm 2027 còn trống; dòng 2026 kế tiếp được chọn.
 - Rà soát 28/12/2026: case có ảnh (H19, H25, H26, H29, H30, H31, E20) bấm trên app thật (Chromium, backend và database thật); H19 lúc bấm chưa có phần xóa dòng lệch của R41. Các case còn lại chỉ kiểm bằng test: H20 đến H22, E18 đến E23, R35 đến R42 bằng e2e backend, phần còn lại bằng test frontend.
 - R42 chưa đạt: năm chưa có bút toán mà còn dòng lệch ở kỳ của nó thì không sửa được ngày, kỳ đầu tiên. Chủ dự án mới quyết xóa dòng lệch khi xóa năm (R41), chưa quyết khi sửa.
+- Case giữ dữ liệu đang nhập 28/12/2026 (E27, E28): chạy 28/12/2026 trên nhánh sửa lỗi, backend và frontend cục bộ, Chrome thật mở bằng `pw`; case "(test)" chạy bằng `pnpm test:ci`, 4881 test qua. Dữ liệu: pháp nhân Hoàn Long (HL) và Mindra (MD) với dữ liệu nạp sẵn của develop, năm 2027 đã mở; Kế toán trưởng (KTT) có đủ quyền FIN-02, Tổng giám đốc (TGĐ) của HL.
+- Cách ghi của các case này: C4 là lỗi đọc lại không được thay màn hình đang có dữ liệu; C5 là Hủy, Esc hỏi lại khi biểu mẫu đã nhập; C6 là rời biểu mẫu đã nhập bằng menu, đường dẫn, Back, Forward thì hỏi; dòng 7, 8 là mục 2.3 của FIN-02; dòng 17, 19 là mục 6 của FIN-01. "(trình duyệt)" bắt buộc chạy trên Chrome thật bằng `pw` ở `/release` và có ảnh; "(test)" chạy bằng test của frontend, không có ảnh. "Đọc lại lỗi" là chặn yêu cầu GET của danh sách đang mở (trả 500, hoặc ngắt mạng) rồi chuyển sang cửa sổ khác quá 60 giây và quay lại. "Đã nhập" là đã đổi ít nhất một ô so với lúc mở.
+- Tệp test của các case này, trong `finny_fe/src`: `fin02-reads.test.tsx` (E27, E28); `lib/kept-read.test.ts` (E27, E28).

@@ -1,8 +1,9 @@
-Last run: 2026-12-28 (sửa lỗi rà soát 28/12/2026: case mới H24, E26). Trước đó: 2026-12-22
+Last run: 2026-12-28 (giữ dữ liệu đang nhập 28/12/2026: case mới R50). Trước đó: 2026-12-28 (sửa lỗi rà soát 28/12/2026: case mới H24, E26). Trước đó: 2026-12-22
 Last synced: 2026-12-28
 
 <!-- Mode: Mixed (Browser cho màn hình, Integration cho lệnh gửi thẳng, ô chọn FIN-13 và case đồng thời) -->
 <!-- Nguồn: finny-tai-lieu-ba docs/r0-fin-02.md mục 4.15 (bản fe3109e, 22/12/2026); docs/product/release-0/fin-02/sequences.md#18-dự-án-và-hạng-mục-con (cũ hơn đặc tả, làm theo đặc tả); issue #42, #44 -->
+<!-- Giữ dữ liệu đang nhập (28/12/2026): thêm R50. Nguồn: finny-tai-lieu-ba docs/r0-fin-02.md mục 2.3 dòng 7, 8; docs/r0-fin-01.md bản 22596f2 mục 6 dòng 17, 19 c, 19 d, 19 f, 19 g; MSG-CHUNG-35, MSG-CHUNG-37; FIN-01 UC 4.1 bước 3 và 6a, UC 4.3 2a -->
 
 Dữ liệu dựng sẵn: Kế toán trưởng `claude.test@mindra.vn` tại Hoàn Long (HL) và Mindra (MDR); đối tác An Phát (khách hàng, Đang dùng), Sao Mai (khách hàng, Ngừng dùng), Minh Long (nhà cung cấp, không là khách hàng); người dùng Trưởng bộ phận phát triển (đang hoạt động ở MDR) và Nguyễn Văn B (đã nghỉ việc).
 Hạng mục chi phí: CP-DUAN (nạp sẵn); DV-NGOAI (cấp 2, Đang dùng, hồ sơ bắt buộc Hợp đồng, được trừ); CT-PHI (cấp 2, Đang dùng, không được trừ, có lý do); TB-MUA (cấp 2, Ngừng dùng); VP-DIEN (cấp 2, Chưa kích hoạt); nhóm VP. Dự án ở MDR: DA-2027-01 (An Phát, Đang thực hiện, có hạng mục con GD, LT), DA-2027-02 (nội bộ), DA-2027-03 (An Phát, Đã đóng). Dự án ở HL: chưa có.
@@ -42,6 +43,7 @@ Vai trò thử quyền ở MDR: Chỉ Xem; Xem + Tạo; Xem + Sửa; Xem + Xóa 
 | Ngoài phạm vi | Nút Xuất ra Excel, hộp xác nhận Dùng lại dự án mà Figma vẽ | — | Đặc tả không có (issue #44) |
 | Ngoài phạm vi | Hai người sửa cùng một dự án hoặc hạng mục con (NFR 6) | — | NFR 6 không liệt kê dự án, hạng mục con |
 | Câu hỏi mở | không có | — | — |
+| Bảng quyết định | Đọc lại trang chi tiết khi bản ghi đã bị xóa (404) (giữ dữ liệu đang nhập 28/12/2026) | 1/1 | R50 |
 
 | ID  | Nhánh | Điều kiện và thao tác | Kết quả mong đợi | Kết quả | Ảnh |
 | --- | ----- | --------------------- | ---------------- | ------- | --- |
@@ -144,6 +146,7 @@ Vai trò thử quyền ở MDR: Chỉ Xem; Xem + Tạo; Xem + Sửa; Xem + Xóa 
 | R47 | QT-57 | Làm việc ở HL, gửi thẳng Sửa, Đóng, Xóa DA-2027-01 của MDR | 404, không đổi gì | PASS |  |
 | R48 | NFR 7 | Mất mạng rồi bấm Lưu ở Thêm dự án | Câu mất kết nối của NFR 7; dữ liệu đã nhập giữ nguyên trên biểu mẫu | PASS | artifacts/R48-buoc-1-nhap-truoc-khi-mat-ket-noi.png, artifacts/R48-buoc-2-mat-ket-noi.png, artifacts/R48-buoc-3-trinh-duyet-mat-mang.png, artifacts/R48-buoc-4-co-mang-lai-khong-tu-luu.png |
 | R49 | FIN-01 QT-16 | MDR ngừng hoạt động; Kế toán trưởng mở trang Dự án, gửi thẳng Thêm dự án | Chỉ xem, không có nút ghi; gửi thẳng bị từ chối, không có dòng mới | PASS | artifacts/R49-buoc-1-cong-ty-ngung-hoat-dong-chi-xem.png, artifacts/R49-buoc-2-trang-du-an-chi-xem.png |
+| R50 | C4, 404 (giữ dữ liệu đang nhập 28/12/2026) | Áp cho trang chi tiết dự án và trang chi tiết hạng mục chi phí (US-06). (test) Trang chi tiết dự án, hạng mục chi phí đang hiện dữ liệu; bản ghi bị xóa ở phiên khác; đọc lại trả 404 | Trang đổi sang trang không tìm thấy như hiện nay | PASS |  |
 
 ## Ảnh chụp
 
@@ -168,3 +171,6 @@ Vai trò thử quyền ở MDR: Chỉ Xem; Xem + Tạo; Xem + Sửa; Xem + Xóa 
 
 - R24 (dữ liệu thay): database chạy thử đã có VP-DIEN ở Đang dùng, nên loại Chưa kích hoạt dùng VP-NUOC "Nước sinh hoạt văn phòng"; câu trả về nêu VP-NUOC kèm "Chưa kích hoạt".
 - R30 (dữ liệu thay): loại Ngừng dùng thứ hai là VP-CU "Thuê kho cũ" (có sẵn); hạng mục con LT dùng loại VP-PHANMEM.
+- Case giữ dữ liệu đang nhập 28/12/2026 (R50): chạy 28/12/2026 trên nhánh sửa lỗi, backend và frontend cục bộ, Chrome thật mở bằng `pw`; case "(test)" chạy bằng `pnpm test:ci`, 4881 test qua. Dữ liệu: pháp nhân Hoàn Long (HL) và Mindra (MD) với dữ liệu nạp sẵn của develop, năm 2027 đã mở; Kế toán trưởng (KTT) có đủ quyền FIN-02, Tổng giám đốc (TGĐ) của HL.
+- Cách ghi của các case này: C4 là lỗi đọc lại không được thay màn hình đang có dữ liệu; C5 là Hủy, Esc hỏi lại khi biểu mẫu đã nhập; C6 là rời biểu mẫu đã nhập bằng menu, đường dẫn, Back, Forward thì hỏi; dòng 7, 8 là mục 2.3 của FIN-02; dòng 17, 19 là mục 6 của FIN-01. "(trình duyệt)" bắt buộc chạy trên Chrome thật bằng `pw` ở `/release` và có ảnh; "(test)" chạy bằng test của frontend, không có ảnh. "Đọc lại lỗi" là chặn yêu cầu GET của danh sách đang mở (trả 500, hoặc ngắt mạng) rồi chuyển sang cửa sổ khác quá 60 giây và quay lại. "Đã nhập" là đã đổi ít nhất một ô so với lúc mở.
+- Tệp test của các case này, trong `finny_fe/src`: `fin02-reads.test.tsx` (R50).

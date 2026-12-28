@@ -130,7 +130,7 @@ const findOwnBlockers = (files: ISourceFile[]): string[] =>
 
 const files = [...FIN02_FEATURES.flatMap(readFeature), ...readPages()];
 
-describe('the source of FIN-02 (US-19, R11)', () => {
+describe('the source of FIN-02 (US-01 R48)', () => {
   it('leaves every form of a dialog through useFormLeave, confirmations apart', () => {
     expect(findUnguardedForms(files).toSorted()).toEqual(CONFIRMATIONS);
   });
