@@ -5,7 +5,7 @@ import {
   ECompanyRole,
   ERoleOptionBlock,
 } from '@finny/shared';
-import { screen, waitFor, within } from '@testing-library/react';
+import { cleanup, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 
@@ -38,7 +38,7 @@ interface IRequest {
   url: string;
 }
 
-const renderSection = (blocks: ICompanyRoles[] = [companyRolesFixture]) => {
+const renderSection = (blocks: ICompanyRoles[] = [companyRolesFixture], route = '/') => {
   const requests: IRequest[] = [];
   let answer: () => Response = () => new HttpResponse(null, { status: 204 });
   const record = async (request: Request): Promise<Response> => {
@@ -59,6 +59,7 @@ const renderSection = (blocks: ICompanyRoles[] = [companyRolesFixture]) => {
   const onNotice = vi.fn();
   renderWithProviders(<CompanyRolesSection onNotice={onNotice} user={userDetailFixture} />, {
     locale: 'vi',
+    route,
   });
   return {
     requests,
@@ -78,6 +79,28 @@ const openAssign = async () => {
 };
 
 describe('CompanyRolesSection', () => {
+  it('is brought into view by an address that points at it, and only then (H61)', async () => {
+    const heading = async () => {
+      await screen.findByRole('button', { name: 'Gán vai trò' });
+      return screen.getByRole('heading', { name: 'Vai trò theo pháp nhân' });
+    };
+    const scrolled = vi.fn();
+    const { scrollIntoView } = Element.prototype;
+    onTestFinished(() => {
+      Element.prototype.scrollIntoView = scrollIntoView;
+    });
+    Element.prototype.scrollIntoView = scrolled;
+
+    renderSection();
+    expect(await heading()).not.toHaveFocus();
+    expect(scrolled).not.toHaveBeenCalled();
+    cleanup();
+
+    renderSection([companyRolesFixture], '/#company-roles');
+    expect(await heading()).toHaveFocus();
+    expect(scrolled).toHaveBeenCalledTimes(1);
+  });
+
   it('shows one block per company with role, note, assigner and date (H01, H05)', async () => {
     renderSection([
       {
