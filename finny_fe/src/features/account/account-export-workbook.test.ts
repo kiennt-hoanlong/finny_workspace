@@ -57,7 +57,7 @@ describe('buildAccountExportSheets (UC 4.1 bước 6, H05)', () => {
     ]);
   });
 
-  it('US-20 H01, H02 a typed text that starts like a formula gets an apostrophe (QT-89 p)', () => {
+  it('H31, H32 a typed text that starts like a formula gets an apostrophe (QT-89 p)', () => {
     const [typed] = buildAccountExportSheets(
       {
         companyName: '=Hoàn Long',

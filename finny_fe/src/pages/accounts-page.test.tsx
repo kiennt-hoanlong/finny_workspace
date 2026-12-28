@@ -802,12 +802,12 @@ describe('Hệ thống tài khoản (FIN-02 UC 4.1, 4.2)', () => {
     });
 
     it.each([
-      ['H06', '', '64179 ', '64179'],
-      ['H06', '', ' 64179', '64179'],
-      ['E05', '', '64179\r\n', '64179'],
-      ['E05', '6417', ' 9 ', '64179'],
+      ['H36', '', '64179 ', '64179'],
+      ['H36', '', ' 64179', '64179'],
+      ['E23', '', '64179\r\n', '64179'],
+      ['E23', '6417', ' 9 ', '64179'],
     ])(
-      'US-20 %s after "%s", pasting %j drops the spaces around it, with no message',
+      '%s after "%s", pasting %j drops the spaces around it, with no message',
       async (_case, before, pasted, after) => {
         renderAccounts();
         const detail = await select('6417');
@@ -825,7 +825,7 @@ describe('Hệ thống tài khoản (FIN-02 UC 4.1, 4.2)', () => {
       },
     );
 
-    it('US-20 E09 only spaces pasted into an empty code leave it empty, with no message', async () => {
+    it('E26 only spaces pasted into an empty code leave it empty, with no message', async () => {
       renderAccounts();
       const detail = await select('6417');
 
@@ -843,7 +843,7 @@ describe('Hệ thống tài khoản (FIN-02 UC 4.1, 4.2)', () => {
     it.each([
       ['641 79', '641 79'],
       ['6417A ', '6417A'],
-    ])('US-20 R02 a code pasted as "%s" stays as "%s" and is refused', async (pasted, after) => {
+    ])('R39 a code pasted as "%s" stays as "%s" and is refused', async (pasted, after) => {
       const posted = vi.fn();
       server.use(http.post('*/api/backend/accounts', posted));
       renderAccounts();
@@ -1047,7 +1047,7 @@ describe('Hệ thống tài khoản (FIN-02 UC 4.1, 4.2)', () => {
         await userEvent.click(within(detail).getByRole('button', { name }));
         const dialog = await screen.findByRole('dialog', { name: title });
         expect(within(dialog).getByText(body)).toBeInTheDocument();
-        // US-20 H08: only what cannot be undone is red.
+        // H38: only what cannot be undone is red.
         expect(within(dialog).getByRole('button', { name })).toHaveClass(
           buttonVariants({ variant }),
         );
@@ -1095,7 +1095,7 @@ describe('Hệ thống tài khoản (FIN-02 UC 4.1, 4.2)', () => {
     });
   });
 
-  describe('US-20: the branch of the row a save selects (QT-93 a, b)', () => {
+  describe('the branch of the row a save selects (QT-93 a, b)', () => {
     const own = (id: string, code: string) =>
       makeAccount({ id, code, parentId: 'a-6417', level: 3, isOwn: true });
     const top = (id: string, code: string) => makeAccount({ id, code, parentId: null, level: 1 });
@@ -1163,7 +1163,7 @@ describe('Hệ thống tài khoản (FIN-02 UC 4.1, 4.2)', () => {
       expect(await screen.findByText('Đã thêm tài khoản 64172')).toBeInTheDocument();
     };
 
-    it('H03 opens to show the new child; another closed branch stays closed', async () => {
+    it('H33 opens to show the new child; another closed branch stays closed', async () => {
       renderTree();
       await select('6417');
       await fold('6417');
@@ -1186,7 +1186,7 @@ describe('Hệ thống tài khoản (FIN-02 UC 4.1, 4.2)', () => {
         'Đã dùng lại tài khoản 64171',
         TREE.map((row) => (row === CHILD ? { ...row, status: ECatalogStatus.Inactive } : row)),
       ],
-    ])('H04 opens after "%s"', async (action, confirm, notice, start) => {
+    ])('H34 opens after "%s"', async (action, confirm, notice, start) => {
       renderTree(start);
       await select('64171');
       await fold('6417');
@@ -1199,7 +1199,7 @@ describe('Hệ thống tài khoản (FIN-02 UC 4.1, 4.2)', () => {
       expect(await findRow('64171')).toHaveAttribute('aria-selected', 'true');
     });
 
-    it('H04 after "Xóa" shows the parent, which is then selected', async () => {
+    it('H34 after "Xóa" shows the parent, which is then selected', async () => {
       renderTree();
       await select('64171');
       await fold('641');
@@ -1211,7 +1211,7 @@ describe('Hệ thống tài khoản (FIN-02 UC 4.1, 4.2)', () => {
       expect(await findRow('6417')).toHaveAttribute('aria-selected', 'true');
     });
 
-    it('E03 a branch closed again stays closed until the next save', async () => {
+    it('E22 a branch closed again stays closed until the next save', async () => {
       renderTree();
       await select('6417');
       await fold('6417');
@@ -1229,7 +1229,7 @@ describe('Hệ thống tài khoản (FIN-02 UC 4.1, 4.2)', () => {
       expect(queryRow('64172')).not.toBeInTheDocument();
     });
 
-    it('E06 a branch a save opened stays open after a save in another branch', async () => {
+    it('E24 a branch a save opened stays open after a save in another branch', async () => {
       renderTree();
       await select('6417');
       await fold('641');
@@ -1244,7 +1244,7 @@ describe('Hệ thống tài khoản (FIN-02 UC 4.1, 4.2)', () => {
       expect(await findRow('64172')).toBeInTheDocument();
     });
 
-    it('E08 stays open when a search leaves the saved row out', async () => {
+    it('E25 stays open when a search leaves the saved row out', async () => {
       const found = makeAccount({ id: 'a-6418', code: '6418' });
       const { db } = renderTree([...TREE.slice(0, 3), found, ...TREE.slice(3)]);
       server.use(
@@ -1269,7 +1269,7 @@ describe('Hệ thống tài khoản (FIN-02 UC 4.1, 4.2)', () => {
     });
   });
 
-  describe('US-20: the detail reads the parent (mục 2.3 dòng 7, 12)', () => {
+  describe('the detail reads the parent (mục 2.3 dòng 7, 12)', () => {
     const LOST = 'Không kết nối được tới Finny. Hãy kiểm tra mạng rồi bấm Tải lại';
     const FAILED =
       'Hệ thống gặp lỗi, mã tra cứu req-20. Hãy thử lại hoặc gửi mã này cho quản trị viên';
@@ -1277,7 +1277,7 @@ describe('Hệ thống tài khoản (FIN-02 UC 4.1, 4.2)', () => {
     const button = (detail: HTMLElement, name: string) =>
       within(detail).getByRole('button', { name });
 
-    it('H05 says the connection was lost; "Tải lại" reads it and "Sửa" opens', async () => {
+    it('H35 says the connection was lost; "Tải lại" reads it and "Sửa" opens', async () => {
       renderAccounts();
       let isLost = true;
       server.use(
@@ -1296,7 +1296,7 @@ describe('Hệ thống tài khoản (FIN-02 UC 4.1, 4.2)', () => {
       expect(await screen.findByRole('dialog', { name: 'Sửa tài khoản 6417' })).toBeInTheDocument();
     });
 
-    it('H05 says so too when the browser is offline and the read never starts', async () => {
+    it('H35 says so too when the browser is offline and the read never starts', async () => {
       renderAccounts();
       await screen.findByRole('row', { name: /^6417/ });
       onlineManager.setOnline(false);
@@ -1310,7 +1310,7 @@ describe('Hệ thống tài khoản (FIN-02 UC 4.1, 4.2)', () => {
       }
     });
 
-    it('R01 a failure of the server shows its lookup code, and stays while it is read again', async () => {
+    it('R38 a failure of the server shows its lookup code, and stays while it is read again', async () => {
       const second = gate();
       let reads = 0;
       renderAccounts();
@@ -1339,7 +1339,7 @@ describe('Hệ thống tài khoản (FIN-02 UC 4.1, 4.2)', () => {
       expect(button(detail, 'Sửa')).toBeDisabled();
     });
 
-    it('R03 says nothing of an account with no parent, nor while the parent is being read', async () => {
+    it('R40 says nothing of an account with no parent, nor while the parent is being read', async () => {
       const read = gate();
       renderAccounts();
       server.use(
@@ -1360,7 +1360,7 @@ describe('Hệ thống tài khoản (FIN-02 UC 4.1, 4.2)', () => {
       await waitFor(() => expect(button(detail, 'Sửa')).toBeEnabled());
     });
 
-    it('H07 names the company under the scope of an own account, and only there', async () => {
+    it('H37 names the company under the scope of an own account, and only there', async () => {
       renderAccounts();
       const labels = (detail: HTMLElement) =>
         within(detail)

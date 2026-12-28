@@ -113,7 +113,7 @@ describe('buildExpenseItemExportSheets (4.8 bước 1, Xuất ra Excel)', () => 
     requiredAt: null,
   });
 
-  it('US-20 H01 a typed text that starts like a formula gets an apostrophe (QT-89 p)', () => {
+  it('H28 a typed text that starts like a formula gets an apostrophe (QT-89 p)', () => {
     expect(
       writeTyped(
         {},
@@ -128,7 +128,7 @@ describe('buildExpenseItemExportSheets (4.8 bước 1, Xuất ra Excel)', () => 
     ).toEqual(['VP-THUE', "'+84 thuê", 'VP', "'@luat", "'-5%", "'=HD"]);
   });
 
-  it('US-20 E02 so do the codes; a sign inside the cell is left as it is', () => {
+  it('E31 so do the codes; a sign inside the cell is left as it is', () => {
     expect(
       writeTyped(
         { code: '-N' },

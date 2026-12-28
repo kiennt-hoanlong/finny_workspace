@@ -1,5 +1,5 @@
-Last run: 2026-12-10
-Last synced: 2026-12-10
+Last run: 2026-12-28 (sửa lỗi lẻ 28/12/2026: case mới H33, H34, E25, E26). Trước đó: 2026-12-10
+Last synced: 2026-12-28
 
 <!-- Mode: Mixed -->
 <!-- Nguồn: docs/product/release-0/fin-01/uc-4-06-khai-bao-phap-nhan.md, uc-4-07-khai-bao-phong-ban.md, sequences.md biểu đồ 13, 14, 15 -->
@@ -104,9 +104,14 @@ Dữ liệu chung: dữ liệu của script cài đặt (Hoàn Long = HL, Mindra
 | R37 | Lỗi hệ thống | Nơi lưu tệp không ghi được khi tải tệp căn cứ; khi thêm pháp nhân có đánh dấu | Không có dòng tệp; pháp nhân không được tạo, không có vai trò nào được gán; phản hồi là lỗi chung, không lộ chi tiết | BYPASS |
 | R38 | Tác nhân 4.6, QT-40 b | Tắt ô Tạo ở hàng FIN-01 của vai trò Quản trị; QT mở danh sách pháp nhân, gọi API thêm pháp nhân | Không có nút Thêm pháp nhân; máy chủ từ chối (thiếu quyền), có dòng nhật ký Bị từ chối ghi ô FIN-01 Tạo; không có pháp nhân mới; nút Sửa, Ngừng hoạt động vẫn còn | PASS |
 | R39 | Tác nhân 4.6, QT-40 b | Tắt ô Xóa ở hàng FIN-01 của vai trò Quản trị; QT mở MDR và một pháp nhân đang ngừng, gọi API ngừng hoạt động MDR, hoạt động lại pháp nhân đang ngừng | Không có nút Ngừng hoạt động, Hoạt động lại (Sửa vẫn còn); hai lời gọi bị từ chối, mỗi lời gọi có dòng nhật ký Bị từ chối ghi ô FIN-01 Xóa; trạng thái không đổi | PASS |
+| H33 | FIN-01 4.7 bước 3 (sửa lỗi lẻ 28/12/2026) | Cây phòng ban: KTT có con KT1, thu gọn KTT, chọn một dòng khác, Thêm phòng ban KT2 với Phòng ban cha KTT. Cách kiểm: Trình duyệt + Test (`department-page.test.tsx`) | Câu "Đã lưu phòng ban KT2"; KTT và mọi cấp trên của nó mở ra, dòng KT2 hiện trên cây nhưng không được chọn; dòng đang chọn giữ nguyên | PASS · artifacts/H33-buoc-1-them-phong-ban.png |
+| H34 | FIN-01 4.7 bước 4 (sửa lỗi lẻ 28/12/2026) | Thu gọn KTT, chọn một phòng ban ở nhánh khác, Sửa, đổi Phòng ban cha thành KTT, lưu. Cách kiểm: Trình duyệt + Test (`department-page.test.tsx`) | KTT mở ra, phòng ban vừa sửa hiện dưới KTT và vẫn được chọn | PASS |
+| E25 | FIN-01 4.7 bước 1 (sửa lỗi lẻ 28/12/2026) | Sau H33, bấm mũi tên thu gọn lại KTT. Cách kiểm: Trình duyệt + Test (`department-page.test.tsx`) | KTT đóng, KT2 khuất, không tự mở lại | PASS |
+| E26 | FIN-01 4.7 bước 6 (sửa lỗi lẻ 28/12/2026) | Sau H33 (KTT tự mở), chọn KT2 rồi Xóa. Cách kiểm: Trình duyệt + Test (`department-page.test.tsx`) | KT2 mất khỏi cây, KTT vẫn mở, KT1 vẫn hiện | PASS |
 
 ## Ghi chú kết quả
 
+- Sửa lỗi lẻ 28/12/2026 (PR #196; cây phòng ban, cùng lỗi với cây tài khoản của FIN-02): Chạy 28/12/2026 trên app dựng tại chỗ (Postgres 17, dữ liệu từ lệnh setup), Trưởng bộ phận nhân sự của Hoàn Long.
 - H06: chờ design. Dòng nhắc "chưa có kế toán trưởng" (4.6 bước 6) chỉ là một phần tử màn hình chưa được vẽ; không có gì để chạy.
 
 Lần chạy 2026-12-10 (database `finny_release`, dữ liệu `us07.*@mindra.vn`; HL, MDR được nạp mã số thuế, MDR tỷ lệ 92,00, cả hai có đánh dấu Được kiêm nhiệm). Trình duyệt 1728×931: H01, H03, H04, H07, H09, H10, H14 đến H16 (phần màn hình), H18 đến H28, H30 đến H32, E11, E14 đến E16, E20 đến E24, R01 đến R04, R09, R10, R13, R14, R16, R18 đến R21, R25, R27, R32, R33, R35, R38, R39. Còn lại, và phần máy chủ của các case trên, gọi HTTP thật. Ảnh ở `artifacts/`.

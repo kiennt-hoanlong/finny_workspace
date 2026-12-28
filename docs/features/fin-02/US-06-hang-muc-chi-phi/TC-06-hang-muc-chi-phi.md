@@ -1,5 +1,5 @@
-Last run: 2026-12-24 (TASK-1247 phần 2: case mới E30, R61, R62, R63; chạy lại R24, R27, R39). Trước đó: 2026-12-23 (TASK-1247: case mới R60; chạy lại R44, R46). Trước đó: 2026-12-22 (chạy lại mọi case trên màn hình sau khi trang danh sách, trang chi tiết và biểu mẫu dựng lại theo Figma; case gửi thẳng và đồng thời giữ kết quả 2026-12-21, R57 và E24 chạy lại. Chiều 2026-12-22 chạy lại các case đổi theo đặc tả bản fe3109e: R04, H12, H13, H14, H17, E10, E12, E16, E20, R44, R46 và case mới H27, E25 đến E29, R59)
-Last synced: 2026-12-24
+Last run: 2026-12-28 (sửa lỗi lẻ 28/12/2026: case mới H28, E31). Trước đó: 2026-12-24 (TASK-1247 phần 2: case mới E30, R61, R62, R63; chạy lại R24, R27, R39). Trước đó: 2026-12-23 (TASK-1247: case mới R60; chạy lại R44, R46). Trước đó: 2026-12-22 (chạy lại mọi case trên màn hình sau khi trang danh sách, trang chi tiết và biểu mẫu dựng lại theo Figma; case gửi thẳng và đồng thời giữ kết quả 2026-12-21, R57 và E24 chạy lại. Chiều 2026-12-22 chạy lại các case đổi theo đặc tả bản fe3109e: R04, H12, H13, H14, H17, E10, E12, E16, E20, R44, R46 và case mới H27, E25 đến E29, R59)
+Last synced: 2026-12-28
 
 <!-- Mode: Mixed (Browser cho màn hình, Integration cho lệnh gửi thẳng và case đồng thời) -->
 <!-- Nguồn: finny-tai-lieu-ba docs/r0-fin-02.md mục 4.8, 4.9 (bản fe3109e); docs/product/release-0/fin-02/sequences.md#17-hạng-mục-chi-phí-thêm-kích-hoạt-ngừng-dùng; issue #41, #42 -->
@@ -166,6 +166,8 @@ Vai trò thử quyền ở HL: Chỉ Xem; Xem + Tạo; Xem + Sửa; Xem + Xóa; 
 | R61 | 4.9 ngoại lệ 2a, QT-41 b (TASK-1247 phần 2) | Dựng như E30. KTT bấm Kích hoạt ở VP-KHONGHD | Giữ Chưa kích hoạt; hiện "Chưa kích hoạt được hạng mục VP-KHONGHD. Còn thiếu lý do không được trừ. Hãy bổ sung rồi kích hoạt lại"; không còn chữ "điều kiện được trừ" | PASS | artifacts/R61-buoc-1-con-thieu-ly-do.png |
 | R62 | 4.9 ngoại lệ 2a (TASK-1247 phần 2) | Dựng: VP-KHONGHD2 cấp 2, Chưa kích hoạt, Được trừ là Không, chưa có căn cứ pháp lý, chưa có lý do. KTT bấm Kích hoạt | Giữ Chưa kích hoạt; hiện "Chưa kích hoạt được hạng mục VP-KHONGHD2. Còn thiếu căn cứ pháp lý, lý do không được trừ. Hãy bổ sung rồi kích hoạt lại"; không nêu hồ sơ bắt buộc | PASS | artifacts/R62-buoc-1-con-thieu-hai-muc.png |
 | R63 | 4.9 Dùng lại 3a (TASK-1247 phần 2) | Dựng: VP-KHONGHD đã kích hoạt rồi Ngừng dùng; KTT sửa hạng mục, xóa trắng ô Lý do không được trừ, lưu (hạng mục Ngừng dùng sửa được). KTT bấm Dùng lại | Giữ Ngừng dùng; hiện "Chưa dùng lại được hạng mục VP-KHONGHD. Còn thiếu lý do không được trừ. Hãy bổ sung rồi bấm Dùng lại" | PASS | artifacts/R63-buoc-1-chua-dung-lai-duoc.png |
+| H28 | QT-89 p (sửa lỗi lẻ 28/12/2026) | Hạng mục VP-THUE có tên "+84 thuê", căn cứ pháp lý "@luat", điều kiện "-5%", hồ sơ bắt buộc đầu tiên tên "=HD"; xuất Excel ở Hạng mục chi phí. Cách kiểm: Trình duyệt (trừ tên hồ sơ) + Test (`expense-item-export-workbook.test.ts`) | Mỗi ô trên bắt đầu bằng dấu nháy đơn rồi nguyên chữ đã gõ, không ô nào là công thức; các ô khác như trước | PASS |  |
+| E31 | QT-89 p (sửa lỗi lẻ 28/12/2026) | Hạng mục có mã "-A1" thuộc nhóm mã "-N"; hồ sơ bắt buộc "Hợp đồng", "=HD" (dấu = không ở đầu ô). Cách kiểm: Test (`expense-item-export-workbook.test.ts`) | Ô Mã ghi "'-A1", ô Nhóm ghi "'-N"; ô hồ sơ ghi "Hợp đồng, =HD" không dấu nháy | PASS |  |
 
 ## Ảnh chụp
 
@@ -177,4 +179,5 @@ Vai trò thử quyền ở HL: Chỉ Xem; Xem + Tạo; Xem + Sửa; Xem + Xóa; 
 
 ## Ghi chú kết quả
 
+- Sửa lỗi lẻ 28/12/2026 (PR #196; đặc tả bản 22596f2, QT-89 p): Chạy 28/12/2026 trên app dựng tại chỗ (Postgres 17, dữ liệu từ lệnh setup), Kế toán trưởng của Hoàn Long. Mã hạng mục và mã nhóm cũng có dấu nháy dù QT-89 p chỉ kể tên và diễn giải, vì mã cũng do người dùng gõ; chưa có trả lời của BA.
 - TASK-1247 phần 2, case cũ chạy lại theo đặc tả 4ff10ef: R24, R27, R39. R27 ghi câu bằng mã nhánh; chữ mới "Còn thiếu lý do không được trừ" kiểm ở R61.
