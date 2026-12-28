@@ -222,6 +222,18 @@ describe('EditUserDialog', () => {
     ]);
   });
 
+  it('shows the password typed for a new email on request (mục 6 dòng 22 f, H31)', async () => {
+    renderDialog();
+    await retype('Email', 'lan@mindra.vn');
+    const box = screen.getByLabelText(PASSWORD);
+    await userEvent.type(box, 'password123');
+    expect(box).toHaveAttribute('type', 'password');
+
+    await userEvent.click(screen.getByRole('button', { name: 'Hiện mật khẩu' }));
+
+    expect(box).toHaveAttribute('type', 'text');
+  });
+
   it('hides the password again when the email is typed back', async () => {
     renderDialog();
     await retype('Email', 'lan@mindra.vn');
