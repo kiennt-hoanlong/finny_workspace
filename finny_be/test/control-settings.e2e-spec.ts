@@ -188,7 +188,7 @@ describe('FIN-02 UC 4.7: control parameters and CEO options', () => {
     ['confirmed', 'approve', {}, 'APPROVED'],
     ['rejected', 'reject', { note: 'Chưa cần đổi' }, 'REJECTED'],
   ])(
-    'US-27 R02 a request the CEO %s is not withdrawn (QT-83 c)',
+    'US-04 R82 a request the CEO %s is not withdrawn (QT-83 c)',
     async (_case, decision, body, status) => {
       await changeParameter(ktt, {});
       const { id } = await findRequest();
@@ -208,7 +208,7 @@ describe('FIN-02 UC 4.7: control parameters and CEO options', () => {
     },
   );
 
-  describe('US-27 an inactive company is view only (QT-83 c2, FIN-01 QT-16.2 a)', () => {
+  describe('US-04 an inactive company is view only (QT-83 c2, FIN-01 QT-16.2 a)', () => {
     const stopCompany = () =>
       app.prisma.company.update({
         where: { id: group.hoanLong.id },
@@ -222,8 +222,8 @@ describe('FIN-02 UC 4.7: control parameters and CEO options', () => {
     });
 
     it.each([
-      ['R14 a parameter', () => changeParameter(ktt, {})],
-      ['R15 a CEO option', () => changeOption(tgd, CeoConfirmsThresholdChange, 0)],
+      ['R93 a parameter', () => changeParameter(ktt, {})],
+      ['R94 a CEO option', () => changeOption(tgd, CeoConfirmsThresholdChange, 0)],
     ])('%s is not changed', async (_case, send) => {
       await stopCompany();
       const before = await traces();
@@ -235,7 +235,7 @@ describe('FIN-02 UC 4.7: control parameters and CEO options', () => {
       expect(await traces()).toEqual(before);
     });
 
-    it('R16 a request that waits is not withdrawn, even by its requester', async () => {
+    it('R95 a request that waits is not withdrawn, even by its requester', async () => {
       await changeParameter(ktt, {});
       const { id } = await findRequest();
       await stopCompany();
@@ -252,14 +252,14 @@ describe('FIN-02 UC 4.7: control parameters and CEO options', () => {
     });
   });
 
-  describe('US-27 a reason sent around the form (2.3 dòng 9, MSG-CHUNG-21)', () => {
+  describe('US-04 a reason sent around the form (2.3 dòng 9, MSG-CHUNG-21)', () => {
     const traces = async () => ({
       settings: await app.prisma.companyControlSetting.findMany({ orderBy: { key: 'asc' } }),
       requests: await app.prisma.approvalRequest.count(),
       lines: await app.prisma.auditLog.count({ where: { action: EAuditAction.ChangePolicy } }),
     });
 
-    it('R21, E25 the confirmation off: 1.001 characters are refused, 1.000 are saved', async () => {
+    it('R100, E90 the confirmation off: 1.001 characters are refused, 1.000 are saved', async () => {
       await changeOption(tgd, CeoConfirmsThresholdChange, 0);
       const before = await traces();
 
@@ -272,7 +272,7 @@ describe('FIN-02 UC 4.7: control parameters and CEO options', () => {
       expect(await lockDayOf(ktt)).toMatchObject({ value: 15, pending: null });
     });
 
-    it('R22 the confirmation on: the limit stays the 500 of the send dialog', async () => {
+    it('R101 the confirmation on: the limit stays the 500 of the send dialog', async () => {
       const before = await traces();
 
       for (const length of [501, 1001]) {

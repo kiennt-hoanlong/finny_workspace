@@ -156,7 +156,7 @@ describe('Accounting policies and the entries of their year (e2e)', () => {
     expect(await valueOf(next)).toBe('30');
   });
 
-  it('US-16 R08: a locked year is told before a choice saved since it was read', async () => {
+  it('US-04 R78: a locked year is told before a choice saved since it was read', async () => {
     await apply();
     const version = await versionOf();
     expect((await edit('24')).status).toBe(200);

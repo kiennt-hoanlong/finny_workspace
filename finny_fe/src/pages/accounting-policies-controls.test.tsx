@@ -168,7 +168,7 @@ const buttonsOf = (row: HTMLElement) =>
     .queryAllByRole('button')
     .map((button) => button.textContent);
 
-describe('Chính sách kế toán, tham số và lựa chọn của Tổng giám đốc (US-27)', () => {
+describe('Chính sách kế toán, tham số và lựa chọn của Tổng giám đốc (US-04)', () => {
   beforeEach(() => {
     stubModalDialogs();
   });
@@ -179,7 +179,7 @@ describe('Chính sách kế toán, tham số và lựa chọn của Tổng giám
     const refuse = (code: EApiErrorCode, mentions: string[] = []) =>
       HttpResponse.json({ code, message: 'refused', mentions }, { status: 409 });
 
-    it('H01 withdraws: says so, and the parameter can be edited again', async () => {
+    it('H90 withdraws: says so, and the parameter can be edited again', async () => {
       const db = open({ settings: makeWaiting(true) });
       answerWithdraw(() => {
         db.settings = makeSettings();
@@ -194,7 +194,7 @@ describe('Chính sách kế toán, tham số và lựa chọn của Tổng giám
       );
     });
 
-    it('R01 a request the CEO decided first says so, and the row is read again', async () => {
+    it('R81 a request the CEO decided first says so, and the row is read again', async () => {
       const db = open({ settings: makeWaiting(true) });
       answerWithdraw(() => {
         db.settings = makeSettings();
@@ -227,7 +227,7 @@ describe('Chính sách kế toán, tham số và lựa chọn của Tổng giám
         () => HttpResponse.error(),
         /^Không kết nối được tới (máy chủ|Finny)/,
       ],
-    ])('R03 a request %s is told, never silent', async (_case, answer, sentence) => {
+    ])('R83 a request %s is told, never silent', async (_case, answer, sentence) => {
       const db = open({ settings: makeWaiting(true) });
       answerWithdraw(() => {
         db.settings = makeSettings();
@@ -244,12 +244,12 @@ describe('Chính sách kế toán, tham số và lựa chọn của Tổng giám
 
   describe('who has "Sửa" and "Rút đề nghị" of a parameter (4a, 3b, QT-83 c2, QT-16.2 a)', () => {
     it.each([
-      ['H02 View only', { actions: [View] }, false, [], []],
-      ['H03, R13 not the requester', {}, false, ['Sửa'], ['Sửa']],
-      ['H01 the requester', {}, true, ['Sửa', 'Rút đề nghị'], ['Sửa']],
-      ['R07 "Sửa" without "Đổi chính sách"', { actions: [View, Update] }, false, [], []],
-      ['R04, R05, R11 an inactive company, the requester', { company: INACTIVE }, true, [], []],
-      ['R06 an inactive company, View only', { company: INACTIVE, actions: [View] }, false, [], []],
+      ['H91 View only', { actions: [View] }, false, [], []],
+      ['H92, R92 not the requester', {}, false, ['Sửa'], ['Sửa']],
+      ['H90 the requester', {}, true, ['Sửa', 'Rút đề nghị'], ['Sửa']],
+      ['R87 "Sửa" without "Đổi chính sách"', { actions: [View, Update] }, false, [], []],
+      ['R84, R85, R91 an inactive company, the requester', { company: INACTIVE }, true, [], []],
+      ['R86 an inactive company, View only', { company: INACTIVE, actions: [View] }, false, [], []],
     ])('%s', async (_case, options, canWithdraw, onWaiting, onOther) => {
       open({ ...options, settings: makeWaiting(canWithdraw) });
 
@@ -260,7 +260,7 @@ describe('Chính sách kế toán, tham số và lựa chọn của Tổng giám
       expect(waiting).toHaveTextContent('Chờ xác nhận');
     });
 
-    it('H03 "Sửa" of a parameter that waits is off and says why', async () => {
+    it('H92 "Sửa" of a parameter that waits is off and says why', async () => {
       open({ settings: makeWaiting(false) });
 
       const edit = within(await rowOf(LOCK_DAY)).getByRole('button', { name: 'Sửa' });
@@ -274,11 +274,11 @@ describe('Chính sách kế toán, tham số và lựa chọn của Tổng giám
     const note = /^Chỉ Tổng giám đốc của .+ đổi được lựa chọn này$/;
 
     it.each([
-      ['H04 a CEO', {}, true, [false], false],
-      ['H04 not a CEO', {}, false, [true], true],
-      ['R10 View only', { actions: [View] }, false, [true], true],
-      ['R08 a CEO, the company inactive', { company: INACTIVE }, true, [], false],
-      ['R09 not a CEO, the company inactive', { company: INACTIVE }, false, [], true],
+      ['H93 a CEO', {}, true, [false], false],
+      ['H93 not a CEO', {}, false, [true], true],
+      ['R90 View only', { actions: [View] }, false, [true], true],
+      ['R88 a CEO, the company inactive', { company: INACTIVE }, true, [], false],
+      ['R89 not a CEO, the company inactive', { company: INACTIVE }, false, [], true],
     ])('%s', async (_case, options, canEditCeoOptions, buttonsOff, isNoteShown) => {
       open({ ...options, settings: makeSettings({ canEditCeoOptions }) });
 
@@ -321,8 +321,8 @@ describe('Chính sách kế toán, tham số và lựa chọn của Tổng giám
     };
 
     it.each([
-      ['H10 "Sửa tham số"', openParameter],
-      ['H11 "Sửa lựa chọn"', openChoice],
+      ['H98 "Sửa tham số"', openParameter],
+      ['H99 "Sửa lựa chọn"', openChoice],
     ])('%s: Enter starts a line and saves nothing; the lines are kept', async (_case, start) => {
       const { dialog, sent } = await start();
       const reason = within(dialog).getByLabelText('Lý do');
@@ -338,8 +338,8 @@ describe('Chính sách kế toán, tham số và lựa chọn của Tổng giám
     });
 
     it.each([
-      ['E08 "Sửa tham số"', openParameter],
-      ['E09 "Sửa lựa chọn"', openChoice],
+      ['E82 "Sửa tham số"', openParameter],
+      ['E83 "Sửa lựa chọn"', openChoice],
     ])('%s: 1.000 characters are saved, and nothing is said', async (_case, start) => {
       const { dialog, sent } = await start();
 
@@ -354,8 +354,8 @@ describe('Chính sách kế toán, tham số và lựa chọn của Tổng giám
     });
 
     it.each([
-      ['E12 "Sửa tham số"', openParameter],
-      ['E13 "Sửa lựa chọn"', openChoice],
+      ['E86 "Sửa tham số"', openParameter],
+      ['E87 "Sửa lựa chọn"', openChoice],
     ])('%s: a longer paste is cut and says so; typing stops there', async (_case, start) => {
       const { dialog } = await start();
       const reason = within(dialog).getByLabelText('Lý do');
@@ -370,8 +370,8 @@ describe('Chính sách kế toán, tham số và lựa chọn của Tổng giám
     });
 
     it.each([
-      ['R17 "Sửa tham số"', openParameter],
-      ['R18 "Sửa lựa chọn"', openChoice],
+      ['R96 "Sửa tham số"', openParameter],
+      ['R97 "Sửa lựa chọn"', openChoice],
     ])('%s: one that got past the box is not sent, and is told', async (_case, start) => {
       const { dialog, sent } = await start();
 
@@ -386,12 +386,12 @@ describe('Chính sách kế toán, tham số và lựa chọn của Tổng giám
 
     it.each([
       [
-        'R24 "Sửa tham số"',
+        'R103 "Sửa tham số"',
         openParameter,
         { code: EApiErrorCode.ControlReasonTooLong, message: 'refused' },
       ],
       [
-        'R25 "Sửa lựa chọn"',
+        'R104 "Sửa lựa chọn"',
         openChoice,
         {
           code: EApiErrorCode.FieldsRejected,
@@ -416,7 +416,7 @@ describe('Chính sách kế toán, tham số và lựa chọn của Tổng giám
     });
   });
 
-  describe('R19 a company made inactive while the screen is open (MSG-CHUNG-08)', () => {
+  describe('R98 a company made inactive while the screen is open (MSG-CHUNG-08)', () => {
     // The session still says the company is active: only the backend knows.
     const openRefused = (options: IOpenOptions) => {
       const refused = () =>

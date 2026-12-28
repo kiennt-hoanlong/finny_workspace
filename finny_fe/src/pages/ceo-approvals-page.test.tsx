@@ -284,7 +284,7 @@ describe('Quản trị › Xác nhận của Tổng giám đốc (FIN-21 UC 4.9)
         rights: { canDecide: false, canWithdraw: false },
       });
 
-    it('H07 "Mở bản ghi đích" opens "Lựa chọn chính sách", where the parameters are', async () => {
+    it('US-04 H96 "Mở bản ghi đích" opens "Lựa chọn chính sách", where the parameters are', async () => {
       renderApprovals([parameterRequest(EApprovalRequestStatus.Pending)]);
       await openDetail('Hạn khóa kỳ');
 
@@ -294,7 +294,7 @@ describe('Quản trị › Xác nhận của Tổng giám đốc (FIN-21 UC 4.9)
       );
     });
 
-    it('H09 a rejected one says the old value is kept, with the note (Tham số 4a)', async () => {
+    it('US-04 H97 a rejected one says the old value is kept, with the note (Tham số 4a)', async () => {
       renderApprovals([parameterRequest(EApprovalRequestStatus.Rejected)]);
       await openDetail('Hạn khóa kỳ');
 
@@ -306,14 +306,14 @@ describe('Quản trị › Xác nhận của Tổng giám đốc (FIN-21 UC 4.9)
       EApprovalRequestStatus.Pending,
       EApprovalRequestStatus.Approved,
       EApprovalRequestStatus.Withdrawn,
-    ])('E06 one that is %s does not', async (status) => {
+    ])('US-04 E80 one that is %s does not', async (status) => {
       renderApprovals([parameterRequest(status)]);
       await openDetail('Hạn khóa kỳ');
 
       expect(screen.queryByText(KEPT)).not.toBeInTheDocument();
     });
 
-    it('E07 nor does a rejected request of another kind', async () => {
+    it('US-04 E81 nor does a rejected request of another kind', async () => {
       renderApprovals([
         makeApprovalRequest({
           kind: EApprovalRequestKind.CashSourceDeactivate,

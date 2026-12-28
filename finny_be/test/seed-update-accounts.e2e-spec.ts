@@ -134,7 +134,7 @@ describe('The seed update of the chart of accounts (e2e)', () => {
       );
     });
 
-    it('US-23 E06 a form opened before the command is refused, naming nobody', async () => {
+    it('US-01 E58 a form opened before the command is refused, naming nobody', async () => {
       const session = await openSession(app, group.people.chiefAccountant.email, {
         ip: '203.0.113.204',
         companyId: group.hoanLong.id,

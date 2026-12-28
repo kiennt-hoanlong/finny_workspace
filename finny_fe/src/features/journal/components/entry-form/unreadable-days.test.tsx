@@ -139,10 +139,10 @@ beforeAll(() => {
   Element.prototype.scrollIntoView = vi.fn();
 });
 
-describe('a journal entry with a day that does not exist (US-18, MSG-CHUNG-16)', () => {
+describe('a journal entry with a day that does not exist (FIN-02 US-02, MSG-CHUNG-16)', () => {
   it.each([
-    ['R15', POSTING],
-    ['R16', DOCUMENT],
+    ['R52', POSTING],
+    ['R53', DOCUMENT],
   ])('%s "%s" is refused under its box and nothing is saved', async (_id, label) => {
     const { sent } = await renderDraft();
     await retypeDay(box(label), WRONG);
@@ -153,7 +153,7 @@ describe('a journal entry with a day that does not exist (US-18, MSG-CHUNG-16)',
     expect(sent).toEqual([]);
   });
 
-  it('H06 another real document date is saved', async () => {
+  it('H34 another real document date is saved', async () => {
     const { sent } = await renderDraft();
     await retypeDay(box(DOCUMENT), '10/01/2027');
     await save();
@@ -162,7 +162,7 @@ describe('a journal entry with a day that does not exist (US-18, MSG-CHUNG-16)',
     expect(sent[0]).toMatchObject({ documentDate: '2027-01-10', postingDate: '2027-01-12' });
   });
 
-  it('R17 a due date typed in the table marks its row, the sentence under the table', async () => {
+  it('R54 a due date typed in the table marks its row, the sentence under the table', async () => {
     const { sent } = await renderDraft();
     await typeDueDateInCell(2, WRONG);
     const cell = screen.getByRole('button', { name: `${DUE} dòng 2: ${WRONG}` });
@@ -180,7 +180,7 @@ describe('a journal entry with a day that does not exist (US-18, MSG-CHUNG-16)',
     expect(sent[0]?.lines[1]).toMatchObject({ dueDate: '2027-06-30' });
   });
 
-  it('R17 the same for the due date of a pair', async () => {
+  it('R54 the same for the due date of a pair', async () => {
     const { sent } = await renderDraft(pairDraft);
     await typeDueDateInCell(1, WRONG);
     await save();
@@ -189,7 +189,7 @@ describe('a journal entry with a day that does not exist (US-18, MSG-CHUNG-16)',
     expect(sent).toEqual([]);
   });
 
-  it('R17 the same for the due date typed in the detail of a line', async () => {
+  it('R54 the same for the due date typed in the detail of a line', async () => {
     const { sent } = await renderDraft({
       ...pairDraft,
       // Both sides owe a partner: the row edits the debit one, the details the credit one.
@@ -214,7 +214,7 @@ describe('a journal entry with a day that does not exist (US-18, MSG-CHUNG-16)',
   it.each([
     ['keeps the due date typed', WRONG, WRONG],
     ['fills an empty one', '', '11/02/2027'],
-  ])('E08 a partner chosen on a line %s', async (_case, typed, shown) => {
+  ])('E35 a partner chosen on a line %s', async (_case, typed, shown) => {
     await renderDraft();
     serveCreditor();
     await typeDueDateInCell(2, typed);
@@ -224,7 +224,7 @@ describe('a journal entry with a day that does not exist (US-18, MSG-CHUNG-16)',
     expect(screen.getByRole('button', { name: `${DUE} dòng 2: ${shown}` })).toBeInTheDocument();
   });
 
-  it('E08 the same for the partner of a pair', async () => {
+  it('E35 the same for the partner of a pair', async () => {
     await renderDraft(pairDraft);
     serveCreditor();
     await typeDueDateInCell(1, WRONG);
@@ -248,7 +248,7 @@ describe('a journal entry with a day that does not exist (US-18, MSG-CHUNG-16)',
     expect(sent).toEqual([]);
   });
 
-  it('E08 asks the server nothing about a day that does not exist, nor fails on it', async () => {
+  it('E35 asks the server nothing about a day that does not exist, nor fails on it', async () => {
     const { asked } = await renderDraft();
     await waitFor(() => expect(asked.some((text) => text.includes('"lines"'))).toBe(true));
     await typeDueDateInCell(2, WRONG);
@@ -265,7 +265,7 @@ describe('a journal entry with a day that does not exist (US-18, MSG-CHUNG-16)',
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 
-  it('E08 asks no "Ghi sổ" rate for a posting date that does not exist', async () => {
+  it('E35 asks no "Ghi sổ" rate for a posting date that does not exist', async () => {
     const fundSource = { id: 'fs-vcb', code: 'VCB01', name: 'Vietcombank' };
     const { asked } = await renderDraft({
       ...draft,

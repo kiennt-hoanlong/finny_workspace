@@ -353,7 +353,7 @@ describe('Numbering rules (e2e)', () => {
     });
   });
 
-  it('US-18 R20, R21: a rule takes no date that does not exist, nor an empty one', async () => {
+  it('US-02 R57, R58: a rule takes no date that does not exist, nor an empty one', async () => {
     for (const effectiveFrom of [...UNREAL_DAYS, '', null as unknown as string]) {
       const replies = [
         await setup(ruleInput({ effectiveFrom })),

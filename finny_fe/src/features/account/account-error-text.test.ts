@@ -130,44 +130,44 @@ describe('getAccountErrorText', () => {
     );
   });
 
-  describe('US-23: changed or deleted since the form was opened (FIN-02 mục 2.3 dòng 6)', () => {
+  describe('US-01: changed or deleted since the form was opened (FIN-02 mục 2.3 dòng 6)', () => {
     /** 11:00 on 12/01/2027 in Vietnam. */
     const AT = '2027-01-12T04:00:00.000Z';
     const { AccountChanged, AccountChangedByYou, AccountRemoved } = EApiErrorCode;
 
     it.each([
       [
-        'H13 MSG-CHUNG-02',
+        'H73 MSG-CHUNG-02',
         AccountChanged,
         ['6417', 'Trần Thị B', 'CHIEF_ACCOUNTANT', AT],
         'Tài khoản 6417 đã được Trần Thị B, Kế toán trưởng, đổi lúc 11:00 12/01/2027. Hãy tải lại trang để xem bản mới nhất',
       ],
       [
-        'E04 MSG-CHUNG-02 without a role',
+        'E56 MSG-CHUNG-02 without a role',
         AccountChanged,
         ['6417', 'Trần Thị B', '', AT],
         'Tài khoản 6417 đã được Trần Thị B đổi lúc 11:00 12/01/2027. Hãy tải lại trang để xem bản mới nhất',
       ],
       [
-        'H14 MSG-CHUNG-03',
+        'H74 MSG-CHUNG-03',
         AccountChangedByYou,
         ['6417', AT],
         'Bạn vừa đổi tài khoản 6417 ở thẻ trình duyệt khác lúc 11:00 12/01/2027. Hãy tải lại trang để xem bản mới nhất',
       ],
       [
-        'H16 MSG-CHUNG-10',
+        'H76 MSG-CHUNG-10',
         AccountRemoved,
         ['64171', 'Trần Thị B', 'CHIEF_ACCOUNTANT', AT],
         'Tài khoản 64171 đã được Trần Thị B, Kế toán trưởng, xóa lúc 11:00 12/01/2027. Hãy tải lại trang',
       ],
       [
-        'H16 MSG-CHUNG-10 without a role',
+        'H76 MSG-CHUNG-10 without a role',
         AccountRemoved,
         ['64171', 'Trần Thị B', '', AT],
         'Tài khoản 64171 đã được Trần Thị B xóa lúc 11:00 12/01/2027. Hãy tải lại trang',
       ],
       [
-        'E06 changed by the system',
+        'E58 changed by the system',
         AccountChanged,
         ['1281', '', '', AT],
         'Dữ liệu đã được người khác thay đổi. Hãy tải lại trang',

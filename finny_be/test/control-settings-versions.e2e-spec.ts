@@ -157,7 +157,7 @@ describe('Control parameters and CEO options changed since they were read (e2e)'
     await resetDatabase(app.prisma);
     group = await setUpGroup(app);
     companyId = group.hoanLong.id;
-    // The chief accountant of the setup holds a second role (E05): these two hold one each.
+    // The chief accountant of the setup holds a second role (E64): these two hold one each.
     ktt1 = await open((await newcomer(KTT1, CHIEF_ACCOUNTANT)).email);
     ktt2 = await open((await newcomer(KTT2, CHIEF_ACCOUNTANT)).email);
     tgd1 = await open(group.people.ceoHoanLong.email);
@@ -176,7 +176,7 @@ describe('Control parameters and CEO options changed since they were read (e2e)'
   describe('a parameter saved at once', () => {
     beforeEach(() => setConfirmation(false));
 
-    it('H01, H08 keeps the first save of a parameter nobody had set', async () => {
+    it('H68, H75 keeps the first save of a parameter nobody had set', async () => {
       expect((await saveParameter(ktt1, 15, null)).status).toBe(200);
 
       const reply = await refused(() => saveParameter(ktt2, 10, null));
@@ -201,7 +201,7 @@ describe('Control parameters and CEO options changed since they were read (e2e)'
       ).toEqual([{ value: '15', updatedById: ktt1.userId }]);
     });
 
-    it('H02, E10 keeps the newer save, and takes the next one made from it', async () => {
+    it('H69, E69 keeps the newer save, and takes the next one made from it', async () => {
       await saveParameter(ktt1, 15, null);
       const t1 = await versionOf(PeriodLockDeadlineDay);
       expect((await saveParameter(ktt2, 12, t1)).status).toBe(200);
@@ -214,7 +214,7 @@ describe('Control parameters and CEO options changed since they were read (e2e)'
       expect((await settingOf(PeriodLockDeadlineDay)).value).toBe(18);
     });
 
-    it('H03 tells the caller they saved it themselves', async () => {
+    it('H70 tells the caller they saved it themselves', async () => {
       await saveParameter(ktt1, 15, null);
       const t = await versionOf(PeriodLockDeadlineDay);
       await saveParameter(ktt1, 14, t);
@@ -226,7 +226,7 @@ describe('Control parameters and CEO options changed since they were read (e2e)'
       });
     });
 
-    it('H04 answers a new version after each save', async () => {
+    it('H71 answers a new version after each save', async () => {
       const first = await saveParameter(ktt1, 15, null);
       const t1 = settingsSchema.parse(first.data).parameters[0]?.updatedAt;
       const second = await saveParameter(ktt1, 16, t1);
@@ -237,7 +237,7 @@ describe('Control parameters and CEO options changed since they were read (e2e)'
       expect(t2).not.toBe(t1);
     });
 
-    it('E01 of two first saves at once, one is kept', async () => {
+    it('E60 of two first saves at once, one is kept', async () => {
       const before = await traces();
 
       const replies = await Promise.all([
@@ -256,7 +256,7 @@ describe('Control parameters and CEO options changed since they were read (e2e)'
       );
     });
 
-    it('E02 of two saves of one version at once, one is kept', async () => {
+    it('E61 of two saves of one version at once, one is kept', async () => {
       await saveParameter(ktt1, 20, null);
       const t = await versionOf(PeriodLockDeadlineDay);
       const before = await traces();
@@ -271,7 +271,7 @@ describe('Control parameters and CEO options changed since they were read (e2e)'
       );
     });
 
-    it('E05 names no role for someone who holds two', async () => {
+    it('E64 names no role for someone who holds two', async () => {
       const { chiefAccountant } = group.people;
       const session = await open(chiefAccountant.email);
       expect(
@@ -284,7 +284,7 @@ describe('Control parameters and CEO options changed since they were read (e2e)'
       expect(mentions.slice(0, 3)).toEqual([PeriodLockDeadlineDay, chiefAccountant.name, '']);
     });
 
-    it('E06 names nobody when the log does not know who', async () => {
+    it('E65 names nobody when the log does not know who', async () => {
       const row = await app.prisma.companyControlSetting.create({
         data: { companyId, key: PeriodLockDeadlineDay, value: '11' },
       });
@@ -296,7 +296,7 @@ describe('Control parameters and CEO options changed since they were read (e2e)'
       });
     });
 
-    it('E09 a save of another parameter does not stand in the way', async () => {
+    it('E68 a save of another parameter does not stand in the way', async () => {
       await saveParameter(ktt1, 15, null);
 
       const reply = await saveParameter(ktt2, 60, null, { key: FsIssueDeadlineDays });
@@ -304,7 +304,7 @@ describe('Control parameters and CEO options changed since they were read (e2e)'
       expect(reply.status).toBe(200);
     });
 
-    it('R04 refuses a version that is no instant', async () => {
+    it('R74 refuses a version that is no instant', async () => {
       const before = await traces();
       for (const version of ['2026-W52-1', 5, '']) {
         const reply = await saveParameter(ktt1, 15, version);
@@ -315,7 +315,7 @@ describe('Control parameters and CEO options changed since they were read (e2e)'
       expect(await traces()).toEqual(before);
     });
 
-    it('R05 refuses a version of a parameter never saved', async () => {
+    it('R75 refuses a version of a parameter never saved', async () => {
       const before = await traces();
 
       const reply = await saveParameter(ktt1, 15, '2027-01-12T03:05:00.000Z');
@@ -324,7 +324,7 @@ describe('Control parameters and CEO options changed since they were read (e2e)'
       expect(await traces()).toEqual(before);
     });
 
-    it('R06, R07 the right and the range are answered before the version', async () => {
+    it('R76, R77 the right and the range are answered before the version', async () => {
       await saveParameter(ktt1, 15, null);
       await allow(app, MANAGER, [[EAuditModule.Fin02, EPermissionAction.View]]);
       const viewer = await open(group.people.salesHead.email);
@@ -354,7 +354,7 @@ describe('Control parameters and CEO options changed since they were read (e2e)'
     (await app.prisma.storedFile.findUniqueOrThrow({ where: { id } })).attachedAt;
 
   describe('a parameter the CEO confirms', () => {
-    it('H06, H07 a request and a save made before the confirmation are refused, naming the CEO', async () => {
+    it('H73, H74 a request and a save made before the confirmation are refused, naming the CEO', async () => {
       const v0 = await versionOf(PeriodLockDeadlineDay);
       expect((await saveParameter(ktt1, 15, v0)).status).toBe(200);
       await approve();
@@ -380,7 +380,7 @@ describe('Control parameters and CEO options changed since they were read (e2e)'
       expect((await settingOf(PeriodLockDeadlineDay)).value).toBe(15);
     });
 
-    it('E07 a waiting request is told before an old version', async () => {
+    it('E66 a waiting request is told before an old version', async () => {
       await setConfirmation(false);
       await saveParameter(ktt1, 15, null);
       await setConfirmation(true);
@@ -396,7 +396,7 @@ describe('Control parameters and CEO options changed since they were read (e2e)'
       ]);
     });
 
-    it('E17 a confirmation and a save made before it, at once: the confirmed value stays', async () => {
+    it('E76 a confirmation and a save made before it, at once: the confirmed value stays', async () => {
       for (let round = 0; round < RACE_ROUNDS; round += 1) {
         const confirmed = 10 + round;
         await setConfirmation(true);
@@ -429,7 +429,7 @@ describe('Control parameters and CEO options changed since they were read (e2e)'
       }
     });
 
-    it('E08 a request rejected or withdrawn leaves the version as it was', async () => {
+    it('E67 a request rejected or withdrawn leaves the version as it was', async () => {
       await saveParameter(ktt1, 15, null);
       const first = await pendingRequest();
       const rejected = await app.api.post(`/approvals/${first.id}/reject`, {
@@ -451,14 +451,14 @@ describe('Control parameters and CEO options changed since they were read (e2e)'
       ]);
     });
 
-    it('E13 a CEO option is saved while a parameter waits', async () => {
+    it('E72 a CEO option is saved while a parameter waits', async () => {
       await saveParameter(ktt1, 15, null);
 
       expect((await saveOption(tgd1, ReminderIntervalDays, 7, null)).status).toBe(200);
       expect((await pendingRequest()).status).toBe('PENDING');
     });
 
-    it('R01, R02 a save or a request without a version is refused', async () => {
+    it('R71, R72 a save or a request without a version is refused', async () => {
       const missing = () => [
         patch(ktt1, `parameters/${PeriodLockDeadlineDay}`, {
           value: 15,
@@ -480,7 +480,7 @@ describe('Control parameters and CEO options changed since they were read (e2e)'
   });
 
   describe('a CEO option', () => {
-    it('H05 a setting has no version until it is saved', async () => {
+    it('H72 a setting has no version until it is saved', async () => {
       const versions = async () => {
         const { parameters, ceoOptions } = await read(ktt1);
         return [...parameters, ...ceoOptions].map(({ updatedAt }) => updatedAt);
@@ -500,7 +500,7 @@ describe('Control parameters and CEO options changed since they were read (e2e)'
       ]);
     });
 
-    it('H09 of two CEOs, the first save is kept', async () => {
+    it('H76 of two CEOs, the first save is kept', async () => {
       const tgd2 = await secondCeo();
       await saveOption(tgd1, ReminderIntervalDays, 7, null);
 
@@ -518,7 +518,7 @@ describe('Control parameters and CEO options changed since they were read (e2e)'
       expect(await linesOf(ReminderIntervalDays)).toHaveLength(1);
     });
 
-    it('H10 tells the CEO they saved it themselves', async () => {
+    it('H77 tells the CEO they saved it themselves', async () => {
       const version = await versionOf(CeoConfirmsThresholdChange);
       await saveOption(tgd1, CeoConfirmsThresholdChange, 0, version);
 
@@ -531,7 +531,7 @@ describe('Control parameters and CEO options changed since they were read (e2e)'
       expect((await settingOf(CeoConfirmsThresholdChange)).value).toBe(0);
     });
 
-    it('E03 of two CEOs at once, one save is kept', async () => {
+    it('E62 of two CEOs at once, one save is kept', async () => {
       const tgd2 = await secondCeo();
       for (const version of [null, 'read']) {
         const expected = version && (await versionOf(ReminderIntervalDays));
@@ -548,7 +548,7 @@ describe('Control parameters and CEO options changed since they were read (e2e)'
       }
     });
 
-    it('R06 someone who is no CEO is not told who changed it', async () => {
+    it('R76 someone who is no CEO is not told who changed it', async () => {
       await saveOption(tgd1, ReminderIntervalDays, 7, null);
 
       const reply = await refused(() => saveOption(ktt1, ReminderIntervalDays, 3, null));
@@ -558,7 +558,7 @@ describe('Control parameters and CEO options changed since they were read (e2e)'
     });
   });
 
-  /** US-27 V13: the switch decides whether a change waits, so it is as it was when it was read. */
+  /** US-04 V13: the switch decides whether a change waits, so it is as it was when it was read. */
   describe('the confirmation switched while a parameter is edited (Tham số bước 3, QT-88)', () => {
     const switchedBy = async () => ({
       status: 409,
@@ -572,7 +572,7 @@ describe('Control parameters and CEO options changed since they were read (e2e)'
     });
     const readSwitch = () => versionOf(CeoConfirmsThresholdChange);
 
-    it('H05 off when read and when saved: the value is in force at once', async () => {
+    it('H94 off when read and when saved: the value is in force at once', async () => {
       await setConfirmation(false);
       const read = await readSwitch();
 
@@ -583,7 +583,7 @@ describe('Control parameters and CEO options changed since they were read (e2e)'
       expect(await linesOf(PeriodLockDeadlineDay)).toHaveLength(1);
     });
 
-    it('H06 on when read and when sent: the request waits with its file', async () => {
+    it('H95 on when read and when sent: the request waits with its file', async () => {
       await setConfirmation(false);
       await setConfirmation(true);
       const read = await readSwitch();
@@ -604,7 +604,7 @@ describe('Control parameters and CEO options changed since they were read (e2e)'
       ['never saved', false],
       ['saved before', true],
     ])(
-      'E01 a request for the CEO, the switch (%s) turned off meanwhile, is refused and keeps no file',
+      'E77 a request for the CEO, the switch (%s) turned off meanwhile, is refused and keeps no file',
       async (_case, isSavedBefore) => {
         if (isSavedBefore) {
           await setConfirmation(false);
@@ -626,7 +626,7 @@ describe('Control parameters and CEO options changed since they were read (e2e)'
       },
     );
 
-    it('E02 a save at once, the switch turned on meanwhile, sends no request', async () => {
+    it('E78 a save at once, the switch turned on meanwhile, sends no request', async () => {
       await setConfirmation(false);
       const read = await readSwitch();
       await setConfirmation(true);
@@ -638,7 +638,7 @@ describe('Control parameters and CEO options changed since they were read (e2e)'
       expect(reply).toEqual(await switchedBy());
     });
 
-    it('E03 the switch turned off and a request sent, at once: never in force by itself', async () => {
+    it('E79 the switch turned off and a request sent, at once: never in force by itself', async () => {
       for (let round = 0; round < RACE_ROUNDS; round += 1) {
         await setConfirmation(true);
         const read = await readSwitch();
@@ -665,7 +665,7 @@ describe('Control parameters and CEO options changed since they were read (e2e)'
       }
     });
 
-    it('R20 a save without the version of the switch is refused', async () => {
+    it('R99 a save without the version of the switch is refused', async () => {
       const before = await traces();
 
       const reply = await patch(ktt1, `parameters/${PeriodLockDeadlineDay}`, {

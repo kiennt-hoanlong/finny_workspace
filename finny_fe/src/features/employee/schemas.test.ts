@@ -7,7 +7,7 @@ const problemsOf = (result: {
 }): string[] =>
   result.error?.issues.map(({ path, message }) => `${path.join('.')}: ${message}`) ?? [];
 
-describe('the forms of a resignation and of a return (US-18)', () => {
+describe('the forms of a resignation and of a return (US-09)', () => {
   const rehire = { date: '31/06/2027', isResignationMistaken: false, citizenId: '' };
 
   it('tells everything the browser can see wrong beside a date that does not exist', () => {

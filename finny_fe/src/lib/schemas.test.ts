@@ -15,7 +15,7 @@ describe('dayBoxSchema (MSG-CHUNG-16)', () => {
 });
 
 describe('composeHistoryQuery', () => {
-  it('asks for the real days only (US-18 E14)', () => {
+  it('asks for the real days only (FIN-01 US-07 E31)', () => {
     expect(
       composeHistoryQuery({ from: '31/06/2027', to: '2027-06-30' }, { page: 1, limit: 20 }),
     ).toBe('page=1&limit=20&to=2027-06-30');

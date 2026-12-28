@@ -603,7 +603,7 @@ describe('Journal entries: corrections after posting (e2e)', () => {
   });
 
   describe('3.4 reversal', () => {
-    it('US-18 R20, R21: neither a reversal nor an amendment takes a day that does not exist', async () => {
+    it('FIN-02 US-02 R57, R58: neither a reversal nor an amendment takes a day that does not exist', async () => {
       const lines = paymentLines(books);
       const entry = await postEntry(lines);
       const basis = await storeEvidence(app, books.company.id, corrector.userId);

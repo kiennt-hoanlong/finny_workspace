@@ -177,7 +177,7 @@ describe('PartnerListToolbar, "Ngày tạo"', () => {
     expect([requests[0]?.get('createdFrom'), requests[0]?.get('createdTo')]).toEqual(days);
   });
 
-  describe('a day that does not exist (US-18 E13, E17)', () => {
+  describe('a day that does not exist (US-01 E13, E14)', () => {
     const SENTENCE = 'From is not valid. Enter the date as dd/mm/yyyy';
 
     it('opens the end it narrowed, says so under the box, and filters again once right', async () => {

@@ -147,12 +147,12 @@ const leaveForm = async (form: HTMLElement) => {
 const typeEnglishName = async (form: HTMLElement, text: string) =>
   userEvent.type(within(form).getByLabelText(/^Tên tiếng Anh/), text);
 
-describe('an account saved since its dialog was opened (US-23, FIN-02 2.3 dòng 6)', () => {
+describe('an account saved since its dialog was opened (US-01, FIN-02 2.3 dòng 6)', () => {
   beforeEach(() => {
     stubModalDialogs();
   });
 
-  it('H13, E15 sends its version, stays open with what was typed, and never takes the new one', async () => {
+  it('H73, E67 sends its version, stays open with what was typed, and never takes the new one', async () => {
     const { sent, press } = await openChart(CHANGED);
     const form = await press('Sửa');
     await typeEnglishName(form, 'Outside services');
@@ -170,7 +170,7 @@ describe('an account saved since its dialog was opened (US-23, FIN-02 2.3 dòng 
     expect(await within(form).findByText(CHANGED_TEXT)).toBeInTheDocument();
   });
 
-  it('H14 tells the user they saved it themselves in another tab', async () => {
+  it('H74 tells the user they saved it themselves in another tab', async () => {
     const { press } = await openChart({
       code: EApiErrorCode.AccountChangedByYou,
       mentions: ['6417', SAVED_AT],
@@ -185,7 +185,7 @@ describe('an account saved since its dialog was opened (US-23, FIN-02 2.3 dòng 
     ).toBeInTheDocument();
   });
 
-  it('H15 read again behind the dialog, it still goes with the version of the dialog', async () => {
+  it('H75 read again behind the dialog, it still goes with the version of the dialog', async () => {
     const { sent, press, readAgain } = await openChart(CHANGED);
     const form = await press('Sửa');
     await readAgain();
@@ -198,7 +198,7 @@ describe('an account saved since its dialog was opened (US-23, FIN-02 2.3 dòng 
     ]);
   });
 
-  it('H15 locked by someone else behind the dialog: no lock is lifted, the change is told', async () => {
+  it('H75 locked by someone else behind the dialog: no lock is lifted, the change is told', async () => {
     const { sent, press, readAgain } = await openChart(CHANGED);
     const form = await press('Sửa');
     await readAgain({ ...saved, postingLocked: true });
@@ -210,7 +210,7 @@ describe('an account saved since its dialog was opened (US-23, FIN-02 2.3 dòng 
     expect(sent[0]).not.toHaveProperty('postingLocked');
   });
 
-  it('H15 unlocked by someone else behind the dialog: lifting the lock still asks for its ground', async () => {
+  it('H75 unlocked by someone else behind the dialog: lifting the lock still asks for its ground', async () => {
     const { sent, press, readAgain } = await openChart(CHANGED, { ...read, postingLocked: true });
     const form = await press('Sửa');
     await readAgain({ ...saved, postingLocked: false });
@@ -253,8 +253,8 @@ describe('an account saved since its dialog was opened (US-23, FIN-02 2.3 dòng 
   });
 
   it.each([
-    ['E16 deleted', REMOVED, REMOVED_TEXT],
-    ['E17 put out of use, under the filter "Đang dùng",', CHANGED, CHANGED_TEXT],
+    ['E68 deleted', REMOVED, REMOVED_TEXT],
+    ['E69 put out of use, under the filter "Đang dùng",', CHANGED, CHANGED_TEXT],
   ])(
     '%s by someone else behind the dialog: it stays as filled, and "Lưu" says so',
     async (...row) => {
@@ -279,7 +279,7 @@ describe('an account saved since its dialog was opened (US-23, FIN-02 2.3 dòng 
     },
   );
 
-  it('E19 the history that cannot be read again stays as it was', async () => {
+  it('E71 the history that cannot be read again stays as it was', async () => {
     const { db, detail, press, readAgain } = await openChart(CHANGED);
     expect(await within(detail).findByText('Thêm tài khoản')).toBeInTheDocument();
     const form = await press('Sửa');
@@ -290,7 +290,7 @@ describe('an account saved since its dialog was opened (US-23, FIN-02 2.3 dòng 
     expect(within(detail).getByText('Thêm tài khoản')).toBeInTheDocument();
   });
 
-  it('E20 an account deleted before its detail was opened has no history to show', async () => {
+  it('E72 an account deleted before its detail was opened has no history to show', async () => {
     const { detail } = await openChart(REMOVED, read, { isDeleted: true });
 
     await waitFor(() => expect(detail.querySelector('[aria-busy="true"]')).toBeNull());
@@ -298,7 +298,7 @@ describe('an account saved since its dialog was opened (US-23, FIN-02 2.3 dòng 
     expect(within(detail).getByRole('button', { name: 'Sửa' })).toBeInTheDocument();
   });
 
-  it('E18, H25 so does the form of a new child when its parent leaves the list, and "Lưu" says so', async () => {
+  it('E70, H85 so does the form of a new child when its parent leaves the list, and "Lưu" says so', async () => {
     const { detail, press, leaveList } = await openChart(REMOVED);
     expect(await within(detail).findByText('Thêm tài khoản')).toBeInTheDocument();
     const form = await press('Thêm tài khoản con');
@@ -319,7 +319,7 @@ describe('an account saved since its dialog was opened (US-23, FIN-02 2.3 dòng 
     await waitFor(() => expect(detail).not.toBeInTheDocument());
   });
 
-  it('H17, H18 so it does through the raise and the password; the refusal is told on the form', async () => {
+  it('H77, H78 so it does through the raise and the password; the refusal is told on the form', async () => {
     const { sent, press, readAgain } = await openChart(CHANGED);
     const form = await press('Sửa');
     await userEvent.click(within(form).getByRole('combobox', { name: 'Mức kiểm soát lập tay' }));
@@ -347,7 +347,7 @@ describe('an account saved since its dialog was opened (US-23, FIN-02 2.3 dòng 
     ['Sửa', 'Lưu'],
     ['Ngừng dùng', 'Ngừng dùng'],
     ['Xóa', 'Xóa'],
-  ])('H16 "%s" says who deleted it', async (action, confirm) => {
+  ])('H76 "%s" says who deleted it', async (action, confirm) => {
     const { press } = await openChart(REMOVED);
     const dialog = await press(action);
     await clickIn(dialog, confirm);

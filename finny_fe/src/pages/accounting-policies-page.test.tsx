@@ -789,7 +789,7 @@ describe('Chính sách kế toán (FIN-02 UC 4.7)', () => {
     expect(within(row).getByRole('button', { name: 'Sửa' })).toBeDisabled();
   });
 
-  it('US-18 R12 (MSG-CHUNG-16): both dates that do not exist are told apart from empty ones', async () => {
+  it('US-04 R80 (MSG-CHUNG-16): both dates that do not exist are told apart from empty ones', async () => {
     const bodies: unknown[] = [];
     serve();
     server.use(

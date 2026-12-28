@@ -130,7 +130,7 @@ export class ControlSettingsService {
    * request and the old one stays in force (QT-82 e); off, it applies at once with the form's own
    * reason and the CEO is told (QT-82 f, g). A request already waiting is told before a
    * value saved since the form read it (2.3 dòng 6); while a request waits, nobody changes it. The
-   * switch itself turned since then is told too: the form was filled in for the other way (US-27).
+   * switch itself turned since then is told too: the form was filled in for the other way (US-04 E77, E78).
    */
   async changeParameter(
     user: IAuthUser,

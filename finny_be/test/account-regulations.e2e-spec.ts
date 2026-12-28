@@ -58,7 +58,7 @@ describe('FIN-02 UC 4.2 with regulations (4e, luồng sửa 3a, QT-11 c, QT-12)'
         ...body,
       },
     });
-  /** The version a form opened now would send (US-23). */
+  /** The version a form opened now would send (US-01 H61). */
   const versionOf = async (id: string) =>
     (
       await app.prisma.account.findUniqueOrThrow({ where: { id }, select: { updatedAt: true } })

@@ -329,7 +329,7 @@ describe('company pages', () => {
       expect(screen.getByRole('textbox', { name: 'Từ ngày' })).toBeInTheDocument();
     });
 
-    it('US-18 E14 narrows the history by no day that does not exist', async () => {
+    it('US-07 E31 narrows the history by no day that does not exist', async () => {
       const queries: string[] = [];
       server.use(
         http.get('*/api/backend/companies/:id/history', ({ request }) => {

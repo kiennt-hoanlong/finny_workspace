@@ -37,7 +37,7 @@ describe('ControlSettingValuesService', () => {
     ).resolves.toBe(1);
   });
 
-  it('US-16 H05: reads the value with its version, none when the company never set one', async () => {
+  it('US-04 H72: reads the value with its version, none when the company never set one', async () => {
     const updatedAt = new Date('2027-01-12T03:05:00.000Z');
     companyControlSetting.findUnique.mockResolvedValueOnce({ value: '7', updatedAt });
     companyControlSetting.findUnique.mockResolvedValueOnce(null);

@@ -1,10 +1,11 @@
-Last run: 2026-12-28 (giữ dữ liệu đang nhập 28/12/2026: case mới E27, E28). Trước đó: 2026-12-28 (rà soát FIN-02: case mới H24, R34, H19, H20, H21, H22, H23, E18, E19, E20, E21, E22, E23, R35, R36, R37, R38, R39, R40, R41, R42, H25, H26, H27, H28, H29, H30, H31, E24, E25, E26, R43, R44, R45). Trước đó: 2026-12-23 (TASK-1247: case mới H18; chạy lại H11). Trước đó: 2026-12-17
+Last run: 2026-12-28 (rà soát 28/12/2026: ô ngày không hợp lệ, case mới H32 đến H34, E29 đến E38, R46 đến R58). Trước đó: 2026-12-28 (giữ dữ liệu đang nhập 28/12/2026: case mới E27, E28). Trước đó: 2026-12-28 (rà soát FIN-02: case mới H24, R34, H19, H20, H21, H22, H23, E18, E19, E20, E21, E22, E23, R35, R36, R37, R38, R39, R40, R41, R42, H25, H26, H27, H28, H29, H30, H31, E24, E25, E26, R43, R44, R45). Trước đó: 2026-12-23 (TASK-1247: case mới H18; chạy lại H11). Trước đó: 2026-12-17
 Last synced: 2026-12-28
 
 <!-- Mode: Mixed (Browser cho màn hình, Integration cho lệnh gửi thẳng, đồng thời và dữ liệu dựng qua database) -->
 <!-- Nguồn: finny-tai-lieu-ba/docs/r0-fin-02.md mục 4.3 (bản 17/12/2026); docs/product/release-0/fin-02/sequences.md#5, #6; issue #8 đến #12 ở finny-tai-lieu-ba -->
 <!-- TASK-1247 (23/12/2026): thêm H18; chữ đối chiếu finny-tai-lieu-ba docs/r0-fin-02.md bản fb1f16c. Kế hoạch: ../US-03-loai-tien-va-nguon-tien/plan.md, mục TASK-1247 -->
 <!-- Giữ dữ liệu đang nhập (28/12/2026): thêm E27, E28. Nguồn: finny-tai-lieu-ba docs/r0-fin-02.md mục 2.3 dòng 7, 8; docs/r0-fin-01.md bản 22596f2 mục 6 dòng 17, 19 c, 19 d, 19 f, 19 g; MSG-CHUNG-35, MSG-CHUNG-37; FIN-01 UC 4.1 bước 3 và 6a, UC 4.3 2a -->
+<!-- Rà soát 28/12/2026 (ô ngày không hợp lệ): thêm H32 đến H34, E29 đến E38, R46 đến R58. Nguồn: finny-tai-lieu-ba bản 22596f2, docs/r0-fin-01.md mục 7 MSG-CHUNG-16 và mục 6 dòng 8; UC 4.3 Bảng 4.3 -->
 
 Dữ liệu dựng sẵn: hai công ty Hoàn Long (HL) và Mindra (MD), chưa có năm tài chính nào; Kế toán trưởng (KTT) ở cả hai, có đủ Xem, Tạo, Sửa, Xóa ở FIN-02; Kế toán (KT) ở HL có Xem, Tạo, Sửa, không giữ vai trò Kế toán trưởng; Quản lý (QL) ở HL chỉ Xem; Tổng giám đốc (TGĐ) ở HL; Quản trị (QTV).
 "Dựng qua DB" là chèn thẳng dòng vào database vì chức năng tạo dữ liệu đó thuộc story sau (khóa kỳ, lựa chọn chính sách). Mỗi case bắt đầu từ trạng thái ghi trong cột điều kiện; ngày "hôm nay" tính theo giờ Việt Nam.
@@ -13,6 +14,9 @@ Lần chạy 2026-12-17: stack riêng dựng từ worktree (backend cổng 4021,
 H04: năm Đã khóa dựng bằng cách đặt trạng thái năm 2025 thành Đã khóa trong database rồi trả lại. E07: chạy trên một tiến trình backend thứ hai có đồng hồ đặt 17:30 UTC ngày 17/12 (00:30 ngày 18/12 giờ Việt Nam): ngày 18/12 lưu được, ngày 19/12 bị từ chối; tiến trình đồng hồ thật từ chối ngày 18/12. R32: thư mục kho tệp đặt chỉ đọc trong lúc chạy case. Case ghi Integration chạy bằng lệnh HTTP qua server của frontend, không có ảnh.
 
 Sau lượt chạy, sửa ba lỗi giao diện thấy trong lúc chạy (không thuộc case nào) rồi kiểm lại trên trình duyệt: câu lỗi của backend mất khi ô liên quan đổi giá trị; ô chọn tệp khi trống hiện nút "Chọn tệp" thay cho ô gốc của trình duyệt; dòng mô tả hộp thoại không đếm kỳ khi năm hoặc ngày đang báo lỗi. Ảnh H02 bước 1 (chụp ở Mindra, công ty chưa có năm), H03 bước 1, R07 và R16 là ảnh chụp lại sau khi sửa; các ảnh hộp thoại khác chụp trước khi sửa nên ô tệp trống còn hiện ô gốc của trình duyệt.
+
+Dữ liệu của H32 đến H34, E29 đến E38, R46 đến R58 (rà soát 28/12/2026): Kế toán trưởng ở Hoàn Long. Năm 2025 có Ngày thông báo 15/07/2025, Ngày phát hành 20/03/2026 kèm tệp báo cáo. Dự án DA-01 có Ngày bắt đầu 04/01/2027, Ngày kết thúc 30/06/2027.
+"Bị từ chối" nghĩa là: không lưu gì, ngày đã lưu trước đó còn nguyên khi mở lại, ô vẫn hiện đúng chữ đã gõ, ô có viền đỏ, dưới ô có câu MSG-CHUNG-16 với tên ô của case. Case nào khác thì ghi rõ.
 
 ## Coverage
 
@@ -39,6 +43,19 @@ Sau lượt chạy, sửa ba lỗi giao diện thấy trong lúc chạy (không 
 | Câu chữ (TASK-1247) | Chữ đổi theo đặc tả fb1f16c: hộp xác nhận xóa năm | 1/1 câu | H18 |
 | Rà soát 28/12/2026 | Năm trống đã mở hộp Khóa kỳ hoặc còn dòng lệch, năm đã có bút toán; câu báo xong, nút Rút đề nghị, câu hộp Mở năm; hộp Xóa và phím Enter | 34/34 | H24, R34, H19, H20, H21, H22, H23, E18, E19, E20, E21, E22, E23, R35, R36, R37, R38, R39, R40, R41, R42, H25, H26, H27, H28, H29, H30, H31, E24, E25, E26, R43, R44, R45 |
 | Bảng quyết định | Khung báo đọc lại lỗi khi hai lần đọc của trang các kỳ cùng lỗi: cùng 500; một mất kết nối, một 500 (giữ dữ liệu đang nhập 28/12/2026) | 2/2 cột | E27, E28 |
+| Điểm vào | 19 ô nhập ở 10 biểu mẫu, 14 ô lọc ở 7 màn (nơi dùng DateInput khai ở `finny_fe/scripts/date-box-usage.test.ts`) (rà soát 28/12/2026) | 19/19 ô nhập, 14/14 ô lọc | R46, R47, R48, R49, R50, R51, R52, R53, R54, R55, R56, E38; FIN-01 US-07 E31; FIN-01 US-08 E95; FIN-01 US-09 R80, R81; US-04 R80; US-07 R51, R52, R53, R54; US-08 R60; FIN-03 US-01 E13, E14 |
+| Phân vùng | Giá trị ô ngày: trống; ngày thật; gõ dở; đủ 8 số nhưng không có thật; dán chuỗi khác dạng (rà soát 28/12/2026) | 5/5 | H32, H33, E30, R46; US-07 E29 |
+| Biên | Ngày 0, 1, cuối tháng, cuối tháng + 1; tháng 0, 1, 12, 13; 29/02 năm nhuận và năm thường; năm 0000 (rà soát 28/12/2026) | 11/11 | R51; US-07 H26, R54 |
+| Bảng quyết định | Ô bắt buộc hay không × trống, sai, đúng (rà soát 28/12/2026) | 6/6 | H32, H33, R46, R48, R50; US-07 H26 |
+| Bảng quyết định | Hai ô ngày: cả hai sai; một trống bắt buộc và một sai; cả hai đúng nhưng ngược thứ tự (rà soát 28/12/2026) | 3/3 | R50; US-07 R53, E28 |
+| Trạng thái | Câu báo: chưa có, hiện sau Lưu, mất khi sửa đúng, mất khi xóa trắng, mất khi chọn lịch (rà soát 28/12/2026) | 5/5 | E29, R46, E31; US-07 E27, H27 |
+| Mốc thời gian | Năm nhuận (rà soát 28/12/2026) | 2/2 | US-07 H26, R54 |
+| Trạng thái dùng chung | Không có: không thêm quy tắc nào dựa vào database (rà soát 28/12/2026) | — | — |
+| Phụ thuộc bên ngoài | Lời gọi theo ngày lúc đang gõ: xem trước, số chứng từ, tỷ giá, lịch sử, danh sách lọc (rà soát 28/12/2026) | 5/5 | E34, E35, E38; FIN-01 US-07 E31; FIN-03 US-01 E13 |
+| Danh sách | Lọc theo ngày: ngày sai không lọc, địa chỉ trang không mang ngày sai (rà soát 28/12/2026) | 4/4 | E38; FIN-01 US-07 E31; FIN-01 US-08 E95; FIN-03 US-01 E13 |
+| Phân quyền | Không đổi (rà soát 28/12/2026) | — | — |
+| Máy chủ | Route ghi có ngày: chuỗi dd/mm/yyyy, ngày không có thật dạng yyyy-mm-dd, rỗng ở ô bắt buộc (rà soát 28/12/2026) | 3/3 | R57, R58 |
+| Ngoài phạm vi | Nhập từ Excel (không có cột ngày), ô Tháng lương của bảng lương (rà soát 28/12/2026) | — | Không dùng Date Input |
 
 ## Case
 
@@ -142,12 +159,38 @@ Sau lượt chạy, sửa ba lỗi giao diện thấy trong lúc chạy (không 
 | H29 | QT-63 a (rà soát 28/12/2026) | Người đề nghị chỉ có quyền Xem mở danh sách năm | Cột Thao tác còn, có đúng một nút "Rút đề nghị" | PASS | artifacts/H29-buoc-1-khong-quyen-sua-van-rut-duoc.png |
 | H30 | QT-63 a, QT-93 c (rà soát 28/12/2026) | Người ở H29 rút đề nghị | Gửi một lệnh rút; câu "Đã rút đề nghị..." ở góc | PASS | artifacts/H30-buoc-1-da-rut-de-nghi.png |
 | H31 | 4.3 bước 6, QT-14.1 (rà soát 28/12/2026) | Năm đầu tiên, chọn kỳ 07/2026, rồi chọn lại 01/2026 | Câu nói các kỳ trước 07/2026 Đã khóa; rồi về câu cũ | PASS | artifacts/H31-buoc-1-cau-mo-nam-co-ky-khoa-san.png |
+| H32 | Bảng 4.3 dòng 8 (rà soát 28/12/2026) | Sửa năm 2025: xóa trắng Ngày thông báo, Lưu | Lưu được; mở lại ô trống; không có câu báo | PASS |  |
+| H33 | Bảng 4.3 dòng 8 (rà soát 28/12/2026) | Sửa năm 2025: gõ đè Ngày thông báo thành 16/07/2025, Lưu | Lưu được; mở lại hiện 16/07/2025 | PASS |  |
+| H34 | FIN-13 Bảng 4.2a dòng 3 (rà soát 28/12/2026) | Sửa một bút toán nháp: đổi Ngày chứng từ sang ngày thật khác, Lưu nháp | Lưu được; trang bút toán hiện ngày mới | PASS |  |
 | E24 | QT-93 c (rà soát 28/12/2026) | Sau H25: Back, rồi Forward; đọc lại trạng thái của địa chỉ như khi tải lại trang | Câu mở năm không hiện lại, không nằm trong trạng thái của địa chỉ | PASS |  |
 | E25 | QT-93 c (rà soát 28/12/2026) | Mở năm dưới React StrictMode | Toast hiện đúng một lần | PASS |  |
 | E26 | 4.3 bước 6, QT-14.1 (rà soát 28/12/2026) | Chọn kỳ 07/2026 rồi đổi Năm sang 2025 | Kỳ đầu tiên về kỳ 1, câu về câu cũ của năm 2025 | PASS |  |
+| E29 | mục 6 dòng 8 (rà soát 28/12/2026) | Sửa năm 2025: gõ "31/0" vào Ngày thông báo, chưa rời ô; rồi rời ô, chưa bấm Lưu | Đang gõ: không viền đỏ, không câu. Rời ô: viền đỏ, chưa có câu (như hiện nay) | PASS |  |
+| E30 | MSG-CHUNG-16 (rà soát 28/12/2026) | Tiếp E29: bấm Lưu khi ô còn "31/0" | Bị từ chối, tên ô Ngày thông báo; ô vẫn hiện 31/0 | PASS |  |
+| E31 | mục 6 dòng 8 (rà soát 28/12/2026) | Sau R46: xóa trắng Ngày thông báo, Lưu | Câu mất khi ô trống; lưu được, ngày bị xóa | PASS |  |
+| E32 | locale (rà soát 28/12/2026) | Đổi sang tiếng Anh, lặp R46 | Câu tiếng Anh của MSG-CHUNG-16 với tên ô tiếng Anh; không có chữ tiếng Việt | PASS | artifacts/E32-buoc-2-tieng-anh.png |
+| E33 | Bảng 4.3 dòng 12 (rà soát 28/12/2026) | Sửa năm 2025: gõ Ngày phát hành 31/06/2026, rời ô, Lưu | Tệp báo cáo vẫn còn trong ô tệp sau khi rời ô; bị từ chối, tên ô Ngày phát hành báo cáo tài chính năm | PASS |  |
+| E34 | Bảng 4.3 dòng 3, 11 (rà soát 28/12/2026) | Mở năm đầu tiên: gõ Ngày bắt đầu 31/06/2027, chưa bấm Lưu | Không hiện số kỳ, gợi ý 12 tháng; ô Kỳ đầu tiên không nhận giá trị lạ; không có lời gọi máy chủ nào | PASS |  |
+| E35 | FIN-13 UC 4.2 (rà soát 28/12/2026) | Lập bút toán có dòng ngoại tệ theo tỷ giá ghi sổ và một dòng 131 có đối tác: gõ Ngày hạch toán và Ngày chứng từ thành 31/06/2027, chưa lưu | Không có lời gọi xem trước, số chứng từ dự kiến, tỷ giá ghi sổ nào mang ngày sai; không hiện gợi ý kỳ; Hạn thanh toán không tự điền; không có thông báo lỗi | PASS |  |
+| E36 | Bảng 4.3 dòng 2 (rà soát 28/12/2026) | Sửa năm: gõ Ngày bắt đầu 31/06/2027, rồi đổi ô Năm | Hai ô ngày điền lại theo năm mới, chữ sai và viền đỏ mất | PASS |  |
+| E37 | L-010 (rà soát 28/12/2026) | Sửa DA-01 và Sửa năm: ô ngày sai sau khi bấm Lưu | Cả hai màn cùng viền đỏ của Date Input; không ô nào có câu mà thiếu viền đỏ | PASS |  |
+| E38 | MSG-CHUNG-16, ô lọc (rà soát 28/12/2026) | Sổ cái tài khoản: đang xem 01/01 đến 31/01/2027, gõ Từ ngày 31/06/2027, rời ô | Sổ đang hiện giữ nguyên, địa chỉ trang không đổi, không gọi máy chủ; câu MSG-CHUNG-16 dưới ô Từ ngày, không phải "Hãy chọn ngày" | PASS |  |
 | R43 | QT-93 c (rà soát 28/12/2026) | Mở năm, sửa năm: có ngày phát hành, thiếu tệp (3e) | Câu nhắc 3e là khung trong trang, câu xong ở góc | PASS |  |
 | R44 | QT-63 a (rà soát 28/12/2026) | Người khác, chỉ có quyền Xem | Không có nút nào | PASS |  |
 | R45 | QT-63 a (rà soát 28/12/2026) | Người đề nghị ở công ty ngừng hoạt động | Không có nút nào | PASS |  |
+| R46 | MSG-CHUNG-16 (rà soát 28/12/2026) | Sửa năm 2025: gõ Ngày thông báo 31/06/2026, Lưu | Bị từ chối, tên ô Ngày thông báo; mở lại vẫn 15/07/2025 | PASS | artifacts/R46-buoc-2-sua-nam-hai-o-sai.png |
+| R47 | MSG-CHUNG-16 (rà soát 28/12/2026) | Sửa năm 2025: gõ Ngày phát hành 31/06/2026, Lưu | Bị từ chối, tên ô Ngày phát hành báo cáo tài chính năm; mở lại vẫn 20/03/2026 | PASS | artifacts/R46-buoc-2-sua-nam-hai-o-sai.png |
+| R48 | MSG-CHUNG-16 (rà soát 28/12/2026) | Mở năm: gõ Ngày bắt đầu 31/06/2027, Lưu | Bị từ chối, tên ô Ngày bắt đầu; không phải câu "Chưa nhập Ngày bắt đầu" | PASS |  |
+| R49 | MSG-CHUNG-16 (rà soát 28/12/2026) | Mở năm: gõ Ngày kết thúc 31/06/2028, Lưu | Bị từ chối, tên ô Ngày kết thúc; không có câu so hai ngày | PASS |  |
+| R50 | mục 6 dòng 8 (rà soát 28/12/2026) | Mở năm: xóa trắng Ngày bắt đầu, gõ Ngày thông báo 31/06/2027, Lưu | Ngày bắt đầu: câu chưa nhập; Ngày thông báo: MSG-CHUNG-16; không lưu | PASS |  |
+| R51 | MSG-CHUNG-16 (rà soát 28/12/2026) | Test của hàm kiểm: 00/01/2027, 32/01/2027, 31/04/2027, 15/00/2027, 15/13/2027, 01/01/0000 | Đều không phải ngày thật; 01/01/2027, 31/01/2027, 31/12/2027 là ngày thật | PASS |  |
+| R52 | MSG-CHUNG-16 (rà soát 28/12/2026) | FIN-13 lập bút toán: gõ Ngày hạch toán 31/06/2027, Lưu nháp | Bị từ chối, tên ô Ngày hạch toán; không phải câu "Chưa nhập ngày hạch toán" | PASS | artifacts/R52-buoc-2-but-toan.png |
+| R53 | MSG-CHUNG-16 (rà soát 28/12/2026) | FIN-13 sửa bút toán nháp có Ngày chứng từ: gõ 31/06/2027, Lưu nháp | Bị từ chối, tên ô Ngày chứng từ; mở lại ngày cũ còn | PASS |  |
+| R54 | MSG-CHUNG-16, ô trong bảng (rà soát 28/12/2026) | FIN-13 bút toán: gõ Hạn thanh toán 31/06/2027 ở dòng 2 (ô trong bảng), lần khác ở khung chi tiết dòng, Lưu nháp | Không lưu; dòng 2 tô đỏ, dưới bảng có "Dòng 2:" kèm MSG-CHUNG-16 tên ô Hạn thanh toán; ô vẫn hiện 31/06/2027 | PASS |  |
+| R55 | MSG-CHUNG-16 (rà soát 28/12/2026) | FIN-13 Đảo bút toán: gõ Ngày hạch toán 31/06/2027, bấm Ghi sổ bút toán đảo | Bị từ chối, tên ô Ngày hạch toán; không có bút toán đảo; không phải câu "Bạn chưa chọn ngày hạch toán" | PASS |  |
+| R56 | MSG-CHUNG-16 (rà soát 28/12/2026) | FIN-13 sửa nháp của bút toán đảo: gõ Ngày hạch toán 31/06/2027, Lưu | Bị từ chối, tên ô Ngày hạch toán | PASS |  |
+| R57 | Máy chủ (rà soát 28/12/2026) | API: gửi "31/06/2027", rồi "2027-06-31", vào từng ô ngày của các route ghi: năm tài chính, dự án, quy tắc đánh số, quy chế, hồ sơ nhân viên, nghỉ việc, làm việc lại, bút toán, đảo bút toán | Mỗi lần 400, không lưu, dữ liệu cũ còn nguyên | PASS |  |
+| R58 | Máy chủ (rà soát 28/12/2026) | API: gửi null hoặc chuỗi rỗng vào ô ngày bắt buộc: Ngày bắt đầu, Ngày kết thúc khi mở năm; Hiệu lực từ ngày; Ngày ban hành, Áp dụng từ; Ngày hạch toán; Ngày nghỉ việc | Mỗi lần 400, không lưu | PASS |  |
 
 ## Ảnh chụp
 
@@ -171,3 +214,7 @@ Sau lượt chạy, sửa ba lỗi giao diện thấy trong lúc chạy (không 
 - Case giữ dữ liệu đang nhập 28/12/2026 (E27, E28): chạy 28/12/2026 trên nhánh sửa lỗi, backend và frontend cục bộ, Chrome thật mở bằng `pw`; case "(test)" chạy bằng `pnpm test:ci`, 4881 test qua. Dữ liệu: pháp nhân Hoàn Long (HL) và Mindra (MD) với dữ liệu nạp sẵn của develop, năm 2027 đã mở; Kế toán trưởng (KTT) có đủ quyền FIN-02, Tổng giám đốc (TGĐ) của HL.
 - Cách ghi của các case này: C4 là lỗi đọc lại không được thay màn hình đang có dữ liệu; C5 là Hủy, Esc hỏi lại khi biểu mẫu đã nhập; C6 là rời biểu mẫu đã nhập bằng menu, đường dẫn, Back, Forward thì hỏi; dòng 7, 8 là mục 2.3 của FIN-02; dòng 17, 19 là mục 6 của FIN-01. "(trình duyệt)" bắt buộc chạy trên Chrome thật bằng `pw` ở `/release` và có ảnh; "(test)" chạy bằng test của frontend, không có ảnh. "Đọc lại lỗi" là chặn yêu cầu GET của danh sách đang mở (trả 500, hoặc ngắt mạng) rồi chuyển sang cửa sổ khác quá 60 giây và quay lại. "Đã nhập" là đã đổi ít nhất một ô so với lúc mở.
 - Tệp test của các case này, trong `finny_fe/src`: `fin02-reads.test.tsx` (E27, E28); `lib/kept-read.test.ts` (E27, E28).
+- Rà soát 28/12/2026, ô ngày không hợp lệ (H32 đến H34, E29 đến E38, R46 đến R58):
+  - Chạy trên Chrome với máy chủ và Postgres thật ngày 28/12/2026: E32 (Sửa năm, tiếng Anh); R46 và R47 cùng một lần Lưu, hai câu đúng tên ô, đọc database thấy hai ngày cũ và `updatedAt` không đổi; R52 (bút toán, cả Ngày hạch toán và Ngày chứng từ). Các case khác chỉ có test tự động.
+  - US-02 giữ phần dùng chung của Date Input (E37, R51), phần máy chủ của mọi route ghi (R57, R58) và các case ở màn FIN-13 (H34, E35, E38, R52 đến R56), vì FIN-13 chưa có story trong repo. Các màn khác: FIN-03 US-01 E13, E14 ở danh bạ đối tác; FIN-01 US-07 E31 ở lịch sử pháp nhân, phòng ban; FIN-01 US-08 E95 ở rà soát phiên; FIN-01 US-09 R80, R81 ở hồ sơ nhân viên; US-08 R60 ở đánh số; US-04 R80 ở quy chế; US-07 H25, H26, H27, E27, E28, E29, R51, R52, R53, R54 ở dự án.
+  - Đặc tả chưa nói, đang làm: ô lọc gõ sai hiện câu MSG-CHUNG-16 dưới ô khi rời ô và không lọc theo ngày đó (FIN-03 US-01 E13, FIN-01 US-07 E31, US-02 E38, FIN-01 US-08 E95, FIN-03 US-01 E14); Hạn thanh toán gõ sai trong bảng dòng bút toán thì câu nằm dưới bảng, mở đầu bằng "Dòng 2:" (R54); giữa lúc rời ô và lúc bấm Lưu, ô có viền đỏ mà chưa có câu (E29).

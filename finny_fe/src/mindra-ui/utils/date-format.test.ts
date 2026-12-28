@@ -23,7 +23,7 @@ describe('Vietnamese date format', () => {
     expect(formatIsoAsVnDate('2026-12-04')).toBe('04/12/2026');
   });
 
-  it('reads a real day and nothing else (US-18 R10, H04)', () => {
+  it('reads a real day and nothing else (FIN-02 US-02 R51, FIN-02 US-07 H26)', () => {
     expect(
       ['2027-01-01', '2027-01-31', '2027-12-31', '2028-02-29'].map((day) => readIsoDate(day)),
     ).toEqual(['2027-01-01', '2027-01-31', '2027-12-31', '2028-02-29']);
@@ -42,7 +42,7 @@ describe('Vietnamese date format', () => {
     '15/13/2027',
     '29/02/2027',
     '01/01/0000',
-  ])('takes %s for no real day (US-18 R09, R10)', (text) => {
+  ])('takes %s for no real day (FIN-02 US-07 R54, FIN-02 US-02 R51)', (text) => {
     expect(parseVnDate(text)).toBeNull();
   });
 

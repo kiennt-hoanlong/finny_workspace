@@ -177,7 +177,7 @@ describe('ReversalDraftForm', () => {
     expect(screen.getByText('Sửa các ô và dòng được đánh dấu đỏ rồi lưu lại.')).toBeInTheDocument();
   });
 
-  it('US-18 R19 refuses a posting date that does not exist, asking no number for it', async () => {
+  it('FIN-02 US-02 R56 refuses a posting date that does not exist, asking no number for it', async () => {
     const sent = renderReversal();
     const asked: string[] = [];
     server.use(

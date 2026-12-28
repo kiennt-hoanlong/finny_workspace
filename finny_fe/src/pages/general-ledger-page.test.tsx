@@ -349,7 +349,7 @@ describe('GeneralLedgerPage', () => {
     expect(await screen.findByText(REFUSAL)).toBeInTheDocument();
   });
 
-  it('US-18 E15 keeps the ledger on a day that does not exist, and says so once the box is left', async () => {
+  it('FIN-02 US-02 E38 keeps the ledger on a day that does not exist, and says so once the box is left', async () => {
     renderPage(PAYABLES);
     await rowOf('Số dư cuối kỳ');
     const requests = countLedgerRequests();

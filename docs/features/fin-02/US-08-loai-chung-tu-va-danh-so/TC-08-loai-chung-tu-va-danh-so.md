@@ -1,14 +1,18 @@
-Last run: 2026-12-28 (giữ dữ liệu đang nhập 28/12/2026: case mới H47, H48, H49, H50, H51, H52, E52, E53, E54, E55, E56, E57, E58, E59, E60, E61, E62, E63, E64, E65, E66, E67, E68, R58, R59). Trước đó: 2026-12-28 (sửa lỗi rà soát 28/12/2026: case mới H44, H45, H46, E41, E42, E43, E44, E45, E46, E47, E48, E49, E50, E51, R54, R55, R56, R57). Trước đó: 2026-12-28 (sửa lỗi lẻ 28/12/2026: case mới H42, E34, E35, E36, E37, E38, E39, R49, R50, H43, E40, R51, R52, R53). Trước đó: 2026-12-24 (TASK-1247 phần 2: case mới H40, H41, E32, E33; chạy lại H21, H30, H34, E23). Trước đó: 2026-12-23
+Last run: 2026-12-28 (rà soát 28/12/2026: ô ngày không hợp lệ, case mới R60). Trước đó: 2026-12-28 (giữ dữ liệu đang nhập 28/12/2026: case mới H47, H48, H49, H50, H51, H52, E52, E53, E54, E55, E56, E57, E58, E59, E60, E61, E62, E63, E64, E65, E66, E67, E68, R58, R59). Trước đó: 2026-12-28 (sửa lỗi rà soát 28/12/2026: case mới H44, H45, H46, E41, E42, E43, E44, E45, E46, E47, E48, E49, E50, E51, R54, R55, R56, R57). Trước đó: 2026-12-28 (sửa lỗi lẻ 28/12/2026: case mới H42, E34, E35, E36, E37, E38, E39, R49, R50, H43, E40, R51, R52, R53). Trước đó: 2026-12-24 (TASK-1247 phần 2: case mới H40, H41, E32, E33; chạy lại H21, H30, H34, E23). Trước đó: 2026-12-23
 Last synced: 2026-12-28
 
 <!-- Mode: Mixed (Browser cho màn hình, Integration cho lệnh gửi thẳng, đồng thời và phần cấp số của FIN-13) -->
 <!-- Nguồn: finny-tai-lieu-ba docs/r0-fin-02.md 4.10, 4.17, QT-43 đến QT-46, QT-70 đến QT-76, QT-93, Bảng 3.1 dòng 25 (bản 61eeb22); sequences.md#19, #20 -->
 <!-- TASK-1247 phần 2 (24/12/2026): thêm H40, H41, E32, E33 (QT-93 a ở màn Đánh số chứng từ); đối chiếu finny-tai-lieu-ba docs/r0-fin-02.md bản 4ff10ef. Kế hoạch: ../US-03-loai-tien-va-nguon-tien/plan.md, mục TASK-1247, phần 2 -->
 <!-- Giữ dữ liệu đang nhập (28/12/2026): thêm H47, H48, H49, H50, H51, H52, E52, E53, E54, E55, E56, E57, E58, E59, E60, E61, E62, E63, E64, E65, E66, E67, E68, R58, R59. Nguồn: finny-tai-lieu-ba docs/r0-fin-02.md mục 2.3 dòng 7, 8; docs/r0-fin-01.md bản 22596f2 mục 6 dòng 17, 19 c, 19 d, 19 f, 19 g; MSG-CHUNG-35, MSG-CHUNG-37; FIN-01 UC 4.1 bước 3 và 6a, UC 4.3 2a -->
+<!-- Rà soát 28/12/2026 (ô ngày không hợp lệ): thêm R60. Nguồn: finny-tai-lieu-ba bản 22596f2, docs/r0-fin-01.md mục 7 MSG-CHUNG-16 và mục 6 dòng 8 -->
 
 Dữ liệu dựng sẵn: Hoàn Long (HL), Mindra (MD), Công ty X (CX) đang hoạt động, Công ty Y (CY) ngừng hoạt động; mọi công ty mở năm 2027 (01/01 đến 31/12), HL mở thêm 2028. HL và CX chưa có quy chế chủ đề Chứng từ, MD có. Kế toán trưởng (KTT, Xem, Tạo, Sửa, Xóa FIN-02 ở HL, MD, CY, không có vai trò ở CX); Kế toán (KT, Xem và Sửa FIN-02 ở HL); Quản lý (QL, chỉ Xem ở HL); Tổng giám đốc HL, MD, CX nhận tin ở hộp thư email.
 Loại chứng từ dựng sẵn: Phiếu kế toán nạp sẵn (PKT); Phiếu chi (PC, 10 năm, dùng trực tiếp để ghi sổ, HL đã có bút toán dùng PC); Phiếu thu (PT, 10 năm, chưa dùng); Giấy đề nghị tạm ứng (TU, 5 năm, không dùng trực tiếp để ghi sổ, chưa dùng). Hôm nay là 21/12/2026 trừ khi case ghi "giờ giả".
 Case ghi "API" kiểm bằng lệnh gửi thẳng; "FIN-13" là ghi sổ bút toán qua FIN-13 để xem số cấp ra. Câu báo ghi bằng mã nhánh của 4.10 hoặc 4.17.
+
+Dữ liệu của R60 (rà soát 28/12/2026): Kế toán trưởng ở Hoàn Long.
+"Bị từ chối" nghĩa là: không lưu gì, ngày đã lưu trước đó còn nguyên khi mở lại, ô vẫn hiện đúng chữ đã gõ, ô có viền đỏ, dưới ô có câu MSG-CHUNG-16 với tên ô của case. Case nào khác thì ghi rõ.
 
 ## Coverage
 
@@ -50,6 +54,7 @@ Case ghi "API" kiểm bằng lệnh gửi thẳng; "FIN-13" là ghi sổ bút to
 | Phụ thuộc | Kiểm phiên khi điều hướng (SessionGate): Ở lại không gọi, Vẫn rời đi gọi một lần, trang lấy lại từ bộ nhớ vẫn được kiểm (giữ dữ liệu đang nhập 28/12/2026) | 3/3 | E52, E53; US-01 E41 |
 | Hồi quy | Màn có blocker riêng hoặc sổ đăng ký cũ: lựa chọn chính sách theo năm, Vai trò và quyền, Đổi mật khẩu, bút toán (giữ dữ liệu đang nhập 28/12/2026) | 4/4 | E59, E61; US-04 E58 |
 | Bảng quyết định | Lệnh lưu bị từ chối vì lệch pháp nhân, chọn lại đúng pháp nhân (giữ dữ liệu đang nhập 28/12/2026) | 1/1 | E68 |
+| Rà soát 28/12/2026 | Ô Hiệu lực từ ngày, Ngày hiệu lực mới gõ ngày không có thật; phần chung ở US-02 | 1/1 | R60 |
 
 | ID | Nhánh | Điều kiện và thao tác | Kết quả mong đợi | Kết quả | Ảnh |
 | --- | --- | --- | --- | --- | --- |
@@ -194,6 +199,7 @@ Case ghi "API" kiểm bằng lệnh gửi thẳng; "FIN-13" là ghi sổ bút to
 | R51 | 3b, F1-6 dòng 17, 19 c (chủ dự án chốt 28/12/2026) (sửa lỗi lẻ 28/12/2026) | Sửa TU, đổi Mẫu tự thiết kế sang Có, Lưu; hộp 3b hiện thì ngắt mạng, bấm Vẫn lưu; nối mạng lại, bấm Lưu, bấm Vẫn lưu. Cách kiểm: Trình duyệt + Test | Lần 1: hộp đóng, biểu mẫu còn ở chế độ sửa với giá trị đã nhập, hiện câu mất kết nối (chữ theo FIN-01 mục 6 dòng 17 do PR #195 làm); lần 2: hộp 3b hiện lại, lưu được, câu Đã lưu | PASS (trình duyệt, test) | artifacts/R51-buoc-1-hop-dong-con-du-lieu.png |
 | R52 | 3b, 3a, 19 c (sửa lỗi lẻ 28/12/2026) | Thêm loại chứng từ, hộp 3b hiện; lần gửi sau khi bấm Khai báo quy chế bị từ chối vì trùng mã (3a). Cách kiểm: Test | Hộp đóng; câu 3a dưới ô Mã; dữ liệu giữ; không chuyển sang màn quy chế; hai nút của hộp không còn trên màn hình | PASS (test) |  |
 | R53 | 2.3 dòng 15 (sửa lỗi lẻ 28/12/2026) | Gửi thẳng Thêm loại chứng từ mã "PHIẾU", "PC 01", "PC/01"; gửi thẳng Sửa đổi mã sang "PHIẾU". Cách kiểm: Test | Cả bốn bị từ chối 400, không dòng nào được thêm hay đổi | PASS (e2e) |  |
+| R60 | MSG-CHUNG-16 (rà soát 28/12/2026) | Quy tắc đánh số: gõ Hiệu lực từ ngày 31/06/2027, Lưu; lặp ở Đổi từ ngày | Bị từ chối, tên ô Hiệu lực từ ngày, lần sau Ngày hiệu lực mới; không phải câu bắt buộc | PASS |  |
 | H43 | 2.3 dòng 15 (sửa lỗi lẻ 28/12/2026) | Gửi thẳng Thêm loại chứng từ mã "PC-01_a.b". Cách kiểm: Test | Lưu được | PASS (test) |  |
 | E40 | 2.3 dòng 15 (sửa lỗi lẻ 28/12/2026) | Loại chứng từ có sẵn trong database với mã "PHIẾU-X" (chèn thẳng); gửi lệnh sửa chỉ đổi tên, giữ mã. Cách kiểm: Test | Từ chối, không lưu: mọi mã nhập qua màn hình đều hợp lệ nên không nới phép kiểm | PASS (e2e) |  |
 | E41 | FIN-01 UC 4.3 3b (sửa lỗi rà soát 28/12/2026) | ĐK: phiên đang có người dùng. Bước: gọi `refreshAfterWrite`. Cách kiểm: Test (`refresh-after-write.guard.test.tsx`) | Phiên không bị đọc lại, không bị đánh dấu cũ | PASS |  |
@@ -281,3 +287,5 @@ Case ghi "API" kiểm bằng lệnh gửi thẳng; "FIN-13" là ghi sổ bút to
 - H50: không có ảnh vì không có hộp hỏi nào hiện ra; script đọc số hộp hỏi bằng 0 và đúng trang đích.
 - E61: chạy thêm trên Chrome ngoài test tự động.
 - E59: các test hiện có của Vai trò và quyền và của hộp Đổi mật khẩu.
+- Rà soát 28/12/2026, ô ngày không hợp lệ (R60):
+  - Chỉ có test tự động, không có ảnh.

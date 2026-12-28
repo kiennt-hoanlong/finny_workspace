@@ -159,7 +159,7 @@ describe('FIN-02 UC 4.7: accounting policy choices', () => {
     ]);
   });
 
-  it('US-27 R23, E26 a reason over 1.000 characters is refused by both commands; 1.000 are saved', async () => {
+  it('US-04 R102, E91 a reason over 1.000 characters is refused by both commands; 1.000 are saved', async () => {
     const regulationId = (await regulation(group.hoanLong.id)).id;
     const lines = () =>
       app.prisma.auditLog.count({ where: { action: 'CHANGE_POLICY', objectId: year2027 } });

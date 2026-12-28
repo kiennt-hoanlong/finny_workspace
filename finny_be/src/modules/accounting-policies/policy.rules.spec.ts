@@ -63,7 +63,7 @@ describe('accounting policy rules (FIN-02 UC 4.7, QT-35)', () => {
     it.each([
       ['off the law', '24'],
       ['at the law', '36'],
-    ])('US-27 R23: a reason over 1.000 characters, the value %s', (_case, value) => {
+    ])('US-04 R102: a reason over 1.000 characters, the value %s', (_case, value) => {
       const errorsOf = (length: number) =>
         findChoiceErrors(ToolAllocationMaxMonths, {
           ...atLaw,

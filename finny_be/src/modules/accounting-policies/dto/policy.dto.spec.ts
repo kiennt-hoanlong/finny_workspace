@@ -6,14 +6,14 @@ const refusedOf = (type: new () => object, sent: object): string[] =>
   validateSync(plainToInstance(type, sent)).map(({ property }) => property);
 const AT = '2027-01-12T03:05:00.000Z';
 
-describe('the version sent with a policy choice (US-16)', () => {
+describe('the version sent with a policy choice (US-04)', () => {
   const sent = { value: '24', legalBasis: 'QC', regulationId: null, reason: null };
 
-  it('H11 takes the time the choice was saved', () => {
+  it('H78 takes the time the choice was saved', () => {
     expect(refusedOf(UpdatePolicyChoiceDto, { ...sent, expectedUpdatedAt: AT })).toEqual([]);
   });
 
-  it.each([undefined, null, '2026-W52-1', 5, ''])('R01, R03, R04 refuses %p', (version) => {
+  it.each([undefined, null, '2026-W52-1', 5, ''])('R71, R73, R74 refuses %p', (version) => {
     expect(refusedOf(UpdatePolicyChoiceDto, { ...sent, expectedUpdatedAt: version })).toEqual([
       'expectedUpdatedAt',
     ]);

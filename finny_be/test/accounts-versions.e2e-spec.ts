@@ -34,7 +34,7 @@ interface ISession {
 }
 
 /** FIN-02 2.3 dòng 6: whoever saves an account first keeps it. */
-describe('Accounts changed since they were read (e2e, US-23)', () => {
+describe('Accounts changed since they were read (e2e, US-01)', () => {
   let app: ITestApp;
   let group: IGroup;
   let ktt1: ISession;
@@ -161,7 +161,7 @@ describe('Accounts changed since they were read (e2e, US-23)', () => {
   beforeEach(async () => {
     await resetDatabase(app.prisma);
     group = await setUpGroup(app);
-    // The chief accountant of the setup holds more than one role (E05): these hold one each.
+    // The chief accountant of the setup holds more than one role (E57): these hold one each.
     ktt1 = await newcomer('Trần Thị Một', group.hoanLong);
     ktt2 = await newcomer('Phạm Thị Hai', group.hoanLong);
     ktm1 = await newcomer('Lê Văn Ba', group.mindra);
@@ -182,7 +182,7 @@ describe('Accounts changed since they were read (e2e, US-23)', () => {
   afterAll(() => app.close());
 
   describe('who saved it since', () => {
-    it('H01, H02 the second save of one reading is refused; one made from a new reading is not', async () => {
+    it('H61, H62 the second save of one reading is refused; one made from a new reading is not', async () => {
       const v0 = await versionOf(ktt2, sharedId);
       const first = await done(rename(ktt1, sharedId, 'Tên của KTT1', v0));
       expect(accountSchema.parse(first.data).updatedAt).not.toBe(v0);
@@ -205,7 +205,7 @@ describe('Accounts changed since they were read (e2e, US-23)', () => {
       );
     });
 
-    it('H03 tells the caller they saved it themselves', async () => {
+    it('H63 tells the caller they saved it themselves', async () => {
       const v0 = await versionOf(ktt1, sharedId);
       await done(rename(ktt1, sharedId, 'Lần một', v0));
 
@@ -216,7 +216,7 @@ describe('Accounts changed since they were read (e2e, US-23)', () => {
       });
     });
 
-    it('H04 a save that only changed the control level counts, over an older one of the caller', async () => {
+    it('H64 a save that only changed the control level counts, over an older one of the caller', async () => {
       await done(rename(ktt2, sharedId, 'Của KTT2', await versionOf(ktt2, sharedId)));
       const v1 = await versionOf(ktt2, sharedId);
       await done(setLevel(ktt1, sharedId, Sensitive, v1));
@@ -227,7 +227,7 @@ describe('Accounts changed since they were read (e2e, US-23)', () => {
       expect((await lastLine(sharedId)).action).toBe(EAuditAction.ChangePolicy);
     });
 
-    it('H08 an own account names the role held at its company', async () => {
+    it('H68 an own account names the role held at its company', async () => {
       const v0 = await versionOf(ktm2, ownId);
       await done(rename(ktm1, ownId, 'Của KTM1', v0));
 
@@ -237,7 +237,7 @@ describe('Accounts changed since they were read (e2e, US-23)', () => {
       expect((await lastLine(ownId)).companyId).toBe(group.mindra.id);
     });
 
-    it('H09 a save logged on two lines is told as one', async () => {
+    it('H69 a save logged on two lines is told as one', async () => {
       const v0 = await versionOf(ktt2, sharedId);
       await done(
         save(
@@ -254,7 +254,7 @@ describe('Accounts changed since they were read (e2e, US-23)', () => {
       );
     });
 
-    it('H10 a save that changes nothing keeps the version and logs nothing', async () => {
+    it('H70 a save that changes nothing keeps the version and logs nothing', async () => {
       const v0 = await versionOf(ktt2, sharedId);
       const { name, nameEn, manualControlLevel, tracksPartner } = await rowOf(sharedId);
       const before = await traces();
@@ -274,7 +274,7 @@ describe('Accounts changed since they were read (e2e, US-23)', () => {
       await done(rename(ktt2, sharedId, 'Của KTT2', v0));
     });
 
-    it('E04 names no role for someone who holds none at the company of the reader', async () => {
+    it('E56 names no role for someone who holds none at the company of the reader', async () => {
       const v0 = await versionOf(ktm1, sharedId);
       await done(rename(ktt1, sharedId, 'Từ Hoàn Long', v0));
 
@@ -283,7 +283,7 @@ describe('Accounts changed since they were read (e2e, US-23)', () => {
       );
     });
 
-    it('E05 names no role for someone who holds two', async () => {
+    it('E57 names no role for someone who holds two', async () => {
       const both = await newcomer('Hai Vai Trò', group.hoanLong, [CHIEF_ACCOUNTANT, CEO]);
       const v0 = await versionOf(ktt2, sharedId);
       await done(rename(both, sharedId, 'Của người hai vai trò', v0));
@@ -293,7 +293,7 @@ describe('Accounts changed since they were read (e2e, US-23)', () => {
       );
     });
 
-    it('E11 the version of a new account is the one its first edit starts from', async () => {
+    it('E63 the version of a new account is the one its first edit starts from', async () => {
       const add = async (code: string) =>
         accountSchema.parse((await done(addChild(ktt1, sharedId, code))).data);
       const { id, updatedAt } = await add('64178');
@@ -305,7 +305,7 @@ describe('Accounts changed since they were read (e2e, US-23)', () => {
       );
     });
 
-    it('R06 a version the account never had is refused by its last line, or its last write', async () => {
+    it('R74 a version the account never had is refused by its last line, or its last write', async () => {
       const never = '2099-01-01T00:00:00.000Z';
       expect(await refused(() => rename(ktt1, sharedId, 'Khác', never))).toEqual({
         status: 409,
@@ -322,7 +322,7 @@ describe('Accounts changed since they were read (e2e, US-23)', () => {
   });
 
   describe('changed by a save of something else', () => {
-    it('H05 a child raised with its parent (QT-81 c)', async () => {
+    it('H65 a child raised with its parent (QT-81 c)', async () => {
       const v0 = await versionOf(ktt2, childId);
       await done(setLevel(ktt1, sharedId, Sensitive, await versionOf(ktt1, sharedId)));
       expect(await versionOf(ktt2, childId)).not.toBe(v0);
@@ -333,7 +333,7 @@ describe('Accounts changed since they were read (e2e, US-23)', () => {
       expect((await rowOf(childId)).manualControlLevel).toBe(Sensitive);
     });
 
-    it('H06 a child whose dimension was turned on with its parent (QT-08)', async () => {
+    it('H66 a child whose dimension was turned on with its parent (QT-08)', async () => {
       const v0 = await versionOf(ktt2, childId);
       await done(
         save(ktt1, sharedId, {
@@ -348,7 +348,7 @@ describe('Accounts changed since they were read (e2e, US-23)', () => {
       expect((await rowOf(childId)).tracksPartner).toBe(true);
     });
 
-    it('H07 an account put out of use and back', async () => {
+    it('H67 an account put out of use and back', async () => {
       const v0 = await versionOf(ktt2, childId);
       await done(step(ktt1, childId, 'deactivate'));
       const v1 = await versionOf(ktt2, childId);
@@ -361,7 +361,7 @@ describe('Accounts changed since they were read (e2e, US-23)', () => {
       );
     });
 
-    it('E07 an own child raised from Hoàn Long, by someone without a role at Mindra', async () => {
+    it('E59 an own child raised from Hoàn Long, by someone without a role at Mindra', async () => {
       const v0 = await versionOf(ktm1, ownId);
       await done(setLevel(ktt1, sharedId, Sensitive, await versionOf(ktt1, sharedId)));
 
@@ -373,7 +373,7 @@ describe('Accounts changed since they were read (e2e, US-23)', () => {
   });
 
   describe('what is answered first', () => {
-    it('E01 an old version with a wrong password: the password is not counted', async () => {
+    it('E53 an old version with a wrong password: the password is not counted', async () => {
       const v0 = await versionOf(ktt2, sharedId);
       await done(rename(ktt1, sharedId, 'Của KTT1', v0));
       const expected = await changedBy(sharedId, '6417', ktt1.name, CHIEF_ACCOUNTANT);
@@ -388,7 +388,7 @@ describe('Accounts changed since they were read (e2e, US-23)', () => {
       await done(setLevel(ktt2, sharedId, Sensitive, await versionOf(ktt2, sharedId)));
     });
 
-    it('E02, E10 an old version without a password; lifting the lock still asks for its ground first', async () => {
+    it('E54, E62 an old version without a password; lifting the lock still asks for its ground first', async () => {
       const lockedId = await account('136', null, { postingLocked: true });
       const { id: unlockRegulationId } = await app.prisma.accountingRegulation.create({
         data: {
@@ -419,7 +419,7 @@ describe('Accounts changed since they were read (e2e, US-23)', () => {
       });
     });
 
-    it('E08 an old version before 3b, looser than the parent', async () => {
+    it('E60 an old version before 3b, looser than the parent', async () => {
       const v0 = await versionOf(ktt2, childId);
       await done(setLevel(ktt1, sharedId, Blocked, await versionOf(ktt1, sharedId)));
 
@@ -428,7 +428,7 @@ describe('Accounts changed since they were read (e2e, US-23)', () => {
       );
     });
 
-    it('E09 an old version before 3c, which logs its refusal', async () => {
+    it('E61 an old version before 3c, which logs its refusal', async () => {
       const { View, Update } = EPermissionAction;
       await allow(app, ACCOUNTANT, [
         [EAuditModule.Fin02, View],
@@ -448,7 +448,7 @@ describe('Accounts changed since they were read (e2e, US-23)', () => {
       expect(await rejections()).toBe(1);
     });
 
-    it('R03 without "Sửa" the guard refuses, and tells nothing of the change', async () => {
+    it('R71 without "Sửa" the guard refuses, and tells nothing of the change', async () => {
       await allow(app, ACCOUNTANT, [[EAuditModule.Fin02, EPermissionAction.View]]);
       await app.prisma.rolePermission.deleteMany({
         where: { role: ACCOUNTANT, permissionCode: { endsWith: EPermissionAction.Update } },
@@ -466,7 +466,7 @@ describe('Accounts changed since they were read (e2e, US-23)', () => {
     });
 
     it.each([undefined, '2026-W52-1', 'hôm qua', '', 5, null])(
-      'R01, R02 refuses %p as a version, saving nothing',
+      'R69, R70 refuses %p as a version, saving nothing',
       async (version) => {
         const before = await traces();
 
@@ -480,7 +480,7 @@ describe('Accounts changed since they were read (e2e, US-23)', () => {
   });
 
   describe('deleted since it was read (MSG-CHUNG-10)', () => {
-    it('H11, H12 names who deleted it, on every write and the reading of its children', async () => {
+    it('H71, H72 names who deleted it, on every write and the reading of its children', async () => {
       const v0 = await versionOf(ktt2, childId);
       await done(remove(ktt1, childId));
       const expected = {
@@ -500,7 +500,7 @@ describe('Accounts changed since they were read (e2e, US-23)', () => {
       ).toEqual(expected);
     });
 
-    it('H12 so does an own account, at its company', async () => {
+    it('H72 so does an own account, at its company', async () => {
       await done(remove(ktm1, ownId));
 
       expect(await refused(() => step(ktm2, ownId, 'deactivate'))).toEqual({
@@ -510,7 +510,7 @@ describe('Accounts changed since they were read (e2e, US-23)', () => {
       });
     });
 
-    it('H24 a child added under it is refused too, naming the parent', async () => {
+    it('H84 a child added under it is refused too, naming the parent', async () => {
       await done(remove(ktt1, childId));
       const expected = {
         status: 409,
@@ -525,7 +525,7 @@ describe('Accounts changed since they were read (e2e, US-23)', () => {
       ).toEqual(expected);
     });
 
-    it('H24 so is an own child under an own account', async () => {
+    it('H84 so is an own child under an own account', async () => {
       await done(remove(ktm1, ownId));
 
       expect(
@@ -537,7 +537,7 @@ describe('Accounts changed since they were read (e2e, US-23)', () => {
       });
     });
 
-    it('R08 a parent nobody ever had, or of another company, is not found', async () => {
+    it('R76 a parent nobody ever had, or of another company, is not found', async () => {
       const own = { scope: EAccountScope.Company };
       const replies = [
         await addChild(ktt1, randomUUID(), '641721', own),
@@ -558,7 +558,7 @@ describe('Accounts changed since they were read (e2e, US-23)', () => {
       });
     });
 
-    it('R04 an own account of another company is not found, there or deleted', async () => {
+    it('R72 an own account of another company is not found, there or deleted', async () => {
       const v0 = (await rowOf(ownId)).updatedAt.toISOString();
       const statuses = async () => {
         const replies = [
@@ -575,7 +575,7 @@ describe('Accounts changed since they were read (e2e, US-23)', () => {
       expect(await statuses()).toEqual([404, 404, 404]);
     });
 
-    it('R05 an id nobody ever had is not found', async () => {
+    it('R73 an id nobody ever had is not found', async () => {
       const id = randomUUID();
 
       const replies = [
@@ -590,7 +590,7 @@ describe('Accounts changed since they were read (e2e, US-23)', () => {
   describe('sent at the same moment', () => {
     const byStatus = (replies: IReply[]) => replies.map(({ status }) => status).sort();
 
-    it('E03 of two saves of one version, one is kept', async () => {
+    it('E55 of two saves of one version, one is kept', async () => {
       for (let round = 0; round < RACE_ROUNDS; round += 1) {
         const v0 = await versionOf(ktt1, sharedId);
         const before = (await linesOf(sharedId)).length;
@@ -612,7 +612,7 @@ describe('Accounts changed since they were read (e2e, US-23)', () => {
       }
     });
 
-    it('E12 of two new levels of one version, one is kept, logged and told', async () => {
+    it('E64 of two new levels of one version, one is kept, logged and told', async () => {
       const v0 = await versionOf(ktt1, sharedId);
 
       const replies = await Promise.all([
@@ -635,7 +635,7 @@ describe('Accounts changed since they were read (e2e, US-23)', () => {
       );
     });
 
-    it('E13 a parent raised while its child is edited: the child ends raised', async () => {
+    it('E65 a parent raised while its child is edited: the child ends raised', async () => {
       for (let round = 0; round < RACE_ROUNDS; round += 1) {
         await app.prisma.account.updateMany({ data: { manualControlLevel: Free } });
         const [parentVersion, childVersion] = [
@@ -659,7 +659,7 @@ describe('Accounts changed since they were read (e2e, US-23)', () => {
     });
 
     it.each([false, true])(
-      'E21 a parent deleted while a child is added under it (entries acknowledged: %s)',
+      'E73 a parent deleted while a child is added under it (entries acknowledged: %s)',
       async (acknowledgeParentEntries) => {
         for (let round = 0; round < RACE_ROUNDS; round += 1) {
           const parentId = await account(`6418${round}`, null);

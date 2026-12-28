@@ -231,7 +231,7 @@ describe('AccountWritesService.update: the password of a new control level', () 
     expect(passwordConfirmation.confirm).toHaveBeenCalledTimes(1);
   });
 
-  it('US-15 R08: held at the working company only, a shared level is refused before the password', async () => {
+  it('US-01 R56: held at the working company only, a shared level is refused before the password', async () => {
     holdPolicy(true, false);
 
     expect(await codeOf(save({ manualControlLevel: Sensitive }, 'wrong'))).toBe(
@@ -241,7 +241,7 @@ describe('AccountWritesService.update: the password of a new control level', () 
     expect(prisma.serializable).not.toHaveBeenCalled();
   });
 
-  it('US-15 H10: held at Hoàn Long only, a shared level is changed, told with the role held there', async () => {
+  it('US-01 H59: held at Hoàn Long only, a shared level is changed, told with the role held there', async () => {
     holdPolicy(false, true);
     permissions.findGrantingRoleName.mockImplementation((_userId: string, companyId: string) =>
       Promise.resolve(companyId === 'hl' ? 'Kế toán trưởng' : null),
@@ -255,7 +255,7 @@ describe('AccountWritesService.update: the password of a new control level', () 
     );
   });
 
-  it('US-15 R16: a refusal inside a transaction that ran twice is logged once, after it', async () => {
+  it('US-01 R64: a refusal inside a transaction that ran twice is logged once, after it', async () => {
     holdPolicy(false, false);
     // Read outside, the level is the one sent; someone else changed it before the transaction.
     outside = { '6417': Free, '64171': Sensitive };
@@ -290,7 +290,7 @@ describe('AccountWritesService.update: the password of a new control level', () 
     ]);
   });
 
-  it('US-15 R15: no other refusal is logged as one', async () => {
+  it('US-01 R63: no other refusal is logged as one', async () => {
     passwordConfirmation.confirm.mockRejectedValue(wrongPassword);
     await codeOf(save({ manualControlLevel: Sensitive }, 'wrong'));
     outside = { '6417': Sensitive, '64171': Sensitive };
@@ -300,13 +300,13 @@ describe('AccountWritesService.update: the password of a new control level', () 
     expect(auditLog.recordRejection).not.toHaveBeenCalled();
   });
 
-  describe('US-23: saved since the form was opened (mục 2.3 dòng 6)', () => {
+  describe('US-01: saved since the form was opened (mục 2.3 dòng 6)', () => {
     const savedAt = (level: EManualControlLevel, updatedAt: Date) => ({
       ...row('64171', level),
       updatedAt,
     });
 
-    it('E01, E02 an old version is refused before the password, whatever the save asks for', async () => {
+    it('E53, E54 an old version is refused before the password, whatever the save asks for', async () => {
       const expectedUpdatedAt = '2027-01-01T00:00:00.000Z';
 
       const codes = [
@@ -322,7 +322,7 @@ describe('AccountWritesService.update: the password of a new control level', () 
       expect(prisma.serializable).not.toHaveBeenCalled();
     });
 
-    it('E14 saved between the check and the transaction: refused there, the password asked once', async () => {
+    it('E66 saved between the check and the transaction: refused there, the password asked once', async () => {
       tx.account.findFirst.mockResolvedValueOnce(savedAt(Free, SAVED_AT));
 
       expect(await codeOf(save({ manualControlLevel: Sensitive }, PASSWORD))).toBe(
@@ -335,7 +335,7 @@ describe('AccountWritesService.update: the password of a new control level', () 
       expect(notices.recordLevelChanged).not.toHaveBeenCalled();
     });
 
-    it('H10 a save that changes nothing writes nothing: the version stays with its line', async () => {
+    it('H70 a save that changes nothing writes nothing: the version stays with its line', async () => {
       const tracking = Object.fromEntries(ACCOUNT_TRACKING_FIELDS.map((field) => [field, false]));
       tx.account.findFirst.mockResolvedValueOnce({ ...row('64171', Free), ...tracking });
 

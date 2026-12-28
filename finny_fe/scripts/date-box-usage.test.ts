@@ -6,7 +6,7 @@ const SRC = path.resolve(import.meta.dirname, '../src');
 
 /**
  * Every place of the app with a date box, each checked for a text that is no real day
- * (MSG-CHUNG-16, US-18). A box reports such a text as typed: a form refuses it with `dayBoxSchema`
+ * (MSG-CHUNG-16, FIN-02 US-02). A box reports such a text as typed: a form refuses it with `dayBoxSchema`
  * or `dayTextSchema` and names the box under it, whatever compares, computes or asks the server by
  * the day reads it with `readIsoDate`, a filter uses `DateRange` or `DayFilterField`. Do that, with
  * its test, before adding a place here.
@@ -35,7 +35,7 @@ const filesWith = (tag: RegExp): string[] =>
     .filter((file) => tag.test(readFileSync(path.join(SRC, file), 'utf8')))
     .sort();
 
-describe('the date boxes of the app (US-18)', () => {
+describe('the date boxes of the app (FIN-02 US-02)', () => {
   it('are all in a form that refuses a text that is no real day', () => {
     expect(filesWith(/<DateInput\b/)).toEqual(FORM_BOXES);
   });

@@ -503,7 +503,7 @@ describe('ReconciliationView', () => {
   });
 
   it.each(['', '?from=31/06/2027&to=abc'])(
-    'US-18 E16 asks the runs of no day that does not exist, address "%s"',
+    'FIN-01 US-08 E95 asks the runs of no day that does not exist, address "%s"',
     async (searchParams) => {
       signInWith(CONFIRM, mindraFixture);
       const asked: string[] = [];

@@ -1,13 +1,17 @@
-Last run: 2026-12-28 (giữ dữ liệu đang nhập 28/12/2026: case mới R50). Trước đó: 2026-12-28 (sửa lỗi rà soát 28/12/2026: case mới H24, E26). Trước đó: 2026-12-22
+Last run: 2026-12-28 (rà soát 28/12/2026: ô ngày không hợp lệ, case mới H25 đến H27, E27 đến E29, R51 đến R54). Trước đó: 2026-12-28 (giữ dữ liệu đang nhập 28/12/2026: case mới R50). Trước đó: 2026-12-28 (sửa lỗi rà soát 28/12/2026: case mới H24, E26). Trước đó: 2026-12-22
 Last synced: 2026-12-28
 
 <!-- Mode: Mixed (Browser cho màn hình, Integration cho lệnh gửi thẳng, ô chọn FIN-13 và case đồng thời) -->
 <!-- Nguồn: finny-tai-lieu-ba docs/r0-fin-02.md mục 4.15 (bản fe3109e, 22/12/2026); docs/product/release-0/fin-02/sequences.md#18-dự-án-và-hạng-mục-con (cũ hơn đặc tả, làm theo đặc tả); issue #42, #44 -->
 <!-- Giữ dữ liệu đang nhập (28/12/2026): thêm R50. Nguồn: finny-tai-lieu-ba docs/r0-fin-02.md mục 2.3 dòng 7, 8; docs/r0-fin-01.md bản 22596f2 mục 6 dòng 17, 19 c, 19 d, 19 f, 19 g; MSG-CHUNG-35, MSG-CHUNG-37; FIN-01 UC 4.1 bước 3 và 6a, UC 4.3 2a -->
+<!-- Rà soát 28/12/2026 (ô ngày không hợp lệ): thêm H25 đến H27, E27 đến E29, R51 đến R54. Nguồn: finny-tai-lieu-ba bản 22596f2, docs/r0-fin-01.md mục 7 MSG-CHUNG-16 và mục 6 dòng 8; UC 4.15 Bảng 4.15 -->
 
 Dữ liệu dựng sẵn: Kế toán trưởng `claude.test@mindra.vn` tại Hoàn Long (HL) và Mindra (MDR); đối tác An Phát (khách hàng, Đang dùng), Sao Mai (khách hàng, Ngừng dùng), Minh Long (nhà cung cấp, không là khách hàng); người dùng Trưởng bộ phận phát triển (đang hoạt động ở MDR) và Nguyễn Văn B (đã nghỉ việc).
 Hạng mục chi phí: CP-DUAN (nạp sẵn); DV-NGOAI (cấp 2, Đang dùng, hồ sơ bắt buộc Hợp đồng, được trừ); CT-PHI (cấp 2, Đang dùng, không được trừ, có lý do); TB-MUA (cấp 2, Ngừng dùng); VP-DIEN (cấp 2, Chưa kích hoạt); nhóm VP. Dự án ở MDR: DA-2027-01 (An Phát, Đang thực hiện, có hạng mục con GD, LT), DA-2027-02 (nội bộ), DA-2027-03 (An Phát, Đã đóng). Dự án ở HL: chưa có.
 Vai trò thử quyền ở MDR: Chỉ Xem; Xem + Tạo; Xem + Sửa; Xem + Xóa (ô FIN-02 của ma trận quyền).
+
+Dữ liệu của H25 đến H27, E27 đến E29, R51 đến R54 (rà soát 28/12/2026): Kế toán trưởng ở Hoàn Long. Dự án DA-01 có Ngày bắt đầu 04/01/2027, Ngày kết thúc 30/06/2027.
+"Bị từ chối" nghĩa là: không lưu gì, ngày đã lưu trước đó còn nguyên khi mở lại, ô vẫn hiện đúng chữ đã gõ, ô có viền đỏ, dưới ô có câu MSG-CHUNG-16 với tên ô của case. Case nào khác thì ghi rõ.
 
 ## Coverage
 
@@ -44,6 +48,7 @@ Vai trò thử quyền ở MDR: Chỉ Xem; Xem + Tạo; Xem + Sửa; Xem + Xóa 
 | Ngoài phạm vi | Hai người sửa cùng một dự án hoặc hạng mục con (NFR 6) | — | NFR 6 không liệt kê dự án, hạng mục con |
 | Câu hỏi mở | không có | — | — |
 | Bảng quyết định | Đọc lại trang chi tiết khi bản ghi đã bị xóa (404) (giữ dữ liệu đang nhập 28/12/2026) | 1/1 | R50 |
+| Rà soát 28/12/2026 | Ô Ngày bắt đầu, Ngày kết thúc của dự án: trống, ngày thật, gõ sai, dán dạng khác, hai ô cùng sai; phần chung ở US-02 | 10/10 | H25 đến H27, E27 đến E29, R51 đến R54 |
 
 | ID  | Nhánh | Điều kiện và thao tác | Kết quả mong đợi | Kết quả | Ảnh |
 | --- | ----- | --------------------- | ---------------- | ------- | --- |
@@ -71,6 +76,9 @@ Vai trò thử quyền ở MDR: Chỉ Xem; Xem + Tạo; Xem + Sửa; Xem + Xóa 
 | H22 | Hạng mục con bước 1 | Mở dự án DA-2027-02 chưa có hạng mục con; mở một dự án nội bộ chưa có hạng mục con | Câu "Dự án DA-2027-02 chưa có hạng mục con. Bấm Thêm hạng mục con để khai báo"; dự án nội bộ, dự án Đã đóng chỉ có vế đầu | PASS | artifacts/H22-buoc-1-chua-co-hang-muc-con.png |
 | H23 | Figma 681:60177, 1481:76916, 1481:48884, 1481:76484 | So danh sách, trang dự án, biểu mẫu Thêm dự án, Thêm hạng mục con với khung ở cửa sổ 1440 × 900 | Hộp thoại rộng 640px có đường kẻ dưới tiêu đề, ô chọn rộng hết cột, thao tác của dòng là một menu, tên dài bị cắt bằng dấu ba chấm; chỉ khác ở các điểm đặc tả yêu cầu (plan.md) | PASS | artifacts/man-hinh-danh-sach-du-an-mac-dinh.png, artifacts/man-hinh-trang-du-an-mac-dinh.png, artifacts/man-hinh-them-du-an-mac-dinh.png, artifacts/H09-buoc-2-chon-ct-phi-khong-duoc-tru.png |
 | H24 | FIN-01 mục 6 dòng 19 a (T14 ý 2) (sửa lỗi rà soát 28/12/2026) | ĐK: dự án DA-01 có hạng mục con dùng loại chi phí là hạng mục VP-THUE. KTT. Bước: 1. Mở chi tiết dự án DA-01: cột Loại chi phí ghi tên cũ của VP-THUE. 2. Trong 60 giây, mở Hạng mục chi phí, Sửa VP-THUE, đổi tên, Lưu. 3. Mở lại chi tiết dự án DA-01 và danh sách Dự án. Cách kiểm: Test (`pages/refresh-after-write.test.tsx`) | Bước 3: Loại chi phí hiện tên mới ở cả hai màn | PASS |  |
+| H25 | Bảng 4.15 dòng 6, 7 (rà soát 28/12/2026) | Sửa DA-01: xóa trắng Ngày bắt đầu và Ngày kết thúc, Lưu | Lưu được; danh sách và trang dự án không còn hai ngày | PASS |  |
+| H26 | MSG-CHUNG-16 (rà soát 28/12/2026) | Thêm dự án với Ngày bắt đầu 29/02/2028 | Lưu được; dự án hiện 29/02/2028 | PASS |  |
+| H27 | MSG-CHUNG-16 (rà soát 28/12/2026) | Sửa DA-01: gõ Ngày kết thúc 31/06/2027, Lưu, rồi mở lịch chọn 29/06/2027, Lưu | Lần đầu bị từ chối; lịch mở ở tháng hiện tại; chọn ngày xong ô hiện 29/06/2027, câu và viền đỏ mất; lần hai lưu được | PASS | artifacts/H27-buoc-3-chon-lai-tu-lich.png |
 | E01 | Bảng 4.15 dòng 2 | Thêm dự án mã dài 30 ký tự hợp lệ | Lưu được | PASS | artifacts/E01-buoc-1-ma-30-ten-255.png, artifacts/E01-buoc-2-luu-duoc.png |
 | E02 | Bảng 4.15 dòng 3 | Thêm dự án tên dài 255 ký tự | Lưu được | PASS | artifacts/E02-buoc-1-ten-255.png, artifacts/E02-buoc-2-luu-duoc.png |
 | E03 | Bảng 4.15b dòng 3, 4 | Thêm hạng mục con mã 30 ký tự, tên 255 ký tự | Lưu được | PASS | artifacts/E03-buoc-1-nhap-ma-30-ten-255.png, artifacts/E03-buoc-2-luu-duoc.png |
@@ -97,6 +105,9 @@ Vai trò thử quyền ở MDR: Chỉ Xem; Xem + Tạo; Xem + Sửa; Xem + Xóa 
 | E24 | QT-93 b | Xóa dự án ở dòng đầu danh sách; ở HL xóa dự án duy nhất | Lần 1 dòng liền dưới được chọn; lần 2 danh sách trống, câu trạng thái trống của bước 1 | PASS | artifacts/E24-buoc-1-xoa-dong-dau-chon-dong-duoi.png, artifacts/E24-buoc-2-hl-xoa-du-an-duy-nhat-trong.png |
 | E25 | 1d, luồng sửa | DA-2027-01 có GD; sửa dự án bỏ khách hàng; mở trang dự án; gửi thẳng Sửa GD | Hạng mục con không có nút Sửa (Ngừng dùng, Xóa vẫn theo trạng thái); gửi thẳng Sửa nhận câu 1d | PASS | artifacts/E25-buoc-1-du-an-bo-khach-hang-an-nut-sua.png |
 | E26 | QT-93 b (sửa lỗi rà soát 28/12/2026) | ĐK: đang ở trang chi tiết một dự án chưa dùng. Bước: Xóa dự án. Cách kiểm: Test (`lib/refresh-after-write.test.ts`) + Test (`pages/project-detail-page.test.tsx`) | Không có lời gọi GET nào tới dự án vừa xóa (không có 404); về danh sách như hiện nay | PASS |  |
+| E27 | mục 6 dòng 8 (rà soát 28/12/2026) | Sau R53 (hai câu đang hiện): sửa Ngày bắt đầu thành 30/06/2027, chưa bấm Lưu | Câu và viền đỏ của Ngày bắt đầu mất ngay; câu của Ngày kết thúc còn | PASS |  |
+| E28 | L-008 (rà soát 28/12/2026) | Sửa DA-01: Ngày bắt đầu 30/06/2027, Ngày kết thúc 01/01/2027, Lưu | Chỉ có câu ngày kết thúc trước ngày bắt đầu như hiện nay, không có MSG-CHUNG-16 | PASS |  |
+| E29 | MSG-CHUNG-16 (rà soát 28/12/2026) | Sửa DA-01: dán "2027-06-30" vào Ngày bắt đầu, Lưu | Ô hiện 20/27/0630; bị từ chối, tên ô Ngày bắt đầu | PASS |  |
 | R01 | 3c | Thêm dự án thiếu mã | Không lưu, câu 3c "Chưa nhập Mã dự án. Hãy nhập Mã dự án" | PASS | artifacts/R01-buoc-1-cau-3c-thieu-ma.png |
 | R02 | 3c | Thêm dự án thiếu tên | Không lưu, câu 3c nêu Tên dự án | PASS | artifacts/R02-buoc-1-cau-3c-thieu-ten.png |
 | R03 | 3c | Mã chỉ gồm khoảng trắng (gửi thẳng) | Không lưu, câu 3c nêu Mã dự án | PASS | |
@@ -147,6 +158,10 @@ Vai trò thử quyền ở MDR: Chỉ Xem; Xem + Tạo; Xem + Sửa; Xem + Xóa 
 | R48 | NFR 7 | Mất mạng rồi bấm Lưu ở Thêm dự án | Câu mất kết nối của NFR 7; dữ liệu đã nhập giữ nguyên trên biểu mẫu | PASS | artifacts/R48-buoc-1-nhap-truoc-khi-mat-ket-noi.png, artifacts/R48-buoc-2-mat-ket-noi.png, artifacts/R48-buoc-3-trinh-duyet-mat-mang.png, artifacts/R48-buoc-4-co-mang-lai-khong-tu-luu.png |
 | R49 | FIN-01 QT-16 | MDR ngừng hoạt động; Kế toán trưởng mở trang Dự án, gửi thẳng Thêm dự án | Chỉ xem, không có nút ghi; gửi thẳng bị từ chối, không có dòng mới | PASS | artifacts/R49-buoc-1-cong-ty-ngung-hoat-dong-chi-xem.png, artifacts/R49-buoc-2-trang-du-an-chi-xem.png |
 | R50 | C4, 404 (giữ dữ liệu đang nhập 28/12/2026) | Áp cho trang chi tiết dự án và trang chi tiết hạng mục chi phí (US-06). (test) Trang chi tiết dự án, hạng mục chi phí đang hiện dữ liệu; bản ghi bị xóa ở phiên khác; đọc lại trả 404 | Trang đổi sang trang không tìm thấy như hiện nay | PASS |  |
+| R51 | MSG-CHUNG-16 (rà soát 28/12/2026) | Thêm dự án: gõ Ngày bắt đầu 31/06/2027, Lưu | Bị từ chối, tên ô Ngày bắt đầu; không có dự án mới | PASS | artifacts/R51-buoc-2-them-du-an.png |
+| R52 | MSG-CHUNG-16 (rà soát 28/12/2026) | Sửa DA-01: gõ Ngày kết thúc 31/06/2027, Lưu | Bị từ chối, tên ô Ngày kết thúc; mở lại vẫn 30/06/2027 | PASS |  |
+| R53 | mục 6 dòng 8 (rà soát 28/12/2026) | Sửa DA-01: Ngày bắt đầu 31/06/2027 và Ngày kết thúc 31/04/2027, Lưu | Hai câu MSG-CHUNG-16, mỗi ô một câu đúng tên; không có câu so hai ngày | PASS | artifacts/R53-buoc-2-sua-du-an-hai-o-sai.png |
+| R54 | MSG-CHUNG-16 (rà soát 28/12/2026) | Sửa DA-01: gõ Ngày bắt đầu 29/02/2027, Lưu | Bị từ chối, tên ô Ngày bắt đầu | PASS |  |
 
 ## Ảnh chụp
 
@@ -174,3 +189,6 @@ Vai trò thử quyền ở MDR: Chỉ Xem; Xem + Tạo; Xem + Sửa; Xem + Xóa 
 - Case giữ dữ liệu đang nhập 28/12/2026 (R50): chạy 28/12/2026 trên nhánh sửa lỗi, backend và frontend cục bộ, Chrome thật mở bằng `pw`; case "(test)" chạy bằng `pnpm test:ci`, 4881 test qua. Dữ liệu: pháp nhân Hoàn Long (HL) và Mindra (MD) với dữ liệu nạp sẵn của develop, năm 2027 đã mở; Kế toán trưởng (KTT) có đủ quyền FIN-02, Tổng giám đốc (TGĐ) của HL.
 - Cách ghi của các case này: C4 là lỗi đọc lại không được thay màn hình đang có dữ liệu; C5 là Hủy, Esc hỏi lại khi biểu mẫu đã nhập; C6 là rời biểu mẫu đã nhập bằng menu, đường dẫn, Back, Forward thì hỏi; dòng 7, 8 là mục 2.3 của FIN-02; dòng 17, 19 là mục 6 của FIN-01. "(trình duyệt)" bắt buộc chạy trên Chrome thật bằng `pw` ở `/release` và có ảnh; "(test)" chạy bằng test của frontend, không có ảnh. "Đọc lại lỗi" là chặn yêu cầu GET của danh sách đang mở (trả 500, hoặc ngắt mạng) rồi chuyển sang cửa sổ khác quá 60 giây và quay lại. "Đã nhập" là đã đổi ít nhất một ô so với lúc mở.
 - Tệp test của các case này, trong `finny_fe/src`: `fin02-reads.test.tsx` (R50).
+- Rà soát 28/12/2026, ô ngày không hợp lệ (H25 đến H27, E27 đến E29, R51 đến R54):
+  - Chạy trên Chrome với máy chủ và Postgres thật ngày 28/12/2026: R51, R53, E27, H26, H25 (chỉ Ngày kết thúc), H27. Các case khác chỉ có test tự động.
+  - H27: ngày chọn từ lịch là 28/12/2026, trước Ngày bắt đầu của dữ liệu dựng, nên câu MSG-CHUNG-16 mất và hiện câu so hai ngày; phần lưu được kiểm bằng test tự động.

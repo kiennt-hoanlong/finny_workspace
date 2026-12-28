@@ -333,10 +333,10 @@ describe('PolicyWritesService', () => {
     });
 
     it.each([
-      ['H11', false, EApiErrorCode.PolicyChoiceChanged, ['B', 'CHIEF_ACCOUNTANT', READ_AT]],
-      ['H12', true, EApiErrorCode.PolicyChoiceChangedByYou, [READ_AT]],
+      ['H78', false, EApiErrorCode.PolicyChoiceChanged, ['B', 'CHIEF_ACCOUNTANT', READ_AT]],
+      ['H79', true, EApiErrorCode.PolicyChoiceChangedByYou, [READ_AT]],
     ])(
-      'US-16 %s (2.3 dòng 6): a choice saved since it was read is kept',
+      'US-04 %s (2.3 dòng 6): a choice saved since it was read is kept',
       async (_case, isOwn, code, mentions) => {
         tx.accountingPolicyChoice.updateMany.mockResolvedValue({ count: 0 });
         tx.accountingPolicyChoice.findUniqueOrThrow.mockResolvedValue({ updatedAt: new Date() });

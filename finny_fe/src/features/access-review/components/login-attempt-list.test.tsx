@@ -294,7 +294,7 @@ describe('LoginAttemptList', () => {
   });
 
   it.each(['?tab=attempts', '?tab=attempts&from=31/06/2027&to=abc'])(
-    'US-18 E16 filters by no day that does not exist, address "%s"',
+    'US-08 E95 filters by no day that does not exist, address "%s"',
     async (searchParams) => {
       const urls: string[] = [];
       const requests = renderAttempts(undefined, {

@@ -99,7 +99,7 @@ describe('FIN-02 UC 4.1, 4.2: chart of accounts', () => {
         ...body,
       },
     });
-  /** The version a form opened now would send (US-23). */
+  /** The version a form opened now would send (US-01 H61). */
   const versionOf = async (id: string) =>
     (
       await app.prisma.account.findUniqueOrThrow({ where: { id }, select: { updatedAt: true } })
@@ -707,7 +707,7 @@ describe('FIN-02 UC 4.1, 4.2: chart of accounts', () => {
       expect(await lines(EAuditAction.ChangePolicy)).toHaveLength(0);
     });
 
-    describe('US-15: the level of a shared account needs "Đổi chính sách" at Hoàn Long (QT-63 f)', () => {
+    describe('US-01: the level of a shared account needs "Đổi chính sách" at Hoàn Long (QT-63 f)', () => {
       const { Free, Sensitive, Blocked } = EManualControlLevel;
       type TSession = Pick<ISession, 'token' | 'companyId' | 'userId'>;
       /** KTT at Mindra only. */
@@ -808,7 +808,7 @@ describe('FIN-02 UC 4.1, 4.2: chart of accounts', () => {
         await own(group.hoanLong.id, '64172', parentId);
       });
 
-      it('H01 held at both, working in Mindra: a stricter shared child is added', async () => {
+      it('H50 held at both, working in Mindra: a stricter shared child is added', async () => {
         const reply = await addUnder(kttMd, EAccountScope.Shared, '64179', Sensitive);
 
         expect(reply.status).toBe(201);
@@ -817,7 +817,7 @@ describe('FIN-02 UC 4.1, 4.2: chart of accounts', () => {
         expect(await rejections()).toEqual([]);
       });
 
-      it('H02 held at both, working in Mindra: the level is changed, logged and told', async () => {
+      it('H51 held at both, working in Mindra: the level is changed, logged and told', async () => {
         const reply = await setLevel(kttMd, parentId);
 
         expect(reply.status).toBe(200);
@@ -835,7 +835,7 @@ describe('FIN-02 UC 4.1, 4.2: chart of accounts', () => {
         });
       });
 
-      it('H03 held at Hoàn Long, working there: added and changed', async () => {
+      it('H52 held at Hoàn Long, working there: added and changed', async () => {
         const added = await addUnder(hlktAtHoanLong, EAccountScope.Shared, '64178', Sensitive);
         const changed = await setLevel(hlktAtHoanLong, parentId);
 
@@ -843,7 +843,7 @@ describe('FIN-02 UC 4.1, 4.2: chart of accounts', () => {
         expect(await levels()).toMatchObject({ '64178': Sensitive, '6417': Sensitive });
       });
 
-      it('H04 held at Mindra only: its own accounts are added and changed as before', async () => {
+      it('H53 held at Mindra only: its own accounts are added and changed as before', async () => {
         const added = await addUnder(md, EAccountScope.Company, '641711', Sensitive);
         const changed = await setLevel(md, ownOfMindraId);
 
@@ -853,7 +853,7 @@ describe('FIN-02 UC 4.1, 4.2: chart of accounts', () => {
         expect(await recipients()).toEqual([group.people.directorMindra.id]);
       });
 
-      it('H05 held at Mindra only: the level a shared account starts from is accepted', async () => {
+      it('H54 held at Mindra only: the level a shared account starts from is accepted', async () => {
         const added = await addUnder(md, EAccountScope.Shared, '64179', Free);
         const renamed = await patch(md, parentId, { name: 'Đổi tên', manualControlLevel: Free });
 
@@ -862,7 +862,7 @@ describe('FIN-02 UC 4.1, 4.2: chart of accounts', () => {
         expect(await rejections()).toEqual([]);
       });
 
-      it('R01, R12 held at Mindra only: a stricter shared child is refused, logged once', async () => {
+      it('R49, R60 held at Mindra only: a stricter shared child is refused, logged once', async () => {
         const reply = await addUnder(md, EAccountScope.Shared, '64179', Sensitive);
 
         expectDenied(reply, group.hoanLong);
@@ -870,7 +870,7 @@ describe('FIN-02 UC 4.1, 4.2: chart of accounts', () => {
         expect(await rejections()).toEqual([rejectedLine(md, '/api/v1/accounts')]);
       });
 
-      it('R02, R13 held at Mindra only: a shared level is not changed, logged once', async () => {
+      it('R50, R61 held at Mindra only: a shared level is not changed, logged once', async () => {
         const reply = await setLevel(md, parentId);
 
         expectDenied(reply, group.hoanLong);
@@ -878,7 +878,7 @@ describe('FIN-02 UC 4.1, 4.2: chart of accounts', () => {
         expect(await rejections()).toEqual([rejectedLine(md, `/api/v1/accounts/${parentId}`)]);
       });
 
-      it('H09 held at Hoàn Long only, working in Mindra: a stricter shared child is added', async () => {
+      it('H58 held at Hoàn Long only, working in Mindra: a stricter shared child is added', async () => {
         const reply = await addUnder(hlktAtMindra, EAccountScope.Shared, '64179', Sensitive);
 
         expect(reply.status).toBe(201);
@@ -886,7 +886,7 @@ describe('FIN-02 UC 4.1, 4.2: chart of accounts', () => {
         expect(await rejections()).toEqual([]);
       });
 
-      it('H10 held at Hoàn Long only, working in Mindra: changed, told with the role held there', async () => {
+      it('H59 held at Hoàn Long only, working in Mindra: changed, told with the role held there', async () => {
         const reply = await setLevel(hlktAtMindra, parentId);
 
         expect(reply.status).toBe(200);
@@ -901,7 +901,7 @@ describe('FIN-02 UC 4.1, 4.2: chart of accounts', () => {
         });
       });
 
-      it('H11 held at Hoàn Long only, working in Mindra: the children it would raise are read', async () => {
+      it('H60 held at Hoàn Long only, working in Mindra: the children it would raise are read', async () => {
         const reply = await preview(hlktAtMindra, parentId);
 
         expect(reply.status).toBe(200);
@@ -912,7 +912,7 @@ describe('FIN-02 UC 4.1, 4.2: chart of accounts', () => {
         expect(await rejections()).toEqual([]);
       });
 
-      it('R17 held at Hoàn Long, no "Tạo" or "Sửa" at Mindra: refused by the guard as before', async () => {
+      it('R65 held at Hoàn Long, no "Tạo" or "Sửa" at Mindra: refused by the guard as before', async () => {
         const actor = await registerAt(app, group.hoanLong, [CompanyRole.CHIEF_ACCOUNTANT]);
         await grantRole(app, actor.user.id, group.mindra.id, CompanyRole.REPORT_VIEWER);
         await allow(app, CompanyRole.REPORT_VIEWER, [[EAuditModule.Fin02, EPermissionAction.View]]);
@@ -933,7 +933,7 @@ describe('FIN-02 UC 4.1, 4.2: chart of accounts', () => {
         await expectNothingChanged();
       });
 
-      it('R18 held at Hoàn Long, Mindra inactive: refused as before', async () => {
+      it('R66 held at Hoàn Long, Mindra inactive: refused as before', async () => {
         await app.prisma.company.update({
           where: { id: group.mindra.id },
           data: { status: ECompanyStatus.Inactive },
@@ -950,7 +950,7 @@ describe('FIN-02 UC 4.1, 4.2: chart of accounts', () => {
         await expectNothingChanged();
       });
 
-      it('R04 held nowhere, working in Mindra: refused, naming Hoàn Long', async () => {
+      it('R52 held nowhere, working in Mindra: refused, naming Hoàn Long', async () => {
         expectDenied(
           await addUnder(ktAtMindra, EAccountScope.Shared, '64179', Sensitive),
           group.hoanLong,
@@ -959,12 +959,12 @@ describe('FIN-02 UC 4.1, 4.2: chart of accounts', () => {
         await expectNothingChanged();
       });
 
-      it('R05 held nowhere, working in Hoàn Long: refused, naming Hoàn Long', async () => {
+      it('R53 held nowhere, working in Hoàn Long: refused, naming Hoàn Long', async () => {
         expectDenied(await setLevel(ktAtHoanLong, parentId, Blocked), group.hoanLong);
         await expectNothingChanged();
       });
 
-      it('R06, R14 an own account: "Đổi chính sách" at Hoàn Long does not count, logged once each', async () => {
+      it('R54, R62 an own account: "Đổi chính sách" at Hoàn Long does not count, logged once each', async () => {
         expectDenied(
           await addUnder(hlktAtMindra, EAccountScope.Company, '641711', Sensitive),
           group.mindra,
@@ -977,12 +977,12 @@ describe('FIN-02 UC 4.1, 4.2: chart of accounts', () => {
         ]);
       });
 
-      it('R07 an own account, held nowhere: refused, naming Mindra', async () => {
+      it('R55 an own account, held nowhere: refused, naming Mindra', async () => {
         expectDenied(await setLevel(ktAtMindra, ownOfMindraId), group.mindra);
         await expectNothingChanged();
       });
 
-      it('R08 the password is neither asked for nor counted', async () => {
+      it('R56 the password is neither asked for nor counted', async () => {
         const level = { manualControlLevel: Sensitive };
 
         expectDenied(await patch(md, parentId, level), group.hoanLong);
@@ -993,7 +993,7 @@ describe('FIN-02 UC 4.1, 4.2: chart of accounts', () => {
         );
       });
 
-      it('R09 held at Mindra only: the children a shared level would raise are not read, logged once', async () => {
+      it('R57 held at Mindra only: the children a shared level would raise are not read, logged once', async () => {
         const ofShared = await preview(md, parentId);
         const ofOwn = await preview(md, ownOfMindraId);
 
@@ -1005,7 +1005,7 @@ describe('FIN-02 UC 4.1, 4.2: chart of accounts', () => {
         ]);
       });
 
-      it('R19 an own account: its children are not read without the right at Mindra, logged once each', async () => {
+      it('R67 an own account: its children are not read without the right at Mindra, logged once each', async () => {
         expectDenied(await preview(hlktAtMindra, ownOfMindraId), group.mindra);
         expectDenied(await preview(ktAtMindra, ownOfMindraId), group.mindra);
         const path = `/api/v1/accounts/${ownOfMindraId}/control-raise`;
@@ -1015,7 +1015,7 @@ describe('FIN-02 UC 4.1, 4.2: chart of accounts', () => {
         ]);
       });
 
-      it('R20 an administrator who is chief accountant at Hoàn Long too: refused by the guard, logged once each', async () => {
+      it('R68 an administrator who is chief accountant at Hoàn Long too: refused by the guard, logged once each', async () => {
         const actor = await registerAt(app, group.hoanLong, [
           CompanyRole.COMPANY_ADMIN,
           CompanyRole.CHIEF_ACCOUNTANT,
@@ -1052,7 +1052,7 @@ describe('FIN-02 UC 4.1, 4.2: chart of accounts', () => {
         ]);
       });
 
-      it('R10, R15 looser than the parent is refused as such first (3b), and not logged', async () => {
+      it('R58, R63 looser than the parent is refused as such first (3b), and not logged', async () => {
         await app.prisma.account.update({
           where: { id: parentId },
           data: { manualControlLevel: Sensitive },
@@ -1066,7 +1066,7 @@ describe('FIN-02 UC 4.1, 4.2: chart of accounts', () => {
         expect(await rejections()).toEqual([]);
       });
 
-      it('R11 a refused level saves no other field sent with it', async () => {
+      it('R59 a refused level saves no other field sent with it', async () => {
         const before = await app.prisma.account.findUniqueOrThrow({ where: { id: parentId } });
 
         expectDenied(
@@ -1079,7 +1079,7 @@ describe('FIN-02 UC 4.1, 4.2: chart of accounts', () => {
         );
       });
 
-      it('E03 every answer of the session tells the cells held at Hoàn Long', async () => {
+      it('E48 every answer of the session tells the cells held at Hoàn Long', async () => {
         const cell = composePermissionCode(EAuditModule.Fin02, EPermissionAction.ChangePolicy);
         const sessionOf = async ({ token }: TSession) =>
           sessionUserSchema.parse((await app.api.get('/auth/me', { token })).data);
@@ -1314,7 +1314,7 @@ describe('FIN-02 UC 4.1, 4.2: chart of accounts', () => {
           patch(ktt2, { expectedUpdatedAt, manualControlLevel: Blocked }, PASSWORD),
         ]);
 
-        // US-23: both were opened on the same version, so whichever comes second is refused.
+        // US-01 E55: both were opened on the same version, so whichever comes second is refused.
         const isBlockedFirst = blocked.status === 200;
         expect([renamed.status, blocked.status].sort()).toEqual([200, 409]);
         expect((isBlockedFirst ? renamed : blocked).code).toBe(EApiErrorCode.AccountChangedByYou);

@@ -152,7 +152,7 @@ describe('FIN-02 UC 4.7: accounting regulations', () => {
     );
   });
 
-  it('US-18 R20, R21: a date that does not exist, or none, is saved nowhere', async () => {
+  it('US-02 R57, R58: a date that does not exist, or none, is saved nowhere', async () => {
     const regulation = await added(ktt);
     const wrong = ['issuedOn', 'appliesFrom'].flatMap((field) =>
       [...UNREAL_DAYS, '', null].map((day) => ({ [field]: day })),

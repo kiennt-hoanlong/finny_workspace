@@ -45,7 +45,7 @@ describe('DateInput', () => {
     ]);
   });
 
-  it('reports an empty box, a text cut short and a real day apart (US-18 E02, H01)', async () => {
+  it('reports an empty box, a text cut short and a real day apart (FIN-02 US-02 E30, H32)', async () => {
     const onValueChange = vi.fn();
     renderDate(onValueChange);
     await userEvent.type(getDate(), '31/0');
@@ -56,7 +56,7 @@ describe('DateInput', () => {
     expect(onValueChange).toHaveBeenLastCalledWith('2028-02-29');
   });
 
-  it('marks a text cut short only once the box is left (US-18 E01)', async () => {
+  it('marks a text cut short only once the box is left (FIN-02 US-02 E29)', async () => {
     renderDate();
     await userEvent.type(getDate(), '31/0');
     expect(getDate()).not.toHaveAttribute('aria-invalid');
@@ -64,7 +64,7 @@ describe('DateInput', () => {
     expect(getDate()).toHaveAttribute('aria-invalid', 'true');
   });
 
-  it('shows a pasted text of another form as it reads it (US-18 E11)', async () => {
+  it('shows a pasted text of another form as it reads it (FIN-02 US-07 E29)', async () => {
     const { onValueChange } = renderDate();
     await userEvent.click(getDate());
     await userEvent.paste('2027-06-30');
@@ -74,7 +74,7 @@ describe('DateInput', () => {
     expect(onValueChange).toHaveBeenLastCalledWith('20/27/0630');
   });
 
-  it('shows what its owner holds, and nothing left of an earlier text (US-18 E09)', async () => {
+  it('shows what its owner holds, and nothing left of an earlier text (FIN-02 US-02 E36)', async () => {
     const props = { 'aria-label': 'Ngày hạch toán', pickerLabel: 'Chọn ngày' };
     const { rerender } = render(<DateInput {...props} value="31/06/2027" />);
     expect(getDate()).toHaveValue('31/06/2027');
@@ -85,7 +85,7 @@ describe('DateInput', () => {
   });
 
   it.each([false, undefined])(
-    'stays marked when its owner passes aria-invalid %s (US-18 E12)',
+    'stays marked when its owner passes aria-invalid %s (FIN-02 US-02 E37)',
     (invalid) => {
       render(
         <DateInput

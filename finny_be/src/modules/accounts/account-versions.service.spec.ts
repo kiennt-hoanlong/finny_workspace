@@ -34,7 +34,7 @@ describe('AccountVersionsService (FIN-02 2.3 dòng 6)', () => {
     it.each([
       ['a shared account', null, undefined],
       ['an own account', HL, HL],
-    ])('H01, H04, H08 names who else saved %s, a level change too', async (_, companyId, asked) => {
+    ])('H61, H64, H68 names who else saved %s, a level change too', async (_, companyId, asked) => {
       staleRecords.describeChange.mockResolvedValue({ isOwn: false, mentions: WHO });
 
       const refused = await caught(
@@ -58,7 +58,7 @@ describe('AccountVersionsService (FIN-02 2.3 dòng 6)', () => {
       );
     });
 
-    it('H03 tells the caller they saved it themselves', async () => {
+    it('H63 tells the caller they saved it themselves', async () => {
       staleRecords.describeChange.mockResolvedValue({ isOwn: true, mentions: [AT.toISOString()] });
 
       expect(await caught(service.assertUnchanged(db, SHARED, OLDER, context))).toMatchObject({
@@ -79,7 +79,7 @@ describe('AccountVersionsService (FIN-02 2.3 dòng 6)', () => {
     it.each([
       ['a shared account', 1],
       ['an own account of the company', 2],
-    ])('H11, H12 names who deleted %s', async (_, asked) => {
+    ])('H71, H72 names who deleted %s', async (_, asked) => {
       findFirst.mockResolvedValue(null);
       const found = { values: { code: '6417' }, mentions: WHO };
       staleRecords.describeRemoval.mockResolvedValue(found);
@@ -94,7 +94,7 @@ describe('AccountVersionsService (FIN-02 2.3 dòng 6)', () => {
       expect(staleRecords.describeRemoval).toHaveBeenCalledTimes(asked);
     });
 
-    it('R04, R05 asks the log of the group and of this company only, then finds nothing', async () => {
+    it('R72, R73 asks the log of the group and of this company only, then finds nothing', async () => {
       findFirst.mockResolvedValue(null);
       staleRecords.describeRemoval.mockResolvedValue(null);
 

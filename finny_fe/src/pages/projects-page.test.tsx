@@ -556,7 +556,7 @@ describe('Danh mục › Dự án (FIN-02 UC 4.15)', () => {
     });
   });
 
-  describe('a date that does not exist (US-18, MSG-CHUNG-16)', () => {
+  describe('a date that does not exist (US-07, MSG-CHUNG-16)', () => {
     const DATED = makeProject({ startDate: '2027-01-04', endDate: '2027-06-30' });
     const START = 'Ngày bắt đầu';
     const END = 'Ngày kết thúc';
@@ -585,12 +585,12 @@ describe('Danh mục › Dự án (FIN-02 UC 4.15)', () => {
     };
 
     it.each([
-      ['R06', END, '31/06/2027'],
-      ['R09', START, '29/02/2027'],
+      ['R52', END, '31/06/2027'],
+      ['R54', START, '29/02/2027'],
     ])('%s editing "%s" to %s saves nothing', async (_id, label, text) => {
       const bodies = await openEditDated();
       await retypeDay(box(label), text);
-      // E12: the box is red like on every other form, before "Lưu" too.
+      // US-02 E37: the box is red like on every other form, before "Lưu" too.
       expect(box(label)).toHaveAttribute('aria-invalid', 'true');
       await save();
 
@@ -598,7 +598,7 @@ describe('Danh mục › Dự án (FIN-02 UC 4.15)', () => {
       expect(bodies).toEqual([]);
     });
 
-    it('E11 a day pasted in another form is refused', async () => {
+    it('E29 a day pasted in another form is refused', async () => {
       const bodies = await openEditDated();
       await userEvent.clear(box(START));
       await userEvent.click(box(START));
@@ -609,7 +609,7 @@ describe('Danh mục › Dự án (FIN-02 UC 4.15)', () => {
       expect(bodies).toEqual([]);
     });
 
-    it('R05, H04 adding a project with a wrong start adds none, with 29/02 of a leap year one', async () => {
+    it('R51, H26 adding a project with a wrong start adds none, with 29/02 of a leap year one', async () => {
       renderProjects();
       const bodies = recordSaves();
       const dialog = await openAdd();
@@ -627,7 +627,7 @@ describe('Danh mục › Dự án (FIN-02 UC 4.15)', () => {
       expect(bodies[0]).toMatchObject({ startDate: '2028-02-29' });
     });
 
-    it('R07, E03 two wrong dates have two sentences, and each goes when its box is right', async () => {
+    it('R53, E27 two wrong dates have two sentences, and each goes when its box is right', async () => {
       const bodies = await openEditDated();
       await retypeDay(box(START), '31/06/2027');
       await retypeDay(box(END), '31/04/2027');
@@ -644,7 +644,7 @@ describe('Danh mục › Dự án (FIN-02 UC 4.15)', () => {
       expect(bodies).toEqual([]);
     });
 
-    it('H05 a day picked in the calendar clears the sentence and is saved', async () => {
+    it('H27 a day picked in the calendar clears the sentence and is saved', async () => {
       // The day picked is today, which is after this start.
       const bodies = await openEditDated({ ...DATED, startDate: '2020-01-01' });
       await retypeDay(box(END), '31/06/2027');
@@ -660,7 +660,7 @@ describe('Danh mục › Dự án (FIN-02 UC 4.15)', () => {
       await waitFor(() => expect(bodies).toHaveLength(1));
     });
 
-    it('H02, H04 empty boxes and 29/02 of a leap year are saved', async () => {
+    it('H25, H26 empty boxes and 29/02 of a leap year are saved', async () => {
       const bodies = await openEditDated();
       await retypeDay(box(START), '');
       await retypeDay(box(END), '29/02/2028');

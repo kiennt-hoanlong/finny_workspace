@@ -1174,7 +1174,7 @@ describe('Danh mục › Đánh số chứng từ (FIN-02 UC 4.17)', () => {
     });
   });
 
-  describe('a date that does not exist (US-18 R11, MSG-CHUNG-16)', () => {
+  describe('a date that does not exist (US-08 R60, MSG-CHUNG-16)', () => {
     it('is refused under "Hiệu lực từ ngày" of Thiết lập', async () => {
       const later: INumberingRow = {
         ...PC,

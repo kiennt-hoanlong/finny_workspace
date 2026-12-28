@@ -1,5 +1,5 @@
-Last run: 2026-12-25 (H33 đến H35, E25 đến E28, R40, R41 của TASK-1358; các case khác chạy 2026-12-10)
-Last synced: 2026-12-25
+Last run: 2026-12-28 (rà soát 28/12/2026: ô ngày không hợp lệ, case mới E31). Trước đó: 2026-12-25 (H33 đến H35, E25 đến E28, R40, R41 của TASK-1358; các case khác chạy 2026-12-10)
+Last synced: 2026-12-28
 
 <!-- Mode: Mixed -->
 <!-- Nguồn: docs/product/release-0/fin-01/uc-4-06-khai-bao-phap-nhan.md, uc-4-07-khai-bao-phong-ban.md, sequences.md biểu đồ 13, 14, 15 -->
@@ -115,6 +115,7 @@ Dữ liệu chung: dữ liệu của script cài đặt (Hoàn Long = HL, Mindra
 | E26 | Issue #129 | TASK-1358. 45 mốc, đã bấm "Xem thêm" (đang hiện 40); nhập Từ ngày rồi Enter. Làm ở cả pháp nhân và phòng ban. Kiểm: test frontend | Danh sách về 20 mốc mới nhất trong khoảng ngày; còn mốc cũ hơn thì có lại nút | PASS |
 | E27 | Đồng thời, FIN-21 UC-03 A1 | TASK-1358. 45 mốc, người xem đang ở 20 mốc đầu; người khác sửa tên pháp nhân (phòng ban); người xem bấm "Xem thêm" hai lần, rồi mở lại lịch sử. Kiểm: e2e | Hai lần thêm ra 20 và 5 mốc, không mốc nào lặp hay sót, tổng vẫn 45; mở lại thì mốc mới ở trên cùng | PASS |
 | E28 | Bảng 3.8 | TASK-1358. Lịch sử không có mốc nào; rồi nhập một khoảng ngày không có thay đổi. Làm ở cả pháp nhân và phòng ban. Kiểm: test frontend | Lần đầu "Chưa có thay đổi nào"; lần sau "Không có thay đổi nào trong khoảng ngày đã chọn"; không có bảng, không có nút "Xem thêm" | PASS |
+| E31 | MSG-CHUNG-16, ô lọc (rà soát 28/12/2026) | Lịch sử thay đổi của pháp nhân và của phòng ban (DateRange): gõ Đến ngày 31/06/2027, rời ô | Không gọi máy chủ theo từng phím; bảng giữ kết quả không lọc đầu đó; câu dưới ô Đến ngày | PASS |
 | R40 | Bảng 3.8, MSG-CHUNG-16 | TASK-1358. Ở lịch sử của pháp nhân và của phòng ban: nhập Từ ngày sau Đến ngày; rồi nhập ngày không có thật (31/31/2027). Kiểm: test frontend, app thật | Câu "Ngày bắt đầu phải trước hoặc bằng ngày kết thúc. Hãy chọn lại"; câu "Từ ngày không hợp lệ. Hãy nhập ngày dạng dd/mm/yyyy"; danh sách giữ nguyên, không gọi API | PASS |
 | R41 | MSG-CHUNG-35 | TASK-1358. API lịch sử của pháp nhân và của phòng ban trả lỗi khi mở; rồi trả lỗi ở lần bấm "Xem thêm"; bấm Tải lại. Kiểm: test frontend | Lỗi hiện tại chỗ của lịch sử kèm nút Tải lại, phần còn lại của trang vẫn dùng được; lỗi ở "Xem thêm" thì 20 mốc đã hiện còn nguyên; bấm Tải lại thì đọc tiếp được | PASS |
 
@@ -149,3 +150,5 @@ Lần chạy 2026-12-10 (database `finny_release`, dữ liệu `us07.*@mindra.vn
 - E14: hộp Sửa của Hoàn Long để ô Công ty mẹ trống, không khóa (B7), nhưng vẫn lưu được tên viết tắt.
 - E05, E09: chạy 3 vòng đồng thời. Không vòng nào vi phạm. Ở E05 việc hoạt động lại luôn thắng; ở vòng xóa của E09 việc thêm phòng ban con luôn thắng.
 - Câu tự đặt, chờ duyệt: tin "… vừa hoạt động lại pháp nhân Mindra Trung lúc …"; tin gộp hai thay đổi "… đổi kế toán trưởng của Mindra từ trống sang Kế toán trưởng Dung, đổi người đại diện theo pháp luật của Mindra từ trống sang Trưởng bộ phận QC Lan …"; nhãn lịch sử phòng ban "Đổi phòng ban cha", "Ngừng dùng", "Dùng lại"; câu 4a cho mã "Chưa nhập Mã pháp nhân. Hãy nhập đủ các trường bắt buộc" (theo mẫu câu của Tên).
+- Rà soát 28/12/2026, ô ngày không hợp lệ (phần chung ở FIN-02 US-02) (E31):
+  - Chỉ có test tự động. Ba bảng lịch sử thay đổi dùng ô ngày của `record-history` (#177): khi một ô sai thì đầu kia cũng chưa lọc và danh sách giữ nguyên.

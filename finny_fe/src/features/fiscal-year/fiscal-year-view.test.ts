@@ -103,7 +103,7 @@ describe('getBaseRegimeKey (QT-15 a)', () => {
     ['2025-12-31', 'regimeConverted'],
     ['2026-01-01', 'regime'],
     [null, 'regime'],
-    // A text that is no day reads as an empty box (US-18 E07).
+    // A text that is no day reads as an empty box (US-02 E34).
     ['01/13/2025', 'regime'],
   ])('E46 a year from %s reads %s', (startDate, key) => {
     expect(getBaseRegimeKey(startDate)).toBe(key);

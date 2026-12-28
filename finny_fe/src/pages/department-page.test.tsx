@@ -681,7 +681,7 @@ describe('department page', () => {
     );
   });
 
-  it('US-18 E14 narrows the history by no day that does not exist', async () => {
+  it('US-07 E31 narrows the history by no day that does not exist', async () => {
     const asked: string[] = [];
     server.use(
       http.get('*/api/backend/departments/:id/history', ({ request }) => {

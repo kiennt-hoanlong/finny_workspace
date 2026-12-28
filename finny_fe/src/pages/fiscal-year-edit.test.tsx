@@ -761,7 +761,7 @@ describe('Sửa năm tài chính (FIN-02 UC 4.3 luồng sửa)', () => {
     });
   });
 
-  describe('a date that does not exist (US-18, MSG-CHUNG-16)', () => {
+  describe('a date that does not exist (US-02, MSG-CHUNG-16)', () => {
     const DATED = { ...Y2025, taxNoticeDate: '2025-07-15' };
     const ISSUED = {
       ...DATED,
@@ -770,17 +770,17 @@ describe('Sửa năm tài chính (FIN-02 UC 4.3 luồng sửa)', () => {
     };
 
     it.each([
-      ['R01', 'Ngày thông báo', '31/06/2026'],
-      ['E02', 'Ngày thông báo', '31/0'],
-      ['R02', 'Ngày phát hành báo cáo tài chính năm', '31/06/2026'],
-      ['R03', 'Ngày bắt đầu', '31/06/2027'],
-      ['R04', 'Ngày kết thúc', '31/06/2028'],
+      ['R46', 'Ngày thông báo', '31/06/2026'],
+      ['E30', 'Ngày thông báo', '31/0'],
+      ['R47', 'Ngày phát hành báo cáo tài chính năm', '31/06/2026'],
+      ['R48', 'Ngày bắt đầu', '31/06/2027'],
+      ['R49', 'Ngày kết thúc', '31/06/2028'],
     ])('%s "%s" holding %s is refused, and nothing is saved', async (_id, label, text) => {
       const { db } = await openEdit(ISSUED);
       const bodies = answerUpdate(db);
 
       await retypeDay(field(label), text);
-      // As before: red once the box is left, the sentence only on "Lưu" (E01).
+      // As before: red once the box is left, the sentence only on "Lưu" (E29).
       expect(field(label)).toHaveAttribute('aria-invalid', 'true');
       expect(screen.queryByText(dayInvalidText(label))).not.toBeInTheDocument();
       await save();
@@ -790,7 +790,7 @@ describe('Sửa năm tài chính (FIN-02 UC 4.3 luồng sửa)', () => {
       expect(bodies).toEqual([]);
     });
 
-    it('H01, E04 an emptied box drops the sentence and takes the saved date off', async () => {
+    it('H32, E31 an emptied box drops the sentence and takes the saved date off', async () => {
       const { db } = await openEdit(DATED);
       const bodies = answerUpdate(db, { taxNoticeDate: null });
       await retypeDay(field('Ngày thông báo'), '31/06/2026');
@@ -805,7 +805,7 @@ describe('Sửa năm tài chính (FIN-02 UC 4.3 luồng sửa)', () => {
       expect(bodies[0]).toEqual({ expectedUpdatedAt: DATED.updatedAt, taxNoticeDate: null });
     });
 
-    it('H03 another real day is saved', async () => {
+    it('H33 another real day is saved', async () => {
       const { db } = await openEdit(DATED);
       const bodies = answerUpdate(db);
       await retypeDay(field('Ngày thông báo'), '16/07/2025');
@@ -818,14 +818,14 @@ describe('Sửa năm tài chính (FIN-02 UC 4.3 luồng sửa)', () => {
       });
     });
 
-    it('E06 the statements stay attached while the issue date cannot be read', async () => {
+    it('E33 the statements stay attached while the issue date cannot be read', async () => {
       await openEdit(ISSUED);
       await retypeDay(field('Ngày phát hành báo cáo tài chính năm'), '31/06/2026');
 
       expect(screen.getByRole('link', { name: 'bctc-2025.pdf' })).toBeInTheDocument();
     });
 
-    it('E09 another year fills both dates again over a text that is no day', async () => {
+    it('E36 another year fills both dates again over a text that is no day', async () => {
       await openEdit();
       await retypeDay(field('Ngày bắt đầu'), '31/06/2027');
       await retype('Năm', '2026');

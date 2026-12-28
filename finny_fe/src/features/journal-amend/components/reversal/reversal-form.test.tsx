@@ -242,7 +242,7 @@ describe('ReversalForm', () => {
     await waitFor(() => expect(router.state.location.pathname).toBe(journalEntryPath(entry.id)));
   });
 
-  it('US-18 R18 refuses a posting date that does not exist, asking no number for it', async () => {
+  it('FIN-02 US-02 R55 refuses a posting date that does not exist, asking no number for it', async () => {
     const sent: unknown[] = [];
     const asked: string[] = [];
     server.use(

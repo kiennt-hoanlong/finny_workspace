@@ -518,7 +518,7 @@ describe('employee pages (FIN-01 UC 4.8)', () => {
     expect(screen.queryByRole('button', { name: 'Hiện' })).not.toBeInTheDocument();
   });
 
-  describe('a date that does not exist (US-18 R14, MSG-CHUNG-16)', () => {
+  describe('a date that does not exist (US-09 R81, MSG-CHUNG-16)', () => {
     /** Every request that writes; none is answered with a success. */
     const recordWrites = () => {
       const urls: string[] = [];
@@ -604,7 +604,7 @@ describe('employee pages (FIN-01 UC 4.8)', () => {
       expect(bodies[0]).toMatchObject({ date: null, isResignationMistaken: true });
     });
 
-    it('E16 does not narrow the history, and is told under the box', async () => {
+    it('US-08 E95 does not narrow the history, and is told under the box', async () => {
       const asked: string[] = [];
       renderApp(RECORD, {
         handlers: [

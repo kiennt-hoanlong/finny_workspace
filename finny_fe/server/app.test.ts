@@ -145,7 +145,7 @@ describe('POST /api/auth/login', () => {
     });
   });
 
-  it('tells no cell at Hoàn Long for a backend from before the field (US-15 E04)', async () => {
+  it('tells no cell at Hoàn Long for a backend from before the field (FIN-02 US-01 E49)', async () => {
     server.use(
       http.post(`${API}/auth/login`, () =>
         HttpResponse.json({

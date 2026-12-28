@@ -138,7 +138,7 @@ const parameterChanged = {
 const PARAMETER_CHANGED =
   'Tham số Hạn khóa kỳ đã được Trần Thị B, Kế toán trưởng, đổi lúc 11:00 12/01/2027. Hãy tải lại trang để xem bản mới nhất';
 
-describe('a record saved since its dialog was opened (US-16, FIN-02 2.3 dòng 6)', () => {
+describe('a record saved since its dialog was opened (US-04, FIN-02 2.3 dòng 6)', () => {
   beforeEach(() => {
     stubModalDialogs();
   });
@@ -146,7 +146,7 @@ describe('a record saved since its dialog was opened (US-16, FIN-02 2.3 dòng 6)
   it.each([
     ['never saved', null],
     ['saved before', READ_AT],
-  ])('H16 a parameter %s: sends its version, stays open and says who changed it', async (_, at) => {
+  ])('H82 a parameter %s: sends its version, stays open and says who changed it', async (_, at) => {
     const { sent } = await openTab({ settings: makeSettings(false, at) }, parameterChanged);
     const dialog = await openDialog(LOCK_DAY);
     await retype(dialog, 'Giá trị mới', '15');
@@ -165,7 +165,7 @@ describe('a record saved since its dialog was opened (US-16, FIN-02 2.3 dòng 6)
     expect(screen.queryByText(/^Đã đổi tham số/)).not.toBeInTheDocument();
   });
 
-  it('H16 a CEO option: sends its version, stays open and says who changed it', async () => {
+  it('H82 a CEO option: sends its version, stays open and says who changed it', async () => {
     const { sent } = await openTab(
       { settings: makeSettings(false, READ_AT) },
       {
@@ -186,7 +186,7 @@ describe('a record saved since its dialog was opened (US-16, FIN-02 2.3 dòng 6)
     expect(screen.queryByText(/^Đã lưu lựa chọn/)).not.toBeInTheDocument();
   });
 
-  it('H17 a parameter read again behind its dialog still goes with the version of the dialog', async () => {
+  it('H83 a parameter read again behind its dialog still goes with the version of the dialog', async () => {
     const { db, sent, readAgain } = await openTab(
       { settings: makeSettings(false, READ_AT) },
       parameterChanged,
@@ -203,7 +203,7 @@ describe('a record saved since its dialog was opened (US-16, FIN-02 2.3 dòng 6)
     );
   });
 
-  it('H17 so does a policy choice', async () => {
+  it('H83 so does a policy choice', async () => {
     const { db, sent, readAgain } = await openTab(
       {},
       {
@@ -225,7 +225,7 @@ describe('a record saved since its dialog was opened (US-16, FIN-02 2.3 dòng 6)
     expect(sent).toEqual([expect.objectContaining({ value: '36', expectedUpdatedAt: READ_AT })]);
   });
 
-  it('E15 a year someone else applied behind the dialog: nothing is sent, and it says so', async () => {
+  it('E74 a year someone else applied behind the dialog: nothing is sent, and it says so', async () => {
     const { db, sent, readAgain } = await openTab({ year: makeYear('36', null) }, parameterChanged);
     const dialog = await openDialog(MONTHS);
     db.year = makeYear('24', SAVED_AT);
@@ -241,7 +241,7 @@ describe('a record saved since its dialog was opened (US-16, FIN-02 2.3 dòng 6)
     expect(sent).toEqual([]);
   });
 
-  it('H18 with the confirmation on, the send dialog carries the version and tells the change', async () => {
+  it('H84 with the confirmation on, the send dialog carries the version and tells the change', async () => {
     const { db, sent, readAgain } = await openTab(
       { settings: makeSettings(true, READ_AT) },
       parameterChanged,
@@ -259,7 +259,7 @@ describe('a record saved since its dialog was opened (US-16, FIN-02 2.3 dòng 6)
     expect(sent).toEqual([expect.objectContaining({ value: 15, expectedUpdatedAt: READ_AT })]);
   });
 
-  describe('the confirmation switched while "Sửa tham số" is open (US-27 V13)', () => {
+  describe('the confirmation switched while "Sửa tham số" is open (US-04 V13)', () => {
     const switched = {
       code: EApiErrorCode.ControlSettingChanged,
       mentions: [CeoConfirmsThresholdChange, 'Nguyễn Văn Long', 'CEO', SAVED_AT],
@@ -269,7 +269,7 @@ describe('a record saved since its dialog was opened (US-16, FIN-02 2.3 dòng 6)
     const expectNoToast = () =>
       expect(screen.queryByText(/^(Đã đổi tham số|Đã gửi Tổng giám đốc)/)).not.toBeInTheDocument();
 
-    it('E10, E11 off when opened, on by now: keeps its form and its version, and says so', async () => {
+    it('E84, E85 off when opened, on by now: keeps its form and its version, and says so', async () => {
       const { db, sent, readAgain } = await openTab(
         { settings: makeSettings(false, null, 20, READ_AT) },
         switched,
@@ -290,7 +290,7 @@ describe('a record saved since its dialog was opened (US-16, FIN-02 2.3 dòng 6)
       expectNoToast();
     });
 
-    it('E10, E11 on when opened, off by now: still goes to the send dialog, which says so', async () => {
+    it('E84, E85 on when opened, off by now: still goes to the send dialog, which says so', async () => {
       const { db, sent, readAgain } = await openTab(
         { settings: makeSettings(true, null, 20, READ_AT) },
         switched,

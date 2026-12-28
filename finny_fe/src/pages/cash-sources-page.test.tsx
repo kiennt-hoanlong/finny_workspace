@@ -387,7 +387,7 @@ describe('Danh mục › Nguồn tiền (FIN-02 UC 4.16)', () => {
       };
       const openLink = (rows: ICashSource[], id: string) => openAt(rows, requestLink(id));
 
-      it('H08 of a source out of use sets the filter to "Ngừng dùng" and selects it', async () => {
+      it('H121 of a source out of use sets the filter to "Ngừng dùng" and selects it', async () => {
         openLink([TM, STOPPED], 'cs-vcb');
 
         expect(await rowOf('VCB-HL')).toHaveAttribute('aria-selected', 'true');
@@ -395,7 +395,7 @@ describe('Danh mục › Nguồn tiền (FIN-02 UC 4.16)', () => {
         expect(statusFilter()).not.toHaveTextContent(ALL_BUT_INACTIVE);
       });
 
-      it('E14 the user may turn the filter back: it is set on opening only', async () => {
+      it('E117 the user may turn the filter back: it is set on opening only', async () => {
         openLink([TM, STOPPED], 'cs-vcb');
         await rowOf('VCB-HL');
 
@@ -408,8 +408,8 @@ describe('Danh mục › Nguồn tiền (FIN-02 UC 4.16)', () => {
       });
 
       it.each([
-        ['E04 in use', VCB],
-        ['E15 waiting to be created', makeCashSource({ status: ECashSourceStatus.Pending })],
+        ['E115 in use', VCB],
+        ['E118 waiting to be created', makeCashSource({ status: ECashSourceStatus.Pending })],
       ])('%s: the filter stays and the source is selected', async (_case, source) => {
         const { reads } = openLink([TM, source], 'cs-vcb');
 
@@ -418,7 +418,7 @@ describe('Danh mục › Nguồn tiền (FIN-02 UC 4.16)', () => {
         expect(reads).toEqual([]);
       });
 
-      it('E05 of a source that is gone opens the list as usual, and says nothing', async () => {
+      it('E116 of a source that is gone opens the list as usual, and says nothing', async () => {
         openLink([TM], 'cs-gone');
 
         expect(await rowOf('TM-HL')).toHaveAttribute('aria-selected', 'false');
@@ -426,7 +426,7 @@ describe('Danh mục › Nguồn tiền (FIN-02 UC 4.16)', () => {
         expect(screen.queryByRole('alert')).not.toBeInTheDocument();
       });
 
-      it('E17 a source stopped since the list was last seen is found too', async () => {
+      it('E120 a source stopped since the list was last seen is found too', async () => {
         const rows = [TM, VCB];
         const { router } = openAt(rows, ROUTE);
         await rowOf('VCB-HL');
@@ -439,7 +439,7 @@ describe('Danh mục › Nguồn tiền (FIN-02 UC 4.16)', () => {
         expect(await rowOf('VCB-HL')).toHaveAttribute('aria-selected', 'true');
       });
 
-      it('E18 the filter turned back stays so after leaving and "Back", or F5', async () => {
+      it('E121 the filter turned back stays so after leaving and "Back", or F5', async () => {
         const { router } = openLink([TM, STOPPED], 'cs-vcb');
         await rowOf('VCB-HL');
         await userEvent.click(statusFilter());
@@ -456,7 +456,7 @@ describe('Danh mục › Nguồn tiền (FIN-02 UC 4.16)', () => {
         expect(rowOfNow('TM-HL')).toBeInTheDocument();
       });
 
-      it('E19 a source selected by a write, stopped since, turns no filter on "Back"', async () => {
+      it('E122 a source selected by a write, stopped since, turns no filter on "Back"', async () => {
         const rows = [TM, VCB];
         const { router } = openAt(rows, `${ROUTE}?source=cs-vcb`);
         await rowOf('VCB-HL');
@@ -473,7 +473,7 @@ describe('Danh mục › Nguồn tiền (FIN-02 UC 4.16)', () => {
       it.each([
         ['a kind', 'kind=CASH'],
         ['"Thiếu tệp"', 'missingFile=true'],
-      ])('E20 a list filtered by %s keeps its filters', async (_case, filter) => {
+      ])('E123 a list filtered by %s keeps its filters', async (_case, filter) => {
         openAt([TM, STOPPED], `${requestLink('cs-vcb')}&${filter}`);
 
         await rowOf('TM-HL');
@@ -482,14 +482,14 @@ describe('Danh mục › Nguồn tiền (FIN-02 UC 4.16)', () => {
         expect(rowOfNow('TM-HL')).toBeInTheDocument();
       });
 
-      it('E21 once followed, the address keeps the source and drops the mark of the link', async () => {
+      it('E124 once followed, the address keeps the source and drops the mark of the link', async () => {
         openLink([TM, VCB], 'cs-vcb');
         await rowOf('VCB-HL');
 
         await waitFor(() => expect(window.location.search).toBe('?source=cs-vcb'));
       });
 
-      it('E22 an address whose id is no id opens the list as usual, and says nothing', async () => {
+      it('E125 an address whose id is no id opens the list as usual, and says nothing', async () => {
         openLink([TM], 'abc');
         server.use(
           http.get('*/api/backend/cash-sources/:id', () =>
@@ -503,7 +503,7 @@ describe('Danh mục › Nguồn tiền (FIN-02 UC 4.16)', () => {
         expect(screen.queryByRole('button', { name: 'Tải lại' })).not.toBeInTheDocument();
       });
 
-      it('E16 a connection lost while the source is read is told, with "Tải lại"', async () => {
+      it('E119 a connection lost while the source is read is told, with "Tải lại"', async () => {
         openLink([TM, STOPPED], 'cs-vcb');
         server.use(
           http.get('*/api/backend/cash-sources/:id', () => HttpResponse.error(), { once: true }),

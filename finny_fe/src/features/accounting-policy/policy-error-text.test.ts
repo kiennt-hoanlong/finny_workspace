@@ -113,7 +113,7 @@ describe('getPolicyFieldErrorText (Lựa chọn bước 5)', () => {
   });
 });
 
-describe('a record saved since it was read (US-16 H15, MSG-CHUNG-02, 03)', () => {
+describe('a record saved since it was read (US-04 H81, MSG-CHUNG-02, 03)', () => {
   // 10:05 on 12/01/2027 in Vietnam.
   const AT = '2027-01-12T03:05:00.000Z';
   const NAME = 'Trần Thị B';
@@ -199,7 +199,7 @@ describe('a record saved since it was read (US-16 H15, MSG-CHUNG-02, 03)', () =>
   it.each([
     [ControlSettingChanged, [PeriodLockDeadlineDay, '', '', AT]],
     [PolicyChoiceChanged, [ToolAllocationMaxMonths, '2027', '', '', AT]],
-  ])('E06 %s: nobody to name', (code, mentions) => {
+  ])('E65 %s: nobody to name', (code, mentions) => {
     expect(textOf('vi', code, mentions)).toBe(
       'Dữ liệu đã được người khác thay đổi. Hãy tải lại trang',
     );

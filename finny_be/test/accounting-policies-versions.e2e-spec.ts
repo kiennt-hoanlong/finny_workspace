@@ -150,7 +150,7 @@ describe('Accounting policy choices changed since they were read (e2e)', () => {
 
   afterAll(() => app.close());
 
-  it('H11 keeps the first save of a choice, naming who made it', async () => {
+  it('H78 keeps the first save of a choice, naming who made it', async () => {
     const t0 = await versionOf(ToolAllocationMaxMonths);
     expect(
       (await save(ktt1, ToolAllocationMaxMonths, '24', { expectedUpdatedAt: t0 })).status,
@@ -178,7 +178,7 @@ describe('Accounting policy choices changed since they were read (e2e)', () => {
     expect(again.status).toBe(200);
   });
 
-  it('H12 tells the caller they saved it themselves', async () => {
+  it('H79 tells the caller they saved it themselves', async () => {
     const t0 = await versionOf(ToolAllocationMaxMonths);
     await save(ktt1, ToolAllocationMaxMonths, '24', { expectedUpdatedAt: t0 });
 
@@ -191,7 +191,7 @@ describe('Accounting policy choices changed since they were read (e2e)', () => {
     });
   });
 
-  it('H13 every choice of an applied year has a version, a suggested one has none', async () => {
+  it('H80 every choice of an applied year has a version, a suggested one has none', async () => {
     const applied = await read();
     const suggested = await read(await openYear(2028));
 
@@ -200,7 +200,7 @@ describe('Accounting policy choices changed since they were read (e2e)', () => {
     expect(suggested.every(({ updatedAt }) => updatedAt === null)).toBe(true);
   });
 
-  it('E04 of two saves of one version at once, one is kept', async () => {
+  it('E63 of two saves of one version at once, one is kept', async () => {
     const t0 = await versionOf(ToolAllocationMaxMonths);
     const before = await traces();
 
@@ -217,7 +217,7 @@ describe('Accounting policy choices changed since they were read (e2e)', () => {
     );
   });
 
-  it('E09 a save of another choice does not stand in the way', async () => {
+  it('E68 a save of another choice does not stand in the way', async () => {
     const months = await versionOf(ToolAllocationMaxMonths);
     const threshold = await versionOf(FixedAssetThreshold);
     await save(ktt1, ToolAllocationMaxMonths, '24', { expectedUpdatedAt: months });
@@ -229,7 +229,7 @@ describe('Accounting policy choices changed since they were read (e2e)', () => {
     expect(reply.status).toBe(200);
   });
 
-  it('E12 tells when this choice was saved, not another one of the year', async () => {
+  it('E71 tells when this choice was saved, not another one of the year', async () => {
     const t0 = await versionOf(ToolAllocationMaxMonths);
     await save(ktt1, ToolAllocationMaxMonths, '24', { expectedUpdatedAt: t0 });
     const savedAt = (await lines())[0]?.occurredAt.toISOString();
@@ -245,7 +245,7 @@ describe('Accounting policy choices changed since they were read (e2e)', () => {
     expect(mentions[4]).toBe(savedAt);
   });
 
-  it('E16 a choice nobody saved since the year was applied names who applied it', async () => {
+  it('E75 a choice nobody saved since the year was applied names who applied it', async () => {
     const reply = await refused(() =>
       save(ktt2, ToolAllocationMaxMonths, '30', { expectedUpdatedAt: '2026-01-01T00:00:00.000Z' }),
     );
@@ -254,7 +254,7 @@ describe('Accounting policy choices changed since they were read (e2e)', () => {
     expect(reply.mentions[2]).toBe(KTT1);
   });
 
-  it('R01, R03, R04 refuses a save whose version is missing or is no instant', async () => {
+  it('R71, R73, R74 refuses a save whose version is missing or is no instant', async () => {
     const before = await traces();
     const versions = [
       {},
@@ -273,7 +273,7 @@ describe('Accounting policy choices changed since they were read (e2e)', () => {
     expect(await traces()).toEqual(before);
   });
 
-  it('R06 someone without the right is not told who changed it', async () => {
+  it('R76 someone without the right is not told who changed it', async () => {
     const t0 = await versionOf(ToolAllocationMaxMonths);
     await save(ktt1, ToolAllocationMaxMonths, '24', { expectedUpdatedAt: t0 });
     await allow(app, CompanyRole.MANAGER, [

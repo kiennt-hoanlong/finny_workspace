@@ -203,7 +203,7 @@ describe('ControlSettingsService', () => {
       expectNothingWritten();
     });
 
-    it('US-27 R21: with the confirmation off, a reason over 1.000 characters is refused', async () => {
+    it('US-04 R100: with the confirmation off, a reason over 1.000 characters is refused', async () => {
       settingsAre(false);
 
       const failure = await failureOf(
@@ -327,7 +327,7 @@ describe('ControlSettingsService', () => {
     });
   });
 
-  describe('a value saved since it was read (US-16, 2.3 dòng 6)', () => {
+  describe('a value saved since it was read (US-04, 2.3 dòng 6)', () => {
     const save = (expectedUpdatedAt: string | null, value = 15) =>
       service.changeParameter(
         user,
@@ -342,7 +342,7 @@ describe('ControlSettingsService', () => {
         meta: { target: ['companyId', 'key'] },
       });
 
-    it('H04: writes over the version that was read, and no other', async () => {
+    it('H71: writes over the version that was read, and no other', async () => {
       settingsAre(false, 20, SAVED_AT);
 
       await save(SAVED_AT.toISOString());
@@ -354,8 +354,8 @@ describe('ControlSettingsService', () => {
     });
 
     it.each([
-      ['H01 null, saved since', null],
-      ['H02 an older one', READ_AT],
+      ['H68 null, saved since', null],
+      ['H69 an older one', READ_AT],
     ])('%s: refuses, names who, writes nothing', async (_case, version) => {
       settingsAre(false, 20, SAVED_AT);
 
@@ -370,7 +370,7 @@ describe('ControlSettingsService', () => {
       expect(notifications.recordForAll).not.toHaveBeenCalled();
     });
 
-    it('H10: tells the CEO they saved the option themselves', async () => {
+    it('H77: tells the CEO they saved the option themselves', async () => {
       settingsAre(true, 5, SAVED_AT);
       staleRecords.describeChange.mockResolvedValue({ isOwn: true, mentions: [READ_AT] });
 
@@ -389,7 +389,7 @@ describe('ControlSettingsService', () => {
       });
     });
 
-    it('H06: sends no request made from an older version', async () => {
+    it('H73: sends no request made from an older version', async () => {
       settingsAre(true, 20, SAVED_AT);
 
       const failure = await failureOf(save(null));
@@ -398,7 +398,7 @@ describe('ControlSettingsService', () => {
       expect(approvals.submit).not.toHaveBeenCalled();
     });
 
-    it('E07: a request already waiting is told by the approvals, whatever the version', async () => {
+    it('E66: a request already waiting is told by the approvals, whatever the version', async () => {
       settingsAre(true, 20, SAVED_AT);
       approvals.findPending.mockResolvedValue([{ id: 'r-1' }]);
 
@@ -408,7 +408,7 @@ describe('ControlSettingsService', () => {
       expect(staleRecords.describeChange).not.toHaveBeenCalled();
     });
 
-    it('E01: a first save that loses the unique index is judged again', async () => {
+    it('E60: a first save that loses the unique index is judged again', async () => {
       settingsAre(false);
       tx.companyControlSetting.create.mockImplementationOnce(() => {
         settingsAre(false, 20, SAVED_AT);
@@ -421,7 +421,7 @@ describe('ControlSettingsService', () => {
       expect(prisma.serializable).toHaveBeenCalledTimes(2);
     });
 
-    it('R05: a version of a setting never saved is no version', async () => {
+    it('R75: a version of a setting never saved is no version', async () => {
       settingsAre(false);
 
       await expect(save(READ_AT)).rejects.toBeInstanceOf(BadRequestException);
@@ -429,7 +429,7 @@ describe('ControlSettingsService', () => {
     });
   });
 
-  describe('the confirmation switched since the parameter was read (US-27 V13)', () => {
+  describe('the confirmation switched since the parameter was read (US-04 V13)', () => {
     const save = (expectedConfirmationUpdatedAt: string | null) =>
       service.changeParameter(
         user,
@@ -439,8 +439,8 @@ describe('ControlSettingsService', () => {
       );
 
     it.each([
-      ['E01 off by now', false],
-      ['E02 on by now', true],
+      ['E77 off by now', false],
+      ['E78 on by now', true],
     ])('%s: names the switch, writes and sends nothing', async (_case, isConfirmOn) => {
       settingsAre(isConfirmOn, 20, null, SAVED_AT);
 
@@ -455,7 +455,7 @@ describe('ControlSettingsService', () => {
       expect(auditLog.record).not.toHaveBeenCalled();
     });
 
-    it('E23 tells the caller they switched it themselves', async () => {
+    it('E88 tells the caller they switched it themselves', async () => {
       settingsAre(false, 20, null, SAVED_AT);
       staleRecords.describeChange.mockResolvedValue({ isOwn: true, mentions: [READ_AT] });
 
@@ -465,14 +465,14 @@ describe('ControlSettingsService', () => {
       });
     });
 
-    it('E24 a request already waiting is told first', async () => {
+    it('E89 a request already waiting is told first', async () => {
       settingsAre(false, 20, null, SAVED_AT);
       approvals.findPending.mockResolvedValue([{ id: 'r-1' }]);
 
       expect((await failureOf(save(null)))?.code).toBe(EApiErrorCode.ApprovalTargetLocked);
     });
 
-    it.each([true, false])('H05, H06 the same switch lets it through (on: %p)', async (isOn) => {
+    it.each([true, false])('H94, H95 the same switch lets it through (on: %p)', async (isOn) => {
       settingsAre(isOn, 20, null, SAVED_AT);
 
       expect(await failureOf(save(SAVED_AT.toISOString()))).toBeUndefined();

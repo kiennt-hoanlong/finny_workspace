@@ -141,7 +141,7 @@ describe('Journal entries: drafts (e2e)', () => {
     await app.close();
   });
 
-  it('US-18 R20, R21: saves no day that does not exist, and keeps the ones it has', async () => {
+  it('FIN-02 US-02 R57, R58: saves no day that does not exist, and keeps the ones it has', async () => {
     const draft = await createDraft();
     const lines = consultingLines(books);
     const withDueDate = (dueDate: string) => lines.map((line) => ({ ...line, dueDate }));

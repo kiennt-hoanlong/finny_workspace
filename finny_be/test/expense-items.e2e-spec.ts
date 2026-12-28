@@ -544,7 +544,7 @@ describe('FIN-02 UC 4.8, 4.9: expense items', () => {
     expect(mentionsOf(bySelf)[0]).toBe('VP-THUE');
   });
 
-  it('US-16 H14 a save that changed only a required document is kept over a later one', async () => {
+  it('US-06 H35 a save that changed only a required document is kept over a later one', async () => {
     const { item } = await groupWithItem();
     const other = await createUser(app, {
       name: 'Phạm Thị Hai',

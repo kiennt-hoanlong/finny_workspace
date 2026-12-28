@@ -49,7 +49,7 @@ describe('DateRange', () => {
     expect(onChange).toHaveBeenLastCalledWith({ from: '2027-01-01', to: null });
   });
 
-  describe('a day that does not exist (US-18 E14)', () => {
+  describe('a day that does not exist (FIN-01 US-07 E31)', () => {
     const getFrom = () => screen.getByRole('textbox', { name: 'Từ ngày' });
 
     it('keeps the text in the box, says so once it is left, and hands over no such day', async () => {
@@ -87,7 +87,7 @@ describe('DateRange', () => {
       expect(onChange.mock.calls).toEqual([[{ from: '2027-06-30', to: null }]]);
     });
 
-    it('follows the day its owner sets, with no text left behind (US-18 E17)', async () => {
+    it('follows the day its owner sets, with no text left behind (FIN-03 US-01 E14)', async () => {
       const props = {
         fromLabel: 'Từ ngày',
         toLabel: 'Đến ngày',

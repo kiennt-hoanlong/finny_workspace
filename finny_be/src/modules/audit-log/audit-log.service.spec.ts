@@ -94,7 +94,7 @@ describe('AuditLogService.findLastChange', () => {
     );
   });
 
-  it('US-16 E12 narrows the lines by what the record asks for', async () => {
+  it('FIN-02 US-04 E71 narrows the lines by what the record asks for', async () => {
     const findFirst = jest.fn().mockResolvedValue(null);
     const tx = { auditLog: { findFirst } } as unknown as Prisma.TransactionClient;
     const match = { after: { path: ['key'], equals: 'K' } };

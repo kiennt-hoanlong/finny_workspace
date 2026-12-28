@@ -127,7 +127,7 @@ describe('composeCreateInput, composeUpdateInput', () => {
     ).not.toHaveProperty('postingLocked');
   });
 
-  it('US-23 H13: an edit goes with the version the account was read with', () => {
+  it('US-01 H73: an edit goes with the version the account was read with', () => {
     const account = makeAccount({ updatedAt: '2027-01-12T03:05:00.000Z' });
 
     expect(

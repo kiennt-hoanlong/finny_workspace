@@ -964,8 +964,8 @@ describe('Mở năm tài chính (FIN-02 UC 4.3 luồng chính)', () => {
     });
   });
 
-  describe('a date that does not exist (US-18, MSG-CHUNG-16)', () => {
-    it('R08 a required box left empty and a wrong date are both told on one "Lưu"', async () => {
+  describe('a date that does not exist (US-02, MSG-CHUNG-16)', () => {
+    it('R50 a required box left empty and a wrong date are both told on one "Lưu"', async () => {
       const { db } = await openForm();
       const bodies = answerCreate(db);
       await retypeDay(field('Ngày bắt đầu'), '');
@@ -1009,7 +1009,7 @@ describe('Mở năm tài chính (FIN-02 UC 4.3 luồng chính)', () => {
       expect(statements()).toHaveAttribute('type', 'file');
     });
 
-    it('E07 counts no period and picks no first period from a text that is no day', async () => {
+    it('E34 counts no period and picks no first period from a text that is no day', async () => {
       await openForm({ defaults: { ...firstYearDefaultsFixture, canChooseFirstPeriod: false } });
       expect(field('Kỳ đầu tiên dùng Finny')).toHaveValue('Kỳ 01/2026');
       await retypeDay(field('Ngày bắt đầu'), '01/13/2025');

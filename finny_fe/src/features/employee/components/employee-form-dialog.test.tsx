@@ -356,12 +356,12 @@ describe('EmployeeFormDialog', () => {
     });
   });
 
-  describe('a date that does not exist (US-18, MSG-CHUNG-16)', () => {
+  describe('a date that does not exist (US-09, MSG-CHUNG-16)', () => {
     const HIRE = 'Ngày vào làm';
     const RESIGNED = 'Ngày nghỉ việc';
     const nameNeeded = 'Chưa nhập Họ và tên. Hãy nhập Họ và tên';
 
-    it('R13 "Ngày vào làm" of a record is refused, and nothing is sent', async () => {
+    it('R80 "Ngày vào làm" of a record is refused, and nothing is sent', async () => {
       const bodies = answerSaves('/employees/:id');
       renderDialog({ employee: employeeDetailFixture });
       const dateBox = await screen.findByLabelText(HIRE);
@@ -378,7 +378,7 @@ describe('EmployeeFormDialog', () => {
       expect(bodies[0]).toMatchObject({ hireDate: null });
     });
 
-    it('R14 both dates of a prior leaver are told with the boxes left empty, at once', async () => {
+    it('R81 both dates of a prior leaver are told with the boxes left empty, at once', async () => {
       const bodies = answerSaves('/employees/prior-leavers');
       renderDialog();
       await userEvent.click(await box());
@@ -568,7 +568,7 @@ describe('EmployeeFormDialog', () => {
       expect(bodies[0]).not.toHaveProperty('resignationDate');
     });
 
-    it('E05 speaks English on the English screen', async () => {
+    it('FIN-02 US-02 E32 speaks English on the English screen', async () => {
       renderDialog({ employee: employeeDetailFixture, locale: 'en' });
       const dateBox = await screen.findByLabelText('Hire date');
       await retypeDay(dateBox, '31/06/2027');

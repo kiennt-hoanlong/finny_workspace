@@ -173,7 +173,7 @@ describe('FIN-02 UC 4.3: fiscal years and periods', () => {
 
   afterAll(() => app.close());
 
-  describe('a day that does not exist (US-18 R20, R21)', () => {
+  describe('a day that does not exist (US-02 R57, R58)', () => {
     const FIELDS = ['startDate', 'endDate', 'taxNoticeDate', 'fsIssuedOn'];
 
     it('opens no year with one, nor without its two dates', async () => {

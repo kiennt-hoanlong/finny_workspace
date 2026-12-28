@@ -43,7 +43,7 @@ describe('StaleRecordService (FIN-02 2.3 dòng 6)', () => {
     });
   });
 
-  it('US-16 E12 asks for the lines of a record of a company, logged under its own action', async () => {
+  it('FIN-02 US-04 E71 asks for the lines of a record of a company, logged under its own action', async () => {
     lastChange('other');
     const match = { after: { path: ['key'], equals: 'K' } };
     const asked = {

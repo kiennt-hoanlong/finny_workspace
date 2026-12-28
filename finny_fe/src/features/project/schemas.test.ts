@@ -57,10 +57,10 @@ describe('projectFormSchema (Bảng 4.15, 3b, 3c)', () => {
   });
 });
 
-describe('projectFormSchema, days that do not exist (US-18)', () => {
+describe('projectFormSchema, days that do not exist (US-07)', () => {
   const base = { ...EMPTY_PROJECT_FORM, code: 'DA', name: 'Kho' };
 
-  it('tells each of them, with whatever else is wrong, and does not compare them (R07, E10)', () => {
+  it('tells each of them, with whatever else is wrong, and does not compare them (R53, E28)', () => {
     expect(
       messagesOf(
         projectFormSchema.safeParse({

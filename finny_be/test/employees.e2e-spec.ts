@@ -106,7 +106,7 @@ describe('Employee records (e2e)', () => {
     ]);
   });
 
-  it('takes no day that does not exist, and keeps the saved one (US-18 R20, R21)', async () => {
+  it('takes no day that does not exist, and keeps the saved one (FIN-02 US-02 R57, R58)', async () => {
     const added = await createAs();
     const { id, updatedAt } = added.data as { id: string; updatedAt: string };
     const hr = await hrAtMindra();

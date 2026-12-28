@@ -74,7 +74,7 @@ const cells = (actions: TAction[]) =>
 
 interface IRenderOptions {
   actions?: TAction[];
-  /** The cells held at Hoàn Long, those of `actions` unless told; `null`: not sent (E04). */
+  /** The cells held at Hoàn Long, those of `actions` unless told; `null`: not sent (E49). */
   rootActions?: TAction[] | null;
   company?: IWorkingCompany;
   isAdministrator?: boolean;
@@ -900,7 +900,7 @@ describe('Hệ thống tài khoản (FIN-02 UC 4.1, 4.2)', () => {
     });
   });
 
-  describe('US-15: the control level of a shared account needs the right at Hoàn Long', () => {
+  describe('US-01: the control level of a shared account needs the right at Hoàn Long', () => {
     const LEVEL = 'Mức kiểm soát lập tay';
     const READ_ONLY = 'Chỉ người có quyền Đổi chính sách đổi được';
     const AT_MINDRA_ONLY: IRenderOptions = { company: mindraFixture, rootActions: [] };
@@ -948,7 +948,7 @@ describe('Hệ thống tài khoản (FIN-02 UC 4.1, 4.2)', () => {
       return bodies;
     };
 
-    it('H06 held at Mindra only: "Thêm" follows the scope chosen', async () => {
+    it('H55 held at Mindra only: "Thêm" follows the scope chosen', async () => {
       renderAccounts(AT_MINDRA_ONLY);
       const dialog = await openAdd();
       expectEditable(dialog, 'Nhạy cảm');
@@ -960,19 +960,19 @@ describe('Hệ thống tài khoản (FIN-02 UC 4.1, 4.2)', () => {
       expectEditable(dialog, 'Nhạy cảm');
     });
 
-    it('H07 held at Mindra only: "Sửa" of a shared account shows the level read only', async () => {
+    it('H56 held at Mindra only: "Sửa" of a shared account shows the level read only', async () => {
       renderAccounts(AT_MINDRA_ONLY);
 
       expectReadOnly(await openEdit('6417'), 'Nhạy cảm');
     });
 
-    it('H07 held at Mindra only: "Sửa" of an own account lets the level be chosen', async () => {
+    it('H56 held at Mindra only: "Sửa" of an own account lets the level be chosen', async () => {
       renderAccounts(AT_MINDRA_ONLY);
 
       expectEditable(await openEdit('13881'), 'Nhạy cảm');
     });
 
-    it('H08 held at both: a shared child is added with a stricter level', async () => {
+    it('H57 held at both: a shared child is added with a stricter level', async () => {
       const bodies = captureAdd();
       renderAccounts(AT_BOTH);
       const dialog = await openAdd();
@@ -991,7 +991,7 @@ describe('Hệ thống tài khoản (FIN-02 UC 4.1, 4.2)', () => {
       ]);
     });
 
-    it('E01 a level chosen while "Riêng" is dropped with the scope, and not sent', async () => {
+    it('E46 a level chosen while "Riêng" is dropped with the scope, and not sent', async () => {
       const bodies = captureAdd();
       renderAccounts(AT_MINDRA_ONLY);
       const dialog = await openAdd();
@@ -1009,7 +1009,7 @@ describe('Hệ thống tài khoản (FIN-02 UC 4.1, 4.2)', () => {
     it.each([
       ['held at Mindra only', AT_MINDRA_ONLY],
       ['held at both', AT_BOTH],
-    ])('E02 the level dropped does not come back with "Riêng" (%s)', async (_who, options) => {
+    ])('E47 the level dropped does not come back with "Riêng" (%s)', async (_who, options) => {
       renderAccounts(options);
       const dialog = await openAdd();
       await choose(dialog, LEVEL, 'Chặn');
@@ -1020,13 +1020,13 @@ describe('Hệ thống tài khoản (FIN-02 UC 4.1, 4.2)', () => {
       expectEditable(dialog, 'Nhạy cảm');
     });
 
-    it('E04 a server from before the field: a shared account is read only', async () => {
+    it('E49 a server from before the field: a shared account is read only', async () => {
       renderAccounts({ rootActions: null });
 
       expectReadOnly(await openEdit('6417'), 'Nhạy cảm');
     });
 
-    it('E04 a server from before the field: an own account is still editable', async () => {
+    it('E49 a server from before the field: an own account is still editable', async () => {
       renderAccounts({ rootActions: null });
 
       expectEditable(await openEdit('13881'), 'Nhạy cảm');
@@ -1038,19 +1038,19 @@ describe('Hệ thống tài khoản (FIN-02 UC 4.1, 4.2)', () => {
       rootActions: ALL,
     };
 
-    it('E06 held at Hoàn Long only: the level of a shared account can be chosen in Mindra', async () => {
+    it('E51 held at Hoàn Long only: the level of a shared account can be chosen in Mindra', async () => {
       renderAccounts(AT_HOAN_LONG_ONLY);
 
       expectEditable(await openEdit('6417'), 'Nhạy cảm');
     });
 
-    it('E06 held at Hoàn Long only: the level of an own account of Mindra is read only', async () => {
+    it('E51 held at Hoàn Long only: the level of an own account of Mindra is read only', async () => {
       renderAccounts(AT_HOAN_LONG_ONLY);
 
       expectReadOnly(await openEdit('13881'), 'Nhạy cảm');
     });
 
-    it('E07 held at Hoàn Long only: "Thêm" opens the level with "Dùng chung"', async () => {
+    it('E52 held at Hoàn Long only: "Thêm" opens the level with "Dùng chung"', async () => {
       renderAccounts(AT_HOAN_LONG_ONLY);
       const dialog = await openAdd();
       expectReadOnly(dialog, 'Nhạy cảm');
@@ -1063,7 +1063,7 @@ describe('Hệ thống tài khoản (FIN-02 UC 4.1, 4.2)', () => {
       expectReadOnly(dialog, 'Nhạy cảm');
     });
 
-    it('E05 the right was lost at Hoàn Long meanwhile: 3c is told on the form, no password asked', async () => {
+    it('E50 the right was lost at Hoàn Long meanwhile: 3c is told on the form, no password asked', async () => {
       const patched = vi.fn();
       server.use(http.patch('*/api/backend/accounts/:id', patched));
       renderAccounts(AT_BOTH);

@@ -329,7 +329,7 @@ describe('FIN-02 UC 4.15: projects and their sub items', () => {
   });
 
   describe('projects', () => {
-    it('US-18 R20: a day that does not exist adds nothing and leaves the saved dates', async () => {
+    it('US-02 R57: a day that does not exist adds nothing and leaves the saved dates', async () => {
       const project = await newProject();
       const wrong = ['startDate', 'endDate'].flatMap((field) =>
         [...UNREAL_DAYS, ''].map((day) => ({ [field]: day })),
