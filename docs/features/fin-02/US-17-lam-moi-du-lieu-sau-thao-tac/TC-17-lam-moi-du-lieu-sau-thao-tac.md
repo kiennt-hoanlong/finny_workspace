@@ -12,7 +12,7 @@ Case phụ thuộc câu hỏi của story: H14, H15 (câu 2); E17, E18 (câu 3).
 | --- | --- | --- | --- |
 | Điểm vào | Bốn phát hiện của bản rà soát: V12, V15, V18, T14 (ba ý) | 6/6 | H01, H02, H03, H06, H07, H08, H14 |
 | Bảng quyết định | Lệnh ghi (17 dòng của bảng phụ thuộc ở plan) × màn hình khác hiện dữ liệu lấy từ nó | 12/17 dòng có màn hình dùng ở Release 0, mỗi dòng ít nhất một cặp; đủ 17 dòng ở R04 | H01 đến H09, H11, H13, R04 |
-| Phân vùng | Query: đang hiện, không hiện, cố ý đứng yên (8 loại), vừa bị xóa | 4/4 | E01 đến E06, E13 |
+| Phân vùng | Query: đang hiện, không hiện, cố ý đứng yên (10 loại), vừa bị xóa | 4/4 | E01 đến E06, E13 |
 | Phân vùng | Mutation: ghi thành công, ghi bị từ chối. Mutation không ghi (kiểm, xuất) không gọi hàm nên không có case | 2/2 | H01 đến H13, E16, R05 |
 | Đồng thời | Hai lệnh ghi liên tiếp; lần đọc đang chạy (bốn ca); đọc trùng của chính màn hình | 3/3 | E07, E08, E12 |
 | Phụ thuộc lỗi | Đọc lại lỗi 500 ở màn đang xem, ở màn khác | 2/2 | R01, R02 |
