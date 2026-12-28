@@ -1,4 +1,6 @@
-import type { IAccountView } from '@finny/shared';
+import { dueDateCreditDaysField, hasDueDateField } from '@finny/shared';
+
+import type { EAccountDueDateSource, IAccountView } from '@finny/shared';
 
 import type { TEntrySideFormValues } from '../../form-schemas';
 
@@ -35,7 +37,7 @@ export const getLineUsage = (account: IAccountView | undefined): ILineUsage =>
         department: account.requiresDepartment,
         expenseItem: account.requiresExpenseItem,
         fundSource: account.requiresCashSource,
-        dueDate: account.tracksPartner,
+        dueDate: hasDueDateField(account.dueDateSource),
       }
     : NO_USAGE;
 
@@ -73,20 +75,17 @@ const addDays = (day: string, days: number): string => {
 };
 
 /**
- * The due date a partner brings to a row of 131 or 331: the document date plus the days the
- * partner is given. `null` where the partner sets no term, or the row is of another account.
+ * The due date a partner brings to a row whose account auto-fills from credit days: the document
+ * date plus the days the partner is given. `null` for manual, no source, or no term.
  */
 export const getDueDateOfPartner = (
-  accountCode: string,
+  dueDateSource: EAccountDueDateSource | null,
   documentDate: string | null,
   partner: ICreditDays,
 ): string | null => {
-  const getDays = (): number | null => {
-    if (accountCode.startsWith(RECEIVABLE_PREFIX)) return partner.receivableCreditDays;
-    if (accountCode.startsWith(PAYABLE_PREFIX)) return partner.payableCreditDays;
-    return null;
-  };
-  const days = getDays();
+  const field = dueDateCreditDaysField(dueDateSource);
+  if (field === null) return null;
+  const days = partner[field];
   return documentDate === null || days === null ? null : addDays(documentDate, days);
 };
 

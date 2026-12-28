@@ -2,6 +2,7 @@ import { JOURNAL_LINES_MIN } from '@finny/shared';
 import { useFieldArray, useWatch } from 'react-hook-form';
 
 import { EMPTY_ENTRY_LINE } from '../../form-schemas';
+import { POSTING_ACCOUNT_FILTER, useAccountOptions } from '../pickers';
 import { compactEntryLines } from './entry-input';
 import { isForeignLine, toForeignState } from './foreign-line';
 import { getDueDateOfPartner, getLineUsage, keepUsedBoxes } from './line-usage';
@@ -19,6 +20,7 @@ export type TEntryFormApi = UseFormReturn<TEntryFormValues>;
  */
 export const useEntryLines = (form: TEntryFormApi) => {
   const { control, getValues, setValue } = form;
+  const { findAccount } = useAccountOptions(POSTING_ACCOUNT_FILTER);
   // After a first save the rows are checked again as they change, so a fixed row loses its mark.
   const { isSubmitted } = form.formState;
   // `rowKey`, not the default `id`: a saved line has an `id` of its own.
@@ -52,7 +54,11 @@ export const useEntryLines = (form: TEntryFormApi) => {
     changePartner: (index: number, partner: IPartnerListItem | null): void => {
       const line = getValues(`lines.${index}`);
       const ownDueDate = partner
-        ? getDueDateOfPartner(line.account?.code ?? '', getValues('documentDate'), partner)
+        ? getDueDateOfPartner(
+            findAccount(line.account?.id ?? null)?.dueDateSource ?? null,
+            getValues('documentDate'),
+            partner,
+          )
         : null;
       change(index, {
         partner: partner ? { id: partner.id, code: partner.code, name: partner.name } : null,

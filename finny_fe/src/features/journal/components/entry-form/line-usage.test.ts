@@ -1,3 +1,5 @@
+import { EAccountDueDateSource } from '@finny/shared';
+
 import { makeAccount } from '@/test-utils';
 
 import { EMPTY_ENTRY_LINE } from '../../form-schemas';
@@ -8,6 +10,7 @@ const PAYABLE = makeAccount({
   tracksPartner: true,
   requiresDepartment: false,
   requiresExpenseItem: false,
+  dueDateSource: EAccountDueDateSource.PaymentTermPayable,
 });
 const PARTNER = { id: 'p-1', code: 'NCC001', name: 'Công ty Giấy Hoàng Long' };
 
@@ -49,15 +52,25 @@ describe('getDueDateOfPartner', () => {
   const terms = { receivableCreditDays: 15, payableCreditDays: 30 };
 
   it('adds the days of the side the account is on to the document date', () => {
-    expect(getDueDateOfPartner('331', '2027-01-12', terms)).toBe('2027-02-11');
-    expect(getDueDateOfPartner('1311', '2027-01-12', terms)).toBe('2027-01-27');
+    expect(getDueDateOfPartner(EAccountDueDateSource.PaymentTermPayable, '2027-01-12', terms)).toBe(
+      '2027-02-11',
+    );
+    expect(
+      getDueDateOfPartner(EAccountDueDateSource.PaymentTermReceivable, '2027-01-12', terms),
+    ).toBe('2027-01-27');
   });
 
-  it('brings nothing to another account, without a term or a document date', () => {
-    expect(getDueDateOfPartner('6427', '2027-01-12', terms)).toBeNull();
-    expect(getDueDateOfPartner('331', '2027-01-12', { ...terms, payableCreditDays: null })).toBe(
-      null,
-    );
-    expect(getDueDateOfPartner('331', null, terms)).toBeNull();
+  it('brings nothing for manual, no source, without a term or a document date', () => {
+    expect(
+      getDueDateOfPartner(EAccountDueDateSource.PaymentTermManual, '2027-01-12', terms),
+    ).toBeNull();
+    expect(getDueDateOfPartner(null, '2027-01-12', terms)).toBeNull();
+    expect(
+      getDueDateOfPartner(EAccountDueDateSource.PaymentTermPayable, '2027-01-12', {
+        ...terms,
+        payableCreditDays: null,
+      }),
+    ).toBeNull();
+    expect(getDueDateOfPartner(EAccountDueDateSource.PaymentTermPayable, null, terms)).toBeNull();
   });
 });

@@ -240,6 +240,7 @@ export class JournalEntryCheckService {
         tracksFundSource: account?.requiresCashSource ?? false,
         fundSourceCurrency: fundSource?.currencyCode ?? null,
         isProjectCost: expenseItem?.isProjectCost ?? false,
+        dueDateSource: account?.dueDateSource ?? null,
       };
     };
     const rounded = applyRounding(header.lines.map((line) => normalizeLine(line, contextOf(line))));

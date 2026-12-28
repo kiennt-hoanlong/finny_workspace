@@ -1,4 +1,4 @@
-import { EExchangeRateType } from '@finny/shared';
+import { EAccountDueDateSource, EExchangeRateType } from '@finny/shared';
 import {
   IJournalLineContext,
   normalizeLine,
@@ -33,6 +33,7 @@ const USD_BANK_ACCOUNT: IJournalLineContext = {
   tracksFundSource: true,
   fundSourceCurrency: 'USD',
   isProjectCost: false,
+  dueDateSource: null,
 };
 
 const EXPENSE_IN_DONG: IJournalLineContext = {
@@ -42,6 +43,7 @@ const EXPENSE_IN_DONG: IJournalLineContext = {
   tracksFundSource: false,
   fundSourceCurrency: 'VND',
   isProjectCost: false,
+  dueDateSource: null,
 };
 
 describe('toDong (QT-15 i, QT-03 e)', () => {
@@ -127,17 +129,14 @@ describe('normalizeLine (UC 4.2 step 5)', () => {
   });
 
   it.each([
-    ['131', true],
-    ['3311', true],
-    ['1388', true],
-    ['13881', true],
-    ['244', true],
-    ['3388', true],
-    ['1381', false],
-    ['3383', false],
-    ['1121', false],
-  ])('account %s has a due date: %s', (accountCode, isKept) => {
-    expect(normalizeLine(FULL_LINE, { ...EXPENSE_IN_DONG, accountCode }).dueDate).toBe(
+    [EAccountDueDateSource.PaymentTermReceivable, true],
+    [EAccountDueDateSource.PaymentTermPayable, true],
+    [EAccountDueDateSource.PaymentTermManual, true],
+    [EAccountDueDateSource.AllocationSchedule, false],
+    [EAccountDueDateSource.TermDepositList, false],
+    [null, false],
+  ] as const)('dueDateSource %s keeps the due date: %s', (dueDateSource, isKept) => {
+    expect(normalizeLine(FULL_LINE, { ...EXPENSE_IN_DONG, dueDateSource }).dueDate).toBe(
       isKept ? '2027-02-14' : null,
     );
   });

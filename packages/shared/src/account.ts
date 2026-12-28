@@ -61,6 +61,21 @@ export const EAccountDueDateSource = {
 export type EAccountDueDateSource =
   (typeof EAccountDueDateSource)[keyof typeof EAccountDueDateSource];
 
+/** Whether the account has a due date field on its journal lines (Bảng 4.2b trường 16). */
+export const hasDueDateField = (source: EAccountDueDateSource | null): boolean =>
+  source === EAccountDueDateSource.PaymentTermReceivable ||
+  source === EAccountDueDateSource.PaymentTermPayable ||
+  source === EAccountDueDateSource.PaymentTermManual;
+
+/** Which credit-days field auto-fills the due date, or `null` for manual / no source. */
+export const dueDateCreditDaysField = (
+  source: EAccountDueDateSource | null,
+): 'receivableCreditDays' | 'payableCreditDays' | null => {
+  if (source === EAccountDueDateSource.PaymentTermReceivable) return 'receivableCreditDays';
+  if (source === EAccountDueDateSource.PaymentTermPayable) return 'payableCreditDays';
+  return null;
+};
+
 /** QT-81: how a hand-made journal line into the account is controlled, loosest first. */
 export const EManualControlLevel = {
   Free: 'FREE',
