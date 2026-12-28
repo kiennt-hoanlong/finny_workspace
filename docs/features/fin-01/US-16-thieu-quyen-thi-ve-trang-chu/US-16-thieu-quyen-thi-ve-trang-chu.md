@@ -3,7 +3,7 @@ user_story:
   id: US-16-thieu-quyen-thi-ve-trang-chu
   group: fin-01
   title: "Mở màn hình mình không có quyền thì được đưa về Trang chủ kèm câu báo"
-  status: IN_PROGRESS
+  status: DONE
   sources:
     use_case: docs/product/release-0/fin-01/uc-4-03-chuyen-phap-nhan-lam-viec.md
     latest_spec: "repo anhdt-mindra/finny-tai-lieu-ba, commit 22596f2 (25/12/2026), đọc lại ngày 2026-12-26: docs/r0-fin-01.md UC 4.3 bước 2b, mục 6 dòng 11, mục 7.1 dòng MSG-CHUNG-01 và MSG-CHUNG-13, QT-34 h, QT-33 d, QT-10a f; docs/r0-fin-02.md UC 4.1 4b; docs/r0-fin-03.md UC 4.1 4b, UC 4.2 1a; docs/r0-fin-13.md mục 2.1, UC 4.7 1a. Bản chép ở use_case còn là v2.39, chưa có bước 2b"
@@ -51,4 +51,4 @@ Còn hai câu:
    Why it matters: mục này đang hiện cho họ, nhưng trang không có ô nào để mở, nên bấm vào sẽ bị đưa về kèm hộp. Ma trận nạp sẵn không có vai trò nào rơi vào đây; chỉ xảy ra khi ma trận bị sửa.
    Best guess: ẩn mục đó tới khi có màn hình FIN-21. Chỉ ẩn lối vào, không đổi quyền.
 
-Last synced: 2026-12-26
+Last synced: 2026-12-28

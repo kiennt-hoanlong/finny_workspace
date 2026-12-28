@@ -6,6 +6,7 @@ export * from './hooks';
 export { useShowRefusal } from './refusal-context';
 export * from './use-change-password-form';
 export * from './use-password-confirmation';
+export * from './use-refused-reads';
 export * from './use-resigned-session';
 export * from './use-session-end';
 export * from './use-working-company';

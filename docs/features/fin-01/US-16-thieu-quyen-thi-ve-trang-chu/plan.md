@@ -1,6 +1,6 @@
 # Plan: thiếu quyền thì về Trang chủ (TASK-1383)
 
-Trạng thái: người dùng duyệt ngày 2026-12-26; PR 1, PR 2 đã làm, PR 3 chưa. Đọc trên `origin/develop` c88c1d35.
+Trạng thái: người dùng duyệt ngày 2026-12-26; PR 1, PR 2, PR 3 đã làm. Đọc trên `origin/develop` c88c1d35.
 
 Ba PR nối tiếp, chỉ frontend. Không migration, không đổi API, không đổi quyền. Máy chủ vẫn là nơi chặn thật.
 
@@ -122,3 +122,17 @@ Mỗi PR chạy `pnpm lint`, `type-check`, `test:ci`, `i18n:check`, và kiểm t
 
 - `ForbiddenState` và hai `AccountingRefusal` còn lại: các chỗ xử lý 403 khi đọc dữ liệu vẫn dùng, PR 3 xét tiếp.
 - Câu riêng cho vai trò Quản trị ở trang thêm, sửa đối tác xét ngay ở `PartnerPagesLayout`, vì ma trận nạp sẵn không cho vai trò này ô Xem FIN-03 nên họ dừng ở cổng ngoài.
+
+## Thiết kế PR 3 (người dùng chọn phương án A ngày 2026-12-28)
+
+Khi máy chủ từ chối một lần đọc của trang, trình duyệt đọc lại `GET /auth/me` đúng một lần. Không đổi API.
+
+| Kết quả đọc lại | Xử lý |
+| --- | --- |
+| Cùng pháp nhân | Cập nhật phiên: menu và nút theo quyền mới; mất ô của trang thì `PermissionGate` đưa về Trang chủ kèm hộp, không báo thêm |
+| Pháp nhân khác (thẻ khác đã chuyển) | Thẻ giữ pháp nhân của mình. Trang không còn gì để hiện và pháp nhân mới không cho xem thì về Trang chủ. Trang có biểu mẫu, biểu mẫu chưa lưu hoặc hộp đang mở thì ở lại (UC 4.3 bước 3b) |
+| Đọc lại không được, hoặc vẫn còn ô của trang | Ở lại, câu báo tại chỗ như trước |
+
+Lệch so với việc số 10: không sửa từng `*-loader.tsx`, `*-screen.tsx`. Đọc lại ở một nơi (`features/auth/use-refused-reads.ts`, gọi trong `AppLayout`) rồi để cổng quyết định, nên các trang chưa phân biệt lỗi 403 cũng theo quy tắc, và một phần phụ của trang bị từ chối thì không đẩy người dùng ra. Câu báo tại chỗ có thể hiện thoáng qua trong lúc đọc lại quyền.
+
+Lần ghi bị từ chối không đọc lại quyền (R05).

@@ -7,11 +7,13 @@ import { checkSession, getSessionUser, getWorkingCompanies } from './api';
 import { SESSION_CHECK_TIMEOUT_MS } from './config';
 import { ESessionCheck } from './types';
 
-import type { ISessionEndNote, TSessionCheck } from './types';
+import type { ILostVisit, ISessionEndNote, TSessionCheck } from './types';
 
 export const authKeys = {
   all: ['auth'] as const,
   session: ['auth', 'session'] as const,
+  permissionCheck: ['auth', 'permission-check'] as const,
+  lostVisit: ['auth', 'lost-visit'] as const,
   companies: ['auth', 'companies'] as const,
   switchCompany: ['auth', 'switch-company'] as const,
   sessionEnd: ['auth', 'session-end'] as const,
@@ -108,3 +110,14 @@ const sessionCheckOptions = <TKey extends readonly string[]>(queryKey: TKey) =>
 export const pageCheckOptions = (visit: string) => sessionCheckOptions(authKeys.pageCheck(visit));
 
 export const quietCheckOptions = (visit: string) => sessionCheckOptions(authKeys.quietCheck(visit));
+
+/**
+ * The last page left with nothing to show because another tab moved the session to a company that
+ * closes it. Never fetched, only written (`use-refused-reads.ts`).
+ */
+export const lostVisitOptions = queryOptions<ILostVisit | null>({
+  queryKey: authKeys.lostVisit,
+  queryFn: skipToken,
+  staleTime: Infinity,
+  gcTime: Infinity,
+});

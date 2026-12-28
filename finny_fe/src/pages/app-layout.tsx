@@ -10,6 +10,7 @@ import {
   CompanySwitcher,
   LoginNotice,
   PasswordChangeGate,
+  useRefusedReads,
   UserMenu,
   WorkingCompanyNotice,
 } from '@/features/auth';
@@ -25,12 +26,14 @@ import type { TSidebarMode } from '@mindra-ui';
  * above the page. The sidebar starts expanded on Desktop and collapsed on Tablet; on Mobile the
  * header's menu button opens it as a drawer. It lists the modules the user may open at the
  * working company. Above the page go the notices of the login and of the working company.
+ * What the server refuses to a page is told here, to the menu and to the page alike.
  */
 export const AppLayout = () => {
   const { t } = useTranslation(['common', 'pendingApproval']);
   const location = useLocation();
   const modules = useSidebarModules();
   const approvalCount = usePendingApprovalCount();
+  useRefusedReads();
   const isTablet = useMediaQuery(BREAKPOINT_QUERIES.tablet);
   const isDesktop = useMediaQuery(BREAKPOINT_QUERIES.desktop);
   const [chosenMode, setChosenMode] = useState<TSidebarMode>();
