@@ -314,6 +314,39 @@ describe('FIN-02 UC 4.4: locking and reopening periods', () => {
       expect(await sequencesOf()).toEqual([]);
     });
 
+    it('US-25 R07 (mục 2.3 dòng 9): a reason sent straight over 1.000 characters is refused by its own code', async () => {
+      const refused = await lock(ktt, books.january.id, { reason: 'a'.repeat(1_001) });
+      const runs = await app.prisma.balanceReconciliationRun.count();
+      const kept = await periodRow(books.january.id);
+      const locked = await lock(ktt, books.january.id, { reason: ` ${'a'.repeat(1_000)} ` });
+      // Without the password: the reason is refused before it is asked.
+      const reopened = await reopen(ktt, books.january.id, 'a'.repeat(1_001), null);
+
+      expect([refused.status, codeOf(refused)]).toEqual([
+        400,
+        EApiErrorCode.PeriodLockReasonTooLong,
+      ]);
+      expect(kept.status).toBe(ELockStatus.Open);
+      expect(runs).toBe(0);
+      expect(locked.status).toBe(200);
+      expect([reopened.status, codeOf(reopened)]).toEqual([
+        400,
+        EApiErrorCode.PeriodLockReasonTooLong,
+      ]);
+      expect((await periodRow(books.january.id)).status).toBe(ELockStatus.Locked);
+      expect((await reopen(ktt, books.january.id, 'a'.repeat(1_000))).status).toBe(200);
+    });
+
+    it('US-25 R08: a reopening the CEO must confirm keeps the limit and the code of the send dialog', async () => {
+      await lock(ktt, books.january.id);
+      await issueStatements();
+
+      const refused = await reopen(ktt, books.january.id, 'a'.repeat(501), null);
+
+      expect([refused.status, codeOf(refused)]).toEqual([400, EApiErrorCode.ApprovalReasonTooLong]);
+      expect(await app.prisma.approvalRequest.count()).toBe(0);
+    });
+
     it('R07, R11, R33: no cell, another working company, a period of another company', async () => {
       const manager = await registerAt(app, books.company, [CompanyRole.MANAGER]);
       const other = await createCompany(app);

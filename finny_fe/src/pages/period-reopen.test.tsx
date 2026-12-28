@@ -172,6 +172,17 @@ describe('Mở lại kỳ (FIN-02 UC 4.4 luồng mở lại; Figma 743:101845)',
     expect(screen.getByRole('combobox', { name: 'Trạng thái' })).toHaveTextContent('Tất cả');
   });
 
+  it('US-25 R07 a reason the backend finds too long is told by its own sentence', async () => {
+    const { dialog } = await openReopen({
+      status: 400,
+      body: { code: EApiErrorCode.PeriodLockReasonTooLong },
+    });
+
+    await typeReasonAndReopen(dialog);
+
+    expect(await screen.findByText('Lý do tối đa 1.000 ký tự. Hãy rút gọn')).toBeInTheDocument();
+  });
+
   it('US-25 R06 a company gone inactive meanwhile is named (MSG-CHUNG-08)', async () => {
     const { dialog } = await openReopen({
       status: 403,

@@ -36,6 +36,12 @@ export const periodLockRefusal = {
       EApiErrorCode.PeriodReopenReasonRequired,
       'A reason is required to reopen the period',
     ),
+  reasonTooLong: () =>
+    new AppException(
+      HttpStatus.BAD_REQUEST,
+      EApiErrorCode.PeriodLockReasonTooLong,
+      'The reason is too long',
+    ),
   rule: ({ code, mentions }: IPeriodRefusal) =>
     conflict(code, 'The period cannot be reopened', mentions),
 };

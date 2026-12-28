@@ -171,7 +171,9 @@ export const periodLedgerCheckSchema = z.object({
  * The reason of "Khóa kỳ" (optional) and of "Mở lại kỳ" (required, 3a), up to 1.000 characters
  * (Bảng 4.4 row 3). Messages are keys of the `fiscalYear` namespace.
  */
-const periodReason = z.string().max(PERIOD_LOCK_REASON_MAX_LENGTH, 'periodLock.reasonTooLong');
+const periodReason = z
+  .string()
+  .max(PERIOD_LOCK_REASON_MAX_LENGTH, 'error.PERIOD_LOCK_REASON_TOO_LONG');
 
 export const periodLockFormSchema = z.object({ reason: periodReason });
 

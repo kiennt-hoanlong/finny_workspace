@@ -436,6 +436,8 @@ export const EApiErrorCode = {
   PeriodNotLastLocked: 'PERIOD_NOT_LAST_LOCKED',
   /** Mở lại 3a: no reason, or only spaces, in the dialog "Mở lại kỳ". */
   PeriodReopenReasonRequired: 'PERIOD_REOPEN_REASON_REQUIRED',
+  /** FIN-02 2.3 row 9: a reason of a lock or a reopening over 1.000 characters. */
+  PeriodLockReasonTooLong: 'PERIOD_LOCK_REASON_TOO_LONG',
   /** A file of a posted entry of a locked period neither comes nor goes (QT-11 f). */
   AttachmentPeriodLocked: 'ATTACHMENT_PERIOD_LOCKED',
   AttachmentReasonRequired: 'ATTACHMENT_REASON_REQUIRED',

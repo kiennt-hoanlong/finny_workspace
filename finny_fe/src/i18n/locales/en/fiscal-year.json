@@ -165,6 +165,7 @@
     "PERIOD_PRE_LOCKED": "Period {{period}} is before the first period on Finny and cannot be reopened. Choose a period from {{first}} on",
     "PERIOD_NOT_LAST_LOCKED": "Only the period locked last can be reopened. Reopen period {{period}} first",
     "PERIOD_REOPEN_REASON_REQUIRED": "No Reason entered. Enter a Reason",
+    "PERIOD_LOCK_REASON_TOO_LONG": "The reason is at most 1,000 characters. Please shorten it",
     "reopenForbidden": "You may not reopen periods at {{company}}. Contact an administrator"
   },
   "periodLock": {
@@ -199,7 +200,6 @@
     "reasonPlaceholder": "Add a note if needed",
     "reasonHint": "The ledger check code of the period is sent to the CEO in the control notice.",
     "reasonCut": "The reason is at most 1,000 characters; the extra was cut. Please check it",
-    "reasonTooLong": "The reason is at most 1,000 characters. Please shorten it",
     "failed": "Locking the period failed, nothing changed. Please try again",
     "unclassifiedNote": "Their indicators cannot be changed once the period is locked. Fix the indicators before locking",
     "unsettledTitle": "Account {{code}} still has a balance of {{balance}} not closed out",
