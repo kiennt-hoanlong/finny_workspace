@@ -60,7 +60,7 @@ describe('typed-pattern', () => {
     ['PC-##', 'PC-#', false],
     ['PC-##', 'PC-##1', false],
     ['', 'pC1{}-/._ ', false],
-  ])('US-21 R06 from "%s" to "%s" adds a character no pattern holds: %s', (before, after, adds) => {
+  ])('R49 from "%s" to "%s" adds a character no pattern holds: %s', (before, after, adds) => {
     expect(addsForeignCharacter(before, after)).toBe(adds);
   });
 });

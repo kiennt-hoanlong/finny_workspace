@@ -402,7 +402,7 @@ describe('Danh mục › Đánh số chứng từ (FIN-02 UC 4.17)', () => {
       ['with Sửa', [View, Create, Update, Delete]],
       ['without Sửa', [View]],
     ])(
-      'US-21 E06 at an inactive company tells no one %s to do anything (1a, 2a)',
+      'E37 at an inactive company tells no one %s to do anything (1a, 2a)',
       async (_who, actions) => {
         renderNumbering({ screen: { suggestedTypeCount: 4 }, actions, company: INACTIVE });
 
@@ -634,7 +634,7 @@ describe('Danh mục › Đánh số chứng từ (FIN-02 UC 4.17)', () => {
       expect(sent).toEqual([]);
     });
 
-    it('US-21 R06 takes no character a pattern cannot hold as it is typed', async () => {
+    it('R49 takes no character a pattern cannot hold as it is typed', async () => {
       renderNumbering();
       const dialog = await openSetup('Phiếu thu');
       const box = within(dialog).getByLabelText('Mẫu số');
@@ -647,7 +647,7 @@ describe('Danh mục › Đánh số chứng từ (FIN-02 UC 4.17)', () => {
       expect(box).toHaveValue('PC');
     });
 
-    it('US-21 a pasted text with such a character stays in the box and can be erased', async () => {
+    it('a pasted text with such a character stays in the box and can be erased', async () => {
       renderNumbering();
       const dialog = await openSetup('Phiếu thu');
       const box = within(dialog).getByLabelText('Mẫu số');
@@ -665,7 +665,7 @@ describe('Danh mục › Đánh số chứng từ (FIN-02 UC 4.17)', () => {
       ['paste', 'PC-##-001'],
       ['paste', '12345678901'],
       ['type', '1'],
-    ] as const)('US-21 R07 refuses Lưu while the box keeps %s "%s"', async (way, text) => {
+    ] as const)('R50 refuses Lưu while the box keeps %s "%s"', async (way, text) => {
       renderNumbering();
       const sent = answerWrite('put', 'setup', PT);
       const dialog = await openSetup('Phiếu thu');
@@ -687,7 +687,7 @@ describe('Danh mục › Đánh số chứng từ (FIN-02 UC 4.17)', () => {
       await waitFor(() => expect(sent).toHaveLength(1));
     });
 
-    it('US-21 R07 keeps the text not read while a part is inserted or removed', async () => {
+    it('R50 keeps the text not read while a part is inserted or removed', async () => {
       renderNumbering();
       const dialog = await openSetup('Phiếu thu');
       const box = within(dialog).getByLabelText('Mẫu số');
@@ -700,7 +700,7 @@ describe('Danh mục › Đánh số chứng từ (FIN-02 UC 4.17)', () => {
       expect(box).toHaveValue('##');
     });
 
-    it('US-21 R07 tells only that sentence of the pattern, and a way chosen settles it', async () => {
+    it('R50 tells only that sentence of the pattern, and a way chosen settles it', async () => {
       renderNumbering();
       const sent = answerWrite('put', 'setup', PT);
       const dialog = await openSetup('Phiếu thu');
@@ -721,7 +721,7 @@ describe('Danh mục › Đánh số chứng từ (FIN-02 UC 4.17)', () => {
       expect(sent[0]).not.toHaveProperty('patternUnread');
     });
 
-    it('US-21 E03 reads a number typed key by key, and tokens pasted, as before', async () => {
+    it('E34 reads a number typed key by key, and tokens pasted, as before', async () => {
       renderNumbering();
       const dialog = await openSetup('Phiếu thu');
       const box = within(dialog).getByLabelText('Mẫu số');
@@ -829,7 +829,7 @@ describe('Danh mục › Đánh số chứng từ (FIN-02 UC 4.17)', () => {
       ).toBeInTheDocument();
     });
 
-    it('US-21 H04 prints the fiscal year that holds the date, in the sample and in each way', async () => {
+    it('H42 prints the fiscal year that holds the date, in the sample and in each way', async () => {
       const later: INumberingRow = {
         ...PC,
         rules: [makeRule({ id: 'r-pc-2', prefix: 'PT', effectiveFrom: '2027-04-01' }), ...PC.rules],
@@ -847,7 +847,7 @@ describe('Danh mục › Đánh số chứng từ (FIN-02 UC 4.17)', () => {
       ]);
     });
 
-    it('US-21 E09 shows no sample number while the fiscal years are being read', async () => {
+    it('E39 shows no sample number while the fiscal years are being read', async () => {
       renderNumbering();
       server.use(http.get('*/api/backend/fiscal-years', async () => delay('infinite')));
       const dialog = await openSetup('Phiếu thu');
@@ -861,7 +861,7 @@ describe('Danh mục › Đánh số chứng từ (FIN-02 UC 4.17)', () => {
       expect(within(dialog).queryByText(/^Số ví dụ: /)).not.toBeInTheDocument();
     });
 
-    it('US-21 E09 says that the fiscal years could not be read, and reads them again', async () => {
+    it('E39 says that the fiscal years could not be read, and reads them again', async () => {
       const db = renderNumbering({ years: null });
       const dialog = await openSetup('Phiếu thu');
 
@@ -958,7 +958,7 @@ describe('Danh mục › Đánh số chứng từ (FIN-02 UC 4.17)', () => {
       ).toBeInTheDocument();
     });
 
-    it('US-21 E04, E05 follows the date to its fiscal year, or to the calendar one', async () => {
+    it('E35, E36 follows the date to its fiscal year, or to the calendar one', async () => {
       renderNumbering({ years: [APRIL_YEAR] });
       const dialog = await openChange();
       const date = within(dialog).getByLabelText('Ngày hiệu lực mới');
@@ -1089,7 +1089,7 @@ describe('Danh mục › Đánh số chứng từ (FIN-02 UC 4.17)', () => {
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     });
 
-    it('US-21 E06 a company made inactive meanwhile leaves Xóa 2a without its advice', async () => {
+    it('E37 a company made inactive meanwhile leaves Xóa 2a without its advice', async () => {
       const { queryClient } = renderNumbering();
       await press('Thao tác khác của Phiếu chi', await rowOf('Phiếu chi'));
       await userEvent.click(await screen.findByRole('menuitem', { name: 'Xóa' }));

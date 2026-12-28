@@ -211,7 +211,7 @@ describe('Loại chứng từ, the detail (FIN-02 UC 4.10 bước 2 to 6)', () =
       expect(await screen.findByText(sentence)).toBeInTheDocument();
     });
 
-    it('US-21 R06 the pattern box takes no character a pattern cannot hold', async () => {
+    it('R49 the pattern box takes no character a pattern cannot hold', async () => {
       renderType(null);
       const box = await screen.findByLabelText('Mẫu số gợi ý');
       await userEvent.type(box, 'P#C');
@@ -219,7 +219,7 @@ describe('Loại chứng từ, the detail (FIN-02 UC 4.10 bước 2 to 6)', () =
       expect(box).toHaveValue('PC');
     });
 
-    it('US-21 R07 refuses Lưu while the pattern box keeps a text not read, with every other field', async () => {
+    it('R50 refuses Lưu while the pattern box keeps a text not read, with every other field', async () => {
       const { db } = renderType(null);
       server.use(
         http.post('*/api/backend/voucher-types', async ({ request }) => {

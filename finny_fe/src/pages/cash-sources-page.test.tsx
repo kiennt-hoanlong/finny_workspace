@@ -262,7 +262,7 @@ describe('Danh mục › Nguồn tiền (FIN-02 UC 4.16)', () => {
         answer: () => HttpResponse.json({ code: EApiErrorCode.PermissionDenied }, { status: 403 }),
         text: 'Bạn không có quyền làm việc này. Hãy liên hệ quản trị viên',
       },
-    ])('US-21 E11 says why "Hiện" failed after $name, and asks again', async ({ answer, text }) => {
+    ])('E110 says why "Hiện" failed after $name, and asks again', async ({ answer, text }) => {
       renderSources({
         rows: [{ ...VCB, accountNumber: '********3456', isAccountNumberMasked: true }],
         actions: [View],
@@ -586,7 +586,7 @@ describe('Danh mục › Nguồn tiền (FIN-02 UC 4.16)', () => {
       });
     });
 
-    describe('US-21 the provider of an e-wallet (Bảng 4.16 dòng 5)', () => {
+    describe('the provider of an e-wallet (Bảng 4.16 dòng 5)', () => {
       const openWalletForm = async () => {
         renderSources();
         const checked: unknown[] = [];
@@ -610,7 +610,7 @@ describe('Danh mục › Nguồn tiền (FIN-02 UC 4.16)', () => {
         await screen.findByRole('dialog', { name: 'Gửi Tổng giám đốc xác nhận' });
       };
 
-      it('H02 sends the bank picked in the catalogue', async () => {
+      it('H115 sends the bank picked in the catalogue', async () => {
         const { dialog, box, checked } = await openWalletForm();
         await userEvent.type(box, 'viet');
         await userEvent.click(await screen.findByRole('option', { name: /Vietcombank/ }));
@@ -622,7 +622,7 @@ describe('Danh mục › Nguồn tiền (FIN-02 UC 4.16)', () => {
         ]);
       });
 
-      it('H03 keeps and sends a name typed that is no bank', async () => {
+      it('H116 keeps and sends a name typed that is no bank', async () => {
         const { dialog, box, checked } = await openWalletForm();
         await userEvent.type(box, 'MoMo');
         await userEvent.tab();
@@ -648,7 +648,7 @@ describe('Danh mục › Nguồn tiền (FIN-02 UC 4.16)', () => {
         expect(note).not.toBeInTheDocument();
       });
 
-      it('R05 tells a bank the backend refuses under the field', async () => {
+      it('R120 tells a bank the backend refuses under the field', async () => {
         const { dialog, box } = await openWalletForm();
         server.use(
           http.post('*/api/backend/cash-sources/check', () =>
@@ -663,10 +663,10 @@ describe('Danh mục › Nguồn tiền (FIN-02 UC 4.16)', () => {
     });
 
     it.each([
-      ['R03 the account number', ['accountNumber'], ['Số tài khoản']],
-      ['R04 the bank', ['bankId'], ['Ngân hàng']],
-      ['R04 both', ['bankId', 'accountNumber'], ['Ngân hàng', 'Số tài khoản']],
-    ])('US-21 3c is told under each field missing: %s', async (_case, fields, labels) => {
+      ['R118 the account number', ['accountNumber'], ['Số tài khoản']],
+      ['R119 the bank', ['bankId'], ['Ngân hàng']],
+      ['R119 both', ['bankId', 'accountNumber'], ['Ngân hàng', 'Số tài khoản']],
+    ])('3c is told under each field missing: %s', async (_case, fields, labels) => {
       renderSources();
       server.use(
         http.post('*/api/backend/cash-sources/check', () =>
@@ -686,7 +686,7 @@ describe('Danh mục › Nguồn tiền (FIN-02 UC 4.16)', () => {
       });
     });
 
-    describe('US-21 E08 a refusal goes once what it is about changes', () => {
+    describe('E108 a refusal goes once what it is about changes', () => {
       const saveRefused = async (fields: [string, EApiErrorCode][]): Promise<HTMLElement> => {
         renderSources();
         server.use(http.post('*/api/backend/cash-sources/check', () => refuseFields(fields)));
@@ -736,7 +736,7 @@ describe('Danh mục › Nguồn tiền (FIN-02 UC 4.16)', () => {
       });
     });
 
-    it('US-21 R01, E01 keeps the minus sign, and tells 3d and 3e each under its field', async () => {
+    it('R116, E106 keeps the minus sign, and tells 3d and 3e each under its field', async () => {
       renderSources();
       const checked: unknown[] = [];
       server.use(
@@ -1136,7 +1136,7 @@ describe('Danh mục › Nguồn tiền (FIN-02 UC 4.16)', () => {
       ]);
     });
 
-    it('US-21 R02 an edit takes a negative maximum to the backend, which refuses it there', async () => {
+    it('R117 an edit takes a negative maximum to the backend, which refuses it there', async () => {
       renderSources();
       const bodies: unknown[] = [];
       server.use(
@@ -1162,7 +1162,7 @@ describe('Danh mục › Nguồn tiền (FIN-02 UC 4.16)', () => {
       ['picked', { id: 'bk-1', shortName: 'Vietcombank' }, null, 'Vietcombank'],
       ['typed', null, 'MoMo', 'MoMo'],
     ])(
-      'US-21 E02 the provider of a confirmed e-wallet, %s, is read only and sent back as it was',
+      'E107 the provider of a confirmed e-wallet, %s, is read only and sent back as it was',
       async (_case, bank, walletProvider, shown) => {
         const wallet = { ...VCB, kind: ECashSourceKind.EWallet, bank, walletProvider };
         renderSources({ rows: [wallet] });
