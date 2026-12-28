@@ -3,8 +3,8 @@ import { useState } from 'react';
 import { EAuditModule, EPermissionAction } from '@finny/shared';
 import { useTranslation } from 'react-i18next';
 
-import { ErrorState, ForbiddenState, ListSkeleton, PageTitle } from '@/components/common';
-import { AdminTabs, usePermission } from '@/features/access';
+import { ErrorState, ListSkeleton, PageTitle } from '@/components/common';
+import { AdminTabs, PermissionGate } from '@/features/access';
 import { CompanyList, CreateCompanyDialog, useCompanyListActionsQuery } from '@/features/company';
 import { Button, cn } from '@mindra-ui';
 
@@ -13,17 +13,10 @@ import styles from './admin-page.module.css';
 /** Placeholder rows while the list loads. */
 const LOADING_ROWS = 2;
 
-/**
- * FIN-01 UC 4.6, step 1 (Figma 822:11343): every company of the group, for a user with View on
- * FIN-01. "Thêm pháp nhân" shows when the backend says the user may add one (QT-32).
- */
-export const CompaniesPage = () => {
+const CompaniesContent = () => {
   const { t } = useTranslation('company');
-  const canView = usePermission(EAuditModule.Fin01, EPermissionAction.View);
   const canCreate = useCompanyListActionsQuery().data?.canCreate === true;
   const [isCreating, setIsCreating] = useState(false);
-
-  if (!canView) return <ForbiddenState />;
 
   return (
     <section className={styles.page}>
@@ -47,3 +40,13 @@ export const CompaniesPage = () => {
     </section>
   );
 };
+
+/**
+ * FIN-01 UC 4.6, step 1 (Figma 822:11343): every company of the group, for a user with View on
+ * FIN-01. "Thêm pháp nhân" shows when the backend says the user may add one (QT-32).
+ */
+export const CompaniesPage = () => (
+  <PermissionGate action={EPermissionAction.View} module={EAuditModule.Fin01}>
+    <CompaniesContent />
+  </PermissionGate>
+);

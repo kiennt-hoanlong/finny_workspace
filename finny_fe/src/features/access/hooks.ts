@@ -1,3 +1,5 @@
+import { useState } from 'react';
+
 import { hasPermission } from '@finny/shared';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useLocation } from 'react-router';
@@ -31,8 +33,20 @@ export const useWritePermission = (module: EAuditModule, action: EPermissionActi
 };
 
 /**
+ * Whether the page was open to the user at the address of now: if they may not see it any more, they
+ * lost it while using it and opened nothing, so there is no refusal to report (FIN-01 QT-34 h).
+ */
+export const useWasOpen = (isOpen: boolean): boolean => {
+  const { key } = useLocation();
+  const [openKey, setOpenKey] = useState<string | null>(null);
+  if (isOpen && openKey !== key) setOpenKey(key);
+  return openKey === key;
+};
+
+/**
  * FIN-01 NFR 11 for a page that needs one cell: whether the user may open it, `undefined` until
- * a signed-in session is read. When they may not, the server is told once, and logs the refusal.
+ * a signed-in session is read. When they may not, the server is told once, and logs the refusal; not
+ * when they lost the cell with the page open.
  */
 export const useScreenPermission = (
   module: EAuditModule,
@@ -41,22 +55,30 @@ export const useScreenPermission = (
   const { data: user } = useSessionQuery();
   const { pathname } = useLocation();
   const isAllowed = user ? hasPermission(user.permissions, module, action) : undefined;
+  const wasOpen = useWasOpen(isAllowed === true);
   useQuery({
     ...screenCheckOptions({ module, action, path: pathname }),
-    enabled: isAllowed === false,
+    enabled: isAllowed === false && !wasOpen,
   });
   return isAllowed;
 };
 
 /**
- * Whether the user takes part in a request to the CEO (FIN-21 UC 4.9 bước 4); `false` until the
- * session and the answer are read, and for someone who only has their profile.
+ * Whether the user takes part in a request to the CEO (FIN-21 UC 4.9 bước 4); `undefined` until the
+ * session and the answer are read, `false` when the answer failed and for someone who only has
+ * their profile. For whoever acts on a "no".
  */
-export const useIsApprovalParticipant = (): boolean => {
+export const useApprovalParticipation = (): boolean | undefined => {
+  const isSessionRead = useSessionQuery().data !== undefined;
   const isEnabled = useFrameDataEnabled();
-  const { data } = useQuery({ ...approvalAccessOptions(), enabled: isEnabled });
-  return isEnabled && data?.isVisible === true;
+  const { data, isError } = useQuery({ ...approvalAccessOptions(), enabled: isEnabled });
+  if (!isSessionRead) return undefined;
+  if (!isEnabled) return false;
+  return data?.isVisible ?? (isError ? false : undefined);
 };
+
+/** `useApprovalParticipation` for what only shows on a "yes". */
+export const useIsApprovalParticipant = (): boolean => useApprovalParticipation() === true;
 
 /** Reads again whether the user takes part in a request, once they sent one. */
 export const useRefreshApprovalAccess = (): (() => Promise<void>) => {

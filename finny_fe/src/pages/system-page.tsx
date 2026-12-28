@@ -3,15 +3,24 @@ import { useId } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, Navigate } from 'react-router';
 
-import { ForbiddenState, PageTitle } from '@/components/common';
+import { ListSkeleton, PageTitle } from '@/components/common';
 import { APP_PATHS } from '@/constants';
-import { useIsApprovalParticipant, useSystemSections } from '@/features/access';
+import {
+  RefusedScreen,
+  ResignedScreenReport,
+  useApprovalParticipation,
+  useSystemSections,
+  useWasOpen,
+} from '@/features/access';
 import { useSessionQuery } from '@/features/auth';
 import { Card, ChevronRightIcon, cn } from '@mindra-ui';
 
 import styles from './system-page.module.css';
 
 import type { ISystemSection, ISystemTile } from '@/constants';
+
+/** Placeholder rows while it is not known where a user without a tile goes. */
+const LOADING_ROWS = 2;
 
 const SystemTile = ({ tile }: { tile: ISystemTile & { path: string } }) => {
   const { t } = useTranslation('common');
@@ -71,14 +80,25 @@ const SystemSection = ({ section }: { section: ISystemSection }) => {
 export const SystemPage = () => {
   const { t } = useTranslation('common');
   const sections = useSystemSections();
-  const isApprovalParticipant = useIsApprovalParticipant();
+  const isApprovalParticipant = useApprovalParticipation();
+  const wasOpen = useWasOpen(sections.length > 0);
   const company = useSessionQuery().data?.activeCompany;
 
   // A CEO or a requester who may view no screen of the overview has one way on: their requests.
   if (sections.length === 0 && isApprovalParticipant) {
     return <Navigate replace to={APP_PATHS.ceoApprovals} />;
   }
-  if (sections.length === 0) return <ForbiddenState />;
+  if (sections.length === 0 && isApprovalParticipant === undefined) {
+    return <ListSkeleton rows={LOADING_ROWS} />;
+  }
+  if (sections.length === 0) {
+    return (
+      <>
+        {wasOpen ? null : <ResignedScreenReport />}
+        <RefusedScreen />
+      </>
+    );
+  }
 
   return (
     <div className={styles.page}>
