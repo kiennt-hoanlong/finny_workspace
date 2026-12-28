@@ -3,7 +3,7 @@ user_story:
   id: US-27-tham-so-va-xac-nhan-tong-giam-doc
   group: fin-02
   title: "Tham số kiểm soát và xác nhận của Tổng giám đốc: sửa chín lỗi của đợt rà soát 28/12/2026 (V3, V4, V5 phần tham số, V13, V16, V17, V19, V27, T5)"
-  status: IN_PROGRESS # PR A đã code, chưa review; PR B (V13) chưa làm
+  status: DONE # PR A #208; PR B review PASS
   sources:
     use_case: docs/product/release-0/fin-02/uc-4-07-khai-bao-quy-che-va-lua-chon-chinh-sach-ke-toan.md
     use_case_khac: "docs/product/release-0/fin-21/uc-4-09-xac-nhan-thay-doi-nhay-cam.md (bước 5, 6e, Bảng 4.9b dòng 10); docs/product/release-0/fin-02/uc-4-16-khai-bao-nguon-tien.md (bước 1)"
@@ -12,17 +12,17 @@ user_story:
     review: "/home/user/ra-soat-fin-02.md (bản rà soát 28/12/2026, số dòng theo b11ffe7a); đối chiếu lại trên ce0c2bb1 ở plan.md"
     figma: "không có khung mới; hộp Sửa tham số 1475:292451"
   tasky: chưa có
-  in_scope: "Màn Chính sách kế toán, thẻ Lựa chọn chính sách, nhóm Tham số kiểm soát và Lựa chọn của Tổng giám đốc: nút Sửa, Rút đề nghị, hộp Sửa tham số (ô Lý do, câu báo, kết quả khi lựa chọn xác nhận vừa đổi). Ô Lý do của hộp sửa lựa chọn chính sách (cùng lỗi V27, mục 2.3 dòng 9). Chi tiết yêu cầu ở Xác nhận của Tổng giám đốc: đường dẫn Mở bản ghi đích của tham số và nguồn tiền, câu của đề nghị tham số bị từ chối. Chia hai PR: PR A là mọi phần trừ V13; PR B là V13 (hộp Sửa tham số khi lựa chọn xác nhận vừa đổi), chưa làm."
-  out_of_scope: "Nguyên văn MSG-CHUNG-21 trong câu trả lời của máy chủ khi gửi thẳng lý do quá 1.000 ký tự: chưa đạt đặc tả, session điều phối giữ để trình chủ dự án (máy chủ đã từ chối và không lưu). Nút Rút đề nghị của nguồn tiền ở pháp nhân ngừng hoạt động (N7, ngoài Release 0, session điều phối giữ). Câu MSG-CHUNG-08 của hộp Khóa kỳ (period-error-text.ts, session khác giữ; hiện trạng ghi ở plan.md). Luồng Hủy, Esc, Back, hộp hỏi rời biểu mẫu (nhánh feature/FIN-02-C4-C6). Hộp xác nhận, hộp gửi Tổng giám đốc (giới hạn 500 ký tự của FIN-21 giữ nguyên). Câu dùng chung của lib/error-text.ts và common.json (PR #195). Làm mới sau thao tác (PR #202). Đổi schema database: không cần. Mở bản ghi đích của kỳ kế toán, năm tài chính. Yêu cầu của pháp nhân khác pháp nhân đang làm việc (ghi ở plan.md, chưa có story nhận: cần người quyết)."
+  in_scope: "Màn Chính sách kế toán, thẻ Lựa chọn chính sách, nhóm Tham số kiểm soát và Lựa chọn của Tổng giám đốc: nút Sửa, Rút đề nghị, hộp Sửa tham số (ô Lý do, câu báo, kết quả khi lựa chọn xác nhận vừa đổi). Ô Lý do của hộp sửa lựa chọn chính sách (cùng lỗi V27, mục 2.3 dòng 9). Chi tiết yêu cầu ở Xác nhận của Tổng giám đốc: đường dẫn Mở bản ghi đích của tham số và nguồn tiền, câu của đề nghị tham số bị từ chối. Chia hai PR: PR A là mọi phần trừ V13; PR B là V13 (hộp Sửa tham số khi lựa chọn xác nhận vừa đổi) và câu MSG-CHUNG-21 của máy chủ khi gửi thẳng lý do quá 1.000 ký tự ở lệnh đổi tham số, sửa lựa chọn chính sách, Áp dụng cho năm."
+  out_of_scope: "Nút Rút đề nghị của nguồn tiền ở pháp nhân ngừng hoạt động (N7, ngoài Release 0, session điều phối giữ). Câu MSG-CHUNG-08 của hộp Khóa kỳ (period-error-text.ts, session khác giữ; hiện trạng ghi ở plan.md). Luồng Hủy, Esc, Back, hộp hỏi rời biểu mẫu (nhánh feature/FIN-02-C4-C6). Hộp xác nhận, hộp gửi Tổng giám đốc (giới hạn 500 ký tự của FIN-21 giữ nguyên). Câu dùng chung của lib/error-text.ts và common.json (PR #195). Làm mới sau thao tác (PR #202). Đổi schema database: không cần. Mở bản ghi đích của kỳ kế toán, năm tài chính. Yêu cầu của pháp nhân khác pháp nhân đang làm việc (ghi ở plan.md, chưa có story nhận: cần người quyết)."
   depends_on: [US-04-quy-che-va-chinh-sach-ke-toan, US-03-loai-tien-va-nguon-tien, US-16-so-phien-ban-tham-so-va-lua-chon-chinh-sach]
   acceptance_criteria:
     - "Rút đề nghị tham số mà Tổng giám đốc đã quyết, hoặc bị máy chủ từ chối vì lý do khác: màn hình hiện đúng câu của lý do đó và dòng tham số được đọc lại; không còn im lặng (V3; QT-83 c)"
     - "Pháp nhân đang ngừng hoạt động: không có nút Sửa ở tham số và ở lựa chọn của Tổng giám đốc, không có nút Rút đề nghị ở tham số; lệnh gửi thẳng vẫn bị từ chối, không lưu, và mọi hộp của màn Chính sách kế toán hiện MSG-CHUNG-08 có tên pháp nhân (V4, V5; QT-83 c2, QT-16.2 a)"
     - "Người không có quyền Đổi chính sách không thấy nút Sửa ở tham số, kể cả khi tham số đang chờ; người có quyền vẫn thấy nút Sửa tắt kèm câu đang chờ (T5; 4a, Tham số 3b)"
-    - "Hộp Sửa tham số giữ dạng lúc mở. Lựa chọn Tổng giám đốc xác nhận khi đổi ngưỡng đã đổi kể từ lúc mở hộp thì bấm Lưu hoặc Gửi không lưu gì, không tạo đề nghị, không gắn tệp, và hộp báo lựa chọn đã đổi (PR B, chưa làm; V13; Tham số bước 3, QT-88; chờ trả lời câu hỏi 1)"
+    - "Hộp Sửa tham số giữ dạng lúc mở. Lựa chọn Tổng giám đốc xác nhận khi đổi ngưỡng đã đổi kể từ lúc mở hộp thì bấm Lưu hoặc Gửi không lưu gì, không tạo đề nghị, không gắn tệp, và hộp báo lựa chọn đã đổi (PR B; V13; Tham số bước 3, QT-88; theo đề xuất câu hỏi 1)"
     - "Mở bản ghi đích của đề nghị tham số mở thẻ Lựa chọn chính sách của Chính sách kế toán; của nguồn tiền Ngừng dùng mở danh sách với bộ lọc Ngừng dùng và dòng đó được chọn (V16, V17; FIN-21 4.9 bước 5, Bảng 4.9b dòng 10; theo đề xuất câu hỏi 2)"
     - "Chi tiết đề nghị đổi tham số bị từ chối có câu của Tham số 4a, mọi người xem được yêu cầu đều thấy (V19; theo đề xuất câu hỏi 3)"
-    - "Ô Lý do của hộp Sửa tham số và hộp sửa lựa chọn chính sách là ô nhiều dòng, không cho gõ quá 1.000 ký tự; dán dài hơn thì cắt bớt và hiện câu "phần thừa đã bị cắt" (MSG-CHUNG-20); quá dài mà vẫn tới bước lưu thì không lưu, hiện câu MSG-CHUNG-21 (V27; 2.3 dòng 9)"
+    - "Ô Lý do của hộp Sửa tham số và hộp sửa lựa chọn chính sách là ô nhiều dòng, không cho gõ quá 1.000 ký tự; dán dài hơn thì cắt bớt và hiện câu "phần thừa đã bị cắt" (MSG-CHUNG-20); quá dài mà vẫn tới bước lưu thì không lưu, hiện câu MSG-CHUNG-21, kể cả khi gửi thẳng tới máy chủ (V27; 2.3 dòng 9)"
   feasibility:
     verdict: FEASIBLE_WITH_CHANGES
     gaps:
@@ -39,7 +39,7 @@ user_story:
 
 ## Open questions for PO
 
-Session điều phối đang trình chủ dự án câu 1, 2, 3, 5. Câu 2, 3, 5 đã code theo Best guess (plan.md, mục "Cách làm đã chọn khi đặc tả không nói"); câu 1 thuộc PR B. Câu 4 đã có nguyên văn ở bản BA 22596f2, chép trong plan.md.
+Session điều phối đang trình chủ dự án câu 1, 2, 3, 5. Câu 2, 3, 5 đã code theo Best guess (plan.md, mục "Cách làm đã chọn khi đặc tả không nói"); câu 1 đã code theo Best guess ở PR B. Câu 4 đã có nguyên văn ở bản BA 22596f2, chép trong plan.md.
 
 1. **(non-blocking, chặn riêng V13) Lựa chọn "Tổng giám đốc xác nhận khi đổi ngưỡng" đổi giữa lúc mở hộp Sửa tham số và lúc bấm Lưu thì hệ thống làm gì?**
    Why it matters: Tham số bước 3 chỉ nói "bước tiếp theo tùy lựa chọn", không nói lựa chọn lúc nào. Làm theo lựa chọn lúc lưu thì giá trị có hiệu lực ngay dù người dùng tưởng đang gửi xác nhận, và tệp căn cứ bị bỏ.
