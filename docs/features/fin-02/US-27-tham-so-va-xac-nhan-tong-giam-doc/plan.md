@@ -1,6 +1,6 @@
 # Plan: tham số kiểm soát và xác nhận của Tổng giám đốc (gói V3, V4, V5, V13, V16, V17, V19, V27, T5)
 
-Trạng thái (28/12/2026): PR A đã code trong working tree, test tự động qua, chưa review, chưa chạy trình duyệt (H12). PR B (V13) chưa làm. Phần kết luận dưới đây viết lúc lập kế hoạch, đọc trên `ce0c2bb1` (nhánh `fix/fin-02-tham-so-va-xac-nhan-tong-giam-doc`, đã có US-16) ngày 2026-12-28. Chưa chạy `harness intake` và chưa tạo task Tasky (session chỉ được ghi trong worktree). Không migration, không đổi schema.
+Trạng thái (28/12/2026): PR A xong (#208). PR B đã code, test tự động qua, review PASS, E01 và E02 đã chạy trên Chrome. Phần kết luận dưới đây viết lúc lập kế hoạch, đọc trên `ce0c2bb1` (nhánh `fix/fin-02-tham-so-va-xac-nhan-tong-giam-doc`, đã có US-16) ngày 2026-12-28. Chưa chạy `harness intake` và chưa tạo task Tasky (session chỉ được ghi trong worktree). Không migration, không đổi schema.
 
 Đặc tả đối chiếu là bản chép trong repo (`docs/product/release-0`, FIN-02 v1.68 lấy ngày 14/12/2026). Bản này đã cũ ở vài câu so với bản BA mới nhất (ví dụ câu thiếu lý do đã đổi ở TASK-1247, chữ "công ty" thành "pháp nhân"), nên câu nào dưới đây ghi "cần nguyên văn" thì chưa được coi là chốt.
 
@@ -18,7 +18,7 @@ Thay bản chép trong repo ở chỗ khác nhau.
 
 Đang trình chủ dự án; trả lời khác thì sửa code và case ghi trong ngoặc.
 
-1. Lựa chọn xác nhận đổi khi hộp Sửa tham số đang mở (câu 1): từ chối, báo MSG-CHUNG-02 của lựa chọn. Thuộc PR B, chưa làm.
+1. Lựa chọn xác nhận đổi khi hộp Sửa tham số đang mở (câu 1): từ chối, báo MSG-CHUNG-02 của lựa chọn. Làm ở PR B.
 2. Mở bản ghi đích của nguồn tiền Ngừng dùng (câu 2): màn nguồn tiền tự đặt bộ lọc Trạng thái là Ngừng dùng và chọn dòng đó. Chỉ đường dẫn "Mở bản ghi đích" mang dấu `linked=true`; xử lý xong thì dấu bị xóa khỏi URL (replace), nên Back, F5, dòng chọn sau lệnh ghi không đổi bộ lọc; đường dẫn đã có bộ lọc khác thì giữ nguyên (H08, E14, E18 đến E22).
 3. Câu "Giá trị cũ vẫn giữ nguyên" (câu 3): ở chi tiết yêu cầu Đổi tham số kiểm soát bị từ chối, mọi người xem được yêu cầu đều thấy (H09).
 4. Pháp nhân ngừng hoạt động (câu 5): ẩn nút Sửa của lựa chọn Tổng giám đốc với mọi người; câu 2a vẫn hiện cho người không phải Tổng giám đốc (R08, R09).
@@ -29,8 +29,15 @@ Thay bản chép trong repo ở chỗ khác nhau.
 - Việc 5: tên pháp nhân thêm ở hook mới `use-policy-error-text.ts` (theo mẫu `use-cash-source-error-text.ts`) bọc `findPolicyErrorText`, `findApplyErrorText`; không sửa `policy-error-text.ts` vì #195 đang tách lại file này.
 - Việc 7: ô Lý do cắt chữ dán ở 1.000 ký tự, dùng lại `ApprovalTextField`. Test có sẵn R41, R63 (US-04) đổi kỳ vọng từ "Lý do quá dài. Hãy rút ngắn" sang câu MSG-CHUNG-20 vì đặc tả mới cắt ngay lúc dán.
 - Việc 8: phần đọc nguồn tiền được liên kết nằm ở `cash-source/use-linked-cash-source.ts`. Chỉ gọi thêm API đọc một nguồn tiền (đã có) khi danh sách vừa đọc không có dòng đó.
-- MSG-CHUNG-21 cho yêu cầu gửi thẳng: máy chủ đã từ chối bằng 400 và không lưu (`@MaxLength`), nhưng câu trả về là câu chung của lớp kiểm DTO, không phải nguyên văn MSG-CHUNG-21. Đổi câu là đổi hợp đồng API nên không làm trong PR này; frontend hiện đúng câu khi chữ quá dài lọt qua ô. Chưa đạt đặc tả ở phần câu của máy chủ; đã đưa vào `out_of_scope`, session điều phối giữ để trình chủ dự án.
+- MSG-CHUNG-21 cho yêu cầu gửi thẳng: PR A để lại, làm ở PR B (xem mục dưới).
 - Giới hạn chung của phiên, không sửa ở đây: nút ẩn hiện theo `activeCompany.isActive` và quyền trong phiên trình duyệt đang giữ. Pháp nhân vừa ngừng hoạt động khi màn đang mở thì nút còn hiện tới lần đọc lại phiên; bấm vào thì máy chủ từ chối, màn hiện MSG-CHUNG-08 (R19).
+
+## PR B: cách làm và triển khai
+
+- V13: trường mới bắt buộc `expectedConfirmationUpdatedAt` ở lệnh đổi tham số, là `updatedAt` của lựa chọn X lúc mở hộp. Máy chủ so bằng `ControlSettingVersionsService.assertFresh`, sau phép kiểm đề nghị đang chờ, trước khi rẽ nhánh. X và P cùng cũ thì báo X trước. Hộp giữ X lúc bấm Sửa, danh sách tải lại không đổi dạng hộp.
+- MSG-CHUNG-21: hai mã mới, trả 400: `CONTROL_REASON_TOO_LONG` (đổi tham số), `POLICY_REASON_TOO_LONG` (lựa chọn chính sách). Ô Căn cứ pháp lý không đụng, chờ BA cho số tối đa. DTO bỏ `@MaxLength` ở ô lý do, Swagger giữ `maxLength`. Lựa chọn chính sách kiểm trong `findPolicyChoiceErrors` (trước khi đọc database ở lệnh sửa; ở Áp dụng cho năm thì sau khi đọc giá trị đề xuất, trước khi ghi) và trả qua `fieldErrors`; Áp dụng cho năm dùng chung DTO và hàm này nên có cùng mã. Đổi tham số kiểm sau khi đọc X, trước khi ghi, vì giới hạn 1.000 hay 500 tùy X; X Bật giữ `APPROVAL_REASON_TOO_LONG`.
+- Triển khai: backend trước, frontend sau. Trong khoảng giữa hai bản và ở thẻ mở từ trước, lưu tham số nhận 400, không lưu gì; tải lại trang sau khi frontend mới lên thì lưu được. Deploy ngược thứ tự thì backend cũ cũng trả 400 vì không nhận trường lạ.
+- Quay lui: lùi cả hai bản. Không có migration, dữ liệu không đổi.
 
 ## Kết luận từng phát hiện
 
@@ -70,12 +77,13 @@ Không phát hiện nào do tài liệu thay đổi sau khi code, trừ phần c
 | 4 | BỎ (N7, ngoài phạm vi). V4 ở nguồn tiền: `withdraw` xét thêm pháp nhân đang hoạt động | R12 | `cash-source/cash-source-view.ts` (+test), nơi gọi ở `cash-source-screen.tsx` |
 | 5 | V5 câu: `findPolicyErrorText` trả MSG-CHUNG-08 (`account:error.companyInactive`, tên pháp nhân lấy từ phiên) cho mọi nơi gọi | R19 | `policy-error-text.ts` (+test), các hộp gọi nó nếu phải truyền thêm tên pháp nhân |
 | 6 | Test e2e cho phần máy chủ đã chặn (không sửa code máy chủ): rút đề nghị đã quyết; ba lệnh ghi ở pháp nhân ngừng hoạt động | R02, R14, R15, R16 | `finny_be/test/control-settings.e2e-spec.ts` |
-| 7 | V27: ô Lý do của hai hộp dùng `ApprovalTextField` (nhiều dòng); khóa mới `error.reasonTooLong` ở vi và en | H10, H11, E08, E09, R17, R18 | `parameter-dialog.tsx`, `policy-choice-dialog.tsx`, `i18n/locales/{vi,en}/accounting-policy.json`, test trang |
+| 7 | V27: ô Lý do của hai hộp dùng `ApprovalTextField` (nhiều dòng); khóa mới `error.reasonTooLong` ở vi và en (PR B tách thành `error.POLICY_REASON_TOO_LONG` và `error.CONTROL_REASON_TOO_LONG`) | H10, H11, E08, E09, R17, R18 | `parameter-dialog.tsx`, `policy-choice-dialog.tsx`, `i18n/locales/{vi,en}/accounting-policy.json`, test trang |
 | 8 | V16, V17: đường dẫn của tham số tới thẻ Lựa chọn chính sách (tên tham số và giá trị thẻ đặt ở `constants/paths.ts` như `CASH_SOURCE_PARAM`); màn nguồn tiền, khi `source` nêu dòng không có trong danh sách, đọc nguồn tiền đó và đặt bộ lọc Ngừng dùng nếu nó Ngừng dùng | H07, H08, E04, E05 | `constants/paths.ts`, `approval/config.ts` (+test), `accounting-policy/search-params.ts`, `cash-source/api.ts`, `queries.ts`, `hooks.ts`, `components/cash-source-screen.tsx`, `pages/cash-sources-page.test.tsx` |
 | 9 | V19: chi tiết yêu cầu loại Đổi tham số kiểm soát, trạng thái Từ chối, thêm câu 4a; khóa mới ở vi và en | H09, E06, E07 | `approval/components/approval-facts.tsx`, `i18n/locales/{vi,en}/approval.json`, `pages/ceo-approvals-page.test.tsx` |
-| 10 | (PR B, chưa làm) V13 kiểu dùng chung: lệnh đổi tham số thêm trường bắt buộc phiên bản của lựa chọn X lúc mở; build lại `@finny/shared` | — | `packages/shared/src/control-setting.ts` |
-| 11 | (PR B, chưa làm) V13 máy chủ: so phiên bản của X bằng `ControlSettingVersionsService.assertFresh` trước khi rẽ nhánh ghi, sau phép kiểm đề nghị đang chờ (giữ thứ tự của US-16) | H05, H06, E01, E02, E03, R20 | `control-settings.service.ts` (+spec), `dto/control-setting.dto.ts` (+spec), `finny_be/test/control-settings-versions.e2e-spec.ts`; các e2e khác đang gọi lệnh này thêm trường mới |
-| 12 | (PR B, chưa làm) V13 trình duyệt: `ControlSettingsSection` giữ `requiresCeoConfirmation` và phiên bản của X lúc bấm Sửa; hộp gửi phiên bản đó; câu 02 của X hiện ở hộp sửa và hộp gửi (đã có `stale.ceoOption.*`) | E10, E11 | `control-settings-section.tsx`, `parameter-dialog.tsx`, `schemas.ts`, `api.ts`, `pages/accounting-policies-versions.test.tsx` |
+| 10 | (PR B) V13 kiểu dùng chung: lệnh đổi tham số thêm trường bắt buộc phiên bản của lựa chọn X lúc mở; build lại `@finny/shared` | — | `packages/shared/src/control-setting.ts` |
+| 11 | (PR B) V13 máy chủ: so phiên bản của X bằng `ControlSettingVersionsService.assertFresh` trước khi rẽ nhánh ghi, sau phép kiểm đề nghị đang chờ (giữ thứ tự của US-16) | H05, H06, E01, E02, E03, R20 | `control-settings.service.ts` (+spec), `dto/control-setting.dto.ts` (+spec), `finny_be/test/control-settings-versions.e2e-spec.ts`; các e2e khác đang gọi lệnh này thêm trường mới |
+| 12 | (PR B) V13 trình duyệt: `ControlSettingsSection` giữ `requiresCeoConfirmation` và phiên bản của X lúc bấm Sửa; hộp gửi phiên bản đó; câu 02 của X hiện ở hộp sửa và hộp gửi (đã có `stale.ceoOption.*`) | E10, E11 | `control-settings-section.tsx`, `parameter-dialog.tsx`, `pages/accounting-policies-versions.test.tsx` |
+| 12b | (PR B) MSG-CHUNG-21 khi lý do quá dài gửi thẳng máy chủ: hai mã `CONTROL_REASON_TOO_LONG`, `POLICY_REASON_TOO_LONG`; DTO không còn tự chặn độ dài ô lý do | E25, E26, R21 đến R25 | `packages/shared/src/{api-error,accounting-policy}.ts`, `control-settings.service.ts`, hai DTO, `policy-error-text.ts`, hai hộp, locale vi và en, test đi kèm |
 | 13 | Chạy trình duyệt ở pháp nhân ngừng hoạt động, có bước Back (L-004) | H12 | — |
 
 ## Quyết định kỹ thuật
@@ -92,9 +100,9 @@ Không phát hiện nào do tài liệu thay đổi sau khi code, trừ phần c
 Cả gói ước khoảng một ngày rưỡi. Đề xuất:
 
 - **PR A, hiển thị và câu báo (khoảng một ngày):** việc 1 đến 9 (trừ 4) và 13. Chỉ sửa frontend; backend chỉ thêm test e2e. Làm được ngay, trừ H08 (câu hỏi 2) và H09 (câu hỏi 3) làm theo Best guess nếu session điều phối đồng ý.
-- **PR B, V13 (khoảng nửa ngày):** việc 10 đến 12. Đổi hợp đồng API (shared, backend, frontend cùng lúc). Chờ trả lời câu hỏi 1.
+- **PR B, V13 (khoảng nửa ngày):** việc 10 đến 12b. Đổi hợp đồng API (shared, backend, frontend cùng lúc). Làm theo đề xuất câu hỏi 1 (session điều phối cho phép 28/12/2026).
 
-Ranh giới: PR B là nơi duy nhất đụng `packages/shared`, `finny_be/src` và `schemas.ts`, `api.ts` của accounting-policy. Hai PR cùng sửa `control-settings-section.tsx` và `parameter-dialog.tsx` nên B làm sau A.
+Ranh giới: PR B là nơi duy nhất đụng `packages/shared`, `finny_be/src`. Hai PR cùng sửa `control-settings-section.tsx` và `parameter-dialog.tsx` nên B làm sau A.
 
 ## Cần hỏi nguyên văn bản BA
 
