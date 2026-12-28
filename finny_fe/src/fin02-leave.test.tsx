@@ -473,7 +473,7 @@ describe('left while it is saving: what the server answers then moves nobody', (
     expect(router.state.location.pathname).toBe(target);
   });
 
-  it('E37 a year opened without its statements after the user left: both are told', async () => {
+  it('US-08 E65 a year opened without its statements after the user left: both are told', async () => {
     const { form } = await openForm('Mở năm tài chính');
     await userEvent.type(within(form).getByLabelText('Số văn bản thông báo cơ quan thuế'), '9');
     const write = holdWrite('post', '/fiscal-years');

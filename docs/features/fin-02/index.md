@@ -110,8 +110,9 @@ UC 4.17 của FIN-13 chưa có trên develop (kiểm 23/12/2026). US-11 chỉ l�
 | US-08 | Cơ chế làm mới chung cho cả ứng dụng (mọi lệnh ghi tự làm mới, lệnh không ghi thì khai riêng). Hiện mỗi hook phải tự gọi `refreshAfterWrite`, hook mới quên gọi thì còn dữ liệu cũ; FIN-01, FIN-03 chưa dùng hàm này | FIN-01 mục 6 dòng 19 a | PR sau |
 | US-01 | Màn FIN-01, FIN-03, FIN-13 cùng lỗi mất dữ liệu đang nhập đã sửa ở FIN-02: đọc lại lỗi thay cả màn (C4), Hủy và Esc không hỏi (C5), Back và menu không hỏi (C6). Danh sách từng màn ở [TC-01](US-01-he-thong-tai-khoan/TC-01-he-thong-tai-khoan.md), Ghi chú kết quả, mục "Ngoài FIN-02, cùng mẫu code" | FIN-01 mục 6 dòng 17, 19 c, f, g | PR sau, riêng từng phân hệ |
 | US-02 | Chưa đạt: hồ sơ nhân viên (FIN-01 US-09) có ô ngày sai thì lần Lưu đó chỉ báo các lỗi trình duyệt tự kiểm được; lỗi chỉ máy chủ biết (trùng mã, trùng CCCD, mã số thuế, BHXH, tài khoản hoặc phòng ban không dùng được) hiện ở lần Lưu sau | FIN-01 mục 6 dòng 8 | Chờ chủ dự án quyết |
-| US-01 | N3: bỏ Khóa ghi sổ với quy chế không hợp lệ chỉ hiện lỗi chung thay vì câu ở ô Quy chế làm căn cứ. Ô này chỉ liệt kê quy chế của pháp nhân đang làm việc, nên đứng ở Mindra không bỏ khóa được tài khoản dùng chung | UC 4.2 luồng sửa 3a, QT-11 c | PR sau (ngoài Release 0) |
-| US-01 | N4: bỏ Khóa ghi sổ của tài khoản dùng chung khi thiếu quyền Sửa ở Hoàn Long thì hiện sai câu và không ghi nhật ký Bị từ chối | QT-63, mục 2.3 dòng 14 | PR sau (ngoài Release 0) |
+| US-01 | N3: bỏ Khóa ghi sổ với quy chế không hợp lệ chỉ hiện lỗi chung thay vì câu ở ô Quy chế làm căn cứ. Ô này chỉ liệt kê quy chế của pháp nhân đang làm việc, nên đứng ở Mindra không bỏ khóa được tài khoản dùng chung | UC 4.2 luồng sửa 3a, QT-11 c | PR sau |
+| US-01 | N4: bỏ Khóa ghi sổ của tài khoản dùng chung khi thiếu quyền Sửa ở Hoàn Long thì hiện sai câu và không ghi nhật ký Bị từ chối | QT-63, mục 2.3 dòng 14 | PR sau |
+| US-01 | Thêm tài khoản con ở mức kiểm soát chặt hơn cấp trên không gửi thông báo kiểm soát, trong khi quy tắc ghi "mỗi lần đổi" | QT-81 f | Chờ BA |
 | US-03 | N7: pháp nhân ngừng hoạt động mà nguồn tiền có đề nghị chờ vẫn hiện nút Rút đề nghị cho người gửi; máy chủ từ chối (TC-03 R122) | QT-83 c2, FIN-01 QT-16.2 a | PR sau (ngoài Release 0) |
 
 ### Chờ phân hệ lập chứng từ và báo cáo ngoại lệ
