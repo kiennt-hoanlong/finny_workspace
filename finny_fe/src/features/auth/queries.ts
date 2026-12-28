@@ -12,7 +12,8 @@ import type { ILostVisit, ISessionEndNote, TSessionCheck } from './types';
 export const authKeys = {
   all: ['auth'] as const,
   session: ['auth', 'session'] as const,
-  permissionCheck: ['auth', 'permission-check'] as const,
+  /** One for each company the tab worked in, by how many changes it had begun. */
+  permissionCheck: (changes: number) => ['auth', 'permission-check', changes] as const,
   lostVisit: ['auth', 'lost-visit'] as const,
   companies: ['auth', 'companies'] as const,
   switchCompany: ['auth', 'switch-company'] as const,

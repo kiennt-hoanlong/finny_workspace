@@ -791,12 +791,15 @@ describe('AuthService', () => {
       expect(permissions.findHeld).toHaveBeenCalledWith(account.id, company.id);
     });
 
-    it("leaves FIN-03's write cells out of an administrator's session, and says why (FIN-03 §1)", async () => {
+    it("leaves the accounting cells and FIN-03's writes out of an administrator's session, and says why (QT-31.5)", async () => {
       sessions.switchCompany.mockResolvedValue(true);
       workingCompany.findById.mockResolvedValue(company);
       workingCompany.isAdministrator.mockResolvedValue(true);
       permissions.findHeld.mockResolvedValue([
         'FIN-01.view',
+        'FIN-02.view',
+        'FIN-13.view',
+        'FIN-21.view',
         'FIN-03.create',
         'FIN-03.delete',
         'FIN-03.export',

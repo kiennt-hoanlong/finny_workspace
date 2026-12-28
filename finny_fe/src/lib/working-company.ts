@@ -21,6 +21,7 @@ export const setWorkingCompanyReader = (reader: TWorkingCompanyReader): (() => v
 };
 
 let changesUnderway = 0;
+let changesBegun = 0;
 
 /**
  * Marks that this tab is moving its session to another company (FIN-01 UC 4.3), until the
@@ -30,6 +31,7 @@ let changesUnderway = 0;
  */
 export const beginWorkingCompanyChange = (): (() => void) => {
   changesUnderway += 1;
+  changesBegun += 1;
   let isEnded = false;
   return () => {
     if (isEnded) return;
@@ -40,6 +42,12 @@ export const beginWorkingCompanyChange = (): (() => void) => {
 
 /** Whether this tab is moving its session to another company (`beginWorkingCompanyChange`). */
 export const isWorkingCompanyChanging = (): boolean => changesUnderway > 0;
+
+/**
+ * How many changes this tab has begun: an answer about the session asked for at another count is of
+ * the company of before.
+ */
+export const getWorkingCompanyChangeCount = (): number => changesBegun;
 
 /**
  * Adds the working company of this tab to a write (FIN-01 QT-08 d). The backend refuses the
@@ -82,18 +90,23 @@ export const setWorkingCompanyMoveReader = (reader: TWorkingCompanyMoveReader): 
   };
 };
 
+/** The session was found to work in another company than this tab. */
+export const noteSessionElsewhere = (): void => {
+  isElsewhere = true;
+};
+
 /** After a write refused because the session moved: whether the two companies can be named. */
 export const learnWorkingCompanyMove = async (): Promise<boolean> => {
   const move = await readMove();
   if (!move) return false;
   lastMove = move;
-  isElsewhere = true;
+  noteSessionElsewhere();
   return true;
 };
 
 export const getWorkingCompanyMove = (): IWorkingCompanyMove | null => lastMove;
 
-/** Whether a write was refused since this tab and the session last worked in the same company. */
+/** Whether the session was found elsewhere since this tab and it last worked in the same company. */
 export const isSessionElsewhere = (): boolean => isElsewhere;
 
 /** The tab and the session work in the same company again. */

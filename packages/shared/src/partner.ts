@@ -5,8 +5,7 @@
  * against the enums Prisma generates on the backend. A value added on one side only stops the build.
  */
 
-import { EAuditModule } from './audit-log';
-import { composePermissionCode, EPermissionAction } from './permission';
+import { EPermissionAction } from './permission';
 
 import type { IBank } from './bank';
 
@@ -632,15 +631,3 @@ export const PARTNER_WRITE_ACTIONS: readonly EPermissionAction[] = [
   EPermissionAction.Update,
   EPermissionAction.Delete,
 ];
-
-/**
- * FIN-03 §1: someone who holds the administrator role at any company does not create, edit or
- * delete partners, even with another role that holds the cell. The cells their session lists leave
- * those out, so the pages hide what the server refuses.
- */
-export const withoutPartnerWrites = (held: readonly string[]): string[] => {
-  const refused = new Set<string>(
-    PARTNER_WRITE_ACTIONS.map((action) => composePermissionCode(EAuditModule.Fin03, action)),
-  );
-  return held.filter((code) => !refused.has(code));
-};

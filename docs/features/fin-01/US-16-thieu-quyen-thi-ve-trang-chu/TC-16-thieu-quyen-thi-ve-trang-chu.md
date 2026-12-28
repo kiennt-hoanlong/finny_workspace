@@ -1,6 +1,6 @@
 # TC-16: thiếu quyền thì về Trang chủ
 
-Last run: 2026-12-28 (34 case PASS)
+Last run: 2026-12-28 (37 case PASS)
 Last synced: 2026-12-28
 
 <!-- Mode: Mixed -->
@@ -44,12 +44,15 @@ Dữ liệu chung: ma trận quyền nạp sẵn trừ khi case nói khác. KT: 
 | E15 | FIN-02 4.10 | PR 2. QL gõ thẳng /catalogs/voucher-types/new | Bị đưa về; dòng nhật ký ghi ô Tạo FIN-02 | PASS |  |
 | E16 | FIN-03 4b | PR 3. Hai thẻ cùng mở danh bạ; thẻ B chuyển sang pháp nhân không có quyền; ở thẻ A bấm trang kế tiếp | Thẻ A về Trang chủ có hộp; mỗi lần đọc bị từ chối một dòng, trình duyệt không báo thêm | PASS | artifacts/E16-buoc-1-the-cu-ve-trang-chu.png |
 | E17 | QT-33 d | PR 3. Đang ở danh sách tài khoản, bị tắt ô Xem trong ma trận, rồi đổi bộ lọc | Như E16 | PASS | artifacts/E17-buoc-1-mat-o-xem-ve-trang-chu.png |
-| E18 | 4.3 bước 3b | PR 3. Đang mở trang có biểu mẫu (sửa đối tác, thêm hoặc sửa bút toán), biểu mẫu chưa lưu, hoặc một hộp; thẻ khác chuyển pháp nhân, rồi một lần đọc bị từ chối | Ở lại trang, không có hộp báo; chọn lại pháp nhân rồi lưu được như US-03 H13 | PASS |  |
+| E18 | 4.3 bước 3b | PR 3. Đang mở trang có biểu mẫu (sửa đối tác, thêm hoặc sửa bút toán), biểu mẫu chưa lưu, hoặc một hộp; thẻ khác chuyển pháp nhân, rồi một lần đọc bị từ chối | Ở lại trang, không có hộp báo; chọn lại pháp nhân rồi lưu được như US-03 H13 | PASS | artifacts/E18-buoc-1-giu-du-lieu-dang-nhap.png |
 | E19 | QT-10a f | PR 3. Một lần đọc của trang bị từ chối nhưng người dùng vẫn còn ô của trang | Ở lại trang, phần bị từ chối báo tại chỗ; đọc lại quyền đúng một lần | PASS |  |
 | E20 | — | PR 3. Như E17 nhưng lần đọc lại quyền bị lỗi | Ở lại trang với câu báo tại chỗ, quyền trên trình duyệt giữ nguyên | PASS |  |
 | E21 | 4.3 bước 3, QT-34 h | Người giữ Kế toán ở Hoàn Long và Nhân sự ở Mindra đang ở Trang chủ, chuyển sang Mindra rồi chuyển về | Trang chủ theo vai trò ở nơi mới; không gửi yêu cầu đọc số liệu kế toán ở Mindra; không thêm dòng Bị từ chối | PASS |  |
 | E22 | QT-10a f, QT-34 h | Như lần đầu của E08 | Có nút Khóa khẩn; không có phần Vai trò theo pháp nhân và không đọc phần đó; không thêm dòng Bị từ chối | PASS |  |
 | E23 | 4.3 bước 3b, QT-34 h | Kế toán trưởng ở Trang chủ, thẻ khác đã chuyển pháp nhân và ô Xem FIN-13 vừa bị gỡ; chọn lại pháp nhân của thẻ | Phiên quay về, Trang chủ theo quyền mới; không đọc số liệu kế toán, không thêm dòng Bị từ chối | PASS |  |
+| E24 | 4.3 bước 3b | Sau E16, đóng hộp rồi chọn lại pháp nhân của thẻ trên thanh trên cùng, mở lại danh bạ | Phiên quay về; danh bạ mở được, không có hộp, không thêm dòng | PASS |  |
+| E25 | 4.3 bước 3b | Như E16 nhưng câu trả lời về quyền tới sau khi phiên đã quay về | Bỏ câu trả lời đó, ở lại trang | PASS |  |
+| E26 | QT-31.5 | Người giữ Quản trị ở Mindra và Quản lý ở Hoàn Long gõ thẳng /catalogs/accounts, /ledger/journal khi làm việc ở Hoàn Long | Bị đưa về, hộp dùng câu riêng dành cho vai trò Quản trị; mỗi địa chỉ đúng một dòng | PASS |  |
 | R01 | 5b, TASK-1317 | PR 1. Người không có vai trò gõ thẳng /system/users | Vẫn về Hồ sơ của tôi có hộp, một dòng | PASS |  |
 | R02 | 5c, TASK-1313 | PR 1. Người đã nghỉ việc gõ thẳng /system/users | Vẫn về Hồ sơ của tôi, không có hộp, một dòng | PASS |  |
 | R03 | — | PR 1. TQ mở bảy địa chỉ không cần ô quyền, kể cả /cash và một địa chỉ không có | Như trước khi sửa: không bị đưa về, không có hộp, không gửi lời báo | PASS |  |
@@ -80,3 +83,9 @@ Dữ liệu chung: ma trận quyền nạp sẵn trừ khi case nói khác. KT: 
 
 - E21 và E22 chạy trên Chrome với máy chủ, Postgres và Redis thật, đếm dòng Bị từ chối trong `audit_logs`: 0 dòng ở cả hai. Test giữ: `home-page.test.tsx`, `user-detail.test.tsx`.
 - E23 do review độc lập của PR tìm ra; chạy bằng test của frontend (`home-page.test.tsx`), không chạy trên Chrome.
+
+## Ghi chú lần chạy 2026-12-28 (sửa theo review độc lập)
+
+- E18 từng ghi PASS sai: test khi đó không nạp biểu mẫu, nên không thấy trang sửa đối tác và hộp sửa người dùng vẫn mất dữ liệu khi lần đọc lại ở nền bị từ chối. Đã sửa code và viết lại test.
+- E18 (sửa đối tác, tới lúc lưu xong), E24, E26 chạy trên Chrome với máy chủ, Postgres và Redis thật. E25 và phần hộp sửa người dùng của E18 chạy bằng test của frontend. E26 có thêm test e2e (`screen-access.e2e-spec.ts`).
+- Có từ trước, chưa sửa: biểu mẫu Thêm, Sửa đối tác không hỏi trước khi chuyển sang pháp nhân khác (UC 4.3 bước 2a).

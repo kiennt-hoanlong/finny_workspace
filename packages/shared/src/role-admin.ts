@@ -1,5 +1,10 @@
 import { EAuditModule } from './audit-log';
-import { ECompanyRole, EPermissionAction, PERMISSION_CATALOGUE } from './permission';
+import {
+  composePermissionCode,
+  ECompanyRole,
+  EPermissionAction,
+  PERMISSION_CATALOGUE,
+} from './permission';
 
 /**
  * The seven roles whose assignment, removal or account changes are told to the directors at once
@@ -153,6 +158,22 @@ const ACCOUNTING_MODULES: readonly EAuditModule[] = [
 
 export const isRefusedOnOwnRole = (module: EAuditModule, action: EPermissionAction): boolean =>
   ACCOUNTING_MODULES.includes(module) || (module === EAuditModule.Fin03 && WRITES.includes(action));
+
+/**
+ * Someone who holds the administrator role at any company uses none of those cells, at any company,
+ * even with another role that holds them (QT-31.5). The cells their session lists leave them out, so
+ * the pages close and hide what the server refuses.
+ */
+export const withoutAdministratorRefusals = (held: readonly string[]): string[] => {
+  const refused = new Set<string>(
+    Object.values(EAuditModule).flatMap((module) =>
+      Object.values(EPermissionAction)
+        .filter((action) => isRefusedOnOwnRole(module, action))
+        .map((action) => composePermissionCode(module, action)),
+    ),
+  );
+  return held.filter((code) => !refused.has(code));
+};
 
 /**
  * Rows whose cells switched on are told to every director at once (QT-40 d, Bảng 3.3a). FIN-07

@@ -9,7 +9,7 @@ import {
   ISessionState,
   ITokenPair,
   IWorkingCompany,
-  withoutPartnerWrites,
+  withoutAdministratorRefusals,
 } from '@finny/shared';
 import { HttpStatus, Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
@@ -295,7 +295,7 @@ export class AuthService {
 
   /**
    * The cells the session lists, for the pages to hide what the user may not do. The guards read
-   * the matrix itself; only FIN-03's rule for an administrator is applied here as well (FIN-03 §1),
+   * the matrix itself; the rules for an administrator are applied here as well (QT-31.5, FIN-03 §1),
    * and the session says the user is one, for the pages to give that reason. It also says who is an
    * active director, for the way to the list of users (FIN-01 QT-10a f).
    */
@@ -309,7 +309,7 @@ export class AuthService {
       this.workingCompany.isActiveDirector(userId),
     ]);
     return {
-      permissions: isAdministrator ? withoutPartnerWrites(held) : held,
+      permissions: isAdministrator ? withoutAdministratorRefusals(held) : held,
       isAdministrator,
       isActiveDirector,
     };

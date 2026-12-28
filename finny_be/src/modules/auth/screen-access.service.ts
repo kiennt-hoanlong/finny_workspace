@@ -6,7 +6,7 @@ import {
   EPermissionAction,
   hasPermission,
   PERMISSION_CATALOGUE,
-  withoutPartnerWrites,
+  withoutAdministratorRefusals,
 } from '@finny/shared';
 import { HttpStatus, Injectable } from '@nestjs/common';
 import { AppException } from '../../common/exceptions/app.exception';
@@ -83,9 +83,16 @@ export class ScreenAccessService {
     if (!hasPermission(held, module, action)) {
       return EAuditRejectionReason.MissingPermission;
     }
-    const isRefusedToAdministrators = !hasPermission(withoutPartnerWrites(held), module, action);
+    const isRefusedToAdministrators = !hasPermission(
+      withoutAdministratorRefusals(held),
+      module,
+      action,
+    );
     if (isRefusedToAdministrators && (await this.workingCompany.isAdministrator(user.id))) {
-      return EAuditRejectionReason.AdministratorRole;
+      // The reason the routes of each module give.
+      return module === EAuditModule.Fin03
+        ? EAuditRejectionReason.AdministratorRole
+        : EAuditRejectionReason.HardLock;
     }
     return null;
   }
