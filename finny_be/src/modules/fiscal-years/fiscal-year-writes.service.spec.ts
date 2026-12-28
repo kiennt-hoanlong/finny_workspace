@@ -200,7 +200,7 @@ describe('FiscalYearWritesService', () => {
   const reads = { findOne: jest.fn() };
   const usage = {
     yearHasEntry: jest.fn(),
-    releaseRunsOfYear: jest.fn(),
+    clearReconciliationOfYear: jest.fn(),
     deleteReconciliationOfYear: jest.fn(() =>
       Promise.resolve({ discrepancyCount: 0, reconciliationCount: 0 }),
     ),
@@ -245,12 +245,13 @@ describe('FiscalYearWritesService', () => {
     approvals.findPending.mockResolvedValue([]);
     approvals.submit.mockResolvedValue(['request-notice']);
     usage.yearHasEntry.mockResolvedValue(false);
+    usage.clearReconciliationOfYear.mockResolvedValue(0);
     failures = [];
     service = new FiscalYearWritesService(
       {
         serializable: async <T>(work: (tx: FakeDatabase) => Promise<T>) => {
           const failure = failures.shift();
-          const before = { years: [...db.years], periods: [...db.periods] };
+          const before = { years: db.years.map((row) => ({ ...row })), periods: [...db.periods] };
           const result = await work(db);
           if (failure) {
             Object.assign(db, before);
@@ -843,7 +844,7 @@ describe('FiscalYearWritesService', () => {
       );
 
       expect(usage.yearHasEntry).toHaveBeenCalledWith(db, HL, year.id);
-      expect(usage.releaseRunsOfYear).not.toHaveBeenCalled();
+      expect(usage.clearReconciliationOfYear).not.toHaveBeenCalled();
       expect(usage.deleteReconciliationOfYear).not.toHaveBeenCalled();
       expect(db.periodsOf(year.id)).toHaveLength(12);
     });
@@ -878,7 +879,7 @@ describe('FiscalYearWritesService', () => {
 
       await move(year.id);
 
-      expect(usage.releaseRunsOfYear).toHaveBeenCalledWith(db, HL, year.id);
+      expect(usage.clearReconciliationOfYear).toHaveBeenCalledWith(db, HL, year.id);
       expect(usage.deleteReconciliationOfYear).not.toHaveBeenCalled();
     });
 
@@ -893,6 +894,20 @@ describe('FiscalYearWritesService', () => {
 
         expect(db.years).toEqual([]);
         expect(usage.deleteReconciliationOfYear).toHaveBeenCalledTimes(2);
+      },
+    );
+
+    it.each(['balance_reconciliation_runs_periodId_fkey', 'balance_discrepancies_periodId_fkey'])(
+      'E41: %s of a reconciliation meanwhile is no data: the edit is made again',
+      async (key) => {
+        jest.useRealTimers();
+        const year = db.seed(2027);
+        failures = [heldBy(key)];
+
+        await move(year.id);
+
+        expect(db.years.map((row) => row.year)).toEqual([2028]);
+        expect(usage.clearReconciliationOfYear).toHaveBeenCalledTimes(2);
       },
     );
 
