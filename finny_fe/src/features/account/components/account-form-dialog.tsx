@@ -8,7 +8,7 @@ import { ConfirmPasswordDialog, useSessionQuery } from '@/features/auth';
 import { hasErrorCode, useFormLeave } from '@/lib';
 import { Button, Callout, Dialog, DialogFooter, DialogHeader, DialogTitle } from '@mindra-ui';
 
-import { getChildFormDefaults, isUnlockingAccount, toAccountFormValues } from '../account-view';
+import { getChildFormDefaults } from '../account-view';
 import { useAccountCreateSave } from '../use-account-create-save';
 import { useAccountEditSave } from '../use-account-edit-save';
 import { useAccountErrorText } from '../use-account-error-text';
@@ -141,7 +141,7 @@ interface IEditAccountFormProps {
 
 const EditAccountForm = ({ account, parent, onClose, onSaved }: IEditAccountFormProps) => {
   const { t } = useTranslation('account');
-  const form = useAccountEditForm(toAccountFormValues(account));
+  const form = useAccountEditForm(account);
   const leaving = useFormLeave({ isDirty: form.formState.isDirty, onClose });
   const save = useAccountEditSave(account, onSaved);
 
@@ -156,13 +156,6 @@ const EditAccountForm = ({ account, parent, onClose, onSaved }: IEditAccountForm
         parent={parent}
         title={t('dialog.editTitle', { code: account.code })}
         onSave={(values) => {
-          // Luồng sửa 3a: checked before the password is asked for.
-          if (isUnlockingAccount(account, values) && !values.unlockRegulationId) {
-            form.setError('unlockRegulationId', {
-              message: 'error.ACCOUNT_UNLOCK_REGULATION_REQUIRED',
-            });
-            return;
-          }
           void save.submit(values);
         }}
       />

@@ -29,17 +29,14 @@ const MENTIONS: Partial<Record<EApiErrorCode, readonly string[]>> = {
   [EApiErrorCode.SampleEntryInUse]: [],
 };
 
-/** Where the form shows a refusal of "Lưu" (Figma 1476:326567 puts 4c under the lines). */
-export type TSampleEntryErrorField = 'code' | 'name' | 'lines';
+/** Where the form shows a refusal of "Lưu"; it checks the lines itself before sending them. */
+export type TSampleEntryErrorField = 'code' | 'name';
 
 const FIELD_OF_CODE: Partial<Record<EApiErrorCode, TSampleEntryErrorField>> = {
   [EApiErrorCode.SampleEntryCodeTaken]: 'code',
   [EApiErrorCode.SampleEntryCodeReserved]: 'code',
   [EApiErrorCode.SampleEntryCodeLocked]: 'code',
   [EApiErrorCode.SampleEntryNameRequired]: 'name',
-  [EApiErrorCode.SampleEntryNoLines]: 'lines',
-  [EApiErrorCode.SampleEntryLineAccountMissing]: 'lines',
-  [EApiErrorCode.SampleEntryLineNoTaken]: 'lines',
 };
 
 /** The field a refusal of "Lưu" belongs to; `null` for one shown above the buttons. */

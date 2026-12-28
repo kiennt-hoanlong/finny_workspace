@@ -207,6 +207,17 @@ describe('Trang dự án và hạng mục con (FIN-02 UC 4.15)', () => {
     expect(await subItemRow('TK')).toHaveAttribute('aria-selected', 'true');
   });
 
+  it('R22 one "Lưu" names the code, the name and the cost type at once', async () => {
+    renderProject();
+    const dialog = await openAddSubItem();
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Lưu' }));
+
+    expect(await within(dialog).findByText(/^Chưa nhập Mã hạng mục con/)).toBeInTheDocument();
+    expect(within(dialog).getByText(/^Chưa nhập Tên hạng mục con/)).toBeInTheDocument();
+    expect(within(dialog).getByText(/^Chưa chọn Loại chi phí/)).toBeInTheDocument();
+    expect(within(dialog).getByRole('combobox', { name: /Loại chi phí/ })).toBeInvalid();
+  });
+
   it('R22 1e asks for the cost type; R15 1a shows the refusal under the code', async () => {
     renderProject();
     server.use(

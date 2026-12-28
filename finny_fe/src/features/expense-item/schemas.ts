@@ -9,12 +9,15 @@ import {
   EXPENSE_ITEM_DOCUMENT_MAX_ORDER,
   EXPENSE_ITEM_DOCUMENT_NAME_MAX_LENGTH,
   EXPENSE_ITEM_NAME_MAX_LENGTH,
+  findExpenseAccountRefusal,
   foldSearchText,
   needsCostElement,
 } from '@finny/shared';
 import { z } from 'zod';
 
 import type { IExpenseItem, ISaveExpenseItemInput } from '@finny/shared';
+
+import type { IAccountChoice } from './expense-item-view';
 
 const documentSchema = z.object({
   name: z.string(),
@@ -86,12 +89,13 @@ export const DOCUMENT_NAME_TAKEN_KEY = 'error.EXPENSE_ITEM_DOCUMENT_NAME_TAKEN';
 const orNull = (value: string): string | null => (value.trim() === '' ? null : value.trim());
 
 /**
- * Bảng 4.8a, 4.8b and the checks of 4.8 bước 5 the browser can make (5a, 5d, 5f). `current` is the
- * item edited, `null` for a new one. The messages are keys of the `expenseItem` namespace; the
- * backend checks every rule again.
+ * Bảng 4.8a, 4.8b and the checks of 4.8 bước 5 the browser can make (5a, 5d to 5g). `current` is the
+ * item edited, `null` for a new one; `accounts` are the choices of the suggested account. The
+ * messages are keys of the `expenseItem` namespace; the backend checks every rule again.
  */
 export const makeExpenseItemFormSchema = (
   current: Pick<IExpenseItem, 'code' | 'isSystem'> | null,
+  accounts: readonly Pick<IAccountChoice, 'id' | 'code'>[] = [],
 ) =>
   z
     .object({
@@ -138,6 +142,15 @@ export const makeExpenseItemFormSchema = (
           code: 'custom',
           path: ['costElement'],
           message: 'error.costElementRequired',
+        });
+      }
+      const account = accounts.find(({ id }) => id === form.suggestedAccountId);
+      const refusal = account ? findExpenseAccountRefusal(form.nature, account.code) : null;
+      if (refusal) {
+        context.addIssue({
+          code: 'custom',
+          path: ['suggestedAccountId'],
+          message: `error.${refusal}`,
         });
       }
       const seen = new Set<string>();

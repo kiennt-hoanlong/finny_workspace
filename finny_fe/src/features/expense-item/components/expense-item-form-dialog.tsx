@@ -49,12 +49,14 @@ export const ExpenseItemFormDialog = ({
 }: IExpenseItemFormDialogProps) => {
   const { t } = useTranslation('expenseItem');
   const errorText = useExpenseItemErrorText();
-  const form = useExpenseItemForm(item, hasNewDocument);
   const items = useKeptRead(useExpenseItemListQuery(), { isKeptWhenRefused: true });
   const keptAccount = item?.suggestedAccount ?? null;
-  const accounts = useKeptRead(useSharedAccountChoicesQuery(keptAccount), {
+  const accountsRead = useKeptRead(useSharedAccountChoicesQuery(keptAccount), {
     isKeptWhenRefused: true,
   });
+  // Until they are read, the one the item has.
+  const accounts = accountsRead.data ?? getSharedAccountChoices([], keptAccount);
+  const form = useExpenseItemForm(item, accounts, hasNewDocument);
   // Read while rendering: react-hook-form only tracks the state a render has read.
   const { isDirty } = form.formState;
   const leaving = useFormLeave({ isDirty, onClose });
@@ -92,7 +94,11 @@ export const ExpenseItemFormDialog = ({
   return (
     <>
       <Dialog open className={styles.dialog} onOpenChange={leaving.requestClose}>
-        <form noValidate className={styles.dialogForm} onSubmit={form.handleSubmit(handleSave)}>
+        <form
+          noValidate
+          className={styles.dialogForm}
+          onSubmit={form.handleSubmit(handleSave, () => save.reset())}
+        >
           <DialogHeader>
             <DialogTitle>
               {item ? t('dialog.editTitle', { code: item.code }) : t('dialog.addTitle')}
@@ -103,12 +109,12 @@ export const ExpenseItemFormDialog = ({
           </DialogHeader>
           <div className={styles.dialogBody}>
             <ExpenseItemFormFields
-              accounts={accounts.data ?? getSharedAccountChoices([], keptAccount)}
+              accounts={accounts}
               form={form}
               item={item}
               parents={getParentChoices(items.data ?? [], item?.id ?? null, item?.parentId ?? null)}
             />
-            <ChoiceReadNotice describeError={errorText} reads={[items, accounts]} />
+            <ChoiceReadNotice describeError={errorText} reads={[items, accountsRead]} />
             <ExpenseItemDocumentRows form={form} />
           </div>
           {hasFormRefusal ? <Callout title={errorText(save.error)} tone="destructive" /> : null}

@@ -455,8 +455,14 @@ describe('Hệ thống tài khoản (FIN-02 UC 4.1, 4.2)', () => {
       await userEvent.click(within(detail).getByRole('button', { name: 'Sửa' }));
       const dialog = await screen.findByRole('dialog');
       await userEvent.click(within(dialog).getByRole('switch', { name: 'Khóa ghi sổ' }));
+      await userEvent.clear(within(dialog).getByLabelText('Tên tài khoản'));
       await userEvent.click(within(dialog).getByRole('button', { name: 'Lưu' }));
 
+      // R41: the name and the regulation are said by one "Lưu".
+      expect(await within(dialog).findByText(/^Chưa nhập Tên tài khoản/)).toBeInTheDocument();
+      expect(
+        within(dialog).getByRole('combobox', { name: 'Quy chế làm căn cứ bỏ khóa ghi sổ' }),
+      ).toBeInvalid();
       expect(
         await within(dialog).findByText(
           'Chưa chọn quy chế làm căn cứ bỏ khóa ghi sổ. Hãy chọn quy chế hạch toán kế toán',

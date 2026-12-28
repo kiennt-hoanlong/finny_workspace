@@ -306,6 +306,115 @@ describe('Danh mục › Hạng mục chi phí (FIN-02 UC 4.8, 4.9)', () => {
     ).toBeInTheDocument();
   });
 
+  describe('R65 the account does not fit the nature (5e, 5g)', () => {
+    const NOT_FOR_NATURE = /^Hạng mục bán hàng, quản lý không dùng tài khoản 154, 632/;
+    const NEEDS_811 = /^Hạng mục chi phí khác chỉ dùng tài khoản thuộc 811/;
+
+    const openWithAccounts = async () => {
+      renderExpenseItems([VP]);
+      const sent = vi.fn();
+      server.use(
+        http.get('*/api/backend/accounts', () =>
+          HttpResponse.json([
+            makeAccount({ id: 'acc-632', code: '632' }),
+            makeAccount({ id: 'acc-8111', code: '8111' }),
+          ]),
+        ),
+        http.post('*/api/backend/expense-items', () => {
+          sent();
+          return refuse(EApiErrorCode.ExpenseItemAccountInactive, ['8111']);
+        }),
+      );
+      await rowOf('VP');
+      await userEvent.click(screen.getByRole('button', { name: 'Thêm hạng mục' }));
+      const dialog = screen.getByRole('dialog', { name: 'Thêm hạng mục' });
+      const account = within(dialog).getByRole('combobox', { name: 'Tài khoản chi phí gợi ý' });
+      const save = async () => userEvent.click(within(dialog).getByRole('button', { name: 'Lưu' }));
+      return { dialog, account, save, sent };
+    };
+
+    it('says so with the empty code and name, and follows the account chosen', async () => {
+      const { dialog, account, save, sent } = await openWithAccounts();
+      await choose('Tài khoản chi phí gợi ý', /^632/, dialog);
+
+      await save();
+
+      expect(await within(dialog).findByText(NOT_FOR_NATURE)).toBeInTheDocument();
+      expect(within(dialog).getByText(/^Chưa nhập Mã hạng mục/)).toBeInTheDocument();
+      expect(within(dialog).getByText(/^Chưa nhập Tên hạng mục/)).toBeInTheDocument();
+      expect(account).toBeInvalid();
+
+      await choose('Tài khoản chi phí gợi ý', /^8111/, dialog);
+
+      await waitFor(() => expect(account).not.toBeInvalid());
+      expect(sent).not.toHaveBeenCalled();
+    });
+
+    it('follows the nature chosen after "Lưu"', async () => {
+      const { dialog, account, save } = await openWithAccounts();
+      await choose('Tài khoản chi phí gợi ý', /^632/, dialog);
+      await save();
+      await within(dialog).findByText(NOT_FOR_NATURE);
+
+      await choose(/Tính chất chi phí/, 'Chi phí khác', dialog);
+
+      expect(await within(dialog).findByText(NEEDS_811)).toBeInTheDocument();
+      expect(within(dialog).queryByText(NOT_FOR_NATURE)).not.toBeInTheDocument();
+
+      await choose(/Tính chất chi phí/, 'Trực tiếp dịch vụ', dialog);
+
+      await waitFor(() => expect(account).not.toBeInvalid());
+    });
+
+    it('E34 keeps the refusal of the backend about an account that did not change', async () => {
+      const { dialog, account, save, sent } = await openWithAccounts();
+      await userEvent.type(within(dialog).getByLabelText('Mã hạng mục'), 'VP-P');
+      await userEvent.type(within(dialog).getByLabelText('Tên hạng mục'), 'Phạt');
+      await choose('Tài khoản chi phí gợi ý', /^8111/, dialog);
+      await save();
+      const refusal = await within(dialog).findByText(/^Tài khoản 8111 đang ngừng dùng/);
+
+      await choose(/Tính chất chi phí/, 'Chi phí khác', dialog);
+
+      expect(refusal).toBeInTheDocument();
+      expect(account).toBeInvalid();
+      expect(sent).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  it('R66 names an empty order of a document and the missing cost element at once', async () => {
+    renderExpenseItems([VP]);
+    await rowOf('VP');
+    await userEvent.click(screen.getByRole('button', { name: 'Thêm hạng mục' }));
+    const dialog = screen.getByRole('dialog', { name: 'Thêm hạng mục' });
+    await choose(/Tính chất chi phí/, 'Trực tiếp dịch vụ', dialog);
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Thêm dòng' }));
+    await userEvent.clear(within(dialog).getByLabelText('Thứ tự hiển thị'));
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Lưu' }));
+
+    expect(await within(dialog).findByText(/^Chưa nhập Thứ tự hiển thị/)).toBeInTheDocument();
+    expect(within(dialog).getByText(/chưa có yếu tố chi phí/)).toBeInTheDocument();
+    expect(within(dialog).getByText(/^Chưa nhập Mã hạng mục/)).toBeInTheDocument();
+  });
+
+  it('drops what the backend said once the form refuses the next "Lưu" itself', async () => {
+    renderExpenseItems([VP]);
+    server.use(http.post('*/api/backend/expense-items', () => HttpResponse.error()));
+    await rowOf('VP');
+    await userEvent.click(screen.getByRole('button', { name: 'Thêm hạng mục' }));
+    const dialog = screen.getByRole('dialog', { name: 'Thêm hạng mục' });
+    await userEvent.type(within(dialog).getByLabelText('Mã hạng mục'), 'VP-MAY');
+    await userEvent.type(within(dialog).getByLabelText('Tên hạng mục'), 'Máy chủ');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Lưu' }));
+    const lost = await within(dialog).findByText(/^Không kết nối được/);
+
+    await userEvent.clear(within(dialog).getByLabelText('Tên hạng mục'));
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Lưu' }));
+
+    expect(await within(dialog).findByText(/^Chưa nhập Tên hạng mục/)).toBeInTheDocument();
+    await waitFor(() => expect(lost).not.toBeInTheDocument());
+  });
+
   it('R11 5b1: the refusal of the backend shows under the name', async () => {
     renderExpenseItems([VP, THUE]);
     server.use(
