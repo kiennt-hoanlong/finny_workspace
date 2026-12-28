@@ -1,6 +1,12 @@
 import { useEffect } from 'react';
 
-import { useMutation, useMutationState, useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+  notifyManager,
+  useMutation,
+  useMutationState,
+  useQuery,
+  useQueryClient,
+} from '@tanstack/react-query';
 import { useNavigate } from 'react-router';
 
 import { APP_PATHS } from '@/constants';
@@ -45,6 +51,12 @@ export const useWorkingCompanyHeader = (): void => {
   );
 };
 
+/** Resolves once what was written to the query cache is drawn, as the cache tells the page later. */
+const waitForCacheDrawn = async (): Promise<void> =>
+  new Promise((resolve) => {
+    notifyManager.schedule(resolve);
+  });
+
 export const useWorkingCompaniesQuery = (isEnabled: boolean) =>
   useQuery({ ...workingCompaniesOptions, enabled: isEnabled });
 
@@ -53,6 +65,8 @@ export const useWorkingCompaniesQuery = (isEnabled: boolean) =>
  * query starts over, so no screen keeps data or permissions of the company left. The home page is
  * committed first (`flushSync`): a page still mounted would have its queries asked again at the
  * new company, and each refused read there logs a rejected access the user never made (NFR 11).
+ * The home page itself stays when it is the one on screen, so it first hears what the user may see at
+ * the new company.
  * A refusal keeps the company; the list is read again, because a role taken away is why (3a).
  * The company this tab works in already is chosen again after another tab moved the session: the
  * session comes back, and the page stays with what was typed (3b). Only what it read is asked for
@@ -78,6 +92,7 @@ export const useSwitchCompanyMutation = () => {
         return;
       }
       await navigate(APP_PATHS.overview, { flushSync: true });
+      await waitForCacheDrawn();
       await Promise.all([
         queryClient.resetQueries({ predicate: ({ queryKey }) => queryKey[0] !== authKeys.all[0] }),
         queryClient.invalidateQueries({ queryKey: authKeys.companies }),

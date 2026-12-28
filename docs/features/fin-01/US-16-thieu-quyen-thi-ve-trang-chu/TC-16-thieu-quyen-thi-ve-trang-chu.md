@@ -1,6 +1,6 @@
 # TC-16: thiếu quyền thì về Trang chủ
 
-Last run: 2026-12-28 (31 case PASS)
+Last run: 2026-12-28 (33 case PASS)
 Last synced: 2026-12-28
 
 <!-- Mode: Mixed -->
@@ -47,6 +47,8 @@ Dữ liệu chung: ma trận quyền nạp sẵn trừ khi case nói khác. KT: 
 | E18 | 4.3 bước 3b | PR 3. Đang mở trang có biểu mẫu (sửa đối tác, thêm hoặc sửa bút toán), biểu mẫu chưa lưu, hoặc một hộp; thẻ khác chuyển pháp nhân, rồi một lần đọc bị từ chối | Ở lại trang, không có hộp báo; chọn lại pháp nhân rồi lưu được như US-03 H13 | PASS |  |
 | E19 | QT-10a f | PR 3. Một lần đọc của trang bị từ chối nhưng người dùng vẫn còn ô của trang | Ở lại trang, phần bị từ chối báo tại chỗ; đọc lại quyền đúng một lần | PASS |  |
 | E20 | — | PR 3. Như E17 nhưng lần đọc lại quyền bị lỗi | Ở lại trang với câu báo tại chỗ, quyền trên trình duyệt giữ nguyên | PASS |  |
+| E21 | 4.3 bước 3, QT-34 h | Người giữ Kế toán ở Hoàn Long và Nhân sự ở Mindra đang ở Trang chủ, chuyển sang Mindra rồi chuyển về | Trang chủ theo vai trò ở nơi mới; không gửi yêu cầu đọc số liệu kế toán ở Mindra; không thêm dòng Bị từ chối | PASS |  |
+| E22 | QT-10a f, QT-34 h | Như lần đầu của E08 | Có nút Khóa khẩn; không có phần Vai trò theo pháp nhân và không đọc phần đó; không thêm dòng Bị từ chối | PASS |  |
 | R01 | 5b, TASK-1317 | PR 1. Người không có vai trò gõ thẳng /system/users | Vẫn về Hồ sơ của tôi có hộp, một dòng | PASS |  |
 | R02 | 5c, TASK-1313 | PR 1. Người đã nghỉ việc gõ thẳng /system/users | Vẫn về Hồ sơ của tôi, không có hộp, một dòng | PASS |  |
 | R03 | — | PR 1. TQ mở bảy địa chỉ không cần ô quyền, kể cả /cash và một địa chỉ không có | Như trước khi sửa: không bị đưa về, không có hộp, không gửi lời báo | PASS |  |
@@ -57,7 +59,7 @@ Dữ liệu chung: ma trận quyền nạp sẵn trừ khi case nói khác. KT: 
 
 - Chạy trên Chrome với máy chủ, Postgres và Redis thật, đếm dòng Bị từ chối trong bảng `audit_logs`: H01, H02, H03 (đủ 11 địa chỉ), E01, E02, E08, và R03 trừ Trang chủ, yêu cầu đổi mã đối tác. Mỗi lần bị đưa về có đúng một dòng.
 - Chạy bằng test của frontend: E03, E05, E06, E07, E09, E10, E11, R04 và phần câu báo đăng nhập của E04 (`finny_fe/src/refused-screens.test.tsx`); R01, R02 (`finny_fe/src/router.test.tsx`).
-- Ngoài phạm vi, có từ trước: ở E08, Tổng giám đốc mở được trang quản trị viên nhưng trang tự đọc danh sách vai trò (`GET /users/:id/company-roles`) và bị từ chối, nên nhật ký có một dòng Bị từ chối dù người đó không làm gì sai.
+- Có từ trước, đã sửa ngày 2026-12-28 (E22): ở E08, Tổng giám đốc mở được trang quản trị viên nhưng trang tự đọc danh sách vai trò (`GET /users/:id/company-roles`) và bị từ chối, nên nhật ký có một dòng Bị từ chối dù người đó không làm gì sai.
 - Sau khi rebase lên `develop` bb48c8c1 (2026-12-27, đã có SessionGate của TASK-1339): `/change-password` nay mở hộp trên Hồ sơ của tôi (TASK-1349) nên bỏ khỏi test của R03; các case còn lại chạy lại bằng test của frontend, không chạy lại trên Chrome.
 
 ## Ghi chú lần chạy 2026-12-28 (PR 2)
@@ -71,4 +73,8 @@ Dữ liệu chung: ma trận quyền nạp sẵn trừ khi case nói khác. KT: 
 - Chạy trên Chrome với máy chủ, Postgres và Redis thật: E16 (gõ ô tìm thay cho bấm trang kế tiếp; thẻ cũ vẫn ghi Hoàn Long) và E17 (xóa ô quyền thẳng trong cơ sở dữ liệu). Lần đọc của trang để lại đúng một dòng, trình duyệt không gửi lời báo.
 - Chạy bằng test của frontend (`refused-screens.test.tsx`): E17 ở 49 địa chỉ có đọc dữ liệu, E16, E18 đến E20, R05.
 - Ở E16, Trang chủ của thẻ cũ đọc `/accounting/overview` theo quyền ở Hoàn Long trong khi phiên đã ở Mindra, nên có thêm một dòng Bị từ chối của lần đọc đó.
-- Có từ trước, ngoài phạm vi: chuyển pháp nhân khi đang ở Trang chủ, sang nơi không có ô Xem FIN-13, cũng đọc `/accounting/overview` và ghi một dòng Bị từ chối. `develop` c1e7a84e có cùng kết quả.
+- Có từ trước, đã sửa sau đó (E21): chuyển pháp nhân khi đang ở Trang chủ, sang nơi không có ô Xem FIN-13, cũng đọc `/accounting/overview` và ghi một dòng Bị từ chối. `develop` c1e7a84e có cùng kết quả.
+
+## Ghi chú lần chạy 2026-12-28 (hai dòng Bị từ chối thừa)
+
+- E21 và E22 chạy trên Chrome với máy chủ, Postgres và Redis thật, đếm dòng Bị từ chối trong `audit_logs`: 0 dòng ở cả hai. Test giữ: `home-page.test.tsx`, `user-detail.test.tsx`.

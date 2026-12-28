@@ -639,6 +639,33 @@ describe('home page of Kế toán and Kế toán trưởng (FIN-01 UC 4.1 bướ
     expect(underNewName.at(-1)).toContain('7 bút toán');
     expect(underNewName.filter((text) => text.includes('3 bút toán'))).toEqual([]);
   });
+
+  it('does not ask for the figures at a company that closes the books (TASK-1383)', async () => {
+    const { queryClient } = renderHome({
+      ...chiefAccountant,
+      roles: [
+        roleAt(hoanLongFixture, ECompanyRole.ChiefAccountant),
+        roleAt(mindraFixture, ECompanyRole.Hr),
+      ],
+    });
+    answerOverview(hoanLongOverview);
+    acceptSwitch({ [mindraFixture.id]: [VIEW_HR] });
+    expect(await screen.findByText('3 bút toán')).toBeVisible();
+    let reads = 0;
+    server.use(
+      http.get('*/api/backend/accounting/overview', () => {
+        reads += 1;
+        return HttpResponse.json({ code: EApiErrorCode.PermissionDenied }, { status: 403 });
+      }),
+    );
+
+    await switchTo(/HL · Hoàn Long/, /Mindra/);
+    await findTiles(HR_TILES);
+    await waitFor(() => expect(queryClient.isFetching()).toBe(0));
+
+    // The server would log a rejected access the user never made (QT-34 h).
+    expect(reads).toBe(0);
+  });
 });
 
 describe('home page without a tile', () => {
