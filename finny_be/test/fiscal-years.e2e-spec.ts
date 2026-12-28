@@ -1442,7 +1442,7 @@ describe('FIN-02 UC 4.3: fiscal years and periods', () => {
       expect(await runs()).toEqual(before);
     });
 
-    describe('E21 while the year is being deleted', () => {
+    describe('E21, E46 while the year is being deleted or edited', () => {
       it('five openings and a delete at once: each is answered, none is a failure', async () => {
         const year = await opened(ktt, calendarYear(2026));
         const { id } = await periodAt(year.id, 1);
@@ -1463,78 +1463,96 @@ describe('FIN-02 UC 4.3: fiscal years and periods', () => {
         }
       });
 
-      it('a reconciliation saved after the others were deleted goes too', async () => {
-        const year = await opened(ktt, calendarYear(2026));
-        const { id: periodId } = await periodAt(year.id, 1);
-        const letGo = await holdRows(app, (tx) =>
-          tx.balanceReconciliationRun.create({
+      type TYear = { id: string; updatedAt: string };
+      const changes: [string, number, null[], (year: TYear) => Promise<IReply>][] = [
+        ['E21 a delete', 204, [], (year) => remove(ktt, year.id, year.updatedAt)],
+        [
+          'E46 an edit',
+          200,
+          [null],
+          (year) =>
+            edit(ktt, year.id, { expectedUpdatedAt: year.updatedAt, ...calendarYear(2027) }),
+        ],
+      ];
+
+      it.each(changes)(
+        '%s: a reconciliation saved after the others were read is dealt with too',
+        async (_name, status, left, send) => {
+          const year = await opened(ktt, calendarYear(2026));
+          const { id: periodId } = await periodAt(year.id, 1);
+          const letGo = await holdRows(app, (tx) =>
+            tx.balanceReconciliationRun.create({
+              data: {
+                companyId: group.hoanLong.id,
+                kind: 'PERIOD_LOCK',
+                status: 'DONE',
+                startedAt: new Date(),
+                periodId,
+              },
+            }),
+          );
+          // It has read the runs, this one still unseen, and waits for the period the run holds.
+          const sending = send(year);
+          await waitForBlocked(app, 1);
+          await letGo();
+
+          expect((await sending).status).toBe(status);
+          expect((await runs()).map((run) => run.periodId)).toEqual(left);
+        },
+      );
+
+      it.each(changes)(
+        '%s: a line of a reconciliation saved after the others were deleted goes too',
+        async (_name, status, _left, send) => {
+          const year = await opened(ktt, calendarYear(2026));
+          const { id: periodId } = await periodAt(year.id, 1);
+          const account = await app.prisma.account.create({
+            data: {
+              code: '6427',
+              name: 'Chi phí',
+              level: 1,
+              type: 'EXPENSE',
+              balanceNature: 'DEBIT',
+            },
+          });
+          const { id: runId } = await app.prisma.balanceReconciliationRun.create({
             data: {
               companyId: group.hoanLong.id,
-              kind: 'PERIOD_LOCK',
+              kind: 'NIGHTLY',
               status: 'DONE',
+              scheduledFor: day('2026-12-01'),
               startedAt: new Date(),
-              periodId,
             },
-          }),
-        );
-        // It has read the runs, this one still unseen, and waits for the period the run holds.
-        const removing = remove(ktt, year.id, year.updatedAt);
-        await waitForBlocked(app, 1);
-        await letGo();
+          });
+          const letGo = await holdRows(app, (tx) =>
+            tx.balanceDiscrepancy.create({
+              data: {
+                runId,
+                companyId: group.hoanLong.id,
+                periodId,
+                accountId: account.id,
+                partyKey: '-',
+                mismatchedFields: ['CLOSING'],
+                storedDebit: 0,
+                recomputedDebit: 0,
+                storedCredit: 0,
+                recomputedCredit: 0,
+                storedClosing: 1,
+                recomputedClosing: 0,
+                status: 'OPEN',
+              },
+            }),
+          );
+          const sending = send(year);
+          await waitForBlocked(app, 1);
+          await letGo();
 
-        expect((await removing).status).toBe(204);
-        expect(await runs()).toEqual([]);
-      });
-
-      it('a line of a reconciliation saved after the others were deleted goes too', async () => {
-        const year = await opened(ktt, calendarYear(2026));
-        const { id: periodId } = await periodAt(year.id, 1);
-        const account = await app.prisma.account.create({
-          data: {
-            code: '6427',
-            name: 'Chi phí',
-            level: 1,
-            type: 'EXPENSE',
-            balanceNature: 'DEBIT',
-          },
-        });
-        const { id: runId } = await app.prisma.balanceReconciliationRun.create({
-          data: {
-            companyId: group.hoanLong.id,
-            kind: 'NIGHTLY',
-            status: 'DONE',
-            scheduledFor: day('2026-12-01'),
-            startedAt: new Date(),
-          },
-        });
-        const letGo = await holdRows(app, (tx) =>
-          tx.balanceDiscrepancy.create({
-            data: {
-              runId,
-              companyId: group.hoanLong.id,
-              periodId,
-              accountId: account.id,
-              partyKey: '-',
-              mismatchedFields: ['CLOSING'],
-              storedDebit: 0,
-              recomputedDebit: 0,
-              storedCredit: 0,
-              recomputedCredit: 0,
-              storedClosing: 1,
-              recomputedClosing: 0,
-              status: 'OPEN',
-            },
-          }),
-        );
-        const removing = remove(ktt, year.id, year.updatedAt);
-        await waitForBlocked(app, 1);
-        await letGo();
-
-        expect((await removing).status).toBe(204);
-        expect(await app.prisma.balanceDiscrepancy.count()).toBe(0);
-        // The nightly run is no run of the year: it stays.
-        expect((await runs()).map(({ id }) => id)).toEqual([runId]);
-      });
+          expect((await sending).status).toBe(status);
+          expect(await app.prisma.balanceDiscrepancy.count()).toBe(0);
+          // The nightly run is no run of the year: it stays.
+          expect((await runs()).map(({ id }) => id)).toEqual([runId]);
+        },
+      );
 
       it.each([
         ['the dialog', askPreview],
