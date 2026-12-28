@@ -231,7 +231,8 @@ describe('user pages', () => {
         },
         leaveAndComeBack: async () => {
           await router.navigate('/system/users');
-          await screen.findByRole('table');
+          // Not just any table: the account has one too, and stays until the list takes its place.
+          await screen.findByRole('heading', { level: 1, name: 'Người dùng' });
           await router.navigate(-1);
           await screen.findByRole('heading', { level: 1, name: account.name });
         },
