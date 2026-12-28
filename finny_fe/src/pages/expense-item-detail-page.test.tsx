@@ -5,7 +5,7 @@ import {
   EExpenseNature,
   EPermissionAction,
 } from '@finny/shared';
-import { screen, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 
@@ -197,6 +197,11 @@ describe('Hạng mục chi phí, trang của một hạng mục (Figma 673:15524
     stubModalDialogs();
     const stopped = makeExpenseItem({ status: EExpenseItemStatus.Inactive, documents: [] });
     const { router } = renderDetail(stopped);
+    // Saved, the form holds nothing unsaved any more: the way to the tree is not held even for a turn.
+    const held = vi.fn();
+    router.subscribe(({ blockers }) => {
+      if ([...blockers.values()].some(({ state }) => state === 'blocked')) held();
+    });
     server.use(
       http.get('*/api/backend/accounts', () => HttpResponse.json([])),
       http.patch('*/api/backend/expense-items/:id', () => HttpResponse.json(stopped)),
@@ -212,9 +217,12 @@ describe('Hạng mục chi phí, trang của một hạng mục (Figma 673:15524
     await userEvent.click(within(dialog).getByRole('button', { name: 'Lưu' }));
 
     expect(await screen.findByText('Đã lưu hạng mục VP-THUE')).toBeInTheDocument();
-    expect(router.state.location).toMatchObject({
-      pathname: '/catalogs/expense-items',
-      search: `?status=INACTIVE&item=${stopped.id}`,
-    });
+    await waitFor(() =>
+      expect(router.state.location).toMatchObject({
+        pathname: '/catalogs/expense-items',
+        search: `?status=INACTIVE&item=${stopped.id}`,
+      }),
+    );
+    expect(held).not.toHaveBeenCalled();
   });
 });
