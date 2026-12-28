@@ -1,6 +1,6 @@
 # TC-16: thiếu quyền thì về Trang chủ
 
-Last run: 2026-12-28 (39 case PASS)
+Last run: 2026-12-28 (40 case PASS)
 Last synced: 2026-12-28
 
 <!-- Mode: Mixed -->
@@ -44,7 +44,7 @@ Dữ liệu chung: ma trận quyền nạp sẵn trừ khi case nói khác. KT: 
 | E15 | FIN-02 4.10 | PR 2. QL gõ thẳng /catalogs/voucher-types/new | Bị đưa về; dòng nhật ký ghi ô Tạo FIN-02 | PASS |  |
 | E16 | FIN-03 4b | PR 3. Hai thẻ cùng mở danh bạ; thẻ B chuyển sang pháp nhân không có quyền; ở thẻ A bấm trang kế tiếp | Thẻ A về Trang chủ có hộp; mỗi lần đọc bị từ chối một dòng, trình duyệt không báo thêm | PASS | artifacts/E16-buoc-1-the-cu-ve-trang-chu.png |
 | E17 | QT-33 d | PR 3. Đang ở danh sách tài khoản, bị tắt ô Xem trong ma trận, rồi đổi bộ lọc | Như E16 | PASS | artifacts/E17-buoc-1-mat-o-xem-ve-trang-chu.png |
-| E18 | 4.3 bước 3b | PR 3. Đang mở trang có biểu mẫu (sửa đối tác, thêm hoặc sửa bút toán), biểu mẫu chưa lưu, hoặc một hộp; thẻ khác chuyển pháp nhân, rồi một lần đọc bị từ chối | Ở lại trang, không có hộp báo; chọn lại pháp nhân rồi lưu được như US-03 H13 | PASS | artifacts/E18-buoc-1-giu-du-lieu-dang-nhap.png |
+| E18 | 4.3 bước 3b | PR 3. Đang mở trang có biểu mẫu (sửa đối tác, thêm bút toán, sửa bút toán đã ghi sổ), biểu mẫu chưa lưu, hoặc một hộp; thẻ khác chuyển pháp nhân, rồi một lần đọc bị từ chối | Ở lại trang, không có hộp báo; chọn lại pháp nhân rồi lưu được như US-03 H13 | PASS | artifacts/E18-buoc-1-giu-du-lieu-dang-nhap.png |
 | E19 | QT-10a f | PR 3. Một lần đọc của trang bị từ chối nhưng người dùng vẫn còn ô của trang | Ở lại trang, phần bị từ chối báo tại chỗ; đọc lại quyền đúng một lần | PASS |  |
 | E20 | — | PR 3. Như E17 nhưng lần đọc lại quyền bị lỗi | Ở lại địa chỉ đó với câu báo từ chối, quyền trên trình duyệt giữ nguyên; đang nhập dở thì giữ dữ liệu đang nhập | PASS |  |
 | E21 | 4.3 bước 3, QT-34 h | Người giữ Kế toán ở Hoàn Long và Nhân sự ở Mindra đang ở Trang chủ, chuyển sang Mindra rồi chuyển về | Trang chủ theo vai trò ở nơi mới; không gửi yêu cầu đọc số liệu kế toán ở Mindra; không thêm dòng Bị từ chối | PASS |  |
@@ -55,6 +55,7 @@ Dữ liệu chung: ma trận quyền nạp sẵn trừ khi case nói khác. KT: 
 | E26 | QT-31.5 | Người giữ Quản trị ở Mindra và Quản lý ở Hoàn Long gõ thẳng /catalogs/accounts, /ledger/journal khi làm việc ở Hoàn Long | Bị đưa về, hộp dùng câu riêng dành cho vai trò Quản trị; mỗi địa chỉ đúng một dòng | PASS |  |
 | E27 | 4.3 bước 2a | Phát hiện thêm. Đang nhập đối tác chưa lưu, chọn pháp nhân khác trên thanh trên cùng | Hỏi "Dữ liệu chưa lưu sẽ mất. Vẫn chuyển pháp nhân?"; chưa chuyển | PASS |  |
 | E28 | QT-34 h | Trang Nhập đối tác đang tự đọc lại trong lúc nhập tệp; thẻ khác chuyển sang pháp nhân không cho xem | Lần đọc bị từ chối đầu tiên là lần cuối: dừng tự đọc lại, một dòng | PASS |  |
+| E29 | QT-34 h | Đang xem Lịch sử thay đổi của một tài khoản, thẻ khác chuyển sang pháp nhân không cho xem, bấm Xem thêm | Các dòng đang xem còn nguyên, bên dưới có câu báo và nút Tải lại | PASS |  |
 | R01 | 5b, TASK-1317 | PR 1. Người không có vai trò gõ thẳng /system/users | Vẫn về Hồ sơ của tôi có hộp, một dòng | PASS |  |
 | R02 | 5c, TASK-1313 | PR 1. Người đã nghỉ việc gõ thẳng /system/users | Vẫn về Hồ sơ của tôi, không có hộp, một dòng | PASS |  |
 | R03 | — | PR 1. TQ mở bảy địa chỉ không cần ô quyền, kể cả /cash và một địa chỉ không có | Như trước khi sửa: không bị đưa về, không có hộp, không gửi lời báo | PASS |  |
@@ -89,5 +90,5 @@ Dữ liệu chung: ma trận quyền nạp sẵn trừ khi case nói khác. KT: 
 ## Ghi chú lần chạy 2026-12-28 (sửa theo review độc lập)
 
 - E18 từng ghi PASS sai: test khi đó không nạp biểu mẫu, nên không thấy trang sửa đối tác và hộp sửa người dùng vẫn mất dữ liệu khi lần đọc lại ở nền bị từ chối. Đã sửa code và viết lại test.
-- E18 (sửa đối tác, tới lúc lưu xong), E24, E26 chạy trên Chrome với máy chủ, Postgres và Redis thật. E25, E27, E28, và phần hộp sửa người dùng, thêm bút toán của E18 chạy bằng test của frontend. E26 có thêm test e2e (`screen-access.e2e-spec.ts`).
+- E18 (sửa đối tác, tới lúc lưu xong), E24, E26 chạy trên Chrome với máy chủ, Postgres và Redis thật. E25, E27, E28, và phần hộp sửa người dùng, bút toán của E18, E29 chạy bằng test của frontend. E26 có thêm test e2e (`screen-access.e2e-spec.ts`).
 - E27 là lỗi có từ trước, tìm thấy trong lần review này. E28 là lỗi của chính bản sửa E18, reviewer tìm ra trước khi mở PR.

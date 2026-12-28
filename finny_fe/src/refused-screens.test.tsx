@@ -4,9 +4,12 @@ import {
   composePermissionCode,
   EApiErrorCode,
   EAuditModule,
+  EJournalEntryAction,
+  EJournalEntryStatus,
   ELoginNotice,
   EPartnerImportStatus,
   EPermissionAction,
+  ERecordHistoryChange,
 } from '@finny/shared';
 import {
   focusManager,
@@ -26,7 +29,10 @@ import { PARTNER_IMPORT_POLL_MS } from '@/features/partner';
 import { I18nProvider } from '@/i18n';
 import { beginWorkingCompanyChange } from '@/lib';
 import {
+  composeHistoryEntry,
+  composeHistoryPage,
   hoanLongFixture,
+  journalEntryDetailFixture,
   mindraFixture,
   partnerImportFixture,
   partnerImportPageFixture,
@@ -619,21 +625,64 @@ describe('a page the server refuses to read, open by a session read before (QT-3
     expect(name).toHaveValue(typed);
   });
 
-  it('keeps what was typed in a new journal entry when its lists are read again elsewhere (E18)', async () => {
+  it.each([
+    [APP_PATHS.journalEntryNew, /Diễn giải/],
+    [`${APP_PATHS.journalEntries}/${ID}/amend`, 'Lý do sửa'],
+  ])(
+    'keeps what was typed at %s when the page is read again elsewhere (E18)',
+    async (path, label) => {
+      signInAsHolder();
+      server.use(
+        http.get('*/api/backend/journal-entries/:id', () =>
+          HttpResponse.json({
+            ...journalEntryDetailFixture,
+            status: EJournalEntryStatus.Posted,
+            entryNumber: 'BT-2027-00002',
+            allowedActions: [EJournalEntryAction.Amend],
+          }),
+        ),
+      );
+      const app = renderApp(path);
+      const [box] = await screen.findAllByRole('textbox', { name: label });
+      await app.settle();
+      await userEvent.type(box as HTMLElement, 'An Phát');
+      const typed = (box as HTMLInputElement).value;
+      moveSession();
+
+      comeBackToTheWindow();
+      await waitFor(() => expect(calls.filter((call) => call === 'GET /auth/me')).toHaveLength(2));
+      await app.settle();
+
+      expect(app.router.state.location.pathname).toBe(path);
+      expect(box).toBeInTheDocument();
+      expect(box).toHaveValue(typed);
+    },
+  );
+
+  it('says below a list that it could not be read further (E29)', async () => {
     signInAsHolder();
-    const app = renderApp(APP_PATHS.journalEntryNew);
-    const [box] = await screen.findAllByRole('textbox', { name: /Diễn giải/ });
+    server.use(
+      http.get('*/api/backend/users/:id/history', () =>
+        HttpResponse.json(
+          composeHistoryPage(
+            Array.from({ length: 25 }, () =>
+              composeHistoryEntry({ change: ERecordHistoryChange.Deactivated }),
+            ),
+          ),
+        ),
+      ),
+    );
+    const app = renderApp(ACCOUNT_PAGE);
+    await userEvent.click(await screen.findByRole('tab', { name: 'Lịch sử thay đổi' }));
+    const more = await screen.findByRole('button', { name: 'Xem thêm' });
     await app.settle();
-    await userEvent.type(box as HTMLElement, 'Thu tiền An Phát');
     moveSession();
 
-    comeBackToTheWindow();
-    await waitFor(() => expect(calls.filter((call) => call === 'GET /auth/me')).toHaveLength(2));
+    await userEvent.click(more);
     await app.settle();
 
-    expect(app.router.state.location.pathname).toBe(APP_PATHS.journalEntryNew);
-    expect(box).toBeInTheDocument();
-    expect(box).toHaveValue('Thu tiền An Phát');
+    expect(await screen.findByRole('button', { name: 'Tải lại' })).toBeInTheDocument();
+    expect(app.router.state.location.pathname).toBe(ACCOUNT_PAGE);
   });
 
   it('asks before another company takes a partner not saved with it (UC 4.3, 2a, E27)', async () => {
