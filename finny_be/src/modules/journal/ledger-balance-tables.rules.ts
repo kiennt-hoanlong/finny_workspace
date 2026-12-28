@@ -1,4 +1,5 @@
 import {
+  EBalanceNature,
   ELedgerPartyKind,
   IBalanceFigures,
   IBalanceRowFigures,
@@ -94,6 +95,25 @@ const addUp = (pairs: readonly IFigurePair[]): IFigurePair => {
 const hasFigure = ({ dong, foreign }: IFigurePair): boolean =>
   FIGURE_NAMES.some((name) => !dong[name].isZero() || !foreign[name].isZero());
 
+/** QT-73 Bảng 3.5: a non-dual parent nets opening and closing to one side after summing children. */
+const netBalanceFigures = (figures: TFigures): TFigures => {
+  const openingNet = figures.openingDebit.minus(figures.openingCredit);
+  const closingNet = figures.closingDebit.minus(figures.closingCredit);
+  return {
+    openingDebit: Prisma.Decimal.max(openingNet, ZERO),
+    openingCredit: Prisma.Decimal.max(openingNet.negated(), ZERO),
+    periodDebit: figures.periodDebit,
+    periodCredit: figures.periodCredit,
+    closingDebit: Prisma.Decimal.max(closingNet, ZERO),
+    closingCredit: Prisma.Decimal.max(closingNet.negated(), ZERO),
+  };
+};
+
+const netPair = (pair: IFigurePair): IFigurePair => ({
+  dong: netBalanceFigures(pair.dong),
+  foreign: netBalanceFigures(pair.foreign),
+});
+
 const toRowFigures = (
   { dong, foreign }: IFigurePair,
   showsForeign: boolean,
@@ -106,6 +126,7 @@ export interface ITrialBalanceAccount
   extends ICodedRef, Pick<IBalanceAccount, 'tracksPartner' | 'requiresEmployee'> {
   parentId: string | null;
   isActive: boolean;
+  balanceNature: EBalanceNature | null;
 }
 
 export interface ITableOptions {
@@ -138,10 +159,11 @@ export const composeTrialBalance = (
   // From the leaves up: every child comes after its parent in `ordered`.
   ordered.toReversed().forEach(({ node }) => {
     const children = childrenOf.get(node.id) ?? [];
-    const figures = addUp([
+    const raw = addUp([
       ...(own.get(node.id) ?? []).map(toFigurePair),
       ...children.flatMap((child) => figuresOf.get(child.node.id) ?? []),
     ]);
+    const figures = node.balanceNature === EBalanceNature.Both ? raw : netPair(raw);
     figuresOf.set(node.id, figures);
     const isShown =
       hasFigure(figures) ||

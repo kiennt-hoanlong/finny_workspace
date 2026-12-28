@@ -20,6 +20,7 @@ const CHART_SELECT = {
   tracksPartner: true,
   tracksForeignCurrency: true,
   requiresEmployee: true,
+  balanceNature: true,
 } satisfies Prisma.AccountSelect;
 
 export type TChartAccount = Prisma.AccountGetPayload<{ select: typeof CHART_SELECT }>;
