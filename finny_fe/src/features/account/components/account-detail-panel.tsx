@@ -1,10 +1,12 @@
 import { useTranslation } from 'react-i18next';
 
+import { useSessionQuery } from '@/features/auth';
 import { Card, cn } from '@mindra-ui';
 
 import { getTrackingLabels } from '../account-view';
 import { useAccountParentQuery } from '../hooks';
 import { AccountHistory } from './account-history';
+import { AccountParentFailure } from './account-parent-failure';
 import { AccountRowActions } from './account-row-actions';
 import styles from './account.module.css';
 
@@ -29,7 +31,10 @@ export const AccountDetailPanel = ({
   onMoved,
 }: IAccountDetailPanelProps) => {
   const { t } = useTranslation('account');
-  const { data: parent } = useAccountParentQuery(account.parentId);
+  const parentRead = useAccountParentQuery(account.parentId);
+  const parent = parentRead.data;
+  // The API gives the own accounts of the working company only.
+  const companyName = useSessionQuery().data?.activeCompany?.name ?? '';
   const title = `${account.code} · ${account.name}`;
   const yesNo = (value: boolean): string => (value ? t('detail.yes') : t('detail.no'));
   const rows: [string, string][] = [
@@ -37,6 +42,7 @@ export const AccountDetailPanel = ({
     [t('field.name'), account.name],
     [t('field.nameEn'), account.nameEn ?? ''],
     [t('field.scope'), account.isOwn ? t('scope.COMPANY') : t('scope.SHARED')],
+    ...(account.isOwn ? [[t('field.company'), companyName] satisfies [string, string]] : []),
     [t('field.parent'), parent ? `${parent.code} · ${parent.name}` : ''],
     [t('field.level'), String(account.level)],
     [t('field.type'), t(`type.${account.type}`)],
@@ -52,6 +58,7 @@ export const AccountDetailPanel = ({
   return (
     <Card aria-label={t('detail.title')} className={styles.detail} role="region">
       <h2 className="mindra-text-lg-semibold">{title}</h2>
+      <AccountParentFailure key={account.parentId} read={parentRead} />
       <AccountRowActions
         account={account}
         onMoved={onMoved}

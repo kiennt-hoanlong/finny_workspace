@@ -33,6 +33,8 @@ interface IEditDepartmentDialogProps {
   department: IDepartment;
   isOpen: boolean;
   onClose: () => void;
+  /** Its parent may have changed: the tree shows where it is now. */
+  onSaved: (id: string) => void;
 }
 
 interface IEditDepartmentFormProps extends Omit<IEditDepartmentDialogProps, 'isOpen'> {
@@ -40,7 +42,12 @@ interface IEditDepartmentFormProps extends Omit<IEditDepartmentDialogProps, 'isO
 }
 
 /** Lives only while the dialog is open, and what was typed with it. */
-const EditDepartmentForm = ({ department, options, onClose }: IEditDepartmentFormProps) => {
+const EditDepartmentForm = ({
+  department,
+  options,
+  onClose,
+  onSaved,
+}: IEditDepartmentFormProps) => {
   const { t } = useTranslation(['department', 'common']);
   const activeCompany = useSessionQuery().data?.activeCompany;
   const company = activeCompany ? getCompanyShortName(activeCompany) : '';
@@ -57,6 +64,7 @@ const EditDepartmentForm = ({ department, options, onClose }: IEditDepartmentFor
       {
         onSuccess: (saved) => {
           onClose();
+          onSaved(saved.id);
           showDone('toast.saved', saved);
         },
         onError: refusals.applyRefusal,
@@ -97,13 +105,13 @@ const EditDepartmentForm = ({ department, options, onClose }: IEditDepartmentFor
 /** The form waits for the departments and people it chooses from. */
 const EditDepartmentContent = ({
   department,
-  onClose,
+  ...props
 }: Omit<IEditDepartmentDialogProps, 'isOpen'>) => {
   const { data: options, error } = useDepartmentEditOptionsQuery(department.id);
 
   if (error) throw error;
   if (!options) return <Skeleton aria-busy="true" className={styles.skeleton} />;
-  return <EditDepartmentForm department={department} onClose={onClose} options={options} />;
+  return <EditDepartmentForm department={department} options={options} {...props} />;
 };
 
 /**

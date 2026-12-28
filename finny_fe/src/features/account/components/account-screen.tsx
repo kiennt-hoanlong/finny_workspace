@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next';
 
 import { useWritePermission } from '@/features/access';
 import { useSessionQuery } from '@/features/auth';
-import { isApiError } from '@/lib';
+import { isApiError, useTreeFolds } from '@/lib';
 import { Button, Callout, Card, cn } from '@mindra-ui';
 
 import { useAccountFilter, useAccountListQuery, useSelectedAccount } from '../hooks';
@@ -48,12 +48,22 @@ const AccountTreeView = ({ rows }: { rows: IAccountView[] }) => {
   const company = useSessionQuery().data?.activeCompany;
   const filter = useAccountFilter();
   const { selected, select, selectMoved } = useSelectedAccount(rows);
+  const folds = useTreeFolds(rows.map(({ id, level }) => ({ id, depth: level })));
   const [notice, setNotice] = useState<INotice | null>(null);
   const exporter = useAccountExport();
   const exportNotice = useExportNotice(exporter);
   const canExport = useWritePermission(EAuditModule.Fin02, EPermissionAction.Export);
   const shown = notice ?? exportNotice;
 
+  // The row a save selects is seen: no closed branch may hide it (QT-93 a).
+  const handleSaved = (id: string | null): void => {
+    folds.reveal(id);
+    select(id);
+  };
+  const handleMoved = (account: IAccountView): void => {
+    folds.reveal(account.id);
+    selectMoved(account);
+  };
   const handleExport = (): void => {
     setNotice(
       rows.length === 0 ? { text: t('error.ACCOUNT_EXPORT_EMPTY'), tone: 'destructive' } : null,
@@ -84,16 +94,22 @@ const AccountTreeView = ({ rows }: { rows: IAccountView[] }) => {
             <p className={cn(styles.empty, 'mindra-text-sm-regular')}>{t('empty')}</p>
           ) : (
             <div className={styles.tableScroll}>
-              <AccountTreeTable onSelect={select} rows={rows} selectedId={selected?.id} />
+              <AccountTreeTable
+                closedIds={folds.closedIds}
+                onSelect={select}
+                onToggle={folds.toggle}
+                rows={rows}
+                selectedId={selected?.id}
+              />
             </div>
           )}
         </Card>
         {selected ? (
           <AccountDetailPanel
             account={selected}
-            onMoved={selectMoved}
+            onMoved={handleMoved}
             onNotice={(text, tone) => setNotice({ text, tone })}
-            onSelect={select}
+            onSelect={handleSaved}
           />
         ) : null}
       </div>
