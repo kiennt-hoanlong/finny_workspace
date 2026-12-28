@@ -1,6 +1,6 @@
 import { useTranslation } from 'react-i18next';
 
-import { getErrorTextKey } from '@/lib';
+import { useReadFailureText } from '@/features/list-filter';
 import { cn, Lookup, normalizeSearchText } from '@mindra-ui';
 
 import { SESSION_USER_ALL } from '../config';
@@ -31,6 +31,7 @@ const matchesUser: ComponentProps<typeof Lookup>['filterOption'] = (
  */
 export const SessionUserFilter = () => {
   const { t } = useTranslation(['accessReview', 'common']);
+  const getFailureText = useReadFailureText();
   const [, setParams] = useSessionsParams();
   const { usersQuery, selectedUser } = useSessionUserFilter();
   const { data, error, isPending } = usersQuery;
@@ -47,7 +48,7 @@ export const SessionUserFilter = () => {
       aria-label={t('sessions.filter.user')}
       className={cn(styles.filter, styles.userFilter)}
       codeLabel={t('sessions.filter.userName')}
-      emptyText={error ? t(`common:${getErrorTextKey(error)}`) : t('sessions.filter.userEmpty')}
+      emptyText={error && !data ? getFailureText(error) : t('sessions.filter.userEmpty')}
       filterOption={matchesUser}
       formatSelected={({ code }) => t('sessions.filter.userValue', { value: code })}
       isLoading={isPending}

@@ -39,7 +39,7 @@ export const UserList = ({ loading, renderError }: IUserListProps) => {
   if (query.isPending) return loading;
   if (query.isError) {
     const requestId = isApiError(query.error) ? query.error.requestId : undefined;
-    return renderError({ onRetry: handleRetry, requestId });
+    return renderError({ onRetry: handleRetry, requestId, error: query.error });
   }
 
   const { items, meta } = query.data;

@@ -37,6 +37,12 @@ describe('useResignedSession', () => {
   });
 
   it('marks the session once for refusals that come together, and says it was at this page (E73)', async () => {
+    // A director, whose way to the list of users has to go with the rest (QT-10a f).
+    server.use(
+      http.get('*/api/backend/auth/me', () =>
+        HttpResponse.json({ ...sessionUserFixture, isActiveDirector: true }),
+      ),
+    );
     const { queryClient, router } = renderWithProviders(<Probe />, { route: '/system/users' });
     expect(
       await screen.findByText('Demo User at /system/users, frame data on'),
@@ -56,6 +62,7 @@ describe('useResignedSession', () => {
       hasResigned: true,
       activeCompany: null,
       permissions: [],
+      isActiveDirector: false,
     });
 
     // Once the profile was opened, the same address is one opened.

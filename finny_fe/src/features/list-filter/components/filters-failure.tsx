@@ -3,23 +3,13 @@ import { useState } from 'react';
 import { EApiErrorCode } from '@finny/shared';
 import { useTranslation } from 'react-i18next';
 
-import {
-  getErrorTextKey,
-  hasErrorCode,
-  isApiError,
-  isConnectionLost,
-  isReadLost,
-  isReadPaused,
-} from '@/lib';
+import { hasErrorCode, isConnectionLost, isReadLost, isReadPaused } from '@/lib';
 import { Button, Callout, cn } from '@mindra-ui';
 
+import { useReadFailureText } from '../use-read-failure-text';
 import styles from './list-filter.module.css';
 
 import type { UseQueryResult } from '@tanstack/react-query';
-
-import type { TErrorTextKey } from '@/lib';
-
-const SERVER_ERROR = 500;
 
 /** The read waits for the network: it failed without an error. */
 const HELD_BACK = 'held-back';
@@ -34,16 +24,6 @@ const isRefusal = (failure: TFailure): boolean =>
     EApiErrorCode.Forbidden,
     EApiErrorCode.ResignedProfileOnly,
   );
-
-/** The id to quote for an unexpected failure of the server (FIN-01 mục 6 dòng 14, MSG-CHUNG-33). */
-const getLookupCode = (failure: TFailure): string | undefined =>
-  isApiError(failure) && failure.status >= SERVER_ERROR ? failure.requestId : undefined;
-
-/** `error.timeout` warns of a change that may have been made: a read makes none (lesson L-012). */
-const getReadErrorTextKey = (failure: TFailure): TErrorTextKey => {
-  const key = getErrorTextKey(failure);
-  return key === 'error.timeout' ? 'error.unexpected' : key;
-};
 
 const getCurrentFailure = (read: UseQueryResult): TFailure | null =>
   read.error ?? (isReadPaused(read) ? HELD_BACK : null);
@@ -63,6 +43,7 @@ interface IFiltersFailureProps {
  */
 export const FiltersFailure = ({ read, list, className }: IFiltersFailureProps) => {
   const { t } = useTranslation('common');
+  const getFailureText = useReadFailureText();
   // A first read that starts over has no error any more: the sentence stays until it answers.
   const [lastFailure, setLastFailure] = useState<TFailure | null>(null);
   const currentFailure = getCurrentFailure(read);
@@ -73,10 +54,6 @@ export const FiltersFailure = ({ read, list, className }: IFiltersFailureProps) 
   const isLost = failure === HELD_BACK || isConnectionLost(failure);
   if (isLost && (list.isPending || isReadLost(list))) return null;
 
-  const lookupCode = getLookupCode(failure);
-  const failureText = lookupCode
-    ? t('error.unexpectedWithCode', { code: lookupCode })
-    : t(getReadErrorTextKey(failure));
   const handleRetry = (): void => {
     if (!read.isFetching) void read.refetch();
   };
@@ -84,7 +61,7 @@ export const FiltersFailure = ({ read, list, className }: IFiltersFailureProps) 
   return (
     <Callout
       className={cn(styles.failure, className)}
-      title={isLost ? t('error.connectionLost') : failureText}
+      title={isLost ? t('error.connectionLost') : getFailureText(failure)}
       tone="destructive"
     >
       <Button

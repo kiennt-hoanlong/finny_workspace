@@ -220,6 +220,7 @@ Nguyên nhân: sai sót khi code. QT-10a f và dòng "Người dùng (4.4)" củ
 | 10 | Lint, prettier, type-check, test ở shared, backend, frontend; `i18n:check`; e2e backend (đổi phần users và auth); mở app bằng `.claude/bin/pw` với phiên TGĐ-M | mọi case trên | — |
 | 11 | Trang chi tiết: người xem không có ô Xem FIN-01 tại pháp nhân đang làm việc thì không hiện khối "Vai trò theo pháp nhân" và không gọi `GET /users/:id/company-roles` (route gắn ô Xem ở cấp class, giữ nguyên) | H46 | `finny_fe/src/features/user/components/user-detail.tsx` (+test), `pages/director-user-list.test.tsx`, `finny_be/test/director-user-list.e2e-spec.ts` |
 | 12 | Ô lọc phòng ban, vai trò khi lần đọc tùy chọn chưa xong hoặc bị lỗi (lỗi có sẵn, L-014, L-029): câu báo và nút đọc lại trong thanh lọc, giữ focus khi đọc lại, ô không hiện "Tất cả" khi địa chỉ đang lọc; danh sách đã báo mất kết nối thì chỉ để câu của danh sách. Không câu mới: MSG-CHUNG-33, MSG-CHUNG-35. Phần chung ở feature `list-filter`, dùng cùng Rà soát quyền (US-08 E92) | E47 | `finny_fe/src/features/list-filter/`, `features/user/components/user-filters.tsx`, `user-list-toolbar.tsx` (+test), `user-list.tsx`, `pages/list-filters-failure.test.tsx` |
+| 13 | Danh sách đưa lỗi của chính nó cho `ErrorState`; trước đây `ErrorState` xét mọi lần đọc lỗi trên trang nên lỗi 500 của bộ lọc che mất câu mất kết nối | E48 | `finny_fe/src/features/user/{types.ts,components/user-list.tsx}`, `pages/users-page.tsx` |
 
 ### Cột, bộ lọc, sắp xếp của danh sách hẹp (L-002)
 

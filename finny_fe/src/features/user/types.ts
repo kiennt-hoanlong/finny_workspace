@@ -23,6 +23,8 @@ export interface IUserListErrorProps {
   onRetry: () => void;
   /** Lets the user quote the failed request in a report. */
   requestId?: string;
+  /** Why the list failed: its filters may have failed for another reason. */
+  error: Error;
 }
 
 /** A feature may not import the app's common components, so the page hands them in. */

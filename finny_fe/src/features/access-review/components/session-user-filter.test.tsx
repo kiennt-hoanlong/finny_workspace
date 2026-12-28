@@ -434,7 +434,8 @@ describe('SessionUserFilter (TASK-1318)', () => {
 
     await userEvent.click(await findField());
 
-    expect(await screen.findByText('Đã có lỗi xảy ra. Vui lòng thử lại.')).toBeInTheDocument();
+    // Above the list (US-08 E94), and in the open filter.
+    expect(await screen.findAllByText('Đã có lỗi xảy ra. Vui lòng thử lại.')).toHaveLength(2);
     expect(readOptions()).toEqual([]);
   });
 

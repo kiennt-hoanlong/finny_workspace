@@ -26,6 +26,7 @@ export const LoginAttemptList = ({ loading, renderError }: IReviewListProps) => 
         void query.refetch();
       },
       requestId,
+      error: query.error,
     });
   }
 

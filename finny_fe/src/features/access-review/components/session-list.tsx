@@ -1,11 +1,13 @@
 import { ESessionState } from '@finny/shared';
 import { useTranslation } from 'react-i18next';
 
+import { useRereadLostFilters } from '@/features/list-filter';
 import { isApiError } from '@/lib';
 import { Callout, Card, cn } from '@mindra-ui';
 
 import { formatReviewTime, getEndSessionErrorTextKey } from '../format';
 import { useReviewSessionsQuery, useSessionsParams, useSessionUserFilter } from '../hooks';
+import { accessReviewKeys } from '../queries';
 import { toSessionReviewQuery } from '../search-params';
 import { useEndReviewSession } from '../use-end-review-session';
 import styles from './access-review.module.css';
@@ -28,6 +30,7 @@ export const SessionList = ({ loading, renderError }: IReviewListProps) => {
   const query = useReviewSessionsQuery(toSessionReviewQuery(params, selectedUser?.id), {
     isEnabled: !isAwaitingUsers,
   });
+  const rereadLostUsers = useRereadLostFilters(accessReviewKeys.sessionFilters());
   const end = useEndReviewSession();
   const labels = useSessionLabels();
 
@@ -39,8 +42,10 @@ export const SessionList = ({ loading, renderError }: IReviewListProps) => {
     return renderError({
       onRetry: () => {
         void neededQuery.refetch();
+        if (!isAwaitingUsers) rereadLostUsers();
       },
       requestId,
+      error: loadError,
     });
   }
   if (isAwaitingUsers || query.data === undefined) return loading;

@@ -9,7 +9,7 @@ import {
   ROLE_SEEDED_DESCRIPTIONS,
 } from '@finny/shared';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen, within } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { createMemoryRouter } from 'react-router';
@@ -77,6 +77,13 @@ const renderApp = (route: string, locale: 'vi' | 'en'): void => {
       </I18nProvider>
     </QueryClientProvider>,
   );
+};
+
+/** A filter is disabled until its options are read, which may be after the list. */
+const openFilter = async (name: string): Promise<void> => {
+  const field = screen.getByRole('combobox', { name });
+  await waitFor(() => expect(field).toBeEnabled());
+  await userEvent.click(field);
 };
 
 const press = async (name: string) => userEvent.click(await screen.findByRole('button', { name }));
@@ -269,7 +276,7 @@ describe.each(['vi', 'en'] as const)('the names of the roles on the screens in %
     expect(await screen.findByRole('cell', { name: words.listRoles })).toBeInTheDocument();
     // The cards of a phone, which only the style sheet hides on a wide window.
     expect(findCard(userListItemFixture.email)).toHaveTextContent(words.listRoles);
-    await userEvent.click(screen.getByRole('combobox', { name: words.userFilter }));
+    await openFilter(words.userFilter);
     expect(await screen.findByRole('option', { name: words.managers })).toBeInTheDocument();
   });
 
@@ -312,7 +319,7 @@ describe.each(['vi', 'en'] as const)('the names of the roles on the screens in %
 
     expect(await screen.findByRole('cell', { name: words.names.REQUESTER })).toBeInTheDocument();
     expect(findCard('Thành Be')).toHaveTextContent(words.names.REQUESTER);
-    await userEvent.click(screen.getByRole('combobox', { name: words.reviewFilter }));
+    await openFilter(words.reviewFilter);
     expect(await screen.findByRole('option', { name: words.managers })).toBeInTheDocument();
   });
 
