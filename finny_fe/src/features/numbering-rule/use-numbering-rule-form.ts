@@ -2,6 +2,7 @@ import { ENumberResetCycle } from '@finny/shared';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm, useWatch } from 'react-hook-form';
 
+import { useFiscalYearListQuery } from '@/features/fiscal-year';
 import { getVnTodayIso } from '@/lib';
 
 import { FIRST_NUMBERING_DATE } from './config';
@@ -43,6 +44,7 @@ const composeDefaults = (
     latestNumber: '',
     prefix: rule?.prefix ?? '',
     pattern: rule?.pattern ?? '',
+    patternUnread: '',
     seqLength: rule?.seqLength ?? null,
     resetCycle,
     startNumber: isChange ? 1 : (rule?.startNumber ?? 1),
@@ -57,6 +59,8 @@ const composeDefaults = (
 export const useNumberingRuleForm = (row: INumberingRow, mode: TNumberingRuleMode) => {
   const isChange = mode === 'changeFromDate';
   const today = getVnTodayIso();
+  const yearsQuery = useFiscalYearListQuery({});
+  const years = yearsQuery.data;
   const isStartFixed = isStartNumberFixed(row, isChange);
   const isDateFixed = isEffectiveDateFixed(row, isChange);
   const form = useForm<TNumberingRuleFormValues>({
@@ -73,13 +77,16 @@ export const useNumberingRuleForm = (row: INumberingRow, mode: TNumberingRuleMod
     effectiveFrom: values.effectiveFrom ?? '',
   };
 
-  const sampleNumber = isChange
-    ? composeChangeSampleNumber(row, draft, today)
-    : composeSampleNumber(draft, today);
+  const composeSample = (known: NonNullable<typeof years>): string =>
+    isChange
+      ? composeChangeSampleNumber(row, draft, today, known)
+      : composeSampleNumber(draft, today, known);
 
   const chooseWay = ({ format, resetCycle }: INumberingWay): void => {
     form.setValue('prefix', format.prefix, DIRTY);
     form.setValue('pattern', format.pattern, DIRTY);
+    form.setValue('patternUnread', '', DIRTY);
+    form.clearErrors('patternUnread');
     form.setValue('seqLength', format.seqLength, DIRTY);
     form.setValue('resetCycle', resetCycle, DIRTY);
   };
@@ -102,7 +109,14 @@ export const useNumberingRuleForm = (row: INumberingRow, mode: TNumberingRuleMod
     form,
     draft,
     today,
-    sampleNumber,
+    /** `undefined` until they are read: which year a number prints is not known then. */
+    years,
+    yearsError: years ? null : yearsQuery.error,
+    reloadYears: (): void => {
+      void yearsQuery.refetch();
+    },
+    /** `null` while the years are not known. */
+    sampleNumber: years ? composeSample(years) : null,
     isChange,
     isStartFixed,
     isDateFixed,

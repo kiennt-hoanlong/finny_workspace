@@ -63,12 +63,18 @@ export const CashSourceFormShell = ({
   const { t } = useTranslation('cashSource');
   const errorText = useCashSourceErrorText();
   const [isAskingToLeave, setIsAskingToLeave] = useState(false);
-  const errorOf = useCashSourceFieldErrors(form.formState.errors, error, t);
+  // What the last "Lưu" sent, as typed: the refusals under the fields are about it.
+  const [sentValues, setSentValues] = useState<ICashSourceFormValues | null>(null);
+  const errorOf = useCashSourceFieldErrors(form, error, sentValues, t);
   // Said at the file: one refused for itself, or whose upload got no answer.
   const isAboutFile = isRefusedForItself(error) || getLostFile(error) !== null;
   const refusal = error && !isAboutFile && getFieldErrors(error).length === 0 ? error : null;
   const fieldsProps = { form, rules, errorOf, source, options };
 
+  const handleSave = (values: ICashSourceFormValues): void => {
+    setSentValues(form.getValues());
+    onSave(values);
+  };
   const handleCancel = (): void => {
     if (form.formState.isDirty) setIsAskingToLeave(true);
     else onClose();
@@ -77,7 +83,7 @@ export const CashSourceFormShell = ({
   return (
     <>
       <Dialog open className={styles.dialog} onOpenChange={handleCancel}>
-        <form noValidate className={styles.dialogForm} onSubmit={form.handleSubmit(onSave)}>
+        <form noValidate className={styles.dialogForm} onSubmit={form.handleSubmit(handleSave)}>
           <DialogHeader>
             <DialogTitle>{title}</DialogTitle>
             {description ? <DialogDescription>{description}</DialogDescription> : null}

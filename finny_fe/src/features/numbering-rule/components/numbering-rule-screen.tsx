@@ -21,6 +21,7 @@ import {
 import { FIRST_NUMBERING_DATE } from '../config';
 import { useNumberingPageParams, useNumberingScreenQuery } from '../hooks';
 import { useNumberingActions } from '../use-numbering-actions';
+import { useNumberingAdvice } from '../use-numbering-advice';
 import { useNumberingErrorText } from '../use-numbering-error-text';
 import { NumberingDialogs } from './numbering-dialogs';
 import { NumberingRuleTable } from './numbering-rule-table';
@@ -39,7 +40,7 @@ const FILTERS = Object.values(ENumberingRowFilter);
 const isFilter = (value: string): value is ENumberingRowFilter =>
   (FILTERS as string[]).includes(value);
 
-/** The title row, the reminder of 1a, the filter, the rules and their dialogs. */
+/** The title row, the reminder of 1a (none at an inactive company), the filter, the rules and their dialogs. */
 const NumberingRuleView = ({ screen }: { screen: INumberingScreen }) => {
   const { t } = useTranslation('numberingRule');
   const company = useSessionQuery().data?.activeCompany?.name ?? '';
@@ -47,7 +48,7 @@ const NumberingRuleView = ({ screen }: { screen: INumberingScreen }) => {
   const actions = useNumberingActions(company);
   const canUpdate = useWritePermission(EAuditModule.Fin02, EPermissionAction.Update);
   const canDelete = useWritePermission(EAuditModule.Fin02, EPermissionAction.Delete);
-  const version = canUpdate ? 'update' : 'view';
+  const advice = useNumberingAdvice();
   const { rows, suggestedTypeCount } = screen;
   const hasLocked = rows.some(({ rules }) => rules.some(({ isLocked }) => isLocked));
 
@@ -73,8 +74,8 @@ const NumberingRuleView = ({ screen }: { screen: INumberingScreen }) => {
         <h1 className={cn(styles.title, 'mindra-text-xl-semibold')}>{t('page.title')}</h1>
         {company ? <Badge variant="secondary">{company}</Badge> : null}
       </header>
-      {suggestedTypeCount > 0 ? (
-        <Callout title={t(`reminder.${version}`, { count: suggestedTypeCount })} tone="info" />
+      {suggestedTypeCount > 0 && advice !== 'inactive' ? (
+        <Callout title={t(`reminder.${advice}`, { count: suggestedTypeCount })} tone="info" />
       ) : null}
       <div className={styles.filters}>
         <Field className={styles.filter}>
@@ -113,7 +114,7 @@ const NumberingRuleView = ({ screen }: { screen: INumberingScreen }) => {
       </Card>
       {hasLocked ? (
         <Callout title={t('lockedNotice.title')} tone="info">
-          {t(`lockedNotice.${version}`)}
+          {advice === 'inactive' ? null : t(`lockedNotice.${advice}`)}
         </Callout>
       ) : null}
       <NumberingDialogs

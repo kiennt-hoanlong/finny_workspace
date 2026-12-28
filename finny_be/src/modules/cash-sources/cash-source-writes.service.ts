@@ -50,6 +50,7 @@ import {
   TCashSourceAction,
   findChangedLockedFields,
   findDraftErrors,
+  pickWalletProvider,
 } from './cash-source.rules';
 import { TCashSourceRow } from './cash-source.view';
 
@@ -84,7 +85,7 @@ const toStored = (input: ICashSourceInput) => ({
   name: input.name.trim(),
   kind: input.kind,
   bankId: input.bankId,
-  walletProvider: input.walletProvider,
+  walletProvider: pickWalletProvider(input),
   accountNumber: input.accountNumber?.trim() || null,
   branch: input.branch,
   currencyCode: input.currencyCode,

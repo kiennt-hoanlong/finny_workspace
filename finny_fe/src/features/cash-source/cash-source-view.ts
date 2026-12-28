@@ -185,19 +185,20 @@ const textOrNull = (text: string): string | null => (text.trim() === '' ? null :
 
 /**
  * The body of a save. Only a bank or an e-wallet has a bank and an account number, only an
- * e-wallet a provider typed in, only a bank a confirmation (Bảng 4.16 rows 5, 6, 13).
+ * e-wallet a provider typed in when no bank is picked, only a bank a confirmation (Bảng 4.16 rows 5, 6, 13).
  */
 export const toCashSourceInput = (
   values: ICashSourceFormValues,
   confirmationFileId: string | null,
 ): ICashSourceInput => {
   const hasAccount = values.kind !== ECashSourceKind.Cash;
+  const bankId = hasAccount ? textOrNull(values.bankId) : null;
+  const isProviderTyped = values.kind === ECashSourceKind.EWallet && bankId === null;
   return {
     name: values.name.trim(),
     kind: values.kind,
-    bankId: values.kind === ECashSourceKind.Bank ? textOrNull(values.bankId) : null,
-    walletProvider:
-      values.kind === ECashSourceKind.EWallet ? textOrNull(values.walletProvider) : null,
+    bankId,
+    walletProvider: isProviderTyped ? textOrNull(values.walletProvider) : null,
     accountNumber: hasAccount ? textOrNull(values.accountNumber) : null,
     branch: textOrNull(values.branch),
     currencyCode: values.currencyCode,

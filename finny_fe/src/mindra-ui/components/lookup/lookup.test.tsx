@@ -1,3 +1,5 @@
+import { useState } from 'react';
+
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
@@ -286,6 +288,132 @@ describe('Lookup', () => {
     await userEvent.keyboard('{Escape}');
     await userEvent.tab();
     expect(onOpenChange.mock.calls).toEqual([[true], [false]]);
+  });
+
+  describe('typed text (typedText)', () => {
+    interface IHeld {
+      value: string | null;
+      typed: string;
+    }
+    const held: { current: IHeld } = { current: { value: null, typed: '' } };
+
+    /** A form that holds what the lookup reports, as its callers do. */
+    const FreeLookup = ({ start }: { start: IHeld }) => {
+      const [state, setState] = useState(start);
+      held.current = state;
+      return (
+        <Lookup
+          aria-label="TK Nợ"
+          codeLabel="Mã"
+          emptyText="Không có kết quả"
+          maxLength={10}
+          nameLabel="Tên"
+          onTypedTextChange={(typed) => setState((now) => ({ ...now, typed }))}
+          onValueChange={(value) => setState((now) => ({ ...now, value }))}
+          options={ACCOUNTS}
+          typedText={state.typed}
+          value={state.value}
+        />
+      );
+    };
+    const renderFree = (start: Partial<IHeld> = {}) =>
+      render(<FreeLookup start={{ value: null, typed: '', ...start }} />);
+
+    it('keeps on blur a text that matches no row, reported as it is typed', async () => {
+      renderFree();
+      await userEvent.type(getInput(), 'MoMo');
+      expect(held.current).toEqual({ value: null, typed: 'MoMo' });
+      await userEvent.tab();
+      expect(getInput()).toHaveValue('MoMo');
+      expect(screen.queryByRole('listbox')).not.toBeInTheDocument();
+      expect(held.current).toEqual({ value: null, typed: 'MoMo' });
+    });
+
+    it('keeps on blur a text that matches rows none of which was picked', async () => {
+      renderFree();
+      await userEvent.type(getInput(), '111');
+      await userEvent.tab();
+      expect(getInput()).toHaveValue('111');
+      expect(held.current).toEqual({ value: null, typed: '111' });
+    });
+
+    it('keeps the text on Escape, and on Enter when no row can be taken', async () => {
+      renderFree();
+      await userEvent.type(getInput(), 'tien{Escape}');
+      expect(getInput()).toHaveValue('tien');
+      expect(getInput()).toHaveAttribute('aria-expanded', 'false');
+      await userEvent.type(getInput(), ' le{Enter}');
+      expect(getInput()).toHaveValue('tien le');
+      expect(getInput()).toHaveAttribute('aria-expanded', 'false');
+      expect(held.current).toEqual({ value: null, typed: 'tien le' });
+    });
+
+    it('picks a row with the keyboard, which drops the text', async () => {
+      renderFree();
+      await userEvent.type(getInput(), '111{ArrowDown}{Enter}');
+      expect(getInput()).toHaveValue('1112');
+      expect(held.current).toEqual({ value: 'a1112', typed: '' });
+    });
+
+    it('goes from a picked row to a typed text and back', async () => {
+      renderFree({ value: 'a1112' });
+      expect(getInput()).toHaveValue('1112');
+      await userEvent.clear(getInput());
+      await userEvent.type(getInput(), 'gui');
+      expect(held.current).toEqual({ value: null, typed: 'gui' });
+      await userEvent.click(screen.getByRole('option', { name: /Tiền gửi/ }));
+      expect(held.current).toEqual({ value: 'a1121', typed: '' });
+      await userEvent.tab();
+      expect(getInput()).toHaveValue('1121');
+    });
+
+    it('clears a picked row and a typed text when the field is emptied', async () => {
+      const { unmount } = renderFree({ value: 'a1112' });
+      await userEvent.clear(getInput());
+      await userEvent.tab();
+      expect(getInput()).toHaveValue('');
+      expect(held.current).toEqual({ value: null, typed: '' });
+      unmount();
+
+      renderFree({ typed: 'MoMo' });
+      await userEvent.clear(getInput());
+      await userEvent.tab();
+      expect(getInput()).toHaveValue('');
+      expect(held.current).toEqual({ value: null, typed: '' });
+    });
+
+    it('opens again on the rows that match the text, so Enter takes no other row', async () => {
+      renderFree({ typed: 'gui' });
+      await userEvent.click(getInput());
+      expect(getOptionTexts()).toEqual(['1121Tiền gửi ngân hàng']);
+    });
+
+    it('opens on every row when a row is picked', async () => {
+      renderFree({ value: 'a1112' });
+      await userEvent.click(getInput());
+      expect(getOptionTexts()).toHaveLength(ACCOUNTS.length);
+    });
+
+    it('takes no more than maxLength, typed or pasted', async () => {
+      renderFree();
+      await userEvent.type(getInput(), 'x'.repeat(12));
+      expect(held.current.typed).toBe('x'.repeat(10));
+      await userEvent.clear(getInput());
+      await userEvent.paste('y'.repeat(12));
+      await userEvent.tab();
+      expect(getInput()).toHaveValue('y'.repeat(10));
+      expect(held.current.typed).toBe('y'.repeat(10));
+    });
+  });
+
+  it('without typedText, drops on blur a text that was not picked and keeps the value', async () => {
+    const onValueChange = renderLookup();
+    await userEvent.type(getInput(), '1121{Enter}');
+    await userEvent.clear(getInput());
+    await userEvent.type(getInput(), 'MoMo');
+    await userEvent.tab();
+    expect(getInput()).toHaveValue('1121');
+    expect(onValueChange).toHaveBeenCalledTimes(1);
   });
 
   describe('menu alignment (Figma Align)', () => {

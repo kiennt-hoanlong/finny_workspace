@@ -80,6 +80,7 @@ export const NumberingRuleHead = ({ row, ruleForm, companyName }: INumberingRule
           isFromLatest={isFromLatest}
           today={ruleForm.today}
           ways={ways}
+          years={ruleForm.years}
           onChoose={(way) => {
             setIsFromLatest(false);
             ruleForm.chooseWay(way);

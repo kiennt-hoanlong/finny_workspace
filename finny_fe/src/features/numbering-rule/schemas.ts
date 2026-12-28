@@ -49,6 +49,11 @@ export const voucherTypeNumberingSchema = z.object({
 /** MSG-CHUNG-14: the field is named as the form labels it. */
 const REQUIRED = 'numberingRule:error.required';
 
+/** The text left in "Mẫu số" that no pattern can be read from: "Lưu" waits until there is none. */
+export const patternUnreadSchema = z
+  .string()
+  .max(0, { error: 'numberingRule:error.patternUnread' });
+
 /**
  * Bảng 4.17a. The checks of 4.17 5a to 5f and 5h run before sending, with the same function the
  * backend runs, and tell their sentence under the field they concern.
@@ -60,6 +65,7 @@ export const numberingRuleFormSchema = z
     pattern: z
       .string()
       .max(NUMBERING_PATTERN_MAX_LENGTH, { error: 'numberingRule:error.patternTooLong' }),
+    patternUnread: patternUnreadSchema,
     seqLength: z.number().nullable(),
     resetCycle: z.enum(ENumberResetCycle),
     startNumber: z.number().nullable(),
@@ -74,9 +80,12 @@ export const numberingRuleFormSchema = z
       startNumber: values.startNumber ?? 0,
     });
     issues.forEach((found) => {
+      const field = getNumberingIssueField(found.issue);
+      // The pattern is not known yet: the text not read is told alone.
+      if (field === 'pattern' && values.patternUnread !== '') return;
       context.addIssue({
         code: 'custom',
-        path: [getNumberingIssueField(found.issue)],
+        path: [field],
         message: getNumberingIssueKey(found),
       });
     });

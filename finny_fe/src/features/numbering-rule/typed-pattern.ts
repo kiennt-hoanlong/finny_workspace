@@ -2,6 +2,7 @@ import {
   ENumberingPart,
   isNumberingFullYear,
   isNumberingMonth,
+  NUMBERING_SEPARATORS,
   NUMBERING_SEQ_LENGTH_MAX,
   NUMBERING_SEQ_LENGTH_MIN,
   parseNumberingPattern,
@@ -92,4 +93,24 @@ export const findTypedRepeat = (
 export const getSettledText = (text: string): string => {
   const digits = /\d+$/.exec(text)?.[0] ?? '';
   return isNumberingFullYear(digits) ? text : text.slice(0, text.length - digits.length);
+};
+
+/** The characters of a text that no pattern can hold. */
+const getForeign = (text: string): string[] =>
+  NUMBERING_SEPARATORS.reduce<string>(
+    (rest, separator) => rest.replaceAll(separator, ''),
+    text.replace(/[A-Za-z\d{}]/g, ''),
+  ).match(/./gsu) ?? [];
+
+/**
+ * Whether typing brought in a character no pattern can hold, such as "#". One that a paste left in
+ * the box does not count, so the box may still be corrected.
+ */
+export const addsForeignCharacter = (before: string, after: string): boolean => {
+  const kept = getForeign(before);
+  return getForeign(after).some((char) => {
+    const place = kept.indexOf(char);
+    if (place >= 0) kept.splice(place, 1);
+    return place < 0;
+  });
 };

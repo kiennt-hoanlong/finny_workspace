@@ -36,7 +36,7 @@ export const useVoucherTypeFieldError = (
   const serverField = getVoucherTypeErrorField(saveError);
   return (field: keyof IVoucherTypeFormValues): string | undefined => {
     const message = errors[field]?.message;
-    if (message) return t(message, { name });
+    if (message) return t(message, { name, text: values.patternUnread });
     // The refusal is about what was sent: once the field is typed again it no longer holds.
     const isUnchanged = sentValues !== null && sentValues[field] === values[field];
     return serverField === field && isUnchanged && saveErrorText ? saveErrorText : undefined;

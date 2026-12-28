@@ -7,7 +7,7 @@ import { getNumberingIssueField, getNumberingIssueKey } from './numbering-view';
 
 import type { TFunction } from 'i18next';
 
-import type { TNumberingField } from './types';
+import type { TNumberingAdvice, TNumberingField } from './types';
 
 export interface INumberingErrorContext {
   t: TFunction<'numberingRule'>;
@@ -16,8 +16,8 @@ export interface INumberingErrorContext {
   tCommon: TFunction<'common'>;
   companyName: string;
   isAdministrator: boolean;
-  /** 2a, Xóa 2a: the user sees "Đổi từ ngày", or must ask someone who holds Sửa. */
-  canUpdate: boolean;
+  /** 2a, Xóa 2a: what the user is told to do. */
+  advice: TNumberingAdvice;
 }
 
 /** A refusal: its sentence, and the field it is told under (`null`: above the buttons). */
@@ -54,10 +54,9 @@ const describeInvalidRule = (
 const describeNumberingRefusal = (
   code: EApiErrorCode,
   mentions: readonly string[],
-  { t, canUpdate }: INumberingErrorContext,
+  { t, advice }: INumberingErrorContext,
 ): INumberingErrorText | null => {
   const [first = '', second = ''] = mentions;
-  const version = canUpdate ? 'update' : 'view';
   switch (code) {
     case EApiErrorCode.NumberingRuleInvalid:
       return describeInvalidRule(mentions, t);
@@ -81,7 +80,7 @@ const describeNumberingRefusal = (
       return { field: 'pattern', text: t(`numberingRule:error.${code}`, { number: first }) };
     case EApiErrorCode.NumberingRuleLocked:
     case EApiErrorCode.NumberingRuleInUse:
-      return { field: null, text: t(`numberingRule:error.${code}.${version}`) };
+      return { field: null, text: t(`numberingRule:error.${code}.${advice}`) };
     default:
       return null;
   }

@@ -170,11 +170,13 @@
     "NUMBERING_EFFECTIVE_DATE_TAKEN": "{{type}} already has a numbering rule effective from {{date}}. Pick another effective date",
     "NUMBERING_RULE_LOCKED": {
       "update": "A rule that gave numbers cannot be edited. Press Change from date to set a new way of numbering",
-      "view": "A rule that gave numbers cannot be edited. Ask someone with Edit rights to change it from a date"
+      "view": "A rule that gave numbers cannot be edited. Ask someone with Edit rights to change it from a date",
+      "inactive": "A rule that gave numbers cannot be edited"
     },
     "NUMBERING_RULE_IN_USE": {
       "update": "A rule that gave numbers cannot be deleted. Press Change from date to set a new way of numbering",
-      "view": "A rule that gave numbers cannot be deleted. Ask someone with Edit rights to change it from a date"
+      "view": "A rule that gave numbers cannot be deleted. Ask someone with Edit rights to change it from a date",
+      "inactive": "A rule that gave numbers cannot be deleted"
     },
     "NUMBERING_NOT_NEXT_CYCLE": {
       "YEARLY": "The rule in use restarts every year. The new effective date must be {{date}}. Pick again",
@@ -183,6 +185,7 @@
     "NUMBERING_EFFECTIVE_DATE_PAST": "The new effective date cannot be before today. Pick today or later",
     "NUMBERING_NUMBER_ISSUED": "The first number {{number}} was already given. Change the pattern",
     "patternTooLong": "Pattern is at most 60 characters. Shorten it",
+    "patternUnread": "Cannot recognise the pattern of {{text}}. Pick a suggested way or press a button that inserts a part",
     "required": "{{field}} is missing. Enter {{field}}"
   },
   "confirm": {

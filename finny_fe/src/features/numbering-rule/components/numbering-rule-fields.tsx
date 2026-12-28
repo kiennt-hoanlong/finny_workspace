@@ -1,5 +1,5 @@
 import { ENumberResetCycle, NUMBERING_PREFIX_MAX_LENGTH } from '@finny/shared';
-import { Controller } from 'react-hook-form';
+import { Controller, useController } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 
 import {
@@ -37,6 +37,7 @@ export const NumberingRuleFields = ({ ruleForm, isJournal }: INumberingRuleField
   const { t } = useTranslation('numberingRule');
   const { form, isChange, isStartFixed } = ruleForm;
   const { errors } = form.formState;
+  const { field: unread } = useController({ control: form.control, name: 'patternUnread' });
 
   const dateLabel = t(isChange ? 'field.newEffectiveFrom' : 'field.effectiveFrom');
 
@@ -46,6 +47,9 @@ export const NumberingRuleFields = ({ ruleForm, isJournal }: INumberingRuleField
     // Only the date can be empty: the one sentence that names a field names it.
     return error.type === 'server' ? error.message : t(error.message, { field: dateLabel });
   };
+  const patternError = errors.patternUnread?.message
+    ? t(errors.patternUnread.message, { text: unread.value })
+    : errorOf('pattern');
   const renderError = (name: TNumberingField) => {
     const text = errorOf(name);
     return text ? <FieldError id={`${ID(name)}-error`}>{text}</FieldError> : null;
@@ -84,13 +88,15 @@ export const NumberingRuleFields = ({ ruleForm, isJournal }: INumberingRuleField
         render={({ field }) => (
           <NumberingPatternEditor
             id={ID('pattern')}
-            isInvalid={errorOf('pattern') !== undefined}
+            isInvalid={patternError !== undefined}
             onChange={field.onChange}
+            onUnreadChange={unread.onChange}
+            unread={unread.value}
             value={field.value}
           />
         )}
       />
-      {renderError('pattern')}
+      <FieldError>{patternError}</FieldError>
     </Field>
   );
   const lengthField = (
