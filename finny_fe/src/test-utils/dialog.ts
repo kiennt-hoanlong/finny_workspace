@@ -22,3 +22,19 @@ export const stubModalDialogs = (): void => {
   };
   window.addEventListener('keydown', cancelOpenDialogOnEscape);
 };
+
+/** What a browser can put the cursor in; a disabled control takes none. */
+const FOCUSABLE = ['a[href]', 'button', 'input', 'select', 'textarea']
+  .map((tag) => `${tag}:not(:disabled)`)
+  .join(', ');
+
+/**
+ * Puts the cursor where a browser does when a modal dialog opens, in its first control: the
+ * `showModal` above does not. Answers that control.
+ */
+export const focusAsOpened = (dialog: HTMLElement): HTMLElement => {
+  const first = dialog.querySelector<HTMLElement>(FOCUSABLE);
+  if (!first) throw new Error('The dialog has no control to put the cursor in');
+  first.focus();
+  return first;
+};
