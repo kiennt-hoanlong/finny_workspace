@@ -1736,6 +1736,19 @@ describe('FIN-02 UC 4.3: fiscal years and periods', () => {
           },
         });
       };
+      /** One file, attached to every line. */
+      const attachedToAll = async (discrepancies: { id: string }[]) => {
+        const file = await uploaded(ktt, 'giai-trinh.pdf', BLANK_PDF);
+        await app.prisma.balanceDiscrepancyAttachment.createMany({
+          data: discrepancies.map(({ id }) => ({
+            discrepancyId: id,
+            storedFileId: file.id,
+            attachedById: ktt.userId,
+            attachedAt: new Date(),
+          })),
+        });
+        return file;
+      };
       const saved = async () => ({
         years: await app.prisma.fiscalYear.findMany({ orderBy: { id: 'asc' } }),
         periods: await app.prisma.accountingPeriod.findMany({ orderBy: { id: 'asc' } }),
@@ -1754,15 +1767,7 @@ describe('FIN-02 UC 4.3: fiscal years and periods', () => {
         expect(before.lines.map((line) => line.periodId)).toContain(periodId);
         const kept = before.lines.filter((line) => line.periodId === december.id);
         expect(kept).toHaveLength(1);
-        const file = await uploaded(ktt, 'giai-trinh.pdf', BLANK_PDF);
-        await app.prisma.balanceDiscrepancyAttachment.createMany({
-          data: before.lines.map(({ id }) => ({
-            discrepancyId: id,
-            storedFileId: file.id,
-            attachedById: ktt.userId,
-            attachedAt: new Date(),
-          })),
-        });
+        const file = await attachedToAll(before.lines);
 
         const removed = await remove(ktt, empty.id, empty.updatedAt);
 
@@ -1785,22 +1790,104 @@ describe('FIN-02 UC 4.3: fiscal years and periods', () => {
         });
       });
 
-      // Not what the spec asks: the edit should pass. Until the lines are decided on for an edit,
-      // this keeps only that the refusal is clean: no failure, and nothing lost.
-      it('R42 (not met yet) an edit is refused while a line of an earlier reconciliation names its periods', async () => {
+      it.each([
+        ['its dates', calendarYear(2027), 'year'],
+        ['its first period', { firstPeriodStart: '2026-07-01' }, 'firstPeriodStart'],
+      ])(
+        'R42 takes a change of %s, and the lines of an earlier reconciliation go',
+        async (_name, change, field) => {
+          const year = await opened(ktt, calendarYear(2026));
+          await skewBalance((await periodAt(year.id, 1)).id);
+          await previewLock(year, 1);
+          // The balance is put right since: only the lines still name the periods.
+          await app.prisma.accountBalance.deleteMany();
+          const before = await saved();
+          expect(before.lines).not.toEqual([]);
+          const file = await attachedToAll(before.lines);
+
+          const reply = await edit(ktt, year.id, {
+            expectedUpdatedAt: year.updatedAt,
+            ...change,
+          });
+
+          expect(reply.status).toBe(200);
+          expect(fiscalYearSchema.parse(reply.data)).toMatchObject({ ...change, periodCount: 12 });
+          const after = await saved();
+          expect(after.lines).toEqual([]);
+          expect(await app.prisma.balanceDiscrepancyAttachment.count()).toBe(0);
+          expect(await app.prisma.storedFile.count({ where: { id: file.id } })).toBe(1);
+          // QT-58: an edit deletes no reconciliation, it only names no period any more.
+          expect(after.runs).toEqual(before.runs.map((run) => ({ ...run, periodId: null })));
+          const [entry] = await lines(EAuditAction.Update);
+          expect(entry?.before).toMatchObject({ discrepancyCount: before.lines.length });
+          expect(entry?.after).toMatchObject({ discrepancyCount: 0 });
+          expect(entry?.after).toHaveProperty(field);
+        },
+      );
+
+      it('E44 an edit of the first year leaves the lines of the next one, with their files', async () => {
+        const first = await opened(ktt, calendarYear(2025));
+        const next = await opened(ktt, calendarYear(2026));
+        await skewBalance((await periodAt(first.id, 1)).id);
+        await previewLock(first, 1);
+        await app.prisma.accountBalance.deleteMany();
+        const before = await saved();
+        const ofNext = new Set(
+          before.periods.filter((row) => row.fiscalYearId === next.id).map(({ id }) => id),
+        );
+        const kept = before.lines.filter((line) => ofNext.has(line.periodId));
+        expect(kept).not.toEqual([]);
+        expect(kept.length).toBeLessThan(before.lines.length);
+        await attachedToAll(before.lines);
+
+        const reply = await edit(ktt, first.id, {
+          expectedUpdatedAt: first.updatedAt,
+          firstPeriodStart: '2025-07-01',
+        });
+
+        expect(reply.status).toBe(200);
+        expect((await saved()).lines).toEqual(kept);
+        expect(
+          (await app.prisma.balanceDiscrepancyAttachment.findMany())
+            .map(({ discrepancyId }) => discrepancyId)
+            .sort(),
+        ).toEqual(kept.map(({ id }) => id).sort());
+      });
+
+      it('E45 an edit that keeps the dates and the first period keeps the lines', async () => {
         const year = await opened(ktt, calendarYear(2026));
         await skewBalance((await periodAt(year.id, 1)).id);
         await previewLock(year, 1);
-        // The balance is put right since: only the lines still name the periods.
-        await app.prisma.accountBalance.deleteMany();
         const before = await saved();
         expect(before.lines).not.toEqual([]);
 
-        for (const change of [calendarYear(2027), { firstPeriodStart: '2026-07-01' }]) {
-          const reply = await edit(ktt, year.id, { expectedUpdatedAt: year.updatedAt, ...change });
-          expect([reply.status, reply.code]).toEqual([409, EApiErrorCode.FiscalYearFieldLocked]);
-        }
+        const reply = await edit(ktt, year.id, {
+          expectedUpdatedAt: year.updatedAt,
+          taxNoticeNo: '12/TB-HL',
+        });
 
+        expect(reply.status).toBe(200);
+        const after = await saved();
+        expect([after.lines, after.runs, after.periods]).toEqual([
+          before.lines,
+          before.runs,
+          before.periods,
+        ]);
+      });
+
+      it('R60 an edit refused for a balance of the year keeps the lines', async () => {
+        const year = await opened(ktt, calendarYear(2026));
+        await skewBalance((await periodAt(year.id, 1)).id);
+        await previewLock(year, 1);
+        const before = await saved();
+        expect(before.lines).not.toEqual([]);
+
+        const reply = await edit(ktt, year.id, {
+          expectedUpdatedAt: year.updatedAt,
+          ...calendarYear(2027),
+        });
+
+        expect([reply.status, reply.code]).toEqual([409, EApiErrorCode.FiscalYearFieldLocked]);
         expect(await saved()).toEqual(before);
       });
     });

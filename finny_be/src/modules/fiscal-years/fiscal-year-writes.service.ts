@@ -103,6 +103,11 @@ interface IYearExtras {
   periodCount: number;
 }
 
+/** What making the periods of a year anew did, `discrepancyCount` lines deleted with the old ones. */
+interface IRewrittenPeriods extends IYearExtras {
+  discrepancyCount: number;
+}
+
 const toDayOrNull = (date: Date | null): string | null => (date === null ? null : toDay(date));
 const fromDayOrNull = (day: string | null): Date | null => (day === null ? null : fromDay(day));
 
@@ -120,6 +125,9 @@ const YEAR_REFERENCE_KEYS = ['eriodId_fkey', 'fiscalYearId_fkey'] as const;
 
 const isYearReferenced = (error: unknown): boolean =>
   YEAR_REFERENCE_KEYS.some((key) => isForeignKeyViolation(error, key));
+
+/** The foreign keys of what a reconciliation leaves at a period, cleared before the period goes. */
+const RECONCILIATION_KEYS = [RUN_PERIOD_KEY, LINE_PERIOD_KEY] as const;
 
 /** How often periods are taken away again while "Khóa kỳ" keeps being opened on them. */
 const MAX_ATTEMPTS = 5;
@@ -323,7 +331,7 @@ export class FiscalYearWritesService {
       }
       await this.attachNewFiles(tx, after, before, caller);
       await tx.fiscalYear.update({ where: { id }, data: toColumns(after) });
-      const extras = await this.rewritePeriods(tx, row, caller.companyId, {
+      const { discrepancyCount, ...extras } = await this.rewritePeriods(tx, row, caller.companyId, {
         span,
         firstPeriodStart,
         isChanged: isPeriodsChanged,
@@ -331,8 +339,13 @@ export class FiscalYearWritesService {
       const ids = await this.recordIssueDate(tx, caller, after, before);
       const entry = composeFiscalYearUpdateEntry(
         year,
-        { ...before, firstPeriodStart: savedFirst, periodCount: row.periods.length },
-        { ...after, ...extras },
+        {
+          ...before,
+          firstPeriodStart: savedFirst,
+          periodCount: row.periods.length,
+          discrepancyCount,
+        },
+        { ...after, ...extras, discrepancyCount: 0 },
       );
       if (entry) {
         await this.auditLog.record(tx, context, entry);
@@ -392,10 +405,7 @@ export class FiscalYearWritesService {
           : deleted,
       );
     };
-    await this.replacingPeriods(work, () => fiscalYearRefusal.hasData(year), [
-      RUN_PERIOD_KEY,
-      LINE_PERIOD_KEY,
-    ]);
+    await this.replacingPeriods(work, () => fiscalYearRefusal.hasData(year));
   }
 
   /**
@@ -410,7 +420,7 @@ export class FiscalYearWritesService {
     work: (tx: Prisma.TransactionClient) => Promise<T>,
   ): Promise<T> {
     try {
-      return await this.replacingPeriods(work, fiscalYearRefusal.fieldLocked, [RUN_PERIOD_KEY]);
+      return await this.replacingPeriods(work, fiscalYearRefusal.fieldLocked);
     } catch (error) {
       if (isYearTaken(error) && year !== undefined) {
         throw fiscalYearRefusal.rule({
@@ -430,18 +440,16 @@ export class FiscalYearWritesService {
    *
    * A reconciliation is no data: "Khóa kỳ" was opened on a period after its runs were dealt with,
    * and the year is as empty as before. The transaction is run again, and deals with that one too.
-   * `reconciliationKeys`: the foreign keys `work` itself clears, so that a second run helps.
    */
   private async replacingPeriods<T>(
     work: (tx: Prisma.TransactionClient) => Promise<T>,
     refusal: () => AppException,
-    reconciliationKeys: readonly string[],
   ): Promise<T> {
     for (let attempt = 1; ; attempt += 1) {
       try {
         return await this.prisma.serializable(work);
       } catch (error) {
-        if (reconciliationKeys.some((key) => isForeignKeyViolation(error, key))) {
+        if (RECONCILIATION_KEYS.some((key) => isForeignKeyViolation(error, key))) {
           if (attempt === MAX_ATTEMPTS) {
             throw ledgerBusy();
           }
@@ -797,19 +805,19 @@ export class FiscalYearWritesService {
     row: TWriteRow,
     companyId: string,
     change: { span: IYearSpan; firstPeriodStart: string | null; isChanged: boolean },
-  ): Promise<IYearExtras> {
+  ): Promise<IRewrittenPeriods> {
     const { span, firstPeriodStart, isChanged } = change;
     if (!isChanged) {
-      return { firstPeriodStart, periodCount: row.periods.length };
+      return { firstPeriodStart, periodCount: row.periods.length, discrepancyCount: 0 };
     }
-    await this.usage.releaseRunsOfYear(tx, companyId, row.id);
+    const discrepancyCount = await this.usage.clearReconciliationOfYear(tx, companyId, row.id);
     await tx.accountingPeriod.deleteMany({ where: { fiscalYearId: row.id } });
     await tx.fiscalYear.update({ where: { id: row.id }, data: { status: ELockStatus.Open } });
     const periodCount = await this.writePeriods(tx, companyId, row.id, span, firstPeriodStart);
     if (firstPeriodStart !== null) {
       await this.writeFirstPeriod(tx, companyId, firstPeriodStart);
     }
-    return { firstPeriodStart, periodCount };
+    return { firstPeriodStart, periodCount, discrepancyCount };
   }
 
   /** QT-84, QT-87 a: the first issue date of the year is reported to the CEO. */
