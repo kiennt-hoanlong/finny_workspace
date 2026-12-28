@@ -1,7 +1,9 @@
 import {
   composePermissionCode,
   EApprovalTargetType,
+  EAuditAction,
   EAuditModule,
+  EAuditObjectType,
   ECashSourceStatus,
   ECatalogStatus,
   ECompanyRole,
@@ -12,6 +14,7 @@ import {
 } from '@finny/shared';
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { EmployeeStatus, Prisma, UserStatus } from '@prisma/client';
+import { IAuditContext } from '../../common/interfaces/audit-context.interface';
 import { IAuthUser } from '../../common/interfaces/auth-user.interface';
 import { PrismaService } from '../../database/prisma.service';
 import { PermissionsService } from '../access-control/permissions.service';
@@ -19,6 +22,7 @@ import { workingCompanyOf } from '../accounts/account-reads.service';
 import { composePostableIds } from '../accounts/account.rules';
 import { visibleAt } from '../accounts/account.view';
 import { ApprovalsService } from '../approvals/approvals.service';
+import { AuditLogService } from '../audit-log/audit-log.service';
 import { isEligibleCustodian } from './cash-source.rules';
 import { CASH_SOURCE_SELECT, TCashSourceRow, toCashSourceView } from './cash-source.view';
 
@@ -45,6 +49,7 @@ export class CashSourceReadsService {
     private readonly prisma: PrismaService,
     private readonly permissions: PermissionsService,
     private readonly approvals: ApprovalsService,
+    private readonly auditLog: AuditLogService,
   ) {}
 
   /** By code; inactive sources only when the status filter asks for them. */
@@ -75,10 +80,28 @@ export class CashSourceReadsService {
     return view;
   }
 
-  /** "Hiện" (QT-59 k): the whole number, for a viewer who only sees it masked. */
-  async reveal(user: IAuthUser, id: string): Promise<{ accountNumber: string | null }> {
-    const row = await this.findRow(this.prisma, workingCompanyOf(user), id);
-    return { accountNumber: row.accountNumber };
+  /**
+   * "Hiện" (QT-59 k): the whole number, for a viewer who only sees it masked. Each press is a line
+   * of the log, without the number (FIN-01 QT-21a f); no line, no number.
+   */
+  async reveal(
+    user: IAuthUser,
+    id: string,
+    context: IAuditContext,
+  ): Promise<{ accountNumber: string | null }> {
+    const companyId = workingCompanyOf(user);
+    return this.prisma.$transaction(async (tx) => {
+      const { accountNumber } = await this.findRow(tx, companyId, id);
+      await this.auditLog.record(tx, context, {
+        action: EAuditAction.Reveal,
+        module: EAuditModule.Fin02,
+        objectType: EAuditObjectType.CashSource,
+        objectId: id,
+        companyId,
+        after: { field: 'accountNumber' },
+      });
+      return { accountNumber };
+    });
   }
 
   /** UC 4.16 bước 2: the accounts with 111 and 112 first, and who may keep the cash. */
