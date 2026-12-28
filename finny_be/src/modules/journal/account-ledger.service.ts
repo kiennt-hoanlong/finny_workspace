@@ -1,6 +1,5 @@
 import {
   EJournalEntryOrigin,
-  ELedgerPartnerScope,
   ELedgerPartyKind,
   IAccountLedger,
   IAccountLedgerFilter,
@@ -23,6 +22,7 @@ import { ledgerErrors } from './ledger-books.errors';
 import { PAYROLL_EXPENSE_ITEM_CODE } from './ledger-catalog.rules';
 import { TLedgerRangeAsk } from './ledger-range.rules';
 import { LedgerScopeService } from './ledger-scope.service';
+import { IPartnerMergeView, PartnerMergeScopeService } from './partner-merge-scope.service';
 
 type TTx = Prisma.TransactionClient;
 type TLineWhere = Prisma.JournalEntryLineWhereInput;
@@ -38,9 +38,6 @@ const PAYROLL_LINES: TLineWhere = {
     { expenseItem: { code: PAYROLL_EXPENSE_ITEM_CODE } },
   ],
 };
-
-const isOriginalOnly = ({ partnerScope }: IAccountLedgerFilter): boolean =>
-  partnerScope === ELedgerPartnerScope.OriginalOnly;
 
 /** UC 4.7, 4a: a ledger by department, project or expense item only has movements. */
 const hasBalances = ({ departmentId, projectId, expenseItemId }: IAccountLedgerFilter): boolean =>
@@ -61,6 +58,12 @@ const withoutPersonalFilters = (filter: IAccountLedgerFilter): IAccountLedgerFil
   projectId: undefined,
 });
 
+/** The partner a ledger is narrowed to, and every partner whose lines it then holds (QT-37). */
+interface IChosenPartner {
+  party: ILedgerParty;
+  memberIds: string[];
+}
+
 export interface ILedgerBook {
   ledger: IAccountLedger;
   /** Those that applied: on 334, a reader who may not see pay cannot narrow it to a person. */
@@ -77,6 +80,7 @@ export class AccountLedgerService {
     private readonly prisma: PrismaService,
     private readonly access: JournalAccessService,
     private readonly scope: LedgerScopeService,
+    private readonly partners: PartnerMergeScopeService,
   ) {}
 
   /** The ledger as the screen shows it. */
@@ -101,14 +105,20 @@ export class AccountLedgerService {
         const { account, accountIds } = await this.scope.readAccount(tx, companyId, accountId);
         const isAllPay = account.code.startsWith(PAYABLE_TO_EMPLOYEES);
         const filter = isAllPay && !canSeePayroll ? withoutPersonalFilters(asked) : asked;
-        const partner = await this.findPartner(tx, filter);
+        const view = {
+          companyId,
+          from: range.from,
+          to: range.to,
+          partnerScope: filter.partnerScope,
+        };
+        const chosen = await this.findPartner(tx, view, filter);
         const employee = await this.findEmployee(tx, companyId, filter);
         const fundSource = await this.findFundSource(tx, companyId, filter);
         const where: TLineWhere = {
           companyId,
           accountId: { in: accountIds },
           journalEntry: { status: { in: [...ON_BOOK_ENTRY_STATUSES] } },
-          AND: composeFilters(filter, partner, canSeePayroll),
+          AND: composeFilters(filter, chosen?.memberIds, canSeePayroll),
         };
         const rows = await tx.journalEntryLine.findMany({
           where: {
@@ -135,13 +145,18 @@ export class AccountLedgerService {
               where,
             })
           : null;
+        const { countedOf } = await this.partners.read(
+          tx,
+          view,
+          rows.flatMap(({ partner }) => partner?.id ?? []),
+        );
         const ledger = {
           account,
-          party: partner ?? employee,
+          party: chosen?.party ?? employee,
           fundSource,
           range,
           ...composeLedgerRows({
-            lines: rows.map((row) => toLedgerSourceLine(row, isOriginalOnly(filter))),
+            lines: rows.map((row) => toLedgerSourceLine(row, countedOf)),
             canSeePayroll,
             openingNet,
             q: filter.q,
@@ -153,20 +168,24 @@ export class AccountLedgerService {
     );
   }
 
-  /** The partner of the filter: the one kept when it was merged, unless "Theo mã gốc" (QT-37). */
-  private async findPartner(tx: TTx, filter: IAccountLedgerFilter): Promise<ILedgerParty | null> {
-    if (filter.partnerId === undefined) {
+  /** The partner of the filter, or the one its postings stand under on these days. */
+  private async findPartner(
+    tx: TTx,
+    view: IPartnerMergeView,
+    { partnerId }: IAccountLedgerFilter,
+  ): Promise<IChosenPartner | null> {
+    if (partnerId === undefined) {
       return null;
     }
-    const partner = await tx.partner.findUnique({
-      where: { id: filter.partnerId },
-      select: { ...CODED_REF_SELECT, mergedInto: { select: CODED_REF_SELECT } },
-    });
-    if (partner === null) {
+    const partners = await this.partners.read(tx, view, [partnerId]);
+    const counted = partners.countedOf(partnerId);
+    if (counted === null) {
       throw ledgerErrors.notFound('partner');
     }
-    const { id, code, name } = isOriginalOnly(filter) ? partner : (partner.mergedInto ?? partner);
-    return { kind: ELedgerPartyKind.Partner, id, code, name };
+    return {
+      party: { kind: ELedgerPartyKind.Partner, ...counted },
+      memberIds: partners.membersOf(counted.id),
+    };
   }
 
   private async findEmployee(
@@ -264,18 +283,13 @@ const netOf = (
  */
 const composeFilters = (
   filter: IAccountLedgerFilter,
-  partner: ILedgerParty | null,
+  partnerIds: string[] | undefined,
   canSeePayroll: boolean,
 ): TLineWhere[] => {
   const { employeeId, departmentId, projectId, expenseItemId, fundSourceId } = filter;
-  const conditions: TLineWhere[] = [{ expenseItemId, fundSourceId }];
-  if (partner !== null) {
-    conditions.push(
-      isOriginalOnly(filter)
-        ? { partnerId: partner.id }
-        : { OR: [{ partnerId: partner.id }, { partner: { mergedIntoId: partner.id } }] },
-    );
-  }
+  const conditions: TLineWhere[] = [
+    { expenseItemId, fundSourceId, partnerId: partnerIds && { in: partnerIds } },
+  ];
   const isNarrowed = [employeeId, departmentId, projectId].some((id) => id !== undefined);
   if (isNarrowed) {
     const narrowed: TLineWhere = { employeeId, departmentId, projectId };

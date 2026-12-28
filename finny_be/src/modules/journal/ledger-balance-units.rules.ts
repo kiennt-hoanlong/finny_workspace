@@ -54,7 +54,7 @@ export interface IBalanceUnit {
 export interface IUnitOptions {
   /** The foreign currency of the figures `foreign`; `null`: they stay at 0. */
   currencyCode: string | null;
-  /** The partner a partner counts for: the one kept after a merge (QT-37), else itself. */
+  /** The partner whose row the postings of a partner stand in (QT-37). */
   keptPartnerOf: (partnerId: string) => string;
 }
 

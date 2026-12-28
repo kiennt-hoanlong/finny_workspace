@@ -21,7 +21,10 @@ export type ELedgerPartyKind = (typeof ELedgerPartyKind)[keyof typeof ELedgerPar
 
 /** What counts for a partner that other partners were merged into (QT-37). */
 export const ELedgerPartnerScope = {
-  /** The partner kept, with all that was posted for the partners merged into it. */
+  /**
+   * The partner kept, with what was posted for the partners merged into it. In a view whose periods
+   * were all locked when they were merged, each still stands on its own.
+   */
   MergedIntoKept: 'MERGED_INTO_KEPT',
   /** "Theo mã gốc": only what was posted for that very partner (UC 4.7, 4d). */
   OriginalOnly: 'ORIGINAL_ONLY',
@@ -136,7 +139,7 @@ export interface ILedgerLine {
   credit: number;
   /** Of the whole ledger after this line. `null` in a ledger without balances. */
   balance: ISidedAmount | null;
-  /** The partner the line counts for: the one kept after a merge, unless `ORIGINAL_ONLY`. */
+  /** The partner the line counts for, as the `partnerScope` of the query says. */
   partner: ILedgerLinePartner | null;
   employee: ICodedRef | null;
   /** `null` on a line in dong. */
@@ -238,7 +241,7 @@ export interface IPartyBalanceQuery extends ILedgerPeriodRange {
   /** Left out: every party the account keeps balances for. */
   partyKind?: ELedgerPartyKind;
   currencyCode?: string;
-  /** `MERGED_INTO_KEPT` when left out: a merged partner counts in the row of the one kept. */
+  /** In whose row a merged partner counts. `MERGED_INTO_KEPT` when left out. */
   partnerScope?: ELedgerPartnerScope;
   /** Also the parties without any figure in the periods. Off when left out. */
   includeZero?: boolean;

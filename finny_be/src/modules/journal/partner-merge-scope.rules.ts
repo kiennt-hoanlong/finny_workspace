@@ -1,0 +1,67 @@
+import { EPeriodLockAction } from '@finny/shared';
+
+/** A merge that was confirmed (FIN-03 UC 4.9). A partner is merged once at most. */
+export interface IPartnerMergeStep {
+  mergedId: string;
+  keptId: string;
+  at: Date;
+}
+
+/** A line of the lock history of a period (FIN-02 QT-21). */
+export interface IPeriodLockChange {
+  periodId: string;
+  action: EPeriodLockAction;
+  at: Date;
+}
+
+export interface IPartnerMergeFacts {
+  steps: readonly IPartnerMergeStep[];
+  /** The periods of the view, all of one company: each company locks its own. */
+  periodIds: readonly string[];
+  /** The history of those periods, in any order. */
+  lockChanges: readonly IPeriodLockChange[];
+}
+
+/**
+ * Under which partner a view shows what was posted to a partner (QT-37, FIN-03 QT-13.4 b).
+ *
+ * A merge counts in a view unless every period of it was locked when the merge was confirmed: such
+ * books read the same for good, also once a period is reopened or locked again. A period that did
+ * not exist yet was not locked. A view has one answer for all its days, so that the opening
+ * figures, the movements and the closing figures of a row add up. Of merges that follow one
+ * another the last one that counts decides (FIN-03 QT-13.5).
+ */
+export const composeCountedPartnerOf = ({
+  steps,
+  periodIds,
+  lockChanges,
+}: IPartnerMergeFacts): ((partnerId: string) => string) => {
+  const history = lockChanges
+    // A new hash after an incident leaves the period locked (QT-22 i).
+    .filter(({ action }) => action !== EPeriodLockAction.Rebaseline)
+    .toSorted((a, b) => a.at.getTime() - b.at.getTime());
+
+  const wasAllLocked = (at: Date): boolean => {
+    const lastAction = new Map(
+      history.filter((change) => change.at <= at).map(({ periodId, action }) => [periodId, action]),
+    );
+    return (
+      periodIds.length > 0 && periodIds.every((id) => lastAction.get(id) === EPeriodLockAction.Lock)
+    );
+  };
+
+  const stepOf = new Map(
+    steps.map((step) => [step.mergedId, { ...step, counts: !wasAllLocked(step.at) }]),
+  );
+  return (partnerId) => {
+    let countedId = partnerId;
+    let step = stepOf.get(partnerId);
+    while (step !== undefined) {
+      if (step.counts) {
+        countedId = step.keptId;
+      }
+      step = stepOf.get(step.keptId);
+    }
+    return countedId;
+  };
+};

@@ -65,7 +65,7 @@
     "title": "Balances by party",
     "cardTitle": "Balances by party · {{account}}",
     "note": "Period {{period}} · the total row equals the figures of {{account}} in the trial balance",
-    "footnote": "Click a figure to trace it to the sub-ledger and the entries. A merged partner counts in the row of the partner that was kept.",
+    "footnote": "Click a figure to trace it to the sub-ledger and the entries. A merged partner counts in the row of the partner that was kept, in periods not yet locked when they were merged.",
     "notTracked": "Account {{account}} keeps no balance by party. Choose an account that tracks receivables or payables by party",
     "emptyTitle": "No balances by party yet",
     "emptyHint": "Choose an account that keeps balances by party, such as 131, 331, 141.",
