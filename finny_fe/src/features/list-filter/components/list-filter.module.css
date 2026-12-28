@@ -1,0 +1,12 @@
+/* A row of its own under the filters of a toolbar that wraps. */
+.failure {
+  flex-basis: 100%;
+}
+
+/* While it reads again: looks held, as a disabled button does, but keeps the keyboard focus. Only the
+   label and the border fade: the opacity of a disabled button would fade the focus ring too. */
+.retry[aria-disabled='true'] {
+  border-color: color-mix(in oklch, var(--mindra-input) 50%, transparent);
+  color: color-mix(in oklch, var(--mindra-foreground) 50%, transparent);
+  pointer-events: none;
+}

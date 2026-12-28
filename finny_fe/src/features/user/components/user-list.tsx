@@ -2,10 +2,12 @@ import { USER_LIST_PAGE_SIZE } from '@finny/shared';
 import { useTranslation } from 'react-i18next';
 
 import { useSessionQuery } from '@/features/auth';
+import { useRereadLostFilters } from '@/features/list-filter';
 import { isApiError } from '@/lib';
 import { Card, cn, formatVnNumber, getPageRange, Pagination } from '@mindra-ui';
 
 import { useUserListParams, useUsersQuery } from '../hooks';
+import { userKeys } from '../queries';
 import { toUserListQuery } from '../search-params';
 import { UserCardList } from './user-card-list';
 import { UserTable } from './user-table';
@@ -23,10 +25,12 @@ export const UserList = ({ loading, renderError }: IUserListProps) => {
   const { t } = useTranslation('user');
   const [params, setParams] = useUserListParams();
   const query = useUsersQuery(toUserListQuery(params));
+  const rereadLostFilters = useRereadLostFilters(userKeys.filters());
   const companyName = useSessionQuery().data?.activeCompany?.name;
 
   const handleRetry = (): void => {
     void query.refetch();
+    rereadLostFilters();
   };
   const handleChangePage = (page: number): void => {
     void setParams({ page });
