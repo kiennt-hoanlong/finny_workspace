@@ -53,3 +53,50 @@ export const withWorkingCompany = (init?: RequestInit): RequestInit | undefined 
   headers.set(WORKING_COMPANY_HEADER, companyId);
   return { ...init, headers };
 };
+
+/** The names of the two companies, once another tab moved the session (FIN-01 UC 4.3, 3b). */
+export interface IWorkingCompanyMove {
+  /** The company the session works in now. */
+  movedCompany: string;
+  /** The company this tab still works in. */
+  tabCompany: string;
+}
+
+type TWorkingCompanyMoveReader = () => Promise<IWorkingCompanyMove | null>;
+
+const readNoMove: TWorkingCompanyMoveReader = () => Promise.resolve(null);
+
+let readMove = readNoMove;
+/** Outlives the return of the session: the sentence that quotes it may still be on screen. */
+let lastMove: IWorkingCompanyMove | null = null;
+let isElsewhere = false;
+
+/**
+ * Tells the API client how to find where the session went, which the refusal does not say. `null`
+ * when it cannot be told. Returns the function that removes the reader.
+ */
+export const setWorkingCompanyMoveReader = (reader: TWorkingCompanyMoveReader): (() => void) => {
+  readMove = reader;
+  return () => {
+    if (readMove === reader) readMove = readNoMove;
+  };
+};
+
+/** After a write refused because the session moved: whether the two companies can be named. */
+export const learnWorkingCompanyMove = async (): Promise<boolean> => {
+  const move = await readMove();
+  if (!move) return false;
+  lastMove = move;
+  isElsewhere = true;
+  return true;
+};
+
+export const getWorkingCompanyMove = (): IWorkingCompanyMove | null => lastMove;
+
+/** Whether a write was refused since this tab and the session last worked in the same company. */
+export const isSessionElsewhere = (): boolean => isElsewhere;
+
+/** The tab and the session work in the same company again. */
+export const endSessionElsewhere = (): void => {
+  isElsewhere = false;
+};

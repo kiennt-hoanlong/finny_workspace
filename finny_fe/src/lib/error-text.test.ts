@@ -9,6 +9,12 @@ import { NetworkError } from './network-error';
 const apiError = (status: number, code?: EApiErrorCode): ApiError =>
   new ApiError(status, 'English text for logs', code ? { code } : null);
 
+const movedError = (): ApiError => {
+  const error = apiError(409, EApiErrorCode.WorkingCompanyChanged);
+  error.noteKnownMove();
+  return error;
+};
+
 const contractError = (): ApiContractError => {
   const parsed = z.object({ id: z.number() }).safeParse({});
   if (parsed.success) throw new Error('the sample must not match the schema');
@@ -42,6 +48,11 @@ describe('getErrorTextKey', () => {
       'a write prepared in another working company (3b)',
       apiError(409, EApiErrorCode.WorkingCompanyChanged),
       'error.workingCompanyChanged',
+    ],
+    [
+      'the same, once it is known where the session went (3b)',
+      movedError(),
+      'error.workingCompanyMoved',
     ],
     [
       'a change the audit log could not record (FIN-21 6a)',

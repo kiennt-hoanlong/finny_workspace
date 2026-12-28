@@ -9,7 +9,7 @@ user_story:
     sequence: "docs/product/release-0/fin-01/sequences.md#2-một-thao-tác-sau-khi-đăng-nhập, #4-chuyển-pháp-nhân-làm-việc"
     rules: "FIN-01 QT-03b, QT-08, QT-16.2, QT-26 a b, QT-29, QT-30 a, QT-33 d, QT-34 h; UC 4.1 nhánh 6b"
     figma: "382:906"
-  tasky: TASK-1132, TASK-1141
+  tasky: TASK-1132, TASK-1141, TASK-1379
   in_scope: "Biểu đồ 2 từ bước 'Phiên còn hiệu lực' trở đi và toàn bộ biểu đồ 4 (UC 4.3, nhánh 1a, 2a, 3a, 3b, 3c), cả backend và frontend. Danh mục ô quyền dùng chung và đồng bộ vào DB. Các route quản trị người dùng chuyển từ quyền ADMIN cũ sang ô quyền FIN-01. Hộp hỏi lại mật khẩu dùng chung (QT-03b). Nhánh 6b của UC 4.1. Bổ sung theo đặc tả v2.39 (TASK-1141): Phần chuyển pháp nhân của TASK-1141: hộp hỏi khi đang nhập dở có nút Ở lại và Vẫn chuyển (4.3, 2a); chọn được pháp nhân khi chỉ còn vai trò ở pháp nhân ngừng hoạt động (Điều kiện trước của 4.3)."
   out_of_scope: "Ma trận quyền nạp sẵn và tám tài khoản ban đầu (US-04). Màn hình sửa ma trận, gán vai trò (US-08). Khóa cứng của từng việc cụ thể ở Bảng 3.1a (story của việc đó tự kiểm, story này chỉ cấp cách ghi dòng Bị từ chối). Phạm vi phòng ban của vai trò Quản lý (QT-26 d) và hai ngoại lệ của Tổng giám đốc (QT-26 b), thuộc phân hệ có dữ liệu đó. Bốn việc vẫn chạy khi pháp nhân ngừng hoạt động (QT-16.3, US-06 và US-09). Bỏ cột `users.role` (release sau). Module sản phẩm mẫu giữ nguyên cách kiểm cũ."
   depends_on: [US-01-nhat-ky-truy-cap, US-02-dang-nhap-va-dang-xuat]
@@ -24,6 +24,7 @@ user_story:
     - "Việc được đánh dấu nhạy cảm chỉ được lưu khi người làm nhập đúng mật khẩu đang dùng của mình trong hộp hỏi lại; nhập sai thì không lưu và lần sai được đếm như đăng nhập sai; mật khẩu có ký tự tiếng Việt vẫn xác nhận được (QT-03b)"
     - "Danh mục ô quyền được đồng bộ vào database lúc khởi động, chỉ thêm và sắp lại thứ tự, không xóa ô của bản mới hơn (QT-29)"
     - "v2.39 4.3 2a: hộp hỏi khi chuyển pháp nhân lúc nhập dở có nút Ở lại và Vẫn chuyển; Vẫn chuyển thì bỏ dữ liệu đang nhập và chuyển (2a)"
+    - "TASK-1379, 3b: tab khác đã chuyển pháp nhân thì yêu cầu ghi ở tab cũ không lưu gì, câu báo nêu pháp nhân mới và pháp nhân cần chọn lại, dữ liệu đã nhập còn nguyên; chọn lại trên thanh trên cùng thì phiên quay về, không hỏi và giữ biểu mẫu (đặc tả ngày 2026-12-25). Biểu mẫu dạng hộp phải đóng mới chọn lại được"
   feasibility:
     verdict: FEASIBLE_WITH_CHANGES
     gaps:
@@ -51,4 +52,4 @@ user_story:
    Why it matters: QT-03b liệt kê năm nhóm việc, đều thuộc các story sau (đổi email người khác, mở khóa, gán vai trò, lưu ma trận, đổi tài khoản lương).
    Best guess: story này làm phần dùng chung (đánh dấu route, kiểm mật khẩu, hộp hỏi lại ở màn hình) và kiểm bằng test; các story sau gắn vào việc của mình.
 
-Last synced: 2026-12-10
+Last synced: 2026-12-28

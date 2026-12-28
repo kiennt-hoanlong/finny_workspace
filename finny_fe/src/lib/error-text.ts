@@ -11,6 +11,7 @@ export type TErrorTextKey =
   | 'error.forbidden'
   | 'error.companyInactive'
   | 'error.workingCompanyChanged'
+  | 'error.workingCompanyMoved'
   | 'error.changedSinceRead'
   | 'error.unavailable'
   | 'error.auditLogWriteFailed'
@@ -50,6 +51,8 @@ const isNamed = (error: unknown, name: string): boolean =>
 export const getErrorTextKey = (error: unknown): TErrorTextKey => {
   if (isApiError(error)) {
     if (error.status === GATEWAY_TIMEOUT) return 'error.timeout';
+    // Its two names are variables every sentence can use (`createI18n`).
+    if (error.isMoveKnown) return 'error.workingCompanyMoved';
     return TEXT_BY_CODE[error.code] ?? 'error.unexpected';
   }
   if (isNamed(error, 'TimeoutError')) return 'error.timeout';

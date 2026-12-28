@@ -31,7 +31,7 @@ export const authKeys = {
  */
 export const sessionOptions = queryOptions({
   queryKey: authKeys.session,
-  queryFn: getSessionUser,
+  queryFn: () => getSessionUser(),
   staleTime: Infinity,
 });
 

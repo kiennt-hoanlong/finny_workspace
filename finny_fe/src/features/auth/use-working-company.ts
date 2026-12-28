@@ -4,12 +4,23 @@ import { useMutation, useMutationState, useQuery, useQueryClient } from '@tansta
 import { useNavigate } from 'react-router';
 
 import { APP_PATHS } from '@/constants';
-import { beginWorkingCompanyChange, setWorkingCompanyReader } from '@/lib';
+import {
+  beginWorkingCompanyChange,
+  endSessionElsewhere,
+  setWorkingCompanyMoveReader,
+  setWorkingCompanyReader,
+} from '@/lib';
 
-import { switchWorkingCompany } from './api';
+import { getSessionUser, switchWorkingCompany } from './api';
+import { SESSION_CHECK_TIMEOUT_MS } from './config';
+import { getCompanyShortName } from './format';
 import { authKeys, sessionOptions, workingCompaniesOptions } from './queries';
 
-/** Makes every write of this tab carry the working company its session cache holds. */
+/**
+ * Makes every write of this tab carry the working company its session cache holds. When one is
+ * refused because another tab moved the session, reads where it went (3b). The cache keeps the
+ * company of this tab, which its forms were opened at.
+ */
 export const useWorkingCompanyHeader = (): void => {
   const queryClient = useQueryClient();
 
@@ -18,6 +29,18 @@ export const useWorkingCompanyHeader = (): void => {
       setWorkingCompanyReader(
         () => queryClient.getQueryData(sessionOptions.queryKey)?.activeCompany?.id ?? null,
       ),
+    [queryClient],
+  );
+
+  useEffect(
+    () =>
+      setWorkingCompanyMoveReader(async () => {
+        const session = await getSessionUser(SESSION_CHECK_TIMEOUT_MS);
+        const moved = session?.activeCompany;
+        const own = queryClient.getQueryData(sessionOptions.queryKey)?.activeCompany;
+        if (!moved || !own || moved.id === own.id) return null;
+        return { movedCompany: getCompanyShortName(moved), tabCompany: getCompanyShortName(own) };
+      }),
     [queryClient],
   );
 };
@@ -31,6 +54,9 @@ export const useWorkingCompaniesQuery = (isEnabled: boolean) =>
  * committed first (`flushSync`): a page still mounted would have its queries asked again at the
  * new company, and each refused read there logs a rejected access the user never made (NFR 11).
  * A refusal keeps the company; the list is read again, because a role taken away is why (3a).
+ * The company this tab works in already is chosen again after another tab moved the session: the
+ * session comes back, and the page stays with what was typed (3b). Only what it read is asked for
+ * again, as it may have been read at the other company.
  * From before the request leaves until it settles, reads that repeat on their own skip their
  * turn: the server may move the session before this tab hears it did.
  */
@@ -42,7 +68,15 @@ export const useSwitchCompanyMutation = () => {
     mutationFn: switchWorkingCompany,
     onMutate: () => ({ endChange: beginWorkingCompanyChange() }),
     onSuccess: async (user) => {
+      const tabCompany = queryClient.getQueryData(sessionOptions.queryKey)?.activeCompany;
       queryClient.setQueryData(authKeys.session, user);
+      endSessionElsewhere();
+      if (user.activeCompany?.id === tabCompany?.id) {
+        await queryClient.invalidateQueries({
+          predicate: ({ queryKey }) => queryKey[0] !== authKeys.all[0],
+        });
+        return;
+      }
       await navigate(APP_PATHS.overview, { flushSync: true });
       await Promise.all([
         queryClient.resetQueries({ predicate: ({ queryKey }) => queryKey[0] !== authKeys.all[0] }),

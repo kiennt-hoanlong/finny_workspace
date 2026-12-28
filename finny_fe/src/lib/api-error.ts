@@ -40,6 +40,16 @@ export class ApiError extends Error {
   /** On `LOGIN_LOCK_STARTED`: how many wrong passwords in a row started the lock. */
   public readonly failedAttempts: number | undefined;
 
+  /**
+   * On `WORKING_COMPANY_CHANGED`: the API client found out which company the session moved to
+   * (`getWorkingCompanyMove`), so the sentence can name it.
+   */
+  public get isMoveKnown(): boolean {
+    return this.hasKnownMove;
+  }
+
+  private hasKnownMove = false;
+
   public readonly body: unknown;
 
   /** Every field of a form that breaks a business rule (`FIELDS_REJECTED`), all at once. */
@@ -78,6 +88,11 @@ export class ApiError extends Error {
     this.failedAttempts = typeof failedAttempts === 'number' ? failedAttempts : undefined;
     const ownRequestId = readField(body, 'requestId');
     this.requestId = typeof ownRequestId === 'string' ? ownRequestId : (requestId ?? undefined);
+  }
+
+  /** For the API client, once it found where the session went (`isMoveKnown`). */
+  public noteKnownMove(): void {
+    this.hasKnownMove = true;
   }
 }
 

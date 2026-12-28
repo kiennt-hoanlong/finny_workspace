@@ -43,3 +43,23 @@
 | - | ---- | -- | ---- |
 | 1 | Nút xác nhận của hộp chuyển pháp nhân ghi Vẫn chuyển | H11 | locale `common` (`company.unsaved.confirm`), `company-switcher.test.tsx` |
 - Release 2026-12-10: H11 FAIL lần đầu cùng nguyên nhân với US-02 H20; sau khi các biểu mẫu FIN-01 báo chưa lưu, chạy lại PASS.
+
+## TASK-1379: câu báo và cách quay lại khi tab khác đã đổi pháp nhân (3b)
+
+Đặc tả đối chiếu: `finny-tai-lieu-ba`, `docs/r0-fin-01.md`, commit 22596f2, mục 4.3 bước 2a và 3b. Nguyên nhân: **tài liệu thay đổi**. Bản chép v2.39 ghi "Hãy tải lại trang", code đang đúng bản đó.
+
+Tái hiện trên `develop` a97df060: máy chủ vẫn chặn (409, không lưu gì). Không tái hiện được kết quả 200 mà QC ghi; chỉ gặp 200 khi tab cũ được tải lại sau lúc chuyển, khi đó thanh trên cùng đã ghi pháp nhân mới.
+
+Người dùng chọn hướng B ngày 2026-12-28: câu theo đặc tả và chọn lại được trên thanh trên cùng, không thêm nút trong biểu mẫu. Chỉ frontend, không đổi API.
+
+| # | Việc | TC | File |
+| - | ---- | -- | ---- |
+| 1 | Khi bị từ chối, đọc `GET /auth/me` để biết phiên đang ở đâu; không ghi vào phiên của tab | H12, E12 | `lib/working-company.ts`, `lib/api-client.ts`, `lib/api-error.ts`, `features/auth/use-working-company.ts` |
+| 2 | Câu nêu hai pháp nhân, dùng được ở mọi nơi hiện lỗi chung | H12 | `lib/error-text.ts`, `i18n/create-i18n.ts`, locale `common` |
+| 3 | Chọn lại pháp nhân của tab: chuyển lại phiên, giữ trang và biểu mẫu | H13, E10, E11 | `features/auth/components/company-switcher.tsx`, `features/auth/use-working-company.ts` |
+
+Giới hạn đã biết:
+
+- Biểu mẫu dạng hộp che thanh trên cùng, nên phải đóng hộp mới chọn lại được và dữ liệu trong hộp mất. Người dùng đã biết khi chọn hướng B.
+- FIN-02 giữ câu riêng "Bạn đã chuyển sang pháp nhân khác. Hãy mở lại biểu mẫu ở pháp nhân cần lưu" theo mục 2.3 dòng 9 của FIN-02. Chọn lại pháp nhân vẫn dùng được ở các trang này.
+- Đặc tả FIN-21 dùng vế cuối "rồi thực hiện lại" cho việc gắn, gỡ, lưu trữ tệp; code hiện dùng chung một câu "rồi bấm Lưu lại".

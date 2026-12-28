@@ -38,8 +38,8 @@ export const changePassword = async (input: IChangePasswordInput): Promise<void>
  * Who is signed in, according to the backend (GET /auth/me). `apiClient` refreshes an expired
  * session first. Fails closed: a 401 or an unreachable backend both mean "no user".
  */
-export const getSessionUser = async (): Promise<TAuthUser | null> =>
-  apiClient(AUTH_ENDPOINTS.me, authUserSchema).catch(() => null);
+export const getSessionUser = async (timeoutMs?: number): Promise<TAuthUser | null> =>
+  apiClient(AUTH_ENDPOINTS.me, authUserSchema, { timeoutMs }).catch(() => null);
 
 /**
  * Whether the session still stands (GET /auth/session): resolves, or rejects as any request would.

@@ -1,9 +1,14 @@
-import { EApiErrorCode } from '@finny/shared';
+import { useState } from 'react';
+
+import { EApiErrorCode, WORKING_COMPANY_HEADER } from '@finny/shared';
+import { useMutation } from '@tanstack/react-query';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
+import { useTranslation } from 'react-i18next';
+import { z } from 'zod';
 
-import { useUnsavedChanges } from '@/lib';
+import { apiClient, getErrorTextKey, useUnsavedChanges } from '@/lib';
 import {
   hoanLongFixture,
   mindraFixture,
@@ -13,6 +18,7 @@ import {
 } from '@/test-utils';
 
 import { authKeys } from '../queries';
+import { useWorkingCompanyHeader } from '../use-working-company';
 import { CompanySwitcher } from './company-switcher';
 import { WorkingCompanyNotice } from './working-company-notice';
 
@@ -202,5 +208,125 @@ describe('CompanySwitcher', () => {
     await screen.findByRole('button', { name: /HL · Hoàn Long/ });
     expect(screen.queryByRole('status')).not.toBeInTheDocument();
     expect(screen.queryByText(INACTIVE)).not.toBeInTheDocument();
+  });
+});
+
+describe('a session another tab moved to another company (3b, TASK-1379)', () => {
+  const RETURN =
+    'Pháp nhân đang làm việc đã đổi sang Mindra ở tab khác. Hãy chọn lại Hoàn Long trên thanh trên cùng rồi bấm Lưu lại';
+
+  /** A form of its own page, whose save the backend answers by the company the session works in. */
+  const SaveForm = () => {
+    const { t } = useTranslation('common');
+    const [name, setName] = useState('');
+    const save = useMutation({
+      mutationFn: () => apiClient('/things', z.object({ ok: z.boolean() }), { method: 'POST' }),
+    });
+    useUnsavedChanges(name !== '');
+    useWorkingCompanyHeader();
+    return (
+      <form
+        onSubmit={(event) => {
+          event.preventDefault();
+          save.mutate();
+        }}
+      >
+        <input aria-label="name" onChange={(event) => setName(event.target.value)} value={name} />
+        <button type="submit">save</button>
+        {save.error ? <p role="alert">{t(getErrorTextKey(save.error))}</p> : null}
+        {save.data ? <p>saved</p> : null}
+      </form>
+    );
+  };
+
+  /** The tab still shows Hoàn Long; the session works in `company`, or cannot be read. */
+  const renderMovedTab = async (company: IWorkingCompany | null = mindraFixture) => {
+    let sessionCompany: IWorkingCompany | null = hoanLongFixture;
+    const asked: unknown[] = [];
+    server.use(
+      http.get('*/api/backend/auth/me', () =>
+        sessionCompany
+          ? HttpResponse.json({ ...sessionUserFixture, activeCompany: sessionCompany })
+          : HttpResponse.json({}, { status: 500 }),
+      ),
+      http.get('*/api/backend/auth/companies', () =>
+        HttpResponse.json([hoanLongFixture, mindraFixture]),
+      ),
+      http.post('*/api/backend/auth/active-company', async ({ request }) => {
+        asked.push(await request.json());
+        sessionCompany = hoanLongFixture;
+        return HttpResponse.json({ ...sessionUserFixture, activeCompany: hoanLongFixture });
+      }),
+      http.post('*/api/backend/things', ({ request }) =>
+        request.headers.get(WORKING_COMPANY_HEADER) === sessionCompany?.id
+          ? HttpResponse.json({ ok: true })
+          : HttpResponse.json({ code: EApiErrorCode.WorkingCompanyChanged }, { status: 409 }),
+      ),
+    );
+    const view = renderWithProviders(
+      <>
+        <CompanySwitcher />
+        <SaveForm />
+      </>,
+      { locale: 'vi', route: '/catalogs/partners' },
+    );
+    await screen.findByRole('button', { name: /HL · Hoàn Long/ });
+    sessionCompany = company;
+    await userEvent.type(screen.getByRole('textbox', { name: 'name' }), 'An Phát');
+    await userEvent.click(screen.getByRole('button', { name: 'save' }));
+    await screen.findByRole('alert');
+    return { ...view, asked };
+  };
+
+  it('names both companies, and keeps what was typed (H12)', async () => {
+    await renderMovedTab();
+
+    expect(screen.getByRole('alert')).toHaveTextContent(RETURN);
+    expect(screen.getByRole('textbox', { name: 'name' })).toHaveValue('An Phát');
+    // The tab stays at its own company: it is the session that moved.
+    expect(screen.getByRole('button', { name: /HL · Hoàn Long/ })).toBeInTheDocument();
+  });
+
+  it('takes the session back without a question, keeps the form, and saves (H13)', async () => {
+    const { asked, router } = await renderMovedTab();
+
+    await openCompanyList();
+    await userEvent.click(screen.getByRole('menuitemradio', { name: /HL · Hoàn Long/ }));
+    await waitFor(() => expect(asked).toEqual([{ companyId: hoanLongFixture.id }]));
+    expect(screen.queryByText(UNSAVED)).not.toBeInTheDocument();
+    expect(router.state.location.pathname).toBe('/catalogs/partners');
+    expect(screen.getByRole('textbox', { name: 'name' })).toHaveValue('An Phát');
+
+    await userEvent.click(screen.getByRole('button', { name: 'save' }));
+    expect(await screen.findByText('saved')).toBeInTheDocument();
+  });
+
+  it('asks nothing more once the session is back (E10)', async () => {
+    const { asked } = await renderMovedTab();
+    await openCompanyList();
+    await userEvent.click(screen.getByRole('menuitemradio', { name: /HL · Hoàn Long/ }));
+    await waitFor(() => expect(asked).toHaveLength(1));
+
+    await openCompanyList();
+    await userEvent.click(screen.getByRole('menuitemradio', { name: /HL · Hoàn Long/ }));
+
+    expect(asked).toHaveLength(1);
+  });
+
+  it('still asks before it leaves the form for another company (E11)', async () => {
+    const { asked } = await renderMovedTab();
+    await openCompanyList();
+    await userEvent.click(screen.getByRole('menuitemradio', { name: /MDR · Mindra/ }));
+
+    expect(await screen.findByText(UNSAVED)).toBeInTheDocument();
+    expect(asked).toEqual([]);
+  });
+
+  it('asks to reload when the company of the session cannot be read (E12)', async () => {
+    await renderMovedTab(null);
+
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'Pháp nhân đang làm việc đã đổi ở tab khác. Hãy tải lại trang',
+    );
   });
 });

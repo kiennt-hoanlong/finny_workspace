@@ -6,7 +6,7 @@ import { BACKEND_PROXY_PATH, BFF_AUTH_ENDPOINTS } from './endpoints';
 import { readBlob, readFileName, readResponse, readResponseAs, withJsonHeaders } from './http';
 import { rejectAsNetworkError } from './network-error';
 import { ESessionRefresh, readSessionEnd, refreshSession, setSessionEnd } from './session-refresh';
-import { withWorkingCompany } from './working-company';
+import { learnWorkingCompanyMove, withWorkingCompany } from './working-company';
 
 import type { z } from 'zod';
 
@@ -128,8 +128,14 @@ const LISTENERS_BY_CODE = [
   [EApiErrorCode.ResignedProfileOnly, resignedListeners],
 ] as const;
 
-/** Tells whoever listens for the reason of a refusal, then lets the caller have it. */
-const announceRefusal = (error: unknown): never => {
+/**
+ * Tells whoever listens for the reason of a refusal, then lets the caller have it. A write refused
+ * since another tab moved the session waits for the name of the company it moved to.
+ */
+const announceRefusal = async (error: unknown): Promise<never> => {
+  if (hasErrorCode(error, EApiErrorCode.WorkingCompanyChanged)) {
+    if (await learnWorkingCompanyMove()) error.noteKnownMove();
+  }
   LISTENERS_BY_CODE.forEach(([code, listeners]) => {
     if (hasErrorCode(error, code)) listeners.forEach((listener) => listener());
   });
