@@ -551,6 +551,9 @@ describe('FiscalYearWritesService', () => {
         `fsIssuedOn: ${EApiErrorCode.FsIssuedOnCannotClear}`,
       ]);
       expect(auditLog.record).not.toHaveBeenCalled();
+      // Refused before anything goes: the lines of a reconciliation stay with the periods.
+      expect(usage.clearReconciliationOfYear).not.toHaveBeenCalled();
+      expect(db.periodsOf(year.id)).toHaveLength(12);
     });
 
     it('M13: a file the year holds as its notice is not its statements too, nor the reverse', async () => {
