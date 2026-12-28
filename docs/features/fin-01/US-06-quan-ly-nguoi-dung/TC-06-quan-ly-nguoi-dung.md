@@ -263,7 +263,7 @@ TASK-1358, chạy 2026-12-25:
 
 ## Ghi chú kết quả
 
-TASK-1412, chạy 2026-12-28: H58, E49, 2 PASS. Kiểm bằng unit test, e2e với cơ sở dữ liệu thật và test frontend; H58 (người chưa đăng nhập, còn mật khẩu tạm) đã xem trên ứng dụng thật ở cửa sổ rộng 1280 (cột này ẩn từ 1024 trở xuống).
+TASK-1412, chạy 2026-12-28: H58, E49, 2 PASS. Kiểm bằng unit test, e2e với cơ sở dữ liệu thật và test frontend; H58 (người chưa đăng nhập, còn mật khẩu tạm) đã xem trên ứng dụng thật ở cửa sổ rộng 1280, 1440 và 1920 (cột này ẩn khi cửa sổ hẹp hơn 1280). Ở 1280, chữ trong bảng xuống dòng nên cột Trạng thái không còn bị khung cắt. Ảnh: `artifacts/H58-kich-thuoc-1280-truoc.png` (đã có dòng hạn, chưa sửa cột bị cắt), `artifacts/H58-kich-thuoc-1280-sau.png`, `artifacts/H58-kich-thuoc-1440.png`, `artifacts/H58-kich-thuoc-1920.png`.
 
 Lần chạy 2026-12-28 cho phần sửa của TASK-1360 (Tổng giám đốc không có ô Xem FIN-01 mở danh sách Người dùng; lỗi đọc bộ lọc): 21 case, 21 PASS, 0 FAIL.
 
