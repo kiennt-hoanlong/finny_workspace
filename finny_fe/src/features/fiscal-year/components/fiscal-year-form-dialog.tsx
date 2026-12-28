@@ -1,7 +1,8 @@
 import { useTranslation } from 'react-i18next';
 
+import { ReadFailure } from '@/features/approval';
 import { useSessionQuery } from '@/features/auth';
-import { Button, Callout, Dialog, DialogFooter, DialogHeader, DialogTitle } from '@mindra-ui';
+import { Button, Dialog, DialogFooter, DialogHeader, DialogTitle } from '@mindra-ui';
 
 import {
   getLockedDescriptionKey,
@@ -33,7 +34,7 @@ interface IFormDefaultsProps {
 const FormDefaults = ({ title, onClose, children }: IFormDefaultsProps) => {
   const { t } = useTranslation('fiscalYear');
   const errorText = useFiscalYearErrorText();
-  const { data, error } = useFiscalYearDefaultsQuery();
+  const { data, error, refetch } = useFiscalYearDefaultsQuery();
 
   if (data) return children(data);
   if (!error) return null;
@@ -42,7 +43,13 @@ const FormDefaults = ({ title, onClose, children }: IFormDefaultsProps) => {
       <DialogHeader>
         <DialogTitle>{title}</DialogTitle>
       </DialogHeader>
-      <Callout title={errorText(error)} tone="destructive" />
+      <ReadFailure
+        describeError={errorText}
+        error={error}
+        onRetry={() => {
+          void refetch();
+        }}
+      />
       <DialogFooter>
         <Button onClick={onClose} variant="outline">
           {t('action.cancel')}

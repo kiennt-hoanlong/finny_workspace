@@ -3,6 +3,8 @@ import { EApiErrorCode } from '@finny/shared';
 import { isApiError } from './api-error';
 import { NetworkError } from './network-error';
 
+import type { TFunction } from 'i18next';
+
 /** Keys of the `common` namespace: what to tell the user about a failure no feature explains. */
 export type TErrorTextKey =
   | 'error.timeout'
@@ -64,3 +66,53 @@ export const getErrorTextKey = (error: unknown): TErrorTextKey => {
 export const isConnectionLost = (error: unknown): boolean =>
   error instanceof NetworkError ||
   (isApiError(error) && error.code === EApiErrorCode.UpstreamUnavailable);
+
+export interface IErrorText {
+  key: TErrorTextKey | 'error.unexpectedWithCode';
+  /** With `error.unexpectedWithCode`: what the user quotes in a report. */
+  code?: string;
+}
+
+/** The common message, with the code to look an unexpected failure up by (FIN-01 NFR 14). */
+export const getErrorTextWithCode = (error: unknown): IErrorText => {
+  const key = getErrorTextKey(error);
+  return key === 'error.unexpected' && isApiError(error) && error.requestId
+    ? { key: 'error.unexpectedWithCode', code: error.requestId }
+    : { key };
+};
+
+/** What FIN-02 says of a write in words of its own, before those of `getErrorTextKey`. */
+const WRITE_TEXT_BY_CODE = {
+  // 2.3 dòng 9: the form was opened at another company than the one now worked in.
+  [EApiErrorCode.WorkingCompanyChanged]: 'error.formCompanyChanged',
+  // MSG-CHUNG-04: someone else deleted or changed the record first.
+  [EApiErrorCode.NotFound]: 'error.doneBySomeoneElse',
+  [EApiErrorCode.NumberingRuleNotLocked]: 'error.doneBySomeoneElse',
+} as const;
+
+const hasWriteText = (code: EApiErrorCode): code is keyof typeof WRITE_TEXT_BY_CODE =>
+  code in WRITE_TEXT_BY_CODE;
+
+/**
+ * The last resort of a write refused on a screen of FIN-02, once the feature has no words of its
+ * own (overview 2.3). A read that failed is told by `ReadFailure`: it has nothing to save.
+ */
+export const getWriteErrorText = (error: unknown, tCommon: TFunction<'common'>): string => {
+  const { key, code } = getErrorTextWithCode(error);
+  // A write that ran out of time may have been saved.
+  if (isConnectionLost(error) && key !== 'error.timeout') return tCommon('error.notSaved');
+  if (isApiError(error) && hasWriteText(error.code)) return tCommon(WRITE_TEXT_BY_CODE[error.code]);
+  return tCommon(key, { code });
+};
+
+/**
+ * For a press that saves nothing the user typed (a check, an export): a lost connection is told
+ * without "Dữ liệu chưa được lưu… bấm Lưu lại". What decides is whether the user pressed "Lưu" on
+ * data they typed, not whether the endpoint writes: a check run by "Lưu" keeps `getWriteErrorText`.
+ * `describeError`: the feature's sentence of any other failure.
+ */
+export const getNoSaveErrorText = (
+  error: unknown,
+  tCommon: TFunction<'common'>,
+  describeError: (error: unknown) => string,
+): string => (isConnectionLost(error) ? tCommon(getErrorTextKey(error)) : describeError(error));

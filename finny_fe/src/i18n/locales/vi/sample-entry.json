@@ -125,8 +125,6 @@
     "codeRequired": "Chưa nhập Mã nghiệp vụ. Hãy nhập Mã nghiệp vụ",
     "codeCharacters": "Mã nghiệp vụ chỉ gồm chữ không dấu, chữ số và các dấu - _ . Hãy nhập lại",
     "lineNoInvalid": "Số thứ tự dòng phải là số nguyên từ 1. Hãy nhập lại",
-    "connectionLost": "Không kết nối được tới Finny. Dữ liệu chưa được lưu. Hãy kiểm tra mạng rồi bấm Lưu lại",
-    "workingCompanyChanged": "Bạn đã chuyển sang pháp nhân khác. Hãy mở lại biểu mẫu ở pháp nhân cần lưu",
     "SAMPLE_ENTRY_CODE_TAKEN": "Mã nghiệp vụ {{code}} đã có. Hãy nhập mã nghiệp vụ khác",
     "SAMPLE_ENTRY_CODE_RESERVED": "Mã {{code}} nằm trong dải dành cho nghiệp vụ nạp sẵn. Hãy nhập mã từ NV104 trở đi",
     "SAMPLE_ENTRY_NO_LINES": "Nghiệp vụ mẫu chưa có dòng định khoản. Hãy thêm ít nhất một dòng",

@@ -225,7 +225,7 @@ describe('PartnerImportUploadCard', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Upload' }));
 
     expect(await screen.findByRole('alert')).toHaveTextContent(
-      'You do not have permission to do this.',
+      'You do not have permission to do this. Contact your administrator',
     );
     expect(getFileInput()).not.toHaveAttribute('aria-invalid', 'true');
     expect(screen.getByText('A.xlsx')).toBeVisible();

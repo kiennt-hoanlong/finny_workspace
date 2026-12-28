@@ -49,6 +49,9 @@ export const useCashFlowLookup = () => {
     handleSubmit,
     isPending: query.isFetching,
     error: isCurrent ? query.error : null,
+    retry: () => {
+      void query.refetch();
+    },
     result: isCurrent && !query.isFetching ? query.data : undefined,
   };
 };

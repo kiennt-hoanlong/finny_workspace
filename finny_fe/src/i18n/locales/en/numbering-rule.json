@@ -183,7 +183,7 @@
     "NUMBERING_EFFECTIVE_DATE_PAST": "The new effective date cannot be before today. Pick today or later",
     "NUMBERING_NUMBER_ISSUED": "The first number {{number}} was already given. Change the pattern",
     "patternTooLong": "Pattern is at most 60 characters. Shorten it",
-    "workingCompanyChanged": "You switched to another company. Open the form again in the company to save"
+    "required": "{{field}} is missing. Enter {{field}}"
   },
   "confirm": {
     "changeQuestion": "Change the numbering of {{name}} from {{date}}?",

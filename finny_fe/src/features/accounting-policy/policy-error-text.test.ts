@@ -1,9 +1,11 @@
 import { EApiErrorCode, EApprovalBlockedAction, EApprovalTargetType } from '@finny/shared';
 
 import { createI18n } from '@/i18n';
-import { ApiError } from '@/lib';
+import { ApiError, NetworkError } from '@/lib';
+import { WRITE_ERROR_CASES } from '@/test-utils';
 
 import {
+  findApplyErrorText,
   findPolicyErrorText,
   getPolicyFieldErrorText,
   getRegulationFieldErrorText,
@@ -33,6 +35,10 @@ describe('findPolicyErrorText, a parameter waiting for the CEO (FIN-21 4.9 1d)',
     expect(findPolicyErrorText(locked([]), t, tCommon)).toBe(
       'Bản ghi đang chờ Tổng giám đốc xác nhận nên chưa sửa được. Hãy chờ kết quả hoặc rút yêu cầu',
     );
+  });
+
+  it.each(WRITE_ERROR_CASES)('says %s', (_, error, sentence) => {
+    expect(findPolicyErrorText(error, t, tCommon)).toBe(sentence);
   });
 });
 
@@ -98,5 +104,29 @@ describe('getPolicyFieldErrorText (Lựa chọn bước 5)', () => {
         t,
       ),
     ).toBe('Tỷ giá ghi sổ khi thu nợ, trả nợ tối đa 500 ký tự. Hãy rút gọn');
+  });
+});
+
+describe('findApplyErrorText (MSG-CHUNG-36)', () => {
+  const failed = 'Áp dụng lựa chọn chính sách không thành công, dữ liệu chưa thay đổi. Hãy thử lại';
+
+  it.each([
+    ['with a reference code', { code: EApiErrorCode.Internal, requestId: 'E20270115-0932' }],
+    ['without one', { code: EApiErrorCode.Internal }],
+  ])('says nothing changed for a failure half way, %s', (_, body) => {
+    expect(findApplyErrorText(new ApiError(500, 'English', body), t, tCommon)).toBe(failed);
+  });
+
+  it('says someone else did it when the year was deleted meanwhile (MSG-CHUNG-04)', () => {
+    const gone = new ApiError(404, 'English', { code: EApiErrorCode.NotFound });
+    expect(findApplyErrorText(gone, t, tCommon)).toBe(
+      'Việc này vừa được người khác làm. Hãy tải lại trang',
+    );
+  });
+
+  it('leaves a refusal and a lost connection to their own sentences', () => {
+    expect(findApplyErrorText(new NetworkError(), t, tCommon)).toBe(tCommon('error.notSaved'));
+    const applied = new ApiError(409, 'English', { code: EApiErrorCode.PolicyYearAlreadyApplied });
+    expect(findApplyErrorText(applied, t, tCommon)).toBe(t('error.POLICY_YEAR_ALREADY_APPLIED'));
   });
 });

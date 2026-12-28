@@ -2,22 +2,25 @@ import { EApiErrorCode, EExpenseItemMissing } from '@finny/shared';
 
 import { createI18n } from '@/i18n';
 import { ApiError } from '@/lib';
+import { WRITE_ERROR_CASES } from '@/test-utils';
 
 import { getExpenseItemErrorText } from './expense-item-error-text';
 
 const i18n = createI18n('vi');
 
+const context = {
+  t: i18n.getFixedT('vi', 'expenseItem'),
+  tAccount: i18n.getFixedT('vi', 'account'),
+  tCommon: i18n.getFixedT('vi', 'common'),
+  companyName: 'Hoàn Long',
+  isAdministrator: false,
+};
+
 const refusal = (code: EApiErrorCode, mentions: string[] = [], status = 409) =>
   new ApiError(status, 'English', { code, mentions });
 
 const textOf = (code: EApiErrorCode, mentions: string[] = []) =>
-  getExpenseItemErrorText(refusal(code, mentions), {
-    t: i18n.getFixedT('vi', 'expenseItem'),
-    tAccount: i18n.getFixedT('vi', 'account'),
-    tCommon: i18n.getFixedT('vi', 'common'),
-    companyName: 'Hoàn Long',
-    isAdministrator: false,
-  });
+  getExpenseItemErrorText(refusal(code, mentions), context);
 
 describe('getExpenseItemErrorText (4.8, 4.9 luồng ngoại lệ)', () => {
   it('R10 5b1 names the item that has the name', () => {
@@ -209,5 +212,9 @@ describe('getExpenseItemErrorText (4.8, 4.9 luồng ngoại lệ)', () => {
         isAdministrator: false,
       }),
     ).toBe('Bạn không có quyền làm việc này. Hãy liên hệ quản trị viên');
+  });
+
+  it.each(WRITE_ERROR_CASES)('says %s', (_, error, sentence) => {
+    expect(getExpenseItemErrorText(error, context)).toBe(sentence);
   });
 });

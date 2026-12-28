@@ -1,6 +1,6 @@
 import { EApiErrorCode } from '@finny/shared';
 
-import { getErrorTextKey, isApiError } from '@/lib';
+import { getWriteErrorText, isApiError } from '@/lib';
 
 import { describeBalanceLeft, findBalanceRefusal } from './account-balance-text';
 
@@ -88,7 +88,7 @@ export const getAccountErrorText = (
   error: unknown,
   { t, tCommon, companyName, isAdministrator }: IAccountErrorTextContext,
 ): string => {
-  if (!isApiError(error)) return tCommon(getErrorTextKey(error));
+  if (!isApiError(error)) return getWriteErrorText(error, tCommon);
   const balance = findBalanceRefusal(error);
   if (balance) return describeBalanceLeft(balance, t);
   if (CATALOG_USE_CODES.has(error.code)) return describeCatalogUse(error, t);
@@ -103,5 +103,5 @@ export const getAccountErrorText = (
   if (error.code === EApiErrorCode.PermissionDenied) {
     return isAdministrator ? t('error.administrator') : t('error.forbidden');
   }
-  return tCommon(getErrorTextKey(error));
+  return getWriteErrorText(error, tCommon);
 };

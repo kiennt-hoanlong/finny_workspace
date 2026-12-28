@@ -2,7 +2,8 @@ import { useState } from 'react';
 
 import { useTranslation } from 'react-i18next';
 
-import { Callout, Field, FieldLabel, Input } from '@mindra-ui';
+import { ReadFailure } from '@/features/approval';
+import { Field, FieldLabel, Input } from '@mindra-ui';
 
 import { useVoucherTypeNumberingQuery } from '../hooks';
 import { composeNumberingWays } from '../numbering-view';
@@ -64,7 +65,15 @@ export const NumberingRuleHead = ({ row, ruleForm, companyName }: INumberingRule
           ) : null}
         </div>
       )}
-      {type.isError ? <Callout title={errorText(type.error).text} tone="destructive" /> : null}
+      {type.isError ? (
+        <ReadFailure
+          describeError={(error) => errorText(error).text}
+          error={type.error}
+          onRetry={() => {
+            void type.refetch();
+          }}
+        />
+      ) : null}
       {voucherType && ways.length > 0 ? (
         <NumberingWayOptions
           draft={ruleForm.draft}

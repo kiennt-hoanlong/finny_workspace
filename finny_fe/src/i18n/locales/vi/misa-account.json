@@ -31,8 +31,7 @@
     "editRow": "Sửa dòng tra {{code}}",
     "export": "Xuất ra Excel",
     "save": "Lưu",
-    "cancel": "Hủy",
-    "reload": "Tải lại"
+    "cancel": "Hủy"
   },
   "dialog": {
     "title": "Sửa dòng tra tài khoản MISA cũ {{code}}",
@@ -64,9 +63,6 @@
   },
   "error": {
     "exportFailed": "Xuất tệp không thành công. Hãy thử lại",
-    "connectionLost": "Không kết nối được tới Finny. Dữ liệu chưa được lưu. Hãy kiểm tra mạng rồi bấm Lưu lại",
-    "loadFailed": "Không kết nối được tới Finny. Hãy kiểm tra mạng rồi bấm Tải lại",
-    "workingCompanyChanged": "Bạn đã chuyển sang pháp nhân khác. Hãy mở lại biểu mẫu ở pháp nhân cần lưu",
     "MISA_ACCOUNT_FINNY_REQUIRED": "Chưa có tài khoản Finny cho dòng {{code}}. Hãy chọn tài khoản Finny",
     "MISA_ACCOUNT_FINNY_UNUSABLE": "Tài khoản Finny {{code}} không dùng được. Hãy chọn tài khoản chi tiết nhất đang dùng",
     "MISA_ACCOUNT_FINNY_UNUSABLE_SUBSTITUTE": "Tài khoản Finny {{code}} không dùng được. Hãy chọn tài khoản chi tiết nhất đang dùng, như {{substitute}}",

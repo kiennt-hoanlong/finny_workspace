@@ -5,10 +5,9 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 
-import { LeaveFormQuestion } from '@/features/approval';
+import { LeaveFormQuestion, ReadFailure } from '@/features/approval';
 import {
   Button,
-  Callout,
   Dialog,
   DialogDescription,
   DialogFooter,
@@ -93,7 +92,15 @@ export const CustodianDialog = ({ source, onClose, onSent }: ICustodianDialogPro
             </Select>
             <FieldError>{message ? t(message) : undefined}</FieldError>
           </Field>
-          {options.error ? <Callout title={errorText(options.error)} tone="destructive" /> : null}
+          {options.error ? (
+            <ReadFailure
+              describeError={errorText}
+              error={options.error}
+              onRetry={() => {
+                void options.refetch();
+              }}
+            />
+          ) : null}
           <DialogFooter>
             <Button onClick={handleCancel} type="button" variant="outline">
               {t('action.cancel')}

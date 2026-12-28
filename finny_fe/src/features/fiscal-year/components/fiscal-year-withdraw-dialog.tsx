@@ -2,9 +2,10 @@ import { useTranslation } from 'react-i18next';
 
 import {
   ConfirmQuestionDialog,
-  getApprovalErrorText,
+  findApprovalErrorText,
   useWithdrawApprovalMutation,
 } from '@/features/approval';
+import { getWriteErrorText } from '@/lib';
 
 import { useRefreshFiscalYears } from '../hooks';
 
@@ -33,13 +34,16 @@ export const FiscalYearWithdrawDialog = ({
     void refresh().then(onWithdrawn);
   });
   const requestId = year.pendingStatementsChange?.requestId;
+  const { error } = withdraw;
+  const refusal =
+    error && (findApprovalErrorText(error, tApproval) ?? getWriteErrorText(error, tCommon));
 
   return (
     <ConfirmQuestionDialog
       isOpen
       confirmLabel={t('action.withdraw')}
       consequence={t('issueDate.withdrawConsequence')}
-      errorText={withdraw.error ? getApprovalErrorText(withdraw.error, tApproval, tCommon) : null}
+      errorText={refusal}
       isPending={withdraw.isPending}
       onCancel={onClose}
       question={t('issueDate.withdrawQuestion', { year: year.year })}

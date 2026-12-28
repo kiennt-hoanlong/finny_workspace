@@ -1,11 +1,13 @@
 import { EApiErrorCode, EApprovalTargetType } from '@finny/shared';
 
 import { createI18n } from '@/i18n';
-import { ApiError } from '@/lib';
+import { ApiError, NetworkError } from '@/lib';
 
-import { findApprovalErrorText } from './approval-error-text';
+import { findApprovalErrorText, getApprovalErrorText } from './approval-error-text';
 
-const t = createI18n('vi').getFixedT('vi', 'approval');
+const i18n = createI18n('vi');
+const t = i18n.getFixedT('vi', 'approval');
+const tCommon = i18n.getFixedT('vi', 'common');
 
 const refusal = (code: EApiErrorCode, mentions: string[] = []) =>
   new ApiError(409, 'refused', { code, mentions });
@@ -48,6 +50,22 @@ describe('findApprovalErrorText (FIN-21 4.9, MSG-CHUNG-04 and 09)', () => {
   it('6f says someone else just did it', () => {
     expect(findApprovalErrorText(refusal(EApiErrorCode.ApprovalAlreadyHandled), t)).toBe(
       'Việc này vừa được người khác làm. Hãy tải lại trang',
+    );
+  });
+});
+
+describe('getApprovalErrorText', () => {
+  const textOf = (error: unknown) => getApprovalErrorText(error, t, tCommon);
+
+  it('says nothing was saved when Finny cannot be reached (MSG-CHUNG-34)', () => {
+    expect(textOf(new NetworkError())).toBe(
+      'Không kết nối được tới Finny. Dữ liệu chưa được lưu. Hãy kiểm tra mạng rồi bấm Lưu lại',
+    );
+  });
+
+  it('keeps the sentence of FIN-01 for a company changed in another tab', () => {
+    expect(textOf(refusal(EApiErrorCode.WorkingCompanyChanged))).toBe(
+      'Pháp nhân đang làm việc đã đổi ở tab khác. Hãy tải lại trang',
     );
   });
 });
