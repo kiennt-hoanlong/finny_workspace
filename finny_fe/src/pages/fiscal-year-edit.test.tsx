@@ -132,6 +132,16 @@ describe('Sửa năm tài chính (FIN-02 UC 4.3 luồng sửa)', () => {
       ]);
     });
 
+    it('US-14 R02 Enter in a field of one line saves the form', async () => {
+      const { db } = await openEdit();
+      const bodies = answerUpdate(db, { taxNoticeNo: '15/TB-HL' });
+
+      await retype('Số văn bản thông báo cơ quan thuế', '15/TB-HL{Enter}');
+
+      expect(await screen.findByText('Đã lưu năm tài chính 2025')).toBeInTheDocument();
+      expect(bodies).toEqual([{ expectedUpdatedAt: Y2025.updatedAt, taxNoticeNo: '15/TB-HL' }]);
+    });
+
     it('H08 a change of "Năm" fills both dates and puts the first period back to period 1', async () => {
       const year = makeFiscalYear({
         id: 'y-2027',
@@ -352,6 +362,31 @@ describe('Sửa năm tài chính (FIN-02 UC 4.3 luồng sửa)', () => {
       expect(dialog).toHaveAccessibleDescription(
         'Năm đã có kỳ từng khóa: năm, ngày bắt đầu và ngày kết thúc không sửa được.',
       );
+    });
+
+    // A period once locked as well changes nothing: the API tells `hasEntries` all the same.
+    it.each([
+      [
+        'the first year',
+        { isFirstYear: true },
+        'Năm đã có bút toán: năm, ngày bắt đầu, ngày kết thúc và kỳ đầu tiên dùng Finny không sửa được.',
+      ],
+      [
+        'a later year',
+        { isFirstYear: false, firstPeriodStart: null },
+        'Năm đã có bút toán: năm, ngày bắt đầu và ngày kết thúc không sửa được.',
+      ],
+    ])('US-14 H14 names the entries that lock %s', async (_name, year, sentence) => {
+      const { dialog } = await openEdit(
+        makeFiscalYear({
+          ...year,
+          areDatesLocked: true,
+          isFirstPeriodLocked: true,
+          hasEntries: true,
+        }),
+      );
+
+      expect(dialog).toHaveAccessibleDescription(sentence);
     });
 
     it('H13 has no line under the title when only the chief accountant rule applies', async () => {
@@ -608,6 +643,18 @@ describe('Sửa năm tài chính (FIN-02 UC 4.3 luồng sửa)', () => {
       expect(
         within(screen.getByRole('row', { name: /^2025 / })).getByText('Rút đề nghị'),
       ).toBeInTheDocument();
+    });
+
+    it('US-14 R02 in the send dialog Enter is a new line of the reason, and sends on "Gửi"', async () => {
+      const { bodies, send } = await changeDateAndSave();
+
+      await userEvent.type(within(send).getByLabelText('Lý do'), 'Dòng một{Enter}Dòng hai');
+      expect(bodies).toHaveLength(1);
+      within(send).getByRole('button', { name: 'Gửi' }).focus();
+      await userEvent.keyboard('{Enter}');
+
+      expect(await screen.findByText(SENT_TEXT)).toBeInTheDocument();
+      expect(bodies.at(-1)).toMatchObject({ approvalReason: 'Dòng một\nDòng hai' });
     });
 
     it('says at once that another change already waits, and opens no send dialog', async () => {

@@ -31,7 +31,8 @@ import { IReply, uploadFile } from './support/api';
 import { ITestApp, startApp } from './support/app';
 import { resetDatabase } from './support/database';
 import { BLANK_PDF, composePdf } from './support/documents';
-import { runInOrder } from './support/overlap';
+import { holdRows, runInOrder, waitForBlocked } from './support/overlap';
+import { runDetailSchema, runPageSchema } from './support/reconciliation';
 import {
   accountingPeriodSchema,
   fiscalYearDefaultsSchema,
@@ -1102,6 +1103,564 @@ describe('FIN-02 UC 4.3: fiscal years and periods', () => {
 
       expect(reply.code).toBe(EApiErrorCode.FiscalYearBetweenYears);
       expect(await app.prisma.fiscalYear.count()).toBe(3);
+    });
+  });
+
+  /** The reconciliations of the companies, the first one started first. */
+  const runs = () =>
+    app.prisma.balanceReconciliationRun.findMany({
+      orderBy: { startedAt: 'asc' },
+      select: { id: true, kind: true, status: true, periodId: true },
+    });
+  const periodAt = (fiscalYearId: string, number: number) =>
+    app.prisma.accountingPeriod.findFirstOrThrow({ where: { fiscalYearId, number } });
+  const askPreview = (periodId: string): Promise<IReply> =>
+    app.api.get(`/accounting-periods/${periodId}/lock-preview`, ktt);
+  /** "Khóa kỳ" opened on a period, then left: answers the period its reconciliation was run for. */
+  const previewLock = async (year: { id: string }, number: number): Promise<string> => {
+    const { id } = await periodAt(year.id, number);
+    expect((await askPreview(id)).status).toBe(200);
+    return id;
+  };
+  const askLock = (periodId: string): Promise<IReply> =>
+    app.api.post(`/accounting-periods/${periodId}/lock`, { ...ktt, ip: IP, body: {} });
+  /** The three edits QT-93 h refuses: the year with its dates, a date, the first period. */
+  const lockedEdits = (year: { id: string; updatedAt: string }) => [
+    () => edit(ktt, year.id, { expectedUpdatedAt: year.updatedAt, ...calendarYear(2028) }),
+    () => edit(ktt, year.id, { expectedUpdatedAt: year.updatedAt, endDate: '2026-09-30' }),
+    () => edit(ktt, year.id, { expectedUpdatedAt: year.updatedAt, firstPeriodStart: '2026-07-01' }),
+  ];
+  /** 4a and QT-93 h, with the year and its periods as they were. */
+  const expectKept = async (year: { id: string; updatedAt: string }): Promise<void> => {
+    const before = await app.prisma.accountingPeriod.findMany({ orderBy: { startDate: 'asc' } });
+
+    const removed = await remove(ktt, year.id, year.updatedAt);
+    expect([removed.status, removed.code]).toEqual([409, EApiErrorCode.FiscalYearHasData]);
+    expect(mentionsOf(removed)).toEqual(['2026']);
+    for (const send of lockedEdits(year)) {
+      const edited = await send();
+      expect([edited.status, edited.code]).toEqual([409, EApiErrorCode.FiscalYearFieldLocked]);
+    }
+
+    expect(await app.prisma.accountingPeriod.findMany({ orderBy: { startDate: 'asc' } })).toEqual(
+      before,
+    );
+    const kept = await app.prisma.fiscalYear.findUniqueOrThrow({ where: { id: year.id } });
+    expect(kept.updatedAt.toISOString()).toBe(year.updatedAt);
+  };
+
+  describe('a year whose "Khóa kỳ" dialog was only opened (US-14, QT-15 c, QT-16)', () => {
+    it('H10 is deleted, its periods and their reconciliations with it', async () => {
+      const year = await opened(ktt, calendarYear(2026));
+      const periodId = await previewLock(year, 1);
+      const [run] = await runs();
+      expect(run?.periodId).toBe(periodId);
+
+      const reply = await remove(ktt, year.id, year.updatedAt);
+
+      expect(reply.status).toBe(204);
+      expect(await app.prisma.fiscalYear.count()).toBe(0);
+      expect(await app.prisma.accountingPeriod.count()).toBe(0);
+      expect(await runs()).toEqual([]);
+      const history = await app.api.get('/balance-reconciliation/runs', ktt);
+      expect(runPageSchema.parse(history.body).data).toEqual([]);
+      const detail = await app.api.get(`/balance-reconciliation/runs/${run?.id}`, ktt);
+      expect(detail.status).toBe(404);
+    });
+
+    it('H11 takes new dates, its periods made anew; the reconciliation stays, of no period any more (QT-58)', async () => {
+      const year = await opened(ktt, calendarYear(2026));
+      await previewLock(year, 1);
+      const [run] = await runs();
+
+      const reply = await edit(ktt, year.id, {
+        expectedUpdatedAt: year.updatedAt,
+        ...calendarYear(2027),
+      });
+
+      expect(reply.status).toBe(200);
+      expect(fiscalYearSchema.parse(reply.data)).toMatchObject({
+        ...calendarYear(2027),
+        periodCount: 12,
+        areDatesLocked: false,
+      });
+      const periods = await periodsOf(ktt, year.id);
+      expect(periods).toHaveLength(12);
+      expect(periods[0]).toMatchObject({ startDate: '2027-01-01', endDate: '2027-01-31' });
+      expect(await runs()).toEqual([{ ...run, periodId: null }]);
+      const history = await app.api.get('/balance-reconciliation/runs', ktt);
+      expect(runPageSchema.parse(history.body).data.map(({ id }) => id)).toEqual([run?.id]);
+      const detail = await app.api.get(`/balance-reconciliation/runs/${run?.id}`, ktt);
+      expect(runDetailSchema.parse(detail.data).id).toBe(run?.id);
+    });
+
+    it('H12 takes a new first period, those before it locked from the start', async () => {
+      const year = await opened(ktt, calendarYear(2026));
+      await previewLock(year, 1);
+
+      const reply = await edit(ktt, year.id, {
+        expectedUpdatedAt: year.updatedAt,
+        firstPeriodStart: '2026-07-01',
+      });
+
+      expect(reply.status).toBe(200);
+      expect(
+        (await periodsOf(ktt, year.id)).map(({ status, isPreLocked }) => [status, isPreLocked]),
+      ).toEqual([
+        ...Array.from({ length: 6 }, () => [ELockStatus.Locked, true]),
+        ...Array.from({ length: 6 }, () => [ELockStatus.Open, false]),
+      ]);
+      expect(await firstPeriodOf(group.hoanLong.id)).toEqual(day('2026-07-01'));
+      expect((await runs()).map(({ periodId }) => periodId)).toEqual([null]);
+    });
+
+    it('E15 a reconciliation let go by an edit is not deleted with the year later', async () => {
+      const year = await opened(ktt, calendarYear(2026));
+      await previewLock(year, 1);
+      const [run] = await runs();
+      const edited = await edit(ktt, year.id, {
+        expectedUpdatedAt: year.updatedAt,
+        ...calendarYear(2027),
+      });
+      const moved = fiscalYearSchema.parse(edited.data);
+
+      expect((await remove(ktt, moved.id, moved.updatedAt)).status).toBe(204);
+
+      expect(await runs()).toEqual([{ ...run, periodId: null }]);
+    });
+
+    it.each([
+      [
+        'deleted',
+        204,
+        0,
+        (year: { id: string; updatedAt: string }) => remove(ktt, year.id, year.updatedAt),
+      ],
+      [
+        'given new dates',
+        200,
+        1,
+        (year: { id: string; updatedAt: string }) =>
+          edit(ktt, year.id, { expectedUpdatedAt: year.updatedAt, ...calendarYear(2027) }),
+      ],
+    ])('E10 is %s after a lock that was refused', async (_name, status, left, send) => {
+      const year = await opened(ktt, calendarYear(2026));
+      const refused = await askLock((await periodAt(year.id, 2)).id);
+      expect(refused.code).toBe(EApiErrorCode.PeriodLockConditionsUnmet);
+      expect(await app.prisma.periodLockEvent.count()).toBe(0);
+      const [before] = await runs();
+      expect(before?.periodId).not.toBeNull();
+
+      expect((await send(year)).status).toBe(status);
+
+      expect(await runs()).toEqual([{ ...before, periodId: null }].slice(0, left));
+    });
+
+    it('E11 only the reconciliations of its own periods go with it', async () => {
+      const kept = await opened(ktt, calendarYear(2026));
+      const gone = await opened(ktt, calendarYear(2027));
+      const at = new Date('2026-12-01T16:00:00Z');
+      await app.prisma.balanceReconciliationRun.create({
+        data: {
+          companyId: group.hoanLong.id,
+          kind: 'NIGHTLY',
+          status: 'DONE',
+          scheduledFor: day('2026-12-01'),
+          startedAt: at,
+          finishedAt: at,
+        },
+      });
+      await previewLock(kept, 1);
+      await previewLock(kept, 2);
+      const deletedWith = [await previewLock(gone, 1), await previewLock(gone, 2)];
+      const before = await runs();
+      expect(before).toHaveLength(5);
+
+      const reply = await remove(ktt, gone.id, gone.updatedAt);
+
+      expect(reply.status).toBe(204);
+      expect(await runs()).toEqual(
+        before.filter(({ periodId }) => !deletedWith.includes(periodId ?? '')),
+      );
+    });
+
+    it('E14 a reconciliation that found or closed a line of another year stays, and so does the line', async () => {
+      const kept = await opened(ktt, calendarYear(2026));
+      const gone = await opened(ktt, calendarYear(2027));
+      const account = await app.prisma.account.create({
+        data: { code: '6427', name: 'Chi phí', level: 1, type: 'EXPENSE', balanceNature: 'DEBIT' },
+      });
+      const base = { companyId: group.hoanLong.id, accountId: account.id };
+      const keptPeriodId = (await periodAt(kept.id, 1)).id;
+      const olderRunId = (
+        await app.prisma.balanceReconciliationRun.create({
+          data: {
+            companyId: group.hoanLong.id,
+            kind: 'NIGHTLY',
+            status: 'DONE',
+            scheduledFor: day('2026-12-01'),
+            startedAt: new Date('2026-12-01T16:00:00Z'),
+          },
+        })
+      ).id;
+      for (const number of [1, 2, 3]) {
+        await previewLock(gone, number);
+      }
+      const before = await runs();
+      const [, found, closing, plain] = before;
+      if (!found || !closing || !plain) {
+        throw new Error('three reconciliations of 2027 were expected');
+      }
+      const line = {
+        ...base,
+        periodId: keptPeriodId,
+        mismatchedFields: ['DEBIT'],
+        storedDebit: 1,
+        recomputedDebit: 0,
+        storedCredit: 0,
+        recomputedCredit: 0,
+        storedClosing: 1,
+        recomputedClosing: 0,
+      };
+      await app.prisma.balanceDiscrepancy.createMany({
+        data: [
+          { ...line, runId: found.id, partyKey: 'found', status: 'OPEN' },
+          {
+            ...line,
+            runId: olderRunId,
+            partyKey: 'closed',
+            status: 'RESOLVED',
+            resolution: 'AUTO',
+            resolvedAt: new Date(),
+            closedByRunId: closing.id,
+          },
+        ],
+      });
+      const linesBefore = await app.prisma.balanceDiscrepancy.findMany({ orderBy: { id: 'asc' } });
+
+      const reply = await remove(ktt, gone.id, gone.updatedAt);
+
+      expect(reply.status).toBe(204);
+      expect(await runs()).toEqual([
+        before[0],
+        { ...found, periodId: null },
+        { ...closing, periodId: null },
+      ]);
+      expect(await app.prisma.balanceDiscrepancy.findMany({ orderBy: { id: 'asc' } })).toEqual(
+        linesBefore,
+      );
+    });
+
+    it('E12 a period locked once keeps the year, and every reconciliation its period', async () => {
+      const year = await opened(ktt, calendarYear(2026));
+      expect((await askLock((await periodAt(year.id, 1)).id)).status).toBe(200);
+      await previewLock(year, 2);
+      const before = await runs();
+      expect(before.map(({ periodId }) => periodId)).not.toContain(null);
+
+      await expectKept(year);
+
+      expect(before).toHaveLength(2);
+      expect(await runs()).toEqual(before);
+    });
+
+    describe('E13 while the year is being deleted', () => {
+      it('five openings and a delete at once: each is answered, none is a failure', async () => {
+        const year = await opened(ktt, calendarYear(2026));
+        const { id } = await periodAt(year.id, 1);
+
+        const [removed, ...previews] = await Promise.all([
+          remove(ktt, year.id, year.updatedAt),
+          ...Array.from({ length: 5 }, () => askPreview(id)),
+        ]);
+
+        expect([204, 409]).toContain(removed.status);
+        // The year is empty all along: 4a would be a lie.
+        expect(removed.code).not.toBe(EApiErrorCode.FiscalYearHasData);
+        previews.forEach(({ status }) => expect([200, 404]).toContain(status));
+        const left = await app.prisma.accountingPeriod.count();
+        expect(left).toBe(removed.status === 204 ? 0 : 12);
+        if (left === 0) {
+          expect(await runs()).toEqual([]);
+        }
+      });
+
+      it('a reconciliation saved after the others were deleted goes too', async () => {
+        const year = await opened(ktt, calendarYear(2026));
+        const { id: periodId } = await periodAt(year.id, 1);
+        const letGo = await holdRows(app, (tx) =>
+          tx.balanceReconciliationRun.create({
+            data: {
+              companyId: group.hoanLong.id,
+              kind: 'PERIOD_LOCK',
+              status: 'DONE',
+              startedAt: new Date(),
+              periodId,
+            },
+          }),
+        );
+        // It has read the runs, this one still unseen, and waits for the period the run holds.
+        const removing = remove(ktt, year.id, year.updatedAt);
+        await waitForBlocked(app, 1);
+        await letGo();
+
+        expect((await removing).status).toBe(204);
+        expect(await runs()).toEqual([]);
+      });
+
+      it.each([
+        ['the dialog', askPreview],
+        ['a lock', askLock],
+      ])('%s on a period gone meanwhile is not found', async (_name, send) => {
+        const year = await opened(ktt, calendarYear(2026));
+        const { id } = await periodAt(year.id, 1);
+        const letGo = await holdRows(app, (tx) =>
+          tx.accountingPeriod.deleteMany({ where: { fiscalYearId: year.id } }),
+        );
+        // It has found the period, and waits to save its reconciliation for it.
+        const asking = send(id);
+        await waitForBlocked(app, 1);
+        await letGo();
+
+        const reply = await asking;
+        expect([reply.status, reply.code]).toEqual([404, EApiErrorCode.NotFound]);
+        expect(await runs()).toEqual([]);
+      });
+    });
+  });
+
+  describe('a year the books have an entry of (US-14, QT-15 c, QT-16 a)', () => {
+    /** Written straight: the fiscal year only asks whether there is one. */
+    const addEntry = async (
+      year: { id: string },
+      {
+        status = 'DRAFT',
+        postingDate = '2026-03-15',
+      }: { status?: string; postingDate?: string } = {},
+    ) => {
+      const period = await periodAt(year.id, Number(postingDate.slice(5, 7)));
+      const { id: documentTypeId } = await app.prisma.voucherType.findUniqueOrThrow({
+        where: { code: 'PKT' },
+      });
+      const now = new Date();
+      const who = { createdById: ktt.userId, updatedById: ktt.userId };
+      const posted: Partial<Prisma.JournalEntryUncheckedCreateInput> = {
+        status: 'POSTED',
+        entryNumber: `BT-${postingDate.slice(0, 4)}-00001`,
+        entryNumberSeq: 1,
+        postedById: ktt.userId,
+        postedAt: now,
+        checksum: 'a'.repeat(64),
+        checksumVersion: 1,
+        documentTypeId,
+        documentNumber: `PKT-${postingDate.slice(0, 4)}-00001`,
+        documentDate: day(postingDate),
+        documentCycleKey: postingDate.slice(0, 4),
+      };
+      return app.prisma.journalEntry.create({
+        data: {
+          companyId: group.hoanLong.id,
+          status: 'DRAFT',
+          kind: 'NORMAL',
+          origin: 'MANUAL',
+          postingDate: day(postingDate),
+          fiscalYearId: year.id,
+          periodId: period.id,
+          documentNumberSource: 'SYSTEM',
+          inputMode: 'LINE',
+          totalAmount: 1_000_000,
+          ...who,
+          ...(status === 'DRAFT' ? {} : posted),
+          ...(status === 'CANCELLED'
+            ? { status, cancelledAt: now, cancelledById: ktt.userId, cancelReason: 'Lập nhầm' }
+            : {}),
+        },
+      });
+    };
+
+    it('H13 the form locks its fields, those of an empty year beside it stay open', async () => {
+      const used = await opened(ktt, calendarYear(2026));
+      const empty = await opened(ktt, calendarYear(2027));
+      await addEntry(used);
+
+      const flagsOf = (year: {
+        areDatesLocked: boolean;
+        isFirstPeriodLocked: boolean;
+        hasEntries: boolean;
+      }) => [year.areDatesLocked, year.isFirstPeriodLocked, year.hasEntries];
+      const detailOf = async (id: string) =>
+        fiscalYearSchema.parse(
+          (await app.api.get(`/fiscal-years/${id}`, { token: ktt.token })).data,
+        );
+
+      expect((await list(ktt)).map((year) => [year.year, ...flagsOf(year)])).toEqual([
+        [2027, false, false, false],
+        [2026, true, true, true],
+      ]);
+      expect(flagsOf(await detailOf(used.id))).toEqual([true, true, true]);
+      expect(flagsOf(await detailOf(empty.id))).toEqual([false, false, false]);
+
+      // H14: a period once locked locks the same fields, and hides no entry.
+      await lockOnce(empty.id, 1);
+      await lockOnce(used.id, 1);
+      expect(flagsOf(await detailOf(empty.id))).toEqual([true, true, false]);
+      expect(flagsOf(await detailOf(used.id))).toEqual([true, true, true]);
+    });
+
+    it.each([
+      ['R10, R11 a draft', 'DRAFT'],
+      ['R12 a posted entry', 'POSTED'],
+      ['R12 a cancelled entry', 'CANCELLED'],
+    ])('%s keeps the year, its dates and its first period', async (_name, status) => {
+      const year = await opened(ktt, calendarYear(2026));
+      const { id } = await addEntry(year, { status });
+
+      await expectKept(year);
+
+      expect(await app.prisma.journalEntry.count({ where: { id, fiscalYearId: year.id } })).toBe(1);
+      // What the entry does not lock is still saved.
+      const notice = await edit(ktt, year.id, {
+        expectedUpdatedAt: year.updatedAt,
+        taxNoticeNo: '12/TB-HL',
+      });
+      expect(notice.status).toBe(200);
+    });
+
+    it('R13 an entry that was in a period of the year before it was amended keeps it too', async () => {
+      const year = await opened(ktt, calendarYear(2026));
+      const next = await opened(ktt, calendarYear(2027));
+      const periodId = await previewLock(year, 3);
+      const entry = await addEntry(next, { status: 'POSTED', postingDate: '2027-03-15' });
+      await app.prisma.journalEntryRevision.create({
+        data: {
+          journalEntryId: entry.id,
+          revisionNo: 1,
+          kind: 'AMEND',
+          before: { schemaVersion: 1 },
+          after: { schemaVersion: 1 },
+          previousChecksum: 'b'.repeat(64),
+          previousTotalAmount: 1_000_000,
+          previousPostedById: ktt.userId,
+          previousPostedAt: new Date(),
+          previousPeriodId: periodId,
+          editedById: ktt.userId,
+          editedAt: new Date(),
+          reason: 'Sai ngày hạch toán',
+        },
+      });
+
+      await expectKept(year);
+
+      expect((await runs()).map((run) => run.periodId)).toEqual([periodId]);
+      expect((await list(ktt)).map(({ areDatesLocked }) => areDatesLocked)).toEqual([true, true]);
+    });
+
+    it('R14 data no check knows of still answers 4a and QT-93 h, not a failure', async () => {
+      const year = await opened(ktt, calendarYear(2026));
+      const { id: periodId } = await periodAt(year.id, 1);
+      const account = await app.prisma.account.create({
+        data: { code: '6427', name: 'Chi phí', level: 1, type: 'EXPENSE', balanceNature: 'DEBIT' },
+      });
+      await app.prisma.accountBalance.create({
+        data: {
+          companyId: group.hoanLong.id,
+          periodId,
+          accountId: account.id,
+          currencyCode: 'VND',
+        },
+      });
+      await previewLock(year, 1);
+
+      const removed = await remove(ktt, year.id, year.updatedAt);
+      const moved = await edit(ktt, year.id, {
+        expectedUpdatedAt: year.updatedAt,
+        ...calendarYear(2027),
+      });
+
+      expect([removed.status, removed.code]).toEqual([409, EApiErrorCode.FiscalYearHasData]);
+      expect(mentionsOf(removed)).toEqual(['2026']);
+      expect([moved.status, moved.code]).toEqual([409, EApiErrorCode.FiscalYearFieldLocked]);
+      expect((await list(ktt)).map(({ year: number }) => number)).toEqual([2026]);
+      expect(await app.prisma.accountingPeriod.count()).toBe(12);
+      // Nothing was saved: the reconciliation still names its period.
+      expect((await runs()).map((run) => run.periodId)).toEqual([periodId]);
+    });
+
+    // Not what the spec asks: an empty year should go. Until the lines of a reconciliation are
+    // decided on, these keep only that the refusal is clean: no failure, and nothing lost.
+    describe('R16 an empty year with lines of a reconciliation (not met yet)', () => {
+      /** A balance kept with no entry behind it: every run finds it off from that period on. */
+      const skewBalance = async (periodId: string): Promise<void> => {
+        const account = await app.prisma.account.create({
+          data: {
+            code: '6427',
+            name: 'Chi phí',
+            level: 1,
+            type: 'EXPENSE',
+            balanceNature: 'DEBIT',
+          },
+        });
+        await app.prisma.accountBalance.create({
+          data: {
+            companyId: group.hoanLong.id,
+            periodId,
+            accountId: account.id,
+            currencyCode: 'VND',
+            debit: 1_000_000,
+          },
+        });
+      };
+      const saved = async () => ({
+        years: await app.prisma.fiscalYear.findMany({ orderBy: { id: 'asc' } }),
+        periods: await app.prisma.accountingPeriod.findMany({ orderBy: { id: 'asc' } }),
+        lines: await app.prisma.balanceDiscrepancy.findMany({ orderBy: { id: 'asc' } }),
+        runs: await runs(),
+      });
+
+      it('a delete is refused when a difference of the year before was carried into it', async () => {
+        const first = await opened(ktt, calendarYear(2025));
+        const empty = await opened(ktt, calendarYear(2026));
+        await skewBalance((await periodAt(first.id, 12)).id);
+        const periodId = await previewLock(empty, 1);
+        const before = await saved();
+        // The closing balance runs on: the empty year has lines though nothing was posted to it.
+        expect(before.lines.map((line) => line.periodId)).toContain(periodId);
+
+        const removed = await remove(ktt, empty.id, empty.updatedAt);
+
+        expect([removed.status, removed.code]).toEqual([409, EApiErrorCode.FiscalYearHasData]);
+        expect(await saved()).toEqual(before);
+      });
+
+      it('an edit is refused while a line of an earlier reconciliation names its periods', async () => {
+        const year = await opened(ktt, calendarYear(2026));
+        await skewBalance((await periodAt(year.id, 1)).id);
+        await previewLock(year, 1);
+        // The balance is put right since: only the lines still name the periods.
+        await app.prisma.accountBalance.deleteMany();
+        const before = await saved();
+        expect(before.lines).not.toEqual([]);
+
+        for (const change of [calendarYear(2027), { firstPeriodStart: '2026-07-01' }]) {
+          const reply = await edit(ktt, year.id, { expectedUpdatedAt: year.updatedAt, ...change });
+          expect([reply.status, reply.code]).toEqual([409, EApiErrorCode.FiscalYearFieldLocked]);
+        }
+
+        expect(await saved()).toEqual(before);
+      });
+    });
+
+    it('R15 a file that is not in the store is refused as before, not as a locked field', async () => {
+      const year = await opened(ktt, calendarYear(2026));
+
+      const reply = await edit(ktt, year.id, {
+        expectedUpdatedAt: year.updatedAt,
+        ...calendarYear(2027),
+        taxNoticeFileId: '00000000-0000-4000-8000-000000000000',
+      });
+
+      expect([reply.status, reply.code]).toEqual([409, EApiErrorCode.FiscalYearFileNotAttachable]);
+      expect((await list(ktt)).map(({ year: number }) => number)).toEqual([2026]);
     });
   });
 

@@ -226,17 +226,27 @@ export const getRowAfterDelete = (rows: readonly IFiscalYearView[], id: string):
 export const isFsFileMissing = ({ fsIssuedOn, fsFile }: IFiscalYearView): boolean =>
   fsIssuedOn !== null && fsFile === null;
 
+type TLockedDescriptionKey =
+  'dialog.entriesFirstYear' | 'dialog.entriesYear' | 'dialog.lockedFirstYear' | 'dialog.lockedYear';
+
 /**
- * The line under the title of "Sửa" when a rule locks fields (issue #16): a year with a period
- * once locked keeps its year and dates (QT-15 c), and the first year its first period too
- * (QT-14.1 e). `null` when nothing is locked: a first period read only for whoever is not chief
- * accountant has its own note under the field.
+ * The line under the title of "Sửa" when a rule locks fields (issue #16), the first reason that
+ * holds: the entries of the year, then a period once locked. Both keep its year and dates (QT-15
+ * c), and the first year its first period too (QT-14.1 e). `null` when nothing is locked: a first
+ * period read only for whoever is not chief accountant has its own note under the field.
  */
 export const getLockedDescriptionKey = ({
   areDatesLocked,
+  hasEntries,
+  isFirstPeriodLocked,
   isFirstYear,
-}: Pick<IFiscalYearView, 'areDatesLocked' | 'isFirstYear'>):
-  'dialog.lockedFirstYear' | 'dialog.lockedYear' | null => {
+}: Pick<
+  IFiscalYearView,
+  'areDatesLocked' | 'hasEntries' | 'isFirstPeriodLocked' | 'isFirstYear'
+>): TLockedDescriptionKey | null => {
+  if (hasEntries) {
+    return isFirstYear && isFirstPeriodLocked ? 'dialog.entriesFirstYear' : 'dialog.entriesYear';
+  }
   if (!areDatesLocked) return null;
   return isFirstYear ? 'dialog.lockedFirstYear' : 'dialog.lockedYear';
 };

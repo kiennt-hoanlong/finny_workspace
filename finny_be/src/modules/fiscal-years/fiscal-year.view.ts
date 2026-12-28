@@ -54,9 +54,14 @@ export interface IFirstYear {
 export const hasLockHistory = ({ periods }: Pick<TFiscalYearRow, 'periods'>): boolean =>
   periods.some(({ _count }) => _count.lockEvents > 0);
 
-export const toFiscalYearView = (year: TFiscalYearRow, first: IFirstYear): IFiscalYearViewRow => {
+/** `hasEntries`: the books have an entry of the year, which locks what a lock history does. */
+export const toFiscalYearView = (
+  year: TFiscalYearRow,
+  first: IFirstYear,
+  hasEntries: boolean,
+): IFiscalYearViewRow => {
   const isFirstYear = year.id === first.id;
-  const isLocked = hasLockHistory(year);
+  const isLocked = hasEntries || hasLockHistory(year);
   return {
     id: year.id,
     year: year.year,
@@ -74,6 +79,7 @@ export const toFiscalYearView = (year: TFiscalYearRow, first: IFirstYear): IFisc
     firstPeriodStart: isFirstYear ? toDayOrNull(first.firstPeriodStart) : null,
     areDatesLocked: isLocked,
     isFirstPeriodLocked: isLocked,
+    hasEntries,
     updatedAt: year.updatedAt,
   };
 };
