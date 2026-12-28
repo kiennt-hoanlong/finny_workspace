@@ -1,4 +1,4 @@
-import { headerCell, textCell } from '@/lib';
+import { headerCell, textCell, typedTextCell } from '@/lib';
 
 import type { IExpenseItem } from '@finny/shared';
 import type { TFunction } from 'i18next';
@@ -21,9 +21,9 @@ const yesNo = (value: boolean, t: TTranslate): string => (value ? t('yes') : t('
 
 /** 4.8 bước 1: the columns of the tree, then legal basis, deduction condition, required documents. */
 const COLUMNS: readonly IExpenseExportColumn[] = [
-  { header: 'column.code', width: 16, toCell: (item) => textCell(item.code) },
-  { header: 'column.name', width: 40, toCell: (item) => item.name },
-  { header: 'export.group', width: 12, toCell: (_item, _t, group) => textCell(group) },
+  { header: 'column.code', width: 16, toCell: (item) => typedTextCell(item.code) },
+  { header: 'column.name', width: 40, toCell: (item) => typedTextCell(item.name) },
+  { header: 'export.group', width: 12, toCell: (_item, _t, group) => typedTextCell(group) },
   { header: 'export.level', width: 6, toCell: (item) => item.level },
   { header: 'column.nature', width: 20, toCell: (item, t) => t(`nature.${item.nature}`) },
   {
@@ -37,16 +37,22 @@ const COLUMNS: readonly IExpenseExportColumn[] = [
     toCell: (item) => textCell(item.suggestedAccount?.code ?? null),
   },
   { header: 'column.deductible', width: 16, toCell: (item, t) => yesNo(item.isDeductible, t) },
-  { header: 'field.legalBasis', width: 40, toCell: (item) => item.legalBasis },
-  { header: 'field.deductionCondition', width: 40, toCell: (item) => item.deductionCondition },
+  { header: 'field.legalBasis', width: 40, toCell: (item) => typedTextCell(item.legalBasis) },
+  {
+    header: 'field.deductionCondition',
+    width: 40,
+    toCell: (item) => typedTextCell(item.deductionCondition),
+  },
   {
     header: 'export.requiredDocuments',
     width: 40,
     toCell: (item) =>
-      item.documents
-        .filter((document) => document.isRequired)
-        .map((document) => document.name)
-        .join(', ') || null,
+      typedTextCell(
+        item.documents
+          .filter((document) => document.isRequired)
+          .map((document) => document.name)
+          .join(', ') || null,
+      ),
   },
   { header: 'column.status', width: 16, toCell: (item, t) => t(`status.${item.status}`) },
 ];

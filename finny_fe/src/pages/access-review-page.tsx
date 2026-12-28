@@ -32,8 +32,8 @@ const AccessReviewContent = () => {
       <AccessReviewToolbar />
       <AccessReviewList
         loading={<ListSkeleton rows={LOADING_ROWS} />}
-        renderError={({ onRetry, requestId }) => (
-          <ErrorState onRetry={onRetry} requestId={requestId} />
+        renderError={({ onRetry, requestId, error }) => (
+          <ErrorState error={error} onRetry={onRetry} requestId={requestId} />
         )}
       />
     </section>

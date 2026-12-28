@@ -25,7 +25,7 @@ import { mentionsSchema } from './support/schemas';
 const IP = '203.0.113.190';
 const { Active, Inactive } = ECatalogStatus;
 const { Fin02 } = EAuditModule;
-const { View, Create, Update } = EPermissionAction;
+const { View, Create, Update, Delete } = EPermissionAction;
 
 type TEntry = z.infer<typeof sampleEntrySchema>;
 
@@ -435,6 +435,55 @@ describe('FIN-02 UC 4.11: sample entries (e2e)', () => {
 
     expect(codeOf(late)).toBe(EApiErrorCode.SampleEntryRemoved);
     expect(mentionsOf(late).slice(0, 2)).toEqual(['NV260', group.people.chiefAccountant.name]);
+  });
+
+  it.each([
+    ['deactivate', (id: string, session: ISession) => act(session, id, 'deactivate')],
+    ['reactivate', (id: string, session: ISession) => act(session, id, 'reactivate')],
+    ['delete', (id: string, session: ISession) => remove(session, id)],
+  ])('R49 %s of an entry someone else deleted names who and when', async (_, send) => {
+    const entry = await added({ code: 'NV260' });
+    const other = await sessionWith([
+      [Fin02, View],
+      [Fin02, Delete],
+    ]);
+    // The refusal names a role only when the person holds exactly one at the company.
+    await app.prisma.userCompanyRole.deleteMany({
+      where: {
+        userId: ktt.userId,
+        companyId: ktt.companyId,
+        role: { not: CompanyRole.CHIEF_ACCOUNTANT },
+      },
+    });
+    expect((await remove(ktt, entry.id)).status).toBe(204);
+    const { occurredAt } = await app.prisma.auditLog.findFirstOrThrow({
+      where: { objectId: entry.id, action: EAuditAction.Delete },
+      select: { occurredAt: true },
+    });
+
+    const late = await send(entry.id, other);
+
+    expect([late.status, codeOf(late)]).toEqual([409, EApiErrorCode.SampleEntryRemoved]);
+    expect(mentionsOf(late)).toEqual([
+      'NV260',
+      group.people.chiefAccountant.name,
+      CompanyRole.CHIEF_ACCOUNTANT,
+      occurredAt.toISOString(),
+    ]);
+    expect(await logCount(entry.id, EAuditAction.Update)).toBe(0);
+    expect(await logCount(entry.id, EAuditAction.Delete)).toBe(1);
+  });
+
+  it('R50 an entry the log never saw is not found', async () => {
+    const id = '00000000-0000-4000-8000-000000000000';
+
+    const replies = [
+      await act(ktt, id, 'deactivate'),
+      await act(ktt, id, 'reactivate'),
+      await remove(ktt, id),
+    ];
+
+    expect(replies.map(({ status }) => status)).toEqual([404, 404, 404]);
   });
 
   it('H06, H07, E10, R28 stop and reuse once; a repeated command changes nothing', async () => {

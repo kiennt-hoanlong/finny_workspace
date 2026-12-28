@@ -41,6 +41,8 @@ Dữ liệu chung: dữ liệu của script cài đặt (Hoàn Long = HL, Mindra
 | H30 | Kiểm thêm 1 của 4.7 | Mindra đã có phòng ban mã QC; NS chuyển sang Hoàn Long, thêm phòng ban mã QC | Lưu được | PASS |
 | H31 | 4.12 lối vào chung, câu hỏi 4 | QT, NS và KTT lần lượt mở trang Hệ thống và thanh tab Quản trị | QT thấy ô và tab Người dùng, Pháp nhân, Phòng ban; NS chỉ thấy Phòng ban; KTT thấy Phòng ban; không có tab của màn hình chưa có | PASS |
 | H32 | 4.5 bước 5a, việc US-06 để lại | QT khóa QC (trưởng phòng Bộ phận QC) và KTT (đứng tên kế toán trưởng) như US-06 H14, H15; bấm các liên kết trong câu báo | Liên kết pháp nhân mở trang chi tiết pháp nhân đó; liên kết phòng ban mở trang Phòng ban với đúng dòng được chọn | PASS |
+| H36 | FIN-01 4.7 bước 3 (sửa lỗi lẻ, PR #196, chạy 28/12/2026) | Cây phòng ban: KTT có con KT1, thu gọn KTT, chọn một dòng khác, Thêm phòng ban KT2 với Phòng ban cha KTT. Cách kiểm: Trình duyệt + Test (`department-page.test.tsx`) | Câu "Đã lưu phòng ban KT2"; KTT và mọi cấp trên của nó mở ra, dòng KT2 hiện trên cây nhưng không được chọn; dòng đang chọn giữ nguyên | PASS · artifacts/H36-buoc-1-them-phong-ban.png |
+| H37 | FIN-01 4.7 bước 4 (sửa lỗi lẻ, PR #196, chạy 28/12/2026) | Thu gọn KTT, chọn một phòng ban ở nhánh khác, Sửa, đổi Phòng ban cha thành KTT, lưu. Cách kiểm: Trình duyệt + Test (`department-page.test.tsx`) | KTT mở ra, phòng ban vừa sửa hiện dưới KTT và vẫn được chọn | PASS |
 | E01 | QT-12 a | Hai yêu cầu thêm pháp nhân cùng mã gửi cùng lúc | Đúng một pháp nhân được tạo, đúng một lần gán vai trò; yêu cầu kia nhận mã lỗi của 4b | PASS |
 | E02 | QT-12 b | Hai yêu cầu thêm hai pháp nhân khác mã, cùng mã số thuế, gửi cùng lúc | Đúng một yêu cầu thành công | PASS |
 | E03 | QT-15 c | A và B cùng có công ty mẹ HL; hai yêu cầu cùng lúc: đặt công ty mẹ của A là B, đặt công ty mẹ của B là A | Nhiều nhất một yêu cầu thành công; không có vòng | PASS |
@@ -65,6 +67,8 @@ Dữ liệu chung: dữ liệu của script cài đặt (Hoàn Long = HL, Mindra
 | E22 | QT-17 g | NS đang là trưởng phòng của một phòng ban; NS sửa tên phòng ban đó, giữ nguyên trưởng phòng | Lưu được | PASS |
 | E23 | Kiểm thêm 2 của 4.7 | KTT chỉ có hồ sơ nhân viên ở Hoàn Long; NS mở ô Trưởng phòng của Bộ phận QC ở Mindra | KTT không có trong danh sách chọn | PASS |
 | E24 | 15 bước 1 | NS làm việc ở pháp nhân X chưa có phòng ban nào | Bảng không có dòng nào, có nút Thêm phòng ban; ô Trưởng phòng của hộp Thêm không có ai để chọn | PASS |
+| E29 | FIN-01 4.7 bước 1 (sửa lỗi lẻ, PR #196, chạy 28/12/2026) | Sau H36, bấm mũi tên thu gọn lại KTT. Cách kiểm: Trình duyệt + Test (`department-page.test.tsx`) | KTT đóng, KT2 khuất, không tự mở lại | PASS |
+| E30 | FIN-01 4.7 bước 6 (sửa lỗi lẻ, PR #196, chạy 28/12/2026) | Sau H36 (KTT tự mở), chọn KT2 rồi Xóa. Cách kiểm: Trình duyệt + Test (`department-page.test.tsx`) | KT2 mất khỏi cây, KTT vẫn mở, KT1 vẫn hiện | PASS |
 | R01 | 2a, QT-32 | Người chỉ giữ vai trò Quản trị ở Mindra, và TGĐ, mở danh sách, chi tiết; gọi thẳng máy chủ thêm, sửa, tải tệp, ngừng, hoạt động lại | Không có nút Thêm pháp nhân, Sửa, Tải tệp căn cứ, Ngừng hoạt động (nút Hoạt động lại: chờ design); mọi lời gọi, kể cả hoạt động lại, bị từ chối và có dòng nhật ký Bị từ chối | PASS |
 | R02 | QT-33 | Người không có quyền Xem FIN-01 mở Pháp nhân, gọi danh sách, gọi tải một tệp căn cứ; người không có ô Xem FIN-01-HR mở Phòng ban | Không có ô và tab tương ứng; máy chủ từ chối cả ba | PASS |
 | R03 | 4a | Thêm pháp nhân, để trống mã và tên | Hai ô tô đỏ, câu báo 4a nêu trường thiếu; không tạo | PASS |

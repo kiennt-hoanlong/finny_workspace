@@ -23,6 +23,7 @@ import {
 } from '@/test-utils';
 
 import { AccessReviewPage } from './access-review-page';
+import { SessionsPage } from './sessions-page';
 import { UsersPage } from './users-page';
 
 import type { ComponentType } from 'react';
@@ -82,6 +83,23 @@ const REVIEW: IListPage = {
   prefix: 'Pháp nhân',
   search: `?companyId=${mindraFixture.id}`,
   param: 'companyId',
+};
+/** Its filter is a lookup over the people whose sessions the viewer sees. */
+const SESSIONS: IListPage = {
+  Page: SessionsPage,
+  listPath: '*/api/backend/access-review/sessions',
+  filtersPath: '*/api/backend/access-review/sessions/filters',
+  list: REVIEW.list,
+  filters: () =>
+    HttpResponse.json({
+      success: true,
+      data: { users: [{ id: 'u-lan', name: 'Phạm Thị Lan', email: 'qc@mindra.vn' }] },
+    }),
+  label: 'Người dùng',
+  option: 'Phạm Thị Lan',
+  prefix: 'Người dùng',
+  search: '?userId=u-lan',
+  param: 'userId',
 };
 
 const failWith500 = () =>
@@ -299,5 +317,106 @@ describe.each([
     await waitFor(() => expect(document.querySelector('[aria-busy="true"]')).toBeNull());
 
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+});
+
+describe.each([
+  ['Người dùng (US-06 E48)', USERS],
+  ['Rà soát quyền (US-08 E93)', REVIEW],
+  ['Phiên đăng nhập (US-08 E93)', SESSIONS],
+])('%s, when the list and its filters fail for two reasons', (_name, page) => {
+  it('says that the connection is lost for the list, whatever happened to the filters', async () => {
+    await openPage(page, { list: loseConnection, filters: failWith500 });
+
+    await waitFor(() => expect(screen.getAllByRole('alert')).toHaveLength(2));
+
+    const [ofFilters, ofList] = screen.getAllByRole('alert');
+    expect(ofFilters).toHaveTextContent(UNEXPECTED);
+    expect(ofList).toHaveTextContent(CONNECTION_LOST);
+    expect(screen.getByRole('button', { name: 'Tải lại' })).toBeInTheDocument();
+  });
+});
+
+describe('the people of Phiên đăng nhập that cannot be read (US-08 E94)', () => {
+  afterEach(() => {
+    onlineManager.setOnline(true);
+  });
+
+  it('says why without the filter being opened, until they are read again', async () => {
+    const { state } = await openPage(SESSIONS, { filters: failWith500 });
+    const alert = await findAlert(UNEXPECTED);
+    expect(await screen.findByText('Không có phiên nào đang mở')).toBeInTheDocument();
+    const { answer, release } = hold(SESSIONS.filters);
+    state.filters = answer;
+
+    await pressIn(alert, 'Thử lại');
+
+    await findAlert(UNEXPECTED);
+    release();
+    await expectNoAlert();
+  });
+
+  it('says so when the connection is lost for them alone', async () => {
+    await openPage(SESSIONS, { filters: loseConnection });
+
+    const alert = await findAlert(CONNECTION_LOST);
+    expect(await screen.findByText('Không có phiên nào đang mở')).toBeInTheDocument();
+    expect(within(alert).getByRole('button', { name: 'Tải lại' })).toBeInTheDocument();
+    // The open filter tells it in the same words.
+    await userEvent.click(filter(SESSIONS));
+    expect(await screen.findAllByText(CONNECTION_LOST)).toHaveLength(2);
+  });
+
+  it('says once that the connection is lost for the sessions as well, and reads both again', async () => {
+    const { state } = await openPage(SESSIONS, { list: loseConnection, filters: loseConnection });
+    const alert = await findAlert(CONNECTION_LOST);
+    let reads = 0;
+    state.list = SESSIONS.list;
+    state.filters = () => {
+      reads += 1;
+      return SESSIONS.filters();
+    };
+
+    await pressIn(alert, 'Tải lại');
+
+    await expectNoAlert();
+    expect(await screen.findByText('Không có phiên nào đang mở')).toBeInTheDocument();
+    expect(reads).toBe(1);
+  });
+
+  it('says once that the connection is lost when the page opens offline', async () => {
+    await openPage(SESSIONS, {}, { isOffline: true });
+    await findAlert(CONNECTION_LOST);
+
+    act(() => onlineManager.setOnline(true));
+
+    await expectNoAlert();
+  });
+
+  it('leaves it to the list when the list waits for them', async () => {
+    const { state } = await openPage(
+      SESSIONS,
+      { filters: failWith500 },
+      { search: '?userId=u-lan' },
+    );
+    const retry = await screen.findByRole('button', { name: 'Thử lại' });
+    expect(screen.getAllByRole('alert')).toHaveLength(1);
+    state.filters = SESSIONS.filters;
+
+    await userEvent.click(retry);
+
+    await expectNoAlert();
+    await waitFor(() => expect(filter(SESSIONS)).toHaveValue('Người dùng: Phạm Thị Lan'));
+  });
+
+  it('keeps the person chosen when reading them again fails, and says so (lesson L-029)', async () => {
+    const { state, queryClient } = await openPage(SESSIONS, {}, { search: '?userId=u-lan' });
+    await waitFor(() => expect(filter(SESSIONS)).toHaveValue('Người dùng: Phạm Thị Lan'));
+    state.filters = failWith500;
+
+    await act(async () => queryClient.invalidateQueries());
+
+    await findAlert(UNEXPECTED);
+    expect(filter(SESSIONS)).toHaveValue('Người dùng: Phạm Thị Lan');
   });
 });

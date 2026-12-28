@@ -6,6 +6,7 @@ import { Select, SelectOption } from '@mindra-ui';
 import { SESSION_STATE_ALL } from '../config';
 import { useSessionsParams } from '../hooks';
 import { sessionsSearchParams } from '../search-params';
+import { SessionUsersFailure } from './access-review-filters';
 import styles from './access-review.module.css';
 import { SessionUserFilter } from './session-user-filter';
 
@@ -35,6 +36,7 @@ export const SessionToolbar = () => {
           </SelectOption>
         ))}
       </Select>
+      <SessionUsersFailure />
     </div>
   );
 };

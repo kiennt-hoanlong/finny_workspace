@@ -129,6 +129,7 @@ export const AccountRowActions = ({
         title={t('dialog.deactivateTitle', values)}
       />
       <AccountConfirmDialog
+        isDestructive
         confirmLabel={t('action.delete')}
         description={t('dialog.deleteBody')}
         error={remove.error}

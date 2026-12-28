@@ -27,7 +27,7 @@ import styles from './access-review-pages.module.css';
 
 import type { ReactNode } from 'react';
 
-import type { TSessionsTab } from '@/features/access-review';
+import type { IReviewListErrorProps, TSessionsTab } from '@/features/access-review';
 
 /** Placeholder rows while the first page of a tab loads. */
 const LOADING_ROWS = 5;
@@ -53,8 +53,8 @@ const SessionsContent = () => {
     if (isSessionsTab(value)) void setParams({ tab: value, page: null });
   };
   const loading = <ListSkeleton rows={LOADING_ROWS} />;
-  const renderError = ({ onRetry, requestId }: { onRetry: () => void; requestId?: string }) => (
-    <ErrorState onRetry={onRetry} requestId={requestId} />
+  const renderError = ({ onRetry, requestId, error }: IReviewListErrorProps) => (
+    <ErrorState error={error} onRetry={onRetry} requestId={requestId} />
   );
   const panels: Record<TSessionsTab, ReactNode> = {
     sessions: (

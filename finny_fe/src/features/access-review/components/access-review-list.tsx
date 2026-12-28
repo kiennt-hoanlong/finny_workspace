@@ -34,6 +34,7 @@ export const AccessReviewList = ({ loading, renderError }: IReviewListProps) => 
         rereadLostFilters();
       },
       requestId,
+      error: query.error,
     });
   }
 

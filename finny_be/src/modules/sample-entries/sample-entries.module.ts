@@ -8,6 +8,7 @@ import { ExpenseItemsModule } from '../expense-items/expense-items.module';
 import { VoucherTypesModule } from '../voucher-types/voucher-types.module';
 import { SampleEntriesController } from './sample-entries.controller';
 import { SampleEntryReadsService } from './sample-entry-reads.service';
+import { SampleEntryStaleService } from './sample-entry-stale.service';
 import { SampleEntryStatusService } from './sample-entry-status.service';
 import { SampleEntryWritesService } from './sample-entry-writes.service';
 
@@ -26,7 +27,12 @@ import { SampleEntryWritesService } from './sample-entry-writes.service';
     CashFlowMappingLookupModule,
   ],
   controllers: [SampleEntriesController],
-  providers: [SampleEntryReadsService, SampleEntryWritesService, SampleEntryStatusService],
+  providers: [
+    SampleEntryReadsService,
+    SampleEntryStaleService,
+    SampleEntryWritesService,
+    SampleEntryStatusService,
+  ],
   exports: [SampleEntryReadsService],
 })
 export class SampleEntriesModule {}

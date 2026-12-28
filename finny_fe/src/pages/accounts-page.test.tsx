@@ -9,8 +9,8 @@ import {
   EPermissionAction,
   ERegulationTopic,
 } from '@finny/shared';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { onlineManager, QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { createMemoryRouter } from 'react-router';
@@ -26,6 +26,7 @@ import {
   sessionUserFixture,
   stubModalDialogs,
 } from '@/test-utils';
+import { buttonVariants } from '@mindra-ui';
 
 import { routes } from '../router';
 
@@ -801,6 +802,70 @@ describe('Hệ thống tài khoản (FIN-02 UC 4.1, 4.2)', () => {
       expect(posted).not.toHaveBeenCalled();
     });
 
+    it.each([
+      ['H36', '', '64179 ', '64179'],
+      ['H36', '', ' 64179', '64179'],
+      ['E23', '', '64179\r\n', '64179'],
+      ['E23', '6417', ' 9 ', '64179'],
+    ])(
+      '%s after "%s", pasting %j drops the spaces around it, with no message',
+      async (_case, before, pasted, after) => {
+        renderAccounts();
+        const detail = await select('6417');
+
+        await userEvent.click(within(detail).getByRole('button', { name: 'Thêm tài khoản con' }));
+        const dialog = await screen.findByRole('dialog');
+        const code = within(dialog).getByLabelText('Số hiệu tài khoản');
+        await userEvent.clear(code);
+        if (before !== '') await userEvent.type(code, before);
+        await userEvent.paste(pasted);
+
+        expect(code).toHaveValue(after);
+        expect(code).not.toBeInvalid();
+        expect(within(dialog).queryByRole('alert')).not.toBeInTheDocument();
+      },
+    );
+
+    it('E26 only spaces pasted into an empty code leave it empty, with no message', async () => {
+      renderAccounts();
+      const detail = await select('6417');
+
+      await userEvent.click(within(detail).getByRole('button', { name: 'Thêm tài khoản con' }));
+      const dialog = await screen.findByRole('dialog');
+      const code = within(dialog).getByLabelText('Số hiệu tài khoản');
+      await userEvent.clear(code);
+      await userEvent.paste('  ');
+
+      expect(code).toHaveValue('');
+      expect(code).not.toBeInvalid();
+      expect(within(dialog).queryByRole('alert')).not.toBeInTheDocument();
+    });
+
+    it.each([
+      ['641 79', '641 79'],
+      ['6417A ', '6417A'],
+    ])('R39 a code pasted as "%s" stays as "%s" and is refused', async (pasted, after) => {
+      const posted = vi.fn();
+      server.use(http.post('*/api/backend/accounts', posted));
+      renderAccounts();
+      const detail = await select('6417');
+
+      await userEvent.click(within(detail).getByRole('button', { name: 'Thêm tài khoản con' }));
+      const dialog = await screen.findByRole('dialog');
+      const code = within(dialog).getByLabelText('Số hiệu tài khoản');
+      await userEvent.clear(code);
+      await userEvent.paste(pasted);
+      await userEvent.type(within(dialog).getByLabelText('Tên tài khoản'), 'Phí sàn');
+      await userEvent.click(within(dialog).getByRole('button', { name: 'Lưu' }));
+
+      expect(code).toHaveValue(after);
+      expect(code).toBeInvalid();
+      expect(
+        within(dialog).getByText('Số hiệu tài khoản chỉ gồm chữ số. Hãy nhập lại'),
+      ).toBeInTheDocument();
+      expect(posted).not.toHaveBeenCalled();
+    });
+
     it('M2 pasting into the read-only code of "Sửa" changes nothing', async () => {
       renderAccounts();
       const detail = await select('6417');
@@ -966,11 +1031,12 @@ describe('Hệ thống tài khoản (FIN-02 UC 4.1, 4.2)', () => {
         'Ngừng dùng',
         'Ngừng dùng tài khoản 6417?',
         'Tài khoản sẽ không chọn được trên chứng từ mới',
+        'default',
       ],
-      ['H22', 'Xóa', 'Xóa tài khoản 6417?', 'Việc này không hoàn tác được'],
-    ])(
-      '%s "%s" asks in the words of QT-93 d; "Không" does nothing',
-      async (_case, name, title, body) => {
+      ['H22', 'Xóa', 'Xóa tài khoản 6417?', 'Việc này không hoàn tác được', 'destructive'],
+    ] as const)(
+      '%s "%s" asks in the words and the colour of QT-93 d; "Không" does nothing',
+      async (_case, name, title, body, variant) => {
         const sent = vi.fn();
         renderAccounts();
         server.use(
@@ -982,7 +1048,10 @@ describe('Hệ thống tài khoản (FIN-02 UC 4.1, 4.2)', () => {
         await userEvent.click(within(detail).getByRole('button', { name }));
         const dialog = await screen.findByRole('dialog', { name: title });
         expect(within(dialog).getByText(body)).toBeInTheDocument();
-        expect(within(dialog).getByRole('button', { name })).toBeInTheDocument();
+        // H38: only what cannot be undone is red.
+        expect(within(dialog).getByRole('button', { name })).toHaveClass(
+          buttonVariants({ variant }),
+        );
         await userEvent.click(within(dialog).getByRole('button', { name: 'Không' }));
 
         expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
@@ -1024,6 +1093,286 @@ describe('Hệ thống tài khoản (FIN-02 UC 4.1, 4.2)', () => {
       expect(
         within(detail).queryByRole('button', { name: 'Thêm tài khoản con' }),
       ).not.toBeInTheDocument();
+    });
+  });
+
+  describe('the branch of the row a save selects (QT-93 a, b)', () => {
+    const own = (id: string, code: string) =>
+      makeAccount({ id, code, parentId: 'a-6417', level: 3, isOwn: true });
+    const top = (id: string, code: string) => makeAccount({ id, code, parentId: null, level: 1 });
+    const CHILD = own('a-64171', '64171');
+    const OTHER = makeAccount({ id: 'a-6421', code: '6421', parentId: 'a-642' });
+    const TREE = [top('a-641', '641'), makeAccount(), CHILD, top('a-642', '642'), OTHER];
+
+    /** The tree as a backend keeps it: each write changes what the next read gives. */
+    const renderTree = (start = TREE) => {
+      const db = { rows: start };
+      const put = (saved: IAccountView) => {
+        db.rows = db.rows.map((row) => (row.id === saved.id ? saved : row));
+        return HttpResponse.json(saved);
+      };
+      renderAccounts({ chart: start, route: `${ROUTE}?status=ALL` });
+      server.use(
+        http.get('*/api/backend/accounts', () => HttpResponse.json(db.rows)),
+        http.post('*/api/backend/accounts', () => {
+          const added = own('a-64172', '64172');
+          db.rows = db.rows.flatMap((row) => (row.id === CHILD.id ? [row, added] : [row]));
+          return HttpResponse.json(added, { status: 201 });
+        }),
+        http.patch<{ id: string }>('*/api/backend/accounts/:id', ({ params }) =>
+          put(params.id === OTHER.id ? OTHER : CHILD),
+        ),
+        http.post('*/api/backend/accounts/:id/deactivate', () =>
+          put({ ...CHILD, status: ECatalogStatus.Inactive }),
+        ),
+        http.post('*/api/backend/accounts/:id/reactivate', () => put(CHILD)),
+        http.delete('*/api/backend/accounts/:id', () => {
+          db.rows = db.rows.filter(({ id }) => id !== CHILD.id);
+          return new HttpResponse(null, { status: 204 });
+        }),
+      );
+      return { db };
+    };
+    /** By the keyboard: a click on the arrow selects the row of the branch too. */
+    const fold = async (code: string) => {
+      screen.getByRole('button', { name: code }).focus();
+      await userEvent.keyboard('{ArrowLeft}');
+    };
+    const findRow = async (code: string) =>
+      screen.findByRole('row', { name: new RegExp(`^${code} `) });
+    const queryRow = (code: string) => screen.queryByRole('row', { name: new RegExp(`^${code} `) });
+    const press = async (name: string) => {
+      const button = within(screen.getByRole('region', { name: 'Chi tiết tài khoản' })).getByRole(
+        'button',
+        { name },
+      );
+      await waitFor(() => expect(button).toBeEnabled());
+      await userEvent.click(button);
+    };
+    const answer = async (name: string) =>
+      userEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name }));
+    const filterStatus = async (status: string) => {
+      await userEvent.click(screen.getByRole('combobox', { name: 'Trạng thái' }));
+      await userEvent.click(await screen.findByRole('option', { name: status }));
+    };
+    const addChild = async () => {
+      await press('Thêm tài khoản con');
+      const dialog = await screen.findByRole('dialog');
+      await userEvent.type(within(dialog).getByLabelText('Số hiệu tài khoản'), '2');
+      await userEvent.type(within(dialog).getByLabelText('Tên tài khoản'), 'Phí sàn');
+      await answer('Lưu');
+      expect(await screen.findByText('Đã thêm tài khoản 64172')).toBeInTheDocument();
+    };
+
+    it('H33 opens to show the new child; another closed branch stays closed', async () => {
+      renderTree();
+      await select('6417');
+      await fold('6417');
+      await fold('642');
+      await fold('641');
+      expect(queryRow('6417')).not.toBeInTheDocument();
+
+      await addChild();
+
+      expect(await findRow('64172')).toHaveAttribute('aria-selected', 'true');
+      expect(queryRow('6421')).not.toBeInTheDocument();
+    });
+
+    it.each([
+      ['Sửa', 'Lưu', 'Đã lưu tài khoản 64171', TREE],
+      ['Ngừng dùng', 'Ngừng dùng', 'Đã ngừng dùng tài khoản 64171', TREE],
+      [
+        'Dùng lại',
+        null,
+        'Đã dùng lại tài khoản 64171',
+        TREE.map((row) => (row === CHILD ? { ...row, status: ECatalogStatus.Inactive } : row)),
+      ],
+    ])('H34 opens after "%s"', async (action, confirm, notice, start) => {
+      renderTree(start);
+      await select('64171');
+      await fold('6417');
+      expect(queryRow('64171')).not.toBeInTheDocument();
+
+      await press(action);
+      if (confirm !== null) await answer(confirm);
+
+      expect(await screen.findByText(notice)).toBeInTheDocument();
+      expect(await findRow('64171')).toHaveAttribute('aria-selected', 'true');
+    });
+
+    it('H34 after "Xóa" shows the parent, which is then selected', async () => {
+      renderTree();
+      await select('64171');
+      await fold('641');
+
+      await press('Xóa');
+      await answer('Xóa');
+
+      expect(await screen.findByText('Đã xóa tài khoản 64171')).toBeInTheDocument();
+      expect(await findRow('6417')).toHaveAttribute('aria-selected', 'true');
+    });
+
+    it('E22 a branch closed again stays closed until the next save', async () => {
+      renderTree();
+      await select('6417');
+      await fold('6417');
+      await addChild();
+      await findRow('64172');
+
+      await fold('6417');
+      expect(queryRow('64172')).not.toBeInTheDocument();
+      expect(screen.getByText('64172 · Chi phí dịch vụ mua ngoài')).toBeInTheDocument();
+      await select('642');
+      await filterStatus('Đang dùng');
+      await filterStatus('Tất cả');
+      await findRow('6417');
+
+      expect(queryRow('64172')).not.toBeInTheDocument();
+    });
+
+    it('E24 a branch a save opened stays open after a save in another branch', async () => {
+      renderTree();
+      await select('6417');
+      await fold('641');
+      await addChild();
+      await findRow('64172');
+
+      await select('6421');
+      await press('Sửa');
+      await answer('Lưu');
+
+      expect(await screen.findByText('Đã lưu tài khoản 6421')).toBeInTheDocument();
+      expect(await findRow('64172')).toBeInTheDocument();
+    });
+
+    it('E25 stays open when a search leaves the saved row out', async () => {
+      const found = makeAccount({ id: 'a-6418', code: '6418' });
+      const { db } = renderTree([...TREE.slice(0, 3), found, ...TREE.slice(3)]);
+      server.use(
+        http.get('*/api/backend/accounts', ({ request }) =>
+          HttpResponse.json(
+            new URL(request.url).searchParams.get('q') === '6418' ? [TREE[0], found] : db.rows,
+          ),
+        ),
+      );
+      await select('6417');
+      await fold('641');
+      await addChild();
+      await findRow('64172');
+
+      const search = screen.getByRole('searchbox', { name: /./ });
+      await userEvent.type(search, '6418');
+      await waitFor(() => expect(queryRow('642')).not.toBeInTheDocument());
+      expect(queryRow('6418')).toBeInTheDocument();
+      await userEvent.clear(search);
+
+      expect(await findRow('64172')).toBeInTheDocument();
+    });
+  });
+
+  describe('the detail reads the parent (mục 2.3 dòng 7, 12)', () => {
+    const LOST = 'Không kết nối được tới Finny. Hãy kiểm tra mạng rồi bấm Tải lại';
+    const FAILED =
+      'Hệ thống gặp lỗi, mã tra cứu req-20. Hãy thử lại hoặc gửi mã này cho quản trị viên';
+    const PARENT_PATH = '*/api/backend/accounts/a-641';
+    const button = (detail: HTMLElement, name: string) =>
+      within(detail).getByRole('button', { name });
+
+    it('H35 says the connection was lost; "Tải lại" reads it and "Sửa" opens', async () => {
+      renderAccounts();
+      let isLost = true;
+      server.use(
+        http.get(PARENT_PATH, () => (isLost ? HttpResponse.error() : HttpResponse.json(CHART[0]))),
+      );
+      const detail = await select('6417');
+
+      expect(await within(detail).findByText(LOST)).toBeInTheDocument();
+      expect(button(detail, 'Sửa')).toBeDisabled();
+      isLost = false;
+      await userEvent.click(button(detail, 'Tải lại'));
+
+      expect(await within(detail).findByText('641 · Chi phí bán hàng')).toBeInTheDocument();
+      expect(within(detail).queryByText(LOST)).not.toBeInTheDocument();
+      await userEvent.click(button(detail, 'Sửa'));
+      expect(await screen.findByRole('dialog', { name: 'Sửa tài khoản 6417' })).toBeInTheDocument();
+    });
+
+    it('H35 says so too when the browser is offline and the read never starts', async () => {
+      renderAccounts();
+      await screen.findByRole('row', { name: /^6417/ });
+      onlineManager.setOnline(false);
+      try {
+        const detail = await select('6417');
+
+        expect(await within(detail).findByText(LOST)).toBeInTheDocument();
+        expect(button(detail, 'Sửa')).toBeDisabled();
+      } finally {
+        act(() => onlineManager.setOnline(true));
+      }
+    });
+
+    it('R38 a failure of the server shows its lookup code, and stays while it is read again', async () => {
+      const second = gate();
+      let reads = 0;
+      renderAccounts();
+      server.use(
+        http.get(PARENT_PATH, async () => {
+          reads += 1;
+          if (reads === 2) await second.passed;
+          return HttpResponse.json(
+            { code: EApiErrorCode.Internal, message: 'x', requestId: 'req-20' },
+            { status: 500 },
+          );
+        }),
+      );
+      const detail = await select('6417');
+
+      expect(await within(detail).findByText(FAILED)).toBeInTheDocument();
+      expect(button(detail, 'Ngừng dùng')).toBeEnabled();
+      expect(button(detail, 'Xóa')).toBeEnabled();
+      await userEvent.click(button(detail, 'Thử lại'));
+      expect(button(detail, 'Thử lại')).toBeDisabled();
+      expect(within(detail).getByText(FAILED)).toBeInTheDocument();
+      second.open();
+
+      await waitFor(() => expect(button(detail, 'Thử lại')).toBeEnabled());
+      expect(within(detail).getByText(FAILED)).toBeInTheDocument();
+      expect(button(detail, 'Sửa')).toBeDisabled();
+    });
+
+    it('R40 says nothing of an account with no parent, nor while the parent is being read', async () => {
+      const read = gate();
+      renderAccounts();
+      server.use(
+        http.get(PARENT_PATH, async () => {
+          await read.passed;
+          return HttpResponse.json(CHART[0]);
+        }),
+      );
+
+      const top = await select('641');
+      expect(within(top).queryByRole('alert')).not.toBeInTheDocument();
+      expect(button(top, 'Sửa')).toBeEnabled();
+
+      const detail = await select('6417');
+      expect(button(detail, 'Sửa')).toBeDisabled();
+      expect(within(detail).queryByRole('alert')).not.toBeInTheDocument();
+      read.open();
+      await waitFor(() => expect(button(detail, 'Sửa')).toBeEnabled());
+    });
+
+    it('H37 names the company under the scope of an own account, and only there', async () => {
+      renderAccounts();
+      const labels = (detail: HTMLElement) =>
+        within(detail)
+          .getAllByRole('term')
+          .map(({ textContent }) => textContent);
+
+      const own = await select('13881');
+      expect(labels(own).slice(3, 5)).toEqual(['Phạm vi', 'Pháp nhân']);
+      expect(within(own).getByText(hoanLongFixture.name)).toBeInTheDocument();
+
+      expect(labels(await select('6417'))).not.toContain('Pháp nhân');
     });
   });
 

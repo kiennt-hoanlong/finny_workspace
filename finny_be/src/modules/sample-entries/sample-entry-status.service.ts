@@ -4,7 +4,8 @@ import { IAuditContext } from '../../common/interfaces/audit-context.interface';
 import { isForeignKeyViolation } from '../../database/prisma-errors';
 import { PrismaService } from '../../database/prisma.service';
 import { AuditLogService } from '../audit-log/audit-log.service';
-import { findSampleEntryRow, SampleEntryReadsService } from './sample-entry-reads.service';
+import { SampleEntryReadsService } from './sample-entry-reads.service';
+import { SampleEntryStaleService } from './sample-entry-stale.service';
 import { composeSampleEntryEntry, sampleEntryRefusal } from './sample-entry.errors';
 import { findDeleteConflict, findStatusConflict, ISampleEntryConflict } from './sample-entry.rules';
 import { composeSampleEntryValues, isUsedRow } from './sample-entry.view';
@@ -27,6 +28,7 @@ export class SampleEntryStatusService {
     private readonly prisma: PrismaService,
     private readonly auditLog: AuditLogService,
     private readonly reads: SampleEntryReadsService,
+    private readonly stale: SampleEntryStaleService,
   ) {}
 
   /** Bước 1, after the question of QT-93 d. */
@@ -43,7 +45,7 @@ export class SampleEntryStatusService {
   async remove(id: string, context: IAuditContext): Promise<void> {
     try {
       await this.prisma.serializable(async (tx) => {
-        const row = await findSampleEntryRow(tx, id);
+        const row = await this.stale.findForWrite(tx, id, context);
         refuse(findDeleteConflict({ isSeeded: row.isSeeded, isUsed: isUsedRow(row) }));
         await tx.sampleEntry.delete({ where: { id } });
         await this.auditLog.record(
@@ -68,7 +70,7 @@ export class SampleEntryStatusService {
     context: IAuditContext,
   ): Promise<ISampleEntry> {
     await this.prisma.serializable(async (tx) => {
-      const row = await findSampleEntryRow(tx, id);
+      const row = await this.stale.findForWrite(tx, id, context);
       refuse(findStatusConflict(row.code, row.status, from));
       await tx.sampleEntry.update({ where: { id }, data: { status: to } });
       await this.auditLog.record(

@@ -18,6 +18,8 @@ interface IAccountConfirmDialogProps {
   title: string;
   description: string;
   confirmLabel: string;
+  /** Red, for what cannot be undone (QT-93 d). */
+  isDestructive?: boolean;
   isOpen: boolean;
   isPending: boolean;
   /** Why the last try failed (1a with "Xem sổ", 1b, 2a, 3a): the dialog stays open and says so. */
@@ -31,6 +33,7 @@ export const AccountConfirmDialog = ({
   title,
   description,
   confirmLabel,
+  isDestructive = false,
   isOpen,
   isPending,
   error,
@@ -56,7 +59,11 @@ export const AccountConfirmDialog = ({
         <Button onClick={onClose} variant="outline">
           {t('action.no')}
         </Button>
-        <Button disabled={isPending} onClick={onConfirm} variant="destructive">
+        <Button
+          disabled={isPending}
+          onClick={onConfirm}
+          variant={isDestructive ? 'destructive' : 'default'}
+        >
           {confirmLabel}
         </Button>
       </DialogFooter>
