@@ -9,6 +9,7 @@ import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 
 import {
+  journalEntryDetailFixture,
   makeAccount,
   partnerFixture,
   partnerPageFixture,
@@ -18,9 +19,14 @@ import {
   signInWith,
 } from '@/test-utils';
 
+import { EditEntryForm } from './edit-entry-form';
 import { NewEntryForm } from './new-entry-form';
 
-import type { ICreateJournalEntryInput, IPartnerListItem } from '@finny/shared';
+import type {
+  ICreateJournalEntryInput,
+  IPartnerListItem,
+  IUpdateJournalEntryInput,
+} from '@finny/shared';
 
 const { PaymentTermReceivable, PaymentTermPayable, PaymentTermManual } = EAccountDueDateSource;
 
@@ -53,13 +59,15 @@ const ACCOUNTS = [
   accountOf('411', null),
 ];
 
+const signIn = (action: EPermissionAction): void => {
+  signInWith(
+    [EPermissionAction.View, action].map((code) => composePermissionCode(EAuditModule.Fin13, code)),
+  );
+};
+
 /** The form of a new entry whose document is of 12/01/2027, and what each save sent. */
 const renderForm = async () => {
-  signInWith(
-    [EPermissionAction.View, EPermissionAction.Create].map((action) =>
-      composePermissionCode(EAuditModule.Fin13, action),
-    ),
-  );
+  signIn(EPermissionAction.Create);
   const sent: ICreateJournalEntryInput[] = [];
   server.use(
     http.get('*/accounts', () => HttpResponse.json(ACCOUNTS)),
@@ -80,6 +88,41 @@ const renderForm = async () => {
   return sent;
 };
 
+/** A draft with 1388 due on 30/06/2027 and 331 due later than its partner asks, reopened. */
+const renderDraft = () => {
+  signIn(EPermissionAction.Update);
+  const saved = [
+    { code: '1388', dueDate: '2027-06-30' },
+    { code: '331', dueDate: '2027-02-28' },
+  ];
+  const draft = {
+    ...journalEntryDetailFixture,
+    lines: journalEntryDetailFixture.lines.map((line, index) => {
+      const { code = '', dueDate = null } = saved[index] ?? {};
+      return { ...line, account: { id: `acc-${code}`, code, name: `Tài khoản ${code}` }, dueDate };
+    }),
+  };
+  const sent: IUpdateJournalEntryInput[] = [];
+  server.use(
+    http.get('*/accounts', () => HttpResponse.json(ACCOUNTS)),
+    http.get('*/journal-entries/:id', () => HttpResponse.json(draft)),
+    http.put('*/journal-entries/:id', async ({ request }) => {
+      sent.push((await request.json()) as IUpdateJournalEntryInput);
+      return HttpResponse.json(savedJournalEntryFixture);
+    }),
+  );
+  renderWithProviders(
+    <EditEntryForm
+      entryId={draft.id}
+      loading={<p>loading form</p>}
+      renderError={() => <p>failed</p>}
+      renderLines={() => null}
+    />,
+    { locale: 'vi', route: `/ledger/entries/${draft.id}/edit` },
+  );
+  return sent;
+};
+
 const choose = async (box: HTMLElement, code: string) => {
   await userEvent.type(box, code);
   await userEvent.click(await screen.findByRole('option', { name: new RegExp(code) }));
@@ -90,9 +133,11 @@ const pickInCell = async (name: string, code: string) => {
   await choose(screen.getByRole('combobox', { name }), code);
 };
 
-const typeAmount = async (name: string, amount: string) => {
+const typeInCell = async (name: string, text: string) => {
   await userEvent.click(screen.getByRole('button', { name: new RegExp(`^${name}:`) }));
-  await userEvent.type(screen.getByRole('textbox', { name }), amount);
+  const box = screen.getByRole('textbox', { name });
+  await userEvent.clear(box);
+  await userEvent.type(box, text);
   await userEvent.tab();
 };
 
@@ -132,10 +177,10 @@ describe('"Hạn thanh toán" of a line (Bảng 4.2b trường 16)', () => {
     const sent = await renderForm();
     await pickInCell('Tài khoản dòng 1', '1388');
     await pickInCell('Đối tác dòng 1', SONG_HONG.code);
-    await typeAmount('Số tiền Nợ dòng 1', '1000000');
+    await typeInCell('Số tiền Nợ dòng 1', '1000000');
     await pickInCell('Tài khoản dòng 2', '331');
     await pickInCell('Đối tác dòng 2', SONG_HONG.code);
-    await typeAmount('Số tiền Có dòng 2', '1000000');
+    await typeInCell('Số tiền Có dòng 2', '1000000');
 
     await userEvent.click(screen.getByRole('button', { name: 'Lưu nháp' }));
 
@@ -144,6 +189,49 @@ describe('"Hạn thanh toán" of a line (Bảng 4.2b trường 16)', () => {
       { accountId: 'acc-1388', dueDate: null },
       { accountId: 'acc-331', dueDate: '2027-02-11' },
     ]);
+  });
+
+  it('is filled in an entry in a foreign currency too', async () => {
+    await renderForm();
+    await userEvent.click(screen.getByRole('combobox', { name: 'Loại tiền' }));
+    await userEvent.click(screen.getByRole('option', { name: 'USD' }));
+    await pickInCell('Tài khoản dòng 1', '331');
+    await userEvent.click(screen.getByRole('button', { name: 'Chi tiết dòng 1' }));
+
+    const detail = screen.getByRole('region', { name: 'Chi tiết dòng 1' });
+    await choose(within(detail).getByRole('combobox', { name: 'Đối tác' }), SONG_HONG.code);
+
+    expect(
+      await screen.findByRole('button', { name: 'Hạn thanh toán dòng 1: 11/02/2027' }),
+    ).toBeInTheDocument();
+  });
+
+  it('stays as typed over the one filled, when the partner is chosen again', async () => {
+    await renderForm();
+    await pickInCell('Tài khoản dòng 1', '331');
+    await pickInCell('Đối tác dòng 1', SONG_HONG.code);
+
+    await typeInCell('Hạn thanh toán dòng 1', '28/02/2027');
+    await pickInCell('Đối tác dòng 1', SONG_HONG.code);
+
+    expect(
+      await screen.findByRole('button', { name: 'Hạn thanh toán dòng 1: 28/02/2027' }),
+    ).toBeInTheDocument();
+  });
+
+  it('is what a draft was saved with once reopened, and is sent back as it was', async () => {
+    const sent = renderDraft();
+    expect(
+      await screen.findByRole('button', { name: 'Hạn thanh toán dòng 1: 30/06/2027' }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: 'Hạn thanh toán dòng 2: 28/02/2027' }),
+    ).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Lưu nháp' }));
+
+    await waitFor(() => expect(sent).toHaveLength(1));
+    expect(sent[0]?.lines.map(({ dueDate }) => dueDate)).toEqual(['2027-06-30', '2027-02-28']);
   });
 
   it('is filled on the side of a pair whose partner is chosen', async () => {
