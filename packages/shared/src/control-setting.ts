@@ -112,6 +112,11 @@ export interface IChangeControlSettingInput {
   evidenceFileIds?: string[];
   /** `updatedAt` of the setting as it was read: a value saved since then is kept (2.3 dòng 6). */
   expectedUpdatedAt: string | null;
+  /**
+   * `updatedAt` of "Tổng giám đốc xác nhận khi đổi ngưỡng" as it was read with the setting: the
+   * switch decides whether the change waits, so one turned since then stops the save.
+   */
+  expectedConfirmationUpdatedAt: string | null;
 }
 
 export interface IChangeCeoOptionInput {

@@ -1,6 +1,7 @@
 import {
   EApprovalBlockedAction,
   composePermissionCode,
+  CONTROL_REASON_MAX_LENGTH,
   CONTROL_SETTING_DEFINITIONS,
   EApiErrorCode,
   EApprovalRequestKind,
@@ -41,6 +42,8 @@ import { composeSettingTargetKey, isSettingValueAllowed } from './control-settin
 
 type TClient = Prisma.TransactionClient;
 
+/** "Tổng giám đốc xác nhận khi đổi ngưỡng" (QT-88). */
+const CONFIRMATION = EControlSettingKey.CeoConfirmsThresholdChange;
 const CHANGE_POLICY = composePermissionCode(EAuditModule.Fin02, EPermissionAction.ChangePolicy);
 
 const badRequest = (code: EApiErrorCode, message: string, mentions: string[] = []): AppException =>
@@ -125,8 +128,9 @@ export class ControlSettingsService {
   /**
    * Tham số bước 2, 3. With "Tổng giám đốc xác nhận khi đổi ngưỡng" on, the value waits in a
    * request and the old one stays in force (QT-82 e); off, it applies at once with the form's own
-   * reason and the CEO is told (QT-82 f, g). A request already waiting is told first (3b), then a
-   * value saved since the form read it (2.3 dòng 6); while a request waits, nobody changes it.
+   * reason and the CEO is told (QT-82 f, g). A request already waiting is told before a
+   * value saved since the form read it (2.3 dòng 6); while a request waits, nobody changes it. The
+   * switch itself turned since then is told too: the form was filled in for the other way (US-27).
    */
   async changeParameter(
     user: IAuthUser,
@@ -137,12 +141,8 @@ export class ControlSettingsService {
     const companyId = workingCompanyOf(user);
     this.assertValue(key, input.value, false);
     const noticeIds = await this.saving(async (tx) => {
-      const isConfirmOn =
-        (await this.values.findValue(
-          tx,
-          companyId,
-          EControlSettingKey.CeoConfirmsThresholdChange,
-        )) === 1;
+      const confirmation = await this.values.findCurrent(tx, companyId, CONFIRMATION);
+      const isConfirmOn = confirmation.value === 1;
       const current = await this.values.findCurrent(tx, companyId, key);
       const before = current.value;
       const targetKey = composeSettingTargetKey(companyId, key);
@@ -150,6 +150,14 @@ export class ControlSettingsService {
         (await this.approvals.findPending(tx, EApprovalTargetType.ControlSetting, [targetKey]))
           .length > 0;
       const edit = { companyId, key, current };
+      if (!isWaiting) {
+        await this.versions.assertFresh(
+          tx,
+          { companyId, key: CONFIRMATION, current: confirmation },
+          input.expectedConfirmationUpdatedAt,
+          context,
+        );
+      }
       if (isConfirmOn) {
         // One waiting is refused by `submit`, in its own words.
         if (!isWaiting) {
@@ -176,6 +184,9 @@ export class ControlSettingsService {
       const reason = input.reason.trim();
       if (reason.length === 0) {
         throw badRequest(EApiErrorCode.ControlReasonRequired, 'A reason is required');
+      }
+      if (reason.length > CONTROL_REASON_MAX_LENGTH) {
+        throw badRequest(EApiErrorCode.ControlReasonTooLong, 'The reason is too long');
       }
       if (isWaiting) {
         throw approvalRefusal.targetLocked(

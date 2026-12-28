@@ -164,7 +164,15 @@ describe('FIN-01 UC 4.1 5b: a session of someone without a role at any company',
     const owner = await openSession(app, people.qcHead.email, { companyId: mindra.id });
     const setting = await app.api.patch(
       `/control-settings/parameters/${EControlSettingKey.FsIssueDeadlineDays}`,
-      { ...chief, body: { value: 60, reason: 'Kịp kiểm toán', expectedUpdatedAt: null } },
+      {
+        ...chief,
+        body: {
+          value: 60,
+          reason: 'Kịp kiểm toán',
+          expectedUpdatedAt: null,
+          expectedConfirmationUpdatedAt: null,
+        },
+      },
     );
     const partner = await app.api.post('/partners', {
       ...accountant,

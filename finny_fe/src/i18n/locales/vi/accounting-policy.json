@@ -224,7 +224,7 @@
     "required": "Chưa nhập {{field}}. Hãy nhập đủ các trường bắt buộc",
     "tooLong": "{{field}} quá dài. Hãy rút ngắn",
     "reasonCut": "Lý do tối đa 1.000 ký tự, phần thừa đã bị cắt. Hãy kiểm tra lại",
-    "reasonTooLong": "Lý do tối đa 1.000 ký tự. Hãy rút gọn",
+    "POLICY_REASON_TOO_LONG": "Lý do tối đa 1.000 ký tự. Hãy rút gọn",
     "REGULATION_DOCUMENT_NO_TAKEN": "Số văn bản {{documentNo}} đã có ở {{company}}. Hãy nhập số văn bản khác",
     "REGULATION_ISSUED_IN_FUTURE": "Ngày ban hành không được sau hôm nay. Hãy nhập lại",
     "REGULATION_APPLIES_BEFORE_ISSUED": "Ngày áp dụng không được trước ngày ban hành. Hãy nhập lại",
@@ -253,6 +253,7 @@
       "CEO_CONFIRMS_THRESHOLD_CHANGE": "Hãy chọn Bật hoặc Tắt"
     },
     "CONTROL_REASON_REQUIRED": "Chưa nhập Lý do. Hãy nhập Lý do",
+    "CONTROL_REASON_TOO_LONG": "Lý do tối đa 1.000 ký tự. Hãy rút gọn",
     "CEO_OPTION_NOT_CEO": "Chỉ Tổng giám đốc của {{company}} đổi được lựa chọn này",
     "APPROVAL_TARGET_LOCKED": "Bản ghi đang chờ Tổng giám đốc xác nhận nên chưa sửa được. Hãy chờ kết quả hoặc rút yêu cầu",
     "REGULATION_FILE_NOT_ATTACHABLE": "Tệp này không gắn được vào quy chế. Hãy chọn lại tệp rồi lưu"

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 
-import { EAuditModule, EPermissionAction } from '@finny/shared';
+import { EAuditModule, EControlSettingKey, EPermissionAction } from '@finny/shared';
 import { useTranslation } from 'react-i18next';
 
 import { useWritePermission } from '@/features/access';
@@ -20,12 +20,16 @@ import { ParameterDialog } from './parameter-dialog';
 import type { IControlSetting } from '@finny/shared';
 
 import type { IAccountingPolicyScreenProps } from './accounting-policy-screen';
+import type { IConfirmationRead } from './parameter-dialog';
 
 interface IControlSettingsSectionProps extends IAccountingPolicyScreenProps {
   company: string;
 }
 
-type TEditing = { group: 'parameter' | 'ceo'; setting: IControlSetting } | null;
+type TEditing =
+  | { group: 'parameter'; setting: IControlSetting; confirmation: IConfirmationRead }
+  | { group: 'ceo'; setting: IControlSetting }
+  | null;
 
 /**
  * "Tham số kiểm soát" (Tham số bước 1 to 4) and "Lựa chọn của Tổng giám đốc" (bước 1 to 3) of
@@ -64,6 +68,19 @@ export const ControlSettingsSection = ({
   const settings = query.data;
   const waiting = settings.parameters.filter((setting) => setting.pending !== null);
   const close = (): void => setEditing(null);
+  // Kept as it is now: read again behind the dialog, it changes neither its form nor what it sends.
+  const editParameter = (setting: IControlSetting): void =>
+    setEditing({
+      group: 'parameter',
+      setting,
+      confirmation: {
+        isOn: settings.requiresCeoConfirmation,
+        updatedAt:
+          settings.ceoOptions.find(
+            ({ key }) => key === EControlSettingKey.CeoConfirmsThresholdChange,
+          )?.updatedAt ?? null,
+      },
+    });
   const handleWithdraw = (setting: IControlSetting): void => {
     if (!setting.pending) return;
     withdraw.mutate(setting.pending.requestId, {
@@ -90,7 +107,7 @@ export const ControlSettingsSection = ({
         </div>
         <ControlSettingTable
           isParameter
-          onEdit={canChange ? (setting) => setEditing({ group: 'parameter', setting }) : null}
+          onEdit={canChange ? editParameter : null}
           onWithdraw={isCompanyActive ? handleWithdraw : null}
           rows={settings.parameters}
         />
@@ -126,9 +143,9 @@ export const ControlSettingsSection = ({
       {editing?.group === 'parameter' ? (
         <ParameterDialog
           company={company}
+          confirmation={editing.confirmation}
           onCancel={close}
           onDone={close}
-          requiresCeoConfirmation={settings.requiresCeoConfirmation}
           setting={editing.setting}
         />
       ) : null}

@@ -77,19 +77,25 @@ describe('Control parameters and CEO options changed since they were read (e2e)'
   const versionOf = async (key: EControlSettingKey) => (await settingOf(key)).updatedAt;
   const patch = (session: ISession, path: string, body: object): Promise<IReply> =>
     app.api.patch(`/control-settings/${path}`, { ...session, ip: IP, body });
-  const saveParameter = (
+  /** Made from the confirmation switch as it is now, unless told which version was read. */
+  const saveParameter = async (
     session: ISession,
     value: number,
     expectedUpdatedAt: unknown,
     {
       key = PeriodLockDeadlineDay,
       ...more
-    }: { key?: EControlSettingKey; evidenceFileIds?: string[] } = {},
+    }: {
+      key?: EControlSettingKey;
+      evidenceFileIds?: string[];
+      expectedConfirmationUpdatedAt?: string | null;
+    } = {},
   ) =>
     patch(session, `parameters/${key}`, {
       value,
       reason: 'Kịp báo cáo',
       expectedUpdatedAt,
+      expectedConfirmationUpdatedAt: await versionOf(CeoConfirmsThresholdChange),
       ...more,
     });
   const saveOption = (
@@ -334,18 +340,20 @@ describe('Control parameters and CEO options changed since they were read (e2e)'
     });
   });
 
-  describe('a parameter the CEO confirms', () => {
-    const uploadEvidence = async (session: ISession) => {
-      const reply = await uploadFile(
-        app.baseUrl,
-        session,
-        '/approvals/attachments/upload',
-        'Quyet-dinh.pdf',
-        PDF,
-      );
-      return z.looseObject({ storedFileId: z.uuid() }).parse(reply.data).storedFileId;
-    };
+  const uploadEvidence = async (session: ISession) => {
+    const reply = await uploadFile(
+      app.baseUrl,
+      session,
+      '/approvals/attachments/upload',
+      'Quyet-dinh.pdf',
+      PDF,
+    );
+    return z.looseObject({ storedFileId: z.uuid() }).parse(reply.data).storedFileId;
+  };
+  const attachedAtOf = async (id: string) =>
+    (await app.prisma.storedFile.findUniqueOrThrow({ where: { id } })).attachedAt;
 
+  describe('a parameter the CEO confirms', () => {
     it('H06, H07 a request and a save made before the confirmation are refused, naming the CEO', async () => {
       const v0 = await versionOf(PeriodLockDeadlineDay);
       expect((await saveParameter(ktt1, 15, v0)).status).toBe(200);
@@ -365,9 +373,7 @@ describe('Control parameters and CEO options changed since they were read (e2e)'
       expect(
         await refused(() => saveParameter(ktt2, 10, v0, { evidenceFileIds: [evidence] })),
       ).toEqual(byCeo);
-      expect(
-        (await app.prisma.storedFile.findUniqueOrThrow({ where: { id: evidence } })).attachedAt,
-      ).toBeNull();
+      expect(await attachedAtOf(evidence)).toBeNull();
 
       await setConfirmation(false);
       expect(await refused(() => saveParameter(ktt2, 10, v0))).toEqual(byCeo);
@@ -454,7 +460,11 @@ describe('Control parameters and CEO options changed since they were read (e2e)'
 
     it('R01, R02 a save or a request without a version is refused', async () => {
       const missing = () => [
-        patch(ktt1, `parameters/${PeriodLockDeadlineDay}`, { value: 15, reason: 'x' }),
+        patch(ktt1, `parameters/${PeriodLockDeadlineDay}`, {
+          value: 15,
+          reason: 'x',
+          expectedConfirmationUpdatedAt: null,
+        }),
         patch(tgd1, `ceo-options/${ReminderIntervalDays}`, { value: 7 }),
       ];
       const waits = await traces();
@@ -545,6 +555,128 @@ describe('Control parameters and CEO options changed since they were read (e2e)'
 
       expect([reply.status, reply.code]).toEqual([403, EApiErrorCode.CeoOptionNotCeo]);
       expect(reply.mentions).toEqual([group.hoanLong.name]);
+    });
+  });
+
+  /** US-27 V13: the switch decides whether a change waits, so it is as it was when it was read. */
+  describe('the confirmation switched while a parameter is edited (Tham số bước 3, QT-88)', () => {
+    const switchedBy = async () => ({
+      status: 409,
+      code: ControlSettingChanged,
+      mentions: [
+        CeoConfirmsThresholdChange,
+        group.people.ceoHoanLong.name,
+        CEO,
+        await lastLineAt(CeoConfirmsThresholdChange),
+      ],
+    });
+    const readSwitch = () => versionOf(CeoConfirmsThresholdChange);
+
+    it('H05 off when read and when saved: the value is in force at once', async () => {
+      await setConfirmation(false);
+      const read = await readSwitch();
+
+      const reply = await saveParameter(ktt1, 15, null, { expectedConfirmationUpdatedAt: read });
+
+      expect(reply.status).toBe(200);
+      expect((await settingOf(PeriodLockDeadlineDay)).value).toBe(15);
+      expect(await linesOf(PeriodLockDeadlineDay)).toHaveLength(1);
+    });
+
+    it('H06 on when read and when sent: the request waits with its file', async () => {
+      await setConfirmation(false);
+      await setConfirmation(true);
+      const read = await readSwitch();
+      const evidence = await uploadEvidence(ktt1);
+
+      const reply = await saveParameter(ktt1, 15, null, {
+        evidenceFileIds: [evidence],
+        expectedConfirmationUpdatedAt: read,
+      });
+
+      expect(reply.status).toBe(200);
+      expect(await pendingRequest()).toMatchObject({ requesterId: ktt1.userId });
+      expect(await attachedAtOf(evidence)).not.toBeNull();
+      expect((await settingOf(PeriodLockDeadlineDay)).value).toBe(20);
+    });
+
+    it.each([
+      ['never saved', false],
+      ['saved before', true],
+    ])(
+      'E01 a request for the CEO, the switch (%s) turned off meanwhile, is refused and keeps no file',
+      async (_case, isSavedBefore) => {
+        if (isSavedBefore) {
+          await setConfirmation(false);
+          await setConfirmation(true);
+        }
+        const read = await readSwitch();
+        const evidence = await uploadEvidence(ktt1);
+        await setConfirmation(false);
+
+        const reply = await refused(() =>
+          saveParameter(ktt1, 15, null, {
+            evidenceFileIds: [evidence],
+            expectedConfirmationUpdatedAt: read,
+          }),
+        );
+
+        expect(reply).toEqual(await switchedBy());
+        expect(await attachedAtOf(evidence)).toBeNull();
+      },
+    );
+
+    it('E02 a save at once, the switch turned on meanwhile, sends no request', async () => {
+      await setConfirmation(false);
+      const read = await readSwitch();
+      await setConfirmation(true);
+
+      const reply = await refused(() =>
+        saveParameter(ktt1, 15, null, { expectedConfirmationUpdatedAt: read }),
+      );
+
+      expect(reply).toEqual(await switchedBy());
+    });
+
+    it('E03 the switch turned off and a request sent, at once: never in force by itself', async () => {
+      for (let round = 0; round < RACE_ROUNDS; round += 1) {
+        await setConfirmation(true);
+        const read = await readSwitch();
+
+        const [switched, sent] = await Promise.all([
+          saveOption(tgd1, CeoConfirmsThresholdChange, 0, read),
+          saveParameter(ktt1, 15, null, { expectedConfirmationUpdatedAt: read }),
+        ]);
+
+        expect(switched.status).toBe(200);
+        expect((await settingOf(PeriodLockDeadlineDay)).value).toBe(20);
+        const waiting = await app.prisma.approvalRequest.findMany({ where: { status: 'PENDING' } });
+        if (sent.status === 200) {
+          expect(waiting).toHaveLength(1);
+          const withdrawn = await app.api.post(`/approvals/${waiting[0]?.id}/withdraw`, {
+            ...ktt1,
+            ip: IP,
+          });
+          expect(withdrawn.status).toBe(200);
+        } else {
+          expect(refusalOf(sent)).toEqual(await switchedBy());
+          expect(waiting).toEqual([]);
+        }
+      }
+    });
+
+    it('R20 a save without the version of the switch is refused', async () => {
+      const before = await traces();
+
+      const reply = await patch(ktt1, `parameters/${PeriodLockDeadlineDay}`, {
+        value: 15,
+        reason: 'x',
+        expectedUpdatedAt: null,
+      });
+
+      expect(codesOf([reply])).toEqual([[400, EApiErrorCode.ValidationFailed]]);
+      expect(JSON.stringify(reply.body)).toContain('expectedConfirmationUpdatedAt');
+      expect(await traces()).toEqual(before);
     });
   });
 });
