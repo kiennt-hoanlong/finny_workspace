@@ -59,6 +59,7 @@ const administrator: IUserListItem = {
   departmentName: null,
   roles: [],
   lastLoginAt: null,
+  temporaryPasswordUntil: null,
   status: EUserAccountStatus.Active,
 };
 const NARROW_FILTERS: IUserListFilters = {

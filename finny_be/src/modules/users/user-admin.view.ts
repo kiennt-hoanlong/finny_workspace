@@ -1,8 +1,12 @@
 import { ICreatedUser, ITemporaryPasswordIssue, IUserDetail, IUserListItem } from '@finny/shared';
 
 /** The answers of the user routes before they are written as JSON, where dates become strings. */
-export interface IUserListItemView extends Omit<IUserListItem, 'lastLoginAt'> {
+export interface IUserListItemView extends Omit<
+  IUserListItem,
+  'lastLoginAt' | 'temporaryPasswordUntil'
+> {
   lastLoginAt: Date | null;
+  temporaryPasswordUntil: Date | null;
 }
 
 export interface IUserTemporaryLockView {

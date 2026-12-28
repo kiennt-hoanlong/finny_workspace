@@ -388,6 +388,7 @@ export const userListItemSchema = z.strictObject({
   departmentName: z.string().nullable(),
   roles: z.array(userRoleLabelSchema),
   lastLoginAt: z.iso.datetime().nullable(),
+  temporaryPasswordUntil: z.iso.datetime().nullable(),
   status: z.enum(EUserAccountStatus),
 }) satisfies z.ZodType<IUserListItem>;
 

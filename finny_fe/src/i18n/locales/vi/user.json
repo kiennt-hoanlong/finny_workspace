@@ -33,6 +33,8 @@
       "lastLogin": "Lần đăng nhập gần nhất",
       "status": "Trạng thái"
     },
+    "neverLoggedIn": "Chưa có",
+    "temporaryPasswordUntil": "Mật khẩu tạm hết hạn lúc {{validUntil}}",
     "pagination": {
       "first": "Trang đầu",
       "previous": "Trang trước",

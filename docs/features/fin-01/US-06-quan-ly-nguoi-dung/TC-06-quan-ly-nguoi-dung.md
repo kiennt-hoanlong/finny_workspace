@@ -226,6 +226,8 @@ Coverage của phần sửa sai sót khi code trong TASK-1360 (H41 đến H46, E
 | R38 | TASK-1360. Không mở thêm gì ngoài QT-10a f | TGĐ-M gọi thẳng: thêm, sửa, cấp mật khẩu tạm, khóa, mở khóa, gỡ khóa tạm trên A1; `GET /users/:id/history` của A1; `GET /users/:id` của QC và của N; danh sách pháp nhân, vai trò, phiên đăng nhập, rà soát quyền; mở thẳng các trang đó. Kiểm: e2e, test frontend | Mọi lời gọi 403 kèm dòng Bị từ chối, không có gì thay đổi; các trang đưa về Trang chủ kèm hộp không có quyền | PASS |
 | R39 | TASK-1360. Không dò được ngoài tài khoản quản trị | TGĐ-M gọi `GET /users` với `q` là đúng email của QC, của N, của một địa chỉ không có tài khoản; với `departmentId` của Bộ phận QC (QC là trưởng phòng, không quản trị viên nào thuộc phòng này); với `role` là Nhân sự (NS giữ, không quản trị viên nào giữ ở Mindra). Kiểm: e2e | Mọi lời gọi trả không dòng nào và tổng số 0, giống hệt nhau giữa "có tài khoản nhưng không là quản trị" và "không có tài khoản" | PASS |
 | R40 | TASK-1360. Mục 6 dòng 17, L-012 | Ở danh sách hẹp, API danh sách trả 500; rồi mất mạng lúc tải. Kiểm: test frontend | Hiện khung lỗi có nút tải lại, không hiện câu trống; không bị đưa về Trang chủ, không có hộp không có quyền; tải lại được thì danh sách hẹp hiện lại | PASS |
+| H58 | TASK-1412. 4.4 xem, bước 1; Bảng 3.8 (đặc tả v0.5.0) | QT mở danh sách; có người chưa đăng nhập lần nào, có người chưa đăng nhập và có mật khẩu tạm hạn 16:47 24/12/2026, có người đã từng đăng nhập nhưng vừa được cấp lại mật khẩu tạm. Kiểm: e2e, test frontend | Cột Lần đăng nhập gần nhất: người thứ nhất hiện "Chưa có"; người thứ hai hiện "Chưa có" kèm "Mật khẩu tạm hết hạn lúc 16:47 24/12/2026"; người thứ ba hiện lần đăng nhập kèm dòng hạn đó | PASS |
+| E49 | TASK-1412. Bảng 3.7 | Mật khẩu tạm đã quá hạn mà chưa dùng; tài khoản Đã khóa còn mật khẩu tạm chưa dùng; tài khoản đã đổi mật khẩu tạm. Kiểm: unit test, e2e | Quá hạn: vẫn hiện dòng hạn để quản trị viên biết mà cấp lại. Đã khóa: không hiện, vì mở khóa sẽ gửi mật khẩu tạm mới. Đã đổi mật khẩu: không hiện | PASS |
 
 ## Ghi chú của phần TASK-1360, danh sách cho Tổng giám đốc không có ô Xem (2026-12-28)
 
@@ -260,6 +262,8 @@ TASK-1358, chạy 2026-12-25:
 - artifacts/R33-buoc-1-khung-loi.png: R33, khung lỗi có nút Tải lại.
 
 ## Ghi chú kết quả
+
+TASK-1412, chạy 2026-12-28: H58, E49, 2 PASS. Kiểm bằng unit test, e2e với cơ sở dữ liệu thật và test frontend; chưa mở trên ứng dụng thật.
 
 Lần chạy 2026-12-28 cho phần sửa của TASK-1360 (Tổng giám đốc không có ô Xem FIN-01 mở danh sách Người dùng; lỗi đọc bộ lọc): 21 case, 21 PASS, 0 FAIL.
 

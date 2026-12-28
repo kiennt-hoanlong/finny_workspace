@@ -613,6 +613,7 @@ export const userListItemFixture: IUserListItem = {
     { role: ECompanyRole.Requester, roleName: 'Người lập phiếu' },
   ],
   lastLoginAt: '2027-01-12T01:02:00.000Z',
+  temporaryPasswordUntil: null,
   status: EUserAccountStatus.Active,
 };
 
@@ -626,6 +627,7 @@ export const userPageFixture: IPaginatedResponse<IUserListItem> = {
       departmentName: null,
       roles: [],
       lastLoginAt: null,
+      temporaryPasswordUntil: null,
       status: EUserAccountStatus.Locked,
     },
   ],
