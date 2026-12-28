@@ -46,7 +46,7 @@
     "cancel": "Cancel",
     "error": {
       "codeTaken": "This department code is already used in this legal entity. Choose another code",
-      "required": "{{field}} is missing. Fill in every required field",
+      "required": "{{field}} is missing. Enter it",
       "parentInvalid": "This parent department is not valid because it creates a loop in the tree or is no longer in use. Choose another department",
       "headNotEmployed": "This person has no working employee record at this legal entity. Choose another head",
       "headNotLinked": "This person's record is not linked to a sign-in account. Link the account on the employee record first, or choose another head",

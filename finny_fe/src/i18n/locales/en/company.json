@@ -93,7 +93,7 @@
     "save": "Save",
     "cancel": "Cancel",
     "error": {
-      "required": "{{field}} is missing. Fill in every required field",
+      "required": "{{field}} is missing. Enter it",
       "codeTaken": "This legal entity code is already used. Choose another code",
       "taxCodeInvalid": "The tax code is not valid. Enter 10 digits, or 13 digits such as 0109876543-001",
       "chiefAccountantRoleMissing": "{{name}} does not hold the Chief accountant role at this legal entity. Assign the role before choosing them",

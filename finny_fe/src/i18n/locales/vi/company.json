@@ -93,7 +93,7 @@
     "save": "Lưu",
     "cancel": "Hủy",
     "error": {
-      "required": "Chưa nhập {{field}}. Hãy nhập đủ các trường bắt buộc",
+      "required": "Chưa nhập {{field}}. Hãy nhập {{field}}",
       "codeTaken": "Mã pháp nhân đã được dùng. Hãy chọn mã khác",
       "taxCodeInvalid": "Mã số thuế không hợp lệ. Hãy nhập 10 chữ số, hoặc 13 chữ số dạng 0109876543-001",
       "chiefAccountantRoleMissing": "{{name}} chưa giữ vai trò Kế toán trưởng tại pháp nhân này. Hãy gán vai trò trước khi chọn",

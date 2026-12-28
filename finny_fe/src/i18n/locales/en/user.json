@@ -67,8 +67,8 @@
     "created": "Created the account of {{name}}. The temporary password was sent to {{email}}, valid until {{validUntil}}",
     "createdNotMailed": "Created the account of {{name}}. The temporary password email could not be sent to {{email}}. Use Issue temporary password",
     "error": {
-      "required": "{{field}} is missing. Fill in every required field",
-      "emailInvalid": "The email is not valid. Check it again",
+      "required": "{{field}} is missing. Enter it",
+      "emailInvalid": "The email is not in the right format. Enter it like ketoan@congty.vn",
       "emailTaken": "This email already has an account. Use that account",
       "emailLocked": "The email of a person holding this role only changes by a document signed by the CEO. Send the document to the development team",
       "nameTooLong": "The full name is longer than {{max}} characters. Shorten it",

@@ -533,7 +533,7 @@ describe('department page', () => {
     await press('Lưu');
 
     expect(await screen.findByRole('alert')).toHaveTextContent(
-      'Chưa nhập Tên phòng ban. Hãy nhập đủ các trường bắt buộc',
+      'Chưa nhập Tên phòng ban. Hãy nhập Tên phòng ban',
     );
   });
 

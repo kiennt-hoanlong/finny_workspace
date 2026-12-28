@@ -158,9 +158,7 @@ describe('EditUserDialog', () => {
     await retype('Số điện thoại', '09x');
     await save();
 
-    expect(
-      await screen.findByText('Chưa nhập Họ và tên. Hãy nhập đủ các trường bắt buộc'),
-    ).toBeInTheDocument();
+    expect(await screen.findByText('Chưa nhập Họ và tên. Hãy nhập Họ và tên')).toBeInTheDocument();
     expect(
       screen.getByText(
         'Số điện thoại không đúng định dạng. Hãy chỉ nhập chữ số và dấu cách, tối đa 30 ký tự',
@@ -237,7 +235,7 @@ describe('EditUserDialog', () => {
     await save();
 
     expect(
-      await screen.findByText('Chưa nhập Mật khẩu hiện tại. Hãy nhập đủ các trường bắt buộc'),
+      await screen.findByText('Chưa nhập Mật khẩu hiện tại. Hãy nhập Mật khẩu hiện tại'),
     ).toBeInTheDocument();
     expect(screen.getByLabelText(PASSWORD)).toBeInvalid();
     expect(saves).toEqual([]);

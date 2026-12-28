@@ -432,8 +432,8 @@ describe('company pages', () => {
 
       const alerts = (await screen.findAllByRole('alert')).map((alert) => alert.textContent);
       expect(alerts).toEqual([
-        'Chưa nhập Mã pháp nhân. Hãy nhập đủ các trường bắt buộc',
-        'Chưa nhập Tên. Hãy nhập đủ các trường bắt buộc',
+        'Chưa nhập Mã pháp nhân. Hãy nhập Mã pháp nhân',
+        'Chưa nhập Tên. Hãy nhập Tên',
         'Mã số thuế không hợp lệ. Hãy nhập 10 chữ số, hoặc 13 chữ số dạng 0109876543-001',
       ]);
       expect(screen.getByLabelText('Tên')).toHaveAttribute('aria-invalid', 'true');
