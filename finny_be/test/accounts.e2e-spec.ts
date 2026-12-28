@@ -99,6 +99,11 @@ describe('FIN-02 UC 4.1, 4.2: chart of accounts', () => {
         ...body,
       },
     });
+  /** The version a form opened now would send (US-23). */
+  const versionOf = async (id: string) =>
+    (
+      await app.prisma.account.findUniqueOrThrow({ where: { id }, select: { updatedAt: true } })
+    ).updatedAt.toISOString();
   const tree = async (session: ISession, query = '') => {
     const reply = await app.api.get(`/accounts${query}`, { token: session.token });
     return accountSchema.array().parse(reply.data);
@@ -333,7 +338,7 @@ describe('FIN-02 UC 4.1, 4.2: chart of accounts', () => {
         const edit = await app.api.patch(`/accounts/${parent.id}`, {
           ...ktt,
           ip: IP,
-          body: attribute,
+          body: { ...attribute, expectedUpdatedAt: await versionOf(parent.id) },
         });
         expect(edit.status).toBe(400);
         expect(JSON.stringify(edit.body)).toContain(refusal);
@@ -465,7 +470,7 @@ describe('FIN-02 UC 4.1, 4.2: chart of accounts', () => {
       const reply = await app.api.patch(`/accounts/${parent.id}`, {
         ...ktt,
         ip: IP,
-        body: { requiresProject: true },
+        body: { expectedUpdatedAt: await versionOf(parent.id), requiresProject: true },
       });
 
       expect(reply.status).toBe(200);
@@ -483,11 +488,11 @@ describe('FIN-02 UC 4.1, 4.2: chart of accounts', () => {
         where: { id: child.id },
         data: { manualControlLevel: EManualControlLevel.Sensitive },
       });
-      const patch = (level: EManualControlLevel) =>
+      const patch = async (level: EManualControlLevel) =>
         app.api.patch(`/accounts/${child.id}`, {
           ...ktt,
           ip: IP,
-          body: { manualControlLevel: level },
+          body: { expectedUpdatedAt: await versionOf(child.id), manualControlLevel: level },
           confirmPassword: PASSWORD,
         });
 
@@ -528,7 +533,10 @@ describe('FIN-02 UC 4.1, 4.2: chart of accounts', () => {
       const reply = await app.api.patch(`/accounts/${parent.id}`, {
         ...ktt,
         ip: IP,
-        body: { manualControlLevel: EManualControlLevel.Sensitive },
+        body: {
+          expectedUpdatedAt: await versionOf(parent.id),
+          manualControlLevel: EManualControlLevel.Sensitive,
+        },
         confirmPassword: PASSWORD,
       });
 
@@ -585,7 +593,10 @@ describe('FIN-02 UC 4.1, 4.2: chart of accounts', () => {
       );
       const saved = await app.api.patch(`/accounts/${parent.id}`, {
         ...asKt,
-        body: { manualControlLevel: EManualControlLevel.Blocked },
+        body: {
+          expectedUpdatedAt: await versionOf(parent.id),
+          manualControlLevel: EManualControlLevel.Blocked,
+        },
         confirmPassword: PASSWORD,
       });
 
@@ -619,7 +630,10 @@ describe('FIN-02 UC 4.1, 4.2: chart of accounts', () => {
       await app.api.patch(`/accounts/${parent.id}`, {
         ...ktt,
         ip: IP,
-        body: { manualControlLevel: EManualControlLevel.Free },
+        body: {
+          expectedUpdatedAt: await versionOf(parent.id),
+          manualControlLevel: EManualControlLevel.Free,
+        },
         confirmPassword: PASSWORD,
       });
 
@@ -639,7 +653,10 @@ describe('FIN-02 UC 4.1, 4.2: chart of accounts', () => {
       await app.api.patch(`/accounts/${account.id}`, {
         ...ktt,
         ip: IP,
-        body: { manualControlLevel: EManualControlLevel.Sensitive },
+        body: {
+          expectedUpdatedAt: await versionOf(account.id),
+          manualControlLevel: EManualControlLevel.Sensitive,
+        },
         confirmPassword: PASSWORD,
       });
 
@@ -657,7 +674,11 @@ describe('FIN-02 UC 4.1, 4.2: chart of accounts', () => {
 
       const same = await app.api.patch(`/accounts/${parent.id}`, {
         ...asKt,
-        body: { name: 'Đổi tên', manualControlLevel: EManualControlLevel.Free },
+        body: {
+          expectedUpdatedAt: await versionOf(parent.id),
+          name: 'Đổi tên',
+          manualControlLevel: EManualControlLevel.Free,
+        },
       });
       const child = await add(
         { token: kt.accessToken, companyId: kt.companyId, userId: '' },
@@ -720,7 +741,7 @@ describe('FIN-02 UC 4.1, 4.2: chart of accounts', () => {
           name: 'X',
           manualControlLevel: level,
         });
-      const patch = (
+      const patch = async (
         { token, companyId }: TSession,
         id: string,
         body: object,
@@ -730,7 +751,7 @@ describe('FIN-02 UC 4.1, 4.2: chart of accounts', () => {
           token,
           companyId,
           ip: IP,
-          body,
+          body: { expectedUpdatedAt: await versionOf(id), ...body },
           ...(confirmPassword === undefined ? {} : { confirmPassword }),
         });
       const setLevel = (session: TSession, id: string, level: EManualControlLevel = Sensitive) =>
@@ -1121,7 +1142,10 @@ describe('FIN-02 UC 4.1, 4.2: chart of accounts', () => {
         token: kt.accessToken,
         companyId: kt.companyId,
         ip: IP,
-        body: { manualControlLevel: EManualControlLevel.Blocked },
+        body: {
+          expectedUpdatedAt: await versionOf(account.id),
+          manualControlLevel: EManualControlLevel.Blocked,
+        },
       });
 
       expect(reply.code).toBe(EApiErrorCode.AccountPolicyChangeDenied);
@@ -1133,7 +1157,7 @@ describe('FIN-02 UC 4.1, 4.2: chart of accounts', () => {
       const { Free, Sensitive, Blocked } = EManualControlLevel;
       let childId: string;
 
-      const patch = (
+      const patch = async (
         session: Pick<ISession, 'token' | 'companyId'>,
         body: object,
         confirmPassword?: string,
@@ -1142,7 +1166,7 @@ describe('FIN-02 UC 4.1, 4.2: chart of accounts', () => {
           token: session.token,
           companyId: session.companyId,
           ip: IP,
-          body,
+          body: { expectedUpdatedAt: await versionOf(childId), ...body },
           ...(confirmPassword === undefined ? {} : { confirmPassword }),
         });
       const levelOf = async (id: string) =>
@@ -1217,7 +1241,7 @@ describe('FIN-02 UC 4.1, 4.2: chart of accounts', () => {
         const reply = await app.api.patch(`/accounts/${parent.id}`, {
           ...ktt,
           ip: IP,
-          body: { manualControlLevel: Blocked },
+          body: { expectedUpdatedAt: await versionOf(parent.id), manualControlLevel: Blocked },
           confirmPassword: PASSWORD,
         });
 
@@ -1284,15 +1308,18 @@ describe('FIN-02 UC 4.1, 4.2: chart of accounts', () => {
       it('E21 an edit carrying the old level cannot undo a change saved at the same moment', async () => {
         await setUp(Free, Sensitive);
 
+        const expectedUpdatedAt = await versionOf(childId);
         const [renamed, blocked] = await Promise.all([
-          patch(ktt, { name: 'Đổi tên', manualControlLevel: Sensitive }),
-          patch(ktt2, { manualControlLevel: Blocked }, PASSWORD),
+          patch(ktt, { expectedUpdatedAt, name: 'Đổi tên', manualControlLevel: Sensitive }),
+          patch(ktt2, { expectedUpdatedAt, manualControlLevel: Blocked }, PASSWORD),
         ]);
 
-        expect(blocked.status).toBe(200);
-        expect(await levelOf(childId)).toBe(Blocked);
-        expect([undefined, EApiErrorCode.PasswordConfirmationRequired]).toContain(renamed.code);
-        expect(await lines(EAuditAction.ChangePolicy)).toHaveLength(1);
+        // US-23: both were opened on the same version, so whichever comes second is refused.
+        const isBlockedFirst = blocked.status === 200;
+        expect([renamed.status, blocked.status].sort()).toEqual([200, 409]);
+        expect((isBlockedFirst ? renamed : blocked).code).toBe(EApiErrorCode.AccountChangedByYou);
+        expect(await levelOf(childId)).toBe(isBlockedFirst ? Blocked : Sensitive);
+        expect(await lines(EAuditAction.ChangePolicy)).toHaveLength(isBlockedFirst ? 1 : 0);
       });
     });
   });

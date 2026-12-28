@@ -55,6 +55,7 @@ import {
 } from './account-errors';
 import { AccountReadsService, workingCompanyOf } from './account-reads.service';
 import { decidePostingLock, findRegulationCompanyId } from './account-regulation.rules';
+import { AccountVersionsService } from './account-versions.service';
 import {
   findRaisedChildren,
   hasParentCodePrefix,
@@ -159,6 +160,7 @@ export class AccountWritesService {
     private readonly passwordConfirmation: PasswordConfirmationService,
     private readonly cashUse: AccountCashUseService,
     private readonly usage: CatalogueUsageService,
+    private readonly versions: AccountVersionsService,
   ) {}
 
   create(
@@ -264,7 +266,7 @@ export class AccountWritesService {
   ): Promise<IAccountViewRow> {
     const companyId = workingCompanyOf(user);
     const rights = await this.readPolicyRights(user, companyId);
-    const isLevelChangeAsked = await this.checkLevelChange(id, dto, companyId, rights);
+    const isLevelChangeAsked = await this.checkBeforePassword(id, dto, companyId, rights, context);
     // Mục 2.3 dòng 13: once for the save, whichever of the two asks for it (issue #81). Outside the
     // transaction, which may run again: a wrong password must be counted once.
     const isConfirmed = isLevelChangeAsked || dto.postingLocked === false;
@@ -274,13 +276,9 @@ export class AccountWritesService {
     // Read before the transaction: it calls nothing outside the database it may run again on.
     const actor = await this.users.findOne(user.id);
     const noticeIds = await this.prisma.serializable(async (tx) => {
-      const account = await tx.account.findFirst({
-        where: { id, ...visibleAt(companyId) },
-        select: ACCOUNT_SELECT,
-      });
-      if (!account) {
-        throw new NotFoundException('Account not found');
-      }
+      const account = await this.versions.findRow(tx, id, companyId, context);
+      // Again: another save may have come while the password was checked.
+      await this.versions.assertUnchanged(tx, account, dto.expectedUpdatedAt, context);
       const lock = await this.decideLock(tx, user, account, dto);
       const parent = await this.findParent(tx, account.parentId, companyId);
       const level = dto.manualControlLevel ?? account.manualControlLevel;
@@ -307,13 +305,18 @@ export class AccountWritesService {
         ...(lock.kind === 'UNLOCK' && { unlockRegulationId: lock.regulation.id }),
         ...(lock.kind === 'LOCK' && { unlockRegulationId: null }),
       };
+      const changes = composeUpdateEntries(account, fields, level);
+      // A new version without a line of its own would be told as the save before it.
+      if (changes.length === 0) {
+        return [];
+      }
       await tx.account.update({ where: { id }, data: { ...fields, manualControlLevel: level } });
       const raised = isLevelChanged
         ? await this.raiseChildren(tx, account, level)
         : { accounts: [], entries: [] };
       const entries = [
         ...(await this.cascadeTracking(tx, account, tracking)),
-        ...composeUpdateEntries(account, fields, level),
+        ...changes,
         ...raised.entries,
       ];
       const ids = isLevelChanged
@@ -347,32 +350,28 @@ export class AccountWritesService {
   }
 
   /**
-   * Luồng sửa 3a, 3b, 3c, before the password is asked: a save that would be refused anyway does
-   * not count a wrong one. Answers whether the level sent differs from the stored one; the
-   * transaction reads both again.
+   * Luồng sửa 3a, the version (mục 2.3 dòng 6), 3b, 3c, before the password is asked: a save that
+   * would be refused anyway does not count a wrong one. Answers whether the level sent differs from
+   * the stored one; the transaction reads both again.
    */
-  private async checkLevelChange(
+  private async checkBeforePassword(
     id: string,
     dto: UpdateAccountDto,
     companyId: string,
     rights: IPolicyRights,
+    context: IAuditContext,
   ): Promise<boolean> {
     if (dto.postingLocked === false && !dto.unlockRegulationId) {
       throw fieldsRejected([
         fieldError('unlockRegulationId', EApiErrorCode.AccountUnlockRegulationRequired),
       ]);
     }
-    if (dto.manualControlLevel === undefined) {
-      return false;
-    }
-    const account = await this.prisma.account.findFirst({
-      where: { id, ...visibleAt(companyId) },
-      select: { manualControlLevel: true, parentId: true, companyId: true },
-    });
-    if (!account) {
-      throw new NotFoundException('Account not found');
-    }
-    if (dto.manualControlLevel === account.manualControlLevel) {
+    const account = await this.versions.findRow(this.prisma, id, companyId, context);
+    await this.versions.assertUnchanged(this.prisma, account, dto.expectedUpdatedAt, context);
+    if (
+      dto.manualControlLevel === undefined ||
+      dto.manualControlLevel === account.manualControlLevel
+    ) {
       return false;
     }
     assertNotLooser(
@@ -394,22 +393,17 @@ export class AccountWritesService {
     user: IAuthUser,
     request: IAccountRequest,
   ): Promise<IAccountRaisePreview> {
-    return this.loggingPolicyRefusal(request, () => this.readRaise(id, level, user));
+    return this.loggingPolicyRefusal(request, () => this.readRaise(id, level, user, request.audit));
   }
 
   private async readRaise(
     id: string,
     level: EManualControlLevel,
     user: IAuthUser,
+    context: IAuditContext,
   ): Promise<IAccountRaisePreview> {
     const companyId = workingCompanyOf(user);
-    const account = await this.prisma.account.findFirst({
-      where: { id, ...visibleAt(companyId) },
-      select: { companyId: true },
-    });
-    if (!account) {
-      throw new NotFoundException('Account not found');
-    }
+    const account = await this.versions.findRow(this.prisma, id, companyId, context);
     assertPolicyRight(policyFor(await this.readPolicyRights(user, companyId), account));
     const all = await this.prisma.account.findMany({ select: RAISE_SELECT });
     const seen = await this.permissions.findCompaniesWithCell(this.prisma, [user.id], FIN02_VIEW);

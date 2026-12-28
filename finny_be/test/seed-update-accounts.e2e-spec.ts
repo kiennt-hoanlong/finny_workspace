@@ -2,6 +2,7 @@ import {
   EAccountPostingBlock,
   EAccountTermSplit,
   EAccountType,
+  EApiErrorCode,
   EAuditAction,
   EAuditObjectType,
   EBalanceNature,
@@ -34,7 +35,7 @@ import {
 } from './support/journal-books';
 import { savedJournalEntrySchema } from './support/journal-schemas';
 import { holdRows, runInOrder } from './support/overlap';
-import { accountSchema, recordHistoryEntrySchema } from './support/schemas';
+import { accountSchema, mentionsSchema, recordHistoryEntrySchema } from './support/schemas';
 import { runMigrations, SEED_MIGRATIONS } from './support/seed-catalogs';
 import { findSetupLines, ISeedUpdateCommand, RUNNER, startSeedUpdate } from './support/seed-update';
 
@@ -131,6 +132,32 @@ describe('The seed update of the chart of accounts (e2e)', () => {
           expect.stringMatching(`^Tài khoản 138811 \\(riêng của ${group.hoanLong.name}\\), `),
         ]),
       );
+    });
+
+    it('US-23 E06 a form opened before the command is refused, naming nobody', async () => {
+      const session = await openSession(app, group.people.chiefAccountant.email, {
+        ip: '203.0.113.204',
+        companyId: group.hoanLong.id,
+      });
+      const read = await byCode('1281');
+      await command.apply(accountAttributesStep);
+      const changed = await byCode('1281');
+
+      const reply = await app.api.patch(`/accounts/${read.id}`, {
+        ...session,
+        ip: '203.0.113.204',
+        body: { name: 'Tiền gửi', expectedUpdatedAt: read.updatedAt.toISOString() },
+      });
+
+      const line = await app.prisma.auditLog.findFirstOrThrow({
+        where: { objectType: EAuditObjectType.Account, objectId: read.id },
+        orderBy: { seq: 'desc' },
+      });
+      expect(mentionsSchema.parse(reply.body)).toMatchObject({
+        code: EApiErrorCode.AccountChanged,
+        mentions: ['1281', '', '', line.occurredAt.toISOString()],
+      });
+      expect(await byCode('1281')).toEqual(changed);
     });
 
     it('E03 an account edited, or stopped, has them too and keeps the rest', async () => {

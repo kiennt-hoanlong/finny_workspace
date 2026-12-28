@@ -21,6 +21,8 @@ import type { IAccountView } from '@finny/shared';
 interface IAccountRowActionsProps {
   account: IAccountView;
   parent: IAccountView | undefined;
+  /** Kept on screen while a form on it is open; `null` once it closes. */
+  onHold: (account: IAccountView | null) => void;
   /** A sentence of what was done, or why it was refused, shown over the tree. */
   onNotice: (text: string, tone: 'success' | 'destructive') => void;
   onSelect: (id: string | null) => void;
@@ -40,6 +42,7 @@ const { Fin02 } = EAuditModule;
 export const AccountRowActions = ({
   account,
   parent,
+  onHold,
   onNotice,
   onSelect,
   onMoved,
@@ -47,11 +50,17 @@ export const AccountRowActions = ({
   const { t } = useTranslation('account');
   const errorText = useAccountErrorText();
   const [openDialog, setOpenDialog] = useState<TOpenDialog>(null);
+  /**
+   * The account as it was when "Sửa" was pressed: the list behind may read a newer one, which the
+   * save must not overwrite unseen (mục 2.3 dòng 6).
+   */
+  const [edited, setEdited] = useState(account);
   const canCreate = useWritePermission(Fin02, EPermissionAction.Create);
   const canUpdate = useWritePermission(Fin02, EPermissionAction.Update);
   const canDelete = useWritePermission(Fin02, EPermissionAction.Delete);
   const done = (key: string, selectId: string | null, code = account.code): void => {
     setOpenDialog(null);
+    onHold(null);
     onNotice(t(key, { code }), 'success');
     onSelect(selectId);
   };
@@ -70,6 +79,12 @@ export const AccountRowActions = ({
     deactivate.reset();
     remove.reset();
     setOpenDialog(null);
+    onHold(null);
+  };
+  const openForm = (form: 'add' | 'edit'): void => {
+    setEdited(account);
+    onHold(account);
+    setOpenDialog(form);
   };
   const handleReactivate = (): void =>
     reactivate.mutate(account.id, {
@@ -79,12 +94,12 @@ export const AccountRowActions = ({
   return (
     <div className={styles.actions}>
       {canCreate && isActive ? (
-        <Button onClick={() => setOpenDialog('add')}>{t('action.add')}</Button>
+        <Button onClick={() => openForm('add')}>{t('action.add')}</Button>
       ) : null}
       {canUpdate ? (
         <Button
           disabled={account.parentId !== null && !parent}
-          onClick={() => setOpenDialog('edit')}
+          onClick={() => openForm('edit')}
           variant="outline"
         >
           {t('action.edit')}
@@ -112,7 +127,7 @@ export const AccountRowActions = ({
         parent={account}
       />
       <EditAccountDialog
-        account={account}
+        account={edited}
         isOpen={openDialog === 'edit'}
         onClose={close}
         onSaved={() => done('notice.saved', account.id)}

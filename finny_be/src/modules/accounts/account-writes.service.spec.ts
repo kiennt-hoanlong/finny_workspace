@@ -1,4 +1,5 @@
 import {
+  ACCOUNT_TRACKING_FIELDS,
   composePermissionCode,
   EApiErrorCode,
   EAuditModule,
@@ -13,6 +14,7 @@ import { IAuditContext } from '../../common/interfaces/audit-context.interface';
 import { IAuthUser } from '../../common/interfaces/auth-user.interface';
 import { PrismaService } from '../../database/prisma.service';
 import { PermissionsService } from '../access-control/permissions.service';
+import { StaleRecordService } from '../access-control/stale-record.service';
 import { RegulationReadsService } from '../accounting-regulations/regulation-reads.service';
 import { AuditLogService } from '../audit-log/audit-log.service';
 import { PasswordConfirmationService } from '../auth/password-confirmation.service';
@@ -22,6 +24,7 @@ import { UsersService } from '../users/users.service';
 import { AccountCashUseService } from './account-cash-use.service';
 import { AccountControlNoticesService } from './account-control-notices.service';
 import { AccountReadsService } from './account-reads.service';
+import { AccountVersionsService } from './account-versions.service';
 import { AccountWritesService } from './account-writes.service';
 
 const { Free, Sensitive, Blocked } = EManualControlLevel;
@@ -29,6 +32,8 @@ const user = { id: 'ktt', activeCompanyId: 'md' } as IAuthUser;
 const audit = {} as IAuditContext;
 const request = { audit, path: '/accounts/64171' };
 const PASSWORD = 'right-Passw0rd';
+const READ_AT = new Date('2027-01-12T03:05:00.000Z');
+const SAVED_AT = new Date('2027-01-12T04:00:00.000Z');
 
 const wrongPassword = new AppException(
   HttpStatus.FORBIDDEN,
@@ -49,6 +54,7 @@ describe('AccountWritesService.update: the password of a new control level', () 
     unlockRegulationId: null,
     isForeignMonetaryItem: false,
     manualControlLevel: level,
+    updatedAt: READ_AT,
   });
   /** Levels as the database holds them outside the transaction, then inside it. */
   let outside: Record<string, EManualControlLevel>;
@@ -89,6 +95,7 @@ describe('AccountWritesService.update: the password of a new control level', () 
     );
   };
   const passwordConfirmation = { confirm: jest.fn() };
+  const staleRecords = { describeChange: jest.fn() };
   const notices = { recordLevelChanged: jest.fn(), dispatch: jest.fn() };
   const service = new AccountWritesService(
     prisma as unknown as PrismaService,
@@ -104,9 +111,16 @@ describe('AccountWritesService.update: the password of a new control level', () 
     passwordConfirmation as unknown as PasswordConfirmationService,
     {} as AccountCashUseService,
     {} as CatalogueUsageService,
+    new AccountVersionsService(staleRecords as unknown as StaleRecordService),
   );
   const save = (dto: object, password?: string) =>
-    service.update('64171', dto, user, request, password);
+    service.update(
+      '64171',
+      { expectedUpdatedAt: READ_AT.toISOString(), ...dto },
+      user,
+      request,
+      password,
+    );
   const codeOf = async (promise: Promise<unknown>): Promise<EApiErrorCode | undefined> => {
     const error: unknown = await promise.catch((caught: unknown) => caught);
     return error instanceof AppException ? error.code : undefined;
@@ -120,6 +134,10 @@ describe('AccountWritesService.update: the password of a new control level', () 
     permissions.findGrantingRoleName.mockResolvedValue('Kế toán trưởng');
     passwordConfirmation.confirm.mockResolvedValue(undefined);
     notices.recordLevelChanged.mockResolvedValue([]);
+    staleRecords.describeChange.mockResolvedValue({
+      isOwn: false,
+      mentions: ['Trần Thị B', 'CHIEF_ACCOUNTANT', SAVED_AT.toISOString()],
+    });
   });
 
   it('H28: the password is checked before the transaction that writes the new level', async () => {
@@ -280,5 +298,51 @@ describe('AccountWritesService.update: the password of a new control level', () 
     await codeOf(save({ manualControlLevel: Free }));
 
     expect(auditLog.recordRejection).not.toHaveBeenCalled();
+  });
+
+  describe('US-23: saved since the form was opened (mục 2.3 dòng 6)', () => {
+    const savedAt = (level: EManualControlLevel, updatedAt: Date) => ({
+      ...row('64171', level),
+      updatedAt,
+    });
+
+    it('E01, E02 an old version is refused before the password, whatever the save asks for', async () => {
+      const expectedUpdatedAt = '2027-01-01T00:00:00.000Z';
+
+      const codes = [
+        await codeOf(save({ manualControlLevel: Sensitive, expectedUpdatedAt }, 'wrong')),
+        await codeOf(
+          save({ postingLocked: false, unlockRegulationId: 'qc-1', expectedUpdatedAt }, 'wrong'),
+        ),
+        await codeOf(save({ name: 'Đổi tên', expectedUpdatedAt })),
+      ];
+
+      expect(codes).toEqual(codes.map(() => EApiErrorCode.AccountChanged));
+      expect(passwordConfirmation.confirm).not.toHaveBeenCalled();
+      expect(prisma.serializable).not.toHaveBeenCalled();
+    });
+
+    it('E14 saved between the check and the transaction: refused there, the password asked once', async () => {
+      tx.account.findFirst.mockResolvedValueOnce(savedAt(Free, SAVED_AT));
+
+      expect(await codeOf(save({ manualControlLevel: Sensitive }, PASSWORD))).toBe(
+        EApiErrorCode.AccountChanged,
+      );
+      expect(passwordConfirmation.confirm).toHaveBeenCalledTimes(1);
+      expect(tx.account.update).not.toHaveBeenCalled();
+      expect(tx.account.updateMany).not.toHaveBeenCalled();
+      expect(auditLog.record).not.toHaveBeenCalled();
+      expect(notices.recordLevelChanged).not.toHaveBeenCalled();
+    });
+
+    it('H10 a save that changes nothing writes nothing: the version stays with its line', async () => {
+      const tracking = Object.fromEntries(ACCOUNT_TRACKING_FIELDS.map((field) => [field, false]));
+      tx.account.findFirst.mockResolvedValueOnce({ ...row('64171', Free), ...tracking });
+
+      await save({ name: 'Tài khoản 64171', manualControlLevel: Free });
+
+      expect(tx.account.update).not.toHaveBeenCalled();
+      expect(auditLog.record).not.toHaveBeenCalled();
+    });
   });
 });

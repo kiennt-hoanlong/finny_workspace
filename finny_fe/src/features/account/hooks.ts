@@ -1,3 +1,5 @@
+import { useState } from 'react';
+
 import { ECatalogStatusFilter } from '@finny/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useQueryStates } from 'nuqs';
@@ -37,10 +39,15 @@ export const useAccountParentQuery = (parentId: string | null) =>
 
 export const useAccountHistoryQuery = (id: string) => useQuery(accountHistoryOptions(id));
 
-/** The account whose detail is open, kept in the URL; an id not on the tree selects nothing. */
+/**
+ * The account whose detail is open, kept in the URL; an id not on the tree selects nothing. But for
+ * the one held while a form on it is open: the tree may be read again without it (deleted, or
+ * filtered out), and what was typed must not go with it (mục 2.3 dòng 6).
+ */
 export const useSelectedAccount = (rows: readonly IAccountView[]) => {
   const [params, setParams] = useAccountPageParams();
   const selectedId = params[SELECTED_ACCOUNT_PARAM];
+  const [held, hold] = useState<IAccountView | null>(null);
   const select = (id: string | null): void => {
     void setParams({ [SELECTED_ACCOUNT_PARAM]: id });
   };
@@ -51,7 +58,9 @@ export const useSelectedAccount = (rows: readonly IAccountView[]) => {
     const isShown = params.status === ECatalogStatusFilter.All || params.status === status;
     void setParams({ [SELECTED_ACCOUNT_PARAM]: id, ...(isShown ? {} : { status }) });
   };
-  return { selected: rows.find(({ id }) => id === selectedId), select, selectMoved };
+  const selected =
+    rows.find(({ id }) => id === selectedId) ?? (held?.id === selectedId ? held : undefined);
+  return { selected, select, selectMoved, hold };
 };
 
 /**
