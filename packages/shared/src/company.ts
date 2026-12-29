@@ -3,6 +3,8 @@
  * inactive (QT-16). Adding, editing, uploading evidence and changing the status are for whoever
  * holds the administrator role at the root company, from any working company (QT-32).
  */
+import { CASH_SOURCE_CODE_PATTERN } from './cash-source';
+
 import type { ICodedRef } from './partner';
 
 export const ECompanyStatus = {
@@ -25,12 +27,15 @@ export const COMPANY_CURRENCY = 'VND';
 /** FIN-01 Bảng 3.8: every list is paged by 50 rows. */
 export const ADMIN_LIST_PAGE_SIZE = 50;
 
-// FIN-01 Bảng 4.6. The address has no limit in the spec.
+// FIN-01 Bảng 4.6.
 export const COMPANY_CODE_MAX_LENGTH = 20;
+/** UC 4.6, 4b: letters without marks, digits and - _ . */
+export const COMPANY_CODE_PATTERN = CASH_SOURCE_CODE_PATTERN;
 export const COMPANY_NAME_MAX_LENGTH = 255;
 /** The search of the list: no field it looks in is longer than a name. */
 export const COMPANY_SEARCH_MAX_LENGTH = COMPANY_NAME_MAX_LENGTH;
 export const COMPANY_SHORT_NAME_MAX_LENGTH = 100;
+export const COMPANY_ADDRESS_MAX_LENGTH = 500;
 
 /** FIN-01 Bảng 4.6 row 4: ten digits, or ten digits, a dash and three digits (UC 4.6, 4d). */
 export const COMPANY_TAX_CODE_PATTERN = /^\d{10}(-\d{3})?$/;
@@ -41,13 +46,20 @@ export const COMPANY_TAX_CODE_PATTERN = /^\d{10}(-\d{3})?$/;
  */
 export const OWNERSHIP_RATIO_PATTERN = /^\d{1,3}(\.\d{1,2})?$/;
 export const OWNERSHIP_RATIO_MAX = 100;
+/** A parent owns more than this (UC 4.6, 4c). */
+export const OWNERSHIP_RATIO_PARENT_FLOOR = 50;
 
 /**
- * FIN-01 QT-15 e, f: more than 0, at most 100, at most two decimals, never rounded. Anything else
- * is refused with `OWNERSHIP_RATIO_INVALID`.
+ * FIN-01 QT-15 e, f: a percentage of at most 100 with at most two decimals, never rounded.
+ * Anything else is refused with `OWNERSHIP_RATIO_INVALID`. A ratio stored before the floor below
+ * was a rule is valid and stays.
  */
 export const isValidOwnershipRatio = (value: string): boolean =>
-  OWNERSHIP_RATIO_PATTERN.test(value) && Number(value) > 0 && Number(value) <= OWNERSHIP_RATIO_MAX;
+  OWNERSHIP_RATIO_PATTERN.test(value) && Number(value) <= OWNERSHIP_RATIO_MAX;
+
+/** Whether a valid ratio makes a parent; otherwise `OWNERSHIP_RATIO_TOO_LOW`. */
+export const isParentOwnershipRatio = (value: string): boolean =>
+  Number(value) > OWNERSHIP_RATIO_PARENT_FLOOR;
 
 /** FIN-01 QT-36c b: "PDF or image, at most 20 MB". */
 export const DUAL_ROLE_EVIDENCE_MAX_BYTES = 20 * 1024 * 1024;
@@ -215,7 +227,7 @@ export interface ICompanyCreateOptions {
 export interface ICompanyEditOptions {
   /** Active companies other than this one and those below it; empty for the root company. */
   parentCompanies: ICodedRef[];
-  /** Active users, plus the current chief accountant when locked. */
+  /** Active users holding that role at this company (S1d), plus the current chief accountant. */
   chiefAccountants: IPersonOption[];
   /** Active users, plus the current legal representative when locked. */
   legalRepresentatives: IPersonOption[];
@@ -225,4 +237,6 @@ export interface ICompanyEditOptions {
 export interface ICompanyDeactivationPreview {
   /** Sessions working in this company now, all ended by the deactivation (QT-16.2 a). */
   openSessionCount: number;
+  /** Periods that ended before today and are not locked, as `YYYY-MM`, oldest first. */
+  openPeriods: string[];
 }

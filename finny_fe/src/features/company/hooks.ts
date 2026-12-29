@@ -117,11 +117,17 @@ export const useDeactivateCompanyMutation = () => {
   });
 };
 
+/** From inside the company, the session no longer works in an inactive one: it is read again. */
 export const useReactivateCompanyMutation = () => {
   const queryClient = useQueryClient();
+  const workingCompanyId = useSessionQuery().data?.activeCompany?.id;
   return useMutation({
     mutationFn: reactivateCompany,
-    onSuccess: async (saved) => showSaved(queryClient, saved),
+    onSuccess: async (saved) => {
+      await showSaved(queryClient, saved);
+      if (saved.id !== workingCompanyId) return;
+      await queryClient.invalidateQueries({ queryKey: authKeys.session });
+    },
   });
 };
 

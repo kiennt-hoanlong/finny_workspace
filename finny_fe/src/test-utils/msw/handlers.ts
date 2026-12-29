@@ -425,7 +425,7 @@ export const handlers = [
     HttpResponse.json(companyEditOptionsFixture),
   ),
   http.get('*/api/backend/companies/:id/deactivation-preview', () =>
-    HttpResponse.json({ openSessionCount: 3 }),
+    HttpResponse.json({ openSessionCount: 3, openPeriods: [] }),
   ),
   http.post('*/api/backend/companies', () =>
     HttpResponse.json(companyDetailFixture, { status: 201 }),

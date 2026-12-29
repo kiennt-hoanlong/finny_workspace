@@ -75,8 +75,11 @@ export const EApiErrorCode = {
   // From here down to `DepartmentHrFlagTaken`, the codes are answered inside `fieldErrors`, as
   // `UserLocked` (S1d, 3d) and `CannotActOnSelf` (QT-17 g) also are on a company or department form.
   FieldRequired: 'FIELD_REQUIRED',
-  /** `mentions`: the code already taken. */
+  /** Another company has this code, whatever the case (QT-12 a). `mentions`: its code. */
   CompanyCodeTaken: 'COMPANY_CODE_TAKEN',
+  /** A character other than letters without marks, digits and - _ . (UC 4.6, 4b). */
+  CompanyCodeInvalid: 'COMPANY_CODE_INVALID',
+  CompanyAddressTooLong: 'COMPANY_ADDRESS_TOO_LONG',
   /** `mentions`: the code of the company that holds it. */
   CompanyTaxCodeTaken: 'COMPANY_TAX_CODE_TAKEN',
   CompanyTaxCodeInvalid: 'COMPANY_TAX_CODE_INVALID',
@@ -88,6 +91,8 @@ export const EApiErrorCode = {
   CompanyRootHasNoParent: 'COMPANY_ROOT_HAS_NO_PARENT',
   /** Out of range, more than two decimals, not a number, or sent without a parent. */
   OwnershipRatioInvalid: 'OWNERSHIP_RATIO_INVALID',
+  /** Well written, but 50 or less: too little to be the parent (UC 4.6, 4c). */
+  OwnershipRatioTooLow: 'OWNERSHIP_RATIO_TOO_LOW',
   /** `mentions`: the person, who does not hold the chief accountant role at this company. */
   ChiefAccountantRoleMissing: 'CHIEF_ACCOUNTANT_ROLE_MISSING',
   /** Dual roles cannot be turned off: `mentions` lists everyone holding such a pair here (S1c). */

@@ -584,6 +584,7 @@ export const companyEditOptionsSchema = z.strictObject({
 
 export const companyDeactivationPreviewSchema = z.strictObject({
   openSessionCount: z.number().int().nonnegative(),
+  openPeriods: z.array(z.string().regex(/^\d{4}-\d{2}$/)),
 }) satisfies z.ZodType<ICompanyDeactivationPreview>;
 
 export const recordHistoryEntrySchema = z.strictObject({

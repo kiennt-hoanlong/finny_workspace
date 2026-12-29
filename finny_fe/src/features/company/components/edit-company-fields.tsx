@@ -1,19 +1,25 @@
-import { COMPANY_NAME_MAX_LENGTH, COMPANY_SHORT_NAME_MAX_LENGTH } from '@finny/shared';
+import {
+  COMPANY_ADDRESS_MAX_LENGTH,
+  COMPANY_NAME_MAX_LENGTH,
+  COMPANY_SHORT_NAME_MAX_LENGTH,
+} from '@finny/shared';
 import { useController, useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 
 import { SelectOption } from '@mindra-ui';
 
 import { formatCompanyRef } from '../format';
+import { ChiefAccountantField } from './chief-accountant-field';
 import { CompanyDualRoleField } from './company-dual-role-field';
 import { CompanyEvidenceField } from './company-evidence-field';
 import { CompanyFixedFields } from './company-fixed-fields';
 import { CompanySelectField, CompanyTextField } from './company-form-field';
 import styles from './company.module.css';
 import { CurrentEvidence } from './current-evidence';
+import { OwnershipRatioField } from './ownership-ratio-field';
 import { RootParentFields } from './root-parent-fields';
 
-import type { ICompanyDetail, ICompanyEditOptions, IPersonOption } from '@finny/shared';
+import type { ICompanyDetail, ICompanyEditOptions } from '@finny/shared';
 
 import type { TEditCompanyApi } from '../use-edit-company';
 
@@ -22,15 +28,6 @@ interface IEditCompanyFieldsProps {
   options: ICompanyEditOptions;
   edit: TEditCompanyApi;
 }
-
-const renderPeople = (people: IPersonOption[]) => [
-  <SelectOption key="" value="" />,
-  ...people.map(({ id, name }) => (
-    <SelectOption key={id} value={id}>
-      {name}
-    </SelectOption>
-  )),
-];
 
 /**
  * The fields of "Sửa pháp nhân", in the order of Figma 822:11920. The code, the currency and the
@@ -73,7 +70,7 @@ export const EditCompanyFields = ({ company, options, edit }: IEditCompanyFields
       />
       <CompanyTextField
         id="company-address"
-        inputProps={form.register('address')}
+        inputProps={{ maxLength: COMPANY_ADDRESS_MAX_LENGTH, ...form.register('address') }}
         label={t('form.address')}
       />
       {company.isRoot ? (
@@ -94,30 +91,31 @@ export const EditCompanyFields = ({ company, options, edit }: IEditCompanyFields
               </SelectOption>
             ))}
           </CompanySelectField>
-          <CompanyTextField
+          <OwnershipRatioField
             error={errorText('ownershipRatio')}
-            id="company-ownership-ratio"
-            inputProps={{ inputMode: 'decimal', ...form.register('ownershipRatio') }}
-            label={t('form.ownershipRatio')}
+            inputProps={form.register('ownershipRatio')}
           />
         </>
       )}
       <CompanyFixedFields />
-      <CompanySelectField
+      <ChiefAccountantField
+        company={company}
         error={errorText('chiefAccountantId')}
-        id="company-chief-accountant"
-        label={t('form.chiefAccountant')}
+        people={options.chiefAccountants}
         selectProps={form.register('chiefAccountantId')}
-      >
-        {renderPeople(options.chiefAccountants)}
-      </CompanySelectField>
+      />
       <CompanySelectField
         error={errorText('legalRepresentativeId')}
         id="company-legal-representative"
         label={t('form.legalRepresentative')}
         selectProps={form.register('legalRepresentativeId')}
       >
-        {renderPeople(options.legalRepresentatives)}
+        <SelectOption value="" />
+        {options.legalRepresentatives.map(({ id, name }) => (
+          <SelectOption key={id} value={id}>
+            {name}
+          </SelectOption>
+        ))}
       </CompanySelectField>
       <CompanyDualRoleField
         error={errorText('isDualRoleAllowed')}

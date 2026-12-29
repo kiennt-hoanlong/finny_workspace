@@ -15,7 +15,7 @@ import {
   toUpdateCompanyInput,
 } from './format';
 import { useUpdateCompanyMutation } from './hooks';
-import { editCompanyFormSchema } from './schemas';
+import { composeEditCompanyFormSchema } from './schemas';
 
 import type { ICompanyDetail } from '@finny/shared';
 
@@ -33,7 +33,7 @@ export const useEditCompany = (company: ICompanyDetail, onSaved: () => void) => 
   // company has been saved since.
   const [opened] = useState(company);
   const form = useForm<TEditCompanyFormValues, unknown, TEditCompanyFormInput>({
-    resolver: zodResolver(editCompanyFormSchema),
+    resolver: zodResolver(composeEditCompanyFormSchema(opened.ownershipRatio)),
     defaultValues: toEditCompanyFormValues(opened),
   });
   const { mutate, isPending, error, variables } = useUpdateCompanyMutation();

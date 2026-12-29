@@ -22,6 +22,7 @@ import {
   composeHistoryPage,
   expectDayRefused,
   hoanLongFixture,
+  mindraFixture,
   retypeDay,
   server,
   sessionUserFixture,
@@ -702,18 +703,48 @@ describe('company pages', () => {
       renderApp(MDR_PATH);
       await press('Ngừng hoạt động');
 
-      const dialog = screen.getByRole('dialog', { name: 'Ngừng hoạt động pháp nhân MDR?' });
+      const dialog = screen.getByRole('dialog', { name: 'Ngừng hoạt động pháp nhân Mindra?' });
       await waitFor(() =>
         expect(dialog).toHaveTextContent(
-          '3 phiên đang làm việc ở Mindra sẽ kết thúc. Mọi việc ghi dữ liệu của Mindra bị chặn, trừ bốn việc vẫn được làm khi ngừng hoạt động.',
+          '3 phiên đang làm việc ở Mindra sẽ kết thúc. Mindra sẽ chỉ xem được, trừ các việc về tài khoản người dùng',
         ),
       );
-      expect(dialog).toHaveTextContent('Muốn dùng lại, bấm Hoạt động lại ở trang này.');
+      expect(dialog).not.toHaveTextContent('kỳ kế toán');
+      expect(within(dialog).getByRole('button', { name: 'Không' })).toBeInTheDocument();
       await userEvent.click(within(dialog).getByRole('button', { name: 'Ngừng hoạt động' }));
 
       await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
       expect(bodies).toEqual([{}]);
       expect(screen.getByRole('status')).toHaveTextContent('Đã ngừng hoạt động pháp nhân MDR');
+    });
+
+    it.each([
+      [['2027-07'], 'Mindra còn 1 kỳ kế toán chưa khóa (07/2027).'],
+      [['2026-12', '2027-01'], 'Mindra còn 2 kỳ kế toán chưa khóa (12/2026, 01/2027).'],
+    ])('names the periods still open: %s (H41)', async (openPeriods, sentence) => {
+      server.use(
+        http.get('*/api/backend/companies/:id/deactivation-preview', () =>
+          HttpResponse.json({ openSessionCount: 2, openPeriods }),
+        ),
+      );
+      renderApp(MDR_PATH);
+      await press('Ngừng hoạt động');
+
+      expect(
+        await screen.findByText(`${sentence} Hãy hỏi kế toán trưởng trước khi ngừng hoạt động`),
+      ).toBeInTheDocument();
+    });
+
+    it('asks as before of a backend that does not answer the periods yet', async () => {
+      server.use(
+        http.get('*/api/backend/companies/:id/deactivation-preview', () =>
+          HttpResponse.json({ openSessionCount: 2 }),
+        ),
+      );
+      renderApp(MDR_PATH);
+      await press('Ngừng hoạt động');
+
+      expect(await screen.findByText(/^2 phiên đang làm việc ở Mindra/)).toBeInTheDocument();
     });
 
     it('says why in a toast when the company is the working one (N1a)', async () => {
@@ -722,7 +753,7 @@ describe('company pages', () => {
       );
       renderApp(MDR_PATH);
       await press('Ngừng hoạt động');
-      const dialog = screen.getByRole('dialog', { name: 'Ngừng hoạt động pháp nhân MDR?' });
+      const dialog = screen.getByRole('dialog', { name: 'Ngừng hoạt động pháp nhân Mindra?' });
       await waitFor(() => expect(dialog).toHaveTextContent('3 phiên'));
       await userEvent.click(within(dialog).getByRole('button', { name: 'Ngừng hoạt động' }));
 
@@ -742,7 +773,7 @@ describe('company pages', () => {
     );
     renderApp(MDR_PATH);
     await press('Ngừng hoạt động');
-    const dialog = screen.getByRole('dialog', { name: 'Ngừng hoạt động pháp nhân MDR?' });
+    const dialog = screen.getByRole('dialog', { name: 'Ngừng hoạt động pháp nhân Mindra?' });
     await waitFor(() => expect(dialog).toHaveTextContent('3 phiên'));
     await userEvent.click(within(dialog).getByRole('button', { name: 'Ngừng hoạt động' }));
 
@@ -769,12 +800,34 @@ describe('company pages', () => {
       await press('Hoạt động lại');
       const dialog = screen.getByRole('dialog', { name: 'Cho pháp nhân MDR hoạt động lại?' });
       expect(dialog).toHaveTextContent(
-        'Mindra ghi dữ liệu được như trước. Tổng giám đốc nhận thông báo ngay. Người có vai trò ở Mindra chọn lại Mindra để làm việc.',
+        'Mọi việc ghi dữ liệu của MDR được mở lại và đề nghị đang chờ được nhắc tiếp',
       );
+      expect(within(dialog).getByRole('button', { name: 'Không' })).toBeInTheDocument();
       await userEvent.click(within(dialog).getByRole('button', { name: 'Hoạt động lại' }));
 
       expect(await screen.findByRole('status')).toHaveTextContent('Pháp nhân MDR đã hoạt động lại');
       expect(bodies).toEqual([{}]);
+    });
+
+    it('reads the session again when the company made active is the working one (H42)', async () => {
+      answerDetail(INACTIVE);
+      recordWrites('post', '*/api/backend/companies/:id/reactivate');
+      renderApp(MDR_PATH);
+      let reads = 0;
+      server.use(
+        http.get('*/api/backend/auth/me', () => {
+          reads += 1;
+          const activeCompany = { ...mindraFixture, isActive: reads > 1 };
+          return HttpResponse.json({ ...sessionUserFixture, activeCompany, permissions: [VIEW] });
+        }),
+      );
+      await press('Hoạt động lại');
+      expect(reads).toBe(1);
+      await userEvent.click(
+        within(screen.getByRole('dialog')).getByRole('button', { name: 'Hoạt động lại' }),
+      );
+
+      await waitFor(() => expect(reads).toBe(2));
     });
 
     it('names the inactive parent that stops a reactivation (N3a)', async () => {
