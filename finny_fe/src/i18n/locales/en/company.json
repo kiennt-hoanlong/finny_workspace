@@ -109,6 +109,7 @@
       "ratioInvalid": "The ownership is not valid. Enter a number above 50 and at most 100, with at most two decimals. Enter it only once a parent company is chosen",
       "ratioTooLow": "This ownership is too low for a parent company. Enter more than 50",
       "userLocked": "The account of {{name}} is locked. Choose someone else",
+      "personLeaving": "{{person}} has the resignation date {{date}} at {{company}}. Choose someone else",
       "dualRoleHoldersRemain": "Dual roles cannot be turned off: {{name}} hold a pair of roles they allow at this legal entity. Remove one of the roles first",
       "dualRoleCustodianNotCashier": "Cash source {{name}} is kept by an accountant. Change its custodian to a cashier first",
       "evidenceTooLarge": "File {{name}} is over 20 MB. Reduce its size or choose another file",

@@ -61,6 +61,7 @@ export const DEPARTMENT_DRAWN_ERRORS: TDrawnFieldErrors<keyof TDepartmentFormInp
     [EApiErrorCode.DepartmentHeadNotEmployed]: 'form.error.headNotEmployed',
     [EApiErrorCode.DepartmentHeadNotLinked]: 'form.error.headNotLinked',
     [EApiErrorCode.UserLocked]: 'form.error.headLocked',
+    [EApiErrorCode.PersonHasResignation]: 'form.error.headLeaving',
     [EApiErrorCode.CannotActOnSelf]: 'form.error.headIsSelf',
   },
   isHrDepartment: { [EApiErrorCode.DepartmentHrFlagTaken]: 'form.error.hrFlagTaken' },

@@ -32,7 +32,7 @@ import { RecordHistoryQueryDto } from '../audit-log/dto/record-history-query.dto
 import { RecordHistoryService } from '../audit-log/record-history.service';
 import { WorkingCompanyService } from '../auth/working-company.service';
 import { SessionsService } from '../sessions/sessions.service';
-import { ACTIVE_USER_WHERE } from '../users/active-user';
+import { ACTIVE_USER_WHERE, notLeavingWhere } from '../users/active-user';
 import { computeCompanyActions, IRoleHolding, mayChangeCompanies } from './company.rules';
 import {
   CODED_REF_SELECT,
@@ -144,8 +144,8 @@ export class CompanyDirectoryService {
   /**
    * The Edit dialog. The parent is chosen among active companies that are neither this one nor
    * below it (QT-15 c), none for the root. The legal representative is any active user, the chief
-   * accountant one who holds that role at this company (S1d). The person a field names now stays
-   * offered, marked when locked (S1d, QT-38 d).
+   * accountant one who holds that role at this company (S1d), neither with a last working day here
+   * (QT-43.7 b). The person a field names now stays offered, marked when locked (S1d, QT-38 d).
    */
   async findEditOptions(id: string): Promise<ICompanyEditOptions> {
     const company = await this.prisma.company.findUnique({
@@ -163,8 +163,9 @@ export class CompanyDirectoryService {
       new Map(companies.map((row) => [row.id, row.parentCompanyId])),
     );
     const [people, chiefAccountants] = await Promise.all([
-      this.findActivePeople(),
+      this.findActivePeople(notLeavingWhere(id)),
       this.findActivePeople({
+        ...notLeavingWhere(id),
         companyRoles: { some: { companyId: id, role: ECompanyRole.ChiefAccountant } },
       }),
     ]);

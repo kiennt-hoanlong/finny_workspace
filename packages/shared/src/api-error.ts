@@ -58,6 +58,11 @@ export const EApiErrorCode = {
   EmailChangeForbidden: 'EMAIL_CHANGE_FORBIDDEN',
   CannotActOnSelf: 'CANNOT_ACT_ON_SELF',
   UserLocked: 'USER_LOCKED',
+  /**
+   * The person chosen has a last working day on their record at this company (FIN-01 QT-43.7 b).
+   * `mentions`: their name, that day as `YYYY-MM-DD`, the company.
+   */
+  PersonHasResignation: 'PERSON_HAS_RESIGNATION',
   UserNotLocked: 'USER_NOT_LOCKED',
   UserNotTempLocked: 'USER_NOT_TEMP_LOCKED',
   /** Locked by a CEO in an emergency: only the administration command unlocks it (FIN-01 QT-10a e). */
@@ -73,7 +78,8 @@ export const EApiErrorCode = {
   /** One or more fields of a form break a business rule: `fieldErrors` names each, with its code. */
   FieldsRejected: 'FIELDS_REJECTED',
   // From here down to `DepartmentHrFlagTaken`, the codes are answered inside `fieldErrors`, as
-  // `UserLocked` (S1d, 3d) and `CannotActOnSelf` (QT-17 g) also are on a company or department form.
+  // `UserLocked` (S1d, 3d), `PersonHasResignation` (QT-43.7 b) and `CannotActOnSelf` (QT-17 g) also
+  // are on a company or department form.
   FieldRequired: 'FIELD_REQUIRED',
   /** Another company has this code, whatever the case (QT-12 a). `mentions`: its code. */
   CompanyCodeTaken: 'COMPANY_CODE_TAKEN',

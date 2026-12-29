@@ -494,6 +494,35 @@ describe('department page', () => {
         'Tài khoản A đã bị khóa. Hãy chọn người khác',
       ]);
     });
+
+    it('names a head with a last working day, the day as dd/mm/yyyy (R120, QT-43.7 b)', async () => {
+      server.use(
+        http.post('*/api/backend/departments', () =>
+          HttpResponse.json(
+            {
+              code: EApiErrorCode.FieldsRejected,
+              fieldErrors: [
+                {
+                  field: 'headEmployeeId',
+                  code: EApiErrorCode.PersonHasResignation,
+                  mentions: ['Trưởng bộ phận QC', '2027-01-20', 'Mindra'],
+                },
+              ],
+            },
+            { status: 400 },
+          ),
+        ),
+      );
+      renderApp();
+      await press('Thêm phòng ban');
+      await userEvent.type(await screen.findByLabelText('Mã phòng ban'), 'KT');
+      await userEvent.type(screen.getByLabelText('Tên phòng ban'), 'Nhóm Kiểm thử');
+      await press('Lưu');
+
+      expect(await screen.findByRole('alert')).toHaveTextContent(
+        'Trưởng bộ phận QC đã có ngày nghỉ việc 20/01/2027 tại Mindra. Hãy chọn người khác',
+      );
+    });
   });
 
   it('shows note 3e in "Thêm phòng ban" once a head without the Manager role is chosen', async () => {

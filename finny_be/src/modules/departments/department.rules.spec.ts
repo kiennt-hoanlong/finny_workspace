@@ -16,6 +16,8 @@ const WORKING: IHeadCandidate = {
   userId: 'user-qc',
   userName: 'Trưởng bộ phận QC',
   isUserActive: true,
+  resignationDate: null,
+  companyName: 'Mindra',
 };
 
 describe('department rules', () => {
@@ -89,6 +91,12 @@ describe('department rules', () => {
         { ...WORKING, isUserActive: false },
         EApiErrorCode.UserLocked,
         ['Trưởng bộ phận QC'],
+      ],
+      [
+        'a record with a last working day (QT-43.7 b)',
+        { ...WORKING, resignationDate: '2027-01-20' },
+        EApiErrorCode.PersonHasResignation,
+        ['Trưởng bộ phận QC', '2027-01-20', 'Mindra'],
       ],
       ['the caller', { ...WORKING, userId: CALLER }, EApiErrorCode.CannotActOnSelf, []],
     ])('refuses %s, saying why', (_case, candidate, code, mentions) => {
