@@ -43,10 +43,9 @@ const renderPage = (search = '', locale: TLocale = 'vi') => {
     ),
   );
   const router = createMemoryRouter(routes, { initialEntries: [route] });
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
-    <QueryClientProvider
-      client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
-    >
+    <QueryClientProvider client={queryClient}>
       <I18nProvider locale={locale}>
         <ToastProvider>
           <RouterProvider router={router} />
@@ -54,6 +53,7 @@ const renderPage = (search = '', locale: TLocale = 'vi') => {
       </I18nProvider>
     </QueryClientProvider>,
   );
+  return queryClient;
 };
 
 const press = async (name: string): Promise<void> =>
@@ -257,6 +257,7 @@ describe('department page, UC 4.7 as specified', () => {
       const button = screen.getByRole('button', { name: 'Ngừng dùng' });
       expect(button).toBeEnabled();
       expect(button).toHaveFocus();
+      expect(button).toHaveAttribute('aria-busy', 'true');
     });
 
     it.each(['deactivate/checks', 'deactivate'])(
@@ -559,11 +560,10 @@ describe('department page, UC 4.7 as specified', () => {
     });
 
     it('US-07 E80 keeps the open form when its row leaves the filter meanwhile', async () => {
-      renderPage('?department=d-qc&status=ACTIVE');
+      const queryClient = renderPage('?department=d-qc&status=ACTIVE');
       await findRows();
       await press('Sửa');
-      const name = await screen.findByLabelText('Tên phòng ban');
-      await userEvent.type(name, ' mới');
+      await userEvent.type(await screen.findByLabelText('Tên phòng ban'), ' mới');
       server.use(
         http.get('*/api/backend/departments', () =>
           HttpResponse.json({
@@ -571,17 +571,52 @@ describe('department page, UC 4.7 as specified', () => {
             rows: departmentTreeFixture.rows.filter(({ id }) => id !== 'd-qc'),
           }),
         ),
-        http.patch('*/api/backend/departments/:id', () =>
-          HttpResponse.json(
-            { code: EApiErrorCode.DepartmentChanged, message: 'changed', mentions: [] },
-            { status: 409 },
-          ),
-        ),
       );
-      await userEvent.click(screen.getByRole('button', { name: 'Lưu' }));
+      await queryClient.invalidateQueries({ queryKey: ['departments'] });
 
       await waitFor(async () => expect(await findRows()).not.toContain(QC));
       expect(screen.getByLabelText('Tên phòng ban')).toHaveValue('Bộ phận QC mới');
+    });
+
+    it.each([
+      ['loses the connection', () => HttpResponse.error()],
+      ['fails', () => HttpResponse.json({ code: EApiErrorCode.Internal }, { status: 500 })],
+      [
+        'finds no department',
+        () => HttpResponse.json({ code: EApiErrorCode.NotFound }, { status: 404 }),
+      ],
+    ])(
+      'US-07 E81 keeps the form and what was typed when the save %s',
+      async (_case, answerWith) => {
+        renderPage('?department=d-qc');
+        await findRows();
+        await press('Sửa');
+        await userEvent.type(await screen.findByLabelText('Tên phòng ban'), ' mới');
+        server.use(
+          http.all('*/api/backend/departments*', answerWith),
+          http.all('*/api/backend/departments/*', answerWith),
+          http.all('*/api/backend/departments/:id/form-options', answerWith),
+        );
+        await userEvent.click(screen.getByRole('button', { name: 'Lưu' }));
+
+        expect(await within(screen.getByRole('dialog')).findByRole('alert')).toBeInTheDocument();
+        expect(screen.getByLabelText('Tên phòng ban')).toHaveValue('Bộ phận QC mới');
+        expect(screen.getByRole('table')).toBeInTheDocument();
+      },
+    );
+
+    it('US-07 E82 keeps the tree when a stop loses the connection', async () => {
+      renderPage('?department=d-qc');
+      const rows = await findRows();
+      server.use(
+        http.all('*/api/backend/departments', () => HttpResponse.error()),
+        http.all('*/api/backend/departments/*', () => HttpResponse.error()),
+        http.all('*/api/backend/departments/:id/deactivate/checks', () => HttpResponse.error()),
+      );
+      await press('Ngừng dùng');
+
+      expect(await screen.findByText(/^Không kết nối được tới máy chủ/)).toBeInTheDocument();
+      expect(await findRows()).toEqual(rows);
     });
 
     it('US-07 E70 still tells of a save whose row leaves the search', async () => {

@@ -42,6 +42,7 @@ interface IDepartmentAction {
   /** A tablet keeps it as a button; the others fold into "…" (Figma 736:295490). */
   isKept: boolean;
   disabled?: boolean;
+  isBusy?: boolean;
   run: () => void;
 }
 
@@ -98,6 +99,7 @@ export const DepartmentActions = ({
         variant: 'outline',
         isKept: false,
         disabled: status.isPending,
+        isBusy: status.isChecking,
         run: () => status.askDeactivate(selected),
       },
     can?.canReactivate &&
@@ -149,6 +151,7 @@ export const DepartmentActions = ({
       {buttons.map((action) => (
         <Button
           key={action.id}
+          aria-busy={action.isBusy}
           disabled={action.disabled}
           onClick={action.run}
           variant={action.variant}

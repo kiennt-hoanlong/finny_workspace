@@ -2,6 +2,7 @@ import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tansta
 import { useQueryStates } from 'nuqs';
 import { useTranslation } from 'react-i18next';
 
+import { isApiError } from '@/lib';
 import { useToast } from '@mindra-ui';
 
 import {
@@ -51,43 +52,50 @@ export const useSelectedDepartment = (rows: readonly IDepartmentTreeRow[]) => {
   return { selected: rows.find(({ id }) => id === selectedId), select };
 };
 
-/**
- * Every write changes the tree, and the lists a form chooses from. A refusal may come from what
- * someone else changed meanwhile: they are read again too, and the buttons follow.
- */
+const SERVER_FAILURE = 500;
+
+/** Every write changes the tree, and the lists a form chooses from. */
 const useDepartmentWrite = <TVariables, TResult>(
   mutationFn: (variables: TVariables) => Promise<TResult>,
+  onError?: (error: unknown) => void,
 ) => {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn,
     onSuccess: async () => queryClient.invalidateQueries({ queryKey: departmentKeys.all }),
-    onError: () => {
-      void queryClient.invalidateQueries({ queryKey: departmentKeys.all });
-    },
+    onError,
   });
+};
+
+/**
+ * A button refused by the backend may stand on what someone else changed meanwhile: the tree is read
+ * again, and the buttons follow. Not after a lost connection, which would lose the tree on screen
+ * too, nor after the save of a form, which keeps what was typed.
+ */
+const useReadAgainOnRefusal = () => {
+  const queryClient = useQueryClient();
+  return (error: unknown): void => {
+    if (!isApiError(error) || error.status >= SERVER_FAILURE) return;
+    void queryClient.invalidateQueries({ queryKey: departmentKeys.all });
+  };
 };
 
 export const useCreateDepartmentMutation = () => useDepartmentWrite(createDepartment);
 
 export const useUpdateDepartmentMutation = () => useDepartmentWrite(updateDepartment);
 
-/** The check changes nothing: the tree is read again only when it refuses. */
-export const useCheckDeactivationMutation = () => {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: checkDepartmentDeactivation,
-    onError: () => {
-      void queryClient.invalidateQueries({ queryKey: departmentKeys.all });
-    },
-  });
-};
+/** The check changes nothing. */
+export const useCheckDeactivationMutation = () =>
+  useMutation({ mutationFn: checkDepartmentDeactivation, onError: useReadAgainOnRefusal() });
 
-export const useDeactivateDepartmentMutation = () => useDepartmentWrite(deactivateDepartment);
+export const useDeactivateDepartmentMutation = () =>
+  useDepartmentWrite(deactivateDepartment, useReadAgainOnRefusal());
 
-export const useReactivateDepartmentMutation = () => useDepartmentWrite(reactivateDepartment);
+export const useReactivateDepartmentMutation = () =>
+  useDepartmentWrite(reactivateDepartment, useReadAgainOnRefusal());
 
-export const useDeleteDepartmentMutation = () => useDepartmentWrite(deleteDepartment);
+export const useDeleteDepartmentMutation = () =>
+  useDepartmentWrite(deleteDepartment, useReadAgainOnRefusal());
 
 /** The toast after a write: green with the code of the department, red for a refusal. */
 export const useDepartmentToast = () => {

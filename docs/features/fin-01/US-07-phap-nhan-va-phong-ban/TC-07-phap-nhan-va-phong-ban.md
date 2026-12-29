@@ -14,7 +14,7 @@ Coverage của phần rà soát 28/12/2026:
 | Rà soát 28/12/2026 | Ô lọc Đến ngày của lịch sử thay đổi gõ ngày không có thật; phần chung ở FIN-02 US-02 | 2/2 màn | E31 |
 | Đồng thời | Hai người cùng sửa một pháp nhân, một phòng ban | 2/2 biểu mẫu | E32, E33 |
 
-Coverage của 19 bug QC ngày 29/12/2026 (TASK-1436 đến TASK-1454: H41 đến H43, H60 đến H69, E40 đến E46, E60 đến E80, R50 đến R54, R60 đến R71). Nguồn: finny-tai-lieu-ba/docs/r0-fin-01.md@d195d9e0, UC 4.6, UC 4.7, Bảng 3.8.
+Coverage của 19 bug QC ngày 29/12/2026 (TASK-1436 đến TASK-1454: H41 đến H43, H60 đến H69, E40 đến E46, E60 đến E82, R50 đến R54, R60 đến R71). Nguồn: finny-tai-lieu-ba/docs/r0-fin-01.md@d195d9e0, UC 4.6, UC 4.7, Bảng 3.8.
 
 Đối chiếu từng câu, phần Pháp nhân (UC 4.6):
 
@@ -142,7 +142,7 @@ Coverage 30 nhóm, phần Phòng ban:
 | 27. Tải lớn | Không có case: cây trả cả một lần như trước, tìm ở trình duyệt; đặc tả không nêu cỡ | | |
 | 28. Khả năng tiếp cận | Ô tìm, ô lọc có nhãn; dòng mờ vẫn ghi trạng thái bằng chữ; lỗi gắn với ô | 3/3 | H67, H69, R71 |
 | 29. Trình duyệt | Chrome; trình duyệt khác ngoài phạm vi | 1/1 | Ứng dụng thật |
-| 30. Mạng chậm, mất mạng | Trả lời chậm, mất mạng ở bước kiểm tra | 2/2 | E64, E76 |
+| 30. Mạng chậm, mất mạng | Trả lời chậm, mất mạng ở bước kiểm tra; mất mạng, lỗi máy chủ lúc lưu | 4/4 | E64, E76, E81, E82 |
 
 Điểm mở, đặc tả không nói rõ: (1) phòng ban cha hiện mờ đang ghi trạng thái bằng chữ thường, không có nhãn; (2) phòng ban vướng cả 5a và 5c thì chỉ báo 5a; (3) hồ sơ thuộc phòng ban Ngừng dùng vẫn làm việc lại được; (4) phòng ban đã Ngừng dùng từ trước mà còn trưởng phòng thì phải Dùng lại mới bỏ được trưởng phòng; (5) mã phòng ban so trùng phân biệt hoa thường.
 
@@ -308,6 +308,8 @@ Coverage 30 nhóm, phần Phòng ban:
 | E78 | TASK-1450 | Bấm Ngừng dùng, đóng hộp hỏi. Kiểm: test frontend, ứng dụng thật | Tiêu điểm về lại nút Ngừng dùng; bấm hai lần khi đang kiểm tra chỉ gửi một yêu cầu (E64) | PASS |
 | E79 | TASK-1450 | Người khác vừa ngừng dùng phòng ban; bấm Ngừng dùng, hoặc bấm xác nhận. Kiểm: test frontend | Báo dữ liệu đã đổi; cây đọc lại, nút thành Dùng lại | PASS |
 | E80 | TASK-1448 | Lọc Đang dùng, mở Sửa và gõ; phòng ban đó rời bộ lọc trong lúc ấy. Kiểm: test frontend | Biểu mẫu còn mở, chữ đang gõ còn nguyên | PASS |
+| E81 | Mục 6 dòng 17 | Đang sửa phòng ban, đã gõ tên mới; bấm Lưu lúc mất mạng, lúc máy chủ lỗi 500, lúc phòng ban không còn. Kiểm: test frontend | Biểu mẫu còn mở kèm câu lỗi, chữ đang gõ và cây phía sau còn nguyên | PASS |
+| E82 | TASK-1450 | Bấm Ngừng dùng lúc mất mạng, cây cũng không đọc được. Kiểm: test frontend | Báo không kết nối được; cây đang hiện còn nguyên | PASS |
 | R60 | 5c, QT-20 e | TASK-1451. Phòng ban còn 3 hồ sơ Đang làm việc, 1 hồ sơ Đã nghỉ việc; phòng khác có 1 nhân viên. Kiểm: e2e (`department-stop.e2e-spec.ts`), `staff-refusal.test.ts` | "Phòng ban Bộ phận QC còn 3 nhân viên đang làm việc. Hãy vào màn hình Nhân viên, chuyển họ sang phòng ban khác trước khi ngừng dùng"; không đổi, không có dòng nhật ký | PASS |
 | R61 | 5c, QT-20 e | TASK-1451. Phòng ban chỉ còn trưởng phòng. Kiểm: e2e (`department-stop.e2e-spec.ts`), `staff-refusal.test.ts` | "Phòng ban Bộ phận QC còn trưởng phòng. Hãy bỏ trưởng phòng trước khi ngừng dùng"; không đổi | PASS |
 | R62 | 5c | TASK-1451. Còn cả nhân viên và trưởng phòng. Kiểm: e2e, test frontend (`departments-page.test.tsx`) | Hai câu của R60 và R61, mỗi câu một dòng, câu nhân viên trước | PASS |

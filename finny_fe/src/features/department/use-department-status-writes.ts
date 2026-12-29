@@ -33,6 +33,7 @@ export const useDepartmentStatusWrites = () => {
 
   return {
     isPending: deactivate.isPending || reactivate.isPending,
+    isChecking: check.isPending,
     // The button stays enabled while the check runs: a disabled one loses the focus the question
     // gives back to it when it closes.
     askDeactivate: (department: IDepartment): void => {
