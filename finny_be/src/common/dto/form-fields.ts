@@ -17,6 +17,16 @@ export const RequiredTextField = (maxLength: number): PropertyDecorator =>
     MaxLength(maxLength),
   );
 
+/** As `RequiredTextField`, of an edit: left out, the stored text stays; `null` is refused. */
+export const OptionalTextField = (maxLength: number): PropertyDecorator =>
+  applyDecorators(
+    ApiProperty({ maxLength, required: false }),
+    ValidateIf((_object: object, value: unknown) => value !== undefined),
+    Transform(trimText),
+    IsString(),
+    MaxLength(maxLength),
+  );
+
 /** A text the form may leave empty: sent as `null`, and a blank one is stored as `null`. */
 export const NullableTextField = (maxLength?: number): PropertyDecorator =>
   applyDecorators(
