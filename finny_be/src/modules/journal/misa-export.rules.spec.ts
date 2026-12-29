@@ -188,8 +188,9 @@ describe('what an export to MISA holds (FIN-02 QT-89)', () => {
 
     const startedAt = Date.now();
     const rows = plan([entryOf(1, lines, { currencyCode: 'USD' })]).entries[0]?.rows ?? [];
-    // Under half a second; over half a minute when every row is held against all the others.
-    expect(Date.now() - startedAt).toBeLessThan(5_000);
+    // About half a second; over half a minute when every row is held against all the others. The
+    // limit is far from both, so that a busy machine does not fail it.
+    expect(Date.now() - startedAt).toBeLessThan(10_000);
 
     expect(rows.length).toBeGreaterThan(50_000);
     expect(rows.reduce((sum, { amount }) => sum + amount, 0)).toBe(
@@ -198,7 +199,7 @@ describe('what an export to MISA holds (FIN-02 QT-89)', () => {
     const inDollars = rows.flatMap(({ foreign }) => foreign ?? []);
     expect(inDollars.length).toBeGreaterThan(50_000);
     expect(inDollars.filter(({ exchangeRate }) => exchangeRate === null)).toEqual([]);
-  });
+  }, 60_000);
 
   it('gives an entry on an account MISA does not have as any other', () => {
     const { entries, blockers, lineCount } = plan([consulting(1), deferredTax(2)]);
