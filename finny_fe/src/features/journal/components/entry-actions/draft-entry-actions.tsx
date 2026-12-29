@@ -28,6 +28,7 @@ export const DraftEntryActions = ({ entry }: { entry: IJournalEntryDetail }) => 
       {canEdit ? (
         <Link
           className={buttonVariants({ variant: 'outline' })}
+          state={actions.draftList}
           to={journalEntryEditPath(entry.id)}
         >
           {t('entryActions.edit')}

@@ -20,6 +20,8 @@ import {
   journalRevisionsOptions,
 } from './queries';
 
+import type { IAmendedJournalEntry } from '@finny/shared';
+
 import type {
   IAmendCheckOptions,
   IJournalRevisionRef,
@@ -50,11 +52,12 @@ const isAnswerLost = (error: Error): boolean =>
 
 /**
  * Reads the entry, the journal, the books, the cash lines and the history again after a write: they
- * are all kept under `journalEntryKeys.all`. Also after a write refused because the entry is no
- * longer what the page read: someone amended, cancelled or reversed it, or locked its period; and
- * after one that got no answer.
+ * are all kept under `journalEntryKeys.all`. Then calls `onDone`, here and not in `mutate`, whose
+ * callbacks TanStack drops once its component is gone. Also reads them after a write refused because
+ * the entry is no longer what the page read: someone amended, cancelled or reversed it, or locked
+ * its period; and after one that got no answer.
  */
-const useAmendRefresh = () => {
+const useAmendRefresh = <TSaved = unknown>(onDone?: (saved: TSaved) => void) => {
   const queryClient = useQueryClient();
   const refresh = async (): Promise<void> =>
     queryClient.invalidateQueries({ queryKey: journalEntryKeys.all });
@@ -71,7 +74,10 @@ const useAmendRefresh = () => {
     if (isOutdated || isAnswerLost(error)) void refresh();
   };
   return {
-    onSuccess: async () => refreshAfterWrite(queryClient, [journalEntryKeys.all]),
+    onSuccess: async (saved: TSaved): Promise<void> => {
+      await refreshAfterWrite(queryClient, [journalEntryKeys.all]);
+      onDone?.(saved);
+    },
     onError: refreshWhenOutdated,
   };
 };
@@ -80,8 +86,8 @@ const useAmendRefresh = () => {
  * "Lưu thay đổi" of a posted entry. A refusal that lists what is wrong: `readJournalIssues(error)`;
  * `JOURNAL_ENTRY_NO_CHANGE` says nothing was changed.
  */
-export const useAmendJournalEntryMutation = () =>
-  useMutation({ mutationFn: amendJournalEntry, ...useAmendRefresh() });
+export const useAmendJournalEntryMutation = (onDone?: (amended: IAmendedJournalEntry) => void) =>
+  useMutation({ mutationFn: amendJournalEntry, ...useAmendRefresh(onDone) });
 
 export const useCancelJournalEntryMutation = () =>
   useMutation({ mutationFn: cancelJournalEntry, ...useAmendRefresh() });
@@ -110,9 +116,9 @@ export const useReverseJournalEntryMutation = () => {
   return useMutation({
     mutationFn: async (variables: IReverseJournalEntryVariables) =>
       reverseJournalEntry({ ...variables, idempotencyKey: keyOf(variables) }),
-    onSuccess: async () => {
+    onSuccess: async (reversed) => {
       release();
-      await onSuccess();
+      await onSuccess(reversed);
     },
     onError,
   });

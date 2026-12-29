@@ -1,5 +1,13 @@
 import { OFF_BOOK_ENTRY_STATUSES } from '@finny/shared';
-import { parseAsBoolean, parseAsInteger, parseAsString, parseAsStringLiteral } from 'nuqs';
+import {
+  createSerializer,
+  parseAsBoolean,
+  parseAsInteger,
+  parseAsString,
+  parseAsStringLiteral,
+} from 'nuqs';
+
+import { JOURNAL_DRAFTS_PATH } from '@/features/journal';
 
 import type { IGeneralJournalQuery, IJournalEntryListQuery } from '@finny/shared';
 import type { inferParserType } from 'nuqs';
@@ -75,6 +83,12 @@ export const toJournalEntryListQuery = (
   ...(status ? { status } : {}),
   q: q.trim(),
 });
+
+const withDraftEntriesParams = createSerializer(draftEntriesSearchParams);
+
+/** The address of the tab with the filters on screen, from the first page on. */
+export const toDraftEntriesPath = (params: TDraftEntriesParams): string =>
+  withDraftEntriesParams(JOURNAL_DRAFTS_PATH, { ...params, page: null });
 
 /** The page of an entry: `line` is the line a trace came for, which the page marks (chốt 1.1). */
 export const journalEntrySearchParams = {

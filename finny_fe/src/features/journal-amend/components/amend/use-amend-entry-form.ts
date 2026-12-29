@@ -1,3 +1,5 @@
+import { useRef, useState } from 'react';
+
 import { EApiErrorCode, JOURNAL_AMEND_REASON_MAX_LENGTH } from '@finny/shared';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm } from 'react-hook-form';
@@ -5,7 +7,7 @@ import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router';
 
 import { journalEntryPath, readJournalIssues } from '@/features/journal';
-import { hasErrorCode } from '@/lib';
+import { hasErrorCode, useIsMounted, useUnsavedChanges } from '@/lib';
 import { useToast } from '@mindra-ui';
 
 import { amendReasonSchema } from '../../form-schemas';
@@ -48,9 +50,10 @@ const toAmendedEntry = ({
 
 /**
  * "Lưu" of "Sửa bút toán" (UC 4.5 bước 3 to 6, QT-19): the entry keeps its numbers and stays posted.
- * Done, its page opens again with a toast, and with what the change did to its cash flow lines. A
- * period locked meanwhile is said in the lock box; what is wrong with the entry, by the form
- * (`saveError`); any other refusal (3b, 4b, 5a), above the cards.
+ * Done, its page opens again with a toast, and with what the change did to its cash flow lines; a
+ * form left while it was saving only says that it was done. A period locked meanwhile is said in the
+ * lock box, which closes on the form as it was filled (FIN-01 mục 6 dòng 19 c); what is wrong with
+ * the entry, by the form (`saveError`); any other refusal (3b, 4b, 5a), above the cards.
  *
  * `entry` is the entry the form was filled from, not the one read again since: its version is what
  * keeps this save from undoing a change the user has not seen.
@@ -58,26 +61,36 @@ const toAmendedEntry = ({
 export const useAmendEntryForm = (entry: IJournalEntryDetail) => {
   const { t } = useTranslation('journalAmend');
   const navigate = useNavigate();
+  const isMounted = useIsMounted();
   const { showToast } = useToast();
   const sayError = useCorrectionErrorText('amend');
-  const mutation = useAmendJournalEntryMutation();
+  const [isSent, setIsSent] = useState(false);
   const reasonForm = useForm<TAmendReasonValues>({
     resolver: zodResolver(amendReasonSchema),
     defaultValues: { reason: '' },
   });
+  const releaseReason = useUnsavedChanges(reasonForm.formState.isDirty);
+  const releaseEntry = useRef<(() => void) | undefined>(undefined);
   const entryNumber = entry.entryNumber ?? '';
 
   const handleAmended = ({ entry: amended, notices }: IAmendedJournalEntry): void => {
     const key = amended.needsMisaReexport ? 'amend.doneReexport' : 'amend.done';
     showToast(t(key, { entryNumber }));
+    releaseReason();
+    releaseEntry.current?.();
+    if (!isMounted()) return;
     const state: IEntryOutcomeState = { entryOutcome: { issues: [], notices, postResult: null } };
     void navigate(journalEntryPath(entry.id), { replace: true, state });
   };
 
-  const save = (input: IJournalEntryInput): void => {
+  const mutation = useAmendJournalEntryMutation(handleAmended);
+
+  const save = (input: IJournalEntryInput, release: () => void): void => {
+    releaseEntry.current = release;
     void reasonForm.handleSubmit(({ reason }) => {
+      setIsSent(true);
       const amendment = { version: entry.version, reason, entry: toAmendedEntry(input) };
-      mutation.mutate({ id: entry.id, input: amendment }, { onSuccess: handleAmended });
+      mutation.mutate({ id: entry.id, input: amendment });
     })();
   };
 
@@ -102,7 +115,8 @@ export const useAmendEntryForm = (entry: IJournalEntryDetail) => {
     },
     save,
     isPending: mutation.isPending,
-    isSent: !mutation.isIdle,
+    /** "Lưu" was pressed here: the form stays, whatever became of the entry since. */
+    isSent,
     saveError: isBlocked || issues.length === 0 ? null : error,
     noticeText: getNoticeText(),
     blockers: isBlocked ? issues : null,
