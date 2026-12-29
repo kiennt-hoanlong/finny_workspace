@@ -113,7 +113,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-describe('a form that opens another page, saved slowly (TC-06 E51, TC-07 E37, TC-09 E82)', () => {
+describe('a form that opens another page, saved slowly (TC-06 E62, TC-07 E37, TC-09 E82)', () => {
   const SAVED: Record<string, object> = {
     'Thêm người dùng': createdUserFixture,
     'Thêm pháp nhân': companyDetailFixture,
@@ -412,6 +412,13 @@ describe('a check answered late never opens over something else', () => {
 });
 
 describe('a department deleted by someone else while it is edited (TC-07 R46)', () => {
+  const REMOVED = {
+    code: EApiErrorCode.DepartmentRemoved,
+    mentions: ['QC', 'Trần Thị Hoa', 'HR', '2027-01-12T03:05:00.000Z'],
+  };
+  const REMOVED_TEXT =
+    'Phòng ban QC đã được Trần Thị Hoa, Nhân sự, xóa lúc 10:05 12/01/2027. Hãy tải lại trang';
+
   it('keeps the form as typed, and "Lưu" says why nothing is saved', async () => {
     const { queryClient } = openPage('/system/departments?department=d-qc');
     await press('Sửa');
@@ -425,23 +432,50 @@ describe('a department deleted by someone else while it is edited (TC-07 R46)', 
         rows: departmentTreeFixture.rows.filter(({ id }) => id !== 'd-qc'),
       },
     });
+    const patch = vi.fn<() => void>();
     server.use(
       http.get('*/api/backend/departments/:id/form-options', () =>
-        HttpResponse.json({ code: EApiErrorCode.NotFound }, { status: 404 }),
+        HttpResponse.json(REMOVED, { status: 409 }),
       ),
-      http.patch('*/api/backend/departments/:id', () =>
-        HttpResponse.json({ code: EApiErrorCode.NotFound }, { status: 404 }),
-      ),
+      http.patch('*/api/backend/departments/:id', () => {
+        patch();
+        return HttpResponse.json(REMOVED, { status: 409 });
+      }),
     );
     await rereadScreen(queryClient);
 
     expect(form).toBeInTheDocument();
     expect(name).toHaveValue('Bộ phận QC mới');
     await press('Lưu', form);
-    // Not what the spec asks for (MSG-CHUNG-10): the API does not say who deleted it, nor when.
-    expect(await within(form).findByRole('alert')).toHaveTextContent(
-      /^Đã có lỗi xảy ra\. Vui lòng thử lại\.$/,
+    await waitFor(() => expect(patch).toHaveBeenCalledOnce());
+    expect(await within(form).findByRole('alert')).toHaveTextContent(REMOVED_TEXT);
+    expect(name).toHaveValue('Bộ phận QC mới');
+  });
+});
+
+describe('the question before a department is stopped, answered late (TC-07 E83)', () => {
+  it('does not open over the form opened since', async () => {
+    const { promise, resolve } = Promise.withResolvers<undefined>();
+    const sent = vi.fn<() => void>();
+    server.use(
+      http.post('*/api/backend/departments/:id/deactivate/checks', async () => {
+        sent();
+        await promise;
+        return new HttpResponse(null, { status: 204 });
+      }),
     );
+    openPage('/system/departments?department=d-qc');
+    await press('Ngừng dùng');
+    await waitFor(() => expect(sent).toHaveBeenCalledOnce());
+    await press('Sửa');
+    const form = await findDialog('Sửa phòng ban QC');
+    const name = await within(form).findByLabelText('Tên phòng ban');
+    await userEvent.type(name, ' mới');
+
+    resolve(undefined);
+    await settleHistory();
+
+    expect(screen.queryByRole('dialog', { name: /^Ngừng dùng phòng ban/ })).not.toBeInTheDocument();
     expect(name).toHaveValue('Bộ phận QC mới');
   });
 });
@@ -509,7 +543,7 @@ describe('a list or a question that could not be read', () => {
   ];
 
   it.each(HELD)(
-    'TC-09 R85, X07 %s, first read while the browser is offline: said, with "Tải lại"',
+    'TC-09 R85, X8 %s, first read while the browser is offline: said, with "Tải lại"',
     async (_name, route, page, body, path, answer, shows) => {
       serveEmployees();
       answerReads({ [path]: answer });
@@ -591,7 +625,7 @@ const fillForm = async (name: string) => {
 };
 
 describe('the forms of a company, a department and an employee being saved', () => {
-  it.each(SIX_FORMS)('X01 %s: Enter twice saves once, and the button waits', async (name) => {
+  it.each(SIX_FORMS)('X2 %s: Enter twice saves once, and the button waits', async (name) => {
     const { form, box } = await fillForm(name);
     const answer = holdWrites();
     await userEvent.type(box, '{Enter}{Enter}');
@@ -606,7 +640,7 @@ describe('the forms of a company, a department and an employee being saved', () 
     expect(writes).toHaveLength(1);
   });
 
-  it.each(SIX_FORMS)('X02 %s: a connection lost on "Lưu" keeps what was typed', async (name) => {
+  it.each(SIX_FORMS)('X3 %s: a connection lost on "Lưu" keeps what was typed', async (name) => {
     const { form, box } = await fillForm(name);
     const typed = box.value;
     server.use(
@@ -629,7 +663,7 @@ describe('the forms of a company, a department and an employee being saved', () 
       ),
     );
 
-  it('X02 the phone of the profile says so too', async () => {
+  it('X3 the phone of the profile says so too', async () => {
     openPage(PROFILE);
     const phone = await typePhone();
     loseWrites();
@@ -639,7 +673,7 @@ describe('the forms of a company, a department and an employee being saved', () 
     expect(phone).toHaveValue('0987 111 222');
   });
 
-  it('X02 the roles being assigned say so too', async () => {
+  it('X3 the roles being assigned say so too', async () => {
     openPage(`/system/users/${userDetailFixture.id}`);
     await press('Gán vai trò');
     const form = await screen.findByRole('dialog');
@@ -652,7 +686,7 @@ describe('the forms of a company, a department and an employee being saved', () 
     expect(role).toBeChecked();
   });
 
-  it('X01 the evidence of a company being uploaded: the button waits', async () => {
+  it('X2 the evidence of a company being uploaded: the button waits', async () => {
     const row = FIN01_FORMS.find(({ name }) => name === 'Tải tệp căn cứ');
     if (!row) throw new Error('No form for the evidence');
     openPage(row.route);
@@ -666,7 +700,7 @@ describe('the forms of a company, a department and an employee being saved', () 
     answer(null);
   });
 
-  it('X02 the request for a payroll account says so too', async () => {
+  it('X3 the request for a payroll account says so too', async () => {
     server.use(
       http.post('*/api/backend/me/payroll-documents', () =>
         HttpResponse.json(
@@ -720,7 +754,7 @@ describe('the company and the session, with something not saved', () => {
   ];
 
   it.each(ROWS)(
-    'X03 %s: refused by 3b, kept, and saved once chosen again',
+    'X4 %s: refused by 3b, kept, and saved once chosen again',
     async (_n, route, change) => {
       serveCompanies();
       openPage(route);
@@ -771,7 +805,7 @@ describe('the company and the session, with something not saved', () => {
   );
 
   it.each(ROWS)(
-    'X04 %s: a logout and a change of company ask in their own words',
+    'X5 %s: a logout and a change of company ask in their own words',
     async (_n, route, change) => {
       serveCompanies();
       server.use(http.post('*/api/backend/auth/active-company', () => HttpResponse.json(atMindra)));
@@ -802,7 +836,7 @@ describe('the company and the session, with something not saved', () => {
   );
 });
 
-describe('the matrix by the keyboard (X05)', () => {
+describe('the matrix by the keyboard (X6)', () => {
   it('leads to its title once "Hủy" has dropped the cells, and with them itself', async () => {
     serveEditableRoles();
     openPage(ROLES);
@@ -816,7 +850,7 @@ describe('the matrix by the keyboard (X05)', () => {
   });
 });
 
-describe('X06 a partner being added, out of the question of FIN-01', () => {
+describe('X7 a partner being added, out of the question of FIN-01', () => {
   const CELLS = fin03Cells(EPermissionAction.Create, EPermissionAction.Update);
   const type = async (label: string, text: string): Promise<void> =>
     userEvent.type(await screen.findByLabelText(label), text);
