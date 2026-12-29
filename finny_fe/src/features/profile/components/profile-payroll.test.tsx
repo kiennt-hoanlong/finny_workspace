@@ -20,6 +20,8 @@ const ME = '*/api/backend/me';
 const [blockFixture] = myProfileFixture.personalData as [IProfilePersonalData];
 const SENT_TO_HR_HEAD =
   'Đã gửi đề nghị đổi tài khoản nhận lương của NV012. Người xác nhận là Trưởng bộ phận nhân sự';
+const ACCOUNT_NO_INVALID =
+  'Số tài khoản chỉ gồm chữ không dấu và chữ số, tối đa 34 ký tự. Hãy nhập lại';
 const PENDING = {
   id: 'req-1',
   kind: EPayrollRequestKind.Change,
@@ -256,6 +258,29 @@ describe('sending a payroll account request (UC 4.8, sending 1 to 2)', () => {
     expect(counter.reads).toBe(2);
   });
 
+  it.each(['1', 'minhan6868', `MINHAN6868${'1'.repeat(24)}`])(
+    'takes the account number %s (TASK-1483, E130)',
+    async (value) => {
+      serveSending();
+      await renderBlock();
+      const dialog = await openDialog();
+
+      await fillAll(dialog);
+      await userEvent.clear(dialog.getByLabelText('Số tài khoản'));
+      await userEvent.type(dialog.getByLabelText('Số tài khoản'), value);
+      await send(dialog);
+
+      expect(await screen.findByRole('dialog', { name: 'Xác nhận bằng mật khẩu' })).toBeVisible();
+    },
+  );
+
+  it('lets a phone type letters in the account number (TASK-1483)', async () => {
+    await renderBlock();
+    const dialog = await openDialog();
+
+    expect(dialog.getByLabelText('Số tài khoản')).not.toHaveAttribute('inputmode', 'numeric');
+  });
+
   it('asks only for a reason and the document to remove the account (H54)', async () => {
     const calls = serveSending();
     await renderBlock();
@@ -301,11 +326,11 @@ describe('sending a payroll account request (UC 4.8, sending 1 to 2)', () => {
 
   it.each([
     ['- - -', 'Chưa nhập Số tài khoản. Hãy nhập Số tài khoản'],
-    ['12345', 'Số tài khoản không hợp lệ. Hãy nhập từ 6 đến 20 chữ số'],
-    ['123456789012345678901', 'Số tài khoản không hợp lệ. Hãy nhập từ 6 đến 20 chữ số'],
-    ['12345A', 'Số tài khoản không hợp lệ. Hãy nhập từ 6 đến 20 chữ số'],
+    [`MINHAN6868${'1'.repeat(25)}`, ACCOUNT_NO_INVALID],
+    ['MINHÂN6868', ACCOUNT_NO_INVALID],
+    ['1234#5678', ACCOUNT_NO_INVALID],
   ])(
-    'refuses the account number "%s" before anything is uploaded (R43, R45)',
+    'refuses the account number "%s" before anything is uploaded (R43, R45, R130)',
     async (value, sentence) => {
       const calls = serveSending();
       await renderBlock();

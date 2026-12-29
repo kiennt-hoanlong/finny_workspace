@@ -3,6 +3,7 @@
  * employee sends a request for their own record on "Hồ sơ của tôi", with the bank document, and
  * another person decides it (QT-44.2, QT-44.5).
  */
+import { normalizePersonalNumber } from './employee';
 import type { ICodedRef } from './partner';
 import type { EEmployeeWarning, IEmployeeRef } from './employee';
 
@@ -40,7 +41,17 @@ export type EPayrollConfirmerRole =
   (typeof EPayrollConfirmerRole)[keyof typeof EPayrollConfirmerRole];
 
 // FIN-01 QT-44.1, Bảng 4.8b.
-export const BANK_ACCOUNT_NO_PATTERN = /^\d{6,20}$/;
+/** Letters without marks and digits, 34 at most, of a number `normalizePayrollAccountNo` went over. */
+export const BANK_ACCOUNT_NO_PATTERN = /^[A-Z0-9]{1,34}$/;
+
+/**
+ * A payroll account number as stored and compared: no spaces nor dashes, letters in capitals
+ * (QT-44.1 d). `minhan-6868` is `MINHAN6868`. Only a to z change: `toUpperCase` would turn a letter
+ * the rule refuses, such as `\u017f`, into one it takes.
+ */
+export const normalizePayrollAccountNo = (value: string): string =>
+  normalizePersonalNumber(value).replace(/[a-z]+/g, (letters) => letters.toUpperCase());
+
 export const BANK_ACCOUNT_HOLDER_MAX_LENGTH = 255;
 export const PAYROLL_REQUEST_REASON_MAX_LENGTH = 500;
 export const PAYROLL_REJECT_REASON_MAX_LENGTH = 1000;

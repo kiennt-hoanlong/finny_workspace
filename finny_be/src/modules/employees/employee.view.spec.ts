@@ -60,6 +60,16 @@ describe('employee views', () => {
     expect(JSON.stringify(detail)).not.toContain('0011009876543');
   });
 
+  it('masks an account number with letters by character, a short one whole (TASK-1483, QT-21a a)', () => {
+    const shownAs = (accountNo: string): string | undefined =>
+      toEmployeeDetail({ ...row, bankAccountNo: `enc:${accountNo}` }, decrypt, null).payrollAccount
+        ?.accountNo;
+
+    expect(shownAs('MINHAN6868')).toBe('******6868');
+    expect(shownAs('6868')).toBe('****');
+    expect(shownAs('7')).toBe('*');
+  });
+
   it('answers the dates as calendar days and the linked account by its email', () => {
     const detail = toEmployeeDetail(row, decrypt, null);
 

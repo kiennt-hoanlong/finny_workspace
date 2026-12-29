@@ -246,7 +246,7 @@
     "CITIZEN_ID_INVALID": "The citizen ID is not valid. Enter exactly 12 digits",
     "SOCIAL_INSURANCE_NO_INVALID": "The social insurance number is not valid. Enter exactly 10 digits",
     "PERSONAL_TAX_CODE_INVALID": "The personal tax code has 10 or 12 digits. Enter it again",
-    "BANK_ACCOUNT_NO_INVALID": "The account number is not valid. Enter 6 to 20 digits",
+    "BANK_ACCOUNT_NO_INVALID": "An account number has only letters without marks and digits, 34 at most. Please type it again",
     "EMPLOYEE_DATE_YEAR_INVALID": "The year of {{label}} is not plausible. Check the year",
     "PRIOR_LEAVER_DATE_TOO_LATE": "Only someone who left before {{adoptionDate}} gets a resigned record. Add an ordinary record, then record the resignation",
     "EMPLOYEE_MANAGER_SELF": "The manager cannot be this employee. Choose someone else",

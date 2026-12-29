@@ -246,7 +246,7 @@
     "CITIZEN_ID_INVALID": "Số CCCD không hợp lệ. Hãy nhập đúng 12 chữ số",
     "SOCIAL_INSURANCE_NO_INVALID": "Số sổ BHXH không hợp lệ. Hãy nhập đúng 10 chữ số",
     "PERSONAL_TAX_CODE_INVALID": "Mã số thuế cá nhân phải có 10 hoặc 12 chữ số. Hãy nhập lại",
-    "BANK_ACCOUNT_NO_INVALID": "Số tài khoản không hợp lệ. Hãy nhập từ 6 đến 20 chữ số",
+    "BANK_ACCOUNT_NO_INVALID": "Số tài khoản chỉ gồm chữ không dấu và chữ số, tối đa 34 ký tự. Hãy nhập lại",
     "EMPLOYEE_DATE_YEAR_INVALID": "{{label}} có năm không hợp lý. Hãy kiểm tra lại năm",
     "PRIOR_LEAVER_DATE_TOO_LATE": "Chỉ thêm hồ sơ đã nghỉ việc cho người nghỉ trước {{adoptionDate}}. Hãy thêm như hồ sơ thường rồi ghi nhận nghỉ việc",
     "EMPLOYEE_MANAGER_SELF": "Quản lý trực tiếp không được là chính nhân viên này. Hãy chọn người khác",

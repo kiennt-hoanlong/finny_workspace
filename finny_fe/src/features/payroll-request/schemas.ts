@@ -4,7 +4,7 @@ import {
   EPayrollConfirmerRole,
   EPayrollRequestKind,
   EPayrollRequestStatus,
-  normalizePersonalNumber,
+  normalizePayrollAccountNo,
 } from '@finny/shared';
 import { z } from 'zod';
 
@@ -81,7 +81,7 @@ export const composePayrollRequestFormSchema = (kind: EPayrollRequestKind) =>
     };
     if (kind !== EPayrollRequestKind.Remove) {
       // Đ2a: a number with nothing left once spaces and dashes go is missing, not badly formed.
-      const accountNo = normalizePersonalNumber(values.accountNo);
+      const accountNo = normalizePayrollAccountNo(values.accountNo);
       if (isBlank(values.bankId)) refuse('bankId', EApiErrorCode.FieldRequired);
       if (isBlank(accountNo)) refuse('accountNo', EApiErrorCode.FieldRequired);
       else if (!BANK_ACCOUNT_NO_PATTERN.test(accountNo)) {

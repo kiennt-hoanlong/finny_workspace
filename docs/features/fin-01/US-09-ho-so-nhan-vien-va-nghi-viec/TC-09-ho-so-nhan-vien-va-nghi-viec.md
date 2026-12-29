@@ -878,3 +878,15 @@ Chưa làm, ngoài phạm vi: tin tạm ứng ở việc 00:00 (QT-23.3 d); tin 
 | E149 | QT-46.7 a b, Bảng 3.6 | TASK-1481. "Đưa về" hồ sơ của chính quản trị viên duy nhất của Mindra. Kiểm: e2e, test frontend (câu hiện ra) | Tổng giám đốc nhận tin thay; câu sau khi lưu không nói đã báo quản trị viên | PASS | |
 | E150 | QT-23.3 c, QT-46.7 a | NV012 còn tạm ứng và giữ vai trò Kế toán; ghi ngày nghỉ việc rồi sửa sang ngày khác. Kiểm: e2e | Mỗi lần một tin với ngày vừa ghi, chỉ gửi Kế toán trưởng, không gửi NV012 | PASS | |
 | E151 | QT-23.4a d | TASK-1481. "Đưa về" hồ sơ chưa nối tài khoản. Kiểm: e2e | Hồ sơ về Đang làm việc, không ghi tin | PASS | |
+
+## Case của TASK-1483 đến TASK-1492: đề nghị tài khoản nhận lương (bug, 2026-12-29)
+
+Nguồn: finny-tai-lieu-ba, docs/r0-fin-01.md, commit 9fdb4da ngày 29/12/2026: 4.8 (Đ2a, Đ2b, Đ2h, Bảng 4.8b), QT-21a a, QT-44.1, QT-44.2 f, QT-44.7a a, Bảng 3.3b, Bảng 3.8, MSG-CHUNG-20, 27, 29, 35.
+
+Các case dưới thay phần đã đổi của R08, E12, R45 (số tài khoản 6 đến 20 chữ số) và R47 (buộc đính kèm giấy tờ).
+
+| ID | Nhánh | Điều kiện và thao tác | Kết quả mong đợi | Kết quả | Ảnh |
+| --- | --- | --- | --- | --- | --- |
+| R130 | Đ2b, QT-44.1 a | TASK-1483. Gửi với số 35 ký tự; MINHÂN6868; 1234#5678. Kiểm: unit test, test frontend, e2e, app thật | Mỗi lần câu "Số tài khoản chỉ gồm chữ không dấu và chữ số, tối đa 34 ký tự. Hãy nhập lại", không gửi | PASS | artifacts/R130-buoc-1-35-ky-tu.png, artifacts/R130-buoc-2-chu-co-dau.png, artifacts/R130-buoc-3-ky-tu-dac-biet.png |
+| E130 | QT-44.1 a, d | TASK-1483. Gửi với số 34 ký tự; số 1 ký tự; số 34 ký tự có dấu cách, dấu gạch. Kiểm: unit test, test frontend, e2e, app thật (34 ký tự) | Được nhận, sang bước hỏi mật khẩu | PASS | artifacts/E130-buoc-1-nhap-34-ky-tu.png, artifacts/E130-buoc-2-duoc-nhan-hoi-mat-khau.png |
+| E131 | QT-44.1 d, QT-21a a, QT-44.7b a | TASK-1483. Gửi với số minhan6868; hồ sơ khác đang dùng MINHAN6868. Kiểm: unit test, e2e, app thật (ảnh ở H133 và H132) | Lưu và hiện trong hộp xác nhận là MINHAN6868, ở danh sách là ******6868; có cảnh báo trùng. Số từ 4 ký tự trở xuống che hết bằng dấu sao | PASS |  |

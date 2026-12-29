@@ -85,7 +85,7 @@
   },
   "error": {
     "FIELD_REQUIRED": "Chưa nhập {{label}}. Hãy nhập {{label}}",
-    "BANK_ACCOUNT_NO_INVALID": "Số tài khoản không hợp lệ. Hãy nhập từ 6 đến 20 chữ số",
+    "BANK_ACCOUNT_NO_INVALID": "Số tài khoản chỉ gồm chữ không dấu và chữ số, tối đa 34 ký tự. Hãy nhập lại",
     "PAYROLL_ACCOUNT_UNCHANGED": "Tài khoản nhận lương mới trùng tài khoản nhận lương đang dùng. Hãy kiểm tra lại",
     "BANK_DOCUMENT_REQUIRED": "Hãy đính kèm giấy tờ ngân hàng trước khi gửi đề nghị",
     "BANK_DOCUMENT_TYPE_INVALID": "Tệp giấy tờ ngân hàng không hợp lệ. Hãy tải lên tệp PDF hoặc ảnh",
