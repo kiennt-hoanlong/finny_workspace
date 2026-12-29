@@ -380,6 +380,8 @@
     "confirmNo": "Không",
     "deactivateTitle": "Ngừng dùng đối tác {{code}}?",
     "deactivateDescription": "Đối tác sẽ không chọn được trên chứng từ mới",
+    "deactivateAdvice": "Đối tác Ngừng dùng không chọn được trên chứng từ mới. Hãy kiểm tra trước khi ngừng dùng",
+    "deactivateAnyway": "Vẫn ngừng dùng",
     "statusFailed": "Chưa đổi được trạng thái",
     "inactiveTitle": "Đối tác đang Ngừng dùng",
     "inactiveBody": "Không chọn được trên chứng từ mới. Chứng từ đã có giữ nguyên; bấm Dùng lại để chọn lại được",
@@ -402,6 +404,14 @@
     "noCreditTerm": "trống",
     "mergedTitle": "Đối tác này đã gộp vào {{code}} {{name}}",
     "mergedLink": "Mở {{code}} {{name}}"
+  },
+  "openBalance": {
+    "receivable": "Đối tác còn số dư công nợ tại {{company}}: phải thu {{receivable}}",
+    "payable": "Đối tác còn số dư công nợ tại {{company}}: phải trả {{payable}}",
+    "both": "Đối tác còn số dư công nợ tại {{company}}: phải thu {{receivable}}, phải trả {{payable}}",
+    "hidden": "Đối tác còn số dư công nợ tại {{company}}",
+    "drafts": "Đối tác còn chứng từ chưa ghi sổ tại {{company}}",
+    "elsewhere": "Đối tác còn công nợ hoặc chứng từ chưa ghi sổ ở pháp nhân khác trong nhóm"
   },
   "bank": {
     "title": "Tài khoản ngân hàng",
@@ -538,8 +548,6 @@
       "payable": "Phải trả {{amount}}",
       "unpostedVouchers_one": "{{total}} chứng từ chưa ghi sổ",
       "unpostedVouchers_other": "{{total}} chứng từ chưa ghi sổ",
-      "balanceHidden": "Đối tác còn số dư công nợ tại {{company}}",
-      "balanceElsewhere": "Đối tác còn công nợ hoặc chứng từ chưa ghi sổ ở pháp nhân khác trong nhóm",
       "nothing": "Không có"
     },
     "impact": {

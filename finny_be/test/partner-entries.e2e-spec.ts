@@ -10,7 +10,7 @@ import {
   IJournalEntryLineInput,
   IPartner,
 } from '@finny/shared';
-import { CompanyRole } from '@prisma/client';
+import { Account, CompanyRole } from '@prisma/client';
 import { createCompany, ICompanyActor, registerAt } from './support/actors';
 import { IReply } from './support/api';
 import { ITestApp, startApp } from './support/app';
@@ -24,6 +24,7 @@ import {
   IJournalBooks,
   IJournalCatalogues,
   journalApi,
+  lineOf,
   openJournalBooks,
   paymentLines,
   registerClerk,
@@ -41,6 +42,9 @@ import {
 } from './support/schemas';
 
 const { View, Create, Update, Delete, Post, AmendPosted } = EPermissionAction;
+
+/** The figures of a company where the viewer is no accountant (QT-11.1 b). */
+const HIDDEN = { receivable: null, payable: null, unpostedVoucherCount: null };
 
 const mentionsCode = (body: unknown): unknown =>
   typeof body === 'object' && body !== null && 'code' in body ? body.code : undefined;
@@ -202,14 +206,26 @@ describe('Partners and the entries that name them (e2e)', () => {
         name: books.company.name,
       };
       expect(page.first.balances).toEqual([
-        { company, receivable: 0, payable: -20_000_000, unpostedVoucherCount: 1 },
+        {
+          company,
+          hasBalance: true,
+          receivable: 20_000_000,
+          payable: 0,
+          unpostedVoucherCount: 1,
+        },
       ]);
       expect(page.first.ifMerged).toMatchObject({
         unpostedVouchers: [{ voucherType: 'Phiếu kế toán', count: 1 }],
         postedVoucherCount: 1,
       });
       expect(page.second.balances).toEqual([
-        { company, receivable: 0, payable: 33_000_000, unpostedVoucherCount: 0 },
+        {
+          company,
+          hasBalance: true,
+          receivable: 0,
+          payable: 33_000_000,
+          unpostedVoucherCount: 0,
+        },
       ]);
       expect(page.second.ifMerged).toMatchObject({ unpostedVouchers: [], postedVoucherCount: 1 });
 
@@ -221,7 +237,13 @@ describe('Partners and the entries that name them (e2e)', () => {
       // QT-13.4: the balances of both are of the partner kept from now on.
       expect(merged.first.balances).toEqual([]);
       expect(merged.second.balances).toEqual([
-        { company, receivable: 0, payable: 13_000_000, unpostedVoucherCount: 1 },
+        {
+          company,
+          hasBalance: true,
+          receivable: 0,
+          payable: 13_000_000,
+          unpostedVoucherCount: 1,
+        },
       ]);
       await expect(partnersOf(draft.id)).resolves.toEqual([songHong.id, null]);
       await expect(partnersOf(posted.id)).resolves.toEqual([minhAn.id, null]);
@@ -305,9 +327,7 @@ describe('Partners and the entries that name them (e2e)', () => {
 
       expect(decision?.misaCompanies.map(({ id }) => id)).toEqual([books.company.id]);
       // QT-11.1 b: who holds no role at a company is only told that something is open elsewhere.
-      expect(second.balances).toEqual([
-        { company: null, receivable: null, payable: null, unpostedVoucherCount: null },
-      ]);
+      expect(second.balances).toEqual([{ company: null, hasBalance: null, ...HIDDEN }]);
     });
 
     it('either posts the draft first or moves it, whatever runs beside the other', async () => {
@@ -349,30 +369,109 @@ describe('Partners and the entries that name them (e2e)', () => {
       return partnerCompanyBalanceSchema.array().parse(reply.data);
     };
 
+    /** An account kept by partner, "Theo dõi đối tượng công nợ" on. */
+    const addPartnerAccount = (code: string): Promise<Account> =>
+      app.prisma.account.create({
+        data: {
+          code,
+          name: `Tài khoản ${code}`,
+          level: 1,
+          type: 'ASSET',
+          balanceNature: 'BOTH',
+          tracksPartner: true,
+        },
+      });
+
     it('shows the figures to an accountant there, the name to another role, neither to a stranger', async () => {
       const { minhAn, songHong } = books.partners;
       await save(consultingLines(books), true);
       const { id, code, name } = books.company;
       const manager = await registerAt(app, books.company, [CompanyRole.MANAGER]);
       const stranger = await registerAt(app, await createCompany(app), [CompanyRole.ACCOUNTANT]);
-      const hidden = { receivable: null, payable: null, unpostedVoucherCount: null };
 
       await expect(balancesOf(songHong.id)).resolves.toEqual([
         {
           company: { id, code, name },
+          hasBalance: true,
           receivable: 0,
           payable: 33_000_000,
           unpostedVoucherCount: 0,
         },
       ]);
       await expect(balancesOf(songHong.id, asActor(manager))).resolves.toEqual([
-        { company: { id, code, name }, ...hidden },
+        { company: { id, code, name }, hasBalance: true, ...HIDDEN },
       ]);
       await expect(balancesOf(songHong.id, asActor(stranger))).resolves.toEqual([
-        { company: null, ...hidden },
+        { company: null, hasBalance: null, ...HIDDEN },
       ]);
       await expect(balancesOf(minhAn.id)).resolves.toEqual([]);
       expect((await app.api.get(`/partners/${randomUUID()}/balances`, as())).status).toBe(404);
+    });
+
+    it('adds up each side over every account kept by partner, never one against the other', async () => {
+      const { songHong: partner } = books.partners;
+      const [receivable, otherPayable] = [
+        await addPartnerAccount('131'),
+        await addPartnerAccount('3388'),
+      ];
+      const ofPartner = { partnerId: partner.id };
+      await save(
+        [
+          lineOf(receivable, { debit: 42_000_000 }, ofPartner),
+          lineOf(books.accounts.payable, { credit: 44_000_000 }, ofPartner),
+          lineOf(otherPayable, { credit: 10_000_000 }, ofPartner),
+          lineOf(books.accounts.expense, { debit: 12_000_000 }),
+        ],
+        true,
+      );
+      // The same account on both sides is one balance: 42 less 12 on 131.
+      await save(
+        [
+          lineOf(books.accounts.expense, { debit: 12_000_000 }),
+          lineOf(receivable, { credit: 12_000_000 }, ofPartner),
+        ],
+        true,
+      );
+
+      await expect(balancesOf(partner.id)).resolves.toMatchObject([
+        { hasBalance: true, receivable: 30_000_000, payable: 54_000_000 },
+      ]);
+    });
+
+    it('counts an advance on the side it is open: the credit of 131 is payable', async () => {
+      const { minhAn: customer } = books.partners;
+      const receivable = await addPartnerAccount('131');
+      await save(
+        [
+          lineOf(books.accounts.expense, { debit: 5_000_000 }),
+          lineOf(receivable, { credit: 5_000_000 }, { partnerId: customer.id }),
+        ],
+        true,
+      );
+
+      await expect(balancesOf(customer.id)).resolves.toMatchObject([
+        { hasBalance: true, receivable: 0, payable: 5_000_000 },
+      ]);
+    });
+
+    it('tells drafts alone from a balance to a role without the figures (UC 4.8 1a)', async () => {
+      const { minhAn } = books.partners;
+      await save(paymentLines(books), false);
+      const manager = await registerAt(app, books.company, [CompanyRole.MANAGER]);
+      const { id, code, name } = books.company;
+
+      await expect(balancesOf(minhAn.id)).resolves.toEqual([
+        {
+          company: { id, code, name },
+          hasBalance: false,
+          receivable: 0,
+          payable: 0,
+          unpostedVoucherCount: 1,
+        },
+      ]);
+      await expect(balancesOf(minhAn.id, asActor(manager))).resolves.toEqual([
+        { company: { id, code, name }, hasBalance: false, ...HIDDEN },
+      ]);
     });
   });
 

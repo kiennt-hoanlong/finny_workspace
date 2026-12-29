@@ -1,12 +1,19 @@
 import { useTranslation } from 'react-i18next';
 
+import { ReadGateDialog } from '@/features/approval';
+import { getErrorTextKey, useKeptRead } from '@/lib';
+
+import { formatDeactivationWarning } from '../balance-format';
+import { usePartnerBalancesQuery } from '../hooks';
 import { PartnerConfirmDialog } from './partner-confirm-dialog';
+
+import type { IPartner } from '@finny/shared';
 
 import type { IPartnerConfirmDialogError } from './partner-confirm-dialog';
 
 interface IDeactivatePartnerDialogProps {
-  /** The partner's code, which the question names. */
-  code: string;
+  /** The question names its code, and warns of what it still has open. */
+  partner: Pick<IPartner, 'id' | 'code'>;
   /** The change was sent: the dialog waits for it. */
   isPending: boolean;
   error: IPartnerConfirmDialogError | null;
@@ -16,30 +23,47 @@ interface IDeactivatePartnerDialogProps {
 }
 
 /**
- * "Ngừng dùng đối tác DT00131?" (UC 4.8, step 1), with "Không" and "Ngừng dùng", whose button keeps
- * the primary colour: it is none of the red ones of FIN-03. `usePartnerStatusAction` sends the
- * change.
+ * "Ngừng dùng đối tác DT00131?" (UC 4.8, step 1), with "Không" and "Ngừng dùng". What the partner
+ * has open is read first, each time the question opens: with a balance or a draft left somewhere it
+ * is a warning, and the button reads "Vẫn ngừng dùng" (1a, QT-11.1). Either way the button keeps the
+ * primary colour: it is none of the red ones of FIN-03. `usePartnerStatusAction` sends the change.
  */
 export const DeactivatePartnerDialog = ({
-  code,
+  partner,
   isPending,
   error,
   onConfirm,
   onCancel,
 }: IDeactivatePartnerDialogProps) => {
   const { t } = useTranslation('partner');
+  const balances = useKeptRead(usePartnerBalancesQuery(partner.id));
+  const title = t('detail.deactivateTitle', { code: partner.code });
+  const cancelLabel = t('detail.confirmNo');
 
+  if (!balances.data) {
+    return (
+      <ReadGateDialog
+        closeLabel={cancelLabel}
+        describeError={(readError) => t(getErrorTextKey(readError), { ns: 'common' })}
+        onClose={onCancel}
+        reads={[balances]}
+        title={title}
+      />
+    );
+  }
+
+  const warning = formatDeactivationWarning(balances.data, t);
   return (
     <PartnerConfirmDialog
-      cancelLabel={t('detail.confirmNo')}
-      confirmLabel={t('detail.deactivate')}
-      description={t('detail.deactivateDescription')}
+      cancelLabel={cancelLabel}
+      confirmLabel={t(warning === null ? 'detail.deactivate' : 'detail.deactivateAnyway')}
+      description={warning ?? t('detail.deactivateDescription')}
       error={error}
       isPending={isPending}
       onCancel={onCancel}
       onConfirm={onConfirm}
       pendingLabel={t('form.saving')}
-      title={t('detail.deactivateTitle', { code })}
+      title={title}
     />
   );
 };

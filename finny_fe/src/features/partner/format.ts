@@ -6,7 +6,7 @@ import {
   partnerTaxCodeProblem,
 } from '@finny/shared';
 
-import { formatVnd, getErrorTextKey, isApiError } from '@/lib';
+import { getErrorTextKey, isApiError } from '@/lib';
 import { formatVnNumber } from '@mindra-ui';
 
 import type {
@@ -14,7 +14,6 @@ import type {
   ICodedRef,
   IFindPartnerDuplicatesInput,
   IPartner,
-  IPartnerCompanyBalance,
   IPartnerDuplicateSuggestion,
   IPartnerMergeSuggestionSummary,
   IPartnerSearchMatch,
@@ -46,45 +45,6 @@ export const formatPartnerMergeBasis = (
   signals.length > 0
     ? signals.map((signal) => t(`merge.signal.${signal}`)).join(', ')
     : t(`merge.basisByOrigin.${origin}`);
-
-/**
- * Label of a line of "Công nợ hiện tại" on the compare page: the company the balance is at,
- * "Công nợ hiện tại tại Hoàn Long". `null`: the line of the companies where the user holds no
- * role, which the API does not name.
- */
-export const formatPartnerBalanceLabel = (companyName: string | null, t: TTranslate): string =>
-  companyName === null
-    ? t('merge.compare.balance')
-    : t('merge.compare.balanceAt', { company: companyName });
-
-/** An amount or a count to show: neither hidden (`null`) nor nothing (0). */
-const isOpen = (value: number | null): value is number => value !== null && value !== 0;
-
-/**
- * Value of a line of "Công nợ hiện tại" (QT-11.1 b, c): what is open there, "Phải thu 15.000.000 đ ·
- * 2 chứng từ chưa ghi sổ". At a company where the user is no accountant the API hides the figures,
- * so the line only says something is open; the companies where they hold no role share one line.
- */
-export const formatPartnerBalanceValue = (
-  { company, receivable, payable, unpostedVoucherCount }: IPartnerCompanyBalance,
-  t: TTranslate,
-): string => {
-  if (company === null) return t('merge.compare.balanceElsewhere');
-  if (receivable === null && payable === null && unpostedVoucherCount === null) {
-    return t('merge.compare.balanceHidden', { company: company.name });
-  }
-  const parts = [
-    isOpen(receivable) ? t('merge.compare.receivable', { amount: formatVnd(receivable, t) }) : '',
-    isOpen(payable) ? t('merge.compare.payable', { amount: formatVnd(payable, t) }) : '',
-    isOpen(unpostedVoucherCount)
-      ? t('merge.compare.unpostedVouchers', {
-          count: unpostedVoucherCount,
-          total: formatVnNumber(unpostedVoucherCount, 0),
-        })
-      : '',
-  ].filter(Boolean);
-  return parts.length > 0 ? parts.join(' · ') : t('merge.compare.nothing');
-};
 
 /**
  * "Chứng từ chưa ghi sổ sẽ chuyển": how many in all, then how many of each type, "2 (chứng từ chi

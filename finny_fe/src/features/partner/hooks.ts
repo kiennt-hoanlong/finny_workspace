@@ -11,6 +11,7 @@ import {
   updatePartner,
 } from './api';
 import {
+  partnerBalanceListOptions,
   partnerCodeChangeKeys,
   partnerDetailOptions,
   partnerGroupKeys,
@@ -26,6 +27,9 @@ const CHANGED_CODES = [
 ] as const;
 
 export const usePartnerQuery = (id: string) => useQuery(partnerDetailOptions(id));
+
+/** What "Ngừng dùng" warns of (UC 4.8 1a). */
+export const usePartnerBalancesQuery = (id: string) => useQuery(partnerBalanceListOptions(id));
 
 export const useUpdatePartnerMutation = () => {
   const queryClient = useQueryClient();

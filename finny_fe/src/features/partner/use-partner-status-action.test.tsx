@@ -55,11 +55,11 @@ const StatusOnPage = ({ partner }: { partner: IPartner }) => {
       />
       {status.isDialogOpen ? (
         <DeactivatePartnerDialog
-          code={partner.code}
           error={status.deactivateError}
           isPending={status.isDeactivating}
           onCancel={status.closeDialog}
           onConfirm={status.deactivate}
+          partner={partner}
         />
       ) : null}
     </>
@@ -129,6 +129,10 @@ const servePartner = (initial: IPartner) => {
 const renderPage = (locale: 'en' | 'vi' = 'en') =>
   renderWithProviders(<PartnerPage />, { route: '/catalogs/partners/pt-1', locale });
 
+/** The question "Ngừng dùng" asks: until what the partner has open is read, it says nothing. */
+const findQuestion = async (): Promise<HTMLElement> =>
+  screen.findByRole('dialog', { description: /./ });
+
 describe('usePartnerStatusAction', () => {
   beforeEach(() => {
     stubViewportWidth(1440);
@@ -145,7 +149,8 @@ describe('usePartnerStatusAction', () => {
     renderPage('vi');
 
     await user.click(await screen.findByRole('button', { name: 'Ngừng dùng' }));
-    const dialog = screen.getByRole('dialog', { name: 'Ngừng dùng đối tác NCC0001?' });
+    const dialog = await findQuestion();
+    expect(dialog).toHaveAccessibleName('Ngừng dùng đối tác NCC0001?');
     expect(dialog).toHaveAccessibleDescription('Đối tác sẽ không chọn được trên chứng từ mới');
     expect(within(dialog).getByRole('button', { name: 'Không' })).toBeEnabled();
     expect(backend.bodies).toEqual([]);
@@ -208,7 +213,7 @@ describe('usePartnerStatusAction', () => {
     renderPage();
 
     await user.click(await screen.findByRole('button', { name: 'Stop using' }));
-    await user.click(screen.getByRole('button', { name: 'No' }));
+    await user.click(within(await findQuestion()).getByRole('button', { name: 'No' }));
 
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(backend.bodies).toEqual([]);
@@ -305,7 +310,7 @@ describe('usePartnerStatusAction', () => {
       renderPage();
 
       await user.click(await screen.findByRole('button', { name: 'Stop using' }));
-      const dialog = screen.getByRole('dialog');
+      const dialog = await findQuestion();
       await user.click(within(dialog).getByRole('button', { name: 'Stop using' }));
 
       const callout = await within(dialog).findByRole('alert');
@@ -318,7 +323,7 @@ describe('usePartnerStatusAction', () => {
       // Asked again, the dialog no longer shows the last failure.
       await user.click(within(dialog).getByRole('button', { name: 'No' }));
       await user.click(screen.getByRole('button', { name: 'Stop using' }));
-      expect(within(screen.getByRole('dialog')).queryByRole('alert')).not.toBeInTheDocument();
+      expect(within(await findQuestion()).queryByRole('alert')).not.toBeInTheDocument();
     });
 
     it('shows why "Dùng lại" failed under the title row, above the notice', async () => {
@@ -360,7 +365,7 @@ describe('usePartnerStatusAction', () => {
         code: EApiErrorCode.PartnerMerged,
         mentions: ['NCC0001', 'DT00125'],
       };
-      const dialog = screen.getByRole('dialog');
+      const dialog = await findQuestion();
       await user.click(within(dialog).getByRole('button', { name: 'Stop using' }));
 
       expect(await within(dialog).findByRole('alert')).toHaveTextContent(
@@ -386,7 +391,7 @@ describe('usePartnerStatusAction', () => {
         name: 'Công ty CP Giấy An Phát',
         updatedAt: '2027-01-12T03:05:00.000Z',
       };
-      const dialog = screen.getByRole('dialog');
+      const dialog = await findQuestion();
       await user.click(within(dialog).getByRole('button', { name: 'Ngừng dùng' }));
 
       const callout = await within(dialog).findByRole('alert');

@@ -74,11 +74,11 @@ const PartnerDetail = ({ partner }: IPartnerDetailProps) => {
       ) : null}
       {status.isDialogOpen ? (
         <DeactivatePartnerDialog
-          code={partner.code}
           error={status.deactivateError}
           isPending={status.isDeactivating}
           onCancel={status.closeDialog}
           onConfirm={status.deactivate}
+          partner={partner}
         />
       ) : null}
       {deletion.isDialogOpen ? (

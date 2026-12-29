@@ -2,13 +2,9 @@ import { useTranslation } from 'react-i18next';
 
 import { cn } from '@mindra-ui';
 
+import { formatPartnerBalanceLabel, formatPartnerBalanceValue } from '../balance-format';
 import { formatBankAccount } from '../bank-account-format';
-import {
-  formatPartnerBalanceLabel,
-  formatPartnerBalanceValue,
-  formatPartnerLabel,
-  formatPartnerRoles,
-} from '../format';
+import { formatPartnerLabel, formatPartnerRoles } from '../format';
 import styles from './partner-merge-card.module.css';
 import { PartnerSectionCard } from './partner-section-card';
 

@@ -63,6 +63,13 @@ const inTitleRow = () => {
   return within(row);
 };
 
+/** The question "Ngừng dùng" asks, once what the partner has open is read: nothing by default. */
+const findStopQuestion = async (): Promise<HTMLElement> =>
+  screen.findByRole('dialog', {
+    name: 'Ngừng dùng đối tác NCC0001?',
+    description: 'Đối tác sẽ không chọn được trên chứng từ mới',
+  });
+
 const getActionNames = (): (string | null)[] =>
   [...inTitleRow().queryAllByRole('link'), ...inTitleRow().queryAllByRole('button')].map(
     (action) => action.textContent,
@@ -98,8 +105,7 @@ describe('"Ngừng dùng" and "Xóa" on the partner page (UC 4.3 step 4, UC 4.8)
     expect(screen.queryByText('Đối tác đang Ngừng dùng')).not.toBeInTheDocument();
 
     await user.click(inTitleRow().getByRole('button', { name: 'Ngừng dùng' }));
-    const question = screen.getByRole('dialog', { name: 'Ngừng dùng đối tác NCC0001?' });
-    expect(question).toHaveAccessibleDescription('Đối tác sẽ không chọn được trên chứng từ mới');
+    const question = await findStopQuestion();
     await user.click(within(question).getByRole('button', { name: 'Ngừng dùng' }));
 
     expect(await screen.findByText('Đã ngừng dùng đối tác NCC0001')).toBeVisible();
@@ -118,7 +124,7 @@ describe('"Ngừng dùng" and "Xóa" on the partner page (UC 4.3 step 4, UC 4.8)
     const user = userEvent.setup();
     await openPage();
     await user.click(inTitleRow().getByRole('button', { name: 'Ngừng dùng' }));
-    const question = screen.getByRole('dialog', { name: 'Ngừng dùng đối tác NCC0001?' });
+    const question = await findStopQuestion();
     server.use(
       http.get('*/partners/:id', () =>
         HttpResponse.json({ ...partnerFixture, status: EPartnerStatus.Inactive }),

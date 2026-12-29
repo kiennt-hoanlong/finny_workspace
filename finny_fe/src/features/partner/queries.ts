@@ -6,6 +6,7 @@ import { isApiError, isWorkingCompanyChanging, KEPT_AFTER_WRITE } from '@/lib';
 import {
   getBanks,
   getInternalCompanies,
+  getPartnerBalances,
   getPartnerBankAccounts,
   getPartnerById,
   getPartnerCodeChangeById,
@@ -41,6 +42,7 @@ export const partnerKeys = {
   lists: () => [...partnerKeys.all, 'list'] as const,
   list: (filter: IPartnerListQuery) => [...partnerKeys.lists(), filter] as const,
   detail: (id: string) => [...partnerKeys.all, 'detail', id] as const,
+  balances: (id: string) => [...partnerKeys.all, 'balances', id] as const,
   bankAccounts: (id: string) => [...partnerKeys.all, 'bank-accounts', id] as const,
   companySettings: (id: string) => [...partnerKeys.all, 'company-settings', id] as const,
   /** Under the partner's keys: whatever is done to the partner reads it again. */
@@ -66,6 +68,15 @@ export const partnerListOptions = (filter: IPartnerListQuery) =>
 
 export const partnerDetailOptions = (id: string) =>
   queryOptions({ queryKey: partnerKeys.detail(id), queryFn: async () => getPartnerById(id) });
+
+export const partnerBalanceListOptions = (id: string) =>
+  queryOptions({
+    queryKey: partnerKeys.balances(id),
+    queryFn: async () => getPartnerBalances(id),
+    // Every posting moves them: the question that shows them reads them each time it opens.
+    staleTime: 0,
+    gcTime: 0,
+  });
 
 export const partnerGroupListOptions = (filter: IPartnerGroupListQuery) =>
   queryOptions({
