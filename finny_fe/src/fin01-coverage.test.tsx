@@ -324,6 +324,39 @@ describe('a check answered late never opens over something else', () => {
     expect(await findDialog('Được kiêm nhiệm')).toBeInTheDocument();
   });
 
+  it('TC-09 E86 "Gửi đề nghị" and "Vẫn gửi" keep their words and show that they wait', async () => {
+    const expectWaiting = async (form: HTMLElement, name: string): Promise<void> => {
+      const button = await within(form).findByRole('button', { name, busy: true });
+      expect(button).toBeDisabled();
+      expect(button).toHaveTextContent(name);
+      expect(button.querySelector('[aria-hidden="true"]')).toBeInTheDocument();
+    };
+    serveDocument();
+    const answerFirst = holdCheck();
+    openPage(PROFILE);
+    const form = await fillRequest();
+    const send = within(form).getByRole('button', { name: 'Gửi đề nghị' });
+    expect(send).not.toHaveAttribute('aria-busy', 'true');
+    expect(send.querySelector('[aria-hidden="true"]')).not.toBeInTheDocument();
+
+    await userEvent.click(send);
+    await expectWaiting(form, 'Gửi đề nghị');
+
+    answerFirst(
+      HttpResponse.json(
+        { code: 'PAYROLL_ACCOUNT_IN_USE', mentions: ['NV012', 'Mindra'] },
+        { status: 409 },
+      ),
+    );
+    const sendAnyway = await within(form).findByRole('button', { name: 'Vẫn gửi' });
+    const answerSecond = holdCheck();
+    await userEvent.click(sendAnyway);
+    await expectWaiting(form, 'Vẫn gửi');
+
+    answerSecond(new HttpResponse(null, { status: 204 }));
+    expect(await findDialog('Xác nhận bằng mật khẩu')).toBeInTheDocument();
+  });
+
   describe('Esc on a warning goes back to the form, as "Sửa lại" (TC-09 E84)', () => {
     const expectBackToForm = async (form: HTMLElement): Promise<void> => {
       await userEvent.keyboard('{Escape}');

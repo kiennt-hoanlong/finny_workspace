@@ -114,3 +114,25 @@
   outline: var(--mindra-border-width-2) solid var(--mindra-ring);
   outline-offset: var(--mindra-border-width-2);
 }
+
+/* The request is on its way: a ring beside the words of the button. */
+.waiting {
+  width: 1em;
+  height: 1em;
+  border: var(--mindra-border-width-2) solid var(--mindra-primary-foreground);
+  border-inline-end-color: transparent;
+  border-radius: var(--mindra-radius-full);
+  animation: turn 1s linear infinite;
+}
+
+@keyframes turn {
+  to {
+    transform: rotate(1turn);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .waiting {
+    animation: none;
+  }
+}

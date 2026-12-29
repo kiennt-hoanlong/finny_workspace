@@ -95,6 +95,10 @@ export const PayrollRequestDialog = ({
     Object.keys(refused).length > 0 || getUploadRefusal(send.failure) !== null;
   const refusalText = isSaidElsewhere ? null : refusal(send.failure);
   const fields = { form, errorOf };
+  /** Beside the words of the button pressed, which stay (dòng 17). */
+  const waitingSign = send.isPending ? (
+    <span aria-hidden="true" className={styles.waiting} />
+  ) : null;
 
   return (
     <>
@@ -121,16 +125,19 @@ export const PayrollRequestDialog = ({
             <Button onClick={goBack} type="button" variant="outline">
               {warning ? t('action.fixAgain') : t('action.cancel')}
             </Button>
-            {warning ? (
+            {warning || send.isSendingAnyway ? (
               <Button
+                aria-busy={send.isPending}
                 disabled={send.isPending}
                 onClick={form.handleSubmit(send.sendAnyway)}
                 type="button"
               >
+                {waitingSign}
                 {t('action.sendAnyway')}
               </Button>
             ) : (
-              <Button disabled={send.isPending} type="submit">
+              <Button aria-busy={send.isPending} disabled={send.isPending} type="submit">
+                {waitingSign}
                 {t('action.send')}
               </Button>
             )}
