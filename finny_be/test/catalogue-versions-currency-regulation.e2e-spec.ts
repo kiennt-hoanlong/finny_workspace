@@ -9,12 +9,12 @@ import {
 } from '@finny/shared';
 import { CompanyRole } from '@prisma/client';
 import { z } from 'zod';
-import { grantRole, IGroup, registerAt, setUpGroup } from './support/actors';
+import { grantRole, IGroup, openSession, registerAt, setUpGroup } from './support/actors';
 import { IReply, uploadFile } from './support/api';
 import { ITestApp, startApp } from './support/app';
 import { resetDatabase } from './support/database';
 import { BLANK_PDF, composePdf } from './support/documents';
-import { mentionsSchema } from './support/schemas';
+import { mentionsSchema, userDetailSchema } from './support/schemas';
 import { versionOf } from './support/versions';
 
 const IP = '203.0.113.125';
@@ -517,6 +517,35 @@ describe('Currencies, default accounts and regulations changed since they were r
     expect(refusalOf(await edit(ktt2, subject, subject.one, read))).toEqual(
       changedBy(record, subject, ktt1),
     );
+    expect(await linesOf(subject.id)).toBe(1);
+  });
+
+  it('R154 names whoever saved it as they are called now, and with their role once locked', async () => {
+    const record = records['Loại tiền'];
+    if (!record) throw new Error('no currency');
+    const { subject, read } = await openRead(record);
+    expect((await edit(ktt2, subject, subject.one, read)).status).toBe(200);
+    const { token, companyId } = await openSession(app, group.people.administrator.email, {
+      ip: IP,
+      companyId: group.hoanLong.id,
+    });
+    const admin = { token, companyId, ip: IP };
+    const path = `/users/${ktt2.userId}`;
+
+    const { email, phone, defaultCompanyId, updatedAt } = userDetailSchema.parse(
+      (await app.api.get(path, admin)).data,
+    );
+    const name = 'Phạm Thị Hai Mới';
+    const renamed = await app.api.patch(path, {
+      ...admin,
+      body: { email, name, phone, defaultCompanyId, updatedAt },
+    });
+    expect(renamed.status).toBe(200);
+    const named = changedBy(record, subject, { ...ktt2, name });
+    expect(refusalOf(await edit(ktt1, subject, subject.two, read))).toEqual(named);
+
+    expect((await app.api.post(`${path}/lock`, admin)).status).toBeLessThan(300);
+    expect(refusalOf(await edit(ktt1, subject, subject.two, read))).toEqual(named);
     expect(await linesOf(subject.id)).toBe(1);
   });
 

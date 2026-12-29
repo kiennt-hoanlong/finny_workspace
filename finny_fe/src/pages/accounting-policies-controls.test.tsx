@@ -16,6 +16,7 @@ import {
   makeFiscalYear,
   mindraFixture,
   renderFin02App,
+  sendEvidenceTwice,
   server,
   stubModalDialogs,
 } from '@/test-utils';
@@ -241,6 +242,21 @@ describe('Chính sách kế toán, tham số và lựa chọn của Tổng giám
       // The row is read again.
       await waitFor(async () => expect(buttonsOf(await rowOf(LOCK_DAY))).toEqual(['Sửa']));
     });
+  });
+
+  it('X1 "Gửi" of a parameter again after no answer: one file, named the same', async () => {
+    open();
+    const dialog = await openDialog(LOCK_DAY);
+    await retype(dialog, 'Giá trị mới', '15');
+    await press('Lưu', dialog);
+    const { bodies, countUploads } = await sendEvidenceTwice(
+      ['patch', '/control-settings/parameters/:key'],
+      () => HttpResponse.json(makeSettings()),
+    );
+
+    expect(bodies[0]).toMatchObject({ value: 15, evidenceFileIds: ['f-1'] });
+    expect(bodies[1]).toEqual(bodies[0]);
+    expect(countUploads()).toBe(1);
   });
 
   describe('who has "Sửa" and "Rút đề nghị" of a parameter (4a, 3b, QT-83 c2, QT-16.2 a)', () => {

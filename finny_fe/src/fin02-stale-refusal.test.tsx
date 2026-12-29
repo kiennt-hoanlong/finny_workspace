@@ -285,48 +285,42 @@ describe('what the backend said of an earlier "Lưu" of FIN-02 (FIN-01 mục 6 d
     await waitFor(() => expect(within(form).queryByText(sentence)).not.toBeInTheDocument());
   });
 
-  it.each(['before', 'after'])(
-    'US-03 R139 a refused save of a voucher type stays told of, an earlier save answered %s it',
-    async (order) => {
-      const answers: ((response: Response) => void)[] = [];
-      renderRefusing(`/catalogs/voucher-types/${FIN02_VOUCHER_TYPE.id}`);
-      server.use(
-        http.patch(
-          '*/api/backend/voucher-types/:id',
-          async () =>
-            new Promise<Response>((resolve) => {
-              answers.push(resolve);
-            }),
-        ),
-      );
-      const edit = async (count: number): Promise<void> => {
-        const [button] = await screen.findAllByRole('button', { name: 'Sửa' });
-        if (button) await userEvent.click(button);
-        await userEvent.type(await screen.findByLabelText('Tên loại chứng từ'), '9');
-        await userEvent.click(screen.getByRole('button', { name: /^Lưu/ }));
-        await waitFor(() => expect(answers).toHaveLength(count));
-      };
-      const saved = (): void => answers[0]?.(HttpResponse.json(FIN02_VOUCHER_TYPE));
-      const refused = (): void =>
-        answers[1]?.(
-          HttpResponse.json(
-            { code: EApiErrorCode.BadRequest, message: 'English' },
-            { status: 400 },
-          ),
-        );
-      await edit(1);
-      await userEvent.click(screen.getByRole('button', { name: 'Hủy' }));
-      await userEvent.click(await screen.findByRole('button', { name: 'Vẫn rời đi' }));
-      await edit(2);
+  // The second save waits for the answer to the first (US-08 E67), so it is always answered last.
+  it('US-03 R139 a refused save of a voucher type stays told of after an earlier one was saved', async () => {
+    const answers: ((response: Response) => void)[] = [];
+    renderRefusing(`/catalogs/voucher-types/${FIN02_VOUCHER_TYPE.id}`);
+    server.use(
+      http.patch(
+        '*/api/backend/voucher-types/:id',
+        async () =>
+          new Promise<Response>((resolve) => {
+            answers.push(resolve);
+          }),
+      ),
+    );
+    const beginEdit = async (): Promise<void> => {
+      const [button] = await screen.findAllByRole('button', { name: 'Sửa' });
+      if (button) await userEvent.click(button);
+      await userEvent.type(await screen.findByLabelText('Tên loại chứng từ'), '9');
+    };
+    const save = () => screen.getByRole('button', { name: /^Lưu/ });
+    await beginEdit();
+    await userEvent.click(save());
+    await waitFor(() => expect(answers).toHaveLength(1));
+    await userEvent.click(screen.getByRole('button', { name: 'Hủy' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Vẫn rời đi' }));
+    await beginEdit();
+    expect(save()).toBeDisabled();
 
-      if (order === 'before') saved();
-      else refused();
-      await (order === 'before' ? screen.findByText(/^Đã lưu/) : screen.findByText(REFUSAL));
-      if (order === 'before') refused();
-      else saved();
+    answers[0]?.(HttpResponse.json(FIN02_VOUCHER_TYPE));
+    expect(await screen.findByText(/^Đã lưu/)).toBeInTheDocument();
+    await waitFor(() => expect(save()).toBeEnabled());
+    await userEvent.click(save());
+    await waitFor(() => expect(answers).toHaveLength(2));
+    answers[1]?.(
+      HttpResponse.json({ code: EApiErrorCode.BadRequest, message: 'English' }, { status: 400 }),
+    );
 
-      if (order === 'after') await screen.findByText(/^Đã lưu/);
-      expect(await screen.findByText(REFUSAL)).toBeInTheDocument();
-    },
-  );
+    expect(await screen.findByText(REFUSAL)).toBeInTheDocument();
+  });
 });

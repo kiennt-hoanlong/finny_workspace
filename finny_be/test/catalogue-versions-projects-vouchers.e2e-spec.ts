@@ -1,4 +1,14 @@
-import { EApiErrorCode, EAuditAction, EAuditObjectType, EAuditSource } from '@finny/shared';
+import {
+  composePermissionCode,
+  EApiErrorCode,
+  EAuditAction,
+  EAuditModule,
+  EAuditObjectType,
+  EAuditSource,
+  ECatalogStatus,
+  ECompanyStatus,
+  EPermissionAction,
+} from '@finny/shared';
 import { CompanyRole, OutboxStatus } from '@prisma/client';
 import { z } from 'zod';
 import { composeSystemAuditContext } from '../src/common/decorators/audit-context.decorator';
@@ -9,6 +19,7 @@ import { IReply } from './support/api';
 import { ITestApp, startApp } from './support/app';
 import { resetDatabase } from './support/database';
 import { mergeThroughSuggestion } from './support/merge';
+import { holdRows } from './support/overlap';
 import { mentionsSchema } from './support/schemas';
 import { versionOf } from './support/versions';
 
@@ -547,6 +558,54 @@ describe('Projects and voucher types changed since they were read (e2e, FIN-01 m
       expect([reply.status, reply.code]).toEqual([404, EApiErrorCode.NotFound]);
     });
 
+    it.each([
+      [
+        'the role lost the cells "Sửa" and "Xóa"',
+        EApiErrorCode.PermissionDenied,
+        () =>
+          app.prisma.rolePermission.deleteMany({
+            where: {
+              role: CHIEF_ACCOUNTANT,
+              permissionCode: {
+                in: [EPermissionAction.Update, EPermissionAction.Delete].map((action) =>
+                  composePermissionCode(EAuditModule.Fin02, action),
+                ),
+              },
+            },
+          }),
+      ],
+      [
+        'the company stopped',
+        EApiErrorCode.CompanyInactive,
+        () =>
+          app.prisma.company.update({
+            where: { id: group.hoanLong.id },
+            data: { status: ECompanyStatus.Inactive },
+          }),
+      ],
+    ])('TC-07 R78 %s: refused without a word of who saved it since', async (_why, code, happen) => {
+      const subject = await addProject();
+      const v0 = await read(subject);
+      await done(save(ktt2, subject, subject.bodyOf('Hai'), v0));
+      const saved = await app.prisma.project.findUniqueOrThrow({ where: { id: subject.id } });
+      await happen();
+
+      for (const reply of [
+        await save(ktt1, subject, subject.bodyOf('Một'), v0),
+        await move(ktt1, subject, 'close', v0),
+        await remove(ktt1, subject, v0),
+      ]) {
+        expect([reply.status, reply.code]).toEqual([403, code]);
+        const told = JSON.stringify(reply.body);
+        expect(told).not.toContain(ktt2.name);
+        expect(told).not.toContain(await lastLineAt(subject));
+      }
+      expect(await app.prisma.project.findUniqueOrThrow({ where: { id: subject.id } })).toEqual(
+        saved,
+      );
+      expect(await linesOf(subject)).toHaveLength(2);
+    });
+
     it('TC-07 R76 a sub item gone with its project names who deleted the project', async () => {
       const subject = await addSubItem();
       const { project } = subject;
@@ -656,6 +715,23 @@ describe('Projects and voucher types changed since they were read (e2e, FIN-01 m
         RecordChanged,
         [subject.kind, ...subject.names, '', '', await lastLineAt(subject)],
       ]);
+    });
+
+    it('TC-08 E81 a stop behind a posting that holds the type too long answers LEDGER_BUSY', async () => {
+      const subject = await addType();
+      const v0 = await read(subject);
+      const letGo = await holdRows(
+        app,
+        (tx) => tx.$queryRaw`SELECT "id" FROM "voucher_types" WHERE "id" = ${subject.id} FOR SHARE`,
+      );
+
+      const busy = await quietly(() => move(ktt1, subject, 'deactivate', v0));
+      await letGo();
+
+      expect([busy.status, busy.code]).toEqual([409, EApiErrorCode.LedgerBusy]);
+      // The reading is still good: the same press goes through once the posting is done.
+      const stopped = await done(move(ktt1, subject, 'deactivate', v0));
+      expect(stopped.data).toMatchObject({ status: ECatalogStatus.Inactive });
     });
 
     it('an edit of a rule leaves the version of its type alone', async () => {

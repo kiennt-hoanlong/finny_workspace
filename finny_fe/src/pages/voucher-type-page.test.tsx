@@ -420,6 +420,56 @@ describe('Loại chứng từ, the detail (FIN-02 UC 4.10 bước 2 to 6)', () =
         await waitFor(() => expect(versionsOf(page.db.bodies)).toEqual([TU.updatedAt, V2]));
       });
 
+      it.each(['Vẫn lưu', 'Khai báo quy chế'])(
+        'E79 refused at once, or on "%s" of 3b: stays on the form, and a new "Sửa" is saved',
+        async (choice) => {
+          const page = renderType(TU);
+          const answers = [
+            changed(),
+            refuse(EApiErrorCode.VoucherTypeRegulationMissing, ['0', 'Hoàn Long']),
+            changed(),
+          ];
+          const theirs = { ...TU, name: 'Của người khác', updatedAt: V1 };
+          answerSaves(
+            page.db,
+            () => answers.shift() ?? HttpResponse.json({ ...theirs, updatedAt: V2 }),
+          );
+          const expectStillHere = async () => {
+            expect(await screen.findByText(/^Loại chứng từ TU đã được/)).toBeInTheDocument();
+            expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+            expect(screen.getByLabelText(NAME)).toHaveValue('Của tôi');
+            expect(screen.getByLabelText(NAME)).toBeEnabled();
+            expect(page.router.state.location.pathname).toBe(`${LIST}/vt-tu`);
+          };
+          await pressEdit();
+          await rename('Của tôi');
+          await press('Lưu');
+          await expectStillHere();
+          await choose('Mẫu tự thiết kế', 'Có');
+          await press('Lưu');
+          await press(choice, await screen.findByRole('dialog', { name: HELD }));
+          await expectStillHere();
+
+          await readAgain(page, theirs);
+          await press('Hủy');
+          await press('Vẫn rời đi', await screen.findByRole('dialog'));
+          await pressEdit();
+          expect(screen.getByLabelText(NAME)).toHaveValue('Của người khác');
+          expect(screen.getByRole('combobox', { name: 'Mẫu tự thiết kế' })).toHaveTextContent(
+            'Không',
+          );
+          await press('Lưu');
+
+          expect(await screen.findByText('Đã lưu loại chứng từ TU')).toBeInTheDocument();
+          expect(versionsOf(page.db.bodies)).toEqual([
+            TU.updatedAt,
+            TU.updatedAt,
+            TU.updatedAt,
+            V1,
+          ]);
+        },
+      );
+
       it('H54 is the same when 3b sends the save again', async () => {
         const page = renderType(TU);
         const answers = [

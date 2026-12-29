@@ -67,6 +67,32 @@ describe('findStaleRecordText (FIN-01 mục 6 dòng 7)', () => {
     );
   });
 
+  it('US-03 E150 says all of it in English, names and roles included', () => {
+    const tEnglish = createI18n('en').getFixedT('en', 'common');
+    const describeRole = (detail: string): string => (detail === 'CASH' ? 'Cash' : detail);
+    const say = (code: EApiErrorCode, mentions: string[]) =>
+      findStaleRecordText(refusal(code, mentions), tEnglish, describeRole);
+    const CURRENCY = ['CURRENCY', 'USD', ''];
+    const RULE = ['VOUCHER_ATTACHMENT_RULE', 'PC', 'Hoàn Long'];
+    const DEFAULT = ['DEFAULT_ACCOUNT', 'PC', 'CASH'];
+
+    expect(say(RecordChanged, [...CURRENCY, ...WHO])).toBe(
+      'Currency USD was changed by Trần Thị B, Chief accountant, at 10:05 12/01/2027. Reload the page to see the latest version',
+    );
+    expect(say(RecordChanged, [...CURRENCY, '', '', AT])).toBe(
+      'Currency USD was changed by the system at 10:05 12/01/2027. Reload the page to see the latest version',
+    );
+    expect(say(RecordRemoved, [...RULE, ...WHO])).toBe(
+      'The attachment rule of voucher type PC at Hoàn Long was deleted by Trần Thị B, Chief accountant, at 10:05 12/01/2027. Reload the page',
+    );
+    expect(say(RecordRemoved, [...RULE, 'Trần Thị B', '', AT])).toBe(
+      'The attachment rule of voucher type PC at Hoàn Long was deleted by Trần Thị B at 10:05 12/01/2027. Reload the page',
+    );
+    expect(say(RecordChangedByYou, [...DEFAULT, AT])).toBe(
+      'You just changed the default account of PC, line Cash in another browser tab at 10:05 12/01/2027. Reload the page to see the latest version',
+    );
+  });
+
   it('says it in common words when nothing tells who and when', () => {
     expect(textOf(RecordChanged, ['PROJECT', 'DA-01', ''])).toBe(tCommon('error.changedSinceRead'));
   });
