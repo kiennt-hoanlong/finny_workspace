@@ -241,6 +241,13 @@ describe('EntryCorrectionActions, "Hủy bút toán"', () => {
   });
 
   it('cuts a reason pasted past 1.000 characters, and sends none longer (MSG-CHUNG-20, 21)', async () => {
+    let sent = 0;
+    server.use(
+      http.post('*/journal-entries/:id/cancel', () => {
+        sent += 1;
+        return HttpResponse.json(entry);
+      }),
+    );
     const dialog = await openCancel();
     const reason = within(dialog).getByLabelText('Lý do');
 
@@ -260,6 +267,7 @@ describe('EntryCorrectionActions, "Hủy bút toán"', () => {
 
     expect(await within(dialog).findByText('Lý do tối đa 1.000 ký tự. Hãy rút gọn')).toBeVisible();
     expect(reason).toHaveAccessibleDescription('Lý do tối đa 1.000 ký tự. Hãy rút gọn');
+    expect(sent).toBe(0);
   });
 
   it('cancels with the version read and the reason given, then says so', async () => {

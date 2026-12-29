@@ -1,4 +1,4 @@
-import { EJournalEntryStatus } from '@finny/shared';
+import { EJournalEntryStatus, sumDong } from '@finny/shared';
 import { useTranslation } from 'react-i18next';
 
 import { Card, cn } from '@mindra-ui';
@@ -14,9 +14,8 @@ import type { IEntrySlotProps } from './entry-detail-slots';
 const linesNote = (entry: IEntrySlotProps['entry'], t: TFunction<'journalBook'>): string | null => {
   if (entry.status === EJournalEntryStatus.Cancelled) return t('entry.lines.readOnly');
   if (entry.status === EJournalEntryStatus.Reversed) return t('entry.lines.kept');
-  const debit = entry.lines.reduce((sum, line) => sum + line.debit, 0);
-  const credit = entry.lines.reduce((sum, line) => sum + line.credit, 0);
-  return debit === credit ? t('entry.lines.balanced') : null;
+  const difference = sumDong(entry.lines.map(({ debit, credit }) => debit - credit));
+  return difference === 0n ? t('entry.lines.balanced') : null;
 };
 
 interface IEntryLinesCardProps extends IEntrySlotProps {

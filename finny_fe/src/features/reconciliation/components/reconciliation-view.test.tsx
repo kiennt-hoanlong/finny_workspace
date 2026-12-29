@@ -208,6 +208,12 @@ describe('ReconciliationView', () => {
     'cuts a note pasted past 1.000 characters, and "%s" sends none longer (MSG-CHUNG-20, 21)',
     async (action) => {
       signInWith(CONFIRM, mindraFixture);
+      let writes = 0;
+      const answer = () => {
+        writes += 1;
+        return HttpResponse.json({ closedCount: 1 });
+      };
+      server.use(http.post(RESOLVE_URL, answer), http.post(RECALCULATE_URL, answer));
       renderView();
       const note = await screen.findByRole('textbox', { name: 'Ghi chú xử lý' });
 
@@ -229,6 +235,7 @@ describe('ReconciliationView', () => {
       expect(await screen.findByText(refusal)).toBeVisible();
       expect(note).toHaveAccessibleDescription(refusal);
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+      expect(writes).toBe(0);
     },
   );
 

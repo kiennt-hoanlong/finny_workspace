@@ -105,9 +105,15 @@ const savedOnce = async (onSave: ReturnType<typeof renderEntry>) => {
 };
 
 describe('the digits an amount of an entry takes (BA-Q-090, TASK-1366 S1)', () => {
-  it('has no 16th digit as it is typed', async () => {
-    renderEntry(journalEntryFixture);
-    const amount = await openCell('Số tiền Nợ dòng 1');
+  it.each([
+    ['Số tiền Nợ dòng 1', 'an entry line by line', journalEntryFixture],
+    ['Số tiền Có dòng 2', 'an entry line by line', journalEntryFixture],
+    ['Số tiền dòng 1', 'an entry in pairs', pairEntry],
+    ['Số tiền Nợ dòng 1', 'an entry in dollars', dollarEntry],
+    ['Số tiền Có dòng 2', 'an entry in dollars', dollarEntry],
+  ])('has no 16th digit as it is typed: "%s" of %s', async (cell, _kind, entry) => {
+    renderEntry(entry);
+    const amount = await openCell(cell);
 
     await userEvent.keyboard(DIGITS_16);
 
@@ -139,6 +145,17 @@ describe('the digits an amount of an entry takes (BA-Q-090, TASK-1366 S1)', () =
     },
   );
 
+  it('is said of a paste no number holds too, which takes the place of the amount', async () => {
+    const onSave = renderEntry(journalEntryFixture);
+    await pasteInCell('Số tiền Nợ dòng 1', '123.456.789'.repeat(40));
+    await save();
+
+    expect(
+      await screen.findByText(`Dòng 1: ${sayAmountTooLong('Số tiền Nợ')}`),
+    ).toBeInTheDocument();
+    expect(onSave).not.toHaveBeenCalled();
+  });
+
   it('is said of the one amount of a pair', async () => {
     const onSave = renderEntry(pairEntry);
     await pasteInCell('Số tiền dòng 1', DIGITS_16);
@@ -146,6 +163,21 @@ describe('the digits an amount of an entry takes (BA-Q-090, TASK-1366 S1)', () =
 
     expect(await screen.findByText(`Dòng 1: ${sayAmountTooLong('Số tiền')}`)).toBeInTheDocument();
     expect(onSave).not.toHaveBeenCalled();
+  });
+
+  it('adds up pairs past what a number holds, to the dong', async () => {
+    const lines = Array.from({ length: 11 }, (_, index) =>
+      pairEntry.lines.map((line) => ({
+        ...line,
+        id: `${line.id}-${index}`,
+        pairNo: index + 1,
+        debit: line.debit > 0 ? 999_999_999_999_999 : 0,
+        credit: line.credit > 0 ? 999_999_999_999_999 : 0,
+      })),
+    ).flat();
+    renderEntry({ ...pairEntry, lines });
+
+    expect(await screen.findByText(/^Tổng Nợ 10\.999\.999\.999\.999\.989/)).toBeInTheDocument();
   });
 
   it('is counted before the decimals of a foreign amount, sent to its last digit', async () => {
@@ -226,6 +258,54 @@ describe('the length of the descriptions of an entry (BA-Q-089, TASK-1366 S3)', 
       description: 'Thuê văn phòng',
       lines: [{ description: 'Tháng 1' }, { description: null }],
     });
+  });
+
+  it('says so of the text of a pair, which has no box to say it under', async () => {
+    const lines = pairEntry.lines.map((line) => ({ ...line, description: TEXT_300 }));
+    const onSave = renderEntry({ ...pairEntry, lines });
+    await findCell('Diễn giải dòng 1');
+    await save();
+
+    expect(await screen.findByText(`Dòng 1: ${sayTooLong('Diễn giải dòng')}`)).toBeInTheDocument();
+    expect(onSave).not.toHaveBeenCalled();
+  });
+
+  it('says so in the detail of a line as it opens, before the entry is saved', async () => {
+    const lines = journalEntryFixture.lines.map((line) => ({ ...line, description: TEXT_300 }));
+    renderEntry({ ...journalEntryFixture, lines });
+    await userEvent.click(await screen.findByRole('button', { name: 'Chi tiết dòng 1' }));
+
+    const box = screen.getByRole('textbox', { name: 'Diễn giải dòng' });
+    expect(box).toBeInvalid();
+    expect(box).toHaveAccessibleDescription(sayTooLong('Diễn giải dòng'));
+  });
+
+  it('says one thing of a box over its limit that was pasted into and then refused', async () => {
+    renderEntry({ ...journalEntryFixture, description: TEXT_300 });
+    const box = await screen.findByRole('textbox', { name: 'Diễn giải' });
+    await userEvent.click(box);
+    await userEvent.paste('thêm chữ');
+    expect(await screen.findByText(sayCut('Diễn giải'))).toBeInTheDocument();
+
+    await save();
+
+    expect(await screen.findByText(sayTooLong('Diễn giải'))).toBeInTheDocument();
+    expect(screen.queryByText(sayCut('Diễn giải'))).not.toBeInTheDocument();
+  });
+
+  it('counts a letter outside the basic plane as one, as the server does', async () => {
+    const description = `${'a'.repeat(253)}😀😀`;
+    const [firstLine, ...otherLines] = journalEntryFixture.lines;
+    if (!firstLine) throw new Error('the fixture has two lines');
+    const onSave = renderEntry({
+      ...journalEntryFixture,
+      description,
+      lines: [{ ...firstLine, description }, ...otherLines],
+    });
+    await screen.findByRole('textbox', { name: 'Diễn giải' });
+    await save();
+
+    expect(await savedOnce(onSave)).toMatchObject({ description, lines: [{ description }, {}] });
   });
 
   it('says once what the server found too long on both lines of a pair', async () => {

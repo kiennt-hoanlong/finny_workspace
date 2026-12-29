@@ -7,6 +7,7 @@ import {
   getBookDong,
   getLineRate,
   getSourceCurrency,
+  hasForeignAmount,
   isFilledAtBookRate,
   isForeignLine,
   isOverBalance,
@@ -162,6 +163,10 @@ describe('the dong filled in at the book rate (field 11)', () => {
   it('are the foreign amount at that rate, rounded to the dong', () => {
     expect(getBookDong('600', bookRate)).toBe(15_240_000);
     expect(getBookDong('100', { ...bookRate, rate: '25150.255000' })).toBe(2_515_026);
+  });
+
+  it('need an amount to be worked out of: none, or 0 as in a revaluation, has them typed', () => {
+    expect([null, '0', '0.00', '0.01'].map(hasForeignAmount)).toEqual([false, false, false, true]);
   });
 
   it('are left to the user when the source holds less, or has no rate (5e)', () => {

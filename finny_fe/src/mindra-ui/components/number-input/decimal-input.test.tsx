@@ -108,5 +108,11 @@ describe('DecimalInput', () => {
       await userEvent.keyboard('{Backspace}');
       expect(getAmount()).toHaveValue('1234');
     });
+
+    it('takes a digit typed over part of a longer number, which leaves it shorter', async () => {
+      render(<Box maxDigits={3} value="123456" />);
+      await userEvent.type(getAmount(), '9', { initialSelectionStart: 0, initialSelectionEnd: 2 });
+      expect(getAmount()).toHaveValue('93.456');
+    });
   });
 });

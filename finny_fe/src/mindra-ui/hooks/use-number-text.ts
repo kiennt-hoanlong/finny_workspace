@@ -4,10 +4,12 @@ import { useState } from 'react';
 const toDecimal = (value: number, fractionDigits: number): string =>
   value.toLocaleString('en-US', { maximumFractionDigits: fractionDigits, useGrouping: false });
 
-const toNumber = (decimal: string): number | null => {
-  const value = Number(decimal);
-  return Number.isFinite(value) ? value : null;
-};
+/** Past any amount, and two of them still add up to a number. */
+const LARGEST = 1e300;
+
+/** Never `null` for digits: a number no field takes is the form's to refuse, not to lose. */
+const toNumber = (decimal: string): number =>
+  Math.min(Math.max(Number(decimal), -LARGEST), LARGEST);
 
 /**
  * A number as the decimal string its field works on. What was typed stays for as long as it is the

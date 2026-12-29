@@ -18,6 +18,7 @@ export const DescriptionField = ({ form, error }: IDescriptionFieldProps) => {
   const { t } = useTranslation('journal');
   const id = useId();
   const label = t('entryForm.general.description');
+  const cutNote = t('common:input.cut', { field: label, max: JOURNAL_DESCRIPTION_MAX_LENGTH });
 
   return (
     <Field>
@@ -25,7 +26,8 @@ export const DescriptionField = ({ form, error }: IDescriptionFieldProps) => {
       <LimitedInput
         aria-describedby={error ? `${id}-error` : undefined}
         aria-invalid={error ? true : undefined}
-        cutNote={t('common:input.cut', { field: label, max: JOURNAL_DESCRIPTION_MAX_LENGTH })}
+        // One saved while the limit was higher may be over it and just have been pasted into.
+        cutNote={error ? null : cutNote}
         id={id}
         maxLength={JOURNAL_DESCRIPTION_MAX_LENGTH}
         {...form.register('description')}

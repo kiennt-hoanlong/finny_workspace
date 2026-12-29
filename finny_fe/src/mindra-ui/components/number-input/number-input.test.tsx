@@ -62,6 +62,16 @@ describe('NumberInput', () => {
     expect(onValueChange).toHaveBeenLastCalledWith(10_000_000_000_000_000);
   });
 
+  it('keeps a paste no number holds, as the largest there is, and never as none', async () => {
+    const onValueChange = vi.fn();
+    render(<NumberInput aria-label="Số tiền" defaultValue={5} onValueChange={onValueChange} />);
+    await userEvent.clear(getAmount());
+    await userEvent.paste('9'.repeat(400));
+    await userEvent.tab();
+    expect(getAmount()).toHaveValue(`9${'.999'.repeat(133)}`);
+    expect(onValueChange).toHaveBeenLastCalledWith(1e300);
+  });
+
   it('shows the value it is given once that is no longer the one typed', async () => {
     const { rerender } = render(<NumberInput aria-label="Số tiền" value={5} />);
     await userEvent.type(getAmount(), '0');

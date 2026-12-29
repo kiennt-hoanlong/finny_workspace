@@ -1,5 +1,6 @@
 import {
   ACCOUNTING_CURRENCY,
+  countCharacters,
   DOCUMENT_NUMBER_MAX_LENGTH,
   EDocumentNumberSource,
   EExchangeRateType,
@@ -198,7 +199,7 @@ const postingDateSchema = dayBoxSchema.refine(
 const isAmountTooLong = (amount: number | null): boolean => (amount ?? 0) > JOURNAL_AMOUNT_MAX;
 
 const isLineTextTooLong = (text: string): boolean =>
-  text.length > JOURNAL_LINE_DESCRIPTION_MAX_LENGTH;
+  countCharacters(text) > JOURNAL_LINE_DESCRIPTION_MAX_LENGTH;
 
 /**
  * Bảng 4.2a and 4.2b as the form holds them. Only what keeps the form from being sent is checked

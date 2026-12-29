@@ -1,5 +1,5 @@
 import { EJournalAttachmentPurpose, EJournalEntryAction } from '@finny/shared';
-import { screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 
@@ -77,7 +77,7 @@ describe('EntryAttachAction', () => {
     expect(sent).toBe(0);
   });
 
-  it('cuts a longer reason pasted at 500 characters, and says so (MSG-CHUNG-20)', async () => {
+  it('cuts a reason pasted past 500 characters, and takes none longer (MSG-CHUNG-20, 21)', async () => {
     renderAction();
     const dialog = await openDialog();
     const reason = within(dialog).getByRole('textbox', { name: 'Lý do' });
@@ -91,6 +91,12 @@ describe('EntryAttachAction', () => {
       ),
     ).toBeVisible();
     expect(reason).toHaveValue('a'.repeat(500));
+
+    // Past what the box takes, as a script would put it there.
+    fireEvent.change(reason, { target: { value: 'a'.repeat(501) } });
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Đính kèm' }));
+
+    expect(await within(dialog).findByText('Lý do tối đa 500 ký tự. Hãy rút gọn')).toBeVisible();
   });
 
   it('attaches the files as evidence with the reason, then closes', async () => {
