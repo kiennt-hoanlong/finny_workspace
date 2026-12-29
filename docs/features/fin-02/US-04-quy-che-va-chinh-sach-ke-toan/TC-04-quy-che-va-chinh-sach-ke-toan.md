@@ -274,7 +274,7 @@ Dữ liệu của R80 (rà soát 28/12/2026): Kế toán trưởng ở Hoàn Lon
 | E61 | 2.3 dòng 6, đồng thời (rà soát 28/12/2026) | e2e. Như E60 khi P đã có dòng, cùng phiên bản t | Như E60 | PASS |  |
 | E62 | QT-88, đồng thời (rà soát 28/12/2026) | e2e. TGĐ1 và TGĐ2 gửi cùng lúc hai lệnh lưu N, cùng phiên bản | Như E60 | PASS |  |
 | E63 | Lựa chọn bước 5, đồng thời (rà soát 28/12/2026) | e2e. KTT1 và KTT2 gửi cùng lúc hai lệnh lưu K, cùng phiên bản | Đúng một lệnh 200, lệnh kia bị từ chối 02; nhật ký thêm một dòng | PASS |  |
-| E64 | MSG-CHUNG-02 (rà soát 28/12/2026) | e2e và test frontend. Người lưu trước giữ hai vai trò ở HL | `mentions` để trống vai trò; câu hiện không có vế vai trò | PASS |  |
+| E64 | MSG-CHUNG-02 (rà soát 28/12/2026) | e2e và test frontend. Người lưu trước giữ hai vai trò ở HL | `mentions` có Kế toán trưởng, vai trò có quyền Đổi chính sách | PASS |  |
 | E65 | MSG-CHUNG-02 (rà soát 28/12/2026) | e2e và test frontend. Dòng của P có trong bảng nhưng không có dòng nhật ký (ghi thẳng database). KTT1 lưu với phiên bản cũ | 409 mã `CONTROL_SETTING_CHANGED`, tên để trống, giờ là `updatedAt` của dòng; màn hình hiện câu chung "Dữ liệu đã được người khác thay đổi" | PASS |  |
 | E66 | FIN-21 4.9 1d (rà soát 28/12/2026) | e2e. P có đề nghị đang chờ. KTT2 gửi đề nghị với phiên bản cũ; rồi TGĐ1 đổi X sang Tắt và KTT2 lưu ngay với phiên bản cũ | Lần gửi: `APPROVAL_ALREADY_PENDING` như trước. Lần lưu ngay: `APPROVAL_TARGET_LOCKED` (MSG-CHUNG-09). Không lần nào trả mã `...CHANGED` | PASS |  |
 | E67 | QT-82 e (rà soát 28/12/2026) | e2e. KTT2 đọc P (v0). KTT1 gửi đề nghị; một lượt TGĐ1 từ chối, một lượt KTT1 rút. KTT2 gửi hoặc lưu với v0 | 200: tham số chưa hề đổi nên phiên bản còn đúng | PASS |  |
@@ -376,7 +376,7 @@ Dữ liệu của R80 (rà soát 28/12/2026): Kế toán trưởng ở Hoàn Lon
 - Tệp test của các case này, trong `finny_fe/src`: `fin02-leave.test.tsx` (E57, E58, E59); `router.leave.test.tsx` (E59).
 - Rà soát 28/12/2026, hai người cùng sửa tham số, lựa chọn (H68 đến H89, E60 đến E76, R71 đến R79):
   - Bảy case Trình duyệt chạy trên Chrome với máy chủ, Postgres và Redis thật, ba người đăng nhập ở ba profile riêng.
-  - H85: người lưu trước chỉ giữ một vai trò thì câu nêu vai trò; người lưu trước giữ hai vai trò (Kế toán và Kế toán trưởng) thì câu bỏ phần vai trò, đúng cách các danh mục khác đang làm (`change-actor.ts`).
+  - H85: người lưu trước chỉ giữ một vai trò thì câu nêu vai trò; từ 29/12/2026 người giữ nhiều vai trò thì câu nêu vai trò có quyền làm việc đó lúc lưu (TC-03 R156).
   - H87: bước Tổng giám đốc xác nhận gọi qua API, hai bước còn lại làm trên màn hình.
   - H88: trên trình duyệt chỉ chạy hai thẻ của một Tổng giám đốc; hai Tổng giám đốc cùng sửa kiểm bằng e2e.
   - Đặc tả chưa nói, đang làm: sau khi Tổng giám đốc xác nhận một đề nghị, câu báo nêu người xác nhận và giờ xác nhận (H74); ba loại bản ghi gọi là "Tham số ...", "Lựa chọn của Tổng giám đốc ...", "Lựa chọn chính sách ... năm ..." (H81); "hồ sơ" ở mục 2.3 dòng 6 hiểu là dòng hồ sơ bắt buộc của hạng mục chi phí (US-06 H35).

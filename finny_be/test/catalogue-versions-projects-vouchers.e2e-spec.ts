@@ -324,12 +324,12 @@ describe('Projects and voucher types changed since they were read (e2e, FIN-01 m
       );
     });
 
-    it('names no role for someone who holds several', async () => {
+    it('names the first role in the order of QT-24 a, of several that have the right', async () => {
       const both = await newcomer('Lê Văn Ba', [CHIEF_ACCOUNTANT, ACCOUNTANT]);
       await done(save(both, subject, subject.bodyOf('Một'), v0));
 
       expect(await refused(() => save(ktt2, subject, subject.bodyOf('Hai'), v0))).toEqual(
-        await changedBy(subject, both.name, ''),
+        await changedBy(subject, both.name, ACCOUNTANT),
       );
     });
 

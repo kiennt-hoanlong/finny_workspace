@@ -3,6 +3,7 @@ import { useId } from 'react';
 import { JOURNAL_CANCEL_REASON_MAX_LENGTH } from '@finny/shared';
 import { useTranslation } from 'react-i18next';
 
+import { useFocusAfterSend } from '@/lib';
 import {
   Button,
   Callout,
@@ -36,6 +37,7 @@ export const CancelEntryDialog = ({ entry, onClose, onBlocked }: ICancelEntryDia
   const { t } = useTranslation('journalAmend');
   const reasonId = useId();
   const form = useCancelEntryForm(entry, { onCancelled: onClose, onBlocked });
+  useFocusAfterSend(form.isPending);
   const errorId = form.reasonText ? `${reasonId}-error` : undefined;
   const handleOpenChange = (): void => {
     if (!form.isPending) onClose();

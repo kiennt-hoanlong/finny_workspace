@@ -11,6 +11,12 @@
   gap: var(--mindra-space-4);
 }
 
+/* The label of the files box is no `FieldLabel`: its star stands as far off as the others. */
+.required {
+  display: inline-flex;
+  gap: var(--mindra-space-1);
+}
+
 /* A red star after the label. `aria-required` already says it to screen readers, so the star
    has an empty alternative text; a browser without that syntax keeps the first declaration. */
 .required::after {

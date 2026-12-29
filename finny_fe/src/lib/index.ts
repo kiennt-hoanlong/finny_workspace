@@ -23,6 +23,7 @@ export * from './session-user';
 export * from './stale-record-text';
 export * from './typed-code';
 export * from './use-debounced-value';
+export * from './use-focus-after-send';
 export * from './use-form-leave';
 export * from './use-hold-escape';
 export * from './use-is-mounted';

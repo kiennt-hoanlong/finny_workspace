@@ -5,9 +5,9 @@ import { formatVnMomentText, hasErrorCode } from '@/lib';
 import type { TFunction } from 'i18next';
 
 /**
- * UC 4.5 4b: the entry changed since the page read it, by someone else (MSG-CHUNG-02: who, their role
- * when they hold just one, when) or by the user in another browser tab (MSG-CHUNG-03). `null` for any
- * other failure.
+ * UC 4.5 4b: the entry changed since the page read it, by someone else (MSG-CHUNG-02: who, the role
+ * they did it by when it is known, when) or by the user in another browser tab (MSG-CHUNG-03). `null`
+ * for any other failure.
  */
 export const formatEntryChange = (t: TFunction<'journal'>, error: unknown): string | null => {
   if (hasErrorCode(error, EApiErrorCode.JournalEntryChangedByYou)) {

@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 
 import { ChoiceReadNotice, LeaveFormQuestion } from '@/features/approval';
 import { useSessionQuery } from '@/features/auth';
-import { getStandingRefusal, useFormLeave, useKeptRead } from '@/lib';
+import { getStandingRefusal, useFocusAfterSend, useFormLeave, useKeptRead } from '@/lib';
 import {
   Button,
   Callout,
@@ -59,6 +59,7 @@ export const ProjectFormDialog = ({ project, onClose, onSaved }: IProjectFormDia
 
   const refusal = serverField === null ? getStandingRefusal(form.formState, save.error) : null;
   const leaving = useFormLeave({ isDirty, onClose });
+  useFocusAfterSend(save.isPending);
   const errorOf = (field: keyof IProjectFormValues): string | undefined => {
     const message = errors[field]?.message;
     // MSG-CHUNG-16 names the box of a date that is no real day.

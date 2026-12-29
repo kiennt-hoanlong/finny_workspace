@@ -4,7 +4,7 @@ import { useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 
 import { LeaveFormQuestion } from '@/features/approval';
-import { getStandingRefusal, useFormLeave } from '@/lib';
+import { getStandingRefusal, useFocusAfterSend, useFormLeave } from '@/lib';
 import {
   Button,
   Callout,
@@ -65,6 +65,7 @@ export const CeoOptionDialog = ({ setting, onDone, onCancel }: ICeoOptionDialogP
     : undefined;
   const saveError = getStandingRefusal(form.formState, change.error);
   const refusal = saveError ? errorText(saveError) : null;
+  useFocusAfterSend(change.isPending);
 
   return (
     <>

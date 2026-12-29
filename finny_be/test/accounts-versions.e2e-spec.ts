@@ -274,22 +274,22 @@ describe('Accounts changed since they were read (e2e, US-01)', () => {
       await done(rename(ktt2, sharedId, 'Của KTT2', v0));
     });
 
-    it('E56 names no role for someone who holds none at the company of the reader', async () => {
+    it('E56 names the role held at another company than the one of the reader', async () => {
       const v0 = await versionOf(ktm1, sharedId);
       await done(rename(ktt1, sharedId, 'Từ Hoàn Long', v0));
 
       expect(await refused(() => rename(ktm1, sharedId, 'Từ Mindra', v0))).toEqual(
-        await changedBy(sharedId, '6417', ktt1.name, ''),
+        await changedBy(sharedId, '6417', ktt1.name, CHIEF_ACCOUNTANT),
       );
     });
 
-    it('E57 names no role for someone who holds two', async () => {
+    it('E57 names the role that has the right, of the two someone holds', async () => {
       const both = await newcomer('Hai Vai Trò', group.hoanLong, [CHIEF_ACCOUNTANT, CEO]);
       const v0 = await versionOf(ktt2, sharedId);
       await done(rename(both, sharedId, 'Của người hai vai trò', v0));
 
       expect(await refused(() => rename(ktt2, sharedId, 'Khác', v0))).toEqual(
-        await changedBy(sharedId, '6417', both.name, ''),
+        await changedBy(sharedId, '6417', both.name, CHIEF_ACCOUNTANT),
       );
     });
 
@@ -366,7 +366,7 @@ describe('Accounts changed since they were read (e2e, US-01)', () => {
       await done(setLevel(ktt1, sharedId, Sensitive, await versionOf(ktt1, sharedId)));
 
       expect(await refused(() => rename(ktm1, ownId, 'Khác', v0))).toEqual(
-        await changedBy(ownId, '64172', ktt1.name, ''),
+        await changedBy(ownId, '64172', ktt1.name, CHIEF_ACCOUNTANT),
       );
       expect((await lastLine(ownId)).companyId).toBe(group.mindra.id);
     });

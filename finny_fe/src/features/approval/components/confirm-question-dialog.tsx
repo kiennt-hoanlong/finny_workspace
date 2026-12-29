@@ -1,5 +1,6 @@
 import { useTranslation } from 'react-i18next';
 
+import { useFocusAfterSend } from '@/lib';
 import {
   Button,
   Callout,
@@ -46,6 +47,7 @@ export const ConfirmQuestionDialog = ({
   onCancel,
 }: IConfirmQuestionDialogProps) => {
   const { t } = useTranslation('approval');
+  useFocusAfterSend(isPending);
 
   return (
     <Dialog onOpenChange={onCancel} open={isOpen}>

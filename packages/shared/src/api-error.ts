@@ -203,8 +203,8 @@ export const EApiErrorCode = {
   /**
    * The same, for a catalogue of FIN-02, naming the record and who (FIN-01 mục 6 dòng 7,
    * MSG-CHUNG-02). `mentions`: the kind of record (`EAuditObjectType`), what tells it from the
-   * others of its kind in two parts (the second may be ''), then who, their role when they hold
-   * just one, when.
+   * others of its kind in two parts (the second may be ''), then who, the role they did it by
+   * ('' when it is not known), when.
    */
   RecordChanged: 'RECORD_CHANGED',
   /** The caller did, in another browser tab (MSG-CHUNG-03). `mentions`: the record, when. */
@@ -437,7 +437,7 @@ export const EApiErrorCode = {
   /**
    * Someone amended, cancelled or reversed the posted entry since it was read (UC 4.5 4b,
    * MSG-CHUNG-02); told before anything else that refuses the correction. `mentions`: its entry
-   * number, then who, their role when they hold just one, when.
+   * number, then who, the role they did it by ('' when it is not known), when.
    */
   JournalEntryChanged: 'JOURNAL_ENTRY_CHANGED',
   /** The caller did, in another browser tab (MSG-CHUNG-03). `mentions`: its entry number, when. */

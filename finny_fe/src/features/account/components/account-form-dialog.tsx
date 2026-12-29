@@ -7,7 +7,7 @@ import { useNavigate } from 'react-router';
 import { APP_PATHS } from '@/constants';
 import { LeaveFormQuestion } from '@/features/approval';
 import { ConfirmPasswordDialog, useSessionQuery } from '@/features/auth';
-import { hasErrorCode, useFormLeave } from '@/lib';
+import { hasErrorCode, useFocusAfterSend, useFormLeave } from '@/lib';
 import { Button, Callout, Dialog, DialogFooter, DialogHeader, DialogTitle } from '@mindra-ui';
 
 import { getChildFormDefaults } from '../account-view';
@@ -62,6 +62,7 @@ const AccountForm = <TOutput,>({
     },
     () => setIsRefusedHere(true),
   );
+  useFocusAfterSend(isPending);
 
   return (
     <form noValidate className={styles.dialogForm} onSubmit={handleSubmit}>
