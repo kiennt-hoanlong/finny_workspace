@@ -1,7 +1,14 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 
-import { FIN02_CHOICES, FIN02_DIALOG_SCREENS, FIN02_FORMS, FIN02_OPENERS } from '@/test-utils';
+import {
+  FIN01_LEADS_AWAY,
+  FIN02_CHOICES,
+  FIN02_DIALOG_SCREENS,
+  FIN02_FORMS,
+  FIN02_OPENERS,
+  FIN03_LEADS_AWAY,
+} from '@/test-utils';
 
 const FEATURES = path.resolve(import.meta.dirname, 'features');
 const PAGES = path.resolve(import.meta.dirname, 'pages');
@@ -236,6 +243,32 @@ const findHeldWrites = (files: ISourceFile[]): string[] =>
 const findOwnBlockers = (files: ISourceFile[]): string[] =>
   files.filter(({ source }) => /\buseBlocker\(/.test(source)).map(({ name }) => name);
 
+/** Questions about leaving asked by the page itself, which is out of `LeaveGuard` in `router.tsx`. */
+const ASKS_ITSELF = [
+  'profile/components/change-password-dialog.tsx',
+  'role/use-role-matrix-editor.ts',
+];
+
+/** Forms whose save opens another page, tested apart from the tables of `LEADS_AWAY`. */
+const LEADS_AWAY_APART = [
+  // `fin02-leave.test.tsx`: US-08 H51 and E65.
+  'account/components/account-form-dialog.tsx',
+  'voucher-type/components/voucher-type-detail.tsx',
+];
+
+const findOpenersOfPages = (files: ISourceFile[]): string[] =>
+  files
+    .filter(
+      ({ source }) =>
+        /\buse(?:FormLeave|UnsavedChanges)\(/.test(source) && /\bnavigate\(/.test(source),
+    )
+    .map(({ name }) => name);
+
+/** Every feature, for the two rules that hold wherever there is a form. */
+const allFeatures = readdirSync(FEATURES, { withFileTypes: true })
+  .filter((entry) => entry.isDirectory())
+  .flatMap(({ name }) => readFeature(name));
+
 const files = [...FIN02_FEATURES.flatMap(readFeature), ...readPages()];
 
 describe('the source of FIN-02 (US-01 R48)', () => {
@@ -249,9 +282,14 @@ describe('the source of FIN-02 (US-01 R48)', () => {
   });
 
   it('asks about unsaved input in one place, LeaveGuard', () => {
-    expect(findOwnBlockers(files.filter(({ name }) => name !== 'pages/leave-guard.tsx'))).toEqual(
-      [],
-    );
+    const pages = files.filter(({ name }) => /^pages\/(?!leave-guard)/.test(name));
+    expect(findOwnBlockers([...allFeatures, ...pages]).toSorted()).toEqual(ASKS_ITSELF);
+  });
+
+  it('US-08 E75 has every form that opens another page in the tables of LEADS_AWAY', () => {
+    const tested = [...FIN01_LEADS_AWAY, ...FIN03_LEADS_AWAY].flatMap((row) => row.files);
+    const known = new Set([...tested, ...LEADS_AWAY_APART]);
+    expect(findOpenersOfPages(allFeatures).filter((name) => !known.has(name))).toEqual([]);
   });
 
   it('decides what a failed read shows in one place, useKeptRead', () => {
@@ -398,6 +436,11 @@ describe('the checks themselves', () => {
       );
     expect(findHeldWrites(hold('if (opened.finish()) select(next);'))).toEqual(['new.tsx']);
     expect(findHeldWrites(hold('if (opened.isClear()) select(next);'))).toEqual([]);
+  });
+
+  it('name a form that opens another page', () => {
+    const source = 'const leaving = useFormLeave({ isDirty, onClose });\nvoid navigate(path);';
+    expect(findOpenersOfPages(file(source))).toEqual(['new.tsx']);
   });
 
   it('name a blocker of a page', () => {

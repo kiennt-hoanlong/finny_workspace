@@ -4,7 +4,7 @@ import { EApiErrorCode } from '@finny/shared';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router';
 
-import { getErrorTextKey, hasErrorCode } from '@/lib';
+import { getErrorTextKey, hasErrorCode, useUnsavedChanges } from '@/lib';
 
 import { getPartnerPath } from '../config';
 import { toUpdatePartnerInput } from '../format';
@@ -33,6 +33,7 @@ export const EditPartnerForm = ({ partner }: IEditPartnerFormProps) => {
   // save is checked against nor the masks the number boxes are compared with.
   const [filledFrom] = useState(partner);
   const form = usePartnerForm(filledFrom);
+  const release = useUnsavedChanges(form.formState.isDirty);
   const { mutate, isPending, error } = useUpdatePartnerMutation();
   const partnerPath = getPartnerPath(partner.id);
 
@@ -41,6 +42,7 @@ export const EditPartnerForm = ({ partner }: IEditPartnerFormProps) => {
       { id: partner.id, input: toUpdatePartnerInput(input, filledFrom) },
       {
         onSuccess: () => {
+          release();
           void navigate(partnerPath);
         },
         onError: (saveError) => {

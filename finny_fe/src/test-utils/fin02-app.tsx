@@ -11,7 +11,7 @@ import { ToastProvider } from '@mindra-ui';
 import { hoanLongFixture, sessionUserFixture } from './msw/fixtures';
 import { server } from './msw/server';
 
-import type { IWorkingCompany } from '@finny/shared';
+import type { IWorkingCompany, TPermissionCode } from '@finny/shared';
 import type { RouteObject } from 'react-router';
 
 const { View, Create, Update, Delete } = EPermissionAction;
@@ -29,6 +29,8 @@ interface IFin02AppOptions {
   hasBrowserHistory?: boolean;
   /** The cells of FIN-02 the user holds at the working company. */
   actions?: EPermissionAction[];
+  /** Cells of other modules the user holds beside them. */
+  permissions?: TPermissionCode[];
   /** View of FIN-13: the links to the books show. */
   canViewLedger?: boolean;
   company?: IWorkingCompany;
@@ -47,6 +49,7 @@ export const renderFin02App = ({
   history = [],
   hasBrowserHistory = false,
   actions = [View, Create, Update, Delete],
+  permissions = [],
   canViewLedger = false,
   company = hoanLongFixture,
   isAdministrator = false,
@@ -63,6 +66,7 @@ export const renderFin02App = ({
         permissions: [
           ...actions.map((action) => composePermissionCode(EAuditModule.Fin02, action)),
           ...(canViewLedger ? [composePermissionCode(EAuditModule.Fin13, View)] : []),
+          ...permissions,
         ],
         isAdministrator,
       }),

@@ -135,7 +135,7 @@ export const FIN02_NUMBERING: INumberingScreen = {
 };
 const REVENUE_LINE = makeReportLine({ id: 'rl-131', code: '131', accountCount: 1 });
 
-/** What a read of `failFin02` was logged under. */
+/** What a read of `failReads` was logged under. */
 export const FAILED_REQUEST_ID = 'req-fin02';
 
 export const FIN02_PROJECT = makeProjectDetail({ subItems: [makeSubItem()] });
@@ -233,9 +233,9 @@ export const serveFin02 = (): void => {
 };
 
 /** From now on these reads fail: with `status`, or with no answer at all. */
-export const failFin02 = (reads: TFin02Read[], status: number | 'offline' = 500): void =>
+export const failReads = (paths: string[], status: number | 'offline' = 500): void =>
   server.use(
-    ...reads.map((path) =>
+    ...paths.map((path) =>
       http.get(`*/api/backend${path}`, () =>
         status === 'offline'
           ? HttpResponse.error()
@@ -243,6 +243,10 @@ export const failFin02 = (reads: TFin02Read[], status: number | 'offline' = 500)
       ),
     ),
   );
+
+/** `failReads` of the reads of FIN-02. */
+export const failFin02 = (reads: TFin02Read[], status: number | 'offline' = 500): void =>
+  failReads(reads, status);
 
 /**
  * Holds these reads back as a slow server does, until the function it gives is called: they then

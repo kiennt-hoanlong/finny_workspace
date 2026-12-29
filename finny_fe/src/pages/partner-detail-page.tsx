@@ -55,7 +55,7 @@ const PartnerDetail = ({ partner }: IPartnerDetailProps) => {
   );
 };
 
-const renderPage = (partner: IPartner) => <PartnerDetail partner={partner} />;
+const renderPage = (partner: IPartner) => <PartnerDetail key={partner.id} partner={partner} />;
 
 /**
  * FIN-03 design 4.3 "Xem chi tiết đối tác" (Figma 383:23724), with the bank accounts of design

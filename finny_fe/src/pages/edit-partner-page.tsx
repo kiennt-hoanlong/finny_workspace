@@ -37,7 +37,7 @@ export const EditPartnerPage = () => {
       <section className={styles.page}>
         <PartnerBreadcrumb current={t('form.editTitle')} />
         <h1 className={cn(styles.title, 'mindra-text-xl-semibold')}>{t('form.editTitle')}</h1>
-        <EditPartnerForm partner={partner} />
+        <EditPartnerForm key={partner.id} partner={partner} />
       </section>
     );
   };
