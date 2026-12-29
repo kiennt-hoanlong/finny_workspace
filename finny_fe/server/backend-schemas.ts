@@ -1,3 +1,4 @@
+import { ELarkLoginHint, ELarkOpenOutcome } from '@finny/shared';
 import { z } from 'zod';
 
 import { authUserSchema, loginNoticeSchema } from '@/features/auth/schemas';
@@ -15,3 +16,15 @@ export const backendLoginSchema = tokenPairSchema.extend({
   user: authUserSchema,
   notice: loginNoticeSchema.nullable(),
 });
+
+/** What the backend answers when a page opened inside Lark (FIN-04 UC-04). */
+export const backendLarkOpenSchema = z.discriminatedUnion('outcome', [
+  z.object({ outcome: z.literal(ELarkOpenOutcome.Continued) }),
+  z.object({ outcome: z.literal(ELarkOpenOutcome.SignedIn), login: backendLoginSchema }),
+  z.object({
+    outcome: z.literal(ELarkOpenOutcome.PasswordNeeded),
+    hint: z.enum(ELarkLoginHint),
+    ticket: z.string().nullable(),
+    hasEndedSession: z.boolean(),
+  }),
+]);

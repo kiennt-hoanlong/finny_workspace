@@ -17,6 +17,8 @@ export const AUTH_ENDPOINTS = {
   activeCompany: '/auth/active-company',
   /** Whether the session still stands: 204, or the refusal any request would get. */
   session: '/auth/session',
+  /** FIN-04: a page opened inside Lark; see `BFF_AUTH_ENDPOINTS.larkOpen`. */
+  larkOpen: '/auth/lark/open',
 } as const;
 
 export const PROFILE_ENDPOINTS = {
@@ -33,6 +35,8 @@ export const BFF_AUTH_ENDPOINTS = {
   refresh: '/api/auth/refresh',
   logout: '/api/auth/logout',
   changePassword: '/api/auth/change-password',
+  /** FIN-04 UC-04: the page opened inside Lark; the answer may open or end a session. */
+  larkOpen: '/api/auth/lark/open',
 } as const;
 
 /**
