@@ -98,6 +98,17 @@ describe('the dollars of each row of the file for MISA (FIN-02 QT-89 c)', () => 
     ).toEqual([[600, 25000], [300, 25000], [100, 25480], null]);
   });
 
+  it('give a line in dong no more than the others left', () => {
+    expect(
+      shareOut(
+        debitOf(24_750_000, ['990', '25000']),
+        debitOf(700_000),
+        debitOf(30_000),
+        creditOf(25_480_000, ['1000', '25480']),
+      ),
+    ).toEqual([[990, 25000], [10, 25480], null]);
+  });
+
   it('add up to the line, the odd cent on its last row', () => {
     expect(
       shareOut(debitOf(1_000), debitOf(1_000), debitOf(1_000), creditOf(3_000, ['100', '30'])),

@@ -29,7 +29,7 @@ const toSources = (
   { lineNo, debit, credit, foreignAmount, lineExchangeRate }: IForeignLine,
   pairs: readonly IJournalPair[],
 ): IForeignSource[] =>
-  foreignAmount?.greaterThan(0)
+  foreignAmount
     ? [
         {
           foreignAmount,
