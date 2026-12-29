@@ -31,6 +31,10 @@ import {
   findReverseBlockers,
   findReversalDateIssues,
 } from './journal-amend.rules';
+import {
+  IReversalRequest,
+  JournalCorrectionRepeatService,
+} from './journal-correction-repeat.service';
 import { JournalDraftWriterService } from './journal-draft-writer.service';
 import { JournalEntryChangesService } from './journal-entry-changes.service';
 import { JournalEntryReadService } from './journal-entry-read.service';
@@ -38,6 +42,7 @@ import { journalEntryErrors } from './journal-entry.errors';
 import { IPostingActor, JournalPostingService } from './journal-posting.service';
 import { IPostingPeriod, LedgerCatalogService } from './ledger-catalog.service';
 import { ILedgerWriteOutcome, LedgerWriteService } from './ledger-write.service';
+import { PostingSuggestionStatsService } from './posting-suggestion-stats.service';
 
 type TTx = Prisma.TransactionClient;
 
@@ -46,6 +51,7 @@ const ORIGINAL_SELECT = {
   ...AMEND_TARGET_SELECT,
   companyId: true,
   version: true,
+  updatedById: true,
   entryNumber: true,
   documentTypeId: true,
   description: true,
@@ -90,10 +96,11 @@ interface IReversalNumber {
   documentNumber: string | null;
 }
 
-/** What route 3.4 asks. */
-interface IReversalRequest {
-  input: IReverseJournalEntryInput;
-  idempotencyKey: string | null;
+/** A reversal just cancelled, and why. */
+interface ICancelledReversal {
+  reversalId: string;
+  originalId: string;
+  reason: string;
 }
 
 /** Where the reversal goes: its period, read under its lock, and its document number. */
@@ -122,18 +129,21 @@ const assertFields = (
 
 /**
  * "Ghi đảo" (QT-21, QT-23, UC 4.5): the reversal made, posted, and its original marked as reversed
- * in one transaction. A refusal leaves nothing behind, neither a draft nor a number taken.
+ * in one transaction. A refusal leaves nothing behind, neither a draft nor a number taken. The
+ * original comes back the same way when the reversal is cancelled.
  */
 @Injectable()
 export class JournalReversalService {
   constructor(
     private readonly ledger: LedgerWriteService,
     private readonly changes: JournalEntryChangesService,
+    private readonly repeats: JournalCorrectionRepeatService,
     private readonly amendCheck: JournalAmendCheckService,
     private readonly catalog: LedgerCatalogService,
     private readonly writer: JournalDraftWriterService,
     private readonly posting: JournalPostingService,
     private readonly reads: JournalEntryReadService,
+    private readonly suggestionStats: PostingSuggestionStatsService,
   ) {}
 
   /** Route 3.4 (chốt 6a A8, A9). */
@@ -160,6 +170,44 @@ export class JournalReversalService {
     };
   }
 
+  /**
+   * UC 4.5, step 2 of a cancellation: the original is posted again, alone in the books. Its lines
+   * never left the balances, and its period does not count: only the reversal is taken away. Its
+   * pairs count for the suggestions again (QT-43 b). The caller holds both rows, and has cancelled
+   * the reversal.
+   */
+  async restoreOriginal(
+    tx: TTx,
+    { companyId, actorId, at }: IPostingActor,
+    { reversalId, originalId, reason }: ICancelledReversal,
+  ): Promise<IAuditEntry> {
+    const { version } = await tx.journalEntry.findUniqueOrThrow({
+      where: { id: originalId },
+      select: { version: true },
+    });
+    const moved = await tx.journalEntry.updateMany({
+      where: { id: originalId, companyId, status: EJournalEntryStatus.Reversed },
+      data: {
+        status: EJournalEntryStatus.Posted,
+        updatedById: actorId,
+        version: { increment: 1 },
+      },
+    });
+    if (moved.count !== 1) {
+      throw new Error(`The original ${originalId} of reversal ${reversalId} is not reversed`);
+    }
+    await this.suggestionStats.apply(tx, { companyId, entryId: originalId, sign: 1, at });
+    return {
+      action: EAuditAction.Update,
+      objectType: EAuditObjectType.JournalEntry,
+      module: EAuditModule.Fin13,
+      objectId: originalId,
+      companyId,
+      before: { status: EJournalEntryStatus.Reversed, version },
+      after: { status: EJournalEntryStatus.Posted, reversalEntryId: reversalId, reason },
+    };
+  }
+
   /** Under the lock of the books, then of the original row. Answers the id of the reversal. */
   private async reverseLocked(
     tx: TTx,
@@ -177,9 +225,9 @@ export class JournalReversalService {
     if (original === null) {
       throw journalEntryErrors.notFound();
     }
-    const replayedId = await this.findReplay(tx, actor, originalId, request.idempotencyKey);
-    if (replayedId !== null) {
-      return { result: replayedId, auditEntries: [] };
+    const madeId = await this.repeats.findReversal(tx, actor.actorId, original, request);
+    if (madeId !== null) {
+      return { result: madeId, auditEntries: [] };
     }
     // UC 4.5 4b: what someone did meanwhile comes before every other reason.
     await this.changes.assertUnchanged(tx, original, input.version, actor.actorId);
@@ -188,6 +236,7 @@ export class JournalReversalService {
     if (blockers.length > 0) {
       throw journalEntryErrors.amendBlocked(blockers);
     }
+    await this.assertKeyIsFree(tx, actor, request.idempotencyKey);
     const number = await this.pickNumber(tx, companyId, original, input);
     assertFields(input, number);
     const period = await this.lockTargetPeriod(tx, companyId, input.postingDate, facts);
@@ -371,26 +420,20 @@ export class JournalReversalService {
     };
   }
 
-  /**
-   * The same key sent again, at once or later: the reversal the first request made. A key the
-   * caller used for another request is refused.
-   */
-  private async findReplay(
+  /** A key the caller made another entry under is refused before the unique index does it. */
+  private async assertKeyIsFree(
     tx: TTx,
     { companyId, actorId }: IPostingActor,
-    originalId: string,
     idempotencyKey: string | null,
-  ): Promise<string | null> {
+  ): Promise<void> {
     if (idempotencyKey === null) {
-      return null;
+      return;
     }
-    const row = await tx.journalEntry.findFirst({
+    const used = await tx.journalEntry.count({
       where: { companyId, createdById: actorId, idempotencyKey },
-      select: { id: true, reversesEntryId: true },
     });
-    if (row !== null && row.reversesEntryId !== originalId) {
+    if (used > 0) {
       throw journalEntryErrors.rejected('Idempotency-Key: already used for another request');
     }
-    return row?.id ?? null;
   }
 }

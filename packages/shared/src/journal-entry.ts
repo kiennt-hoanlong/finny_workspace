@@ -238,6 +238,7 @@ export type EJournalIssueCode = (typeof EJournalIssueCode)[keyof typeof EJournal
 export const EJournalBlockerCode = {
   /** Never posted. One reversed or cancelled since is told as changed, not blocked. */
   StatusNotPosted: 'STATUS_NOT_POSTED',
+  /** Only for reversing: a reversal is amended and cancelled, not turned around in its turn. */
   KindNotNormal: 'KIND_NOT_NORMAL',
   /**
    * Only for reversing: a reversal of it was left as a draft before v0.4.0, when it was made first
@@ -253,14 +254,35 @@ export const EJournalBlockerCode = {
   HasSourceDocument: 'HAS_SOURCE_DOCUMENT',
   /** Another module points at one of its lines, from Release 1. */
   LineReferenced: 'LINE_REFERENCED',
+  /**
+   * Only for cancelling a reversal: the number typed on its original was taken by another entry
+   * while the original was reversed. `params.documentNumber`; `params.entryNumber`: the original;
+   * `params.holderNumber`: the entry that has the number now.
+   */
+  OriginalNumberTaken: 'ORIGINAL_NUMBER_TAKEN',
+  /**
+   * Only for cancelling a reversal: its original is of a payroll import cancelled since, whose month
+   * is there to be imported again. `params.entryNumber`: the original; `params.salaryMonth`,
+   * `YYYY-MM`.
+   */
+  OriginalImportCancelled: 'ORIGINAL_IMPORT_CANCELLED',
+  /** UC 4.5 4c, at `postingDate`. `params.fiscalYear`: the year of the entry; `params.date`. */
   PostingDateOtherFiscalYear: 'POSTING_DATE_OTHER_FISCAL_YEAR',
+  /**
+   * UC 4.5 4d, at `documentDate`, or at `postingDate` of a reversal, which has one date for both.
+   * `params.cycleKey`, such as `2027` or `2027-01`: the cycle the number was given in;
+   * `params.date`; `params.documentNumber`.
+   */
   DocumentDateOtherCycle: 'DOCUMENT_DATE_OTHER_CYCLE',
   /**
    * QT-24.1 d, UC 4.5 1f: no period of the year is open to post a reversal in.
    * `params.fiscalYear`, such as 2026; `params.lastPeriod`, `YYYY-MM`: the period to reopen.
    */
   ReversalYearHasNoOpenPeriod: 'REVERSAL_YEAR_HAS_NO_OPEN_PERIOD',
-  /** UC 4.5 1k: a reversal is dated its original or later. `params.originalDate`, `YYYY-MM-DD`. */
+  /**
+   * UC 4.5 1k, 4e: a reversal is dated its original or later, when it is made and when it is
+   * amended. `params.originalDate`, `YYYY-MM-DD`.
+   */
   ReversalDateBeforeOriginal: 'REVERSAL_DATE_BEFORE_ORIGINAL',
   /**
    * UC 4.5 1f: a reversal stays in the year of its original until the statements of that year are

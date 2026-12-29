@@ -31,8 +31,8 @@ import type { TDocumentNumberApi } from './use-document-number';
 import type { IEntryFormReport, TEntryFieldName } from './use-entry-form-report';
 import type { TEntryFormApi } from './use-entry-lines';
 
-/** Boxes another flow keeps as the entry has them: "Sửa bút toán" (UF-2) changes neither. */
-export type TEntryLockedField = 'documentTypeId' | 'documentNumber';
+/** Boxes another flow keeps out of the hands of the user, as "Sửa bút toán" (UF-2) does. */
+export type TEntryLockedField = 'documentTypeId' | 'documentNumber' | 'documentDate';
 
 interface IGeneralInfoCardProps {
   form: TEntryFormApi;
@@ -129,6 +129,7 @@ export const GeneralInfoCard = ({
               <DateInput
                 aria-describedby={getErrorId('documentDate')}
                 aria-invalid={Boolean(fieldTexts.documentDate)}
+                disabled={lockedFields.includes('documentDate')}
                 id={`${id}-document-date`}
                 onBlur={field.onBlur}
                 onValueChange={field.onChange}

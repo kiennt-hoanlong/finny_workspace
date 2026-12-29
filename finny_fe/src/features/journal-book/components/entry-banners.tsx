@@ -1,12 +1,8 @@
-import {
-  EJournalEntryAction,
-  EJournalEntryKind,
-  EJournalEntryRelation,
-  EJournalEntryStatus,
-} from '@finny/shared';
+import { EJournalEntryAction, EJournalEntryKind, EJournalEntryStatus } from '@finny/shared';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 
+import { findOriginalEntry, findReversalInForce } from '@/features/journal';
 import { formatVnDateTime } from '@/lib';
 import { Callout } from '@mindra-ui';
 
@@ -50,7 +46,7 @@ const CancelledBanner = ({ entry }: IEntrySlotProps) => {
 const ReversedBanner = ({ entry, isMisaVersion = false }: IEntryBannersProps) => {
   const { t } = useTranslation('journalBook');
   const getLink = useRelatedEntryLink(isMisaVersion);
-  const reversal = entry.related.find((item) => item.relation === EJournalEntryRelation.Reversal);
+  const reversal = findReversalInForce(entry);
   const title = t('entry.banner.reversedTitle', {
     reversal: reversal?.entryNumber ?? t('entry.noEntryNumber'),
   });
@@ -68,17 +64,20 @@ const ReversedBanner = ({ entry, isMisaVersion = false }: IEntryBannersProps) =>
 /** UC 4.7 9b: a reversal names the entry it turns around, and why. */
 const ReversalBanner = ({ entry }: IEntrySlotProps) => {
   const { t } = useTranslation('journalBook');
-  const original = entry.related.find((item) => item.relation === EJournalEntryRelation.Original);
-  const number = original?.entryNumber ?? t('entry.noEntryNumber');
+  const number = findOriginalEntry(entry)?.entryNumber ?? t('entry.noEntryNumber');
   return <Callout title={t('entry.banner.reversalOf', { original: number })} tone="info" />;
 };
 
-/** The note under the company line of an entry that was cancelled, reversed, or reverses another. */
-export const EntryBanners = ({ entry, isMisaVersion }: IEntryBannersProps) => {
-  if (entry.status === EJournalEntryStatus.Cancelled) return <CancelledBanner entry={entry} />;
-  if (entry.status === EJournalEntryStatus.Reversed) {
-    return <ReversedBanner entry={entry} isMisaVersion={isMisaVersion} />;
-  }
-  if (entry.kind === EJournalEntryKind.Reversal) return <ReversalBanner entry={entry} />;
-  return null;
-};
+/**
+ * The notes under the company line of an entry that was cancelled, was reversed, or reverses
+ * another. A cancelled reversal has two: it is off the books, and which entry it turned around.
+ */
+export const EntryBanners = ({ entry, isMisaVersion }: IEntryBannersProps) => (
+  <>
+    {entry.status === EJournalEntryStatus.Cancelled ? <CancelledBanner entry={entry} /> : null}
+    {entry.status === EJournalEntryStatus.Reversed ? (
+      <ReversedBanner entry={entry} isMisaVersion={isMisaVersion} />
+    ) : null}
+    {entry.kind === EJournalEntryKind.Reversal ? <ReversalBanner entry={entry} /> : null}
+  </>
+);

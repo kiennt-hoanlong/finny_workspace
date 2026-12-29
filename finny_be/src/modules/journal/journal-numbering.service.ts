@@ -61,6 +61,16 @@ export interface IDocumentNumberCheck {
   posting: boolean;
 }
 
+/** A document number, and the entry that has it or wants it. */
+export interface IHeldDocumentNumber {
+  /** Left out of the search; `null` for an entry not saved yet. */
+  entryId: string | null;
+  origin: JournalEntryOrigin;
+  documentTypeId: string;
+  cycleKey: string;
+  documentNumber: string;
+}
+
 export interface IIssuedDocumentNumber {
   sequenceId: string;
   cycleKey: string;
@@ -169,7 +179,14 @@ export class JournalNumberingService {
       return [];
     }
     const issues: IJournalIssue[] = [];
-    if (await this.isDuplicate(tx, companyId, check, cycle, typed)) {
+    const holder = await this.findNumberHolder(tx, companyId, {
+      entryId: check.entryId,
+      origin: check.origin,
+      documentTypeId: check.documentTypeId,
+      cycleKey: cycle.key,
+      documentNumber: typed,
+    });
+    if (holder !== null) {
       issues.push(
         issueOf(EJournalIssueCode.DocumentNumberDuplicate, posting, { cycleKey: cycle.key }),
       );
@@ -376,26 +393,25 @@ export class JournalNumberingService {
   }
 
   /**
-   * Mirrors `journal_entries_document_number_key`: only entries made by hand take part, and among
-   * them those in the books, plus the reversed or cancelled ones whose number the system gave.
-   * A payroll import or a source voucher numbers its own documents (M-01).
+   * The other entry that has the number, `null` when none does. Mirrors
+   * `journal_entries_document_number_key`: only entries made by hand take part, and among them
+   * those in the books, plus the reversed or cancelled ones whose number the system gave. A
+   * payroll import or a source voucher numbers its own documents (M-01).
    */
-  private async isDuplicate(
+  async findNumberHolder(
     tx: TTx,
     companyId: string,
-    { entryId, origin, documentTypeId }: IDocumentNumberCheck,
-    cycle: INumberingCycle,
-    typed: string,
-  ): Promise<boolean> {
+    { entryId, origin, documentTypeId, cycleKey, documentNumber }: IHeldDocumentNumber,
+  ): Promise<{ entryNumber: string | null } | null> {
     if (origin !== JournalEntryOrigin.MANUAL) {
-      return false;
+      return null;
     }
-    const other = await tx.journalEntry.findFirst({
+    return tx.journalEntry.findFirst({
       where: {
         companyId,
         documentTypeId,
-        documentCycleKey: cycle.key,
-        documentNumber: typed,
+        documentCycleKey: cycleKey,
+        documentNumber,
         origin: JournalEntryOrigin.MANUAL,
         OR: [
           { status: JournalEntryStatus.POSTED },
@@ -406,9 +422,8 @@ export class JournalNumberingService {
         ],
         ...(entryId === null ? {} : { id: { not: entryId } }),
       },
-      select: { id: true },
+      select: { entryNumber: true },
     });
-    return other !== null;
   }
 
   /**

@@ -146,7 +146,8 @@
     },
     "attachments": {
       "title": "Attachments",
-      "hint": "An accounting voucher needs its source document. Without a file the entry carries the Missing file label."
+      "hint": "An accounting voucher needs its source document. Without a file the entry carries the Missing file label.",
+      "basisRequired": "No basis file is attached. Attach one"
     },
     "actions": {
       "cancel": "Cancel",
@@ -186,6 +187,9 @@
       "PERIOD_NOT_OPEN": "Period {{period}} is locked. Choose a posting date in an open period",
       "PERIOD_NOT_FOUND": "{{date}} belongs to no accounting period yet. Choose another date or ask the chief accountant to declare the period",
       "POSTING_DATE_OUTSIDE_PERIOD": "The posting date must be in period {{period}}. Choose a date from {{from}} to {{to}}",
+      "POSTING_DATE_OTHER_FISCAL_YEAR": "Posting date {{date}} is in another fiscal year than the entry. Cancel the entry, then record a new one",
+      "DOCUMENT_DATE_OTHER_CYCLE": "Document date {{date}} is in another numbering cycle than document number {{number}}. Cancel the entry, then record a new one",
+      "REVERSAL_DATE_BEFORE_ORIGINAL": "The posting date of the reversal cannot be before {{date}}, the posting date of the original entry. Choose another date",
       "ENTRY_UNBALANCED": "Total debit and total credit differ by {{difference}}. Fix the amounts of the lines",
       "LINE_AMOUNT_INVALID": "Line {{lineNo}} is not right. Enter either a debit or a credit, greater than 0",
       "DOCUMENT_NUMBER_DUPLICATE": "Document number {{number}} is already used in the numbering cycle {{cycle}}. Use another number",

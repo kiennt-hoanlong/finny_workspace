@@ -25,6 +25,7 @@ import { RouterProvider } from 'react-router/dom';
 
 import { APP_PATHS } from '@/constants';
 import { authKeys } from '@/features/auth';
+import { JOURNAL_ENTRY_REVERSE_ROUTE, journalEntryPath } from '@/features/journal';
 import { PARTNER_IMPORT_POLL_MS } from '@/features/partner';
 import { I18nProvider } from '@/i18n';
 import { beginWorkingCompanyChange } from '@/lib';
@@ -94,6 +95,10 @@ const OPEN_PAGES = [
 ];
 /** The server decides on it, and logs its own refusal (QT-10a). */
 const ACCOUNT_PAGE = `${APP_PATHS.users}/${ID}`;
+/** An address a page had before: what is refused, and reported, is the page it leads to. */
+const LEADS_ON: ReadonlyMap<string, string> = new Map([
+  [JOURNAL_ENTRY_REVERSE_ROUTE.replace(':entryId', ID), journalEntryPath(ID)],
+]);
 
 let calls: string[] = [];
 let checks: IScreenCheckInput[] = [];
@@ -436,7 +441,7 @@ describe('every page that needs a cell (FIN-01 mục 6 dòng 11, QT-34 h)', () =
       await app.settle();
 
       expect(checks).toHaveLength(1);
-      expect(checks[0]?.path).toBe(path);
+      expect(checks[0]?.path).toBe(LEADS_ON.get(path) ?? path);
       const pageReads = calls.filter((call) =>
         /^GET \/(accounts|accounting|cash|currencies|default|expense|fiscal|general|journal|ledger|misa|numbering|partners|partner-(import|merge)|payroll-imports|projects|report|sample|trial|voucher|balance)/.test(
           call,

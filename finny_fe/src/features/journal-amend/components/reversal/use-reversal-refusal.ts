@@ -28,7 +28,7 @@ const DRAWN_FIELD_ERRORS: TDrawnFieldErrors<TReversalField> = {
     [EApiErrorCode.FieldRequired]: 'journalAmend:reverse.basisRequired',
     [EApiErrorCode.FieldTooLong]: 'common:input.tooLong',
   },
-  basisFileIds: { [EApiErrorCode.FieldRequired]: 'journalAmend:reverse.filesRequired' },
+  basisFileIds: { [EApiErrorCode.FieldRequired]: 'journal:entryForm.attachments.basisRequired' },
   documentNumber: { [EApiErrorCode.FieldRequired]: 'journalAmend:reverse.documentNumberRequired' },
 };
 

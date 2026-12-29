@@ -3,10 +3,10 @@ import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { fromDateColumn, toDateColumn } from '../../database/date-column';
 import { EmployeePostingNameService } from './employee-posting-name.service';
+import { JournalCorrectionRepeatService } from './journal-correction-repeat.service';
 import { JournalDraftWriterService, toLineColumns } from './journal-draft-writer.service';
 import { IPreparedEntry, JournalEntryCheckService } from './journal-entry-check.service';
 import { planLineChanges } from './journal-entry-draft.rules';
-import { isSameDraft } from './journal-entry-repeat.rules';
 import { toEntryInput, toSavedBookRates, toSavedReferences } from './journal-entry-saved';
 import { journalEntryErrors } from './journal-entry.errors';
 import { LedgerCatalogService } from './ledger-catalog.service';
@@ -30,6 +30,7 @@ const OF_THE_FORM = {
 export class MisaVersionEditService {
   constructor(
     private readonly check: JournalEntryCheckService,
+    private readonly repeats: JournalCorrectionRepeatService,
     private readonly catalog: LedgerCatalogService,
     private readonly drafts: JournalDraftWriterService,
     private readonly postingNames: EmployeePostingNameService,
@@ -46,15 +47,15 @@ export class MisaVersionEditService {
 
   /**
    * Whether the entry says already what is sent, as when the answer of the first time was lost
-   * (FIN-01 mục 6 dòng 7). The lines sent have the ids they had before it: those are not compared.
+   * (FIN-01 mục 6 dòng 7).
    */
   async isSaved(tx: TTx, { row }: IMisaTarget, entry: TMisaEntryInput): Promise<boolean> {
     const saved = toMisaSavedEntry(row);
-    const { header, lines } = await this.compose(tx, saved, entry);
-    return isSameDraft(
-      { ...toEntryInput(saved), ...OF_THE_FORM, attachments: saved.attachments },
-      { ...header, lines, attachments: toAttachedFiles(saved, entry.attachments) },
-    );
+    return this.repeats.isSaved(tx, saved, {
+      saved: { ...toEntryInput(saved), ...OF_THE_FORM, attachments: saved.attachments },
+      sent: { ...entry, ...OF_THE_FORM },
+      files: toAttachedFiles(saved, entry.attachments),
+    });
   }
 
   /**
@@ -80,13 +81,13 @@ export class MisaVersionEditService {
     );
   }
 
-  /** The entry in the form it would be saved in, whatever is wrong with it. */
-  private compose(
+  /** Everything wrong at once. */
+  private async prepare(
     tx: TTx,
     before: TMisaSavedEntry,
     entry: TMisaEntryInput,
   ): Promise<IPreparedEntry> {
-    return this.check.prepare(
+    const prepared = await this.check.prepare(
       tx,
       before.companyId,
       { ...entry, ...OF_THE_FORM },
@@ -99,15 +100,6 @@ export class MisaVersionEditService {
         attachedFileCount: entry.attachments.length,
       },
     );
-  }
-
-  /** Everything wrong at once. */
-  private async prepare(
-    tx: TTx,
-    before: TMisaSavedEntry,
-    entry: TMisaEntryInput,
-  ): Promise<IPreparedEntry> {
-    const prepared = await this.compose(tx, before, entry);
     const { unknownIds } = planLineChanges(
       before.lines.map(({ id }) => id),
       prepared.lines,

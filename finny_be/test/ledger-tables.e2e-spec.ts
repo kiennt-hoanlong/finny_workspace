@@ -302,7 +302,7 @@ describe('FIN-13: what the database refuses in the tables of the ledger', () => 
       ).resolves.toBeDefined();
     });
 
-    it('P1-S3.3 ties a reversal to the entry it undoes, once, in the same company', async () => {
+    it('P1-S3.3 ties a reversal to the entry it undoes, one in force at a time, in the same company', async () => {
       const original = await add(posted());
       const reversal = {
         kind: EJournalEntryKind.Reversal,
@@ -330,10 +330,23 @@ describe('FIN-13: what the database refuses in the tables of the ledger', () => 
         /journal_entries_reversesEntryId_companyId_fkey/,
       );
 
+      const first = await add(posted(reversal));
+      expect(first).toMatchObject({ reversesEntryId: original.id });
+      const again = /Unique constraint failed.*reversesEntryId/s;
+      await expect(add(posted(reversal))).rejects.toThrow(again);
+      await expect(add(draft({ ...reversal, documentDate: POSTING_DATE }))).rejects.toThrow(again);
+
+      // Cancelled, the first gave the entry back: it can be reversed again.
+      await app.prisma.journalEntry.update({
+        where: { id: first.id },
+        data: {
+          status: EJournalEntryStatus.Cancelled,
+          cancelledAt: new Date(),
+          cancelReason: 'Lập nhầm',
+        },
+      });
       await expect(add(posted(reversal))).resolves.toMatchObject({ reversesEntryId: original.id });
-      await expect(add(posted(reversal))).rejects.toThrow(
-        /Unique constraint failed.*reversesEntryId/s,
-      );
+      await expect(add(posted(reversal))).rejects.toThrow(again);
     });
 
     it('keeps when and why with a cancelled entry, and with no other', async () => {
@@ -499,17 +512,44 @@ describe('FIN-13: what the database refuses in the tables of the ledger', () => 
       await expect(change({ status: EJournalEntryStatus.Reversed })).resolves.toMatchObject({
         status: EJournalEntryStatus.Reversed,
       });
-      await expect(change({ status: EJournalEntryStatus.Posted })).rejects.toThrow(
-        /the status cannot go from REVERSED to POSTED/,
+      const cancellation = {
+        status: EJournalEntryStatus.Cancelled,
+        cancelledAt: new Date(),
+        cancelReason: 'Lập trùng',
+      };
+      await expect(change(cancellation)).rejects.toThrow(
+        /the status cannot go from REVERSED to CANCELLED/,
       );
-      await expect(
-        change({
-          status: EJournalEntryStatus.Cancelled,
-          cancelledAt: new Date(),
-          cancelReason: 'Lập trùng',
-        }),
-      ).rejects.toThrow(/the status cannot go from REVERSED to CANCELLED/);
       await expect(app.prisma.journalEntry.count()).resolves.toBe(1);
+      await change({ status: EJournalEntryStatus.Posted });
+      await change(cancellation);
+      for (const status of [EJournalEntryStatus.Posted, EJournalEntryStatus.Reversed]) {
+        await expect(change({ status })).rejects.toThrow(/the status cannot go from CANCELLED to/);
+      }
+    });
+
+    it('gives a reversed entry back to the books only once its reversal is cancelled', async () => {
+      const original = await save(posted());
+      const reversal = await save(
+        posted({
+          kind: EJournalEntryKind.Reversal,
+          reversesEntryId: original.id,
+          reversalBasis: 'Ghi nhầm tài khoản',
+        }),
+      );
+      const move = (id: string, data: Prisma.JournalEntryUncheckedUpdateInput) =>
+        app.prisma.journalEntry.update({ where: { id }, data });
+      const restore = () => move(original.id, { status: EJournalEntryStatus.Posted });
+      await move(original.id, { status: EJournalEntryStatus.Reversed });
+
+      await expect(restore()).rejects.toThrow(/still has its reversal/);
+      await move(reversal.id, {
+        status: EJournalEntryStatus.Cancelled,
+        cancelledAt: new Date(),
+        cancelReason: 'Lập nhầm',
+      });
+
+      await expect(restore()).resolves.toMatchObject({ status: EJournalEntryStatus.Posted });
     });
 
     it('lets a draft be posted or deleted, and nothing else', async () => {

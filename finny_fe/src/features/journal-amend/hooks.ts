@@ -4,7 +4,7 @@ import { EApiErrorCode } from '@finny/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { journalEntryKeys } from '@/features/journal';
-import { getErrorTextKey, hasErrorCode, isConnectionLost, refreshAfterWrite } from '@/lib';
+import { hasErrorCode, isAnswerLost, refreshAfterWrite } from '@/lib';
 
 import {
   amendJournalEntry,
@@ -45,10 +45,6 @@ export const useJournalRevisionsQuery = (id: string | null) =>
 /** "Xem bản chụp": the entry before and after one revision. */
 export const useJournalRevisionQuery = (ref: IJournalRevisionRef | null) =>
   useQuery(journalRevisionOptions(ref));
-
-/** No answer, or none in time: the write may have been carried out all the same. */
-const isAnswerLost = (error: Error): boolean =>
-  isConnectionLost(error) || getErrorTextKey(error) === 'error.timeout';
 
 /**
  * Reads the entry, the journal, the books, the cash lines and the history again after a write: they

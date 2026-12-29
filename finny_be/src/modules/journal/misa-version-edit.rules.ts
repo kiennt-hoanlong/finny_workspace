@@ -1,4 +1,9 @@
-import { EJournalIssueCode, EJournalIssueSeverity, IJournalIssue } from '@finny/shared';
+import {
+  EJournalEntryInputMode,
+  EJournalIssueCode,
+  EJournalIssueSeverity,
+  IJournalIssue,
+} from '@finny/shared';
 import { Prisma } from '@prisma/client';
 import { sortJournalIssues } from './journal-issue.rules';
 import type { IPostingVoucherType } from './ledger-catalog.service';
@@ -28,6 +33,16 @@ export const putPairsInOrder = <TLine extends IPlacedLine>(lines: readonly TLine
     )
     .map((line, index) => ({ ...line, lineNo: index + 1 }));
 };
+
+/** An entry with its lines where the form gives them back (`putPairsInOrder`). */
+export const inFormOrder = <
+  TEntry extends { inputMode: EJournalEntryInputMode; lines: IPlacedLine[] },
+>(
+  entry: TEntry,
+): TEntry =>
+  entry.inputMode === EJournalEntryInputMode.Pair
+    ? { ...entry, lines: putPairsInOrder(entry.lines) }
+    : entry;
 
 /** A line as far as its due date goes, as `YYYY-MM-DD`. One the form added has no id. */
 interface IDueLine {

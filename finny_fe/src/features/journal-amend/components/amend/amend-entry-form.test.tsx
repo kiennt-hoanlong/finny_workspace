@@ -19,7 +19,9 @@ import {
   journalAmendRefusalFixtures,
   journalEntryDetailFixture,
   lockedJournalAmendCheckFixture,
+  orbisReversalDetailFixture,
   renderWithProviders,
+  retypeDay,
   server,
   stubModalDialogs,
 } from '@/test-utils';
@@ -293,29 +295,38 @@ describe('AmendEntryForm', () => {
     expect(screen.getByRole('textbox', { name: 'Lý do' })).toHaveValue(REASON);
   });
 
-  it.each([
-    [
-      { code: EJournalBlockerCode.PostingDateOtherFiscalYear, params: { fiscalYear: 2027 } },
-      'Ngày hạch toán phải nằm trong năm 2027.',
-    ],
-    [
-      { code: EJournalBlockerCode.DocumentDateOtherCycle, params: { cycleKey: '2027' } },
-      'Ngày chứng từ phải nằm trong năm 2027',
-    ],
-    [
-      { code: EJournalBlockerCode.DocumentDateOtherCycle, params: { cycleKey: '2027-01' } },
-      'Ngày chứng từ phải nằm trong tháng 01/2027',
-    ],
-  ])('says which date cannot be taken and keeps the form (QT-63): %o', async (blocker, text) => {
-    const issue = { ...blocker, severity: EJournalIssueSeverity.Error, field: 'postingDate' };
-    answerAmend(409, { code: EApiErrorCode.JournalEntryAmendBlocked, details: [issue] });
+  it('says every date the entry cannot take under its box, and keeps the form (4c, 4d)', async () => {
+    const severity = EJournalIssueSeverity.Error;
+    answerAmend(422, {
+      code: EApiErrorCode.JournalEntryPostBlocked,
+      details: [
+        {
+          code: EJournalBlockerCode.PostingDateOtherFiscalYear,
+          severity,
+          field: 'postingDate',
+          params: { fiscalYear: 2027, date: '2026-12-31' },
+        },
+        {
+          code: EJournalBlockerCode.DocumentDateOtherCycle,
+          severity,
+          field: 'documentDate',
+          params: { cycleKey: '2027', date: '2026-12-31', documentNumber: 'PKT-2027-00002' },
+        },
+      ],
+    });
     renderForm();
 
     await saveWithReason();
 
-    const dialog = await screen.findByRole('dialog', { name: 'Chưa sửa được bút toán' });
-    expect(dialog).toHaveTextContent(text);
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Đóng' }));
+    await waitFor(() =>
+      expect(screen.getByRole('textbox', { name: 'Ngày hạch toán' })).toHaveAccessibleDescription(
+        'Ngày hạch toán 31/12/2026 thuộc năm tài chính khác với bút toán. Hãy hủy bút toán rồi lập bút toán mới',
+      ),
+    );
+    expect(screen.getByRole('textbox', { name: 'Ngày chứng từ' })).toHaveAccessibleDescription(
+      'Ngày chứng từ 31/12/2026 khác chu kỳ đánh số của số chứng từ PKT-2027-00002. Hãy hủy bút toán rồi lập bút toán mới',
+    );
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(screen.getByRole('textbox', { name: 'Lý do' })).toHaveValue(REASON);
   });
 
@@ -341,5 +352,116 @@ describe('AmendEntryForm', () => {
     await userEvent.click(within(dialog).getByRole('button', { name: 'Đóng' }));
 
     await waitFor(() => expect(router.state.location.pathname).toBe(journalEntryPath(entry.id)));
+  });
+});
+
+describe('AmendEntryForm of a reversal (UC 4.5)', () => {
+  /** BT-2027-00006, of 25/01/2027, with the file of its basis. */
+  const reversal = orbisReversalDetailFixture;
+
+  /** Opened by its address, so past the question it asks then. */
+  const openForm = async () => {
+    renderForm(reversal);
+    await userEvent.click(await screen.findByRole('button', { name: 'Vẫn sửa' }));
+  };
+
+  const keepSent = () => {
+    const sent: unknown[] = [];
+    server.use(
+      http.post(AMEND_URL, async ({ request }) => {
+        sent.push(await request.json());
+        return HttpResponse.json(amendedJournalEntryFixture);
+      }),
+    );
+    return sent;
+  };
+
+  it('asks first when it is opened by its address, and goes back on "Không" (1d)', async () => {
+    const { router } = renderForm(reversal);
+
+    const dialog = await screen.findByRole('dialog', { name: 'Bút toán đảo' });
+    expect(dialog).toHaveTextContent(
+      'BT-2027-00006 là bút toán đảo của BT-2027-00005. Bạn vẫn muốn sửa?',
+    );
+    expect(screen.queryByRole('textbox', { name: 'Lý do' })).not.toBeInTheDocument();
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Không' }));
+
+    await waitFor(() => expect(router.state.location.pathname).toBe(journalEntryPath(reversal.id)));
+  });
+
+  it('says why it may not be amended before it asks anything', async () => {
+    renderForm(reversal, lockedJournalAmendCheckFixture);
+
+    expect(await screen.findByRole('dialog', { name: 'Chưa sửa được bút toán' })).toBeVisible();
+    expect(screen.queryByRole('dialog', { name: 'Bút toán đảo' })).not.toBeInTheDocument();
+  });
+
+  it('dates its document the day it is posted on, and lets no one else do it', async () => {
+    const sent = keepSent();
+    await openForm();
+    const documentDate = screen.getByRole('textbox', { name: 'Ngày chứng từ' });
+    expect(documentDate).toBeDisabled();
+    expect(documentDate).toHaveValue('25/01/2027');
+
+    await retypeDay(screen.getByRole('textbox', { name: 'Ngày hạch toán' }), '28/01/2027');
+    expect(documentDate).toHaveValue('28/01/2027');
+    await saveWithReason();
+
+    await waitFor(() => expect(sent).toHaveLength(1));
+    expect(sent[0]).toMatchObject({
+      entry: { postingDate: '2027-01-28', documentDate: '2027-01-28' },
+    });
+  });
+
+  it('says under the posting date that it is before the original (4e, 1k)', async () => {
+    answerAmend(422, {
+      code: EApiErrorCode.JournalEntryPostBlocked,
+      details: [
+        {
+          code: EJournalBlockerCode.ReversalDateBeforeOriginal,
+          severity: EJournalIssueSeverity.Error,
+          field: 'postingDate',
+          params: { originalDate: '2027-01-15' },
+        },
+      ],
+    });
+    await openForm();
+
+    await saveWithReason();
+
+    await waitFor(() =>
+      expect(screen.getByRole('textbox', { name: 'Ngày hạch toán' })).toHaveAccessibleDescription(
+        'Ngày hạch toán của bút toán đảo không được trước ngày hạch toán của bút toán gốc 15/01/2027. Hãy chọn lại ngày',
+      ),
+    );
+  });
+
+  it('is saved with one file at least, the basis it was made on (1i)', async () => {
+    const missing = 'Chưa đính kèm Tệp căn cứ. Hãy đính kèm tệp căn cứ';
+    const sent = keepSent();
+    await openForm();
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Bỏ tệp bien-ban-thanh-ly-orbis.pdf' }),
+    );
+    expect(screen.queryByText(missing)).not.toBeInTheDocument();
+
+    await saveWithReason();
+    expect(await screen.findByText(missing)).toBeVisible();
+    const choose = screen.getByRole('button', { name: 'Chọn tệp' });
+    expect(choose).toHaveAccessibleDescription(missing);
+    // What any other entry is told, that it may go without a file, is not so here.
+    expect(screen.queryByText(/Thiếu tệp thì/)).not.toBeInTheDocument();
+    expect(sent).toEqual([]);
+
+    await userEvent.upload(
+      screen.getByLabelText<HTMLInputElement>('Chọn tệp', { selector: 'input' }),
+      new File(['%PDF'], 'phu-luc-thanh-ly.pdf'),
+    );
+    await screen.findByRole('button', { name: /^Bỏ tệp/ });
+    expect(screen.queryByText(missing)).not.toBeInTheDocument();
+    expect(choose).not.toHaveAccessibleDescription();
+    await userEvent.click(screen.getByRole('button', { name: 'Lưu' }));
+
+    await waitFor(() => expect(sent).toHaveLength(1));
   });
 });

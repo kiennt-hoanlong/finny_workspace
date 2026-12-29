@@ -410,19 +410,25 @@ describe('ReverseEntryDialog, refused by the server', () => {
     expect(onClose).not.toHaveBeenCalled();
   });
 
-  it('sends the same reversal under the same key once pressed again (5a)', async () => {
-    const sent = answerReversal({ status: 500, body: { code: EApiErrorCode.Internal } });
-    const { onClose } = openDialog();
-    await fill();
+  it.each([
+    ['failed half-way (5a)', { status: 500, body: { code: EApiErrorCode.Internal } }],
+    ['lost its answer (FIN-01 mục 6 dòng 7)', DROPPED],
+  ] as const)(
+    'sends the same reversal under the same key after one that %s',
+    async (_case, end) => {
+      const sent = answerReversal(end);
+      const { onClose } = openDialog();
+      await fill();
 
-    await press();
-    await screen.findByRole('alert');
-    await press();
+      await press();
+      await screen.findByRole('alert');
+      await press();
 
-    await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
-    expect(sent).toHaveLength(2);
-    expect(sent[1]).toEqual(sent[0]);
-  });
+      await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
+      expect(sent).toHaveLength(2);
+      expect(sent[1]).toEqual(sent[0]);
+    },
+  );
 });
 
 describe('ReverseEntryDialog, when no numbering rule is in force on the date (M-19)', () => {
