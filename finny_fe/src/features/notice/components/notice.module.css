@@ -111,8 +111,18 @@
   overflow-x: auto;
 }
 
+/* The cells wrap, as the design draws them, so the nine columns fit a desktop. */
 .table {
-  min-width: 68rem;
+  min-width: 56rem;
+}
+
+.table td {
+  white-space: normal;
+}
+
+/* A moment stays on one line, as the headers do. */
+.table .moment {
+  white-space: nowrap;
 }
 
 .table td {
@@ -231,11 +241,16 @@
   }
 
   .toolbar .search {
-    width: 17.5rem;
+    flex: 0 1 17.5rem;
+    min-width: 12rem;
   }
 
+  /* A Select is as wide as its longest option: capped, so the row keeps the two buttons. */
   .toolbar .filter {
+    flex: 0 1 auto;
     width: auto;
+    min-width: 0;
+    max-width: 11rem;
   }
 
   .toolbar .dateFilter {

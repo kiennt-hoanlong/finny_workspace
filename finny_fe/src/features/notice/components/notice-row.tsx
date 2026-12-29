@@ -37,7 +37,7 @@ export const NoticeRow = ({ notice, selection, openId, onOpen, onResend }: INoti
       ) : (
         <GridCell type="checkbox" />
       )}
-      <GridCell>
+      <GridCell className={styles.moment}>
         <button
           aria-label={t('list.open', named)}
           className={cn(styles.open, 'mindra-text-sm-regular')}
@@ -56,8 +56,8 @@ export const NoticeRow = ({ notice, selection, openId, onOpen, onResend }: INoti
         <NoticeStatusBadge status={notice.status} />
       </GridCell>
       <GridCell>{notice.reason ? t(`reason.${notice.reason}`) : t('none')}</GridCell>
-      <GridCell>{formatNoticeTime(notice.sentAt, t)}</GridCell>
-      <GridCell>{formatNoticeTime(notice.readAt, t)}</GridCell>
+      <GridCell className={styles.moment}>{formatNoticeTime(notice.sentAt, t)}</GridCell>
+      <GridCell className={styles.moment}>{formatNoticeTime(notice.readAt, t)}</GridCell>
       <GridCell type="actions">
         {notice.canResend ? (
           <button
