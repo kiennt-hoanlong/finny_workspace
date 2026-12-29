@@ -1030,18 +1030,29 @@ model PartnerGroupMember {
   @@map("partner_group_members")
 }
 
+/// "Nguồn sinh" of an alias (UC 4.3 step 5). Only one of USED is taken off by hand.
+enum PartnerAliasSource {
+  /// "Dùng đối tác này": the name someone typed before choosing the partner.
+  USED
+  /// "Gộp": a name of a partner merged into it (QT-14 d).
+  MERGED
+  /// "Đổi tên": the name it had before (QT-26 c).
+  RENAMED
+}
+
 /// Another name a partner is known by: a search finds the partner by it.
 model PartnerAlias {
-  id          String   @id @default(uuid())
+  id          String             @id @default(uuid())
   partnerId   String
-  partner     Partner  @relation(fields: [partnerId], references: [id], onDelete: Cascade)
+  partner     Partner            @relation(fields: [partnerId], references: [id], onDelete: Cascade)
   name        String
   /// `normalizePartnerNameKey(name)` of @finny/shared: a partner carries a name once, case and
   /// spaces ignored.
   nameKey     String
+  source      PartnerAliasSource @default(USED)
   createdById String
-  createdBy   User     @relation(fields: [createdById], references: [id], onDelete: Restrict)
-  createdAt   DateTime @default(now())
+  createdBy   User               @relation(fields: [createdById], references: [id], onDelete: Restrict)
+  createdAt   DateTime           @default(now())
 
   @@unique([partnerId, nameKey])
   @@map("partner_aliases")

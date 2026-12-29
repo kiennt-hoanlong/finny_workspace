@@ -38,6 +38,7 @@ export * from './numbering';
 export * from './numbering-rule';
 export * from './partner';
 export * from './partner-code-change';
+export * from './partner-details';
 export * from './partner-duplicate';
 export * from './partner-history';
 export * from './partner-import';

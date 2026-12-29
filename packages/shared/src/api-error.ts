@@ -387,6 +387,11 @@ export const EApiErrorCode = {
   /** The partner is inactive: it has to be used again before it is chosen (QT-22 g). */
   PartnerInactive: 'PARTNER_INACTIVE',
   /**
+   * The alias came with a merge or is the name the partner had before: it is not taken off by hand
+   * (UC 4.3 step 5). `mentions`: the alias.
+   */
+  PartnerAliasKept: 'PARTNER_ALIAS_KEPT',
+  /**
    * The partner has a code change waiting for approval: no second one until then. A merge does not
    * wait for it: the request of the partner merged is rejected (QT-13.6 a).
    */

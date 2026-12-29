@@ -18,6 +18,7 @@ import { PrismaService } from '../../database/prisma.service';
 import { PermissionsService } from '../access-control/permissions.service';
 import { RecordHistoryQueryDto } from '../audit-log/dto/record-history-query.dto';
 import { composeHistoryRange, valuesOf } from '../audit-log/record-history.rules';
+import { nameImport } from './partner-details.rules';
 import { missingPartnerError } from './partner-errors';
 import {
   collectPartnerHistoryReferences,
@@ -181,7 +182,7 @@ export class PartnerHistoryService {
       names,
       accountNos,
       viewedCompanyIds: viewed.get(user.id) ?? new Set(),
-      importName: imported?.import.fileName ?? imported?.import.externalSystem ?? null,
+      importName: imported && nameImport(imported.import),
     };
   }
 

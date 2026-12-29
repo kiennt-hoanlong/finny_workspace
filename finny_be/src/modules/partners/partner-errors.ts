@@ -43,6 +43,15 @@ export const partnerInactiveError = (code: string): AppException =>
     `Partner ${code} is inactive: choose to use it again (QT-22 g)`,
   );
 
+/** UC 4.3 step 5: a name that came with a merge, or the one the partner had before, stays. */
+export const partnerAliasKeptError = (name: string): AppException =>
+  new AppException(
+    HttpStatus.CONFLICT,
+    EApiErrorCode.PartnerAliasKept,
+    'Only an alias kept by "Dùng đối tác này" is taken off',
+    { mentions: [name] },
+  );
+
 /**
  * QT-01: another partner carries the code, or carried it before its code changed. Without `code`,
  * it is one Finny picked and lost to a partner saved at the same moment.

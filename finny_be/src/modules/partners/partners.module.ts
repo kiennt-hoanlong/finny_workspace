@@ -23,6 +23,7 @@ import { PartnerCompanySettingsController } from './partner-company-settings.con
 import { PartnerCompanySettingsService } from './partner-company-settings.service';
 import { PartnerControlNoticesService } from './partner-control-notices.service';
 import { PartnerDetailsController } from './partner-details.controller';
+import { PartnerDetailsService } from './partner-details.service';
 import { PartnerDuplicateHintsService } from './partner-duplicate-hints.service';
 import { PartnerDuplicateScanService } from './partner-duplicate-scan.service';
 import { PartnerGroupsController } from './partner-groups.controller';
@@ -70,6 +71,7 @@ import { PartnersService } from './partners.service';
   providers: [
     PartnersService,
     PartnerGroupsService,
+    PartnerDetailsService,
     PartnerHistoryService,
     PartnerBalancesService,
     PartnerBankAccountsService,

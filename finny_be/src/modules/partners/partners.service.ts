@@ -4,6 +4,7 @@ import {
   EAuditAction,
   EAuditModule,
   EAuditObjectType,
+  EPartnerAliasSource,
   EPartnerCodeChangeStatus,
   EPartnerKind,
   EPartnerMergeSuggestionStatus,
@@ -55,6 +56,7 @@ import { PartnerDuplicateHintsService } from './partner-duplicate-hints.service'
 import { PartnerDuplicateScanService } from './partner-duplicate-scan.service';
 import {
   missingPartnerError,
+  partnerAliasKeptError,
   partnerCodeTakenError,
   partnerHasEntriesError,
   partnerIdentityLockedError,
@@ -761,7 +763,8 @@ export class PartnersService {
 
   /**
    * QT-18: an alias removed, by the name the partner lists (case and spaces ignored). The Update
-   * cell, which the controller checks. Answers with the partner.
+   * cell, which the controller checks. Only one kept by "Dùng đối tác này" (UC 4.3 step 5). Answers
+   * with the partner, also when the caller sends it again.
    */
   async removeAlias(
     id: string,
@@ -782,10 +785,16 @@ export class PartnersService {
       }
       const alias = await tx.partnerAlias.findFirst({
         where: { partnerId: id, nameKey: normalizePartnerNameKey(name) },
-        select: { id: true, name: true },
+        select: { id: true, name: true, source: true },
       });
       if (!alias) {
-        throw new NotFoundException('The partner has no such alias');
+        await this.versions.assertAliasRemovedByCaller(tx, id, name, context);
+        return toPartnerView(
+          await tx.partner.findUniqueOrThrow({ where: { id }, select: PARTNER_VIEW_SELECT }),
+        );
+      }
+      if (alias.source !== EPartnerAliasSource.Used) {
+        throw partnerAliasKeptError(alias.name);
       }
       await tx.partnerAlias.delete({ where: { id: alias.id } });
       const view = await tx.partner.update({

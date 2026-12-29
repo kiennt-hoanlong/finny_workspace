@@ -440,7 +440,8 @@ describe('FIN-03 UC 4.8: deleting a partner, and removing an alias', () => {
 
     expect(reply.status).toBe(200);
     expect(partnerSchema.parse(reply.data).aliases).toEqual([]);
-    expect((await post(path, { name: 'Sao Mai Group' }, requester)).status).toBe(404);
+    // Sent again, it is done already (FIN-03 mục 6): one line of the log all the same.
+    expect((await post(path, { name: 'Sao Mai Group' }, requester)).status).toBe(200);
     expect(
       await app.prisma.auditLog.findMany({
         where: { objectType: EAuditObjectType.PartnerAlias, action: EAuditAction.Delete },

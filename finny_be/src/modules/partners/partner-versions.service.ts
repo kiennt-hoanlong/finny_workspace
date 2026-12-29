@@ -66,6 +66,17 @@ const accountRecord = (id: string): ISharedRecord => ({
   objectId: id,
 });
 
+/** Told by its name: the page takes an alias off by it, and one taken off has no row left. */
+const aliasRecord = (partnerId: string, name: string): ISharedRecord => ({
+  objectType: EAuditObjectType.PartnerAlias,
+  match: {
+    AND: [
+      { before: { path: ['partnerId'], equals: partnerId } },
+      { before: { path: ['name'], equals: name } },
+    ],
+  },
+});
+
 /** A name taken off it, and a merge into it that fills in nothing, save it under other lines. */
 const toVersionedPartner = ({ id, code, updatedAt }: TPartnerVersion): IVersionedRecord => ({
   ...partnerRecord(id),
@@ -223,6 +234,22 @@ export class PartnerVersionsService {
   ): Promise<void> {
     if (!(await this.isAccountGone(tx, id, context, true))) {
       throw new NotFoundException('Bank account not found');
+    }
+  }
+
+  /** The same for an alias, by its name. */
+  async assertAliasRemovedByCaller(
+    tx: TClient,
+    partnerId: string,
+    name: string,
+    context: IAuditContext,
+  ): Promise<void> {
+    const settled = await this.versions.settleMissing(tx, aliasRecord(partnerId, name), context, {
+      isDelete: true,
+      namesOf: (removal) => [readLoggedText(removal, 'name')],
+    });
+    if (settled === null) {
+      throw new NotFoundException('The partner has no such alias');
     }
   }
 
