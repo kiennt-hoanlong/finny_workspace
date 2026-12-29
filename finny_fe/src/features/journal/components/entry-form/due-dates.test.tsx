@@ -300,6 +300,9 @@ describe('"Hạn thanh toán" of a line (UC 4.2, field 16)', () => {
 });
 
 describe('"Hạn thanh toán" of a saved line', () => {
+  const UNSURE =
+    'Dòng 2: chưa lấy được số ngày được nợ của đối tác để tính lại hạn thanh toán. Hãy nhập hạn thanh toán hoặc bấm Thử lại';
+
   it('stays as saved until the line changes: other days of credit are for later lines', async () => {
     serve();
     const asked = serveTerms();
@@ -326,9 +329,6 @@ describe('"Hạn thanh toán" of a saved line', () => {
   });
 
   describe('given another partner while no days of credit can be read', () => {
-    const UNSURE =
-      'Dòng 2: chưa lấy được số ngày được nợ của đối tác để tính lại hạn thanh toán. Hãy nhập hạn thanh toán hoặc bấm Thử lại';
-
     const saveForAnotherPartner = async () => {
       const sent = serve();
       refuseTerms();
@@ -364,6 +364,27 @@ describe('"Hạn thanh toán" of a saved line', () => {
       expect(screen.queryByText(UNSURE)).not.toBeInTheDocument();
       expect(screen.queryByText('Chưa lưu được bút toán')).not.toBeInTheDocument();
     });
+  });
+
+  it('is not sent for another partner either once the one before is deleted', async () => {
+    const sent = serve();
+    server.use(
+      http.post('*/journal-entries/partner-terms', () =>
+        HttpResponse.json(TERMS.filter(({ partnerId }) => partnerId !== CREDITOR.id)),
+      ),
+    );
+    await renderDraft(makeDraft('2027-02-26'));
+    await pickCell('Đối tác dòng 2', OTHER.name);
+    await pressSave();
+
+    expect(await screen.findByText(UNSURE)).toBeInTheDocument();
+    expect(sent).toHaveLength(0);
+
+    await typeDueDate(2, '22/01/2027');
+    await pressSave();
+
+    await waitFor(() => expect(sent).toHaveLength(1));
+    expect(sent[0]?.lines[1]).toMatchObject({ partnerId: OTHER.id, dueDate: '2027-01-22' });
   });
 
   it('is not copied: the copy takes the due date of its own date (quy-tac, "Nhân bản")', async () => {

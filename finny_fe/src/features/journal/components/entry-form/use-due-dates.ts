@@ -41,21 +41,21 @@ export const useDueDates = ({ control, getValues }: TEntryFormApi) => {
 
   /**
    * Before a save: the days of credit the rows need, those known when the others cannot be read.
-   * `null` when nothing is to be sent, for the sake of `unsureRows`.
+   * `null` when nothing is to be sent, for the sake of `unsureRows`: also where the answer leaves
+   * out a partner deleted since.
    */
   const settle = async (): Promise<IPartnerTerms[] | null> => {
     setIsSaveStopped(false);
     const awaited = listTermPartners(getValues());
     if (awaited.length === 0) return [];
-    try {
-      // Once: whoever pressed the button is waiting.
-      return await queryClient.query({ ...partnerTermsOptions(awaited), retry: false });
-    } catch {
-      const known = getKnownTerms();
-      if (listUnsureRows(getValues(), known).length === 0) return known;
-      setIsSaveStopped(true);
-      return null;
-    }
+    // Once: whoever pressed the button is waiting.
+    const read = await queryClient
+      .query({ ...partnerTermsOptions(awaited), retry: false })
+      .catch((): IPartnerTerms[] => []);
+    const known = [...getKnownTerms(), ...read];
+    if (listUnsureRows(getValues(), known).length === 0) return known;
+    setIsSaveStopped(true);
+    return null;
   };
 
   return {
