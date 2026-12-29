@@ -134,8 +134,9 @@ const traceParts = <TPart extends ICashFlowPart, TGroup extends IEarlierGroup>(
         return taker === undefined || (isShared && hasLineOf(taker, group));
       };
       if (payment.parts.some((part) => traced.has(part))) return;
+      // The clue last: it reads the whole entry, for each of what may be 500 payments.
       const found = earlier.find(
-        (group) => isAgainst(group, payment) && isLikely(payment, group) && isFree(group),
+        (group) => isAgainst(group, payment) && isFree(group) && isLikely(payment, group),
       );
       if (found === undefined) return;
       payment.parts.forEach((part) => traced.set(part, found));

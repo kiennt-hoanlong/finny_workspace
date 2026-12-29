@@ -85,6 +85,19 @@ describe('findKeptGroups (QT-78 g)', () => {
     expect(keptIn(parts, savedSplit([12_000_000, 8_000_000]))).toEqual(kept);
   });
 
+  it('keeps a split for the line that has all of its money, the other gone to a new partner', () => {
+    const before = [
+      cashFlowPart({ amount: 12_000_000 }),
+      cashFlowPart({ contraLineNo: 2, amount: 8_000_000 }),
+    ];
+    const parts = [
+      cashFlowPart(),
+      cashFlowPart({ contraLineNo: 2, contraPartnerId: 'an-phat', amount: 8_000_000 }),
+    ];
+
+    expect(keptIn(parts, savedSplit([15_000_000, 5_000_000]), { before })).toEqual([1, null]);
+  });
+
   it('puts the split of a payment on two accounts back together once they have two partners', () => {
     const debt = cashFlowPart({ amount: 15_000_000 });
     const expense = cashFlowPart({

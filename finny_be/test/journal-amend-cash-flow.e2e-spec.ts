@@ -413,6 +413,11 @@ describe('Journal entries: the cash lines of an amended entry (e2e)', () => {
               : [Out, amount, supplierPayments.id, Auto],
           ),
         );
+        // Data-design 3.6: its cash line goes on with it, else as the one at its place.
+        const goesOnAs = entry.cashFlowLines.findIndex(
+          ({ id }) => id === posted.cashFlowLines[chosen]?.id,
+        );
+        expect(goesOnAs).toBe(choiceOn ?? chosen);
       },
     );
 
