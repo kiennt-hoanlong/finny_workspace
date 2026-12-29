@@ -328,6 +328,7 @@
         "CONTRACT_RATE": "Bút toán dùng tỷ giá hợp đồng mà chưa có hợp đồng mua bán ngoại tệ nên mang nhãn Thiếu tệp"
       },
       "refusedTitle": "Chưa ghi sổ được bút toán",
+      "unknownTitle": "Chưa rõ bút toán đã được ghi sổ hay chưa",
       "refusedListTitle": "Chưa ghi sổ được bút toán. Sửa các lỗi sau rồi ghi sổ lại:",
       "notDraftTitle": "Không ghi sổ lại được",
       "notDraft": "Bút toán đã được ghi sổ. Hãy tải lại trang để xem",

@@ -32,7 +32,7 @@ export const JournalEntryDetail = ({ entry, slots = {} }: IJournalEntryDetailPro
   const { t } = useTranslation('journalBook');
   const company = useSessionQuery().data?.activeCompany?.name ?? '';
   const [{ line }] = useJournalEntryParams();
-  const refused = useRefusedPlaces();
+  const refused = useRefusedPlaces(entry);
   const { banners = [], revisions: Revisions } = slots;
   // A draft has no number yet: its title and line say so, as its design draws them.
   const title = entry.entryNumber

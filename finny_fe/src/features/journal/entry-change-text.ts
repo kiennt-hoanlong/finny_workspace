@@ -4,6 +4,19 @@ import { formatRecordChange, hasErrorCode } from '@/lib';
 
 import type { TFunction } from 'i18next';
 
+/**
+ * The entry is not what the page read any more: someone saved, posted or deleted it since. What is
+ * said of it asks to load the page again.
+ */
+export const OUTDATED_ENTRY_CODES: readonly EApiErrorCode[] = [
+  EApiErrorCode.JournalEntryChanged,
+  EApiErrorCode.JournalEntryChangedByYou,
+  EApiErrorCode.JournalEntryRemoved,
+  EApiErrorCode.JournalEntryStale,
+  EApiErrorCode.JournalEntryNotDraft,
+  EApiErrorCode.JournalEntryNotFound,
+];
+
 /** A draft has no number to be named by. */
 const nameEntry = (t: TFunction<'journal'>, number: string): string =>
   number ? t('entryRecord.numbered', { number }) : t('entryRecord.draft');

@@ -7,6 +7,7 @@ import {
   getErrorTextKey,
   getNoSaveErrorText,
   getWriteErrorText,
+  isAnswerLost,
   isApiError,
   useIsMounted,
 } from '@/lib';
@@ -15,15 +16,22 @@ import { useToast } from '@mindra-ui';
 import { journalEntryPath, keepDraftList, readDraftList } from '../../config';
 import { formatEntryChange } from '../../entry-change-text';
 import { useDeleteJournalEntryMutation, usePostJournalEntryMutation } from '../../hooks';
-import { getPostedToastText, toPostedState, toRefusedState } from './post-outcome';
+import {
+  getPostedAwayText,
+  getPostedToastText,
+  toPostedState,
+  toRefusedState,
+} from './post-outcome';
 
 import type { IJournalEntryDetail } from '@finny/shared';
+
+import type { IEntryOutcomeState } from '../entry-form/entry-outcome';
 
 /**
  * "Xóa" and "Ghi sổ" of a draft on its page (UC 4.2 xóa nháp, UC 4.4). A deleted draft leaves for
  * the drafts tab with the filters it was opened from, and "Back" does not lead to it again. A
  * posting, done or refused, opens the page again with what it found, which the note under the title
- * says.
+ * says; one that ends after the user left the page says it in a toast.
  */
 export const useDraftEntryActions = ({
   id,
@@ -39,10 +47,8 @@ export const useDraftEntryActions = ({
     showToast(t('entryActions.deleted'));
     if (isMounted()) void navigate(readDraftList(state), { replace: true });
   });
-  const posting = usePostJournalEntryMutation();
   /** The version the question is asked about: one saved since is not deleted without being seen. */
   const [askedVersion, setAskedVersion] = useState<number | null>(null);
-  const entryPath = journalEntryPath(id);
   const draftList = keepDraftList(state);
 
   const remove = (): void => {
@@ -60,26 +66,29 @@ export const useDraftEntryActions = ({
     return isUnexplained ? formatEntryChange(t, tCommon, error) : describeFailure(error);
   };
 
+  const openAgain = (outcome: IEntryOutcomeState): void => {
+    void navigate(journalEntryPath(id), { replace: true, state: { ...outcome, ...draftList } });
+  };
+  const posting = usePostJournalEntryMutation({
+    onPosted: (posted) => {
+      const { entry, notices } = posted;
+      const getText = isMounted() ? getPostedToastText : getPostedAwayText;
+      const text = getText(t, entry.entryNumber, notices);
+      if (text) showToast(text);
+      if (isMounted()) openAgain(toPostedState(posted));
+    },
+    onRefused: (error, asked) => {
+      if (isMounted()) {
+        openAgain(toRefusedState(error, asked, describePostFailure(error)));
+        return;
+      }
+      const title = isAnswerLost(error) ? 'unknownTitle' : 'refusedTitle';
+      showToast(t(`entryActions.outcome.${title}`), 'destructive');
+    },
+  });
+
   const post = (): void => {
-    posting.mutate(
-      { id, version },
-      {
-        onSuccess: (posted) => {
-          const text = getPostedToastText(t, posted.entry.entryNumber, posted.notices);
-          if (text) showToast(text);
-          void navigate(entryPath, {
-            replace: true,
-            state: { ...toPostedState(posted), ...draftList },
-          });
-        },
-        onError: (error) => {
-          void navigate(entryPath, {
-            replace: true,
-            state: { ...toRefusedState(error, describePostFailure(error)), ...draftList },
-          });
-        },
-      },
-    );
+    posting.mutate({ id, version });
   };
 
   return {

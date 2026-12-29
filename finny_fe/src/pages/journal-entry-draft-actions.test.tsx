@@ -9,12 +9,13 @@ import {
   EMissingAttachmentReason,
   EPermissionAction,
 } from '@finny/shared';
-import { screen, waitFor, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { Route, Routes } from 'react-router';
 
 import {
+  findToast,
   journalEntryDetailFixture,
   mindraFixture,
   postedJournalEntryDetailFixture,
@@ -42,6 +43,7 @@ const renderDraft = (entry?: IJournalEntryDetail) => {
   return renderWithProviders(
     <Routes>
       <Route element={<JournalEntryPage />} path="ledger/entries/:entryId" />
+      <Route element={<main>another page</main>} path="*" />
     </Routes>,
     { locale: 'vi', route: `/ledger/entries/${entry?.id ?? journalEntryDetailFixture.id}` },
   );
@@ -58,6 +60,9 @@ const postWith = (notices: IJournalNotice[]) => {
     }),
   );
 };
+
+/** The pair of a label and its value in the card of the entry. */
+const pairOf = (label: string) => screen.getByText(label).parentElement;
 
 const refusePost = (body: object, status = 422) =>
   server.use(http.post('*/journal-entries/:id/post', () => HttpResponse.json(body, { status })));
@@ -200,7 +205,6 @@ describe('JournalEntryPage of a draft', () => {
       ],
     });
     renderDraft();
-    const pairOf = (label: string) => screen.getByText(label).parentElement;
     await pressPost();
 
     expect(
@@ -262,12 +266,6 @@ describe('JournalEntryPage of a draft', () => {
       { code: EApiErrorCode.JournalEntryRemoved, mentions: CHAU },
       'Bút toán đã được Lê Minh Châu, Kế toán trưởng, xóa lúc 10:05 12/01/2027. Hãy tải lại trang',
     ],
-    [
-      'may have been carried out',
-      504,
-      {},
-      'Máy chủ phản hồi quá lâu. Thao tác có thể đã được thực hiện: hãy kiểm tra lại trước khi thử lần nữa.',
-    ],
   ])('says so when the posting %s', async (_what, status, body, text) => {
     refusePost(body, status);
     renderDraft();
@@ -291,19 +289,166 @@ describe('JournalEntryPage of a draft', () => {
     ).toBeInTheDocument();
   });
 
+  it('marks the box each reason of the server is about, one without a list too', async () => {
+    refusePost({
+      code: EApiErrorCode.JournalEntryPostBlocked,
+      details: [
+        {
+          code: EJournalIssueCode.DocumentInfoMissing,
+          severity: EJournalIssueSeverity.Error,
+          params: { missing: ['documentTypeId', 'documentDate'] },
+        },
+      ],
+    });
+    renderDraft();
+    await pressPost();
+    await waitFor(() => expect(pairOf('Loại chứng từ')).toHaveClass(/refused/));
+    expect(pairOf('Ngày chứng từ')).toHaveClass(/refused/);
+    expect(pairOf('Số chứng từ')).not.toHaveClass(/refused/);
+
+    refusePost({ code: EApiErrorCode.PeriodLocked, mentions: ['2027-01'] }, 409);
+    await pressPost();
+
+    await waitFor(() => expect(pairOf('Ngày hạch toán')).toHaveClass(/refused/));
+    expect(pairOf('Ngày chứng từ')).not.toHaveClass(/refused/);
+  });
+
+  it('says that it does not know when the answer came too late, the draft being one still', async () => {
+    refusePost({}, 504);
+    renderDraft();
+    await pressPost();
+
+    expect(await screen.findByText('Chưa rõ bút toán đã được ghi sổ hay chưa')).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        'Máy chủ phản hồi quá lâu. Thao tác có thể đã được thực hiện: hãy kiểm tra lại trước khi thử lần nữa.',
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it('shows the entry as posted when the answer that came too late had posted it', async () => {
+    let current = journalEntryDetailFixture;
+    server.use(
+      http.get('*/journal-entries/:id', () => HttpResponse.json(current)),
+      http.post('*/journal-entries/:id/post', () => {
+        current = postedJournalEntryDetailFixture;
+        return HttpResponse.json({}, { status: 504 });
+      }),
+    );
+    renderDraft();
+    await pressPost();
+
+    expect(await screen.findByRole('heading', { name: /BT-2027-00001/ })).toBeInTheDocument();
+    expect(screen.queryByText('Chưa rõ bút toán đã được ghi sổ hay chưa')).not.toBeInTheDocument();
+  });
+
+  it('no longer says why it was refused once the draft was saved again', async () => {
+    refusePost({
+      code: EApiErrorCode.JournalEntryPostBlocked,
+      details: [
+        {
+          code: EJournalIssueCode.LineReferenceInactive,
+          severity: EJournalIssueSeverity.Error,
+          lineNo: 1,
+          field: 'departmentId',
+          params: { reference: 'KT' },
+        },
+      ],
+    });
+    const { queryClient } = renderDraft();
+    await pressPost();
+    const findRow = () => screen.findByRole('row', { name: /^1 6427 / });
+    await waitFor(async () => expect(await findRow()).toHaveClass(/refused/));
+
+    const { version } = journalEntryDetailFixture;
+    server.use(
+      http.get('*/journal-entries/:id', () =>
+        HttpResponse.json({ ...journalEntryDetailFixture, version: version + 1 }),
+      ),
+    );
+    await act(async () => queryClient.invalidateQueries());
+
+    await waitFor(async () => expect(await findRow()).not.toHaveClass(/refused/));
+    expect(screen.queryByText('Chưa ghi sổ được bút toán')).not.toBeInTheDocument();
+  });
+
+  it('keeps over F5 why it was refused, but not that the page is to be loaded again', async () => {
+    const { router } = renderDraft();
+    await screen.findByRole('button', { name: 'Ghi sổ' });
+    const openAfterReload = async (code: EApiErrorCode) =>
+      act(async () =>
+        router.navigate(`/ledger/entries/${journalEntryDetailFixture.id}`, {
+          state: {
+            entryOutcome: {
+              issues: [],
+              notices: [],
+              postResult: { posted: false, code, issues: [] },
+              foundOn: { version: journalEntryDetailFixture.version, pageLoad: 1 },
+            },
+          },
+        }),
+      );
+
+    await openAfterReload(EApiErrorCode.LedgerBusy);
+    expect(await screen.findByText('Chưa ghi sổ được bút toán')).toBeInTheDocument();
+    await openAfterReload(EApiErrorCode.JournalEntryNotDraft);
+    expect(screen.queryByText('Không ghi sổ lại được')).not.toBeInTheDocument();
+    expect(screen.queryByText('Chưa ghi sổ được bút toán')).not.toBeInTheDocument();
+  });
+
+  it.each([
+    [
+      'posted, with what is left to do',
+      200,
+      {
+        entry: postedJournalEntryFixture,
+        notices: [
+          {
+            code: EJournalNoticeCode.MissingAttachment,
+            params: { reasons: [EMissingAttachmentReason.DocumentType] },
+          },
+        ],
+      },
+      'Đã ghi sổ bút toán BT-2027-00001. Bút toán chưa có tệp gốc nên mang nhãn Thiếu tệp',
+    ],
+    ['refused', 422, { code: EApiErrorCode.ChiefAccountantMissing }, 'Chưa ghi sổ được bút toán'],
+    ['answered too late', 504, {}, 'Chưa rõ bút toán đã được ghi sổ hay chưa'],
+  ])(
+    'says in a toast that it was %s, to a user who left the page',
+    async (_, status, body, text) => {
+      const { promise, resolve } = Promise.withResolvers<undefined>();
+      server.use(
+        http.post('*/journal-entries/:id/post', async () => {
+          await promise;
+          return HttpResponse.json(body, { status });
+        }),
+      );
+      const { router } = renderDraft();
+      await pressPost();
+      await act(async () => router.navigate('/ledger/journal'));
+      expect(await screen.findByText('another page')).toBeInTheDocument();
+
+      resolve(undefined);
+
+      await findToast(text);
+      expect(router.state.location.pathname).toBe('/ledger/journal');
+    },
+  );
+
   it('is posted by the press after the one whose answer never came', async () => {
     server.use(http.post('*/journal-entries/:id/post', () => HttpResponse.error()));
     renderDraft();
     await pressPost();
+    expect(await screen.findByText('Chưa rõ bút toán đã được ghi sổ hay chưa')).toBeInTheDocument();
     expect(
-      await screen.findByText('Không kết nối được tới máy chủ. Kiểm tra mạng rồi thử lại.'),
+      screen.getByText('Không kết nối được tới máy chủ. Kiểm tra mạng rồi thử lại.'),
     ).toBeInTheDocument();
 
     postWith([]);
     await pressPost();
 
     expect(await screen.findByText('Đã ghi sổ bút toán BT-2027-00001')).toBeInTheDocument();
-    expect(screen.queryByText('Chưa ghi sổ được bút toán')).not.toBeInTheDocument();
+    expect(screen.queryByText('Chưa rõ bút toán đã được ghi sổ hay chưa')).not.toBeInTheDocument();
   });
 
   it('says in green why a posted entry lacks its file, with no toast', async () => {

@@ -328,6 +328,7 @@
         "CONTRACT_RATE": "The entry uses a contract rate without the foreign exchange contract, so it is labelled Missing file"
       },
       "refusedTitle": "The entry was not posted",
+      "unknownTitle": "It is not known whether the entry was posted",
       "refusedListTitle": "The entry was not posted. Fix the following, then post again:",
       "notDraftTitle": "Cannot post again",
       "notDraft": "The entry has already been posted. Reload the page to see it",

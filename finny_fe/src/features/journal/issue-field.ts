@@ -28,3 +28,13 @@ export const getIssueField = ({ code, field }: IJournalIssue): TEntryFieldName |
   if (isNumber) return 'documentNumber';
   return FIELD_NAMES.find((name) => name === field) ?? null;
 };
+
+/** Every box an issue without a line is about: a document may lack its type, number and date at once. */
+export const getIssueFields = (issue: IJournalIssue): TEntryFieldName[] => {
+  const missing = issue.params?.missing;
+  if (issue.code === EJournalIssueCode.DocumentInfoMissing && Array.isArray(missing)) {
+    return FIELD_NAMES.filter((name) => missing.includes(name));
+  }
+  const field = getIssueField(issue);
+  return field ? [field] : [];
+};

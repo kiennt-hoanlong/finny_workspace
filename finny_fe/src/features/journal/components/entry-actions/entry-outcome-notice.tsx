@@ -1,11 +1,11 @@
 import { EApiErrorCode } from '@finny/shared';
 import { useTranslation } from 'react-i18next';
-import { useLocation } from 'react-router';
 
 import { Callout } from '@mindra-ui';
 
 import styles from './entry-actions.module.css';
-import { getJournalNoticeTexts, isEntryOutcomeState, isToldOnPage } from './post-outcome';
+import { getJournalNoticeTexts, isToldOnPage } from './post-outcome';
+import { useEntryOutcome } from './use-entry-outcome';
 import { useRefusedTexts } from './use-refused-texts';
 
 import type { IJournalEntryDetail, IJournalPostResult } from '@finny/shared';
@@ -17,10 +17,11 @@ interface IEntryNoticeProps {
 interface IRefusedNoticeProps extends IEntryNoticeProps {
   result: IJournalPostResult;
   failure: string | null;
+  isAnswerLost: boolean;
 }
 
 /** Figma 739:94500 to 1475:233209: why "Ghi sổ" was refused, all of it at once. */
-const RefusedNotice = ({ entry, result, failure }: IRefusedNoticeProps) => {
+const RefusedNotice = ({ entry, result, failure, isAnswerLost }: IRefusedNoticeProps) => {
   const { t } = useTranslation('journal');
   const texts = useRefusedTexts(entry, result, failure);
 
@@ -32,8 +33,9 @@ const RefusedNotice = ({ entry, result, failure }: IRefusedNoticeProps) => {
     );
   }
   if (texts.length === 1) {
+    const title = isAnswerLost ? 'unknownTitle' : 'refusedTitle';
     return (
-      <Callout title={t('entryActions.outcome.refusedTitle')} tone="destructive">
+      <Callout title={t(`entryActions.outcome.${title}`)} tone="destructive">
         {texts[0]}
       </Callout>
     );
@@ -57,12 +59,18 @@ const RefusedNotice = ({ entry, result, failure }: IRefusedNoticeProps) => {
  */
 export const EntryOutcomeNotice = ({ entry }: IEntryNoticeProps) => {
   const { t } = useTranslation('journal');
-  const { state } = useLocation();
-  if (!isEntryOutcomeState(state)) return null;
-  const { postResult, notices, failure = null } = state.entryOutcome;
-  if (postResult === null) return null;
+  const outcome = useEntryOutcome(entry);
+  if (!outcome?.postResult) return null;
+  const { postResult, notices, failure = null, isAnswerLost = false } = outcome;
   if (!postResult.posted) {
-    return <RefusedNotice entry={entry} failure={failure} result={postResult} />;
+    return (
+      <RefusedNotice
+        entry={entry}
+        failure={failure}
+        isAnswerLost={isAnswerLost}
+        result={postResult}
+      />
+    );
   }
   // Until the page reads the entry again it is still the draft, which has no number to say.
   if (!isToldOnPage(notices) || entry.entryNumber === null) return null;

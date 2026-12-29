@@ -4,14 +4,20 @@ import {
   EAuditModule,
   EJournalIssueCode,
   EJournalIssueSeverity,
+  EJournalNoticeCode,
+  EMissingAttachmentReason,
   EPermissionAction,
 } from '@finny/shared';
-import { screen, waitFor, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
+import { Route, Routes } from 'react-router';
 
+import { useLeaveQuestionShown } from '@/lib';
 import {
+  findToast,
   makeAccount,
+  postedJournalEntryFixture,
   renderWithProviders,
   savedJournalEntryFixture,
   server,
@@ -141,6 +147,69 @@ describe('NewEntryForm', () => {
     expect(sent[0]).not.toHaveProperty('post');
     await waitFor(() => expect(router.state.location.pathname).toBe('/ledger/entries/je-1'));
     expect(await screen.findByText('Đã thêm bút toán nháp')).toBeInTheDocument();
+  });
+
+  describe('posted once the user is on the way out', () => {
+    /** "Vẫn rời đi?" is on screen, as `LeaveGuard` asks it. */
+    const LeaveQuestion = () => {
+      useLeaveQuestionShown(true);
+      return null;
+    };
+
+    it.each([
+      ['has left', false],
+      ['is asked about leaving', true],
+    ])('says all of it in the toast to a user who %s', async (_who, isAsked) => {
+      signInWith(fin13(EPermissionAction.Create, EPermissionAction.Post));
+      serve();
+      const { promise, resolve } = Promise.withResolvers<undefined>();
+      server.use(
+        http.post('*/journal-entries', async () => {
+          await promise;
+          const saved = {
+            ...savedJournalEntryFixture,
+            entry: postedJournalEntryFixture,
+            issues: [],
+            notices: [
+              {
+                code: EJournalNoticeCode.MissingAttachment,
+                params: { reasons: [EMissingAttachmentReason.DocumentType] },
+              },
+            ],
+            postResult: { posted: true, code: null, issues: [] },
+          };
+          return HttpResponse.json(saved, { status: 201 });
+        }),
+      );
+      const { router } = renderWithProviders(
+        <main>
+          {isAsked ? <LeaveQuestion /> : null}
+          <Routes>
+            <Route
+              path="ledger/entries/new"
+              element={
+                <NewEntryForm loading={<p>loading form</p>} renderError={() => <p>failed</p>} />
+              }
+            />
+            <Route element={<p>another page</p>} path="*" />
+          </Routes>
+        </main>,
+        { locale: 'vi', route: '/ledger/entries/new' },
+      );
+      await screen.findByRole('textbox', { name: 'Số chứng từ' });
+      await pickAccount(1, '6427');
+      await typeAmount('Số tiền Nợ', 1, '3000000');
+      await pickAccount(2, '1121');
+      await typeAmount('Số tiền Có', 2, '3000000');
+      await userEvent.click(screen.getByRole('button', { name: 'Lưu và ghi sổ' }));
+      if (!isAsked) await act(async () => router.navigate('/ledger/journal'));
+
+      resolve(undefined);
+
+      await findToast(
+        'Đã ghi sổ bút toán BT-2027-00001. Bút toán chưa có tệp gốc nên mang nhãn Thiếu tệp',
+      );
+    });
   });
 
   it('shows the difference in red while the totals differ', async () => {

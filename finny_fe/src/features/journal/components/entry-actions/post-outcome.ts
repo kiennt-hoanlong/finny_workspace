@@ -1,9 +1,10 @@
 import { EJournalNoticeCode, EMissingAttachmentReason } from '@finny/shared';
 
-import { isApiError } from '@/lib';
+import { isAnswerLost, isApiError } from '@/lib';
 
 import { nameCycle } from '../../issue-text';
 import { readJournalIssues } from '../../issues';
+import { noteReading } from '../entry-form/entry-outcome';
 
 import type { IJournalNotice, IPostedJournalEntry, TJournalIssueParam } from '@finny/shared';
 import type { TFunction } from 'i18next';
@@ -16,10 +17,14 @@ export const toPostedState = ({ notices }: IPostedJournalEntry): IEntryOutcomeSt
 });
 
 /**
- * Why "Ghi sổ" was refused: the list of UC 4.4 step 3, or the code of the error alone. `failure`: the
- * sentence of an error its code does not tell by itself.
+ * Why "Ghi sổ" was refused: the list of UC 4.4 step 3, or the code of the error alone. `version`: of
+ * the draft it was pressed on. `failure`: the sentence of an error its code does not tell by itself.
  */
-export const toRefusedState = (error: Error, failure: string | null): IEntryOutcomeState => ({
+export const toRefusedState = (
+  error: Error,
+  version: number,
+  failure: string | null,
+): IEntryOutcomeState => ({
   entryOutcome: {
     issues: [],
     notices: [],
@@ -29,6 +34,8 @@ export const toRefusedState = (error: Error, failure: string | null): IEntryOutc
       issues: readJournalIssues(error),
     },
     failure,
+    isAnswerLost: isAnswerLost(error),
+    foundOn: noteReading(version),
   },
 });
 
@@ -137,3 +144,14 @@ export const getPostedToastText = (
     ? t('entryActions.outcome.postedReassigned', { ...number, ...reassigned })
     : t('entryForm.posted', number);
 };
+
+/** The toast of a posting whose page does not open, for a user who left: nothing else says the rest. */
+export const getPostedAwayText = (
+  t: TFunction<'journal'>,
+  entryNumber: string | null,
+  notices: IJournalNotice[],
+): string =>
+  [
+    t('entryForm.posted', { entryNumber: entryNumber ?? '' }),
+    ...getJournalNoticeTexts(t, notices),
+  ].join('. ');
