@@ -93,6 +93,22 @@ describe('formatJournalIssue', () => {
     ).toBe('Số chứng từ PKT-2027-00020 đã được dùng. Hãy dùng số khác');
   });
 
+  it('names the cycle of a closed sequence and the period that closed it (UC 4.4 8c)', () => {
+    const closed = (cycleKey: string, lockedPeriod: string) =>
+      tell(
+        issue(EJournalIssueCode.DocumentSequenceClosed, {
+          params: { documentTypeName: 'Phiếu kế toán', cycleKey, lockedPeriod },
+        }),
+      );
+
+    expect(closed('2027', '2027-12')).toBe(
+      'Dãy số Phiếu kế toán năm 2027 đã đóng vì kỳ 12/2027 đã khóa. Hãy sửa ngày chứng từ, gõ số của chứng từ hoặc mở lại kỳ 12/2027',
+    );
+    expect(closed('2027-03', '2027-03')).toBe(
+      'Dãy số Phiếu kế toán tháng 03/2027 đã đóng vì kỳ 03/2027 đã khóa. Hãy sửa ngày chứng từ, gõ số của chứng từ hoặc mở lại kỳ 03/2027',
+    );
+  });
+
   it('quotes both dates of a due date before the document', () => {
     expect(tell(issue(EJournalIssueCode.LineDueDateBeforeDocumentDate, { lineNo: 3 }))).toBe(
       'Hạn thanh toán 05/01/2027 ở dòng 3 trước ngày chứng từ 12/01/2027. Hãy chọn hạn thanh toán từ ngày chứng từ trở đi',

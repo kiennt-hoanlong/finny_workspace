@@ -153,6 +153,7 @@ export const formatJournalIssue = (
     case EJournalIssueCode.DocumentSequenceClosed:
       return t('entryForm.issue.DOCUMENT_SEQUENCE_CLOSED', {
         documentType: asText(params.documentTypeName),
+        cycle: nameCycle(t, asText(params.cycleKey)),
         period: asPeriod(asText(params.lockedPeriod)),
       });
     case EJournalIssueCode.ExchangeRateMissing:
