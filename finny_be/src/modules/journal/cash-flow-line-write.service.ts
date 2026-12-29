@@ -6,6 +6,7 @@ import {
   ECashFlowIndicatorSource,
   ECashFlowSkipReason,
   ECompanyStatus,
+  EJournalEntryKind,
   EJournalEntryStatus,
   IBulkAssignCashFlowInput,
   IBulkAssignCashFlowResult,
@@ -25,67 +26,45 @@ import { IAuthUser } from '../../common/interfaces/auth-user.interface';
 import { PrismaService } from '../../database/prisma.service';
 import { workingCompanyOf } from '../accounts/account-reads.service';
 import { IAuditEntry } from '../audit-log/audit-log.service';
+import {
+  CASH_FLOW_GROUP_LINE_SELECT,
+  copyOfGroup,
+  TCashFlowGroupLine,
+} from './cash-flow-line-group';
 import { CashFlowLineReadService } from './cash-flow-line-read.service';
 import { cashFlowLineErrors } from './cash-flow-line.errors';
 import {
   findCashFlowEditRefusal,
-  findMirrorGroup,
-  ICashFlowMoney,
+  ICashFlowEditFacts,
   isChoiceComplete,
   isGroupAsRead,
-  oppositeDirection,
-  readCashFlowSources,
   sumAmounts,
   TCashFlowEditRefusal,
 } from './cash-flow-line.rules';
+import { CashFlowMirrorService } from './cash-flow-mirror.service';
 import { journalEntryErrors } from './journal-entry.errors';
 import { IPostingPeriod, LedgerCatalogService } from './ledger-catalog.service';
 import { LedgerWriteService } from './ledger-write.service';
 
 type TTx = Prisma.TransactionClient;
 
-/** A cash line as the writes read it, under the lock of its entry. */
-const LOCKED_LINE_SELECT = {
-  id: true,
-  version: true,
-  companyId: true,
-  journalEntryId: true,
-  journalLineId: true,
-  groupNo: true,
-  partNo: true,
-  direction: true,
-  amount: true,
-  contraAccountIds: true,
-  contraAccountText: true,
-  contraPartnerId: true,
-  classification: true,
-  indicatorId: true,
-  indicator: { select: { code: true } },
-  source: true,
-  autoClassification: true,
-  autoIndicatorId: true,
-  sources: true,
-  editedById: true,
-  editedAt: true,
-  editReason: true,
-  journalLine: { select: { lineNo: true, accountId: true, account: { select: { code: true } } } },
-} satisfies Prisma.CashFlowLineSelect;
-
-type TLockedLine = Prisma.CashFlowLineGetPayload<{ select: typeof LOCKED_LINE_SELECT }>;
-
 /** The entry of a cash line, read under its lock, with its period read under the period's own. */
 interface ILockedEntry {
   id: string;
   entryNumber: string | null;
   period: IPostingPeriod;
-  refusal: TCashFlowEditRefusal | null;
+  /** Whether its lines may change, but for whose each of them is. */
+  facts: Omit<ICashFlowEditFacts, 'isOfOriginal'>;
+  isReversal: boolean;
   /** The posted reversal, which follows the entry (M-18). */
   reversal: { id: string; entryNumber: string | null; period: IPostingPeriod } | null;
 }
 
 interface ILockedLines {
-  lines: Map<string, TLockedLine>;
+  lines: Map<string, TCashFlowGroupLine>;
   entries: Map<string, ILockedEntry>;
+  /** `CashFlowMirrorService.findOwnLines` of the entries. */
+  ownLines: ReadonlySet<string>;
 }
 
 /** A choice checked against B03, with the code of the indicator, which the log names it by. */
@@ -109,14 +88,6 @@ interface IChangedGroup {
   groupNo: number;
 }
 
-/** A group with its place and its parts, by number. */
-interface IReadGroup extends ICashFlowMoney {
-  journalLineId: string;
-  lineNo: number;
-  groupNo: number;
-  parts: TLockedLine[];
-}
-
 const unique = (ids: readonly string[]): string[] => [...new Set(ids)];
 
 const toPeriod = (period: IPostingPeriod): TCashFlowPeriod => ({
@@ -131,54 +102,13 @@ const lockedPeriodOf = (entry: ILockedEntry): IPostingPeriod =>
   entry.period.isOpen && entry.reversal !== null ? entry.reversal.period : entry.period;
 
 /** The parts of a group as the log keeps them before and after. */
-const logParts = (parts: readonly TLockedLine[]) =>
+const logParts = (parts: readonly TCashFlowGroupLine[]) =>
   parts.map((part) => ({
     partNo: part.partNo,
     amount: part.amount.toNumber(),
     classification: part.classification,
     indicatorCode: part.indicator?.code ?? null,
   }));
-
-/** The groups of the lines of one entry, read in the order of the lines, the groups, the parts. */
-const toGroups = (lines: readonly TLockedLine[]): IReadGroup[] => {
-  const byPlace = new Map<string, TLockedLine[]>();
-  lines.forEach((line) => {
-    const place = `${line.journalLineId}:${line.groupNo}`;
-    byPlace.set(place, [...(byPlace.get(place) ?? []), line]);
-  });
-  return [...byPlace.values()].flatMap((parts) =>
-    parts.slice(0, 1).map((first) => ({
-      journalLineId: first.journalLineId,
-      lineNo: first.journalLine.lineNo,
-      groupNo: first.groupNo,
-      cashAccountId: first.journalLine.accountId,
-      contraAccountIds: first.contraAccountIds,
-      contraPartnerId: first.contraPartnerId,
-      direction: first.direction,
-      amount: sumAmounts(parts.map(({ amount }) => ({ amount: amount.toNumber() }))),
-      parts,
-    })),
-  );
-};
-
-/** What every part of a group shares: its line, the contra side, what the system chose. */
-const copyOfGroup = (line: TLockedLine): Prisma.CashFlowLineUncheckedCreateInput => ({
-  companyId: line.companyId,
-  journalEntryId: line.journalEntryId,
-  journalLineId: line.journalLineId,
-  groupNo: line.groupNo,
-  direction: line.direction,
-  amount: line.amount,
-  contraAccountIds: line.contraAccountIds,
-  contraAccountText: line.contraAccountText,
-  contraPartnerId: line.contraPartnerId,
-  classification: line.classification,
-  indicatorId: line.indicatorId,
-  source: line.source,
-  autoClassification: line.autoClassification,
-  autoIndicatorId: line.autoIndicatorId,
-  sources: readCashFlowSources(line.sources),
-});
 
 /**
  * Routes 6.2 to 6.4 (UC 4.14, QT-79, data-design 5.7): the indicator of cash lines changed by an
@@ -194,6 +124,7 @@ export class CashFlowLineWriteService {
     private readonly ledger: LedgerWriteService,
     private readonly catalog: LedgerCatalogService,
     private readonly reads: CashFlowLineReadService,
+    private readonly mirrors: CashFlowMirrorService,
   ) {}
 
   /** Route 6.2: an indicator, or "Không tính", for one line. */
@@ -308,9 +239,10 @@ export class CashFlowLineWriteService {
             period: toPeriod(period),
           });
         };
-        if (entry.refusal !== null) {
-          const isLocked = entry.refusal === ECashFlowSkipReason.PeriodLocked;
-          skip(entry.refusal, isLocked ? lockedPeriodOf(entry) : entry.period);
+        const refusal = this.refusalOf(locked, line);
+        if (refusal !== null) {
+          const isLocked = refusal === ECashFlowSkipReason.PeriodLocked;
+          skip(refusal, isLocked ? lockedPeriodOf(entry) : entry.period);
           continue;
         }
         if (line.version !== item.version || !(await this.setChoice(tx, line, choice, edit))) {
@@ -403,6 +335,7 @@ export class CashFlowLineWriteService {
         status: true,
         kind: true,
         revisionCount: true,
+        reversesEntryId: true,
         periodId: true,
         reversedBy: {
           where: { status: EJournalEntryStatus.Posted },
@@ -438,21 +371,27 @@ export class CashFlowLineWriteService {
           posted === undefined
             ? null
             : { id: posted.id, entryNumber: posted.entryNumber, period: periodOf(posted.periodId) };
-        const refusal = findCashFlowEditRefusal({
+        const facts = {
           status: row.status,
-          kind: row.kind,
-          revisionCount: row.revisionCount,
           periodIsOpen: period.isOpen,
           reversalPeriodIsOpen: reversal === null ? null : reversal.period.isOpen,
-        });
-        return [row.id, { id: row.id, entryNumber: row.entryNumber, period, refusal, reversal }];
+        };
+        const isReversal = row.kind === EJournalEntryKind.Reversal;
+        return [
+          row.id,
+          { id: row.id, entryNumber: row.entryNumber, period, facts, isReversal, reversal },
+        ];
       }),
     );
     const lines = await tx.cashFlowLine.findMany({
       where: { companyId, id: { in: [...ids] } },
-      select: LOCKED_LINE_SELECT,
+      select: CASH_FLOW_GROUP_LINE_SELECT,
     });
-    return { lines: new Map(lines.map((line) => [line.id, line])), entries };
+    return {
+      lines: new Map(lines.map((line) => [line.id, line])),
+      entries,
+      ownLines: await this.mirrors.findOwnLines(tx, entryRows),
+    };
   }
 
   /** Api-catalogue section 0: an inactive company is only looked at. */
@@ -466,7 +405,7 @@ export class CashFlowLineWriteService {
     }
   }
 
-  private entryOf(locked: ILockedLines, line: TLockedLine): ILockedEntry {
+  private entryOf(locked: ILockedLines, line: TCashFlowGroupLine): ILockedEntry {
     const entry = locked.entries.get(line.journalEntryId);
     if (entry === undefined) {
       throw new Error(`The entry ${line.journalEntryId} of a cash line was not read`);
@@ -474,14 +413,21 @@ export class CashFlowLineWriteService {
     return entry;
   }
 
+  private refusalOf(locked: ILockedLines, line: TCashFlowGroupLine): TCashFlowEditRefusal | null {
+    const { facts, isReversal } = this.entryOf(locked, line);
+    return findCashFlowEditRefusal({
+      ...facts,
+      isOfOriginal: isReversal && !locked.ownLines.has(line.id),
+    });
+  }
+
   /** The line a write on one line changes, or the refusal it gets (data-design 5.7). */
-  private editableLine(locked: ILockedLines, id: string): TLockedLine {
+  private editableLine(locked: ILockedLines, id: string): TCashFlowGroupLine {
     const line = locked.lines.get(id);
     if (line === undefined) {
       throw cashFlowLineErrors.notFound();
     }
-    const entry = this.entryOf(locked, line);
-    switch (entry.refusal) {
+    switch (this.refusalOf(locked, line)) {
       case null:
         return line;
       case ECashFlowSkipReason.EntryNotPosted:
@@ -489,11 +435,13 @@ export class CashFlowLineWriteService {
       case ECashFlowSkipReason.EntryIsReversal:
         throw cashFlowLineErrors.entryIsReversal();
       case ECashFlowSkipReason.PeriodLocked:
-        throw journalEntryErrors.periodLocked(lockedPeriodOf(entry).startDate.slice(0, 7));
+        throw journalEntryErrors.periodLocked(
+          lockedPeriodOf(this.entryOf(locked, line)).startDate.slice(0, 7),
+        );
     }
   }
 
-  private groupOf(entry: ILockedEntry, line: TLockedLine): IChangedGroup {
+  private groupOf(entry: ILockedEntry, line: TCashFlowGroupLine): IChangedGroup {
     return {
       companyId: line.companyId,
       entry,
@@ -503,11 +451,15 @@ export class CashFlowLineWriteService {
     };
   }
 
-  private readGroup(tx: TTx, journalLineId: string, groupNo: number): Promise<TLockedLine[]> {
+  private readGroup(
+    tx: TTx,
+    journalLineId: string,
+    groupNo: number,
+  ): Promise<TCashFlowGroupLine[]> {
     return tx.cashFlowLine.findMany({
       where: { journalLineId, groupNo },
       orderBy: { partNo: 'asc' },
-      select: LOCKED_LINE_SELECT,
+      select: CASH_FLOW_GROUP_LINE_SELECT,
     });
   }
 
@@ -517,7 +469,7 @@ export class CashFlowLineWriteService {
    */
   private async setChoice(
     tx: TTx,
-    line: TLockedLine,
+    line: TCashFlowGroupLine,
     choice: ICashFlowIndicatorChoice,
     edit: IEdit,
   ): Promise<boolean> {
@@ -543,7 +495,7 @@ export class CashFlowLineWriteService {
    */
   private async replaceGroup(
     tx: TTx,
-    group: readonly TLockedLine[],
+    group: readonly TCashFlowGroupLine[],
     parts: readonly ICashFlowSplitPartInput[],
     edit: IEdit,
   ): Promise<string[]> {
@@ -588,86 +540,29 @@ export class CashFlowLineWriteService {
     return ids;
   }
 
-  private async readGroupsOf(tx: TTx, journalEntryId: string): Promise<IReadGroup[]> {
-    const lines = await tx.cashFlowLine.findMany({
-      where: { journalEntryId },
-      orderBy: [{ journalLine: { lineNo: 'asc' } }, { groupNo: 'asc' }, { partNo: 'asc' }],
-      select: LOCKED_LINE_SELECT,
-    });
-    return toGroups(lines);
-  }
-
   /**
-   * M-18, data-design 5.7: the group of the reversal that turns the one just changed around, made
-   * again as its mirror: the same parts and indicators, the other way, so that both still cancel out
-   * on B03 (QT-78 f). A reversal amended to move other money has none, and is left as it is. The
-   * reversal is locked with its original. One log line.
+   * M-18, data-design 5.7: the reversal, locked with its original, follows the group just changed. One
+   * amended to move other money has none that does, and is left as it is. One log line.
    */
   private async followOnReversal(tx: TTx, changed: IChangedGroup): Promise<IAuditEntry[]> {
-    const { reversal } = changed.entry;
+    const { id: originalId, reversal } = changed.entry;
     if (reversal === null) {
       return [];
     }
-    const [ofOriginal, ofReversal] = await Promise.all([
-      this.readGroupsOf(tx, changed.entry.id),
-      this.readGroupsOf(tx, reversal.id),
-    ]);
-    const original = ofOriginal.find(
-      ({ journalLineId, groupNo }) =>
-        journalLineId === changed.journalLineId && groupNo === changed.groupNo,
+    const followed = await this.mirrors.follow(
+      tx,
+      { originalId, reversalId: reversal.id },
+      changed,
     );
-    if (original === undefined) {
-      throw new Error(`The group just changed on ${changed.journalLineId} was not read`);
-    }
-    const mirror = findMirrorGroup(original, { original: ofOriginal, reversal: ofReversal });
-    if (mirror === null) {
+    if (followed === null) {
       return [];
     }
-    const extra = mirror.parts.filter(
-      ({ partNo }) => !original.parts.some((part) => part.partNo === partNo),
-    );
-    if (extra.length > 0) {
-      await tx.cashFlowLine.deleteMany({ where: { id: { in: extra.map(({ id }) => id) } } });
-    }
-    const ids: string[] = [];
-    for (const part of original.parts) {
-      const followed = {
-        direction: oppositeDirection(part.direction),
-        amount: part.amount,
-        classification: part.classification,
-        indicatorId: part.indicatorId,
-        source: part.source,
-        editedById: part.editedById,
-        editedAt: part.editedAt,
-        editReason: part.editReason,
-      };
-      const existing = mirror.parts.find(({ partNo }) => partNo === part.partNo);
-      if (existing === undefined) {
-        const created = await tx.cashFlowLine.create({
-          data: {
-            ...copyOfGroup(part),
-            journalEntryId: reversal.id,
-            journalLineId: mirror.journalLineId,
-            groupNo: mirror.groupNo,
-            partNo: part.partNo,
-            ...followed,
-          },
-          select: { id: true },
-        });
-        ids.push(created.id);
-        continue;
-      }
-      await tx.cashFlowLine.update({
-        where: { id: existing.id },
-        data: { ...followed, version: { increment: 1 } },
-      });
-      ids.push(existing.id);
-    }
+    const { before, original, ids } = followed;
     const where = {
       journalEntryId: reversal.id,
       entryNumber: reversal.entryNumber,
-      lineNo: mirror.lineNo,
-      groupNo: mirror.groupNo,
+      lineNo: before.lineNo,
+      groupNo: before.groupNo,
     };
     return [
       {
@@ -676,8 +571,8 @@ export class CashFlowLineWriteService {
         module: EAuditModule.Fin13,
         objectId: ids[0] ?? null,
         companyId: changed.companyId,
-        before: { ...where, parts: logParts(mirror.parts) },
-        after: { ...where, parts: logParts(original.parts), followsEntryId: changed.entry.id },
+        before: { ...where, parts: logParts(before.parts) },
+        after: { ...where, parts: logParts(original.parts), followsEntryId: originalId },
       },
     ];
   }
@@ -685,7 +580,7 @@ export class CashFlowLineWriteService {
   /** Data-design 5.7, 8: the entry, the cash account, the contra side, the choice before and after. */
   private composeLineAudit(
     entry: ILockedEntry,
-    line: TLockedLine,
+    line: TCashFlowGroupLine,
     choice: TResolved<ICashFlowIndicatorChoice>,
     edit: IEdit,
   ): IAuditEntry {
@@ -724,7 +619,7 @@ export class CashFlowLineWriteService {
   private async composeGroupAudit(
     tx: TTx,
     changed: IChangedGroup,
-    before: readonly TLockedLine[],
+    before: readonly TCashFlowGroupLine[],
     pressedId: string,
     reason: string | null,
   ): Promise<IAuditEntry> {

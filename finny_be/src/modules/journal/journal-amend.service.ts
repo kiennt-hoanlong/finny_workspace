@@ -25,6 +25,7 @@ import { IAuthUser } from '../../common/interfaces/auth-user.interface';
 import { toDateColumn } from '../../database/date-column';
 import { workingCompanyOf } from '../accounts/account-reads.service';
 import { IAuditEntry } from '../audit-log/audit-log.service';
+import { CashFlowMirrorService } from './cash-flow-mirror.service';
 import { EmployeePostingNameService } from './employee-posting-name.service';
 import {
   IChosenCashFlowGroup,
@@ -128,6 +129,7 @@ export class JournalAmendService {
     private readonly balances: LedgerBalanceService,
     private readonly cashFlow: JournalCashFlowService,
     private readonly amendCashFlow: JournalAmendCashFlowService,
+    private readonly mirrors: CashFlowMirrorService,
     private readonly writer: JournalDraftWriterService,
     private readonly attachments: JournalAttachmentsService,
     private readonly revisions: JournalRevisionsService,
@@ -598,7 +600,8 @@ export class JournalAmendService {
   /**
    * Step 10 (QT-78 g, M-10). An indicator chosen in the form is not taken here: an amendment changes
    * cash lines only through their own route (4.14). A reversal that still moves the money it moved
-   * keeps the cash lines of its original, turned around, whatever the mapping says by now (QT-78 f).
+   * keeps its cash lines; one that moves other money keeps those that still turn a line of the
+   * original around (QT-78 f).
    */
   private async remakeCashLines(
     tx: TTx,
@@ -627,6 +630,9 @@ export class JournalAmendService {
       resetGroups,
       untouchedGroups,
     });
+    if (amended.reversesEntryId !== null) {
+      await this.mirrors.restore(tx, { originalId: amended.reversesEntryId, reversalId: id });
+    }
     return notices;
   }
 

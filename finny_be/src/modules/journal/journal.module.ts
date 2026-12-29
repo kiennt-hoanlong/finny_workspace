@@ -20,6 +20,7 @@ import { BalanceReconciliationService } from './balance-reconciliation.service';
 import { CashFlowLineReadService } from './cash-flow-line-read.service';
 import { CashFlowLineWriteService } from './cash-flow-line-write.service';
 import { CashFlowLinesController } from './cash-flow-lines.controller';
+import { CashFlowMirrorService } from './cash-flow-mirror.service';
 import { CatalogueUsageService } from './catalogue-usage.service';
 import { DocumentSequenceLockService } from './document-sequence-lock.service';
 import { EmployeePostingNameService } from './employee-posting-name.service';
@@ -156,6 +157,7 @@ import { PostingSuggestionsService } from './posting-suggestions.service';
     JournalEntryListService,
     JournalHistoryService,
     GeneralJournalService,
+    CashFlowMirrorService,
     CashFlowLineReadService,
     CashFlowLineWriteService,
     BalanceComparisonService,

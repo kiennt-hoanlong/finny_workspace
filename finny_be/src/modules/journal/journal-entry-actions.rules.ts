@@ -7,20 +7,19 @@ import {
   EPermissionAction,
   hasPermission,
 } from '@finny/shared';
-import { hasLinesOfOriginal } from './cash-flow-line.rules';
 
 /** What decides the buttons of the page of one entry (chốt 18/12 lệ 9). */
 export interface IActionCheck {
   status: EJournalEntryStatus;
   kind: EJournalEntryKind;
-  revisionCount: number;
   origin: EJournalEntryOrigin;
   /** The cells the reader holds at the company of the entry. */
   held: readonly string[];
   companyIsActive: boolean;
   /** The period of the posting date is locked (QT-02). */
   periodIsLocked: boolean;
-  hasCashFlowLines: boolean;
+  /** But for those a reversal has of its original (data-design 5.7). */
+  hasOwnCashFlowLines: boolean;
 }
 
 const { Draft, Posted, Reversed, Cancelled } = EJournalEntryStatus;
@@ -77,10 +76,7 @@ export const composeAllowedActions = (check: IActionCheck): EJournalEntryAction[
     [EJournalEntryAction.Attach]: isOpenInBooks && canWrite(EPermissionAction.AmendPosted),
     // As `canEdit` of route 6.1.
     [EJournalEntryAction.EditCashFlow]:
-      isOpenInBooks &&
-      !hasLinesOfOriginal(check) &&
-      check.hasCashFlowLines &&
-      canWrite(EPermissionAction.Post),
+      isOpenInBooks && check.hasOwnCashFlowLines && canWrite(EPermissionAction.Post),
   };
   return Object.values(EJournalEntryAction).filter((action) => offered[action]);
 };

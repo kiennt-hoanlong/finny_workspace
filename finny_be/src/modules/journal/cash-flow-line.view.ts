@@ -1,6 +1,7 @@
 import {
   ECashFlowIndicatorSource,
   ECompanyStatus,
+  EJournalEntryKind,
   EJournalEntryStatus,
   ICashFlowLineDetail,
   ICashFlowLineView,
@@ -47,6 +48,7 @@ export const CASH_FLOW_LINE_VIEW_SELECT = {
       status: true,
       kind: true,
       revisionCount: true,
+      reversesEntryId: true,
       origin: true,
       company: { select: { status: true } },
       period: { select: { id: true, startDate: true, endDate: true, status: true } },
@@ -84,7 +86,9 @@ export const CASH_FLOW_PART_SELECT = {
   indicator: CODED_REF,
 } satisfies Prisma.CashFlowLineSelect;
 
-type TViewRow = Prisma.CashFlowLineGetPayload<{ select: typeof CASH_FLOW_LINE_VIEW_SELECT }>;
+export type TCashFlowLineViewRow = Prisma.CashFlowLineGetPayload<{
+  select: typeof CASH_FLOW_LINE_VIEW_SELECT;
+}>;
 type TDetailRow = Prisma.CashFlowLineGetPayload<{ select: typeof CASH_FLOW_LINE_DETAIL_SELECT }>;
 type TPartRow = Prisma.CashFlowLineGetPayload<{ select: typeof CASH_FLOW_PART_SELECT }>;
 
@@ -92,6 +96,8 @@ type TPartRow = Prisma.CashFlowLineGetPayload<{ select: typeof CASH_FLOW_PART_SE
 export interface ICashFlowViewOptions {
   /** QT-59 d: the reader sees what each person is paid. */
   canSeePayroll: boolean;
+  /** `CashFlowMirrorService.findOwnLines` of the entries of the rows. */
+  ownLines: ReadonlySet<string>;
 }
 
 const toCodedRef = (row: { id: string; code: string; name: string }): ICodedRef => ({
@@ -126,7 +132,7 @@ const numberOf = (entry: { id: string; entryNumber: string | null }): string => 
 
 /** Route 6.1: a row of "Dòng tiền" (chốt 6b A2, A3). */
 export const toCashFlowLineView = (
-  row: TViewRow,
+  row: TCashFlowLineViewRow,
   options: ICashFlowViewOptions,
 ): ICashFlowLineView => {
   const entry = row.journalEntry;
@@ -160,8 +166,7 @@ export const toCashFlowLineView = (
     period: toCashFlowPeriod(entry.period),
     canEdit: canEditCashFlowLine({
       status: entry.status,
-      kind: entry.kind,
-      revisionCount: entry.revisionCount,
+      isOfOriginal: entry.kind === EJournalEntryKind.Reversal && !options.ownLines.has(row.id),
       periodIsOpen: entry.period.status === LockStatus.OPEN,
       reversalPeriodIsOpen:
         reversal === undefined ? null : reversal.period.status === LockStatus.OPEN,

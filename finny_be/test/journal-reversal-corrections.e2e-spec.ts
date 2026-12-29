@@ -2,6 +2,7 @@ import {
   EApiErrorCode,
   EAuditAction,
   EAuditObjectType,
+  ECashFlowClassification,
   ECashFlowDirection,
   ECashFlowIndicatorSource,
   EDocumentNumberSource,
@@ -21,6 +22,7 @@ import {
 } from '@finny/shared';
 import { CompanyRole, Prisma } from '@prisma/client';
 import { ITestApp, startApp } from './support/app';
+import { cashFlowLinePageSchema } from './support/cash-flow-schemas';
 import { resetDatabase } from './support/database';
 import {
   addJournalCatalogues,
@@ -130,6 +132,19 @@ describe('Journal entries: a reversal amended or cancelled (e2e)', () => {
       orderBy: { period: { startDate: 'asc' } },
       select: { periodId: true, debit: true, credit: true },
     });
+
+  /** The cash moves the books count in a month (route 6.1). */
+  const cashMovesOf = async (periodId: string) => {
+    const reply = await app.api.get(`/cash-flow-lines?periodId=${periodId}`, corrector);
+    return cashFlowLinePageSchema
+      .parse(reply.body)
+      .data.map(({ entry, direction, amount, indicator }) => ({
+        entryId: entry.id,
+        direction,
+        amount,
+        indicatorId: indicator?.id,
+      }));
+  };
 
   const lockPeriod = (id: string) =>
     app.prisma.accountingPeriod.update({ where: { id }, data: { status: 'LOCKED' } });
@@ -269,6 +284,82 @@ describe('Journal entries: a reversal amended or cancelled (e2e)', () => {
       ]);
     });
 
+    it('keeps those of the pairs that still turn one of its original around, and changes only its own by hand (M-18)', async () => {
+      const lines = [...paymentLines(books), ...paymentLines(books)].map((line, index) => ({
+        ...line,
+        pairNo: Math.floor(index / 2) + 1,
+      }));
+      const original = await postEntry(lines, { inputMode: Pair });
+      const reversal = await reverse(original);
+      await app.prisma.cashFlowMapping.updateMany({
+        where: { contraAccountId: books.accounts.payable.id },
+        data: { reportLineId: catalogues.otherPayments.id },
+      });
+      const lineOf = (entry: IJournalEntry, amount: number) => {
+        const found = entry.cashFlowLines.find((line) => line.amount === amount);
+        if (found === undefined) {
+          throw new Error(`No cash line of ${amount}`);
+        }
+        return found;
+      };
+      const choose = ({ id, version }: { id: string; version: number }, indicatorId: string) =>
+        app.api.patch(`/cash-flow-lines/${id}`, {
+          token: corrector.token,
+          companyId: corrector.companyId,
+          body: {
+            classification: ECashFlowClassification.Classified,
+            indicatorId,
+            version,
+            reason: null,
+          },
+        });
+
+      // The description alone: the cash lines stay those of the original.
+      const described = await amendAs(reversal, { description: 'Đảo ủy nhiệm chi' });
+      expect(described.entry.allowedActions).not.toContain(EJournalEntryAction.EditCashFlow);
+      const ofOriginal = await choose(
+        lineOf(described.entry, 20_000_000),
+        catalogues.otherPayments.id,
+      );
+      expect([ofOriginal.status, ofOriginal.code]).toEqual([
+        409,
+        EApiErrorCode.CashFlowEntryIsReversal,
+      ]);
+
+      // Other money in the second pair: only its line is looked up again.
+      const { entry } = await amendAs(described.entry, {
+        lines: described.entry.lines.map(sentLineOf).map((line) =>
+          line.pairNo === 2
+            ? {
+                ...line,
+                debit: line.debit === 0 ? 0 : 15_000_000,
+                credit: line.credit === 0 ? 0 : 15_000_000,
+              }
+            : line,
+        ),
+      });
+      expect(lineOf(entry, 20_000_000).indicator?.id).toBe(catalogues.supplierPayments.id);
+      expect(lineOf(entry, 15_000_000).indicator?.id).toBe(catalogues.otherPayments.id);
+      expect(entry.allowedActions).toContain(EJournalEntryAction.EditCashFlow);
+      const kept = await choose(lineOf(entry, 20_000_000), catalogues.otherPayments.id);
+      expect(kept.code).toBe(EApiErrorCode.CashFlowEntryIsReversal);
+      const own = await choose(lineOf(entry, 15_000_000), catalogues.supplierPayments.id);
+      expect(own.status).toBe(200);
+
+      // The one kept still follows its original; the one of its own does not.
+      const [first] = original.cashFlowLines;
+      if (first === undefined) {
+        throw new Error('The payment has no cash line');
+      }
+      expect((await choose(first, catalogues.otherPayments.id)).status).toBe(200);
+      const followed = await read(reversal.id);
+      expect(lineOf(followed, 20_000_000)).toMatchObject({
+        indicator: { id: catalogues.otherPayments.id },
+        source: ECashFlowIndicatorSource.Accountant,
+      });
+      expect(lineOf(followed, 15_000_000).indicator?.id).toBe(catalogues.supplierPayments.id);
+    });
+
     it('moves no earlier than its original, and its document date with it (4e)', async () => {
       const original = await postEntry(consultingLines(books));
       const reversal = await reverse(original);
@@ -338,6 +429,16 @@ describe('Journal entries: a reversal amended or cancelled (e2e)', () => {
       const seq = await lastLogged();
       const seen = await app.prisma.postingSuggestionStat.count();
       expect(seen).toBe(0);
+      const paid = await cashMovesOf(books.january.id);
+      expect(paid).toEqual([
+        {
+          entryId: original.id,
+          direction: ECashFlowDirection.Out,
+          amount: 20_000_000,
+          indicatorId: catalogues.supplierPayments.id,
+        },
+      ]);
+      expect(await cashMovesOf(books.february.id)).toMatchObject([{ entryId: reversal.id }]);
 
       const reply = await cancel(reversal);
 
@@ -350,6 +451,8 @@ describe('Journal entries: a reversal amended or cancelled (e2e)', () => {
         { periodId: books.january.id, debit: dong(0), credit: dong(20_000_000) },
         { periodId: books.february.id, debit: dong(0), credit: dong(0) },
       ]);
+      expect(await cashMovesOf(books.january.id)).toEqual(paid);
+      expect(await cashMovesOf(books.february.id)).toEqual([]);
       // Its pair of accounts counts for the suggestions again (QT-43 b).
       expect(
         await app.prisma.postingSuggestionStat.findMany({ select: { useCount: true } }),

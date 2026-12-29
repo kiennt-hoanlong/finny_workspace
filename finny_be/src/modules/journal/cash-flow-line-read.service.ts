@@ -20,9 +20,11 @@ import {
   CASH_FLOW_LINE_VIEW_SELECT,
   CASH_FLOW_PART_SELECT,
   ICashFlowViewOptions,
+  TCashFlowLineViewRow,
   toCashFlowLineDetail,
   toCashFlowLineView,
 } from './cash-flow-line.view';
+import { CashFlowMirrorService } from './cash-flow-mirror.service';
 import { JournalAccessService, seesPayroll } from './journal-access.service';
 
 /** "Chỉ có dòng tiền của bút toán đã lên sổ" (G6 mục 8): a cancelled entry left the books. */
@@ -74,6 +76,7 @@ export class CashFlowLineReadService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly access: JournalAccessService,
+    private readonly mirrors: CashFlowMirrorService,
   ) {}
 
   /** Route 6.1: the cash lines of the entries in the books, of one period (chốt 6b D6). */
@@ -95,8 +98,7 @@ export class CashFlowLineReadService {
         query.internal === true ? { contraPartner: { internalCompanyId: { not: null } } } : {},
       ],
     };
-    const [options, rows, total, unclassified] = await Promise.all([
-      this.readOptions(user.id, companyId),
+    const [rows, total, unclassified] = await Promise.all([
       this.prisma.cashFlowLine.findMany({
         where,
         orderBy: LIST_ORDER,
@@ -112,56 +114,62 @@ export class CashFlowLineReadService {
         _sum: { amount: true },
       }),
     ]);
-    return new CashFlowLinePage(
-      rows.map((row) => toCashFlowLineView(row, options)),
-      total,
-      page,
-      {
-        count: unclassified._count._all,
-        amount: unclassified._sum.amount?.toNumber() ?? 0,
-      },
-    );
+    return new CashFlowLinePage(await this.toViews(user, rows), total, page, {
+      count: unclassified._count._all,
+      amount: unclassified._sum.amount?.toNumber() ?? 0,
+    });
   }
 
   /** Route 6.5 (chốt 6b A5): read each time the box "Sửa chỉ tiêu" opens. */
   async readDetail(user: IAuthUser, id: string): Promise<ICashFlowLineDetail> {
     const companyId = workingCompanyOf(user);
-    const [options, row] = await Promise.all([
-      this.readOptions(user.id, companyId),
-      this.prisma.cashFlowLine.findFirst({
-        where: { id, companyId, journalEntry: { status: { in: NUMBERED } } },
-        select: CASH_FLOW_LINE_DETAIL_SELECT,
-      }),
-    ]);
+    const row = await this.prisma.cashFlowLine.findFirst({
+      where: { id, companyId, journalEntry: { status: { in: NUMBERED } } },
+      select: CASH_FLOW_LINE_DETAIL_SELECT,
+    });
     if (row === null) {
       throw cashFlowLineErrors.notFound();
     }
-    const parts = await this.prisma.cashFlowLine.findMany({
-      where: { journalLineId: row.journalLineId, groupNo: row.groupNo },
-      orderBy: { partNo: 'asc' },
-      select: CASH_FLOW_PART_SELECT,
-    });
+    const [options, parts] = await Promise.all([
+      this.readOptions(user, [row]),
+      this.prisma.cashFlowLine.findMany({
+        where: { journalLineId: row.journalLineId, groupNo: row.groupNo },
+        orderBy: { partNo: 'asc' },
+        select: CASH_FLOW_PART_SELECT,
+      }),
+    ]);
     return toCashFlowLineDetail(row, parts, options);
   }
 
   /** The rows a write just changed, in the order of `ids`, as the caller reads them. */
   async readViews(user: IAuthUser, ids: readonly string[]): Promise<ICashFlowLineView[]> {
-    const companyId = workingCompanyOf(user);
-    const [options, rows] = await Promise.all([
-      this.readOptions(user.id, companyId),
-      this.prisma.cashFlowLine.findMany({
-        where: { companyId, id: { in: [...ids] } },
-        select: CASH_FLOW_LINE_VIEW_SELECT,
-      }),
-    ]);
-    const byId = new Map(rows.map((row) => [row.id, row]));
-    return ids.flatMap((id) => {
-      const row = byId.get(id);
-      return row === undefined ? [] : [toCashFlowLineView(row, options)];
+    const rows = await this.prisma.cashFlowLine.findMany({
+      where: { companyId: workingCompanyOf(user), id: { in: [...ids] } },
+      select: CASH_FLOW_LINE_VIEW_SELECT,
     });
+    const byId = new Map((await this.toViews(user, rows)).map((view) => [view.id, view]));
+    return ids.flatMap((id) => byId.get(id) ?? []);
   }
 
-  private async readOptions(userId: string, companyId: string): Promise<ICashFlowViewOptions> {
-    return { canSeePayroll: seesPayroll(await this.access.read(userId, companyId)) };
+  private async toViews(
+    user: IAuthUser,
+    rows: readonly TCashFlowLineViewRow[],
+  ): Promise<ICashFlowLineView[]> {
+    const options = await this.readOptions(user, rows);
+    return rows.map((row) => toCashFlowLineView(row, options));
+  }
+
+  private async readOptions(
+    user: IAuthUser,
+    rows: readonly TCashFlowLineViewRow[],
+  ): Promise<ICashFlowViewOptions> {
+    const [access, ownLines] = await Promise.all([
+      this.access.read(user.id, workingCompanyOf(user)),
+      this.mirrors.findOwnLines(
+        this.prisma,
+        rows.map(({ journalEntry }) => journalEntry),
+      ),
+    ]);
+    return { canSeePayroll: seesPayroll(access), ownLines };
   }
 }

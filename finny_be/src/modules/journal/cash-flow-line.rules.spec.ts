@@ -3,7 +3,6 @@ import {
   ECashFlowClassification,
   ECashFlowDirection,
   ECashFlowSkipReason,
-  EJournalEntryKind,
   EJournalEntryOrigin,
   EJournalEntryStatus,
 } from '@finny/shared';
@@ -23,8 +22,7 @@ import {
 
 const facts = (overrides: Partial<ICashFlowEditFacts>): ICashFlowEditFacts => ({
   status: EJournalEntryStatus.Posted,
-  kind: EJournalEntryKind.Normal,
-  revisionCount: 0,
+  isOfOriginal: false,
   periodIsOpen: true,
   reversalPeriodIsOpen: null,
   ...overrides,
@@ -49,24 +47,14 @@ describe('findCashFlowEditRefusal (data-design 5.7)', () => {
     ).toBeNull();
   });
 
-  it('refuses in the order of 5.7: not posted, a reversal, then a locked period', () => {
+  it('refuses in the order of 5.7: not posted, one a reversal has of its original, a locked period', () => {
     expect(
-      findCashFlowEditRefusal(
-        facts({ status: EJournalEntryStatus.Cancelled, kind: EJournalEntryKind.Reversal }),
-      ),
+      findCashFlowEditRefusal(facts({ status: EJournalEntryStatus.Cancelled, isOfOriginal: true })),
     ).toBe(ECashFlowSkipReason.EntryNotPosted);
-    expect(
-      findCashFlowEditRefusal(facts({ kind: EJournalEntryKind.Reversal, periodIsOpen: false })),
-    ).toBe(ECashFlowSkipReason.EntryIsReversal);
-    expect(findCashFlowEditRefusal(facts({ periodIsOpen: false }))).toBe(
-      ECashFlowSkipReason.PeriodLocked,
+    expect(findCashFlowEditRefusal(facts({ isOfOriginal: true, periodIsOpen: false }))).toBe(
+      ECashFlowSkipReason.EntryIsReversal,
     );
-  });
-
-  it('lets those of a reversal change once it was amended: they are its own then', () => {
-    const amended = { kind: EJournalEntryKind.Reversal, revisionCount: 1 };
-    expect(findCashFlowEditRefusal(facts(amended))).toBeNull();
-    expect(findCashFlowEditRefusal(facts({ ...amended, periodIsOpen: false }))).toBe(
+    expect(findCashFlowEditRefusal(facts({ periodIsOpen: false }))).toBe(
       ECashFlowSkipReason.PeriodLocked,
     );
   });
@@ -192,7 +180,9 @@ describe('findMirrorGroup (M-18)', () => {
 
   it('finds the group by its money, whatever line it is on', () => {
     const fee = group({ direction: In, contraAccountIds: ['acc-6427'], amount: 22_000 });
-    expect(findMirrorGroup(paid, { original: [paid], reversal: [fee, back] })).toBe(back);
+    expect(findMirrorGroup(paid, { siblings: [paid], others: [fee, back] })).toBe(back);
+    expect(findMirrorGroup(back, { siblings: [fee, back], others: [paid] })).toBe(paid);
+    expect(findMirrorGroup(fee, { siblings: [fee, back], others: [paid] })).toBeNull();
   });
 
   it.each([
@@ -204,16 +194,16 @@ describe('findMirrorGroup (M-18)', () => {
     ['the same way', { direction: Out }],
   ])('finds none in a reversal amended to move %s', (_case, change) => {
     expect(
-      findMirrorGroup(paid, { original: [paid], reversal: [{ ...back, ...change }] }),
+      findMirrorGroup(paid, { siblings: [paid], others: [{ ...back, ...change }] }),
     ).toBeNull();
   });
 
   it('takes groups alike in their order', () => {
     const again = group({ place: 'line 3, group 1' });
     const backAgain = group({ direction: In, place: 'line 4, group 1' });
-    const entries = { original: [paid, again], reversal: [back, backAgain] };
-    expect(findMirrorGroup(paid, entries)).toBe(back);
-    expect(findMirrorGroup(again, entries)).toBe(backAgain);
-    expect(findMirrorGroup(again, { ...entries, reversal: [back] })).toBeNull();
+    const sides = { siblings: [paid, again], others: [back, backAgain] };
+    expect(findMirrorGroup(paid, sides)).toBe(back);
+    expect(findMirrorGroup(again, sides)).toBe(backAgain);
+    expect(findMirrorGroup(again, { ...sides, others: [back] })).toBeNull();
   });
 });

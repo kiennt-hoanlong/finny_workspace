@@ -1,5 +1,6 @@
 import {
   ECompanyStatus,
+  EJournalEntryKind,
   EJournalEntryRelation,
   IJournalEntry,
   IJournalEntryDetail,
@@ -11,6 +12,7 @@ import { IAuthUser } from '../../common/interfaces/auth-user.interface';
 import { fromDateColumn } from '../../database/date-column';
 import { PrismaService } from '../../database/prisma.service';
 import { workingCompanyOf } from '../accounts/account-reads.service';
+import { CashFlowMirrorService } from './cash-flow-mirror.service';
 import { EmployeePostingNameService } from './employee-posting-name.service';
 import { IJournalAccess, JournalAccessService, seesPayroll } from './journal-access.service';
 import { composeAllowedActions } from './journal-entry-actions.rules';
@@ -52,6 +54,7 @@ export class JournalEntryReadService {
     private readonly prisma: PrismaService,
     private readonly access: JournalAccessService,
     private readonly postingNames: EmployeePostingNameService,
+    private readonly mirrors: CashFlowMirrorService,
   ) {}
 
   /** `null` when the company has no such entry. Reads with `db`, a transaction's own included. */
@@ -103,9 +106,10 @@ export class JournalEntryReadService {
 
   /** The page of an entry read with `DETAIL_SELECT`, as the reader sees it. */
   async composeDetail(row: TDetailRow, access: IJournalAccess): Promise<IJournalEntryDetail> {
-    const [related, named] = await Promise.all([
+    const [related, named, hasOwnCashFlowLines] = await Promise.all([
       this.findRelated(row.companyId, row),
       this.withPostedNames(this.prisma, row),
+      this.hasOwnCashFlowLines(row),
     ]);
     const periodIsLocked = row.period.status === LockStatus.LOCKED;
     return {
@@ -129,14 +133,19 @@ export class JournalEntryReadService {
       allowedActions: composeAllowedActions({
         status: row.status,
         kind: row.kind,
-        revisionCount: row.revisionCount,
         origin: row.origin,
         held: access.held,
         companyIsActive: row.company.status === ECompanyStatus.Active,
         periodIsLocked,
-        hasCashFlowLines: row.cashFlowLines.length > 0,
+        hasOwnCashFlowLines,
       }),
     };
+  }
+
+  private async hasOwnCashFlowLines(row: TDetailRow): Promise<boolean> {
+    return row.kind === EJournalEntryKind.Reversal
+      ? (await this.mirrors.findOwnLines(this.prisma, [row])).size > 0
+      : row.cashFlowLines.length > 0;
   }
 
   /**
