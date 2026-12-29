@@ -27,8 +27,9 @@ import { useOpenPeriodHint } from './use-open-period-hint';
 import type { IAccountingLookups } from '@finny/shared';
 import type { ReactNode } from 'react';
 
+import type { TEntryFieldName } from '../../issue-field';
 import type { TDocumentNumberApi } from './use-document-number';
-import type { IEntryFormReport, TEntryFieldName } from './use-entry-form-report';
+import type { IEntryFormReport } from './use-entry-form-report';
 import type { TEntryFormApi } from './use-entry-lines';
 
 /** Boxes another flow keeps out of the hands of the user, as "Sửa bút toán" (UF-2) does. */

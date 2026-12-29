@@ -9,6 +9,7 @@ import { useSessionQuery } from '@/features/auth';
 import { getWriteErrorText, isApiError } from '@/lib';
 
 import { formatEntryChange } from '../../entry-change-text';
+import { getIssueField } from '../../issue-field';
 import { formatJournalErrorCode, useJournalIssueText } from '../../issue-text';
 import { readJournalIssues } from '../../issues';
 import { useRefusedEntry } from './use-refused-entry';
@@ -18,19 +19,8 @@ import type { IJournalIssue } from '@finny/shared';
 import type { FieldErrors } from 'react-hook-form';
 
 import type { TEntryFormValues } from '../../form-schemas';
+import type { TEntryFieldName } from '../../issue-field';
 import type { TDueDatesApi } from './use-due-dates';
-
-/** The boxes of "Thông tin chung" a sentence can go under. */
-const FIELD_NAMES = [
-  'postingDate',
-  'documentDate',
-  'documentTypeId',
-  'documentNumber',
-  'description',
-  'currencyCode',
-] as const;
-
-export type TEntryFieldName = (typeof FIELD_NAMES)[number];
 
 /** Where a refused save is said: under a box, under the table, or in the notice above the table. */
 export interface IEntryFormReport {
@@ -42,21 +32,6 @@ export interface IEntryFormReport {
   /** The body of "Chưa lưu được bút toán"; `null` while nothing was refused. */
   notice: string | null;
 }
-
-/** The box an issue without a line is about: the server names it, or its code tells. */
-const getFieldOf = ({ code, field }: IJournalIssue): TEntryFieldName | null => {
-  const isPeriod =
-    code === EJournalIssueCode.PeriodNotOpen ||
-    code === EJournalIssueCode.PeriodNotFound ||
-    code === EJournalIssueCode.PeriodBeforeFirst;
-  if (isPeriod) return 'postingDate';
-  const isNumber =
-    code === EJournalIssueCode.DocumentNumberDuplicate ||
-    code === EJournalIssueCode.DocumentNumberExceedsSequence ||
-    code === EJournalIssueCode.DocumentSequenceClosed;
-  if (isNumber) return 'documentNumber';
-  return FIELD_NAMES.find((name) => name === field) ?? null;
-};
 
 /** The form refuses a longer description itself, as the server would. */
 const DESCRIPTION_TOO_LONG: IJournalIssue = {
@@ -112,7 +87,7 @@ export const useEntryFormReport = ({
   /** Over once its box holds something else, or its row is taken away. */
   const isOver = (issue: IJournalIssue): boolean => {
     if (issue.lineNo !== undefined) return slots[issue.lineNo - 1]?.row === -1;
-    const name = getFieldOf(issue);
+    const name = getIssueField(issue);
     return name !== null && isChanged(name);
   };
   const found = readJournalIssues(error);
@@ -145,7 +120,7 @@ export const useEntryFormReport = ({
 
   issues.forEach((issue) => {
     const text = tell(issue);
-    const field = issue.lineNo === undefined ? getFieldOf(issue) : null;
+    const field = issue.lineNo === undefined ? getIssueField(issue) : null;
     if (issue.lineNo !== undefined) {
       invalidRows.push(slots[issue.lineNo - 1]?.row ?? issue.lineNo - 1);
       if (text) lineTexts.push(text);

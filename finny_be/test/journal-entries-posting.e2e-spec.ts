@@ -321,6 +321,46 @@ describe('Journal entries: posting (e2e)', () => {
     expect(await app.prisma.journalNumberCounter.count()).toBe(0);
   });
 
+  it('refuses what went out of use since the draft was saved, each where it is (UC 4.4 6j)', async () => {
+    const department = await app.prisma.department.create({
+      data: { companyId: books.company.id, code: 'KHO', name: 'Kho' },
+    });
+    const [advice, ...others] = consultingLines(books);
+    if (advice === undefined) throw new Error('The entry has three lines');
+    const draft = await createDraft(
+      entryOf(books, [{ ...advice, departmentId: department.id }, ...others]),
+    );
+    await app.prisma.department.update({
+      where: { id: department.id },
+      data: { status: 'INACTIVE' },
+    });
+    await app.prisma.voucherType.update({
+      where: { id: books.voucherType.id },
+      data: { status: 'INACTIVE' },
+    });
+
+    const reply = await api.post(draft.id, draft.version);
+
+    expect(reply.status).toBe(422);
+    const { code, details } = issuesRefusalSchema.parse(reply.body);
+    expect(code).toBe(EApiErrorCode.JournalEntryPostBlocked);
+    expect(details).toEqual([
+      {
+        code: EJournalIssueCode.EntryReferenceInactive,
+        severity: EJournalIssueSeverity.Error,
+        field: 'documentTypeId',
+        params: { reference: books.voucherType.code },
+      },
+      {
+        lineNo: 1,
+        code: EJournalIssueCode.LineReferenceInactive,
+        severity: EJournalIssueSeverity.Error,
+        field: 'departmentId',
+        params: { reference: 'KHO' },
+      },
+    ]);
+  });
+
   it('"Lưu và ghi sổ" refused at posting keeps the draft saved, with postResult (5.3)', async () => {
     const reply = await api.create({
       ...entryOf(books, consultingLines(books), { documentTypeId: null, documentDate: null }),

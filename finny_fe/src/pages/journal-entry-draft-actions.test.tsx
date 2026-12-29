@@ -182,6 +182,38 @@ describe('JournalEntryPage of a draft', () => {
     expect(screen.getAllByRole('listitem')).toHaveLength(2);
   });
 
+  it('marks the line and the box that kept the draft from the books (UC 4.4 6j)', async () => {
+    refusePost({
+      code: EApiErrorCode.JournalEntryPostBlocked,
+      details: [
+        {
+          code: EJournalIssueCode.EntryReferenceInactive,
+          severity: EJournalIssueSeverity.Error,
+          field: 'documentTypeId',
+          params: { reference: 'PKT' },
+        },
+        {
+          code: EJournalIssueCode.LineReferenceInactive,
+          severity: EJournalIssueSeverity.Error,
+          lineNo: 1,
+          field: 'departmentId',
+          params: { reference: 'KT' },
+        },
+      ],
+    });
+    renderDraft();
+    const pairOf = (label: string) => screen.getByText(label).parentElement;
+    await pressPost();
+
+    expect(
+      await screen.findByText('Chưa ghi sổ được bút toán. Sửa các lỗi sau rồi ghi sổ lại:'),
+    ).toBeVisible();
+    expect(screen.getByRole('row', { name: /^1 6427 / })).toHaveClass(/refused/);
+    expect(screen.getByRole('row', { name: /^2 1121 / })).not.toHaveClass(/refused/);
+    expect(pairOf('Loại chứng từ')).toHaveClass(/refused/);
+    expect(pairOf('Số chứng từ')).not.toHaveClass(/refused/);
+  });
+
   it('says the one reason the server gives without a list', async () => {
     refusePost({ code: EApiErrorCode.ChiefAccountantMissing });
     renderDraft();
