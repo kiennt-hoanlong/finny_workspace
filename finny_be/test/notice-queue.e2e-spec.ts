@@ -498,7 +498,8 @@ describe('FIN-04 the queue of notices sent through Lark', () => {
       app.lark.failure = larkError(ELarkFailure.Credentials, 10014);
 
       await queue.runOnce(at('09:10'));
-      const second = await record(group.people.strategyHead.id, 'SK-2');
+      // Written after the first one, which stays the one tried while paused.
+      const second = await place(await record(group.people.strategyHead.id, 'SK-2'), at('09:10'));
       await queue.runOnce(new Date(at('09:10').getTime() + 5000));
 
       expect(await stateOf()).toMatchObject({

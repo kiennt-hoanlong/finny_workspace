@@ -96,7 +96,8 @@ export class NoticeRecorderService {
       companyId: event.companyId ?? null,
       eventKey: cut(event.key ?? `N-${randomUUID()}`, NOTICE_EVENT_KEY_MAX_LENGTH),
       title: cut(content.subject, NOTICE_TITLE_MAX_LENGTH),
-      body: content.text,
+      // What a mail puts in a box above its text is said first here.
+      body: content.alert === undefined ? content.text : `${content.alert}\n${content.text}`,
       recordType: event.record?.type ?? null,
       recordId: event.record?.id ?? null,
       recordLabel: event.record?.label ?? null,

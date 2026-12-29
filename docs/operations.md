@@ -197,9 +197,32 @@ Finny gửi email bảo mật và thông báo kiểm soát ngay sau khi thay đ�
 
 ### Kênh gửi
 
-Mỗi loại tin đi qua một kênh, khai ở `finny_be/src/modules/notifications/channels/notice-routing.ts`. Hiện mọi loại tin và email mật khẩu tạm đều đi kênh email. Kênh Lark đã có sẵn nhưng chưa loại tin nào dùng.
+Một loại tin có thể đi nhiều kênh, khai ở `finny_be/src/modules/notifications/channels/notice-routing.ts`:
 
-Kênh Lark cần `LARK_APP_ID` và `LARK_APP_SECRET` của ứng dụng Finny trên Lark (khai cả hai hoặc bỏ trống cả hai), `LARK_BASE_URL` mặc định `https://open.larksuite.com`. Bỏ trống thì backend vẫn chạy; tin được chuyển sang Lark sẽ `FAILED` với lý do "Lark is not set up". Kênh Lark tìm người nhận theo email đăng nhập Finny, chờ Lark tối đa 10 giây, và lấy token mới mỗi 30 phút.
+| Loại tin | Kênh |
+| --- | --- |
+| Bốn tin FIN-04 tự gửi (đổi hoặc gỡ liên kết Lark, báo tài khoản Lark cũ, xác nhận vừa liên kết, báo quản trị viên khi một tin lỗi hẳn) | Chỉ Lark |
+| Mật khẩu tạm, tin tới email vừa bị thay khi đổi email, tin cho người vừa bị khóa, tin về tài khoản nhận lương (gửi tới email riêng của nhân viên), báo cáo ngoại lệ hằng tháng | Chỉ email |
+| Mọi tin còn lại | Email như trước, và thêm Lark |
+
+Hai kênh lưu ở hai bảng và gửi theo hai cách:
+
+- **Email**: bảng `notification_outbox`, gửi ngay sau khi lưu như mô tả ở đầu mục này.
+- **Lark**: bảng `notices`, do một hàng chờ trong backend gửi. Hàng chờ đọc tin tới hạn từ bảng, nên backend khởi động lại không làm mất tin nào.
+
+### Thông báo qua Lark
+
+Chi tiết nghiệp vụ ở đặc tả FIN-04 (UC-01). Phần cần biết khi vận hành:
+
+- **Kết nối**: `LARK_APP_ID` (biến) và `LARK_APP_SECRET` (secret) của ứng dụng Finny trên Lark, khai cả hai hoặc bỏ trống cả hai. Ba địa chỉ `LARK_BASE_URL`, `LARK_ACCOUNTS_URL`, `LARK_APPLINK_URL` chỉ đổi khi dùng Feishu. Thêm ở GitHub Environment rồi deploy lại.
+- **Kiểm tra kết nối**: trên máy chủ, chạy `docker compose exec be node dist/lark-check.js`. Lệnh báo ô nào sai bằng đúng câu của đặc tả ("Ô … không hợp lệ: …"), hoặc báo Lark đã chấp nhận. Lệnh không in khóa truy cập và không đụng database.
+- **Chưa khai kết nối**: backend vẫn chạy. Tin giữ "Chờ gửi" với lý do "Chưa có kết nối Lark", trang chủ của quản trị viên hiện cảnh báo, và sau 24 giờ tin chuyển "Gửi lỗi".
+- **Quyền của ứng dụng trên Lark**: gửi tin với tư cách bot, tra người dùng theo email (`contact:user.id:readonly`), đọc tên và email (`contact:contact.base:readonly`, `contact:user.email:readonly`), đọc tổ chức của ứng dụng (`tenant:tenant:readonly`), đăng xuất người dùng (`passport:session:logout`). Thiếu quyền gửi tin thì Finny tạm dừng gửi và cảnh báo.
+- **Địa chỉ quay về sau khi đăng nhập Lark**: khai `<WEB_APP_URL>/lark-link/return` vào danh sách "Redirect URL" của ứng dụng trên Lark, nếu không người dùng không liên kết được tài khoản.
+- **Tạm dừng gửi**: ba lần gửi liên tiếp không tới được Lark, hoặc Lark từ chối khóa hay báo thiếu quyền, thì Finny tạm dừng và mỗi phút thử lại một lần bằng tin cũ nhất. Trạng thái nằm ở bảng `lark_send_state` (một dòng). Gửi được một tin là tự hết tạm dừng; không cần thao tác tay.
+- **Các số cài đặt sẵn** của đặc tả (5 phút, 3 lần, 55 phút, 24 giờ, 14 ngày, 10 năm...) là biến môi trường có mặc định, liệt kê ở `finny_be/.env.example`. Muốn đổi một số trên máy chủ thì thêm biến đó vào ba chỗ: khối `env` và `env_keys` của `.github/workflows/_deploy.yml`, và phần `environment` của tệp compose. Giá trị mới có hiệu lực từ lần khởi động kế tiếp.
+- **Lệnh quản trị và lệnh cài đặt** không gửi tin Lark: tin chúng ghi nằm chờ, backend đang chạy sẽ gửi trong vài giây.
+- **Test e2e** thay Lark bằng bản giả (`finny_be/test/support/fake-lark.ts`): không lời gọi nào ra ngoài, kể cả khi `.env` của máy có khóa thật.
 
 ### Chọn dịch vụ gửi thư
 

@@ -118,9 +118,11 @@ Với `LedgerWriteService.run`:
 - Mọi lời gọi ra ngoài process (SMTP, HTTP tới dịch vụ khác) phải có thời gian chờ. Thư viện thường không đặt sẵn, như nodemailer.
 - Hết thời gian chờ không có nghĩa là bên kia chưa làm. Không tự gửi lại một lệnh ghi, trừ khi lệnh đó có khoá idempotency.
 
-- Mỗi dịch vụ ngoài có một service riêng trong thư mục của nó, như `mail/MailService`. Module nghiệp vụ gọi service đó và không import SDK của dịch vụ. Nhờ vậy test thay được cả dịch vụ bằng `overrideProvider` (test e2e đang thay `MailService`), và đổi nhà cung cấp chỉ sửa một chỗ. Chỉ tách interface khi có bản cài thứ hai thật sự, ví dụ lưu file trên đĩa và trên cloud.
+- Mỗi dịch vụ ngoài có một service riêng trong thư mục của nó, như `mail/MailService`. Module nghiệp vụ gọi service đó và không import SDK của dịch vụ. Nhờ vậy test thay được cả dịch vụ bằng `overrideProvider` (test e2e đang thay `MailService` và `LarkService`), và đổi nhà cung cấp chỉ sửa một chỗ. Chỉ tách interface khi có bản cài thứ hai thật sự, ví dụ lưu file trên đĩa và trên cloud.
 
-- **Thông báo không gọi thẳng dịch vụ nào.** Module nghiệp vụ chỉ gọi `NotificationsService.record` rồi `dispatch`. Tin đi qua một kênh (`modules/notifications/channels`): mỗi kênh cài `NoticeChannel`, tự tra nơi nhận của người dùng ở dịch vụ của mình và trả về một trong ba kết quả `accepted`, `retryable`, `permanent`. Loại tin nào đi kênh nào chỉ khai ở `channels/notice-routing.ts`. Thêm một dịch vụ nhận mới gồm: một thư mục dịch vụ ở `src/` (như `mail/`, `lark/`), một tệp `*-notice.channel.ts`, một tham số ở `NoticeChannels`, và biến môi trường của dịch vụ đó.
+- **Thông báo không gọi thẳng dịch vụ nào.** Module nghiệp vụ chỉ gọi `NotificationsService.record` rồi `dispatch`. Loại tin nào đi kênh nào (một hoặc nhiều kênh), thuộc nhóm thông báo nào, chỉ khai ở `channels/notice-routing.ts`. Có hai kiểu kênh trong `modules/notifications/channels`: kênh gửi ngay cài `NoticeChannel` (email), kênh đi qua hàng chờ cài `QueuedNoticeChannel` (Lark). Hàng chờ (`modules/notifications/queue`) quyết định khi nào gửi, gửi lại hay bỏ; kênh chỉ tra nơi nhận ở dịch vụ của mình và trả về một trong năm kết quả: đã nhận, lỗi riêng của tin, lỗi chung, không kết nối được, không có trả lời. Thêm một dịch vụ nhận mới gồm: một thư mục dịch vụ ở `src/` (như `mail/`, `lark/`), một tệp `*-notice.channel.ts`, một tham số ở `NoticeChannels`, và biến môi trường của dịch vụ đó.
+- **Tin đi Lark mang sự kiện của nó.** Khi ghi, module truyền `event` cho `record`: mã sự kiện (cùng mã, cùng người nhận, cùng pháp nhân, cùng nhóm thì chỉ ra một tin), pháp nhân, vai trò gửi theo, bản ghi liên quan. Bản ghi mở ra thế nào do module sở hữu đăng ký ở `NoticeTargetsService`; đường dẫn trong tin chỉ mang mã thông báo.
+- **Việc chạy nền không đặt trong module mà lệnh dòng lệnh nạp.** Phần khởi động hàng chờ nằm ở `NoticeWorkerModule`, chỉ `AppModule` import **(test)**.
 
 ### Khi một module lớn lên
 
@@ -145,7 +147,7 @@ Mặc định mỗi module có một controller và một service. Tách khi g�
 | E2E | `finny_be/test/*.e2e-spec.ts`. Chạy bằng `pnpm test:e2e` | hành vi qua HTTP trên Postgres và Redis thật: phân quyền, phiên, transaction, request đồng thời |
 
 - Quy tắc nào dựa vào database hoặc Redis để đúng (unique, transaction, `updateMany` có điều kiện, bộ đếm) thì phải có test e2e. Bản giả không tái hiện được xung đột giữa hai request.
-- Test e2e dựng `AppModule` thật, chỉ thay `MailService`. Mỗi test tự tạo dữ liệu với email riêng (`uniqueEmail`), không dựa vào thứ tự chạy và không xoá Redis.
+- Test e2e dựng `AppModule` thật, chỉ thay `MailService` và `LarkService` (bản giả ở `test/support/fake-lark.ts`). Mỗi test tự tạo dữ liệu với email riêng (`uniqueEmail`), không dựa vào thứ tự chạy và không xoá Redis.
 - Response trong test e2e được đọc qua schema zod trong `test/support/schemas.ts`, nên response lệch hợp đồng làm test đỏ.
 
 ### Thêm một endpoint

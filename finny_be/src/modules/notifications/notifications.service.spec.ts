@@ -351,8 +351,9 @@ describe('NotificationsService', () => {
   describe('recording', () => {
     const tx = prisma as unknown as Prisma.TransactionClient;
 
-    it('writes a kind that goes by mail to the outbox only', async () => {
+    it('writes a kind that goes by mail and through Lark once for each, and answers the id of the mail', async () => {
       prisma.notificationOutbox.create.mockResolvedValue({ id: NOTICE_ID });
+      recorder.record.mockResolvedValue('queued-1');
 
       const id = await service.record(tx, {
         kind: ENotificationKind.TemporaryLock,
@@ -361,6 +362,24 @@ describe('NotificationsService', () => {
       });
 
       expect(id).toBe(NOTICE_ID);
+      expect(recorder.record).toHaveBeenCalledWith(
+        tx,
+        expect.objectContaining({
+          kind: ENotificationKind.TemporaryLock,
+          group: ENoticeGroup.Task,
+        }),
+      );
+    });
+
+    it('writes a kind only an email can deliver to the outbox alone', async () => {
+      prisma.notificationOutbox.create.mockResolvedValue({ id: NOTICE_ID });
+
+      await service.record(tx, {
+        kind: ENotificationKind.AccountLocked,
+        recipientUserId: 'user-1',
+        payload: { at: NOW.toISOString(), isEmergency: false },
+      });
+
       expect(recorder.record).not.toHaveBeenCalled();
     });
 
