@@ -335,10 +335,10 @@ describe('My payroll account requests (e2e)', () => {
       expect(await requestsOf(qcRecordId)).toBe(0);
     });
 
-    it('stores the number without spaces and dashes, 6 to 20 digits (E47, R45)', async () => {
+    it('stores the number without spaces and dashes, 34 letters and digits at most (E47, R45, R130)', async () => {
       const qc = await asQc();
 
-      const short = await submitOwnRequest(app, qc, qcRecordId, { accountNo: '12345' });
+      const short = await submitOwnRequest(app, qc, qcRecordId, { accountNo: '1234#5678' });
       const sent = await submitOwnRequest(app, qc, qcRecordId, { accountNo: '0011-0098 76543' });
 
       expect(fieldsRejectedSchema.parse(short.body).fieldErrors).toEqual([
@@ -350,6 +350,36 @@ describe('My payroll account requests (e2e)', () => {
         select: { newAccountNoHash: true },
       });
       expect(stored.newAccountNoHash).toBe(app.get(PiiHashService).hashOrNull('0011009876543'));
+    });
+
+    it('keeps the letters of a number as capitals, and warns whichever way they are typed (TASK-1483, E131, QT-44.1 d)', async () => {
+      const salesId = await recordIdOf(app, group.hoanLong.id, people.salesHead.employeeCode);
+      await giveAccount(salesId, 'MINHAN6868');
+      const qc = await asQc();
+
+      const warned = await submitOwnRequest(app, qc, qcRecordId, { accountNo: 'minhan6868' });
+      const id = await sendRequestAs(app, people.qcHead.email, qcRecordId, {
+        accountNo: 'minhan6868',
+        acknowledged: [EEmployeeWarning.PayrollAccountInUse],
+      });
+      const head = await openSession(app, people.hrHead.email);
+      const dialog = await app.api.get(`/payroll-requests/${id}`, { token: head.token });
+      const listed = await app.api.get(`/me/payroll-requests?employeeId=${qcRecordId}`, {
+        token: qc.token,
+      });
+
+      expect(warned.code).toBe(EApiErrorCode.PayrollAccountInUse);
+      expect(dialog.data).toMatchObject({ proposed: { accountNo: 'MINHAN6868' } });
+      expect(listed.data).toMatchObject([{ newAccountNo: '******6868' }]);
+    });
+
+    it('takes 34 characters grouped with dashes as a banking app writes them (TASK-1483, E130)', async () => {
+      const accountNo = `MINHAN6868${'1'.repeat(24)}`;
+      const grouped = accountNo.replace(/(.{4})(?=.)/g, '$1 - ');
+
+      const sent = await submitOwnRequest(app, await asQc(), qcRecordId, { accountNo: grouped });
+
+      expect(sent.status).toBe(201);
     });
 
     it('keeps one waiting request when the owner sends two at once (E36, Đ2e)', async () => {

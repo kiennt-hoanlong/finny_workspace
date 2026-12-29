@@ -85,7 +85,7 @@
   },
   "error": {
     "FIELD_REQUIRED": "{{label}} is missing. Please enter {{label}}",
-    "BANK_ACCOUNT_NO_INVALID": "The account number is not valid. Please enter 6 to 20 digits",
+    "BANK_ACCOUNT_NO_INVALID": "An account number has only letters without marks and digits, 34 at most. Please type it again",
     "PAYROLL_ACCOUNT_UNCHANGED": "The new payroll account is the same as the one in use. Please check again",
     "BANK_DOCUMENT_REQUIRED": "Please attach the bank document before sending the request",
     "BANK_DOCUMENT_TYPE_INVALID": "The bank document is not valid. Please upload a PDF or an image",

@@ -96,7 +96,6 @@ export const PayrollAccountFields = ({ form, errorOf }: IPayrollRequestFieldsPro
         <Input
           aria-invalid={numberError ? true : undefined}
           id={idOf('accountNo')}
-          inputMode="numeric"
           {...form.register('accountNo')}
         />
         <FieldError>{numberError}</FieldError>

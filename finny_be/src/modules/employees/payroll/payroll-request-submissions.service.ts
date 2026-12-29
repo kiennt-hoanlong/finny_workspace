@@ -10,7 +10,7 @@ import {
   EPermissionAction,
   hasPermission,
   ISubmittedPayrollRequest,
-  normalizePersonalNumber,
+  normalizePayrollAccountNo,
 } from '@finny/shared';
 import { HttpStatus, Injectable, NotFoundException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
@@ -282,7 +282,7 @@ export class PayrollRequestSubmissionsService {
     if (!isRemoval && !bank) {
       throw fieldsRejected([fieldError('bankId', EApiErrorCode.BankNotInCatalogue)]);
     }
-    const accountNo = isRemoval ? null : normalizePersonalNumber(draft.accountNo ?? '');
+    const accountNo = isRemoval ? null : normalizePayrollAccountNo(draft.accountNo ?? '');
     const accountNoHash = this.hasher.hashOrNull(accountNo);
     if (accountNoHash !== null) {
       await this.warnAboutDuplicates(tx, record, accountNoHash, draft.acknowledged);

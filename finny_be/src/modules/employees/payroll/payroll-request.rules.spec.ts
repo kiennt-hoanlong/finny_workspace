@@ -316,13 +316,30 @@ describe('checkPayrollRequestFields (Đ2a, Đ2b, Đ2c, Đ2h)', () => {
     ).toEqual(['reason:FIELD_REQUIRED']);
   });
 
-  it('refuses a number of fewer than 6 or more than 20 digits once spaces and dashes go (R08, E12)', () => {
-    expect(codesOf(checkPayrollRequestFields({ ...change, accountNo: '12-345' }, current))).toEqual(
-      ['accountNo:BANK_ACCOUNT_NO_INVALID'],
-    );
-    expect(checkPayrollRequestFields({ ...change, accountNo: '1903-4567 89012' }, current)).toEqual(
-      [],
-    );
+  it.each(['1903-4567 89012', '1', 'minhan6868', `MINHAN6868${'1'.repeat(24)}`])(
+    'takes %s: letters without marks and digits, 34 at most once spaces and dashes go (TASK-1483, E130)',
+    (accountNo) => {
+      expect(checkPayrollRequestFields({ ...change, accountNo }, current)).toEqual([]);
+    },
+  );
+
+  it.each([`MINHAN6868${'1'.repeat(25)}`, 'MINHÂN6868', '1234#5678', 'ſ123456', '１２３４５６'])(
+    'refuses %s as an account number (TASK-1483, R130, Đ2b)',
+    (accountNo) => {
+      expect(codesOf(checkPayrollRequestFields({ ...change, accountNo }, current))).toEqual([
+        'accountNo:BANK_ACCOUNT_NO_INVALID',
+      ]);
+    },
+  );
+
+  it('reads small letters as capitals when it compares with the account in use (TASK-1483, QT-44.1 d)', () => {
+    const inUse = { ...current, accountNo: 'MINHAN6868' };
+
+    expect(
+      codesOf(
+        checkPayrollRequestFields({ ...change, bankId: 'vcb', accountNo: 'minhan-6868' }, inUse),
+      ),
+    ).toEqual(['accountNo:PAYROLL_ACCOUNT_UNCHANGED']);
   });
 
   it('refuses the account in use; only the holder changing is a change (E13)', () => {

@@ -53,13 +53,16 @@ export const RESIGNATION_WARNING_DAYS = 90;
  */
 export const normalizePersonalNumber = (value: string): string => value.replace(/[\s-]/g, '');
 
-/** How many digits a masked number keeps (QT-21a). */
+/** How many characters a masked number keeps (QT-21a). */
 export const MASKED_VISIBLE_DIGITS = 4;
 
-/** `0011009876543` reads `*********6543`; a value of four digits or fewer stays as it is. */
+/**
+ * QT-21a a: `0011009876543` reads `*********6543` and `MINHAN6868` reads `******6868`; nothing of a
+ * value of four characters or fewer is left.
+ */
 export const maskPersonalNumber = (value: string): string =>
   value.length <= MASKED_VISIBLE_DIGITS
-    ? value
+    ? '*'.repeat(value.length)
     : `${'*'.repeat(value.length - MASKED_VISIBLE_DIGITS)}${value.slice(-MASKED_VISIBLE_DIGITS)}`;
 
 /** A person in a list: an account or an employee record, with what tells them apart. */

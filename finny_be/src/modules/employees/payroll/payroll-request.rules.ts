@@ -4,7 +4,7 @@ import {
   EPayrollConfirmerRole,
   EPayrollRequestKind,
   IApiFieldError,
-  normalizePersonalNumber,
+  normalizePayrollAccountNo,
 } from '@finny/shared';
 import { fieldError } from '../../../common/exceptions/fields-rejected';
 
@@ -183,7 +183,7 @@ export const checkPayrollRequestFields = (
 ): IApiFieldError[] => {
   const errors: IApiFieldError[] = [];
   const isRemoval = input.kind === EPayrollRequestKind.Remove;
-  const accountNo = normalizePersonalNumber(input.accountNo ?? '');
+  const accountNo = normalizePayrollAccountNo(input.accountNo ?? '');
   if (!isRemoval) {
     if (isBlank(input.bankId)) {
       errors.push(fieldError('bankId', EApiErrorCode.FieldRequired));

@@ -228,7 +228,7 @@ export const EApiErrorCode = {
   CitizenIdInvalid: 'CITIZEN_ID_INVALID',
   SocialInsuranceNoInvalid: 'SOCIAL_INSURANCE_NO_INVALID',
   PersonalTaxCodeInvalid: 'PERSONAL_TAX_CODE_INVALID',
-  /** 5e, Đ2b: 6 to 20 digits once spaces and dashes are dropped. */
+  /** 5e, Đ2b: letters without marks and digits, 34 at most once spaces and dashes are dropped. */
   BankAccountNoInvalid: 'BANK_ACCOUNT_NO_INVALID',
   /** 5k: the year is before 2000 or after next year. */
   EmployeeDateYearInvalid: 'EMPLOYEE_DATE_YEAR_INVALID',
