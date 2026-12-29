@@ -1,5 +1,5 @@
-Last run: 2026-12-25
-Last synced: 2026-12-25
+Last run: 2026-12-29 (giữ dữ liệu đang nhập 29/12/2026: case mới ở bảng coverage cùng tên, chạy bằng test frontend; phần Chrome chưa chạy). Trước đó: 2026-12-25
+Last synced: 2026-12-29. Trước đó: 2026-12-25
 
 <!-- Mode: UI (Browser) -->
 <!-- Nguồn: finny-tai-lieu-ba/docs/r0-fin-01.md @5f69317 dòng 622, 626, 642 (Bảng 3.8), 684 (UC 4.1 bước 6), 742 (UC 4.2), 306 (QT-44.7); r0-fin-03.md dòng 187 (QT-24.2), 1205, 1216 (UC 4.10) -->
@@ -23,6 +23,13 @@ Case ghi "(PR 2)" thuộc ô trang chủ, làm ở PR thứ hai của TASK-1319.
 | Nhánh biểu đồ | Không có biểu đồ tuần tự; nhánh lấy từ UC 4.1 bước 6: có và không có đề nghị | 2/2 | H09, H10 |
 | Ngoài phạm vi | Ẩn mục menu theo vai trò; người xác nhận theo quy tắc mới; nhãn và lọc "Thiếu tệp"; nhãn "Đang ngừng hoạt động"; sắp theo tiêu đề cột; Xác nhận của Tổng giám đốc (FIN-21) | — | Theo out_of_scope của story |
 | Câu hỏi mở | Chỗ hiện số ở nút tài khoản (câu 2); câu khi lọc không ra dòng (câu 3); yêu cầu của pháp nhân ngừng hoạt động (câu 4) | — | H02, E08 viết theo best guess; câu 4 chưa có case |
+
+Coverage của phần giữ dữ liệu đang nhập 29/12/2026 (C4 đọc lại lỗi, C5 Hủy và Esc, C6 rời trang, lệnh lưu trả lời muộn):
+
+| Kỹ thuật | Đối tượng | Đã phủ | Case |
+| --- | --- | --- | --- |
+| Rời biểu mẫu | Hủy, Esc, Back, Forward, menu, liên kết; đã nhập và chưa nhập; lưu xong rồi chuyển trang | 1/1 | E32 |
+| Đồng thời | Câu trả lời của lệnh lưu về sau khi hộp hoặc trang đã rời | 1/1 | E33 |
 
 | ID  | Nhánh | Điều kiện và thao tác | Kết quả mong đợi | Kết quả | Ảnh |
 | --- | ----- | --------------------- | ---------------- | ------- | --- |
@@ -52,6 +59,8 @@ Case ghi "(PR 2)" thuộc ô trang chủ, làm ở PR thứ hai của TASK-1319.
 | E14 | Lọc loại | Dữ liệu H01; mở danh sách với tham số Loại lạ và mã pháp nhân không có trong danh sách trên URL | Hai bộ lọc ở "Tất cả", hiện đủ 3 dòng | PASS | artifacts/E14-buoc-1-tham-so-la.png |
 | E15 | UC 4.2 | Kế toán không giữ vai trò duyệt nào; mở menu tài khoản rồi mở danh sách | Mục menu hiện, không kèm số (ẩn mục là việc ngoài phạm vi); danh sách hiện câu trống; không có câu báo lỗi | BYPASS | artifacts/E15-buoc-1-nguoi-khong-duyet-danh-sach-rong.png |
 | E16 | Lọc loại | Đang chọn Loại "Đổi tài khoản nhận lương", chỉ còn đúng 1 đề nghị lương và không có yêu cầu đổi mã; duyệt đề nghị đó | Bảng hiện "Không có dòng nào khớp điều kiện tìm, lọc", không hiện câu trống của Bảng 3.8; không con số nào hiện; chọn lại "Tất cả" thì hiện câu trống của Bảng 3.8 (trả lời của BA ở issue #118) | PASS | artifacts/E16-buoc-1-dang-loc-het-de-nghi.png |
+| E32 | Mục 6 dòng 19 f, g (MSG-CHUNG-37); giữ dữ liệu đang nhập 29/12/2026 | Hộp duyệt: gõ lý do, "Không", Esc, Back. Kiểm: test frontend (`fin01-late-saves.test.tsx`) | Đóng hoặc rời ngay, không hỏi (UC 4.8 bước 3) | PASS | |
+| E33 | Mục 6 dòng 19 g, trả lời muộn; giữ dữ liệu đang nhập 29/12/2026 | Xác nhận đề nghị A chậm, đóng, mở B và gõ lý do, A trả lời. Kiểm: test frontend (`fin01-late-saves.test.tsx`) | Hộp B còn nguyên; trang báo A | PASS | |
 | R01 | Nguồn lỗi | API đổi mã trả 500, API lương trả 2 dòng | Hiện 2 dòng lương và một dòng báo chưa tải được yêu cầu đổi mã, kèm nút "Thử lại"; không có huy hiệu số; mục menu và nút tài khoản không kèm số | PASS | artifacts/R01-buoc-1-nguon-doi-ma-loi.png |
 | R02 | Nguồn lỗi | API đổi mã trả 500, API lương trả rỗng | Không hiện câu trống; hiện dòng báo và nút "Thử lại" như R01; không con số nào hiện | PASS | |
 | R03 | Nguồn lỗi | API lương trả 500, API đổi mã trả 3 dòng | Hiện 3 dòng đổi mã và dòng báo chưa tải được đề nghị đổi tài khoản nhận lương; không con số nào hiện | PASS | |

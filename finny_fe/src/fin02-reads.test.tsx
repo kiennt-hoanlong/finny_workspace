@@ -4,6 +4,8 @@ import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 
 import {
+  answerReads,
+  bankFixture,
   chooseInRow,
   FAILED_REQUEST_ID,
   failFin02,
@@ -433,6 +435,40 @@ describe('what is open over a screen of FIN-01 read again and failed', () => {
 
     expect(dialog).toBeInTheDocument();
     expect(account).toHaveValue('123456');
+  });
+
+  it.each([500, 403, 'offline'] as const)(
+    'TC-05 R20 so does the bank picked in it, when the banks cannot be read again (%s)',
+    async (status) => {
+      const { reload } = openPage('/profile', FIN01_CELLS);
+      await press('Đề nghị đổi');
+      const dialog = await screen.findByRole('dialog');
+      const bank = within(dialog).getByRole('combobox', { name: 'Ngân hàng' });
+      await userEvent.click(bank);
+      await userEvent.click(await screen.findByRole('option', { name: 'Vietcombank' }));
+
+      failReads(['/banks'], status);
+      await reload();
+
+      expect(dialog).toBeInTheDocument();
+      expect(bank).toHaveTextContent('Vietcombank');
+      expect(within(dialog).queryByRole('alert')).not.toBeInTheDocument();
+    },
+  );
+
+  it('TC-05 R20 the banks never read are said in the request, with "Tải lại"', async () => {
+    failReads(['/banks']);
+    openPage('/profile', FIN01_CELLS);
+    await press('Đề nghị đổi');
+    const dialog = await screen.findByRole('dialog');
+    const reload = await within(dialog).findByRole('button', { name: 'Tải lại' });
+
+    answerReads({ '/banks': [bankFixture] });
+    await userEvent.click(reload);
+
+    await waitFor(() => expect(reload).not.toBeInTheDocument());
+    await userEvent.click(within(dialog).getByRole('combobox', { name: 'Ngân hàng' }));
+    expect(await screen.findByRole('option', { name: 'Vietcombank' })).toBeInTheDocument();
   });
 
   it('TC-08 R47 the question about ending the session in use stays', async () => {

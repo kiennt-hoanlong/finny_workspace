@@ -2,6 +2,7 @@ import { useState } from 'react';
 
 import { useTranslation } from 'react-i18next';
 
+import { useOpenDialog } from '@/lib';
 import { Button, Callout } from '@mindra-ui';
 
 import { useRefreshMyPayrollRequests } from '../hooks';
@@ -22,6 +23,9 @@ interface IMyPayrollAccountProps {
   onChanged: () => void;
 }
 
+/** The request being filled in, or the question about taking the waiting one back. */
+type TOpenDialog = { name: 'request'; kind: EPayrollRequestKind } | { name: 'withdraw' };
+
 /**
  * The payroll account of one record with what its owner may do (QT-44.2 a, QT-44.6): "Đề nghị
  * nhập", or "Đề nghị đổi" and "Đề nghị bỏ", or "Rút đề nghị" while a request waits. Each step ends
@@ -30,22 +34,21 @@ interface IMyPayrollAccountProps {
 export const MyPayrollAccount = ({ block, onChanged }: IMyPayrollAccountProps) => {
   const { t } = useTranslation('payrollRequest');
   const refreshRequests = useRefreshMyPayrollRequests();
-  const [asked, setAsked] = useState<EPayrollRequestKind | null>(null);
-  const [isWithdrawing, setIsWithdrawing] = useState(false);
+  const { dialog, open, close, finish } = useOpenDialog<TOpenDialog>();
   const [done, setDone] = useState<string | null>(null);
   const { kinds, withdrawable } = composePayrollAccountView(block);
   const code = block.employeeCode;
 
-  const finish = (sentence: string): void => {
-    setAsked(null);
-    setIsWithdrawing(false);
+  const tell = (sentence: string): void => {
+    // Answered once its dialog was left, it is told all the same, and closes no other.
+    finish();
     setDone(sentence);
     void refreshRequests();
     onChanged();
   };
   const handleSent = ({ request, confirmer }: ISubmittedPayrollRequest): void => {
     const { key, company } = composeSentNotice(confirmer);
-    finish(t(key, { kind: t(`kindWord.${request.kind}`), code, company }));
+    tell(t(key, { kind: t(`kindWord.${request.kind}`), code, company }));
   };
 
   return (
@@ -59,7 +62,7 @@ export const MyPayrollAccount = ({ block, onChanged }: IMyPayrollAccountProps) =
             variant="outline"
             onClick={() => {
               setDone(null);
-              setAsked(kind);
+              open({ name: 'request', kind });
             }}
           >
             {t(`action.${kind}`)}
@@ -72,7 +75,7 @@ export const MyPayrollAccount = ({ block, onChanged }: IMyPayrollAccountProps) =
             variant="outline"
             onClick={() => {
               setDone(null);
-              setIsWithdrawing(true);
+              open({ name: 'withdraw' });
             }}
           >
             {t('action.withdraw')}
@@ -80,21 +83,21 @@ export const MyPayrollAccount = ({ block, onChanged }: IMyPayrollAccountProps) =
         ) : null}
       </PayrollAccountSummary>
       {done ? <Callout title={done} tone="success" /> : null}
-      {asked ? (
+      {dialog?.name === 'request' ? (
         <PayrollRequestDialog
           block={block}
-          kind={asked}
-          onClose={() => setAsked(null)}
+          kind={dialog.kind}
+          onClose={close}
           onSent={handleSent}
         />
       ) : null}
-      {isWithdrawing && withdrawable ? (
+      {dialog?.name === 'withdraw' && withdrawable ? (
         <WithdrawRequestDialog
           block={block}
-          onClose={() => setIsWithdrawing(false)}
+          onClose={close}
           request={withdrawable}
           onWithdrawn={() =>
-            finish(t('withdrawn', { kind: t(`kindWord.${withdrawable.kind}`), code }))
+            tell(t('withdrawn', { kind: t(`kindWord.${withdrawable.kind}`), code }))
           }
         />
       ) : null}
