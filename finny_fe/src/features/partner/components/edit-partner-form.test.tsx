@@ -1,17 +1,27 @@
-import { EApiErrorCode, EAuditObjectType, ECompanyRole, EPartnerKind } from '@finny/shared';
+import {
+  EApiErrorCode,
+  EAuditObjectType,
+  ECompanyRole,
+  EPartnerKind,
+  EPermissionAction,
+} from '@finny/shared';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 
 import {
+  fin03Cells,
   individualPartnerFixture,
+  individualRevealedNumbersFixture,
   internalCompanyFixture,
   partnerFixture,
   refuseLate,
   renderWithProviders,
   server,
+  signInWith,
   stubModalDialogs,
 } from '@/test-utils';
+import { findToast } from '@/test-utils/toast';
 
 import { partnerKeys } from '../queries';
 import { EditPartnerForm } from './edit-partner-form';
@@ -51,13 +61,13 @@ const refuseUpdates = (code: EApiErrorCode, status = 400, mentions: string[] = [
   return bodies;
 };
 
-/** Counts the requests for the numbers of a person in full ("Hiện"): the form makes none. */
+/** Answers "Hiện" with the numbers of the person in full, and keeps each request for them. */
 const countReveals = () => {
   const reveals: unknown[] = [];
   server.use(
     http.post('*/partners/:id/reveal', ({ params }) => {
       reveals.push(params.id);
-      return HttpResponse.json({});
+      return HttpResponse.json(individualRevealedNumbersFixture);
     }),
   );
   return reveals;
@@ -331,6 +341,117 @@ describe('EditPartnerForm', () => {
     await waitFor(() => expect(updates).toHaveLength(1));
     expect(updates[0]).toMatchObject({ body: { isForeign: true } });
     expect(updates[0]).not.toHaveProperty('body.taxCode');
+  });
+
+  describe('"Hiện" beside the saved numbers of a person (QT-34 c)', () => {
+    const getTaxCode = () => screen.getByLabelText('Tax code', { selector: 'input' });
+    const getIdentityNo = () => screen.getByLabelText('ID number', { selector: 'input' });
+    const getButtons = (name: RegExp) =>
+      screen.queryAllByRole('button', { name }).map((button) => button.getAttribute('aria-label'));
+
+    beforeEach(() => signInWith(fin03Cells(EPermissionAction.Update)));
+
+    it('shows them all at one press, which counts once, and changes nothing', async () => {
+      const reveals = countReveals();
+      const updates = answerUpdates();
+      const { router } = renderWithProviders(
+        <EditPartnerForm partner={individualPartnerFixture} />,
+      );
+
+      await userEvent.click(await screen.findByRole('button', { name: 'Show ID number' }));
+      await waitFor(() => expect(getIdentityNo()).toHaveValue('001090012345'));
+      expect(getTaxCode()).toHaveValue('8012345678');
+      expect(reveals).toEqual([individualPartnerFixture.id]);
+
+      await userEvent.click(screen.getByRole('button', { name: 'Hide Tax code' }));
+      expect(getTaxCode()).toHaveValue('******5678');
+      expect(getIdentityNo()).toHaveValue('********2345');
+
+      await userEvent.click(screen.getByRole('button', { name: 'Show Tax code' }));
+      await waitFor(() => expect(getTaxCode()).toHaveValue('8012345678'));
+      // Going through the box leaves it as saved.
+      await userEvent.click(getTaxCode());
+      await userEvent.tab();
+      await save();
+      await waitFor(() => expect(updates).toHaveLength(1));
+      expect(updates[0]).not.toHaveProperty('body.taxCode');
+      expect(updates[0]).not.toHaveProperty('body.identityNo');
+      expect(router.state.location.pathname).toBe('/catalogs/partners/pt-130');
+    });
+
+    it('takes a correction of the number in full, the other one staying as saved', async () => {
+      const updates = answerUpdates();
+      countReveals();
+      renderWithProviders(<EditPartnerForm partner={individualPartnerFixture} />);
+      await userEvent.click(await screen.findByRole('button', { name: 'Show Tax code' }));
+      await waitFor(() => expect(getTaxCode()).toHaveValue('8012345678'));
+
+      await userEvent.type(getTaxCode(), '{Backspace}9');
+      expect(getTaxCode()).toHaveValue('8012345679');
+      // What was typed reads in full as long as the form is open: nothing to show or to mask there.
+      expect(getButtons(/Tax code/)).toEqual([]);
+      await userEvent.click(screen.getByRole('button', { name: 'Hide ID number' }));
+      expect(getTaxCode()).toHaveValue('8012345679');
+      expect(getIdentityNo()).toHaveValue('********2345');
+      await save();
+
+      await waitFor(() => expect(updates).toHaveLength(1));
+      expect(updates[0]).toMatchObject({ body: { taxCode: '8012345679' } });
+      expect(updates[0]).not.toHaveProperty('body.identityNo');
+    });
+
+    it('takes the number in full typed back for the saved one: "Hủy" asks nothing', async () => {
+      countReveals();
+      const { router } = renderWithProviders(
+        <EditPartnerForm partner={individualPartnerFixture} />,
+      );
+      await userEvent.click(await screen.findByRole('button', { name: 'Show Tax code' }));
+      await waitFor(() => expect(getTaxCode()).toHaveValue('8012345678'));
+
+      await userEvent.type(getTaxCode(), '{Backspace}');
+      expect(getButtons(/Tax code/)).toEqual([]);
+      await userEvent.type(getTaxCode(), '8');
+      expect(getTaxCode()).toHaveValue('8012345678');
+      expect(getButtons(/Tax code/)).toEqual(['Hide Tax code']);
+      await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+
+      await waitFor(() => expect(router.state.location.pathname).toBe('/catalogs/partners/pt-130'));
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
+
+    it('says why the numbers could not be shown, and leaves them masked', async () => {
+      server.use(http.post('*/partners/:id/reveal', () => HttpResponse.error()));
+      renderWithProviders(
+        <main>
+          <EditPartnerForm partner={individualPartnerFixture} />
+        </main>,
+        { locale: 'vi' },
+      );
+
+      await userEvent.click(await screen.findByRole('button', { name: 'Hiện Mã số thuế' }));
+
+      expect(
+        await findToast('Không kết nối được tới máy chủ. Kiểm tra mạng rồi thử lại.'),
+      ).toBeInTheDocument();
+      expect(screen.getByLabelText('Mã số thuế', { selector: 'input' })).toHaveValue('******5678');
+    });
+
+    it('stands only by a number the person has', async () => {
+      renderWithProviders(
+        <EditPartnerForm partner={{ ...individualPartnerFixture, taxCode: null }} />,
+      );
+
+      await screen.findByRole('button', { name: 'Show ID number' });
+      expect(getButtons(/^Show/)).toEqual(['Show ID number']);
+    });
+
+    it('is not there for an organization, whose tax code is never masked', async () => {
+      const { queryClient } = renderWithProviders(<EditPartnerForm partner={partnerFixture} />);
+      await waitFor(() => expect(queryClient.isFetching()).toBe(0));
+
+      expect(getTaxCode()).toHaveValue('0101234567');
+      expect(getButtons(/^Show/)).toEqual([]);
+    });
   });
 
   it('keeps the company a partner stands for, even one that has stopped (P0-T08)', async () => {

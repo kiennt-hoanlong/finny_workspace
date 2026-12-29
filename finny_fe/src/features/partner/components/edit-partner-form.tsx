@@ -16,6 +16,7 @@ import {
   submitPartnerForm,
   usePartnerForm,
 } from '../use-partner-form';
+import { usePartnerNumberReveal } from '../use-partner-number-reveal';
 import { usePartnerToast } from '../use-partner-toast';
 import { PartnerForm } from './partner-form';
 
@@ -43,6 +44,7 @@ export const EditPartnerForm = ({ partner }: IEditPartnerFormProps) => {
   // save is checked against nor the masks the number boxes are compared with.
   const [filledFrom] = useState(partner);
   const form = usePartnerForm({ partner: filledFrom });
+  const reveal = usePartnerNumberReveal(filledFrom);
   const openPartner = (): void => {
     void navigate(getPartnerPath(partner.id));
   };
@@ -84,6 +86,7 @@ export const EditPartnerForm = ({ partner }: IEditPartnerFormProps) => {
       form={form}
       isSaving={isPending}
       leaving={leaving}
+      reveal={reveal}
       onSubmit={() => {
         submitPartnerForm(form, handleSave);
       }}

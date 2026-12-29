@@ -2,12 +2,15 @@ import { useTranslation } from 'react-i18next';
 
 import { Button } from '@mindra-ui';
 
+import type { ComponentProps } from 'react';
+
 import type { IPartnerNumberReveal } from '../use-partner-number-reveal';
 
 interface IPartnerRevealButtonProps {
   reveal: IPartnerNumberReveal;
   /** The number it stands by, for whoever does not see where it stands: "Hiện Số giấy tờ". */
   field: string;
+  size?: ComponentProps<typeof Button>['size'];
 }
 
 /**
@@ -15,7 +18,7 @@ interface IPartnerRevealButtonProps {
  * It keeps the focus while they are on their way, and another press then asks for nothing: each
  * request is a line of the log.
  */
-export const PartnerRevealButton = ({ reveal, field }: IPartnerRevealButtonProps) => {
+export const PartnerRevealButton = ({ reveal, field, size = 'sm' }: IPartnerRevealButtonProps) => {
   const { t } = useTranslation('partner');
   const { shown, isPending, toggle } = reveal;
 
@@ -24,7 +27,7 @@ export const PartnerRevealButton = ({ reveal, field }: IPartnerRevealButtonProps
       aria-disabled={isPending}
       aria-label={t(shown ? 'detail.hideOf' : 'detail.revealOf', { field })}
       onClick={isPending ? undefined : toggle}
-      size="sm"
+      size={size}
       variant="outline"
     >
       {t(shown ? 'detail.hide' : 'detail.reveal')}

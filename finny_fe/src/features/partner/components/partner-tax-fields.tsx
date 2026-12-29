@@ -7,10 +7,11 @@ import { useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 
 import styles from './partner-form.module.css';
-import { PartnerTextField } from './partner-text-field';
+import { PartnerNumberField } from './partner-number-field';
 
 import type { IPartnerFieldState } from '../partner-form-errors';
 import type { TPartnerFormApi } from '../use-partner-form';
+import type { IPartnerNumberReveal } from '../use-partner-number-reveal';
 
 interface IPartnerTaxFieldsProps {
   form: TPartnerFormApi;
@@ -18,6 +19,8 @@ interface IPartnerTaxFieldsProps {
   id: string;
   taxCode: IPartnerFieldState;
   identityNo: IPartnerFieldState;
+  /** "Hiện" of the saved partner the form was filled from. */
+  reveal?: IPartnerNumberReveal;
   /** The words beside the boxes: designs 4.2 and 4.4 each have their own. */
   taxCodeHint?: string;
   identityNoHint?: string;
@@ -33,6 +36,7 @@ export const PartnerTaxFields = ({
   id,
   taxCode,
   identityNo,
+  reveal,
   taxCodeHint,
   identityNoHint,
   identityNoPlaceholder,
@@ -42,27 +46,31 @@ export const PartnerTaxFields = ({
 
   return (
     <>
-      <PartnerTextField
+      <PartnerNumberField
         autoComplete="off"
+        form={form}
         hint={taxCodeHint}
         id={`${id}-tax-code`}
         isRequired={kind === EPartnerKind.Organization && !isForeign}
         label={t('field.taxCode')}
         maxLength={PARTNER_TAX_CODE_MAX_LENGTH}
+        name="taxCode"
+        reveal={reveal}
         {...taxCode}
-        {...form.register('taxCode')}
       />
       {kind === EPartnerKind.Individual ? (
-        <PartnerTextField
+        <PartnerNumberField
           autoComplete="off"
           fieldClassName={styles.underTaxCode}
+          form={form}
           hint={identityNoHint}
           id={`${id}-identity-no`}
           label={t('field.identityNo')}
           maxLength={PARTNER_IDENTITY_NO_MAX_LENGTH}
+          name="identityNo"
           placeholder={identityNoPlaceholder}
+          reveal={reveal}
           {...identityNo}
-          {...form.register('identityNo')}
         />
       ) : null}
     </>
