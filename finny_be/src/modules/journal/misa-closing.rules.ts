@@ -1,6 +1,6 @@
 import { IMisaEntryRead } from '@finny/shared';
 import { TMisaStandingRow } from './misa-version-content';
-import { compareRead } from './misa-version.rules';
+import { compareRead, originalChangesOf } from './misa-version.rules';
 
 /** An entry of the list "Chốt version MISA", as it is now and as the list had it. */
 export interface IMisaClosable {
@@ -24,3 +24,11 @@ export const isClosingRepeated = (entries: readonly IMisaClosable[], actorId: st
       : closing?.byId === actorId;
     return isOriginalSame && isVersionSame && isAsAsked;
   });
+
+/**
+ * UC 4.19, 4a: whether an open entry that was not on the list was edited, or its original changed.
+ * It was closed, or of another period, when the list was read: the person closing has not seen it.
+ * One that was only posted since has not changed: it waits for the next closing.
+ */
+export const isChangedUnlisted = (row: TMisaStandingRow): boolean =>
+  originalChangesOf(row) > 0 || (row.misaVersion?.version ?? 0) > 0;

@@ -13,6 +13,7 @@ import {
   IJournalEntryLineInput,
   IMisaClosingEntry,
   IMisaOpenEntry,
+  MISA_CLOSING_ENTRIES_MAX,
 } from '@finny/shared';
 import { CompanyRole } from '@prisma/client';
 import { allow, createCompany } from './support/actors';
@@ -379,6 +380,54 @@ describe('Closing a period in the MISA version (e2e)', () => {
       await expectRefused(closingOf(list, [changed.id]), [409, EApiErrorCode.MisaEntryChanged]);
     });
 
+    it.each([
+      [
+        'closed then, and edited in the version since',
+        '2027-01-12',
+        (entry: IJournalEntry) => edit(entry.id, { description: 'Theo MISA' }, deputy),
+      ],
+      [
+        'closed then, and amended in the original books since',
+        '2027-01-12',
+        (entry: IJournalEntry) => original(deputy).amend(entry.id, { description: 'Đợt 2' }),
+      ],
+      [
+        'of another period then, and moved into this one since',
+        '2027-02-03',
+        (entry: IJournalEntry) => original(deputy).amend(entry.id, { postingDate: '2027-01-20' }),
+      ],
+    ])('refuses the list for an entry it did not have: %s', async (_case, postingDate, change) => {
+      const unlisted = await post(consultingLines(books), { postingDate });
+      await closing().closePeriod(postingDate.startsWith('2027-01') ? january : books.february.id);
+      const kept = await post();
+      const list = await closing().readOpen(january);
+      expect(list.map(({ id }) => id)).toEqual([kept.id]);
+      await change(unlisted);
+
+      await expectChangedByDeputy(list, unlisted);
+
+      expect(await standingsOf([kept])).toEqual([{ state: Open, labels: [] }]);
+      // Opened again, the dialog lists both.
+      expect(await closing().closePeriod(january)).toMatchObject({ closedCount: 2 });
+    });
+
+    it('tells the person who closes of their own change to an entry the list did not have', async () => {
+      const unlisted = await post();
+      await closing().closePeriod(january);
+      await post();
+      const list = await closing().readOpen(january);
+      await edit(unlisted.id, { description: 'Theo MISA' });
+
+      const reply = await expectRefused(closingOf(list), [
+        409,
+        EApiErrorCode.MisaEntryChangedByYou,
+      ]);
+      expect(mentionsSchema.parse(reply.body).mentions).toEqual([
+        unlisted.entryNumber,
+        expect.any(String),
+      ]);
+    });
+
     it('says so when the person who closes changed it themselves, in another tab', async () => {
       const entry = await post();
       const list = await closing().readOpen(january);
@@ -418,12 +467,16 @@ describe('Closing a period in the MISA version (e2e)', () => {
     });
 
     it('answers the same closing sent again by the same person as the first time, once done', async () => {
+      const earlier = await post();
+      await closing().closePeriod(january);
       const [closed, left] = [await post(), await post()];
       const body = {
         periodId: january,
         entries: closingOf(await closing().readOpen(january), [left.id]),
       };
       const first = await closing().close(body);
+      // Changed after that closing: it does not make the second answer another one.
+      await edit(earlier.id, { description: 'Theo MISA' }, deputy);
       const rows = await readRows();
 
       const again = await closing().close(body);
@@ -435,7 +488,7 @@ describe('Closing a period in the MISA version (e2e)', () => {
         leftOpenCount: 1,
       });
       expect(await readRows()).toEqual(rows);
-      expect(await auditLines()).toHaveLength(1);
+      expect(await auditLines()).toHaveLength(2);
       expect(await standingsOf([closed, left])).toEqual([
         { state: Closed, labels: [] },
         { state: Open, labels: [LeftOpen] },
@@ -476,10 +529,36 @@ describe('Closing a period in the MISA version (e2e)', () => {
       expect([closed.status, closed.code]).toEqual([409, EApiErrorCode.MisaEntryChanged]);
       expect(await standingsOf([entry])).toEqual([{ state: Open, labels: [Edited] }]);
     });
+
+    it.each([
+      [
+        'an amendment',
+        (id: string) => original(deputy).amend(id, { description: 'Đợt 2' }),
+        [{ state: Open, labels: [] }],
+      ],
+      ['a cancellation', (id: string) => original(deputy).cancel(id), []],
+    ])('waits for %s of an original under way, and closes nothing', async (_case, move, listed) => {
+      const [entry, kept] = [await post(), await post()];
+      const list = await closing().readOpen(january);
+
+      const [, closed] = await runInOrder(
+        app,
+        (tx) => tx.$queryRaw`SELECT 1 FROM "journal_entries" WHERE "id" = ${entry.id} FOR UPDATE`,
+        () => move(entry.id),
+        () => closing().close({ periodId: january, entries: closingOf(list) }),
+      );
+
+      expect([closed.status, closed.code]).toEqual([409, EApiErrorCode.MisaEntryChanged]);
+      expect(await readRows()).toEqual([]);
+      const standings = (await closing().readOpen(january))
+        .filter(({ id }) => id !== kept.id)
+        .map(({ standing }) => standing);
+      expect(standings).toEqual(listed);
+    });
   });
 
   describe('a body no dialog sends', () => {
-    it('is refused: an entry twice, unknown, a draft, or of another period or company', async () => {
+    it('is refused: an entry twice, unknown, a draft, cancelled, or of another period or company', async () => {
       const entry = await post();
       const february = await post(consultingLines(books), { postingDate: '2027-02-03' });
       const draft = savedJournalEntrySchema.parse(
@@ -495,6 +574,14 @@ describe('Closing a period in the MISA version (e2e)', () => {
       await expectRefused([first, { ...own, id: draft.id }], invalid);
       await expectRefused([first, { ...own, id: february.id }], invalid);
 
+      const cancelled = await post();
+      await original().cancel(cancelled.id);
+      const reply = await expectRefused(
+        [first, { ...own, id: cancelled.id, originalChanges: 1 }],
+        [404, EApiErrorCode.MisaEntryNotFound],
+      );
+      expect(mentionsSchema.parse(reply.body).mentions).toEqual([cancelled.entryNumber]);
+
       const stranger = await registerClerk(
         app,
         await createCompany(app),
@@ -507,16 +594,21 @@ describe('Closing a period in the MISA version (e2e)', () => {
       expect(await standingsOf([entry])).toEqual([{ state: Open, labels: [] }]);
     });
 
-    it('may be as large as the list of a busy period', async () => {
+    it('may be as large as the list of a busy period, and no larger', async () => {
       // More than the 100 KB other bodies may have: read, then refused for its unknown entries.
-      const entries = Array.from({ length: 2_000 }, () => ({
+      const unknown = Array.from({ length: MISA_CLOSING_ENTRIES_MAX }, () => ({
         id: randomUUID(),
         version: 0,
         originalChanges: 0,
         isLeftOpen: false,
       }));
+      const invalid: [number, string] = [400, EApiErrorCode.ValidationFailed];
 
-      await expectRefused(entries, [400, EApiErrorCode.ValidationFailed]);
+      const atLimit = await expectRefused(unknown, invalid);
+      expect(JSON.stringify(atLimit.body)).toContain('one is unknown');
+      const [one] = unknown;
+      const over = await expectRefused(one ? [...unknown, one] : [], invalid);
+      expect(JSON.stringify(over.body)).toContain('entries must contain no more than');
     });
   });
 

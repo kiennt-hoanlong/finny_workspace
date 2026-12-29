@@ -1,5 +1,5 @@
 import { EJournalEntryStatus } from '@finny/shared';
-import { IMisaClosable, isClosingRepeated } from './misa-closing.rules';
+import { IMisaClosable, isChangedUnlisted, isClosingRepeated } from './misa-closing.rules';
 
 const KHOA = 'user-khoa';
 const HOA = 'user-hoa';
@@ -63,5 +63,29 @@ describe('isClosingRepeated (FIN-01 mục 6 dòng 7)', () => {
     const entry = closedBy(KHOA);
     const amended = { ...entry, row: { ...entry.row, revisionCount: 1 } };
     expect(isClosingRepeated([amended], KHOA)).toBe(false);
+  });
+});
+
+describe('isChangedUnlisted (UC 4.19, 4a)', () => {
+  const { row } = entryOf();
+  const touched = {
+    version: 0,
+    originalChanges: 0,
+    isClosed: false,
+    isLeftOpen: false,
+    isEdited: false,
+  };
+
+  it('is an entry edited in the version, or amended or cancelled in the original books', () => {
+    expect(isChangedUnlisted({ ...row, misaVersion: { ...touched, version: 1 } })).toBe(true);
+    expect(isChangedUnlisted({ ...row, revisionCount: 1 })).toBe(true);
+    expect(isChangedUnlisted({ ...row, status: EJournalEntryStatus.Cancelled })).toBe(true);
+  });
+
+  it('is not one that was only posted, or left open, since', () => {
+    expect(isChangedUnlisted(row)).toBe(false);
+    expect(isChangedUnlisted({ ...row, misaVersion: { ...touched, isLeftOpen: true } })).toBe(
+      false,
+    );
   });
 });

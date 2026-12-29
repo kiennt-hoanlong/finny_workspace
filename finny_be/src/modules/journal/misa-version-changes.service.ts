@@ -5,7 +5,7 @@ import { AppException } from '../../common/exceptions/app.exception';
 import { PermissionsService } from '../access-control/permissions.service';
 import { AuditLogService, ILastChange } from '../audit-log/audit-log.service';
 import { describeChangeActor } from '../audit-log/change-actor';
-import { IMisaClosable } from './misa-closing.rules';
+import { IMisaClosable, isChangedUnlisted } from './misa-closing.rules';
 import { TMisaStandingRow } from './misa-version-content';
 import { readMisaStep } from './misa-version-log';
 import { misaVersionErrors } from './misa-version.errors';
@@ -20,12 +20,17 @@ import {
 
 type TTx = Prisma.TransactionClient;
 
+type TNumberedRow = Pick<IMisaClosable, 'row' | 'entryNumber'>;
+
 /** What the caller asks for, on the entry as their page read it. */
 export interface IMisaAsk {
   action: EMisaEntryAction;
   read: IMisaEntryRead;
   actorId: string;
 }
+
+/** Of an entry the page did not show. */
+const SEEN_NOTHING: ISeenContents = { isOriginalSame: false, isVersionSame: false };
 
 /** Tells a write to the MISA version that its page is behind, and who got there first. */
 @Injectable()
@@ -108,10 +113,24 @@ export class MisaVersionChangesService {
     });
   }
 
+  /** 4a for the open entries of the period that were not on the list: none of them changed since. */
+  async assertUnlistedSame(
+    tx: TTx,
+    entries: readonly TNumberedRow[],
+    actorId: string,
+  ): Promise<void> {
+    const changed = entries.find(({ row }) => isChangedUnlisted(row));
+    if (changed === undefined) {
+      return;
+    }
+    const change = await this.findUnseenChange(tx, changed.row, SEEN_NOTHING);
+    throw await this.composeChanged(tx, changed, change, actorId);
+  }
+
   /** MSG-CHUNG-02, or 03 when the caller made the change. */
   private async composeChanged(
     tx: TTx,
-    { row, entryNumber }: Pick<IMisaClosable, 'row' | 'entryNumber'>,
+    { row, entryNumber }: TNumberedRow,
     change: ILastChange | null,
     actorId: string,
   ): Promise<AppException> {

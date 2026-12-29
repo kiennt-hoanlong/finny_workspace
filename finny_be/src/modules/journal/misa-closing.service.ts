@@ -42,6 +42,11 @@ interface IHeldEntry extends IMisaClosable {
   postingDate: string;
 }
 
+interface IPeriodDays {
+  startDate: Date;
+  endDate: Date;
+}
+
 const numbersOf = (entries: readonly IHeldEntry[]): string[] =>
   entries.map(({ entryNumber }) => entryNumber);
 
@@ -75,8 +80,8 @@ export class MisaClosingService {
   }
 
   /**
-   * Bước 4: all of the list, or none of it when one entry is not as the list had it. Sent again by
-   * the same person, it answers as the first time and writes nothing.
+   * Bước 4: all of the list, or none of it when an entry of the period changed since it was read
+   * (4a). Sent again by the same person, it answers as the first time and writes nothing.
    */
   async close(
     request: IJournalRequest,
@@ -95,13 +100,16 @@ export class MisaClosingService {
       if (!isRepeated) {
         await this.changes.assertClosable(tx, held, user.id);
       }
-      await this.assertInPeriod(tx, companyId, periodId, held);
+      const period = await this.readPeriod(tx, companyId, periodId);
+      this.assertInPeriod(period, held);
       const closed = held.filter(({ isLeftOpen }) => !isLeftOpen);
       const leftOpen = held.filter(({ isLeftOpen }) => isLeftOpen);
       const result = { periodId, closedCount: closed.length, leftOpenCount: leftOpen.length };
       if (isRepeated) {
         return { result, auditEntries: [] };
       }
+      const unlisted = await this.readUnlisted(tx, companyId, period, held);
+      await this.changes.assertUnlistedSame(tx, unlisted, user.id);
       const mark: IWriteMark = { companyId, actorId: user.id, at: new Date() };
       await this.writeClosed(tx, idsOf(closed), mark);
       await this.writeLeftOpen(tx, idsOf(leftOpen), mark);
@@ -121,11 +129,7 @@ export class MisaClosingService {
     });
   }
 
-  private async readPeriod(
-    tx: TTx,
-    companyId: string,
-    periodId: string,
-  ): Promise<{ startDate: Date; endDate: Date }> {
+  private async readPeriod(tx: TTx, companyId: string, periodId: string): Promise<IPeriodDays> {
     const period = await tx.accountingPeriod.findFirst({
       where: { id: periodId, companyId },
       select: { startDate: true, endDate: true },
@@ -169,14 +173,25 @@ export class MisaClosingService {
     return held;
   }
 
-  /** The list is that of one period: an entry elsewhere was never on it. */
-  private async assertInPeriod(
+  /** The open entries of the period that were not on the list, by number. */
+  private async readUnlisted(
     tx: TTx,
     companyId: string,
-    periodId: string,
-    entries: readonly IHeldEntry[],
-  ): Promise<void> {
-    const period = await this.readPeriod(tx, companyId, periodId);
+    period: IPeriodDays,
+    listed: readonly IHeldEntry[],
+  ): Promise<Pick<IHeldEntry, 'row' | 'entryNumber'>[]> {
+    const onList = new Set(idsOf(listed));
+    const ids = await findMisaPeriodIds(tx, { companyId, ...period, isClosed: false });
+    const rows = await tx.journalEntry.findMany({
+      where: { companyId, id: { in: ids.filter((id) => !onList.has(id)) } },
+      orderBy: { entryNumber: 'asc' },
+      select: MISA_CLOSING_SELECT,
+    });
+    return rows.map((row) => ({ row, entryNumber: readMisaEntryDay(row).entryNumber }));
+  }
+
+  /** The list is that of one period: an entry elsewhere was never on it. */
+  private assertInPeriod(period: IPeriodDays, entries: readonly IHeldEntry[]): void {
     const [start, end] = [fromDateColumn(period.startDate), fromDateColumn(period.endDate)];
     if (entries.some(({ postingDate }) => postingDate < start || postingDate > end)) {
       throw journalEntryErrors.rejected('entries: one is of another period');
