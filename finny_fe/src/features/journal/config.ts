@@ -24,7 +24,6 @@ export const PARTY_BALANCES_PATH = APP_PATHS.partyBalances;
 export const NEW_JOURNAL_ENTRY_PATH = APP_PATHS.journalEntryNew;
 export const RECONCILIATION_PATH = APP_PATHS.reconciliation;
 export const PAYROLL_IMPORTS_PATH = APP_PATHS.payrollImports;
-export const ENTRY_IMPORTS_PATH = APP_PATHS.entryImports;
 /** "Dòng tiền" (UC 4.14). */
 export const CASH_FLOW_PATH = APP_PATHS.cashFlow;
 

@@ -1,4 +1,4 @@
-/* "Tổng hợp — tổng quan" (Figma 385:700): the title row, the period, four tiles in a row. */
+/* "Tổng hợp — tổng quan" (Figma 385:700): the title row, the period, the tiles, up to four in a row. */
 .screen {
   display: flex;
   flex-direction: column;
