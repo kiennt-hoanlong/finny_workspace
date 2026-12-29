@@ -1,48 +1,50 @@
 import { BANK_DOCUMENT_MAX_BYTES, EApiErrorCode } from '@finny/shared';
+import {
+  BLANK_PDF,
+  OPEN_PASSWORD_PDF,
+  OWNER_PASSWORD_PDF,
+  PIXEL_JPEG,
+  PIXEL_PNG,
+} from '../../../../test/support/documents';
 import { checkBankDocument } from './bank-document.rules';
 
-const ascii = (text: string): Buffer =>
-  Buffer.concat([Buffer.from(text, 'latin1'), Buffer.alloc(16)]);
-
-const PDF = ascii('%PDF-1.7');
-const PNG = Buffer.concat([
-  Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
-  Buffer.alloc(16),
-]);
-const JPEG = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.alloc(16)]);
-
 describe('bank documents (QT-44.2 f, Đ2h)', () => {
-  it('takes a PDF, a JPG and a PNG whose content is what the name says', () => {
-    expect(checkBankDocument('Giay-xac-nhan-TK.pdf', PDF, 100)).toEqual({
-      contentType: 'application/pdf',
-    });
-    expect(checkBankDocument('anh.JPG', JPEG, 100)).toEqual({ contentType: 'image/jpeg' });
-    expect(checkBankDocument('anh.jpeg', JPEG, 100)).toEqual({ contentType: 'image/jpeg' });
-    expect(checkBankDocument('anh.png', PNG, 100)).toEqual({ contentType: 'image/png' });
+  it.each([
+    ['Giay-xac-nhan-TK.pdf', BLANK_PDF, 'application/pdf'],
+    ['chi-chu-tep-sua-duoc.pdf', OWNER_PASSWORD_PDF, 'application/pdf'],
+    ['anh.JPG', PIXEL_JPEG, 'image/jpeg'],
+    ['anh.jpeg', PIXEL_JPEG, 'image/jpeg'],
+    ['anh.png', PIXEL_PNG, 'image/png'],
+  ])('takes %s, whose content is what the name says', async (name, bytes, contentType) => {
+    expect(await checkBankDocument(name, bytes, bytes.length)).toEqual({ contentType });
   });
 
-  it('takes a document of 20 MB exactly, and refuses a larger one (E49, R48)', () => {
-    expect(checkBankDocument('a.pdf', PDF, BANK_DOCUMENT_MAX_BYTES)).toEqual({
+  it('takes a document of 20 MB exactly, and refuses a larger one (E49, R48)', async () => {
+    expect(await checkBankDocument('a.pdf', BLANK_PDF, BANK_DOCUMENT_MAX_BYTES)).toEqual({
       contentType: 'application/pdf',
     });
-    expect(checkBankDocument('a.pdf', PDF, BANK_DOCUMENT_MAX_BYTES + 1)).toEqual({
+    expect(await checkBankDocument('a.pdf', BLANK_PDF, BANK_DOCUMENT_MAX_BYTES + 1)).toEqual({
       refusal: EApiErrorCode.UploadFileTooLarge,
     });
   });
 
-  it('refuses a name that does not end in .pdf, .jpg, .jpeg or .png (R49)', () => {
-    for (const name of ['giay-to.docx', 'giay-to', 'giay-to.pdf.exe', 'anh.webp']) {
-      expect(checkBankDocument(name, PDF, 100)).toEqual({
+  it.each(['giay-to.docx', 'giay-to', 'giay-to.pdf.exe', 'anh.webp'])(
+    'refuses %s, which does not end in .pdf, .jpg, .jpeg or .png (R49)',
+    async (name) => {
+      expect(await checkBankDocument(name, BLANK_PDF, BLANK_PDF.length)).toEqual({
         refusal: EApiErrorCode.BankDocumentTypeInvalid,
       });
-    }
-  });
+    },
+  );
 
-  it('refuses a file whose content is not what its name says (R50, MSG-CHUNG-27)', () => {
-    expect(checkBankDocument('giay-to.pdf', ascii('PK\u0003\u0004 word document'), 100)).toEqual({
-      refusal: EApiErrorCode.BankDocumentInvalid,
-    });
-    expect(checkBankDocument('giay-to.pdf', PNG, 100)).toEqual({
+  it.each([
+    ['a Word file named PDF (R50)', 'a.pdf', Buffer.from('PK\u0003\u0004 word document')],
+    ['a PNG named PDF (R50)', 'a.pdf', PIXEL_PNG],
+    ['a PDF that asks for a password (TASK-1492, R132)', 'a.pdf', OPEN_PASSWORD_PDF],
+    ['a PDF cut short (R133)', 'a.pdf', BLANK_PDF.subarray(0, BLANK_PDF.length - 8)],
+    ['a photo cut short (R133)', 'a.jpg', PIXEL_JPEG.subarray(0, PIXEL_JPEG.length - 2)],
+  ])('refuses %s (MSG-CHUNG-27)', async (_case, name, bytes) => {
+    expect(await checkBankDocument(name, bytes, bytes.length)).toEqual({
       refusal: EApiErrorCode.BankDocumentInvalid,
     });
   });

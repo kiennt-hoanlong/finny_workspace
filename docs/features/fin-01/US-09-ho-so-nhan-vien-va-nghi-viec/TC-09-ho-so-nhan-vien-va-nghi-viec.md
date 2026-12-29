@@ -895,3 +895,6 @@ Các case dưới thay phần đã đổi của R08, E12, R45 (số tài khoản
 | E133 | MSG-CHUNG-20 | TASK-1488. Dán 256 ký tự vào Tên chủ tài khoản; dán đúng 255. Kiểm: test frontend, app thật (256) | Giữ 255 ký tự, dưới ô hiện câu MSG-CHUNG-20; đúng 255 thì không có câu | PASS | artifacts/E133-buoc-1-dan-ten-qua-dai.png |
 | H136 | QT-44.1 a | TASK-1491. Mở ô Ngân hàng. Kiểm: test frontend, app thật | Không có dòng "Ngân hàng nước ngoài" | PASS | artifacts/H136-buoc-1-khong-co-ngan-hang-nuoc-ngoai.png |
 | R131 | QT-44.1 a | TASK-1491. Gọi API gửi đề nghị với ngân hàng nước ngoài. Kiểm: e2e | Bị từ chối ở ô Ngân hàng với mã `BANK_NOT_IN_CATALOGUE`, không có đề nghị | PASS |  |
+| R132 | Đ2h, MSG-CHUNG-27 | TASK-1492. Đính kèm PDF đặt mật khẩu mở, bấm Gửi đề nghị. Kiểm: unit test, e2e, app thật | Câu "Tệp không hợp lệ hoặc có mã độc. Hãy chọn tệp khác", không hỏi mật khẩu, không lưu tệp | PASS | artifacts/R132-buoc-1-pdf-dat-mat-khau-mo.png |
+| R133 | Đ2h, MSG-CHUNG-27 | TASK-1492. PDF hoặc ảnh bị cắt cụt. Kiểm: unit test, e2e | Như R132 | PASS |  |
+| E134 | Đ2h | TASK-1492. PDF chỉ đặt mật khẩu sửa, mở xem không cần mật khẩu. Kiểm: unit test, e2e | Được nhận | PASS |  |
