@@ -1,28 +1,37 @@
+import { randomUUID } from 'node:crypto';
 import {
   EApiErrorCode,
+  EAuditModule,
+  EJournalEntryStatus,
   ELedgerCheckType,
   ELedgerIntegrityRunKind,
   EPermissionAction,
 } from '@finny/shared';
 import { CompanyRole, ReconciliationRunStatus } from '@prisma/client';
+import { JournalNumberingService } from '../src/modules/journal/journal-numbering.service';
 import { LedgerCheckRunsService } from '../src/modules/journal/ledger-check-runs.service';
 import { LedgerIntegrityCheckService } from '../src/modules/journal/ledger-integrity-check.service';
 import {
   computePeriodChecksum,
   FIRST_PERIOD_CHECKSUM,
 } from '../src/modules/journal/ledger-integrity.rules';
-import { createCompany } from './support/actors';
+import { allow, createCompany } from './support/actors';
 import { ITestApp, startApp } from './support/app';
 import { resetDatabase } from './support/database';
 import {
   addJournalCatalogues,
+  consultingLines,
   dropJournalCatalogues,
   IClerk,
   IJournalBooks,
   IJournalCatalogues,
+  journalApi,
   openJournalBooks,
   registerClerk,
+  storeEvidence,
 } from './support/journal-books';
+import { journalEntryDetailSchema } from './support/journal-schemas';
+import { addMisaRule, misaApi } from './support/misa-exports';
 import {
   addHolder,
   holdBooks,
@@ -37,6 +46,7 @@ import {
 import { mentionsSchema } from './support/schemas';
 
 const { EntryChecksum, PeriodChecksum, NumberGap } = ELedgerCheckType;
+const { Fin02, Fin13 } = EAuditModule;
 
 /**
  * FIN-13 QT-31 f (P4-S3) against the real database: the checksums and the entry numbers looked at
@@ -68,6 +78,10 @@ describe('Ledger integrity (e2e)', () => {
     ceoId = await addHolder(app, books.company, CompanyRole.CEO);
     administratorId = await addHolder(app, books.company, CompanyRole.COMPANY_ADMIN);
     api = reconciliationApi(app, chief);
+  });
+
+  afterEach(() => {
+    jest.restoreAllMocks();
   });
 
   afterAll(async () => {
@@ -153,6 +167,39 @@ describe('Ledger integrity (e2e)', () => {
     await describeEntry(entryId, description);
     await runNight(app, nightOf(28));
     expect((await readIntegrity()).openIncidents).toEqual([]);
+  });
+
+  it('tells of an incident once, even when another entry goes wrong meanwhile, and of the next one anew', async () => {
+    const first = await postConsulting(app, books);
+    const second = await postConsulting(app, books);
+    const { description } = await app.prisma.journalEntry.findUniqueOrThrow({
+      where: { id: first },
+    });
+    await describeEntry(first, 'Sửa ngoài Finny');
+    await runNight(app, nightOf(25));
+    const { openIncidents } = await readIntegrity();
+    expect(openIncidents).toHaveLength(1);
+
+    await describeEntry(second, 'Sửa ngoài Finny');
+    await runNight(app, nightOf(26));
+
+    expect((await readIntegrity()).openIncidents).toEqual(openIncidents);
+    const found = (await findingsOf(EntryChecksum)).map(({ journalEntryId }) => journalEntryId);
+    expect(found).toHaveLength(3);
+    expect(new Set(found.slice(1))).toEqual(new Set([first, second]));
+    expect(await readNotices(app, ceoId)).toHaveLength(1);
+    expect(await readNotices(app, administratorId)).toHaveLength(1);
+
+    await describeEntry(first, description);
+    await describeEntry(second, description);
+    await runNight(app, nightOf(27));
+    await describeEntry(second, 'Sửa ngoài Finny');
+    await runNight(app, nightOf(28));
+
+    const toCeo = await readNotices(app, ceoId);
+    expect(toCeo).toHaveLength(2);
+    expect(toCeo[1]).toContain('bút toán BT-2027-00002 có mã kiểm tra khác mã đã lưu');
+    expect(await readNotices(app, administratorId)).toHaveLength(2);
   });
 
   it('refuses a recalculation while an incident is open, and lets entries be posted (P4-S3)', async () => {
@@ -256,6 +303,131 @@ describe('Ledger integrity (e2e)', () => {
 
     expect(await findingsOf(EntryChecksum)).toEqual([]);
     expect((await readIntegrity()).openIncidents).toEqual([]);
+  });
+
+  it('tells the chief accountant and the administrators when it breaks (Bảng 3.1 rows 18, 19)', async () => {
+    jest
+      .spyOn(app.get(JournalNumberingService), 'findEntryNumberGaps')
+      .mockRejectedValueOnce(new Error('the database went away'));
+
+    await runNight(app, nightOf(25));
+
+    const company = books.company.name;
+    expect((await readIntegrity()).lastRun).toBeNull();
+    expect(await readNotices(app, chief.userId)).toEqual([
+      `Lần so mã kiểm tra sổ lúc 23:05 25/01/2027 của ${company} bị lỗi, chưa chạy xong. Đêm sau hệ thống chạy lần mới`,
+    ]);
+    expect(await readNotices(app, administratorId)).toEqual([
+      expect.stringContaining(`của ${company} bị hỏng lúc `),
+    ]);
+    expect(await readNotices(app, ceoId)).toEqual([]);
+
+    await runNight(app, nightOf(26));
+    expect((await readIntegrity()).lastRun).toMatchObject({
+      finishedAt: nightOf(26).toISOString(),
+    });
+  });
+
+  describe('an entry given to MISA (QT-31 e)', () => {
+    const correct = async (path: string, body: object): Promise<void> => {
+      const reply = await app.api.post(`/journal-entries/${path}`, {
+        token: chief.token,
+        companyId: chief.companyId,
+        body,
+        headers: { 'Idempotency-Key': randomUUID() },
+      });
+      if (reply.status >= 300) {
+        throw new Error(`not corrected (${reply.status}): ${JSON.stringify(reply.body)}`);
+      }
+    };
+    const readEntry = async (id: string) =>
+      journalEntryDetailSchema.parse((await journalApi(app.api, chief).read(id)).data);
+    const amend = async (id: string): Promise<void> => {
+      const entry = await readEntry(id);
+      await correct(`${id}/amend`, {
+        version: entry.version,
+        reason: 'Hóa đơn thực tế',
+        entry: {
+          postingDate: entry.postingDate,
+          documentDate: entry.documentDate,
+          description: 'Chi phí tư vấn theo hóa đơn',
+          currencyCode: entry.currencyCode,
+          exchangeRate: entry.exchangeRate,
+          templateId: null,
+          inputMode: entry.inputMode,
+          lines: consultingLines(books).map((line, index) => ({
+            ...line,
+            id: entry.lines[index]?.id,
+          })),
+          attachments: [],
+          cashFlowOverrides: [],
+        },
+      });
+    };
+    const reverse = async (id: string): Promise<void> => {
+      const basis = await storeEvidence(app, books.company.id, chief.userId);
+      await correct(`${id}/reversal`, {
+        version: (await readEntry(id)).version,
+        postingDate: '2027-01-25',
+        reversalBasis: 'Biên bản đối chiếu công nợ số 12',
+        basisFileIds: [basis.id],
+      });
+    };
+    const exportJanuary = async (): Promise<void> => {
+      const input = { periodId: books.january.id, onlyNew: false };
+      expect((await misaApi(app, chief).create(input)).status).toBe(201);
+    };
+    /** What the checksum leaves out: the status, the label, and the exports the entry was in. */
+    const marksOf = async (id: string) => {
+      const { status, needsMisaReexport, misaExportEntries } =
+        await app.prisma.journalEntry.findUniqueOrThrow({
+          where: { id },
+          select: { status: true, needsMisaReexport: true, misaExportEntries: true },
+        });
+      return { status, needsMisaReexport, exports: misaExportEntries.length };
+    };
+    const expectNothingFound = async (night: Date): Promise<void> => {
+      expect(await readIntegrity()).toEqual({
+        lastRun: { kind: ELedgerIntegrityRunKind.Nightly, finishedAt: night.toISOString() },
+        openIncidents: [],
+      });
+    };
+
+    it('is not found changed once amended, reversed or exported again (TASK-1398)', async () => {
+      await allow(app, CompanyRole.CHIEF_ACCOUNTANT, [
+        [Fin13, EPermissionAction.Post],
+        [Fin13, EPermissionAction.AmendPosted],
+        [Fin02, EPermissionAction.View],
+        [Fin02, EPermissionAction.Export],
+      ]);
+      await addMisaRule(app, books.accounts.expense, '6422');
+      await addMisaRule(app, books.accounts.vat, '1331');
+      await addMisaRule(app, books.accounts.payable, '331');
+      const { Posted, Reversed } = EJournalEntryStatus;
+      const amended = await postConsulting(app, books);
+      const reversed = await postConsulting(app, books);
+      await exportJanuary();
+      await amend(amended);
+      await reverse(reversed);
+      expect(await marksOf(amended)).toEqual({
+        status: Posted,
+        needsMisaReexport: true,
+        exports: 1,
+      });
+      expect(await marksOf(reversed)).toMatchObject({ status: Reversed, exports: 1 });
+
+      await runNight(app, nightOf(25));
+      await expectNothingFound(nightOf(25));
+
+      await exportJanuary();
+      expect(await marksOf(amended)).toEqual({
+        status: Posted,
+        needsMisaReexport: false,
+        exports: 2,
+      });
+      await runNight(app, nightOf(26));
+      await expectNothingFound(nightOf(26));
+    });
   });
 
   it('shows a company only its own incidents', async () => {

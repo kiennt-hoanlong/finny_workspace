@@ -29,10 +29,19 @@ export interface ICheckTypeState {
  * so there is one a type at most, a second night opens no other, and it closes on its own once a
  * night finds nothing of it. Nobody can resolve one here.
  *
- * When FIN-21 has its table, this class is all that changes: the check opens an incident there and
- * keeps its id in `ledger_integrity_findings.incidentId`, and `findOpen` reads the open ones.
- * `GET /ledger/integrity`, the refusal of a recalculation and the locking of a period all read
- * them from here.
+ * When FIN-21 has its table, the check opens an incident there and keeps its id in
+ * `ledger_integrity_findings.incidentId`, and `findOpen` reads those not resolved yet, the concluded
+ * ones too: they still hold the company back. `GET /ledger/integrity`, the refusal of a
+ * recalculation and the locking of a period all read them from here. What they cannot take as they
+ * are: an incident of the audit log chain has no period, which `ILedgerIncident` asks for (UC 4.13,
+ * 11a).
+ *
+ * Left for then too, as nothing is ever concluded here: what a check finds beyond what the incident
+ * lists (another entry, missing number or period) is added to it, and one already concluded opens
+ * again and the chief accountant is told again (QT-31 f, FIN-21 4.11 A1). A finding already keeps
+ * what to compare (`journalEntryId`, `periodId`, `missingSeq` with `fiscalYearId`), but the check
+ * says nothing of a type that has an incident (`tellNew`): it will have to hand those findings over
+ * as well.
  */
 @Injectable()
 export class LedgerIncidentsService {
