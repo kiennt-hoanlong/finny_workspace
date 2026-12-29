@@ -3,8 +3,8 @@ import { useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router';
 
-import { LeaveFormQuestion } from '@/features/approval';
-import { pickDrawnFieldErrors, useFormLeave } from '@/lib';
+import { LeaveFormQuestion, ReadGateDialog } from '@/features/approval';
+import { getErrorTextKey, pickDrawnFieldErrors, useFormLeave, useKeptRead } from '@/lib';
 import {
   Button,
   Callout,
@@ -28,6 +28,8 @@ import { createCompanyFormSchema } from '../schemas';
 import styles from './company.module.css';
 import { CreateCompanyFields } from './create-company-fields';
 
+import type { ICompanyCreateOptions } from '@finny/shared';
+
 import type { TCreateCompanyFormInput, TCreateCompanyFormValues } from '../schemas';
 
 interface ICreateCompanyDialogProps {
@@ -40,7 +42,10 @@ interface ICreateCompanyDialogProps {
  * before it is lost (mục 6 dòng 19 g). A saved company opens on its
  * page with the toast of step 5 (Figma 822:12286).
  */
-const CreateCompanyForm = ({ onClose }: Pick<ICreateCompanyDialogProps, 'onClose'>) => {
+const CreateCompanyForm = ({
+  onClose,
+  options,
+}: Pick<ICreateCompanyDialogProps, 'onClose'> & { options: ICompanyCreateOptions }) => {
   const { t } = useTranslation(['company', 'common']);
   const navigate = useNavigate();
   const { showToast } = useToast();
@@ -49,7 +54,6 @@ const CreateCompanyForm = ({ onClose }: Pick<ICreateCompanyDialogProps, 'onClose
     defaultValues: EMPTY_CREATE_COMPANY_FORM,
   });
   const leaving = useFormLeave({ isDirty: form.formState.isDirty, onClose });
-  const options = useCompanyCreateOptionsQuery().data;
   const { mutate, isPending, error, variables } = useCreateCompanyMutation();
   const saveErrorKey = getCompanySaveErrorKey(error);
   const errorText = (field: keyof TCreateCompanyFormInput, label: string): string | undefined =>
@@ -98,7 +102,7 @@ const CreateCompanyForm = ({ onClose }: Pick<ICreateCompanyDialogProps, 'onClose
             {t('form.cancel')}
           </Button>
           <Button disabled={isPending} type="submit">
-            {t('form.save')}
+            {isPending ? t('form.saving') : t('form.save')}
           </Button>
         </DialogFooter>
       </form>
@@ -107,6 +111,23 @@ const CreateCompanyForm = ({ onClose }: Pick<ICreateCompanyDialogProps, 'onClose
   );
 };
 
+/** The form waits for the companies and people it chooses from, which then stay as they were read. */
+const CreateCompanyContent = ({ onClose }: Pick<ICreateCompanyDialogProps, 'onClose'>) => {
+  const { t } = useTranslation(['company', 'common']);
+  const options = useKeptRead(useCompanyCreateOptionsQuery(), { isKeptWhenRefused: true });
+
+  if (options.data) return <CreateCompanyForm onClose={onClose} options={options.data} />;
+  return (
+    <ReadGateDialog
+      closeLabel={t('form.cancel')}
+      describeError={(error) => t(getErrorTextKey(error), { ns: 'common' })}
+      onClose={onClose}
+      reads={[options]}
+      title={t('form.createTitle')}
+    />
+  );
+};
+
 /** "Thêm pháp nhân" (FIN-01 UC 4.6, main flow; Figma 822:11754), over the company list. */
 export const CreateCompanyDialog = ({ isOpen, onClose }: ICreateCompanyDialogProps) =>
-  isOpen ? <CreateCompanyForm onClose={onClose} /> : null;
+  isOpen ? <CreateCompanyContent onClose={onClose} /> : null;

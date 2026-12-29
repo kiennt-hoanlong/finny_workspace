@@ -94,6 +94,7 @@
     "evidence": "Evidence file",
     "evidenceDrop": "Drop a file here or press Choose file",
     "save": "Save",
+    "saving": "Saving…",
     "cancel": "Cancel",
     "error": {
       "required": "{{field}} is missing. Enter it",

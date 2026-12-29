@@ -59,7 +59,7 @@ const EmployeeForm = ({
   options,
 }: IEmployeeFormDialogProps & { options: IEmployeeFormOptions }) => {
   const { t } = useTranslation('employee');
-  const refusal = useRefusalText();
+  const refusal = useRefusalText({ isForm: true });
   const form = useForm<TEmployeeFormValues, unknown, TEmployeeFormInput>({
     resolver: zodResolver(composeEmployeeFormSchema(employee)),
     defaultValues: toValues(employee),
@@ -110,7 +110,7 @@ const EmployeeForm = ({
             {t('action.cancel')}
           </Button>
           <Button disabled={isPending} type="submit">
-            {t('action.save')}
+            {isPending ? t('action.saving') : t('action.save')}
           </Button>
         </DialogFooter>
       </form>
