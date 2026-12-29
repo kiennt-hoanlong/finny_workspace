@@ -205,6 +205,6 @@ export class PartnerImportRunner implements OnApplicationBootstrap, OnModuleDest
     const created = await createImportedPartner(tx, entry, run.actorId);
     // QT-18 "thêm": on behalf of the person who uploaded the file.
     await this.audit.partnerCreated(tx, composeImportAuditContext(run.id, run.actorId), created.id);
-    return { outcome: importedOutcome(created.id, entry.code === null), created };
+    return { outcome: importedOutcome(created.id, entry), created };
   }
 }

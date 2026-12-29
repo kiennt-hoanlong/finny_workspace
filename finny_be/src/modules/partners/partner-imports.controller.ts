@@ -111,6 +111,19 @@ export class PartnerImportsController {
     return this.imports.findAssignedCodes(id, query, actor.id);
   }
 
+  /** QT-28 d: the rows whose partner was added without the bank account they give. */
+  @ApiEnvelope(PartnerImportRowResponseDto, { paginated: true })
+  @ApiErrors(HttpStatus.NOT_FOUND)
+  @RequirePermission(EAuditModule.Fin03, EPermissionAction.View)
+  @Get(':id/account-notes')
+  findAccountNotes(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Query() query: PartnerImportRowQueryDto,
+    @CurrentUser() actor: IAuthUser,
+  ): Promise<PaginatedResult<IPartnerImportRow>> {
+    return this.imports.findAccountNotes(id, query, actor.id);
+  }
+
   /** Not paged: an import has at most 5000 rows. */
   @ApiEnvelope(PartnerImportRowResponseDto, { isArray: true })
   @ApiErrors(HttpStatus.NOT_FOUND)

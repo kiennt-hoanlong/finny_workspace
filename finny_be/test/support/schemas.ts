@@ -25,6 +25,7 @@ import {
   EPartnerHistoryField,
   EPartnerHistorySubject,
   EPartnerIdentityField,
+  EPartnerImportAccountFault,
   EPartnerImportColumn,
   EPartnerImportRowReason,
   EPartnerImportRowResult,
@@ -889,6 +890,12 @@ export const partnerImportRowSchema = z.strictObject({
   cells: z.partialRecord(z.enum(EPartnerImportColumn), z.string()),
   partner: codedRefSchema.nullable(),
   isCodeAssigned: z.boolean(),
+  accountNote: z
+    .strictObject({
+      fault: z.enum(EPartnerImportAccountFault),
+      column: z.enum(EPartnerImportColumn),
+    })
+    .nullable(),
   suggestions: z.array(partnerDuplicateSuggestionSchema),
 }) satisfies z.ZodType<IPartnerImportRow>;
 

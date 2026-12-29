@@ -68,6 +68,7 @@ import type {
   IPartnerGroupListQuery,
   IPartnerHistoryEntry,
   IPartnerImport,
+  IPartnerImportAccountNoteQuery,
   IPartnerImportAssignedCodeQuery,
   IPartnerImportListQuery,
   IPartnerImportPendingRow,
@@ -405,6 +406,16 @@ export const getPartnerImportAssignedCodes = async (
 ): Promise<IPaginatedResponse<IPartnerImportRow>> =>
   apiClient(
     `${importPath(id)}/assigned-codes${toQueryString({ ...filter })}`,
+    partnerImportRowPageSchema,
+  );
+
+/** The rows imported without their bank account: "Dòng chưa thêm được tài khoản ngân hàng". */
+export const getPartnerImportAccountNotes = async (
+  id: string,
+  filter: IPartnerImportAccountNoteQuery,
+): Promise<IPaginatedResponse<IPartnerImportRow>> =>
+  apiClient(
+    `${importPath(id)}/account-notes${toQueryString({ ...filter })}`,
     partnerImportRowPageSchema,
   );
 

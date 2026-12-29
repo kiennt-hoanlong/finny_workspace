@@ -986,6 +986,17 @@
       "more_one": "And {{total}} more row",
       "more_other": "And {{total}} more rows"
     },
+    "accountNotes": {
+      "title": "Rows whose bank account was not added",
+      "item": "Row {{row}}: {{code}} {{name}}. {{note}}",
+      "fault": {
+        "BANK_NOT_FOUND": "Account not added: the bank is not in the catalog. Add the account on the partner's detail page",
+        "INVALID_ACCOUNT_NO": "Account not added: the account number takes only letters without marks and digits, at most 34 of them. Add the account on the partner's detail page",
+        "MISSING": "Account not added: {{column}} is missing. Add the account on the partner's detail page",
+        "TOO_LONG": "Account not added: {{column}} can hold up to {{max}} characters. Add the account on the partner's detail page"
+      },
+      "pagination": "Pages of the rows without their account"
+    },
     "pending": {
       "title": {
         "EXCEL": "Row {{row}}, import {{name}} ({{source}}, {{time}})",
@@ -1087,7 +1098,7 @@
         "identityNo": "Individuals only: citizen identity number or passport number",
         "groupCodes": "Codes of active partner groups, as in the catalog. Separate several groups with commas, at most {{groupsMax}}. Example: VT, XD",
         "note": "A remark about the partner. Example: Bank transfer only",
-        "bankShortName": "The short name of a domestic bank, as in the bank picker of Finny. Example: Vietcombank. To add an account, fill in Bank, Account number and Account holder. The file takes no account at a foreign bank: add such an account on the partner's detail page",
+        "bankShortName": "The short name of a domestic bank, as in the bank picker of Finny. Example: Vietcombank. To add an account, fill in Bank, Account number and Account holder. With a wrong account the partner is still added, only without it. The file takes no account at a foreign bank: add such an account on the partner's detail page",
         "bankAccountNo": "Required with an account. Letters without marks and digits, at most 34 of them",
         "bankAccountHolder": "Required with an account. The name on the account",
         "bankBranch": "Optional. The branch that holds the account"

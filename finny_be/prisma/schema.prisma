@@ -1368,6 +1368,10 @@ model PartnerImportRow {
   partnerId      String?
   partner        Partner?                @relation(fields: [partnerId], references: [id], onDelete: Restrict)
   isCodeAssigned Boolean                 @default(false)
+  /// The row created its partner without the bank account it gives (QT-28 d):
+  /// `EPartnerImportAccountFault` of @finny/shared, with the column at fault.
+  accountFault   String?
+  accountColumn  String?
   /// A row waiting: the partners it may duplicate as found when it was checked, strongest first:
   /// `{ partnerId, signals, matchedMergedId }[]`.
   suggestions    Json                    @default("[]")

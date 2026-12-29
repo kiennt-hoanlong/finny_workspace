@@ -1,4 +1,5 @@
 import {
+  EPartnerImportAccountFault,
   EPartnerImportColumn,
   EPartnerImportRowReason,
   EPartnerImportRowResult,
@@ -20,6 +21,7 @@ import {
 } from '@/test-utils';
 
 import {
+  formatPartnerImportAccountNote,
   formatPartnerImportFileProblem,
   formatPartnerImportPendingMeta,
   formatPartnerImportPendingTitle,
@@ -154,6 +156,34 @@ describe('formatPartnerImportReason', () => {
     expect(
       formatPartnerImportReason({ result: EPartnerImportRowResult.Imported, reason: null }, t),
     ).toBe('');
+  });
+});
+
+describe('formatPartnerImportAccountNote', () => {
+  it('says why the account was not added, and where to add it (UC 4.6 step 5)', () => {
+    const { BankNotFound, InvalidAccountNo, Missing, TooLong } = EPartnerImportAccountFault;
+    const { BankShortName, BankAccountNo, BankAccountHolder, BankBranch } = EPartnerImportColumn;
+    const NEXT = 'Hãy thêm tài khoản ở trang chi tiết đối tác';
+
+    expect(
+      [
+        { fault: BankNotFound, column: BankShortName },
+        { fault: InvalidAccountNo, column: BankAccountNo },
+        { fault: Missing, column: BankShortName },
+        { fault: Missing, column: BankAccountNo },
+        { fault: Missing, column: BankAccountHolder },
+        { fault: TooLong, column: BankAccountHolder },
+        { fault: TooLong, column: BankBranch },
+      ].map((note) => formatPartnerImportAccountNote(note, t)),
+    ).toEqual([
+      `Chưa thêm tài khoản: ngân hàng không có trong danh mục. ${NEXT}`,
+      `Chưa thêm tài khoản: số tài khoản chỉ gồm chữ không dấu và chữ số, tối đa 34 ký tự. ${NEXT}`,
+      `Chưa thêm tài khoản: thiếu Ngân hàng. ${NEXT}`,
+      `Chưa thêm tài khoản: thiếu Số tài khoản. ${NEXT}`,
+      `Chưa thêm tài khoản: thiếu Chủ tài khoản. ${NEXT}`,
+      `Chưa thêm tài khoản: Chủ tài khoản tối đa 255 ký tự. ${NEXT}`,
+      `Chưa thêm tài khoản: Chi nhánh tối đa 255 ký tự. ${NEXT}`,
+    ]);
   });
 });
 

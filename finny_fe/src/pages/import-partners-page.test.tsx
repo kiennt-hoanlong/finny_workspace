@@ -23,6 +23,8 @@ import { PARTNER_IMPORT_POLL_MS } from '@/features/partner';
 import {
   hoanLongFixture,
   mindraFixture,
+  partnerImportAccountNotePageFixture,
+  partnerImportAccountNoteRowFixture,
   partnerImportAssignedCodePageFixture,
   partnerImportFailedFixture,
   partnerImportFixture,
@@ -455,6 +457,92 @@ describe('ImportPartnersPage, tab "Lượt nhập"', () => {
     );
     expect(assigned.getByText('Row 1: Công ty CP In Hoa Sen, new code DT00126')).toBeVisible();
     expect(assigned.getByText('And 2 more rows')).toBeVisible();
+  });
+
+  it('lists last the partners added without the bank account of their row (UC 4.6 step 5, QT-28 d)', async () => {
+    server.use(
+      http.get('*/partner-imports/:id/account-notes', () =>
+        HttpResponse.json(partnerImportAccountNotePageFixture),
+      ),
+    );
+    renderPage('', 'vi');
+
+    const notes = await screen.findByRole('region', {
+      name: 'Dòng chưa thêm được tài khoản ngân hàng',
+    });
+    expect(
+      within(notes)
+        .getAllByRole('listitem')
+        .map(({ textContent }) => textContent),
+    ).toEqual([
+      'Dòng 6: NCC-09 Công ty TNHH Thiết bị An Phú. Chưa thêm tài khoản: ngân hàng không có trong danh mục. Hãy thêm tài khoản ở trang chi tiết đối tác',
+    ]);
+    const assigned = await screen.findByRole('region', { name: 'Dòng được tự cấp mã' });
+    expect(assigned.compareDocumentPosition(notes)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(
+      screen.queryByRole('navigation', {
+        name: 'Chuyển trang danh sách dòng chưa thêm được tài khoản',
+      }),
+    ).not.toBeInTheDocument();
+  });
+
+  it('says nothing of the bank accounts when every one of the file was added', async () => {
+    const view = await renderPageSignedIn();
+
+    await screen.findByRole('region', { name: 'Rows given a code by the system' });
+    await waitFor(() => expect(view.queryClient.isFetching()).toBe(0));
+
+    expect(
+      screen.queryByRole('region', { name: 'Rows whose bank account was not added' }),
+    ).not.toBeInTheDocument();
+  });
+
+  it('leads to every row left without its account, and starts over with another import', async () => {
+    const asked: string[] = [];
+    server.use(
+      http.get('*/partner-imports/:id/account-notes', ({ params, request }) => {
+        const page = pageAsked(request);
+        asked.push(`${String(params.id)} page ${page}`);
+        return HttpResponse.json({
+          items: [
+            { ...partnerImportAccountNoteRowFixture, id: `pir-${page}`, rowNumber: page * 100 },
+          ],
+          meta: { page, limit: 100, total: 101, totalPages: 2 },
+        });
+      }),
+    );
+    answerImports([partnerImportFixture, partnerImportFailedFixture]);
+    renderPage();
+
+    const pager = await screen.findByRole('navigation', {
+      name: 'Pages of the rows without their account',
+    });
+    expect(screen.getByText(/^Row 100: NCC-09/)).toBeVisible();
+    await userEvent.click(within(pager).getByRole('button', { name: 'Next page' }));
+    expect(await screen.findByText(/^Row 200: NCC-09/)).toBeVisible();
+    await userEvent.click(
+      screen.getByRole('button', { name: 'DanhBa-bo-sung-2028.xlsx · 06/01/2027 10:30' }),
+    );
+
+    expect(await screen.findByText(/^Row 100: NCC-09/)).toBeVisible();
+    expect(asked).toEqual(['pi-1 page 1', 'pi-1 page 2', 'pi-2 page 1']);
+  });
+
+  it('keeps the rest of the result when the rows without their account cannot be read', async () => {
+    server.use(
+      http.get('*/partner-imports/:id/account-notes', () =>
+        HttpResponse.json({ code: EApiErrorCode.Internal, requestId: 'req-7' }, { status: 400 }),
+      ),
+    );
+    renderPage();
+
+    expect(await screen.findByText(/req-7/)).toBeVisible();
+    expect(screen.getByText('Row 1: Công ty CP In Hoa Sen, new code DT00126')).toBeVisible();
+    expect(
+      within(
+        screen.getByRole('region', { name: 'Rows with errors, skipped or awaiting choice' }),
+      ).getAllByRole('row'),
+    ).toHaveLength(4);
   });
 
   it('sends the rows of the file and shows the new import while it runs (S1)', async () => {

@@ -169,9 +169,12 @@ export const EPartnerImportRowReason = {
   CodeTooLong: 'CODE_TOO_LONG',
   /** Lỗi: the tax code is not in a form of QT-04. */
   InvalidTaxCode: 'INVALID_TAX_CODE',
-  /** Lỗi: no bank of the catalogue has that short name. */
+  /**
+   * Lỗi: no bank of the catalogue has that short name. Only in imports made while a wrong account
+   * still kept its partner out; since then see `EPartnerImportAccountFault`.
+   */
   BankNotFound: 'BANK_NOT_FOUND',
-  /** Lỗi: the account number is not 6 to 20 digits. */
+  /** Lỗi: the account number is not 6 to 20 digits. In older imports only, as `BankNotFound`. */
   InvalidBankAccountNo: 'INVALID_BANK_ACCOUNT_NO',
   /** Lỗi: `value` is a group code the catalogue does not have (QT-35 e). */
   GroupNotFound: 'GROUP_NOT_FOUND',
@@ -209,6 +212,30 @@ export interface IPartnerImportRowReasonDetail {
   value: string | null;
 }
 
+/**
+ * What is wrong with the bank account of a row (QT-28 d): the partner is added without it, and the
+ * row is Imported all the same. The page words it from the locale files.
+ */
+export const EPartnerImportAccountFault = {
+  /** No bank of the catalogue has that short name. */
+  BankNotFound: 'BANK_NOT_FOUND',
+  /** The account number has not the form of `PARTNER_BANK_ACCOUNT_NO_PATTERN`. */
+  InvalidAccountNo: 'INVALID_ACCOUNT_NO',
+  /** `column` is empty. */
+  Missing: 'MISSING',
+  /** `column` is longer than the field may be. */
+  TooLong: 'TOO_LONG',
+} as const;
+
+export type EPartnerImportAccountFault =
+  (typeof EPartnerImportAccountFault)[keyof typeof EPartnerImportAccountFault];
+
+export interface IPartnerImportAccountNote {
+  fault: EPartnerImportAccountFault;
+  /** The column at fault, one of the four of the bank account. */
+  column: EPartnerImportColumn;
+}
+
 export interface IPartnerImportRow {
   id: string;
   importId: string;
@@ -223,6 +250,11 @@ export interface IPartnerImportRow {
   partner: ICodedRef | null;
   /** The row had no code and the partner was given one: "Dòng được tự cấp mã". */
   isCodeAssigned: boolean;
+  /**
+   * The row created its partner without the bank account it gives: "Dòng chưa thêm được tài khoản
+   * ngân hàng". `null` when the account was added, for a row without one, and for one not imported.
+   */
+  accountNote: IPartnerImportAccountNote | null;
   /** A row waiting for a choice: what it may duplicate, as found when it was checked. */
   suggestions: IPartnerDuplicateSuggestion[];
 }
@@ -246,6 +278,15 @@ export interface IPartnerImportRowQuery {
 
 /** Query of `GET /partner-imports/:id/assigned-codes`: the rows given a code, by row number. */
 export interface IPartnerImportAssignedCodeQuery {
+  page?: number;
+  limit?: number;
+}
+
+/**
+ * Query of `GET /partner-imports/:id/account-notes`: the rows imported without their bank account,
+ * by row number.
+ */
+export interface IPartnerImportAccountNoteQuery {
   page?: number;
   limit?: number;
 }

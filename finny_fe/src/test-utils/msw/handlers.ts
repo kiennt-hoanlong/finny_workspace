@@ -345,6 +345,10 @@ export const handlers = [
   http.get('*/partner-imports/:id/assigned-codes', () =>
     HttpResponse.json(partnerImportAssignedCodePageFixture),
   ),
+  // The example's rows leave out no bank account.
+  http.get('*/partner-imports/:id/account-notes', () =>
+    HttpResponse.json({ items: [], meta: { page: 1, limit: 100, total: 0, totalPages: 0 } }),
+  ),
   http.get('*/partner-imports/:id/error-rows', () =>
     HttpResponse.json([partnerImportErrorRowFixture]),
   ),

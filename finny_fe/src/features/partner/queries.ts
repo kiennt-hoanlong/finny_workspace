@@ -18,6 +18,7 @@ import {
   getPartnerCompanySettings,
   getPartnerGroups,
   getPartnerHistory,
+  getPartnerImportAccountNotes,
   getPartnerImportAssignedCodes,
   getPartnerImportById,
   getPartnerImportPendingRows,
@@ -33,6 +34,7 @@ import {
 
 import type {
   IPartnerImport,
+  IPartnerImportAccountNoteQuery,
   IPartnerImportAssignedCodeQuery,
   IPartnerImportListQuery,
   IPartnerImportPendingRowQuery,
@@ -183,6 +185,8 @@ export const partnerImportKeys = {
     [...partnerImportKeys.detail(id), 'rows', filter] as const,
   assignedCodes: (id: string, filter: IPartnerImportAssignedCodeQuery) =>
     [...partnerImportKeys.detail(id), 'assigned-codes', filter] as const,
+  accountNotes: (id: string, filter: IPartnerImportAccountNoteQuery) =>
+    [...partnerImportKeys.detail(id), 'account-notes', filter] as const,
   pendingRows: () => [...partnerImportKeys.all, 'pending-rows'] as const,
   pendingRowList: (filter: IPartnerImportPendingRowQuery) =>
     [...partnerImportKeys.pendingRows(), filter] as const,
@@ -250,6 +254,15 @@ export const partnerImportAssignedCodeListOptions = (
   queryOptions({
     queryKey: partnerImportKeys.assignedCodes(id, filter),
     queryFn: async () => getPartnerImportAssignedCodes(id, filter),
+  });
+
+export const partnerImportAccountNoteListOptions = (
+  id: string,
+  filter: IPartnerImportAccountNoteQuery,
+) =>
+  queryOptions({
+    queryKey: partnerImportKeys.accountNotes(id, filter),
+    queryFn: async () => getPartnerImportAccountNotes(id, filter),
   });
 
 export const partnerImportPendingRowListOptions = (filter: IPartnerImportPendingRowQuery) =>

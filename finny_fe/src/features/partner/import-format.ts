@@ -23,6 +23,7 @@ import { isPartnerImportRunning } from './queries';
 import type {
   IPartnerDuplicateSuggestion,
   IPartnerImport,
+  IPartnerImportAccountNote,
   IPartnerImportPendingRow,
   IPartnerImportRow,
   TPartnerImportRef,
@@ -114,6 +115,16 @@ export const formatPartnerImportReason = (
     ...getPartnerImportLimits(),
   });
 };
+
+/** Why the partner of a row was added without its bank account, and what to do (QT-28 d). */
+export const formatPartnerImportAccountNote = (
+  { fault, column }: IPartnerImportAccountNote,
+  t: TTranslate,
+): string =>
+  t(`import.accountNotes.fault.${fault}`, {
+    column: t(getPartnerImportColumnLabelKey(column)),
+    max: formatVnNumber(getPartnerImportColumnMaxLength(column) ?? 0, 0),
+  });
 
 /**
  * The partner a row looks like, e.g. "DT00125 Công ty TNHH Vật tư Minh An". When the row looks

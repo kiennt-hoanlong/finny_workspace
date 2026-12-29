@@ -986,6 +986,17 @@
       "more_one": "Và {{total}} dòng khác",
       "more_other": "Và {{total}} dòng khác"
     },
+    "accountNotes": {
+      "title": "Dòng chưa thêm được tài khoản ngân hàng",
+      "item": "Dòng {{row}}: {{code}} {{name}}. {{note}}",
+      "fault": {
+        "BANK_NOT_FOUND": "Chưa thêm tài khoản: ngân hàng không có trong danh mục. Hãy thêm tài khoản ở trang chi tiết đối tác",
+        "INVALID_ACCOUNT_NO": "Chưa thêm tài khoản: số tài khoản chỉ gồm chữ không dấu và chữ số, tối đa 34 ký tự. Hãy thêm tài khoản ở trang chi tiết đối tác",
+        "MISSING": "Chưa thêm tài khoản: thiếu {{column}}. Hãy thêm tài khoản ở trang chi tiết đối tác",
+        "TOO_LONG": "Chưa thêm tài khoản: {{column}} tối đa {{max}} ký tự. Hãy thêm tài khoản ở trang chi tiết đối tác"
+      },
+      "pagination": "Chuyển trang danh sách dòng chưa thêm được tài khoản"
+    },
     "pending": {
       "title": {
         "EXCEL": "Dòng {{row}}, lượt nhập {{name}} ({{source}}, {{time}})",
@@ -1087,7 +1098,7 @@
         "identityNo": "Chỉ nhập với cá nhân: số căn cước công dân hoặc số hộ chiếu",
         "groupCodes": "Mã nhóm đối tác đang dùng, như trong danh mục. Nhiều nhóm thì cách nhau bằng dấu phẩy, tối đa {{groupsMax}} nhóm. Ví dụ: VT, XD",
         "note": "Lưu ý về đối tác. Ví dụ: Chỉ nhận chuyển khoản",
-        "bankShortName": "Tên viết tắt của ngân hàng trong nước, như trong ô chọn ngân hàng của Finny. Ví dụ: Vietcombank. Muốn thêm tài khoản thì điền đủ Ngân hàng, Số tài khoản và Chủ tài khoản. Tệp nhập không nhận tài khoản ở ngân hàng nước ngoài: tài khoản đó thêm ở trang chi tiết đối tác",
+        "bankShortName": "Tên viết tắt của ngân hàng trong nước, như trong ô chọn ngân hàng của Finny. Ví dụ: Vietcombank. Muốn thêm tài khoản thì điền đủ Ngân hàng, Số tài khoản và Chủ tài khoản. Tài khoản ghi sai thì đối tác vẫn được thêm, chỉ chưa có tài khoản. Tệp nhập không nhận tài khoản ở ngân hàng nước ngoài: tài khoản đó thêm ở trang chi tiết đối tác",
         "bankAccountNo": "Bắt buộc khi thêm tài khoản. Chỉ gồm chữ không dấu và chữ số, tối đa 34 ký tự",
         "bankAccountHolder": "Bắt buộc khi thêm tài khoản. Tên in trên tài khoản",
         "bankBranch": "Không bắt buộc. Chi nhánh mở tài khoản"

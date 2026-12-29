@@ -33,12 +33,16 @@ export const PARTNER_IMPORT_PAGE_SIZE = 20;
 /** Rows a page of the "Dòng chờ chọn" tab lists: each is a card with its own choices. */
 export const PARTNER_IMPORT_PENDING_PAGE_SIZE = 10;
 
-/** The API's largest page: the codes an import gave, the imports the run filter offers. */
+/**
+ * The API's largest page: the codes an import gave, its rows without their bank account, the
+ * imports the run filter offers.
+ */
 export const PARTNER_IMPORT_MAX_PAGE_SIZE = 100;
 
 /**
  * URL state of the import page. "Lượt nhập": the page of imports, the import shown under the
- * list (none shows the newest), and which of its rows are listed. "Dòng chờ chọn": the source and
+ * list (none shows the newest), which of its rows are listed, and the page of those without their
+ * bank account. "Dòng chờ chọn": the source and
  * the import the rows are narrowed to, and the page.
  */
 export const partnerImportSearchParams = {
@@ -47,6 +51,7 @@ export const partnerImportSearchParams = {
   run: parseAsString.withDefault(''),
   result: parseAsStringLiteral(PARTNER_IMPORT_REVIEW_FILTERS).withDefault(PARTNER_FILTER_ALL),
   rowsPage: parseAsInteger.withDefault(1),
+  accountsPage: parseAsInteger.withDefault(1),
   pendingSource: parseAsStringLiteral(PARTNER_IMPORT_SOURCE_FILTERS).withDefault(
     PARTNER_FILTER_ALL,
   ),

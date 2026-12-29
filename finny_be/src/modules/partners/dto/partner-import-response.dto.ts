@@ -1,5 +1,6 @@
 import {
   EPartnerDuplicateSignal,
+  EPartnerImportAccountFault,
   EPartnerImportColumn,
   EPartnerImportRowReason,
   EPartnerImportRowResult,
@@ -8,6 +9,7 @@ import {
   EPartnerStatus,
   IPartnerDuplicateCandidate,
   IPartnerDuplicateSuggestion,
+  IPartnerImportAccountNote,
   IPartnerImportRow,
   IPartnerImportRowReasonDetail,
   IResolvedPartnerImportRow,
@@ -107,6 +109,14 @@ export class PartnerImportRowReasonResponseDto implements IPartnerImportRowReaso
   value!: string | null;
 }
 
+export class PartnerImportAccountNoteResponseDto implements IPartnerImportAccountNote {
+  @ApiProperty({ enum: EPartnerImportAccountFault })
+  fault!: EPartnerImportAccountFault;
+
+  @ApiProperty({ enum: EPartnerImportColumn, description: 'The column at fault.' })
+  column!: EPartnerImportColumn;
+}
+
 export class PartnerDuplicateCandidateResponseDto
   extends CodedRefResponseDto
   implements IPartnerDuplicateCandidate
@@ -179,6 +189,15 @@ export class PartnerImportRowResponseDto implements IPartnerImportRow {
 
   @ApiProperty({ description: 'The row had no code and its partner was given one.' })
   isCodeAssigned!: boolean;
+
+  @ApiProperty({
+    type: PartnerImportAccountNoteResponseDto,
+    nullable: true,
+    description:
+      'The partner was added without the bank account of the row, which is wrong. `null` for ' +
+      'every other row.',
+  })
+  accountNote!: PartnerImportAccountNoteResponseDto | null;
 
   @ApiProperty({
     type: [PartnerDuplicateSuggestionResponseDto],

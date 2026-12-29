@@ -5,6 +5,7 @@ import {
   EPartnerImportRowReason,
   EPartnerSource,
   FOREIGN_BANK_CODE,
+  IPartnerImportAccountNote,
   IPartnerImportRowReasonDetail,
   TPartnerImportCells,
 } from '@finny/shared';
@@ -31,6 +32,8 @@ export interface IRowOutcome {
   reason: IPartnerImportRowReasonDetail | null;
   partnerId: string | null;
   isCodeAssigned: boolean;
+  /** The partner was created without the bank account of the row (QT-28 d). */
+  accountNote: IPartnerImportAccountNote | null;
   suggestions: IStoredSuggestion[];
   /** A row left waiting: what a later import compares its rows with (UC 4.6 step 4c). */
   waiting: IImportEntry | null;
@@ -40,6 +43,7 @@ const NO_OUTCOME = {
   reason: null,
   partnerId: null,
   isCodeAssigned: false,
+  accountNote: null,
   suggestions: [],
   waiting: null,
 } as const satisfies Omit<IRowOutcome, 'result'>;
@@ -72,11 +76,16 @@ export const pendingOutcome = (
   waiting: entry,
 });
 
-export const importedOutcome = (partnerId: string, isCodeAssigned: boolean): IRowOutcome => ({
+/** The row whose `entry` became the partner `partnerId`. */
+export const importedOutcome = (
+  partnerId: string,
+  { code, bankAccount }: Pick<IImportEntry, 'code' | 'bankAccount'>,
+): IRowOutcome => ({
   ...NO_OUTCOME,
   result: PartnerImportRowResult.IMPORTED,
   partnerId,
-  isCodeAssigned,
+  isCodeAssigned: code === null,
+  accountNote: bankAccount.note,
 });
 
 /** What the outcome writes on the row, every column of a result set again. */
@@ -91,6 +100,8 @@ export const toRowData = (
     reasonValue: outcome.reason?.value ?? null,
     partnerId: outcome.partnerId,
     isCodeAssigned: outcome.isCodeAssigned,
+    accountFault: outcome.accountNote?.fault ?? null,
+    accountColumn: outcome.accountNote?.column ?? null,
     suggestions: outcome.suggestions.map(({ partnerId, signals, matchedMergedId }) => ({
       partnerId,
       signals,
@@ -230,14 +241,15 @@ export const toDuplicateProbe = (entry: IImportEntry): IDuplicateProbe => ({
   name: entry.name,
   taxCode: entry.taxCode,
   identityNo: entry.identityNo,
-  bankAccountNo: entry.bankAccount?.accountNo ?? null,
+  bankAccountNo: entry.bankAccount.accountNo,
   phone: entry.phone,
   email: entry.email,
 });
 
 /**
  * UC 4.6 step 4e: the partner of the row, from Excel, given a code when the row had none, with
- * its bank account as the default one (QT-28 c).
+ * its bank account as the default one (QT-28 c). A wrong account is left out, and the row says so
+ * (`importedOutcome`).
  */
 export const createImportedPartner = async (
   tx: Prisma.TransactionClient,
@@ -254,9 +266,9 @@ export const createImportedPartner = async (
     },
     actorId,
   );
-  if (bankAccount) {
+  if (bankAccount.account) {
     await tx.partnerBankAccount.create({
-      data: { partnerId: partner.id, ...bankAccount, isDefault: true },
+      data: { partnerId: partner.id, ...bankAccount.account, isDefault: true },
     });
   }
   return partner;

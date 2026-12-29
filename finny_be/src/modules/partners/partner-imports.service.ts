@@ -236,6 +236,20 @@ export class PartnerImportsService {
     );
   }
 
+  /** "Dòng chưa thêm được tài khoản ngân hàng": the rows imported without theirs (QT-28 d). */
+  async findAccountNotes(
+    id: string,
+    { page, limit, skip }: PartnerImportRowQueryDto,
+    viewerId: string,
+  ): Promise<PaginatedResult<IPartnerImportRow>> {
+    const masksCells = await this.masksCellsOf(id, viewerId);
+    return this.findRowPage(
+      { importId: id, accountFault: { not: null } },
+      { page, limit, skip },
+      masksCells,
+    );
+  }
+
   /** The error file: the rows in error, and the rows a failed import never reached (3a). */
   async findErrorRows(id: string, viewerId: string): Promise<IPartnerImportRow[]> {
     const record = await this.prisma.partnerImport.findUnique({
@@ -545,12 +559,7 @@ export class PartnerImportsService {
     const shown = (await SuggestionReader.load(tx, [row])).read(row.suggestions);
     const partner = await createImportedPartner(tx, entry, actor.id);
     await this.audit.partnerCreated(tx, context, partner.id);
-    await this.writeDecision(
-      tx,
-      row.id,
-      importedOutcome(partner.id, entry.code === null),
-      decision,
-    );
+    await this.writeDecision(tx, row.id, importedOutcome(partner.id, entry), decision);
     await saveCreatedDespiteHint(
       tx,
       partner.id,

@@ -1,9 +1,11 @@
+import { randomUUID } from 'node:crypto';
 import {
   EApiErrorCode,
   EAuditAction,
   EAuditObjectType,
   ECompanyRole,
   EPartnerDuplicateSignal,
+  EPartnerImportAccountFault,
   EPartnerImportColumn,
   EPartnerImportRowAction,
   EPartnerImportRowReason,
@@ -24,6 +26,7 @@ import {
   IPartnerImportRowInput,
   IResolvedPartnerImportRow,
   IWorkingCompany,
+  maskPartnerNumber,
   PARTNER_IMPORT_CELL_MAX_LENGTH,
   PARTNER_IMPORT_MAX_BODY_BYTES,
   TPartnerImportCells,
@@ -171,6 +174,16 @@ describe('FIN-03 UC 4.6: importing partners from Excel', () => {
     const reply = await get(`/partner-imports/${id}/rows${query}`);
     expect(reply.status).toBe(200);
     return z.array(partnerImportRowSchema).parse(reply.data);
+  };
+
+  /** "Dòng chưa thêm được tài khoản ngân hàng": the row, its partner, and what was wrong. */
+  const accountNotesOf = async (id: string, query = '') => {
+    const reply = await get(`/partner-imports/${id}/account-notes${query}`);
+    expect(reply.status).toBe(200);
+    return z
+      .array(partnerImportRowSchema)
+      .parse(reply.data)
+      .map(({ rowNumber, partner, accountNote }) => [rowNumber, partner?.code, accountNote]);
   };
 
   const pendingRowsOf = (id: string): Promise<IPartnerImportRow[]> =>
@@ -523,9 +536,64 @@ describe('FIN-03 UC 4.6: importing partners from Excel', () => {
     expect(await rowsOf(done.id)).toEqual([]);
   });
 
-  it('turns away "Ngân hàng nước ngoài" in the bank column, as the template cannot name the bank (QT-27.1 d, QT-28 c)', async () => {
-    const before = await partnerCount();
+  it('adds a partner without its bank account when that is wrong, and lists the row with a note (QT-28 d)', async () => {
+    const supplier = (rowNumber: number, code: string, name: string, change: TPartnerImportCells) =>
+      organizationRow(rowNumber, {
+        [Code]: code,
+        [Name]: name,
+        [IsCustomer]: '',
+        [IsSupplier]: 'x',
+        [BankShortName]: 'Techcombank',
+        [BankAccountHolder]: 'NGUYEN VAN GIAM DOC',
+        ...change,
+      });
 
+    const done = await runImport([
+      // UC 4.6, row 3 of the checks: a holder of another name takes no note.
+      supplier(4, 'NCC-04', 'Công ty TNHH Bao bì Hải Long', { [BankAccountNo]: '19036868686868' }),
+      // Row 6 of the checks, with a wrong number too: only the bank is told.
+      supplier(6, 'NCC-09', 'Công ty TNHH Thiết bị An Phú', {
+        [BankShortName]: 'ABCBANK',
+        [BankAccountNo]: '1903 9999',
+      }),
+      supplier(7, 'NCC-10', 'Công ty CP Vận tải Thành Công', { [BankAccountNo]: '1903-7777' }),
+      supplier(8, 'NCC-11', 'Công ty TNHH Nhựa Bình Minh', {
+        [BankAccountNo]: '19038888',
+        [BankAccountHolder]: '',
+      }),
+      supplier(9, 'NCC-12', 'Công ty CP Cơ khí Đông Anh', {
+        [BankAccountNo]: '19035555',
+        [BankAccountHolder]: 'A'.repeat(256),
+      }),
+    ]);
+
+    expect(done).toMatchObject({
+      importedCount: 5,
+      errorCount: 0,
+      skippedCount: 0,
+      pendingCount: 0,
+    });
+    expect(await rowsOf(done.id)).toEqual([]);
+    const { BankNotFound, InvalidAccountNo, Missing, TooLong } = EPartnerImportAccountFault;
+    expect(await accountNotesOf(done.id)).toEqual([
+      [6, 'NCC-09', { fault: BankNotFound, column: BankShortName }],
+      [7, 'NCC-10', { fault: InvalidAccountNo, column: BankAccountNo }],
+      [8, 'NCC-11', { fault: Missing, column: BankAccountHolder }],
+      [9, 'NCC-12', { fault: TooLong, column: BankAccountHolder }],
+    ]);
+    expect(await accountNotesOf(done.id, '?limit=2&page=2')).toEqual([
+      [8, 'NCC-11', { fault: Missing, column: BankAccountHolder }],
+      [9, 'NCC-12', { fault: TooLong, column: BankAccountHolder }],
+    ]);
+    expect(
+      await app.prisma.partnerBankAccount.findMany({
+        select: { partner: { select: { code: true } }, accountNo: true, isDefault: true },
+      }),
+    ).toEqual([{ partner: { code: 'NCC-04' }, accountNo: '19036868686868', isDefault: true }]);
+    expect((await get(`/partner-imports/${randomUUID()}/account-notes`)).status).toBe(404);
+  });
+
+  it('adds a partner without an account when the bank column says "Ngân hàng nước ngoài", which the template cannot name (QT-27.1 d, QT-28 d)', async () => {
     const done = await runImport([
       {
         rowNumber: 1,
@@ -547,20 +615,114 @@ describe('FIN-03 UC 4.6: importing partners from Excel', () => {
       }),
     ]);
 
-    expect(done).toMatchObject({ importedCount: 0, errorCount: 2 });
+    expect(done).toMatchObject({ importedCount: 2, errorCount: 0 });
     const notInCatalogue = {
-      code: EPartnerImportRowReason.BankNotFound,
+      fault: EPartnerImportAccountFault.BankNotFound,
       column: BankShortName,
-      value: null,
     };
-    expect(
-      (await rowsOf(done.id)).map(({ rowNumber, result, reason }) => [rowNumber, result, reason]),
-    ).toEqual([
-      [1, InError, notInCatalogue],
-      [2, InError, notInCatalogue],
+    expect(await accountNotesOf(done.id)).toEqual([
+      [1, 'NN001', notInCatalogue],
+      [2, 'NK002', notInCatalogue],
     ]);
-    expect(await partnerCount()).toBe(before);
     expect(await app.prisma.partnerBankAccount.count()).toBe(0);
+  });
+
+  it('adds the account of a row waiting with its partner, or the note when it is wrong (QT-28 d)', async () => {
+    const done = await runImport([
+      minhAnRow(1, {
+        [BankShortName]: 'Techcombank',
+        [BankAccountNo]: '19036868686868',
+        [BankAccountHolder]: 'CTY MINH AN',
+      }),
+      minhAnRow(2, {
+        [Name]: 'Minh An Hà Nội',
+        [BankShortName]: 'ABCBANK',
+        [BankAccountNo]: '19037777',
+        [BankAccountHolder]: 'MINH AN HA NOI',
+      }),
+    ]);
+    // Nothing is added yet, so nothing is left out.
+    expect(await accountNotesOf(done.id)).toEqual([]);
+    const note = { fault: EPartnerImportAccountFault.BankNotFound, column: BankShortName };
+
+    const added: IResolvedPartnerImportRow[] = [];
+    for (const row of await pendingRowsOf(done.id)) {
+      const reply = await resolve(row, { action: EPartnerImportRowAction.CreateNew }, accountant);
+      expect(reply.status).toBe(200);
+      added.push(resolvedPartnerImportRowSchema.parse(reply.data));
+    }
+
+    expect(
+      added.map(({ rowNumber, result, reason, accountNote }) => [
+        rowNumber,
+        result,
+        reason,
+        accountNote,
+      ]),
+    ).toEqual([
+      [1, Imported, null, null],
+      [2, Imported, null, note],
+    ]);
+    expect(await accountNotesOf(done.id)).toEqual([[2, added[1]?.partner?.code, note]]);
+    expect(
+      await app.prisma.partnerBankAccount.findMany({
+        select: { partnerId: true, accountNo: true, isDefault: true },
+      }),
+    ).toEqual([{ partnerId: added[0]?.partner?.id, accountNo: '19036868686868', isDefault: true }]);
+  });
+
+  it('asks about the partner paid at the number of a row, though the account of the row is wrong (QT-21 b)', async () => {
+    const bank = await app.prisma.bank.findFirstOrThrow({ where: { shortName: 'Techcombank' } });
+    await app.prisma.partnerBankAccount.create({
+      data: {
+        partnerId: minhAn.id,
+        bankId: bank.id,
+        accountNo: '19036868686868',
+        accountHolder: 'CONG TY TNHH VAT TU MINH AN',
+        isDefault: true,
+      },
+    });
+
+    const waiting = await pendingRowOf(
+      (
+        await runImport([
+          organizationRow(1, {
+            [BankShortName]: 'ABCBANK',
+            [BankAccountNo]: '19036868686868',
+            [BankAccountHolder]: 'CONG TY HANG 1',
+          }),
+        ])
+      ).id,
+    );
+
+    expect(waiting.suggestions.map(({ partner, signals }) => [partner.id, signals])).toEqual([
+      [minhAn.id, [EPartnerDuplicateSignal.BankAccount]],
+    ]);
+    expect(waiting.accountNote).toBeNull();
+  });
+
+  it('masks the numbers of a person in the rows without their account, but to who uploaded them (QT-34 a)', async () => {
+    const done = await runImport([
+      {
+        rowNumber: 1,
+        cells: {
+          [Code]: 'CN001',
+          [Name]: 'Trần Thị Bình',
+          [Kind]: 'Cá nhân',
+          [IsSupplier]: 'x',
+          [BankShortName]: 'ABCBANK',
+          [BankAccountNo]: '0021000987654',
+          [BankAccountHolder]: 'TRAN THI BINH',
+        },
+      },
+    ]);
+    const numberFor = async (viewer: ISignedIn) => {
+      const reply = await get(`/partner-imports/${done.id}/account-notes`, viewer);
+      return z.array(partnerImportRowSchema).parse(reply.data)[0]?.cells[BankAccountNo];
+    };
+
+    expect(await numberFor(clerk)).toBe('0021000987654');
+    expect(await numberFor(accountant)).toBe(maskPartnerNumber('0021000987654'));
   });
 
   it('skips a row like a row of an earlier import still waiting (UC 4.6 step 4c)', async () => {

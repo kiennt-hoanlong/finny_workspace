@@ -6,6 +6,7 @@ import { createPartnerImport, getPartnerImportErrorRows, resolvePartnerImportRow
 import {
   isPageOfList,
   isPartnerImportRunning,
+  partnerImportAccountNoteListOptions,
   partnerImportAssignedCodeListOptions,
   partnerImportDetailOptions,
   partnerImportKeys,
@@ -17,6 +18,7 @@ import {
 
 import type {
   IPartnerImport,
+  IPartnerImportAccountNoteQuery,
   IPartnerImportAssignedCodeQuery,
   IPartnerImportListQuery,
   IPartnerImportPendingRowQuery,
@@ -133,6 +135,22 @@ export const usePartnerImportAssignedCodesQuery = (
     ...partnerImportAssignedCodeListOptions(partnerImport?.id ?? '', filter),
     enabled: isFinished(partnerImport),
   });
+
+/**
+ * "Dòng chưa thêm được tài khoản ngân hàng". Asked for once the import has finished; a page stays
+ * shown while another one is read.
+ */
+export const usePartnerImportAccountNotesQuery = (
+  partnerImport: IPartnerImport | undefined,
+  filter: IPartnerImportAccountNoteQuery,
+) => {
+  const options = partnerImportAccountNoteListOptions(partnerImport?.id ?? '', filter);
+  return useQuery({
+    ...options,
+    enabled: isFinished(partnerImport),
+    placeholderData: keepPageOf(options.queryKey),
+  });
+};
 
 /** "Tải tệp lỗi": reads the rows of the error file afresh each time the button is pressed. */
 export const usePartnerImportErrorRowsMutation = () =>

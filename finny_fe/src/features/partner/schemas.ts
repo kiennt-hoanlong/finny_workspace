@@ -10,6 +10,7 @@ import {
   EPartnerHistoryField,
   EPartnerHistorySubject,
   EPartnerIdentityField,
+  EPartnerImportAccountFault,
   EPartnerImportColumn,
   EPartnerImportRowReason,
   EPartnerImportRowResult,
@@ -297,6 +298,14 @@ export const partnerImportRowSchema = z.object({
   cells: partnerImportCellsSchema,
   partner: codedRefSchema.nullable(),
   isCodeAssigned: z.boolean(),
+  // A backend of the release before does not say it: there, a wrong account ends the row in error.
+  accountNote: z
+    .object({
+      fault: z.enum(EPartnerImportAccountFault),
+      column: z.enum(EPartnerImportColumn),
+    })
+    .nullable()
+    .default(null),
   suggestions: z.array(partnerDuplicateSuggestionSchema),
 }) satisfies z.ZodType<IPartnerImportRow>;
 
