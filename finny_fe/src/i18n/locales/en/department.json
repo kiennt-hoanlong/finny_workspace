@@ -87,6 +87,9 @@
   },
   "refusal": {
     "hasActiveChildren": "This department still has child departments in use. Stop using the child departments first",
+    "activeEmployees_one": "Department {{name}} still has {{count}} working employee. Go to the Employees screen and move them to another department before you stop using it",
+    "activeEmployees_other": "Department {{name}} still has {{count}} working employees. Go to the Employees screen and move them to another department before you stop using it",
+    "hasHead": "Department {{name}} still has a head. Remove the head before you stop using it",
     "parentInactive": "The parent department {{parent}} is not in use. Use the parent department again first",
     "inUse": "This department has been used, so it cannot be deleted. Stop using it instead"
   }

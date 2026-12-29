@@ -1,4 +1,4 @@
-import { EDepartmentStatus } from '@finny/shared';
+import { EDepartmentStaffIssue, EDepartmentStatus } from '@finny/shared';
 import { z } from 'zod';
 
 import type {
@@ -6,6 +6,7 @@ import type {
   IDepartment,
   IDepartmentFormOptions,
   IDepartmentTree,
+  TDepartmentStaffIssue,
 } from '@finny/shared';
 
 /** Backend responses are external data: parse them against the contract in `@finny/shared`. */
@@ -50,6 +51,12 @@ export const departmentFormOptionsSchema = z.object({
     }),
   ),
 }) satisfies z.ZodType<IDepartmentFormOptions>;
+
+/** One of the `details` of `DEPARTMENT_HAS_STAFF` (UC 4.7, 5c). */
+export const departmentStaffIssueSchema = z.discriminatedUnion('code', [
+  z.object({ code: z.literal(EDepartmentStaffIssue.ActiveEmployees), count: z.number() }),
+  z.object({ code: z.literal(EDepartmentStaffIssue.Head) }),
+]) satisfies z.ZodType<TDepartmentStaffIssue>;
 
 /** A select has no `null`: nothing chosen is `''`. */
 const optionalId = z.string().transform((value) => value || null);

@@ -21,6 +21,7 @@ import {
   departmentTreeOptions,
 } from './queries';
 import { departmentPageSearchParams } from './search-params';
+import { describeStaffLeft } from './staff-refusal';
 
 import type { IDepartment, IDepartmentTreeRow } from '@finny/shared';
 
@@ -73,11 +74,18 @@ export const useDeleteDepartmentMutation = () => useDepartmentWrite(deleteDepart
 /** The toast after a write: green with the code of the department, red for a refusal. */
 export const useDepartmentToast = () => {
   const { t } = useTranslation(['department', 'common']);
+  const { t: tDepartment } = useTranslation('department');
   const { showToast } = useToast();
   return {
     showDone: (key: string, { code }: Pick<IDepartment, 'code'>): void =>
       showToast(t(key, { ns: 'department', code })),
     showRefusal: (error: unknown): void => {
+      // 5c: the employees and the head on a line each.
+      const [staff, head] = describeStaffLeft(error, tDepartment);
+      if (staff) {
+        showToast(staff, 'destructive', head);
+        return;
+      }
       const { key, ns, parent } = getDepartmentRefusalText(error);
       showToast(t(key, { ns, parent }), 'destructive');
     },

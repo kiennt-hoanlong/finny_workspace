@@ -87,6 +87,9 @@
   },
   "refusal": {
     "hasActiveChildren": "Phòng ban còn phòng ban con đang dùng. Hãy ngừng dùng các phòng ban con trước",
+    "activeEmployees_one": "Phòng ban {{name}} còn {{count}} nhân viên đang làm việc. Hãy vào màn hình Nhân viên, chuyển họ sang phòng ban khác trước khi ngừng dùng",
+    "activeEmployees_other": "Phòng ban {{name}} còn {{count}} nhân viên đang làm việc. Hãy vào màn hình Nhân viên, chuyển họ sang phòng ban khác trước khi ngừng dùng",
+    "hasHead": "Phòng ban {{name}} còn trưởng phòng. Hãy bỏ trưởng phòng trước khi ngừng dùng",
     "parentInactive": "Phòng ban cha {{parent}} đang ngừng dùng. Hãy dùng lại phòng ban cha trước",
     "inUse": "Phòng ban đã được dùng nên không xóa được. Hãy ngừng dùng phòng ban này"
   }

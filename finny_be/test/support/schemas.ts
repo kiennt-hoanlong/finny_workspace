@@ -10,6 +10,7 @@ import {
   ECatalogStatus,
   ECompanyRole,
   ECompanyStatus,
+  EDepartmentStaffIssue,
   EDepartmentStatus,
   ELastHolderKind,
   ELockStatus,
@@ -508,6 +509,19 @@ export const fieldsRejectedSchema = z.looseObject({
 
 /** The body of a refusal that names what its message quotes. */
 export const mentionsSchema = z.looseObject({ code: z.string(), mentions: z.array(z.string()) });
+
+/** A stop refused because of the people left in the department (UC 4.7, 5c). */
+export const departmentStaffRefusalSchema = mentionsSchema.extend({
+  details: z.array(
+    z.discriminatedUnion('code', [
+      z.strictObject({
+        code: z.literal(EDepartmentStaffIssue.ActiveEmployees),
+        count: z.number().int().positive(),
+      }),
+      z.strictObject({ code: z.literal(EDepartmentStaffIssue.Head) }),
+    ]),
+  ),
+});
 
 /** An error answer read only for its code: errors with nothing to name carry no `mentions`. */
 export const errorCodeSchema = z.looseObject({ code: z.string() });

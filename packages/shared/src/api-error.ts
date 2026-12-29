@@ -131,6 +131,11 @@ export const EApiErrorCode = {
   DepartmentChanged: 'DEPARTMENT_CHANGED',
   /** It still has an active child department (5a). */
   DepartmentHasActiveChildren: 'DEPARTMENT_HAS_ACTIVE_CHILDREN',
+  /**
+   * Someone works there, or it has a head (5c). `mentions`: its name. `details`: a
+   * `TDepartmentStaffIssue` each, the employees first.
+   */
+  DepartmentHasStaff: 'DEPARTMENT_HAS_STAFF',
   /** `mentions`: the code of the inactive parent (5b). */
   DepartmentParentInactive: 'DEPARTMENT_PARENT_INACTIVE',
   /** An employee record, working or not, or a child department names it (6a). */

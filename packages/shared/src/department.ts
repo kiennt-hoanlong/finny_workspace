@@ -29,7 +29,7 @@ export interface IDepartmentHead {
  */
 export interface IDepartmentActions {
   canEdit: boolean;
-  /** And the department is active. Active children (5a) are answered when the action is sent. */
+  /** And the department is active. 5a and 5c are answered when the action is sent. */
   canDeactivate: boolean;
   /** And the department is inactive. An inactive parent (5b) is answered when the action is sent. */
   canReactivate: boolean;
@@ -68,6 +68,21 @@ export interface IDepartmentTree {
   rows: IDepartmentTreeRow[];
   canCreate: boolean;
 }
+
+/** Who is still in a department that is to stop (UC 4.7, 5c; QT-20 e), in the order shown. */
+export const EDepartmentStaffIssue = {
+  /** Records still working there; a leaver's does not count. */
+  ActiveEmployees: 'ACTIVE_EMPLOYEES',
+  Head: 'HEAD',
+} as const;
+
+export type EDepartmentStaffIssue =
+  (typeof EDepartmentStaffIssue)[keyof typeof EDepartmentStaffIssue];
+
+/** One of the `details` of `DEPARTMENT_HAS_STAFF`: each is a sentence of its own. */
+export type TDepartmentStaffIssue =
+  | { code: typeof EDepartmentStaffIssue.ActiveEmployees; count: number }
+  | { code: typeof EDepartmentStaffIssue.Head };
 
 /** Body of `POST /departments`. The company is always the working company (QT-17 a). */
 export interface ICreateDepartmentInput {

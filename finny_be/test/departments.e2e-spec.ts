@@ -659,9 +659,7 @@ describe('FIN-01 UC 4.7: departments', () => {
         { status: 'INACTIVE' },
         { status: 'ACTIVE' },
       ]);
-      expect((await deactivate(ns, (await departmentOf(group.mindra.id, 'BGD')).id)).status).toBe(
-        200,
-      );
+      expect((await deactivate(ns, await created(ns, { code: 'KT2' }))).status).toBe(200);
       expect((await reactivate(ns, leaf)).code).toBe(EApiErrorCode.DepartmentChanged);
     });
 
@@ -690,7 +688,7 @@ describe('FIN-01 UC 4.7: departments', () => {
     });
 
     it('R30 refuses to reactivate a child under an inactive parent, naming the parent (5b)', async () => {
-      const parent = (await departmentOf(group.mindra.id, 'PT')).id;
+      const parent = await created(ns, { code: 'KT2' });
       const child = await created(ns, { parentId: parent });
       await deactivate(ns, child);
       await deactivate(ns, parent);
@@ -699,7 +697,7 @@ describe('FIN-01 UC 4.7: departments', () => {
 
       expect(mentionsSchema.parse(reply.body)).toMatchObject({
         code: EApiErrorCode.DepartmentParentInactive,
-        mentions: ['PT'],
+        mentions: ['KT2'],
       });
       expect((await app.prisma.department.findUniqueOrThrow({ where: { id: child } })).status).toBe(
         EDepartmentStatus.Inactive,

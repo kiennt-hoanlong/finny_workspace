@@ -1,10 +1,11 @@
-import { EApiErrorCode, EDepartmentStatus } from '@finny/shared';
+import { EApiErrorCode, EDepartmentStaffIssue, EDepartmentStatus } from '@finny/shared';
 import { EmployeeStatus } from '@prisma/client';
 import {
   checkDepartmentFields,
   checkHeadCandidate,
   computeDepartmentActions,
   computeHrWriteRights,
+  findStaffLeft,
   IHeadCandidate,
 } from './department.rules';
 
@@ -26,6 +27,16 @@ describe('department rules', () => {
       { field: 'name', code: EApiErrorCode.FieldRequired, mentions: [] },
     ]);
     expect(checkDepartmentFields({ code: 'QC', name: 'Bộ phận QC' }, () => true)).toEqual([]);
+  });
+
+  it('names who is left in a department that is to stop, the employees first (5c)', () => {
+    const employees = { code: EDepartmentStaffIssue.ActiveEmployees, count: 3 };
+    const head = { code: EDepartmentStaffIssue.Head };
+
+    expect(findStaffLeft({ activeEmployees: 0, headUserId: null })).toEqual([]);
+    expect(findStaffLeft({ activeEmployees: 3, headUserId: null })).toEqual([employees]);
+    expect(findStaffLeft({ activeEmployees: 0, headUserId: 'user-qc' })).toEqual([head]);
+    expect(findStaffLeft({ activeEmployees: 3, headUserId: 'user-qc' })).toEqual([employees, head]);
   });
 
   describe('checkHeadCandidate (3d, QT-17 d, g)', () => {

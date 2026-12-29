@@ -1,11 +1,13 @@
 import {
   EApiErrorCode,
   EAuditModule,
+  EDepartmentStaffIssue,
   EDepartmentStatus,
   EPermissionAction,
   hasPermission,
   IApiFieldError,
   IDepartmentActions,
+  TDepartmentStaffIssue,
 } from '@finny/shared';
 import { EmployeeStatus } from '@prisma/client';
 import { fieldError } from '../../common/exceptions/fields-rejected';
@@ -56,6 +58,20 @@ export const checkHeadCandidate = (
   return candidate.userId === callerId ? refuse(EApiErrorCode.CannotActOnSelf) : null;
 };
 
+/** UC 4.7, 5c and QT-20 e: who is still in a department that is to stop, the employees first. */
+export const findStaffLeft = ({
+  activeEmployees,
+  headUserId,
+}: {
+  activeEmployees: number;
+  headUserId: string | null;
+}): TDepartmentStaffIssue[] => [
+  ...(activeEmployees > 0
+    ? [{ code: EDepartmentStaffIssue.ActiveEmployees, count: activeEmployees }]
+    : []),
+  ...(headUserId === null ? [] : [{ code: EDepartmentStaffIssue.Head }]),
+];
+
 export interface IHrWriteRights {
   canCreate: boolean;
   canUpdate: boolean;
@@ -85,7 +101,7 @@ export const computeHrWriteRights = ({
   };
 };
 
-/** The buttons of one row. 5a, 5b and 6a are answered when the action is sent. */
+/** The buttons of one row. 5a, 5b, 5c and 6a are answered when the action is sent. */
 export const computeDepartmentActions = (
   { canUpdate, canDelete }: IHrWriteRights,
   status: EDepartmentStatus,
