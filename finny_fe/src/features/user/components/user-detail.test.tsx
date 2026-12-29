@@ -298,12 +298,14 @@ describe('UserDetail', () => {
   });
 
   it('edits in a dialog over the page, then shows the saved sentence and the new values (H06)', async () => {
+    const { router, setAccount } = await renderAccount();
     server.use(
-      http.patch('*/api/backend/users/:id', async ({ request }) =>
-        HttpResponse.json({ ...userDetailFixture, ...((await request.json()) as object) }),
-      ),
+      http.patch('*/api/backend/users/:id', async ({ request }) => {
+        const saved = { ...userDetailFixture, ...((await request.json()) as object) };
+        setAccount(saved);
+        return HttpResponse.json(saved);
+      }),
     );
-    const { router } = await renderAccount();
     await press('Sửa');
 
     expect(screen.getByRole('dialog', { name: 'Sửa người dùng' })).toBeInTheDocument();

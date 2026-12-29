@@ -8,6 +8,58 @@ Last synced: 2026-12-28
 
 Dữ liệu chung: dữ liệu của script cài đặt (Hoàn Long, Mindra, tám tài khoản). QT là quản trị viên của cả hai pháp nhân, đang làm việc ở Mindra. QC là Trưởng bộ phận QC (Quản lý, Người lập phiếu ở Mindra, trưởng phòng Bộ phận QC). NS là trưởng bộ phận nhân sự (vai trò Nhân sự ở cả hai pháp nhân). TGĐ là Tổng giám đốc Hoàn Long, GĐ là Giám đốc Mindra.
 
+Coverage của TASK-1419 (H63 đến H65, E51 đến E61, X1): đổi họ tên của tài khoản. Nguồn: finny-tai-lieu-ba/docs/r0-fin-01.md@d195d9e0, QT-21 l; phần lưu nhật ký: FIN-21, quy-tac.md cùng bản. Bảng ảnh hưởng ở `plan.md`, mục TASK-1419.
+
+Đối chiếu từng câu:
+
+| Câu của đặc tả | Vị trí | Case |
+| --- | --- | --- |
+| "Hồ sơ đã nối tài khoản thì ô Họ và tên trên hồ sơ chỉ xem" | QT-21 l | TC-09 H05 |
+| "luôn lấy từ tài khoản" | QT-21 l | H63, H65, E54, E60 |
+| "Hồ sơ chưa nối thì người giữ vai trò Nhân sự sửa" | QT-21 l | Ngoài phạm vi: có từ TASK-1138 (TC-09), không đổi |
+| "Chứng từ đã ghi giữ họ tên lúc ghi" | QT-21 l | H64, E51, E52, E53, E56, E59, X1 |
+| "đổi họ tên chỉ đổi chỗ hiện tên hiện tại (Bảng 4.4, trường 2)" | QT-21 l | H63, H64 (bút toán nháp), X1 |
+| "Hiện trên chứng từ" | Bảng 4.4, dòng 2 | H64 |
+| "Hồ sơ nhân viên đã nối tài khoản luôn lấy họ tên này (QT-21l)" | Bảng 4.4, dòng 2 | H63, H65, E54, E60 |
+| "Đổi họ tên chỉ đổi chỗ hiện tên hiện tại (danh sách, hồ sơ đã nối, ô chọn người)" | Bảng 4.4, dòng 2 | H63, X1 |
+| "Chứng từ đã ghi giữ họ tên lúc ghi" | Bảng 4.4, dòng 2 | H64, E51, E52, E56, X1 |
+| "Người giữ vai trò Tổng giám đốc đổi họ tên thì gửi thông báo kiểm soát (Bảng 3.3a)" | Bảng 4.4, dòng 2 | H09 (có sẵn, đã chạy lại) |
+| "Chữ, tối đa 200 ký tự" | Bảng 4.4, dòng 2 | E61, E05 |
+| "Nhật ký giữ 10 năm" | FIN-21, quy-tac.md | E57. Đặc tả không nói chứng từ hiện tên nào khi dòng đổi tên đã bị xóa |
+
+| Nhóm | Đối tượng | Đã phủ | Case |
+| --- | --- | --- | --- |
+| Điểm vào | `PATCH /users/:id`; lệnh cập nhật dữ liệu; migration | 3/3 | H63, H65, E53 |
+| Trường nhập | Không có trường mới. Họ tên dài nhất (200 ký tự) đi sang hồ sơ và bút toán | 1/1 | E61; các vùng khác của ô Họ và tên: case cũ của story |
+| Quy tắc nhiều điều kiện | Lưu có đổi họ tên hay không × lưu được hay bị từ chối | 3/3 cột có nghĩa | H63, E55 |
+| Thực thể có vòng đời | Bút toán: nháp, ghi sổ, sửa (giữ người, đổi người, đổi lại), đảo, hủy (bảng lương); hồ sơ: đang làm, đã nghỉ việc | 5/5, 2/2 | H64, E51, E52, E56; H63 |
+| Mốc thời gian | Nhật ký hết hạn lưu | 1/1 | E57 |
+| Trạng thái dùng chung | Nối hồ sơ lúc đang đổi tên (hai thứ tự); việc nền lúc đang đổi tên | 3/3 | E54, E58 |
+| Phụ thuộc bên ngoài | Không có: chỉ ghi database, trong một giao dịch | — | — |
+| Danh sách | Tìm nhân viên theo tên mới. Ô tìm của sổ chi tiết chỉ tìm số bút toán, số chứng từ, diễn giải nên không đổi | 1/1 | X1 |
+| Phân quyền và phạm vi dữ liệu | Hồ sơ của mọi pháp nhân đổi theo, hồ sơ của người khác không đổi. Ai được sửa người dùng: không đổi | 2/2 | H63 |
+| Nhánh của biểu đồ | Không có: biểu đồ sửa người dùng không thêm nhánh | — | — |
+| Câu chữ và chi tiết của yêu cầu | Bảng đối chiếu ở trên | 12/12 | Bảng trên |
+| Điều hướng | Không có: lưu xong vẫn ở trang chi tiết, không thêm trang hay lần chuyển nào | — | — |
+| Bàn phím và tiêu điểm | Không có: không đổi thành phần nào của hộp Sửa người dùng | — | — |
+| Trạng thái đổi khi trang đang mở | Màn khác đã đọc trong cùng ứng dụng thì đọc lại; Nhân sự đang mở biểu mẫu hồ sơ rồi bấm Lưu | 2/2 | H63, E60 |
+| Tương tác với phần khác | Hồ sơ nhân viên, phòng ban, tìm nhân viên khi lập bút toán, bút toán, sổ chi tiết | 5/5 | X1 (`../TC-lien-story.md`), bảng ảnh hưởng ở `plan.md` |
+| Trạng thái của giao diện | Không có: không thêm vùng tải dữ liệu, nút Lưu không đổi | — | — |
+| Dữ liệu đang nhập dở | Không đổi cách hỏi rời đi; chạy lại case cũ vì sửa cùng hook | 7/7 | H51 đến H57 |
+| Hiển thị và định dạng | Tên có dấu, dấu nháy, mã HTML giữ nguyên chữ đã gõ. Không thêm ô hay cột | 1/1 | E61 |
+| Nhật ký và dấu vết | Thành công: một dòng cho mỗi hồ sơ, đúng pháp nhân; không đổi tên hoặc bị từ chối: không dòng nào của hồ sơ; lệnh cập nhật: dòng ghi người chạy | 4/4 | H63, E55, H65 |
+| Kích thước màn hình | Không có: không đổi bố cục | — | — |
+| Ngôn ngữ | Không có: không thêm chữ trên màn hình | — | — |
+| Thư và thông báo gửi đi | Không có thư mới; thông báo đổi họ tên của Tổng giám đốc (Bảng 3.3a) giữ nguyên | — | H09 |
+| Việc chạy theo giờ | Việc 00:00: thứ tự khóa đổi, kết quả không đổi | 1/1 | E58; các case khác của việc này: chạy lại `scheduled-jobs.e2e-spec.ts` |
+| Dữ liệu cũ và nâng cấp | Bút toán cũ: chưa sửa, sửa giữ người, sửa đổi người; giá trị sót lại sau khi quay về bản trước; hồ sơ đã lệch tên; chạy lại không đổi gì. Bản backend ngay trước vẫn ghi được: cột mới cho phép trống, bản đó không gửi cột này; phần nó để trống do E53, E59 sửa | 6/6 | E53, E59, H65 |
+| Nhiều tab, nhiều thiết bị | Hai quản trị viên cùng sửa; Nhân sự và quản trị viên cùng sửa một người | 2/2 | E55, E60 |
+| Bảo mật ở đầu vào | Mã HTML, dấu nháy, ký tự `%`, `_`, `\` trong họ tên; không nhận mã định danh mới | 1/1 | E61 |
+| Tải lớn và tốc độ | Câu lệnh điền dữ liệu: 540.000 dòng, 18.000 lần sửa, khoảng 6 giây | 1/1 | Đo tay, ghi ở `docs/operations.md` mục 5 |
+| Khả năng tiếp cận | Không có: không thêm hay đổi thành phần giao diện | — | — |
+| Trình duyệt và thiết bị | Chrome. Trình duyệt khác: ngoài phạm vi, dự án chỉ cam kết Chrome | — | Chưa chạy trên ứng dụng thật |
+| Mạng chậm, mất mạng | Lưu lúc mất mạng, trả lời tới muộn: không đổi, chạy lại case cũ vì sửa cùng hook | 2/2 | R51, H56 |
+
 Coverage của phần bổ sung TASK-1360 (H29 đến H32, E13 đến E22, R19 đến R22), theo bản BA ngày 2026-12-25 (finny-tai-lieu-ba `docs/r0-fin-01.md`, commit `5f69317`): QT-10a e, Bảng 3.7, UC 4.5 M1b và kiểm thêm 5. Trong các case này: QT2 và QT3 là hai quản trị viên khác của Mindra, có ô Xóa của FIN-01; "bị khóa khẩn" là GĐ đã bấm Khóa khẩn và nhập lại mật khẩu. Cuối ô thao tác ghi "Kiểm:" bằng test e2e của backend, test frontend hay trên app thật. Các case cũ của file chưa có bảng coverage.
 
 | Kỹ thuật | Đối tượng | Đã phủ | Case |
@@ -220,6 +272,20 @@ Coverage của phần sửa sai sót khi code trong TASK-1360 (H41 đến H46, E
 | H55 | TASK-1424. Mục 6 dòng 19 f, g (MSG-CHUNG-37) | Thêm người dùng hợp lệ, bấm Lưu. Kiểm: test frontend, app thật | Hiện hộp kết quả (H61), không hỏi rời đi | PASS |
 | H56 | TASK-1424. Mục 6 dòng 17, 19 g | Sửa người dùng, Lưu khi máy chủ trả lời chậm, bấm Hủy, Vẫn rời đi, mở lại Sửa và gõ tiếp; lúc đó lần lưu đầu mới xong. Kiểm: test frontend | Câu đã lưu hiện ở trang chi tiết; biểu mẫu mở sau không bị đóng | PASS |
 | H57 | TASK-1424. Mục 6 dòng 7 | Mở Sửa người dùng; trong lúc gõ, tài khoản được đọc lại vì đã có bản lưu mới hơn (của người khác, hoặc của lần lưu chậm ở H56); bấm Lưu. Kiểm: test frontend | Yêu cầu lưu mang phiên bản của lúc mở biểu mẫu, nên máy chủ từ chối như E03, không ghi đè bản mới | PASS |
+| H63 | TASK-1419. FIN-01 QT-21 l, Bảng 4.4 dòng 2 (đặc tả v0.5.0) | QT đổi họ tên của người có hồ sơ nối tài khoản ở hai pháp nhân, một hồ sơ đã nghỉ việc; người đó là trưởng phòng. Kiểm: e2e, test frontend | Mọi hồ sơ đang nối, Trưởng phòng và ô chọn người hiện họ tên mới mà không phải tải lại trang; hồ sơ của người khác không đổi; mỗi hồ sơ có một dòng Lịch sử thay đổi | PASS |
+| H64 | TASK-1419. FIN-01 QT-21 l, Bảng 4.4 dòng 2 (đặc tả v0.5.0) | Ghi sổ một bút toán, đổi tên, ghi bút toán thứ hai, đổi tên lần nữa, ghi bút toán thứ ba; có một bút toán nháp. Kiểm: e2e | Trang bút toán và dữ liệu máy chủ trả về cho sổ chi tiết: mỗi bút toán giữ họ tên lúc ghi sổ (màn hình Sổ chi tiết không có cột Nhân viên). Bút toán nháp hiện họ tên hiện tại, ghi sổ xong thì giữ họ tên lúc đó | PASS |
+| H65 | TASK-1419 | Hồ sơ đã lệch họ tên từ trước; chạy thử rồi chạy ghi lệnh cập nhật dữ liệu, bước `linked-employee-names`. Kiểm: e2e | Chạy thử chỉ liệt kê; chạy ghi thì hồ sơ lấy họ tên của tài khoản, có dòng nhật ký ghi người chạy; chứng từ đã ghi giữ họ tên cũ; chạy lại không đổi gì | PASS |
+| E51 | TASK-1419 | Sửa bút toán đã ghi sau khi đổi tên: giữ nhân viên cũ, đổi sang người khác, rồi đổi lại. Kiểm: e2e | Giữ nhân viên thì giữ họ tên lúc ghi; nhân viên vừa đặt vào thì lấy họ tên lúc sửa; bản cũ trong lịch sử bút toán giữ họ tên của nó | PASS |
+| E52 | TASK-1419 | Đảo bút toán sau khi đổi tên. Kiểm: e2e | Bút toán đảo mang họ tên lúc ghi nó; bút toán gốc không đổi | PASS |
+| E53 | TASK-1419 | Bút toán ghi trước khi nâng cấp, có cái đã sửa sau lần đổi tên cuối. Kiểm: e2e, chạy câu lệnh của migration | Hiện họ tên lúc ghi lần đầu; chạy lại không đổi dòng nào | PASS |
+| E54 | TASK-1419 | Nhân sự nối hồ sơ với tài khoản đúng lúc QT đổi tên tài khoản đó, cả hai thứ tự. Kiểm: e2e | Hai việc đều xong, hồ sơ mang họ tên mới | PASS |
+| E55 | TASK-1419 | Lưu mà không đổi họ tên; lưu bị từ chối vì người khác đã sửa. Kiểm: e2e | Hồ sơ không đổi, không có dòng nhật ký của hồ sơ | PASS |
+| E56 | TASK-1419 | Bảng lương nhập từ tệp: ghi sổ, đổi tên, rồi hủy. Kiểm: e2e | Danh sách, bút toán và bản lưu khi hủy giữ họ tên lúc ghi; bản nháp của lần nhập sau hiện họ tên hiện tại | PASS |
+| E57 | TASK-1419, FIN-21 (nhật ký giữ 10 năm) | Xóa nhật ký hết hạn lưu khi có bút toán đang dựa vào dòng đổi tên. Kiểm: e2e | Việc xóa chạy được, không bút toán nào bị sửa, bút toán vẫn mở được | PASS |
+| E58 | TASK-1419 | Việc nền 00:00 gỡ vai trò của người vừa nghỉ ở một pháp nhân đúng lúc QT đổi tên người đó. Kiểm: e2e | Việc nền chờ đổi tên xong rồi làm tiếp, không bên nào báo lỗi | PASS |
+| E59 | TASK-1419 | Bút toán ghi trước khi nâng cấp, lần sửa sau đổi sang nhân viên khác, người đó đổi tên nhiều lần. Kiểm: e2e, chạy câu lệnh của migration | Hiện họ tên lúc người đó được đặt vào bút toán; giá trị còn sót của nhân viên cũ được sửa; chạy lại không đổi dòng nào | PASS |
+| E60 | TASK-1419. FIN-01 QT-21 l | Nhân sự mở biểu mẫu sửa hồ sơ, QT đổi họ tên tài khoản, Nhân sự bấm Lưu. Kiểm: e2e | Bị từ chối vì hồ sơ đã đổi (409); hồ sơ giữ họ tên mới, không ô nào bị ghi đè | PASS |
+| E61 | TASK-1419 | Đổi thành họ tên 200 ký tự có mã HTML, dấu nháy, `%`, `_`; ghi bút toán; đổi tên lần nữa. Kiểm: e2e | Hồ sơ và bút toán giữ nguyên từng ký tự đã gõ | PASS |
 | E41 | TASK-1360. Ô Xem đổi giữa phiên (L-001) | TGĐ-M đang mở danh sách hẹp; quản trị viên tại Hoàn Long bật ô Xem FIN-01 cho vai trò Người lập phiếu; TGĐ-M đọc lại danh sách bằng phiên đang mở; ô đó bị tắt lại; TGĐ-M đọc lại lần nữa. Kiểm: e2e | Lần đọc sau khi bật trả danh sách đầy đủ của Mindra (có QC, N); lần đọc sau khi tắt trả lại danh sách hẹp, không 403; không lần nào có dòng Bị từ chối | PASS |
 | E42 | TASK-1360. QT-10a f "từ bất kỳ pháp nhân đang làm việc nào" | Tổng giám đốc Hoàn Long giữ thêm Người lập phiếu ở công ty X đang ngừng hoạt động và đang làm việc ở X; mở danh sách, mở trang của A1. Kiểm: e2e | Danh sách hẹp hiện như H41; trang chi tiết của A1 mở được và có nút Khóa khẩn | PASS |
 | E43 | TASK-1360. Bảng 3.8 chia trang 50 dòng | Có đúng 50 tài khoản quản trị, rồi 51; ngoài ra có hơn 50 người dùng thường. TGĐ-M mở danh sách, sang trang 2. Kiểm: e2e | 50: một trang, tổng 50; 51: trang đầu 50 dòng, tổng 51, trang 2 có 1 dòng; tổng số và số trang không tính người dùng thường | PASS |
@@ -260,6 +326,16 @@ Coverage của phần sửa sai sót khi code trong TASK-1360 (H41 đến H46, E
 
 ## Ảnh chụp
 
+TASK-1419, chạy trên ứng dụng thật (Chrome) ngày 2026-12-29, dữ liệu thử:
+
+- artifacts/H63-buoc-1-doi-ho-ten.png, artifacts/H63-buoc-2-nguoi-dung-ten-moi.png: H63, quản trị viên đổi họ tên "Trưởng bộ phận kinh doanh" thành "Trần Minh Khoa" ở hộp Sửa người dùng, rồi lưu.
+- artifacts/H63-buoc-3-danh-sach-nhan-vien.png, artifacts/H63-buoc-4-ho-so-ten-moi.png, artifacts/H63-buoc-5-lich-su-ho-so.png: H63, danh sách và hồ sơ nhân viên hiện họ tên mới; Lịch sử thay đổi có dòng họ tên cũ và mới.
+- artifacts/H63-buoc-6-o-chon-truong-phong.png: H63, ô chọn Trưởng phòng hiện họ tên mới.
+- artifacts/H64-buoc-1-but-toan-truoc-khi-doi.png: H64, bút toán ghi trước khi đổi vẫn hiện "Trưởng bộ phận kinh doanh".
+- artifacts/H64-buoc-2-but-toan-sau-khi-doi.png: H64, bút toán ghi sau khi đổi hiện "Trần Minh Khoa".
+- artifacts/H64-buoc-3-so-chi-tiet.png: H64, sổ chi tiết tài khoản 141 có cả hai bút toán. Màn hình này không có cột Nhân viên; họ tên lúc ghi nằm trong dữ liệu máy chủ trả về, kiểm bằng e2e và bằng lời gọi API trên ứng dụng thật.
+- artifacts/E60-buoc-1-nhan-su-dang-sua.png, artifacts/E60-buoc-2-bi-tu-choi.png, artifacts/E60-buoc-3-ho-so-giu-ten-moi.png: E60, Nhân sự lưu biểu mẫu mở từ trước lần đổi tên thì bị từ chối; hồ sơ giữ họ tên mới, chức danh không bị ghi.
+
 TASK-1358, chạy 2026-12-25:
 
 - artifacts/H33-buoc-1-the-thong-tin.png, artifacts/H33-buoc-2-the-lich-su.png: H33 và H34 đến H38, hai thẻ, bảng năm cột với đủ các loại dòng.
@@ -274,6 +350,8 @@ TASK-1358, chạy 2026-12-25:
 - artifacts/R33-buoc-1-khung-loi.png: R33, khung lỗi có nút Tải lại.
 
 ## Ghi chú kết quả
+
+TASK-1419, chạy 2026-12-29: H63 đến H65, E51 đến E61, 14 PASS; X1 của `../TC-lien-story.md` PASS. Kiểm bằng unit test, e2e với cơ sở dữ liệu thật và test frontend; H63, H64, E60 đã xem trên ứng dụng thật (mục Ảnh chụp). Họ tên lúc ghi lấy từ nhật ký truy cập, lưu 10 năm (QT-49): dòng đổi tên hết hạn bị xóa thì chứng từ ghi trước lần đổi đó hiện họ tên kế tiếp.
 
 TASK-1409, chạy 2026-12-28: H59, H60, 2 PASS. Kiểm bằng e2e với cơ sở dữ liệu thật và test frontend; hộp khóa của H59 đã xem trên ứng dụng thật.
 
