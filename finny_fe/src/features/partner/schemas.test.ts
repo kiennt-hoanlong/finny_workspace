@@ -2,7 +2,9 @@ import {
   EPartnerKind,
   PARTNER_CODE_MAX_LENGTH,
   PARTNER_CONTACT_NAME_MAX_LENGTH,
+  PARTNER_GROUPS_MAX,
   PARTNER_IDENTITY_NO_MAX_LENGTH,
+  PARTNER_NOTE_MAX_LENGTH,
   PARTNER_SHORT_NAME_MAX_LENGTH,
 } from '@finny/shared';
 
@@ -36,6 +38,8 @@ const VALUES: TPartnerFormValues = {
   contactName: '',
   receivableCreditDays: '',
   payableCreditDays: '',
+  groups: [],
+  note: '',
 };
 
 /** A person being edited: the tax code and the ID number came masked (QT-34 a). */
@@ -75,6 +79,11 @@ describe('partnerFormSchema', () => {
       address: '  12 Láng Hạ ',
       email: ' ketoan@anphat.vn ',
       payableCreditDays: ' 30 ',
+      groups: [
+        { id: 'pg-dv', code: 'DV', name: 'Dịch vụ' },
+        { id: 'pg-vt', code: 'VT', name: 'Vật tư xây dựng' },
+      ],
+      note: ' Chỉ nhận chuyển khoản ',
     });
 
     // Strict: a key the backend does not know, as the fields only the form uses, gives a 400.
@@ -95,6 +104,8 @@ describe('partnerFormSchema', () => {
       contactName: null,
       receivableCreditDays: null,
       payableCreditDays: 30,
+      groupIds: ['pg-dv', 'pg-vt'],
+      note: 'Chỉ nhận chuyển khoản',
     });
   });
 
@@ -132,6 +143,28 @@ describe('partnerFormSchema', () => {
     ).toEqual({
       shortName: 'partner:form.error.tooLong',
       contactName: 'partner:form.error.tooLong',
+    });
+  });
+
+  it('takes up to 20 groups and a note of 1,000 characters (table 4.2, fields 18 and 19)', () => {
+    const groupsOf = (count: number) =>
+      Array.from({ length: count }, (_, index) => ({
+        id: `pg-${index}`,
+        code: `N${index}`,
+        name: `Nhóm ${index}`,
+      }));
+    const full = {
+      ...VALUES,
+      groups: groupsOf(PARTNER_GROUPS_MAX),
+      note: 'x'.repeat(PARTNER_NOTE_MAX_LENGTH),
+    };
+
+    expect(partnerFormSchema.parse(full).groupIds).toHaveLength(PARTNER_GROUPS_MAX);
+    expect(
+      getMessages({ ...full, groups: groupsOf(PARTNER_GROUPS_MAX + 1), note: `${full.note}x` }),
+    ).toEqual({
+      groups: 'partner:form.error.tooManyGroups',
+      note: 'partner:form.error.tooLong',
     });
   });
 

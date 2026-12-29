@@ -256,6 +256,11 @@
     "contactNamePlaceholder": "Full name of the contact person",
     "receivableCreditDays": "Receivable",
     "payableCreditDays": "Payable",
+    "groupsPlaceholder": "Pick groups",
+    "groupsHint": "Pick one or more groups",
+    "groupsEmpty": "No partner group yet. Someone with Edit rights can add groups with the Partner groups button of the partner directory",
+    "groupGone": "{{group}} (no longer in the catalog)",
+    "notePlaceholder": "A note for the accountants",
     "cancel": "Cancel",
     "save": "Save",
     "saving": "Saving…",
@@ -273,6 +278,8 @@
       "roleRequired": "No role is picked. Pick Is a customer, Is a supplier or both",
       "internalCompanyRequired": "The matching company is missing. Pick it",
       "companyUnavailable": "This company is no longer active. Pick another company",
+      "tooManyGroups": "A partner can be in up to {{max}} groups. Take some out",
+      "groupUnavailable": "A partner group you picked is no longer in the catalog. Pick again",
       "identityLocked": "This partner has posted entries, so its tax code, its type and the Foreign box can no longer change. If they are wrong, add a new partner with the right details, then merge this one into it"
     }
   },

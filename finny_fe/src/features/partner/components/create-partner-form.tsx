@@ -1,3 +1,5 @@
+import { useEffect } from 'react';
+
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router';
 
@@ -26,12 +28,16 @@ export const CreatePartnerForm = () => {
   const toast = usePartnerToast();
   const isMounted = useIsMounted();
   const { form, submit, isCheckingCode } = useCreatePartnerForm();
+  const { setFocus } = form;
   const leaving = useFormLeave({
     isDirty: form.formState.isDirty,
     onClose: () => {
       void navigate(PARTNERS_PATH);
     },
   });
+
+  // UC 4.2 step 2: the first box has the cursor as the form opens.
+  useEffect(() => setFocus('code'), [setFocus]);
 
   const openPartner = ({ id }: Pick<IPartner, 'id'>): void => {
     leaving.release();

@@ -7,7 +7,9 @@ import {
   PARTNER_CONTACT_NAME_MAX_LENGTH,
   PARTNER_CREDIT_DAYS_MAX,
   PARTNER_EMAIL_MAX_LENGTH,
+  PARTNER_GROUPS_MAX,
   PARTNER_NAME_MAX_LENGTH,
+  PARTNER_NOTE_MAX_LENGTH,
   PARTNER_PHONE_MAX_LENGTH,
   PARTNER_SHORT_NAME_MAX_LENGTH,
 } from '@finny/shared';
@@ -21,6 +23,7 @@ import { PartnerCodeField } from './partner-code-field';
 import { PartnerCreditDaysField } from './partner-credit-days-field';
 import { PartnerFlagFields } from './partner-flag-fields';
 import styles from './partner-form.module.css';
+import { PartnerGroupsField } from './partner-groups-field';
 import { PartnerInternalCompanyField } from './partner-internal-company-field';
 import { PartnerTaxFields } from './partner-tax-fields';
 import { PartnerTextField } from './partner-text-field';
@@ -149,6 +152,21 @@ export const PartnerFormFields = ({ form, isCodeLocked }: IPartnerFormFieldsProp
         id={`${id}-credit-days`}
         payable={getFieldState('payableCreditDays', PARTNER_CREDIT_DAYS_MAX)}
         receivable={getFieldState('receivableCreditDays', PARTNER_CREDIT_DAYS_MAX)}
+      />
+      <PartnerGroupsField
+        form={form}
+        id={`${id}-groups`}
+        {...getFieldState('groups', PARTNER_GROUPS_MAX)}
+      />
+      <PartnerTextField
+        autoComplete="off"
+        fieldClassName={styles.wide}
+        id={`${id}-note`}
+        label={t('field.note')}
+        maxLength={PARTNER_NOTE_MAX_LENGTH}
+        placeholder={t('form.notePlaceholder')}
+        {...getFieldState('note')}
+        {...register('note')}
       />
     </div>
   );

@@ -204,6 +204,19 @@ const saveIntoSupplementQuestion = async () => {
 beforeAll(stubModalDialogs);
 
 describe('CreatePartnerForm', () => {
+  it('opens with the cursor in its first box, the code, and "Tổ chức" picked (UC 4.2 step 2)', async () => {
+    renderWithProviders(<CreatePartnerForm />, { locale: 'vi' });
+
+    const code = screen.getByLabelText('Mã đối tác');
+    await waitFor(() => expect(code).toHaveFocus());
+    expect(code).toHaveValue('');
+    expect(code).toHaveAttribute(
+      'placeholder',
+      'Để trống để tự cấp, hoặc gõ mã đang dùng bên MISA',
+    );
+    expect(screen.getByRole('combobox', { name: 'Loại đối tác' })).toHaveTextContent('Tổ chức');
+  });
+
   it('marks every required box left empty, says why at the first one, and sends nothing (5a)', async () => {
     const requests = answerPartners();
     const { router } = renderWithProviders(<CreatePartnerForm />);
@@ -488,6 +501,8 @@ describe('CreatePartnerForm', () => {
         contactName: null,
         receivableCreditDays: null,
         payableCreditDays: null,
+        groupIds: [],
+        note: null,
       },
     ]);
   });

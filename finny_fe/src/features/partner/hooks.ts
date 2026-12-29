@@ -13,6 +13,7 @@ import {
   partnerKeys,
   partnerMergeSuggestionKeys,
 } from './queries';
+import { readGroupsAfterRefusal } from './use-partner-groups';
 
 import type { IPartner, ISavedPartner, IUpdatePartnerInput } from '@finny/shared';
 
@@ -70,6 +71,7 @@ export const useUpdatePartnerMutation = (
       [partnerKeys.detail(id), partnerKeys.histories(id)].forEach((queryKey) => {
         void queryClient.invalidateQueries({ queryKey, refetchType });
       });
+      readGroupsAfterRefusal(queryClient, error);
     },
   });
 };

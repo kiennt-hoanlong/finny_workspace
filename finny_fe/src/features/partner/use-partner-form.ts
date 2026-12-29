@@ -36,6 +36,8 @@ const EMPTY_PARTNER_FORM: TPartnerFormValues = {
   contactName: '',
   receivableCreditDays: '',
   payableCreditDays: '',
+  groups: [],
+  note: '',
 };
 
 type TPartnerFormResolver = Resolver<TPartnerFormValues, unknown, TPartnerFormInput>;
@@ -111,7 +113,7 @@ interface IPartnerFieldError {
   message: string;
 }
 
-/** Refusals of the backend about one box of the form (UC 4.2 5a, 5c, 5d; QT-06), and its text. */
+/** Refusals of the backend about one box of the form (UC 4.2 5a, 5c, 5d; QT-06, 35), and its text. */
 const PARTNER_FIELD_ERRORS: IPartnerFieldError[] = [
   { code: EApiErrorCode.PartnerCodeTaken, field: 'code', message: CODE_TAKEN },
   {
@@ -128,6 +130,11 @@ const PARTNER_FIELD_ERRORS: IPartnerFieldError[] = [
     code: EApiErrorCode.PartnerCompanyUnavailable,
     field: 'internalCompanyId',
     message: 'partner:form.error.companyUnavailable',
+  },
+  {
+    code: EApiErrorCode.PartnerGroupUnavailable,
+    field: 'groups',
+    message: 'partner:form.error.groupUnavailable',
   },
 ];
 

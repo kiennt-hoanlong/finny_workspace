@@ -87,6 +87,7 @@ describe('EditPartnerForm', () => {
       contactName: 'Ms Lan',
       receivableCreditDays: 15,
       payableCreditDays: 30,
+      note: 'Transfers only',
     };
     renderWithProviders(<EditPartnerForm partner={partner} />);
 
@@ -110,6 +111,10 @@ describe('EditPartnerForm', () => {
     expect(screen.getByLabelText('Contact person')).toHaveValue('Ms Lan');
     expect(screen.getByLabelText('Receivable')).toHaveValue('15');
     expect(screen.getByLabelText('Payable')).toHaveValue('30');
+    expect(screen.getByRole('combobox', { name: 'Partner groups' })).toHaveTextContent(
+      'VPP Office supplies',
+    );
+    expect(screen.getByLabelText('Note')).toHaveValue('Transfers only');
     expect(screen.getByLabelText('The partner is abroad')).not.toBeChecked();
     expect(screen.getByLabelText('The partner is another company of the group')).not.toBeChecked();
     expect(screen.queryByLabelText('ID number')).not.toBeInTheDocument();
@@ -153,6 +158,8 @@ describe('EditPartnerForm', () => {
           contactName: 'Ms Lan',
           receivableCreditDays: null,
           payableCreditDays: 30,
+          groupIds: partnerFixture.groups.map(({ id }) => id),
+          note: null,
           expectedUpdatedAt: '2026-01-01T00:00:00.000Z',
         },
       },

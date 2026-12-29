@@ -41,12 +41,14 @@ import {
   PARTNER_EMAIL_MAX_LENGTH,
   PARTNER_GROUP_CODE_MAX_LENGTH,
   PARTNER_GROUP_NAME_MAX_LENGTH,
+  PARTNER_GROUPS_MAX,
   PARTNER_IDENTITY_NO_MAX_LENGTH,
   PARTNER_IDENTITY_NO_PATTERN,
   PARTNER_IMPORT_SKIP_REASON_MAX_LENGTH,
   PARTNER_MERGE_REJECT_REASON_MAX_LENGTH,
   PARTNER_MERGE_VERIFICATION_NOTE_MAX_LENGTH,
   PARTNER_NAME_MAX_LENGTH,
+  PARTNER_NOTE_MAX_LENGTH,
   PARTNER_PAYABLE_ACCOUNT_PATTERN,
   PARTNER_PHONE_MAX_LENGTH,
   PARTNER_RECEIVABLE_ACCOUNT_PATTERN,
@@ -661,6 +663,11 @@ const composePartnerFormSchema = (masks: IPartnerFormMasks) =>
       contactName: optionalText(PARTNER_CONTACT_NAME_MAX_LENGTH),
       receivableCreditDays: creditDays(RECEIVABLE_DAYS),
       payableCreditDays: creditDays(PAYABLE_DAYS),
+      /** With their names: a group deleted since it was picked is still named, to be taken out. */
+      groups: z
+        .array(codedRefSchema)
+        .max(PARTNER_GROUPS_MAX, { error: 'partner:form.error.tooManyGroups' }),
+      note: optionalText(PARTNER_NOTE_MAX_LENGTH),
     })
     .superRefine((form, ctx) => {
       const addIssue = (path: keyof typeof form, message: string | undefined): void => {
@@ -687,9 +694,11 @@ const composePartnerFormSchema = (masks: IPartnerFormMasks) =>
         isInternal,
         internalCompanyId,
         savedInternalCompany,
+        groups,
         ...fields
       }) => ({
         ...fields,
+        groupIds: groups.map(({ id }) => id),
         taxCode: taxCode || null,
         // Table 4.2, field 16: an organization keeps no ID number.
         identityNo: fields.kind === EPartnerKind.Individual ? identityNo || null : null,

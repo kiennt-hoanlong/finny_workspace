@@ -256,6 +256,11 @@
     "contactNamePlaceholder": "Họ tên người liên hệ",
     "receivableCreditDays": "Phải thu",
     "payableCreditDays": "Phải trả",
+    "groupsPlaceholder": "Chọn nhóm",
+    "groupsHint": "Chọn một hoặc nhiều nhóm",
+    "groupsEmpty": "Chưa có nhóm đối tác. Người có quyền Sửa thêm nhóm ở nút Nhóm đối tác của màn danh bạ",
+    "groupGone": "{{group}} (không còn trong danh mục)",
+    "notePlaceholder": "Ghi chú cho kế toán",
     "cancel": "Hủy",
     "save": "Lưu",
     "saving": "Đang lưu…",
@@ -273,6 +278,8 @@
       "roleRequired": "Chưa chọn tư cách. Hãy chọn Là khách hàng, Là nhà cung cấp hoặc cả hai",
       "internalCompanyRequired": "Chưa chọn Pháp nhân tương ứng. Hãy chọn Pháp nhân tương ứng",
       "companyUnavailable": "Pháp nhân này không còn hoạt động. Hãy chọn pháp nhân khác",
+      "tooManyGroups": "Nhóm đối tác tối đa {{max}} nhóm. Hãy bỏ bớt",
+      "groupUnavailable": "Nhóm đối tác đã chọn không còn trong danh mục. Hãy chọn lại",
       "identityLocked": "Đối tác đã có chứng từ ghi sổ nên không đổi được mã số thuế, loại đối tác và ô Nước ngoài. Nếu thông tin cũ sai, hãy thêm đối tác mới với thông tin đúng rồi gộp đối tác này vào"
     }
   },
