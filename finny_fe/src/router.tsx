@@ -117,7 +117,13 @@ export const routes: RouteObject[] = [
           {
             element: <SessionGate renderError={renderCheckError} />,
             errorElement: <RouteError />,
-            children: [{ path: CHANGE_PASSWORD_PATH, element: <ChangePasswordPage /> }],
+            children: [
+              {
+                // Its own: the guard of the frame is not above it, and never beside it.
+                element: <LeaveGuard />,
+                children: [{ path: CHANGE_PASSWORD_PATH, element: <ChangePasswordPage /> }],
+              },
+            ],
           },
           {
             element: <AppLayout />,
@@ -159,20 +165,18 @@ export const routes: RouteObject[] = [
                         ],
                       },
                       { path: APP_PATHS.payrollApprovals, element: <PayrollApprovalsPage /> },
-                      // FIN-01 UC 4.12.
+                      // FIN-01 UC 4.11 and 4.12.
+                      { path: APP_PATHS.roles, element: <RolesPage /> },
                       { path: APP_PATHS.accessReview, element: <AccessReviewPage /> },
                       { path: APP_PATHS.sessions, element: <SessionsPage /> },
                       // FIN-21 UC 4.9: open to a CEO and to whoever sent a request.
                       { path: APP_PATHS.ceoApprovals, element: <CeoApprovalsPage /> },
+                      // Needs no permission: every signed-in user has a profile (FIN-01 QT-33).
+                      { path: PROFILE_PATH, element: <ProfilePage /> },
                       { path: '*', element: <NotFoundPage /> },
                     ],
                   },
-                  // Out of `LeaveGuard`: these two ask by themselves.
-                  // FIN-01 UC 4.11.
-                  { path: APP_PATHS.roles, element: <RolesPage /> },
-                  // Needs no permission: every signed-in user has a profile (FIN-01 QT-33).
-                  { path: PROFILE_PATH, element: <ProfilePage /> },
-                  // FIN-13, out of `LeaveGuard` too: its forms do not call `release` yet before a save
+                  // FIN-13, out of `LeaveGuard`: its forms do not call `release` yet before a save
                   // leads to another page.
                   // The landing page of "Kế toán" (FIN-13 UC 4.7 bước 12).
                   { path: ACCOUNTING_PATH, element: <AccountingPage /> },

@@ -5,8 +5,7 @@ import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 
-import { APP_PATHS } from '@/constants';
-import { CHANGE_PASSWORD_PATH, LOGIN_PATH, PROFILE_PATH } from '@/features/auth';
+import { LOGIN_PATH } from '@/features/auth';
 import {
   ACCOUNTING_PATH,
   CASH_FLOW_PATH,
@@ -587,7 +586,6 @@ const UNGUARDED: Record<string, string[]> = {
     SUB_LEDGER_PATH,
     TRIAL_BALANCE_PATH,
   ],
-  'still ask by themselves': [APP_PATHS.roles, CHANGE_PASSWORD_PATH, PROFILE_PATH],
 };
 
 describe('every page of the app (US-08 E61, E75)', () => {
@@ -620,9 +618,9 @@ describe('every page of the app (US-08 E61, E75)', () => {
 describe('a save that opens another page (US-08 E75; FIN-03 TC-01 H15)', () => {
   it.each([...FIN03_LEADS_AWAY, ...FIN01_LEADS_AWAY])(
     '$name: goes there, never held back',
-    async ({ route, permissions, serve, fill, save, lands }) => {
+    async ({ route, permissions, user, serve, fill, save, lands }) => {
       serve?.();
-      const { router } = renderFin02App({ routes, route, history: [CATALOGS], permissions });
+      const { router } = renderFin02App({ routes, route, history: [CATALOGS], permissions, user });
       await fill();
       const states: string[] = [];
       router.subscribe(({ blockers }) => blockers.forEach(({ state }) => states.push(state)));

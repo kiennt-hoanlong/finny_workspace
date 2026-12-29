@@ -12,6 +12,7 @@ import {
   letAddressGo,
   releaseUnsavedChanges,
   useHasUnsavedChanges,
+  useLeaveWords,
   useReleaseOfUnsavedChanges,
 } from '@/lib';
 
@@ -54,7 +55,7 @@ const useAddressGap = (): (() => number) => {
 /**
  * Around the pages of the app (`router.tsx` names those that are not under it): leaving one with
  * unsaved input by the menu, a link, Back or Forward asks MSG-CHUNG-37 (FIN-01 mục 6 dòng 19 g;
- * FIN-02 mục 2.3 dòng 8). The one blocker for all of them, whatever number of forms is open: React Router asks only the blocker
+ * FIN-02 mục 2.3 dòng 8), or the words of the form itself. The one blocker for all of them, whatever number of forms is open: React Router asks only the blocker
  * registered last, so a page or a dialog under this has none of its own. Nobody is asked when
  * the session has ended, as it leaves the cache before the login page opens. A save that ends
  * while the question is open closes it, and the user goes where they were going. The page keeps
@@ -63,6 +64,7 @@ const useAddressGap = (): (() => number) => {
 export const LeaveGuard = () => {
   const queryClient = useQueryClient();
   const isUnsaved = useHasUnsavedChanges();
+  const words = useLeaveWords();
   const navigate = useNavigate();
   const getAddressGap = useAddressGap();
   /** Goes on with what was asked about. Held here: a save may ask for a page of its own meanwhile. */
@@ -132,6 +134,7 @@ export const LeaveGuard = () => {
         isOpen={blocker.state === 'blocked' && isUnsaved}
         onLeave={handleLeave}
         onStay={handleStay}
+        words={words}
       />
     </>
   );

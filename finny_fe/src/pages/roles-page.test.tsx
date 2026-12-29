@@ -9,6 +9,7 @@ import {
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { delay, http, HttpResponse } from 'msw';
+import { Route, Routes } from 'react-router';
 
 import {
   composeRoleMatrixFixture,
@@ -19,11 +20,21 @@ import {
   sessionUserFixture,
 } from '@/test-utils';
 
+import { LeaveGuard } from './leave-guard';
 import { RolesPage } from './roles-page';
 
 import type { IRoleMatrixPreview, ISaveRoleMatrixInput } from '@finny/shared';
 
 const VIEWER = [composePermissionCode(EAuditModule.Fin01, EPermissionAction.View)];
+
+/** The page under the question of the app about unsaved input, as the router places it. */
+const GuardedRolesPage = () => (
+  <Routes>
+    <Route element={<LeaveGuard />}>
+      <Route element={<RolesPage />} path="*" />
+    </Route>
+  </Routes>
+);
 
 const renderPage = async (canEdit = true) => {
   server.use(
@@ -32,7 +43,7 @@ const renderPage = async (canEdit = true) => {
     ),
     http.get('*/api/backend/roles', () => HttpResponse.json({ ...roleMatrixPageFixture, canEdit })),
   );
-  const view = renderWithProviders(<RolesPage />, { locale: 'vi', route: '/system/roles' });
+  const view = renderWithProviders(<GuardedRolesPage />, { locale: 'vi', route: '/system/roles' });
   await screen.findByRole('heading', { level: 1, name: 'Vai trò và quyền' });
   return view;
 };
@@ -208,6 +219,7 @@ describe('RolesPage', () => {
     const grid = await selectRole('Quản lý');
     await userEvent.click(cellBox(grid, 'Tạo', 'Danh bạ đối tác'));
     await userEvent.click(screen.getByRole('button', { name: 'Hủy' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Vẫn rời đi' }));
     expect(cellBox(grid, 'Tạo', 'Danh bạ đối tác')).not.toBeChecked();
     expect(screen.queryByText(/ô chưa lưu/)).not.toBeInTheDocument();
   });
@@ -439,6 +451,7 @@ describe('RolesPage', () => {
       await waitForReads(matrix, reads + 1);
 
       await userEvent.click(screen.getByRole('button', { name: 'Hủy' }));
+      await userEvent.click(await screen.findByRole('button', { name: 'Vẫn rời đi' }));
       await switchCell();
       await saveMatrix();
 

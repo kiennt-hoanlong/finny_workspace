@@ -1,10 +1,10 @@
 import { useMemo, useState } from 'react';
 
 import { useQueryClient } from '@tanstack/react-query';
-import { useBlocker } from 'react-router';
+import { useTranslation } from 'react-i18next';
 
-import { LOGIN_PATH, usePasswordConfirmation } from '@/features/auth';
-import { hasUnsavedChanges, useUnsavedChanges } from '@/lib';
+import { usePasswordConfirmation } from '@/features/auth';
+import { useUnsavedChanges } from '@/lib';
 
 import { saveRoleMatrix } from './api';
 import { composeCellKey, hasErrorText, toggleCell } from './format';
@@ -18,7 +18,8 @@ import type {
   IRoleMatrixPreview,
   IRoleMatrixSaved,
 } from '@finny/shared';
-import type { BlockerFunction } from 'react-router';
+
+import type { ILeaveWords } from '@/lib';
 
 import type { TCellChanges } from './types';
 
@@ -37,27 +38,27 @@ interface IMatrixDraft {
 const NO_DRAFT: IMatrixDraft = { changes: NO_CHANGES, version: 0 };
 
 /**
- * Leaving asks first while the matrix, or the form of the role over it, holds something not saved:
- * the router knows one blocker at a time, so this one answers for both. The way to the login page
- * is free: the session has ended there, and nothing can be saved any more (4.1 bước 6a).
- */
-const isLeavingBlocked: BlockerFunction = ({ nextLocation }) =>
-  nextLocation.pathname !== LOGIN_PATH && hasUnsavedChanges();
-
-/**
  * The matrix of one role while it is edited (FIN-01 UC 4.11, steps 2 to 6): the cells switched
- * and not saved, the summary shown before the password, the save, and the question of 5a when
- * the user leaves with cells not saved.
+ * and not saved, the summary shown before the password, the save, and the words of 5a, which count
+ * the cells, for whoever asks when the user leaves with cells not saved: `LeaveGuard`, or the page
+ * when another role is chosen.
  */
-export const useRoleMatrixEditor = (role: ECompanyRole) => {
+export const useRoleMatrixEditor = (role: ECompanyRole, roleName: string) => {
+  const { t } = useTranslation('role');
   const queryClient = useQueryClient();
   const matrixQuery = useRoleMatrixQuery(role);
   const [{ changes, version }, setDraft] = useState(NO_DRAFT);
   const [preview, setPreview] = useState<IRoleMatrixPreview | null>(null);
   const [saved, setSaved] = useState<IRoleMatrixSaved | null>(null);
   const isDirty = changes.size > 0;
-  useUnsavedChanges(isDirty);
-  const blocker = useBlocker(isLeavingBlocked);
+  const leaveWords: ILeaveWords = {
+    question: t('matrix.leave.title'),
+    consequence: t('matrix.leave.description', { count: changes.size, role: roleName }),
+    stayLabel: t('matrix.leave.stay'),
+    leaveLabel: t('matrix.leave.confirm'),
+    isDestructive: true,
+  };
+  useUnsavedChanges(isDirty, leaveWords);
   const cells = useMemo(
     () =>
       new Map(
@@ -94,7 +95,7 @@ export const useRoleMatrixEditor = (role: ECompanyRole) => {
     previewError: previewMutation.error,
     isPreviewing: previewMutation.isPending,
     save: { ...save, shouldShowError: hasErrorText(save.dialog.error) },
-    blocker,
+    leaveWords,
     toggle: (module: EAuditModule, action: EPermissionAction) => {
       setSaved(null);
       setDraft((draft) => ({

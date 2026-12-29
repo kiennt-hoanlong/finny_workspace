@@ -58,6 +58,7 @@ Coverage của phần giữ dữ liệu đang nhập 29/12/2026 (C4 đọc lại
 | Kỹ thuật | Đối tượng | Đã phủ | Case |
 | --- | --- | --- | --- |
 | Phụ thuộc lỗi | Đọc lại hỏng khi màn đã có dữ liệu; lần đọc đầu hỏng | 1/1 | R20 |
+| Rời biểu mẫu | Hủy, Esc, Back, Forward, menu, liên kết; đã nhập và chưa nhập; lưu xong rồi chuyển trang | 3/3 | H22, E16, E17 |
 
 | ID  | Nhánh | Điều kiện và thao tác | Kết quả mong đợi | Kết quả |
 | --- | ----- | --------------------- | ---------------- | ------- |
@@ -114,9 +115,12 @@ Coverage của phần giữ dữ liệu đang nhập 29/12/2026 (C4 đọc lại
 | H19 | Bước 2 | TASK-1369. A bấm chuột mở ô Pháp nhân mặc định. Kiểm: test frontend, app thật (danh sách pháp nhân do máy chủ trả đã có test e2e ở H04) | Dòng đầu là lựa chọn trống, chữ "Chọn pháp nhân", tiếp theo là Hoàn Long rồi Mindra theo mã; không có pháp nhân đang ngừng hoạt động và pháp nhân A không có vai trò; Mindra đang được đánh dấu chọn | PASS |
 | H20 | Bước 2, bước 3 | TASK-1369. Tiếp H19: A bấm chọn lựa chọn trống rồi bấm Lưu. Kiểm: test frontend, test e2e, app thật | Được lưu, pháp nhân mặc định của A thành trống và ô hiện chữ xám "Chọn pháp nhân"; chỉ hiện câu lưu thành công của Bảng 3.6, không có câu nào khác; nhật ký ghi trước là Mindra, sau là trống; pháp nhân đang làm việc của phiên không đổi | PASS |
 | H21 | QT-08 b | TASK-1369. Tiếp H20: A đăng xuất rồi đăng nhập lại. Kiểm: test e2e, app thật | A vào Hoàn Long, là pháp nhân đang hoạt động đầu tiên theo mã mà A có vai trò; không vào pháp nhân đang ngừng hoạt động dù mã đứng trước; không hiện câu nào về pháp nhân mặc định | PASS |
+| H22 | Mục 6 dòng 19 f, g (MSG-CHUNG-37); giữ dữ liệu đang nhập 29/12/2026 | Hồ sơ: sửa số điện thoại; menu, Back, F5; rồi Lưu và Back. Kiểm: test frontend, app thật (`fin01-leave.test.tsx`) | Hỏi, F5 hiện hộp của trình duyệt; đã lưu thì rời ngay | PENDING: chưa chạy trên Chrome; phần test đã PASS |
 | E13 | Bước 2 | TASK-1369. A chỉ dùng bàn phím: Tab tới ô Pháp nhân mặc định, Enter để mở, Home, Enter để chọn, rồi Tab tới nút Lưu và Enter. Kiểm: test frontend, app thật | Danh sách mở ở dòng Mindra; Home đưa tới lựa chọn trống; chọn xong ô hiện "Chọn pháp nhân", tiêu điểm vẫn ở ô; lưu được giá trị trống và hiện câu lưu thành công | PASS |
 | E14 | Bước 2 | TASK-1369. Pháp nhân mặc định của A đang trống (sau H20); A mở ô, chọn Mindra, bấm Lưu, rồi đăng nhập lại. Kiểm: test frontend, app thật | Lúc mở, lựa chọn trống đứng đầu và đang được đánh dấu chọn; lưu được Mindra; lần đăng nhập sau A vào Mindra | PASS |
 | E15 | Bước 2 | TASK-1369. Người chưa có vai trò ở pháp nhân nào mở ô Pháp nhân mặc định, sửa số điện thoại rồi bấm Lưu. Kiểm: test frontend | Danh sách chỉ có lựa chọn trống; số điện thoại được lưu, pháp nhân mặc định vẫn trống | PASS |
+| E16 | Mục 6 dòng 19 f, g (MSG-CHUNG-37); giữ dữ liệu đang nhập 29/12/2026 | Trang mật khẩu tạm đã gõ: Back, Ở lại; đổi thành công. Kiểm: test frontend, app thật (`fin01-leave.test.tsx`, `fin02-leave.test.tsx`) | Hỏi, chữ còn; đổi xong về đăng nhập, không hỏi | PENDING: chưa chạy trên Chrome; phần test đã PASS |
+| E17 | Mục 6 dòng 19 f, g (MSG-CHUNG-37); giữ dữ liệu đang nhập 29/12/2026 | Hộp Đổi mật khẩu đã gõ, Back giữa hai mục lịch sử cùng là Hồ sơ. Kiểm: test frontend (`fin01-leave.test.tsx`) | Hộp và chữ còn nguyên | PASS |
 
 ## Ảnh chụp
 
@@ -141,6 +145,6 @@ Phần bổ sung TASK-1369. Dữ liệu: người dùng A có vai trò ở Hoàn
 ## Ghi chú kết quả
 
 - H01: môi trường kiểm không có máy chủ gửi thư, nên chỉ kiểm được tin "mật khẩu đã đổi" đã vào hàng chờ gửi; nội dung mẫu thư do test tự động của máy chủ kiểm.
-- E10: kiểm thêm lịch sử có hai mục Hồ sơ của tôi liền nhau, Back đóng modal cả khi chưa nhập và đã nhập. F5 khi đã nhập bị trình duyệt giữ lại, dữ liệu còn nguyên.
+- E10: kiểm thêm lịch sử có hai mục Hồ sơ của tôi liền nhau, Back đóng modal cả khi chưa nhập và đã nhập (từ 29/12/2026, đã nhập thì modal ở lại nguyên vẹn, không hỏi: E17). F5 khi đã nhập bị trình duyệt giữ lại, dữ liệu còn nguyên.
 - R17: lỗi của máy chủ là giả lập; các case còn lại chạy trên máy chủ và cơ sở dữ liệu thật.
 - Kiểm thêm: bấm Esc nhiều lần khi đang gửi không đóng modal.

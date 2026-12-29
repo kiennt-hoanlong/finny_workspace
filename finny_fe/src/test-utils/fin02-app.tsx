@@ -14,6 +14,8 @@ import { server } from './msw/server';
 import type { IWorkingCompany, TPermissionCode } from '@finny/shared';
 import type { RouteObject } from 'react-router';
 
+import type { TAuthUser } from '@/features/auth';
+
 const { View, Create, Update, Delete } = EPermissionAction;
 
 interface IFin02AppOptions {
@@ -35,6 +37,8 @@ interface IFin02AppOptions {
   canViewLedger?: boolean;
   company?: IWorkingCompany;
   isAdministrator?: boolean;
+  /** What else the session says of the user, such as a temporary password. */
+  user?: Partial<TAuthUser>;
   /** Whether "Xác nhận của Tổng giám đốc" shows (FIN-21 4.9 bước 4). */
   isApprovalParticipant?: boolean;
 }
@@ -63,6 +67,7 @@ export const renderFin02App = ({
   canViewLedger = false,
   company = hoanLongFixture,
   isAdministrator = false,
+  user = {},
   isApprovalParticipant = false,
 }: IFin02AppOptions) => {
   // nuqs reads the search params of the window as well as the router's.
@@ -79,6 +84,7 @@ export const renderFin02App = ({
           ...permissions,
         ],
         isAdministrator,
+        ...user,
       }),
     ),
     http.get('*/api/backend/approvals/access', () =>
