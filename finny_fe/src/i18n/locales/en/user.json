@@ -33,6 +33,8 @@
       "lastLogin": "Last login",
       "status": "Status"
     },
+    "neverLoggedIn": "Never",
+    "temporaryPasswordUntil": "Temporary password expires at {{validUntil}}",
     "pagination": {
       "first": "First page",
       "previous": "Previous page",

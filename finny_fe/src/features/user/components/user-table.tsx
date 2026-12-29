@@ -4,7 +4,7 @@ import { Link } from 'react-router';
 import { cn, DataGrid, GridBody, GridCell, GridHead, GridHeaderCell, GridRow } from '@mindra-ui';
 
 import { getUserPath } from '../config';
-import { formatUserRoles, formatUserTime } from '../format';
+import { formatUserRoles, formatUserTime, formatValidUntil } from '../format';
 import { UserStatusBadge } from './user-status-badge';
 import styles from './user.module.css';
 
@@ -54,7 +54,16 @@ export const UserTable = ({ users, companyName, className }: IUserRowsProps) => 
             <GridCell className={styles.wideOnly}>{user.email}</GridCell>
             <GridCell className={styles.wideOnly}>{user.departmentName}</GridCell>
             <GridCell>{formatUserRoles(user.roles, tCommon)}</GridCell>
-            <GridCell className={styles.wideOnly}>{formatUserTime(user.lastLoginAt)}</GridCell>
+            <GridCell className={styles.wideOnly}>
+              {formatUserTime(user.lastLoginAt) || t('list.neverLoggedIn')}
+              {user.temporaryPasswordUntil ? (
+                <p className={cn(styles.cellNote, 'mindra-text-xs-regular')}>
+                  {t('list.temporaryPasswordUntil', {
+                    validUntil: formatValidUntil(user.temporaryPasswordUntil),
+                  })}
+                </p>
+              ) : null}
+            </GridCell>
             <GridCell type="status">
               <UserStatusBadge status={user.status} />
             </GridCell>

@@ -13,6 +13,7 @@ import {
   composeSearchPattern,
   computeUserActions,
   EMAIL_PROTECTED_ROLES,
+  findWaitingPasswordEnd,
 } from './user-admin.rules';
 import { IUserDetailView, IUserListItemView } from './user-admin.view';
 import { UserAffiliationsService } from './user-affiliations.service';
@@ -30,6 +31,8 @@ const LIST_ITEM_SELECT = (companyId: string) =>
     name: true,
     email: true,
     lastLoginAt: true,
+    mustChangePassword: true,
+    tempPasswordUntil: true,
     companyRoles: {
       where: { companyId },
       orderBy: { roleDefinition: { sortOrder: 'asc' } },
@@ -239,11 +242,16 @@ export class UserDirectoryService {
       if (!found) {
         return [];
       }
-      const { companyRoles, employees, ...user } = found;
+      const { companyRoles, employees, mustChangePassword, tempPasswordUntil, ...user } = found;
       return [
         {
           ...user,
           status,
+          temporaryPasswordUntil: findWaitingPasswordEnd({
+            status,
+            mustChangePassword,
+            tempPasswordUntil,
+          }),
           departmentName: employees[0]?.department.name ?? null,
           roles: companyRoles.map(({ role, roleDefinition }) => ({
             role,

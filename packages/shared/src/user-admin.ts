@@ -27,6 +27,11 @@ export interface IUserListItem {
   departmentName: string | null;
   roles: IUserRoleLabel[];
   lastLoginAt: string | null;
+  /**
+   * When the temporary password still waiting to be used stops working, past or not; `null` when
+   * none is waiting. A locked account has none: an unlock sends a new one.
+   */
+  temporaryPasswordUntil: string | null;
   status: EUserAccountStatus;
 }
 

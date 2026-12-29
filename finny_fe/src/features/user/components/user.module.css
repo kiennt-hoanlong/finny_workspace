@@ -54,8 +54,23 @@
   display: none;
 }
 
+/* A grid keeps its cells to one line; here that pushed the last column, the status, out of the card
+   at 1280px. */
+.table th,
+.table td {
+  white-space: normal;
+}
+
 .table td {
   overflow-wrap: anywhere;
+}
+
+/* A line under the value of a cell. As wide as the header of its column: on one line it would take
+   the room the emails need. */
+.cellNote {
+  max-width: 11rem;
+  margin: 0;
+  color: var(--mindra-muted-foreground);
 }
 
 .nameLink {

@@ -38,6 +38,8 @@ export const userListItemSchema = z.object({
   departmentName: z.string().nullable(),
   roles: z.array(userRoleLabelSchema),
   lastLoginAt: z.string().nullable(),
+  // The backend release before this one does not send it.
+  temporaryPasswordUntil: z.string().nullable().default(null),
   status: z.enum(EUserAccountStatus),
 }) satisfies z.ZodType<IUserListItem>;
 

@@ -104,12 +104,44 @@ describe('UserList', () => {
     expect(screen.getByText('1 – 2')).toBeInTheDocument();
   });
 
-  it('leaves the last login empty for someone who never logged in, and names each status', async () => {
+  it('says who never logged in, and names each status (H58)', async () => {
     renderList();
     const row = (await findNameLink('Thành Be')).closest('tr');
     const cells = within(row as HTMLElement).getAllByRole('cell');
-    expect(cells[4]).toHaveTextContent(/^$/);
+    expect(cells[4]).toHaveTextContent(/^Chưa có$/);
     expect(cells[5]).toHaveTextContent('Đã khóa');
+  });
+
+  it('says when a temporary password still to be used stops working (H58)', async () => {
+    const temporaryPasswordUntil = '2026-12-24T09:47:00.000Z';
+    renderList('', {
+      ...userPageFixture,
+      items: [
+        { ...userListItemFixture, lastLoginAt: null, temporaryPasswordUntil },
+        { ...userListItemFixture, id: 'u-back', name: 'Đã từng vào', temporaryPasswordUntil },
+      ],
+    });
+    const lastLoginOf = async (name?: string): Promise<HTMLElement | undefined> => {
+      const row = (await findNameLink(name)).closest('tr');
+      return within(row as HTMLElement).getAllByRole('cell')[4];
+    };
+
+    expect(await lastLoginOf()).toHaveTextContent(
+      /^Chưa có\s*Mật khẩu tạm hết hạn lúc 16:47 24\/12\/2026$/,
+    );
+    expect(await lastLoginOf('Đã từng vào')).toHaveTextContent(
+      /^12\/01\/2027 08:02\s*Mật khẩu tạm hết hạn lúc 16:47 24\/12\/2026$/,
+    );
+  });
+
+  it('still lists users answered by the backend before the end of passwords was sent (H58)', async () => {
+    const { temporaryPasswordUntil: _end, ...older } = userListItemFixture;
+    renderList('', { ...userPageFixture, items: [older as IUserListItem] });
+
+    const row = (await findNameLink()).closest('tr');
+    expect(within(row as HTMLElement).getAllByRole('cell')[4]).toHaveTextContent(
+      /^12\/01\/2027 08:02$/,
+    );
   });
 
   it('shows a temporary lock as its own status', async () => {

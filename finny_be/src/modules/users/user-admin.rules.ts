@@ -78,3 +78,18 @@ export const hasValidTemporaryPassword = (
   account.mustChangePassword &&
   account.tempPasswordUntil !== null &&
   account.tempPasswordUntil.getTime() > now.getTime();
+
+/**
+ * When the temporary password an account still waits to use stops working (FIN-01 UC 4.4, step 1 of
+ * "view"), past or not. A locked account waits for none: an unlock sends a new one (Bảng 3.7).
+ */
+export const findWaitingPasswordEnd = ({
+  status,
+  mustChangePassword,
+  tempPasswordUntil,
+}: {
+  status: EUserAccountStatus;
+  mustChangePassword: boolean;
+  tempPasswordUntil: Date | null;
+}): Date | null =>
+  mustChangePassword && status !== EUserAccountStatus.Locked ? tempPasswordUntil : null;
