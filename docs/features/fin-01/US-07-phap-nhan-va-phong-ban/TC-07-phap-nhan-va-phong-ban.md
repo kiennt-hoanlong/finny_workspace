@@ -1,4 +1,4 @@
-Last run: 2026-12-29 (H120, H121, E120 đến E122, R120, R121 của TASK-1468); 2026-12-29 (rà soát đủ trường hợp 29/12/2026: E37, E38, E83, R46, R47, chạy bằng test frontend; giữ dữ liệu đang nhập 29/12/2026: case mới ở bảng coverage cùng tên, chạy bằng test frontend và trên Chrome, theo cột Kết quả). Trước đó: 2026-12-28 (rà soát 28/12/2026: ô ngày không hợp lệ, case mới E31; hai người sửa cùng lúc, case mới E32, E33). Trước đó: 2026-12-25 (H33 đến H35, E25 đến E28, R40, R41 của TASK-1358). Các case khác chạy 2026-12-10, trừ H36, H37, E29, E30 của PR #196 chạy 2026-12-28
+Last run: 2026-12-29 (H122: chữ mặc định của ô chọn; chụp lại ảnh H120, H121); 2026-12-29 (H120, H121, E120 đến E122, R120, R121 của TASK-1468); 2026-12-29 (rà soát đủ trường hợp 29/12/2026: E37, E38, E83, R46, R47, chạy bằng test frontend; giữ dữ liệu đang nhập 29/12/2026: case mới ở bảng coverage cùng tên, chạy bằng test frontend và trên Chrome, theo cột Kết quả). Trước đó: 2026-12-28 (rà soát 28/12/2026: ô ngày không hợp lệ, case mới E31; hai người sửa cùng lúc, case mới E32, E33). Trước đó: 2026-12-25 (H33 đến H35, E25 đến E28, R40, R41 của TASK-1358). Các case khác chạy 2026-12-10, trừ H36, H37, E29, E30 của PR #196 chạy 2026-12-28
 Last synced: 2026-12-29. Trước đó: 2026-12-28
 
 <!-- Mode: Mixed -->
@@ -422,3 +422,11 @@ Nguồn: finny-tai-lieu-ba, docs/r0-fin-01.md, commit d195d9e ngày 28/12/2026. 
 | R121 | QT-43.7 b, S1d | Như R120 ở ô Kế toán trưởng và ô Người đại diện theo pháp luật. Kiểm: e2e, test frontend, app thật (ô Người đại diện) | Cùng câu dưới từng ô; không lưu | PASS | artifacts/R121-buoc-1-cau-bao-nguoi-dai-dien.png |
 
 Điểm mở: đặc tả không có câu báo cho yêu cầu gửi thẳng và không nói rõ có xét hồ sơ ở pháp nhân khác không; câu ở R120 và phạm vi ở E122 là đề xuất, đã gửi session điều phối.
+
+## Case của chữ mặc định ở ô chọn (yêu cầu người dùng, không có task, 2026-12-29)
+
+Lựa chọn trống của ô chọn hiện "Chọn <tên ô>" thay cho dòng trắng, như ô Trưởng phòng. Giá trị của lựa chọn này vẫn là rỗng. Đặc tả `finny-tai-lieu-ba/docs/r0-fin-01.md@9fdb4da` không có câu riêng cho chữ này.
+
+| ID | Nhánh | Điều kiện và thao tác | Kết quả mong đợi | Kết quả | Ảnh |
+| --- | --- | --- | --- | --- | --- |
+| H122 | 4.6 bước 3, S1d; 4.7 bước 2 | Mở Thêm, Sửa pháp nhân và Thêm, Sửa phòng ban, xem ô chưa chọn và danh sách; ở Sửa pháp nhân chọn dòng đầu để bỏ chọn; lưu pháp nhân không có người đại diện rồi mở chi tiết, lịch sử. Kiểm: test frontend (`blank-choices.test.tsx`), `company-pages.test.tsx`, `company-form.test.tsx`; app thật | Ô và dòng đầu danh sách ghi "Chọn công ty mẹ", "Chọn người đại diện theo pháp luật", "Chọn kế toán trưởng", "Chọn phòng ban cha"; không ai giữ vai trò Kế toán trưởng thì câu nhắc của S1d vẫn hiện; bỏ chọn thì gửi `null`; chi tiết và lịch sử không có chữ "Chọn ..." | PASS | artifacts/H122-buoc-1-them-phap-nhan-chua-chon.png, artifacts/H122-buoc-2-them-phap-nhan-mo-cong-ty-me.png, artifacts/H122-buoc-3-them-phap-nhan-mo-nguoi-dai-dien.png, artifacts/H122-buoc-4-sua-phap-nhan-mo-cong-ty-me.png, artifacts/H122-buoc-5-sua-phap-nhan-bo-chon.png, artifacts/H122-buoc-6-ke-toan-truong-danh-sach-rong.png, artifacts/H122-buoc-7-them-phong-ban-chua-chon.png, artifacts/H122-buoc-8-them-phong-ban-mo-phong-ban-cha.png, artifacts/H122-buoc-9-chi-tiet-khong-luu-chu-mac-dinh.png, artifacts/H122-buoc-10-lich-su-khong-luu-chu-mac-dinh.png |

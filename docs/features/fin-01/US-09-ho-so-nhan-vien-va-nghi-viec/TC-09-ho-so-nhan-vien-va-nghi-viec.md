@@ -1,4 +1,4 @@
-Last run: 2026-12-29 (H126, E126, E128 của TASK-1288 ô 28; R126, R127, E127 của TASK-1482); 2026-12-29 (H140 đến H144, E140 đến E146, R140 của TASK-1472, 1473, 1474, 1478, 1479); 2026-12-29 (H124, E125, sửa R48 của TASK-1471); 2026-12-29 (R124 của TASK-1469); 2026-12-29 (H122, H123, H125, E123, E124, R122, R123, chạy lại H77 của TASK-1470, TASK-1477); 2026-12-29 (H101 đến H109, E100 đến E112, R100 đến R109 của TASK-1460 đến TASK-1467); 2026-12-29 (H89, H90, E87, R88 của TASK-1458; E88 của TASK-1459); 2026-12-29 (rà soát đủ trường hợp 29/12/2026: E81, E82, E83, E84, E85, E86, R85, chạy bằng test frontend; giữ dữ liệu đang nhập 29/12/2026: case mới ở bảng coverage cùng tên, chạy bằng test frontend và trên Chrome, theo cột Kết quả). Trước đó: 2026-12-28 (rà soát 28/12/2026: ô ngày không hợp lệ, case mới R80, R81; hai người sửa cùng lúc, case mới E78). Trước đó: 2026-12-26
+Last run: 2026-12-29 (H145: chữ mặc định của ô Phòng ban); 2026-12-29 (H126, E126, E128 của TASK-1288 ô 28; R126, R127, E127 của TASK-1482); 2026-12-29 (H140 đến H144, E140 đến E146, R140 của TASK-1472, 1473, 1474, 1478, 1479); 2026-12-29 (H124, E125, sửa R48 của TASK-1471); 2026-12-29 (R124 của TASK-1469); 2026-12-29 (H122, H123, H125, E123, E124, R122, R123, chạy lại H77 của TASK-1470, TASK-1477); 2026-12-29 (H101 đến H109, E100 đến E112, R100 đến R109 của TASK-1460 đến TASK-1467); 2026-12-29 (H89, H90, E87, R88 của TASK-1458; E88 của TASK-1459); 2026-12-29 (rà soát đủ trường hợp 29/12/2026: E81, E82, E83, E84, E85, E86, R85, chạy bằng test frontend; giữ dữ liệu đang nhập 29/12/2026: case mới ở bảng coverage cùng tên, chạy bằng test frontend và trên Chrome, theo cột Kết quả). Trước đó: 2026-12-28 (rà soát 28/12/2026: ô ngày không hợp lệ, case mới R80, R81; hai người sửa cùng lúc, case mới E78). Trước đó: 2026-12-26
 Last synced: 2026-12-29. Trước đó: 2026-12-28
 
 <!-- Mode: Mixed -->
@@ -839,3 +839,9 @@ Nguồn: như phần trên. Bút toán tính cả bản nháp và bút toán đ�
 | E127 | X1a | Một người lập bút toán (hoặc nạp tệp lương) có nhân viên, một người xóa hồ sơ đó cùng lúc. Kiểm: e2e | Bút toán lưu được; lần xóa bị chặn bằng câu X1a, hồ sơ còn | PASS | |
 
 Điểm mở, chờ BA: bút toán đã ghi sổ từng có nhân viên này, sau đó sửa thẳng sang người khác, thì chỉ còn trong lịch sử sửa; hồ sơ như vậy hiện vẫn xóa được.
+
+## Case của chữ mặc định ở ô Phòng ban (yêu cầu người dùng, không có task, 2026-12-29)
+
+| ID | Nhánh | Điều kiện và thao tác | Kết quả mong đợi | Kết quả | Ảnh |
+| --- | --- | --- | --- | --- | --- |
+| H145 | 4.8 bước 3, 5a | Mở Thêm nhân viên, xem ô Phòng ban và danh sách; ở Sửa hồ sơ chọn "Chọn phòng ban" rồi Lưu. Kiểm: test frontend (`blank-choices.test.tsx`), app thật | Ô và dòng đầu danh sách ghi "Chọn phòng ban"; Lưu khi chưa chọn thì vẫn hiện câu 5a của ô Phòng ban, không lưu | PASS | artifacts/H145-buoc-1-them-nhan-vien-chua-chon-phong-ban.png, artifacts/H145-buoc-2-mo-danh-sach-phong-ban.png, artifacts/H145-buoc-3-sua-ho-so-bo-chon-cau-bao-5a.png |

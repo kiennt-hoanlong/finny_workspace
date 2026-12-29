@@ -618,6 +618,18 @@ describe('company pages', () => {
       expect(screen.getByRole('status')).toHaveTextContent('Đã lưu pháp nhân MDR');
     });
 
+    it('takes the names out by their first choice, and saves nobody (H122)', async () => {
+      const bodies = recordWrites('patch', '*/api/backend/companies/:id');
+      await openDialog();
+      await screen.findByLabelText('Địa chỉ');
+      await choose('Kế toán trưởng', 'Chọn kế toán trưởng');
+      await choose('Người đại diện theo pháp luật', 'Chọn người đại diện theo pháp luật');
+      await press('Lưu');
+
+      await waitFor(() => expect(bodies).toHaveLength(1));
+      expect(bodies[0]).toMatchObject({ chiefAccountantId: null, legalRepresentativeId: null });
+    });
+
     it('says who lacks the chief accountant role under the field (S1b, R10)', async () => {
       recordWrites(
         'patch',

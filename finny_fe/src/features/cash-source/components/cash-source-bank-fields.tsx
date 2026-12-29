@@ -84,6 +84,7 @@ export const CashSourceBankFields = ({
           name={bankField}
           onBlur={onBlur}
           onValueChange={(next) => onBankChange(next ?? '')}
+          placeholder={t('field.bankPlaceholder')}
           value={bankId === '' ? null : bankId}
         />
         <FieldError>{errorOf('bankId')}</FieldError>

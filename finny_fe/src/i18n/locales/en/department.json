@@ -41,6 +41,7 @@
     "code": "Department code",
     "name": "Department name",
     "parent": "Parent department",
+    "parentPlaceholder": "Choose a parent department",
     "head": "Head",
     "headPlaceholder": "Choose a head",
     "headHint": "Only people with a working employee record at {{company}} linked to a sign-in account",

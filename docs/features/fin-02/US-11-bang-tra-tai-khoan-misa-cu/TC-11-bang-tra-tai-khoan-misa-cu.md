@@ -1,4 +1,4 @@
-Last run: 2026-12-28 (sửa lỗi rà soát 28/12/2026: case mới H23, E47). Trước đó: 2026-12-23
+Last run: 2026-12-29 (chữ mặc định của ô chọn: case mới H24); 2026-12-28 (sửa lỗi rà soát 28/12/2026: case mới H23, E47). Trước đó: 2026-12-23
 Last synced: 2026-12-28
 
 <!-- Mode: Mixed (Browser cho màn hình; Integration cho lệnh gửi thẳng, nạp sẵn, case đồng thời và hai service của FIN-13) -->
@@ -72,6 +72,7 @@ Case ghi "e2e" hoặc "test tự động" chạy bằng test của repo, không 
 | H21 | Figma 750:24989, 753:29713, issue #68 | Mở trang bảng tra ở màn hình 1440 | Đường dẫn Danh mục › Bảng tra tài khoản MISA cũ; dòng đếm nằm trong khung màu cảnh báo trên bảng; ô tìm ghi "Tìm theo mã hoặc tên tài khoản", ô lọc "Hiện: Tất cả" bên trái, Xuất ra Excel bên phải; Sửa là chữ liên kết ở cuối dòng; nhãn Chưa có tài khoản Finny màu cảnh báo | PASS | artifacts/H21-buoc-1-bo-cuc-trang-1440.png |
 | H22 | Figma 753:29991, issue #68 | Bấm Sửa ở dòng 5118 | Hộp rộng 680px, tiêu đề "Sửa dòng tra tài khoản MISA cũ 5118"; một ô Tài khoản Finny có dấu bắt buộc, dòng chú "Chỉ liệt kê tài khoản dùng chung chi tiết nhất đang dùng"; nút Hủy, Lưu | PASS | artifacts/H22-buoc-1-hop-sua.png |
 | H23 | FIN-01 mục 6 dòng 19 a (T14 ý 1) (sửa lỗi rà soát 28/12/2026) | ĐK: tài khoản dùng chung 64271 có trong bảng tra MISA cũ (cột Tài khoản Finny). KTT. Bước: 1. Mở Bảng tra tài khoản MISA cũ, tìm dòng có 64271: thấy tên cũ. 2. Trong 60 giây, mở Hệ thống tài khoản, Sửa 64271, đổi tên, Lưu. 3. Mở lại Bảng tra tài khoản MISA cũ. Cách kiểm: Trình duyệt + Test (`pages/refresh-after-write.test.tsx`) | Bước 3: dòng đó hiện tên mới của 64271 | PASS | artifacts/H23-buoc-3.png, artifacts/truoc-H23.png |
+| H24 | Bước 3; Ô chọn luôn có chữ (yêu cầu người dùng 29/12/2026) | Bấm Sửa ở một dòng chưa có tài khoản Finny, mở danh sách. Cách kiểm: Trình duyệt + Test (`misa-accounts-page.test.tsx`) | Ô chưa chọn hiện chữ gợi ý "Chọn tài khoản Finny" | PASS | artifacts/H24-buoc-1-sua-dong-tra-chua-chon.png, artifacts/H24-buoc-2-mo-danh-sach-tai-khoan.png |
 | E01 | 2.3 dòng 7 | Lọc Tất cả, bấm sang trang 2 rồi trang 3 | Trang 2 có 50 dòng, trang 3 có 18 dòng và là trang cuối | PASS | artifacts/E01-buoc-2-trang-3-co-18-dong.png |
 | E02 | 2.3 dòng 7 | Sửa địa chỉ trang thành trang 4, rồi trang 0 | Màn hình về trang cuối, rồi về trang 1; không lỗi | PASS | artifacts/E02-buoc-1-trang-4-ve-trang-cuoi.png |
 | E03 | 2.3 dòng 7 | Test tự động: danh sách khớp đúng 50 dòng, rồi 51 dòng | 50 dòng nằm trong một trang; 51 dòng thành hai trang, trang 2 có 1 dòng | PASS | |

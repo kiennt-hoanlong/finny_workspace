@@ -126,6 +126,7 @@
     "phone": "Số điện thoại",
     "userNone": "Không nối tài khoản",
     "department": "Phòng ban",
+    "departmentPlaceholder": "Chọn phòng ban",
     "jobTitle": "Chức danh",
     "manager": "Quản lý trực tiếp",
     "managerNone": "Không có",

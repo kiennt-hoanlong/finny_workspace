@@ -41,6 +41,7 @@
     "code": "Mã phòng ban",
     "name": "Tên phòng ban",
     "parent": "Phòng ban cha",
+    "parentPlaceholder": "Chọn phòng ban cha",
     "head": "Trưởng phòng",
     "headPlaceholder": "Chọn trưởng phòng",
     "headHint": "Chỉ hiện người có hồ sơ Đang làm việc ở {{company}} và đã nối tài khoản đăng nhập",

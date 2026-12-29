@@ -101,7 +101,7 @@ export const CreateCompanyFields = ({
         label={t('form.parent')}
         selectProps={form.register('parentId')}
       >
-        <SelectOption value="" />
+        <SelectOption value="">{t('form.parentPlaceholder')}</SelectOption>
         {options.parentCompanies.map((parent) => (
           <SelectOption key={parent.id} value={parent.id}>
             {formatCompanyRef(parent)}
@@ -126,7 +126,7 @@ export const CreateCompanyFields = ({
         label={t('form.legalRepresentative')}
         selectProps={form.register('legalRepresentativeId')}
       >
-        <SelectOption value="" />
+        <SelectOption value="">{t('form.legalRepresentativePlaceholder')}</SelectOption>
         {options.legalRepresentatives.map(({ id, name }) => (
           <SelectOption key={id} value={id}>
             {name}

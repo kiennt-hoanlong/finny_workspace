@@ -37,6 +37,7 @@
   "dialog": {
     "title": "Sửa dòng tra tài khoản MISA cũ {{code}}",
     "account": "Tài khoản Finny",
+    "accountPlaceholder": "Chọn tài khoản Finny",
     "hint": "Chỉ liệt kê tài khoản dùng chung chi tiết nhất đang dùng",
     "accountCode": "Số hiệu",
     "accountName": "Tên tài khoản",

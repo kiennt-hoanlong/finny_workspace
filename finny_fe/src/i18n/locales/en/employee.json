@@ -126,6 +126,7 @@
     "phone": "Phone number",
     "userNone": "No account",
     "department": "Department",
+    "departmentPlaceholder": "Choose a department",
     "jobTitle": "Job title",
     "manager": "Manager",
     "managerNone": "None",

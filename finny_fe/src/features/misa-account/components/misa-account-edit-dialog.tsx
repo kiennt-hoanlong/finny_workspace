@@ -74,6 +74,7 @@ export const MisaAccountEditDialog = ({ row, onClose, onSaved }: IMisaAccountEdi
               onOpenChange={setIsChoosing}
               onValueChange={(next) => onChange(next ?? '')}
               options={options}
+              placeholder={t('dialog.accountPlaceholder')}
               value={value === '' ? null : value}
               onQueryChange={(text) => {
                 if (text === '') onChange('');

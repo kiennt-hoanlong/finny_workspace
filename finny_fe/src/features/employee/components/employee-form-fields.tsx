@@ -158,6 +158,7 @@ export const EmployeeFormFields = ({
         'form.department',
         options.departments.map(({ id, code, name }) => ({ id, label: `${code} · ${name}` })),
         {
+          none: t('form.departmentPlaceholder'),
           notes: [
             ...(employee ? [t('form.departmentNote')] : []),
             ...(options.departments.length === 0
