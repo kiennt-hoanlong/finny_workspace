@@ -32,6 +32,9 @@ export const entryLineFormSchema = z.object({
   employee: codedRefSchema.nullable(),
   department: codedRefSchema.nullable(),
   expenseItem: codedRefSchema.nullable(),
+  /** The two are set only beside the expense item "Chi phí cho dự án" (field 7). */
+  project: codedRefSchema.nullable(),
+  projectItem: codedRefSchema.nullable(),
   fundSource: codedRefSchema.nullable(),
   /** A text that is no real day is refused for the way chosen only, in `entryFormSchema`. */
   dueDate: z.string().nullable(),
@@ -56,6 +59,8 @@ export const EMPTY_ENTRY_LINE: TEntryLineFormValues = {
   employee: null,
   department: null,
   expenseItem: null,
+  project: null,
+  projectItem: null,
   fundSource: null,
   dueDate: null,
   description: '',
@@ -76,6 +81,8 @@ export const entrySideFormSchema = z.object({
   employee: codedRefSchema.nullable(),
   department: codedRefSchema.nullable(),
   expenseItem: codedRefSchema.nullable(),
+  project: codedRefSchema.nullable(),
+  projectItem: codedRefSchema.nullable(),
   fundSource: codedRefSchema.nullable(),
   dueDate: z.string().nullable(),
 });
@@ -87,6 +94,8 @@ export const EMPTY_ENTRY_SIDE: TEntrySideFormValues = {
   employee: null,
   department: null,
   expenseItem: null,
+  project: null,
+  projectItem: null,
   fundSource: null,
   dueDate: null,
 };

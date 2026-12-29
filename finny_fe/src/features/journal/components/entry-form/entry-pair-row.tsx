@@ -5,7 +5,7 @@ import { cn, GridCell, GridNumberEditCell, GridRow, GridTextEditCell } from '@mi
 
 import styles from './entry-lines.module.css';
 import { AccountCell, CatalogCell, DueDateCell, EmployeeCell } from './line-cells';
-import { getRowSideOf } from './line-usage';
+import { ACCOUNT_OF_SIDE, getRowSideOf } from './line-usage';
 import { DetailToggle, RemoveRowAction } from './row-actions';
 
 import type { TEntryPairFormValues } from '../../form-schemas';
@@ -88,7 +88,7 @@ export const EntryPairRow = ({
         <CatalogCell
           label={name(t('entryForm.lines.fundSource'))}
           onChange={(fundSource) => pairs.changeSide(index, fundSourceSide, { fundSource })}
-          options={catalogs.fundSources}
+          options={catalogs.getFundSources(pair[ACCOUNT_OF_SIDE[fundSourceSide]]?.code ?? '')}
           value={pair[fundSourceSide].fundSource}
         />
       ) : (

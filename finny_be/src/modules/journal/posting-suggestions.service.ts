@@ -16,6 +16,7 @@ import { visibleAt } from '../accounts/account.view';
 import { JournalAccessService } from './journal-access.service';
 import { IPreviewRequest } from './journal-entry-preview.service';
 import { journalEntryErrors } from './journal-entry.errors';
+import { PROJECT_COST_EXPENSE_ITEM_CODE } from './ledger-catalog.rules';
 import { matchesKeywords, normalizeSuggestionText, sortPairUses } from './posting-suggestion.rules';
 
 const CODED_REF = { select: { id: true, code: true, name: true } } as const;
@@ -189,7 +190,8 @@ export class PostingSuggestionsService {
 
   /**
    * Bảng 4.2b row 8, data-design 3.14: the expense item in use of the row used last with the same
-   * partner, else with the same description.
+   * partner, else with the same description. Never "Chi phí cho dự án", which only a person chooses
+   * (quy-tac, "Hạng mục chi phí và dự án trên dòng").
    */
   private async findLastExpenseItem(
     companyId: string,
@@ -202,7 +204,9 @@ export class PostingSuggestionsService {
         where: {
           companyId,
           ...where,
-          expenseItem: { is: { status: ExpenseItemStatus.ACTIVE } },
+          expenseItem: {
+            is: { status: ExpenseItemStatus.ACTIVE, code: { not: PROJECT_COST_EXPENSE_ITEM_CODE } },
+          },
         },
         orderBy: [{ lastUsedAt: 'desc' }, { id: 'asc' }],
         select: { expenseItem: CODED_REF },

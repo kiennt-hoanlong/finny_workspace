@@ -70,8 +70,12 @@ export const PairModeGrid = ({ pairs, catalogs, invalidRows }: IPairModeGridProp
         {pairs.values.flatMap((pair, index) => {
           const key = pairs.keys[index] ?? String(index);
           const isDetailOpen = openKey === key;
-          const debitUsage = getLineUsage(findAccount(pair.debitAccount?.id ?? null));
-          const creditUsage = getLineUsage(findAccount(pair.creditAccount?.id ?? null));
+          const accounts = {
+            debit: findAccount(pair.debitAccount?.id ?? null),
+            credit: findAccount(pair.creditAccount?.id ?? null),
+          };
+          const debitUsage = getLineUsage(accounts.debit);
+          const creditUsage = getLineUsage(accounts.credit);
           const row = (
             <EntryPairRow
               key={key}
@@ -95,6 +99,7 @@ export const PairModeGrid = ({ pairs, catalogs, invalidRows }: IPairModeGridProp
                   {(['debit', 'credit'] as const).map((side) => (
                     <DetailPanel
                       key={side}
+                      account={accounts[side]}
                       boxes={getPanelBoxes(side, debitUsage, creditUsage)}
                       catalogs={catalogs}
                       onChange={(patch) => pairs.changeSide(index, side, patch)}

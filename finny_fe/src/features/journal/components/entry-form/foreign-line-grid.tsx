@@ -20,7 +20,6 @@ import styles from './entry-lines.module.css';
 import { isForeignLine } from './foreign-line';
 import { ForeignLineDetail } from './foreign-line-detail';
 import { ForeignLineRow } from './foreign-line-row';
-import { getLineUsage } from './line-usage';
 
 import type { TEntryLinesApi } from './use-entry-lines';
 import type { IEntryPreviewView } from './use-entry-preview';
@@ -137,12 +136,12 @@ export const ForeignLineGrid = ({
               ) : null}
               {isDetailOpen ? (
                 <ForeignLineDetail
+                  account={account}
                   catalogs={rowCatalogs}
                   index={index}
                   line={line}
                   lines={lines}
                   span={COLUMN_COUNT}
-                  usage={getLineUsage(account)}
                 />
               ) : null}
             </Fragment>

@@ -1,7 +1,13 @@
 import { makeAccount } from '@/test-utils';
 
 import { EMPTY_ENTRY_LINE } from '../../form-schemas';
-import { getDueDateOfPartner, getLineUsage, keepUsedBoxes } from './line-usage';
+import {
+  dropStrayProject,
+  getDueDateOfPartner,
+  getLineUsage,
+  isAskedFor,
+  keepUsedBoxes,
+} from './line-usage';
 
 const PAYABLE = makeAccount({
   code: '331',
@@ -10,6 +16,15 @@ const PAYABLE = makeAccount({
   requiresExpenseItem: false,
 });
 const PARTNER = { id: 'p-1', code: 'NCC001', name: 'Công ty Giấy Hoàng Long' };
+const PROJECT_COST = { id: 'ei-project', code: 'CP-DUAN', name: 'Chi phí cho dự án' };
+const PROJECT = { id: 'pj-ocean', code: 'DA001', name: 'Ocean Park' };
+const SUB_ITEM = { id: 'pji-1', code: 'HM01', name: 'Thiết kế' };
+const projectLine = {
+  ...EMPTY_ENTRY_LINE,
+  expenseItem: PROJECT_COST,
+  project: PROJECT,
+  projectItem: SUB_ITEM,
+};
 
 describe('getLineUsage', () => {
   it('opens nothing on a row without an account', () => {
@@ -24,6 +39,47 @@ describe('getLineUsage', () => {
       expenseItem: false,
       fundSource: false,
       dueDate: true,
+    });
+  });
+
+  it.each(['154', '6211', '622', '632'])(
+    'gives %s an expense item it does not ask for: a line names its project through it',
+    (code) => {
+      const account = makeAccount({ code, requiresExpenseItem: false });
+
+      expect(getLineUsage(account).expenseItem).toBe(true);
+      expect(isAskedFor('expenseItem', account)).toBe(false);
+    },
+  );
+
+  it('gives none to other accounts that do not ask for one', () => {
+    expect(getLineUsage(makeAccount({ code: '635', requiresExpenseItem: false }))).toMatchObject({
+      expenseItem: false,
+    });
+  });
+});
+
+describe('isAskedFor', () => {
+  it('leaves the due date to the user, and asks for the item of an account that has to have one', () => {
+    expect(isAskedFor('dueDate', PAYABLE)).toBe(false);
+    expect(isAskedFor('partner', PAYABLE)).toBe(true);
+    expect(isAskedFor('expenseItem', makeAccount({ requiresExpenseItem: true }))).toBe(true);
+    // A project is named through "Chi phí cho dự án" only.
+    expect(
+      isAskedFor('expenseItem', makeAccount({ requiresExpenseItem: false, requiresProject: true })),
+    ).toBe(true);
+  });
+});
+
+describe('dropStrayProject', () => {
+  it('keeps the project beside "Chi phí cho dự án" only', () => {
+    const rent = { id: 'ei-rent', code: 'CP012', name: 'Thuê văn phòng' };
+
+    expect(dropStrayProject(projectLine)).toEqual(projectLine);
+    expect(dropStrayProject({ ...projectLine, expenseItem: rent })).toMatchObject({
+      expenseItem: rent,
+      project: null,
+      projectItem: null,
     });
   });
 });
@@ -42,6 +98,14 @@ describe('keepUsedBoxes', () => {
     expect(kept.partner).toEqual(PARTNER);
     expect(kept.dueDate).toBe('2027-02-11');
     expect(kept.department).toBeNull();
+  });
+
+  it('empties the project with the expense item', () => {
+    expect(keepUsedBoxes(projectLine, getLineUsage(PAYABLE))).toMatchObject({
+      expenseItem: null,
+      project: null,
+      projectItem: null,
+    });
   });
 });
 

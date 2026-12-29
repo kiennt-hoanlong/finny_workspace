@@ -17,6 +17,7 @@ import {
   EMissingAttachmentReason,
   EPostingSuggestionKind,
   EReconciliationRunKind,
+  PROJECT_COST_ITEM_CODE,
 } from '@finny/shared';
 
 import type {
@@ -350,7 +351,7 @@ export const postedJournalEntryDetailFixture: IJournalEntryDetail = {
   allowedActions: [EJournalEntryAction.Print, EJournalEntryAction.Duplicate],
 };
 
-/** What Mindra chooses from: dong and dollars, two bank accounts, one project with two items. */
+/** What Mindra chooses from: dong and dollars, two bank accounts, a project with two items. */
 export const accountingLookupsFixture: IAccountingLookups = {
   documentTypes: [
     { id: 'dt-pkt', code: 'PKT', name: 'Phiếu kế toán' },
@@ -386,6 +387,14 @@ export const accountingLookupsFixture: IAccountingLookups = {
       isDeductible: true,
     },
     { ...rentItem, parentId: 'ei-office', level: 2, isDeductible: true },
+    {
+      id: 'ei-project',
+      code: PROJECT_COST_ITEM_CODE,
+      name: 'Chi phí cho dự án',
+      parentId: null,
+      level: 1,
+      isDeductible: true,
+    },
   ],
   projects: [
     {
@@ -397,6 +406,7 @@ export const accountingLookupsFixture: IAccountingLookups = {
         { id: 'pji-2', code: 'HM02', name: 'Thi công' },
       ],
     },
+    { id: 'pj-sky', code: 'DA002', name: 'Sky Garden', subItems: [] },
   ],
   // A few lines of B03, as in the designs of "Dòng tiền": the totals are listed, never chosen.
   cashFlowIndicators: [

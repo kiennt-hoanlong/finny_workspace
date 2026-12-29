@@ -22,7 +22,8 @@ import {
 import { POSTING_ACCOUNT_FILTER, useAccountOptions } from '../pickers';
 import { EntryLineRow } from './entry-line-row';
 import styles from './entry-lines.module.css';
-import { getLineUsage } from './line-usage';
+import { getLineUsage, isProjectCost } from './line-usage';
+import { ProjectFields } from './project-fields';
 
 import type { TEntryLinesApi } from './use-entry-lines';
 import type { IEntryPreviewView } from './use-entry-preview';
@@ -97,6 +98,7 @@ export const LineModeGrid = ({ lines, catalogs, contraTexts, invalidRows }: ILin
               isInvalid={invalidRows.includes(index)}
               line={line}
               lines={lines}
+              onProjectCost={() => setOpenKey(key)}
               onToggleDetail={() => setOpenKey(isDetailOpen ? null : key)}
               usage={getLineUsage(findAccount(line.account?.id ?? null))}
             />
@@ -106,6 +108,15 @@ export const LineModeGrid = ({ lines, catalogs, contraTexts, invalidRows }: ILin
             row,
             <GridRow key={`${key}-detail`}>
               <GridCell colSpan={COLUMN_COUNT}>
+                {isProjectCost(line.expenseItem) ? (
+                  <div className={styles.project}>
+                    <ProjectFields
+                      onChange={(patch) => lines.change(index, patch)}
+                      projects={catalogs.projects}
+                      values={line}
+                    />
+                  </div>
+                ) : null}
                 <Field className={styles.detail}>
                   <FieldLabel htmlFor={detailId}>{t('entryForm.lines.lineDescription')}</FieldLabel>
                   <Input

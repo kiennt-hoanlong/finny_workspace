@@ -4,7 +4,7 @@ import { useFieldArray, useWatch } from 'react-hook-form';
 import { EMPTY_ENTRY_LINE } from '../../form-schemas';
 import { compactEntryLines } from './entry-input';
 import { isTypeKeptOnAccount, patchLine } from './foreign-line';
-import { getDueDateOfPartner, getLineUsage, keepUsedBoxes } from './line-usage';
+import { dropStrayProject, getDueDateOfPartner, getLineUsage, keepUsedBoxes } from './line-usage';
 
 import type { IAccountView, IPartnerListItem } from '@finny/shared';
 import type { UseFormReturn } from 'react-hook-form';
@@ -27,11 +27,10 @@ export const useEntryLines = (form: TEntryFormApi) => {
 
   const change = (index: number, patch: Partial<TEntryLineFormValues>): void => {
     const line = getValues(`lines.${index}`);
-    setValue(
-      `lines.${index}`,
-      { ...line, ...patch },
-      { shouldDirty: true, shouldValidate: isSubmitted },
-    );
+    setValue(`lines.${index}`, dropStrayProject({ ...line, ...patch }), {
+      shouldDirty: true,
+      shouldValidate: isSubmitted,
+    });
   };
 
   return {

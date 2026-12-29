@@ -80,18 +80,15 @@ export const getEntryLineSlots = (
         isBlankEntryLine(line) ? [] : [{ row, side: null, lineId: line.id, account: line.account }],
       );
 
-const NO_FOREIGN_AMOUNT = {
-  projectId: null,
-  projectItemId: null,
-  foreignAmount: null,
-  rateType: null,
-} as const;
+const NO_FOREIGN_AMOUNT = { foreignAmount: null, rateType: null } as const;
 
 const toSideInput = (side: TEntrySideFormValues) => ({
   partnerId: side.partner?.id ?? null,
   employeeId: side.employee?.id ?? null,
   departmentId: side.department?.id ?? null,
   expenseItemId: side.expenseItem?.id ?? null,
+  projectId: side.project?.id ?? null,
+  projectItemId: side.projectItem?.id ?? null,
   fundSourceId: side.fundSource?.id ?? null,
   dueDate: side.dueDate,
 });

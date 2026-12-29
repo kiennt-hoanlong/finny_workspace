@@ -5,6 +5,9 @@ import { cn, GridCell, GridNumberEditCell, GridRow } from '@mindra-ui';
 import styles from './entry-lines.module.css';
 import { AccountCell, CatalogCell, PartnerCell } from './line-cells';
 import { LineActionsCell, LineTailCells } from './line-row-parts';
+import { isProjectCost } from './line-usage';
+
+import type { ICodedRef } from '@finny/shared';
 
 import type { TEntryLineFormValues } from '../../form-schemas';
 import type { ILineUsage } from './line-usage';
@@ -23,6 +26,8 @@ interface IEntryLineRowProps {
   isInvalid: boolean;
   isDetailOpen: boolean;
   onToggleDetail: () => void;
+  /** "Chi phí cho dự án" was chosen: the project is in the detail of the row. */
+  onProjectCost: () => void;
 }
 
 /** One row of the table of design 4.2 (Figma 736:290155), "Từng dòng". */
@@ -36,9 +41,14 @@ export const EntryLineRow = ({
   isInvalid,
   isDetailOpen,
   onToggleDetail,
+  onProjectCost,
 }: IEntryLineRowProps) => {
   const { t } = useTranslation('journal');
   const lineNo = index + 1;
+  const changeExpenseItem = (expenseItem: ICodedRef | null): void => {
+    lines.change(index, { expenseItem });
+    if (isProjectCost(expenseItem)) onProjectCost();
+  };
   /** "Tài khoản dòng 2": the cells of a column are told apart by their row. */
   const name = (column: string): string => t('entryForm.lines.cellOfLine', { column, lineNo });
   return (
@@ -81,7 +91,7 @@ export const EntryLineRow = ({
       {usage.expenseItem ? (
         <CatalogCell
           label={name(t('entryForm.lines.expenseItem'))}
-          onChange={(expenseItem) => lines.change(index, { expenseItem })}
+          onChange={changeExpenseItem}
           options={catalogs.expenseItems}
           value={line.expenseItem}
         />
