@@ -402,6 +402,34 @@ describe('QT-37: merged partners in the books, by what was locked at the merge',
     });
   });
 
+  it('goes by the last merge of a partner where an earlier one was undone in the database', async () => {
+    const { december, january } = hoanLong;
+    const { dt00125, dt00131, dt00141 } = customers;
+    await sell(hoanLong, '2026-12-10', dt00125, 30);
+    await sell(hoanLong, '2026-12-11', dt00131, 2);
+    await lock(hoanLong, december);
+    await mergeThroughSuggestion(app, dt00125, dt00131);
+    // The suggestion still says MERGED.
+    await app.prisma.partner.update({
+      where: { id: dt00131.id },
+      data: { status: 'ACTIVE', mergedIntoId: null },
+    });
+
+    await mergeThroughSuggestion(app, dt00131, dt00125);
+    expect((await readBalances(hoanLong, january)).parties).toEqual({
+      DT00131: [32, 0, 0, 0, 32, 0],
+    });
+
+    await mergeThroughSuggestion(app, dt00141, dt00131);
+    expect((await readBalances(hoanLong, january)).parties).toEqual({
+      DT00141: [32, 0, 0, 0, 32, 0],
+    });
+    expect((await readBalances(hoanLong, december)).parties).toEqual({
+      DT00125: [0, 0, 30, 0, 30, 0],
+      DT00131: [0, 0, 2, 0, 2, 0],
+    });
+  });
+
   it('goes by the locks of each company', async () => {
     const mindra = await openCompany(await createCompany(app));
     const { dt00125, dt00131 } = customers;

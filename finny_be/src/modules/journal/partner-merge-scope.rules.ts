@@ -63,7 +63,8 @@ export const composeCountedPartnerOf = ({
   return (partnerId) => {
     let countedId = partnerId;
     let step = stepOf.get(partnerId);
-    while (step !== undefined) {
+    // No more turns than there are merges: rows that lead in a circle must not hang the server.
+    for (let turns = stepOf.size; step !== undefined && turns > 0; turns -= 1) {
       if (step.counts) {
         countedId = step.keptId;
       }

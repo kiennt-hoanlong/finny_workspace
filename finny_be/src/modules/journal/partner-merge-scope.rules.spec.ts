@@ -93,6 +93,16 @@ describe('composeCountedPartnerOf (QT-37, FIN-03 QT-13.4 b)', () => {
     expect(['DT00141', 'DT00131'].map(countedOf)).toEqual(['DT00125', 'DT00125']);
   });
 
+  it('comes to an end on rows that lead in a circle', () => {
+    const countedOf = composeCountedPartnerOf({
+      steps: [MERGE, merge('DT00125', 'DT00131', '2027-01-13')],
+      periodIds: [JANUARY],
+      lockChanges: [],
+    });
+
+    expect(['DT00125', 'DT00131']).toContain(countedOf('DT00131'));
+  });
+
   describe('merges that follow one another (FIN-03 QT-13.5)', () => {
     const steps = [MERGE, merge('DT00141', 'DT00131', '2026-12-20')];
 

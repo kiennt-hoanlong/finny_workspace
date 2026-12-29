@@ -43,10 +43,11 @@ const toCountedPartners = (
  * Where the books show the postings of a merged partner (QT-37). A merge never touches a line that
  * is posted: each view asks here, for its own days, which partner the line counts for.
  *
- * What was merged when is read from the MERGED suggestions: confirming one writes it, with
- * `decidedAt`, in the transaction that merges. `mergedIntoId` cannot tell, a later merge points it
- * on to the last partner kept. Whatever else comes to merge partners has to leave such a record
- * too: a merge without one counts in every view, one of locked periods included.
+ * `mergedIntoId` says who is merged today, under the last partner kept. When, and into whom at
+ * first, is read from the MERGED suggestions: confirming one writes it, with `decidedAt`, in the
+ * transaction that merges. Whatever else comes to merge partners has to leave such a record too: a
+ * merge without one counts in every view, one of locked periods included. The record of a merge
+ * that was undone by hand in the database says nothing any more.
  */
 @Injectable()
 export class PartnerMergeScopeService {
@@ -98,18 +99,18 @@ export class PartnerMergeScopeService {
         },
       },
       select: { firstPartnerId: true, secondPartnerId: true, keptPartnerId: true, decidedAt: true },
+      // The last one stands, should a partner have two after a merge undone by hand.
+      orderBy: { decidedAt: 'asc' },
     });
-    const recorded = records.flatMap(
-      ({ firstPartnerId, secondPartnerId, keptPartnerId, decidedAt }) =>
-        keptPartnerId === null
-          ? []
-          : {
-              mergedId: keptPartnerId === firstPartnerId ? secondPartnerId : firstPartnerId,
-              keptId: keptPartnerId,
-              at: decidedAt,
-            },
+    const recordOf = new Map(
+      records.flatMap(({ firstPartnerId, secondPartnerId, keptPartnerId, decidedAt }) => {
+        if (keptPartnerId === null) {
+          return [];
+        }
+        const mergedId = keptPartnerId === firstPartnerId ? secondPartnerId : firstPartnerId;
+        return [[mergedId, { mergedId, keptId: keptPartnerId, at: decidedAt }] as const];
+      }),
     );
-    const recordedIds = new Set(recorded.map(({ mergedId }) => mergedId));
     const periods = await tx.accountingPeriod.findMany({
       where: {
         companyId,
@@ -121,7 +122,7 @@ export class PartnerMergeScopeService {
       select: { id: true, lockEvents: { select: { action: true, occurredAt: true } } },
     });
     return {
-      steps: [...recorded, ...mergesNow.filter(({ mergedId }) => !recordedIds.has(mergedId))],
+      steps: mergesNow.map((merge) => recordOf.get(merge.mergedId) ?? merge),
       periodIds: periods.map(({ id }) => id),
       lockChanges: periods.flatMap(({ id, lockEvents }) =>
         lockEvents.map(({ action, occurredAt }) => ({ periodId: id, action, at: occurredAt })),
