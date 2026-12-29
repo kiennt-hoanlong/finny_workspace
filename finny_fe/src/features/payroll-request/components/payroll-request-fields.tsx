@@ -102,10 +102,14 @@ export const PayrollAccountFields = ({ form, errorOf }: IPayrollRequestFieldsPro
       </Field>
       <Field data-invalid={Boolean(holderError)}>
         <FieldLabel htmlFor={idOf('holder')}>{t('field.holder')}</FieldLabel>
-        <Input
+        <LimitedInput
           aria-invalid={holderError ? true : undefined}
           id={idOf('holder')}
           maxLength={BANK_ACCOUNT_HOLDER_MAX_LENGTH}
+          cutNote={tCommon('input.cut', {
+            field: t('field.holder'),
+            max: BANK_ACCOUNT_HOLDER_MAX_LENGTH,
+          })}
           {...form.register('holder')}
         />
         <FieldError>{holderError}</FieldError>

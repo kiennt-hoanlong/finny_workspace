@@ -315,6 +315,22 @@ describe('sending a payroll account request (UC 4.8, sending 1 to 2)', () => {
     expect(dialog.getAllByRole('textbox')).toEqual([dialog.getByLabelText('Lý do')]);
   });
 
+  it('cuts a holder name pasted over 255 characters and says so under the box (TASK-1488, E133)', async () => {
+    await renderBlock();
+    const dialog = await openDialog();
+    const holder = dialog.getByLabelText('Tên chủ tài khoản');
+    const note = 'Tên chủ tài khoản tối đa 255 ký tự, phần thừa đã bị cắt. Hãy kiểm tra lại';
+
+    await userEvent.click(holder);
+    await userEvent.paste('A'.repeat(255));
+    expect(dialog.queryByText(note)).toBeNull();
+    await userEvent.clear(holder);
+    await userEvent.paste(`${'A'.repeat(255)}B`);
+
+    expect(holder).toHaveValue('A'.repeat(255));
+    expect(dialog.getByText(note)).toBeVisible();
+  });
+
   it.each([
     ['Đề nghị nhập', EPayrollRequestKind.Add, 'TASK-1485, H130'],
     ['Đề nghị bỏ', EPayrollRequestKind.Remove, 'TASK-1487, H131'],
