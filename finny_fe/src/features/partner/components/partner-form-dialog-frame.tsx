@@ -1,7 +1,7 @@
 import { useTranslation } from 'react-i18next';
 
 import { LeaveFormQuestion } from '@/features/approval';
-import { useFormLeave, useHoldEscape } from '@/lib';
+import { useFocusAfterSend, useFormLeave, useHoldEscape } from '@/lib';
 import {
   Button,
   Dialog,
@@ -59,6 +59,7 @@ export const PartnerFormDialogFrame = ({
   const { t } = useTranslation('partner');
   const leaving = useFormLeave({ isDirty, onClose });
   useHoldEscape(isSaving);
+  useFocusAfterSend(isSaving);
 
   const handleOpenChange = (): void => {
     if (!isSaving) leaving.requestClose();

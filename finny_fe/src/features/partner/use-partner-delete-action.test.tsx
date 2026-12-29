@@ -55,6 +55,7 @@ const DeleteOnPage = ({ partner }: { partner: IPartner }) => {
         <DeletePartnerDialog
           code={partner.code}
           error={deletion.error}
+          isConfirmDisabled={deletion.isConfirmDisabled}
           isPending={deletion.isDeleting}
           onCancel={deletion.closeDialog}
           onConfirm={deletion.remove}

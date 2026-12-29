@@ -4,7 +4,7 @@ import { EApiErrorCode } from '@finny/shared';
 import { useController } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 
-import { hasErrorCode } from '@/lib';
+import { getStandingRefusal, hasErrorCode } from '@/lib';
 import { Callout, Field, FieldError, FieldLabel } from '@mindra-ui';
 
 import { getBankAccountErrorText } from '../bank-account-format';
@@ -66,14 +66,13 @@ export const AddPartnerBankAccountDialog = ({
   const toast = usePartnerToast();
   const id = useId();
   const banks = useBanksQuery();
-  const create = useCreatePartnerBankAccountMutation();
-  const {
-    control,
-    register,
-    handleSubmit,
-    setError,
-    formState: { errors, isDirty },
-  } = useAddPartnerBankAccountForm(isFirstAccount);
+  const create = useCreatePartnerBankAccountMutation((account) => {
+    onClose();
+    toast.showBankAccountDone('added', account);
+  });
+  const { control, register, handleSubmit, setError, formState } =
+    useAddPartnerBankAccountForm(isFirstAccount);
+  const { errors, isDirty } = formState;
   // The pair is what is taken: a change to either one checks the other again.
   const {
     field: {
@@ -96,10 +95,6 @@ export const AddPartnerBankAccountDialog = ({
       // which the list behind the dialog may not show yet.
       { partnerId: partner.id, input: isFirstAccount ? { ...input, isDefault: false } : input },
       {
-        onSuccess: (account) => {
-          onClose();
-          toast.showBankAccountDone('added', account);
-        },
         onError: (error) => {
           if (!hasErrorCode(error, EApiErrorCode.PartnerBankAccountTaken)) return;
           setError('bankId', { type: TAKEN });
@@ -122,7 +117,7 @@ export const AddPartnerBankAccountDialog = ({
       description={t('bank.addDescription')}
       isDirty={isDirty}
       isSaving={create.isPending}
-      notice={<SaveNotice error={create.error} isTaken={isTaken} />}
+      notice={<SaveNotice error={getStandingRefusal(formState, create.error)} isTaken={isTaken} />}
       onClose={onClose}
       onSubmit={handleSave}
       title={t('bank.addTitle')}

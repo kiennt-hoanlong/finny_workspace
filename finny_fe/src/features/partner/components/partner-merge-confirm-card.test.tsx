@@ -152,7 +152,7 @@ describe('PartnerMergeConfirmCard', () => {
     await userEvent.paste('x'.repeat(PARTNER_MERGE_VERIFICATION_NOTE_MAX_LENGTH + 1));
 
     expect(
-      screen.getByText(
+      await screen.findByText(
         'Nội dung xác minh tối đa 1.000 ký tự, phần thừa đã bị cắt. Hãy kiểm tra lại',
       ),
     ).toBeInTheDocument();

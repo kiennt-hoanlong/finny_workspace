@@ -78,6 +78,10 @@ export interface IHistoryRange {
   to: string | null;
 }
 
+/** The first day comes after the last: a list is then filtered by neither (FIN-01 Bảng 3.8). */
+export const isRangeBackwards = ({ from, to }: IHistoryRange): boolean =>
+  from !== null && to !== null && from > to;
+
 /** A page of a history. */
 export interface IHistoryPage {
   page: number;

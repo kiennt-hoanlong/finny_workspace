@@ -60,17 +60,16 @@ export const DeletePartnerBankAccountDialog = ({
   const { t } = useTranslation('partner');
   const { t: tCommon } = useTranslation('common');
   const toast = usePartnerToast();
-  const deletion = useDeletePartnerBankAccountMutation();
+  const deletion = useDeletePartnerBankAccountMutation(() => {
+    onDeleted();
+    toast.showBankAccountDone('deleted', account);
+  });
   const accounts = usePartnerBankAccountsQuery(partnerId);
 
   const handleDelete = (): void => {
     deletion.mutate(
       { partnerId, accountId: account.id },
       {
-        onSuccess: () => {
-          onDeleted();
-          toast.showBankAccountDone('deleted', account);
-        },
         // There is no such account: nothing is left to delete.
         onError: (error) => {
           if (hasErrorCode(error, EApiErrorCode.NotFound)) onDeleted();

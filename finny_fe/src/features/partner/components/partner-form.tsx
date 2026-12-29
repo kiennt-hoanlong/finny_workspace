@@ -1,6 +1,7 @@
 import { useTranslation } from 'react-i18next';
 
 import { LeaveFormQuestion } from '@/features/approval';
+import { useFocusAfterSend } from '@/lib';
 import { Button, Callout } from '@mindra-ui';
 
 import { PartnerFormFields } from './partner-form-fields';
@@ -35,6 +36,7 @@ export const PartnerForm = ({
   onSubmit,
 }: IPartnerFormProps) => {
   const { t } = useTranslation('partner');
+  useFocusAfterSend(isSaving);
 
   return (
     <>

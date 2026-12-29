@@ -536,7 +536,7 @@ describe('CreatePartnerForm', () => {
     const cut = `NCC${'0'.repeat(27)}`;
     expect(code).toHaveValue(cut);
     expect(
-      screen.getByText('Mã đối tác tối đa 30 ký tự, phần thừa đã bị cắt. Hãy kiểm tra lại'),
+      await screen.findByText('Mã đối tác tối đa 30 ký tự, phần thừa đã bị cắt. Hãy kiểm tra lại'),
     ).toBeInTheDocument();
     expect(code).toBeValid();
 
@@ -753,16 +753,25 @@ describe('CreatePartnerForm', () => {
     expect(screen.queryByText('The partner was not saved')).not.toBeInTheDocument();
   });
 
-  it('says why the companies of the group could not be listed', async () => {
-    server.use(http.get('*/internal-companies', () => HttpResponse.json({}, { status: 503 })));
+  it('says why the companies of the group could not be listed, and reads them again', async () => {
+    let isDown = true;
+    server.use(http.get('*/internal-companies', () => (isDown ? HttpResponse.error() : undefined)));
     renderWithProviders(<CreatePartnerForm />);
+    await userEvent.type(screen.getByLabelText('Partner name'), 'Minh An');
 
     await userEvent.click(screen.getByLabelText('The partner is another company of the group'));
 
-    expect(
-      await screen.findByText('The service is temporarily unavailable. Please try again later.'),
-    ).toBeInTheDocument();
-    expect(screen.getByRole('combobox', { name: 'Matching company' })).toBeInvalid();
+    // MSG-CHUNG-35: nothing was being saved.
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Could not connect to Finny. Check the network, then press Reload',
+    );
+    isDown = false;
+    await userEvent.click(screen.getByRole('button', { name: 'Reload' }));
+
+    await waitFor(() => expect(screen.queryByRole('alert')).not.toBeInTheDocument());
+    await userEvent.click(screen.getByRole('combobox', { name: 'Matching company' }));
+    expect(screen.getByRole('option', { name: 'Mindra Co., Ltd' })).toBeInTheDocument();
+    expect(screen.getByLabelText('Partner name')).toHaveValue('Minh An');
   });
 
   it('sends the short name, the contact person and both credit terms (P0-T06.8)', async () => {

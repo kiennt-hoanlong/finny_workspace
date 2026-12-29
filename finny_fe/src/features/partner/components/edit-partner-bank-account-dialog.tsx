@@ -2,6 +2,7 @@ import { useId } from 'react';
 
 import { useTranslation } from 'react-i18next';
 
+import { getStandingRefusal } from '@/lib';
 import { Callout, Field, FieldLabel, Select, SelectOption } from '@mindra-ui';
 
 import { getBankAccountErrorText } from '../bank-account-format';
@@ -53,29 +54,22 @@ export const EditPartnerBankAccountDialog = ({
   const numberId = `${id}-account-no`;
   // The id `PartnerTextField` gives the hint under the number, which the bank points to too.
   const numberHintId = `${numberId}-hint`;
-  const update = useUpdatePartnerBankAccountMutation();
-  const {
-    register,
-    handleSubmit,
-    formState: { errors, isDirty },
-  } = useEditPartnerBankAccountForm(account);
+  const update = useUpdatePartnerBankAccountMutation((saved) => {
+    onClose();
+    toast.showBankAccountDone('saved', saved);
+  });
+  const { register, handleSubmit, formState } = useEditPartnerBankAccountForm(account);
+  const { errors, isDirty } = formState;
+  const refusal = getStandingRefusal(formState, update.error);
 
   const handleSave = handleSubmit((values) => {
-    update.mutate(
-      { partnerId, accountId: account.id, input: toUpdateInput(values, account) },
-      {
-        onSuccess: (saved) => {
-          onClose();
-          toast.showBankAccountDone('saved', saved);
-        },
-      },
-    );
+    update.mutate({ partnerId, accountId: account.id, input: toUpdateInput(values, account) });
   });
 
   const getErrorText = (message?: string): string | undefined => (message ? t(message) : undefined);
-  const notice = update.isError ? (
+  const notice = refusal ? (
     <Callout title={t('bank.saveFailed')} tone="destructive">
-      {getBankAccountErrorText(update.error, 'save', t, tCommon)}
+      {getBankAccountErrorText(refusal, 'save', t, tCommon)}
     </Callout>
   ) : null;
 
