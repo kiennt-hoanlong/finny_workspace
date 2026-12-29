@@ -3,7 +3,7 @@ import { useMemo, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 
 import { usePasswordConfirmation } from '@/features/auth';
-import { useUnsavedChanges } from '@/lib';
+import { hasOpenDialog, isLeaveAsked, useUnsavedChanges } from '@/lib';
 
 import { saveRoleMatrix } from './api';
 import { composeCellKey, dropSentCells, hasErrorText, toggleCell } from './format';
@@ -88,13 +88,18 @@ export const useRoleMatrixEditor = (role: ECompanyRole) => {
     save: { ...save, shouldShowError: hasErrorText(save.dialog.error) },
     toggle: (module: EAuditModule, action: EPermissionAction) => {
       setSaved(null);
+      // A summary on its way is of other cells.
+      previewMutation.reset();
       setDraft((draft) => ({
         changes: toggleCell(cells, draft.changes, module, action),
         // Versions only go up: the later of the matrix read and of the last save here.
         version: draft.changes.size > 0 ? draft.version : Math.max(draft.version, readVersion),
       }));
     },
-    reset: () => setDraft((draft) => ({ ...draft, changes: NO_CHANGES })),
+    reset: () => {
+      previewMutation.reset();
+      setDraft((draft) => ({ ...draft, changes: NO_CHANGES }));
+    },
     /** Another sentence takes the place of what the last save did. */
     dismissSaved: () => setSaved(null),
     /** Step 5: the summary first, then the password. */
@@ -104,6 +109,8 @@ export const useRoleMatrixEditor = (role: ECompanyRole) => {
         { role, input },
         {
           onSuccess: (result) => {
+            // Answered late, it opens over nothing else: "Lưu" is there to press again.
+            if (hasOpenDialog() || isLeaveAsked()) return;
             setPreview(result);
             save.ask({ role, input });
           },

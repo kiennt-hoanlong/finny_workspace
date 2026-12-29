@@ -89,6 +89,8 @@ export const PayrollRequestDialog = ({
         )
       : null;
   const warning = send.warning ? composeWarningText(send.warning) : null;
+  // The warning is a choice of its own: its way back, Esc included, is "Sửa lại" (dòng 19 f).
+  const goBack = warning ? send.fixAgain : leaving.requestClose;
   const isSaidElsewhere =
     Object.keys(refused).length > 0 || getUploadRefusal(send.failure) !== null;
   const refusalText = isSaidElsewhere ? null : refusal(send.failure);
@@ -96,7 +98,7 @@ export const PayrollRequestDialog = ({
 
   return (
     <>
-      <Dialog open className={styles.dialog} onOpenChange={leaving.requestClose}>
+      <Dialog open className={styles.dialog} onOpenChange={goBack}>
         <form noValidate className={styles.dialogForm} onSubmit={form.handleSubmit(send.start)}>
           <DialogHeader>
             <DialogTitle>{t('dialog.title', { kind: t(`kindWord.${kind}`) })}</DialogTitle>
@@ -116,11 +118,7 @@ export const PayrollRequestDialog = ({
             {refusalText ? <Callout title={refusalText} tone="destructive" /> : null}
           </div>
           <DialogFooter className={styles.dialogFooter}>
-            <Button
-              onClick={warning ? send.fixAgain : leaving.requestClose}
-              type="button"
-              variant="outline"
-            >
+            <Button onClick={goBack} type="button" variant="outline">
               {warning ? t('action.fixAgain') : t('action.cancel')}
             </Button>
             {warning ? (

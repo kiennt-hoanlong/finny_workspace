@@ -51,6 +51,8 @@ const RoleMatrixScreen = ({ page, summary, onSelect, onRetry }: IRoleMatrixScree
   const [askedAbout, setAskedAbout] = useState<TAskedAbout | null>(null);
   const stay = (): void => setAskedAbout(null);
   useCloseQuestion(stay);
+  // Saved while it asked: there is nothing left to ask about.
+  if (askedAbout && !editor.isDirty) setAskedAbout(null);
 
   const select = (role: ECompanyRole): void => {
     if (role === summary.role) return;
