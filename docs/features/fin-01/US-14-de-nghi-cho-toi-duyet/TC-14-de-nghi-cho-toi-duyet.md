@@ -2,7 +2,7 @@ Last run: 2026-12-29 (26 case của TASK-1334; case cũ chạy 2026-12-25)
 Last synced: 2026-12-29
 
 <!-- Mode: UI (Browser) -->
-<!-- Nguồn: finny-tai-lieu-ba/docs/r0-fin-01.md @5f69317 dòng 622, 626, 642 (Bảng 3.8), 684 (UC 4.1 bước 6), 742 (UC 4.2), 306 (QT-44.7); r0-fin-03.md dòng 187 (QT-24.2), 1205, 1216 (UC 4.10) -->
+<!-- Nguồn: finny-tai-lieu-ba/docs/r0-fin-01.md @5f69317 dòng 622, 626, 642 (Bảng 3.8), 684 (UC 4.1 bước 6), 742 (UC 4.2), 306 (QT-44.7); r0-fin-03.md dòng 187 (QT-24.2), 1205, 1216 (UC 4.10). Case TASK-1334: r0-fin-01.md@d195d9e và r0-fin-03.md@d195d9e, mục như ở story -->
 
 Danh sách mở ở `/system/payroll-approvals`. "API lương" là `GET /payroll-requests/pending-for-me`, "API đổi mã" là `GET /partner-code-changes/waiting-for-me`. Case lỗi, chậm, biên số dòng và mốc giờ chạy bằng test component có giả lập API (MSW) và đồng hồ giả; H01, H02, H04, H08, H09 chạy thêm trên dev với tài khoản Tổng giám đốc Hoàn Long theo tình huống của QC.
 Case ghi "(PR 2)" thuộc ô trang chủ, làm ở PR thứ hai của TASK-1319.
@@ -35,7 +35,7 @@ Case ghi "TASK-1334" thuộc change request ngày 2026-12-28 (issue #119), chạ
 | Trường nhập (TASK-1334) | Không có | — | — |
 | Nhánh biểu đồ (TASK-1334) | Biểu đồ 9 nhánh D3c (giữ nguyên, kiểm lại ở danh sách); FIN-03 4.10 nhánh 4f | 2/2 | H15, H13 |
 | Người xác nhận thay (TASK-1334) | Người xác nhận thay của hồ sơ ở pháp nhân ngừng hoạt động (QT-44.5 d), việc 11 của plan, đã quyết 2026-12-29: làm trong TASK-1334 | 2/2 | E30, E31 |
-| Ngoài phạm vi (TASK-1334) | Hộp xác nhận lương và nút Rút đề nghị giữ D3c (US-09 E61); tin nhắc đề nghị lương (TASK-1149); nhãn ở bộ lọc Pháp nhân; sửa docs/product | — | Theo out_of_scope (8) của story |
+| Ngoài phạm vi (TASK-1334) | Hộp xác nhận lương và nút Rút đề nghị giữ D3c (US-09 E61); tin nhắc đề nghị lương (TASK-1149); nhãn ở bộ lọc Pháp nhân | — | Theo out_of_scope (8) của story |
 
 | ID  | Nhánh | Điều kiện và thao tác | Kết quả mong đợi | Kết quả | Ảnh |
 | --- | ----- | --------------------- | ---------------- | ------- | --- |
