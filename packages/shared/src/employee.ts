@@ -141,6 +141,8 @@ export interface IEmployeeDetail {
   code: string;
   fullName: string;
   user: { id: string; email: string } | null;
+  /** Of the linked account (Bảng 4.8, 7a): read only here; `null` without an account or a number. */
+  phone: string | null;
   department: ICodedRef;
   jobTitle: string | null;
   manager: IEmployeeRef | null;

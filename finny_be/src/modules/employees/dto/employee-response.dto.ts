@@ -150,6 +150,9 @@ export class EmployeeDetailResponseDto implements IEmployeeDetail {
   @ApiProperty({ type: LinkedUserResponseDto, nullable: true })
   user!: LinkedUserResponseDto | null;
 
+  @ApiProperty({ type: String, nullable: true, description: 'Of the linked account, read only' })
+  phone!: string | null;
+
   @ApiProperty({ type: CodedRefResponseDto })
   department!: CodedRefResponseDto;
 

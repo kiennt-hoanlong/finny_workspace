@@ -65,6 +65,7 @@ export const employeeDetailSchema = z.object({
   code: z.string(),
   fullName: z.string(),
   user: z.object({ id: z.string(), email: z.string() }).nullable(),
+  phone: z.string().nullable(),
   department: codedRef,
   jobTitle: z.string().nullable(),
   manager: employeeRef.nullable(),
