@@ -549,12 +549,17 @@ describe('Ledger books (e2e)', () => {
   });
 
   describe('QT-33: the balance of a year goes on into the next', () => {
-    const LAST_DAY = { postingDate: '2026-12-31' };
-
     const received = (amount: number): IJournalEntryLineInput[] => [
       lineOf(books.accounts.bank, { debit: amount }, { fundSourceId: books.vietcombankId }),
       lineOf(books.accounts.payable, { credit: amount }, { partnerId: books.partners.songHong.id }),
     ];
+    /** Money received on the last day of 2026, which the system numbers nothing in. */
+    const receive = (documentNumber: string, amount: number): Promise<IJournalEntry> =>
+      post(received(amount), {
+        postingDate: '2026-12-31',
+        documentNumberSource: EDocumentNumberSource.Manual,
+        documentNumber,
+      });
     /** What 112 opens `period` with, in its ledger and in the trial balance, in millions. */
     const readOpenings = async (period: AccountingPeriod) => {
       const { bank } = books.accounts;
@@ -565,16 +570,16 @@ describe('Ledger books (e2e)', () => {
     };
 
     it('S1 opens January with December, though not locked, and follows what is done there', async () => {
-      await post(received(500 * MILLION), LAST_DAY);
+      await receive('BC-1', 500 * MILLION);
       expect(await readOpenings(books.january)).toEqual([500, 500]);
 
-      const late = await post(received(10 * MILLION), LAST_DAY);
+      const late = await receive('BC-2', 10 * MILLION);
       expect(await readOpenings(books.january)).toEqual([510, 510]);
 
       await amend(late, received(12 * MILLION));
       expect(await readOpenings(books.january)).toEqual([512, 512]);
 
-      const mistaken = await post(received(30 * MILLION), LAST_DAY);
+      const mistaken = await receive('BC-3', 30 * MILLION);
       await cancel(mistaken);
       expect(await readOpenings(books.january)).toEqual([512, 512]);
       // The balance goes on by itself: three entries were made, and no other.
@@ -582,7 +587,7 @@ describe('Ledger books (e2e)', () => {
     });
 
     it('opens a year only opened afterwards with what the books held by then', async () => {
-      await post(received(500 * MILLION), LAST_DAY);
+      await receive('BC-1', 500 * MILLION);
 
       const { periods } = await app.prisma.fiscalYear.create({
         data: {

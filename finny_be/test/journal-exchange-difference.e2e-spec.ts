@@ -159,6 +159,11 @@ describe('Journal entries: exchange differences (e2e)', () => {
       where: { id: books.accounts.payable.id },
       data: { tracksForeignCurrency: true },
     });
+    // Opened before the rest, 1122 has no parent yet: the mapping has its row on 112.
+    await app.prisma.account.update({
+      where: { id: dollars.account.id },
+      data: { parentId: books.accounts.bank.id, level: 2 },
+    });
     const chart = await app.prisma.account.findMany();
     accounts = new Map(chart.map((account) => [account.code, account]));
     await app.prisma.cashSource.update({
