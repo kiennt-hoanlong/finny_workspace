@@ -1,3 +1,5 @@
+import { createRef } from 'react';
+
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
@@ -24,6 +26,18 @@ describe('DateInput', () => {
       expect.objectContaining({ value: '04/12/2026' }),
       ['2026-12-04'],
     ]);
+  });
+
+  it('hands its input to the caller, and still opens the calendar from it', async () => {
+    const ref = createRef<HTMLInputElement>();
+    render(<DateInput ref={ref} aria-label="Ngày hạch toán" pickerLabel="Chọn ngày" />);
+
+    ref.current?.focus();
+    expect(getDate()).toHaveFocus();
+    await userEvent.keyboard('{Alt>}{ArrowDown}{/Alt}');
+    await userEvent.keyboard('{Escape}');
+
+    expect(getDate()).toHaveFocus();
   });
 
   it('flags a day that does not exist and reports the text typed, not an empty box', async () => {

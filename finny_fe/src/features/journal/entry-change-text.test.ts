@@ -15,8 +15,11 @@ const changed = (...mentions: string[]): ApiError =>
   refusal(EApiErrorCode.JournalEntryChanged, mentions);
 
 describe('formatEntryChange', () => {
-  const tell = (error: unknown, locale: 'vi' | 'en' = 'vi') =>
-    formatEntryChange(createI18n(locale).getFixedT(locale, 'journal'), error);
+  const tell = (error: unknown, locale: 'vi' | 'en' = 'vi') => {
+    const i18n = createI18n(locale);
+    const [t, tCommon] = [i18n.getFixedT(locale, 'journal'), i18n.getFixedT(locale, 'common')];
+    return formatEntryChange(t, tCommon, error);
+  };
 
   it('names who changed the entry, their role and when (MSG-CHUNG-02)', () => {
     const error = changed('BT-2027-00010', 'Lê Minh Châu', ECompanyRole.ChiefAccountant, WHEN);

@@ -4,7 +4,7 @@ import { EApiErrorCode } from '@finny/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { journalEntryKeys } from '@/features/journal';
-import { hasErrorCode, refreshAfterWrite } from '@/lib';
+import { getErrorTextKey, hasErrorCode, isConnectionLost, refreshAfterWrite } from '@/lib';
 
 import {
   amendJournalEntry,
@@ -44,10 +44,15 @@ export const useJournalRevisionsQuery = (id: string | null) =>
 export const useJournalRevisionQuery = (ref: IJournalRevisionRef | null) =>
   useQuery(journalRevisionOptions(ref));
 
+/** No answer, or none in time: the write may have been carried out all the same. */
+const isAnswerLost = (error: Error): boolean =>
+  isConnectionLost(error) || getErrorTextKey(error) === 'error.timeout';
+
 /**
  * Reads the entry, the journal, the books, the cash lines and the history again after a write: they
  * are all kept under `journalEntryKeys.all`. Also after a write refused because the entry is no
- * longer what the page read: someone amended, cancelled or reversed it, or locked its period.
+ * longer what the page read: someone amended, cancelled or reversed it, or locked its period; and
+ * after one that got no answer.
  */
 const useAmendRefresh = () => {
   const queryClient = useQueryClient();
@@ -63,7 +68,7 @@ const useAmendRefresh = () => {
       EApiErrorCode.JournalEntryAmendBlocked,
       EApiErrorCode.AttachmentPeriodLocked,
     );
-    if (isOutdated) void refresh();
+    if (isOutdated || isAnswerLost(error)) void refresh();
   };
   return {
     onSuccess: async () => refreshAfterWrite(queryClient, [journalEntryKeys.all]),

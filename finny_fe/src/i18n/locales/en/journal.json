@@ -247,7 +247,8 @@
       "title": "This entry cannot be edited",
       "body": "The entry is no longer a draft, or you may not edit this draft.",
       "back": "Open the entry",
-      "posted": "The entry has been posted as {{entryNumber}}. Open it to see it."
+      "posted": "The entry has been posted as {{entryNumber}}. Open it to see it.",
+      "reversal": "This is a draft reversal from before: it can only be read and deleted. Open it to delete it, then reverse the original entry again."
     },
     "foreign": {
       "lineDetail": "Line detail",

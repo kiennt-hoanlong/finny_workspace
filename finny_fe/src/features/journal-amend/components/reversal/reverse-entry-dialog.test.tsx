@@ -34,17 +34,15 @@ const FILES_MISSING = 'Chưa đính kèm Tệp căn cứ. Hãy đính kèm tệp
 
 const openDialog = () => {
   const onClose = vi.fn();
-  const onBlocked = vi.fn();
   renderWithProviders(
     <ReverseEntryDialog
       entry={entry}
-      onBlocked={onBlocked}
       onClose={onClose}
       postingDateRange={{ from: '2027-01-15', to: '2027-01-31' }}
     />,
     { locale: 'vi', route: journalEntryPath(entry.id) },
   );
-  return { onClose, onBlocked };
+  return { onClose };
 };
 
 const dateBox = (): HTMLElement => screen.getByLabelText('Ngày hạch toán');
@@ -72,8 +70,13 @@ interface ISentReversal {
   key: string | null;
 }
 
+/** The answer never comes: the connection drops. */
+const DROPPED = 'dropped';
+
 /** Keeps what route 3.4 receives, and answers it: with the reversal made, unless told otherwise. */
-const answerReversal = (...refusals: { status: number; body: JsonBodyType }[]) => {
+const answerReversal = (
+  ...refusals: ({ status: number; body: JsonBodyType } | typeof DROPPED)[]
+) => {
   const sent: ISentReversal[] = [];
   server.use(
     http.post<never, IReverseJournalEntryInput>(REVERSAL_URL, async ({ request }) => {
@@ -82,6 +85,7 @@ const answerReversal = (...refusals: { status: number; body: JsonBodyType }[]) =
         key: request.headers.get(IDEMPOTENCY_KEY_HEADER),
       });
       const refusal = refusals[sent.length - 1];
+      if (refusal === DROPPED) return HttpResponse.error();
       return refusal
         ? HttpResponse.json(refusal.body, { status: refusal.status })
         : HttpResponse.json(reversedJournalEntryFixture, { status: 201 });
@@ -132,6 +136,11 @@ describe('ReverseEntryDialog', () => {
     expect(screen.getByText(FILES_MISSING)).toBeVisible();
     expect(dateBox()).toHaveAttribute('aria-invalid', 'true');
     expect(basisBox()).toHaveAttribute('aria-invalid', 'true');
+    // The files are no single box: what is missing is said of the group that holds them.
+    expect(screen.getByRole('group', { name: 'Tệp căn cứ' })).toHaveAccessibleDescription(
+      FILES_MISSING,
+    );
+    expect(dateBox()).toHaveFocus();
     expect(sent).toEqual([]);
   });
 
@@ -188,6 +197,21 @@ describe('ReverseEntryDialog', () => {
     expect(screen.queryByText(DATE_MISSING)).not.toBeInTheDocument();
     expect(sent).toEqual([]);
     expect(asked.filter((day) => day.includes('/'))).toEqual([]);
+  });
+
+  it('takes 20 files, and says so when one more is chosen', async () => {
+    openDialog();
+
+    await userEvent.upload(
+      screen.getByLabelText<HTMLInputElement>('Chọn tệp', { selector: 'input' }),
+      Array.from({ length: 21 }, (_, index) => new File(['%PDF'], `can-cu-${index}.pdf`)),
+    );
+
+    expect(
+      await screen.findByText(
+        'Mỗi lần ghi đảo chỉ gắn tối đa 20 tệp căn cứ. Hãy bỏ bớt một tệp bằng nút Bỏ tệp rồi chọn lại',
+      ),
+    ).toBeVisible();
   });
 
   it('cuts a basis of more than 1.000 characters, and says so (MSG-CHUNG-20)', async () => {
@@ -300,16 +324,17 @@ describe('ReverseEntryDialog, refused by the server', () => {
     expectKept();
   });
 
-  it('hands the reasons of the lock box over', async () => {
-    const { amendBlocked } = journalAmendRefusalFixtures;
-    answerReversal(amendBlocked);
-    const { onBlocked } = openDialog();
+  it('takes back what the server said of a box once the box is changed', async () => {
+    answerReversal(journalAmendRefusalFixtures.reversalDateNotOpen);
+    openDialog();
     await fill();
-
     await press();
+    expect(await screen.findByText(/^Kỳ 12\/2026 đã khóa/)).toBeVisible();
 
-    await waitFor(() => expect(onBlocked).toHaveBeenCalledWith(amendBlocked.body.details));
-    expect(screen.queryByText('Chưa ghi đảo được bút toán')).not.toBeInTheDocument();
+    await retypeDay(dateBox(), '28/01/2027');
+
+    expect(screen.queryByText(/^Kỳ 12\/2026 đã khóa/)).not.toBeInTheDocument();
+    expect(dateBox()).not.toHaveAttribute('aria-invalid', 'true');
   });
 
   it.each([
@@ -319,16 +344,36 @@ describe('ReverseEntryDialog, refused by the server', () => {
       'Bút toán BT-2027-00005 đã được Lê Minh Châu, Kế toán trưởng, đổi lúc 10:10 20/01/2027. Hãy tải lại trang để xem bản mới nhất',
     ],
     [
+      'the last open period was locked after the check (1f)',
+      journalAmendRefusalFixtures.reversalYearLocked,
+      'Năm 2026 không còn kỳ đang mở. Hãy nhờ Kế toán trưởng mở lại kỳ 12/2026',
+    ],
+    [
       'it failed half-way (5a)',
       { status: 500, body: { code: EApiErrorCode.Internal } },
       'Ghi đảo không thành công, dữ liệu chưa thay đổi. Hãy thử lại',
+    ],
+    [
+      'the log could not be written (FIN-21 E1)',
+      { status: 500, body: { code: EApiErrorCode.AuditLogWriteFailed } },
+      'Không ghi được nhật ký nên thao tác chưa được thực hiện. Hãy thử lại',
+    ],
+    [
+      'the server took too long, and may have made it',
+      { status: 504, body: { code: EApiErrorCode.UpstreamUnavailable } },
+      'Máy chủ phản hồi quá lâu. Thao tác có thể đã được thực hiện: hãy kiểm tra lại trước khi thử lần nữa.',
+    ],
+    [
+      'the connection was lost (MSG-CHUNG-34)',
+      DROPPED,
+      'Không kết nối được tới Finny. Dữ liệu chưa được lưu. Hãy kiểm tra mạng rồi bấm Lưu lại',
     ],
     [
       'the books were busy (5a)',
       { status: 409, body: { code: EApiErrorCode.LedgerBusy } },
       'Ghi đảo không thành công, dữ liệu chưa thay đổi. Hãy thử lại',
     ],
-  ])('stays open with what was typed when %s', async (_case, refusal, text) => {
+  ] as const)('stays open with what was typed when %s', async (_case, refusal, text) => {
     answerReversal(refusal);
     const { onClose } = openDialog();
     await fill();
@@ -337,6 +382,8 @@ describe('ReverseEntryDialog, refused by the server', () => {
 
     expect(await screen.findByRole('alert')).toHaveTextContent(text);
     expectKept();
+    // The keyboard goes on from the button that sent it.
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Ghi đảo' })).toHaveFocus());
     expect(onClose).not.toHaveBeenCalled();
   });
 
@@ -398,20 +445,40 @@ describe('ReverseEntryDialog, when no numbering rule is in force on the date (M-
     expect(screen.queryByText('Chưa ghi đảo được bút toán')).not.toBeInTheDocument();
   });
 
-  it('asks for it when only the server knows that the rule is gone', async () => {
+  it('asks for it when only the server knows that the rule is gone, and keeps what is typed', async () => {
     const fieldErrors = [
       { field: 'documentNumber', code: EApiErrorCode.FieldRequired, mentions: [] },
     ];
-    answerReversal({ status: 400, body: { code: EApiErrorCode.FieldsRejected, fieldErrors } });
-    openDialog();
+    const sent = answerReversal(
+      { status: 400, body: { code: EApiErrorCode.FieldsRejected, fieldErrors } },
+      { status: 500, body: { code: EApiErrorCode.Internal } },
+    );
+    const { onClose } = openDialog();
     await fill();
     expect(screen.queryByLabelText('Số chứng từ')).not.toBeInTheDocument();
 
     await press();
 
-    expect(await screen.findByLabelText('Số chứng từ')).toHaveAttribute('aria-invalid', 'true');
+    const numberBox = await screen.findByLabelText('Số chứng từ');
+    expect(numberBox).toHaveAttribute('aria-invalid', 'true');
     expect(
       screen.getByText('Ngày này chưa có quy tắc đánh số. Hãy nhập Số chứng từ'),
     ).toBeVisible();
+
+    // Sent, then failed: the box is still there with its number, and so is the next press.
+    await userEvent.type(numberBox, 'PKT-TAY-01');
+    await press();
+    expect(await screen.findByRole('alert')).toHaveTextContent('Ghi đảo không thành công');
+    expect(numberBox).toBeInTheDocument();
+    expect(numberBox).toHaveValue('PKT-TAY-01');
+    await press();
+
+    await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
+    expect(sent.map(({ body }) => body.documentNumber)).toEqual([
+      undefined,
+      'PKT-TAY-01',
+      'PKT-TAY-01',
+    ]);
+    expect(sent[2]?.key).toBe(sent[1]?.key);
   });
 });

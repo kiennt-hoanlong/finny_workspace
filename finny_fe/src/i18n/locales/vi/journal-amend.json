@@ -67,6 +67,7 @@
     "basisRequired": "Chưa nhập Căn cứ quy định. Hãy nhập Căn cứ quy định",
     "files": "Tệp căn cứ",
     "filesRequired": "Chưa đính kèm Tệp căn cứ. Hãy đính kèm tệp căn cứ",
+    "fileLimit": "Mỗi lần ghi đảo chỉ gắn tối đa {{count}} tệp căn cứ. Hãy bỏ bớt một tệp bằng nút Bỏ tệp rồi chọn lại",
     "fieldRefused": "Giá trị này chưa đúng. Hãy sửa rồi bấm Ghi đảo",
     "keep": "Không",
     "submit": "Ghi đảo",
