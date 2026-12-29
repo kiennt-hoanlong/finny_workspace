@@ -4,7 +4,7 @@ import { PARTNER_CREDIT_DAYS_MAX } from '@finny/shared';
 import { Controller } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 
-import { Field, FieldError, FieldLabel, NumberInput } from '@mindra-ui';
+import { DecimalInput, Field, FieldError, FieldLabel } from '@mindra-ui';
 
 import { CREDIT_LIMIT_FRACTION_DIGITS } from '../company-setting-format';
 import { filterTypedDays } from '../typed-days';
@@ -37,7 +37,7 @@ const PartnerCreditLimitField = ({ control, id, error }: IPartnerCreditLimitFiel
         control={control}
         name="creditLimit"
         render={({ field: { ref, name, value, onChange, onBlur } }) => (
-          <NumberInput
+          <DecimalInput
             ref={ref}
             allowNegative
             aria-invalid={Boolean(error)}
@@ -47,9 +47,9 @@ const PartnerCreditLimitField = ({ control, id, error }: IPartnerCreditLimitFiel
             minFractionDigits={0}
             name={name}
             onBlur={onBlur}
-            onValueChange={(amount) => onChange(amount === null ? '' : String(amount))}
+            onValueChange={(amount) => onChange(amount ?? '')}
             placeholder={t('companySetting.placeholder.empty')}
-            value={value === '' ? null : Number(value)}
+            value={value || null}
           />
         )}
       />
