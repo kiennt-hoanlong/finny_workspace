@@ -3,8 +3,10 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm, useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 
+import { LeaveFormQuestion } from '@/features/approval';
 import { ConfirmPasswordDialog } from '@/features/auth';
 import { getLostFile, getUploadRefusal } from '@/features/stored-file';
+import { useFormLeave } from '@/lib';
 import {
   Button,
   Callout,
@@ -61,6 +63,8 @@ export const PayrollRequestDialog = ({
     defaultValues: EMPTY,
   });
   const document = useWatch({ control: form.control, name: 'document' });
+  // A file alone is input too. "Sửa lại" goes back to the form: it leaves nothing.
+  const leaving = useFormLeave({ isDirty: form.formState.isDirty || document !== null, onClose });
 
   // A sentence about the file sent is about that file only: another one picked starts clean.
   const isAboutHeldFile = document !== null && document === send.sentDocument;
@@ -92,7 +96,7 @@ export const PayrollRequestDialog = ({
 
   return (
     <>
-      <Dialog open className={styles.dialog} onOpenChange={onClose}>
+      <Dialog open className={styles.dialog} onOpenChange={leaving.requestClose}>
         <form noValidate className={styles.dialogForm} onSubmit={form.handleSubmit(send.start)}>
           <DialogHeader>
             <DialogTitle>{t('dialog.title', { kind: t(`kindWord.${kind}`) })}</DialogTitle>
@@ -112,7 +116,11 @@ export const PayrollRequestDialog = ({
             {refusalText ? <Callout title={refusalText} tone="destructive" /> : null}
           </div>
           <DialogFooter className={styles.dialogFooter}>
-            <Button onClick={warning ? send.fixAgain : onClose} type="button" variant="outline">
+            <Button
+              onClick={warning ? send.fixAgain : leaving.requestClose}
+              type="button"
+              variant="outline"
+            >
               {warning ? t('action.fixAgain') : t('action.cancel')}
             </Button>
             {warning ? (
@@ -132,6 +140,7 @@ export const PayrollRequestDialog = ({
         </form>
       </Dialog>
       <ConfirmPasswordDialog {...send.passwordDialog} />
+      <LeaveFormQuestion {...leaving.question} />
     </>
   );
 };
