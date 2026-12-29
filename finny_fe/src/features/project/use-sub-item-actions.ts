@@ -36,7 +36,7 @@ export const useSubItemActions = (projectId: string) => {
   const run = (action: TSubItemAction, subItem: IProjectSubItem): void => {
     if (action === 'reactivate') {
       reactivate.mutate(
-        { projectId, subItemId: subItem.id, action },
+        { projectId, subItemId: subItem.id, action, expectedUpdatedAt: subItem.updatedAt },
         {
           onSuccess: (saved) => {
             showToast(t('notice.subItemReactivated', { name: saved.name }));

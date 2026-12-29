@@ -1039,6 +1039,7 @@ export const currencySchema = z.strictObject({
   isBase: z.boolean(),
   status: z.enum(['ACTIVE', 'INACTIVE']),
   isUsed: z.boolean(),
+  updatedAt: z.iso.datetime(),
 });
 
 const storedFileRefSchema = z.strictObject({
@@ -1060,6 +1061,7 @@ export const regulationSchema = z.strictObject({
   isReferenced: z.boolean(),
   isReferencedByPolicy: z.boolean(),
   unlockedAccountCodes: z.array(z.string()),
+  updatedAt: z.iso.datetime(),
 });
 
 export const regulationDetailSchema = regulationSchema.extend({

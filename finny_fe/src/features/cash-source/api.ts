@@ -1,5 +1,5 @@
 import { uploadFile } from '@/features/stored-file';
-import { apiClient, emptyResponseSchema } from '@/lib';
+import { apiClient, emptyResponseSchema, withExpectedVersion } from '@/lib';
 
 import {
   cashSourceCheckSchema,
@@ -24,6 +24,7 @@ import type {
 import type {
   ICashSourceSendVariables,
   IChangeCustodianVariables,
+  IDeleteCashSourceVariables,
   IUpdateCashSourceVariables,
 } from './types';
 
@@ -101,5 +102,10 @@ export const reactivateCashSource = async ({
 }: ICashSourceSendVariables): Promise<ICashSourceSaved> =>
   apiClient(`${sourcePath(id)}/reactivate`, cashSourceSavedSchema, post(input));
 
-export const deleteCashSource = async (id: string): Promise<void> =>
-  apiClient(sourcePath(id), emptyResponseSchema, { method: 'DELETE' });
+export const deleteCashSource = async ({
+  id,
+  expectedUpdatedAt,
+}: IDeleteCashSourceVariables): Promise<void> =>
+  apiClient(withExpectedVersion(sourcePath(id), expectedUpdatedAt), emptyResponseSchema, {
+    method: 'DELETE',
+  });

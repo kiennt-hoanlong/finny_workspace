@@ -73,7 +73,7 @@ const write = <TVariables,>(
 /** One write of each refresh the hooks have, and what the backend answers it (nothing: 204). */
 const WRITES = [
   write('account', () => useDeleteAccountMutation(done), 'x'),
-  write('regulation', () => useDeleteRegulationMutation(done), 'x'),
+  write('regulation', () => useDeleteRegulationMutation(done), ref),
   write(
     'approval',
     () => useRejectApprovalMutation(done),
@@ -81,12 +81,12 @@ const WRITES = [
     makeApprovalRequest(),
   ),
   write('cash flow mapping', () => useDeleteMappingMutation(done), ref),
-  write('cash source', () => useDeleteCashSourceMutation(done), 'x'),
-  write('currency', () => useDeleteCurrencyMutation(done), 'x'),
+  write('cash source', () => useDeleteCashSourceMutation(done), ref),
+  write('currency', () => useDeleteCurrencyMutation(done), { ...ref, code: 'x' }),
   write(
     'default account',
     () => useDeactivateDefaultAccountMutation(done),
-    'x',
+    ref,
     makeDefaultAccount(),
   ),
   write('expense item', () => useDeleteExpenseItemMutation(done), 'x'),
@@ -113,10 +113,10 @@ const WRITES = [
     postedPayrollImportFixture,
   ),
   write('payroll import deleted', () => useDeletePayrollImportMutation(), { id: 'x', version: 1 }),
-  write('project', () => useDeleteProjectMutation(done), 'x'),
+  write('project', () => useDeleteProjectMutation(done), ref),
   write('report line', () => useDeleteReportLineAccountMutation(done), { ...ref, lineId: 'l' }),
   write('sample entry', () => useDeleteSampleEntryMutation(done), 'x'),
-  write('voucher type', () => useDeleteVoucherTypeMutation(done), 'x'),
+  write('voucher type', () => useDeleteVoucherTypeMutation(done), ref),
 ];
 
 /** Runs `useSend` and gives the cache it writes on, with the data of another feature in it. */

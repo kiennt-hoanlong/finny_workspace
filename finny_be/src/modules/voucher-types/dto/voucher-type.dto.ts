@@ -4,6 +4,8 @@ import {
   ENumberResetCycle,
   ERetentionPeriod,
   EVoucherTypeStatusFilter,
+  IUpdateVoucherAttachmentRuleInput,
+  IUpdateVoucherTypeInput,
   IVoucherAttachmentRule,
   IVoucherAttachmentRuleCreateInput,
   IVoucherAttachmentRuleInput,
@@ -33,6 +35,7 @@ import {
   MaxLength,
   ValidateIf,
 } from 'class-validator';
+import { IsInstant } from '../../../common/decorators/is-instant.decorator';
 import { IsNumberingPattern } from '../../../common/decorators/is-numbering-pattern.decorator';
 import { OptionalNotNull } from '../../../common/decorators/optional-not-null.decorator';
 import { trimText, trimTextOrNull } from '../../../common/dto/transforms';
@@ -130,6 +133,12 @@ export class VoucherTypeInputDto implements IVoucherTypeInput {
   isDeclaringRegulation?: boolean;
 }
 
+export class UpdateVoucherTypeDto extends VoucherTypeInputDto implements IUpdateVoucherTypeInput {
+  @ApiProperty({ format: 'date-time', description: '`updatedAt` of the type the edit began on' })
+  @IsInstant()
+  expectedUpdatedAt!: string;
+}
+
 export class VoucherTypeQueryDto implements IVoucherTypeListQuery {
   @ApiPropertyOptional({ maxLength: VOUCHER_TYPE_NAME_MAX_LENGTH })
   @IsOptional()
@@ -159,6 +168,15 @@ export class VoucherAttachmentRuleInputDto implements IVoucherAttachmentRuleInpu
   @IsString()
   @MaxLength(ATTACHMENT_NOTE_MAX_LENGTH)
   note!: string | null;
+}
+
+export class UpdateVoucherAttachmentRuleDto
+  extends VoucherAttachmentRuleInputDto
+  implements IUpdateVoucherAttachmentRuleInput
+{
+  @ApiProperty({ format: 'date-time', description: '`updatedAt` of the rule as it was read' })
+  @IsInstant()
+  expectedUpdatedAt!: string;
 }
 
 export class VoucherAttachmentRuleCreateDto
@@ -193,6 +211,9 @@ export class VoucherAttachmentRuleResponseDto implements IVoucherAttachmentRule 
 
   @ApiPropertyOptional({ type: String, format: 'date', nullable: true })
   requiredSince!: string | null;
+
+  @ApiProperty({ format: 'date-time' })
+  updatedAt!: string;
 }
 
 export class VoucherTypeResponseDto implements IVoucherType {
@@ -246,6 +267,9 @@ export class VoucherTypeResponseDto implements IVoucherType {
 
   @ApiProperty({ description: '3h: an entry uses it' })
   hasDocuments!: boolean;
+
+  @ApiProperty({ format: 'date-time' })
+  updatedAt!: string;
 }
 
 export class VoucherTypeDetailResponseDto

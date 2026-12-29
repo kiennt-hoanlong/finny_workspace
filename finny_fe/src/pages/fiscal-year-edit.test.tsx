@@ -12,6 +12,7 @@ import {
   makeFiscalYear,
   renderFiscalYearApp,
   retypeDay,
+  sendEvidenceTwice,
   server,
   stubModalDialogs,
 } from '@/test-utils';
@@ -705,6 +706,17 @@ describe('Sửa năm tài chính (FIN-02 UC 4.3 luồng sửa)', () => {
       expect(
         screen.queryByRole('dialog', { name: 'Gửi Tổng giám đốc xác nhận' }),
       ).not.toBeInTheDocument();
+    });
+
+    it('X1 "Gửi" again after no answer: one file, named the same', async () => {
+      await changeDateAndSave();
+      const { bodies, countUploads } = await sendEvidenceTwice(['patch', '/fiscal-years/:id'], () =>
+        HttpResponse.json(FILED),
+      );
+
+      expect(bodies[0]).toMatchObject({ fsIssuedOn: '2026-04-05', evidenceFileIds: ['f-1'] });
+      expect(bodies[1]).toEqual(bodies[0]);
+      expect(countUploads()).toBe(1);
     });
 
     it('R30 an empty reason sends nothing', async () => {

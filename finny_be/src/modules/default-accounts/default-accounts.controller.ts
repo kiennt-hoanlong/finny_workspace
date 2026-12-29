@@ -15,6 +15,7 @@ import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { AuditContext } from '../../common/decorators/audit-context.decorator';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { RequireAccountingPermission } from '../../common/decorators/require-accounting-permission.decorator';
+import { ExpectedVersionDto } from '../../common/dto/expected-version.dto';
 import { IAuditContext } from '../../common/interfaces/audit-context.interface';
 import { IAuthUser } from '../../common/interfaces/auth-user.interface';
 import { ApiEnvelope, ApiErrors } from '../../common/swagger/api-envelope.decorator';
@@ -25,6 +26,7 @@ import {
   DefaultAccountInputDto,
   DefaultAccountQueryDto,
   DefaultAccountResponseDto,
+  UpdateDefaultAccountDto,
 } from './dto/default-account.dto';
 
 const { Fin02 } = EAuditModule;
@@ -76,7 +78,7 @@ export class DefaultAccountsController {
   @Patch(':id')
   update(
     @Param('id', ParseUUIDPipe) id: string,
-    @Body() dto: DefaultAccountInputDto,
+    @Body() dto: UpdateDefaultAccountDto,
     @AuditContext() context: IAuditContext,
   ): Promise<IDefaultAccount> {
     return this.writes.update(id, dto, context);
@@ -89,9 +91,10 @@ export class DefaultAccountsController {
   @Post(':id/deactivate')
   deactivate(
     @Param('id', ParseUUIDPipe) id: string,
+    @Body() { expectedUpdatedAt }: ExpectedVersionDto,
     @AuditContext() context: IAuditContext,
   ): Promise<IDefaultAccount> {
-    return this.writes.deactivate(id, context);
+    return this.writes.deactivate(id, expectedUpdatedAt, context);
   }
 
   @ApiEnvelope(DefaultAccountResponseDto)
@@ -101,8 +104,9 @@ export class DefaultAccountsController {
   @Post(':id/reactivate')
   reactivate(
     @Param('id', ParseUUIDPipe) id: string,
+    @Body() { expectedUpdatedAt }: ExpectedVersionDto,
     @AuditContext() context: IAuditContext,
   ): Promise<IDefaultAccount> {
-    return this.writes.reactivate(id, context);
+    return this.writes.reactivate(id, expectedUpdatedAt, context);
   }
 }

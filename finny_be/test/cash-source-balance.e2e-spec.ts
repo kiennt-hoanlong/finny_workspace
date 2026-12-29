@@ -27,6 +27,7 @@ import {
 import { savedJournalEntrySchema } from './support/journal-schemas';
 import { holdRows, runInOrder } from './support/overlap';
 import { fieldsRejectedSchema, mentionsSchema } from './support/schemas';
+import { versionOf } from './support/versions';
 
 const { View, Create, Update, Delete, Post, AmendPosted } = EPermissionAction;
 const { ApprovalCashSourceHasBalance, CashSourceHasBalance } = EApiErrorCode;
@@ -45,8 +46,10 @@ describe('Cash sources and the books (e2e)', () => {
   const call = (path: string, by: IClerk, options: object = {}): Promise<IReply> =>
     app.api.post(path, { token: by.token, companyId: by.companyId, ...options });
   const checkStop = (id: string) => call(`/cash-sources/${id}/deactivate/check`, clerk);
-  const askStop = (id: string) =>
-    call(`/cash-sources/${id}/deactivate`, clerk, { body: { reason: 'Đóng tài khoản' } });
+  const askStop = async (id: string) =>
+    call(`/cash-sources/${id}/deactivate`, clerk, {
+      body: { reason: 'Đóng tài khoản', expectedUpdatedAt: await versionOf(app, 'cashSource', id) },
+    });
   const requestOf = (id: string) =>
     app.prisma.approvalRequest.findFirstOrThrow({
       where: { targetKey: id },
@@ -393,6 +396,7 @@ describe('Cash sources and the books (e2e)', () => {
             ...form,
             name: 'Tên mới',
             accountNumber: source.accountNumber,
+            expectedUpdatedAt: await versionOf(app, 'cashSource', source.id),
           },
         });
 

@@ -36,6 +36,7 @@ export const voucherAttachmentRuleSchema = z.object({
   attachmentRequired: z.boolean(),
   note: z.string().nullable(),
   requiredSince: z.string().nullable(),
+  updatedAt: z.string(),
 }) satisfies z.ZodType<IVoucherAttachmentRule>;
 
 export const voucherTypeSchema = z.object({
@@ -56,6 +57,7 @@ export const voucherTypeSchema = z.object({
   attachmentRequired: z.boolean(),
   isUsed: z.boolean(),
   hasDocuments: z.boolean(),
+  updatedAt: z.string(),
 }) satisfies z.ZodType<IVoucherType>;
 
 export const voucherTypeListSchema = z.array(voucherTypeSchema);

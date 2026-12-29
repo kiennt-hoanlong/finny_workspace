@@ -16,7 +16,8 @@ import { PrismaService } from '../../database/prisma.service';
 import { workingCompanyOf } from '../accounts/account-reads.service';
 import { AuditLogService } from '../audit-log/audit-log.service';
 import { projectConflictError, refuseProjectChange } from './project-errors';
-import { findProjectRow, findSubItemRow, ProjectReadsService } from './project-reads.service';
+import { findProjectRow, ProjectReadsService } from './project-reads.service';
+import { ISubItemTarget, ProjectVersionsService } from './project-versions.service';
 import { composeProjectEntry } from './project-writes.service';
 import {
   findCostTypeConflict,
@@ -48,11 +49,8 @@ export interface ISubItemSaveInput {
   costTypeId?: string | null;
 }
 
-/** The project and the sub item a route names, both of the working company. */
-interface ISubItemTarget {
-  companyId: string;
-  projectId: string;
-  id: string;
+export interface ISubItemUpdateInput extends ISubItemSaveInput {
+  expectedUpdatedAt: string;
 }
 
 const subItemValuesOf = (row: {
@@ -79,6 +77,7 @@ export class ProjectSubItemsService {
     private readonly prisma: PrismaService,
     private readonly auditLog: AuditLogService,
     private readonly reads: ProjectReadsService,
+    private readonly versions: ProjectVersionsService,
   ) {}
 
   /** Bước 1: 1c, 1d, then 1a, 1b, then 1e, 1h, 1f; saved in use. */
@@ -119,19 +118,35 @@ export class ProjectSubItemsService {
     return this.reads.findSubItem(projectId, id);
   }
 
-  /** Bước 2: as bước 1, the code locked once used, and 1f only for a cost type chosen now (1g). */
+  /**
+   * Bước 2: as bước 1, the code locked once used, and 1f only for a cost type chosen now (1g). A
+   * save sent again by whoever made it writes nothing (FIN-01 mục 6 dòng 7).
+   */
   async update(
     user: IAuthUser,
     projectId: string,
     id: string,
-    input: ISubItemSaveInput,
+    input: ISubItemUpdateInput,
     context: IAuditContext,
   ): Promise<IProjectSubItem> {
     refuseProjectChange(findTextFieldConflict(input, SUB_ITEM_TEXT_CODES));
     const target = { companyId: workingCompanyOf(user), projectId, id };
     const nameFold = foldSearchText(input.name);
     await this.saving(target, id, input.code, nameFold, async (tx) => {
-      const { project, row } = await readTarget(tx, target);
+      const { project, row } = await this.versions.findSubItem(tx, target, context);
+      const isSameAsSent =
+        input.code === row.code && input.name === row.name && input.costTypeId === row.costTypeId;
+      const verdict = await this.versions.assertSubItemFresh(
+        tx,
+        target,
+        row,
+        input.expectedUpdatedAt,
+        context,
+        isSameAsSent,
+      );
+      if (verdict === 'repeat') {
+        return;
+      }
       refuseProjectChange(findSubItemEditConflict(toProjectFacts(project), row, input));
       refuseProjectChange(findSubItemCodeLock(toSubItemFacts(row), input.code));
       await assertFree(tx, project, input.code, nameFold, id);
@@ -153,9 +168,12 @@ export class ProjectSubItemsService {
     user: IAuthUser,
     projectId: string,
     id: string,
+    expectedUpdatedAt: string,
     context: IAuditContext,
   ): Promise<IProjectSubItem> {
-    return this.move(user, projectId, id, ECatalogStatus.Active, context, (row) =>
+    const target = { companyId: workingCompanyOf(user), projectId, id };
+    const step = { from: ECatalogStatus.Active, to: ECatalogStatus.Inactive };
+    return this.move(target, step, expectedUpdatedAt, context, (row) =>
       findSubItemDeactivateConflict(toSubItemFacts(row)),
     );
   }
@@ -165,9 +183,12 @@ export class ProjectSubItemsService {
     user: IAuthUser,
     projectId: string,
     id: string,
+    expectedUpdatedAt: string,
     context: IAuditContext,
   ): Promise<IProjectSubItem> {
-    return this.move(user, projectId, id, ECatalogStatus.Inactive, context, (row, project) =>
+    const target = { companyId: workingCompanyOf(user), projectId, id };
+    const step = { from: ECatalogStatus.Inactive, to: ECatalogStatus.Active };
+    return this.move(target, step, expectedUpdatedAt, context, (row, project) =>
       findSubItemReactivateConflict(toSubItemFacts(row), toProjectFacts(project)),
     );
   }
@@ -177,12 +198,17 @@ export class ProjectSubItemsService {
     user: IAuthUser,
     projectId: string,
     id: string,
+    expectedUpdatedAt: string,
     context: IAuditContext,
   ): Promise<void> {
     const target = { companyId: workingCompanyOf(user), projectId, id };
     try {
       await this.prisma.serializable(async (tx) => {
-        const { row } = await readTarget(tx, target);
+        const row = await this.versions.findSubItemToDelete(tx, target, context);
+        if (!row) {
+          return;
+        }
+        await this.versions.assertSubItemFresh(tx, target, row, expectedUpdatedAt, context);
         refuseProjectChange(findSubItemDeleteConflict(toSubItemFacts(row)));
         await tx.projectSubItem.delete({ where: { id } });
         await this.record(tx, EAuditAction.Delete, target, subItemValuesOf(row), null, context);
@@ -195,33 +221,33 @@ export class ProjectSubItemsService {
     }
   }
 
-  /** A conditional update: a second click finds nothing to change (QT-93 e). */
+  /** Made on the version the caller read; a second click finds it done (FIN-01 mục 6 dòng 12). */
   private async move(
-    user: IAuthUser,
-    projectId: string,
-    id: string,
-    from: EProjectSubItemStatus,
+    target: ISubItemTarget,
+    step: { from: EProjectSubItemStatus; to: EProjectSubItemStatus },
+    expectedUpdatedAt: string,
     context: IAuditContext,
     findConflict: (row: TSubItemRow, project: TProjectRow) => IProjectConflict | null,
   ): Promise<IProjectSubItem> {
-    const target = { companyId: workingCompanyOf(user), projectId, id };
-    const to = from === ECatalogStatus.Active ? ECatalogStatus.Inactive : ECatalogStatus.Active;
     await this.prisma.serializable(async (tx) => {
-      const { project, row } = await readTarget(tx, target);
-      refuseProjectChange(findConflict(row, project));
-      const { count } = await tx.projectSubItem.updateMany({
-        where: { id, projectId, status: from },
-        data: { status: to },
-      });
-      if (count === 0) {
-        throw projectConflictError({
-          code: EApiErrorCode.ProjectSubItemStatusChanged,
-          mentions: [row.name, to],
-        });
+      const { project, row } = await this.versions.findSubItem(tx, target, context);
+      const verdict = await this.versions.assertSubItemMove(
+        tx,
+        target,
+        row,
+        step,
+        expectedUpdatedAt,
+        context,
+      );
+      if (verdict === 'repeat') {
+        return;
       }
-      await this.record(tx, EAuditAction.Update, target, { status: from }, { status: to }, context);
+      refuseProjectChange(findConflict(row, project));
+      await tx.projectSubItem.update({ where: { id: target.id }, data: { status: step.to } });
+      const [before, after] = [{ status: step.from }, { status: step.to }];
+      await this.record(tx, EAuditAction.Update, target, before, after, context);
     });
-    return this.reads.findSubItem(projectId, id);
+    return this.reads.findSubItem(target.projectId, target.id);
   }
 
   private record(
@@ -270,14 +296,6 @@ export class ProjectSubItemsService {
     }
   }
 }
-
-const readTarget = async (
-  tx: TClient,
-  { companyId, projectId, id }: ISubItemTarget,
-): Promise<{ project: TProjectRow; row: TSubItemRow }> => {
-  const project = await findProjectRow(tx, companyId, projectId);
-  return { project, row: await findSubItemRow(tx, projectId, id) };
-};
 
 /** 1a (QT-57 c), then 1b (QT-38 c): a stopped sub item of the project counts too. */
 const assertFree = async (

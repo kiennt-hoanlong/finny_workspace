@@ -9,10 +9,12 @@ import {
   Param,
   Patch,
   Post,
+  Query,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiNoContentResponse, ApiTags } from '@nestjs/swagger';
 import { AuditContext } from '../../common/decorators/audit-context.decorator';
 import { RequireAccountingPermission } from '../../common/decorators/require-accounting-permission.decorator';
+import { ExpectedVersionDto } from '../../common/dto/expected-version.dto';
 import { IAuditContext } from '../../common/interfaces/audit-context.interface';
 import { ApiEnvelope, ApiErrors } from '../../common/swagger/api-envelope.decorator';
 import { CurrenciesService } from './currencies.service';
@@ -79,9 +81,10 @@ export class CurrenciesController {
   @Post(':code/deactivate')
   deactivate(
     @Param('code', CurrencyCodePipe) code: string,
+    @Body() { expectedUpdatedAt }: ExpectedVersionDto,
     @AuditContext() context: IAuditContext,
   ): Promise<ICurrency> {
-    return this.currencies.deactivate(code, context);
+    return this.currencies.deactivate(code, expectedUpdatedAt, context);
   }
 
   @ApiEnvelope(CurrencyResponseDto)
@@ -91,9 +94,10 @@ export class CurrenciesController {
   @Post(':code/reactivate')
   reactivate(
     @Param('code', CurrencyCodePipe) code: string,
+    @Body() { expectedUpdatedAt }: ExpectedVersionDto,
     @AuditContext() context: IAuditContext,
   ): Promise<ICurrency> {
-    return this.currencies.reactivate(code, context);
+    return this.currencies.reactivate(code, expectedUpdatedAt, context);
   }
 
   @ApiNoContentResponse()
@@ -103,8 +107,9 @@ export class CurrenciesController {
   @Delete(':code')
   remove(
     @Param('code', CurrencyCodePipe) code: string,
+    @Query() { expectedUpdatedAt }: ExpectedVersionDto,
     @AuditContext() context: IAuditContext,
   ): Promise<void> {
-    return this.currencies.remove(code, context);
+    return this.currencies.remove(code, expectedUpdatedAt, context);
   }
 }

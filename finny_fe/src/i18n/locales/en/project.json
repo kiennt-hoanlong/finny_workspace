@@ -152,7 +152,6 @@
     "PROJECT_CUSTOMER_REQUIRED": "Project {{code}} has journal entries, so its customer cannot be left empty. Keep the customer or choose another one",
     "PROJECT_MANAGER_NOT_SELECTABLE": "The project manager chosen can no longer be picked. Choose again",
     "PROJECT_IN_USE": "The project is in use and cannot be deleted. Close the project instead",
-    "PROJECT_STATUS_CHANGED": "Project {{code}} is now {{status}}. Reload the page to see the new status",
     "PROJECT_SUB_ITEM_CODE_TAKEN": "The sub item code already exists in project {{projectCode}}. Enter another code",
     "PROJECT_SUB_ITEM_NAME_TAKEN": "Project {{projectCode}} already has sub item {{name}}. Reuse that sub item",
     "PROJECT_CLOSED": "Project {{projectCode}} is closed and takes no new sub item. Reactivate the project",
@@ -160,7 +159,6 @@
     "PROJECT_SUB_ITEM_COST_TYPE_REQUIRED": "Cost type is not chosen. Choose a cost type",
     "PROJECT_SUB_ITEM_COST_TYPE_NOT_ACTIVE": "Cost type {{code}} {{name}} is {{status}}. Choose a cost type in use",
     "PROJECT_SUB_ITEM_COST_TYPE_NOT_ITEM": "The cost type must be a level 2 item, not Project costs or a group. Choose again",
-    "PROJECT_SUB_ITEM_IN_USE": "The sub item is in use and cannot be deleted. Deactivate it instead",
-    "PROJECT_SUB_ITEM_STATUS_CHANGED": "Sub item {{name}} is now {{status}}. Reload the page to see the new status"
+    "PROJECT_SUB_ITEM_IN_USE": "The sub item is in use and cannot be deleted. Deactivate it instead"
   }
 }

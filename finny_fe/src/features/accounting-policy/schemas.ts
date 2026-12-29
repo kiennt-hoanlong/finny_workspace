@@ -38,6 +38,7 @@ export const regulationSchema = z.object({
   isReferenced: z.boolean(),
   isReferencedByPolicy: z.boolean(),
   unlockedAccountCodes: z.array(z.string()),
+  updatedAt: z.string(),
 }) satisfies z.ZodType<IAccountingRegulation>;
 
 export const regulationListSchema = z.array(regulationSchema);

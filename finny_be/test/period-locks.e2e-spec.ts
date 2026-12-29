@@ -19,9 +19,10 @@ import { toDateColumn } from '../src/database/date-column';
 import { BalanceReconciliationService } from '../src/modules/journal/balance-reconciliation.service';
 import { PeriodLockService as LedgerPeriodLockService } from '../src/modules/journal/period-lock.service';
 import { allow, createCompany, openSession, PASSWORD, registerAt } from './support/actors';
-import { IReply } from './support/api';
+import { IReply, uploadFile } from './support/api';
 import { ITestApp, startApp } from './support/app';
 import { resetDatabase } from './support/database';
+import { BLANK_PDF } from './support/documents';
 import {
   addJournalCatalogues,
   consultingLines,
@@ -772,6 +773,32 @@ describe('FIN-02 UC 4.4: locking and reopening periods', () => {
           where: { status: EApprovalRequestStatus.Pending },
         }),
       ).toBe(1);
+    });
+
+    it('X1 (TC-lien-story): a request with a file sent again after no answer says it waits', async () => {
+      await issueStatements();
+      await lock(ktt, books.january.id);
+      const upload = await uploadFile(
+        app.baseUrl,
+        { ...ktt, ip: IP },
+        '/approvals/attachments/upload',
+        'can-cu.pdf',
+        BLANK_PDF,
+      );
+      const { storedFileId } = z.looseObject({ storedFileId: z.uuid() }).parse(upload.data);
+      const send = () =>
+        app.api.post(`/accounting-periods/${books.january.id}/reopen`, {
+          ...ktt,
+          ip: IP,
+          body: { reason: 'Nộp lại báo cáo tài chính', evidenceFileIds: [storedFileId] },
+        });
+
+      expect((await send()).status).toBe(200);
+      const again = await send();
+
+      // 1b, and not that the file cannot be attached: the first request holds it already.
+      expect([again.status, codeOf(again)]).toEqual([409, EApiErrorCode.PeriodReopenPending]);
+      expect(await app.prisma.approvalRequest.count()).toBe(1);
     });
 
     it('H20: the CEO confirms; the period reopens as the requester with the reason of the request', async () => {

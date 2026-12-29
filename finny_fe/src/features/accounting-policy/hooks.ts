@@ -1,8 +1,7 @@
-import { useRef } from 'react';
-
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useQueryStates } from 'nuqs';
 
+import { useUploadOnce } from '@/features/stored-file';
 import { refreshAfterWrite } from '@/lib';
 
 import {
@@ -63,26 +62,22 @@ const toRegulationInput = (
 
 /**
  * "Lưu" of the add or edit form (Quy chế bước 2, 3). The picked file is stored first, then the
- * regulation is saved with its id (3f, 3g keep the form); a file stored once is not stored again
- * when the save is tried again.
+ * regulation is saved with its id (3f, 3g keep the form). `regulation`: as the form was opened on.
  */
 export const useSaveRegulationMutation = (
-  id: string | null,
+  regulation: Pick<IAccountingRegulation, 'id' | 'updatedAt'> | null,
   onSaved: (saved: IAccountingRegulation) => void,
 ) => {
   const refresh = useRefreshAccountingPolicy();
-  const uploaded = useRef(new Map<File, string>());
-  const resolveFileId = async (file: TRegulationFormValues['signedFile']) => {
-    if (!(file instanceof File)) return file?.id ?? null;
-    const storedFileId =
-      uploaded.current.get(file) ?? (await uploadRegulationFile(file)).storedFileId;
-    uploaded.current.set(file, storedFileId);
-    return storedFileId;
-  };
+  const upload = useUploadOnce(uploadRegulationFile);
+  const resolveFileId = async (file: TRegulationFormValues['signedFile']) =>
+    file instanceof File ? upload(file) : (file?.id ?? null);
   return useMutation({
     mutationFn: async (values: TRegulationFormValues) => {
       const input = toRegulationInput(values, await resolveFileId(values.signedFile));
-      return id ? updateRegulation({ id, input }) : createRegulation(input);
+      if (!regulation) return createRegulation(input);
+      const { id, updatedAt } = regulation;
+      return updateRegulation({ id, input: { ...input, expectedUpdatedAt: updatedAt } });
     },
     onSuccess: async (saved) => {
       await refresh();

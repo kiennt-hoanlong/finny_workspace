@@ -19,6 +19,7 @@ import { ITestApp, startApp } from './support/app';
 import { defaultAccountSchema } from './support/catalog-schemas';
 import { resetDatabase } from './support/database';
 import { mentionsSchema } from './support/schemas';
+import { versionOf } from './support/versions';
 
 const IP = '203.0.113.191';
 const { Active, Inactive } = ECatalogStatus;
@@ -72,10 +73,19 @@ describe('FIN-02 UC 4.12: default accounts (e2e)', () => {
 
   const add = (session: ISession, overrides: object = {}): Promise<IReply> =>
     app.api.post('/default-accounts', { ...session, ip: IP, body: body(overrides) });
-  const edit = (session: ISession, id: string, overrides: object = {}): Promise<IReply> =>
-    app.api.patch(`/default-accounts/${id}`, { ...session, ip: IP, body: body(overrides) });
-  const act = (session: ISession, id: string, action: string): Promise<IReply> =>
-    app.api.post(`/default-accounts/${id}/${action}`, { ...session, ip: IP });
+  /** Each write is made on the row as it is now. */
+  const edit = async (session: ISession, id: string, overrides: object = {}): Promise<IReply> =>
+    app.api.patch(`/default-accounts/${id}`, {
+      ...session,
+      ip: IP,
+      body: { ...body(overrides), expectedUpdatedAt: await versionOf(app, 'defaultAccount', id) },
+    });
+  const act = async (session: ISession, id: string, action: string): Promise<IReply> =>
+    app.api.post(`/default-accounts/${id}/${action}`, {
+      ...session,
+      ip: IP,
+      body: { expectedUpdatedAt: await versionOf(app, 'defaultAccount', id) },
+    });
   const added = async (overrides: object = {}, session: ISession = ktt): Promise<TRow> => {
     const reply = await add(session, overrides);
     expect(reply.status).toBe(201);
@@ -266,9 +276,7 @@ describe('FIN-02 UC 4.12: default accounts (e2e)', () => {
     const row = await added();
 
     expect(rowOf(await act(ktt, row.id, 'deactivate')).status).toBe(Inactive);
-    expect(codeOf(await act(ktt, row.id, 'deactivate'))).toBe(
-      EApiErrorCode.DefaultAccountStatusChanged,
-    );
+    expect(rowOf(await act(ktt, row.id, 'deactivate')).status).toBe(Inactive);
     expect(rowOf(await edit(ktt, row.id, { side: EEntrySide.Debit })).status).toBe(Inactive);
     expect(rowOf(await act(ktt, row.id, 'reactivate')).status).toBe(Active);
     expect(await logOf(row.id, EAuditAction.Update)).toHaveLength(3);

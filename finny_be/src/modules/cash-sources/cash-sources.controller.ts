@@ -27,6 +27,7 @@ import { AuditContext } from '../../common/decorators/audit-context.decorator';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { RequestPath } from '../../common/decorators/request-path.decorator';
 import { RequireAccountingPermission } from '../../common/decorators/require-accounting-permission.decorator';
+import { ExpectedVersionDto } from '../../common/dto/expected-version.dto';
 import { IAuditContext } from '../../common/interfaces/audit-context.interface';
 import { IAuthUser } from '../../common/interfaces/auth-user.interface';
 import { ApiEnvelope, ApiErrors } from '../../common/swagger/api-envelope.decorator';
@@ -195,8 +196,9 @@ export class CashSourcesController {
   checkDeactivation(
     @Param('id', ParseUUIDPipe) id: string,
     @CurrentUser() user: IAuthUser,
+    @AuditContext() context: IAuditContext,
   ): Promise<void> {
-    return this.writes.checkDeactivation(user, id);
+    return this.writes.checkDeactivation(user, id, context);
   }
 
   @ApiEnvelope(CashSourceSavedResponseDto)
@@ -234,9 +236,10 @@ export class CashSourcesController {
   @Delete(':id')
   remove(
     @Param('id', ParseUUIDPipe) id: string,
+    @Query() { expectedUpdatedAt }: ExpectedVersionDto,
     @CurrentUser() user: IAuthUser,
     @AuditContext() context: IAuditContext,
   ): Promise<void> {
-    return this.writes.remove(user, id, context);
+    return this.writes.remove(user, id, expectedUpdatedAt, context);
   }
 }

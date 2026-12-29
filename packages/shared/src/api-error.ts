@@ -182,6 +182,17 @@ export const EApiErrorCode = {
    * the request named the `updatedAt` it read in `expectedUpdatedAt`, and nothing was saved.
    */
   ChangedSinceRead: 'CHANGED_SINCE_READ',
+  /**
+   * The same, for a catalogue of FIN-02, naming the record and who (FIN-01 mục 6 dòng 7,
+   * MSG-CHUNG-02). `mentions`: the kind of record (`EAuditObjectType`), what tells it from the
+   * others of its kind in two parts (the second may be ''), then who, their role when they hold
+   * just one, when.
+   */
+  RecordChanged: 'RECORD_CHANGED',
+  /** The caller did, in another browser tab (MSG-CHUNG-03). `mentions`: the record, when. */
+  RecordChangedByYou: 'RECORD_CHANGED_BY_YOU',
+  /** It was deleted since it was read (MSG-CHUNG-10). `mentions`: as `RecordChanged`. */
+  RecordRemoved: 'RECORD_REMOVED',
   // FIN-01 employee records and payroll account requests (UC 4.8). The codes down to
   // `EmployeeIsDepartmentHead` are answered inside `fieldErrors`.
   /** 5b. `mentions`: the code, the company. */
@@ -1006,7 +1017,7 @@ export const EApiErrorCode = {
   DefaultAccountAccountNotAllowed: 'DEFAULT_ACCOUNT_ACCOUNT_NOT_ALLOWED',
   /** QT-02 b: an inactive voucher type. `mentions`: its code. */
   DefaultAccountVoucherTypeNotActive: 'DEFAULT_ACCOUNT_VOUCHER_TYPE_NOT_ACTIVE',
-  /** QT-93 e. `mentions`: the status the row has now. */
+  /** FIN-01 mục 6 dòng 12: someone else stopped it, or used it again, first. */
   DefaultAccountStatusChanged: 'DEFAULT_ACCOUNT_STATUS_CHANGED',
   /**
    * UC 4.2 nhánh 1c: an active sample entry uses the account. `mentions`: the account code, then
