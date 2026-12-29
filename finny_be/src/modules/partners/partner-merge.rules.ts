@@ -3,6 +3,7 @@ import {
   EPartnerIdentityField,
   EPartnerKind,
   EPartnerStatus,
+  normalizePartnerCode,
   normalizePartnerNameKey,
 } from '@finny/shared';
 import { HttpStatus } from '@nestjs/common';
@@ -187,7 +188,8 @@ export const findMergeRefusal = (
       'The two partners have different tax codes or ID numbers: a verification note is needed',
     );
   }
-  if (typedCode !== merged.code) {
+  // QT-01: codes are compared whatever their case, the spaces around them left out.
+  if (normalizePartnerCode(typedCode) !== normalizePartnerCode(merged.code)) {
     return new AppException(
       HttpStatus.BAD_REQUEST,
       EApiErrorCode.PartnerMergeCodeMismatch,
