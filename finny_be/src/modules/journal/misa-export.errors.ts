@@ -16,13 +16,13 @@ export const misaExportErrors = {
     if (codes.includes(EMisaExportBlockerCode.NoEntries)) {
       return unprocessable(
         EApiErrorCode.MisaExportNothingToExport,
-        'The period has no entry in its books',
+        'No entry of the period is closed in the MISA version',
       );
     }
     if (codes.includes(EMisaExportBlockerCode.NothingNew)) {
       return unprocessable(
         EApiErrorCode.MisaExportNothingNew,
-        'Every entry of the period is in an export already',
+        'Every closed entry of the period is in an export already',
       );
     }
     return unprocessable(

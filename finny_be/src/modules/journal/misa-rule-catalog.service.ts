@@ -35,8 +35,8 @@ const toRule = ({ companyId, misaAccount, ...row }: TRuleRow): IMisaMappingRule 
 });
 
 /**
- * What FIN-13 reads of the mapping to MISA, which FIN-02 owns, and the one mark it leaves there:
- * `firstUsedAt` (D-20). FIN-13 touches `misa_mapping_rules` here and nowhere else.
+ * What FIN-13 reads of the mapping to MISA, which FIN-02 owns: whether each account is settled
+ * (UC 4.7, 11c). FIN-13 touches `misa_mapping_rules` here and nowhere else.
  */
 @Injectable()
 export class MisaRuleCatalogService {
@@ -48,17 +48,5 @@ export class MisaRuleCatalogService {
       select: RULE_SELECT,
     });
     return rows.map(toRule);
-  }
-
-  /**
-   * Marks the rules an export used, those used for the first time (QT-32 c): from then on FIN-02
-   * asks before one is edited. The rows marked stay held until the transaction ends, so whoever
-   * read them before reads them again after this.
-   */
-  async markUsed(tx: TTx, ruleIds: readonly string[], at: Date): Promise<void> {
-    await tx.misaMappingRule.updateMany({
-      where: { id: { in: [...ruleIds] }, firstUsedAt: null },
-      data: { firstUsedAt: at },
-    });
   }
 }

@@ -1,42 +1,29 @@
 import {
   ADMIN_LIST_PAGE_SIZE,
   CATCH_UP_LAST_DAY,
-  composePermissionCode,
-  EApiErrorCode,
   EAuditAction,
   EAuditModule,
   EAuditObjectType,
-  EAuditRejectionReason,
   EMisaExportNoticeCode,
-  EPermissionAction,
   IMisaExport,
   IMisaExportCheck,
   IMisaExportInput,
   IMisaExportListQuery,
 } from '@finny/shared';
-import { HttpStatus, Injectable } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PaginatedResult } from '../../common/dto/paginated-result';
-import { AppException } from '../../common/exceptions/app.exception';
-import { IAuditContext } from '../../common/interfaces/audit-context.interface';
 import { IAuthUser } from '../../common/interfaces/auth-user.interface';
 import { PrismaService } from '../../database/prisma.service';
 import { FileStorageService } from '../../storage/file-storage.service';
 import { workingCompanyOf } from '../accounts/account-reads.service';
 import { AuditLogService } from '../audit-log/audit-log.service';
 import { IExcelFile } from './excel-response';
-import { canExportMisa, JournalAccessService } from './journal-access.service';
+import { IJournalRequest, JournalAccessService } from './journal-access.service';
 import { MisaExportReaderService } from './misa-export-reader.service';
 import { IMisaExportRequest, MisaExportWriterService } from './misa-export-writer.service';
 import { misaExportErrors } from './misa-export.errors';
 import { MISA_EXPORT_SELECT, toMisaExport } from './misa-export.view';
-
-/** Who asks, and the route, for the log of a refusal. */
-export interface IMisaRequest {
-  user: IAuthUser;
-  audit: IAuditContext;
-  path: string;
-}
 
 /** Each other export of the company made meanwhile takes one: more than that is not a coincidence. */
 const MAX_ATTEMPTS = 5;
@@ -60,11 +47,11 @@ export class MisaExportsService {
   ) {}
 
   /** Route 4.9: what an export would find. Nothing is made. */
-  async check(request: IMisaRequest, input: IMisaExportInput): Promise<IMisaExportCheck> {
-    const companyId = await this.assertMayExport(request);
+  async check(request: IJournalRequest, input: IMisaExportInput): Promise<IMisaExportCheck> {
+    const companyId = await this.access.assertMayExportMisa(request);
     const { plan, period } = await this.reader.read(companyId, input);
     return {
-      entryCount: plan.entryCount,
+      entryCount: plan.entries.length,
       lineCount: plan.lineCount,
       blockers: plan.blockers,
       // QT-89 o. The user is asked, and may go on.
@@ -78,12 +65,12 @@ export class MisaExportsService {
    * second file is made again, since it tells which export an entry was first in.
    */
   async create(
-    request: IMisaRequest,
+    request: IJournalRequest,
     input: IMisaExportInput,
     idempotencyKey: string | null,
   ): Promise<IMisaExport> {
     const { user, audit } = request;
-    const companyId = await this.assertMayExport(request);
+    const companyId = await this.access.assertMayExportMisa(request);
     const work: IMisaExportRequest = { companyId, userId: user.id, audit, input, idempotencyKey };
     for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt += 1) {
       // Also after a lost attempt: the export made meanwhile may be the one of this very key.
@@ -126,9 +113,9 @@ export class MisaExportsService {
   }
 
   /** Route 4.12: the file as it was exported. */
-  async openFile(request: IMisaRequest, id: string, now = new Date()): Promise<IExcelFile> {
+  async openFile(request: IJournalRequest, id: string, now = new Date()): Promise<IExcelFile> {
     const { user, audit } = request;
-    const companyId = await this.assertMayExport(request);
+    const companyId = await this.access.assertMayExportMisa(request);
     const row = await this.prisma.misaExport.findFirst({
       where: { id, companyId },
       select: {
@@ -175,27 +162,5 @@ export class MisaExportsService {
       select: MISA_EXPORT_SELECT,
     });
     return row === null ? null : toMisaExport(row);
-  }
-
-  /**
-   * What the guard does not check: it asks for "Xuất dữ liệu" of FIN-02 only (M-13). Refuses, and
-   * logs the refusal as the guard does. Answers the working company.
-   */
-  private async assertMayExport({ user, audit, path }: IMisaRequest): Promise<string> {
-    const companyId = workingCompanyOf(user);
-    if (canExportMisa(await this.access.read(user.id, companyId))) {
-      return companyId;
-    }
-    await this.auditLog.recordRejection(audit, {
-      path,
-      attempted: composePermissionCode(EAuditModule.Fin02, EPermissionAction.Export),
-      reason: EAuditRejectionReason.MissingPermission,
-      module: EAuditModule.Fin13,
-    });
-    throw new AppException(
-      HttpStatus.FORBIDDEN,
-      EApiErrorCode.PermissionDenied,
-      'The file holds the whole journal, pay included, which you may not see',
-    );
   }
 }

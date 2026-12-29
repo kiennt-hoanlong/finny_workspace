@@ -5,7 +5,7 @@ import type { IUserRef } from './user';
 export const EMisaExportSheet = {
   /** Rows to import into MISA. */
   Main: 'MAIN',
-  /** To type into MISA by hand. */
+  /** To type into MISA by hand: only in exports made before the MISA version of the books. */
   Manual: 'MANUAL',
   /** Only compared with the export before. */
   CompareOnly: 'COMPARE_ONLY',
@@ -16,15 +16,15 @@ export type EMisaExportSheet = (typeof EMisaExportSheet)[keyof typeof EMisaExpor
 /** The body of `POST /misa-exports/check` and of `POST /misa-exports`. */
 export interface IMisaExportInput {
   periodId: string;
-  /** "Chỉ bút toán chưa có trong lượt xuất nào" (QT-89 j). */
+  /** "Chỉ xuất bút toán chưa từng xuất sang MISA" (QT-89 j). */
   onlyNew: boolean;
 }
 
 /** Why a period cannot be exported as asked (UC 4.7, 11a, 11c, 11d). */
 export const EMisaExportBlockerCode = {
-  /** 11a: the period has no posted entry. */
+  /** 11a: no entry of the period is closed in the MISA version. */
   NoEntries: 'NO_ENTRIES',
-  /** 11d: `onlyNew`, and every entry of the period is in an export already. */
+  /** 11d: `onlyNew`, and every closed entry of the period is in an export already. */
   NothingNew: 'NOTHING_NEW',
   /** 11c: the MISA rule of the account still waits to be confirmed (FIN-02 QT-30). */
   AccountMappingUnconfirmed: 'ACCOUNT_MAPPING_UNCONFIRMED',
@@ -79,7 +79,7 @@ export interface IMisaExport {
   onlyNew: boolean;
   entryCount: number;
   lineCount: number;
-  /** Entries on the sheet "Nhập tay vào MISA" (QT-89 e). */
+  /** Entries to type into MISA by hand: 0 since the export reads the MISA version of the books. */
   manualEntryCount: number;
   /** Company code, period and moment of the export (QT-89 f). */
   fileName: string;

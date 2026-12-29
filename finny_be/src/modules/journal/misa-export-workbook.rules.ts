@@ -1,4 +1,4 @@
-import { Cell, Row, Sheet } from 'write-excel-file/node';
+import { Row, Sheet } from 'write-excel-file/node';
 import { BUSINESS_TIME_ZONE } from '../../common/rules/calendar';
 import { EMisaChange, IMisaComparedEntry, TMisaChange } from './misa-export-comparison.rules';
 import {
@@ -6,15 +6,8 @@ import {
   MISA_VOUCHER_COLUMNS,
   MISA_VOUCHER_SHEET_NAME,
 } from './misa-export-template';
-import { IMisaExportPlan, IMisaMainEntry, TMisaManualEntry } from './misa-export.rules';
-import {
-  dayCell,
-  DONG_FORMAT,
-  headerCell,
-  numberCell,
-  textCell,
-  typedTextCell,
-} from './workbook-cells';
+import { IMisaPlannedEntry } from './misa-export.rules';
+import { dayCell, headerCell, numberCell, textCell } from './workbook-cells';
 
 export type TMisaSheet = Pick<Sheet<Buffer>, 'sheet' | 'columns' | 'data'>;
 
@@ -33,7 +26,7 @@ const composeSheet = (
 });
 
 /** QT-89 f, j: MISA's own columns, then the first export that held the entry. */
-const composeVoucherSheet = (entries: readonly IMisaMainEntry[]): TMisaSheet =>
+const composeVoucherSheet = (entries: readonly IMisaPlannedEntry[]): TMisaSheet =>
   composeSheet(
     MISA_VOUCHER_SHEET_NAME,
     [...MISA_VOUCHER_COLUMNS, FIRST_EXPORT],
@@ -41,36 +34,6 @@ const composeVoucherSheet = (entries: readonly IMisaMainEntry[]): TMisaSheet =>
       rows.map((row): Row => [
         ...MISA_VOUCHER_COLUMNS.map(({ toCell }) => toCell(row)),
         firstExportNo === null ? null : numberCell(firstExportNo, '0'),
-      ]),
-    ),
-  );
-
-const MANUAL_COLUMNS = [
-  { header: 'Số bút toán', width: 20 },
-  { header: 'Ngày hạch toán', width: 18 },
-  { header: 'Diễn giải', width: 44 },
-  { header: 'Tài khoản Finny', width: 18 },
-  { header: 'Bên', width: 8 },
-  { header: 'Số tiền', width: 20 },
-];
-
-const amountCells = (debit: number, credit: number): Cell[] =>
-  debit > 0
-    ? [textCell('Nợ'), numberCell(debit, DONG_FORMAT)]
-    : [textCell('Có'), numberCell(credit, DONG_FORMAT)];
-
-/** QT-89 e: the entries MISA cannot take, line by line, with the accounts of Finny. */
-const composeManualSheet = (entries: readonly TMisaManualEntry[]): TMisaSheet =>
-  composeSheet(
-    'Nhập tay vào MISA',
-    MANUAL_COLUMNS,
-    entries.flatMap(({ entryNumber, postingDate, description, lines }) =>
-      lines.map((line): Row => [
-        textCell(entryNumber),
-        dayCell(postingDate),
-        typedTextCell(line.description ?? description),
-        textCell(line.accountCode),
-        ...amountCells(line.debit, line.credit),
       ]),
     ),
   );
@@ -99,13 +62,12 @@ const composeComparisonSheet = (entries: readonly IMisaComparedEntry[]): TMisaSh
     ]),
   );
 
-/** QT-89 f: two sheets, and a third one when the period was exported before (`comparison`). */
+/** QT-89: one sheet, and a second one when the period was exported before (`comparison`). */
 export const composeMisaSheets = (
-  { main, manual }: Pick<IMisaExportPlan, 'main' | 'manual'>,
+  entries: readonly IMisaPlannedEntry[],
   comparison: readonly IMisaComparedEntry[] | null,
 ): TMisaSheet[] => [
-  composeVoucherSheet(main),
-  composeManualSheet(manual),
+  composeVoucherSheet(entries),
   ...(comparison === null ? [] : [composeComparisonSheet(comparison)]),
 ];
 
