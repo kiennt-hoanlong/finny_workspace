@@ -144,4 +144,15 @@ describe('leaving a form of the partner directory with typed data (FIN-03 mục 
     await answer('Vẫn rời đi');
     await waitFor(() => expect(path()).toBe(LIST));
   });
+
+  it('asks once before "Hủy" leaves the address of "Đổi mã" for the partner', async () => {
+    const { path } = await openFromList(`${PARTNER}/change-code`);
+    await userEvent.type(await screen.findByLabelText('Mã mới'), 'DT00200');
+
+    await userEvent.click(screen.getByRole('button', { name: 'Hủy' }));
+    await answer('Vẫn rời đi');
+
+    await waitFor(() => expect(path()).toBe(PARTNER));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
 });

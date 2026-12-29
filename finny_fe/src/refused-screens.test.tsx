@@ -796,6 +796,7 @@ describe('a page the server refuses to read, open by a session read before (QT-3
 
   it.each([
     `${APP_PATHS.partners}/${ID}/edit`,
+    `${APP_PATHS.partners}/${ID}/change-code`,
     APP_PATHS.journalEntryNew,
     `${APP_PATHS.journalEntries}/${ID}/amend`,
   ])('keeps the form page %s when another tab moved the session (UC 4.3, 3b)', async (path) => {
@@ -851,6 +852,7 @@ describe('a page that needs another cell than View', () => {
   it.each([
     [`${APP_PATHS.partners}/new`, Fin03, Create],
     [`${APP_PATHS.partners}/${ID}/edit`, Fin03, Update],
+    [`${APP_PATHS.partners}/${ID}/change-code`, Fin03, Update],
     [`${APP_PATHS.partners}/import`, Fin03, Create],
     [`${APP_PATHS.voucherTypes}/new`, Fin02, Create],
     [APP_PATHS.journalEntryNew, Fin13, Create],

@@ -4,21 +4,23 @@ import {
   EPartnerStatus,
   EPermissionAction,
 } from '@finny/shared';
-import { screen, waitFor, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { Route, Routes } from 'react-router';
 
 import {
+  hoanLongFixture,
   partnerCodeChangeFixture,
   partnerFixture,
   renderWithProviders,
   server,
-  sessionUserFixture,
+  signInWith,
   stubModalDialogs,
   stubViewportWidth,
 } from '@/test-utils';
 
+import { ChangePartnerCodePage } from './change-partner-code-page';
 import { PartnerCodeChangePage } from './partner-code-change-page';
 import { PartnerDetailPage } from './partner-detail-page';
 
@@ -33,23 +35,35 @@ const partner: IPartner = {
   ...partnerCodeChangeFixture.partner,
 };
 
+const PARTNER = `/catalogs/partners/${partner.id}`;
+
 /**
  * The partner page, and the page of the request it sends, in the words of design 4.10, for a
  * user who holds `permissions` at Hoàn Long: by default the Update cell that sends a request.
  */
-const renderPartnerPage = (shown: IPartner = partner, permissions = [VIEW, UPDATE]) => {
-  server.use(
-    http.get('*/partners/:id', () => HttpResponse.json(shown)),
-    http.get('*/api/backend/auth/me', () =>
-      HttpResponse.json({ ...sessionUserFixture, permissions }),
-    ),
-  );
+const renderPartnerPage = (
+  shown: IPartner = partner,
+  permissions = [VIEW, UPDATE],
+  { route = PARTNER, activeCompany = hoanLongFixture } = {},
+) => {
+  signInWith(permissions, activeCompany);
+  server.use(http.get('*/partners/:id', () => HttpResponse.json(shown)));
   return renderWithProviders(
     <Routes>
       <Route element={<PartnerDetailPage />} path="catalogs/partners/:id" />
+      <Route element={<ChangePartnerCodePage />} path="catalogs/partners/:id/change-code" />
       <Route element={<PartnerCodeChangePage />} path="catalogs/partners/code-changes/:changeId" />
     </Routes>,
-    { locale: 'vi', route: `/catalogs/partners/${partner.id}` },
+    { locale: 'vi', route },
+  );
+};
+
+/** A request for the partner waits for approval, whoever sent it. */
+const letRequestWait = (): void => {
+  server.use(
+    http.get('*/partners/:id/code-changes/pending', () =>
+      HttpResponse.json(partnerCodeChangeFixture),
+    ),
   );
 };
 
@@ -118,11 +132,7 @@ describe('"Đổi mã" on the partner page', () => {
 
   it('is locked while a request waits, which the page tells and leads to (UC 4.10 3c)', async () => {
     stubViewportWidth(1440);
-    server.use(
-      http.get('*/partners/:id/code-changes/pending', () =>
-        HttpResponse.json(partnerCodeChangeFixture),
-      ),
-    );
+    letRequestWait();
     renderPartnerPage();
 
     expect(
@@ -137,11 +147,7 @@ describe('"Đổi mã" on the partner page', () => {
 
   it('is not offered without the Update cell of FIN-03; a waiting request still shows', async () => {
     stubViewportWidth(1440);
-    server.use(
-      http.get('*/partners/:id/code-changes/pending', () =>
-        HttpResponse.json(partnerCodeChangeFixture),
-      ),
-    );
+    letRequestWait();
     renderPartnerPage(partner, [VIEW]);
 
     expect(
@@ -162,5 +168,75 @@ describe('"Đổi mã" on the partner page', () => {
     // The notice's full sentence (UC 4.3 1a names the partner kept) is checked by its own tests.
     expect(await screen.findByText(/^Đối tác này đã gộp vào/)).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Đổi mã' })).not.toBeInTheDocument();
+  });
+});
+
+describe('the address of "Đổi mã" (UC 4.10)', () => {
+  const WAITING = 'Có yêu cầu đổi mã DT00126 thành DT00200 đang chờ duyệt';
+  const openAddress = (activeCompany = hoanLongFixture) =>
+    renderPartnerPage(partner, [VIEW, UPDATE], { route: `${PARTNER}/change-code`, activeCompany });
+
+  beforeEach(() => {
+    stubViewportWidth(1440);
+  });
+
+  it('opens the dialog by itself, and "Hủy" leads to the page of the partner', async () => {
+    const bodies = watchSentRequests();
+    const { router } = openAddress();
+
+    const dialog = await screen.findByRole('dialog', { name: 'Đổi mã đối tác' });
+    expect(within(dialog).getByLabelText('Mã hiện tại')).toHaveValue('DT00126');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Hủy' }));
+
+    await waitFor(() => expect(router.state.location.pathname).toBe(PARTNER));
+    // Back does not open the dialog again.
+    expect(router.state.historyAction).toBe('REPLACE');
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'Đổi mã' })).toBeEnabled();
+    expect(bodies).toEqual([]);
+  });
+
+  it('sends the request, then opens it', async () => {
+    const bodies = watchSentRequests();
+    const { router } = openAddress();
+    const dialog = await screen.findByRole('dialog', { name: 'Đổi mã đối tác' });
+
+    await userEvent.type(within(dialog).getByLabelText('Mã mới'), 'DT00200');
+    await userEvent.type(within(dialog).getByLabelText('Lý do'), 'Khớp mã trên hợp đồng');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Gửi duyệt' }));
+
+    await waitFor(() =>
+      expect(router.state.location.pathname).toBe('/catalogs/partners/code-changes/pcc-1'),
+    );
+    expect(bodies).toEqual([{ newCode: 'DT00200', reason: 'Khớp mã trên hợp đồng' }]);
+  });
+
+  it('opens nothing while a request waits, which the page tells (3c)', async () => {
+    letRequestWait();
+    const { queryClient } = openAddress();
+
+    expect(await screen.findByText(WAITING)).toBeInTheDocument();
+    await waitFor(() => expect(queryClient.isFetching()).toBe(0));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Đổi mã' })).toBeDisabled();
+  });
+
+  it('opens nothing while the working company is inactive', async () => {
+    const { queryClient } = openAddress({ ...hoanLongFixture, isActive: false });
+
+    expect(await screen.findByRole('heading', { level: 1, name: /^DT00126/ })).toBeInTheDocument();
+    await waitFor(() => expect(queryClient.isFetching()).toBe(0));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('keeps what is being filled in when someone else sends a request meanwhile', async () => {
+    const { queryClient } = openAddress();
+    await userEvent.type(await screen.findByLabelText('Mã mới'), 'DT00300');
+
+    letRequestWait();
+    await act(async () => queryClient.refetchQueries({ type: 'active' }));
+
+    expect(await screen.findByText(WAITING)).toBeInTheDocument();
+    expect(screen.getByLabelText('Mã mới')).toHaveValue('DT00300');
   });
 });
