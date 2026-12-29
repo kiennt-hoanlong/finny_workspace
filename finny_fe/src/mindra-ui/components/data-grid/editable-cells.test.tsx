@@ -1,9 +1,12 @@
+import { useState } from 'react';
+
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
 import { Select, SelectOption } from '../select';
 import {
   GridCustomEditCell,
+  GridDecimalEditCell,
   GridLookupEditCell,
   GridNumberEditCell,
   GridTextEditCell,
@@ -105,6 +108,92 @@ describe('editable grid cells', () => {
       </InTable>,
     );
     expect(screen.getByRole('button', { name: /Số tiền/ })).toHaveTextContent('1.200.000');
+  });
+
+  it('keeps every digit of a decimal string, and takes no more than `maxDigits`', async () => {
+    const onCommit = vi.fn();
+    render(
+      <InTable>
+        <GridDecimalEditCell
+          fractionDigits={2}
+          label="Số nguyên tệ"
+          maxDigits={15}
+          onCommit={onCommit}
+          value="1000.5"
+        />
+      </InTable>,
+    );
+    const cell = screen.getByRole('button', { name: /Số nguyên tệ/ });
+    expect(cell).toHaveTextContent('1.000,50');
+    await userEvent.click(cell);
+    await userEvent.keyboard('9999999999999998,99{Enter}');
+    expect(onCommit.mock.calls).toEqual([['999999999999999.99']]);
+  });
+
+  it('shows a number as it was pasted, however long', async () => {
+    const onCommit = vi.fn();
+    const Cell = () => {
+      const [amount, setAmount] = useState<number | null>(null);
+      return (
+        <GridNumberEditCell
+          label="Số tiền"
+          maxDigits={15}
+          value={amount}
+          onCommit={(next) => {
+            setAmount(next);
+            onCommit(next);
+          }}
+        />
+      );
+    };
+    render(
+      <InTable>
+        <Cell />
+      </InTable>,
+    );
+    await userEvent.click(screen.getByRole('button', { name: /Số tiền/ }));
+    await userEvent.paste('9999999999999999');
+    await userEvent.keyboard('{Enter}');
+    expect(onCommit).toHaveBeenCalledWith(10_000_000_000_000_000);
+    expect(screen.getByRole('button', { name: /Số tiền/ })).toHaveTextContent(
+      '9.999.999.999.999.999',
+    );
+  });
+
+  describe('a text cell with a limit', () => {
+    const CUT = 'Diễn giải tối đa 5 ký tự, phần thừa đã bị cắt';
+    const openCell = async (onCommit: (value: string) => void) => {
+      render(
+        <InTable>
+          <GridTextEditCell
+            label="Diễn giải"
+            limit={{ maxLength: 5, cutNote: CUT }}
+            onCommit={onCommit}
+            value=""
+          />
+        </InTable>,
+      );
+      await userEvent.click(screen.getByRole('button', { name: /Diễn giải/ }));
+    };
+
+    it('says a paste was cut, also once Enter closed the editor', async () => {
+      const onCommit = vi.fn();
+      await openCell(onCommit);
+      await userEvent.paste('123456');
+      expect(await screen.findByRole('status')).toHaveTextContent(CUT);
+      expect(screen.getByRole('textbox', { name: 'Diễn giải' })).toHaveAccessibleDescription(CUT);
+      await userEvent.keyboard('{Enter}');
+      expect(onCommit).toHaveBeenCalledWith('12345');
+      expect(screen.getByRole('button', { name: /Diễn giải/ })).toHaveAccessibleDescription(CUT);
+    });
+
+    it.each(['{Backspace}', '{Escape}'])('says it no more after %s', async (key) => {
+      await openCell(vi.fn());
+      await userEvent.paste('123456');
+      await screen.findByRole('status');
+      await userEvent.keyboard(key);
+      expect(screen.queryByRole('status')).not.toBeInTheDocument();
+    });
   });
 
   it('saves the account picked in the lookup cell', async () => {
