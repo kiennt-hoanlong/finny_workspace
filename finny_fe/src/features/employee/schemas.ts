@@ -8,6 +8,7 @@ import {
   EPayrollRequestHint,
   EPayrollRequestKind,
   EPayrollRequestStatus,
+  EResignationReminder,
   FINNY_ADOPTION_DATE,
   normalizePersonalNumber,
   PERSONAL_TAX_CODE_PATTERN,
@@ -33,8 +34,10 @@ import type {
   IPayrollApproval,
   IPendingApprovalRow,
   IResignationRecorded,
+  IResignationReminder,
   IRevealedEmployeeField,
 } from '@finny/shared';
+import type { UseFormReturn } from 'react-hook-form';
 
 /** Backend responses are external data: parse them against the contract in `@finny/shared`. */
 const codedRef = z.object({ id: z.string(), code: z.string(), name: z.string() });
@@ -106,6 +109,12 @@ export const resignationRecordedSchema = z.object({
   employee: employeeDetailSchema,
   headOf: z.array(z.string()),
 }) satisfies z.ZodType<IResignationRecorded>;
+
+/** One of the `details` of `RESIGNATION_REMINDERS`. */
+export const resignationReminderSchema = z.object({
+  code: z.enum(EResignationReminder),
+  mentions: z.array(z.string()),
+}) satisfies z.ZodType<IResignationReminder>;
 
 export const revealedFieldSchema = z.object({
   field: z.enum(EEmployeePersonalField),
@@ -217,8 +226,8 @@ export const approvalFormSchema = z.object({ reason: z.string() });
 export type TApprovalFormValues = z.input<typeof approvalFormSchema>;
 
 /**
- * FIN-01 Bảng 4.8, shared by "add" and "edit" (the code is read-only on an edit). `isPriorLeaver` and
- * `resignationDate` are of the add form only (QT-43.8).
+ * FIN-01 Bảng 4.8, shared by "add" and "edit". `isPriorLeaver` and `resignationDate` are of the add
+ * form only (QT-43.8).
  */
 const employeeFields = z.object({
   isPriorLeaver: z.boolean(),
@@ -237,6 +246,7 @@ const employeeFields = z.object({
 
 export type TEmployeeFormValues = z.input<typeof employeeFields>;
 export type TEmployeeFormInput = z.output<typeof employeeFields>;
+export type TEmployeeForm = UseFormReturn<TEmployeeFormValues, unknown, TEmployeeFormInput>;
 
 /**
  * The boxes left empty that a save needs (5a), of a new record or of `employee` edited. A linked
@@ -263,14 +273,15 @@ const findMissingBoxes = (
 };
 
 /**
- * 5i (QT-43.7): why the account linked to `employee` may not change, as far as the record says so;
- * in the order of the backend, which knows the other reasons.
+ * 5i (QT-43.7): why the account of the working record `employee` may not be linked, changed or
+ * removed, as far as the record says so; in the order of the backend, which knows the other reasons.
  */
 const findLinkProblem = (userId: string | null, employee: IEmployeeDetail): string | null => {
-  if (!employee.user || userId === employee.user.id) return null;
-  if (employee.pendingRequest) return `error.${EApiErrorCode.EmployeeLinkHasPendingRequest}`;
-  return employee.status === EEmployeeStatus.Active && employee.resignationDate !== null
-    ? `error.${EApiErrorCode.EmployeeLinkHasResignation}`
+  const isUnchanged = userId === (employee.user?.id ?? null);
+  if (isUnchanged || employee.status !== EEmployeeStatus.Active) return null;
+  if (employee.resignationDate !== null) return `error.${EApiErrorCode.EmployeeLinkHasResignation}`;
+  return employee.user && employee.pendingRequest
+    ? `error.${EApiErrorCode.EmployeeLinkHasPendingRequest}`
     : null;
 };
 
@@ -311,14 +322,12 @@ export const composeEmployeeFormSchema = (employee?: IEmployeeDetail) =>
     });
     findMissingBoxes(input, employee).forEach((field) => report(field, REQUIRED_KEY));
     if (employee) {
-      const isOwnManager = input.managerId === employee.id;
-      if (isOwnManager && employee.manager?.id !== employee.id)
-        report('managerId', `error.${EApiErrorCode.EmployeeManagerSelf}`);
       const linkProblem = findLinkProblem(input.userId, employee);
       if (linkProblem) report('userId', linkProblem);
     }
-    // 5b: the characters of a code are a rule of prior leavers only.
-    if (input.isPriorLeaver && input.code && !EMPLOYEE_CODE_PATTERN.test(input.code))
+    // 5b: a rule of prior leavers, and of a code changed.
+    const isCodeChecked = employee ? input.code !== employee.code : input.isPriorLeaver;
+    if (isCodeChecked && input.code && !EMPLOYEE_CODE_PATTERN.test(input.code))
       report('code', `error.${EApiErrorCode.EmployeeCodeInvalid}`);
     (Object.keys(NUMBER_FORMATS) as TNumberField[]).forEach((field) => {
       const problem = findNumberProblem(field, input[field], false);

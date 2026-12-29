@@ -16,6 +16,7 @@ import { IAuthUser } from '../../common/interfaces/auth-user.interface';
 import { calendarDateOf } from '../../common/rules/calendar';
 import { PrismaService } from '../../database/prisma.service';
 import { AuditLogService } from '../audit-log/audit-log.service';
+import { findRoleNames } from '../roles/role-names';
 import { CreateEmployeeDto } from './dto/create-employee.dto';
 import { UpdateEmployeeDto } from './dto/update-employee.dto';
 import { EmployeeAccessService, workingCompanyOf } from './employee-access.service';
@@ -29,12 +30,20 @@ import {
   toDateColumn,
 } from './employee-store';
 import { employeeRefusal } from './employee.errors';
-import { checkEmployeeFields, checkLinkChange, TEmployeeField } from './employee.rules';
+import {
+  checkCodeCharacters,
+  checkEmployeeFields,
+  checkHireDate,
+  checkLinkChange,
+  TEmployeeField,
+  WORKING_RECORD_ROLES,
+} from './employee.rules';
 import { toCalendarDate } from './employee.view';
 import { isResignedPriorLeaver } from './prior-leaver.rules';
 
 /** What an edit may change, in clear, as compared and logged. */
 interface IEditableValues {
+  code: string;
   fullName: string | null;
   userId: string | null;
   departmentId: string;
@@ -47,6 +56,7 @@ interface IEditableValues {
 }
 
 const EDITABLE_FIELDS: readonly (keyof IEditableValues)[] = [
+  'code',
   'fullName',
   'userId',
   'departmentId',
@@ -146,9 +156,9 @@ export class EmployeeWritesService {
   }
 
   /**
-   * The edit flow: the code stays; only fields whose value changed are checked (QT-22), but a
-   * record without a citizen id must get one (QT-21 d), save a prior leaver still resigned (QT-43.8
-   * d). The linked account changes under QT-43.7.
+   * The edit flow: only fields whose value changed are checked (QT-22), but a record without a
+   * citizen id must get one (QT-21 d), save a prior leaver still resigned (QT-43.8 d). The linked
+   * account changes under QT-43.7.
    */
   async update(
     user: IAuthUser,
@@ -159,7 +169,7 @@ export class EmployeeWritesService {
     const companyId = workingCompanyOf(user);
     const today = calendarDateOf(new Date());
     await this.access.assertWritable(companyId, id, audit, `/employees/${id}`);
-    await this.checks.save({ companyId }, () =>
+    await this.checks.save({ companyId, code: dto.code }, () =>
       this.prisma.serializable(async (tx) => {
         const current =
           (await tx.employee.findFirst({ where: { id, companyId } })) ??
@@ -170,6 +180,7 @@ export class EmployeeWritesService {
         const plain = (stored: string | null): string | null =>
           stored === null ? null : this.cipher.decrypt(stored);
         const before: IEditableValues = {
+          code: current.code,
           fullName: current.fullName,
           userId: current.userId,
           departmentId: current.departmentId,
@@ -181,6 +192,7 @@ export class EmployeeWritesService {
           hireDate: toCalendarDate(current.hireDate),
         };
         const next: IEditableValues = {
+          code: dto.code ?? before.code,
           fullName: current.userId === null && dto.userId === null ? dto.fullName : before.fullName,
           userId: dto.userId,
           departmentId: dto.departmentId,
@@ -200,7 +212,6 @@ export class EmployeeWritesService {
         const errors: IApiFieldError[] = checkEmployeeFields(
           {
             ...next,
-            code: current.code,
             fullName: next.fullName ?? '',
             departmentId: dto.departmentId,
           },
@@ -208,6 +219,13 @@ export class EmployeeWritesService {
           today,
           { isCitizenIdRequired: !isResignedPriorLeaver(current) },
         );
+        if (changed('code')) {
+          errors.push(...checkCodeCharacters(next.code));
+        }
+        if (changed('hireDate')) {
+          const lastDay = toCalendarDate(current.resignationDate);
+          errors.push(...checkHireDate(next.hireDate, lastDay, today));
+        }
         if (changed('managerId') && dto.managerId === id) {
           errors.push(fieldError('managerId', EApiErrorCode.EmployeeManagerSelf));
         }
@@ -222,13 +240,7 @@ export class EmployeeWritesService {
           managerId: changed('managerId') && dto.managerId !== id,
           userId: changed('userId'),
         });
-        const taken = await this.checks.checkTaken(
-          tx,
-          companyId,
-          id,
-          { ...next, code: current.code },
-          (field) => changed(field),
-        );
+        const taken = await this.checks.checkTaken(tx, companyId, id, next, changed);
         errors.push(...refs.errors, ...taken);
         if (errors.length > 0) {
           throw fieldsRejected(errors);
@@ -244,6 +256,7 @@ export class EmployeeWritesService {
         const { count } = await tx.employee.updateMany({
           where: { id, updatedAt: current.updatedAt },
           data: {
+            code: next.code,
             fullName: next.fullName ?? current.fullName,
             userId: dto.userId,
             departmentId: dto.departmentId,
@@ -280,7 +293,10 @@ export class EmployeeWritesService {
     return this.reads.findOne(user, id);
   }
 
-  /** 5i (QT-43.7): whether the linked account may be removed or changed now. */
+  /**
+   * 5i (QT-43.7): whether the account may be linked, removed or changed now. Read in the transaction
+   * that saves, so the last two working records of an account are not unlinked at once (QT-11a).
+   */
   private async checkLink(
     tx: Prisma.TransactionClient,
     current: {
@@ -289,31 +305,61 @@ export class EmployeeWritesService {
       userId: string | null;
       resignationDate: Date | null;
       bankAccountNo: string | null;
-      isPriorLeaver: boolean;
     },
   ): Promise<IApiFieldError | null> {
-    if (current.userId === null) {
-      // QT-43.8 a: a prior leaver gets no account while the record is resigned.
-      return isResignedPriorLeaver(current)
-        ? fieldError('userId', EApiErrorCode.EmployeeLinkResignedUnlinked)
-        : null;
-    }
-    const [isAccountOpen, requests, pending, headedHrDepartments] = await Promise.all([
-      tx.user.count({ where: { id: current.userId, status: UserStatus.ACTIVE } }),
-      tx.payrollAccountRequest.count({ where: { employeeId: current.id } }),
-      tx.payrollAccountRequest.count({
-        where: { employeeId: current.id, status: EPayrollRequestStatus.Pending },
-      }),
-      // QT-43.7 c: at any company, whatever the state of that department.
-      tx.department.count({ where: { headUserId: current.userId, isHrDepartment: true } }),
-    ]);
+    const { id, userId } = current;
+    const isWorking = current.status === EEmployeeStatus.Active;
+    const [openAccounts, requests, pending, rolesOnLastRecord, headedHrDepartments] =
+      await Promise.all([
+        userId === null ? 0 : tx.user.count({ where: { id: userId, status: UserStatus.ACTIVE } }),
+        tx.payrollAccountRequest.count({ where: { employeeId: id } }),
+        tx.payrollAccountRequest.count({
+          where: { employeeId: id, status: EPayrollRequestStatus.Pending },
+        }),
+        userId === null || !isWorking ? [] : this.findRolesOnLastRecord(tx, id, userId),
+        // QT-43.7 c: at any company, whatever the state of that department.
+        userId === null
+          ? 0
+          : tx.department.count({ where: { headUserId: userId, isHrDepartment: true } }),
+      ]);
     return checkLinkChange({
       status: current.status as EEmployeeStatus,
       resignationDate: toCalendarDate(current.resignationDate),
-      isAccountOpen: isAccountOpen > 0,
-      hasPayrollAccountOrRequest: current.bankAccountNo !== null || requests > 0,
+      isLinked: userId !== null,
+      isAccountOpen: openAccounts > 0,
+      hasPayrollAccount: current.bankAccountNo !== null,
+      hasPayrollRequest: requests > 0,
       hasPendingRequest: pending > 0,
+      rolesOnLastRecord,
       isHrHead: headedHrDepartments > 0,
     });
+  }
+
+  /**
+   * QT-43.7 h: the names of the roles needing a working record that the account holds, when it has no
+   * working record but this one. Both count at every company of the group (QT-45.1 e).
+   */
+  private async findRolesOnLastRecord(
+    tx: Prisma.TransactionClient,
+    id: string,
+    userId: string,
+  ): Promise<string[]> {
+    const others = await tx.employee.count({
+      where: { userId, status: EEmployeeStatus.Active, id: { not: id } },
+    });
+    if (others > 0) {
+      return [];
+    }
+    const held = await tx.userCompanyRole.findMany({
+      where: { userId, role: { in: [...WORKING_RECORD_ROLES] } },
+      select: { role: true },
+    });
+    if (held.length === 0) {
+      return [];
+    }
+    const names = await findRoleNames(tx);
+    return WORKING_RECORD_ROLES.filter((role) => held.some((row) => row.role === role)).map(
+      (role) => names.get(role) ?? role,
+    );
   }
 }

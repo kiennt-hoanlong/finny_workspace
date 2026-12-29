@@ -2,7 +2,7 @@ import { EEmployeeWarning, IRecordResignationInput } from '@finny/shared';
 import { ApiProperty } from '@nestjs/swagger';
 import { IsArray, IsIn, IsISO8601, IsOptional, Matches } from 'class-validator';
 
-/** The last working day (QT-43 b), and the warnings already accepted (N1c, step 3). */
+/** The last working day (QT-43 b), and the warnings already accepted (N1c, steps 2 and 3). */
 export class RecordResignationDto implements IRecordResignationInput {
   @ApiProperty({ format: 'date' })
   @Matches(/^\d{4}-\d{2}-\d{2}$/)

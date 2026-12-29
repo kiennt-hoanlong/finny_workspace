@@ -524,6 +524,19 @@ describe('Records of prior leavers (e2e)', () => {
       ]);
     });
 
+    it('refuses a hire date after the last working day, not the day itself (R108, E108, 5m)', async () => {
+      const refused = await edit(id, { hireDate: '2026-12-01' });
+
+      expect(refused.status).toBe(400);
+      expect(refused.body).toMatchObject({
+        fieldErrors: [
+          { field: 'hireDate', code: 'HIRE_AFTER_RESIGNATION', mentions: ['2026-11-30'] },
+        ],
+      });
+      expect((await recordOf(id)).hireDate).toBeNull();
+      expect((await edit(id, { hireDate: '2026-11-30' })).status).toBe(200);
+    });
+
     it('takes no account (R48, 5i lý do 2)', async () => {
       const reply = await edit(id, { userId: group.people.salesHead.id });
 
@@ -617,7 +630,10 @@ describe('Records of prior leavers (e2e)', () => {
     });
 
     it('asks for it, and takes an account, after a return today (E41, E50)', async () => {
-      const reply = await rehire(id, { date: today });
+      const reply = await rehire(id, {
+        date: today,
+        acknowledged: [EApiErrorCode.RehireTakesEffect],
+      });
 
       expect(reply.data).toMatchObject({ status: 'ACTIVE', hireDate: today });
       await expectOrdinary();

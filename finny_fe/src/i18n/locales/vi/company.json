@@ -109,6 +109,7 @@
       "ratioInvalid": "Tỷ lệ sở hữu không hợp lệ. Hãy nhập số lớn hơn 50 và không quá 100, tối đa hai chữ số thập phân. Chỉ nhập khi đã chọn công ty mẹ",
       "ratioTooLow": "Tỷ lệ sở hữu chưa đủ để là công ty mẹ. Hãy nhập trên 50",
       "userLocked": "Tài khoản {{name}} đã bị khóa. Hãy chọn người khác",
+      "personLeaving": "{{person}} đã có ngày nghỉ việc {{date}} tại {{company}}. Hãy chọn người khác",
       "dualRoleHoldersRemain": "Không bỏ được Được kiêm nhiệm: {{name}} đang giữ cặp vai trò được kiêm nhiệm tại pháp nhân này. Hãy gỡ bớt một vai trò trước",
       "dualRoleCustodianNotCashier": "Nguồn tiền {{name}} đang do kế toán giữ quỹ. Hãy đổi người giữ quỹ sang thủ quỹ trước",
       "evidenceTooLarge": "Tệp {{name}} lớn hơn 20 MB. Hãy giảm dung lượng hoặc chọn tệp khác",

@@ -28,7 +28,7 @@ import type { IEmployeeDetail, IEmployeeFormOptions } from '@finny/shared';
 import type { TEmployeeFormInput, TEmployeeFormValues } from '../schemas';
 
 interface IEmployeeFormDialogProps {
-  /** Given for an edit (story question 3): the code is read-only. */
+  /** Given for an edit. */
   employee?: IEmployeeDetail;
   companyName: string;
   onClose: () => void;
@@ -95,12 +95,12 @@ const EmployeeForm = ({
             <PriorLeaverToggle form={form} isDisabled={isPending} onChanged={forgetSentences} />
           )}
           <EmployeeFormFields
+            companyName={companyName}
             employee={employee}
             form={form}
             messages={messages}
             options={options}
           />
-          {employee ? <p className={styles.note}>{t('form.keepNumber')}</p> : null}
           {failure && messages.length === 0 ? (
             <Callout title={refusal(failure) ?? ''} tone="destructive" />
           ) : null}

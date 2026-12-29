@@ -58,12 +58,16 @@ export interface IHeadCandidate {
   userName: string | null;
   /** The linked account is active (QT-10 b). */
   isUserActive: boolean;
+  /** The last working day of the record, as `YYYY-MM-DD`. */
+  resignationDate: string | null;
+  /** How the company of the record is named in a sentence. */
+  companyName: string;
 }
 
 /**
- * UC 4.7, 3d and QT-17 d, g: the head has a working record at the company, linked to an active
- * account that is not the caller's. `null` when it may be. A record of another company is not
- * found, and answers as having no record there.
+ * UC 4.7, 3d, QT-17 d, g and QT-43.7 b: the head has a working record at the company without a last
+ * working day, linked to an active account that is not the caller's. `null` when it may be. A record
+ * of another company is not found, and answers as having no record there.
  */
 export const checkHeadCandidate = (
   candidate: IHeadCandidate | null,
@@ -82,6 +86,13 @@ export const checkHeadCandidate = (
       EApiErrorCode.UserLocked,
       candidate.userName === null ? [] : [candidate.userName],
     );
+  }
+  if (candidate.resignationDate !== null) {
+    return refuse(EApiErrorCode.PersonHasResignation, [
+      candidate.userName ?? '',
+      candidate.resignationDate,
+      candidate.companyName,
+    ]);
   }
   return candidate.userId === callerId ? refuse(EApiErrorCode.CannotActOnSelf) : null;
 };

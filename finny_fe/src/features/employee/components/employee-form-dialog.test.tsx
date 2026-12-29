@@ -1,7 +1,7 @@
 import { useState } from 'react';
 
 import { EApiErrorCode, EEmployeeStatus, EPayrollRequestKind } from '@finny/shared';
-import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 
@@ -417,22 +417,17 @@ describe('EmployeeFormDialog', () => {
       });
     });
 
-    it('has no box when it is edited, and refuses an account for a prior leaver (R48, 5i lý do 2)', async () => {
-      const bodies = answerSaves('/employees/:id', [
-        refuse('userId', EApiErrorCode.EmployeeLinkResignedUnlinked),
-      ]);
+    it('offers no account on a resigned record that has none, which saves without one (H124, R48)', async () => {
+      const bodies = answerSaves('/employees/:id');
       renderDialog({ employee: priorLeaverFixture });
       // Another dialog stands there until the form is ready.
       await screen.findByLabelText('Mã nhân viên');
       const dialog = screen.getByRole('dialog');
       expect(within(dialog).queryByRole('checkbox')).not.toBeInTheDocument();
+      expect(screen.queryByLabelText('Tài khoản người dùng')).not.toBeInTheDocument();
       await save();
 
-      expect(
-        await screen.findByText(
-          'Không đổi được tài khoản đăng nhập của hồ sơ này vì hồ sơ đã nghỉ việc và chưa nối tài khoản nào. Hãy giữ nguyên tài khoản đăng nhập',
-        ),
-      ).toBeInTheDocument();
+      await waitFor(() => expect(bodies).toHaveLength(1));
       expect(bodies[0]).toEqual({
         fullName: priorLeaverFixture.fullName,
         userId: null,
@@ -569,15 +564,7 @@ describe('EmployeeFormDialog', () => {
         change?: () => Promise<void>,
       ) => {
         const bodies = answerSaves('/employees/:id');
-        const { id, code, fullName } = employee;
-        const { managers } = employeeFormOptionsFixture;
-        renderDialog({
-          employee,
-          options: {
-            ...employeeFormOptionsFixture,
-            managers: [...managers, { id, code, name: fullName }],
-          },
-        });
+        renderDialog({ employee });
         const dateBox = await screen.findByLabelText(HIRE);
         await change?.();
         await retypeDay(dateBox, '31/06/2027');
@@ -602,18 +589,6 @@ describe('EmployeeFormDialog', () => {
         ]);
       });
 
-      it('refuses the person as their own manager', async () => {
-        const self = `${employeeDetailFixture.code} ${employeeDetailFixture.fullName}`;
-        expect(
-          await saveWithWrongHireDate(employeeDetailFixture, () =>
-            choose('Quản lý trực tiếp', self),
-          ),
-        ).toEqual([
-          'Quản lý trực tiếp không được là chính nhân viên này. Hãy chọn người khác',
-          WRONG_HIRE,
-        ]);
-      });
-
       it('refuses to change the account of a record with a resignation date (5i)', async () => {
         const leaving = { ...employeeDetailFixture, resignationDate: '2027-06-20' };
         expect(
@@ -626,10 +601,9 @@ describe('EmployeeFormDialog', () => {
         ]);
       });
 
-      it('refuses to change the account while a request waits, before the resignation (5i)', async () => {
+      it('refuses to change the account while a request waits, after the resignation (5i, reasons 1 and 6)', async () => {
         const waiting = {
           ...employeeDetailFixture,
-          resignationDate: '2027-06-20',
           pendingRequest: {
             id: 'req-1',
             kind: EPayrollRequestKind.Change,
@@ -638,11 +612,59 @@ describe('EmployeeFormDialog', () => {
             confirmerRole: null,
           },
         };
-        const [account] = await saveWithWrongHireDate(waiting, () =>
-          choose('Tài khoản người dùng', 'Không nối tài khoản'),
-        );
+        const unlink = () => choose('Tài khoản người dùng', 'Không nối tài khoản');
+        const [account] = await saveWithWrongHireDate(waiting, unlink);
         expect(account).toMatch(/đang có đề nghị đổi tài khoản nhận lương chờ xác nhận/);
+        cleanup();
+
+        const [first] = await saveWithWrongHireDate(
+          { ...waiting, resignationDate: '2027-06-20' },
+          unlink,
+        );
+        expect(first).toMatch(/đã có ngày nghỉ việc 20\/06\/2027/);
       });
+    });
+
+    it.each([
+      [
+        EApiErrorCode.EmployeeLinkHasResignation,
+        ['2027-01-07'],
+        'hồ sơ đã có ngày nghỉ việc 07/01/2027',
+      ],
+      [
+        EApiErrorCode.EmployeeLinkLastWorkingRecord,
+        ['Kế toán', 'Nhân sự'],
+        'đây là hồ sơ Đang làm việc cuối cùng của tài khoản đang giữ vai trò Kế toán, Nhân sự',
+      ],
+      [
+        EApiErrorCode.EmployeeLinkHasPayrollRequest,
+        [],
+        'hồ sơ đã nghỉ việc và đã có đề nghị đổi tài khoản nhận lương',
+      ],
+    ])(
+      'gives the reason the backend refused the account for: %s (H122, R123, R124)',
+      async (code, mentions, reason) => {
+        answerSaves('/employees/:id', [refuse('userId', code, mentions)]);
+        renderDialog({ employee: employeeDetailFixture });
+        await screen.findByLabelText('Mã nhân viên');
+        await save();
+
+        expect(
+          await screen.findByText(
+            `Không đổi được tài khoản đăng nhập của hồ sơ này vì ${reason}. Hãy giữ nguyên tài khoản đăng nhập`,
+          ),
+        ).toBeInTheDocument();
+      },
+    );
+
+    it.each([
+      ['resigned with an account', { status: EEmployeeStatus.Resigned }],
+      ['working without one', { user: null }],
+      ['leaving without one', { user: null, resignationDate: '2027-06-20' }],
+    ])('keeps the account box on a record %s (E125)', async (_case, changes) => {
+      renderDialog({ employee: { ...employeeDetailFixture, ...changes } });
+
+      expect(await screen.findByLabelText('Tài khoản người dùng')).toBeInTheDocument();
     });
 
     it('leaves the last working day out once the record is no prior leaver', async () => {

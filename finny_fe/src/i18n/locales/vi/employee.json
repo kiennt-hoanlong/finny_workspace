@@ -44,6 +44,8 @@
     "changeRehire": "Sửa ngày làm việc lại",
     "cancelRehire": "Hủy làm việc lại",
     "reveal": "Hiện",
+    "hide": "Ẩn",
+    "retype": "Nhập lại",
     "cancel": "Hủy",
     "close": "Đóng",
     "save": "Lưu",
@@ -57,6 +59,7 @@
     "no": "Không"
   },
   "viewOnly": "Chỉ người giữ vai trò Nhân sự thêm, sửa được",
+  "noDepartment": "{{company}} chưa có phòng ban nào đang dùng. Hãy thêm phòng ban ở màn hình Phòng ban trước",
   "tab": {
     "general": "Thông tin chung",
     "history": "Lịch sử thay đổi"
@@ -132,7 +135,8 @@
     "hireDate": "Ngày vào làm",
     "resignationDate": "Ngày nghỉ việc",
     "isPriorLeaver": "Đã nghỉ trước {{date}}",
-    "keepNumber": "Để trống thì giữ số đang lưu"
+    "keepNumber": "Để trống thì giữ số đang lưu",
+    "departmentNote": "Đổi phòng ban có hiệu lực từ lúc lưu. Hãy lưu đúng ngày nhân viên chuyển"
   },
   "resignation": {
     "title": "Ghi nhận nghỉ việc",
@@ -140,11 +144,11 @@
     "description": "{{code}} {{name}} · ngày nghỉ việc là ngày làm việc cuối cùng",
     "date": "Ngày nghỉ việc",
     "cancelTitle": "Hủy nghỉ việc",
-    "cancelConfirm": "Hủy ngày nghỉ việc {{date}} của {{code}}? Hồ sơ giữ Đang làm việc và chủ tài khoản nhận email báo",
-    "headReminder": "Người này đang là trưởng phòng {{departments}}. Hãy chọn trưởng phòng mới"
+    "cancelConfirm": "Hủy ngày nghỉ việc {{date}} của {{code}}? Hồ sơ giữ Đang làm việc và chủ tài khoản nhận email báo"
   },
   "rehire": {
     "title": "Ghi nhận làm việc lại",
+    "mistakenTitle": "Sửa ngày nghỉ ghi nhầm",
     "changeTitle": "Sửa ngày làm việc lại",
     "description": "{{code}} {{name}} · nghỉ việc từ {{date}}",
     "date": "Ngày làm việc lại",
@@ -169,6 +173,7 @@
       "REHIRED": "Về Đang làm việc"
     },
     "field": {
+      "CODE": "Mã nhân viên",
       "NAME": "Họ và tên",
       "ACCOUNT": "Tài khoản người dùng",
       "DEPARTMENT": "Phòng ban",
@@ -218,7 +223,13 @@
     "RESIGNATION_DATE_FAR": "Ngày nghỉ việc {{date}} cách hôm nay hơn 90 ngày. Hãy kiểm tra lại trước khi lưu",
     "RESIGNATION_TAKES_EFFECT": "Hồ sơ {{code}} sẽ chuyển Đã nghỉ việc lúc 00:00 ngày {{day}}. Tài khoản {{name}} chỉ bị khóa khi người này không còn hồ sơ Đang làm việc nào khác. Cần khóa ngay thì báo quản trị viên",
     "RESIGNATION_TAKES_EFFECT_UNLINKED": "Hồ sơ {{code}} sẽ chuyển Đã nghỉ việc lúc 00:00 ngày {{day}}. Cần khóa ngay thì báo quản trị viên",
-    "EMPLOYEE_DELETE_IRREVERSIBLE": "Xóa hồ sơ {{code}} {{name}} tại {{company}}? Việc này không hoàn tác được"
+    "EMPLOYEE_DELETE_IRREVERSIBLE": "Xóa hồ sơ {{code}} {{name}} tại {{company}}? Việc này không hoàn tác được",
+    "REHIRE_TAKES_EFFECT": "Cho {{code}} làm việc lại từ hôm nay? Hồ sơ chuyển Đang làm việc ngay"
+  },
+  "reminder": {
+    "DEPARTMENT_HEAD": "Người này đang là trưởng phòng {{mention}}. Hãy chọn trưởng phòng mới",
+    "LAST_ADMINISTRATOR": "{{mention}} sẽ không còn quản trị viên đang hoạt động. Hãy báo Tổng giám đốc",
+    "LAST_CEO": "{{mention}} sẽ không còn Tổng giám đốc đang hoạt động. Hãy báo quản trị viên"
   },
   "error": {
     "FIELD_REQUIRED": "Chưa nhập {{label}}. Hãy nhập {{label}}",
@@ -240,14 +251,19 @@
     "EMPLOYEE_LINK_RESIGNED_UNLINKED": "Không đổi được tài khoản đăng nhập của hồ sơ này vì hồ sơ đã nghỉ việc và chưa nối tài khoản nào. Hãy giữ nguyên tài khoản đăng nhập",
     "EMPLOYEE_LINK_ACCOUNT_OPEN": "Không đổi được tài khoản đăng nhập của hồ sơ này vì người này đã nghỉ việc mà tài khoản còn mở. Hãy giữ nguyên tài khoản đăng nhập",
     "EMPLOYEE_LINK_HAS_PAYROLL": "Không đổi được tài khoản đăng nhập của hồ sơ này vì hồ sơ đã nghỉ việc và đã có tài khoản nhận lương. Hãy giữ nguyên tài khoản đăng nhập",
+    "EMPLOYEE_LINK_HAS_PAYROLL_REQUEST": "Không đổi được tài khoản đăng nhập của hồ sơ này vì hồ sơ đã nghỉ việc và đã có đề nghị đổi tài khoản nhận lương. Hãy giữ nguyên tài khoản đăng nhập",
     "EMPLOYEE_LINK_HAS_PENDING_REQUEST": "Không đổi được tài khoản đăng nhập của hồ sơ này vì hồ sơ đang có đề nghị đổi tài khoản nhận lương chờ xác nhận. Hãy giữ nguyên tài khoản đăng nhập",
+    "EMPLOYEE_LINK_LAST_WORKING_RECORD": "Không đổi được tài khoản đăng nhập của hồ sơ này vì đây là hồ sơ Đang làm việc cuối cùng của tài khoản đang giữ vai trò {{mention}}. Hãy giữ nguyên tài khoản đăng nhập",
     "EMPLOYEE_LINK_HR_HEAD": "Không đổi được tài khoản đăng nhập của hồ sơ này vì hồ sơ đang nối với tài khoản của Trưởng bộ phận nhân sự. Hãy giữ nguyên tài khoản đăng nhập",
+    "HIRE_AFTER_RESIGNATION": "Ngày vào làm sau ngày nghỉ việc {{mention}}. Hãy nhập lại ngày vào làm",
     "RESIGNATION_BEFORE_HIRE": "Ngày nghỉ việc trước ngày vào làm. Hãy nhập lại ngày nghỉ việc",
     "REHIRE_NOT_AFTER_RESIGNATION": "Ngày làm việc lại không sau ngày nghỉ việc {{mention}}. Hãy nhập ngày sau ngày đó",
+    "EMPLOYEE_HAS_ENTRIES": "Nhân viên đã có bút toán, phiếu, chứng từ hoặc số dư nên không xóa được. Hãy ghi nhận nghỉ việc",
     "EMPLOYEE_HAS_PAYROLL_ACCOUNT": "Hồ sơ đã có tài khoản nhận lương nên không xóa được. Hãy ghi nhận nghỉ việc",
     "EMPLOYEE_HAS_PAYROLL_REQUESTS": "Hồ sơ đã có đề nghị đổi tài khoản nhận lương nên không xóa được. Hãy ghi nhận nghỉ việc",
     "EMPLOYEE_IS_MANAGER": "Hồ sơ này đang là quản lý trực tiếp của {{mention}}. Hãy đổi quản lý trực tiếp của các hồ sơ đó trước",
     "EMPLOYEE_IS_DEPARTMENT_HEAD": "Hồ sơ này đang là trưởng phòng của {{mention}}. Hãy đổi trưởng phòng của các phòng ban đó trước",
+    "EMPLOYEE_IS_LINKED": "Hồ sơ này đang nối với tài khoản người dùng. Hãy bỏ nối tài khoản trước khi xóa",
     "EMPLOYEE_CHANGED": "Hồ sơ vừa được người khác sửa. Hãy tải lại trang",
     "EMPLOYEE_REMOVED": "Hồ sơ nhân viên {{code}} đã được {{name}}, {{role}}, xóa lúc {{time}}. Hãy tải lại trang",
     "EMPLOYEE_REMOVED_NO_ROLE": "Hồ sơ nhân viên {{code}} đã được {{name}} xóa lúc {{time}}. Hãy tải lại trang",

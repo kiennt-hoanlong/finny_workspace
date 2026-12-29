@@ -58,6 +58,11 @@ export const EApiErrorCode = {
   EmailChangeForbidden: 'EMAIL_CHANGE_FORBIDDEN',
   CannotActOnSelf: 'CANNOT_ACT_ON_SELF',
   UserLocked: 'USER_LOCKED',
+  /**
+   * The person chosen has a last working day on their record at this company (FIN-01 QT-43.7 b).
+   * `mentions`: their name, that day as `YYYY-MM-DD`, the company.
+   */
+  PersonHasResignation: 'PERSON_HAS_RESIGNATION',
   UserNotLocked: 'USER_NOT_LOCKED',
   UserNotTempLocked: 'USER_NOT_TEMP_LOCKED',
   /** Locked by a CEO in an emergency: only the administration command unlocks it (FIN-01 QT-10a e). */
@@ -73,7 +78,8 @@ export const EApiErrorCode = {
   /** One or more fields of a form break a business rule: `fieldErrors` names each, with its code. */
   FieldsRejected: 'FIELDS_REJECTED',
   // From here down to `DepartmentHrFlagTaken`, the codes are answered inside `fieldErrors`, as
-  // `UserLocked` (S1d, 3d) and `CannotActOnSelf` (QT-17 g) also are on a company or department form.
+  // `UserLocked` (S1d, 3d), `PersonHasResignation` (QT-43.7 b) and `CannotActOnSelf` (QT-17 g) also
+  // are on a company or department form.
   FieldRequired: 'FIELD_REQUIRED',
   /** Another company has this code, whatever the case (QT-12 a). `mentions`: its code. */
   CompanyCodeTaken: 'COMPANY_CODE_TAKEN',
@@ -210,10 +216,10 @@ export const EApiErrorCode = {
   /** It was deleted since it was read (MSG-CHUNG-10). `mentions`: as `RecordChanged`. */
   RecordRemoved: 'RECORD_REMOVED',
   // FIN-01 employee records and payroll account requests (UC 4.8). The codes down to
-  // `EmployeeIsDepartmentHead` are answered inside `fieldErrors`.
+  // `EmployeeIsLinked` are answered inside `fieldErrors`.
   /** 5b. `mentions`: the code, the company. */
   EmployeeCodeTaken: 'EMPLOYEE_CODE_TAKEN',
-  /** 5b (MSG-CHUNG-19): the code of a prior leaver has a character outside the rule. */
+  /** 5b (MSG-CHUNG-19): a code edited, or of a prior leaver, has a character outside the rule. */
   EmployeeCodeInvalid: 'EMPLOYEE_CODE_INVALID',
   /** The account is linked to another record of this company (5c). `mentions`: its code. */
   EmployeeUserTaken: 'EMPLOYEE_USER_TAKEN',
@@ -240,10 +246,17 @@ export const EApiErrorCode = {
   EmployeeLinkResignedUnlinked: 'EMPLOYEE_LINK_RESIGNED_UNLINKED',
   /** 5i: the person resigned and the account is still open. */
   EmployeeLinkAccountOpen: 'EMPLOYEE_LINK_ACCOUNT_OPEN',
-  /** 5i: the record resigned and has a payroll account or a request. */
+  /** 5i: the record resigned and has a payroll account. */
   EmployeeLinkHasPayroll: 'EMPLOYEE_LINK_HAS_PAYROLL',
+  /** 5i: the record resigned and has had a payroll account request, in any state (QT-43.7 d). */
+  EmployeeLinkHasPayrollRequest: 'EMPLOYEE_LINK_HAS_PAYROLL_REQUEST',
   /** 5i: a payroll request waits for approval (QT-43.7 f). */
   EmployeeLinkHasPendingRequest: 'EMPLOYEE_LINK_HAS_PENDING_REQUEST',
+  /**
+   * 5i: the last working record of an account that holds accountant, chief accountant, cashier or HR
+   * (QT-43.7 h). `mentions`: the names of those it holds.
+   */
+  EmployeeLinkLastWorkingRecord: 'EMPLOYEE_LINK_LAST_WORKING_RECORD',
   /** 5i: the linked account heads a department marked "Là Bộ phận Nhân sự" (QT-43.7 c). */
   EmployeeLinkHrHead: 'EMPLOYEE_LINK_HR_HEAD',
   /** Đ2c: bank, number and holder all equal the account in use. */
@@ -266,8 +279,12 @@ export const EApiErrorCode = {
   BankDocumentTypeInvalid: 'BANK_DOCUMENT_TYPE_INVALID',
   /** N1a: the resignation date is before the hire date. */
   ResignationBeforeHire: 'RESIGNATION_BEFORE_HIRE',
+  /** 5m: the hire date is after the resignation date. `mentions`: the resignation date. */
+  HireAfterResignation: 'HIRE_AFTER_RESIGNATION',
   /** L1a: the return date is not after the resignation date. `mentions`: that date. */
   RehireNotAfterResignation: 'REHIRE_NOT_AFTER_RESIGNATION',
+  /** X1a: an entry, a balance or a payroll import names the record. */
+  EmployeeHasEntries: 'EMPLOYEE_HAS_ENTRIES',
   /** X1b: the record has a payroll account. */
   EmployeeHasPayrollAccount: 'EMPLOYEE_HAS_PAYROLL_ACCOUNT',
   /** X1c: the record has had a payroll request, in any state. */
@@ -276,6 +293,8 @@ export const EApiErrorCode = {
   EmployeeIsManager: 'EMPLOYEE_IS_MANAGER',
   /** X1e: `mentions`: the names of the departments it heads. */
   EmployeeIsDepartmentHead: 'EMPLOYEE_IS_DEPARTMENT_HEAD',
+  /** X1f: the record is linked to an account. */
+  EmployeeIsLinked: 'EMPLOYEE_IS_LINKED',
 
   /** Someone else changed the record after the page was loaded. */
   EmployeeChanged: 'EMPLOYEE_CHANGED',
@@ -293,8 +312,12 @@ export const EApiErrorCode = {
   PayrollAccountPending: 'PAYROLL_ACCOUNT_PENDING',
   /** N1c. `mentions`: the date. */
   ResignationDateFar: 'RESIGNATION_DATE_FAR',
+  /** Step 2. `details`: every reminder at once (`IResignationReminder`), a sentence each. */
+  ResignationReminders: 'RESIGNATION_REMINDERS',
   /** Step 3. `mentions`: the code, the day it takes effect, the name of the linked account. */
   ResignationTakesEffect: 'RESIGNATION_TAKES_EFFECT',
+  /** A return date that is today or past: the record works again at once. `mentions`: its code. */
+  RehireTakesEffect: 'REHIRE_TAKES_EFFECT',
   /** X1. `mentions`: the code, the name, the company. */
   EmployeeDeleteIrreversible: 'EMPLOYEE_DELETE_IRREVERSIBLE',
   /** Đ1a, Đ2e: the record already has a request waiting for approval. */
