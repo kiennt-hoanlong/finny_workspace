@@ -1,0 +1,122 @@
+import { ECompanyRole, EPartnerCodeChangeStepStatus } from '@finny/shared';
+import { screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+
+import {
+  partnerBankAccountFixture,
+  partnerCodeChangeFixture,
+  partnerFixture,
+  renderWithProviders,
+} from '@/test-utils';
+
+import { usePartnerToast } from './use-partner-toast';
+
+import type { IPartnerCodeChange, ISavedPartner } from '@finny/shared';
+
+type TSay = (toast: ReturnType<typeof usePartnerToast>) => void;
+
+const Say = ({ say }: { say: TSay }) => {
+  const toast = usePartnerToast();
+  return (
+    <button onClick={() => say(toast)} type="button">
+      say
+    </button>
+  );
+};
+
+/** The partner DT00125 as a save answers with it, with one suggestion per code of `others`. */
+const savePartner = (others: string[] = []): ISavedPartner => ({
+  ...partnerFixture,
+  code: 'DT00125',
+  createdMergeSuggestions: others.map((code) => ({
+    id: `pms-${code}`,
+    other: { id: `pt-${code}`, code, name: code },
+  })),
+});
+
+const DT00125 = { code: 'DT00125' };
+const DT00131 = { code: 'DT00131' };
+
+/** The request once Tổng giám đốc approved it: nobody is waited for. */
+const approvedCodeChange: IPartnerCodeChange = {
+  ...partnerCodeChangeFixture,
+  steps: partnerCodeChangeFixture.steps.map((step) =>
+    step.role === ECompanyRole.Ceo
+      ? { ...step, status: EPartnerCodeChangeStepStatus.Approved }
+      : step,
+  ),
+};
+
+describe('usePartnerToast: the sentences of FIN-03, word for word', () => {
+  it.each<[string, TSay]>([
+    ['Đã thêm đối tác DT00125', (toast) => toast.showCreated(savePartner())],
+    [
+      'Đã thêm đối tác DT00125. Đã tạo đề xuất gộp để kế toán xem lại',
+      (toast) => toast.showCreated(savePartner(['NCC-07'])),
+    ],
+    ['Đã lưu đối tác DT00125', (toast) => toast.showSaved(savePartner())],
+    [
+      'Đã lưu. Đối tác này có dấu hiệu trùng với NCC-07, đã tạo đề xuất gộp để kế toán xem lại',
+      (toast) => toast.showSaved(savePartner(['NCC-07'])),
+    ],
+    [
+      'Đã bổ sung Mã số thuế cho DT00125',
+      (toast) => toast.showSupplemented(savePartner(), 'taxCode'),
+    ],
+    ['Đã ngừng dùng đối tác DT00131', (toast) => toast.showDeactivated(DT00131)],
+    ['Đã dùng lại đối tác DT00131', (toast) => toast.showReactivated(DT00131)],
+    ['Đã xóa đối tác DT00131', (toast) => toast.showDeleted(DT00131)],
+    [
+      'Đã thêm tài khoản Vietcombank, số cuối 7890',
+      (toast) => toast.showBankAccountDone('added', partnerBankAccountFixture),
+    ],
+    [
+      'Đã lưu tài khoản Vietcombank, số cuối 7890',
+      (toast) => toast.showBankAccountDone('saved', partnerBankAccountFixture),
+    ],
+    [
+      'Đã ngừng dùng tài khoản Vietcombank, số cuối 7890',
+      (toast) => toast.showBankAccountDone('deactivated', partnerBankAccountFixture),
+    ],
+    [
+      'Đã dùng lại tài khoản Vietcombank, số cuối 7890',
+      (toast) => toast.showBankAccountDone('reactivated', partnerBankAccountFixture),
+    ],
+    [
+      'Đã xóa tài khoản Vietcombank, số cuối 7890',
+      (toast) => toast.showBankAccountDone('deleted', partnerBankAccountFixture),
+    ],
+    [
+      'Đã lưu thiết lập của DT00125 tại Mindra',
+      (toast) => toast.showSettingSaved(DT00125, { name: 'Mindra' }),
+    ],
+    [
+      'Đã thêm đề xuất gộp DT00131 với DT00125. Kế toán sẽ xem và quyết',
+      (toast) => toast.showMergeSuggested(DT00131, DT00125),
+    ],
+    [
+      'Đã ghi DT00131 và DT00125 không phải một đối tượng. ' +
+        'Hệ thống sẽ không tự đề xuất cặp này nữa',
+      (toast) => toast.showMergeRejected(DT00131, DT00125),
+    ],
+    [
+      'Đã duyệt bước kế toán trưởng. Yêu cầu chuyển sang Tổng giám đốc Hoàn Long',
+      (toast) =>
+        toast.showCodeChangeApproved(partnerCodeChangeFixture, ECompanyRole.ChiefAccountant),
+    ],
+    [
+      'Đã duyệt bước Tổng giám đốc. Mã đổi thành DT00200',
+      (toast) => toast.showCodeChangeApproved(approvedCodeChange, ECompanyRole.Ceo),
+    ],
+    [
+      'Đã từ chối yêu cầu đổi mã DT00126 thành DT00200. Người gửi đã được báo',
+      (toast) => toast.showCodeChangeRejected(partnerCodeChangeFixture),
+    ],
+  ])('says "%s"', async (sentence, say) => {
+    renderWithProviders(<Say say={say} />, { locale: 'vi' });
+
+    await userEvent.click(screen.getByRole('button', { name: 'say' }));
+
+    expect(screen.getByText(sentence)).toBeVisible();
+  });
+});
