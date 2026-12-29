@@ -208,6 +208,3 @@ export const composePastedValue = ({ value, start, end, pasted, max }: IPasteInt
   const next = value.slice(0, start) + pasted + value.slice(end);
   return { value: next.slice(0, max), isCut: next.length > max };
 };
-
-/** Issue #7 câu 1: a letter typed in the code is not taken. */
-export const keepDigits = (text: string): string => text.replace(/\D/g, '');

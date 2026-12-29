@@ -435,7 +435,10 @@ const FORMS: Omit<IAppForm, 'permissions'>[] = [
   },
   {
     name: 'Thêm nhân viên',
-    files: ['employee/components/employee-form-dialog.tsx'],
+    files: [
+      'employee/components/employee-form-dialog.tsx',
+      'employee/components/add-employee-gate.tsx',
+    ],
     route: EMPLOYEES,
     serve: () => serveEmployees(),
     open: async () => press('Thêm nhân viên'),

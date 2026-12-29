@@ -75,6 +75,7 @@ export const DEPARTMENT_HISTORY_FIELDS: readonly IHistoryField[] = [
 
 /** The fields of an employee record, in the order of its form (FIN-01 Bảng 4.8). */
 export const EMPLOYEE_HISTORY_FIELDS: readonly IHistoryField[] = [
+  { field: ERecordHistoryField.Code, key: 'code' },
   { field: ERecordHistoryField.Name, key: 'fullName' },
   { field: ERecordHistoryField.Account, key: 'userId', reference: 'USER' },
   { field: ERecordHistoryField.Department, key: 'departmentId', reference: 'DEPARTMENT' },

@@ -5,9 +5,10 @@ import {
 } from '@finny/shared';
 import { useTranslation } from 'react-i18next';
 
+import { keepDigits } from '@/lib';
 import { cn, Field, FieldError, FieldLabel, Input } from '@mindra-ui';
 
-import { composePastedValue, keepDigits } from '../account-view';
+import { composePastedValue } from '../account-view';
 import styles from './account.module.css';
 
 import type { ClipboardEvent } from 'react';
