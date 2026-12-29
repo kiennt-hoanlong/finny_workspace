@@ -56,6 +56,11 @@ export interface IKeptReadOptions {
    * would drop what the user typed. Off, such a refusal takes the page away.
    */
   isKeptWhenRefused?: boolean;
+  /**
+   * A failed reload that the screen tells in words of its own, where reading again cannot help, as
+   * when someone else deleted the record: nothing is said of it above the page.
+   */
+  isToldByScreen?: (error: Error) => boolean;
 }
 
 /** The right to see it, or the thing itself, is gone. */
@@ -80,7 +85,7 @@ const describeReload = (error: Error | null, fetchStatus: FetchStatus): IReloadF
  */
 export const readView = <T>(
   { data, error, fetchStatus }: IRead<T>,
-  { isKeptWhenRefused = false }: IKeptReadOptions = {},
+  { isKeptWhenRefused = false, isToldByScreen }: IKeptReadOptions = {},
 ): IReadView<T> => {
   if (error && (data === undefined || (isTakenAway(error) && !isKeptWhenRefused))) {
     return { data: undefined, failure: error, reloadFailure: null, waiting: null };
@@ -89,7 +94,8 @@ export const readView = <T>(
     const waiting = fetchStatus === 'paused' ? 'offline' : 'reading';
     return { data, failure: null, reloadFailure: null, waiting };
   }
-  const reloadFailure = describeReload(error, fetchStatus);
+  const isTold = error !== null && isToldByScreen?.(error) === true;
+  const reloadFailure = isTold ? null : describeReload(error, fetchStatus);
   return { data, failure: null, reloadFailure, waiting: null };
 };
 

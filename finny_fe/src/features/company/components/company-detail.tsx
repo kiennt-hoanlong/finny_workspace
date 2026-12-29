@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 
+import { useOpenDialog } from '@/lib';
 import { Button, cn, Tabs, TabsContent, TabsList, TabsTrigger } from '@mindra-ui';
 
 import { COMPANIES_PATH } from '../config';
@@ -23,7 +24,7 @@ import type { ICompanyDetail } from '@finny/shared';
 const INFO_TAB = 'info';
 const HISTORY_TAB = 'history';
 
-type TOpenDialog = 'edit' | 'evidence' | 'deactivate' | 'reactivate' | null;
+type TOpenDialog = 'edit' | 'evidence' | 'deactivate' | 'reactivate';
 
 /**
  * The company page (FIN-01 UC 4.6; Figma 822:12494, 823:12350). A button shows exactly when the
@@ -31,10 +32,9 @@ type TOpenDialog = 'edit' | 'evidence' | 'deactivate' | 'reactivate' | null;
  */
 export const CompanyDetail = ({ company }: { company: ICompanyDetail }) => {
   const { t } = useTranslation('company');
-  const [openDialog, setOpenDialog] = useState<TOpenDialog>(null);
+  const { dialog, open, close, finish } = useOpenDialog<TOpenDialog>();
   const [tab, setTab] = useState(INFO_TAB);
   const { canEdit, canUploadEvidence, canDeactivate, canReactivate } = company.actions;
-  const close = (): void => setOpenDialog(null);
 
   return (
     <div className={styles.detail}>
@@ -45,22 +45,22 @@ export const CompanyDetail = ({ company }: { company: ICompanyDetail }) => {
         <CompanyStatusBadge status={company.status} />
         <div className={styles.detailActions}>
           {canEdit ? (
-            <Button onClick={() => setOpenDialog('edit')} variant="outline">
+            <Button onClick={() => open('edit')} variant="outline">
               {t('action.edit')}
             </Button>
           ) : null}
           {canUploadEvidence ? (
-            <Button onClick={() => setOpenDialog('evidence')} variant="outline">
+            <Button onClick={() => open('evidence')} variant="outline">
               {t('action.uploadEvidence')}
             </Button>
           ) : null}
           {canDeactivate ? (
-            <Button onClick={() => setOpenDialog('deactivate')} variant="outline">
+            <Button onClick={() => open('deactivate')} variant="outline">
               {t('action.deactivate')}
             </Button>
           ) : null}
           {canReactivate ? (
-            <Button onClick={() => setOpenDialog('reactivate')}>{t('action.reactivate')}</Button>
+            <Button onClick={() => open('reactivate')}>{t('action.reactivate')}</Button>
           ) : null}
         </div>
       </header>
@@ -87,17 +87,14 @@ export const CompanyDetail = ({ company }: { company: ICompanyDetail }) => {
           {tab === HISTORY_TAB ? <CompanyHistory company={company} /> : null}
         </TabsContent>
       </Tabs>
-      <EditCompanyDialog company={company} isOpen={openDialog === 'edit'} onClose={close} />
-      <UploadEvidenceDialog company={company} isOpen={openDialog === 'evidence'} onClose={close} />
-      <DeactivateCompanyDialog
-        company={company}
-        isOpen={openDialog === 'deactivate'}
-        onClose={close}
-      />
+      <EditCompanyDialog company={company} isOpen={dialog === 'edit'} onClose={close} />
+      <UploadEvidenceDialog company={company} isOpen={dialog === 'evidence'} onClose={close} />
+      <DeactivateCompanyDialog company={company} isOpen={dialog === 'deactivate'} onClose={close} />
       <ReactivateCompanyDialog
         company={company}
-        isOpen={openDialog === 'reactivate'}
+        isOpen={dialog === 'reactivate'}
         onClose={close}
+        onDone={finish}
       />
     </div>
   );

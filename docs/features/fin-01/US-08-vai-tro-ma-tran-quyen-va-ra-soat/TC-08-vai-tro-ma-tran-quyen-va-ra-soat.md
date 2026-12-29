@@ -1,5 +1,5 @@
-Last run: 2026-12-28 (rà soát 28/12/2026: ô ngày không hợp lệ, case mới E95). Trước đó: 2026-12-28 (E83, E90, E91; E92 đến E94 của TASK-1360); 2026-12-25 (H40 đến H45, E51 đến E68, R25 đến R32 của TASK-1318; H46 đến H52, E69 đến E89, R33 đến R46 của TASK-1358; H37 đến H39, E43 đến E50, R22 đến R24 của TASK-1311 chạy 2026-12-24; H31 đến H36, E29 đến E42, R21 của TASK-1236 chạy 2026-12-23; các case khác chạy 2026-12-10)
-Last synced: 2026-12-28
+Last run: 2026-12-29 (rà soát đủ trường hợp 29/12/2026: E103, E104, E105, chạy bằng test frontend; giữ dữ liệu đang nhập 29/12/2026: case mới ở bảng coverage cùng tên, chạy bằng test frontend và trên Chrome, theo cột Kết quả). Trước đó: 2026-12-28 (rà soát 28/12/2026: ô ngày không hợp lệ, case mới E95). Trước đó: 2026-12-28 (E83, E90, E91; E92 đến E94 của TASK-1360); 2026-12-25 (H40 đến H45, E51 đến E68, R25 đến R32 của TASK-1318; H46 đến H52, E69 đến E89, R33 đến R46 của TASK-1358; H37 đến H39, E43 đến E50, R22 đến R24 của TASK-1311 chạy 2026-12-24; H31 đến H36, E29 đến E42, R21 của TASK-1236 chạy 2026-12-23; các case khác chạy 2026-12-10)
+Last synced: 2026-12-29. Trước đó: 2026-12-28
 
 <!-- Mode: Mixed -->
 <!-- Nguồn: uc-4-09, uc-4-10, uc-4-11, uc-4-12; sequences.md#7-gán-và-gỡ-vai-trò, #8-lưu-ma-trận-quyền, #18-vai-trò-xem-báo-cáo, #19-rà-soát-quyền-phiên-và-lượt-đăng-nhập -->
@@ -73,6 +73,16 @@ Coverage của phần bổ sung TASK-1358 (H46 đến H52, E69 đến E89, R33 �
 | Rà soát 28/12/2026 | Ô lọc Từ ngày gõ ngày không có thật ở lượt đăng nhập, lịch sử hồ sơ nhân viên, đối soát số dư; phần chung ở FIN-02 US-02 | 3/3 | E95 |
 | Trạng thái (TASK-1430) | Phiên Đang mở của người đã nghỉ mọi nơi, còn làm một nơi, chưa có hồ sơ, làm việc lại; phiên Hết hạn, Đã kết thúc của người đã nghỉ | 6/6 | E96, E97 |
 
+Coverage của phần giữ dữ liệu đang nhập 29/12/2026 (C4 đọc lại lỗi, C5 Hủy và Esc, C6 rời trang, lệnh lưu trả lời muộn):
+
+| Kỹ thuật | Đối tượng | Đã phủ | Case |
+| --- | --- | --- | --- |
+| Phụ thuộc lỗi | Đọc lại hỏng khi màn đã có dữ liệu; lần đọc đầu hỏng | 2/2 | R47, R48 |
+| Rời biểu mẫu | Hủy, Esc, Back, Forward, menu, liên kết; đã nhập và chưa nhập; lưu xong rồi chuyển trang | 2/2 | H53, H54, E102 |
+| Đồng thời | Câu trả lời của lệnh lưu về sau khi hộp hoặc trang đã rời | 2/2 | E98, E99, E100, E101 |
+
+Coverage của phần rà soát đủ trường hợp 29/12/2026: E103, E104, E105 (rời trang và trả lời muộn, đọc lỗi, chọn phương án). Case đi qua nhiều story ở `docs/features/fin-01/TC-lien-story.md`.
+
 | ID | Nhánh | Điều kiện và thao tác | Kết quả mong đợi | Kết quả |
 | --- | --- | --- | --- | --- |
 | H01 | Chính 1 | QTV mở trang chi tiết Trưởng bộ phận QC | Mỗi pháp nhân QTV có quyền Xem FIN-01 một khối: vai trò, người gán, ngày gán; khối của pháp nhân không có quyền Xem không hiện | PASS |
@@ -103,7 +113,7 @@ Coverage của phần bổ sung TASK-1358 (H46 đến H52, E69 đến E89, R33 �
 | H26 | 4.12 phiên 1 | Mở tab Phiên đăng nhập | Cột theo Bảng 3.8, mặc định lọc Đang mở, mới nhất ở trên; phiên chưa có pháp nhân hiện "Chưa chọn"; chỉ phiên của người có vai trò ở pháp nhân người xem có quyền Xem | PASS |
 | H27 | 4.12 phiên 2 | QTV (Quản trị tại HL) mở tab Lượt đăng nhập, lọc theo một email không có tài khoản đã thử 3 lần | Thấy đủ 3 lượt thất bại kèm thời điểm, lý do, IP; mới nhất ở trên; không có nút sửa, xóa; lọc theo khoảng ngày, email, kết quả | PASS |
 | H28 | Kết thúc phiên | QTV bấm Kết thúc ở một phiên Đang mở của Trưởng bộ phận QC, xác nhận | Phiên chuyển Đã kết thúc; câu báo Bảng 3.6; một dòng nhật ký; thao tác kế tiếp của phiên đó về đăng nhập với câu 6a | PASS |
-| H29 | K1d | QTV bấm "Kết thúc tất cả phiên" ở trang chi tiết Trưởng bộ phận QC (2 phiên mở) | Hỏi theo K1d nêu đúng số phiên; đồng ý thì cả hai phiên kết thúc; câu báo Bảng 3.6 | PASS |
+| H29 | K1d | QTV bấm "Kết thúc tất cả phiên" ở trang chi tiết Trưởng bộ phận QC (2 phiên mở) | Hỏi theo K1d nêu đúng số phiên, hai nút "Kết thúc tất cả phiên" và "Không"; đồng ý thì cả hai phiên kết thúc; câu báo Bảng 3.6 | PASS (ảnh chụp 29/12/2026 với Trưởng bộ phận nhân sự, 9 phiên mở), `artifacts/H29-buoc-1-ket-thuc-tat-ca-phien.png`, `artifacts/H29-buoc-2-da-ket-thuc.png` |
 | H30 | Kết thúc phiên, Bảng 3.3a | QTV kết thúc một phiên của Tổng giám đốc MDR | Tổng giám đốc khác trong nhóm nhận ngay thông báo kiểm soát; Tổng giám đốc bị kết thúc phiên không nhận tin này | PASS |
 | H31 | Bảng 3.8 | QTV mở Hệ thống, Phiên đăng nhập, tab Lượt đăng nhập, cửa sổ 1440 | Bảng có bảy cột theo thứ tự: Thời điểm, Email đã nhập, Người dùng, Cách đăng nhập, Kết quả, Lý do thất bại, Địa chỉ IP; mọi dòng hiện "Tài khoản Finny"; cột không có nút hay liên kết; thanh lọc có năm ô: email, từ ngày, đến ngày, cách đăng nhập, kết quả, ô Cách đăng nhập ở "Tất cả" | PASS |
 | H32 | 4.1 bước 4 | Một người dùng đăng nhập thành công ở màn hình đăng nhập; QTV mở lại tab | Lượt mới nhất của email đó: Thành công, cách đăng nhập "Tài khoản Finny"; dòng `login_attempts` có `method = PASSWORD` | PASS |
@@ -138,14 +148,14 @@ Coverage của phần bổ sung TASK-1358 (H46 đến H52, E69 đến E89, R33 �
 | E16 | 4.11 kiểm thêm 3 | QTV tại HL bật Mở lại ở hàng FIN-13 cho Kế toán, lưu | Lưu được (không phải khóa cứng) | PASS |
 | E17 | 4.11 kiểm thêm 4 | Đổi một ô của Kế toán với dữ liệu nạp sẵn | Tóm tắt ghi 1 người bị ảnh hưởng dù người đó giữ Kế toán ở hai pháp nhân | PASS |
 | E18 | 4.11 kiểm thêm 6, QT-40 e | QTV đang giữ Quản lý tại MDR; bật một ô ở hàng FIN-01-HR cho Quản lý, hoặc tắt Xem ở hàng FIN-02 của Quản lý | Lưu được | PASS |
-| E19 | 5a | Đổi ô rồi bấm sang tab Rà soát quyền mà chưa lưu | Hỏi câu 5a; ở lại thì giữ ô đã đổi; vẫn rời thì bỏ thay đổi | PASS |
+| E19 | 5a | Đổi ô rồi bấm sang tab Rà soát quyền mà chưa lưu | Hỏi "Dữ liệu chưa lưu sẽ mất. Vẫn rời đi?"; "Ở lại" giữ ô đã đổi; "Vẫn rời đi" bỏ thay đổi | PASS |
 | E20 | 1a, QT-32 | Trưởng bộ phận kinh doanh giữ Quản trị chỉ tại MDR, mở Vai trò và quyền | Chỉ xem: không có nút Lưu, Sửa, ô không bấm được; gọi API lưu bị từ chối và ghi Bị từ chối | PASS |
 | E21 | S1b | Đổi tên vai trò trùng tên vai trò khác khác hoa thường, hoặc trùng tên mục menu "Nhân viên" (gọi API) | Từ chối với câu S1b tương ứng, không lưu | PASS |
 | E22 | 3a | Rà soát quyền khi không có dòng cần chú ý và đang bật "Chỉ hiện dòng cần chú ý" | Hiện câu 3a của 4.12 | PASS |
 | E23 | 4.12 kiểm thêm 3 | Giám đốc Mindra chỉ có quyền Xem FIN-01 tại MDR mở Rà soát quyền và Phiên đăng nhập | Chỉ thấy lần gán tại MDR và phiên của người có vai trò ở MDR; không có nút Kết thúc (K1b) | PASS |
 | E24 | QT-06, kiểm thêm 4 của 4.12 | Giám đốc Mindra mở Lượt đăng nhập, lọc email không có tài khoản ở H27 | Không thấy lượt nào | PASS |
 | E25 | K1a | Xem phiên Hết hạn và Đã kết thúc | Không có nút Kết thúc | PASS |
-| E26 | K1c | QTV bấm Kết thúc ở chính phiên đang dùng | Hỏi câu K1c; đồng ý thì xử lý như đăng xuất | PASS |
+| E26 | K1c | QTV bấm Kết thúc ở chính phiên đang dùng | Hỏi câu K1c, hai nút "Kết thúc phiên" và "Không"; đồng ý thì xử lý như đăng xuất | PASS |
 | E27 | QT-16.2 | Pháp nhân đang làm việc ngừng hoạt động, mở Phiên đăng nhập | Xem được, không có nút Kết thúc; gọi API kết thúc bị từ chối | PASS |
 | E28 | QT-06 | Lượt đăng nhập với chuỗi không phải email | Cột email hiện "không hợp lệ" | PASS |
 | E29 | QT-06 e | Tạo lượt thất bại với từng lý do của QT-06 a: sai mật khẩu, email không có tài khoản, email không hợp lệ, đang khóa tạm, tài khoản đã khóa, mật khẩu tạm hết hạn | Cả sáu lượt có `method = PASSWORD` | PASS |
@@ -227,6 +237,8 @@ Coverage của phần bổ sung TASK-1358 (H46 đến H52, E69 đến E89, R33 �
 | H50 | 4.11 bước 7, Đóng | TASK-1358. QTV tại HL chọn vai trò Quản lý, bật hai ô chưa lưu, bấm "Lịch sử thay đổi", rồi bấm Đóng; mở lại rồi bấm Esc. Kiểm: test frontend, app thật | Mở hộp không bị hỏi rời trang; đóng xong vẫn ở vai trò Quản lý, hai ô đã đổi còn tô nền, nhãn "2 ô chưa lưu" còn, nút Lưu còn bấm được | PASS |
 | H51 | Bảng 3.8, lọc khoảng ngày | TASK-1358. Trong hộp lịch sử của Kế toán, chọn Từ ngày và Đến ngày bao một phần các lần thay đổi; rồi chỉ một ô. Kiểm: e2e, test frontend | Chỉ còn dòng trong khoảng, tính cả hai ngày đầu mút; một ô thì lọc một phía; số mốc đổi theo | PASS |
 | H52 | L-004 | TASK-1358. QTV tại HL xem hộp lịch sử của Kế toán, đóng, lưu ma trận (bật một ô), sửa mô tả, mở lại hộp. Kiểm: test frontend | Hai dòng mới đứng đầu, không cần tải lại trang | PASS |
+| H53 | Mục 6 dòng 19 f, g (MSG-CHUNG-37); giữ dữ liệu đang nhập 29/12/2026 | Ma trận có ô chưa lưu: menu; Back khi đang hỏi đổi vai trò. Kiểm: test frontend, app thật (`fin01-leave.test.tsx`) | Hỏi MSG-CHUNG-37 (5a, finny-tai-lieu-ba/docs/r0-fin-01.md@d195d9e, UC 4.11 5a), không nêu số ô; luôn chỉ một hộp | PASS, `artifacts/H53-buoc-1-menu-hoi.png`, `artifacts/H53-buoc-2-back-luc-dang-hoi.png` |
+| H54 | Mục 6 dòng 19 f, g (MSG-CHUNG-37); giữ dữ liệu đang nhập 29/12/2026 | Gán vai trò: chọn một vai trò; Hủy, Esc, Back. Kiểm: test frontend, app thật (`fin02-forms.test.tsx`) | Hỏi MSG-CHUNG-37; Ở lại thì lựa chọn còn; chưa chọn gì thì đóng ngay | PASS, `artifacts/H54-buoc-1-back-hoi.png` |
 | E69 | Mục 6 dòng 7 | TASK-1358. Mở hộp Sửa rồi bấm Lưu khi chưa đổi gì; gọi PATCH với tên và mô tả y như đang có. Kiểm: e2e, test frontend | Hiện câu thành công, hộp đóng; không có dòng nhật ký mới, không tin, thời điểm sửa của vai trò không đổi; hộp lịch sử không thêm dòng | PASS |
 | E70 | S1a, S1b, mục 6 dòng 22 a | TASK-1358. Gõ "  Thủ quỹ tiền mặt  " (có khoảng trắng hai đầu); rồi đổi tên vai trò Kế toán thành "KẾ TOÁN". Kiểm: e2e | Tên lưu không còn khoảng trắng hai đầu; đổi hoa thường của chính vai trò đó lưu được, coi là đổi tên nên có tin | PASS |
 | E71 | Bảng 4.11e, biên | TASK-1358. Tên đúng 100 ký tự, mô tả đúng 500 ký tự. Kiểm: e2e, test frontend | Lưu được, hiện đủ không bị cắt | PASS |
@@ -245,7 +257,7 @@ Coverage của phần bổ sung TASK-1358 (H46 đến H52, E69 đến E89, R33 �
 | E84 | Màn hình hẹp | TASK-1358. Mở hộp Sửa và hộp lịch sử ở cửa sổ 768 và 390. Kiểm: app thật | Hai hộp vừa màn hình; bảng lịch sử cuộn ngang trong hộp; nút Sửa và Lịch sử thay đổi không đè lên tên vai trò | PASS |
 | E85 | S1b, mục 6 dòng 8, câu hỏi 14 | TASK-1358. Đổi tên vai trò Kế toán thành "Kế toán viên" rồi đổi lại thành "Kế toán"; chỉ sửa mô tả của vai trò Quản trị. Kiểm: e2e, unit | Đặt lại tên gốc được; chỉ sửa mô tả thì tên không bị kiểm lại, lưu được | PASS |
 | E86 | Mục 6 dòng 12, đồng thời | TASK-1358. Hai yêu cầu PATCH giống hệt nhau (đổi tên và mô tả vai trò Thủ quỹ) gửi cùng lúc, làm năm lần. Kiểm: e2e | Cả hai trả 204; mỗi lần đúng một dòng nhật ký của vai trò, mỗi Tổng giám đốc một tin | PASS |
-| E87 | Mục 6 dòng 19 g, MSG-CHUNG-37 | TASK-1358. Trong hộp Sửa gõ tên mới rồi bấm Back; "Ở lại"; bấm Back lần nữa, "Vẫn rời đi". Làm lại khi ma trận cũng có ô chưa lưu; làm lại khi hộp mở mà chưa gõ gì. Kiểm: test frontend, app thật | Back hỏi MSG-CHUNG-37, "Ở lại" giữ chữ đã gõ, "Vẫn rời đi" về trang trước; ma trận có ô chưa lưu thì hỏi câu của ma trận như cũ và chữ trong hộp vẫn còn khi ở lại; chưa gõ gì thì rời ngay | PASS |
+| E87 | Mục 6 dòng 19 g, MSG-CHUNG-37 | TASK-1358. Trong hộp Sửa gõ tên mới rồi bấm Back; "Ở lại"; bấm Back lần nữa, "Vẫn rời đi". Làm lại khi ma trận cũng có ô chưa lưu; làm lại khi hộp mở mà chưa gõ gì. Kiểm: test frontend, app thật | Back hỏi MSG-CHUNG-37, "Ở lại" giữ chữ đã gõ, "Vẫn rời đi" về trang trước; ma trận có ô chưa lưu thì cũng hỏi MSG-CHUNG-37, một lần, và chữ trong hộp vẫn còn khi ở lại; chưa gõ gì thì rời ngay | PASS, `artifacts/E87-buoc-1-back-hoi.png` |
 | E88 | FIN-21 UC-03 A1, US-06 câu 7 | TASK-1358. Vai trò có 41 mốc (sửa mô tả nhiều lần, lưu ma trận); mở hộp lịch sử, bấm "Xem thêm" hai lần; đóng rồi mở lại. Kiểm: e2e, test frontend, app thật | Hiện 20, 40, 41 mốc, nút ẩn sau lần hai, không mốc nào lặp hay sót, tổng 41; mở lại thì về 20 mốc đầu; một lần lưu nhiều ô nằm vắt qua mốc thứ 20 vẫn đủ ô | PASS |
 | E89 | Mục 6 dòng 7, bản cũ | TASK-1358. Trang mở từ trước khi deploy gửi PATCH không kèm tên, mô tả đã đọc, sau khi người khác vừa sửa vai trò. Kiểm: e2e | Lưu được như trước TASK-1358 (plan, mục "Khi làm") | PASS |
 | E90 | Chữ hiện ra, QT-24 | Yêu cầu của chủ dự án ngày 2026-12-28 (PR #192). Vai trò còn giữ tên gốc và mô tả gốc; xem bằng tiếng Anh: Vai trò và quyền (danh sách, đầu ma trận, hộp Sửa, hộp lịch sử), Người dùng (danh sách, ô lọc, khối vai trò, hộp Gán, hộp Gỡ, lịch sử), Rà soát quyền (bảng, ô lọc, thẻ ở cửa sổ 390), Hồ sơ của tôi. Kiểm: test frontend; app thật (ảnh `E90-*`; màn Vai trò và quyền, hộp Sửa, hộp lịch sử ở `E83-*`, `E91-*`; lịch sử người dùng ở `E35` của US-06). Lựa chọn của ô lọc ở Rà soát quyền, thẻ của danh sách người dùng ở cửa sổ 390, câu hỏi kiêm nhiệm, câu báo sau khi gán và gỡ, hộp lưu và hộp rời ma trận chỉ kiểm bằng test frontend | Chín tên và chín mô tả hiện bằng tiếng Anh; giao diện tiếng Việt không đổi. Ô nhập trong hộp Sửa vẫn là tên và mô tả đang lưu | PASS |
@@ -256,6 +268,14 @@ Coverage của phần bổ sung TASK-1358 (H46 đến H52, E69 đến E89, R33 �
 | E95 | MSG-CHUNG-16, ô lọc (rà soát 28/12/2026) | Rà soát phiên, thẻ lượt đăng nhập; lịch sử hồ sơ nhân viên; đối soát số dư: gõ Từ ngày 31/06/2027, rời ô | Như FIN-03 US-01 E13 ở cả ba màn: không lọc, địa chỉ trang không mang ngày sai, câu dưới ô | PASS |
 | E96 | TASK-1430. 4.1 bước 5c, 4.12 phiên 1 | Người còn vai trò, có phiên mở từ trước, nghỉ việc ở mọi pháp nhân mà tài khoản còn mở; sau đó làm việc lại. Kiểm: unit test, e2e | Phiên vẫn hiện; cột Pháp nhân đang làm việc là "Chưa chọn", như phiên mở sau khi nghỉ; làm việc lại thì hiện lại pháp nhân của phiên. Người còn làm ở một pháp nhân khác, hoặc chưa có hồ sơ nào, thì hiện pháp nhân như thường | PASS |
 | E97 | TASK-1430. 4.12 phiên 1 | Phiên Đã kết thúc hoặc Hết hạn của người ở E96. Kiểm: unit test, e2e | Giữ pháp nhân lúc phiên còn mở, vì là lịch sử | PASS |
+| E98 | Mục 6 dòng 19 g, trả lời muộn; giữ dữ liệu đang nhập 29/12/2026 | Gán vai trò ở pháp nhân A chậm, Vẫn rời đi, mở Gán vai trò ở pháp nhân B, A trả lời. Kiểm: test frontend (`fin01-late-saves.test.tsx`) | Hộp B còn lựa chọn; trang báo đã gán ở A | PASS |
+| E99 | Mục 6 dòng 19 g, trả lời muộn; giữ dữ liệu đang nhập 29/12/2026 | Gỡ vai trò chậm, đóng, mở hộp Gán vai trò, câu trả lời về. Kiểm: test frontend (`fin01-late-saves.test.tsx`) | Hộp Gán vai trò còn nguyên; trang báo đã gỡ | PASS |
+| E100 | Mục 6 dòng 19 g, trả lời muộn; giữ dữ liệu đang nhập 29/12/2026 | Lưu ma trận chậm, đóng hộp mật khẩu, bật thêm ô, câu trả lời về; Lưu lần nữa. Kiểm: test frontend (`fin01-late-saves.test.tsx`) | Ô bật thêm còn "chưa lưu"; lần sau lưu được, không báo xung đột | PASS |
+| E101 | Mục 6 dòng 19 g, trả lời muộn; giữ dữ liệu đang nhập 29/12/2026 | Sửa vai trò chậm, Vẫn rời đi, mở lại và gõ, hoặc mở lịch sử. Kiểm: test frontend (`fin02-late-saves.test.tsx`, `fin01-late-saves.test.tsx`) | Hộp mở sau còn nguyên; trang báo đã lưu | PASS |
+| E102 | Mục 6 dòng 19 f, g (MSG-CHUNG-37); giữ dữ liệu đang nhập 29/12/2026 | Ma trận có ô chưa lưu, bấm "Hủy"; Ở lại; Hủy, Vẫn rời đi. Kiểm: test frontend (`fin01-leave.test.tsx`) | Hỏi MSG-CHUNG-37; Ở lại giữ ô; sau đó bỏ hết ô, vẫn ở trang | PASS |
+| E103 | Mục 6 dòng 19 g; rà soát đủ trường hợp 29/12/2026 | Ma trận: Lưu, bước tóm tắt chậm; "Hủy", "Vẫn rời đi"; tóm tắt về. Kiểm: test frontend (`fin01-coverage.test.tsx`) | Không mở hộp mật khẩu, không ô nào chưa lưu, không lưu gì | PASS |
+| E104 | Mục 6 dòng 19 g; rà soát đủ trường hợp 29/12/2026 | Gán vai trò, câu hỏi kiêm nhiệm về khi đang hỏi rời đi; "Ở lại". Kiểm: test frontend (`fin01-coverage.test.tsx`) | Chỉ một hộp hỏi tại một thời điểm; trả lời xong mới hỏi kiêm nhiệm | PASS |
+| E105 | Mục 6 dòng 19 g; rà soát đủ trường hợp 29/12/2026 | Lưu ma trận chậm, đóng hộp mật khẩu, bấm "Hủy" hoặc vai trò khác, lệnh lưu xong. Kiểm: test frontend (`fin01-coverage.test.tsx`) | Hộp hỏi tự đóng, vẫn ở vai trò đang xem | PASS |
 | R33 | S1a, MSG-CHUNG-14 | TASK-1358. Trong hộp Sửa, xóa trống ô Tên vai trò rồi bấm Lưu; gõ toàn khoảng trắng rồi bấm Lưu. Kiểm: test frontend | Câu S1a hiện dưới ô, ô tô đỏ, hộp vẫn mở; không lưu, không có dòng nhật ký | PASS |
 | R34 | S1b, trùng vai trò | TASK-1358. Đổi tên vai trò Thủ quỹ thành "kế toán" (khác hoa thường với vai trò Kế toán). Kiểm: test frontend, e2e | Câu S1b thứ nhất nêu tên hiển thị của vai trò đang dùng tên đó, hiện dưới ô; không lưu, không tin, không dòng nhật ký; hộp giữ chữ đã gõ | PASS |
 | R35 | S1b, trùng mục menu | TASK-1358. Đổi tên một vai trò thành "nhân viên". Kiểm: test frontend, e2e | Câu S1b thứ hai nêu tên màn hình "Nhân viên"; không lưu | PASS |
@@ -270,6 +290,8 @@ Coverage của phần bổ sung TASK-1358 (H46 đến H52, E69 đến E89, R33 �
 | R44 | Phân vùng tham số | TASK-1358. Gọi API lịch sử của vai trò với `from=05/01/2027`; `limit=51`; `page=0`, mỗi lần sai một tham số. Kiểm: e2e | Mỗi lần 400, không trả dữ liệu | PASS |
 | R45 | QT-46, FIN-04 QT-41 | TASK-1358. Máy chủ thư từ chối tin báo đổi tên vai trò. Kiểm: e2e hoặc unit với máy chủ thư giả | Tên vẫn lưu, màn hình vẫn hiện câu thành công; dòng thông báo ghi Gửi lỗi; hệ thống không tự gửi lại và không ghi lại tên | PASS |
 | R46 | 4.1 bước 6a, L-004 | TASK-1358. Phiên của QTV bị kết thúc ở máy chủ khi hộp Sửa đang mở; bấm Lưu. Làm lại với nút "Lịch sử thay đổi". Kiểm: test frontend, app thật | Về màn hình đăng nhập với câu 6a; tên vai trò không đổi; Back không hiện lại hộp hay dữ liệu cũ | PASS |
+| R47 | Mục 6 dòng 17, 19 c; giữ dữ liệu đang nhập 29/12/2026 | Rà soát quyền, Lượt đăng nhập, Phiên đọc lại lỗi, kể cả khi đang hỏi kết thúc phiên của mình. Kiểm: test frontend (`fin02-reads.test.tsx`) | Bảng và câu hỏi còn | PASS |
+| R48 | Mục 6 dòng 17, 19 c; giữ dữ liệu đang nhập 29/12/2026 | Hộp lịch sử vai trò đọc lại lỗi. Kiểm: test frontend (`fin02-reads.test.tsx`) | Dòng còn, câu lỗi trong hộp | PASS |
 
 ## Ghi chú của phần TASK-1358
 

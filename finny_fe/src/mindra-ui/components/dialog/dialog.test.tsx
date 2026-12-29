@@ -1,7 +1,42 @@
+import { useState } from 'react';
+
 import { fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
 import { Dialog, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from './dialog';
+
+/** A form that asks before it is left, its question in the form's dialog or beside it. */
+const Page = ({ isNested }: { isNested: boolean }) => {
+  const [isOpen, setIsOpen] = useState(false);
+  const [isAsking, setIsAsking] = useState(false);
+  const leave = (): void => {
+    setIsAsking(false);
+    setIsOpen(false);
+  };
+  const question = (
+    <Dialog onOpenChange={() => setIsAsking(false)} open={isAsking}>
+      <DialogTitle>Leave?</DialogTitle>
+      <button onClick={leave} type="button">
+        Leave anyway
+      </button>
+    </Dialog>
+  );
+  return (
+    <>
+      <button onClick={() => setIsOpen(true)} type="button">
+        Edit
+      </button>
+      <Dialog onOpenChange={() => setIsAsking(true)} open={isOpen}>
+        <DialogTitle>Form</DialogTitle>
+        <button onClick={() => setIsAsking(true)} type="button">
+          Cancel
+        </button>
+        {isNested ? question : null}
+      </Dialog>
+      {isNested ? null : question}
+    </>
+  );
+};
 
 /**
  * jsdom has no modal dialog: stand in for the browser. showModal/close toggle `open`, and
@@ -133,4 +168,19 @@ describe('Dialog', () => {
 
     expect(onOpenChange).not.toHaveBeenCalled();
   });
+});
+
+describe('two dialogs closed at once', () => {
+  it.each([true, false])(
+    'gives the focus back to what opened the first (nested: %s)',
+    async (isNested) => {
+      render(<Page isNested={isNested} />);
+      await userEvent.click(screen.getByRole('button', { name: 'Edit' }));
+      await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+      await userEvent.click(screen.getByRole('button', { name: 'Leave anyway' }));
+
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Edit' })).toHaveFocus();
+    },
+  );
 });

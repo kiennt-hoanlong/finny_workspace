@@ -4,47 +4,58 @@ import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 
 import {
+  answerReads,
+  bankFixture,
+  chooseInRow,
   FAILED_REQUEST_ID,
   failFin02,
+  failReads,
+  FIN01_CELLS,
+  FIN01_FORMS,
+  FIN01_HISTORIES,
+  FIN01_OPENERS,
+  FIN01_SCREENS,
   FIN02_EXPENSE_ITEM,
   FIN02_FORMS,
   FIN02_PROJECT,
   FIN02_SCREENS,
+  HISTORY_ROW,
   makeAccount,
   makeCurrency,
   mindraFixture,
+  OWN_REVIEW_SESSION,
+  press,
   renderFin02App,
+  rereadScreen,
   serveFin02,
   server,
   sessionUserFixture,
   stubModalDialogs,
+  stubViewportWidth,
 } from '@/test-utils';
 
 import { routes } from './router';
 
-import type { TFin02Read } from '@/test-utils';
+import type { TPermissionCode } from '@finny/shared';
+
+import type { IAppHistory, IAppScreen, TFin02Read } from '@/test-utils';
 
 const { View, Create, Update, Delete, ChangePolicy } = EPermissionAction;
 const FAILED = 'Đã có lỗi xảy ra';
 const LOST = 'Không kết nối được tới Finny. Hãy kiểm tra mạng rồi bấm Tải lại';
 const REQUEST_LINE = `Mã yêu cầu: ${FAILED_REQUEST_ID}`;
 
-const openPage = (route: string) => {
+const SCREENS: Omit<IAppScreen, 'files'>[] = [...FIN02_SCREENS, ...FIN01_SCREENS];
+
+const openPage = (route: string, permissions?: TPermissionCode[]) => {
   const app = renderFin02App({
     routes,
     route,
     actions: [View, Create, Update, Delete, ChangePolicy],
+    permissions,
     isApprovalParticipant: true,
   });
-  /** Reads again everything on screen, as coming back to the window does. */
-  const reload = async (): Promise<void> =>
-    act(async () => {
-      await app.queryClient.refetchQueries({ type: 'active' });
-      // TanStack Query tells the screen in a task of its own.
-      await new Promise((resolve) => {
-        setTimeout(resolve, 0);
-      });
-    });
+  const reload = async (): Promise<void> => rereadScreen(app.queryClient);
   return { ...app, reload };
 };
 
@@ -73,59 +84,67 @@ const findNotice = async (text: string): Promise<HTMLElement> => {
 
 beforeEach(() => {
   stubModalDialogs();
+  stubViewportWidth(1440);
   Element.prototype.scrollIntoView = vi.fn();
 });
 
 afterEach(() => {
+  vi.unstubAllGlobals();
   window.history.replaceState(null, '', '/');
 });
 
-describe('every screen of FIN-02 when a read fails (mục 2.3 dòng 7; FIN-01 mục 6 dòng 17, 19 c)', () => {
-  it.each(FIN02_SCREENS)(
+describe('every screen when a read fails (mục 2.3 dòng 7; FIN-01 mục 6 dòng 17, 19 c)', () => {
+  it.each(SCREENS)(
     'US-01 H44, H43 $name: a failed reload keeps the page and is told above it',
-    async ({ route, reads, shows }) => {
-      serveFin02();
-      const { reload } = openPage(route);
+    async ({ route, permissions, serve = serveFin02, reads, shows }) => {
+      serve();
+      const { reload } = openPage(route, permissions);
       const main = within(await screen.findByRole('main'));
       expect((await main.findAllByText(shows))[0]).toBeInTheDocument();
 
-      failFin02(reads);
+      failReads(reads);
       await reload();
 
       const notice = await findNotice(FAILED);
       expect(notice).toHaveTextContent(REQUEST_LINE);
       expect(main.getAllByText(shows)[0]).toBeInTheDocument();
 
-      serveFin02();
+      serve();
       await userEvent.click(within(notice).getByRole('button', { name: 'Thử lại' }));
       await waitFor(() => expect(screen.queryByText(FAILED)).not.toBeInTheDocument());
       expect(main.getAllByText(shows)[0]).toBeInTheDocument();
     },
   );
 
-  it.each(
-    FIN02_SCREENS.flatMap((screenRow) => [403, 404].map((status) => ({ ...screenRow, status }))),
-  )(
+  it.each(SCREENS.flatMap((screenRow) => [403, 404].map((status) => ({ ...screenRow, status }))))(
     'US-01 R44, US-07 R50 $name: a reload refused with $status',
-    async ({ route, reads, shows, isKeptWhenRefused = false, status }) => {
-      serveFin02();
-      const { reload } = openPage(route);
+    async ({
+      route,
+      permissions,
+      serve = serveFin02,
+      reads,
+      shows,
+      isKeptWhenRefused = false,
+      status,
+    }) => {
+      serve();
+      const { reload } = openPage(route, permissions);
       const main = within(await screen.findByRole('main'));
       await main.findAllByText(shows);
 
-      failFin02(reads, status);
+      failReads(reads, status);
       await reload();
 
       expect(main.queryAllByText(shows).length > 0).toBe(isKeptWhenRefused);
     },
   );
 
-  it.each(FIN02_SCREENS.filter(({ ownFailure }) => !ownFailure))(
+  it.each(SCREENS.filter(({ ownFailure }) => !ownFailure))(
     'US-01 R42 $name: a failed first read takes the place of the page',
-    async ({ route, reads }) => {
-      serveFin02();
-      failFin02(reads);
-      openPage(route);
+    async ({ route, permissions, serve = serveFin02, reads }) => {
+      serve();
+      failReads(reads);
+      openPage(route, permissions);
 
       const title = await screen.findByRole('heading', { name: FAILED });
       const failure = within(title.parentElement as HTMLElement);
@@ -294,6 +313,195 @@ describe('a form open while another tab moves the session to a company of no rig
       expect(form).toBeInTheDocument();
       expect(readFields(form)).toEqual(typed);
       expect(router.state.location.pathname).not.toBe('/');
+    },
+  );
+});
+
+describe('a change history read again (FIN-01 TC-06 R53, TC-07 R45, TC-08 R48, TC-09 R84)', () => {
+  const openHistory = async ({ route, permissions, serve, open }: IAppHistory) => {
+    serve?.();
+    const app = openPage(route, permissions);
+    await open();
+    expect(await screen.findByRole('cell', { name: HISTORY_ROW })).toBeInTheDocument();
+    return app;
+  };
+
+  it.each(FIN01_HISTORIES)(
+    'of $name: 500 keeps the lines and says so under them, then reads them again',
+    async (row) => {
+      const { reload } = await openHistory(row);
+      failReads([row.read]);
+      await reload();
+
+      const table = screen.getByRole('cell', { name: HISTORY_ROW }).closest('table');
+      const failure = await screen.findByText('Đã có lỗi xảy ra. Vui lòng thử lại.');
+      expect(table?.compareDocumentPosition(failure)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+      expect(screen.queryByText(FAILED)).not.toBeInTheDocument();
+
+      row.serve?.();
+      await userEvent.click(screen.getByRole('button', { name: 'Tải lại' }));
+      await waitFor(() => expect(failure).not.toBeInTheDocument());
+      expect(screen.getByRole('cell', { name: HISTORY_ROW })).toBeInTheDocument();
+    },
+  );
+
+  it.each(FIN01_HISTORIES)('of $name: a lost connection keeps the lines too', async (row) => {
+    const { reload } = await openHistory(row);
+    failReads([row.read], 'offline');
+    await reload();
+
+    expect(await screen.findByText(LOST)).toBeInTheDocument();
+    expect(screen.getByRole('cell', { name: HISTORY_ROW })).toBeInTheDocument();
+  });
+
+  it.each(FIN01_HISTORIES)('of $name: 403 takes the lines away', async (row) => {
+    const { reload } = await openHistory(row);
+    failReads([row.read], 403);
+    await reload();
+
+    await waitFor(() =>
+      expect(screen.queryByRole('cell', { name: HISTORY_ROW })).not.toBeInTheDocument(),
+    );
+    expect(screen.getByRole('button', { name: 'Tải lại' })).toBeInTheDocument();
+  });
+});
+
+describe('what is open over a screen of FIN-01 read again and failed', () => {
+  it('TC-05 R20 the phone being typed stays, and is told above the page', async () => {
+    const { reload } = openPage('/profile', FIN01_CELLS);
+    const phone = await screen.findByLabelText('Số điện thoại');
+    await userEvent.clear(phone);
+    await userEvent.type(phone, '0987 111 222');
+
+    failReads(['/me/profile']);
+    await reload();
+
+    expect(await findNotice(FAILED)).toBeInTheDocument();
+    expect(phone).toBeInTheDocument();
+    expect(phone).toHaveValue('0987 111 222');
+  });
+
+  it('TC-05 R20 the request for a payroll account being filled in stays', async () => {
+    const { reload } = openPage('/profile', FIN01_CELLS);
+    await press('Đề nghị đổi');
+    const dialog = await screen.findByRole('dialog');
+    const account = within(dialog).getByLabelText('Số tài khoản');
+    await userEvent.type(account, '123456');
+
+    failReads(['/me/profile']);
+    await reload();
+
+    expect(dialog).toBeInTheDocument();
+    expect(account).toHaveValue('123456');
+  });
+
+  it.each([500, 403, 'offline'] as const)(
+    'TC-05 R20 so does the bank picked in it, when the banks cannot be read again (%s)',
+    async (status) => {
+      const { reload } = openPage('/profile', FIN01_CELLS);
+      await press('Đề nghị đổi');
+      const dialog = await screen.findByRole('dialog');
+      const bank = within(dialog).getByRole('combobox', { name: 'Ngân hàng' });
+      await userEvent.click(bank);
+      await userEvent.click(await screen.findByRole('option', { name: 'Vietcombank' }));
+
+      failReads(['/banks'], status);
+      await reload();
+
+      expect(dialog).toBeInTheDocument();
+      expect(bank).toHaveTextContent('Vietcombank');
+      expect(within(dialog).queryByRole('alert')).not.toBeInTheDocument();
+    },
+  );
+
+  it('TC-05 R20 the banks never read are said in the request, with "Tải lại"', async () => {
+    failReads(['/banks']);
+    openPage('/profile', FIN01_CELLS);
+    await press('Đề nghị đổi');
+    const dialog = await screen.findByRole('dialog');
+    const reload = await within(dialog).findByRole('button', { name: 'Tải lại' });
+
+    answerReads({ '/banks': [bankFixture] });
+    await userEvent.click(reload);
+
+    await waitFor(() => expect(reload).not.toBeInTheDocument());
+    await userEvent.click(within(dialog).getByRole('combobox', { name: 'Ngân hàng' }));
+    expect(await screen.findByRole('option', { name: 'Vietcombank' })).toBeInTheDocument();
+  });
+
+  it('TC-08 R47 the question about ending the session in use stays', async () => {
+    const row = FIN01_SCREENS.find(({ name }) => name === 'Phiên đăng nhập');
+    row?.serve?.();
+    const { reload } = openPage('/system/sessions', FIN01_CELLS);
+    await screen.findAllByText(new RegExp(OWN_REVIEW_SESSION.userName));
+    await chooseInRow(/Trung Anh/, 'Kết thúc phiên này');
+    const question = await screen.findByRole('dialog');
+
+    failReads(['/access-review/sessions', '/access-review/sessions/filters']);
+    await reload();
+
+    expect(await findNotice(FAILED)).toBeInTheDocument();
+    expect(question).toBeInTheDocument();
+  });
+});
+
+describe('a form of FIN-01 open while a reload fails', () => {
+  const openFin01Form = async (name: string) => {
+    const row = FIN01_FORMS.find((form) => form.name === name);
+    if (!row) throw new Error(`No form ${name}`);
+    row.serve?.();
+    const app = openPage(row.route, row.permissions);
+    await row.open();
+    const form = (await screen.findByRole('button', { name: 'Lưu' })).closest('dialog');
+    if (!form) throw new Error('"Lưu" is in no dialog');
+    await row.change(form);
+    return { ...app, form };
+  };
+
+  it.each([
+    ['TC-07 R43', 'Thêm phòng ban', '/departments'],
+    ['TC-07 R43', 'Sửa phòng ban', '/departments'],
+    ['TC-09 R86', 'Sửa hồ sơ nhân viên', '/employees/:id'],
+    ['TC-09 R86', 'Ghi nhận nghỉ việc', '/employees/:id'],
+    ['TC-09 R86', 'Thêm nhân viên', '/employees'],
+  ])('%s %s stays, as typed, when its page cannot be read again', async (_id, name, path) => {
+    const { form, reload } = await openFin01Form(name);
+    const typed = readFields(form);
+
+    failReads([path]);
+    await reload();
+
+    expect(await findNotice(FAILED)).toBeInTheDocument();
+    expect(form).toBeInTheDocument();
+    expect(readFields(form)).toEqual(typed);
+  });
+
+  it('TC-09 R86 a record that is gone is not found any more', async () => {
+    const { form, reload } = await openFin01Form('Sửa hồ sơ nhân viên');
+
+    failReads(['/employees/:id'], 404);
+    await reload();
+
+    expect(await screen.findByText('Không tìm thấy trang')).toBeInTheDocument();
+    expect(form).not.toBeInTheDocument();
+  });
+
+  it.each(
+    FIN01_OPENERS.flatMap(({ name, reads }) =>
+      ([500, 403, 'offline'] as const).map((status) => ({ name, reads, status })),
+    ),
+  )(
+    'TC-07 R44, TC-09 R87 $name stays, as typed, when what it chooses from fails again: $status',
+    async ({ name, reads, status }) => {
+      const { form, reload } = await openFin01Form(name);
+      const typed = readFields(form);
+
+      failReads(reads, status);
+      await reload();
+
+      expect(form).toBeInTheDocument();
+      expect(readFields(form)).toEqual(typed);
+      expect(within(form).queryByRole('alert')).not.toBeInTheDocument();
     },
   );
 });
