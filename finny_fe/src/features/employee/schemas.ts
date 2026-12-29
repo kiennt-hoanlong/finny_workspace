@@ -116,7 +116,7 @@ export const pendingApprovalsSchema = z.array(
   z.object({
     id: z.string(),
     kind: z.enum(EPayrollRequestKind),
-    company: codedRef,
+    company: codedRef.extend({ isActive: z.boolean() }),
     employee: employeeRef,
     submittedBy: z.string(),
     submittedAt: z.string(),

@@ -21,7 +21,7 @@ import type { TPendingApprovalKind } from './config';
 
 const makePayroll = (overrides: Partial<IPendingApprovalRow> = {}): IPendingApprovalRow => ({
   ...pendingApprovalFixture,
-  company: { id: mindraFixture.id, code: mindraFixture.code, name: mindraFixture.name },
+  company: { id: mindraFixture.id, code: 'MDR', name: mindraFixture.name, isActive: true },
   ...overrides,
 });
 
@@ -86,7 +86,11 @@ describe('mergePendingApprovals', () => {
   it('names a company the same way on both kinds, by its short name (E12)', () => {
     const company = { ...hoanLongFixture, name: 'Công ty CP Hoàn Long', shortName: 'Hoàn Long' };
     const rows = merge(
-      [makePayroll({ company: { id: company.id, code: 'HL', name: 'Hoàn Long' } })],
+      [
+        makePayroll({
+          company: { id: company.id, code: 'HL', name: 'Hoàn Long', isActive: true },
+        }),
+      ],
       [
         makeCodeChange({
           company: { id: company.id, code: 'HL', name: 'Công ty CP Hoàn Long', isActive: true },
@@ -96,13 +100,41 @@ describe('mergePendingApprovals', () => {
     );
 
     expect(rows.map((row) => row.company.name)).toEqual(['Hoàn Long', 'Hoàn Long']);
-    expect(getApprovalCompanies(rows)).toEqual([{ id: company.id, name: 'Hoàn Long' }]);
+    expect(getApprovalCompanies(rows)).toEqual([
+      { id: company.id, name: 'Hoàn Long', isActive: true },
+    ]);
   });
 
   it('keeps the name the API gives for a company outside the list of the header', () => {
     const [row] = merge([makePayroll()], [], [hoanLongFixture]);
 
-    expect(row?.company).toEqual({ id: mindraFixture.id, name: 'Mindra' });
+    expect(row?.company).toEqual({ id: mindraFixture.id, name: 'Mindra', isActive: true });
+  });
+
+  it('keeps whether the company of each request is active, named by the header or not (TASK-1334 E17)', () => {
+    const stopped = { id: mindraFixture.id, code: 'MDR', name: 'Mindra', isActive: false };
+    const active = { id: hoanLongFixture.id, code: 'HL', name: 'Hoàn Long', isActive: true };
+    const payroll = [
+      makePayroll({ id: 'p-mdr', submittedAt: hour(5, 1), company: stopped }),
+      makePayroll({ id: 'p-hl', submittedAt: hour(5, 3), company: active }),
+    ];
+    const codeChanges = [
+      makeCodeChange({ id: 'c-mdr', submittedAt: hour(5, 2), company: stopped }),
+      makeCodeChange({ id: 'c-hl', submittedAt: hour(5, 4), company: active }),
+    ];
+
+    // The list of the header was read before Mindra stopped: the request says how it stands.
+    const lists = [[], [hoanLongFixture, mindraFixture]].map((companies) =>
+      merge(payroll, codeChanges, companies).map(({ id, company }) => [id, company.isActive]),
+    );
+
+    const expected = [
+      ['p-mdr', false],
+      ['c-mdr', false],
+      ['p-hl', true],
+      ['c-hl', true],
+    ];
+    expect(lists).toEqual([expected, expected]);
   });
 });
 

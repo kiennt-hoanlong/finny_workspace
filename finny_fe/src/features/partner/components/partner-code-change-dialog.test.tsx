@@ -171,9 +171,9 @@ describe('PartnerCodeChangeDialog', () => {
       'Đối tác này đã gộp vào đối tác khác nên không đổi mã được',
     ],
     [
-      'the company is inactive',
+      'the working company is inactive',
       EApiErrorCode.CompanyInactive,
-      'Pháp nhân đang ngừng hoạt động. Hãy chờ pháp nhân hoạt động lại',
+      'Hoàn Long đang ngừng hoạt động nên chỉ xem được. Hãy chờ pháp nhân hoạt động lại',
     ],
   ])('says why nothing was sent when %s', async (_case, code, message) => {
     answerSendWith(code);

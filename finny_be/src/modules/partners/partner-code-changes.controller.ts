@@ -102,8 +102,9 @@ export class PartnerCodeChangesController {
   }
 
   /**
-   * "Đề nghị chờ tôi duyệt" (FIN-01 QT-44.7 f): the requests whose waiting step the caller may
-   * decide now, oldest first. Like a request itself, it needs no cell (QT-24.2 f). Before `:id`.
+   * "Đề nghị chờ tôi duyệt" (FIN-01 QT-44.7 f): the requests whose waiting step is the caller's to
+   * decide, oldest first, those of an inactive company too (`company.isActive`). Like a request
+   * itself, it needs no cell (QT-24.2 f). Before `:id`.
    */
   @ApiEnvelope(PartnerCodeChangeResponseDto, { isArray: true })
   @Get('waiting-for-me')

@@ -50,7 +50,10 @@ const useCodeChangeCommand = <TVariables>(
   return useMutation({
     mutationFn,
     onSuccess: async (change) => {
-      queryClient.setQueryData(partnerCodeChangeKeys.detail(change.id), change);
+      const queryKey = partnerCodeChangeKeys.detail(change.id);
+      // A read that began before the command would put back the request as it was.
+      await queryClient.cancelQueries({ queryKey });
+      queryClient.setQueryData(queryKey, change);
       await queryClient.invalidateQueries({ queryKey: partnerCodeChangeKeys.waitingForMe() });
     },
     onError: async () => queryClient.invalidateQueries({ queryKey: partnerCodeChangeKeys.all }),

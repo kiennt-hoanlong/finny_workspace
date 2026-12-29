@@ -31,6 +31,7 @@ import {
   EPartnerSearchMatchField,
   EPartnerSource,
   EPartnerStatus,
+  EPayrollRequestKind,
   EReconciliationRunKind,
   ERecordHistoryChange,
   ERecordHistoryField,
@@ -73,6 +74,7 @@ import {
   ILoginResult,
   IPaginationMeta,
   IPartner,
+  IPendingApprovalRow,
   IPartnerBankAccount,
   IPartnerCodeChange,
   IPartnerCodeChangePreview,
@@ -331,6 +333,17 @@ export const createPartnerMergeSuggestionResultSchema = z.strictObject({
   suggestion: partnerMergeSuggestionSchema,
   isExisting: z.boolean(),
 }) satisfies z.ZodType<ICreatePartnerMergeSuggestionResult>;
+
+/** One row of `GET /payroll-requests/pending-for-me`. */
+export const pendingApprovalRowSchema = z.strictObject({
+  id: z.uuid(),
+  kind: z.enum(EPayrollRequestKind),
+  company: codedRefSchema.extend({ isActive: z.boolean() }),
+  employee: codedRefSchema,
+  submittedBy: z.string(),
+  submittedAt: z.iso.datetime(),
+  daysWaiting: z.number().int(),
+}) satisfies z.ZodType<IPendingApprovalRow>;
 
 const codeChangeCompanySchema = codedRefSchema.extend({ isActive: z.boolean() });
 

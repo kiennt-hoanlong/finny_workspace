@@ -116,11 +116,16 @@ export interface ISubmitPayrollRequestInput {
   acknowledged: EEmployeeWarning[];
 }
 
+/** The company of the record. While it is inactive nobody decides or withdraws (QT-16.2 b). */
+export interface IPendingApprovalCompany extends ICodedRef {
+  isActive: boolean;
+}
+
 /** One row of "Đề nghị chờ tôi duyệt" (Bảng 3.8). */
 export interface IPendingApprovalRow {
   id: string;
   kind: EPayrollRequestKind;
-  company: ICodedRef;
+  company: IPendingApprovalCompany;
   employee: IEmployeeRef;
   submittedBy: string;
   submittedAt: string;

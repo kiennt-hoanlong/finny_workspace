@@ -17,6 +17,7 @@ const renderDialog = ({ isPending = false, error }: IDialogState = {}) => {
   const onDismiss = vi.fn();
   renderWithProviders(
     <PartnerCodeChangeWithdrawDialog
+      companyName="Hoàn Long"
       error={error}
       isPending={isPending}
       newCode="DT00200"

@@ -5,6 +5,7 @@ import { Link } from 'react-router';
 import { getPartnerCodeChangePath } from '@/features/partner';
 import { formatVnDateTime } from '@/lib';
 import {
+  Badge,
   Button,
   DataGrid,
   formatVnNumber,
@@ -32,7 +33,7 @@ interface IPendingApprovalsTableProps {
 
 /** The requests waiting (Figma 739:84235), 50 a page (Bảng 3.8). */
 export const PendingApprovalsTable = ({ rows, onOpenPayroll }: IPendingApprovalsTableProps) => {
-  const { t } = useTranslation('pendingApproval');
+  const { t } = useTranslation(['pendingApproval', 'common']);
   const [params, setParams] = usePendingApprovalParams();
   const { page, items } = getApprovalPage(rows, params.page);
 
@@ -70,7 +71,14 @@ export const PendingApprovalsTable = ({ rows, onOpenPayroll }: IPendingApprovals
           {items.map((row) => (
             <GridRow key={`${row.kind}:${row.id}`}>
               <GridCell>{t(`kindName.${row.kind}`)}</GridCell>
-              <GridCell>{row.company.name}</GridCell>
+              <GridCell>
+                <span className={styles.company}>
+                  {row.company.name}
+                  {row.company.isActive ? null : (
+                    <Badge variant="secondary">{t('company.inactive', { ns: 'common' })}</Badge>
+                  )}
+                </span>
+              </GridCell>
               <GridCell className={styles.wideOnly}>{row.submittedBy}</GridCell>
               <GridCell>{formatVnDateTime(row.submittedAt)}</GridCell>
               <GridCell className={styles.wideOnly} type="number">

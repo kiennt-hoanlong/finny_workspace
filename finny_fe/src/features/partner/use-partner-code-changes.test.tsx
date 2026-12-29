@@ -1,10 +1,11 @@
 import { EApiErrorCode, ECompanyRole, EPartnerCodeChangeStatus } from '@finny/shared';
-import { fireEvent, screen, waitFor } from '@testing-library/react';
-import { http, HttpResponse } from 'msw';
+import { act, fireEvent, screen, waitFor } from '@testing-library/react';
+import { delay, http, HttpResponse } from 'msw';
 
 import { hasErrorCode } from '@/lib';
 import { partnerCodeChangeFixture, renderWithProviders, server } from '@/test-utils';
 
+import { partnerCodeChangeDetailOptions } from './queries';
 import {
   useApprovePartnerCodeChangeMutation,
   usePartnerCodeChangeQuery,
@@ -61,6 +62,39 @@ describe('partner code change hooks', () => {
     expect(screen.getByText('Hoàn Long')).toBeInTheDocument();
     await waitFor(() => expect(pendingReads()).toBe(2));
     expect(requestReads()).toBe(1);
+  });
+
+  it('is not overwritten by a slower read that began before the decision', async () => {
+    countGets('*/partner-code-changes/:id', partnerCodeChangeFixture);
+    const { queryClient } = renderWithProviders(<ApproveProbe />);
+    await screen.findByText(EPartnerCodeChangeStatus.Pending);
+
+    let release = (): void => {};
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const answered = vi.fn();
+    server.use(
+      http.get('*/partner-code-changes/:id', async () => {
+        await held;
+        answered();
+        return HttpResponse.json(partnerCodeChangeFixture);
+      }),
+    );
+    const { queryKey } = partnerCodeChangeDetailOptions(id);
+    act(() => {
+      void queryClient.refetchQueries({ queryKey });
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'approve' }));
+    await screen.findByText(EPartnerCodeChangeStatus.Approved);
+
+    await act(async () => {
+      release();
+      await waitFor(() => expect(answered).toHaveBeenCalled());
+      await delay(50);
+    });
+
+    expect(screen.getByText(EPartnerCodeChangeStatus.Approved)).toBeInTheDocument();
   });
 
   it('reads the request again when someone else decided first', async () => {

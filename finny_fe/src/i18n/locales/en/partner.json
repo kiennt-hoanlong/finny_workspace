@@ -212,7 +212,6 @@
       "merged": "The partner was merged into {{code}}",
       "partnerDeleted": "The partner was deleted",
       "rejected": "{{actor}} rejected the request",
-      "companyInactive": "The company is inactive. Wait until it is active again",
       "misa": "Remember to change this code in the MISA of {{companies}}: {{oldCode}} to {{newCode}}",
       "decided": "The request has just been handled",
       "decidedDescription": "The page now shows the request as it stands.",

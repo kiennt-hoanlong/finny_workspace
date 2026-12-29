@@ -1,6 +1,7 @@
 import {
   EApiErrorCode,
   ECompanyRole,
+  ECompanyStatus,
   EAuditAction,
   EAuditModule,
   EAuditObjectType,
@@ -145,8 +146,9 @@ export class PayrollRequestReadsService {
   /**
    * "Đề nghị chờ tôi duyệt" (QT-44.5 e, QT-44.7 f, QT-44.9 c): the waiting requests the caller may
    * decide now, at whatever company: as a holder of the fixed role, or as the substitute while
-   * nobody holds it. Never one the caller sent or owns. Oldest first. Someone who holds no role
-   * anywhere sees none (project owner, TASK-1317).
+   * nobody holds it. Never one the caller sent or owns. Oldest first. A request of a record at an
+   * inactive company waits here too, and says so (QT-16.2 b). Someone who holds no role anywhere
+   * sees none (project owner, TASK-1317).
    */
   async findPendingForMe(user: IAuthUser): Promise<IPendingApprovalRow[]> {
     const roles = await this.prisma.userCompanyRole.count({ where: { userId: user.id } });
@@ -173,7 +175,9 @@ export class PayrollRequestReadsService {
               companyId: true,
               userId: true,
               citizenIdHash: true,
-              company: { select: { id: true, code: true, name: true, shortName: true } },
+              company: {
+                select: { id: true, code: true, name: true, shortName: true, status: true },
+              },
             },
           },
         },
@@ -200,6 +204,7 @@ export class PayrollRequestReadsService {
             id: request.employee.company.id,
             code: request.employee.company.code,
             name: displayCompanyName(request.employee.company),
+            isActive: request.employee.company.status === ECompanyStatus.Active,
           },
           employee: {
             id: request.employee.id,
