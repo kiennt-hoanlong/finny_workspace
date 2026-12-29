@@ -27,6 +27,7 @@ import { workingCompanyOf } from '../accounts/account-reads.service';
 import { IAuditEntry } from '../audit-log/audit-log.service';
 import { IJournalAccess, JournalAccessService, seesPayroll } from './journal-access.service';
 import { IDraftActor, JournalDraftSaveService } from './journal-draft-save.service';
+import { JournalEntryChangesService } from './journal-entry-changes.service';
 import { JournalEntryReadService } from './journal-entry-read.service';
 import {
   composeEntrySnapshot,
@@ -78,6 +79,7 @@ export class JournalDraftService {
     private readonly save: JournalDraftSaveService,
     private readonly read: JournalEntryReadService,
     private readonly posting: JournalPostingService,
+    private readonly changes: JournalEntryChangesService,
   ) {}
 
   async create(
@@ -151,7 +153,7 @@ export class JournalDraftService {
         },
       });
       if (deleted.count === 0 || before === null) {
-        throw await this.explainRefusal(tx, companyId, id, true);
+        throw await this.explainRefusal(tx, actor, id, true);
       }
       const entryInput = toEntryInput(before);
       return {
@@ -274,7 +276,7 @@ export class JournalDraftService {
       data: { version: { increment: 1 }, updatedById: actor.actorId },
     });
     if (claimed.count === 0) {
-      throw await this.explainRefusal(tx, actor.companyId, id, false);
+      throw await this.explainRefusal(tx, actor, id, false);
     }
     const saved = await tx.journalEntry.findUniqueOrThrow({
       where: { id },
@@ -366,28 +368,26 @@ export class JournalDraftService {
 
   /**
    * Why the conditional write touched no row: read once more to say which refusal it is. A draft
-   * of a payroll import is refused as such only where its import keeps it (`payrollBlocks`).
+   * of a payroll import is refused as such only where its import keeps it (`payrollBlocks`). Any
+   * other was saved or posted since the page read it: who did, and when (UC 4.2, MSG-CHUNG-02, 03).
    */
   private async explainRefusal(
     tx: TTx,
-    companyId: string,
+    { companyId, actorId }: IDraftActor,
     id: string,
     payrollBlocks: boolean,
   ): Promise<AppException> {
     const row = await tx.journalEntry.findFirst({
       where: { id, companyId },
-      select: { status: true, entryNumber: true, payrollImportId: true },
+      select: { status: true, payrollImportId: true },
     });
     if (row === null) {
       return journalEntryErrors.notFound();
     }
-    if (row.status !== EJournalEntryStatus.Draft) {
-      return journalEntryErrors.notDraft(row.status, row.entryNumber);
-    }
-    if (payrollBlocks && row.payrollImportId !== null) {
-      return journalEntryErrors.inPayrollImport();
-    }
-    return journalEntryErrors.stale();
+    const isImportDraft = row.status === EJournalEntryStatus.Draft && row.payrollImportId !== null;
+    return payrollBlocks && isImportDraft
+      ? journalEntryErrors.inPayrollImport()
+      : this.changes.describeChange(tx, id, actorId);
   }
 
   private async findCreated(

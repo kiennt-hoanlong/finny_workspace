@@ -43,6 +43,7 @@ import {
   registerClerk,
   storeEvidence,
 } from './support/journal-books';
+import { readChangeByCaller, readChangeByOther } from './support/journal-changes';
 import {
   issuesRefusalSchema,
   journalEntryDetailSchema,
@@ -231,28 +232,10 @@ describe('Journal entries: corrections after posting (e2e)', () => {
   };
 
   /** The refusal of UC 4.5 4b when `corrector` made the last change of `id` (MSG-CHUNG-03). */
-  const changedByCorrector = async (id: string) => {
-    const { entryNumber, updatedAt } = await app.prisma.journalEntry.findUniqueOrThrow({
-      where: { id },
-      select: { entryNumber: true, updatedAt: true },
-    });
-    return {
-      code: EApiErrorCode.JournalEntryChangedByYou,
-      mentions: [entryNumber, updatedAt.toISOString()],
-    };
-  };
+  const changedByCorrector = (id: string) => readChangeByCaller(app, id);
 
   /** The same when someone else made it, by `role`: '' when that is not told (MSG-CHUNG-02). */
-  const changedByOther = async (id: string, role: CompanyRole | '') => {
-    const { entryNumber, updatedAt, updatedBy } = await app.prisma.journalEntry.findUniqueOrThrow({
-      where: { id },
-      select: { entryNumber: true, updatedAt: true, updatedBy: { select: { name: true } } },
-    });
-    return {
-      code: EApiErrorCode.JournalEntryChanged,
-      mentions: [entryNumber, updatedBy.name, role, updatedAt.toISOString()],
-    };
-  };
+  const changedByOther = (id: string, role: CompanyRole | '') => readChangeByOther(app, id, role);
 
   beforeAll(async () => {
     app = await startApp();

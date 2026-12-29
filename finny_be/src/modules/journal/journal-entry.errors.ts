@@ -19,7 +19,7 @@ export const journalEntryErrors = {
       'The entry was saved by someone else since it was read',
     ),
 
-  /** UC 4.5 4b (MSG-CHUNG-02). `mentions`: the entry number, who, their role or '', when. */
+  /** MSG-CHUNG-02. `mentions`: the entry number or '' for a draft, who, their role or '', when. */
   changed: (mentions: string[]): AppException =>
     new AppException(
       HttpStatus.CONFLICT,
@@ -28,7 +28,7 @@ export const journalEntryErrors = {
       { mentions },
     ),
 
-  /** UC 4.5 4b (MSG-CHUNG-03): the caller did, in another tab. `mentions`: the number, when. */
+  /** MSG-CHUNG-03: the caller did, in another tab. `mentions`: the number or '', when. */
   changedByYou: (mentions: string[]): AppException =>
     new AppException(
       HttpStatus.CONFLICT,
