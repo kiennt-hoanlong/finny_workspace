@@ -20,8 +20,10 @@ import {
   employeeDetailFixture,
   employeeFormOptionsFixture,
   employeeListRowFixture,
+  pendingApprovalFixture,
 } from './msw/employee-fixtures';
 import {
+  companyCreateOptionsFixture,
   companyDetailFixture,
   companyEditOptionsFixture,
   companyPageFixture,
@@ -34,7 +36,7 @@ import {
   userPageFixture,
 } from './msw/fixtures';
 import { composeHistoryEntry, composeHistoryPage } from './msw/history-fixtures';
-import { roleMatrixPageFixture } from './msw/role-fixtures';
+import { companyRolesFixture, roleMatrixPageFixture } from './msw/role-fixtures';
 import { server } from './msw/server';
 import { FIN01_CELLS } from './session';
 
@@ -198,6 +200,46 @@ export const FIN01_SCREENS: IAppScreen[] = [
     serve: () => serveEmployees(),
     reads: ['/employees/:id'],
     shows: 'Trưởng bộ phận QC',
+  },
+  // X07: two pages with a dialog of their own over them.
+  {
+    name: 'Trang người dùng',
+    files: [],
+    route: `/system/users/${userDetailFixture.id}`,
+    serve: () => answerReads({ '/users/:id': userDetailFixture }),
+    reads: ['/users/:id'],
+    shows: '0912 345 678',
+  },
+  {
+    name: 'Trang pháp nhân',
+    files: [],
+    route: COMPANY,
+    serve: () => answerReads({ '/companies/:id': companyDetailFixture }),
+    reads: ['/companies/:id'],
+    shows: companyDetailFixture.address ?? '',
+  },
+  {
+    name: 'Vai trò theo pháp nhân',
+    files: [],
+    route: `/system/users/${userDetailFixture.id}`,
+    serve: () => answerReads({ '/users/:id/company-roles': [companyRolesFixture] }),
+    reads: ['/users/:id/company-roles'],
+    shows: 'MDR · Mindra',
+    ownFailure: true,
+    isKeptWhenRefused: true,
+  },
+  {
+    name: 'Đề nghị chờ tôi duyệt',
+    files: [],
+    route: '/system/payroll-approvals',
+    serve: () =>
+      answerReads({
+        '/payroll-requests/pending-for-me': [pendingApprovalFixture],
+        '/partner-code-changes/waiting-for-me': [],
+      }),
+    reads: ['/payroll-requests/pending-for-me', '/partner-code-changes/waiting-for-me'],
+    shows: /NV012/,
+    isKeptWhenRefused: true,
   },
 ].map((row) => ({ ...row, permissions: FIN01_CELLS }));
 
@@ -464,6 +506,11 @@ export const FIN01_OPENERS: IAppOpener[] = [
     'Sửa pháp nhân',
     { '/companies/:id/form-options': companyEditOptionsFixture },
     'Sửa pháp nhân MDR',
+  ),
+  openerOf(
+    'Thêm pháp nhân',
+    { '/companies/form-options': companyCreateOptionsFixture },
+    'Thêm pháp nhân',
   ),
   openerOf(
     'Thêm phòng ban',
