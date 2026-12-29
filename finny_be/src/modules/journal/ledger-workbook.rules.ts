@@ -17,7 +17,15 @@ import {
   composeStandingWords,
   STANDING_HEADERS,
 } from './misa-standing-words.rules';
-import { dayCell, DONG_FORMAT, headerCell, numberCell, textCell } from './workbook-cells';
+import {
+  dayCell,
+  DONG_FORMAT,
+  FOREIGN_FORMAT,
+  headerCell,
+  numberCell,
+  rateCell,
+  textCell,
+} from './workbook-cells';
 
 /**
  * The Excel files of the ledger and of the balance tables (QT-38): the rows, columns and figures of
@@ -37,8 +45,6 @@ export interface ILedgerFileHead {
   exportedAt: Date;
 }
 
-const FOREIGN_FORMAT = '#,##0.00';
-const RATE_FORMAT = '#,##0.######';
 const HIDDEN_EMPLOYEES = 'Nhân viên (đã ẩn)';
 const TOTAL = 'Tổng cộng';
 
@@ -92,9 +98,7 @@ const toForeignCells = ({ foreign }: ILedgerLine): Cell[] =>
     : [
         textCell(foreign.currencyCode),
         numberCell(Number(foreign.amount), FOREIGN_FORMAT),
-        foreign.exchangeRate === null
-          ? null
-          : numberCell(Number(foreign.exchangeRate), RATE_FORMAT),
+        foreign.exchangeRate === null ? null : rateCell(Number(foreign.exchangeRate)),
       ];
 
 /** "Trạng thái" and "Nhãn" of the entry, in the MISA version alone. */
