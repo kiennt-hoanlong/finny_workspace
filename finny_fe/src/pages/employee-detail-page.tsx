@@ -34,7 +34,9 @@ const EmployeeRecord = ({ id }: { id: string }) => {
   return (
     <>
       <PageTitle title={`${employee.code} ${employee.fullName}`} />
+      {/* Another record is another page: its dialogs start over. */}
       <EmployeeDetail
+        key={employee.id}
         employee={employee}
         initialNotice={notice}
         onDeleted={(code) => {
