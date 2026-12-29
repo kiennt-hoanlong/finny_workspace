@@ -1,7 +1,9 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { use, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+
+import { createPortal } from 'react-dom';
 
 import { Callout } from '../callout';
-import { ToastContext } from './toast-context';
+import { ToastContext, ToastOutletContext } from './toast-context';
 import styles from './toast.module.css';
 
 import type { ReactNode } from 'react';
@@ -19,12 +21,20 @@ interface IToast {
 }
 
 /**
+ * Goes in a modal dialog that stays open after a write, for the sentence to stand over it, in the
+ * same corner of the screen: the dialog covers the page, and nothing of the page is read out then.
+ */
+export const ToastOutlet = () => <div ref={use(ToastOutletContext)} />;
+
+/**
  * The "Toast" of the Figma file: a Callout at the top right of the screen, gone after
  * `TOAST_DURATION_MS`. A newer sentence replaces the one on screen. A refusal is announced as an
  * alert, as the destructive Callout is.
  */
 export const ToastProvider = ({ children }: { children: ReactNode }) => {
   const [toast, setToast] = useState<IToast | null>(null);
+  /** The elements lent by the dialogs in the page, the last one opened last. */
+  const [outlets, setOutlets] = useState<HTMLElement[]>([]);
   const nextId = useRef(0);
 
   const showToast = useCallback(
@@ -41,18 +51,26 @@ export const ToastProvider = ({ children }: { children: ReactNode }) => {
     return () => clearTimeout(timer);
   }, [toast]);
 
+  const lendOutlet = useCallback((node: HTMLElement | null) => {
+    if (!node) return undefined;
+    setOutlets((lent) => [...lent, node]);
+    return () => setOutlets((lent) => lent.filter((outlet) => outlet !== node));
+  }, []);
+
   const value = useMemo(() => ({ showToast }), [showToast]);
+  const outlet = outlets.at(-1);
+  const region = toast ? (
+    <div className={styles.region}>
+      <Callout key={toast.id} className={styles.toast} title={toast.message} tone={toast.tone}>
+        {toast.description}
+      </Callout>
+    </div>
+  ) : null;
 
   return (
     <ToastContext value={value}>
-      {children}
-      {toast ? (
-        <div className={styles.region}>
-          <Callout key={toast.id} className={styles.toast} title={toast.message} tone={toast.tone}>
-            {toast.description}
-          </Callout>
-        </div>
-      ) : null}
+      <ToastOutletContext value={lendOutlet}>{children}</ToastOutletContext>
+      {outlet ? createPortal(region, outlet) : region}
     </ToastContext>
   );
 };
