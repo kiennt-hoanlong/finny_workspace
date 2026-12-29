@@ -802,6 +802,20 @@ describe('the company and the session, with something not saved', () => {
   );
 });
 
+describe('the matrix by the keyboard (X05)', () => {
+  it('leads to its title once "Hủy" has dropped the cells, and with them itself', async () => {
+    serveEditableRoles();
+    openPage(ROLES);
+    await switchCell();
+    await press('Hủy');
+    await answerLeave('Vẫn rời đi');
+    await noDialog();
+
+    expect(screen.queryByRole('button', { name: 'Hủy' })).not.toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1, name: 'Vai trò và quyền' })).toHaveFocus();
+  });
+});
+
 describe('X06 a partner being added, out of the question of FIN-01', () => {
   const CELLS = fin03Cells(EPermissionAction.Create, EPermissionAction.Update);
   const type = async (label: string, text: string): Promise<void> =>
