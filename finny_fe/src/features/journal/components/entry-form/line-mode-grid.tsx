@@ -105,6 +105,10 @@ export const LineModeGrid = ({
               onProjectCost={() => setOpenKey(key)}
               onToggleDetail={() => setOpenKey(isDetailOpen ? null : key)}
               usage={getShownBoxes(line.account, account)}
+              onAccountChange={(chosen) => {
+                lines.changeAccount(index, chosen);
+                partners.followAccount(line.partner, chosen);
+              }}
               partnerBox={partners.getBox(account, (partner) =>
                 lines.changePartner(index, partner),
               )}

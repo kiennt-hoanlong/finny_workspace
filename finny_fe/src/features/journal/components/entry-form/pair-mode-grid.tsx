@@ -93,6 +93,10 @@ export const PairModeGrid = ({ pairs, partners, catalogs, invalidRows }: IPairMo
               onToggleDetail={() => setOpenKey(isDetailOpen ? null : key)}
               pair={pair}
               pairs={pairs}
+              onAccountChange={(side, account) => {
+                pairs.changeAccount(index, side, account);
+                partners.followAccount(pair[side].partner, account);
+              }}
             />
           );
           if (!isDetailOpen) return [row];

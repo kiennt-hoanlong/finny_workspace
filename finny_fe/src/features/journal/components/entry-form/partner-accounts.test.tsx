@@ -3,6 +3,7 @@ import {
   EAccountType,
   EAuditModule,
   EPermissionAction,
+  EPostingSuggestionKind,
 } from '@finny/shared';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -26,7 +27,7 @@ import {
 
 import { NewEntryForm } from './new-entry-form';
 
-import type { ICreateJournalEntryInput, IPartnerTerms } from '@finny/shared';
+import type { IAccountView, ICreateJournalEntryInput, IPartnerTerms } from '@finny/shared';
 
 const makeDebtAccount = (code: string, type: EAccountType, tracksPartner = true) =>
   makeAccount({
@@ -73,8 +74,8 @@ const holdAnswer = () => {
   return { answered, answer: (): void => resolve(undefined) };
 };
 
-/** Opens a new entry, over the chart and the partners, and notes what each save sends. */
-const renderForm = async (searchParams = '') => {
+/** Opens a new entry, over the partners and the chart, and notes what each save sends. */
+const renderForm = async (searchParams = '', chart: Promise<unknown> = Promise.resolve()) => {
   signInWith([
     ...[EPermissionAction.View, EPermissionAction.Create].map((action) =>
       composePermissionCode(EAuditModule.Fin13, action),
@@ -83,7 +84,10 @@ const renderForm = async (searchParams = '') => {
   ]);
   const sent: ICreateJournalEntryInput[] = [];
   server.use(
-    http.get('*/accounts', () => HttpResponse.json([RECEIVABLE, PAYABLE, UNTRACKED, RENT])),
+    http.get('*/accounts', async () => {
+      await chart;
+      return HttpResponse.json([RECEIVABLE, PAYABLE, UNTRACKED, RENT]);
+    }),
     http.get('*/partners', ({ request }) => {
       const q = new URL(request.url).searchParams.get('q')?.toLowerCase() ?? '';
       const items = partnerPageFixture.items.filter(({ code }) => code.toLowerCase().includes(q));
@@ -172,6 +176,24 @@ describe('a partner put on a line without an account (UC 4.2 bước 5)', () => 
     ).toBeInTheDocument();
     expect(sent).toEqual([]);
   });
+
+  it.each(['the chart', 'the partner'])(
+    'brings it when %s is answered first, both after the partner was chosen',
+    async (first) => {
+      const chart = holdAnswer();
+      const terms = holdAnswer();
+      serveTerms({ [SUPPLIER]: PAYABLE.id }, terms.answered);
+      await renderForm('', chart.answered);
+      await pickCell('Đối tác dòng 1', 'NCC0001');
+
+      const [sooner, later] = first === 'the chart' ? [chart, terms] : [terms, chart];
+      sooner.answer();
+      expect(await findCell('Tài khoản dòng 1:')).toBeInTheDocument();
+      later.answer();
+
+      expect(await findCell('Tài khoản dòng 1: 331')).toBeInTheDocument();
+    },
+  );
 
   it('leaves it to the user when the account cannot be read', async () => {
     server.use(http.post('*/journal-entries/partner-terms', () => HttpResponse.error()));
@@ -305,5 +327,61 @@ describe('a partner put on a line without an account (UC 4.2 bước 5)', () => 
 
     expect(await findCell('Tài khoản dòng 2: 331')).toBeInTheDocument();
     expect(await findCell('Tài khoản dòng 1: Đã ngừng dùng. Hãy chọn lại')).toBeInTheDocument();
+  });
+});
+
+describe('a partner chosen before a suggestion is used (UC 4.3 bước 4)', () => {
+  const toRef = ({ id, code, name }: IAccountView) => ({ id, code, name });
+
+  /** The partner brings no account, but has a history: 6427 on "Nợ", 331 on "Có". */
+  const renderSuggested = async () => {
+    serveTerms({ [SUPPLIER]: null });
+    await renderForm();
+    server.use(
+      http.get('*/journal-entries/posting-suggestions', () =>
+        HttpResponse.json({
+          suggestions: [
+            {
+              kind: EPostingSuggestionKind.History,
+              debitAccount: toRef(RENT),
+              creditAccount: toRef(PAYABLE),
+              useCount: 3,
+              lastUsedAt: '2026-12-10T03:00:00.000Z',
+            },
+          ],
+          lastExpenseItem: null,
+        }),
+      ),
+    );
+  };
+
+  const useSuggestion = async () =>
+    userEvent.click(await screen.findByRole('button', { name: 'Dùng gợi ý 1: Lịch sử ghi sổ' }));
+
+  it('stays on its line, with the account that tracks partners', async () => {
+    await renderSuggested();
+    await pickCell('Đối tác dòng 1', 'NCC0001');
+
+    await useSuggestion();
+
+    expect(await findCell('Tài khoản dòng 1: 331')).toBeInTheDocument();
+    expect(await findCell('Đối tác dòng 1: NCC0001')).toBeInTheDocument();
+    expect(await findCell('Tài khoản dòng 2: 6427')).toBeInTheDocument();
+  });
+
+  it('goes to the side of the pair that tracks partners', async () => {
+    await renderSuggested();
+    await userEvent.click(screen.getByRole('radio', { name: 'Cặp Nợ Có' }));
+    const debit = await openDetail('Chi tiết bên Nợ');
+    await pick(debit.getByRole('combobox', { name: 'Đối tác' }), 'NCC0001');
+
+    await useSuggestion();
+
+    expect(await findCell('Tài khoản Nợ dòng 1: 6427')).toBeInTheDocument();
+    expect(await findCell('Tài khoản Có dòng 1: 331')).toBeInTheDocument();
+    const credit = within(screen.getByRole('region', { name: 'Chi tiết bên Có' }));
+    expect(credit.getByRole('combobox', { name: 'Đối tác' })).toHaveValue(
+      `NCC0001 · ${partnerFixture.name}`,
+    );
   });
 });

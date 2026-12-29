@@ -47,6 +47,7 @@ interface IForeignLineRowProps {
   catalogs: ILineCatalogs;
   lines: TEntryLinesApi;
   foreign: TForeignLinesApi;
+  onAccountChange: (account: IAccountView) => void;
   /** Digits after the decimal mark of the currency of the entry: 2 for USD, 0 for KRW. */
   foreignDigits: number;
   contraAccountText: string;
@@ -71,6 +72,7 @@ export const ForeignLineRow = ({
   catalogs,
   lines,
   foreign,
+  onAccountChange,
   foreignDigits,
   contraAccountText,
   cashFlowText,
@@ -92,7 +94,7 @@ export const ForeignLineRow = ({
       <GridCell>{lineNo}</GridCell>
       <AccountCell
         label={name(t('entryForm.lines.account'))}
-        onChange={(chosen) => foreign.changeAccount(index, chosen)}
+        onChange={onAccountChange}
         problem={getProblem('account')}
         value={line.account}
       />

@@ -1,7 +1,9 @@
 import { useQueryClient } from '@tanstack/react-query';
 
+import { accountListOptions } from '@/features/account';
+
 import { partnerTermsOptions } from '../../queries';
-import { POSTING_ACCOUNT_FILTER, useAccountOptions } from '../pickers';
+import { findOffered, POSTING_ACCOUNT_FILTER } from '../pickers';
 import { ACCOUNT_OF_SIDE } from './line-usage';
 
 import type { IAccountView, ICodedRef } from '@finny/shared';
@@ -32,7 +34,6 @@ interface IPartnerAccountRows {
  */
 export const usePartnerAccounts = (form: TEntryFormApi, rows: IPartnerAccountRows) => {
   const queryClient = useQueryClient();
-  const { findAccount } = useAccountOptions(POSTING_ACCOUNT_FILTER);
 
   /** One for each row of the partner that has no account yet. */
   const listFills = (partnerId: string): TFillIn[] => {
@@ -54,9 +55,13 @@ export const usePartnerAccounts = (form: TEntryFormApi, rows: IPartnerAccountRow
 
   return (partnerId: string): void => {
     if (listFills(partnerId).length === 0) return;
-    void queryClient.query(partnerTermsOptions([partnerId])).then(
-      ([terms]) => {
-        const account = findAccount(terms?.defaultAccountId ?? null);
+    void Promise.all([
+      queryClient.query(partnerTermsOptions([partnerId])),
+      // The chart as the pickers have it, which a partner chosen at once does not wait for.
+      queryClient.query({ ...accountListOptions(POSTING_ACCOUNT_FILTER), staleTime: 'static' }),
+    ]).then(
+      ([[terms], chart]) => {
+        const account = findOffered(chart, POSTING_ACCOUNT_FILTER, terms?.defaultAccountId);
         // Listed again: an account chosen meanwhile stays. One that tracks no partner is not the
         // account of a debt, and would take the partner just chosen off the row.
         if (account?.tracksPartner) listFills(partnerId).forEach((fillIn) => fillIn(account));

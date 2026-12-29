@@ -9,8 +9,10 @@ import { ACCOUNT_OF_SIDE, getRowSideOf } from './line-usage';
 import { DetailToggle, RemoveRowAction } from './row-actions';
 import { useRefProblems } from './use-ref-problems';
 
+import type { IAccountView } from '@finny/shared';
+
 import type { TEntryPairFormValues } from '../../form-schemas';
-import type { ILineUsage } from './line-usage';
+import type { ILineUsage, TPairSide } from './line-usage';
 import type { TEntryPairsApi } from './use-entry-pairs';
 import type { ILineCatalogs } from './use-line-catalogs';
 
@@ -22,6 +24,7 @@ interface IEntryPairRowProps {
   creditUsage: ILineUsage;
   catalogs: ILineCatalogs;
   pairs: TEntryPairsApi;
+  onAccountChange: (side: TPairSide, account: IAccountView) => void;
   isInvalid: boolean;
   isDetailOpen: boolean;
   onToggleDetail: () => void;
@@ -38,6 +41,7 @@ export const EntryPairRow = ({
   creditUsage,
   catalogs,
   pairs,
+  onAccountChange,
   isInvalid,
   isDetailOpen,
   onToggleDetail,
@@ -58,13 +62,13 @@ export const EntryPairRow = ({
       <GridCell>{lineNo}</GridCell>
       <AccountCell
         label={name(t('entryForm.pairs.debitAccount'))}
-        onChange={(account) => pairs.changeAccount(index, 'debit', account)}
+        onChange={(account) => onAccountChange('debit', account)}
         problem={getProblem.debit('account')}
         value={pair.debitAccount}
       />
       <AccountCell
         label={name(t('entryForm.pairs.creditAccount'))}
-        onChange={(account) => pairs.changeAccount(index, 'credit', account)}
+        onChange={(account) => onAccountChange('credit', account)}
         problem={getProblem.credit('account')}
         value={pair.creditAccount}
       />

@@ -207,7 +207,13 @@ export const JournalEntryForm = <TIntent extends string>({
             </Callout>
           ) : null}
           {isMisaVersion ? null : (
-            <PostingSuggestionsCard form={form} lines={lines} pairs={pairs} values={values} />
+            <PostingSuggestionsCard
+              form={form}
+              lines={lines}
+              pairs={pairs}
+              partners={partners}
+              values={values}
+            />
           )}
           <EntryLinesCard
             currencyCode={values.currencyCode}

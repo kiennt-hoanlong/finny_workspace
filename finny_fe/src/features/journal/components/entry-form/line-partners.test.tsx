@@ -3,6 +3,7 @@ import {
   EAccountDueDateSource,
   EAuditModule,
   EPermissionAction,
+  EPostingSuggestionKind,
 } from '@finny/shared';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -333,6 +334,68 @@ describe('the role a partner of the list lacks (FIN-03 UC 4.4, 4c)', () => {
     expect(side.getByRole('combobox', { name: 'Đối tác' })).toHaveValue(
       'KH0001 · Binh Minh Trading',
     );
+  });
+
+  it('is asked about too when the account comes after the partner, once', async () => {
+    const updates = answerPartnerUpdates();
+    await renderForm(EPermissionAction.Update);
+    await pickCell('Đối tác dòng 1', 'KH0001');
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+
+    await pickCell('Tài khoản dòng 1', '331');
+    await press('Bỏ qua', await screen.findByRole('dialog', { name: QUESTION }));
+    expect(screen.getByRole('button', { name: 'Đối tác dòng 1: KH0001' })).toBeInTheDocument();
+    await openCell('Tài khoản dòng 1');
+    await userEvent.clear(screen.getByRole('combobox', { name: 'Tài khoản dòng 1' }));
+    await pick(screen.getByRole('combobox', { name: 'Tài khoản dòng 1' }), '131');
+    await openCell('Tài khoản dòng 1');
+    await userEvent.clear(screen.getByRole('combobox', { name: 'Tài khoản dòng 1' }));
+    await pick(screen.getByRole('combobox', { name: 'Tài khoản dòng 1' }), '331');
+
+    expect(screen.getByRole('button', { name: 'Tài khoản dòng 1: 331' })).toBeInTheDocument();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(updates).toEqual([]);
+  });
+
+  it('is asked about on the side of a pair whose account comes after the partner', async () => {
+    await renderForm(EPermissionAction.Update);
+    await userEvent.click(screen.getByRole('radio', { name: 'Cặp Nợ Có' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Chi tiết dòng 1' }));
+    const side = within(screen.getByRole('region', { name: 'Chi tiết bên Có' }));
+    await pick(side.getByRole('combobox', { name: 'Đối tác' }), 'KH0001');
+
+    await pickCell('Tài khoản Có dòng 1', '331');
+
+    expect(await screen.findByRole('dialog', { name: QUESTION })).toBeInTheDocument();
+  });
+
+  it('is asked about when a suggestion brings the account of the partner', async () => {
+    await renderForm(EPermissionAction.Update);
+    const toRef = ({ id, code, name }: IAccountView) => ({ id, code, name });
+    server.use(
+      http.get('*/journal-entries/posting-suggestions', () =>
+        HttpResponse.json({
+          suggestions: [
+            {
+              kind: EPostingSuggestionKind.History,
+              debitAccount: toRef(PAYABLE),
+              creditAccount: toRef(PAYABLE),
+              useCount: 1,
+              lastUsedAt: '2026-12-10T03:00:00.000Z',
+            },
+          ],
+          lastExpenseItem: null,
+        }),
+      ),
+    );
+    await pickCell('Đối tác dòng 1', 'KH0001');
+
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Dùng gợi ý 1: Lịch sử ghi sổ' }),
+    );
+
+    expect(await screen.findByRole('dialog', { name: QUESTION })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Đối tác dòng 1: KH0001' })).toBeInTheDocument();
   });
 
   it('is nothing to ask about when the partner has it, or the line takes any role', async () => {

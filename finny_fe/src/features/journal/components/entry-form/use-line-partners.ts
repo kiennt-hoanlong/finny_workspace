@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 
 import { EAuditModule, EPermissionAction } from '@finny/shared';
 
@@ -24,14 +24,22 @@ interface IPartnerAddition {
 
 /**
  * The boxes "Đối tác" of an entry (FIN-03 UC 4.4). The box offers partners of any role: one that
- * lacks the role the account of the line expects is asked about once it is on the line (QT-33 d).
- * A partner the directory does not have is added without leaving the entry. One per form, whose
- * dialogs `LinePartnerDialogs` shows. `onPut`: a partner, by its id, is on a line.
+ * lacks the role the account of the line expects is asked about once both are on the line (QT-33 d),
+ * once for each time it is picked. A partner the directory does not have is added without leaving
+ * the entry. One per form, whose dialogs `LinePartnerDialogs` shows. `onPut`: a partner, by its id,
+ * is on a line.
  */
 export const useLinePartners = (onPut: (partnerId: string) => void) => {
   const canAdd = useWritePermission(EAuditModule.Fin03, EPermissionAction.Create);
   const roleQuestion = usePartnerRoleQuestion();
   const [addition, setAddition] = useState<IPartnerAddition | null>(null);
+  /** The partners picked and not asked about yet: a line keeps no role of its partner. */
+  const picked = useRef(new Map<string, IPartnerListItem>());
+
+  const ask = (partner: IPartnerListItem, account: IAccountView | null): void => {
+    if (roleQuestion.ask(partner, account)) picked.current.delete(partner.id);
+    else picked.current.set(partner.id, partner);
+  };
 
   return {
     /** The box of one line, from the account of the line and what puts a partner on it. */
@@ -50,12 +58,17 @@ export const useLinePartners = (onPut: (partnerId: string) => void) => {
             return;
           }
           put(partner);
-          roleQuestion.ask(partner, account ?? null);
+          ask(partner, account ?? null);
         },
         onAdd: canAdd
           ? (typedName) => setAddition({ typedName, account: account ?? null, put })
           : undefined,
       };
+    },
+    /** The user chose this account for a line whose partner was picked before it. */
+    followAccount: (partner: ICodedRef | null, account: IAccountView): void => {
+      const known = partner ? picked.current.get(partner.id) : undefined;
+      if (known && account.tracksPartner) ask(known, account);
     },
     addition,
     endAddition: (): void => setAddition(null),

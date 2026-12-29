@@ -1,8 +1,13 @@
-import { EJournalEntryInputMode, EPostingSuggestionKind } from '@finny/shared';
+import { EEntrySide, EJournalEntryInputMode, EPostingSuggestionKind } from '@finny/shared';
 
 import type { ICodedRef, IPostingSuggestionQuery, TPostingSuggestion } from '@finny/shared';
 
-import type { TEntryFormValues } from '../../form-schemas';
+import type {
+  TEntryFormValues,
+  TEntryLineFormValues,
+  TEntryPairFormValues,
+  TEntrySideFormValues,
+} from '../../form-schemas';
 
 /** A pair of accounts a suggestion brings. */
 export interface ISuggestedPair {
@@ -22,6 +27,63 @@ export const getSuggestedPairs = (suggestion: TPostingSuggestion): ISuggestedPai
  */
 export const placeInRows = (emptyRows: number[], rowCount: number, count: number): number[] =>
   Array.from({ length: count }, (_, at) => emptyRows[at] ?? rowCount + at - emptyRows.length);
+
+interface ISuggestedAccount {
+  side: EEntrySide;
+  tracksPartner: boolean;
+}
+
+/** The row waits for the account of its partner, on the side its amount is typed on, if it is. */
+const isPartnerOf = (
+  { side, tracksPartner }: ISuggestedAccount,
+  { partner, debit, credit }: TEntryLineFormValues,
+): boolean => {
+  const typedOnOtherSide = side === EEntrySide.Debit ? credit : debit;
+  return tracksPartner && partner !== null && (typedOnOtherSide ?? 0) === 0;
+};
+
+/**
+ * `placeInRows` for the accounts of a suggestion in "Từng dòng". A partner may be chosen before the
+ * account of its line: that line takes an account that tracks partners, or the partner would go.
+ */
+export const placeAccounts = (
+  accounts: ISuggestedAccount[],
+  lines: TEntryLineFormValues[],
+): number[] => {
+  const empty = lines.flatMap((line, row) => (line.account === null ? [row] : []));
+  const kept = new Map<ISuggestedAccount, number>();
+  const isFree = (row: number): boolean => ![...kept.values()].includes(row);
+  accounts.forEach((account) => {
+    const row = empty.find((at) => {
+      const line = lines[at];
+      return isFree(at) && line !== undefined && isPartnerOf(account, line);
+    });
+    if (row !== undefined) kept.set(account, row);
+  });
+  const others = accounts.filter((account) => !kept.has(account));
+  const rows = placeInRows(empty.filter(isFree), lines.length, others.length);
+  return accounts.map((account) => kept.get(account) ?? rows[others.indexOf(account)] ?? 0);
+};
+
+type TPairSides = Pick<TEntryPairFormValues, 'debit' | 'credit'>;
+
+/**
+ * The same for a pair: a partner chosen on the side whose account tracks none goes to the other
+ * side, where the account does and no partner was chosen.
+ */
+export const keepPairPartner = (
+  { debit, credit }: TPairSides,
+  tracksPartner: Record<keyof TPairSides, boolean>,
+): TPairSides => {
+  const takeFrom = (other: TEntrySideFormValues, own: TEntrySideFormValues) => ({
+    ...own,
+    partner: own.partner ?? other.partner,
+  });
+  if (tracksPartner.debit === tracksPartner.credit) return { debit, credit };
+  return tracksPartner.debit
+    ? { debit: takeFrom(credit, debit), credit }
+    : { debit, credit: takeFrom(debit, credit) };
+};
 
 /** A description of digits alone says nothing: the backend drops the digits (QT-42), then refuses. */
 const hasWords = (description: string): boolean => /[^\d\s]/.test(description);
