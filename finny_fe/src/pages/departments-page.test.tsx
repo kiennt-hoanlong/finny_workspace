@@ -7,7 +7,7 @@ import {
   EPermissionAction,
 } from '@finny/shared';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { createMemoryRouter } from 'react-router';
@@ -212,6 +212,29 @@ describe('department page, UC 4.7 as specified', () => {
       await answer('Ngừng dùng');
       await screen.findByText('Đã ngừng dùng phòng ban QC');
       expect(calls).toEqual(['d-qc/deactivate']);
+    });
+
+    it('US-07 E75 changes nothing on Esc', async () => {
+      const calls = recordCalls();
+      renderPage('?department=d-qc');
+      await findRows();
+      await press('Ngừng dùng');
+      fireEvent(await screen.findByRole('dialog'), new Event('cancel', { cancelable: true }));
+
+      await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+      expect(calls).toEqual(['d-qc/deactivate/checks']);
+    });
+
+    it('US-07 E76 asks nothing when the check loses the connection, and says so', async () => {
+      server.use(
+        http.post('*/api/backend/departments/:id/deactivate/checks', () => HttpResponse.error()),
+      );
+      renderPage('?department=d-qc');
+      await findRows();
+      await press('Ngừng dùng');
+
+      expect(await screen.findByText(/^Không kết nối được tới máy chủ/)).toBeInTheDocument();
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     });
 
     it('US-07 H63 uses a department again without asking', async () => {

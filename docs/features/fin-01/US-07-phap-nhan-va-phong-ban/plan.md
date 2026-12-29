@@ -120,3 +120,22 @@ BA trả lời issue #129 ở finny-tai-lieu-ba (25/12/2026): cả năm màn L�
 - Tab của pháp nhân và hộp của phòng ban dùng `RecordHistoryPanel` của `features/record-history` như người dùng, vai trò (US-06, US-08): hai ô ngày, bảng năm cột, hai câu trống, câu khoảng ngày ngược và ngày sai, khung lỗi có nút Tải lại, `limit` 20 và `upTo` từ trang hai. Phần riêng của màn chỉ còn cách viết một dòng (`features/company/history-format.ts`, `features/department/history-format.ts`).
 - `RecordHistoryPanel` nhận thêm `title` (đặt bảng trong thẻ có tiêu đề, khung 823:12096) và `formatNote` (chữ đếm số mốc). Pháp nhân giữ dòng "Mới nhất ở trên · N mốc trong khoảng ngày đã chọn"; hộp phòng ban giữ dòng phụ "Mới nhất ở trên" của khung 824:15244 nên không hiện thêm số mốc.
 - Backend không đổi: route đã nhận `page`, `limit`, `upTo`. Thêm test e2e đọc 45 mốc trong lúc có người sửa (`test/support/history.ts`).
+
+## 19 bug QC ngày 29/12/2026 (TASK-1436 đến TASK-1454)
+
+Không migration. TEST đang có cả mã "HL" và "hl", nên so trùng mã pháp nhân kiểm trong giao dịch serializable, không thêm ràng buộc vào cơ sở dữ liệu. Route mới: `POST /departments/:id/deactivate/checks`. `POST /companies/:id/reactivate` chạy được khi pháp nhân đang làm việc ngừng hoạt động (QT-16.2 a, QT-32 b); mọi việc ghi khác vẫn bị chặn.
+
+### Bảng ảnh hưởng
+
+| Phần bị chạm | Vì sao | Case hoặc bộ đã chạy lại |
+| --- | --- | --- |
+| Gán, gỡ vai trò (US-08) | Ô Kế toán trưởng đọc vai trò tại pháp nhân | H40 |
+| Phiên và thanh trên cùng (US-03) | Hoạt động lại từ trong pháp nhân thì đọc lại phiên | H42 |
+| Các route ghi khác khi pháp nhân ngừng hoạt động | Mở riêng một route trong guard chung | H18, R54 |
+| Kỳ kế toán (FIN-02) | Hộp ngừng hoạt động đọc trạng thái kỳ, không ghi | H41 |
+| Lệnh cài đặt ban đầu, nguồn tiền | Cùng tạo, sửa pháp nhân | `setup.e2e-spec.ts`, `cash-sources.e2e-spec.ts`, `user-history.e2e-spec.ts` |
+| Thêm, sửa hồ sơ nhân viên (UC 4.8) | Cùng ghi phòng ban và trạng thái làm việc | E60, E61, R63; `employees.e2e-spec.ts`, `prior-leavers.e2e-spec.ts` |
+| Dấu Bộ phận Nhân sự | Cùng biểu mẫu Sửa; phòng ban Ngừng dùng vẫn đổi được dấu | H64; `department-hr-flag.e2e-spec.ts` |
+| Danh mục Hệ thống tài khoản (FIN-02) | Dùng chung `useTreeFolds`; tham số mới có giá trị mặc định, hành vi không đổi | `use-tree-folds.test.ts`, test frontend của tài khoản |
+| Xem trước `form-options` của phòng ban | Không sửa | `departments.e2e-spec.ts` |
+| Câu báo nổi (toast) | Dùng dòng mô tả có sẵn, không sửa phần chung | R62 |

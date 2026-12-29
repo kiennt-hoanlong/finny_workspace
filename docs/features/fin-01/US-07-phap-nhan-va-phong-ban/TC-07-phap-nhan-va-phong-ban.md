@@ -14,6 +14,138 @@ Coverage của phần rà soát 28/12/2026:
 | Rà soát 28/12/2026 | Ô lọc Đến ngày của lịch sử thay đổi gõ ngày không có thật; phần chung ở FIN-02 US-02 | 2/2 màn | E31 |
 | Đồng thời | Hai người cùng sửa một pháp nhân, một phòng ban | 2/2 biểu mẫu | E32, E33 |
 
+Coverage của 19 bug QC ngày 29/12/2026 (TASK-1436 đến TASK-1454: H40 đến H42, H60 đến H69, E40 đến E44, E60 đến E76, R50 đến R54, R60 đến R71). Nguồn: finny-tai-lieu-ba/docs/r0-fin-01.md@d195d9e0, UC 4.6, UC 4.7, Bảng 3.8.
+
+Đối chiếu từng câu, phần Pháp nhân (UC 4.6):
+
+| Vị trí | Câu, vế | Case |
+| --- | --- | --- |
+| 4b | gõ thì ô không nhận ký tự ngoài danh sách | R51 |
+| 4b | dán thì ô đánh dấu đỏ, "Mã pháp nhân chỉ gồm chữ không dấu, chữ số và các dấu - _ . Hãy nhập lại", không lưu | R51 |
+| QT-12 a | "So trùng không phân biệt chữ hoa, chữ thường: đã có HL thì không thêm được hl" | R52, E41, E42 |
+| 4b | "Mã pháp nhân MDR đã có. Hãy nhập mã pháp nhân khác" | R04, R52 |
+| 4c | Tỷ lệ sai, kể cả quá hai chữ số thập phân | R08 |
+| 4c | Tỷ lệ từ 50 trở xuống | R50, E40 |
+| 4c | chỉ nhận chữ số và một dấu phẩy khi gõ; dán có dấu chấm hoặc chữ thì như tỷ lệ sai | R08 |
+| Mục 6 dòng 8 | chỉ ô vừa đổi giá trị được kiểm lại | E40, E43 |
+| S1d | chỉ liệt kê người đang hoạt động và đang giữ vai trò Kế toán trưởng tại pháp nhân này | H40 |
+| S1d | Danh sách trống thì hiện "Chưa ai giữ vai trò Kế toán trưởng tại Mindra. ..." | H40 |
+| S1d | Người đang đứng tên mà bị khóa tài khoản vẫn hiện ở ô cho tới khi được thay | E15 |
+| S1b | Gửi thẳng người chưa giữ vai trò | R10 |
+| Bảng 4.6 dòng 5 | Địa chỉ tối đa 500 ký tự | E43, E44, R53 |
+| MSG-CHUNG-20 | "<Tên ô> tối đa <N> ký tự, phần thừa đã bị cắt. Hãy kiểm tra lại" | E44 |
+| Ngừng hoạt động, bước 1 | câu hỏi, hai nút "Ngừng hoạt động" và "Không" | H15 |
+| Ngừng hoạt động, bước 1 | kỳ đã kết thúc trước ngày ngừng hoạt động mà chưa khóa | H41 |
+| Hoạt động lại, bước 3 | câu hỏi, hai nút "Hoạt động lại" và "Không" | H19 |
+| QT-16.2 a, QT-32 b | Trang chi tiết pháp nhân ngừng hoạt động chỉ còn nút "Hoạt động lại"; quản trị viên tại Hoàn Long làm việc ở pháp nhân nào cũng được | H42 |
+| 2a | Người không giữ vai trò Quản trị tại Hoàn Long không thấy nút | R54 |
+| S1f | Tệp lớn hơn 20 MB; mất kết nối khi tải tệp (TASK-1436, TASK-1443) | Đã đúng, không sửa: test có sẵn trong `company-evidence.test.tsx` |
+
+Coverage 30 nhóm, phần Pháp nhân:
+
+| Nhóm | Đối tượng | Đã phủ | Case |
+| --- | --- | --- | --- |
+| 1. Điểm vào | `POST`, `PATCH /companies`; form-options; deactivation-preview; reactivate; hai biểu mẫu, hai hộp hỏi | đủ | H15, H19, H40, H41, R51 |
+| 2. Trường nhập | Mã (dấu cách, có dấu, ký tự lạ, trùng khác hoa thường); tỷ lệ (chữ, dấu chấm, âm, ba số thập phân, 0, 50, 50,01, 100, 100,01); địa chỉ 500, 501 | mọi vùng | R08, R50 đến R53, E43, E44, E11 |
+| 3. Quy tắc nhiều điều kiện | Tỷ lệ: đúng dạng × có công ty mẹ × trên 50 | 4/4 cột có nghĩa | R08, R50, E40 |
+| 4. Vòng đời | Ngừng hoạt động × (hoạt động lại, thêm, sửa, ngừng), từ trong và ngoài pháp nhân | đủ ô | H19, H42, R13, R54, H18 |
+| 5. Mốc thời gian | Kỳ kết thúc trước hôm nay theo giờ Việt Nam; kỳ chưa kết thúc | 2/2 | H41 |
+| 6. Trạng thái dùng chung | Hai mã khác hoa thường gửi cùng lúc | 1/1 | E41 |
+| 7. Phụ thuộc bên ngoài | Không có thay đổi | — | — |
+| 8. Danh sách | Người chọn làm Kế toán trưởng: trống, một người, người đang đứng tên | 3/3 | H40, E15, E16 |
+| 9. Phân quyền | Quản trị tại Hoàn Long, chỉ quản trị ở pháp nhân ngừng hoạt động | 2/2 | H42, R54 |
+| 10. Nhánh của biểu đồ | Không thêm nhánh | — | — |
+| 11. Câu chữ | Bảng trên | đủ | — |
+| 12. Điều hướng | Không đổi | — | H04 (có sẵn) |
+| 13. Bàn phím và tiêu điểm | Không đổi thành phần hộp thoại; rời biểu mẫu thuộc nhánh fix/fin-01-giu-du-lieu-dang-nhap | — | — |
+| 14. Đổi khi trang đang mở | Người giữ vai trò bị khóa giữa hai lần mở biểu mẫu; pháp nhân đang làm việc hoạt động lại thì phiên đọc lại | 2/2 | H40, H42 |
+| 15. Tương tác với phần khác | Bảng ảnh hưởng ở `plan.md` | — | — |
+| 16. Trạng thái của giao diện | Ô Kế toán trưởng khi không có ai | 1/1 | H40 |
+| 17. Dữ liệu đang nhập dở | Ngoài phạm vi: nhánh fix/fin-01-giu-du-lieu-dang-nhap | — | — |
+| 18. Hiển thị và định dạng | Câu dài dưới ô; nhiều kỳ; tên khi không có tên viết tắt | 3/3 | E44, H41, H40 |
+| 19. Nhật ký | Bị từ chối vì quyền: có dòng; các lần từ chối của biểu mẫu: không đổi | — | R54, R23 |
+| 20. Kích thước màn hình | 1440 (và 1050), 375 | 2/3 | Ứng dụng thật; 768 chưa xem |
+| 21. Ngôn ngữ | Mọi câu mới có bản tiếng Anh | — | `i18n:check` |
+| 22. Thư và thông báo | Không đổi | — | H17 (có sẵn) |
+| 23. Việc chạy theo giờ | Không có | — | — |
+| 24. Dữ liệu cũ và nâng cấp | Tỷ lệ 50, địa chỉ 501, mã trùng khác hoa thường đã lưu; giao diện mới với máy chủ cũ | 4/4 | E40, E42, E43; test "a backend that does not answer the periods yet" |
+| 25. Nhiều tab | Hai người cùng thêm | 1/1 | E41 |
+| 26. Bảo mật ở đầu vào | Gửi thẳng, bỏ qua ô nhập; `_` không là ký tự đại diện | đủ | R51 đến R54 |
+| 27. Tải lớn | Không có: vài chục pháp nhân | — | — |
+| 28. Khả năng tiếp cận | Câu của ô Kế toán trưởng gắn với ô; lỗi gắn với ô | 2/2 | H40, R51 |
+| 29. Trình duyệt | Chrome; trình duyệt khác ngoài phạm vi | 1/1 | Ứng dụng thật |
+| 30. Mạng chậm, mất mạng | Không đổi | — | — |
+
+Đối chiếu từng câu, phần Phòng ban (UC 4.7):
+
+| Vị trí | Câu, vế | Case |
+| --- | --- | --- |
+| Bảng 3.8 | Tìm theo mã, tên | H68 |
+| Bảng 3.8 | dòng khớp hiện kèm các phòng ban cha để thấy vị trí trên cây | H68, E67 |
+| Bảng 3.8 | Lọc theo trạng thái, mặc định Tất cả | H67 |
+| Bảng 3.8 | dòng Ngừng dùng có nhãn | H67, H69 |
+| Bảng 3.8 | Lọc theo trạng thái cũng hiện kèm các phòng ban cha | H69 |
+| Bảng 3.8 | phòng ban cha không khớp lọc hiện chữ mờ | H69 |
+| Bảng 3.8 | không có nhãn trạng thái khớp lọc | H69 (cách hiểu: xem "Điểm mở") |
+| Bảng 3.8 | Ví dụ: lọc Ngừng dùng ra phòng con Ngừng dùng kèm phòng cha Đang dùng chữ mờ | H69 |
+| 4.7, cây trống | "Mindra chưa có phòng ban nào" | H66 |
+| 4.7, cây trống | kèm nút "Thêm phòng ban" nếu người xem có ô Tạo ở hàng FIN-01-HR | H66, R67 |
+| Bước 5 | kiểm tra 5a, 5c ngay khi bấm, trước khi hỏi xác nhận | R64, H61 |
+| Bước 5 | hỏi "Ngừng dùng phòng ban Bộ phận QC? Phòng ban này sẽ không chọn được trên hồ sơ, chứng từ mới" | H61 |
+| Bước 5 | hai nút "Ngừng dùng" và "Không" | H61, H62 |
+| Bước 5 | "Dùng lại" không hỏi | H63 |
+| Bước 5 | Kiểm lại lúc ghi | E63 |
+| 5c | còn nhân viên Đang làm việc, câu có tên phòng và số người, không đổi | R60 |
+| 5c | còn trưởng phòng, không đổi | R61 |
+| 5c | Vướng cả hai: cả hai câu, mỗi câu một dòng, câu nhân viên trước | R62 |
+| QT-20 e | Hồ sơ Đã nghỉ việc ghi phòng ban đó không cản | H60, R60 |
+| Bước 4 | Phòng Ngừng dùng: chỉ mở ô Là Bộ phận Nhân sự, các ô khác chỉ xem | H64, R66 |
+| 3a | "Chưa nhập Tên phòng ban. Hãy nhập Tên phòng ban"; tương tự Mã phòng ban | R68, R69 |
+| 3b, MSG-CHUNG-24 | "Mã phòng ban QC đã có ở Mindra. Hãy nhập mã phòng ban khác" | R70, R25 |
+| Mã phòng ban | gõ ký tự ngoài danh sách thì ô không nhận | E73 |
+| Mã phòng ban | dán thì đánh dấu đỏ, "Mã phòng ban chỉ gồm chữ không dấu, chữ số và các dấu - _ . Hãy nhập lại", không lưu, chặn cả backend | R71 |
+| Mã phòng ban | phòng ban cũ có mã ngoài danh sách vẫn sửa được | E74 |
+| Bảng 4.7 | dán quá dài thì cắt và báo, Mã 30, Tên 200 | E71, E72 |
+
+Coverage 30 nhóm, phần Phòng ban:
+
+| Nhóm | Đối tượng | Đã phủ | Case |
+| --- | --- | --- | --- |
+| 1. Điểm vào | Trang Phòng ban; POST, PATCH phòng ban; deactivate; deactivate/checks (mới); reactivate | 5/5 | H61, H63, H64, R64, R71 |
+| 2. Trường nhập | Mã: hợp lệ, trống, dấu cách, ký tự lạ gõ, ký tự lạ dán, trùng; Tên: trống, dấu cách | 8/8 vùng | R68 đến R71, E73 |
+| 2b. Biên độ dài | Mã 30, 31; Tên 200, 201 | 4/4 | E71, E72, E20 |
+| 3. Quy tắc nhiều điều kiện | 5c: nhân viên × trưởng phòng | 4/4 cột | H60, R60, R61, R62 |
+| 3b. Quy tắc nhiều điều kiện | Tìm × lọc trạng thái | 4/4 cột | H67, H68, H69, E65 |
+| 4. Vòng đời | Đang dùng, Ngừng dùng × ngừng dùng, dùng lại, sửa ô thường, sửa dấu | 8/8 ô | H61, H63, H64, H65, H71 của bộ dấu Nhân sự, R64, R66, H26 |
+| 5. Mốc thời gian | Không có: phần này không có hạn hay ngày | | |
+| 6. Trạng thái dùng chung | Ngừng dùng × thêm, chuyển nhân viên, đặt trưởng phòng, mỗi cặp hai thứ tự | 6/6 | E60, E61, E62 |
+| 7. Phụ thuộc bên ngoài | Không có: đường ghi chỉ dùng cơ sở dữ liệu | | |
+| 8. Danh sách | Trống, không khớp, một dòng khớp, tất cả; không phân trang | 4/4 | H66, E66, H68, H67 |
+| 9. Phân quyền và phạm vi | Đường kiểm tra mới: đủ quyền, chỉ Xem, pháp nhân khác | 3/3 | H61, R65 |
+| 10. Nhánh của biểu đồ | Bước 5: 5a, 5c, đạt rồi đồng ý, đạt rồi không | 4/4 | R64, H61, H62 |
+| 11. Câu chữ | Bảng đối chiếu ở trên | đủ | |
+| 12. Điều hướng | Mở thẳng địa chỉ có tìm và lọc; tải lại; Back về trang đang lọc | 3/3 | E65; tải lại và Back xem trên ứng dụng thật |
+| 13. Bàn phím và tiêu điểm | Hộp hỏi Ngừng dùng: Esc, tiêu điểm vào hộp khi mở | 2/3 | E75; tiêu điểm xem trên ứng dụng thật. Đóng hộp thì tiêu điểm về đầu trang, không về nút Ngừng dùng: chưa sửa |
+| 14. Đổi khi trang đang mở | Thêm nhân viên, ngừng dùng bởi người khác trước khi xác nhận; đổi dòng chọn khi đang chờ | 3/3 | E63, R64, E64 |
+| 15. Tương tác với phần khác | Bảng ảnh hưởng bên dưới | | R63, H64 |
+| 16. Trạng thái của giao diện | Trống, không khớp, đang gửi | 3/3 | H66, E66, E64. Lỗi tải cây: không đổi, có sẵn |
+| 17. Dữ liệu đang nhập dở | Ngoài phạm vi | | Nhánh fix/fin-01-giu-du-lieu-dang-nhap |
+| 18. Hiển thị và định dạng | Dòng mờ, nhãn trạng thái, ô chỉ xem | 3/3 | H69, H64 |
+| 19. Nhật ký | Kiểm tra trước, bị từ chối vì 5c: không có dòng; ngừng dùng: một dòng | 3/3 | H61, R60, H26 |
+| 20. Kích thước màn hình | 1440, 375 | 2/3 | Ứng dụng thật, `artifacts/H69-kich-thuoc-375.png`; 768 chưa xem |
+| 21. Ngôn ngữ | Các câu mới ở tiếng Anh | hộp hỏi, 5c một người, cây trống, 3a, ký tự mã | H61, R60, H66, R68, R71 |
+| 22. Thư và thông báo | Không có thay đổi: ngừng dùng không gửi thư | | |
+| 23. Việc chạy theo giờ | Không sửa; việc 00:00 cho làm việc lại vào phòng ban Ngừng dùng | | xem "Điểm mở" |
+| 24. Dữ liệu cũ | Mã ngoài danh sách; phòng ban Ngừng dùng có cha Ngừng dùng | 2/2 | E74, H64. Phòng ban Ngừng dùng từ trước còn trưởng phòng: không có migration, xem "Điểm mở" |
+| 25. Nhiều tab, thiết bị | Hai người cùng làm trên một phòng ban | 2/2 | E60 đến E63, R64 |
+| 26. Bảo mật đầu vào | Mã phòng ban của pháp nhân khác; gọi thẳng máy chủ bỏ qua ô khóa | 2/2 | R65, R66, R71 |
+| 27. Tải lớn | Không có case: cây trả cả một lần như trước, tìm ở trình duyệt; đặc tả không nêu cỡ | | |
+| 28. Khả năng tiếp cận | Ô tìm, ô lọc có nhãn; dòng mờ vẫn ghi trạng thái bằng chữ; lỗi gắn với ô | 3/3 | H67, H69, R71 |
+| 29. Trình duyệt | Chrome; trình duyệt khác ngoài phạm vi | 1/1 | Ứng dụng thật |
+| 30. Mạng chậm, mất mạng | Trả lời chậm, mất mạng ở bước kiểm tra | 2/2 | E64, E76 |
+
+Điểm mở, đặc tả không nói rõ: (1) phòng ban cha hiện mờ đang ghi trạng thái bằng chữ thường, không có nhãn; (2) phòng ban vướng cả 5a và 5c thì chỉ báo 5a; (3) hồ sơ thuộc phòng ban Ngừng dùng vẫn làm việc lại được; (4) phòng ban đã Ngừng dùng từ trước mà còn trưởng phòng thì phải Dùng lại mới bỏ được trưởng phòng; (5) mã phòng ban so trùng phân biệt hoa thường.
+
 | ID  | Nhánh | Điều kiện và thao tác | Kết quả mong đợi | Kết quả |
 | --- | ----- | --------------------- | ---------------- | ------- |
 | H01 | 4.6 bước 1 | QT mở trang Hệ thống, bấm ô Pháp nhân | Danh sách có các cột của khung 736:265657 (mã, tên, mã số thuế, công ty mẹ, Tỷ lệ sở hữu, Được kiêm nhiệm, trạng thái), xếp theo mã; MDR hiện 92,00 ở cột Tỷ lệ sở hữu, HL để trống; HL và MDR hiện "Có" ở cột Được kiêm nhiệm; bấm tên thì mở trang chi tiết; tiêu đề thẻ kèm dòng đếm "N pháp nhân" chưa dựng (B10, chờ quyết) | PASS |
@@ -168,6 +300,8 @@ Coverage của phần rà soát 28/12/2026:
 | E72 | Bảng 4.7 | Dán đúng 30 và đúng 200 ký tự. Kiểm: test frontend (`departments-page.test.tsx`) | Giữ nguyên, không có câu báo cắt | PASS |
 | E73 | Mã phòng ban | Gõ chữ có dấu, dấu cách, `#`, `/` xen giữa chữ hợp lệ. Kiểm: test frontend (`departments-page.test.tsx`) | Ô không nhận các ký tự đó; mã còn lại lưu được | PASS |
 | E74 | Mã phòng ban, dữ liệu cũ | Phòng ban cũ mã "KẾ TOÁN"; sửa tên, Lưu. Kiểm: e2e (`departments.e2e-spec.ts`), test frontend (`departments-page.test.tsx`) | Lưu được, mã không đổi | PASS |
+| E75 | TASK-1450 | Mở hộp hỏi Ngừng dùng rồi bấm Esc. Kiểm: test frontend, ứng dụng thật | Hộp đóng, phòng ban không đổi | PASS |
+| E76 | TASK-1450 | Bấm Ngừng dùng lúc mất mạng. Kiểm: test frontend | Không hiện hộp hỏi; báo không kết nối được tới máy chủ | PASS |
 | R60 | 5c, QT-20 e | TASK-1451. Phòng ban còn 3 hồ sơ Đang làm việc, 1 hồ sơ Đã nghỉ việc; phòng khác có 1 nhân viên. Kiểm: e2e (`department-stop.e2e-spec.ts`), `staff-refusal.test.ts` | "Phòng ban Bộ phận QC còn 3 nhân viên đang làm việc. Hãy vào màn hình Nhân viên, chuyển họ sang phòng ban khác trước khi ngừng dùng"; không đổi, không có dòng nhật ký | PASS |
 | R61 | 5c, QT-20 e | TASK-1451. Phòng ban chỉ còn trưởng phòng. Kiểm: e2e (`department-stop.e2e-spec.ts`), `staff-refusal.test.ts` | "Phòng ban Bộ phận QC còn trưởng phòng. Hãy bỏ trưởng phòng trước khi ngừng dùng"; không đổi | PASS |
 | R62 | 5c | TASK-1451. Còn cả nhân viên và trưởng phòng. Kiểm: e2e, test frontend (`departments-page.test.tsx`) | Hai câu của R60 và R61, mỗi câu một dòng, câu nhân viên trước | PASS |
@@ -191,6 +325,8 @@ TASK-1358, chạy 2026-12-25:
 - artifacts/R40-buoc-1-khoang-nguoc.png, artifacts/R40-phong-ban-buoc-1-khoang-nguoc.png: R40, câu báo khoảng ngày ngược ở hai màn.
 
 ## Ghi chú kết quả
+
+TASK-1436 đến TASK-1454, chạy 2026-12-29: mọi case mới PASS. Kiểm bằng unit test, e2e với cơ sở dữ liệu thật, test frontend; các màn chính đã xem trên ứng dụng thật. TASK-1436 và TASK-1443: ứng dụng đã đúng đặc tả, không sửa. TASK-1453 và TASK-1454: đã được PR #223 và #240 sửa, chỉ thêm test. Ảnh: `artifacts/H40-buoc-1-chua-ai-giu-vai-tro.png`, `artifacts/H41-buoc-1-con-ky-chua-khoa.png`, `artifacts/H42-buoc-1-chi-con-nut-hoat-dong-lai.png`, `artifacts/E44-buoc-1-dan-qua-dai.png`, `artifacts/H61-buoc-1-hop-hoi.png`, `artifacts/H64-buoc-1-phong-ngung-dung.png`, `artifacts/H69-buoc-1-loc-ngung-dung.png`, `artifacts/H69-kich-thuoc-375.png`, `artifacts/R62-buoc-1-con-nguoi-va-truong-phong.png`.
 
 Phần Phòng ban, TASK-1448 đến TASK-1454, chạy 2026-12-29: các case mã từ H60, E60, R60, đều PASS bằng e2e với cơ sở dữ liệu thật và test frontend; chưa chạy trên trình duyệt thật nên chưa có ảnh. R68 đến R70 (TASK-1453, TASK-1454) đã đúng từ trước khi sửa, chỉ thêm test.
 
