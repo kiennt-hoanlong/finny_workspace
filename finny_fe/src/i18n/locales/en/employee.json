@@ -126,6 +126,7 @@
     "phone": "Phone number",
     "userNone": "No account",
     "department": "Department",
+    "departmentPlaceholder": "Choose a department",
     "jobTitle": "Job title",
     "manager": "Manager",
     "managerNone": "None",
@@ -144,11 +145,11 @@
     "description": "{{code}} {{name}} · the resignation date is the last working day",
     "date": "Resignation date",
     "cancelTitle": "Cancel resignation",
-    "cancelConfirm": "Cancel the resignation date {{date}} of {{code}}? The record keeps working and the account owner is emailed",
-    "headReminder": "This person heads {{departments}}. Choose a new head"
+    "cancelConfirm": "Cancel the resignation date {{date}} of {{code}}? The record keeps working and the account owner is emailed"
   },
   "rehire": {
     "title": "Record rehire",
+    "mistakenTitle": "Correct a mistaken resignation",
     "changeTitle": "Change rehire date",
     "description": "{{code}} {{name}} · resigned since {{date}}",
     "date": "Rehire date",
@@ -223,7 +224,13 @@
     "RESIGNATION_DATE_FAR": "The resignation date {{date}} is more than 90 days from today. Check it before saving",
     "RESIGNATION_TAKES_EFFECT": "Record {{code}} turns resigned at 00:00 on {{day}}. The account {{name}} is only locked when the person has no other working record. Ask an administrator to lock it now if needed",
     "RESIGNATION_TAKES_EFFECT_UNLINKED": "Record {{code}} turns resigned at 00:00 on {{day}}. Ask an administrator to lock it now if needed",
-    "EMPLOYEE_DELETE_IRREVERSIBLE": "Delete record {{code}} {{name}} at {{company}}? This cannot be undone"
+    "EMPLOYEE_DELETE_IRREVERSIBLE": "Delete record {{code}} {{name}} at {{company}}? This cannot be undone",
+    "REHIRE_TAKES_EFFECT": "Let {{code}} work again from today? The record turns to working at once"
+  },
+  "reminder": {
+    "DEPARTMENT_HEAD": "This person heads {{mention}}. Choose a new head",
+    "LAST_ADMINISTRATOR": "{{mention}} will have no active administrator left. Tell the CEO",
+    "LAST_CEO": "{{mention}} will have no active CEO left. Tell the administrator"
   },
   "error": {
     "FIELD_REQUIRED": "{{label}} is missing. Enter {{label}}",
@@ -245,15 +252,19 @@
     "EMPLOYEE_LINK_RESIGNED_UNLINKED": "The login account of this record cannot change because the record resigned and has no account. Keep it as it is",
     "EMPLOYEE_LINK_ACCOUNT_OPEN": "The login account of this record cannot change because the person resigned while the account is open. Keep the account",
     "EMPLOYEE_LINK_HAS_PAYROLL": "The login account of this record cannot change because the record resigned and has a payroll account. Keep the account",
+    "EMPLOYEE_LINK_HAS_PAYROLL_REQUEST": "The login account of this record cannot change because the record resigned and has had a payroll account request. Keep the account",
     "EMPLOYEE_LINK_HAS_PENDING_REQUEST": "The sign-in account of this record cannot be changed because the record has a payroll account request awaiting confirmation. Please keep the sign-in account",
+    "EMPLOYEE_LINK_LAST_WORKING_RECORD": "The login account of this record cannot change because this is the last working record of an account that holds the role {{mention}}. Keep the account",
     "EMPLOYEE_LINK_HR_HEAD": "The sign-in account of this record cannot be changed because the record is linked to the account of the head of the HR department. Please keep the sign-in account",
     "HIRE_AFTER_RESIGNATION": "The hire date is after the resignation date {{mention}}. Enter the hire date again",
     "RESIGNATION_BEFORE_HIRE": "The resignation date is before the hire date. Enter it again",
     "REHIRE_NOT_AFTER_RESIGNATION": "The rehire date is not after the resignation date {{mention}}. Enter a later date",
+    "EMPLOYEE_HAS_ENTRIES": "This employee already has entries, vouchers, documents or a balance, so the record cannot be deleted. Record a resignation instead",
     "EMPLOYEE_HAS_PAYROLL_ACCOUNT": "The record has a payroll account, so it cannot be deleted. Record a resignation",
     "EMPLOYEE_HAS_PAYROLL_REQUESTS": "The record has payroll account requests, so it cannot be deleted. Record a resignation",
     "EMPLOYEE_IS_MANAGER": "This record manages {{mention}}. Change their manager first",
     "EMPLOYEE_IS_DEPARTMENT_HEAD": "This record heads {{mention}}. Change the head of those departments first",
+    "EMPLOYEE_IS_LINKED": "This record is linked to a user account. Unlink the account before deleting it",
     "EMPLOYEE_CHANGED": "Someone else just changed this record. Reload the page",
     "EMPLOYEE_REMOVED": "Employee record {{code}} was deleted by {{name}}, {{role}}, at {{time}}. Please reload the page",
     "EMPLOYEE_REMOVED_NO_ROLE": "Employee record {{code}} was deleted by {{name}} at {{time}}. Please reload the page",

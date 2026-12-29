@@ -304,7 +304,7 @@ export const paymentLines = (books: IJournalBooks): IJournalEntryLineInput[] => 
 
 /** A whole entry of the voucher type of the books, in dong, numbered by the system. */
 export const entryOf = (
-  books: IJournalBooks,
+  books: Pick<IJournalBooks, 'voucherType'>,
   lines: IJournalEntryLineInput[],
   over: Partial<IJournalEntryInput> = {},
 ): IJournalEntryInput => ({

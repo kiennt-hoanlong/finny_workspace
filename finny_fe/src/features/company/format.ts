@@ -8,6 +8,7 @@ import {
   isSaveLost,
   pickDrawnFieldErrors,
 } from '@/lib';
+import { formatIsoAsVnDate } from '@mindra-ui';
 
 import type { ICodedRef, ICompanyDetail, IUpdateCompanyInput } from '@finny/shared';
 import type { TFunction } from 'i18next';
@@ -64,11 +65,14 @@ export const toUpdateCompanyInput = (
 
 type TCompanyFormField = keyof TCreateCompanyFormInput | keyof TEditCompanyFormInput;
 
-const USER_LOCKED = { [EApiErrorCode.UserLocked]: 'form.error.userLocked' };
+const PERSON_REFUSED = {
+  [EApiErrorCode.UserLocked]: 'form.error.userLocked',
+  [EApiErrorCode.PersonHasResignation]: 'form.error.personLeaving',
+};
 
 /**
  * The sentence under each field of "Thêm pháp nhân" and "Sửa pháp nhân" for a refusal of the
- * backend, as UC 4.6 words it (4a to 4d, S1b to S1d). Figma draws 4a, 4b, 4d and S1b;
+ * backend, as UC 4.6 words it (4a to 4d, S1b to S1d, QT-43.7 b). Figma draws 4a, 4b, 4d and S1b;
  * the others take the same place and look.
  */
 const COMPANY_FIELD_ERRORS = {
@@ -93,9 +97,9 @@ const COMPANY_FIELD_ERRORS = {
   },
   chiefAccountantId: {
     [EApiErrorCode.ChiefAccountantRoleMissing]: 'form.error.chiefAccountantRoleMissing',
-    ...USER_LOCKED,
+    ...PERSON_REFUSED,
   },
-  legalRepresentativeId: USER_LOCKED,
+  legalRepresentativeId: PERSON_REFUSED,
   isDualRoleAllowed: {
     [EApiErrorCode.DualRoleHoldersRemain]: 'form.error.dualRoleHoldersRemain',
     // FIN-02 QT-80 d: one entry per cash source kept by an accountant, each with its name.
@@ -111,7 +115,8 @@ export const EDIT_COMPANY_DRAWN_ERRORS: TDrawnFieldErrors<keyof TEditCompanyForm
 
 /**
  * The sentence under `field`: `message` is the key set on the form, `label` names the field in
- * 4a, and the refusal's `mentions` (a person, a company code) fill the rest.
+ * 4a, and the refusal's `mentions` (a person, a company code) fill the rest. Someone who is leaving
+ * is named with their last working day and the company.
  */
 export const composeCompanyFieldErrorText = (
   t: TFunction<'company'>,
@@ -131,7 +136,14 @@ export const composeCompanyFieldErrorText = (
   const mentions = getFieldErrors(error)
     .filter((entry) => entry.field === field)
     .flatMap((entry) => entry.mentions);
-  return t(message, { field: label, name: mentions.join(', ') });
+  const [person, day = '', company] = mentions;
+  return t(message, {
+    field: label,
+    name: mentions.join(', '),
+    person,
+    date: formatIsoAsVnDate(day),
+    company,
+  });
 };
 
 /** What S1f says of an evidence file the backend refused. */

@@ -620,6 +620,57 @@ describe('FIN-01 UC 4.7: departments', () => {
       expect((await optionsOf(ns)).heads.map(({ employeeId }) => employeeId)).not.toContain(own.id);
     });
 
+    it('H120 R120 offers no one with a last working day as head, on Add and Edit, and refuses one by name (QT-43.7 b)', async () => {
+      const qcId = (await departmentOf(group.mindra.id, 'QC')).id;
+      const strategyId = (await departmentOf(group.mindra.id, 'CL')).id;
+      const leaving = await employeeOf(group.mindra.id, qc);
+      const offered = async (id?: string) =>
+        (await optionsOf(ns, id)).heads.map(({ employeeId }) => employeeId);
+      expect(await offered()).toContain(leaving.id);
+
+      await app.prisma.employee.update({
+        where: { id: leaving.id },
+        data: { resignationDate: new Date('2027-01-20') },
+      });
+
+      expect(await offered()).not.toContain(leaving.id);
+      expect(await offered(strategyId)).not.toContain(leaving.id);
+      const refusal = [
+        {
+          field: 'headEmployeeId',
+          code: EApiErrorCode.PersonHasResignation,
+          mentions: ['Trưởng bộ phận QC', '2027-01-20', 'Mindra'],
+        },
+      ];
+      expect(
+        fieldErrorsOf(await create(ns, newDepartment({ headEmployeeId: leaving.id }))),
+      ).toEqual(refusal);
+      expect(
+        fieldErrorsOf(
+          await edit(ns, strategyId, await formOf(ns, strategyId, { headEmployeeId: leaving.id })),
+        ),
+      ).toEqual(refusal);
+
+      // The department he heads now keeps him until someone else is chosen (QT-17 f).
+      expect(await offered(qcId)).toContain(leaving.id);
+      const kept = await edit(ns, qcId, await formOf(ns, qcId, { name: 'Bộ phận Kiểm thử' }));
+      expect(kept.status).toBe(200);
+    });
+
+    it('E120 offers the person again once the last working day is cancelled (QT-43.7 b)', async () => {
+      const leaving = await employeeOf(group.mindra.id, qc);
+      const resignation = (date: Date | null) =>
+        app.prisma.employee.update({ where: { id: leaving.id }, data: { resignationDate: date } });
+      await resignation(new Date('2027-01-20'));
+      await resignation(null);
+
+      const heads = (await optionsOf(ns)).heads.map(({ employeeId }) => employeeId);
+      const reply = await create(ns, newDepartment({ headEmployeeId: leaving.id }));
+
+      expect(heads).toContain(leaving.id);
+      expect(reply.status).toBe(201);
+    });
+
     it('E16 still offers a head under a temporary lock', async () => {
       for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt += 1) {
         await signIn(app, qc.email, { ip: USER_IP, password: WRONG });

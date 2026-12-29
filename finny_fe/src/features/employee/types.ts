@@ -25,6 +25,14 @@ export interface IRehireVariables {
   isChange: boolean;
 }
 
+/** A warning the backend asks to accept, and what its sentence names. */
+export interface IWarningAsked {
+  code: EEmployeeWarning;
+  mentions: string[];
+  /** Read by the warnings whose code lists several things at once. */
+  details: readonly unknown[];
+}
+
 export interface IDeleteEmployeeVariables {
   id: string;
   acknowledged: EEmployeeWarning[];
