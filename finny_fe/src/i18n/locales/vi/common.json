@@ -179,7 +179,8 @@
     "open": "Mở",
     "openTile": "Mở {{title}}",
     "section": {
-      "access": "Người dùng và phân quyền"
+      "access": "Người dùng và phân quyền",
+      "connection": "Kết nối"
     },
     "tile": {
       "users": {
@@ -209,6 +210,10 @@
       "sessions": {
         "title": "Phiên đăng nhập",
         "description": "Các phiên đang mở và các lượt đăng nhập, kết thúc phiên đáng ngờ"
+      },
+      "notices": {
+        "title": "Thông báo đã gửi",
+        "description": "Thông báo Finny gửi qua Lark, trạng thái gửi, gửi lại thông báo lỗi"
       }
     }
   },

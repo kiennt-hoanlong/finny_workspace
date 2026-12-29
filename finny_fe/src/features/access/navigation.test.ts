@@ -119,6 +119,7 @@ describe('getVisibleSystemSections', () => {
           ['sessions', '/system/sessions'],
         ],
       ],
+      ['connection', [['notices', '/system/notices']]],
     ]);
   });
 
@@ -131,6 +132,7 @@ describe('getVisibleSystemSections', () => {
       'sessions',
     ]);
     expect(tileIds([view(EAuditModule.Fin01Hr)])).toEqual(['departments', 'employees']);
+    expect(tileIds([view(EAuditModule.Fin04)])).toEqual(['notices']);
     expect(tileIds([view(EAuditModule.Fin21)])).toEqual([]);
     expect(tileIds([composePermissionCode(EAuditModule.Fin01, EPermissionAction.Create)])).toEqual(
       [],
@@ -147,8 +149,8 @@ describe('getVisibleSystemSections', () => {
   });
 
   it('leaves out a tile without a path and a section without a visible tile', () => {
-    const sections = getVisibleSystemSections(sectionsWith(EAuditModule.Fin04), [
-      view(EAuditModule.Fin04),
+    const sections = getVisibleSystemSections(sectionsWith(EAuditModule.Fin21), [
+      view(EAuditModule.Fin21),
     ]);
     expect(sections.map(({ id, tiles }) => [id, tiles.map((tile) => tile.id)])).toEqual([
       ['other', ['built']],

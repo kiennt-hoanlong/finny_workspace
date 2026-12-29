@@ -48,7 +48,7 @@ import { routes } from './router';
 import type { ILoginNotice, IScreenCheckInput } from '@finny/shared';
 import type { RouteObject } from 'react-router';
 
-const { Fin01, Fin01Hr, Fin02, Fin03, Fin13, Fin21 } = EAuditModule;
+const { Fin01, Fin01Hr, Fin02, Fin03, Fin04, Fin13, Fin21 } = EAuditModule;
 const { View, Create, Update, Post, AmendPosted } = EPermissionAction;
 const NO_PERMISSION = 'Bạn không có quyền làm việc này. Hãy liên hệ quản trị viên';
 const ID = '3f0f7a52-6f0e-4d0a-9a49-0d7f7a1c0b11';
@@ -449,7 +449,7 @@ describe('every page that needs a cell (FIN-01 mục 6 dòng 11, QT-34 h)', () =
 
 describe('a page the server refuses to read, open by a session read before (QT-33 d, FIN-03 4b)', () => {
   /** Every cell a page of the app asks for. */
-  const ALL_CELLS = [Fin01, Fin01Hr, Fin02, Fin03, Fin13].flatMap((module) =>
+  const ALL_CELLS = [Fin01, Fin01Hr, Fin02, Fin03, Fin04, Fin13].flatMap((module) =>
     [View, Create, Update, Post, AmendPosted].map((action) =>
       composePermissionCode(module, action),
     ),

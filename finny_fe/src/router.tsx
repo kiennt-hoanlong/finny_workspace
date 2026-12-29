@@ -30,6 +30,7 @@ import {
   SUB_LEDGER_PATH,
   TRIAL_BALANCE_PATH,
 } from '@/features/journal';
+import { NOTICES_PATH } from '@/features/notice';
 import { PARTNERS_PATH } from '@/features/partner';
 import { USERS_PATH } from '@/features/user';
 import { isApiError } from '@/lib';
@@ -75,6 +76,7 @@ import {
   RolesPage,
   RootLayout,
   RouteError,
+  SentNoticesPage,
   SessionsPage,
   SessionUserChangedPage,
   SubLedgerPage,
@@ -216,6 +218,8 @@ export const routes: RouteObject[] = [
                   { path: APP_PATHS.roles, element: <RolesPage /> },
                   { path: APP_PATHS.accessReview, element: <AccessReviewPage /> },
                   { path: APP_PATHS.sessions, element: <SessionsPage /> },
+                  // FIN-04 UC-02: "Quản trị › Kết nối › Thông báo đã gửi".
+                  { path: NOTICES_PATH, element: <SentNoticesPage /> },
                   // FIN-21 UC 4.9: open to a CEO and to whoever sent a request.
                   { path: APP_PATHS.ceoApprovals, element: <CeoApprovalsPage /> },
                   // Needs no permission: every signed-in user has a profile (FIN-01 QT-33).

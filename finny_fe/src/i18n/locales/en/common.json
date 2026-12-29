@@ -179,7 +179,8 @@
     "open": "Open",
     "openTile": "Open {{title}}",
     "section": {
-      "access": "Users and permissions"
+      "access": "Users and permissions",
+      "connection": "Connections"
     },
     "tile": {
       "users": {
@@ -209,6 +210,10 @@
       "sessions": {
         "title": "Login sessions",
         "description": "Open sessions and login attempts; end a suspicious session"
+      },
+      "notices": {
+        "title": "Sent notices",
+        "description": "Notices Finny sends through Lark, their status, and sending failed ones again"
       }
     }
   },

@@ -1,7 +1,10 @@
 import { createContext, use } from 'react';
 
-/** A result (`success`) or a refusal (`destructive`), as the Figma frames draw them. */
-export type TToastTone = 'success' | 'destructive';
+/**
+ * A result (`success`) or a refusal (`destructive`), as the Figma frames draw them; work under way
+ * (`info`) and a result that leaves something to look at (`warning`).
+ */
+export type TToastTone = 'success' | 'destructive' | 'info' | 'warning';
 
 export interface IToastContext {
   /**

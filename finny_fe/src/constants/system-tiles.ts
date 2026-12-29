@@ -1,6 +1,7 @@
 import { EAuditModule } from '@finny/shared';
 
 import {
+  BellIcon,
   BuildingIcon,
   FileCheckIcon,
   FileTextIcon,
@@ -94,6 +95,12 @@ export const SYSTEM_SECTIONS: ISystemSection[] = [
       tile('accessReview', FileCheckIcon, EAuditModule.Fin01, APP_PATHS.accessReview),
       tile('sessions', HistoryIcon, EAuditModule.Fin01, APP_PATHS.sessions),
     ],
+  },
+  {
+    // FIN-04 "Kết nối": what Finny sends out through Lark.
+    id: 'connection',
+    titleKey: 'system.section.connection',
+    tiles: [tile('notices', BellIcon, EAuditModule.Fin04, APP_PATHS.notices)],
   },
 ];
 
