@@ -1,5 +1,6 @@
 import { useTranslation } from 'react-i18next';
 
+import { LeaveFormQuestion } from '@/features/approval';
 import {
   Button,
   Dialog,
@@ -13,6 +14,8 @@ import styles from './partner-bank-account-dialog.module.css';
 
 import type { ReactNode, SubmitEventHandler } from 'react';
 
+import type { useFormLeave } from '@/lib';
+
 interface IPartnerBankAccountDialogFrameProps {
   title: string;
   /** Line under the title, as what "Thêm tài khoản" warns of. Left out, the title stands alone. */
@@ -21,7 +24,8 @@ interface IPartnerBankAccountDialogFrameProps {
   notice?: ReactNode;
   isSaving: boolean;
   onSubmit: SubmitEventHandler<HTMLFormElement>;
-  onClose: () => void;
+  /** The ways out of the form: "Hủy" and Escape ask once something was typed. */
+  leaving: ReturnType<typeof useFormLeave>;
   children: ReactNode;
 }
 
@@ -36,13 +40,13 @@ export const PartnerBankAccountDialogFrame = ({
   notice,
   isSaving,
   onSubmit,
-  onClose,
+  leaving,
   children,
 }: IPartnerBankAccountDialogFrameProps) => {
   const { t } = useTranslation('partner');
 
   return (
-    <Dialog open className={styles.dialog} onOpenChange={onClose}>
+    <Dialog open className={styles.dialog} onOpenChange={leaving.requestClose}>
       <DialogHeader className={styles.header}>
         <DialogTitle>{title}</DialogTitle>
         {description ? <DialogDescription>{description}</DialogDescription> : null}
@@ -53,7 +57,7 @@ export const PartnerBankAccountDialogFrame = ({
           {children}
         </div>
         <DialogFooter className={styles.footer}>
-          <Button onClick={onClose} type="button" variant="outline">
+          <Button onClick={leaving.requestClose} type="button" variant="outline">
             {t('form.cancel')}
           </Button>
           <Button disabled={isSaving} type="submit">
@@ -61,6 +65,7 @@ export const PartnerBankAccountDialogFrame = ({
           </Button>
         </DialogFooter>
       </form>
+      <LeaveFormQuestion {...leaving.question} />
     </Dialog>
   );
 };

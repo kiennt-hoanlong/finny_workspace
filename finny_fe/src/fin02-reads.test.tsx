@@ -14,6 +14,7 @@ import {
   makeCurrency,
   mindraFixture,
   renderFin02App,
+  rereadScreen,
   serveFin02,
   server,
   sessionUserFixture,
@@ -36,15 +37,7 @@ const openPage = (route: string) => {
     actions: [View, Create, Update, Delete, ChangePolicy],
     isApprovalParticipant: true,
   });
-  /** Reads again everything on screen, as coming back to the window does. */
-  const reload = async (): Promise<void> =>
-    act(async () => {
-      await app.queryClient.refetchQueries({ type: 'active' });
-      // TanStack Query tells the screen in a task of its own.
-      await new Promise((resolve) => {
-        setTimeout(resolve, 0);
-      });
-    });
+  const reload = async (): Promise<void> => rereadScreen(app.queryClient);
   return { ...app, reload };
 };
 

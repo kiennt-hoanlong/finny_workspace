@@ -1,14 +1,19 @@
 import { EPermissionAction } from '@finny/shared';
-import { screen } from '@testing-library/react';
+import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 
-import { press } from './fin02-forms';
-import { partnerDuplicateSuggestionFixtures, partnerFixture } from './msw/fixtures';
+import { chooseInRow, press, typeIn } from './fin02-forms';
+import {
+  partnerCodeChangeFixture,
+  partnerDuplicateSuggestionFixtures,
+  partnerFixture,
+} from './msw/fixtures';
+import { partnerMergeSuggestionFixture } from './msw/partner-merge-fixtures';
 import { server } from './msw/server';
 import { fin03Cells } from './session';
 
-import type { ILeadsAway } from './app-tables';
+import type { IAppForm, ILeadsAway } from './app-tables';
 
 const { Create, Update, Delete } = EPermissionAction;
 
@@ -42,6 +47,60 @@ const NEW_PARTNER = {
   permissions: FIN03_CELLS,
   serve: serveAlike(partnerDuplicateSuggestionFixtures),
   lands: PARTNER,
+};
+
+/** Another partner than the one of the page, to pair with it. */
+const OTHER_PARTNER = { ...partnerFixture, id: 'pt-125', code: 'DT00125', name: 'Vật tư Minh An' };
+
+const serveOtherPartner = (): void =>
+  server.use(
+    http.get('*/api/backend/partners', () =>
+      HttpResponse.json({
+        items: [OTHER_PARTNER],
+        meta: { page: 1, limit: 20, total: 1, totalPages: 1 },
+      }),
+    ),
+  );
+
+const pickOtherPartner = async (form: HTMLElement): Promise<void> => {
+  await userEvent.type(within(form).getByRole('combobox'), 'minh an');
+  await userEvent.click(await screen.findByRole('option', { name: /DT00125/ }));
+};
+
+const typeNewCode = typeIn('Mã mới', 'DT00200');
+
+/** Every dialog of FIN-03 with a form (TC-02 H09, TC-04 H16, TC-05 H14). */
+export const FIN03_FORMS: IAppForm[] = [
+  {
+    name: 'Thêm tài khoản ngân hàng',
+    files: ['partner/components/add-partner-bank-account-dialog.tsx'],
+    open: async () => press('Thêm tài khoản'),
+    change: typeIn('Số tài khoản'),
+  },
+  {
+    name: 'Sửa tài khoản ngân hàng',
+    files: ['partner/components/edit-partner-bank-account-dialog.tsx'],
+    open: async () => chooseInRow(/Vietcombank/, 'Sửa'),
+    change: typeIn('Chủ tài khoản'),
+  },
+  {
+    name: 'Đổi mã đối tác',
+    files: ['partner/use-partner-code-change-form.ts'],
+    open: async () => press('Đổi mã'),
+    change: typeNewCode,
+  },
+  {
+    name: 'Đề xuất gộp',
+    files: ['partner/components/partner-merge-suggest-dialog.tsx'],
+    serve: serveOtherPartner,
+    open: async () => press('Đề xuất gộp'),
+    change: pickOtherPartner,
+  },
+].map((row) => ({ ...row, route: PARTNER, permissions: FIN03_CELLS }));
+
+const openPartnerForm = async (name: string): Promise<HTMLElement> => {
+  await press(name);
+  return screen.findByRole('dialog');
 };
 
 /** Every form of FIN-03 whose save opens another page (TC-01 H15). */
@@ -89,5 +148,28 @@ export const FIN03_LEADS_AWAY: ILeadsAway[] = [
     fill: async () => type('Tên đối tác', ' mới'),
     save: async () => press('Lưu'),
     lands: PARTNER,
+  },
+  {
+    name: 'Đổi mã đối tác',
+    files: ['partner/use-partner-code-change-form.ts'],
+    route: PARTNER,
+    permissions: FIN03_CELLS,
+    fill: async () => {
+      const form = await openPartnerForm('Đổi mã');
+      await typeNewCode(form);
+      await typeIn('Lý do', 'Thống nhất mã')(form);
+    },
+    save: async () => press('Gửi duyệt'),
+    lands: `${PARTNERS}/code-changes/${partnerCodeChangeFixture.id}`,
+  },
+  {
+    name: 'Đề xuất gộp',
+    files: ['partner/components/partner-merge-suggest-dialog.tsx'],
+    route: PARTNER,
+    permissions: FIN03_CELLS,
+    serve: serveOtherPartner,
+    fill: async () => pickOtherPartner(await openPartnerForm('Đề xuất gộp')),
+    save: async () => press('Tạo đề xuất'),
+    lands: `${PARTNERS}/merge-suggestions/${partnerMergeSuggestionFixture.id}`,
   },
 ];

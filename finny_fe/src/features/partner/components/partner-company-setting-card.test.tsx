@@ -574,6 +574,25 @@ describe('PartnerCompanySettingCard', () => {
     await waitForDialogToClose();
   });
 
+  it('asks on "Cancel" and on Escape once something was typed, and "Stay" keeps it (TC-06 E14)', async () => {
+    const puts = serveSettings([mindraRow]);
+    signInWith(fin03Cells(EPermissionAction.Update));
+    stubViewportWidth(1440);
+    renderCard();
+    const dialog = await openDialog('Mindra');
+    const days = within(dialog).getByLabelText('Payable credit days');
+    await userEvent.type(days, '60');
+
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Stay' }));
+    await userEvent.keyboard('{Escape}');
+    await userEvent.click(await screen.findByRole('button', { name: 'Stay' }));
+
+    expect(days).toHaveValue('60');
+    expect(screen.getAllByRole('dialog')).toEqual([dialog]);
+    expect(puts).toEqual([]);
+  });
+
   it('closes on "Cancel" or Escape and sends nothing; it opens again with what is saved', async () => {
     const puts = serveSettings([mindraRow]);
     signInWith(fin03Cells(EPermissionAction.Update));
@@ -583,6 +602,7 @@ describe('PartnerCompanySettingCard', () => {
     let dialog = await openDialog('Mindra');
     await userEvent.type(within(dialog).getByLabelText('Payable credit days'), '60');
     await userEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Leave anyway' }));
     await waitForDialogToClose();
 
     dialog = await openDialog('Mindra');

@@ -1,10 +1,16 @@
-Last run: 2026-12-11
-Last synced: 2026-12-11 (thêm test máy chủ: H14, R11, R13 sang PASS)
+Last run: 2026-12-29 (giữ dữ liệu đang nhập 29/12/2026: case mới ở bảng coverage cùng tên, chạy bằng test frontend; phần Chrome chưa chạy). Trước đó: 2026-12-11
+Last synced: 2026-12-29. Trước đó: 2026-12-11 (thêm test máy chủ: H14, R11, R13 sang PASS)
 
 <!-- Mode: Mixed -->
 <!-- Nguồn: docs/product/release-0/fin-03/uc-4-09-gop-doi-tac-trung.md, docs/product/release-0/fin-03/rules.md (QT-13, QT-14, QT-21 đến QT-23, QT-32), docs/product/release-0/fin-03/system-jobs.md -->
 
 Dữ liệu chung: Hoàn Long và Mindra đang hoạt động. DT00125 "Công ty TNHH Vật tư Minh An" tạo trước, DT00131 "Cty Minh An" tạo sau, cùng mã số thuế 0101234567. Người dùng ở Hoàn Long: Kế toán, Kế toán trưởng, Người lập phiếu có ô Xem và ô Tạo của hàng FIN-03; Tổng giám đốc Hoàn Long và Giám đốc Mindra nhận thông báo kiểm soát. Giai đoạn 0 chưa có chứng từ và số dư nên số chứng từ chuyển luôn là 0 và dòng công nợ ở trang so sánh ghi "Không có" (Q5, Q30). Tin gửi qua email vì chưa nối Lark (Q24). Mã Q là câu hỏi đã chốt trong plan FIN-03.
+
+Coverage của phần giữ dữ liệu đang nhập 29/12/2026 (C4 đọc lại lỗi, C5 Hủy và Esc, C6 rời trang, lệnh lưu trả lời muộn):
+
+| Kỹ thuật | Đối tượng | Đã phủ | Case |
+| --- | --- | --- | --- |
+| Rời biểu mẫu | Hủy, Esc, Back, Forward, menu, liên kết; đã nhập và chưa nhập; lưu xong rồi chuyển trang | 1/1 | H16 |
 
 | ID  | Nhánh | Điều kiện và thao tác | Kết quả mong đợi | Kết quả |
 | --- | ----- | --------------------- | ---------------- | ------- |
@@ -23,6 +29,7 @@ Dữ liệu chung: Hoàn Long và Mindra đang hoạt động. DT00125 "Công ty
 | H13 | Bước 4, QT-13.3 a, b | Hai đối tác nước ngoài; đối tác bị gộp có tài khoản ở ngân hàng nước ngoài, tên ngân hàng gõ tay. Kế toán gộp | Tài khoản chuyển sang đối tác giữ lại, giữ tên ngân hàng gõ tay và số tài khoản, không làm mặc định | PASS |
 | H14 | Bước 8, QT-13.3 c | Như H13 | Thông báo kiểm soát ghi tài khoản chuyển sang bằng tên ngân hàng gõ tay và 4 số cuối | PASS |
 | H15 | Bước 2, QT-34 a | Đề xuất gộp hai đối tác cá nhân; một người có CCCD, mã số thuế và tài khoản ngân hàng. Kế toán mở trang so sánh | Số giấy tờ, mã số thuế, số tài khoản của cá nhân hiện bản che, chỉ 4 số cuối; phản hồi của máy chủ không lộ các số đó ở dạng đầy đủ | PASS |
+| H16 | FIN-01 mục 6 dòng 19 f, g (MSG-CHUNG-37); giữ dữ liệu đang nhập 29/12/2026 | Đề xuất gộp: chọn đối tác, Hủy, Ở lại; Tạo đề xuất. Kiểm: test frontend (`fin02-forms.test.tsx`, `fin02-leave.test.tsx`) | Hỏi rồi giữ lựa chọn; tạo xong mở trang so sánh, không hỏi | PASS |
 | E01 | 1a, QT-23 e | Đề xuất của cặp DT00141 (gắn Công ty trong nhóm Mindra) và DT00142 đã bị từ chối; Người lập phiếu đề xuất lại cặp này | Có một đề xuất mới Chờ xác nhận; đề xuất cũ vẫn Từ chối | PASS |
 | E02 | 1d, QT-23 f | Cặp DT00131 với DT00125 đang có đề xuất chờ; Người lập phiếu đề xuất cặp DT00125 với DT00131 | Không tạo đề xuất thứ hai; trả về đề xuất đang chờ | PASS |
 | E03 | Kiểm thêm 1, 1c, Q30 | Ô Tạo hàng FIN-03 bật cho vai trò Người lập phiếu. Trưởng bộ phận kinh doanh ở trang chi tiết DT00131 bấm "Đề xuất gộp", chọn DT00125 | Đề xuất được tạo, màn hình so sánh mở; không có nút "Xác nhận gộp" và "Không phải một đối tượng"; dòng công nợ ghi "Không có" vì giai đoạn 0 chưa có số dư (Q30) | PASS |

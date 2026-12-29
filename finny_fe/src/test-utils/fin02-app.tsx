@@ -39,6 +39,16 @@ interface IFin02AppOptions {
   isApprovalParticipant?: boolean;
 }
 
+/** Reads again everything on screen, as coming back to the window does. */
+export const rereadScreen = async (queryClient: QueryClient): Promise<void> =>
+  act(async () => {
+    await queryClient.refetchQueries({ type: 'active' });
+    // TanStack Query tells the screen in a task of its own.
+    await new Promise((resolve) => {
+      setTimeout(resolve, 0);
+    });
+  });
+
 /**
  * The whole app at `route`, signed in at `company` with `actions` of FIN-02, with the toasts of
  * the corner. The test answers the reads and writes it checks with `server.use`.
