@@ -10,8 +10,7 @@ import {
   getWriteErrorText,
   hasErrorCode,
   isApiError,
-  isConnectionLost,
-  isFailedMidway,
+  isUndoneWrite,
 } from '@/lib';
 
 import type { TFunction } from 'i18next';
@@ -79,8 +78,7 @@ export const useMisaErrorText = () => {
     const describe = (failure: unknown): string => {
       const refusal = describeRefusal(failure, work);
       if (refusal) return refusal;
-      // Finny out of reach is told as such, and what was typed stays (MSG-CHUNG-34).
-      return isFailedMidway(failure) && !isConnectionLost(failure)
+      return isUndoneWrite(failure)
         ? t(`error.failed.${work}`)
         : getWriteErrorText(failure, tCommon);
     };

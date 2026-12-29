@@ -119,6 +119,16 @@ describe('useMisaErrorText', () => {
   );
 
   it.each<TMisaEntryWork>(['edit', 'choose', 'close'])(
+    'says that the log could not be written when that undid the work (FIN-21): %s',
+    async (work) =>
+      expectSentence(
+        refusal(500, EApiErrorCode.AuditLogWriteFailed),
+        work,
+        'Không ghi được nhật ký nên thao tác chưa được thực hiện. Hãy thử lại',
+      ),
+  );
+
+  it.each<TMisaEntryWork>(['edit', 'choose', 'close'])(
     'does not say that nothing changed when the answer came too late: %s',
     async (work) =>
       expectSentence(

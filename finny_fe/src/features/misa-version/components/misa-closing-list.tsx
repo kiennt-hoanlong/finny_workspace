@@ -22,6 +22,11 @@ import styles from './misa-closing.module.css';
 
 import type { IMisaOpenEntry } from '@finny/shared';
 
+/** Of the first row "Xem thêm" adds: its box takes the focus, since the button may be gone. */
+const focusBoxOf = (row: HTMLTableRowElement | null): void => {
+  row?.querySelector('input')?.focus();
+};
+
 interface IMisaClosingListProps {
   /** "01/2027". */
   period: string;
@@ -48,6 +53,7 @@ export const MisaClosingList = ({
   const { t } = useTranslation('misaVersion');
   const [shownCount, setShownCount] = useState(ADMIN_LIST_PAGE_SIZE);
   const shown = entries.slice(0, shownCount);
+  const firstAdded = shownCount - ADMIN_LIST_PAGE_SIZE;
 
   return (
     <>
@@ -64,8 +70,11 @@ export const MisaClosingList = ({
             </GridRow>
           </GridHead>
           <GridBody>
-            {shown.map((entry) => (
-              <GridRow key={entry.id}>
+            {shown.map((entry, index) => (
+              <GridRow
+                key={entry.id}
+                ref={index > 0 && index === firstAdded ? focusBoxOf : undefined}
+              >
                 <GridCell type="checkbox">
                   <Checkbox
                     aria-label={t('closing.leaveOpen', { entryNumber: entry.entryNumber })}

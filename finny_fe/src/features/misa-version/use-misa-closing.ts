@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { journalEntryKeys } from '@/features/journal';
-import { refreshAfterWrite } from '@/lib';
+import { isAnswerLost, refreshAfterWrite } from '@/lib';
 
 import { closeMisaPeriod } from './api';
 import { isMisaEntryOutdated } from './outdated';
@@ -21,8 +21,9 @@ interface IMisaClosingEvents {
 }
 
 /**
- * "Chốt version MISA" (UC 4.19 bước 4). The books are read again: also after a refusal that says
- * the list is behind, which stays as it is until the dialog is opened again (4a).
+ * "Chốt version MISA" (UC 4.19 bước 4). The books are read again: also when no answer tells whether
+ * the period was closed, and after a refusal that says the list is behind, which stays as it is
+ * until the dialog is opened again (4a).
  */
 export const useCloseMisaPeriodMutation = ({ onDone, onFailed }: IMisaClosingEvents) => {
   const queryClient = useQueryClient();
@@ -37,7 +38,7 @@ export const useCloseMisaPeriodMutation = ({ onDone, onFailed }: IMisaClosingEve
     },
     onError: (error) => {
       onFailed?.(error);
-      if (isMisaEntryOutdated(error)) void readAgain();
+      if (isMisaEntryOutdated(error) || isAnswerLost(error)) void readAgain();
     },
   });
 };

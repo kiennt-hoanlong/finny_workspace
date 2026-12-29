@@ -1,4 +1,9 @@
-import { composePermissionCode, EAuditModule, EPermissionAction } from '@finny/shared';
+import {
+  composePermissionCode,
+  EApiErrorCode,
+  EAuditModule,
+  EPermissionAction,
+} from '@finny/shared';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
@@ -125,6 +130,33 @@ describe('MisaClosingButton (UC 4.19 bước 1)', () => {
     await findToast('Đã chốt version MISA kỳ 01/2027: 3 bút toán, để lại 3 bút toán');
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(read).toHaveBeenCalledTimes(2);
+  });
+
+  it.each([
+    [
+      'the list was behind (4a)',
+      409,
+      { code: EApiErrorCode.MisaEntryHandled },
+      'Việc này vừa được người khác làm. Hãy tải lại trang',
+    ],
+    [
+      'no answer tells whether it was done',
+      504,
+      {},
+      'Máy chủ phản hồi quá lâu. Thao tác có thể đã được thực hiện: hãy kiểm tra lại trước khi thử lần nữa.',
+    ],
+  ])('stays open and reads the journal again: %s', async (_, status, body, sentence) => {
+    const read = answerJournal();
+    server.use(http.post('*/misa-closings', () => HttpResponse.json(body, { status })));
+    renderButton();
+
+    const dialog = await openDialog();
+    await within(dialog).findByRole('table');
+    await pressIn(dialog, CLOSE);
+
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent(sentence);
+    await waitFor(() => expect(read).toHaveBeenCalledTimes(2));
+    expect(dialog).toBeInTheDocument();
   });
 
   it('lists anew each time it opens, without the marks of before (4a)', async () => {

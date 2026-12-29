@@ -6,7 +6,12 @@
   overflow-y: auto;
 }
 
-.dialog > * {
+/* What the form holds is laid out by the dialog. */
+.form {
+  display: contents;
+}
+
+.form > * {
   flex-shrink: 0;
 }
 
@@ -22,7 +27,7 @@
 }
 
 /* On a low screen a header and a row stay, and the dialog itself scrolls. */
-.dialog > .list {
+.form > .list {
   flex-shrink: 1;
   min-height: 5rem;
   overflow: auto;

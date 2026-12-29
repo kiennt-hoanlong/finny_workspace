@@ -2,7 +2,7 @@ import { EApiErrorCode } from '@finny/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { journalEntryKeys } from '@/features/journal';
-import { hasErrorCode, refreshAfterWrite } from '@/lib';
+import { hasErrorCode, isAnswerLost, refreshAfterWrite } from '@/lib';
 
 import { editMisaEntry, getMisaEntry, keepMisaEntry, takeOriginalEntry } from './api';
 import { isMisaEntryOutdated } from './outdated';
@@ -34,7 +34,7 @@ interface IMisaEntryWriteEvents<TData> {
   /** Once the entries are read again. */
   onDone: (data: TData) => void;
   onFailed?: (error: Error) => void;
-  /** After a refusal: the entry has left the MISA version since the page read it. */
+  /** After a failure: the entry has left the MISA version since the page read it. */
   onGone?: () => void;
 }
 
@@ -46,8 +46,9 @@ interface IMisaEntryWrite<TVariables, TData> extends IMisaEntryWriteEvents<TData
 
 /**
  * A write on an entry of the MISA version, then the entries read again: also after a refusal that
- * says the page is behind. An entry out of the MISA version is not: its page would answer that there
- * is no such entry, over the sentence of the write.
+ * says the page is behind, and when no answer tells whether it was carried out. An entry out of the
+ * MISA version is not: its page would answer that there is no such entry, over the sentence of the
+ * write.
  */
 const useMisaEntryWrite = <TVariables extends { id: string }, TData>({
   mutationFn,
@@ -63,7 +64,7 @@ const useMisaEntryWrite = <TVariables extends { id: string }, TData>({
       [journalEntryKeys.all],
       isGone ? misaEntryKeys.entry(id) : undefined,
     );
-  const readAfterRefusal = async (id: string): Promise<void> => {
+  const readAfterFailure = async (id: string): Promise<void> => {
     const isGone = await isOutOfVersion(id);
     await readAgain(id, isGone);
     if (isGone) onGone?.();
@@ -77,7 +78,7 @@ const useMisaEntryWrite = <TVariables extends { id: string }, TData>({
     },
     onError: (error, { id }) => {
       onFailed?.(error);
-      if (isMisaEntryOutdated(error)) void readAfterRefusal(id);
+      if (isMisaEntryOutdated(error) || isAnswerLost(error)) void readAfterFailure(id);
     },
   });
 };

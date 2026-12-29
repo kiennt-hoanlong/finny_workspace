@@ -283,6 +283,13 @@ describe('MisaClosingDialog (UC 4.19)', () => {
       [],
       'Chốt version MISA không thành công, dữ liệu chưa thay đổi. Hãy thử lại',
     ],
+    [
+      'the log could not be written, so nothing was (FIN-21)',
+      500,
+      EApiErrorCode.AuditLogWriteFailed,
+      [],
+      'Không ghi được nhật ký nên thao tác chưa được thực hiện. Hãy thử lại',
+    ],
     ['3a, from the server', 422, EApiErrorCode.MisaClosingNothingToClose, [], NOTHING],
     ['3b, from the server', 409, EApiErrorCode.MisaEntryNeedsReview, [], NEEDS_REVIEW],
   ])(
@@ -301,6 +308,17 @@ describe('MisaClosingDialog (UC 4.19)', () => {
       expect(asked).toEqual(['ap-2027-01']);
     },
   );
+
+  it('gives the focus back to the button once the closing is refused', async () => {
+    refuse(500, EApiErrorCode.Internal);
+    renderDialog();
+
+    await findBox('BT-2027-00001');
+    await press(CLOSE);
+
+    await screen.findByRole('alert');
+    expect(screen.getByRole('button', { name: CLOSE })).toHaveFocus();
+  });
 
   it('does not speak of "Lưu" when Finny cannot be reached: nothing typed is lost', async () => {
     server.use(http.post('*/misa-closings', () => HttpResponse.error()));
@@ -327,6 +345,7 @@ describe('MisaClosingDialog (UC 4.19)', () => {
     expect(screen.getByText('Chốt 60 bút toán, để lại 0 bút toán')).toBeInTheDocument();
     await press('Xem thêm');
     expect(screen.getAllByRole('checkbox')).toHaveLength(60);
+    expect(await findBox('BT-2027-1150')).toHaveFocus();
     expect(screen.queryByRole('button', { name: 'Xem thêm' })).not.toBeInTheDocument();
     await press(CLOSE);
 
@@ -391,14 +410,27 @@ describe('MisaClosingDialog (UC 4.19)', () => {
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 
-  it('takes no Enter for a press of the button: nothing undoes a closing', async () => {
+  it('takes Enter on a box for a press of the button (FIN-01 mục 6 dòng 19 f)', async () => {
     const sent = answerClosing();
     renderDialog();
 
-    const box = await findBox('BT-2027-00001');
+    const box = await findBox('BT-2027-00011');
     box.focus();
     await userEvent.keyboard('{Enter}');
 
+    await findToast('Đã chốt version MISA kỳ 01/2027: 3 bút toán, để lại 3 bút toán');
+    expect(sent).toHaveLength(1);
+  });
+
+  it('opens the list of periods on Enter, and closes nothing', async () => {
+    const sent = answerClosing();
+    renderDialog();
+
+    await findBox('BT-2027-00001');
+    screen.getByRole('combobox', { name: 'Kỳ' }).focus();
+    await userEvent.keyboard('{Enter}');
+
+    expect(screen.getByRole('option', { name: '12/2026' })).toBeInTheDocument();
     expect(sent).toEqual([]);
   });
 

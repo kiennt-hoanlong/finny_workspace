@@ -144,38 +144,48 @@ describe('EditMisaEntryPage', () => {
   });
 });
 
-describe('a choice refused because someone else chose first (UC 4.20, 3c)', () => {
-  const HANDLED = 'Việc này vừa được người khác làm. Hãy tải lại trang';
+/** Presses "Lấy theo version gốc", answered by `failure`; the entry then reads as `answer` says. */
+const chooseInVain = async (failure: { status: number; body: object }, answer: RequestHandler) => {
+  const app = await renderAt(
+    misaEntryPath('je-1'),
+    AMEND,
+    answerEntry(200, orphanMisaEntryDetailFixture),
+    http.post(`${MISA_URL}/take-original`, () => {
+      server.use(answer);
+      return HttpResponse.json(failure.body, { status: failure.status });
+    }),
+  );
+  await userEvent.click(await screen.findByRole('button', { name: 'Lấy theo version gốc' }));
+  return app;
+};
 
-  /** Presses "Lấy theo version gốc", refused; from then on the entry reads as `answer` says. */
-  const chooseTooLate = async (answer: RequestHandler) => {
-    const app = await renderAt(
-      misaEntryPath('je-1'),
-      AMEND,
-      answerEntry(200, orphanMisaEntryDetailFixture),
-      http.post(`${MISA_URL}/take-original`, () => {
-        server.use(answer);
-        return HttpResponse.json({ code: EApiErrorCode.MisaEntryHandled }, { status: 409 });
-      }),
-    );
-    await userEvent.click(await screen.findByRole('button', { name: 'Lấy theo version gốc' }));
-    return app;
-  };
-
-  it('leads to the list when that took the entry out, and says no other sentence', async () => {
-    const { router } = await chooseTooLate(answerEntry(404, GONE));
+describe.each([
+  {
+    name: 'refused because someone else chose first (UC 4.20, 3c)',
+    failure: { status: 409, body: { code: EApiErrorCode.MisaEntryHandled } },
+    sentence: 'Việc này vừa được người khác làm. Hãy tải lại trang',
+  },
+  {
+    name: 'that got no answer in time, and may have been carried out',
+    failure: { status: 504, body: {} },
+    sentence:
+      'Máy chủ phản hồi quá lâu. Thao tác có thể đã được thực hiện: hãy kiểm tra lại trước khi thử lần nữa.',
+  },
+])('a choice $name', ({ failure, sentence }) => {
+  it('leads to the list when the entry is out, and says no other sentence', async () => {
+    const { router } = await chooseInVain(failure, answerEntry(404, GONE));
 
     await waitFor(() =>
       expect(router.state.location.pathname + router.state.location.search).toBe(LIST),
     );
-    await findToast(HANDLED);
+    await findToast(sentence);
     expect(screen.queryByText(/^Không tìm thấy bút toán/)).not.toBeInTheDocument();
   });
 
   it('shows what became of the entry when it is still there', async () => {
-    const { router } = await chooseTooLate(answerEntry(200, misaEntryDetailFixture));
+    const { router } = await chooseInVain(failure, answerEntry(200, misaEntryDetailFixture));
 
-    await findToast(HANDLED);
+    await findToast(sentence);
     await waitFor(() =>
       expect(screen.queryByRole('button', { name: 'Lấy theo version gốc' })).toBeNull(),
     );
