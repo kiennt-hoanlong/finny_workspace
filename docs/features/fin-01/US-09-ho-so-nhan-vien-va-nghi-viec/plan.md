@@ -307,3 +307,7 @@ BA trả lời issue #129 ở finny-tai-lieu-ba (25/12/2026): cả năm màn L�
 - Tab của hồ sơ dùng `RecordHistoryPanel` của `features/record-history` như người dùng, vai trò (US-06, US-08): hai ô ngày, bảng năm cột, hai câu trống, câu khoảng ngày ngược và ngày sai, khung lỗi có nút Tải lại, `limit` 20 và `upTo` từ trang hai. Phần riêng của màn chỉ còn cách viết một dòng (`features/employee/history-format.ts`).
 - Tab Lịch sử thay đổi chỉ đọc API khi được mở, và đọc lại mỗi lần mở; thẻ Thông tin chung ẩn hẳn khi sang tab lịch sử (`.column[hidden]`).
 - Backend không đổi: route đã nhận `page`, `limit`, `upTo`. Thêm test e2e đọc 45 mốc trong lúc có người sửa (`test/support/history.ts`).
+
+## Hồ sơ vừa bị người khác xóa (MSG-CHUNG-10)
+
+Làm chung với phòng ban; cách làm và bảng ảnh hưởng ở mục cùng tên trong plan của US-07. Case R82, R83.

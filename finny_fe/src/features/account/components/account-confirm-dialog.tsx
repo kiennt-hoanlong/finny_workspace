@@ -1,6 +1,7 @@
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 
+import { useFocusAfterSend } from '@/lib';
 import {
   Button,
   Callout,
@@ -44,6 +45,7 @@ export const AccountConfirmDialog = ({
   const { t } = useTranslation('account');
   const errorText = useAccountErrorText();
   const ledgerPath = findLedgerPath(findBalanceRefusal(error));
+  useFocusAfterSend(isPending);
 
   return (
     <Dialog open onOpenChange={onClose}>

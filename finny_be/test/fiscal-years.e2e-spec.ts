@@ -638,10 +638,8 @@ describe('FIN-02 UC 4.3: fiscal years and periods', () => {
       });
 
       const editor = group.people.chiefAccountant;
-      const roles = await app.prisma.userCompanyRole.findMany({
-        where: { userId: editor.id, companyId: group.hoanLong.id },
-      });
-      const role = roles.length === 1 ? (roles[0]?.role ?? '') : '';
+      // They hold both accounting roles: the first in the order of FIN-01 QT-24 a is named.
+      const role = CompanyRole.ACCOUNTANT;
       const isoMoment = expect.stringMatching(
         /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/,
       ) as string;

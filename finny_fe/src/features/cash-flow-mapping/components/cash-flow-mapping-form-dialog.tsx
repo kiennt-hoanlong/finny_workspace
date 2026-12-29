@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { LeaveFormQuestion, ReadGateDialog } from '@/features/approval';
-import { useFormLeave, useKeptRead } from '@/lib';
+import { useFocusAfterSend, useFormLeave, useKeptRead } from '@/lib';
 import {
   Button,
   Callout,
@@ -62,6 +62,7 @@ const CashFlowMappingForm = ({ row, choices, onClose, onSaved }: ICashFlowMappin
   // Read during render: react-hook-form only tracks the parts of formState read here.
   const { isDirty } = form.formState;
   const leaving = useFormLeave({ isDirty, onClose });
+  useFocusAfterSend(save.isPending);
 
   const handleSave = (input: ICashFlowMappingInput): void => {
     setSentValues(form.getValues());

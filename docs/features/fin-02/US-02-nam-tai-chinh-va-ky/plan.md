@@ -29,7 +29,7 @@
 - `apiClient` nhận `timeoutMs` cho riêng một lời gọi; tải tệp chờ 120 giây, các lời gọi khác giữ 20 giây. Chặng từ server của frontend tới backend vẫn 15 giây, tính sau khi đã đọc xong thân lệnh.
 - Tệp tải về luôn là `application/octet-stream` kèm tên gốc ở thuộc tính `download`, không mở trong trình duyệt.
 - Khác câu BA chốt, do app chưa có cơ chế: câu báo khi xong hiện bằng khung thông báo trên danh sách (như Hệ thống tài khoản), chưa phải ở góc màn hình 5 giây.
-- Câu "năm vừa bị người khác đổi hoặc xóa" lấy tên người, vai trò và giờ từ dòng nhật ký mới nhất của năm. Người giữ nhiều vai trò hoặc không giữ vai trò nào thì câu bỏ phần vai trò (chưa có luật chọn một vai trò để hiện).
+- Câu "năm vừa bị người khác đổi hoặc xóa" lấy tên người, vai trò và giờ từ dòng nhật ký mới nhất của năm. Vai trò là vai trò cho quyền làm việc đó lúc lưu, đứng trước theo QT-24 a khi có nhiều (từ 29/12/2026); không tìm ra thì câu bỏ phần vai trò.
 - Ô tệp báo cáo chỉ bật khi đã có ngày phát hành (backend từ chối tệp báo cáo không kèm ngày).
 - Chưa làm (reviewer nêu, mức nhỏ): bảng tệp chưa có cột mục đích, nên tệp tải qua đường của năm tài chính có thể được chính người đó gắn làm giấy tờ ngân hàng; thân lệnh 28 MB được đọc trước khi kiểm đăng nhập, như đường nhập đối tác; nhãn "Pháp nhân" giữ theo Figma và phần còn lại của app dù đặc tả mới ghi "Công ty".
 - Issue #15 và #16 (BA trả lời 17/12/2026): xóa năm đầu khi còn năm sau thì kỳ đầu tiên về kỳ 1 của năm còn lại (H17, việc 8); dòng mô tả hộp thoại Sửa và cột Ghi chú của kỳ (E15, E16, việc 11, 12). Phần cần bút toán của hai câu trả lời này chờ FIN-13.

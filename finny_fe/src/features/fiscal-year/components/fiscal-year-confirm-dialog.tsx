@@ -1,3 +1,4 @@
+import { useFocusAfterSend } from '@/lib';
 import { Button, Callout, Dialog, DialogFooter, DialogHeader, DialogTitle } from '@mindra-ui';
 
 interface IFiscalYearConfirmDialogProps {
@@ -29,23 +30,27 @@ export const FiscalYearConfirmDialog = ({
   errorText,
   onConfirm,
   onCancel,
-}: IFiscalYearConfirmDialogProps) => (
-  <Dialog onOpenChange={onCancel} open={isOpen}>
-    <DialogHeader>
-      <DialogTitle>{question}</DialogTitle>
-    </DialogHeader>
-    {errorText ? <Callout title={errorText} tone="destructive" /> : null}
-    <DialogFooter>
-      <Button onClick={onCancel} variant="outline">
-        {cancelLabel}
-      </Button>
-      <Button
-        disabled={isPending}
-        onClick={onConfirm}
-        variant={isDestructive ? 'destructive' : 'default'}
-      >
-        {confirmLabel}
-      </Button>
-    </DialogFooter>
-  </Dialog>
-);
+}: IFiscalYearConfirmDialogProps) => {
+  useFocusAfterSend(isPending);
+
+  return (
+    <Dialog onOpenChange={onCancel} open={isOpen}>
+      <DialogHeader>
+        <DialogTitle>{question}</DialogTitle>
+      </DialogHeader>
+      {errorText ? <Callout title={errorText} tone="destructive" /> : null}
+      <DialogFooter>
+        <Button onClick={onCancel} variant="outline">
+          {cancelLabel}
+        </Button>
+        <Button
+          disabled={isPending}
+          onClick={onConfirm}
+          variant={isDestructive ? 'destructive' : 'default'}
+        >
+          {confirmLabel}
+        </Button>
+      </DialogFooter>
+    </Dialog>
+  );
+};

@@ -216,6 +216,57 @@ describe('employee pages (FIN-01 UC 4.8)', () => {
     ).toBeInTheDocument();
   });
 
+  describe('a record deleted by someone else since the page was opened (R82, MSG-CHUNG-10)', () => {
+    const REMOVED_TEXT =
+      'Hồ sơ nhân viên NV012 đã được Trần Thị Hoa, Nhân sự, xóa lúc 10:05 12/01/2027. Hãy tải lại trang';
+    const answerRemoved = (role = 'HR') =>
+      HttpResponse.json(
+        {
+          code: EApiErrorCode.EmployeeRemoved,
+          mentions: ['NV012', 'Trần Thị Hoa', role, '2027-01-12T03:05:00.000Z'],
+        },
+        { status: 409 },
+      );
+
+    it('says so over "Sửa", and keeps what was typed', async () => {
+      server.use(http.patch('*/api/backend/employees/:id', () => answerRemoved()));
+      renderApp(RECORD);
+      await press('Sửa');
+      const title = await screen.findByLabelText('Chức danh');
+      await userEvent.type(title, ' 2');
+      await press('Lưu');
+
+      expect(await screen.findByText(REMOVED_TEXT)).toBeInTheDocument();
+      expect(title).toHaveValue(`${employeeDetailFixture.jobTitle} 2`);
+    });
+
+    it('says so when a resignation is saved', async () => {
+      server.use(http.post('*/api/backend/employees/:id/resignation', () => answerRemoved()));
+      renderApp(RECORD);
+      await press('Ghi nhận nghỉ việc');
+      await userEvent.type(await screen.findByLabelText('Ngày nghỉ việc'), '20/01/2027');
+      await press('Lưu');
+
+      expect(await screen.findByText(REMOVED_TEXT)).toBeInTheDocument();
+    });
+
+    it('says so above the page as soon as "Xóa" is refused, without a role', async () => {
+      server.use(http.delete('*/api/backend/employees/:id', () => answerRemoved('')));
+      renderApp(RECORD);
+      await press('Xóa');
+
+      expect(
+        await screen.findByText(
+          'Hồ sơ nhân viên NV012 đã được Trần Thị Hoa xóa lúc 10:05 12/01/2027. Hãy tải lại trang',
+        ),
+      ).toBeInTheDocument();
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+
+      await press('Sửa');
+      expect(screen.queryByText(/xóa lúc/)).not.toBeInTheDocument();
+    });
+  });
+
   it('shows the history in its card, the numbers as masked by the backend (Figma 739:103059)', async () => {
     const changes = [
       composeHistoryEntry({ change: ERecordHistoryChange.Resigned }),

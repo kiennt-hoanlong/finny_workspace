@@ -111,6 +111,14 @@ const EMPLOYEES_LEFT =
   'Phòng ban Bộ phận QC còn 3 nhân viên đang làm việc. Hãy vào màn hình Nhân viên, chuyển họ sang phòng ban khác trước khi ngừng dùng';
 const HEAD_LEFT = 'Phòng ban Bộ phận QC còn trưởng phòng. Hãy bỏ trưởng phòng trước khi ngừng dùng';
 
+/** MSG-CHUNG-10: what the backend answers on a department deleted since the page was opened. */
+const REMOVED = {
+  code: EApiErrorCode.DepartmentRemoved,
+  mentions: ['QC', 'Trần Thị Hoa', 'HR', '2027-01-12T03:05:00.000Z'],
+};
+const REMOVED_TEXT =
+  'Phòng ban QC đã được Trần Thị Hoa, Nhân sự, xóa lúc 10:05 12/01/2027. Hãy tải lại trang';
+
 describe('department page, UC 4.7 as specified', () => {
   beforeAll(stubModalDialogs);
 
@@ -322,6 +330,160 @@ describe('department page, UC 4.7 as specified', () => {
       expect(await screen.findByRole('dialog')).toHaveTextContent(
         /^Stop using department Bộ phận QC\? ?It will no longer be offered on new records and vouchersNoStop using$/,
       );
+    });
+  });
+
+  it.each([
+    [true, 'says the administrators were told'],
+    [false, 'says no more than "Đã lưu"'],
+  ])('US-07 H74 after a save, isHeadWithoutRoleReported %s, %s', async (isReported) => {
+    server.use(
+      http.patch('*/api/backend/departments/:id', () =>
+        HttpResponse.json({
+          ...departmentTreeFixture.rows[0],
+          code: 'QC',
+          isHeadWithoutRoleReported: isReported,
+        }),
+      ),
+    );
+    renderPage('?department=d-qc');
+    await findRows();
+    await press('Sửa');
+    await userEvent.type(await screen.findByLabelText('Tên phòng ban'), ' 2');
+    await press('Lưu');
+
+    expect(await screen.findByText('Đã lưu phòng ban QC')).toBeInTheDocument();
+    const told = screen.queryByText(
+      'Người này chưa giữ vai trò Quản lý ở pháp nhân này nên phiếu của phòng ban sẽ do Tổng giám đốc duyệt. Hệ thống đã báo quản trị viên',
+    );
+    expect(told !== null).toBe(isReported);
+  });
+
+  it('US-07 H74 says so after an add too', async () => {
+    server.use(
+      http.post('*/api/backend/departments', () =>
+        HttpResponse.json(
+          { ...departmentTreeFixture.rows[0], code: 'UD', isHeadWithoutRoleReported: true },
+          { status: 201 },
+        ),
+      ),
+    );
+    renderPage();
+    await findRows();
+    await press('Thêm phòng ban');
+    await userEvent.type(await screen.findByLabelText('Mã phòng ban'), 'UD');
+    await userEvent.type(screen.getByLabelText('Tên phòng ban'), 'Phòng Ứng dụng');
+    await press('Lưu');
+
+    expect(await screen.findByText('Đã lưu phòng ban UD')).toBeInTheDocument();
+    expect(screen.getByText(/Hệ thống đã báo quản trị viên$/)).toBeInTheDocument();
+  });
+
+  describe('a department deleted by someone else since the page was opened (MSG-CHUNG-10)', () => {
+    it('US-07 R72 says so as soon as "Sửa" is pressed', async () => {
+      server.use(
+        http.get('*/api/backend/departments/:id/form-options', () =>
+          HttpResponse.json(REMOVED, { status: 409 }),
+        ),
+      );
+      renderPage('?department=d-qc');
+      await findRows();
+      await press('Sửa');
+
+      const dialog = await screen.findByRole('dialog', { name: 'Sửa phòng ban QC' });
+      expect(await within(dialog).findByText(REMOVED_TEXT)).toBeInTheDocument();
+      expect(within(dialog).queryByRole('button', { name: 'Lưu' })).not.toBeInTheDocument();
+      await userEvent.click(within(dialog).getByRole('button', { name: 'Hủy' }));
+      expect(screen.getByRole('table')).toBeInTheDocument();
+    });
+
+    it('US-07 R72 says so over the form, which stays, when what it chooses from is read again', async () => {
+      const queryClient = renderPage('?department=d-qc');
+      await findRows();
+      await press('Sửa');
+      await userEvent.type(await screen.findByLabelText('Tên phòng ban'), ' 2');
+      const read = vi.fn<() => void>();
+      server.use(
+        http.get('*/api/backend/departments/:id/form-options', () => {
+          read();
+          return HttpResponse.json(REMOVED, { status: 409 });
+        }),
+      );
+      await queryClient.refetchQueries({ queryKey: ['departments', 'detail'] });
+
+      expect(read).toHaveBeenCalled();
+      expect(await screen.findByText(REMOVED_TEXT)).toBeInTheDocument();
+      expect(screen.getByLabelText('Tên phòng ban')).toHaveValue('Bộ phận QC 2');
+    });
+
+    it('US-07 R72 says so when "Sửa" is pressed again, its choices read before', async () => {
+      renderPage('?department=d-qc');
+      await findRows();
+      await press('Sửa');
+      await screen.findByLabelText('Tên phòng ban');
+      await press('Hủy');
+      server.use(
+        http.get('*/api/backend/departments/:id/form-options', () =>
+          HttpResponse.json(REMOVED, { status: 409 }),
+        ),
+      );
+      await press('Sửa');
+
+      expect(await screen.findByText(REMOVED_TEXT)).toBeInTheDocument();
+    });
+
+    it('US-07 R72 names who and when over "Sửa phòng ban", and keeps what was typed', async () => {
+      server.use(
+        http.patch('*/api/backend/departments/:id', () =>
+          HttpResponse.json(REMOVED, { status: 409 }),
+        ),
+      );
+      renderPage('?department=d-qc');
+      await findRows();
+      await press('Sửa');
+      const dialog = await screen.findByRole('dialog');
+      const name = await within(dialog).findByLabelText('Tên phòng ban');
+      await userEvent.type(name, ' 2');
+      await press('Lưu');
+
+      expect(await within(dialog).findByText(REMOVED_TEXT)).toBeInTheDocument();
+      expect(name).toHaveValue('Bộ phận QC 2');
+    });
+
+    it.each([
+      ['deactivate/checks', 'd-qc', ['Ngừng dùng']],
+      ['deactivate', 'd-qc', ['Ngừng dùng', 'Ngừng dùng']],
+      ['reactivate', 'd-kd', ['Dùng lại']],
+    ])('US-07 R72 says so when %s is refused', async (path, id, [button = '', confirm]) => {
+      refuse(path, REMOVED);
+      renderPage(`?department=${id}`);
+      await findRows();
+      await press(button);
+      if (confirm) await answer(confirm);
+
+      expect(await screen.findByText(REMOVED_TEXT)).toBeInTheDocument();
+    });
+
+    it.each([
+      ['with their role', REMOVED.mentions, REMOVED_TEXT],
+      [
+        'without a role here',
+        ['QC', 'Trần Thị Hoa', '', '2027-01-12T03:05:00.000Z'],
+        'Phòng ban QC đã được Trần Thị Hoa xóa lúc 10:05 12/01/2027. Hãy tải lại trang',
+      ],
+      ['when nobody is named', [], 'Dữ liệu đã được người khác thay đổi. Hãy tải lại trang'],
+    ])('US-07 R72 says so when a delete is refused, %s', async (_case, mentions, sentence) => {
+      server.use(
+        http.delete('*/api/backend/departments/:id', () =>
+          HttpResponse.json({ ...REMOVED, mentions }, { status: 409 }),
+        ),
+      );
+      renderPage('?department=d-kd');
+      await findRows();
+      await press('Xóa');
+      await answer('Xóa');
+
+      expect(await screen.findByText(sentence)).toBeInTheDocument();
     });
   });
 
