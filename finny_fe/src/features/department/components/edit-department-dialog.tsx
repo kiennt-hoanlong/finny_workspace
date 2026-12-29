@@ -1,11 +1,12 @@
 import { useState } from 'react';
 
+import { EApiErrorCode } from '@finny/shared';
 import { useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 
 import { LeaveFormQuestion, ReadGateDialog } from '@/features/approval';
 import { getCompanyShortName, useSessionQuery } from '@/features/auth';
-import { getErrorTextKey, useFormLeave, useKeptRead } from '@/lib';
+import { getErrorTextKey, hasErrorCode, useFormLeave, useKeptRead } from '@/lib';
 import {
   Button,
   Callout,
@@ -129,27 +130,45 @@ const EditDepartmentContent = ({
   const { t } = useTranslation(['department', 'common']);
   const query = useDepartmentEditOptionsQuery(department.id);
   // Read once, they stay: reading them again must not take away what was typed.
-  const options = useKeptRead(query, { isKeptWhenRefused: true });
-  const getRemovedText = useDepartmentRemovedText();
+  const options = useKeptRead(query, {
+    isKeptWhenRefused: true,
+    isToldByScreen: (error) => hasErrorCode(error, EApiErrorCode.DepartmentRemoved),
+  });
+  const removedText = useDepartmentRemovedText()(query.error);
+  const title = t('form.editTitle', { code: department.code });
 
   if (options.data)
     return (
       <EditDepartmentForm
         department={department}
         options={options.data}
-        removedText={getRemovedText(query.error)}
+        removedText={removedText}
         {...props}
       />
     );
+  // Gone for good: there is nothing to read again.
+  if (removedText) {
+    return (
+      <Dialog open className={styles.dialog} onOpenChange={props.onClose}>
+        <DialogHeader>
+          <DialogTitle>{title}</DialogTitle>
+        </DialogHeader>
+        <Callout className={styles.wrapText} title={removedText} tone="destructive" />
+        <DialogFooter className={styles.dialogFooter}>
+          <Button onClick={props.onClose} type="button" variant="outline">
+            {t('form.cancel')}
+          </Button>
+        </DialogFooter>
+      </Dialog>
+    );
+  }
   return (
     <ReadGateDialog
       closeLabel={t('form.cancel')}
+      describeError={(error) => t(getErrorTextKey(error), { ns: 'common' })}
       onClose={props.onClose}
       reads={[options]}
-      title={t('form.editTitle', { code: department.code })}
-      describeError={(error) =>
-        getRemovedText(error) ?? t(getErrorTextKey(error), { ns: 'common' })
-      }
+      title={title}
     />
   );
 };

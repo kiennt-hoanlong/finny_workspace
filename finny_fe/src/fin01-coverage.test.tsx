@@ -446,10 +446,46 @@ describe('a department deleted by someone else while it is edited (TC-07 R46)', 
 
     expect(form).toBeInTheDocument();
     expect(name).toHaveValue('Bộ phận QC mới');
+    // Said in the form, and nowhere else: reading again cannot bring the department back.
+    expect(await within(form).findByRole('alert')).toHaveTextContent(REMOVED_TEXT);
+    expect(screen.queryByText('Đã có lỗi xảy ra')).not.toBeInTheDocument();
     await press('Lưu', form);
     await waitFor(() => expect(patch).toHaveBeenCalledOnce());
     expect(await within(form).findByRole('alert')).toHaveTextContent(REMOVED_TEXT);
     expect(name).toHaveValue('Bộ phận QC mới');
+  });
+});
+
+describe('"Sửa" of a department deleted by someone else (TC-07 R46)', () => {
+  const open = async (code: EApiErrorCode, mentions: string[] = []): Promise<HTMLElement> => {
+    server.use(
+      http.get('*/api/backend/departments/:id/form-options', () =>
+        HttpResponse.json({ code, mentions }, { status: 409 }),
+      ),
+    );
+    openPage('/system/departments?department=d-qc');
+    await press('Sửa');
+    const dialog = await findDialog('Sửa phòng ban QC');
+    await within(dialog).findByRole('alert');
+    return dialog;
+  };
+
+  it('says so with a way out only: "Tải lại" could never work', async () => {
+    const mentions = ['QC', 'Trần Thị Hoa', 'HR', '2027-01-12T03:05:00.000Z'];
+    const dialog = await open(EApiErrorCode.DepartmentRemoved, mentions);
+
+    expect(within(dialog).getByRole('alert')).toHaveTextContent(/^Phòng ban QC đã được/);
+    expect(within(dialog).getAllByRole('button')).toEqual([
+      within(dialog).getByRole('button', { name: 'Hủy' }),
+    ]);
+    await userEvent.keyboard('{Escape}');
+    await noDialog();
+  });
+
+  it('keeps "Tải lại" for any other failure', async () => {
+    const dialog = await open(EApiErrorCode.Conflict);
+
+    expect(within(dialog).getByRole('button', { name: 'Tải lại' })).toBeInTheDocument();
   });
 });
 
