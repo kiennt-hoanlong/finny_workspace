@@ -52,6 +52,7 @@ import {
   amendedOf,
   amendedSchema,
   correctionsApi,
+  evidenceOf,
   reversalOf,
   reversedSchema,
 } from './support/journal-corrections';
@@ -1033,13 +1034,30 @@ describe('Journal entries: corrections after posting (e2e)', () => {
 
     it('only lets a reversal left as a draft before v0.4.0 be deleted, then the entry be reversed', async () => {
       const entry = await postEntry(consultingLines(books));
-      const saved = await api.create(entryOf(books, consultingLines(books)));
+      const basis = await storeEvidence(app, books.company.id, corrector.userId);
+      const asked = reversalOf(entry, basis.id);
+      const key = randomUUID();
+      const { postingDate, reversalBasis } = asked;
+      const saved = await api.create(
+        entryOf(books, consultingLines(books), {
+          postingDate,
+          documentDate: postingDate,
+          attachments: [
+            { ...evidenceOf(basis.id), purpose: EJournalAttachmentPurpose.ReversalBasis },
+          ],
+        }),
+      );
       const { entry: draft } = savedJournalEntrySchema.parse(saved.data);
+      // As the version before made it, for the very request sent again below.
       await app.prisma.journalEntry.update({
         where: { id: draft.id },
-        data: { kind: 'REVERSAL', reversesEntryId: entry.id, reversalBasis: 'Biên bản số 12' },
+        data: {
+          kind: 'REVERSAL',
+          reversesEntryId: entry.id,
+          reversalBasis,
+          idempotencyKey: key,
+        },
       });
-      const basis = await storeEvidence(app, books.company.id, corrector.userId);
 
       const detail = journalEntryDetailSchema.parse((await api.read(draft.id)).data);
       const changed = await api.update(draft.id, {
@@ -1062,7 +1080,7 @@ describe('Journal entries: corrections after posting (e2e)', () => {
           params: { reversalEntryId: draft.id },
         },
       ]);
-      const blocked = await g3.reverse(entry.id, reversalOf(entry, basis.id));
+      const blocked = await g3.reverse(entry.id, asked, key);
       expect(blocked.status).toBe(409);
       expect(issuesRefusalSchema.parse(blocked.body)).toMatchObject({
         code: EApiErrorCode.JournalEntryAmendBlocked,
@@ -1070,7 +1088,7 @@ describe('Journal entries: corrections after posting (e2e)', () => {
       });
 
       expect((await api.remove(draft.id, draft.version)).status).toBe(204);
-      expect((await g3.reverse(entry.id, reversalOf(entry, basis.id))).status).toBe(201);
+      expect((await g3.reverse(entry.id, asked, key)).status).toBe(201);
     });
 
     it('keeps the last file of the basis on a reversal', async () => {

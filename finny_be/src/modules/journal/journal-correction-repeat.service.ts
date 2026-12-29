@@ -90,9 +90,9 @@ export class JournalCorrectionRepeatService {
   }
 
   /**
-   * "Ghi đảo": the id of the reversal in force, known by the key it was made under, whatever became
-   * of the original since, or as the last change of the original. Either way it answers only what it
-   * was made from: with a box changed before it is sent again, the request is another one.
+   * "Ghi đảo": the id of the posted reversal, known by the key it was made under, whatever became of
+   * the original since, or as the last change of the original. Either way it answers only what it was
+   * made from: with a box changed before it is sent again, the request is another one.
    */
   async findReversal(
     tx: TTx,
@@ -103,7 +103,7 @@ export class JournalCorrectionRepeatService {
     const made = await tx.journalEntry.findFirst({
       where: {
         reversesEntryId: original.id,
-        status: { not: EJournalEntryStatus.Cancelled },
+        status: EJournalEntryStatus.Posted,
         createdById: actorId,
       },
       select: {
