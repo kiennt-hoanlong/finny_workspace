@@ -48,9 +48,10 @@ interface IDollarRow extends IRow {
 const CENTS_PER_UNIT = 10 ** FOREIGN_AMOUNT_DECIMALS;
 /** An exchange difference is booked there, and so is the interest of a loan or a deposit. */
 const EXCHANGE_ACCOUNTS = ['515', '635'];
-/** What interest is paid beside: the costs of the bank, the VAT on them, interest accrued before. */
-const BESIDE_INTEREST = ['6', '8', '133', '335'];
-const TAX_ACCOUNTS = ['333'];
+/** What interest comes beside as a rule: costs, revenue, their VAT, what is accrued or deferred. */
+const BESIDE_INTEREST = ['5', '6', '7', '8', '133', '3331', '335', '3387'];
+/** Taxes on income, 33382 for that of a foreign lender: held back from what is paid. */
+const HELD_BACK_ACCOUNTS = ['3334', '3335', '3338'];
 /** How far apart the rates of an entry are as a rule. */
 const RATE_SPREAD = 0.05;
 /** The same for a debt of some years ago, or a currency less steady than the dollar. */
@@ -142,26 +143,35 @@ const takeDong = (legs: readonly ILeg[], amountOf: (leg: ILeg) => number): IRow[
 
 const leftOf = ({ left }: ILeg): number => left;
 
-/**
- * Rows in dong alone between lines of the two sides, as far as both have dong left. Two lines with
- * the same left answer each other, as the two sides of the VAT on an import do.
- */
-const crossDong = (own: readonly ILeg[], others: readonly ILeg[]): IRow[] => {
-  const equals = own.flatMap((leg) => {
-    const other = others.find(({ left }) => left > 0 && left === leg.left);
-    return other ? takeDong([leg, other], leftOf) : [];
-  });
-  const both = Math.min(totalOf(own, 'left'), totalOf(others, 'left'));
-  const parts = new Map([own, others].flatMap((legs) => shareOut(both, legs, 'left')));
-  return [...equals, ...takeDong([...own, ...others], (leg) => parts.get(leg) ?? 0)];
-};
-
 /** Every choice of the lines, that of none of them first. */
 const listChoices = (legs: readonly ILeg[]): ILeg[][] =>
   legs.reduce<ILeg[][]>(
     (choices, leg) => [...choices, ...choices.map((choice) => [...choice, leg])],
     [[]],
   );
+
+/** A line and those of the other side that add up to it: a fund, and a fee with its VAT. */
+const matchSums = (own: readonly ILeg[], others: readonly ILeg[]): IRow[] =>
+  others.flatMap((other) => {
+    const open = own.filter(({ left }) => left > 0 && left <= other.left);
+    const choices = open.length > MAX_WEIGHED_LINES ? open.map((leg) => [leg]) : listChoices(open);
+    const equal = choices.find((choice) => totalOf(choice, 'left') === other.left);
+    return equal ? takeDong([...equal, other], leftOf) : [];
+  });
+
+/** Lines with the same left answer each other, as the two sides of the VAT on an import do. */
+const matchEquals = (own: readonly ILeg[], others: readonly ILeg[]): IRow[] => [
+  ...matchSums(own, others),
+  ...matchSums(others, own),
+];
+
+/** Rows in dong alone between lines of the two sides, as far as both have dong left. */
+const crossDong = (own: readonly ILeg[], others: readonly ILeg[]): IRow[] => {
+  const equals = matchEquals(own, others);
+  const both = Math.min(totalOf(own, 'left'), totalOf(others, 'left'));
+  const parts = new Map([own, others].flatMap((legs) => shareOut(both, legs, 'left')));
+  return [...equals, ...takeDong([...own, ...others], (leg) => parts.get(leg) ?? 0)];
+};
 
 /**
  * The lines of 515 and 635 that are interest, and so dollars, on the side that has too few. The
@@ -170,7 +180,8 @@ const listChoices = (legs: readonly ILeg[]): ILeg[][] =>
  * None is interest while the other lines in dong are worth the missing dollars. Else it is the
  * fewest that bring them near to that, not the nearest: when the other side has one rate, all the
  * lines together, the differences too, are always worth just what is missing. When no choice comes
- * near, one line has interest and a difference in it: it is the smallest choice that is enough.
+ * near, the rate has moved a lot, or a line has both interest and a difference in it: it is the
+ * nearest within the wide spread, else the smallest that is enough.
  */
 const findInterest = (
   plain: readonly ILeg[],
@@ -187,33 +198,38 @@ const findInterest = (
     return exchange;
   }
 
-  const errorOf = (choice: readonly ILeg[]): number => Math.abs(spareOf(choice) - worth);
   const choices = listChoices(exchange);
-  const near = choices.filter((choice) => errorOf(choice) <= worth * RATE_SPREAD);
-  const enough = choices.filter((choice) => spareOf(choice) >= worth);
-  const [interest = exchange] =
-    near.length > 0
-      ? near.sort((a, b) => a.length - b.length || errorOf(a) - errorOf(b))
-      : enough.sort((a, b) => errorOf(a) - errorOf(b));
+  const errorOf = (choice: readonly ILeg[]): number => Math.abs(spareOf(choice) - worth);
+  const within = (share: number): ILeg[][] =>
+    choices
+      .filter((choice) => errorOf(choice) <= worth * share)
+      .sort((a, b) => errorOf(a) - errorOf(b));
+  const enough = choices
+    .filter((choice) => spareOf(choice) >= worth)
+    .sort((a, b) => errorOf(a) - errorOf(b));
+  const [interest = exchange] = [
+    ...within(RATE_SPREAD).sort((a, b) => a.length - b.length),
+    ...within(WIDE_RATE_SPREAD),
+    ...enough,
+  ];
   return interest;
 };
 
 /**
- * What the side with more dollars has in dong, paid by the lines that stand for dollars on the
- * other: a tax held back is of the interest first, a fund in dong pays the fees first.
+ * What the side with more dollars has in dong, against the lines that stand for dollars on the
+ * other: equal ones first, then a tax held back against the interest, the rest against the plain
+ * lines. What a fund in dong still pays of the interest follows with the exchange differences.
  */
 const payInDong = (
   plain: readonly ILeg[],
   interest: readonly ILeg[],
   inDong: readonly ILeg[],
 ): IRow[] => {
-  const taxes = inDong.filter((leg) => isOn(leg, TAX_ACCOUNTS));
-  const funds = inDong.filter((leg) => !isOn(leg, TAX_ACCOUNTS));
+  const heldBack = inDong.filter((leg) => isOn(leg, HELD_BACK_ACCOUNTS));
   return [
-    ...crossDong(interest, taxes),
-    ...crossDong(plain, taxes),
-    ...crossDong(plain, funds),
-    ...crossDong(interest, funds),
+    ...matchEquals([...plain, ...interest], inDong),
+    ...crossDong(interest, heldBack),
+    ...crossDong(plain, inDong),
   ];
 };
 
@@ -261,7 +277,7 @@ const evenOutCents = (legs: readonly ILeg[]): IRow[] => {
   const exchange = fewer.filter(isExchange);
   const interest = findInterest(plain, exchange, worth, spareOf);
   if (plain.length + interest.length === 0) {
-    // With dollars on every line, the rows show those of the side that has more.
+    // No line stands for them: the rows show the dollars of the side that has more.
     shareOut(missing, typed, 'dong').forEach(([leg, share]) => {
       leg.cents += share;
     });
@@ -373,9 +389,10 @@ const splitGroup = (lines: readonly IMisaPairableLine[]): IMisaPair[] => {
  *
  * With dollars, what the two sides have in dong is matched first, then their dollars. What is left
  * are the exchange differences, on rows in dong alone. So a debt of 1.000 USD, paid at a higher rate
- * than it was booked at, is a row of 1.000 USD at the rate of the debt and one of 635 in dong. The
- * rows of a line add up to its dong and to the dollars typed on it. Only when every line has
- * dollars, but one side more than the other, do those of a line on the other side come to more.
+ * than it was booked at, is a row of 1.000 USD at the rate of the debt and one of 635 in dong.
+ *
+ * The rows of a line add up to its dong and to the dollars typed on it. They only come to more
+ * dollars when the side that has fewer has no line in dong to stand for the rest.
  */
 export const splitIntoMisaPairs = (lines: readonly IMisaPairableLine[]): IMisaPair[] => {
   // A pair typed as "Cặp Nợ Có" stands by itself; lines typed one by one have no number.
