@@ -167,7 +167,14 @@
     "internalCompanyId": "Pháp nhân tương ứng",
     "contactName": "Người liên hệ",
     "creditDays": "Số ngày được nợ mặc định",
-    "aliases": "Tên gọi khác"
+    "aliases": "Tên gọi khác",
+    "otherIdentityNos": "Số giấy tờ khác",
+    "groups": "Nhóm đối tác",
+    "note": "Ghi chú",
+    "source": "Nguồn tạo",
+    "status": "Trạng thái",
+    "createdAt": "Ngày tạo",
+    "oldCodes": "Mã cũ"
   },
   "reason": {
     "label": "Lý do",
@@ -205,6 +212,7 @@
       "deleted": "Đã xóa tài khoản {{bank}}, số cuối {{digits}}"
     },
     "settingSaved": "Đã lưu thiết lập của {{code}} tại {{company}}",
+    "aliasRemoved": "Đã xóa tên gọi khác {{name}}",
     "group": {
       "added": "Đã thêm nhóm {{code}} {{name}}",
       "saved": "Đã sửa nhóm {{code}}",
@@ -231,9 +239,9 @@
     "administratorRefused": "Người giữ vai trò Quản trị không thêm, sửa, xóa đối tác được. Hãy nhờ kế toán",
     "cardTitle": "Thông tin đối tác",
     "requiredNote": "Dấu * là trường bắt buộc",
-    "codeHint": "Có thể gõ mã đang dùng bên MISA, tối đa {{max}} ký tự",
-    "codePlaceholder": "Để trống để tự cấp",
-    "codeLockedHint": "Mã chỉ đổi được qua chức năng Đổi mã",
+    "codeHint": "Tối đa {{max}} ký tự",
+    "codePlaceholder": "Để trống để tự cấp, hoặc gõ mã đang dùng bên MISA",
+    "codeLockedHint": "Đổi mã bằng nút Đổi mã ở trang chi tiết",
     "taxCodeHint": "Bắt buộc với tổ chức trong nước",
     "isCustomer": "Là khách hàng",
     "isSupplier": "Là nhà cung cấp",
@@ -248,6 +256,11 @@
     "contactNamePlaceholder": "Họ tên người liên hệ",
     "receivableCreditDays": "Phải thu",
     "payableCreditDays": "Phải trả",
+    "groupsPlaceholder": "Chọn nhóm",
+    "groupsHint": "Chọn một hoặc nhiều nhóm",
+    "groupsEmpty": "Chưa có nhóm đối tác. Người có quyền Sửa thêm nhóm ở nút Nhóm đối tác của màn danh bạ",
+    "groupGone": "{{group}} (không còn trong danh mục)",
+    "notePlaceholder": "Ghi chú cho kế toán",
     "cancel": "Hủy",
     "save": "Lưu",
     "saving": "Đang lưu…",
@@ -265,8 +278,18 @@
       "roleRequired": "Chưa chọn tư cách. Hãy chọn Là khách hàng, Là nhà cung cấp hoặc cả hai",
       "internalCompanyRequired": "Chưa chọn Pháp nhân tương ứng. Hãy chọn Pháp nhân tương ứng",
       "companyUnavailable": "Pháp nhân này không còn hoạt động. Hãy chọn pháp nhân khác",
-      "creditDays": "Số ngày được nợ là số nguyên từ 0 đến {{max}}",
+      "tooManyGroups": "Nhóm đối tác tối đa {{max}} nhóm. Hãy bỏ bớt",
+      "groupUnavailable": "Nhóm đối tác đã chọn không còn trong danh mục. Hãy chọn lại",
       "identityLocked": "Đối tác đã có chứng từ ghi sổ nên không đổi được mã số thuế, loại đối tác và ô Nước ngoài. Nếu thông tin cũ sai, hãy thêm đối tác mới với thông tin đúng rồi gộp đối tác này vào"
+    }
+  },
+  "creditDays": {
+    "error": {
+      "receivableNegative": "Số ngày được nợ Phải thu không được âm. Hãy nhập số từ 0 trở lên",
+      "payableNegative": "Số ngày được nợ Phải trả không được âm. Hãy nhập số từ 0 trở lên",
+      "notWhole": "Số ngày được nợ phải là số nguyên từ 0 trở lên. Hãy nhập lại",
+      "receivableTooMany": "Số ngày được nợ Phải thu phải từ 0 đến {{max}}. Hãy nhập lại",
+      "payableTooMany": "Số ngày được nợ Phải trả phải từ 0 đến {{max}}. Hãy nhập lại"
     }
   },
   "duplicate": {
@@ -312,6 +335,10 @@
   "codeChange": {
     "title": "Yêu cầu đổi mã",
     "pageTitle": "Yêu cầu đổi mã {{oldCode}} thành {{newCode}}",
+    "list": {
+      "change": "{{oldCode}} thành {{newCode}}",
+      "submittedAt": "Ngày gửi"
+    },
     "status": {
       "PENDING": "Chờ duyệt",
       "APPROVED": "Đã duyệt",
@@ -433,6 +460,7 @@
   "quickAdd": {
     "presetNote": "Dòng đang chọn ghi tài khoản {{account}} nên tư cách chọn sẵn {{role}}.",
     "entryNote": "Dữ liệu trên bút toán giữ nguyên.",
+    "codePlaceholder": "Để trống để tự cấp",
     "identityNoPlaceholder": "Số căn cước hoặc hộ chiếu",
     "identityNoHint": "Không bắt buộc",
     "submit": "Thêm",
@@ -476,7 +504,16 @@
       "hint": "Hãy ngừng dùng đối tác này"
     },
     "infoTitle": "Thông tin chung",
-    "source": "Nguồn tạo: {{source}}",
+    "reveal": "Hiện",
+    "hide": "Ẩn",
+    "revealOf": "Hiện {{field}}",
+    "hideOf": "Ẩn {{field}}",
+    "mergedIntoThis": "đã gộp vào đối tác này",
+    "notFound": "Không tìm thấy đối tác {{code}}. Hãy quay về danh sách rồi chọn lại",
+    "notFoundUnnamed": "Không tìm thấy đối tác này. Hãy quay về danh sách rồi chọn lại",
+    "backToList": "Về danh sách đối tác",
+    "yes": "Có",
+    "no": "Không",
     "notInternal": "Không",
     "none": "Chưa có",
     "creditDays": "Phải thu: {{receivable}} · Phải trả: {{payable}}",
@@ -491,6 +528,29 @@
     "hidden": "Đối tác còn số dư công nợ tại {{company}}",
     "drafts": "Đối tác còn chứng từ chưa ghi sổ tại {{company}}",
     "elsewhere": "Đối tác còn công nợ hoặc chứng từ chưa ghi sổ ở pháp nhân khác trong nhóm"
+  },
+  "alias": {
+    "title": "Tên gọi khác",
+    "note": "Gõ tên gọi khác ở ô tìm vẫn ra đối tác này",
+    "empty": "Chưa có tên gọi khác",
+    "column": {
+      "name": "Tên",
+      "source": "Nguồn sinh",
+      "createdBy": "Người",
+      "createdAt": "Thời điểm",
+      "actions": "Thao tác"
+    },
+    "source": {
+      "USED": "Dùng đối tác này",
+      "MERGED": "Gộp",
+      "RENAMED": "Đổi tên"
+    },
+    "remove": "Xóa",
+    "removeOf": "Xóa tên gọi khác {{name}}",
+    "removeTitle": "Xóa tên gọi khác {{name}}?",
+    "removeDescription": "Từ nay gõ tên này sẽ không ra đối tác này nữa",
+    "removing": "Đang xóa…",
+    "removeFailed": "Chưa xóa được tên gọi khác"
   },
   "bank": {
     "title": "Tài khoản ngân hàng",
@@ -697,6 +757,7 @@
       "actions": "Thao tác"
     },
     "defaultMark": "mặc định",
+    "inactiveCompany": "{{company}} (ngừng hoạt động)",
     "none": "—",
     "edit": "Sửa",
     "editOf": "Sửa thiết lập tại {{company}}",
@@ -720,10 +781,45 @@
     "error": {
       "receivableAccount": "Tài khoản phải thu không phải 131 hoặc tài khoản chi tiết của 131. Hãy chọn lại",
       "payableAccount": "Tài khoản phải trả không phải 331 hoặc tài khoản chi tiết của 331. Hãy chọn lại",
-      "negative": "Hạn mức công nợ và số ngày được nợ không được âm. Hãy nhập số từ 0 trở lên",
-      "amountFormat": "Hạn mức công nợ là số tiền, tối đa 2 chữ số thập phân",
-      "daysFormat": "Số ngày được nợ là số nguyên từ 0 đến 999"
+      "limitNegative": "Hạn mức công nợ không được âm. Hãy nhập số từ 0 trở lên",
+      "limitFormat": "Hạn mức công nợ là số nguyên đồng, tối đa 15 chữ số. Hãy nhập lại"
     }
+  },
+  "history": {
+    "title": "Lịch sử thay đổi",
+    "note": "Lấy từ nhật ký truy cập, mới nhất ở trên",
+    "column": {
+      "act": "Thao tác",
+      "changes": "Trường đã đổi",
+      "field": "Trường"
+    },
+    "act": {
+      "CREATE": "Thêm",
+      "UPDATE": "Sửa",
+      "DELETE": "Xóa",
+      "MERGE": "Gộp"
+    },
+    "subject": {
+      "BANK_ACCOUNT": "Tài khoản ngân hàng {{name}}",
+      "ALIAS": "Tên gọi khác {{name}}",
+      "COMPANY_SETTING": "Thiết lập theo pháp nhân tại {{company}}"
+    },
+    "created": "Thêm đối tác, nguồn {{source}}",
+    "mergedIn": "Gộp {{partner}} vào đối tác này",
+    "mergedInto": "Gộp vào {{partner}}",
+    "change": "{{field}}: {{before}} thành {{after}}",
+    "fieldAt": "{{field}} tại {{company}}",
+    "empty": "trống",
+    "field": {
+      "code": "Mã",
+      "receivableCreditDays": "Số ngày được nợ mặc định phải thu",
+      "payableCreditDays": "Số ngày được nợ mặc định phải trả",
+      "mergedPartner": "Đối tác bị gộp",
+      "foreignBankName": "Tên ngân hàng"
+    },
+    "open": "Xem thay đổi, {{time}}",
+    "compareTitle": "Thay đổi lúc {{time}}",
+    "close": "Đóng"
   },
   "import": {
     "title": "Nhập từ Excel",

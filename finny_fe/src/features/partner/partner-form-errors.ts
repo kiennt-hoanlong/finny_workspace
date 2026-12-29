@@ -42,6 +42,8 @@ const TABLE_ROWS: Record<TPartnerFormField, number> = {
   receivableCreditDays: 15,
   payableCreditDays: 15,
   identityNo: 16,
+  groups: 18,
+  note: 19,
 };
 
 /** The checks of UC 4.2 step 5 the form makes, in their order: 5a goes before 5b, and so on. */

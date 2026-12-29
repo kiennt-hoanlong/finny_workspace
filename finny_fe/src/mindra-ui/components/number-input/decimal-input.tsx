@@ -15,6 +15,8 @@ export type TDecimalInputProps = Omit<
   onValueChange?: (value: string | null) => void;
   /** Digits after the decimal comma (default 0: whole VND amounts). */
   fractionDigits?: number;
+  /** Fewest digits after it once formatted (default all): 0 shows a whole number without ",00". */
+  minFractionDigits?: number;
   /**
    * The most digits before the decimal comma: the field does not take one more as it is typed. A
    * longer number put in whole stays, for the rules of the form to refuse.
@@ -60,6 +62,7 @@ export const DecimalInput = ({
   value,
   onValueChange,
   fractionDigits = 0,
+  minFractionDigits = fractionDigits,
   maxDigits = Infinity,
   allowNegative = false,
   className,
@@ -68,7 +71,7 @@ export const DecimalInput = ({
 }: TDecimalInputProps) => {
   const options = { fractionDigits, allowNegative };
   const [draft, setDraft] = useState<string | null>(null);
-  const text = draft ?? (value === null ? '' : formatVnDecimal(value, fractionDigits));
+  const text = draft ?? (value === null ? '' : formatVnDecimal(value, minFractionDigits));
 
   return (
     <Input

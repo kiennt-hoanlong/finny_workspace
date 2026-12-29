@@ -16,7 +16,7 @@ mindra-ui/
 ├── icons/          icon.tsx (base) + one generated file per Figma icon
 ├── components/     Button (+ buttonVariants), IconButton (+ tooltip), SplitButton (+ menu), Input,
 │                   NumberInput, DecimalInput, DateInput (+ Calendar), Calendar, Lookup (align start / end), Select,
-│                   Field (vertical / horizontal), Checkbox, Switch, Badge, Card, Tabs (block / line),
+│                   MultiSelect, Field (vertical / horizontal), Checkbox, Switch, Badge, Card, Tabs (block / line),
 │                   Tooltip, Dialog, Callout, Skeleton, Menu (+ MenuItem, MenuGroup, MenuSeparator,
 │                   MenuHeader), Popover (+ PopoverPanel), PageSizeSelect,
 │                   DataGrid (cells, sort header cell, actions cell, editable cells, tree cell, row selection, totals),
@@ -135,6 +135,22 @@ handlers to it; the trigger's own handlers still run.
   typing a letter move; Enter or Space picks; Escape or Tab close without a change.
 - `shouldOpenOnMount` shows the list as soon as the field appears: the editor of a grid cell
   (`GridCustomEditCell`), so one click on the cell is enough. Name it with `aria-label`.
+
+`MultiSelect` takes several choices from the same `SelectOption` children. It is controlled: `value` is the list
+of the values chosen and `onValueChange` is told the next one, always in the order of the options.
+
+```tsx
+<MultiSelect id="groups" onValueChange={setGroups} placeholder="Chọn nhóm" value={groups}>
+  <SelectOption value="vt">VT Vật tư</SelectOption>
+  <SelectOption value="dv">DV Dịch vụ</SelectOption>
+</MultiSelect>
+```
+
+- The list stays open: Enter, Space or a press adds the option or takes it out; Escape, Tab, Alt+Arrow Up or a
+  press outside close it.
+- The field is as wide as its container and names every option chosen, on as many lines as that takes; the
+  other props and `ref` go to the field, a `<button>`: with react-hook-form use a `Controller`.
+- A value no option has is not shown and the next choice drops it: keep an option for what must stay.
 
 ## Dates
 

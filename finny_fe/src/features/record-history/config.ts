@@ -10,7 +10,8 @@ const HISTORY_PAGE_SIZE = 20;
 
 const FIRST_PAGE: IHistoryPage = { page: 1, limit: HISTORY_PAGE_SIZE };
 
-type THistoryAnswer = IPaginatedResponse<IRecordHistoryEntry>;
+/** A page of any history: its next pages are asked for by the id of the first entry. */
+type THistoryAnswer = IPaginatedResponse<Pick<IRecordHistoryEntry, 'id'>>;
 
 /**
  * The older page after `last`. Every page after the first is cut out of what was there when the

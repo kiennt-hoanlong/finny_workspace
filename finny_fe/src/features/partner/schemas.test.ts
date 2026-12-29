@@ -2,7 +2,9 @@ import {
   EPartnerKind,
   PARTNER_CODE_MAX_LENGTH,
   PARTNER_CONTACT_NAME_MAX_LENGTH,
+  PARTNER_GROUPS_MAX,
   PARTNER_IDENTITY_NO_MAX_LENGTH,
+  PARTNER_NOTE_MAX_LENGTH,
   PARTNER_SHORT_NAME_MAX_LENGTH,
 } from '@finny/shared';
 
@@ -36,6 +38,8 @@ const VALUES: TPartnerFormValues = {
   contactName: '',
   receivableCreditDays: '',
   payableCreditDays: '',
+  groups: [],
+  note: '',
 };
 
 /** A person being edited: the tax code and the ID number came masked (QT-34 a). */
@@ -75,6 +79,11 @@ describe('partnerFormSchema', () => {
       address: '  12 Láng Hạ ',
       email: ' ketoan@anphat.vn ',
       payableCreditDays: ' 30 ',
+      groups: [
+        { id: 'pg-dv', code: 'DV', name: 'Dịch vụ' },
+        { id: 'pg-vt', code: 'VT', name: 'Vật tư xây dựng' },
+      ],
+      note: ' Chỉ nhận chuyển khoản ',
     });
 
     // Strict: a key the backend does not know, as the fields only the form uses, gives a 400.
@@ -95,6 +104,8 @@ describe('partnerFormSchema', () => {
       contactName: null,
       receivableCreditDays: null,
       payableCreditDays: 30,
+      groupIds: ['pg-dv', 'pg-vt'],
+      note: 'Chỉ nhận chuyển khoản',
     });
   });
 
@@ -104,27 +115,23 @@ describe('partnerFormSchema', () => {
     ).toMatchObject({ receivableCreditDays: 0, payableCreditDays: 999 });
   });
 
-  it.each(['-1', '1.5', '7.5', '1,5', '1 000', '30 days', '1000'])(
-    'refuses %j as credit days in either box, rather than reading it',
-    (days) => {
+  it.each([
+    ...['1.5', '7.5', '1,5', '1 000', '30 days'].map((days) => [days, 'notWhole', 'notWhole']),
+    ...['-1', '-1,5', '-'].map((days) => [days, 'receivableNegative', 'payableNegative']),
+    // More digits than a number holds are no missing term either.
+    ...['1000', '9'.repeat(400)].map((days) => [days, 'receivableTooMany', 'payableTooMany']),
+  ])(
+    'refuses %j as credit days in either box, rather than reading it (UC 4.2 5d)',
+    (days, ...keys) => {
+      const [receivable, payable] = keys.map((key) => `partner:creditDays.error.${key}`);
       expect(
         getMessages({ ...VALUES, receivableCreditDays: days, payableCreditDays: days }),
       ).toEqual({
-        receivableCreditDays: 'partner:form.error.creditDays',
-        payableCreditDays: 'partner:form.error.creditDays',
+        receivableCreditDays: receivable,
+        payableCreditDays: payable,
       });
     },
   );
-
-  it('refuses more digits than a number holds rather than taking them for no term', () => {
-    const days = '9'.repeat(400);
-    expect(getMessages({ ...VALUES, receivableCreditDays: days, payableCreditDays: days })).toEqual(
-      {
-        receivableCreditDays: 'partner:form.error.creditDays',
-        payableCreditDays: 'partner:form.error.creditDays',
-      },
-    );
-  });
 
   it('keeps the short name and the contact person within their limits', () => {
     expect(
@@ -136,6 +143,28 @@ describe('partnerFormSchema', () => {
     ).toEqual({
       shortName: 'partner:form.error.tooLong',
       contactName: 'partner:form.error.tooLong',
+    });
+  });
+
+  it('takes up to 20 groups and a note of 1,000 characters (table 4.2, fields 18 and 19)', () => {
+    const groupsOf = (count: number) =>
+      Array.from({ length: count }, (_, index) => ({
+        id: `pg-${index}`,
+        code: `N${index}`,
+        name: `Nhóm ${index}`,
+      }));
+    const full = {
+      ...VALUES,
+      groups: groupsOf(PARTNER_GROUPS_MAX),
+      note: 'x'.repeat(PARTNER_NOTE_MAX_LENGTH),
+    };
+
+    expect(partnerFormSchema.parse(full).groupIds).toHaveLength(PARTNER_GROUPS_MAX);
+    expect(
+      getMessages({ ...full, groups: groupsOf(PARTNER_GROUPS_MAX + 1), note: `${full.note}x` }),
+    ).toEqual({
+      groups: 'partner:form.error.tooManyGroups',
+      note: 'partner:form.error.tooLong',
     });
   });
 
@@ -200,6 +229,16 @@ describe('partnerFormSchema', () => {
     expect(getMessages({ ...VALUES, taxCode: '0101 234', email: 'ketoan@' })).toEqual({
       taxCode: TAX_CODE_FORMAT,
       email: 'common:validation.email',
+    });
+  });
+
+  it('takes an email of 255 characters, and no longer one (table 4.2, field 12)', () => {
+    const emailOf = (length: number): string =>
+      `${'k'.repeat(length - '@congty.vn'.length)}@congty.vn`;
+
+    expect(partnerFormSchema.parse({ ...VALUES, email: emailOf(255) }).email).toHaveLength(255);
+    expect(getMessages({ ...VALUES, email: emailOf(256) })).toEqual({
+      email: 'partner:form.error.tooLong',
     });
   });
 
@@ -300,7 +339,7 @@ describe('partnerFormSchema', () => {
       isCustomer: 'partner:form.error.roleRequired',
       taxCode: 'partner:form.error.taxCodeRequired',
       internalCompanyId: 'partner:form.error.internalCompanyRequired',
-      payableCreditDays: 'partner:form.error.creditDays',
+      payableCreditDays: 'partner:creditDays.error.notWhole',
     });
   });
 });
@@ -417,15 +456,27 @@ describe('partnerCompanySettingFormSchema', () => {
     ).toEqual([
       ['receivableAccountCode', 'partner:companySetting.error.receivableAccount'],
       ['payableAccountCode', 'partner:companySetting.error.payableAccount'],
-      ['creditLimit', 'partner:companySetting.error.negative'],
-      ['payableCreditDays', 'partner:companySetting.error.negative'],
+      ['creditLimit', 'partner:companySetting.error.limitNegative'],
+      ['payableCreditDays', 'partner:creditDays.error.payableNegative'],
     ]);
   });
 
-  it('names the format of an amount or of days that is not negative but wrong', () => {
-    expect(errorsOf({ ...empty, creditLimit: '1.234', receivableCreditDays: '1000' })).toEqual([
-      ['creditLimit', 'partner:companySetting.error.amountFormat'],
-      ['receivableCreditDays', 'partner:companySetting.error.daysFormat'],
+  it('takes a limit in whole dong of 15 digits at most (3e)', () => {
+    const limit = '9'.repeat(15);
+    expect(partnerCompanySettingFormSchema.parse({ ...empty, creditLimit: limit })).toMatchObject({
+      creditLimit: limit,
+    });
+    ['1234.5', '9'.repeat(16)].forEach((creditLimit) => {
+      expect(errorsOf({ ...empty, creditLimit })).toEqual([
+        ['creditLimit', 'partner:companySetting.error.limitFormat'],
+      ]);
+    });
+  });
+
+  it('names what is wrong with days that are not negative but wrong', () => {
+    expect(errorsOf({ ...empty, receivableCreditDays: '1000', payableCreditDays: '1,5' })).toEqual([
+      ['receivableCreditDays', 'partner:creditDays.error.receivableTooMany'],
+      ['payableCreditDays', 'partner:creditDays.error.notWhole'],
     ]);
   });
 });

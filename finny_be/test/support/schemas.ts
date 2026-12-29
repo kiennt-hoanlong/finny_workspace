@@ -16,10 +16,14 @@ import {
   ELockStatus,
   ELoginNotice,
   EManualControlLevel,
+  EPartnerAliasSource,
   EPartnerCodeChangeSkipReason,
   EPartnerCodeChangeStatus,
   EPartnerCodeChangeStepStatus,
   EPartnerDuplicateSignal,
+  EPartnerHistoryAct,
+  EPartnerHistoryField,
+  EPartnerHistorySubject,
   EPartnerIdentityField,
   EPartnerImportColumn,
   EPartnerImportRowReason,
@@ -76,17 +80,21 @@ import {
   IPaginationMeta,
   IPartner,
   IPendingApprovalRow,
+  IPartnerAlias,
   IPartnerBankAccount,
   IPartnerCodeChange,
   IPartnerCodeChangePreview,
+  IPartnerCodeChangeSummary,
   IPartnerDuplicateSuggestion,
   IPartnerGroup,
+  IPartnerHistoryEntry,
   IPartnerImport,
   IPartnerImportPendingRow,
   IPartnerImportRow,
   IPartnerListItem,
   IPartnerMergeSuggestion,
   IPartnerMergeSuggestionSummary,
+  IPartnerProvenance,
   IPartnerSaveMergeSuggestion,
   IPartnerSearchMatch,
   IPartnerWithSavedAlias,
@@ -628,6 +636,67 @@ export const recordHistoryEntrySchema = z.strictObject({
 export const recordHistoryPageSchema = z.strictObject({
   success: z.literal(true),
   data: z.array(recordHistoryEntrySchema),
+  meta: pageMetaSchema,
+});
+
+/** A row of `GET /partners/:id/aliases`. */
+export const partnerAliasSchema = z.strictObject({
+  id: z.string(),
+  name: z.string(),
+  source: z.enum(EPartnerAliasSource),
+  createdBy: userRefSchema,
+  createdAt: z.iso.datetime(),
+}) satisfies z.ZodType<IPartnerAlias>;
+
+export const partnerProvenanceSchema = z.strictObject({
+  importedFrom: z
+    .strictObject({ id: z.string(), name: z.string(), createdAt: z.iso.datetime() })
+    .nullable(),
+  oldCodes: z.array(
+    z.strictObject({
+      code: z.string(),
+      codeChangeId: z.string().nullable(),
+      mergedPartner: codedRefSchema.nullable(),
+    }),
+  ),
+}) satisfies z.ZodType<IPartnerProvenance>;
+
+/** A row of `GET /partners/:id/code-changes`. */
+export const partnerCodeChangeSummarySchema = z.strictObject({
+  id: z.string(),
+  oldCode: z.string(),
+  newCode: z.string(),
+  submittedBy: userRefSchema,
+  submittedAt: z.iso.datetime(),
+  status: z.enum(EPartnerCodeChangeStatus),
+}) satisfies z.ZodType<IPartnerCodeChangeSummary>;
+
+const partnerHistoryValueSchema = z.union([z.string(), z.boolean()]).nullable();
+
+export const partnerHistoryEntrySchema = z.strictObject({
+  id: z.string(),
+  occurredAt: z.iso.datetime(),
+  actorName: z.string().nullable(),
+  act: z.enum(EPartnerHistoryAct),
+  subject: z.enum(EPartnerHistorySubject),
+  subjectName: z.string().nullable(),
+  companyName: z.string().nullable(),
+  importName: z.string().nullable(),
+  changes: z
+    .array(
+      z.strictObject({
+        field: z.enum(EPartnerHistoryField),
+        before: partnerHistoryValueSchema,
+        after: partnerHistoryValueSchema,
+      }),
+    )
+    .nullable(),
+}) satisfies z.ZodType<IPartnerHistoryEntry>;
+
+/** The whole answer of `GET /partners/:id/history`. */
+export const partnerHistoryPageSchema = z.strictObject({
+  success: z.literal(true),
+  data: z.array(partnerHistoryEntrySchema),
   meta: pageMetaSchema,
 });
 

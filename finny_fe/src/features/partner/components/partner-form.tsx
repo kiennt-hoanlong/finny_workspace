@@ -12,11 +12,14 @@ import { showOnScreen } from './show-on-screen';
 import type { useFormLeave } from '@/lib';
 
 import type { TPartnerFormApi } from '../use-partner-form';
+import type { IPartnerNumberReveal } from '../use-partner-number-reveal';
 
 interface IPartnerFormProps {
   form: TPartnerFormApi;
   /** The code of a saved partner changes only through an approved code change (design 4.10). */
   isCodeLocked?: boolean;
+  /** "Hiện" of the saved partner the form was filled from (QT-34 c). */
+  reveal?: IPartnerNumberReveal;
   isSaving: boolean;
   /** Translated reason the last save failed, when no field explains it. */
   errorText?: string;
@@ -30,6 +33,7 @@ interface IPartnerFormProps {
 export const PartnerForm = ({
   form,
   isCodeLocked = false,
+  reveal,
   isSaving,
   errorText,
   leaving,
@@ -54,7 +58,7 @@ export const PartnerForm = ({
               {errorText}
             </Callout>
           ) : null}
-          <PartnerFormFields form={form} isCodeLocked={isCodeLocked} />
+          <PartnerFormFields form={form} isCodeLocked={isCodeLocked} reveal={reveal} />
           <div className={styles.actions}>
             <Button
               disabled={isSaving}

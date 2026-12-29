@@ -77,11 +77,9 @@ export const maskPersonNumber = (kind: EPartnerKind, value: string): string =>
 export const toPartnerView = ({ aliases, groups, ...partner }: TPartnerRow): IPartnerView => ({
   ...partner,
   taxCode: partner.taxCode === null ? null : maskPersonNumber(partner.kind, partner.taxCode),
-  identityNo:
-    partner.identityNo === null ? null : maskPersonNumber(partner.kind, partner.identityNo),
-  otherIdentityNos: partner.otherIdentityNos.map((identityNo) =>
-    maskPersonNumber(partner.kind, identityNo),
-  ),
+  // Of a person even once the partner is an organization, which keeps those a merge brought it.
+  identityNo: partner.identityNo === null ? null : maskPartnerNumber(partner.identityNo),
+  otherIdentityNos: partner.otherIdentityNos.map(maskPartnerNumber),
   aliases: aliases.map(({ name }) => name),
   groups: groups.map(({ group }) => group),
 });

@@ -1,16 +1,18 @@
 import { PARTNER_SEARCH_MAX_LENGTH } from '@finny/shared';
 
-import { apiClient, emptyResponseSchema, withExpectedVersion } from '@/lib';
+import { apiClient, composeHistoryQuery, emptyResponseSchema, withExpectedVersion } from '@/lib';
 
 import {
   bankListSchema,
   createPartnerMergeSuggestionResultSchema,
   internalCompanyListSchema,
+  partnerAliasListSchema,
   partnerBankAccountListSchema,
   partnerBankAccountSchema,
   partnerCodeChangeListSchema,
   partnerCodeChangePreviewSchema,
   partnerCodeChangeSchema,
+  partnerCodeChangeSummaryListSchema,
   partnerCodeCheckSchema,
   partnerCompanyBalanceListSchema,
   partnerCompanySettingListSchema,
@@ -19,6 +21,7 @@ import {
   partnerExportRowListSchema,
   partnerGroupPageSchema,
   partnerGroupSchema,
+  partnerHistoryPageSchema,
   partnerImportPageSchema,
   partnerImportPendingRowPageSchema,
   partnerImportRowListSchema,
@@ -27,6 +30,7 @@ import {
   partnerMergeSuggestionPageSchema,
   partnerMergeSuggestionSchema,
   partnerPageSchema,
+  partnerProvenanceSchema,
   partnerRevealedNumbersSchema,
   partnerSchema,
   partnerWithSavedAliasSchema,
@@ -49,9 +53,11 @@ import type {
   ICreatePartnerMergeSuggestionResult,
   IFindPartnerDuplicatesInput,
   IPartner,
+  IPartnerAlias,
   IPartnerBankAccount,
   IPartnerCodeChange,
   IPartnerCodeChangePreview,
+  IPartnerCodeChangeSummary,
   IPartnerCodeCheck,
   IPartnerCompanyBalance,
   IPartnerCompanySetting,
@@ -59,6 +65,7 @@ import type {
   IPartnerExportRow,
   IPartnerGroup,
   IPartnerGroupListQuery,
+  IPartnerHistoryEntry,
   IPartnerImport,
   IPartnerImportAssignedCodeQuery,
   IPartnerImportListQuery,
@@ -71,6 +78,7 @@ import type {
   IPartnerMergeSuggestion,
   IPartnerMergeSuggestionListQuery,
   IPartnerMergeSuggestionSummary,
+  IPartnerProvenance,
   IPartnerRevealedNumbers,
   IPartnerWithSavedAlias,
   IRejectPartnerCodeChangeInput,
@@ -84,7 +92,7 @@ import type {
   TResolvePartnerImportRowInput,
 } from '@finny/shared';
 
-import type { IPaginatedResponse } from '@/lib';
+import type { IHistoryPage, IHistoryRange, IPaginatedResponse } from '@/lib';
 
 import type {
   ICreatePartnerBankAccountVariables,
@@ -220,6 +228,29 @@ export const revealPartnerNumbers = async (id: string): Promise<IPartnerRevealed
   apiClient(`/partners/${encodeURIComponent(id)}/reveal`, partnerRevealedNumbersSchema, {
     method: 'POST',
   });
+
+/** "Tên gọi khác" (UC 4.3 step 5): the names a search finds the partner by, newest first. */
+export const getPartnerAliases = async (id: string): Promise<IPartnerAlias[]> =>
+  apiClient(`/partners/${encodeURIComponent(id)}/aliases`, partnerAliasListSchema);
+
+/** UC 4.3 step 1: the import that added the partner, and the codes it is still found by. */
+export const getPartnerProvenance = async (id: string): Promise<IPartnerProvenance> =>
+  apiClient(`/partners/${encodeURIComponent(id)}/provenance`, partnerProvenanceSchema);
+
+/** "Yêu cầu đổi mã" (UC 4.3 step 1): every request to change the partner's code, newest first. */
+export const getPartnerCodeChanges = async (id: string): Promise<IPartnerCodeChangeSummary[]> =>
+  apiClient(`/partners/${encodeURIComponent(id)}/code-changes`, partnerCodeChangeSummaryListSchema);
+
+/** "Lịch sử thay đổi" (UC 4.3 step 3). */
+export const getPartnerHistory = async (
+  id: string,
+  range: IHistoryRange,
+  page: IHistoryPage,
+): Promise<IPaginatedResponse<IPartnerHistoryEntry>> =>
+  apiClient(
+    `/partners/${encodeURIComponent(id)}/history?${composeHistoryQuery(range, page)}`,
+    partnerHistoryPageSchema,
+  );
 
 /**
  * Every group, by code: "Nhóm đối tác" lists them all and a select offers them all, while the

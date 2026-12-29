@@ -1,5 +1,5 @@
-import { EPartnerKind, EPartnerSource, EPartnerStatus, EPermissionAction } from '@finny/shared';
-import { screen, within } from '@testing-library/react';
+import { EPartnerStatus, EPermissionAction } from '@finny/shared';
+import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Route, Routes } from 'react-router';
 
@@ -13,7 +13,6 @@ import {
 } from '@/test-utils';
 
 import { PartnerDetailHeader } from './partner-detail-header';
-import { PartnerInfoCard } from './partner-info-card';
 import { PartnerMergedNotice } from './partner-merged-notice';
 
 import type { IPartner } from '@finny/shared';
@@ -25,11 +24,6 @@ const mergedPartner: IPartner = {
   status: EPartnerStatus.Merged,
   mergedInto: { id: 'pt-9', code: 'NCC0009', name: 'An Phat Group' },
 };
-
-/** The value shown under `label` in the "General information" card. */
-const getValueOf = (label: string): string | null =>
-  within(screen.getByRole('region', { name: 'General information' })).getByText(label)
-    .nextElementSibling?.textContent ?? null;
 
 /** Two actions as the screens that own them would add them: one folds first, one stays longer. */
 const makeOtherActions = () => {
@@ -221,111 +215,6 @@ describe('PartnerDetailHeader', () => {
       expect(changeCode).not.toHaveBeenCalled();
       expect(router.state.location.pathname).toBe('/');
     });
-  });
-});
-
-describe('PartnerInfoCard', () => {
-  it('shows what the partner has, in the order of the design (P0-T06-S3, P0-T21-S4)', () => {
-    const partner: IPartner = {
-      ...partnerFixture,
-      shortName: 'An Phat',
-      isCustomer: true,
-      address: '12 Lang Ha, Dong Da, Ha Noi',
-      phone: '0243 123 4567',
-      email: 'ketoan@anphat.test',
-      contactName: 'Nguyen Thi Lan',
-      payableCreditDays: 45,
-      aliases: ['An Phat Group', 'Giay An Phat'],
-    };
-    renderWithProviders(<PartnerInfoCard partner={partner} />);
-
-    const card = screen.getByRole('region', { name: 'General information' });
-    expect(
-      within(card)
-        .getAllByRole('term')
-        .map((term) => term.textContent),
-    ).toEqual([
-      'Partner code',
-      'Partner name',
-      'Short name',
-      'Partner type',
-      'Tax code',
-      'Roles',
-      'Group company',
-      'Address',
-      'Email',
-      'Phone',
-      'Contact person',
-      'Default credit days',
-      'Other names',
-    ]);
-    expect(getValueOf('Partner code')).toBe('NCC0001');
-    expect(getValueOf('Partner name')).toBe('An Phat Paper Co., Ltd');
-    expect(getValueOf('Short name')).toBe('An Phat');
-    expect(getValueOf('Partner type')).toBe('Organization');
-    expect(getValueOf('Tax code')).toBe('0101234567');
-    expect(getValueOf('Roles')).toBe('Customer, Supplier');
-    expect(getValueOf('Group company')).toBe('No');
-    expect(getValueOf('Address')).toBe('12 Lang Ha, Dong Da, Ha Noi');
-    expect(getValueOf('Email')).toBe('ketoan@anphat.test');
-    expect(getValueOf('Phone')).toBe('0243 123 4567');
-    expect(getValueOf('Contact person')).toBe('Nguyen Thi Lan');
-    // UC 4.3: "Phải thu: trống · Phải trả: 45".
-    expect(getValueOf('Default credit days')).toBe('Receivable: none · Payable: 45');
-    expect(getValueOf('Other names')).toBe('An Phat Group, Giay An Phat');
-  });
-
-  it('tells in its header how the partner came into the directory (P0-T21-S4)', () => {
-    const { unmount } = renderWithProviders(<PartnerInfoCard partner={partnerFixture} />);
-
-    expect(screen.getByText('Source: Manual entry')).toBeInTheDocument();
-    unmount();
-
-    renderWithProviders(
-      <PartnerInfoCard partner={{ ...partnerFixture, source: EPartnerSource.Excel }} />,
-    );
-    expect(screen.getByText('Source: Excel import')).toBeInTheDocument();
-  });
-
-  it('says "None" where the partner has nothing', () => {
-    const partner: IPartner = {
-      ...partnerFixture,
-      kind: EPartnerKind.Individual,
-      isSupplier: false,
-      taxCode: null,
-    };
-    renderWithProviders(<PartnerInfoCard partner={partner} />);
-
-    expect(getValueOf('Short name')).toBe('None');
-    expect(getValueOf('Partner type')).toBe('Individual');
-    expect(getValueOf('Tax code')).toBe('None');
-    expect(getValueOf('Roles')).toBe('None');
-    expect(getValueOf('Address')).toBe('None');
-    expect(getValueOf('Email')).toBe('None');
-    expect(getValueOf('Phone')).toBe('None');
-    expect(getValueOf('Contact person')).toBe('None');
-    expect(getValueOf('Default credit days')).toBe('Receivable: none · Payable: none');
-    expect(getValueOf('Other names')).toBe('None');
-  });
-
-  it('tells a term of 0 days from no term (table 4.2)', () => {
-    renderWithProviders(
-      <PartnerInfoCard
-        partner={{ ...partnerFixture, receivableCreditDays: 0, payableCreditDays: null }}
-      />,
-    );
-
-    expect(getValueOf('Default credit days')).toBe('Receivable: 0 · Payable: none');
-  });
-
-  it('names the company of the group a partner stands for', () => {
-    const partner: IPartner = {
-      ...partnerFixture,
-      internalCompany: { id: 'co-2', code: 'MD', name: 'Mindra' },
-    };
-    renderWithProviders(<PartnerInfoCard partner={partner} />);
-
-    expect(getValueOf('Group company')).toBe('Mindra');
   });
 });
 

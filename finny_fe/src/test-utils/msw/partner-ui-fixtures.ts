@@ -133,6 +133,7 @@ export const mergedDuplicateSuggestionFixture: IPartnerDuplicateSuggestion = {
 /** Mindra saved its own accounts, limit and terms for `partnerFixture` (UC 4.7). */
 export const savedCompanySettingFixture: IPartnerCompanySetting = {
   company: { id: mindraFixture.id, code: mindraFixture.code, name: mindraFixture.name },
+  isCompanyActive: true,
   saved: {
     receivableAccountCode: '1311',
     payableAccountCode: '3311',

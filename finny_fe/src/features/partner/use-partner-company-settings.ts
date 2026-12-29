@@ -25,7 +25,7 @@ export const usePartnerCompanySettingsQuery = (partnerId: string) =>
  * meanwhile is read again too, so the page shows what it has become. One deleted meanwhile has no
  * rows left to read: its page keeps what it shows, with who deleted it. After a refusal none of it
  * is waited for: the refusal is told at once. `onDone` comes last, even once the page was left
- * (`useUpdatePartnerMutation`).
+ * (`useUpdatePartnerMutation`), and does not wait for the history of the partner.
  */
 export const useUpdatePartnerCompanySettingMutation = (
   onDone: (saved: IPartnerCompanySetting) => void,
@@ -36,6 +36,7 @@ export const useUpdatePartnerCompanySettingMutation = (
   return useMutation({
     mutationFn: updatePartnerCompanySetting,
     onSuccess: async (saved, { partnerId }) => {
+      void queryClient.invalidateQueries({ queryKey: partnerKeys.histories(partnerId) });
       await readRowsAgain(partnerId);
       onDone(saved);
     },

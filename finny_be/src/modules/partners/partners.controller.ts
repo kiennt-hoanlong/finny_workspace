@@ -246,7 +246,7 @@ export class PartnersController {
 
   /** QT-34 b: "Hiện". The Update cell; an administrator never. Each reveal is logged. */
   @ApiEnvelope(PartnerRevealedNumbersResponseDto)
-  @ApiErrors(HttpStatus.NOT_FOUND)
+  @ApiErrors(HttpStatus.NOT_FOUND, HttpStatus.CONFLICT)
   @HttpCode(HttpStatus.OK)
   @RequirePermission(EAuditModule.Fin03, EPermissionAction.Update)
   @Post(':id/reveal')

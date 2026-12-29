@@ -4,10 +4,17 @@ export interface INumberFormatOptions {
   allowNegative: boolean;
 }
 
-/** `1250000` → `1.250.000`; `1250.5` with 2 digits → `1.250,50` (vi-VN). */
-export const formatVnNumber = (value: number | bigint, fractionDigits: number): string =>
+/**
+ * `1250000` → `1.250.000`; `1250.5` with 2 digits → `1.250,50` (vi-VN). `minFractionDigits` lets a
+ * number with fewer decimals show fewer.
+ */
+export const formatVnNumber = (
+  value: number | bigint,
+  fractionDigits: number,
+  minFractionDigits = fractionDigits,
+): string =>
   new Intl.NumberFormat('vi-VN', {
-    minimumFractionDigits: fractionDigits,
+    minimumFractionDigits: minFractionDigits,
     maximumFractionDigits: fractionDigits,
   }).format(value);
 

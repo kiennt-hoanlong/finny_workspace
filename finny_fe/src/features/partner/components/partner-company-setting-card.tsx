@@ -4,89 +4,16 @@ import { EAuditModule, EPartnerStatus, EPermissionAction } from '@finny/shared';
 import { useTranslation } from 'react-i18next';
 
 import { useWritePermission } from '@/features/access';
-import { ReadFailure } from '@/features/approval';
-import { useReadFailureText } from '@/features/list-filter';
-import { BREAKPOINT_QUERIES, cn, Skeleton, useMediaQuery } from '@mindra-ui';
+import { BREAKPOINT_QUERIES, useMediaQuery } from '@mindra-ui';
 
 import { usePartnerCompanySettingsQuery } from '../use-partner-company-settings';
 import { EditPartnerCompanySettingDialog } from './edit-partner-company-setting-dialog';
-import styles from './partner-company-setting-card.module.css';
 import { PartnerCompanySettingItems } from './partner-company-setting-items';
 import { PartnerCompanySettingTable } from './partner-company-setting-table';
 import { PartnerSectionCard } from './partner-section-card';
+import { PartnerSectionRows } from './partner-section-rows';
 
 import type { IPartner, IPartnerCompanySetting } from '@finny/shared';
-
-interface IPartnerCompanySettingListProps {
-  settings: IPartnerCompanySetting[];
-  /** The company of the row the dialog edits. */
-  editingId?: string;
-  /** Left out when the user may edit no row here. */
-  onEdit?: (setting: IPartnerCompanySetting) => void;
-}
-
-/** The rows as a grid from a tablet up and as items on a phone, or that there is none. */
-const PartnerCompanySettingList = ({
-  settings,
-  editingId,
-  onEdit,
-}: IPartnerCompanySettingListProps) => {
-  const { t } = useTranslation('partner');
-  const isTablet = useMediaQuery(BREAKPOINT_QUERIES.tablet);
-
-  if (settings.length === 0) {
-    return (
-      <p className={cn(styles.empty, 'mindra-text-sm-regular')}>{t('companySetting.empty')}</p>
-    );
-  }
-  if (!isTablet) return <PartnerCompanySettingItems onEdit={onEdit} settings={settings} />;
-  return <PartnerCompanySettingTable editingId={editingId} onEdit={onEdit} settings={settings} />;
-};
-
-interface IPartnerCompanySettingContentProps extends Omit<
-  IPartnerCompanySettingListProps,
-  'settings'
-> {
-  partnerId: string;
-}
-
-/**
- * What the card holds under its header: the rows, or why they could not be read. When reading
- * them again fails, the rows already on screen stay under the notice.
- */
-const PartnerCompanySettingContent = ({
-  partnerId,
-  editingId,
-  onEdit,
-}: IPartnerCompanySettingContentProps) => {
-  const getFailureText = useReadFailureText();
-  const query = usePartnerCompanySettingsQuery(partnerId);
-
-  const handleRetry = (): void => {
-    void query.refetch();
-  };
-
-  if (query.isPending) {
-    return (
-      <div aria-busy="true" className={styles.loading}>
-        <Skeleton className={styles.skeleton} />
-        <Skeleton className={styles.skeleton} />
-      </div>
-    );
-  }
-  const notice = query.isError ? (
-    <div className={styles.notice}>
-      <ReadFailure describeError={getFailureText} error={query.error} onRetry={handleRetry} />
-    </div>
-  ) : null;
-  if (query.isLoadingError) return notice;
-  return (
-    <>
-      {notice}
-      <PartnerCompanySettingList editingId={editingId} onEdit={onEdit} settings={query.data} />
-    </>
-  );
-};
 
 interface IPartnerCompanySettingCardProps {
   partner: IPartner;
@@ -105,14 +32,25 @@ export const PartnerCompanySettingCard = ({ partner }: IPartnerCompanySettingCar
     useWritePermission(EAuditModule.Fin03, EPermissionAction.View) &&
     partner.status !== EPartnerStatus.Merged;
   const [editing, setEditing] = useState<IPartnerCompanySetting | null>(null);
+  const query = usePartnerCompanySettingsQuery(partner.id);
+  const isTablet = useMediaQuery(BREAKPOINT_QUERIES.tablet);
+  const handleEdit = canWrite ? setEditing : undefined;
 
   return (
     <PartnerSectionCard isFlush note={t('companySetting.note')} title={t('companySetting.title')}>
-      <PartnerCompanySettingContent
-        editingId={editing?.company.id}
-        onEdit={canWrite ? setEditing : undefined}
-        partnerId={partner.id}
-      />
+      <PartnerSectionRows emptyText={t('companySetting.empty')} query={query}>
+        {(settings) =>
+          isTablet ? (
+            <PartnerCompanySettingTable
+              editingId={editing?.company.id}
+              onEdit={handleEdit}
+              settings={settings}
+            />
+          ) : (
+            <PartnerCompanySettingItems onEdit={handleEdit} settings={settings} />
+          )
+        }
+      </PartnerSectionRows>
       {editing ? (
         <EditPartnerCompanySettingDialog
           onClose={() => setEditing(null)}

@@ -9,6 +9,10 @@ export const EApiErrorCode = {
   ValidationFailed: 'VALIDATION_FAILED',
   Unauthenticated: 'UNAUTHENTICATED',
   Forbidden: 'FORBIDDEN',
+  /**
+   * `mentions` holds the code of the record when the page opened by an old link names one deleted
+   * since (MSG-CHUNG-11): a partner of FIN-03 so far.
+   */
   NotFound: 'NOT_FOUND',
   Conflict: 'CONFLICT',
   RateLimited: 'RATE_LIMITED',
@@ -394,6 +398,11 @@ export const EApiErrorCode = {
   PartnerImportRowDecided: 'PARTNER_IMPORT_ROW_DECIDED',
   /** The partner is inactive: it has to be used again before it is chosen (QT-22 g). */
   PartnerInactive: 'PARTNER_INACTIVE',
+  /**
+   * The alias came with a merge or is the name the partner had before: it is not taken off by hand
+   * (UC 4.3 step 5). `mentions`: the alias.
+   */
+  PartnerAliasKept: 'PARTNER_ALIAS_KEPT',
   /**
    * The partner has a code change waiting for approval: no second one until then. A merge does not
    * wait for it: the request of the partner merged is rejected (QT-13.6 a).

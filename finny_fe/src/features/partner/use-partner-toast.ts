@@ -60,6 +60,8 @@ export const usePartnerToast = () => {
     ): void => showDone(`bank.${action}`, getBankAccountEnding(account)),
     showSettingSaved: ({ code }: TPartnerCode, company: Pick<ICodedRef, 'name'>): void =>
       showDone('settingSaved', { code, company: company.name }),
+    /** UC 4.3 step 5. */
+    showAliasRemoved: (name: string): void => showDone('aliasRemoved', { name }),
     /** UC 4.1 step 6: how many partners the file holds. */
     showExported: (count: number): void =>
       showToast(t('toast.exported', { count, total: formatVnNumber(count, 0) })),

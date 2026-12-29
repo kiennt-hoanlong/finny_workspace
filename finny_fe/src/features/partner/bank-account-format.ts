@@ -4,7 +4,7 @@ import { hasErrorCode } from '@/lib';
 
 import { getPartnerErrorText } from './partner-error-text';
 
-import type { IPartnerBankAccount } from '@finny/shared';
+import type { IPartnerBankAccount, IPartnerRevealedNumbers } from '@finny/shared';
 import type { TFunction } from 'i18next';
 
 import type { TPartnerCommand } from './partner-error-text';
@@ -22,6 +22,18 @@ export const getBankAccountBankName = (account: IPartnerBankAccount): string =>
 /** How a row, a menu and the merge page name an account: "Vietcombank · 0011004567890". */
 export const formatBankAccount = (account: IPartnerBankAccount): string =>
   `${getBankAccountBankName(account)} · ${account.accountNo}`;
+
+/**
+ * An account as its row shows it: with its number in full while "Hiện" shows the numbers of a person
+ * (QT-34 b). Only the row: a dialog opened from it has the masked number again (QT-34 c).
+ */
+export const revealBankAccount = (
+  account: IPartnerBankAccount,
+  revealed: IPartnerRevealedNumbers | null,
+): IPartnerBankAccount => {
+  const full = revealed?.bankAccounts.find(({ id }) => id === account.id);
+  return full ? { ...account, accountNo: full.accountNo } : account;
+};
 
 /**
  * The account that takes the default flag once `account`, the default, is deleted or made inactive:

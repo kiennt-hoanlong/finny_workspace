@@ -84,8 +84,8 @@ export class PartnerCompanySettingsService {
   ) {}
 
   /**
-   * A row per company where the caller may see the directory (QT-19 b, h): the active companies,
-   * and an inactive one that saved something, in the order of the codes.
+   * A row per company where the caller may see the directory (QT-19 b, h), in the order of the
+   * codes. A company that stopped keeps its row, to be read only (UC 4.7 step 1).
    */
   async findAll(partnerId: string, user: IAuthUser): Promise<IPartnerCompanySetting[]> {
     const partner = await this.prisma.partner.findUnique({
@@ -96,12 +96,6 @@ export class PartnerCompanySettingsService {
       throw new NotFoundException('Partner not found');
     }
     const companies = await this.prisma.company.findMany({
-      where: {
-        OR: [
-          { status: ECompanyStatus.Active },
-          { id: { in: partner.companySettings.map(({ companyId }) => companyId) } },
-        ],
-      },
       select: COMPANY_SELECT,
       orderBy: { code: 'asc' },
     });
@@ -116,16 +110,18 @@ export class PartnerCompanySettingsService {
       }
       const row = partner.companySettings.find(({ companyId }) => companyId === company.id);
       const saved = row ? toSavedValues(row) : null;
+      const isCompanyActive = status === ECompanyStatus.Active;
       return [
         {
           company,
+          isCompanyActive,
           saved,
           updatedAt: row ? row.updatedAt.toISOString() : null,
           applied: toAppliedSetting(saved, partner),
           canUpdate:
             hasPermission(cells, EAuditModule.Fin03, EPermissionAction.Update) &&
             !isAdministrator &&
-            status === ECompanyStatus.Active &&
+            isCompanyActive &&
             partner.status !== EPartnerStatus.Merged,
         },
       ];
@@ -147,7 +143,7 @@ export class PartnerCompanySettingsService {
     const values = {
       receivableAccountCode: dto.receivableAccountCode ?? null,
       payableAccountCode: dto.payableAccountCode ?? null,
-      // As the database gives it back: "1000.50" is the limit saved as 1000.5.
+      // As the database gives it back: "0001000" is the limit saved as 1000.
       creditLimit: dto.creditLimit ? new Prisma.Decimal(dto.creditLimit).toString() : null,
       receivableCreditDays: dto.receivableCreditDays ?? null,
       payableCreditDays: dto.payableCreditDays ?? null,
@@ -185,6 +181,7 @@ export class PartnerCompanySettingsService {
         const saved = row && toSavedValues(row);
         return {
           company,
+          isCompanyActive: true,
           saved,
           updatedAt: row && row.updatedAt.toISOString(),
           applied: toAppliedSetting(saved, partner),
