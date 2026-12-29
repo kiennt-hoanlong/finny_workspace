@@ -11,6 +11,7 @@ import {
   partnerCodeChangeListSchema,
   partnerCodeChangePreviewSchema,
   partnerCodeChangeSchema,
+  partnerCodeCheckSchema,
   partnerCompanySettingListSchema,
   partnerCompanySettingSchema,
   partnerDuplicateSuggestionListSchema,
@@ -21,7 +22,6 @@ import {
   partnerImportPendingRowPageSchema,
   partnerImportRowListSchema,
   partnerImportRowPageSchema,
-  partnerImportRowSchema,
   partnerImportSchema,
   partnerMergeSuggestionPageSchema,
   partnerMergeSuggestionSchema,
@@ -29,6 +29,7 @@ import {
   partnerRevealedNumbersSchema,
   partnerSchema,
   pendingPartnerCodeChangeSchema,
+  resolvedPartnerImportRowSchema,
   savedPartnerSchema,
 } from './schemas';
 
@@ -49,6 +50,7 @@ import type {
   IPartnerBankAccount,
   IPartnerCodeChange,
   IPartnerCodeChangePreview,
+  IPartnerCodeCheck,
   IPartnerCompanySetting,
   IPartnerDuplicateSuggestion,
   IPartnerExportRow,
@@ -70,6 +72,7 @@ import type {
   IRejectPartnerCodeChangeInput,
   IRejectPartnerMergeSuggestionInput,
   IRemovePartnerAliasInput,
+  IResolvedPartnerImportRow,
   ISavedPartner,
   IUpdatePartnerGroupInput,
   IUpdatePartnerInput,
@@ -146,6 +149,10 @@ export const findPartnerDuplicates = async (
     method: 'POST',
     body: JSON.stringify(input),
   });
+
+/** Whether a partner carries `code`, or carried it before a code change (QT-01). */
+export const checkPartnerCode = async (code: string): Promise<IPartnerCodeCheck> =>
+  apiClient(`/partners/code-check${toQueryString({ code })}`, partnerCodeCheckSchema);
 
 /** A field left out keeps its value; `groupIds` replaces the groups. The code never changes here. */
 export const updatePartner = async ({
@@ -338,11 +345,12 @@ export const getPartnerImportPendingRows = async (
 export const resolvePartnerImportRow = async ({
   id,
   input,
-}: IUpdateVariables<TResolvePartnerImportRowInput>): Promise<IPartnerImportRow> =>
-  apiClient(`/partner-import-rows/${encodeURIComponent(id)}/resolve`, partnerImportRowSchema, {
-    method: 'POST',
-    body: JSON.stringify(input),
-  });
+}: IUpdateVariables<TResolvePartnerImportRowInput>): Promise<IResolvedPartnerImportRow> =>
+  apiClient(
+    `/partner-import-rows/${encodeURIComponent(id)}/resolve`,
+    resolvedPartnerImportRowSchema,
+    { method: 'POST', body: JSON.stringify(input) },
+  );
 
 const codeChangePath = (id: string): string => `/partner-code-changes/${encodeURIComponent(id)}`;
 

@@ -9,12 +9,12 @@ import styles from './partner-form.module.css';
 
 import type { ICodedRef } from '@finny/shared';
 
+import type { IPartnerFieldState } from '../partner-form-errors';
 import type { TPartnerFormApi } from '../use-partner-form';
 
-interface IPartnerInternalCompanyFieldProps {
+interface IPartnerInternalCompanyFieldProps extends IPartnerFieldState {
   form: TPartnerFormApi;
   id: string;
-  error?: string;
 }
 
 /**
@@ -32,6 +32,7 @@ const withSavedCompany = (companies: ICodedRef[], saved: ICodedRef | null): ICod
 export const PartnerInternalCompanyField = ({
   form,
   id,
+  isInvalid,
   error,
 }: IPartnerInternalCompanyFieldProps) => {
   const { t } = useTranslation(['partner', 'common']);
@@ -41,14 +42,15 @@ export const PartnerInternalCompanyField = ({
   const errorText = companies.isError
     ? t(getErrorTextKey(companies.error), { ns: 'common' })
     : error;
+  const isWrong = isInvalid || companies.isError;
 
   return (
-    <Field data-invalid={Boolean(errorText)}>
+    <Field data-invalid={isWrong}>
       <FieldLabel className={styles.required} htmlFor={id}>
         {t('field.internalCompanyId')}
       </FieldLabel>
       <Select
-        aria-invalid={Boolean(errorText)}
+        aria-invalid={isWrong}
         className={styles.select}
         id={id}
         {...form.register('internalCompanyId')}

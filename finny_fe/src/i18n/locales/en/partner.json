@@ -765,13 +765,15 @@
         "tooLong": "The reason is longer than {{max}} characters. Make it shorter"
       },
       "done": {
-        "USE_EXISTING": "{{title}}: used partner {{code}}",
+        "USE_EXISTING": "Used {{code}}",
+        "aliasSaved": "Used {{code}}. The name {{name}} is kept as another name",
         "CREATE_NEW": "{{title}}: created partner {{code}}",
         "SKIP": "{{title}}: skipped",
         "notCreated": "{{title}} created no partner and moved to {{result}}. Reason: {{reason}}"
       },
       "error": {
         "decided": "Someone else changed this data. Reload the page",
+        "codeTaken": "The partner code {{code}} already exists. Choose \"Use this partner\" or \"Skip this row\"",
         "merged": "The partner you chose was merged into another one. Check the suggestions and choose again",
         "notFound": "The partner you chose is no longer in the directory. Choose another partner, create a new one or skip the row"
       }

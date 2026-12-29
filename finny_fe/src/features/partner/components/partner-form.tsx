@@ -9,7 +9,6 @@ import styles from './partner-form.module.css';
 import { PartnerSectionCard } from './partner-section-card';
 import { showOnScreen } from './show-on-screen';
 
-import type { TPartnerFormInput } from '../schemas';
 import type { TPartnerFormApi } from '../use-partner-form';
 
 interface IPartnerFormProps {
@@ -21,7 +20,8 @@ interface IPartnerFormProps {
   errorText?: string;
   /** Where "Hủy" leads. */
   cancelTo: string;
-  onSubmit: (input: TPartnerFormInput) => void;
+  /** "Lưu": checks the form, then saves it. */
+  onSubmit: () => void;
 }
 
 /** Card "Thông tin đối tác" of design 4.2, for a new partner and for one being edited. */
@@ -37,7 +37,13 @@ export const PartnerForm = ({
   useUnsavedChanges(form.formState.isDirty);
 
   return (
-    <form noValidate onSubmit={form.handleSubmit(onSubmit)}>
+    <form
+      noValidate
+      onSubmit={(event) => {
+        event.preventDefault();
+        onSubmit();
+      }}
+    >
       <PartnerSectionCard note={t('form.requiredNote')} title={t('form.cardTitle')}>
         {/* The button that failed sits below the card: the reason is brought into view. */}
         {errorText ? (

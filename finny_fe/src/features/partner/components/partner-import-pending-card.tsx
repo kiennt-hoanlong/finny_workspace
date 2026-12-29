@@ -50,20 +50,24 @@ export const PartnerImportPendingCard = ({
     prompt === 'blocked' && selected
       ? t('duplicate.reactivate.blocked', { code: selected.partner.code })
       : '';
+  const takenText = choice.takenCode
+    ? t('import.pending.error.codeTaken', { code: choice.takenCode })
+    : '';
   const lostText = choice.isPickLost ? t('import.pending.error.notFound') : '';
   // While the skip dialog is open, it tells why the row was not skipped.
-  const notice = prompt === 'skip' ? '' : blockedText || errorText || lostText;
+  const notice = prompt === 'skip' ? '' : blockedText || takenText || errorText || lostText;
+  const isBusy = isResolving || choice.isCheckingCode;
   const isWide = useMediaQuery(BREAKPOINT_QUERIES.tablet);
   // Wider screens end the row with "Use this partner"; a phone stacks it on top. The page order
   // follows what is shown, so Tab and a screen reader meet the buttons in the order they are seen.
   const actions = [
-    <Button key="skip" disabled={isResolving} onClick={choice.askSkip} variant="outline">
+    <Button key="skip" disabled={isBusy} onClick={choice.askSkip} variant="outline">
       {t('import.pending.skip')}
     </Button>,
-    <Button key="new" disabled={isResolving} onClick={choice.chooseNew} variant="outline">
+    <Button key="new" disabled={isBusy} onClick={choice.chooseNew} variant="outline">
       {t('duplicate.createNew')}
     </Button>,
-    <Button key="use" disabled={isResolving || !selected} onClick={choice.chooseExisting}>
+    <Button key="use" disabled={isBusy || !selected} onClick={choice.chooseExisting}>
       {t('duplicate.useExisting')}
     </Button>,
   ];
@@ -102,7 +106,7 @@ export const PartnerImportPendingCard = ({
         {row.suggestions.length > 0 ? (
           <DuplicatePartnerOptions
             // The choice on its way stays the one shown: QT-22 d and g name the partner sent.
-            disabled={isResolving}
+            disabled={isBusy}
             label={t('import.pending.suggestions', { row: row.rowNumber })}
             layout="pendingRow"
             onSelect={canChoose ? choice.select : undefined}

@@ -30,6 +30,8 @@
 - **"Dùng đối tác này" kiểm đối tác đã gộp, đã xóa trước khi kiểm gợi ý**, trả `PARTNER_MERGED` hoặc `NOT_FOUND`; trang chọn theo đối tác giữ lại hoặc bỏ chọn (F5, `1537631`).
 - **Kết quả lượt nhập che số cá nhân với mọi người trừ người tải tệp; thẻ "Dòng chờ chọn" che với mọi người** (Q31, `1537631`).
 - **"Không phải, tạo mới": kế toán chọn thì cặp thành đề xuất Từ chối không có lý do; người khác chọn thì mỗi gợi ý đang hiện thành một đề xuất chờ** (Q20, `b1647f9`).
+- **"Không phải, tạo mới" kiểm mã của dòng trước tiên** (6c, BA-Q-091, TASK-1351): mã đã có thì 409 `PARTNER_CODE_TAKEN` kèm mã, dòng vẫn Chờ chọn; trước đó dòng thành Bỏ qua. Gợi ý là Công ty trong nhóm thì trang hỏi `GET /partners/code-check` trước khi hỏi câu của QT-22 d.
+- **Lệnh `resolve` trả tên vừa lưu làm tên gọi khác** (`savedAlias`, TASK-1351), để câu sau "Dùng đối tác này" nói đúng phần đối tác giữ của dòng.
 - **"Bỏ qua dòng này" ghi một dòng nhật ký Sửa trên lượt nhập, trong cùng giao dịch với lựa chọn**: trước là số dòng và Chờ chọn, sau là Bỏ qua kèm lý do (UC 4.6 bước 6, `f3f809c`).
 - **Thẻ "Dòng chờ chọn" và form thêm đối tác dùng chung danh sách gợi ý, chữ cột "Khớp theo" và hai câu hỏi QT-22 d, g** (`08e13f8`). Trong lúc lựa chọn đang gửi, ô chọn bị khoá, để câu hỏi nêu đúng đối tác đã gửi (`0617cb4`).
 - **Nhật ký của lượt nhập**: lượt nhập ghi một dòng Tạo của người tải; đối tác do lượt nhập tạo ghi dưới tên người tải, mã lần thao tác là mã lượt nhập (Q25, `b48b174`).

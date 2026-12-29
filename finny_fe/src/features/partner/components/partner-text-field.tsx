@@ -12,6 +12,8 @@ type TPartnerTextFieldProps = Omit<ComponentProps<typeof Input>, 'id'> & {
   hint?: string;
   /** Translated message of what is wrong with the value. */
   error?: string;
+  /** Marks a wrong value whose message is not shown: another box tells its own first. */
+  isInvalid?: boolean;
   /** Class of the field as a whole, e.g. its place in the grid. */
   fieldClassName?: string;
 };
@@ -23,19 +25,20 @@ export const PartnerTextField = ({
   isRequired = false,
   hint,
   error,
+  isInvalid = Boolean(error),
   fieldClassName,
   ...inputProps
 }: TPartnerTextFieldProps) => {
   const hintId = `${id}-hint`;
 
   return (
-    <Field className={fieldClassName} data-invalid={Boolean(error)}>
+    <Field className={fieldClassName} data-invalid={isInvalid}>
       <FieldLabel className={cn(isRequired && styles.required)} htmlFor={id}>
         {label}
       </FieldLabel>
       <Input
         aria-describedby={hint ? hintId : undefined}
-        aria-invalid={Boolean(error)}
+        aria-invalid={isInvalid}
         aria-required={isRequired}
         id={id}
         {...inputProps}

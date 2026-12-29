@@ -6,6 +6,7 @@ import { hasErrorCode } from '@/lib';
 
 import {
   addPartnerAlias,
+  checkPartnerCode,
   createPartner,
   createPartnerGroup,
   deletePartner,
@@ -161,6 +162,9 @@ export const useExportPartnersMutation = () =>
  */
 export const useFindPartnerDuplicatesMutation = () =>
   useMutation({ mutationFn: findPartnerDuplicates, gcTime: 0 });
+
+/** Whether a code is taken (QT-01). A mutation: asked on a button, anew each time, never shown. */
+export const useCheckPartnerCodeMutation = () => useMutation({ mutationFn: checkPartnerCode });
 
 export const useCreatePartnerGroupMutation = () => {
   const queryClient = useQueryClient();

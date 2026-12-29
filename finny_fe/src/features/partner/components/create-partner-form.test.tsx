@@ -83,6 +83,19 @@ const answerPartners = (suggestions: IPartnerDuplicateSuggestion[] = []) => {
   return requests;
 };
 
+/** Answers whether a code is taken (5c): one of `taken` is. Keeps every code asked about. */
+const answerCodeChecks = (taken: string[]) => {
+  const asked: (string | null)[] = [];
+  server.use(
+    http.get('*/partners/code-check', ({ request }) => {
+      const code = new URL(request.url).searchParams.get('code');
+      asked.push(code);
+      return HttpResponse.json({ code, isTaken: code !== null && taken.includes(code) });
+    }),
+  );
+  return asked;
+};
+
 interface IAliasAnswers {
   /** A new failure for every request, in place of the partner. */
   failure?: () => Response;
@@ -217,6 +230,9 @@ const refuseCreation = (code: EApiErrorCode, status = 400) => {
 
 const save = async () => userEvent.click(screen.getByRole('button', { name: 'Save' }));
 
+/** Every message on the screen: under a box, or in the callout of a failed save. */
+const listMessages = () => screen.queryAllByRole('alert').map(({ textContent }) => textContent);
+
 /** Fills in a supplier, saves, and gives the "Có phải là …?" dialog that comes up. */
 const saveIntoDialog = async () => {
   await fillSupplier();
@@ -231,6 +247,9 @@ const TAX_CODE_FORMAT =
   'organization, 10 or 12 digits for an individual';
 const ROLE_REQUIRED = 'No role is picked. Pick Is a customer, Is a supplier or both';
 const COMPANY_REQUIRED = 'The matching company is missing. Pick it';
+const CODE_TAKEN = 'The partner code is already in use. Type another code';
+const EMAIL_FORMAT = 'The email is not in the right format. Enter it like ketoan@congty.vn';
+const IDENTITY_NO_FORMAT = 'An ID number has only digits and unaccented letters';
 const INTERNAL_PROMPT =
   'This tax code belongs to DT00141, a group company. The new partner will not be marked as a ' +
   'group company. Create it anyway?';
@@ -249,37 +268,169 @@ const saveIntoSupplementQuestion = async () => {
 beforeAll(stubModalDialogs);
 
 describe('CreatePartnerForm', () => {
-  it('shows what is missing at each field and sends nothing', async () => {
+  it('marks every required box left empty, says why at the first one, and sends nothing (5a)', async () => {
     const requests = answerPartners();
     const { router } = renderWithProviders(<CreatePartnerForm />);
+    await userEvent.click(screen.getByLabelText('The partner is another company of the group'));
 
     await save();
 
     const name = screen.getByLabelText('Partner name');
     expect(await screen.findByText(NAME_REQUIRED)).toBeInTheDocument();
+    expect(listMessages()).toEqual([NAME_REQUIRED]);
     expect(name).toBeInvalid();
     expect(name).toHaveFocus();
-    expect(screen.getByText(TAX_CODE_REQUIRED)).toBeInTheDocument();
-    expect(screen.getByText(ROLE_REQUIRED)).toBeInTheDocument();
+    expect(screen.getByLabelText('Tax code')).toBeInvalid();
+    expect(screen.getByRole('combobox', { name: 'Matching company' })).toBeInvalid();
+    // The role is the next check (5b): the boxes left empty are told of alone.
+    expect(screen.getByLabelText('Is a customer')).toBeValid();
     // The code may stay empty: the backend gives the next DT code when it saves (QT-02).
     expect(screen.getByLabelText('Partner code')).toBeValid();
     expect(requests).toEqual({ searches: [], bodies: [] });
     expect(router.state.location.pathname).toBe('/');
   });
 
+  it('tells one thing per "Lưu": what is left empty, then the email (BA-Q-085)', async () => {
+    const requests = answerPartners();
+    renderWithProviders(<CreatePartnerForm />, { locale: 'vi' });
+    const name = screen.getByLabelText('Tên đối tác');
+    const taxCode = screen.getByLabelText('Mã số thuế');
+    const email = screen.getByLabelText('Email');
+    await userEvent.click(screen.getByLabelText('Là khách hàng'));
+    await userEvent.type(email, 'ketoan.congty');
+
+    await userEvent.click(screen.getByRole('button', { name: 'Lưu' }));
+
+    await waitFor(() =>
+      expect(listMessages()).toEqual(['Chưa nhập Tên đối tác. Hãy nhập Tên đối tác']),
+    );
+    expect(name).toBeInvalid();
+    expect(taxCode).toBeInvalid();
+    expect(email).toHaveAttribute('aria-invalid', 'false');
+
+    // The box still wrong says why once the first one is right.
+    await userEvent.type(name, 'Cty Minh An');
+    expect(listMessages()).toEqual(['Chưa nhập Mã số thuế. Hãy nhập Mã số thuế']);
+    await userEvent.type(taxCode, '0101234567');
+    expect(listMessages()).toEqual([]);
+    await userEvent.click(screen.getByRole('button', { name: 'Lưu' }));
+
+    await waitFor(() =>
+      expect(listMessages()).toEqual([
+        'Email không đúng định dạng. Hãy nhập dạng ketoan@congty.vn',
+      ]),
+    );
+    expect(email).toBeInvalid();
+    expect(email).toHaveFocus();
+    expect(name).toBeValid();
+    expect(taxCode).toBeValid();
+    expect(requests).toEqual({ searches: [], bodies: [] });
+  });
+
+  it('checks the role, the code, the form of the values, then the likely duplicates (5b to 5e)', async () => {
+    const requests = answerPartners([existingSuggestion]);
+    const asked = answerCodeChecks(['NCC0001']);
+    renderWithProviders(<CreatePartnerForm />);
+    const code = screen.getByLabelText('Partner code');
+    const email = screen.getByLabelText('Email');
+    await userEvent.type(code, 'ncc0001');
+    await userEvent.type(screen.getByLabelText('Partner name'), 'An Phat Paper Co., Ltd');
+    await userEvent.type(screen.getByLabelText('Tax code'), '0101234567');
+    await userEvent.type(email, 'ketoan.congty');
+
+    await save();
+    await waitFor(() => expect(listMessages()).toEqual([ROLE_REQUIRED]));
+    expect(asked).toEqual([]);
+
+    await userEvent.click(screen.getByLabelText('Is a supplier'));
+    expect(listMessages()).toEqual([]);
+    await save();
+    await waitFor(() => expect(listMessages()).toEqual([CODE_TAKEN]));
+    expect(code).toBeInvalid();
+    expect(code).toHaveFocus();
+    expect(email).toHaveAttribute('aria-invalid', 'false');
+    expect(asked).toEqual(['NCC0001']);
+
+    await userEvent.type(code, '{Backspace}2');
+    expect(listMessages()).toEqual([]);
+    await save();
+    await waitFor(() => expect(listMessages()).toEqual([EMAIL_FORMAT]));
+    expect(email).toBeInvalid();
+    expect(email).toHaveFocus();
+    expect(requests.searches).toEqual([]);
+
+    await userEvent.type(email, '{Control>}a{/Control}{Backspace}ketoan@congty.vn');
+    await save();
+    expect(await screen.findByRole('dialog')).toBeInTheDocument();
+    expect(listMessages()).toEqual([]);
+    expect(asked).toEqual(['NCC0001', 'NCC0002', 'NCC0002']);
+    expect(requests.bodies).toEqual([]);
+  });
+
+  it('says why at the first wrong box of table 4.2, not at the first one on the page', async () => {
+    answerPartners();
+    renderWithProviders(<CreatePartnerForm />);
+    await chooseKind('Individual');
+    // "Số giấy tờ" is field 16, shown above the email, which is field 12.
+    const identityNo = screen.getByLabelText('ID number');
+    const email = screen.getByLabelText('Email');
+    await userEvent.type(identityNo, 'B-1234567');
+    await userEvent.type(email, 'ketoan.congty');
+    await fillSupplier({ taxCode: '' });
+
+    await save();
+
+    await waitFor(() => expect(listMessages()).toEqual([EMAIL_FORMAT]));
+    expect(email).toHaveFocus();
+    expect(identityNo).toBeInvalid();
+    await userEvent.clear(email);
+    expect(listMessages()).toEqual([IDENTITY_NO_FORMAT]);
+  });
+
+  it('goes on when it cannot ask about the code: the backend checks it again on the save', async () => {
+    const requests = answerPartners();
+    server.use(http.get('*/partners/code-check', () => HttpResponse.json({}, { status: 503 })));
+    renderWithProviders(<CreatePartnerForm />);
+
+    await fillSupplier();
+    await save();
+
+    await waitFor(() => expect(requests.bodies).toHaveLength(1));
+    expect(listMessages()).toEqual([]);
+  });
+
+  it('drops what the save before failed on once "Lưu" finds a box wrong', async () => {
+    answerPartners();
+    server.use(http.post('*/partners', () => HttpResponse.json({}, { status: 500 })));
+    renderWithProviders(<CreatePartnerForm />);
+    await fillSupplier();
+    await save();
+    expect(await screen.findByText('The partner was not saved')).toBeInTheDocument();
+
+    await userEvent.clear(screen.getByLabelText('Partner name'));
+    await save();
+
+    await waitFor(() => expect(listMessages()).toEqual([NAME_REQUIRED]));
+  });
+
   it('lets an individual go without a tax code, and one role is enough', async () => {
     const requests = answerPartners();
     renderWithProviders(<CreatePartnerForm />);
+    await userEvent.type(screen.getByLabelText('Partner name'), 'Nguyễn Văn Bình');
     await save();
     expect(await screen.findByText(TAX_CODE_REQUIRED)).toBeInTheDocument();
 
     await chooseKind('Individual');
-    await userEvent.click(screen.getByLabelText('Is a supplier'));
-
     await waitFor(() => expect(screen.queryByText(TAX_CODE_REQUIRED)).not.toBeInTheDocument());
-    expect(screen.queryByText(ROLE_REQUIRED)).not.toBeInTheDocument();
     expect(screen.getByLabelText('Tax code')).not.toBeRequired();
+    await save();
+    expect(await screen.findByText(ROLE_REQUIRED)).toBeInTheDocument();
     expect(requests.bodies).toEqual([]);
+
+    await userEvent.click(screen.getByLabelText('Is a supplier'));
+    await waitFor(() => expect(screen.queryByText(ROLE_REQUIRED)).not.toBeInTheDocument());
+    await save();
+    await waitFor(() => expect(requests.bodies).toHaveLength(1));
   });
 
   it('looks for likely duplicates, then creates the partner and opens it (P0-T06-S1)', async () => {
@@ -458,9 +609,7 @@ describe('CreatePartnerForm', () => {
     await fillSupplier({ taxCode: '' });
     await save();
 
-    expect(
-      await screen.findByText('An ID number has only digits and unaccented letters'),
-    ).toBeInTheDocument();
+    expect(await screen.findByText(IDENTITY_NO_FORMAT)).toBeInTheDocument();
     expect(screen.getByLabelText('ID number')).toHaveFocus();
     expect(requests).toEqual({ searches: [], bodies: [] });
   });
@@ -657,7 +806,7 @@ describe('CreatePartnerForm', () => {
     expect(requests).toEqual({ searches: [], bodies: [] });
   });
 
-  it('says at the code field that another partner has the code (P0-T06-S1, 5c)', async () => {
+  it('says at the code field that another partner took the code meanwhile (P0-T06-S1, 5c)', async () => {
     answerPartners();
     refuseCreation(EApiErrorCode.PartnerCodeTaken, 409);
     const { router } = renderWithProviders(<CreatePartnerForm />);
@@ -665,9 +814,7 @@ describe('CreatePartnerForm', () => {
     await fillSupplier({ taxCode: '0309876543' });
     await save();
 
-    expect(
-      await screen.findByText('The partner code is already in use. Type another code'),
-    ).toBeInTheDocument();
+    expect(await screen.findByText(CODE_TAKEN)).toBeInTheDocument();
     const code = screen.getByLabelText('Partner code');
     expect(code).toBeInvalid();
     expect(code).toHaveFocus();

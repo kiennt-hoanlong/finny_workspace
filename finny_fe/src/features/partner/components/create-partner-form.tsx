@@ -1,11 +1,12 @@
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router';
 
-import { getErrorTextKey } from '@/lib';
+import { getErrorTextKey, getStandingRefusal } from '@/lib';
 
 import { getPartnerPath, PARTNERS_PATH } from '../config';
 import { useCreatePartnerFlow } from '../use-create-partner-flow';
-import { setPartnerServerError, usePartnerForm } from '../use-partner-form';
+import { useCreatePartnerForm } from '../use-create-partner-form';
+import { setPartnerServerError } from '../use-partner-form';
 import { DuplicatePartnerDialog } from './duplicate-partner-dialog';
 import { PartnerConfirmDialog } from './partner-confirm-dialog';
 import { PartnerForm } from './partner-form';
@@ -20,7 +21,7 @@ import type { IPartner } from '@finny/shared';
 export const CreatePartnerForm = () => {
   const { t } = useTranslation(['partner', 'common']);
   const navigate = useNavigate();
-  const form = usePartnerForm();
+  const { form, submit, isCheckingCode } = useCreatePartnerForm();
 
   const openPartner = ({ id }: Pick<IPartner, 'id'>): void => {
     void navigate(getPartnerPath(id));
@@ -33,15 +34,19 @@ export const CreatePartnerForm = () => {
     },
   });
   const { choice, supplement } = flow;
+  // One "Lưu" tells one thing: what an earlier one failed on goes once "Lưu" is pressed again.
+  const saveError = isCheckingCode ? null : getStandingRefusal(form.formState, flow.error);
 
   return (
     <>
       <PartnerForm
         cancelTo={PARTNERS_PATH}
-        errorText={flow.error ? t(getErrorTextKey(flow.error), { ns: 'common' }) : undefined}
+        errorText={saveError ? t(getErrorTextKey(saveError), { ns: 'common' }) : undefined}
         form={form}
-        isSaving={flow.isSaving}
-        onSubmit={flow.save}
+        isSaving={isCheckingCode || flow.isSaving}
+        onSubmit={() => {
+          submit(flow.save);
+        }}
       />
       {flow.duplicates ? (
         <DuplicatePartnerDialog

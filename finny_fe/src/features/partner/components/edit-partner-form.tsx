@@ -4,12 +4,17 @@ import { EApiErrorCode } from '@finny/shared';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router';
 
-import { getErrorTextKey, hasErrorCode } from '@/lib';
+import { getErrorTextKey, getStandingRefusal, hasErrorCode } from '@/lib';
 
 import { getPartnerPath } from '../config';
 import { toUpdatePartnerInput } from '../format';
 import { useUpdatePartnerMutation } from '../hooks';
-import { isPartnerFieldError, setPartnerServerError, usePartnerForm } from '../use-partner-form';
+import {
+  isPartnerFieldError,
+  setPartnerServerError,
+  submitPartnerForm,
+  usePartnerForm,
+} from '../use-partner-form';
 import { PartnerForm } from './partner-form';
 
 import type { IPartner } from '@finny/shared';
@@ -34,6 +39,8 @@ export const EditPartnerForm = ({ partner }: IEditPartnerFormProps) => {
   const [filledFrom] = useState(partner);
   const form = usePartnerForm(filledFrom);
   const { mutate, isPending, error } = useUpdatePartnerMutation();
+  // One "Lưu" tells one thing: what an earlier one failed on goes once the form refuses a later one.
+  const refusal = getStandingRefusal(form.formState, error);
   const partnerPath = getPartnerPath(partner.id);
 
   const handleSave = (input: TPartnerFormInput): void => {
@@ -52,13 +59,13 @@ export const EditPartnerForm = ({ partner }: IEditPartnerFormProps) => {
 
   const getSaveErrorText = (): string | undefined => {
     // A refusal of one box is shown at the box.
-    if (!error || isPartnerFieldError(error)) return undefined;
-    if (hasErrorCode(error, EApiErrorCode.PartnerMerged)) return t('form.error.merged');
+    if (!refusal || isPartnerFieldError(refusal)) return undefined;
+    if (hasErrorCode(refusal, EApiErrorCode.PartnerMerged)) return t('form.error.merged');
     // UC 4.2 S3a: about three boxes at once, so said once, by the buttons.
-    if (hasErrorCode(error, EApiErrorCode.PartnerIdentityLocked)) {
+    if (hasErrorCode(refusal, EApiErrorCode.PartnerIdentityLocked)) {
       return t('form.error.identityLocked');
     }
-    return t(getErrorTextKey(error), { ns: 'common' });
+    return t(getErrorTextKey(refusal), { ns: 'common' });
   };
 
   return (
@@ -68,7 +75,9 @@ export const EditPartnerForm = ({ partner }: IEditPartnerFormProps) => {
       errorText={getSaveErrorText()}
       form={form}
       isSaving={isPending}
-      onSubmit={handleSave}
+      onSubmit={() => {
+        submitPartnerForm(form, handleSave);
+      }}
     />
   );
 };

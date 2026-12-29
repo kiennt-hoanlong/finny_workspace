@@ -765,13 +765,15 @@
         "tooLong": "Lý do dài quá {{max}} ký tự. Hãy viết ngắn hơn"
       },
       "done": {
-        "USE_EXISTING": "{{title}}: đã dùng đối tác {{code}}",
+        "USE_EXISTING": "Đã dùng {{code}}",
+        "aliasSaved": "Đã dùng {{code}}. Tên {{name}} được lưu làm tên gọi khác",
         "CREATE_NEW": "{{title}}: đã tạo đối tác {{code}}",
         "SKIP": "{{title}}: đã bỏ qua",
         "notCreated": "{{title}} không tạo được đối tác và chuyển sang {{result}}. Lý do: {{reason}}"
       },
       "error": {
         "decided": "Dữ liệu đã được người khác thay đổi. Hãy tải lại trang",
+        "codeTaken": "Mã đối tác {{code}} đã có. Hãy chọn \"Dùng đối tác này\" hoặc \"Bỏ qua dòng này\"",
         "merged": "Đối tác vừa chọn đã gộp vào đối tác khác. Hãy xem lại gợi ý rồi chọn lại",
         "notFound": "Đối tác vừa chọn không còn trong danh bạ. Hãy chọn đối tác khác, tạo mới hoặc bỏ qua dòng này"
       }

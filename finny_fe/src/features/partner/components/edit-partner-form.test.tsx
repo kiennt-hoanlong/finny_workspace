@@ -57,6 +57,9 @@ const countReveals = () => {
 
 const save = async () => userEvent.click(screen.getByRole('button', { name: 'Save' }));
 
+/** Every message on the screen: under a box, or in the callout of a failed save. */
+const listMessages = () => screen.queryAllByRole('alert').map(({ textContent }) => textContent);
+
 const MASKED_NUMBER = 'Type the whole number, without the * signs';
 const TAX_CODE_FORMAT =
   'The tax code is not in a valid form. Type 10 digits or the form 0123456789-001 for an ' +
@@ -173,14 +176,42 @@ describe('EditPartnerForm', () => {
     const updates = answerUpdates();
     const { router } = renderWithProviders(<EditPartnerForm partner={partnerFixture} />);
 
-    await userEvent.clear(screen.getByLabelText('Tax code'));
-    await userEvent.type(screen.getByLabelText('Email'), 'not-an-email');
+    const taxCode = screen.getByLabelText('Tax code');
+    const email = screen.getByLabelText('Email');
+    await userEvent.clear(taxCode);
+    await userEvent.type(email, 'not-an-email');
     await save();
 
-    expect(await screen.findByText('The tax code is missing. Enter it')).toBeInTheDocument();
-    expect(screen.getByLabelText('Email')).toBeInvalid();
+    // One thing per "Lưu" (BA-Q-085): the box left empty first (5a), then the email (5d).
+    await waitFor(() => expect(listMessages()).toEqual(['The tax code is missing. Enter it']));
+    expect(taxCode).toBeInvalid();
+    expect(taxCode).toHaveFocus();
+    expect(email).toHaveAttribute('aria-invalid', 'false');
+
+    await userEvent.type(taxCode, '0101234567');
+    await save();
+
+    await waitFor(() =>
+      expect(listMessages()).toEqual([
+        'The email is not in the right format. Enter it like ketoan@congty.vn',
+      ]),
+    );
+    expect(email).toBeInvalid();
+    expect(email).toHaveFocus();
     expect(updates).toEqual([]);
     expect(router.state.location.pathname).toBe('/');
+  });
+
+  it('drops what the save before was refused for once "Lưu" finds a box wrong', async () => {
+    refuseUpdates(EApiErrorCode.PartnerIdentityLocked, 409);
+    renderWithProviders(<EditPartnerForm partner={partnerFixture} />);
+    await save();
+    expect(await screen.findByText('The partner was not saved')).toBeInTheDocument();
+
+    await userEvent.clear(screen.getByLabelText('Partner name'));
+    await save();
+
+    await waitFor(() => expect(listMessages()).toEqual(['The partner name is missing. Enter it']));
   });
 
   it('opens a person with the numbers masked as they came, and asks for nothing in full', () => {
@@ -217,7 +248,7 @@ describe('EditPartnerForm', () => {
     await userEvent.type(screen.getByLabelText('ID number'), '{Backspace}');
     await save();
 
-    expect(await screen.findAllByText(MASKED_NUMBER)).toHaveLength(2);
+    expect(await screen.findAllByText(MASKED_NUMBER)).toHaveLength(1);
     expect(taxCode).toBeInvalid();
     expect(taxCode).toHaveFocus();
     expect(screen.getByLabelText('ID number')).toBeInvalid();

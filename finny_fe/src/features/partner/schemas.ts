@@ -64,6 +64,7 @@ import type {
   IPartnerBankAccount,
   IPartnerCodeChange,
   IPartnerCodeChangePreview,
+  IPartnerCodeCheck,
   IPartnerCompanySetting,
   IPartnerCompanySettingValues,
   IPartnerDuplicateSuggestion,
@@ -80,6 +81,7 @@ import type {
   IPartnerSearchMatch,
   IRejectPartnerCodeChangeInput,
   IRejectPartnerMergeSuggestionInput,
+  IResolvedPartnerImportRow,
   ISavedPartner,
   IUpdatePartnerBankAccountInput,
   TPartnerImportCells,
@@ -123,6 +125,12 @@ export const partnerSchema = z.object({
 export const savedPartnerSchema = partnerSchema.extend({
   createdMergeSuggestions: z.array(z.object({ id: z.string(), other: codedRefSchema })).default([]),
 }) satisfies z.ZodType<ISavedPartner>;
+
+/** Whether a code is taken, asked before a partner is added with it. */
+export const partnerCodeCheckSchema = z.object({
+  code: z.string(),
+  isTaken: z.boolean(),
+}) satisfies z.ZodType<IPartnerCodeCheck>;
 
 const partnerSearchMatchSchema = z.object({
   field: z.enum(EPartnerSearchMatchField),
@@ -265,6 +273,11 @@ export const partnerImportRowSchema = z.object({
 export const partnerImportRowPageSchema = paginatedSchema(partnerImportRowSchema);
 
 export const partnerImportRowListSchema = z.array(partnerImportRowSchema);
+
+/** What the choice for a row answers. A backend of the release before does not say `savedAlias`. */
+export const resolvedPartnerImportRowSchema = partnerImportRowSchema.extend({
+  savedAlias: z.string().nullable().default(null),
+}) satisfies z.ZodType<IResolvedPartnerImportRow>;
 
 export const partnerImportPendingRowSchema = partnerImportRowSchema.extend({
   import: partnerImportSchema.pick({

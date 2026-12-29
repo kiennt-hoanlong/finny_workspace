@@ -5,20 +5,21 @@ import { cn, Field, FieldError } from '@mindra-ui';
 import { PartnerCheckField } from './partner-check-field';
 import styles from './partner-form.module.css';
 
+import type { IPartnerFieldState } from '../partner-form-errors';
 import type { TPartnerFormApi } from '../use-partner-form';
 
 interface IPartnerFlagFieldsProps {
   form: TPartnerFormApi;
   /** Prefix of the ids of the checkboxes. */
   id: string;
-  rolesError?: string;
+  roles: IPartnerFieldState;
 }
 
 /**
  * Row 4 of design 4.2, three groups of checkboxes: "Tư cách", "Nước ngoài" and "Công ty trong
  * nhóm" (table 4.2, fields 5 and 7 to 9). Side by side from a tablet up, stacked on a phone.
  */
-export const PartnerFlagFields = ({ form, id, rolesError }: IPartnerFlagFieldsProps) => {
+export const PartnerFlagFields = ({ form, id, roles }: IPartnerFlagFieldsProps) => {
   const { t } = useTranslation('partner');
   const { register } = form;
 
@@ -27,7 +28,7 @@ export const PartnerFlagFields = ({ form, id, rolesError }: IPartnerFlagFieldsPr
       <Field
         aria-labelledby={`${id}-roles`}
         className={styles.checkGroup}
-        data-invalid={Boolean(rolesError)}
+        data-invalid={roles.isInvalid}
       >
         <span
           className={cn(styles.groupTitle, styles.required, 'mindra-text-sm-medium')}
@@ -46,7 +47,7 @@ export const PartnerFlagFields = ({ form, id, rolesError }: IPartnerFlagFieldsPr
           label={t('form.isSupplier')}
           {...register('isSupplier', { deps: ['isCustomer'] })}
         />
-        <FieldError>{rolesError}</FieldError>
+        <FieldError>{roles.error}</FieldError>
       </Field>
       <Field aria-labelledby={`${id}-foreign`} className={styles.checkGroup}>
         <span className={cn(styles.groupTitle, 'mindra-text-sm-medium')} id={`${id}-foreign`}>

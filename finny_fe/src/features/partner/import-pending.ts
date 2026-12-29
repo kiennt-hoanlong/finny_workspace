@@ -1,15 +1,15 @@
 import { EApiErrorCode, EPartnerImportRowAction, EPartnerImportRowResult } from '@finny/shared';
 
-import { getErrorTextKey, hasErrorCode } from '@/lib';
+import { getErrorTextKey, hasErrorCode, pickMentionValues } from '@/lib';
 
 import { formatPartnerImportPendingTitle, formatPartnerImportReason } from './import-format';
 
-import type { IPartnerImport, IPartnerImportRow, TPartnerImportRef } from '@finny/shared';
+import type { IPartnerImport, IResolvedPartnerImportRow, TPartnerImportRef } from '@finny/shared';
 import type { TFunction } from 'i18next';
 
 /** A choice saved, kept as data: its words are made at each render, so they follow the language. */
 export interface IPartnerImportDecided {
-  row: IPartnerImportRow;
+  row: IResolvedPartnerImportRow;
   /** The import of the row: rows of several imports wait together, under the same numbers. */
   run: TPartnerImportRef;
   action: EPartnerImportRowAction;
@@ -25,10 +25,10 @@ export interface IPartnerImportDecision {
 }
 
 /**
- * The outcome of a choice saved (UC 4.6 step 6), naming the row as its card did. "Không phải,
- * tạo mới" checks the row again first, as the directory may have changed since the import: the
- * row can then end Skipped or Error with its reason, such as a code another partner took
- * meanwhile, and no partner created.
+ * The outcome of a choice saved (UC 4.6 step 6), naming the row as its card did; "Dùng đối tác này"
+ * names what the partner keeps of it instead (QT-22 b). "Không phải, tạo mới" checks the row again
+ * first, as the directory may have changed since the import: the row can then end in Error with its
+ * reason, such as a group stopped meanwhile, and no partner created.
  */
 export const getPartnerImportDecision = (
   { row, run, action }: IPartnerImportDecided,
@@ -47,16 +47,21 @@ export const getPartnerImportDecision = (
       }),
     };
   }
+  const code = row.partner?.code ?? '';
   return {
     rowId: row.id,
     tone: 'success',
-    text: t(`import.pending.done.${action}`, { title, code: row.partner?.code ?? '' }),
+    text:
+      row.savedAlias === null
+        ? t(`import.pending.done.${action}`, { title, code })
+        : t('import.pending.done.aliasSaved', { code, name: row.savedAlias }),
   };
 };
 
 /**
  * Why a choice was not saved. `PARTNER_INACTIVE` says nothing here: the card asks to use the
- * partner again instead (QT-22 g). `PARTNER_MERGED` and, for "Dùng đối tác này", `NOT_FOUND` are
+ * partner again instead (QT-22 g). `PARTNER_CODE_TAKEN` is the code of the row, which still waits
+ * (UC 4.6 6c). `PARTNER_MERGED` and, for "Dùng đối tác này", `NOT_FOUND` are
  * a partner merged or deleted since the rows were read: the suggestions are read again before
  * the error is told, so the user picks again among them rather than reloading the page.
  */
@@ -68,6 +73,9 @@ export const getPartnerImportResolveErrorText = (
   if (hasErrorCode(error, EApiErrorCode.PartnerInactive)) return '';
   if (hasErrorCode(error, EApiErrorCode.PartnerImportRowDecided)) {
     return t('import.pending.error.decided');
+  }
+  if (hasErrorCode(error, EApiErrorCode.PartnerCodeTaken)) {
+    return t('import.pending.error.codeTaken', pickMentionValues(error, ['code']));
   }
   if (hasErrorCode(error, EApiErrorCode.PartnerMerged)) return t('import.pending.error.merged');
   if (

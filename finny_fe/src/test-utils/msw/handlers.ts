@@ -259,6 +259,13 @@ export const handlers = [
     ),
   ),
   http.get('*/partners', () => HttpResponse.json(partnerPageFixture)),
+  // Before `*/partners/:id`, which would take `code-check` for an id. Every code is free.
+  http.get('*/partners/code-check', ({ request }) =>
+    HttpResponse.json({
+      code: new URL(request.url).searchParams.get('code'),
+      isTaken: false,
+    }),
+  ),
   http.get('*/partners/:id', () => HttpResponse.json(partnerFixture)),
   http.post('*/partners', () => HttpResponse.json(partnerFixture, { status: 201 })),
   http.patch('*/partners/:id', () => HttpResponse.json(partnerFixture)),
@@ -325,6 +332,7 @@ export const handlers = [
       result: EPartnerImportRowResult.Imported,
       reason: null,
       partner: { id: 'pt-131', code: 'DT00131', name: 'Cty Minh An' },
+      savedAlias: null,
     }),
   ),
   http.post('*/partners/:id/code-changes', () =>

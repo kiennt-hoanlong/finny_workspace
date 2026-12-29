@@ -43,6 +43,7 @@ import type {
   IPartnerDuplicateSuggestion,
   IPartnerImport,
   IPartnerImportPendingRow,
+  IResolvedPartnerImportRow,
   TResolvePartnerImportRowInput,
 } from '@finny/shared';
 import type { QueryClient } from '@tanstack/react-query';
@@ -158,28 +159,33 @@ const answerPendingRows = (rows: IPartnerImportPendingRow[]): void => {
 const decideAs = (
   choice: TResolvePartnerImportRowInput,
   code: string,
-): Pick<IPartnerImportPendingRow, 'partner' | 'reason' | 'result'> => {
+  savedAlias: string | null,
+): Pick<IResolvedPartnerImportRow, 'partner' | 'reason' | 'result' | 'savedAlias'> => {
   const partner = { id: 'pt-x', code, name: 'Cty Minh An' };
   if (choice.action === EPartnerImportRowAction.CreateNew) {
-    return { result: EPartnerImportRowResult.Imported, reason: null, partner };
+    return { result: EPartnerImportRowResult.Imported, reason: null, partner, savedAlias: null };
   }
   if (choice.action === EPartnerImportRowAction.UseExisting) {
     const reason = { code: EPartnerImportRowReason.UsedExisting, column: null, value: code };
-    return { result: EPartnerImportRowResult.Skipped, reason, partner };
+    return { result: EPartnerImportRowResult.Skipped, reason, partner, savedAlias };
   }
   const reason = {
     code: EPartnerImportRowReason.SkippedByUser,
     column: null,
     value: choice.reason,
   };
-  return { result: EPartnerImportRowResult.Skipped, reason, partner: null };
+  return { result: EPartnerImportRowResult.Skipped, reason, partner: null, savedAlias: null };
 };
 
 /**
  * Records the body of every choice sent, and answers with the row decided as the API does: the
- * partner `partnerCode` made or used, or the row skipped.
+ * partner `partnerCode` made or used, or the row skipped. A partner used keeps `savedAlias`, the
+ * name of the row, unless it carries that name already.
  */
-const recordChoices = (partnerCode = 'DT00131'): unknown[] => {
+const recordChoices = (
+  partnerCode = 'DT00131',
+  savedAlias: string | null = 'Cty Minh An',
+): unknown[] => {
   const bodies: unknown[] = [];
   server.use(
     http.post('*/partner-import-rows/:id/resolve', async ({ request }) => {
@@ -188,7 +194,7 @@ const recordChoices = (partnerCode = 'DT00131'): unknown[] => {
       answerPendingRows([]);
       return HttpResponse.json({
         ...partnerImportPendingRowFixture,
-        ...decideAs(body, partnerCode),
+        ...decideAs(body, partnerCode, savedAlias),
       });
     }),
   );
@@ -806,9 +812,45 @@ describe('ImportPartnersPage, tab "Dòng chờ chọn"', () => {
       within(await findCard()).getByRole('button', { name: 'Use this partner' }),
     );
 
-    expect(await screen.findByText(`${ROW_5}: used partner DT00125`)).toBeVisible();
+    expect(
+      await screen.findByText('Used DT00125. The name Cty Minh An is kept as another name'),
+    ).toBeVisible();
     expect(bodies).toEqual([{ action: EPartnerImportRowAction.UseExisting, partnerId: 'pt-125' }]);
     expect(await screen.findByText('No rows awaiting a choice')).toBeVisible();
+  });
+
+  // The code of the row, DT00131, is not among what the partner keeps (BA-Q-091).
+  it.each([
+    ['Cty Minh An', 'Đã dùng DT00125. Tên Cty Minh An được lưu làm tên gọi khác'],
+    [null, 'Đã dùng DT00125'],
+  ])('says what the partner used keeps of the row: the name %s', async (savedAlias, text) => {
+    recordChoices('DT00125', savedAlias);
+    renderPage('?tab=pending', 'vi');
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Dùng đối tác này' }));
+
+    expect(await screen.findByText(text)).toBeVisible();
+  });
+
+  it('adds nobody when the code of the row is taken, and the row still waits (6c)', async () => {
+    server.use(
+      http.post('*/partner-import-rows/:id/resolve', () =>
+        HttpResponse.json(
+          { code: EApiErrorCode.PartnerCodeTaken, mentions: ['DT00131'] },
+          { status: 409 },
+        ),
+      ),
+    );
+    renderPage('?tab=pending', 'vi');
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Không phải, tạo mới' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Mã đối tác DT00131 đã có. Hãy chọn "Dùng đối tác này" hoặc "Bỏ qua dòng này"',
+    );
+    expect(screen.getByRole('tab', { name: 'Dòng chờ chọn · 1' })).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Dùng đối tác này' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Bỏ qua dòng này' })).toBeEnabled();
   });
 
   it('creates a new partner from the row', async () => {
@@ -1623,7 +1665,7 @@ describe('ImportPartnersPage, choosing for a row', () => {
       within(await findCard()).getByRole('button', { name: 'Use this partner' }),
     );
 
-    const done = await screen.findByText(`${ROW_5}: used partner DT00125`);
+    const done = await screen.findByText(/^Used DT00125\./);
     await waitFor(() => expect(done.closest('[tabindex="-1"]')).toHaveFocus());
   });
 
@@ -1686,42 +1728,33 @@ describe('ImportPartnersPage, choosing for a row', () => {
     expect(await card.findByRole('alert')).toHaveTextContent(text);
   });
 
-  it.each([
-    [
-      EPartnerImportRowResult.Skipped,
-      { code: EPartnerImportRowReason.CodeExists, column: null, value: null },
-      `${ROW_5} created no partner and moved to Skipped. Reason: The partner code already exists`,
-    ],
-    [
-      EPartnerImportRowResult.Error,
-      { code: EPartnerImportRowReason.GroupInactive, column: null, value: 'NCC-HN' },
-      `${ROW_5} created no partner and moved to Error. Reason: Partner group NCC-HN is inactive. Use another group or make it active again before importing`,
-    ],
-  ])(
-    'says no partner was created when the API, checking the row again, ends it %s',
-    async (result, reason, text) => {
-      server.use(
-        http.post('*/partner-import-rows/:id/resolve', () => {
-          answerPendingRows([]);
-          return HttpResponse.json({
-            ...partnerImportPendingRowFixture,
-            result,
-            reason,
-            partner: null,
-            suggestions: [],
-          });
-        }),
-      );
-      renderPage('?tab=pending');
+  it('says no partner was created when the API, checking the row again, ends it in Error', async () => {
+    server.use(
+      http.post('*/partner-import-rows/:id/resolve', () => {
+        answerPendingRows([]);
+        return HttpResponse.json({
+          ...partnerImportPendingRowFixture,
+          result: EPartnerImportRowResult.Error,
+          reason: { code: EPartnerImportRowReason.GroupInactive, column: null, value: 'NCC-HN' },
+          partner: null,
+          suggestions: [],
+          savedAlias: null,
+        });
+      }),
+    );
+    renderPage('?tab=pending');
 
-      await userEvent.click(
-        within(await findCard()).getByRole('button', { name: 'No, create a new one' }),
-      );
+    await userEvent.click(
+      within(await findCard()).getByRole('button', { name: 'No, create a new one' }),
+    );
 
-      expect(await screen.findByText(text)).toBeVisible();
-      expect(screen.queryByText(/created partner/)).not.toBeInTheDocument();
-    },
-  );
+    expect(
+      await screen.findByText(
+        `${ROW_5} created no partner and moved to Error. Reason: Partner group NCC-HN is inactive. Use another group or make it active again before importing`,
+      ),
+    ).toBeVisible();
+    expect(screen.queryByText(/created partner/)).not.toBeInTheDocument();
+  });
 
   it('says in the skip dialog that the API refused the user (403)', async () => {
     server.use(
