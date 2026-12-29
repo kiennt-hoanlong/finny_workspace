@@ -1,3 +1,5 @@
+import { useEffect } from 'react';
+
 import { useTranslation } from 'react-i18next';
 
 import { LeaveFormQuestion } from '@/features/approval';
@@ -15,15 +17,26 @@ import {
 
 import styles from './profile.module.css';
 
+interface IChangePasswordDialogProps {
+  onClose: () => void;
+  /** Something is typed in it, or no more. */
+  onTypedChange?: (isTyped: boolean) => void;
+}
+
 /**
  * "Đổi mật khẩu" over the profile (FIN-01 UC 4.2, the change-password flow; Figma 739:82245).
  * "Hủy" and Esc ask first once something is typed (NFR 19 g), as `LeaveGuard` does on Back. Nobody
  * is asked after the change, which ends the session.
  */
-export const ChangePasswordDialog = ({ onClose }: { onClose: () => void }) => {
+export const ChangePasswordDialog = ({ onClose, onTypedChange }: IChangePasswordDialogProps) => {
   const { t } = useTranslation('common');
   const form = useChangePasswordForm();
   const leaving = useFormLeave({ isDirty: form.isDirty, onClose });
+  const { isDirty } = form;
+  useEffect(() => {
+    onTypedChange?.(isDirty);
+    return () => onTypedChange?.(false);
+  }, [isDirty, onTypedChange]);
   // The answer decides: a password on its way may be changed whatever is done here.
   useHoldEscape(form.isPending);
 

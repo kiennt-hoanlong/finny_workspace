@@ -67,7 +67,10 @@ export const LeaveGuard = () => {
   const getAddressGap = useAddressGap();
   /** Goes on with what was asked about. Held here: a save may ask for a page of its own meanwhile. */
   const goOn = useRef<(() => void) | null>(null);
-  /** The question was taken back for good; React may render once more before the router says so. */
+  /**
+   * The question was answered or taken back for good; React may render once more, and a timer below
+   * run, before the router says so.
+   */
   const isOver = useRef(false);
   const blocker = useBlocker(({ currentLocation, nextLocation }) => {
     if (!queryClient.getQueryData(sessionOptions.queryKey)) return false;
@@ -94,26 +97,35 @@ export const LeaveGuard = () => {
     if (blocker.state !== 'blocked') {
       goOn.current = null;
       letAddressGo();
-      return;
+      return undefined;
     }
-    if (isOver.current) return;
+    if (isOver.current) return undefined;
     if (isUnsaved) {
       goOn.current = blocker.proceed;
-      return;
+      return undefined;
     }
-    const proceed = goOn.current ?? blocker.proceed;
-    goOn.current = null;
-    letAddressGo();
-    proceed();
+    // Saved, or a form read again: React Hook Form calls one clean for a render as its `values`
+    // change under what is typed (`keepDirtyValues`). Only what is still saved a moment later is.
+    const timer = setTimeout(() => {
+      if (isOver.current || hasUnsavedChanges()) return;
+      isOver.current = true;
+      const proceed = goOn.current ?? blocker.proceed;
+      goOn.current = null;
+      letAddressGo();
+      proceed();
+    });
+    return () => clearTimeout(timer);
   }, [blocker, isUnsaved]);
 
   const handleStay = (): void => {
+    isOver.current = true;
     letAddressGo();
     blocker.reset?.();
     const gap = getAddressGap();
     if (gap !== 0) window.history.go(gap);
   };
   const handleLeave = (): void => {
+    isOver.current = true;
     if (getAddressGap() === 0) {
       letAddressGo();
       blocker.proceed?.();
