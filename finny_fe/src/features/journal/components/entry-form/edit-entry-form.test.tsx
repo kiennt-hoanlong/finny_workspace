@@ -2,6 +2,7 @@ import {
   composePermissionCode,
   EApiErrorCode,
   EAuditModule,
+  ECompanyRole,
   EPermissionAction,
 } from '@finny/shared';
 import { screen, waitFor, within } from '@testing-library/react';
@@ -28,6 +29,16 @@ const ACCOUNTS = [
   makeAccount({ id: 'acc-6427', code: '6427', name: 'Chi phí', requiresDepartment: false }),
   makeAccount({ id: 'acc-1121', code: '1121', name: 'Tiền gửi', requiresExpenseItem: false }),
 ];
+
+/** Someone else saved the draft at 10:05, or posted it as `number`. */
+const refuseChanged = (number: string) =>
+  HttpResponse.json(
+    {
+      code: EApiErrorCode.JournalEntryChanged,
+      mentions: [number, 'Lê Minh Châu', ECompanyRole.ChiefAccountant, '2027-01-12T03:05:00.000Z'],
+    },
+    { status: 409 },
+  );
 
 const renderDraft = (entry: IJournalEntryDetail = journalEntryDetailFixture) => {
   signInWith(
@@ -89,6 +100,7 @@ describe('EditEntryForm', () => {
         `/ledger/entries/${savedJournalEntryFixture.entry.id}`,
       ),
     );
+    expect(await screen.findByText('Đã lưu bút toán nháp')).toBeInTheDocument();
   });
 
   it('leads to the entry it saved and posted, though it reads it posted before the save is done', async () => {
@@ -136,7 +148,7 @@ describe('EditEntryForm', () => {
       }),
       http.put('*/journal-entries/:id', async ({ request }) => {
         sent.push((await request.json()) as IUpdateJournalEntryInput);
-        return HttpResponse.json({ code: EApiErrorCode.JournalEntryStale }, { status: 409 });
+        return refuseChanged('');
       }),
     );
     await queryClient.invalidateQueries({ queryKey: journalEntryKeys.all });
@@ -144,7 +156,9 @@ describe('EditEntryForm', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Lưu nháp' }));
 
     expect(
-      await screen.findByText('Bút toán vừa được người khác sửa. Hãy tải lại rồi sửa'),
+      await screen.findByText(
+        'Bút toán đã được Lê Minh Châu, Kế toán trưởng, đổi lúc 10:05 12/01/2027. Hãy tải lại trang để xem bản mới nhất',
+      ),
     ).toBeInTheDocument();
     expect(sent).toEqual([
       expect.objectContaining({
@@ -153,6 +167,44 @@ describe('EditEntryForm', () => {
       }),
     ]);
     expect(description).toHaveValue('Thuê văn phòng quý 1');
+  });
+
+  it('keeps the form when someone posted the draft first, to say who did', async () => {
+    renderDraft();
+    const description = await screen.findByRole('textbox', { name: 'Diễn giải' });
+    await userEvent.type(description, ' và 2');
+    const reads = vi.fn();
+    server.use(
+      http.get('*/journal-entries/:id', () => {
+        reads();
+        return HttpResponse.json(postedJournalEntryDetailFixture);
+      }),
+      http.put('*/journal-entries/:id', () => refuseChanged('BT-2027-00001')),
+    );
+
+    await userEvent.click(screen.getByRole('button', { name: 'Lưu nháp' }));
+
+    expect(
+      await screen.findByText(
+        /^Bút toán BT-2027-00001 đã được Lê Minh Châu, Kế toán trưởng, đổi lúc /,
+      ),
+    ).toBeInTheDocument();
+    await waitFor(() => expect(reads).toHaveBeenCalled());
+    expect(screen.queryByText('Không sửa được bút toán này')).not.toBeInTheDocument();
+    expect(description).toHaveValue(`${journalEntryDetailFixture.description} và 2`);
+  });
+
+  it('says that nothing was saved when Finny is out of reach (MSG-CHUNG-34)', async () => {
+    renderDraft();
+    server.use(http.put('*/journal-entries/:id', () => HttpResponse.error()));
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Lưu nháp' }));
+
+    expect(
+      await screen.findByText(
+        'Không kết nối được tới Finny. Dữ liệu chưa được lưu. Hãy kiểm tra mạng rồi bấm Lưu lại',
+      ),
+    ).toBeInTheDocument();
   });
 
   it('keeps the form when reading the draft again fails', async () => {

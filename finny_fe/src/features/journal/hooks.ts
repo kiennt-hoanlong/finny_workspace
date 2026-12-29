@@ -85,15 +85,22 @@ export const useJournalEntryCopyQuery = (query: IJournalEntryCopyQuery | null) =
 
 /**
  * Reads the entries again after a write. Also after one refused because the entry is no longer what
- * the page read: someone saved, posted or deleted it since.
+ * the page read: someone saved, posted or deleted it since. Once a draft was deleted they are read
+ * when a page next asks: now, the page would say it is not there in place of who deleted it.
  */
 const useJournalEntryRefresh = () => {
   const queryClient = useQueryClient();
   const refresh = async (): Promise<void> =>
     queryClient.invalidateQueries({ queryKey: journalEntryKeys.all });
   const refreshWhenOutdated = (error: Error): void => {
+    if (hasErrorCode(error, EApiErrorCode.JournalEntryRemoved)) {
+      void queryClient.invalidateQueries({ queryKey: journalEntryKeys.all, refetchType: 'none' });
+      return;
+    }
     const isOutdated = hasErrorCode(
       error,
+      EApiErrorCode.JournalEntryChanged,
+      EApiErrorCode.JournalEntryChangedByYou,
       EApiErrorCode.JournalEntryStale,
       EApiErrorCode.JournalEntryNotDraft,
       EApiErrorCode.JournalEntryNotFound,

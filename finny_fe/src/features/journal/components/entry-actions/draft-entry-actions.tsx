@@ -12,7 +12,8 @@ import type { IJournalEntryDetail } from '@finny/shared';
 
 /**
  * "Sửa", "Xóa", "Ghi sổ" in the title row of a draft (Figma 1475:233541), each one the server
- * allows. "Ghi sổ" asks nothing first (G2). Nothing for an entry that is not a draft.
+ * allows. "Ghi sổ" asks nothing first (G2). Nothing for an entry that is not a draft, but for the
+ * question of "Xóa": it stays to say that someone has just posted the entry.
  */
 export const DraftEntryActions = ({ entry }: { entry: IJournalEntryDetail }) => {
   const { t } = useTranslation('journal');
@@ -20,7 +21,7 @@ export const DraftEntryActions = ({ entry }: { entry: IJournalEntryDetail }) => 
   const canEdit = entry.allowedActions.includes(EJournalEntryAction.EditDraft);
   const canDelete = entry.allowedActions.includes(EJournalEntryAction.DeleteDraft);
   const canPost = entry.allowedActions.includes(EJournalEntryAction.Post);
-  if (!canEdit && !canDelete && !canPost) return null;
+  if (!canEdit && !canDelete && !canPost && !actions.isDeleteOpen) return null;
 
   return (
     <>

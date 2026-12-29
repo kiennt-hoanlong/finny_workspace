@@ -2,6 +2,7 @@ import {
   composePermissionCode,
   EApiErrorCode,
   EAuditModule,
+  ECompanyRole,
   EJournalIssueCode,
   EJournalIssueSeverity,
   EJournalNoticeCode,
@@ -30,6 +31,9 @@ import type { IJournalEntryDetail, IJournalNotice } from '@finny/shared';
 const FIN13 = [EPermissionAction.View, EPermissionAction.Delete, EPermissionAction.Post].map(
   (action) => composePermissionCode(EAuditModule.Fin13, action),
 );
+
+/** Who, by which role and when, as a refusal names them: 10:05 on 12/01/2027 in Hà Nội. */
+const CHAU = ['Lê Minh Châu', ECompanyRole.ChiefAccountant, '2027-01-12T03:05:00.000Z'];
 
 /** The draft of the handlers, or `entry` when given. */
 const renderDraft = (entry?: IJournalEntryDetail) => {
@@ -103,6 +107,50 @@ describe('JournalEntryPage of a draft', () => {
     expect(sent).toEqual([{ version: journalEntryDetailFixture.version }]);
     expect(await screen.findByText('Đã xóa bút toán nháp')).toBeInTheDocument();
   });
+
+  it.each([
+    [
+      'changed',
+      EApiErrorCode.JournalEntryChanged,
+      ['BT-2027-00001', ...CHAU],
+      'Bút toán BT-2027-00001 đã được Lê Minh Châu, Kế toán trưởng, đổi lúc 10:05 12/01/2027. Hãy tải lại trang để xem bản mới nhất',
+    ],
+    [
+      'deleted',
+      EApiErrorCode.JournalEntryRemoved,
+      CHAU,
+      'Bút toán đã được Lê Minh Châu, Kế toán trưởng, xóa lúc 10:05 12/01/2027. Hãy tải lại trang',
+    ],
+  ])(
+    'keeps the question open to tell who %s the draft first',
+    async (_did, code, mentions, text) => {
+      const sent: unknown[] = [];
+      renderDraft();
+      await userEvent.click(await screen.findByRole('button', { name: 'Xóa' }));
+      const dialog = await screen.findByRole('dialog', { name: 'Xóa bút toán nháp này?' });
+      server.use(
+        http.get('*/journal-entries/:id', () =>
+          code === EApiErrorCode.JournalEntryChanged
+            ? HttpResponse.json(postedJournalEntryDetailFixture)
+            : HttpResponse.json({ code: EApiErrorCode.JournalEntryNotFound }, { status: 404 }),
+        ),
+        http.delete('*/journal-entries/:id', async ({ request }) => {
+          sent.push(await request.json());
+          return HttpResponse.json({ code, mentions }, { status: 409 });
+        }),
+      );
+
+      await userEvent.click(within(dialog).getByRole('button', { name: 'Xóa' }));
+
+      expect(await within(dialog).findByText(text)).toBeInTheDocument();
+      // What was read since is not deleted unseen: the question is still about the version it named.
+      await userEvent.click(within(dialog).getByRole('button', { name: 'Xóa' }));
+      await waitFor(() => expect(sent).toHaveLength(2));
+      const { version } = journalEntryDetailFixture;
+      expect(sent).toEqual([{ version }, { version }]);
+      expect(await within(dialog).findByText(text)).toBeInTheDocument();
+    },
+  );
 
   it('lists all that kept the draft from the books, at once', async () => {
     refusePost({

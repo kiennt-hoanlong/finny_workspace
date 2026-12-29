@@ -20,6 +20,7 @@ import {
   useNextDocumentNumberQuery,
   usePostJournalEntryMutation,
 } from './hooks';
+import { nextDocumentNumberOptions } from './queries';
 
 const query = { documentTypeId: 'dt-pkt', documentDate: '2027-01-12' };
 
@@ -104,6 +105,7 @@ describe('journal entry hooks', () => {
 
   it.each([
     [EApiErrorCode.JournalEntryStale, 'next PKT-2'],
+    [EApiErrorCode.JournalEntryChanged, 'next PKT-2'],
     [EApiErrorCode.LedgerBusy, 'next PKT-1'],
   ])('after a refusal %s the form shows %s', async (code, shown) => {
     const reads = countNumberReads();
@@ -118,6 +120,23 @@ describe('journal entry hooks', () => {
     await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent(/error$/));
     expect(await screen.findByText(shown)).toBeInTheDocument();
     expect(reads()).toBe(shown === 'next PKT-1' ? 1 : 2);
+  });
+
+  it('leaves what is on screen once a draft was deleted, and has the next page read again', async () => {
+    const reads = countNumberReads();
+    server.use(
+      http.post('*/journal-entries/:id/post', () =>
+        HttpResponse.json({ code: EApiErrorCode.JournalEntryRemoved }, { status: 409 }),
+      ),
+    );
+    const { queryClient } = renderWithProviders(<EntryProbe />);
+    expect(await screen.findByText('next PKT-1')).toBeInTheDocument();
+
+    press('post');
+
+    const { queryKey } = nextDocumentNumberOptions(query);
+    await waitFor(() => expect(queryClient.getQueryState(queryKey)?.isInvalidated).toBe(true));
+    expect(reads()).toBe(1);
   });
 });
 

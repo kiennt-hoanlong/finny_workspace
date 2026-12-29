@@ -32,7 +32,7 @@ interface IDraftEntryFormProps {
 /**
  * The form of a draft that was read, or why it is not opened. The form stays with the entry it was
  * filled from: a save sends the version of what is on screen, so that a change by someone else since
- * then refuses the save (`JOURNAL_ENTRY_STALE`) instead of being written over.
+ * then refuses the save (`JOURNAL_ENTRY_CHANGED`) instead of being written over.
  */
 export const DraftEntryForm = ({ entry, lookups }: IDraftEntryFormProps) => {
   const { t } = useTranslation('journal');
@@ -40,10 +40,9 @@ export const DraftEntryForm = ({ entry, lookups }: IDraftEntryFormProps) => {
   const saving = useEntrySave({ draft: filledFrom });
   const entryPath = journalEntryPath(entry.id);
 
-  // "Lưu và ghi sổ" reads the entry again, posted, before its save is done: the form stays open
-  // until the save leads to the entry's page.
-  const isSavedHere = saving.isSaving || saving.isSaved;
-  if (!entry.allowedActions.includes(EJournalEntryAction.EditDraft) && !isSavedHere) {
+  // Once a save was sent the form stays, whatever the entry read again since then says: "Lưu và ghi
+  // sổ" reads it posted before its save is done, and a save refused tells who posted it first.
+  if (!entry.allowedActions.includes(EJournalEntryAction.EditDraft) && !saving.isSent) {
     return (
       <Callout title={t('entryForm.notEditable.title')} tone="info">
         <p>{getNotEditableText(t, entry)}</p>

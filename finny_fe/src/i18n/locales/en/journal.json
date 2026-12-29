@@ -40,12 +40,13 @@
     "DEBIT": "Dr",
     "CREDIT": "Cr"
   },
+  "entryRecord": {
+    "numbered": "Entry {{number}}",
+    "draft": "The draft entry"
+  },
   "errors": {
     "LEDGER_BUSY": "The books are busy with another operation. Try again in a few minutes.",
     "JOURNAL_ENTRY_STALE": "Someone else has just changed this entry. The page shows the latest version: check it, then try again.",
-    "JOURNAL_ENTRY_CHANGED": "Entry {{number}} was changed by {{name}}, {{role}}, at {{time}}. Reload the page to see the latest version",
-    "JOURNAL_ENTRY_CHANGED_NO_ROLE": "Entry {{number}} was changed by {{name}} at {{time}}. Reload the page to see the latest version",
-    "JOURNAL_ENTRY_CHANGED_BY_YOU": "You just changed entry {{number}} in another browser tab at {{time}}. Reload the page to see the latest version",
     "JOURNAL_ENTRY_NOT_FOUND": "This entry was not found at {{company}}.",
     "COMPANY_INACTIVE": "{{company}} no longer operates, so nothing can be written to its books.",
     "PERIOD_BEFORE_FIRST": "{{date}} is before the first period of the company on Finny ({{firstPeriod}}).",
@@ -150,13 +151,13 @@
       "title": "You may create draft entries. To post, ask someone with the Post permission",
       "body": "The form only has the Save draft button."
     },
+    "created": "Draft entry added",
     "saved": "Draft entry saved",
     "posted": "Entry {{entryNumber}} posted",
     "savedNotPosted": "The draft entry was saved but could not be posted",
     "saveFailed": {
       "title": "The entry could not be saved",
-      "marked": "Fix the fields and lines marked in red, then save again.",
-      "stale": "Someone else has just changed this entry. Reload the page, then edit it"
+      "marked": "Fix the fields and lines marked in red, then save again."
     },
     "error": {
       "postingDateRequired": "The posting date is missing. Enter it",

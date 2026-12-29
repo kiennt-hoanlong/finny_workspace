@@ -18,17 +18,18 @@ const isUndone = (error: Error): boolean =>
  */
 export const useCorrectionErrorText = (correction?: TCorrection) => {
   const { t } = useTranslation('journal');
+  const { t: tCommon } = useTranslation('common');
   const { t: tAmend } = useTranslation('journalAmend');
   const companyName = useSessionQuery().data?.activeCompany?.name ?? '';
   return (error: Error | null): string | null => {
     if (!error) return null;
-    if (correction && isSaveLost(error)) return t('error.notSaved', { ns: 'common' });
+    if (correction && isSaveLost(error)) return tCommon('error.notSaved');
     if (correction && isUndone(error)) return tAmend(`undone.${correction}`);
     const code = isApiError(error) ? error.code : null;
     return (
-      formatEntryChange(t, error) ??
+      formatEntryChange(t, tCommon, error) ??
       formatJournalErrorCode(t, code, companyName) ??
-      t(getErrorTextKey(error), { ns: 'common' })
+      tCommon(getErrorTextKey(error))
     );
   };
 };

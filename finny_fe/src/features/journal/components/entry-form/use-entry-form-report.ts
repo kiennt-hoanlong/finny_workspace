@@ -1,10 +1,11 @@
-import { EApiErrorCode, EJournalEntryInputMode, EJournalIssueCode } from '@finny/shared';
+import { EJournalEntryInputMode, EJournalIssueCode } from '@finny/shared';
 import { useTranslation } from 'react-i18next';
 
 import { useSessionQuery } from '@/features/auth';
-import { DATE_INVALID_KEY, getErrorTextKey, hasErrorCode, isApiError } from '@/lib';
+import { DATE_INVALID_KEY, getWriteErrorText, isApiError } from '@/lib';
 import { readIsoDate } from '@mindra-ui';
 
+import { formatEntryChange } from '../../entry-change-text';
 import { formatJournalErrorCode, useJournalIssueText } from '../../issue-text';
 import { readJournalIssues } from '../../issues';
 import { getEntryLineSlots } from './entry-input';
@@ -90,6 +91,7 @@ export const useEntryFormReport = ({
   documentNumber,
 }: IEntryFormReportInput): IEntryFormReport => {
   const { t } = useTranslation('journal');
+  const { t: tCommon } = useTranslation('common');
   const companyName = useSessionQuery().data?.activeCompany?.name ?? '';
   const issues = readJournalIssues(error);
   const slots = getEntryLineSlots(values);
@@ -138,10 +140,9 @@ export const useEntryFormReport = ({
     if (isMarked || general.length > 0) return t('entryForm.saveFailed.marked');
     if (!error) return null;
     // The form keeps what was typed and the version it was filled from: only a reload helps.
-    if (hasErrorCode(error, EApiErrorCode.JournalEntryStale))
-      return t('entryForm.saveFailed.stale');
+    const changed = formatEntryChange(t, tCommon, error);
     const own = isApiError(error) ? formatJournalErrorCode(t, error.code, companyName) : null;
-    return own ?? t(getErrorTextKey(error), { ns: 'common' });
+    return changed ?? own ?? getWriteErrorText(error, tCommon);
   };
   const notice = getNotice();
   const isGeneralInNotice = !isMarked && general.length === 1;

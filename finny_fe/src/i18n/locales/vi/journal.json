@@ -40,12 +40,13 @@
     "DEBIT": "Nợ",
     "CREDIT": "Có"
   },
+  "entryRecord": {
+    "numbered": "Bút toán {{number}}",
+    "draft": "Bút toán"
+  },
   "errors": {
     "LEDGER_BUSY": "Sổ đang bận xử lý một thao tác khác. Hãy thử lại sau ít phút.",
     "JOURNAL_ENTRY_STALE": "Bút toán vừa được người khác thay đổi. Trang đã tải lại dữ liệu mới nhất, hãy kiểm tra rồi thao tác lại.",
-    "JOURNAL_ENTRY_CHANGED": "Bút toán {{number}} đã được {{name}}, {{role}}, đổi lúc {{time}}. Hãy tải lại trang để xem bản mới nhất",
-    "JOURNAL_ENTRY_CHANGED_NO_ROLE": "Bút toán {{number}} đã được {{name}} đổi lúc {{time}}. Hãy tải lại trang để xem bản mới nhất",
-    "JOURNAL_ENTRY_CHANGED_BY_YOU": "Bạn vừa đổi bút toán {{number}} ở thẻ trình duyệt khác lúc {{time}}. Hãy tải lại trang để xem bản mới nhất",
     "JOURNAL_ENTRY_NOT_FOUND": "Không tìm thấy bút toán này ở {{company}}.",
     "COMPANY_INACTIVE": "{{company}} đã ngừng hoạt động nên không ghi được vào sổ.",
     "PERIOD_BEFORE_FIRST": "Ngày {{date}} nằm trước kỳ đầu tiên của công ty trên Finny ({{firstPeriod}}).",
@@ -150,13 +151,13 @@
       "title": "Bạn có quyền lập bút toán nháp. Muốn ghi sổ, hãy nhờ người có quyền Ghi sổ",
       "body": "Biểu mẫu chỉ có nút Lưu nháp."
     },
+    "created": "Đã thêm bút toán nháp",
     "saved": "Đã lưu bút toán nháp",
     "posted": "Đã ghi sổ bút toán {{entryNumber}}",
     "savedNotPosted": "Đã lưu bút toán nháp nhưng chưa ghi sổ được",
     "saveFailed": {
       "title": "Chưa lưu được bút toán",
-      "marked": "Sửa các ô và dòng được đánh dấu đỏ rồi lưu lại.",
-      "stale": "Bút toán vừa được người khác sửa. Hãy tải lại rồi sửa"
+      "marked": "Sửa các ô và dòng được đánh dấu đỏ rồi lưu lại."
     },
     "error": {
       "postingDateRequired": "Chưa nhập Ngày hạch toán. Hãy nhập Ngày hạch toán",
