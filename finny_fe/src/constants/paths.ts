@@ -29,6 +29,8 @@ export const APP_PATHS = {
   reports: '/reports',
   catalogs: '/catalogs',
   partners: '/catalogs/partners',
+  partnerImport: '/catalogs/partners/import',
+  partnerMergeSuggestions: '/catalogs/partners/merge-suggestions',
   accounts: '/catalogs/accounts',
   fiscalYears: '/catalogs/fiscal-years',
   accountingPolicies: '/catalogs/accounting-policies',

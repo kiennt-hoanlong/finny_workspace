@@ -1,4 +1,4 @@
-import { EAuditModule } from '@finny/shared';
+import { EAuditModule, EPermissionAction } from '@finny/shared';
 
 import { APP_PATHS } from './paths';
 
@@ -10,6 +10,8 @@ export interface ICatalogEntry {
   path: string;
   /** The entry shows to a user who may View this permission module. */
   viewModule: EAuditModule;
+  /** The write cell of that module the screen needs too, for one that only writes. */
+  writeAction?: EPermissionAction;
 }
 
 export interface ICatalogGroup {
@@ -151,6 +153,19 @@ export const CATALOG_GROUPS: ICatalogGroup[] = [
         id: 'partners',
         labelKey: 'catalog.entry.partners',
         path: APP_PATHS.partners,
+        viewModule: EAuditModule.Fin03,
+      },
+      {
+        id: 'partnerImport',
+        labelKey: 'catalog.entry.partnerImport',
+        path: APP_PATHS.partnerImport,
+        viewModule: EAuditModule.Fin03,
+        writeAction: EPermissionAction.Create,
+      },
+      {
+        id: 'partnerMergeSuggestions',
+        labelKey: 'catalog.entry.partnerMergeSuggestions',
+        path: APP_PATHS.partnerMergeSuggestions,
         viewModule: EAuditModule.Fin03,
       },
     ],

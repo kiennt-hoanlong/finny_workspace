@@ -296,6 +296,8 @@
       "voucherTypes": "Voucher types",
       "numberingRules": "Document numbering",
       "partners": "Partner directory",
+      "partnerImport": "Import partners from Excel",
+      "partnerMergeSuggestions": "Partner merge suggestions",
       "sampleEntries": "Sample transactions",
       "defaultAccounts": "Default accounts",
       "reportLines": "Report lines",

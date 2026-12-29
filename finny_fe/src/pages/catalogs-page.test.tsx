@@ -1,7 +1,15 @@
 import { composePermissionCode, EAuditModule, EPermissionAction } from '@finny/shared';
 import { screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 
-import { expectRefusedPage, renderWithProviders, signInWith } from '@/test-utils';
+import {
+  expectRefusedPage,
+  fin03Cells,
+  hoanLongFixture,
+  renderFin02App,
+  renderWithProviders,
+  signInWith,
+} from '@/test-utils';
 
 import { routes } from '../router';
 import { CatalogsPage } from './catalogs-page';
@@ -32,7 +40,10 @@ describe('Lối vào Danh mục (FIN-02, Figma 383:700, issue #12)', () => {
       ['Năm và kỳ', '/catalogs/fiscal-years'],
       ['Chính sách kế toán', '/catalogs/accounting-policies'],
     ]);
-    expect(linksOf('Đối tác')).toEqual([['Danh bạ đối tác', '/catalogs/partners']]);
+    expect(linksOf('Đối tác')).toEqual([
+      ['Danh bạ đối tác', '/catalogs/partners'],
+      ['Đề xuất gộp đối tác', '/catalogs/partners/merge-suggestions'],
+    ]);
   });
 
   it('FIN-02 H18 leads to "Loại tiền" and "Nguồn tiền" under "Tiền tệ"', async () => {
@@ -59,11 +70,47 @@ describe('Lối vào Danh mục (FIN-02, Figma 383:700, issue #12)', () => {
     renderCatalogs([EAuditModule.Fin03]);
 
     expect(await screen.findByRole('link', { name: 'Danh bạ đối tác' })).toBeInTheDocument();
-    expect(screen.getAllByRole('link')).toHaveLength(1);
+    expect(screen.getAllByRole('link')).toHaveLength(2);
     expect(screen.queryByRole('region', { name: 'Tài khoản' })).not.toBeInTheDocument();
     expect(screen.queryByRole('region', { name: 'Kỳ kế toán' })).not.toBeInTheDocument();
     // FIN-02 R74: no "Nguồn tiền" without View on FIN-02.
     expect(screen.queryByRole('link', { name: 'Nguồn tiền' })).not.toBeInTheDocument();
+  });
+
+  it('FIN-03 4.1 leads whoever may add partners to the import too, at an active company', async () => {
+    signInWith(fin03Cells(EPermissionAction.Create));
+    const { unmount } = renderWithProviders(<CatalogsPage />, { locale: 'vi', route: '/catalogs' });
+
+    await screen.findByRole('link', { name: 'Nhập danh bạ từ Excel' });
+    expect(linksOf('Đối tác')).toEqual([
+      ['Danh bạ đối tác', '/catalogs/partners'],
+      ['Nhập danh bạ từ Excel', '/catalogs/partners/import'],
+      ['Đề xuất gộp đối tác', '/catalogs/partners/merge-suggestions'],
+    ]);
+    unmount();
+
+    // As the "Nhập từ Excel" button of the directory, which writes nothing there (QT-16.2).
+    signInWith(fin03Cells(EPermissionAction.Create), { ...hoanLongFixture, isActive: false });
+    renderWithProviders(<CatalogsPage />, { locale: 'vi', route: '/catalogs' });
+    expect(await screen.findByRole('link', { name: 'Đề xuất gộp đối tác' })).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Nhập danh bạ từ Excel' })).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ['Danh bạ đối tác', 'Danh bạ đối tác'],
+    ['Nhập danh bạ từ Excel', 'Nhập từ Excel'],
+    ['Đề xuất gộp đối tác', 'Đề xuất gộp'],
+  ])('FIN-03 4.1 case 6 opens the screen of "%s"', async (entry, title) => {
+    renderFin02App({
+      routes,
+      route: '/catalogs',
+      actions: [],
+      permissions: fin03Cells(EPermissionAction.Create),
+    });
+
+    await userEvent.click(await screen.findByRole('link', { name: entry }));
+
+    expect(await screen.findByRole('heading', { level: 1, name: title })).toBeInTheDocument();
   });
 
   it('hides the partner group from whoever may only view FIN-02', async () => {

@@ -296,6 +296,8 @@
       "voucherTypes": "Loại chứng từ",
       "numberingRules": "Đánh số chứng từ",
       "partners": "Danh bạ đối tác",
+      "partnerImport": "Nhập danh bạ từ Excel",
+      "partnerMergeSuggestions": "Đề xuất gộp đối tác",
       "sampleEntries": "Nghiệp vụ mẫu",
       "defaultAccounts": "Tài khoản ngầm định",
       "reportLines": "Chỉ tiêu báo cáo",

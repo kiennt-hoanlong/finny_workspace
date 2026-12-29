@@ -290,6 +290,8 @@ export const MENU_ITEM_NAMES: readonly string[] = [
   'Chỉ tiêu báo cáo',
   'Nối lưu chuyển tiền',
   'Danh bạ đối tác',
+  'Nhập danh bạ từ Excel',
+  'Đề xuất gộp đối tác',
   // Account menu.
   'Hồ sơ của tôi',
   'Đăng xuất',
