@@ -127,6 +127,9 @@ Coverage của phần rà soát 28/12/2026:
 | E33 | Đồng thời, mất dữ liệu | Hai người cùng sửa một phòng ban: A mở "Sửa phòng ban" và gõ vào ô Tên phòng ban, B lưu một thay đổi khác, màn của A đọc lại dữ liệu khi biểu mẫu còn mở, A bấm Lưu. Kiểm: test frontend, e2e | Yêu cầu của A mang phiên bản lúc A mở biểu mẫu, không mang phiên bản vừa đọc lại, nên máy chủ từ chối và thay đổi của B không bị ghi đè | PASS |
 | R40 | Bảng 3.8, MSG-CHUNG-16 | TASK-1358. Ở lịch sử của pháp nhân và của phòng ban: nhập Từ ngày sau Đến ngày; rồi nhập ngày không có thật (31/31/2027). Kiểm: test frontend, app thật | Câu "Ngày bắt đầu phải trước hoặc bằng ngày kết thúc. Hãy chọn lại"; câu "Từ ngày không hợp lệ. Hãy nhập ngày dạng dd/mm/yyyy"; danh sách giữ nguyên, không gọi API | PASS |
 | R41 | MSG-CHUNG-35 | TASK-1358. API lịch sử của pháp nhân và của phòng ban trả lỗi khi mở; rồi trả lỗi ở lần bấm "Xem thêm"; bấm Tải lại. Kiểm: test frontend | Lỗi hiện tại chỗ của lịch sử kèm nút Tải lại, phần còn lại của trang vẫn dùng được; lỗi ở "Xem thêm" thì 20 mốc đã hiện còn nguyên; bấm Tải lại thì đọc tiếp được | PASS |
+| H38 | TASK-1432. Bảng 3.8, dòng Pháp nhân (đặc tả v0.5.0) | Danh sách Pháp nhân: gõ vào ô tìm một phần của mã, tên, mã số thuế; gõ không dấu, khác chữ hoa thường, có dấu cách hai đầu; tìm cùng lúc với lọc Trạng thái, lọc Thiếu tệp. Kiểm: e2e, test frontend | Hiện đúng các pháp nhân khớp một trong ba trường và khớp bộ lọc; số lượng đếm theo kết quả; xóa ô tìm thì hiện lại đủ | PASS |
+| H39 | TASK-1432. Bảng 3.8 | Gõ chữ không khớp pháp nhân nào; gõ `%`, `_`. Kiểm: e2e, test frontend | Thay bảng bằng câu "Không có dòng nào khớp điều kiện tìm, lọc", như danh sách Người dùng và Nhân viên; `%`, `_` được hiểu là chữ thường | PASS |
+| R42 | TASK-1432 | Tìm 255 ký tự; gọi API với 256 ký tự; mở địa chỉ có `q` dài 300 ký tự. Kiểm: e2e, test frontend | 255: chạy. 256: 400. Địa chỉ quá dài: màn hình cắt còn 255 rồi tìm, không báo lỗi | PASS |
 
 ## Ảnh chụp
 
@@ -138,6 +141,8 @@ TASK-1358, chạy 2026-12-25:
 - artifacts/R40-buoc-1-khoang-nguoc.png, artifacts/R40-phong-ban-buoc-1-khoang-nguoc.png: R40, câu báo khoảng ngày ngược ở hai màn.
 
 ## Ghi chú kết quả
+
+TASK-1432, chạy 2026-12-29: H38, H39, R42, 3 PASS. Kiểm bằng e2e với cơ sở dữ liệu thật và test frontend; H38, H39 đã xem trên ứng dụng thật ở cửa sổ rộng 1280 và 390. Ảnh: `artifacts/H38-buoc-1-tim-theo-ten.png`, `artifacts/H39-buoc-1-khong-khop.png`, `artifacts/H39-kich-thuoc-dien-thoai.png`. Câu khi không khớp dùng câu chung hiện có; TASK-1361 sẽ đổi câu này ở mọi danh sách.
 
 Lần chạy 2026-12-25 (TASK-1358): 9 PASS, 0 FAIL. H33, H34, H35, R40 làm trên app thật; H33 dùng tài khoản quản trị viên, H34 dùng tài khoản Nhân sự và 46 mốc, H35 dùng một phòng ban thử. Người chỉ có quyền Xem, E25 đến E28 và R41 lấy từ test e2e và test frontend; các nhánh của bảng dùng chung (21 mốc, lỗi ở lần bấm Xem thêm) có test ở `features/record-history`.
 

@@ -1,5 +1,6 @@
 import {
   ADMIN_LIST_PAGE_SIZE,
+  COMPANY_SEARCH_MAX_LENGTH,
   composePermissionCode,
   EApiErrorCode,
   EAuditAction,
@@ -220,6 +221,40 @@ describe('FIN-01 UC 4.6: companies', () => {
       expect((await app.api.get('/companies?limit=51', { token: qt.token })).code).toBe(
         EApiErrorCode.ValidationFailed,
       );
+    });
+
+    it('H38 finds companies by a part of the code, the name or the tax code, whatever the accents and the case', async () => {
+      await companyX({ code: 'X01', name: 'Công ty Đầu tư Bình Minh', taxCode: '0312345678' });
+      await companyX({
+        code: 'X02',
+        name: 'Công ty Bình An',
+        taxCode: '0398765432-001',
+        status: ECompanyStatus.Inactive,
+      });
+      const find = async (q: string, more = ''): Promise<string[]> =>
+        (await list(qt, `?q=${encodeURIComponent(q)}${more}`)).data.map(({ code }) => code);
+
+      expect(await find('mdr')).toEqual(['MDR']);
+      expect(await find('  BINH ')).toEqual(['X01', 'X02']);
+      expect(await find('đầu TƯ')).toEqual(['X01']);
+      expect(await find('dau tu')).toEqual(['X01']);
+      expect(await find('5432-0')).toEqual(['X02']);
+      // Together with the filters, and the total counts what is found.
+      expect(await find('binh', '&status=ACTIVE')).toEqual(['X01']);
+      expect(await find('mdr', '&evidenceMissing=true')).toEqual(['MDR']);
+      expect(await find('binh', '&evidenceMissing=true')).toEqual([]);
+      expect((await list(qt, '?q=binh')).meta.total).toBe(2);
+      expect(await find('   ')).toHaveLength(4);
+    });
+
+    it('H39 R42 answers an empty page when nothing matches, takes % and _ as text, and refuses a search too long', async () => {
+      expect((await list(qt, '?q=khong-co')).data).toEqual([]);
+      expect((await list(qt, '?q=%25')).data).toEqual([]);
+      expect((await list(qt, '?q=_')).data).toEqual([]);
+      const longest = 'x'.repeat(COMPANY_SEARCH_MAX_LENGTH);
+      expect((await list(qt, `?q=${longest}`)).data).toEqual([]);
+      const reply = await app.api.get(`/companies?q=${longest}x`, { token: qt.token });
+      expect([reply.status, reply.code]).toEqual([400, EApiErrorCode.ValidationFailed]);
     });
 
     it('H03 shows the administrator at Hoàn Long every write of Mindra, though they work in Mindra', async () => {

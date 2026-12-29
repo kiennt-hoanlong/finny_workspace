@@ -20,6 +20,8 @@ export interface IAddEvidenceVariables {
 
 /** The filters of the list (FIN-01 Bảng 3.8). */
 export interface ICompanyListFilter {
+  /** Part of a code, a name or a tax code; empty: no search. */
+  q: string;
   /** `null`: every status. */
   status: ECompanyStatus | null;
   /** Only the companies labelled "Thiếu tệp". */

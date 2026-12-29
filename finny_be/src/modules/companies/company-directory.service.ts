@@ -19,6 +19,7 @@ import { Prisma } from '@prisma/client';
 import { PaginatedResult } from '../../common/dto/paginated-result';
 import { IAuthUser } from '../../common/interfaces/auth-user.interface';
 import { collectSubtree } from '../../common/rules/tree';
+import { escapeLikePattern } from '../../database/prisma-filters';
 import { PrismaService } from '../../database/prisma.service';
 import { PermissionsService } from '../access-control/permissions.service';
 import { RecordHistoryQueryDto } from '../audit-log/dto/record-history-query.dto';
@@ -67,10 +68,13 @@ export class CompanyDirectoryService {
     page,
     limit,
     skip,
+    q,
     status,
     evidenceMissing,
   }: CompanyListQueryDto): Promise<PaginatedResult<ICompanyListItem>> {
+    const term = q?.trim();
     const where: Prisma.CompanyWhereInput = {
+      ...(term ? { id: { in: await this.findMatchingIds(term) } } : {}),
       status,
       ...(evidenceMissing ? EVIDENCE_MISSING_WHERE : {}),
     };
@@ -171,6 +175,17 @@ export class CompanyDirectoryService {
   ): Promise<PaginatedResult<IRecordHistoryEntry>> {
     await this.assertExists(id);
     return this.history.findPage({ objectType: EAuditObjectType.Company, id }, query);
+  }
+
+  /** Bảng 3.8: by code, name or tax code; both sides lose their accents and case. */
+  private async findMatchingIds(term: string): Promise<string[]> {
+    const pattern = `%${escapeLikePattern(term)}%`;
+    const rows = await this.prisma.$queryRaw<{ id: string }[]>`
+      SELECT "id" FROM "companies"
+      WHERE unaccent(lower("code")) LIKE unaccent(lower(${pattern}))
+         OR unaccent(lower("name")) LIKE unaccent(lower(${pattern}))
+         OR lower("taxCode") LIKE lower(${pattern})`;
+    return rows.map(({ id }) => id);
   }
 
   /**
