@@ -1014,11 +1014,9 @@ describe('FIN-03 UC 4.10: partner code changes', () => {
       });
       expect(stepsOf(approved)[1]).toEqual(stepRow(Ceo, STEP_APPROVED, 'HL'));
       await expect(codeOf(partner)).resolves.toBe('DT00200');
-      expect(statusAndCode(await approve(sent, Ceo, mindraChief))).toEqual([
-        409,
-        EApiErrorCode.PartnerCodeChangeDecided,
-      ]);
-      // QT-32 e: marked, for the report of exceptions.
+      // Pressed again, it is approved already (FIN-03 mục 6).
+      expect(decided(await approve(sent, Ceo, mindraChief))).toEqual(approved);
+      // QT-32 e: marked, for the report of exceptions. Once.
       await expect(approvalLines(sent)).resolves.toEqual([
         {
           actorId: mindraChief.id,
@@ -1054,7 +1052,8 @@ describe('FIN-03 UC 4.10: partner code changes', () => {
 
       await setStatusOf(ceo, UserStatus.LOCKED);
 
-      await expect(read(sent, mindraChief)).resolves.toMatchObject({
+      // Their approval of the first step pressed again is done already: it never decides the second.
+      expect(decided(await approve(sent, ChiefAccountant, mindraChief))).toMatchObject({
         status: Pending,
         viewer: { decidableRole: Ceo },
       });
