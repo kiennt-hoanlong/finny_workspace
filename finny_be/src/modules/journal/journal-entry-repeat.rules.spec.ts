@@ -248,6 +248,10 @@ describe('findSplitResets (QT-79)', () => {
     expect(findSplitResets(split, { lines: lines.slice(0, 1), cashFlowLines: [] })).toEqual([]);
   });
 
+  it('says nothing of a line that moves no cash any more: there is nothing to split again', () => {
+    expect(findSplitResets(split, { lines, cashFlowLines: [] })).toEqual([]);
+  });
+
   it('knows a split by what it is made of, whatever number its group has now', () => {
     const fee = parts(1, '6427', 22_000);
     const second = { lines, cashFlowLines: [...fee, ...parts(2, '331', 12_000_000, 8_000_000)] };
@@ -272,7 +276,13 @@ describe('findSplitResets (QT-79)', () => {
       lines,
       cashFlowLines: [...parts(1, '331', 25_000_000), ...parts(2, '331', 12_000_000, 8_000_000)],
     };
+    const neither = {
+      lines,
+      cashFlowLines: [...parts(1, '331', 25_000_000), ...parts(2, '331', 15_000_000)],
+    };
     expect(findSplitResets(twice, twice)).toEqual([]);
     expect(findSplitResets(twice, once)).toHaveLength(1);
+    // One sentence sends the accountant to the line, however many splits it lost.
+    expect(findSplitResets(twice, neither)).toHaveLength(1);
   });
 });

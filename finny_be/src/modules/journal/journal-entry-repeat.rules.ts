@@ -157,19 +157,25 @@ const splitGroupsOf = ({ lines, cashFlowLines }: ICashLines) => {
 };
 
 /**
- * What an amendment says of the cash lines it put back together (QT-79): a split no longer there on
- * a line that is. The number of a group does not tell it, since it changes with the contra lines.
+ * What an amendment says of the cash lines it put back together (QT-79), once for each line: a split
+ * no longer there, on a line that still has cash lines to split. The number of a group does not tell
+ * it, since it changes with the contra lines.
  */
 export const findSplitResets = (before: ICashLines, after: ICashLines): IJournalNotice[] => {
   const noById = new Map(after.lines.map(({ id, lineNo }) => [id, lineNo]));
   const left = splitGroupsOf(after);
-  return splitGroupsOf(before).flatMap(({ lineId, split }) => {
-    const lineNo = noById.get(lineId);
+  const lineNos = splitGroupsOf(before).flatMap(({ lineId, split }) => {
     const index = left.findIndex((group) => group.lineId === lineId && group.split === split);
     if (index >= 0) {
       left.splice(index, 1);
       return [];
     }
-    return lineNo === undefined ? [] : [{ code: EJournalNoticeCode.CashFlowSplitReset, lineNo }];
+    return after.cashFlowLines
+      .filter(({ lineNo }) => lineNo === noById.get(lineId))
+      .map(({ lineNo }) => lineNo);
   });
+  return [...new Set(lineNos)].map((lineNo) => ({
+    code: EJournalNoticeCode.CashFlowSplitReset,
+    lineNo,
+  }));
 };

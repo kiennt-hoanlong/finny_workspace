@@ -28,7 +28,6 @@ import { EmployeePostingNameService } from './employee-posting-name.service';
 import { GeneralJournalController } from './general-journal.controller';
 import { GeneralJournalService } from './general-journal.service';
 import { JournalAccessService } from './journal-access.service';
-import { JournalAmendCashFlowService } from './journal-amend-cash-flow.service';
 import { JournalAmendCheckService } from './journal-amend-check.service';
 import { JournalAmendController } from './journal-amend.controller';
 import { JournalAmendService } from './journal-amend.service';
@@ -144,7 +143,6 @@ import { PostingSuggestionsService } from './posting-suggestions.service';
     JournalPostingService,
     JournalEntryChangesService,
     JournalAmendCheckService,
-    JournalAmendCashFlowService,
     JournalRevisionsService,
     JournalAttachmentsService,
     JournalCorrectionRepeatService,

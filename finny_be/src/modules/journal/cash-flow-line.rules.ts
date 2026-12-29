@@ -60,8 +60,13 @@ export const canEditCashFlowLine = (
 export const isChoiceComplete = ({ classification, indicatorId }: ICashFlowIndicatorChoice) =>
   (classification === ECashFlowClassification.Classified) === (indicatorId !== null);
 
-/** One part merged into a cash line, as `cash_flow_lines.sources` keeps it (data-design 3.6). */
+/**
+ * One part merged into a cash line, as `cash_flow_lines.sources` keeps it (data-design 3.6). The
+ * cash lines of a reversal have those of its original, with the numbers of the lines there.
+ */
 const cashFlowSourceSchema = z.object({
+  /** Missing from the lines saved before a reversal was told by it which lines it turns around. */
+  cashLineNo: z.number().nullable().default(null),
   contraLineNo: z.number(),
   contraAccountId: z.string(),
   amount: z.number(),

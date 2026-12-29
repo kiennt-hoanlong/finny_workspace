@@ -16,6 +16,7 @@ const payment = (key: string, over: Partial<IMirroredGroup> = {}): IMirroredGrou
   direction: Out,
   amount: 20_000_000,
   report: SUPPLIERS,
+  origin: `of ${key}`,
   ...over,
 });
 
@@ -69,6 +70,19 @@ describe('pairMirrorGroups (M-18)', () => {
       ['x', '1'],
       ['y', '2'],
     ]);
+  });
+
+  it('tells apart payments alike by the lines they were cut from, wherever the pair is now', () => {
+    const paid = [
+      payment('1', { place: 1, origin: '2 1' }),
+      payment('2', { place: 2, origin: '4 3' }),
+    ];
+    // The first pair was taken away, the second one is the first.
+    const left = refund('b', { place: 1, origin: '4 3' });
+    expect(keysOf(pairMirrorGroups([left], paid), [left])).toEqual([['b', '2']]);
+    // The lines of its own tell nothing: another pair of the reversal was cut from such ones.
+    const moved = refund('c', { place: 1, origin: '4 3', report: OTHERS });
+    expect(keysOf(pairMirrorGroups([moved], paid), [moved])).toEqual([['c', '1']]);
   });
 
   it('gives a group of the original to one of the reversal at most', () => {

@@ -2,6 +2,8 @@ import { Prisma } from '@prisma/client';
 import { readCashFlowSources, sumAmounts } from './cash-flow-line.rules';
 import { IMirroredGroup } from './cash-flow-mirror.rules';
 
+type TTx = Prisma.TransactionClient;
+
 /** One group of one line: the line by its id, which an amendment keeps. */
 export const cashFlowGroupKey = (journalLineId: string, groupNo: number): string =>
   `${journalLineId}:${groupNo}`;
@@ -47,6 +49,12 @@ export interface ICashFlowLineGroup extends IMirroredGroup {
   parts: TCashFlowGroupLine[];
 }
 
+/** `IMirroredGroup.origin` of a line. */
+const composeOrigin = ({ sources }: TCashFlowGroupLine): string =>
+  readCashFlowSources(sources)
+    .map(({ cashLineNo, contraLineNo }) => [cashLineNo ?? '', contraLineNo].join(' '))
+    .join(', ');
+
 /** The groups of the lines, read in the order of the lines, the groups, the parts. */
 export const toCashFlowGroups = (lines: readonly TCashFlowGroupLine[]): ICashFlowLineGroup[] => {
   const byKey = new Map<string, TCashFlowGroupLine[]>();
@@ -72,9 +80,23 @@ export const toCashFlowGroups = (lines: readonly TCashFlowGroupLine[]): ICashFlo
           [amount.toFixed(), classification, indicatorId ?? ''].join(' '),
         )
         .join(', '),
+      origin: composeOrigin(first),
       parts,
     })),
   );
+};
+
+/** The groups of the cash lines asked for, in the order of the lines and of the groups. */
+export const readCashFlowGroups = async (
+  db: TTx,
+  where: Prisma.CashFlowLineWhereInput,
+): Promise<ICashFlowLineGroup[]> => {
+  const lines = await db.cashFlowLine.findMany({
+    where,
+    orderBy: [{ journalLine: { lineNo: 'asc' } }, { groupNo: 'asc' }, { partNo: 'asc' }],
+    select: CASH_FLOW_GROUP_LINE_SELECT,
+  });
+  return toCashFlowGroups(lines);
 };
 
 /** What every part of a group shares: its line, the contra side, what the system chose. */

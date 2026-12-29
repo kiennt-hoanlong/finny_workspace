@@ -28,6 +28,7 @@ const facts = (overrides: Partial<ICashFlowEditFacts>): ICashFlowEditFacts => ({
 });
 
 const source = (overrides: Partial<TCashFlowSource>): TCashFlowSource => ({
+  cashLineNo: null,
   contraLineNo: 1,
   contraAccountId: 'acc-331',
   amount: 20_000_000,
@@ -127,13 +128,14 @@ describe('composeAssignmentBasis (chốt 6b A4)', () => {
   });
 
   it('reads the column as the rebuild writes it, and nothing else', () => {
-    expect(readCashFlowSources([source({})])).toEqual([source({})]);
+    const saved = source({ cashLineNo: 2 });
+    expect(readCashFlowSources([saved])).toEqual([saved]);
     expect(() => readCashFlowSources([{ contraLineNo: '1' }])).toThrow();
   });
 
-  it('reads a line saved before the rule on exchange differences as one without it', () => {
-    const { isByCurrencyRule, ...before } = source({});
-    expect(isByCurrencyRule).toBe(false);
+  it('reads a line saved before the rule on exchange differences and the number of its line', () => {
+    const { cashLineNo, isByCurrencyRule, ...before } = source({});
+    expect([cashLineNo, isByCurrencyRule]).toEqual([null, false]);
     expect(readCashFlowSources([before])).toEqual([source({})]);
   });
 });

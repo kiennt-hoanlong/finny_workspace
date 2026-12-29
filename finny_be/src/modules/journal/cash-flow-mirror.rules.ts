@@ -17,6 +17,11 @@ export interface IMirroredGroup {
   amount: number;
   /** What its parts put under which line of B03. */
   report: string;
+  /**
+   * The lines its money was cut from, by their numbers. The lines of an original do not change while
+   * it is reversed, and a reversal keeps their numbers: of two payments alike, this tells which one.
+   */
+  origin: string;
 }
 
 /** By the key of a group of the original: the one of the reversal that turned it around. */
@@ -33,6 +38,7 @@ const turnsAround = (group: IMirroredGroup, original: IMirroredGroup): boolean =
 /** What tells apart the groups of one original that move the same money, the surest first. */
 type TClue = (group: IMirroredGroup, original: IMirroredGroup) => boolean;
 
+const hasSameOrigin: TClue = (group, original) => group.origin === original.origin;
 const hasSameReport: TClue = (group, original) => group.report === original.report;
 const hasSamePlace: TClue = (group, original) => group.place === original.place;
 
@@ -40,7 +46,8 @@ const hasSamePlace: TClue = (group, original) => group.place === original.place;
  * M-18: which group of the original each group of its reversal turns around. One left out moves money
  * an amendment gave the reversal, and is its own. A group is told by its money, since an amendment
  * numbers the lines and the pairs again; of groups that move the same, those known to go together
- * from before, then those that report the same, then those at the same place, then in their order.
+ * from before, then those cut from the same lines, then those that report the same, then those at the
+ * same place, then in their order.
  */
 export const pairMirrorGroups = <TGroup extends IMirroredGroup>(
   reversal: readonly TGroup[],
@@ -49,6 +56,7 @@ export const pairMirrorGroups = <TGroup extends IMirroredGroup>(
 ): Map<TGroup, TGroup> => {
   const clues: TClue[] = [
     (group, turned) => known.get(turned.key)?.journalLineId === group.journalLineId,
+    (group, turned) => hasSameReport(group, turned) && hasSameOrigin(group, turned),
     (group, turned) => hasSameReport(group, turned) && hasSamePlace(group, turned),
     hasSameReport,
     hasSamePlace,

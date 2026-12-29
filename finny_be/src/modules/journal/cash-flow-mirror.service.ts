@@ -1,12 +1,7 @@
 import { EJournalEntryKind } from '@finny/shared';
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
-import {
-  CASH_FLOW_GROUP_LINE_SELECT,
-  copyOfGroup,
-  ICashFlowLineGroup,
-  toCashFlowGroups,
-} from './cash-flow-line-group';
+import { copyOfGroup, ICashFlowLineGroup, readCashFlowGroups } from './cash-flow-line-group';
 import { oppositeDirection } from './cash-flow-line.rules';
 import { pairMirrorGroups, TKnownMirrors } from './cash-flow-mirror.rules';
 
@@ -90,7 +85,7 @@ export class CashFlowMirrorService {
     mirror: ICashFlowLineGroup,
     { journalLineId, groupNo }: Pick<ICashFlowLineGroup, 'journalLineId' | 'groupNo'>,
   ): Promise<IFollowedGroup> {
-    const [original] = await this.readGroups(tx, { journalLineId, groupNo });
+    const [original] = await readCashFlowGroups(tx, { journalLineId, groupNo });
     if (original === undefined) {
       throw new Error(`The group just changed on ${journalLineId} was not read`);
     }
@@ -114,7 +109,7 @@ export class CashFlowMirrorService {
     if (entries.length === 0) {
       return [];
     }
-    const groups = await this.readGroups(db, {
+    const groups = await readCashFlowGroups(db, {
       journalEntryId: {
         in: entries.flatMap(({ originalId, reversalId }) => [originalId, reversalId]),
       },
@@ -125,18 +120,6 @@ export class CashFlowMirrorService {
       original: groupsOf(originalId),
       reversal: groupsOf(reversalId),
     }));
-  }
-
-  private async readGroups(
-    db: TTx,
-    where: Prisma.CashFlowLineWhereInput,
-  ): Promise<ICashFlowLineGroup[]> {
-    const lines = await db.cashFlowLine.findMany({
-      where,
-      orderBy: [{ journalLine: { lineNo: 'asc' } }, { groupNo: 'asc' }, { partNo: 'asc' }],
-      select: CASH_FLOW_GROUP_LINE_SELECT,
-    });
-    return toCashFlowGroups(lines);
   }
 
   /** Answers the ids of the parts of `before` now, by number. */
