@@ -8,6 +8,8 @@ import {
   partnerMergeSuggestionKeys,
 } from './queries';
 
+import type { ISavedPartner } from '@finny/shared';
+
 /** The choices of "Pháp nhân tương ứng" on the partner form (QT-06). */
 export const useInternalCompaniesQuery = () => useQuery(internalCompanyListOptions);
 
@@ -21,18 +23,21 @@ export const useCheckPartnerCodeMutation = () => useMutation({ mutationFn: check
 export const useFindPartnerDuplicatesMutation = () =>
   useMutation({ mutationFn: findPartnerDuplicates, gcTime: 0 });
 
-export const useCreatePartnerMutation = () => {
+/** `onDone`: see `useUpdatePartnerMutation`. It runs even once the form was left. */
+export const useCreatePartnerMutation = (onDone: (created: ISavedPartner) => void) => {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: createPartner,
     // The partner lists change, and so does the member count of its groups. A partner created
     // beside a likely duplicate may add merge suggestions (QT-22 f).
-    onSuccess: async () =>
-      Promise.all(
+    onSuccess: async (created) => {
+      await Promise.all(
         [partnerKeys.lists(), partnerGroupKeys.lists(), partnerMergeSuggestionKeys.all].map(
           async (queryKey) => queryClient.invalidateQueries({ queryKey }),
         ),
-      ),
+      );
+      onDone(created);
+    },
   });
 };
 

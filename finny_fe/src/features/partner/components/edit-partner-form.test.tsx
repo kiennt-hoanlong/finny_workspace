@@ -511,13 +511,38 @@ describe('EditPartnerForm', () => {
     expect(name).toHaveValue('Công ty CP Giấy An Phát');
   });
 
-  it('shows why another failed save did not go through', async () => {
-    server.use(http.patch('*/partners/:id', () => HttpResponse.json({}, { status: 500 })));
+  it('gives the code to look an unexpected failure up by (MSG-CHUNG-33)', async () => {
+    server.use(
+      http.patch('*/partners/:id', () =>
+        HttpResponse.json({ code: EApiErrorCode.Internal, requestId: 'req-4f2a' }, { status: 500 }),
+      ),
+    );
+    renderWithProviders(<EditPartnerForm partner={partnerFixture} />, { locale: 'vi' });
+
+    await userEvent.click(screen.getByRole('button', { name: 'Lưu' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Hệ thống gặp lỗi, mã tra cứu req-4f2a. Hãy thử lại hoặc gửi mã này cho quản trị viên',
+    );
+  });
+
+  it('holds "Cancel" while it saves, since the request cannot be called back', async () => {
+    const answer = Promise.withResolvers<undefined>();
+    server.use(
+      http.patch('*/partners/:id', async () => {
+        await answer.promise;
+        return HttpResponse.json({}, { status: 503 });
+      }),
+    );
     renderWithProviders(<EditPartnerForm partner={partnerFixture} />);
 
     await save();
 
+    expect(await screen.findByRole('button', { name: 'Saving…' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Cancel' })).toBeDisabled();
+    answer.resolve(undefined);
     expect(await screen.findByText('The partner was not saved')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Cancel' })).toBeEnabled();
   });
 
   it('leads back to the partner on "Cancel" at once while nothing changed', async () => {

@@ -1,16 +1,14 @@
 import { useState } from 'react';
 
 import { EApiErrorCode, EAuditModule, EPermissionAction } from '@finny/shared';
-import { useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 
 import { useWritePermission } from '@/features/access';
-import { hasErrorCode } from '@/lib';
+import { hasErrorCode, useIsMounted } from '@/lib';
 
 import { isNewPartnerName, toPartnerSupplementInput } from './format';
 import { useUpdatePartnerMutation } from './hooks';
 import { getPartnerErrorText, isPartnerOutOfDate } from './partner-error-text';
-import { partnerKeys } from './queries';
 import { usePartnerToast } from './use-partner-toast';
 
 import type { IPartner } from '@finny/shared';
@@ -71,10 +69,18 @@ export const usePartnerSupplement = ({ onDone }: IPartnerSupplementOptions) => {
   const { t } = useTranslation('partner');
   const { t: tCommon } = useTranslation('common');
   const toast = usePartnerToast();
-  const queryClient = useQueryClient();
+  const isMounted = useIsMounted();
   const canUpdate = useWritePermission(EAuditModule.Fin03, EPermissionAction.Update);
-  const supplement = useUpdatePartnerMutation();
   const [question, setQuestion] = useState<IPartnerSupplementQuestion | null>(null);
+
+  const finish = (partner: IPartner): void => {
+    setQuestion(null);
+    onDone(partner);
+  };
+  const supplement = useUpdatePartnerMutation((saved, { input }) => {
+    toast.showSupplemented(saved, getFilledFields(input));
+    if (isMounted()) finish(saved);
+  });
 
   /** Opens the question when the user may fill something in; says whether it did. */
   const ask = (partner: IPartner, typed: TPartnerFormInput): boolean => {
@@ -85,30 +91,17 @@ export const usePartnerSupplement = ({ onDone }: IPartnerSupplementOptions) => {
     return true;
   };
 
-  const finish = (partner: IPartner): void => {
-    setQuestion(null);
-    onDone(partner);
-  };
-
-  /** "Bổ sung". */
+  /**
+   * "Bổ sung". Whatever refuses it, the partner's page, which "Bỏ qua" opens, reads the partner
+   * again: see `useUpdatePartnerMutation`.
+   */
   const confirm = (): void => {
     if (!question) return;
     const { partner, input } = question;
-    supplement.mutate(
-      { id: partner.id, input: { ...input, expectedUpdatedAt: partner.updatedAt } },
-      {
-        onSuccess: (saved) => {
-          toast.showSupplemented(saved, getFilledFields(input));
-          finish(saved);
-        },
-        // The partner may no longer be the version the answer to the name left in the cache:
-        // saved by someone since (409), merged, deleted, or filled in by this very request before
-        // its time ran out. The partner's page, which "Bỏ qua" opens, reads it again.
-        onError: () => {
-          void queryClient.invalidateQueries({ queryKey: partnerKeys.detail(partner.id) });
-        },
-      },
-    );
+    supplement.mutate({
+      id: partner.id,
+      input: { ...input, expectedUpdatedAt: partner.updatedAt },
+    });
   };
 
   /**
