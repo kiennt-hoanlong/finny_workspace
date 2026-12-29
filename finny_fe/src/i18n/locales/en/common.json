@@ -72,6 +72,7 @@
     "CASH_SOURCE": "Cash source {{name}}",
     "ACCOUNTING_REGULATION": "Regulation {{name}}",
     "PARTNER": "Partner {{name}}",
+    "PARTNER_ALIAS": "The other name {{name}}",
     "PARTNER_BANK_ACCOUNT": "The {{name}} account ending in {{detail}}",
     "PARTNER_COMPANY_SETTING": "The settings row of {{name}} at {{detail}}",
     "PARTNER_GROUP": "Partner group {{name}}"

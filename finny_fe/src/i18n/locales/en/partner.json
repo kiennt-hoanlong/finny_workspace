@@ -172,7 +172,9 @@
     "groups": "Partner groups",
     "note": "Note",
     "source": "Source",
-    "status": "Status"
+    "status": "Status",
+    "createdAt": "Added on",
+    "oldCodes": "Old codes"
   },
   "reason": {
     "label": "Reason",
@@ -210,6 +212,7 @@
       "deleted": "The {{bank}} account ending in {{digits}} was deleted"
     },
     "settingSaved": "The settings of {{code}} at {{company}} were saved",
+    "aliasRemoved": "Other name {{name}} deleted",
     "group": {
       "added": "Group {{code}} {{name}} added",
       "saved": "Group {{code}} saved",
@@ -325,6 +328,10 @@
   "codeChange": {
     "title": "Code change request",
     "pageTitle": "Request to change code {{oldCode}} to {{newCode}}",
+    "list": {
+      "change": "{{oldCode}} to {{newCode}}",
+      "submittedAt": "Sent on"
+    },
     "status": {
       "PENDING": "Pending approval",
       "APPROVED": "Approved",
@@ -488,7 +495,14 @@
       "hint": "Stop using it instead"
     },
     "infoTitle": "General information",
-    "source": "Source: {{source}}",
+    "reveal": "Show",
+    "hide": "Hide",
+    "revealOf": "Show {{field}}",
+    "hideOf": "Hide {{field}}",
+    "mergedIntoThis": "merged into this partner",
+    "notFound": "Partner {{code}} was not found. Go back to the list and pick again",
+    "notFoundUnnamed": "This partner was not found. Go back to the list and pick again",
+    "backToList": "Back to the partner list",
     "yes": "Yes",
     "no": "No",
     "notInternal": "No",
@@ -505,6 +519,29 @@
     "hidden": "The partner has an open balance at {{company}}",
     "drafts": "The partner has unposted vouchers at {{company}}",
     "elsewhere": "The partner has balances or unposted vouchers at other companies of the group"
+  },
+  "alias": {
+    "title": "Other names",
+    "note": "Searching for another name still finds this partner",
+    "empty": "No other name yet",
+    "column": {
+      "name": "Name",
+      "source": "Comes from",
+      "createdBy": "By",
+      "createdAt": "Time",
+      "actions": "Actions"
+    },
+    "source": {
+      "USED": "Use this partner",
+      "MERGED": "Merge",
+      "RENAMED": "Rename"
+    },
+    "remove": "Delete",
+    "removeOf": "Delete the other name {{name}}",
+    "removeTitle": "Delete the other name {{name}}?",
+    "removeDescription": "Searching for this name will no longer find this partner",
+    "removing": "Deleting…",
+    "removeFailed": "The other name was not deleted"
   },
   "bank": {
     "title": "Bank accounts",

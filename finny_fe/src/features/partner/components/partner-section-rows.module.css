@@ -1,0 +1,22 @@
+/* The rows of a card of the partner page run edge to edge under its header rule; a notice, the
+   empty text and the placeholders keep 16px from the card's edges. */
+.notice {
+  margin: var(--mindra-space-4);
+}
+
+.empty {
+  margin: 0;
+  padding: var(--mindra-space-4);
+  color: var(--mindra-muted-foreground);
+}
+
+.loading {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mindra-space-2);
+  padding: var(--mindra-space-4);
+}
+
+.skeleton {
+  height: var(--mindra-grid-row-height);
+}

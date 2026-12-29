@@ -2,9 +2,11 @@ import { PageTitle } from '@/components/common';
 import {
   DeactivatePartnerDialog,
   DeletePartnerDialog,
+  PartnerAliasCard,
   PartnerBankAccountCard,
   PartnerBreadcrumb,
   PartnerCodeChangeDialog,
+  PartnerCodeChangeListCard,
   PartnerCompanySettingCard,
   PartnerDeleteBlockedNotice,
   PartnerDetailHeader,
@@ -17,6 +19,7 @@ import {
   usePartnerCodeChangeAction,
   usePartnerDeleteAction,
   usePartnerMergeSuggestAction,
+  usePartnerNumberReveal,
   usePartnerStatusAction,
 } from '@/features/partner';
 import { Skeleton } from '@mindra-ui';
@@ -44,6 +47,7 @@ const PartnerDetail = ({ partner, isChangingCode }: IPartnerDetailProps) => {
   const suggestMerge = usePartnerMergeSuggestAction();
   const status = usePartnerStatusAction(partner);
   const deletion = usePartnerDeleteAction(partner);
+  const reveal = usePartnerNumberReveal(partner);
 
   if (changeCode.isSettling) return <Skeleton aria-busy="true" className={styles.skeleton} />;
   return (
@@ -69,8 +73,10 @@ const PartnerDetail = ({ partner, isChangingCode }: IPartnerDetailProps) => {
         canActivate={status.actions.length > 0}
         partner={partner}
       />
-      <PartnerInfoCard partner={partner} />
-      <PartnerBankAccountCard partner={partner} />
+      <PartnerInfoCard partner={partner} reveal={reveal} />
+      <PartnerCodeChangeListCard partnerId={partner.id} />
+      <PartnerAliasCard partner={partner} />
+      <PartnerBankAccountCard partner={partner} reveal={reveal} />
       <PartnerCompanySettingCard partner={partner} />
       <PartnerHistoryCard partnerId={partner.id} />
       {changeCode.isDialogOpen ? (

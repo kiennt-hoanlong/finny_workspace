@@ -172,7 +172,9 @@
     "groups": "Nhóm đối tác",
     "note": "Ghi chú",
     "source": "Nguồn tạo",
-    "status": "Trạng thái"
+    "status": "Trạng thái",
+    "createdAt": "Ngày tạo",
+    "oldCodes": "Mã cũ"
   },
   "reason": {
     "label": "Lý do",
@@ -210,6 +212,7 @@
       "deleted": "Đã xóa tài khoản {{bank}}, số cuối {{digits}}"
     },
     "settingSaved": "Đã lưu thiết lập của {{code}} tại {{company}}",
+    "aliasRemoved": "Đã xóa tên gọi khác {{name}}",
     "group": {
       "added": "Đã thêm nhóm {{code}} {{name}}",
       "saved": "Đã sửa nhóm {{code}}",
@@ -325,6 +328,10 @@
   "codeChange": {
     "title": "Yêu cầu đổi mã",
     "pageTitle": "Yêu cầu đổi mã {{oldCode}} thành {{newCode}}",
+    "list": {
+      "change": "{{oldCode}} thành {{newCode}}",
+      "submittedAt": "Ngày gửi"
+    },
     "status": {
       "PENDING": "Chờ duyệt",
       "APPROVED": "Đã duyệt",
@@ -488,7 +495,14 @@
       "hint": "Hãy ngừng dùng đối tác này"
     },
     "infoTitle": "Thông tin chung",
-    "source": "Nguồn tạo: {{source}}",
+    "reveal": "Hiện",
+    "hide": "Ẩn",
+    "revealOf": "Hiện {{field}}",
+    "hideOf": "Ẩn {{field}}",
+    "mergedIntoThis": "đã gộp vào đối tác này",
+    "notFound": "Không tìm thấy đối tác {{code}}. Hãy quay về danh sách rồi chọn lại",
+    "notFoundUnnamed": "Không tìm thấy đối tác này. Hãy quay về danh sách rồi chọn lại",
+    "backToList": "Về danh sách đối tác",
     "yes": "Có",
     "no": "Không",
     "notInternal": "Không",
@@ -505,6 +519,29 @@
     "hidden": "Đối tác còn số dư công nợ tại {{company}}",
     "drafts": "Đối tác còn chứng từ chưa ghi sổ tại {{company}}",
     "elsewhere": "Đối tác còn công nợ hoặc chứng từ chưa ghi sổ ở pháp nhân khác trong nhóm"
+  },
+  "alias": {
+    "title": "Tên gọi khác",
+    "note": "Gõ tên gọi khác ở ô tìm vẫn ra đối tác này",
+    "empty": "Chưa có tên gọi khác",
+    "column": {
+      "name": "Tên",
+      "source": "Nguồn sinh",
+      "createdBy": "Người",
+      "createdAt": "Thời điểm",
+      "actions": "Thao tác"
+    },
+    "source": {
+      "USED": "Dùng đối tác này",
+      "MERGED": "Gộp",
+      "RENAMED": "Đổi tên"
+    },
+    "remove": "Xóa",
+    "removeOf": "Xóa tên gọi khác {{name}}",
+    "removeTitle": "Xóa tên gọi khác {{name}}?",
+    "removeDescription": "Từ nay gõ tên này sẽ không ra đối tác này nữa",
+    "removing": "Đang xóa…",
+    "removeFailed": "Chưa xóa được tên gọi khác"
   },
   "bank": {
     "title": "Tài khoản ngân hàng",

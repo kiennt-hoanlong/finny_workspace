@@ -120,6 +120,10 @@ describe('usePartnerToast: the sentences of FIN-03, word for word', () => {
       (toast) => toast.showSettingSaved(DT00125, { name: 'Mindra' }),
     ],
     [
+      'Đã xóa tên gọi khác Cty Thiết bị An Phú',
+      (toast) => toast.showAliasRemoved('Cty Thiết bị An Phú'),
+    ],
+    [
       'Đã thêm nhóm VT Vật tư xây dựng',
       (toast) => toast.showGroupAdded({ code: 'VT', name: 'Vật tư xây dựng' }),
     ],

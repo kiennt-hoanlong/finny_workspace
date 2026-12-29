@@ -1,0 +1,95 @@
+/* Card "Tên gọi khác" of design 4.3 (Figma 736:305866). Fixed layout: the header cells give the
+   columns their width, the name takes the rest and breaks into lines. */
+.grid table {
+  table-layout: fixed;
+}
+
+.grid td {
+  padding-block: var(--mindra-space-1-5);
+  white-space: normal;
+  overflow-wrap: anywhere;
+  vertical-align: top;
+}
+
+/* The card draws the bottom edge. */
+.grid tbody tr:last-child > td {
+  border-bottom: 0;
+}
+
+/* The icon keeps the row as low as one without it. */
+.grid .action {
+  padding-block: 0;
+  vertical-align: middle;
+}
+
+/* "Xóa" cannot be undone: red, as the other deletions of the partner are. */
+.remove {
+  color: var(--mindra-destructive);
+}
+
+/* Tablet: the four columns the use case names, the drawing having three. */
+.source,
+.createdAt {
+  width: 8.125rem;
+}
+
+.createdBy {
+  width: 7.5rem;
+}
+
+.actions {
+  width: 3.25rem;
+}
+
+/* Desktop: 170, 160, 160 and 80px. */
+@media (width >= 80rem) {
+  .source {
+    width: 10.625rem;
+  }
+
+  .createdBy,
+  .createdAt {
+    width: 10rem;
+  }
+
+  .actions {
+    width: 5rem;
+  }
+}
+
+/* Phone (Figma 736:306869): an item per name, its text on two lines, then "Xóa". */
+.list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.item {
+  display: flex;
+  align-items: center;
+  gap: var(--mindra-space-2);
+  padding: var(--mindra-space-3) var(--mindra-space-4);
+  border-bottom: var(--mindra-border-width-1) solid var(--mindra-border);
+}
+
+.item:last-child {
+  border-bottom: 0;
+}
+
+.text {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  gap: var(--mindra-space-0-5);
+  min-width: 0;
+}
+
+.name,
+.details {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.details {
+  color: var(--mindra-muted-foreground);
+}

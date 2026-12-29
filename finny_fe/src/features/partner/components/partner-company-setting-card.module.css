@@ -1,25 +1,5 @@
 /* Card "Thiết lập theo pháp nhân" of design 4.7. The rows run edge to edge under the header
-   rule; a notice, the empty text and the placeholders keep 16px from the card's edges. */
-.notice {
-  margin: var(--mindra-space-4);
-}
-
-.empty {
-  margin: 0;
-  padding: var(--mindra-space-4);
-  color: var(--mindra-muted-foreground);
-}
-
-.loading {
-  display: flex;
-  flex-direction: column;
-  gap: var(--mindra-space-2);
-  padding: var(--mindra-space-4);
-}
-
-.skeleton {
-  height: var(--mindra-grid-row-height);
-}
+   rule. */
 
 /* Fixed layout: the header cells give the columns their width and a long company name ends with
    an ellipsis. A long title wraps rather than spill into the next column. */

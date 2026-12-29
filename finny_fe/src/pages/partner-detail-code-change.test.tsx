@@ -152,7 +152,7 @@ describe('"Đổi mã" on the partner page', () => {
       'Đối tác DT00126 đã được Trần Thị Bình, Kế toán, xóa lúc 10:05 12/01/2027. Hãy tải lại trang',
     );
     expect(within(dialog).getByLabelText('Lý do')).toHaveValue('Khớp mã trên hợp đồng');
-    expect(screen.queryByText('Không tìm thấy trang')).not.toBeInTheDocument();
+    expect(screen.queryByText(/^Không tìm thấy/)).not.toBeInTheDocument();
   });
 
   it('opens the dialog from "…" on a tablet, and "Hủy" closes it', async () => {

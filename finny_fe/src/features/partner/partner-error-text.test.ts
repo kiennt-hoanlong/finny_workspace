@@ -84,6 +84,13 @@ describe('getPartnerErrorText', () => {
     expect(textOf(error)).toBe('Việc này vừa được người khác làm. Hãy tải lại trang');
   });
 
+  // Offered for deletion as a name "Dùng đối tác này" added, kept since by a merge (QT-26 c).
+  it('says that the data changed when an alias is one to keep by now', () => {
+    expect(textOf(refusal(EApiErrorCode.PartnerAliasKept), 'change')).toBe(
+      'Dữ liệu đã được người khác thay đổi. Hãy tải lại trang',
+    );
+  });
+
   it('says that nothing was saved when "Lưu" got no answer (MSG-CHUNG-34)', () => {
     expect(textOf(new NetworkError())).toBe(
       'Không kết nối được tới Finny. Dữ liệu chưa được lưu. Hãy kiểm tra mạng rồi bấm Lưu lại',
@@ -156,6 +163,7 @@ describe('isPartnerOutOfDate', () => {
     [EApiErrorCode.RecordRemoved, true],
     [EApiErrorCode.DoneBySomeoneElse, true],
     [EApiErrorCode.PartnerMerged, true],
+    [EApiErrorCode.PartnerAliasKept, true],
     [EApiErrorCode.NotFound, true],
     [EApiErrorCode.PartnerCodeTaken, false],
     [EApiErrorCode.Internal, false],

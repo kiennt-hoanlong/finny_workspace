@@ -10,7 +10,7 @@ import {
   GridRow,
 } from '@mindra-ui';
 
-import { formatBankAccount, getBankAccountStatus } from '../bank-account-format';
+import { formatBankAccount, getBankAccountStatus, revealBankAccount } from '../bank-account-format';
 import styles from './partner-bank-account-card.module.css';
 import {
   PartnerBankAccountMenuItems,
@@ -18,7 +18,7 @@ import {
 } from './partner-bank-account-menu';
 import { PartnerStatusBadge } from './partner-status-badge';
 
-import type { IPartnerBankAccount } from '@finny/shared';
+import type { IPartnerBankAccount, IPartnerRevealedNumbers } from '@finny/shared';
 
 import type { IPartnerBankAccountRowActions } from '../types';
 
@@ -28,12 +28,12 @@ interface IPartnerBankAccountTableProps {
   actions?: IPartnerBankAccountRowActions;
   /** A desktop: every column, and "Sửa ▾" opens the menu. A tablet: four columns and "…". */
   isWide: boolean;
+  /** The numbers of a person's accounts in full, while "Hiện" shows them (QT-34 b). */
+  revealed: IPartnerRevealedNumbers | null;
 }
 
-interface IPartnerBankAccountRowProps {
+interface IPartnerBankAccountRowProps extends Omit<IPartnerBankAccountTableProps, 'accounts'> {
   account: IPartnerBankAccount;
-  actions?: IPartnerBankAccountRowActions;
-  isWide: boolean;
 }
 
 /**
@@ -44,7 +44,7 @@ const PartnerBankAccountActionsCell = ({
   account,
   actions,
   isWide,
-}: Required<IPartnerBankAccountRowProps>) => {
+}: Required<Omit<IPartnerBankAccountRowProps, 'revealed'>>) => {
   const { t } = useTranslation('partner');
 
   if (!isWide || !actions.canUpdate) {
@@ -64,13 +64,18 @@ const PartnerBankAccountActionsCell = ({
   );
 };
 
-const PartnerBankAccountRow = ({ account, actions, isWide }: IPartnerBankAccountRowProps) => {
+const PartnerBankAccountRow = ({
+  account,
+  actions,
+  isWide,
+  revealed,
+}: IPartnerBankAccountRowProps) => {
   const { t } = useTranslation('partner');
 
   return (
     <GridRow>
       <GridCell title={account.bank.shortName}>{account.bank.shortName}</GridCell>
-      <GridCell>{account.accountNo}</GridCell>
+      <GridCell>{revealBankAccount(account, revealed).accountNo}</GridCell>
       {isWide ? (
         <>
           <GridCell title={account.accountHolder ?? undefined}>{account.accountHolder}</GridCell>
@@ -93,6 +98,7 @@ export const PartnerBankAccountTable = ({
   accounts,
   actions,
   isWide,
+  revealed,
 }: IPartnerBankAccountTableProps) => {
   const { t } = useTranslation('partner');
 
@@ -122,6 +128,7 @@ export const PartnerBankAccountTable = ({
             account={account}
             actions={actions}
             isWide={isWide}
+            revealed={revealed}
           />
         ))}
       </GridBody>

@@ -14,7 +14,7 @@ import {
   partnerMergeSuggestionKeys,
 } from './queries';
 
-import type { ISavedPartner, IUpdatePartnerInput } from '@finny/shared';
+import type { IPartner, ISavedPartner, IUpdatePartnerInput } from '@finny/shared';
 
 import type { IUpdateVariables } from './types';
 
@@ -106,7 +106,11 @@ export const useDeletePartnerMutation = (onDone: () => void) => {
 
 /**
  * "Hiện": the numbers stay with the component that asked, never in the cache. `gcTime: 0` drops
- * them from the mutation cache as soon as that component goes.
+ * them from the mutation cache as soon as that component goes, or resets it. `updatedAt`: the
+ * version of the partner they were asked for, which tells when they may be old.
  */
 export const useRevealPartnerNumbersMutation = () =>
-  useMutation({ mutationFn: revealPartnerNumbers, gcTime: 0 });
+  useMutation({
+    mutationFn: ({ id }: Pick<IPartner, 'id' | 'updatedAt'>) => revealPartnerNumbers(id),
+    gcTime: 0,
+  });

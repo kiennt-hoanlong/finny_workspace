@@ -23,7 +23,7 @@ import {
   partnerTaxCodeProblem,
   TPartnerExportQuery,
 } from '@finny/shared';
-import { HttpStatus, Injectable, Logger, NotFoundException } from '@nestjs/common';
+import { HttpStatus, Injectable, Logger } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PaginatedResult } from '../../common/dto/paginated-result';
 import { AppException } from '../../common/exceptions/app.exception';
@@ -940,7 +940,7 @@ export class PartnersService {
         },
       });
       if (!partner) {
-        throw new NotFoundException('Partner not found');
+        return this.versions.refuseMissingPartner(tx, id, context);
       }
       await this.audit.record(
         tx,
