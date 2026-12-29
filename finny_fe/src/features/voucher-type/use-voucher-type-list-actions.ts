@@ -39,9 +39,10 @@ export const useVoucherTypeListActions = (rows: IVoucherType[]) => {
   const handleAction = (action: TVoucherTypeListAction, type: IVoucherType): void => {
     if (action === 'reactivate') {
       // "Dùng lại" asks nothing; a refusal shows in the corner, in red.
-      reactivate.mutate(type.id, {
-        onError: (error) => showToast(errorText(error), 'destructive'),
-      });
+      reactivate.mutate(
+        { id: type.id, expectedUpdatedAt: type.updatedAt },
+        { onError: (error) => showToast(errorText(error), 'destructive') },
+      );
       return;
     }
     if (type.isSystem) {

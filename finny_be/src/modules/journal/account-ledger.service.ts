@@ -16,6 +16,7 @@ import { PrismaService } from '../../database/prisma.service';
 import { workingCompanyOf } from '../accounts/account-reads.service';
 import { composeLedgerRows } from './account-ledger.rules';
 import { CODED_REF_SELECT, LEDGER_LINE_SELECT, toLedgerSourceLine } from './account-ledger.view';
+import { EmployeePostingNameService } from './employee-posting-name.service';
 import { JournalAccessService, seesPayroll } from './journal-access.service';
 import { PAYABLE_TO_EMPLOYEES } from './journal-payroll.rules';
 import { ledgerErrors } from './ledger-books.errors';
@@ -85,6 +86,7 @@ export class AccountLedgerService {
     private readonly access: JournalAccessService,
     private readonly scope: LedgerScopeService,
     private readonly partners: PartnerMergeScopeService,
+    private readonly postingNames: EmployeePostingNameService,
   ) {}
 
   /** The ledger as the screen shows it. */
@@ -156,13 +158,14 @@ export class AccountLedgerService {
             view,
             rows.flatMap(({ partner }) => partner?.id ?? []),
           ));
+        const named = await this.postingNames.asPosted(tx, rows);
         const ledger = {
           account,
           party: chosen?.party ?? employee,
           fundSource,
           range,
           ...composeLedgerRows({
-            lines: rows.map((row) => toLedgerSourceLine(row, countedOf)),
+            lines: named.map((row) => toLedgerSourceLine(row, countedOf)),
             canSeePayroll,
             openingNet,
             q: filter.q,

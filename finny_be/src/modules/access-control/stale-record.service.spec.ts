@@ -18,6 +18,7 @@ describe('StaleRecordService (FIN-02 2.3 dòng 6)', () => {
       actorId,
       actorName: 'Trần Thị B',
       before,
+      companyId: null,
     });
 
   beforeEach(() => {
@@ -70,6 +71,7 @@ describe('StaleRecordService (FIN-02 2.3 dòng 6)', () => {
 
     expect(await service.describeRemoval(tx, record, context as never)).toEqual({
       isOwn: false,
+      companyId: null,
       values: { code: '331' },
       mentions: ['Trần Thị B', 'CHIEF_ACCOUNTANT', AT.toISOString()],
     });

@@ -7,7 +7,7 @@ import { ILastChange } from './audit-log.service';
  * only moment known.
  */
 export const describeChangeActor = async (
-  line: ILastChange | null,
+  line: Omit<ILastChange, 'companyId'> | null,
   fallback: Date,
   findRoles: (actorId: string) => Promise<readonly string[]>,
 ): Promise<[string, string, string]> => {

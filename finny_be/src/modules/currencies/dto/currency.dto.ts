@@ -7,7 +7,7 @@ import {
   ICurrency,
   IUpdateCurrencyInput,
 } from '@finny/shared';
-import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional, IntersectionType } from '@nestjs/swagger';
 import { Transform } from 'class-transformer';
 import {
   IsBoolean,
@@ -20,10 +20,11 @@ import {
   Min,
   MinLength,
 } from 'class-validator';
+import { ExpectedVersionDto } from '../../../common/dto/expected-version.dto';
 import { trimText } from '../../../common/dto/transforms';
 
-/** "Sửa" (UC 4.13 bước 3): the code is never sent, it does not change (issue #25 câu 3). */
-export class UpdateCurrencyDto implements IUpdateCurrencyInput {
+/** Bảng 4.13a, but the code: what "Thêm" and "Sửa" both send. */
+class CurrencyFieldsDto {
   @ApiProperty({ maxLength: CURRENCY_NAME_MAX_LENGTH, example: 'Đô la Mỹ' })
   @Transform(trimText)
   @IsString()
@@ -42,8 +43,11 @@ export class UpdateCurrencyDto implements IUpdateCurrencyInput {
   isBase!: boolean;
 }
 
-/** A code may be sent with an edit; another one is refused (issue #25 câu 3). */
-export class UpdateCurrencyRequestDto extends UpdateCurrencyDto {
+/** "Sửa" (UC 4.13 bước 3). A code may be sent with it; another one is refused (issue #25 câu 3). */
+export class UpdateCurrencyRequestDto
+  extends IntersectionType(CurrencyFieldsDto, ExpectedVersionDto)
+  implements IUpdateCurrencyInput
+{
   @ApiPropertyOptional({ example: 'USD' })
   @IsOptional()
   @IsString()
@@ -51,7 +55,7 @@ export class UpdateCurrencyRequestDto extends UpdateCurrencyDto {
 }
 
 /** "Thêm loại tiền" (UC 4.13 bước 2, Bảng 4.13a). */
-export class CreateCurrencyDto extends UpdateCurrencyDto implements ICreateCurrencyInput {
+export class CreateCurrencyDto extends CurrencyFieldsDto implements ICreateCurrencyInput {
   @ApiProperty({ example: 'USD' })
   @IsString()
   @Matches(CURRENCY_CODE_PATTERN)
@@ -76,4 +80,7 @@ export class CurrencyResponseDto implements ICurrency {
 
   @ApiProperty()
   isUsed!: boolean;
+
+  @ApiProperty({ format: 'date-time' })
+  updatedAt!: string;
 }

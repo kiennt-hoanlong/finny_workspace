@@ -78,6 +78,7 @@ const saveCurrencySlowly = async () => {
     decimals: 2,
     isBase: false,
     isUsed: false,
+    updatedAt: '2027-01-12T03:05:00.000Z',
     status: ECatalogStatus.Active,
   };
   server.use(
@@ -329,9 +330,11 @@ const holdWrite = (method: 'post' | 'patch', path: string) => {
     answer = resolve;
   });
   let count = 0;
+  let lastBody: unknown;
   server.use(
-    http[method](`*/api/backend${path}`, async () => {
+    http[method](`*/api/backend${path}`, async ({ request }) => {
       count += 1;
+      lastBody = await request.json();
       return (await answered).clone();
     }),
   );
@@ -341,6 +344,7 @@ const holdWrite = (method: 'post' | 'patch', path: string) => {
       await settleHistory();
     },
     countSent: () => count,
+    lastBody: () => lastBody,
   };
 };
 
@@ -392,22 +396,32 @@ describe('left while it is saving: what the server answers then moves nobody', (
     ['refused', () => refuse(EApiErrorCode.VoucherTypeCodeTaken, ['PC'])],
     ['saved', () => HttpResponse.json({ ...FIN02_VOUCHER_TYPE, name: 'Lần hai' })],
   ])(
-    'US-08 E67 the save of an edit left answers while the next one is saving, then %s',
+    'US-08 E67 the next save waits for the answer to the one of the edit left, then is %s',
     async (how, second) => {
       const { name, write } = await editAndLeave();
       const [edit] = screen.getAllByRole('button', { name: 'Sửa' });
       await userEvent.click(edit as HTMLElement);
       await userEvent.clear(name);
       await userEvent.type(name, 'Lần hai');
-      const next = holdWrite('patch', '/voucher-types/:id');
-      await press('Lưu');
-      await waitFor(() => expect(next.countSent()).toBe(1));
+      expect(screen.getByRole('button', { name: 'Lưu' })).toBeDisabled();
+      await userEvent.type(name, '{Enter}');
+      expect(write.countSent()).toBe(1);
 
+      const savedAt = '2027-01-12T03:05:00.000Z';
       await write.answer(
-        HttpResponse.json({ ...FIN02_VOUCHER_TYPE, name: `${FIN02_VOUCHER_TYPE.name} mới` }),
+        HttpResponse.json({
+          ...FIN02_VOUCHER_TYPE,
+          name: `${FIN02_VOUCHER_TYPE.name} mới`,
+          updatedAt: savedAt,
+        }),
       );
       expect(name).toHaveValue('Lần hai');
-      expect(screen.getByRole('button', { name: 'Lưu' })).toBeDisabled();
+      const next = holdWrite('patch', '/voucher-types/:id');
+      await waitFor(() => expect(screen.getByRole('button', { name: 'Lưu' })).toBeEnabled());
+      await press('Lưu');
+      await waitFor(() => expect(next.countSent()).toBe(1));
+      // Made on the save before it: the server has nothing newer to protect.
+      expect(next.lastBody()).toMatchObject({ name: 'Lần hai', expectedUpdatedAt: savedAt });
 
       await next.answer(second());
       expect(name).toHaveValue('Lần hai');
@@ -415,6 +429,34 @@ describe('left while it is saving: what the server answers then moves nobody', (
       expect(isStillEditing).toBe(how === 'refused');
     },
   );
+
+  it('US-08 E67 the page opened again before the answer lets "Sửa" begin on what was saved', async () => {
+    const { router, write } = await editAndLeave();
+    const saved = {
+      ...FIN02_VOUCHER_TYPE,
+      name: `${FIN02_VOUCHER_TYPE.name} mới`,
+      updatedAt: '2027-01-12T03:05:00.000Z',
+    };
+    await act(async () => router.navigate(`${CATALOGS}/voucher-types`));
+    await act(async () => router.navigate(VOUCHER));
+    const editButton = async () => {
+      const [edit] = await screen.findAllByRole('button', { name: 'Sửa' });
+      return edit as HTMLElement;
+    };
+    expect(await editButton()).toBeDisabled();
+
+    server.use(http.get('*/api/backend/voucher-types/:id', () => HttpResponse.json(saved)));
+    await write.answer(HttpResponse.json(saved));
+    await waitFor(async () => expect(await editButton()).toBeEnabled());
+    await userEvent.click(await editButton());
+    const name = screen.getByLabelText('Tên loại chứng từ');
+    expect(name).toHaveValue(saved.name);
+    await userEvent.type(name, ' hơn');
+    const next = holdWrite('patch', '/voucher-types/:id');
+    await press('Lưu');
+    await waitFor(() => expect(next.countSent()).toBe(1));
+    expect(next.lastBody()).toMatchObject({ expectedUpdatedAt: saved.updatedAt });
+  });
 
   it('US-08 E67 a year opened late leaves alone the form opened since', async () => {
     const { form } = await openForm('Mở năm tài chính');

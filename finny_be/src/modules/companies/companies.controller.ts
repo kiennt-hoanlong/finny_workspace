@@ -25,6 +25,7 @@ import {
   UploadedFile,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiOkResponse, ApiTags } from '@nestjs/swagger';
+import { AllowInactiveCompany } from '../../common/decorators/allow-inactive-company.decorator';
 import { AuditContext } from '../../common/decorators/audit-context.decorator';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { RequestPath } from '../../common/decorators/request-path.decorator';
@@ -238,6 +239,7 @@ export class CompaniesController {
   @ApiEnvelope(CompanyDetailResponseDto)
   @ApiErrors(HttpStatus.NOT_FOUND, HttpStatus.CONFLICT)
   @RequireGroupAdministrator(Delete)
+  @AllowInactiveCompany()
   @Post(':id/reactivate')
   reactivate(
     @CurrentUser() user: IAuthUser,

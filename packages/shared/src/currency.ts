@@ -26,6 +26,8 @@ export interface ICurrency {
   status: ECatalogStatus;
   /** Any row points to it, a draft entry included: the decimals are locked, it is not deleted. */
   isUsed: boolean;
+  /** The version an edit or an action on it is made on (`expectedUpdatedAt`). */
+  updatedAt: string;
 }
 
 export interface ICreateCurrencyInput {
@@ -39,4 +41,6 @@ export interface IUpdateCurrencyInput {
   name: string;
   decimals: number;
   isBase: boolean;
+  /** `updatedAt` as the form read it: a newer one is refused (FIN-01 mục 6 dòng 7). */
+  expectedUpdatedAt: string;
 }

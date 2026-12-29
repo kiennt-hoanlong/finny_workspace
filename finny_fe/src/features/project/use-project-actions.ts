@@ -64,7 +64,7 @@ export const useProjectActions = (onDone: TProjectDone) => {
   const run = (action: TProjectAction, project: IProject): void => {
     if (action === 'reactivate') {
       reopen.mutate(
-        { id: project.id, action: 'reopen' },
+        { id: project.id, action: 'reopen', expectedUpdatedAt: project.updatedAt },
         {
           onSuccess: (saved) => {
             const notice = t('notice.reactivated', { code: saved.code });

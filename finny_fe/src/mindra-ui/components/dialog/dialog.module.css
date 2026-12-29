@@ -30,6 +30,8 @@
   font-size: var(--mindra-font-size-lg);
   font-weight: var(--mindra-font-weight-semibold);
   line-height: var(--mindra-font-line-height-lg);
+  /* A name of 200 characters without a space stays inside the dialog. */
+  overflow-wrap: anywhere;
 }
 
 .description {

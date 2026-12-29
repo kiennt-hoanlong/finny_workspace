@@ -277,6 +277,9 @@ describe('the change history of a company, a department and an employee (issue B
       expect(screen.getByRole('row', { selected: true })).toHaveTextContent('QC');
 
       await press('Ngừng dùng');
+      const question = within(await screen.findByRole('dialog'));
+      await userEvent.click(question.getByRole('button', { name: 'Ngừng dùng' }));
+      await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
       await press('Lịch sử thay đổi');
 
       expect(await screen.findByRole('cell', { name: 'Tên 2' })).toBeInTheDocument();

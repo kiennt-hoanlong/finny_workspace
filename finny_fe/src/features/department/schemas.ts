@@ -1,4 +1,4 @@
-import { EDepartmentStatus } from '@finny/shared';
+import { DEPARTMENT_CODE_PATTERN, EDepartmentStaffIssue, EDepartmentStatus } from '@finny/shared';
 import { z } from 'zod';
 
 import type {
@@ -6,6 +6,7 @@ import type {
   IDepartment,
   IDepartmentFormOptions,
   IDepartmentTree,
+  TDepartmentStaffIssue,
 } from '@finny/shared';
 
 /** Backend responses are external data: parse them against the contract in `@finny/shared`. */
@@ -51,6 +52,12 @@ export const departmentFormOptionsSchema = z.object({
   ),
 }) satisfies z.ZodType<IDepartmentFormOptions>;
 
+/** One of the `details` of `DEPARTMENT_HAS_STAFF` (UC 4.7, 5c). */
+export const departmentStaffIssueSchema = z.discriminatedUnion('code', [
+  z.object({ code: z.literal(EDepartmentStaffIssue.ActiveEmployees), count: z.number() }),
+  z.object({ code: z.literal(EDepartmentStaffIssue.Head) }),
+]) satisfies z.ZodType<TDepartmentStaffIssue>;
+
 /** A select has no `null`: nothing chosen is `''`. */
 const optionalId = z.string().transform((value) => value || null);
 
@@ -70,6 +77,11 @@ export const departmentFormSchema = z.object({
   /** Bảng 4.7 row 6 (QT-17 h): at most one department a company; the backend answers 3f. */
   isHrDepartment: z.boolean(),
 }) satisfies z.ZodType<ICreateDepartmentInput>;
+
+/** A new code holds the characters of `DEPARTMENT_CODE_PATTERN` only; a saved one never changes. */
+export const newDepartmentFormSchema = departmentFormSchema.extend({
+  code: required.regex(DEPARTMENT_CODE_PATTERN, { error: 'form.error.codeChars' }),
+});
 
 export type TDepartmentFormValues = z.input<typeof departmentFormSchema>;
 export type TDepartmentFormInput = z.output<typeof departmentFormSchema>;

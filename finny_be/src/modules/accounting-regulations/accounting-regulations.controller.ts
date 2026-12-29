@@ -27,6 +27,7 @@ import { AuditContext } from '../../common/decorators/audit-context.decorator';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { RequestPath } from '../../common/decorators/request-path.decorator';
 import { RequireAccountingPermission } from '../../common/decorators/require-accounting-permission.decorator';
+import { ExpectedVersionDto } from '../../common/dto/expected-version.dto';
 import { IAuditContext } from '../../common/interfaces/audit-context.interface';
 import { IAuthUser } from '../../common/interfaces/auth-user.interface';
 import { ApiEnvelope, ApiErrors } from '../../common/swagger/api-envelope.decorator';
@@ -40,6 +41,7 @@ import {
   RegulationOptionResponseDto,
   RegulationQueryDto,
   RegulationResponseDto,
+  UpdateRegulationDto,
 } from './dto/regulation.dto';
 import { RegulationReadsService } from './regulation-reads.service';
 import { RegulationWritesService } from './regulation-writes.service';
@@ -150,7 +152,7 @@ export class AccountingRegulationsController {
   @Patch(':id')
   update(
     @Param('id', ParseUUIDPipe) id: string,
-    @Body() dto: RegulationInputDto,
+    @Body() dto: UpdateRegulationDto,
     @CurrentUser() user: IAuthUser,
     @AuditContext() context: IAuditContext,
   ): Promise<IAccountingRegulation> {
@@ -164,9 +166,10 @@ export class AccountingRegulationsController {
   @Delete(':id')
   remove(
     @Param('id', ParseUUIDPipe) id: string,
+    @Query() { expectedUpdatedAt }: ExpectedVersionDto,
     @CurrentUser() user: IAuthUser,
     @AuditContext() context: IAuditContext,
   ): Promise<void> {
-    return this.writes.remove(user, id, context);
+    return this.writes.remove(user, id, expectedUpdatedAt, context);
   }
 }

@@ -11,6 +11,7 @@ import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { workingCompanyOf } from '../accounts/account-reads.service';
 import { IAuditEntry } from '../audit-log/audit-log.service';
+import { EmployeePostingNameService } from './employee-posting-name.service';
 import { AMEND_TARGET_SELECT } from './journal-amend-check.service';
 import { findAmendBlockers } from './journal-amend.rules';
 import { JournalDraftSaveService } from './journal-draft-save.service';
@@ -57,6 +58,7 @@ export class PayrollImportRemovalService {
     private readonly balances: LedgerBalanceService,
     private readonly revisions: JournalRevisionsService,
     private readonly reads: PayrollImportReadsService,
+    private readonly postingNames: EmployeePostingNameService,
   ) {}
 
   /**
@@ -183,8 +185,17 @@ export class PayrollImportRemovalService {
       uniqueIds(lines.map(({ fundSourceId }) => fundSourceId)),
     );
     await this.balances.applyEntries(tx, { companyId, entryIds: ids, accounts, sign: -1, at });
+    // One query for all of them: the lines go together, and back to their entries.
+    const named = await this.postingNames.asPosted(
+      tx,
+      views.flatMap((view) => view.lines),
+    );
+    const lineById = new Map(named.map((line) => [line.id, line]));
     const viewById = new Map(
-      views.map((view) => [view.id, toJournalEntryView(view, { canSeePayroll: true })]),
+      views.map((view) => {
+        const lines = view.lines.map((line) => lineById.get(line.id) ?? line);
+        return [view.id, toJournalEntryView({ ...view, lines }, { canSeePayroll: true })];
+      }),
     );
     await this.revisions.recordCancellations(
       tx,

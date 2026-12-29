@@ -48,7 +48,9 @@ user_story:
 
 ## Open questions for PO
 
-None
+7. **(non-blocking, 29/12/2026, chưa tạo issue) Câu báo dữ liệu vừa được người khác đổi hoặc xóa gọi quy chế là gì.**
+    Why it matters: tên này đứng đầu câu MSG-CHUNG-02, MSG-CHUNG-10 và giữa câu MSG-CHUNG-03; FIN-01 mục 6 dòng 7 không nêu cách gọi từng danh mục.
+    Best guess: "Quy chế 01/2027/QC-HL"; giữa câu thì viết thường chữ đầu. Dev làm theo cách này; chữ nằm ở một nhóm `recordName` của `common.json`.
 
 Đã trả lời:
 

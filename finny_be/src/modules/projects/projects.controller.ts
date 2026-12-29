@@ -17,11 +17,13 @@ import {
   ParseUUIDPipe,
   Patch,
   Post,
+  Query,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiNoContentResponse, ApiTags } from '@nestjs/swagger';
 import { AuditContext } from '../../common/decorators/audit-context.decorator';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { RequireAccountingPermission } from '../../common/decorators/require-accounting-permission.decorator';
+import { ExpectedVersionDto } from '../../common/dto/expected-version.dto';
 import { IAuditContext } from '../../common/interfaces/audit-context.interface';
 import { IAuthUser } from '../../common/interfaces/auth-user.interface';
 import { ApiEnvelope, ApiErrors } from '../../common/swagger/api-envelope.decorator';
@@ -31,8 +33,8 @@ import {
   ProjectResponseDto,
   ProjectSubItemResponseDto,
 } from './dto/project-response.dto';
-import { SaveProjectSubItemDto } from './dto/save-project-sub-item.dto';
-import { SaveProjectDto } from './dto/save-project.dto';
+import { SaveProjectSubItemDto, UpdateProjectSubItemDto } from './dto/save-project-sub-item.dto';
+import { SaveProjectDto, UpdateProjectDto } from './dto/save-project.dto';
 import { ProjectReadsService } from './project-reads.service';
 import { ProjectStatusService } from './project-status.service';
 import { ProjectSubItemsService } from './project-sub-items.service';
@@ -107,7 +109,7 @@ export class ProjectsController {
   @Patch(':id')
   update(
     @Param('id', ParseUUIDPipe) id: string,
-    @Body() dto: SaveProjectDto,
+    @Body() dto: UpdateProjectDto,
     @CurrentUser() user: IAuthUser,
     @AuditContext() context: IAuditContext,
   ): Promise<IProject> {
@@ -121,10 +123,11 @@ export class ProjectsController {
   @Post(':id/close')
   close(
     @Param('id', ParseUUIDPipe) id: string,
+    @Body() { expectedUpdatedAt }: ExpectedVersionDto,
     @CurrentUser() user: IAuthUser,
     @AuditContext() context: IAuditContext,
   ): Promise<IProject> {
-    return this.statuses.close(user, id, context);
+    return this.statuses.close(user, id, expectedUpdatedAt, context);
   }
 
   @ApiEnvelope(ProjectResponseDto)
@@ -134,10 +137,11 @@ export class ProjectsController {
   @Post(':id/reopen')
   reopen(
     @Param('id', ParseUUIDPipe) id: string,
+    @Body() { expectedUpdatedAt }: ExpectedVersionDto,
     @CurrentUser() user: IAuthUser,
     @AuditContext() context: IAuditContext,
   ): Promise<IProject> {
-    return this.statuses.reopen(user, id, context);
+    return this.statuses.reopen(user, id, expectedUpdatedAt, context);
   }
 
   @ApiNoContentResponse()
@@ -147,10 +151,11 @@ export class ProjectsController {
   @Delete(':id')
   remove(
     @Param('id', ParseUUIDPipe) id: string,
+    @Query() { expectedUpdatedAt }: ExpectedVersionDto,
     @CurrentUser() user: IAuthUser,
     @AuditContext() context: IAuditContext,
   ): Promise<void> {
-    return this.statuses.remove(user, id, context);
+    return this.statuses.remove(user, id, expectedUpdatedAt, context);
   }
 
   @ApiEnvelope(ProjectSubItemResponseDto, { status: HttpStatus.CREATED })
@@ -173,7 +178,7 @@ export class ProjectsController {
   updateSubItem(
     @Param('id', ParseUUIDPipe) id: string,
     @Param('subItemId', ParseUUIDPipe) subItemId: string,
-    @Body() dto: SaveProjectSubItemDto,
+    @Body() dto: UpdateProjectSubItemDto,
     @CurrentUser() user: IAuthUser,
     @AuditContext() context: IAuditContext,
   ): Promise<IProjectSubItem> {
@@ -188,10 +193,11 @@ export class ProjectsController {
   deactivateSubItem(
     @Param('id', ParseUUIDPipe) id: string,
     @Param('subItemId', ParseUUIDPipe) subItemId: string,
+    @Body() { expectedUpdatedAt }: ExpectedVersionDto,
     @CurrentUser() user: IAuthUser,
     @AuditContext() context: IAuditContext,
   ): Promise<IProjectSubItem> {
-    return this.subItems.deactivate(user, id, subItemId, context);
+    return this.subItems.deactivate(user, id, subItemId, expectedUpdatedAt, context);
   }
 
   @ApiEnvelope(ProjectSubItemResponseDto)
@@ -202,10 +208,11 @@ export class ProjectsController {
   reactivateSubItem(
     @Param('id', ParseUUIDPipe) id: string,
     @Param('subItemId', ParseUUIDPipe) subItemId: string,
+    @Body() { expectedUpdatedAt }: ExpectedVersionDto,
     @CurrentUser() user: IAuthUser,
     @AuditContext() context: IAuditContext,
   ): Promise<IProjectSubItem> {
-    return this.subItems.reactivate(user, id, subItemId, context);
+    return this.subItems.reactivate(user, id, subItemId, expectedUpdatedAt, context);
   }
 
   @ApiNoContentResponse()
@@ -216,9 +223,10 @@ export class ProjectsController {
   removeSubItem(
     @Param('id', ParseUUIDPipe) id: string,
     @Param('subItemId', ParseUUIDPipe) subItemId: string,
+    @Query() { expectedUpdatedAt }: ExpectedVersionDto,
     @CurrentUser() user: IAuthUser,
     @AuditContext() context: IAuditContext,
   ): Promise<void> {
-    return this.subItems.remove(user, id, subItemId, context);
+    return this.subItems.remove(user, id, subItemId, expectedUpdatedAt, context);
   }
 }

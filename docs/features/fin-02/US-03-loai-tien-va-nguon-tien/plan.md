@@ -197,3 +197,191 @@ Chỗ đặc tả chưa rõ, dev tự chọn:
 Quyết định:
 - Backend đã lọc sẵn theo `fundSourceId`. Danh sách chọn chỉ có nguồn tiền Đang dùng, nên tên nguồn tiền đang xem lấy từ kết quả đọc sổ (`fundSource`) để nguồn Ngừng dùng vẫn hiện đúng tên.
 - Các phần còn lại của version MISA (chỉ xuất bút toán Đã chốt, sửa ở kỳ đã khóa) thuộc TASK-1249, issue #50 ở finny-tai-lieu-ba.
+
+## Không ghi đè lần lưu của người khác (29/12/2026)
+
+Kế hoạch kiểm chung của tám loại bản ghi: loại tiền, nguồn tiền (US-03), quy chế (US-04), dự án, hạng mục con (US-07), loại chứng từ, quy định đính kèm (US-08), tài khoản ngầm định (US-09). Đặt ở đây vì US-03 có phần chung; bốn story kia dẫn về mục này. Không có migration.
+
+Đặc tả: finny-tai-lieu-ba/docs/r0-fin-01.md@d195d9e, mục 6 dòng 7, 12, 23 và mục 7; finny-tai-lieu-ba/docs/r0-fin-02/00-tong-quan.md@d195d9e, Yêu cầu chung dòng 6, 8; finny-tai-lieu-ba/docs/r0-fin-02/quy-tac.md@d195d9e, mục "Lưu, hỏi xác nhận và báo khi xong".
+
+Trong các bảng, "mới" là case thêm ở lần rà soát case ngày 29/12/2026, sau các case đã có của nhánh. Mã case kèm tệp: "TC-03 R140" là R140 của TC-03; X1 ở [TC-lien-story.md](../TC-lien-story.md).
+
+### Bảng coverage 30 nhóm
+
+| # | Nhóm | Diff chạm gì | Case hoặc test đã có | Case mới |
+| --- | --- | --- | --- | --- |
+| 1 | Điểm vào | 28 route ghi nhận thêm `expectedUpdatedAt` (thân lệnh, hoặc query của DELETE); không thêm màn hình, job | TC-07 R73, TC-08 R65, e2e "every write asks for the version" ở ba tệp `*versions*.e2e-spec.ts` | không |
+| 2 | Trường nhập | Trường mới `expectedUpdatedAt` (`ExpectedVersionDto`, `IsInstant`) | TC-07 R73 (thiếu, sai dạng: 400) | không |
+| 3 | Quy tắc nhiều điều kiện | Ai đã đổi × cùng hay khác nội dung × việc đã xong × đã xóa; thứ tự với câu từ chối cũ | Các dòng "Bảng quyết định" mới của TC-03, 04, 07, 08, 09; TC-03 E145, R151, R152 | TC-07 R78 |
+| 4 | Thực thể có vòng đời | Ngừng dùng, dùng lại, đóng, xóa trên bản cũ | TC-03 H127, R143, R150; TC-07 H32, R70, R77; TC-08 H55, R66; TC-09 H29, R75 | không |
+| 5 | Mốc thời gian | Giờ trong câu (giờ Việt Nam, hh:mm dd/mm/yyyy); so `updatedAt` | `stale-record-text.test.ts` (10:05 12/01/2027 từ 03:05Z) | không |
+| 6 | Trạng thái dùng chung | Phiên bản bản ghi, khóa dòng, thứ tự khóa danh mục trước nhật ký | TC-03 E140, E141, E143, E144; TC-04 E93, E94; TC-07 E37, E38, E40; TC-08 E75, E78; TC-09 E38 | TC-08 E81 |
+| 7 | Phụ thuộc bên ngoài | Kho tệp: `useUploadOnce` (quy chế, nguồn tiền, hộp gửi chung) | TC-03 H129, H130; TC-04 E95, R114 | X1 |
+| 8 | Danh sách | không có: diff chỉ thêm cột `updatedAt` vào view, không đổi lọc, sắp xếp, phân trang | | |
+| 9 | Phân quyền và phạm vi | Câu từ chối nêu tên người; bản ghi của pháp nhân khác; vai trò của người đổi | TC-07 R69, TC-09 E39, TC-03 R148 | TC-03 R153, TC-07 R78 |
+| 10 | Nhánh của biểu đồ | không có: các biểu đồ của 10, 13, 15, 16 không có nhánh nào cho sửa cùng lúc; nhánh nằm ở bảng FIN-01 mục 6 | (xem bảng 1) | |
+| 11 | Câu chữ và chi tiết | MSG-CHUNG-02, 03, 04, 10 cho tám loại bản ghi | Bảng 1 | TC-03 R153, R155 (FAIL), R154, E146 (chờ BA) |
+| 12 | Điều hướng | Không thêm route, không thêm chỗ tự chuyển; đổi kết quả "bị từ chối" trên hai trang chi tiết và sáu danh sách | TC-07 E36, R50; TC-08 H06, R52 | TC-07 E42, TC-08 E79, TC-03 E149 |
+| 13 | Bàn phím và tiêu điểm | Lệnh gửi của 7 hộp Sửa, 12 hộp hỏi, 3 hộp gửi, trang chi tiết loại chứng từ | TC-03 H117, E113, R121; TC-09 E30; TC-07 E14 | TC-03 E147, E148 |
+| 14 | Trạng thái đổi khi trang đang mở | Bản ghi bị sửa, xóa khi hộp đang mở | TC-07 R65; TC-08 E77; `catalogue-versions-currency-regulation.test.tsx` (đọc lại sau hộp) | TC-03 E149, TC-07 R78 |
+| 15 | Tương tác với phần khác | `StaleRecordService`, `findPending`, `error-text`, `useApprovalSendMutation`, view có thêm `updatedAt` | Bảng 5 | X1 |
+| 16 | Trạng thái của giao diện | Chỉ trạng thái "đang gửi" của các lệnh ghi; các vùng tải không đổi | TC-07 E22 (nút mờ), TC-03 E113 | TC-03 E147 (bước b) |
+| 17 | Dữ liệu đang nhập dở | Lưu bị máy chủ từ chối thì giữ dữ liệu | TC-08 E77, TC-03 R121, TC-04 R114 | TC-03 E147 (bước c, d) |
+| 18 | Hiển thị và định dạng | Câu mới rất dài (quy định đính kèm + pháp nhân + họ tên) | `stale-record-text.test.ts` (chữ) | TC-08 E80 |
+| 19 | Nhật ký và dấu vết | Gửi lại không ghi dòng thứ hai; từ chối không ghi dòng nào | TC-03 H126 đến H131, E142; TC-04 H101, H102; TC-07 H31 đến H36; TC-08 H54 đến H58; TC-09 H28, H29 | không |
+| 20 | Kích thước màn hình | Không sửa bố cục; chỉ có câu dài trong hộp và ở góc | | TC-08 E80 (375, 768, 1440) |
+| 21 | Ngôn ngữ | 16 khóa mới ở `en/common.json`; đổi khóa ở `project`, `voucher-type`, `default-account` | `pnpm i18n:check` (đủ khóa); trước đợt này chưa có test nào so câu tiếng Anh | TC-03 E150 |
+| 22 | Thư và thông báo gửi đi | Gửi lại không báo lần hai | TC-03 H129, H130, R146, R149, E143; TC-08 H54 | không |
+| 23 | Việc chạy theo giờ | Không sửa job nào; `useUploadOnce` giữ mã tệp đã tải lên, trong khi việc hằng đêm của FIN-21 xóa tệp chưa gắn quá 24 giờ (`retention-job.service.ts`): quá 12 giờ thì tải lại | `use-upload-once.test.ts` | không |
+| 24 | Dữ liệu cũ và nâng cấp | Không có migration; mọi bảng đã có `updatedAt`. Hợp đồng ghi đổi: thẻ mở từ trước khi phát hành gửi thiếu phiên bản thì nhận 400 | TC-07 R73, TC-08 R65; `numbering-rules.e2e-spec.ts`, `cash-source-balance.e2e-spec.ts` đã sửa theo | không |
+| 25 | Nhiều tab, nhiều thiết bị | MSG-CHUNG-03; đổi pháp nhân ở tab khác | TC-03 R141, R147; TC-04 R115; TC-07 R66, R72, R46; TC-08 R62, R68, E67, E68; TC-09 R74 | không |
+| 26 | Bảo mật ở đầu vào | `expectedUpdatedAt` sai dạng; mã của pháp nhân khác không lộ ai đã xóa | TC-07 R73, R69; TC-09 E39; TC-03 R148 | TC-07 R78 |
+| 27 | Tải lớn và tốc độ | không có: thêm một lần đọc nhật ký chỉ ở nhánh từ chối; không có thao tác hàng loạt | | |
+| 28 | Khả năng tiếp cận | Câu từ chối trong hộp (Callout `role="alert"`) | chưa có | TC-03 E148 (FAIL một phần) |
+| 29 | Trình duyệt và thiết bị | không có: không dùng API trình duyệt mới; chỉ cam kết Chrome, trình duyệt khác Ngoài phạm vi | | |
+| 30 | Mạng chậm, mất mạng | Mất trả lời rồi bấm lại: không ghi đôi, không tải tệp đôi | TC-03 H129, H130 (trang); mọi case "gửi lại" e2e ở dòng 19 | X1 |
+
+### Bảng 1: đối chiếu từng câu của đặc tả
+
+Vị trí viết tắt: F6.<n> là finny-tai-lieu-ba/docs/r0-fin-01.md@d195d9e, mục 6 dòng <n>; F7 là mục 7, F7.1, F7.2 là mục 7.1, 7.2 của cùng tệp; TQ là finny-tai-lieu-ba/docs/r0-fin-02/00-tong-quan.md@d195d9e, Yêu cầu chung (code và TC gọi là mục 2.3); QT là finny-tai-lieu-ba/docs/r0-fin-02/quy-tac.md@d195d9e, mục "Lưu, hỏi xác nhận và báo khi xong". Bốn tệp danh mục: finny-tai-lieu-ba/docs/r0-fin-02/10-loai-chung-tu.md, 13-loai-tien.md, 15-du-an.md, 16-nguon-tien.md, cùng bản d195d9e.
+
+| # | Câu hoặc vế (nguyên văn) | Vị trí | Case kiểm |
+| --- | --- | --- | --- |
+| 1 | "Hai người sửa cùng lúc: bản ghi đã bị người khác đổi kể từ lúc mình mở. Khi đó hệ thống không lưu gì" | F6.7 | TC-03 R140, R146; TC-04 R114; TC-07 R65, R71; TC-08 R61, R67; TC-09 R73 |
+| 2 | "và hiện MSG-CHUNG-02, nêu bản ghi, người đã đổi và lúc đổi" | F6.7 | như dòng 1; chữ: `stale-record-text.test.ts` |
+| 3 | "Người đã đổi gọi bằng họ tên thật kèm vai trò người đó dùng khi lưu thay đổi" | F6.7 | Một vai trò, cùng pháp nhân: như dòng 1. Khác pháp nhân: mới TC-03 R153 (FAIL) |
+| 4 | "người giữ nhiều vai thì nêu vai dùng lúc lưu" | F6.7 | Ngoài phạm vi: FIN-01 (nhật ký chưa lưu vai), `US-02/plan.md` dòng 36. Lưu ý: TC-03 R140, TC-07 R65, TC-08 R61 đang ghim ngược lại |
+| 5 | "Chính người dùng đã đổi bản ghi ở thẻ hoặc cửa sổ trình duyệt khác, với nội dung khác, thì cũng bị chặn lưu đè: hệ thống không lưu gì" | F6.7 | TC-03 R141, R147; TC-04 R115; TC-07 R66, R72; TC-08 R62, R68; TC-09 R74 |
+| 6 | "và hiện MSG-CHUNG-03, không hiện câu thành công" | F6.7 | như dòng 5 |
+| 7 | "Bản ghi vừa bị người khác xóa kể từ lúc mình mở, mà mình bấm "Sửa" hoặc "Xóa" trên bản ghi đó: hệ thống không lưu gì và hiện MSG-CHUNG-10" | F6.7 | TC-03 R142, R148; TC-04 R116; TC-07 R69, R76; TC-08 R65, R70. Tài khoản ngầm định không có xóa (TC-09, dòng Bảng quyết định) |
+| 8 | "họ tên và vai trò gọi như ở MSG-CHUNG-02" | F6.7 | như dòng 7 |
+| 9 | "Trường hợp này dùng câu xóa này, không dùng dòng 12" | F6.7 | TC-03 R142 (Ngừng dùng, Dùng lại trên bản đã xóa), TC-07 R69 |
+| 10 | "Hai người cùng thêm bản ghi trùng mã hoặc trùng email thì người lưu sau nhận đúng câu báo trùng của luồng ngoại lệ" | F6.7 | Ngoài phạm vi: nhánh không đổi lệnh Thêm; case 3a của từng story (TC-07 R04, TC-08 R01) |
+| 11 | "Bản ghi là: một dòng người dùng, pháp nhân, phòng ban, hồ sơ nhân viên" và hai vế ma trận quyền, gán vai trò | F6.7 | Ngoài phạm vi: FIN-01 |
+| 12 | "Câu báo ghi chữ loại rồi định danh theo mục 7.2, điểm 3" | F6.7 | `stale-record-text.test.ts` (tám tên); TC-08 R67; TC-09 R73 |
+| 13 | "Người dùng vừa đổi họ tên thì ghi họ tên sau lần đổi" | F6.7 | mới TC-03 R154 |
+| 14 | "Việc hệ thống tự chạy đổi thì câu ghi "đã được Hệ thống đổi lúc …", không có vai trò" | F6.7 | TC-08 R61 (e2e "a change Finny made itself", unit "names Finny when nobody did it") |
+| 15 | "MSG-CHUNG-03 viết loại bản ghi bằng chữ thường" | F6.7 | TC-03 R141, TC-04 R115, TC-07 R66, TC-08 R62, TC-09 R74 |
+| 16 | "Vai trò trong câu là một vai trò theo dòng 23, không thêm "tại <pháp nhân>"" | F6.7 | mới TC-03 R153 (FAIL) |
+| 17 | "Người đã đổi sau đó bị khóa hoặc nghỉ việc thì câu vẫn ghi họ tên và vai trò của người đó lúc lưu" | F6.7 | mới TC-03 R154 (bị khóa), R155 (mất vai trò, nghỉ việc; FAIL) |
+| 18 | "Các kiểm tra chạy lại lúc ghi theo QT-11a" | F6.7 | TC-03 E145, R152; TC-07 E41; TC-08 E76 |
+| 19 | "Yêu cầu ghi mang pháp nhân lúc mở biểu mẫu theo QT-08" | F6.7 | Ngoài phạm vi: nhánh không đổi; TC-07 R46, TC-08 E68 chạy lại |
+| 20 | "các phân hệ khác dẫn chiếu dòng này và chỉ thêm tên bản ghi, không chép lại câu báo" | F6.7 | Câu hỏi BA đã ghi ở US-03 (19), US-04 (7), US-07, US-08, US-09 |
+| 21 | "Chính người đó bấm lại cùng nội dung, hoặc bấm hai lần, thì không nhận câu lỗi" | F6.7 | TC-03 H126, H129; TC-04 H101; TC-07 H31, H34; TC-08 H54, H57; TC-09 H28 |
+| 22 | "hệ thống không ghi lần hai" | F6.7 | như dòng 21 (một dòng nhật ký) |
+| 23 | "và hiện lại câu báo thành công của lần đầu" | F6.7 | như dòng 21 ở API; trên trang: mới TC-03 E147 (bước c) |
+| 24 | "Vậy dòng này có bốn trường hợp: …" | F6.7 | tổng của dòng 1, 5, 7, 21 |
+| 25 | "Câu báo chỉ nêu trạng thái đã đổi, không nêu người và lúc … là loại khác và theo phân hệ đó" | F6.7 | TC-03 R151 (câu 1a), E145 (câu 1d) |
+| 26 | "Việc bấm lặp một việc đã được người khác làm xong … theo dòng 12 (MSG-CHUNG-04), không theo dòng này" | F6.7 | TC-03 R143, R150; TC-07 R70, R77; TC-08 R66; TC-09 R75 |
+| 27 | "Bấm một nút hai lần liền chỉ ghi một lần" | F6.12 | TC-03 H127, H128, H130, H131; TC-04 H102; TC-07 H32, H33, H35, H36, E22; TC-08 H55, H56, H58; TC-09 H29 |
+| 28 | "Việc vừa được người khác làm xong, ví dụ khóa một tài khoản vừa bị khóa, thì hiện MSG-CHUNG-04, không đổi gì" | F6.12 | như dòng 26; TC-07 E38, TC-08 E75, E12, E13 |
+| 29 | "Bản ghi vừa bị người khác xóa không thuộc dòng này mà theo dòng 7" | F6.12 | như dòng 9 |
+| 30 | "Chữ cố định giữ nguyên; phần cụ thể thay bằng dữ liệu thật tại thời điểm đó" | F6.23 | `stale-record-text.test.ts` |
+| 31 | "Câu báo, tin nhắn và nhãn ngắn viết giờ trước ngày: hh:mm dd/mm/yyyy" | F6.23 | `stale-record-text.test.ts` |
+| 32 | "Hai vai trò cùng cho quyền làm việc đó thì ghi vai trò đứng trước theo thứ tự ở QT-24 a" | F6.23 | Ngoài phạm vi: như dòng 4 |
+| 33 | "Việc do hệ thống tự chạy mà câu mẫu mở đầu bằng chức vụ thì thay chức vụ bằng "Hệ thống", không có ngoặc" | F6.23 | như dòng 14 |
+| 34 | Phần còn lại của dòng 23 (chữ đầu tin, "tại <pháp nhân>" trong tin, đổi tên vai trò) | F6.23 | Ngoài phạm vi: tin Lark, FIN-01 và FIN-21; nhánh không gửi tin mới |
+| 35 | MSG-CHUNG-02: "<Loại bản ghi> <mã> đã được <họ tên>, <vai trò>, đổi lúc <hh:mm dd/mm/yyyy>. Hãy tải lại trang để xem bản mới nhất" | F7.1 | như dòng 1; chữ đúng từng chữ ở `stale-record-text.test.ts` |
+| 36 | MSG-CHUNG-03: "Bạn vừa đổi <loại bản ghi> <mã> ở thẻ trình duyệt khác lúc <hh:mm dd/mm/yyyy>. Hãy tải lại trang để xem bản mới nhất" | F7.1 | như dòng 5 |
+| 37 | MSG-CHUNG-04: "Việc này vừa được người khác làm. Hãy tải lại trang" | F7.1 | như dòng 26 |
+| 38 | MSG-CHUNG-10: "<Loại bản ghi> <mã> đã được <họ tên>, <vai trò>, xóa lúc <hh:mm dd/mm/yyyy>. Hãy tải lại trang" | F7.1 | như dòng 7 |
+| 39 | Cột "Hiện ở đâu" của bốn câu trên: "Hộp thông báo"; "hộp thông báo (lỗi của cả việc, có nút "Đóng")" | F7.1 | mới TC-03 E146 (chờ BA) |
+| 40 | "Phần trong <…> là chỗ thay bằng dữ liệu thật tại thời điểm báo; phần chữ còn lại giữ đúng từng chữ" | F7, điểm 3 | như dòng 30 |
+| 41 | "Trạng thái, vai trò viết đúng tên hiện trên màn hình, chữ đầu viết hoa" | F7.2, điểm 3 | TC-03 R140 ("Kế toán trưởng"); tiếng Anh: mới TC-03 E150 |
+| 42 | "Việc do hệ thống tự chạy thì ghi "Hệ thống", không có vai trò" | F7.2, điểm 3 | như dòng 14 |
+| 43 | "Loại bản ghi ở MSG-CHUNG-02, 03, 10 viết đúng chữ loại rồi định danh … Các phân hệ khác thêm loại của mình" | F7.2, điểm 3 | như dòng 12, 20 |
+| 44 | "Hộp thông báo dùng nút "Đóng"" | F7.2, điểm 3 | mới TC-03 E146 (chờ BA) |
+| 45 | "Hai người sửa cùng lúc: bản ghi đã bị người khác đổi kể từ lúc mình mở thì hệ thống không lưu gì." | TQ dòng 6 | như dòng 1 |
+| 46 | "Màn hình hiện câu báo MSG-CHUNG-02." / "Chính người đó vừa đổi ở thẻ trình duyệt khác thì hiện MSG-CHUNG-03." / "Bản ghi đã bị người khác xóa thì hiện MSG-CHUNG-10." | TQ dòng 6 | như dòng 1, 5, 7 |
+| 47 | "Trong các câu trên, loại bản ghi của FIN-02 được gọi tên là: tài khoản, năm tài chính, nghiệp vụ mẫu, dòng gắn chỉ tiêu, dòng nối chỉ tiêu, tham số, hạng mục, hồ sơ và dòng tra tài khoản MISA cũ." | TQ dòng 6 | Không nêu tám loại của nhánh: câu hỏi BA đã ghi (dòng 20). "hạng mục" ở đây là hạng mục chi phí, trùng chữ với "Hạng mục <mã>" của hạng mục con: đã nêu trong câu hỏi của US-07 |
+| 48 | "Hai người cùng thêm mục trùng mã thì người lưu sau nhận câu báo trùng của chức năng đó." | TQ dòng 6 | Ngoài phạm vi: như dòng 10 |
+| 49 | "Đã nhập dữ liệu ở biểu mẫu mà bấm "Hủy" hoặc Esc thì hệ thống hỏi "Dữ liệu chưa lưu sẽ mất. Vẫn rời đi?"" | TQ dòng 8 | TC-07 E14, TC-03 R121; sau câu từ chối mới: mới TC-03 E147 (bước d) |
+| 50 | "Hộp xác nhận …: Esc như nút "Không", đóng hộp và không hỏi lại" | TQ dòng 8 | TC-09 E30; sau câu từ chối: mới TC-03 E147 (bước e) |
+| 51 | "Phím Enter lưu hộp thoại, trừ khi con trỏ đang ở ô nhiều dòng" | TQ dòng 8 | mới TC-03 E147 (bước a) |
+| 52 | "Hộp xác nhận Khóa kỳ, Mở lại kỳ, Xóa, Ngừng dùng chỉ làm khi bấm nút, phím Enter không làm." | TQ dòng 8 | TC-03 H117, TC-09 E30 (thành phần dùng chung `ConfirmQuestionDialog`, nhánh không sửa) |
+| 53 | "Từ lúc bấm tới lúc có kết quả, nút vừa bấm mờ đi." | QT, Bấm hai lần | TC-07 E22; mới TC-03 E147 (bước b) |
+| 54 | "Yêu cầu thứ hai tới sau khi việc trên mục đó đã xong thì hệ thống không làm lại, hiện "Việc này vừa được người khác làm. Hãy tải lại trang"" | QT, Bấm hai lần | Người khác: như dòng 26. Chính người đó: theo F6.7 và F6.12 là thành công (TC-07 H32, TC-08 H55) |
+| 55 | "Thao tác xong: Hệ thống đóng hộp thoại → về danh sách hoặc cây đang mở → giữ bộ lọc → chọn sẵn dòng vừa đổi." | QT, Thao tác xong | Ngoài phạm vi: nhánh không đổi; TC-07 H05, TC-08 H12 chạy lại. Lần gửi lại thành công: mới TC-03 E147 (bước c) |
+| 56 | "Đã lưu loại tiền USD", "Đã ngừng dùng loại tiền USD", "Đã dùng lại loại tiền USD", "Đã xóa loại tiền USD" | QT, Câu báo khi thao tác xong, dòng 12 | câu của lần gửi lại là câu thường: mới TC-03 E147 (bước c) cho "Đã lưu"; các câu khác TC-03 H127, H128 ở API |
+| 57 | Dòng 9, 14, 15 của cùng bảng (loại chứng từ, dự án, nguồn tiền) | QT, Câu báo khi thao tác xong | như dòng 56: TC-08 H54, H55; TC-07 H31, H32; TC-03 H129, H130 |
+| 58 | 10, 13, 15, 16: không có câu nào về sửa cùng lúc, bấm lặp, đã xóa | các tệp danh mục | không có dòng để đối chiếu |
+| 59 | 07, 11: tham số, nghiệp vụ mẫu | các tệp danh mục | Ngoài phạm vi: US-04 (H85, E70), US-09 (E32, R49) đã có từ trước |
+
+### Bảng 2: điều hướng
+
+Nhánh không thêm route, không thêm chỗ tự chuyển, không đổi liên kết quay về. Thay đổi duy nhất: có thêm kết quả "bị từ chối" (MSG-CHUNG-02, 03, 04, 10) và "thành công nhưng không ghi" cho các lệnh đã có.
+
+| Trang | Bấm trong app | Mở thẳng, tab mới | Tải lại sau khi bị từ chối | Back, Forward sau khi bị từ chối | Tự chuyển |
+| --- | --- | --- | --- | --- | --- |
+| Sáu danh sách (Loại tiền, Nguồn tiền, Quy chế, Dự án, Loại chứng từ, Tài khoản ngầm định) | không đổi | không đổi | mới TC-03 E149 | không có nghĩa: hộp không nằm trên URL, Back chỉ gặp câu hỏi rời biểu mẫu đã có (TC-08 E52, E53) | không có |
+| Chi tiết dự án `/projects/:id` | không đổi | không đổi (TC-07 R50) | mới TC-07 E42 | mới TC-07 E42 | Xóa xong về danh sách: TC-07 E36 chạy lại; bị từ chối thì ở lại: E42 |
+| Chi tiết loại chứng từ `/voucher-types/:id` | không đổi | không đổi | mới TC-08 E79 | TC-08 H52 chạy lại | "Khai báo quy chế" lưu rồi sang Quy chế: TC-08 H06 chạy lại; bị từ chối thì ở lại: E79 |
+
+Trang lấy lại từ bộ nhớ trình duyệt: không có case; hộp và biểu mẫu không sống qua bfcache vì trang là SPA, điều hướng trong app không rời tài liệu.
+
+### Bảng 3: bàn phím và tiêu điểm
+
+Biểu mẫu và hộp có lệnh gửi bị đổi: hộp Sửa của loại tiền, nguồn tiền, quy chế, dự án, hạng mục con, tài khoản ngầm định, quy định đính kèm; biểu mẫu trên trang chi tiết loại chứng từ; mười hai hộp hỏi Ngừng dùng, Đóng dự án, Xóa; ba hộp gửi Tổng giám đốc của nguồn tiền.
+
+| Việc | Đã có | Mới |
+| --- | --- | --- |
+| Enter một lần ở hộp Sửa | chưa có case nào bấm Enter ở các hộp này | TC-03 E147 (a) |
+| Enter hai lần liền, không gửi khi đang chờ | TC-07 E22 (bấm chuột) | TC-03 E147 (b) |
+| Enter ở hộp hỏi | TC-03 H117, TC-09 E30: đủ, thành phần dùng chung không sửa | không |
+| Enter sau khi bị từ chối | chưa có | TC-03 E147 (c) |
+| Esc sau khi bị từ chối, biểu mẫu đã nhập | TC-03 R121 (từ chối do mất mạng) | TC-03 E147 (d) |
+| Esc sau khi bị từ chối, hộp hỏi | TC-09 E30 (trước khi gửi) | TC-03 E147 (e) |
+| Esc lúc đang gửi | TC-03 E113: đủ | không |
+| Tiêu điểm sau khi bị từ chối | chưa có | TC-03 E148 (FAIL khi gửi bằng cách bấm nút) |
+| Tab, Shift+Tab, Space, mũi tên | không có: nhánh không thêm ô hay nút nào | không |
+| Ô Lý do nhiều dòng ở hộp gửi | TC-04 H98: đủ | không |
+
+### Bảng 4: trạng thái đổi khi trang đang mở
+
+| Thay đổi | Lưu hoặc bấm nút | Tải lại | Đổi trang, Back | Không làm gì |
+| --- | --- | --- | --- | --- |
+| Bản ghi bị người khác sửa | dòng 1 của bảng 1 | mới TC-03 E149, TC-08 E79 | hỏi rời biểu mẫu như cũ: TC-08 H52, E52 | danh sách đọc lại sau hộp, hộp giữ phiên bản lúc mở: TC-07 R65, TC-08 E77, test trang (bước `readAgain`), TC-04 E70 |
+| Bản ghi bị người khác xóa | dòng 7 của bảng 1 | mới TC-03 E149, TC-07 E42 | như trên | trang chi tiết đọc lại nhận 404: TC-07 R50 |
+| Việc vừa được người khác làm | dòng 26 của bảng 1 | TC-03 E149 | không có nghĩa: không có dữ liệu đang nhập | không có nghĩa |
+| Chính mình sửa ở thẻ khác | dòng 5 của bảng 1 | TC-03 E149 | như trên | như dòng "người khác sửa" |
+| Phiên kết thúc | 401 đi trước mọi kiểm tra của nhánh: TC-08 R58, R59 chạy lại | không đổi | không đổi | không đổi |
+| Mất quyền, đổi vai trò | mới TC-07 R78 | không đổi (FIN-01 US-16) | không đổi | không đổi |
+| Đổi pháp nhân ở tab khác | TC-07 R46, TC-08 E68 chạy lại | không đổi | không đổi | không đổi |
+
+Dữ liệu đang nhập không mất khi bị từ chối: TC-08 E77 (a), TC-04 R114, mới TC-03 E147 (c, d). Dữ liệu cũ không còn hiện sau tải lại: mới TC-03 E149.
+
+### Bảng 5: ảnh hưởng tới phần khác
+
+Cách tìm: `git grep` trên `finny_be/src`, `finny_be/test` và `finny_fe/src` cho `findPending(`, `findLastChange(`, địa chỉ của các route bị đổi, `describeChange(`, `describeRemoval(`, `StaleRecordService`, `getWriteErrorText`, `findStaleRecordText`, `useApprovalSendMutation`, `useUploadOnce`, `ApprovalSendDialog`, và mọi lệnh `update`, `delete` của tám bảng.
+
+| Phần bị sửa | Nơi khác dùng | Story bị chạm | Case kiểm |
+| --- | --- | --- | --- |
+| `StaleRecordService.findLastChange` (viết lại cách ghép điều kiện, thêm `isAnyCompany`) | `accounts/account-versions`, `accounting-policies/policy-writes`, `control-settings/control-setting-versions`, `report-lines`, `cash-flow-mappings`, `sample-entries/sample-entry-stale`, `roles/role-definitions` | FIN-02 US-01, US-04, US-09, US-10; FIN-01 US-08 | Chạy lại: `accounts-versions.e2e-spec.ts`; TC-04 H85, H89, E70; TC-09 E32, R49; một case sửa cùng lúc của US-10 và của FIN-01 US-08 (ma trận quyền) |
+| `AuditLogService.findLastChange` (`companyId` nhận `undefined`, trả thêm `companyId`) | như trên, và gọi thẳng: `expense-items/expense-item-changes.service.ts`, `fiscal-years/fiscal-year-writes.service.ts` | như trên, FIN-02 US-02, US-06 | Chạy lại: `expense-items.e2e-spec.ts`, `fiscal-years.e2e-spec.ts` |
+| Lệnh ngừng dùng, dùng lại, đổi người giữ quỹ bắt buộc có phiên bản | `cash-source-corrections.e2e-spec.ts` (TASK-1427: sửa, hủy bút toán và ngừng dùng nguồn tiền cùng lúc) | US-03 và FIN-13 4.5, 4.16 | Chạy lại: `cash-source-corrections.e2e-spec.ts`, thân lệnh thêm phiên bản |
+| `ApprovalsService.findPending` (trả thêm `reason`, `evidenceFileIds`) | `cash-source-reads`, `control-settings.service`, `fiscal-year-reads`, `fiscal-year-writes`, `period-list.service`, `period-lock.service`, `period-reopen.service` | US-02, US-03, US-04, US-05 | Chạy lại một happy-path mỗi nơi: danh sách năm và kỳ có đề nghị đang chờ, thẻ Tham số có đề nghị chờ (TC-04 H66), nguồn tiền chờ xác nhận (TC-03 H121) |
+| `useApprovalSendMutation` dùng `useUploadOnce` | `period-reopen-dialog.tsx`, `parameter-dialog.tsx`, `fiscal-year-approval-send.tsx`, `cash-source-create-send.tsx`, `cash-source-request-send.tsx` | US-02, US-03, US-04, US-05 | mới X1; chạy lại TC-03 R108, H130 |
+| `useUploadOnce` ở quy chế và nguồn tiền | `accounting-policy/hooks.ts`, `cash-source/use-cash-source-save.ts` | US-03, US-04 | TC-04 R114, E95, R70; TC-03 H129, R107 |
+| `getWriteErrorText` gọi thêm `findStaleRecordText` | 20 tệp của frontend | mọi màn có lệnh ghi | `stale-record-text.test.ts` ("leaves every other failure alone"); không màn nào khác phát ba mã mới |
+| View thêm `updatedAt` (loại tiền, dự án, hạng mục con, loại chứng từ, quy định, tài khoản ngầm định, quy chế, nguồn tiền) | Ô chọn loại tiền ở biểu mẫu nguồn tiền; ô chọn dự án, hạng mục con, loại chứng từ ở bút toán FIN-13; màn Đánh số chứng từ; nghiệp vụ mẫu | US-03, US-08 (4.17), US-09, FIN-13 | Chạy lại một happy-path mỗi nơi; `numbering-rules.e2e-spec.ts`, `project-customer-ledger.e2e-spec.ts`, `cash-source-balance.e2e-spec.ts` (đã sửa theo hợp đồng mới) |
+| Lệnh ghi nguồn tiền kiểm phiên bản | Tổng giám đốc xác nhận ở FIN-21 (`cash-source-approvals.service.ts`, nhánh không sửa) đổi `updatedAt` của nguồn tiền | US-03 và FIN-21 4.9 | TC-03 E145, R150, R152 (đã đi xuyên hai phần) |
+| Lưu loại chứng từ kiểm phiên bản | "Khai báo quy chế" sang màn Quy chế | US-08 và US-04 | TC-08 H06 chạy lại; mới TC-08 E79 |
+| Mã lỗi `*_STATUS_CHANGED` nay ra câu MSG-CHUNG-04 | câu cũ có nêu trạng thái ở `project.json`, `voucher-type.json`, `default-account.json` | US-07, US-08, US-09 | TC-07 R31, R32, R33, E22; TC-08 E12, E13; TC-09 R75 (đã sửa chữ trong nhánh) |
+
+Case liên story cho `docs/features/fin-02/TC-lien-story.md`: X1 (mục 6).
+
+### Đã chạy lại
+
+Các case đang có mà bảng 5 chỉ ra chạy lại bằng test tự động ngày 29/12/2026, không chạy lại trên trình duyệt:
+
+- E2e backend: 22 tệp, 720 test, đạt hết: `accounts-versions`, `accounting-policies-versions`, `accounting-regulations`, `sample-entries`, `report-lines`, `cash-flow-mappings`, `roles`, `fiscal-years`, `period-locks`, `control-settings`, `control-settings-versions`, `cash-sources`, `cash-source-versions`, `cash-source-balance`, `catalogue-versions-currency-regulation`, `catalogue-versions-projects-vouchers`, `default-accounts`, `projects`, `project-customer-ledger`, `voucher-types`, `numbering-rules`, `currencies` (`.e2e-spec.ts`).
+- E2e backend, thêm sau vòng đọc lại: `cash-source-corrections`, `expense-items`: 37 test, đạt hết.
+- Frontend: 50 tệp test của các màn FIN-02, bút toán, vai trò và các tệp `fin02-*`, `refresh-after-write`. Lần đầu 1.441 trên 1.443 test đạt; hai test còn lại là TC-03 R139 (`fin02-stale-refusal.test.tsx`), dựng thứ tự trả lời không còn xảy ra từ khi nút Lưu chờ lần lưu trước (TC-08 E67). Case và test đã sửa theo, chạy lại riêng tệp đó đạt 17 trên 17.
+
+### Không viết case
+
+- Xóa tài khoản ngầm định: không có lệnh xóa.
+- Chọn lại cùng một tệp từ đĩa sau khi lệnh đầu mất trả lời (tệp mới, mã tệp mới, nên thành MSG-CHUNG-03): đã có ở TC-04 E95 phần "tệp thứ ba".
+- Đề nghị bị rút hoặc từ chối giữa hai lần bấm Gửi của cùng một hộp: cần ba người thao tác trong vài giây, không có vế đặc tả nào.
+- Hai lần lưu rơi vào cùng một mili giây: không dựng được bằng test, không có vế đặc tả.
+- Thẻ mở từ trước khi phát hành gửi thiếu phiên bản: API đã kiểm (TC-07 R73); giao diện bản cũ không dựng lại được.

@@ -6,6 +6,7 @@ import { JournalModule } from '../journal/journal.module';
 import { ProjectReadsService } from './project-reads.service';
 import { ProjectStatusService } from './project-status.service';
 import { ProjectSubItemsService } from './project-sub-items.service';
+import { ProjectVersionsService } from './project-versions.service';
 import { ProjectWritesService } from './project-writes.service';
 import { ProjectsController } from './projects.controller';
 
@@ -18,6 +19,7 @@ import { ProjectsController } from './projects.controller';
     ProjectWritesService,
     ProjectStatusService,
     ProjectSubItemsService,
+    ProjectVersionsService,
   ],
 })
 export class ProjectsModule {}

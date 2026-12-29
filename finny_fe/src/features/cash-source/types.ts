@@ -1,8 +1,12 @@
-import type { IApprovalSendInput, ICashSourceInput, IChangeCustodianInput } from '@finny/shared';
+import type {
+  IChangeCustodianInput,
+  ISendCashSourceChangeInput,
+  IUpdateCashSourceInput,
+} from '@finny/shared';
 
 export interface IUpdateCashSourceVariables {
   id: string;
-  input: ICashSourceInput;
+  input: IUpdateCashSourceInput;
 }
 
 export interface IChangeCustodianVariables {
@@ -12,7 +16,13 @@ export interface IChangeCustodianVariables {
 
 export interface ICashSourceSendVariables {
   id: string;
-  input: IApprovalSendInput;
+  input: ISendCashSourceChangeInput;
+}
+
+/** "Xóa" pressed on a source as it was read. */
+export interface IDeleteCashSourceVariables {
+  id: string;
+  expectedUpdatedAt: string;
 }
 
 /** What the form holds for the bank's confirmation: a file just picked, or the one saved. */

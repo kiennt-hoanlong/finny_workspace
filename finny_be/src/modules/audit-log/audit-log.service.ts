@@ -52,12 +52,15 @@ export interface IAuditRejection {
   relatedCompanyIds?: string[];
 }
 
-/** What is asked of the log about one record of a company, or of the group (`null`). */
+/**
+ * What is asked of the log about one record of a company, or of the group (`null`); `undefined`
+ * asks for its lines whichever company they name, for a record that moves between the two.
+ */
 export interface ILastChangeQuery {
   objectType: EAuditObjectType;
   /** Left out when `match` alone tells the record: one deleted, whose id its readers never had. */
   objectId?: string;
-  companyId: string | null;
+  companyId: string | null | undefined;
   actions: readonly EAuditAction[];
   /** What else the line must hold, when the lines of `objectId` tell of several records. */
   match?: Prisma.AuditLogWhereInput;
@@ -69,6 +72,7 @@ export interface ILastChange {
   actorId: string | null;
   actorName: string | null;
   before: Prisma.JsonValue | null;
+  companyId: string | null;
 }
 
 const ACTIONS: ReadonlySet<string> = new Set(Object.values(EAuditAction));
@@ -152,7 +156,13 @@ export class AuditLogService {
     const line = await tx.auditLog.findFirst({
       where: { ...match, objectType, objectId, companyId, action: { in: [...actions] } },
       orderBy: { seq: 'desc' },
-      select: { occurredAt: true, actorId: true, before: true, actor: { select: { name: true } } },
+      select: {
+        occurredAt: true,
+        actorId: true,
+        before: true,
+        companyId: true,
+        actor: { select: { name: true } },
+      },
     });
     return (
       line && {
@@ -160,6 +170,7 @@ export class AuditLogService {
         actorId: line.actorId,
         actorName: line.actor?.name ?? null,
         before: line.before,
+        companyId: line.companyId,
       }
     );
   }

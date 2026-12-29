@@ -16,12 +16,24 @@ export interface IRecordChange {
   mentions: string[];
 }
 
+/** Who deleted a record, and what it held. */
+export interface IRecordRemoval {
+  isOwn: boolean;
+  values: TLoggedValues;
+  /** The company its line names; `null` for a record shared by the group. */
+  companyId: string | null;
+  /** Who, their role, when. */
+  mentions: string[];
+}
+
 /** A record as the log names it: one shared by the group, unless `companyId` says whose it is. */
 export interface ISharedRecord {
   objectType: EAuditObjectType;
   /** Left out when `match` alone tells the record. */
   objectId?: string;
   companyId?: string;
+  /** Reads its lines whichever company they name: its scope can change. */
+  isAnyCompany?: boolean;
   /** What a save of it is logged as; "Sửa" and "Thêm" when left out. */
   actions?: readonly EAuditAction[];
   /** Tells its lines from those of the other records logged under `objectId`. */
@@ -31,17 +43,7 @@ export interface ISharedRecord {
 const SAVE_ACTIONS: readonly EAuditAction[] = [EAuditAction.Update, EAuditAction.Create];
 
 /** The values a line of the log kept, by field name. */
-type TLoggedValues = Readonly<Record<string, Prisma.JsonValue | undefined>>;
-
-/** Who deleted a record a page still shows. */
-export interface IRecordRemoval {
-  /** The caller did: the same deletion sent again. */
-  isOwn: boolean;
-  /** What the record held. */
-  values: TLoggedValues;
-  /** Who, their role, when (MSG-CHUNG-10). */
-  mentions: string[];
-}
+export type TLoggedValues = Readonly<Record<string, Prisma.JsonValue | undefined>>;
 
 const toValues = (before: Prisma.JsonValue | null): TLoggedValues =>
   before !== null && typeof before === 'object' && !Array.isArray(before) ? before : {};
@@ -74,7 +76,7 @@ export class StaleRecordService {
     };
   }
 
-  /** Who deleted the record and what it held; `null` when the log saw no deletion. */
+  /** Who deleted the record (name, role, when) and what it held; `null` when the log saw none. */
   async describeRemoval(
     tx: TClient,
     record: ISharedRecord,
@@ -85,6 +87,7 @@ export class StaleRecordService {
       line && {
         isOwn: line.actorId !== null && line.actorId === context.actorId,
         values: toValues(line.before),
+        companyId: line.companyId,
         mentions: await this.describeActor(tx, line, line.occurredAt, context),
       }
     );
@@ -95,10 +98,13 @@ export class StaleRecordService {
     record: ISharedRecord,
     actions: readonly EAuditAction[],
   ): Promise<ILastChange | null> {
+    const { objectType, objectId, companyId, isAnyCompany, match } = record;
     return this.auditLog.findLastChange(tx, {
-      ...record,
-      companyId: record.companyId ?? null,
+      objectType,
+      objectId,
+      companyId: isAnyCompany ? undefined : (companyId ?? null),
       actions,
+      ...(match && { match }),
     });
   }
 

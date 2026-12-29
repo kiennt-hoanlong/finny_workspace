@@ -103,6 +103,11 @@
   color: var(--mindra-muted-foreground);
 }
 
+.selectNote {
+  margin: var(--mindra-space-1-5) 0 0;
+  color: var(--mindra-muted-foreground);
+}
+
 .infoList {
   display: grid;
   grid-template-columns: minmax(0, 1fr);

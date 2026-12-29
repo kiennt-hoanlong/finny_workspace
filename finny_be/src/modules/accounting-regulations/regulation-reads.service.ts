@@ -99,14 +99,18 @@ export class RegulationReadsService {
 
   /** A regulation of the company; one of another company is not found. */
   async findRow(client: TClient, companyId: string, id: string): Promise<TRegulationRow> {
-    const row = await client.accountingRegulation.findFirst({
-      where: { id, companyId },
-      select: REGULATION_SELECT,
-    });
+    const row = await this.findRowIfAny(client, companyId, id);
     if (!row) {
       throw new NotFoundException('Regulation not found');
     }
     return row;
+  }
+
+  findRowIfAny(client: TClient, companyId: string, id: string): Promise<TRegulationRow | null> {
+    return client.accountingRegulation.findFirst({
+      where: { id, companyId },
+      select: REGULATION_SELECT,
+    });
   }
 
   async findView(client: TClient, companyId: string, id: string): Promise<IAccountingRegulation> {

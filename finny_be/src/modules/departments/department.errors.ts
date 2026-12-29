@@ -1,4 +1,4 @@
-import { EApiErrorCode } from '@finny/shared';
+import { EApiErrorCode, TDepartmentStaffIssue } from '@finny/shared';
 import { HttpStatus } from '@nestjs/common';
 import { AppException } from '../../common/exceptions/app.exception';
 import { isForeignKeyViolation, uniqueViolationFields } from '../../database/prisma-errors';
@@ -15,6 +15,13 @@ export const departmentRefusal = {
     ),
   hasActiveChildren: () =>
     conflict(EApiErrorCode.DepartmentHasActiveChildren, 'The department has active children'),
+  hasStaff: (name: string, details: TDepartmentStaffIssue[]) =>
+    new AppException(
+      HttpStatus.CONFLICT,
+      EApiErrorCode.DepartmentHasStaff,
+      'Someone works in the department, or it has a head',
+      { mentions: [name], details },
+    ),
   parentInactive: (parentCode: string) =>
     conflict(EApiErrorCode.DepartmentParentInactive, 'The parent department is inactive', [
       parentCode,

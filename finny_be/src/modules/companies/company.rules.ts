@@ -1,4 +1,6 @@
 import {
+  COMPANY_ADDRESS_MAX_LENGTH,
+  COMPANY_CODE_PATTERN,
   COMPANY_TAX_CODE_PATTERN,
   EApiErrorCode,
   EAuditModule,
@@ -8,6 +10,7 @@ import {
   hasPermission,
   IApiFieldError,
   ICompanyActions,
+  isParentOwnershipRatio,
   isValidOwnershipRatio,
   IUpdateCompanyInput,
 } from '@finny/shared';
@@ -20,15 +23,36 @@ export interface ICompanyFields {
   code?: string | null;
   name: string | null | undefined;
   taxCode: string | null;
+  address: string | null;
   /** The parent the company would have. */
   parentId: string | null;
   ownershipRatio: string | null;
   isRoot: boolean;
 }
 
-export type TCompanyFieldKey = 'code' | 'name' | 'taxCode' | 'parentId' | 'ownershipRatio';
+export type TCompanyFieldKey =
+  'code' | 'name' | 'taxCode' | 'address' | 'parentId' | 'ownershipRatio';
 
 const isBlank = (value: string | null | undefined): boolean => !value?.trim();
+
+const checkCode = (code: string | null | undefined): IApiFieldError[] => {
+  if (isBlank(code)) {
+    return [fieldError('code', EApiErrorCode.FieldRequired)];
+  }
+  return code && COMPANY_CODE_PATTERN.test(code)
+    ? []
+    : [fieldError('code', EApiErrorCode.CompanyCodeInvalid)];
+};
+
+/** UC 4.6, 4c: written right and only with a parent, then enough to be one. */
+const checkOwnershipRatio = (ratio: string, isAllowed: boolean): IApiFieldError[] => {
+  if (!isValidOwnershipRatio(ratio) || !isAllowed) {
+    return [fieldError('ownershipRatio', EApiErrorCode.OwnershipRatioInvalid)];
+  }
+  return isParentOwnershipRatio(ratio)
+    ? []
+    : [fieldError('ownershipRatio', EApiErrorCode.OwnershipRatioTooLow)];
+};
 
 /**
  * The rules of a company form that need no database (UC 4.6, 4a, 4c, 4d; QT-12 to QT-15), every
@@ -36,12 +60,12 @@ const isBlank = (value: string | null | undefined): boolean => !value?.trim();
  * added, only those whose value changed when one is edited.
  */
 export const checkCompanyFields = (
-  { code, name, taxCode, parentId, ownershipRatio, isRoot }: ICompanyFields,
+  { code, name, taxCode, address, parentId, ownershipRatio, isRoot }: ICompanyFields,
   isChecked: (key: TCompanyFieldKey) => boolean,
 ): IApiFieldError[] => {
   const errors: IApiFieldError[] = [];
-  if (isChecked('code') && isBlank(code)) {
-    errors.push(fieldError('code', EApiErrorCode.FieldRequired));
+  if (isChecked('code')) {
+    errors.push(...checkCode(code));
   }
   if (isChecked('name') && isBlank(name)) {
     errors.push(fieldError('name', EApiErrorCode.FieldRequired));
@@ -49,19 +73,17 @@ export const checkCompanyFields = (
   if (isChecked('taxCode') && taxCode !== null && !COMPANY_TAX_CODE_PATTERN.test(taxCode)) {
     errors.push(fieldError('taxCode', EApiErrorCode.CompanyTaxCodeInvalid));
   }
+  if (isChecked('address') && (address?.length ?? 0) > COMPANY_ADDRESS_MAX_LENGTH) {
+    errors.push(fieldError('address', EApiErrorCode.CompanyAddressTooLong));
+  }
   if (isChecked('parentId') && isRoot && parentId !== null) {
     errors.push(fieldError('parentId', EApiErrorCode.CompanyRootHasNoParent));
   }
   if (isChecked('parentId') && !isRoot && parentId === null) {
     errors.push(fieldError('parentId', EApiErrorCode.CompanyParentRequired));
   }
-  const isRatioAllowed = !isRoot && parentId !== null;
-  if (
-    isChecked('ownershipRatio') &&
-    ownershipRatio !== null &&
-    (!isValidOwnershipRatio(ownershipRatio) || !isRatioAllowed)
-  ) {
-    errors.push(fieldError('ownershipRatio', EApiErrorCode.OwnershipRatioInvalid));
+  if (isChecked('ownershipRatio') && ownershipRatio !== null) {
+    errors.push(...checkOwnershipRatio(ownershipRatio, !isRoot && parentId !== null));
   }
   return errors;
 };
@@ -201,6 +223,7 @@ export const computeCompanyActions = ({
     canEdit: may(EPermissionAction.Update) && isActive,
     canUploadEvidence: may(EPermissionAction.Update) && isActive && isDualRoleAllowed,
     canDeactivate: may(EPermissionAction.Delete) && isActive && !isRoot,
-    canReactivate: may(EPermissionAction.Delete) && !isActive,
+    // The one write left while the working company is inactive (QT-16.2 a, QT-32 b).
+    canReactivate: mayChangeCompanies(groupCells, true, EPermissionAction.Delete) && !isActive,
   };
 };

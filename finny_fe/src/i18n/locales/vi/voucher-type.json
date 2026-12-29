@@ -163,11 +163,6 @@
     "VOUCHER_TYPE_SYSTEM": "Phiếu kế toán là loại chứng từ Finny dùng để tự lập chứng từ, không ngừng dùng hay xóa được. Loại này luôn dùng được",
     "VOUCHER_TYPE_IN_USE": "Loại chứng từ đã được dùng nên không xóa được. Hãy ngừng dùng loại chứng từ này",
     "VOUCHER_TYPE_FIELD_LOCKED": "Mục này đã bị khóa hoặc nạp sẵn nên không đổi được. Hãy giữ nguyên",
-    "VOUCHER_ATTACHMENT_RULE_TAKEN": "{{company}} đã có quy định riêng cho {{type}}. Hãy sửa dòng quy định riêng đã có",
-    "statusChanged": {
-      "ACTIVE": "Loại chứng từ {{code}} đang dùng. Hãy tải lại trang để xem trạng thái mới",
-      "INACTIVE": "Loại chứng từ {{code}} đã ngừng dùng. Hãy tải lại trang để xem trạng thái mới"
-    },
-    "statusChangedAny": "Việc này vừa được người khác làm. Hãy tải lại trang để xem trạng thái mới"
+    "VOUCHER_ATTACHMENT_RULE_TAKEN": "{{company}} đã có quy định riêng cho {{type}}. Hãy sửa dòng quy định riêng đã có"
   }
 }

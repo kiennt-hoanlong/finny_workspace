@@ -31,7 +31,7 @@ import {
   isDepartmentReferenceBroken,
   isHrFlagTaken,
 } from './department.errors';
-import { checkDepartmentFields, checkHeadCandidate } from './department.rules';
+import { checkDepartmentFields, checkHeadCandidate, checkInactiveLocks } from './department.rules';
 import { DEPARTMENT_SELECT, toDepartment } from './department.view';
 import { CreateDepartmentDto } from './dto/create-department.dto';
 import { UpdateDepartmentDto } from './dto/update-department.dto';
@@ -122,7 +122,8 @@ export class DepartmentWritesService {
 
   /**
    * Step 4: the code and the company stay; only the fields whose value changed are checked, so a
-   * head kept as is stays even when no longer eligible (QT-17 f, g).
+   * head kept as is stays even when no longer eligible (QT-17 f, g). An inactive department takes only
+   * the mark "Là Bộ phận Nhân sự".
    */
   async update(
     user: IAuthUser,
@@ -144,6 +145,10 @@ export class DepartmentWritesService {
           head: dto.headEmployeeId !== (current.head?.id ?? null),
           hrFlag: isHrDepartment !== current.isHrDepartment,
         };
+        const locked = checkInactiveLocks(current.status, changed);
+        if (locked.length > 0) {
+          throw fieldsRejected(locked);
+        }
         const errors = checkDepartmentFields(dto, (key) => key === 'name' && changed.name);
         if (changed.parentId && dto.parentId !== null) {
           errors.push(...(await this.checkParent(tx, writer.companyId, id, dto.parentId)));

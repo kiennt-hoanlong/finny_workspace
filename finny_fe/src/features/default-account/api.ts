@@ -8,16 +8,13 @@ import type {
   IDefaultAccountListQuery,
 } from '@finny/shared';
 
-import type { IUpdateDefaultAccountVariables } from './types';
+import type { IDefaultAccountActionVariables, IUpdateDefaultAccountVariables } from './types';
 
 const DEFAULT_ACCOUNTS = '/default-accounts';
 
 const rowPath = (id: string): string => `${DEFAULT_ACCOUNTS}/${encodeURIComponent(id)}`;
 
-const send = (method: string, body?: unknown) => ({
-  method,
-  ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-});
+const send = (method: string, body: unknown) => ({ method, body: JSON.stringify(body) });
 
 /** The shared rows and the working company's own, sorted by the backend (4.12 bước 1). */
 export const getDefaultAccounts = async (
@@ -42,8 +39,14 @@ export const updateDefaultAccount = async ({
 }: IUpdateDefaultAccountVariables): Promise<IDefaultAccount> =>
   apiClient(rowPath(id), defaultAccountSchema, send('PATCH', input));
 
-export const deactivateDefaultAccount = async (id: string): Promise<IDefaultAccount> =>
-  apiClient(`${rowPath(id)}/deactivate`, defaultAccountSchema, send('POST'));
+export const deactivateDefaultAccount = async ({
+  id,
+  expectedUpdatedAt,
+}: IDefaultAccountActionVariables): Promise<IDefaultAccount> =>
+  apiClient(`${rowPath(id)}/deactivate`, defaultAccountSchema, send('POST', { expectedUpdatedAt }));
 
-export const reactivateDefaultAccount = async (id: string): Promise<IDefaultAccount> =>
-  apiClient(`${rowPath(id)}/reactivate`, defaultAccountSchema, send('POST'));
+export const reactivateDefaultAccount = async ({
+  id,
+  expectedUpdatedAt,
+}: IDefaultAccountActionVariables): Promise<IDefaultAccount> =>
+  apiClient(`${rowPath(id)}/reactivate`, defaultAccountSchema, send('POST', { expectedUpdatedAt }));
