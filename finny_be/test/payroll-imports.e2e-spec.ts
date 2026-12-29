@@ -307,6 +307,32 @@ describe('Payroll imports (e2e)', () => {
       expect(await compareBalances()).toEqual([]);
     });
 
+    it('leaves the employee off a deduction whose account keeps nobody (BA-Q-093)', async () => {
+      await app.prisma.account.update({
+        where: { id: accountOf('141').id },
+        data: { requiresEmployee: false, tracksPartner: false },
+      });
+      const { id } = await importRows([
+        { ...NV012, advance: 1_000_000, otherDeduction: 200_000, netPay: 18_580_000 },
+      ]);
+      await postImport(await readImport(id));
+      const { lines } = await entryDetail(await firstEntryId(id));
+      const employeesOn = (code: string) =>
+        lines
+          .filter(({ account }) => account.code === code)
+          .map(({ employee }) => employee?.code ?? null);
+      expect(employeesOn('141')).toEqual([null]);
+      expect(employeesOn('1388')).toEqual(['NV012']);
+      expect(new Set(employeesOn('3341'))).toEqual(new Set(['NV012']));
+      // The books still take the amount: only the balance by person goes without it.
+      expect(await creditOf('141')).toBe(1_000_000);
+      const keptByPerson = await app.prisma.accountPartyBalance.count({
+        where: { accountId: accountOf('141').id },
+      });
+      expect(keptByPerson).toBe(0);
+      expect(await compareBalances()).toEqual([]);
+    });
+
     it('counts the document numbers on from the last import of the year', async () => {
       await postImport(await importRows());
       const august = JULY.map((row) => ({ ...row, month: '08/2025' }));
