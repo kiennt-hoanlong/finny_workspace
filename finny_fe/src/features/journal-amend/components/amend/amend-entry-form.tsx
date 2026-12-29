@@ -8,6 +8,7 @@ import {
   EntryFormHeader,
   JournalEntryForm,
   journalEntryPath,
+  showOnScreen,
   toAttachmentFiles,
   toSavedEntryFormValues,
 } from '@/features/journal';
@@ -16,7 +17,6 @@ import { Button, buttonVariants, Callout } from '@mindra-ui';
 
 import { CorrectionBlockedDialog } from '../correction-blocked-dialog';
 import { ReasonField } from '../reason-field';
-import { showOnScreen } from '../show-on-screen';
 import styles from './amend.module.css';
 import { useAmendEntryForm } from './use-amend-entry-form';
 

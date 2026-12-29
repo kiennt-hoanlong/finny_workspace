@@ -1,10 +1,8 @@
 import { useTranslation } from 'react-i18next';
 import { useLocation } from 'react-router';
 
-import { getJournalNoticeTexts } from '@/features/journal';
+import { getJournalNoticeTexts, showOnScreen } from '@/features/journal';
 import { Callout } from '@mindra-ui';
-
-import { showOnScreen } from '../show-on-screen';
 
 import type { IEntryOutcomeState } from '@/features/journal';
 

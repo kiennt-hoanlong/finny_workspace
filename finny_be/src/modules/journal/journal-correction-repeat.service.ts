@@ -12,6 +12,7 @@ import { fromDateColumn } from '../../database/date-column';
 import { JournalEntryCheckService } from './journal-entry-check.service';
 import {
   findSplitResets,
+  IDraftContent,
   isLastChangedBy,
   isSameDraft,
   isSameReversal,
@@ -33,6 +34,15 @@ type TCorrectedEntry = TSavedEntry & { updatedById: string };
 interface IAmendmentAnswer {
   revisionNo: number;
   notices: IJournalNotice[];
+}
+
+/** What an entry on the books says, and what is sent of it. */
+interface ISentContent {
+  /** As the form would send it back, with the files attached. */
+  saved: IDraftContent;
+  sent: IJournalEntryInput;
+  /** The files sent, each the entry has already as what it is attached as. */
+  files: IDraftContent['attachments'];
 }
 
 /** What route 3.4 asks. */
@@ -68,7 +78,7 @@ export class JournalCorrectionRepeatService {
       select: { editedById: true, reason: true, before: true, after: true },
     });
     const isSameReason = last?.editedById === actorId && last.reason === reason;
-    if (!isSameReason || !(await this.isSaved(tx, entry, candidate))) {
+    if (!isSameReason || !(await this.isAmended(tx, entry, candidate))) {
       return null;
     }
     const readSnapshot = (stored: Prisma.JsonValue) =>
@@ -129,11 +139,27 @@ export class JournalCorrectionRepeatService {
   }
 
   /**
-   * Whether the entry says what is sent already. The ids of the lines are not compared: a line
-   * added the first time is sent without one again. A file is what it was attached as: the form
-   * sends the basis of a reversal back as any other.
+   * Whether an entry on the books, as `entry` has it in its version, says already what is sent. The
+   * ids of the lines are not compared: a line added the first time is sent without one again.
    */
-  private async isSaved(
+  async isSaved(
+    tx: TTx,
+    entry: TSavedEntry,
+    { saved, sent, files }: ISentContent,
+  ): Promise<boolean> {
+    const { header, lines } = await this.check.prepare(tx, entry.companyId, sent, {
+      entryId: entry.id,
+      origin: entry.origin,
+      saved: toSavedReferences(entry),
+      savedBookRates: toSavedBookRates(entry),
+      lockPeriodIds: null,
+      attachedFileCount: files.length,
+    });
+    return isSameDraft(saved, { ...header, lines, attachments: files });
+  }
+
+  /** A file is what it was attached as: the form sends the basis of a reversal back as any other. */
+  private async isAmended(
     tx: TTx,
     entry: TCorrectedEntry,
     candidate: IJournalEntryInput,
@@ -145,24 +171,13 @@ export class JournalCorrectionRepeatService {
     const purposes = new Map(
       attachments.map(({ storedFileId, purpose }) => [storedFileId, purpose]),
     );
-    const { header, lines } = await this.check.prepare(tx, entry.companyId, candidate, {
-      entryId: entry.id,
-      origin: entry.origin,
-      saved: toSavedReferences(entry),
-      savedBookRates: toSavedBookRates(entry),
-      lockPeriodIds: null,
-      attachedFileCount: candidate.attachments.length,
+    return this.isSaved(tx, entry, {
+      saved: { ...toEntryInput(entry), attachments },
+      sent: candidate,
+      files: candidate.attachments.map((file) => ({
+        ...file,
+        purpose: purposes.get(file.storedFileId) ?? file.purpose,
+      })),
     });
-    return isSameDraft(
-      { ...toEntryInput(entry), attachments },
-      {
-        ...header,
-        lines,
-        attachments: candidate.attachments.map((file) => ({
-          ...file,
-          purpose: purposes.get(file.storedFileId) ?? file.purpose,
-        })),
-      },
-    );
   }
 }

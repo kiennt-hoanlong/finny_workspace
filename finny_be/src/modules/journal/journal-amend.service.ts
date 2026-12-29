@@ -2,7 +2,6 @@ import {
   EAuditAction,
   EAuditModule,
   EAuditObjectType,
-  EJournalEntryInputMode,
   EJournalEntryKind,
   EJournalEntryStatus,
   EJournalRevisionKind,
@@ -69,7 +68,7 @@ import { JournalRevisionsService } from './journal-revisions.service';
 import { LedgerBalanceService } from './ledger-balance.service';
 import { IPostingAccount, IPostingPeriod, LedgerCatalogService } from './ledger-catalog.service';
 import { LedgerWriteService } from './ledger-write.service';
-import { findKeptEarlyDueLines, putPairsInOrder } from './misa-version-edit.rules';
+import { findKeptEarlyDueLines, inFormOrder } from './misa-version-edit.rules';
 import { PayrollImportStateService } from './payroll-import-state.service';
 import { PostingSuggestionStatsService } from './posting-suggestion-stats.service';
 import { uniqueIds } from './unique-ids';
@@ -109,12 +108,6 @@ const composeCandidate = (
   documentNumber: entry.documentNumber,
   expectedDocumentNumber: null,
 });
-
-/** The form gives the lines of a pair back with the debit first; a reversal keeps the credit first. */
-const inFormOrder = (entry: TAmendEntry): TAmendEntry =>
-  entry.inputMode === EJournalEntryInputMode.Pair
-    ? { ...entry, lines: putPairsInOrder(entry.lines) }
-    : entry;
 
 /**
  * "Sửa" and "Hủy" of a posted entry (UC 4.5, data-design 5.4 and 5.5), each inside
