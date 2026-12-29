@@ -42,12 +42,15 @@ interface IEditDepartmentDialogProps {
 
 interface IEditDepartmentFormProps extends Omit<IEditDepartmentDialogProps, 'isOpen'> {
   options: IDepartmentFormOptions;
+  /** MSG-CHUNG-10, learnt by reading the options again behind the form. */
+  removedText: string | undefined;
 }
 
 /** Lives only while the dialog is open, and what was typed with it. */
 const EditDepartmentForm = ({
   department,
   options,
+  removedText,
   onClose,
   onSaved,
 }: IEditDepartmentFormProps) => {
@@ -62,6 +65,7 @@ const EditDepartmentForm = ({
   const { showSaved } = useDepartmentToast();
   const head = useWatch({ control: form.control, name: 'headEmployeeId' });
   const refusals = useDepartmentErrors(form, error);
+  const refusedText = refusals.saveErrorText ?? removedText;
 
   // Saved: a toast names the department (Figma 824:14157). Refused: the sentences of UC 4.7.
   const handleSave = (input: TDepartmentFormInput): void =>
@@ -85,8 +89,8 @@ const EditDepartmentForm = ({
           {t('form.editDescription', { name: department.name, company })}
         </DialogDescription>
       </DialogHeader>
-      {refusals.saveErrorText ? (
-        <Callout className={styles.wrapText} title={refusals.saveErrorText} tone="destructive" />
+      {refusedText ? (
+        <Callout className={styles.wrapText} title={refusedText} tone="destructive" />
       ) : null}
       <DepartmentFormFields
         isCodeLocked
@@ -119,7 +123,15 @@ const EditDepartmentContent = ({
   const removedText = useDepartmentRemovedText()(error);
 
   // Read once, they stay: reading them again must not take away what was typed.
-  if (options) return <EditDepartmentForm department={department} options={options} {...props} />;
+  if (options)
+    return (
+      <EditDepartmentForm
+        department={department}
+        options={options}
+        removedText={removedText}
+        {...props}
+      />
+    );
   if (removedText) {
     return (
       <>

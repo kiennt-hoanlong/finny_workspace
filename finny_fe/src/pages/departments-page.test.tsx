@@ -397,7 +397,7 @@ describe('department page, UC 4.7 as specified', () => {
       expect(screen.getByRole('table')).toBeInTheDocument();
     });
 
-    it('US-07 R72 keeps the form when what it chooses from is read again', async () => {
+    it('US-07 R72 says so over the form, which stays, when what it chooses from is read again', async () => {
       const queryClient = renderPage('?department=d-qc');
       await findRows();
       await press('Sửa');
@@ -412,7 +412,24 @@ describe('department page, UC 4.7 as specified', () => {
       await queryClient.refetchQueries({ queryKey: ['departments', 'detail'] });
 
       expect(read).toHaveBeenCalled();
+      expect(await screen.findByText(REMOVED_TEXT)).toBeInTheDocument();
       expect(screen.getByLabelText('Tên phòng ban')).toHaveValue('Bộ phận QC 2');
+    });
+
+    it('US-07 R72 says so when "Sửa" is pressed again, its choices read before', async () => {
+      renderPage('?department=d-qc');
+      await findRows();
+      await press('Sửa');
+      await screen.findByLabelText('Tên phòng ban');
+      await press('Hủy');
+      server.use(
+        http.get('*/api/backend/departments/:id/form-options', () =>
+          HttpResponse.json(REMOVED, { status: 409 }),
+        ),
+      );
+      await press('Sửa');
+
+      expect(await screen.findByText(REMOVED_TEXT)).toBeInTheDocument();
     });
 
     it('US-07 R72 names who and when over "Sửa phòng ban", and keeps what was typed', async () => {

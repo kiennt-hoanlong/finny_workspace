@@ -269,6 +269,11 @@ Coverage của phần bổ sung TASK-1359 (H52 đến H60, E36 đến E60, R38 �
 | R82 | MSG-CHUNG-10, mục 6 dòng 7 | Người khác xóa hồ sơ NV020 sau khi mình mở trang; mình bấm Lưu ở "Sửa", ghi nhận và hủy nghỉ việc, làm việc lại và hủy làm việc lại, Xóa. Làm lại khi hồ sơ bị xóa giữa lúc kiểm và lúc ghi; khi người xóa không còn vai trò tại pháp nhân (phần này chỉ kiểm ở test frontend). Kiểm: e2e (`employees.e2e-spec.ts`), test frontend (`employee-pages.test.tsx`) | Không lưu gì; "Hồ sơ nhân viên NV020 đã được <họ tên>, <vai trò>, xóa lúc <hh:mm dd/mm/yyyy>. Hãy tải lại trang", không có vai trò thì bỏ phần vai trò; hộp Sửa giữ nguyên chữ đã gõ; Xóa thì câu hiện ngay trên trang | PASS |
 | R83 | MSG-CHUNG-10, phân quyền | Xóa hồ sơ của pháp nhân khác, đang có rồi đã xóa; xóa mã định danh chưa từng có. Kiểm: e2e (`employees.e2e-spec.ts`) | Không tìm thấy; không lộ là hồ sơ từng tồn tại | PASS |
 
+## Ảnh chụp của phần MSG-CHUNG-10, chạy 2026-12-29
+
+- artifacts/R82-buoc-1-luu-ho-so-da-bi-xoa.png: R82, bấm Lưu khi người khác vừa xóa hồ sơ; chức danh đang gõ còn nguyên.
+- artifacts/R82-buoc-2-bam-xoa.png: R82, bấm Xóa, câu báo hiện ngay trên trang.
+
 ## Ảnh chụp của phần TASK-1358, chạy 2026-12-25
 
 - artifacts/H84-buoc-1-20-moc.png, artifacts/H84-buoc-2-het-moc.png: H84, 20 mốc kèm nút Xem thêm, rồi đủ 45 mốc và nút ẩn.
