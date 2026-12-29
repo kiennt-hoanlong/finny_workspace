@@ -7,6 +7,7 @@ import {
   ECompanyRole,
   EExchangeRateType,
   EJournalAttachmentPurpose,
+  EJournalEntryInputMode,
   EJournalEntryStatus,
   EJournalIssueCode,
   EMisaEntryAction,
@@ -14,6 +15,7 @@ import {
   EMisaEntryState,
   EPermissionAction,
   EStoredFilePurpose,
+  IEditMisaEntryInput,
   IJournalEntry,
   IJournalEntryLineInput,
   IMisaEntryDetail,
@@ -130,6 +132,43 @@ describe('MISA version of the entries (e2e)', () => {
     const reply = await misa(clerk).edit(detail.entry.id, editOf(detail, over));
     expect(reply.status).toBe(200);
     return misaEntryDetailSchema.parse(reply.data);
+  };
+
+  /** Turned around on 05/02/2027, on the strength of one file. Answers the reversal. */
+  const reverse = async (id: string): Promise<IMisaEntryDetail> => {
+    const basis = await storeEvidence(app, books.company.id, chief.userId);
+    await original().reverse(id, basis.id);
+    const reversal = await app.prisma.journalEntry.findFirstOrThrow({
+      where: { reversesEntryId: id },
+      select: { id: true },
+    });
+    return read(reversal.id);
+  };
+
+  /** As the web sends an entry: a pair by its debit, then its credit, and the files undescribed. */
+  const asTheFormSends = (
+    detail: IMisaEntryDetail,
+    over: Parameters<typeof editOf>[1] = {},
+  ): IEditMisaEntryInput => {
+    const input = editOf(detail);
+    const { inputMode, lines, attachments } = input.entry;
+    const isPair = inputMode === EJournalEntryInputMode.Pair;
+    return {
+      ...input,
+      entry: {
+        ...input.entry,
+        lines: isPair
+          ? [...lines].sort((a, b) => (a.pairNo ?? 0) - (b.pairNo ?? 0) || b.debit - a.debit)
+          : lines,
+        attachments: attachments.map(({ storedFileId }) => ({
+          storedFileId,
+          purpose: EJournalAttachmentPurpose.Evidence,
+          fileCategory: null,
+          note: null,
+        })),
+        ...over,
+      },
+    };
   };
 
   /** A refusal that names the entry, the deputy, their role, and when they got there first. */
@@ -955,11 +994,7 @@ describe('MISA version of the entries (e2e)', () => {
     it('goes on through a reversal: the original, then its reversal beside it', async () => {
       const entry = await post(consultingLines(books));
       await markClosed(entry.id);
-      const basis = await storeEvidence(app, books.company.id, chief.userId);
-      await original().reverse(entry.id, basis.id);
-      const reversal = await app.prisma.journalEntry.findFirstOrThrow({
-        where: { reversesEntryId: entry.id },
-      });
+      const reversal = await reverse(entry.id);
 
       const detail = await read(entry.id);
       expect(detail).toMatchObject({
@@ -987,7 +1022,7 @@ describe('MISA version of the entries (e2e)', () => {
         EJournalIssueCode.LineAccountManualBlocked,
       ]);
       await edit(detail, { description: 'Sửa bút toán đã đảo' });
-      const edited = await edit(await read(reversal.id), {
+      const edited = await edit(reversal, {
         description: 'Sửa bút toán đảo',
         ...onVat({ credit: 1_000_000 }),
       });
@@ -996,6 +1031,71 @@ describe('MISA version of the entries (e2e)', () => {
         description: 'Sửa bút toán đảo',
         totalAmount: 1_000_000,
       });
+    });
+
+    it.each([EJournalEntryInputMode.Line, EJournalEntryInputMode.Pair])(
+      'has nothing to save on a reversal sent back as the form holds it (%s)',
+      async (inputMode) => {
+        const pairNo = inputMode === EJournalEntryInputMode.Pair ? 1 : null;
+        const lines = paymentLines(books).map((line) => ({ ...line, pairNo }));
+        const { id } = await post(lines, { inputMode });
+        const reversal = await reverse(id);
+
+        const same = await misa().edit(reversal.entry.id, asTheFormSends(reversal));
+
+        expect([same.status, same.code]).toEqual([422, EApiErrorCode.JournalEntryNoChange]);
+        expect(await read(reversal.entry.id)).toEqual(reversal);
+      },
+    );
+
+    it('keeps what the files of a reversal were attached for', async () => {
+      const reversal = await reverse((await post(consultingLines(books))).id);
+
+      const reply = await misa().edit(
+        reversal.entry.id,
+        asTheFormSends(reversal, { description: 'Đảo theo biên bản số 12' }),
+      );
+
+      expect(reply.status).toBe(200);
+      const { entry } = misaEntryDetailSchema.parse(reply.data);
+      expect(entry.description).toBe('Đảo theo biên bản số 12');
+      expect(entry.attachments.map(({ purpose }) => purpose)).toEqual([
+        EJournalAttachmentPurpose.ReversalBasis,
+      ]);
+    });
+
+    it('keeps a due date that was before the document date, until one of the two changes (9j)', async () => {
+      const dueOn = <TLine extends { partnerId?: string | null }>(lines: TLine[], day: string) =>
+        lines.map((line) => ({ ...line, dueDate: line.partnerId ? day : null }));
+      const invoice = await post(dueOn(consultingLines(books), '2027-01-15'));
+      const reversal = await reverse(invoice.id);
+      const refusalOf = async (
+        detail: IMisaEntryDetail,
+        over: Parameters<typeof editOf>[1],
+      ): Promise<unknown> => {
+        const reply = await misa().edit(detail.entry.id, asTheFormSends(detail, over));
+        expect([reply.status, reply.code]).toEqual([422, EApiErrorCode.JournalEntryPostBlocked]);
+        return issuesRefusalSchema.parse(reply.body).details;
+      };
+      const dueTooEarly = [
+        {
+          code: EJournalIssueCode.LineDueDateBeforeDocumentDate,
+          severity: 'ERROR',
+          lineNo: 3,
+          field: 'dueDate',
+        },
+      ];
+
+      const edited = await edit(reversal, { description: 'Đảo theo biên bản số 12' });
+      expect(edited.entry).toMatchObject({ documentDate: '2027-02-05' });
+      expect(edited.entry.lines.map(({ dueDate }) => dueDate)).toEqual([null, null, '2027-01-15']);
+      expect(
+        await refusalOf(edited, { lines: dueOn(editOf(edited).entry.lines, '2027-01-20') }),
+      ).toEqual(dueTooEarly);
+      // The invoice was due after its day: moved past it, the day is what makes it wrong.
+      expect(await refusalOf(await read(invoice.id), { documentDate: '2027-01-20' })).toEqual(
+        dueTooEarly,
+      );
     });
   });
 

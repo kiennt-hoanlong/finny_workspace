@@ -1,4 +1,7 @@
+import { isDeepStrictEqual } from 'node:util';
+import { EJournalEntryInputMode } from '@finny/shared';
 import { Prisma } from '@prisma/client';
+import { isSameContent } from './journal-entry-checksum.rules';
 import { DETAIL_SELECT, TDetailRow } from './journal-entry-read.service';
 import {
   composeEntrySnapshot,
@@ -7,6 +10,7 @@ import {
   toEntryInput,
 } from './journal-entry-saved';
 import { ENTRY_VIEW_SELECT, LINE_VIEW_SELECT, USER_REF } from './journal-entry.view';
+import { putPairsInOrder } from './misa-version-edit.rules';
 
 /** What the marks of an entry come from (`readMisaMarks`), and what a write checks. */
 const MARKS_SELECT = {
@@ -195,6 +199,16 @@ export const toMisaFiles = ({ attachments }: Pick<TMisaSavedEntry, 'attachments'
       note,
     }))
     .sort((a, b) => a.storedFileId.localeCompare(b.storedFileId));
+
+const inFormOrder = (entry: TMisaSavedEntry): TMisaSavedEntry =>
+  entry.inputMode === EJournalEntryInputMode.Pair
+    ? { ...entry, lines: putPairsInOrder(entry.lines) }
+    : entry;
+
+/** Whether an entry says the same after a write as before it (UC 4.5, 3b). */
+export const isSameMisaContent = (before: TMisaSavedEntry, after: TMisaSavedEntry): boolean =>
+  isSameContent(inFormOrder(before), inFormOrder(after)) &&
+  isDeepStrictEqual(toMisaFiles(before), toMisaFiles(after));
 
 /** What the audit log keeps of the content (FIN-21 QT-02). */
 export const composeMisaSnapshot = (entry: TMisaSavedEntry): Record<string, unknown> => ({

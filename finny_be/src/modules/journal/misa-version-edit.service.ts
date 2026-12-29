@@ -6,11 +6,12 @@ import { EmployeePostingNameService } from './employee-posting-name.service';
 import { JournalDraftWriterService, toLineColumns } from './journal-draft-writer.service';
 import { IPreparedEntry, JournalEntryCheckService } from './journal-entry-check.service';
 import { planLineChanges } from './journal-entry-draft.rules';
-import { toSavedBookRates, toSavedReferences } from './journal-entry-saved';
+import { toEntryInput, toSavedBookRates, toSavedReferences } from './journal-entry-saved';
 import { journalEntryErrors } from './journal-entry.errors';
 import { LedgerCatalogService } from './ledger-catalog.service';
 import { IMisaTarget, REOPENED, TMisaSavedEntry, toMisaSavedEntry } from './misa-version-content';
-import { findMisaIssues, originalChangesOf } from './misa-version.rules';
+import { findKeptEarlyDueLines, findMisaIssues } from './misa-version-edit.rules';
+import { originalChangesOf } from './misa-version.rules';
 import { uniqueIds } from './unique-ids';
 
 type TTx = Prisma.TransactionClient;
@@ -101,6 +102,7 @@ export class MisaVersionEditService {
       documentTypeId: prepared.header.documentTypeId,
       documentType: prepared.voucherType,
       savedDocumentTypeId: before.documentTypeId,
+      keptEarlyDueLines: findKeptEarlyDueLines(prepared.lines, toEntryInput(before)),
     });
     if (issues.length > 0) {
       throw journalEntryErrors.postBlocked(issues);
@@ -174,7 +176,10 @@ export class MisaVersionEditService {
     });
   }
 
-  /** The files sent, each still by whoever attached it; a new one is a file of the caller. */
+  /**
+   * The files sent. One the entry already has stays as it was attached: the form sends them all as
+   * evidence, the basis of a reversal too. A new one is a file of the caller.
+   */
   private async writeFiles(
     tx: TTx,
     { row: { id, companyId }, actor }: IMisaTarget,
@@ -193,8 +198,9 @@ export class MisaVersionEditService {
     );
     await tx.misaVersionAttachment.deleteMany({ where: { journalEntryId: id } });
     await tx.misaVersionAttachment.createMany({
-      data: inputs.map(({ storedFileId, purpose, fileCategory, note }) => {
-        const kept = old.get(storedFileId);
+      data: inputs.map((input) => {
+        const kept = old.get(input.storedFileId);
+        const { storedFileId, purpose, fileCategory, note } = kept ?? input;
         return {
           journalEntryId: id,
           storedFileId,
