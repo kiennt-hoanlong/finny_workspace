@@ -191,6 +191,42 @@ describe('The name of an employee after their account is renamed (e2e)', () => {
     await app.close();
   });
 
+  it('US-09 H104 shows the new code of an employee on an entry posted under the old one (QT-21 a)', async () => {
+    await allow(app, CompanyRole.HR, [
+      [Fin01Hr, View],
+      [Fin01Hr, Update],
+    ]);
+    const hr = await registerAt(app, books.company, [CompanyRole.HR]);
+    const entry = await save(true);
+    const { departmentId, updatedAt } = await recordOf(person.id, books.company.id);
+
+    const changed = await app.api.patch(`/employees/${recordId}`, {
+      token: hr.accessToken,
+      companyId: hr.companyId,
+      body: {
+        code: 'NV99',
+        fullName: FIRST,
+        userId: person.id,
+        departmentId,
+        jobTitle: null,
+        managerId: null,
+        citizenId: '001190012345',
+        hireDate: null,
+        updatedAt: updatedAt.toISOString(),
+      },
+    });
+
+    expect(changed.status).toBe(200);
+    const { data } = await journalApi(app.api, chief).read(entry.id);
+    const [line] = journalEntryDetailSchema.parse(data).lines;
+    expect(line?.employee).toMatchObject({ code: 'NV99', name: FIRST });
+    const ledger = await app.api.get(
+      `/ledger/accounts/${books.accounts.expense.id}?from=2027-01-01&to=2027-02-28`,
+      { token: chief.token, companyId: chief.companyId },
+    );
+    expect(accountLedgerSchema.parse(ledger.data).lines[0]?.employee?.code).toBe('NV99');
+  });
+
   it('H63 reaches every linked record, at whatever company and whatever its state, with a line each, and no other', async () => {
     const other = await createCompany(app);
     await createEmployee(app, person.id, other.id, EmployeeStatus.RESIGNED);

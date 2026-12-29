@@ -26,6 +26,20 @@ describe('formatEmployeeHistoryEntry', () => {
     });
   });
 
+  it('names a change of the code (H103)', () => {
+    const entry = composeHistoryEntry({
+      change: ERecordHistoryChange.Updated,
+      field: ERecordHistoryField.Code,
+      before: 'NV012',
+      after: 'NV99',
+    });
+    expect(formatEmployeeHistoryEntry(entry, t)).toEqual({
+      change: 'Mã nhân viên',
+      before: 'NV012',
+      after: 'NV99',
+    });
+  });
+
   it('leaves a masked number and a text as they come', () => {
     const entry = composeHistoryEntry({
       change: ERecordHistoryChange.Updated,
