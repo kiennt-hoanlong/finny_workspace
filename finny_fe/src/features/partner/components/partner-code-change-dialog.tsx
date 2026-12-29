@@ -9,7 +9,7 @@ import { useTranslation } from 'react-i18next';
 
 import { LeaveFormQuestion } from '@/features/approval';
 import { getCompanyShortName, useSessionQuery } from '@/features/auth';
-import { useHoldEscape } from '@/lib';
+import { useFocusAfterSend, useHoldEscape } from '@/lib';
 import {
   Button,
   Callout,
@@ -57,6 +57,7 @@ export const PartnerCodeChangeDialog = ({
     onDismiss,
   });
   useHoldEscape(isSending);
+  useFocusAfterSend(isSending);
   const activeCompany = useSessionQuery().data?.activeCompany;
   const { data: preview } = usePartnerCodeChangePreviewQuery({ enabled: true });
   const {

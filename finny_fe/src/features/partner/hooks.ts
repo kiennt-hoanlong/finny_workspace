@@ -19,6 +19,10 @@ import {
   partnerMergeSuggestionKeys,
 } from './queries';
 
+import type { ISavedPartner, IUpdatePartnerInput } from '@finny/shared';
+
+import type { IUpdateVariables } from './types';
+
 /** Someone, or the user in another tab, saved the partner first. */
 const CHANGED_CODES = [
   EApiErrorCode.RecordChanged,
@@ -28,13 +32,22 @@ const CHANGED_CODES = [
 
 export const usePartnerQuery = (id: string) => useQuery(partnerDetailOptions(id));
 
-export const useUpdatePartnerMutation = () => {
+/**
+ * `onDone` runs once the partner is saved and what changed with it is read again. Like the `onDone`
+ * of every write of this feature, it lives here rather than in `mutate`, whose callbacks TanStack
+ * drops once the component is gone: a save goes on after its form was left, and tells that it is
+ * done all the same (FIN-01 mục 6 dòng 19 g). It leads to another page only while the component is
+ * still there (`useIsMounted`).
+ */
+export const useUpdatePartnerMutation = (
+  onDone?: (saved: ISavedPartner, sent: IUpdateVariables<IUpdatePartnerInput>) => void,
+) => {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: updatePartner,
     // Every change looks for duplicates again (merge suggestions), and the terms of the partner
     // are what a company that saved none applies.
-    onSuccess: async (saved) => {
+    onSuccess: async (saved, sent) => {
       const partner = partnerOfSave(saved);
       queryClient.setQueryData(partnerKeys.detail(partner.id), partner);
       await Promise.all(
@@ -45,15 +58,18 @@ export const useUpdatePartnerMutation = () => {
           partnerKeys.companySettings(partner.id),
         ].map(async (queryKey) => queryClient.invalidateQueries({ queryKey })),
       );
+      onDone?.(saved, sent);
     },
-    // The partner was saved since the page read it, and nothing was saved now: it is read again, so
-    // the pages show that save. The edit form keeps the version it was filled from, so its save is
-    // refused until the page is reloaded, as the message asks. A partner merged or deleted since is
-    // for the page to read again: its new state would take the place of the form and its message.
+    // The partner may no longer be what the cache holds: the next page to open it reads it again.
+    // One saved since the page read it is read again at once, so that the pages show that save: the
+    // edit form keeps the version it was filled from, so its save is refused until the page is
+    // reloaded, as the message asks. Not so after any other failure: a partner merged or deleted
+    // since would take the place of the form and of its message.
     onError: (error, { id }) => {
-      if (hasErrorCode(error, ...CHANGED_CODES)) {
-        void queryClient.invalidateQueries({ queryKey: partnerKeys.detail(id) });
-      }
+      void queryClient.invalidateQueries({
+        queryKey: partnerKeys.detail(id),
+        refetchType: hasErrorCode(error, ...CHANGED_CODES) ? 'active' : 'none',
+      });
     },
   });
 };

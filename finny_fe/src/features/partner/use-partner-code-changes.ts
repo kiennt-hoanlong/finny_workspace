@@ -15,7 +15,9 @@ import {
   pendingPartnerCodeChangeOptions,
 } from './queries';
 
-import type { IPartnerCodeChange } from '@finny/shared';
+import type { IApprovePartnerCodeChangeInput, IPartnerCodeChange } from '@finny/shared';
+
+import type { IUpdateVariables } from './types';
 
 /** The request page (design 4.10), by the id the link in the notice carries. */
 export const usePartnerCodeChangeQuery = (id: string) =>
@@ -42,9 +44,11 @@ export const usePartnerCodeChangesWaitingForMeQuery = () =>
  * command or by someone else's. So is the list of requests waiting for the caller, which a
  * decision empties of the request. A failed command reads the requests again too: the request was
  * decided meanwhile (`PARTNER_CODE_CHANGE_DECIDED`), or is no longer the caller's to decide.
+ * `onDone` comes last, even once the page was left (`useUpdatePartnerMutation`).
  */
 const useCodeChangeCommand = <TVariables>(
   mutationFn: (variables: TVariables) => Promise<IPartnerCodeChange>,
+  onDone?: (change: IPartnerCodeChange, sent: TVariables) => void,
 ) => {
   const queryClient = useQueryClient();
   return useMutation({
@@ -57,7 +61,10 @@ const useCodeChangeCommand = <TVariables>(
       await queryClient.invalidateQueries({ queryKey: partnerCodeChangeKeys.waitingForMe() });
     },
     onError: async () => queryClient.invalidateQueries({ queryKey: partnerCodeChangeKeys.all }),
-    onSettled: async () => queryClient.invalidateQueries({ queryKey: partnerKeys.all }),
+    onSettled: async (change, _error, sent) => {
+      await queryClient.invalidateQueries({ queryKey: partnerKeys.all });
+      if (change) onDone?.(change, sent);
+    },
   });
 };
 
@@ -66,12 +73,16 @@ export const useCreatePartnerCodeChangeMutation = () =>
   useCodeChangeCommand(createPartnerCodeChange);
 
 /** "Duyệt". After the last step, `data.misaCompanies` gives the MISA reminder (QT-25 d). */
-export const useApprovePartnerCodeChangeMutation = () =>
-  useCodeChangeCommand(approvePartnerCodeChange);
+export const useApprovePartnerCodeChangeMutation = (
+  onDone?: (
+    change: IPartnerCodeChange,
+    sent: IUpdateVariables<IApprovePartnerCodeChangeInput>,
+  ) => void,
+) => useCodeChangeCommand(approvePartnerCodeChange, onDone);
 
 /** "Từ chối", with the reason: the request closes and the code stays. */
-export const useRejectPartnerCodeChangeMutation = () =>
-  useCodeChangeCommand(rejectPartnerCodeChange);
+export const useRejectPartnerCodeChangeMutation = (onDone?: (change: IPartnerCodeChange) => void) =>
+  useCodeChangeCommand(rejectPartnerCodeChange, onDone);
 
 /** "Rút yêu cầu": only the submitter, while the request waits. */
 export const useWithdrawPartnerCodeChangeMutation = () =>

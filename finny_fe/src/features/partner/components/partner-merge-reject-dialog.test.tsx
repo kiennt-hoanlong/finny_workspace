@@ -124,6 +124,19 @@ describe('PartnerMergeRejectDialog', () => {
     expect(onReject).toHaveBeenCalledOnce();
   });
 
+  it('drops why the rejection failed once it asks for the reason itself', async () => {
+    renderWithProviders(<FailingDialog />);
+    await userEvent.type(screen.getByLabelText('Reason'), 'Two companies, one trading name');
+    await userEvent.click(screen.getByRole('button', { name: REJECT }));
+    expect(await screen.findByText('Something went wrong. Please try again.')).toBeInTheDocument();
+
+    await userEvent.clear(screen.getByLabelText('Reason'));
+    await userEvent.click(screen.getByRole('button', { name: REJECT }));
+
+    expect(await screen.findByText('Reason is missing. Enter Reason')).toBeInTheDocument();
+    expect(screen.queryByText('Something went wrong. Please try again.')).not.toBeInTheDocument();
+  });
+
   it('moves the focus to why the rejection failed as it shows, the button being held', async () => {
     renderWithProviders(<FailingDialog />);
     await userEvent.type(screen.getByLabelText('Reason'), 'Two companies, one trading name');

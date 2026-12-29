@@ -159,6 +159,7 @@ const PartnerMergeSuggestionView = ({ suggestion }: IPartnerMergeSuggestionViewP
           mergedCode={decide.mergedCode}
           needsVerification={identityMismatches.length > 0}
           onConfirm={decide.confirm}
+          onInvalid={decide.clearError}
           onReject={decide.openReject}
         />
       ) : null}
