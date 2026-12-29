@@ -56,7 +56,7 @@ export const RehireDialog = ({
   onSaved,
 }: IRehireDialogProps) => {
   const { t } = useTranslation('employee');
-  const refusal = useRefusalText();
+  const refusal = useRefusalText({ isForm: true });
   const save = useSaveRehireMutation();
   const form = useForm<TRehireFormValues, unknown, TRehireFormInput>({
     resolver: zodResolver(composeRehireFormSchema(employee.isErased)),
@@ -188,7 +188,7 @@ export const RehireDialog = ({
             {t('action.cancel')}
           </Button>
           <Button disabled={save.isPending} type="submit">
-            {t('action.save')}
+            {save.isPending ? t('action.saving') : t('action.save')}
           </Button>
         </DialogFooter>
       </form>

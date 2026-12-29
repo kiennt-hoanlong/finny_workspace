@@ -43,6 +43,7 @@
     "isHrDepartment": "This is the HR department",
     "isHrDepartmentHint": "The head of this department confirms payroll account change requests. At most one department a company carries this mark",
     "save": "Save",
+    "saving": "Saving…",
     "cancel": "Cancel",
     "error": {
       "codeTaken": "Department code {{code}} already exists at {{company}}. Enter another department code",
@@ -56,6 +57,7 @@
     }
   },
   "delete": {
+    "no": "No",
     "title": "Delete department",
     "confirm": "Delete department {{name}}? This cannot be undone"
   },

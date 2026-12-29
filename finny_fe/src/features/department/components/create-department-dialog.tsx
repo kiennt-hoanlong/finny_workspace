@@ -89,7 +89,7 @@ const CreateDepartmentForm = ({
             {t('form.cancel')}
           </Button>
           <Button disabled={isPending} type="submit">
-            {t('form.save')}
+            {isPending ? t('form.saving') : t('form.save')}
           </Button>
         </DialogFooter>
       </form>

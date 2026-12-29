@@ -56,7 +56,7 @@ export const PayrollRequestDialog = ({
   onSent,
 }: IPayrollRequestDialogProps) => {
   const { t, i18n } = useTranslation('payrollRequest');
-  const refusal = usePayrollRefusalText(block.companyName);
+  const refusal = usePayrollRefusalText(block.companyName, { isForm: true });
   const send = usePayrollRequestSend({ employeeId: block.employeeId, kind, onSent });
   const form = useForm<TPayrollRequestFormValues>({
     resolver: zodResolver(composePayrollRequestFormSchema(kind)),

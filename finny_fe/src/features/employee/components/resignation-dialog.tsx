@@ -52,7 +52,7 @@ export const ResignationDialog = ({
   onSaved,
 }: IResignationDialogProps) => {
   const { t } = useTranslation('employee');
-  const refusal = useRefusalText();
+  const refusal = useRefusalText({ isForm: true });
   const warned = useWarnedSave();
   const save = useSaveResignationMutation();
   const form = useForm<TResignationFormValues>({
@@ -147,11 +147,11 @@ export const ResignationDialog = ({
           </Button>
           {warned.warning ? (
             <Button disabled={save.isPending} onClick={submit(warned.accept)} type="button">
-              {t('action.saveAnyway')}
+              {save.isPending ? t('action.saving') : t('action.saveAnyway')}
             </Button>
           ) : (
             <Button disabled={save.isPending} type="submit">
-              {t('action.save')}
+              {save.isPending ? t('action.saving') : t('action.save')}
             </Button>
           )}
         </DialogFooter>

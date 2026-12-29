@@ -56,7 +56,7 @@ const EditCompanyForm = ({ company, options, onClose }: IEditCompanyFormProps) =
             {t('form.cancel')}
           </Button>
           <Button disabled={edit.isSaving} type="submit">
-            {t('form.save')}
+            {edit.isSaving ? t('form.saving') : t('form.save')}
           </Button>
         </DialogFooter>
       </form>
