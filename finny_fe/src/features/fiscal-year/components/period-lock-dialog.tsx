@@ -4,7 +4,7 @@ import { useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 
 import { ReadGateDialog } from '@/features/approval';
-import { hasErrorCode, isFailedMidway, useKeptRead } from '@/lib';
+import { hasErrorCode, isFailedMidway, useFocusAfterSend, useKeptRead } from '@/lib';
 import {
   Button,
   Callout,
@@ -96,6 +96,7 @@ const PeriodLockForm = ({
       },
     );
   });
+  useFocusAfterSend(lock.isPending);
 
   return (
     <Dialog open className={styles.dialog} onOpenChange={onClose}>

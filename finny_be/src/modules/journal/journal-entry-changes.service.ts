@@ -1,12 +1,19 @@
-import { EJournalEntryStatus } from '@finny/shared';
+import { EAuditAction, EAuditObjectType, ECompanyRole, EJournalEntryStatus } from '@finny/shared';
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { AppException } from '../../common/exceptions/app.exception';
 import { PermissionsService } from '../access-control/permissions.service';
-import { describeChangeActor } from '../audit-log/change-actor';
+import { AuditLogService } from '../audit-log/audit-log.service';
 import { journalEntryErrors } from './journal-entry.errors';
 
 type TTx = Prisma.TransactionClient;
+
+/** What changes an entry of the books, as the log names it. */
+const CORRECTIONS: readonly EAuditAction[] = [
+  EAuditAction.AmendPosted,
+  EAuditAction.Cancel,
+  EAuditAction.Reverse,
+];
 
 /** An entry as the correction that asks finds it, under its lock when it writes. */
 export interface ICorrectedEntry {
@@ -23,7 +30,10 @@ export interface ICorrectedEntry {
  */
 @Injectable()
 export class JournalEntryChangesService {
-  constructor(private readonly permissions: PermissionsService) {}
+  constructor(
+    private readonly auditLog: AuditLogService,
+    private readonly permissions: PermissionsService,
+  ) {}
 
   /**
    * A reversed or cancelled entry is refused at any version: whoever asks to correct it read it
@@ -56,11 +66,30 @@ export class JournalEntryChangesService {
     if (updatedBy.id === actorId) {
       return journalEntryErrors.changedByYou([number, updatedAt.toISOString()]);
     }
-    const mentions = await describeChangeActor(
-      { occurredAt: updatedAt, actorId: updatedBy.id, actorName: updatedBy.name, before: null },
-      updatedAt,
-      (userId) => this.permissions.findRolesAt(tx, userId, companyId),
-    );
-    return journalEntryErrors.changed([number, ...mentions]);
+    const role = await this.findRoleOfChange(tx, { id, companyId, updatedAt });
+    return journalEntryErrors.changed([
+      number,
+      updatedBy.name,
+      role ?? '',
+      updatedAt.toISOString(),
+    ]);
+  }
+
+  /**
+   * The role the last correction was made by. Its line is written after the row it tells of: an older
+   * one is of an earlier change, and a file added or taken off since has no line under the entry.
+   */
+  private async findRoleOfChange(
+    tx: TTx,
+    { id, companyId, updatedAt }: { id: string; companyId: string; updatedAt: Date },
+  ): Promise<ECompanyRole | null> {
+    const line = await this.auditLog.findLastChange(tx, {
+      objectType: EAuditObjectType.JournalEntry,
+      objectId: id,
+      companyId,
+      actions: CORRECTIONS,
+      match: { occurredAt: { gte: updatedAt } },
+    });
+    return line && this.permissions.findRoleOfChange(tx, line);
   }
 }

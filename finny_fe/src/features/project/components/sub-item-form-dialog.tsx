@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { ChoiceReadNotice, LeaveFormQuestion } from '@/features/approval';
-import { getStandingRefusal, useFormLeave, useKeptRead } from '@/lib';
+import { getStandingRefusal, useFocusAfterSend, useFormLeave, useKeptRead } from '@/lib';
 import {
   Button,
   Callout,
@@ -63,6 +63,7 @@ export const SubItemFormDialog = ({
 
   const refusal = serverField === null ? getStandingRefusal(form.formState, save.error) : null;
   const leaving = useFormLeave({ isDirty, onClose });
+  useFocusAfterSend(save.isPending);
   const errorOf = (field: keyof ISubItemFormValues): string | undefined => {
     const message = errors[field]?.message;
     if (message) return t(message);

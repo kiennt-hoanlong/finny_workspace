@@ -13,6 +13,9 @@ export const departmentRefusal = {
       EApiErrorCode.DepartmentChanged,
       'Someone else changed this department. Reload the page.',
     ),
+  /** MSG-CHUNG-10. */
+  removed: (mentions: string[]) =>
+    conflict(EApiErrorCode.DepartmentRemoved, 'The department was deleted', mentions),
   hasActiveChildren: () =>
     conflict(EApiErrorCode.DepartmentHasActiveChildren, 'The department has active children'),
   hasStaff: (name: string, details: TDepartmentStaffIssue[]) =>

@@ -6,7 +6,7 @@ import { useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 
 import { ApprovalSendDialog, ApprovalTextField, LeaveFormQuestion } from '@/features/approval';
-import { hasErrorCode, useFormLeave } from '@/lib';
+import { hasErrorCode, useFocusAfterSend, useFormLeave } from '@/lib';
 import {
   Button,
   Callout,
@@ -93,6 +93,7 @@ export const ParameterDialog = ({
     showToast(t('setting.toast.changed', { name, value: form.getValues('value') }));
     onDone();
   });
+  useFocusAfterSend(change.isPending);
   const rangeText = t(`error.CONTROL_VALUE_OUT_OF_RANGE.${setting.key}`);
   const valueError =
     form.formState.errors.value || hasErrorCode(change.error, EApiErrorCode.ControlValueOutOfRange)

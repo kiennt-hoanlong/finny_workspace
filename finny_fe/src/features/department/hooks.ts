@@ -24,8 +24,9 @@ import {
 } from './queries';
 import { departmentPageSearchParams } from './search-params';
 import { describeStaffLeft } from './staff-refusal';
+import { useDepartmentRemovedText } from './use-department-removed-text';
 
-import type { IDepartment, IDepartmentTreeRow } from '@finny/shared';
+import type { IDepartment, IDepartmentSaved, IDepartmentTreeRow } from '@finny/shared';
 
 import type { IHistoryRange } from '@/lib';
 
@@ -102,9 +103,17 @@ export const useDepartmentToast = () => {
   const { t } = useTranslation(['department', 'common']);
   const { t: tDepartment } = useTranslation('department');
   const { showToast } = useToast();
+  const removedText = useDepartmentRemovedText();
   return {
     showDone: (key: string, { code }: Pick<IDepartment, 'code'>): void =>
       showToast(t(key, { ns: 'department', code })),
+    // 3e: the administrators are named only once they were told.
+    showSaved: ({ code, isHeadWithoutRoleReported }: IDepartmentSaved): void =>
+      showToast(
+        tDepartment('toast.saved', { code }),
+        'success',
+        isHeadWithoutRoleReported ? tDepartment('toast.headWithoutRole') : undefined,
+      ),
     showRefusal: (error: unknown): void => {
       // 5c: the employees and the head on a line each.
       const [staff, head] = describeStaffLeft(error, tDepartment);
@@ -113,7 +122,7 @@ export const useDepartmentToast = () => {
         return;
       }
       const { key, ns, parent } = getDepartmentRefusalText(error);
-      showToast(t(key, { ns, parent }), 'destructive');
+      showToast(removedText(error) ?? t(key, { ns, parent }), 'destructive');
     },
   };
 };

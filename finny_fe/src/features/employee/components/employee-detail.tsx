@@ -53,6 +53,9 @@ export const EmployeeDetail = ({ employee, onDeleted, initialNotice }: IEmployee
   const [tab, setTab] = useState(GENERAL_TAB);
   const revealed = useRevealedNumbers(employee.id);
   const deletion = useEmployeeDelete(employee.id, () => onDeleted(employee.code));
+  const deleteRefusal = refusal(deletion.error);
+  // The question shows a refusal of its own answer; without one, the page does.
+  const isRefusedAtOnce = deletion.question === null && deletion.blocked.length === 0;
 
   return (
     <>
@@ -67,6 +70,7 @@ export const EmployeeDetail = ({ employee, onDeleted, initialNotice }: IEmployee
           onDelete={deletion.start}
           onOpen={(next) => {
             setNotice(null);
+            deletion.forget();
             setDialog(next);
           }}
         />
@@ -79,6 +83,9 @@ export const EmployeeDetail = ({ employee, onDeleted, initialNotice }: IEmployee
             ))}
           </ul>
         </Callout>
+      ) : null}
+      {deleteRefusal && isRefusedAtOnce ? (
+        <Callout title={deleteRefusal} tone="destructive" />
       ) : null}
       {notice ? (
         <Callout title={notice.text} tone="success">
@@ -120,7 +127,7 @@ export const EmployeeDetail = ({ employee, onDeleted, initialNotice }: IEmployee
       <ConfirmDialog
         isDestructive
         confirmLabel={t('action.delete')}
-        error={refusal(deletion.error)}
+        error={deleteRefusal}
         isOpen={deletion.question !== null}
         isPending={deletion.isPending}
         message={deletion.question ?? ''}

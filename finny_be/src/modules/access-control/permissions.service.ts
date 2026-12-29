@@ -3,7 +3,9 @@ import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { TAccountingModule } from '../../common/decorators/require-accounting-permission.decorator';
 import { PrismaService } from '../../database/prisma.service';
+import { ILastChange } from '../audit-log/audit-log.service';
 import { ACTIVE_USER_WHERE } from '../users/active-user';
+import { findRoleAtSave } from './role-at-save';
 
 @Injectable()
 export class PermissionsService {
@@ -190,6 +192,11 @@ export class PermissionsService {
       select: { role: true },
     });
     return held.map(({ role }) => role);
+  }
+
+  /** The role a logged change was made by, as it was then: who a "changed since" refusal names. */
+  findRoleOfChange(tx: Prisma.TransactionClient, line: ILastChange): Promise<ECompanyRole | null> {
+    return findRoleAtSave(tx, line);
   }
 
   private async findCells(holding: Prisma.UserCompanyRoleWhereInput): Promise<string[]> {

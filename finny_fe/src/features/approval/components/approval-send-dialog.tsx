@@ -6,7 +6,7 @@ import { useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 
 import { getLostFile, getUploadRefusal } from '@/features/stored-file';
-import { getStandingRefusal } from '@/lib';
+import { getStandingRefusal, useFocusAfterSend } from '@/lib';
 import {
   Button,
   Callout,
@@ -77,6 +77,7 @@ export const ApprovalSendDialog = <TData,>({
     return findApprovalErrorText(error, t) ?? describeError(error);
   };
   const refusal = getStandingRefusal(formState, describeFailure());
+  useFocusAfterSend(isPending);
 
   return (
     <Dialog open className={styles.dialog} onOpenChange={onCancel}>
