@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import {
   EJournalEntryInputMode,
   EPermissionAction,
+  ICashFlowOverrideInput,
   IJournalEntry,
   IJournalEntryInput,
 } from '@finny/shared';
@@ -176,6 +177,24 @@ describe('Journal entries: a correction sent again (e2e)', () => {
     const written = await readWritten();
 
     const other = await send(typed(entry));
+
+    expect(other.status).toBe(409);
+    expect(mentionsSchema.parse(other.body)).toMatchObject(await readChangeByCaller(app, entry.id));
+    expect(await readWritten()).toEqual(written);
+  });
+
+  it('does not take an amendment with an indicator chosen by hand for the one made', async () => {
+    const entry = await postEntry();
+    const send = (cashFlowOverrides: ICashFlowOverrideInput[]) =>
+      correctionsApi(app.api, corrector).amend(entry.id, {
+        version: entry.version,
+        reason: 'Sửa diễn giải',
+        entry: sentBack(entry, { description: 'Phí tư vấn', cashFlowOverrides }),
+      });
+    expect((await send([])).status).toBe(200);
+    const written = await readWritten();
+
+    const other = await send([{ lineNo: 1, groupNo: 1, indicatorId: randomUUID() }]);
 
     expect(other.status).toBe(409);
     expect(mentionsSchema.parse(other.body)).toMatchObject(await readChangeByCaller(app, entry.id));

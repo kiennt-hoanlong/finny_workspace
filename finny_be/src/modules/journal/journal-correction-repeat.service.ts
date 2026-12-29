@@ -140,13 +140,17 @@ export class JournalCorrectionRepeatService {
 
   /**
    * Whether an entry on the books, as `entry` has it in its version, says already what is sent. The
-   * ids of the lines are not compared: a line added the first time is sent without one again.
+   * ids of the lines are not compared: a line added the first time is sent without one again. What
+   * comes with an indicator chosen by hand never is: a correction does not save one (UC 4.14).
    */
   async isSaved(
     tx: TTx,
     entry: TSavedEntry,
     { saved, sent, files }: ISentContent,
   ): Promise<boolean> {
+    if (sent.cashFlowOverrides.length > 0) {
+      return false;
+    }
     const { header, lines } = await this.check.prepare(tx, entry.companyId, sent, {
       entryId: entry.id,
       origin: entry.origin,
