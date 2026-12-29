@@ -1,4 +1,4 @@
-import { useRef } from 'react';
+import { useRef, useState } from 'react';
 
 import { EApiErrorCode } from '@finny/shared';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
@@ -27,28 +27,34 @@ import type { IUpdateUserVariables, IUserNotice } from './types';
 
 /**
  * Saves an edited account (FIN-01 UC 4.4, "edit") and hands `onSaved` the sentence of FIN-01
- * Bảng 3.6. A new email on someone else's account goes with the editor's own password (QT-03b).
+ * Bảng 3.6, even once the form was left; `onDone` is only called while it is still open. A new
+ * email on someone else's account goes with the editor's own password (QT-03b).
  *
  * The password does not go through the variables of the mutation, which the mutation cache
  * keeps: it waits in a ref for the one call and is dropped when the call ends.
  */
-export const useEditUser = (user: IUserDetail, onSaved: (notices: IUserNotice[]) => void) => {
+export const useEditUser = (
+  user: IUserDetail,
+  { onSaved, onDone }: { onSaved: (notices: IUserNotice[]) => void; onDone: () => void },
+) => {
   const { t, i18n } = useTranslation('user');
   const queryClient = useQueryClient();
   const password = useRef<string | undefined>(undefined);
+  // The version the form was filled from: the account may be read again while it is open, and a
+  // save over that newer version is for the server to refuse.
+  const [openedVersion] = useState(user.updatedAt);
   const company = useSessionQuery().data?.activeCompany?.name;
   const { mutate, isPending, error, variables, submittedAt } = useMutation({
     mutationFn: async (sent: IUpdateUserVariables) => updateUser(sent, password.current),
     onSettled: () => {
       password.current = undefined;
     },
-    onSuccess: async (saved) => {
+    // Not awaited: `onDone` comes after this, and need not wait for what is read again.
+    onSuccess: (saved) => {
       queryClient.setQueryData(userKeys.detail(saved.id), saved);
       onSaved([composeSavedNotice(saved, !isSameEmail(saved.email, user.email), t)]);
-      await Promise.all([
-        queryClient.invalidateQueries({ queryKey: userKeys.lists() }),
-        queryClient.invalidateQueries({ queryKey: userKeys.histories(saved.id) }),
-      ]);
+      void queryClient.invalidateQueries({ queryKey: userKeys.lists() });
+      void queryClient.invalidateQueries({ queryKey: userKeys.histories(saved.id) });
     },
     // The list the form offered is out of date: the account is read again.
     onError: async (failure) => {
@@ -60,7 +66,7 @@ export const useEditUser = (user: IUserDetail, onSaved: (notices: IUserNotice[])
   const save = ({ password: typed, ...input }: TUserFormInput): void => {
     const isPasswordNeeded = !user.isSelf && !isSameEmail(input.email, user.email);
     password.current = isPasswordNeeded ? typed : undefined;
-    mutate({ id: user.id, input: toUpdateUserInput(input, user) });
+    mutate({ id: user.id, input: toUpdateUserInput(input, openedVersion) }, { onSuccess: onDone });
   };
 
   const isEmailTaken = hasErrorCode(error, EApiErrorCode.EmailTaken);
