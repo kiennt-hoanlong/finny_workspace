@@ -68,7 +68,9 @@ export const ProjectFormDialog = ({ project, onClose, onSaved }: IProjectFormDia
   };
   const handleSave = (input: ISaveProjectInput): void => {
     setSentValues(form.getValues());
-    if (project) update.mutate({ id: project.id, input });
+    // The version the form was opened on: the list may be read again behind it.
+    if (project)
+      update.mutate({ id: project.id, input: { ...input, expectedUpdatedAt: project.updatedAt } });
     else create.mutate(input);
   };
 

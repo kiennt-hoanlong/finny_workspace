@@ -6,7 +6,7 @@ import {
   EProjectStatus,
 } from '@finny/shared';
 import { QueryObserver } from '@tanstack/react-query';
-import { screen, waitFor, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { delay, http, HttpResponse } from 'msw';
 
@@ -267,7 +267,14 @@ describe('Trang dự án và hạng mục con (FIN-02 UC 4.15)', () => {
     await userEvent.click(within(dialog).getByRole('button', { name: 'Lưu' }));
 
     expect(await screen.findByText('Đã lưu hạng mục con Thiết bị mạng mới')).toBeInTheDocument();
-    expect(bodies).toEqual([{ code: 'TB', name: 'Thiết bị mạng mới', costTypeId: 'e-tb-mua' }]);
+    expect(bodies).toEqual([
+      {
+        code: 'TB',
+        name: 'Thiết bị mạng mới',
+        costTypeId: 'e-tb-mua',
+        expectedUpdatedAt: TB.updatedAt,
+      },
+    ]);
   });
 
   it('H11 asks before stopping a used sub item', async () => {
@@ -375,17 +382,78 @@ describe('Trang dự án và hạng mục con (FIN-02 UC 4.15)', () => {
     ).toBeInTheDocument();
   });
 
+  it.each([
+    ['R71', 'GD', 'Sửa', 'Lưu', 'patch', ''],
+    ['R74', 'LT', 'Ngừng dùng', 'Ngừng dùng', 'post', '/deactivate'],
+    ['R75', 'GD', 'Xóa', 'Xóa', 'delete', ''],
+  ] as const)(
+    '%s a sub item %s: "%s" sends the version its dialog was opened on (FIN-01 mục 6 dòng 7)',
+    async (_id, code, action, confirm, method, suffix) => {
+      const db = renderProject();
+      const versions: unknown[] = [];
+      const newer = '2027-01-06T03:05:00.000Z';
+      server.use(
+        http[method](
+          `*/api/backend/projects/:id/sub-items/:subItemId${suffix}`,
+          async ({ request }) => {
+            versions.push(
+              method === 'delete'
+                ? new URL(request.url).searchParams.get('expectedUpdatedAt')
+                : await request.json(),
+            );
+            const mentions = ['PROJECT_SUB_ITEM', code, '', 'Trần Thị B', '', newer];
+            return HttpResponse.json(
+              { code: EApiErrorCode.RecordRemoved, message: 'refused', mentions },
+              { status: 409 },
+            );
+          },
+        ),
+      );
+      await runRowAction(await subItemRow(code), action);
+      const dialog = await screen.findByRole('dialog');
+      db.project = {
+        ...DA01,
+        subItems: [GD, LT].map((item) => ({
+          ...item,
+          name: `${item.name} của người khác`,
+          updatedAt: newer,
+        })),
+      };
+      await act(async () => db.queryClient.invalidateQueries());
+      await screen.findByText('Lập trình của người khác');
+
+      await userEvent.click(within(dialog).getByRole('button', { name: confirm }));
+
+      expect(
+        await within(dialog).findByText(
+          `Hạng mục ${code} đã được Trần Thị B xóa lúc 10:05 06/01/2027. Hãy tải lại trang`,
+        ),
+      ).toBeInTheDocument();
+      expect(versions).toEqual([
+        method === 'delete'
+          ? GD.updatedAt
+          : expect.objectContaining({ expectedUpdatedAt: GD.updatedAt }),
+      ]);
+    },
+  );
+
   it('H13 Dùng lại a sub item asks nothing', async () => {
     renderProject();
+    const bodies: unknown[] = [];
     server.use(
-      http.post('*/api/backend/projects/:id/sub-items/:subItemId/reactivate', () =>
-        HttpResponse.json({ ...KT, status: ECatalogStatus.Active }),
+      http.post(
+        '*/api/backend/projects/:id/sub-items/:subItemId/reactivate',
+        async ({ request }) => {
+          bodies.push(await request.json());
+          return HttpResponse.json({ ...KT, status: ECatalogStatus.Active });
+        },
       ),
     );
     await runRowAction(await subItemRow('KT'), 'Dùng lại');
 
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(await screen.findByText('Đã dùng lại hạng mục con Kiểm thử')).toBeInTheDocument();
+    expect(bodies).toEqual([{ expectedUpdatedAt: KT.updatedAt }]);
   });
 
   it('R45 shows Thêm hạng mục con but no other button to whoever may only create', async () => {

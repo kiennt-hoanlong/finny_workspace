@@ -49,18 +49,34 @@ const OFFERED_COST_TYPE_WHERE = {
   code: { not: PROJECT_COST_ITEM_CODE },
 } satisfies Prisma.ExpenseItemWhereInput;
 
+/** The project of the working company; `null` when it is not there. */
+export const loadProjectRow = (
+  client: TClient,
+  companyId: string,
+  id: string,
+): Promise<TProjectRow | null> =>
+  client.project.findFirst({ where: { id, companyId }, select: PROJECT_SELECT });
+
 /** The project of the working company, or not found (QT-57). */
 export const findProjectRow = async (
   client: TClient,
   companyId: string,
   id: string,
 ): Promise<TProjectRow> => {
-  const row = await client.project.findFirst({ where: { id, companyId }, select: PROJECT_SELECT });
+  const row = await loadProjectRow(client, companyId, id);
   if (!row) {
     throw new NotFoundException('Project not found');
   }
   return row;
 };
+
+/** A sub item of that project; `null` when it is not there. */
+export const loadSubItemRow = (
+  client: TClient,
+  projectId: string,
+  id: string,
+): Promise<TSubItemRow | null> =>
+  client.projectSubItem.findFirst({ where: { id, projectId }, select: SUB_ITEM_SELECT });
 
 /** A sub item of that project, or not found: one of another project is never reached by it. */
 export const findSubItemRow = async (
@@ -68,10 +84,7 @@ export const findSubItemRow = async (
   projectId: string,
   id: string,
 ): Promise<TSubItemRow> => {
-  const row = await client.projectSubItem.findFirst({
-    where: { id, projectId },
-    select: SUB_ITEM_SELECT,
-  });
+  const row = await loadSubItemRow(client, projectId, id);
   if (!row) {
     throw new NotFoundException('Project sub item not found');
   }

@@ -113,13 +113,10 @@ describe('getProjectErrorText (UC 4.15 luồng ngoại lệ)', () => {
     ).toBe('Loại chi phí VP-DIEN Điện đang Chưa kích hoạt. Hãy chọn loại chi phí đang dùng');
   });
 
-  it('QT-93 e says the new status of a project or a sub item', () => {
-    expect(textOf(EApiErrorCode.ProjectStatusChanged, ['DA-2027-03', 'CLOSED'])).toBe(
-      'Dự án DA-2027-03 đang ở trạng thái Đã đóng. Hãy tải lại trang để xem trạng thái mới',
-    );
-    expect(textOf(EApiErrorCode.ProjectSubItemStatusChanged, ['Lập trình', 'INACTIVE'])).toBe(
-      'Hạng mục con Lập trình đang ở trạng thái Ngừng dùng. Hãy tải lại trang để xem trạng thái mới',
-    );
+  it('says someone else has just done the same (MSG-CHUNG-04, FIN-01 mục 6 dòng 12)', () => {
+    const done = 'Việc này vừa được người khác làm. Hãy tải lại trang';
+    expect(textOf(EApiErrorCode.ProjectStatusChanged, ['DA-2027-03', 'CLOSED'])).toBe(done);
+    expect(textOf(EApiErrorCode.ProjectSubItemStatusChanged, ['Lập trình', 'INACTIVE'])).toBe(done);
   });
 
   it('says a refused customer or manager must be chosen again', () => {

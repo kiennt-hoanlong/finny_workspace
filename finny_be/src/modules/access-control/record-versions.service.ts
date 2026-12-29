@@ -28,6 +28,14 @@ export interface IStatusMove {
   alreadyDone: () => AppException;
 }
 
+/** How the refusal of a write on a record that is gone is made. */
+export interface IMissingRecord {
+  isDelete: boolean;
+  namesOf: (removal: IRecordRemoval) => TRecordNames | Promise<TRecordNames>;
+  /** The record it hangs under, whose delete takes it along with no line of its own. */
+  goneWith?: ISharedRecord;
+}
+
 const refusal = (
   code: EApiErrorCode,
   { objectType }: Pick<ISharedRecord, 'objectType'>,
@@ -114,15 +122,11 @@ export class RecordVersionsService {
     tx: TClient,
     record: ISharedRecord,
     context: IAuditContext,
-    {
-      isDelete,
-      namesOf,
-    }: {
-      isDelete: boolean;
-      namesOf: (removal: IRecordRemoval) => TRecordNames | Promise<TRecordNames>;
-    },
+    { isDelete, namesOf, goneWith }: IMissingRecord,
   ): Promise<'repeat' | null> {
-    const removal = await this.staleRecords.describeRemoval(tx, record, context);
+    const removal =
+      (await this.staleRecords.describeRemoval(tx, record, context)) ??
+      (goneWith ? await this.staleRecords.describeRemoval(tx, goneWith, context) : null);
     if (removal === null) {
       return null;
     }

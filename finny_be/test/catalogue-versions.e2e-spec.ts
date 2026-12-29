@@ -45,7 +45,6 @@ describe('Catalogues changed since they were read (e2e, FIN-02 2.3 dòng 6)', ()
     return { token: accessToken, companyId };
   };
 
-  const project = { code: 'DA-01', name: 'Dự án', customerPartnerId: null, managerUserId: null };
   const voucherType = {
     code: `${OWN}1`,
     name: 'Phiếu',
@@ -61,51 +60,6 @@ describe('Catalogues changed since they were read (e2e, FIN-02 2.3 dòng 6)', ()
   };
 
   const subjects: Record<string, () => Promise<ISubject>> = {
-    'Dự án': async () => ({
-      path: `/projects/${await added('/projects', { ...project, startDate: null, endDate: null })}`,
-      first: { ...project, startDate: null, endDate: null, name: 'Một' },
-      second: { ...project, startDate: null, endDate: null, name: 'Hai' },
-    }),
-    'Hạng mục con': async () => {
-      const item = (code: string, over: object = {}) =>
-        app.prisma.expenseItem.create({
-          data: {
-            code: `${OWN}${code}`,
-            name: code,
-            nameFold: code.toLowerCase(),
-            level: 1,
-            nature: 'DIRECT_SERVICE',
-            costElement: 'DIRECT_LABOR',
-            status: 'ACTIVE',
-            ...over,
-          },
-        });
-      const parent = await item('CHA');
-      const costType = await item('CON', { parentId: parent.id, level: 2 });
-      const { id: userId } = group.people.chiefAccountant;
-      const customer = await app.prisma.partner.create({
-        data: {
-          code: `${OWN}KH`,
-          name: 'Khách hàng',
-          isCustomer: true,
-          createdById: userId,
-          updatedById: userId,
-        },
-      });
-      const projectId = await added('/projects', {
-        ...project,
-        customerPartnerId: customer.id,
-        startDate: null,
-        endDate: null,
-      });
-      const body = { code: 'HM-01', name: 'Hạng mục', costTypeId: costType.id };
-      const path = `/projects/${projectId}/sub-items`;
-      return {
-        path: `${path}/${await added(path, body)}`,
-        first: { ...body, name: 'Một' },
-        second: { ...body, name: 'Hai' },
-      };
-    },
     'Loại chứng từ': async () => ({
       path: `/voucher-types/${await added('/voucher-types', voucherType)}`,
       first: { ...voucherType, name: 'Một' },

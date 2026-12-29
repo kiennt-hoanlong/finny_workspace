@@ -113,7 +113,7 @@ const WRITES = [
     postedPayrollImportFixture,
   ),
   write('payroll import deleted', () => useDeletePayrollImportMutation(), { id: 'x', version: 1 }),
-  write('project', () => useDeleteProjectMutation(done), 'x'),
+  write('project', () => useDeleteProjectMutation(done), ref),
   write('report line', () => useDeleteReportLineAccountMutation(done), { ...ref, lineId: 'l' }),
   write('sample entry', () => useDeleteSampleEntryMutation(done), 'x'),
   write('voucher type', () => useDeleteVoucherTypeMutation(done), 'x'),

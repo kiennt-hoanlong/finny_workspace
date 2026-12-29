@@ -1,5 +1,5 @@
 import { EApiErrorCode, EPermissionAction, EProjectStatus } from '@finny/shared';
-import { screen, waitFor, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 
@@ -48,8 +48,7 @@ const renderProjects = (rows: IProject[] = ROWS, actions = [View, Create, Update
       HttpResponse.json(makeProjectFormOptions()),
     ),
   );
-  renderFin02App({ routes, route: ROUTE, actions });
-  return db;
+  return Object.assign(db, renderFin02App({ routes, route: ROUTE, actions }));
 };
 
 const rowOf = async (code: string) => screen.findByRole('row', { name: new RegExp(`^${code} `) });
@@ -569,6 +568,70 @@ describe('Danh mục › Dự án (FIN-02 UC 4.15)', () => {
       ).toBeInTheDocument();
       await userEvent.click(within(blocked).getByRole('button', { name: 'Đóng' }));
       await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    });
+  });
+
+  describe('a project changed since it was read (FIN-01 mục 6 dòng 7, 12)', () => {
+    const NEWER = '2027-01-05T03:05:00.000Z';
+    const WHO = ['Trần Thị B', 'CHIEF_ACCOUNTANT', NEWER];
+
+    it.each([
+      ['R65', 'Sửa', 'Lưu', 'patch', ''],
+      ['R67', 'Đóng dự án', 'Đóng dự án', 'post', '/close'],
+      ['R68', 'Xóa', 'Xóa', 'delete', ''],
+    ] as const)(
+      '%s "%s" sends the version its dialog was opened on, though the list was read again',
+      async (_id, action, confirm, method, suffix) => {
+        const db = renderProjects();
+        const versions: unknown[] = [];
+        server.use(
+          http[method](`*/api/backend/projects/:id${suffix}`, async ({ request }) => {
+            versions.push(
+              method === 'delete'
+                ? new URL(request.url).searchParams.get('expectedUpdatedAt')
+                : await request.json(),
+            );
+            return refuse(EApiErrorCode.RecordChanged, ['PROJECT', 'DA-2027-01', '', ...WHO]);
+          }),
+        );
+        await runRowAction(await rowOf('DA-2027-01'), action);
+        const dialog = await screen.findByRole('dialog');
+        db.rows = [{ ...DA01, name: 'Tên của người khác', updatedAt: NEWER }, DA02, DA03];
+        await act(async () => db.queryClient.invalidateQueries());
+        await screen.findByText('Tên của người khác');
+
+        await userEvent.click(within(dialog).getByRole('button', { name: confirm }));
+
+        expect(
+          await within(dialog).findByText(
+            'Dự án DA-2027-01 đã được Trần Thị B, Kế toán trưởng, đổi lúc 10:05 05/01/2027. Hãy tải lại trang để xem bản mới nhất',
+          ),
+        ).toBeInTheDocument();
+        expect(versions).toEqual([
+          method === 'delete'
+            ? DA01.updatedAt
+            : expect.objectContaining({ expectedUpdatedAt: DA01.updatedAt }),
+        ]);
+      },
+    );
+
+    it('R70 "Dùng lại" sends the version of the row, and says someone else did it', async () => {
+      renderProjects([DA03]);
+      const bodies: unknown[] = [];
+      server.use(
+        http.post('*/api/backend/projects/:id/reopen', async ({ request }) => {
+          bodies.push(await request.json());
+          return refuse(EApiErrorCode.ProjectStatusChanged, ['DA-2027-03', 'IN_PROGRESS']);
+        }),
+      );
+      await screen.findByText('Không tìm thấy dự án phù hợp');
+      await choose('Trạng thái', 'Đã đóng');
+      await runRowAction(await rowOf('DA-2027-03'), 'Dùng lại');
+
+      expect(
+        await screen.findByText('Việc này vừa được người khác làm. Hãy tải lại trang'),
+      ).toBeInTheDocument();
+      expect(bodies).toEqual([{ expectedUpdatedAt: DA03.updatedAt }]);
     });
   });
 

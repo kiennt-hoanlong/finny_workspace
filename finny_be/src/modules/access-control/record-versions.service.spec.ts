@@ -128,5 +128,25 @@ describe('RecordVersionsService (FIN-01 mục 6 dòng 7, 12)', () => {
       await expect(ask(false)).rejects.toEqual(removed);
       await expect(ask(true)).resolves.toBe('repeat');
     });
+
+    it('asks the record it went with only when it has no line of its own', async () => {
+      const goneWith = { objectType: EAuditObjectType.Project, objectId: 'parent' };
+      const askWithParent = () =>
+        service.settleMissing(tx, record, context, {
+          isDelete: false,
+          namesOf: () => ['DA-01'],
+          goneWith,
+        });
+
+      staleRecords.describeRemoval
+        .mockResolvedValueOnce(null)
+        .mockResolvedValueOnce(removal(false));
+      await expect(askWithParent()).rejects.toEqual(removed);
+      expect(staleRecords.describeRemoval).toHaveBeenLastCalledWith(tx, goneWith, context);
+
+      staleRecords.describeRemoval.mockClear().mockResolvedValueOnce(removal(false));
+      await expect(askWithParent()).rejects.toEqual(removed);
+      expect(staleRecords.describeRemoval).toHaveBeenCalledTimes(1);
+    });
   });
 });
