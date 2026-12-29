@@ -868,6 +868,7 @@ describe('Cash flow lines (e2e)', () => {
       const cashFlow = app.get(JournalCashFlowService);
       await app.prisma.$transaction((tx) =>
         cashFlow.rebuild(tx, books.company.id, entry.id, {
+          currencyCode: 'VND',
           templateId: null,
           isReversal: false,
           choices: [],

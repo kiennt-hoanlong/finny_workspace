@@ -4,6 +4,7 @@ import { AccessControlModule } from '../access-control/access-control.module';
 import { AuditLogModule } from '../audit-log/audit-log.module';
 import { CashFlowMappingLookupModule } from '../cash-flow-mappings/cash-flow-mapping-lookup.module';
 import { NotificationsModule } from '../notifications/notifications.module';
+import { ReportLineLookupModule } from '../report-lines/report-line-lookup.module';
 import { JobFailureModule } from '../scheduler/job-failure.module';
 import { AccountLedgerService } from './account-ledger.service';
 import { AccountingLookupsController } from './accounting-lookups.controller';
@@ -29,7 +30,6 @@ import { EmployeePostingNameService } from './employee-posting-name.service';
 import { GeneralJournalController } from './general-journal.controller';
 import { GeneralJournalService } from './general-journal.service';
 import { JournalAccessService } from './journal-access.service';
-import { JournalAmendCashFlowService } from './journal-amend-cash-flow.service';
 import { JournalAmendCheckService } from './journal-amend-check.service';
 import { JournalAmendController } from './journal-amend.controller';
 import { JournalAmendService } from './journal-amend.service';
@@ -105,6 +105,7 @@ import { PostingSuggestionsService } from './posting-suggestions.service';
     CashFlowMappingLookupModule,
     JobFailureModule,
     NotificationsModule,
+    ReportLineLookupModule,
     StorageModule,
   ],
   // JournalEntryReadsController before JournalEntriesController: its paths of one segment
@@ -144,7 +145,6 @@ import { PostingSuggestionsService } from './posting-suggestions.service';
     JournalPostingService,
     JournalEntryChangesService,
     JournalAmendCheckService,
-    JournalAmendCashFlowService,
     JournalRevisionsService,
     JournalAttachmentsService,
     JournalCorrectionRepeatService,

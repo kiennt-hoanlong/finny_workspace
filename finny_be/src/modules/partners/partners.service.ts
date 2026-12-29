@@ -33,6 +33,7 @@ import { vietnamDayEnd, vietnamDayStart } from '../../common/jobs/daily-time';
 import { isForeignKeyViolation, uniqueViolationFields } from '../../database/prisma-errors';
 import { PrismaService } from '../../database/prisma.service';
 import { PartnerEntriesService } from '../journal/partner-entries.service';
+import { ProjectCustomersService } from '../projects/project-customers.service';
 import { AddPartnerAliasDto } from './dto/add-partner-alias.dto';
 import { CreatePartnerDto } from './dto/create-partner.dto';
 import { PartnerExportQueryDto, PartnerQueryDto } from './dto/partner-query.dto';
@@ -62,6 +63,7 @@ import {
   partnerIdentityLockedError,
   partnerInactiveError,
   partnerInConfirmedMergeError,
+  partnerIsProjectCustomerError,
 } from './partner-errors';
 import { carriesName } from './partner-match.rules';
 import { isAlreadySaved, isLeftOut } from './partner-repeats';
@@ -372,6 +374,7 @@ export class PartnersService {
     private readonly search: PartnerSearchService,
     private readonly entries: PartnerEntriesService,
     private readonly versions: PartnerVersionsService,
+    private readonly projectCustomers: ProjectCustomersService,
   ) {}
 
   async findAll(
@@ -816,12 +819,12 @@ export class PartnersService {
   }
 
   /**
-   * UC 4.8 steps 3 and 4, QT-12. An entry that names the partner (3a), then a confirmed merge (3b),
-   * keep it from deletion; there are no opening balances yet (3c). What goes with it: its bank
-   * accounts, its settings at each company, aliases and group memberships (step 3, QT-20 c), and
-   * its merge suggestions waiting or rejected, which hold its remembered pairs (QT-12 c). A code
-   * change waiting is rejected and its submitter told. The row stays, its contact details
-   * cleared, to hold its codes (QT-12 d).
+   * UC 4.8 steps 3 and 4, QT-12. An entry that names the partner (3a), then a project it is the
+   * customer of (3f), then a confirmed merge (3b) keep it from deletion: the first one is told.
+   * What goes with it: its bank accounts, its settings at each company, aliases and group
+   * memberships (step 3, QT-20 c), and its merge suggestions waiting or rejected, which hold its
+   * remembered pairs (QT-12 c). A code change waiting is rejected and its submitter told. The row
+   * stays, its contact details cleared, to hold its codes (QT-12 d).
    * Serializable: what is checked is read first, and an error undoes all of it (4a).
    */
   async remove(id: string, actorId: string, context: IAuditContext): Promise<void> {
@@ -841,6 +844,9 @@ export class PartnersService {
       const entryCount = await this.entries.countEntries(tx, id);
       if (entryCount > 0) {
         throw partnerHasEntriesError(entryCount);
+      }
+      if (await this.projectCustomers.isCustomer(tx, id)) {
+        throw partnerIsProjectCustomerError();
       }
       const confirmedMerges = await tx.partnerMergeSuggestion.count({
         where: {

@@ -10,7 +10,6 @@ import {
   canEditCashFlowLine,
   composeAssignmentBasis,
   findCashFlowEditRefusal,
-  findMirrorGroup,
   ICashFlowEditFacts,
   isChoiceComplete,
   isGroupAsRead,
@@ -29,11 +28,13 @@ const facts = (overrides: Partial<ICashFlowEditFacts>): ICashFlowEditFacts => ({
 });
 
 const source = (overrides: Partial<TCashFlowSource>): TCashFlowSource => ({
+  cashLineNo: null,
   contraLineNo: 1,
   contraAccountId: 'acc-331',
   amount: 20_000_000,
   mappingRowId: null,
   mappingLabel: null,
+  isByCurrencyRule: false,
   ...overrides,
 });
 
@@ -98,6 +99,23 @@ describe('composeAssignmentBasis (chốt 6b A4)', () => {
     ).toEqual({ basis: ECashFlowAssignmentBasis.Mapping, mappingLabels: [label] });
   });
 
+  it('tells the rule on exchange differences, unless a row matched another part', () => {
+    const effect = source({ isByCurrencyRule: true });
+    const { Mapping, ForeignCurrency } = ECashFlowAssignmentBasis;
+    const { Manual } = EJournalEntryOrigin;
+
+    expect(composeAssignmentBasis([effect], Manual)).toEqual({
+      basis: ForeignCurrency,
+      mappingLabels: [],
+    });
+    expect(
+      composeAssignmentBasis(
+        [effect, source({ mappingRowId: 'row-1', mappingLabel: '413' })],
+        Manual,
+      ).basis,
+    ).toBe(Mapping);
+  });
+
   it('falls back on the module of the voucher, else on nothing matched', () => {
     expect(composeAssignmentBasis([source({})], EJournalEntryOrigin.SourceDocument)).toEqual({
       basis: ECashFlowAssignmentBasis.Module,
@@ -110,8 +128,15 @@ describe('composeAssignmentBasis (chốt 6b A4)', () => {
   });
 
   it('reads the column as the rebuild writes it, and nothing else', () => {
-    expect(readCashFlowSources([source({})])).toEqual([source({})]);
+    const saved = source({ cashLineNo: 2 });
+    expect(readCashFlowSources([saved])).toEqual([saved]);
     expect(() => readCashFlowSources([{ contraLineNo: '1' }])).toThrow();
+  });
+
+  it('reads a line saved before the rule on exchange differences and the number of its line', () => {
+    const { cashLineNo, isByCurrencyRule, ...before } = source({});
+    expect([cashLineNo, isByCurrencyRule]).toEqual([null, false]);
+    expect(readCashFlowSources([before])).toEqual([source({})]);
   });
 });
 
@@ -161,49 +186,5 @@ describe('oppositeDirection', () => {
   it('turns money in into money out and back (QT-78 f)', () => {
     expect(oppositeDirection(ECashFlowDirection.In)).toBe(ECashFlowDirection.Out);
     expect(oppositeDirection(ECashFlowDirection.Out)).toBe(ECashFlowDirection.In);
-  });
-});
-
-describe('findMirrorGroup (M-18)', () => {
-  const { In, Out } = ECashFlowDirection;
-  const group = (overrides: object = {}) => ({
-    place: 'line 1, group 1',
-    cashAccountId: 'acc-1121',
-    contraAccountIds: ['acc-331'],
-    contraPartnerId: 'p-1',
-    direction: Out,
-    amount: 25_000_000,
-    ...overrides,
-  });
-  const paid = group();
-  const back = group({ direction: In, place: 'line 2, group 1' });
-
-  it('finds the group by its money, whatever line it is on', () => {
-    const fee = group({ direction: In, contraAccountIds: ['acc-6427'], amount: 22_000 });
-    expect(findMirrorGroup(paid, { siblings: [paid], others: [fee, back] })).toBe(back);
-    expect(findMirrorGroup(back, { siblings: [fee, back], others: [paid] })).toBe(paid);
-    expect(findMirrorGroup(fee, { siblings: [fee, back], others: [paid] })).toBeNull();
-  });
-
-  it.each([
-    ['another amount', { amount: 24_000_000 }],
-    ['another cash account', { cashAccountId: 'acc-1111' }],
-    ['another contra account', { contraAccountIds: ['acc-141'] }],
-    ['one contra account more', { contraAccountIds: ['acc-331', 'acc-6427'] }],
-    ['another partner', { contraPartnerId: null }],
-    ['the same way', { direction: Out }],
-  ])('finds none in a reversal amended to move %s', (_case, change) => {
-    expect(
-      findMirrorGroup(paid, { siblings: [paid], others: [{ ...back, ...change }] }),
-    ).toBeNull();
-  });
-
-  it('takes groups alike in their order', () => {
-    const again = group({ place: 'line 3, group 1' });
-    const backAgain = group({ direction: In, place: 'line 4, group 1' });
-    const sides = { siblings: [paid, again], others: [back, backAgain] };
-    expect(findMirrorGroup(paid, sides)).toBe(back);
-    expect(findMirrorGroup(again, sides)).toBe(backAgain);
-    expect(findMirrorGroup(again, { ...sides, others: [back] })).toBeNull();
   });
 });

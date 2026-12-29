@@ -25,12 +25,9 @@ import { IAuthUser } from '../../common/interfaces/auth-user.interface';
 import { toDateColumn } from '../../database/date-column';
 import { workingCompanyOf } from '../accounts/account-reads.service';
 import { IAuditEntry } from '../audit-log/audit-log.service';
-import { CashFlowMirrorService } from './cash-flow-mirror.service';
+import { ICashFlowLineGroup, readCashFlowGroups } from './cash-flow-line-group';
+import { CashFlowMirrorService, TCashFlowMirrors } from './cash-flow-mirror.service';
 import { EmployeePostingNameService } from './employee-posting-name.service';
-import {
-  IChosenCashFlowGroup,
-  JournalAmendCashFlowService,
-} from './journal-amend-cash-flow.service';
 import { AMEND_TARGET_SELECT, JournalAmendCheckService } from './journal-amend-check.service';
 import {
   findAmendBlockers,
@@ -54,7 +51,7 @@ import {
 } from './journal-entry-checksum.rules';
 import { NO_ENTRY_RATE } from './journal-entry-draft.rules';
 import { JournalEntryReadService } from './journal-entry-read.service';
-import { isSameCancellation } from './journal-entry-repeat.rules';
+import { findSplitResets, isSameCancellation } from './journal-entry-repeat.rules';
 import {
   SAVED_ENTRY_SELECT,
   toEntryInput,
@@ -94,6 +91,13 @@ interface IAmendActor {
   at: Date;
 }
 
+/** The cash lines of an entry as they were before its amendment, which builds them again. */
+interface ICashLinesBefore {
+  groups: readonly ICashFlowLineGroup[];
+  /** Of a reversal: which of its groups turns which one of its original around. */
+  mirrors: TCashFlowMirrors;
+}
+
 /**
  * What the form sends, but for the document type, its numbering and its number, which stay as posted
  * (QT-63 b), and for the document date of a reversal, which is its posting date (QT-21).
@@ -128,7 +132,6 @@ export class JournalAmendService {
     private readonly posting: JournalPostingService,
     private readonly balances: LedgerBalanceService,
     private readonly cashFlow: JournalCashFlowService,
-    private readonly amendCashFlow: JournalAmendCashFlowService,
     private readonly mirrors: CashFlowMirrorService,
     private readonly writer: JournalDraftWriterService,
     private readonly attachments: JournalAttachmentsService,
@@ -231,7 +234,11 @@ export class JournalAmendService {
     const prepared = await this.prepare(tx, entry, candidate, limits);
     // Step 6: what is shown and what an accountant chose, before anything changes.
     const before = await this.readSnapshot(tx, companyId, id);
-    const chosen = await this.amendCashFlow.readChosenGroups(tx, id);
+    const groups = await readCashFlowGroups(tx, { journalEntryId: id });
+    const mirrors = await this.mirrors.findMirrors(
+      tx,
+      entry.reversesEntryId === null ? [] : [{ originalId: entry.reversesEntryId, reversalId: id }],
+    );
     // Step 7: the old lines out of the balances.
     await this.balances.applyEntries(tx, {
       companyId,
@@ -263,7 +270,7 @@ export class JournalAmendService {
     });
     await this.suggestionStats.apply(tx, { companyId, entryId: id, sign: 1, at: actor.at });
     // Step 10.
-    const notices = await this.remakeCashLines(tx, actor, { entry, amended }, chosen);
+    await this.remakeCashLines(tx, actor, { entry, amended }, { groups, mirrors });
     // Step 11.
     const after = await this.readSnapshot(tx, companyId, id);
     const revisionNo = await this.revisions.record(tx, entry, {
@@ -327,7 +334,7 @@ export class JournalAmendService {
       },
     };
     return {
-      result: { revisionNo, notices },
+      result: { revisionNo, notices: findSplitResets(before, after) },
       auditEntries: [...files.auditEntries, auditEntry],
     };
   }
@@ -607,33 +614,27 @@ export class JournalAmendService {
     tx: TTx,
     { companyId, actorId, at }: IAmendActor,
     { entry, amended }: { entry: TAmendEntry; amended: TAmendEntry },
-    chosen: readonly IChosenCashFlowGroup[],
-  ): Promise<IJournalNotice[]> {
+    { groups, mirrors }: ICashLinesBefore,
+  ): Promise<void> {
     const isReversal = amended.kind === EJournalEntryKind.Reversal;
     if (isReversal && movesSameMoney(inFormOrder(entry), inFormOrder(amended))) {
-      return [];
+      return;
     }
-    const { id, templateId } = amended;
-    const { resetGroups, untouchedGroups, notices } = await this.amendCashFlow.plan(
-      tx,
-      companyId,
-      { id, templateId, isReversal },
-      chosen,
-    );
+    const { id, currencyCode, templateId } = amended;
     await this.cashFlow.rebuild(tx, companyId, id, {
+      currencyCode,
       templateId,
       isReversal,
       choices: [],
       keepSavedChoices: true,
+      before: { groups, lines: entry.lines },
       actorId,
       at,
-      resetGroups,
-      untouchedGroups,
     });
-    if (amended.reversesEntryId !== null) {
-      await this.mirrors.restore(tx, { originalId: amended.reversesEntryId, reversalId: id });
+    const { reversesEntryId: originalId } = amended;
+    if (originalId !== null) {
+      await this.mirrors.restore(tx, { originalId, reversalId: id }, mirrors);
     }
-    return notices;
   }
 
   /** The entry as a revision keeps it: every pay line shown (QT-59 d is applied when read). */

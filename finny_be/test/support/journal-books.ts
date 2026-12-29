@@ -149,6 +149,16 @@ export const registerClerk = async (
   return { token: actor.accessToken, userId: actor.user.id, companyId: company.id };
 };
 
+export const addSupplier = (
+  app: ITestApp,
+  { userId }: IClerk,
+  code: string,
+  name: string,
+): Promise<Partner> =>
+  app.prisma.partner.create({
+    data: { code, name, isSupplier: true, createdById: userId, updatedById: userId },
+  });
+
 /**
  * Before each test, after the reset: the company with its fiscal year 2027 (January and February),
  * its chief accountant (QT-65), the voucher type "Phiếu kế toán" that asks for the original
@@ -216,19 +226,10 @@ export const openJournalBooks = async (
     Delete,
     Post,
   ]);
-  const supplier = (code: string, name: string) =>
-    app.prisma.partner.create({
-      data: {
-        code,
-        name,
-        isSupplier: true,
-        createdById: accountant.userId,
-        updatedById: accountant.userId,
-      },
-    });
+  const minhAnCode = `${OWN}${randomUUID().slice(0, 6)}`;
   const partners = {
-    songHong: await supplier('DT00150', 'Công ty Sông Hồng'),
-    minhAn: await supplier(`${OWN}${randomUUID().slice(0, 6)}`, 'Công ty Minh An'),
+    songHong: await addSupplier(app, accountant, 'DT00150', 'Công ty Sông Hồng'),
+    minhAn: await addSupplier(app, accountant, minhAnCode, 'Công ty Minh An'),
   };
   const vietcombank = await app.prisma.cashSource.create({
     data: {

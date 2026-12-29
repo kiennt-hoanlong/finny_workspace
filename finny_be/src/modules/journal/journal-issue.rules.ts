@@ -1,5 +1,4 @@
 import {
-  ACCOUNTING_CURRENCY,
   EJournalBlockerCode,
   EJournalEntryOrigin,
   EJournalIssueCode,
@@ -8,11 +7,11 @@ import {
   IJournalEntryLineInput,
   IJournalIssue,
 } from '@finny/shared';
+import { isRevaluationEntry } from './journal-exchange-difference.rules';
 import { findCurrencyIssues } from './journal-issue.currency.rules';
 import { findEntryIssues } from './journal-issue.entry.rules';
 import { findLineIssues, sideOfLine } from './journal-issue.line.rules';
 import { ISavedReferences } from './journal-issue.reference.rules';
-import { composeContraAccountText, IContraLine } from './journal-pairs.rules';
 import type {
   ILineReferences,
   IPostingAccount,
@@ -90,42 +89,11 @@ export const sortJournalIssues = <TIssue extends Pick<IJournalIssue, 'code' | 'l
       compareText(a.field ?? '', b.field ?? ''),
   );
 
-type TAccounts = IJournalIssueCheck['accounts'];
-
-const toContraLine = (
-  accounts: TAccounts,
-  line: IJournalEntryLineInput,
-  lineNo: number,
-): IContraLine => ({
-  lineNo,
-  pairNo: line.pairNo,
-  debit: line.debit,
-  credit: line.credit,
-  // An account the company does not see has no code, and is no account to revalue against.
-  accountCode: accounts.get(line.accountId)?.code ?? '',
-});
-
-/**
- * The accounts a line is posted against, read the way the ledger shows them (QT-16). Only a
- * foreign-currency entry asks (QT-15 h). An account without a code is no account to count.
- */
-const composeContraCodes = (
-  { entry, accounts }: IJournalIssueCheck,
-  line: IJournalEntryLineInput,
-  lineNo: number,
-  contraLines: readonly IContraLine[],
-): string[] =>
-  entry.currencyCode === ACCOUNTING_CURRENCY
-    ? []
-    : composeContraAccountText(toContraLine(accounts, line, lineNo), contraLines)
-        .split(', ')
-        .filter((code) => code !== '');
-
 const findIssuesOfLine = (
   check: IJournalIssueCheck,
   line: IJournalEntryLineInput,
   lineNo: number,
-  contraLines: readonly IContraLine[],
+  isRevaluation: boolean,
 ): IJournalIssue[] => {
   const { entry, origin, accounts, references, saved } = check;
   const account = accounts.get(line.accountId);
@@ -152,7 +120,7 @@ const findIssuesOfLine = (
       : findCurrencyIssues({
           entryCurrency: entry.currencyCode,
           account,
-          contraAccountCodes: composeContraCodes(check, line, lineNo, contraLines),
+          isRevaluation,
           line,
         });
   // UC 4.2, 5a: "Hiện câu này thay cho câu của 9e".
@@ -174,10 +142,18 @@ const collectIssues = (check: IJournalIssueCheck): IJournalIssue[] => {
     // catalogues are not asked again (UC 4.5, reversal step 2).
     return findEntryIssues(check);
   }
-  const contraLines = entry.lines.map((line, index) => toContraLine(accounts, line, index + 1));
+  const isRevaluation = isRevaluationEntry(
+    entry.currencyCode,
+    entry.lines.map(({ accountId, foreignAmount }) => ({
+      account: accounts.get(accountId),
+      foreignAmount,
+    })),
+  );
   return [
     ...findEntryIssues(check),
-    ...entry.lines.flatMap((line, index) => findIssuesOfLine(check, line, index + 1, contraLines)),
+    ...entry.lines.flatMap((line, index) =>
+      findIssuesOfLine(check, line, index + 1, isRevaluation),
+    ),
   ];
 };
 

@@ -1,5 +1,12 @@
 import { Prisma } from '@prisma/client';
-import { ICashFlowMoney, readCashFlowSources, sumAmounts } from './cash-flow-line.rules';
+import { readCashFlowSources, sumAmounts } from './cash-flow-line.rules';
+import { IMirroredGroup } from './cash-flow-mirror.rules';
+
+type TTx = Prisma.TransactionClient;
+
+/** One group of one line: the line by its id, which an amendment keeps. */
+export const cashFlowGroupKey = (journalLineId: string, groupNo: number): string =>
+  `${journalLineId}:${groupNo}`;
 
 /** A cash line with all that a write reads of it, under the lock of its entry. */
 export const CASH_FLOW_GROUP_LINE_SELECT = {
@@ -25,43 +32,71 @@ export const CASH_FLOW_GROUP_LINE_SELECT = {
   editedById: true,
   editedAt: true,
   editReason: true,
-  journalLine: { select: { lineNo: true, accountId: true, account: { select: { code: true } } } },
+  journalLine: {
+    select: { lineNo: true, pairNo: true, accountId: true, account: { select: { code: true } } },
+  },
 } satisfies Prisma.CashFlowLineSelect;
 
 export type TCashFlowGroupLine = Prisma.CashFlowLineGetPayload<{
   select: typeof CASH_FLOW_GROUP_LINE_SELECT;
 }>;
 
-/** A group with its place and its parts, by number. */
-export interface ICashFlowLineGroup extends ICashFlowMoney {
+/** A group with its parts, by number. */
+export interface ICashFlowLineGroup extends IMirroredGroup {
   journalEntryId: string;
-  journalLineId: string;
   lineNo: number;
   groupNo: number;
   parts: TCashFlowGroupLine[];
 }
 
+/** `IMirroredGroup.origin` of a line. */
+const composeOrigin = ({ sources }: TCashFlowGroupLine): string =>
+  readCashFlowSources(sources)
+    .map(({ cashLineNo, contraLineNo }) => [cashLineNo ?? '', contraLineNo].join(' '))
+    .join(', ');
+
 /** The groups of the lines, read in the order of the lines, the groups, the parts. */
 export const toCashFlowGroups = (lines: readonly TCashFlowGroupLine[]): ICashFlowLineGroup[] => {
-  const byPlace = new Map<string, TCashFlowGroupLine[]>();
+  const byKey = new Map<string, TCashFlowGroupLine[]>();
   lines.forEach((line) => {
-    const place = `${line.journalLineId}:${line.groupNo}`;
-    byPlace.set(place, [...(byPlace.get(place) ?? []), line]);
+    const key = cashFlowGroupKey(line.journalLineId, line.groupNo);
+    byKey.set(key, [...(byKey.get(key) ?? []), line]);
   });
-  return [...byPlace.values()].flatMap((parts) =>
+  return [...byKey].flatMap(([key, parts]) =>
     parts.slice(0, 1).map((first) => ({
+      key,
       journalEntryId: first.journalEntryId,
       journalLineId: first.journalLineId,
       lineNo: first.journalLine.lineNo,
+      place: first.journalLine.pairNo ?? first.journalLine.lineNo,
       groupNo: first.groupNo,
       cashAccountId: first.journalLine.accountId,
       contraAccountIds: first.contraAccountIds,
       contraPartnerId: first.contraPartnerId,
       direction: first.direction,
       amount: sumAmounts(parts.map(({ amount }) => ({ amount: amount.toNumber() }))),
+      report: parts
+        .map(({ amount, classification, indicatorId }) =>
+          [amount.toFixed(), classification, indicatorId ?? ''].join(' '),
+        )
+        .join(', '),
+      origin: composeOrigin(first),
       parts,
     })),
   );
+};
+
+/** The groups of the cash lines asked for, in the order of the lines and of the groups. */
+export const readCashFlowGroups = async (
+  db: TTx,
+  where: Prisma.CashFlowLineWhereInput,
+): Promise<ICashFlowLineGroup[]> => {
+  const lines = await db.cashFlowLine.findMany({
+    where,
+    orderBy: [{ journalLine: { lineNo: 'asc' } }, { groupNo: 'asc' }, { partNo: 'asc' }],
+    select: CASH_FLOW_GROUP_LINE_SELECT,
+  });
+  return toCashFlowGroups(lines);
 };
 
 /** What every part of a group shares: its line, the contra side, what the system chose. */

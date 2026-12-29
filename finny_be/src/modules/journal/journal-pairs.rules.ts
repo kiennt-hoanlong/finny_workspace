@@ -26,8 +26,16 @@ const byLineNo = (a: { lineNo: number }, b: { lineNo: number }): number => a.lin
 const sumLeft = (lines: readonly IOpenLine[]): bigint => sumDong(lines.map(({ left }) => left));
 
 /** `amount * part / whole`, rounded down. Through bigint: the product leaves the safe integers. */
-const shareOf = (amount: number, part: number, whole: bigint): number =>
+export const shareOf = (amount: number, part: number, whole: bigint): number =>
   Number((BigInt(amount) * BigInt(part)) / whole);
+
+/** `amount` cut in proportion to `weights`, the odd dong on the last share. */
+export const cutInProportion = (amount: number, weights: readonly number[]): number[] => {
+  const whole = sumDong(weights);
+  const shares = weights.map((weight) => shareOf(amount, weight, whole));
+  const odd = amount - shares.reduce((total, share) => total + share, 0);
+  return shares.map((share, index) => (index === shares.length - 1 ? share + odd : share));
+};
 
 interface IShare {
   credit: IOpenLine;
@@ -85,7 +93,8 @@ const isTypedInPairs = (lines: readonly IPairableLine[]): boolean =>
 /**
  * An entry as pairs of one debit and one credit (QT-16, QT-78 b). The contra accounts, the cash
  * lines, the statistics behind the suggestions and the MISA file all read this one split, so they
- * never tell different stories.
+ * never tell different stories. The MISA file splits the dollars of an entry the same way before
+ * its dong: `splitIntoMisaPairs`.
  *
  * Typed in pairs, each pair is one. Typed line by line with a single line on one side, each line of
  * the other side is one. With several lines on both sides the amounts are shared in proportion, in

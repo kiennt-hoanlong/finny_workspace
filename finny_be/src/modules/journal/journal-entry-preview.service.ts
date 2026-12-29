@@ -63,7 +63,11 @@ export class JournalEntryPreviewService {
       this.prisma,
       companyId,
       this.check.toCashFlowSource(prepared),
-      { templateId: prepared.header.templateId, isReversal: false },
+      {
+        currencyCode: prepared.header.currencyCode,
+        templateId: prepared.header.templateId,
+        isReversal: false,
+      },
       input.cashFlowOverrides,
     );
     return {

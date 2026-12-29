@@ -5,6 +5,7 @@ import {
   EAuditModule,
   EAuditObjectType,
   EDocumentNumberSource,
+  EExchangeRateType,
   EJournalEntryStatus,
   EMisaChoiceStatus,
   EMisaExportBlockerCode,
@@ -23,6 +24,7 @@ import { FileStorageService } from '../src/storage/file-storage.service';
 import { allow, createCompany, grantRole } from './support/actors';
 import { ITestApp, startApp } from './support/app';
 import { resetDatabase } from './support/database';
+import { openDollarBank } from './support/dollar-bank';
 import {
   addJournalCatalogues,
   consultingLines,
@@ -59,8 +61,20 @@ const { AccountRuleMissing, AccountMappingUnconfirmed, NoEntries, NothingNew } =
 const MAIN = 'Chứng từ nghiệp vụ khác';
 const COMPARISON = 'Thay đổi so với lần xuất trước';
 /** The columns of the first sheet the tests read, by position. */
-const COLUMN = { entryNumber: 2, description: 4, debit: 5, credit: 6, amount: 7, creditPartner: 9 };
-const FIRST_EXPORT_COLUMN = 10;
+const COLUMN = {
+  documentNumber: 2,
+  description: 4,
+  debit: 5,
+  credit: 6,
+  amount: 7,
+  currency: 8,
+  foreignAmount: 9,
+  exchangeRate: 10,
+  debitParty: 11,
+  creditParty: 12,
+  entryNumber: 13,
+  firstExport: 14,
+};
 
 const day = (text: string): Date => toDateColumn(text);
 
@@ -123,9 +137,9 @@ describe('Export of the general journal to MISA (e2e)', () => {
         ...over,
       },
     });
-  const cancel = (entry: IJournalEntry) =>
+  const cancel = (entry: Pick<IJournalEntry, 'id' | 'version'>) =>
     correct(`${entry.id}/cancel`, { version: entry.version, reason: 'Ghi nhầm' });
-  const reverse = async (entry: IJournalEntry) => {
+  const reverse = async (entry: Pick<IJournalEntry, 'id' | 'version'>) => {
     const basis = await storeEvidence(app, books.company.id, chief.userId);
     await correct(`${entry.id}/reversal`, {
       version: entry.version,
@@ -133,6 +147,24 @@ describe('Export of the general journal to MISA (e2e)', () => {
       reversalBasis: 'Biên bản đối chiếu công nợ số 12',
       basisFileIds: [basis.id],
     });
+  };
+  /** The reversal of the entry in force. */
+  const readReversal = (entry: Pick<IJournalEntry, 'id'>) =>
+    app.prisma.journalEntry.findFirstOrThrow({
+      where: { reversesEntryId: entry.id, status: EJournalEntryStatus.Posted },
+      select: { id: true, version: true, entryNumber: true },
+    });
+  /** Cancels the reversal of the entry, then reverses the entry again. */
+  const reverseAgain = async (entry: Pick<IJournalEntry, 'id'>) => {
+    const cancelled = await readReversal(entry);
+    await cancel(cancelled);
+    await reverse(
+      await app.prisma.journalEntry.findUniqueOrThrow({
+        where: { id: entry.id },
+        select: { id: true, version: true },
+      }),
+    );
+    return { cancelled, made: await readReversal(entry) };
   };
 
   const addAccount = (code: string, over: Partial<Prisma.AccountUncheckedCreateInput> = {}) =>
@@ -188,12 +220,13 @@ describe('Export of the general journal to MISA (e2e)', () => {
   };
   const readFile = async (made: IMisaExport, clerk = chief) => {
     const sheets = await misaApi(app, clerk).readFile(made.id);
-    const rowsOf = (name: string) => sheets.find(({ sheet }) => sheet === name)?.rows;
+    const sheetOf = (name: string) => sheets.find(({ sheet }) => sheet === name);
     return {
       names: sheets.map(({ sheet }) => sheet),
-      main: rowsOf(MAIN) ?? [],
+      header: sheetOf(MAIN)?.header ?? [],
+      main: sheetOf(MAIN)?.rows ?? [],
       /** Number and label of each row; `undefined` without the sheet. */
-      comparison: rowsOf(COMPARISON)?.map((row) => [row[0], row[2]]),
+      comparison: sheetOf(COMPARISON)?.rows.map((row) => [row[0], row[2]]),
     };
   };
   const flaggedIds = async (): Promise<string[]> => {
@@ -308,27 +341,35 @@ describe('Export of the general journal to MISA (e2e)', () => {
         [
           day('2027-01-12'),
           day('2027-01-10'),
-          first.entryNumber,
+          'PKT-2027-00001',
           'Chi phí tư vấn tháng 1',
           'Chi phí tư vấn tháng 1',
           '6427',
           '331',
           30_000_000,
+          'VND',
+          null,
+          null,
           null,
           'DT00150',
+          first.entryNumber,
           null,
         ],
         [
           day('2027-01-12'),
           day('2027-01-10'),
-          first.entryNumber,
+          'PKT-2027-00001',
           'Chi phí tư vấn tháng 1',
           'Chi phí tư vấn tháng 1',
           '133',
           '331',
           3_000_000,
+          'VND',
+          null,
+          null,
           null,
           'DT00150',
+          first.entryNumber,
           null,
         ],
       ]);
@@ -336,14 +377,18 @@ describe('Export of the general journal to MISA (e2e)', () => {
       expect(main.at(-1)).toEqual([
         day('2027-01-31'),
         day('2027-01-31'),
-        last.entryNumber,
+        last.documentNumber,
         'Tài sản thuế hoãn lại',
         'Tài sản thuế hoãn lại',
         '243',
         '133',
         5_000_000,
+        'VND',
         null,
         null,
+        null,
+        null,
+        last.entryNumber,
         null,
       ]);
 
@@ -388,6 +433,7 @@ describe('Export of the general journal to MISA (e2e)', () => {
       await editInMisa(edited, {
         postingDate: '2027-01-20',
         documentDate: '2027-01-19',
+        documentNumber: 'HD-0001234',
         description: 'Theo MISA',
         lines: [
           lineOf(books.accounts.vat, { debit: 1_500_000 }, { id: expense?.id }),
@@ -406,21 +452,27 @@ describe('Export of the general journal to MISA (e2e)', () => {
         [
           day('2027-01-20'),
           day('2027-01-19'),
-          edited.entryNumber,
+          'HD-0001234',
           'Theo MISA',
           'Theo MISA',
           '133',
           '331',
           1_500_000,
+          'VND',
+          null,
+          null,
           null,
           books.partners.minhAn.code,
+          edited.entryNumber,
           null,
         ],
       ]);
     });
 
-    it('writes the partner a merged one went into, and no text that a program runs (QT-89 c, p)', async () => {
-      const entry = await post(serviceLines(1_000_000, { description: '=HYPERLINK("http://x")' }), {
+    it('writes the partner a merged one went into, and no words that a program runs (QT-89 c, p)', async () => {
+      await post(serviceLines(1_000_000, { description: '=HYPERLINK("http://x")' }), {
+        documentNumberSource: EDocumentNumberSource.Manual,
+        documentNumber: '-HD 12',
         description: '+Phí tư vấn',
       });
       await app.prisma.partner.update({
@@ -432,12 +484,8 @@ describe('Export of the general journal to MISA (e2e)', () => {
       const { main } = await readFile(await exportAs(chief));
 
       expect(main).toHaveLength(1);
-      expect(main[0]?.slice(2, 5)).toEqual([
-        entry.entryNumber,
-        "'+Phí tư vấn",
-        '\'=HYPERLINK("http://x")',
-      ]);
-      expect(main[0]?.[COLUMN.creditPartner]).toBe(books.partners.minhAn.code);
+      expect(main[0]?.slice(2, 5)).toEqual(['-HD 12', "'+Phí tư vấn", '\'=HYPERLINK("http://x")']);
+      expect(main[0]?.[COLUMN.creditParty]).toBe(books.partners.minhAn.code);
     });
 
     it('writes the last partner kept when one merge follows another (QT-37)', async () => {
@@ -462,7 +510,153 @@ describe('Export of the general journal to MISA (e2e)', () => {
 
       const { main } = await readFile(await exportAs(chief));
 
-      expect(main.map((row) => row[COLUMN.creditPartner])).toEqual([last.code, last.code]);
+      expect(main.map((row) => row[COLUMN.creditParty])).toEqual([last.code, last.code]);
+    });
+
+    it('gives the number of the paper whole, and the one of Finny after the columns of MISA', async () => {
+      const documentNumber = '1C27TSH-00001234/HDDT-SONGHONG-2027';
+      expect(documentNumber).toHaveLength(35);
+      const typed = await post(serviceLines(1_000_000), {
+        documentNumberSource: EDocumentNumberSource.Manual,
+        documentNumber,
+      });
+      const numbered = await post(serviceLines(2_000_000));
+      await closeAll();
+
+      const { main } = await readFile(await exportAs(chief));
+
+      expect(main.map((row) => [row[COLUMN.documentNumber], row[COLUMN.entryNumber]])).toEqual([
+        [documentNumber, typed.entryNumber],
+        ['PKT-2027-00001', numbered.entryNumber],
+      ]);
+    });
+
+    it('names the employee of a line, and of a line with a partner too whom its account is kept for', async () => {
+      const department = await app.prisma.department.create({
+        data: { companyId: books.company.id, code: 'KT', name: 'Kế toán' },
+      });
+      const { id: employeeId } = await app.prisma.employee.create({
+        data: {
+          companyId: books.company.id,
+          code: 'NV001',
+          fullName: 'Trần Lan',
+          departmentId: department.id,
+          status: 'ACTIVE',
+        },
+      });
+      const advance = await addAccount('141', { requiresEmployee: true, tracksPartner: true });
+      const claim = await addAccount('1388', { tracksPartner: true });
+      await addMisaRule(app, advance, '141');
+      await addMisaRule(app, claim, '1388');
+      const { songHong, minhAn } = books.partners;
+      const both = { employeeId, partnerId: minhAn.id };
+      await post([
+        lineOf(advance, { debit: 3_000_000 }, both),
+        lineOf(claim, { debit: 2_000_000 }, both),
+        lineOf(books.accounts.expense, { debit: 1_000_000 }, { employeeId }),
+        lineOf(books.accounts.payable, { credit: 6_000_000 }, { partnerId: songHong.id }),
+      ]);
+      await closeAll();
+
+      const { main } = await readFile(await exportAs(chief));
+
+      expect(
+        main.map((row) => [row[COLUMN.debit], row[COLUMN.debitParty], row[COLUMN.creditParty]]),
+      ).toEqual([
+        ['141', 'NV001', songHong.code],
+        ['1388', minhAn.code, songHong.code],
+        ['6427', 'NV001', songHong.code],
+      ]);
+    });
+
+    it('gives the dollars of a row and their rate, and none to the exchange difference', async () => {
+      const { account: dollarBank, fundSourceId } = await openDollarBank(app, {
+        companyId: books.company.id,
+        bankId: catalogues.bankId,
+        custodianUserId: chief.userId,
+      });
+      const payable = await app.prisma.account.update({
+        where: { id: books.accounts.payable.id },
+        data: { tracksForeignCurrency: true },
+      });
+      const loss = await addAccount('635', { type: 'EXPENSE' });
+      const gain = await addAccount('515', { type: 'REVENUE' });
+      await addMisaRule(app, dollarBank, '1122');
+      await addMisaRule(app, loss, '635');
+      await addMisaRule(app, gain, '515');
+      const dollars = (foreignAmount: string) => ({
+        foreignAmount,
+        rateType: EExchangeRateType.Actual,
+      });
+      const { songHong, minhAn } = books.partners;
+      const owed = (foreignAmount: string, partnerId = songHong.id) => ({
+        partnerId,
+        ...dollars(foreignAmount),
+      });
+      await post(
+        [
+          lineOf(books.accounts.expense, { debit: 10_000_000 }),
+          lineOf(books.accounts.vat, { debit: 1_000_000 }),
+          lineOf(payable, { credit: 11_000_000 }, owed('440')),
+        ],
+        { currencyCode: 'USD' },
+      );
+      // The bank takes 2 USD for itself, and pays at another rate than the debt was booked at.
+      await post(
+        [
+          lineOf(payable, { debit: 25_000_000 }, owed('1000')),
+          lineOf(loss, { debit: 480_000 }),
+          lineOf(books.accounts.expense, { debit: 50_960 }),
+          lineOf(dollarBank, { credit: 25_530_960 }, { fundSourceId, ...dollars('1002') }),
+        ],
+        { currencyCode: 'USD' },
+      );
+      // Two debts, booked at a rate each, paid at once at a lower one.
+      await post(
+        [
+          lineOf(payable, { debit: 25_200_000 }, owed('1000')),
+          lineOf(payable, { debit: 12_700_000 }, owed('500', minhAn.id)),
+          lineOf(dollarBank, { credit: 37_500_000 }, { fundSourceId, ...dollars('1500') }),
+          lineOf(gain, { credit: 400_000 }),
+        ],
+        { currencyCode: 'USD' },
+      );
+      const edited = await post(serviceLines(1_000_000));
+      await editInMisa(edited, {
+        currencyCode: 'USD',
+        lines: [
+          lineOf(payable, { debit: 7_644_100 }, { id: edited.lines[0]?.id, ...owed('300') }),
+          lineOf(
+            dollarBank,
+            { credit: 7_644_100 },
+            { id: edited.lines[1]?.id, fundSourceId, ...dollars('300') },
+          ),
+        ],
+      });
+      await post(serviceLines(2_000_000));
+      await closeAll();
+
+      const { header, main } = await readFile(await exportAs(chief));
+
+      expect(header.slice(COLUMN.amount, COLUMN.debitParty)).toEqual([
+        'Số tiền',
+        'Loại tiền',
+        'Số tiền nguyên tệ',
+        'Tỷ giá',
+      ]);
+      expect(main.map((row) => row.slice(COLUMN.debit, COLUMN.debitParty))).toEqual([
+        ['6427', '331', 10_000_000, 'USD', 400, 25_000],
+        ['133', '331', 1_000_000, 'USD', 40, 25_000],
+        ['331', '1122', 25_000_000, 'USD', 1000, 25_000],
+        ['635', '1122', 480_000, 'USD', null, null],
+        ['6427', '1122', 50_960, 'USD', 2, 25_480],
+        ['331', '1122', 25_000_000, 'USD', 1000, 25_000],
+        ['331', '515', 200_000, 'USD', null, null],
+        ['331', '1122', 12_500_000, 'USD', 500, 25_000],
+        ['331', '515', 200_000, 'USD', null, null],
+        ['331', '1122', 7_644_100, 'USD', 300, 25_480.333333],
+        ['6427', '331', 2_000_000, 'VND', null, null],
+      ]);
     });
 
     it('only warns about a catch-up period (11e)', async () => {
@@ -751,7 +945,7 @@ describe('Export of the general journal to MISA (e2e)', () => {
       const { names, main, comparison } = await readFile(made);
       expect(names).toEqual([MAIN, COMPARISON]);
       expect(
-        main.map((row) => [row[COLUMN.entryNumber], row[COLUMN.amount], row[FIRST_EXPORT_COLUMN]]),
+        main.map((row) => [row[COLUMN.entryNumber], row[COLUMN.amount], row[COLUMN.firstExport]]),
       ).toEqual([
         [kept.entryNumber, 1_000_000, 1],
         [amended.entryNumber, 2_500_000, 1],
@@ -785,6 +979,38 @@ describe('Export of the general journal to MISA (e2e)', () => {
       expect((await readFile(await exportAs(chief))).comparison).toEqual([]);
     });
 
+    it('lists a reversal cancelled since, if MISA has it, and the one made in its place', async () => {
+      const reversed = await post(serviceLines(1_000_000));
+      const kept = await post(serviceLines(2_000_000));
+      await reverse(reversed);
+      await closeAll();
+      await exportAs(chief);
+      const known = await reverseAgain(reversed);
+      expect(await flaggedIds()).toEqual([known.cancelled.id]);
+      await reverse(kept);
+      const unknown = await reverseAgain(kept);
+      await closeAll();
+
+      const { main, comparison } = await readFile(await exportAs(chief));
+
+      expect(main.map((row) => [row[COLUMN.entryNumber], row[COLUMN.firstExport]])).toEqual([
+        [reversed.entryNumber, 1],
+        [kept.entryNumber, 1],
+        [known.made.entryNumber, null],
+        [unknown.made.entryNumber, null],
+      ]);
+      // The first entry was reversed in MISA before, and still is. The first reversal of the second
+      // never got there.
+      expect(comparison).toEqual([
+        [kept.entryNumber, 'Đã đảo'],
+        [known.cancelled.entryNumber, 'Đã hủy'],
+        [known.made.entryNumber, 'Mới'],
+        [unknown.made.entryNumber, 'Mới'],
+      ]);
+      expect(await flaggedIds()).toEqual([]);
+      expect((await readFile(await exportAs(chief))).comparison).toEqual([]);
+    });
+
     it('says nothing of an amended entry, which keeps its label, until it is closed again', async () => {
       const kept = await post(serviceLines(1_000_000));
       const amended = await post(serviceLines(2_000_000));
@@ -799,7 +1025,7 @@ describe('Export of the general journal to MISA (e2e)', () => {
 
       await closeAll();
       const after = await readFile(await exportAs(chief));
-      expect(after.main.map((row) => [row[COLUMN.amount], row[FIRST_EXPORT_COLUMN]])).toEqual([
+      expect(after.main.map((row) => [row[COLUMN.amount], row[COLUMN.firstExport]])).toEqual([
         [1_000_000, 1],
         [2_500_000, 1],
       ]);
@@ -911,7 +1137,7 @@ describe('Export of the general journal to MISA (e2e)', () => {
       );
       expect(february.names).toEqual([MAIN]);
       expect(
-        february.main.map((row) => [row[COLUMN.entryNumber], row[FIRST_EXPORT_COLUMN]]),
+        february.main.map((row) => [row[COLUMN.entryNumber], row[COLUMN.firstExport]]),
       ).toEqual([[moved.entryNumber, 1]]);
       expect(await flaggedIds()).toEqual([]);
     });
@@ -934,7 +1160,7 @@ describe('Export of the general journal to MISA (e2e)', () => {
       expect(made.map(({ exportNo }) => exportNo).sort()).toEqual([1, 2]);
       const second = made.find(({ exportNo }) => exportNo === 2);
       const { main, comparison } = await readFile(second!);
-      expect(main.map((row) => row[FIRST_EXPORT_COLUMN])).toEqual([1]);
+      expect(main.map((row) => row[COLUMN.firstExport])).toEqual([1]);
       expect(comparison).toEqual([]);
       expect(await countFiles()).toBe(2);
     });
@@ -948,7 +1174,7 @@ describe('Export of the general journal to MISA (e2e)', () => {
       const made = await exportAs(chief);
 
       expect(made.exportNo).toBe(2);
-      expect((await readFile(made)).main.map((row) => row[FIRST_EXPORT_COLUMN])).toEqual([1]);
+      expect((await readFile(made)).main.map((row) => row[COLUMN.firstExport])).toEqual([1]);
       expect(await countFiles()).toBe(2);
       await expect(app.get(FileStorageService).read(lost[0] ?? '')).rejects.toThrow();
     });

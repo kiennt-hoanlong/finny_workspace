@@ -225,6 +225,7 @@ export class JournalPostingService {
     // reversal copies the cash lines of its original, turned around (QT-78 f).
     if (original === null) {
       await this.cashFlow.rebuild(tx, actor.companyId, entry.id, {
+        currencyCode: entry.currencyCode,
         templateId: entry.templateId,
         isReversal: false,
         choices: [],

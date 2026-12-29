@@ -5,6 +5,8 @@ import {
 } from '@finny/shared';
 import { Prisma } from '@prisma/client';
 import { ICashFlowClass, isCashAccount } from '../cash-flow-mappings/cash-flow-mapping.rules';
+import { ICashFlowLineGroup } from './cash-flow-line-group';
+import { hasForeignAmount } from './journal-exchange-difference.rules';
 import { joinAccountCodes, splitIntoPairs } from './journal-pairs.rules';
 
 /** A line of the entry as far as its cash lines are concerned. Amounts are whole dong. */
@@ -16,6 +18,8 @@ export interface ICashFlowSourceLine {
   debit: number;
   credit: number;
   partnerId: string | null;
+  /** `movesDongAlone`; it says nothing of an entry in dong. */
+  isDongAlone: boolean;
 }
 
 /** A line of an entry as far as the money it moves goes. */
@@ -25,11 +29,13 @@ interface IMoneyLine {
   accountId: string;
   debit: Prisma.Decimal;
   credit: Prisma.Decimal;
+  foreignAmount: Prisma.Decimal | null;
   partnerId: string | null;
 }
 
 /** What the cash lines of an entry are made of. */
 interface IMoneyEntry {
+  currencyCode: string;
   /** The mapping has rows for one template. */
   templateId: string | null;
   lines: readonly IMoneyLine[];
@@ -42,10 +48,13 @@ const isSameMoneyLine = (a: IMoneyLine, b: IMoneyLine | undefined): boolean =>
   a.accountId === b.accountId &&
   a.debit.equals(b.debit) &&
   a.credit.equals(b.credit) &&
+  // How much of the currency moves changes no indicator, only whether any does.
+  hasForeignAmount(a.foreignAmount) === hasForeignAmount(b.foreignAmount) &&
   a.partnerId === b.partnerId;
 
 /** Whether an amendment left everything the cash lines are made of as it was. */
 export const movesSameMoney = (before: IMoneyEntry, after: IMoneyEntry): boolean =>
+  before.currencyCode === after.currencyCode &&
   before.templateId === after.templateId &&
   before.lines.length === after.lines.length &&
   before.lines.every((line, index) => isSameMoneyLine(line, after.lines[index]));
@@ -99,7 +108,16 @@ export const splitCashFlowParts = (lines: readonly ICashFlowSourceLine[]): ICash
     .sort((a, b) => a.cashLineNo - b.cashLineNo || a.contraLineNo - b.contraLineNo);
 };
 
-export interface IClassifiedCashFlowPart extends ICashFlowPart, ICashFlowClass {}
+export interface IClassifiedCashFlowPart extends ICashFlowPart, ICashFlowClass {
+  /** Under line 61 by the rule on exchange differences, and not by a row of the mapping. */
+  isByCurrencyRule: boolean;
+}
+
+/** What a group reports without its amount. */
+type TIndicator = Pick<ICashFlowClass, 'classification' | 'indicatorId'>;
+
+/** A group of before that parts of the entry stay in (`findKeptGroups`). */
+type TKeptGroup = Pick<ICashFlowLineGroup, 'key' | 'parts'>;
 
 /** One cash line of `cash_flow_lines`, before it is saved. */
 export interface ICashFlowGroup {
@@ -113,29 +131,58 @@ export interface ICashFlowGroup {
   contraAccountText: string;
   contraPartnerId: string | null;
   /** What the mapping of FIN-02 gives. */
-  auto: Pick<ICashFlowClass, 'classification' | 'indicatorId'>;
+  auto: TIndicator;
   /** What is kept: the mapping, or the indicator the author chose (QT-79). */
   classification: ECashFlowClassification;
   indicatorId: string | null;
   source: ECashFlowIndicatorSource;
   parts: IClassifiedCashFlowPart[];
+  /** The group of before it goes on as. A split has its indicators in the parts of that one. */
+  kept: TKeptGroup | null;
 }
 
-const groupKeyOf = (part: IClassifiedCashFlowPart): string =>
-  [part.cashLineNo, part.classification, part.indicatorId ?? '', part.contraPartnerId ?? ''].join(
-    '|',
-  );
+/** The parts of one key are one cash line. */
+const groupKeyOf = (part: IClassifiedCashFlowPart, kept: TKeptGroup | null): string => {
+  const what = kept === null ? [part.classification, part.indicatorId ?? ''] : [kept.key];
+  return [part.cashLineNo, ...what, part.contraPartnerId ?? ''].join('|');
+};
 
 const compareCodes = (a: { code: string }, b: { code: string }): number => {
   if (a.code === b.code) return 0;
   return a.code < b.code ? -1 : 1;
 };
 
-const toGroup = (parts: IClassifiedCashFlowPart[], groupNo: number): ICashFlowGroup => {
+/**
+ * What the mapping gives a group. It gave one indicator to every part of a group kept from before;
+ * changed since, it may have several for them now, and the group goes on with the one it had.
+ */
+const composeAuto = (
+  { classification, indicatorId }: TIndicator,
+  parts: readonly TIndicator[],
+  kept: TKeptGroup | null,
+): TIndicator => {
+  const [before] = kept?.parts ?? [];
+  const isOne = parts.every(
+    (part) => part.classification === classification && part.indicatorId === indicatorId,
+  );
+  return isOne || before === undefined
+    ? { classification, indicatorId }
+    : { classification: before.autoClassification, indicatorId: before.autoIndicatorId };
+};
+
+const { Accountant, Auto } = ECashFlowIndicatorSource;
+
+const toGroup = (
+  parts: IClassifiedCashFlowPart[],
+  groupNo: number,
+  kept: TKeptGroup | null,
+): ICashFlowGroup => {
   const [first] = parts;
   if (first === undefined) {
     throw new Error('A cash line group has at least one part');
   }
+  const auto = composeAuto(first, parts, kept);
+  const chosen = kept?.parts.find(({ source }) => source === Accountant);
   const accounts = parts
     .map(({ contraAccountId: id, contraAccountCode: code }) => ({ id, code }))
     .sort(compareCodes);
@@ -147,31 +194,43 @@ const toGroup = (parts: IClassifiedCashFlowPart[], groupNo: number): ICashFlowGr
     contraAccountIds: [...new Set(accounts.map(({ id }) => id))],
     contraAccountText: joinAccountCodes(accounts.map(({ code }) => code)),
     contraPartnerId: first.contraPartnerId,
-    auto: { classification: first.classification, indicatorId: first.indicatorId },
-    classification: first.classification,
-    indicatorId: first.indicatorId,
-    source: ECashFlowIndicatorSource.Auto,
+    auto,
+    // "Không tính" chosen on route 6.2 stays as well: `indicatorId` is then `null`.
+    classification: chosen?.classification ?? auto.classification,
+    indicatorId: chosen === undefined ? auto.indicatorId : chosen.indicatorId,
+    source: chosen === undefined ? Auto : Accountant,
     parts,
+    kept,
   };
 };
 
 /**
  * Data-design 3.6 step 3: the parts of a cash line that go to the same indicator for the same
  * partner make one cash line. Có 1121 11.000.000 / Nợ 6427 10.000.000, Nợ 1331 1.000.000 is one
- * cash line of 11.000.000 when both contra accounts map to the same indicator.
+ * cash line of 11.000.000 when both contra accounts map to the same indicator. `kept`: the parts
+ * that stay in the group they were in, whatever they map to.
  */
-export const groupCashFlowParts = (parts: readonly IClassifiedCashFlowPart[]): ICashFlowGroup[] => {
-  const groups = new Map<string, IClassifiedCashFlowPart[]>();
+export const groupCashFlowParts = (
+  parts: readonly IClassifiedCashFlowPart[],
+  kept: ReadonlyMap<IClassifiedCashFlowPart, TKeptGroup> = new Map(),
+): ICashFlowGroup[] => {
+  const groups = new Map<string, { own: IClassifiedCashFlowPart[]; before: TKeptGroup | null }>();
   parts.forEach((part) => {
-    const key = groupKeyOf(part);
-    groups.set(key, [...(groups.get(key) ?? []), part]);
+    const before = kept.get(part) ?? null;
+    const key = groupKeyOf(part, before);
+    const group = groups.get(key);
+    if (group === undefined) {
+      groups.set(key, { own: [part], before });
+    } else {
+      group.own.push(part);
+    }
   });
   const counters = new Map<number, number>();
-  return [...groups.values()].map((group) => {
-    const cashLineNo = group[0]?.cashLineNo ?? 0;
+  return [...groups.values()].map(({ own, before }) => {
+    const cashLineNo = own[0]?.cashLineNo ?? 0;
     const groupNo = (counters.get(cashLineNo) ?? 0) + 1;
     counters.set(cashLineNo, groupNo);
-    return toGroup(group, groupNo);
+    return toGroup(own, groupNo, before);
   });
 };
 
@@ -187,8 +246,8 @@ export interface ICashFlowChoice {
 }
 
 /**
- * The indicators the author chose stay on the groups that are still there; a choice for a group
- * the lines no longer give is dropped with it.
+ * The indicators the form of a draft sends, each for the group of that number; one for a group the
+ * lines no longer give is dropped with it.
  */
 export const applyCashFlowChoices = (
   groups: readonly ICashFlowGroup[],

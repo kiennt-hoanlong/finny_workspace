@@ -92,6 +92,7 @@
     "line": "{{current}} · {{why}}",
     "MAPPING": "dòng nối {{labels}} khớp",
     "MODULE": "theo phân hệ",
+    "FOREIGN_CURRENCY": "theo quy tắc ngoại tệ",
     "NO_MATCH": "không dòng nào khớp",
     "edited": "{{name}} sửa lúc {{at}}",
     "editedWithReason": "{{name}} sửa lúc {{at}}: {{reason}}"

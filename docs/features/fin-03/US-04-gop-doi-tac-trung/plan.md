@@ -15,6 +15,7 @@
 | 11 | Tài khoản ở "Ngân hàng nước ngoài" (`e350884`, PR #40): gộp chuyển cả tên ngân hàng gõ tay; thông báo kiểm soát ghi tên đó | H13, H14 | `partner-merge-suggestions.service.ts`, `partner-merge.rules.ts`, `partner-control-notices.service.ts` |
 | 12 | Test bổ sung (`b85285b`): dòng nhật ký của lần từ chối gộp; trang so sánh che số của cá nhân | E12, H15 | `finny_be/test/partner-merge-suggestions.e2e-spec.ts`, `partner-masking.e2e-spec.ts` |
 | 13 | Theo đặc tả v0.4.0 (TASK-1298): máy chủ so mã xác nhận không phân biệt hoa thường; dòng nhắc bút toán đã ghi sổ, câu 1d, hai câu của danh sách trống; bấm lại "Thêm đề xuất" sau khi mất trả lời; người rời trang khi đang gộp vẫn nghe kết quả; lỗi hiện ngay, gộp xong mà mất trả lời thì vẫn ra kết quả | R04, R11, R14, H11, E06, E17 đến E20 | `partner-merge.rules.ts`, `finny_fe/src/features/partner/format.ts` (`formatPartnerMergeOutcome`, `getPartnerMergeErrorText`), `use-partner-merge-suggest-creation.ts`, `use-partner-merge-decision.ts`, `partner.json` của mọi ngôn ngữ |
+| 14 | Sổ và báo cáo sau khi gộp (QT-13.4 b, QT-13.5; phép quy đổi của TASK-1305, ca nghiệm thu phía FIN-03 ở TASK-1300) | E21, E22 | `finny_be/src/modules/journal/partner-merge-scope.service.ts`, `partner-merge-scope.rules.ts` |
 
 ## Quyết định kỹ thuật
 
@@ -27,6 +28,7 @@
 - **Đối tác giữ lại chỉ lấy nhóm đang dùng**, vì nhóm ngừng dùng không nhận đối tác mới; **số giấy tờ chỉ điền khi đối tác giữ lại là cá nhân**, theo trường 16 của Bảng 4.2 (comment ở `partner-merge.rules.ts`).
 - **Số giấy tờ khác của đối tác bị gộp lưu ở `otherIdentityNos` (Q29)**: dùng khi rà trùng, che như số giấy tờ; ô tìm kiếm không tìm theo số giấy tờ.
 - **Công nợ và chứng từ chưa ghi sổ ở trang so sánh đọc từ FIN-13 (QT-11.1 c, QT-13.4)**: cùng cách tính với hộp "Ngừng dùng", phải thu và phải trả ghi riêng, không bù trừ (TASK-1300; US-06). Không còn gì thì ghi "Không có". Lời nhắc MISA nêu công ty đang làm việc như QT-13.7 c cho trường hợp chưa công ty nào có chứng từ.
+- **Sổ theo kỳ quy đổi ở FIN-13, FIN-03 không quy đổi lần nào nữa (QT-13.4 b, TASK-1300)**: `PartnerMergeScopeService` đọc lịch sử khóa kỳ và các đề xuất Đã gộp (`decidedAt`, `keptPartnerId`), nên mọi lần gộp phải ghi đề xuất trong cùng giao dịch với `mergedIntoId`. Số FIN-03 tự hiện là công nợ hiện tại (hộp "Ngừng dùng", trang so sánh), không theo kỳ, nên luôn tính cho đối tác giữ lại.
 - **Tin qua email cho tới khi nối Lark; thông báo kiểm soát gửi mọi Tổng giám đốc đang hoạt động, mỗi người một tin, kể cả người làm (Q24)**. Tin ghi trong giao dịch của lần gộp và gửi sau khi lưu (`57d5fca`).
 - **Tin nhắc gộp bên MISA chọn người nhận theo FIN-04 QT-44**: mọi Kế toán trưởng đang hoạt động của từng công ty cần nhắc. Không còn ai thì Tổng giám đốc công ty đó, rồi Tổng giám đốc công ty gốc. Mỗi người một tin, không nhắc lại (comment ở `PartnerMisaRemindersService`).
 - **Dấu lệch danh tính chỉ kèm đường dẫn tới đề xuất**: tiêu đề có "[LỆCH DANH TÍNH]", dòng đầu ghi "Có nội dung xác minh"; tin không chép nội dung xác minh (QT-13.7 b).

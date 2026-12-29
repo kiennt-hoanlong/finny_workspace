@@ -33,22 +33,23 @@ export interface IPartnerDeleteAction {
   /** The partner changed since the page read it: the dialog tells who did, and only closes. */
   isConfirmDisabled: boolean;
   /**
-   * UC 4.8 3a, 3b: "Xóa" was refused, and the partner can only be stopped. The page shows it under
-   * the title row while the partner keeps the status it had then: stopping it, as both advise,
-   * answers it. `null`: not refused.
+   * UC 4.8 3a, 3f, 3b: "Xóa" was refused, and the partner can only be stopped. The page shows it
+   * under the title row while the partner keeps the status it had then: stopping it, as all three
+   * advise, answers it. `null`: not refused.
    */
   block: TPartnerDeleteBlock | null;
 }
 
 /**
- * What keeps the partner, as `detail.deleteBlocked` words it: entries name it (3a), or it took part
- * in a confirmed merge (3b).
+ * What keeps the partner, as `detail.deleteBlocked` words it: entries name it (3a), it is the
+ * customer of a project (3f), or it took part in a confirmed merge (3b).
  */
-export type TPartnerDeleteBlock = 'used' | 'inMerge';
+export type TPartnerDeleteBlock = 'used' | 'projectCustomer' | 'inMerge';
 
 /** The refusals that leave nothing to ask; the dialog shows any other failure. */
 const BLOCK_BY_CODE: Partial<Record<EApiErrorCode, TPartnerDeleteBlock>> = {
   [EApiErrorCode.PartnerHasEntries]: 'used',
+  [EApiErrorCode.PartnerIsProjectCustomer]: 'projectCustomer',
   [EApiErrorCode.PartnerInConfirmedMerge]: 'inMerge',
 };
 

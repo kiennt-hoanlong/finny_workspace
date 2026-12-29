@@ -31,4 +31,17 @@ export class ReportLineLookupService {
     });
     return rows.map((row) => ({ ...row, name: getReportLineTitle(row.name) }));
   }
+
+  /** The line of a statement with this code; `null` while the statement is not loaded. */
+  async findLineId(
+    client: Prisma.TransactionClient,
+    template: EReportTemplate,
+    code: string,
+  ): Promise<string | null> {
+    const line = await client.reportLine.findUnique({
+      where: { template_code: { template, code } },
+      select: { id: true },
+    });
+    return line?.id ?? null;
+  }
 }
