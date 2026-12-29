@@ -40,6 +40,7 @@
   "dialog": {
     "title": "Đề nghị {{kind}} tài khoản nhận lương",
     "description": "{{code}} · {{company}}",
+    "accountInUse": "Tài khoản nhận lương đang dùng",
     "fileHint": "Tệp PDF hoặc ảnh JPG, JPEG, PNG, tối đa 20 MB"
   },
   "field": {

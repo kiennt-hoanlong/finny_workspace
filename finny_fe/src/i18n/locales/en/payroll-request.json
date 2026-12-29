@@ -40,6 +40,7 @@
   "dialog": {
     "title": "Request to {{kind}} the payroll account",
     "description": "{{code}} · {{company}}",
+    "accountInUse": "Payroll account in use",
     "fileHint": "A PDF or a JPG, JPEG or PNG image, 20 MB at most"
   },
   "field": {
