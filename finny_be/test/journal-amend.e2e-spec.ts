@@ -937,6 +937,29 @@ describe('Journal entries: corrections after posting (e2e)', () => {
       ]);
     });
 
+    it('takes over a due date that has passed by the day of the reversal: 9j is of what is typed', async () => {
+      const lines = consultingLines(books).map((line) =>
+        line.accountId === books.accounts.payable.id ? { ...line, dueDate: '2027-01-15' } : line,
+      );
+      const entry = await postEntry(lines);
+      const basis = await storeEvidence(app, books.company.id, corrector.userId);
+
+      const reply = await g3.reverse(entry.id, reversalOf(entry, basis.id));
+
+      expect(reply.status).toBe(201);
+      const { entry: reversal } = reversedSchema.parse(reply.data);
+      expect(reversal).toMatchObject({
+        status: EJournalEntryStatus.Posted,
+        documentDate: '2027-02-05',
+      });
+      // What was owed by that day is taken off the same day: the two come to 0 by due date as well.
+      expect(reversal.lines.map(({ debit, dueDate }) => [debit, dueDate])).toEqual([
+        [0, null],
+        [0, null],
+        [33_000_000, '2027-01-15'],
+      ]);
+    });
+
     it('refuses a key already used to reverse another entry', async () => {
       const [first, second] = [
         await postEntry(paymentLines(books)),
