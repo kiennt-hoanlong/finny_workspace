@@ -847,13 +847,13 @@ describe('FIN-01 UC 4.6: companies', () => {
       expect(await detailOf(qt, group.mindra.id)).toMatchObject({ code: 'MDR', currency: 'VND' });
     });
 
-    it('refuses a save over a newer one (COMPANY_CHANGED)', async () => {
+    it('refuses a save over a newer one of the same person (MSG-CHUNG-03)', async () => {
       const stale = await formOf(group.mindra.id, { name: 'One' });
       await edit(qt, group.mindra.id, await formOf(group.mindra.id, { name: 'Two' }));
 
       const reply = await edit(qt, group.mindra.id, stale);
 
-      expect(reply.code).toBe(EApiErrorCode.CompanyChanged);
+      expect(reply.code).toBe(EApiErrorCode.RecordChangedByYou);
       expect((await detailOf(qt, group.mindra.id)).name).toBe('Two');
     });
 
@@ -1237,7 +1237,7 @@ describe('FIN-01 UC 4.6: companies', () => {
       ];
 
       expect(replies.map(({ status, code }) => [status, code])).toEqual([
-        [409, EApiErrorCode.CompanyChanged],
+        [409, EApiErrorCode.RecordChanged],
         [403, EApiErrorCode.CompanyInactive],
         [400, EApiErrorCode.FieldsRejected],
         [400, EApiErrorCode.FieldsRejected],
@@ -1611,12 +1611,10 @@ describe('FIN-01 UC 4.6: companies', () => {
       expect(refused?.after).toMatchObject({ reason: EAuditRejectionReason.LastHolder });
     });
 
-    it('answers COMPANY_CHANGED for a status already reached', async () => {
+    it('tells a status nobody was logged to have changed as done by someone else (MSG-CHUNG-04)', async () => {
       const x = await companyX();
 
-      expect((await reactivate(qt, x.id)).code).toBe(EApiErrorCode.CompanyChanged);
-      await deactivate(qt, x.id);
-      expect((await deactivate(qt, x.id)).code).toBe(EApiErrorCode.CompanyChanged);
+      expect((await reactivate(qt, x.id)).code).toBe(EApiErrorCode.CompanyStatusChanged);
     });
 
     it('R36 keeps the company inactive when the mail server refuses a notice, and marks it failed', async () => {
@@ -1644,8 +1642,7 @@ describe('FIN-01 UC 4.6: companies', () => {
 
       const replies = await Promise.all([deactivate(qt, x), deactivate(qt, x)]);
 
-      expect(replies.map(({ status }) => status).sort()).toEqual([200, 409]);
-      expect(replies.find(({ status }) => status === 409)?.code).toBe(EApiErrorCode.CompanyChanged);
+      expect(replies.map(({ status }) => status).sort()).toEqual([200, 200]);
       expect(
         await app.prisma.auditLog.count({ where: { objectId: x, action: EAuditAction.Update } }),
       ).toBe(1);

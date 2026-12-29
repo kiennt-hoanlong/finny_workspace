@@ -30,6 +30,7 @@ import {
 } from './support/actors';
 import { ITestApp, startApp } from './support/app';
 import { resetDatabase } from './support/database';
+import { readRoles, removeRoleUrl } from './support/roles';
 import {
   recordHistoryPageSchema,
   roleMatrixPageSchema,
@@ -93,7 +94,10 @@ describe('FIN-01 UC 4.9 and 4.11: roles and the permission matrix', () => {
       const reply = await app.api.post(rolesUrl(qc.id, group.mindra.id), {
         token: qt.token,
         companyId: qt.companyId,
-        body: { roles: [ECompanyRole.Manager] },
+        body: {
+          roles: [ECompanyRole.Manager],
+          expectedRoles: await readRoles(app, qc.id, group.mindra.id),
+        },
       });
 
       expect(reply.status).toBe(204);
@@ -109,7 +113,10 @@ describe('FIN-01 UC 4.9 and 4.11: roles and the permission matrix', () => {
     it('asks for the password for a watched role, and tells the director in one notice (H04, R12)', async () => {
       const qc = group.people.qcHead;
       const url = rolesUrl(qc.id, group.mindra.id);
-      const body = { roles: [ECompanyRole.ReportViewer, ECompanyRole.Hr] };
+      const body = {
+        roles: [ECompanyRole.ReportViewer, ECompanyRole.Hr],
+        expectedRoles: await readRoles(app, qc.id, group.mindra.id),
+      };
 
       const without = await app.api.post(url, { token: qt.token, companyId: qt.companyId, body });
       expect(without.status).toBe(403);
@@ -147,7 +154,7 @@ describe('FIN-01 UC 4.9 and 4.11: roles and the permission matrix', () => {
       const reply = await app.api.post(rolesUrl(userId, group.mindra.id), {
         token: qt.token,
         companyId: qt.companyId,
-        body: { roles },
+        body: { roles, expectedRoles: await readRoles(app, userId, group.mindra.id) },
         confirmPassword: PASSWORD,
       });
       expect(reply.code).toBe(code);
@@ -163,7 +170,10 @@ describe('FIN-01 UC 4.9 and 4.11: roles and the permission matrix', () => {
       const reply = await app.api.post(rolesUrl(chief.id, group.mindra.id), {
         token: qt.token,
         companyId: qt.companyId,
-        body: { roles: [ECompanyRole.Cashier] },
+        body: {
+          roles: [ECompanyRole.Cashier],
+          expectedRoles: await readRoles(app, chief.id, group.mindra.id),
+        },
         confirmPassword: PASSWORD,
       });
 
@@ -179,7 +189,10 @@ describe('FIN-01 UC 4.9 and 4.11: roles and the permission matrix', () => {
       const first = await app.api.post(url, {
         token: qt.token,
         companyId: qt.companyId,
-        body: { roles: [ECompanyRole.Cashier] },
+        body: {
+          roles: [ECompanyRole.Cashier],
+          expectedRoles: await readRoles(app, chief.id, group.mindra.id),
+        },
         confirmPassword: PASSWORD,
       });
       expect(first.code).toBe(EApiErrorCode.DualRoleConfirmationRequired);
@@ -187,7 +200,11 @@ describe('FIN-01 UC 4.9 and 4.11: roles and the permission matrix', () => {
       const second = await app.api.post(url, {
         token: qt.token,
         companyId: qt.companyId,
-        body: { roles: [ECompanyRole.Cashier], isDualRoleConfirmed: true },
+        body: {
+          roles: [ECompanyRole.Cashier],
+          expectedRoles: await readRoles(app, chief.id, group.mindra.id),
+          isDualRoleConfirmed: true,
+        },
         confirmPassword: PASSWORD,
       });
       expect(second.status).toBe(204);
@@ -204,7 +221,10 @@ describe('FIN-01 UC 4.9 and 4.11: roles and the permission matrix', () => {
       const reply = await app.api.post(rolesUrl(qc.id, group.mindra.id), {
         token: qt.token,
         companyId: qt.companyId,
-        body: { roles: [ECompanyRole.Hr] },
+        body: {
+          roles: [ECompanyRole.Hr],
+          expectedRoles: await readRoles(app, qc.id, group.mindra.id),
+        },
       });
 
       expect(reply.code).toBe(EApiErrorCode.RoleHolderResigned);
@@ -218,7 +238,10 @@ describe('FIN-01 UC 4.9 and 4.11: roles and the permission matrix', () => {
       const reply = await app.api.post(rolesUrl(qc.id, group.mindra.id), {
         token: qt.token,
         companyId: qt.companyId,
-        body: { roles: [ECompanyRole.Hr] },
+        body: {
+          roles: [ECompanyRole.Hr],
+          expectedRoles: await readRoles(app, qc.id, group.mindra.id),
+        },
         confirmPassword: PASSWORD,
       });
 
@@ -231,31 +254,38 @@ describe('FIN-01 UC 4.9 and 4.11: roles and the permission matrix', () => {
       const reply = await app.api.post(rolesUrl(group.people.qcHead.id, group.mindra.id), {
         token: director.token,
         companyId: director.companyId,
-        body: { roles: [ECompanyRole.Hr] },
+        body: {
+          roles: [ECompanyRole.Hr],
+          expectedRoles: await readRoles(app, group.people.qcHead.id, group.mindra.id),
+        },
       });
 
       expect(reply.status).toBe(403);
       expect(await refusalsFor(EAuditRejectionReason.MissingPermission)).toBe(1);
     });
 
-    it('gives a role once when two saves for it arrive together (3a, E02)', async () => {
+    it('gives a role once when one person sends the save twice at once (3a, E02)', async () => {
       const second = await openSession(app, group.people.administrator.email);
       const qc = group.people.qcHead;
-      const send = (session: ISession) =>
+      const send = async (session: ISession) =>
         app.api.post(rolesUrl(qc.id, group.mindra.id), {
           token: session.token,
           companyId: session.companyId,
-          body: { roles: [ECompanyRole.Accountant] },
+          body: {
+            roles: [ECompanyRole.Accountant],
+            expectedRoles: await readRoles(app, qc.id, group.mindra.id),
+          },
           confirmPassword: PASSWORD,
         });
 
       const replies = await Promise.all([send(qt), send(second)]);
 
-      expect(replies.map(({ status }) => status).sort()).toEqual([204, 409]);
-      expect(replies.find(({ status }) => status === 409)?.code).toBe(
-        EApiErrorCode.RoleAlreadyAssigned,
-      );
-      expect(await holds(qc.id, group.mindra.id, CompanyRole.ACCOUNTANT)).toBe(true);
+      expect(replies.map(({ status }) => status)).toEqual([204, 204]);
+      expect(
+        await app.prisma.auditLog.count({
+          where: { objectType: 'USER_COMPANY_ROLE', objectId: `${qc.id}:${group.mindra.id}` },
+        }),
+      ).toBe(1);
     });
 
     it('gives only one side of a barred pair sent together (QT-11a, E03)', async () => {
@@ -264,11 +294,11 @@ describe('FIN-01 UC 4.9 and 4.11: roles and the permission matrix', () => {
         data: { allowDualRoles: false },
       });
       const qc = group.people.qcHead;
-      const send = (role: ECompanyRole) =>
+      const send = async (role: ECompanyRole) =>
         app.api.post(rolesUrl(qc.id, group.mindra.id), {
           token: qt.token,
           companyId: qt.companyId,
-          body: { roles: [role] },
+          body: { roles: [role], expectedRoles: await readRoles(app, qc.id, group.mindra.id) },
           confirmPassword: PASSWORD,
         });
 
@@ -285,11 +315,14 @@ describe('FIN-01 UC 4.9 and 4.11: roles and the permission matrix', () => {
     });
 
     describe('the default company at a first assignment (QT-08 c, TASK-1369)', () => {
-      const assign = (companyId: string, role: ECompanyRole = ECompanyRole.Manager) =>
+      const assign = async (companyId: string, role: ECompanyRole = ECompanyRole.Manager) =>
         app.api.post(rolesUrl(group.people.qcHead.id, companyId), {
           token: qt.token,
           companyId: qt.companyId,
-          body: { roles: [role] },
+          body: {
+            roles: [role],
+            expectedRoles: await readRoles(app, group.people.qcHead.id, companyId),
+          },
           confirmPassword: PASSWORD,
         });
       const setDefault = (defaultCompanyId: string | null) =>
@@ -384,7 +417,10 @@ describe('FIN-01 UC 4.9 and 4.11: roles and the permission matrix', () => {
         app.api.post(rolesUrl(qc.id, group.mindra.id), {
           token: qt.token,
           companyId: qt.companyId,
-          body: { roles: [ECompanyRole.Hr] },
+          body: {
+            roles: [ECompanyRole.Hr],
+            expectedRoles: await readRoles(app, qc.id, group.mindra.id),
+          },
           confirmPassword: PASSWORD,
         }),
       ]);
@@ -402,15 +438,12 @@ describe('FIN-01 UC 4.9 and 4.11: roles and the permission matrix', () => {
   });
 
   describe('removing roles', () => {
-    const removeUrl = (userId: string, companyId: string, role: ECompanyRole) =>
-      `/users/${userId}/company-roles/${companyId}/${role}`;
-
     it('removes a role and ends the sessions of its holder (H07)', async () => {
       const qc = group.people.qcHead;
       await openSession(app, qc.email);
 
       const reply = await app.api.delete(
-        removeUrl(qc.id, group.mindra.id, ECompanyRole.Requester),
+        await removeRoleUrl(app, qc.id, group.mindra.id, ECompanyRole.Requester),
         {
           token: qt.token,
           companyId: qt.companyId,
@@ -427,7 +460,7 @@ describe('FIN-01 UC 4.9 and 4.11: roles and the permission matrix', () => {
 
     it('refuses to remove the last active administrator of a company (G1b, R09)', async () => {
       const reply = await app.api.delete(
-        removeUrl(qt.userId, group.mindra.id, ECompanyRole.CompanyAdmin),
+        await removeRoleUrl(app, qt.userId, group.mindra.id, ECompanyRole.CompanyAdmin),
         { token: qt.token, companyId: qt.companyId, confirmPassword: PASSWORD },
       );
 
@@ -437,7 +470,12 @@ describe('FIN-01 UC 4.9 and 4.11: roles and the permission matrix', () => {
 
     it('refuses to remove the role of the standing chief accountant (G2a, R10)', async () => {
       const reply = await app.api.delete(
-        removeUrl(group.people.chiefAccountant.id, group.mindra.id, ECompanyRole.ChiefAccountant),
+        await removeRoleUrl(
+          app,
+          group.people.chiefAccountant.id,
+          group.mindra.id,
+          ECompanyRole.ChiefAccountant,
+        ),
         { token: qt.token, companyId: qt.companyId, confirmPassword: PASSWORD },
       );
 
@@ -446,7 +484,7 @@ describe('FIN-01 UC 4.9 and 4.11: roles and the permission matrix', () => {
 
     it('refuses to remove the last active director (G2c, R11)', async () => {
       const reply = await app.api.delete(
-        removeUrl(group.people.directorMindra.id, group.mindra.id, ECompanyRole.Ceo),
+        await removeRoleUrl(app, group.people.directorMindra.id, group.mindra.id, ECompanyRole.Ceo),
         { token: qt.token, companyId: qt.companyId, confirmPassword: PASSWORD },
       );
 
@@ -478,11 +516,14 @@ describe('FIN-01 UC 4.9 and 4.11: roles and the permission matrix', () => {
 
       const replies = await Promise.all([
         app.api.post(`/users/${other.userId}/lock`, { token: qt.token, companyId: qt.companyId }),
-        app.api.delete(removeUrl(qt.userId, group.mindra.id, ECompanyRole.CompanyAdmin), {
-          token: other.token,
-          companyId: other.companyId,
-          confirmPassword: PASSWORD,
-        }),
+        app.api.delete(
+          await removeRoleUrl(app, qt.userId, group.mindra.id, ECompanyRole.CompanyAdmin),
+          {
+            token: other.token,
+            companyId: other.companyId,
+            confirmPassword: PASSWORD,
+          },
+        ),
       ]);
 
       expect(await activeAdministratorsOfMindra()).toBeGreaterThanOrEqual(1);
@@ -500,12 +541,15 @@ describe('FIN-01 UC 4.9 and 4.11: roles and the permission matrix', () => {
         where: { id: other.userId },
         data: { status: UserStatus.LOCKED },
       });
-      const remove = (userId: string) =>
-        app.api.delete(removeUrl(userId, group.mindra.id, ECompanyRole.CompanyAdmin), {
-          token: qt.token,
-          companyId: qt.companyId,
-          confirmPassword: PASSWORD,
-        });
+      const remove = async (userId: string) =>
+        app.api.delete(
+          await removeRoleUrl(app, userId, group.mindra.id, ECompanyRole.CompanyAdmin),
+          {
+            token: qt.token,
+            companyId: qt.companyId,
+            confirmPassword: PASSWORD,
+          },
+        );
 
       const [ofLocked, ofLastActive] = await Promise.all([remove(other.userId), remove(qt.userId)]);
 
@@ -561,7 +605,9 @@ describe('FIN-01 UC 4.9 and 4.11: roles and the permission matrix', () => {
       ]);
 
       expect(replies.map(({ status }) => status).sort()).toEqual([200, 409]);
-      expect(replies.find(({ status }) => status === 409)?.code).toBe(EApiErrorCode.RoleChanged);
+      expect(replies.find(({ status }) => status === 409)?.code).toBe(
+        EApiErrorCode.RecordChangedByYou,
+      );
     });
 
     it('refuses a hard-locked cell sent straight to the API and logs it (R16)', async () => {

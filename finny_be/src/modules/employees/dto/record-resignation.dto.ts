@@ -14,4 +14,11 @@ export class RecordResignationDto implements IRecordResignationInput {
   @IsArray()
   @IsIn(Object.values(EEmployeeWarning), { each: true })
   acknowledged: EEmployeeWarning[] = [];
+
+  @ApiProperty({
+    format: 'date-time',
+    description: '`updatedAt` of the record the page read: a newer one is refused',
+  })
+  @IsISO8601({ strict: true })
+  updatedAt!: string;
 }

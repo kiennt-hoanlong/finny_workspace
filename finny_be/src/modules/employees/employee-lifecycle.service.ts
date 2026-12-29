@@ -18,6 +18,7 @@ import { calendarDateOf } from '../../common/rules/calendar';
 import { displayCompanyName } from '../../common/rules/company-name';
 import { isForeignKeyViolation } from '../../database/prisma-errors';
 import { PrismaService } from '../../database/prisma.service';
+import { RecordVersionsService, TWriteVerdict } from '../access-control/record-versions.service';
 import { AuditLogService } from '../audit-log/audit-log.service';
 import { ControlRecipientsService } from '../notifications/control-recipients.service';
 import { ENotificationKind } from '../notifications/notification-kinds';
@@ -26,7 +27,12 @@ import { RecordResignationDto } from './dto/record-resignation.dto';
 import { RehireDto } from './dto/rehire.dto';
 import { EmployeeAccessService, workingCompanyOf } from './employee-access.service';
 import { EmployeeReadsService } from './employee-reads.service';
-import { composeEmployeeEntry, storeIdentityNumber, toDateColumn } from './employee-store';
+import {
+  composeEmployeeEntry,
+  composeEmployeeRecord,
+  storeIdentityNumber,
+  toDateColumn,
+} from './employee-store';
 import { employeeRefusal } from './employee.errors';
 import {
   checkDeletion,
@@ -63,6 +69,51 @@ const RECORD_SELECT = {
 
 type TRecord = Prisma.EmployeeGetPayload<{ select: typeof RECORD_SELECT }>;
 
+/** What a step leaves on the record, by the names its audit line logs them under. */
+type TStepField = 'status' | 'resignationDate' | 'rehireDate' | 'hireDate';
+
+type TStepValues = Partial<Record<TStepField, string | null>>;
+
+const readSteps = (record: TRecord): Record<TStepField, string | null> => ({
+  status: record.status,
+  resignationDate: toCalendarDate(record.resignationDate),
+  rehireDate: toCalendarDate(record.rehireDate),
+  hireDate: toCalendarDate(record.hireDate),
+});
+
+interface IStep {
+  action: TLifecycleAction;
+  /** The record once the step is done. */
+  result: TStepValues;
+  /** What the line of that step logged, which tells it from the other lines of the record. */
+  logged: TStepValues & { resignationMistaken?: 'true' };
+}
+
+const matchLogged = (logged: IStep['logged']): Prisma.AuditLogWhereInput => ({
+  AND: Object.entries(logged).map(([field, value]) => ({
+    after: { path: [field], equals: value ?? Prisma.JsonNull },
+  })),
+});
+
+/** What "Làm việc lại" leaves: working from today or a past day on, or a return date to come. */
+const composeReturn = (
+  { date, isResignationMistaken }: Pick<RehireDto, 'date' | 'isResignationMistaken'>,
+  today: string,
+): Pick<IStep, 'result' | 'logged'> => {
+  const { Active, Resigned } = EEmployeeStatus;
+  if (isResignationMistaken) {
+    return {
+      result: { status: Active, resignationDate: null },
+      logged: { status: Active, resignationMistaken: 'true' },
+    };
+  }
+  const isImmediate = date !== null && date <= today;
+  const result = isImmediate
+    ? { status: Active, hireDate: date, rehireDate: null }
+    : { status: Resigned, rehireDate: date };
+  return { result, logged: result };
+};
+
 /**
  * The life of a record (FIN-01 UC 4.8, sequence diagrams 10 and 17): the last working day recorded,
  * changed or cancelled while the record still works; a return to work, its change or cancellation,
@@ -81,6 +132,7 @@ export class EmployeeLifecycleService {
     private readonly controlRecipients: ControlRecipientsService,
     private readonly reads: EmployeeReadsService,
     private readonly access: EmployeeAccessService,
+    private readonly versions: RecordVersionsService,
   ) {}
 
   /**
@@ -100,7 +152,14 @@ export class EmployeeLifecycleService {
     const today = calendarDateOf(new Date());
     const { noticeIds, headOf } = await this.prisma.serializable(async (tx) => {
       const record = await this.findRecord(tx, companyId, id, audit);
-      this.assertAllowed(action, record);
+      const verdict = await this.assertStep(tx, record, dto.updatedAt, audit, {
+        action,
+        result: { status: EEmployeeStatus.Active, resignationDate: dto.date },
+        logged: { resignationDate: dto.date },
+      });
+      if (verdict === 'repeat') {
+        return { noticeIds: [], headOf: await this.findHeadedNames(tx, record) };
+      }
       const check = checkResignation({
         code: record.code,
         hireDate: toCalendarDate(record.hireDate),
@@ -127,13 +186,6 @@ export class EmployeeLifecycleService {
         ...(await this.recordResignationMail(tx, record, dto.date, false)),
         ...(await this.recordResignationControl(tx, user, record, dto.date)),
       ];
-      const headOf = record.userId
-        ? await tx.department.findMany({
-            where: { companyId, headUserId: record.userId },
-            orderBy: { code: 'asc' },
-            select: { name: true },
-          })
-        : [];
       await this.auditLog.record(
         tx,
         audit,
@@ -142,7 +194,7 @@ export class EmployeeLifecycleService {
           after: { resignationDate: dto.date },
         }),
       );
-      return { noticeIds, headOf: headOf.map(({ name }) => name) };
+      return { noticeIds, headOf: await this.findHeadedNames(tx, record) };
     });
     this.notifications.dispatchAll(noticeIds);
     return { employee: await this.reads.findOne(user, id), headOf };
@@ -152,13 +204,21 @@ export class EmployeeLifecycleService {
   async cancelResignation(
     user: IAuthUser,
     id: string,
+    updatedAt: string,
     audit: IAuditContext,
   ): Promise<IEmployeeDetail> {
     const companyId = workingCompanyOf(user);
     await this.access.assertWritable(companyId, id, audit, `/employees/${id}`);
     const noticeIds = await this.prisma.serializable(async (tx) => {
       const record = await this.findRecord(tx, companyId, id, audit);
-      this.assertAllowed('changeResignation', record);
+      const verdict = await this.assertStep(tx, record, updatedAt, audit, {
+        action: 'changeResignation',
+        result: { status: EEmployeeStatus.Active, resignationDate: null },
+        logged: { resignationDate: null },
+      });
+      if (verdict === 'repeat') {
+        return [];
+      }
       const date = toCalendarDate(record.resignationDate) ?? '';
       await tx.employee.update({ where: { id }, data: { resignationDate: null } });
       const noticeIds = await this.recordResignationMail(tx, record, date, true);
@@ -193,7 +253,13 @@ export class EmployeeLifecycleService {
     const today = calendarDateOf(new Date());
     await this.prisma.serializable(async (tx) => {
       const record = await this.findRecord(tx, companyId, id, audit);
-      this.assertAllowed(action, record);
+      const verdict = await this.assertStep(tx, record, dto.updatedAt, audit, {
+        action,
+        ...composeReturn(dto, today),
+      });
+      if (verdict === 'repeat') {
+        return;
+      }
       const resignationDate = toCalendarDate(record.resignationDate);
       // A mistaken date is marked by "Sửa ngày nghỉ ghi nhầm", never by changing a return date.
       if (resignationDate === null || (action === 'changeRehire' && dto.isResignationMistaken)) {
@@ -262,12 +328,24 @@ export class EmployeeLifecycleService {
   }
 
   /** "Hủy làm việc lại" (QT-23.4 c): the return date goes, the record stays resigned. */
-  async cancelRehire(user: IAuthUser, id: string, audit: IAuditContext): Promise<IEmployeeDetail> {
+  async cancelRehire(
+    user: IAuthUser,
+    id: string,
+    updatedAt: string,
+    audit: IAuditContext,
+  ): Promise<IEmployeeDetail> {
     const companyId = workingCompanyOf(user);
     await this.access.assertWritable(companyId, id, audit, `/employees/${id}`);
     await this.prisma.serializable(async (tx) => {
       const record = await this.findRecord(tx, companyId, id, audit);
-      this.assertAllowed('changeRehire', record);
+      const verdict = await this.assertStep(tx, record, updatedAt, audit, {
+        action: 'changeRehire',
+        result: { status: EEmployeeStatus.Resigned, rehireDate: null },
+        logged: { rehireDate: null },
+      });
+      if (verdict === 'repeat') {
+        return;
+      }
       const date = toCalendarDate(record.rehireDate) ?? '';
       await tx.employee.update({ where: { id }, data: { rehireDate: null } });
       await this.auditLog.record(
@@ -284,7 +362,7 @@ export class EmployeeLifecycleService {
 
   /**
    * The delete flow (QT-23.2): every reason it cannot go at once (X1b to X1e); otherwise the
-   * question of X1 first, then the delete.
+   * question of X1 first, then the delete. Pressed twice by one person, it is done once.
    */
   async remove(
     user: IAuthUser,
@@ -293,6 +371,9 @@ export class EmployeeLifecycleService {
     audit: IAuditContext,
   ): Promise<void> {
     const companyId = workingCompanyOf(user);
+    if (await this.access.isRemovedByCaller(this.prisma, companyId, id, audit)) {
+      return;
+    }
     await this.access.assertWritable(companyId, id, audit, `/employees/${id}`);
     try {
       await this.deleteRecord(companyId, id, acknowledged, audit);
@@ -313,6 +394,9 @@ export class EmployeeLifecycleService {
     audit: IAuditContext,
   ): Promise<void> {
     await this.prisma.serializable(async (tx) => {
+      if (await this.access.isRemovedByCaller(tx, companyId, id, audit)) {
+        return;
+      }
       const record = await this.findRecord(tx, companyId, id, audit);
       const [requests, managed, headed] = await Promise.all([
         tx.payrollAccountRequest.count({ where: { employeeId: id } }),
@@ -321,19 +405,13 @@ export class EmployeeLifecycleService {
           orderBy: { code: 'asc' },
           select: { code: true },
         }),
-        record.userId
-          ? tx.department.findMany({
-              where: { companyId, headUserId: record.userId },
-              orderBy: { code: 'asc' },
-              select: { name: true },
-            })
-          : Promise.resolve([]),
+        this.findHeadedNames(tx, record),
       ]);
       const errors = checkDeletion({
         hasPayrollAccount: record.bankAccountNo !== null,
         hasPayrollRequests: requests > 0,
         managedCodes: managed.map(({ code }) => code),
-        headedDepartments: headed.map(({ name }) => name),
+        headedDepartments: headed,
       });
       if (errors.length > 0) {
         throw fieldsRejected(errors);
@@ -354,6 +432,54 @@ export class EmployeeLifecycleService {
         }),
       );
     });
+  }
+
+  /** The departments of the company the linked person heads. */
+  private async findHeadedNames(
+    tx: Prisma.TransactionClient,
+    { companyId, userId }: Pick<TRecord, 'companyId' | 'userId'>,
+  ): Promise<string[]> {
+    if (userId === null) {
+      return [];
+    }
+    const departments = await tx.department.findMany({
+      where: { companyId, headUserId: userId },
+      orderBy: { code: 'asc' },
+      select: { name: true },
+    });
+    return departments.map(({ name }) => name);
+  }
+
+  /**
+   * A step taken on the reading `expectedUpdatedAt` (FIN-01 mục 6 dòng 7, 12). When the record
+   * already is as the step leaves it, whoever did it gets the success again and anyone else hears it
+   * is done; any other change since is refused by who made it.
+   */
+  private async assertStep(
+    tx: Prisma.TransactionClient,
+    record: TRecord,
+    expectedUpdatedAt: string,
+    audit: IAuditContext,
+    step: IStep,
+  ): Promise<TWriteVerdict> {
+    if (record.updatedAt.getTime() === Date.parse(expectedUpdatedAt)) {
+      this.assertAllowed(step.action, record);
+      return 'write';
+    }
+    const now = readSteps(record);
+    const isDone = Object.entries(step.result).every(
+      ([field, value]) => now[field as TStepField] === value,
+    );
+    const versioned = composeEmployeeRecord(record);
+    const settleStale = (): Promise<'repeat'> =>
+      this.versions.settleStale(tx, versioned, audit, false);
+    return isDone
+      ? this.versions.settleDone(tx, { ...versioned, actions: [EAuditAction.Update] }, audit, {
+          match: matchLogged(step.logged),
+          alreadyDone: employeeRefusal.stateChanged,
+          otherwise: settleStale,
+        })
+      : settleStale();
   }
 
   /** R29 to R32: the step fits the record's state now, or nothing changes. */

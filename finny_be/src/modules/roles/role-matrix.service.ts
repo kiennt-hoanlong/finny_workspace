@@ -21,6 +21,7 @@ import { IAuditContext } from '../../common/interfaces/audit-context.interface';
 import { IAuthUser } from '../../common/interfaces/auth-user.interface';
 import { PrismaService } from '../../database/prisma.service';
 import { PermissionsService } from '../access-control/permissions.service';
+import { RecordVersionsService, TWriteVerdict } from '../access-control/record-versions.service';
 import { AuditLogService } from '../audit-log/audit-log.service';
 import { WorkingCompanyService } from '../auth/working-company.service';
 import { ControlRecipientsService } from '../notifications/control-recipients.service';
@@ -28,9 +29,17 @@ import { ENotificationKind } from '../notifications/notification-kinds';
 import { NotificationsService } from '../notifications/notifications.service';
 import { ACTIVE_USER_WHERE } from '../users/active-user';
 import { UserScopeService } from '../users/user-scope.service';
-import { roleChanged, roleRefusal } from './role-admin.errors';
+import { roleRefusal } from './role-admin.errors';
 import { planMatrixSave, TMatrixSavePlan } from './role-matrix.rules';
 import { composeNoticeRoleNames, findRoleNames } from './role-names';
+
+/** The keys the cells of a role are logged under. */
+const composeCellKeys = (role: ECompanyRole): string[] =>
+  (Object.keys(PERMISSION_CATALOGUE) as EAuditModule[]).flatMap((module) =>
+    PERMISSION_CATALOGUE[module].map(
+      (action) => `${role}:${composePermissionCode(module, action)}`,
+    ),
+  );
 
 /**
  * "Vai trò và quyền" (FIN-01 UC 4.11, sequence diagram 8): the nine roles and the matrix of each.
@@ -48,6 +57,7 @@ export class RoleMatrixService {
     private readonly auditLog: AuditLogService,
     private readonly permissions: PermissionsService,
     private readonly workingCompany: WorkingCompanyService,
+    private readonly versions: RecordVersionsService,
   ) {}
 
   /**
@@ -109,7 +119,10 @@ export class RoleMatrixService {
     user: IAuthUser,
     role: ECompanyRole,
     input: ISaveRoleMatrixInput,
+    audit: IAuditContext,
   ): Promise<IRoleMatrixPreview> {
+    // An old reading is refused here, before a password is asked for.
+    await this.checkVersion(this.prisma, role, input, audit);
     const plan = await this.plan(this.prisma, user, role, input);
     return {
       switchedOn: plan.switchedOn,
@@ -152,13 +165,18 @@ export class RoleMatrixService {
   ): Promise<IRoleMatrixSaved> {
     const actor = await this.scope.findActorName(user);
     const { saved, noticeIds } = await this.prisma.$transaction(async (tx) => {
+      if ((await this.checkVersion(tx, role, input, audit)) === 'repeat') {
+        return { saved: await this.findLastSave(tx, role), noticeIds: [] };
+      }
       const plan = await this.plan(tx, user, role, input);
       const { count } = await tx.companyRoleDefinition.updateMany({
         where: { code: role, version: input.version },
         data: { version: { increment: 1 }, updatedById: user.id },
       });
       if (count === 0) {
-        throw roleChanged();
+        // Another save went first since the version was read above: it is there to read now.
+        await this.checkVersion(tx, role, input, audit);
+        return { saved: await this.findLastSave(tx, role), noticeIds: [] };
       }
       await tx.rolePermission.deleteMany({
         where: {
@@ -214,6 +232,74 @@ export class RoleMatrixService {
     });
     this.notifications.dispatchAll(noticeIds);
     return saved;
+  }
+
+  /**
+   * FIN-01 mục 6 dòng 7: the record is every cell of the role. `repeat` for the save its author
+   * sends again: the cells already are as it asks.
+   */
+  private async checkVersion(
+    client: Prisma.TransactionClient,
+    role: ECompanyRole,
+    { version, changes }: ISaveRoleMatrixInput,
+    audit: IAuditContext,
+  ): Promise<TWriteVerdict> {
+    const current = await client.companyRoleDefinition.findUniqueOrThrow({
+      where: { code: role },
+      select: {
+        version: true,
+        displayName: true,
+        updatedAt: true,
+        permissions: { select: { permissionCode: true } },
+      },
+    });
+    if (current.version === version) {
+      return 'write';
+    }
+    const on = new Set(current.permissions.map(({ permissionCode }) => permissionCode));
+    return this.versions.settleStale(
+      client,
+      {
+        objectType: EAuditObjectType.RolePermission,
+        objectId: composeCellKeys(role),
+        actions: [EAuditAction.Update],
+        names: [current.displayName],
+        updatedAt: current.updatedAt,
+      },
+      audit,
+      changes.every(
+        ({ module, action, isOn }) => on.has(composePermissionCode(module, action)) === isOn,
+      ),
+    );
+  }
+
+  /** How many cells the last save of the role switched, as its author was told then. */
+  private async findLastSave(
+    tx: Prisma.TransactionClient,
+    role: ECompanyRole,
+  ): Promise<IRoleMatrixSaved> {
+    const cells = {
+      objectType: EAuditObjectType.RolePermission,
+      objectId: { in: composeCellKeys(role) },
+      action: EAuditAction.Update,
+    };
+    const last = await tx.auditLog.findFirst({
+      where: cells,
+      orderBy: { seq: 'desc' },
+      select: { traceId: true },
+    });
+    const countSwitched = (isOn: boolean): Promise<number> =>
+      tx.auditLog.count({
+        where: {
+          ...cells,
+          traceId: last?.traceId ?? null,
+          after: { path: ['isOn'], equals: isOn },
+        },
+      });
+    return {
+      switchedOnCount: await countSwitched(true),
+      switchedOffCount: await countSwitched(false),
+    };
   }
 
   private async plan(

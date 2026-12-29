@@ -1,6 +1,6 @@
 import { IRehireInput } from '@finny/shared';
 import { ApiProperty } from '@nestjs/swagger';
-import { IsBoolean } from 'class-validator';
+import { IsBoolean, IsISO8601 } from 'class-validator';
 import { NullableDayField, PersonalNumberField } from './employee-form-fields';
 
 /**
@@ -17,4 +17,11 @@ export class RehireDto implements IRehireInput {
 
   @PersonalNumberField()
   citizenId!: string | null;
+
+  @ApiProperty({
+    format: 'date-time',
+    description: '`updatedAt` of the record the page read: a newer one is refused',
+  })
+  @IsISO8601({ strict: true })
+  updatedAt!: string;
 }

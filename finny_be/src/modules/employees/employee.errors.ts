@@ -14,11 +14,10 @@ export const employeeRefusal = {
       EApiErrorCode.PermissionDenied,
       'You do not have permission to do this',
     ),
-  changed: () =>
-    conflict(EApiErrorCode.EmployeeChanged, 'Someone else changed this record. Reload the page.'),
   /** MSG-CHUNG-10. */
   removed: (mentions: string[]) =>
     conflict(EApiErrorCode.EmployeeRemoved, 'The record was deleted', mentions),
+  /** MSG-CHUNG-04. */
   stateChanged: () =>
     conflict(EApiErrorCode.EmployeeStateChanged, 'The record is no longer in a state for this'),
   /** A warning to accept first: send again with its code in `acknowledged`. */

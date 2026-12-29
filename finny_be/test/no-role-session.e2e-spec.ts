@@ -30,6 +30,7 @@ import { ITestApp, startApp } from './support/app';
 import { resetDatabase } from './support/database';
 import { partnerBody } from './support/partners';
 import { answerOf, openSessionOf } from './support/resigned';
+import { removeRoleUrl } from './support/roles';
 import { loginResultSchema, partnerSchema, sessionUserSchema } from './support/schemas';
 
 const { Fin01, Fin03 } = EAuditModule;
@@ -264,7 +265,7 @@ describe('FIN-01 UC 4.1 5b: a session of someone without a role at any company',
     });
 
     const removed = await app.api.delete(
-      `/users/${l.id}/company-roles/${hoanLong.id}/${ECompanyRole.Accountant}`,
+      await removeRoleUrl(app, l.id, hoanLong.id, ECompanyRole.Accountant),
       { ...administrator, confirmPassword: PASSWORD },
     );
 

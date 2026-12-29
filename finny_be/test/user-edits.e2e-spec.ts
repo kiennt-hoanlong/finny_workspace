@@ -359,7 +359,7 @@ describe('FIN-01 UC 4.4: editing a user and reissuing a temporary password', () 
 
       expect(first.status).toBe(200);
       expect(late.status).toBe(409);
-      expect(late.code).toBe(EApiErrorCode.UserChanged);
+      expect(late.code).toBe(EApiErrorCode.RecordChanged);
       expect(await reload(qc)).toMatchObject({ name: 'Người thứ nhất', phone: null });
       expect(await auditOf(qc.id)).toHaveLength(1);
       // Reloading the page gives a form that saves.
@@ -387,7 +387,9 @@ describe('FIN-01 UC 4.4: editing a user and reissuing a temporary password', () 
         ]);
 
         expect(replies.map((reply) => reply.status).sort()).toEqual([200, 409]);
-        expect(replies.find((reply) => reply.status === 409)?.code).toBe(EApiErrorCode.UserChanged);
+        expect(replies.find((reply) => reply.status === 409)?.code).toBe(
+          EApiErrorCode.RecordChangedByYou,
+        );
         expect(await auditOf(qc.id)).toHaveLength(round + 1);
       }
     });

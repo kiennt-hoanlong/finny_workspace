@@ -1,10 +1,17 @@
-import { EApiErrorCode, EAuditAction, EAuditRejectionReason, ECompanyStatus } from '@finny/shared';
+import {
+  EApiErrorCode,
+  EAuditAction,
+  EAuditObjectType,
+  EAuditRejectionReason,
+  ECompanyStatus,
+} from '@finny/shared';
 import { HttpStatus, Injectable, NotFoundException } from '@nestjs/common';
 import { Prisma, SessionEndReason, UserStatus } from '@prisma/client';
 import { AppException } from '../../common/exceptions/app.exception';
 import { IAuditContext } from '../../common/interfaces/audit-context.interface';
 import { IAuthUser } from '../../common/interfaces/auth-user.interface';
 import { PrismaService } from '../../database/prisma.service';
+import { RecordVersionsService, TWriteVerdict } from '../access-control/record-versions.service';
 import { AuditLogService } from '../audit-log/audit-log.service';
 import { LoginAttemptsService } from '../auth/login-attempts.service';
 import { LoginFailureWindowService } from '../auth/login-failure-window.service';
@@ -94,6 +101,7 @@ export class UserEditsService {
     private readonly notifications: NotificationsService,
     private readonly controlRecipients: ControlRecipientsService,
     private readonly auditLog: AuditLogService,
+    private readonly versions: RecordVersionsService,
   ) {}
 
   /**
@@ -112,6 +120,10 @@ export class UserEditsService {
     const current = await this.prisma.user.findUnique({ where: { id }, select: CURRENT_SELECT });
     if (!current) {
       throw new NotFoundException('User not found');
+    }
+    // An old reading is refused before a password is asked for, or a wrong one counted.
+    if ((await this.checkVersion(this.prisma, id, dto, current, audit)) === 'repeat') {
+      return this.directory.findAfterChange(user, id);
     }
     const after = await this.resolveChange(user, id, dto, current);
     const changesEmail = after.email !== current.email;
@@ -209,7 +221,7 @@ export class UserEditsService {
       data: after,
     });
     if (count === 0) {
-      throw await this.explainRefusedSave(tx, edit);
+      return this.settleRefusedSave(tx, edit, editor.audit);
     }
     const todo = changesEmail ? await this.applyEmailChange(tx, edit, editor) : [];
     const renamed = await this.recordNameChange(tx, edit, editor.actor);
@@ -303,24 +315,49 @@ export class UserEditsService {
     return noticeIds;
   }
 
-  /** The save matched no row: says which of its conditions refused it. */
-  private async explainRefusedSave(
+  /** FIN-01 mục 6 dòng 7: "Người dùng <họ tên>", called as after the change. */
+  private checkVersion(
+    tx: Prisma.TransactionClient,
+    id: string,
+    dto: UpdateUserDto,
+    stored: TEditable & Pick<TCurrent, 'updatedAt'>,
+    audit: IAuditContext,
+  ): Promise<TWriteVerdict> {
+    return this.versions.assertFresh(
+      tx,
+      {
+        objectType: EAuditObjectType.User,
+        objectId: id,
+        actions: [EAuditAction.Update, EAuditAction.EmergencyLock, EAuditAction.Create],
+        names: [stored.name],
+        updatedAt: stored.updatedAt,
+      },
+      dto.updatedAt,
+      audit,
+      dto.email === stored.email &&
+        dto.name === stored.name &&
+        dto.phone === stored.phone &&
+        dto.defaultCompanyId === stored.defaultCompanyId,
+    );
+  }
+
+  /** The save matched no row: which of its conditions refused it, or the same save went first. */
+  private async settleRefusedSave(
     tx: Prisma.TransactionClient,
     { id, dto, current }: IEdit,
-  ): Promise<Error> {
-    const row = await tx.user.findUnique({ where: { id }, select: { updatedAt: true } });
+    audit: IAuditContext,
+  ): Promise<string[]> {
+    const row = await tx.user.findUnique({ where: { id }, select: CURRENT_SELECT });
     if (!row) {
-      return new NotFoundException('User not found');
+      throw new NotFoundException('User not found');
     }
-    if (row.updatedAt.getTime() !== new Date(dto.updatedAt).getTime()) {
-      return userRefusal.changed();
+    if ((await this.checkVersion(tx, id, dto, row, audit)) === 'repeat') {
+      return [];
     }
     const isProtected =
       dto.email !== current.email &&
       (await tx.user.count({ where: { id, ...HOLDS_EMAIL_PROTECTED_ROLE } })) > 0;
-    return isProtected
-      ? userRefusal.emailChangeForbidden()
-      : userRefusal.defaultCompanyNotAllowed();
+    throw isProtected ? userRefusal.emailChangeForbidden() : userRefusal.defaultCompanyNotAllowed();
   }
 
   /** UC 4.4, 3e (a hard lock of Bảng 3.1a): logged as refused before the caller is answered. */

@@ -33,11 +33,12 @@ export class DepartmentStatusService {
    */
   async checkDeactivation(user: IAuthUser, id: string, audit: IAuditContext): Promise<void> {
     const companyId = workingCompanyOf(user);
-    await this.assertMayStop(
-      this.prisma,
-      companyId,
-      await this.versions.findCurrent(this.prisma, companyId, id, audit),
-    );
+    const current = await this.versions.findCurrent(this.prisma, companyId, id, audit);
+    if (current.status === EDepartmentStatus.Inactive) {
+      await this.versions.settleDone(this.prisma, companyId, current, audit);
+      return;
+    }
+    await this.assertMayStop(this.prisma, companyId, current);
   }
 
   /** Step 5, "Ngừng dùng": 5a and 5c are read where the change is written. */
@@ -45,6 +46,10 @@ export class DepartmentStatusService {
     const writer = composeWriter(user, (await this.users.findOne(user.id)).name, audit);
     return this.prisma.serializable(async (tx) => {
       const current = await this.versions.findCurrent(tx, writer.companyId, id, audit);
+      if (current.status === EDepartmentStatus.Inactive) {
+        await this.versions.settleDone(tx, writer.companyId, current, audit);
+        return toDepartment(current);
+      }
       await this.assertMayStop(tx, writer.companyId, current);
       return this.changeStatus(tx, writer, current, EDepartmentStatus.Inactive);
     });
@@ -55,8 +60,9 @@ export class DepartmentStatusService {
     const writer = composeWriter(user, (await this.users.findOne(user.id)).name, audit);
     return this.prisma.serializable(async (tx) => {
       const current = await this.versions.findCurrent(tx, writer.companyId, id, audit);
-      if (current.status !== EDepartmentStatus.Inactive) {
-        throw departmentRefusal.changed();
+      if (current.status === EDepartmentStatus.Active) {
+        await this.versions.settleDone(tx, writer.companyId, current, audit);
+        return toDepartment(current);
       }
       const parent =
         current.parentId === null
@@ -74,7 +80,7 @@ export class DepartmentStatusService {
 
   /**
    * Step 6: only a department nothing uses (6a, QT-20 a): no employee record, working or not,
-   * and no child. Vouchers do not exist yet.
+   * and no child. Vouchers do not exist yet. Pressed twice by one person, it is done once.
    */
   async remove(user: IAuthUser, id: string, audit: IAuditContext): Promise<void> {
     const writer = composeWriter(user, (await this.users.findOne(user.id)).name, audit);
@@ -92,6 +98,9 @@ export class DepartmentStatusService {
 
   private async removeIn(writer: IWriter, id: string): Promise<void> {
     await this.prisma.serializable(async (tx) => {
+      if (await this.versions.isRemovedByCaller(tx, writer.companyId, id, writer.audit)) {
+        return;
+      }
       const current = await this.versions.findCurrent(tx, writer.companyId, id, writer.audit);
       const records = await tx.employee.count({
         where: { companyId: writer.companyId, departmentId: id },
@@ -120,17 +129,14 @@ export class DepartmentStatusService {
   }
 
   /**
-   * A department stops while it is active, with no active child (5a, QT-20 b), nobody working in it
+   * An active department stops with no active child (5a, QT-20 b), nobody working in it
    * and no head (5c, QT-20 e). A record of someone who left does not hold it.
    */
   private async assertMayStop(
     tx: Prisma.TransactionClient,
     companyId: string,
-    { id, name, status, headUserId }: TDepartmentRow & { headUserId: string | null },
+    { id, name, headUserId }: TDepartmentRow & { headUserId: string | null },
   ): Promise<void> {
-    if (status !== EDepartmentStatus.Active) {
-      throw departmentRefusal.changed();
-    }
     const activeChildren = await tx.department.count({
       where: { companyId, parentId: id, status: EDepartmentStatus.Active },
     });
@@ -157,7 +163,8 @@ export class DepartmentStatusService {
       data: { status: to },
     });
     if (count === 0) {
-      throw departmentRefusal.changed();
+      // Not reached by two presses at once: the serializable transaction of the later runs again.
+      throw new Error('The department changed inside the transaction that read it');
     }
     await this.auditLog.record(
       tx,

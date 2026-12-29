@@ -246,6 +246,8 @@ export interface IRecordResignationInput {
   /** `YYYY-MM-DD`. */
   date: string;
   acknowledged: EEmployeeWarning[];
+  /** `updatedAt` of the record as the page read it. */
+  updatedAt: string;
 }
 
 /**
@@ -257,6 +259,8 @@ export interface IRehireInput {
   date: string | null;
   isResignationMistaken: boolean;
   citizenId: string | null;
+  /** `updatedAt` of the record as the page read it. */
+  updatedAt: string;
 }
 
 /** `GET /employees/form-options`: what the add form chooses from. */

@@ -363,13 +363,18 @@ export interface ICompanyRoles {
   assignBlock: EAssignBlock | null;
 }
 
-export interface IAssignRolesInput {
+/** The roles the person held at the company when the page was read (FIN-01 mục 6 dòng 7). */
+interface IRolesReading {
+  expectedRoles: ECompanyRole[];
+}
+
+export interface IAssignRolesInput extends IRolesReading {
   roles: ECompanyRole[];
   /** The caller answered "Vẫn gán" to the dual-role question (3d, 3g). */
   isDualRoleConfirmed?: boolean;
 }
 
-export interface IRemoveRoleInput {
+export interface IRemoveRoleInput extends IRolesReading {
   /** The caller answered "Vẫn gỡ" to the department head question (G2d). */
   isDepartmentHeadConfirmed?: boolean;
 }

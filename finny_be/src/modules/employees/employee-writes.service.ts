@@ -15,6 +15,7 @@ import { IAuditContext } from '../../common/interfaces/audit-context.interface';
 import { IAuthUser } from '../../common/interfaces/auth-user.interface';
 import { calendarDateOf } from '../../common/rules/calendar';
 import { PrismaService } from '../../database/prisma.service';
+import { RecordVersionsService } from '../access-control/record-versions.service';
 import { AuditLogService } from '../audit-log/audit-log.service';
 import { CreateEmployeeDto } from './dto/create-employee.dto';
 import { UpdateEmployeeDto } from './dto/update-employee.dto';
@@ -23,12 +24,12 @@ import { EmployeeFormChecksService } from './employee-form-checks.service';
 import { EmployeeReadsService } from './employee-reads.service';
 import {
   composeEmployeeEntry,
+  composeEmployeeRecord,
   IDENTITY_FIELDS,
   storeIdentityNumbers,
   TEmployeeValues,
   toDateColumn,
 } from './employee-store';
-import { employeeRefusal } from './employee.errors';
 import { checkEmployeeFields, checkLinkChange, TEmployeeField } from './employee.rules';
 import { toCalendarDate } from './employee.view';
 import { isResignedPriorLeaver } from './prior-leaver.rules';
@@ -76,6 +77,7 @@ export class EmployeeWritesService {
     private readonly reads: EmployeeReadsService,
     private readonly access: EmployeeAccessService,
     private readonly checks: EmployeeFormChecksService,
+    private readonly versions: RecordVersionsService,
   ) {}
 
   /**
@@ -164,9 +166,6 @@ export class EmployeeWritesService {
         const current =
           (await tx.employee.findFirst({ where: { id, companyId } })) ??
           (await this.access.refuseMissing(tx, companyId, id, audit));
-        if (current.updatedAt.getTime() !== new Date(dto.updatedAt).getTime()) {
-          throw employeeRefusal.changed();
-        }
         const plain = (stored: string | null): string | null =>
           stored === null ? null : this.cipher.decrypt(stored);
         const before: IEditableValues = {
@@ -195,6 +194,16 @@ export class EmployeeWritesService {
         };
         const changed = (field: string): boolean =>
           isEditableField(field) && next[field] !== before[field];
+        const verdict = await this.versions.assertFresh(
+          tx,
+          composeEmployeeRecord(current),
+          dto.updatedAt,
+          audit,
+          !EDITABLE_FIELDS.some(changed),
+        );
+        if (verdict === 'repeat') {
+          return id;
+        }
         const isChecked = (field: TEmployeeField): boolean =>
           changed(field) || (field === 'citizenId' && before.citizenId === null);
         const errors: IApiFieldError[] = checkEmployeeFields(
@@ -262,7 +271,8 @@ export class EmployeeWritesService {
           },
         });
         if (count === 0) {
-          throw employeeRefusal.changed();
+          // Not reached by two saves at once: the serializable transaction of the later runs again.
+          throw new Error('The record changed inside the transaction that read it');
         }
         const pick = (values: IEditableValues): TEmployeeValues =>
           Object.fromEntries(changedFields.map((field) => [field, values[field]]));

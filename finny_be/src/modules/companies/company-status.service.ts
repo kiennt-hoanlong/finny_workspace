@@ -15,6 +15,7 @@ import { IAuditContext } from '../../common/interfaces/audit-context.interface';
 import { IAuthUser } from '../../common/interfaces/auth-user.interface';
 import { displayCompanyName } from '../../common/rules/company-name';
 import { PrismaService } from '../../database/prisma.service';
+import { matchStatusMove, RecordVersionsService } from '../access-control/record-versions.service';
 import { AuditLogService } from '../audit-log/audit-log.service';
 import { ControlRecipientsService } from '../notifications/control-recipients.service';
 import { ENotificationKind } from '../notifications/notification-kinds';
@@ -22,12 +23,14 @@ import { NotificationsService } from '../notifications/notifications.service';
 import { SessionsService } from '../sessions/sessions.service';
 import { ACTIVE_USER_WHERE } from '../users/active-user';
 import { UsersService } from '../users/users.service';
-import { composeCompanyEntry } from './company-audit';
+import { composeCompanyEntry, composeCompanyRecord } from './company-audit';
 import { CompanyDirectoryService } from './company-directory.service';
 import { companyRefusal } from './company.errors';
 
 const COMPANY_SELECT = {
   id: true,
+  code: true,
+  updatedAt: true,
   name: true,
   shortName: true,
   status: true,
@@ -63,6 +66,7 @@ export class CompanyStatusService {
     private readonly notifications: NotificationsService,
     private readonly controlRecipients: ControlRecipientsService,
     private readonly auditLog: AuditLogService,
+    private readonly versions: RecordVersionsService,
   ) {}
 
   /**
@@ -77,7 +81,7 @@ export class CompanyStatusService {
         throw companyRefusal.isRoot();
       }
       if (company.status !== ECompanyStatus.Active) {
-        throw companyRefusal.changed();
+        return this.settleDone(tx, company, ECompanyStatus.Active, audit);
       }
       if (user.activeCompanyId === id) {
         throw companyRefusal.isWorkingCompany();
@@ -120,7 +124,7 @@ export class CompanyStatusService {
       const noticeIds = await this.prisma.serializable(async (tx) => {
         const company = await this.findCompany(tx, id);
         if (company.status !== ECompanyStatus.Inactive) {
-          throw companyRefusal.changed();
+          return this.settleDone(tx, company, ECompanyStatus.Inactive, audit);
         }
         const parent =
           company.parentCompanyId === null
@@ -168,6 +172,25 @@ export class CompanyStatusService {
     return this.directory.findOne(user, id);
   }
 
+  /** FIN-01 mục 6 dòng 12: nothing is done twice; whoever did it is told it is done. */
+  private async settleDone(
+    tx: Prisma.TransactionClient,
+    company: TCompany,
+    from: ECompanyStatus,
+    audit: IAuditContext,
+  ): Promise<string[]> {
+    await this.versions.settleDone(
+      tx,
+      { ...composeCompanyRecord(company), actions: [EAuditAction.Update] },
+      audit,
+      {
+        match: matchStatusMove(from, company.status),
+        alreadyDone: companyRefusal.statusChanged,
+      },
+    );
+    return [];
+  }
+
   private async findCompany(tx: Prisma.TransactionClient, id: string): Promise<TCompany> {
     const company = await tx.company.findUnique({ where: { id }, select: COMPANY_SELECT });
     if (!company) {
@@ -191,7 +214,8 @@ export class CompanyStatusService {
       data: { status: to },
     });
     if (count === 0) {
-      throw companyRefusal.changed();
+      // Not reached by two presses at once: the serializable transaction of the later runs again.
+      throw new Error('The company changed inside the transaction that read it');
     }
     await alongside();
     const recipients = await this.controlRecipients.findForCompanyStatus(tx, company.id);

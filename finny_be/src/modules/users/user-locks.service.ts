@@ -1,6 +1,7 @@
 import {
   EApiErrorCode,
   EAuditAction,
+  EAuditObjectType,
   EAuditRejectionReason,
   ELastHolderKind,
   IUserLockResult,
@@ -11,6 +12,7 @@ import { AppException } from '../../common/exceptions/app.exception';
 import { IAuditContext } from '../../common/interfaces/audit-context.interface';
 import { IAuthUser } from '../../common/interfaces/auth-user.interface';
 import { PrismaService } from '../../database/prisma.service';
+import { matchStatusMove, RecordVersionsService } from '../access-control/record-versions.service';
 import { AuditLogService } from '../audit-log/audit-log.service';
 import { LoginAttemptsService } from '../auth/login-attempts.service';
 import { LoginFailureWindowService } from '../auth/login-failure-window.service';
@@ -29,6 +31,13 @@ import { composeUserEntry, composeUserRejection } from './user-audit';
 import { UserCredentialsService } from './user-credentials.service';
 import { ADMINISTRATOR_WHERE, UserScopeService } from './user-scope.service';
 import { UserStandingService } from './user-standing.service';
+
+type TLockAction = typeof EAuditAction.Update | typeof EAuditAction.EmergencyLock;
+
+interface ILockedAccount {
+  email: string;
+  updatedAt: Date;
+}
 
 interface ILockOutcome extends IUserLockResult {
   /** Whose recent login failures go once the lock is saved. */
@@ -67,6 +76,7 @@ export class UserLocksService {
     private readonly controlRecipients: ControlRecipientsService,
     private readonly auditLog: AuditLogService,
     private readonly custodians: CustodianNoticesService,
+    private readonly versions: RecordVersionsService,
   ) {}
 
   /**
@@ -176,7 +186,7 @@ export class UserLocksService {
         throw new NotFoundException('User not found');
       }
       if (!(await this.credentials.unlock(tx, id, password))) {
-        throw await this.explainUnlockRefusal(tx, id);
+        return this.settleUnlocked(tx, id, audit);
       }
       await this.loginAttempts.clear(tx, [before.email]);
       const recipients = await this.controlRecipients.findForAccountChange(tx, id);
@@ -205,6 +215,9 @@ export class UserLocksService {
       );
       return { email: before.email, noticeIds };
     });
+    if ('validUntil' in saved) {
+      return saved;
+    }
     await this.failureWindow.forget([saved.email]);
     const isMailed = await this.passwordMail.send({
       userId: id,
@@ -217,22 +230,85 @@ export class UserLocksService {
   }
 
   /**
-   * Why no unlock went through. The account is read again: another unlock may have gone through
-   * since the first read. An emergency lock comes before a resignation, which HR could undo
-   * without the account becoming one to unlock here.
+   * No unlock went through. The account is read again: another unlock may have gone through since
+   * the first read, and whoever made it is answered as then (FIN-01 mục 6 dòng 12). An emergency
+   * lock comes before a resignation, which HR could undo without the account becoming one to
+   * unlock here.
    */
-  private async explainUnlockRefusal(
+  private async settleUnlocked(
     tx: Prisma.TransactionClient,
     id: string,
-  ): Promise<AppException> {
-    const now = await tx.user.findUnique({
+    audit: IAuditContext,
+  ): Promise<ITemporaryPasswordIssueView> {
+    const now = await tx.user.findUniqueOrThrow({
       where: { id },
-      select: { status: true, isEmergencyLocked: true },
+      select: {
+        email: true,
+        status: true,
+        isEmergencyLocked: true,
+        tempPasswordUntil: true,
+        updatedAt: true,
+      },
     });
-    if (now?.status !== UserStatus.LOCKED) {
-      return userRefusal.notLocked();
+    if (now.status === UserStatus.LOCKED) {
+      throw now.isEmergencyLocked ? userRefusal.emergencyLocked() : userRefusal.resigned();
     }
-    return now.isEmergencyLocked ? userRefusal.emergencyLocked() : userRefusal.resigned();
+    await this.versions.settleDone(
+      tx,
+      {
+        objectType: EAuditObjectType.User,
+        objectId: id,
+        actions: [EAuditAction.Update],
+        updatedAt: now.updatedAt,
+      },
+      audit,
+      {
+        match: matchStatusMove(UserStatus.LOCKED, UserStatus.ACTIVE),
+        alreadyDone: userRefusal.notLocked,
+      },
+    );
+    if (now.tempPasswordUntil === null) {
+      // Its owner has signed in and chosen a password since: there is nothing left to tell of.
+      throw userRefusal.notLocked();
+    }
+    return {
+      email: now.email,
+      validUntil: now.tempPasswordUntil,
+      isMailed: !(await this.notifications.hasTemporaryPasswordFailed(tx, id, now.updatedAt)),
+    };
+  }
+
+  /**
+   * FIN-01 mục 6 dòng 12: locked already. Whoever locked it the same way is told it is locked;
+   * nobody is told a second time, and no session is left to end.
+   */
+  private async settleLocked(
+    tx: Prisma.TransactionClient,
+    { id, audit, account }: { id: string; audit: IAuditContext; account: ILockedAccount },
+    action: TLockAction,
+  ): Promise<ILockOutcome> {
+    await this.versions.settleDone(
+      tx,
+      {
+        objectType: EAuditObjectType.User,
+        objectId: id,
+        actions: [EAuditAction.Update, EAuditAction.EmergencyLock],
+        updatedAt: account.updatedAt,
+      },
+      audit,
+      {
+        match: {
+          AND: [{ action }, { after: { path: ['status'], equals: UserStatus.LOCKED } }],
+        },
+        alreadyDone: userRefusal.locked,
+      },
+    );
+    return {
+      email: account.email,
+      endedSessionCount: 0,
+      standings: await this.standing.findStandings(tx, id),
+      noticeIds: [],
+    };
   }
 
   /**
@@ -243,7 +319,7 @@ export class UserLocksService {
   private async lockIn(
     tx: Prisma.TransactionClient,
     { id, actorId, actor, audit }: ILockRequest,
-    action: typeof EAuditAction.Update | typeof EAuditAction.EmergencyLock,
+    action: TLockAction,
   ): Promise<ILockOutcome> {
     const isEmergency = action === EAuditAction.EmergencyLock;
     // Read before the lock: afterwards the account no longer counts as an active holder.
@@ -259,13 +335,13 @@ export class UserLocksService {
         isEmergencyLocked: isEmergency,
       },
     });
-    if (count === 0) {
-      throw userRefusal.locked();
-    }
     const account = await tx.user.findUniqueOrThrow({
       where: { id },
-      select: { email: true, name: true },
+      select: { email: true, name: true, updatedAt: true },
     });
+    if (count === 0) {
+      return this.settleLocked(tx, { id, audit, account }, action);
+    }
     const endedSessionCount = await this.sessions.countOpenOf(id, tx);
     await this.sessions.endAllOf(
       id,

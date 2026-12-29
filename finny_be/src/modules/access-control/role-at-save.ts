@@ -6,8 +6,12 @@ import {
 } from '@finny/shared';
 import { Prisma } from '@prisma/client';
 import { ILastChange } from '../audit-log/audit-log.service';
+import { composeAssignmentKeys } from '../audit-log/user-history.rules';
 import {
+  CEO_ALONE,
   findSaveRight,
+  findLeadingObjects,
+  isGroupChange,
   needsRightAtRoot,
   readCellBefore,
   readRolesBefore,
@@ -60,21 +64,64 @@ const followsShared = async (
   return shared !== null;
 };
 
+const findAllCompanyIds = async (tx: TClient): Promise<string[]> =>
+  (await tx.company.findMany({ select: { id: true } })).map(({ id }) => id);
+
+/** Hoàn Long, the only company without a parent. */
+const findRootCompanyIds = async (tx: TClient): Promise<string[]> =>
+  (await tx.company.findMany({ where: { parentCompanyId: null }, select: { id: true } })).map(
+    ({ id }) => id,
+  );
+
+/**
+ * The line whose right counts: that of the record it moved with, or the line itself. `null` when the
+ * first period of a company moved and the line of the fiscal year is not there.
+ */
+const findLeadingLine = async (tx: TClient, line: ILastChange): Promise<ILastChange | null> => {
+  const { traceId, actorId } = line;
+  const leading = findLeadingObjects(line);
+  if (leading.length === 0) {
+    return line;
+  }
+  const found =
+    traceId === null
+      ? null
+      : await tx.auditLog.findFirst({
+          where: { traceId, actorId, objectType: { in: [...leading] } },
+          select: {
+            action: true,
+            module: true,
+            objectType: true,
+            objectId: true,
+            companyId: true,
+            before: true,
+            after: true,
+          },
+        });
+  if (found) {
+    return { ...line, ...found };
+  }
+  return line.objectType === EAuditObjectType.Company ? null : line;
+};
+
 /**
  * The companies whose roles count: that of the line, where its author worked; every one when the
  * line does not say where that was. An attachment rule is set for any company from any other.
  */
 const findCompanyIds = async (tx: TClient, line: ILastChange): Promise<string[]> => {
   const { companyId, objectType } = line;
+  if (isGroupChange(line)) {
+    return findRootCompanyIds(tx);
+  }
+  // The head of HR, or the CEO, who decides may be of another company (FIN-01 QT-44.5 d).
+  if (objectType === EAuditObjectType.PayrollAccountRequest) {
+    return findAllCompanyIds(tx);
+  }
   const isShared = companyId === null || (await followsShared(tx, line));
   if (!isShared && objectType !== EAuditObjectType.VoucherAttachmentRule) {
     return [companyId];
   }
-  const companies = await tx.company.findMany({
-    where: isShared && needsRightAtRoot(line) ? { parentCompanyId: null } : {},
-    select: { id: true },
-  });
-  return companies.map(({ id }) => id);
+  return isShared && needsRightAtRoot(line) ? findRootCompanyIds(tx) : findAllCompanyIds(tx);
 };
 
 /**
@@ -95,14 +142,8 @@ const findRolesThen = async (
         objectType: EAuditObjectType.UserCompanyRole,
         // Not the refused attempts, which are logged under the same keys and changed nothing.
         action: { in: [EAuditAction.Create, EAuditAction.Delete] },
-        // By whole keys, which the index finds: `user:company`, and `user:company:role` as the
-        // setup and the creation of a company write it.
-        objectId: {
-          in: companyIds.flatMap((companyId) => [
-            `${userId}:${companyId}`,
-            ...ROLES_IN_ORDER.map((role) => `${userId}:${companyId}:${role}`),
-          ]),
-        },
+        // By whole keys, which the index finds.
+        objectId: { in: composeAssignmentKeys(userId, companyIds) },
         seq: { gt: seq },
       },
       orderBy: { seq: 'asc' },
@@ -127,10 +168,10 @@ const findRolesWithRight = async (
   right: TSaveRight,
   seq: number,
 ): Promise<Set<ECompanyRole>> => {
-  if (right === ECompanyRole.Ceo || right === ECompanyRole.Hr) {
-    return new Set([right]);
+  if (typeof right !== 'string') {
+    return new Set(right);
   }
-  const keyOf = (role: ECompanyRole): string => `${role}:${right}`;
+  const keyOf = (one: ECompanyRole): string => `${one}:${right}`;
   const [cells, lines] = await Promise.all([
     tx.rolePermission.findMany({ where: { permissionCode: right }, select: { role: true } }),
     tx.auditLog.findMany({
@@ -144,11 +185,11 @@ const findRolesWithRight = async (
     }),
   ]);
   const changes = keepOldest(lines, ({ objectId }) => objectId ?? '');
-  const isOnNow = new Set<ECompanyRole>(cells.map(({ role }) => role));
+  const isOnNow = new Set<ECompanyRole>(cells.map((cell) => cell.role));
   return new Set(
-    ROLES_IN_ORDER.filter((role) => {
-      const change = changes.get(keyOf(role));
-      return change ? readCellBefore(change.before) === true : isOnNow.has(role);
+    ROLES_IN_ORDER.filter((one) => {
+      const change = changes.get(keyOf(one));
+      return change ? readCellBefore(change.before) === true : isOnNow.has(one);
     }),
   );
 };
@@ -167,14 +208,13 @@ export const findRoleAtSave = async (
     return null;
   }
   const isDecided = await isDecision(tx, line);
-  const right = isDecided ? ECompanyRole.Ceo : findSaveRight(line);
-  if (right === null) {
+  const leading = isDecided ? line : await findLeadingLine(tx, line);
+  const right = isDecided ? CEO_ALONE : leading && findSaveRight(leading);
+  if (leading === null || right === null) {
     return null;
   }
   // The CEO who decides may stand in for the one of the company (FIN-21 UC 4.9).
-  const companyIds = isDecided
-    ? (await tx.company.findMany({ select: { id: true } })).map(({ id }) => id)
-    : await findCompanyIds(tx, line);
+  const companyIds = isDecided ? await findAllCompanyIds(tx) : await findCompanyIds(tx, leading);
   const [held, granting] = await Promise.all([
     findRolesThen(tx, { userId: actorId, seq, companyIds }),
     findRolesWithRight(tx, right, seq),

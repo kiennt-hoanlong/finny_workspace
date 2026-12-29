@@ -17,6 +17,7 @@ import { grantRole, IGroup, openSession, setUpGroup, SETUP_SAMPLE } from './supp
 import { ITestApp, startApp } from './support/app';
 import { resetDatabase } from './support/database';
 import { addPriorLeaver } from './support/prior-leavers';
+import { versionOf } from './support/versions';
 
 const day = (date: string): Date => new Date(`${date}T00:00:00.000Z`);
 
@@ -449,7 +450,12 @@ describe('Scheduled jobs (e2e)', () => {
     const back = await app.api.post(`/employees/${qc.id}/rehire`, {
       token: hr.token,
       companyId: hr.companyId,
-      body: { date: null, isResignationMistaken: true, citizenId: null },
+      body: {
+        date: null,
+        isResignationMistaken: true,
+        citizenId: null,
+        updatedAt: await versionOf(app, 'employee', qc.id),
+      },
     });
     expect(back.status).toBe(200);
 
@@ -551,7 +557,12 @@ describe('Scheduled jobs (e2e)', () => {
     await app.api.post(`/employees/${qc.id}/rehire`, {
       token: hr.token,
       companyId: hr.companyId,
-      body: { date: null, isResignationMistaken: true, citizenId: null },
+      body: {
+        date: null,
+        isResignationMistaken: true,
+        citizenId: null,
+        updatedAt: await versionOf(app, 'employee', qc.id),
+      },
     });
     expect(
       (await app.prisma.employee.findUniqueOrThrow({ where: { id: qc.id } }))

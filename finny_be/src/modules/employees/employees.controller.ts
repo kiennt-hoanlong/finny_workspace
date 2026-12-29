@@ -44,6 +44,7 @@ import {
   ResignationRecordedResponseDto,
   RevealedEmployeeFieldResponseDto,
 } from './dto/employee-response.dto';
+import { EmployeeVersionQueryDto } from './dto/employee-version-query.dto';
 import { ListEmployeesQueryDto } from './dto/list-employees-query.dto';
 import { RecordResignationDto } from './dto/record-resignation.dto';
 import { RehireDto } from './dto/rehire.dto';
@@ -219,9 +220,10 @@ export class EmployeesController {
   cancelResignation(
     @CurrentUser() user: IAuthUser,
     @Param('id', ParseUUIDPipe) id: string,
+    @Query() { updatedAt }: EmployeeVersionQueryDto,
     @AuditContext() audit: IAuditContext,
   ): Promise<IEmployeeDetail> {
-    return this.lifecycle.cancelResignation(user, id, audit);
+    return this.lifecycle.cancelResignation(user, id, updatedAt, audit);
   }
 
   /** "Làm việc lại" and "Sửa ngày nghỉ ghi nhầm" (biểu đồ 17): a resigned record, no return date. */
@@ -261,9 +263,10 @@ export class EmployeesController {
   cancelRehire(
     @CurrentUser() user: IAuthUser,
     @Param('id', ParseUUIDPipe) id: string,
+    @Query() { updatedAt }: EmployeeVersionQueryDto,
     @AuditContext() audit: IAuditContext,
   ): Promise<IEmployeeDetail> {
-    return this.lifecycle.cancelRehire(user, id, audit);
+    return this.lifecycle.cancelRehire(user, id, updatedAt, audit);
   }
 
   /** The delete flow (QT-23.2): it asks first (X1). */

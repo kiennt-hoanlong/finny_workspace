@@ -16,6 +16,7 @@ import { AppException } from '../../common/exceptions/app.exception';
 import { IAuthUser } from '../../common/interfaces/auth-user.interface';
 import { displayCompanyName } from '../../common/rules/company-name';
 import { PrismaService } from '../../database/prisma.service';
+import { RecordVersionsService, TWriteVerdict } from '../access-control/record-versions.service';
 import { AuditLogService } from '../audit-log/audit-log.service';
 import { CustodianNoticesService } from '../custodians/custodian-notices.service';
 import { ControlRecipientsService } from '../notifications/control-recipients.service';
@@ -25,9 +26,9 @@ import { SessionsService } from '../sessions/sessions.service';
 import { ACTIVE_USER_WHERE } from '../users/active-user';
 import { UserScopeService } from '../users/user-scope.service';
 import { roleNotAssigned, roleRefusal } from './role-admin.errors';
-import { composeAssignmentKey } from './role-assignments.service';
 import { IRoleChangeRequest, RoleCompanyAccessService } from './role-company-access.service';
 import { composeNoticeRoleNames, findRoleNames } from './role-names';
+import { composeAssignmentKey, composeAssignmentRecord, isSameReading } from './role-reading';
 
 /** The roles a company may not lose its last active holder of (QT-11 a, b). */
 const GUARDED_ROLES: readonly ECompanyRole[] = [ECompanyRole.CompanyAdmin, ECompanyRole.Ceo];
@@ -58,6 +59,7 @@ export class RoleRemovalsService {
     private readonly controlRecipients: ControlRecipientsService,
     private readonly auditLog: AuditLogService,
     private readonly custodians: CustodianNoticesService,
+    private readonly versions: RecordVersionsService,
   ) {}
 
   async remove(
@@ -69,7 +71,6 @@ export class RoleRemovalsService {
     request: IRoleChangeRequest,
   ): Promise<void> {
     await this.access.assertMayChange(user, subjectId, companyId, request);
-    await this.access.confirmPasswordFor(user, [role], request);
     const removal = {
       user,
       actor: await this.scope.findActorName(user),
@@ -79,6 +80,11 @@ export class RoleRemovalsService {
       input,
       request,
     };
+    // An old page is refused before a password is asked for; read again in the transaction below.
+    if ((await this.prisma.$transaction((tx) => this.checkIn(tx, removal))) === 'repeat') {
+      return;
+    }
+    await this.access.confirmPasswordFor(user, [role], request);
     try {
       const noticeIds = await this.prisma.serializable((tx) => this.removeIn(tx, removal));
       this.notifications.dispatchAll(noticeIds);
@@ -98,11 +104,37 @@ export class RoleRemovalsService {
     }
   }
 
-  /** Uses only `tx`: it runs inside a serializable transaction. Answers the notices to send. */
-  private async removeIn(tx: Prisma.TransactionClient, removal: IRemoval): Promise<string[]> {
-    const { user, subjectId, companyId, role } = removal;
+  /** As `RoleAssignmentsService.checkReading`: here the save is done once the role is not held. */
+  private async checkReading(
+    tx: Prisma.TransactionClient,
+    { subjectId, companyId, role, input, request }: IRemoval,
+    companyName: string,
+  ): Promise<TWriteVerdict> {
+    const [subject, held] = await Promise.all([
+      tx.user.findUnique({ where: { id: subjectId }, select: { name: true } }),
+      tx.userCompanyRole.findMany({
+        where: { userId: subjectId, companyId },
+        select: { role: true, assignedAt: true },
+      }),
+    ]);
+    const isHeld = held.some((row) => row.role === role);
+    if (isHeld && isSameReading(held, input.expectedRoles)) {
+      return 'write';
+    }
+    const record = composeAssignmentRecord(
+      { id: subjectId, name: subject?.name ?? '' },
+      { id: companyId, name: companyName },
+      held,
+    );
+    return isHeld
+      ? this.versions.settleStale(tx, record, request.audit, false)
+      : this.versions.settleDone(tx, record, request.audit, { alreadyDone: roleNotAssigned });
+  }
+
+  /** The active company the role goes from; `repeat` when the caller has taken it away already. */
+  private async checkIn(tx: Prisma.TransactionClient, removal: IRemoval) {
     const company = await tx.company.findUnique({
-      where: { id: companyId },
+      where: { id: removal.companyId },
       select: { code: true, name: true, shortName: true, status: true, chiefAccountantId: true },
     });
     if (!company) {
@@ -111,11 +143,18 @@ export class RoleRemovalsService {
     if (company.status !== ECompanyStatus.Active) {
       throw roleRefusal(EApiErrorCode.CompanyInactive, 'The company is inactive');
     }
-    const assignment = { userId_companyId_role: { userId: subjectId, companyId, role } };
-    const held = await tx.userCompanyRole.findUnique({ where: assignment, select: { role: true } });
-    if (!held) {
-      throw roleNotAssigned();
+    const verdict = await this.checkReading(tx, removal, displayCompanyName(company));
+    return verdict === 'repeat' ? verdict : company;
+  }
+
+  /** Uses only `tx`: it runs inside a serializable transaction. Answers the notices to send. */
+  private async removeIn(tx: Prisma.TransactionClient, removal: IRemoval): Promise<string[]> {
+    const { user, subjectId, companyId, role } = removal;
+    const company = await this.checkIn(tx, removal);
+    if (company === 'repeat') {
+      return [];
     }
+    const assignment = { userId_companyId_role: { userId: subjectId, companyId, role } };
     await this.assertRemovable(tx, removal, company.chiefAccountantId);
     const before = await tx.userCompanyRole.findMany({
       where: { userId: subjectId, companyId },

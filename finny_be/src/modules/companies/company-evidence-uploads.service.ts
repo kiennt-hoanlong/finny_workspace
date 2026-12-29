@@ -33,6 +33,7 @@ import {
 import { NEVER_ATTACHED_FILE_WHERE } from '../../storage/unattached-file';
 import { IUploadedFile } from '../../storage/uploaded-files.service';
 import { PermissionsService } from '../access-control/permissions.service';
+import { RecordVersionsService } from '../access-control/record-versions.service';
 import { AuditLogService } from '../audit-log/audit-log.service';
 import { FileUploadsService } from '../files/file-uploads.service';
 import { readUploadedFileName } from '../files/upload-too-large.interceptor';
@@ -40,6 +41,7 @@ import { ControlRecipientsService } from '../notifications/control-recipients.se
 import { ENotificationKind } from '../notifications/notification-kinds';
 import { NotificationsService } from '../notifications/notifications.service';
 import { UsersService } from '../users/users.service';
+import { composeCompanyRecord } from './company-audit';
 import { CompanyDirectoryService } from './company-directory.service';
 import { IWriter } from './company-store';
 import { companyRefusal } from './company.errors';
@@ -63,6 +65,7 @@ export class CompanyEvidenceUploadsService {
     private readonly notifications: NotificationsService,
     private readonly controlRecipients: ControlRecipientsService,
     private readonly auditLog: AuditLogService,
+    private readonly versions: RecordVersionsService,
   ) {}
 
   /** S1f: a file of another type is not kept; a storage that fails leaves no row. */
@@ -106,7 +109,14 @@ export class CompanyEvidenceUploadsService {
     const noticeIds = await this.prisma.serializable(async (tx) => {
       const company = await tx.company.findUnique({
         where: { id: companyId },
-        select: { name: true, shortName: true, status: true, allowDualRoles: true },
+        select: {
+          code: true,
+          name: true,
+          shortName: true,
+          status: true,
+          allowDualRoles: true,
+          updatedAt: true,
+        },
       });
       if (!company) {
         throw new NotFoundException('Company not found');
@@ -116,7 +126,8 @@ export class CompanyEvidenceUploadsService {
       }
       // The button shows only with the mark: someone took it off since the page was read.
       if (!company.allowDualRoles) {
-        throw companyRefusal.changed();
+        const record = composeCompanyRecord({ ...company, id: companyId });
+        await this.versions.settleStale(tx, record, audit, false);
       }
       const { fileName } = await this.attach(tx, companyId, evidenceFileId, { user, audit });
       return this.recordNotice(tx, companyId, {

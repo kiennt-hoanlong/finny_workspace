@@ -19,8 +19,10 @@ type TValues = Readonly<Record<string, Prisma.JsonValue | undefined>>;
 /** The nine roles in the order of FIN-01 QT-24 a. */
 export const ROLES_IN_ORDER: readonly ECompanyRole[] = Object.values(ECompanyRole);
 
-/** What let someone save: a cell of the matrix, or one role, whatever cells the others have. */
-export type TSaveRight = TPermissionCode | typeof ECompanyRole.Ceo | typeof ECompanyRole.Hr;
+/** What let someone save: a cell of the matrix, or being of these roles, whatever their cells. */
+export type TSaveRight = TPermissionCode | readonly ECompanyRole[];
+
+export const CEO_ALONE: TSaveRight = [ECompanyRole.Ceo];
 
 /** A line about the roles of one person at one company. */
 export interface IRoleChange {
@@ -72,20 +74,78 @@ const isCeoOption = ({ objectType, after }: ILastChange): boolean => {
   return key !== undefined && findControlSettingDefinition(key).isCeoOption;
 };
 
+/** A company, a role and its cells change only by the administrator at Hoàn Long (QT-32). */
+const GROUP_OBJECTS: ReadonlySet<string> = new Set([
+  EAuditObjectType.Company,
+  EAuditObjectType.Role,
+  EAuditObjectType.RolePermission,
+]);
+
+/**
+ * The records whose change moves this one along in the same operation, so that their right is the
+ * one that counts: the fiscal year, for the first period of a company; the account given a new
+ * name, or the request for a payroll account decided, for an employee record.
+ */
+export const findLeadingObjects = ({
+  objectType,
+  module,
+  action,
+}: ILastChange): readonly EAuditObjectType[] => {
+  if (objectType === EAuditObjectType.Company && module === EAuditModule.Fin02) {
+    return [EAuditObjectType.FiscalYear];
+  }
+  return objectType === EAuditObjectType.Employee && action === EAuditAction.Update
+    ? [EAuditObjectType.User, EAuditObjectType.PayrollAccountRequest]
+    : [];
+};
+
+/** What a change to an account needed: nothing for one's own, being a CEO for "Khóa khẩn". */
+const findUserRight = (line: ILastChange): TSaveRight | null | undefined => {
+  if (line.objectType !== EAuditObjectType.User) {
+    return undefined;
+  }
+  if (line.actorId === line.objectId) {
+    return null;
+  }
+  return line.action === EAuditAction.EmergencyLock ? CEO_ALONE : undefined;
+};
+
+/**
+ * Written by these roles alone, whatever the cells of the others: an employee record by HR (FIN-01
+ * QT-23.1), a request for a payroll account by the CEO or the head of HR (QT-44.5).
+ */
+const ROLES_ALONE: Partial<Record<string, readonly ECompanyRole[]>> = {
+  [EAuditObjectType.Company]: [ECompanyRole.CompanyAdmin],
+  [EAuditObjectType.Role]: [ECompanyRole.CompanyAdmin],
+  [EAuditObjectType.RolePermission]: [ECompanyRole.CompanyAdmin],
+  [EAuditObjectType.Employee]: [ECompanyRole.Hr],
+  [EAuditObjectType.PayrollAccountRequest]: [ECompanyRole.Ceo, ECompanyRole.Hr],
+};
+
 /** What the save of the line needed; `null` when the line does not tell. */
 export const findSaveRight = (line: ILastChange): TSaveRight | null => {
   if (isCeoOption(line)) {
-    return ECompanyRole.Ceo;
+    return CEO_ALONE;
   }
-  // An employee record is deleted by HR alone: the cell given to another role is not enough
-  // (FIN-01 QT-23.1). Its other lines are not told apart here: a payroll decision writes one too.
-  if (line.objectType === EAuditObjectType.Employee && line.action === EAuditAction.Delete) {
-    return ECompanyRole.Hr;
+  const roles = ROLES_ALONE[line.objectType];
+  if (roles) {
+    return roles;
+  }
+  const userRight = findUserRight(line);
+  if (userRight !== undefined) {
+    return userRight;
+  }
+  // Roles are given and taken away by the cell "Sửa" (UC 4.9).
+  if (line.objectType === EAuditObjectType.UserCompanyRole) {
+    return composePermissionCode(EAuditModule.Fin01, EPermissionAction.Update);
   }
   const action =
     line.action === EAuditAction.Update ? findUpdateAction(line) : CELL_ACTIONS[line.action];
   return action && isModule(line.module) ? composePermissionCode(line.module, action) : null;
 };
+
+/** Whether only a role at Hoàn Long gave the right, whatever company the line names. */
+export const isGroupChange = (line: ILastChange): boolean => GROUP_OBJECTS.has(line.objectType);
 
 /**
  * A shared account takes a new control level, or has its "Khóa ghi sổ" lifted, by a right held at

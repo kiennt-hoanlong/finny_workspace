@@ -1,6 +1,7 @@
 import { EAuditAction, EAuditModule, EAuditObjectType } from '@finny/shared';
 import { PiiCipherService } from '../../common/crypto/pii-cipher.service';
 import { PiiHashService } from '../../common/crypto/pii-hash.service';
+import { IVersionedRecord } from '../access-control/record-versions.service';
 import { IAuditEntry } from '../audit-log/audit-log.service';
 
 /** An employee record as its audit lines keep it: technical names, personal numbers in clear. */
@@ -19,6 +20,25 @@ export const composeEmployeeEntry = (
   companyId,
   before: values.before ? { ...values.before } : null,
   after: values.after ? { ...values.after } : null,
+});
+
+/** A record as a refusal names it: "Hồ sơ nhân viên NV012" (FIN-01 mục 7.2 điểm 3). */
+export const composeEmployeeRecord = ({
+  id,
+  companyId,
+  code,
+  updatedAt,
+}: {
+  id: string;
+  companyId: string;
+  code: string;
+  updatedAt: Date;
+}): IVersionedRecord => ({
+  objectType: EAuditObjectType.Employee,
+  objectId: id,
+  companyId,
+  names: [code],
+  updatedAt,
 });
 
 /** The three identity numbers a form writes. */

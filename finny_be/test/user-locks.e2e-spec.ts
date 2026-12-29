@@ -255,9 +255,8 @@ describe('FIN-01 UC 4.5: locking and unlocking users', () => {
         canEndSessions: true,
       });
       expect(await statusInList(qt, qc)).toBe(EUserAccountStatus.Locked);
-      const again = await lock(qt, qc.id);
-      expect(again.status).toBe(409);
-      expect(again.code).toBe(EApiErrorCode.UserLocked);
+      // The same person pressing again hears it is locked; nothing is written twice.
+      expect((await lock(qt, qc.id)).status).toBe(200);
       expect(await auditOf(qc.id)).toHaveLength(1);
     });
 

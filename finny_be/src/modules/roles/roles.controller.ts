@@ -102,8 +102,9 @@ export class RolesController {
     @CurrentUser() user: IAuthUser,
     @Param('role', ROLE_PARAM) role: ECompanyRole,
     @Body() dto: SaveRoleMatrixDto,
+    @AuditContext() audit: IAuditContext,
   ): Promise<IRoleMatrixPreview> {
-    return this.matrix.preview(user, role, dto);
+    return this.matrix.preview(user, role, dto, audit);
   }
 
   @ApiEnvelope(RoleMatrixSavedResponseDto)
