@@ -103,7 +103,7 @@ describe('NewEntryForm', () => {
     );
     expect(screen.getByText('Số dự kiến, sửa được')).toBeInTheDocument();
     expect(screen.getByRole('combobox', { name: 'Loại tiền' })).toHaveTextContent('VND');
-    expect(screen.getByRole('textbox', { name: 'Tỷ giá' })).toHaveValue('1');
+    expect(screen.queryByRole('textbox', { name: 'Tỷ giá' })).not.toBeInTheDocument();
     expect(getRow(1)).toBeInTheDocument();
     expect(getRow(2)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Xóa dòng 1' })).toHaveAttribute(

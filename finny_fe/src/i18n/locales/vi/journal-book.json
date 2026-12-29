@@ -113,6 +113,7 @@
       "documentNumber": "Số chứng từ",
       "expectedNumber": "{{number}} (số dự kiến)",
       "kind": "Loại bút toán",
+      "currency": "Loại tiền",
       "createdBy": "Người lập",
       "updatedBy": "Người sửa sau cùng",
       "postedBy": "Người ghi sổ",

@@ -150,9 +150,11 @@ describe('ledger API', () => {
       });
     });
 
-    it('takes foreign amounts and rates as decimal strings', async () => {
+    it.each([
+      ['a rate', { currencyCode: 'USD', amount: '1300.50', exchangeRate: '25375' }],
+      ['no rate, as a revaluation', { currencyCode: 'USD', amount: '0.00', exchangeRate: null }],
+    ])('takes a foreign amount as a decimal string, with %s', async (_case, foreign) => {
       const [line] = accountLedgerFixture.lines;
-      const foreign = { currencyCode: 'USD', amount: '1300.50', exchangeRate: '25375' };
       answerLedgerWith({ ...accountLedgerFixture, lines: [{ ...line, foreign }] });
 
       const ledger = await getAccountLedger(requestOf(accountLedgerFixture));

@@ -1,7 +1,13 @@
 import { useState } from 'react';
 
 import { EApiErrorCode } from '@finny/shared';
-import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+  keepPreviousData,
+  useMutation,
+  useQueries,
+  useQuery,
+  useQueryClient,
+} from '@tanstack/react-query';
 
 import { hasErrorCode, refreshAfterWrite } from '@/lib';
 
@@ -69,8 +75,9 @@ export const useNextDocumentNumberQuery = (query: INextDocumentNumberQuery | nul
 export const usePostingSuggestionsQuery = (query: IPostingSuggestionQuery | null) =>
   useQuery(postingSuggestionsOptions(query));
 
-/** `null` until the line has a fund source in a foreign currency. */
-export const useBookRateQuery = (query: IBookRateQuery | null) => useQuery(bookRateOptions(query));
+/** What each fund source holds on a day, in the order asked for. No two of `queries` are the same. */
+export const useBookRateQueries = (queries: IBookRateQuery[]) =>
+  useQueries({ queries: queries.map((query) => bookRateOptions(query)) });
 
 /** "Nhân bản" and "Lập lại bút toán đúng"; `null` for a form that starts empty. */
 export const useJournalEntryCopyQuery = (query: IJournalEntryCopyQuery | null) =>

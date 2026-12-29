@@ -1,7 +1,13 @@
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 
-import { journalEntryPath, TRACE_STATE, useBalanceFormat } from '@/features/journal';
+import {
+  formatForeignAmount,
+  formatRate,
+  journalEntryPath,
+  TRACE_STATE,
+  useBalanceFormat,
+} from '@/features/journal';
 import { formatBookAmount } from '@/features/journal-book';
 import { cn, formatIsoAsVnDate, formatVnNumber, GridCell, GridRow } from '@mindra-ui';
 
@@ -14,10 +20,35 @@ import type { IAccountLedger, ILedgerLine } from '@finny/shared';
 import type { ILedgerTraceContext } from '../ledger-trace';
 import type { TPartnerCodeMode } from '../search-params';
 
+/** "Loại tiền", "Số tiền nguyên tệ", "Tỷ giá". */
+const FOREIGN_COLUMN_COUNT = 3;
+
+/** The account tracks a foreign currency: its ledger has the columns of one (UC 4.7 bước 6). */
+export const hasForeignColumns = ({ account }: IAccountLedger): boolean =>
+  account.tracksForeignCurrency;
+
+/** "Tài khoản đối ứng" to the last column before the amounts, on a row that is no line. */
+export const LedgerBlankCells = ({ ledger }: { ledger: IAccountLedger }) => (
+  <GridCell colSpan={hasForeignColumns(ledger) ? 1 + FOREIGN_COLUMN_COUNT : 1} />
+);
+
+/** Blank on a line in dong, and its rate on a line the currency only revalues. */
+const LedgerForeignCells = ({ foreign }: Pick<ILedgerLine, 'foreign'>) => (
+  <>
+    <GridCell>{foreign?.currencyCode}</GridCell>
+    <GridCell type="number">{foreign ? formatForeignAmount(foreign.amount) : null}</GridCell>
+    <GridCell type="number">
+      {foreign?.exchangeRate ? formatRate(foreign.exchangeRate) : null}
+    </GridCell>
+  </>
+);
+
 interface ILedgerLineRowProps {
   line: ILedgerLine;
   context: ILedgerTraceContext;
   partnerCode: TPartnerCodeMode;
+  /** Whether the ledger has the columns of a foreign currency. */
+  hasForeign: boolean;
   /** The row a trace brought the reader to (UC 4.9 bước 3). */
   isHighlighted: boolean;
 }
@@ -30,6 +61,7 @@ export const LedgerLineRow = ({
   line,
   context,
   partnerCode,
+  hasForeign,
   isHighlighted,
 }: ILedgerLineRowProps) => {
   const { t } = useTranslation('ledger');
@@ -70,6 +102,7 @@ export const LedgerLineRow = ({
         </Link>
       </GridCell>
       <GridCell className={balanceStyles.wrap}>{line.contraAccountText}</GridCell>
+      {hasForeign ? <LedgerForeignCells foreign={line.foreign} /> : null}
       <GridCell type="number">{formatBookAmount(line.debit)}</GridCell>
       <GridCell type="number">{formatBookAmount(line.credit)}</GridCell>
       <GridCell type="number">{line.balance ? formatBalance(line.balance) : null}</GridCell>
@@ -87,7 +120,7 @@ export const LedgerNoLinesRow = ({ ledger }: { ledger: IAccountLedger }) => {
       <GridCell className={cn(balanceStyles.wrap, styles.muted)}>
         {ledger.lineCount === 0 ? t('ledger.noLines') : t('ledger.noMatch')}
       </GridCell>
-      <GridCell />
+      <LedgerBlankCells ledger={ledger} />
       <GridCell />
       <GridCell />
       <GridCell />
@@ -110,7 +143,7 @@ export const LedgerSummaryRows = ({ ledger }: { ledger: IAccountLedger }) => {
         <GridCell />
         <GridCell />
         <GridCell>{t('ledger.totals')}</GridCell>
-        <GridCell />
+        <LedgerBlankCells ledger={ledger} />
         <GridCell type="total">{formatVnNumber(ledger.totalDebit, 0)}</GridCell>
         <GridCell type="total">{formatVnNumber(ledger.totalCredit, 0)}</GridCell>
         <GridCell type="total" />
@@ -123,7 +156,7 @@ export const LedgerSummaryRows = ({ ledger }: { ledger: IAccountLedger }) => {
             ? t('ledger.closing')
             : t('ledger.balanceUntil', { day: formatIsoAsVnDate(range.to) })}
         </GridCell>
-        <GridCell />
+        <LedgerBlankCells ledger={ledger} />
         <GridCell type="total" />
         <GridCell type="total" />
         <GridCell type="total">{closingBalance ? formatBalance(closingBalance) : null}</GridCell>

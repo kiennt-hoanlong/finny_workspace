@@ -27,6 +27,11 @@
   min-width: 71rem;
 }
 
+/* The three columns of a foreign currency come on top. */
+.foreignTable.foreignTable.foreignTable {
+  min-width: 91rem;
+}
+
 .dateColumn {
   width: 8.125rem;
 }
@@ -37,6 +42,14 @@
 
 .contraColumn {
   width: 9.375rem;
+}
+
+.currencyColumn {
+  width: 5rem;
+}
+
+.rateColumn {
+  width: 6.875rem;
 }
 
 .amountColumn {

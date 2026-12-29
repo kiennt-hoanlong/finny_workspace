@@ -95,24 +95,30 @@ export const JournalEntryForm = <TIntent extends string>({
     resolver: zodResolver(entryFormSchema),
     defaultValues,
   });
+  // While it submits, a save waits for the dong being filled in: it is not to be pressed again.
+  const { errors, isDirty, isSubmitting } = form.formState;
   const values = useEntryValues(form.control);
   const lines = useEntryLines(form);
   const pairs = useEntryPairs(form);
-  const foreign = useForeignLines(form, lines, amendedEntryId);
+  const { cashSources } = lookups;
+  const foreign = useForeignLines(form, lines, { cashSources, amendedEntryId });
   const numbering = useDocumentNumber(form, lockedFields.includes('documentNumber'));
   const uploads = useAttachmentUploads({ initialFiles });
   const extras = { expectedDocumentNumber: numbering.expected, files: uploads.files };
   const preview = useEntryPreview(values, extras);
   const report = useEntryFormReport({
-    errors: form.formState.errors,
+    errors,
     error: saveError,
     values,
     documentNumber: numbering.shown,
   });
-  useUnsavedChanges(form.formState.isDirty || haveFilesChanged(uploads.files, initialFiles));
+  useUnsavedChanges(isDirty || haveFilesChanged(uploads.files, initialFiles));
 
   const save = (intent: TIntent) =>
-    form.handleSubmit((typed) => {
+    form.handleSubmit(async () => {
+      // The form can still be typed in while the save waits.
+      if ((await foreign.settle()) && !(await form.trigger())) return;
+      const typed = form.getValues();
       // Only the rows of the way chosen are sent, so only those are moved up.
       const rows =
         typed.inputMode === EJournalEntryInputMode.Pair
@@ -131,7 +137,7 @@ export const JournalEntryForm = <TIntent extends string>({
         lockedFields={lockedFields}
         lookups={lookups}
         numbering={numbering}
-        onEntryRateChange={foreign.followEntry}
+        onCurrencyChange={foreign.followCurrency}
         onPostingDateChange={foreign.followPostingDate}
       />
       {report.notice ? (
@@ -160,7 +166,7 @@ export const JournalEntryForm = <TIntent extends string>({
         />
       </EntryCard>
       <div className={styles.actions}>
-        {renderActions({ save, isBusy: isSaving || uploads.isUploading })}
+        {renderActions({ save, isBusy: isSubmitting || isSaving || uploads.isUploading })}
       </div>
     </form>
   );

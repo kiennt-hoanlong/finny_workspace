@@ -11,7 +11,7 @@ import { ReversalDraftFields } from './reversal-draft-fields';
 import { showOnScreen } from './show-on-screen';
 import { useReversalDraftForm } from './use-reversal-draft-form';
 
-import type { IJournalEntryDetail, IJournalEntryLine } from '@finny/shared';
+import type { IJournalEntryDetail } from '@finny/shared';
 import type { ReactNode } from 'react';
 
 import type { TEntrySaving } from './use-entry-save';
@@ -21,7 +21,7 @@ interface IReversalDraftFormProps {
   entry: IJournalEntryDetail;
   saving: TEntrySaving;
   cancelTo: string;
-  renderLines: (lines: IJournalEntryLine[]) => ReactNode;
+  renderLines: (entry: IJournalEntryDetail) => ReactNode;
 }
 
 /**
@@ -53,7 +53,7 @@ export const ReversalDraftForm = ({
         aside={<p className={noteClass}>{t('journalAmend:reverse.linesNote')}</p>}
         title={t('journalAmend:reverse.linesTitle')}
       >
-        {renderLines(entry.lines)}
+        {renderLines(entry)}
         {report.lineTexts.length > 0 ? (
           <div className={styles.attachments}>
             <ul className={cn(linesStyles.problems, 'mindra-text-xs-regular')} role="alert">

@@ -1,4 +1,5 @@
 import {
+  EEntrySide,
   EJournalEntryInputMode,
   EPostingSuggestionKind,
   POSTING_SUGGESTIONS_MAX,
@@ -9,6 +10,7 @@ import { useDebouncedValue } from '@/lib';
 import { EMPTY_ENTRY_LINE, EMPTY_ENTRY_PAIR } from '../../form-schemas';
 import { usePostingSuggestionsQuery } from '../../hooks';
 import { POSTING_ACCOUNT_FILTER, useAccountOptions } from '../pickers';
+import { patchLine } from './foreign-line';
 import { getLineUsage, keepUsedBoxes } from './line-usage';
 import { getSuggestedPairs, getSuggestionQuery, placeInRows } from './posting-suggestion';
 
@@ -67,24 +69,27 @@ export const usePostingSuggestions = ({ form, values, lines, pairs }: IPostingSu
     });
   };
 
-  const fillLines = (accounts: ICodedRef[]): void => {
+  const fillLines = (suggested: ReturnType<typeof getSuggestedPairs>): void => {
     const current = form.getValues('lines');
+    const currencyCode = form.getValues('currencyCode');
+    const accounts = suggested.flatMap(({ debitAccount, creditAccount }) => [
+      { ref: debitAccount, side: EEntrySide.Debit },
+      { ref: creditAccount, side: EEntrySide.Credit },
+    ]);
     const empty = current.flatMap((line, row) => (line.account === null ? [row] : []));
     const rows = placeInRows(empty, current.length, accounts.length);
-    accounts.forEach((account, at) => {
+    accounts.forEach(({ ref, side }, at) => {
       const row = rows[at] ?? current.length;
-      const line = current[row] ?? EMPTY_ENTRY_LINE;
-      lines.put(row, { ...takeAccount(line, account), account: toRef(account) });
+      const line = { ...takeAccount(current[row] ?? EMPTY_ENTRY_LINE, ref), account: toRef(ref) };
+      const account = findAccount(ref.id);
+      lines.put(row, patchLine(current, row, line, { account, currencyCode, side }));
     });
   };
 
   const apply = (suggestion: TPostingSuggestion): void => {
     const suggested = getSuggestedPairs(suggestion);
     if (form.getValues('inputMode') === EJournalEntryInputMode.Pair) fillPairs(suggested);
-    else
-      fillLines(
-        suggested.flatMap(({ debitAccount, creditAccount }) => [debitAccount, creditAccount]),
-      );
+    else fillLines(suggested);
     // Bảng 4.2a row 12: the entry records the "nghiệp vụ mẫu" it was suggested from.
     if (suggestion.kind === EPostingSuggestionKind.Template) {
       form.setValue('template', toRef(suggestion.template), { shouldDirty: true });

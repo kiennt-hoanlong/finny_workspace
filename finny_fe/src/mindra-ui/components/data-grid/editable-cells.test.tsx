@@ -69,6 +69,23 @@ describe('editable grid cells', () => {
     expect(onCommit).toHaveBeenCalledWith(900000);
   });
 
+  it('saves nothing when left as it was opened, though its value changed meanwhile', async () => {
+    const onCommit = vi.fn();
+    const renderValue = (value: number | null) => (
+      <InTable>
+        <GridNumberEditCell label="Số tiền" onCommit={onCommit} value={value} />
+      </InTable>
+    );
+    const { rerender } = render(renderValue(null));
+    await userEvent.click(screen.getByRole('button', { name: /Số tiền/ }));
+    rerender(renderValue(2_515_025));
+    await userEvent.tab();
+    expect([
+      onCommit.mock.calls,
+      screen.getByRole('button', { name: /Số tiền/ }).textContent,
+    ]).toEqual([[], '2.515.025']);
+  });
+
   it('selects the current text when editing starts, so typing replaces it', async () => {
     render(
       <InTable>

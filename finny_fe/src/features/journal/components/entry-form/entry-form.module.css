@@ -82,6 +82,11 @@
   }
 }
 
+/* A box alone on its row, as "Loại tiền" is drawn (Figma 1665:212172). */
+.wide {
+  grid-column: 1 / -1;
+}
+
 /* A Select fits its text by default: in the form it fills its column like the text boxes. */
 .fields .select {
   width: 100%;

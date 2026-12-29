@@ -113,6 +113,7 @@
       "documentNumber": "Document number",
       "expectedNumber": "{{number}} (expected)",
       "kind": "Entry type",
+      "currency": "Currency",
       "createdBy": "Created by",
       "updatedBy": "Last edited by",
       "postedBy": "Posted by",

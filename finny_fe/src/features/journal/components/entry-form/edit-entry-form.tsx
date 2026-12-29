@@ -3,7 +3,7 @@ import { isApiError } from '@/lib';
 import { useAccountingLookupsQuery, useJournalEntryQuery } from '../../hooks';
 import { DraftEntryForm } from './draft-entry-form';
 
-import type { IJournalEntryLine } from '@finny/shared';
+import type { IJournalEntryDetail } from '@finny/shared';
 import type { ReactNode } from 'react';
 
 interface IEditEntryFormProps {
@@ -12,7 +12,7 @@ interface IEditEntryFormProps {
   loading: ReactNode;
   renderError: (props: { onRetry: () => void; requestId: string | undefined }) => ReactNode;
   /** The lines of a draft reversal, which are only shown: the table of the page of an entry. */
-  renderLines: (lines: IJournalEntryLine[]) => ReactNode;
+  renderLines: (entry: IJournalEntryDetail) => ReactNode;
 }
 
 /**

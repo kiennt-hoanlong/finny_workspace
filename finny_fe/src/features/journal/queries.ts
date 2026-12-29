@@ -36,8 +36,7 @@ export const journalEntryKeys = {
     [...journalEntryKeys.all, 'next-document-number', query] as const,
   postingSuggestions: (query: IPostingSuggestionQuery | null) =>
     [...journalEntryKeys.all, 'posting-suggestions', query] as const,
-  bookRate: (query: IBookRateQuery | null) =>
-    [...journalEntryKeys.all, 'book-rate', query] as const,
+  bookRate: (query: IBookRateQuery) => [...journalEntryKeys.all, 'book-rate', query] as const,
 };
 
 /** Apart from the keys above: a form filled from a copy must not be filled again under the user. */
@@ -87,12 +86,16 @@ export const postingSuggestionsOptions = (query: IPostingSuggestionQuery | null)
     queryFn: query ? async () => getPostingSuggestions(query) : skipToken,
   });
 
-/** Every entry posted on the fund source moves it, whoever posts it. */
-export const bookRateOptions = (query: IBookRateQuery | null) =>
+/**
+ * Every entry posted on the fund source moves it, whoever posts it. `always`: a save waits for it,
+ * so offline it fails at once instead of holding the form until the network is back.
+ */
+export const bookRateOptions = (query: IBookRateQuery) =>
   queryOptions({
     queryKey: journalEntryKeys.bookRate(query),
-    queryFn: query ? async () => getBookRate(query) : skipToken,
+    queryFn: async () => getBookRate(query),
     staleTime: 0,
+    networkMode: 'always',
   });
 
 /** Read once each time a form opens: it holds the date and the rates of that moment. */
