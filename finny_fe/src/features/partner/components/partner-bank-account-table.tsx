@@ -76,7 +76,9 @@ const PartnerBankAccountRow = ({
   return (
     <GridRow>
       <GridCell title={account.bank.shortName}>{account.bank.shortName}</GridCell>
-      <GridCell title={accountNo}>{accountNo}</GridCell>
+      <GridCell className={styles.number} title={accountNo}>
+        {accountNo}
+      </GridCell>
       {isWide ? (
         <>
           <GridCell title={account.accountHolder ?? undefined}>{account.accountHolder}</GridCell>
