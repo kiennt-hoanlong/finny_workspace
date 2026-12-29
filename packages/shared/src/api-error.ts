@@ -437,7 +437,7 @@ export const EApiErrorCode = {
   /**
    * Someone amended, cancelled or reversed the posted entry since it was read (UC 4.5 4b,
    * MSG-CHUNG-02); told before anything else that refuses the correction. `mentions`: its entry
-   * number, then who, their role when they hold just one, when.
+   * number, then who, the role they did it by ('' when it is not known), when.
    */
   JournalEntryChanged: 'JOURNAL_ENTRY_CHANGED',
   /** The caller did, in another browser tab (MSG-CHUNG-03). `mentions`: its entry number, when. */

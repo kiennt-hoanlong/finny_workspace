@@ -25,6 +25,7 @@ import { CompanyRole, Prisma } from '@prisma/client';
 import { z } from 'zod';
 import { toDateColumn } from '../src/database/date-column';
 import { FileStorageService } from '../src/storage/file-storage.service';
+import { grantRole } from './support/actors';
 import { ITestApp, startApp } from './support/app';
 import { resetDatabase } from './support/database';
 import { UNREAL_DAYS } from './support/days';
@@ -238,6 +239,18 @@ describe('Journal entries: corrections after posting (e2e)', () => {
     return {
       code: EApiErrorCode.JournalEntryChangedByYou,
       mentions: [entryNumber, updatedAt.toISOString()],
+    };
+  };
+
+  /** The same when someone else made it, by `role`: '' when that is not told (MSG-CHUNG-02). */
+  const changedByOther = async (id: string, role: CompanyRole | '') => {
+    const { entryNumber, updatedAt, updatedBy } = await app.prisma.journalEntry.findUniqueOrThrow({
+      where: { id },
+      select: { entryNumber: true, updatedAt: true, updatedBy: { select: { name: true } } },
+    });
+    return {
+      code: EApiErrorCode.JournalEntryChanged,
+      mentions: [entryNumber, updatedBy.name, role, updatedAt.toISOString()],
     };
   };
 
@@ -957,20 +970,17 @@ describe('Journal entries: corrections after posting (e2e)', () => {
   });
 
   describe('an entry someone changed since the page read it (UC 4.5 4b)', () => {
-    it('names who and when, before anything else that would refuse', async () => {
+    it('names who, by which role and when, before anything else that would refuse', async () => {
       const entry = await postEntry(consultingLines(books));
       const other = await registerClerk(app, books.company, CompanyRole.ACCOUNTANT, [AmendPosted]);
+      // The other role they hold gives no right to cancel: it is not the one named.
+      await grantRole(app, other.userId, books.company.id, CompanyRole.REPORT_VIEWER);
       const cancelled = await app.api.post(`/journal-entries/${entry.id}/cancel`, {
         token: other.token,
         companyId: other.companyId,
         body: { version: entry.version, reason: 'Nhập trùng' },
       });
       expect(cancelled.status).toBe(200);
-      const { updatedAt, updatedBy } = await app.prisma.journalEntry.findUniqueOrThrow({
-        where: { id: entry.id },
-        select: { updatedAt: true, updatedBy: { select: { id: true, name: true } } },
-      });
-      expect(updatedBy.id).toBe(other.userId);
 
       const replies = [
         await g3.check(entry.id, entry.version),
@@ -983,18 +993,40 @@ describe('Journal entries: corrections after posting (e2e)', () => {
         await g3.reverse(entry.id, reversalOf(entry, '', { reversalBasis: '', basisFileIds: [] })),
       ];
 
+      const refusal = await changedByOther(entry.id, CompanyRole.ACCOUNTANT);
+      expect(refusal.mentions[0]).toBe('BT-2027-00001');
       replies.forEach((reply) => {
         expect(reply.status).toBe(409);
-        expect(mentionsSchema.parse(reply.body)).toMatchObject({
-          code: EApiErrorCode.JournalEntryChanged,
-          mentions: [
-            'BT-2027-00001',
-            updatedBy.name,
-            CompanyRole.ACCOUNTANT,
-            updatedAt.toISOString(),
-          ],
-        });
+        expect(mentionsSchema.parse(reply.body)).toMatchObject(refusal);
       });
+    });
+
+    it('names who added a file since, not who amended it before them', async () => {
+      const entry = await postEntry(consultingLines(books));
+      const amended = await g3.amend(entry.id, {
+        version: entry.version,
+        reason: 'Sửa diễn giải',
+        entry: amendedOf(entry, consultingLines(books), { description: 'Đổi' }),
+      });
+      const { version } = amendedSchema.parse(amended.data).entry;
+      const other = await registerClerk(app, books.company, CompanyRole.ACCOUNTANT, [AmendPosted]);
+      const file = await storeEvidence(app, books.company.id, other.userId);
+      const { Evidence: purpose } = EJournalAttachmentPurpose;
+      const attached = await app.api.post(`/journal-entries/${entry.id}/attachments`, {
+        token: other.token,
+        companyId: other.companyId,
+        body: {
+          version,
+          reason: 'Bổ sung hóa đơn',
+          files: [{ storedFileId: file.id, purpose, fileCategory: null, note: null }],
+        },
+      });
+      expect(attached.status).toBe(200);
+
+      const stale = await g3.check(entry.id, version);
+
+      expect(stale.status).toBe(409);
+      expect(mentionsSchema.parse(stale.body)).toMatchObject(await changedByOther(entry.id, ''));
     });
 
     it('is asked of 3.1 only with the version the page read', async () => {

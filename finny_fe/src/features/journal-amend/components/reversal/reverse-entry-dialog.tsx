@@ -1,5 +1,6 @@
 import { useTranslation } from 'react-i18next';
 
+import { useFocusAfterSend } from '@/lib';
 import {
   Button,
   Callout,
@@ -37,6 +38,7 @@ export const ReverseEntryDialog = ({
 }: IReverseEntryDialogProps) => {
   const { t } = useTranslation('journalAmend');
   const reversal = useReverseEntryForm(entry, { onReversed: onClose, onBlocked });
+  useFocusAfterSend(reversal.isPending);
   const entryNumber = entry.entryNumber ?? '';
   const handleOpenChange = (): void => {
     if (!reversal.isPending) onClose();

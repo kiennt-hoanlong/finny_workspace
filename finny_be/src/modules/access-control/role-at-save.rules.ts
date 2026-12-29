@@ -42,6 +42,10 @@ const CELL_ACTIONS: Partial<Record<string, EPermissionAction>> = {
   [EAuditAction.Create]: EPermissionAction.Create,
   [EAuditAction.Delete]: EPermissionAction.Delete,
   [EAuditAction.ChangePolicy]: EPermissionAction.ChangePolicy,
+  // FIN-13: "Sửa, hủy bút toán đã ghi sổ" is one cell; a reversal is posted by whoever posts.
+  [EAuditAction.AmendPosted]: EPermissionAction.AmendPosted,
+  [EAuditAction.Cancel]: EPermissionAction.AmendPosted,
+  [EAuditAction.Reverse]: EPermissionAction.Post,
 };
 
 /**
