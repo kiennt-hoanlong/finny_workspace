@@ -1,5 +1,6 @@
 import { composePermissionCode, EAuditModule, EPermissionAction } from '@finny/shared';
-import { screen, waitFor, within } from '@testing-library/react';
+import { focusManager } from '@tanstack/react-query';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 
@@ -158,7 +159,6 @@ const pickFundSource = async (lineNo: number, code: 'VCB01' | 'VCB02') => {
 const pickRateType = async (lineNo: number, rateType: string) => {
   const name = `Loại tỷ giá dòng ${lineNo}`;
   await userEvent.click(screen.getByRole('button', { name: new RegExp(`^${name}:`) }));
-  await userEvent.click(screen.getByRole('combobox', { name }));
   await userEvent.click(screen.getByRole('option', { name: rateType }));
 };
 
@@ -353,6 +353,25 @@ describe('lines of an entry in a foreign currency (UC 4.2 bước 5)', () => {
     await waitFor(() => expect(getCell(2, 'credit')).toHaveTextContent('5.030.050'));
     expect(screen.getByText(BALANCE_NOTE)).toBeInTheDocument();
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('keeps "Thử lại" when the user comes back to the window: only it fills the dong in', async () => {
+    serve();
+    server.use(http.get('*/journal-entries/book-rate', () => HttpResponse.error()));
+    await renderForm();
+    await payFromDollars();
+    expect(await screen.findByRole('alert')).toHaveTextContent(FAILED_NOTE);
+
+    const asked = serveBookRate(() => bookRateFixture);
+    act(() => {
+      focusManager.setFocused(false);
+      focusManager.setFocused(true);
+    });
+
+    await userEvent.click(screen.getByRole('button', { name: 'Thử lại' }));
+
+    await waitFor(() => expect(getCell(2, 'credit')).toHaveTextContent('2.515.025'));
+    expect(asked).toHaveLength(1);
   });
 
   it('waits for the dong being filled in before it sends the entry, once, and says so', async () => {

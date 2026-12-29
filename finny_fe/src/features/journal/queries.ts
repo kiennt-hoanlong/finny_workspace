@@ -88,7 +88,8 @@ export const postingSuggestionsOptions = (query: IPostingSuggestionQuery | null)
 
 /**
  * Every entry posted on the fund source moves it, whoever posts it. `always`: a save waits for it,
- * so offline it fails at once instead of holding the form until the network is back.
+ * so offline it fails at once instead of holding the form until the network is back. Once failed,
+ * only the form asks for it again: "Thử lại" also fills in the dong that wait for the answer.
  */
 export const bookRateOptions = (query: IBookRateQuery) =>
   queryOptions({
@@ -96,6 +97,7 @@ export const bookRateOptions = (query: IBookRateQuery) =>
     queryFn: async () => getBookRate(query),
     staleTime: 0,
     networkMode: 'always',
+    refetchOnWindowFocus: ({ state }) => state.status !== 'error',
   });
 
 /** Read once each time a form opens: it holds the date and the rates of that moment. */

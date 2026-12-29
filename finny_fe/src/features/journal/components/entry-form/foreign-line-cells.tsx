@@ -1,7 +1,7 @@
 import { EExchangeRateType } from '@finny/shared';
 import { useTranslation } from 'react-i18next';
 
-import { GridCell, GridCustomEditCell, Select, SelectOption } from '@mindra-ui';
+import { cn, GridCell, GridCustomEditCell, Select, SelectOption } from '@mindra-ui';
 
 import { formatRate } from '../../format';
 import styles from './entry-lines.module.css';
@@ -33,8 +33,9 @@ export const RateTypeCell = ({ label, value, onChange }: IRateTypeCellProps) => 
     >
       {({ className, close }) => (
         <Select
+          shouldOpenOnMount
           aria-label={label}
-          className={className}
+          className={cn(className, styles.rateType)}
           value={value ?? ''}
           onChange={(event) => {
             const chosen = RATE_TYPES.find((type) => type === event.target.value);

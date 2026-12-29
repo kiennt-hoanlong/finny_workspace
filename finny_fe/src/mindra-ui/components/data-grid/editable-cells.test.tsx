@@ -1,6 +1,7 @@
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
+import { Select, SelectOption } from '../select';
 import {
   GridCustomEditCell,
   GridLookupEditCell,
@@ -172,5 +173,53 @@ describe('editable grid cells', () => {
     await userEvent.click(screen.getByRole('button', { name: /Đối tác/ }));
     await userEvent.keyboard('{Escape}');
     expect([closedOnLeave, screen.queryByRole('textbox')]).toEqual([true, null]);
+  });
+
+  describe('with a list to choose from', () => {
+    const onChange = vi.fn();
+
+    beforeEach(async () => {
+      onChange.mockClear();
+      render(
+        <InTable>
+          <GridCustomEditCell display="Ghi sổ" label="Loại tỷ giá">
+            {({ close }) => (
+              <Select
+                shouldOpenOnMount
+                aria-label="Loại tỷ giá"
+                value="book"
+                onChange={(event) => {
+                  onChange(event.target.value);
+                  close(true);
+                }}
+              >
+                <SelectOption value="actual">Thực tế</SelectOption>
+                <SelectOption value="book">Ghi sổ</SelectOption>
+              </Select>
+            )}
+          </GridCustomEditCell>
+        </InTable>,
+      );
+      await userEvent.click(screen.getByRole('button', { name: 'Loại tỷ giá: Ghi sổ' }));
+    });
+
+    it('opens it with one click, on the option chosen', () => {
+      expect(screen.getByRole('listbox', { name: 'Loại tỷ giá' })).toBeVisible();
+      expect(screen.getByRole('combobox')).toHaveFocus();
+      expect(screen.getByRole('option', { selected: true })).toHaveTextContent('Ghi sổ');
+    });
+
+    it('takes a choice from the keyboard and gives the focus back to the cell', async () => {
+      await userEvent.keyboard('{ArrowUp}{Enter}');
+      expect(onChange.mock.calls).toEqual([['actual']]);
+      expect(screen.getByRole('button', { name: 'Loại tỷ giá: Ghi sổ' })).toHaveFocus();
+    });
+
+    it('closes on Escape without a change', async () => {
+      await userEvent.keyboard('{Escape}');
+      expect(screen.queryByRole('combobox')).not.toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Loại tỷ giá: Ghi sổ' })).toHaveFocus();
+      expect(onChange).not.toHaveBeenCalled();
+    });
   });
 });

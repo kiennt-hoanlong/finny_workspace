@@ -161,6 +161,11 @@
   color: var(--mindra-muted-foreground);
 }
 
+/* While its list is open the column grows to the longest type, whatever the width of the table. */
+.rateType {
+  min-width: max-content;
+}
+
 /* What to check of the line above (UC 4.2, 5e): in red as drawn, though it stops nothing. */
 .reminder {
   color: var(--mindra-destructive);
