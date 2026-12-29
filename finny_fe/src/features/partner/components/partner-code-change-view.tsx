@@ -56,6 +56,7 @@ export const PartnerCodeChangeView = ({ change, readAt }: IPartnerCodeChangeView
           isApproving={decision.isApproving}
           isRejecting={decision.isRejecting}
           onApprove={decision.approve}
+          onReasonMissing={decision.clearError}
           onReject={decision.reject}
           step={decidableStep}
         />

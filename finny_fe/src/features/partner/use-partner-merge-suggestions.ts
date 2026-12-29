@@ -22,7 +22,11 @@ import {
   partnerMergeSuggestionListOptions,
 } from './queries';
 
-import type { IPartnerMergeSuggestion, IPartnerMergeSuggestionListQuery } from '@finny/shared';
+import type {
+  ICreatePartnerMergeSuggestionResult,
+  IPartnerMergeSuggestion,
+  IPartnerMergeSuggestionListQuery,
+} from '@finny/shared';
 import type { QueryKey } from '@tanstack/react-query';
 
 /** "Đề xuất gộp", oldest first. The page shown stays while another status or page is read. */
@@ -48,15 +52,18 @@ export const usePartnerMergeSuggestionQuery = (id: string) =>
  * `data.isExisting` tells a pair that was already waiting (UC 4.9 1d). The lists are read again
  * even without an answer. A partner merged or deleted meanwhile (`PARTNER_MERGED`, `NOT_FOUND`)
  * has both partners and the picker's list read again, so the next choice does not offer it.
+ * `onDone` comes last, even once the page was left (`useUpdatePartnerMutation`).
  */
-export const useCreatePartnerMergeSuggestionMutation = () => {
+export const useCreatePartnerMergeSuggestionMutation = (
+  onDone?: (created: ICreatePartnerMergeSuggestionResult) => void,
+) => {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: createPartnerMergeSuggestion,
     onSuccess: ({ suggestion }) => {
       queryClient.setQueryData(partnerMergeSuggestionKeys.detail(suggestion.id), suggestion);
     },
-    onSettled: async (_created, error, { firstPartnerId, secondPartnerId }) => {
+    onSettled: async (created, error, { firstPartnerId, secondPartnerId }) => {
       const isPartnerGone = hasErrorCode(
         error,
         EApiErrorCode.PartnerMerged,
@@ -74,6 +81,7 @@ export const useCreatePartnerMergeSuggestionMutation = () => {
           queryClient.invalidateQueries({ queryKey }),
         ),
       );
+      if (created) onDone?.(created);
     },
   });
 };
@@ -83,10 +91,12 @@ export const useCreatePartnerMergeSuggestionMutation = () => {
  * came. Every other suggestion query is marked stale: a merge closes the other suggestions of the
  * partner merged (QT-13.6). After a failed command this one is read again too: someone decided
  * first (`PARTNER_MERGE_SUGGESTION_DECIDED`), or a partner changed since the page was read.
+ * `onDone` comes last, even once the page was left (`useUpdatePartnerMutation`).
  */
 const useDecision = <TVariables>(
   mutationFn: (variables: TVariables) => Promise<IPartnerMergeSuggestion>,
   alsoTouched: readonly QueryKey[],
+  onDone?: (decided: IPartnerMergeSuggestion) => void,
 ) => {
   const queryClient = useQueryClient();
   return useMutation({
@@ -103,6 +113,7 @@ const useDecision = <TVariables>(
         }),
         ...alsoTouched.map(async (queryKey) => queryClient.invalidateQueries({ queryKey })),
       ]);
+      if (answered) onDone?.(answered);
     },
   });
 };
@@ -116,5 +127,6 @@ export const useConfirmPartnerMergeMutation = () =>
   useDecision(confirmPartnerMerge, [partnerKeys.all, partnerCodeChangeKeys.all]);
 
 /** "Không phải một đối tượng", with the reason. */
-export const useRejectPartnerMergeSuggestionMutation = () =>
-  useDecision(rejectPartnerMergeSuggestion, []);
+export const useRejectPartnerMergeSuggestionMutation = (
+  onDone: (decided: IPartnerMergeSuggestion) => void,
+) => useDecision(rejectPartnerMergeSuggestion, [], onDone);

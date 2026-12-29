@@ -1,5 +1,6 @@
 import { useTranslation } from 'react-i18next';
 
+import { useFocusAfterSend } from '@/lib';
 import {
   Button,
   Callout,
@@ -44,6 +45,7 @@ export const PartnerCodeChangeWithdrawDialog = ({
 }: IPartnerCodeChangeWithdrawDialogProps) => {
   const { t } = useTranslation('partner');
   const { t: tCommon } = useTranslation('common');
+  useFocusAfterSend(isPending);
 
   return (
     <Dialog open onOpenChange={onDismiss}>

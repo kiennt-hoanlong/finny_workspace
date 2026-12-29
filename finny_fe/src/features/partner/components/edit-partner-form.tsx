@@ -4,7 +4,7 @@ import { EApiErrorCode } from '@finny/shared';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router';
 
-import { getStandingRefusal, hasErrorCode, useFormLeave } from '@/lib';
+import { getStandingRefusal, hasErrorCode, useFormLeave, useIsMounted } from '@/lib';
 
 import { getPartnerPath } from '../config';
 import { toUpdatePartnerInput } from '../format';
@@ -37,28 +37,29 @@ export const EditPartnerForm = ({ partner }: IEditPartnerFormProps) => {
   const { t: tCommon } = useTranslation('common');
   const navigate = useNavigate();
   const toast = usePartnerToast();
+  const isMounted = useIsMounted();
   // The form edits the partner as it was when the form was filled, not the copy the page holds:
   // a read in the background (the tab coming back into focus) must move neither the version the
   // save is checked against nor the masks the number boxes are compared with.
   const [filledFrom] = useState(partner);
   const form = usePartnerForm(filledFrom);
-  const { mutate, isPending, error } = useUpdatePartnerMutation();
-  // One "Lưu" tells one thing: what an earlier one failed on goes once the form refuses a later one.
-  const refusal = getStandingRefusal(form.formState, error);
   const openPartner = (): void => {
     void navigate(getPartnerPath(partner.id));
   };
   const leaving = useFormLeave({ isDirty: form.formState.isDirty, onClose: openPartner });
+  const { mutate, isPending, error } = useUpdatePartnerMutation((saved) => {
+    toast.showSaved(saved);
+    if (!isMounted()) return;
+    leaving.release();
+    openPartner();
+  });
+  // One "Lưu" tells one thing: what an earlier one failed on goes once the form refuses a later one.
+  const refusal = getStandingRefusal(form.formState, error);
 
   const handleSave = (input: TPartnerFormInput): void => {
     mutate(
       { id: partner.id, input: toUpdatePartnerInput(input, filledFrom) },
       {
-        onSuccess: (saved) => {
-          toast.showSaved(saved);
-          leaving.release();
-          openPartner();
-        },
         onError: (saveError) => {
           setPartnerServerError(form, saveError);
         },

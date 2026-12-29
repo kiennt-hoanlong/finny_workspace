@@ -18,6 +18,7 @@ import {
   partnerCodeChangeAtChiefAccountantFixture,
   partnerCodeChangeFixture,
   partnerCodeChangeMergedFixture,
+  refuseLate,
   renderWithProviders,
   server,
   sessionUserFixture,
@@ -35,6 +36,11 @@ const STOPPED_MINDRA = { id: mindraFixture.id, code: 'MDR', name: 'Mindra', isAc
 const MINDRA_INACTIVE =
   'Mindra đang ngừng hoạt động nên chỉ xem được. Hãy chờ pháp nhân hoạt động lại';
 const VIEW_PARTNERS = composePermissionCode(EAuditModule.Fin03, EPermissionAction.View);
+/** The last step waits, for the one who opens it. */
+const waitingForCeo: IPartnerCodeChange = {
+  ...partnerCodeChangeFixture,
+  viewer: { canWithdraw: false, decidableRole: ECompanyRole.Ceo },
+};
 
 /**
  * Lets the viewer see the partner directory. Opening, approving and withdrawing a request need no
@@ -304,17 +310,18 @@ describe('PartnerCodeChangePage', () => {
   });
 
   it('reminds the one who approved the last step to change the code in MISA (UC 4.10 8)', async () => {
-    const approvals = watchCommand('/partner-code-changes/pcc-2/approve');
-    renderAt('pcc-2');
+    const approvals = watchCommand('/partner-code-changes/pcc-1/approve');
+    answerChange(waitingForCeo);
+    renderAt('pcc-1');
 
     await userEvent.click(await screen.findByRole('button', { name: 'Duyệt' }));
 
     await waitFor(() => expect(getStatus()).toHaveTextContent('Đã duyệt'));
-    expect(approvals).toEqual([{ role: ECompanyRole.ChiefAccountant }]);
+    expect(approvals).toEqual([{ role: ECompanyRole.Ceo }]);
     expect(
       screen.getByText('Nhớ đổi mã này bên MISA của Hoàn Long: DT00126 thành DT00200'),
     ).toBeInTheDocument();
-    expect(screen.getByText('Đã duyệt bước kế toán trưởng. Mã đổi thành DT00200')).toBeVisible();
+    expect(screen.getByText('Đã duyệt bước Tổng giám đốc. Mã đổi thành DT00200')).toBeVisible();
     expect(screen.queryByRole('button', { name: 'Duyệt' })).not.toBeInTheDocument();
   });
 
@@ -372,10 +379,7 @@ describe('PartnerCodeChangePage', () => {
   });
 
   it('says when another partner took the new code before the last approval: the request waits on', async () => {
-    answerChange({
-      ...partnerCodeChangeFixture,
-      viewer: { canWithdraw: false, decidableRole: ECompanyRole.Ceo },
-    });
+    answerChange(waitingForCeo);
     server.use(
       http.post('*/partner-code-changes/:id/approve', () =>
         HttpResponse.json({ code: EApiErrorCode.PartnerCodeTaken }, { status: 409 }),
@@ -392,6 +396,46 @@ describe('PartnerCodeChangePage', () => {
     );
     expect(getStatus()).toHaveTextContent('Chờ duyệt');
     expect(screen.getByRole('button', { name: 'Từ chối' })).toBeEnabled();
+  });
+
+  it('drops why a decision failed once the card asks for the reason itself', async () => {
+    server.use(
+      http.post('*/partner-code-changes/:id/approve', () =>
+        HttpResponse.json({ code: EApiErrorCode.Forbidden }, { status: 403 }),
+      ),
+    );
+    renderAt('pcc-2');
+    await userEvent.click(await screen.findByRole('button', { name: 'Duyệt' }));
+    expect(await screen.findByText('Chưa thực hiện được thao tác')).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Từ chối' }));
+
+    expect(await screen.findByText('Chưa nhập Lý do. Hãy nhập Lý do')).toBeInTheDocument();
+    expect(screen.queryByText('Chưa thực hiện được thao tác')).not.toBeInTheDocument();
+  });
+
+  it.each(['Duyệt', 'Từ chối'])('gives the focus back to "%s" once refused', async (name) => {
+    server.use(http.post('*/partner-code-changes/:id/*', refuseLate));
+    renderAt('pcc-2');
+    await userEvent.type(await screen.findByLabelText('Lý do'), 'Sai mã');
+
+    await userEvent.click(screen.getByRole('button', { name }));
+
+    expect(await screen.findByText('Chưa thực hiện được thao tác')).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByRole('button', { name })).toHaveFocus());
+  });
+
+  it('gives the focus back to "Rút yêu cầu" in the dialog once refused', async () => {
+    server.use(http.post('*/partner-code-changes/:id/withdraw', refuseLate));
+    renderAt('pcc-1');
+    await userEvent.click(await screen.findByRole('button', { name: 'Rút yêu cầu' }));
+    const dialog = screen.getByRole('dialog');
+    const withdraw = within(dialog).getByRole('button', { name: 'Rút yêu cầu' });
+
+    await userEvent.click(withdraw);
+
+    expect(await within(dialog).findByRole('alert')).toBeInTheDocument();
+    await waitFor(() => expect(withdraw).toHaveFocus());
   });
 
   it('shows who rejected a request, when and why', async () => {

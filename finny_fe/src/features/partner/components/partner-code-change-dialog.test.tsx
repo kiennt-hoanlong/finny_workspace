@@ -11,6 +11,7 @@ import { http, HttpResponse } from 'msw';
 import {
   partnerCodeChangeFixture,
   partnerCodeChangeFullPreviewFixture,
+  refuseLate,
   renderWithProviders,
   server,
   stubModalDialogs,
@@ -219,6 +220,30 @@ describe('PartnerCodeChangeDialog', () => {
     expect(alert).toHaveTextContent('Chưa gửi được yêu cầu');
     expect(alert).toHaveTextContent(message);
     expect(screen.getByRole('button', { name: 'Gửi duyệt' })).toBeEnabled();
+  });
+
+  it('drops why nothing was sent once the form refuses what was typed (MSG-CHUNG-14)', async () => {
+    answerSendWith(EApiErrorCode.PartnerCodeChangePending);
+    renderDialog();
+    await fill('DT00200', 'Thống nhất mã');
+    await send();
+    expect(await screen.findByText('Chưa gửi được yêu cầu')).toBeInTheDocument();
+
+    await userEvent.clear(screen.getByLabelText('Lý do'));
+    await send();
+
+    expect(await screen.findByText('Chưa nhập Lý do. Hãy nhập Lý do')).toBeInTheDocument();
+    expect(screen.queryByText('Chưa gửi được yêu cầu')).not.toBeInTheDocument();
+  });
+
+  it('gives the focus back to "Gửi duyệt" once the request is refused', async () => {
+    server.use(http.post('*/partners/:id/code-changes', refuseLate));
+    renderDialog();
+    await fill('DT00200', 'Thống nhất mã');
+    await send();
+
+    expect(await screen.findByText('Chưa gửi được yêu cầu')).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Gửi duyệt' })).toHaveFocus());
   });
 
   it('sends nothing on "Hủy" and on Escape', async () => {

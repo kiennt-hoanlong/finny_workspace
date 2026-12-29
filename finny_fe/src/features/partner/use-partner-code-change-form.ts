@@ -4,7 +4,7 @@ import { EApiErrorCode } from '@finny/shared';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm } from 'react-hook-form';
 
-import { hasErrorCode, useFormLeave } from '@/lib';
+import { getStandingRefusal, hasErrorCode, useFormLeave } from '@/lib';
 
 import { createPartnerCodeChangeFormSchema } from './schemas';
 import { useCreatePartnerCodeChangeMutation } from './use-partner-code-changes';
@@ -62,11 +62,15 @@ export const usePartnerCodeChangeForm = ({
     );
   };
 
+  const unexplained = hasErrorCode(creation.error, EApiErrorCode.PartnerCodeTaken)
+    ? null
+    : creation.error;
+
   return {
     form,
     leaving,
     submit: form.handleSubmit(send),
     isSending: creation.isPending,
-    error: hasErrorCode(creation.error, EApiErrorCode.PartnerCodeTaken) ? null : creation.error,
+    error: getStandingRefusal(form.formState, unexplained),
   };
 };

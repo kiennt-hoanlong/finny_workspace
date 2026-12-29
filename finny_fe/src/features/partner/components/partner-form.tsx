@@ -54,7 +54,12 @@ export const PartnerForm = ({
           ) : null}
           <PartnerFormFields form={form} isCodeLocked={isCodeLocked} />
           <div className={styles.actions}>
-            <Button onClick={leaving.requestClose} type="button" variant="outline">
+            <Button
+              disabled={isSaving}
+              onClick={leaving.requestClose}
+              type="button"
+              variant="outline"
+            >
               {t('form.cancel')}
             </Button>
             <Button disabled={isSaving} type="submit">

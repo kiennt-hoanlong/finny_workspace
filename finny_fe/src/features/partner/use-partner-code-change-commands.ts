@@ -20,10 +20,12 @@ import type { TPartnerCodeChangeStepRole } from '@finny/shared';
  * request on the page was read, `null` when the last try to read it failed.
  */
 export const usePartnerCodeChangeCommands = (changeId: string, readAt: number | null) => {
-  const withdrawal = useWithdrawPartnerCodeChangeMutation();
-  const approval = useApprovePartnerCodeChangeMutation();
-  const rejection = useRejectPartnerCodeChangeMutation();
   const toast = usePartnerToast();
+  const withdrawal = useWithdrawPartnerCodeChangeMutation();
+  const approval = useApprovePartnerCodeChangeMutation((change, { input }) => {
+    toast.showCodeChangeApproved(change, input.role);
+  });
+  const rejection = useRejectPartnerCodeChangeMutation(toast.showCodeChangeRejected);
   const [isWithdrawalOpen, setIsWithdrawalOpen] = useState(false);
 
   const openWithdrawal = (): void => {
@@ -48,21 +50,16 @@ export const usePartnerCodeChangeCommands = (changeId: string, readAt: number | 
 
   const approve = (role: TPartnerCodeChangeStepRole): void => {
     rejection.reset();
-    approval.mutate(
-      { id: changeId, input: { role } },
-      {
-        onSuccess: (change) => {
-          toast.showCodeChangeApproved(change, role);
-        },
-      },
-    );
+    approval.mutate({ id: changeId, input: { role } });
   };
   const reject = (role: TPartnerCodeChangeStepRole, reason: string): void => {
     approval.reset();
-    rejection.mutate(
-      { id: changeId, input: { role, reason } },
-      { onSuccess: toast.showCodeChangeRejected },
-    );
+    rejection.mutate({ id: changeId, input: { role, reason } });
+  };
+  /** The card asks for a reason: why the last decision failed no longer stands beside it. */
+  const clearDecisionError = (): void => {
+    approval.reset();
+    rejection.reset();
   };
 
   /** The failure for the page to explain. The dialog explains a failed withdrawal while open. */
@@ -89,6 +86,7 @@ export const usePartnerCodeChangeCommands = (changeId: string, readAt: number | 
       isRejecting: rejection.isPending,
       approve,
       reject,
+      clearError: clearDecisionError,
     },
     /**
      * Without the refusal of an inactive company once the request was read after the command: the

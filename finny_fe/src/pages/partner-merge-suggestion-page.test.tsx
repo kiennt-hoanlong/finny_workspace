@@ -1005,6 +1005,19 @@ describe('PartnerMergeSuggestionPage', () => {
       expect(screen.getByText('Pending')).toBeInTheDocument();
     });
 
+    it('drops why the merge failed once the card refuses the code typed itself (3c)', async () => {
+      handleCommand('confirm', { answer: refusal(EApiErrorCode.Internal, 500) });
+      await openSuggestion('pms-1', 'en');
+      await confirmWith('DT00131');
+      expect(await screen.findByText(/^The merge failed/)).toBeInTheDocument();
+
+      await userEvent.clear(screen.getByLabelText(CODE_LABEL));
+      await confirmWith('DT00130');
+
+      expect(await screen.findByText(/^This is not the code/)).toBeInTheDocument();
+      expect(screen.queryByText(/^The merge failed/)).not.toBeInTheDocument();
+    });
+
     it.each([
       {
         answer: () => new HttpResponse(null, { status: 504 }),
@@ -1250,6 +1263,25 @@ describe('PartnerMergeSuggestionPage', () => {
       expect(
         within(screen.getByRole('dialog', { name: REJECT_DIALOG })).queryByRole('alert'),
       ).not.toBeInTheDocument();
+    });
+
+    it('gives the code to look a failure up by (MSG-CHUNG-33)', async () => {
+      handleCommand('reject', {
+        answer: () =>
+          HttpResponse.json(
+            { code: EApiErrorCode.Internal, message: 'Boom', requestId: 'req-4f2a' },
+            { status: 500 },
+          ),
+      });
+      await openSuggestion('pms-1');
+
+      await userEvent.click(screen.getByRole('button', { name: 'Không phải một đối tượng' }));
+      await userEvent.type(screen.getByLabelText('Lý do'), 'Hai công ty khác nhau');
+      await userEvent.click(screen.getByRole('button', { name: 'Từ chối đề xuất' }));
+
+      expect(await screen.findByRole('alert')).toHaveTextContent(
+        'Hệ thống gặp lỗi, mã tra cứu req-4f2a. Hãy thử lại hoặc gửi mã này cho quản trị viên',
+      );
     });
 
     it('shows in the card, focused, why a rejection failed after the dialog closed', async () => {

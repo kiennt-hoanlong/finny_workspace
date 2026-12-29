@@ -7,9 +7,10 @@ import {
   EPartnerStatus,
   EPermissionAction,
 } from '@finny/shared';
-import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
+import { Route, Routes } from 'react-router';
 
 import {
   fin03Cells,
@@ -1636,6 +1637,30 @@ describe('CreatePartnerForm', () => {
     expect(supplements).toHaveLength(1);
   });
 
+  it('tells that it is filled in once the page was left meanwhile, and leads nowhere', async () => {
+    signInWith(fin03Cells(EPermissionAction.Create, EPermissionAction.Update));
+    answerPartners([existingSuggestion]);
+    answerAliases({ partner: partnerWithoutTaxCode });
+    const answer = Promise.withResolvers<undefined>();
+    const supplements = answerSupplement({ hold: answer.promise });
+    const { router } = renderWithProviders(
+      <Routes>
+        <Route element={<CreatePartnerForm />} path="new" />
+        <Route element={<p>elsewhere</p>} path="*" />
+      </Routes>,
+      { route: '/new' },
+    );
+    const question = await saveIntoSupplementQuestion();
+    await userEvent.click(within(question).getByRole('button', { name: 'Fill in' }));
+    await waitFor(() => expect(supplements).toHaveLength(1));
+
+    await act(async () => router.navigate('/elsewhere'));
+    answer.resolve(undefined);
+
+    expect(await screen.findByText('Tax code filled in for DT00125')).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe('/elsewhere');
+  });
+
   it('uses a partner not in use again, keeps the name, then asks to fill in (QT-22 g, then c)', async () => {
     signInWith(
       fin03Cells(EPermissionAction.Create, EPermissionAction.Delete, EPermissionAction.Update),
@@ -1698,6 +1723,42 @@ describe('CreatePartnerForm', () => {
     expect(
       await screen.findByText(/Your action may have gone through: check before you try again/),
     ).toBeInTheDocument();
+  });
+
+  it('gives the code to look an unexpected failure up by (MSG-CHUNG-33)', async () => {
+    answerPartners();
+    server.use(
+      http.post('*/partners', () =>
+        HttpResponse.json({ code: EApiErrorCode.Internal, requestId: 'req-4f2a' }, { status: 500 }),
+      ),
+    );
+    renderWithProviders(<CreatePartnerForm />);
+
+    await fillSupplier();
+    await save();
+
+    expect(await screen.findByText(/reference code req-4f2a/)).toBeInTheDocument();
+  });
+
+  it('holds "Cancel" while it saves, since the request cannot be called back', async () => {
+    const answer = Promise.withResolvers<undefined>();
+    answerPartners();
+    server.use(
+      http.post('*/partners', async () => {
+        await answer.promise;
+        return HttpResponse.json({}, { status: 503 });
+      }),
+    );
+    renderWithProviders(<CreatePartnerForm />);
+
+    await fillSupplier();
+    await save();
+
+    expect(await screen.findByRole('button', { name: 'Saving…' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Cancel' })).toBeDisabled();
+    answer.resolve(undefined);
+    expect(await screen.findByText('The partner was not saved')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Cancel' })).toBeEnabled();
   });
 
   it('leads back to the list on "Cancel" at once while nothing was typed', async () => {

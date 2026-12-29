@@ -9,6 +9,7 @@ import {
   makeCurrency,
   press,
   pressInRow,
+  refuseLate,
   renderFin02App,
   serveFin02,
   server,
@@ -183,16 +184,6 @@ afterEach(() => {
 });
 
 describe('the focus after a refused "Lưu" of FIN-02', () => {
-  /** jsdom leaves the focus on a button that gets disabled; a browser takes it away. */
-  const refuseLate = async () => {
-    await waitFor(() => expect(document.activeElement).toBeDisabled());
-    if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
-    expect(document.body).toHaveFocus();
-    return HttpResponse.json(
-      { code: EApiErrorCode.BadRequest, message: 'English' },
-      { status: 400 },
-    );
-  };
   const refuseEveryWriteLate = (): void =>
     server.use(
       http.post('*/api/backend/*', refuseLate),
