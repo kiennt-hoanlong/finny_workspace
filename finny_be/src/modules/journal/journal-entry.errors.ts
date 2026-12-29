@@ -46,6 +46,18 @@ export const journalEntryErrors = {
       { mentions },
     ),
 
+  /**
+   * The key of a new entry has made a draft of another content: saving that one over is a save of
+   * its own, at a version its form knows (UC 4.2, "Lưu và ghi sổ" step 6: no second entry).
+   */
+  alreadyMade: ({ id, version }: { id: string; version: number }): AppException =>
+    new AppException(
+      HttpStatus.CONFLICT,
+      EApiErrorCode.JournalEntryAlreadyMade,
+      'This key has made a draft of another content: save that one over',
+      { mentions: [id, String(version)] },
+    ),
+
   /** UC 4.4 exception 8b: "Bút toán đã được ghi sổ với số BT-…". */
   notDraft: (status: string, entryNumber: string | null): AppException =>
     new AppException(

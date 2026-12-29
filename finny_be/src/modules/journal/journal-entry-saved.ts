@@ -81,6 +81,15 @@ export const SAVED_ENTRY_SELECT = {
   lines: { orderBy: { lineNo: 'asc' }, select: SAVED_LINE_SELECT },
 } satisfies Prisma.JournalEntrySelect;
 
+/** A draft with the files attached to it: all that its form sends back. */
+export const SAVED_DRAFT_SELECT = {
+  ...SAVED_ENTRY_SELECT,
+  attachments: {
+    where: { detachedAt: null },
+    select: { id: true, storedFileId: true, purpose: true, fileCategory: true, note: true },
+  },
+} satisfies Prisma.JournalEntrySelect;
+
 export type TSavedEntry = Prisma.JournalEntryGetPayload<{ select: typeof SAVED_ENTRY_SELECT }>;
 export type TSavedLine = TSavedEntry['lines'][number];
 

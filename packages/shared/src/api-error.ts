@@ -474,6 +474,11 @@ export const EApiErrorCode = {
    * it by ('' when it is not known), when.
    */
   JournalEntryRemoved: 'JOURNAL_ENTRY_REMOVED',
+  /**
+   * The key of a new entry has made a draft of another content: that one is saved over, and none is
+   * made twice. `mentions`: its id, then its version.
+   */
+  JournalEntryAlreadyMade: 'JOURNAL_ENTRY_ALREADY_MADE',
   /** It is no longer a draft. `mentions`: its status, then its entry number. */
   JournalEntryNotDraft: 'JOURNAL_ENTRY_NOT_DRAFT',
   /** The draft cannot be saved. `details`. */

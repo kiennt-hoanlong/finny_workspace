@@ -21,7 +21,7 @@ import {
 import { accountingLookupKeys } from '../../queries';
 import { NewEntryForm } from './new-entry-form';
 
-import type { ICreateJournalEntryInput } from '@finny/shared';
+import type { ICreateJournalEntryInput, IUpdateJournalEntryInput } from '@finny/shared';
 
 const RENT = makeAccount({
   id: 'a-6427',
@@ -82,7 +82,9 @@ const pickAccount = async (lineNo: number, code: string) => {
 const typeAmount = async (column: string, lineNo: number, amount: string) => {
   const name = `${column} dòng ${lineNo}`;
   await userEvent.click(screen.getByRole('button', { name: new RegExp(`^${name}:`) }));
-  await userEvent.type(screen.getByRole('textbox', { name }), amount);
+  const box = screen.getByRole('textbox', { name });
+  await userEvent.clear(box);
+  await userEvent.type(box, amount);
   await userEvent.tab();
 };
 
@@ -234,6 +236,77 @@ describe('NewEntryForm', () => {
       screen.getByText('Dòng 2: tài khoản 1121 bắt buộc có nguồn tiền. Hãy chọn nguồn tiền'),
     ).toBeInTheDocument();
     expect(getRow(2).className).toMatch(/invalid/);
+  });
+
+  describe('sent again with another content, after a save whose answer never came', () => {
+    /** The first save makes a draft and is lost; `saveOver` answers the one over that draft. */
+    const saveTwice = async (saveOver: () => Response) => {
+      signInWith(fin13(EPermissionAction.Create, EPermissionAction.Update));
+      const made: ICreateJournalEntryInput[] = [];
+      const over: IUpdateJournalEntryInput[] = [];
+      serve();
+      server.use(
+        http.post('*/journal-entries', async ({ request }) => {
+          made.push((await request.json()) as ICreateJournalEntryInput);
+          return made.length === 1
+            ? HttpResponse.json({}, { status: 504 })
+            : HttpResponse.json(
+                {
+                  code: EApiErrorCode.JournalEntryAlreadyMade,
+                  mentions: [savedJournalEntryFixture.entry.id, '0'],
+                },
+                { status: 409 },
+              );
+        }),
+        http.put('*/journal-entries/:id', async ({ params, request }) => {
+          expect(params.id).toBe(savedJournalEntryFixture.entry.id);
+          over.push((await request.json()) as IUpdateJournalEntryInput);
+          return saveOver();
+        }),
+      );
+      const view = renderForm();
+      await screen.findByRole('textbox', { name: 'Số chứng từ' });
+      await pickAccount(1, '6427');
+      await typeAmount('Số tiền Nợ', 1, '3000000');
+      await pickAccount(2, '1121');
+      await typeAmount('Số tiền Có', 2, '3000000');
+      await userEvent.click(screen.getByRole('button', { name: 'Lưu nháp' }));
+      expect(await screen.findByText(/^Máy chủ phản hồi quá lâu/)).toBeInTheDocument();
+
+      await typeAmount('Số tiền Nợ', 1, '4000000');
+      await typeAmount('Số tiền Có', 2, '4000000');
+      await userEvent.click(screen.getByRole('button', { name: 'Lưu nháp' }));
+      await waitFor(() => expect(over).toHaveLength(1));
+      expect(over[0]).toMatchObject({ version: 0, lines: [{ debit: 4_000_000 }, {}] });
+      return view;
+    };
+
+    it('saves it over the draft that was made, told as any new draft', async () => {
+      const { router } = await saveTwice(() => HttpResponse.json(savedJournalEntryFixture));
+
+      expect(await screen.findByText('Đã thêm bút toán nháp')).toBeInTheDocument();
+      expect(router.state.location.pathname).toBe('/ledger/entries/je-1');
+    });
+
+    it('keeps what is typed when that draft was changed in another tab (MSG-CHUNG-03)', async () => {
+      const { router } = await saveTwice(() =>
+        HttpResponse.json(
+          {
+            code: EApiErrorCode.JournalEntryChangedByYou,
+            mentions: ['', '2027-01-12T03:05:00.000Z'],
+          },
+          { status: 409 },
+        ),
+      );
+
+      expect(
+        await screen.findByText(
+          /^Bạn vừa đổi bút toán ở thẻ trình duyệt khác lúc 10:05 12\/01\/2027\. Hãy tải lại trang/,
+        ),
+      ).toBeInTheDocument();
+      expect(router.state.location.pathname).toBe('/ledger/entries/new');
+      expect(within(getRow(1)).getByText('4.000.000')).toBeInTheDocument();
+    });
   });
 
   it('offers only "Lưu nháp" to who may not post, and says why', async () => {
