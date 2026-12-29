@@ -3,6 +3,7 @@ import { toDateColumn } from '../../database/date-column';
 
 /** The cells of every Excel file of FIN-13: amounts are numbers, days are dates, the rest is text. */
 export const DONG_FORMAT = '#,##0';
+export const FOREIGN_FORMAT = '#,##0.00';
 export const DAY_FORMAT = 'dd/mm/yyyy';
 
 /**
@@ -34,3 +35,7 @@ export const numberCell = (value: number, format: string): Cell => ({
   type: Number,
   format,
 });
+
+/** A rate to dong, with the decimals it has: Excel would leave the point of none on "25.480". */
+export const rateCell = (rate: number): Cell =>
+  numberCell(rate, Number.isInteger(rate) ? DONG_FORMAT : '#,##0.######');

@@ -1,4 +1,5 @@
 import { EJournalEntryStatus, EMisaExportBlockerCode, EMisaExportSheet } from '@finny/shared';
+import { Prisma } from '@prisma/client';
 import { compareWithEarlier, EMisaChange } from './misa-export-comparison.rules';
 import {
   composeFirstExportNos,
@@ -26,8 +27,10 @@ const lineOf = (
   credit: side.credit ?? 0,
   accountId: accountCode,
   accountCode,
+  foreignAmount: null,
+  lineExchangeRate: null,
   partnerId: null,
-  partnerCode: null,
+  partyCode: null,
   departmentId: null,
   expenseItemId: null,
   currencyCode: 'VND',
@@ -52,7 +55,9 @@ const entryOf = (
 ): IMisaPeriodEntry => ({
   ...stateOf(seq),
   documentDate: '2027-01-10',
+  documentNumber: `PKT-0${seq}`,
   description: 'Chi phí tư vấn tháng 1',
+  currencyCode: 'VND',
   lines,
   ...over,
 });
@@ -64,7 +69,7 @@ const consulting = (seq: number, over: Partial<IMisaPeriodEntry> = {}): IMisaPer
     [
       lineOf(1, '6427', { debit: 30 }, { description: 'Phí tư vấn' }),
       lineOf(2, '133', { debit: 3 }, { description: 'Thuế GTGT' }),
-      lineOf(3, '331', { credit: 33 }, { partnerId: 'p1', partnerCode: 'DT00150' }),
+      lineOf(3, '331', { credit: 33 }, { partnerId: 'p1', partyCode: 'DT00150' }),
     ],
     over,
   );
@@ -97,17 +102,50 @@ describe('what an export to MISA holds (FIN-02 QT-89)', () => {
     const shared = {
       postingDate: '2027-01-12',
       documentDate: '2027-01-10',
-      entryNumber: 'BT-2027-00001',
+      documentNumber: 'PKT-01',
       entryDescription: 'Chi phí tư vấn tháng 1',
       creditAccountCode: '331',
-      debitPartnerCode: null,
-      creditPartnerCode: 'DT00150',
+      currencyCode: 'VND',
+      foreign: null,
+      debitPartyCode: null,
+      creditPartyCode: 'DT00150',
     };
     expect(entries.map(({ rows }) => rows)).toEqual([
       [
         { ...shared, description: 'Phí tư vấn', debitAccountCode: '6427', amount: 30 },
         { ...shared, description: 'Thuế GTGT', debitAccountCode: '133', amount: 3 },
       ],
+    ]);
+  });
+
+  it('gives the dollars of a row, and the currency of the entry on all of them', () => {
+    const decimal = (value: number) => new Prisma.Decimal(value);
+    const paid = entryOf(
+      1,
+      [
+        lineOf(
+          1,
+          '331',
+          { debit: 25_000_000 },
+          { foreignAmount: decimal(1000), lineExchangeRate: decimal(25_000) },
+        ),
+        lineOf(2, '635', { debit: 480_000 }),
+        lineOf(
+          3,
+          '1122',
+          { credit: 25_480_000 },
+          { foreignAmount: decimal(1000), lineExchangeRate: decimal(25_480) },
+        ),
+      ],
+      { currencyCode: 'USD' },
+    );
+    expect(plan([paid]).entries[0]?.rows).toMatchObject([
+      {
+        amount: 25_000_000,
+        currencyCode: 'USD',
+        foreign: { amount: decimal(1000), exchangeRate: decimal(25_000) },
+      },
+      { amount: 480_000, currencyCode: 'USD', foreign: null },
     ]);
   });
 

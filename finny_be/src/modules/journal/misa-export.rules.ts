@@ -4,7 +4,8 @@ import {
   EMisaExportSheet,
   IMisaExportBlocker,
 } from '@finny/shared';
-import { IJournalPair, IPairableLine, splitIntoPairs } from './journal-pairs.rules';
+import { IJournalPair, splitIntoPairs } from './journal-pairs.rules';
+import { IForeignLine, shareForeignAmounts } from './misa-export-foreign.rules';
 import { IMisaVoucherRow } from './misa-export-template';
 import { EMisaRuleOutcome, IMisaRuleConditions, TMisaRulePicker } from './misa-mapping.rules';
 
@@ -19,19 +20,24 @@ export interface IMisaEntryState {
   checksum: string;
 }
 
-export interface IMisaEntryLine extends IPairableLine, IMisaRuleConditions {
+export interface IMisaEntryLine extends IForeignLine, IMisaRuleConditions {
   accountId: string;
   /** Of Finny, and MISA takes it as it is. */
   accountCode: string;
-  /** The code the partner has today; of a merged one, the code of the partner kept. */
-  partnerCode: string | null;
+  /**
+   * The code the partner has today, of a merged one the code of the partner kept; or the code of
+   * the employee.
+   */
+  partyCode: string | null;
   description: string | null;
 }
 
 /** An entry with the content the MISA version gives it, its lines in order. */
 export interface IMisaPeriodEntry extends IMisaEntryState {
   documentDate: string;
+  documentNumber: string;
   description: string;
+  currencyCode: string;
   lines: IMisaEntryLine[];
 }
 
@@ -123,6 +129,7 @@ const findDetailLineNo = (pair: IJournalPair, pairs: readonly IJournalPair[]): n
 /** The rows of an entry on the first sheet: one for each debit against a credit (QT-16). */
 const composeVoucherRows = (entry: IMisaPeriodEntry): IMisaVoucherRow[] => {
   const pairs = splitIntoPairs(entry.lines);
+  const foreignShares = shareForeignAmounts(pairs, entry.lines);
   const lines = new Map(entry.lines.map((line) => [line.lineNo, line]));
   return pairs.map((pair) => {
     const { debitLineNo, creditLineNo, amount } = pair;
@@ -132,14 +139,16 @@ const composeVoucherRows = (entry: IMisaPeriodEntry): IMisaVoucherRow[] => {
     return {
       postingDate: entry.postingDate,
       documentDate: entry.documentDate,
-      entryNumber: entry.entryNumber,
+      documentNumber: entry.documentNumber,
       entryDescription: entry.description,
       description: detail?.description ?? other?.description ?? entry.description,
       debitAccountCode: debit?.accountCode ?? '',
       creditAccountCode: credit?.accountCode ?? '',
       amount,
-      debitPartnerCode: debit?.partnerCode ?? null,
-      creditPartnerCode: credit?.partnerCode ?? null,
+      currencyCode: entry.currencyCode,
+      foreign: foreignShares.get(pair) ?? null,
+      debitPartyCode: debit?.partyCode ?? null,
+      creditPartyCode: credit?.partyCode ?? null,
     };
   });
 };
