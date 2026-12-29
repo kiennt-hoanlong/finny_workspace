@@ -1,4 +1,4 @@
-import { EApiErrorCode, FINNY_ADOPTION_DATE } from '@finny/shared';
+import { FINNY_ADOPTION_DATE } from '@finny/shared';
 import { useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 
@@ -30,12 +30,6 @@ const FIELD_LABEL_KEYS: Readonly<Record<string, string>> = {
   departmentId: 'form.department',
   managerId: 'form.manager',
 };
-
-/** 5i and 5m name a day, the others a code or a name. */
-const DAY_SENTENCES: ReadonlySet<string> = new Set([
-  `error.${EApiErrorCode.EmployeeLinkHasResignation}`,
-  `error.${EApiErrorCode.HireAfterResignation}`,
-]);
 
 const NUMBER_FIELDS = ['citizenId', 'personalTaxCode', 'socialInsuranceNo'] as const;
 
@@ -80,10 +74,7 @@ export const EmployeeFormFields = ({
     const [code, company] = found.mentions;
     return t(found.key, {
       label,
-      mention: (DAY_SENTENCES.has(found.key)
-        ? found.mentions.map(formatIsoAsVnDate)
-        : found.mentions
-      ).join(', '),
+      mention: found.mentions.join(', '),
       code,
       company,
       adoptionDate,

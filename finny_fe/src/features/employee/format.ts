@@ -1,6 +1,7 @@
-import { EEmployeeWarning } from '@finny/shared';
+import { EApiErrorCode, EEmployeeWarning } from '@finny/shared';
 
 import { ApiError, getFieldErrors } from '@/lib';
+import { formatIsoAsVnDate } from '@mindra-ui';
 
 /** A sentence to show under a field: its key in the `employee` namespace and what it names. */
 export interface IFieldMessage {
@@ -9,12 +10,22 @@ export interface IFieldMessage {
   mentions: string[];
 }
 
-/** Every field the backend refused, at once (5a to 5k, Đ2a to Đ2h, N1a, L1a, X1b to X1e). */
+/** The refusals that name a day, which the backend writes as `YYYY-MM-DD` (5i, 5m, L1a). */
+const DAY_CODES: ReadonlySet<string> = new Set([
+  EApiErrorCode.EmployeeLinkHasResignation,
+  EApiErrorCode.HireAfterResignation,
+  EApiErrorCode.RehireNotAfterResignation,
+]);
+
+/**
+ * Every field the backend refused, at once (5a to 5m, Đ2a to Đ2h, N1a, L1a, X1b to X1e). A day is
+ * given as the screens write it, `20/01/2027`.
+ */
 export const readFieldMessages = (error: unknown): IFieldMessage[] =>
   getFieldErrors(error).map(({ field, code, mentions }) => ({
     field,
     key: `error.${code}`,
-    mentions,
+    mentions: DAY_CODES.has(code) ? mentions.map(formatIsoAsVnDate) : mentions,
   }));
 
 const WARNINGS: ReadonlySet<string> = new Set(Object.values(EEmployeeWarning));

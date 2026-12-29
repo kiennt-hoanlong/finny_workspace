@@ -72,9 +72,7 @@ export const RehireDialog = ({
   const messages = readFieldMessages(save.error);
   const messageOf = (field: string, label: string): string | null => {
     const found = messages.find((message) => message.field === field);
-    return found
-      ? t(found.key, { label, mention: found.mentions.map(formatIsoAsVnDate).join(', ') })
-      : null;
+    return found ? t(found.key, { label, mention: found.mentions.join(', ') }) : null;
   };
   // MSG-CHUNG-16, told by the form; any other sentence is the backend's.
   const dateError = errors.date?.message

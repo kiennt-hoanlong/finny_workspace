@@ -1,4 +1,4 @@
-Last run: 2026-12-29 (H122, H123, H125, E123, E124, R122, R123, chạy lại H77 của TASK-1470, TASK-1477); 2026-12-29 (H101 đến H109, E100 đến E112, R100 đến R109 của TASK-1460 đến TASK-1467); 2026-12-29 (H89, H90, E87, R88 của TASK-1458; E88 của TASK-1459); 2026-12-29 (rà soát đủ trường hợp 29/12/2026: E81, E82, E83, E84, E85, E86, R85, chạy bằng test frontend; giữ dữ liệu đang nhập 29/12/2026: case mới ở bảng coverage cùng tên, chạy bằng test frontend và trên Chrome, theo cột Kết quả). Trước đó: 2026-12-28 (rà soát 28/12/2026: ô ngày không hợp lệ, case mới R80, R81; hai người sửa cùng lúc, case mới E78). Trước đó: 2026-12-26
+Last run: 2026-12-29 (R124 của TASK-1469); 2026-12-29 (H122, H123, H125, E123, E124, R122, R123, chạy lại H77 của TASK-1470, TASK-1477); 2026-12-29 (H101 đến H109, E100 đến E112, R100 đến R109 của TASK-1460 đến TASK-1467); 2026-12-29 (H89, H90, E87, R88 của TASK-1458; E88 của TASK-1459); 2026-12-29 (rà soát đủ trường hợp 29/12/2026: E81, E82, E83, E84, E85, E86, R85, chạy bằng test frontend; giữ dữ liệu đang nhập 29/12/2026: case mới ở bảng coverage cùng tên, chạy bằng test frontend và trên Chrome, theo cột Kết quả). Trước đó: 2026-12-28 (rà soát 28/12/2026: ô ngày không hợp lệ, case mới R80, R81; hai người sửa cùng lúc, case mới E78). Trước đó: 2026-12-26
 Last synced: 2026-12-29. Trước đó: 2026-12-28
 
 <!-- Mode: Mixed -->
@@ -739,3 +739,11 @@ Nguồn: finny-tai-lieu-ba, docs/r0-fin-01.md, commit d195d9e ngày 28/12/2026.
 Còn thiếu, có từ trước và ngoài phạm vi task này (TASK-1288 ô 28): xóa hồ sơ chưa chặn khi hồ sơ đang nối tài khoản (X1f, QT-23.2 e), nên hồ sơ cuối vẫn xóa được.
 
 Điểm mở: bảng kiểm khi nghiệm thu dòng 33 của đặc tả mong câu lý do (8) cho hồ sơ NV003, trong khi theo thứ tự ở 5i thì lý do (7) đứng trước; làm theo 5i, đã báo session điều phối.
+
+## Case của TASK-1469: ngày trong câu báo (5i)
+
+Nguồn: finny-tai-lieu-ba, docs/r0-fin-01.md, commit d195d9e ngày 28/12/2026. Đã rà mọi câu báo có ngày của màn Nhân viên: câu 5i, L1a, N1c, bước 3 của ghi nhận nghỉ việc, câu hỏi hủy và câu báo đã lưu; chỉ câu 5i do máy chủ trả hiện sai dạng. Câu 5m thêm ở TASK-1467 dùng chung chỗ định dạng này.
+
+| ID | Nhánh | Điều kiện và thao tác | Kết quả mong đợi | Kết quả | Ảnh |
+| --- | --- | --- | --- | --- | --- |
+| R124 | 5i lý do 1 | Hồ sơ R66KTT đang nối tài khoản, có ngày nghỉ việc 05/01/2027. NS bấm Sửa, chọn tài khoản khác, bấm Lưu. Kiểm: test frontend, app thật | Câu 5i ghi "đã có ngày nghỉ việc 05/01/2027", dạng dd/mm/yyyy như trang chi tiết; hồ sơ vẫn nối tài khoản cũ | PASS | artifacts/R124-buoc-1-ngay-dd-mm-yyyy.png |

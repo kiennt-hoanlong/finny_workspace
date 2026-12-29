@@ -632,6 +632,11 @@ describe('EmployeeFormDialog', () => {
 
     it.each([
       [
+        EApiErrorCode.EmployeeLinkHasResignation,
+        ['2027-01-07'],
+        'hồ sơ đã có ngày nghỉ việc 07/01/2027',
+      ],
+      [
         EApiErrorCode.EmployeeLinkLastWorkingRecord,
         ['Kế toán', 'Nhân sự'],
         'đây là hồ sơ Đang làm việc cuối cùng của tài khoản đang giữ vai trò Kế toán, Nhân sự',
@@ -642,7 +647,7 @@ describe('EmployeeFormDialog', () => {
         'hồ sơ đã nghỉ việc và đã có đề nghị đổi tài khoản nhận lương',
       ],
     ])(
-      'gives the reason the backend refused the account for: %s (H122, R123)',
+      'gives the reason the backend refused the account for: %s (H122, R123, R124)',
       async (code, mentions, reason) => {
         answerSaves('/employees/:id', [refuse('userId', code, mentions)]);
         renderDialog({ employee: employeeDetailFixture });
