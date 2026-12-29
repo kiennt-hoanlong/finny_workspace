@@ -1,18 +1,26 @@
-import { composePermissionCode, EAuditModule, EPermissionAction } from '@finny/shared';
+import {
+  composePermissionCode,
+  EApiErrorCode,
+  EAuditModule,
+  EPermissionAction,
+} from '@finny/shared';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
+import { Route, Routes } from 'react-router';
 
 import {
   accountLedgerFixture,
   makeAccount,
   mindraFixture,
+  orphanMisaEntryDetailFixture,
   renderWithProviders,
   server,
   signInWith,
 } from '@/test-utils';
 
 import { GeneralLedgerPage } from './general-ledger-page';
+import { MisaEntryPage } from './misa-entry-page';
 import { PartyBalancesPage } from './party-balances-page';
 import { SubLedgerPage } from './sub-ledger-page';
 import { TrialBalancePage } from './trial-balance-page';
@@ -318,14 +326,80 @@ describe('the version of the books on screen (FIN-13 UC 4.7 bước 14, UC 4.8 b
 
     await choose('Version MISA');
 
-    // They still open the entry they are of, and the two columns wait for their lines.
+    // They still lead on in the version they are of, and the two columns wait for their lines.
     const rent = await rowOf('Thuê văn phòng tháng 1');
     expect(within(rent).getByRole('link', { name: /BT-2027-00002/ })).toHaveAttribute(
       'href',
       `/ledger/entries/je-2027-00002?line=${RENT_LINE}`,
     );
+    expect(within(rent).getByRole('link', { name: 'Thuê văn phòng tháng 1' })).toHaveAttribute(
+      'href',
+      `/ledger/sub-ledger?account=acc-331&partner=pt-150&${DAYS}&line=${RENT_LINE}`,
+    );
     expect(cellsOf(rent).slice(-3)).toEqual(['153.000.000 Có', '', '']);
     answer();
     expect(await rowOf('Không có phát sinh trong kỳ')).toBeInTheDocument();
+  });
+
+  describe('an entry opened from a ledger, no longer of the MISA version', () => {
+    const MISA_URL = '*/journal-entries/:id/misa-version';
+    const { filters } = GENERAL_LEDGER;
+
+    /** Opens the rent of January from "Sổ cái" in the MISA version. */
+    const openEntry = async () => {
+      const { router } = renderWithProviders(
+        <Routes>
+          <Route element={<GeneralLedgerPage />} path="ledger/general-ledger" />
+          <Route element={<MisaEntryPage />} path="ledger/entries/:entryId/misa" />
+        </Routes>,
+        {
+          locale: 'vi',
+          route: GENERAL_LEDGER.route,
+          searchParams: `?${filters}&version=MISA`,
+          hasUrlMemory: true,
+        },
+      );
+      await userEvent.click(
+        await screen.findByRole('link', { name: 'BT-2027-00002 · PKT-2027-00002' }),
+      );
+      return router;
+    };
+
+    /** The ledger it was opened from, with its version and its filters. */
+    const expectLedger = async (router: Awaited<ReturnType<typeof openEntry>>): Promise<void> => {
+      await waitFor(() => expect(router.state.location.pathname).toBe(GENERAL_LEDGER.route));
+      expect(new URLSearchParams(router.state.location.search)).toEqual(
+        new URLSearchParams(`version=MISA&${filters}`),
+      );
+      expect(await rowOf('Thuê văn phòng tháng 1')).toBeInTheDocument();
+    };
+
+    it('leads back to that ledger once "Lấy theo version gốc" took it out (UC 4.20 bước 4)', async () => {
+      server.use(
+        http.get(MISA_URL, () => HttpResponse.json(orphanMisaEntryDetailFixture)),
+        http.post(`${MISA_URL}/take-original`, () => HttpResponse.json({ detail: null })),
+      );
+      const router = await openEntry();
+
+      await userEvent.click(await screen.findByRole('button', { name: 'Lấy theo version gốc' }));
+
+      await expectLedger(router);
+      expect(
+        screen.getByText('Đã đưa bút toán BT-2027-00001 ra khỏi version MISA'),
+      ).toBeInTheDocument();
+    });
+
+    it('leads back to it when someone else took it out before (UC 4.18, 2a)', async () => {
+      const gone = { code: EApiErrorCode.MisaEntryNotFound, mentions: ['BT-2027-00002'] };
+      server.use(http.get(MISA_URL, () => HttpResponse.json(gone, { status: 404 })));
+      const router = await openEntry();
+
+      await expectLedger(router);
+      expect(
+        screen.getByText(
+          'Không tìm thấy bút toán BT-2027-00002. Hãy quay về danh sách rồi chọn lại',
+        ),
+      ).toBeInTheDocument();
+    });
   });
 });

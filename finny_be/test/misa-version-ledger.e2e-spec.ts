@@ -16,7 +16,7 @@ import {
   ISidedAmount,
   LEDGER_LINES_MAX,
 } from '@finny/shared';
-import { AccountingPeriod, CompanyRole } from '@prisma/client';
+import { Account, AccountingPeriod, CompanyRole } from '@prisma/client';
 import { toDateColumn } from '../src/database/date-column';
 import { allow, createCompany } from './support/actors';
 import { ITestApp, startApp } from './support/app';
@@ -45,6 +45,16 @@ import {
 } from './support/ledger-schemas';
 import { closingOf, misaClosingApi } from './support/misa-closings';
 import { editOf, misaEntryDetailSchema, misaVersionApi, originalApi } from './support/misa-version';
+import {
+  addPayrollCatalogues,
+  dropPayrollCatalogues,
+  IPayrollCatalogues,
+  NV012,
+  NV015,
+  openPayrollBooks,
+  payrollApi,
+  payrollImportSchema,
+} from './support/payroll-imports';
 
 const { Fin02 } = EAuditModule;
 const { View, Create, Post, AmendPosted, Export } = EPermissionAction;
@@ -77,6 +87,7 @@ const netInMillions = (balance: ISidedAmount | null): number | null =>
 describe('Ledger books of the MISA version (e2e)', () => {
   let app: ITestApp;
   let catalogues: IJournalCatalogues;
+  let payrollCatalogues: IPayrollCatalogues;
   let books: IJournalBooks;
   let chief: IClerk;
 
@@ -158,6 +169,7 @@ describe('Ledger books of the MISA version (e2e)', () => {
   beforeAll(async () => {
     app = await startApp();
     catalogues = await addJournalCatalogues(app);
+    payrollCatalogues = await addPayrollCatalogues(app);
   });
 
   beforeEach(async () => {
@@ -179,6 +191,7 @@ describe('Ledger books of the MISA version (e2e)', () => {
   afterAll(async () => {
     await resetDatabase(app.prisma);
     await dropJournalCatalogues(app, catalogues);
+    await dropPayrollCatalogues(app, payrollCatalogues);
     await app.close();
   });
 
@@ -296,6 +309,108 @@ describe('Ledger books of the MISA version (e2e)', () => {
     });
   });
 
+  it('keep the entries of one day in the order of their numbers, edited or not', async () => {
+    const consulting = await post(consultingLines(books));
+    await post(paymentLines(books));
+    await edit(consulting.id, { lines: feeOfMinhAn(40) });
+
+    const { lines } = await readLedger(books.accounts.payable.id, JANUARY, Misa);
+    expect(lines.map(({ entry, balance }) => [entry.entryNumber, netInMillions(balance)])).toEqual([
+      ['BT-2027-00001', -40],
+      ['BT-2027-00002', -20],
+    ]);
+  });
+
+  it('add up the accounts under the one asked for, by the account a line has there', async () => {
+    const { expense, payable } = books.accounts;
+    const { minhAn, songHong } = books.partners;
+    const addChild = (code: string) =>
+      app.prisma.account.create({
+        data: {
+          code,
+          name: `Tài khoản ${code}`,
+          level: 2,
+          parentId: payable.id,
+          type: 'LIABILITY',
+          balanceNature: 'BOTH',
+          tracksPartner: true,
+        },
+      });
+    const [supplies, services] = [await addChild('3311'), await addChild('3312')];
+    const feeOn = (account: Account, partnerId: string, millions: number) => [
+      lineOf(expense, { debit: millions * MILLION }),
+      lineOf(account, { credit: millions * MILLION }, { partnerId }),
+    ];
+    const fee = await post(feeOn(supplies, songHong.id, 33));
+    await edit(fee.id, { lines: feeOn(services, minhAn.id, 40) });
+
+    const january = periodsOf(books.january);
+    const readAll = async (version?: EBooksVersion) => ({
+      closing: netInMillions((await readLedger(payable.id, JANUARY, version)).closingBalance),
+      nextOpening: netInMillions((await readLedger(payable.id, FEBRUARY, version)).openingBalance),
+      accounts: await readTrialBalance(january, version),
+      parties: await readParties(payable.id, january, version),
+    });
+    expect(await readAll(Misa)).toEqual({
+      closing: -40,
+      nextOpening: -40,
+      accounts: {
+        '331': [0, 0, 0, 40, 0, 40],
+        '3312': [0, 0, 0, 40, 0, 40],
+        '6427': [0, 0, 40, 0, 40, 0],
+      },
+      parties: { [minhAn.code]: [0, 0, 0, 40, 0, 40] },
+    });
+    expect(await readAll()).toEqual({
+      closing: -33,
+      nextOpening: -33,
+      accounts: {
+        '331': [0, 0, 0, 33, 0, 33],
+        '3311': [0, 0, 0, 33, 0, 33],
+        '6427': [0, 0, 33, 0, 33, 0],
+      },
+      parties: { [songHong.code]: [0, 0, 0, 33, 0, 33] },
+    });
+  });
+
+  it('narrow to a cash source by the one a line has there', async () => {
+    const { bank, payable } = books.accounts;
+    const secondAccount = await app.prisma.cashSource.create({
+      data: {
+        companyId: books.company.id,
+        code: 'VCB2',
+        name: 'Vietcombank 2',
+        kind: 'BANK',
+        bankId: catalogues.bankId,
+        accountNumber: '0011007654321',
+        currencyCode: 'VND',
+        accountId: bank.id,
+        custodianUserId: books.chiefAccountantId,
+        status: 'ACTIVE',
+      },
+    });
+    const payment = await post(paymentLines(books));
+    await edit(payment.id, {
+      lines: [
+        lineOf(payable, { debit: 25 * MILLION }, { partnerId: books.partners.minhAn.id }),
+        lineOf(bank, { credit: 25 * MILLION }, { fundSourceId: secondAccount.id }),
+      ],
+    });
+
+    /** What January paid from it, then the balance February opens with. */
+    const paidFrom = async (fundSourceId: string, version?: EBooksVersion) => {
+      const readDays = (days: string) =>
+        readLedger(bank.id, `${days}&fundSourceId=${fundSourceId}`, version);
+      const { lines } = await readDays(JANUARY);
+      const { openingBalance } = await readDays(FEBRUARY);
+      return [lines.map(({ credit }) => credit / MILLION), netInMillions(openingBalance)];
+    };
+    expect(await paidFrom(books.vietcombankId, Misa)).toEqual([[], 0]);
+    expect(await paidFrom(secondAccount.id, Misa)).toEqual([[25], -25]);
+    expect(await paidFrom(books.vietcombankId)).toEqual([[20], -20]);
+    expect(await paidFrom(secondAccount.id)).toEqual([[], 0]);
+  });
+
   it('keep what was edited there once its original is in another period, or cancelled', async () => {
     const moved = await post(consultingLines(books));
     const cancelled = await post(consultingLines(books));
@@ -384,6 +499,18 @@ describe('Ledger books of the MISA version (e2e)', () => {
     expect(await paidFromBank()).toEqual([25_480_500, dollars('1000.00')]);
   });
 
+  it('name a partner by the code it has now, and the one the edited entry was posted under', async () => {
+    const consulting = await post(consultingLines(books));
+    const { songHong } = books.partners;
+    await app.prisma.partner.update({ where: { id: songHong.id }, data: { code: 'DT00999' } });
+    await edit(consulting.id, { description: 'Theo MISA' });
+
+    const ofSongHong = `${JANUARY}&partnerId=${songHong.id}`;
+    expect((await readLedger(books.accounts.payable.id, ofSongHong, Misa)).lines).toMatchObject([
+      { description: 'Theo MISA', partner: { code: 'DT00999', postedCode: songHong.code } },
+    ]);
+  });
+
   it('QT-37: count a merged partner of an edited entry for the one kept', async () => {
     const consulting = await post(consultingLines(books));
     await edit(consulting.id, { lines: feeOfMinhAn(40) });
@@ -441,6 +568,69 @@ describe('Ledger books of the MISA version (e2e)', () => {
     ]);
     expect((await readLedger(expense.id, ofSales, Misa, viewer)).lines).toMatchObject([
       { debit: 16 * MILLION, payrollMasked: true, misa: { state: Open, labels: [Edited] } },
+    ]);
+  });
+
+  it('QT-59 d: never narrow what a payroll import holds back to one employee', async () => {
+    await resetDatabase(app.prisma);
+    const { company, accounts, accountant } = await openPayrollBooks(app);
+    const advances = accounts.get('141');
+    if (!advances) throw new Error('the standard chart lost 141');
+    const imports = payrollApi(app, accountant);
+    const created = await imports.create([
+      { ...NV012, advance: 1_000_000, netPay: 18_780_000 },
+      { ...NV015, advance: 2_500_000, netPay: 10_925_000 },
+    ]);
+    const { id, version } = payrollImportSchema.loose().parse(created.data);
+    expect((await imports.post(id, version)).status).toBe(200);
+    const viewer = await registerClerk(app, company, CompanyRole.REPORT_VIEWER, [View]);
+    const employees = await app.prisma.employee.findMany({
+      where: { companyId: company.id, code: { in: [NV012.code, NV015.code] } },
+      orderBy: { code: 'asc' },
+    });
+
+    /** What July held back and the balance August opens with, asked for one employee after another. */
+    const readEach = (clerk: IClerk, version?: EBooksVersion) =>
+      Promise.all(
+        employees.map(async ({ id: employeeId }) => {
+          const readDays = (days: string) =>
+            readLedger(advances.id, `${days}&employeeId=${employeeId}`, version, clerk);
+          const july = await readDays('from=2025-07-01&to=2025-07-31');
+          const august = await readDays('from=2025-08-01&to=2025-08-31');
+          return {
+            held: july.lines.map(({ credit, payrollMasked }) => [credit, payrollMasked]),
+            total: july.totalCredit,
+            nextOpening: august.openingBalance?.amount,
+          };
+        }),
+      );
+    const alike = (held: number[]) => {
+      const total = held.reduce((sum, credit) => sum + credit, 0);
+      const answer = { held: held.map((credit) => [credit, true]), total, nextOpening: total };
+      return [answer, answer];
+    };
+    expect(await readEach(viewer)).toEqual(alike([1_000_000, 2_500_000]));
+    expect(await readEach(viewer, Misa)).toEqual(alike([1_000_000, 2_500_000]));
+
+    // The accountant, who sees pay, has NV012 owe half a million more there: Nợ 3341 / Có 141.
+    const misa = misaVersionApi(app, accountant);
+    const { journalEntryId } = await app.prisma.journalEntryLine.findFirstOrThrow({
+      where: { accountId: advances.id, employeeId: employees[0]?.id },
+    });
+    const detail = misaEntryDetailSchema.parse((await misa.read(journalEntryId)).data);
+    const raise = (amount: number) => (amount === 1_000_000 ? 1_500_000 : amount);
+    const lines = editOf(detail).entry.lines.map((line) => ({
+      ...line,
+      debit: raise(line.debit),
+      credit: raise(line.credit),
+    }));
+    expect((await misa.edit(journalEntryId, editOf(detail, { lines }))).status).toBe(200);
+
+    expect(await readEach(viewer, Misa)).toEqual(alike([1_500_000, 2_500_000]));
+    expect(await readEach(viewer)).toEqual(alike([1_000_000, 2_500_000]));
+    expect((await readEach(accountant, Misa)).map(({ held }) => held)).toEqual([
+      [[1_500_000, false]],
+      [[2_500_000, false]],
     ]);
   });
 

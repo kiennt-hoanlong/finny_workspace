@@ -2,11 +2,11 @@ import { EBooksVersion } from '@finny/shared';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 
-import { formatForeignAmount, formatRate, TRACE_STATE, useBalanceFormat } from '@/features/journal';
+import { formatForeignAmount, formatRate, useBalanceFormat } from '@/features/journal';
 import { formatBookAmount, MisaStandingCells } from '@/features/journal-book';
 import { cn, formatIsoAsVnDate, formatVnNumber, GridCell, GridRow } from '@mindra-ui';
 
-import { getLedgerEntryPath, getLedgerLinePath } from '../ledger-trace';
+import { getLedgerEntryPath, getLedgerLinePath, getLedgerRowState } from '../ledger-trace';
 import styles from './account-ledger.module.css';
 import balanceStyles from './balances.module.css';
 
@@ -74,6 +74,7 @@ export const LedgerLineRow = ({
   const { entry, partner } = line;
   const entryPath = getLedgerEntryPath(line);
   const rowPath = getLedgerLinePath(line, context);
+  const state = getLedgerRowState(line, context);
   const description = line.payrollMasked ? t('payrollMasked') : (line.description ?? '');
   // "Mã lúc ghi sổ" (design 4.9-03): a line posted under another code says so before its text.
   const postedCode =
@@ -89,7 +90,7 @@ export const LedgerLineRow = ({
     >
       <GridCell>{formatIsoAsVnDate(line.postingDate)}</GridCell>
       <GridCell className={balanceStyles.wrap}>
-        <Link className={styles.entryLink} state={TRACE_STATE} to={entryPath}>
+        <Link className={styles.entryLink} state={state} to={entryPath}>
           {entry.documentNumber
             ? t('ledger.entry', { entry: entry.entryNumber, document: entry.documentNumber })
             : entry.entryNumber}
@@ -98,7 +99,7 @@ export const LedgerLineRow = ({
       <GridCell title={text}>
         <Link
           className={styles.rowTarget}
-          state={TRACE_STATE}
+          state={state}
           to={rowPath}
           // The entry link above already leads there: one link to read, not two.
           {...(rowPath === entryPath ? { 'aria-hidden': true, tabIndex: -1 } : {})}

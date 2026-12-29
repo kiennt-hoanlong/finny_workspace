@@ -11,6 +11,7 @@ import {
 import { Button, Card } from '@mindra-ui';
 
 import { useAccountLedgerExport } from '../hooks';
+import { toAccountLedgerPath } from '../ledger-trace';
 import { useAccountLedger } from '../use-account-ledger';
 import { useExportErrorToast } from '../use-export-error-toast';
 import { AccountLedgerCard } from './account-ledger-card';
@@ -114,6 +115,7 @@ const AccountLedgerView = ({ kind, overview, loading, renderError }: IAccountLed
           renderError={renderError}
           context={{
             kind,
+            path: toAccountLedgerPath(kind, params),
             version: params.version,
             accountId: request.accountId,
             partnerId: partner,
