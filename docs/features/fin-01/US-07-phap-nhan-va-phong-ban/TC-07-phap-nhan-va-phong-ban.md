@@ -328,7 +328,7 @@ Coverage của phần rà soát đủ trường hợp 29/12/2026: E37, E38, E83,
 | E80 | TASK-1448 | Lọc Đang dùng, mở Sửa và gõ; phòng ban đó rời bộ lọc trong lúc ấy. Kiểm: test frontend | Biểu mẫu còn mở, chữ đang gõ còn nguyên | PASS |
 | E81 | Mục 6 dòng 17 | Đang sửa phòng ban, đã gõ tên mới; bấm Lưu lúc mất mạng, lúc máy chủ lỗi 500, lúc phòng ban không còn. Kiểm: test frontend | Biểu mẫu còn mở kèm câu lỗi, chữ đang gõ và cây phía sau còn nguyên | PASS |
 | E82 | TASK-1450 | Bấm Ngừng dùng lúc mất mạng, cây cũng không đọc được. Kiểm: test frontend | Báo không kết nối được; cây đang hiện còn nguyên | PASS |
-| E83 | Mục 6 dòng 19 g; rà soát đủ trường hợp 29/12/2026 | Bấm Ngừng dùng, bước kiểm chậm; mở Sửa và gõ; bước kiểm xong. Kiểm: test frontend (`fin01-coverage.test.tsx`) | Hộp hỏi Ngừng dùng không đè lên biểu mẫu; chữ còn | PASS |
+| E83 | Mục 6 dòng 19 g; rà soát đủ trường hợp 29/12/2026 | Bấm Ngừng dùng, bước kiểm chậm; mở Sửa và gõ; bước kiểm xong. Kiểm: test frontend (`fin01-coverage.test.tsx`) | Hộp hỏi Ngừng dùng không đè lên biểu mẫu; chữ còn | PASS, `artifacts/E83-buoc-1-khong-de-len-bieu-mau.png` |
 | R60 | 5c, QT-20 e | TASK-1451. Phòng ban còn 3 hồ sơ Đang làm việc, 1 hồ sơ Đã nghỉ việc; phòng khác có 1 nhân viên. Kiểm: e2e (`department-stop.e2e-spec.ts`), `staff-refusal.test.ts` | "Phòng ban Bộ phận QC còn 3 nhân viên đang làm việc. Hãy vào màn hình Nhân viên, chuyển họ sang phòng ban khác trước khi ngừng dùng"; không đổi, không có dòng nhật ký | PASS |
 | R61 | 5c, QT-20 e | TASK-1451. Phòng ban chỉ còn trưởng phòng. Kiểm: e2e (`department-stop.e2e-spec.ts`), `staff-refusal.test.ts` | "Phòng ban Bộ phận QC còn trưởng phòng. Hãy bỏ trưởng phòng trước khi ngừng dùng"; không đổi | PASS |
 | R62 | 5c | TASK-1451. Còn cả nhân viên và trưởng phòng. Kiểm: e2e, test frontend (`departments-page.test.tsx`) | Hai câu của R60 và R61, mỗi câu một dòng, câu nhân viên trước | PASS |
@@ -348,8 +348,8 @@ Coverage của phần rà soát đủ trường hợp 29/12/2026: E37, E38, E83,
 | R43 | Mục 6 dòng 17, 19 c; giữ dữ liệu đang nhập 29/12/2026 | Danh sách pháp nhân; cây phòng ban khi hộp Thêm đang nhập: đọc lại lỗi. Kiểm: test frontend, app thật (`fin02-reads.test.tsx`) | Còn cả hộp và chữ | PASS, `artifacts/R43-buoc-2-mat-mang.png` |
 | R44 | Mục 6 dòng 17, 19 c; giữ dữ liệu đang nhập 29/12/2026 | Danh sách chọn của Sửa pháp nhân, Thêm và Sửa phòng ban: lần đầu lỗi; đọc lại lỗi, 403. Kiểm: test frontend (`fin02-openers.test.tsx`, `fin02-reads.test.tsx`) | Lần đầu: lỗi trong hộp, "Tải lại" được; sau đó: form giữ chữ | PASS |
 | R45 | Mục 6 dòng 17, 19 c; giữ dữ liệu đang nhập 29/12/2026 | Lịch sử pháp nhân, phòng ban đọc lại lỗi. Kiểm: test frontend (`fin02-reads.test.tsx`) | Như TC-06 R53 | PASS |
-| R46 | Mục 6 dòng 7; rà soát đủ trường hợp 29/12/2026 | Đang sửa phòng ban, người khác xóa phòng ban đó, cây đọc lại; bấm Lưu. Kiểm: test frontend (`fin01-coverage.test.tsx`) | Hộp và chữ còn; Lưu bị từ chối với MSG-CHUNG-10, nêu người xóa và giờ xóa | PASS |
-| R47 | Mục 6 dòng 17; rà soát đủ trường hợp 29/12/2026 | Thêm pháp nhân khi danh sách chọn đọc lỗi; hộp Ngừng hoạt động khi số phiên đọc lỗi; bấm "Tải lại". Kiểm: test frontend (`fin02-openers.test.tsx`, `fin01-coverage.test.tsx`) | Lỗi hiện trong hộp kèm "Tải lại"; đọc được thì làm tiếp được | PASS |
+| R46 | Mục 6 dòng 7; rà soát đủ trường hợp 29/12/2026 | Đang sửa phòng ban, người khác xóa phòng ban đó, cây đọc lại; bấm Lưu. Kiểm: test frontend (`fin01-coverage.test.tsx`) | Hộp và chữ còn; Lưu bị từ chối với MSG-CHUNG-10, nêu người xóa và giờ xóa | PASS, `artifacts/R46-buoc-1-ai-da-xoa.png` |
+| R47 | Mục 6 dòng 17; rà soát đủ trường hợp 29/12/2026 | Thêm pháp nhân khi danh sách chọn đọc lỗi; hộp Ngừng hoạt động khi số phiên đọc lỗi; bấm "Tải lại". Kiểm: test frontend (`fin02-openers.test.tsx`, `fin01-coverage.test.tsx`) | Lỗi hiện trong hộp kèm "Tải lại"; đọc được thì làm tiếp được | PASS, `artifacts/R47-buoc-1-ngung-hoat-dong-doc-loi.png` |
 
 ## Ảnh chụp
 
