@@ -80,10 +80,7 @@
       "HEAD": "Đổi trưởng phòng"
     }
   },
-  "empty": {
-    "title": "Chưa có phòng ban nào",
-    "hint": "Bấm Thêm phòng ban để dựng cây phòng ban của pháp nhân này."
-  },
+  "empty": "{{company}} chưa có phòng ban nào",
   "toast": {
     "saved": "Đã lưu phòng ban {{code}}",
     "deactivated": "Đã ngừng dùng phòng ban {{code}}",

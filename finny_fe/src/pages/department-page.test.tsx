@@ -299,32 +299,6 @@ describe('department page', () => {
     expect(screen.queryByText(/Chỉ người giữ vai trò Nhân sự/)).not.toBeInTheDocument();
   });
 
-  describe('a company without departments (Figma 824:15104)', () => {
-    it('says there is none, and opens "Thêm phòng ban" from the empty state', async () => {
-      answerTree({ canCreate: true, rows: [] });
-      renderApp();
-
-      expect(await screen.findByText('Chưa có phòng ban nào')).toBeInTheDocument();
-      expect(
-        screen.getByText('Bấm Thêm phòng ban để dựng cây phòng ban của pháp nhân này.'),
-      ).toBeInTheDocument();
-      expect(screen.getByText('Cây phòng ban của Mindra.')).toBeInTheDocument();
-      expect(screen.queryByRole('table')).not.toBeInTheDocument();
-      const [, emptyStateButton] = screen.getAllByRole('button', { name: 'Thêm phòng ban' });
-      if (!emptyStateButton) throw new Error('No button in the empty state');
-      await userEvent.click(emptyStateButton);
-      expect(await screen.findByRole('dialog', { name: 'Thêm phòng ban' })).toBeInTheDocument();
-    });
-
-    it('offers no button to a user who may not add one', async () => {
-      answerTree({ canCreate: false, rows: [] });
-      renderApp();
-
-      expect(await screen.findByText('Chưa có phòng ban nào')).toBeInTheDocument();
-      expect(screen.queryByRole('button', { name: 'Thêm phòng ban' })).not.toBeInTheDocument();
-    });
-  });
-
   it('folds all but "Xóa" and "Thêm phòng ban" into "…" on a tablet (Figma 736:295490)', async () => {
     renderApp('/system/departments?department=d-qc', 768);
     await findRow('QC');

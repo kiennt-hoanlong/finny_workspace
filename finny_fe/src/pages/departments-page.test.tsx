@@ -307,4 +307,44 @@ describe('department page, UC 4.7 as specified', () => {
       expect(within(dialog).getByLabelText('Mã phòng ban')).toHaveAttribute('readonly');
     });
   });
+
+  describe('a tree without any department (Figma 824:15104)', () => {
+    const answerEmpty = (canCreate: boolean): void =>
+      server.use(
+        http.get('*/api/backend/departments', () => HttpResponse.json({ canCreate, rows: [] })),
+      );
+
+    it.each([
+      ['', 'none asked for'],
+      ['?q=QC&status=INACTIVE', 'a search and a filter in the address'],
+    ])('US-07 H66 names the company, and opens "Thêm phòng ban" (%s)', async (search) => {
+      answerEmpty(true);
+      renderPage(search);
+
+      const state = (await screen.findByText('Mindra chưa có phòng ban nào')).parentElement;
+      if (!state) throw new Error('No empty state');
+      expect(state).toHaveTextContent(/^Mindra chưa có phòng ban nàoThêm phòng ban$/);
+      expect(screen.getByText('Cây phòng ban của Mindra.')).toBeInTheDocument();
+      expect(screen.queryByRole('table')).not.toBeInTheDocument();
+      expect(screen.queryByRole('searchbox')).not.toBeInTheDocument();
+      await userEvent.click(within(state).getByRole('button', { name: 'Thêm phòng ban' }));
+      expect(await screen.findByRole('dialog', { name: 'Thêm phòng ban' })).toBeInTheDocument();
+    });
+
+    it('US-07 R67 offers no button to a viewer who may not add one', async () => {
+      answerEmpty(false);
+      renderPage();
+
+      const state = (await screen.findByText('Mindra chưa có phòng ban nào')).parentElement;
+      expect(state).toHaveTextContent(/^Mindra chưa có phòng ban nào$/);
+      expect(screen.queryByRole('button', { name: 'Thêm phòng ban' })).not.toBeInTheDocument();
+    });
+
+    it('US-07 H66 says it in English', async () => {
+      answerEmpty(true);
+      renderPage('', 'en');
+
+      expect(await screen.findByText('Mindra has no departments yet')).toBeInTheDocument();
+    });
+  });
 });

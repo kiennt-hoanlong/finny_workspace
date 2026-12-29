@@ -20,13 +20,14 @@ import type { IDepartmentScreenProps } from '../types';
 /** The title, the buttons and the tree, once the tree is here. */
 const DepartmentTreeView = ({ tree }: { tree: IDepartmentTree }) => {
   const { t } = useTranslation('department');
-  const company = useSessionQuery().data?.activeCompany;
+  const activeCompany = useSessionQuery().data?.activeCompany;
+  const company = activeCompany ? getCompanyShortName(activeCompany) : '';
   const { selected, select } = useSelectedDepartment(tree.rows);
   const folds = useTreeFolds(tree.rows);
   const [isCreating, setIsCreating] = useState(false);
   const openCreate = (): void => setIsCreating(true);
   const isEmpty = tree.rows.length === 0;
-  const intro = t('page.subtitle', { company: company ? getCompanyShortName(company) : '' });
+  const intro = t('page.subtitle', { company });
   // The sentence about the row buttons needs rows to select (Figma 824:15104).
   const subtitle = isEmpty ? intro : `${intro} ${t('page.subtitleActions')}`;
 
@@ -48,7 +49,10 @@ const DepartmentTreeView = ({ tree }: { tree: IDepartmentTree }) => {
       )}
       <Card className={styles.tableCard}>
         {isEmpty ? (
-          <DepartmentEmptyState onCreate={tree.canCreate ? openCreate : undefined} />
+          <DepartmentEmptyState
+            company={company}
+            onCreate={tree.canCreate ? openCreate : undefined}
+          />
         ) : (
           <>
             <header className={styles.cardHeader}>

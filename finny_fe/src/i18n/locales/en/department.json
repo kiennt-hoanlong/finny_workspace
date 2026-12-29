@@ -80,10 +80,7 @@
       "HEAD": "Changed the head"
     }
   },
-  "empty": {
-    "title": "No departments yet",
-    "hint": "Press Add department to build the department tree of this legal entity."
-  },
+  "empty": "{{company}} has no departments yet",
   "toast": {
     "saved": "Department {{code}} saved",
     "deactivated": "Stopped using department {{code}}",
