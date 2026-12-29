@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { EAdminCommandJob, TAdminCommandJob } from '../../common/rules/admin-command-job';
 import { formatDay } from '../../common/rules/calendar';
 import { IMailMessage } from '../../mail/mail-transport';
-import { composeCashMail } from './cash-notice-templates';
+import { composeCashMail, TASK_SUBJECT } from './cash-notice-templates';
 import { composeEmployeeMail, findEmployeeMailAddress } from './employee-notice-templates';
 import { composeLedgerMail } from './ledger-notice-templates';
 import {
@@ -18,6 +18,7 @@ import {
   IControlNotice,
   IDepartmentHeadRemovedNotice,
   IDepartmentHeadSetNotice,
+  IDepartmentHeadWithoutRoleNotice,
   IDepartmentHrFlagRemovedNotice,
   IDepartmentHrFlagSetNotice,
   IDualRoleEvidenceNotice,
@@ -417,6 +418,13 @@ const departmentHeadSetSchema = departmentHeadRemovedSchema.extend({
   headName: z.string(),
 }) satisfies z.ZodType<IDepartmentHeadSetNotice>;
 
+const departmentHeadWithoutRoleSchema = z.object({
+  actor: z.string(),
+  headName: z.string(),
+  departmentName: z.string(),
+  companyName: z.string(),
+}) satisfies z.ZodType<IDepartmentHeadWithoutRoleNotice>;
+
 const departmentHrFlagRemovedSchema = companyNoticeSchema.extend({
   departmentName: z.string(),
 }) satisfies z.ZodType<IDepartmentHrFlagRemovedNotice>;
@@ -425,8 +433,8 @@ const departmentHrFlagSetSchema = departmentHrFlagRemovedSchema.extend({
   headName: z.string().nullable(),
 }) satisfies z.ZodType<IDepartmentHrFlagSetNotice>;
 
-/** The control notices about a company or a department (FIN-01 UC 4.6, 4.7). */
-const composeOrganisationControlMail = (kind: string, payload: unknown): TMailContent | null => {
+/** The notices about a company or a department (FIN-01 UC 4.6, 4.7). */
+const composeOrganisationMail = (kind: string, payload: unknown): TMailContent | null => {
   switch (kind) {
     case ENotificationKind.RoleAssignedControl: {
       const notice = roleAssignedSchema.parse(payload);
@@ -474,6 +482,13 @@ const composeOrganisationControlMail = (kind: string, payload: unknown): TMailCo
         notice,
         `bỏ trưởng phòng của ${notice.departmentName} tại ${notice.companyName}`,
       );
+    }
+    case ENotificationKind.DepartmentHeadWithoutRole: {
+      const notice = departmentHeadWithoutRoleSchema.parse(payload);
+      return {
+        subject: TASK_SUBJECT,
+        text: `${notice.actor} vừa đặt ${notice.headName} làm trưởng phòng ${notice.departmentName} tại ${notice.companyName}. Người này chưa giữ vai trò Quản lý. Hãy gán vai trò Quản lý nếu cần`,
+      };
     }
     case ENotificationKind.DepartmentHrFlagSetControl: {
       const notice = departmentHrFlagSetSchema.parse(payload);
@@ -754,7 +769,7 @@ export const composeStoredMail = (kind: string, payload: unknown): TMailContent 
     composeSecurityMail(kind, payload) ??
     composeAccountControlMail(kind, payload) ??
     composeRoleControlMail(kind, payload) ??
-    composeOrganisationControlMail(kind, payload) ??
+    composeOrganisationMail(kind, payload) ??
     composePartnerMail(kind, payload) ??
     composeCatalogueMail(kind, payload) ??
     composeEmployeeMail(kind, payload, formatDateTime, composeControlMail) ??

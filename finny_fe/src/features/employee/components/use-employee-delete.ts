@@ -50,7 +50,14 @@ export const useEmployeeDelete = (employeeId: string, onDeleted: () => void) => 
     remove.reset();
   };
 
+  /** Another action starts: what the last delete was refused for goes. */
+  const forget = (): void => {
+    setBlocked([]);
+    remove.reset();
+  };
+
   return {
+    forget,
     blocked,
     question,
     start,

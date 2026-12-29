@@ -6,13 +6,9 @@ import { IAuthUser } from '../../common/interfaces/auth-user.interface';
 import { PrismaService } from '../../database/prisma.service';
 import { AuditLogService } from '../audit-log/audit-log.service';
 import { UsersService } from '../users/users.service';
-import {
-  composeDepartmentEntry,
-  composeWriter,
-  findCurrentDepartment,
-  IWriter,
-} from './department-store';
+import { composeDepartmentEntry, composeWriter, IWriter } from './department-store';
 import { workingCompanyOf } from './department-tree.service';
+import { DepartmentVersionsService } from './department-versions.service';
 import { departmentRefusal, isDepartmentReferenceBroken } from './department.errors';
 import { findStaffLeft } from './department.rules';
 import { DEPARTMENT_SELECT, TDepartmentRow, toDepartment } from './department.view';
@@ -27,6 +23,7 @@ export class DepartmentStatusService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly users: UsersService,
+    private readonly versions: DepartmentVersionsService,
     private readonly auditLog: AuditLogService,
   ) {}
 
@@ -34,12 +31,12 @@ export class DepartmentStatusService {
    * Step 5, the moment "Ngừng dùng" is pressed: 5a and 5c are answered before the question is asked.
    * Changes nothing.
    */
-  async checkDeactivation(user: IAuthUser, id: string): Promise<void> {
+  async checkDeactivation(user: IAuthUser, id: string, audit: IAuditContext): Promise<void> {
     const companyId = workingCompanyOf(user);
     await this.assertMayStop(
       this.prisma,
       companyId,
-      await findCurrentDepartment(this.prisma, companyId, id),
+      await this.versions.findCurrent(this.prisma, companyId, id, audit),
     );
   }
 
@@ -47,7 +44,7 @@ export class DepartmentStatusService {
   async deactivate(user: IAuthUser, id: string, audit: IAuditContext): Promise<IDepartment> {
     const writer = composeWriter(user, (await this.users.findOne(user.id)).name, audit);
     return this.prisma.serializable(async (tx) => {
-      const current = await findCurrentDepartment(tx, writer.companyId, id);
+      const current = await this.versions.findCurrent(tx, writer.companyId, id, audit);
       await this.assertMayStop(tx, writer.companyId, current);
       return this.changeStatus(tx, writer, current, EDepartmentStatus.Inactive);
     });
@@ -57,7 +54,7 @@ export class DepartmentStatusService {
   async reactivate(user: IAuthUser, id: string, audit: IAuditContext): Promise<IDepartment> {
     const writer = composeWriter(user, (await this.users.findOne(user.id)).name, audit);
     return this.prisma.serializable(async (tx) => {
-      const current = await findCurrentDepartment(tx, writer.companyId, id);
+      const current = await this.versions.findCurrent(tx, writer.companyId, id, audit);
       if (current.status !== EDepartmentStatus.Inactive) {
         throw departmentRefusal.changed();
       }
@@ -95,7 +92,7 @@ export class DepartmentStatusService {
 
   private async removeIn(writer: IWriter, id: string): Promise<void> {
     await this.prisma.serializable(async (tx) => {
-      const current = await findCurrentDepartment(tx, writer.companyId, id);
+      const current = await this.versions.findCurrent(tx, writer.companyId, id, writer.audit);
       const records = await tx.employee.count({
         where: { companyId: writer.companyId, departmentId: id },
       });

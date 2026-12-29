@@ -9,7 +9,7 @@ const ITEM = { id: 'item-1', code: 'VP-DIEN', updatedAt: AT };
 
 describe('ExpenseItemChangesService (FIN-02 2.3 dòng 6)', () => {
   const auditLog = { findLastChange: jest.fn() };
-  const permissions = { findRolesAt: jest.fn() };
+  const permissions = { findRoleOfChange: jest.fn() };
   const findUnique = jest.fn();
   const tx = { expenseItem: { findUnique } } as unknown as Prisma.TransactionClient;
   const context = { actorId: 'me', companyId: HL };
@@ -26,7 +26,7 @@ describe('ExpenseItemChangesService (FIN-02 2.3 dòng 6)', () => {
 
   beforeEach(() => {
     jest.resetAllMocks();
-    permissions.findRolesAt.mockResolvedValue(['CHIEF_ACCOUNTANT']);
+    permissions.findRoleOfChange.mockResolvedValue('CHIEF_ACCOUNTANT');
   });
 
   it('lets a save through when nobody saved since', async () => {
@@ -65,7 +65,7 @@ describe('ExpenseItemChangesService (FIN-02 2.3 dòng 6)', () => {
     findUnique.mockResolvedValue(null);
     lastChange('other', { code: 'VP-DIEN' });
 
-    const refused = await caught(service.findRow(tx, 'item-1', context as never));
+    const refused = await caught(service.findRow(tx, 'item-1'));
 
     expect(refused).toMatchObject({
       code: EApiErrorCode.ExpenseItemRemoved,
@@ -81,8 +81,6 @@ describe('ExpenseItemChangesService (FIN-02 2.3 dòng 6)', () => {
     findUnique.mockResolvedValue(null);
     auditLog.findLastChange.mockResolvedValue(null);
 
-    expect(await caught(service.findRow(tx, 'item-1', context as never))).toBeInstanceOf(
-      NotFoundException,
-    );
+    expect(await caught(service.findRow(tx, 'item-1'))).toBeInstanceOf(NotFoundException);
   });
 });

@@ -72,7 +72,7 @@ export class StaleRecordService {
     }
     return {
       isOwn: false,
-      mentions: await this.describeActor(tx, line, updatedAt, context),
+      mentions: await this.describeActor(tx, line, updatedAt),
     };
   }
 
@@ -88,7 +88,7 @@ export class StaleRecordService {
         isOwn: line.actorId !== null && line.actorId === context.actorId,
         values: toValues(line.before),
         companyId: line.companyId,
-        mentions: await this.describeActor(tx, line, line.occurredAt, context),
+        mentions: await this.describeActor(tx, line, line.occurredAt),
       }
     );
   }
@@ -108,14 +108,9 @@ export class StaleRecordService {
     });
   }
 
-  private describeActor(
-    tx: TClient,
-    line: ILastChange | null,
-    fallback: Date,
-    { companyId }: IAuditContext,
-  ): Promise<string[]> {
-    return describeChangeActor(line, fallback, (actorId) =>
-      companyId ? this.permissions.findRolesAt(tx, actorId, companyId) : Promise.resolve([]),
+  private describeActor(tx: TClient, line: ILastChange | null, fallback: Date): Promise<string[]> {
+    return describeChangeActor(line, fallback, (change) =>
+      this.permissions.findRoleOfChange(tx, change),
     );
   }
 }

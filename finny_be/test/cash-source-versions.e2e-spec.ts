@@ -205,11 +205,14 @@ describe('Cash sources changed since they were read (e2e, US-03)', () => {
       for (const name of ['Hai', 'Một']) {
         expect(refusalOf(await edit(ktt1, id, { name }, version))).toEqual(changedBy(ktt2));
       }
-      await grantRole(app, ktt2.userId, group.hoanLong.id, ACCOUNTANT);
-      expect(refusalOf(await edit(ktt1, id, { name: 'Hai' }, version))).toEqual(
-        changedBy(ktt2, ''),
-      );
       expect([await linesOf(id), await notices(EDITED)]).toEqual([1, 1]);
+
+      // Of two roles that may do it, the first in the order of FIN-01 QT-24 a.
+      await grantRole(app, ktt2.userId, group.hoanLong.id, ACCOUNTANT);
+      expect((await edit(ktt2, id, { name: 'Ba' }, await read(id))).status).toBe(200);
+      expect(refusalOf(await edit(ktt1, id, { name: 'Hai' }, version))).toEqual(
+        changedBy(ktt2, ACCOUNTANT),
+      );
     });
 
     it('R147 is refused over other content the caller saved in another tab', async () => {

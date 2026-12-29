@@ -1,7 +1,7 @@
 import { useTranslation } from 'react-i18next';
 
 import { ChoiceReadNotice, LeaveFormQuestion } from '@/features/approval';
-import { useFormLeave, useKeptRead } from '@/lib';
+import { useFocusAfterSend, useFormLeave, useKeptRead } from '@/lib';
 import {
   Button,
   Callout,
@@ -68,6 +68,7 @@ export const ExpenseItemFormDialog = ({
   const create = useCreateExpenseItemMutation(handleSaved);
   const update = useUpdateExpenseItemMutation(handleSaved);
   const save = item ? update : create;
+  useFocusAfterSend(save.isPending);
 
   const hasFormRefusal = save.error !== null && getRefusedField(save.error) === undefined;
   const editDescription = item?.isUsed ? 'dialog.editUsedDescription' : 'dialog.editDescription';

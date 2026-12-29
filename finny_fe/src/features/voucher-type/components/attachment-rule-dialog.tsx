@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 
 import { ApprovalTextField, ChoiceReadNotice, LeaveFormQuestion } from '@/features/approval';
 import { getCompanyShortName, useWorkingCompaniesQuery } from '@/features/auth';
-import { getStandingRefusal, useFormLeave, useKeptRead } from '@/lib';
+import { getStandingRefusal, useFocusAfterSend, useFormLeave, useKeptRead } from '@/lib';
 import {
   Button,
   Callout,
@@ -92,6 +92,7 @@ export const AttachmentRuleDialog = ({
     : t('rule.add');
   const refusal = getStandingRefusal(form.formState, save.error);
   const leaving = useFormLeave({ isDirty, onClose });
+  useFocusAfterSend(save.isPending);
 
   const handleSave = ({ companyId, attachmentRequired, note }: TRuleOutput): void => {
     if (rule)

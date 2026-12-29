@@ -6,6 +6,9 @@ import { http, HttpResponse } from 'msw';
 import {
   FIN02_FORMS,
   FIN02_VOUCHER_TYPE,
+  makeCurrency,
+  press,
+  pressInRow,
   renderFin02App,
   serveFin02,
   server,
@@ -177,6 +180,72 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   window.history.replaceState(null, '', '/');
+});
+
+describe('the focus after a refused "Lưu" of FIN-02', () => {
+  /** jsdom leaves the focus on a button that gets disabled; a browser takes it away. */
+  const refuseLate = async () => {
+    await waitFor(() => expect(document.activeElement).toBeDisabled());
+    if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+    expect(document.body).toHaveFocus();
+    return HttpResponse.json(
+      { code: EApiErrorCode.BadRequest, message: 'English' },
+      { status: 400 },
+    );
+  };
+  const refuseEveryWriteLate = (): void =>
+    server.use(
+      http.post('*/api/backend/*', refuseLate),
+      http.patch('*/api/backend/*', refuseLate),
+      http.put('*/api/backend/*', refuseLate),
+      http.delete('*/api/backend/*', refuseLate),
+    );
+
+  it.each(CASES)('US-03 E148 $name: is back on "Lưu"', async ({ name, fill }) => {
+    const row = FIN02_FORMS.find((form) => form.name === name);
+    if (!row) throw new Error(`No form ${name}`);
+    renderRefusing(row.route);
+    refuseEveryWriteLate();
+    await row.open();
+    const save = await screen.findByRole('button', { name: /^Lưu/ });
+    const form = save.closest('dialog');
+    if (!form) throw new Error('"Lưu" is in no dialog');
+    await fill(form);
+    await userEvent.click(save);
+
+    expect(await within(form).findByText(REFUSAL)).toBeInTheDocument();
+    await waitFor(() => expect(save).toHaveFocus());
+  });
+
+  it('US-03 E148 the page of a voucher type: is back on "Lưu"', async () => {
+    renderRefusing(`/catalogs/voucher-types/${FIN02_VOUCHER_TYPE.id}`);
+    refuseEveryWriteLate();
+    const [edit] = await screen.findAllByRole('button', { name: 'Sửa' });
+    if (edit) await userEvent.click(edit);
+    await userEvent.type(await screen.findByLabelText('Tên loại chứng từ'), ' 9');
+    await press(/^Lưu/);
+
+    expect(await screen.findByText(REFUSAL)).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByRole('button', { name: /^Lưu/ })).toHaveFocus());
+  });
+
+  it('US-03 E148 the question before a delete: is back on "Xóa"', async () => {
+    renderRefusing('/catalogs/currencies');
+    refuseEveryWriteLate();
+    server.use(
+      http.get('*/api/backend/currencies', () =>
+        HttpResponse.json([makeCurrency({ code: 'USD' })]),
+      ),
+    );
+    await pressInRow(/^USD /, 'Xóa');
+    const question = await screen.findByRole('dialog');
+    await press('Xóa', question);
+
+    expect(await within(question).findByText(REFUSAL)).toBeInTheDocument();
+    await waitFor(() =>
+      expect(within(question).getByRole('button', { name: 'Xóa' })).toHaveFocus(),
+    );
+  });
 });
 
 describe('what the backend said of an earlier "Lưu" of FIN-02 (FIN-01 mục 6 dòng 8, 17)', () => {

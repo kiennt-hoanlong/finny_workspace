@@ -526,6 +526,20 @@ describe('notification templates', () => {
     expect(message.text).toBe('Tài khoản của <b>"QC" & co</b>');
   });
 
+  it('asks the administrators for the Manager role of a new head (Bảng 3.3c, H74)', () => {
+    expect(
+      composeStoredMail(ENotificationKind.DepartmentHeadWithoutRole, {
+        actor: 'Trưởng bộ phận nhân sự',
+        headName: 'Trưởng bộ phận QC',
+        departmentName: 'Bộ phận QC',
+        companyName: 'Mindra',
+      }),
+    ).toEqual({
+      subject: 'Finny: việc cần xử lý',
+      text: 'Trưởng bộ phận nhân sự vừa đặt Trưởng bộ phận QC làm trưởng phòng Bộ phận QC tại Mindra. Người này chưa giữ vai trò Quản lý. Hãy gán vai trò Quản lý nếu cần',
+    });
+  });
+
   describe('the control notices of companies and departments (Bảng 3.3a)', () => {
     const CONTROL = 'Finny: thông báo kiểm soát';
     const TAIL = 'lúc 09:15 05/01/2027. Hãy xem lại nếu việc này không theo chỉ đạo';
