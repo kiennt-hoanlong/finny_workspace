@@ -5,6 +5,7 @@ import {
   FIN01_DIALOG_SCREENS,
   FIN01_FORMS,
   FIN01_LEADS_AWAY,
+  FIN01_OPENERS,
   FIN02_CHOICES,
   FIN02_DIALOG_SCREENS,
   FIN02_FORMS,
@@ -38,6 +39,9 @@ const FIN02_FEATURES = [
 /** The features of FIN-01 and FIN-03 that keep what is typed by the same rules. */
 const OTHER_FEATURES = [
   'access-review',
+  'company',
+  'department',
+  'employee',
   'partner',
   'payroll-request',
   'pending-approval',
@@ -50,6 +54,8 @@ const OTHER_FEATURES = [
 /** Confirmations with a reason: Esc is their "Không", and nothing is asked (mục 2.3 dòng 8). */
 const CONFIRMATIONS = [
   'approval/components/approval-send-dialog.tsx',
+  // UC 4.8 bước 3: "Không" and Esc close it, a reason typed or not.
+  'employee/components/approval-dialog.tsx',
   'fiscal-year/components/period-lock-dialog.tsx',
   'fiscal-year/components/period-reopen-dialog.tsx',
   'partner/components/partner-import-row-dialogs.tsx',
@@ -80,8 +86,8 @@ const readFeature = (feature: string): ISourceFile[] =>
       source: readFileSync(path.join(FEATURES, feature, name), 'utf8'),
     }));
 
-/** The pages that use a feature of FIN-02, as `pages/<file>`. */
-const readPages = (): ISourceFile[] =>
+/** The pages that use one of these features, as `pages/<file>`. */
+const readPages = (features: string[]): ISourceFile[] =>
   readdirSync(PAGES)
     .filter((name) => name.endsWith('.tsx') && !name.endsWith('.test.tsx'))
     .map((name) => ({
@@ -89,7 +95,7 @@ const readPages = (): ISourceFile[] =>
       source: readFileSync(path.join(PAGES, name), 'utf8'),
     }))
     .filter(({ source }) =>
-      FIN02_FEATURES.some(
+      features.some(
         // A decision on a request is asked for by other modules too.
         (feature) => feature !== 'approval' && source.includes(`'@/features/${feature}'`),
       ),
@@ -118,7 +124,8 @@ const findUntestedForms = (files: ISourceFile[], tested: string[]): string[] =>
 
 /**
  * Files that look at the failure of a read themselves, and why they may. Each shows a sentence
- * beside a field or in a form that stays as it is: none takes a screen or a dialog away.
+ * beside something that stays as it is: none takes away what is on screen because reading it again
+ * failed, but for a right or a thing that is gone.
  */
 const READS_APART: Record<string, string> = {
   'accounting-policy/components/policy-sections.tsx':
@@ -127,9 +134,16 @@ const READS_APART: Record<string, string> = {
   'cash-source/components/cash-source-wallet-field.tsx': 'a sentence in the list of wallets',
   'cash-source/use-linked-cash-source.ts':
     'the source a link names, read once before the list shows',
+  'employee/components/approval-dialog.tsx': 'a sentence in the dialog, under what was read',
   'fiscal-year/components/period-history-dialog.tsx': 'a sentence under the lines, which stay',
   'numbering-rule/components/numbering-rule-head.tsx': 'a sentence in the form, which stays',
   'numbering-rule/use-numbering-rule-form.ts': 'a sentence in the form, which stays',
+  'pages/company-detail-page.tsx': 'throws only while there is no company to show',
+  'pages/partner-code-change-page.tsx': 'throws only while there is no request to show',
+  'pages/partner-loader.tsx': 'throws only while there is no partner to show',
+  'pages/partner-merge-suggestion-loader.tsx': 'throws only while there is no suggestion to show',
+  'pages/roles-page.tsx': 'a sentence over the matrix, which stays with the cells not saved',
+  'pages/user-loader.tsx': 'throws only while there is no user to show',
   'partner/components/bank-lookup.tsx': 'told by the field around it, which reads the banks',
   'partner/components/partner-bank-account-content.tsx':
     'a sentence over the rows of the card, which stay',
@@ -320,8 +334,12 @@ const allFeatures = readdirSync(FEATURES, { withFileTypes: true })
   .filter((entry) => entry.isDirectory())
   .flatMap(({ name }) => readFeature(name));
 
-const fin02Files = [...FIN02_FEATURES.flatMap(readFeature), ...readPages()];
-const files = [...fin02Files, ...OTHER_FEATURES.flatMap(readFeature)];
+const fin02Files = [...FIN02_FEATURES.flatMap(readFeature), ...readPages(FIN02_FEATURES)];
+const files = [
+  ...FIN02_FEATURES.flatMap(readFeature),
+  ...OTHER_FEATURES.flatMap(readFeature),
+  ...readPages([...FIN02_FEATURES, ...OTHER_FEATURES]),
+];
 
 describe('the source of the screens (US-01 R48)', () => {
   it('leaves every form of a dialog through useFormLeave, confirmations apart', () => {
@@ -340,7 +358,7 @@ describe('the source of the screens (US-01 R48)', () => {
   });
 
   it('asks about unsaved input in one place, LeaveGuard', () => {
-    const pages = fin02Files.filter(({ name }) => /^pages\/(?!leave-guard)/.test(name));
+    const pages = files.filter(({ name }) => /^pages\/(?!leave-guard)/.test(name));
     expect(findOwnBlockers([...allFeatures, ...pages])).toEqual([]);
   });
 
@@ -359,7 +377,7 @@ describe('the source of the screens (US-01 R48)', () => {
   });
 
   it('US-01 R94 has every dialog that reads before it opens in the table of FIN02_OPENERS', () => {
-    const tested = new Set(FIN02_OPENERS.flatMap((opener) => opener.files));
+    const tested = new Set([...FIN01_OPENERS, ...FIN02_OPENERS].flatMap((opener) => opener.files));
     const gates = files.filter(({ source }) => source.includes('<ReadGateDialog'));
     expect(gates.map(({ name }) => name).filter((name) => !tested.has(name))).toEqual([]);
   });

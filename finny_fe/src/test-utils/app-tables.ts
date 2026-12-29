@@ -42,6 +42,20 @@ export interface IAppForm extends IAppRow {
   change: (form: HTMLElement) => Promise<void>;
 }
 
+/** A dialog that reads before its form opens. */
+export interface IAppOpener extends IAppRow {
+  /** What the dialog reads that its page has not read. */
+  reads: string[];
+  /** Its page reads them too: once the page is there, the dialog does not wait. */
+  isReadByPage?: boolean;
+  /** What those reads answer, where they are not among those of FIN-02. */
+  answers?: Record<string, object>;
+  title: string | RegExp;
+  /** The button of what it opens, where that is not "Lưu". */
+  submit?: string;
+  open: () => Promise<void>;
+}
+
 /** A screen that opens forms, one of them saved with the server slow to answer. */
 export interface IAppDialogScreen extends IAppRow {
   /** Opens a form of the screen that "Lưu" sends as it is once `change` is done. */

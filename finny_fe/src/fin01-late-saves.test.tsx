@@ -1,11 +1,13 @@
-import { EPayrollRequestKind } from '@finny/shared';
+import { EApiErrorCode, EEmployeeStatus, EPayrollRequestKind } from '@finny/shared';
 import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 
 import {
   answerReads,
+  companyDetailFixture,
   composeRoleMatrixFixture,
+  employeeDetailFixture,
   FIN01_CELLS,
   holdWrites,
   myProfileFixture,
@@ -15,6 +17,7 @@ import {
   refuseConsoleErrors,
   renderFin02App,
   serveEditableRoles,
+  serveEmployees,
   server,
   settleHistory,
   stubModalDialogs,
@@ -391,5 +394,111 @@ describe('the dialog that decides a request for a payroll account (TC-14)', () =
     expect(await screen.findByText(/^Đã xác nhận đề nghị .* của NV012/)).toBeInTheDocument();
     expect(next).toBeInTheDocument();
     expect(within(next).getByLabelText('Lý do')).toHaveValue('Sai tên');
+  });
+});
+
+describe('a question of a page answered while a form is open over it', () => {
+  /** Another form of the page, with something typed in it. */
+  const openForm = async (button: string, label: string): Promise<() => void> => {
+    await press(button);
+    const form = await screen.findByRole('dialog');
+    const field = await within(form).findByLabelText(label);
+    await userEvent.type(field, ' mới');
+    const typed = (field as HTMLInputElement).value;
+    return () => {
+      expect(form).toBeInTheDocument();
+      expect(field).toHaveValue(typed);
+    };
+  };
+  /** Presses the button that does it, with the server slow to answer, then Esc. */
+  const doSlowly = async (name: string) => {
+    const question = await screen.findByRole('dialog');
+    const answer = holdWrites();
+    await press(name, question);
+    await waitFor(() => expect(writes).toHaveLength(1));
+    await pressEscape();
+    await waitFor(() => expect(question).not.toBeInTheDocument());
+    return answer;
+  };
+
+  it('TC-07 E35 a company in use again leaves the form open', async () => {
+    answerReads({
+      '/companies/:id': {
+        ...companyDetailFixture,
+        actions: { ...companyDetailFixture.actions, canReactivate: true },
+      },
+    });
+    openPage(`/system/companies/${companyDetailFixture.id}`);
+    await press('Hoạt động lại');
+    const answer = await doSlowly('Hoạt động lại');
+    const expectAsTyped = await openForm('Sửa', 'Địa chỉ');
+
+    answer(companyDetailFixture);
+
+    expect(await screen.findByText('Pháp nhân MDR đã hoạt động lại')).toBeInTheDocument();
+    await settleHistory();
+    expectAsTyped();
+  });
+
+  it.each([
+    ['deleted', null, 204, /^Đã xóa phòng ban/],
+    [
+      'refused',
+      { code: EApiErrorCode.DepartmentInUse, message: 'in use' },
+      409,
+      /^Phòng ban đã được dùng nên không xóa được/,
+    ],
+  ])(
+    'TC-07 E36 a department %s leaves the form of another row open, and that row selected',
+    async (_how, body, status, said) => {
+      openPage('/system/departments?department=d-qc');
+      await press('Xóa');
+      const answer = await doSlowly('Xóa');
+      await userEvent.click(await screen.findByRole('row', { name: /Bộ phận Chiến lược/ }));
+      const expectAsTyped = await openForm('Sửa', 'Tên phòng ban');
+
+      answer(body, status);
+
+      expect(await screen.findByText(said)).toBeInTheDocument();
+      await settleHistory();
+      expectAsTyped();
+      expect(screen.getByRole('row', { selected: true })).toHaveTextContent('Bộ phận Chiến lược');
+    },
+  );
+
+  it.each([
+    [
+      'Hủy nghỉ việc',
+      { resignationDate: '2027-01-20', actions: { canChangeResignation: true } },
+      /^Đã hủy ngày nghỉ việc/,
+    ],
+    [
+      'Hủy làm việc lại',
+      {
+        resignationDate: '2027-01-08',
+        rehireDate: '2027-01-20',
+        status: EEmployeeStatus.Resigned,
+        actions: { canChangeRehire: true },
+      },
+      /^Đã hủy làm việc lại/,
+    ],
+  ])('TC-09 E80 "%s" leaves the edit open, and is told', async (action, overrides, said) => {
+    serveEmployees({
+      ...overrides,
+      actions: {
+        ...employeeDetailFixture.actions,
+        canRecordResignation: false,
+        ...overrides.actions,
+      },
+    });
+    openPage(`/system/employees/${employeeDetailFixture.id}`);
+    await press(action);
+    const answer = await doSlowly(action);
+    const expectAsTyped = await openForm('Sửa', 'Chức danh');
+
+    answer(employeeDetailFixture);
+
+    expect(await screen.findByText(said)).toBeInTheDocument();
+    expectAsTyped();
   });
 });

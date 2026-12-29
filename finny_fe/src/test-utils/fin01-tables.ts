@@ -1,6 +1,7 @@
 import {
   EAttentionNote,
   ECompanyRole,
+  EEmployeeStatus,
   ELoginAttemptResult,
   ELoginMethod,
   ERecordHistoryChange,
@@ -9,16 +10,24 @@ import {
   ESessionDevice,
   ESessionState,
 } from '@finny/shared';
-import { screen } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 
 import { answerReads } from './fin02-backend';
 import { press, typeIn } from './fin02-forms';
-import { employeeDetailFixture } from './msw/employee-fixtures';
+import {
+  employeeDetailFixture,
+  employeeFormOptionsFixture,
+  employeeListRowFixture,
+} from './msw/employee-fixtures';
 import {
   companyDetailFixture,
+  companyEditOptionsFixture,
+  companyPageFixture,
   createdUserFixture,
+  departmentFormOptionsFixture,
+  departmentTreeFixture,
   hoanLongFixture,
   myProfileFixture,
   userDetailFixture,
@@ -31,7 +40,14 @@ import { FIN01_CELLS } from './session';
 
 import type { IAccessReviewRow, IReviewLoginAttempt, IReviewSession } from '@finny/shared';
 
-import type { IAppDialogScreen, IAppForm, IAppHistory, IAppScreen, ILeadsAway } from './app-tables';
+import type {
+  IAppDialogScreen,
+  IAppForm,
+  IAppHistory,
+  IAppOpener,
+  IAppScreen,
+  ILeadsAway,
+} from './app-tables';
 
 const pageOf = <T>(items: T[]) => ({
   items,
@@ -63,6 +79,25 @@ const LOGIN_ATTEMPT: IReviewLoginAttempt = {
   result: ELoginAttemptResult.Failed,
   failureReason: 'UNKNOWN_EMAIL',
   ip: '42.118.5.201',
+};
+
+const COMPANY = `/system/companies/${companyDetailFixture.id}`;
+const DEPARTMENTS = '/system/departments?department=d-qc';
+const EMPLOYEES = '/system/employees';
+const EMPLOYEE = `${EMPLOYEES}/${employeeDetailFixture.id}`;
+
+/** The records of Mindra: a list of one, its page, and what the form chooses from. */
+export const serveEmployees = (overrides: object = {}): void => {
+  answerReads({
+    '/employees/:id': { ...employeeDetailFixture, ...overrides },
+    '/employees/:id/payroll-requests': [],
+  });
+  // A fixed path goes before the one with a parameter.
+  answerReads({
+    '/employees/form-options': employeeFormOptionsFixture,
+    '/employees/actions': { canCreate: true },
+    '/employees': pageOf([employeeListRowFixture]),
+  });
 };
 
 /** The session the viewer works in: ending it is asked about first. */
@@ -131,6 +166,38 @@ export const FIN01_SCREENS: IAppScreen[] = [
     serve: () => answerReads({ '/me/profile': myProfileFixture }),
     reads: ['/me/profile'],
     shows: 'QC Lead',
+  },
+  {
+    name: 'Pháp nhân',
+    files: ['company/components/company-list.tsx'],
+    route: '/system/companies',
+    serve: () => answerReads({ '/companies': companyPageFixture }),
+    reads: ['/companies'],
+    shows: 'Công ty TNHH Mindra',
+  },
+  {
+    name: 'Phòng ban',
+    files: ['department/components/department-screen.tsx'],
+    route: '/system/departments',
+    serve: () => answerReads({ '/departments': departmentTreeFixture }),
+    reads: ['/departments'],
+    shows: 'Bộ phận Chiến lược',
+  },
+  {
+    name: 'Nhân viên',
+    files: ['employee/components/employee-list.tsx'],
+    route: EMPLOYEES,
+    serve: () => serveEmployees(),
+    reads: ['/employees'],
+    shows: 'NV012',
+  },
+  {
+    name: 'Hồ sơ nhân viên',
+    files: [],
+    route: EMPLOYEE,
+    serve: () => serveEmployees(),
+    reads: ['/employees/:id'],
+    shows: 'Trưởng bộ phận QC',
   },
 ].map((row) => ({ ...row, permissions: FIN01_CELLS }));
 
@@ -207,10 +274,39 @@ export const FIN01_DIALOG_SCREENS: IAppDialogScreen[] = [
     saved: null,
     said: /^Đã lưu vai trò/,
   },
+  {
+    name: 'Trang pháp nhân',
+    files: ['company/components/company-detail.tsx'],
+    route: COMPANY,
+    openFirst: async () => press('Sửa'),
+    change: typeIn('Địa chỉ'),
+    saved: companyDetailFixture,
+  },
+  {
+    name: 'Phòng ban',
+    files: [
+      'department/components/department-screen.tsx',
+      'department/components/department-actions.tsx',
+    ],
+    route: DEPARTMENTS,
+    openFirst: async () => press('Sửa'),
+    change: typeIn('Tên phòng ban'),
+    saved: departmentTreeFixture.rows[0] ?? {},
+    second: 'Thêm phòng ban',
+  },
+  {
+    name: 'Hồ sơ nhân viên',
+    files: ['employee/components/employee-detail.tsx'],
+    route: EMPLOYEE,
+    serve: () => serveEmployees(),
+    openFirst: async () => press('Sửa'),
+    change: typeIn('Chức danh'),
+    saved: employeeDetailFixture,
+    second: 'Ghi nhận nghỉ việc',
+  },
 ].map((row) => ({ ...row, permissions: FIN01_CELLS }));
 
-/** Every dialog of FIN-01 with a form. */
-export const FIN01_FORMS: IAppForm[] = [
+const FORMS: Omit<IAppForm, 'permissions'>[] = [
   {
     name: 'Thêm người dùng',
     files: ['user/components/create-user-dialog.tsx'],
@@ -248,13 +344,148 @@ export const FIN01_FORMS: IAppForm[] = [
     change: typeIn('Số tài khoản'),
   },
   {
+    name: 'Thêm pháp nhân',
+    files: ['company/components/create-company-dialog.tsx'],
+    route: '/system/companies',
+    open: async () => press('Thêm pháp nhân'),
+    change: typeIn('Địa chỉ'),
+  },
+  {
+    name: 'Sửa pháp nhân',
+    files: ['company/components/edit-company-dialog.tsx'],
+    route: COMPANY,
+    open: async () => press('Sửa'),
+    change: typeIn('Địa chỉ'),
+  },
+  {
+    name: 'Tải tệp căn cứ',
+    files: ['company/components/upload-evidence-dialog.tsx'],
+    route: COMPANY,
+    open: async () => press('Tải tệp căn cứ'),
+    change: async (form) =>
+      userEvent.upload(
+        within(form).getByLabelText(/^Tệp căn cứ/),
+        new File(['%PDF'], 'xac-nhan.pdf', { type: 'application/pdf' }),
+      ),
+  },
+  {
+    name: 'Thêm phòng ban',
+    files: ['department/components/create-department-dialog.tsx'],
+    route: DEPARTMENTS,
+    open: async () => press('Thêm phòng ban'),
+    change: typeIn('Tên phòng ban'),
+  },
+  {
+    name: 'Sửa phòng ban',
+    files: ['department/components/edit-department-dialog.tsx'],
+    route: DEPARTMENTS,
+    open: async () => press('Sửa'),
+    change: typeIn('Tên phòng ban'),
+  },
+  {
+    name: 'Thêm nhân viên',
+    files: ['employee/components/employee-form-dialog.tsx'],
+    route: EMPLOYEES,
+    serve: () => serveEmployees(),
+    open: async () => press('Thêm nhân viên'),
+    change: typeIn('Họ và tên'),
+  },
+  {
+    name: 'Sửa hồ sơ nhân viên',
+    files: ['employee/components/employee-form-dialog.tsx'],
+    route: EMPLOYEE,
+    serve: () => serveEmployees(),
+    open: async () => press('Sửa'),
+    change: typeIn('Chức danh'),
+  },
+  {
+    name: 'Ghi nhận nghỉ việc',
+    files: ['employee/components/resignation-dialog.tsx'],
+    route: EMPLOYEE,
+    serve: () => serveEmployees(),
+    open: async () => press('Ghi nhận nghỉ việc'),
+    change: typeIn('Ngày nghỉ việc', '20/01/2027'),
+  },
+  {
+    name: 'Làm việc lại',
+    files: ['employee/components/rehire-dialog.tsx'],
+    route: EMPLOYEE,
+    serve: () =>
+      serveEmployees({
+        status: EEmployeeStatus.Resigned,
+        resignationDate: '2027-01-08',
+        actions: {
+          ...employeeDetailFixture.actions,
+          canRecordResignation: false,
+          canRehire: true,
+        },
+      }),
+    open: async () => press('Làm việc lại'),
+    change: typeIn('Ngày làm việc lại', '20/01/2027'),
+  },
+  {
     name: 'Đổi mật khẩu',
     files: ['profile/components/change-password-dialog.tsx'],
     route: '/profile',
     open: async () => press('Đổi mật khẩu'),
     change: typeIn('Mật khẩu mới'),
   },
-].map((row) => ({ ...row, permissions: FIN01_CELLS }));
+];
+
+/** Every dialog of FIN-01 with a form. */
+export const FIN01_FORMS: IAppForm[] = FORMS.map((row) => ({
+  ...row,
+  permissions: FIN01_CELLS,
+}));
+
+const openerOf = (
+  form: string,
+  answers: Record<string, object>,
+  title: string,
+  rest: Partial<IAppOpener> = {},
+): IAppOpener => {
+  const row = FIN01_FORMS.find(({ name }) => name === form);
+  if (!row) throw new Error(`No form ${form}`);
+  return { ...row, answers, reads: Object.keys(answers), title, ...rest };
+};
+
+/** Every dialog of FIN-01 that reads before its form opens (TC-07 R43, TC-09 R83). */
+export const FIN01_OPENERS: IAppOpener[] = [
+  openerOf(
+    'Sửa pháp nhân',
+    { '/companies/:id/form-options': companyEditOptionsFixture },
+    'Sửa pháp nhân MDR',
+  ),
+  openerOf(
+    'Thêm phòng ban',
+    { '/departments/form-options': departmentFormOptionsFixture },
+    'Thêm phòng ban',
+  ),
+  openerOf(
+    'Sửa phòng ban',
+    { '/departments/:id/form-options': departmentFormOptionsFixture },
+    'Sửa phòng ban QC',
+  ),
+  openerOf(
+    'Thêm nhân viên',
+    { '/employees/form-options': employeeFormOptionsFixture },
+    'Thêm nhân viên',
+    // The filters of the list choose from them too.
+    { isReadByPage: true },
+  ),
+  openerOf(
+    'Sửa hồ sơ nhân viên',
+    { '/employees/form-options': employeeFormOptionsFixture },
+    'Sửa hồ sơ NV012',
+  ),
+];
+
+/** Picks the last option of a list. */
+const chooseLast = async (label: string, form: HTMLElement): Promise<void> => {
+  await userEvent.click(within(form).getByRole('combobox', { name: label }));
+  const last = (await screen.findAllByRole('option')).at(-1);
+  if (last) await userEvent.click(last);
+};
 
 const fillPasswords = async (): Promise<void> => {
   await userEvent.type(await screen.findByLabelText('Mật khẩu hiện tại'), 'old-password1');
@@ -307,5 +538,50 @@ export const FIN01_LEADS_AWAY: ILeadsAway[] = [
     user: { mustChangePassword: true },
     fill: fillPasswords,
     save: async () => press('Lưu'),
+  },
+  {
+    name: 'Thêm pháp nhân',
+    files: ['company/components/create-company-dialog.tsx'],
+    route: '/system/companies',
+    permissions: FIN01_CELLS,
+    fill: async () => {
+      await press('Thêm pháp nhân');
+      const form = await screen.findByRole('dialog');
+      await typeIn('Mã pháp nhân', 'ABC')(form);
+      await typeIn('Tên', 'Công ty ABC')(form);
+      await typeIn('Mã số thuế', '0109876543')(form);
+      await typeIn('Địa chỉ', '1 Tràng Tiền')(form);
+      await typeIn(/^Tỷ lệ sở hữu/, '51')(form);
+      await chooseLast('Công ty mẹ', form);
+      await chooseLast('Người đại diện theo pháp luật', form);
+    },
+    save: async () => press('Lưu'),
+    lands: COMPANY,
+  },
+  {
+    name: 'Thêm nhân viên',
+    files: ['employee/components/employee-form-dialog.tsx'],
+    route: EMPLOYEES,
+    permissions: FIN01_CELLS,
+    serve: () => {
+      serveEmployees();
+      server.use(
+        http.post('*/api/backend/employees', () =>
+          HttpResponse.json(employeeDetailFixture, { status: 201 }),
+        ),
+      );
+    },
+    fill: async () => {
+      await press('Thêm nhân viên');
+      const form = await screen.findByRole('dialog');
+      await waitFor(() => within(form).getByLabelText('Mã nhân viên'));
+      await typeIn('Mã nhân viên', 'NV020')(form);
+      await typeIn('Họ và tên', 'Hoàng Thị Lụa')(form);
+      await typeIn('Chức danh', 'Kế toán')(form);
+      await typeIn('Số CCCD', '001085012345')(form);
+      await chooseLast('Phòng ban', form);
+    },
+    save: async () => press('Lưu'),
+    lands: EMPLOYEE,
   },
 ];

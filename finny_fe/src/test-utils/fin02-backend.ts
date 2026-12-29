@@ -258,22 +258,28 @@ export const failFin02 = (reads: TFin02Read[], status: number | 'offline' = 500)
 
 /**
  * Holds these reads back as a slow server does, until the function it gives is called: they then
- * answer as `serveFin02` does, or as `failFin02` does with a status.
+ * answer as said here, or fail with a status.
  */
-export const holdFin02 = (reads: TFin02Read[]): ((status?: number) => void) => {
+export const holdReads = (
+  answers: Record<string, object | undefined>,
+): ((status?: number) => void) => {
   const { promise, resolve } = Promise.withResolvers<number>();
   server.use(
-    ...reads.map((path) =>
+    ...Object.entries(answers).map(([path, answer]) =>
       http.get(`*/api/backend${path}`, async () => {
         const status = await promise;
         return status === 200
-          ? HttpResponse.json(ANSWERS[path])
+          ? HttpResponse.json(answer)
           : HttpResponse.json({ message: 'refused' }, { status });
       }),
     ),
   );
   return (status = 200) => resolve(status);
 };
+
+/** `holdReads` of the reads of FIN-02, which then answer as `serveFin02` does. */
+export const holdFin02 = (reads: TFin02Read[]): ((status?: number) => void) =>
+  holdReads(Object.fromEntries(reads.map((path) => [path, ANSWERS[path]])));
 
 /** Holds every write back as a slow server does; the function it gives answers them all. */
 export const holdWrites = (): ((body: object | null, status?: number) => void) => {
