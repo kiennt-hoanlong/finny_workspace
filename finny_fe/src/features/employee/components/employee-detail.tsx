@@ -47,13 +47,13 @@ interface INotice {
 export const EmployeeDetail = ({ employee, onDeleted, initialNotice }: IEmployeeDetailProps) => {
   const { t } = useTranslation('employee');
   const refusal = useRefusalText();
-  const { dialog, open, close, finish } = useOpenDialog<TEmployeeDialog>();
+  const { dialog, open, close, finish, isClear } = useOpenDialog<TEmployeeDialog>();
   const [notice, setNotice] = useState<INotice | null>(
     initialNotice ? { text: initialNotice, headOf: [] } : null,
   );
   const [tab, setTab] = useState(GENERAL_TAB);
   const revealed = useRevealedNumbers(employee.id);
-  const deletion = useEmployeeDelete(employee.id, () => onDeleted(employee.code));
+  const deletion = useEmployeeDelete(employee.id, () => onDeleted(employee.code), isClear);
   const deleteRefusal = refusal(deletion.error);
   // The question shows a refusal of its own answer; without one, the page does.
   const isRefusedAtOnce = deletion.question === null && deletion.blocked.length === 0;

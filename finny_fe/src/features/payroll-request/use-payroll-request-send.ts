@@ -4,6 +4,7 @@ import { EPayrollRequestKind } from '@finny/shared';
 import { useMutation } from '@tanstack/react-query';
 
 import { usePasswordConfirmation } from '@/features/auth';
+import { isLeaveAsked } from '@/lib';
 
 import { checkPayrollRequest, submitPayrollRequest, uploadPayrollDocument } from './api';
 import { readSendWarning } from './format';
@@ -74,7 +75,10 @@ export const usePayrollRequestSend = ({ employeeId, kind, onSent }: IPayrollRequ
       await checkPayrollRequest(input);
       return input;
     },
-    onSuccess: confirmation.ask,
+    // Asked meanwhile whether to leave the form, the user sends again if they stay.
+    onSuccess: (input) => {
+      if (!isLeaveAsked()) confirmation.ask(input);
+    },
   });
 
   const run = (values: TPayrollRequestFormValues, accepted: EEmployeeWarning[]): void => {

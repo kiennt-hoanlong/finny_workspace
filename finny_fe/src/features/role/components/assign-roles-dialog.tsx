@@ -7,7 +7,7 @@ import { useTranslation } from 'react-i18next';
 
 import { LeaveFormQuestion } from '@/features/approval';
 import { OwnPasswordField, PasswordConfirmationError } from '@/features/auth';
-import { hasErrorCode, useFormLeave, useRoleNames } from '@/lib';
+import { hasErrorCode, useFormLeave, useIsLeaveAsked, useRoleNames } from '@/lib';
 import {
   Button,
   Callout,
@@ -81,8 +81,12 @@ export const AssignRolesDialog = ({ block, user, onClose, onDone }: IAssignRoles
   const sensitiveRoles = roles.filter(isImmediateNoticeRole);
   const needsPassword = sensitiveRoles.length > 0;
   const deed = t('assign.deed', { roles: joinNames(sensitiveRoles.map(sayRole)) });
+  // One question at a time: this one waits for the answer about leaving.
+  const isLeaveQuestionShown = useIsLeaveAsked();
   const pair =
-    assign.error === dismissed ? null : findDualRolePair(assign.error, block.options, sayRole);
+    assign.error === dismissed || isLeaveQuestionShown
+      ? null
+      : findDualRolePair(assign.error, block.options, sayRole);
   const isResigned = hasErrorCode(assign.error, EApiErrorCode.RoleHolderResigned);
   const send = (values: TAssignRolesForm, isDualRoleConfirmed?: boolean): void => {
     const variables: IAssignRolesVariables = {
