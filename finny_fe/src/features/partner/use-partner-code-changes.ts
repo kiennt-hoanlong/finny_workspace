@@ -73,6 +73,6 @@ export const useApprovePartnerCodeChangeMutation = () =>
 export const useRejectPartnerCodeChangeMutation = () =>
   useCodeChangeCommand(rejectPartnerCodeChange);
 
-/** "Rút yêu cầu": only the submitter, while the request waits. */
+/** "Rút đề nghị": only the submitter, while the request waits. */
 export const useWithdrawPartnerCodeChangeMutation = () =>
   useCodeChangeCommand(withdrawPartnerCodeChange);

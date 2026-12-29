@@ -1,8 +1,10 @@
 import { useState } from 'react';
 
 import { EApiErrorCode, EPartnerCodeChangeStatus } from '@finny/shared';
+import { useTranslation } from 'react-i18next';
 
 import { hasErrorCode } from '@/lib';
+import { useToast } from '@mindra-ui';
 
 import {
   useApprovePartnerCodeChangeMutation,
@@ -19,6 +21,8 @@ import type { TPartnerCodeChangeStepRole } from '@finny/shared';
  * request on the page was read, `null` when the last try to read it failed.
  */
 export const usePartnerCodeChangeCommands = (changeId: string, readAt: number | null) => {
+  const { t } = useTranslation('partner');
+  const { showToast } = useToast();
   const withdrawal = useWithdrawPartnerCodeChangeMutation();
   const approval = useApprovePartnerCodeChangeMutation();
   const rejection = useRejectPartnerCodeChangeMutation();
@@ -34,8 +38,10 @@ export const usePartnerCodeChangeCommands = (changeId: string, readAt: number | 
   };
   const confirmWithdrawal = (): void => {
     withdrawal.mutate(changeId, {
-      onSuccess: () => {
+      // UC 4.10 3d: the page stays, and the corner of the screen says it is done (MSG-CHUNG-45).
+      onSuccess: ({ oldCode, newCode }) => {
         setIsWithdrawalOpen(false);
+        showToast(t('codeChange.withdraw.done', { oldCode, newCode }));
       },
       // Someone decided the request meanwhile: the page says so, over the request as it stands.
       onError: (error) => {

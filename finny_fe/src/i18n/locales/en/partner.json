@@ -303,7 +303,8 @@
       "title": "Withdraw the request to change code {{oldCode}} to {{newCode}}?",
       "description": "The partner keeps the code {{oldCode}}. To change it, send a new request.",
       "cancel": "No",
-      "submitting": "Withdrawing…"
+      "submitting": "Withdrawing…",
+      "done": "Withdrew the request to change code {{oldCode}} to {{newCode}}"
     }
   },
   "supplement": {

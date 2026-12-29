@@ -10,7 +10,7 @@ import type { IPartnerCodeChange } from '@finny/shared';
 interface IPartnerCodeChangeHeaderProps {
   change: IPartnerCodeChange;
   /**
-   * "Rút yêu cầu": opens the question before the request is withdrawn. Left out for everyone
+   * "Rút đề nghị": opens the question before the request is withdrawn. Left out for everyone
    * but the sender of a request that still waits (UC 4.10 3d).
    */
   onWithdraw?: () => void;

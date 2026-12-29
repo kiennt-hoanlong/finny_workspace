@@ -299,11 +299,12 @@
       }
     },
     "withdraw": {
-      "action": "Rút yêu cầu",
-      "title": "Rút yêu cầu đổi mã {{oldCode}} thành {{newCode}}?",
+      "action": "Rút đề nghị",
+      "title": "Rút đề nghị đổi mã {{oldCode}} thành {{newCode}}?",
       "description": "Mã đối tác giữ nguyên {{oldCode}}. Muốn đổi mã thì gửi yêu cầu mới.",
       "cancel": "Không",
-      "submitting": "Đang rút…"
+      "submitting": "Đang rút…",
+      "done": "Đã rút đề nghị đổi mã {{oldCode}} thành {{newCode}}"
     }
   },
   "supplement": {

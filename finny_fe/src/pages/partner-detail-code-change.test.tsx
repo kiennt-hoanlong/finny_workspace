@@ -101,7 +101,7 @@ describe('"Đổi mã" on the partner page', () => {
     expect(screen.getByRole('heading', { level: 1 }).nextElementSibling).toHaveTextContent(
       'Chờ duyệt',
     );
-    expect(screen.getByRole('button', { name: 'Rút yêu cầu' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Rút đề nghị' })).toBeInTheDocument();
   });
 
   it('opens the dialog from "…" on a tablet, and "Hủy" closes it', async () => {
