@@ -35,7 +35,8 @@ const composeDto = (changes: Partial<CreateCompanyDto> = {}): CreateCompanyDto =
 
 describe('CompanyCreationService', () => {
   const tx = {
-    company: { count: jest.fn(), findMany: jest.fn(), create: jest.fn() },
+    $queryRaw: jest.fn(),
+    company: { findMany: jest.fn(), create: jest.fn() },
     user: { count: jest.fn(), findUnique: jest.fn(), findUniqueOrThrow: jest.fn() },
     userCompanyRole: { create: jest.fn() },
     companyRoleDefinition: { findUniqueOrThrow: jest.fn() },
@@ -66,7 +67,7 @@ describe('CompanyCreationService', () => {
     jest.clearAllMocks();
     users.findOne.mockResolvedValue({ name: 'Quản trị viên' });
     directory.findOne.mockResolvedValue({ id: 'company-x' });
-    tx.company.count.mockResolvedValue(0);
+    tx.$queryRaw.mockResolvedValue([]);
     tx.company.findMany.mockResolvedValue([
       { id: PARENT_ID, parentCompanyId: null, status: ECompanyStatus.Active },
     ]);

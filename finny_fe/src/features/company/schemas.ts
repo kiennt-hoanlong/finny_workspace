@@ -1,8 +1,11 @@
 import {
+  COMPANY_CODE_PATTERN,
   COMPANY_CURRENCY,
   COMPANY_TAX_CODE_PATTERN,
   EAccountingRegime,
   ECompanyStatus,
+  isParentOwnershipRatio,
+  isValidOwnershipRatio,
 } from '@finny/shared';
 import { z } from 'zod';
 
@@ -97,11 +100,17 @@ export const companyEditOptionsSchema = z.object({
 
 export const companyDeactivationPreviewSchema = z.object({
   openSessionCount: z.number(),
+  // A backend of the release before does not answer them.
+  openPeriods: z.array(z.string()).default([]),
 }) satisfies z.ZodType<ICompanyDeactivationPreview>;
 
 /** Messages of the company form: keys of the `company` namespace (FIN-01 UC 4.6). */
 const REQUIRED = 'form.error.required';
+const CODE_INVALID = 'form.error.codeInvalid';
 const TAX_CODE_INVALID = 'form.error.taxCodeInvalid';
+const PARENT_REQUIRED = 'form.error.parentRequired';
+const RATIO_INVALID = 'form.error.ratioInvalid';
+const RATIO_TOO_LOW = 'form.error.ratioTooLow';
 
 /** An optional box: empty is `null`, as the API stores it. */
 const optionalText = z
@@ -115,50 +124,80 @@ const optionalId = z.string().transform((value) => value || null);
 /** The new evidence file: not required, a company without one shows "Thiếu tệp" (S1f). */
 const evidenceFile = z.instanceof(File).nullable();
 
-/** The user types a decimal comma (QT-15 e); the API takes a dot. The backend checks the rest. */
-const ownershipRatio = z
-  .string()
-  .trim()
-  .transform((value) => value.replace(',', '.') || null);
+/** 4c: every company but the root has a parent. */
+const requiredParentId = optionalId.refine((value) => value !== null, { error: PARENT_REQUIRED });
+
+/** What is wrong with a ratio as typed (4c); `stored`, kept as it is, is not checked again. */
+const getRatioError = (typed: string, stored: string | null): string | undefined => {
+  // A pasted "92.5" is a wrong ratio: the decimal mark is a comma.
+  const ratio = typed.replace(',', '.');
+  if (typed === '' || (stored !== null && Number(ratio) === Number(stored))) return undefined;
+  if (typed.includes('.') || !isValidOwnershipRatio(ratio)) return RATIO_INVALID;
+  return isParentOwnershipRatio(ratio) ? undefined : RATIO_TOO_LOW;
+};
+
+/** The user types a decimal comma (QT-15 e); the API takes a dot. */
+const composeOwnershipRatio = (stored: string | null) =>
+  z
+    .string()
+    .trim()
+    .superRefine((typed, context) => {
+      const message = getRatioError(typed, stored);
+      if (message) context.addIssue({ code: 'custom', message });
+    })
+    .transform((typed) => typed.replace(',', '.') || null);
 
 /**
  * "Thêm pháp nhân" (Figma 822:11754): the fields of Bảng 4.6 but the chief accountant, who is
  * chosen later (nobody holds that role at a company not yet created), and only the checks whose
- * sentence the dialog draws (4a, 4d).
+ * sentence needs no answer of the backend (4a to 4d).
  */
 export const createCompanyFormSchema = z.object({
-  code: z.string().trim().min(1, { error: REQUIRED }),
+  code: z
+    .string()
+    .trim()
+    .min(1, { error: REQUIRED })
+    .refine((value) => value === '' || COMPANY_CODE_PATTERN.test(value), { error: CODE_INVALID }),
   name: z.string().trim().min(1, { error: REQUIRED }),
   shortName: optionalText,
   taxCode: optionalText.refine((value) => value === null || COMPANY_TAX_CODE_PATTERN.test(value), {
     error: TAX_CODE_INVALID,
   }),
   address: optionalText,
-  parentId: optionalId,
-  ownershipRatio,
+  parentId: requiredParentId,
+  ownershipRatio: composeOwnershipRatio(null),
   legalRepresentativeId: optionalId,
   isDualRoleAllowed: z.boolean(),
   evidenceFile,
 }) satisfies z.ZodType<ICreateCompanyInput>;
 
+/** The fields of the company in the edit form whose value, kept as it is, is not checked again. */
+export type TStoredCompanyFields = Pick<ICompanyDetail, 'isRoot' | 'ownershipRatio' | 'taxCode'>;
+
 /**
- * "Sửa pháp nhân" (Figma 736:265657). The dialog draws no sentence for a box left empty or
- * written wrong: the backend answers those, and the dialog stays as it is (plan B1).
+ * "Sửa pháp nhân" (Figma 736:265657), over the company as it was `stored` when the form opened.
+ * One "Lưu" names every wrong box at once, so whatever needs no database is checked here (4a, 4c,
+ * 4d).
  */
-export const editCompanyFormSchema = z.object({
-  name: z.string().trim(),
-  shortName: optionalText,
-  taxCode: optionalText,
-  address: optionalText,
-  parentId: optionalId,
-  ownershipRatio,
-  chiefAccountantId: optionalId,
-  legalRepresentativeId: optionalId,
-  isDualRoleAllowed: z.boolean(),
-  evidenceFile,
-}) satisfies z.ZodType<Omit<IUpdateCompanyInput, 'updatedAt'>>;
+export const composeEditCompanyFormSchema = (stored: TStoredCompanyFields) =>
+  z.object({
+    name: z.string().trim().min(1, { error: REQUIRED }),
+    shortName: optionalText,
+    taxCode: optionalText.refine(
+      (value) => value === null || value === stored.taxCode || COMPANY_TAX_CODE_PATTERN.test(value),
+      { error: TAX_CODE_INVALID },
+    ),
+    address: optionalText,
+    parentId: stored.isRoot ? optionalId : requiredParentId,
+    ownershipRatio: composeOwnershipRatio(stored.ownershipRatio),
+    chiefAccountantId: optionalId,
+    legalRepresentativeId: optionalId,
+    isDualRoleAllowed: z.boolean(),
+    evidenceFile,
+  }) satisfies z.ZodType<Omit<IUpdateCompanyInput, 'updatedAt'>>;
 
 export type TCreateCompanyFormValues = z.input<typeof createCompanyFormSchema>;
 export type TCreateCompanyFormInput = z.output<typeof createCompanyFormSchema>;
-export type TEditCompanyFormValues = z.input<typeof editCompanyFormSchema>;
-export type TEditCompanyFormInput = z.output<typeof editCompanyFormSchema>;
+type TEditCompanyFormSchema = ReturnType<typeof composeEditCompanyFormSchema>;
+export type TEditCompanyFormValues = z.input<TEditCompanyFormSchema>;
+export type TEditCompanyFormInput = z.output<TEditCompanyFormSchema>;

@@ -17,6 +17,7 @@ const CREATE: ICompanyFields = {
   code: 'X01',
   name: 'Công ty X',
   taxCode: null,
+  address: null,
   parentId: 'company-hl',
   ownershipRatio: null,
   isRoot: false,
@@ -53,7 +54,7 @@ describe('company rules', () => {
       },
     );
 
-    it.each(['0', '100.01', '92.005', 'abc', '-5', '92,5'])(
+    it.each(['100.01', '92.005', '49.999', 'abc', '-5', '92,5'])(
       'refuses the ownership ratio %s without rounding it (4c, QT-15 e f)',
       (ownershipRatio) => {
         expect(codesOf({ ...CREATE, ownershipRatio })).toEqual([
@@ -61,6 +62,25 @@ describe('company rules', () => {
         ]);
       },
     );
+
+    it.each([
+      ['0', [['ownershipRatio', EApiErrorCode.OwnershipRatioTooLow]]],
+      ['50', [['ownershipRatio', EApiErrorCode.OwnershipRatioTooLow]]],
+      ['50.01', []],
+    ])('takes a parent only above 50: %s (4c)', (ownershipRatio, expected) => {
+      expect(codesOf({ ...CREATE, ownershipRatio })).toEqual(expected);
+    });
+
+    it.each(['HL 01', 'HĐ01', 'HL,01'])('refuses the code %s (4b)', (code) => {
+      expect(codesOf({ ...CREATE, code })).toEqual([['code', EApiErrorCode.CompanyCodeInvalid]]);
+    });
+
+    it('refuses an address of more than 500 characters (Bảng 4.6 row 5)', () => {
+      expect(codesOf({ ...CREATE, address: 'a'.repeat(500) })).toEqual([]);
+      expect(codesOf({ ...CREATE, address: 'a'.repeat(501) })).toEqual([
+        ['address', EApiErrorCode.CompanyAddressTooLong],
+      ]);
+    });
 
     it('refuses a company other than the root without a parent, and a ratio without one', () => {
       expect(codesOf({ ...CREATE, parentId: null, ownershipRatio: '50' })).toEqual([
@@ -83,7 +103,7 @@ describe('company rules', () => {
       const broken = { ...CREATE, taxCode: '123', ownershipRatio: '0' };
 
       expect(codesOf(broken, (key) => key === 'ownershipRatio')).toEqual([
-        ['ownershipRatio', EApiErrorCode.OwnershipRatioInvalid],
+        ['ownershipRatio', EApiErrorCode.OwnershipRatioTooLow],
       ]);
     });
   });
@@ -255,6 +275,13 @@ describe('company rules', () => {
     it('offers nothing to anyone else, or from an inactive working company (2a, QT-16.2)', () => {
       expect(computeCompanyActions({ ...input, groupCells: [] })).toEqual(none);
       expect(computeCompanyActions({ ...input, isWorkingCompanyActive: false })).toEqual(none);
+    });
+
+    it('leaves only the reactivation from an inactive working company (QT-16.2 a, QT-32 b)', () => {
+      const inside = { ...input, isWorkingCompanyActive: false, status: ECompanyStatus.Inactive };
+
+      expect(computeCompanyActions(inside)).toEqual({ ...none, canReactivate: true });
+      expect(computeCompanyActions({ ...inside, groupCells: [] })).toEqual(none);
     });
 
     it('follows the Update and Delete cells of FIN-01 (UC 4.6 actors, QT-40 b)', () => {
