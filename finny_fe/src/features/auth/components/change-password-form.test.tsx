@@ -1,5 +1,5 @@
 import { EApiErrorCode } from '@finny/shared';
-import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 
@@ -357,13 +357,13 @@ describe('ChangePasswordForm', () => {
     expect(screen.queryByRole('button', { name: 'Hủy' })).not.toBeInTheDocument();
   });
 
-  it('lets the browser ask before a reload drops what was typed, and only then (NFR 19 g)', async () => {
+  // `LeaveGuard` asks about Back and F5 then: `src/fin01-leave.test.tsx` (E16).
+  it('is known to hold unsaved input once something is typed, and only then (NFR 19 g)', async () => {
     await renderForm();
-    // `fireEvent` answers false when the event was prevented: the browser then asks.
-    expect(fireEvent(window, new Event('beforeunload', { cancelable: true }))).toBe(true);
+    expect(hasUnsavedChanges()).toBe(false);
     await userEvent.type(screen.getByLabelText(LABELS.current), 'a');
 
-    expect(fireEvent(window, new Event('beforeunload', { cancelable: true }))).toBe(false);
+    expect(hasUnsavedChanges()).toBe(true);
   });
 
   describe('the logout (1a; UC 4.1, logout steps 2 and 3)', () => {

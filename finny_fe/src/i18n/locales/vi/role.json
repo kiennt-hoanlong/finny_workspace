@@ -126,12 +126,6 @@
       "notice": "Bật ô ở hàng {{modules}} gửi ngay thông báo kiểm soát cho Tổng giám đốc của mọi pháp nhân",
       "noticeDetail": "Lần đổi này vào báo cáo cuối tháng."
     },
-    "leave": {
-      "title": "Thay đổi chưa lưu sẽ mất. Vẫn rời đi?",
-      "description": "Có {{count}} ô quyền của vai trò {{role}} chưa lưu.",
-      "stay": "Ở lại",
-      "confirm": "Rời trang"
-    },
     "holdersOnly": "{{count}} người đang giữ"
   },
   "edit": {

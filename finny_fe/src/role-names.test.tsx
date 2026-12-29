@@ -116,7 +116,7 @@ const WORDS = {
     assignDone: 'Đã gán vai trò Kế toán trưởng cho Trưởng bộ phận QC tại Mindra',
     removeSubmit: 'Gỡ',
     removeDone: 'Đã gỡ vai trò Quản lý của Trưởng bộ phận QC tại Mindra',
-    leave: 'Có 1 ô quyền của vai trò Người lập phiếu chưa lưu.',
+    leave: 'Dữ liệu chưa lưu sẽ mất. Vẫn rời đi?',
     stay: 'Ở lại',
     preview: 'Lưu quyền của vai trò Người lập phiếu',
     deed: /Gán vai trò Kế toán trưởng/,
@@ -167,7 +167,7 @@ const WORDS = {
     assignDone: 'Assigned the role Chief accountant to Trưởng bộ phận QC at Mindra',
     removeSubmit: 'Remove',
     removeDone: 'Removed the role Manager of Trưởng bộ phận QC at Mindra',
-    leave: '1 permission cells of the role Requester are not saved.',
+    leave: 'Unsaved data will be lost. Leave anyway?',
     stay: 'Stay',
     preview: 'Save the permissions of the role Requester',
     deed: /Assign the role Chief accountant/,
@@ -408,7 +408,7 @@ describe.each(['vi', 'en'] as const)('the names of the roles on the screens in %
     expect(await screen.findByText(words.removeDone)).toBeInTheDocument();
   });
 
-  it('names the role whose cells are being saved, or left', async () => {
+  it('names the role whose cells are being saved, and asks before they are left', async () => {
     renderApp('/system/roles', locale);
     const grid = within(await screen.findByRole('table', { name: words.names.REQUESTER }));
     const [box] = grid.getAllByRole('checkbox').filter((each) => !each.hasAttribute('disabled'));

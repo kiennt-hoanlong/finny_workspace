@@ -419,7 +419,7 @@ describe('leaving a form with changes not saved (19 g)', () => {
   it('asks the server once when they leave (E28)', async () => {
     const { dialog, settle } = await editMatrix();
 
-    await userEvent.click(within(dialog).getByRole('button', { name: /^Rời/ }));
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Vẫn rời đi' }));
 
     expect(await screen.findByRole('heading', { name: 'Finny' })).toBeInTheDocument();
     await settle();
@@ -430,7 +430,7 @@ describe('leaving a form with changes not saved (19 g)', () => {
     const { dialog } = await editMatrix();
 
     endSession();
-    await userEvent.click(within(dialog).getByRole('button', { name: /^Rời/ }));
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Vẫn rời đi' }));
 
     await expectLogin(ENDED);
   });
