@@ -5,6 +5,7 @@ import {
   ECompanyRole,
   EEmployeeStatus,
   EEmployeeWarning,
+  EResignationReminder,
   EMPLOYEE_CODE_PATTERN,
   EMPLOYEE_DATE_MIN_YEAR,
   EPayrollRequestHint,
@@ -12,6 +13,7 @@ import {
   hasPermission,
   IApiFieldError,
   IEmployeeActions,
+  IResignationReminder,
   PERSONAL_TAX_CODE_PATTERN,
   RESIGNATION_WARNING_DAYS,
   SOCIAL_INSURANCE_NO_PATTERN,
@@ -111,14 +113,34 @@ export const checkHireDate = (
     ? [fieldError('hireDate', EApiErrorCode.HireAfterResignation, [resignationDate])]
     : [];
 
-/** What decides whether the account linked to a record may change (QT-43.7). */
+/**
+ * The roles that need a working record (QT-45.1 e): the last one of their holder keeps its account
+ * (QT-43.7 h). In the order a sentence lists them.
+ */
+export const WORKING_RECORD_ROLES = [
+  ECompanyRole.Accountant,
+  ECompanyRole.ChiefAccountant,
+  ECompanyRole.Cashier,
+  ECompanyRole.Hr,
+] as const satisfies readonly ECompanyRole[];
+
+/** What decides whether the account of a record may be linked, changed or removed (QT-43.7). */
 export interface ILinkState {
   status: EEmployeeStatus;
   resignationDate: string | null;
+  /** The record has an account now. */
+  isLinked: boolean;
   /** The linked account is not locked. */
   isAccountOpen: boolean;
-  hasPayrollAccountOrRequest: boolean;
+  hasPayrollAccount: boolean;
+  /** A payroll account request in any state, withdrawn and rejected ones included. */
+  hasPayrollRequest: boolean;
   hasPendingRequest: boolean;
+  /**
+   * The names of the `WORKING_RECORD_ROLES` the linked account holds, at any company, when this is
+   * its last working record; empty otherwise.
+   */
+  rolesOnLastRecord: string[];
   /**
    * The linked account heads a department marked "Là Bộ phận Nhân sự", at any company (QT-43.7 c):
    * with another account linked, that person could confirm their own record (QT-44.5 b).
@@ -126,39 +148,50 @@ export interface ILinkState {
   isHrHead: boolean;
 }
 
-/** 5i: why the linked account may not be removed or changed now; `null` when it may. */
+/**
+ * 5i: why the account may not be linked, changed or removed now; `null` when it may. Only the first
+ * reason is given, in the order (1) to (8) of 5i.
+ */
 export const checkLinkChange = (state: ILinkState): IApiFieldError | null => {
-  const refuse = (code: EApiErrorCode, mentions: string[] = []): IApiFieldError =>
-    fieldError('userId', code, mentions);
-  if (state.hasPendingRequest) {
-    return refuse(EApiErrorCode.EmployeeLinkHasPendingRequest);
-  }
-  if (state.status === EEmployeeStatus.Active && state.resignationDate !== null) {
-    return refuse(EApiErrorCode.EmployeeLinkHasResignation, [state.resignationDate]);
-  }
-  if (state.status === EEmployeeStatus.Resigned && state.isAccountOpen) {
-    return refuse(EApiErrorCode.EmployeeLinkAccountOpen);
-  }
-  if (state.status === EEmployeeStatus.Resigned && state.hasPayrollAccountOrRequest) {
-    return refuse(EApiErrorCode.EmployeeLinkHasPayroll);
-  }
-  return state.isHrHead ? refuse(EApiErrorCode.EmployeeLinkHrHead) : null;
+  const isResigned = state.status === EEmployeeStatus.Resigned;
+  const reasons: [boolean, EApiErrorCode, string[]?][] = [
+    [
+      !isResigned && state.resignationDate !== null,
+      EApiErrorCode.EmployeeLinkHasResignation,
+      [state.resignationDate ?? ''],
+    ],
+    [isResigned && !state.isLinked, EApiErrorCode.EmployeeLinkResignedUnlinked],
+    [isResigned && state.isAccountOpen, EApiErrorCode.EmployeeLinkAccountOpen],
+    [isResigned && state.hasPayrollAccount, EApiErrorCode.EmployeeLinkHasPayroll],
+    [isResigned && state.hasPayrollRequest, EApiErrorCode.EmployeeLinkHasPayrollRequest],
+    [state.isLinked && state.hasPendingRequest, EApiErrorCode.EmployeeLinkHasPendingRequest],
+    [
+      state.rolesOnLastRecord.length > 0,
+      EApiErrorCode.EmployeeLinkLastWorkingRecord,
+      state.rolesOnLastRecord,
+    ],
+    [state.isHrHead, EApiErrorCode.EmployeeLinkHrHead],
+  ];
+  const first = reasons.find(([applies]) => applies);
+  return first ? fieldError('userId', first[1], first[2] ?? []) : null;
 };
 
 export interface IDeletionFacts {
+  /** An entry, drafts and cancelled ones included, a payroll import or a balance names it. */
+  hasEntries: boolean;
   hasPayrollAccount: boolean;
   hasPayrollRequests: boolean;
   /** Codes of the records it is the manager of. */
   managedCodes: string[];
   /** Names of the departments it heads. */
   headedDepartments: string[];
+  /** The record has an account now. */
+  isLinked: boolean;
 }
 
-/**
- * X1b to X1e (QT-23.2): every reason the record cannot go, in that order. X1a (entries, vouchers,
- * balances) waits for the accounting modules.
- */
+/** X1a to X1f (QT-23.2): every reason the record cannot go, in that order. */
 export const checkDeletion = (facts: IDeletionFacts): IApiFieldError[] => [
+  ...(facts.hasEntries ? [fieldError('employee', EApiErrorCode.EmployeeHasEntries)] : []),
   ...(facts.hasPayrollAccount
     ? [fieldError('employee', EApiErrorCode.EmployeeHasPayrollAccount)]
     : []),
@@ -171,13 +204,42 @@ export const checkDeletion = (facts: IDeletionFacts): IApiFieldError[] => [
   ...(facts.headedDepartments.length > 0
     ? [fieldError('employee', EApiErrorCode.EmployeeIsDepartmentHead, facts.headedDepartments)]
     : []),
+  ...(facts.isLinked ? [fieldError('employee', EApiErrorCode.EmployeeIsLinked)] : []),
 ];
 
 /** A warning the caller has to accept before the save goes through. */
 export interface IEmployeeWarningAsked {
   code: EEmployeeWarning;
   mentions: string[];
+  /** For `RESIGNATION_REMINDERS`: every reminder, told at once. */
+  details?: IResignationReminder[];
 }
+
+/** What losing the person means to the company (step 2). */
+export interface IResignationImpact {
+  companyName: string;
+  /** Names of the departments they head there. */
+  headedDepartments: string[];
+  /** They hold the role there and no other active account does (QT-43.2c). */
+  isLastAdministrator: boolean;
+  isLastCeo: boolean;
+}
+
+/** Step 2: every reminder that applies, in the order of the specification. None blocks. */
+export const listResignationReminders = ({
+  companyName,
+  headedDepartments,
+  isLastAdministrator,
+  isLastCeo,
+}: IResignationImpact): IResignationReminder[] => [
+  ...(headedDepartments.length > 0
+    ? [{ code: EResignationReminder.DepartmentHead, mentions: headedDepartments }]
+    : []),
+  ...(isLastAdministrator
+    ? [{ code: EResignationReminder.LastAdministrator, mentions: [companyName] }]
+    : []),
+  ...(isLastCeo ? [{ code: EResignationReminder.LastCeo, mentions: [companyName] }] : []),
+];
 
 export interface IResignationCheck {
   code: string;
@@ -186,12 +248,14 @@ export interface IResignationCheck {
   linkedUserName: string | null;
   date: string;
   today: string;
+  /** Of step 2, all in one question. */
+  reminders: IResignationReminder[];
   acknowledged: readonly string[];
 }
 
 /**
- * Recording or changing a last working day: N1a and 5k refuse it; N1c and step 3 ask first, one
- * question at a time, the far date before the one about today.
+ * Recording or changing a last working day: 5k and N1a refuse it; then it asks, one question at a
+ * time: the far date (N1c), the reminders of step 2, and last the one about today (step 3).
  */
 export const checkResignation = ({
   code,
@@ -199,6 +263,7 @@ export const checkResignation = ({
   linkedUserName,
   date,
   today,
+  reminders,
   acknowledged,
 }: IResignationCheck): { errors: IApiFieldError[]; warning: IEmployeeWarningAsked | null } => {
   if (!isYearInRange(date, today)) {
@@ -210,6 +275,12 @@ export const checkResignation = ({
   const isFar = Math.abs(daysBetween(today, date)) > RESIGNATION_WARNING_DAYS;
   if (isFar && !acknowledged.includes(EEmployeeWarning.ResignationDateFar)) {
     return { errors: [], warning: { code: EEmployeeWarning.ResignationDateFar, mentions: [date] } };
+  }
+  if (reminders.length > 0 && !acknowledged.includes(EEmployeeWarning.ResignationReminders)) {
+    return {
+      errors: [],
+      warning: { code: EEmployeeWarning.ResignationReminders, mentions: [], details: reminders },
+    };
   }
   if (date <= today && !acknowledged.includes(EEmployeeWarning.ResignationTakesEffect)) {
     const mentions = [
@@ -223,6 +294,7 @@ export const checkResignation = ({
 };
 
 export interface IRehireCheck {
+  code: string;
   resignationDate: string;
   /** The personal numbers were erased (QT-21b). */
   isErased: boolean;
@@ -230,20 +302,28 @@ export interface IRehireCheck {
   isResignationMistaken: boolean;
   citizenId: string | null;
   today: string;
+  acknowledged: readonly string[];
 }
 
 /**
  * "Làm việc lại" and "Sửa ngày làm việc lại": L1a, 5k and QT-21b f. A day that is today or past, or a
- * resignation marked as a mistake, brings the record back at once (QT-23.4 d, QT-23.4a b).
+ * resignation marked as a mistake, brings the record back at once (QT-23.4 d, QT-23.4a b); for such
+ * a day it asks first (step 2).
  */
 export const checkRehire = ({
+  code,
   resignationDate,
   isErased,
   date,
   isResignationMistaken,
   citizenId,
   today,
-}: IRehireCheck): { errors: IApiFieldError[]; isImmediate: boolean } => {
+  acknowledged,
+}: IRehireCheck): {
+  errors: IApiFieldError[];
+  warning: IEmployeeWarningAsked | null;
+  isImmediate: boolean;
+} => {
   const errors: IApiFieldError[] = [];
   if (!isResignationMistaken) {
     if (date === null) {
@@ -259,7 +339,14 @@ export const checkRehire = ({
   } else if (isErased && !CITIZEN_ID_PATTERN.test(citizenId ?? '')) {
     errors.push(fieldError('citizenId', EApiErrorCode.CitizenIdInvalid));
   }
-  return { errors, isImmediate: isResignationMistaken || (date !== null && date <= today) };
+  const isBackNow = !isResignationMistaken && date !== null && date <= today;
+  const isAsked =
+    errors.length === 0 && isBackNow && !acknowledged.includes(EEmployeeWarning.RehireTakesEffect);
+  return {
+    errors,
+    warning: isAsked ? { code: EEmployeeWarning.RehireTakesEffect, mentions: [code] } : null,
+    isImmediate: isResignationMistaken || isBackNow,
+  };
 };
 
 /** What the caller may do at the record's company. */

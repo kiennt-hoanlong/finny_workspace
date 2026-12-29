@@ -41,6 +41,7 @@
     "code": "Department code",
     "name": "Department name",
     "parent": "Parent department",
+    "parentPlaceholder": "Choose a parent department",
     "head": "Head",
     "headPlaceholder": "Choose a head",
     "headHint": "Only people with a working employee record at {{company}} linked to a sign-in account",
@@ -59,6 +60,7 @@
       "headNotEmployed": "This person has no working employee record at this legal entity. Choose another head",
       "headNotLinked": "This person's record is not linked to a sign-in account. Link the account on the employee record first, or choose another head",
       "headLocked": "The account of {{name}} is locked. Choose someone else",
+      "headLeaving": "{{person}} has the resignation date {{date}} at {{place}}. Choose someone else",
       "headIsSelf": "You cannot make yourself the head of a department. Ask someone else who holds the HR role",
       "hrFlagTaken": "{{company}} already has a department marked as the HR department: {{code}}. Remove the mark from that department first"
     }

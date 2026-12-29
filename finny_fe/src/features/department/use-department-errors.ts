@@ -1,6 +1,7 @@
 import { useTranslation } from 'react-i18next';
 
 import { getFieldErrors, pickDrawnFieldErrors } from '@/lib';
+import { formatIsoAsVnDate } from '@mindra-ui';
 
 import { DEPARTMENT_DRAWN_ERRORS, getDepartmentSaveErrorKey } from './format';
 import { useDepartmentRemovedText } from './use-department-removed-text';
@@ -28,9 +29,18 @@ export const useDepartmentErrors = (form: TDepartmentFormApi, error: unknown) =>
       if (!message) return undefined;
       const mentions = getFieldErrors(error).find((entry) => entry.field === field)?.mentions ?? [];
       // 3b names the company and the code taken, 3f the company and the department that carries the
-      // mark; 3d names one person.
+      // mark; 3d names one person, and when leaving (QT-43.7 b) their last working day and company.
       const [company, code] = mentions;
-      return t(message, { field: label, name: mentions.join(', '), company, code });
+      const [person, day = '', place] = mentions;
+      return t(message, {
+        field: label,
+        name: mentions.join(', '),
+        company,
+        code,
+        person,
+        date: formatIsoAsVnDate(day),
+        place,
+      });
     },
     saveErrorText: removedText(error) ?? (saveErrorKey && t(saveErrorKey)),
   };

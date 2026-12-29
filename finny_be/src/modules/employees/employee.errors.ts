@@ -1,4 +1,4 @@
-import { EApiErrorCode } from '@finny/shared';
+import { EApiErrorCode, IApiErrorDetail } from '@finny/shared';
 import { HttpStatus } from '@nestjs/common';
 import { AppException } from '../../common/exceptions/app.exception';
 import { uniqueViolationFields } from '../../database/prisma-errors';
@@ -22,8 +22,11 @@ export const employeeRefusal = {
   stateChanged: () =>
     conflict(EApiErrorCode.EmployeeStateChanged, 'The record is no longer in a state for this'),
   /** A warning to accept first: send again with its code in `acknowledged`. */
-  warning: (code: EApiErrorCode, mentions: string[]) =>
-    conflict(code, 'Confirm the warning and send again', mentions),
+  warning: (code: EApiErrorCode, mentions: string[], details?: IApiErrorDetail[]) =>
+    new AppException(HttpStatus.CONFLICT, code, 'Confirm the warning and send again', {
+      mentions,
+      details,
+    }),
 } as const;
 
 /** Which unique index of the employees table refused a write, as the form names the field. */

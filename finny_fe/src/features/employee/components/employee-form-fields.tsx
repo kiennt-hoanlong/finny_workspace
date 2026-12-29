@@ -1,4 +1,4 @@
-import { EApiErrorCode, FINNY_ADOPTION_DATE } from '@finny/shared';
+import { EEmployeeStatus, FINNY_ADOPTION_DATE } from '@finny/shared';
 import { useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 
@@ -31,12 +31,6 @@ const FIELD_LABEL_KEYS: Readonly<Record<string, string>> = {
   managerId: 'form.manager',
 };
 
-/** 5i and 5m name a day, the others a code or a name. */
-const DAY_SENTENCES: ReadonlySet<string> = new Set([
-  `error.${EApiErrorCode.EmployeeLinkHasResignation}`,
-  `error.${EApiErrorCode.HireAfterResignation}`,
-]);
-
 const NUMBER_FIELDS = ['citizenId', 'personalTaxCode', 'socialInsuranceNo'] as const;
 
 interface IEmployeeFormFieldsProps {
@@ -51,8 +45,8 @@ interface IEmployeeFormFieldsProps {
 /**
  * The fields of Bảng 4.8 in the layout of Figma 739:101504; the fields Figma leaves out (account,
  * manager, tax code, social insurance) follow the record page 736:295904 (story question 4). A
- * prior leaver has a last working day in place of the account (QT-43.8). Each sentence of the backend
- * shows under its field.
+ * prior leaver has a last working day in place of the account (QT-43.8); a resigned record without an
+ * account shows no account box. Each sentence of the backend shows under its field.
  */
 export const EmployeeFormFields = ({
   form,
@@ -64,6 +58,9 @@ export const EmployeeFormFields = ({
   const { t } = useTranslation('employee');
   const isLinked = Boolean(useWatch({ control: form.control, name: 'userId' }));
   const isPriorLeaver = useWatch({ control: form.control, name: 'isPriorLeaver' });
+  // QT-43.7 g: a resigned record without an account gets none until it works again.
+  const isAccountOffered =
+    !isPriorLeaver && !(employee?.status === EEmployeeStatus.Resigned && !employee.user);
   const { errors } = form.formState;
   const errorOf = (field: keyof TEmployeeFormValues): string | null => {
     const label = t(FIELD_LABEL_KEYS[field] ?? `form.${field}`);
@@ -80,10 +77,7 @@ export const EmployeeFormFields = ({
     const [code, company] = found.mentions;
     return t(found.key, {
       label,
-      mention: (DAY_SENTENCES.has(found.key)
-        ? found.mentions.map(formatIsoAsVnDate)
-        : found.mentions
-      ).join(', '),
+      mention: found.mentions.join(', '),
       code,
       company,
       adoptionDate,
@@ -150,20 +144,21 @@ export const EmployeeFormFields = ({
         placeholder={isLinked ? t('form.fullNameFromUser') : t('form.fullNamePlaceholder')}
         readOnly={isLinked}
       />
-      {isPriorLeaver
-        ? null
-        : select(
+      {isAccountOffered
+        ? select(
             'userId',
             'form.user',
             users.map(({ id, name, email }) => ({ id, label: `${name} · ${email}` })),
             { none: t('form.userNone') },
-          )}
+          )
+        : null}
       {employee ? <EmployeePhoneField employee={employee} form={form} /> : null}
       {select(
         'departmentId',
         'form.department',
         options.departments.map(({ id, code, name }) => ({ id, label: `${code} · ${name}` })),
         {
+          none: t('form.departmentPlaceholder'),
           notes: [
             ...(employee ? [t('form.departmentNote')] : []),
             ...(options.departments.length === 0

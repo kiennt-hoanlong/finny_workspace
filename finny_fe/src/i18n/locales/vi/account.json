@@ -65,6 +65,7 @@
     "level": "Cấp",
     "type": "Loại tài khoản",
     "balanceNature": "Tính chất số dư",
+    "balanceNaturePlaceholder": "Chọn tính chất số dư",
     "tracking": "Chiều theo dõi",
     "trackingInherited": "Chiều thừa hưởng từ tài khoản cấp trên không tắt được",
     "isForeignMonetaryItem": "Khoản mục tiền tệ có gốc ngoại tệ",

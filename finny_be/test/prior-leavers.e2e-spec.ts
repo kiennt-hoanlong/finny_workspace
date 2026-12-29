@@ -630,7 +630,10 @@ describe('Records of prior leavers (e2e)', () => {
     });
 
     it('asks for it, and takes an account, after a return today (E41, E50)', async () => {
-      const reply = await rehire(id, { date: today });
+      const reply = await rehire(id, {
+        date: today,
+        acknowledged: [EApiErrorCode.RehireTakesEffect],
+      });
 
       expect(reply.data).toMatchObject({ status: 'ACTIVE', hireDate: today });
       await expectOrdinary();

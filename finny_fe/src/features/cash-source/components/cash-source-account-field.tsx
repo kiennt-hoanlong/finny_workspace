@@ -52,6 +52,7 @@ export const CashSourceAccountField = ({
         onBlur={onBlur}
         onValueChange={(next) => onChange(next ?? '')}
         options={accounts}
+        placeholder={t('field.accountPlaceholder')}
         value={value === '' ? null : value}
       />
       <FieldError>{errorText}</FieldError>

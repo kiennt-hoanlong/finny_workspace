@@ -41,7 +41,7 @@ export const ChiefAccountantField = ({
           isEmpty ? { disabled: true, value: '', 'aria-describedby': NOTE_ID } : selectProps
         }
       >
-        <SelectOption value="" />
+        <SelectOption value="">{t('form.chiefAccountantPlaceholder')}</SelectOption>
         {people.map(({ id, name }) => (
           <SelectOption key={id} value={id}>
             {name}

@@ -65,6 +65,7 @@
     "level": "Level",
     "type": "Account type",
     "balanceNature": "Balance",
+    "balanceNaturePlaceholder": "Choose a balance",
     "tracking": "Tracking",
     "trackingInherited": "Dimensions inherited from the parent account cannot be turned off",
     "isForeignMonetaryItem": "Foreign currency monetary item",
