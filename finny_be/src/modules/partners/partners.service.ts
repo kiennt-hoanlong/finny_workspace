@@ -11,6 +11,7 @@ import {
   EPartnerStatus,
   EPartnerTaxCodeProblem,
   ICodedRef,
+  IPartnerCodeCheck,
   IPartnerExportRow,
   IPartnerRevealedNumbers,
   IPartnerSaveMergeSuggestion,
@@ -482,6 +483,14 @@ export class PartnersService {
         }
       }
     }
+  }
+
+  /**
+   * Whether `code` is taken (QT-01), to tell a user early. It holds the code for nobody: `create`
+   * and the choice for an import row check it again in the transaction that writes the partner.
+   */
+  async checkCode(code: string): Promise<IPartnerCodeCheck> {
+    return { code, isTaken: await isPartnerCodeTaken(this.prisma, code) };
   }
 
   /**

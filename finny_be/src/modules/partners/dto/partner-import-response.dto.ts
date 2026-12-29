@@ -10,6 +10,7 @@ import {
   IPartnerDuplicateSuggestion,
   IPartnerImportRow,
   IPartnerImportRowReasonDetail,
+  IResolvedPartnerImportRow,
 } from '@finny/shared';
 import { ApiProperty } from '@nestjs/swagger';
 import { CodedRefResponseDto } from '../../../common/swagger/coded-ref-response.dto';
@@ -184,6 +185,20 @@ export class PartnerImportRowResponseDto implements IPartnerImportRow {
     description: 'A row waiting: the partners it may duplicate. Empty for the other rows.',
   })
   suggestions!: PartnerDuplicateSuggestionResponseDto[];
+}
+
+export class ResolvedPartnerImportRowResponseDto
+  extends PartnerImportRowResponseDto
+  implements IResolvedPartnerImportRow
+{
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description:
+      'USE_EXISTING: the name of the row, added as an alias of the partner; `null` when the ' +
+      'partner carries that name already, and for the other choices.',
+  })
+  savedAlias!: string | null;
 }
 
 export class PartnerImportPendingRowResponseDto

@@ -1,5 +1,6 @@
 import { EAuditModule, EPermissionAction } from '@finny/shared';
 import {
+  IPartnerCodeCheck,
   IPartnerCompanyBalance,
   IPartnerDuplicateSuggestion,
   IPartnerExportRow,
@@ -31,6 +32,10 @@ import { ApiEnvelope, ApiErrors } from '../../common/swagger/api-envelope.decora
 import { AddPartnerAliasDto } from './dto/add-partner-alias.dto';
 import { CreatePartnerDto } from './dto/create-partner.dto';
 import { FindPartnerDuplicatesDto } from './dto/find-partner-duplicates.dto';
+import {
+  PartnerCodeCheckQueryDto,
+  PartnerCodeCheckResponseDto,
+} from './dto/partner-code-check.dto';
 import { PartnerExportRowResponseDto } from './dto/partner-export-row-response.dto';
 import { PartnerDuplicateSuggestionResponseDto } from './dto/partner-import-response.dto';
 import { PartnerCompanyBalanceResponseDto } from './dto/partner-merge-suggestion-response.dto';
@@ -80,6 +85,18 @@ export class PartnersController {
     @CurrentUser() user: IAuthUser,
   ): Promise<PaginatedResult<IPartnerListItemView>> {
     return this.partnersService.findAll(query, user);
+  }
+
+  /**
+   * Whether a code is taken, asked before a partner is added with it: by the "Thêm đối tác" form
+   * (UC 4.2 5c), and for a row waiting for a choice (UC 4.6 6c). Above `:id`, which would read
+   * the path as an id.
+   */
+  @ApiEnvelope(PartnerCodeCheckResponseDto)
+  @RequirePermission(EAuditModule.Fin03, EPermissionAction.Create)
+  @Get('code-check')
+  checkCode(@Query() { code }: PartnerCodeCheckQueryDto): Promise<IPartnerCodeCheck> {
+    return this.partnersService.checkCode(code);
   }
 
   @ApiEnvelope(PartnerResponseDto)

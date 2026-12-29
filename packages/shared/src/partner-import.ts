@@ -298,6 +298,15 @@ export type TResolvePartnerImportRowInput =
       reason: string;
     };
 
+/**
+ * What `POST /partner-import-rows/:id/resolve` answers: the row decided, and what "Dùng đối tác
+ * này" kept of it for the partner, for the message after it (QT-22 b).
+ */
+export interface IResolvedPartnerImportRow extends IPartnerImportRow {
+  /** The name of the row, added as an alias; `null` when the partner carries that name already. */
+  savedAlias: string | null;
+}
+
 /** The form in which a word of a cell is compared: "Tổ  chức" and "to chuc" are the same word. */
 export const foldPartnerImportWord = foldSearchText;
 

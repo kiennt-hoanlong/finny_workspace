@@ -5,6 +5,7 @@ import {
   EPartnerSource,
   FOREIGN_BANK_CODE,
   IPartnerImportRowReasonDetail,
+  normalizePartnerCode,
   TPartnerImportCells,
 } from '@finny/shared';
 import { HttpStatus } from '@nestjs/common';
@@ -104,6 +105,29 @@ export const importRowDecidedError = (): AppException =>
     EApiErrorCode.PartnerImportRowDecided,
     'The row no longer waits for a choice',
   );
+
+/** UC 4.6 6c: the code of the row is taken, so its partner is not added and the row still waits. */
+const importRowCodeTakenError = (code: string): AppException =>
+  new AppException(
+    HttpStatus.CONFLICT,
+    EApiErrorCode.PartnerCodeTaken,
+    `Partner code ${code} is already in use`,
+    { mentions: [code] },
+  );
+
+/**
+ * UC 4.6 6c, before "Không phải, tạo mới" adds the partner of a row: the code the row came with
+ * must still be free (QT-01). No other code is given in its place. A row without a code passes.
+ */
+export const assertRowCodeFree = async (
+  tx: Prisma.TransactionClient,
+  cells: TPartnerImportCells,
+): Promise<void> => {
+  const code = normalizePartnerCode(cells[EPartnerImportColumn.Code] ?? '');
+  if (code !== '' && (await isPartnerCodeTaken(tx, code))) {
+    throw importRowCodeTakenError(code);
+  }
+};
 
 /** The banks and groups a row names, read in the transaction that checks it. */
 export const loadCatalogues = async (

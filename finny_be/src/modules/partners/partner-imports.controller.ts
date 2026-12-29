@@ -1,5 +1,5 @@
 import { EAuditModule, EPermissionAction } from '@finny/shared';
-import { IPartnerImportRow } from '@finny/shared';
+import { IPartnerImportRow, IResolvedPartnerImportRow } from '@finny/shared';
 import { Req } from '@nestjs/common';
 import { UseGuards } from '@nestjs/common';
 import {
@@ -31,6 +31,7 @@ import {
   PartnerImportPendingRowResponseDto,
   PartnerImportResponseDto,
   PartnerImportRowResponseDto,
+  ResolvedPartnerImportRowResponseDto,
 } from './dto/partner-import-response.dto';
 import { ResolvePartnerImportRowDto } from './dto/resolve-partner-import-row.dto';
 import {
@@ -150,10 +151,11 @@ export class PartnerImportRowsController {
   }
 
   /**
-   * Answers with the row decided. 409 when it no longer waits, or its partner is inactive.
+   * Answers with the row decided. 409 when it no longer waits, or its partner is inactive. Also
+   * when "Không phải, tạo mới" finds the code of the row taken: the row then still waits (6c).
    * `reactivate` also needs the Delete cell: only that cell makes a partner active again (QT-22 g).
    */
-  @ApiEnvelope(PartnerImportRowResponseDto)
+  @ApiEnvelope(ResolvedPartnerImportRowResponseDto)
   @ApiErrors(HttpStatus.NOT_FOUND, HttpStatus.CONFLICT)
   @HttpCode(HttpStatus.OK)
   @RequirePermission(EAuditModule.Fin03, EPermissionAction.Create)
@@ -164,7 +166,7 @@ export class PartnerImportRowsController {
     @CurrentUser() actor: IAuthUser,
     @Req() request: TPartnerAccessRequest,
     @AuditContext() context: IAuditContext,
-  ): Promise<IPartnerImportRow> {
+  ): Promise<IResolvedPartnerImportRow> {
     if (dto.reactivate === true) {
       await this.access.assert(request, actor, EPermissionAction.Delete);
     }

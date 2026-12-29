@@ -311,6 +311,21 @@ export interface ISavedPartner extends IPartner {
 }
 
 /**
+ * What `GET /partners/code-check?code=` answers, asked before a partner is added: by the form, so
+ * that a taken code is told before the checks that come after it (FIN-03 UC 4.2 5c), and for a row
+ * waiting for a choice (UC 4.6 6c). Nothing is kept for whoever asks: the save checks again.
+ */
+export interface IPartnerCodeCheck {
+  /** The code asked about, in its stored form. */
+  code: string;
+  /**
+   * QT-01: a partner carries the code, a merged or a deleted one included, or carried it before a
+   * code change.
+   */
+  isTaken: boolean;
+}
+
+/**
  * Why a partner is in the result of a search although none of the fields the list shows holds the
  * words (FIN-03 UC 4.1 bước 3, 3b, 3c). The list writes one line per match under the partner.
  */

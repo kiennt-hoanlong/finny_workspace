@@ -280,7 +280,7 @@ export const EApiErrorCode = {
   PayrollOwnerLocked: 'PAYROLL_OWNER_LOCKED',
 
   // FIN-03 partner directory.
-  /** Another partner already has this code. */
+  /** Another partner already has this code. `mentions`: the code, for a row of an import. */
   PartnerCodeTaken: 'PARTNER_CODE_TAKEN',
   /** `internalCompanyId` names a company that does not exist or is inactive (QT-06). */
   PartnerCompanyUnavailable: 'PARTNER_COMPANY_UNAVAILABLE',

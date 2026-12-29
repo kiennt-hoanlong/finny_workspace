@@ -89,6 +89,7 @@ import {
   IPartnerSaveMergeSuggestion,
   IPartnerSearchMatch,
   IRecordHistoryEntry,
+  IResolvedPartnerImportRow,
   ISavedPartner,
   ISessionReviewFilters,
   ITemporaryPasswordIssue,
@@ -777,6 +778,11 @@ export const partnerImportRowSchema = z.strictObject({
   isCodeAssigned: z.boolean(),
   suggestions: z.array(partnerDuplicateSuggestionSchema),
 }) satisfies z.ZodType<IPartnerImportRow>;
+
+/** What the choice for a row waiting answers. */
+export const resolvedPartnerImportRowSchema = partnerImportRowSchema.extend({
+  savedAlias: z.string().nullable(),
+}) satisfies z.ZodType<IResolvedPartnerImportRow>;
 
 export const partnerImportPendingRowSchema = partnerImportRowSchema.extend({
   import: partnerImportSchema.pick({
