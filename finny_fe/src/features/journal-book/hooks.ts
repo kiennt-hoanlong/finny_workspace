@@ -14,6 +14,7 @@ import {
   journalEntryListOptions,
   ledgerIntegrityOptions,
   misaExportListOptions,
+  misaNewPartnersOptions,
 } from './queries';
 
 import type {
@@ -42,6 +43,10 @@ export const useJournalEntryHistoryQuery = (id: string) => useQuery(journalEntry
 /** The exports already made, for "Các lần đã xuất sang MISA". */
 export const useMisaExportListQuery = (query: IMisaExportListQuery) =>
   useQuery({ ...misaExportListOptions(query), placeholderData: keepPreviousData });
+
+/** For the reminder of the export dialog. A company without a period has nothing to ask about. */
+export const useMisaNewPartnersQuery = (periodId: string) =>
+  useQuery(misaNewPartnersOptions(periodId));
 
 /** For the notice above every book: `data.openIncidents` is empty when the books are sound. */
 export const useLedgerIntegrityQuery = () => useQuery(ledgerIntegrityOptions());
@@ -98,7 +103,7 @@ const isJournalBehind = (error: Error): boolean =>
   );
 
 /**
- * "Xuất sang MISA": makes the export of a period. It resolves with the export: `entryCount` and
+ * "Xuất sang MISA": makes the export of a period. It resolves with the export: `lineCount` and
  * `fileName` for the toast, and what `useDownloadMisaExportMutation` takes to save its file. The
  * marks "Cần xuất lại" are read again, on the journal and on the pages of the entries; so are the
  * books when the export is refused because someone changed them meanwhile, and when no answer tells

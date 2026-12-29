@@ -74,13 +74,12 @@ export interface IMisaPeriodAsk {
   companyId: string;
   startDate: Date;
   endDate: Date;
-  isClosed: boolean;
 }
 
 /** The entries of a period in the MISA version, those closed or the others, in the order of the books. */
 export const findMisaPeriodIds = async (
   tx: Prisma.TransactionClient,
-  { companyId, startDate, endDate, isClosed }: IMisaPeriodAsk,
+  { companyId, startDate, endDate, isClosed }: IMisaPeriodAsk & { isClosed: boolean },
 ): Promise<string[]> => {
   const rows = await tx.$queryRaw<{ id: string }[]>`
     SELECT e."id" FROM ${MISA_BOOKS.entries} e
@@ -88,6 +87,22 @@ export const findMisaPeriodIds = async (
       AND e."isClosed" = ${isClosed}
     ORDER BY e."postingDate", e."entryNumberSeq", e."id"`;
   return rows.map(({ id }) => id);
+};
+
+/** The partners on the entries of a period in the MISA version, those closed and the others. */
+export const findMisaPeriodPartnerIds = async (
+  tx: Prisma.TransactionClient,
+  { companyId, startDate, endDate }: IMisaPeriodAsk,
+): Promise<string[]> => {
+  const partners = MISA_BOOKS.lines.map(
+    ({ name, counts }) => Prisma.sql`
+      SELECT x."partnerId" FROM ${MISA_BOOKS.entries} e
+      JOIN ${name} x ON x."journalEntryId" = e."id" AND ${counts}
+      WHERE e."companyId" = ${companyId} AND e."postingDate" BETWEEN ${startDate} AND ${endDate}
+        AND x."partnerId" IS NOT NULL`,
+  );
+  const rows = await tx.$queryRaw<{ partnerId: string }[]>`${Prisma.join(partners, ' UNION ')}`;
+  return rows.map(({ partnerId }) => partnerId);
 };
 
 export const booksSqlOf = (version: EBooksVersion | undefined): IBooksSql =>

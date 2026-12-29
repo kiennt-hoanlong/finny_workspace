@@ -78,9 +78,7 @@ describe('the file for MISA (FIN-02 QT-89 f, j, p)', () => {
 
   it('is named after the company, the period and the moment in Vietnam', () => {
     const at = new Date('2027-01-31T17:05:09Z');
-    expect(composeMisaFileName('HL', '2027-01-01', at)).toBe(
-      'HL-so-nhat-ky-chung-01-2027-20270201-000509.xlsx',
-    );
-    expect(composeMisaFileName('A/B 1', '2027-01-01', at)).toMatch(/^A_B_1-so-nhat-ky-chung-/);
+    expect(composeMisaFileName('HL', '2027-01-01', at)).toBe('HL-01-2027-20270201-0005.xlsx');
+    expect(composeMisaFileName('A/B 1', '2027-01-01', at)).toBe('A_B_1-01-2027-20270201-0005.xlsx');
   });
 });

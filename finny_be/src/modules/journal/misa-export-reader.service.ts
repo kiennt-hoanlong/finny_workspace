@@ -1,6 +1,7 @@
 import { IMisaExportInput } from '@finny/shared';
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
+import { vietnamDayStart } from '../../common/jobs/daily-time';
 import { fromDateColumn } from '../../database/date-column';
 import { PrismaService } from '../../database/prisma.service';
 import { journalEntryErrors } from './journal-entry.errors';
@@ -27,7 +28,7 @@ import {
 import { createMisaRulePicker, IMisaMappingRule } from './misa-mapping.rules';
 import { MisaRuleCatalogService } from './misa-rule-catalog.service';
 import { isInMisaVersion, readMisaMarks } from './misa-version.rules';
-import { findMisaPeriodIds } from './misa-version.sql';
+import { findMisaPeriodIds, findMisaPeriodPartnerIds } from './misa-version.sql';
 import { inOrderOf, uniqueIds } from './unique-ids';
 
 type TTx = Prisma.TransactionClient;
@@ -49,9 +50,18 @@ export interface IMisaExportReading {
   rules: IMisaMappingRule[];
 }
 
+const PERIOD_SELECT = {
+  id: true,
+  startDate: true,
+  endDate: true,
+  company: { select: { code: true, ledgerState: { select: { lastMisaExportNo: true } } } },
+} satisfies Prisma.AccountingPeriodSelect;
+
+type TPeriodRow = Prisma.AccountingPeriodGetPayload<{ select: typeof PERIOD_SELECT }>;
+
 interface IPeriodAsk {
   companyId: string;
-  period: { id: string; startDate: Date; endDate: Date };
+  period: Pick<TPeriodRow, 'id' | 'startDate' | 'endDate'>;
 }
 
 interface IPeriodBooks {
@@ -83,23 +93,33 @@ export class MisaExportReaderService {
     return readLedgerSnapshot(this.prisma, (tx) => this.readInside(tx, companyId, input));
   }
 
+  /**
+   * QT-89, "Đối tác mới": whether an entry of the period names a partner added to Finny since the
+   * period began, which MISA has to get before the file. Closed or not, every entry of the MISA
+   * version counts; a merged partner counts as the one kept, whose code the file gives.
+   */
+  hasNewPartners(companyId: string, periodId: string): Promise<boolean> {
+    return readLedgerSnapshot(this.prisma, async (tx) => {
+      const { startDate, endDate } = await this.readPeriod(tx, companyId, periodId);
+      const ids = await findMisaPeriodPartnerIds(tx, { companyId, startDate, endDate });
+      const addedSince = { createdAt: { gte: vietnamDayStart(fromDateColumn(startDate)) } };
+      const found = await tx.partner.findFirst({
+        where: {
+          id: { in: ids },
+          OR: [{ mergedIntoId: null, ...addedSince }, { mergedInto: addedSince }],
+        },
+        select: { id: true },
+      });
+      return found !== null;
+    });
+  }
+
   private async readInside(
     tx: TTx,
     companyId: string,
     { periodId, onlyNew }: IMisaExportInput,
   ): Promise<IMisaExportReading> {
-    const period = await tx.accountingPeriod.findFirst({
-      where: { id: periodId, companyId },
-      select: {
-        id: true,
-        startDate: true,
-        endDate: true,
-        company: { select: { code: true, ledgerState: { select: { lastMisaExportNo: true } } } },
-      },
-    });
-    if (period === null) {
-      throw journalEntryErrors.rejected('periodId: no such period at the working company');
-    }
+    const period = await this.readPeriod(tx, companyId, periodId);
     const { entries, gone, earlier, ...books } = await this.readBooks(tx, { companyId, period });
     const rules = await this.mapping.readRules(tx, companyId);
     const chart = await this.scope.readChart(tx, companyId);
@@ -124,6 +144,17 @@ export class MisaExportReaderService {
       ...books,
       rules,
     };
+  }
+
+  private async readPeriod(tx: TTx, companyId: string, periodId: string): Promise<TPeriodRow> {
+    const period = await tx.accountingPeriod.findFirst({
+      where: { id: periodId, companyId },
+      select: PERIOD_SELECT,
+    });
+    if (period === null) {
+      throw journalEntryErrors.rejected('periodId: no such period at the working company');
+    }
+    return period;
   }
 
   /**

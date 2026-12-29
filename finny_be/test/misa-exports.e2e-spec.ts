@@ -38,6 +38,7 @@ import {
   storeEvidence,
 } from './support/journal-books';
 import { savedJournalEntrySchema } from './support/journal-schemas';
+import { mergeThroughSuggestion } from './support/merge';
 import { misaClosingApi } from './support/misa-closings';
 import {
   addMisaRule,
@@ -46,6 +47,7 @@ import {
   misaBlockedSchema,
   misaExportCheckSchema,
   misaExportSchema,
+  misaNewPartnersSchema,
 } from './support/misa-exports';
 import { editOf, misaEntryDetailSchema, misaVersionApi, readOf } from './support/misa-version';
 
@@ -280,7 +282,8 @@ describe('Export of the general journal to MISA (e2e)', () => {
       // Posted after the closing: not for this file.
       await post(serviceLines(9_000_000));
 
-      expect(await check()).toEqual({ entryCount: 20, lineCount: 21, blockers: [], notices: [] });
+      // One entry of three lines and nineteen of two: 21 rows, a debit against a credit on each.
+      expect(await check()).toEqual({ entryCount: 20, lineCount: 41, blockers: [], notices: [] });
       expect(await countFiles()).toBe(0);
       const made = await exportAs(chief);
 
@@ -289,15 +292,16 @@ describe('Export of the general journal to MISA (e2e)', () => {
         periodId: books.january.id,
         onlyNew: false,
         entryCount: 20,
-        lineCount: 21,
+        lineCount: 41,
         manualEntryCount: 0,
         exportedBy: { id: chief.userId },
       });
       expect(made.fileName).toMatch(
-        new RegExp(`^${books.company.code}-so-nhat-ky-chung-01-2027-\\d{8}-\\d{6}\\.xlsx$`),
+        new RegExp(`^${books.company.code}-01-2027-\\d{8}-\\d{4}\\.xlsx$`),
       );
       const { names, main } = await readFile(made);
       expect(names).toEqual([MAIN]);
+      expect(main).toHaveLength(21);
       expect(new Set(main.map((row) => row[COLUMN.entryNumber])).size).toBe(20);
       // A number, a day and a code are what they are, not texts that look like them.
       expect(main.slice(0, 2)).toEqual([
@@ -436,6 +440,31 @@ describe('Export of the general journal to MISA (e2e)', () => {
       expect(main[0]?.[COLUMN.creditPartner]).toBe(books.partners.minhAn.code);
     });
 
+    it('writes the last partner kept when one merge follows another (FIN-03 QT-37)', async () => {
+      const { songHong, minhAn } = books.partners;
+      const last = await app.prisma.partner.create({
+        data: {
+          code: 'DT00125',
+          name: 'Công ty Hải Vân',
+          isSupplier: true,
+          createdById: chief.userId,
+          updatedById: chief.userId,
+        },
+      });
+      await post(serviceLines(1_000_000));
+      await mergeThroughSuggestion(app, minhAn, songHong);
+      await post([
+        lineOf(books.accounts.expense, { debit: 2_000_000 }),
+        lineOf(books.accounts.payable, { credit: 2_000_000 }, { partnerId: minhAn.id }),
+      ]);
+      await mergeThroughSuggestion(app, last, minhAn);
+      await closeAll();
+
+      const { main } = await readFile(await exportAs(chief));
+
+      expect(main.map((row) => row[COLUMN.creditPartner])).toEqual([last.code, last.code]);
+    });
+
     it('only warns about a catch-up period (11e)', async () => {
       const year = await app.prisma.fiscalYear.create({
         data: {
@@ -465,11 +494,133 @@ describe('Export of the general journal to MISA (e2e)', () => {
 
       expect(await check(input)).toEqual({
         entryCount: 1,
-        lineCount: 1,
+        lineCount: 2,
         blockers: [],
         notices: [{ code: EMisaExportNoticeCode.CatchUpPeriod }],
       });
       expect((await exportAs(chief, input)).exportNo).toBe(1);
+    });
+  });
+
+  describe('the reminder of new partners (UC 4.7 step 11, QT-89)', () => {
+    /** The first moment of 01/01/2027 in Viet Nam, and the one before. */
+    const JANUARY = '2026-12-31T17:00:00.000Z';
+    const BEFORE_JANUARY = '2026-12-31T16:59:59.999Z';
+
+    const setAdded = ({ id }: { id: string }, createdAt: string) =>
+      app.prisma.partner.update({ where: { id }, data: { createdAt } });
+    const linesOf = ({ id }: { id: string }) => [
+      lineOf(books.accounts.expense, { debit: 1_000_000 }),
+      lineOf(books.accounts.payable, { credit: 1_000_000 }, { partnerId: id }),
+    ];
+    const isReminded = async (periodId = books.january.id, clerk = chief): Promise<boolean> => {
+      const reply = await misaApi(app, clerk).findNewPartners(periodId);
+      expect(reply.status).toBe(200);
+      return misaNewPartnersSchema.parse(reply.data).hasNewPartners;
+    };
+
+    beforeEach(async () => {
+      await setAdded(books.partners.songHong, BEFORE_JANUARY);
+      await setAdded(books.partners.minhAn, '2027-01-15T03:00:00.000Z');
+    });
+
+    it('is due to a partner added since the period began that an entry of it names', async () => {
+      const { songHong, minhAn } = books.partners;
+      await post(linesOf(songHong), { postingDate: '2027-01-31' });
+      // Added in January, and on no entry of January.
+      await post(linesOf(minhAn), { postingDate: '2027-02-01' });
+      expect(await isReminded()).toBe(false);
+      expect(await isReminded(books.february.id)).toBe(false);
+
+      // Added after the period, for an entry of its last day, not closed yet.
+      await setAdded(minhAn, '2027-02-05T03:00:00.000Z');
+      const entry = await post(linesOf(minhAn), { postingDate: '2027-01-31' });
+      expect(await isReminded()).toBe(true);
+      expect(await isReminded(books.february.id)).toBe(true);
+      await setAdded(minhAn, JANUARY);
+      expect(await isReminded()).toBe(true);
+      await setAdded(minhAn, BEFORE_JANUARY);
+      expect(await isReminded()).toBe(false);
+
+      await setAdded(minhAn, JANUARY);
+      await closeAll();
+      expect(await isReminded()).toBe(true);
+      await cancel(entry);
+      expect(await isReminded()).toBe(false);
+    });
+
+    it('goes by the partner an entry has in the MISA version', async () => {
+      const { songHong, minhAn } = books.partners;
+      const entry = await post(linesOf(minhAn));
+      const [expense, payable] = entry.lines;
+      const editPartner = ({ id }: { id: string }) =>
+        editInMisa(entry, {
+          lines: [
+            lineOf(books.accounts.expense, { debit: 1_000_000 }, { id: expense?.id }),
+            lineOf(
+              books.accounts.payable,
+              { credit: 1_000_000 },
+              { id: payable?.id, partnerId: id },
+            ),
+          ],
+        });
+      expect(await isReminded()).toBe(true);
+
+      await editPartner(songHong);
+      expect(await isReminded()).toBe(false);
+      await setAdded(songHong, JANUARY);
+      await setAdded(minhAn, BEFORE_JANUARY);
+      expect(await isReminded()).toBe(true);
+    });
+
+    it('takes a merged partner for the one kept, whose code the file gives', async () => {
+      const { songHong, minhAn } = books.partners;
+      const merge = (merged: { id: string }, kept: { id: string } | null) =>
+        app.prisma.partner.update({
+          where: { id: merged.id },
+          data: { status: kept ? 'MERGED' : 'ACTIVE', mergedIntoId: kept?.id ?? null },
+        });
+      await post(linesOf(minhAn));
+      await merge(minhAn, songHong);
+      expect(await isReminded()).toBe(false);
+
+      await merge(minhAn, null);
+      await cancel(await post(linesOf(minhAn)));
+      await setAdded(minhAn, BEFORE_JANUARY);
+      expect(await isReminded()).toBe(false);
+      await setAdded(songHong, JANUARY);
+      await merge(minhAn, songHong);
+      expect(await isReminded()).toBe(true);
+    });
+
+    it('is about the books of the working company', async () => {
+      await post(linesOf(books.partners.minhAn));
+      const other = await createCompany(app);
+      const clerk = await registerClerk(app, other, CompanyRole.CHIEF_ACCOUNTANT, [View]);
+      const year = await app.prisma.fiscalYear.create({
+        data: {
+          companyId: other.id,
+          year: 2027,
+          startDate: day('2027-01-01'),
+          endDate: day('2027-12-31'),
+        },
+      });
+      const theirs = await app.prisma.accountingPeriod.create({
+        data: {
+          companyId: other.id,
+          fiscalYearId: year.id,
+          number: 1,
+          startDate: day('2027-01-01'),
+          endDate: day('2027-01-31'),
+        },
+      });
+
+      expect(await isReminded()).toBe(true);
+      expect(await isReminded(theirs.id, clerk)).toBe(false);
+      expect(await misaApi(app, clerk).findNewPartners(books.january.id)).toMatchObject({
+        status: 400,
+        code: EApiErrorCode.ValidationFailed,
+      });
     });
   });
 
@@ -544,7 +695,7 @@ describe('Export of the general journal to MISA (e2e)', () => {
 
       await closeAll();
       const made = await exportAs(chief, onlyNew);
-      expect(made).toMatchObject({ exportNo: 2, onlyNew: true, entryCount: 1, lineCount: 1 });
+      expect(made).toMatchObject({ exportNo: 2, onlyNew: true, entryCount: 1, lineCount: 2 });
       const { main, comparison } = await readFile(made);
       expect(main.map((row) => row[COLUMN.entryNumber])).toEqual([added.entryNumber]);
       expect(comparison).toEqual([[added.entryNumber, 'Mới']]);
@@ -923,10 +1074,11 @@ describe('Export of the general journal to MISA (e2e)', () => {
   });
 
   describe('who may export', () => {
-    /** The status of each route, in the order 4.9, 4.10, 4.11, 4.12. */
+    /** The status of each route: the reminder, then 4.9 to 4.12. */
     const tryAll = async (clerk: IClerk, exportId: string) => {
       const routes = misaApi(app, clerk);
       return [
+        (await routes.findNewPartners(january.periodId)).status,
         (await routes.check(january)).status,
         (await routes.create(january)).status,
         (await routes.list()).status,
@@ -943,11 +1095,11 @@ describe('Export of the general journal to MISA (e2e)', () => {
 
     it('asks for "Xuất dữ liệu" of FIN-02; "Xem" of FIN-02 is enough for the list', async () => {
       // The accountant of the books holds the cells of FIN-13 only.
-      expect(await tryAll(books.accountant, made.id)).toEqual([403, 403, 403, 403]);
+      expect(await tryAll(books.accountant, made.id)).toEqual([403, 403, 403, 403, 403]);
       await allow(app, CompanyRole.ACCOUNTANT, [[Fin02, View]]);
-      expect(await tryAll(books.accountant, made.id)).toEqual([403, 403, 200, 403]);
+      expect(await tryAll(books.accountant, made.id)).toEqual([403, 403, 403, 200, 403]);
       await allow(app, CompanyRole.ACCOUNTANT, [[Fin02, Export]]);
-      expect(await tryAll(books.accountant, made.id)).toEqual([200, 201, 200, 200]);
+      expect(await tryAll(books.accountant, made.id)).toEqual([200, 200, 201, 200, 200]);
     });
 
     it('asks for "Xem" of FIN-13 and for a role that sees pay (M-13), and logs the refusal', async () => {
@@ -960,19 +1112,19 @@ describe('Export of the general journal to MISA (e2e)', () => {
       const viewer = await registerClerk(app, books.company, CompanyRole.REPORT_VIEWER, [View]);
       await allow(app, CompanyRole.REPORT_VIEWER, cells);
 
-      expect(await tryAll(ceo, made.id)).toEqual([403, 403, 200, 403]);
-      expect(await tryAll(viewer, made.id)).toEqual([403, 403, 200, 403]);
+      expect(await tryAll(ceo, made.id)).toEqual([403, 403, 403, 200, 403]);
+      expect(await tryAll(viewer, made.id)).toEqual([403, 403, 403, 200, 403]);
       const refusals = await app.prisma.auditLog.count({
         where: { actorId: { in: [ceo.userId, viewer.userId] }, action: EAuditAction.Rejected },
       });
-      expect(refusals).toBe(6);
+      expect(refusals).toBe(8);
     });
 
     it('refuses an administrator at any company, whatever their other roles allow', async () => {
       const elsewhere = await createCompany(app);
       await grantRole(app, chief.userId, elsewhere.id, CompanyRole.COMPANY_ADMIN);
 
-      expect(await tryAll(chief, made.id)).toEqual([403, 403, 403, 403]);
+      expect(await tryAll(chief, made.id)).toEqual([403, 403, 403, 403, 403]);
     });
   });
 });

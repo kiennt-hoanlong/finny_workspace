@@ -31,7 +31,9 @@ const OPEN = 'Xuất sang MISA';
 const EXPORT = [EPermissionAction.View, EPermissionAction.Export].map((action) =>
   composePermissionCode(EAuditModule.Fin02, action),
 );
-const DONE = 'Đã xuất sang MISA. Kỳ 01/2027: 5 bút toán, tệp so-nhat-ky-chung-01-2027.xlsx';
+const DONE = 'Kỳ 01/2027: 12 dòng bút toán, tệp MDR-01-2027-20270128-1530.xlsx';
+const NEW_PARTNERS =
+  'Kỳ này có đối tác mới chưa có trên MISA. Hãy xuất danh bạ đối tác, nhập vào MISA trước, rồi mới nhập tệp này';
 const ONLY_NEW = 'Chỉ xuất bút toán chưa từng xuất sang MISA';
 const NO_ENTRIES =
   'Kỳ 01/2027 chưa có bút toán đã chốt để xuất. Hãy chốt version MISA của kỳ này hoặc chọn kỳ khác';
@@ -58,6 +60,19 @@ const recordRequests = (check?: IMisaExportCheck) => {
     }),
   );
   return { checked, made, keys };
+};
+
+/** Says that MISA has to get new partners of 01/2027 first, and keeps the periods asked about. */
+const answerNewPartners = () => {
+  const asked: (string | null)[] = [];
+  server.use(
+    http.get('*/misa-exports/new-partners', ({ request }) => {
+      const periodId = new URL(request.url).searchParams.get('periodId');
+      asked.push(periodId);
+      return HttpResponse.json({ hasNewPartners: periodId === 'ap-2027-01' });
+    }),
+  );
+  return asked;
 };
 
 /** Counts the reads of the journal, answered as `canExportMisa` says. */
@@ -143,20 +158,88 @@ describe('MisaExportButton', () => {
     expect(onlyNew).toHaveAccessibleDescription(
       'Bỏ đánh dấu thì xuất cả kỳ, gồm cả bút toán đã xuất trước đây',
     );
-    expect(
-      within(dialog).getByText(
-        'Hãy xuất danh bạ đối tác mới trong kỳ (FIN-03) và nhập vào MISA trước khi nhập tệp này',
-      ),
-    ).toBeInTheDocument();
 
     await user.click(within(dialog).getByRole('button', { name: 'Xuất' }));
 
     expect(await screen.findByText(DONE)).toBeInTheDocument();
+    expect(screen.getByText('Đã xuất sang MISA')).toBeInTheDocument();
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(checked).toEqual([{ periodId: 'ap-2027-01', onlyNew: false }]);
     expect(made).toEqual([{ periodId: 'ap-2027-01', onlyNew: false }]);
     expect(saved).toEqual([misaExportFixture.fileName]);
   });
+
+  it('reminds of the new partners MISA has to get first, and exports all the same (Figma 1823:71302)', async () => {
+    const user = userEvent.setup();
+    const asked = answerNewPartners();
+    const { made } = recordRequests();
+    recordSavedFiles();
+    renderButton();
+
+    await user.click(await screen.findByRole('button', { name: OPEN }));
+    expect(await screen.findByText(NEW_PARTNERS)).toBeInTheDocument();
+    const period = screen.getByRole('combobox', { name: 'Kỳ' });
+    expect(period).toHaveAccessibleDescription(NEW_PARTNERS);
+    expect(period).not.toHaveAttribute('aria-invalid');
+
+    await user.click(period);
+    await user.click(await screen.findByRole('option', { name: '12/2026' }));
+    await waitFor(() => expect(asked).toEqual(['ap-2027-01', 'ap-2026-12']));
+    expect(screen.queryByText(NEW_PARTNERS)).not.toBeInTheDocument();
+    await user.click(period);
+    await user.click(await screen.findByRole('option', { name: '01/2027' }));
+    expect(await screen.findByText(NEW_PARTNERS)).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Xuất' }));
+    expect(await screen.findByText(DONE)).toBeInTheDocument();
+    expect(made).toEqual([{ periodId: 'ap-2027-01', onlyNew: false }]);
+  });
+
+  it('reminds of nothing where there is nothing to export (11a)', async () => {
+    const user = userEvent.setup();
+    answerNewPartners();
+    recordRequests(misaExportCheckNoEntriesFixture);
+    renderButton();
+
+    await user.click(await screen.findByRole('button', { name: OPEN }));
+    await screen.findByText(NEW_PARTNERS);
+    await user.click(screen.getByRole('button', { name: 'Xuất' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(NO_ENTRIES);
+    expect(screen.queryByText(NEW_PARTNERS)).not.toBeInTheDocument();
+  });
+
+  it.each([
+    [
+      'Finny cannot be reached (MSG-CHUNG-35)',
+      HttpResponse.error(),
+      'Không kết nối được tới Finny. Hãy kiểm tra mạng rồi bấm Tải lại',
+    ],
+    [
+      'it failed unexpectedly (MSG-CHUNG-33)',
+      HttpResponse.json(
+        { code: EApiErrorCode.Internal, message: 'English', requestId: 'E20270128-0932' },
+        { status: 500 },
+      ),
+      'Hệ thống gặp lỗi, mã tra cứu E20270128-0932. Hãy thử lại hoặc gửi mã này cho quản trị viên',
+    ],
+  ])(
+    'says that it cannot tell about new partners, and asks again on "Tải lại": %s',
+    async (_, answer, sentence) => {
+      const user = userEvent.setup();
+      answerNewPartners();
+      server.use(http.get('*/misa-exports/new-partners', () => answer, { once: true }));
+      renderButton();
+
+      await user.click(await screen.findByRole('button', { name: OPEN }));
+      expect(await screen.findByText(sentence)).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Xuất' })).toBeEnabled();
+      await user.click(screen.getByRole('button', { name: 'Tải lại' }));
+
+      expect(await screen.findByText(NEW_PARTNERS)).toBeInTheDocument();
+      expect(screen.queryByText(sentence)).not.toBeInTheDocument();
+    },
+  );
 
   it('says under the period that none of its entries is closed, and makes nothing (11a)', async () => {
     const user = userEvent.setup();
@@ -298,6 +381,7 @@ describe('MisaExportButton', () => {
   it('asks a company without a period to choose one, and sends nothing', async () => {
     const user = userEvent.setup();
     const { checked } = recordRequests();
+    const asked = answerNewPartners();
     server.use(
       http.get('*/accounting/overview', () =>
         HttpResponse.json({ ...accountingOverviewFixture, periods: [], currentPeriodId: null }),
@@ -312,6 +396,7 @@ describe('MisaExportButton', () => {
 
     expect(await within(dialog).findByRole('alert')).toHaveTextContent('Chưa chọn kỳ. Hãy chọn kỳ');
     expect(checked).toEqual([]);
+    expect(asked).toEqual([]);
   });
 
   it('stays open until the export is made: closed before, its file would be lost', async () => {

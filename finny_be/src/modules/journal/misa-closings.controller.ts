@@ -12,7 +12,8 @@ import {
   MisaClosingResultResponseDto,
   MisaOpenEntryResponseDto,
 } from './dto/misa-closing-response.dto';
-import { CloseMisaPeriodDto, MisaOpenEntriesQueryDto } from './dto/misa-closing.dto';
+import { CloseMisaPeriodDto } from './dto/misa-closing.dto';
+import { MisaPeriodQueryDto } from './dto/misa-export.dto';
 import { MisaClosingService } from './misa-closing.service';
 
 const { Fin02 } = EAuditModule;
@@ -39,7 +40,7 @@ export class MisaClosingsController {
   @Get('open-entries')
   listOpen(
     @CurrentUser() user: IAuthUser,
-    @Query() { periodId }: MisaOpenEntriesQueryDto,
+    @Query() { periodId }: MisaPeriodQueryDto,
     @AuditContext() audit: IAuditContext,
     @RequestPath() path: string,
   ): Promise<IMisaOpenEntry[]> {
