@@ -9,6 +9,7 @@ import {
   checkCodeCharacters,
   checkDeletion,
   checkEmployeeFields,
+  checkHireDate,
   checkLinkChange,
   checkRehire,
   checkResignation,
@@ -44,6 +45,23 @@ describe('checkCodeCharacters (UC 4.8, 5b, MSG-CHUNG-19)', () => {
 
   it.each(['NV 99', 'NVĐ9', 'NV/9'])('refuses "%s" (R102)', (code) => {
     expect(codesOf(checkCodeCharacters(code))).toEqual(['code:EMPLOYEE_CODE_INVALID']);
+  });
+});
+
+describe('checkHireDate (UC 4.8, 5m)', () => {
+  it('refuses a hire date after the last working day and names that day (R107)', () => {
+    expect(checkHireDate('2027-01-21', '2027-01-20', TODAY)).toEqual([
+      { field: 'hireDate', code: 'HIRE_AFTER_RESIGNATION', mentions: ['2027-01-20'] },
+    ]);
+  });
+
+  it.each([
+    ['the last working day itself', '2027-01-20', '2027-01-20'],
+    ['no hire date', null, '2027-01-20'],
+    ['no last working day', '2027-01-21', null],
+    ['a year refused by 5k already', '2099-01-21', '2027-01-20'],
+  ])('says nothing of %s (E107)', (_case, hired, resigned) => {
+    expect(checkHireDate(hired, resigned, TODAY)).toEqual([]);
   });
 });
 

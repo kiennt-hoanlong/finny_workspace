@@ -247,6 +247,7 @@
     "EMPLOYEE_LINK_HAS_PAYROLL": "The login account of this record cannot change because the record resigned and has a payroll account. Keep the account",
     "EMPLOYEE_LINK_HAS_PENDING_REQUEST": "The sign-in account of this record cannot be changed because the record has a payroll account request awaiting confirmation. Please keep the sign-in account",
     "EMPLOYEE_LINK_HR_HEAD": "The sign-in account of this record cannot be changed because the record is linked to the account of the head of the HR department. Please keep the sign-in account",
+    "HIRE_AFTER_RESIGNATION": "The hire date is after the resignation date {{mention}}. Enter the hire date again",
     "RESIGNATION_BEFORE_HIRE": "The resignation date is before the hire date. Enter it again",
     "REHIRE_NOT_AFTER_RESIGNATION": "The rehire date is not after the resignation date {{mention}}. Enter a later date",
     "EMPLOYEE_HAS_PAYROLL_ACCOUNT": "The record has a payroll account, so it cannot be deleted. Record a resignation",

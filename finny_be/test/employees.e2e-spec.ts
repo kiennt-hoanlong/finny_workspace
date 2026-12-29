@@ -371,6 +371,25 @@ describe('Employee records (e2e)', () => {
       expect(await app.prisma.employee.count({ where: { code: 'NV99' } })).toBe(1);
     });
 
+    it('refuses a hire date after the last working day, not the day itself (R107, E107, 5m)', async () => {
+      const { id, readRecord, edit } = await openEdit();
+      await app.prisma.employee.update({
+        where: { id },
+        data: { resignationDate: new Date('2027-01-20') },
+      });
+
+      const refused = await edit({ hireDate: '2027-01-21' });
+
+      expect(refused.status).toBe(400);
+      expect(refused.body).toMatchObject({
+        fieldErrors: [
+          { field: 'hireDate', code: 'HIRE_AFTER_RESIGNATION', mentions: ['2027-01-20'] },
+        ],
+      });
+      expect((await readRecord()).hireDate).toEqual(new Date('2027-01-05'));
+      expect((await edit({ hireDate: '2027-01-20' })).status).toBe(200);
+    });
+
     it('offers no account linked to a record of this company, and those of another (H101, 5c)', async () => {
       const { salesHead, qcHead } = group.people;
       const { as } = await openEdit();

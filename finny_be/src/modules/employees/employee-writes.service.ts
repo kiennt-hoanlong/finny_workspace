@@ -32,6 +32,7 @@ import { employeeRefusal } from './employee.errors';
 import {
   checkCodeCharacters,
   checkEmployeeFields,
+  checkHireDate,
   checkLinkChange,
   TEmployeeField,
 } from './employee.rules';
@@ -218,6 +219,10 @@ export class EmployeeWritesService {
         );
         if (changed('code')) {
           errors.push(...checkCodeCharacters(next.code));
+        }
+        if (changed('hireDate')) {
+          const lastDay = toCalendarDate(current.resignationDate);
+          errors.push(...checkHireDate(next.hireDate, lastDay, today));
         }
         if (changed('managerId') && dto.managerId === id) {
           errors.push(fieldError('managerId', EApiErrorCode.EmployeeManagerSelf));

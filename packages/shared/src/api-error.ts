@@ -266,6 +266,8 @@ export const EApiErrorCode = {
   BankDocumentTypeInvalid: 'BANK_DOCUMENT_TYPE_INVALID',
   /** N1a: the resignation date is before the hire date. */
   ResignationBeforeHire: 'RESIGNATION_BEFORE_HIRE',
+  /** 5m: the hire date is after the resignation date. `mentions`: the resignation date. */
+  HireAfterResignation: 'HIRE_AFTER_RESIGNATION',
   /** L1a: the return date is not after the resignation date. `mentions`: that date. */
   RehireNotAfterResignation: 'REHIRE_NOT_AFTER_RESIGNATION',
   /** X1b: the record has a payroll account. */

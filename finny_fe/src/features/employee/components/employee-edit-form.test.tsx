@@ -209,6 +209,20 @@ describe('the edit form of a record (TASK-1461 to 1467)', () => {
     expect(screen.getByText(note)).toBeInTheDocument();
   });
 
+  it('names the last working day a hire date comes after (R107, 5m)', async () => {
+    answerSaves([{ field: 'hireDate', code: 'HIRE_AFTER_RESIGNATION', mentions: ['2026-11-30'] }]);
+    await renderDialog({
+      employee: { ...employeeDetailFixture, resignationDate: '2026-11-30' },
+    });
+    await save();
+
+    expect(
+      await screen.findByText(
+        'Ngày vào làm sau ngày nghỉ việc 30/11/2026. Hãy nhập lại ngày vào làm',
+      ),
+    ).toBeInTheDocument();
+  });
+
   describe('the personal numbers (QT-21a)', () => {
     const LABELS = ['Số CCCD', 'Mã số thuế cá nhân', 'Số sổ BHXH'];
 

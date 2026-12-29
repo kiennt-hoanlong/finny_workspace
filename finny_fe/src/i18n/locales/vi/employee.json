@@ -247,6 +247,7 @@
     "EMPLOYEE_LINK_HAS_PAYROLL": "Không đổi được tài khoản đăng nhập của hồ sơ này vì hồ sơ đã nghỉ việc và đã có tài khoản nhận lương. Hãy giữ nguyên tài khoản đăng nhập",
     "EMPLOYEE_LINK_HAS_PENDING_REQUEST": "Không đổi được tài khoản đăng nhập của hồ sơ này vì hồ sơ đang có đề nghị đổi tài khoản nhận lương chờ xác nhận. Hãy giữ nguyên tài khoản đăng nhập",
     "EMPLOYEE_LINK_HR_HEAD": "Không đổi được tài khoản đăng nhập của hồ sơ này vì hồ sơ đang nối với tài khoản của Trưởng bộ phận nhân sự. Hãy giữ nguyên tài khoản đăng nhập",
+    "HIRE_AFTER_RESIGNATION": "Ngày vào làm sau ngày nghỉ việc {{mention}}. Hãy nhập lại ngày vào làm",
     "RESIGNATION_BEFORE_HIRE": "Ngày nghỉ việc trước ngày vào làm. Hãy nhập lại ngày nghỉ việc",
     "REHIRE_NOT_AFTER_RESIGNATION": "Ngày làm việc lại không sau ngày nghỉ việc {{mention}}. Hãy nhập ngày sau ngày đó",
     "EMPLOYEE_HAS_PAYROLL_ACCOUNT": "Hồ sơ đã có tài khoản nhận lương nên không xóa được. Hãy ghi nhận nghỉ việc",

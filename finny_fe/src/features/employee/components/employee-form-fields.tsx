@@ -31,9 +31,10 @@ const FIELD_LABEL_KEYS: Readonly<Record<string, string>> = {
   managerId: 'form.manager',
 };
 
-/** 5i names a day, the others a code or a name. */
+/** 5i and 5m name a day, the others a code or a name. */
 const DAY_SENTENCES: ReadonlySet<string> = new Set([
   `error.${EApiErrorCode.EmployeeLinkHasResignation}`,
+  `error.${EApiErrorCode.HireAfterResignation}`,
 ]);
 
 const NUMBER_FIELDS = ['citizenId', 'personalTaxCode', 'socialInsuranceNo'] as const;

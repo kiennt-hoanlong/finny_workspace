@@ -98,6 +98,19 @@ export const checkCodeCharacters = (code: string): IApiFieldError[] =>
     ? []
     : [fieldError('code', EApiErrorCode.EmployeeCodeInvalid)];
 
+/**
+ * 5m: the hire date of a record is not after its last working day. A year already refused (5k) is
+ * not compared: one box, one sentence.
+ */
+export const checkHireDate = (
+  hireDate: string | null,
+  resignationDate: string | null,
+  today: string,
+): IApiFieldError[] =>
+  hireDate && resignationDate && hireDate > resignationDate && isYearInRange(hireDate, today)
+    ? [fieldError('hireDate', EApiErrorCode.HireAfterResignation, [resignationDate])]
+    : [];
+
 /** What decides whether the account linked to a record may change (QT-43.7). */
 export interface ILinkState {
   status: EEmployeeStatus;
