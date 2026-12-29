@@ -261,9 +261,12 @@ describe('a write of FIN-03 answered once its page was left (FIN-01 mục 6 dòn
     });
     await row.send();
     await waitFor(() => expect(held).toHaveLength(1));
+    const page = screen.getByRole('heading', { level: 1 });
 
     await leave(async () => router.navigate(-1));
-    await waitFor(() => expect(router.state.location.pathname).toBe(CATALOGS));
+    // The address changes a moment before the page goes: only then was it left.
+    await waitFor(() => expect(page).not.toBeInTheDocument());
+    expect(router.state.location.pathname).toBe(CATALOGS);
     answer();
 
     expect(await screen.findByText(row.said)).toBeInTheDocument();

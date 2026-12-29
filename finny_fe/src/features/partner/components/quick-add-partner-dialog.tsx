@@ -28,7 +28,8 @@ interface IQuickAddPartnerDialogProps {
   account: TPartnerLineAccount | null;
   /**
    * The partner to put on the line: the one added, or the one the user chose to use instead.
-   * Called once. The dialog may still ask about that partner after it.
+   * Called once. The dialog asks about that partner itself (QT-22 c, QT-33 d): do not call
+   * `usePartnerRoleQuestion().ask` for it, and keep the dialog until `onClose`.
    */
   onPick: (partner: IPartner) => void;
   /** "Hủy", or nothing more to ask: the caller takes the dialog away. */
@@ -37,8 +38,9 @@ interface IQuickAddPartnerDialogProps {
 
 /**
  * "Tạo nhanh đối tác" of design 4.4: a partner added from the box "Đối tác" of a voucher, without
- * leaving it. "Thêm" checks and asks what "Lưu" of the full form does (UC 4.2 bước 5). The dialog
- * is a form of its own: put it outside the form of the voucher.
+ * leaving it. "Thêm" checks and asks what "Lưu" of the full form does (UC 4.2 bước 5). Open it only
+ * for a user who may create partners, as `useWritePermission` tells (QT-19). The dialog is a form of
+ * its own: put it outside the form of the voucher.
  */
 export const QuickAddPartnerDialog = ({
   typedName,

@@ -10,15 +10,19 @@ import type {
   IPartner,
   IPartnerDuplicateSuggestion,
   IPartnerWithSavedAlias,
+  ISavedPartner,
 } from '@finny/shared';
+
+const savedPartnerFixture: ISavedPartner = { ...partnerFixture, createdMergeSuggestions: [] };
 
 /**
  * Answers the search for likely duplicates with `suggestions`, and keeps the body of every
- * search and of every `POST /partners`, which `created` answers.
+ * search and of every `POST /partners`, which `created` answers once `hold` is over.
  */
 export const answerPartners = (
   suggestions: IPartnerDuplicateSuggestion[] = [],
-  created: object = partnerFixture,
+  created: ISavedPartner = savedPartnerFixture,
+  hold?: Promise<void>,
 ) => {
   const requests = { searches: [] as unknown[], bodies: [] as unknown[] };
   server.use(
@@ -28,6 +32,7 @@ export const answerPartners = (
     }),
     http.post('*/partners', async ({ request }) => {
       requests.bodies.push(await request.json());
+      await hold;
       return HttpResponse.json(created, { status: 201 });
     }),
   );

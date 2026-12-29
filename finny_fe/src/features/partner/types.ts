@@ -97,7 +97,7 @@ export interface IUpdatePartnerCompanySettingVariables {
   input: TUpdatePartnerCompanySettingInput;
 }
 
-/** A "tư cách" of a partner (QT-05): a key of `role`. */
+/** A "tư cách" of a partner (QT-03): a key of `role`. */
 export type TPartnerRole = 'customer' | 'supplier';
 
 /**

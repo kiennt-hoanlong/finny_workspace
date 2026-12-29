@@ -39,11 +39,13 @@ const findMissingRole = (
 };
 
 /**
- * QT-33 d, for every partner put on a journal line (UC 4.4 4c): the box "Đối tác" offers partners
- * of any role, and one that lacks the role its account expects is asked about after it is on the
- * line. Only a user who holds the Update cell is asked; whatever they answer, the partner stays on
- * the line. Call `ask` once the partner is on the line, and show `PartnerRoleQuestion` with what
- * this hook returns. `onDone`: answered, nothing is asked any more.
+ * QT-33 d, for a partner picked from the list of the box "Đối tác" of a journal line (UC 4.4 4c):
+ * the box offers partners of any role, and one that lacks the role its account expects is asked
+ * about after it is on the line. `QuickAddPartnerDialog` asks about the partner used in it itself;
+ * nothing is asked about one just added, whose roles the user left as they wanted them. Only a user
+ * who holds the Update cell is asked; whatever they answer, the partner stays on the line. Call
+ * `ask` once the partner is on the line, and show `PartnerRoleQuestion` with what this hook returns.
+ * `onDone`: answered, nothing is asked any more.
  */
 export const usePartnerRoleQuestion = (onDone?: () => void) => {
   const toast = usePartnerToast();

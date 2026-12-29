@@ -1,14 +1,17 @@
 import {
   EAccountDueDateSource,
   EApiErrorCode,
+  EAuditModule,
   EAuditObjectType,
   ECompanyRole,
   EPermissionAction,
   WALK_IN_PARTNER_CODE,
 } from '@finny/shared';
-import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { Route, Routes } from 'react-router';
 
+import { useWritePermission } from '@/features/access';
 import {
   answerPartnerUpdates,
   fin03Cells,
@@ -20,7 +23,6 @@ import {
   stubModalDialogs,
 } from '@/test-utils';
 
-import { useWritePermission } from '../../access';
 import { usePartnerRoleQuestion } from '../use-partner-role-question';
 import { PartnerRoleQuestion } from './partner-role-question';
 
@@ -47,30 +49,35 @@ const customer: IPartner = {
   isSupplier: false,
 };
 const supplier: IPartner = { ...customer, isCustomer: false, isSupplier: true };
+const otherCustomer: IPartner = { ...customer, id: 'pt-4', code: 'KH-04' };
 
 const TITLE = 'Thêm tư cách Nhà cung cấp cho KH-03?';
 
 interface IPartnerBoxProps {
-  partner: IPartner;
+  partners: IPartner[];
   account: TPartnerLineAccount | null;
   onAsk: (isAsked: boolean) => void;
+  onDone: () => void;
 }
 
-/** The box "Đối tác" of a journal line: the partner is picked from its list. */
-const PartnerBox = ({ partner, account, onAsk }: IPartnerBoxProps) => {
-  const roleQuestion = usePartnerRoleQuestion();
-  const canUpdate = useWritePermission('FIN-03', Update);
+/** The box "Đối tác" of a journal line: a partner is picked from its list. */
+const PartnerBox = ({ partners, account, onAsk, onDone }: IPartnerBoxProps) => {
+  const roleQuestion = usePartnerRoleQuestion(onDone);
+  const canUpdate = useWritePermission(EAuditModule.Fin03, Update);
   return (
     <main>
       <p>{canUpdate ? 'may update' : 'may not update'}</p>
-      <button
-        type="button"
-        onClick={() => {
-          onAsk(roleQuestion.ask(partner, account));
-        }}
-      >
-        {partner.code}
-      </button>
+      {partners.map((partner) => (
+        <button
+          key={partner.id}
+          type="button"
+          onClick={() => {
+            onAsk(roleQuestion.ask(partner, account));
+          }}
+        >
+          {partner.code}
+        </button>
+      ))}
       <PartnerRoleQuestion roleQuestion={roleQuestion} />
     </main>
   );
@@ -84,12 +91,25 @@ const pickPartner = async (
 ) => {
   signInWith(fin03Cells(...actions));
   const onAsk = vi.fn<(isAsked: boolean) => void>();
-  renderWithProviders(<PartnerBox account={account} onAsk={onAsk} partner={partner} />, {
-    locale: 'vi',
-  });
+  const onDone = vi.fn<() => void>();
+  const box = (
+    <PartnerBox
+      account={account}
+      onAsk={onAsk}
+      onDone={onDone}
+      partners={[partner, otherCustomer]}
+    />
+  );
+  const { router } = renderWithProviders(
+    <Routes>
+      <Route element={box} path="new" />
+      <Route element={<main>elsewhere</main>} path="*" />
+    </Routes>,
+    { locale: 'vi', route: '/new' },
+  );
   if (actions.includes(Update)) await screen.findByText('may update');
   await userEvent.click(screen.getByRole('button', { name: partner.code }));
-  return onAsk;
+  return { onAsk, onDone, router };
 };
 
 beforeAll(stubModalDialogs);
@@ -119,7 +139,7 @@ describe('PartnerRoleQuestion (QT-33 d)', () => {
   ])('$title: "Thêm" sends the role alone and says so', async (row) => {
     const updates = answerPartnerUpdates({ partner: row.partner });
 
-    const onAsk = await pickPartner(row.partner, row.account);
+    const { onAsk, onDone } = await pickPartner(row.partner, row.account);
 
     const question = screen.getByRole('dialog', { name: row.title });
     expect(onAsk).toHaveBeenCalledWith(true);
@@ -130,6 +150,7 @@ describe('PartnerRoleQuestion (QT-33 d)', () => {
     await waitFor(() => expect(question).not.toBeInTheDocument());
     // No version of the partner: the role joins what someone else may have saved meanwhile.
     expect(updates).toStrictEqual([row.body]);
+    expect(onDone).toHaveBeenCalledTimes(1);
   });
 
   it.each([
@@ -162,10 +183,11 @@ describe('PartnerRoleQuestion (QT-33 d)', () => {
       actions: [EPermissionAction.Create],
     },
   ])('asks nothing when $reason', async ({ partner, account, actions }) => {
-    const onAsk = await pickPartner(partner, account, actions);
+    const { onAsk, onDone } = await pickPartner(partner, account, actions);
 
     expect(onAsk).toHaveBeenCalledWith(false);
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(onDone).not.toHaveBeenCalled();
   });
 
   it.each([
@@ -177,11 +199,12 @@ describe('PartnerRoleQuestion (QT-33 d)', () => {
     { answer: 'Escape', give: async () => userEvent.keyboard('{Escape}') },
   ])('sends nothing on $answer', async ({ give }) => {
     const updates = answerPartnerUpdates();
-    await pickPartner(customer, PAYABLE);
+    const { onDone } = await pickPartner(customer, PAYABLE);
 
     await give(screen.getByRole('dialog', { name: TITLE }));
 
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(onDone).toHaveBeenCalledTimes(1);
     expect(updates).toEqual([]);
   });
 
@@ -236,5 +259,35 @@ describe('PartnerRoleQuestion (QT-33 d)', () => {
     expect(confirm.disabled).toBe(!isAskedAgain);
     await userEvent.click(within(question).getByRole('button', { name: 'Bỏ qua' }));
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('asks about the next partner without why the one before was refused', async () => {
+    answerPartnerUpdates({ failure: refusePartner(EApiErrorCode.PermissionDenied, 403) });
+    await pickPartner(customer, PAYABLE);
+    const question = screen.getByRole('dialog', { name: TITLE });
+    await userEvent.click(within(question).getByRole('button', { name: 'Thêm' }));
+    await within(question).findByRole('alert');
+    await userEvent.click(within(question).getByRole('button', { name: 'Bỏ qua' }));
+
+    await userEvent.click(screen.getByRole('button', { name: otherCustomer.code }));
+
+    const next = screen.getByRole('dialog', { name: 'Thêm tư cách Nhà cung cấp cho KH-04?' });
+    expect(within(next).queryByRole('alert')).not.toBeInTheDocument();
+    expect(within(next).getByRole('button', { name: 'Thêm' })).toBeEnabled();
+  });
+
+  it('says that the role is added once the voucher was left meanwhile, and goes no further', async () => {
+    const answer = Promise.withResolvers<undefined>();
+    const updates = answerPartnerUpdates({ hold: answer.promise, partner: customer });
+    const { onDone, router } = await pickPartner(customer, PAYABLE);
+    const question = screen.getByRole('dialog', { name: TITLE });
+    await userEvent.click(within(question).getByRole('button', { name: 'Thêm' }));
+    await waitFor(() => expect(updates).toHaveLength(1));
+
+    await act(async () => router.navigate('/elsewhere'));
+    answer.resolve(undefined);
+
+    await findToast('Đã thêm tư cách Nhà cung cấp cho KH-03');
+    expect(onDone).not.toHaveBeenCalled();
   });
 });
