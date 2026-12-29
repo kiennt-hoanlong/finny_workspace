@@ -475,18 +475,22 @@ describe('FIN-01 UC 4.7: departments', () => {
         ]);
       });
 
-      it('E84 claims nothing when no other administrator is there to be told', async () => {
+      it('E84 claims nothing without an active administrator; one who is the head is told too', async () => {
         await app.prisma.userCompanyRole.deleteMany({
           where: { companyId: group.mindra.id, role: CompanyRole.COMPANY_ADMIN },
         });
-        await makeAdmin(director.id);
-        const directorId = (await employeeOf(group.mindra.id, director)).id;
+        const headEmployeeId = (await employeeOf(group.mindra.id, director)).id;
 
-        expect(isReported(await create(ns, newDepartment({ headEmployeeId: directorId })))).toBe(
-          false,
-        );
+        const first = await create(ns, newDepartment({ headEmployeeId }));
+        expect(isReported(first)).toBe(false);
         await settled();
         expect(roleMails()).toEqual([]);
+
+        await makeAdmin(director.id);
+        const second = await create(ns, newDepartment({ code: 'KT8', headEmployeeId }));
+        expect(isReported(second)).toBe(true);
+        await settled();
+        expect(roleMails().map(({ to }) => to)).toEqual([director.email]);
       });
     });
 

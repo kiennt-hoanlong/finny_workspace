@@ -155,7 +155,7 @@ Theo mục 6 dòng 7 của `finny-tai-lieu-ba/docs/r0-fin-01.md@d195d9e0`. Dùng
 
 ## Báo quản trị viên khi trưởng phòng chưa giữ vai trò Quản lý (TASK-1455)
 
-Theo 4.7 3e và Bảng 3.3c. Tin ghi vào bảng thông báo chờ gửi trong cùng giao dịch lưu phòng ban, gửi bằng email như các dòng khác của Bảng 3.3c cho tới khi nối Lark (TASK-1149). Người nhận: người đang giữ vai trò Quản trị của pháp nhân, trừ chính trưởng phòng đó. Câu trả lời của Lưu có thêm `isHeadWithoutRoleReported`; màn hình chỉ nói "Hệ thống đã báo" khi giá trị này đúng. Lưu ý trong hộp bỏ vế "Hãy báo quản trị viên nếu cần gán vai trò". Không migration. Case H74, E84.
+Theo 4.7 3e và Bảng 3.3c. Tin ghi vào bảng thông báo chờ gửi trong cùng giao dịch lưu phòng ban, gửi bằng email như các dòng khác của Bảng 3.3c cho tới khi nối Lark (TASK-1149). Người nhận: mọi quản trị viên đang hoạt động của pháp nhân, kể cả khi chính người đó là trưởng phòng (Bảng 3.3c không nêu ngoại lệ). Không có ai thì không ghi tin và không nói đã báo. Câu trả lời của Lưu có thêm `isHeadWithoutRoleReported`; màn hình chỉ nói "Hệ thống đã báo" khi giá trị này đúng. Lưu ý trong hộp bỏ vế "Hãy báo quản trị viên nếu cần gán vai trò". Không migration. Case H74, E84.
 
 | Phần bị chạm | Vì sao | Case hoặc bộ đã chạy lại |
 | --- | --- | --- |

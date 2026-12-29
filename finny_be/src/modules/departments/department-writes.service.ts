@@ -36,18 +36,18 @@ import { DEPARTMENT_SELECT, TDepartmentRow, toDepartment } from './department.vi
 import { CreateDepartmentDto } from './dto/create-department.dto';
 import { UpdateDepartmentDto } from './dto/update-department.dto';
 
-/**
- * Adding and editing departments of the working company (FIN-01 UC 4.7, steps 2 to 4, sequence
- * diagram 15). Each save reads its rules and writes in one serializable transaction, with its
- * audit line and notices (QT-17); mails leave after it. The mark "Là Bộ phận Nhân sự" goes on one
- * department a company at most (QT-17 h, 3f).
- */
 /** `roleNoticeIds`: what the administrators were told about the new head (3e). */
 const toSaved = (row: TDepartmentRow, roleNoticeIds: string[]): IDepartmentSaved => ({
   ...toDepartment(row),
   isHeadWithoutRoleReported: roleNoticeIds.length > 0,
 });
 
+/**
+ * Adding and editing departments of the working company (FIN-01 UC 4.7, steps 2 to 4, sequence
+ * diagram 15). Each save reads its rules and writes in one serializable transaction, with its
+ * audit line and notices (QT-17); mails leave after it. The mark "Là Bộ phận Nhân sự" goes on one
+ * department a company at most (QT-17 h, 3f).
+ */
 @Injectable()
 export class DepartmentWritesService {
   constructor(

@@ -142,16 +142,11 @@ export class ControlRecipientsService {
   }
 
   /**
-   * FIN-01 Bảng 3.3c: the administrators of a company, asked to give `subjectId` a role; never that
-   * person, and nobody in their place.
+   * FIN-01 Bảng 3.3c: the active administrators of a company, asked to give someone a role. The
+   * table leaves nobody out and names nobody in their place.
    */
-  async findRoleGivers(
-    tx: Prisma.TransactionClient,
-    companyId: string,
-    subjectId: string,
-  ): Promise<string[]> {
-    const administrators = await this.findActiveHolders(tx, companyId, CompanyRole.COMPANY_ADMIN);
-    return administrators.filter((id) => id !== subjectId);
+  async findRoleGivers(tx: Prisma.TransactionClient, companyId: string): Promise<string[]> {
+    return this.findActiveHolders(tx, companyId, CompanyRole.COMPANY_ADMIN);
   }
 
   /**

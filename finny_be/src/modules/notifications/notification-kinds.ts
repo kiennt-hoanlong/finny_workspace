@@ -33,9 +33,9 @@ export const ENotificationKind = {
   CompanyReactivatedControl: 'CONTROL_COMPANY_REACTIVATED',
   DepartmentHeadSetControl: 'CONTROL_DEPARTMENT_HEAD_SET',
   DepartmentHeadRemovedControl: 'CONTROL_DEPARTMENT_HEAD_REMOVED',
-  DepartmentHrFlagSetControl: 'CONTROL_DEPARTMENT_HR_FLAG_SET',
   /** FIN-01 Bảng 3.3c: to the administrators, a new head without the Manager role (3e, QT-26.1 c). */
   DepartmentHeadWithoutRole: 'DEPARTMENT_HEAD_WITHOUT_ROLE',
+  DepartmentHrFlagSetControl: 'CONTROL_DEPARTMENT_HR_FLAG_SET',
   DepartmentHrFlagRemovedControl: 'CONTROL_DEPARTMENT_HR_FLAG_REMOVED',
   RoleRemovedControl: 'CONTROL_ROLE_REMOVED',
   RoleCellsSwitchedOnControl: 'CONTROL_ROLE_CELLS_SWITCHED_ON',
@@ -637,8 +637,8 @@ export interface INotificationPayloads {
   [ENotificationKind.CompanyReactivatedControl]: ICompanyNotice;
   [ENotificationKind.DepartmentHeadSetControl]: IDepartmentHeadSetNotice;
   [ENotificationKind.DepartmentHeadRemovedControl]: IDepartmentHeadRemovedNotice;
-  [ENotificationKind.DepartmentHrFlagSetControl]: IDepartmentHrFlagSetNotice;
   [ENotificationKind.DepartmentHeadWithoutRole]: IDepartmentHeadWithoutRoleNotice;
+  [ENotificationKind.DepartmentHrFlagSetControl]: IDepartmentHrFlagSetNotice;
   [ENotificationKind.DepartmentHrFlagRemovedControl]: IDepartmentHrFlagRemovedNotice;
   [ENotificationKind.RoleRemovedControl]: IRoleAssignedNotice;
   [ENotificationKind.RoleCellsSwitchedOnControl]: IRoleCellsNotice;

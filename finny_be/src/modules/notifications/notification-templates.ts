@@ -434,7 +434,7 @@ const departmentHrFlagSetSchema = departmentHrFlagRemovedSchema.extend({
 }) satisfies z.ZodType<IDepartmentHrFlagSetNotice>;
 
 /** The notices about a company or a department (FIN-01 UC 4.6, 4.7). */
-const composeOrganisationControlMail = (kind: string, payload: unknown): TMailContent | null => {
+const composeOrganisationMail = (kind: string, payload: unknown): TMailContent | null => {
   switch (kind) {
     case ENotificationKind.RoleAssignedControl: {
       const notice = roleAssignedSchema.parse(payload);
@@ -769,7 +769,7 @@ export const composeStoredMail = (kind: string, payload: unknown): TMailContent 
     composeSecurityMail(kind, payload) ??
     composeAccountControlMail(kind, payload) ??
     composeRoleControlMail(kind, payload) ??
-    composeOrganisationControlMail(kind, payload) ??
+    composeOrganisationMail(kind, payload) ??
     composePartnerMail(kind, payload) ??
     composeCatalogueMail(kind, payload) ??
     composeEmployeeMail(kind, payload, formatDateTime, composeControlMail) ??

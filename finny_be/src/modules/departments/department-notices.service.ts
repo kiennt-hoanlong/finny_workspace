@@ -88,7 +88,7 @@ export class DepartmentNoticesService {
     if (held > 0) {
       return [];
     }
-    const recipients = await this.controlRecipients.findRoleGivers(tx, companyId, toUserId);
+    const recipients = await this.controlRecipients.findRoleGivers(tx, companyId);
     const company = await tx.company.findUniqueOrThrow({
       where: { id: companyId },
       select: { name: true, shortName: true },

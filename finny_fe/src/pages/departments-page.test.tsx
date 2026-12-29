@@ -359,6 +359,26 @@ describe('department page, UC 4.7 as specified', () => {
     expect(told !== null).toBe(isReported);
   });
 
+  it('US-07 H74 says so after an add too', async () => {
+    server.use(
+      http.post('*/api/backend/departments', () =>
+        HttpResponse.json(
+          { ...departmentTreeFixture.rows[0], code: 'UD', isHeadWithoutRoleReported: true },
+          { status: 201 },
+        ),
+      ),
+    );
+    renderPage();
+    await findRows();
+    await press('Thêm phòng ban');
+    await userEvent.type(await screen.findByLabelText('Mã phòng ban'), 'UD');
+    await userEvent.type(screen.getByLabelText('Tên phòng ban'), 'Phòng Ứng dụng');
+    await press('Lưu');
+
+    expect(await screen.findByText('Đã lưu phòng ban UD')).toBeInTheDocument();
+    expect(screen.getByText(/Hệ thống đã báo quản trị viên$/)).toBeInTheDocument();
+  });
+
   describe('a department deleted by someone else since the page was opened (MSG-CHUNG-10)', () => {
     it('US-07 R72 says so as soon as "Sửa" is pressed', async () => {
       server.use(
