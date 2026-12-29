@@ -5,6 +5,8 @@ import { useTranslation } from 'react-i18next';
 import { BooksVersionSelect } from '@/features/journal-book';
 import { Field, FieldLabel } from '@mindra-ui';
 
+import styles from './balances.module.css';
+
 import type { EBooksVersion } from '@finny/shared';
 
 interface IBooksVersionFieldProps {
@@ -25,7 +27,12 @@ export const BooksVersionField = ({
   return (
     <Field className={className}>
       <FieldLabel htmlFor={id}>{t('version.label')}</FieldLabel>
-      <BooksVersionSelect id={id} onVersionChange={onVersionChange} value={version} />
+      <BooksVersionSelect
+        className={styles.fieldSelect}
+        id={id}
+        onVersionChange={onVersionChange}
+        value={version}
+      />
     </Field>
   );
 };

@@ -172,8 +172,9 @@
     inline-size: 11.25rem;
   }
 
+  /* Wider than the 7.5rem drawn: "Version MISA" would be cut. */
   .subFilters .version {
-    inline-size: 7.5rem;
+    inline-size: 8.75rem;
   }
 
   .subFilters .account {
