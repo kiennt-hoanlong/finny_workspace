@@ -699,12 +699,13 @@ describe('FIN-01 UC 4.7: departments', () => {
       ).toBe(1);
     });
 
-    it('R72 names who deleted a department meanwhile to whoever saves, stops, uses again or deletes it (MSG-CHUNG-10)', async () => {
+    it('R72 names who deleted a department meanwhile to whoever opens, saves, stops, uses again or deletes it (MSG-CHUNG-10)', async () => {
       const id = await created(ns, { code: 'KT9' });
       const form = await formOf(ns, id);
       expect((await remove(ns, id)).status).toBe(204);
 
       for (const reply of [
+        await app.api.get(`/departments/${id}/form-options`, { token: ns.token }),
         await edit(ns, id, form),
         await app.api.post(`/departments/${id}/deactivate/checks`, { ...ns, ip: HR_IP }),
         await deactivate(ns, id),
@@ -729,6 +730,14 @@ describe('FIN-01 UC 4.7: departments', () => {
       expect((await remove(ns, id)).status).toBe(204);
       expect((await remove(atHoanLong, id)).status).toBe(404);
       expect((await remove(ns, randomUUID())).status).toBe(404);
+      // Someone who may only look at departments is not told who deleted one.
+      const ktt = await openSession(app, chief.email, {
+        ip: USER_IP,
+        companyId: group.mindra.id,
+      });
+      expect(
+        (await app.api.get(`/departments/${id}/form-options`, { token: ktt.token })).status,
+      ).toBe(404);
     });
 
     it('R29 refuses to deactivate a department with an active child (5a)', async () => {

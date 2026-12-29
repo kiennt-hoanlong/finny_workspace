@@ -70,6 +70,7 @@ export const EmployeeDetail = ({ employee, onDeleted, initialNotice }: IEmployee
           onDelete={deletion.start}
           onOpen={(next) => {
             setNotice(null);
+            deletion.forget();
             setDialog(next);
           }}
         />

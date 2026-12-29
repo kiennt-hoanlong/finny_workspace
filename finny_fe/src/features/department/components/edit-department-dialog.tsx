@@ -23,6 +23,7 @@ import {
 } from '../hooks';
 import { useDepartmentErrors } from '../use-department-errors';
 import { useDepartmentForm } from '../use-department-form';
+import { useDepartmentRemovedText } from '../use-department-removed-text';
 import { DepartmentFormFields } from './department-form-fields';
 import styles from './department.module.css';
 import { HeadNotManagerNote } from './head-not-manager-note';
@@ -113,11 +114,29 @@ const EditDepartmentContent = ({
   department,
   ...props
 }: Omit<IEditDepartmentDialogProps, 'isOpen'>) => {
+  const { t } = useTranslation('department');
   const { data: options, error } = useDepartmentEditOptionsQuery(department.id);
+  const removedText = useDepartmentRemovedText()(error);
 
+  // Read once, they stay: reading them again must not take away what was typed.
+  if (options) return <EditDepartmentForm department={department} options={options} {...props} />;
+  if (removedText) {
+    return (
+      <>
+        <DialogHeader>
+          <DialogTitle>{t('form.editTitle', { code: department.code })}</DialogTitle>
+        </DialogHeader>
+        <Callout className={styles.wrapText} title={removedText} tone="destructive" />
+        <DialogFooter className={styles.dialogFooter}>
+          <Button onClick={props.onClose} type="button" variant="outline">
+            {t('form.cancel')}
+          </Button>
+        </DialogFooter>
+      </>
+    );
+  }
   if (error) throw error;
-  if (!options) return <Skeleton aria-busy="true" className={styles.skeleton} />;
-  return <EditDepartmentForm department={department} options={options} {...props} />;
+  return <Skeleton aria-busy="true" className={styles.skeleton} />;
 };
 
 /**

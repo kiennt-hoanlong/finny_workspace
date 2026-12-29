@@ -25,9 +25,16 @@ export class DepartmentVersionsService {
       where: { id, companyId },
       select: { ...DEPARTMENT_SELECT, headUserId: true },
     });
-    if (current) {
-      return current;
-    }
+    return current ?? this.refuseMissing(db, companyId, id, audit);
+  }
+
+  /** The refusal of a department `findCurrent` did not find. */
+  async refuseMissing(
+    db: Prisma.TransactionClient,
+    companyId: string,
+    id: string,
+    audit: IAuditContext,
+  ): Promise<never> {
     const record = { objectType: EAuditObjectType.Department, objectId: id, companyId };
     const removal = await this.staleRecords.describeRemoval(db, record, audit);
     if (!removal) {

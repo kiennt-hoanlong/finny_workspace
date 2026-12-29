@@ -8,6 +8,7 @@ import {
   EPermissionAction,
 } from '@finny/shared';
 import { CompanyRole, EmployeeStatus, UserStatus } from '@prisma/client';
+import { EmployeeAccessService } from '../src/modules/employees/employee-access.service';
 import { ResignationJobService } from '../src/modules/scheduler/resignation-job.service';
 import { allow, IGroup, ISession, openSession, setUpGroup, SETUP_SAMPLE } from './support/actors';
 import { ITestApp, startApp } from './support/app';
@@ -471,22 +472,34 @@ describe('Employee records (e2e)', () => {
 
     const date = { date: '2027-01-20', acknowledged: [] };
     const back = { date: '2027-02-01', isResignationMistaken: false, citizenId: null };
-    for (const reply of [
-      await app.api.patch(`/employees/${id}`, {
+    const writes = () => [
+      app.api.patch(`/employees/${id}`, {
         ...send,
         body: { ...newRecord(), code: undefined, updatedAt },
       }),
-      await app.api.post(`/employees/${id}/resignation`, { ...send, body: date }),
-      await app.api.delete(`/employees/${id}/resignation`, send),
-      await app.api.post(`/employees/${id}/rehire`, { ...send, body: back }),
-      await app.api.delete(`/employees/${id}/rehire`, send),
-      await app.api.delete(gone, send),
-    ]) {
-      expect(reply.status).toBe(409);
-      expect(reply.body).toMatchObject({
-        code: EApiErrorCode.EmployeeRemoved,
-        mentions: ['NV020', 'Trưởng bộ phận nhân sự', 'HR', expect.any(String)],
-      });
+      app.api.post(`/employees/${id}/resignation`, { ...send, body: date }),
+      app.api.delete(`/employees/${id}/resignation`, send),
+      app.api.post(`/employees/${id}/rehire`, { ...send, body: back }),
+      app.api.delete(`/employees/${id}/rehire`, send),
+      app.api.delete(gone, send),
+    ];
+    const expectNamed = async (): Promise<void> => {
+      for (const reply of await Promise.all(writes())) {
+        expect(reply.status).toBe(409);
+        expect(reply.body).toMatchObject({
+          code: EApiErrorCode.EmployeeRemoved,
+          mentions: ['NV020', 'Trưởng bộ phận nhân sự', 'HR', expect.any(String)],
+        });
+      }
+    };
+    await expectNamed();
+    // Deleted between the first look and the transaction, which says the same.
+    const look = jest.spyOn(app.get(EmployeeAccessService), 'assertWritable').mockResolvedValue();
+    try {
+      await expectNamed();
+      expect(look).toHaveBeenCalledTimes(6);
+    } finally {
+      look.mockRestore();
     }
     expect((await app.api.get(`/employees/${id}`, send)).status).toBe(404);
   });

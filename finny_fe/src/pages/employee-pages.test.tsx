@@ -261,6 +261,9 @@ describe('employee pages (FIN-01 UC 4.8)', () => {
         ),
       ).toBeInTheDocument();
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+
+      await press('Sửa');
+      expect(screen.queryByText(/xóa lúc/)).not.toBeInTheDocument();
     });
   });
 

@@ -13,7 +13,7 @@ Coverage của phần rà soát 28/12/2026:
 | --- | --- | --- | --- |
 | Rà soát 28/12/2026 | Ô lọc Đến ngày của lịch sử thay đổi gõ ngày không có thật; phần chung ở FIN-02 US-02 | 2/2 màn | E31 |
 | Đồng thời | Hai người cùng sửa một pháp nhân, một phòng ban | 2/2 biểu mẫu | E32, E33 |
-| Đồng thời | Phòng ban vừa bị người khác xóa: Sửa, hỏi Ngừng dùng, Ngừng dùng, Dùng lại, Xóa; của pháp nhân khác hoặc chưa từng có | 6/6 | R72, R73 |
+| Đồng thời | Phòng ban vừa bị người khác xóa: mở hộp Sửa, Lưu, hỏi Ngừng dùng, Ngừng dùng, Dùng lại, Xóa; của pháp nhân khác hoặc chưa từng có; người chỉ có quyền Xem | 8/8 | R72, R73 |
 
 Coverage của 19 bug QC ngày 29/12/2026 (TASK-1436 đến TASK-1454: H41 đến H43, H60 đến H69, E40 đến E46, E60 đến E82, R50 đến R54, R60 đến R71). Nguồn: finny-tai-lieu-ba/docs/r0-fin-01.md@d195d9e0, UC 4.6, UC 4.7, Bảng 3.8.
 
@@ -323,8 +323,8 @@ Coverage 30 nhóm, phần Phòng ban:
 | R69 | 3a | TASK-1453. Chỉ một ô trống hoặc chỉ có dấu cách. Kiểm: test frontend (`departments-page.test.tsx`) | Một câu dưới đúng ô đó | PASS |
 | R70 | 3b, MSG-CHUNG-24 | TASK-1454. Thêm phòng ban mã QC đã có. Kiểm: e2e (R25), test frontend (`departments-page.test.tsx`) | "Mã phòng ban QC đã có ở Mindra. Hãy nhập mã phòng ban khác" | PASS |
 | R71 | Mã phòng ban | Dán "KẾ TOÁN" vào Mã phòng ban, Lưu; gửi thẳng mã đó tới máy chủ. Kiểm: e2e (`departments.e2e-spec.ts`), test frontend (`departments-page.test.tsx`) | Ô đánh dấu đỏ, "Mã phòng ban chỉ gồm chữ không dấu, chữ số và các dấu - _ . Hãy nhập lại"; không lưu, máy chủ cũng từ chối | PASS |
-| R72 | MSG-CHUNG-10, mục 6 dòng 7 | Người khác xóa phòng ban KT9 sau khi mình mở màn hình; mình bấm Lưu ở "Sửa", Ngừng dùng (lúc hỏi và lúc xác nhận), Dùng lại, Xóa. Làm lại khi người xóa không còn vai trò tại pháp nhân. Kiểm: e2e (`departments.e2e-spec.ts`), test frontend (`departments-page.test.tsx`) | Không lưu gì; "Phòng ban KT9 đã được <họ tên>, <vai trò>, xóa lúc <hh:mm dd/mm/yyyy>. Hãy tải lại trang", không có vai trò thì bỏ phần vai trò; hộp Sửa giữ nguyên chữ đã gõ | PASS |
-| R73 | MSG-CHUNG-10, phân quyền | Gửi thẳng yêu cầu trên phòng ban đã xóa của pháp nhân khác, và trên mã định danh chưa từng có. Kiểm: e2e (`departments.e2e-spec.ts`) | Không tìm thấy; không lộ là phòng ban từng tồn tại | PASS |
+| R72 | MSG-CHUNG-10, mục 6 dòng 7 | Người khác xóa phòng ban KT9 sau khi mình mở màn hình; mình bấm "Sửa", bấm Lưu ở hộp "Sửa" đã mở, Ngừng dùng (lúc hỏi và lúc xác nhận), Dùng lại, Xóa. Làm lại khi người xóa không còn vai trò tại pháp nhân (phần này chỉ kiểm ở test frontend). Kiểm: e2e (`departments.e2e-spec.ts`), test frontend (`departments-page.test.tsx`) | Không lưu gì; "Phòng ban KT9 đã được <họ tên>, <vai trò>, xóa lúc <hh:mm dd/mm/yyyy>. Hãy tải lại trang", không có vai trò thì bỏ phần vai trò; hộp Sửa giữ nguyên chữ đã gõ | PASS |
+| R73 | MSG-CHUNG-10, phân quyền | Gửi thẳng yêu cầu trên phòng ban đã xóa của pháp nhân khác, và trên mã định danh chưa từng có; người chỉ có quyền Xem đọc phòng ban đã xóa. Kiểm: e2e (`departments.e2e-spec.ts`) | Không tìm thấy; không lộ là phòng ban từng tồn tại | PASS |
 
 ## Ảnh chụp
 

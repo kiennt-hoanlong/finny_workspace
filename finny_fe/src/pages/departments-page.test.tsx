@@ -334,6 +334,41 @@ describe('department page, UC 4.7 as specified', () => {
   });
 
   describe('a department deleted by someone else since the page was opened (MSG-CHUNG-10)', () => {
+    it('US-07 R72 says so as soon as "Sửa" is pressed', async () => {
+      server.use(
+        http.get('*/api/backend/departments/:id/form-options', () =>
+          HttpResponse.json(REMOVED, { status: 409 }),
+        ),
+      );
+      renderPage('?department=d-qc');
+      await findRows();
+      await press('Sửa');
+
+      const dialog = await screen.findByRole('dialog', { name: 'Sửa phòng ban QC' });
+      expect(await within(dialog).findByText(REMOVED_TEXT)).toBeInTheDocument();
+      expect(within(dialog).queryByRole('button', { name: 'Lưu' })).not.toBeInTheDocument();
+      await userEvent.click(within(dialog).getByRole('button', { name: 'Hủy' }));
+      expect(screen.getByRole('table')).toBeInTheDocument();
+    });
+
+    it('US-07 R72 keeps the form when what it chooses from is read again', async () => {
+      const queryClient = renderPage('?department=d-qc');
+      await findRows();
+      await press('Sửa');
+      await userEvent.type(await screen.findByLabelText('Tên phòng ban'), ' 2');
+      const read = vi.fn<() => void>();
+      server.use(
+        http.get('*/api/backend/departments/:id/form-options', () => {
+          read();
+          return HttpResponse.json(REMOVED, { status: 409 });
+        }),
+      );
+      await queryClient.refetchQueries({ queryKey: ['departments', 'detail'] });
+
+      expect(read).toHaveBeenCalled();
+      expect(screen.getByLabelText('Tên phòng ban')).toHaveValue('Bộ phận QC 2');
+    });
+
     it('US-07 R72 names who and when over "Sửa phòng ban", and keeps what was typed', async () => {
       server.use(
         http.patch('*/api/backend/departments/:id', () =>

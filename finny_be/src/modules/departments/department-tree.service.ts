@@ -11,6 +11,7 @@ import {
 import { ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { EmployeeStatus } from '@prisma/client';
 import { PaginatedResult } from '../../common/dto/paginated-result';
+import { IAuditContext } from '../../common/interfaces/audit-context.interface';
 import { IAuthUser } from '../../common/interfaces/auth-user.interface';
 import { collectSubtree, orderDepthFirst } from '../../common/rules/tree';
 import { PrismaService } from '../../database/prisma.service';
@@ -19,6 +20,7 @@ import { RecordHistoryQueryDto } from '../audit-log/dto/record-history-query.dto
 import { RecordHistoryService } from '../audit-log/record-history.service';
 import { WorkingCompanyService } from '../auth/working-company.service';
 import { ACTIVE_USER_WHERE } from '../users/active-user';
+import { DepartmentVersionsService } from './department-versions.service';
 import { computeDepartmentActions, computeHrWriteRights, IHrWriteRights } from './department.rules';
 import { DEPARTMENT_SELECT, toDepartment } from './department.view';
 
@@ -41,6 +43,7 @@ export class DepartmentTreeService {
     private readonly permissions: PermissionsService,
     private readonly workingCompany: WorkingCompanyService,
     private readonly history: RecordHistoryService,
+    private readonly versions: DepartmentVersionsService,
   ) {}
 
   /** Step 1: depth first, by code within each level; only working records are counted. */
@@ -82,15 +85,23 @@ export class DepartmentTreeService {
 
   /**
    * The Edit dialog: active parents other than this department and those below it (QT-17 c);
-   * the head named now always stays offered (QT-17 f).
+   * the head named now always stays offered (QT-17 f). Who deleted the department meanwhile is
+   * told only to a caller who may edit one (MSG-CHUNG-10).
    */
-  async findEditOptions(user: IAuthUser, id: string): Promise<IDepartmentFormOptions> {
+  async findEditOptions(
+    user: IAuthUser,
+    id: string,
+    audit: IAuditContext,
+  ): Promise<IDepartmentFormOptions> {
     const companyId = workingCompanyOf(user);
     const department = await this.prisma.department.findFirst({
       where: { id, companyId },
       select: { head: { select: { id: true } } },
     });
     if (!department) {
+      if ((await this.findRights(user)).canUpdate) {
+        await this.versions.refuseMissing(this.prisma, companyId, id, audit);
+      }
       throw new NotFoundException('Department not found');
     }
     return {

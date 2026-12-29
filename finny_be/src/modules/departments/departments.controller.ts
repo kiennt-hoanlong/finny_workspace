@@ -80,14 +80,15 @@ export class DepartmentsController {
   }
 
   @ApiEnvelope(DepartmentFormOptionsResponseDto)
-  @ApiErrors(HttpStatus.NOT_FOUND)
+  @ApiErrors(HttpStatus.NOT_FOUND, HttpStatus.CONFLICT)
   @RequirePermission(Fin01Hr, View)
   @Get(':id/form-options')
   findEditOptions(
     @CurrentUser() user: IAuthUser,
     @Param('id', ParseUUIDPipe) id: string,
+    @AuditContext() audit: IAuditContext,
   ): Promise<IDepartmentFormOptions> {
-    return this.tree.findEditOptions(user, id);
+    return this.tree.findEditOptions(user, id, audit);
   }
 
   @ApiEnvelope(RecordHistoryEntryResponseDto, { paginated: true })
