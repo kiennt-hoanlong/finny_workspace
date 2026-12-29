@@ -1,4 +1,4 @@
-Last run: 2026-12-29 (rà soát đủ trường hợp 29/12/2026: E37, E38, E83, R46, R47, chạy bằng test frontend; giữ dữ liệu đang nhập 29/12/2026: case mới ở bảng coverage cùng tên, chạy bằng test frontend và trên Chrome, theo cột Kết quả). Trước đó: 2026-12-28 (rà soát 28/12/2026: ô ngày không hợp lệ, case mới E31; hai người sửa cùng lúc, case mới E32, E33). Trước đó: 2026-12-25 (H33 đến H35, E25 đến E28, R40, R41 của TASK-1358). Các case khác chạy 2026-12-10, trừ H36, H37, E29, E30 của PR #196 chạy 2026-12-28
+Last run: 2026-12-29 (H122: chữ mặc định của ô chọn; chụp lại ảnh H120, H121); 2026-12-29 (H120, H121, E120 đến E122, R120, R121 của TASK-1468); 2026-12-29 (rà soát đủ trường hợp 29/12/2026: E37, E38, E83, R46, R47, chạy bằng test frontend; giữ dữ liệu đang nhập 29/12/2026: case mới ở bảng coverage cùng tên, chạy bằng test frontend và trên Chrome, theo cột Kết quả). Trước đó: 2026-12-28 (rà soát 28/12/2026: ô ngày không hợp lệ, case mới E31; hai người sửa cùng lúc, case mới E32, E33). Trước đó: 2026-12-25 (H33 đến H35, E25 đến E28, R40, R41 của TASK-1358). Các case khác chạy 2026-12-10, trừ H36, H37, E29, E30 của PR #196 chạy 2026-12-28
 Last synced: 2026-12-29. Trước đó: 2026-12-28
 
 <!-- Mode: Mixed -->
@@ -399,3 +399,34 @@ Lần chạy 2026-12-10 (database `finny_release`, dữ liệu `us07.*@mindra.vn
 - Câu tự đặt, chờ duyệt: tin "… vừa hoạt động lại pháp nhân Mindra Trung lúc …"; tin gộp hai thay đổi "… đổi kế toán trưởng của Mindra từ trống sang Kế toán trưởng Dung, đổi người đại diện theo pháp luật của Mindra từ trống sang Trưởng bộ phận QC Lan …"; nhãn lịch sử phòng ban "Đổi phòng ban cha", "Ngừng dùng", "Dùng lại"; câu 4a cho mã "Chưa nhập Mã pháp nhân. Hãy nhập đủ các trường bắt buộc" (theo mẫu câu của Tên).
 - Rà soát 28/12/2026, ô ngày không hợp lệ (phần chung ở FIN-02 US-02) (E31):
   - Chỉ có test tự động. Ba bảng lịch sử thay đổi dùng ô ngày của `record-history` (#177): khi một ô sai thì đầu kia cũng chưa lọc và danh sách giữ nguyên.
+
+## Case của TASK-1468: người đã có ngày nghỉ việc (QT-43.7 b)
+
+Nguồn: finny-tai-lieu-ba, docs/r0-fin-01.md, commit d195d9e ngày 28/12/2026. "RunM" là RunM Kiểm thử 9, giữ vai trò Kế toán trưởng ở MDR, hồ sơ R66KTT có ngày nghỉ việc 05/01/2027.
+
+| Kỹ thuật | Đối tượng | Đã phủ | Case |
+| --- | --- | --- | --- |
+| Bảng quyết định | Ô Trưởng phòng (Thêm, Sửa), Kế toán trưởng, Người đại diện theo pháp luật × chưa có ngày nghỉ, có ngày nghỉ ở pháp nhân này, có ngày nghỉ ở pháp nhân khác | đủ | H120, H121, E122 |
+| Chuyển trạng thái | Ghi ngày nghỉ, hủy ngày nghỉ | 2/2 | H121, E120 |
+| Người đang đứng tên | Vẫn hiện và vẫn lưu được ô khác tới khi được thay | 3/3 | H120, E121 |
+| Gửi thẳng, đổi khi biểu mẫu đang mở | Ba ô, máy chủ chặn trong giao dịch lúc lưu | 3/3 | R120, R121 |
+
+| ID | Nhánh | Điều kiện và thao tác | Kết quả mong đợi | Kết quả | Ảnh |
+| --- | --- | --- | --- | --- | --- |
+| H120 | QT-43.7 b, 4.7 bước 2, 4 | NS mở Sửa phòng ban PT rồi mở Thêm phòng ban ở MDR, mở ô Trưởng phòng. Kiểm: e2e, app thật | Cả hai danh sách không có RunM. Phòng ban đang do người có ngày nghỉ làm trưởng phòng vẫn hiện người đó và vẫn lưu được ô khác | PASS | artifacts/H120-buoc-1-sua-phong-ban-khong-co-nguoi-nghi.png, artifacts/H120-buoc-2-them-phong-ban-khong-co-nguoi-nghi.png |
+| H121 | QT-43.7 b, S1d | QTV mở Sửa pháp nhân MDR, mở ô Kế toán trưởng rồi ô Người đại diện theo pháp luật; hủy ngày nghỉ rồi mở lại (e2e). Kiểm: e2e, app thật | Hai danh sách không có RunM; hủy ngày nghỉ thì có lại | PASS | artifacts/H121-buoc-1-ke-toan-truong-khong-co-nguoi-nghi.png, artifacts/H121-buoc-2-nguoi-dai-dien-khong-co-nguoi-nghi.png |
+| E120 | QT-43.7 b | Ghi rồi hủy ngày nghỉ việc của một người, mở lại ô Trưởng phòng và chọn người đó. Kiểm: e2e | Có trong danh sách, lưu được | PASS | |
+| E121 | QT-43.7 b, S1d | Kế toán trưởng kiêm người đại diện đang đứng tên của HL có ngày nghỉ việc; mở Sửa, đổi địa chỉ, lưu. Kiểm: e2e | Người đó vẫn hiện ở hai ô, lưu được | PASS | |
+| E122 | QT-43.7 b | Người có ngày nghỉ việc ở MDR, giữ vai trò Kế toán trưởng ở HL; mở Sửa HL. Kiểm: e2e | Vẫn có ở hai danh sách của HL: chỉ xét hồ sơ ở đúng pháp nhân đang sửa, như 4.9 bước 3i | PASS | |
+| R120 | QT-43.7 b, 3d | Chọn trưởng phòng, người khác ghi ngày nghỉ việc của người đó, rồi bấm Lưu. Kiểm: e2e (Thêm và Sửa), test frontend, app thật | Dưới ô: "Test Kế toán đã có ngày nghỉ việc 20/01/2027 tại Mindra. Hãy chọn người khác"; không lưu | PASS | artifacts/R120-buoc-1-cau-bao-truong-phong.png |
+| R121 | QT-43.7 b, S1d | Như R120 ở ô Kế toán trưởng và ô Người đại diện theo pháp luật. Kiểm: e2e, test frontend, app thật (ô Người đại diện) | Cùng câu dưới từng ô; không lưu | PASS | artifacts/R121-buoc-1-cau-bao-nguoi-dai-dien.png |
+
+Điểm mở: đặc tả không có câu báo cho yêu cầu gửi thẳng và không nói rõ có xét hồ sơ ở pháp nhân khác không; câu ở R120 và phạm vi ở E122 là đề xuất, đã gửi session điều phối.
+
+## Case của chữ mặc định ở ô chọn (yêu cầu người dùng, không có task, 2026-12-29)
+
+Lựa chọn trống của ô chọn hiện "Chọn <tên ô>" thay cho dòng trắng, như ô Trưởng phòng. Giá trị của lựa chọn này vẫn là rỗng. Đặc tả `finny-tai-lieu-ba/docs/r0-fin-01.md@9fdb4da` không có câu riêng cho chữ này.
+
+| ID | Nhánh | Điều kiện và thao tác | Kết quả mong đợi | Kết quả | Ảnh |
+| --- | --- | --- | --- | --- | --- |
+| H122 | 4.6 bước 3, S1d; 4.7 bước 2 | Mở Thêm, Sửa pháp nhân và Thêm, Sửa phòng ban, xem ô chưa chọn và danh sách; ở Sửa pháp nhân chọn dòng đầu để bỏ chọn; lưu pháp nhân không có người đại diện rồi mở chi tiết, lịch sử. Kiểm: test frontend (`blank-choices.test.tsx`), `company-pages.test.tsx`, `company-form.test.tsx`; app thật | Ô và dòng đầu danh sách ghi "Chọn công ty mẹ", "Chọn người đại diện theo pháp luật", "Chọn kế toán trưởng", "Chọn phòng ban cha"; không ai giữ vai trò Kế toán trưởng thì câu nhắc của S1d vẫn hiện; bỏ chọn thì gửi `null`; chi tiết và lịch sử không có chữ "Chọn ..." | PASS | artifacts/H122-buoc-1-them-phap-nhan-chua-chon.png, artifacts/H122-buoc-2-them-phap-nhan-mo-cong-ty-me.png, artifacts/H122-buoc-3-them-phap-nhan-mo-nguoi-dai-dien.png, artifacts/H122-buoc-4-sua-phap-nhan-mo-cong-ty-me.png, artifacts/H122-buoc-5-sua-phap-nhan-bo-chon.png, artifacts/H122-buoc-6-ke-toan-truong-danh-sach-rong.png, artifacts/H122-buoc-7-them-phong-ban-chua-chon.png, artifacts/H122-buoc-8-them-phong-ban-mo-phong-ban-cha.png, artifacts/H122-buoc-9-chi-tiet-khong-luu-chu-mac-dinh.png, artifacts/H122-buoc-10-lich-su-khong-luu-chu-mac-dinh.png |

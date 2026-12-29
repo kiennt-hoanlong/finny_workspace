@@ -7,7 +7,7 @@ import { readFieldMessages, readWarning } from '../format';
 import { useDeleteEmployeeMutation } from '../hooks';
 
 /**
- * The delete flow (QT-23.2): the backend answers every reason the record cannot go (X1b to X1e),
+ * The delete flow (QT-23.2): the backend answers every reason the record cannot go (X1a to X1f),
  * shown above the page as Figma 739:102867 draws it; otherwise the question of X1, then the delete.
  */
 export const useEmployeeDelete = (
@@ -20,6 +20,9 @@ export const useEmployeeDelete = (
   const remove = useDeleteEmployeeMutation();
   const [blocked, setBlocked] = useState<string[]>([]);
   const [question, setQuestion] = useState<string | null>(null);
+
+  const readReasons = (error: unknown): string[] =>
+    readFieldMessages(error).map(({ key, mentions }) => t(key, { mention: mentions.join(', ') }));
 
   const start = (): void => {
     setBlocked([]);
@@ -35,11 +38,7 @@ export const useEmployeeDelete = (
             setQuestion(t('warning.EMPLOYEE_DELETE_IRREVERSIBLE', { code, name, company }));
             return;
           }
-          setBlocked(
-            readFieldMessages(error).map(({ key, mentions }) =>
-              t(key, { mention: mentions.join(', ') }),
-            ),
-          );
+          setBlocked(readReasons(error));
         },
       },
     );
@@ -48,7 +47,17 @@ export const useEmployeeDelete = (
   const confirm = (): void =>
     remove.mutate(
       { id: employeeId, acknowledged: [EEmployeeWarning.DeleteIrreversible] },
-      { onSuccess: onDeleted },
+      {
+        onSuccess: onDeleted,
+        onError: (error) => {
+          // The record came into use while the question was open: the page says why, as at once.
+          const reasons = readReasons(error);
+          if (reasons.length > 0) {
+            setQuestion(null);
+            setBlocked(reasons);
+          }
+        },
+      },
     );
 
   const closeQuestion = (): void => {

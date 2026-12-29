@@ -153,8 +153,9 @@ export class DepartmentTreeService {
   }
 
   /**
-   * QT-17 d, g: working records of the company, linked to an active account, not the caller's.
-   * A temporary lock does not count (B6-1). `keepId` is the head named now, kept in any case.
+   * QT-17 d, g and QT-43.7 b: working records of the company without a last working day, linked to an
+   * active account, not the caller's. A temporary lock does not count (B6-1). `keepId` is the head
+   * named now, kept in any case.
    */
   private async findHeads(
     companyId: string,
@@ -167,6 +168,7 @@ export class DepartmentTreeService {
         OR: [
           {
             status: EmployeeStatus.ACTIVE,
+            resignationDate: null,
             user: ACTIVE_USER_WHERE,
             NOT: { userId: callerId },
           },

@@ -318,7 +318,7 @@ describe('Danh mục › Bảng tra tài khoản MISA cũ (FIN-02 UC 4.6)', () =
       expect(db.saves).toEqual([{ finnyAccountId: 'a-5111', expectedUpdatedAt: M5118.updatedAt }]);
     });
 
-    it('H07, H22 offers the accounts that can be chosen, and says which', async () => {
+    it('H07, H22, H24 offers the accounts that can be chosen, and says which', async () => {
       renderLookup({
         chart: [
           ...CHART,
@@ -328,7 +328,9 @@ describe('Danh mục › Bảng tra tài khoản MISA cũ (FIN-02 UC 4.6)', () =
       });
       const dialog = await openEdit('5118');
 
-      await userEvent.click(within(dialog).getByRole('combobox'));
+      const field = within(dialog).getByRole('combobox');
+      expect(field).toHaveAttribute('placeholder', 'Chọn tài khoản Finny');
+      await userEvent.click(field);
 
       expect(await within(dialog).findAllByRole('option')).toHaveLength(CHART.length);
       expect(

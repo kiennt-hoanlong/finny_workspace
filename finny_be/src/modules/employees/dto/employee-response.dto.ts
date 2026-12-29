@@ -246,6 +246,6 @@ export class ResignationRecordedResponseDto implements IResignationRecorded {
   @ApiProperty({ type: EmployeeDetailResponseDto })
   employee!: EmployeeDetailResponseDto;
 
-  @ApiProperty({ type: [String], description: 'Departments the person heads (step 2)' })
+  @ApiProperty({ type: [String], description: 'Departments the person heads' })
   headOf!: string[];
 }
