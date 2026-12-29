@@ -411,6 +411,61 @@ describe('Journal entries: drafts (e2e)', () => {
       ]);
     });
 
+    it('answers a save sent again by whoever made it, and writes it once (FIN-01 mục 6 dòng 7)', async () => {
+      const file = await storeEvidence(app, books.company.id, books.accountant.userId);
+      const draft = await createDraft();
+      const body = entryOf(books, paymentLines(books), {
+        description: '  Trả tiền Minh An ',
+        attachments: [
+          {
+            storedFileId: file.id,
+            purpose: EJournalAttachmentPurpose.Evidence,
+            fileCategory: null,
+            note: null,
+          },
+        ],
+      });
+      const readLog = () =>
+        app.prisma.auditLog.findMany({
+          where: { objectType: EAuditObjectType.JournalEntry, objectId: draft.id },
+          orderBy: { seq: 'asc' },
+          select: { action: true },
+        });
+      const saveTwice = async (over: object) => {
+        const first = await api.update(draft.id, { ...body, ...over });
+        const second = await api.update(draft.id, { ...body, ...over });
+        expect([first.status, second.status]).toEqual([200, 200]);
+        return [first, second].map(({ data }) => savedJournalEntrySchema.parse(data));
+      };
+
+      const [saved, savedAgain] = await saveTwice({ version: draft.version });
+      expect(savedAgain).toEqual(saved);
+      expect(await readLog()).toHaveLength(2);
+
+      const version = draft.version + 1;
+      const [posted, postedAgain] = await saveTwice({ version, post: true });
+      expect(posted?.entry.entryNumber).toBe('BT-2027-00001');
+      expect(postedAgain).toEqual(posted);
+      expect((await readLog()).map(({ action }) => action)).toEqual([
+        EAuditAction.Create,
+        EAuditAction.Update,
+        EAuditAction.Update,
+        EAuditAction.Post,
+      ]);
+
+      // Posted since, it is no longer the draft "Lưu nháp" saves; nor with another content.
+      const refused = [
+        await api.update(draft.id, { ...body, version }),
+        await api.update(draft.id, { ...body, version, post: true, description: 'Trả tiền' }),
+      ];
+      const change = await readChangeByCaller(app, draft.id);
+      expect(refused.map(({ status }) => status)).toEqual([409, 409]);
+      expect(refused.map((reply) => mentionsSchema.parse(reply.body))).toEqual([
+        expect.objectContaining(change),
+        expect.objectContaining(change),
+      ]);
+    });
+
     it('asks to choose again what went out of use, but not a partner (UC 4.2 4a, 4e)', async () => {
       const { payable } = books.accounts;
       const draft = await createDraft(entryOf(books, paymentLines(books)));
