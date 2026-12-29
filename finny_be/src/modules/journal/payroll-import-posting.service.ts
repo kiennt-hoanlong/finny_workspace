@@ -575,8 +575,9 @@ export class PayrollImportPostingService {
     const withCash = drafts.filter(({ lines }) =>
       lines.some(({ accountId }) => isCashAccount(accounts.get(accountId)?.code ?? '')),
     );
-    for (const { id, templateId } of withCash) {
+    for (const { id, currencyCode, templateId } of withCash) {
       await this.cashFlow.rebuild(tx, companyId, id, {
+        currencyCode,
         templateId,
         isReversal: false,
         choices: [],

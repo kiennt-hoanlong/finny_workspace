@@ -25,6 +25,7 @@ const line = (
   debit: side.debit ?? 0,
   credit: side.credit ?? 0,
   partnerId,
+  isDongAlone: false,
 });
 
 describe('movesSameMoney', () => {
@@ -36,6 +37,7 @@ describe('movesSameMoney', () => {
     accountId: 'acc-1121',
     debit: amount,
     credit: zero,
+    foreignAmount: new Prisma.Decimal(800),
     partnerId: null,
   };
   const credit = {
@@ -46,14 +48,14 @@ describe('movesSameMoney', () => {
     credit: amount,
     partnerId: 'minh-an',
   };
-  const entry = { templateId: null, lines: [debit, credit] };
+  const entry = { currencyCode: 'USD', templateId: null, lines: [debit, credit] };
 
   it('sees no change in what the cash lines are not made of', () => {
     const described = {
-      templateId: null,
+      ...entry,
       lines: [
         { ...debit, debit: new Prisma.Decimal('20000000.00'), description: 'Hoàn tiền' },
-        credit,
+        { ...credit, foreignAmount: new Prisma.Decimal('801.50') },
       ],
     };
     expect(movesSameMoney(entry, described)).toBe(true);
@@ -65,6 +67,7 @@ describe('movesSameMoney', () => {
     ['the account', { accountId: 'acc-1111' }],
     ['the partner', { partnerId: 'minh-an' }],
     ['the pair', { pairNo: 2 }],
+    ['whether dollars move', { foreignAmount: zero }],
     ['the line itself', { id: 'line-9' }],
   ])('sees a change of %s', (_case, change) => {
     expect(movesSameMoney(entry, { ...entry, lines: [{ ...debit, ...change }, credit] })).toBe(
@@ -72,7 +75,8 @@ describe('movesSameMoney', () => {
     );
   });
 
-  it('sees another template, a line more or less, another order', () => {
+  it('sees another currency or template, a line more or less, another order', () => {
+    expect(movesSameMoney(entry, { ...entry, currencyCode: 'VND' })).toBe(false);
     expect(movesSameMoney(entry, { ...entry, templateId: 'nv-052' })).toBe(false);
     expect(movesSameMoney(entry, { ...entry, lines: [debit] })).toBe(false);
     expect(movesSameMoney({ ...entry, lines: [debit] }, entry)).toBe(false);
@@ -148,6 +152,7 @@ describe('groupCashFlowParts (data-design 3.6 step 3)', () => {
     indicatorId,
     mappingRowId: null,
     mappingLabel: null,
+    isByCurrencyRule: false,
   });
 
   it('makes one cash line of the parts of one indicator (example of 3.6)', () => {

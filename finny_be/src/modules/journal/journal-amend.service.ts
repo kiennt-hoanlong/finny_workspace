@@ -613,14 +613,15 @@ export class JournalAmendService {
     if (isReversal && movesSameMoney(inFormOrder(entry), inFormOrder(amended))) {
       return [];
     }
-    const { id, templateId } = amended;
+    const { id, currencyCode, templateId } = amended;
     const { resetGroups, untouchedGroups, notices } = await this.amendCashFlow.plan(
       tx,
       companyId,
-      { id, templateId, isReversal },
+      { id, currencyCode, templateId, isReversal },
       chosen,
     );
     await this.cashFlow.rebuild(tx, companyId, id, {
+      currencyCode,
       templateId,
       isReversal,
       choices: [],

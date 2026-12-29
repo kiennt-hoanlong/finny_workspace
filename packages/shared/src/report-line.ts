@@ -61,6 +61,9 @@ export type EReportTerm = (typeof EReportTerm)[keyof typeof EReportTerm];
 /** QT-91 c: B03 "Tiền và tương đương tiền đầu kỳ" follows line 110 of B01 and has no row. */
 export const OPENING_CASH_LINE_CODE = '60';
 
+/** B03 "Ảnh hưởng của thay đổi tỷ giá hối đoái quy đổi ngoại tệ" (FIN-13 QT-78). */
+export const EXCHANGE_EFFECT_LINE_CODE = '61';
+
 /** A line of a statement, as the tree of 4.5 bước 2 shows it. */
 export interface IReportLine {
   id: string;

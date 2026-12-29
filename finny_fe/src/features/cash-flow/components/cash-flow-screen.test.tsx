@@ -239,6 +239,28 @@ describe('CashFlowScreen', () => {
     ]);
   });
 
+  it('says that the rule on foreign currency chose line 61 (QT-78 c)', async () => {
+    const indicator = {
+      id: 'b03-61',
+      code: '61',
+      name: 'Ảnh hưởng của thay đổi tỷ giá hối đoái quy đổi ngoại tệ',
+    };
+    const classification = ECashFlowClassification.Classified;
+    const basis = ECashFlowAssignmentBasis.ForeignCurrency;
+    answerDetailWith({
+      ...cashFlowLineDetailFixture,
+      indicator,
+      assignment: { classification, indicator, basis, mappingLabels: [] },
+    });
+    signInWith(POST);
+    renderScreen();
+
+    const dialog = await openEditOf('BT-2027-00016');
+    expect(
+      await within(dialog).findByRole('status', { name: 'Chỉ tiêu đang gắn' }),
+    ).toHaveTextContent(`61 ${indicator.name} · theo quy tắc ngoại tệ`);
+  });
+
   it('says who changed a line and why (chốt 6b B2)', async () => {
     answerDetailWith(editedCashFlowLineDetailFixture);
     signInWith(POST);

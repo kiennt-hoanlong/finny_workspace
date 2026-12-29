@@ -91,6 +91,7 @@
     "line": "{{current}} · {{why}}",
     "MAPPING": "mapping row {{labels}} matched",
     "MODULE": "set by the module",
+    "FOREIGN_CURRENCY": "set by the foreign currency rule",
     "NO_MATCH": "no mapping row matched",
     "edited": "changed by {{name}} at {{at}}",
     "editedWithReason": "changed by {{name}} at {{at}}: {{reason}}"

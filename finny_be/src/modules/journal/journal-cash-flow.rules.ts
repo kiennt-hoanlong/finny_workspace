@@ -5,6 +5,7 @@ import {
 } from '@finny/shared';
 import { Prisma } from '@prisma/client';
 import { ICashFlowClass, isCashAccount } from '../cash-flow-mappings/cash-flow-mapping.rules';
+import { hasForeignAmount } from './journal-exchange-difference.rules';
 import { joinAccountCodes, splitIntoPairs } from './journal-pairs.rules';
 
 /** A line of the entry as far as its cash lines are concerned. Amounts are whole dong. */
@@ -16,6 +17,8 @@ export interface ICashFlowSourceLine {
   debit: number;
   credit: number;
   partnerId: string | null;
+  /** `movesDongAlone`; it says nothing of an entry in dong. */
+  isDongAlone: boolean;
 }
 
 /** A line of an entry as far as the money it moves goes. */
@@ -25,11 +28,13 @@ interface IMoneyLine {
   accountId: string;
   debit: Prisma.Decimal;
   credit: Prisma.Decimal;
+  foreignAmount: Prisma.Decimal | null;
   partnerId: string | null;
 }
 
 /** What the cash lines of an entry are made of. */
 interface IMoneyEntry {
+  currencyCode: string;
   /** The mapping has rows for one template. */
   templateId: string | null;
   lines: readonly IMoneyLine[];
@@ -42,10 +47,13 @@ const isSameMoneyLine = (a: IMoneyLine, b: IMoneyLine | undefined): boolean =>
   a.accountId === b.accountId &&
   a.debit.equals(b.debit) &&
   a.credit.equals(b.credit) &&
+  // How much of the currency moves changes no indicator, only whether any does.
+  hasForeignAmount(a.foreignAmount) === hasForeignAmount(b.foreignAmount) &&
   a.partnerId === b.partnerId;
 
 /** Whether an amendment left everything the cash lines are made of as it was. */
 export const movesSameMoney = (before: IMoneyEntry, after: IMoneyEntry): boolean =>
+  before.currencyCode === after.currencyCode &&
   before.templateId === after.templateId &&
   before.lines.length === after.lines.length &&
   before.lines.every((line, index) => isSameMoneyLine(line, after.lines[index]));
@@ -99,7 +107,10 @@ export const splitCashFlowParts = (lines: readonly ICashFlowSourceLine[]): ICash
     .sort((a, b) => a.cashLineNo - b.cashLineNo || a.contraLineNo - b.contraLineNo);
 };
 
-export interface IClassifiedCashFlowPart extends ICashFlowPart, ICashFlowClass {}
+export interface IClassifiedCashFlowPart extends ICashFlowPart, ICashFlowClass {
+  /** Under line 61 by the rule on exchange differences, and not by a row of the mapping. */
+  isByCurrencyRule: boolean;
+}
 
 /** One cash line of `cash_flow_lines`, before it is saved. */
 export interface ICashFlowGroup {

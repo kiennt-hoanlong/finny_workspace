@@ -4,6 +4,7 @@ import { AccessControlModule } from '../access-control/access-control.module';
 import { AuditLogModule } from '../audit-log/audit-log.module';
 import { CashFlowMappingLookupModule } from '../cash-flow-mappings/cash-flow-mapping-lookup.module';
 import { NotificationsModule } from '../notifications/notifications.module';
+import { ReportLineLookupModule } from '../report-lines/report-line-lookup.module';
 import { JobFailureModule } from '../scheduler/job-failure.module';
 import { AccountLedgerService } from './account-ledger.service';
 import { AccountingLookupsController } from './accounting-lookups.controller';
@@ -103,6 +104,7 @@ import { PostingSuggestionsService } from './posting-suggestions.service';
     CashFlowMappingLookupModule,
     JobFailureModule,
     NotificationsModule,
+    ReportLineLookupModule,
     StorageModule,
   ],
   // JournalEntryReadsController before JournalEntriesController: its paths of one segment

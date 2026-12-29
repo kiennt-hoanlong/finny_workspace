@@ -2,18 +2,27 @@ import {
   ECashFlowClassification,
   ECashFlowDirection,
   ECashFlowIndicatorSource,
+  EReportTemplate,
+  EXCHANGE_EFFECT_LINE_CODE,
   ICashFlowLinePreview,
 } from '@finny/shared';
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
-import { classifyCashFlowPart } from '../cash-flow-mappings/cash-flow-mapping.rules';
-import { oppositeDirection } from './cash-flow-line.rules';
+import {
+  classifyCashFlowPart,
+  ICashFlowMappingTable,
+} from '../cash-flow-mappings/cash-flow-mapping.rules';
+import { ReportLineLookupService } from '../report-lines/report-line-lookup.service';
+import { hasExchangeDifference, placeExchangeDifferences } from './cash-flow-exchange.rules';
+import { oppositeDirection, TCashFlowSource } from './cash-flow-line.rules';
+import { CASH_FLOW_SOURCE_LINE_SELECT, toCashFlowSourceLine } from './cash-flow-source-line';
 import {
   applyCashFlowChoices,
   groupCashFlowParts,
   ICashFlowChoice,
   ICashFlowGroup,
   ICashFlowSourceLine,
+  IClassifiedCashFlowPart,
   splitCashFlowParts,
 } from './journal-cash-flow.rules';
 import { LedgerCatalogService } from './ledger-catalog.service';
@@ -53,6 +62,8 @@ interface ICashFlowRow {
 
 /** How the mapping of FIN-02 is read for an entry. */
 export interface ICashFlowMapping {
+  /** Of the entry: one in a foreign currency may hold exchange differences. */
+  currencyCode: string;
   /** The rows made for this template win. */
   templateId: string | null;
   /**
@@ -96,24 +107,31 @@ export const cashFlowGroupKey = (journalLineId: string, groupNo: number): string
  */
 @Injectable()
 export class JournalCashFlowService {
-  constructor(private readonly catalog: LedgerCatalogService) {}
+  constructor(
+    private readonly catalog: LedgerCatalogService,
+    private readonly reportLines: ReportLineLookupService,
+  ) {}
 
   async compose(
     tx: TTx,
     companyId: string,
     lines: readonly ICashFlowSourceLine[],
-    { templateId, isReversal }: ICashFlowMapping,
+    { currencyCode, templateId, isReversal }: ICashFlowMapping,
     choices: readonly ICashFlowChoice[],
   ): Promise<ICashFlowGroup[]> {
     const parts = splitCashFlowParts(lines);
     const table = await this.catalog.readCashFlowMappings(tx, companyId, [
       ...new Set(parts.map(({ contraAccountId }) => contraAccountId)),
     ]);
-    const classified = parts.map((part) => {
+    const classified = parts.map((part): IClassifiedCashFlowPart => {
       const direction = isReversal ? oppositeDirection(part.direction) : part.direction;
-      return { ...part, ...classifyCashFlowPart({ ...part, direction }, table, templateId) };
+      const found = classifyCashFlowPart({ ...part, direction }, table, templateId);
+      return { ...part, ...found, isByCurrencyRule: false };
     });
-    return applyCashFlowChoices(groupCashFlowParts(classified), choices);
+    const placed = hasExchangeDifference(currencyCode, lines)
+      ? await this.placeDifferences(tx, classified, lines, table)
+      : classified;
+    return applyCashFlowChoices(groupCashFlowParts(placed), choices);
   }
 
   /** What the form shows before the entry is saved (route 1.4). */
@@ -163,16 +181,7 @@ export class JournalCashFlowService {
       tx.journalEntryLine.findMany({
         where: { journalEntryId: entryId },
         orderBy: { lineNo: 'asc' },
-        select: {
-          id: true,
-          lineNo: true,
-          pairNo: true,
-          accountId: true,
-          account: { select: { code: true } },
-          debit: true,
-          credit: true,
-          partnerId: true,
-        },
+        select: CASH_FLOW_SOURCE_LINE_SELECT,
       }),
       tx.cashFlowLine.findMany({
         where: { journalEntryId: entryId },
@@ -215,21 +224,10 @@ export class JournalCashFlowService {
         }
       });
     }
-    const groups = await this.compose(
-      tx,
-      companyId,
-      lines.map((line) => ({
-        lineNo: line.lineNo,
-        pairNo: line.pairNo,
-        accountId: line.accountId,
-        accountCode: line.account.code,
-        debit: line.debit.toNumber(),
-        credit: line.credit.toNumber(),
-        partnerId: line.partnerId,
-      })),
-      options,
-      [...kept, ...options.choices],
-    );
+    const groups = await this.compose(tx, companyId, lines.map(toCashFlowSourceLine), options, [
+      ...kept,
+      ...options.choices,
+    ]);
     const fallback: IEditor = {
       editedById: options.actorId,
       editedAt: options.at,
@@ -253,12 +251,13 @@ export class JournalCashFlowService {
         source: group.source,
         autoClassification: group.auto.classification,
         autoIndicatorId: group.auto.indicatorId,
-        sources: group.parts.map((part) => ({
+        sources: group.parts.map((part): TCashFlowSource => ({
           contraLineNo: part.contraLineNo,
           contraAccountId: part.contraAccountId,
           amount: part.amount,
           mappingRowId: part.mappingRowId,
           mappingLabel: part.mappingLabel,
+          isByCurrencyRule: part.isByCurrencyRule,
         })),
         editedById: editor?.editedById ?? null,
         editedAt: editor?.editedAt ?? null,
@@ -330,6 +329,24 @@ export class JournalCashFlowService {
     if (copies.length > 0) {
       await tx.cashFlowLine.createMany({ data: copies });
     }
+  }
+
+  private async placeDifferences(
+    tx: TTx,
+    parts: readonly IClassifiedCashFlowPart[],
+    lines: readonly ICashFlowSourceLine[],
+    { rows }: ICashFlowMappingTable,
+  ): Promise<IClassifiedCashFlowPart[]> {
+    const { B03 } = EReportTemplate;
+    return placeExchangeDifferences(parts, {
+      dongAloneLineNos: new Set(
+        lines.filter(({ isDongAlone }) => isDongAlone).map(({ lineNo }) => lineNo),
+      ),
+      templateRowIds: new Set(
+        rows.filter(({ sampleEntryId }) => sampleEntryId !== null).map(({ id }) => id),
+      ),
+      effectLineId: await this.reportLines.findLineId(tx, B03, EXCHANGE_EFFECT_LINE_CODE),
+    });
   }
 
   private async write(

@@ -1,6 +1,7 @@
 import { ECashFlowIndicatorSource, EJournalNoticeCode, IJournalNotice } from '@finny/shared';
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
+import { CASH_FLOW_SOURCE_LINE_SELECT, toCashFlowSourceLine } from './cash-flow-source-line';
 import {
   cashFlowGroupKey,
   ICashFlowMapping,
@@ -103,30 +104,13 @@ export class JournalAmendCashFlowService {
     const lines = await tx.journalEntryLine.findMany({
       where: { journalEntryId: entry.id },
       orderBy: { lineNo: 'asc' },
-      select: {
-        id: true,
-        lineNo: true,
-        pairNo: true,
-        accountId: true,
-        account: { select: { code: true } },
-        debit: true,
-        credit: true,
-        partnerId: true,
-      },
+      select: CASH_FLOW_SOURCE_LINE_SELECT,
     });
     // The groups as the mapping makes them: a choice changes the indicator, never the grouping.
     const groups = await this.cashFlow.compose(
       tx,
       companyId,
-      lines.map((line) => ({
-        lineNo: line.lineNo,
-        pairNo: line.pairNo,
-        accountId: line.accountId,
-        accountCode: line.account.code,
-        debit: line.debit.toNumber(),
-        credit: line.credit.toNumber(),
-        partnerId: line.partnerId,
-      })),
+      lines.map(toCashFlowSourceLine),
       entry,
       [],
     );

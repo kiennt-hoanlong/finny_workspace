@@ -67,6 +67,8 @@ const cashFlowSourceSchema = z.object({
   amount: z.number(),
   mappingRowId: z.string().nullable(),
   mappingLabel: z.string().nullable(),
+  /** Missing from the lines saved before the rule on exchange differences. */
+  isByCurrencyRule: z.boolean().default(false),
 });
 
 export type TCashFlowSource = z.infer<typeof cashFlowSourceSchema>;
@@ -77,8 +79,8 @@ export const readCashFlowSources = (value: unknown): TCashFlowSource[] =>
 
 /**
  * Chốt 6b A4: why the system gave the line its first indicator. A row of the FIN-02 mapping that
- * matched any part of the line wins, with the labels the rows had then; otherwise the module of the
- * voucher chose (Release 1); otherwise nothing matched.
+ * matched any part of the line wins, with the labels the rows had then; then the rule on exchange
+ * differences; otherwise the module of the voucher chose (Release 1); otherwise nothing matched.
  */
 export const composeAssignmentBasis = (
   sources: readonly TCashFlowSource[],
@@ -94,6 +96,9 @@ export const composeAssignmentBasis = (
         ),
       ],
     };
+  }
+  if (sources.some(({ isByCurrencyRule }) => isByCurrencyRule)) {
+    return { basis: ECashFlowAssignmentBasis.ForeignCurrency, mappingLabels: [] };
   }
   const basis =
     origin === EJournalEntryOrigin.SourceDocument

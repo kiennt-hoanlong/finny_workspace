@@ -190,6 +190,7 @@ export class JournalDraftSaveService {
     );
     await this.assertIndicators(tx, content.cashFlowOverrides);
     await this.cashFlow.rebuild(tx, actor.companyId, target.id, {
+      currencyCode: content.prepared.header.currencyCode,
       templateId: content.prepared.header.templateId,
       isReversal: false,
       choices: content.cashFlowOverrides,

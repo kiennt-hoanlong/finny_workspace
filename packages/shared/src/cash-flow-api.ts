@@ -122,6 +122,8 @@ export const ECashFlowAssignmentBasis = {
   Mapping: 'MAPPING',
   /** The module of the voucher chose it, from Release 1. */
   Module: 'MODULE',
+  /** The rule on exchange differences of an entry in a foreign currency, without a mapping row. */
+  ForeignCurrency: 'FOREIGN_CURRENCY',
   /** Nothing matched: the line was left "Chưa phân loại". */
   NoMatch: 'NO_MATCH',
 } as const;

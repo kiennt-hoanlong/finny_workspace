@@ -34,6 +34,7 @@ const source = (overrides: Partial<TCashFlowSource>): TCashFlowSource => ({
   amount: 20_000_000,
   mappingRowId: null,
   mappingLabel: null,
+  isByCurrencyRule: false,
   ...overrides,
 });
 
@@ -98,6 +99,23 @@ describe('composeAssignmentBasis (chốt 6b A4)', () => {
     ).toEqual({ basis: ECashFlowAssignmentBasis.Mapping, mappingLabels: [label] });
   });
 
+  it('tells the rule on exchange differences, unless a row matched another part', () => {
+    const effect = source({ isByCurrencyRule: true });
+    const { Mapping, ForeignCurrency } = ECashFlowAssignmentBasis;
+    const { Manual } = EJournalEntryOrigin;
+
+    expect(composeAssignmentBasis([effect], Manual)).toEqual({
+      basis: ForeignCurrency,
+      mappingLabels: [],
+    });
+    expect(
+      composeAssignmentBasis(
+        [effect, source({ mappingRowId: 'row-1', mappingLabel: '413' })],
+        Manual,
+      ).basis,
+    ).toBe(Mapping);
+  });
+
   it('falls back on the module of the voucher, else on nothing matched', () => {
     expect(composeAssignmentBasis([source({})], EJournalEntryOrigin.SourceDocument)).toEqual({
       basis: ECashFlowAssignmentBasis.Module,
@@ -112,6 +130,12 @@ describe('composeAssignmentBasis (chốt 6b A4)', () => {
   it('reads the column as the rebuild writes it, and nothing else', () => {
     expect(readCashFlowSources([source({})])).toEqual([source({})]);
     expect(() => readCashFlowSources([{ contraLineNo: '1' }])).toThrow();
+  });
+
+  it('reads a line saved before the rule on exchange differences as one without it', () => {
+    const { isByCurrencyRule, ...before } = source({});
+    expect(isByCurrencyRule).toBe(false);
+    expect(readCashFlowSources([before])).toEqual([source({})]);
   });
 });
 
