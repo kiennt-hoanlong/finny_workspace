@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 import { EAuditModule, EPermissionAction } from '@finny/shared';
 import { useTranslation } from 'react-i18next';
@@ -49,6 +49,12 @@ const RoleMatrixScreen = ({ page, summary, onSelect, onRetry }: IRoleMatrixScree
   const [renamedTo, setRenamedTo] = useState<string | null>(null);
   // Another page is asked about by `LeaveGuard`, in the same words as another role.
   const [askedAbout, setAskedAbout] = useState<TAskedAbout | null>(null);
+  /** "Hủy" goes with the cells it drops: the keyboard goes on from the title. */
+  const titleRef = useRef<HTMLHeadingElement>(null);
+  const [dropCount, setDropCount] = useState(0);
+  useEffect(() => {
+    if (dropCount > 0) titleRef.current?.focus();
+  }, [dropCount]);
   const stay = (): void => setAskedAbout(null);
   useCloseQuestion(stay);
   // Saved while it asked: there is nothing left to ask about.
@@ -62,7 +68,10 @@ const RoleMatrixScreen = ({ page, summary, onSelect, onRetry }: IRoleMatrixScree
   const leave = (): void => {
     stay();
     if (askedAbout?.kind === 'role') onSelect(askedAbout.role);
-    else editor.reset();
+    else {
+      editor.reset();
+      setDropCount((count) => count + 1);
+    }
   };
 
   const askToSave = (): void => {
@@ -120,7 +129,9 @@ const RoleMatrixScreen = ({ page, summary, onSelect, onRetry }: IRoleMatrixScree
       <PageTitle title={t('matrix.title')} />
       <AdminTabs />
       <header className={styles.header}>
-        <h1 className={cn(styles.title, 'mindra-text-xl-semibold')}>{t('matrix.title')}</h1>
+        <h1 ref={titleRef} className={cn(styles.title, 'mindra-text-xl-semibold')} tabIndex={-1}>
+          {t('matrix.title')}
+        </h1>
         {editor.isDirty ? (
           <Badge variant="warning">{t('matrix.unsaved', { count: editor.changes.size })}</Badge>
         ) : null}
