@@ -38,7 +38,7 @@ import {
   registerClerk,
   storeEvidence,
 } from './support/journal-books';
-import { readChangeByCaller, readChangeByOther } from './support/journal-changes';
+import { readChangeByOther } from './support/journal-changes';
 import {
   amendCheckSchema,
   amendedSchema,
@@ -55,6 +55,7 @@ import {
   journalEntryDetailSchema,
   savedJournalEntrySchema,
 } from './support/journal-schemas';
+import { runInOrder } from './support/overlap';
 import { integritySchema, nightOf, reconciliationApi, runNight } from './support/reconciliation';
 import { fieldsRejectedSchema, mentionsSchema } from './support/schemas';
 
@@ -145,6 +146,10 @@ describe('Journal entries: a reversal amended or cancelled (e2e)', () => {
         indicatorId: indicator?.id,
       }));
   };
+
+  /** The lock every posting and correction of the company takes first. */
+  const holdLedger = (tx: Prisma.TransactionClient) =>
+    tx.$queryRaw`SELECT 1 FROM "ledger_states" WHERE "companyId" = ${books.company.id} FOR UPDATE`;
 
   const lockPeriod = (id: string) =>
     app.prisma.accountingPeriod.update({ where: { id }, data: { status: 'LOCKED' } });
@@ -582,6 +587,39 @@ describe('Journal entries: a reversal amended or cancelled (e2e)', () => {
       });
     });
 
+    it('leaves the number typed on its original to one entry, whichever comes first', async () => {
+      const typed = {
+        documentNumberSource: EDocumentNumberSource.Manual,
+        documentNumber: 'UNC-0125',
+      };
+      const original = await postEntry(paymentLines(books), typed);
+      const reversal = await reverse(original);
+      const postAgain = () =>
+        api.create({ ...entryOf(books, paymentLines(books), typed), post: true });
+
+      const [posted, refused] = await runInOrder(app, holdLedger, postAgain, () =>
+        cancel(reversal),
+      );
+      expect(posted.status).toBe(201);
+      const { entry: holder } = savedJournalEntrySchema.parse(posted.data);
+      expect(holder.status).toBe(EJournalEntryStatus.Posted);
+      expect(refused.status).toBe(409);
+      expect(issuesRefusalSchema.parse(refused.body).details).toMatchObject([
+        { code: EJournalBlockerCode.OriginalNumberTaken },
+      ]);
+
+      expect((await cancel(holder)).status).toBe(200);
+      const [given, late] = await runInOrder(app, holdLedger, () => cancel(reversal), postAgain);
+      expect(given.status).toBe(200);
+      expect(savedJournalEntrySchema.parse(late.data)).toMatchObject({
+        entry: { status: EJournalEntryStatus.Draft },
+        postResult: {
+          posted: false,
+          issues: [{ code: EJournalIssueCode.DocumentNumberDuplicate }],
+        },
+      });
+    });
+
     it('is told, with who did it and by which role, to a page opened before the reversal', async () => {
       const original = await postEntry(consultingLines(books));
       const reversal = await reverse(original);
@@ -599,16 +637,22 @@ describe('Journal entries: a reversal amended or cancelled (e2e)', () => {
       );
     });
 
-    it('happens once when two people ask at once', async () => {
+    it('happens once when two people ask at once, the second told who was first', async () => {
       const original = await postEntry(consultingLines(books));
       const reversal = await reverse(original);
+      const other = await registerClerk(app, books.company, CompanyRole.ACCOUNTANT, [AmendPosted]);
+      const body = { version: reversal.version, reason: 'Đảo nhầm bút toán' };
 
-      const replies = await Promise.all([cancel(reversal), cancel(reversal, 'Lần hai')]);
+      const [first, second] = await runInOrder(
+        app,
+        holdLedger,
+        () => g3.cancel(reversal.id, body),
+        () => correctionsApi(app.api, other).cancel(reversal.id, body),
+      );
 
-      expect(replies.map(({ status }) => status).sort()).toEqual([200, 409]);
-      const refused = replies.find(({ status }) => status === 409);
-      expect(mentionsSchema.parse(refused?.body)).toMatchObject(
-        await readChangeByCaller(app, reversal.id),
+      expect([first.status, second.status]).toEqual([200, 409]);
+      expect(mentionsSchema.parse(second.body)).toMatchObject(
+        await readChangeByOther(app, reversal.id, CompanyRole.CHIEF_ACCOUNTANT),
       );
       expect(await read(original.id)).toMatchObject({
         status: EJournalEntryStatus.Posted,
