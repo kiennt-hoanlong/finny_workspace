@@ -4,8 +4,8 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useWatch } from 'react-hook-form';
 
 import { usePartnerTermsQuery } from '../../hooks';
-import { partnerTermsOptions } from '../../queries';
-import { fillInDueDates, listTermPartners } from './due-date';
+import { accountingLookupKeys, partnerTermsOptions } from '../../queries';
+import { fillInDueDates, listTermPartners, listUnsureRows } from './due-date';
 
 import type { IPartnerTerms } from '@finny/shared';
 
@@ -17,33 +17,59 @@ import type { TEntryFormApi } from './use-entry-lines';
  */
 export const useDueDates = ({ control, getValues }: TEntryFormApi) => {
   const queryClient = useQueryClient();
-  const [documentDate, lines, pairs] = useWatch({
+  const [isSaveStopped, setIsSaveStopped] = useState(false);
+  const [documentDate, inputMode, lines, pairs] = useWatch({
     control,
-    name: ['documentDate', 'lines', 'pairs'],
+    name: ['documentDate', 'inputMode', 'lines', 'pairs'],
   });
-  const { data, isError, isFetching, refetch } = usePartnerTermsQuery(
-    listTermPartners({ documentDate, lines, pairs }),
-  );
-  // Each partner added asks for all of them again: what was known stands until the answer comes.
-  const [terms, setTerms] = useState<IPartnerTerms[]>([]);
-  if (data && data !== terms) setTerms(data);
-  const rows = fillInDueDates({ documentDate, lines, pairs }, terms);
+  const partnerIds = listTermPartners({ documentDate, lines, pairs });
+  const { data = [], isError, isFetching, refetch } = usePartnerTermsQuery(partnerIds);
 
-  /** Before a save: the days of credit the rows need. Those known, when the others cannot be read. */
-  const settle = async (): Promise<IPartnerTerms[]> => {
-    const partnerIds = listTermPartners(getValues());
-    if (partnerIds.length === 0) return [];
-    const read = await queryClient.query(partnerTermsOptions(partnerIds)).catch(() => terms);
-    // The form can still be typed in meanwhile, which may ask for others.
-    const isUpToDate = listTermPartners(getValues()).join() === partnerIds.join();
-    return isUpToDate ? read : settle();
+  /**
+   * Each partner added asks for all of them again: what was read before stands until the answer
+   * comes, and when none does.
+   */
+  const getKnownTerms = (): IPartnerTerms[] =>
+    queryClient
+      .getQueriesData<IPartnerTerms[]>({ queryKey: accountingLookupKeys.partnerTerms() })
+      .flatMap(([, read]) => read ?? []);
+
+  const terms = [...getKnownTerms(), ...data];
+  const rows = fillInDueDates({ documentDate, lines, pairs }, terms);
+  const isAnyUnknown = (): boolean =>
+    partnerIds.some((id) => terms.every(({ partnerId }) => partnerId !== id));
+
+  /**
+   * Before a save: the days of credit the rows need, those known when the others cannot be read.
+   * `null` when nothing is to be sent, for the sake of `unsureRows`.
+   */
+  const settle = async (): Promise<IPartnerTerms[] | null> => {
+    setIsSaveStopped(false);
+    const awaited = listTermPartners(getValues());
+    if (awaited.length === 0) return [];
+    try {
+      // Once: whoever pressed the button is waiting.
+      return await queryClient.query({ ...partnerTermsOptions(awaited), retry: false });
+    } catch {
+      const known = getKnownTerms();
+      if (listUnsureRows(getValues(), known).length === 0) return known;
+      setIsSaveStopped(true);
+      return null;
+    }
   };
 
   return {
     lines: rows.lines,
     pairs: rows.pairs,
     /** The due dates that wait for the answer stay blank: to be typed, or asked for again. */
-    isFailed: isError && !isFetching,
+    isFailed: isError && !isFetching && isAnyUnknown(),
+    /**
+     * The rows, from 0, a save stopped for: until the days of credit are known, or the due date is
+     * typed, theirs may be of what the row was before.
+     */
+    unsureRows: isSaveStopped
+      ? listUnsureRows({ documentDate, inputMode, lines, pairs }, terms)
+      : [],
     askAgain: (): void => {
       void refetch();
     },

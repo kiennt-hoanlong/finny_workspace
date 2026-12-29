@@ -34,6 +34,7 @@ import {
   settleHistory,
   stubModalDialogs,
   stubViewportWidth,
+  uploadedJournalFileFixture,
 } from '@/test-utils';
 
 import { routes } from './router';
@@ -170,6 +171,30 @@ describe('"Hủy" of the form of an entry (UC 4.2 bước 8, sửa nháp bước
 
     await answer('Vẫn rời đi');
     await waitFor(() => expect(address()).toBe(journalEntryPath(DRAFT)));
+  });
+
+  it('asks while a file is still being uploaded', async () => {
+    let finish = (): void => undefined;
+    const finished = new Promise<void>((resolve) => {
+      finish = resolve;
+    });
+    server.use(
+      http.post('*/journal-entries/attachments/upload', async () => {
+        await finished;
+        return HttpResponse.json(uploadedJournalFileFixture, { status: 201 });
+      }),
+    );
+    const { address } = openPage(NEW_JOURNAL_ENTRY_PATH);
+    await findDescription();
+    const box = screen.getByLabelText<HTMLInputElement>('Chọn tệp', { selector: 'input' });
+    await userEvent.upload(box, new File(['%PDF'], 'hop-dong-thue.pdf'));
+
+    await follow('Hủy');
+    await answer('Vẫn rời đi');
+
+    await waitFor(() => expect(address()).toBe(JOURNAL_DRAFTS_PATH));
+    finish();
+    await settleHistory();
   });
 
   it('is asked by the menu and by Back as well (FIN-01 mục 6 dòng 19 g)', async () => {

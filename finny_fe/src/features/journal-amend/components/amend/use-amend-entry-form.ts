@@ -110,8 +110,13 @@ export const useAmendEntryForm = (entry: IJournalEntryDetail) => {
       ? t(reasonMessage, { max: JOURNAL_AMEND_REASON_MAX_LENGTH })
       : undefined,
     /** "Lưu" says a missing reason with what the form finds, not after it. */
-    checkReason: (): void => {
-      void reasonForm.trigger();
+    checkReason: async (): Promise<boolean> => {
+      let isRight = false;
+      // Not `trigger`: once submitted, the box is checked again as it is typed in.
+      await reasonForm.handleSubmit(() => {
+        isRight = true;
+      })();
+      return isRight;
     },
     save,
     isPending: mutation.isPending,

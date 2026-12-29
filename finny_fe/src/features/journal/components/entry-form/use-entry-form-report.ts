@@ -7,7 +7,7 @@ import { DATE_INVALID_KEY, getWriteErrorText, isApiError } from '@/lib';
 import { formatEntryChange } from '../../entry-change-text';
 import { formatJournalErrorCode, useJournalIssueText } from '../../issue-text';
 import { readJournalIssues } from '../../issues';
-import { getEntryLineSlots } from './entry-input';
+import { useRefusedEntry } from './use-refused-entry';
 
 import type { IJournalIssue } from '@finny/shared';
 import type { FieldErrors } from 'react-hook-form';
@@ -82,6 +82,10 @@ interface IEntryFormReportInput {
   values: TEntryFormValues;
   /** The document number on screen. */
   documentNumber: string;
+  /** Of the rows of the way chosen, in order. */
+  rowKeys: string[];
+  /** The rows, from 0, a save stopped for because of their due date. */
+  unsureRows: number[];
   /** The entry is in the books: what it lacks is said for "Lưu", not for posting it. */
   isAmendment: boolean;
 }
@@ -96,16 +100,31 @@ export const useEntryFormReport = ({
   error,
   values,
   documentNumber,
+  rowKeys,
+  unsureRows,
   isAmendment,
 }: IEntryFormReportInput): IEntryFormReport => {
   const { t } = useTranslation('journal');
   const { t: tCommon } = useTranslation('common');
   const companyName = useSessionQuery().data?.activeCompany?.name ?? '';
-  const issues = readJournalIssues(error);
-  const slots = getEntryLineSlots(values);
+  const refused = useRefusedEntry(error, { values, documentNumber, rowKeys });
+  const { slots } = refused;
   const describe = useJournalIssueText();
   const tell = (issue: IJournalIssue): string | null =>
-    describe(issue, { slots, documentNumber, isAmendment });
+    describe(issue, { slots, documentNumber: refused.documentNumber, isAmendment });
+
+  const isChanged = (name: TEntryFieldName): boolean =>
+    name === 'documentNumber'
+      ? refused.documentNumber !== documentNumber
+      : refused.values[name] !== values[name];
+  /** Over once its box holds something else, or its row is taken away. */
+  const isOver = (issue: IJournalIssue): boolean => {
+    if (issue.lineNo !== undefined) return slots[issue.lineNo - 1]?.row === -1;
+    const name = getFieldOf(issue);
+    return name !== null && isChanged(name);
+  };
+  const found = readJournalIssues(error);
+  const issues = found.filter((issue) => !isOver(issue));
 
   const fieldTexts: IEntryFormReport['fieldTexts'] = {};
   // MSG-CHUNG-16 names the box of a date that is no real day.
@@ -117,7 +136,10 @@ export const useEntryFormReport = ({
     const field = t('entryForm.general.documentDate');
     fieldTexts.documentDate = t(errors.documentDate.message, { field });
   }
-  const unfilled = getUnfilledRows(errors, values);
+  const unfilled = [
+    ...getUnfilledRows(errors, values),
+    ...unsureRows.map((row) => ({ row, key: 'entryForm.error.dueDateUnsure' })),
+  ];
   const tellRow = (key: string, lineNo: number): string =>
     key === DATE_INVALID_KEY
       ? t('entryForm.error.ofLine', {
@@ -146,7 +168,7 @@ export const useEntryFormReport = ({
   const getNotice = (): string | null => {
     if (!isMarked && general.length === 1) return general[0] ?? null;
     if (isMarked || general.length > 0) return t('entryForm.saveFailed.marked');
-    if (!error) return null;
+    if (!error || issues.length < found.length) return null;
     // The form keeps what was typed and the version it was filled from: only a reload helps.
     const changed = formatEntryChange(t, tCommon, error);
     const own = isApiError(error) ? formatJournalErrorCode(t, error.code, companyName) : null;

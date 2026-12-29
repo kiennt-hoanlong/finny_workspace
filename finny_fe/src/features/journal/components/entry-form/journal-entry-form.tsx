@@ -1,9 +1,11 @@
+import { useState } from 'react';
+
 import { EJournalEntryInputMode } from '@finny/shared';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 
-import { useIsMounted, useUnsavedChanges } from '@/lib';
+import { useFocusAfterSend, useIsMounted, useUnsavedChanges } from '@/lib';
 import { Callout } from '@mindra-ui';
 
 import { entryFormSchema } from '../../form-schemas';
@@ -28,7 +30,7 @@ import { useEntryValues } from './use-entry-values';
 import { useForeignLines } from './use-foreign-lines';
 
 import type { IAccountingLookups, IJournalEntryInput } from '@finny/shared';
-import type { ReactNode } from 'react';
+import type { ReactNode, SyntheticEvent } from 'react';
 
 import type { TEntryFormValues } from '../../form-schemas';
 import type { IAttachmentFile } from '../pickers';
@@ -43,6 +45,8 @@ export interface IEntryFormActionsApi<TIntent extends string> {
   save: (intent: TIntent) => () => void;
   /** A save or an upload is under way: the buttons wait. */
   isBusy: boolean;
+  /** The intent of the save under way: the button pressed says that it waits. */
+  savingAs: TIntent | null;
 }
 
 interface IJournalEntryFormProps<TIntent extends string> {
@@ -59,6 +63,8 @@ interface IJournalEntryFormProps<TIntent extends string> {
   notice?: ReactNode;
   /** At the end of "Thông tin chung": "Lý do *" of UF-2. */
   generalInfoExtra?: ReactNode;
+  /** Checks what `generalInfoExtra` holds and marks it, as each save checks the other boxes. */
+  checkExtra?: () => Promise<boolean>;
   /** What pressing Enter in a box does. */
   submitIntent: TIntent;
   /**
@@ -88,6 +94,7 @@ export const JournalEntryForm = <TIntent extends string>({
   lockedFields = [],
   notice,
   generalInfoExtra,
+  checkExtra,
   submitIntent,
   onSave,
   isSaving,
@@ -100,8 +107,11 @@ export const JournalEntryForm = <TIntent extends string>({
     resolver: zodResolver(entryFormSchema),
     defaultValues,
   });
-  // While it submits, a save waits for what is being filled in: it is not to be pressed again.
   const { errors, isDirty, isSubmitting } = form.formState;
+  const [pressed, setPressed] = useState(submitIntent);
+  // While it submits, a save waits for what is being filled in.
+  const isSending = isSubmitting || isSaving;
+  useFocusAfterSend(isSending);
   const dueDates = useDueDates(form);
   const lines = useEntryLines(form, dueDates.lines);
   const pairs = useEntryPairs(form, dueDates.pairs);
@@ -117,16 +127,24 @@ export const JournalEntryForm = <TIntent extends string>({
     error: saveError,
     values,
     documentNumber: numbering.shown,
+    rowKeys: values.inputMode === EJournalEntryInputMode.Pair ? pairs.keys : lines.keys,
+    unsureRows: dueDates.unsureRows,
     isAmendment: amendedEntryId !== undefined,
   });
-  const release = useUnsavedChanges(isDirty || haveFilesChanged(uploads.files, initialFiles));
+  const release = useUnsavedChanges(
+    isDirty || uploads.isUploading || haveFilesChanged(uploads.files, initialFiles),
+  );
 
-  const save = (intent: TIntent) =>
-    form.handleSubmit(async () => {
+  const save = (intent: TIntent) => async (event?: SyntheticEvent) => {
+    event?.preventDefault();
+    setPressed(intent);
+    const isExtraRight = checkExtra ? await checkExtra() : true;
+    await form.handleSubmit(async () => {
+      if (!isExtraRight) return;
       await foreign.settle();
       const terms = await dueDates.settle();
-      // While the save waits the form can still be typed in, or left without saving.
-      if (!isMounted() || !(await form.trigger())) return;
+      // The form can be left while the save waits; what was filled in meanwhile is checked too.
+      if (terms === null || !isMounted() || !(await form.trigger())) return;
       const typed = form.getValues();
       // Only the rows of the way chosen are sent, so only those are moved up.
       const rows =
@@ -135,50 +153,58 @@ export const JournalEntryForm = <TIntent extends string>({
           : { lines: lines.compact() };
       const filled = fillInDueDates({ ...typed, ...rows }, terms);
       onSave(toJournalEntryInput(filled, extras), intent, release);
-    });
+    })();
+  };
 
   return (
     <form noValidate className={styles.form} onSubmit={save(submitIntent)}>
-      {notice}
-      <StoppedRefsNotice values={values} />
-      <GeneralInfoCard
-        extra={generalInfoExtra}
-        fieldTexts={report.fieldTexts}
-        form={form}
-        lockedFields={lockedFields}
-        lookups={lookups}
-        numbering={numbering}
-        onCurrencyChange={foreign.followCurrency}
-        onPostingDateChange={foreign.followPostingDate}
-      />
-      {report.notice ? (
-        <Callout ref={showOnScreen} title={t('entryForm.saveFailed.title')} tone="destructive">
-          {report.notice}
-        </Callout>
-      ) : null}
-      <PostingSuggestionsCard form={form} lines={lines} pairs={pairs} values={values} />
-      <EntryLinesCard
-        currencyCode={values.currencyCode}
-        dueDates={dueDates}
-        foreign={foreign}
-        lines={lines}
-        lookups={lookups}
-        mode={values.inputMode}
-        onModeChange={(mode) => form.setValue('inputMode', mode, { shouldDirty: true })}
-        pairs={pairs}
-        preview={preview}
-        report={report}
-      />
-      <EntryCard title={t('entryForm.attachments.title')}>
-        <AttachmentPicker
-          buttonSide="end"
-          className={styles.attachments}
-          hint={t('entryForm.attachments.hint')}
-          uploads={uploads}
+      {/* What is typed over a save would be lost with it: the boxes wait too. */}
+      <div className={styles.cards} inert={isSending}>
+        {notice}
+        <StoppedRefsNotice values={values} />
+        <GeneralInfoCard
+          extra={generalInfoExtra}
+          fieldTexts={report.fieldTexts}
+          form={form}
+          lockedFields={lockedFields}
+          lookups={lookups}
+          numbering={numbering}
+          onCurrencyChange={foreign.followCurrency}
+          onPostingDateChange={foreign.followPostingDate}
         />
-      </EntryCard>
+        {report.notice ? (
+          <Callout ref={showOnScreen} title={t('entryForm.saveFailed.title')} tone="destructive">
+            {report.notice}
+          </Callout>
+        ) : null}
+        <PostingSuggestionsCard form={form} lines={lines} pairs={pairs} values={values} />
+        <EntryLinesCard
+          currencyCode={values.currencyCode}
+          dueDates={dueDates}
+          foreign={foreign}
+          lines={lines}
+          lookups={lookups}
+          mode={values.inputMode}
+          onModeChange={(mode) => form.setValue('inputMode', mode, { shouldDirty: true })}
+          pairs={pairs}
+          preview={preview}
+          report={report}
+        />
+        <EntryCard title={t('entryForm.attachments.title')}>
+          <AttachmentPicker
+            buttonSide="end"
+            className={styles.attachments}
+            hint={t('entryForm.attachments.hint')}
+            uploads={uploads}
+          />
+        </EntryCard>
+      </div>
       <div className={styles.actions}>
-        {renderActions({ save, isBusy: isSubmitting || isSaving || uploads.isUploading })}
+        {renderActions({
+          save,
+          isBusy: isSending || uploads.isUploading,
+          savingAs: isSending ? pressed : null,
+        })}
       </div>
     </form>
   );

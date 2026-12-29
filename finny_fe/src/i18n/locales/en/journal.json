@@ -149,7 +149,8 @@
     "actions": {
       "cancel": "Cancel",
       "saveAndPost": "Save and post",
-      "saveDraft": "Save draft"
+      "saveDraft": "Save draft",
+      "saving": "Saving…"
     },
     "createOnly": {
       "title": "You may create draft entries. To post, ask someone with the Post permission",
@@ -175,6 +176,7 @@
       "accountRequired": "Line {{lineNo}}: the account is missing. Pick it",
       "debitAccountRequired": "Line {{lineNo}}: the debit account is missing. Pick it",
       "creditAccountRequired": "Line {{lineNo}}: the credit account is missing. Pick it",
+      "dueDateUnsure": "Line {{lineNo}}: could not read the days of credit of the partner to work the due date out again. Enter the due date or press Try again",
       "ofLine": "Line {{lineNo}}: {{sentence}}"
     },
     "issue": {

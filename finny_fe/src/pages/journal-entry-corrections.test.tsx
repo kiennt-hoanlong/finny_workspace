@@ -199,6 +199,25 @@ describe('UF-2 once the entry read again has changed', () => {
     expect(body).toMatchObject({ version });
   });
 
+  it('keeps what was typed when the entry may no longer be amended: "Lưu" is what says it', async () => {
+    const reversedElsewhere = serveEntry(() => ({
+      entry: reversedOrbisJournalEntryDetailFixture,
+      check: lockedJournalAmendCheckFixture,
+    }));
+    const { router, queryClient } = renderAt(`${ENTRY_PATH}/amend`);
+    await userEvent.type(await screen.findByRole('textbox', { name: 'Lý do' }), 'Sai số tiền');
+
+    reversedElsewhere();
+    await queryClient.refetchQueries({ queryKey: journalEntryKeys.all });
+
+    expect(queryClient.getQueryData(journalEntryKeys.detail(id))).toMatchObject({
+      allowedActions: reversedOrbisJournalEntryDetailFixture.allowedActions,
+    });
+    expect(screen.getByRole('textbox', { name: 'Lý do' })).toHaveValue('Sai số tiền');
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(router.state.location.pathname).toBe(`${ENTRY_PATH}/amend`);
+  });
+
   it('shows the original, now reversed, after "Ghi đảo" (UC 4.5, bước 3)', async () => {
     const written = serveEntry(() => ({
       entry: reversedOrbisJournalEntryDetailFixture,

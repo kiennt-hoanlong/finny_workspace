@@ -1,5 +1,13 @@
+import { EJournalEntryInputMode } from '@finny/shared';
+
 import { EMPTY_ENTRY_LINE, EMPTY_ENTRY_PAIR } from '../../form-schemas';
-import { fillInDueDates, getDueDateBasis, listTermPartners, noteTypedDueDate } from './due-date';
+import {
+  fillInDueDates,
+  getDueDateBasis,
+  listTermPartners,
+  listUnsureRows,
+  noteTypedDueDate,
+} from './due-date';
 
 import type { ICodedRef } from '@finny/shared';
 
@@ -150,6 +158,51 @@ describe('listTermPartners', () => {
     };
 
     expect(listTermPartners({ ...makeRows([]), pairs: [pair] })).toEqual(['p-1', 'p-2']);
+  });
+});
+
+describe('listUnsureRows', () => {
+  const LINE = EJournalEntryInputMode.Line;
+  const changed = makeDatedLine('2027-02-26', { partner: MINH_AN });
+  const list = (lines: TEntryLineFormValues[], terms = TERMS) =>
+    listUnsureRows({ ...makeRows(lines), inputMode: LINE }, terms);
+
+  it('names a changed row while the days of credit it was dated with are not known', () => {
+    expect(list([makeLine({}), changed], [])).toEqual([1]);
+    expect(list([makeLine({}), changed], TERMS.slice(1))).toEqual([1]);
+    expect(list([makeLine({}), changed], TERMS.slice(0, 1))).toEqual([]);
+  });
+
+  it('names none that is as it was dated, has no due date, or never had a term', () => {
+    const typed = makeDatedLine('2027-04-30');
+    const ofRent = getDueDateBasis(makeLine({}), RENT, DAY);
+
+    expect(
+      list(
+        [
+          typed,
+          makeDatedLine(null, { partner: MINH_AN }),
+          makeDatedLine('2027-04-30', { dueDateBasis: ofRent }),
+        ],
+        [],
+      ),
+    ).toEqual([]);
+  });
+
+  it('names a pair once, and only the rows of the way chosen', () => {
+    const { dueDate, dueDateBasis, partner } = changed;
+    const side = { ...EMPTY_ENTRY_PAIR.debit, dueDate, dueDateBasis, partner };
+    const pair = {
+      ...EMPTY_ENTRY_PAIR,
+      debitAccount: PAYABLE,
+      creditAccount: PAYABLE,
+      debit: side,
+      credit: side,
+    };
+    const rows = { ...makeRows([changed]), pairs: [EMPTY_ENTRY_PAIR, EMPTY_ENTRY_PAIR, pair] };
+
+    expect(listUnsureRows({ ...rows, inputMode: EJournalEntryInputMode.Pair }, [])).toEqual([2]);
+    expect(listUnsureRows({ ...rows, inputMode: LINE }, [])).toEqual([0]);
   });
 });
 

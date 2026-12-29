@@ -91,6 +91,28 @@ describe('AmendEntryForm', () => {
     expect(sent).toBe(0);
   });
 
+  it('saves on Enter in a box, and asks for the reason as "Lưu" does until it is typed', async () => {
+    let sent = 0;
+    server.use(
+      http.post(AMEND_URL, () => {
+        sent += 1;
+        return HttpResponse.json(amendedJournalEntryFixture);
+      }),
+    );
+    renderForm();
+    const missing = 'Chưa nhập Lý do. Hãy nhập Lý do';
+    const reason = await screen.findByRole('textbox', { name: 'Lý do' });
+
+    await userEvent.type(reason, '{Enter}');
+    expect(await screen.findByText(missing)).toBeVisible();
+    expect(sent).toBe(0);
+    await userEvent.type(reason, REASON);
+    expect(screen.queryByText(missing)).not.toBeInTheDocument();
+    await userEvent.type(reason, '{Enter}');
+
+    await waitFor(() => expect(sent).toBe(1));
+  });
+
   it('sends the entry without its type and number, with the reason, then opens it again', async () => {
     let body: unknown = null;
     server.use(

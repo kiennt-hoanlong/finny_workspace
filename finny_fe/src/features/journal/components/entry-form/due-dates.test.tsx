@@ -16,6 +16,7 @@ import {
   signInWith,
 } from '@/test-utils';
 
+import { accountingLookupKeys } from '../../queries';
 import { EditEntryForm } from './edit-entry-form';
 import { NewEntryForm } from './new-entry-form';
 
@@ -43,8 +44,10 @@ const RENT = makeAccount({
 /** 30 days of credit of its own, 45 at the working company. */
 const CREDITOR = { ...partnerFixture, payableCreditDays: 30 };
 const CREDITOR_REF = { id: CREDITOR.id, code: CREDITOR.code, name: CREDITOR.name };
+const OTHER = { ...partnerFixture, id: 'pt-9', code: 'NCC0009', name: 'Minh An Office Supply' };
 const TERMS: IPartnerTerms[] = [
   { partnerId: CREDITOR.id, receivableCreditDays: 15, payableCreditDays: 45 },
+  { partnerId: OTHER.id, receivableCreditDays: null, payableCreditDays: 10 },
 ];
 const FAILED_NOTE =
   'Chưa lấy được số ngày được nợ của đối tác. Hãy nhập hạn thanh toán hoặc bấm Thử lại';
@@ -54,13 +57,17 @@ const serveTerms = (wait: Promise<void> = Promise.resolve()) => {
   const asked: string[][] = [];
   server.use(
     http.post('*/journal-entries/partner-terms', async ({ request }) => {
-      asked.push(((await request.json()) as { partnerIds: string[] }).partnerIds);
+      const { partnerIds } = (await request.json()) as { partnerIds: string[] };
+      asked.push(partnerIds);
       await wait;
-      return HttpResponse.json(TERMS);
+      return HttpResponse.json(TERMS.filter(({ partnerId }) => partnerIds.includes(partnerId)));
     }),
   );
   return asked;
 };
+
+const refuseTerms = () =>
+  server.use(http.post('*/journal-entries/partner-terms', () => HttpResponse.error()));
 
 /** The chart and the partners, and what each save sent. */
 const serve = () => {
@@ -72,7 +79,10 @@ const serve = () => {
   server.use(
     http.get('*/accounts', () => HttpResponse.json([PAYABLE, RECEIVABLE, RENT])),
     http.get('*/partners', () =>
-      HttpResponse.json({ ...partnerPageFixture, items: [{ ...CREDITOR, searchMatches: [] }] }),
+      HttpResponse.json({
+        ...partnerPageFixture,
+        items: [CREDITOR, OTHER].map((partner) => ({ ...partner, searchMatches: [] })),
+      }),
     ),
     http.post('*/journal-entries', save),
     http.put('*/journal-entries/:id', save),
@@ -91,12 +101,13 @@ const formStates = { loading: <p>loading form</p>, renderError: () => <p>failed<
 
 const renderNewEntry = async (searchParams = '') => {
   signIn();
-  renderWithProviders(<NewEntryForm {...formStates} />, {
+  const view = renderWithProviders(<NewEntryForm {...formStates} />, {
     locale: 'vi',
     route: '/ledger/entries/new',
     searchParams,
   });
   await screen.findByRole('textbox', { name: 'Số chứng từ' });
+  return view;
 };
 
 /** The draft of the fixture, its second line owed to the creditor since 12/01/2027. */
@@ -120,8 +131,9 @@ const renderDraft = async (draft: IJournalEntryDetail) => {
   await screen.findByRole('textbox', { name: 'Số chứng từ' });
 };
 
-const openCell = (name: string) =>
-  userEvent.click(screen.getByRole('button', { name: new RegExp(`^${name}:`) }));
+/** Some cells of a saved line come with the chart of accounts. */
+const openCell = async (name: string) =>
+  userEvent.click(await screen.findByRole('button', { name: new RegExp(`^${name}:`) }));
 
 const pick = async (box: HTMLElement, text: string) => {
   await userEvent.clear(box);
@@ -137,9 +149,10 @@ const pickCell = async (name: string, text: string) => {
 const typeDocumentDate = (day: string) =>
   retypeDay(screen.getByRole('textbox', { name: 'Ngày chứng từ' }), day);
 
-const typeDueDate = async (day: string) => {
-  await openCell('Hạn thanh toán dòng 1');
-  await retypeDay(screen.getByRole('textbox', { name: 'Hạn thanh toán dòng 1' }), day);
+const typeDueDate = async (lineNo: number, day: string) => {
+  const name = `Hạn thanh toán dòng ${lineNo}`;
+  await openCell(name);
+  await retypeDay(screen.getByRole('textbox', { name }), day);
   await userEvent.click(document.body);
 };
 
@@ -188,7 +201,7 @@ describe('"Hạn thanh toán" of a line (UC 4.2, field 16)', () => {
     await oweCreditor();
     await expectDueDate(1, '26/02/2027');
 
-    await typeDueDate(day);
+    await typeDueDate(1, day);
     await typeDocumentDate('20/01/2027');
 
     expect(
@@ -208,7 +221,7 @@ describe('"Hạn thanh toán" of a line (UC 4.2, field 16)', () => {
     await oweCreditor();
 
     await pressSave();
-    expect(screen.getByRole('button', { name: 'Lưu nháp' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Đang lưu…' })).toBeDisabled();
     expect(sent).toHaveLength(0);
     release();
 
@@ -218,7 +231,7 @@ describe('"Hạn thanh toán" of a line (UC 4.2, field 16)', () => {
 
   it('stays blank when the days of credit cannot be read: a note asks again, a save goes on', async () => {
     const sent = serve();
-    server.use(http.post('*/journal-entries/partner-terms', () => HttpResponse.error()));
+    refuseTerms();
     await renderNewEntry();
     await oweCreditor();
 
@@ -229,6 +242,40 @@ describe('"Hạn thanh toán" of a line (UC 4.2, field 16)', () => {
 
     serveTerms();
     await userEvent.click(screen.getByRole('button', { name: 'Thử lại' }));
+    expect(await expectDueDate(1, '26/02/2027')).toBeInTheDocument();
+    expect(screen.queryByText(FAILED_NOTE)).not.toBeInTheDocument();
+  });
+
+  it('stays filled in when the days of one more partner cannot be read', async () => {
+    const sent = serve();
+    serveTerms();
+    await renderNewEntry();
+    await oweCreditor();
+    await expectDueDate(1, '26/02/2027');
+    refuseTerms();
+
+    await pickCell('Tài khoản dòng 2', '331');
+    await pickCell('Đối tác dòng 2', OTHER.name);
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(FAILED_NOTE);
+    expect(await expectDueDate(1, '26/02/2027')).toBeInTheDocument();
+    await pressSave();
+    await waitFor(() => expect(sent).toHaveLength(1));
+    expect(sent[0]?.lines).toMatchObject([{ dueDate: '2027-02-26' }, { dueDate: null }]);
+  });
+
+  it('says nothing of a later reading that fails: the days are known', async () => {
+    serve();
+    serveTerms();
+    const { queryClient } = await renderNewEntry();
+    await oweCreditor();
+    await expectDueDate(1, '26/02/2027');
+
+    refuseTerms();
+    await queryClient.refetchQueries({ queryKey: accountingLookupKeys.partnerTerms() });
+
+    const read = queryClient.getQueryState(accountingLookupKeys.partnerTermsOf([CREDITOR.id]));
+    expect(read?.status).toBe('error');
     expect(await expectDueDate(1, '26/02/2027')).toBeInTheDocument();
     expect(screen.queryByText(FAILED_NOTE)).not.toBeInTheDocument();
   });
@@ -276,6 +323,47 @@ describe('"Hạn thanh toán" of a saved line', () => {
     await pressSave();
     await waitFor(() => expect(sent).toHaveLength(1));
     expect(sent[0]?.lines[1]).toMatchObject({ dueDate: shown.split('/').reverse().join('-') });
+  });
+
+  describe('given another partner while no days of credit can be read', () => {
+    const UNSURE =
+      'Dòng 2: chưa lấy được số ngày được nợ của đối tác để tính lại hạn thanh toán. Hãy nhập hạn thanh toán hoặc bấm Thử lại';
+
+    const saveForAnotherPartner = async () => {
+      const sent = serve();
+      refuseTerms();
+      await renderDraft(makeDraft('2027-02-26'));
+      await pickCell('Đối tác dòng 2', OTHER.name);
+      await pressSave();
+      expect(await screen.findByText(UNSURE)).toBeInTheDocument();
+      expect(
+        screen.getByText('Sửa các ô và dòng được đánh dấu đỏ rồi lưu lại.'),
+      ).toBeInTheDocument();
+      expect(sent).toHaveLength(0);
+      return sent;
+    };
+
+    it('is not sent, as it may be of the partner before, until it is typed', async () => {
+      const sent = await saveForAnotherPartner();
+
+      await typeDueDate(2, '22/01/2027');
+      expect(screen.queryByText(UNSURE)).not.toBeInTheDocument();
+      await pressSave();
+
+      await waitFor(() => expect(sent).toHaveLength(1));
+      expect(sent[0]?.lines[1]).toMatchObject({ partnerId: OTHER.id, dueDate: '2027-01-22' });
+    });
+
+    it('is worked out again as soon as they are read', async () => {
+      await saveForAnotherPartner();
+
+      serveTerms();
+      await userEvent.click(screen.getByRole('button', { name: 'Thử lại' }));
+
+      expect(await expectDueDate(2, '22/01/2027')).toBeInTheDocument();
+      expect(screen.queryByText(UNSURE)).not.toBeInTheDocument();
+      expect(screen.queryByText('Chưa lưu được bút toán')).not.toBeInTheDocument();
+    });
   });
 
   it('is not copied: the copy takes the due date of its own date (quy-tac, "Nhân bản")', async () => {

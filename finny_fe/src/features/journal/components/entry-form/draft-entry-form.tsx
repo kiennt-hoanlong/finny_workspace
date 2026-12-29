@@ -2,11 +2,12 @@ import { useState } from 'react';
 
 import { EJournalEntryAction, EJournalEntryKind } from '@finny/shared';
 import { useTranslation } from 'react-i18next';
-import { Link } from 'react-router';
+import { Link, useLocation } from 'react-router';
 
+import { useHasUnsavedChanges } from '@/lib';
 import { buttonVariants, Callout } from '@mindra-ui';
 
-import { journalEntryPath } from '../../config';
+import { journalEntryPath, keepDraftList } from '../../config';
 import { EntryForm } from './entry-form';
 import { toAttachmentFiles, toSavedEntryFormValues } from './entry-source';
 import { useEntrySave } from './use-entry-save';
@@ -41,17 +42,25 @@ interface IDraftEntryFormProps {
  */
 export const DraftEntryForm = ({ entry, lookups }: IDraftEntryFormProps) => {
   const { t } = useTranslation('journal');
+  const { state } = useLocation();
+  const hasTyped = useHasUnsavedChanges();
   const [filledFrom] = useState(entry);
   const saving = useEntrySave({ draft: filledFrom });
   const entryPath = journalEntryPath(entry.id);
 
-  // Once a save was sent the form stays, whatever the entry read again since then says: "Lưu và ghi
-  // sổ" reads it posted before its save is done, and a save refused tells who posted it first.
-  if (!entry.allowedActions.includes(EJournalEntryAction.EditDraft) && !saving.isSent) {
+  // Once something was typed, or a save was sent, the form stays whatever the entry read again since
+  // then says: "Lưu và ghi sổ" reads it posted before its save is done, and a save refused tells who
+  // posted it first.
+  const isKept = hasTyped || saving.isSent;
+  if (!entry.allowedActions.includes(EJournalEntryAction.EditDraft) && !isKept) {
     return (
       <Callout title={t('entryForm.notEditable.title')} tone="info">
         <p>{getNotEditableText(t, entry)}</p>
-        <Link className={buttonVariants({ variant: 'outline', size: 'sm' })} to={entryPath}>
+        <Link
+          className={buttonVariants({ variant: 'outline', size: 'sm' })}
+          state={keepDraftList(state)}
+          to={entryPath}
+        >
           {t('entryForm.notEditable.back')}
         </Link>
       </Callout>
