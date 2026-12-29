@@ -8,6 +8,7 @@ import {
   ITrialBalance,
 } from '@finny/shared';
 import { z } from 'zod';
+import { misaStandingSchema } from './journal-read-schemas';
 import { codedRefSchema } from './schemas';
 
 /**
@@ -64,6 +65,7 @@ export const accountLedgerSchema = z.strictObject({
         })
         .nullable(),
       payrollMasked: z.boolean(),
+      misa: misaStandingSchema.nullable(),
     }),
   ),
   lineCount: z.number().int().nonnegative(),

@@ -1,5 +1,8 @@
 import {
+  EBooksVersion,
   EEntrySide,
+  EMisaEntryLabel,
+  EMisaEntryState,
   IAccountLedger,
   ILedgerRange,
   IPartyBalances,
@@ -26,6 +29,7 @@ const range: ILedgerRange = {
 };
 const head: ILedgerFileHead = {
   companyName: '=HYPERLINK("http://x")',
+  version: EBooksVersion.Original,
   filters: [{ label: 'Tìm kiếm', value: '+84' }],
   exportedBy: '@Lan',
   exportedAt: new Date('2027-01-26T20:05:00Z'),
@@ -56,6 +60,7 @@ const ledger: IAccountLedger = {
       employee: null,
       foreign: null,
       payrollMasked: false,
+      misa: null,
     },
   ],
   lineCount: 1,
@@ -88,6 +93,7 @@ describe('the ledger as a file', () => {
       ['Sổ cái tài khoản 331 · Phải trả người bán', null, null, null, null, null, null],
       ['Công ty', '=HYPERLINK("http://x")', null, null, null, null, null],
       ['Khoảng thời gian', '01/01/2027 đến 31/01/2027', null, null, null, null, null],
+      ['Version', 'Version gốc', null, null, null, null, null],
       ['Tìm kiếm', '+84', null, null, null, null, null],
       ['Người xuất', '@Lan', null, null, null, null, null],
       ['Thời điểm xuất', '27/01/2027 03:05', null, null, null, null, null],
@@ -138,7 +144,7 @@ describe('the ledger as a file', () => {
 
     const file = await readBack(composeLedgerSheet({ ...ledger, lines: [masked] }, false, head));
 
-    expect(file?.data[9]?.[2]).toBe('Nhân viên (đã ẩn)');
+    expect(file?.data[10]?.[2]).toBe('Nhân viên (đã ẩn)');
   });
 
   it('adds the currency, the amount and the rate for an account in a foreign currency', async () => {
@@ -152,8 +158,15 @@ describe('the ledger as a file', () => {
 
     const file = await readBack(composeLedgerSheet(usd, false, head));
 
-    expect(file?.data[7]?.slice(4, 7)).toEqual(['Loại tiền', 'Số tiền nguyên tệ', 'Tỷ giá']);
-    expect(file?.data[9]?.slice(4)).toEqual(['USD', 2000.5, 25_400, null, 35_200_000, 155_200_000]);
+    expect(file?.data[8]?.slice(4, 7)).toEqual(['Loại tiền', 'Số tiền nguyên tệ', 'Tỷ giá']);
+    expect(file?.data[10]?.slice(4)).toEqual([
+      'USD',
+      2000.5,
+      25_400,
+      null,
+      35_200_000,
+      155_200_000,
+    ]);
   });
 
   it('leaves the rate of a foreign amount of 0 empty', async () => {
@@ -167,7 +180,30 @@ describe('the ledger as a file', () => {
 
     const file = await readBack(composeLedgerSheet(usd, false, head));
 
-    expect(file?.data[9]?.slice(4, 7)).toEqual(['USD', 0, null]);
+    expect(file?.data[10]?.slice(4, 7)).toEqual(['USD', 0, null]);
+  });
+
+  it('names the MISA version at its head, and says last how each entry stands there', async () => {
+    const [line] = ledger.lines;
+    const misa = {
+      state: EMisaEntryState.Open,
+      labels: [EMisaEntryLabel.Edited, EMisaEntryLabel.LeftOpen],
+    };
+    const ofMisa = { ...ledger, lines: [{ ...line, misa } as (typeof ledger.lines)[0]] };
+
+    const file = await readBack(
+      composeLedgerSheet(ofMisa, false, { ...head, version: EBooksVersion.Misa }),
+    );
+
+    expect(file?.data[3]?.slice(0, 2)).toEqual(['Version', 'Version MISA']);
+    // Every row has the two columns: only those of an entry have something to say in them.
+    expect(file?.data.slice(8).map((row) => row.slice(7))).toEqual([
+      ['Trạng thái', 'Nhãn'],
+      [null, null],
+      ['Chưa chốt', 'Đã sửa khác version gốc; Để lại, chưa chốt'],
+      [null, null],
+      [null, null],
+    ]);
   });
 });
 

@@ -13,7 +13,7 @@ import { ENTRY_VIEW_SELECT, LINE_VIEW_SELECT, USER_REF } from './journal-entry.v
 import { putPairsInOrder } from './misa-version-edit.rules';
 
 /** What the marks of an entry come from (`readMisaMarks`), and what a write checks. */
-const MARKS_SELECT = {
+export const MISA_MARKS_SELECT = {
   originalChanges: true,
   isClosed: true,
   isLeftOpen: true,
@@ -29,7 +29,7 @@ export const MISA_STANDING_SELECT = {
   revisionCount: true,
   needsMisaReexport: true,
   updatedAt: true,
-  misaVersion: { select: MARKS_SELECT },
+  misaVersion: { select: MISA_MARKS_SELECT },
 } satisfies Prisma.JournalEntrySelect;
 
 export type TMisaStandingRow = Prisma.JournalEntryGetPayload<{
@@ -72,7 +72,7 @@ export const MISA_DETAIL_SELECT = {
   ...DETAIL_SELECT,
   misaVersion: {
     select: {
-      ...MARKS_SELECT,
+      ...MISA_MARKS_SELECT,
       ...MISA_HEADER_SELECT,
       lines: { orderBy: { lineNo: 'asc' }, select: LINE_VIEW_SELECT },
       attachments: FILES,
@@ -97,7 +97,7 @@ export const MISA_SAVED_SELECT = {
   attachments: ENTRY_VIEW_SELECT.attachments,
   misaVersion: {
     select: {
-      ...MARKS_SELECT,
+      ...MISA_MARKS_SELECT,
       ...MISA_HEADER_SELECT,
       lines: SAVED_LINES,
       attachments: FILES,
@@ -118,29 +118,36 @@ export const REOPENED = { isClosed: false, closedById: null, closedAt: null } as
 
 type THeaderRow = Prisma.MisaVersionEntryGetPayload<{ select: typeof MISA_HEADER_SELECT }>;
 
-/** The header of an edited entry, whose parts are all there (CHECK of the table). */
-export const readMisaHeader = (row: THeaderRow) => {
-  const { editedBy, editedAt, postingDate, periodId, period, documentDate } = row;
-  const { documentTypeId, documentType, documentNumber, description } = row;
-  const { currencyCode, inputMode, totalAmount } = row;
-  if (
-    editedBy === null ||
-    editedAt === null ||
-    postingDate === null ||
-    periodId === null ||
-    period === null ||
-    documentDate === null ||
-    documentTypeId === null ||
-    documentType === null ||
-    documentNumber === null ||
-    description === null ||
-    currencyCode === null ||
-    inputMode === null ||
-    totalAmount === null
-  ) {
+type TFilled<T> = { [K in keyof T]: NonNullable<T[K]> };
+
+const isFilled = <T extends object>(parts: T): parts is T & TFilled<T> =>
+  Object.values(parts).every((part) => part !== null);
+
+/** Parts of the header of an edited entry: they are all there (CHECK of the table). */
+export const requireMisaParts = <T extends object>(parts: T): TFilled<T> => {
+  if (!isFilled(parts)) {
     throw new Error('An entry edited in the MISA version is missing a part of its header');
   }
-  return {
+  return parts;
+};
+
+/** The header of an edited entry. */
+export const readMisaHeader = ({
+  editedBy,
+  editedAt,
+  postingDate,
+  periodId,
+  period,
+  documentDate,
+  documentTypeId,
+  documentType,
+  documentNumber,
+  description,
+  currencyCode,
+  inputMode,
+  totalAmount,
+}: THeaderRow) =>
+  requireMisaParts({
     editedBy,
     editedAt,
     postingDate,
@@ -154,8 +161,7 @@ export const readMisaHeader = (row: THeaderRow) => {
     currencyCode,
     inputMode,
     totalAmount,
-  };
-};
+  });
 
 /**
  * The entry with the content it has in the MISA version, to be shown as any entry is. How its cash
