@@ -51,6 +51,7 @@
     "save": "Save",
     "cancel": "Cancel",
     "error": {
+      "codeChars": "Department code only takes letters without marks, digits and - _ . Enter it again",
       "codeTaken": "Department code {{code}} already exists at {{company}}. Enter another department code",
       "required": "{{field}} is missing. Enter it",
       "parentInvalid": "This parent department is not valid because it creates a loop in the tree or is no longer in use. Choose another department",

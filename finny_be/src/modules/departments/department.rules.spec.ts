@@ -30,6 +30,18 @@ describe('department rules', () => {
     expect(checkDepartmentFields({ code: 'QC', name: 'Bộ phận QC' }, () => true)).toEqual([]);
   });
 
+  it.each([
+    ['KT-1_a.B', []],
+    ['KẾ', [EApiErrorCode.DepartmentCodeInvalid]],
+    ['K T', [EApiErrorCode.DepartmentCodeInvalid]],
+    ['K/T', [EApiErrorCode.DepartmentCodeInvalid]],
+    ['', [EApiErrorCode.FieldRequired]],
+  ])('takes letters without marks, digits and - _ . in a new code: %j', (code, codes) => {
+    const errors = checkDepartmentFields({ code, name: 'Nhóm' }, () => true);
+
+    expect(errors.map((error) => error.code)).toEqual(codes);
+  });
+
   it('locks every field but the mark of an inactive department (step 4)', () => {
     const all = { name: true, parentId: true, head: true };
     const none = { name: false, parentId: false, head: false };

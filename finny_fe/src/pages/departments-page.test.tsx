@@ -526,6 +526,7 @@ describe('department page, UC 4.7 as specified', () => {
       await userEvent.paste(text);
       return box;
     };
+    const CODE_CHARS = 'Mã phòng ban chỉ gồm chữ không dấu, chữ số và các dấu - _ . Hãy nhập lại';
 
     it('US-07 R68 names both missing fields at once (3a)', async () => {
       const calls = await openForm();
@@ -603,6 +604,86 @@ describe('department page, UC 4.7 as specified', () => {
 
       expect(await paste(label, 'A'.repeat(max))).toHaveValue('A'.repeat(max));
       expect(screen.queryByText(/phần thừa đã bị cắt/)).not.toBeInTheDocument();
+    });
+
+    it('US-07 E73 takes no other character typed into the code', async () => {
+      const calls = await openForm();
+      const box = await screen.findByLabelText('Mã phòng ban');
+      await userEvent.type(box, 'Kế# t-1_a.B/');
+      expect(box).toHaveValue('Kt-1_a.B');
+
+      await userEvent.type(screen.getByLabelText('Tên phòng ban'), 'Nhóm');
+      await press('Lưu');
+      await waitFor(() => expect(calls).toMatchObject([{ code: 'Kt-1_a.B' }]));
+    });
+
+    it('US-07 R71 marks a code pasted with other characters, and does not save it', async () => {
+      const calls = await openForm();
+      const box = await paste('Mã phòng ban', 'KẾ TOÁN');
+      expect(box).toHaveValue('KẾ TOÁN');
+      await userEvent.type(screen.getByLabelText('Tên phòng ban'), 'Nhóm');
+      await press('Lưu');
+
+      expect(await errors()).toEqual([CODE_CHARS]);
+      expect(box).toBeInvalid();
+      expect(calls).toEqual([]);
+    });
+
+    it('US-07 R71 words the same refusal of the backend', async () => {
+      await openForm();
+      server.use(
+        http.post('*/api/backend/departments', () =>
+          HttpResponse.json(
+            {
+              code: EApiErrorCode.FieldsRejected,
+              fieldErrors: [
+                { field: 'code', code: EApiErrorCode.DepartmentCodeInvalid, mentions: [] },
+              ],
+            },
+            { status: 400 },
+          ),
+        ),
+      );
+      await userEvent.type(await screen.findByLabelText('Mã phòng ban'), 'KT');
+      await userEvent.type(screen.getByLabelText('Tên phòng ban'), 'Nhóm');
+      await press('Lưu');
+
+      expect(await errors()).toEqual([CODE_CHARS]);
+    });
+
+    it('US-07 E74 still saves an old department whose code has other characters', async () => {
+      const [first] = departmentTreeFixture.rows;
+      if (!first) throw new Error('no department in the fixture');
+      const old = { ...first, code: 'KẾ TOÁN' };
+      const bodies: unknown[] = [];
+      server.use(
+        http.get('*/api/backend/departments', () =>
+          HttpResponse.json({ canCreate: true, rows: [old] }),
+        ),
+        http.patch('*/api/backend/departments/:id', async ({ request }) => {
+          bodies.push(await request.json());
+          return HttpResponse.json(old);
+        }),
+      );
+      renderPage('?department=d-bgd');
+      await findRows();
+      await press('Sửa');
+      await userEvent.type(await screen.findByLabelText('Tên phòng ban'), ' mới');
+      await press('Lưu');
+
+      await waitFor(() => expect(bodies).toMatchObject([{ name: 'Ban Giám đốc mới' }]));
+      expect(bodies[0]).not.toHaveProperty('code');
+    });
+
+    it('US-07 R68 R71 words them in English', async () => {
+      await openForm('en');
+      await paste('Department code', 'KẾ');
+      await press('Save');
+
+      expect(await errors()).toEqual([
+        'Department code only takes letters without marks, digits and - _ . Enter it again',
+        'Department name is missing. Enter it',
+      ]);
     });
   });
 });

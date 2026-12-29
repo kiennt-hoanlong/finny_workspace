@@ -1,4 +1,5 @@
 import {
+  DEPARTMENT_CODE_PATTERN,
   EApiErrorCode,
   EAuditModule,
   EDepartmentStaffIssue,
@@ -12,16 +13,27 @@ import {
 import { EmployeeStatus } from '@prisma/client';
 import { fieldError } from '../../common/exceptions/fields-rejected';
 
-const isBlank = (value: string | null | undefined): boolean => !value?.trim();
-
-/** UC 4.7, 3a: the code and the name are required; `isChecked` tells which to look at. */
+/**
+ * UC 4.7, 3a: the code and the name are required; `isChecked` tells which to look at. A new code
+ * holds letters without marks, digits and - _ . only.
+ */
 export const checkDepartmentFields = (
   { code, name }: { code?: string | null; name: string | null | undefined },
   isChecked: (key: 'code' | 'name') => boolean,
-): IApiFieldError[] => [
-  ...(isChecked('code') && isBlank(code) ? [fieldError('code', EApiErrorCode.FieldRequired)] : []),
-  ...(isChecked('name') && isBlank(name) ? [fieldError('name', EApiErrorCode.FieldRequired)] : []),
-];
+): IApiFieldError[] => {
+  const errors: IApiFieldError[] = [];
+  if (isChecked('code')) {
+    if (!code?.trim()) {
+      errors.push(fieldError('code', EApiErrorCode.FieldRequired));
+    } else if (!DEPARTMENT_CODE_PATTERN.test(code)) {
+      errors.push(fieldError('code', EApiErrorCode.DepartmentCodeInvalid));
+    }
+  }
+  if (isChecked('name') && !name?.trim()) {
+    errors.push(fieldError('name', EApiErrorCode.FieldRequired));
+  }
+  return errors;
+};
 
 /**
  * UC 4.7, step 4: of an inactive department only the mark "Là Bộ phận Nhân sự" changes; every other

@@ -461,6 +461,28 @@ describe('FIN-01 UC 4.7: departments', () => {
       ]);
     });
 
+    it('US-07 R71 refuses a new code with other characters, among the other fields', async () => {
+      expect(fieldCodesOf(await create(ns, newDepartment({ code: 'KẾ TOÁN', name: '' })))).toEqual([
+        ['code', EApiErrorCode.DepartmentCodeInvalid],
+        ['name', EApiErrorCode.FieldRequired],
+      ]);
+      expect(await app.prisma.department.count({ where: { name: '' } })).toBe(0);
+      expect((await create(ns, newDepartment({ code: ' Kt-1_a.B ' }))).status).toBe(201);
+    });
+
+    it('US-07 E74 still edits a department whose old code has other characters', async () => {
+      const old = await app.prisma.department.create({
+        data: { companyId: group.mindra.id, code: 'KẾ TOÁN', name: 'Phòng Kế toán' },
+      });
+
+      const reply = await edit(ns, old.id, await formOf(ns, old.id, { name: 'Tên mới' }));
+
+      expect(departmentSchema.parse(reply.data)).toMatchObject({
+        code: 'KẾ TOÁN',
+        name: 'Tên mới',
+      });
+    });
+
     it('R25 refuses a code already used in the working company (3b)', async () => {
       expect(fieldErrorsOf(await create(ns, newDepartment({ code: ' QC ' })))).toEqual([
         { field: 'code', code: EApiErrorCode.DepartmentCodeTaken, mentions: ['Mindra', 'QC'] },

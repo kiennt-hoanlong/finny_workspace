@@ -1,6 +1,7 @@
-import { DEPARTMENT_CODE_MAX_LENGTH } from '@finny/shared';
+import { DEPARTMENT_CODE_MAX_LENGTH, DEPARTMENT_CODE_PATTERN } from '@finny/shared';
 import { useTranslation } from 'react-i18next';
 
+import { filterTypedCode } from '@/lib';
 import { cn, Field, FieldError, FieldLabel, LimitedInput } from '@mindra-ui';
 
 import styles from './department.module.css';
@@ -18,6 +19,7 @@ interface IDepartmentCodeFieldProps {
 export const DepartmentCodeField = ({ form, errorText, isLocked }: IDepartmentCodeFieldProps) => {
   const { t } = useTranslation('department');
   const { t: tCommon } = useTranslation('common');
+  const codeField = form.register('code');
 
   return (
     <Field data-invalid={Boolean(errorText)}>
@@ -33,7 +35,11 @@ export const DepartmentCodeField = ({ form, errorText, isLocked }: IDepartmentCo
         id="department-code"
         maxLength={DEPARTMENT_CODE_MAX_LENGTH}
         readOnly={isLocked}
-        {...form.register('code')}
+        {...codeField}
+        onChange={(event) => {
+          filterTypedCode(event, DEPARTMENT_CODE_PATTERN);
+          void codeField.onChange(event);
+        }}
       />
       <FieldError>{errorText}</FieldError>
     </Field>

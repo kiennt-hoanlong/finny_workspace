@@ -50,7 +50,11 @@ const REQUIRED = { [EApiErrorCode.FieldRequired]: 'form.error.required' };
  * backend, as UC 4.7 words it (3a to 3d, 3f). Figma draws 3b; the others take the same place.
  */
 export const DEPARTMENT_DRAWN_ERRORS: TDrawnFieldErrors<keyof TDepartmentFormInput> = {
-  code: { ...REQUIRED, [EApiErrorCode.DepartmentCodeTaken]: 'form.error.codeTaken' },
+  code: {
+    ...REQUIRED,
+    [EApiErrorCode.DepartmentCodeInvalid]: 'form.error.codeChars',
+    [EApiErrorCode.DepartmentCodeTaken]: 'form.error.codeTaken',
+  },
   name: REQUIRED,
   parentId: { [EApiErrorCode.DepartmentParentInvalid]: 'form.error.parentInvalid' },
   headEmployeeId: {

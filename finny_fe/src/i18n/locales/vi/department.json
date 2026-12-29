@@ -51,6 +51,7 @@
     "save": "Lưu",
     "cancel": "Hủy",
     "error": {
+      "codeChars": "Mã phòng ban chỉ gồm chữ không dấu, chữ số và các dấu - _ . Hãy nhập lại",
       "codeTaken": "Mã phòng ban {{code}} đã có ở {{company}}. Hãy nhập mã phòng ban khác",
       "required": "Chưa nhập {{field}}. Hãy nhập {{field}}",
       "parentInvalid": "Phòng ban cha không hợp lệ vì tạo vòng lặp trong cây phòng ban hoặc đang ngừng dùng. Hãy chọn phòng ban khác",

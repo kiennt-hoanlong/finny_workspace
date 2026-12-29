@@ -2,6 +2,8 @@
  * FIN-01 UC 4.7: the department tree of the working company. Writes need a cell of the FIN-01-HR
  * row there, and are refused to anyone holding the administrator role at any company (QT-31.6).
  */
+import { CASH_SOURCE_CODE_PATTERN } from './cash-source';
+
 import type { ICodedRef } from './partner';
 
 export const EDepartmentStatus = {
@@ -14,6 +16,8 @@ export type EDepartmentStatus = (typeof EDepartmentStatus)[keyof typeof EDepartm
 
 // FIN-01 Bảng 4.7.
 export const DEPARTMENT_CODE_MAX_LENGTH = 30;
+/** A new code; an older one with other characters stays, for a code never changes. */
+export const DEPARTMENT_CODE_PATTERN = CASH_SOURCE_CODE_PATTERN;
 export const DEPARTMENT_NAME_MAX_LENGTH = 200;
 /** The search of the tree: no field it looks in is longer than a name. */
 export const DEPARTMENT_SEARCH_MAX_LENGTH = DEPARTMENT_NAME_MAX_LENGTH;
