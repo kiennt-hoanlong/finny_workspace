@@ -1,4 +1,4 @@
-import { JOURNAL_DESCRIPTION_MAX_LENGTH } from '@finny/shared';
+import { JOURNAL_LINE_DESCRIPTION_MAX_LENGTH } from '@finny/shared';
 import { useTranslation } from 'react-i18next';
 
 import { cn, GridCell, GridNumberEditCell, GridRow, GridTextEditCell } from '@mindra-ui';
@@ -70,7 +70,9 @@ export const EntryPairRow = ({
         label={name(t('entryForm.general.description'))}
         value={pair.description}
         onCommit={(description) =>
-          pairs.change(index, { description: description.slice(0, JOURNAL_DESCRIPTION_MAX_LENGTH) })
+          pairs.change(index, {
+            description: description.slice(0, JOURNAL_LINE_DESCRIPTION_MAX_LENGTH),
+          })
         }
       />
       {employeeSide ? (

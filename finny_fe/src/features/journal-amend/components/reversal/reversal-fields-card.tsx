@@ -1,6 +1,6 @@
 import { useId } from 'react';
 
-import { DOCUMENT_NUMBER_MAX_LENGTH, JOURNAL_REASON_MAX_LENGTH } from '@finny/shared';
+import { DOCUMENT_NUMBER_MAX_LENGTH, JOURNAL_REVERSAL_BASIS_MAX_LENGTH } from '@finny/shared';
 import { Controller, useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 
@@ -35,7 +35,7 @@ export const ReversalFieldsCard = ({ entry, check, reversal }: IReversalFieldsCa
   const range = check.reversalPostingDateRange;
   const hintClass = cn(styles.hint, 'mindra-text-xs-regular');
   const say = (key: string | undefined): string | undefined =>
-    key ? t(key, { max: JOURNAL_REASON_MAX_LENGTH }) : undefined;
+    key ? t(key, { max: JOURNAL_REVERSAL_BASIS_MAX_LENGTH }) : undefined;
   // MSG-CHUNG-16 names the box of a date that is no real day.
   const postingDateText = errors.postingDate?.message
     ? t(errors.postingDate.message, { field: t('reverse.postingDate') })
@@ -149,7 +149,7 @@ export const ReversalFieldsCard = ({ entry, check, reversal }: IReversalFieldsCa
             autoComplete="off"
             disabled={isPending}
             id={`${id}-basis`}
-            maxLength={JOURNAL_REASON_MAX_LENGTH}
+            maxLength={JOURNAL_REVERSAL_BASIS_MAX_LENGTH}
             placeholder={t('reverse.basisPlaceholder')}
             {...form.register('reversalBasis')}
           />

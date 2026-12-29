@@ -74,7 +74,7 @@ export type TAmendedJournalEntry = Omit<
  */
 export interface IAmendJournalEntryInput {
   version: number;
-  /** Required, at most `JOURNAL_REASON_MAX_LENGTH`. */
+  /** Required, at most `JOURNAL_AMEND_REASON_MAX_LENGTH`. */
   reason: string;
   entry: TAmendedJournalEntry;
 }
@@ -95,7 +95,7 @@ export interface IAmendedJournalEntry {
  */
 export interface ICancelJournalEntryInput {
   version: number;
-  /** Required, at most `JOURNAL_REASON_MAX_LENGTH`. */
+  /** Required, at most `JOURNAL_CANCEL_REASON_MAX_LENGTH`. */
   reason: string;
 }
 
@@ -113,7 +113,7 @@ export interface IReverseJournalEntryInput {
   /** Of the original. */
   version: number;
   postingDate: string;
-  /** "Căn cứ quy định" (QT-21 a), at most `JOURNAL_REASON_MAX_LENGTH`. */
+  /** "Căn cứ quy định" (QT-21 a), at most `JOURNAL_REVERSAL_BASIS_MAX_LENGTH`. */
   reversalBasis: string;
   /**
    * The files of the basis, kept beforehand by the upload route (1.9). At least one (QT-21 j, chốt
@@ -184,7 +184,7 @@ export interface IAttachJournalFilesInput {
   version: number;
   /**
    * Required on a posted entry (QT-11 f): `ATTACHMENT_REASON_REQUIRED` otherwise. A draft takes
-   * `null`. At most `JOURNAL_REASON_MAX_LENGTH`.
+   * `null`. At most `JOURNAL_ATTACHMENT_REASON_MAX_LENGTH`.
    */
   reason: string | null;
   files: IJournalAttachmentInput[];

@@ -6,8 +6,9 @@ import {
   EExchangeRateType,
   EJournalEntryInputMode,
   JOURNAL_DESCRIPTION_MAX_LENGTH,
+  JOURNAL_LINE_DESCRIPTION_MAX_LENGTH,
   JOURNAL_LINES_MIN,
-  JOURNAL_REASON_MAX_LENGTH,
+  JOURNAL_REVERSAL_BASIS_MAX_LENGTH,
 } from '@finny/shared';
 import { z } from 'zod';
 
@@ -36,7 +37,7 @@ export const entryLineFormSchema = z.object({
   fundSource: codedRefSchema.nullable(),
   /** A text that is no real day is refused for the way chosen only, in `entryFormSchema`. */
   dueDate: z.string().nullable(),
-  description: z.string().max(JOURNAL_DESCRIPTION_MAX_LENGTH),
+  description: z.string().max(JOURNAL_LINE_DESCRIPTION_MAX_LENGTH),
   /**
    * QT-15: set only on a line in a foreign currency whose account tracks it. The user types the
    * foreign amount and the rate of the line; its dong is worked out on `side` and not typed.
@@ -102,7 +103,7 @@ export const entryPairFormSchema = z.object({
   debitAccount: codedRefSchema.nullable(),
   creditAccount: codedRefSchema.nullable(),
   amount: z.number().nullable(),
-  description: z.string().max(JOURNAL_DESCRIPTION_MAX_LENGTH),
+  description: z.string().max(JOURNAL_LINE_DESCRIPTION_MAX_LENGTH),
   debit: entrySideFormSchema,
   credit: entrySideFormSchema,
 });
@@ -216,7 +217,7 @@ export const reversalDraftFormSchema = z.object({
     .string()
     .trim()
     .min(1, 'entryForm.reversal.basisRequired')
-    .max(JOURNAL_REASON_MAX_LENGTH),
+    .max(JOURNAL_REVERSAL_BASIS_MAX_LENGTH),
 });
 
 export type TReversalDraftFormValues = z.input<typeof reversalDraftFormSchema>;

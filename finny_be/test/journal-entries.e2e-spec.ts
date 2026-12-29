@@ -14,7 +14,7 @@ import {
   EJournalIssueSeverity,
   EMissingAttachmentReason,
   EPermissionAction,
-  JOURNAL_DESCRIPTION_MAX_LENGTH,
+  JOURNAL_LINE_DESCRIPTION_MAX_LENGTH,
   JOURNAL_LINES_MAX,
 } from '@finny/shared';
 import { CompanyRole } from '@prisma/client';
@@ -223,7 +223,7 @@ describe('Journal entries: drafts (e2e)', () => {
     });
 
     it('takes an entry of the most lines there can be, past the 100 KB of other routes', async () => {
-      const description = 'ữ'.repeat(JOURNAL_DESCRIPTION_MAX_LENGTH);
+      const description = 'ữ'.repeat(JOURNAL_LINE_DESCRIPTION_MAX_LENGTH);
       const half = JOURNAL_LINES_MAX / 2;
       const lines = Array.from({ length: half }, () => [
         lineOf(books.accounts.expense, { debit: 1_000 }, { description }),

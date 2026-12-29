@@ -1,4 +1,9 @@
-import { JOURNAL_REASON_MAX_LENGTH } from '@finny/shared';
+import {
+  JOURNAL_AMEND_REASON_MAX_LENGTH,
+  JOURNAL_ATTACHMENT_REASON_MAX_LENGTH,
+  JOURNAL_CANCEL_REASON_MAX_LENGTH,
+  JOURNAL_REVERSAL_BASIS_MAX_LENGTH,
+} from '@finny/shared';
 import { z } from 'zod';
 
 import { dayTextSchema } from '@/lib';
@@ -12,7 +17,7 @@ export const cancelEntrySchema = z.object({
     .string()
     .trim()
     .min(1, { error: 'journalAmend:cancel.reasonRequired', abort: true })
-    .max(JOURNAL_REASON_MAX_LENGTH, { error: 'journalAmend:reasonTooLong' }),
+    .max(JOURNAL_CANCEL_REASON_MAX_LENGTH, { error: 'journalAmend:reasonTooLong' }),
 });
 
 export type TCancelEntryValues = z.input<typeof cancelEntrySchema>;
@@ -28,7 +33,7 @@ export const reverseEntrySchema = z.object({
     .string()
     .trim()
     .min(1, { error: 'journalAmend:reverse.basisRequired', abort: true })
-    .max(JOURNAL_REASON_MAX_LENGTH, { error: 'journalAmend:reasonTooLong' }),
+    .max(JOURNAL_REVERSAL_BASIS_MAX_LENGTH, { error: 'journalAmend:reasonTooLong' }),
   documentNumber: z.string().trim(),
 });
 
@@ -43,7 +48,7 @@ export const amendReasonSchema = z.object({
     .string()
     .trim()
     .min(1, { error: 'journalAmend:amend.reasonRequired', abort: true })
-    .max(JOURNAL_REASON_MAX_LENGTH, { error: 'journalAmend:reasonTooLong' }),
+    .max(JOURNAL_AMEND_REASON_MAX_LENGTH, { error: 'journalAmend:reasonTooLong' }),
 });
 
 export type TAmendReasonValues = z.input<typeof amendReasonSchema>;
@@ -57,7 +62,7 @@ export const attachFilesSchema = z.object({
     .string()
     .trim()
     .min(1, { error: 'journalAmend:attach.reasonRequired', abort: true })
-    .max(JOURNAL_REASON_MAX_LENGTH, { error: 'journalAmend:reasonTooLong' }),
+    .max(JOURNAL_ATTACHMENT_REASON_MAX_LENGTH, { error: 'journalAmend:reasonTooLong' }),
 });
 
 export type TAttachFilesValues = z.input<typeof attachFilesSchema>;

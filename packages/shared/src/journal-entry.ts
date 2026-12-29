@@ -294,9 +294,18 @@ export type EMissingAttachmentReason =
 
 /** Bảng 4.2a row 5. */
 export const DOCUMENT_NUMBER_MAX_LENGTH = 50;
-/** Ours: the spec sets no limit to "Diễn giải", nor to the reasons below. */
+/** "Diễn giải" of an entry. The one composed for a reversal is cut to it. */
 export const JOURNAL_DESCRIPTION_MAX_LENGTH = 500;
-export const JOURNAL_REASON_MAX_LENGTH = 500;
+/** "Diễn giải dòng", and the description of a pair, which its two lines take. */
+export const JOURNAL_LINE_DESCRIPTION_MAX_LENGTH = 500;
+/** "Lý do sửa" (UC 4.5). */
+export const JOURNAL_AMEND_REASON_MAX_LENGTH = 500;
+/** The reason an entry is cancelled with (UC 4.5). */
+export const JOURNAL_CANCEL_REASON_MAX_LENGTH = 500;
+/** "Căn cứ quy định" of a reversal (UC 4.5). */
+export const JOURNAL_REVERSAL_BASIS_MAX_LENGTH = 500;
+/** Ours: the spec sets no limit to why a file is attached to a posted entry, or taken off it. */
+export const JOURNAL_ATTACHMENT_REASON_MAX_LENGTH = 500;
 export const RATE_OVERRIDE_REASON_MAX_LENGTH = 255;
 export const JOURNAL_ATTACHMENT_NOTE_MAX_LENGTH = 500;
 

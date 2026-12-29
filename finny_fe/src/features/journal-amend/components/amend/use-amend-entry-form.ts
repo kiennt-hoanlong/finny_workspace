@@ -1,4 +1,4 @@
-import { EApiErrorCode, JOURNAL_REASON_MAX_LENGTH } from '@finny/shared';
+import { EApiErrorCode, JOURNAL_AMEND_REASON_MAX_LENGTH } from '@finny/shared';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
@@ -94,7 +94,9 @@ export const useAmendEntryForm = (entry: IJournalEntryDetail) => {
   const reasonMessage = reasonForm.formState.errors.reason?.message;
   return {
     reasonInput: reasonForm.register('reason'),
-    reasonText: reasonMessage ? t(reasonMessage, { max: JOURNAL_REASON_MAX_LENGTH }) : undefined,
+    reasonText: reasonMessage
+      ? t(reasonMessage, { max: JOURNAL_AMEND_REASON_MAX_LENGTH })
+      : undefined,
     /** "Lưu" says a missing reason with what the form finds, not after it. */
     checkReason: (): void => {
       void reasonForm.trigger();

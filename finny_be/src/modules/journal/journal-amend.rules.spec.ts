@@ -146,7 +146,7 @@ describe('journal amend rules (QT-21, QT-24.1, QT-25, QT-63)', () => {
       expect(composeOpenRange([periodOf(1, false)])).toBeNull();
     });
 
-    it('cuts the description of the reversal to the length of the column', () => {
+    it('cuts the description of the reversal to the most it may have', () => {
       const text = composeReversalDescription('BT-2027-00001', 'x'.repeat(600));
       expect(text).toHaveLength(JOURNAL_DESCRIPTION_MAX_LENGTH);
       expect(text.startsWith('Đảo bút toán BT-2027-00001: ')).toBe(true);

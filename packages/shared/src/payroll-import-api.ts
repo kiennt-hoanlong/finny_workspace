@@ -19,6 +19,9 @@ export const PAYROLL_IMPORT_MAX_FILE_BYTES = 5 * 1024 * 1024;
 export const PAYROLL_IMPORT_FILE_FIELD = 'file';
 export const PAYROLL_IMPORT_MONTH_FIELD = 'salaryMonth';
 
+/** "Lý do" of "Hủy lần nhập" (QT-82 g). Every entry it cancels keeps it too, in its own column. */
+export const PAYROLL_IMPORT_CANCEL_REASON_MAX_LENGTH = 500;
+
 /** A salary month, as the API takes and answers it: `2026-09`. */
 export const SALARY_MONTH_PATTERN = /^\d{4}-(0[1-9]|1[0-2])$/;
 
@@ -161,7 +164,7 @@ export interface IPayrollImportVersionInput {
 
 /** The body of `POST /payroll-imports/:id/cancel`. */
 export interface ICancelPayrollImportInput extends IPayrollImportVersionInput {
-  /** Required (QT-82 g), at most `JOURNAL_REASON_MAX_LENGTH`: kept on every entry it cancels. */
+  /** Required (QT-82 g), at most `PAYROLL_IMPORT_CANCEL_REASON_MAX_LENGTH`. */
   reason: string;
 }
 

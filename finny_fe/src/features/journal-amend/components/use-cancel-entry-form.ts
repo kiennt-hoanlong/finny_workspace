@@ -1,4 +1,4 @@
-import { EApiErrorCode, JOURNAL_REASON_MAX_LENGTH } from '@finny/shared';
+import { EApiErrorCode, JOURNAL_CANCEL_REASON_MAX_LENGTH } from '@finny/shared';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
@@ -58,7 +58,9 @@ export const useCancelEntryForm = (
   const isBlocked = hasErrorCode(mutation.error, EApiErrorCode.JournalEntryAmendBlocked);
   return {
     reasonInput: form.register('reason'),
-    reasonText: reasonMessage ? t(reasonMessage, { max: JOURNAL_REASON_MAX_LENGTH }) : undefined,
+    reasonText: reasonMessage
+      ? t(reasonMessage, { max: JOURNAL_CANCEL_REASON_MAX_LENGTH })
+      : undefined,
     submit,
     isPending: mutation.isPending,
     problem: isBlocked ? null : sayError(mutation.error),

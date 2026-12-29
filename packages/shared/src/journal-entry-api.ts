@@ -329,8 +329,12 @@ export interface INextDocumentNumber {
   lastIssuedNumber: string | null;
 }
 
+/** Not the limit of "Diễn giải": once that one is lowered, an older entry may still hold more. */
+export const POSTING_SUGGESTION_TEXT_MAX_LENGTH = 500;
+
 /** At least one of the three. */
 export interface IPostingSuggestionQuery {
+  /** At most `POSTING_SUGGESTION_TEXT_MAX_LENGTH`. */
   description?: string;
   partnerId?: string;
   expenseItemId?: string;

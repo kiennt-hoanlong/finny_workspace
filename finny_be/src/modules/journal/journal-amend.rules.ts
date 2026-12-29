@@ -129,7 +129,7 @@ export const composeOpenRange = (periods: readonly IPostingPeriod[]): ILedgerDay
     : { from: first.startDate, to: last.endDate };
 };
 
-/** QT-21 h, chốt 6a A10: "Đảo bút toán BT-2027-00005: …", cut to the length of the column. */
+/** QT-21 h, chốt 6a A10: "Đảo bút toán BT-2027-00005: …", cut to the most it may have. */
 export const composeReversalDescription = (entryNumber: string | null, description: string) =>
   `Đảo bút toán ${entryNumber ?? ''}: ${description}`.slice(0, JOURNAL_DESCRIPTION_MAX_LENGTH);
 

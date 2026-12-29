@@ -1,6 +1,6 @@
 import { useId } from 'react';
 
-import { EJournalEntryRelation, JOURNAL_REASON_MAX_LENGTH } from '@finny/shared';
+import { EJournalEntryRelation, JOURNAL_REVERSAL_BASIS_MAX_LENGTH } from '@finny/shared';
 import { Controller } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 
@@ -109,7 +109,7 @@ export const ReversalDraftFields = ({ entry, draft }: IReversalDraftFieldsProps)
             aria-invalid={basisKey ? true : undefined}
             autoComplete="off"
             id={`${id}-basis`}
-            maxLength={JOURNAL_REASON_MAX_LENGTH}
+            maxLength={JOURNAL_REVERSAL_BASIS_MAX_LENGTH}
             placeholder={t('journalAmend:reverse.basisPlaceholder')}
             {...register('reversalBasis')}
           />
