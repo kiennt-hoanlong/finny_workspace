@@ -89,40 +89,35 @@ const toNullable = (text: string): string | null => (text === '' ? null : text);
 const optionalText = (max: number, tooLong: string) =>
   z.string().trim().max(max, { error: tooLong }).transform(toNullable);
 
+// The two checks below are refinements, not transforms that give up: a field given up on would stop
+// the checks across fields, and their sentences would wait for the next "Lưu" (FIN-01 mục 6
+// dòng 8).
+
 /** 5d: empty takes the default length; anything else is a whole number from 3 to 10. */
 const seqLengthSchema = z
   .string()
   .trim()
-  .transform((text, ctx) => {
-    if (text === '') return null;
-    const length = Number(text);
-    if (
-      Number.isInteger(length) &&
-      length >= NUMBERING_SEQ_LENGTH_MIN &&
-      length <= NUMBERING_SEQ_LENGTH_MAX
-    ) {
-      return length;
-    }
-    ctx.addIssue({
-      code: 'custom',
-      message: getNumberingIssueKey({ issue: ENumberingIssue.LengthOutOfRange }),
-    });
-    return z.NEVER;
-  });
+  .refine(
+    (text) => {
+      const length = Number(text);
+      const isInRange = length >= NUMBERING_SEQ_LENGTH_MIN && length <= NUMBERING_SEQ_LENGTH_MAX;
+      return text === '' || (Number.isInteger(length) && isInRange);
+    },
+    { error: getNumberingIssueKey({ issue: ENumberingIssue.LengthOutOfRange }) },
+  )
+  .transform((text) => (text === '' ? null : Number(text)));
 
 const retentionSchema = z
   .union([z.literal(''), z.enum(ERetentionPeriod)])
-  .transform((retention, ctx) => {
-    if (retention !== '') return retention;
-    ctx.addIssue({ code: 'custom', message: 'error.VOUCHER_TYPE_RETENTION_REQUIRED' });
-    return z.NEVER;
-  });
+  .refine((retention) => retention !== '', { error: 'error.VOUCHER_TYPE_RETENTION_REQUIRED' })
+  .pipe(z.enum(ERetentionPeriod));
 
 type TVoucherTypeOutput = Omit<IVoucherTypeInput, 'acknowledgeMissingRegulation'>;
 
 /**
  * 3d: the suggested numbering checked as 4.17 checks a rule, an empty pattern as the default one
- * (QT-43 d), so a default pattern with no prefix is 5f. 5d is the field's own check.
+ * (QT-43 d), so a default pattern with no prefix is 5f. 5d is the field's own check:
+ * a length that broke it is still here as typed, and only its own issue is about it.
  */
 const checkSuggestedNumbering = (input: TVoucherTypeOutput, ctx: z.RefinementCtx): void => {
   const issues = findNumberingIssues({

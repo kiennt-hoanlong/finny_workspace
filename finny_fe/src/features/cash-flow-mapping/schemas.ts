@@ -72,21 +72,17 @@ export interface ICashFlowLookupFormValues {
   sampleEntryId: string;
 }
 
-/** 3a, then 3b: only the first empty field is said. */
+/** 3a and 3b, both said by one "Xem chỉ tiêu" (FIN-01 mục 6 dòng 8). */
 export const cashFlowLookupFormSchema = z
-  .object({ direction: directionValue, accountId: z.string(), sampleEntryId: z.string() })
-  .transform(({ direction, accountId, sampleEntryId }, ctx): ICashFlowLookupQuery => {
-    if (direction === '') {
-      ctx.addIssue({ code: 'custom', path: ['direction'], message: 'error.required.direction' });
+  .object({
+    direction: directionValue.transform((value, context): ECashFlowDirection => {
+      if (value !== '') return value;
+      context.addIssue({ code: 'custom', message: 'error.required.direction' });
       return z.NEVER;
-    }
-    if (accountId === '') {
-      ctx.addIssue({
-        code: 'custom',
-        path: ['accountId'],
-        message: 'error.required.contraAccountId',
-      });
-      return z.NEVER;
-    }
-    return { direction, accountId, ...(sampleEntryId === '' ? {} : { sampleEntryId }) };
-  }) satisfies z.ZodType<ICashFlowLookupQuery, ICashFlowLookupFormValues>;
+    }),
+    accountId: z.string().min(1, 'error.required.contraAccountId'),
+    sampleEntryId: z.string(),
+  })
+  .transform(({ sampleEntryId, ...query }): ICashFlowLookupQuery =>
+    sampleEntryId === '' ? query : { ...query, sampleEntryId },
+  ) satisfies z.ZodType<ICashFlowLookupQuery, ICashFlowLookupFormValues>;

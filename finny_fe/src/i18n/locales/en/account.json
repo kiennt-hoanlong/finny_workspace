@@ -78,6 +78,7 @@
   },
   "filter": {
     "search": "Search by code, name, English name",
+    "searchField": "The search box",
     "type": "Account type",
     "status": "Status",
     "isPostable": "Postable",

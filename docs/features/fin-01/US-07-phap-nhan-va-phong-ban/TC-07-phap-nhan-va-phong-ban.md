@@ -1,4 +1,4 @@
-Last run: 2026-12-28 (rà soát 28/12/2026: ô ngày không hợp lệ, case mới E31). Trước đó: 2026-12-25 (H33 đến H35, E25 đến E28, R40, R41 của TASK-1358; các case khác chạy 2026-12-10)
+Last run: 2026-12-28 (rà soát 28/12/2026: ô ngày không hợp lệ, case mới E31; hai người sửa cùng lúc, case mới E32, E33). Trước đó: 2026-12-25 (H33 đến H35, E25 đến E28, R40, R41 của TASK-1358). Các case khác chạy 2026-12-10, trừ H36, H37, E29, E30 của PR #196 chạy 2026-12-28
 Last synced: 2026-12-28
 
 <!-- Mode: Mixed -->
@@ -12,6 +12,7 @@ Coverage của phần rà soát 28/12/2026:
 | Kỹ thuật | Đối tượng | Đã phủ | Case |
 | --- | --- | --- | --- |
 | Rà soát 28/12/2026 | Ô lọc Đến ngày của lịch sử thay đổi gõ ngày không có thật; phần chung ở FIN-02 US-02 | 2/2 màn | E31 |
+| Đồng thời | Hai người cùng sửa một pháp nhân, một phòng ban | 2/2 biểu mẫu | E32, E33 |
 
 | ID  | Nhánh | Điều kiện và thao tác | Kết quả mong đợi | Kết quả |
 | --- | ----- | --------------------- | ---------------- | ------- |
@@ -122,6 +123,8 @@ Coverage của phần rà soát 28/12/2026:
 | E27 | Đồng thời, FIN-21 UC-03 A1 | TASK-1358. 45 mốc, người xem đang ở 20 mốc đầu; người khác sửa tên pháp nhân (phòng ban); người xem bấm "Xem thêm" hai lần, rồi mở lại lịch sử. Kiểm: e2e | Hai lần thêm ra 20 và 5 mốc, không mốc nào lặp hay sót, tổng vẫn 45; mở lại thì mốc mới ở trên cùng | PASS |
 | E28 | Bảng 3.8 | TASK-1358. Lịch sử không có mốc nào; rồi nhập một khoảng ngày không có thay đổi. Làm ở cả pháp nhân và phòng ban. Kiểm: test frontend | Lần đầu "Chưa có thay đổi nào"; lần sau "Không có thay đổi nào trong khoảng ngày đã chọn"; không có bảng, không có nút "Xem thêm" | PASS |
 | E31 | MSG-CHUNG-16, ô lọc (rà soát 28/12/2026) | Lịch sử thay đổi của pháp nhân và của phòng ban (DateRange): gõ Đến ngày 31/06/2027, rời ô | Không gọi máy chủ theo từng phím; bảng giữ kết quả không lọc đầu đó; câu dưới ô Đến ngày | PASS |
+| E32 | Đồng thời, mất dữ liệu | Hai người cùng sửa một pháp nhân: A mở "Sửa pháp nhân" và gõ vào ô Địa chỉ, B lưu một thay đổi khác, màn của A đọc lại dữ liệu khi biểu mẫu còn mở, A bấm Lưu. Kiểm: test frontend, e2e | Yêu cầu của A mang phiên bản lúc A mở biểu mẫu, không mang phiên bản vừa đọc lại, nên máy chủ từ chối và thay đổi của B không bị ghi đè | PASS |
+| E33 | Đồng thời, mất dữ liệu | Hai người cùng sửa một phòng ban: A mở "Sửa phòng ban" và gõ vào ô Tên phòng ban, B lưu một thay đổi khác, màn của A đọc lại dữ liệu khi biểu mẫu còn mở, A bấm Lưu. Kiểm: test frontend, e2e | Yêu cầu của A mang phiên bản lúc A mở biểu mẫu, không mang phiên bản vừa đọc lại, nên máy chủ từ chối và thay đổi của B không bị ghi đè | PASS |
 | R40 | Bảng 3.8, MSG-CHUNG-16 | TASK-1358. Ở lịch sử của pháp nhân và của phòng ban: nhập Từ ngày sau Đến ngày; rồi nhập ngày không có thật (31/31/2027). Kiểm: test frontend, app thật | Câu "Ngày bắt đầu phải trước hoặc bằng ngày kết thúc. Hãy chọn lại"; câu "Từ ngày không hợp lệ. Hãy nhập ngày dạng dd/mm/yyyy"; danh sách giữ nguyên, không gọi API | PASS |
 | R41 | MSG-CHUNG-35 | TASK-1358. API lịch sử của pháp nhân và của phòng ban trả lỗi khi mở; rồi trả lỗi ở lần bấm "Xem thêm"; bấm Tải lại. Kiểm: test frontend | Lỗi hiện tại chỗ của lịch sử kèm nút Tải lại, phần còn lại của trang vẫn dùng được; lỗi ở "Xem thêm" thì 20 mốc đã hiện còn nguyên; bấm Tải lại thì đọc tiếp được | PASS |
 
@@ -139,6 +142,7 @@ TASK-1358, chạy 2026-12-25:
 Lần chạy 2026-12-25 (TASK-1358): 9 PASS, 0 FAIL. H33, H34, H35, R40 làm trên app thật; H33 dùng tài khoản quản trị viên, H34 dùng tài khoản Nhân sự và 46 mốc, H35 dùng một phòng ban thử. Người chỉ có quyền Xem, E25 đến E28 và R41 lấy từ test e2e và test frontend; các nhánh của bảng dùng chung (21 mốc, lỗi ở lần bấm Xem thêm) có test ở `features/record-history`.
 
 
+- H36, H37, E29, E30 (PR #196; cây phòng ban, cùng lỗi với cây tài khoản của FIN-02): chạy 28/12/2026 trên app dựng tại chỗ (Postgres 17, dữ liệu từ lệnh setup), Trưởng bộ phận nhân sự của Hoàn Long.
 - H06: chờ design. Dòng nhắc "chưa có kế toán trưởng" (4.6 bước 6) chỉ là một phần tử màn hình chưa được vẽ; không có gì để chạy.
 
 Lần chạy 2026-12-10 (database `finny_release`, dữ liệu `us07.*@mindra.vn`; HL, MDR được nạp mã số thuế, MDR tỷ lệ 92,00, cả hai có đánh dấu Được kiêm nhiệm). Trình duyệt 1728×931: H01, H03, H04, H07, H09, H10, H14 đến H16 (phần màn hình), H18 đến H28, H30 đến H32, E11, E14 đến E16, E20 đến E24, R01 đến R04, R09, R10, R13, R14, R16, R18 đến R21, R25, R27, R32, R33, R35, R38, R39. Còn lại, và phần máy chủ của các case trên, gọi HTTP thật. Ảnh ở `artifacts/`.

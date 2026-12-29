@@ -58,7 +58,12 @@ export const AccountSwitchFields = <TOutput,>({
         {t('field.isForeignMonetaryItem')}
       </label>
       <label className={styles.check}>
-        <Switch {...form.register('postingLocked')} />
+        <Switch
+          {...form.register('postingLocked', {
+            // The regulation is asked for afresh each time the lock is lifted.
+            onChange: () => form.clearErrors('unlockRegulationId'),
+          })}
+        />
         {t('field.postingLocked')}
       </label>
       {isUnlocking ? <AccountUnlockField form={form} /> : null}

@@ -55,6 +55,7 @@ const ExpenseItemDetailView = ({ item }: { item: IExpenseItem }) => {
     // QT-93 a: once done, back to the tree with the row selected.
     onDone: (notice, change) => {
       showToast(notice);
+      if (change === null) return;
       const { status, selected } = composeExpensePlace(items, DEFAULT_EXPENSE_FILTER, change);
       const params = createSearchParams({
         [EXPENSE_ITEM_PARAMS.status]: status,

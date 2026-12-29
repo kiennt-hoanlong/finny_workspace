@@ -5,8 +5,8 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 
-import { LeaveFormQuestion, ReadFailure } from '@/features/approval';
-import { useFormLeave } from '@/lib';
+import { ChoiceReadNotice, LeaveFormQuestion } from '@/features/approval';
+import { useFormLeave, useKeptRead } from '@/lib';
 import {
   Button,
   Dialog,
@@ -46,7 +46,7 @@ interface ICustodianDialogProps {
 export const CustodianDialog = ({ source, onClose, onSent }: ICustodianDialogProps) => {
   const { t } = useTranslation('cashSource');
   const errorText = useCashSourceErrorText();
-  const options = useCashSourceOptionsQuery();
+  const options = useKeptRead(useCashSourceOptionsQuery(), { isKeptWhenRefused: true });
   const [chosen, setChosen] = useState<string | null>(null);
   const { register, handleSubmit, formState } = useForm<TCustodianFormValues>({
     resolver: zodResolver(custodianFormSchema),
@@ -88,15 +88,7 @@ export const CustodianDialog = ({ source, onClose, onSent }: ICustodianDialogPro
             </Select>
             <FieldError>{message ? t(message) : undefined}</FieldError>
           </Field>
-          {options.error ? (
-            <ReadFailure
-              describeError={errorText}
-              error={options.error}
-              onRetry={() => {
-                void options.refetch();
-              }}
-            />
-          ) : null}
+          <ChoiceReadNotice describeError={errorText} reads={[options]} />
           <DialogFooter>
             <Button onClick={leaving.requestClose} type="button" variant="outline">
               {t('action.cancel')}

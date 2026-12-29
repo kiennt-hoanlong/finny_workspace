@@ -1,9 +1,8 @@
-import { useState } from 'react';
-
 import { EAuditModule, EPermissionAction } from '@finny/shared';
 import { useTranslation } from 'react-i18next';
 
 import { useWritePermission } from '@/features/access';
+import { useOpenDialog } from '@/lib';
 
 import { useExpenseItemStatusMutation } from './hooks';
 import { useExpenseItemErrorText } from './use-expense-item-error-text';
@@ -23,8 +22,11 @@ export type TExpenseItemDialog =
   | null;
 
 interface IExpenseItemActionsOptions {
-  /** The sentence to show and what was done, for the row to select (QT-93 a, b, c). */
-  onDone: (notice: string, change: IExpenseItemChange) => void;
+  /**
+   * The sentence to show and what was done, for the row to select (QT-93 a, b, c); `null` when
+   * another dialog was opened meanwhile: the page under it stays as it is.
+   */
+  onDone: (notice: string, change: IExpenseItemChange | null) => void;
   /** Why "Kích hoạt" or "Dùng lại" was refused; `null` when a new try starts. */
   onRefused: (text: string | null) => void;
 }
@@ -38,7 +40,7 @@ const { Fin02 } = EAuditModule;
 export const useExpenseItemActions = ({ onDone, onRefused }: IExpenseItemActionsOptions) => {
   const { t } = useTranslation('expenseItem');
   const errorText = useExpenseItemErrorText();
-  const [dialog, setDialog] = useState<TExpenseItemDialog>(null);
+  const opened = useOpenDialog<NonNullable<TExpenseItemDialog>>();
   const permissions: IExpenseItemPermissions = {
     canCreate: useWritePermission(Fin02, EPermissionAction.Create),
     canUpdate: useWritePermission(Fin02, EPermissionAction.Update),
@@ -48,8 +50,7 @@ export const useExpenseItemActions = ({ onDone, onRefused }: IExpenseItemActions
   const status = useExpenseItemStatusMutation(() => undefined);
 
   const finish = (notice: string, change: IExpenseItemChange): void => {
-    setDialog(null);
-    onDone(notice, change);
+    onDone(notice, opened.finish() ? change : null);
   };
 
   const run = (action: TExpenseItemAction, item: IExpenseItem): void => {
@@ -59,23 +60,25 @@ export const useExpenseItemActions = ({ onDone, onRefused }: IExpenseItemActions
       status.mutate(
         { id: item.id, action },
         {
-          onSuccess: (saved) =>
-            finish(t(key, { code: saved.code }), { kind: 'status', item: saved }),
+          onSuccess: (saved) => {
+            const change: IExpenseItemChange = { kind: 'status', item: saved };
+            onDone(t(key, { code: saved.code }), opened.isClear() ? change : null);
+          },
           onError: (error) => onRefused(errorText(error)),
         },
       );
       return;
     }
-    setDialog({ kind: action, item });
+    opened.open({ kind: action, item });
   };
 
   return {
-    dialog,
+    dialog: opened.dialog,
     permissions,
     isPending: status.isPending,
-    openAdd: () => setDialog({ kind: 'add' }),
-    openAddDocument: (item: IExpenseItem) => setDialog({ kind: 'addDocument', item }),
-    close: () => setDialog(null),
+    openAdd: () => opened.open({ kind: 'add' }),
+    openAddDocument: (item: IExpenseItem) => opened.open({ kind: 'addDocument', item }),
+    close: opened.close,
     finish,
     run,
   };

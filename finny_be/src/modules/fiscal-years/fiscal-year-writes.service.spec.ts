@@ -200,7 +200,7 @@ describe('FiscalYearWritesService', () => {
   const reads = { findOne: jest.fn() };
   const usage = {
     yearHasEntry: jest.fn(),
-    releaseRunsOfYear: jest.fn(),
+    clearReconciliationOfYear: jest.fn(),
     deleteReconciliationOfYear: jest.fn(() =>
       Promise.resolve({ discrepancyCount: 0, reconciliationCount: 0 }),
     ),
@@ -216,6 +216,18 @@ describe('FiscalYearWritesService', () => {
     } catch (error) {
       if (error instanceof AppException) {
         return error.code;
+      }
+      throw error;
+    }
+  };
+  /** Every field a refused save names, with its code. */
+  const fieldsOf = async (promise: Promise<unknown>): Promise<string[]> => {
+    try {
+      await promise;
+      return [];
+    } catch (error) {
+      if (error instanceof AppException) {
+        return (error.fieldErrors ?? []).map(({ field, code }) => `${field}: ${code}`);
       }
       throw error;
     }
@@ -245,12 +257,13 @@ describe('FiscalYearWritesService', () => {
     approvals.findPending.mockResolvedValue([]);
     approvals.submit.mockResolvedValue(['request-notice']);
     usage.yearHasEntry.mockResolvedValue(false);
+    usage.clearReconciliationOfYear.mockResolvedValue(0);
     failures = [];
     service = new FiscalYearWritesService(
       {
         serializable: async <T>(work: (tx: FakeDatabase) => Promise<T>) => {
           const failure = failures.shift();
-          const before = { years: [...db.years], periods: [...db.periods] };
+          const before = { years: db.years.map((row) => ({ ...row })), periods: [...db.periods] };
           const result = await work(db);
           if (failure) {
             Object.assign(db, before);
@@ -359,6 +372,32 @@ describe('FiscalYearWritesService', () => {
           }),
         ),
       ).resolves.toBe(EApiErrorCode.FsIssuedOnInvalid);
+    });
+
+    it('US-02 E43: the dates, the first period and the issue date are told at once', async () => {
+      const body = {
+        year: 2026,
+        endDate: '2025-08-31',
+        firstPeriodStart: '2025-07-15',
+        fsIssuedOn: '2030-01-01',
+      };
+
+      await expect(fieldsOf(create(body))).resolves.toEqual([
+        `year: ${EApiErrorCode.FiscalYearEndMismatch}`,
+        `endDate: ${EApiErrorCode.FirstFiscalYearEndNotQuarter}`,
+        `firstPeriodStart: ${EApiErrorCode.FirstPeriodOutsideYear}`,
+        `fsIssuedOn: ${EApiErrorCode.FsIssuedOnInvalid}`,
+      ]);
+      expect(db.years).toHaveLength(0);
+      expect(db.periods).toHaveLength(0);
+      expect(auditLog.record).not.toHaveBeenCalled();
+    });
+
+    it('US-02 E43: an end before the start is not told again as a wrong first period', async () => {
+      await expect(fieldsOf(create({ endDate: '2024-12-31' }))).resolves.toEqual([
+        `year: ${EApiErrorCode.FiscalYearEndMismatch}`,
+        `endDate: ${EApiErrorCode.FiscalYearEndNotAfterStart}`,
+      ]);
     });
 
     it('R07: a refused first year is refused before the question is asked', async () => {
@@ -487,6 +526,34 @@ describe('FiscalYearWritesService', () => {
       await expect(
         codeOf(update(year.id, { endDate: '2025-09-30', fsIssuedOn: '2025-09-30' })),
       ).resolves.toBe(EApiErrorCode.FsIssuedOnInvalid);
+    });
+
+    it('US-02 H37, E41: wrong dates and a wrong issue date are told at once', async () => {
+      db.seed(2025);
+      const year = db.seed(2026);
+
+      await expect(
+        fieldsOf(update(year.id, { startDate: '2026-02-01', fsIssuedOn: '2030-01-01' })),
+      ).resolves.toEqual([
+        `startDate: ${EApiErrorCode.FiscalYearGapWithPrevious}`,
+        `endDate: ${EApiErrorCode.FiscalYearNotTwelveMonths}`,
+        `fsIssuedOn: ${EApiErrorCode.FsIssuedOnInvalid}`,
+      ]);
+    });
+
+    it('US-02 R59: a wrong end and an issue date taken off are told at once', async () => {
+      const year = db.seed(2025, { fsIssuedOn: day('2026-02-01') });
+
+      await expect(
+        fieldsOf(update(year.id, { endDate: '2025-08-31', fsIssuedOn: null })),
+      ).resolves.toEqual([
+        `endDate: ${EApiErrorCode.FirstFiscalYearEndNotQuarter}`,
+        `fsIssuedOn: ${EApiErrorCode.FsIssuedOnCannotClear}`,
+      ]);
+      expect(auditLog.record).not.toHaveBeenCalled();
+      // Refused before anything goes: the lines of a reconciliation stay with the periods.
+      expect(usage.clearReconciliationOfYear).not.toHaveBeenCalled();
+      expect(db.periodsOf(year.id)).toHaveLength(12);
     });
 
     it('M13: a file the year holds as its notice is not its statements too, nor the reverse', async () => {
@@ -843,7 +910,7 @@ describe('FiscalYearWritesService', () => {
       );
 
       expect(usage.yearHasEntry).toHaveBeenCalledWith(db, HL, year.id);
-      expect(usage.releaseRunsOfYear).not.toHaveBeenCalled();
+      expect(usage.clearReconciliationOfYear).not.toHaveBeenCalled();
       expect(usage.deleteReconciliationOfYear).not.toHaveBeenCalled();
       expect(db.periodsOf(year.id)).toHaveLength(12);
     });
@@ -878,7 +945,7 @@ describe('FiscalYearWritesService', () => {
 
       await move(year.id);
 
-      expect(usage.releaseRunsOfYear).toHaveBeenCalledWith(db, HL, year.id);
+      expect(usage.clearReconciliationOfYear).toHaveBeenCalledWith(db, HL, year.id);
       expect(usage.deleteReconciliationOfYear).not.toHaveBeenCalled();
     });
 
@@ -893,6 +960,20 @@ describe('FiscalYearWritesService', () => {
 
         expect(db.years).toEqual([]);
         expect(usage.deleteReconciliationOfYear).toHaveBeenCalledTimes(2);
+      },
+    );
+
+    it.each(['balance_reconciliation_runs_periodId_fkey', 'balance_discrepancies_periodId_fkey'])(
+      'E46: %s of a reconciliation meanwhile is no data: the edit is made again',
+      async (key) => {
+        jest.useRealTimers();
+        const year = db.seed(2027);
+        failures = [heldBy(key)];
+
+        await move(year.id);
+
+        expect(db.years.map((row) => row.year)).toEqual([2028]);
+        expect(usage.clearReconciliationOfYear).toHaveBeenCalledTimes(2);
       },
     );
 

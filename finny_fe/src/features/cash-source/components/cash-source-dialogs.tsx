@@ -1,7 +1,7 @@
 import { EApprovalRequestKind } from '@finny/shared';
 import { useTranslation } from 'react-i18next';
 
-import { ConfirmQuestionDialog, ReadFailureDialog } from '@/features/approval';
+import { ConfirmQuestionDialog, ReadGateDialog } from '@/features/approval';
 import { useKeptRead } from '@/lib';
 
 import { getRowAfterRemoval } from '../cash-source-view';
@@ -23,34 +23,30 @@ interface ICashSourceDialogsProps {
   onDone: (key: string, code: string, selectedId: string | null) => void;
 }
 
-/** "Thêm nguồn tiền" once the accounts and custodians are read; a failed read says so. */
+/** "Thêm nguồn tiền" once the accounts and custodians are read. */
 const AddCashSourceGate = ({
   onClose,
   onDone,
 }: Omit<ICashSourceDialogsProps, 'dialog' | 'rows'>) => {
   const { t } = useTranslation('cashSource');
   const errorText = useCashSourceErrorText();
-  const { data: options, failure } = useKeptRead(useCashSourceOptionsQuery(), {
-    isKeptWhenRefused: true,
-  });
+  const options = useKeptRead(useCashSourceOptionsQuery(), { isKeptWhenRefused: true });
 
-  if (options) {
+  if (options.data) {
     return (
       <AddCashSourceDialog
         onClose={onClose}
         onSent={({ source }) => onDone('notice.sent.CASH_SOURCE_CREATE', source.code, source.id)}
-        options={options}
+        options={options.data}
       />
     );
   }
-  if (!failure) return null;
   return (
-    <ReadFailureDialog
+    <ReadGateDialog
       closeLabel={t('action.cancel')}
       describeError={errorText}
-      error={failure.error}
       onClose={onClose}
-      onRetry={failure.onRetry}
+      reads={[options]}
       title={t('dialog.addTitle')}
     />
   );

@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 import { ACCOUNT_QUERY_MAX_LENGTH, ECatalogStatusFilter } from '@finny/shared';
 import { useTranslation } from 'react-i18next';
 
-import { Checkbox, Input, Select, SelectOption } from '@mindra-ui';
+import { Checkbox, LimitedInput, Select, SelectOption } from '@mindra-ui';
 
 import { ACCOUNT_SEARCH_DEBOUNCE_MS } from '../config';
 import { useAccountPageParams } from '../hooks';
@@ -24,6 +24,7 @@ const FLAG_KEYS: Record<TAccountFlagFilter, string> = {
  */
 export const AccountFilters = () => {
   const { t } = useTranslation('account');
+  const { t: tCommon } = useTranslation('common');
   const [params, setParams] = useAccountPageParams();
   const [text, setText] = useState(params.q);
   const [shownQ, setShownQ] = useState(params.q);
@@ -52,15 +53,19 @@ export const AccountFilters = () => {
 
   return (
     <div className={styles.filters}>
-      <Input
+      <LimitedInput
         aria-label={t('filter.search')}
-        className={styles.search}
         maxLength={ACCOUNT_QUERY_MAX_LENGTH}
         onBlur={searchNow}
         onChange={(event) => setText(event.target.value)}
         placeholder={t('filter.search')}
         type="search"
         value={text}
+        wrapperClassName={styles.search}
+        cutNote={tCommon('input.cut', {
+          field: t('filter.searchField'),
+          max: ACCOUNT_QUERY_MAX_LENGTH,
+        })}
       />
       <Select
         aria-label={t('filter.type')}

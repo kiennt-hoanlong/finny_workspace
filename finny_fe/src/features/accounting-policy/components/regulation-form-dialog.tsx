@@ -1,4 +1,4 @@
-import { ERegulationTopic } from '@finny/shared';
+import { ERegulationTopic, REGULATION_DOCUMENT_NO_MAX_LENGTH } from '@finny/shared';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Controller, useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
@@ -19,6 +19,7 @@ import {
   FieldError,
   FieldLabel,
   Input,
+  LimitedInput,
   Select,
   SelectOption,
 } from '@mindra-ui';
@@ -94,6 +95,7 @@ export const RegulationFormDialog = ({
         name={name}
         render={({ field }) => (
           <DateInput
+            aria-invalid={errorOf(name) !== undefined}
             disabled={isDisabled}
             id={`regulation-${name}`}
             onValueChange={(value) => field.onChange(value ?? '')}
@@ -132,9 +134,15 @@ export const RegulationFormDialog = ({
               <FieldLabel htmlFor="regulation-documentNo">
                 {t('regulation.field.documentNo')}
               </FieldLabel>
-              <Input
+              <LimitedInput
+                aria-invalid={errorOf('documentNo') !== undefined}
                 disabled={isLocked}
                 id="regulation-documentNo"
+                maxLength={REGULATION_DOCUMENT_NO_MAX_LENGTH}
+                cutNote={t('policy.form.valueCut', {
+                  name: t('regulation.field.documentNo'),
+                  max: REGULATION_DOCUMENT_NO_MAX_LENGTH,
+                })}
                 {...form.register('documentNo')}
               />
               <FieldError>{errorOf('documentNo')}</FieldError>
@@ -143,7 +151,12 @@ export const RegulationFormDialog = ({
             {renderDate('appliesFrom', isLocked)}
             <Field className={styles.wide} data-invalid={errorOf('topic') !== undefined}>
               <FieldLabel htmlFor="regulation-topic">{t('regulation.field.topic')}</FieldLabel>
-              <Select disabled={isLocked} id="regulation-topic" {...form.register('topic')}>
+              <Select
+                aria-invalid={errorOf('topic') !== undefined}
+                disabled={isLocked}
+                id="regulation-topic"
+                {...form.register('topic')}
+              >
                 <SelectOption value="">{t('regulation.form.topicPlaceholder')}</SelectOption>
                 {Object.values(ERegulationTopic).map((topic) => (
                   <SelectOption key={topic} value={topic}>
@@ -155,7 +168,11 @@ export const RegulationFormDialog = ({
             </Field>
             <Field className={styles.wide} data-invalid={errorOf('content') !== undefined}>
               <FieldLabel htmlFor="regulation-content">{t('regulation.field.content')}</FieldLabel>
-              <Input id="regulation-content" {...form.register('content')} />
+              <Input
+                aria-invalid={errorOf('content') !== undefined}
+                id="regulation-content"
+                {...form.register('content')}
+              />
               <p className={`${styles.muted} mindra-text-xs-regular`}>
                 {t('regulation.hint.content')}
               </p>

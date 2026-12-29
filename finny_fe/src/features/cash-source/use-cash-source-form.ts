@@ -3,7 +3,7 @@ import { useForm } from 'react-hook-form';
 
 import { getFieldErrors } from '@/lib';
 
-import { cashSourceFormSchema } from './schemas';
+import { cashSourceFormSchema, cashSourceNameFormSchema } from './schemas';
 import { useCashSourceFieldErrorText } from './use-cash-source-error-text';
 
 import type { UseFormReturn } from 'react-hook-form';
@@ -11,9 +11,12 @@ import type { UseFormReturn } from 'react-hook-form';
 import type { ICashSourceFormValues } from './schemas';
 
 /** The form of "Thêm" and "Sửa", checked by the rules the browser knows before anything is sent. */
-export const useCashSourceForm = (defaultValues: ICashSourceFormValues) =>
+export const useCashSourceForm = (
+  defaultValues: ICashSourceFormValues,
+  isOnlyNameEditable = false,
+) =>
   useForm<ICashSourceFormValues>({
-    resolver: zodResolver(cashSourceFormSchema),
+    resolver: zodResolver(isOnlyNameEditable ? cashSourceNameFormSchema : cashSourceFormSchema),
     defaultValues,
   });
 

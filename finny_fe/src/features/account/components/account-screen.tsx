@@ -5,7 +5,14 @@ import { useTranslation } from 'react-i18next';
 
 import { useWritePermission } from '@/features/access';
 import { useSessionQuery } from '@/features/auth';
-import { getNoSaveErrorText, isApiError, isConnectionLost, useKeptRead, useTreeFolds } from '@/lib';
+import {
+  getNoSaveErrorText,
+  isApiError,
+  isConnectionLost,
+  useIsMounted,
+  useKeptRead,
+  useTreeFolds,
+} from '@/lib';
 import { Button, Callout, Card, cn, useToast } from '@mindra-ui';
 
 import { useAccountFilter, useAccountListQuery, useSelectedAccount } from '../hooks';
@@ -56,6 +63,7 @@ const AccountTreeView = ({ rows }: { rows: IAccountView[] }) => {
   const filter = useAccountFilter();
   const { selected, select, selectMoved, hold } = useSelectedAccount(rows);
   const folds = useTreeFolds(rows.map(({ id, level }) => ({ id, depth: level })));
+  const isMounted = useIsMounted();
   const [notice, setNotice] = useState<INotice | null>(null);
   const exporter = useAccountExport();
   const exportNotice = useExportNotice(exporter);
@@ -80,7 +88,9 @@ const AccountTreeView = ({ rows }: { rows: IAccountView[] }) => {
   // QT-93 c: what was done is a toast, and takes the failure before it off the page.
   const handleNotice = (text: string, tone: 'success' | 'destructive'): void => {
     if (tone === 'destructive') {
-      setNotice({ text, tone });
+      // Over the tree; in the corner once the page was left, wherever the user is by then.
+      if (isMounted()) setNotice({ text, tone });
+      else showToast(text, tone);
       return;
     }
     showToast(text);
@@ -124,6 +134,7 @@ const AccountTreeView = ({ rows }: { rows: IAccountView[] }) => {
         {selected ? (
           <AccountDetailPanel
             account={selected}
+            isPageThere={isMounted}
             onHold={hold}
             onMoved={handleMoved}
             onNotice={handleNotice}

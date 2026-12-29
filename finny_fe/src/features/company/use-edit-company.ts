@@ -1,3 +1,5 @@
+import { useState } from 'react';
+
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
@@ -27,16 +29,19 @@ import type { TEditCompanyFormInput, TEditCompanyFormValues } from './schemas';
  */
 export const useEditCompany = (company: ICompanyDetail, onSaved: () => void) => {
   const { t } = useTranslation(['company', 'common']);
+  // What the form opened on, whatever the page reads again behind it: a save is refused when the
+  // company has been saved since.
+  const [opened] = useState(company);
   const form = useForm<TEditCompanyFormValues, unknown, TEditCompanyFormInput>({
     resolver: zodResolver(editCompanyFormSchema),
-    defaultValues: toEditCompanyFormValues(company),
+    defaultValues: toEditCompanyFormValues(opened),
   });
   const { mutate, isPending, error, variables } = useUpdateCompanyMutation();
   const { showToast } = useToast();
 
   const save = ({ evidenceFile, ...input }: TEditCompanyFormInput): void =>
     mutate(
-      { id: company.id, input: toUpdateCompanyInput(input, company), evidenceFile },
+      { id: opened.id, input: toUpdateCompanyInput(input, opened), evidenceFile },
       {
         onSuccess: (saved) => {
           onSaved();

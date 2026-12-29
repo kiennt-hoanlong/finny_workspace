@@ -68,7 +68,8 @@ interface IEditCashSourceDialogProps {
  */
 export const EditCashSourceDialog = ({ source, onClose, onSaved }: IEditCashSourceDialogProps) => {
   const { t } = useTranslation('cashSource');
-  const form = useCashSourceForm(toCashSourceValues(source));
+  const rules = getCashSourceFormRules(source);
+  const form = useCashSourceForm(toCashSourceValues(source), rules.isOnlyNameEditable);
   const update = useUpdateCashSourceMutation(source, onSaved);
 
   return (
@@ -79,7 +80,7 @@ export const EditCashSourceDialog = ({ source, onClose, onSaved }: IEditCashSour
       onClose={onClose}
       onSave={(values) => update.mutate(values)}
       options={null}
-      rules={getCashSourceFormRules(source)}
+      rules={rules}
       source={source}
       title={t('dialog.editTitle', { code: source.code })}
     />

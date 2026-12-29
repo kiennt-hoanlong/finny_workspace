@@ -415,6 +415,22 @@ describe('Danh mục › Dự án (FIN-02 UC 4.15)', () => {
       );
       const customer = within(dialog).getByRole('combobox', { name: 'Khách hàng' });
       expect(refusal.closest('[data-invalid="true"]')).toContainElement(customer);
+      expect(customer).toBeInvalid();
+    });
+
+    it('R61 marks the manager who can no longer be chosen', async () => {
+      renderProjects([DA01]);
+      server.use(
+        http.patch('*/api/backend/projects/:id', () =>
+          refuse(EApiErrorCode.ProjectManagerNotSelectable, []),
+        ),
+      );
+      await runRowAction(await rowOf('DA-2027-01'), 'Sửa');
+      const dialog = screen.getByRole('dialog', { name: 'Sửa dự án DA-2027-01' });
+      await userEvent.click(within(dialog).getByRole('button', { name: 'Lưu' }));
+
+      await within(dialog).findByText(/^Người quản lý dự án đã chọn không còn chọn được/);
+      expect(within(dialog).getByRole('combobox', { name: 'Người quản lý dự án' })).toBeInvalid();
     });
 
     it('E15 locks the code of a used project', async () => {

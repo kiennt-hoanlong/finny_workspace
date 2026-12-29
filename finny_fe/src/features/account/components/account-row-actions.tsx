@@ -1,18 +1,13 @@
-import { useState } from 'react';
-
 import { EAuditModule, ECatalogStatus, EPermissionAction } from '@finny/shared';
 import { useTranslation } from 'react-i18next';
 
 import { useWritePermission } from '@/features/access';
+import { useOpenDialog } from '@/lib';
 import { Button } from '@mindra-ui';
 
-import {
-  useDeactivateAccountMutation,
-  useDeleteAccountMutation,
-  useReactivateAccountMutation,
-} from '../hooks';
+import { useReactivateAccountMutation } from '../hooks';
 import { useAccountErrorText } from '../use-account-error-text';
-import { AccountConfirmDialog } from './account-confirm-dialog';
+import { DeactivateAccountQuestion, DeleteAccountQuestion } from './account-confirm-dialog';
 import { AddAccountDialog, EditAccountDialog } from './account-form-dialog';
 import styles from './account.module.css';
 
@@ -26,11 +21,20 @@ interface IAccountRowActionsProps {
   /** A sentence of what was done, in the corner, or why it was refused, over the tree. */
   onNotice: (text: string, tone: 'success' | 'destructive') => void;
   onSelect: (id: string | null) => void;
+  /** The account may leave the tree, and this with it, before a write is answered. */
+  isPageThere: () => boolean;
   /** Its status changed: selected, on a filter that shows it (QT-93 a). */
   onMoved: (account: IAccountView) => void;
 }
 
-type TOpenDialog = 'add' | 'edit' | 'deactivate' | 'delete' | null;
+interface IOpenDialog {
+  kind: 'add' | 'edit' | 'deactivate' | 'delete';
+  /**
+   * The account as it was when the button was pressed: the list behind may read a newer one, which
+   * the save must not overwrite unseen (mục 2.3 dòng 6).
+   */
+  account: IAccountView;
+}
 
 const { Fin02 } = EAuditModule;
 
@@ -46,45 +50,34 @@ export const AccountRowActions = ({
   onNotice,
   onSelect,
   onMoved,
+  isPageThere,
 }: IAccountRowActionsProps) => {
   const { t } = useTranslation('account');
   const errorText = useAccountErrorText();
-  const [openDialog, setOpenDialog] = useState<TOpenDialog>(null);
-  /**
-   * The account as it was when "Sửa" was pressed: the list behind may read a newer one, which the
-   * save must not overwrite unseen (mục 2.3 dòng 6).
-   */
-  const [edited, setEdited] = useState(account);
+  const opened = useOpenDialog<IOpenDialog>(isPageThere);
+  const { dialog } = opened;
   const canCreate = useWritePermission(Fin02, EPermissionAction.Create);
   const canUpdate = useWritePermission(Fin02, EPermissionAction.Update);
   const canDelete = useWritePermission(Fin02, EPermissionAction.Delete);
   const done = (key: string, selectId: string | null, code = account.code): void => {
-    setOpenDialog(null);
-    onHold(null);
     onNotice(t(key, { code }), 'success');
+    if (!opened.finish()) return;
+    onHold(null);
     onSelect(selectId);
   };
-  const moved = (key: string, saved: IAccountView): void => {
-    setOpenDialog(null);
-    onNotice(t(key, { code: saved.code }), 'success');
-    onMoved(saved);
-  };
-  const deactivate = useDeactivateAccountMutation((saved) => moved('notice.deactivated', saved));
-  const reactivate = useReactivateAccountMutation((saved) => moved('notice.reactivated', saved));
-  const remove = useDeleteAccountMutation(() => done('notice.deleted', account.parentId));
+  const reactivate = useReactivateAccountMutation((saved) => {
+    onNotice(t('notice.reactivated', { code: saved.code }), 'success');
+    if (opened.isClear()) onMoved(saved);
+  });
   const isActive = account.status === ECatalogStatus.Active;
-  const values = { code: account.code };
 
   const close = (): void => {
-    deactivate.reset();
-    remove.reset();
-    setOpenDialog(null);
     onHold(null);
+    opened.close();
   };
   const openForm = (form: 'add' | 'edit'): void => {
-    setEdited(account);
     onHold(account);
-    setOpenDialog(form);
+    opened.open({ kind: form, account });
   };
   const handleReactivate = (): void =>
     reactivate.mutate(account.id, {
@@ -106,7 +99,7 @@ export const AccountRowActions = ({
         </Button>
       ) : null}
       {canDelete && isActive ? (
-        <Button onClick={() => setOpenDialog('deactivate')} variant="outline">
+        <Button onClick={() => opened.open({ kind: 'deactivate', account })} variant="outline">
           {t('action.deactivate')}
         </Button>
       ) : null}
@@ -116,44 +109,42 @@ export const AccountRowActions = ({
         </Button>
       ) : null}
       {canDelete ? (
-        <Button onClick={() => setOpenDialog('delete')} variant="destructive">
+        <Button onClick={() => opened.open({ kind: 'delete', account })} variant="destructive">
           {t('action.delete')}
         </Button>
       ) : null}
       <AddAccountDialog
-        isOpen={openDialog === 'add'}
+        isOpen={dialog?.kind === 'add'}
         onAdded={(added) => done('notice.added', added.id, added.code)}
         onClose={close}
         parent={account}
       />
-      <EditAccountDialog
-        account={edited}
-        isOpen={openDialog === 'edit'}
-        onClose={close}
-        onSaved={() => done('notice.saved', account.id)}
-        parent={parent}
-      />
-      <AccountConfirmDialog
-        confirmLabel={t('action.deactivate')}
-        description={t('dialog.deactivateBody')}
-        error={deactivate.error}
-        isOpen={openDialog === 'deactivate'}
-        isPending={deactivate.isPending}
-        onClose={close}
-        onConfirm={() => deactivate.mutate(account.id)}
-        title={t('dialog.deactivateTitle', values)}
-      />
-      <AccountConfirmDialog
-        isDestructive
-        confirmLabel={t('action.delete')}
-        description={t('dialog.deleteBody')}
-        error={remove.error}
-        isOpen={openDialog === 'delete'}
-        isPending={remove.isPending}
-        onClose={close}
-        onConfirm={() => remove.mutate(account.id)}
-        title={t('dialog.deleteTitle', values)}
-      />
+      {dialog?.kind === 'edit' ? (
+        <EditAccountDialog
+          isOpen
+          account={dialog.account}
+          onClose={close}
+          onSaved={() => done('notice.saved', account.id)}
+          parent={parent}
+        />
+      ) : null}
+      {dialog?.kind === 'deactivate' ? (
+        <DeactivateAccountQuestion
+          account={account}
+          onClose={close}
+          onDone={(saved) => {
+            onNotice(t('notice.deactivated', { code: saved.code }), 'success');
+            if (opened.finish()) onMoved(saved);
+          }}
+        />
+      ) : null}
+      {dialog?.kind === 'delete' ? (
+        <DeleteAccountQuestion
+          account={account}
+          onClose={close}
+          onDone={() => done('notice.deleted', account.parentId)}
+        />
+      ) : null}
     </div>
   );
 };

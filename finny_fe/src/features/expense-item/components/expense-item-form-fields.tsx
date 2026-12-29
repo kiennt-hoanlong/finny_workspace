@@ -62,6 +62,7 @@ export const ExpenseItemFormFields = ({
   // The code of a used item or of one Finny loads stays as it is (QT-02, QT-38 d).
   const isCodeLocked = item !== null && (item.isSystem || item.isUsed);
   const costElementField = form.register('costElement');
+  const natureField = form.register('nature');
 
   // The groups and accounts may load after the form opened. Their selects are controlled, so the
   // value the item has shows once its option arrives, not the first option of the list.
@@ -75,6 +76,15 @@ export const ExpenseItemFormFields = ({
     // From the first "Lưu" on, checked again as a chosen one is: an old refusal goes.
     const options = { shouldDirty: true, shouldValidate: isSubmitted };
     form.setValue('suggestedAccountId', account.id, options);
+  };
+
+  // The nature decides whether the account fits (5e, 5g). What the backend refused of the account
+  // itself stays until the account changes.
+  const recheckAccount = (): void => {
+    const accountErrorType = form.getFieldState('suggestedAccountId').error?.type;
+    if (accountErrorType && accountErrorType !== REFUSED_FIELD_ERROR) {
+      void form.trigger('suggestedAccountId');
+    }
   };
 
   return (
@@ -126,7 +136,15 @@ export const ExpenseItemFormFields = ({
         <FieldLabel className={styles.required} htmlFor="expense-nature">
           {t('field.nature')}
         </FieldLabel>
-        <Select className={styles.select} id="expense-nature" {...form.register('nature')}>
+        <Select
+          className={styles.select}
+          id="expense-nature"
+          {...natureField}
+          onChange={(event) => {
+            void natureField.onChange(event);
+            recheckAccount();
+          }}
+        >
           {Object.values(EExpenseNature).map((value) => (
             <SelectOption key={value} value={value}>
               {t(`nature.${value}`)}

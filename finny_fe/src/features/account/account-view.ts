@@ -125,8 +125,10 @@ export const composeCreateInput = (
 });
 
 /** Luồng sửa 3, 4: the save lifts the posting lock (QT-11 c). */
-export const isUnlockingAccount = (account: IAccountView, values: TAccountFormInput): boolean =>
-  account.postingLocked && !values.postingLocked;
+export const isUnlockingAccount = (
+  account: Pick<IAccountView, 'postingLocked'>,
+  values: Pick<TAccountFormInput, 'postingLocked'>,
+): boolean => account.postingLocked && !values.postingLocked;
 
 /**
  * "Sửa": the version the account was read with (mục 2.3 dòng 6) and the fields an edit may change.

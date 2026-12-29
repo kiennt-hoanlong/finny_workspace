@@ -2,9 +2,11 @@ import { useState } from 'react';
 
 import { useTranslation } from 'react-i18next';
 
-import { LeaveFormQuestion } from '@/features/approval';
+import { ChoiceReadNotice, LeaveFormQuestion } from '@/features/approval';
+import { useCurrencyListQuery } from '@/features/currency';
+import { useBanksQuery } from '@/features/partner';
 import { getLostFile, isRefusedForItself } from '@/features/stored-file';
-import { getFieldErrors, useFormLeave } from '@/lib';
+import { getFieldErrors, useFormLeave, useKeptRead } from '@/lib';
 import {
   Button,
   Callout,
@@ -69,7 +71,11 @@ export const CashSourceFormShell = ({
   // Said at the file: one refused for itself, or whose upload got no answer.
   const isAboutFile = isRefusedForItself(error) || getLostFile(error) !== null;
   const refusal = error && !isAboutFile && getFieldErrors(error).length === 0 ? error : null;
-  const fieldsProps = { form, rules, errorOf, source, options };
+  const lists = {
+    banks: useKeptRead(useBanksQuery(), { isKeptWhenRefused: true }),
+    currencies: useKeptRead(useCurrencyListQuery(), { isKeptWhenRefused: true }),
+  };
+  const fieldsProps = { form, rules, errorOf, source, options, lists };
 
   const handleSave = (values: ICashSourceFormValues): void => {
     setSentValues(form.getValues());
@@ -90,6 +96,7 @@ export const CashSourceFormShell = ({
             <CashSourceMoneyFields {...fieldsProps} />
             <CashSourceFileField error={error} form={form} rules={rules} />
           </div>
+          <ChoiceReadNotice describeError={errorText} reads={Object.values(lists)} />
           {refusal ? <Callout title={errorText(refusal)} tone="destructive" /> : null}
           <DialogFooter>
             <Button onClick={leaving.requestClose} type="button" variant="outline">

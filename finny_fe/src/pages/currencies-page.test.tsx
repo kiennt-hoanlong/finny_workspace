@@ -96,6 +96,26 @@ describe('Danh mục › Loại tiền (FIN-02 UC 4.13, issue #24 phần A)', ()
     expect(await rowOf('USD')).toHaveAttribute('aria-selected', 'true');
   });
 
+  it('R131 the code box stops at 3 characters and says when a paste was cut', async () => {
+    renderCurrencies([VND]);
+    await rowOf('VND');
+    await press('Thêm loại tiền');
+    const dialog = screen.getByRole('dialog', { name: 'Thêm loại tiền' });
+    const code = within(dialog).getByLabelText('Mã loại tiền');
+    await userEvent.type(code, 'USDX');
+    expect(code).toHaveValue('USD');
+
+    await userEvent.clear(code);
+    await userEvent.paste('USDX');
+
+    expect(code).toHaveValue('USD');
+    expect(
+      await within(dialog).findByText(
+        'Mã loại tiền tối đa 3 ký tự, phần thừa đã bị cắt. Hãy kiểm tra lại',
+      ),
+    ).toBeInTheDocument();
+  });
+
   it.each([
     ['usd', 'R02'],
     ['US', 'R03'],

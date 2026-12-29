@@ -291,7 +291,7 @@ describe('Danh mục › Nối lưu chuyển tiền (FIN-02 UC 4.19)', () => {
     expect(within(panel).queryByText('Chưa phân loại')).not.toBeInTheDocument();
   });
 
-  it('R32, R33 asks for the direction first, then for the account', async () => {
+  it('R32, R33 asks for the direction and the account at once, then for the one still empty', async () => {
     const db = renderMappings();
     const panel = await openLookup();
 
@@ -299,7 +299,10 @@ describe('Danh mục › Nối lưu chuyển tiền (FIN-02 UC 4.19)', () => {
     expect(
       await within(panel).findByText('Chưa chọn chiều. Hãy chọn Tiền vào hoặc Tiền ra'),
     ).toBeInTheDocument();
-    expect(within(panel).queryByText(/Chưa chọn tài khoản/)).not.toBeInTheDocument();
+    expect(
+      within(panel).getByText('Chưa chọn tài khoản đối ứng. Hãy chọn tài khoản'),
+    ).toBeInTheDocument();
+    expect(within(panel).getByRole('combobox', { name: /Tài khoản đối ứng/ })).toBeInvalid();
     await choose(panel, 'Chiều', 'Tiền ra');
     await press('Xem chỉ tiêu', panel);
 

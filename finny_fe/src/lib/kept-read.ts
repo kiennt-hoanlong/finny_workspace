@@ -19,6 +19,26 @@ interface IReloadFailure {
   requestId?: string | undefined;
 }
 
+/** Why a first read has nothing yet: being read or tried again, or held back while offline. */
+type TReadWait = 'reading' | 'offline';
+
+/** A failure to show in the place of the page: what `renderError` of a screen takes, and why. */
+interface IReadFailure {
+  error: Error;
+  requestId: string | undefined;
+  onRetry: () => void;
+}
+
+export interface IKeptRead<T> {
+  data: T | undefined;
+  failure: IReadFailure | null;
+  /** Set while there is neither data nor a failure. */
+  waiting: TReadWait | null;
+  /** A request is on its way, whatever is shown meanwhile. */
+  isReading: boolean;
+  retry: () => void;
+}
+
 interface IReadView<T> {
   /** To show. Stays while reading it again fails. */
   data: T | undefined;
@@ -26,6 +46,7 @@ interface IReadView<T> {
   failure: Error | null;
   /** To tell above the page, which stays. */
   reloadFailure: IReloadFailure | null;
+  waiting: TReadWait | null;
 }
 
 export interface IKeptReadOptions {
@@ -62,10 +83,40 @@ export const readView = <T>(
   { isKeptWhenRefused = false }: IKeptReadOptions = {},
 ): IReadView<T> => {
   if (error && (data === undefined || (isTakenAway(error) && !isKeptWhenRefused))) {
-    return { data: undefined, failure: error, reloadFailure: null };
+    return { data: undefined, failure: error, reloadFailure: null, waiting: null };
   }
-  const reloadFailure = data === undefined ? null : describeReload(error, fetchStatus);
-  return { data, failure: null, reloadFailure };
+  if (data === undefined) {
+    const waiting = fetchStatus === 'paused' ? 'offline' : 'reading';
+    return { data, failure: null, reloadFailure: null, waiting };
+  }
+  const reloadFailure = describeReload(error, fetchStatus);
+  return { data, failure: null, reloadFailure, waiting: null };
+};
+
+/** What stands where the choices of a dialog, or the dialog itself, will be. */
+type TGateView =
+  | { state: 'ready' }
+  | { state: 'reading' }
+  | { state: 'offline'; onRetry: () => void }
+  | { state: 'failed'; error: Error; onRetry: () => void };
+
+/**
+ * The first reads a dialog or a list of choices stands on, as one (FIN-01 mục 6 dòng 17): asking
+ * again asks only for those that failed or were held back.
+ */
+export const gateView = (reads: readonly IKeptRead<unknown>[]): TGateView => {
+  const retryAll = (stopped: readonly IKeptRead<unknown>[]) => (): void =>
+    stopped.forEach(({ retry }) => retry());
+  // An ended session leads to the login page by itself (FIN-01 UC 4.1, 6a).
+  // One that had read something keeps its error while it is read again: it is waited for too.
+  const failed = reads.filter(
+    ({ failure, isReading }) => failure && !isReading && !isApiError(failure.error, 401),
+  );
+  const error = failed[0]?.failure?.error;
+  if (error) return { state: 'failed', error, onRetry: retryAll(failed) };
+  const heldBack = reads.filter(({ waiting }) => waiting === 'offline');
+  if (heldBack.length > 0) return { state: 'offline', onRetry: retryAll(heldBack) };
+  return { state: reads.every(({ data }) => data !== undefined) ? 'ready' : 'reading' };
 };
 
 interface IFailedReload extends IReloadFailure {

@@ -32,6 +32,7 @@ export const ProjectOpenFields = ({ form, project, options, errorOf }: IProjectO
       <Field data-invalid={Boolean(errorOf('customerPartnerId'))}>
         <FieldLabel htmlFor="project-customer">{t('field.customer')}</FieldLabel>
         <Select
+          aria-invalid={Boolean(errorOf('customerPartnerId'))}
           className={styles.select}
           id="project-customer"
           {...form.register('customerPartnerId')}
@@ -48,7 +49,12 @@ export const ProjectOpenFields = ({ form, project, options, errorOf }: IProjectO
       </Field>
       <Field data-invalid={Boolean(errorOf('managerUserId'))}>
         <FieldLabel htmlFor="project-manager">{t('field.manager')}</FieldLabel>
-        <Select className={styles.select} id="project-manager" {...form.register('managerUserId')}>
+        <Select
+          aria-invalid={Boolean(errorOf('managerUserId'))}
+          className={styles.select}
+          id="project-manager"
+          {...form.register('managerUserId')}
+        >
           <SelectOption value="">{t('field.none')}</SelectOption>
           {managers.map((manager) => (
             <SelectOption key={manager.id} value={manager.id}>

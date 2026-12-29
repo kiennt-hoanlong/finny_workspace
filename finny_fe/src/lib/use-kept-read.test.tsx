@@ -50,6 +50,37 @@ describe('useKeptRead', () => {
     expect(result.current.failure).toBeNull();
   });
 
+  it('US-03 E128 only waits while a first read that failed is tried again', async () => {
+    const read = vi
+      .fn<() => Promise<string>>()
+      .mockRejectedValueOnce(new ApiError(500, 'down'))
+      .mockResolvedValue('first');
+    const client = makeQueryClient();
+    const { queries, ...others } = client.getDefaultOptions();
+    client.setDefaultOptions({ ...others, queries: { ...queries, retryDelay: 20 } });
+    const { result } = renderRead(read, client);
+
+    await waitFor(() => expect(read).toHaveBeenCalledTimes(1));
+    expect(result.current).toMatchObject({ failure: null, waiting: 'reading' });
+    await waitFor(() => expect(result.current.data).toBe('first'));
+    expect(read).toHaveBeenCalledTimes(2);
+  });
+
+  it('US-03 E129 waits offline for a first read held back, and reads by itself once back', async () => {
+    onlineManager.setOnline(false);
+    const read = vi.fn<() => Promise<string>>().mockResolvedValue('first');
+    const { result } = renderRead(read);
+    await waitFor(() => expect(result.current.waiting).toBe('offline'));
+
+    act(() => result.current.retry());
+    await waitFor(() => expect(result.current.waiting).toBe('offline'));
+    expect(read).not.toHaveBeenCalled();
+
+    act(() => onlineManager.setOnline(true));
+    await waitFor(() => expect(result.current.data).toBe('first'));
+    expect(result.current.waiting).toBeNull();
+  });
+
   it('keeps what was read when a reload fails, and tells the page until one goes through', async () => {
     const read = vi
       .fn<() => Promise<string>>()
@@ -61,7 +92,7 @@ describe('useKeptRead', () => {
 
     await reload();
     await waitFor(() => expect(getFailedReloads()).toHaveLength(1));
-    expect(result.current).toEqual({ data: 'first', failure: null });
+    expect(result.current).toMatchObject({ data: 'first', failure: null, waiting: null });
 
     act(retryFailedReloads);
     await waitFor(() => expect(result.current.data).toBe('second'));
@@ -92,7 +123,7 @@ describe('useKeptRead', () => {
     await reload();
     await waitFor(() => expect(getFailedReloads()).toHaveLength(1));
     expect(getFailedReloads()[0]?.isConnectionLost).toBe(false);
-    expect(result.current).toEqual({ data: 'second', failure: null });
+    expect(result.current).toMatchObject({ data: 'second', failure: null, waiting: null });
     expect(toldAt).toEqual([0, 0, 0, 0, 0, 0]);
   });
 
@@ -120,7 +151,7 @@ describe('useKeptRead', () => {
     void reload();
     await waitFor(() => expect(getFailedReloads()).toHaveLength(1));
     expect(getFailedReloads()[0]?.isConnectionLost).toBe(true);
-    expect(result.current).toEqual({ data: 'first', failure: null });
+    expect(result.current).toMatchObject({ data: 'first', failure: null, waiting: null });
 
     act(() => onlineManager.setOnline(true));
     await waitFor(() => expect(getFailedReloads()).toHaveLength(0));

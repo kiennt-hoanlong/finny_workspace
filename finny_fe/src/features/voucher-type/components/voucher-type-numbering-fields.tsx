@@ -4,13 +4,15 @@ import { useTranslation } from 'react-i18next';
 
 import { NumberingPatternEditor } from '@/features/numbering-rule';
 import { getVnTodayIso } from '@/lib';
-import { cn, Field, FieldError, FieldLabel, Input } from '@mindra-ui';
+import { cn, Field, FieldError, FieldLabel, Input, LimitedInput } from '@mindra-ui';
 
 import { usePatternDescription } from '../use-voucher-type-labels';
 import { composeSampleNumber, getSampleYear } from '../voucher-type-view';
 import styles from './voucher-type.module.css';
 
 import type { IVoucherTypeFieldsProps } from './voucher-type-form-fields';
+
+const SEQ_LENGTH_DIGITS = String(NUMBERING_SEQ_LENGTH_MAX).length;
 
 interface IVoucherTypeNumberingFieldsProps extends Omit<IVoucherTypeFieldsProps, 'type'> {
   /** The form is open for typing; otherwise the pattern is read in words. */
@@ -79,11 +81,12 @@ export const VoucherTypeNumberingFields = ({
       </Field>
       <Field data-invalid={Boolean(lengthError)}>
         <FieldLabel htmlFor="voucher-type-seq-length">{t('field.seqLength')}</FieldLabel>
-        <Input
+        <LimitedInput
           aria-invalid={Boolean(lengthError)}
+          cutNote={t('error.cut', { field: t('field.seqLength'), max: SEQ_LENGTH_DIGITS })}
           id="voucher-type-seq-length"
           inputMode="numeric"
-          maxLength={String(NUMBERING_SEQ_LENGTH_MAX).length}
+          maxLength={SEQ_LENGTH_DIGITS}
           {...form.register('suggestedSeqLength')}
         />
         <FieldError>{lengthError}</FieldError>

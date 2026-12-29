@@ -12,15 +12,17 @@ interface IFin02Form {
   change: (form: HTMLElement) => Promise<void>;
 }
 
-const press = async (name: string | RegExp, inside: HTMLElement = document.body): Promise<void> =>
-  userEvent.click(await within(inside).findByRole('button', { name }));
+export const press = async (
+  name: string | RegExp,
+  inside: HTMLElement = document.body,
+): Promise<void> => userEvent.click(await within(inside).findByRole('button', { name }));
 
 const rowOf = async (name: RegExp): Promise<HTMLElement> => screen.findByRole('row', { name });
 
-const pressInRow = async (row: RegExp, button: string | RegExp): Promise<void> =>
+export const pressInRow = async (row: RegExp, button: string | RegExp): Promise<void> =>
   press(button, await rowOf(row));
 
-const chooseInRow = async (row: RegExp, action: string | RegExp): Promise<void> => {
+export const chooseInRow = async (row: RegExp, action: string | RegExp): Promise<void> => {
   const [more] = within(await rowOf(row))
     .getAllByRole('button')
     .toReversed();
@@ -29,7 +31,7 @@ const chooseInRow = async (row: RegExp, action: string | RegExp): Promise<void> 
 };
 
 /** Types at the end of a text field. */
-const type =
+export const typeIn =
   (label: string | RegExp, text = '9') =>
   async (form: HTMLElement): Promise<void> =>
     userEvent.type(within(form).getByLabelText(label), text);
@@ -47,7 +49,7 @@ const CATALOGS = '/catalogs';
 const CHOICES = `${CATALOGS}/accounting-policies?tab=choices`;
 
 /** Picks the account whose detail has the buttons. */
-const openAccount = async (button: string): Promise<void> => {
+export const openAccount = async (button: string): Promise<void> => {
   const [inTree] = await screen.findAllByText('Chi phí bán hàng');
   // Selected already when the address says so.
   if (inTree && !screen.queryByRole('region', { name: 'Chi tiết tài khoản' })) {
@@ -67,56 +69,56 @@ export const FIN02_FORMS: IFin02Form[] = [
     files: ['account/components/account-form-dialog.tsx'],
     route: `${CATALOGS}/accounts`,
     open: async () => openAccount('Thêm tài khoản con'),
-    change: type('Tên tài khoản'),
+    change: typeIn('Tên tài khoản'),
   },
   {
     name: 'Sửa tài khoản',
     files: ['account/components/account-form-dialog.tsx'],
     route: `${CATALOGS}/accounts`,
     open: async () => openAccount('Sửa'),
-    change: type('Tên tài khoản'),
+    change: typeIn('Tên tài khoản'),
   },
   {
     name: 'Sửa tham số',
     files: ['accounting-policy/components/parameter-dialog.tsx'],
     route: CHOICES,
     open: async () => pressInRow(/^Hạn khóa kỳ/, 'Sửa'),
-    change: type('Giá trị mới'),
+    change: typeIn('Giá trị mới'),
   },
   {
     name: 'Sửa lựa chọn của Tổng giám đốc',
     files: ['accounting-policy/components/ceo-option-dialog.tsx'],
     route: CHOICES,
     open: async () => pressInRow(/^Số ngày nhắc lại/, 'Sửa'),
-    change: type('Giá trị'),
+    change: typeIn('Giá trị'),
   },
   {
     name: 'Sửa lựa chọn chính sách',
     files: ['accounting-policy/components/policy-choice-dialog.tsx'],
     route: CHOICES,
     open: async () => pressInRow(/^Ngưỡng ghi nhận tài sản cố định/, 'Sửa'),
-    change: type('Căn cứ pháp lý'),
+    change: typeIn('Căn cứ pháp lý'),
   },
   {
     name: 'Thêm quy chế',
     files: ['accounting-policy/components/regulation-form-dialog.tsx'],
     route: `${CATALOGS}/accounting-policies`,
     open: async () => press('Thêm quy chế'),
-    change: type('Số văn bản'),
+    change: typeIn('Số văn bản'),
   },
   {
     name: 'Thêm loại tiền',
     files: ['currency/components/currency-form-dialog.tsx'],
     route: `${CATALOGS}/currencies`,
     open: async () => press('Thêm loại tiền'),
-    change: type('Tên loại tiền'),
+    change: typeIn('Tên loại tiền'),
   },
   {
     name: 'Thêm nguồn tiền',
     files: ['cash-source/components/cash-source-form-shell.tsx'],
     route: `${CATALOGS}/cash-sources`,
     open: async () => press('Thêm nguồn tiền'),
-    change: type('Tên nguồn tiền'),
+    change: typeIn('Tên nguồn tiền'),
   },
   {
     name: 'Đổi người giữ quỹ',
@@ -130,49 +132,49 @@ export const FIN02_FORMS: IFin02Form[] = [
     files: ['expense-item/components/expense-item-form-dialog.tsx'],
     route: `${CATALOGS}/expense-items`,
     open: async () => press('Thêm hạng mục'),
-    change: type('Tên hạng mục'),
+    change: typeIn('Tên hạng mục'),
   },
   {
     name: 'Sửa hạng mục chi phí, từ trang của hạng mục',
     files: ['expense-item/components/expense-item-form-dialog.tsx'],
     route: `${CATALOGS}/expense-items/${FIN02_EXPENSE_ITEM.id}`,
     open: async () => press('Sửa'),
-    change: type('Tên hạng mục'),
+    change: typeIn('Tên hạng mục'),
   },
   {
     name: 'Thêm dự án',
     files: ['project/components/project-form-dialog.tsx'],
     route: `${CATALOGS}/projects`,
     open: async () => press('Thêm dự án'),
-    change: type('Tên dự án'),
+    change: typeIn('Tên dự án'),
   },
   {
     name: 'Thêm hạng mục con',
     files: ['project/components/sub-item-form-dialog.tsx'],
     route: `${CATALOGS}/projects/${FIN02_PROJECT.id}`,
     open: async () => press('Thêm hạng mục con'),
-    change: type(/^Tên/),
+    change: typeIn(/^Tên/),
   },
   {
     name: 'Thiết lập đánh số',
     files: ['numbering-rule/components/numbering-rule-dialog.tsx'],
     route: `${CATALOGS}/numbering-rules`,
     open: async () => pressInRow(/^Phiếu thu/, 'Thiết lập'),
-    change: type(/^Tiền tố/),
+    change: typeIn(/^Tiền tố/),
   },
   {
     name: 'Quy định đính kèm',
     files: ['voucher-type/components/attachment-rule-dialog.tsx'],
     route: `${CATALOGS}/voucher-types/${FIN02_VOUCHER_TYPE.id}`,
     open: async () => press('Thêm quy định riêng'),
-    change: type('Ghi chú'),
+    change: typeIn('Ghi chú'),
   },
   {
     name: 'Thêm nghiệp vụ mẫu',
     files: ['sample-entry/components/sample-entry-form-shell.tsx'],
     route: `${CATALOGS}/sample-entries`,
     open: async () => press('Thêm nghiệp vụ mẫu'),
-    change: type(/^Tên nghiệp vụ/),
+    change: typeIn(/^Tên nghiệp vụ/),
   },
   {
     name: 'Thêm tài khoản ngầm định',
@@ -207,13 +209,13 @@ export const FIN02_FORMS: IFin02Form[] = [
     files: ['fiscal-year/components/fiscal-year-form.tsx'],
     route: `${CATALOGS}/fiscal-years`,
     open: async () => pressInRow(/^2027/, 'Sửa'),
-    change: type('Số văn bản thông báo cơ quan thuế'),
+    change: typeIn('Số văn bản thông báo cơ quan thuế'),
   },
   {
     name: 'Mở năm tài chính',
     files: ['fiscal-year/components/fiscal-year-form.tsx'],
     route: `${CATALOGS}/fiscal-years`,
     open: async () => press('Mở năm tài chính'),
-    change: type('Số văn bản thông báo cơ quan thuế'),
+    change: typeIn('Số văn bản thông báo cơ quan thuế'),
   },
 ];

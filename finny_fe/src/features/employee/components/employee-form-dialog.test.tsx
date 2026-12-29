@@ -1,5 +1,7 @@
+import { useState } from 'react';
+
 import { EApiErrorCode, EEmployeeStatus, EPayrollRequestKind } from '@finny/shared';
-import { screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 
@@ -83,6 +85,48 @@ const choose = async (label: string, option: string) => {
 
 describe('EmployeeFormDialog', () => {
   beforeAll(stubModalDialogs);
+
+  it('saves over the version the form was opened with, not one read meanwhile (E78)', async () => {
+    const newer = {
+      ...employeeDetailFixture,
+      code: 'NV-MOI',
+      updatedAt: '2027-02-01T03:00:00.000Z',
+    };
+    const bodies = answerSaves(`/employees/${employeeDetailFixture.id}`);
+    server.use(
+      http.get('*/api/backend/employees/form-options', () =>
+        HttpResponse.json(employeeFormOptionsFixture),
+      ),
+    );
+    const Page = () => {
+      const [employee, setEmployee] = useState<IEmployeeDetail>(employeeDetailFixture);
+      return (
+        <>
+          <button onClick={() => setEmployee(newer)} type="button">
+            read again
+          </button>
+          <EmployeeFormDialog
+            companyName="Mindra"
+            employee={employee}
+            onClose={vi.fn()}
+            onSaved={vi.fn()}
+          />
+        </>
+      );
+    };
+    renderWithProviders(<Page />, { locale: 'vi' });
+    await userEvent.type(await screen.findByLabelText('Chức danh'), ' 2');
+
+    fireEvent.click(screen.getByText('read again'));
+    expect(await screen.findByText(/NV-MOI/)).toBeInTheDocument();
+    await save();
+
+    await waitFor(() => expect(bodies).toHaveLength(1));
+    expect(bodies[0]).toMatchObject({
+      jobTitle: `${employeeDetailFixture.jobTitle} 2`,
+      updatedAt: employeeDetailFixture.updatedAt,
+    });
+  });
 
   describe('for a prior leaver (QT-43.8, TASK-1359)', () => {
     it('swaps the account for the last working day, and back, keeping what was typed (H52)', async () => {

@@ -1,15 +1,14 @@
 import {
-  COST_OF_SALES_ACCOUNT_CODES,
   ECostElement,
   EDocumentRequiredAt,
   EExpenseItemMissing,
   EExpenseItemStatus,
   EExpenseNature,
   EApiErrorCode,
+  findExpenseAccountRefusal,
   foldSearchText,
   IExpenseItemDocument,
   needsCostElement,
-  OTHER_EXPENSE_ACCOUNT_CODE,
   PROJECT_COST_ITEM_CODE,
 } from '@finny/shared';
 
@@ -66,8 +65,6 @@ const conflict = (code: EApiErrorCode, mentions: string[] = []): IExpenseItemCon
 
 const hasText = (value: string | null): boolean => (value ?? '').trim() !== '';
 
-const isUnder = (accountCode: string, root: string): boolean => accountCode.startsWith(root);
-
 const isProjectCost = (item: Pick<IExpenseItemFacts, 'code' | 'isSystem'>): boolean =>
   item.isSystem && item.code === PROJECT_COST_ITEM_CODE;
 
@@ -99,14 +96,8 @@ const findNatureConflict = ({
   if (!account.isActive && !account.isKept) {
     return conflict(EApiErrorCode.ExpenseItemAccountInactive, [account.code]);
   }
-  const isSellingOrAdmin = nature === EExpenseNature.Selling || nature === EExpenseNature.Admin;
-  if (isSellingOrAdmin && COST_OF_SALES_ACCOUNT_CODES.some((root) => isUnder(account.code, root))) {
-    return conflict(EApiErrorCode.ExpenseItemAccountNotForNature);
-  }
-  if (nature === EExpenseNature.Other && !isUnder(account.code, OTHER_EXPENSE_ACCOUNT_CODE)) {
-    return conflict(EApiErrorCode.ExpenseItemOtherNeeds811);
-  }
-  return null;
+  const refusal = findExpenseAccountRefusal(nature, account.code);
+  return refusal ? conflict(refusal) : null;
 };
 
 /** 4.8 bước 5, in the order of the flow: 5c, then 5d, 5e, 5g, then 5f. 5a, 5b, 5b1 are the DTO's and the database's. */

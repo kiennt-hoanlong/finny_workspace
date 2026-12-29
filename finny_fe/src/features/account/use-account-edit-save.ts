@@ -50,7 +50,7 @@ export const useAccountEditSave = (
   onSaved: (account: IAccountView) => void,
 ) => {
   const queryClient = useQueryClient();
-  const update = useUpdateAccountMutation();
+  const update = useUpdateAccountMutation(onSaved);
   const [raise, setRaise] = useState<IPendingRaise | null>(null);
   const [isChecking, setIsChecking] = useState(false);
   const [checkError, setCheckError] = useState<unknown>(null);
@@ -75,7 +75,7 @@ export const useAccountEditSave = (
     setRaise(null);
     const reason = getPasswordReason(input);
     if (reason === null) {
-      update.mutate({ id: account.id, input }, { onSuccess: onSaved });
+      update.mutate({ id: account.id, input });
       return;
     }
     setPasswordReason(reason);

@@ -1,3 +1,5 @@
+import { useState } from 'react';
+
 import { EApiErrorCode } from '@finny/shared';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router';
@@ -8,7 +10,7 @@ import { ConfirmPasswordDialog, useSessionQuery } from '@/features/auth';
 import { hasErrorCode, useFormLeave } from '@/lib';
 import { Button, Callout, Dialog, DialogFooter, DialogHeader, DialogTitle } from '@mindra-ui';
 
-import { getChildFormDefaults, isUnlockingAccount, toAccountFormValues } from '../account-view';
+import { getChildFormDefaults } from '../account-view';
 import { useAccountCreateSave } from '../use-account-create-save';
 import { useAccountEditSave } from '../use-account-edit-save';
 import { useAccountErrorText } from '../use-account-error-text';
@@ -51,9 +53,18 @@ const AccountForm = <TOutput,>({
   const companyName = useSessionQuery().data?.activeCompany?.name ?? '';
   const canChangePolicy = useAccountPolicyRight(form.watch('scope'));
   const isCodeTaken = hasErrorCode(error, EApiErrorCode.AccountCodeTaken);
+  // The form refused the last "Lưu" itself: what the backend said before is no longer about it.
+  const [isRefusedHere, setIsRefusedHere] = useState(false);
+  const handleSubmit = form.handleSubmit(
+    (values) => {
+      setIsRefusedHere(false);
+      onSave(values);
+    },
+    () => setIsRefusedHere(true),
+  );
 
   return (
-    <form noValidate className={styles.dialogForm} onSubmit={form.handleSubmit(onSave)}>
+    <form noValidate className={styles.dialogForm} onSubmit={handleSubmit}>
       <DialogHeader>
         <DialogTitle>{title}</DialogTitle>
       </DialogHeader>
@@ -65,7 +76,9 @@ const AccountForm = <TOutput,>({
         isEdit={isEdit}
         parent={parent}
       />
-      {error && !isCodeTaken ? <Callout title={errorText(error)} tone="destructive" /> : null}
+      {error && !isCodeTaken && !isRefusedHere ? (
+        <Callout title={errorText(error)} tone="destructive" />
+      ) : null}
       <DialogFooter>
         <Button onClick={onClose} type="button" variant="outline">
           {t('action.cancel')}
@@ -141,7 +154,7 @@ interface IEditAccountFormProps {
 
 const EditAccountForm = ({ account, parent, onClose, onSaved }: IEditAccountFormProps) => {
   const { t } = useTranslation('account');
-  const form = useAccountEditForm(toAccountFormValues(account));
+  const form = useAccountEditForm(account);
   const leaving = useFormLeave({ isDirty: form.formState.isDirty, onClose });
   const save = useAccountEditSave(account, onSaved);
 
@@ -156,13 +169,6 @@ const EditAccountForm = ({ account, parent, onClose, onSaved }: IEditAccountForm
         parent={parent}
         title={t('dialog.editTitle', { code: account.code })}
         onSave={(values) => {
-          // Luồng sửa 3a: checked before the password is asked for.
-          if (isUnlockingAccount(account, values) && !values.unlockRegulationId) {
-            form.setError('unlockRegulationId', {
-              message: 'error.ACCOUNT_UNLOCK_REGULATION_REQUIRED',
-            });
-            return;
-          }
           void save.submit(values);
         }}
       />

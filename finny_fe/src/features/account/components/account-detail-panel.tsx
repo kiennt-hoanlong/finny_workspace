@@ -16,6 +16,7 @@ interface IAccountDetailPanelProps {
   account: IAccountView;
   /** Kept on screen while a form on it is open; `null` once it closes. */
   onHold: (account: IAccountView | null) => void;
+  isPageThere: () => boolean;
   onNotice: (text: string, tone: 'success' | 'destructive') => void;
   onSelect: (id: string | null) => void;
   onMoved: (account: IAccountView) => void;
@@ -29,6 +30,7 @@ interface IAccountDetailPanelProps {
 export const AccountDetailPanel = ({
   account,
   onHold,
+  isPageThere,
   onNotice,
   onSelect,
   onMoved,
@@ -64,6 +66,7 @@ export const AccountDetailPanel = ({
       <AccountParentFailure key={account.parentId} read={parentRead} />
       <AccountRowActions
         account={account}
+        isPageThere={isPageThere}
         onHold={onHold}
         onMoved={onMoved}
         onNotice={onNotice}
