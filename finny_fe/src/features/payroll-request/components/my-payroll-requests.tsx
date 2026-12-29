@@ -2,8 +2,9 @@ import { useState } from 'react';
 
 import { useTranslation } from 'react-i18next';
 
-import { getErrorTextKey } from '@/lib';
-import { Callout, cn } from '@mindra-ui';
+import { ReadFailure } from '@/features/approval';
+import { getErrorTextKey, useKeptRead } from '@/lib';
+import { cn } from '@mindra-ui';
 
 import { useMyPayrollRequestsQuery } from '../hooks';
 import styles from './payroll-request.module.css';
@@ -16,10 +17,11 @@ import type { EPayrollRequestStatus } from '@finny/shared';
  * sees them all without the HR permission, with "Mở" on the documents of the ones they sent.
  */
 export const MyPayrollRequests = ({ employeeId }: { employeeId: string }) => {
-  const { t } = useTranslation('payrollRequest');
-  const { t: tCommon } = useTranslation('common');
+  const { t } = useTranslation(['payrollRequest', 'common']);
   const [status, setStatus] = useState<EPayrollRequestStatus | ''>('');
-  const { data: rows, error } = useMyPayrollRequestsQuery(employeeId, status);
+  const { data: rows, failure } = useKeptRead(useMyPayrollRequestsQuery(employeeId, status), {
+    isKeptWhenRefused: true,
+  });
 
   return (
     <div className={styles.block}>
@@ -27,7 +29,13 @@ export const MyPayrollRequests = ({ employeeId }: { employeeId: string }) => {
         <h3 className="mindra-text-sm-semibold">{t('requests.title')}</h3>
         <PayrollRequestStatusFilter onChange={setStatus} value={status} />
       </div>
-      {error ? <Callout title={tCommon(getErrorTextKey(error))} tone="destructive" /> : null}
+      {failure ? (
+        <ReadFailure
+          describeError={(error) => t(getErrorTextKey(error), { ns: 'common' })}
+          error={failure.error}
+          onRetry={failure.onRetry}
+        />
+      ) : null}
       {rows && rows.length > 0 ? <PayrollRequestsTable rows={rows} /> : null}
       {rows?.length === 0 ? (
         <p className={cn(styles.note, 'mindra-text-sm-regular')}>{t('requests.empty')}</p>

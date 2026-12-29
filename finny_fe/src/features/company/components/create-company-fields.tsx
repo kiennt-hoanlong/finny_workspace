@@ -22,7 +22,7 @@ import type { TCreateCompanyFormInput, TCreateCompanyFormValues } from '../schem
 
 interface ICreateCompanyFieldsProps {
   form: UseFormReturn<TCreateCompanyFormValues, unknown, TCreateCompanyFormInput>;
-  options: ICompanyCreateOptions | undefined;
+  options: ICompanyCreateOptions;
   /** The sentence under a field, already in the user's language. */
   errorText: (name: keyof TCreateCompanyFormInput, label: string) => string | undefined;
   /** The save that failed and the evidence file it sent. */
@@ -90,7 +90,7 @@ export const CreateCompanyFields = ({
         selectProps={form.register('parentId')}
       >
         <SelectOption value="" />
-        {options?.parentCompanies.map((parent) => (
+        {options.parentCompanies.map((parent) => (
           <SelectOption key={parent.id} value={parent.id}>
             {formatCompanyRef(parent)}
           </SelectOption>
@@ -117,7 +117,7 @@ export const CreateCompanyFields = ({
         selectProps={form.register('legalRepresentativeId')}
       >
         <SelectOption value="" />
-        {options?.legalRepresentatives.map(({ id, name }) => (
+        {options.legalRepresentatives.map(({ id, name }) => (
           <SelectOption key={id} value={id}>
             {name}
           </SelectOption>

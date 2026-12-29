@@ -43,7 +43,10 @@ interface IDepartmentAction {
   run: () => void;
 }
 
-type TOpenDialog = 'history' | 'edit' | 'delete';
+type TOpenDialog =
+  | { name: 'history' | 'delete' }
+  /** The row as it was then: the form stays, as typed, though someone else deletes the row. */
+  | { name: 'edit'; department: IDepartmentTreeRow };
 
 /**
  * The buttons over the tree (FIN-01 UC 4.7; Figma 736:295173, 824:13910). A button shows exactly
@@ -70,15 +73,16 @@ export const DepartmentActions = ({
       label: t('action.history'),
       variant: 'outline',
       isKept: false,
-      run: () => open('history'),
+      run: () => open({ name: 'history' }),
     },
-    can?.canEdit && {
-      id: 'edit',
-      label: t('action.edit'),
-      variant: 'outline',
-      isKept: false,
-      run: () => open('edit'),
-    },
+    can?.canEdit &&
+      selected && {
+        id: 'edit',
+        label: t('action.edit'),
+        variant: 'outline',
+        isKept: false,
+        run: () => open({ name: 'edit', department: selected }),
+      },
     can?.canDeactivate &&
       selected && {
         id: 'deactivate',
@@ -102,7 +106,7 @@ export const DepartmentActions = ({
       label: t('action.delete'),
       variant: 'destructive',
       isKept: true,
-      run: () => open('delete'),
+      run: () => open({ name: 'delete' }),
     },
     canCreate && {
       id: 'create',
@@ -144,22 +148,24 @@ export const DepartmentActions = ({
           {action.label}
         </Button>
       ))}
+      {dialog?.name === 'edit' ? (
+        <EditDepartmentDialog
+          isOpen
+          department={dialog.department}
+          onClose={close}
+          onSaved={onEdited}
+        />
+      ) : null}
       {selected ? (
         <>
           <DepartmentHistoryDialog
             department={selected}
-            isOpen={dialog === 'history'}
+            isOpen={dialog?.name === 'history'}
             onClose={close}
-          />
-          <EditDepartmentDialog
-            department={selected}
-            isOpen={dialog === 'edit'}
-            onClose={close}
-            onSaved={onEdited}
           />
           <DeleteDepartmentDialog
             department={selected}
-            isOpen={dialog === 'delete'}
+            isOpen={dialog?.name === 'delete'}
             onClose={close}
             onRefused={finish}
             // With another dialog open by now, the row it is about stays selected.
