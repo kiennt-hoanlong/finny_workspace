@@ -63,7 +63,8 @@ export interface IPartnerCodeChangeStep {
   role: TPartnerCodeChangeStepRole;
   /**
    * The company whose holders of `role` decide: the request's company, or for the CEO step the
-   * company it passed to when the request's company had no active CEO left (QT-24.2 b).
+   * company it passed to when no active CEO of the request's company was left to decide it, but the
+   * submitter or whoever approved the step before (QT-24.2 b, d, QT-24.3 e).
    */
   company: ICodedRef;
   status: EPartnerCodeChangeStepStatus;

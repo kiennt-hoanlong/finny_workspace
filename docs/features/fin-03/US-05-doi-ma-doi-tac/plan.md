@@ -24,14 +24,16 @@
 - **Dấu cho báo cáo ngoại lệ (QT-32 e, TASK-1298)**: dòng `APPROVE` có `approvedOwnRequest` khi người duyệt là người gửi, `approvedBothSteps` khi người đó đã duyệt bước trước. Không thêm cột, FIN-21 đọc từ nhật ký.
 - **Bước Tổng giám đốc tránh người đã duyệt bước Kế toán trưởng** (QT-24.2 d): Tổng giám đốc duy nhất của công ty đã duyệt bước đầu thì bước sau sang Tổng giám đốc Hoàn Long hoặc công ty còn lại. Đặc tả v0.4.0 đã nói rõ đúng như vậy, trừ khi không còn ai khác (4g).
 - **Ô quyền (Q21)**: gửi cần ô Sửa; mở yêu cầu, duyệt, từ chối, rút và mục chờ tôi duyệt không cần ô, vai trò của bước là đủ.
-- **Nhắc (Q22)**: mỗi 5 ngày lịch theo giờ Việt Nam, vì "Số ngày nhắc lại" của FIN-02 chưa có; sau hai lần nhắc, bước Kế toán trưởng chuyển sang Tổng giám đốc; vẫn nhắc Tổng giám đốc; tin qua email, đường dẫn cần `WEB_APP_URL`.
+- **Nhắc (Q22)**: mỗi "Số ngày nhắc lại" của công ty của yêu cầu (FIN-02, mặc định 5), tính theo ngày lịch giờ Việt Nam; sau hai lần nhắc, bước Kế toán trưởng chuyển sang Tổng giám đốc; vẫn nhắc Tổng giám đốc; tin qua email, đường dẫn cần `WEB_APP_URL`.
 - **Tổng giám đốc gửi thì bước Kế toán trưởng cũng chuyển sau hai lần nhắc** (QT-24.3 e, TASK-1298): bước Tổng giám đốc khi đó không bỏ qua nữa mà sang Tổng giám đốc khác. Trước đó (`f1f3859`) bước này được nhắc tiếp vì đặc tả cũ chưa nói. Công ty ngừng hoạt động thì không nhắc; việc nhắc lỡ nhiều ngày chỉ gửi một lời nhắc (`f1f3859`).
 - **Mã cũ thuộc đối tác (QT-01)**: tìm theo mã cũ vẫn ra đối tác; không đối tác nào khác lấy được, kể cả khi thêm mới; lần duyệt cuối kiểm lại mã mới còn trống (`d14fcce`).
 - **Thông báo kiểm soát gửi mọi Tổng giám đốc đang hoạt động, mỗi người một tin, kể cả người duyệt, chỉ khi mã có hiệu lực (Q24)**.
 - **Tin nhắc đổi mã bên MISA (QT-25 d, e)**: gửi người gửi và Kế toán trưởng của từng công ty cần nhắc, chọn theo FIN-04 QT-44; mỗi người một tin, không nhắc lại. Người gửi đã bị khóa không nhận tin nào, kể cả tin bị từ chối (QT-24.1 e).
 - **Nhật ký (Q25)**: duyệt ghi `APPROVE`, từ chối và rút ghi `UPDATE`; lần chuyển bước, sau hai lần nhắc hay vì người giữ vai trò thay đổi, ghi với nguồn là việc theo lịch.
 - **Báo cáo ngoại lệ hằng tháng thuộc FIN-21**: lần chuyển bước chỉ ghi nhật ký để báo cáo đọc (mục A của plan FIN-03).
-- **Người mới tới lượt ở đúng công ty đang chờ không có tin riêng (TASK-1298)**: lượt đã báo lưu theo bước và công ty, nên khi người duyệt thay đổi mà bước vẫn ở công ty đó (Tổng giám đốc thứ hai bị khóa, còn lại người gửi; hay người mới được giao vai trò) thì người đó thấy yêu cầu ở mục "Đề nghị chờ tôi duyệt" và nhận lời nhắc kế tiếp. QT-24.4 c chỉ nêu tin lúc gửi, lúc bước trước xong và lúc chuyển bước.
+- **Người mới tới lượt ở đúng công ty đang chờ không có tin riêng (TASK-1298)**: lượt đã báo lưu theo bước và công ty, nên khi người duyệt thay đổi mà bước vẫn ở công ty đó (Tổng giám đốc thứ hai bị khóa, còn lại người gửi; hay người mới được giao vai trò) thì người đó thấy yêu cầu ở mục "Đề nghị chờ tôi duyệt" và nhận lời nhắc kế tiếp. QT-24.4 c chỉ nêu tin lúc gửi, lúc bước trước xong và lúc chuyển bước (câu hỏi 7 của US-05).
+- **Người giữ vai trò phải đang hoạt động theo FIN-01 QT-10 b, c (TASK-1298)**: tài khoản không bị khóa và chưa nghỉ việc ở mọi nơi. Người đã nghỉ mà việc 00:00 chưa khóa xong tài khoản thì không được tính, vì người đó chỉ còn vào được "Hồ sơ của tôi"; bước chuyển đi ngay, không chờ tài khoản bị khóa.
+- **Công ty ngừng hoạt động không nhận bước Tổng giám đốc**: người làm việc ở công ty đó chỉ xem được, `AccessGuard` chặn mọi lệnh ghi của họ (FIN-01 QT-16.2 a), nên giao bước cho họ thì yêu cầu không ai quyết được.
 
 ## Để lại cho story sau
 
@@ -40,4 +42,4 @@
 - Mã có dấu cách hoặc dấu tiếng Việt bị máy chủ từ chối, trong khi QT-02 a chỉ kiểm không trùng và độ dài: chờ BA trả lời Q34.
 - Lấy lại mã của đối tác đã gộp vào nó (UC 4.10 bước 3a, Q19).
 - Test thêm ngày 2026-12-11 (`364d919`): tin báo người gửi khi Kế toán trưởng hay Tổng giám đốc từ chối (4a, 5a); mã của đối tác đã xóa, mã dài quá 30 ký tự và mã của đối tác đã gộp ở lệnh đổi mã (R02, R03).
-- "Số ngày nhắc lại" đọc từ FIN-02 khi có; tin Lark khi nối FIN-04; sổ chi tiết in theo mã tại thời điểm ghi (FIN-13).
+- Tin Lark khi nối FIN-04; sổ chi tiết in theo mã tại thời điểm ghi (FIN-13).

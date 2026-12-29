@@ -220,7 +220,7 @@ describe('FIN-03 UC 4.9: merge suggestions', () => {
 
     expect(statusAndCode(typo)).toEqual([400, EApiErrorCode.PartnerMergeCodeMismatch]);
 
-    // Whatever its case, the spaces around it left out (UC 4.9 step 6).
+    // Whatever its case, the spaces around it left out (UC 4.9 3c).
     const reply = await confirm(suggestion, { keepPartnerId: kept.id, typedCode: ' dt00131 ' });
 
     expect(reply.status).toBe(200);

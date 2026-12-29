@@ -35,7 +35,8 @@ export class PartnerCodeChangeStepResponseDto implements IPartnerCodeChangeStepV
     type: CodedRefResponseDto,
     description:
       "The company whose holders of `role` decide: the request's company, or for the CEO step " +
-      'the one it passed to when the request company had no CEO left (QT-24.2 b).',
+      'the one it passed to when no CEO of the request company was left to decide it, but the ' +
+      'submitter or whoever approved the step before (QT-24.2 b, d, QT-24.3 e).',
   })
   company!: CodedRefResponseDto;
 
