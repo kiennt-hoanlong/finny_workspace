@@ -201,7 +201,7 @@ export const FIN01_SCREENS: IAppScreen[] = [
     reads: ['/employees/:id'],
     shows: 'Trưởng bộ phận QC',
   },
-  // X07: two pages with a dialog of their own over them.
+  // X8: two pages with a dialog of their own over them.
   {
     name: 'Trang người dùng',
     files: [],
@@ -500,7 +500,7 @@ const openerOf = (
   return { ...row, answers, reads: Object.keys(answers), title, ...rest };
 };
 
-/** Every dialog of FIN-01 that reads before its form opens (TC-07 R44, TC-09 R83). */
+/** Every dialog of FIN-01 that reads before its form opens (TC-07 R44, TC-09 R87). */
 export const FIN01_OPENERS: IAppOpener[] = [
   openerOf(
     'Sửa pháp nhân',

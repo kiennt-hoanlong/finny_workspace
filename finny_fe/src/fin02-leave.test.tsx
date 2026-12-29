@@ -640,7 +640,7 @@ const UNGUARDED: Record<string, string[]> = {
   ],
 };
 
-describe('every page of the app (US-08 E61, E75)', () => {
+describe('every page of the app (US-08 E61, E82)', () => {
   interface IPlacedPage {
     path: string;
     guards: number;
@@ -667,7 +667,7 @@ describe('every page of the app (US-08 E61, E75)', () => {
   });
 });
 
-describe('a save that opens another page (US-08 E75)', () => {
+describe('a save that opens another page (US-08 E82)', () => {
   it.each(FIN01_LEADS_AWAY)(
     '$name: goes there, never held back',
     async ({ route, permissions, user, serve, fill, save, lands, focuses }) => {

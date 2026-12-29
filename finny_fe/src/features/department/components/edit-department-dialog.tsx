@@ -144,12 +144,12 @@ const EditDepartmentContent = ({
   return (
     <ReadGateDialog
       closeLabel={t('form.cancel')}
-      describeError={(error) =>
-        getRemovedText(error) ?? t(getErrorTextKey(error), { ns: 'common' })
-      }
       onClose={props.onClose}
       reads={[options]}
       title={t('form.editTitle', { code: department.code })}
+      describeError={(error) =>
+        getRemovedText(error) ?? t(getErrorTextKey(error), { ns: 'common' })
+      }
     />
   );
 };

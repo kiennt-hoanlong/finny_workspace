@@ -461,9 +461,9 @@ describe('a form of FIN-01 open while a reload fails', () => {
   it.each([
     ['TC-07 R43', 'Thêm phòng ban', '/departments'],
     ['TC-07 R43', 'Sửa phòng ban', '/departments'],
-    ['TC-09 R82', 'Sửa hồ sơ nhân viên', '/employees/:id'],
-    ['TC-09 R82', 'Ghi nhận nghỉ việc', '/employees/:id'],
-    ['TC-09 R82', 'Thêm nhân viên', '/employees'],
+    ['TC-09 R86', 'Sửa hồ sơ nhân viên', '/employees/:id'],
+    ['TC-09 R86', 'Ghi nhận nghỉ việc', '/employees/:id'],
+    ['TC-09 R86', 'Thêm nhân viên', '/employees'],
   ])('%s %s stays, as typed, when its page cannot be read again', async (_id, name, path) => {
     const { form, reload } = await openFin01Form(name);
     const typed = readFields(form);
@@ -476,7 +476,7 @@ describe('a form of FIN-01 open while a reload fails', () => {
     expect(readFields(form)).toEqual(typed);
   });
 
-  it('TC-09 R82 a record that is gone is not found any more', async () => {
+  it('TC-09 R86 a record that is gone is not found any more', async () => {
     const { form, reload } = await openFin01Form('Sửa hồ sơ nhân viên');
 
     failReads(['/employees/:id'], 404);
@@ -491,7 +491,7 @@ describe('a form of FIN-01 open while a reload fails', () => {
       ([500, 403, 'offline'] as const).map((status) => ({ name, reads, status })),
     ),
   )(
-    'TC-07 R44, TC-09 R83 $name stays, as typed, when what it chooses from fails again: $status',
+    'TC-07 R44, TC-09 R87 $name stays, as typed, when what it chooses from fails again: $status',
     async ({ name, reads, status }) => {
       const { form, reload } = await openFin01Form(name);
       const typed = readFields(form);

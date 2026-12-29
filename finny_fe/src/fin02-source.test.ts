@@ -124,6 +124,8 @@ const READS_APART: Record<string, string> = {
   'cash-source/components/cash-source-wallet-field.tsx': 'a sentence in the list of wallets',
   'cash-source/use-linked-cash-source.ts':
     'the source a link names, read once before the list shows',
+  'department/components/edit-department-dialog.tsx':
+    'a sentence over the form, which stays: someone else deleted the department',
   'employee/components/approval-dialog.tsx': 'a sentence in the dialog, under what was read',
   'fiscal-year/components/period-history-dialog.tsx': 'a sentence under the lines, which stay',
   'numbering-rule/components/numbering-rule-head.tsx': 'a sentence in the form, which stays',
@@ -328,7 +330,7 @@ describe('the source of the screens (US-01 R48)', () => {
     expect(findOwnBlockers([...allFeatures, ...pages])).toEqual([]);
   });
 
-  it('US-08 E75 has every form that opens another page in the tables of LEADS_AWAY', () => {
+  it('US-08 E82 has every form that opens another page in the tables of LEADS_AWAY', () => {
     const tested = FIN01_LEADS_AWAY.flatMap((row) => row.files);
     const known = new Set([...tested, ...LEADS_AWAY_APART]);
     expect(findOpenersOfPages(allFeatures).filter((name) => !known.has(name))).toEqual([]);
@@ -362,7 +364,7 @@ describe('the source of the screens (US-01 R48)', () => {
     const own = 'approval/components/read-failure.tsx';
     // TC-05 R20 in `fin02-reads.test.tsx`.
     const payroll = 'payroll-request/components/payroll-request-fields.tsx';
-    // No form: TC-07 R47, TC-09 R85 and X07 in `fin01-coverage.test.tsx`.
+    // No form: TC-07 R47, TC-09 R85 and X8 in `fin01-coverage.test.tsx`.
     const noForms = [
       'company/components/deactivate-company-dialog.tsx',
       'employee/components/payroll-requests-card.tsx',
