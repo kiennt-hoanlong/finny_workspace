@@ -65,6 +65,20 @@ describe('The role a change was saved by (FIN-01 mục 6 dòng 7, 23)', () => {
     expect(move('NOT_ACTIVATED', 'ACTIVE')).toBe(cell(EPermissionAction.Update));
   });
 
+  it('a year locked, or open again, needed the cell of the period', () => {
+    const move = (from: string, to: string) =>
+      findSaveRight(
+        lineOf({
+          objectType: EAuditObjectType.FiscalYear,
+          before: { status: from },
+          after: { status: to },
+        }),
+      );
+
+    expect(move('OPEN', 'LOCKED')).toBe(cell(EPermissionAction.LockPeriod));
+    expect(move('LOCKED', 'OPEN')).toBe(cell(EPermissionAction.Reopen));
+  });
+
   it('a CEO option needed the CEO, a control parameter the cell', () => {
     const change = (key: EControlSettingKey) =>
       findSaveRight(

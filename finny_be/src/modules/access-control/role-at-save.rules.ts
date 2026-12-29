@@ -6,6 +6,7 @@ import {
   ECompanyRole,
   EControlSettingKey,
   EExpenseItemStatus,
+  ELockStatus,
   EPermissionAction,
   findControlSettingDefinition,
   TPermissionCode,
@@ -39,23 +40,26 @@ const isModule = (value: string | null): value is EAuditModule =>
 
 const CELL_ACTIONS: Partial<Record<string, EPermissionAction>> = {
   [EAuditAction.Create]: EPermissionAction.Create,
-  [EAuditAction.Update]: EPermissionAction.Update,
   [EAuditAction.Delete]: EPermissionAction.Delete,
   [EAuditAction.ChangePolicy]: EPermissionAction.ChangePolicy,
 };
 
 /**
- * "Ngừng dùng", "Dùng lại", "Đóng", "Mở lại" are logged as "Sửa" and need the cell "Xóa". Only the
- * first use of an expense item ("Kích hoạt") is a change of status that needs "Sửa".
+ * What a line "Sửa" needed. "Ngừng dùng", "Dùng lại", "Đóng", "Mở lại" are logged as "Sửa" and need
+ * the cell "Xóa"; the first use of an expense item ("Kích hoạt") needs "Sửa". A fiscal year only
+ * changes status with a period that is locked or reopened (FIN-02 QT-23).
  */
-const isStatusMove = ({ before, after }: Pick<ILastChange, 'before' | 'after'>): boolean => {
+const findUpdateAction = ({ objectType, before, after }: ILastChange): EPermissionAction => {
   const [from, to] = [toValues(before).status, toValues(after).status];
-  return (
-    typeof from === 'string' &&
-    typeof to === 'string' &&
-    from !== to &&
-    from !== EExpenseItemStatus.NotActivated
-  );
+  if (typeof from !== 'string' || typeof to !== 'string' || from === to) {
+    return EPermissionAction.Update;
+  }
+  if (objectType === EAuditObjectType.FiscalYear) {
+    return to === ELockStatus.Locked ? EPermissionAction.LockPeriod : EPermissionAction.Reopen;
+  }
+  return from === EExpenseItemStatus.NotActivated
+    ? EPermissionAction.Update
+    : EPermissionAction.Delete;
 };
 
 /** A CEO option is changed by the CEO alone, by role and not by cell (FIN-02 QT-88). */
@@ -74,9 +78,7 @@ export const findSaveRight = (line: ILastChange): TSaveRight | null => {
     return ECompanyRole.Ceo;
   }
   const action =
-    line.action === EAuditAction.Update && isStatusMove(line)
-      ? EPermissionAction.Delete
-      : CELL_ACTIONS[line.action];
+    line.action === EAuditAction.Update ? findUpdateAction(line) : CELL_ACTIONS[line.action];
   return action && isModule(line.module) ? composePermissionCode(line.module, action) : null;
 };
 

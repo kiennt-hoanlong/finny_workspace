@@ -1,4 +1,9 @@
-import { EApprovalRequestStatus, EAuditObjectType, ECompanyRole } from '@finny/shared';
+import {
+  EApprovalRequestStatus,
+  EAuditAction,
+  EAuditObjectType,
+  ECompanyRole,
+} from '@finny/shared';
 import { Prisma } from '@prisma/client';
 import { ILastChange } from '../audit-log/audit-log.service';
 import {
@@ -40,6 +45,28 @@ const isDecision = async (tx: TClient, { traceId, actorId }: ILastChange): Promi
 };
 
 /**
+ * Whether the author of a line about a company may have worked in another one. An attachment rule
+ * is set for any company from any other; an own account changes with the shared one above it, whose
+ * line of the same operation names no company.
+ */
+const isMadeFromAnywhere = async (
+  tx: TClient,
+  { objectType, traceId, actorId }: ILastChange,
+): Promise<boolean> => {
+  if (objectType === EAuditObjectType.VoucherAttachmentRule) {
+    return true;
+  }
+  if (objectType !== EAuditObjectType.Account || traceId === null) {
+    return false;
+  }
+  const shared = await tx.auditLog.findFirst({
+    where: { traceId, actorId, objectType, companyId: null },
+    select: { seq: true },
+  });
+  return shared !== null;
+};
+
+/**
  * The roles the person held at any of the companies when line `seq` was written: those held now,
  * with every assignment and removal logged since undone. `null` when a line does not tell.
  */
@@ -55,6 +82,8 @@ const findRolesThen = async (
     tx.auditLog.findMany({
       where: {
         objectType: EAuditObjectType.UserCompanyRole,
+        // Not the refused attempts, which are logged under the same keys and changed nothing.
+        action: { in: [EAuditAction.Create, EAuditAction.Delete] },
         // By whole keys, which the index finds: `user:company`, and `user:company:role` as the
         // setup and the creation of a company write it.
         objectId: {
@@ -116,15 +145,15 @@ const findRolesWithRight = async (
 /**
  * The role a logged change was made by, as it was at that moment (FIN-01 mục 6 dòng 7, 23): of the
  * roles the person held, the first in the order of QT-24 a that gave them the right to do it. The
- * log keeps no role, so what was assigned, removed or switched since is undone. A record of the
- * group is looked at in every company, since its line does not say where its author worked.
+ * log keeps no role, so what was assigned, removed or switched since is undone. Every company is
+ * looked at when the line does not say where its author worked.
  * `null` when no role is found: nothing is guessed.
  */
 export const findRoleAtSave = async (
   tx: TClient,
   line: ILastChange,
 ): Promise<ECompanyRole | null> => {
-  const { actorId, seq, companyId } = line;
+  const { actorId, seq } = line;
   if (actorId === null) {
     return null;
   }
@@ -135,9 +164,9 @@ export const findRoleAtSave = async (
   }
   // The CEO who decides may stand in for the one of the company (FIN-21 UC 4.9).
   const companyIds =
-    companyId === null || isDecided
+    line.companyId === null || isDecided || (await isMadeFromAnywhere(tx, line))
       ? (await tx.company.findMany({ select: { id: true } })).map(({ id }) => id)
-      : [companyId];
+      : [line.companyId];
   const [held, granting] = await Promise.all([
     findRolesThen(tx, { userId: actorId, seq, companyIds }),
     findRolesWithRight(tx, right, seq),

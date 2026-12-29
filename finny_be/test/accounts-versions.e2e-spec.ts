@@ -366,7 +366,7 @@ describe('Accounts changed since they were read (e2e, US-01)', () => {
       await done(setLevel(ktt1, sharedId, Sensitive, await versionOf(ktt1, sharedId)));
 
       expect(await refused(() => rename(ktm1, ownId, 'Khác', v0))).toEqual(
-        await changedBy(ownId, '64172', ktt1.name, ''),
+        await changedBy(ownId, '64172', ktt1.name, CHIEF_ACCOUNTANT),
       );
       expect((await lastLine(ownId)).companyId).toBe(group.mindra.id);
     });

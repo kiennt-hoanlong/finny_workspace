@@ -220,7 +220,7 @@ Trong các bảng, "mới" là case thêm ở lần rà soát case ngày 29/12/2
 | 8 | Danh sách | không có: diff chỉ thêm cột `updatedAt` vào view, không đổi lọc, sắp xếp, phân trang | | |
 | 9 | Phân quyền và phạm vi | Câu từ chối nêu tên người; bản ghi của pháp nhân khác; vai trò của người đổi | TC-07 R69, TC-09 E39, TC-03 R148 | TC-03 R153, TC-07 R78 |
 | 10 | Nhánh của biểu đồ | không có: các biểu đồ của 10, 13, 15, 16 không có nhánh nào cho sửa cùng lúc; nhánh nằm ở bảng FIN-01 mục 6 | (xem bảng 1) | |
-| 11 | Câu chữ và chi tiết | MSG-CHUNG-02, 03, 04, 10 cho tám loại bản ghi | Bảng 1 | TC-03 R153 đến R156, E151 đến E154, E146 (chờ BA) |
+| 11 | Câu chữ và chi tiết | MSG-CHUNG-02, 03, 04, 10 cho tám loại bản ghi | Bảng 1 | TC-03 R153 đến R156, E151 đến E157, E146 (chờ BA) |
 | 12 | Điều hướng | Không thêm route, không thêm chỗ tự chuyển; đổi kết quả "bị từ chối" trên hai trang chi tiết và sáu danh sách | TC-07 E36, R50; TC-08 H06, R52 | TC-07 E42, TC-08 E79, TC-03 E149 |
 | 13 | Bàn phím và tiêu điểm | Lệnh gửi của 7 hộp Sửa, 12 hộp hỏi, 3 hộp gửi, trang chi tiết loại chứng từ | TC-03 H117, E113, R121; TC-09 E30; TC-07 E14 | TC-03 E147, E148 |
 | 14 | Trạng thái đổi khi trang đang mở | Bản ghi bị sửa, xóa khi hộp đang mở | TC-07 R65; TC-08 E77; `catalogue-versions-currency-regulation.test.tsx` (đọc lại sau hộp) | TC-03 E149, TC-07 R78 |
@@ -393,19 +393,21 @@ Nguồn: finny-tai-lieu-ba/docs/r0-fin-01.md@d195d9e, mục 6 dòng 7, dòng 23,
 Cách làm (`finny_be/src/modules/access-control/role-at-save.ts`, `role-at-save.rules.ts`):
 
 - Nhật ký không có cột vai trò. Lấy vai trò và ô quyền đang có, rồi bỏ đi mọi thay đổi có số thứ tự lớn hơn dòng lưu (dòng gán, gỡ vai trò; dòng bật, tắt ô ma trận).
-- Quyền của việc: Thêm, Sửa, Xóa, Đổi chính sách theo thao tác của dòng; dòng Sửa có đổi trạng thái cần ô Xóa, trừ Kích hoạt hạng mục cần ô Sửa; lựa chọn của Tổng giám đốc, và việc Tổng giám đốc xác nhận hoặc từ chối, lấy vai trò Tổng giám đốc.
-- Bản ghi của một pháp nhân xét vai trò ở pháp nhân đó; bản ghi dùng chung và việc xác nhận xét mọi pháp nhân. Nhiều vai trò cùng có quyền thì lấy theo thứ tự QT-24 a.
+- Quyền của việc: Thêm, Sửa, Xóa, Đổi chính sách theo thao tác của dòng; dòng Sửa có đổi trạng thái cần ô Xóa, trừ Kích hoạt hạng mục cần ô Sửa và năm tài chính cần ô Khóa kỳ hoặc Mở lại; lựa chọn của Tổng giám đốc, và việc Tổng giám đốc xác nhận hoặc từ chối, lấy vai trò Tổng giám đốc.
+- Bản ghi của một pháp nhân xét vai trò ở pháp nhân đó. Xét mọi pháp nhân khi dòng nhật ký không cho biết người lưu làm ở đâu: bản ghi dùng chung, việc xác nhận, quy định đính kèm (sửa được từ pháp nhân khác), tài khoản riêng đổi theo cấp trên dùng chung. Nhiều vai trò cùng có quyền thì lấy theo thứ tự QT-24 a.
 - Không tìm ra thì câu không nêu vai trò.
 - Chỉ đọc khi lần lưu bị từ chối. Lần lưu thành công không thêm truy vấn.
 
-Giới hạn: migration `20261218090000_fin13_amend_posted_permission` thêm ô quyền FIN-13 mà không ghi nhật ký, nên với lần lưu trước đó ô này được xem như đã bật. Các câu báo ở bảng dưới không dùng ô này. Bản ghi dùng chung không cho biết người lưu làm ở pháp nhân nào, nên người giữ hai vai trò cùng có quyền ở hai pháp nhân được gọi theo QT-24 a.
+Giới hạn: migration `20261218090000_fin13_amend_posted_permission` thêm ô quyền FIN-13 mà không ghi nhật ký, nên với lần lưu trước đó ô này được xem như đã bật. Các câu báo ở bảng dưới không dùng ô này. Khi xét mọi pháp nhân thì không biết người lưu làm ở pháp nhân nào, nên người giữ hai vai trò cùng có quyền ở hai pháp nhân được gọi theo QT-24 a.
+
+Chưa có trong đặc tả: người rút đề nghị thêm nguồn tiền làm nguồn tiền đó mất đi; rút đề nghị không cần ô quyền nào. Câu MSG-CHUNG-10 khi đó lấy vai trò có ô Xóa, không có thì bỏ vai trò.
 
 Bảng ảnh hưởng:
 
 | Màn hình | Hàm gọi | Test chạy lại |
 | --- | --- | --- |
 | FIN-01, tên và mô tả vai trò | `role-definitions.service.ts` | `roles.e2e-spec.ts`; câu luôn nêu Quản trị, không dùng vai trò tìm được |
-| FIN-02, tài khoản | `account-versions.service.ts` | `accounts-versions.e2e-spec.ts` (E56, E57 đổi kết quả), `accounts.e2e-spec.ts` |
+| FIN-02, tài khoản | `account-versions.service.ts` | `accounts-versions.e2e-spec.ts` (E56, E57, E59 đổi kết quả), `accounts.e2e-spec.ts` |
 | FIN-02, năm tài chính | `fiscal-year-writes.service.ts` | `fiscal-years.e2e-spec.ts` |
 | FIN-02, chính sách, tham số, lựa chọn của Tổng giám đốc | `policy-writes.service.ts`, `control-setting-versions.service.ts` | `accounting-policies-versions.e2e-spec.ts`, `control-settings-versions.e2e-spec.ts` (E64 đổi kết quả) |
 | FIN-02, chỉ tiêu, dòng nối, nghiệp vụ mẫu | `report-line-account-writes.service.ts`, `cash-flow-mapping-writes.service.ts`, `sample-entry-stale.service.ts` | `report-lines`, `cash-flow-mappings`, `sample-entries` |

@@ -1,15 +1,22 @@
+import { randomUUID } from 'node:crypto';
 import {
   composePermissionCode,
   EApiErrorCode,
+  EAuditAction,
   EAuditModule,
   EAuditObjectType,
+  EAuditSource,
   ECompanyRole,
   EPermissionAction,
   IWorkingCompany,
 } from '@finny/shared';
 import { CompanyRole } from '@prisma/client';
 import { z } from 'zod';
+import { composeSystemAuditContext } from '../src/common/decorators/audit-context.decorator';
 import { addDays, calendarDateOf } from '../src/common/rules/calendar';
+import { PermissionsService } from '../src/modules/access-control/permissions.service';
+import { AuditLogService } from '../src/modules/audit-log/audit-log.service';
+import { composeYearStatusEntry } from '../src/modules/period-locks/period-lock.view';
 import { ResignationJobService } from '../src/modules/scheduler/resignation-job.service';
 import {
   allow,
@@ -186,6 +193,33 @@ describe('The role named in a "changed since read" refusal (e2e)', () => {
     ]);
   });
 
+  it('E157 names the role at the company worked in for a rule about another one', async () => {
+    const ktt2 = await newcomer([CHIEF_ACCOUNTANT]);
+    const type = await app.prisma.voucherType.findFirstOrThrow({ select: { id: true } });
+    const rules = `/voucher-types/${type.id}/attachment-rules`;
+    const added = await app.api.post(rules, {
+      ...sender(ktt1),
+      body: { companyId: group.mindra.id, attachmentRequired: true, note: null },
+    });
+    expect(added.status).toBe(201);
+    const { id } = z.looseObject({ id: z.uuid() }).parse(added.data);
+    const expectedUpdatedAt = await versionOf(app, 'voucherAttachmentRule', id);
+    const edit = (by: ICompanyActor, note: string) =>
+      app.api.patch(`${rules}/${id}`, {
+        ...sender(by),
+        body: { attachmentRequired: true, note, expectedUpdatedAt },
+      });
+
+    expect((await edit(ktt2, 'Một')).status).toBe(200);
+    const refused = await edit(ktt1, 'Hai');
+
+    expect(refused.status).toBe(409);
+    expect(mentionsSchema.parse(refused.body).mentions.slice(3, 5)).toEqual([
+      KTT2,
+      CHIEF_ACCOUNTANT,
+    ]);
+  });
+
   it('R155 names the role taken away since', async () => {
     const ktt2 = await newcomer([CHIEF_ACCOUNTANT]);
     await save(ktt2);
@@ -217,6 +251,51 @@ describe('The role named in a "changed since read" refusal (e2e)', () => {
     expect(await app.prisma.userCompanyRole.count({ where })).toBe(0);
 
     expect(await namedRole()).toBe(CHIEF_ACCOUNTANT);
+  });
+
+  it('E155 is not misled by a role change that was refused since', async () => {
+    const ktt2 = await newcomer([CHIEF_ACCOUNTANT]);
+    await save(ktt2);
+    await app.prisma.company.update({
+      where: { id: group.hoanLong.id },
+      data: { allowDualRoles: false },
+    });
+    // The accounting roles and the cashier exclude each other there.
+    const path = `/users/${ktt2.user.id}/company-roles/${group.hoanLong.id}`;
+    const body = { roles: [ECompanyRole.Cashier] };
+    const refused = await app.api.post(path, { ...admin, body, confirmPassword: PASSWORD });
+    expect(refused.status).toBe(409);
+    const where = { objectId: `${ktt2.user.id}:${group.hoanLong.id}`, action: 'REJECTED' };
+    expect(await app.prisma.auditLog.count({ where })).toBe(1);
+
+    expect(await namedRole()).toBe(CHIEF_ACCOUNTANT);
+  });
+
+  it('E156 names who reopened, or locked, the last period of a year by that right', async () => {
+    const both = await newcomer([ACCOUNTANT, CHIEF_ACCOUNTANT]);
+    const ceo = await newcomer([CompanyRole.CEO]);
+    const audit = (by: ICompanyActor) => ({
+      ...composeSystemAuditContext(EAuditSource.User),
+      actorId: by.user.id,
+      companyId: by.companyId,
+    });
+    const year = { id: randomUUID(), companyId: group.hoanLong.id };
+    const roleOf = async (by: ICompanyActor, from: string, to: string) =>
+      app.prisma.$transaction(async (tx) => {
+        const log = app.get(AuditLogService);
+        await log.record(tx, audit(by), composeYearStatusEntry(year, from, to));
+        const line = await log.findLastChange(tx, {
+          objectType: EAuditObjectType.FiscalYear,
+          objectId: year.id,
+          companyId: year.companyId,
+          actions: [EAuditAction.Update],
+        });
+        return line && app.get(PermissionsService).findRoleOfChange(tx, line);
+      });
+
+    expect(await roleOf(both, 'OPEN', 'LOCKED')).toBe(ACCOUNTANT);
+    expect(await roleOf(both, 'LOCKED', 'OPEN')).toBe(CHIEF_ACCOUNTANT);
+    expect(await roleOf(ceo, 'LOCKED', 'OPEN')).toBe(CompanyRole.CEO);
   });
 
   it('R156 names, of several roles, the one that may do it', async () => {
