@@ -127,7 +127,7 @@ const findRolesWithRight = async (
   right: TSaveRight,
   seq: number,
 ): Promise<Set<ECompanyRole>> => {
-  if (right === ECompanyRole.Ceo) {
+  if (right === ECompanyRole.Ceo || right === ECompanyRole.Hr) {
     return new Set([right]);
   }
   const keyOf = (role: ECompanyRole): string => `${role}:${right}`;

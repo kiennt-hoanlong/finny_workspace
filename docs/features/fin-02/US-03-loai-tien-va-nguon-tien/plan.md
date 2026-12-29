@@ -407,6 +407,7 @@ Bảng ảnh hưởng:
 | Màn hình | Hàm gọi | Test chạy lại |
 | --- | --- | --- |
 | FIN-01, tên và mô tả vai trò | `role-definitions.service.ts` | `roles.e2e-spec.ts`; câu luôn nêu Quản trị, không dùng vai trò tìm được |
+| FIN-01, phòng ban và hồ sơ nhân viên bị xóa (PR #251) | `department-versions.service.ts`, `employee-access.service.ts` | `departments`, `employees` trên bản ghép #247, #249, #251, #252. Phòng ban xét ô Xóa của FIN-01-HR; hồ sơ nhân viên xét vai trò Nhân sự (QT-23.1) |
 | FIN-02, tài khoản | `account-versions.service.ts` | `accounts-versions.e2e-spec.ts` (E56, E57, E59 đổi kết quả), `accounts.e2e-spec.ts` |
 | FIN-02, năm tài chính | `fiscal-year-writes.service.ts` | `fiscal-years.e2e-spec.ts` |
 | FIN-02, chính sách, tham số, lựa chọn của Tổng giám đốc | `policy-writes.service.ts`, `control-setting-versions.service.ts` | `accounting-policies-versions.e2e-spec.ts`, `control-settings-versions.e2e-spec.ts` (E64 đổi kết quả) |

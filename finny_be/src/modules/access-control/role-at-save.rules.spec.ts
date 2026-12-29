@@ -96,6 +96,23 @@ describe('The role a change was saved by (FIN-01 mục 6 dòng 7, 23)', () => {
     );
   });
 
+  it('an employee record deleted needed the HR role, a department the cell', () => {
+    const removed = (objectType: EAuditObjectType) =>
+      findSaveRight(
+        lineOf({
+          action: EAuditAction.Delete,
+          module: EAuditModule.Fin01Hr,
+          objectType,
+          after: null,
+        }),
+      );
+
+    expect(removed(EAuditObjectType.Employee)).toBe(ECompanyRole.Hr);
+    expect(removed(EAuditObjectType.Department)).toBe(
+      `${EAuditModule.Fin01Hr}.${EPermissionAction.Delete}`,
+    );
+  });
+
   it('a new level, or the lock lifted, of a shared account needed the right at Hoàn Long', () => {
     const account = (over: Partial<ILastChange>) =>
       needsRightAtRoot(lineOf({ objectType: EAuditObjectType.Account, ...over }));

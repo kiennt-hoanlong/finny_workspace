@@ -19,8 +19,8 @@ type TValues = Readonly<Record<string, Prisma.JsonValue | undefined>>;
 /** The nine roles in the order of FIN-01 QT-24 a. */
 export const ROLES_IN_ORDER: readonly ECompanyRole[] = Object.values(ECompanyRole);
 
-/** What let someone save: a cell of the matrix, or being the CEO, whatever cells that role has. */
-export type TSaveRight = TPermissionCode | typeof ECompanyRole.Ceo;
+/** What let someone save: a cell of the matrix, or one role, whatever cells the others have. */
+export type TSaveRight = TPermissionCode | typeof ECompanyRole.Ceo | typeof ECompanyRole.Hr;
 
 /** A line about the roles of one person at one company. */
 export interface IRoleChange {
@@ -76,6 +76,11 @@ const isCeoOption = ({ objectType, after }: ILastChange): boolean => {
 export const findSaveRight = (line: ILastChange): TSaveRight | null => {
   if (isCeoOption(line)) {
     return ECompanyRole.Ceo;
+  }
+  // An employee record is deleted by HR alone: the cell given to another role is not enough
+  // (FIN-01 QT-23.1). Its other lines are not told apart here: a payroll decision writes one too.
+  if (line.objectType === EAuditObjectType.Employee && line.action === EAuditAction.Delete) {
+    return ECompanyRole.Hr;
   }
   const action =
     line.action === EAuditAction.Update ? findUpdateAction(line) : CELL_ACTIONS[line.action];
