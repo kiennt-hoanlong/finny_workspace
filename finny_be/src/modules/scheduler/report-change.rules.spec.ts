@@ -58,6 +58,7 @@ describe('what a line of the monthly report says happened (Bảng 3.3b)', () => 
     ],
     [{ bankAccountNo: '*6543' }, { bankAccountNo: '*9012' }, 'đổi tài khoản nhận lương'],
     [{ jobTitle: 'QC' }, { jobTitle: 'Trưởng QC' }, 'sửa hồ sơ nhân viên'],
+    [{ code: 'NV012' }, { code: 'NV99' }, 'sửa mã nhân viên'],
   ])('names the change of a record from %j to %j (H30)', (before, after, expected) => {
     expect(describeChange(change({ before, after }))).toBe(expected);
   });

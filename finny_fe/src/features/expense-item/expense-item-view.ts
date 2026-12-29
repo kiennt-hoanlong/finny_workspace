@@ -3,6 +3,7 @@ import {
   ECatalogStatus,
   EExpenseItemStatus,
   foldSearchText,
+  PROJECT_COST_GROUP_CODE,
   PROJECT_COST_ITEM_CODE,
 } from '@finny/shared';
 
@@ -66,8 +67,13 @@ const matches = (item: IExpenseItem, filter: IExpenseFilter, search: string): bo
 
 const byCode = (a: IExpenseItem, b: IExpenseItem): number => a.code.localeCompare(b.code);
 
+/** 4.8 bước 1: the group CP is always first, the other groups follow by code. */
+const byGroupPlace = (a: IExpenseItem, b: IExpenseItem): number =>
+  Number(b.code === PROJECT_COST_GROUP_CODE) - Number(a.code === PROJECT_COST_GROUP_CODE) ||
+  byCode(a, b);
+
 /**
- * 4.8 bước 1: groups by code, each followed by its items by code. An item that matches brings its
+ * 4.8 bước 1: CP, then the other groups by code, each followed by its items by code. An item that matches brings its
  * group along, as 4.1 bước 3 keeps the levels above (E12, H18).
  */
 export const composeExpenseTree = (
@@ -75,7 +81,7 @@ export const composeExpenseTree = (
   filter: IExpenseFilter,
 ): IExpenseTreeRow[] => {
   const search = foldSearchText(filter.search);
-  const groups = items.filter((item) => item.parentId === null).sort(byCode);
+  const groups = items.filter((item) => item.parentId === null).sort(byGroupPlace);
   return groups.flatMap((group) => {
     const children = items
       .filter((item) => item.parentId === group.id && matches(item, filter, search))
@@ -112,7 +118,7 @@ const getRowAfterDelete = (
   const rows = composeExpenseTree(rest, filter).map(({ item }) => item);
   const group = rest.find(({ id }) => id === deleted.parentId) ?? deleted;
   if (rows.some(({ id }) => id === group.id)) return group.id;
-  return rows.find((row) => row.parentId === null && byCode(row, group) > 0)?.id ?? null;
+  return rows.find((row) => row.parentId === null && byGroupPlace(row, group) > 0)?.id ?? null;
 };
 
 /**

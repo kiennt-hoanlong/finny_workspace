@@ -29,12 +29,19 @@ import {
   toDateColumn,
 } from './employee-store';
 import { employeeRefusal } from './employee.errors';
-import { checkEmployeeFields, checkLinkChange, TEmployeeField } from './employee.rules';
+import {
+  checkCodeCharacters,
+  checkEmployeeFields,
+  checkHireDate,
+  checkLinkChange,
+  TEmployeeField,
+} from './employee.rules';
 import { toCalendarDate } from './employee.view';
 import { isResignedPriorLeaver } from './prior-leaver.rules';
 
 /** What an edit may change, in clear, as compared and logged. */
 interface IEditableValues {
+  code: string;
   fullName: string | null;
   userId: string | null;
   departmentId: string;
@@ -47,6 +54,7 @@ interface IEditableValues {
 }
 
 const EDITABLE_FIELDS: readonly (keyof IEditableValues)[] = [
+  'code',
   'fullName',
   'userId',
   'departmentId',
@@ -146,9 +154,9 @@ export class EmployeeWritesService {
   }
 
   /**
-   * The edit flow: the code stays; only fields whose value changed are checked (QT-22), but a
-   * record without a citizen id must get one (QT-21 d), save a prior leaver still resigned (QT-43.8
-   * d). The linked account changes under QT-43.7.
+   * The edit flow: only fields whose value changed are checked (QT-22), but a record without a
+   * citizen id must get one (QT-21 d), save a prior leaver still resigned (QT-43.8 d). The linked
+   * account changes under QT-43.7.
    */
   async update(
     user: IAuthUser,
@@ -159,7 +167,7 @@ export class EmployeeWritesService {
     const companyId = workingCompanyOf(user);
     const today = calendarDateOf(new Date());
     await this.access.assertWritable(companyId, id, audit, `/employees/${id}`);
-    await this.checks.save({ companyId }, () =>
+    await this.checks.save({ companyId, code: dto.code }, () =>
       this.prisma.serializable(async (tx) => {
         const current =
           (await tx.employee.findFirst({ where: { id, companyId } })) ??
@@ -170,6 +178,7 @@ export class EmployeeWritesService {
         const plain = (stored: string | null): string | null =>
           stored === null ? null : this.cipher.decrypt(stored);
         const before: IEditableValues = {
+          code: current.code,
           fullName: current.fullName,
           userId: current.userId,
           departmentId: current.departmentId,
@@ -181,6 +190,7 @@ export class EmployeeWritesService {
           hireDate: toCalendarDate(current.hireDate),
         };
         const next: IEditableValues = {
+          code: dto.code ?? before.code,
           fullName: current.userId === null && dto.userId === null ? dto.fullName : before.fullName,
           userId: dto.userId,
           departmentId: dto.departmentId,
@@ -200,7 +210,6 @@ export class EmployeeWritesService {
         const errors: IApiFieldError[] = checkEmployeeFields(
           {
             ...next,
-            code: current.code,
             fullName: next.fullName ?? '',
             departmentId: dto.departmentId,
           },
@@ -208,6 +217,13 @@ export class EmployeeWritesService {
           today,
           { isCitizenIdRequired: !isResignedPriorLeaver(current) },
         );
+        if (changed('code')) {
+          errors.push(...checkCodeCharacters(next.code));
+        }
+        if (changed('hireDate')) {
+          const lastDay = toCalendarDate(current.resignationDate);
+          errors.push(...checkHireDate(next.hireDate, lastDay, today));
+        }
         if (changed('managerId') && dto.managerId === id) {
           errors.push(fieldError('managerId', EApiErrorCode.EmployeeManagerSelf));
         }
@@ -222,13 +238,7 @@ export class EmployeeWritesService {
           managerId: changed('managerId') && dto.managerId !== id,
           userId: changed('userId'),
         });
-        const taken = await this.checks.checkTaken(
-          tx,
-          companyId,
-          id,
-          { ...next, code: current.code },
-          (field) => changed(field),
-        );
+        const taken = await this.checks.checkTaken(tx, companyId, id, next, changed);
         errors.push(...refs.errors, ...taken);
         if (errors.length > 0) {
           throw fieldsRejected(errors);
@@ -244,6 +254,7 @@ export class EmployeeWritesService {
         const { count } = await tx.employee.updateMany({
           where: { id, updatedAt: current.updatedAt },
           data: {
+            code: next.code,
             fullName: next.fullName ?? current.fullName,
             userId: dto.userId,
             departmentId: dto.departmentId,
