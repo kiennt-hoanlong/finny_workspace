@@ -151,6 +151,7 @@ describe('FIN-01 QT-10a e, UC 4.5 M1b: an account locked in an emergency (TASK-1
       canRemoveTempLock: false,
       canEmergencyLock: false,
       canEndSessions: true,
+      canRemoveLarkLink: false,
     });
   });
 

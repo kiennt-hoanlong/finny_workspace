@@ -106,6 +106,7 @@ import {
   TSessionUser,
 } from '@finny/shared';
 import { z } from 'zod';
+import { larkLinkSchema } from './lark-link-schemas';
 
 /**
  * What the suite reads from responses, checked at run time against the contract in @finny/shared:
@@ -423,6 +424,7 @@ export const userDetailSchema = z.strictObject({
       resignationDate: z.iso.date(),
     }),
   ),
+  hasResigned: z.boolean(),
   updatedAt: z.iso.datetime(),
   isSelf: z.boolean(),
   openSessionCount: z.number().int().nonnegative(),
@@ -434,6 +436,7 @@ export const userDetailSchema = z.strictObject({
       roleName: z.string(),
     }),
   ),
+  larkLink: larkLinkSchema.nullable(),
   actions: z.strictObject({
     canEdit: z.boolean(),
     canChangeEmail: z.boolean(),
@@ -444,6 +447,7 @@ export const userDetailSchema = z.strictObject({
     canRemoveTempLock: z.boolean(),
     canEmergencyLock: z.boolean(),
     canEndSessions: z.boolean(),
+    canRemoveLarkLink: z.boolean(),
   }),
   lockBlockers: z.array(
     z.strictObject({ kind: z.enum(ELastHolderKind), companyNames: z.array(z.string()).min(1) }),

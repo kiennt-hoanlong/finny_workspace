@@ -12,6 +12,7 @@ import {
   larkLinkStatusSchema,
   larkUnlinkResultSchema,
 } from './support/lark-link-schemas';
+import { userDetailSchema } from './support/schemas';
 
 const answerOf = ({ status, code }: IReply): [number, string | undefined] => [status, code];
 
@@ -469,6 +470,33 @@ describe('FIN-04 linking a Lark account', () => {
       beforeEach(async () => {
         admin = await openSession(app, group.people.administrator.email);
         await link(qc, 'ou_1009');
+      });
+
+      it('shows the link on the page of the user, with "Gỡ liên kết Lark" for who may remove it', async () => {
+        const pageOf = async (session: ISession, userId: string) =>
+          userDetailSchema.parse(
+            (
+              await app.api.get(`/users/${userId}`, {
+                token: session.token,
+                companyId: session.companyId,
+              })
+            ).data,
+          );
+
+        const linked = await pageOf(admin, qc.userId);
+        expect(linked.larkLink).toMatchObject({
+          openId: 'ou_1009',
+          source: ELarkLinkSource.Self,
+          canSignIn: true,
+        });
+        expect(linked.actions.canRemoveLarkLink).toBe(true);
+        // Their own link is removed on the screen of FIN-04, not here.
+        expect((await pageOf(admin, admin.userId)).actions.canRemoveLarkLink).toBe(false);
+
+        await removeFor(admin, qc.userId);
+        const unlinked = await pageOf(admin, qc.userId);
+        expect(unlinked.larkLink).toBeNull();
+        expect(unlinked.actions.canRemoveLarkLink).toBe(false);
       });
 
       it('removes the link of someone else without a password, and the notice names the administrator', async () => {

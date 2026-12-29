@@ -48,6 +48,7 @@ const NO_ACTIONS: IUserActions = {
   canRemoveTempLock: false,
   canEmergencyLock: false,
   canEndSessions: false,
+  canRemoveLarkLink: false,
 };
 const LAST_ADMIN = `${NAME} là quản trị viên duy nhất của Mindra. Hãy gán vai trò Quản trị cho người khác trước khi khóa`;
 const LAST_CEO = `${NAME} là người giữ vai trò Tổng giám đốc duy nhất của Hoàn Long, Mindra. Hãy nhờ đội phát triển gán vai trò Tổng giám đốc cho người khác theo văn bản trước khi khóa`;
@@ -134,6 +135,8 @@ describe('UserDetail', () => {
       'Bộ phận QC',
       'Lần đăng nhập gần nhất',
       formatVnDateTime(new Date('2027-01-12T01:02:00.000Z')),
+      'Tài khoản Lark đang liên kết',
+      'Chưa liên kết',
     ]);
     expect(
       within(info).getByText('Tài khoản không xóa được. Hãy khóa tài khoản nếu không dùng nữa'),

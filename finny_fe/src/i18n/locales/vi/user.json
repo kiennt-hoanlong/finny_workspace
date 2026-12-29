@@ -92,7 +92,8 @@
     "tempLockTitle": "Tạm khóa đến {{until}} với địa chỉ IP {{ip}}",
     "tempLockText": "Nhập sai mật khẩu {{attempts}} lần liên tiếp lúc {{at}}. Phiên đang mở giữ nguyên: {{sessions}} phiên.",
     "infoTab": "Thông tin chung",
-    "historyTab": "Lịch sử thay đổi"
+    "historyTab": "Lịch sử thay đổi",
+    "larkLink": "Tài khoản Lark đang liên kết"
   },
   "action": {
     "edit": "Sửa",
@@ -102,7 +103,8 @@
     "removeTempLock": "Gỡ khóa tạm",
     "emergencyLock": "Khóa khẩn",
     "cancel": "Hủy",
-    "stale": "Tài khoản đã thay đổi nên không làm được việc này. Thông tin trên trang đã được tải lại"
+    "stale": "Tài khoản đã thay đổi nên không làm được việc này. Thông tin trên trang đã được tải lại",
+    "removeLarkLink": "Gỡ liên kết Lark"
   },
   "reissue": {
     "confirm": "Cấp mật khẩu tạm mới cho {{name}}? Mật khẩu tạm gửi tới {{email}} và mọi phiên của người này kết thúc",
@@ -177,5 +179,18 @@
       "PHONE": "Đổi số điện thoại",
       "DEFAULT_COMPANY": "Đổi pháp nhân mặc định"
     }
+  },
+  "larkLink": {
+    "question": "Gỡ liên kết tài khoản Lark của {{name}}?",
+    "note": "Người này sẽ không tự đăng nhập qua Lark nữa. Tin báo sẽ gửi tới tài khoản Lark đó và Tổng giám đốc",
+    "noteInactive": "Người này sẽ không tự đăng nhập qua Lark nữa. Tin báo sẽ gửi tới Tổng giám đốc",
+    "confirm": "Gỡ liên kết",
+    "done": "Đã gỡ liên kết tài khoản Lark của {{name}}",
+    "phonesNotLoggedOut": "Đã gỡ liên kết, nhưng chưa đăng xuất được Lark trên điện thoại",
+    "phonesNotLoggedOutAction": "Hãy nhờ người đó tự đăng xuất trong Lark",
+    "changed": "Việc này vừa được người khác làm",
+    "changedAction": "Hãy tải lại trang",
+    "failed": "Gỡ liên kết tài khoản Lark không thành công, dữ liệu chưa thay đổi",
+    "failedAction": "Hãy thử lại"
   }
 }

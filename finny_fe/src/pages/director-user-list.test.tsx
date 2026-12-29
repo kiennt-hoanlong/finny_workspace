@@ -114,6 +114,7 @@ const renderApp = (route: string, session: unknown = directorAtMindra) => {
           canRemoveTempLock: false,
           canEmergencyLock: state.status === EUserAccountStatus.Active,
           canEndSessions: false,
+          canRemoveLarkLink: false,
         },
       }),
     ),

@@ -1,7 +1,7 @@
 import { ELarkLinkSource } from '@finny/shared';
 import { z } from 'zod';
 
-const linkSchema = z.strictObject({
+export const larkLinkSchema = z.strictObject({
   displayName: z.string(),
   email: z.string().nullable(),
   openId: z.string(),
@@ -11,7 +11,7 @@ const linkSchema = z.strictObject({
 
 export const larkLinkStatusSchema = z.strictObject({
   isLarkConnected: z.boolean(),
-  link: linkSchema.nullable(),
+  link: larkLinkSchema.nullable(),
   linkedSinceLastLogin: z
     .strictObject({ displayName: z.string(), at: z.iso.datetime() })
     .nullable(),

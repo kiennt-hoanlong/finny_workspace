@@ -92,7 +92,8 @@
     "tempLockTitle": "Temporarily locked until {{until}} for IP address {{ip}}",
     "tempLockText": "The wrong password was entered {{attempts}} times in a row at {{at}}. Open sessions stay: {{sessions}}.",
     "infoTab": "General information",
-    "historyTab": "Change history"
+    "historyTab": "Change history",
+    "larkLink": "Linked Lark account"
   },
   "action": {
     "edit": "Edit",
@@ -102,7 +103,8 @@
     "removeTempLock": "Remove temporary lock",
     "emergencyLock": "Emergency lock",
     "cancel": "Cancel",
-    "stale": "The account has changed, so this could not be done. The page now shows the latest details"
+    "stale": "The account has changed, so this could not be done. The page now shows the latest details",
+    "removeLarkLink": "Remove Lark link"
   },
   "reissue": {
     "confirm": "Issue a new temporary password to {{name}}? It goes to {{email}} and every session of this person ends",
@@ -177,5 +179,18 @@
       "PHONE": "Changed phone number",
       "DEFAULT_COMPANY": "Changed default legal entity"
     }
+  },
+  "larkLink": {
+    "question": "Remove the link to the Lark account of {{name}}?",
+    "note": "This person will no longer be signed in through Lark. A message will go to that Lark account and to the CEO",
+    "noteInactive": "This person will no longer be signed in through Lark. A message will go to the CEO",
+    "confirm": "Remove link",
+    "done": "The link to the Lark account of {{name}} is removed",
+    "phonesNotLoggedOut": "The link is removed, but Lark could not be signed out on phones",
+    "phonesNotLoggedOutAction": "Ask that person to sign out in Lark themselves",
+    "changed": "Someone else has just done this",
+    "changedAction": "Reload the page",
+    "failed": "Removing the Lark link failed, nothing has changed",
+    "failedAction": "Try again"
   }
 }

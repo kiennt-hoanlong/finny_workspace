@@ -1,4 +1,4 @@
-import { ELarkLinkSource } from '@finny/shared';
+import { ELarkLinkSource, ILarkLink } from '@finny/shared';
 import { Prisma } from '@prisma/client';
 
 /** The columns of a link other code may see. */
@@ -24,6 +24,15 @@ export interface ILarkLinkView extends Omit<TLarkLinkRow, 'source'> {
 export const toLarkLinkView = (row: TLarkLinkRow): ILarkLinkView => ({
   ...row,
   source: row.source as ELarkLinkSource,
+});
+
+/** A link as the screens show it: no internal id, no id shared between apps. */
+export const toLarkLink = (link: ILarkLinkView): ILarkLink => ({
+  displayName: link.displayName,
+  email: link.larkEmail,
+  openId: link.openId,
+  source: link.source,
+  canSignIn: link.canSignIn,
 });
 
 /** A Lark account as Lark described it when the link was made. */

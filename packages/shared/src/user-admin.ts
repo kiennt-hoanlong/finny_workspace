@@ -1,4 +1,5 @@
 import type { IWorkingCompany } from './auth';
+import type { ILarkLink } from './lark-link';
 import type { ECompanyRole } from './permission';
 import type { IProfileRole } from './profile';
 
@@ -76,6 +77,11 @@ export interface IUserActions {
   canEmergencyLock: boolean;
   /** "Kết thúc tất cả phiên" (FIN-01 UC 4.12, K1d): someone else of the working company. */
   canEndSessions: boolean;
+  /**
+   * "Gỡ liên kết Lark" (FIN-01 UC 4.5): the account has a Lark link, is not the caller's own, and
+   * the caller administers it with Delete of FIN-04.
+   */
+  canRemoveLarkLink: boolean;
 }
 
 export interface IUserTemporaryLock {
@@ -113,11 +119,15 @@ export interface IUserDetail {
   temporaryLocks: IUserTemporaryLock[];
   /** Employee records that have ended. An unlock is refused while every record has (M1a). */
   resignations: IUserResignation[];
+  /** FIN-01 QT-43.4: has employee records and every one of them has ended. */
+  hasResigned: boolean;
   /** Sent back with an edit: a save is refused when someone else saved in between. */
   updatedAt: string;
   isSelf: boolean;
   openSessionCount: number;
   roles: IProfileRole[];
+  /** "Tài khoản Lark đang liên kết"; `null`: not linked. */
+  larkLink: ILarkLink | null;
   actions: IUserActions;
   /** Not empty: a manual lock is refused, for these reasons (UC 4.5, 2a and 2b). */
   lockBlockers: ILastHolder[];

@@ -4,7 +4,6 @@ import {
   EAuditModule,
   ELarkLinkSource,
   EPermissionAction,
-  ILarkLink,
   ILarkLinkCandidate,
   ILarkLinkStart,
   ILarkLinkStatus,
@@ -22,7 +21,7 @@ import { PrismaService } from '../../database/prisma.service';
 import { ELarkFailure, LarkError } from '../../lark/lark-error';
 import { ILarkSignedInUser, LarkService } from '../../lark/lark.service';
 import { PermissionsService } from '../access-control/permissions.service';
-import { ILarkLinkView } from '../lark-accounts/lark-link.view';
+import { ILarkLinkView, toLarkLink } from '../lark-accounts/lark-link.view';
 import { LarkLinksService } from '../lark-accounts/lark-links.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { SessionsService } from '../sessions/sessions.service';
@@ -49,14 +48,6 @@ const accountTaken = (): AppException =>
   );
 const linkChanged = (): AppException =>
   refusal(HttpStatus.CONFLICT, EApiErrorCode.LarkLinkChanged, 'The link was changed meanwhile');
-
-const toLink = (link: ILarkLinkView): ILarkLink => ({
-  displayName: link.displayName,
-  email: link.larkEmail,
-  openId: link.openId,
-  source: link.source,
-  canSignIn: link.canSignIn,
-});
 
 const REMOVE_OTHERS = composePermissionCode(EAuditModule.Fin04, EPermissionAction.Delete);
 
@@ -101,7 +92,7 @@ export class LarkLinkingService {
       (await this.sessions.isFirstOpenedSince(user.sessionId, user.id, confirmedAt));
     return {
       isLarkConnected: this.isConnected,
-      link: link && toLink(link),
+      link: link && toLarkLink(link),
       linkedSinceLastLogin:
         isNews && confirmedAt
           ? { displayName: link.displayName, at: confirmedAt.toISOString() }
@@ -167,7 +158,7 @@ export class LarkLinkingService {
       this.notifications.dispatchAll(saved.noticeIds);
       return {
         isLarkConnected: this.isConnected,
-        link: toLink(saved.link),
+        link: toLarkLink(saved.link),
         linkedSinceLastLogin: null,
       };
     } catch (error) {

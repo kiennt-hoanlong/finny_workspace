@@ -54,6 +54,7 @@ const NO_ACTIONS = {
   canRemoveTempLock: false,
   canEmergencyLock: false,
   canEndSessions: false,
+  canRemoveLarkLink: false,
 };
 
 const pageSchema = z.strictObject({

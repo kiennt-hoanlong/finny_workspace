@@ -28,6 +28,8 @@ export interface IUserActionsInput {
   holdsEmailProtectedRole: boolean;
   /** The mark of the account. It says nothing unless the account is locked. */
   isEmergencyLocked: boolean;
+  /** The account is linked to a Lark account. */
+  hasLarkLink: boolean;
 }
 
 /**
@@ -44,6 +46,7 @@ export const computeUserActions = ({
   isTargetAdministrator,
   holdsEmailProtectedRole,
   isEmergencyLocked,
+  hasLarkLink,
 }: IUserActionsInput): IUserActions => {
   const may = (action: EPermissionAction): boolean =>
     isInScope && hasPermission(held, EAuditModule.Fin01, action);
@@ -64,6 +67,13 @@ export const computeUserActions = ({
     canEmergencyLock: isCallerActiveDirector && isTargetAdministrator && !isSelf && !isLocked,
     // Ending sessions needs an active working company (QT-16.2); one's own go through K1c.
     canEndSessions: canUpdate && !isSelf && !isCompanyInactive,
+    // Whatever the state of the account or of the company, as locking (QT-16.3 b); one's own
+    // link is removed on the screen of FIN-04.
+    canRemoveLarkLink:
+      isInScope &&
+      hasPermission(held, EAuditModule.Fin04, EPermissionAction.Delete) &&
+      !isSelf &&
+      hasLarkLink,
   };
 };
 

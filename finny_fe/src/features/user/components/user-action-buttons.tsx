@@ -9,9 +9,11 @@ import { Button, cn, IconButton, Menu, MenuItem, MoreHorizontalIcon } from '@min
 
 import { composeEmergencyLockQuestion } from '../format';
 import { useEndSessions } from '../use-end-sessions';
+import { useRemoveLarkLink } from '../use-remove-lark-link';
 import { EditUserDialog } from './edit-user-dialog';
 import { EndSessionsDialog } from './end-sessions-dialog';
 import { LockUserDialog } from './lock-user-dialog';
+import { RemoveLarkLinkDialogs } from './remove-lark-link-dialogs';
 import { UnlockRefusal } from './unlock-refusal';
 import styles from './user.module.css';
 
@@ -51,6 +53,7 @@ export const UserActionButtons = ({ user, actions }: IUserActionButtonsProps) =>
   const { reissue, lock, unlock, removeTempLock, emergencyLock } = actions;
   const [isEditing, setIsEditing] = useState(false);
   const endSessions = useEndSessions(user, actions.showNotices);
+  const larkLink = useRemoveLarkLink(user, actions.showNotices);
 
   const offered: (IAccountAction | false)[] = [
     can.canEdit && {
@@ -76,6 +79,12 @@ export const UserActionButtons = ({ user, actions }: IUserActionButtonsProps) =>
       label: t('action.unlock'),
       variant: 'default',
       run: () => unlock.ask(id),
+    },
+    larkLink.canRemove && {
+      id: 'removeLarkLink',
+      label: t('action.removeLarkLink'),
+      variant: 'outline',
+      run: larkLink.ask,
     },
     endSessions.canEnd && {
       id: 'endSessions',
@@ -152,6 +161,7 @@ export const UserActionButtons = ({ user, actions }: IUserActionButtonsProps) =>
         onConfirm={lock.confirm}
         user={user}
       />
+      <RemoveLarkLinkDialogs name={name} removal={larkLink} />
       <EndSessionsDialog
         isOpen={endSessions.isAsked}
         isPending={endSessions.isPending}
