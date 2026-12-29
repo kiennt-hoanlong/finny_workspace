@@ -52,13 +52,13 @@ const useAddressGap = (): (() => number) => {
 };
 
 /**
- * Around the pages of FIN-02 and those of the users: leaving one with unsaved input by the menu,
- * a link, Back or Forward asks MSG-CHUNG-37 (mục 2.3 dòng 8; FIN-01 mục 6 dòng 19 g). The one
- * blocker for all of them, whatever number of forms is open: React Router asks only the blocker
- * registered last, so a page or a dialog under this has none of its own. Nobody is asked when
- * the session has ended, as it leaves the cache before the login page opens. A save that ends
- * while the question is open closes it, and the user goes where they were going. The page keeps
- * its own address meanwhile (`useHeldAddress`).
+ * Around the pages of the app (`router.tsx` names those that are not under it): leaving one with
+ * unsaved input by the menu, a link, Back or Forward asks MSG-CHUNG-37 (FIN-01 mục 6 dòng 19 g;
+ * FIN-02 mục 2.3 dòng 8). The one blocker for all of them, whatever number of forms is open: React
+ * Router asks only the blocker registered last, so a page or a dialog under this has none of its
+ * own. Nobody is asked when the session has ended, as it leaves the cache before the login page
+ * opens. A save that ends while the question is open closes it, and the user goes where they were
+ * going. The page keeps its own address meanwhile (`useHeldAddress`).
  */
 export const LeaveGuard = () => {
   const queryClient = useQueryClient();

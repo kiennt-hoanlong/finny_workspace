@@ -1,10 +1,10 @@
-import { useId, useState } from 'react';
+import { useId } from 'react';
 
 import { ROLE_DESCRIPTION_MAX_LENGTH, ROLE_NAME_MAX_LENGTH } from '@finny/shared';
 import { useTranslation } from 'react-i18next';
 
 import { LeaveFormQuestion } from '@/features/approval';
-import { useRoleNames } from '@/lib';
+import { useFormLeave, useRoleNames } from '@/lib';
 import {
   Button,
   Callout,
@@ -35,19 +35,14 @@ interface IEditRoleDialogProps {
 /**
  * "Sửa vai trò" (FIN-01 UC 4.11, role edit flow; Figma 1475:273241, 1475:273802): the name and the
  * description of Bảng 4.11e, which the design leaves out. "Hủy" and Esc ask first when something was
- * typed (MSG-CHUNG-37); the page asks the same on the way to another one.
+ * typed (MSG-CHUNG-37); `LeaveGuard` asks the same on the way to another page.
  */
 export const EditRoleDialog = ({ summary, onClose, onSaved }: IEditRoleDialogProps) => {
   const { t } = useTranslation('role');
   const { nameOf } = useRoleNames();
   const id = useId();
   const form = useEditRole(summary, onSaved);
-  const [isAskingToLeave, setIsAskingToLeave] = useState(false);
-
-  const leave = (): void => {
-    if (form.isDirty) setIsAskingToLeave(true);
-    else onClose();
-  };
+  const leaving = useFormLeave({ isDirty: form.isDirty, onClose });
 
   const renderField = (field: 'name' | 'description', label: string, maxLength: number) => {
     const error = form.getFieldError(field);
@@ -72,7 +67,7 @@ export const EditRoleDialog = ({ summary, onClose, onSaved }: IEditRoleDialogPro
 
   return (
     <>
-      <Dialog open onOpenChange={leave}>
+      <Dialog open onOpenChange={leaving.requestClose}>
         <form noValidate className={styles.dialogForm} onSubmit={form.submit}>
           <DialogHeader>
             <DialogTitle className={styles.wrap}>
@@ -84,7 +79,7 @@ export const EditRoleDialog = ({ summary, onClose, onSaved }: IEditRoleDialogPro
           {renderField('description', t('edit.note'), ROLE_DESCRIPTION_MAX_LENGTH)}
           {form.failureText ? <Callout title={form.failureText} tone="destructive" /> : null}
           <DialogFooter>
-            <Button onClick={leave} type="button" variant="outline">
+            <Button onClick={leaving.requestClose} type="button" variant="outline">
               {t('edit.cancel')}
             </Button>
             <Button aria-busy={form.isSaving} disabled={form.isSaving} type="submit">
@@ -93,11 +88,7 @@ export const EditRoleDialog = ({ summary, onClose, onSaved }: IEditRoleDialogPro
           </DialogFooter>
         </form>
       </Dialog>
-      <LeaveFormQuestion
-        isOpen={isAskingToLeave}
-        onLeave={onClose}
-        onStay={() => setIsAskingToLeave(false)}
-      />
+      <LeaveFormQuestion {...leaving.question} />
     </>
   );
 };
