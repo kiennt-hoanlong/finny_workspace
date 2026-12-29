@@ -25,7 +25,7 @@
 - **"Không phải, thêm đối tác mới"**: kế toán chọn thì cặp thành Từ chối và được ghi nhớ, người khác chọn thì thành đề xuất chờ; rà sau khi sửa chạy ngay trong lệnh sửa, rà hằng đêm dùng bảng `scheduled_jobs` (Q20).
 - **Đối tác giữ lại chỉ lấy nhóm đang dùng**, vì nhóm ngừng dùng không nhận đối tác mới; **số giấy tờ chỉ điền khi đối tác giữ lại là cá nhân**, theo trường 16 của Bảng 4.2 (comment ở `partner-merge.rules.ts`).
 - **Số giấy tờ khác của đối tác bị gộp lưu ở `otherIdentityNos` (Q29)**: dùng khi rà trùng, che như số giấy tờ; ô tìm kiếm không tìm theo số giấy tờ.
-- **Giai đoạn 0 chưa có chứng từ và số dư (Q5, Q30)**: số chứng từ chuyển là 0, dòng công nợ ở trang so sánh ghi "Không có". Lời nhắc MISA nêu công ty đang làm việc như QT-13.7 c cho trường hợp chưa công ty nào có chứng từ.
+- **Công nợ và chứng từ chưa ghi sổ ở trang so sánh đọc từ FIN-13 (QT-11.1 c, QT-13.4)**: cùng cách tính với hộp "Ngừng dùng", phải thu và phải trả ghi riêng, không bù trừ (TASK-1300; US-06). Không còn gì thì ghi "Không có". Lời nhắc MISA nêu công ty đang làm việc như QT-13.7 c cho trường hợp chưa công ty nào có chứng từ.
 - **Tin qua email cho tới khi nối Lark; thông báo kiểm soát gửi mọi Tổng giám đốc đang hoạt động, mỗi người một tin, kể cả người làm (Q24)**. Tin ghi trong giao dịch của lần gộp và gửi sau khi lưu (`57d5fca`).
 - **Tin nhắc gộp bên MISA chọn người nhận theo FIN-04 QT-44**: mọi Kế toán trưởng đang hoạt động của từng công ty cần nhắc. Không còn ai thì Tổng giám đốc công ty đó, rồi Tổng giám đốc công ty gốc. Mỗi người một tin, không nhắc lại (comment ở `PartnerMisaRemindersService`).
 - **Dấu lệch danh tính chỉ kèm đường dẫn tới đề xuất**: tiêu đề có "[LỆCH DANH TÍNH]", dòng đầu ghi "Có nội dung xác minh"; tin không chép nội dung xác minh (QT-13.7 b).
@@ -39,6 +39,6 @@
 - Chạy tay trên dev (TASK-1129) các case màn hình H11, E03, E06, R11, R12.
 - Dòng "DT00131 đã gộp vào đối tác này" ở kết quả tìm của danh bạ (QT-14 b, E08): máy chủ đã trả `searchMatches`, danh bạ chưa hiện. Việc này làm cùng danh sách đối tác (P0-T25 phần 2), chưa vào `develop`.
 - Test thêm ngày 2026-12-11 (`364d919`): thêm đối tác mang mã của đối tác đã gộp (R13); thông báo kiểm soát có tài khoản ở ngân hàng nước ngoài (H14); lỗi giữa chừng lúc gộp ở máy chủ (R11).
-- Chuyển chứng từ chưa ghi sổ, cộng số dư chi tiết, công nợ và chứng từ trên trang so sánh (QT-11.1 c, QT-13.4): khi có FIN-13 và các phân hệ có chứng từ (Q30). Hợp đồng, đơn hàng, liên kết với hệ thống ngoài (QT-20), tệp đính kèm: Finny chưa có.
+- Hợp đồng, đơn hàng, liên kết với hệ thống ngoài (QT-20), tệp đính kèm: Finny chưa có.
 - Lấy lại mã của đối tác đã gộp vào nó qua yêu cầu đổi mã (Q19).
 - Tài khoản ngân hàng của đối tác đã gộp vẫn hiện Đang dùng trên trang của nó (Q17, đang để nguyên).

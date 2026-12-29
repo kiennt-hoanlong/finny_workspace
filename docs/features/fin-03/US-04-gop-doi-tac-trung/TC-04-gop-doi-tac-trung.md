@@ -1,10 +1,10 @@
-Last run: 2026-12-29 (TASK-1296: hộp từ chối, câu báo và căn cứ của đề xuất gộp; H05, H09, E07, E10, E11, R03, R08, R12, R13). Trước đó: 2026-12-11
+Last run: 2026-12-29 (TASK-1300: dòng công nợ ở trang so sánh; E03). Trước đó: 2026-12-29 (TASK-1296: hộp từ chối, câu báo và căn cứ của đề xuất gộp; H05, H09, E07, E10, E11, R03, R08, R12, R13). Trước đó: 2026-12-11
 Last synced: 2026-12-29 (TASK-1296: quy ước chung của FIN-03). Trước đó: 2026-12-11 (thêm test máy chủ: H14, R11, R13 sang PASS)
 
 <!-- Mode: Mixed -->
 <!-- Nguồn: docs/product/release-0/fin-03/uc-4-09-gop-doi-tac-trung.md, docs/product/release-0/fin-03/rules.md (QT-13, QT-14, QT-21 đến QT-23, QT-32), docs/product/release-0/fin-03/system-jobs.md -->
 
-Dữ liệu chung: Hoàn Long và Mindra đang hoạt động. DT00125 "Công ty TNHH Vật tư Minh An" tạo trước, DT00131 "Cty Minh An" tạo sau, cùng mã số thuế 0101234567. Người dùng ở Hoàn Long: Kế toán, Kế toán trưởng, Người lập phiếu có ô Xem và ô Tạo của hàng FIN-03; Tổng giám đốc Hoàn Long và Giám đốc Mindra nhận thông báo kiểm soát. Giai đoạn 0 chưa có chứng từ và số dư nên số chứng từ chuyển luôn là 0 và dòng công nợ ở trang so sánh ghi "Không có" (Q5, Q30). Tin gửi qua email vì chưa nối Lark (Q24). Mã Q là câu hỏi đã chốt trong plan FIN-03.
+Dữ liệu chung: Hoàn Long và Mindra đang hoạt động. DT00125 "Công ty TNHH Vật tư Minh An" tạo trước, DT00131 "Cty Minh An" tạo sau, cùng mã số thuế 0101234567. Người dùng ở Hoàn Long: Kế toán, Kế toán trưởng, Người lập phiếu có ô Xem và ô Tạo của hàng FIN-03; Tổng giám đốc Hoàn Long và Giám đốc Mindra nhận thông báo kiểm soát. Case nào không nêu bút toán thì hai đối tác chưa có chứng từ và số dư: số chứng từ chuyển là 0, dòng công nợ ở trang so sánh ghi "Không có". Tin gửi qua email vì chưa nối Lark (Q24). Mã Q là câu hỏi đã chốt trong plan FIN-03.
 
 | ID  | Nhánh | Điều kiện và thao tác | Kết quả mong đợi | Kết quả |
 | --- | ----- | --------------------- | ---------------- | ------- |
@@ -25,7 +25,7 @@ Dữ liệu chung: Hoàn Long và Mindra đang hoạt động. DT00125 "Công ty
 | H15 | Bước 2, QT-34 a | Đề xuất gộp hai đối tác cá nhân; một người có CCCD, mã số thuế và tài khoản ngân hàng. Kế toán mở trang so sánh | Số giấy tờ, mã số thuế, số tài khoản của cá nhân hiện bản che, chỉ 4 số cuối; phản hồi của máy chủ không lộ các số đó ở dạng đầy đủ | PASS |
 | E01 | 1a, QT-23 e | Đề xuất của cặp DT00141 (gắn Công ty trong nhóm Mindra) và DT00142 đã bị từ chối; Người lập phiếu đề xuất lại cặp này | Có một đề xuất mới Chờ xác nhận; đề xuất cũ vẫn Từ chối | PASS |
 | E02 | 1d, QT-23 f | Cặp DT00131 với DT00125 đang có đề xuất chờ; Người lập phiếu đề xuất cặp DT00125 với DT00131 | Không tạo đề xuất thứ hai; trả về đề xuất đang chờ | PASS |
-| E03 | Kiểm thêm 1, 1c, Q30 | Ô Tạo hàng FIN-03 bật cho vai trò Người lập phiếu. Trưởng bộ phận kinh doanh ở trang chi tiết DT00131 bấm "Đề xuất gộp", chọn DT00125 | Đề xuất được tạo, màn hình so sánh mở; không có nút "Xác nhận gộp" và "Không phải một đối tượng"; dòng công nợ ghi "Không có" vì giai đoạn 0 chưa có số dư (Q30) | PASS |
+| E03 | Kiểm thêm 1, 1c, QT-11.1 b, c (TASK-1300) | Ô Tạo hàng FIN-03 bật cho vai trò Người lập phiếu. DT00131 còn 331 dư Có 44.000.000 đ ở Hoàn Long. Trưởng bộ phận kinh doanh ở trang chi tiết DT00131 bấm "Đề xuất gộp", chọn DT00125 | Đề xuất được tạo, màn hình so sánh mở; không có nút "Xác nhận gộp" và "Không phải một đối tượng"; dòng công nợ của DT00131 chỉ ghi "Đối tác còn số dư công nợ tại Hoàn Long", không có số tiền. Kế toán mở cùng trang thì thấy "Phải trả 44.000.000 đ" | PASS |
 | E04 | 2a, 3b, QT-13.2 | DT00126 và DT00136 khác mã số thuế; kế toán xác nhận với nội dung xác minh chỉ có dấu cách, rồi với "Gọi điện xác nhận" | Đề xuất được đánh dấu lệch mã số thuế; lần đầu không gộp; lần sau gộp, nội dung xác minh lưu trong lịch sử gộp, mã số thuế của DT00126 giữ nguyên | PASS |
 | E05 | 2b, QT-13.2 a | Hai cá nhân khác số giấy tờ; kế toán xác nhận không có nội dung xác minh, rồi có | Lần đầu không gộp; lần sau gộp được | PASS |
 | E06 | 1d, 2a, 2b, màn hình | Trên giao diện: Kế toán, rồi Người lập phiếu, đề xuất lại cặp đang chờ; mở đề xuất lệch mã số thuế và đề xuất lệch số giấy tờ | Kế toán thấy "Cặp này đã có đề xuất gộp đang chờ xác nhận. Hãy xử lý đề xuất đó", Người lập phiếu thấy "Cặp này đã có đề xuất gộp đang chờ kế toán xác nhận"; cảnh báo đỏ đúng câu 2a, 2b; ô "Nội dung xác minh" bắt buộc, có chữ mờ "Không ghi số giấy tờ, số tài khoản" | PASS |
@@ -68,3 +68,5 @@ Các case CHƯA CHẠY, sẽ kiểm tay trên dev ở TASK-1129:
 - R13: unique index của mã đối tác giữ, nhưng chưa có test chạy đúng case.
 
 TASK-1296, 29/12/2026: E11, R03, R08, R12 ở `finny_fe/src/pages/partner-merge-suggestion-page.test.tsx`, `finny_fe/src/features/partner/components/partner-merge-reject-dialog.test.tsx`; câu của E07 ở `finny_fe/src/features/partner/partner-error-text.test.ts`, `mentions` ở `finny_be/test/partner-stale.e2e-spec.ts`.
+
+TASK-1300, 29/12/2026: dòng công nợ của E03 theo vai trò ở `finny_be/test/partner-entries.e2e-spec.ts`; câu chữ ở `finny_fe/src/features/partner/balance-format.test.ts` và `finny_fe/src/pages/partner-merge-suggestion-page.test.tsx`.
