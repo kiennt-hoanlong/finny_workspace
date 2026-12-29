@@ -6,6 +6,11 @@
   min-width: 0;
 }
 
+/* The changes themselves, a table or items. */
+.entries {
+  min-width: 0;
+}
+
 /* The two days, and why they do not narrow the list. */
 .range {
   display: flex;
@@ -50,7 +55,7 @@
   height: var(--mindra-space-24);
 }
 
-/* The history as a tab of a page: a table runs edge to edge in its card, the rest keeps off the
+/* The history as a tab of a page: the changes run edge to edge in its card, the rest keeps off the
    edge. `clip`, unlike `hidden`, keeps the sticky header of the grid. */
 .card {
   gap: 0;
@@ -78,10 +83,21 @@
   border-radius: 0;
 }
 
-.card > :not(.cardHeader, .frame) {
+/* The same inside a card of the page: the days come first there, under the title of that card. */
+.flush {
+  gap: 0;
+}
+
+.flush > .entries {
+  border-top: var(--mindra-border-width-1) solid var(--mindra-border);
+}
+
+.card > :not(.cardHeader, .entries),
+.flush > :not(.entries) {
   margin: var(--mindra-space-3) var(--mindra-space-4);
 }
 
-.card .skeleton {
+.card .skeleton,
+.flush .skeleton {
   width: auto;
 }

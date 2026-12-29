@@ -290,7 +290,7 @@ export const FIN01_HISTORIES: IAppHistory[] = [
   },
 ].map((row) => ({
   ...row,
-  files: ['record-history/components/record-history-panel.tsx'],
+  files: ['record-history/components/history-panel.tsx'],
   permissions: FIN01_CELLS,
   serve: () =>
     answerReads({
