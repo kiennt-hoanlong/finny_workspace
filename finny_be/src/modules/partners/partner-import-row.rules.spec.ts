@@ -171,13 +171,18 @@ describe('import row rules (UC 4.6 step 4a)', () => {
   });
 
   describe('the tax code (QT-04)', () => {
-    it('is required of an organization in Vietnam, in its format', () => {
-      expect(reasonOf(row({ [EPartnerImportColumn.TaxCode]: '' }))).toEqual(
-        fault(Required, EPartnerImportColumn.TaxCode),
-      );
-      expect(reasonOf(row({ [EPartnerImportColumn.TaxCode]: '010876543' }))).toEqual(
-        fault(EPartnerImportRowReason.InvalidTaxCode, EPartnerImportColumn.TaxCode),
-      );
+    it('may be missing, of an organization in Vietnam too (QT-04 a)', () => {
+      expect(
+        checkImportRow(row({ [EPartnerImportColumn.TaxCode]: ' ' }), catalogues).entry,
+      ).toMatchObject({ kind: EPartnerKind.Organization, isForeign: false, taxCode: null });
+    });
+
+    it('is in the format of an organization in Vietnam once there is one', () => {
+      for (const taxCode of ['123', '010876543', '001085012345']) {
+        expect(reasonOf(row({ [EPartnerImportColumn.TaxCode]: taxCode }))).toEqual(
+          fault(EPartnerImportRowReason.InvalidTaxCode, EPartnerImportColumn.TaxCode),
+        );
+      }
       expect(reasonOf(row({ [EPartnerImportColumn.TaxCode]: '0108765432-001' }))).toBeUndefined();
     });
 

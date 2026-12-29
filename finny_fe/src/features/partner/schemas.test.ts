@@ -206,6 +206,19 @@ describe('partnerFormSchema', () => {
     expect(partnerFormSchema.parse({ ...VALUES, isForeign: true, taxCode: '' }).taxCode).toBeNull();
   });
 
+  it('lets an edit leave a tax code missing as it came, and take none out (QT-04 a)', () => {
+    const lackingOne = editPartnerFormSchema({ taxCode: null, identityNo: null });
+    const holdingOne = editPartnerFormSchema({ taxCode: '0101234567', identityNo: null });
+
+    expect(lackingOne.parse({ ...VALUES, taxCode: ' ' }).taxCode).toBeNull();
+    expect(getMessages({ ...VALUES, taxCode: '123' }, lackingOne)).toEqual({
+      taxCode: TAX_CODE_FORMAT,
+    });
+    expect(getMessages({ ...VALUES, taxCode: ' ' }, holdingOne)).toEqual({
+      taxCode: 'partner:form.error.taxCodeRequired',
+    });
+  });
+
   it.each([
     { kind: EPartnerKind.Organization, taxCode: '0101234567', message: undefined },
     { kind: EPartnerKind.Organization, taxCode: '0101234567-001', message: undefined },

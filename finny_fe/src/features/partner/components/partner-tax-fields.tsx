@@ -21,6 +21,8 @@ interface IPartnerTaxFieldsProps {
   identityNo: IPartnerFieldState;
   /** "Hiện" of the saved partner the form was filled from. */
   reveal?: IPartnerNumberReveal;
+  /** An edit of a partner without a tax code asks for none (QT-04 a). */
+  mayLackTaxCode?: boolean;
   /** The words beside the boxes: designs 4.2 and 4.4 each have their own. */
   taxCodeHint?: string;
   identityNoHint?: string;
@@ -29,7 +31,8 @@ interface IPartnerTaxFieldsProps {
 
 /**
  * "Mã số thuế" and, for an individual only, "Số giấy tờ" right under it (table 4.2, fields 6 and
- * 16). The tax code is required of an organization in Vietnam only (QT-04).
+ * 16). The tax code is required of an organization in Vietnam only (QT-04), which the words beside
+ * the box say too.
  */
 export const PartnerTaxFields = ({
   form,
@@ -37,6 +40,7 @@ export const PartnerTaxFields = ({
   taxCode,
   identityNo,
   reveal,
+  mayLackTaxCode = false,
   taxCodeHint,
   identityNoHint,
   identityNoPlaceholder,
@@ -49,9 +53,9 @@ export const PartnerTaxFields = ({
       <PartnerNumberField
         autoComplete="off"
         form={form}
-        hint={taxCodeHint}
+        hint={mayLackTaxCode ? undefined : taxCodeHint}
         id={`${id}-tax-code`}
-        isRequired={kind === EPartnerKind.Organization && !isForeign}
+        isRequired={kind === EPartnerKind.Organization && !isForeign && !mayLackTaxCode}
         label={t('field.taxCode')}
         maxLength={PARTNER_TAX_CODE_MAX_LENGTH}
         name="taxCode"

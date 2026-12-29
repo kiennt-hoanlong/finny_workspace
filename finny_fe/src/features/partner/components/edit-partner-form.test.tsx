@@ -208,6 +208,8 @@ describe('EditPartnerForm', () => {
 
     const taxCode = screen.getByLabelText('Tax code');
     const email = screen.getByLabelText('Email');
+    expect(taxCode).toBeRequired();
+    expect(taxCode).toHaveAccessibleDescription('Required for an organization in Vietnam');
     await userEvent.clear(taxCode);
     await userEvent.type(email, 'not-an-email');
     await save();
@@ -230,6 +232,20 @@ describe('EditPartnerForm', () => {
     expect(email).toHaveFocus();
     expect(updates).toEqual([]);
     expect(router.state.location.pathname).toBe('/');
+  });
+
+  it('asks no tax code of an organization that came without one (UC 4.2 Kiểm thêm 8, QT-04 a)', async () => {
+    const updates = answerUpdates();
+    renderWithProviders(<EditPartnerForm partner={{ ...partnerFixture, taxCode: null }} />);
+
+    const taxCode = screen.getByLabelText('Tax code');
+    expect(taxCode).not.toBeRequired();
+    expect(taxCode).not.toHaveAccessibleDescription();
+    await userEvent.type(screen.getByLabelText('Address'), '32 Cat Linh, Ha Noi');
+    await save();
+
+    await waitFor(() => expect(updates).toHaveLength(1));
+    expect(updates[0]).toMatchObject({ body: { taxCode: null, address: '32 Cat Linh, Ha Noi' } });
   });
 
   it('drops what the save before was refused for once "Lưu" finds a box wrong', async () => {

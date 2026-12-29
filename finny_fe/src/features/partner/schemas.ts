@@ -579,7 +579,17 @@ interface IPartnerFormMasks {
   identityNo: string | null;
 }
 
-const NO_MASKS: IPartnerFormMasks = { taxCode: null, identityNo: null };
+/** What "edit" checks otherwise than "add": it reads the partner the form was filled from. */
+interface IPartnerFormRules {
+  masks: IPartnerFormMasks;
+  /** The partner had no tax code: an organization in Vietnam goes on without one (QT-04 a). */
+  mayLackTaxCode: boolean;
+}
+
+const NEW_PARTNER_RULES: IPartnerFormRules = {
+  masks: { taxCode: null, identityNo: null },
+  mayLackTaxCode: false,
+};
 
 /** The mask a saved number came with, `null` when it came in full or not at all. */
 const toMask = (saved: string | null): string | null =>
@@ -597,11 +607,16 @@ interface ITaxCodeOfForm {
  */
 const getTaxCodeMessage = (
   { kind, isForeign, taxCode }: ITaxCodeOfForm,
-  mask: string | null,
+  { masks, mayLackTaxCode }: IPartnerFormRules,
 ): string | undefined => {
-  if (taxCode === mask) return undefined;
+  if (taxCode === masks.taxCode) return undefined;
   if (isMaskedPartnerNumber(taxCode)) return MASKED_NUMBER;
-  const problem = partnerTaxCodeProblem({ kind, isForeign, taxCode });
+  const problem = partnerTaxCodeProblem({
+    kind,
+    isForeign,
+    taxCode,
+    mayBeMissing: mayLackTaxCode,
+  });
   return problem ? TAX_CODE_MESSAGES[problem] : undefined;
 };
 
@@ -621,7 +636,7 @@ const getIdentityNoMessage = (identityNo: string, mask: string | null): string |
  * stay a valid body for the backend, which refuses a key it does not know: the fields only the
  * form uses (`isInternal`, the saved company) do not leave it.
  */
-const composePartnerFormSchema = (masks: IPartnerFormMasks) =>
+const composePartnerFormSchema = (rules: IPartnerFormRules) =>
   z
     .object({
       // Empty: the backend gives the next DT code when it saves the partner (QT-02).
@@ -681,10 +696,10 @@ const composePartnerFormSchema = (masks: IPartnerFormMasks) =>
       if (!form.isCustomer && !form.isSupplier) {
         addIssue('isCustomer', 'partner:form.error.roleRequired');
       }
-      addIssue('taxCode', getTaxCodeMessage(form, masks.taxCode));
+      addIssue('taxCode', getTaxCodeMessage(form, rules));
       // The box shows for an individual only.
       if (form.kind === EPartnerKind.Individual) {
-        addIssue('identityNo', getIdentityNoMessage(form.identityNo, masks.identityNo));
+        addIssue('identityNo', getIdentityNoMessage(form.identityNo, rules.masks.identityNo));
       }
       // Table 4.2, field 10: shown and required when the partner is one of our companies.
       if (form.isInternal && !form.internalCompanyId) {
@@ -710,18 +725,22 @@ const composePartnerFormSchema = (masks: IPartnerFormMasks) =>
       }),
     ) satisfies z.ZodType<ICreatePartnerInput>;
 
-export const partnerFormSchema = composePartnerFormSchema(NO_MASKS);
+export const partnerFormSchema = composePartnerFormSchema(NEW_PARTNER_RULES);
 
 /**
  * The form of "edit": an individual's tax code and "Số giấy tờ" come masked (QT-34 a). Left as
  * they came they are valid, and `toUpdatePartnerInput` leaves them out of the body, so the saved
- * numbers stay; typed over, they must be whole numbers again.
+ * numbers stay; typed over, they must be whole numbers again. A tax code box that came empty may
+ * stay empty (QT-04 a).
  */
 export const editPartnerFormSchema = ({
   taxCode,
   identityNo,
 }: Pick<IPartner, 'taxCode' | 'identityNo'>) =>
-  composePartnerFormSchema({ taxCode: toMask(taxCode), identityNo: toMask(identityNo) });
+  composePartnerFormSchema({
+    masks: { taxCode: toMask(taxCode), identityNo: toMask(identityNo) },
+    mayLackTaxCode: taxCode === null,
+  });
 
 /**
  * What the form holds while it is filled in: every box holds a string, empty or not, the credit

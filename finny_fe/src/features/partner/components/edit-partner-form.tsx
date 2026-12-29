@@ -81,12 +81,11 @@ export const EditPartnerForm = ({ partner }: IEditPartnerFormProps) => {
 
   return (
     <PartnerForm
-      isCodeLocked
+      editing={{ reveal, mayLackTaxCode: filledFrom.taxCode === null }}
       errorText={getSaveErrorText()}
       form={form}
       isSaving={isPending}
       leaving={leaving}
-      reveal={reveal}
       onSubmit={() => {
         submitPartnerForm(form, handleSave);
       }}

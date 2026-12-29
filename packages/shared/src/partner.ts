@@ -195,7 +195,7 @@ export const isMaskedPartnerNumber = (value: string): boolean => value.includes(
 
 /** What is wrong with the tax code of a partner (QT-04). */
 export const EPartnerTaxCodeProblem = {
-  /** An organization in Vietnam has none (QT-04 a). */
+  /** An organization in Vietnam has none, and is not in a case that lets it (QT-04 a). */
   Required: 'REQUIRED',
   /** Not in the form QT-04 c sets for the kind. */
   Invalid: 'INVALID',
@@ -207,20 +207,23 @@ export type EPartnerTaxCodeProblem =
 /**
  * QT-04 for a tax code in its stored form (`normalizeTaxCode`), `null` when it is fine. A foreign
  * partner's code is the one of its own country: any text up to `PARTNER_TAX_CODE_MAX_LENGTH`.
+ * `mayBeMissing`: a row of an Excel file, or an edit of a partner that has none yet, where an
+ * organization in Vietnam goes without one too; accounting adds it later (QT-04 a).
  */
 export const partnerTaxCodeProblem = ({
   kind,
   isForeign,
   taxCode,
+  mayBeMissing = false,
 }: {
   kind: EPartnerKind;
   isForeign: boolean;
   taxCode: string | null;
+  mayBeMissing?: boolean;
 }): EPartnerTaxCodeProblem | null => {
   if (taxCode === null || taxCode === '') {
-    return kind === EPartnerKind.Organization && !isForeign
-      ? EPartnerTaxCodeProblem.Required
-      : null;
+    const isRequired = kind === EPartnerKind.Organization && !isForeign && !mayBeMissing;
+    return isRequired ? EPartnerTaxCodeProblem.Required : null;
   }
   // The masked form the API shows an individual's number in (QT-34 a) is not a tax code.
   if (isMaskedPartnerNumber(taxCode)) {

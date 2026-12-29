@@ -31,19 +31,28 @@ import { PartnerTextField } from './partner-text-field';
 import type { TPartnerFormApi } from '../use-partner-form';
 import type { IPartnerNumberReveal } from '../use-partner-number-reveal';
 
+/** What the form of a saved partner has that the form of a new one has not. */
+export interface IPartnerFormEditing {
+  /** "Hiện" of the partner the form was filled from (QT-34 c). */
+  reveal: IPartnerNumberReveal;
+  /** The partner had no tax code: it is not asked for one (QT-04 a). */
+  mayLackTaxCode: boolean;
+}
+
 interface IPartnerFormFieldsProps {
   form: TPartnerFormApi;
-  /** The code of a saved partner changes only through an approved code change (design 4.10). */
-  isCodeLocked: boolean;
-  /** "Hiện" of the saved partner the form was filled from (QT-34 c). */
-  reveal?: IPartnerNumberReveal;
+  /**
+   * Left out for a new partner. The code of a saved one is locked: it changes only through an
+   * approved code change (design 4.10).
+   */
+  editing?: IPartnerFormEditing;
 }
 
 /**
  * Fields of design 4.2, in the order of the design: the grid places them, so a field added
  * later takes its place without moving the others by hand.
  */
-export const PartnerFormFields = ({ form, isCodeLocked, reveal }: IPartnerFormFieldsProps) => {
+export const PartnerFormFields = ({ form, editing }: IPartnerFormFieldsProps) => {
   const { t } = useTranslation('partner');
   const id = useId();
   const { control, register } = form;
@@ -55,7 +64,7 @@ export const PartnerFormFields = ({ form, isCodeLocked, reveal }: IPartnerFormFi
       <PartnerCodeField
         form={form}
         id={`${id}-code`}
-        isLocked={isCodeLocked}
+        isLocked={editing !== undefined}
         {...getFieldState('code', PARTNER_CODE_MAX_LENGTH)}
       />
       <Field>
@@ -98,7 +107,8 @@ export const PartnerFormFields = ({ form, isCodeLocked, reveal }: IPartnerFormFi
         form={form}
         id={id}
         identityNo={getFieldState('identityNo')}
-        reveal={reveal}
+        mayLackTaxCode={editing?.mayLackTaxCode}
+        reveal={editing?.reveal}
         taxCode={getFieldState('taxCode')}
         taxCodeHint={t('form.taxCodeHint')}
       />

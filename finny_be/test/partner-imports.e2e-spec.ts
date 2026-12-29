@@ -413,6 +413,45 @@ describe('FIN-03 UC 4.6: importing partners from Excel', () => {
     ]);
   }, 120_000);
 
+  it('adds an organization in Vietnam without its tax code, but none with a wrong one (UC 4.6 Kiểm thêm 7, QT-04 a, c)', async () => {
+    const done = await runImport([
+      organizationRow(1, { [TaxCode]: '' }),
+      organizationRow(2, { [TaxCode]: '123' }),
+    ]);
+
+    expect(done).toMatchObject({ importedCount: 1, errorCount: 1 });
+    expect(await rowsOf(done.id)).toMatchObject([
+      {
+        rowNumber: 2,
+        result: InError,
+        reason: { code: EPartnerImportRowReason.InvalidTaxCode, column: TaxCode },
+      },
+    ]);
+    expect(await app.prisma.partner.findUniqueOrThrow({ where: { code: 'NK001' } })).toMatchObject({
+      kind: EPartnerKind.Organization,
+      isForeign: false,
+      taxCode: null,
+    });
+    expect(await partnerCount()).toBe(1 + 1);
+  });
+
+  it('adds a waiting row without a tax code as a new partner (QT-04 a, QT-22 e)', async () => {
+    const done = await runImport([minhAnRow(1, { [TaxCode]: '' })]);
+
+    const added = await resolve(await pendingRowOf(done.id), {
+      action: EPartnerImportRowAction.CreateNew,
+    });
+
+    expect(added.status).toBe(200);
+    expect(resolvedPartnerImportRowSchema.parse(added.data)).toMatchObject({
+      result: Imported,
+      partner: { code: 'DT00126' },
+    });
+    expect(
+      await app.prisma.partner.findUniqueOrThrow({ where: { code: 'DT00126' } }),
+    ).toMatchObject({ name: 'Cty Minh An', taxCode: null });
+  });
+
   it('gives a row without a code the next DT code, and its bank account as the default one', async () => {
     // A migration loads the banks; the row is made here only if that list ever leaves it out.
     const bank = await app.prisma.bank.upsert({
@@ -933,7 +972,7 @@ describe('FIN-03 UC 4.6: importing partners from Excel', () => {
   });
 
   it('keeps the code of a row used for a partner as an old code of it (UC 4.6 Kiểm thêm 5, 9; QT-22 b, QT-01)', async () => {
-    const byNameOnly = { [IsForeign]: 'x', [TaxCode]: '' };
+    const byNameOnly = { [TaxCode]: '' };
     const first = await runImport([
       minhAnRow(5, { [Code]: ' dt00131 ', ...byNameOnly }),
       minhAnRow(6, { [Code]: 'MA-2', [Name]: minhAn.name, ...byNameOnly }),

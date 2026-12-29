@@ -344,7 +344,10 @@ export const EApiErrorCode = {
   PartnerCodeTaken: 'PARTNER_CODE_TAKEN',
   /** `internalCompanyId` names a company that does not exist or is inactive (QT-06). */
   PartnerCompanyUnavailable: 'PARTNER_COMPANY_UNAVAILABLE',
-  /** An organization in Vietnam needs a tax code (QT-04 a). */
+  /**
+   * An organization in Vietnam needs a tax code (QT-04 a). Not one an Excel row adds, nor one that
+   * had none before the edit.
+   */
   PartnerTaxCodeRequired: 'PARTNER_TAX_CODE_REQUIRED',
   /** The tax code is not in the form QT-04 c sets for the partner's kind. */
   PartnerTaxCodeInvalid: 'PARTNER_TAX_CODE_INVALID',

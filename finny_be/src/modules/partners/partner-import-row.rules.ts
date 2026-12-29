@@ -2,7 +2,6 @@ import {
   EPartnerImportColumn,
   EPartnerImportRowReason,
   EPartnerKind,
-  EPartnerTaxCodeProblem,
   IPartnerImportRowReasonDetail,
   normalizeBankAccountNo,
   normalizeEmail,
@@ -165,7 +164,10 @@ const readKind = (cells: TPartnerImportCells): EPartnerKind => {
   return kind;
 };
 
-/** QT-04, as the partner form checks it (UC 4.2 step 5). */
+/**
+ * QT-04 c, as the partner form checks it (UC 4.2 5d). A row may leave it empty: MISA asks no tax
+ * code of a bank or a public office, and accounting adds it later (QT-04 a).
+ */
 const readTaxCode = (
   cells: TPartnerImportCells,
   kind: EPartnerKind,
@@ -176,11 +178,7 @@ const readTaxCode = (
   if (taxCode !== null && taxCode.length > PARTNER_TAX_CODE_MAX_LENGTH) {
     throw fault(EPartnerImportRowReason.TooLong, EPartnerImportColumn.TaxCode);
   }
-  const problem = partnerTaxCodeProblem({ kind, isForeign, taxCode });
-  if (problem === EPartnerTaxCodeProblem.Required) {
-    throw fault(EPartnerImportRowReason.Required, EPartnerImportColumn.TaxCode);
-  }
-  if (problem === EPartnerTaxCodeProblem.Invalid) {
+  if (partnerTaxCodeProblem({ kind, isForeign, taxCode, mayBeMissing: true }) !== null) {
     throw fault(EPartnerImportRowReason.InvalidTaxCode, EPartnerImportColumn.TaxCode);
   }
   return taxCode;

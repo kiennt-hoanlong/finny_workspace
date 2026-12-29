@@ -261,9 +261,9 @@ const assertHasRole = ({ isCustomer, isSupplier }: IPartnerRuleFields): void => 
   }
 };
 
-/** QT-04: the tax code its kind and country need. */
-const assertTaxCode = (partner: IPartnerRuleFields): void => {
-  const problem = partnerTaxCodeProblem(partner);
+/** QT-04: the tax code its kind and country need, unless it `mayBeMissing` still (QT-04 a). */
+const assertTaxCode = (partner: IPartnerRuleFields, mayBeMissing: boolean): void => {
+  const problem = partnerTaxCodeProblem({ ...partner, mayBeMissing });
   if (problem === EPartnerTaxCodeProblem.Required) {
     throw new AppException(
       HttpStatus.BAD_REQUEST,
@@ -320,7 +320,7 @@ export const insertPartner = async (
     isSupplier: fields.isSupplier ?? false,
   };
   assertHasRole(rules);
-  assertTaxCode(rules);
+  assertTaxCode(rules, source === EPartnerSource.Excel);
   if (fields.internalCompanyId) {
     await assertCompanyTakesPartners(tx, fields.internalCompanyId);
   }
@@ -668,7 +668,7 @@ export class PartnersService {
           assertHasRole(next);
         }
         if ([fields.kind, fields.isForeign, fields.taxCode].some((value) => value !== undefined)) {
-          assertTaxCode(next);
+          assertTaxCode(next, current.taxCode === null);
         }
         // QT-26 a: a tax code still missing can be added.
         const changesIdentity =
