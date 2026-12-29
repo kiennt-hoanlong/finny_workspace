@@ -23,6 +23,7 @@ import {
   server,
   settleHistory,
   stubModalDialogs,
+  stubViewportWidth,
 } from '@/test-utils';
 
 import { routes } from './router';
@@ -113,12 +114,14 @@ const openSecond = async (name: string) => {
 
 beforeEach(() => {
   stubModalDialogs();
+  stubViewportWidth(1440);
   Element.prototype.scrollIntoView = vi.fn();
   writes = [];
   server.events.on('request:start', recordWrite);
 });
 
 afterEach(() => {
+  vi.unstubAllGlobals();
   server.events.removeListener('request:start', recordWrite);
   window.history.replaceState(null, '', '/');
 });

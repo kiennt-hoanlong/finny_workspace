@@ -4,19 +4,11 @@ import userEvent from '@testing-library/user-event';
 import { FIN02_FORMS } from './fin02-forms';
 import { choosePeriodAction } from './fiscal-year-app';
 
+import type { IAppOpener } from './app-tables';
 import type { TFin02Read } from './fin02-backend';
 
-interface IFin02Opener {
-  name: string;
-  /** The file of `src/features` that reads, then opens the form. */
-  files: string[];
-  route: string;
-  /** What the dialog reads that its page has not read. */
+interface IFin02Opener extends IAppOpener {
   reads: TFin02Read[];
-  title: string | RegExp;
-  /** The button of what it opens, where that is not "Lưu". */
-  submit?: string;
-  open: () => Promise<void>;
 }
 
 const opener = (

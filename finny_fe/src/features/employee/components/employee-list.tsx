@@ -1,7 +1,7 @@
 import { ADMIN_LIST_PAGE_SIZE } from '@finny/shared';
 import { useTranslation } from 'react-i18next';
 
-import { isApiError } from '@/lib';
+import { useKeptRead } from '@/lib';
 import { Card, cn, formatVnNumber, getPageRange, Pagination } from '@mindra-ui';
 
 import { useEmployeeListParams, useEmployeePageQuery } from '../hooks';
@@ -15,28 +15,23 @@ const PAGE_SIZES = [ADMIN_LIST_PAGE_SIZE];
 /** The list always has 50 rows a page (Bảng 3.8): the size select offers nothing else. */
 const keepPageSize = (): void => {};
 
-/** "Hồ sơ nhân viên" of the working company (UC 4.8 step 1), a page at a time. */
+/**
+ * "Hồ sơ nhân viên" of the working company (UC 4.8 step 1), a page at a time, which stays while
+ * reading it again fails.
+ */
 export const EmployeeList = ({ loading, renderError }: IEmployeeListProps) => {
   const { t } = useTranslation('employee');
   const [, setParams] = useEmployeeListParams();
-  const query = useEmployeePageQuery();
+  const { data, failure, isReading } = useKeptRead(useEmployeePageQuery());
 
-  if (query.isPending) return loading;
-  if (query.isError) {
-    const requestId = isApiError(query.error) ? query.error.requestId : undefined;
-    return renderError({
-      onRetry: () => {
-        void query.refetch();
-      },
-      requestId,
-    });
-  }
+  if (failure) return renderError({ onRetry: failure.onRetry, requestId: failure.requestId });
+  if (!data) return loading;
 
-  const { items, meta } = query.data;
+  const { items, meta } = data;
   const { from, to } = getPageRange(meta.page, ADMIN_LIST_PAGE_SIZE, meta.total);
 
   return (
-    <Card aria-busy={query.isFetching} className={styles.listCard}>
+    <Card aria-busy={isReading} className={styles.listCard}>
       <div className={styles.cardHeader}>
         <h2 className="mindra-text-md-semibold">{t('page.listTitle')}</h2>
         <span className={cn(styles.muted, 'mindra-text-xs-regular')}>

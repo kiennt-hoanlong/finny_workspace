@@ -11,7 +11,9 @@ import {
   failFin02,
   failReads,
   FIN01_CELLS,
+  FIN01_FORMS,
   FIN01_HISTORIES,
+  FIN01_OPENERS,
   FIN01_SCREENS,
   FIN02_EXPENSE_ITEM,
   FIN02_FORMS,
@@ -485,6 +487,67 @@ describe('what is open over a screen of FIN-01 read again and failed', () => {
     expect(await findNotice(FAILED)).toBeInTheDocument();
     expect(question).toBeInTheDocument();
   });
+});
+
+describe('a form of FIN-01 open while a reload fails', () => {
+  const openFin01Form = async (name: string) => {
+    const row = FIN01_FORMS.find((form) => form.name === name);
+    if (!row) throw new Error(`No form ${name}`);
+    row.serve?.();
+    const app = openPage(row.route, row.permissions);
+    await row.open();
+    const form = (await screen.findByRole('button', { name: 'Lưu' })).closest('dialog');
+    if (!form) throw new Error('"Lưu" is in no dialog');
+    await row.change(form);
+    return { ...app, form };
+  };
+
+  it.each([
+    ['TC-07 R42', 'Thêm phòng ban', '/departments'],
+    ['TC-07 R42', 'Sửa phòng ban', '/departments'],
+    ['TC-09 R82', 'Sửa hồ sơ nhân viên', '/employees/:id'],
+    ['TC-09 R82', 'Ghi nhận nghỉ việc', '/employees/:id'],
+    ['TC-09 R82', 'Thêm nhân viên', '/employees'],
+  ])('%s %s stays, as typed, when its page cannot be read again', async (_id, name, path) => {
+    const { form, reload } = await openFin01Form(name);
+    const typed = readFields(form);
+
+    failReads([path]);
+    await reload();
+
+    expect(await findNotice(FAILED)).toBeInTheDocument();
+    expect(form).toBeInTheDocument();
+    expect(readFields(form)).toEqual(typed);
+  });
+
+  it('TC-09 R82 a record that is gone is not found any more', async () => {
+    const { form, reload } = await openFin01Form('Sửa hồ sơ nhân viên');
+
+    failReads(['/employees/:id'], 404);
+    await reload();
+
+    expect(await screen.findByText('Không tìm thấy trang')).toBeInTheDocument();
+    expect(form).not.toBeInTheDocument();
+  });
+
+  it.each(
+    FIN01_OPENERS.flatMap(({ name, reads }) =>
+      ([500, 403, 'offline'] as const).map((status) => ({ name, reads, status })),
+    ),
+  )(
+    'TC-07 R43, TC-09 R83 $name stays, as typed, when what it chooses from fails again: $status',
+    async ({ name, reads, status }) => {
+      const { form, reload } = await openFin01Form(name);
+      const typed = readFields(form);
+
+      failReads(reads, status);
+      await reload();
+
+      expect(form).toBeInTheDocument();
+      expect(readFields(form)).toEqual(typed);
+      expect(within(form).queryByRole('alert')).not.toBeInTheDocument();
+    },
+  );
 });
 
 describe('a dialog open while a reload fails or brings other data', () => {

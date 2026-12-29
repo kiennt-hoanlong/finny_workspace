@@ -1,8 +1,10 @@
+import { EApiErrorCode } from '@finny/shared';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 
 import {
+  employeeDetailFixture,
   FIN01_CELLS,
   FIN01_LEADS_AWAY,
   myProfileFixture,
@@ -10,6 +12,7 @@ import {
   refuseConsoleErrors,
   renderFin02App,
   serveEditableRoles,
+  serveEmployees,
   server,
   stubModalDialogs,
   stubViewportWidth,
@@ -214,5 +217,34 @@ describe('the matrix of a role with cells not saved (TC-08)', () => {
     expect(screen.queryByText(/ô chưa lưu/)).not.toBeInTheDocument();
     expect(path()).toBe(ROLES);
     expect(writes).toEqual([]);
+  });
+});
+
+describe('the resignation of an employee, warned about (TC-09 H87)', () => {
+  it('"Sửa lại" goes back to the date and asks nothing; "Hủy" then asks', async () => {
+    serveEmployees();
+    openPage(`/system/employees/${employeeDetailFixture.id}`);
+    server.use(
+      http.post('*/api/backend/employees/:id/resignation', () =>
+        HttpResponse.json(
+          { code: EApiErrorCode.ResignationDateFar, mentions: ['2027-06-20'] },
+          { status: 409 },
+        ),
+      ),
+    );
+    await press('Ghi nhận nghỉ việc');
+    const form = await screen.findByRole('dialog');
+    const date = within(form).getByLabelText('Ngày nghỉ việc');
+    await userEvent.type(date, '20/06/2027');
+    await press('Lưu', form);
+
+    await press('Sửa lại', form);
+
+    expect(screen.queryByRole('dialog', { name: LEAVE })).not.toBeInTheDocument();
+    expect(date).toHaveValue('20/06/2027');
+    await press('Hủy', form);
+    await answer('Vẫn rời đi');
+    await waitFor(() => expect(form).not.toBeInTheDocument());
+    expect(writes).toHaveLength(1);
   });
 });
