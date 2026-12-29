@@ -39,7 +39,7 @@ interface IRehireDialogProps {
   employee: IEmployeeDetail;
   /** "Sửa ngày làm việc lại". */
   isChange: boolean;
-  /** Opened by "Sửa ngày nghỉ ghi nhầm": the box is ticked (kiểm 21). */
+  /** Opened by "Sửa ngày nghỉ ghi nhầm": it is the title, and the box is ticked (kiểm 21). */
   isMistaken: boolean;
   onClose: () => void;
   /** The return date saved; `null` for a mistaken resignation. */
@@ -75,6 +75,7 @@ export const RehireDialog = ({
   const leaving = useFormLeave({ isDirty, onClose });
   const { dateError, citizenError, hasFieldErrors } = useRehireErrors(errors, save.error);
   const refusalText = hasFieldErrors || readWarning(save.error) ? null : refusal(save.error);
+  const openTitle = isMistaken ? 'rehire.mistakenTitle' : 'rehire.title';
   const resignedOn = formatIsoAsVnDate(employee.resignationDate ?? '');
 
   const submit = (acknowledge: () => EEmployeeWarning[]) =>
@@ -108,7 +109,7 @@ export const RehireDialog = ({
     <Dialog open className={styles.dialog} onOpenChange={leaving.requestClose}>
       <form noValidate className={styles.dialogForm} onSubmit={sendFirst}>
         <DialogHeader>
-          <DialogTitle>{t(isChange ? 'rehire.changeTitle' : 'rehire.title')}</DialogTitle>
+          <DialogTitle>{t(isChange ? 'rehire.changeTitle' : openTitle)}</DialogTitle>
           <DialogDescription>
             {t('rehire.description', {
               code: employee.code,

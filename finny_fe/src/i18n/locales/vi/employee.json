@@ -148,6 +148,7 @@
   },
   "rehire": {
     "title": "Ghi nhận làm việc lại",
+    "mistakenTitle": "Sửa ngày nghỉ ghi nhầm",
     "changeTitle": "Sửa ngày làm việc lại",
     "description": "{{code}} {{name}} · nghỉ việc từ {{date}}",
     "date": "Ngày làm việc lại",

@@ -1,4 +1,4 @@
-Last run: 2026-12-29 (H140 đến H143, E140 đến E146, R140 của TASK-1472, 1473, 1474, 1478); 2026-12-29 (H124, E125, sửa R48 của TASK-1471); 2026-12-29 (R124 của TASK-1469); 2026-12-29 (H122, H123, H125, E123, E124, R122, R123, chạy lại H77 của TASK-1470, TASK-1477); 2026-12-29 (H101 đến H109, E100 đến E112, R100 đến R109 của TASK-1460 đến TASK-1467); 2026-12-29 (H89, H90, E87, R88 của TASK-1458; E88 của TASK-1459); 2026-12-29 (rà soát đủ trường hợp 29/12/2026: E81, E82, E83, E84, E85, E86, R85, chạy bằng test frontend; giữ dữ liệu đang nhập 29/12/2026: case mới ở bảng coverage cùng tên, chạy bằng test frontend và trên Chrome, theo cột Kết quả). Trước đó: 2026-12-28 (rà soát 28/12/2026: ô ngày không hợp lệ, case mới R80, R81; hai người sửa cùng lúc, case mới E78). Trước đó: 2026-12-26
+Last run: 2026-12-29 (H140 đến H144, E140 đến E146, R140 của TASK-1472, 1473, 1474, 1478, 1479); 2026-12-29 (H124, E125, sửa R48 của TASK-1471); 2026-12-29 (R124 của TASK-1469); 2026-12-29 (H122, H123, H125, E123, E124, R122, R123, chạy lại H77 của TASK-1470, TASK-1477); 2026-12-29 (H101 đến H109, E100 đến E112, R100 đến R109 của TASK-1460 đến TASK-1467); 2026-12-29 (H89, H90, E87, R88 của TASK-1458; E88 của TASK-1459); 2026-12-29 (rà soát đủ trường hợp 29/12/2026: E81, E82, E83, E84, E85, E86, R85, chạy bằng test frontend; giữ dữ liệu đang nhập 29/12/2026: case mới ở bảng coverage cùng tên, chạy bằng test frontend và trên Chrome, theo cột Kết quả). Trước đó: 2026-12-28 (rà soát 28/12/2026: ô ngày không hợp lệ, case mới R80, R81; hai người sửa cùng lúc, case mới E78). Trước đó: 2026-12-26
 Last synced: 2026-12-29. Trước đó: 2026-12-28
 
 <!-- Mode: Mixed -->
@@ -780,6 +780,7 @@ Chờ BA xác nhận:
 | Thời gian | Ngày làm việc lại: hôm nay, đã qua, tương lai | 3/3 | H143, E141, E145 |
 | Bàn phím | Esc ở hộp nhắc | 1/1 | H142 |
 | Dữ liệu đang nhập dở | Đổi ngày khi cảnh báo của ngày cũ đang hiện | 1/1 | E146 |
+| Điểm vào | Hộp Làm việc lại mở từ hai nút | 2/2 | H144 |
 
 ### Case
 
@@ -789,6 +790,7 @@ Chờ BA xác nhận:
 | H141 | Nghỉ 2, QT-43.2c | TASK-1473. Như H140 với NV004, quản trị viên duy nhất của Mindra và là trưởng phòng Bộ phận Phát triển. Kiểm: unit test, e2e, test frontend (mỗi câu một dòng), app thật | Một hộp hai câu, mỗi câu một dòng: nhắc chọn trưởng phòng mới; "Mindra sẽ không còn quản trị viên đang hoạt động. Hãy báo Tổng giám đốc". Vẫn lưu được | PASS |
 | H142 | Nghỉ 2, 3, N1c | TASK-1474. Ghi ngày 15/09/2026 cho NV012, trưởng phòng Bộ phận QC: Lưu, "Vẫn lưu", "Vẫn ghi nhận", "Vẫn lưu". Lần khác: ở hộp nhắc bấm "Không" hoặc Esc. Kiểm: unit test, e2e, test frontend (`employee-pages.test.tsx`), app thật | Lần lượt: cảnh báo hơn 90 ngày; "Người này đang là trưởng phòng Bộ phận QC. Hãy chọn trưởng phòng mới"; câu hỏi xác nhận 00:00; rồi mới lưu. "Không" và Esc về ô ngày, ngày còn nguyên, không báo lỗi, không lưu | PASS |
 | H143 | Làm lại 2 | TASK-1478. NS cho NV002 nghỉ việc 22/12/2026 làm việc lại từ hôm nay: Lưu, "Không", Lưu, "Làm việc lại". Kiểm: unit test, e2e, test frontend, app thật | Hỏi "Cho NV002 làm việc lại từ hôm nay? Hồ sơ chuyển Đang làm việc ngay"; "Không" thì hồ sơ không đổi, hộp còn ngày đã nhập; "Làm việc lại" thì hồ sơ Đang làm việc, ngày vào làm là hôm nay, tài khoản vẫn Đã khóa | PASS |
+| H144 | Làm lại 1 | TASK-1479. Mở hộp từ "Sửa ngày nghỉ ghi nhầm"; mở từ "Làm việc lại". Kiểm: test frontend, app thật (nút thứ nhất) | Tiêu đề "Sửa ngày nghỉ ghi nhầm", ô Ghi nhầm ngày nghỉ việc đã chọn; mở từ "Làm việc lại" thì giữ tiêu đề cũ, ô chưa chọn | PASS |
 | E140 | Nghỉ 4, QT-43.5 | TASK-1474. Sửa ngày nghỉ việc đã ghi của một trưởng phòng. Kiểm: e2e | Hỏi lại cảnh báo bước 2 như lần ghi đầu | PASS |
 | E141 | Làm lại 2 | TASK-1478. Ngày làm việc lại đã qua, sau ngày nghỉ việc. Kiểm: unit test, e2e | Cùng câu hỏi như H143; đồng ý thì ngày vào làm là ngày đã nhập | PASS |
 | E142 | QT-10 b, QT-11 | TASK-1472. Mindra có thêm một Tổng giám đốc: bị khóa; đã nghỉ việc; đang hoạt động. Kiểm: e2e | Hai lần đầu vẫn cảnh báo, lần cuối không; Tổng giám đốc của Hoàn Long không tính | PASS |
@@ -802,4 +804,4 @@ Chờ BA xác nhận:
 
 - H140: artifacts/H140-buoc-1-canh-bao-tong-giam-doc-cuoi.png, artifacts/H140-buoc-2-da-luu.png. H141: artifacts/H141-buoc-1-hai-cau-nhac.png, artifacts/H141-buoc-2-da-luu.png.
 - H142: artifacts/H142-buoc-1-canh-bao-90-ngay.png, artifacts/H142-buoc-2-nhac-truong-phong.png, artifacts/H142-buoc-3-cau-hoi-xac-nhan.png, artifacts/H142-buoc-4-da-luu.png, artifacts/H142-buoc-5-khong-ve-o-ngay.png.
-- H143: artifacts/H143-buoc-1-cau-hoi-lam-viec-lai.png, artifacts/H143-buoc-2-khong-giu-hop.png, artifacts/H143-buoc-3-da-lam-viec-lai.png.
+- H143: artifacts/H143-buoc-1-cau-hoi-lam-viec-lai.png, artifacts/H143-buoc-2-khong-giu-hop.png, artifacts/H143-buoc-3-da-lam-viec-lai.png. H144: artifacts/H144-buoc-1-tieu-de-hop.png.

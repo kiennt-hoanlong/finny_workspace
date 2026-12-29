@@ -148,6 +148,7 @@
   },
   "rehire": {
     "title": "Record rehire",
+    "mistakenTitle": "Correct a mistaken resignation",
     "changeTitle": "Change rehire date",
     "description": "{{code}} {{name}} · resigned since {{date}}",
     "date": "Rehire date",

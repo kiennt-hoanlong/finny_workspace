@@ -541,7 +541,7 @@ describe('employee pages (FIN-01 UC 4.8)', () => {
     });
   });
 
-  describe('a return to work (US-09 H143)', () => {
+  describe('a return to work (US-09 H143, H144)', () => {
     const QUESTION = 'Cho NV012 làm việc lại từ hôm nay? Hồ sơ chuyển Đang làm việc ngay';
     const resigned = http.get('*/api/backend/employees/:id', () =>
       HttpResponse.json({
@@ -595,6 +595,18 @@ describe('employee pages (FIN-01 UC 4.8)', () => {
         undefined,
         [EApiErrorCode.RehireTakesEffect],
       ]);
+    });
+
+    it.each([
+      ['Sửa ngày nghỉ ghi nhầm', 'Sửa ngày nghỉ ghi nhầm', true],
+      ['Làm việc lại', 'Ghi nhận làm việc lại', false],
+    ])('opened by "%s" is titled "%s"', async (button, title, isTicked) => {
+      openWith([]);
+      await press(button);
+
+      const dialog = await screen.findByRole('dialog', { name: title });
+      const box = within(dialog).getByRole('checkbox', { name: 'Ghi nhầm ngày nghỉ việc' });
+      expect((box as HTMLInputElement).checked).toBe(isTicked);
     });
   });
 
