@@ -67,13 +67,6 @@ export const formatCorrectionBlocker = (
   }
 };
 
-/**
- * The amendment was refused for its dates alone (QT-63 a, c): the server names the box, and the user
- * can still correct it. Any other reason is about the entry itself.
- */
-export const areFormBlockers = (blockers: IJournalIssue[]): boolean =>
-  blockers.every(({ field }) => field !== undefined);
-
 /** The draft of a reversal left from before v0.4.0 a blocker points at, for the link to it. */
 export const readPendingReversalId = (blockers: IJournalIssue[]): string | null => {
   const pending = blockers.find(({ code }) => code === EJournalBlockerCode.PendingReversalDraft);

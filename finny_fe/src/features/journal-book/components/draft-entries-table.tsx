@@ -20,12 +20,21 @@ import { EntryStatusBadge } from './entry-status-badge';
 
 import type { IJournalEntryListItem } from '@finny/shared';
 
+import type { IDraftListState } from '@/features/journal';
+
+interface IDraftEntryRowProps {
+  entry: IJournalEntryListItem;
+  /** The address of the tab as it stands: a draft deleted on its page leads back to it. */
+  listPath: string;
+}
+
 /**
  * One entry that is not on the books. It opens from its posting date, as the design draws it: a
  * draft has no number to carry the link.
  */
-const DraftEntryRow = ({ entry }: { entry: IJournalEntryListItem }) => {
+const DraftEntryRow = ({ entry, listPath }: IDraftEntryRowProps) => {
   const { t } = useTranslation('journalBook');
+  const state: IDraftListState = { draftList: listPath };
   // A draft shows the number its form showed, when the system is to number it.
   const documentNumber = entry.documentNumber ?? entry.expectedDocumentNumber;
 
@@ -33,7 +42,9 @@ const DraftEntryRow = ({ entry }: { entry: IJournalEntryListItem }) => {
     <GridRow>
       <GridCell>{entry.entryNumber ?? t('drafts.noEntryNumber')}</GridCell>
       <GridCell type="link">
-        <Link to={journalEntryPath(entry.id)}>{formatIsoAsVnDate(entry.postingDate)}</Link>
+        <Link state={state} to={journalEntryPath(entry.id)}>
+          {formatIsoAsVnDate(entry.postingDate)}
+        </Link>
       </GridCell>
       <GridCell className={styles.documentCell}>
         {documentNumber ?? t('drafts.noDocumentNumber')}
@@ -56,11 +67,15 @@ const DraftEntryRow = ({ entry }: { entry: IJournalEntryListItem }) => {
   );
 };
 
+interface IDraftEntriesTableProps extends Pick<IDraftEntryRowProps, 'listPath'> {
+  entries: IJournalEntryListItem[];
+}
+
 /**
  * The nine columns of the tab "Bút toán nháp và đã hủy" (Figma 1475:254875), in the order the
  * server gives the entries: the numbered ones first, then the drafts by posting date.
  */
-export const DraftEntriesTable = ({ entries }: { entries: IJournalEntryListItem[] }) => {
+export const DraftEntriesTable = ({ entries, listPath }: IDraftEntriesTableProps) => {
   const { t } = useTranslation('journalBook');
 
   return (
@@ -95,7 +110,7 @@ export const DraftEntriesTable = ({ entries }: { entries: IJournalEntryListItem[
         </GridHead>
         <GridBody>
           {entries.map((entry) => (
-            <DraftEntryRow key={entry.id} entry={entry} />
+            <DraftEntryRow key={entry.id} entry={entry} listPath={listPath} />
           ))}
         </GridBody>
       </DataGrid>

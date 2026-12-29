@@ -67,6 +67,27 @@ export const TRACE_STATE = { trace: true } as const;
 export const isTraced = (state: unknown): boolean =>
   typeof state === 'object' && state !== null && 'trace' in state && state.trace === true;
 
+/** What a row of the tab "Bút toán nháp và đã hủy" carries in `location.state`: the tab it is on. */
+export interface IDraftListState {
+  draftList: string;
+}
+
+/** The tab an entry was opened from, for the next page about it: its form, or itself once saved. */
+export const keepDraftList = (state: unknown): IDraftListState | null =>
+  typeof state === 'object' &&
+  state !== null &&
+  'draftList' in state &&
+  typeof state.draftList === 'string'
+    ? { draftList: state.draftList }
+    : null;
+
+/**
+ * Where a deleted draft leads (UC 4.2, xóa nháp bước 3): the tab it was opened from with its
+ * filters, or the tab as it first opens.
+ */
+export const readDraftList = (state: unknown): string =>
+  keepDraftList(state)?.draftList ?? JOURNAL_DRAFTS_PATH;
+
 /** The form of a draft. */
 export const journalEntryEditPath = (id: string): string => `${journalEntryPath(id)}/edit`;
 

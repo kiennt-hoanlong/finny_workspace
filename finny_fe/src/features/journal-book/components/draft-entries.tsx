@@ -6,7 +6,7 @@ import { isApiError } from '@/lib';
 import { Card, cn, formatVnNumber } from '@mindra-ui';
 
 import { useJournalEntryListQuery } from '../hooks';
-import { toJournalEntryListQuery } from '../search-params';
+import { toDraftEntriesPath, toJournalEntryListQuery } from '../search-params';
 import { useDraftEntriesParams } from '../use-draft-entries-params';
 import { useFiscalYears } from '../use-fiscal-years';
 import styles from './book-card.module.css';
@@ -68,7 +68,7 @@ export const DraftEntries = ({ loading, forbidden, renderError }: IDraftEntriesP
       </div>
       {items.length > 0 ? (
         <>
-          <DraftEntriesTable entries={items} />
+          <DraftEntriesTable entries={items} listPath={toDraftEntriesPath(params)} />
           <BookPager meta={meta} onPageChange={handlePageChange} />
         </>
       ) : (

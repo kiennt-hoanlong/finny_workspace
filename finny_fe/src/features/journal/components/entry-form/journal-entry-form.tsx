@@ -3,7 +3,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 
-import { useUnsavedChanges } from '@/lib';
+import { useIsMounted, useUnsavedChanges } from '@/lib';
 import { Callout } from '@mindra-ui';
 
 import { entryFormSchema } from '../../form-schemas';
@@ -101,6 +101,7 @@ export const JournalEntryForm = <TIntent extends string>({
   renderActions,
 }: IJournalEntryFormProps<TIntent>) => {
   const { t } = useTranslation('journal');
+  const isMounted = useIsMounted();
   const form = useForm<TEntryFormValues>({
     resolver: zodResolver(entryFormSchema),
     defaultValues,
@@ -133,8 +134,8 @@ export const JournalEntryForm = <TIntent extends string>({
     form.handleSubmit(async () => {
       await foreign.settle();
       const terms = await dueDates.settle();
-      // The form can still be typed in while the save waits.
-      if (!(await form.trigger())) return;
+      // While the save waits the form can still be typed in, or left without saving.
+      if (!isMounted() || !(await form.trigger())) return;
       const typed = form.getValues();
       // Only the rows of the way chosen are sent, so only those are moved up.
       const rows =

@@ -6,23 +6,6 @@ import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 
 import { LOGIN_PATH } from '@/features/auth';
-import {
-  ACCOUNTING_PATH,
-  CASH_FLOW_PATH,
-  GENERAL_LEDGER_PATH,
-  JOURNAL_DRAFTS_PATH,
-  JOURNAL_ENTRY_AMEND_ROUTE,
-  JOURNAL_ENTRY_EDIT_ROUTE,
-  JOURNAL_ENTRY_ROUTE,
-  JOURNAL_PATH,
-  NEW_JOURNAL_ENTRY_PATH,
-  PARTY_BALANCES_PATH,
-  PAYROLL_IMPORT_ROUTE,
-  PAYROLL_IMPORTS_PATH,
-  RECONCILIATION_PATH,
-  SUB_LEDGER_PATH,
-  TRIAL_BALANCE_PATH,
-} from '@/features/journal';
 import { PARTNERS_PATH } from '@/features/partner';
 import {
   FIN01_LEADS_AWAY,
@@ -618,23 +601,6 @@ const UNGUARDED: Record<string, string[]> = {
     `${PARTNERS_PATH}/:id`,
     `${PARTNERS_PATH}/:id/edit`,
     `${PARTNERS_PATH}/code-changes/:changeId`,
-  ],
-  'FIN-13, until its forms call `release`': [
-    ACCOUNTING_PATH,
-    CASH_FLOW_PATH,
-    GENERAL_LEDGER_PATH,
-    JOURNAL_DRAFTS_PATH,
-    JOURNAL_ENTRY_AMEND_ROUTE,
-    JOURNAL_ENTRY_EDIT_ROUTE,
-    JOURNAL_ENTRY_ROUTE,
-    JOURNAL_PATH,
-    NEW_JOURNAL_ENTRY_PATH,
-    PARTY_BALANCES_PATH,
-    PAYROLL_IMPORT_ROUTE,
-    PAYROLL_IMPORTS_PATH,
-    RECONCILIATION_PATH,
-    SUB_LEDGER_PATH,
-    TRIAL_BALANCE_PATH,
   ],
 };
 

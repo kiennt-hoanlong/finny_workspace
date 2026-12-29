@@ -39,6 +39,7 @@ import type {
   IJournalEntryInput,
   INextDocumentNumberQuery,
   IPostingSuggestionQuery,
+  ISavedJournalEntry,
 } from '@finny/shared';
 
 import type { IJournalEntryCopyQuery } from './types';
@@ -89,11 +90,14 @@ export const useJournalEntryCopyQuery = (query: IJournalEntryCopyQuery | null) =
   useQuery(journalEntryCopyOptions(query));
 
 /**
- * Reads the entries again after a write. Also after one refused because the entry is no longer what
- * the page read: someone saved, posted or deleted it since. Once a draft was deleted they are read
- * when a page next asks: now, the page would say it is not there in place of who deleted it.
+ * Reads the entries again after a write, then calls `onDone`. It lives here, not in `mutate`:
+ * TanStack drops the callbacks of `mutate` once its component is gone, and a page left while it
+ * saves still says that it is done. Also reads them after a write refused because the entry is no
+ * longer what the page read: someone saved, posted or deleted it since. Once a draft was deleted
+ * they are read when a page next asks: now, the page would say it is not there in place of who
+ * deleted it.
  */
-const useJournalEntryRefresh = () => {
+const useJournalEntryRefresh = <TSaved = unknown>(onDone?: (saved: TSaved) => void) => {
   const queryClient = useQueryClient();
   const refresh = async (): Promise<void> =>
     queryClient.invalidateQueries({ queryKey: journalEntryKeys.all });
@@ -113,7 +117,10 @@ const useJournalEntryRefresh = () => {
     if (isOutdated) void refresh();
   };
   return {
-    onSuccess: async () => refreshAfterWrite(queryClient, [journalEntryKeys.all]),
+    onSuccess: async (saved: TSaved): Promise<void> => {
+      await refreshAfterWrite(queryClient, [journalEntryKeys.all]);
+      onDone?.(saved);
+    },
     onError: refreshWhenOutdated,
   };
 };
@@ -123,25 +130,35 @@ const useJournalEntryRefresh = () => {
  * a timeout or a double click, carries the same key and answers with the entry made the first time.
  * Once an entry is made the key changes, for the next entry of a form that stays open.
  */
-export const useCreateJournalEntryMutation = () => {
+export const useCreateJournalEntryMutation = (onDone?: (saved: ISavedJournalEntry) => void) => {
   const [idempotencyKey, setIdempotencyKey] = useState(() => crypto.randomUUID());
-  const { onSuccess, onError } = useJournalEntryRefresh();
+  const { onSuccess, onError } = useJournalEntryRefresh(onDone);
   return useMutation({
     mutationFn: async (input: ICreateJournalEntryInput) =>
       createJournalEntry({ idempotencyKey, input }),
-    onSuccess: async () => {
+    onSuccess: async (saved) => {
       setIdempotencyKey(crypto.randomUUID());
-      await onSuccess();
+      await onSuccess(saved);
     },
     onError,
   });
 };
 
-export const useUpdateJournalEntryMutation = () =>
-  useMutation({ mutationFn: updateJournalEntry, ...useJournalEntryRefresh() });
+export const useUpdateJournalEntryMutation = (onDone?: (saved: ISavedJournalEntry) => void) =>
+  useMutation({ mutationFn: updateJournalEntry, ...useJournalEntryRefresh(onDone) });
 
-export const useDeleteJournalEntryMutation = () =>
-  useMutation({ mutationFn: deleteJournalEntry, ...useJournalEntryRefresh() });
+/** The draft itself is not read again: its page would say it is not there before it closes. */
+export const useDeleteJournalEntryMutation = (onDone?: () => void) => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: deleteJournalEntry,
+    onSuccess: async (_none, { id }) => {
+      await refreshAfterWrite(queryClient, [journalEntryKeys.all], journalEntryKeys.detail(id));
+      onDone?.();
+    },
+    onError: useJournalEntryRefresh().onError,
+  });
+};
 
 /** A refusal lists everything wrong at once: `readJournalIssues(error)`. */
 export const usePostJournalEntryMutation = () =>
