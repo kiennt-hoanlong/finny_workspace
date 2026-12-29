@@ -20,6 +20,9 @@ import {
   EPartnerCodeChangeStatus,
   EPartnerCodeChangeStepStatus,
   EPartnerDuplicateSignal,
+  EPartnerHistoryAct,
+  EPartnerHistoryField,
+  EPartnerHistorySubject,
   EPartnerIdentityField,
   EPartnerImportColumn,
   EPartnerImportRowReason,
@@ -81,6 +84,7 @@ import {
   IPartnerCodeChangePreview,
   IPartnerDuplicateSuggestion,
   IPartnerGroup,
+  IPartnerHistoryEntry,
   IPartnerImport,
   IPartnerImportPendingRow,
   IPartnerImportRow,
@@ -626,6 +630,35 @@ export const recordHistoryEntrySchema = z.strictObject({
 export const recordHistoryPageSchema = z.strictObject({
   success: z.literal(true),
   data: z.array(recordHistoryEntrySchema),
+  meta: pageMetaSchema,
+});
+
+const partnerHistoryValueSchema = z.union([z.string(), z.boolean()]).nullable();
+
+export const partnerHistoryEntrySchema = z.strictObject({
+  id: z.string(),
+  occurredAt: z.iso.datetime(),
+  actorName: z.string().nullable(),
+  act: z.enum(EPartnerHistoryAct),
+  subject: z.enum(EPartnerHistorySubject),
+  subjectName: z.string().nullable(),
+  companyName: z.string().nullable(),
+  importName: z.string().nullable(),
+  changes: z
+    .array(
+      z.strictObject({
+        field: z.enum(EPartnerHistoryField),
+        before: partnerHistoryValueSchema,
+        after: partnerHistoryValueSchema,
+      }),
+    )
+    .nullable(),
+}) satisfies z.ZodType<IPartnerHistoryEntry>;
+
+/** The whole answer of `GET /partners/:id/history`. */
+export const partnerHistoryPageSchema = z.strictObject({
+  success: z.literal(true),
+  data: z.array(partnerHistoryEntrySchema),
   meta: pageMetaSchema,
 });
 

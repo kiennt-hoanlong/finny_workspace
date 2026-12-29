@@ -54,6 +54,7 @@ import { isPartnerCodeTaken, nextPartnerAutoCode } from './partner-codes';
 import { PartnerDuplicateHintsService } from './partner-duplicate-hints.service';
 import { PartnerDuplicateScanService } from './partner-duplicate-scan.service';
 import {
+  missingPartnerError,
   partnerCodeTakenError,
   partnerHasEntriesError,
   partnerIdentityLockedError,
@@ -519,7 +520,7 @@ export class PartnersService {
       select: PARTNER_VIEW_SELECT,
     });
     if (!partner) {
-      throw new NotFoundException('Partner not found');
+      throw await missingPartnerError(this.prisma, id);
     }
     return toPartnerView(partner);
   }

@@ -22,10 +22,12 @@ import { PartnerCodeChangesService } from './partner-code-changes.service';
 import { PartnerCompanySettingsController } from './partner-company-settings.controller';
 import { PartnerCompanySettingsService } from './partner-company-settings.service';
 import { PartnerControlNoticesService } from './partner-control-notices.service';
+import { PartnerDetailsController } from './partner-details.controller';
 import { PartnerDuplicateHintsService } from './partner-duplicate-hints.service';
 import { PartnerDuplicateScanService } from './partner-duplicate-scan.service';
 import { PartnerGroupsController } from './partner-groups.controller';
 import { PartnerGroupsService } from './partner-groups.service';
+import { PartnerHistoryService } from './partner-history.service';
 import { PartnerImportRunner } from './partner-import.runner';
 import {
   PartnerImportRowsController,
@@ -54,6 +56,7 @@ import { PartnersService } from './partners.service';
   ],
   controllers: [
     PartnersController,
+    PartnerDetailsController,
     PartnerGroupsController,
     PartnerBankAccountsController,
     PartnerCompanySettingsController,
@@ -67,6 +70,7 @@ import { PartnersService } from './partners.service';
   providers: [
     PartnersService,
     PartnerGroupsService,
+    PartnerHistoryService,
     PartnerBalancesService,
     PartnerBankAccountsService,
     PartnerCompanySettingsService,

@@ -1,6 +1,24 @@
 import { EApiErrorCode } from '@finny/shared';
 import { HttpStatus } from '@nestjs/common';
+import { Prisma } from '@prisma/client';
 import { AppException } from '../../common/exceptions/app.exception';
+
+/**
+ * A page asked for a partner that is not there, by an old link for one: a partner deleted since is
+ * named by its code, which its row still holds (MSG-CHUNG-11).
+ */
+export const missingPartnerError = async (
+  db: Prisma.TransactionClient,
+  id: string,
+): Promise<AppException> => {
+  const deleted = await db.partner.findUnique({ where: { id }, select: { code: true } });
+  return new AppException(
+    HttpStatus.NOT_FOUND,
+    EApiErrorCode.NotFound,
+    'Partner not found',
+    deleted ? { mentions: [deleted.code] } : {},
+  );
+};
 
 /**
  * A merged partner is read-only: what it had now belongs to the partner kept. `merged` names both,

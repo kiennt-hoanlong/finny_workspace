@@ -39,6 +39,7 @@ export * from './numbering-rule';
 export * from './partner';
 export * from './partner-code-change';
 export * from './partner-duplicate';
+export * from './partner-history';
 export * from './partner-import';
 export * from './partner-merge-suggestion';
 export * from './payroll-account-request';
