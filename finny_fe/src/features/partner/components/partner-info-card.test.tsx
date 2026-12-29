@@ -15,6 +15,7 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { delay, http, HttpResponse } from 'msw';
 
+import { createI18n } from '@/i18n';
 import {
   fin03Cells,
   hoanLongFixture,
@@ -420,6 +421,28 @@ describe('PartnerInfoCard: the code of an Excel row (UC 4.3 step 7)', () => {
     // The same press could only be refused again.
     expect(within(dialog).getByRole('button', { name: 'Xóa' })).toBeDisabled();
     await waitFor(() => expect(getValue('Mã cũ').textContent).toBe('—'));
+    // The button that opened the question went with the code.
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Không' }));
+    expect(screen.getByRole('heading', { name: 'Thông tin chung' })).toHaveFocus();
+  });
+
+  it('says a deletion was not answered in time, and may be sent again', async () => {
+    serveOldCodes([partnerImportedCodeFixture]);
+    server.use(
+      http.post('*/partners/:id/old-codes/remove', () =>
+        HttpResponse.json({ code: EApiErrorCode.Internal }, { status: 504 }),
+      ),
+    );
+    renderCard();
+
+    const dialog = await askToRemove();
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Xóa' }));
+
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent(
+      createI18n('vi').t('error.timeout', { ns: 'common' }),
+    );
+    expect(within(dialog).getByRole('button', { name: 'Xóa' })).toBeEnabled();
+    expect(await findOldCodes()).toEqual(['DT00131Xóa']);
   });
 
   it('can be sent again once the connection is back', async () => {

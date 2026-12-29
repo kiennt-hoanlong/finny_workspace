@@ -1,14 +1,18 @@
 import { EApiErrorCode, EPartnerStatus } from '@finny/shared';
 
-import { hasErrorCode } from '@/lib';
+import { hasErrorCode, isUndoneWrite } from '@/lib';
 
 import { getPartnerErrorText } from './partner-error-text';
 
-import type { IPartnerBankAccount, IPartnerRevealedNumbers } from '@finny/shared';
+import type {
+  IPartnerBankAccount,
+  IPartnerRevealedNumbers,
+  IUpdatePartnerBankAccountInput,
+} from '@finny/shared';
 import type { TFunction } from 'i18next';
 
 import type { TPartnerCommand } from './partner-error-text';
-import type { TDefaultAccountLock } from './types';
+import type { TDefaultAccountLock, TDefaultAccountMove } from './types';
 
 /** `t` of `useTranslation('partner')`. */
 type TTranslate = TFunction<'partner'>;
@@ -55,6 +59,31 @@ export const getNextDefaultBankAccount = (
 export const hasDefaultBankAccount = (accounts: IPartnerBankAccount[]): boolean =>
   accounts.some(({ isDefault }) => isDefault);
 
+/** Whether the account, taken out of use or deleted, hands the default flag on (QT-07 c). */
+export const handsDefaultOn = (accounts: IPartnerBankAccount[], accountId: string): boolean => {
+  const account = accounts.find(({ id }) => id === accountId);
+  return (
+    account !== undefined &&
+    account.isDefault &&
+    getNextDefaultBankAccount(accounts, account) !== undefined
+  );
+};
+
+/**
+ * What a change does to the default flag besides, if anything (UC 4.5, 3h): it goes to the account
+ * ticked from the one that has it, on from the default taken out of use, or to the account used
+ * again when there is none. `accounts` are those of the partner before the change.
+ */
+export const findDefaultMove = (
+  accounts: IPartnerBankAccount[],
+  accountId: string,
+  { isActive, isDefault }: IUpdatePartnerBankAccountInput,
+): TDefaultAccountMove | undefined => {
+  if (isActive === true) return hasDefaultBankAccount(accounts) ? undefined : 'activate';
+  if (isActive === false) return handsDefaultOn(accounts, accountId) ? 'deactivate' : undefined;
+  return isDefault === true && hasDefaultBankAccount(accounts) ? 'save' : undefined;
+};
+
 /** Why an account added to these is the default whatever "Mặc định" says, if it is. */
 export const getAddedAccountLock = (
   accounts: IPartnerBankAccount[],
@@ -82,17 +111,22 @@ export const formatBankAccountDetails = (account: IPartnerBankAccount, t: TTrans
 
 /**
  * Why a change to an account failed: the rule of the account itself first, then what became of the
- * account or of its partner meanwhile.
+ * account or of its partner meanwhile. A write that was to `move` the default flag too, undone half
+ * way, names what was to be done and says that nothing changed (UC 4.5, 3h; MSG-CHUNG-36). One that
+ * moves no flag is one thing to do, whose failure has the common words (FIN-03 mục 6).
  */
 export const getBankAccountErrorText = (
   error: unknown,
   command: TPartnerCommand,
   t: TTranslate,
   tCommon: TFunction<'common'>,
-): string =>
-  hasErrorCode(error, EApiErrorCode.PartnerBankAccountInactive)
+  move?: TDefaultAccountMove,
+): string => {
+  if (move !== undefined && isUndoneWrite(error)) return t(`bank.rolledBack.${move}`);
+  return hasErrorCode(error, EApiErrorCode.PartnerBankAccountInactive)
     ? t('bank.error.inactive')
     : getPartnerErrorText(error, command, t, tCommon);
+};
 
 /**
  * The digits of its number that name an account in a question, as a control notice names it:

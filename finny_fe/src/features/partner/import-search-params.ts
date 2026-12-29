@@ -42,8 +42,7 @@ export const PARTNER_IMPORT_MAX_PAGE_SIZE = 100;
 /**
  * URL state of the import page. "Lượt nhập": the page of imports, the import shown under the
  * list (none shows the newest), which of its rows are listed, and the page of those without their
- * bank account. "Dòng chờ chọn": the source and
- * the import the rows are narrowed to, and the page.
+ * bank account. "Dòng chờ chọn": the source and the import the rows are narrowed to, and the page.
  */
 export const partnerImportSearchParams = {
   tab: parseAsStringLiteral(PARTNER_IMPORT_TABS).withDefault('runs'),
@@ -60,6 +59,16 @@ export const partnerImportSearchParams = {
 };
 
 export type TPartnerImportParams = inferParserType<typeof partnerImportSearchParams>;
+
+/** Another import under the list: all the rows it did not write, each of its lists from the start. */
+export const toShownPartnerImport = (
+  run: string,
+): Pick<TPartnerImportParams, 'run' | 'result' | 'rowsPage' | 'accountsPage'> => ({
+  run,
+  result: PARTNER_FILTER_ALL,
+  rowsPage: 1,
+  accountsPage: 1,
+});
 
 const serializePartnerImport = createSerializer(partnerImportSearchParams);
 

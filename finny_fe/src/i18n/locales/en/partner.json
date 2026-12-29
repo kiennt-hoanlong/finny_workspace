@@ -602,7 +602,12 @@
     "activate": "Use again",
     "delete": "Delete",
     "updateFailed": "The account was not updated",
-    "activateRolledBack": "The account was not put back in use and nothing changed. Please try again",
+    "rolledBack": {
+      "save": "The account was not saved and nothing changed. Please try again",
+      "activate": "The account was not put back in use and nothing changed. Please try again",
+      "deactivate": "The account was not taken out of use and nothing changed. Please try again",
+      "delete": "The account was not deleted and nothing changed. Please try again"
+    },
     "addTitle": "Add account",
     "editTitle": "Edit account",
     "addDescription": "The bank comes from the bank catalogue. Once saved, the bank and the account number cannot change.",

@@ -5,6 +5,7 @@ import { ApiError } from '@/lib';
 import { partnerBankAccountFixture } from '@/test-utils';
 
 import {
+  findDefaultMove,
   getAddedAccountLock,
   getBankAccountEnding,
   getBankAccountErrorText,
@@ -57,8 +58,81 @@ describe('getAddedAccountLock (QT-07 b, e)', () => {
   });
 });
 
+describe('findDefaultMove (UC 4.5, 3h)', () => {
+  const theDefault = partnerBankAccountFixture;
+  const other = { ...partnerBankAccountFixture, id: 'pba-2', isDefault: false };
+  const stopped = { ...other, isActive: false };
+
+  it.each([
+    ['ticked beside the default', [theDefault, other], other, { isDefault: true }, 'save'],
+    ['ticked where there is no default', [other], other, { isDefault: true }, undefined],
+    ['unticked', [theDefault, other], theDefault, { isDefault: false }, undefined],
+    ['given another holder', [theDefault, other], other, { accountHolder: 'B' }, undefined],
+    [
+      'the default, taken out of use',
+      [theDefault, other],
+      theDefault,
+      { isActive: false },
+      'deactivate',
+    ],
+    [
+      'the default, taken out of use with no account to follow it',
+      [theDefault, stopped],
+      theDefault,
+      { isActive: false },
+      undefined,
+    ],
+    [
+      'taken out of use beside the default',
+      [theDefault, other],
+      other,
+      { isActive: false },
+      undefined,
+    ],
+    ['used again where there is no default', [stopped], stopped, { isActive: true }, 'activate'],
+    [
+      'used again beside the default',
+      [theDefault, stopped],
+      stopped,
+      { isActive: true },
+      undefined,
+    ],
+  ])(
+    'tells what an account %s does to the default flag',
+    (_case, accounts, account, input, move) => {
+      expect(findDefaultMove(accounts, account.id, input)).toBe(move);
+    },
+  );
+});
+
 describe('getBankAccountErrorText', () => {
   const tCommon = i18n.getFixedT('vi', 'common');
+
+  describe('of a write that was to move the default flag too (UC 4.5, 3h)', () => {
+    const failWith = (status: number) =>
+      new ApiError(status, '', { code: EApiErrorCode.Internal, requestId: 'req-42' });
+
+    it.each([
+      ['save', 'Lưu tài khoản không thành công, dữ liệu chưa thay đổi. Hãy thử lại'],
+      ['deactivate', 'Ngừng dùng tài khoản không thành công, dữ liệu chưa thay đổi. Hãy thử lại'],
+      ['delete', 'Xóa tài khoản không thành công, dữ liệu chưa thay đổi. Hãy thử lại'],
+      ['activate', 'Dùng lại tài khoản không thành công, dữ liệu chưa thay đổi. Hãy thử lại'],
+    ] as const)('names what was undone: %s (MSG-CHUNG-36)', (move, text) => {
+      expect(getBankAccountErrorText(failWith(500), 'change', t, tCommon, move)).toBe(text);
+    });
+
+    it('does not say that nothing changed when the write was not answered in time', () => {
+      expect(getBankAccountErrorText(failWith(504), 'change', t, tCommon, 'delete')).toBe(
+        tCommon('error.timeout'),
+      );
+    });
+
+    it('gives the code to look the failure up by when no flag was to move (MSG-CHUNG-33)', () => {
+      expect(getBankAccountErrorText(failWith(500), 'change', t, tCommon)).toBe(
+        'Hệ thống gặp lỗi, mã tra cứu req-42. Hãy thử lại hoặc gửi mã này cho quản trị viên',
+      );
+    });
+  });
 
   it('says who deleted the account meanwhile (MSG-CHUNG-10)', () => {
     const account = [EAuditObjectType.PartnerBankAccount, 'Vietcombank', '7890'];

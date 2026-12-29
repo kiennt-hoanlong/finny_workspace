@@ -5,8 +5,8 @@ import {
   PARTNER_IMPORT_PAGE_SIZE,
   partnerImportSearchParams,
   toPartnerImportRowQuery,
+  toShownPartnerImport,
 } from './import-search-params';
-import { PARTNER_FILTER_ALL } from './search-params';
 import { isPastLastPage, usePageWithinRange } from './use-page-within-range';
 import { usePartnerImportWorkbook } from './use-partner-import-workbook';
 import {
@@ -44,15 +44,8 @@ export const usePartnerImportRuns = () => {
     void setParams({ runsPage: page });
   });
 
-  /** Shows another import under the list, with all the rows it did not write. */
   const show = (id: string, runsPage = params.runsPage) => {
-    void setParams({
-      runsPage,
-      run: id,
-      result: PARTNER_FILTER_ALL,
-      rowsPage: 1,
-      accountsPage: 1,
-    });
+    void setParams({ runsPage, ...toShownPartnerImport(id) });
   };
 
   const downloadErrors = (target: IPartnerImport) => {

@@ -122,6 +122,11 @@ const CHANGED_BY_OTHER =
   'The Techcombank account ending in 0123 was changed by Trần Thị Bình, Accountant, at ' +
   '07:00 01/06/2026. Reload the page to see the latest version';
 
+/** MSG-CHUNG-33 of a write that `breakWrites` answers. */
+const UNEXPECTED_VI =
+  'Hệ thống gặp lỗi, mã tra cứu req-42. Hãy thử lại hoặc gửi mã này cho quản trị viên';
+const UNEXPECTED = createI18n('en').t('error.unexpectedWithCode', { ns: 'common', code: 'req-42' });
+
 /** How the backend names an account in a refusal. */
 const nameInRefusal = ({ bank, accountNo }: IPartnerBankAccount): string[] => [
   EAuditObjectType.PartnerBankAccount,
@@ -252,6 +257,17 @@ const serveAccounts = (initial: IPartnerBankAccount[]): IWrite[] => {
     }),
   );
   return writes;
+};
+
+/** Every write breaks half way: undone, or with 504 not answered in time. */
+const breakWrites = (status = 500): void => {
+  const answer = () =>
+    HttpResponse.json({ code: EApiErrorCode.Internal, requestId: 'req-42' }, { status });
+  server.use(
+    http.post('*/partners/:id/bank-accounts', answer),
+    http.patch('*/partners/:id/bank-accounts/:accountId', answer),
+    http.delete('*/partners/:id/bank-accounts/:accountId', answer),
+  );
 };
 
 /** The card with "Hiện" of the page. */
@@ -838,7 +854,23 @@ describe('PartnerBankAccountCard', () => {
       others: [{ ...secondAccount, isDefault: true }],
       item: 'Dùng lại',
       status: 500,
-      reason: 'Hệ thống gặp lỗi, mã tra cứu req-42. Hãy thử lại hoặc gửi mã này cho quản trị viên',
+      reason: UNEXPECTED_VI,
+    },
+    {
+      failure: '"Ngừng dùng" of the default, another account taking over (UC 4.5, 3h)',
+      account: partnerBankAccountFixture,
+      others: [secondAccount],
+      item: 'Ngừng dùng',
+      status: 500,
+      reason: 'Ngừng dùng tài khoản không thành công, dữ liệu chưa thay đổi. Hãy thử lại',
+    },
+    {
+      failure: '"Ngừng dùng" of the only account in use (MSG-CHUNG-33)',
+      account: partnerBankAccountFixture,
+      others: [{ ...secondAccount, isActive: false }],
+      item: 'Ngừng dùng',
+      status: 500,
+      reason: UNEXPECTED_VI,
     },
     {
       failure: '"Ngừng dùng" of a partner without a default (MSG-CHUNG-33)',
@@ -846,7 +878,15 @@ describe('PartnerBankAccountCard', () => {
       others: [],
       item: 'Ngừng dùng',
       status: 500,
-      reason: 'Hệ thống gặp lỗi, mã tra cứu req-42. Hãy thử lại hoặc gửi mã này cho quản trị viên',
+      reason: UNEXPECTED_VI,
+    },
+    {
+      failure: '"Đặt làm mặc định" beside another default (UC 4.5, 3h)',
+      account: { ...partnerBankAccountFixture, isDefault: false },
+      others: [{ ...secondAccount, isDefault: true }],
+      item: 'Đặt làm mặc định',
+      status: 500,
+      reason: 'Lưu tài khoản không thành công, dữ liệu chưa thay đổi. Hãy thử lại',
     },
     {
       // It may have been carried out all the same: nothing says that the data did not change.
@@ -859,11 +899,7 @@ describe('PartnerBankAccountCard', () => {
     },
   ])('says why it failed: $failure', async ({ account, others, item, status, reason }) => {
     serveAccounts([account, ...others]);
-    server.use(
-      http.patch('*/partners/:id/bank-accounts/:accountId', () =>
-        HttpResponse.json({ code: EApiErrorCode.Internal, requestId: 'req-42' }, { status }),
-      ),
-    );
+    breakWrites(status);
     stubViewportWidth(1440);
     renderCard(partnerFixture, 'vi');
     const before = cellTexts(await findRow('Vietcombank'));
@@ -873,6 +909,74 @@ describe('PartnerBankAccountCard', () => {
     const callout = await screen.findByRole('alert');
     expect(callout).toHaveTextContent(`Chưa cập nhật được tài khoản${reason}`);
     expect(cellTexts(await findRow('Vietcombank'))).toEqual(before);
+  });
+
+  describe('a dialog whose save or deletion broke half way (UC 4.5, 3h)', () => {
+    const UNDONE_SAVE = 'The account was not saved and nothing changed. Please try again';
+
+    /** Saves as "Default" is, then ticked: each time, what the red note of the dialog says. */
+    const readNotes = async (dialog: HTMLElement): Promise<(string | null)[]> => {
+      const readNote = async () => (await within(dialog).findByRole('alert')).textContent;
+      await save(dialog);
+      const unticked = await readNote();
+      await userEvent.click(within(dialog).getByRole('checkbox', { name: 'Default' }));
+      await save(dialog);
+      await waitFor(async () => expect(await readNote()).not.toBe(unticked));
+      return [unticked, await readNote()];
+    };
+
+    it.each([
+      {
+        dialogName: 'Add account',
+        open: async () => {
+          const dialog = await openAddDialog();
+          await fillAccount(dialog, { number: '0011009999999' });
+          return dialog;
+        },
+      },
+      {
+        dialogName: 'Edit account',
+        open: async () => {
+          await chooseFromMenu(`Edit ${AGRIBANK}`, 'Edit');
+          return screen.findByRole('dialog', { name: 'Edit account' });
+        },
+      },
+    ])(
+      'says in "$dialogName" that nothing changed once "Default" was to leave another account',
+      async ({ open }) => {
+        serveAccounts([partnerBankAccountFixture, thirdAccount]);
+        breakWrites();
+        stubViewportWidth(1440);
+        renderCard();
+
+        expect(await readNotes(await open())).toEqual([
+          `The account was not saved${UNEXPECTED}`,
+          `The account was not saved${UNDONE_SAVE}`,
+        ]);
+      },
+    );
+
+    it.each([
+      {
+        account: 'the default, which hands its flag on',
+        menu: `Edit ${VCB}`,
+        reason: 'The account was not deleted and nothing changed. Please try again',
+      },
+      { account: 'another account', menu: `Edit ${TCB}`, reason: UNEXPECTED },
+    ])('says in the question why $account was not deleted', async ({ menu, reason }) => {
+      serveAccounts([partnerBankAccountFixture, secondAccount]);
+      breakWrites();
+      stubViewportWidth(1440);
+      renderCard();
+      await chooseFromMenu(menu, 'Delete');
+      const dialog = await screen.findByRole('dialog');
+
+      await userEvent.click(within(dialog).getByRole('button', { name: 'Delete' }));
+
+      expect(await within(dialog).findByRole('alert')).toHaveTextContent(
+        `The account was not deleted${reason}`,
+      );
+    });
   });
 
   it('edits an account with its bank and number locked (P0-T17-S3)', async () => {

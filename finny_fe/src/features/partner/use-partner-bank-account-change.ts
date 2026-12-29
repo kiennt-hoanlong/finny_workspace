@@ -1,8 +1,6 @@
 import { useTranslation } from 'react-i18next';
 
-import { isUndoneWrite } from '@/lib';
-
-import { getBankAccountErrorText, hasDefaultBankAccount } from './bank-account-format';
+import { findDefaultMove, getBankAccountErrorText } from './bank-account-format';
 import {
   usePartnerBankAccountsQuery,
   useUpdatePartnerBankAccountMutation,
@@ -37,13 +35,9 @@ export const usePartnerBankAccountChange = (partnerId: string) => {
   );
 
   const describeFailure = (failure: Error): string => {
-    // UC 4.5, 3h: the account was to become the default too (QT-07 e), and neither happened. With
-    // another default there was one thing to do, whose failure has the common words.
-    const wasToBeDefault =
-      variables?.input.isActive === true && !hasDefaultBankAccount(accounts.data ?? []);
-    return wasToBeDefault && isUndoneWrite(failure)
-      ? t('bank.activateRolledBack')
-      : getBankAccountErrorText(failure, 'change', t, tCommon);
+    const move =
+      variables && findDefaultMove(accounts.data ?? [], variables.accountId, variables.input);
+    return getBankAccountErrorText(failure, 'change', t, tCommon, move);
   };
 
   const change = (account: IPartnerBankAccount, input: IUpdatePartnerBankAccountInput): void => {

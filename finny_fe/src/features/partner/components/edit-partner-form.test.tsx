@@ -638,6 +638,19 @@ describe('EditPartnerForm', () => {
       expect(updates[0]).not.toHaveProperty('body.reason');
     });
 
+    it('is nothing to lose once the change it was for is taken back: "Cancel" asks nothing', async () => {
+      answerUsage(true);
+      const { router } = renderWithProviders(<EditPartnerForm partner={partnerFixture} />);
+      await toggleAbroad();
+      await userEvent.type(await screen.findByLabelText('Reason'), 'Typed by mistake');
+      await toggleAbroad();
+
+      await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+
+      await waitFor(() => expect(router.state.location.pathname).toBe('/catalogs/partners/pt-1'));
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
+
     it('is not asked for of a partner no entry in the books names', async () => {
       const updates = answerUpdates();
       const { queryClient } = renderWithProviders(<EditPartnerForm partner={partnerFixture} />);

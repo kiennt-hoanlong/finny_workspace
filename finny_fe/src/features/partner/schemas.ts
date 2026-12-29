@@ -608,7 +608,6 @@ interface IPartnerFormMasks {
   identityNo: string | null;
 }
 
-/** What "edit" checks otherwise than "add": it reads the partner the form was filled from. */
 /** The boxes the books know a partner by, as the form holds them. */
 interface IIdentityOfForm {
   kind: EPartnerKind;
@@ -628,6 +627,7 @@ export const changesSavedIdentity = (
 ): boolean =>
   changesPartnerIdentity(saved, { kind, isForeign, taxCode: normalizeTaxCode(taxCode) || null });
 
+/** What "edit" checks otherwise than "add": it reads the partner the form was filled from. */
 interface IPartnerFormRules {
   masks: IPartnerFormMasks;
   /** The partner had no tax code: an organization in Vietnam goes on without one (QT-04 a). */

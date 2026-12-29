@@ -1,13 +1,11 @@
-import { useRef, useState } from 'react';
-
 import { EAuditModule, EPartnerKind, EPartnerStatus, EPermissionAction } from '@finny/shared';
-import { flushSync } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 
 import { useWritePermission } from '@/features/access';
 import { formatVnDateTime } from '@/lib';
 
 import { formatPartnerLabel } from '../format';
+import { useCardRemoval } from '../use-card-removal';
 import { PartnerFieldList } from './partner-field-list';
 import styles from './partner-info-card.module.css';
 import { PartnerOldCodes } from './partner-old-codes';
@@ -51,18 +49,10 @@ const formatCreditDays = (partner: IPartner, t: TFunction<'partner'>): string =>
 export const PartnerInfoCard = ({ partner, reveal }: IPartnerInfoCardProps) => {
   const { t } = useTranslation('partner');
   const canUpdate = useWritePermission(EAuditModule.Fin03, EPermissionAction.Update);
-  const titleRef = useRef<HTMLHeadingElement>(null);
-  const [removingCode, setRemovingCode] = useState<string | null>(null);
+  const { titleRef, removing: removingCode, ask, close } = useCardRemoval<string>();
   const canRemoveCodes = canUpdate && partner.status !== EPartnerStatus.Merged;
   const numbers = reveal.shown ?? partner;
   const isPerson = partner.kind === EPartnerKind.Individual;
-
-  // The button pressed went with the code. Once the dialog has closed, the title of the card takes
-  // the focus instead of the page.
-  const handleCodeRemoved = (): void => {
-    flushSync(() => setRemovingCode(null));
-    titleRef.current?.focus();
-  };
 
   const formatYesNo = (value: boolean): string => t(value ? 'detail.yes' : 'detail.no');
   const composeNumber = (label: string, number: string | null): IPartnerField => ({
@@ -96,12 +86,7 @@ export const PartnerInfoCard = ({ partner, reveal }: IPartnerInfoCardProps) => {
     { label: t('field.createdAt'), value: formatVnDateTime(new Date(partner.createdAt)) },
     {
       label: t('field.oldCodes'),
-      value: (
-        <PartnerOldCodes
-          onRemove={canRemoveCodes ? setRemovingCode : undefined}
-          partnerId={partner.id}
-        />
-      ),
+      value: <PartnerOldCodes onRemove={canRemoveCodes ? ask : undefined} partnerId={partner.id} />,
     },
     ...(isPerson ? [composeNumber(t('field.identityNo'), numbers.identityNo)] : []),
     ...(numbers.otherIdentityNos.length > 0
@@ -120,8 +105,8 @@ export const PartnerInfoCard = ({ partner, reveal }: IPartnerInfoCardProps) => {
       {removingCode === null ? null : (
         <RemovePartnerOldCodeDialog
           code={removingCode}
-          onClose={() => setRemovingCode(null)}
-          onRemoved={handleCodeRemoved}
+          onClose={close}
+          onRemoved={close}
           partnerId={partner.id}
         />
       )}

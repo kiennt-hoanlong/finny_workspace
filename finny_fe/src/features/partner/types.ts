@@ -63,6 +63,12 @@ export interface IUpdatePartnerBankAccountVariables extends IPartnerBankAccountR
 export type TDefaultAccountLock = 'inactive' | 'first' | 'noDefault';
 
 /**
+ * The write of an account that moves the default flag too (QT-07): done whole or not at all, and
+ * named by the sentence of its failure half way, a key of `bank.rolledBack` (UC 4.5, 3h).
+ */
+export type TDefaultAccountMove = 'save' | 'activate' | 'deactivate' | 'delete';
+
+/**
  * An action of the partner page's title row (design 4.3) besides "Sửa", given by the screen that
  * owns it: "Đổi mã", "Đề xuất gộp", "Ngừng dùng", "Xóa". Its button and its item in the "…" menu
  * lead to `to`, or call `onSelect` (to open a dialog, for instance).

@@ -37,10 +37,12 @@ const TAKEN = 'taken';
 interface ISaveNoticeProps {
   isTaken: boolean;
   error: Error | null;
+  /** The account was to take the flag from the default one. */
+  wasToBeDefault: boolean;
 }
 
 /** Callout above the fields: the account the partner already has, or why the save failed. */
-const SaveNotice = ({ isTaken, error }: ISaveNoticeProps) => {
+const SaveNotice = ({ isTaken, error, wasToBeDefault }: ISaveNoticeProps) => {
   const { t } = useTranslation('partner');
   const { t: tCommon } = useTranslation('common');
 
@@ -55,7 +57,7 @@ const SaveNotice = ({ isTaken, error }: ISaveNoticeProps) => {
   if (!error || hasErrorCode(error, EApiErrorCode.PartnerBankAccountTaken)) return null;
   return (
     <Callout title={t('bank.saveFailed')} tone="destructive">
-      {getBankAccountErrorText(error, 'save', t, tCommon)}
+      {getBankAccountErrorText(error, 'save', t, tCommon, wasToBeDefault ? 'save' : undefined)}
     </Callout>
   );
 };
@@ -124,10 +126,16 @@ export const AddPartnerBankAccountDialog = ({
       description={t('bank.addDescription')}
       isDirty={isDirty}
       isSaving={create.isPending}
-      notice={<SaveNotice error={getStandingRefusal(formState, create.error)} isTaken={isTaken} />}
       onClose={onClose}
       onSubmit={handleSave}
       title={t('bank.addTitle')}
+      notice={
+        <SaveNotice
+          error={getStandingRefusal(formState, create.error)}
+          isTaken={isTaken}
+          wasToBeDefault={create.variables?.input.isDefault === true}
+        />
+      }
     >
       <div className={styles.row}>
         <Field data-invalid={Boolean(bankError)}>

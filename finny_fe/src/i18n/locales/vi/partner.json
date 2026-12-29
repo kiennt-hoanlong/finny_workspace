@@ -602,7 +602,12 @@
     "activate": "Dùng lại",
     "delete": "Xóa",
     "updateFailed": "Chưa cập nhật được tài khoản",
-    "activateRolledBack": "Dùng lại tài khoản không thành công, dữ liệu chưa thay đổi. Hãy thử lại",
+    "rolledBack": {
+      "save": "Lưu tài khoản không thành công, dữ liệu chưa thay đổi. Hãy thử lại",
+      "activate": "Dùng lại tài khoản không thành công, dữ liệu chưa thay đổi. Hãy thử lại",
+      "deactivate": "Ngừng dùng tài khoản không thành công, dữ liệu chưa thay đổi. Hãy thử lại",
+      "delete": "Xóa tài khoản không thành công, dữ liệu chưa thay đổi. Hãy thử lại"
+    },
     "addTitle": "Thêm tài khoản",
     "editTitle": "Sửa tài khoản",
     "addDescription": "Ngân hàng chọn từ danh mục ngân hàng. Sau khi lưu không sửa được ngân hàng và số tài khoản.",

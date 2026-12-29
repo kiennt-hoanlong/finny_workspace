@@ -55,7 +55,9 @@ export const EditPartnerForm = ({ partner }: IEditPartnerFormProps) => {
   const openPartner = (): void => {
     void navigate(getPartnerPath(partner.id));
   };
-  const leaving = useFormLeave({ isDirty: form.formState.isDirty, onClose: openPartner });
+  // A reason left in its box, gone with the change it was for, is not something to lose.
+  const isDirty = Object.keys(form.formState.dirtyFields).some((field) => field !== 'reason');
+  const leaving = useFormLeave({ isDirty, onClose: openPartner });
   const { mutate, isPending, error } = useUpdatePartnerMutation((saved) => {
     toast.showSaved(saved);
     if (!isMounted()) return;

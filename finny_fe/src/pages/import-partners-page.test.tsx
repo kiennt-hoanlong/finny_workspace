@@ -248,6 +248,27 @@ const uploadFile = async (name: string): Promise<void> => {
 const pageAsked = (request: Request): number =>
   Number(new URL(request.url).searchParams.get('page'));
 
+/**
+ * Two pages of rows left without their bank account, whichever import is asked for: row 100 on the
+ * first, row 200 on the second. Keeps each import and page asked for.
+ */
+const answerAccountNotePages = (): string[] => {
+  const asked: string[] = [];
+  server.use(
+    http.get('*/partner-imports/:id/account-notes', ({ params, request }) => {
+      const page = pageAsked(request);
+      asked.push(`${String(params.id)} page ${page}`);
+      return HttpResponse.json({
+        items: [
+          { ...partnerImportAccountNoteRowFixture, id: `pir-${page}`, rowNumber: page * 100 },
+        ],
+        meta: { page, limit: 100, total: 101, totalPages: 2 },
+      });
+    }),
+  );
+  return asked;
+};
+
 /** Row 5 of the example as its card names it, and an outcome that added no partner. */
 const ROW_5 = 'Row 5, import DanhBaDoiTac-MISA.xlsx (Excel, 05/01/2027 09:00)';
 
@@ -498,19 +519,7 @@ describe('ImportPartnersPage, tab "Lượt nhập"', () => {
   });
 
   it('leads to every row left without its account, and starts over with another import', async () => {
-    const asked: string[] = [];
-    server.use(
-      http.get('*/partner-imports/:id/account-notes', ({ params, request }) => {
-        const page = pageAsked(request);
-        asked.push(`${String(params.id)} page ${page}`);
-        return HttpResponse.json({
-          items: [
-            { ...partnerImportAccountNoteRowFixture, id: `pir-${page}`, rowNumber: page * 100 },
-          ],
-          meta: { page, limit: 100, total: 101, totalPages: 2 },
-        });
-      }),
-    );
+    const asked = answerAccountNotePages();
     answerImports([partnerImportFixture, partnerImportFailedFixture]);
     renderPage();
 
@@ -1037,6 +1046,39 @@ describe('ImportPartnersPage, tab "Dòng chờ chọn"', () => {
     );
   });
 
+  it('lists the row under its import once it was added without its bank account (QT-28 d)', async () => {
+    let isDecided = false;
+    server.use(
+      http.get('*/partner-imports/:id/account-notes', () =>
+        HttpResponse.json(
+          isDecided
+            ? partnerImportAccountNotePageFixture
+            : { items: [], meta: { page: 1, limit: 100, total: 0, totalPages: 0 } },
+        ),
+      ),
+      http.post('*/partner-import-rows/:id/resolve', () => {
+        isDecided = true;
+        return HttpResponse.json({
+          ...partnerImportPendingRowFixture,
+          ...decideAs({ action: EPartnerImportRowAction.CreateNew }, 'DT00131', NOTHING_KEPT),
+        });
+      }),
+    );
+    const { queryClient } = await renderPageSignedIn();
+    await screen.findByRole('region', { name: 'Rows given a code by the system' });
+    await waitFor(() => expect(queryClient.isFetching()).toBe(0));
+    expect(screen.queryByText(/^Row 6: NCC-09/)).not.toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole('tab', { name: /^Awaiting choice/ }));
+    await userEvent.click(
+      within(await findCard()).getByRole('button', { name: 'No, add a new partner' }),
+    );
+    expect(await screen.findByText(ADDED_FROM_ROW_5)).toBeVisible();
+    await userEvent.click(screen.getByRole('tab', { name: 'Imports' }));
+
+    expect(await screen.findByText(/^Row 6: NCC-09/)).toBeVisible();
+  });
+
   it('asks before creating a partner with the tax code of a group company (QT-22 d)', async () => {
     answerPendingRows([pendingRowWith({ isInternal: true })]);
     const bodies = recordChoices();
@@ -1199,6 +1241,29 @@ describe('ImportPartnersPage, uploading', () => {
     expect(
       screen.queryByRole('button', { name: 'Remove DanhBa-moi.xlsx' }),
     ).not.toBeInTheDocument();
+  });
+
+  it('lists the rows without their account from the first one, whatever page was shown before', async () => {
+    const created: IPartnerImport = {
+      ...partnerImportFixture,
+      id: 'pi-9',
+      fileName: 'DanhBa-moi.xlsx',
+    };
+    const asked = answerAccountNotePages();
+    answerImports([partnerImportFixture]);
+    server.use(
+      http.post('*/partner-imports', () => {
+        answerImports([created, partnerImportFixture]);
+        return HttpResponse.json(created, { status: 201 });
+      }),
+    );
+    await renderPageSignedIn(`?run=${partnerImportFixture.id}&accountsPage=2`);
+    expect(await screen.findByText(/^Row 200: NCC-09/)).toBeVisible();
+
+    await uploadFile('DanhBa-moi.xlsx');
+
+    expect(await screen.findByText(/^Row 100: NCC-09/)).toBeVisible();
+    expect(asked).toEqual(['pi-1 page 2', 'pi-9 page 1']);
   });
 
   it('keeps the upload going while the other tab is shown', async () => {
