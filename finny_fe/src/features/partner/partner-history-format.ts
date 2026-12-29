@@ -20,6 +20,7 @@ type TTranslate = TFunction<'partner'>;
 /** The name of each field, as the page and the forms title it: keys of the `partner` namespace. */
 const FIELD_LABELS = {
   [EPartnerHistoryField.Code]: 'history.field.code',
+  [EPartnerHistoryField.OldCode]: 'field.oldCodes',
   [EPartnerHistoryField.Name]: 'field.name',
   [EPartnerHistoryField.ShortName]: 'field.shortName',
   [EPartnerHistoryField.Kind]: 'field.kind',
@@ -121,7 +122,10 @@ const formatMerge = (changes: readonly IPartnerHistoryChange[], t: TTranslate): 
   return t('history.mergedInto', { partner: kept?.after });
 };
 
-/** "Số ngày được nợ phải thu tại Mindra: 30 thành 45; …" (UC 4.3 step 3). */
+/**
+ * "Số ngày được nợ phải thu tại Mindra: 30 thành 45; …" (UC 4.3 step 3); "Mã cũ: bỏ DT00131" for an
+ * old code, which only ever goes (step 7).
+ */
 const formatChanges = (
   changes: readonly IPartnerHistoryChange[],
   companyName: string | null,
@@ -130,6 +134,9 @@ const formatChanges = (
   changes
     .map(({ field, before, after }) => {
       const label = t(FIELD_LABELS[field]);
+      if (field === EPartnerHistoryField.OldCode) {
+        return t('history.dropped', { field: label, value: before });
+      }
       return t('history.change', {
         field:
           companyName === null

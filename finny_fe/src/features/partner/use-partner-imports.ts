@@ -173,9 +173,9 @@ export const usePartnerImportPendingCountQuery = () =>
   });
 
 /**
- * A decision moves the counts of its import and may create a partner or an alias. A row someone
- * else decided first (`PARTNER_IMPORT_ROW_DECIDED`) leaves the list too, so both outcomes read the
- * rows again.
+ * A decision moves the counts of its import and may create a partner, or leave one another name and
+ * an old code. A row someone else decided first (`PARTNER_IMPORT_ROW_DECIDED`) leaves the list too,
+ * so both outcomes read the rows again.
  */
 export const useResolvePartnerImportRowMutation = () => {
   const queryClient = useQueryClient();

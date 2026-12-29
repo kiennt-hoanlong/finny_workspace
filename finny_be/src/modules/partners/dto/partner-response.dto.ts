@@ -132,7 +132,8 @@ export class PartnerSearchMatchResponseDto implements IPartnerSearchMatch {
     enum: EPartnerSearchMatchField,
     description:
       'MERGED_CODE: the code of a partner merged into this one (UC 4.1 3b). OLD_CODE: a code it ' +
-      'had before a code change (3c). The rest are searched only by whoever may edit partners.',
+      'had before a code change (3c), or of an Excel row it was chosen for (QT-22 b). The rest are ' +
+      'searched only by whoever may edit partners.',
   })
   field!: EPartnerSearchMatchField;
 

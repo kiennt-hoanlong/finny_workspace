@@ -157,36 +157,41 @@ const answerPendingRows = (rows: IPartnerImportPendingRow[]): void => {
   );
 };
 
+/** What a partner used keeps of the row: its name and its code, or `null` for each. */
+type TKept = Pick<IResolvedPartnerImportRow, 'savedAlias' | 'savedOldCode'>;
+
+const NOTHING_KEPT: TKept = { savedAlias: null, savedOldCode: null };
+
 /** What the API makes of the row for each choice (UC 4.6 step 6). */
 const decideAs = (
   choice: TResolvePartnerImportRowInput,
   code: string,
-  savedAlias: string | null,
-): Pick<IResolvedPartnerImportRow, 'partner' | 'reason' | 'result' | 'savedAlias'> => {
+  kept: TKept,
+): Pick<IResolvedPartnerImportRow, 'partner' | 'reason' | 'result' | keyof TKept> => {
   const partner = { id: 'pt-x', code, name: 'Cty Minh An' };
   if (choice.action === EPartnerImportRowAction.CreateNew) {
-    return { result: EPartnerImportRowResult.Imported, reason: null, partner, savedAlias: null };
+    return { result: EPartnerImportRowResult.Imported, reason: null, partner, ...NOTHING_KEPT };
   }
   if (choice.action === EPartnerImportRowAction.UseExisting) {
     const reason = { code: EPartnerImportRowReason.UsedExisting, column: null, value: code };
-    return { result: EPartnerImportRowResult.Skipped, reason, partner, savedAlias };
+    return { result: EPartnerImportRowResult.Skipped, reason, partner, ...kept };
   }
   const reason = {
     code: EPartnerImportRowReason.SkippedByUser,
     column: null,
     value: choice.reason,
   };
-  return { result: EPartnerImportRowResult.Skipped, reason, partner: null, savedAlias: null };
+  return { result: EPartnerImportRowResult.Skipped, reason, partner: null, ...NOTHING_KEPT };
 };
 
 /**
  * Records the body of every choice sent, and answers with the row decided as the API does: the
- * partner `partnerCode` made or used, or the row skipped. A partner used keeps `savedAlias`, the
- * name of the row, unless it carries that name already.
+ * partner `partnerCode` made or used, or the row skipped. A partner used keeps the name of the row
+ * and its code, unless `kept` says otherwise.
  */
 const recordChoices = (
   partnerCode = 'DT00131',
-  savedAlias: string | null = 'Cty Minh An',
+  kept: TKept = { savedAlias: 'Cty Minh An', savedOldCode: 'DT00131' },
 ): unknown[] => {
   const bodies: unknown[] = [];
   server.use(
@@ -196,7 +201,7 @@ const recordChoices = (
       answerPendingRows([]);
       return HttpResponse.json({
         ...partnerImportPendingRowFixture,
-        ...decideAs(body, partnerCode, savedAlias),
+        ...decideAs(body, partnerCode, kept),
       });
     }),
   );
@@ -823,24 +828,34 @@ describe('ImportPartnersPage, tab "Dòng chờ chọn"', () => {
     );
 
     expect(
-      await screen.findByText('Used DT00125. The name Cty Minh An is kept as another name'),
+      await screen.findByText(
+        'Used DT00125. The name Cty Minh An is kept as another name, the code DT00131 as an old code',
+      ),
     ).toBeVisible();
     expect(bodies).toEqual([{ action: EPartnerImportRowAction.UseExisting, partnerId: 'pt-125' }]);
     expect(await screen.findByText('No rows awaiting a choice')).toBeVisible();
   });
 
-  // The code of the row, DT00131, is not among what the partner keeps (BA-Q-091).
-  it.each([
-    ['Cty Minh An', 'Đã dùng DT00125. Tên Cty Minh An được lưu làm tên gọi khác'],
-    [null, 'Đã dùng DT00125'],
-  ])('says what the partner used keeps of the row: the name %s', async (savedAlias, text) => {
-    recordChoices('DT00125', savedAlias);
-    renderPage('?tab=pending', 'vi');
+  it.each<[string | null, string | null, string]>([
+    [
+      'Cty Minh An',
+      'DT00131',
+      'Đã dùng DT00125. Tên Cty Minh An được lưu làm tên gọi khác, mã DT00131 được lưu làm mã cũ',
+    ],
+    ['Cty Minh An', null, 'Đã dùng DT00125. Tên Cty Minh An được lưu làm tên gọi khác'],
+    [null, 'DT00131', 'Đã dùng DT00125. Mã DT00131 được lưu làm mã cũ'],
+    [null, null, 'Đã dùng DT00125'],
+  ])(
+    'says what the partner used keeps of the row: the name %s, the code %s (step 6)',
+    async (savedAlias, savedOldCode, text) => {
+      recordChoices('DT00125', { savedAlias, savedOldCode });
+      renderPage('?tab=pending', 'vi');
 
-    await userEvent.click(await screen.findByRole('button', { name: 'Dùng đối tác này' }));
+      await userEvent.click(await screen.findByRole('button', { name: 'Dùng đối tác này' }));
 
-    expect(await screen.findByText(text)).toBeVisible();
-  });
+      expect(await screen.findByText(text)).toBeVisible();
+    },
+  );
 
   it('adds nobody when the code of the row is taken, and the row still waits (6c)', async () => {
     server.use(
@@ -1791,7 +1806,7 @@ describe('ImportPartnersPage, choosing for a row', () => {
           reason: { code: EPartnerImportRowReason.GroupInactive, column: null, value: 'NCC-HN' },
           partner: null,
           suggestions: [],
-          savedAlias: null,
+          ...NOTHING_KEPT,
         });
       }),
     );

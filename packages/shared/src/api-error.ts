@@ -215,7 +215,10 @@ export const EApiErrorCode = {
   RecordChanged: 'RECORD_CHANGED',
   /** The caller did, in another browser tab (MSG-CHUNG-03). `mentions`: the record, when. */
   RecordChangedByYou: 'RECORD_CHANGED_BY_YOU',
-  /** It was deleted since it was read (MSG-CHUNG-10). `mentions`: as `RecordChanged`. */
+  /**
+   * It was deleted since it was read (MSG-CHUNG-10). `mentions`: as `RecordChanged`, where an old
+   * code of a partner is a `PARTNER_OLD_CODE`: the log keeps its removal as a change of the partner.
+   */
   RecordRemoved: 'RECORD_REMOVED',
   /** What a button asks was just done by someone else, as a partner already stopped (MSG-CHUNG-04). */
   DoneBySomeoneElse: 'DONE_BY_SOMEONE_ELSE',
@@ -397,6 +400,11 @@ export const EApiErrorCode = {
    * (UC 4.3 step 5). `mentions`: the alias.
    */
   PartnerAliasKept: 'PARTNER_ALIAS_KEPT',
+  /**
+   * The old code is the one a code change replaced, or of a partner merged into it: only the code of
+   * an Excel row is taken off by hand (UC 4.3 step 7). `mentions`: the code.
+   */
+  PartnerOldCodeKept: 'PARTNER_OLD_CODE_KEPT',
   /**
    * The partner has a code change waiting for approval: no second one until then. A merge does not
    * wait for it: the request of the partner merged is rejected (QT-13.6 a).

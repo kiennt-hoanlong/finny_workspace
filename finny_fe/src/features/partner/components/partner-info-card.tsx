@@ -1,6 +1,10 @@
-import { EPartnerKind } from '@finny/shared';
+import { useRef, useState } from 'react';
+
+import { EAuditModule, EPartnerKind, EPartnerStatus, EPermissionAction } from '@finny/shared';
+import { flushSync } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 
+import { useWritePermission } from '@/features/access';
 import { formatVnDateTime } from '@/lib';
 
 import { formatPartnerLabel } from '../format';
@@ -10,6 +14,7 @@ import { PartnerOldCodes } from './partner-old-codes';
 import { PartnerPersonNumber } from './partner-person-number';
 import { PartnerSectionCard } from './partner-section-card';
 import { PartnerSource } from './partner-source';
+import { RemovePartnerOldCodeDialog } from './remove-partner-old-code-dialog';
 
 import type { IPartner } from '@finny/shared';
 import type { TFunction } from 'i18next';
@@ -40,12 +45,24 @@ const formatCreditDays = (partner: IPartner, t: TFunction<'partner'>): string =>
  * Card "Thông tin chung" of design 4.3 (Figma 736:305866): every field of table 4.2 in the order
  * drawn, then where the partner and its old codes come from (UC 4.3 step 1), laid out by
  * `PartnerFieldList`. A missing value reads "—". The ID number is a field of a person only; the ID
- * numbers a merge brought show once there is one (QT-13.3 f).
+ * numbers a merge brought show once there is one (QT-13.3 f). "Xóa" by the code of an Excel row
+ * shows to the holders of the Update cell (step 7); a merged partner only reads (1a).
  */
 export const PartnerInfoCard = ({ partner, reveal }: IPartnerInfoCardProps) => {
   const { t } = useTranslation('partner');
+  const canUpdate = useWritePermission(EAuditModule.Fin03, EPermissionAction.Update);
+  const titleRef = useRef<HTMLHeadingElement>(null);
+  const [removingCode, setRemovingCode] = useState<string | null>(null);
+  const canRemoveCodes = canUpdate && partner.status !== EPartnerStatus.Merged;
   const numbers = reveal.shown ?? partner;
   const isPerson = partner.kind === EPartnerKind.Individual;
+
+  // The button pressed went with the code. Once the dialog has closed, the title of the card takes
+  // the focus instead of the page.
+  const handleCodeRemoved = (): void => {
+    flushSync(() => setRemovingCode(null));
+    titleRef.current?.focus();
+  };
 
   const formatYesNo = (value: boolean): string => t(value ? 'detail.yes' : 'detail.no');
   const composeNumber = (label: string, number: string | null): IPartnerField => ({
@@ -77,7 +94,15 @@ export const PartnerInfoCard = ({ partner, reveal }: IPartnerInfoCardProps) => {
     },
     { label: t('field.source'), value: <PartnerSource partner={partner} /> },
     { label: t('field.createdAt'), value: formatVnDateTime(new Date(partner.createdAt)) },
-    { label: t('field.oldCodes'), value: <PartnerOldCodes partnerId={partner.id} /> },
+    {
+      label: t('field.oldCodes'),
+      value: (
+        <PartnerOldCodes
+          onRemove={canRemoveCodes ? setRemovingCode : undefined}
+          partnerId={partner.id}
+        />
+      ),
+    },
     ...(isPerson ? [composeNumber(t('field.identityNo'), numbers.identityNo)] : []),
     ...(numbers.otherIdentityNos.length > 0
       ? [composeNumber(t('field.otherIdentityNos'), numbers.otherIdentityNos.join(', '))]
@@ -85,13 +110,21 @@ export const PartnerInfoCard = ({ partner, reveal }: IPartnerInfoCardProps) => {
   ];
 
   return (
-    <PartnerSectionCard title={t('detail.infoTitle')}>
+    <PartnerSectionCard title={t('detail.infoTitle')} titleRef={titleRef}>
       <PartnerFieldList
         fields={fields.map(({ label, value }) => ({
           label,
           value: value ?? t('companySetting.none'),
         }))}
       />
+      {removingCode === null ? null : (
+        <RemovePartnerOldCodeDialog
+          code={removingCode}
+          onClose={() => setRemovingCode(null)}
+          onRemoved={handleCodeRemoved}
+          partnerId={partner.id}
+        />
+      )}
     </PartnerSectionCard>
   );
 };

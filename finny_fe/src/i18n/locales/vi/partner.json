@@ -213,6 +213,7 @@
     },
     "settingSaved": "Đã lưu thiết lập của {{code}} tại {{company}}",
     "aliasRemoved": "Đã xóa tên gọi khác {{name}}",
+    "oldCodeRemoved": "Đã xóa mã cũ {{code}}",
     "group": {
       "added": "Đã thêm nhóm {{code}} {{name}}",
       "saved": "Đã sửa nhóm {{code}}",
@@ -320,6 +321,8 @@
     "useFailed": "Chưa dùng được đối tác này",
     "used": "Đã dùng {{code}}",
     "usedWithAlias": "Đã dùng {{code}}. Tên {{name}} được lưu làm tên gọi khác",
+    "usedWithOldCode": "Đã dùng {{code}}. Mã {{oldCode}} được lưu làm mã cũ",
+    "usedWithAliasAndOldCode": "Đã dùng {{code}}. Tên {{name}} được lưu làm tên gọi khác, mã {{oldCode}} được lưu làm mã cũ",
     "internal": {
       "title": "Mã số thuế này là của {{code}}, công ty trong nhóm. Đối tác mới sẽ không được đánh dấu Công ty trong nhóm. Vẫn thêm?",
       "confirm": "Vẫn thêm",
@@ -550,6 +553,14 @@
     "removeDescription": "Từ nay gõ tên này sẽ không ra đối tác này nữa",
     "removing": "Đang xóa…",
     "removeFailed": "Chưa xóa được tên gọi khác"
+  },
+  "oldCode": {
+    "remove": "Xóa",
+    "removeOf": "Xóa mã cũ {{code}}",
+    "removeTitle": "Xóa mã cũ {{code}}?",
+    "removeDescription": "Từ nay gõ mã này sẽ không ra đối tác này nữa. Mã dùng lại được cho đối tác mới",
+    "removing": "Đang xóa…",
+    "removeFailed": "Chưa xóa được mã cũ"
   },
   "bank": {
     "title": "Tài khoản ngân hàng",
@@ -807,6 +818,7 @@
     "mergedIn": "Gộp {{partner}} vào đối tác này",
     "mergedInto": "Gộp vào {{partner}}",
     "change": "{{field}}: {{before}} thành {{after}}",
+    "dropped": "{{field}}: bỏ {{value}}",
     "fieldAt": "{{field}} tại {{company}}",
     "empty": "trống",
     "field": {

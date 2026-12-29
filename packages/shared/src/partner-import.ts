@@ -277,7 +277,10 @@ export interface IPartnerImportPendingRowQuery {
 
 /** The three buttons of a row waiting for a choice (UC 4.6 step 6, QT-22). */
 export const EPartnerImportRowAction = {
-  /** "Dùng đối tác này": nothing is created; the name in the file becomes an alias. */
+  /**
+   * "Dùng đối tác này": nothing is created; the name in the file becomes an alias, and the code of
+   * an Excel row an old code of the partner.
+   */
   UseExisting: 'USE_EXISTING',
   /** "Không phải, thêm đối tác mới" */
   CreateNew: 'CREATE_NEW',
@@ -314,6 +317,11 @@ export interface IResolvedPartnerImportRow extends IPartnerImportRow {
    * added: the partner carries it already, or it is only a word such as "Công ty TNHH".
    */
   savedAlias: string | null;
+  /**
+   * The code of the row, kept as an old code. `null` for the other two buttons, for a row without
+   * a code or of a sync, and when a partner has the code already, this one or another (QT-01).
+   */
+  savedOldCode: string | null;
 }
 
 /** The form in which a word of a cell is compared: "Tổ  chức" and "to chuc" are the same word. */

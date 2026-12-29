@@ -1,13 +1,13 @@
-import {
-  EPartnerCodeChangeStatus,
-  IPartnerAlias,
-  IPartnerCodeChangeSummary,
-  IPartnerProvenance,
-} from '@finny/shared';
+import { IPartnerAlias, IPartnerCodeChangeSummary, IPartnerProvenance } from '@finny/shared';
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../database/prisma.service';
-import { composeOldCodes, findImportOrigin, IMPORT_ORIGIN_SELECT } from './partner-details.rules';
+import {
+  composeOldCodes,
+  findImportOrigin,
+  IMPORT_ORIGIN_SELECT,
+  OLD_CODE_SOURCES_SELECT,
+} from './partner-details.rules';
 import { missingPartnerError } from './partner-errors';
 import { LIVE_PARTNER } from './partner-scope';
 
@@ -43,13 +43,7 @@ const CODE_CHANGES_SELECT = {
 
 const PROVENANCE_SELECT = {
   ...IMPORT_ORIGIN_SELECT,
-  code: true,
-  codeChanges: {
-    where: { status: EPartnerCodeChangeStatus.Approved },
-    select: { id: true, oldCode: true },
-    orderBy: { submittedAt: 'desc' },
-  },
-  mergedFrom: { select: { id: true, code: true, name: true }, orderBy: { code: 'asc' } },
+  ...OLD_CODE_SOURCES_SELECT,
 } as const satisfies Prisma.PartnerSelect;
 
 /** The sections of the page of a partner that hold neither its fields nor its settings (UC 4.3). */

@@ -84,6 +84,7 @@ import type {
   IRejectPartnerCodeChangeInput,
   IRejectPartnerMergeSuggestionInput,
   IRemovePartnerAliasInput,
+  IRemovePartnerOldCodeInput,
   IResolvedPartnerImportRow,
   ISavedPartner,
   IUpdatePartnerGroupInput,
@@ -208,6 +209,16 @@ export const removePartnerAlias = async ({
   input,
 }: IUpdateVariables<IRemovePartnerAliasInput>): Promise<IPartner> =>
   apiClient(`/partners/${encodeURIComponent(id)}/aliases/remove`, partnerSchema, {
+    method: 'POST',
+    body: JSON.stringify(input),
+  });
+
+/** UC 4.3 step 7: takes the code of an Excel row off the partner, and answers with the partner. */
+export const removePartnerOldCode = async ({
+  id,
+  input,
+}: IUpdateVariables<IRemovePartnerOldCodeInput>): Promise<IPartner> =>
+  apiClient(`/partners/${encodeURIComponent(id)}/old-codes/remove`, partnerSchema, {
     method: 'POST',
     body: JSON.stringify(input),
   });

@@ -298,9 +298,13 @@ export const partnerImportRowPageSchema = paginatedSchema(partnerImportRowSchema
 
 export const partnerImportRowListSchema = z.array(partnerImportRowSchema);
 
-/** What the choice for a row answers. A backend of the release before does not say `savedAlias`. */
+/**
+ * What the choice for a row answers. A backend of an earlier release does not say `savedAlias`, or
+ * `savedOldCode`.
+ */
 export const resolvedPartnerImportRowSchema = partnerImportRowSchema.extend({
   savedAlias: z.string().nullable().default(null),
+  savedOldCode: z.string().nullable().default(null),
 }) satisfies z.ZodType<IResolvedPartnerImportRow>;
 
 export const partnerImportPendingRowSchema = partnerImportRowSchema.extend({

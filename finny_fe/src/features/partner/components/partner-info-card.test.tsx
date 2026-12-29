@@ -5,8 +5,10 @@ import {
   EApiErrorCode,
   EAuditModule,
   EAuditObjectType,
+  ECompanyRole,
   EPartnerKind,
   EPartnerSource,
+  EPartnerStatus,
   EPermissionAction,
 } from '@finny/shared';
 import { screen, waitFor, within } from '@testing-library/react';
@@ -19,18 +21,20 @@ import {
   individualPartnerFixture,
   individualRevealedNumbersFixture,
   partnerFixture,
+  partnerImportedCodeFixture,
   partnerProvenanceFixture,
   quickCreatePartnerFixture,
   renderWithProviders,
   server,
   signInWith,
+  stubModalDialogs,
 } from '@/test-utils';
 import { findToast } from '@/test-utils/toast';
 
 import { usePartnerNumberReveal } from '../use-partner-number-reveal';
 import { PartnerInfoCard } from './partner-info-card';
 
-import type { IPartner, IPartnerProvenance } from '@finny/shared';
+import type { IPartner, IPartnerOldCode, IPartnerProvenance } from '@finny/shared';
 
 import type { TLocale } from '@/i18n';
 
@@ -70,6 +74,8 @@ const findOldCodes = async (): Promise<(string | null)[]> => {
     .getAllByRole('listitem')
     .map((item) => item.textContent);
 };
+
+beforeAll(stubModalDialogs);
 
 describe('PartnerInfoCard (UC 4.3 step 1, design 4.3)', () => {
   it('shows every field of the partner in the order drawn', async () => {
@@ -237,17 +243,6 @@ describe('PartnerInfoCard: where the partner comes from (UC 4.3 step 1)', () => 
     );
   });
 
-  it('shows an old code that leads nowhere as plain text', async () => {
-    answerProvenance({
-      importedFrom: null,
-      oldCodes: [{ code: 'DT00099', codeChangeId: null, mergedPartner: null }],
-    });
-    renderCard();
-
-    expect(await findOldCodes()).toEqual(['DT00099']);
-    expect(within(getValue('Mã cũ')).queryByRole('link')).not.toBeInTheDocument();
-  });
-
   it('says why the old codes could not be read, and reads them again', async () => {
     answerProvenance(partnerProvenanceFixture);
     // The handler added last answers first, once.
@@ -262,6 +257,187 @@ describe('PartnerInfoCard: where the partner comes from (UC 4.3 step 1)', () => 
 
     expect(await findOldCodes()).toEqual(['DT00126', 'DT00131 (đã gộp vào đối tác này)']);
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+});
+
+describe('PartnerInfoCard: the code of an Excel row (UC 4.3 step 7)', () => {
+  const REMOVE = 'Xóa mã cũ DT00131';
+  const [changedCode] = partnerProvenanceFixture.oldCodes;
+  const mergedCode: IPartnerOldCode = {
+    code: 'DT00140',
+    codeChangeId: null,
+    mergedPartner: { id: 'pt-140', code: 'DT00140', name: 'Cty Minh An' },
+  };
+  const ALL = [...(changedCode ? [changedCode] : []), mergedCode, partnerImportedCodeFixture];
+
+  /** Serves the old codes, and drops the one a deletion names. Keeps the body of each deletion. */
+  const serveOldCodes = (oldCodes: IPartnerOldCode[] = ALL): unknown[] => {
+    const removals: unknown[] = [];
+    let codes = oldCodes;
+    server.use(
+      http.get('*/partners/:id/provenance', () =>
+        HttpResponse.json({ importedFrom: null, oldCodes: codes }),
+      ),
+      http.post('*/partners/:id/old-codes/remove', async ({ request }) => {
+        const body = (await request.json()) as { code: string };
+        removals.push(body);
+        codes = codes.filter(({ code }) => code !== body.code);
+        return HttpResponse.json(partnerFixture);
+      }),
+    );
+    return removals;
+  };
+
+  const askToRemove = async (): Promise<HTMLElement> => {
+    await userEvent.click(await screen.findByRole('button', { name: REMOVE }));
+    return screen.getByRole('dialog', { name: `${REMOVE}?` });
+  };
+
+  beforeEach(() => {
+    signInWith(fin03Cells(EPermissionAction.Update));
+  });
+
+  it('leads nowhere, and is the only one with "Xóa"', async () => {
+    serveOldCodes();
+    renderCard();
+
+    const remove = await screen.findByRole('button', { name: REMOVE });
+    expect(remove).toHaveTextContent(/^Xóa$/);
+    expect(await findOldCodes()).toEqual([
+      'DT00126',
+      'DT00140 (đã gộp vào đối tác này)',
+      'DT00131Xóa',
+    ]);
+    const cell = within(getValue('Mã cũ'));
+    expect(cell.getAllByRole('button')).toEqual([remove]);
+    expect(cell.getAllByRole('link').map((link) => link.textContent)).toEqual([
+      'DT00126',
+      'DT00140',
+    ]);
+  });
+
+  it.each([
+    ['a user who may only view', fin03Cells(), undefined, EPartnerStatus.Active],
+    [
+      'a working company that is inactive',
+      fin03Cells(EPermissionAction.Update),
+      { ...hoanLongFixture, isActive: false },
+      EPartnerStatus.Active,
+    ],
+    [
+      'a merged partner (1a)',
+      fin03Cells(EPermissionAction.Update),
+      undefined,
+      EPartnerStatus.Merged,
+    ],
+  ])('is plain text for %s', async (_case, permissions, company, status) => {
+    signInWith(permissions, company);
+    serveOldCodes([partnerImportedCodeFixture]);
+    const { queryClient } = renderCard({ ...partnerFixture, status });
+    await waitFor(() => expect(queryClient.isFetching()).toBe(0));
+
+    expect(await findOldCodes()).toEqual(['DT00131']);
+    expect(within(getValue('Mã cũ')).queryByRole('link')).not.toBeInTheDocument();
+    expect(within(getCard()).queryByRole('button')).not.toBeInTheDocument();
+  });
+
+  it('asks, then deletes the code and says so; the title of the card takes the focus', async () => {
+    const removals = serveOldCodes([partnerImportedCodeFixture]);
+    renderCard();
+
+    const dialog = await askToRemove();
+    expect(
+      within(dialog).getByText(
+        'Từ nay gõ mã này sẽ không ra đối tác này nữa. Mã dùng lại được cho đối tác mới',
+      ),
+    ).toBeVisible();
+    expect(removals).toEqual([]);
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Xóa' }));
+
+    expect(await findToast('Đã xóa mã cũ DT00131')).toBeInTheDocument();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(removals).toEqual([{ code: 'DT00131' }]);
+    expect(getValue('Mã cũ').textContent).toBe('—');
+    expect(screen.getByRole('heading', { name: 'Thông tin chung' })).toHaveFocus();
+  });
+
+  it('stays on "Không"', async () => {
+    const removals = serveOldCodes([partnerImportedCodeFixture]);
+    renderCard();
+
+    const dialog = await askToRemove();
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Không' }));
+
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(removals).toEqual([]);
+    expect(await findOldCodes()).toEqual(['DT00131Xóa']);
+  });
+
+  it.each([
+    [
+      'someone else deleted it (MSG-CHUNG-10)',
+      EApiErrorCode.RecordRemoved,
+      [
+        'PARTNER_OLD_CODE',
+        'DT00131',
+        '',
+        'Trần Thị Bình',
+        ECompanyRole.Accountant,
+        '2027-01-12T03:05:00.000Z',
+      ],
+      'Mã cũ DT00131 đã được Trần Thị Bình, Kế toán, xóa lúc 10:05 12/01/2027. Hãy tải lại trang',
+    ],
+    [
+      'a code change made it one to keep',
+      EApiErrorCode.PartnerOldCodeKept,
+      ['DT00131'],
+      'Dữ liệu đã được người khác thay đổi. Hãy tải lại trang',
+    ],
+    [
+      'the partner was merged (MSG-CHUNG-05)',
+      EApiErrorCode.PartnerMerged,
+      ['DT00125', 'DT00200'],
+      'Đối tác DT00125 đang ở trạng thái Đã gộp nên không sửa được. ' +
+        'Hãy làm việc này ở đối tác giữ lại DT00200',
+    ],
+  ])('says so when %s, and reads the codes again', async (_case, code, mentions, text) => {
+    serveOldCodes([partnerImportedCodeFixture]);
+    server.use(
+      http.post('*/partners/:id/old-codes/remove', () => {
+        // What the page shows once it has read them again.
+        serveOldCodes([]);
+        return HttpResponse.json({ code, mentions }, { status: 409 });
+      }),
+    );
+    renderCard();
+
+    const dialog = await askToRemove();
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Xóa' }));
+
+    const alert = await within(dialog).findByRole('alert');
+    expect(alert).toHaveTextContent('Chưa xóa được mã cũ');
+    expect(alert).toHaveTextContent(text);
+    // The same press could only be refused again.
+    expect(within(dialog).getByRole('button', { name: 'Xóa' })).toBeDisabled();
+    await waitFor(() => expect(getValue('Mã cũ').textContent).toBe('—'));
+  });
+
+  it('can be sent again once the connection is back', async () => {
+    const removals = serveOldCodes([partnerImportedCodeFixture]);
+    server.use(
+      http.post('*/partners/:id/old-codes/remove', () => HttpResponse.error(), { once: true }),
+    );
+    renderCard();
+
+    const dialog = await askToRemove();
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Xóa' }));
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent(
+      'Không kết nối được tới máy chủ. Kiểm tra mạng rồi thử lại.',
+    );
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Xóa' }));
+
+    expect(await findToast('Đã xóa mã cũ DT00131')).toBeInTheDocument();
+    expect(removals).toEqual([{ code: 'DT00131' }]);
   });
 });
 

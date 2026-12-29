@@ -52,9 +52,18 @@ export const partnerAliasKeptError = (name: string): AppException =>
     { mentions: [name] },
   );
 
+/** UC 4.3 step 7: the code before a code change, or of a partner merged into it, stays. */
+export const partnerOldCodeKeptError = (code: string): AppException =>
+  new AppException(
+    HttpStatus.CONFLICT,
+    EApiErrorCode.PartnerOldCodeKept,
+    'Only the code of an Excel row is taken off',
+    { mentions: [code] },
+  );
+
 /**
- * QT-01: another partner carries the code, or carried it before its code changed. Without `code`,
- * it is one Finny picked and lost to a partner saved at the same moment.
+ * QT-01: another partner carries the code, or has it as an old code. Without `code`, it is one Finny
+ * picked and lost to a partner saved at the same moment.
  */
 export const partnerCodeTakenError = (code?: string | null): AppException =>
   new AppException(

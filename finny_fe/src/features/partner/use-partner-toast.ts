@@ -62,6 +62,8 @@ export const usePartnerToast = () => {
       showDone('settingSaved', { code, company: company.name }),
     /** UC 4.3 step 5. */
     showAliasRemoved: (name: string): void => showDone('aliasRemoved', { name }),
+    /** UC 4.3 step 7. */
+    showOldCodeRemoved: (code: string): void => showDone('oldCodeRemoved', { code }),
     /** UC 4.1 step 6: how many partners the file holds. */
     showExported: (count: number): void =>
       showToast(t('toast.exported', { count, total: formatVnNumber(count, 0) })),

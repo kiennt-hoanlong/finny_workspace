@@ -46,6 +46,7 @@ import {
 } from './dto/partner-response.dto';
 import { PartnerRevealedNumbersResponseDto } from './dto/partner-revealed-numbers-response.dto';
 import { RemovePartnerAliasDto } from './dto/remove-partner-alias.dto';
+import { RemovePartnerOldCodeDto } from './dto/remove-partner-old-code.dto';
 import { UpdatePartnerDto } from './dto/update-partner.dto';
 import {
   PartnerAccessGuard,
@@ -207,6 +208,24 @@ export class PartnersController {
     @AuditContext() context: IAuditContext,
   ): Promise<IPartnerView> {
     return this.partnersService.removeAlias(id, dto, actor.id, context);
+  }
+
+  /**
+   * UC 4.3 step 7: answers with the partner. `409 PARTNER_OLD_CODE_KEPT` for a code that is not of an
+   * Excel row.
+   */
+  @ApiEnvelope(PartnerResponseDto)
+  @ApiErrors(HttpStatus.NOT_FOUND, HttpStatus.CONFLICT)
+  @HttpCode(HttpStatus.OK)
+  @RequirePermission(EAuditModule.Fin03, EPermissionAction.Update)
+  @Post(':id/old-codes/remove')
+  removeOldCode(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: RemovePartnerOldCodeDto,
+    @CurrentUser() actor: IAuthUser,
+    @AuditContext() context: IAuditContext,
+  ): Promise<IPartnerView> {
+    return this.partnersService.removeOldCode(id, dto, actor.id, context);
   }
 
   /**

@@ -41,12 +41,12 @@ export interface IMissingRecord {
 
 const refusal = (
   code: EApiErrorCode,
-  { objectType }: Pick<ISharedRecord, 'objectType'>,
+  { objectType, part = objectType }: Pick<ISharedRecord, 'objectType' | 'part'>,
   [name, detail = '']: TRecordNames,
   change: readonly string[],
 ): AppException =>
   new AppException(HttpStatus.CONFLICT, code, 'The record changed since it was read', {
-    mentions: [objectType, name, detail, ...change],
+    mentions: [part, name, detail, ...change],
   });
 
 /** Whether the record was saved, or emptied, since the page read it; `null`: it read none. */

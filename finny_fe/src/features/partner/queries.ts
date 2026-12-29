@@ -99,7 +99,7 @@ export const partnerAliasListOptions = (id: string) =>
     staleTime: 0,
   });
 
-/** A code change and a merge leave the partner an old code, on pages of their own. */
+/** A code change, a merge and an import leave the partner an old code, on pages of their own. */
 export const partnerProvenanceOptions = (id: string) =>
   queryOptions({
     queryKey: partnerKeys.provenance(id),

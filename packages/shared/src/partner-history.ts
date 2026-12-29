@@ -30,6 +30,8 @@ export type EPartnerHistoryAct = (typeof EPartnerHistoryAct)[keyof typeof EPartn
 export const EPartnerHistoryField = {
   // The partner, in the order of its form (FIN-03 Bảng 4.2).
   Code: 'CODE',
+  /** An old code taken off (UC 4.3 step 7): never one of a creation. */
+  OldCode: 'OLD_CODE',
   Name: 'NAME',
   ShortName: 'SHORT_NAME',
   /** An `EPartnerKind`. */

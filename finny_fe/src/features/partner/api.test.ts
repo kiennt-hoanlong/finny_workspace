@@ -44,6 +44,7 @@ import {
   getPartners,
   partnerOfSave,
   removePartnerAlias,
+  removePartnerOldCode,
   revealPartnerNumbers,
   updatePartner,
   updatePartnerBankAccount,
@@ -288,6 +289,21 @@ describe('partner api', () => {
         body: null,
       },
     ]);
+  });
+
+  it('takes an old code off at the path of the partner', async () => {
+    let sent: unknown;
+    server.use(
+      http.post('*/partners/:id/old-codes/remove', async ({ params, request }) => {
+        sent = [params.id, await request.json()];
+        return HttpResponse.json(partnerFixture);
+      }),
+    );
+
+    await expect(removePartnerOldCode({ id: 'pt/1', input: { code: 'DT00131' } })).resolves.toEqual(
+      partnerFixture,
+    );
+    expect(sent).toEqual(['pt/1', { code: 'DT00131' }]);
   });
 
   it('reads each section of the partner page at the path of the partner', async () => {

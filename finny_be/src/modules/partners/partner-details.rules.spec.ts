@@ -30,18 +30,38 @@ describe('findImportOrigin', () => {
 
 describe('composeOldCodes', () => {
   const merged = { id: 'p-31', code: 'DT00131', name: 'Cty Minh An' };
+  const sources = { codeChanges: [], mergedFrom: [], importedCodes: [] };
 
-  it('lists the codes before each change, newest first, then those of the partners merged', () => {
+  it('lists the codes before each change, of the partners merged, then of the Excel rows', () => {
     const codeChanges = [
       { id: 'cc-2', oldCode: 'DT00126' },
       { id: 'cc-1', oldCode: 'NCC-07' },
     ];
+    const importedCodes = [{ code: 'MA-2' }, { code: 'MA-1' }];
 
-    expect(composeOldCodes({ code: 'DT00200', codeChanges, mergedFrom: [merged] })).toEqual([
+    expect(
+      composeOldCodes({ code: 'DT00200', codeChanges, mergedFrom: [merged], importedCodes }),
+    ).toEqual([
       { code: 'DT00126', codeChangeId: 'cc-2', mergedPartner: null },
       { code: 'NCC-07', codeChangeId: 'cc-1', mergedPartner: null },
       { code: 'DT00131', codeChangeId: null, mergedPartner: merged },
+      { code: 'MA-2', codeChangeId: null, mergedPartner: null },
+      { code: 'MA-1', codeChangeId: null, mergedPartner: null },
     ]);
+  });
+
+  it('counts the code of an Excel row as one of a code change once the partner carried it', () => {
+    const importedCodes = [{ code: 'MA-1' }];
+
+    expect(composeOldCodes({ ...sources, code: 'MA-1', importedCodes })).toEqual([]);
+    expect(
+      composeOldCodes({
+        ...sources,
+        code: 'DT00125',
+        codeChanges: [{ id: 'cc-1', oldCode: 'MA-1' }],
+        importedCodes,
+      }),
+    ).toEqual([{ code: 'MA-1', codeChangeId: 'cc-1', mergedPartner: null }]);
   });
 
   it('gives a code changed away from twice its last request, and leaves out the present one', () => {
@@ -54,7 +74,7 @@ describe('composeOldCodes', () => {
     ];
 
     expect(
-      composeOldCodes({ code: 'B', codeChanges, mergedFrom: [] }).map((oldCode) => [
+      composeOldCodes({ ...sources, code: 'B', codeChanges }).map((oldCode) => [
         oldCode.code,
         oldCode.codeChangeId,
       ]),

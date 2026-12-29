@@ -132,8 +132,8 @@ describe('partner import API', () => {
     expect(page.items[0]?.import.fileName).toBe('DanhBaDoiTac-MISA.xlsx');
     expect(sent).toEqual([partnerImportPendingRowFixture.id, input]);
     expect(row.result).toBe(EPartnerImportRowResult.Skipped);
-    // A backend of the release before does not say what name the partner kept.
-    expect(row.savedAlias).toBeNull();
+    // A backend of the release before does not say what the partner kept of the row.
+    expect(row).toMatchObject({ savedAlias: null, savedOldCode: null });
   });
 
   it('tells a row decided by someone else first by its code', async () => {

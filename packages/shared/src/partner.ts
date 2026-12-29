@@ -336,8 +336,8 @@ export interface IPartnerCodeCheck {
   /** The code asked about, in its stored form. */
   code: string;
   /**
-   * QT-01: a partner carries the code, a merged or a deleted one included, or carried it before a
-   * code change.
+   * QT-01: a partner carries the code, a merged or a deleted one included, or has it as an old
+   * code: from before a code change, or of an Excel row it was chosen for.
    */
   isTaken: boolean;
 }
@@ -349,7 +349,10 @@ export interface IPartnerCodeCheck {
 export const EPartnerSearchMatchField = {
   /** 3b: the code of a partner merged into this one (QT-14 b). */
   MergedCode: 'MERGED_CODE',
-  /** 3c: a code this partner had before a code change (QT-25 b). */
+  /**
+   * 3c: an old code of this partner, from before a code change (QT-25 b) or of an Excel row it was
+   * chosen for (QT-22 b).
+   */
   OldCode: 'OLD_CODE',
   /** Bước 3, for whoever may edit partners: its ID number, or another one (QT-13.3 f). */
   IdentityNo: 'IDENTITY_NO',
@@ -535,10 +538,6 @@ export interface IPartnerWithSavedAlias extends IPartner {
 }
 
 /**
- * Body of `POST /partners/:id/aliases/remove` (QT-18): the alias to remove, as listed (case and
- * spaces ignored). Answers with the partner; `404` when the partner carries no such alias.
- */
-/**
  * QT-34 b: "Hiện" on the partner page, the numbers a person's partner shows masked, in full. Each
  * reveal is logged; an administrator never gets them.
  */
@@ -549,8 +548,22 @@ export interface IPartnerRevealedNumbers {
   bankAccounts: { id: string; accountNo: string }[];
 }
 
+/**
+ * Body of `POST /partners/:id/aliases/remove` (QT-18): the alias to remove, as listed (case and
+ * spaces ignored). Answers with the partner; `404` when the partner carries no such alias.
+ */
 export interface IRemovePartnerAliasInput {
   name: string;
+}
+
+/**
+ * Body of `POST /partners/:id/old-codes/remove` (UC 4.3 step 7): the code of an Excel row, kept
+ * when "Dùng đối tác này" was chosen for it, to take off. A new partner may have it from then on.
+ * Answers with the partner; `PARTNER_OLD_CODE_KEPT` for any other old code of it, `404` when it has
+ * no such code.
+ */
+export interface IRemovePartnerOldCodeInput {
+  code: string;
 }
 
 /** The bank of an account at "Ngân hàng nước ngoài", typed in (QT-27.1 d). */

@@ -876,6 +876,7 @@ export const partnerImportRowSchema = z.strictObject({
 /** What the choice for a row waiting answers. */
 export const resolvedPartnerImportRowSchema = partnerImportRowSchema.extend({
   savedAlias: z.string().nullable(),
+  savedOldCode: z.string().nullable(),
 }) satisfies z.ZodType<IResolvedPartnerImportRow>;
 
 export const partnerImportPendingRowSchema = partnerImportRowSchema.extend({

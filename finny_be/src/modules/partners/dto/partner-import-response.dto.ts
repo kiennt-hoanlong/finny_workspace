@@ -199,6 +199,16 @@ export class ResolvedPartnerImportRowResponseDto
       'added, as when the partner carries that name already, and for the other choices.',
   })
   savedAlias!: string | null;
+
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    example: 'DT00131',
+    description:
+      'USE_EXISTING: the code of an Excel row, kept as an old code of the partner. `null` when ' +
+      'none was kept, as when a partner has that code already, and for the other choices.',
+  })
+  savedOldCode!: string | null;
 }
 
 export class PartnerImportPendingRowResponseDto

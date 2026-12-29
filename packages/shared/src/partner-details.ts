@@ -34,7 +34,11 @@ export interface IPartnerImportOrigin {
   createdAt: string;
 }
 
-/** A code the partner is still found by. One of the two says where it comes from. */
+/**
+ * A code the partner is still found by. One of the two links says where it comes from; without
+ * either, it is the code of an Excel row "Dùng đối tác này" was chosen for (QT-22 b), the only kind
+ * taken off by hand (UC 4.3 step 7).
+ */
 export interface IPartnerOldCode {
   code: string;
   /** The approved request that replaced it (QT-25 b), a row of "Yêu cầu đổi mã". */
@@ -47,7 +51,10 @@ export interface IPartnerOldCode {
 export interface IPartnerProvenance {
   /** `null` unless an import added the partner. */
   importedFrom: IPartnerImportOrigin | null;
-  /** Those of its code changes, newest first, then those of the partners merged into it. */
+  /**
+   * Those of its code changes, newest first, then those of the partners merged into it, then those
+   * of Excel rows, newest first.
+   */
   oldCodes: IPartnerOldCode[];
 }
 

@@ -37,6 +37,7 @@ import { AddPartnerAliasDto } from './dto/add-partner-alias.dto';
 import { CreatePartnerDto } from './dto/create-partner.dto';
 import { PartnerExportQueryDto, PartnerQueryDto } from './dto/partner-query.dto';
 import { RemovePartnerAliasDto } from './dto/remove-partner-alias.dto';
+import { RemovePartnerOldCodeDto } from './dto/remove-partner-old-code.dto';
 import { UpdatePartnerDto } from './dto/update-partner.dto';
 import { PartnerAccessService } from './partner-access.service';
 import {
@@ -52,6 +53,7 @@ import {
   PartnerCodeChangeNoticesService,
 } from './partner-code-change-notices.service';
 import { isPartnerCodeTaken, nextPartnerAutoCode } from './partner-codes';
+import { composeOldCodes, OLD_CODE_SOURCES_SELECT } from './partner-details.rules';
 import { PartnerDuplicateHintsService } from './partner-duplicate-hints.service';
 import { PartnerDuplicateScanService } from './partner-duplicate-scan.service';
 import {
@@ -62,6 +64,7 @@ import {
   partnerIdentityLockedError,
   partnerInactiveError,
   partnerInConfirmedMergeError,
+  partnerOldCodeKeptError,
 } from './partner-errors';
 import { carriesName } from './partner-match.rules';
 import { isAlreadySaved, isLeftOut } from './partner-repeats';
@@ -811,6 +814,57 @@ export class PartnersService {
         before: { partnerId: id, name: alias.name },
         after: null,
       });
+      return toPartnerView(view);
+    });
+  }
+
+  /**
+   * UC 4.3 step 7: an old code taken off, for the Update cell, which the controller checks. Only the
+   * code of an Excel row, kept by a "Dùng đối tác này" chosen by mistake: no partner ever carried it,
+   * so a new one may have it from then on (QT-01). Answers with the partner, also when the caller
+   * sends it again.
+   */
+  async removeOldCode(
+    id: string,
+    { code }: RemovePartnerOldCodeDto,
+    actorId: string,
+    context: IAuditContext,
+  ): Promise<IPartnerView> {
+    return this.prisma.serializable(async (tx) => {
+      const partner = await tx.partner.findUnique({
+        where: { id, ...LIVE_PARTNER },
+        select: { ...OLD_CODE_SOURCES_SELECT, status: true },
+      });
+      if (!partner) {
+        return this.versions.refuseMissingPartner(tx, id, context);
+      }
+      if (partner.status === EPartnerStatus.Merged) {
+        throw await this.versions.mergedPartnerError(tx, id);
+      }
+      const oldCode = composeOldCodes(partner).find((one) => one.code === code);
+      if (!oldCode) {
+        await this.versions.assertOldCodeRemovedByCaller(tx, id, code, context);
+        return toPartnerView(
+          await tx.partner.findUniqueOrThrow({ where: { id }, select: PARTNER_VIEW_SELECT }),
+        );
+      }
+      if (oldCode.codeChangeId !== null || oldCode.mergedPartner !== null) {
+        throw partnerOldCodeKeptError(code);
+      }
+      await tx.partnerImportedCode.delete({ where: { code } });
+      const view = await tx.partner.update({
+        where: { id },
+        data: { updatedById: actorId },
+        select: PARTNER_VIEW_SELECT,
+      });
+      await this.audit.record(
+        tx,
+        context,
+        partnerAuditEntry(EAuditAction.Update, EAuditObjectType.Partner, id, {
+          before: { oldCode: code },
+          after: { oldCode: null },
+        }),
+      );
       return toPartnerView(view);
     });
   }

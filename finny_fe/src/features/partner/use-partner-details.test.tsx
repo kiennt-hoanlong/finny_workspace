@@ -21,7 +21,11 @@ import {
   useUpdatePartnerBankAccountMutation,
 } from './use-partner-bank-accounts';
 import { useUpdatePartnerCompanySettingMutation } from './use-partner-company-settings';
-import { usePartnerHistoryQuery, useRemovePartnerAliasMutation } from './use-partner-details';
+import {
+  usePartnerHistoryQuery,
+  useRemovePartnerAliasMutation,
+  useRemovePartnerOldCodeMutation,
+} from './use-partner-details';
 
 import type { ReactNode } from 'react';
 
@@ -73,6 +77,10 @@ const WRITES = [
   write('an alias is deleted', useRemovePartnerAliasMutation, {
     id: partnerId,
     input: { name: 'Cty An Phat' },
+  }),
+  write('an old code is deleted', useRemovePartnerOldCodeMutation, {
+    id: partnerId,
+    input: { code: 'DT00131' },
   }),
 ];
 

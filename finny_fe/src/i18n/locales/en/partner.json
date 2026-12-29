@@ -213,6 +213,7 @@
     },
     "settingSaved": "The settings of {{code}} at {{company}} were saved",
     "aliasRemoved": "Other name {{name}} deleted",
+    "oldCodeRemoved": "Old code {{code}} deleted",
     "group": {
       "added": "Group {{code}} {{name}} added",
       "saved": "Group {{code}} saved",
@@ -320,6 +321,8 @@
     "useFailed": "This partner could not be used",
     "used": "Used {{code}}",
     "usedWithAlias": "Used {{code}}. The name {{name}} is kept as another name",
+    "usedWithOldCode": "Used {{code}}. The code {{oldCode}} is kept as an old code",
+    "usedWithAliasAndOldCode": "Used {{code}}. The name {{name}} is kept as another name, the code {{oldCode}} as an old code",
     "internal": {
       "title": "This tax code belongs to {{code}}, a group company. The new partner will not be marked as a group company. Add it anyway?",
       "confirm": "Add anyway",
@@ -550,6 +553,14 @@
     "removeDescription": "Searching for this name will no longer find this partner",
     "removing": "Deleting…",
     "removeFailed": "The other name was not deleted"
+  },
+  "oldCode": {
+    "remove": "Delete",
+    "removeOf": "Delete the old code {{code}}",
+    "removeTitle": "Delete the old code {{code}}?",
+    "removeDescription": "Searching for this code will no longer find this partner. A new partner may have the code",
+    "removing": "Deleting…",
+    "removeFailed": "The old code was not deleted"
   },
   "bank": {
     "title": "Bank accounts",
@@ -807,6 +818,7 @@
     "mergedIn": "{{partner}} merged into this partner",
     "mergedInto": "Merged into {{partner}}",
     "change": "{{field}}: {{before}} to {{after}}",
+    "dropped": "{{field}}: {{value}} removed",
     "fieldAt": "{{field}} at {{company}}",
     "empty": "empty",
     "field": {

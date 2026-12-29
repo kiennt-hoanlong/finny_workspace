@@ -173,6 +173,12 @@ describe('FIN-03 UC 4.3 step 3: "Lịch sử thay đổi" of a partner', () => {
     await edit(partner, { payableCreditDays: 60, status: EPartnerStatus.Active });
     await edit(partner, { status: EPartnerStatus.Inactive });
     await putSetting(accountant, partner, mindra, {});
+    // The code of an Excel row, kept by "Dùng đối tác này" (step 7).
+    const oldCode = { code: 'DT00131' };
+    await app.prisma.partnerImportedCode.create({
+      data: { ...oldCode, partnerId: partner.id, createdById: accountant.user.id },
+    });
+    expect((await post(`/partners/${partner.id}/old-codes/remove`, oldCode)).status).toBe(200);
     // Neither changes the data: a sight of the numbers, a refusal and an export.
     const viewer = await registerAt(app, hoanLong, [CompanyRole.MANAGER]);
     expect((await post(`/partners/${partner.id}/reveal`, {})).status).toBe(200);
@@ -182,6 +188,7 @@ describe('FIN-03 UC 4.3 step 3: "Lịch sử thay đổi" of a partner', () => {
     const history = await historyOf(partner);
 
     expect(history.map(said)).toEqual([
+      [Update, Partner, null, [change(Field.OldCode, oldCode.code, null)]],
       [Update, CompanySetting, 'Mindra', [change(Field.PayableCreditDays, '45', null)]],
       [
         Update,

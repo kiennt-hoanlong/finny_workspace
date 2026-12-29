@@ -188,7 +188,7 @@ export const checkRowAgainstDirectory = async (
   if (check.reason) {
     return errorOutcome(check.reason);
   }
-  // QT-16 b: a code a partner carries, or carried before a code change, is never taken again.
+  // QT-16 b: a code a partner carries, or has as an old code, is never taken again.
   if (check.entry.code !== null && (await isPartnerCodeTaken(tx, check.entry.code))) {
     return skippedOutcome(rowReason(EPartnerImportRowReason.CodeExists));
   }

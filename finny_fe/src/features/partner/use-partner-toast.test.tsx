@@ -83,6 +83,7 @@ describe('usePartnerToast: the sentences of FIN-03, word for word', () => {
       (toast) => toast.showUsedExisting(usedPartner('Cty Minh An')),
     ],
     ['Đã dùng DT00125', (toast) => toast.showUsedExisting(usedPartner(null))],
+    ['Đã xóa mã cũ DT00131', (toast) => toast.showOldCodeRemoved('DT00131')],
     [
       'Đã thêm tư cách Nhà cung cấp cho KH-03',
       (toast) => toast.showRoleAdded({ code: 'KH-03' }, 'supplier'),

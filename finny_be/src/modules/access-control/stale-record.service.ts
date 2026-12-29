@@ -38,6 +38,11 @@ export interface ISharedRecord {
   actions?: readonly EAuditAction[];
   /** Tells its lines from those of the other records logged under `objectId`. */
   match?: Prisma.AuditLogWhereInput;
+  /**
+   * For a part of that record, which `match` tells: what a refusal calls it. The log keeps taking it
+   * off as a change of the record.
+   */
+  part?: string;
   /** The lines of other records that save it too, as a name taken off a partner does. */
   alsoSavedBy?: readonly ISharedRecord[];
 }
@@ -84,7 +89,9 @@ export class StaleRecordService {
     record: ISharedRecord,
     context: IAuditContext,
   ): Promise<IRecordRemoval | null> {
-    const line = await this.findLastChange(tx, record, [EAuditAction.Delete]);
+    const line = await this.findLastChange(tx, record, [
+      record.part === undefined ? EAuditAction.Delete : EAuditAction.Update,
+    ]);
     return (
       line && {
         isOwn: line.actorId !== null && line.actorId === context.actorId,
