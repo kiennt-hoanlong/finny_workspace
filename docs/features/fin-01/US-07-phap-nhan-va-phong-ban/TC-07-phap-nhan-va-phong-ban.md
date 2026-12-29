@@ -79,12 +79,12 @@ Coverage của phần rà soát 28/12/2026:
 | R01 | 2a, QT-32 | Người chỉ giữ vai trò Quản trị ở Mindra, và TGĐ, mở danh sách, chi tiết; gọi thẳng máy chủ thêm, sửa, tải tệp, ngừng, hoạt động lại | Không có nút Thêm pháp nhân, Sửa, Tải tệp căn cứ, Ngừng hoạt động (nút Hoạt động lại: chờ design); mọi lời gọi, kể cả hoạt động lại, bị từ chối và có dòng nhật ký Bị từ chối | PASS |
 | R02 | QT-33 | Người không có quyền Xem FIN-01 mở Pháp nhân, gọi danh sách, gọi tải một tệp căn cứ; người không có ô Xem FIN-01-HR mở Phòng ban | Không có ô và tab tương ứng; máy chủ từ chối cả ba | PASS |
 | R03 | 4a | Thêm pháp nhân, để trống mã và tên | Hai ô tô đỏ, dưới mỗi ô một câu "Chưa nhập Mã pháp nhân. Hãy nhập Mã pháp nhân", "Chưa nhập Tên. Hãy nhập Tên" (MSG-CHUNG-14; TASK-1417); không tạo | PASS |
-| R04 | 4b mã | Thêm pháp nhân với mã MDR | Câu báo 4b về mã dưới ô Mã pháp nhân; không tạo | PASS |
+| R04 | 4b mã | Thêm pháp nhân với mã MDR | Câu báo 4b về mã dưới ô Mã pháp nhân; không tạo. Câu báo: "Mã pháp nhân MDR đã có. Hãy nhập mã pháp nhân khác" (TASK-1434; kiểm lại 29/12/2026: test frontend, e2e) | PASS |
 | R05 | 4b mã số thuế | Thêm pháp nhân, và sửa pháp nhân X, với mã số thuế của MDR | Máy chủ từ chối với mã lỗi của 4b về mã số thuế, kèm pháp nhân đang giữ số đó; không lưu (câu báo trên màn hình: B1) | PASS |
 | R06 | 4c công ty mẹ | Gửi yêu cầu thêm pháp nhân không có công ty mẹ; với công ty mẹ đang ngừng hoạt động | Máy chủ từ chối với mã lỗi của 4c "chưa chọn công ty mẹ"; không tạo (câu báo trên màn hình: B1) | PASS |
 | R07 | 4c vòng | C có công ty mẹ P; gửi yêu cầu sửa P với công ty mẹ là C; rồi là chính P | Máy chủ từ chối với mã lỗi của 4c "vòng lặp" cả hai lần; không lưu (B1) | PASS |
 | R08 | 4c tỷ lệ, QT-15 e, f | Gửi tỷ lệ 0; 100,01; 92,005; chữ; gửi tỷ lệ cho Hoàn Long | Máy chủ từ chối với mã lỗi của 4c về tỷ lệ ở mọi trường hợp; không làm tròn; không lưu (B1) | PASS |
-| R09 | 4d | Ở hộp Thêm nhập mã số thuế 9 chữ số; 13 chữ số không có gạch ngang; có chữ | Câu báo 4d dưới ô Mã số thuế như Figma; không lưu | PASS |
+| R09 | 4d | Ở hộp Thêm nhập mã số thuế 9 chữ số; 13 chữ số không có gạch ngang; có chữ | Câu báo 4d dưới ô Mã số thuế, vị trí như Figma; không lưu. Câu báo: "Mã số thuế không đúng định dạng. Hãy nhập 10 chữ số, hoặc 13 chữ số dạng 0123456789-001" (TASK-1435; kiểm lại 29/12/2026: test frontend, e2e) | PASS |
 | R10 | S1b | QT chọn kế toán trưởng của MDR là người chưa giữ vai trò Kế toán trưởng ở MDR | Câu báo S1b nêu tên người đó dưới ô Kế toán trưởng; không lưu | PASS |
 | R11 | S1c | MDR có QT giữ Quản trị cùng Quản lý, và một người giữ Kế toán cùng Thủ quỹ; QT bỏ đánh dấu Được kiêm nhiệm của MDR | Máy chủ từ chối với mã lỗi của S1c kèm danh sách đủ mọi người đang giữ cặp vai trò; không lưu; có dòng nhật ký Bị từ chối (B1) | PASS |
 | R12 | S1d | Gửi thẳng yêu cầu chọn kế toán trưởng, rồi người đại diện theo pháp luật, là một người đã bị khóa | Máy chủ từ chối với mã lỗi của S1d kèm tên người đó; không lưu | PASS |
@@ -100,7 +100,7 @@ Coverage của phần rà soát 28/12/2026:
 | R22 | N3a | P và C (con của P) đều đang ngừng; QT gọi API cho C hoạt động lại | Mã lỗi của N3a kèm mã P; C vẫn ngừng | PASS |
 | R23 | N3b | X đang ngừng, mọi người giữ vai trò Quản trị ở X đều đã bị khóa; một quản trị viên tại Hoàn Long không có vai trò ở X gọi API hoạt động lại | Mã lỗi của N3b; X vẫn ngừng; có dòng nhật ký Bị từ chối | PASS |
 | R24 | 3a | Gửi yêu cầu thêm phòng ban thiếu cả mã và tên | Máy chủ trả mã lỗi của 3a cho cả hai trường trong một lần; không tạo (B1) | PASS |
-| R25 | 3b | Thêm phòng ban ở Mindra với mã QC | Câu báo 3b dưới ô Mã phòng ban như Figma; không tạo | PASS |
+| R25 | 3b | Thêm phòng ban ở Mindra với mã QC | Câu báo 3b dưới ô Mã phòng ban, vị trí như Figma; không tạo. Câu báo: "Mã phòng ban QC đã có ở Mindra. Hãy nhập mã phòng ban khác" (TASK-1434; kiểm lại 29/12/2026: test frontend, e2e) | PASS |
 | R26 | 3c | Gửi thẳng phòng ban cha đang Ngừng dùng; sửa phòng ban, chọn cha là chính nó, rồi là phòng ban con của nó; gửi cha thuộc pháp nhân khác | Máy chủ từ chối với mã lỗi của 3c ở mọi trường hợp; không lưu (B1) | PASS |
 | R27 | 3d hồ sơ | Gửi thẳng trưởng phòng là người không có hồ sơ Đang làm việc ở Mindra; là người có hồ sơ chưa nối tài khoản | Hai mã lỗi của 3d theo đúng nguyên nhân; không lưu; trên màn hình hai người này không có trong danh sách chọn | PASS |
 | R28 | 3d tài khoản, QT-17 g | Gửi thẳng trưởng phòng là người đã bị khóa; NS gửi yêu cầu chọn chính mình làm trưởng phòng | Mã lỗi của 3d "đã bị khóa" và của 3d "không tự đặt mình"; không lưu (B1) | PASS |

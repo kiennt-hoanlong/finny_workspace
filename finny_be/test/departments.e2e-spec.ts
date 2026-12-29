@@ -462,8 +462,8 @@ describe('FIN-01 UC 4.7: departments', () => {
     });
 
     it('R25 refuses a code already used in the working company (3b)', async () => {
-      expect(fieldCodesOf(await create(ns, newDepartment({ code: 'QC' })))).toEqual([
-        ['code', EApiErrorCode.DepartmentCodeTaken],
+      expect(fieldErrorsOf(await create(ns, newDepartment({ code: ' QC ' })))).toEqual([
+        { field: 'code', code: EApiErrorCode.DepartmentCodeTaken, mentions: ['Mindra', 'QC'] },
       ]);
     });
 
@@ -610,8 +610,8 @@ describe('FIN-01 UC 4.7: departments', () => {
 
       expect(replies.map(({ status }) => status).sort()).toEqual([201, 400]);
       const refused = replies.find(({ status }) => status === 400);
-      expect(refused && fieldCodesOf(refused)).toEqual([
-        ['code', EApiErrorCode.DepartmentCodeTaken],
+      expect(refused && fieldErrorsOf(refused)).toEqual([
+        { field: 'code', code: EApiErrorCode.DepartmentCodeTaken, mentions: ['Mindra', 'SAME'] },
       ]);
       expect(
         await app.prisma.department.count({ where: { companyId: group.mindra.id, code: 'SAME' } }),

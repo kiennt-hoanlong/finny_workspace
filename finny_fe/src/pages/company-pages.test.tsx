@@ -490,7 +490,7 @@ describe('company pages', () => {
       expect(alerts).toEqual([
         'Chưa nhập Mã pháp nhân. Hãy nhập Mã pháp nhân',
         'Chưa nhập Tên. Hãy nhập Tên',
-        'Mã số thuế không hợp lệ. Hãy nhập 10 chữ số, hoặc 13 chữ số dạng 0109876543-001',
+        'Mã số thuế không đúng định dạng. Hãy nhập 10 chữ số, hoặc 13 chữ số dạng 0123456789-001',
       ]);
       expect(screen.getByLabelText('Tên')).toHaveAttribute('aria-invalid', 'true');
       expect(bodies).toEqual([]);
@@ -500,7 +500,7 @@ describe('company pages', () => {
       recordWrites(
         'post',
         '*/api/backend/companies',
-        refuseFields([{ field: 'code', code: EApiErrorCode.CompanyCodeTaken, mentions: [] }]),
+        refuseFields([{ field: 'code', code: EApiErrorCode.CompanyCodeTaken, mentions: ['MDR'] }]),
       );
       await openDialog();
       await userEvent.type(screen.getByLabelText('Mã pháp nhân'), 'MDR');
@@ -508,7 +508,7 @@ describe('company pages', () => {
       await press('Lưu');
 
       expect(await screen.findByRole('alert')).toHaveTextContent(
-        'Mã pháp nhân đã được dùng. Hãy chọn mã khác',
+        'Mã pháp nhân MDR đã có. Hãy nhập mã pháp nhân khác',
       );
       expect(screen.getByRole('dialog', { name: 'Thêm pháp nhân' })).toBeInTheDocument();
     });
