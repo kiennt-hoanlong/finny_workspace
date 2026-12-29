@@ -69,7 +69,7 @@ export class JournalEntryReadService {
   }
 
   /** A posted entry shows its employees under the names of that day; a draft, under today's. */
-  private async withPostedNames<T extends TEntryViewRow>(db: TTx, row: T): Promise<T> {
+  async withPostedNames<T extends TEntryViewRow>(db: TTx, row: T): Promise<T> {
     return row.postedAt === null
       ? row
       : { ...row, lines: await this.postingNames.asPosted(db, row.lines) };

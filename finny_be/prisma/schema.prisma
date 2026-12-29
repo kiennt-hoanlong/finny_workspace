@@ -3270,6 +3270,8 @@ model MisaVersionLine {
   partnerCodeAtPosting String?           @db.VarChar(30)
   employeeId           String?
   employee             Employee?         @relation(fields: [companyId, employeeId], references: [companyId, id], onDelete: Restrict)
+  /// As on `journal_entry_lines`; of an employee the edit put here, the change in force by then.
+  employeeNameLogSeq   Int?
   departmentId         String?
   department           Department?       @relation(fields: [companyId, departmentId], references: [companyId, id], onDelete: Restrict)
   expenseItemId        String?

@@ -21,10 +21,11 @@ import { CompanyRole, Prisma } from '@prisma/client';
 import { PROJECT_COST_EXPENSE_ITEM_CODE } from '../src/modules/journal/ledger-catalog.rules';
 import { FileStorageService } from '../src/storage/file-storage.service';
 import { HELD_BY_NO_RECORD_WHERE } from '../src/storage/unattached-file';
-import { allow, createCompany } from './support/actors';
+import { allow, createCompany, createEmployee } from './support/actors';
 import { IReply } from './support/api';
 import { ITestApp, startApp } from './support/app';
 import { resetDatabase } from './support/database';
+import { renameEmployee } from './support/employees';
 import {
   addJournalCatalogues,
   consultingLines,
@@ -344,6 +345,31 @@ describe('MISA version of the entries (e2e)', () => {
 
       expect(kept?.partnerCodeAtPosting).toBe('DT00150');
       expect(changed?.partnerCodeAtPosting).toBe(books.partners.minhAn.code);
+    });
+
+    it('names an employee as when posted, or as when the edit put them there (FIN-01 QT-21 l)', async () => {
+      await createEmployee(app, deputy.userId, books.company.id);
+      const { id: employeeId } = await app.prisma.employee.findFirstOrThrow({
+        where: { userId: deputy.userId },
+      });
+      const namesOn = (entry: IJournalEntry | null) =>
+        entry?.lines.map(({ employee }) => employee?.name ?? null);
+      const { id } = await post([
+        lineOf(books.accounts.expense, { debit: 1_000_000 }, { employeeId }),
+        lineOf(books.accounts.vat, { credit: 1_000_000 }),
+      ]);
+      await renameEmployee(app, employeeId, 'Tên lúc sửa');
+
+      const first = await edit(await read(id));
+      const onBothLines = editOf(first).entry.lines.map((line) => ({ ...line, employeeId }));
+      await edit(first, { lines: onBothLines });
+      await renameEmployee(app, employeeId, 'Tên về sau');
+      await original().amend(id, { description: 'Bản gốc đã sửa' });
+      const detail = await read(id);
+
+      expect(namesOn(first.entry)).toEqual(['Test Employee', null]);
+      expect(namesOn(detail.entry)).toEqual(['Test Employee', 'Tên lúc sửa']);
+      expect(namesOn(detail.original)).toEqual(['Test Employee', null]);
     });
 
     it('says everything wrong at once, and keeps nothing of it (4a to 4c)', async () => {

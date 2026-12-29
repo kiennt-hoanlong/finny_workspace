@@ -7,6 +7,7 @@ import {
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { fromDateColumn, toDateColumn } from '../../database/date-column';
+import { EmployeePostingNameService } from './employee-posting-name.service';
 import { JournalDraftWriterService, toLineColumns } from './journal-draft-writer.service';
 import { IPreparedEntry, JournalEntryCheckService } from './journal-entry-check.service';
 import { planLineChanges } from './journal-entry-draft.rules';
@@ -32,6 +33,7 @@ export class MisaVersionEditService {
     private readonly check: JournalEntryCheckService,
     private readonly catalog: LedgerCatalogService,
     private readonly drafts: JournalDraftWriterService,
+    private readonly postingNames: EmployeePostingNameService,
   ) {}
 
   /** Bước 4 and 5, in the transaction that holds the entry. */
@@ -157,6 +159,10 @@ export class MisaVersionEditService {
     await tx.misaVersionLine.deleteMany({ where: { journalEntryId: id } });
     const old = new Map(before.lines.map((line) => [line.id, line]));
     const { partners, expenseItems } = references;
+    const nameChanges = await this.postingNames.findLastChanges(
+      tx,
+      lines.map(({ employeeId }) => employeeId),
+    );
     await tx.misaVersionLine.createMany({
       data: lines.map((line) => {
         const kept = line.id === undefined ? undefined : old.get(line.id);
@@ -166,7 +172,7 @@ export class MisaVersionEditService {
           ...toLineColumns(line),
           journalEntryId: id,
           companyId,
-          // What a line pointed to when posted stays as it was then (QT-05, QT-13).
+          // What a line pointed to when posted stays as it was then (QT-05, QT-13, FIN-01 QT-21 l).
           partnerCodeAtPosting:
             kept !== undefined && kept.partnerId === line.partnerId
               ? kept.partnerCodeAtPosting
@@ -175,6 +181,10 @@ export class MisaVersionEditService {
             kept !== undefined && kept.expenseItemId === line.expenseItemId
               ? kept.deductibleAtPosting
               : (item?.isDeductible ?? null),
+          employeeNameLogSeq:
+            kept !== undefined && kept.employeeId === line.employeeId
+              ? kept.employeeNameLogSeq
+              : (nameChanges.get(line.employeeId ?? '') ?? null),
         };
       }),
     });

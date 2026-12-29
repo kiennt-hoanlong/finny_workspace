@@ -43,6 +43,7 @@ CREATE TABLE "misa_version_lines" (
     "partnerId" TEXT,
     "partnerCodeAtPosting" VARCHAR(30),
     "employeeId" TEXT,
+    "employeeNameLogSeq" INTEGER,
     "departmentId" TEXT,
     "expenseItemId" TEXT,
     "deductibleAtPosting" BOOLEAN,

@@ -126,7 +126,9 @@ export class MisaVersionReadService {
       entry: { ...shown, allowedActions: [] },
       standing: composeMisaStanding(marks),
       original: marks.isOriginalChanged
-        ? toJournalEntryView(row, { canSeePayroll: seesPayroll(access) })
+        ? toJournalEntryView(await this.entries.withPostedNames(this.prisma, row), {
+            canSeePayroll: seesPayroll(access),
+          })
         : null,
       allowedActions: composeMisaActions({
         marks,

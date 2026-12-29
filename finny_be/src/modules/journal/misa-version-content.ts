@@ -63,9 +63,15 @@ export const MISA_DETAIL_SELECT = {
 
 export type TMisaDetailRow = Prisma.JournalEntryGetPayload<{ select: typeof MISA_DETAIL_SELECT }>;
 
+const SAVED_LINES = {
+  orderBy: { lineNo: 'asc' },
+  select: { ...SAVED_LINE_SELECT, employeeNameLogSeq: true },
+} satisfies Prisma.MisaVersionEntry$linesArgs;
+
 /** An entry as a write to the MISA version reads it, once its row is locked. */
 export const MISA_SAVED_SELECT = {
   ...SAVED_ENTRY_SELECT,
+  lines: SAVED_LINES,
   needsMisaReexport: true,
   updatedAt: true,
   period: DETAIL_SELECT.period,
@@ -74,7 +80,7 @@ export const MISA_SAVED_SELECT = {
     select: {
       ...MARKS_SELECT,
       ...HEADER_SELECT,
-      lines: { orderBy: { lineNo: 'asc' }, select: SAVED_LINE_SELECT },
+      lines: SAVED_LINES,
       attachments: FILES,
     },
   },
