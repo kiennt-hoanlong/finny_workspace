@@ -15,10 +15,10 @@ import {
   IWorkingCompany,
   TPartnerCodeChangeStepRole,
 } from '@finny/shared';
-import { CompanyRole, UserStatus } from '@prisma/client';
+import { CompanyRole, EmployeeStatus, UserStatus } from '@prisma/client';
 import { z } from 'zod';
 import { ENotificationKind } from '../src/modules/notifications/notification-kinds';
-import { createCompany, createUser, grantRole, signIn } from './support/actors';
+import { createCompany, createEmployee, createUser, grantRole, signIn } from './support/actors';
 import { IReply } from './support/api';
 import { ITestApp, startApp } from './support/app';
 import { resetDatabase } from './support/database';
@@ -961,6 +961,32 @@ describe('FIN-03 UC 4.10: partner code changes', () => {
         },
       ]);
     });
+  });
+
+  it('counts nobody who resigned everywhere as a holder, though their account is still open (FIN-01 QT-10 b, c)', async () => {
+    const mindra = await createCompany(app, { code: 'MDR', name: 'Công ty Mindra' });
+    const mindraChief = await signInAt(
+      mindra,
+      [CompanyRole.CHIEF_ACCOUNTANT],
+      'Kế toán trưởng Mindra',
+    );
+    await grantRole(app, mindraChief.id, hoanLong.id, CompanyRole.CEO);
+    const own = await send(await createPartner('DT00126'), 'DT00200', mindraChief);
+    const sent = await send(await createPartner('DT00127'), 'DT00201', accountant);
+    expect(own.viewer.decidableRole).toBeNull();
+    expect(stepsOf(sent)).toEqual([stepRow(ChiefAccountant, Waiting), stepRow(Ceo, Upcoming)]);
+
+    // As the first phase of the 00:00 job leaves them: the record ended, the account not locked yet.
+    await createEmployee(app, ceo.id, hoanLong.id, EmployeeStatus.RESIGNED);
+    await createEmployee(app, chiefAccountant.id, hoanLong.id, EmployeeStatus.RESIGNED);
+
+    await expect(read(own, mindraChief)).resolves.toMatchObject({ viewer: { decidableRole: Ceo } });
+    expect(stepsOf(await read(sent, accountant))).toEqual([
+      stepRow(ChiefAccountant, Skipped, 'HL', NoOtherHolder),
+      stepRow(Ceo, Waiting),
+    ]);
+    expect(decided(await approve(own, Ceo, mindraChief))).toMatchObject({ status: Approved });
+    expect(decided(await approve(sent, Ceo, mindraChief))).toMatchObject({ status: Approved });
   });
 
   it('keeps the request waiting while no company has an active CEO, until somebody takes the role (QT-24.2 b)', async () => {

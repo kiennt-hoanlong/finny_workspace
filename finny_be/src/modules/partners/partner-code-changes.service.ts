@@ -14,7 +14,7 @@ import {
   TPartnerCodeChangeStepRole,
 } from '@finny/shared';
 import { HttpStatus, Injectable, NotFoundException } from '@nestjs/common';
-import { Prisma, UserStatus } from '@prisma/client';
+import { Prisma } from '@prisma/client';
 import { AppException } from '../../common/exceptions/app.exception';
 import { IAuditContext } from '../../common/interfaces/audit-context.interface';
 import { IAuthUser } from '../../common/interfaces/auth-user.interface';
@@ -22,6 +22,7 @@ import { isUniqueViolation, uniqueViolationFields } from '../../database/prisma-
 import { PrismaService } from '../../database/prisma.service';
 import { IAuditEntry } from '../audit-log/audit-log.service';
 import { PartnerEntriesService } from '../journal/partner-entries.service';
+import { ACTIVE_USER_WHERE } from '../users/active-user';
 import { CreatePartnerCodeChangeDto } from './dto/create-partner-code-change.dto';
 import {
   ApprovePartnerCodeChangeDto,
@@ -132,7 +133,10 @@ const requireWorkingCompany = (user: IAuthUser): string => {
   return user.activeCompanyId;
 };
 
-/** The root company (Hoàn Long) first, then the others by code (QT-24.2 b). */
+/**
+ * The root company (Hoàn Long) first, then the others by code (QT-24.2 b). An inactive one takes no
+ * step: whoever works there only looks, `AccessGuard` refuses their writes (FIN-01 QT-16.2 a).
+ */
 const toFallbackOrder = (companies: (ICodeChangeCompany & { isRoot: boolean })[]): string[] =>
   companies
     .filter(({ status }) => status === ECompanyStatus.Active)
@@ -566,7 +570,7 @@ export class PartnerCodeChangesService {
     return presentCodeChange(row, viewer.id, await this.loadDeciders(this.prisma));
   }
 
-  /** Every company, and every active holder of the roles of the steps: a handful of rows. */
+  /** Every company, and every holder of the roles of the steps who is active (FIN-01 QT-10 b, c). */
   async loadDeciders(client: TClient): Promise<IDecidersContext> {
     const companies = await client.company.findMany({
       select: { id: true, code: true, name: true, status: true, parentCompanyId: true },
@@ -575,7 +579,7 @@ export class PartnerCodeChangesService {
     const holders = await client.userCompanyRole.findMany({
       where: {
         role: { in: [...PARTNER_CODE_CHANGE_STEP_ROLES] },
-        user: { status: UserStatus.ACTIVE },
+        user: ACTIVE_USER_WHERE,
       },
       select: { userId: true, companyId: true, role: true },
     });
