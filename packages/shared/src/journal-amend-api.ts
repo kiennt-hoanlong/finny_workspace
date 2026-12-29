@@ -59,8 +59,6 @@ export interface IJournalAmendCheck {
    * original on (UC 4.5 1k). `null` when not allowed.
    */
   reversalPostingDateRange: ILedgerDayRange | null;
-  /** The description the reversal will carry (QT-21 h, chốt 6a A10): the page shows it as is. */
-  reversalDescription: string;
 }
 
 /**

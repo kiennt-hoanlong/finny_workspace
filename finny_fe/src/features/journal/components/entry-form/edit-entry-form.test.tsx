@@ -49,7 +49,6 @@ const renderDraft = (entry: IJournalEntryDetail = journalEntryDetailFixture) => 
       entryId={journalEntryDetailFixture.id}
       loading={<p>loading form</p>}
       renderError={() => <p>failed</p>}
-      renderLines={() => null}
     />,
     { locale: 'vi', route: `/ledger/entries/${journalEntryDetailFixture.id}/edit` },
   );

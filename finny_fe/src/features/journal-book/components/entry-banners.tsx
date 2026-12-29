@@ -1,6 +1,13 @@
-import { EJournalEntryAction, EJournalEntryRelation, EJournalEntryStatus } from '@finny/shared';
+import {
+  EJournalEntryAction,
+  EJournalEntryKind,
+  EJournalEntryRelation,
+  EJournalEntryStatus,
+} from '@finny/shared';
 import { useTranslation } from 'react-i18next';
+import { Link } from 'react-router';
 
+import { journalEntryPath } from '@/features/journal';
 import { formatVnDateTime } from '@/lib';
 import { Callout } from '@mindra-ui';
 
@@ -30,26 +37,41 @@ const CancelledBanner = ({ entry }: IEntrySlotProps) => {
   );
 };
 
-/** Figma 1475:219270: a reversed entry names its reversal, and what "Lập lại" will copy. */
+/**
+ * UC 4.7 9a (Figma 1475:219270): a reversed entry names its reversal, with the way to it, and what
+ * "Lập lại" will copy.
+ */
 const ReversedBanner = ({ entry }: IEntrySlotProps) => {
   const { t } = useTranslation('journalBook');
   const reversal = entry.related.find((item) => item.relation === EJournalEntryRelation.Reversal);
-  const noNumber = t('entry.noEntryNumber');
   const title = t('entry.banner.reversedTitle', {
-    number: entry.entryNumber ?? noNumber,
-    reversal: reversal?.entryNumber ?? noNumber,
+    reversal: reversal?.entryNumber ?? t('entry.noEntryNumber'),
   });
 
   return (
     <Callout title={title} tone="info">
-      {entry.allowedActions.includes(EJournalEntryAction.Redo) ? t('entry.banner.redo') : null}
+      {entry.allowedActions.includes(EJournalEntryAction.Redo) ? (
+        <p>{t('entry.banner.redo')}</p>
+      ) : null}
+      {reversal ? (
+        <Link to={journalEntryPath(reversal.id)}>{t('entry.banner.openReversal')}</Link>
+      ) : null}
     </Callout>
   );
 };
 
-/** The note under the company line of a cancelled or a reversed entry; nothing for the others. */
+/** UC 4.7 9b: a reversal names the entry it turns around, and why. */
+const ReversalBanner = ({ entry }: IEntrySlotProps) => {
+  const { t } = useTranslation('journalBook');
+  const original = entry.related.find((item) => item.relation === EJournalEntryRelation.Original);
+  const number = original?.entryNumber ?? t('entry.noEntryNumber');
+  return <Callout title={t('entry.banner.reversalOf', { original: number })} tone="info" />;
+};
+
+/** The note under the company line of an entry that was cancelled, reversed, or reverses another. */
 export const EntryBanners = ({ entry }: IEntrySlotProps) => {
   if (entry.status === EJournalEntryStatus.Cancelled) return <CancelledBanner entry={entry} />;
   if (entry.status === EJournalEntryStatus.Reversed) return <ReversedBanner entry={entry} />;
+  if (entry.kind === EJournalEntryKind.Reversal) return <ReversalBanner entry={entry} />;
   return null;
 };

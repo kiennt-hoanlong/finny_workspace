@@ -12,14 +12,10 @@ import type {
   ICreateJournalEntryInput,
   IJournalEntryInput,
   ISavedJournalEntry,
-  IUpdateJournalEntryInput,
 } from '@finny/shared';
 
 /** The buttons of UF-1: "Lưu nháp", "Lưu và ghi sổ". */
 export type TEntrySaveIntent = 'draft' | 'post';
-
-/** What a form hands over to be saved: the entry, and the basis of a draft reversal. */
-type TSavedInput = IJournalEntryInput & Pick<IUpdateJournalEntryInput, 'reversalBasis'>;
 
 interface IEntrySaveInput {
   /** The entry the form was filled from, by "Nhân bản" or "Lập lại bút toán đúng". */
@@ -61,7 +57,7 @@ export const useEntrySave = ({ copyOf, draft }: IEntrySaveInput = {}) => {
     void navigate(journalEntryPath(saved.entry.id), { state: toEntryOutcomeState(saved) });
   };
 
-  const save = (input: TSavedInput, intent: TEntrySaveIntent): void => {
+  const save = (input: IJournalEntryInput, intent: TEntrySaveIntent): void => {
     const post = intent === 'post' ? { post: true } : {};
     if (draft) {
       const { id, version } = draft;

@@ -31,7 +31,7 @@ export const useCancelEntryForm = (
 ) => {
   const { t } = useTranslation('journalAmend');
   const { showToast } = useToast();
-  const sayError = useCorrectionErrorText();
+  const sayError = useCorrectionErrorText('cancel');
   const mutation = useCancelJournalEntryMutation();
   const form = useForm<TCancelEntryValues>({
     resolver: zodResolver(cancelEntrySchema),

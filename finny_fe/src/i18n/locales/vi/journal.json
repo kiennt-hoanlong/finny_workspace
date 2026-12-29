@@ -43,6 +43,9 @@
   "errors": {
     "LEDGER_BUSY": "Sổ đang bận xử lý một thao tác khác. Hãy thử lại sau ít phút.",
     "JOURNAL_ENTRY_STALE": "Bút toán vừa được người khác thay đổi. Trang đã tải lại dữ liệu mới nhất, hãy kiểm tra rồi thao tác lại.",
+    "JOURNAL_ENTRY_CHANGED": "Bút toán {{number}} đã được {{name}}, {{role}}, đổi lúc {{time}}. Hãy tải lại trang để xem bản mới nhất",
+    "JOURNAL_ENTRY_CHANGED_NO_ROLE": "Bút toán {{number}} đã được {{name}} đổi lúc {{time}}. Hãy tải lại trang để xem bản mới nhất",
+    "JOURNAL_ENTRY_CHANGED_BY_YOU": "Bạn vừa đổi bút toán {{number}} ở thẻ trình duyệt khác lúc {{time}}. Hãy tải lại trang để xem bản mới nhất",
     "JOURNAL_ENTRY_NOT_FOUND": "Không tìm thấy bút toán này ở {{company}}.",
     "COMPANY_INACTIVE": "{{company}} đã ngừng hoạt động nên không ghi được vào sổ.",
     "PERIOD_BEFORE_FIRST": "Ngày {{date}} nằm trước kỳ đầu tiên của công ty trên Finny ({{firstPeriod}}).",
@@ -207,7 +210,6 @@
       "DOCUMENT_NUMBER_DUPLICATE_ANY": "Số chứng từ {{number}} đã được dùng. Hãy dùng số khác",
       "cycleYear": "năm {{year}}",
       "cycleMonth": "tháng {{month}}",
-      "REVERSAL_ORIGINAL_NOT_POSTED": "Bút toán gốc {{entryNumber}} không còn ở trạng thái Đã ghi sổ. Hãy xóa bút toán điều chỉnh này",
       "LINE_RATE_TYPE_WRONG_SIDE": "Dòng {{lineNo}}: loại tỷ giá Ghi sổ chỉ dùng cho bên Có tài khoản tiền, Có phải thu, Nợ phải trả. Hãy chọn loại Thực tế",
       "LINE_RATE_TYPE_WRONG_SIDE_ADVANCE": "Dòng {{lineNo}}: loại tỷ giá Ứng trước chỉ dùng cho dòng doanh thu, chi phí, tài sản đã ứng trước tiền. Hãy chọn loại Thực tế",
       "LINE_RATE_TYPE_WRONG_SIDE_OTHER": "Dòng {{lineNo}}: loại tỷ giá này không dùng được ở bên này của dòng. Hãy chọn loại Thực tế",
@@ -241,10 +243,6 @@
       "applyOne": "Dùng gợi ý {{index}}: {{source}}"
     },
     "editTitle": "Sửa bút toán nháp",
-    "reversal": {
-      "basisRequired": "Chưa nhập Căn cứ quy định. Hãy nhập Căn cứ quy định",
-      "filesRequired": "Bạn chưa đính kèm tệp căn cứ. Hãy chọn tệp rồi lưu lại"
-    },
     "notEditable": {
       "title": "Không sửa được bút toán này",
       "body": "Bút toán không còn là nháp, hoặc bạn không có quyền sửa nháp này.",

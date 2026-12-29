@@ -1,6 +1,6 @@
 import { useState } from 'react';
 
-import { EJournalEntryAction, EJournalEntryKind } from '@finny/shared';
+import { EJournalEntryAction } from '@finny/shared';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 
@@ -9,12 +9,10 @@ import { buttonVariants, Callout } from '@mindra-ui';
 import { journalEntryPath } from '../../config';
 import { EntryForm } from './entry-form';
 import { toAttachmentFiles, toSavedEntryFormValues } from './entry-source';
-import { ReversalDraftForm } from './reversal-draft-form';
 import { useEntrySave } from './use-entry-save';
 
-import type { IAccountingLookups, IJournalEntryDetail, IJournalEntryLine } from '@finny/shared';
+import type { IAccountingLookups, IJournalEntryDetail } from '@finny/shared';
 import type { TFunction } from 'i18next';
-import type { ReactNode } from 'react';
 
 /** G2 mục 6: an entry posted meanwhile says the number it was given. */
 const getNotEditableText = (
@@ -29,7 +27,6 @@ interface IDraftEntryFormProps {
   /** As it was last read: read again while the form is open. */
   entry: IJournalEntryDetail;
   lookups: IAccountingLookups;
-  renderLines: (lines: IJournalEntryLine[]) => ReactNode;
 }
 
 /**
@@ -37,7 +34,7 @@ interface IDraftEntryFormProps {
  * filled from: a save sends the version of what is on screen, so that a change by someone else since
  * then refuses the save (`JOURNAL_ENTRY_STALE`) instead of being written over.
  */
-export const DraftEntryForm = ({ entry, lookups, renderLines }: IDraftEntryFormProps) => {
+export const DraftEntryForm = ({ entry, lookups }: IDraftEntryFormProps) => {
   const { t } = useTranslation('journal');
   const [filledFrom] = useState(entry);
   const saving = useEntrySave({ draft: filledFrom });
@@ -54,16 +51,6 @@ export const DraftEntryForm = ({ entry, lookups, renderLines }: IDraftEntryFormP
           {t('entryForm.notEditable.back')}
         </Link>
       </Callout>
-    );
-  }
-  if (filledFrom.kind === EJournalEntryKind.Reversal) {
-    return (
-      <ReversalDraftForm
-        cancelTo={entryPath}
-        entry={filledFrom}
-        renderLines={renderLines}
-        saving={saving}
-      />
     );
   }
   return (

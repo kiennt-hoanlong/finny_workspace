@@ -45,7 +45,7 @@ const useRefusalTexts = (
 
 /**
  * The lock box (Figma 1475:219531, 1475:219825): why "Sửa", "Hủy bút toán" or "Ghi đảo" cannot be
- * done now, and "Đóng". A reversal waiting as a draft (UC 4.5, 1e) is one click away.
+ * done now, and "Đóng". A draft reversal left from before v0.4.0 is one click away.
  */
 export const CorrectionBlockedDialog = ({
   refusal,

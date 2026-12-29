@@ -32,8 +32,6 @@ export const JOURNAL_ENTRY_ROUTE = `${APP_PATHS.journalEntries}/:entryId`;
 export const JOURNAL_ENTRY_EDIT_ROUTE = `${JOURNAL_ENTRY_ROUTE}/edit`;
 /** "Sửa" of a posted entry (UC 4.5): not the form of a draft, whose fields and route differ. */
 export const JOURNAL_ENTRY_AMEND_ROUTE = `${JOURNAL_ENTRY_ROUTE}/amend`;
-/** "Đảo bút toán", a page of its own (chốt 6a A1, D14). */
-export const JOURNAL_ENTRY_REVERSE_ROUTE = `${JOURNAL_ENTRY_ROUTE}/reverse`;
 export const PAYROLL_IMPORT_ROUTE = `${PAYROLL_IMPORTS_PATH}/:importId`;
 
 /** A value left out, or empty, is not written. */
@@ -68,9 +66,6 @@ export const journalEntryEditPath = (id: string): string => `${journalEntryPath(
 
 /** The form that amends a posted entry. */
 export const journalEntryAmendPath = (id: string): string => `${journalEntryPath(id)}/amend`;
-
-/** The page that reverses a posted entry. */
-export const journalEntryReversePath = (id: string): string => `${journalEntryPath(id)}/reverse`;
 
 /** The form filled from another entry: "Nhân bản", "Lập lại bút toán đúng". */
 export const copyJournalEntryPath = (copyFrom: string, copyKind: EJournalEntryCopyKind): string =>

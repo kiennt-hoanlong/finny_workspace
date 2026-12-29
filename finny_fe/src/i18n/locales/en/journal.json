@@ -43,6 +43,9 @@
   "errors": {
     "LEDGER_BUSY": "The books are busy with another operation. Try again in a few minutes.",
     "JOURNAL_ENTRY_STALE": "Someone else has just changed this entry. The page shows the latest version: check it, then try again.",
+    "JOURNAL_ENTRY_CHANGED": "Entry {{number}} was changed by {{name}}, {{role}}, at {{time}}. Reload the page to see the latest version",
+    "JOURNAL_ENTRY_CHANGED_NO_ROLE": "Entry {{number}} was changed by {{name}} at {{time}}. Reload the page to see the latest version",
+    "JOURNAL_ENTRY_CHANGED_BY_YOU": "You just changed entry {{number}} in another browser tab at {{time}}. Reload the page to see the latest version",
     "JOURNAL_ENTRY_NOT_FOUND": "This entry was not found at {{company}}.",
     "COMPANY_INACTIVE": "{{company}} no longer operates, so nothing can be written to its books.",
     "PERIOD_BEFORE_FIRST": "{{date}} is before the first period of the company on Finny ({{firstPeriod}}).",
@@ -207,7 +210,6 @@
       "DOCUMENT_NUMBER_DUPLICATE_ANY": "Document number {{number}} is already used. Use another number",
       "cycleYear": "of {{year}}",
       "cycleMonth": "of {{month}}",
-      "REVERSAL_ORIGINAL_NOT_POSTED": "The original entry {{entryNumber}} is no longer posted. Delete this adjusting entry",
       "LINE_RATE_TYPE_WRONG_SIDE": "Line {{lineNo}}: the Book rate type is only for the credit of a cash account, the credit of a receivable and the debit of a payable. Choose Actual",
       "LINE_RATE_TYPE_WRONG_SIDE_ADVANCE": "Line {{lineNo}}: the Advance rate type is only for revenue, expense and asset lines paid in advance. Choose Actual",
       "LINE_RATE_TYPE_WRONG_SIDE_OTHER": "Line {{lineNo}}: this rate type cannot be used on this side of the line. Choose Actual",
@@ -241,10 +243,6 @@
       "applyOne": "Use suggestion {{index}}: {{source}}"
     },
     "editTitle": "Edit draft entry",
-    "reversal": {
-      "basisRequired": "The regulatory basis is missing. Enter it",
-      "filesRequired": "No basis file is attached. Choose one, then save again"
-    },
     "notEditable": {
       "title": "This entry cannot be edited",
       "body": "The entry is no longer a draft, or you may not edit this draft.",

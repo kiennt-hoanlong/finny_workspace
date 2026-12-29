@@ -227,7 +227,8 @@
     }
   },
   "input": {
-    "cut": "{{field}} takes at most {{max}} characters, the rest was cut off. Please check it"
+    "cut": "{{field}} takes at most {{max}} characters, the rest was cut off. Please check it",
+    "tooLong": "{{field}} takes at most {{max}} characters. Shorten it"
   },
   "money": {
     "vnd": "{{amount}} đ"

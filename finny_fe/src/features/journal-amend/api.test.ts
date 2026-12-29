@@ -38,7 +38,6 @@ import {
   reverseJournalEntry,
   updateJournalAttachment,
 } from './api';
-import { readExistingReversalId } from './issues';
 
 const { id, version } = orbisJournalEntryFixture;
 const ref = { entryId: id, attachmentId: 'ja contract' };
@@ -86,6 +85,16 @@ describe('amending, cancelling and reversing a posted entry', () => {
       ['GET /journal-entries/je-2027-00005/amend-check', null],
       ['POST /journal-entries/je-2027-00005/amend', amendJournalEntryInputFixture],
       ['POST /journal-entries/je-2027-00005/cancel', cancel],
+    ]);
+  });
+
+  it('asks for the version on screen, so that an entry changed since is refused (4b)', async () => {
+    const requests = recordRequests();
+
+    await getJournalAmendCheck(id, version);
+
+    expect(requests.map(({ path }) => path)).toEqual([
+      `/journal-entries/je-2027-00005/amend-check?version=${version}`,
     ]);
   });
 
@@ -203,15 +212,6 @@ describe('reading a refusal', () => {
     expect(readJournalIssues(error)).toEqual([
       expect.objectContaining({ field: 'postingDate', params: { period: '2026-12' } }),
     ]);
-  });
-
-  it('names the reversal the entry already has, and the period that is locked', async () => {
-    const exists = await refusalOf(journalAmendRefusalFixtures.reversalExists);
-    const locked = await refusalOf(journalAmendRefusalFixtures.attachmentPeriodLocked);
-
-    expect(readExistingReversalId(exists)).toBe('je-2027-00006');
-    expect(readExistingReversalId(locked)).toBeNull();
-    expect(readExistingReversalId(new ApiError(409, 'Refused', {}))).toBeNull();
   });
 
   it('keeps the code of a refusal that says nothing more', async () => {

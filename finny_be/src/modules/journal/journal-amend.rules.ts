@@ -159,10 +159,7 @@ export const composeReversalDescription = (
     .join('');
 
 /** Route 3.1 (chốt 6a A3): the three corrections, and the dates each may take. */
-export const composeAmendCheck = (
-  facts: IAmendFacts,
-  entry: { entryNumber: string | null; description: string },
-): IJournalAmendCheck => {
+export const composeAmendCheck = (facts: IAmendFacts): IJournalAmendCheck => {
   const amendBlockers = findAmendBlockers(facts);
   const reverseBlockers = findReverseBlockers(facts);
   const isAmendable = amendBlockers.length === 0;
@@ -173,7 +170,6 @@ export const composeAmendCheck = (
     reverse: { allowed: isReversible, blockers: reverseBlockers },
     amendPostingDateRange: isAmendable ? composeOpenRange(facts.yearPeriods) : null,
     reversalPostingDateRange: isReversible ? composeReversalRange(facts) : null,
-    reversalDescription: composeReversalDescription(entry.entryNumber, entry.description),
   };
 };
 

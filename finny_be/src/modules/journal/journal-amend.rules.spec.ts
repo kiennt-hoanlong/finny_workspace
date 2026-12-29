@@ -142,26 +142,20 @@ describe('journal amend rules (QT-21, QT-24.1, QT-25, QT-63)', () => {
 
   describe('composeAmendCheck', () => {
     it('gives the open days of the year, and no range for what is refused', () => {
-      const check = composeAmendCheck(facts({ period: periodOf(1, false) }), {
-        entryNumber: 'BT-2027-00005',
-        description: 'Doanh thu tư vấn Orbis tháng 01/2027',
-      });
+      const check = composeAmendCheck(facts({ period: periodOf(1, false) }));
       expect(check).toMatchObject({
         amend: { allowed: false },
         cancel: { allowed: false },
         reverse: { allowed: true, blockers: [] },
         amendPostingDateRange: null,
         reversalPostingDateRange: { from: '2027-01-15', to: '2027-02-28' },
-        reversalDescription: 'Đảo BT-2027-00005: Doanh thu tư vấn Orbis tháng 01/2027',
       });
     });
 
     it('starts the days of a reversal at the first open one after its original', () => {
       const rangeWith = (periods: IPostingPeriod[]) =>
-        composeAmendCheck(facts({ reversalPeriods: { fiscalYear: null, periods } }), {
-          entryNumber: 'BT-2027-00005',
-          description: '',
-        }).reversalPostingDateRange;
+        composeAmendCheck(facts({ reversalPeriods: { fiscalYear: null, periods } }))
+          .reversalPostingDateRange;
       expect(rangeWith([periodOf(1, false), february, periodOf(1, true, nextYear)])).toEqual({
         from: '2027-02-01',
         to: '2028-01-28',

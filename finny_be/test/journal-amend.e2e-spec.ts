@@ -69,7 +69,6 @@ const amendCheckSchema = z.strictObject({
   reverse: checkItemSchema,
   amendPostingDateRange: dayRangeSchema.nullable(),
   reversalPostingDateRange: dayRangeSchema.nullable(),
-  reversalDescription: z.string(),
 });
 const amendedSchema = z.strictObject({
   entry: journalEntryDetailSchema,
@@ -282,7 +281,6 @@ describe('Journal entries: corrections after posting (e2e)', () => {
         amendPostingDateRange: { from: '2027-01-01', to: '2027-02-28' },
         // No earlier than the entry it turns around (1k).
         reversalPostingDateRange: { from: '2027-01-12', to: '2027-02-28' },
-        reversalDescription: 'Đảo BT-2027-00001: Chi phí tư vấn tháng 1',
       });
     });
 

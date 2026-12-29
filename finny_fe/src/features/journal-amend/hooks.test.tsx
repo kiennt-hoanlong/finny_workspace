@@ -149,7 +149,8 @@ describe('journal amend hooks', () => {
 
   it.each([
     ['a blocker that came up meanwhile', journalAmendRefusalFixtures.amendBlocked, 2],
-    ['an entry changed meanwhile', journalAmendRefusalFixtures.stale, 2],
+    ['an entry changed meanwhile', journalAmendRefusalFixtures.changed, 2],
+    ['the same, in another tab of the user', journalAmendRefusalFixtures.changedByYou, 2],
     ['a form sent as it was read', journalAmendRefusalFixtures.noChange, 1],
   ])('after %s the entry is read %i times', async (_case, { status: code, body }, expected) => {
     const reads = countEntryReads();

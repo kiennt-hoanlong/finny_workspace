@@ -53,9 +53,6 @@ export class JournalAmendCheckResponseDto implements IJournalAmendCheck {
 
   @ApiProperty({ type: LedgerDayRangeResponseDto, nullable: true })
   reversalPostingDateRange!: LedgerDayRangeResponseDto | null;
-
-  @ApiProperty()
-  reversalDescription!: string;
 }
 
 /** Route 3.2. */

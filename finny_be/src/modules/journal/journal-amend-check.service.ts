@@ -11,11 +11,10 @@ import { IAuthUser } from '../../common/interfaces/auth-user.interface';
 import { fromDateColumn } from '../../database/date-column';
 import { PrismaService } from '../../database/prisma.service';
 import { workingCompanyOf } from '../accounts/account-reads.service';
-import { JournalAccessService, seesPayroll } from './journal-access.service';
+import { JournalAccessService } from './journal-access.service';
 import { IAmendFacts, IReversalPeriods, composeAmendCheck } from './journal-amend.rules';
 import { JournalEntryChangesService } from './journal-entry-changes.service';
 import { journalEntryErrors } from './journal-entry.errors';
-import { maskEntryDescription } from './journal-payroll.rules';
 import { IPostingPeriod, LedgerCatalogService } from './ledger-catalog.service';
 
 type TTx = Prisma.TransactionClient;
@@ -80,8 +79,6 @@ export class JournalAmendCheckService {
         companyId: true,
         version: true,
         entryNumber: true,
-        origin: true,
-        description: true,
       },
     });
     if (entry === null) {
@@ -90,10 +87,7 @@ export class JournalAmendCheckService {
     if (version !== undefined) {
       await this.changes.assertUnchanged(this.prisma, entry, version, user.id);
     }
-    const facts = await this.readFacts(this.prisma, companyId, entry, null);
-    // The description of a payroll entry is pay: hidden from who may not see it (QT-59 d).
-    const description = maskEntryDescription(entry, { canSeePayroll: seesPayroll(access) }) ?? '';
-    return composeAmendCheck(facts, { entryNumber: entry.entryNumber, description });
+    return composeAmendCheck(await this.readFacts(this.prisma, companyId, entry, null));
   }
 
   /**
