@@ -8,7 +8,7 @@ import styles from './partner-import-file-picker.module.css';
 
 import type { ChangeEvent, DragEvent } from 'react';
 
-/** The picker offers `.xlsx` files; a file of another kind dropped on it is read and refused. */
+/** The picker offers `.xlsx` files; one of another kind, dropped on it, is refused by its name. */
 const XLSX_TYPES = '.xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 
 interface IPartnerImportFilePickerProps {

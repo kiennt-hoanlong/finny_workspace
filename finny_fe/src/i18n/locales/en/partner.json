@@ -843,6 +843,8 @@
       "note": "A row whose code is already in the directory is skipped, not updated. To change an existing partner, edit it on its detail page",
       "problem": {
         "noFile": "No file chosen. Choose an Excel file made from the template",
+        "wrongType": "File {{name}} is of the wrong type. Choose an Excel .xlsx file",
+        "unreadable": "The file is not valid or holds malware. Choose another file",
         "invalidTemplate": "The file does not match the template. Download the template and try again",
         "tooLarge": "The file has more than {{rows}} rows or is larger than {{megabytes}} MB. Split it into smaller files",
         "bodyTooLarge": "The file holds too much data to send at once. Split it into smaller files",
@@ -1035,7 +1037,7 @@
     },
     "guide": {
       "title": "How to import partners from Excel",
-      "intro": "Enter one partner per row on the first sheet, right under the header row. Do not rename the columns; a column marked * is required.",
+      "intro": "Enter one partner per row on the first sheet, right under the header row. Do not rename or delete the columns; a column marked * is required.",
       "limit": "A file holds up to {{rows}} rows or {{megabytes}} MB.",
       "existing": "A row whose code is already in the directory is skipped, not updated. To change an existing partner, edit it on its detail page.",
       "columnHeader": "Column",

@@ -26,6 +26,7 @@ import {
   partnerImportAssignedCodePageFixture,
   partnerImportFailedFixture,
   partnerImportFixture,
+  partnerImportHeader,
   partnerImportPendingRowFixture,
   partnerImportPendingRowPageFixture,
   partnerImportRowPageFixture,
@@ -217,7 +218,7 @@ const runningImport = (id: string, fileName: string): IPartnerImport => ({
 /** A file of the template holding one partner. */
 const templateFile = async (name: string): Promise<File> => {
   const blob = await writeXlsxFile([
-    ['Tên đối tác *', 'Loại đối tác *'],
+    partnerImportHeader('Tên đối tác *', 'Loại đối tác *'),
     ['An Phát', 'Tổ chức'],
   ]).toBlob();
   return new File([blob], name, { type: XLSX_TYPE });
@@ -472,7 +473,7 @@ describe('ImportPartnersPage, tab "Lượt nhập"', () => {
     );
     await renderPageSignedIn();
     const blob = await writeXlsxFile([
-      ['Tên đối tác *', 'Loại đối tác *', 'Là khách hàng'],
+      partnerImportHeader('Tên đối tác *', 'Loại đối tác *', 'Là khách hàng'),
       ['Công ty CP In Hoa Sen', 'Tổ chức', 'x'],
     ]).toBlob();
 
@@ -507,7 +508,7 @@ describe('ImportPartnersPage, tab "Lượt nhập"', () => {
     );
     await renderPageSignedIn();
     const blob = await writeXlsxFile([
-      ['Tên đối tác *', 'Loại đối tác *'],
+      partnerImportHeader('Tên đối tác *', 'Loại đối tác *'),
       ['An Phát', 'Tổ chức'],
     ]).toBlob();
 
@@ -1174,9 +1175,9 @@ describe('ImportPartnersPage, uploading', () => {
       }),
     );
     await renderPageSignedIn('', 'vi');
-    // No "Tên đối tác" column.
+    // Every column a file must have but "Mã số thuế".
     const blob = await writeXlsxFile([
-      ['Mã đối tác', 'Loại đối tác *'],
+      partnerImportHeader('Mã đối tác', 'Loại đối tác *').filter((name) => name !== 'Mã số thuế'),
       ['DT00125', 'Tổ chức'],
     ]).toBlob();
     const input = screen.getByLabelText('Tệp Excel theo mẫu');

@@ -35,3 +35,4 @@ export type * from './app-tables';
 export * from './fin01-tables';
 export * from './fin03-tables';
 export * from './partner-form';
+export * from './partner-import-file';

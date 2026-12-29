@@ -66,11 +66,13 @@ export const hasPartnerImportErrorFile = (
   !isPartnerImportRunning(run) &&
   (run.errorCount > 0 || run.status === EPartnerImportStatus.Failed);
 
-/** Why a file was not sent (UC 4.6, 2a and 2b), naming the cell to correct when one is the cause. */
+/** Why a file was not sent (UC 4.6, 2a to 2c), naming the file or the cell when one is the cause. */
 export const formatPartnerImportFileProblem = (
   failure: TPartnerImportFileFailure,
   t: TTranslate,
 ): string => {
+  if (failure.problem === 'wrongType')
+    return t('import.upload.problem.wrongType', { name: failure.fileName });
   if (failure.problem === 'numberCell') {
     return t('import.upload.problem.numberCell', {
       cell: failure.cell,

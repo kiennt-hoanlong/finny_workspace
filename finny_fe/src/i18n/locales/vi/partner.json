@@ -843,6 +843,8 @@
       "note": "Dòng có mã đã có trong danh bạ sẽ bị bỏ qua, không cập nhật. Muốn sửa đối tác đã có thì sửa ở trang chi tiết",
       "problem": {
         "noFile": "Chưa chọn tệp. Hãy chọn tệp Excel theo mẫu",
+        "wrongType": "Tệp {{name}} không đúng loại. Hãy chọn tệp Excel .xlsx",
+        "unreadable": "Tệp không hợp lệ hoặc có mã độc. Hãy chọn tệp khác",
         "invalidTemplate": "Tệp không đúng mẫu. Hãy tải tệp mẫu và nhập lại",
         "tooLarge": "Tệp quá {{rows}} dòng hoặc quá {{megabytes}} MB. Hãy chia thành nhiều tệp nhỏ hơn",
         "bodyTooLarge": "Tệp có quá nhiều dữ liệu để gửi một lần. Hãy chia thành nhiều tệp nhỏ hơn",
@@ -1035,7 +1037,7 @@
     },
     "guide": {
       "title": "Hướng dẫn nhập đối tác từ Excel",
-      "intro": "Nhập mỗi đối tác một dòng ở trang đầu tiên, ngay dưới dòng tiêu đề. Không đổi tên cột; cột có dấu * là bắt buộc.",
+      "intro": "Nhập mỗi đối tác một dòng ở trang đầu tiên, ngay dưới dòng tiêu đề. Không đổi tên, không xóa cột; cột có dấu * là bắt buộc.",
       "limit": "Mỗi tệp tối đa {{rows}} dòng hoặc {{megabytes}} MB.",
       "existing": "Dòng có mã đã có trong danh bạ sẽ bị bỏ qua, không cập nhật. Muốn sửa đối tác đã có thì sửa ở trang chi tiết.",
       "columnHeader": "Cột",

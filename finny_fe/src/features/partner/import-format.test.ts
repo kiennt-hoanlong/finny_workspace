@@ -278,6 +278,22 @@ describe('why a file was not sent', () => {
     ).toBe('Ô A5 đang báo lỗi #N/A. Hãy sửa công thức hoặc giá trị ở ô này rồi tải tệp lên lại');
   });
 
+  it('says of a file of another kind that it is one, by its name (2a, MSG-CHUNG-28)', () => {
+    expect(
+      formatPartnerImportFileProblem(
+        { file: null, problem: 'wrongType', fileName: 'DanhBa.csv' },
+        t,
+      ),
+    ).toBe('Tệp DanhBa.csv không đúng loại. Hãy chọn tệp Excel .xlsx');
+  });
+
+  it.each([
+    ['unreadable', 'Tệp không hợp lệ hoặc có mã độc. Hãy chọn tệp khác'],
+    ['invalidTemplate', 'Tệp không đúng mẫu. Hãy tải tệp mẫu và nhập lại'],
+  ] as const)('tells apart the other two files not taken: %s (2a)', (problem, sentence) => {
+    expect(formatPartnerImportFileProblem({ file: null, problem }, t)).toBe(sentence);
+  });
+
   it('asks to choose again a file the browser no longer reads', () => {
     expect(formatPartnerImportFileProblem({ file: null, problem: 'fileChanged' }, t)).toBe(
       'Tệp đã thay đổi hoặc không còn ở chỗ cũ sau khi chọn. Hãy chọn lại tệp',
