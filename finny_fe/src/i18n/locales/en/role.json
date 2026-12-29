@@ -89,7 +89,7 @@
     "action": "End all sessions",
     "question": "End the {{count}} open sessions of {{name}}?",
     "cancel": "No",
-    "submit": "End",
+    "submit": "End all sessions",
     "done": "Ended {{count}} sessions"
   },
   "matrix": {

@@ -43,6 +43,7 @@
     "action": "Thao tác",
     "current": "Phiên hiện tại",
     "end": "Kết thúc",
+    "submit": "Kết thúc phiên",
     "ending": "Đang kết thúc…",
     "cancel": "Không",
     "confirm": "Kết thúc phiên trên {{device}}, IP {{ip}}?",
