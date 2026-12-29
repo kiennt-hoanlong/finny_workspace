@@ -1,9 +1,10 @@
 import { useRef } from 'react';
 
 import { PROJECT_CODE_PATTERN } from '@finny/shared';
+import { useTranslation } from 'react-i18next';
 
 import { stripTypedCode } from '@/lib';
-import { cn, Field, FieldError, FieldLabel, Input } from '@mindra-ui';
+import { cn, Field, FieldError, FieldLabel, LimitedInput } from '@mindra-ui';
 
 import styles from './project.module.css';
 
@@ -24,7 +25,8 @@ interface ICodeFieldProps {
 
 /**
  * A code box (FIN-02 mục 2.3 dòng 15): a character typed outside the rule is not taken; a pasted
- * code is kept as pasted and marked red with the sentence of the rule (TC R06, R29).
+ * code is kept as pasted and marked red with the sentence of the rule (TC R06, R29). What the
+ * limit cut off is told as well.
  */
 export const CodeField = ({
   id,
@@ -35,6 +37,7 @@ export const CodeField = ({
   isLocked,
   onPasted,
 }: ICodeFieldProps) => {
+  const { t: tCommon } = useTranslation('common');
   const isPasting = useRef(false);
 
   const handleChange = (event: ChangeEvent<HTMLInputElement>): void => {
@@ -56,9 +59,10 @@ export const CodeField = ({
       <FieldLabel className={styles.required} htmlFor={id}>
         {label}
       </FieldLabel>
-      <Input
+      <LimitedInput
         aria-invalid={Boolean(error)}
         className={cn(isLocked && styles.readOnly)}
+        cutNote={tCommon('input.cut', { field: label, max: maxLength })}
         id={id}
         maxLength={maxLength}
         readOnly={isLocked}

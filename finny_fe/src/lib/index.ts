@@ -24,6 +24,7 @@ export * from './use-form-leave';
 export * from './use-hold-escape';
 export * from './use-is-mounted';
 export * from './use-kept-read';
+export * from './use-open-dialog';
 export * from './use-tree-folds';
 export * from './use-unsaved-changes';
 export * from './working-company';

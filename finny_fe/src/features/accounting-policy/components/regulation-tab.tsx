@@ -1,11 +1,9 @@
-import { useState } from 'react';
-
 import { EAuditModule, EPermissionAction } from '@finny/shared';
 import { useTranslation } from 'react-i18next';
 
 import { useWritePermission } from '@/features/access';
 import { ConfirmQuestionDialog } from '@/features/approval';
-import { useKeptRead } from '@/lib';
+import { useKeptRead, useOpenDialog } from '@/lib';
 import { Button, Card, cn, useToast } from '@mindra-ui';
 
 import { SELECTED_REGULATION_PARAM } from '../config';
@@ -34,31 +32,52 @@ interface IRegulationTabProps extends IAccountingPolicyScreenProps {
 type TOpenDialog =
   | { kind: 'form'; regulation: IAccountingRegulation | null }
   | { kind: 'detail'; id: string }
-  | { kind: 'delete'; regulation: IAccountingRegulation; neighbourId: string | null }
-  | null;
+  | { kind: 'delete'; regulation: IAccountingRegulation; neighbourId: string | null };
+
+interface IDeleteRegulationQuestionProps {
+  regulation: IAccountingRegulation;
+  onClose: () => void;
+  onDeleted: () => void;
+}
+
+/** "Xóa" (Quy chế bước 3), asked first. Its request is its own: another question is not told. */
+const DeleteRegulationQuestion = ({
+  regulation,
+  onClose,
+  onDeleted,
+}: IDeleteRegulationQuestionProps) => {
+  const { t } = useTranslation('accountingPolicy');
+  const errorText = usePolicyErrorText();
+  const remove = useDeleteRegulationMutation(onDeleted);
+
+  return (
+    <ConfirmQuestionDialog
+      isDestructive
+      isOpen
+      confirmLabel={t('action.delete')}
+      errorText={remove.error ? errorText(remove.error) : null}
+      isPending={remove.isPending}
+      onCancel={onClose}
+      onConfirm={() => remove.mutate(regulation.id)}
+      question={t('regulation.delete.question', { documentNo: regulation.documentNo })}
+    />
+  );
+};
 
 /** Quy chế bước 1 to 3: the list, its filters, and the add, edit, detail and delete dialogs. */
 export const RegulationTab = ({ company, loading, renderError }: IRegulationTabProps) => {
   const { t } = useTranslation('accountingPolicy');
-  const errorText = usePolicyErrorText();
   const { showToast } = useToast();
   const { data: rows, failure } = useKeptRead(useRegulationListQuery());
   const [params, setParams] = useAccountingPolicyParams();
-  const [open, setOpen] = useState<TOpenDialog>(null);
+  const opened = useOpenDialog<TOpenDialog>();
+  const { dialog: open, close } = opened;
   const canCreate = useWritePermission(EAuditModule.Fin02, EPermissionAction.Create);
   const canUpdate = useWritePermission(EAuditModule.Fin02, EPermissionAction.Update);
   const canDelete = useWritePermission(EAuditModule.Fin02, EPermissionAction.Delete);
-  const close = (): void => setOpen(null);
   const select = (id: string | null): void => {
     void setParams({ [SELECTED_REGULATION_PARAM]: id });
   };
-  const removal = useDeleteRegulationMutation(() => {
-    if (open?.kind === 'delete') {
-      showToast(t('regulation.toast.deleted', { documentNo: open.regulation.documentNo }));
-      select(open.neighbourId);
-    }
-    close();
-  });
 
   if (failure) return renderError(failure);
   if (!rows) return loading;
@@ -66,11 +85,10 @@ export const RegulationTab = ({ company, loading, renderError }: IRegulationTabP
   const emptyText = isFiltered ? t('regulation.emptyFiltered') : t('regulation.empty', { company });
   const handleSaved = (saved: IAccountingRegulation): void => {
     showToast(t('regulation.toast.saved', { documentNo: saved.documentNo }));
-    select(saved.id);
-    close();
+    if (opened.finish()) select(saved.id);
   };
   const askEdit = (regulation: IAccountingRegulation): void =>
-    setOpen({ kind: 'form', regulation });
+    opened.open({ kind: 'form', regulation });
   // 3b, issue #27: a referenced regulation is refused before the question (diagram 16).
   const askDelete = (regulation: IAccountingRegulation): void => {
     const refusal = findRegulationDeleteRefusal(regulation, t);
@@ -78,7 +96,7 @@ export const RegulationTab = ({ company, loading, renderError }: IRegulationTabP
       showToast(refusal, 'destructive');
       return;
     }
-    setOpen({ kind: 'delete', regulation, neighbourId: findNeighbourId(rows, regulation.id) });
+    opened.open({ kind: 'delete', regulation, neighbourId: findNeighbourId(rows, regulation.id) });
   };
 
   return (
@@ -88,7 +106,7 @@ export const RegulationTab = ({ company, loading, renderError }: IRegulationTabP
         {canCreate ? (
           <Button
             className={styles.headerAction}
-            onClick={() => setOpen({ kind: 'form', regulation: null })}
+            onClick={() => opened.open({ kind: 'form', regulation: null })}
           >
             {t('action.add')}
           </Button>
@@ -107,7 +125,7 @@ export const RegulationTab = ({ company, loading, renderError }: IRegulationTabP
           emptyText={emptyText}
           onDelete={canDelete ? askDelete : null}
           onEdit={canUpdate ? askEdit : null}
-          onOpen={(id) => setOpen({ kind: 'detail', id })}
+          onOpen={(id) => opened.open({ kind: 'detail', id })}
           rows={rows}
           selectedId={params[SELECTED_REGULATION_PARAM]}
         />
@@ -128,22 +146,17 @@ export const RegulationTab = ({ company, loading, renderError }: IRegulationTabP
           onEdit={canUpdate ? askEdit : null}
         />
       ) : null}
-      <ConfirmQuestionDialog
-        isDestructive
-        confirmLabel={t('action.delete')}
-        errorText={removal.error ? errorText(removal.error) : null}
-        isOpen={open?.kind === 'delete'}
-        isPending={removal.isPending}
-        onCancel={close}
-        onConfirm={() => {
-          if (open?.kind === 'delete') removal.mutate(open.regulation.id);
-        }}
-        question={
-          open?.kind === 'delete'
-            ? t('regulation.delete.question', { documentNo: open.regulation.documentNo })
-            : ''
-        }
-      />
+      {open?.kind === 'delete' ? (
+        <DeleteRegulationQuestion
+          onClose={close}
+          regulation={open.regulation}
+          onDeleted={() => {
+            const { documentNo } = open.regulation;
+            showToast(t('regulation.toast.deleted', { documentNo }));
+            if (opened.finish()) select(open.neighbourId);
+          }}
+        />
+      ) : null}
     </div>
   );
 };

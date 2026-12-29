@@ -1,9 +1,8 @@
-import { useState } from 'react';
-
 import { EAuditModule, EPermissionAction } from '@finny/shared';
 import { useTranslation } from 'react-i18next';
 
 import { useWritePermission } from '@/features/access';
+import { useOpenDialog } from '@/lib';
 import { useToast } from '@mindra-ui';
 
 import { useProjectStatusMutation } from './hooks';
@@ -46,13 +45,20 @@ export const useProjectActions = (onDone: TProjectDone) => {
   const { t } = useTranslation('project');
   const { showToast } = useToast();
   const errorText = useProjectErrorText();
-  const [dialog, setDialog] = useState<TProjectDialog>(null);
+  const opened = useOpenDialog<NonNullable<TProjectDialog>>();
   const permissions = useProjectPermissions();
   const reopen = useProjectStatusMutation(() => undefined);
 
-  const finish: TProjectDone = (...done) => {
-    setDialog(null);
-    onDone(...done);
+  const finish: TProjectDone = (notice, ...done) => {
+    if (opened.finish()) onDone(notice, ...done);
+    // Another dialog was opened meanwhile: the page under it stays as it is.
+    else showToast(notice);
+  };
+
+  /** An edit saved on the page of the project: the page stays (QT-93 a). */
+  const finishEdit = (notice: string): void => {
+    showToast(notice);
+    opened.finish();
   };
 
   const run = (action: TProjectAction, project: IProject): void => {
@@ -60,24 +66,28 @@ export const useProjectActions = (onDone: TProjectDone) => {
       reopen.mutate(
         { id: project.id, action: 'reopen' },
         {
-          onSuccess: (saved) =>
-            finish(t('notice.reactivated', { code: saved.code }), saved.id, saved.status),
+          onSuccess: (saved) => {
+            const notice = t('notice.reactivated', { code: saved.code });
+            if (opened.isClear()) onDone(notice, saved.id, saved.status);
+            else showToast(notice);
+          },
           onError: (error) => showToast(errorText(error), 'destructive'),
         },
       );
       return;
     }
-    setDialog({ kind: action, project });
+    opened.open({ kind: action, project });
   };
 
   return {
-    dialog,
+    dialog: opened.dialog,
     permissions,
     isPending: reopen.isPending,
-    openAdd: () => setDialog({ kind: 'add' }),
-    open: setDialog,
-    close: () => setDialog(null),
+    openAdd: () => opened.open({ kind: 'add' }),
+    open: opened.open,
+    close: opened.close,
     finish,
+    finishEdit,
     run,
   };
 };

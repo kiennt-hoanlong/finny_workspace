@@ -1,8 +1,8 @@
 import { useTranslation } from 'react-i18next';
 
-import { LeaveFormQuestion } from '@/features/approval';
+import { ChoiceReadNotice, LeaveFormQuestion } from '@/features/approval';
 import { useSessionQuery } from '@/features/auth';
-import { useFormLeave } from '@/lib';
+import { useFormLeave, useKeptRead } from '@/lib';
 import {
   Button,
   Callout,
@@ -38,9 +38,11 @@ interface IDefaultAccountFormDialogProps {
 
 /** QT-02 b: a stopped voucher type the row keeps stays a choice of its own form. */
 const useVoucherTypeChoices = (row: IDefaultAccount | null) => {
-  const active = useActiveVoucherTypesQuery().data ?? [];
+  const read = useKeptRead(useActiveVoucherTypesQuery(), { isKeptWhenRefused: true });
+  const active = read.data ?? [];
   const kept = row?.voucherType ?? null;
-  return kept && !active.some(({ id }) => id === kept.id) ? [...active, kept] : active;
+  const choices = kept && !active.some(({ id }) => id === kept.id) ? [...active, kept] : active;
+  return { read, choices };
 };
 
 /**
@@ -57,7 +59,7 @@ export const DefaultAccountFormDialog = ({
   const companyName = useSessionQuery().data?.activeCompany?.name ?? '';
   const form = useDefaultAccountForm(row);
   const voucherTypes = useVoucherTypeChoices(row);
-  const accounts = useAccountChoicesQuery().data ?? [];
+  const accounts = useKeptRead(useAccountChoicesQuery(), { isKeptWhenRefused: true });
   const create = useCreateDefaultAccountMutation((saved) => onSaved(saved, true));
   const update = useUpdateDefaultAccountMutation((saved) => onSaved(saved, false));
   const save = row ? update : create;
@@ -82,13 +84,14 @@ export const DefaultAccountFormDialog = ({
             <DialogDescription>{t('dialog.description')}</DialogDescription>
           </DialogHeader>
           <DefaultAccountFormFields
-            accounts={accounts}
+            accounts={accounts.data ?? []}
             companyName={companyName}
             form={form}
             keptAccount={row?.account ?? null}
             serverErrorOf={serverErrorOf}
-            voucherTypes={voucherTypes}
+            voucherTypes={voucherTypes.choices}
           />
+          <ChoiceReadNotice describeError={errorText} reads={[voucherTypes.read, accounts]} />
           {save.error && errorField === null ? (
             <Callout title={errorText(save.error)} tone="destructive" />
           ) : null}

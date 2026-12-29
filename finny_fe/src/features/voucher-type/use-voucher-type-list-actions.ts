@@ -1,8 +1,7 @@
-import { useState } from 'react';
-
 import { ECatalogStatus } from '@finny/shared';
 import { useTranslation } from 'react-i18next';
 
+import { useOpenDialog } from '@/lib';
 import { useToast } from '@mindra-ui';
 
 import { useReactivateVoucherTypeMutation, useSelectedVoucherType } from './hooks';
@@ -29,15 +28,12 @@ export const useVoucherTypeListActions = (rows: IVoucherType[]) => {
   const { showToast } = useToast();
   const errorText = useVoucherTypeErrorText();
   const { select, selectMoved } = useSelectedVoucherType();
-  const [dialog, setDialog] = useState<IVoucherTypeListDialog | null>(null);
+  const opened = useOpenDialog<IVoucherTypeListDialog>();
+  const { dialog } = opened;
 
-  const finish = (key: string, code: string): void => {
-    setDialog(null);
-    showToast(t(key, { code }));
-  };
   const reactivate = useReactivateVoucherTypeMutation((saved) => {
-    finish('notice.reactivated', saved.code);
-    selectMoved(saved);
+    showToast(t('notice.reactivated', { code: saved.code }));
+    if (opened.isClear()) selectMoved(saved);
   });
 
   const handleAction = (action: TVoucherTypeListAction, type: IVoucherType): void => {
@@ -49,22 +45,24 @@ export const useVoucherTypeListActions = (rows: IVoucherType[]) => {
       return;
     }
     if (type.isSystem) {
-      setDialog({ kind: action === 'delete' ? 'systemDelete' : 'systemDeactivate', type });
+      opened.open({ kind: action === 'delete' ? 'systemDelete' : 'systemDeactivate', type });
       return;
     }
     // Xóa 2a is decided before the question (flowchart of 4.10): a used type is never asked.
     if (action === 'delete' && type.isUsed) {
-      setDialog({ kind: 'usedDelete', type });
+      opened.open({ kind: 'usedDelete', type });
       return;
     }
-    setDialog({ kind: action, type });
+    opened.open({ kind: action, type });
   };
 
   const handleDone = (): void => {
     if (dialog === null) return;
     const { kind, type } = dialog;
-    if (kind === 'delete') {
-      finish('notice.deleted', type.code);
+    const isDeleted = kind === 'delete';
+    showToast(t(isDeleted ? 'notice.deleted' : 'notice.deactivated', { code: type.code }));
+    if (!opened.finish()) return;
+    if (isDeleted) {
       select(
         getRowAfterRemoval(
           rows.map(({ id }) => id),
@@ -72,14 +70,13 @@ export const useVoucherTypeListActions = (rows: IVoucherType[]) => {
         ),
       );
     } else {
-      finish('notice.deactivated', type.code);
       selectMoved({ ...type, status: ECatalogStatus.Inactive });
     }
   };
 
   return {
     dialog,
-    close: () => setDialog(null),
+    close: opened.close,
     handleAction,
     handleDone,
     isBusy: reactivate.isPending,

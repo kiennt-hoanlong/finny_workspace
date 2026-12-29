@@ -54,6 +54,7 @@
     "codePattern": "A currency code is 3 upper case letters, e.g. USD. Enter it again",
     "nameRequired": "The currency name is missing. Enter the currency name",
     "nameTooLong": "A currency name has at most 100 characters. Shorten it",
+    "codeCut": "A currency code has at most 3 characters; the rest was cut. Check it",
     "nameCut": "A currency name has at most 100 characters; the rest was cut. Check it",
     "CURRENCY_CODE_TAKEN": "Currency code {{code}} already exists. Enter another currency code",
     "CURRENCY_BASE_ONLY_VND": "The base currency is already VND. Untick base currency",

@@ -1,7 +1,7 @@
 import { EApiErrorCode } from '@finny/shared';
 import { HttpStatus } from '@nestjs/common';
 import { AppException } from '../../common/exceptions/app.exception';
-import { ISpanViolation, IYearViolation } from './fiscal-year.rules';
+import { IFieldViolation, IYearViolation } from './fiscal-year.rules';
 
 const conflict = (code: EApiErrorCode, message: string, mentions: string[] = []): AppException =>
   new AppException(HttpStatus.CONFLICT, code, message, { mentions });
@@ -20,10 +20,10 @@ export const fiscalYearRefusal = {
       mentions,
     }),
   /**
-   * 5a to 5f, 5j, 1a, 1b: every field that is wrong in `fieldErrors`, and the first one on top for
-   * the frontend that reads one refusal only.
+   * 5a to 5f, 5j, 1a, 1b, 3a, 3b, QT-14.1 a: every field that is wrong in `fieldErrors`, and the
+   * first one on top for the frontend that reads one refusal only.
    */
-  fields: (violations: readonly [ISpanViolation, ...ISpanViolation[]]) =>
+  fields: (violations: readonly [IFieldViolation, ...IFieldViolation[]]) =>
     new AppException(
       HttpStatus.CONFLICT,
       violations[0].code,

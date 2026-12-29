@@ -85,9 +85,11 @@ const useAccountWrite = <TVariables, TResult>(
   });
 };
 
-export const useCreateAccountMutation = () => useAccountWrite(createAccount);
+export const useCreateAccountMutation = (onDone: (added: IAccountView) => void) =>
+  useAccountWrite(createAccount, onDone);
 
-export const useUpdateAccountMutation = () => useAccountWrite(updateAccount);
+export const useUpdateAccountMutation = (onDone: (saved: IAccountView) => void) =>
+  useAccountWrite(updateAccount, onDone);
 
 export const useDeactivateAccountMutation = (onDone: (moved: IAccountView) => void) =>
   useAccountWrite(deactivateAccount, onDone);

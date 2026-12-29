@@ -11,8 +11,8 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm, useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 
-import { ApprovalTextField, LeaveFormQuestion } from '@/features/approval';
-import { getFieldErrors, useFormLeave } from '@/lib';
+import { ApprovalTextField, ChoiceReadNotice, LeaveFormQuestion } from '@/features/approval';
+import { getFieldErrors, useFormLeave, useKeptRead } from '@/lib';
 import {
   Button,
   Callout,
@@ -82,7 +82,9 @@ export const PolicyChoiceDialog = ({
 }: IPolicyChoiceDialogProps) => {
   const { t } = useTranslation('accountingPolicy');
   const errorText = usePolicyErrorText();
-  const regulations = useRegulationOptionsQuery();
+  const regulations = useKeptRead(useRegulationOptionsQuery(), { isKeptWhenRefused: true });
+  // Until they are read, the one the choice has.
+  const offered = regulations.data ?? (choice.regulation ? [choice.regulation] : []);
   const form = useForm<TPolicyChoiceFormValues>({
     resolver: zodResolver(composePolicyChoiceFormSchema(choice.key)),
     defaultValues: {
@@ -101,7 +103,7 @@ export const PolicyChoiceDialog = ({
   const definition = findPolicyDefinition(choice.key);
   const isOffLaw = !isPolicyValueAtLaw(choice.key, toPolicyInputValue(choice.key, value));
   const suffixKey = SUFFIX_KEYS[definition.valueKind];
-  const chosen = regulations.data?.find((item) => item.id === regulationId);
+  const chosen = offered.find((item) => item.id === regulationId);
   const serverErrors = getFieldErrors(error);
   const errorOf = (field: TField): string | undefined => {
     const own = form.formState.errors[field]?.message;
@@ -158,13 +160,14 @@ export const PolicyChoiceDialog = ({
             <FieldLabel htmlFor="policy-regulation">{t('policy.form.regulation')}</FieldLabel>
             <Select id="policy-regulation" {...form.register('regulationId')}>
               <SelectOption value="">{t('policy.form.regulationPlaceholder')}</SelectOption>
-              {(regulations.data ?? []).map((item) => (
+              {offered.map((item) => (
                 <SelectOption key={item.id} value={item.id}>
                   {item.documentNo}
                 </SelectOption>
               ))}
             </Select>
             <FieldError>{errorOf('regulationId')}</FieldError>
+            <ChoiceReadNotice describeError={errorText} reads={[regulations]} />
             {chosen?.isMissingFile ? (
               <p className={`${styles.warning} mindra-text-xs-regular`}>
                 {t('policy.form.missingFile', { documentNo: chosen.documentNo })}

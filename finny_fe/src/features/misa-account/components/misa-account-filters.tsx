@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 import { MISA_ACCOUNT_QUERY_MAX_LENGTH } from '@finny/shared';
 import { useTranslation } from 'react-i18next';
 
-import { FieldLabel, Input, SearchIcon, Select, SelectOption } from '@mindra-ui';
+import { FieldLabel, LimitedInput, SearchIcon, Select, SelectOption } from '@mindra-ui';
 
 import { MISA_ACCOUNT_FILTERS } from '../config';
 import styles from './misa-account.module.css';
@@ -30,6 +30,7 @@ interface IMisaAccountFiltersProps {
  */
 export const MisaAccountFilters = ({ filter, onChange, children }: IMisaAccountFiltersProps) => {
   const { t } = useTranslation('misaAccount');
+  const { t: tCommon } = useTranslation('common');
   const [text, setText] = useState(filter.q);
   const [shownSearch, setShownSearch] = useState(filter.q);
 
@@ -48,7 +49,7 @@ export const MisaAccountFilters = ({ filter, onChange, children }: IMisaAccountF
     <div className={styles.filters}>
       <span className={styles.search}>
         <SearchIcon aria-hidden="true" className={styles.searchIcon} />
-        <Input
+        <LimitedInput
           aria-label={t('filter.search')}
           className={styles.searchInput}
           maxLength={MISA_ACCOUNT_QUERY_MAX_LENGTH}
@@ -56,6 +57,10 @@ export const MisaAccountFilters = ({ filter, onChange, children }: IMisaAccountF
           placeholder={t('filter.search')}
           type="search"
           value={text}
+          cutNote={tCommon('input.cut', {
+            field: t('filter.searchField'),
+            max: MISA_ACCOUNT_QUERY_MAX_LENGTH,
+          })}
           onBlur={() => {
             if (text !== filter.q) onChange({ q: text });
           }}

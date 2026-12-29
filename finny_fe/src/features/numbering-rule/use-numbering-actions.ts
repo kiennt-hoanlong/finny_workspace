@@ -2,7 +2,7 @@ import { useState } from 'react';
 
 import { useTranslation } from 'react-i18next';
 
-import { getVnTodayIso } from '@/lib';
+import { getVnTodayIso, useOpenDialog } from '@/lib';
 import { formatIsoAsVnDate, useToast } from '@mindra-ui';
 
 import { useNumberingPageParams } from './hooks';
@@ -18,7 +18,7 @@ import type { INumberingDone, TNumberingDialog } from './types';
 export const useNumberingActions = (companyName: string) => {
   const { t } = useTranslation('numberingRule');
   const { showToast } = useToast();
-  const [dialog, setDialog] = useState<TNumberingDialog | null>(null);
+  const opened = useOpenDialog<TNumberingDialog>();
   const [{ filter }, setParams] = useNumberingPageParams();
   const [selectedKey, setSelectedKey] = useState<string | null>(null);
 
@@ -41,17 +41,17 @@ export const useNumberingActions = (companyName: string) => {
   };
 
   const finish = (done: INumberingDone): void => {
-    setDialog(null);
+    showToast(composeNotice(done), 'success');
+    if (!opened.finish()) return;
     setSelectedKey(getNumberingRowKey(done.row));
     const next = pickFilterShowing(done.saved.rules, filter, getVnTodayIso());
     if (next !== filter) void setParams({ filter: next });
-    showToast(composeNotice(done), 'success');
   };
 
   return {
-    dialog,
-    open: setDialog,
-    close: () => setDialog(null),
+    dialog: opened.dialog,
+    open: opened.open,
+    close: opened.close,
     finish,
     selectedKey,
     select: setSelectedKey,

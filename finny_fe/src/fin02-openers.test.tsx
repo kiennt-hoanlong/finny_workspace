@@ -1,0 +1,215 @@
+import { EApiErrorCode, EPermissionAction } from '@finny/shared';
+import { onlineManager } from '@tanstack/react-query';
+import { act, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { http, HttpResponse } from 'msw';
+
+import {
+  failFin02,
+  FIN02_OPENERS,
+  holdFin02,
+  renderFin02App,
+  serveFin02,
+  server,
+  stubModalDialogs,
+} from '@/test-utils';
+
+import { routes } from './router';
+
+const { View, Create, Update, Delete, ChangePolicy } = EPermissionAction;
+const LOST = 'Không kết nối được tới Finny. Hãy kiểm tra mạng rồi bấm Tải lại';
+const SESSION_OVER = 'Phiên đăng nhập đã kết thúc. Hãy đăng nhập lại';
+const WAITING = 'Đang tải…';
+
+type TOpener = (typeof FIN02_OPENERS)[number];
+
+const openPage = ({ route }: TOpener) =>
+  renderFin02App({ routes, route, actions: [View, Create, Update, Delete, ChangePolicy] });
+
+const findGate = async ({ title }: TOpener): Promise<HTMLElement> => {
+  const status = await screen.findByRole('status', { name: WAITING });
+  const dialog = screen.getByRole('dialog', { name: title });
+  expect(dialog).toContainElement(status);
+  return dialog;
+};
+
+/** The form, once everything is read. */
+const findForm = async ({ title, submit = 'Lưu' }: TOpener): Promise<void> => {
+  const save = await screen.findByRole('button', { name: submit });
+  expect(screen.getByRole('dialog', { name: title })).toContainElement(save);
+};
+
+const pressReload = async (): Promise<void> =>
+  userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Tải lại' }));
+
+const getOpener = (name: string): TOpener => {
+  const row = FIN02_OPENERS.find((opener) => opener.name === name);
+  if (!row) throw new Error(`No opener ${name}`);
+  return row;
+};
+
+/** Counts the moments with no dialog on the page. */
+const watchDialog = () => {
+  const gaps = { count: 0 };
+  const observer = new MutationObserver(() => {
+    if (!document.querySelector('dialog')) gaps.count += 1;
+  });
+  observer.observe(document.body, { childList: true, subtree: true });
+  return { gaps, stop: () => observer.disconnect() };
+};
+
+beforeEach(() => {
+  stubModalDialogs();
+  Element.prototype.scrollIntoView = vi.fn();
+  serveFin02();
+});
+
+afterEach(() => {
+  onlineManager.setOnline(true);
+  window.history.replaceState(null, '', '/');
+});
+
+describe('every dialog of FIN-02 that reads before it opens (V2; FIN-01 mục 6 dòng 17)', () => {
+  it.each(FIN02_OPENERS)('US-09 H27 $name: waits on screen, then is the form', async (row) => {
+    const release = holdFin02(row.reads);
+    openPage(row);
+    await row.open();
+
+    await findGate(row);
+    release();
+
+    await findForm(row);
+    expect(screen.queryByRole('status', { name: WAITING })).not.toBeInTheDocument();
+  });
+
+  it.each(FIN02_OPENERS)('US-02 H35, E39 $name: "Tải lại" never takes it away', async (row) => {
+    failFin02(row.reads);
+    openPage(row);
+    await row.open();
+    await within(await screen.findByRole('dialog', { name: row.title })).findByRole('alert');
+    const watch = watchDialog();
+
+    const release = holdFin02(row.reads);
+    await pressReload();
+    await findGate(row);
+    release(500);
+    await screen.findByRole('alert');
+    expect(watch.gaps.count).toBe(0);
+
+    serveFin02();
+    await pressReload();
+    await findForm(row);
+    watch.stop();
+  });
+
+  it.each(FIN02_OPENERS)(
+    'US-03 H122, E129 $name: offline it says so, and opens once back',
+    async (row) => {
+      const { queryClient } = openPage(row);
+      // The page is read before the network goes.
+      await screen.findByRole('main');
+      await waitFor(() => expect(queryClient.isFetching()).toBe(0));
+      act(() => onlineManager.setOnline(false));
+      await row.open();
+
+      const dialog = await screen.findByRole('dialog', { name: row.title });
+      expect(await within(dialog).findByText(LOST)).toBeInTheDocument();
+      await pressReload();
+      expect(await within(dialog).findByText(LOST)).toBeInTheDocument();
+
+      act(() => onlineManager.setOnline(true));
+      await findForm(row);
+    },
+  );
+});
+
+describe('the dialog that waits', () => {
+  it.each([
+    ['its button', async () => userEvent.click(screen.getByRole('button', { name: 'Hủy' }))],
+    ['Esc', async () => userEvent.keyboard('{Escape}')],
+  ])(
+    'US-03 E127 closes at once with %s, and the late answer opens nothing',
+    async (_how, close) => {
+      const row = getOpener('Thêm nguồn tiền');
+      const release = holdFin02(row.reads);
+      const { queryClient } = openPage(row);
+      await row.open();
+      await findGate(row);
+
+      await close();
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+
+      release();
+      await waitFor(() => expect(queryClient.isFetching()).toBe(0));
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    },
+  );
+
+  it('US-03 E126 is not shown again for what was read already', async () => {
+    const row = getOpener('Thêm nguồn tiền');
+    openPage(row);
+    await row.open();
+    await findForm(row);
+    await userEvent.click(screen.getByRole('button', { name: 'Hủy' }));
+
+    holdFin02(row.reads);
+    await row.open();
+    await findForm(row);
+  });
+
+  it('US-09 E36 asks again only for the read that failed', async () => {
+    const row = getOpener('Thêm nghiệp vụ mẫu');
+    failFin02(['/sample-entries/next-code']);
+    openPage(row);
+    await row.open();
+    expect(await screen.findAllByRole('alert')).toHaveLength(1);
+
+    serveFin02();
+    const read: string[] = [];
+    const record = ({ request }: { request: Request }): void => {
+      read.push(new URL(request.url).pathname);
+    };
+    server.events.on('request:start', record);
+    await pressReload();
+    await findForm(row);
+    server.events.removeListener('request:start', record);
+    expect(read).toEqual(['/api/backend/sample-entries/next-code']);
+  });
+
+  it('US-03 R132 says the right is missing, and can be closed', async () => {
+    const row = getOpener('Thêm nguồn tiền');
+    failFin02(row.reads, 403);
+    openPage(row);
+    await row.open();
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent('Bạn không có quyền');
+    await userEvent.click(screen.getByRole('button', { name: 'Hủy' }));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('US-03 R133 leads to the login page, and says why, once the session is over', async () => {
+    const row = getOpener('Thêm nguồn tiền');
+    const { router } = openPage(row);
+    await screen.findByRole('row', { name: /^TM-HL/ });
+    server.use(
+      http.all('*/api/backend/*', () => HttpResponse.json({}, { status: 401 })),
+      http.post('*/api/auth/refresh', () =>
+        HttpResponse.json({ code: EApiErrorCode.InvalidRefreshToken }, { status: 401 }),
+      ),
+    );
+    await row.open();
+    expect(await screen.findByText(SESSION_OVER)).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe('/login');
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('US-03 R134 says it when the server took too long', async () => {
+    const row = getOpener('Thêm nguồn tiền');
+    failFin02(row.reads, 504);
+    openPage(row);
+    await row.open();
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent(LOST);
+    expect(within(alert).getByRole('button', { name: 'Tải lại' })).toBeInTheDocument();
+  });
+});

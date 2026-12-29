@@ -14,11 +14,7 @@ import {
   DialogTitle,
 } from '@mindra-ui';
 
-import {
-  composeSentSampleEntry,
-  useSampleEntryFieldErrors,
-  useSampleEntryLines,
-} from '../use-sample-entry-form';
+import { useSampleEntryFieldErrors, useSampleEntryLines } from '../use-sample-entry-form';
 import { SampleEntryCashFlowField } from './sample-entry-cash-flow';
 import { SampleEntryFormFields } from './sample-entry-form-fields';
 import { SampleEntryLinesEditor } from './sample-entry-lines-editor';
@@ -27,7 +23,7 @@ import styles from './sample-entry.module.css';
 import type { ISampleEntry, ISampleEntryRef } from '@finny/shared';
 
 import type { TSampleEntryFormValues } from '../schemas';
-import type { ISentSampleEntry, TSampleEntryForm } from '../use-sample-entry-form';
+import type { TSampleEntryForm, TSentSampleEntry } from '../use-sample-entry-form';
 
 export interface ISampleEntryChoices {
   accounts: ISampleEntryRef[];
@@ -67,23 +63,36 @@ export const SampleEntryFormShell = ({
 }: ISampleEntryFormShellProps) => {
   const { t } = useTranslation('sampleEntry');
   // What the last "Lưu" sent, so a refusal under a field goes once that field changes.
-  const [sent, setSent] = useState<ISentSampleEntry | null>(null);
+  const [sent, setSent] = useState<TSentSampleEntry | null>(null);
+  // The lines that "Lưu" checked, by the id each keeps until it is removed.
+  const [checkedLineIds, setCheckedLineIds] = useState<ReadonlySet<string>>(new Set());
+  // The form refused the last "Lưu" itself: what the backend said before is no longer about it.
+  const [isRefusedHere, setIsRefusedHere] = useState(false);
   const lineArray = useSampleEntryLines(form);
   const { errorOf, refusal } = useSampleEntryFieldErrors(form, error, sent);
   // Read during render so react-hook-form tracks it.
   const { isDirty } = form.formState;
   const leaving = useFormLeave({ isDirty, onClose });
 
+  const markChecked = (isRefused: boolean): void => {
+    setCheckedLineIds(new Set(lineArray.fields.map(({ id }) => id)));
+    setIsRefusedHere(isRefused);
+  };
   const handleSave = (values: TSampleEntryFormValues): void => {
-    const lineIds = lineArray.fields.map(({ id }) => id);
-    setSent(composeSentSampleEntry(form.getValues(), lineIds));
+    const { code, name } = form.getValues();
+    setSent({ code, name });
+    markChecked(false);
     onSave(values);
   };
 
   return (
     <>
       <Dialog open className={styles.dialog} onOpenChange={leaving.requestClose}>
-        <form noValidate className={styles.dialogForm} onSubmit={form.handleSubmit(handleSave)}>
+        <form
+          noValidate
+          className={styles.dialogForm}
+          onSubmit={form.handleSubmit(handleSave, () => markChecked(true))}
+        >
           <DialogHeader>
             <DialogTitle>{title}</DialogTitle>
             <DialogDescription>{t('dialog.addDescription')}</DialogDescription>
@@ -98,12 +107,11 @@ export const SampleEntryFormShell = ({
           <SampleEntryCashFlowField entry={entry} form={form} />
           <SampleEntryLinesEditor
             accounts={choices.accounts}
+            checkedLineIds={checkedLineIds}
             form={form}
             lineArray={lineArray}
-            saveError={error}
-            sent={sent}
           />
-          {refusal ? <Callout title={refusal} tone="destructive" /> : null}
+          {refusal && !isRefusedHere ? <Callout title={refusal} tone="destructive" /> : null}
           <DialogFooter>
             <Button onClick={leaving.requestClose} type="button" variant="outline">
               {t('action.cancel')}

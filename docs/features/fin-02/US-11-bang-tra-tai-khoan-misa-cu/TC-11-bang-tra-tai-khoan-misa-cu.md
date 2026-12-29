@@ -179,6 +179,7 @@ Case ghi "e2e" hoặc "test tự động" chạy bằng test của repo, không 
 
 ## Ghi chú kết quả
 
+- Biểu mẫu báo đủ lỗi 28/12/2026, không có case riêng ở đây, các dòng của màn này nằm trong test bảng: danh sách tài khoản Finny trong hộp Sửa kiểm ở US-07 H29; ô tìm dán dài ở US-06 H36; lưu muộn ở US-03 H125, US-03 E138.
 - Sửa lỗi rà soát 28/12/2026 (T14; H23, E47): H23: tài khoản 1121 thay cho 64271; bản chưa sửa vẫn hiện tên cũ. Trên trình duyệt: Chromium với backend và Postgres thật, không tải lại trang giữa các bước. "Trong 60 giây": màn đích vừa được xem chưa tới 60 giây (ô chọn của bút toán: 5 phút), là điều kiện để lỗi lộ ra. Ảnh `truoc-*` là bản chưa sửa.
 - Case không có ảnh chạy bằng lệnh gửi thẳng tới backend thật hoặc bằng test tự động.
 - H06, E14: chạy nối tiếp trên cùng một database sau các case sửa khác, nên dòng đếm không bắt đầu từ 28; đã kiểm mỗi lần sửa làm dòng đếm giảm đúng 1.

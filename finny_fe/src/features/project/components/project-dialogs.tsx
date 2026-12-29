@@ -16,7 +16,7 @@ interface IProjectDialogsProps {
   dialog: TProjectDialog;
   onClose: () => void;
   onDone: TProjectDone;
-  onOpen: (dialog: TProjectDialog) => void;
+  onOpen: (dialog: NonNullable<TProjectDialog>) => void;
   /** QT-93 b: the row selected once the project left the list. */
   getRowAfterDelete: (project: IProject) => string | null;
   /** Given on the page of a project: an edit saved there stays on that page (QT-93 a). */

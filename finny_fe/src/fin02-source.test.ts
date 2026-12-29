@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 
-import { FIN02_FORMS } from '@/test-utils';
+import { FIN02_CHOICES, FIN02_DIALOG_SCREENS, FIN02_FORMS, FIN02_OPENERS } from '@/test-utils';
 
 const FEATURES = path.resolve(import.meta.dirname, 'features');
 const PAGES = path.resolve(import.meta.dirname, 'pages');
@@ -87,14 +87,10 @@ const READS_APART: Record<string, string> = {
   'accounting-policy/components/policy-sections.tsx':
     'says once that both parts lost the connection, while neither has anything to show',
   'cash-flow-mapping/use-cash-flow-lookup.ts': 'the answer of "Thử tra", under its own button',
-  'cash-source/components/cash-source-bank-fields.tsx': 'a sentence in the list of banks',
   'cash-source/components/cash-source-wallet-field.tsx': 'a sentence in the list of wallets',
-  'cash-source/components/custodian-dialog.tsx': 'a sentence in the form, which stays',
   'cash-source/use-linked-cash-source.ts':
     'the source a link names, read once before the list shows',
   'fiscal-year/components/period-history-dialog.tsx': 'a sentence under the lines, which stay',
-  'fiscal-year/components/period-lock-dialog.tsx': 'looks at the data first; no form is lost',
-  'misa-account/use-misa-account-edit.ts': 'a sentence in the form, which stays',
   'numbering-rule/components/numbering-rule-head.tsx': 'a sentence in the form, which stays',
   'numbering-rule/use-numbering-rule-form.ts': 'a sentence in the form, which stays',
   'sample-entry/use-sample-entry-cash-flow.ts': 'a sentence in the field it is about',
@@ -125,6 +121,118 @@ const hasOwnReadRule = (source: string): boolean => {
 const findOwnReadRules = (files: ISourceFile[]): string[] =>
   files.filter(({ source }) => hasOwnReadRule(source)).map(({ name }) => name);
 
+/** A dialog that is nothing on screen until its reads are back, instead of `ReadGateDialog`. */
+const isSilentGate = (source: string): boolean =>
+  /Dialog\b/.test(source) &&
+  /\buse(?:KeptRead|\w+Query)\(/.test(source) &&
+  /if \([^\n]*(?:\bdata\b|[fF]ailure\b|\.error\b|\bisPending\b)[^\n]*\) (?:\{\s*)?return null/.test(
+    source,
+  );
+
+const findSilentGates = (files: ISourceFile[]): string[] =>
+  files.filter(({ source }) => isSilentGate(source)).map(({ name }) => name);
+
+/** Lists that a form does not choose from, and what they are for. */
+const NOT_CHOICES: Record<string, string> = {
+  'accounting-policy/use-policy-year-editor.ts': 'names a regulation of a choice not saved yet',
+  'cash-flow-mapping/components/cash-flow-mapping-filters.tsx': 'a filter of the page',
+  'default-account/components/default-account-filters.tsx': 'a filter of the page',
+  'expense-item/components/expense-item-detail-screen.tsx': 'names the group on the page',
+  'sample-entry/hooks.ts': 'its query goes through useKeptRead in the form',
+  'voucher-type/components/voucher-type-screen.tsx': 'counts the companies on the page',
+};
+
+/** `.data ?? []` of a query as it is: a list that failed looks like one with nothing in it. */
+const hasSilentChoices = (source: string): boolean => {
+  const names = findQueryNames(source).join('|');
+  const isInline = /\buse\w+(?:Query|Choices)\([^;]*\)\.data(?:\?\.\w+)? \?\? \[\]/.test(source);
+  const isNamed =
+    names !== '' && new RegExp(`\\b(?:${names})\\.data(?:\\?\\.\\w+)? \\?\\? \\[\\]`).test(source);
+  return isInline || isNamed || source.includes('(query.data ?? [])');
+};
+
+const findSilentChoices = (files: ISourceFile[]): string[] =>
+  files.filter(({ source }) => hasSilentChoices(source)).map(({ name }) => name);
+
+/** Given up on in a field only: no check across fields waits there, and the others are told. */
+const GIVES_UP = [
+  'cash-flow-mapping/schemas.ts',
+  'default-account/schemas.ts',
+  'report-line/schemas.ts',
+];
+
+/** `z.NEVER`: a field given up on stops the checks across fields, told one "Lưu" late. */
+const findGivenUpFields = (files: ISourceFile[]): string[] =>
+  files.filter(({ source }) => /\bz\.NEVER\b/.test(source)).map(({ name }) => name);
+
+/** Boxes that cut on their own terms, and say so under them. */
+const CUTS_APART = [
+  // The number takes digits only: it counts the cut itself (issue #7).
+  'account/components/account-text-fields.tsx',
+  // Boxes of several lines, with a note of their own.
+  'approval/components/approval-text-field.tsx',
+  'fiscal-year/components/period-reason-field.tsx',
+];
+
+/** The opening tags of the plain boxes: those that cut a paste without a word. */
+const findPlainBoxes = (source: string): string[] =>
+  source.match(/<(?:Input|NumberInput|input|textarea)\s[^]*?\n?\s*\/>/g) ?? [];
+
+/** A box with a limit that is neither `LimitedInput` nor told of a cut by `usePasteCut`. */
+const findSilentCuts = (files: ISourceFile[]): string[] =>
+  files
+    .filter(({ source }) =>
+      findPlainBoxes(source).some((box) => /\bmaxLength=/.test(box) && !/\bonPaste=/.test(box)),
+    )
+    .map(({ name }) => name);
+
+/** The dialog of a screen in a state of its own: a late answer would close the one open by then. */
+const findOwnDialogs = (files: ISourceFile[]): string[] =>
+  files
+    .filter(({ source }) =>
+      /const \[(?!is)\w*(?:[dD]ialog|[eE]dit(?:ing|ed)|open)\w*, set\w+\] = useState\b/.test(
+        source,
+      ),
+    )
+    .map(({ name }) => name);
+
+/** Files that close a dialog themselves, with no answer of a write in sight. */
+const CLOSES_APART: Record<string, string> = {
+  'account/components/account-row-actions.tsx':
+    'as the user closes a form: lets go of the account held for it',
+  'accounting-policy/use-policy-year-editor.ts': 'a choice of a year not applied is only a draft',
+  'sample-entry/use-sample-entry-actions.ts': 'as "Dùng lại" or "Xóa" is pressed in the detail',
+};
+
+/** `close()` in the code of a screen: given to a dialog as `onClose`, it is never called there. */
+const findOwnCloses = (files: ISourceFile[]): string[] =>
+  files
+    .filter(
+      ({ source }) =>
+        /\buseOpenDialog<|\buse\w+Actions\(/.test(source) && /\b(?:\w+\.)?close\(\)/.test(source),
+    )
+    .map(({ name }) => name);
+
+/** Screens whose hook holds a request of a dialog, and why it knows its dialog all the same. */
+const HOLDS_WRITES: Record<string, string> = {
+  'accounting-policy/use-policy-year-editor.ts': 'starts afresh (`reset`) as a dialog opens',
+};
+
+/**
+ * A request kept beside `useOpenDialog`, not in the dialog that sends it: its answer reads the
+ * dialog open by then as its own. "Dùng lại" has no dialog and asks `isClear`.
+ */
+const findHeldWrites = (files: ISourceFile[]): string[] =>
+  files
+    .filter(
+      ({ source }) =>
+        source.includes('useOpenDialog<') &&
+        [...source.matchAll(/= use\w*Mutation\([^]*?\n {2}\S[^\n]*/g)].some(([call]) =>
+          /\b(?:finish\w*|done)\(/.test(call),
+        ),
+    )
+    .map(({ name }) => name);
+
 const findOwnBlockers = (files: ISourceFile[]): string[] =>
   files.filter(({ source }) => /\buseBlocker\(/.test(source)).map(({ name }) => name);
 
@@ -148,6 +256,62 @@ describe('the source of FIN-02 (US-01 R48)', () => {
 
   it('decides what a failed read shows in one place, useKeptRead', () => {
     expect(findOwnReadRules(files).toSorted()).toEqual(Object.keys(READS_APART).toSorted());
+  });
+
+  it('US-01 R94 answers the press that opens a dialog before its reads are back', () => {
+    expect(findSilentGates(files)).toEqual([]);
+  });
+
+  it('US-01 R94 has every dialog that reads before it opens in the table of FIN02_OPENERS', () => {
+    const tested = new Set(FIN02_OPENERS.flatMap((opener) => opener.files));
+    const gates = files.filter(({ source }) => source.includes('<ReadGateDialog'));
+    expect(gates.map(({ name }) => name).filter((name) => !tested.has(name))).toEqual([]);
+  });
+
+  it('US-01 R94 says it when a list of a form could not be read, through ChoiceReadNotice', () => {
+    expect(findSilentChoices(files).toSorted()).toEqual(Object.keys(NOT_CHOICES).toSorted());
+  });
+
+  it('US-01 R94 has every form with such a list in the table of FIN02_CHOICES', () => {
+    const tested = new Set(FIN02_CHOICES.flatMap((row) => row.files));
+    const lists = files
+      .filter(({ source }) => source.includes('<ChoiceReadNotice'))
+      .map(({ name }) => name);
+    // "Thử tra" is a panel of the page: `cash-flow-mappings-page.test.tsx`.
+    const panel = 'cash-flow-mapping/components/cash-flow-lookup-panel.tsx';
+    const own = 'approval/components/read-failure.tsx';
+    expect(lists.filter((name) => ![panel, own].includes(name) && !tested.has(name))).toEqual([]);
+  });
+
+  it('US-01 R94 checks a field by refining it, so that every sentence comes at once', () => {
+    expect(findGivenUpFields(files)).toEqual(GIVES_UP);
+  });
+
+  it('US-01 R94 says it when a box cuts a long paste', () => {
+    expect(findSilentCuts(files).filter((name) => !CUTS_APART.includes(name))).toEqual([]);
+  });
+
+  it('US-01 R94 keeps the dialog of a screen in useOpenDialog', () => {
+    expect(findOwnDialogs(files)).toEqual([]);
+  });
+
+  it('US-01 R94 has every such screen in the table of FIN02_DIALOG_SCREENS', () => {
+    // Its dialogs are questions, with no form: tests of their own in `fin02-late-saves.test.tsx`.
+    const questions = [
+      'fiscal-year/components/accounting-period-screen.tsx',
+      'voucher-type/use-voucher-type-list-actions.ts',
+    ];
+    const tested = new Set([...questions, ...FIN02_DIALOG_SCREENS.flatMap((row) => row.files)]);
+    const screens = files.filter(({ source }) => /\buseOpenDialog</.test(source));
+    expect(screens.map(({ name }) => name).filter((name) => !tested.has(name))).toEqual([]);
+  });
+
+  it('US-01 R94 never closes a dialog but through finish once a write is answered', () => {
+    expect(findOwnCloses(files).toSorted()).toEqual(Object.keys(CLOSES_APART).toSorted());
+  });
+
+  it('US-01 R94 leaves the request of a dialog in that dialog', () => {
+    expect(findHeldWrites(files).toSorted()).toEqual(Object.keys(HOLDS_WRITES).toSorted());
   });
 });
 
@@ -184,6 +348,56 @@ describe('the checks themselves', () => {
   it('leave the failure of a write alone', () => {
     const source = 'const save = useCreateCurrencyMutation(onSaved);\nif (save.error) return null;';
     expect(findOwnReadRules(file(source))).toEqual([]);
+  });
+
+  it.each([
+    'const { data, failure } = useKeptRead(useRowsQuery());\nif (!failure) return null;\n<RowDialog />',
+    'const rows = useRowsQuery();\nif (!rows.data || !other) return null;\n<Dialog open>',
+    'const { data, isPending } = useRowsQuery();\nif (isPending) {\n  return null;\n}\n<Dialog>',
+  ])('name a dialog that is silent while it reads: %s', (source) => {
+    expect(findSilentGates(file(source))).toEqual(['new.tsx']);
+  });
+
+  it.each([
+    'const rows = useRowListQuery().data ?? [];',
+    'const rows = useRowListQuery();\n(rows.data ?? []).map(toOption)',
+    'const people = useOptionsQuery();\n(people.data?.managers ?? []).map(toOption)',
+  ])('name a list that is empty when its read failed: %s', (source) => {
+    expect(findSilentChoices(file(source))).toEqual(['new.tsx']);
+  });
+
+  it('name a schema that gives up on a field', () => {
+    expect(findGivenUpFields(file('if (!value) return z.NEVER;'))).toEqual(['new.tsx']);
+  });
+
+  it('name a box that cuts a paste without a word', () => {
+    const box = '<Input\n  id="code"\n  maxLength={30}\n  onChange={(event) => set(event)}\n/>';
+    expect(findSilentCuts(file(box))).toEqual(['new.tsx']);
+    expect(findSilentCuts(file(box.replace('<Input', '<LimitedInput')))).toEqual([]);
+    expect(findSilentCuts(file('<Input readOnly />\n<LimitedInput maxLength={3} />'))).toEqual([]);
+  });
+
+  it.each([
+    'const [dialog, setDialog] = useState<TDialog | null>(null);',
+    'const [editedRow, setEditedRow] = useState<IRow | null>(null);',
+  ])('name a screen that keeps its dialog itself: %s', (source) => {
+    expect(findOwnDialogs(file(source))).toEqual(['new.tsx']);
+  });
+
+  it('name a screen that closes a dialog on its own', () => {
+    const source =
+      'const actions = useRowActions(tell);\n<Dialogs onEdited={() => { actions.close(); }} />';
+    expect(findOwnCloses(file(source))).toEqual(['new.tsx']);
+    expect(findOwnCloses(file(source.replace('close()', 'finishEdit()')))).toEqual([]);
+  });
+
+  it('name a screen that holds the request of a dialog', () => {
+    const hold = (body: string): ISourceFile[] =>
+      file(
+        `const opened = useOpenDialog<TDialog>();\n  const remove = useDeleteRowMutation(() => {\n    ${body}\n  });\n`,
+      );
+    expect(findHeldWrites(hold('if (opened.finish()) select(next);'))).toEqual(['new.tsx']);
+    expect(findHeldWrites(hold('if (opened.isClear()) select(next);'))).toEqual([]);
   });
 
   it('name a blocker of a page', () => {

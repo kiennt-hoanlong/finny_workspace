@@ -1,11 +1,9 @@
-import { useState } from 'react';
-
 import { EAuditModule, EPermissionAction, filterMisaAccounts } from '@finny/shared';
 import { useTranslation } from 'react-i18next';
 
 import { useWritePermission } from '@/features/access';
 import { ReadFailure } from '@/features/approval';
-import { isApiError, isConnectionLost, useKeptRead } from '@/lib';
+import { isApiError, isConnectionLost, useKeptRead, useOpenDialog } from '@/lib';
 import { Button, Callout, Card, cn, useToast } from '@mindra-ui';
 
 import { useMisaAccountListQuery, useMisaAccountPageParams } from '../hooks';
@@ -43,7 +41,7 @@ const MisaAccountListView = ({ lookup }: { lookup: IMisaAccount[] }) => {
   const { showToast } = useToast();
   const params = useMisaAccountPageParams();
   const { filter, selectedId, sort, direction } = params;
-  const [editedRow, setEditedRow] = useState<IMisaAccount | null>(null);
+  const { dialog: editedRow, open, close, finish } = useOpenDialog<IMisaAccount>();
   const canUpdate = useWritePermission(Fin02, EPermissionAction.Update);
   const canExport = useWritePermission(Fin02, EPermissionAction.Export);
   const sortRows = (rows: readonly IMisaAccount[]) => sortMisaAccounts(rows, sort, direction);
@@ -53,9 +51,9 @@ const MisaAccountListView = ({ lookup }: { lookup: IMisaAccount[] }) => {
   const missing = countMissing(lookup);
 
   const handleSaved: TMisaAccountSaved = (saved, freshLookup) => {
-    setEditedRow(null);
     showToast(t('notice.saved', { code: saved.code, finny: saved.finnyAccount?.code }));
-    params.select(findRowAfterEdit(rows, filterMisaAccounts(freshLookup, filter), saved.id));
+    if (finish())
+      params.select(findRowAfterEdit(rows, filterMisaAccounts(freshLookup, filter), saved.id));
   };
 
   return (
@@ -82,7 +80,7 @@ const MisaAccountListView = ({ lookup }: { lookup: IMisaAccount[] }) => {
           <div className={styles.tableScroll}>
             <MisaAccountTable
               direction={direction}
-              onEdit={canUpdate ? setEditedRow : undefined}
+              onEdit={canUpdate ? open : undefined}
               onSort={params.sortBy}
               rows={getMisaAccountPage(rows, page)}
               selectedId={selectedId}
@@ -95,11 +93,7 @@ const MisaAccountListView = ({ lookup }: { lookup: IMisaAccount[] }) => {
         <MisaAccountPagination onPageChange={params.setPage} page={page} total={rows.length} />
       </Card>
       {editedRow ? (
-        <MisaAccountEditDialog
-          onClose={() => setEditedRow(null)}
-          onSaved={handleSaved}
-          row={editedRow}
-        />
+        <MisaAccountEditDialog onClose={close} onSaved={handleSaved} row={editedRow} />
       ) : null}
     </div>
   );

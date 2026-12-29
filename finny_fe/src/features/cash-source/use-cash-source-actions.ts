@@ -4,7 +4,7 @@ import { EApprovalRequestKind } from '@finny/shared';
 import { useTranslation } from 'react-i18next';
 
 import { useWithdrawApprovalMutation } from '@/features/approval';
-import { getNoSaveErrorText } from '@/lib';
+import { getNoSaveErrorText, useOpenDialog } from '@/lib';
 import { useToast } from '@mindra-ui';
 
 import { findRestartRefusal, getRowAfterRemoval } from './cash-source-view';
@@ -40,13 +40,12 @@ export const useCashSourceActions = (rows: ICashSource[]) => {
   const errorText = useCashSourceErrorText();
   const refresh = useRefreshCashSources();
   const { select } = useSelectedCashSource();
-  const [dialog, setDialog] = useState<TCashSourceDialog | null>(null);
+  const opened = useOpenDialog<TCashSourceDialog>();
   const [withdrawing, setWithdrawing] = useState<ICashSource | null>(null);
 
   const finish = (key: string, code: string, selectedId: string | null): void => {
-    setDialog(null);
     showToast(t(key, { code }));
-    select(selectedId);
+    if (opened.finish()) select(selectedId);
   };
   const withdraw = useWithdrawApprovalMutation((request) => {
     const source = withdrawing;
@@ -55,7 +54,8 @@ export const useCashSourceActions = (rows: ICashSource[]) => {
       // A creation withdrawn takes the source off the list (QT-59 j, QT-93 b).
       const isGone = request.kind === EApprovalRequestKind.CashSourceCreate;
       const selected = isGone ? getRowAfterRemoval(rows, source.id) : source.id;
-      finish(`notice.withdrawn.${request.kind}`, source.code, selected);
+      showToast(t(`notice.withdrawn.${request.kind}`, { code: source.code }));
+      if (opened.isClear()) select(selected);
     });
   });
 
@@ -85,7 +85,10 @@ export const useCashSourceActions = (rows: ICashSource[]) => {
     // Ngừng dùng 3a: only the books know what is left. The backend checks again when it is sent.
     if (action === 'deactivate') {
       check.mutate(source.id, {
-        onSuccess: () => setDialog({ kind: action, source }),
+        // Another dialog was opened while the books were asked: it stays.
+        onSuccess: () => {
+          if (opened.isClear()) opened.open({ kind: action, source });
+        },
         onError: (error) => showToast(getNoSaveErrorText(error, tCommon, errorText), 'destructive'),
       });
       return;
@@ -95,13 +98,13 @@ export const useCashSourceActions = (rows: ICashSource[]) => {
       showToast(refusal, 'destructive');
       return;
     }
-    setDialog({ kind: action === 'changeCustodian' ? 'custodian' : action, source });
+    opened.open({ kind: action === 'changeCustodian' ? 'custodian' : action, source });
   };
 
   return {
-    dialog,
-    open: setDialog,
-    close: () => setDialog(null),
+    dialog: opened.dialog,
+    open: opened.open,
+    close: opened.close,
     finish,
     handleAction,
     isBusy: withdraw.isPending || check.isPending,

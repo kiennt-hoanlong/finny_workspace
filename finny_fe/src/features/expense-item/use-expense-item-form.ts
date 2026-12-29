@@ -7,6 +7,7 @@ import { EMPTY_EXPENSE_FORM, makeExpenseItemFormSchema } from './schemas';
 
 import type { IExpenseItem, ISaveExpenseItemInput } from '@finny/shared';
 
+import type { IAccountChoice } from './expense-item-view';
 import type { IExpenseDocumentFormValues, IExpenseItemFormValues } from './schemas';
 
 /** A new row of Bảng 4.8b: required, on submission, at `sortOrder`. */
@@ -44,12 +45,17 @@ export const toExpenseItemFormValues = (
 
 /**
  * The form of "Thêm hạng mục" and "Sửa", checked by Bảng 4.8a, 4.8b before anything is sent.
- * `hasNewDocument` opens it with an empty document row, for "Thêm hồ sơ" of the item's page.
+ * `accounts` may load after the form opened: the check reads the last ones. `hasNewDocument` opens
+ * it with an empty document row, for "Thêm hồ sơ" of the item's page.
  */
-export const useExpenseItemForm = (item: IExpenseItem | null, hasNewDocument = false) => {
+export const useExpenseItemForm = (
+  item: IExpenseItem | null,
+  accounts: readonly IAccountChoice[],
+  hasNewDocument = false,
+) => {
   const values = toExpenseItemFormValues(item);
   return useForm<IExpenseItemFormValues, unknown, ISaveExpenseItemInput>({
-    resolver: zodResolver(makeExpenseItemFormSchema(item)),
+    resolver: zodResolver(makeExpenseItemFormSchema(item, accounts)),
     defaultValues: hasNewDocument
       ? {
           ...values,

@@ -1,4 +1,4 @@
-Last run: 2026-12-28 (rà soát 28/12/2026: hai người cùng sửa tham số, lựa chọn, case mới H68 đến H89, E60 đến E76, R71 đến R79; ô ngày không hợp lệ, case mới R80; tham số kiểm soát và xác nhận của Tổng giám đốc, case mới H90 đến H100, E77 đến E91, R81 đến R104). Trước đó: 2026-12-28 (giữ dữ liệu đang nhập 28/12/2026: case mới H67, E57, E58, E59). Trước đó: 2026-12-28 (sửa lỗi rà soát 28/12/2026: case mới H66, E56). Trước đó: 2026-12-24 (TASK-1247 phần 2: case mới H63, H64, H65, E53, E54, E55, R66, R67, R68, R69, R70; chạy lại H02, H07, H10, H11, E05, R01, R09, R28, R47, R60). Trước đó: 2026-12-23 (TASK-1247: case mới H61, H62, R63, R64, R65; chạy lại H06, R23). Trước đó: 2026-12-18
+Last run: 2026-12-28 (báo mọi ô sai cùng lúc: case mới R111, R112; chạy lại R07). Trước đó: 2026-12-28 (biểu mẫu báo đủ lỗi 28/12/2026: case mới E92, R113). Trước đó: 2026-12-28 (rà soát 28/12/2026: hai người cùng sửa tham số, lựa chọn, case mới H68 đến H89, E60 đến E76, R71 đến R79; ô ngày không hợp lệ, case mới R80; tham số kiểm soát và xác nhận của Tổng giám đốc, case mới H90 đến H100, E77 đến E91, R81 đến R104). Trước đó: 2026-12-28 (giữ dữ liệu đang nhập 28/12/2026: case mới H67, E57, E58, E59). Trước đó: 2026-12-28 (sửa lỗi rà soát 28/12/2026: case mới H66, E56). Trước đó: 2026-12-24 (TASK-1247 phần 2: case mới H63, H64, H65, E53, E54, E55, R66, R67, R68, R69, R70; chạy lại H02, H07, H10, H11, E05, R01, R09, R28, R47, R60). Trước đó: 2026-12-23 (TASK-1247: case mới H61, H62, R63, R64, R65; chạy lại H06, R23). Trước đó: 2026-12-18
 Last synced: 2026-12-28
 
 <!-- Mode: Mixed (Browser cho màn hình, Integration cho lệnh gửi thẳng, đồng thời, hàm đọc cho phân hệ khác và việc chạy theo lịch) -->
@@ -101,7 +101,7 @@ Dữ liệu của R80 (rà soát 28/12/2026): Kế toán trưởng ở Hoàn Lon
 | Điểm vào | API; màn Chính sách kế toán; chi tiết yêu cầu; danh sách nguồn tiền; trình duyệt thật (rà soát 28/12/2026) | 5/5 | R93, H91, H96, H100; US-03 H121 |
 | Mốc thời gian, phụ thuộc bên ngoài, danh sách phân trang | không có trong phạm vi (rà soát 28/12/2026) | — | — |
 | Ngoài phạm vi | MSG-CHUNG-10: tham số, lựa chọn của Tổng giám đốc, lựa chọn chính sách không có thao tác xóa; hộp gửi Tổng giám đốc giữ 500 ký tự; yêu cầu của pháp nhân khác pháp nhân đang làm việc (rà soát 28/12/2026) | — | Xem Ghi chú kết quả |
-| Rà soát 28/12/2026 | Dữ liệu cũ sau thao tác: nhãn Chờ xác nhận của tham số sau khi Tổng giám đốc từ chối; lựa chọn đang sửa dở khi đọc lại năm bị lỗi | 2/2 | H66, E56 |
+| Rà soát 28/12/2026 | Dữ liệu cũ sau thao tác: nhãn Chờ xác nhận của tham số sau khi Tổng giám đốc xác nhận hoặc từ chối; lựa chọn đang sửa dở khi đọc lại năm bị lỗi | 2/2 | H66, E56 |
 | Rà soát 28/12/2026 | Ô Ngày ban hành, Áp dụng từ của quy chế gõ ngày không có thật; phần chung ở US-02 | 1/1 | R80 |
 
 | ID  | Nhánh | Điều kiện và thao tác | Kết quả mong đợi | Kết quả | Ảnh |
@@ -177,7 +177,7 @@ Dữ liệu của R80 (rà soát 28/12/2026): Kế toán trưởng ở Hoàn Lon
 | R04 | Quy chế 3e | Áp dụng từ trước ngày ban hành một ngày | Không lưu, câu 3e | PASS | artifacts/R04-buoc-1-ap-dung-truoc-ngay-ban-hanh.png |
 | R05 | Quy chế 3f | Chọn tệp lớn hơn 20 MB, bấm Lưu | Câu 3f nêu tên tệp; tệp không được nhận; quy chế không lưu; biểu mẫu giữ mở cùng dữ liệu | PASS | artifacts/R05-buoc-1-tep-qua-lon.png, artifacts/R05-buoc-3-bam-luu-khong-luu.png |
 | R06 | Quy chế 3g | Kho tệp trả lỗi khi lưu tệp hợp lệ | Câu 3g; không có dòng quy chế, không có dòng tệp mồ côi; biểu mẫu giữ mở cùng dữ liệu | PENDING | |
-| R07 | Biên, phân vùng | Số văn bản 51 ký tự; lần khác Số văn bản chỉ có khoảng trắng; lần khác Nội dung chỉ có khoảng trắng | Không lưu: quá dài theo câu quy ước chung, hai lần còn lại câu 3c | PASS | artifacts/R07-buoc-1-so-van-ban-51-ky-tu.png |
+| R07 | Biên, phân vùng | Số văn bản 51 ký tự; lần khác Số văn bản chỉ có khoảng trắng; lần khác Nội dung chỉ có khoảng trắng | Ô không nhận ký tự thứ 51 (dán dài hơn: R112); hai lần còn lại không lưu, câu 3c | PASS | artifacts/R07-buoc-1-so-van-ban-51-ky-tu.png |
 | R08 | Quy chế 3b | Quy chế đang được một lựa chọn dẫn chiếu; KTT bấm Xóa | Không có hộp hỏi xóa; câu 3b; quy chế còn nguyên | PASS | artifacts/R08-buoc-1-khong-xoa-duoc.png |
 | R09 | Issue #27 | Quy chế chỉ là căn cứ bỏ khóa của 4132; KTT bấm Xóa | Không xóa; câu của issue #27 nêu số văn bản và 4132 | PASS | artifacts/R09-buoc-1-khong-xoa-can-cu-bo-khoa.png |
 | R10 | QT-93 h | API: sửa số văn bản, chủ đề, ngày áp dụng của quy chế đang được dẫn chiếu | Không lưu, câu mục đã bị khóa của QT-93 h | PENDING | |
@@ -338,6 +338,10 @@ Dữ liệu của R80 (rà soát 28/12/2026): Kế toán trưởng ở Hoàn Lon
 | R102 | 2.3 dòng 9, MSG-CHUNG-21 (rà soát 28/12/2026) | e2e. Gửi thẳng lý do 1.001 ký tự ở lệnh sửa lựa chọn chính sách và ở Áp dụng cho năm | 400, `POLICY_REASON_TOO_LONG` ở ô `reason`; lựa chọn, nhật ký không đổi | PASS (test tự động, 28/12/2026) |  |
 | R103 | 2.3 dòng 9, MSG-CHUNG-21 (rà soát 28/12/2026) | Test frontend. Máy chủ trả `CONTROL_REASON_TOO_LONG` cho hộp Sửa tham số | Dưới ô Lý do là "Lý do tối đa 1.000 ký tự. Hãy rút gọn", chỉ một câu báo | PASS (test tự động, 28/12/2026) |  |
 | R104 | 2.3 dòng 9, MSG-CHUNG-21 (rà soát 28/12/2026) | Test frontend. Máy chủ trả `POLICY_REASON_TOO_LONG` ở ô `reason` cho hộp lựa chọn chính sách | Như R103 | PASS (test tự động, 28/12/2026) |  |
+| E92 | Xóa muộn (biểu mẫu báo đủ lỗi 28/12/2026) | Quy chế: Xóa A khi máy chủ chậm, Esc, rồi mở hộp Xóa B; lần khác mở Thêm quy chế và gõ. Cách kiểm: Test (`fin02-late-saves.test.tsx`) | Câu báo nêu đúng A; hộp Xóa B hoặc biểu mẫu Thêm còn nguyên | PASS |  |
+| R113 | Xóa muộn (biểu mẫu báo đủ lỗi 28/12/2026) | Như E92 nhưng lần xóa A bị từ chối. Cách kiểm: Test (`fin02-late-saves.test.tsx`) | Hộp Xóa B không hiện lỗi của A | PASS |  |
+| R111 | Quy chế 3c, FIN-01 mục 6 dòng 8 (báo mọi ô sai cùng lúc, 28/12/2026) | Thêm quy chế, để trống mọi ô, Lưu. Cách kiểm: Trình duyệt + Test (`accounting-policies-page.test.tsx`) | Không lưu; năm ô bắt buộc cùng đỏ, mỗi ô một câu 3c | PASS | artifacts/R111-buoc-1-nam-o-trong.png |
+| R112 | Bảng 4.7a dòng 2, FIN-01 mục 6 dòng 8 (báo mọi ô sai cùng lúc, 28/12/2026) | Gõ 51 ký tự vào Số văn bản; xóa, rồi dán 60 ký tự. Cách kiểm: Trình duyệt + Test (`accounting-policies-page.test.tsx`) | Ô dừng ở 50 ký tự; sau khi dán hiện "Số văn bản tối đa 50 ký tự, phần thừa đã bị cắt. Hãy kiểm tra lại" | PASS | artifacts/R112-buoc-1-dan-bi-cat.png |
 
 ## Ảnh chụp
 
@@ -349,6 +353,7 @@ Dữ liệu của R80 (rà soát 28/12/2026): Kế toán trưởng ở Hoàn Lon
 
 ## Ghi chú kết quả
 
+- Biểu mẫu báo đủ lỗi 28/12/2026 (đặc tả FIN-02 mục 2.3 dòng 7, 8; FIN-01 mục 6 dòng 8, 17, 19 c, 19 g): kiểm bằng test. Mã lỗi trong báo cáo rà soát 28/12/2026: V2 hộp tự đọc trước khi mở, V9 danh sách chọn đọc lỗi, V20 một lần Lưu hiện mọi ô sai, V21 và T17 ô có độ dài tối đa.
 - Sửa lỗi rà soát 28/12/2026 (V12; H66, E56): H66 chạy với giá trị 18 và 17 thay cho 15. Trên trình duyệt: Chromium với backend và Postgres thật, không tải lại trang giữa các bước. "Trong 60 giây": màn đích vừa được xem chưa tới 60 giây (ô chọn của bút toán: 5 phút), là điều kiện để lỗi lộ ra. Ảnh `truoc-*` là bản chưa sửa.
 - R41: BYPASS. Đặc tả fb1f16c (Tham số 3a) ghi "Chưa nhập Lý do. Hãy nhập Lý do", thay câu "Chưa nhập lý do. Hãy nhập lý do đổi tham số"; thay bằng R63. Kết quả PASS ngày 18/12/2026 là theo chữ cũ.
 - R42: BYPASS. Như R41 với câu của hộp gửi ("Chưa nhập lý do. Hãy nhập lý do rồi gửi"); thay bằng R64. Hộp gửi đã ghi chữ mới từ trước, TASK-1247 không sửa code cho case này.
@@ -376,3 +381,4 @@ Dữ liệu của R80 (rà soát 28/12/2026): Kế toán trưởng ở Hoàn Lon
   - Đặc tả chưa nói, đang trình chủ dự án: lựa chọn xác nhận đổi khi hộp Sửa tham số đang mở thì từ chối và báo MSG-CHUNG-02 của lựa chọn đó (E77, E78); câu "Giá trị cũ vẫn giữ nguyên" hiện ở chi tiết yêu cầu bị từ chối, mọi người xem được yêu cầu đều thấy (H97); pháp nhân ngừng hoạt động thì ẩn nút Sửa của lựa chọn Tổng giám đốc với mọi người (R88, R89). Trả lời khác thì sửa code và case.
   - Chưa làm, có dòng ở "Việc để lại" của [index.md](../index.md): Mở bản ghi đích của yêu cầu thuộc pháp nhân khác pháp nhân đang làm việc mở màn của pháp nhân đang làm việc, nên tham số hiện là của pháp nhân khác và nguồn tiền không tìm thấy; Mở bản ghi đích của kỳ kế toán chỉ mở danh sách năm; rút đề nghị ở màn tham số và nguồn tiền không hỏi lại; dòng nhật ký lúc Tổng giám đốc xác nhận đổi tham số không có lý do.
   - Giới hạn giữ nguyên: hộp gửi Tổng giám đốc tối đa 500 ký tự (FIN-21 4.9 bước 2); MSG-CHUNG-10 không áp cho tham số, lựa chọn của Tổng giám đốc và lựa chọn chính sách vì không có thao tác xóa.
+- Báo mọi ô sai cùng lúc, 28/12/2026 (FIN-01 mục 6 dòng 8): chạy trên app dựng tại chỗ (Postgres 17, dữ liệu từ lệnh setup), Kế toán trưởng của Hoàn Long. Lỗi có sẵn, thấy khi kiểm trên app: ô Số văn bản nhận quá 50 ký tự, các ô sai của biểu mẫu quy chế chỉ có câu, viền không đỏ.

@@ -22,7 +22,11 @@ import type { IFiscalYearDetail, IUpdateFiscalYearInput } from '@finny/shared';
 
 const Y2025 = makeFiscalYear({ taxNoticeNo: '12/TB-HL' });
 
-type TRefusal = { code: string; mentions?: string[] } | null;
+type TRefusal = {
+  code: string;
+  mentions?: string[];
+  fieldErrors?: { field: string; code: string; mentions: string[] }[];
+} | null;
 
 /** Answers `PATCH /fiscal-years/:id` with the year as `after` leaves it, or with `refusal`. */
 const answerUpdate = (
@@ -249,6 +253,24 @@ describe('Sửa năm tài chính (FIN-02 UC 4.3 luồng sửa)', () => {
         'Năm tài chính 2025 không còn nối liền năm tài chính 2026. Hãy sửa ngày kết thúc',
       );
       expect(sentence.parentElement).toContainElement(field('Ngày kết thúc'));
+    });
+
+    it('US-02 H37, E41 shows the sentence of a date and of the issue date at once', async () => {
+      const { db } = await openEdit();
+      const [startDate, fsIssuedOn] = [
+        { field: 'startDate', code: EApiErrorCode.FiscalYearStartNotQuarter, mentions: [] },
+        { field: 'fsIssuedOn', code: EApiErrorCode.FsIssuedOnInvalid, mentions: [] },
+      ];
+      answerUpdate(db, {}, { code: startDate.code, fieldErrors: [startDate, fsIssuedOn] });
+      await retype('Ngày bắt đầu', '01/02/2025');
+      await retype('Ngày phát hành báo cáo tài chính năm', '01/01/2030');
+
+      await save();
+
+      await waitFor(() => expect(screen.getAllByRole('alert')).toHaveLength(2));
+      expect(field('Ngày bắt đầu')).toBeInvalid();
+      expect(field('Ngày phát hành báo cáo tài chính năm')).toBeInvalid();
+      expect(screen.getByRole('dialog')).toBeInTheDocument();
     });
 
     it('R15 shows 1b under the start date', async () => {

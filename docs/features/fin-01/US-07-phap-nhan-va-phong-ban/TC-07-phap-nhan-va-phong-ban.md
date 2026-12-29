@@ -1,4 +1,4 @@
-Last run: 2026-12-28 (rà soát 28/12/2026: ô ngày không hợp lệ, case mới E31). Trước đó: 2026-12-25 (H33 đến H35, E25 đến E28, R40, R41 của TASK-1358; các case khác chạy 2026-12-10)
+Last run: 2026-12-28 (rà soát 28/12/2026: ô ngày không hợp lệ, case mới E31). Trước đó: 2026-12-25 (H33 đến H35, E25 đến E28, R40, R41 của TASK-1358). Các case khác chạy 2026-12-10, trừ H36, H37, E29, E30 của PR #196 chạy 2026-12-28
 Last synced: 2026-12-28
 
 <!-- Mode: Mixed -->
@@ -139,6 +139,7 @@ TASK-1358, chạy 2026-12-25:
 Lần chạy 2026-12-25 (TASK-1358): 9 PASS, 0 FAIL. H33, H34, H35, R40 làm trên app thật; H33 dùng tài khoản quản trị viên, H34 dùng tài khoản Nhân sự và 46 mốc, H35 dùng một phòng ban thử. Người chỉ có quyền Xem, E25 đến E28 và R41 lấy từ test e2e và test frontend; các nhánh của bảng dùng chung (21 mốc, lỗi ở lần bấm Xem thêm) có test ở `features/record-history`.
 
 
+- H36, H37, E29, E30 (PR #196; cây phòng ban, cùng lỗi với cây tài khoản của FIN-02): chạy 28/12/2026 trên app dựng tại chỗ (Postgres 17, dữ liệu từ lệnh setup), Trưởng bộ phận nhân sự của Hoàn Long.
 - H06: chờ design. Dòng nhắc "chưa có kế toán trưởng" (4.6 bước 6) chỉ là một phần tử màn hình chưa được vẽ; không có gì để chạy.
 
 Lần chạy 2026-12-10 (database `finny_release`, dữ liệu `us07.*@mindra.vn`; HL, MDR được nạp mã số thuế, MDR tỷ lệ 92,00, cả hai có đánh dấu Được kiêm nhiệm). Trình duyệt 1728×931: H01, H03, H04, H07, H09, H10, H14 đến H16 (phần màn hình), H18 đến H28, H30 đến H32, E11, E14 đến E16, E20 đến E24, R01 đến R04, R09, R10, R13, R14, R16, R18 đến R21, R25, R27, R32, R33, R35, R38, R39. Còn lại, và phần máy chủ của các case trên, gọi HTTP thật. Ảnh ở `artifacts/`.

@@ -3,8 +3,8 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 
-import { ReadFailure } from '@/features/approval';
-import { hasErrorCode } from '@/lib';
+import { ReadGateDialog } from '@/features/approval';
+import { hasErrorCode, useKeptRead } from '@/lib';
 import {
   Button,
   Callout,
@@ -148,7 +148,7 @@ export const PeriodLockDialog = ({
 }: IPeriodLockDialogProps) => {
   const { t } = useTranslation('fiscalYear');
   const errorText = usePeriodErrorText('periodLock.failed');
-  const preview = usePeriodLockPreviewQuery(period.id);
+  const preview = useKeptRead(usePeriodLockPreviewQuery(period.id), { isKeptWhenRefused: true });
 
   if (preview.data) {
     return (
@@ -156,33 +156,20 @@ export const PeriodLockDialog = ({
         onClose={onClose}
         onFailed={onFailed}
         onLocked={onLocked}
+        onRecheck={preview.retry}
         period={period}
         preview={preview.data}
         year={year}
-        onRecheck={() => {
-          void preview.refetch();
-        }}
       />
     );
   }
-  if (!preview.error) return null;
   return (
-    <Dialog open onOpenChange={onClose}>
-      <DialogHeader>
-        <DialogTitle>{t('periodLock.title')}</DialogTitle>
-      </DialogHeader>
-      <ReadFailure
-        describeError={errorText}
-        error={preview.error}
-        onRetry={() => {
-          void preview.refetch();
-        }}
-      />
-      <DialogFooter>
-        <Button onClick={onClose} variant="outline">
-          {t('action.close')}
-        </Button>
-      </DialogFooter>
-    </Dialog>
+    <ReadGateDialog
+      closeLabel={t('action.close')}
+      describeError={errorText}
+      onClose={onClose}
+      reads={[preview]}
+      title={t('periodLock.title')}
+    />
   );
 };

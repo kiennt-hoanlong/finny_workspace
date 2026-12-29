@@ -1,8 +1,10 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm } from 'react-hook-form';
 
-import { accountCreateFormSchema, accountFormSchema } from './schemas';
+import { toAccountFormValues } from './account-view';
+import { accountCreateFormSchema, makeAccountEditFormSchema } from './schemas';
 
+import type { IAccountView } from '@finny/shared';
 import type { UseFormReturn } from 'react-hook-form';
 
 import type { TAccountCreateFormInput, TAccountFormInput, TAccountFormValues } from './schemas';
@@ -15,10 +17,10 @@ export const useAccountCreateForm = (defaultValues: TAccountFormValues) =>
   });
 
 /** "Sửa": filled with the account; the balance is read only, so not asked for. */
-export const useAccountEditForm = (defaultValues: TAccountFormValues) =>
+export const useAccountEditForm = (account: IAccountView) =>
   useForm<TAccountFormValues, unknown, TAccountFormInput>({
-    resolver: zodResolver(accountFormSchema),
-    defaultValues,
+    resolver: zodResolver(makeAccountEditFormSchema(account)),
+    defaultValues: toAccountFormValues(account),
   });
 
 /** Either form, as the fields read it. */

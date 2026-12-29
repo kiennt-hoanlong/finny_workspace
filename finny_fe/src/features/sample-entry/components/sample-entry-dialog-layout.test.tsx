@@ -18,10 +18,9 @@ const LinesOfEntry = () => {
   return (
     <SampleEntryLinesEditor
       accounts={[]}
+      checkedLineIds={new Set()}
       form={form}
       lineArray={lineArray}
-      saveError={null}
-      sent={null}
     />
   );
 };

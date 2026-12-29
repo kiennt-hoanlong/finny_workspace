@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { EApiErrorCode } from '@finny/shared';
 import { useMutation } from '@tanstack/react-query';
 
-import { ApiError, hasErrorCode, useUnsavedChanges } from '@/lib';
+import { ApiError, hasErrorCode, useOpenDialog, useUnsavedChanges } from '@/lib';
 
 import { applyPolicyYear, updatePolicyChoice } from './api';
 import { useRefreshAccountingPolicy, useRegulationOptionsQuery } from './hooks';
@@ -62,7 +62,7 @@ export const usePolicyYearEditor = (
   const refresh = useRefreshAccountingPolicy();
   const regulations = useRegulationOptionsQuery();
   const [drafts, setDrafts] = useState(NO_DRAFTS);
-  const [edited, setEdited] = useState<IEditedChoice | null>(null);
+  const { dialog: edited, open, close, finish } = useOpenDialog<IEditedChoice>();
   const [isLockTold, setIsLockTold] = useState(false);
   const isDirty = !isApplied && drafts.size > 0;
   useUnsavedChanges(isDirty);
@@ -82,7 +82,7 @@ export const usePolicyYearEditor = (
     mutationFn: saveChoice,
     onSuccess: async (_saved, { key }) => {
       await refresh();
-      setEdited(null);
+      finish();
       onSaved(key);
     },
     // 5b came while the dialog was open: every "Sửa" says so once it is closed.
@@ -107,10 +107,10 @@ export const usePolicyYearEditor = (
       setIsLockTold(isLocked);
       if (choice && !isLocked) {
         update.reset();
-        setEdited({ key, updatedAt: choice.updatedAt });
+        open({ key, updatedAt: choice.updatedAt });
       }
     },
-    cancel: () => setEdited(null),
+    cancel: close,
     save: (key: EAccountingPolicyKey, input: IPolicyChoiceInput) => {
       if (isApplied) {
         update.mutate({ fiscalYearId, key, updatedAt: edited?.updatedAt ?? null, input });
@@ -119,7 +119,7 @@ export const usePolicyYearEditor = (
       const suggested = data.choices.find((choice) => choice.key === key);
       if (suggested) setDrafts((current) => keepDraft(current, suggested, input));
       apply.reset();
-      setEdited(null);
+      close();
     },
   };
 };
