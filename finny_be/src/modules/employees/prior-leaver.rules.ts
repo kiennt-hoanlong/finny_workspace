@@ -1,14 +1,13 @@
 import {
   EApiErrorCode,
   EEmployeeStatus,
-  EMPLOYEE_CODE_PATTERN,
   EMPLOYEE_DATE_MIN_YEAR,
   FINNY_ADOPTION_DATE,
   IApiFieldError,
 } from '@finny/shared';
 import { Prisma } from '@prisma/client';
 import { fieldError } from '../../common/exceptions/fields-rejected';
-import { checkEmployeeFields, IEmployeeFieldsInput } from './employee.rules';
+import { checkCodeCharacters, checkEmployeeFields, IEmployeeFieldsInput } from './employee.rules';
 
 /** The form of a prior leaver: no account and no payroll account (QT-43.8 a). */
 export interface IPriorLeaverFieldsInput extends Omit<
@@ -46,12 +45,6 @@ const checkDateOrder = (
   !refused.some(({ field }) => field === 'hireDate' || field === 'resignationDate')
     ? [fieldError('resignationDate', EApiErrorCode.ResignationBeforeHire)]
     : [];
-
-/** 5b: the characters a code box takes; a blank code is a missing field (5a). */
-const checkCodeCharacters = (code: string): IApiFieldError[] =>
-  !code || EMPLOYEE_CODE_PATTERN.test(code)
-    ? []
-    : [fieldError('code', EApiErrorCode.EmployeeCodeInvalid)];
 
 /**
  * The record of someone who left before the group used Finny (UC 4.8, QT-43.8), every broken field

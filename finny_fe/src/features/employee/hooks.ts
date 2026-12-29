@@ -14,6 +14,7 @@ import {
   createEmployee,
   createPriorLeaver,
   deleteEmployee,
+  getEmployeeFormOptions,
   revealEmployeeField,
   saveRehire,
   saveResignation,
@@ -46,6 +47,15 @@ export const useEmployeePageQuery = () => {
 export const useEmployeeListActionsQuery = () => useQuery(employeeListActionsOptions);
 
 export const useEmployeeFormOptionsQuery = () => useQuery(employeeFormOptionsOptions);
+
+/** The same, read at a click: a write of its own, which fails at once where a read would wait. */
+export const useReadFormOptionsMutation = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: getEmployeeFormOptions,
+    onSuccess: (options) => queryClient.setQueryData(employeeKeys.formOptions(), options),
+  });
+};
 
 export const useEmployeeQuery = (id: string) => useQuery(employeeDetailOptions(id));
 
