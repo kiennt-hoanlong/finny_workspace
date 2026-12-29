@@ -13,6 +13,7 @@ import {
   EJournalNoticeCode,
   EMissingAttachmentReason,
   EPermissionAction,
+  IJournalEntry,
   IJournalIssue,
 } from '@finny/shared';
 import { CompanyRole, Prisma } from '@prisma/client';
@@ -29,6 +30,7 @@ import {
   IJournalBooks,
   IJournalCatalogues,
   journalApi,
+  lineOf,
   openJournalBooks,
   paymentLines,
   registerClerk,
@@ -224,6 +226,46 @@ describe('Journal entries: posting (e2e)', () => {
       EJournalEntryAction.Duplicate,
       EJournalEntryAction.Reverse,
       EJournalEntryAction.EditCashFlow,
+    ]);
+  });
+
+  it('keeps the indicator chosen on a draft with its money, however the mapping cuts it by then (QT-78)', async () => {
+    const { expense, vat, payable, bank } = books.accounts;
+    const { supplierPayments, otherPayments } = catalogues;
+    const lines = [
+      lineOf(expense, { debit: 10_000_000 }),
+      lineOf(vat, { debit: 1_000_000 }),
+      lineOf(payable, { debit: 5_000_000 }, { partnerId: books.partners.minhAn.id }),
+      lineOf(bank, { credit: 16_000_000 }, { fundSourceId: books.vietcombankId }),
+    ];
+    const cashFlowOverrides = [{ lineNo: 4, groupNo: 2, indicatorId: otherPayments.id }];
+    const draft = await createDraft(entryOf(books, lines, { cashFlowOverrides }));
+    const rowsOf = ({ cashFlowLines }: IJournalEntry) =>
+      cashFlowLines.map(({ groupNo, amount, indicator }) => [
+        groupNo,
+        amount,
+        indicator?.id ?? null,
+      ]);
+    expect(rowsOf(draft)).toEqual([
+      [1, 11_000_000, null],
+      [2, 5_000_000, otherPayments.id],
+    ]);
+    // The tax has a line of its own on B03 by the posting: the payment is the third group.
+    await app.prisma.cashFlowMapping.create({
+      data: {
+        direction: 'OUTFLOW',
+        contraAccountId: vat.id,
+        reportLineId: supplierPayments.id,
+      },
+    });
+
+    const reply = await api.post(draft.id, draft.version);
+
+    expect(reply.status).toBe(200);
+    expect(rowsOf(postedJournalEntrySchema.parse(reply.data).entry)).toEqual([
+      [1, 10_000_000, null],
+      [2, 1_000_000, supplierPayments.id],
+      [3, 5_000_000, otherPayments.id],
     ]);
   });
 

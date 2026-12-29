@@ -18,6 +18,7 @@ import {
   EMissingAttachmentReason,
   EPermissionAction,
   EStoredFilePurpose,
+  ICashFlowLine,
   IJournalEntry,
   IJournalEntryLineInput,
   JOURNAL_AMEND_REASON_MAX_LENGTH,
@@ -41,6 +42,7 @@ import {
   IJournalBooks,
   IJournalCatalogues,
   journalApi,
+  lineOf,
   openJournalBooks,
   paymentLines,
   registerClerk,
@@ -55,6 +57,7 @@ import {
   evidenceOf,
   reversalOf,
   reversedSchema,
+  sentLineOf,
 } from './support/journal-corrections';
 import {
   issuesRefusalSchema,
@@ -720,6 +723,99 @@ describe('Journal entries: corrections after posting (e2e)', () => {
       ]);
       // Sent again after an answer that never came: the split to make anew is still told.
       expect(again).toEqual(resized);
+    });
+
+    it('keeps what an accountant made of a cash line, whatever number its group has now (QT-78 g)', async () => {
+      const { payable, expense, bank } = books.accounts;
+      const { minhAn, songHong } = books.partners;
+      const { supplierPayments, otherPayments } = catalogues;
+      const entry = await postEntry([
+        lineOf(payable, { debit: 20_000_000 }, { partnerId: minhAn.id }),
+        lineOf(payable, { debit: 5_000_000 }, { partnerId: songHong.id }),
+        lineOf(expense, { debit: 1_000_000 }),
+        lineOf(bank, { credit: 26_000_000 }, { fundSourceId: books.vietcombankId }),
+      ]);
+      const [toMinhAn, toSongHong, fee] = entry.cashFlowLines;
+      const splitInto = async (line: ICashFlowLine | undefined, paid: number, left: number) => {
+        const reply = await app.api.post(`/cash-flow-lines/${line?.id ?? ''}/split`, {
+          ...as(),
+          body: {
+            current: [{ id: line?.id, version: line?.version }],
+            parts: [
+              {
+                classification: ECashFlowClassification.Classified,
+                indicatorId: supplierPayments.id,
+                amount: paid,
+              },
+              {
+                classification: ECashFlowClassification.Excluded,
+                indicatorId: null,
+                amount: left,
+              },
+            ],
+            reason: null,
+          },
+        });
+        expect(reply.status).toBe(200);
+      };
+      await splitInto(toMinhAn, 12_000_000, 8_000_000);
+      await splitInto(toSongHong, 3_000_000, 2_000_000);
+      const chosen = await app.api.patch(`/cash-flow-lines/${fee?.id ?? ''}`, {
+        ...as(),
+        body: {
+          classification: ECashFlowClassification.Classified,
+          indicatorId: otherPayments.id,
+          version: fee?.version,
+          reason: 'Phí chuyển tiền',
+        },
+      });
+      expect(chosen.status).toBe(200);
+      const amend = async (version: number, lines: IJournalEntryLineInput[]) => {
+        const reply = await g3.amend(entry.id, {
+          version,
+          reason: 'Xếp lại các dòng',
+          entry: amendedOf(entry, [], { lines }),
+        });
+        expect(reply.status).toBe(200);
+        return amendedSchema.parse(reply.data);
+      };
+      const rowsOf = ({ cashFlowLines }: IJournalEntry) =>
+        cashFlowLines.map(({ groupNo, partNo, amount, indicator, source }) => [
+          groupNo,
+          partNo,
+          amount,
+          indicator?.id ?? null,
+          source,
+        ]);
+      const { Accountant } = ECashFlowIndicatorSource;
+      const [first, second, third, last] = entry.lines.map(sentLineOf);
+      if (!first || !second || !third || !last) throw new Error('The entry has four lines');
+
+      // The fee first: each of the three groups has another number, two of them split.
+      const moved = await amend(entry.version, [third, first, second, last]);
+
+      expect(moved.notices).toEqual([]);
+      expect(rowsOf(moved.entry)).toEqual([
+        [1, 1, 1_000_000, otherPayments.id, Accountant],
+        [2, 1, 12_000_000, supplierPayments.id, Accountant],
+        [2, 2, 8_000_000, null, Accountant],
+        [3, 1, 3_000_000, supplierPayments.id, Accountant],
+        [3, 2, 2_000_000, null, Accountant],
+      ]);
+
+      // Without the first payment: its split is gone, the other one is not.
+      const left = await amend(moved.entry.version, [
+        third,
+        second,
+        { ...last, credit: 6_000_000 },
+      ]);
+
+      expect(left.notices).toEqual([{ code: EJournalNoticeCode.CashFlowSplitReset, lineNo: 3 }]);
+      expect(rowsOf(left.entry)).toEqual([
+        [1, 1, 1_000_000, otherPayments.id, Accountant],
+        [2, 1, 3_000_000, supplierPayments.id, Accountant],
+        [2, 2, 2_000_000, null, Accountant],
+      ]);
     });
 
     it('lets one of two amendments at once win; the other is stale', async () => {

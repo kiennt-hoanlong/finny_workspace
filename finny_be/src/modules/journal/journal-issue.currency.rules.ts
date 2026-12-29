@@ -8,6 +8,7 @@ import {
   TAccountCurrencyFields,
   takesForeignAmount,
 } from '@finny/shared';
+import { hasForeignAmount } from './journal-exchange-difference.rules';
 import { issueIf, TLineIssue } from './journal-issue.reference.rules';
 import { composeDimensionIssue } from './journal-issue.requirement.rules';
 
@@ -17,25 +18,11 @@ export interface ICurrencyIssueCheck {
   /** One currency for the whole entry ("Một loại tiền"). */
   entryCurrency: string;
   account: TAccountCurrencyFields;
-  /** The accounts of the other side of the line, each once (QT-16). */
-  contraAccountCodes: readonly string[];
+  /** `isRevaluationEntry` of the whole entry: a foreign amount of 0 is right on its lines (QT-15 h). */
+  isRevaluation: boolean;
   /** As it is saved: after `normalizeLine`. */
   line: Pick<IJournalEntryLineInput, 'debit' | 'credit' | 'foreignAmount' | 'rateType'>;
 }
-
-/** What the year-end revaluation of the foreign-currency items is posted against. */
-const REVALUATION_ACCOUNT = '4131';
-
-const hasForeignAmount = ({ line }: ICurrencyIssueCheck): boolean => Number(line.foreignAmount) > 0;
-
-/**
- * A line with a foreign amount of 0 against 4131 only moves the dong of a foreign-currency balance.
- * Against any other account a 0 is a foreign amount left out.
- */
-const isRevaluationLine = (check: ICurrencyIssueCheck): boolean =>
-  !hasForeignAmount(check) &&
-  check.contraAccountCodes.length > 0 &&
-  check.contraAccountCodes.every((code) => code.startsWith(REVALUATION_ACCOUNT));
 
 /** UC 4.2, 5d: money kept in a foreign currency moves in that currency. */
 const findDongEntryIssues = ({ account }: ICurrencyIssueCheck): TLineIssue[] =>
@@ -52,21 +39,19 @@ const findDongEntryIssues = ({ account }: ICurrencyIssueCheck): TLineIssue[] =>
  * refused by the side of the line.
  */
 export const findCurrencyIssues = (check: ICurrencyIssueCheck): TLineIssue[] => {
-  const { entryCurrency, account, line } = check;
+  const { entryCurrency, account, isRevaluation, line } = check;
   if (entryCurrency === ACCOUNTING_CURRENCY) {
     return findDongEntryIssues(check);
   }
-  if (!takesForeignAmount(account) || isRevaluationLine(check)) {
+  const isInCurrency = hasForeignAmount(line.foreignAmount);
+  if (!takesForeignAmount(account) || (isRevaluation && !isInCurrency)) {
     return [];
   }
   const { ForeignAmount, RateType } = EJournalLineDimension;
   return [
-    ...issueIf(
-      !hasForeignAmount(check),
-      composeDimensionIssue(ForeignAmount, 'foreignAmount', account.code),
-    ),
+    ...issueIf(!isInCurrency, composeDimensionIssue(ForeignAmount, 'foreignAmount', account.code)),
     // UC 4.2, 5a: not even a draft is saved, its rate cannot be worked out.
-    ...issueIf(hasForeignAmount(check) && line.debit === 0 && line.credit === 0, {
+    ...issueIf(isInCurrency && line.debit === 0 && line.credit === 0, {
       code: EJournalIssueCode.LineDongMissing,
       severity: ERROR,
       params: {

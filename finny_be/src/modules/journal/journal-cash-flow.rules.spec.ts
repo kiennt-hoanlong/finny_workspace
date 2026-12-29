@@ -4,6 +4,7 @@ import {
   ECashFlowIndicatorSource,
 } from '@finny/shared';
 import { Prisma } from '@prisma/client';
+import { cashFlowPart, savedCashLine, savedSplit } from '../../testing/cash-flow-group.fixtures';
 import {
   applyCashFlowChoices,
   groupCashFlowParts,
@@ -25,6 +26,7 @@ const line = (
   debit: side.debit ?? 0,
   credit: side.credit ?? 0,
   partnerId,
+  isDongAlone: false,
 });
 
 describe('movesSameMoney', () => {
@@ -36,6 +38,7 @@ describe('movesSameMoney', () => {
     accountId: 'acc-1121',
     debit: amount,
     credit: zero,
+    foreignAmount: new Prisma.Decimal(800),
     partnerId: null,
   };
   const credit = {
@@ -46,14 +49,14 @@ describe('movesSameMoney', () => {
     credit: amount,
     partnerId: 'minh-an',
   };
-  const entry = { templateId: null, lines: [debit, credit] };
+  const entry = { currencyCode: 'USD', templateId: null, lines: [debit, credit] };
 
   it('sees no change in what the cash lines are not made of', () => {
     const described = {
-      templateId: null,
+      ...entry,
       lines: [
         { ...debit, debit: new Prisma.Decimal('20000000.00'), description: 'Hoàn tiền' },
-        credit,
+        { ...credit, foreignAmount: new Prisma.Decimal('801.50') },
       ],
     };
     expect(movesSameMoney(entry, described)).toBe(true);
@@ -65,6 +68,7 @@ describe('movesSameMoney', () => {
     ['the account', { accountId: 'acc-1111' }],
     ['the partner', { partnerId: 'minh-an' }],
     ['the pair', { pairNo: 2 }],
+    ['whether dollars move', { foreignAmount: zero }],
     ['the line itself', { id: 'line-9' }],
   ])('sees a change of %s', (_case, change) => {
     expect(movesSameMoney(entry, { ...entry, lines: [{ ...debit, ...change }, credit] })).toBe(
@@ -72,7 +76,8 @@ describe('movesSameMoney', () => {
     );
   });
 
-  it('sees another template, a line more or less, another order', () => {
+  it('sees another currency or template, a line more or less, another order', () => {
+    expect(movesSameMoney(entry, { ...entry, currencyCode: 'VND' })).toBe(false);
     expect(movesSameMoney(entry, { ...entry, templateId: 'nv-052' })).toBe(false);
     expect(movesSameMoney(entry, { ...entry, lines: [debit] })).toBe(false);
     expect(movesSameMoney({ ...entry, lines: [debit] }, entry)).toBe(false);
@@ -148,6 +153,7 @@ describe('groupCashFlowParts (data-design 3.6 step 3)', () => {
     indicatorId,
     mappingRowId: null,
     mappingLabel: null,
+    isByCurrencyRule: false,
   });
 
   it('makes one cash line of the parts of one indicator (example of 3.6)', () => {
@@ -175,6 +181,97 @@ describe('groupCashFlowParts (data-design 3.6 step 3)', () => {
       [1, 10_000_000],
       [2, 1_000_000],
     ]);
+  });
+
+  describe('with groups kept from before (QT-78 g)', () => {
+    const { Accountant, Auto } = ECashFlowIndicatorSource;
+    const expense = cashFlowPart({
+      contraAccountId: 'acc-6427',
+      contraAccountCode: '6427',
+      contraPartnerId: null,
+      amount: 10_000_000,
+      indicatorId: 'b03-07',
+    });
+    const tax = {
+      ...expense,
+      contraLineNo: 2,
+      contraAccountId: 'acc-1331',
+      contraAccountCode: '1331',
+      amount: 1_000_000,
+    };
+    /** Both under b03-07 when it was saved. */
+    const saved = savedCashLine({ autoIndicatorId: 'b03-07', indicatorId: 'b03-07' });
+    const chosen = {
+      key: 'line-3:1',
+      parts: [{ ...saved, source: Accountant, indicatorId: '34' }],
+    };
+
+    it('keeps in one group what the mapping would cut in two by now', () => {
+      const parts = [{ ...expense, indicatorId: 'b03-21' }, tax];
+      const groups = groupCashFlowParts(parts, new Map(parts.map((part) => [part, chosen])));
+
+      expect(groups).toMatchObject([
+        {
+          groupNo: 1,
+          amount: 11_000_000,
+          contraAccountIds: ['acc-1331', 'acc-6427'],
+          source: Accountant,
+          indicatorId: '34',
+          // The mapping has no one answer for it: what it had stays.
+          auto: { classification: ECashFlowClassification.Classified, indicatorId: 'b03-07' },
+        },
+      ]);
+    });
+
+    it('keeps apart what the mapping would put together by now, each with its own', () => {
+      const groups = groupCashFlowParts([expense, tax], new Map([[tax, chosen]]));
+
+      expect(
+        groups.map(({ groupNo, source, indicatorId }) => [groupNo, source, indicatorId]),
+      ).toEqual([
+        [1, Auto, 'b03-07'],
+        [2, Accountant, '34'],
+      ]);
+    });
+
+    it('says what the mapping gives now, where it gives one indicator', () => {
+      const moved = { ...expense, indicatorId: 'b03-21' };
+      const auto = { classification: ECashFlowClassification.Classified, indicatorId: 'b03-21' };
+
+      // Chosen by hand, the group stays under what was chosen; else it goes where the mapping says.
+      expect(groupCashFlowParts([moved], new Map([[moved, chosen]]))).toMatchObject([
+        { auto, indicatorId: '34' },
+      ]);
+      const byMapping = { key: 'line-3:1', parts: [saved] };
+      expect(groupCashFlowParts([moved], new Map([[moved, byMapping]]))).toMatchObject([
+        { auto, indicatorId: 'b03-21', source: Auto },
+      ]);
+    });
+
+    it('is one group for each partner, though both go on with the same one', () => {
+      const parts = [
+        cashFlowPart({ contraPartnerId: 'song-hong', amount: 15_000_000 }),
+        cashFlowPart({ contraPartnerId: 'an-phat', contraLineNo: 2, amount: 5_000_000 }),
+      ];
+      const groups = groupCashFlowParts(parts, new Map(parts.map((part) => [part, chosen])));
+      expect(
+        groups.map(({ contraPartnerId, amount, indicatorId }) => [
+          contraPartnerId,
+          amount,
+          indicatorId,
+        ]),
+      ).toEqual([
+        ['song-hong', 15_000_000, '34'],
+        ['an-phat', 5_000_000, '34'],
+      ]);
+    });
+
+    it('hands on the parts of a split, whose indicators are theirs', () => {
+      const split = { key: 'line-3:1', parts: savedSplit([12_000_000, 8_000_000]) };
+      const part = cashFlowPart();
+      const [group] = groupCashFlowParts([part], new Map([[part, split]]));
+      expect(group).toMatchObject({ amount: 20_000_000, source: Accountant, kept: split });
+    });
   });
 
   it('keeps the indicator the author chose on a group still there (QT-79)', () => {

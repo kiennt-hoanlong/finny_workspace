@@ -29,6 +29,14 @@ const sumLeft = (lines: readonly IOpenLine[]): bigint => sumDong(lines.map(({ le
 export const shareOf = (amount: number, part: number, whole: bigint): number =>
   Number((BigInt(amount) * BigInt(part)) / whole);
 
+/** `amount` cut in proportion to `weights`, the odd dong on the last share. */
+export const cutInProportion = (amount: number, weights: readonly number[]): number[] => {
+  const whole = sumDong(weights);
+  const shares = weights.map((weight) => shareOf(amount, weight, whole));
+  const odd = amount - shares.reduce((total, share) => total + share, 0);
+  return shares.map((share, index) => (index === shares.length - 1 ? share + odd : share));
+};
+
 interface IShare {
   credit: IOpenLine;
   amount: number;

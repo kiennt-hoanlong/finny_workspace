@@ -22,6 +22,7 @@ import {
   totalOf,
 } from './journal-entry-draft.rules';
 import { journalEntryErrors } from './journal-entry.errors';
+import { movesDongAlone } from './journal-exchange-difference.rules';
 import { ISavedReferences } from './journal-issue.reference.rules';
 import { findDraftIssues, sortJournalIssues } from './journal-issue.rules';
 import { findTextIssues } from './journal-issue.text.rules';
@@ -163,15 +164,19 @@ export class JournalEntryCheckService {
 
   /** The lines as the cash lines read them. */
   toCashFlowSource(prepared: IPreparedEntry): ICashFlowSourceLine[] {
-    return prepared.lines.map((line) => ({
-      lineNo: line.lineNo,
-      pairNo: line.pairNo,
-      accountId: line.accountId,
-      accountCode: prepared.accounts.get(line.accountId)?.code ?? '',
-      debit: line.debit,
-      credit: line.credit,
-      partnerId: line.partnerId,
-    }));
+    return prepared.lines.map((line) => {
+      const account = prepared.accounts.get(line.accountId);
+      return {
+        lineNo: line.lineNo,
+        pairNo: line.pairNo,
+        accountId: line.accountId,
+        accountCode: account?.code ?? '',
+        debit: line.debit,
+        credit: line.credit,
+        partnerId: line.partnerId,
+        isDongAlone: movesDongAlone({ account, foreignAmount: line.foreignAmount }),
+      };
+    });
   }
 
   /**

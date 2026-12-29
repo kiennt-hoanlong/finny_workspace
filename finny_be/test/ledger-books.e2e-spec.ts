@@ -548,6 +548,68 @@ describe('Ledger books (e2e)', () => {
     });
   });
 
+  describe('QT-33: the balance of a year goes on into the next', () => {
+    const received = (amount: number): IJournalEntryLineInput[] => [
+      lineOf(books.accounts.bank, { debit: amount }, { fundSourceId: books.vietcombankId }),
+      lineOf(books.accounts.payable, { credit: amount }, { partnerId: books.partners.songHong.id }),
+    ];
+    /** Money received on the last day of 2026, which the system numbers nothing in. */
+    const receive = (documentNumber: string, amount: number): Promise<IJournalEntry> =>
+      post(received(amount), {
+        postingDate: '2026-12-31',
+        documentNumberSource: EDocumentNumberSource.Manual,
+        documentNumber,
+      });
+    /** What 112 opens `period` with, in its ledger and in the trial balance, in millions. */
+    const readOpenings = async (period: AccountingPeriod) => {
+      const { bank } = books.accounts;
+      const { openingBalance } = await readLedger(bank.id, periodsOf(period));
+      const { rows } = await readTrialBalance(periodsOf(period));
+      const row = rows.find(({ account }) => account.id === bank.id);
+      return [openingBalance?.amount, row?.openingDebit].map((amount) => (amount ?? 0) / MILLION);
+    };
+
+    it('S1 opens January with December, though not locked, and follows what is done there', async () => {
+      await receive('BC-1', 500 * MILLION);
+      expect(await readOpenings(books.january)).toEqual([500, 500]);
+
+      const late = await receive('BC-2', 10 * MILLION);
+      expect(await readOpenings(books.january)).toEqual([510, 510]);
+
+      await amend(late, received(12 * MILLION));
+      expect(await readOpenings(books.january)).toEqual([512, 512]);
+
+      const mistaken = await receive('BC-3', 30 * MILLION);
+      await cancel(mistaken);
+      expect(await readOpenings(books.january)).toEqual([512, 512]);
+      // The balance goes on by itself: three entries were made, and no other.
+      expect(await app.prisma.journalEntry.count()).toBe(3);
+    });
+
+    it('opens a year only opened afterwards with what the books held by then', async () => {
+      await receive('BC-1', 500 * MILLION);
+
+      const { periods } = await app.prisma.fiscalYear.create({
+        data: {
+          companyId: books.company.id,
+          year: 2028,
+          startDate: toDateColumn('2028-01-01'),
+          endDate: toDateColumn('2028-12-31'),
+          periods: {
+            create: {
+              number: 1,
+              startDate: toDateColumn('2028-01-01'),
+              endDate: toDateColumn('2028-01-31'),
+            },
+          },
+        },
+        select: { periods: true },
+      });
+
+      expect(await Promise.all(periods.map(readOpenings))).toEqual([[500, 500]]);
+    });
+  });
+
   describe('QT-73, Bảng 3.5: the side a balance stands on', () => {
     const TAX = { type: 'LIABILITY', balanceNature: 'BOTH' } as const;
     const PROFIT = { type: 'EQUITY', balanceNature: 'CREDIT' } as const;

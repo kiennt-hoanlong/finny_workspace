@@ -1,6 +1,7 @@
 import { JOURNAL_AMOUNT_MAX } from '@finny/shared';
 import {
   composeContraAccountText,
+  cutInProportion,
   IContraLine,
   IJournalPair,
   splitIntoPairs,
@@ -173,5 +174,23 @@ describe('composeContraAccountText (QT-16)', () => {
       '331',
       '1331',
     ]);
+  });
+});
+
+describe('cutInProportion', () => {
+  it.each([
+    ['one weight', 300_000, [25_000_000], [300_000]],
+    ['weights that divide it', 500_000, [15_000_000, 10_000_000], [300_000, 200_000]],
+    ['odd dong, which go to the last', 100, [1, 1, 1], [33, 33, 34]],
+    ['an amount above the weights', 900_000, [60_000, 40_000], [540_000, 360_000]],
+    ['no weight', 100, [], []],
+  ])('shares by %s', (_case, amount, weights, shares) => {
+    expect(cutInProportion(amount, weights)).toEqual(shares);
+  });
+
+  it('stays exact at the largest amount', () => {
+    const [first = 0, last = 0] = cutInProportion(JOURNAL_AMOUNT_MAX, [JOURNAL_AMOUNT_MAX, 1]);
+    expect(first + last).toBe(JOURNAL_AMOUNT_MAX);
+    expect(last).toBe(1);
   });
 });
