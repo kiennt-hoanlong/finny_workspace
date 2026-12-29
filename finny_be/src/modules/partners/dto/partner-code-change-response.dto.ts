@@ -83,6 +83,13 @@ export class PartnerCodeChangeViewerResponseDto implements IPartnerCodeChangeVie
       '(QT-24.2 d, QT-24.3 e).',
   })
   decidableRole!: TPartnerCodeChangeStepRole | null;
+
+  @ApiProperty({
+    description:
+      'The CEO step waits for another CEO: the caller would decide it, had they not approved the ' +
+      'chief accountant step (UC 4.10 4d).',
+  })
+  isKeptOffCeoStep!: boolean;
 }
 
 export class PartnerCodeChangeResponseDto implements IPartnerCodeChangeView {

@@ -275,6 +275,28 @@ const findDecidableRole = (
 };
 
 /**
+ * UC 4.10 4d: `viewerId` approved the chief accountant step, so the CEO step, theirs to decide by
+ * QT-24.2 b, waits for another CEO (QT-24.2 d).
+ */
+const isKeptOffCeoStep = (
+  facts: ICodeChangeFacts,
+  steps: readonly ICodeChangeStepState[],
+  viewerId: string,
+  deciders: ICodeChangeDeciders,
+): boolean => {
+  const isCeoStepWaiting = steps.some(({ role, status }) => role === Ceo && status === Waiting);
+  if (!isCeoStepWaiting || decisionOn(facts, ChiefAccountant)?.decidedById !== viewerId) {
+    return false;
+  }
+  // Whose turn it would be, had they not approved the step before.
+  const turnWithoutIt = findCeoTurn({ ...facts, decisions: [] }, deciders);
+  return (
+    turnWithoutIt.userIds.includes(viewerId) &&
+    !findCeoTurn(facts, deciders).userIds.includes(viewerId)
+  );
+};
+
+/**
  * What `viewerId` may do with the request now. Nothing while its company is inactive: every write
  * for that company is blocked (QT-24.2 g).
  */
@@ -289,6 +311,7 @@ export const findCodeChangeViewerRights = (
   return {
     canWithdraw: isOpen && viewerId === facts.submittedById,
     decidableRole: isOpen ? findDecidableRole(facts, steps, viewerId, deciders) : null,
+    isKeptOffCeoStep: isOpen && isKeptOffCeoStep(facts, steps, viewerId, deciders),
   };
 };
 

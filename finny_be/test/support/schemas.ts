@@ -387,6 +387,7 @@ export const partnerCodeChangeSchema = z.strictObject({
   viewer: z.strictObject({
     canWithdraw: z.boolean(),
     decidableRole: codeChangeStepRoleSchema.nullable(),
+    isKeptOffCeoStep: z.boolean(),
   }),
 }) satisfies z.ZodType<IPartnerCodeChange>;
 

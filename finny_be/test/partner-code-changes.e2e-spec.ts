@@ -307,7 +307,7 @@ describe('FIN-03 UC 4.10: partner code changes', () => {
 
     expect(afterChiefAccountant).toMatchObject({
       status: Pending,
-      viewer: { decidableRole: null },
+      viewer: { decidableRole: null, isKeptOffCeoStep: false },
     });
     expect(stepsOf(afterChiefAccountant)).toEqual([
       stepRow(ChiefAccountant, STEP_APPROVED),
@@ -379,7 +379,11 @@ describe('FIN-03 UC 4.10: partner code changes', () => {
       stepRow(ChiefAccountant, Skipped, 'HL', SubmitterHoldsRole),
       stepRow(Ceo, Waiting),
     ]);
-    expect(sent.viewer).toEqual({ canWithdraw: true, decidableRole: null });
+    expect(sent.viewer).toEqual({
+      canWithdraw: true,
+      decidableRole: null,
+      isKeptOffCeoStep: false,
+    });
     expect(decided(await approve(sent, Ceo, ceo))).toMatchObject({
       status: Approved,
       partner: { code: 'KH-ANPHAT' },
@@ -989,7 +993,11 @@ describe('FIN-03 UC 4.10: partner code changes', () => {
         stepRow(Ceo, Waiting, 'HL'),
       ];
       expect(stepsOf(sent)).toEqual(steps);
-      expect(sent.viewer).toEqual({ canWithdraw: true, decidableRole: null });
+      expect(sent.viewer).toEqual({
+        canWithdraw: true,
+        decidableRole: null,
+        isKeptOffCeoStep: false,
+      });
       expect(statusAndCode(await approve(sent, Ceo, mindraChief))).toEqual([
         403,
         EApiErrorCode.PermissionDenied,
@@ -1045,17 +1053,24 @@ describe('FIN-03 UC 4.10: partner code changes', () => {
       const mindraAccountant = await signInAt(mindra, [CompanyRole.ACCOUNTANT], 'Kế toán Mindra');
       const partner = await createPartner('DT00126');
       const sent = await send(partner, 'DT00200', mindraAccountant);
-      decided(await approve(sent, ChiefAccountant, mindraChief));
-      await expect(read(sent, mindraChief)).resolves.toMatchObject({
-        viewer: { decidableRole: null },
+      // Hoàn Long has another CEO: the approver is told that the step waits for them (4d).
+      expect(decided(await approve(sent, ChiefAccountant, mindraChief))).toMatchObject({
+        viewer: { decidableRole: null, isKeptOffCeoStep: true },
       });
+      await expect(read(sent, ceo)).resolves.toMatchObject({
+        viewer: { decidableRole: Ceo, isKeptOffCeoStep: false },
+      });
+      expect(statusAndCode(await approve(sent, Ceo, mindraChief))).toEqual([
+        403,
+        EApiErrorCode.PermissionDenied,
+      ]);
 
       await setStatusOf(ceo, UserStatus.LOCKED);
 
       // Their approval of the first step pressed again is done already: it never decides the second.
       expect(decided(await approve(sent, ChiefAccountant, mindraChief))).toMatchObject({
         status: Pending,
-        viewer: { decidableRole: Ceo },
+        viewer: { decidableRole: Ceo, isKeptOffCeoStep: false },
       });
       expect(decided(await approve(sent, Ceo, mindraChief))).toMatchObject({
         status: Approved,

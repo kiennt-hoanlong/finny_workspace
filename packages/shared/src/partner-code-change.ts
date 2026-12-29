@@ -86,6 +86,11 @@ export interface IPartnerCodeChangeViewer {
    * the chief accountant step, decide the CEO step only when nobody else can (QT-24.2 d, QT-24.3 e).
    */
   decidableRole: TPartnerCodeChangeStepRole | null;
+  /**
+   * The CEO step waits for another CEO: the caller would decide it, had they not approved the chief
+   * accountant step (QT-24.2 d). The page says so to them (UC 4.10 4d).
+   */
+  isKeptOffCeoStep: boolean;
 }
 
 /** A code change request, as its page shows it (design 4.10). */

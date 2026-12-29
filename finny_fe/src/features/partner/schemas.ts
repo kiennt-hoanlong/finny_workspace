@@ -336,6 +336,8 @@ export const partnerCodeChangeSchema = z.object({
   viewer: z.object({
     canWithdraw: z.boolean(),
     decidableRole: partnerCodeChangeStepRoleSchema.nullable(),
+    // A backend one release behind does not send it.
+    isKeptOffCeoStep: z.boolean().default(false),
   }),
 }) satisfies z.ZodType<IPartnerCodeChange>;
 

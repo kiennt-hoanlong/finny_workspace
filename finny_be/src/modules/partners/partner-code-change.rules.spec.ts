@@ -547,11 +547,13 @@ describe('findCodeChangeViewerRights', () => {
       who,
       isCompanyActive,
     );
+  /** Somebody who only looks. */
+  const NONE = { canWithdraw: false, decidableRole: null, isKeptOffCeoStep: false };
 
   it('lets the holder of the waiting step decide it, and nobody else (UC 4.10 check 2)', () => {
-    expect(rightsOf('ktt-hl')).toEqual({ canWithdraw: false, decidableRole: ChiefAccountant });
-    expect(rightsOf('tgd-hl')).toEqual({ canWithdraw: false, decidableRole: null });
-    expect(rightsOf('ktt-md')).toEqual({ canWithdraw: false, decidableRole: null });
+    expect(rightsOf('ktt-hl')).toEqual({ ...NONE, decidableRole: ChiefAccountant });
+    expect(rightsOf('tgd-hl')).toEqual(NONE);
+    expect(rightsOf('ktt-md')).toEqual(NONE);
   });
 
   it('lets only the CEO of the company the request was sent at approve its CEO step (UC 4.10 check 1)', () => {
@@ -573,12 +575,13 @@ describe('findCodeChangeViewerRights', () => {
     const holdsBoth = [holder('ktt-hl', ChiefAccountant), holder('ktt-hl', Ceo)];
     const otherCeo = deciders([...holdsBoth, holder('gd-md', Ceo, MINDRA)]);
 
-    expect(rightsOf('ke-toan')).toEqual({ canWithdraw: true, decidableRole: null });
+    expect(rightsOf('ke-toan')).toEqual({ ...NONE, canWithdraw: true });
     expect(rightsOf('ktt-hl', byChiefAccountantWhoIsCeo, true, otherCeo)).toEqual({
+      ...NONE,
       canWithdraw: true,
-      decidableRole: null,
     });
     expect(rightsOf('ktt-hl', byChiefAccountantWhoIsCeo, true, deciders(holdsBoth))).toEqual({
+      ...NONE,
       canWithdraw: true,
       decidableRole: Ceo,
     });
@@ -600,24 +603,79 @@ describe('findCodeChangeViewerRights', () => {
     const withAnother = deciders([...holdsBoth, holder('tgd-hl', Ceo)]);
     const change = facts({ decisions: [approval(ChiefAccountant, 'ktt-hl')] });
 
-    expect(rightsOf('ktt-hl', change, true, withAnother).decidableRole).toBeNull();
-    expect(rightsOf('tgd-hl', change, true, withAnother).decidableRole).toBe(Ceo);
-    expect(rightsOf('ktt-hl', change, true, deciders(holdsBoth)).decidableRole).toBe(Ceo);
+    expect(rightsOf('ktt-hl', change, true, withAnother)).toEqual({
+      ...NONE,
+      isKeptOffCeoStep: true,
+    });
+    expect(rightsOf('tgd-hl', change, true, withAnother)).toEqual({ ...NONE, decidableRole: Ceo });
+    expect(rightsOf('ktt-hl', change, true, deciders(holdsBoth))).toEqual({
+      ...NONE,
+      decidableRole: Ceo,
+    });
+  });
+
+  it('tells whoever approved the chief accountant step so when the CEO step went past them to another company (UC 4.10 4d)', () => {
+    // Mindra has no CEO: the step is for Hoàn Long, whose one CEO approved the step before.
+    const mindraRequest = facts({
+      companyId: MINDRA,
+      decisions: [approval(ChiefAccountant, 'ktt-md', MINDRA)],
+    });
+    const who: ICodeChangeDeciders = {
+      holders: [
+        holder('ktt-md', ChiefAccountant, MINDRA),
+        holder('ktt-md', Ceo),
+        holder('gd-c', Ceo, 'c'),
+      ],
+      fallbackCompanyIds: [HOAN_LONG, MINDRA, 'c'],
+    };
+
+    expect(rightsOf('ktt-md', mindraRequest, true, who).isKeptOffCeoStep).toBe(true);
+    expect(rightsOf('gd-c', mindraRequest, true, who)).toEqual({ ...NONE, decidableRole: Ceo });
+  });
+
+  it('says nothing of it to an approver the CEO step was never for (UC 4.10 4d)', () => {
+    const change = facts({ decisions: [approval(ChiefAccountant, 'ktt-hl')] });
+    // Also CEO of Mindra, whose turn does not come: Hoàn Long has a CEO of its own.
+    const alsoCeoElsewhere = deciders([
+      holder('ktt-hl', ChiefAccountant),
+      holder('ktt-hl', Ceo, MINDRA),
+      holder('tgd-hl', Ceo),
+    ]);
+
+    expect(rightsOf('ktt-hl', change)).toEqual(NONE);
+    expect(rightsOf('ktt-hl', change, true, alsoCeoElsewhere)).toEqual(NONE);
+  });
+
+  it('says nothing of it before the CEO step waits, nor once the company or the request is closed (UC 4.10 4d, 4f)', () => {
+    const holdsBoth = deciders([
+      holder('ktt-hl', ChiefAccountant),
+      holder('ktt-hl', Ceo),
+      holder('tgd-hl', Ceo),
+    ]);
+    const decisions = [approval(ChiefAccountant, 'ktt-hl')];
+
+    expect(rightsOf('ktt-hl', facts(), true, holdsBoth).isKeptOffCeoStep).toBe(false);
+    expect(rightsOf('ktt-hl', facts({ decisions }), false, holdsBoth)).toEqual(NONE);
+    expect(
+      rightsOf(
+        'ktt-hl',
+        facts({ isPending: false, decisions: [...decisions, approval(Ceo, 'tgd-hl')] }),
+        true,
+        holdsBoth,
+      ),
+    ).toEqual(NONE);
   });
 
   it('lets nobody do anything while the request company is inactive (QT-24.2 g)', () => {
-    expect(rightsOf('ke-toan', facts(), false)).toEqual({
-      canWithdraw: false,
-      decidableRole: null,
-    });
-    expect(rightsOf('ktt-hl', facts(), false)).toEqual({ canWithdraw: false, decidableRole: null });
+    expect(rightsOf('ke-toan', facts(), false)).toEqual(NONE);
+    expect(rightsOf('ktt-hl', facts(), false)).toEqual(NONE);
   });
 
   it('lets nobody do anything once the request is closed', () => {
     const closed = facts({ isPending: false });
 
-    expect(rightsOf('ke-toan', closed)).toEqual({ canWithdraw: false, decidableRole: null });
-    expect(rightsOf('ktt-hl', closed)).toEqual({ canWithdraw: false, decidableRole: null });
+    expect(rightsOf('ke-toan', closed)).toEqual(NONE);
+    expect(rightsOf('ktt-hl', closed)).toEqual(NONE);
   });
 });
 
