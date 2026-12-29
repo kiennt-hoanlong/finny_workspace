@@ -94,3 +94,6 @@ Last synced: 2026-12-24
 20. **(non-blocking, 29/12/2026, chưa tạo issue) Người đề nghị gửi lại đề nghị đang chờ với lý do khác thì báo gì.**
     Why it matters: FIN-01 mục 6 dòng 7 chỉ cho thành công khi gửi lại cùng nội dung; Tổng giám đốc vẫn đọc lý do cũ.
     Best guess: cùng lý do, cùng tệp, cùng người giữ quỹ thì thành công; khác thì câu 1a của FIN-21 4.9 (đang chờ xác nhận). Dev làm theo cách này (H130, R151).
+21. **(non-blocking, 29/12/2026, điều phối đã gửi BA) Câu MSG-CHUNG-02, 03, 04, 10 hiện ở đâu khi thao tác đang làm trong một hộp, và khi thao tác không có hộp (Dùng lại).**
+    Why it matters: finny-tai-lieu-ba/docs/r0-fin-01.md@d195d9e, mục 7.1 ghi "Hộp thông báo", có nút "Đóng". Finny hiện câu ngay trong hộp đang mở, còn Dùng lại thì hiện ở góc màn hình và tự tắt sau 5 giây.
+    Best guess: giữ như code: câu nằm cạnh dữ liệu đang nhập nên không mất gì, không phải đóng thêm một hộp. Case TC-03 E146, có ảnh.
