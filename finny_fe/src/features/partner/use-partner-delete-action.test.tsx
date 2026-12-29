@@ -43,7 +43,7 @@ const SessionLoaded = () => (
   </Can>
 );
 
-/** "Xóa" as the partner page wires it: the title row, the notice of 3a and 3b, and the question. */
+/** "Xóa" as the partner page wires it: the title row, the notice of 3a, 3b or 3f, the question. */
 const DeleteOnPage = ({ partner }: { partner: IPartner }) => {
   const deletion = usePartnerDeleteAction(partner);
 
