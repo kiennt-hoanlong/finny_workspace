@@ -96,7 +96,7 @@ export class CompanyCreationService {
       errors.push(...(await checkParent(tx, null, dto.parentId)));
     }
     if (dto.legalRepresentativeId !== null) {
-      errors.push(...(await checkLegalRepresentative(tx, dto.legalRepresentativeId)));
+      errors.push(...(await checkLegalRepresentative(tx, null, dto.legalRepresentativeId)));
     }
     if (errors.length > 0) {
       throw fieldsRejected(sortByField(errors));

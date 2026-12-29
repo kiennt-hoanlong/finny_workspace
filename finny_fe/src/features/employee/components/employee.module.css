@@ -217,6 +217,10 @@
   gap: var(--mindra-space-3);
 }
 
+.warningLine {
+  display: block;
+}
+
 .fieldGrid {
   display: grid;
   grid-template-columns: minmax(0, 1fr);

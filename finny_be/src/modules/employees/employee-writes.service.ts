@@ -16,6 +16,7 @@ import { IAuthUser } from '../../common/interfaces/auth-user.interface';
 import { calendarDateOf } from '../../common/rules/calendar';
 import { PrismaService } from '../../database/prisma.service';
 import { AuditLogService } from '../audit-log/audit-log.service';
+import { findRoleNames } from '../roles/role-names';
 import { CreateEmployeeDto } from './dto/create-employee.dto';
 import { UpdateEmployeeDto } from './dto/update-employee.dto';
 import { EmployeeAccessService, workingCompanyOf } from './employee-access.service';
@@ -35,6 +36,7 @@ import {
   checkHireDate,
   checkLinkChange,
   TEmployeeField,
+  WORKING_RECORD_ROLES,
 } from './employee.rules';
 import { toCalendarDate } from './employee.view';
 import { isResignedPriorLeaver } from './prior-leaver.rules';
@@ -291,7 +293,10 @@ export class EmployeeWritesService {
     return this.reads.findOne(user, id);
   }
 
-  /** 5i (QT-43.7): whether the linked account may be removed or changed now. */
+  /**
+   * 5i (QT-43.7): whether the account may be linked, removed or changed now. Read in the transaction
+   * that saves, so the last two working records of an account are not unlinked at once (QT-11a).
+   */
   private async checkLink(
     tx: Prisma.TransactionClient,
     current: {
@@ -300,31 +305,61 @@ export class EmployeeWritesService {
       userId: string | null;
       resignationDate: Date | null;
       bankAccountNo: string | null;
-      isPriorLeaver: boolean;
     },
   ): Promise<IApiFieldError | null> {
-    if (current.userId === null) {
-      // QT-43.8 a: a prior leaver gets no account while the record is resigned.
-      return isResignedPriorLeaver(current)
-        ? fieldError('userId', EApiErrorCode.EmployeeLinkResignedUnlinked)
-        : null;
-    }
-    const [isAccountOpen, requests, pending, headedHrDepartments] = await Promise.all([
-      tx.user.count({ where: { id: current.userId, status: UserStatus.ACTIVE } }),
-      tx.payrollAccountRequest.count({ where: { employeeId: current.id } }),
-      tx.payrollAccountRequest.count({
-        where: { employeeId: current.id, status: EPayrollRequestStatus.Pending },
-      }),
-      // QT-43.7 c: at any company, whatever the state of that department.
-      tx.department.count({ where: { headUserId: current.userId, isHrDepartment: true } }),
-    ]);
+    const { id, userId } = current;
+    const isWorking = current.status === EEmployeeStatus.Active;
+    const [openAccounts, requests, pending, rolesOnLastRecord, headedHrDepartments] =
+      await Promise.all([
+        userId === null ? 0 : tx.user.count({ where: { id: userId, status: UserStatus.ACTIVE } }),
+        tx.payrollAccountRequest.count({ where: { employeeId: id } }),
+        tx.payrollAccountRequest.count({
+          where: { employeeId: id, status: EPayrollRequestStatus.Pending },
+        }),
+        userId === null || !isWorking ? [] : this.findRolesOnLastRecord(tx, id, userId),
+        // QT-43.7 c: at any company, whatever the state of that department.
+        userId === null
+          ? 0
+          : tx.department.count({ where: { headUserId: userId, isHrDepartment: true } }),
+      ]);
     return checkLinkChange({
       status: current.status as EEmployeeStatus,
       resignationDate: toCalendarDate(current.resignationDate),
-      isAccountOpen: isAccountOpen > 0,
-      hasPayrollAccountOrRequest: current.bankAccountNo !== null || requests > 0,
+      isLinked: userId !== null,
+      isAccountOpen: openAccounts > 0,
+      hasPayrollAccount: current.bankAccountNo !== null,
+      hasPayrollRequest: requests > 0,
       hasPendingRequest: pending > 0,
+      rolesOnLastRecord,
       isHrHead: headedHrDepartments > 0,
     });
+  }
+
+  /**
+   * QT-43.7 h: the names of the roles needing a working record that the account holds, when it has no
+   * working record but this one. Both count at every company of the group (QT-45.1 e).
+   */
+  private async findRolesOnLastRecord(
+    tx: Prisma.TransactionClient,
+    id: string,
+    userId: string,
+  ): Promise<string[]> {
+    const others = await tx.employee.count({
+      where: { userId, status: EEmployeeStatus.Active, id: { not: id } },
+    });
+    if (others > 0) {
+      return [];
+    }
+    const held = await tx.userCompanyRole.findMany({
+      where: { userId, role: { in: [...WORKING_RECORD_ROLES] } },
+      select: { role: true },
+    });
+    if (held.length === 0) {
+      return [];
+    }
+    const names = await findRoleNames(tx);
+    return WORKING_RECORD_ROLES.filter((role) => held.some((row) => row.role === role)).map(
+      (role) => names.get(role) ?? role,
+    );
   }
 }
