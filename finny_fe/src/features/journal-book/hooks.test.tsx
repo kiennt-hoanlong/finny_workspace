@@ -118,7 +118,7 @@ describe('journal book hooks', () => {
     renderWithProviders(<BookProbe />);
 
     press('export january');
-    await exportStatus(/12 so-nhat-ky-chung-01-2027\.xlsx$/);
+    await exportStatus(/12 MDR-01-2027-20270128-1530\.xlsx$/);
     press('download');
 
     expect(await screen.findByText('file success')).toBeInTheDocument();

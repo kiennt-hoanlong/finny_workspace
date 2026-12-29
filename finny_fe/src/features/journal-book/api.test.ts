@@ -19,6 +19,7 @@ import {
   misaExportFileFixture,
   misaExportFixture,
   misaExportPageFixture,
+  misaNewPartnersFixture,
   server,
 } from '@/test-utils';
 
@@ -31,6 +32,7 @@ import {
   getJournalEntryList,
   getLedgerIntegrity,
   getMisaExports,
+  getMisaNewPartners,
 } from './api';
 import { generalJournalPageSchema, ledgerIntegritySchema, misaExportCheckSchema } from './schemas';
 
@@ -98,20 +100,28 @@ describe('journal book API', () => {
     ]);
   });
 
-  it('checks an export, makes it under its key, and reads its file', async () => {
+  it('asks about new partners, checks an export, makes it under its key, and reads its file', async () => {
     const requests = recordRequests();
 
+    const partners = await getMisaNewPartners(input.periodId);
     const check = await checkMisaExport(input);
     const made = await createMisaExport({ idempotencyKey: 'key-1', input });
     const exports = await getMisaExports({ periodId: input.periodId });
     const file = await downloadMisaExportFile(made.id);
 
     expect(requests).toEqual([
+      {
+        method: 'GET',
+        path: '/misa-exports/new-partners?periodId=ap-2027-01',
+        body: null,
+        key: null,
+      },
       { method: 'POST', path: '/misa-exports/check', body: input, key: null },
       { method: 'POST', path: '/misa-exports', body: input, key: 'key-1' },
       { method: 'GET', path: '/misa-exports?periodId=ap-2027-01', body: null, key: null },
       { method: 'GET', path: '/misa-exports/mx-1/file', body: null, key: null },
     ]);
+    expect(partners).toEqual(misaNewPartnersFixture);
     expect(check).toEqual(misaExportCheckFixture);
     expect(made).toEqual(misaExportFixture);
     expect(exports).toEqual(misaExportPageFixture);

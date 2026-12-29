@@ -722,6 +722,61 @@ describe('LedgerBalanceService and JournalNumberingService (e2e)', () => {
       expect(locked.lockedAt).toEqual(posted.postedAt);
     });
 
+    it('starts each cycle after the first from 1, not from the start number of the rule (QT-10 b)', async () => {
+      await app.prisma.numberingRule.create({
+        data: {
+          companyId: books.company.id,
+          voucherTypeId: voucherType.id,
+          prefix: 'PC',
+          pattern: '{PREFIX}-{YYYY}-{SEQ}',
+          seqLength: 5,
+          resetCycle: 'YEARLY',
+          startNumber: 154,
+          effectiveFrom: toDateColumn('2027-01-01'),
+        },
+      });
+      const nextYear = await app.prisma.fiscalYear.create({
+        data: {
+          companyId: books.company.id,
+          year: 2028,
+          startDate: toDateColumn('2028-01-01'),
+          endDate: toDateColumn('2028-12-31'),
+          periods: {
+            create: {
+              number: 1,
+              startDate: toDateColumn('2028-01-01'),
+              endDate: toDateColumn('2028-01-31'),
+            },
+          },
+        },
+        include: { periods: true },
+      });
+      const nextOn = (documentDate: string) =>
+        numbering.expectDocumentNumber(app.prisma, books.company.id, {
+          documentTypeId: voucherType.id,
+          documentDate,
+        });
+
+      expect(await nextOn('2028-01-03')).toMatchObject({ number: 'PC-2028-00001' });
+      expect(await post(await saveExpense())).toMatchObject({ documentNumber: 'PC-2027-00154' });
+      expect(await nextOn('2027-12-31')).toMatchObject({ number: 'PC-2027-00155' });
+      expect(await nextOn('2028-01-03')).toMatchObject({
+        number: 'PC-2028-00001',
+        lastIssuedNumber: null,
+      });
+      const newYear = toDateColumn('2028-01-03');
+      const first = await saveExpense(1_000_000, {
+        postingDate: newYear,
+        documentDate: newYear,
+        fiscalYearId: nextYear.id,
+        periodId: nextYear.periods[0]?.id,
+      });
+      expect(await post(first)).toMatchObject({
+        documentNumber: 'PC-2028-00001',
+        documentCycleKey: '2028',
+      });
+    });
+
     it('reports a typed number an entry in the books carries, and one beyond the sequence', async () => {
       await post(await saveExpense());
 

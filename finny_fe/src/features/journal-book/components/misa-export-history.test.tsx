@@ -96,7 +96,7 @@ describe('MisaExportHistory (FIN-02 QT-89)', () => {
       entryCount: 1_204,
       lineCount: 3_000,
       exportedAt: '2027-02-25T03:30:00.000Z',
-      fileName: 'so-nhat-ky-chung-12-2026.xlsx',
+      fileName: 'MDR-12-2026-20270225-1030.xlsx',
     };
     answerExports([second, misaExportFixture]);
     renderHistory();
@@ -125,7 +125,8 @@ describe('MisaExportHistory (FIN-02 QT-89)', () => {
 
     await userEvent.click(await screen.findByRole('button', { name: FILE }));
 
-    await waitFor(() => expect(saved).toEqual([misaExportFixture.fileName]));
+    expect(await screen.findByText('Đã tải lại tệp lượt xuất ngày 28/01/2027')).toBeInTheDocument();
+    expect(saved).toEqual([misaExportFixture.fileName]);
     expect(screen.queryAllByRole('button', { name: 'Xuất sang MISA' })).toHaveLength(
       company.isActive ? 1 : 0,
     );
@@ -161,6 +162,7 @@ describe('MisaExportHistory (FIN-02 QT-89)', () => {
 
     expect(await screen.findByRole('alert')).toHaveTextContent(text);
     expect(screen.getByRole('button', { name: FILE })).toHaveFocus();
+    expect(screen.queryByText(/^Đã tải lại tệp/)).not.toBeInTheDocument();
   });
 
   it('is not there without "Xem" of FIN-02, and asks for nothing', async () => {

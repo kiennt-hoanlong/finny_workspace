@@ -1,4 +1,4 @@
-import { queryOptions } from '@tanstack/react-query';
+import { queryOptions, skipToken } from '@tanstack/react-query';
 
 import { journalEntryKeys } from '@/features/journal';
 
@@ -8,6 +8,7 @@ import {
   getJournalEntryList,
   getLedgerIntegrity,
   getMisaExports,
+  getMisaNewPartners,
 } from './api';
 
 import type {
@@ -31,6 +32,8 @@ export const journalBookKeys = {
   misaExports: () => [...journalBookKeys.all, 'misa-exports'] as const,
   misaExportList: (query: IMisaExportListQuery) =>
     [...journalBookKeys.misaExports(), query] as const,
+  misaNewPartners: (periodId: string) =>
+    [...journalBookKeys.misaExports(), 'new-partners', periodId] as const,
   /** Apart from the entries: only the nightly check, or FIN-21 closing an incident, changes it. */
   ledgerIntegrity: () => ['ledger-integrity'] as const,
 };
@@ -57,6 +60,15 @@ export const misaExportListOptions = (query: IMisaExportListQuery) =>
   queryOptions({
     queryKey: journalBookKeys.misaExportList(query),
     queryFn: async () => getMisaExports(query),
+  });
+
+/** Asked each time, never from the cache: a partner, or an entry with one, may be new since. */
+export const misaNewPartnersOptions = (periodId: string) =>
+  queryOptions({
+    queryKey: journalBookKeys.misaNewPartners(periodId),
+    queryFn: periodId ? async () => getMisaNewPartners(periodId) : skipToken,
+    staleTime: 0,
+    gcTime: 0,
   });
 
 export const ledgerIntegrityOptions = () =>

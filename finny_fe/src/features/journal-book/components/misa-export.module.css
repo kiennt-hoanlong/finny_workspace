@@ -40,7 +40,15 @@
 .note,
 .reminder {
   margin: 0;
+}
+
+.note {
   color: var(--mindra-muted-foreground);
+}
+
+/* Red in Figma 1823:71302, though it stops nothing. */
+.reminder {
+  color: var(--mindra-destructive);
 }
 
 .lock {
