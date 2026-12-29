@@ -64,6 +64,8 @@ const ON_PAGE = { isPageLeft: false };
 const PAGE_LEFT = { isPageLeft: true };
 const MISA_REMINDER = 'Nhớ đổi mã này bên MISA của Hoàn Long: DT00126 thành DT00200';
 
+const notDefaultAccount = { ...partnerBankAccountFixture, isDefault: false };
+
 describe('usePartnerToast: the sentences of FIN-03, word for word', () => {
   it.each<[string, TSay]>([
     ['Đã xuất 6 đối tác ra Excel', (toast) => toast.showExported(6)],
@@ -110,7 +112,7 @@ describe('usePartnerToast: the sentences of FIN-03, word for word', () => {
     ],
     [
       'Đã dùng lại tài khoản Vietcombank, số cuối 7890',
-      (toast) => toast.showBankAccountDone('reactivated', partnerBankAccountFixture),
+      (toast) => toast.showBankAccountDone('reactivated', notDefaultAccount),
     ],
     [
       'Đã xóa tài khoản Vietcombank, số cuối 7890',
@@ -167,6 +169,26 @@ describe('usePartnerToast: the sentences of FIN-03, word for word', () => {
     await userEvent.click(screen.getByRole('button', { name: 'say' }));
 
     expect(screen.getByText(sentence)).toBeVisible();
+  });
+
+  it.each([
+    ['tells the default account under the one used again that became it', 'reactivated', 1],
+    // It was the default before the save.
+    ['says nothing of the default after another change', 'saved', 0],
+  ] as const)('%s (UC 4.5 step 5, QT-07 e)', async (_case, action, sentences) => {
+    renderWithProviders(
+      <Say say={(toast) => toast.showBankAccountDone(action, partnerBankAccountFixture)} />,
+      { locale: 'vi' },
+    );
+
+    await userEvent.click(screen.getByRole('button', { name: 'say' }));
+
+    expect(
+      screen.getByText(/^Đã (dùng lại|lưu) tài khoản Vietcombank, số cuối 7890$/),
+    ).toBeVisible();
+    expect(screen.queryAllByText('Tài khoản mặc định là Vietcombank, số cuối 7890')).toHaveLength(
+      sentences,
+    );
   });
 
   it('tells a merge, and what to do in MISA under it (UC 4.9 step 7)', async () => {

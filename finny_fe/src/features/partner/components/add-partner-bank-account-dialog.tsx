@@ -20,10 +20,12 @@ import { PartnerTextField } from './partner-text-field';
 
 import type { IPartner } from '@finny/shared';
 
+import type { TDefaultAccountLock } from '../types';
+
 interface IAddPartnerBankAccountDialogProps {
   partner: Pick<IPartner, 'id' | 'code'>;
-  /** The partner had no account, active or not, when the dialog opened (QT-07 b). */
-  isFirstAccount: boolean;
+  /** Why the account will be the default whatever the user ticks, as the dialog opened. */
+  defaultLock?: TDefaultAccountLock;
   onClose: () => void;
   /** Once the account is among those of the partner. */
   onAdded: () => void;
@@ -61,7 +63,7 @@ const SaveNotice = ({ isTaken, error }: ISaveNoticeProps) => {
 /** Dialog "Thêm tài khoản" of design 4.5 (P0-T17-S1, P0-T17-S2). */
 export const AddPartnerBankAccountDialog = ({
   partner,
-  isFirstAccount,
+  defaultLock,
   onClose,
   onAdded,
 }: IAddPartnerBankAccountDialogProps) => {
@@ -74,8 +76,9 @@ export const AddPartnerBankAccountDialog = ({
     onAdded();
     toast.showBankAccountDone('added', account);
   });
+  const isDefaultAnyway = defaultLock !== undefined;
   const { control, register, handleSubmit, setError, formState } =
-    useAddPartnerBankAccountForm(isFirstAccount);
+    useAddPartnerBankAccountForm(isDefaultAnyway);
   const { errors, isDirty } = formState;
   // The pair is what is taken: a change to either one checks the other again.
   const {
@@ -94,10 +97,10 @@ export const AddPartnerBankAccountDialog = ({
 
   const handleSave = handleSubmit((input) => {
     create.mutate(
-      // For a first account the box only shows what the backend does anyway (QT-07 b), from its
-      // own data. Asking for the flag would take it from an account added meanwhile elsewhere,
-      // which the list behind the dialog may not show yet.
-      { partnerId: partner.id, input: isFirstAccount ? { ...input, isDefault: false } : input },
+      // Locked, the box only shows what the backend does anyway (QT-07 b, e), from its own data.
+      // Asking for the flag would take it from an account that got it meanwhile elsewhere, which
+      // the list behind the dialog may not show yet.
+      { partnerId: partner.id, input: isDefaultAnyway ? { ...input, isDefault: false } : input },
       {
         onError: (error) => {
           if (!hasErrorCode(error, EApiErrorCode.PartnerBankAccountTaken)) return;
@@ -166,7 +169,7 @@ export const AddPartnerBankAccountDialog = ({
       <PartnerBankAccountDetailFields
         branch={register('branch')}
         branchError={getErrorText(errors.branch?.message)}
-        defaultLock={isFirstAccount ? 'first' : undefined}
+        defaultLock={defaultLock}
         holder={register('accountHolder')}
         holderError={getErrorText(errors.accountHolder?.message)}
         id={id}

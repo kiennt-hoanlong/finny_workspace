@@ -653,7 +653,8 @@ export interface IPartnerBankAccount {
  * Body of `POST /partners/:id/bank-accounts`. The account number is stored as
  * `normalizeBankAccountNo` leaves it. The same bank and number twice on one partner is refused with
  * `PARTNER_BANK_ACCOUNT_TAKEN`.
- * `isDefault` (default `false`) takes the default from the account that had it. Refused with
+ * `isDefault` (default `false`) takes the default from the account that had it. On a partner without
+ * a default, the account added is the one whatever it says (QT-07 b, e). Refused with
  * `PARTNER_MERGED` when the partner is merged, as are a change and a removal.
  *
  * At "Ngân hàng nước ngoài" (QT-27.1 d): `foreignBank` is required, and a partner not marked
@@ -670,9 +671,9 @@ export interface ICreatePartnerBankAccountInput {
 
 /**
  * Body of `PATCH /partners/:id/bank-accounts/:accountId`. The bank and the number do not change:
- * another account is a new one. An account made inactive stops being the default. Making an
- * inactive account the default is refused with `PARTNER_BANK_ACCOUNT_INACTIVE`, unless the same
- * body makes it active again.
+ * another account is a new one. An account made inactive stops being the default. One made active
+ * again becomes it on a partner without a default (QT-07 e). Making an inactive account the default
+ * is refused with `PARTNER_BANK_ACCOUNT_INACTIVE`, unless the same body makes it active again.
  */
 export interface IUpdatePartnerBankAccountInput {
   accountHolder?: string;

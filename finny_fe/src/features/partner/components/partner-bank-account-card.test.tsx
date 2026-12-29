@@ -11,6 +11,7 @@ import { delay, http, HttpResponse } from 'msw';
 import { Route, Routes } from 'react-router';
 
 import { RequireAuth } from '@/features/auth';
+import { createI18n } from '@/i18n';
 import {
   bankFixture,
   fin03Cells,
@@ -153,17 +154,18 @@ const notFound = () => HttpResponse.json({ code: EApiErrorCode.NotFound }, { sta
 /**
  * The partner's accounts kept as the backend keeps them and in its order: a bank and number taken
  * twice is a 409, and an account that is gone is a 404. One default at most, and an active one
- * (QT-07): the first account is the default, ticked or not; a default deleted or taken out of use
- * hands the flag to the active account added first, or to none. A change that names a version
- * of the account other than the one stored is a 409 RECORD_CHANGED, which names who saved it and
- * when, and saves nothing. The rows a write changes take its time as their `updatedAt`:
- * `writeTime(n)` for the nth write. Every write is kept, with its body.
+ * (QT-07): an account added or used again while there is none becomes it, ticked or not; a default
+ * deleted or taken out of use hands the flag to the active account added first, or to none. A
+ * change that names a version of the account other than the one stored is a 409 RECORD_CHANGED,
+ * which names who saved it and when, and saves nothing. The rows a write changes take its time as
+ * their `updatedAt`: `writeTime(n)` for the nth write. Every write is kept, with its body.
  */
 const serveAccounts = (initial: IPartnerBankAccount[]): IWrite[] => {
   let accounts = initial;
   let writeCount = 0;
   const writes: IWrite[] = [];
   const findAccount = (accountId: string) => accounts.find(({ id }) => id === accountId);
+  const hasDefault = () => accounts.some(({ isDefault }) => isDefault);
   const withDefault = (list: IPartnerBankAccount[], accountId: string | undefined) =>
     list.map((account) => ({ ...account, isDefault: account.id === accountId }));
   const handDefaultOn = (list: IPartnerBankAccount[]) =>
@@ -203,9 +205,9 @@ const serveAccounts = (initial: IPartnerBankAccount[]): IWrite[] => {
         isDefault: false,
         createdAt: '2027-01-01T00:00:00.000Z',
       };
-      const isFirst = accounts.length === 0;
+      const isDefault = body.isDefault === true || !hasDefault();
       const next = [...accounts, created];
-      commit(body.isDefault || isFirst ? withDefault(next, created.id) : next, created.id);
+      commit(isDefault ? withDefault(next, created.id) : next, created.id);
       return HttpResponse.json(findAccount(created.id), { status: 201 });
     }),
     http.patch('*/partners/:id/bank-accounts/:accountId', async ({ request, params }) => {
@@ -228,7 +230,9 @@ const serveAccounts = (initial: IPartnerBankAccount[]): IWrite[] => {
           { status: 409 },
         );
       }
-      const isDefault = isActive && (fields.isDefault ?? stored.isDefault);
+      const isBackWithoutDefault = isActive && !stored.isActive && !hasDefault();
+      const isDefault =
+        isBackWithoutDefault || (isActive && (fields.isDefault ?? stored.isDefault));
       const next = (
         isDefault && !stored.isDefault ? withDefault(accounts, accountId) : accounts
       ).map((account) =>
@@ -748,6 +752,127 @@ describe('PartnerBankAccountCard', () => {
       { isActive: false, expectedUpdatedAt: partnerBankAccountFixture.updatedAt },
       { isActive: true, expectedUpdatedAt: writeTime(1) },
     ]);
+  });
+
+  it.each([
+    ['is out of use', { isActive: false }],
+    // A merge moves accounts over without the flag (QT-07 b, QT-13.3).
+    ['came with a merge', { isActive: true }],
+  ])(
+    'makes the account added the default when the only one there %s (QT-07 e)',
+    async (_case, change) => {
+      const writes = serveAccounts([{ ...secondAccount, ...change }]);
+      stubViewportWidth(1440);
+      renderCard();
+      await findRow('Techcombank');
+
+      const dialog = await openAddDialog();
+      const box = within(dialog).getByRole('checkbox', { name: 'Default' });
+      expect(box).toBeChecked();
+      expect(box).toBeDisabled();
+      expect(box).toHaveAccessibleDescription(
+        'The partner has no default account, so this one becomes the default',
+      );
+      await fillAccount(dialog);
+      await save(dialog);
+
+      await waitForDialogToClose();
+      expect(cellTexts(await findRow('Vietcombank')).slice(4, 6)).toEqual(['Yes', 'In use']);
+      // The backend decides, from its own data.
+      expect(writes).toEqual([
+        expect.objectContaining({ body: expect.objectContaining({ isDefault: false }) }),
+      ]);
+    },
+  );
+
+  it('leaves "Default" to the user while the accounts are still on their way', async () => {
+    serveAccounts([]);
+    server.use(http.get('*/partners/:id/bank-accounts', () => delay('infinite')));
+    renderCard();
+
+    const dialog = await openAddDialog();
+
+    const box = within(dialog).getByRole('checkbox', { name: 'Default' });
+    expect(box).toBeEnabled();
+    expect(box).not.toBeChecked();
+  });
+
+  it('makes the account used again the default when there is none, and says so (UC 4.5 step 5, QT-07 e)', async () => {
+    serveAccounts([
+      { ...partnerBankAccountFixture, isActive: false, isDefault: false },
+      { ...secondAccount, isActive: false },
+    ]);
+    stubViewportWidth(1440);
+    renderCard(partnerFixture, 'vi');
+
+    await chooseFromMenu(`Sửa ${VCB}`, 'Dùng lại');
+
+    expect(
+      await screen.findByText('Đã dùng lại tài khoản Vietcombank, số cuối 7890'),
+    ).toBeVisible();
+    expect(screen.getByText('Tài khoản mặc định là Vietcombank, số cuối 7890')).toBeVisible();
+    expect(cellTexts(await findRow('Vietcombank')).slice(4, 6)).toEqual(['Có', 'Đang dùng']);
+
+    // The partner has a default now: the next one used again leaves it there.
+    await chooseFromMenu(`Sửa ${TCB}`, 'Dùng lại');
+
+    expect(
+      await screen.findByText('Đã dùng lại tài khoản Techcombank, số cuối 0123'),
+    ).toBeVisible();
+    expect(screen.queryByText('Tài khoản mặc định là Techcombank, số cuối 0123')).toBeNull();
+    expect(cellTexts(await findRow('Techcombank')).slice(4, 6)).toEqual(['', 'Đang dùng']);
+  });
+
+  it.each([
+    {
+      failure: '"Dùng lại" of the account that was to be the default too (UC 4.5, 3h)',
+      account: { ...partnerBankAccountFixture, isActive: false, isDefault: false },
+      others: [],
+      item: 'Dùng lại',
+      status: 500,
+      reason: 'Dùng lại tài khoản không thành công, dữ liệu chưa thay đổi. Hãy thử lại',
+    },
+    {
+      failure: '"Dùng lại" beside a default account (MSG-CHUNG-33)',
+      account: { ...partnerBankAccountFixture, isActive: false, isDefault: false },
+      others: [{ ...secondAccount, isDefault: true }],
+      item: 'Dùng lại',
+      status: 500,
+      reason: 'Hệ thống gặp lỗi, mã tra cứu req-42. Hãy thử lại hoặc gửi mã này cho quản trị viên',
+    },
+    {
+      failure: '"Ngừng dùng" of a partner without a default (MSG-CHUNG-33)',
+      account: { ...partnerBankAccountFixture, isDefault: false },
+      others: [],
+      item: 'Ngừng dùng',
+      status: 500,
+      reason: 'Hệ thống gặp lỗi, mã tra cứu req-42. Hãy thử lại hoặc gửi mã này cho quản trị viên',
+    },
+    {
+      // It may have been carried out all the same: nothing says that the data did not change.
+      failure: '"Dùng lại" that was not answered in time',
+      account: { ...partnerBankAccountFixture, isActive: false, isDefault: false },
+      others: [],
+      item: 'Dùng lại',
+      status: 504,
+      reason: createI18n('vi').t('error.timeout', { ns: 'common' }),
+    },
+  ])('says why it failed: $failure', async ({ account, others, item, status, reason }) => {
+    serveAccounts([account, ...others]);
+    server.use(
+      http.patch('*/partners/:id/bank-accounts/:accountId', () =>
+        HttpResponse.json({ code: EApiErrorCode.Internal, requestId: 'req-42' }, { status }),
+      ),
+    );
+    stubViewportWidth(1440);
+    renderCard(partnerFixture, 'vi');
+    const before = cellTexts(await findRow('Vietcombank'));
+
+    await chooseFromMenu(`Sửa ${VCB}`, item);
+
+    const callout = await screen.findByRole('alert');
+    expect(callout).toHaveTextContent(`Chưa cập nhật được tài khoản${reason}`);
+    expect(cellTexts(await findRow('Vietcombank'))).toEqual(before);
   });
 
   it('edits an account with its bank and number locked (P0-T17-S3)', async () => {

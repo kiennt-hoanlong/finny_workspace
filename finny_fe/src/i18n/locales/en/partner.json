@@ -209,6 +209,7 @@
       "saved": "The {{bank}} account ending in {{digits}} was saved",
       "deactivated": "The {{bank}} account ending in {{digits}} is no longer in use",
       "reactivated": "The {{bank}} account ending in {{digits}} is in use again",
+      "nowDefault": "The default is the {{bank}} account ending in {{digits}}",
       "deleted": "The {{bank}} account ending in {{digits}} was deleted"
     },
     "settingSaved": "The settings of {{code}} at {{company}} were saved",
@@ -601,6 +602,7 @@
     "activate": "Use again",
     "delete": "Delete",
     "updateFailed": "The account was not updated",
+    "activateRolledBack": "The account was not put back in use and nothing changed. Please try again",
     "addTitle": "Add account",
     "editTitle": "Edit account",
     "addDescription": "The bank comes from the bank catalogue. Once saved, the bank and the account number cannot change.",
@@ -619,6 +621,7 @@
     "isDefaultHint": "Filled in when paying out; ticking it clears the old default account",
     "isDefaultInactiveHint": "This account is inactive: use it again before making it the default",
     "isDefaultFirstHint": "The partner's first account is the default",
+    "isDefaultMissingHint": "The partner has no default account, so this one becomes the default",
     "takenTitle": "This account is already on the list",
     "takenDescription": "Check the bank and the account number",
     "saveFailed": "The account was not saved",

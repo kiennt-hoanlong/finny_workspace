@@ -4,7 +4,11 @@ import { createI18n } from '@/i18n';
 import { ApiError } from '@/lib';
 import { partnerBankAccountFixture } from '@/test-utils';
 
-import { getBankAccountEnding, getBankAccountErrorText } from './bank-account-format';
+import {
+  getAddedAccountLock,
+  getBankAccountEnding,
+  getBankAccountErrorText,
+} from './bank-account-format';
 
 const i18n = createI18n('vi');
 const t = i18n.getFixedT('vi', 'partner');
@@ -37,6 +41,19 @@ describe('getBankAccountEnding', () => {
     expect(t('bank.deleteTitle', getBankAccountEnding(account))).toBe(
       'Xóa tài khoản Deutsche Bank, số cuối 3000?',
     );
+  });
+});
+
+describe('getAddedAccountLock (QT-07 b, e)', () => {
+  const notDefault = { ...partnerBankAccountFixture, isDefault: false };
+
+  it.each([
+    ['the first account', [], 'first'],
+    ['one beside accounts out of use', [{ ...notDefault, isActive: false }], 'noDefault'],
+    ['one beside accounts a merge moved over', [notDefault], 'noDefault'],
+    ['no account beside a default one', [partnerBankAccountFixture, notDefault], undefined],
+  ])('makes %s the default whatever the box says', (_case, accounts, lock) => {
+    expect(getAddedAccountLock(accounts)).toBe(lock);
   });
 });
 

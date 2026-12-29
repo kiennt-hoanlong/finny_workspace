@@ -45,6 +45,7 @@ import {
   createPartnerMergeSuggestionResultSchema,
   fieldsRejectedSchema,
   mentionsSchema,
+  partnerBankAccountSchema,
   partnerCompanyBalanceSchema,
   partnerHistoryPageSchema,
   partnerMergeSuggestionSchema,
@@ -958,6 +959,40 @@ describe('Partners and the entries that name them (e2e)', () => {
         'Thêm tài khoản VCB, số cuối 7890 cho DT00150 (Công ty Sông Hồng). ' +
           'Tài khoản mặc định của DT00150 (Công ty Sông Hồng) đổi thành VCB, số cuối 7890.',
         'Thêm tài khoản VCB, số cuối 4999 cho DT00150 (Công ty Sông Hồng).',
+        'Tài khoản mặc định của DT00150 (Công ty Sông Hồng) đổi thành VCB, số cuối 4999.',
+      ]);
+    });
+
+    it('tells them of the account used again that becomes the default, and of no other one used again (QT-07 e, QT-27.3)', async () => {
+      const { songHong } = books.partners;
+      await save(consultingLines(books), true);
+      const change = async (id: string, body: object): Promise<void> => {
+        const path = `/partners/${songHong.id}/bank-accounts/${id}`;
+        expect((await app.api.patch(path, { ...as(), body })).status).toBe(200);
+      };
+      const ids: string[] = [];
+      for (const accountNo of ['0011004567890', '0011004564999']) {
+        const reply = await app.api.post(`/partners/${songHong.id}/bank-accounts`, {
+          ...as(),
+          body: { bankId: catalogues.bankId, accountNo, accountHolder: 'SONG HONG' },
+        });
+        ids.push(partnerBankAccountSchema.parse(reply.data).id);
+      }
+      const [first, second] = ids;
+      if (first === undefined || second === undefined) {
+        throw new Error('The two accounts were not added');
+      }
+      await change(second, { isActive: false });
+      await change(first, { isActive: false });
+      const director = await addHolder(app, await createCompany(app), CompanyRole.CEO);
+
+      await change(second, { isActive: true });
+      await change(first, { isActive: true });
+
+      const texts = (await readNotices(app, director)).map((text) =>
+        text.replace(/ ?Người thực hiện: .*$/, ''),
+      );
+      expect(texts).toEqual([
         'Tài khoản mặc định của DT00150 (Công ty Sông Hồng) đổi thành VCB, số cuối 4999.',
       ]);
     });

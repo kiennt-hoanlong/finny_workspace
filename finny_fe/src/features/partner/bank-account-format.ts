@@ -8,6 +8,7 @@ import type { IPartnerBankAccount, IPartnerRevealedNumbers } from '@finny/shared
 import type { TFunction } from 'i18next';
 
 import type { TPartnerCommand } from './partner-error-text';
+import type { TDefaultAccountLock } from './types';
 
 /** `t` of `useTranslation('partner')`. */
 type TTranslate = TFunction<'partner'>;
@@ -46,6 +47,21 @@ export const getNextDefaultBankAccount = (
   account: IPartnerBankAccount,
 ): IPartnerBankAccount | undefined =>
   accounts.find((other) => other.id !== account.id && other.isActive);
+
+/**
+ * QT-07 e: a partner may have accounts and no default one, once none is in use or when they came
+ * with a merge. The account added or used again then becomes the default by itself.
+ */
+export const hasDefaultBankAccount = (accounts: IPartnerBankAccount[]): boolean =>
+  accounts.some(({ isDefault }) => isDefault);
+
+/** Why an account added to these is the default whatever "Mặc định" says, if it is. */
+export const getAddedAccountLock = (
+  accounts: IPartnerBankAccount[],
+): TDefaultAccountLock | undefined => {
+  if (accounts.length === 0) return 'first';
+  return hasDefaultBankAccount(accounts) ? undefined : 'noDefault';
+};
 
 /** An account is in use or not, as a partner is: its badge has the same words and colours. */
 export const getBankAccountStatus = (account: IPartnerBankAccount): EPartnerStatus =>

@@ -146,8 +146,9 @@ export class PartnerBankAccountsService {
    * Serializable: the partner's status and accounts are read first, and the default flag moves
    * from one account to another in one transaction. Requests that make different accounts the
    * default together queue on the account that had the flag; the partial unique index keeps one
-   * default whatever happens. The partner's first account is the default, asked or not (QT-07 b);
-   * an account a merge copies is not, since a merge writes its accounts itself.
+   * default whatever happens. An account added to a partner without a default, its first one or
+   * not, is the default, asked or not (QT-07 b, e); an account a merge copies is not, since a merge
+   * writes its accounts itself.
    */
   async create(
     partnerId: string,
@@ -160,12 +161,8 @@ export class PartnerBankAccountsService {
         const bank = await foreignBankColumns(tx, fields.bankId, foreignBank, isForeign);
         const before = await this.audit.readAccounts(tx, partnerId);
         const defaultBeforeId = await findDefaultId(tx, partnerId);
-        const anyAccount = await tx.partnerBankAccount.findFirst({
-          where: { partnerId },
-          select: { id: true },
-        });
-        const isDefault = askedDefault || anyAccount === null;
-        if (isDefault && anyAccount !== null) {
+        const isDefault = askedDefault || defaultBeforeId === null;
+        if (isDefault && defaultBeforeId !== null) {
           await clearDefault(tx, partnerId);
         }
         const created = await tx.partnerBankAccount.create({
@@ -192,7 +189,8 @@ export class PartnerBankAccountsService {
   /**
    * Serializable, as `create`. The default flag can be taken off, which leaves no default
    * (QT-27.2 d). Making an inactive account the default is refused, unless the same change makes
-   * it active again (QT-07). The default account made inactive hands the flag on (QT-07 c).
+   * it active again (QT-07). The default account made inactive hands the flag on (QT-07 c); an
+   * account made active again takes it on a partner without a default (QT-07 e), both or neither.
    */
   async update(
     partnerId: string,
@@ -232,7 +230,9 @@ export class PartnerBankAccountsService {
             'An inactive account cannot be the default',
           );
         }
-        const nextIsDefault = nextIsActive && (isDefault ?? current.isDefault);
+        const isBackWithoutDefault = nextIsActive && !current.isActive && defaultBeforeId === null;
+        const nextIsDefault =
+          isBackWithoutDefault || (nextIsActive && (isDefault ?? current.isDefault));
         if (nextIsDefault && !current.isDefault) {
           await clearDefault(tx, partnerId);
         }

@@ -92,7 +92,9 @@ export class CreatePartnerBankAccountDto implements ICreatePartnerBankAccountInp
 
   @ApiPropertyOptional({
     default: false,
-    description: 'Takes the default from the account that had it.',
+    description:
+      'Takes the default from the account that had it. An account added to a partner without a ' +
+      'default is the default whatever this says.',
   })
   @OptionalNotNull()
   @IsBoolean()

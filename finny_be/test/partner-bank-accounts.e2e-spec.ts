@@ -17,6 +17,7 @@ import { CompanyRole } from '@prisma/client';
 import { z } from 'zod';
 import { composeSystemAuditContext } from '../src/common/decorators/audit-context.decorator';
 import { AppException } from '../src/common/exceptions/app.exception';
+import { PartnerAuditService } from '../src/modules/partners/partner-audit.service';
 import { PartnerBankAccountsService } from '../src/modules/partners/partner-bank-accounts.service';
 import { createCompany, ICompanyActor, registerAt } from './support/actors';
 import { IReply } from './support/api';
@@ -392,13 +393,137 @@ describe('partner bank accounts', () => {
     const noneActive = await numbersOf(partner);
     await patch(path, { isActive: true });
     const activeAgain = await numbersOf(partner);
-    await patch(path, { isDefault: true });
     const unflagged = await patch(path, { isDefault: false });
+    // Only an account added or used again takes the flag by itself, not one in use that is edited.
+    const edited = await patch(path, { branch: 'Hà Nội' });
 
     expect(noneActive).toEqual(['1000000001']);
-    expect(activeAgain).toEqual(['1000000001']);
-    expect(partnerBankAccountSchema.parse(unflagged.data).isDefault).toBe(false);
+    expect(activeAgain).toEqual(['1000000001*']);
+    expect(
+      [unflagged, edited].map(({ data }) => partnerBankAccountSchema.parse(data).isDefault),
+    ).toEqual([false, false]);
     expect(await numbersOf(partner)).toEqual(['1000000001']);
+  });
+
+  describe('on a partner without a default account (QT-07 e)', () => {
+    /** A partner of two accounts, both out of use. */
+    const createWithNoneInUse = async (code: string) => {
+      const partner = await createPartner(code);
+      const accounts = [
+        await addAccount(partner, '1000000001'),
+        await addAccount(partner, '1000000002'),
+      ] as const;
+      for (const account of accounts) {
+        expect((await patch(accountPath(partner, account), { isActive: false })).status).toBe(200);
+      }
+      expect(await numbersOf(partner)).toEqual(['1000000001', '1000000002']);
+      return { partner, accounts };
+    };
+
+    it('makes the account added the default, asked or not', async () => {
+      const { partner } = await createWithNoneInUse('NCC0001');
+
+      const added = await addAccount(partner, '1000000003', { isDefault: false });
+      const next = await addAccount(partner, '1000000004');
+
+      expect([added.isDefault, next.isDefault]).toEqual([true, false]);
+      expect(await numbersOf(partner)).toEqual([
+        '1000000003*',
+        '1000000001',
+        '1000000002',
+        '1000000004',
+      ]);
+    });
+
+    it('makes the account used again the default, and only the first one', async () => {
+      const { partner, accounts } = await createWithNoneInUse('NCC0001');
+      const [first, second] = accounts;
+      const useAgain = { isActive: true };
+
+      const replies = [
+        await patch(accountPath(partner, second), useAgain),
+        await patch(accountPath(partner, second), useAgain),
+        await patch(accountPath(partner, first), useAgain),
+      ];
+
+      expect(replies.map(({ status }) => status)).toEqual([200, 200, 200]);
+      expect(
+        replies
+          .map(({ data }) => partnerBankAccountSchema.parse(data))
+          .map(({ accountNo, isActive, isDefault }) => [accountNo, isActive, isDefault]),
+      ).toEqual([
+        ['1000000002', true, true],
+        // The same press sent again is answered alike.
+        ['1000000002', true, true],
+        ['1000000001', true, false],
+      ]);
+      expect(await numbersOf(partner)).toEqual(['1000000002*', '1000000001']);
+    });
+
+    it('takes one whose accounts came with a merge, which makes none the default (QT-07 b, QT-13.3)', async () => {
+      const kept = await createPartner('NCC0001');
+      const merged = await createPartner('NCC0002');
+      await addAccount(merged, '1000000001');
+      await mergeThroughSuggestion(app, kept, merged);
+      expect(await numbersOf(kept)).toEqual(['1000000001']);
+
+      const added = await addAccount(kept, '1000000002');
+
+      expect(added.isDefault).toBe(true);
+      expect(await numbersOf(kept)).toEqual(['1000000002*', '1000000001']);
+    });
+
+    it('uses the account again and makes it the default, or does neither when that fails half-way (UC 4.5 3h)', async () => {
+      const { partner, accounts } = await createWithNoneInUse('NCC0001');
+      const path = accountPath(partner, accounts[0]);
+      const state = async () => ({
+        accounts: await listAccounts(partner),
+        auditLines: await app.prisma.auditLog.count(),
+      });
+      const before = await state();
+      // The step after the account was written, in the same transaction.
+      const failure = jest
+        .spyOn(app.get(PartnerAuditService), 'accountsChanged')
+        .mockRejectedValueOnce(new Error('The connection to the database was lost'));
+
+      const reply = await patch(path, { isActive: true }).finally(() => failure.mockRestore());
+
+      expect([reply.status, reply.code]).toEqual([500, EApiErrorCode.Internal]);
+      expect(await state()).toEqual(before);
+      expect(before.accounts.map(({ isActive, isDefault }) => [isActive, isDefault])).toEqual([
+        [false, false],
+        [false, false],
+      ]);
+      // Nothing was left half done: the next press goes through.
+      expect((await patch(path, { isActive: true })).status).toBe(200);
+      expect(await numbersOf(partner)).toEqual(['1000000001*', '1000000002']);
+    });
+
+    it('makes one the default when several are added and used again at once', async () => {
+      const accounts = app.get(PartnerBankAccountsService);
+      const context = composeSystemAuditContext(EAuditSource.User);
+      for (let round = 1; round <= ROUNDS; round += 1) {
+        const {
+          partner,
+          accounts: [first, second],
+        } = await createWithNoneInUse(`NCC${round}`);
+
+        const outcomes = await Promise.allSettled([
+          accounts.update(partner.id, first.id, { isActive: true }, context),
+          accounts.update(partner.id, second.id, { isActive: true }, context),
+          accounts.create(partner.id, accountBody('1000000003'), context),
+        ]);
+
+        expect(outcomes.map(({ status }) => status)).toEqual([
+          'fulfilled',
+          'fulfilled',
+          'fulfilled',
+        ]);
+        const saved = await listAccounts(partner);
+        expect(saved.map(({ isActive }) => isActive)).toEqual([true, true, true]);
+        expect(saved.filter(({ isDefault }) => isDefault)).toHaveLength(1);
+      }
+    });
   });
 
   it('changes the holder and the branch, never the bank or the number', async () => {

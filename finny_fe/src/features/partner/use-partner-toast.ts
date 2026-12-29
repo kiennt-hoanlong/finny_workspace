@@ -53,11 +53,22 @@ export const usePartnerToast = () => {
     showDeactivated: ({ code }: TPartnerCode): void => showDone('deactivated', { code }),
     showReactivated: ({ code }: TPartnerCode): void => showDone('reactivated', { code }),
     showDeleted: ({ code }: TPartnerCode): void => showDone('deleted', { code }),
-    /** `action`: a key of `toast.bank`. */
+    /**
+     * `action`: a key of `toast.bank`. An account used again that comes back as the default has
+     * just become it (UC 4.5 step 5, QT-07 e): none out of use is.
+     */
     showBankAccountDone: (
       action: 'added' | 'saved' | 'deactivated' | 'reactivated' | 'deleted',
       account: IPartnerBankAccount,
-    ): void => showDone(`bank.${action}`, getBankAccountEnding(account)),
+    ): void => {
+      const ending = getBankAccountEnding(account);
+      const becameDefault = action === 'reactivated' && account.isDefault;
+      showDone(
+        `bank.${action}`,
+        ending,
+        becameDefault ? t('toast.bank.nowDefault', ending) : undefined,
+      );
+    },
     showSettingSaved: ({ code }: TPartnerCode, company: Pick<ICodedRef, 'name'>): void =>
       showDone('settingSaved', { code, company: company.name }),
     /** UC 4.3 step 5. */
