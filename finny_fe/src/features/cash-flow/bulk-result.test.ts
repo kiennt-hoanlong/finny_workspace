@@ -19,6 +19,7 @@ const lockedLine = (entryNo: number): ICashFlowSkippedLine => ({
   reason: ECashFlowSkipReason.PeriodLocked,
   entryNumber: `BT-2026-${String(entryNo).padStart(5, '0')}`,
   period: december,
+  changedByYou: false,
 });
 
 /** BT-2027-00014, changed by someone else while the box was open. */
@@ -27,6 +28,7 @@ const changedLine: ICashFlowSkippedLine = {
   reason: ECashFlowSkipReason.LineStale,
   entryNumber: 'BT-2027-00014',
   period: null,
+  changedByYou: false,
 };
 
 const linesOf = (count: number) =>
@@ -53,6 +55,14 @@ describe('composeBulkResult', () => {
     expect(composeBulkResult({ updated: linesOf(4), skipped: [changedLine] }, t)).toEqual({
       title: 'Đã gán chỉ tiêu cho 4 dòng. Bỏ qua 1 dòng',
       description: 'BT-2027-00014 vừa được người khác sửa, giữ chỉ tiêu cũ',
+    });
+  });
+
+  it('tells a line the user has just changed in another tab as their own change', () => {
+    const skipped = [{ ...changedLine, changedByYou: true }];
+    expect(composeBulkResult({ updated: linesOf(4), skipped }, t)).toEqual({
+      title: 'Đã gán chỉ tiêu cho 4 dòng. Bỏ qua 1 dòng',
+      description: 'BT-2027-00014 vừa được bạn sửa ở thẻ trình duyệt khác, giữ chỉ tiêu cũ',
     });
   });
 

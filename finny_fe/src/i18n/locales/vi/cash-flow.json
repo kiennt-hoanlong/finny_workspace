@@ -11,7 +11,6 @@
   },
   "errors": {
     "PERIOD_LOCKED": "Kỳ {{period}} đã khóa nên không sửa được chỉ tiêu. Hãy nhờ Kế toán trưởng mở lại kỳ rồi sửa",
-    "CASH_FLOW_LINE_STALE": "Chỉ tiêu của dòng tiền này vừa được người khác sửa. Hãy tải lại rồi sửa",
     "CASH_FLOW_LINE_NOT_FOUND": "Dòng tiền này không còn, bút toán vừa được sửa. Hãy tải lại trang để xem bản mới nhất",
     "CASH_FLOW_ENTRY_NOT_POSTED": "Bút toán của dòng tiền đã bị hủy hoặc chưa ghi sổ nên không sửa được chỉ tiêu",
     "CASH_FLOW_ENTRY_IS_REVERSAL": "Đây là bút toán đảo. Hãy sửa chỉ tiêu ở bút toán gốc",
@@ -43,8 +42,8 @@
   },
   "card": {
     "title": "Dòng tiền kỳ {{period}}",
-    "count_one": "{{count}} dòng",
-    "count_other": "{{count}} dòng",
+    "count_one": "{{count}} dòng tiền của kỳ {{period}}",
+    "count_other": "{{count}} dòng tiền của kỳ {{period}}",
     "selected_one": "Đã chọn {{count}} dòng",
     "selected_other": "Đã chọn {{count}} dòng",
     "selectedLocked_one": "Đã chọn {{count}} dòng · kỳ {{period}} đã khóa",
@@ -81,6 +80,7 @@
     "lineNo": "Dòng {{lineNo}}",
     "lineIn": "{{entry}} · Tiền vào {{amount}} · Nợ {{account}}, đối ứng {{contra}}",
     "lineOut": "{{entry}} · Tiền ra {{amount}} · Có {{account}}, đối ứng {{contra}}",
+    "record": "Chỉ tiêu của dòng tiền {{entry}}",
     "current": "Chỉ tiêu đang gắn",
     "newIndicator": "Chỉ tiêu mới",
     "amount": "Số tiền",
@@ -129,6 +129,7 @@
       "CASH_FLOW_ENTRY_IS_REVERSAL": "{{entry}} là bút toán đảo, hãy sửa chỉ tiêu ở bút toán gốc",
       "CASH_FLOW_ENTRY_NOT_POSTED": "{{entry}} đã bị hủy hoặc chưa ghi sổ, giữ chỉ tiêu cũ"
     },
+    "changedByYou": "{{entry}} vừa được bạn sửa ở thẻ trình duyệt khác, giữ chỉ tiêu cũ",
     "more_one": "Và {{count}} bút toán khác",
     "more_other": "Và {{count}} bút toán khác"
   },

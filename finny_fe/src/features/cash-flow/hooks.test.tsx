@@ -26,7 +26,7 @@ import {
   useUpdateCashFlowLineMutation,
 } from './hooks';
 
-const january = { periodId: 'ap-2027-01' };
+const january = { periodId: ['ap-2027-01'] };
 const update = {
   version: 1,
   classification: ECashFlowClassification.Classified,
@@ -167,9 +167,13 @@ describe('cash flow hooks', () => {
 
   it.each([
     ['a line changed meanwhile', cashFlowRefusalFixtures.lineStale, 2],
+    ['a line changed in another tab', cashFlowRefusalFixtures.lineChangedByYou, 2],
+    ['an entry amended meanwhile', cashFlowRefusalFixtures.entryChanged, 2],
+    ['an entry amended in another tab', cashFlowRefusalFixtures.entryChangedByYou, 2],
     ['a period locked meanwhile', cashFlowRefusalFixtures.periodLocked, 2],
     ['parts that do not add up', cashFlowRefusalFixtures.splitMismatch, 1],
-  ])('after %s the lines are read %i times', async (_case, { status: code, body }, expected) => {
+  ])('reads the lines again when they are out of date: %s', async (_case, refusal, expected) => {
+    const { status: code, body } = refusal;
     const reads = countListReads();
     server.use(
       http.post('*/cash-flow-lines/:id/split', () => HttpResponse.json(body, { status: code })),

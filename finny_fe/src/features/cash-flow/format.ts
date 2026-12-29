@@ -1,11 +1,14 @@
 import { ECashFlowClassification } from '@finny/shared';
 
+import { formatMonthRange } from '@/features/journal';
+
 import type {
   ICashFlowIndicatorChoice,
   ICashFlowIndicatorLookup,
   ICashFlowLineView,
   ICodedRef,
   TCashFlowPart,
+  TCashFlowPeriod,
 } from '@finny/shared';
 
 /** The value a select of indicators holds for "Không tính"; any other value is an indicator id. */
@@ -47,3 +50,28 @@ export const sumParts = (parts: readonly { amount: number | null }[]): number =>
 
 /** UC 4.14, 4d: a part takes an amount above 0. */
 export const isEmptyAmount = ({ amount }: { amount: number | null }): boolean => (amount ?? 0) <= 0;
+
+type TNamedPeriod = Pick<TCashFlowPeriod, 'id' | 'startDate'>;
+
+/**
+ * Several periods in one name (Figma 1665:234517): "12/2026 – 02/2027" for those that follow each
+ * other among the periods of the company, "12/2026, 02/2027" for those that do not. The periods of
+ * the company come newest first; the oldest is named first.
+ */
+export const formatPeriods = (
+  chosen: readonly TNamedPeriod[],
+  periods: readonly TNamedPeriod[],
+): string => {
+  const isChosen = (period: TNamedPeriod | undefined): boolean =>
+    chosen.some(({ id }) => id === period?.id);
+  const oldestFirst = periods.toReversed();
+  const starts = oldestFirst.filter(
+    (period, index) => isChosen(period) && !isChosen(oldestFirst[index - 1]),
+  );
+  const ends = oldestFirst.filter(
+    (period, index) => isChosen(period) && !isChosen(oldestFirst[index + 1]),
+  );
+  return starts
+    .map(({ startDate }, index) => formatMonthRange(startDate, ends[index]?.startDate ?? startDate))
+    .join(', ');
+};

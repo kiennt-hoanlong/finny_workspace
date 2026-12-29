@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import {
+  CASH_FLOW_PERIODS_MAX,
   EApiErrorCode,
   EAuditObjectType,
   ECashFlowAssignmentBasis,
@@ -36,14 +37,16 @@ import {
   paymentLines,
   registerClerk,
 } from './support/journal-books';
+import { readChangeByCaller, readChangeByOther } from './support/journal-changes';
+import { correctionsApi, sentBack, sentLineOf } from './support/journal-corrections';
 import { journalEntryDetailSchema, savedJournalEntrySchema } from './support/journal-schemas';
-import { mentionsSchema } from './support/schemas';
+import { fieldsRejectedSchema, mentionsSchema } from './support/schemas';
 
 /** B03 lines of this file only: the reset keeps them, `afterAll` takes them away. */
 const OWN = 'ZC';
 
 const { Classified, Excluded, Unclassified } = ECashFlowClassification;
-const { View, Post } = EPermissionAction;
+const { View, Create, Update, Post, AmendPosted } = EPermissionAction;
 
 /**
  * FIN-13 G6, routes 6.1 to 6.5 (UC 4.14, QT-78, QT-79, data-design 5.7): the cash lines of the
@@ -106,8 +109,21 @@ describe('Cash flow lines (e2e)', () => {
   const patch = (id: string, body: object, clerk: IClerk = books.accountant) =>
     app.api.patch(`/cash-flow-lines/${id}`, { ...as(clerk), body });
 
-  const split = (id: string, body: object) =>
-    app.api.post(`/cash-flow-lines/${id}/split`, { ...accountant(), body });
+  const split = (id: string, body: object, clerk: IClerk = books.accountant) =>
+    app.api.post(`/cash-flow-lines/${id}/split`, { ...as(clerk), body });
+
+  const bulkAssign = (body: object, clerk: IClerk = books.accountant) =>
+    app.api.post('/cash-flow-lines/bulk-assign', { ...as(clerk), body });
+
+  /** Someone else at the company who may change an indicator, and amend an entry. */
+  const registerChief = () =>
+    registerClerk(app, books.company, CompanyRole.CHIEF_ACCOUNTANT, [
+      View,
+      Create,
+      Update,
+      Post,
+      AmendPosted,
+    ]);
 
   const choose = (indicator: ReportLine | null, version: number, reason: string | null = null) => ({
     classification: indicator === null ? Excluded : Classified,
@@ -120,6 +136,9 @@ describe('Cash flow lines (e2e)', () => {
 
   const lockPeriod = (id: string) =>
     app.prisma.accountingPeriod.update({ where: { id }, data: { status: 'LOCKED' } });
+
+  /** When the indicator of a line was last changed, as a refusal quotes it. */
+  const editedAtOf = async (id: string) => (await readLine(id)).editedAt;
 
   const cashFlowAudits = () =>
     app.prisma.auditLog.findMany({
@@ -243,6 +262,18 @@ describe('Cash flow lines (e2e)', () => {
         total: 2,
         totalPages: 1,
         unclassified: { count: 1, amount: 5_000_000 },
+        unclassifiedByPeriod: [
+          {
+            period: {
+              id: books.january.id,
+              startDate: '2027-01-01',
+              endDate: '2027-01-31',
+              isLocked: false,
+            },
+            count: 1,
+            amount: 5_000_000,
+          },
+        ],
       });
       const [payment, expense] = page.data;
       expect(payment).toMatchObject({
@@ -310,8 +341,74 @@ describe('Cash flow lines (e2e)', () => {
       expect((await list('&internal=false')).meta.total).toBe(2);
     });
 
+    it('lists several periods as one, and tells what each open one still has to classify', async () => {
+      const { line: payment } = await postWithLine(paymentLines(books), '2027-01-15');
+      const { line: january } = await postWithLine(expenseLines(5_000_000), '2027-01-20');
+      const { line: february } = await postWithLine(expenseLines(7_000_000), '2027-02-03');
+      const { line: received } = await postWithLine(
+        [
+          lineOf(books.accounts.bank, { debit: 1_000_000 }, { fundSourceId: books.vietcombankId }),
+          lineOf(books.accounts.expense, { credit: 1_000_000 }),
+        ],
+        '2027-02-05',
+      );
+      // The order of the keys is that of the filter, not of the callouts.
+      const listBoth = (query = '') =>
+        list(`&periodId=${books.january.id}${query}`, books.accountant, books.february.id);
+      const leftIn = ({ meta }: Awaited<ReturnType<typeof list>>) =>
+        meta.unclassifiedByPeriod.map(({ period, count, amount }) => [period.id, count, amount]);
+
+      const page = await listBoth();
+      expect(page.data.map(({ id }) => id)).toEqual([
+        payment.id,
+        january.id,
+        february.id,
+        received.id,
+      ]);
+      expect(page.meta).toMatchObject({
+        total: 4,
+        unclassified: { count: 3, amount: 13_000_000 },
+      });
+      // Money in and out of February are added up (dòng 21 of #50).
+      expect(leftIn(page)).toEqual([
+        [books.january.id, 1, 5_000_000],
+        [books.february.id, 2, 8_000_000],
+      ]);
+
+      const filtered = await listBoth(`&indicator=${catalogues.supplierPayments.id}`);
+      expect(filtered.data.map(({ id }) => id)).toEqual([payment.id]);
+      expect(leftIn(filtered)).toEqual(leftIn(page));
+      expect(leftIn(await list())).toEqual([[books.january.id, 1, 5_000_000]]);
+
+      // A locked period can no longer be classified: it has no callout.
+      await lockPeriod(books.january.id);
+      const locked = await listBoth();
+      expect(leftIn(locked)).toEqual([[books.february.id, 2, 8_000_000]]);
+      expect(locked.meta.unclassified.count).toBe(3);
+      expect(locked.data.map(({ canEdit }) => canEdit)).toEqual([false, false, true, true]);
+    });
+
+    it('takes as many periods as ten years have, each once', async () => {
+      const ask = (ids: string[]) =>
+        app.api.get(
+          `/cash-flow-lines?${ids.map((id) => `periodId=${id}`).join('&')}`,
+          accountant(),
+        );
+      const others = Array.from({ length: CASH_FLOW_PERIODS_MAX }, () => randomUUID());
+      await postWithLine(paymentLines(books));
+
+      const page = await ask([...others.slice(1), books.january.id]);
+      expect(page.status).toBe(200);
+      expect(cashFlowLinePageSchema.parse(page.body).meta.total).toBe(1);
+
+      expect((await ask([...others, books.january.id])).status).toBe(400);
+      expect((await ask([books.january.id, books.january.id])).status).toBe(400);
+      expect((await ask([books.january.id, '01/2027'])).status).toBe(400);
+    });
+
     it('refuses a filter it does not know, and shows nothing of another company', async () => {
       await postWithLine(paymentLines(books));
+      await postWithLine(expenseLines(5_000_000));
 
       const bad = await app.api.get(
         `/cash-flow-lines?periodId=${books.january.id}&indicator=SOMETHING`,
@@ -325,7 +422,11 @@ describe('Cash flow lines (e2e)', () => {
       const stranger = await registerClerk(app, other, CompanyRole.ACCOUNTANT, [View, Post]);
       const page = await list('', stranger);
       expect(page.data).toEqual([]);
-      expect(page.meta).toMatchObject({ total: 0, unclassified: { count: 0, amount: 0 } });
+      expect(page.meta).toMatchObject({
+        total: 0,
+        unclassified: { count: 0, amount: 0 },
+        unclassifiedByPeriod: [],
+      });
     });
 
     it('hides the text of a line about pay from who does not see pay, and keeps its amount (QT-59 d)', async () => {
@@ -487,7 +588,10 @@ describe('Cash flow lines (e2e)', () => {
 
       const isTotal = await patch(line.id, choose(total, line.version));
       expect(isTotal.status).toBe(422);
-      expect(isTotal.code).toBe(EApiErrorCode.CashFlowIndicatorIsTotal);
+      expect(mentionsSchema.parse(isTotal.body)).toMatchObject({
+        code: EApiErrorCode.CashFlowIndicatorIsTotal,
+        mentions: [total.code],
+      });
       expect(
         (await patch(line.id, { ...choose(detail, line.version), indicatorId: randomUUID() }))
           .status,
@@ -504,19 +608,179 @@ describe('Cash flow lines (e2e)', () => {
           .status,
       ).toBe(400);
       expect(
-        (await patch(line.id, { ...choose(detail, line.version), reason: 'x'.repeat(256) })).status,
-      ).toBe(400);
-      expect(
         (await app.prisma.cashFlowLine.findUniqueOrThrow({ where: { id: line.id } })).version,
       ).toBe(line.version);
     });
 
-    it('refuses a version read before, a locked period with its month, and an unknown line', async () => {
+    it('refuses at its field a "Lý do" longer than the box takes, on each route (3c)', async () => {
       const { line } = await postWithLine(expenseLines(5_000_000));
+      const { version } = line;
+      const { classification, indicatorId, reason } = choose(detail, version, 'x'.repeat(256));
+      const choice = { classification, indicatorId };
+      const current = [{ id: line.id, version }];
+
+      const replies = [
+        await patch(line.id, { ...choice, version, reason }),
+        await split(line.id, { current, parts: [{ ...choice, amount: 5_000_000 }], reason }),
+        await bulkAssign({ ...choice, items: current, reason }),
+      ];
+
+      for (const reply of replies) {
+        expect(reply.status).toBe(400);
+        expect(fieldsRejectedSchema.parse(reply.body).fieldErrors).toEqual([
+          { field: 'reason', code: EApiErrorCode.FieldTooLong, mentions: ['255'] },
+        ]);
+      }
+      // Counted as the column does: a letter outside the basic plane is one.
+      const longest = '😀'.repeat(255);
+      expect((await patch(line.id, { ...choice, version, reason: longest })).status).toBe(200);
+      expect((await readLine(line.id)).editReason).toBe(longest);
+    });
+
+    it('tells who changed the line since it was read, the role they did it by and when (4c)', async () => {
+      const chief = await registerChief();
+      const { entry, line } = await postWithLine(expenseLines(5_000_000));
+      expect((await patch(line.id, choose(null, line.version), chief)).status).toBe(200);
+      const { name } = await app.prisma.user.findUniqueOrThrow({ where: { id: chief.userId } });
+
+      const byAnother = await patch(line.id, choose(detail, line.version));
+      expect(byAnother.status).toBe(409);
+      expect(mentionsSchema.parse(byAnother.body)).toMatchObject({
+        code: EApiErrorCode.CashFlowLineStale,
+        mentions: [
+          entry.entryNumber,
+          name,
+          CompanyRole.CHIEF_ACCOUNTANT,
+          await editedAtOf(line.id),
+        ],
+      });
+
+      // The same choice as theirs is not the caller's own save sent again.
+      expect((await patch(line.id, choose(null, line.version))).code).toBe(
+        EApiErrorCode.CashFlowLineStale,
+      );
+      // For the one who changed it, it was changed in another tab (MSG-CHUNG-03).
+      const byCaller = await patch(line.id, choose(detail, line.version), chief);
+      expect(byCaller.status).toBe(409);
+      expect(mentionsSchema.parse(byCaller.body)).toMatchObject({
+        code: EApiErrorCode.CashFlowLineChangedByYou,
+        mentions: [entry.entryNumber, await editedAtOf(line.id)],
+      });
+      expect(await cashFlowAudits()).toHaveLength(1);
+    });
+
+    it('names who changed this part of a split, not who changed another part since', async () => {
+      const chief = await registerChief();
+      const director = await registerClerk(app, books.company, CompanyRole.CEO, [View, Post]);
+      const { entry, line } = await postWithLine(paymentLines(books));
+      const excluded = { classification: Excluded, indicatorId: null };
+      const [first, second] = cashFlowLineViewSchema.array().parse(
+        (
+          await split(line.id, {
+            current: [{ id: line.id, version: line.version }],
+            parts: [
+              { ...excluded, amount: 12_000_000 },
+              { ...excluded, amount: 8_000_000 },
+            ],
+            reason: null,
+          })
+        ).data,
+      );
+      if (first === undefined || second === undefined) throw new Error('two parts');
+      expect((await patch(first.id, choose(detail, first.version), chief)).status).toBe(200);
+      expect((await patch(second.id, choose(detail, second.version), director)).status).toBe(200);
+
+      const stale = await patch(first.id, choose(null, first.version));
+      const { name } = await app.prisma.user.findUniqueOrThrow({ where: { id: chief.userId } });
+      expect(mentionsSchema.parse(stale.body)).toMatchObject({
+        code: EApiErrorCode.CashFlowLineStale,
+        mentions: [
+          entry.entryNumber,
+          name,
+          CompanyRole.CHIEF_ACCOUNTANT,
+          await editedAtOf(first.id),
+        ],
+      });
+    });
+
+    it('tells of the entry when it was amended after the indicator was changed', async () => {
+      const chief = await registerChief();
+      const { entry, line } = await postWithLine(expenseLines(5_000_000));
+      expect((await patch(line.id, choose(null, line.version))).status).toBe(200);
+      const amended = await correctionsApi(app.api, chief).amend(entry.id, {
+        version: entry.version,
+        reason: 'Sửa số tiền',
+        entry: sentBack(entry, {
+          lines: entry.lines
+            .map(sentLineOf)
+            .map((sent) => ({ ...sent, debit: sent.debit * 2, credit: sent.credit * 2 })),
+        }),
+      });
+      expect(amended.status).toBe(200);
+      const read = await readLine(line.id);
+      expect(read).toMatchObject({ amount: 10_000_000, classification: Excluded });
 
       const stale = await patch(line.id, choose(detail, line.version + 1));
       expect(stale.status).toBe(409);
-      expect(stale.code).toBe(EApiErrorCode.CashFlowLineStale);
+      expect(mentionsSchema.parse(stale.body)).toMatchObject(
+        await readChangeByOther(app, entry.id, CompanyRole.CHIEF_ACCOUNTANT),
+      );
+      const own = await patch(line.id, choose(detail, line.version + 1), chief);
+      expect(mentionsSchema.parse(own.body)).toMatchObject(await readChangeByCaller(app, entry.id));
+      // Changed again since, the indicator is what changed last.
+      expect((await patch(line.id, choose(null, read.version, 'Vay'), chief)).status).toBe(200);
+      expect((await patch(line.id, choose(detail, line.version + 1))).code).toBe(
+        EApiErrorCode.CashFlowLineStale,
+      );
+    });
+
+    it('answers the same save sent again as the first time, and writes nothing', async () => {
+      const { entry, line } = await postWithLine(expenseLines(5_000_000));
+      const body = choose(detail, line.version, 'Trả lãi vay');
+      const first = await patch(line.id, body);
+      expect(first.status).toBe(200);
+      const editedAt = await editedAtOf(line.id);
+
+      const again = await patch(line.id, body);
+      expect([again.status, again.data]).toEqual([200, first.data]);
+      // It is saved, whatever became of its period since.
+      await lockPeriod(books.january.id);
+      const later = await patch(line.id, body);
+      expect(later.status).toBe(200);
+      expect(cashFlowLineViewSchema.parse(later.data).version).toBe(line.version + 1);
+      expect(await editedAtOf(line.id)).toBe(editedAt);
+      expect(await cashFlowAudits()).toHaveLength(1);
+
+      await app.prisma.accountingPeriod.update({
+        where: { id: books.january.id },
+        data: { status: 'OPEN' },
+      });
+      const otherReason = await patch(line.id, { ...body, reason: 'Trả nợ vay' });
+      expect(otherReason.status).toBe(409);
+      expect(mentionsSchema.parse(otherReason.body)).toMatchObject({
+        code: EApiErrorCode.CashFlowLineChangedByYou,
+        mentions: [entry.entryNumber, editedAt],
+      });
+    });
+
+    it('does not take for the same save a split since, whose first part has the indicator', async () => {
+      const { line } = await postWithLine(expenseLines(5_000_000));
+      const { version, ...chosen } = choose(detail, line.version);
+      const { reason, ...choice } = chosen;
+      const parts = [
+        { ...choice, amount: 3_000_000 },
+        { classification: Excluded, indicatorId: null, amount: 2_000_000 },
+      ];
+      const current = [{ id: line.id, version }];
+      expect((await split(line.id, { current, parts, reason })).status).toBe(200);
+
+      const whole = await patch(line.id, { ...chosen, version });
+      expect(whole.status).toBe(409);
+      expect(whole.code).toBe(EApiErrorCode.CashFlowLineChangedByYou);
+    });
+
+    it('refuses a locked period with its month, and an unknown line', async () => {
+      const { line } = await postWithLine(expenseLines(5_000_000));
 
       const unknown = await patch(randomUUID(), choose(detail, 0));
       expect(unknown.status).toBe(404);
@@ -534,11 +798,12 @@ describe('Cash flow lines (e2e)', () => {
     });
 
     it('lets one of two accountants changing a line at once win, the other told it moved', async () => {
+      const chief = await registerChief();
       const { line } = await postWithLine(expenseLines(5_000_000));
 
       const replies = await Promise.all([
         patch(line.id, choose(detail, line.version, 'Một')),
-        patch(line.id, choose(catalogues.otherPayments, line.version, 'Hai')),
+        patch(line.id, choose(catalogues.otherPayments, line.version, 'Hai'), chief),
       ]);
 
       expect(replies.map(({ status }) => status).sort()).toEqual([200, 409]);
@@ -663,21 +928,77 @@ describe('Cash flow lines (e2e)', () => {
         mentions: ['18000000', '20000000'],
       });
 
-      const stale = await split(line.id, {
-        current: [{ id: line.id, version: line.version + 1 }],
-        parts: [{ classification: Excluded, indicatorId: null, amount: 20_000_000 }],
-        reason: null,
-      });
-      expect(stale.status).toBe(409);
-      expect(stale.code).toBe(EApiErrorCode.CashFlowLineStale);
-
       const isTotal = await split(line.id, {
         current,
         parts: [{ classification: Classified, indicatorId: total.id, amount: 20_000_000 }],
         reason: null,
       });
-      expect(isTotal.code).toBe(EApiErrorCode.CashFlowIndicatorIsTotal);
+      expect(mentionsSchema.parse(isTotal.body)).toMatchObject({
+        code: EApiErrorCode.CashFlowIndicatorIsTotal,
+        mentions: [total.code],
+      });
       expect(await cashFlowAudits()).toEqual([]);
+
+      const chief = await registerChief();
+      expect((await patch(line.id, choose(null, line.version), chief)).status).toBe(200);
+      const stale = await split(line.id, {
+        current,
+        parts: [{ classification: Excluded, indicatorId: null, amount: 20_000_000 }],
+        reason: null,
+      });
+      expect(stale.status).toBe(409);
+      expect(stale.code).toBe(EApiErrorCode.CashFlowLineStale);
+      expect(await cashFlowAudits()).toHaveLength(1);
+    });
+
+    it('answers the same split sent again as the first time, even from a part it took away', async () => {
+      const chief = await registerChief();
+      const { entry, line } = await postWithLine(paymentLines(books));
+      const supplier = {
+        classification: Classified,
+        indicatorId: catalogues.supplierPayments.id,
+      };
+      const body = {
+        current: [{ id: line.id, version: line.version }],
+        parts: [
+          { ...supplier, amount: 12_000_000 },
+          { classification: Excluded, indicatorId: null, amount: 8_000_000 },
+        ],
+        reason: 'Đặt cọc',
+      };
+      const first = await split(line.id, body);
+      const parts = cashFlowLineViewSchema.array().parse(first.data);
+      const again = await split(line.id, body);
+      expect([again.status, again.data]).toEqual([200, first.data]);
+      expect(await cashFlowAudits()).toHaveLength(1);
+
+      // The split undone from its second part, which that takes away.
+      const [, second] = parts;
+      if (second === undefined) throw new Error('two parts');
+      const undo = {
+        current: parts.map(({ id, version }) => ({ id, version })),
+        parts: [{ ...supplier, amount: 20_000_000 }],
+        reason: null,
+      };
+      const undone = await split(second.id, undo);
+      expect(undone.status).toBe(200);
+      const undoneAgain = await split(second.id, undo);
+      expect([undoneAgain.status, undoneAgain.data]).toEqual([200, undone.data]);
+      expect(await cashFlowAudits()).toHaveLength(2);
+
+      // Someone else who still has the two parts open is told who joined them, and when.
+      const theirs = await split(second.id, { ...undo, reason: 'Gộp lại' }, chief);
+      expect(theirs.status).toBe(409);
+      const { name } = await app.prisma.user.findUniqueOrThrow({
+        where: { id: books.accountant.userId },
+      });
+      expect(mentionsSchema.parse(theirs.body)).toMatchObject({
+        code: EApiErrorCode.CashFlowLineStale,
+        mentions: [entry.entryNumber, name, CompanyRole.ACCOUNTANT, await editedAtOf(line.id)],
+      });
+      expect((await split(randomUUID(), { ...undo, current: [] })).status).toBe(400);
+      const gone = { ...undo, current: [{ id: second.id, version: second.version }] };
+      expect((await split(second.id, gone)).code).toBe(EApiErrorCode.CashFlowLineNotFound);
     });
 
     it('splits a line, splits it again as a whole group, then undoes the split', async () => {
@@ -782,11 +1103,19 @@ describe('Cash flow lines (e2e)', () => {
 
   describe('6.4 POST /cash-flow-lines/bulk-assign', () => {
     it('changes the lines it can and tells which it skipped, with the entry and the period', async () => {
+      const chief = await registerChief();
       const { line: payment } = await postWithLine(paymentLines(books));
       const { entry: staleEntry, line: stale } = await postWithLine(
         expenseLines(5_000_000),
         '2027-01-20',
       );
+      const { entry: ownEntry, line: own } = await postWithLine(
+        expenseLines(6_000_000),
+        '2027-01-21',
+      );
+      expect((await patch(stale.id, choose(null, stale.version), chief)).status).toBe(200);
+      expect((await patch(own.id, choose(null, own.version))).status).toBe(200);
+      const audited = (await cashFlowAudits()).length;
       const { entry: lockedEntry, line: locked } = await postWithLine(
         expenseLines(7_000_000),
         '2027-02-03',
@@ -794,21 +1123,27 @@ describe('Cash flow lines (e2e)', () => {
       await lockPeriod(books.february.id);
       const missing = randomUUID();
 
-      const reply = await app.api.post('/cash-flow-lines/bulk-assign', {
-        ...accountant(),
-        body: {
-          classification: Classified,
-          indicatorId: catalogues.otherPayments.id,
-          reason: 'Phân loại lại',
-          items: [
-            { id: payment.id, version: payment.version },
-            { id: stale.id, version: stale.version + 1 },
-            { id: locked.id, version: locked.version },
-            { id: missing, version: 0 },
-            { id: payment.id, version: payment.version },
-          ],
-        },
-      });
+      const january = {
+        id: books.january.id,
+        startDate: '2027-01-01',
+        endDate: '2027-01-31',
+        isLocked: false,
+      };
+      const body = {
+        classification: Classified,
+        indicatorId: catalogues.otherPayments.id,
+        reason: 'Phân loại lại',
+        items: [
+          { id: payment.id, version: payment.version },
+          { id: stale.id, version: stale.version },
+          { id: own.id, version: own.version },
+          { id: locked.id, version: locked.version },
+          { id: missing, version: 0 },
+          { id: payment.id, version: payment.version },
+        ],
+      };
+
+      const reply = await bulkAssign(body);
 
       expect(reply.status).toBe(200);
       const result = bulkAssignResultSchema.parse(reply.data);
@@ -818,12 +1153,15 @@ describe('Cash flow lines (e2e)', () => {
           id: stale.id,
           reason: ECashFlowSkipReason.LineStale,
           entryNumber: staleEntry.entryNumber,
-          period: {
-            id: books.january.id,
-            startDate: '2027-01-01',
-            endDate: '2027-01-31',
-            isLocked: false,
-          },
+          period: january,
+          changedByYou: false,
+        },
+        {
+          id: own.id,
+          reason: ECashFlowSkipReason.LineStale,
+          entryNumber: ownEntry.entryNumber,
+          period: january,
+          changedByYou: true,
         },
         {
           id: locked.id,
@@ -835,32 +1173,71 @@ describe('Cash flow lines (e2e)', () => {
             endDate: '2027-02-28',
             isLocked: true,
           },
+          changedByYou: false,
         },
-        { id: missing, reason: ECashFlowSkipReason.LineNotFound, entryNumber: null, period: null },
+        {
+          id: missing,
+          reason: ECashFlowSkipReason.LineNotFound,
+          entryNumber: null,
+          period: null,
+          changedByYou: false,
+        },
       ]);
       expect(await readLine(payment.id)).toMatchObject({
         indicator: codedRef(catalogues.otherPayments),
         source: ECashFlowIndicatorSource.Accountant,
         editReason: 'Phân loại lại',
       });
-      expect(await cashFlowAudits()).toHaveLength(1);
+      expect(await cashFlowAudits()).toHaveLength(audited + 1);
+
+      // Sent again, its answer lost: told as the first time, and nothing written.
+      const again = await bulkAssign(body);
+      expect([again.status, again.data]).toEqual([200, reply.data]);
+      expect(await cashFlowAudits()).toHaveLength(audited + 1);
+    });
+
+    it('takes both parts of a split for one save when it is sent again', async () => {
+      const { line } = await postWithLine(paymentLines(books));
+      const parts = cashFlowLineViewSchema.array().parse(
+        (
+          await split(line.id, {
+            current: [{ id: line.id, version: line.version }],
+            parts: [
+              { classification: Excluded, indicatorId: null, amount: 12_000_000 },
+              { classification: Classified, indicatorId: detail.id, amount: 8_000_000 },
+            ],
+            reason: null,
+          })
+        ).data,
+      );
+      const body = {
+        classification: Classified,
+        indicatorId: catalogues.otherPayments.id,
+        reason: null,
+        items: parts.map(({ id, version }) => ({ id, version })),
+      };
+
+      const first = bulkAssignResultSchema.parse((await bulkAssign(body)).data);
+      expect(first.updated).toEqual(parts.map(({ id, version }) => ({ id, version: version + 1 })));
+      expect((await bulkAssign(body)).data).toEqual(first);
+      expect(await cashFlowAudits()).toHaveLength(3);
     });
 
     it('refuses the whole request on a total of B03', async () => {
       const { line } = await postWithLine(paymentLines(books));
 
-      const reply = await app.api.post('/cash-flow-lines/bulk-assign', {
-        ...accountant(),
-        body: {
-          classification: Classified,
-          indicatorId: total.id,
-          reason: null,
-          items: [{ id: line.id, version: line.version }],
-        },
+      const reply = await bulkAssign({
+        classification: Classified,
+        indicatorId: total.id,
+        reason: null,
+        items: [{ id: line.id, version: line.version }],
       });
 
       expect(reply.status).toBe(422);
-      expect(reply.code).toBe(EApiErrorCode.CashFlowIndicatorIsTotal);
+      expect(mentionsSchema.parse(reply.body)).toMatchObject({
+        code: EApiErrorCode.CashFlowIndicatorIsTotal,
+        mentions: [total.code],
+      });
     });
   });
 

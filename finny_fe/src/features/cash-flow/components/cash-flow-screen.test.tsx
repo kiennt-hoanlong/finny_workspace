@@ -5,11 +5,12 @@ import {
   ECashFlowClassification,
   EPermissionAction,
 } from '@finny/shared';
-import { screen, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 
 import {
+  accountingOverviewFixture,
   bulkAssignCashFlowResultFixture,
   cashFlowIndicatorFixtures,
   cashFlowLinePageFixture,
@@ -25,7 +26,11 @@ import {
 
 import { CashFlowScreen } from './cash-flow-screen';
 
-import type { ICashFlowLineDetail } from '@finny/shared';
+import type {
+  IAccountingOverviewPeriod,
+  ICashFlowLineDetail,
+  ICashFlowLineListMeta,
+} from '@finny/shared';
 
 stubModalDialogs();
 
@@ -93,19 +98,74 @@ const answerDetailWith = (detail: ICashFlowLineDetail): void => {
   server.use(http.get(LINE_URL, () => HttpResponse.json(detail)));
 };
 
+/** What is asked of the list, each time as the address the server is sent. */
+const listenToLists = (meta: Partial<ICashFlowLineListMeta> = {}): string[] => {
+  const asked: string[] = [];
+  server.use(
+    http.get(LINES_URL, ({ request }) => {
+      asked.push(new URL(request.url).search);
+      return HttpResponse.json({
+        ...cashFlowLinePageFixture,
+        meta: { ...cashFlowLinePageFixture.meta, ...meta },
+      });
+    }),
+  );
+  return asked;
+};
+
+const [january, december] = accountingOverviewFixture.periods as [
+  IAccountingOverviewPeriod,
+  IAccountingOverviewPeriod,
+];
+const november: IAccountingOverviewPeriod = {
+  ...december,
+  id: 'ap-2026-11',
+  startDate: '2026-11-01',
+  endDate: '2026-11-30',
+};
+
+/** The company has 11/2026 as well, before the two periods of the fixture. */
+const addNovember = (over: Partial<IAccountingOverviewPeriod> = {}): void => {
+  server.use(
+    http.get('*/accounting/overview', () =>
+      HttpResponse.json({
+        ...accountingOverviewFixture,
+        periods: [january, december, { ...november, ...over }],
+      }),
+    ),
+  );
+};
+
+/** "Kỳ" of the filters, the list of it open. */
+const openPeriods = async (): Promise<HTMLElement> => {
+  const field = await screen.findByRole('combobox', { name: 'Kỳ' });
+  await userEvent.click(field);
+  return field;
+};
+
+const LOCKED = 'Không sửa được chỉ tiêu';
+const LEFT_IN_JANUARY =
+  'Kỳ 01/2027 còn 1 dòng tiền Chưa phân loại, tổng 5.000.000 đ. Hãy sửa chỉ tiêu trước khi khóa kỳ';
+const LEFT_IN_NOVEMBER =
+  'Kỳ 11/2026 còn 2 dòng tiền Chưa phân loại, tổng 7.500.000 đ. Hãy sửa chỉ tiêu trước khi khóa kỳ';
+/** 11/2026, open again, and 01/2027 both have lines left. */
+const LEFT_IN_BOTH: Pick<ICashFlowLineListMeta, 'unclassifiedByPeriod'> = {
+  unclassifiedByPeriod: [
+    { period: { ...november, isLocked: false }, count: 2, amount: 7_500_000 },
+    { period: january, count: 1, amount: 5_000_000 },
+  ],
+};
+
 describe('CashFlowScreen', () => {
   it('lists the lines of the earliest open period, and what is left to classify (K1)', async () => {
     signInWith(POST);
     renderScreen();
 
     expect(screen.getByRole('heading', { level: 1, name: 'Dòng tiền' })).toBeInTheDocument();
-    expect(
-      await screen.findByText(
-        'Kỳ 01/2027 còn 1 dòng tiền Chưa phân loại, tổng 5.000.000 đ. Hãy sửa chỉ tiêu trước khi khóa kỳ',
-      ),
-    ).toBeInTheDocument();
+    expect(await screen.findByText(LEFT_IN_JANUARY)).toBeInTheDocument();
+    expect(screen.getByRole('combobox', { name: 'Kỳ' })).toHaveTextContent('01/2027 (Đang mở)');
     expect(screen.getByRole('heading', { name: 'Dòng tiền kỳ 01/2027' })).toBeInTheDocument();
-    expect(screen.getByText('4 dòng')).toBeInTheDocument();
+    expect(screen.getByText('4 dòng tiền của kỳ 01/2027')).toBeInTheDocument();
     expect(await rowsOf()).toEqual([
       ' | 18/01/2027 | BT-2027-00014 | Mua chứng khoán kinh doanh | 1121 VCB-HL | 121 |  | 5.000.000 | Chưa phân loại | Tự gắn | Sửa chỉ tiêu',
       ' | 20/01/2027 | BT-2027-00016 | Thanh toán công nợ nhà cung cấp | 1121 VCB-HL | 331 |  | 20.000.000 | 02 Tiền chi trả cho người cung cấp | Tự gắn | Sửa chỉ tiêu',
@@ -131,6 +191,99 @@ describe('CashFlowScreen', () => {
     expect(screen.queryByText(/Chưa phân loại, tổng/)).not.toBeInTheDocument();
   });
 
+  it('lists several periods at once, named by the months they span (bước 2)', async () => {
+    const asked = listenToLists();
+    signInWith(POST);
+    renderScreen('?page=2');
+    const field = await openPeriods();
+
+    await userEvent.click(screen.getByRole('option', { name: '12/2026 (Đã khóa)' }));
+
+    expect(
+      await screen.findByRole('heading', { name: 'Dòng tiền kỳ 12/2026 – 01/2027' }),
+    ).toBeInTheDocument();
+    expect(field).toHaveTextContent('12/2026 – 01/2027');
+    expect(screen.getByText('4 dòng tiền của kỳ 12/2026 – 01/2027')).toBeInTheDocument();
+    await waitFor(() =>
+      expect(asked).toEqual([
+        '?periodId=ap-2027-01&page=2',
+        '?periodId=ap-2026-12&periodId=ap-2027-01&page=1',
+      ]),
+    );
+    // One of the two is open: its lines can change, and what is left in it is said.
+    expect(screen.queryByText(LOCKED)).not.toBeInTheDocument();
+    expect(screen.getByText(LEFT_IN_JANUARY)).toBeInTheDocument();
+  });
+
+  it('is back to the earliest open period once none is chosen (bước 1)', async () => {
+    const asked = listenToLists();
+    signInWith(POST);
+    renderScreen('?period=ap-2026-12');
+    const field = await openPeriods();
+
+    await userEvent.click(screen.getByRole('option', { name: '12/2026 (Đã khóa)' }));
+
+    expect(
+      await screen.findByRole('heading', { name: 'Dòng tiền kỳ 01/2027' }),
+    ).toBeInTheDocument();
+    expect(field).toHaveTextContent('01/2027 (Đang mở)');
+    await waitFor(() => expect(asked.at(-1)).toBe('?periodId=ap-2027-01&page=1'));
+  });
+
+  it('says what each open period has left, in a line of its own (bước 1)', async () => {
+    addNovember({ isLocked: false });
+    listenToLists(LEFT_IN_BOTH);
+    signInWith(POST);
+    renderScreen('?period=ap-2026-11,ap-2027-01');
+
+    expect(await screen.findByText(LEFT_IN_JANUARY)).toBeInTheDocument();
+    expect(screen.getAllByRole('status').map(({ textContent }) => textContent)).toEqual([
+      LEFT_IN_NOVEMBER,
+      LEFT_IN_JANUARY,
+    ]);
+    // They are not next to each other: 12/2026 lies between them.
+    expect(
+      screen.getByRole('heading', { name: 'Dòng tiền kỳ 11/2026, 01/2027' }),
+    ).toBeInTheDocument();
+  });
+
+  it('keeps, while the next lines are read, what the periods still chosen have left', async () => {
+    addNovember({ isLocked: false });
+    const next = Promise.withResolvers<undefined>();
+    server.use(
+      http.get(LINES_URL, async ({ request }) => {
+        if (!request.url.includes('ap-2026-11')) await next.promise;
+        return HttpResponse.json({
+          ...cashFlowLinePageFixture,
+          meta: { ...cashFlowLinePageFixture.meta, ...LEFT_IN_BOTH },
+        });
+      }),
+    );
+    signInWith(POST);
+    renderScreen('?period=ap-2026-11,ap-2027-01');
+    expect(await screen.findByText(LEFT_IN_NOVEMBER)).toBeInTheDocument();
+    await openPeriods();
+
+    await userEvent.click(screen.getByRole('option', { name: '11/2026 (Đang mở)' }));
+
+    await waitFor(() => expect(screen.queryByText(LEFT_IN_NOVEMBER)).not.toBeInTheDocument());
+    expect(screen.getByText(LEFT_IN_JANUARY)).toBeInTheDocument();
+    next.resolve(undefined);
+  });
+
+  it('says so when every period chosen is locked (3a)', async () => {
+    addNovember();
+    signInWith(POST);
+    renderScreen('?period=ap-2026-11,ap-2026-12');
+
+    expect(await screen.findByText(LOCKED)).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        'Kỳ 11/2026 – 12/2026 đã khóa nên không sửa được chỉ tiêu. Hãy nhờ Kế toán trưởng mở lại kỳ rồi sửa',
+      ),
+    ).toBeInTheDocument();
+  });
+
   it('says a locked period cannot change, and asks for its lines (3a, K4)', async () => {
     const asked: string[] = [];
     server.use(
@@ -145,7 +298,7 @@ describe('CashFlowScreen', () => {
     signInWith(POST);
     renderScreen('?period=ap-2026-12');
 
-    expect(await screen.findByText('Không sửa được chỉ tiêu')).toBeInTheDocument();
+    expect(await screen.findByText(LOCKED)).toBeInTheDocument();
     expect(
       screen.getByText(
         'Kỳ 12/2026 đã khóa nên không sửa được chỉ tiêu. Hãy nhờ Kế toán trưởng mở lại kỳ rồi sửa',
@@ -232,9 +385,16 @@ describe('CashFlowScreen', () => {
     );
   });
 
-  it('tells a total line under the select and keeps the box open (4b, K6)', async () => {
+  it.each([
+    ['named by the server', ['20'], 'Chỉ tiêu 20 là dòng tổng. Hãy chọn chỉ tiêu chi tiết'],
+    [
+      'of a backend before v0.4.0',
+      [],
+      'Có chỉ tiêu đã chọn là dòng tổng. Hãy chọn chỉ tiêu chi tiết',
+    ],
+  ])('tells a total line under the select: %s (4b, K6)', async (_case, mentions, sentence) => {
     const { body, status } = cashFlowRefusalFixtures.indicatorIsTotal;
-    server.use(http.patch(LINE_URL, () => HttpResponse.json(body, { status })));
+    server.use(http.patch(LINE_URL, () => HttpResponse.json({ ...body, mentions }, { status })));
     signInWith(POST);
     renderScreen();
 
@@ -242,13 +402,32 @@ describe('CashFlowScreen', () => {
     await choose('Chỉ tiêu mới', '07 Tiền chi khác cho hoạt động kinh doanh');
     await userEvent.click(within(dialog).getByRole('button', { name: 'Lưu' }));
 
-    expect(
-      await within(dialog).findByText('Chỉ tiêu 07 là dòng tổng. Hãy chọn chỉ tiêu chi tiết'),
-    ).toBeInTheDocument();
+    expect(await within(dialog).findByText(sentence)).toBeInTheDocument();
+    expect(within(dialog).getByRole('combobox', { name: 'Chỉ tiêu mới' })).toBeInvalid();
   });
 
-  it('tells a change made by someone else (4c)', async () => {
-    const { body, status } = cashFlowRefusalFixtures.lineStale;
+  it.each([
+    [
+      'the indicator changed by someone else',
+      cashFlowRefusalFixtures.lineStale,
+      'Chỉ tiêu của dòng tiền BT-2027-00016 đã được Lê Minh Châu, Kế toán trưởng, đổi lúc 10:05 12/01/2027. Hãy tải lại trang để xem bản mới nhất',
+    ],
+    [
+      'the indicator changed in another tab',
+      cashFlowRefusalFixtures.lineChangedByYou,
+      'Bạn vừa đổi chỉ tiêu của dòng tiền BT-2027-00016 ở thẻ trình duyệt khác lúc 10:05 12/01/2027. Hãy tải lại trang để xem bản mới nhất',
+    ],
+    [
+      'the entry amended by someone else',
+      cashFlowRefusalFixtures.entryChanged,
+      'Bút toán BT-2027-00016 đã được Lê Minh Châu, Kế toán trưởng, đổi lúc 10:05 12/01/2027. Hãy tải lại trang để xem bản mới nhất',
+    ],
+    [
+      'the entry amended in another tab',
+      cashFlowRefusalFixtures.entryChangedByYou,
+      'Bạn vừa đổi bút toán BT-2027-00016 ở thẻ trình duyệt khác lúc 10:05 12/01/2027. Hãy tải lại trang để xem bản mới nhất',
+    ],
+  ])('tells who and when: %s (4c)', async (_case, { body, status }, sentence) => {
     server.use(http.patch(LINE_URL, () => HttpResponse.json(body, { status })));
     signInWith(POST);
     renderScreen();
@@ -257,12 +436,7 @@ describe('CashFlowScreen', () => {
     await choose('Chỉ tiêu mới', '07 Tiền chi khác cho hoạt động kinh doanh');
     await userEvent.click(within(dialog).getByRole('button', { name: 'Lưu' }));
 
-    expect(
-      await screen.findByText(
-        'Chỉ tiêu của dòng tiền này vừa được người khác sửa. Hãy tải lại rồi sửa',
-      ),
-    ).toBeInTheDocument();
-    expect(screen.getByRole('dialog', { name: EDIT_TITLE })).toBeInTheDocument();
+    expect(await within(dialog).findByText(sentence)).toBeInTheDocument();
   });
 
   it('opens "Không có quyền" when the save is refused for want of "Ghi sổ" (K7)', async () => {
@@ -384,7 +558,34 @@ describe('CashFlowScreen', () => {
         reason: 'Chuyển quỹ',
       },
     ]);
-    expect(await screen.findByText('4 dòng')).toBeInTheDocument();
+    expect(await screen.findByText('4 dòng tiền của kỳ 01/2027')).toBeInTheDocument();
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('names the locked periods some of the rows ticked are in (bước 5)', async () => {
+    const [first, second, ...others] = cashFlowLinePageFixture.items;
+    server.use(
+      http.get(LINES_URL, () =>
+        HttpResponse.json({
+          ...cashFlowLinePageFixture,
+          items: [
+            { ...first, period: december, canEdit: false },
+            { ...second, period: december, canEdit: false },
+            ...others,
+          ],
+        }),
+      ),
+    );
+    signInWith(POST);
+    renderScreen('?period=ap-2026-12,ap-2027-01');
+    const tick = async (entry: string): Promise<void> =>
+      userEvent.click(await screen.findByRole('checkbox', { name: `Chọn dòng tiền của ${entry}` }));
+
+    await tick('BT-2027-00018');
+    expect(screen.getByText('Đã chọn 1 dòng')).toBeInTheDocument();
+    await tick('BT-2027-00014');
+    await tick('BT-2027-00016');
+
+    expect(screen.getByText('Đã chọn 3 dòng · kỳ 12/2026 đã khóa')).toBeInTheDocument();
   });
 });

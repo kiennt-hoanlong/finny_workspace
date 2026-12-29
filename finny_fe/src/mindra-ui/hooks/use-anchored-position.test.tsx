@@ -164,12 +164,45 @@ describe('useAnchoredPosition', () => {
     expect(screen.getByTestId('popup').style.top).toBe('350px');
   });
 
-  it('stops watching the sizes of the popup and its anchor once it closes', () => {
+  it('follows an anchor pushed down by something that appears above it', () => {
     const resizes = stubResizeObserver();
     setAnchorBox(300, 200);
-    const { rerender } = render(<Harness isOpen />);
+    render(<Harness isOpen />);
+    setAnchorBox(352, 200);
+    resizes.resize(screen.getByTestId('scroller'));
+    expect(screen.getByTestId('popup').style.top).toBe('384px');
+  });
+
+  it('keeps its side and top while what is around it changes and its anchor stays', () => {
+    const resizes = stubResizeObserver();
+    let anchorTop = window.innerHeight - 252;
+    let popupHeight = 115;
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function getBox(
+      this: HTMLElement,
+    ) {
+      return this.tagName === 'BUTTON'
+        ? new DOMRect(200, anchorTop, 100, 32)
+        : new DOMRect(0, 0, 220, popupHeight);
+    });
+    render(<Harness isOpen />);
+    // Pushed down first: the place it is given there is the one it keeps.
+    anchorTop = window.innerHeight - 200;
+    resizes.resize(document.body);
+    // Too tall now to fit below the anchor: placed anew, it would jump above it.
+    popupHeight = 200;
+    resizes.resize(document.body);
+    const { style, dataset } = screen.getByTestId('popup');
+    expect([style.top, dataset.side]).toEqual([`${window.innerHeight - 168}px`, 'bottom']);
+  });
+
+  it('stops watching the popup, its anchor and what holds them once it closes', () => {
+    const resizes = stubResizeObserver();
+    setAnchorBox(300, 200);
+    const { container, rerender } = render(<Harness isOpen />);
     const watchedWhileOpen = resizes.watchedCount();
     rerender(<Harness isOpen={false} />);
-    expect([watchedWhileOpen, resizes.watchedCount()]).toEqual([2, 0]);
+    // The popup, the anchor, the scroller, the container of the test, <body> and <html>.
+    expect(container.parentElement).toBe(document.body);
+    expect([watchedWhileOpen, resizes.watchedCount()]).toEqual([6, 0]);
   });
 });

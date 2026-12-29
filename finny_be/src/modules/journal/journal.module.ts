@@ -18,6 +18,7 @@ import { BalanceReconciliationReadService } from './balance-reconciliation-read.
 import { BalanceReconciliationController } from './balance-reconciliation.controller';
 import { BalanceReconciliationService } from './balance-reconciliation.service';
 import { BookPrintService } from './book-print.service';
+import { CashFlowLineChangesService } from './cash-flow-line-changes.service';
 import { CashFlowLineReadService } from './cash-flow-line-read.service';
 import { CashFlowLineWriteService } from './cash-flow-line-write.service';
 import { CashFlowLinesController } from './cash-flow-lines.controller';
@@ -163,6 +164,7 @@ import { PostingSuggestionsService } from './posting-suggestions.service';
     GeneralJournalService,
     BookPrintService,
     CashFlowMirrorService,
+    CashFlowLineChangesService,
     CashFlowLineReadService,
     CashFlowLineWriteService,
     BalanceComparisonService,

@@ -30,13 +30,7 @@ export const useIndicatorChoices = () => {
     })),
     { value: EXCLUDED_CHOICE, label: t('classification.EXCLUDED') },
   ];
-  return {
-    read,
-    choices,
-    /** "20" of the sentence of 4b. */
-    codeOf: (id: string | null | undefined): string =>
-      indicators.find((indicator) => indicator.id === id)?.code ?? '',
-  };
+  return { read, choices };
 };
 
 export type TIndicatorChoices = ReturnType<typeof useIndicatorChoices>;

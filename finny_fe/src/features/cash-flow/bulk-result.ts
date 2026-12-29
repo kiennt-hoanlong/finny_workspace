@@ -10,10 +10,10 @@ const NAMED_AT_MOST = 10;
 
 /** "BT-2026-00110 thuộc kỳ 12/2026 đã khóa, giữ chỉ tiêu cũ": why a line was left (5a, 5b). */
 const describeSkippedLine = (
-  { reason, entryNumber, period }: ICashFlowSkippedLine,
+  { reason, entryNumber, period, changedByYou }: ICashFlowSkippedLine,
   t: TFunction,
 ): string =>
-  t(`cashFlow:bulk.skippedLine.${reason}`, {
+  t(changedByYou ? 'cashFlow:bulk.changedByYou' : `cashFlow:bulk.skippedLine.${reason}`, {
     entry: entryNumber,
     period: period ? formatMonth(period.startDate) : '',
   });

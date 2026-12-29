@@ -1,10 +1,10 @@
 import { useTranslation } from 'react-i18next';
 
 import { useSessionQuery } from '@/features/auth';
+import { formatMonthRange } from '@/features/journal';
 import { BookEmptyState } from '@/features/journal-book';
 import { Card, cn, DataGrid } from '@mindra-ui';
 
-import { formatMonthRange } from '../balance-trace';
 import styles from './balances.module.css';
 import { PartyBalancesHead, PartyBalancesTable } from './party-balances-table';
 

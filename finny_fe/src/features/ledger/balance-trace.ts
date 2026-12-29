@@ -1,6 +1,6 @@
 import { createSerializer } from 'nuqs';
 
-import { formatMonth, PARTY_BALANCES_PATH, TRIAL_BALANCE_PATH } from '@/features/journal';
+import { PARTY_BALANCES_PATH, TRIAL_BALANCE_PATH } from '@/features/journal';
 
 import { balancesSearchParams } from './search-params';
 
@@ -33,13 +33,6 @@ export const getTraceDays = (
   column: TBalanceColumn,
 ): ILedgerDayRange | null =>
   OPENING_COLUMNS.has(column) ? range.previousRange : { from: range.from, to: range.to };
-
-/** The months two days fall in: "01/2027", or "01/2027 – 03/2027" when they differ. */
-export const formatMonthRange = (fromDay: string, toDay: string): string => {
-  const from = formatMonth(fromDay);
-  const to = formatMonth(toDay);
-  return from === to ? from : `${from} – ${to}`;
-};
 
 /** Adds the filters the two tabs share; the version a book opens with is left out. */
 const withBalancesParams = createSerializer(balancesSearchParams);

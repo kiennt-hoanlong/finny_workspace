@@ -18,8 +18,8 @@ interface IIndicatorWrite<TArgs extends unknown[] = []> {
 }
 
 /**
- * "Dòng tiền" of one period: `meta.unclassified` is the callout. A page or a filter changed keeps
- * the rows shown until the next ones arrive.
+ * "Dòng tiền" of the periods asked for: `meta.unclassifiedByPeriod` makes the callouts. A page or a
+ * filter changed keeps the rows shown until the next ones arrive.
  */
 export const useCashFlowLinesQuery = (query: ICashFlowLineListQuery | null) =>
   useQuery({ ...cashFlowLinesOptions(query), placeholderData: keepPreviousData });
@@ -48,6 +48,9 @@ const useCashFlowRefresh = () => {
     const isOutdated = hasErrorCode(
       error,
       EApiErrorCode.CashFlowLineStale,
+      EApiErrorCode.CashFlowLineChangedByYou,
+      EApiErrorCode.JournalEntryChanged,
+      EApiErrorCode.JournalEntryChangedByYou,
       EApiErrorCode.CashFlowLineNotFound,
       EApiErrorCode.CashFlowEntryNotPosted,
       EApiErrorCode.CashFlowEntryIsReversal,

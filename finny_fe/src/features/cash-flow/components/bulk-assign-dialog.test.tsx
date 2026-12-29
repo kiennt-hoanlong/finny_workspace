@@ -117,6 +117,7 @@ describe('BulkAssignDialog', () => {
         reason: ECashFlowSkipReason.LineStale,
         entryNumber: entry.entryNumber,
         period: null,
+        changedByYou: false,
       })),
     });
     await openBox();

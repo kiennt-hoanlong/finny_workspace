@@ -1,4 +1,5 @@
 import {
+  CASH_FLOW_REASON_MAX_LENGTH,
   EAuditAction,
   EAuditModule,
   EAuditObjectType,
@@ -21,15 +22,25 @@ import {
 } from '@finny/shared';
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
+import { limitText } from '../../common/exceptions/fields-rejected';
 import { IAuditContext } from '../../common/interfaces/audit-context.interface';
 import { IAuthUser } from '../../common/interfaces/auth-user.interface';
 import { PrismaService } from '../../database/prisma.service';
 import { workingCompanyOf } from '../accounts/account-reads.service';
 import { IAuditEntry } from '../audit-log/audit-log.service';
 import {
+  ICashFlowEntryChange,
+  ICashFlowSave,
+  isAssignedBy,
+  isSplitBy,
+  lastChangeOf,
+} from './cash-flow-line-changes.rules';
+import { CashFlowLineChangesService } from './cash-flow-line-changes.service';
+import {
   CASH_FLOW_GROUP_LINE_SELECT,
   copyOfGroup,
   TCashFlowGroupLine,
+  toCashFlowGroups,
 } from './cash-flow-line-group';
 import { CashFlowLineReadService } from './cash-flow-line-read.service';
 import { cashFlowLineErrors } from './cash-flow-line.errors';
@@ -49,7 +60,7 @@ import { LedgerWriteService } from './ledger-write.service';
 type TTx = Prisma.TransactionClient;
 
 /** The entry of a cash line, read under its lock, with its period read under the period's own. */
-interface ILockedEntry {
+interface ILockedEntry extends ICashFlowEntryChange {
   id: string;
   entryNumber: string | null;
   period: IPostingPeriod;
@@ -61,7 +72,10 @@ interface ILockedEntry {
 }
 
 interface ILockedLines {
+  /** Every line of the entries, by id. */
   lines: Map<string, TCashFlowGroupLine>;
+  /** The whole group of each of them, by part number. */
+  groups: Map<string, readonly TCashFlowGroupLine[]>;
   entries: Map<string, ILockedEntry>;
   /** `CashFlowMirrorService.findOwnLines` of the entries. */
   ownLines: ReadonlySet<string>;
@@ -73,10 +87,8 @@ type TResolved<TChoice extends ICashFlowIndicatorChoice> = TChoice & {
 };
 
 /** Who changes a line, when and why (QT-79 d, e). */
-interface IEdit {
-  actorId: string;
+interface IEdit extends ICashFlowSave {
   at: Date;
-  reason: string | null;
 }
 
 /** A group a write changed, which the reversal of its entry follows (M-18). */
@@ -89,6 +101,13 @@ interface IChangedGroup {
 }
 
 const unique = (ids: readonly string[]): string[] => [...new Set(ids)];
+
+/** 3c: a "Lý do" longer than its box takes is refused before anything is read. */
+const composeEdit = (user: IAuthUser, reason: string | null): IEdit => ({
+  actorId: user.id,
+  at: new Date(),
+  reason: limitText('reason', reason, CASH_FLOW_REASON_MAX_LENGTH),
+});
 
 const toPeriod = (period: IPostingPeriod): TCashFlowPeriod => ({
   id: period.id,
@@ -115,7 +134,8 @@ const logParts = (parts: readonly TCashFlowGroupLine[]) =>
  * accountant. Nothing of the books moves, so the books of the company are not held: the entries
  * are locked, then their periods (D-01), and every check reads what is under those locks. A change
  * on a reversed entry is made on its reversal in the same transaction (M-18). The amounts, the
- * checksum and the revisions of the entry stay as they are.
+ * checksum and the revisions of the entry stay as they are. A save sent again, whose first answer
+ * never came, is told as saved and writes nothing, whatever became of the period meanwhile.
  */
 @Injectable()
 export class CashFlowLineWriteService {
@@ -125,6 +145,7 @@ export class CashFlowLineWriteService {
     private readonly catalog: LedgerCatalogService,
     private readonly reads: CashFlowLineReadService,
     private readonly mirrors: CashFlowMirrorService,
+    private readonly changes: CashFlowLineChangesService,
   ) {}
 
   /** Route 6.2: an indicator, or "Không tính", for one line. */
@@ -135,15 +156,24 @@ export class CashFlowLineWriteService {
     audit: IAuditContext,
   ): Promise<ICashFlowLineView> {
     const companyId = workingCompanyOf(user);
+    const edit = composeEdit(user, input.reason);
     const choice = await this.resolveChoice(input);
-    const edit: IEdit = { actorId: user.id, at: new Date(), reason: input.reason };
     await this.ledger.run(companyId, { audit, holdBooks: false }, async (tx) => {
       const locked = await this.lockLines(tx, companyId, [id]);
-      const line = this.editableLine(locked, id);
-      if (line.version !== input.version || !(await this.setChoice(tx, line, choice, edit))) {
+      const found = locked.lines.get(id);
+      const isAsRead = found?.version === input.version;
+      const asked = { group: this.partsOf(locked, found), askedIds: [id] };
+      if (found !== undefined && !isAsRead && isAssignedBy(found, asked, choice, edit)) {
+        return { result: undefined, auditEntries: [] };
+      }
+      const line = this.requireEditable(locked, found);
+      const entry = this.entryOf(locked, line);
+      if (!isAsRead) {
+        throw await this.changes.describeChange(tx, entry, [line], user.id);
+      }
+      if (!(await this.setChoice(tx, line, choice, edit))) {
         throw cashFlowLineErrors.stale();
       }
-      const entry = this.entryOf(locked, line);
       const auditEntries = [
         this.composeLineAudit(entry, line, choice, edit),
         ...(await this.followOnReversal(tx, this.groupOf(entry, line))),
@@ -168,14 +198,22 @@ export class CashFlowLineWriteService {
     audit: IAuditContext,
   ): Promise<ICashFlowLineView[]> {
     const companyId = workingCompanyOf(user);
+    const edit = composeEdit(user, input.reason);
     const parts = await this.resolveChoices(input.parts, 'parts');
-    const edit: IEdit = { actorId: user.id, at: new Date(), reason: input.reason };
+    // The part it is asked from may be gone, joined since with those read with it: any of these
+    // then leads to what the group became.
+    const readIds = unique([id, ...input.current.map((part) => part.id)]);
     const partIds = await this.ledger.run(companyId, { audit, holdBooks: false }, async (tx) => {
-      const locked = await this.lockLines(tx, companyId, [id]);
-      const line = this.editableLine(locked, id);
-      const group = await this.readGroup(tx, line.journalLineId, line.groupNo);
-      if (!isGroupAsRead(group, input.current)) {
-        throw cashFlowLineErrors.stale();
+      const locked = await this.lockLines(tx, companyId, readIds);
+      const [found] = readIds.flatMap((readId) => locked.lines.get(readId) ?? []);
+      const group = this.partsOf(locked, found);
+      const isAsRead = isGroupAsRead(group, input.current);
+      if (!isAsRead && isSplitBy(group, parts, edit)) {
+        return { result: group.map((part) => part.id), auditEntries: [] };
+      }
+      const line = this.requireEditable(locked, found);
+      if (!isAsRead) {
+        throw await this.changes.describeChange(tx, this.entryOf(locked, line), group, user.id);
       }
       const lineAmount = sumAmounts(group.map(({ amount }) => ({ amount: amount.toNumber() })));
       const partsTotal = sumAmounts(parts);
@@ -203,18 +241,15 @@ export class CashFlowLineWriteService {
     audit: IAuditContext,
   ): Promise<IBulkAssignCashFlowResult> {
     const companyId = workingCompanyOf(user);
+    const edit = composeEdit(user, input.reason);
     const choice = await this.resolveChoice(input);
-    const edit: IEdit = { actorId: user.id, at: new Date(), reason: input.reason };
     // A line sent twice is changed once, at the version it was first sent with.
     const items = input.items.filter(
       (item, index) => input.items.findIndex(({ id }) => id === item.id) === index,
     );
+    const askedIds = items.map(({ id }) => id);
     return this.ledger.run(companyId, { audit, holdBooks: false }, async (tx) => {
-      const locked = await this.lockLines(
-        tx,
-        companyId,
-        items.map(({ id }) => id),
-      );
+      const locked = await this.lockLines(tx, companyId, askedIds);
       const updated: ICashFlowLineRef[] = [];
       const skipped: ICashFlowSkippedLine[] = [];
       const auditEntries: IAuditEntry[] = [];
@@ -227,7 +262,14 @@ export class CashFlowLineWriteService {
             reason: ECashFlowSkipReason.LineNotFound,
             entryNumber: null,
             period: null,
+            changedByYou: false,
           });
+          continue;
+        }
+        const isAsRead = line.version === item.version;
+        const asked = { group: this.partsOf(locked, line), askedIds };
+        if (!isAsRead && isAssignedBy(line, asked, choice, edit)) {
+          updated.push({ id: line.id, version: line.version });
           continue;
         }
         const entry = this.entryOf(locked, line);
@@ -237,6 +279,9 @@ export class CashFlowLineWriteService {
             reason,
             entryNumber: entry.entryNumber,
             period: toPeriod(period),
+            changedByYou:
+              reason === ECashFlowSkipReason.LineStale &&
+              lastChangeOf(entry, [line]).actorId === user.id,
           });
         };
         const refusal = this.refusalOf(locked, line);
@@ -245,7 +290,7 @@ export class CashFlowLineWriteService {
           skip(refusal, isLocked ? lockedPeriodOf(entry) : entry.period);
           continue;
         }
-        if (line.version !== item.version || !(await this.setChoice(tx, line, choice, edit))) {
+        if (!isAsRead || !(await this.setChoice(tx, line, choice, edit))) {
           skip(ECashFlowSkipReason.LineStale, entry.period);
           continue;
         }
@@ -295,8 +340,9 @@ export class CashFlowLineWriteService {
     if (unknown.length > 0) {
       throw journalEntryErrors.rejected(`indicatorId: ${unknown.join(', ')} is no line of B03`);
     }
-    if (ids.some((id) => found.get(id)?.isTotal === true)) {
-      throw cashFlowLineErrors.indicatorIsTotal();
+    const total = ids.flatMap((id) => found.get(id) ?? []).find(({ isTotal }) => isTotal);
+    if (total !== undefined) {
+      throw cashFlowLineErrors.indicatorIsTotal(total.code);
     }
     return choices.map((choice) => ({
       ...choice,
@@ -337,6 +383,8 @@ export class CashFlowLineWriteService {
         revisionCount: true,
         reversesEntryId: true,
         periodId: true,
+        updatedAt: true,
+        updatedById: true,
         reversedBy: {
           where: { status: EJournalEntryStatus.Posted },
           select: { id: true, entryNumber: true, periodId: true },
@@ -377,18 +425,23 @@ export class CashFlowLineWriteService {
           reversalPeriodIsOpen: reversal === null ? null : reversal.period.isOpen,
         };
         const isReversal = row.kind === EJournalEntryKind.Reversal;
+        const { id, entryNumber, updatedAt, updatedById } = row;
         return [
-          row.id,
-          { id: row.id, entryNumber: row.entryNumber, period, facts, isReversal, reversal },
+          id,
+          { id, entryNumber, updatedAt, updatedById, period, facts, isReversal, reversal },
         ];
       }),
     );
     const lines = await tx.cashFlowLine.findMany({
-      where: { companyId, id: { in: [...ids] } },
+      where: { companyId, journalEntryId: { in: entryIds } },
+      orderBy: { partNo: 'asc' },
       select: CASH_FLOW_GROUP_LINE_SELECT,
     });
     return {
       lines: new Map(lines.map((line) => [line.id, line])),
+      groups: new Map(
+        toCashFlowGroups(lines).flatMap(({ parts }) => parts.map((part) => [part.id, parts])),
+      ),
       entries,
       ownLines: await this.mirrors.findOwnLines(tx, entryRows),
     };
@@ -403,6 +456,14 @@ export class CashFlowLineWriteService {
     if (company.status !== ECompanyStatus.Active) {
       throw journalEntryErrors.companyInactive();
     }
+  }
+
+  /** The parts of the group the line is in, itself among them; none for a line that is not there. */
+  private partsOf(
+    locked: ILockedLines,
+    line: TCashFlowGroupLine | undefined,
+  ): readonly TCashFlowGroupLine[] {
+    return (line && locked.groups.get(line.id)) ?? [];
   }
 
   private entryOf(locked: ILockedLines, line: TCashFlowGroupLine): ILockedEntry {
@@ -422,8 +483,10 @@ export class CashFlowLineWriteService {
   }
 
   /** The line a write on one line changes, or the refusal it gets (data-design 5.7). */
-  private editableLine(locked: ILockedLines, id: string): TCashFlowGroupLine {
-    const line = locked.lines.get(id);
+  private requireEditable(
+    locked: ILockedLines,
+    line: TCashFlowGroupLine | undefined,
+  ): TCashFlowGroupLine {
     if (line === undefined) {
       throw cashFlowLineErrors.notFound();
     }

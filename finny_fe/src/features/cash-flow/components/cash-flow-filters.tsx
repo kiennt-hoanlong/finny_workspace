@@ -4,9 +4,9 @@ import { ECashFlowClassification, ECashFlowIndicatorSource } from '@finny/shared
 import { useTranslation } from 'react-i18next';
 
 import { formatMonth, useAccountingLookupsQuery } from '@/features/journal';
-import { Button, Checkbox, Field, FieldLabel, Select, SelectOption } from '@mindra-ui';
+import { Button, Checkbox, Field, FieldLabel, MultiSelect, Select, SelectOption } from '@mindra-ui';
 
-import { choosableIndicators, formatCodedName } from '../format';
+import { choosableIndicators, formatCodedName, formatPeriods } from '../format';
 import { cashFlowSearchParams } from '../search-params';
 import { useCashFlowParams } from '../use-cash-flow-params';
 import styles from './cash-flow.module.css';
@@ -23,17 +23,20 @@ const orNull = (value: string): string | null => (value === ALL ? null : value);
 type TFilterChange = Partial<Omit<TCashFlowParams, 'page'>>;
 
 interface ICashFlowFiltersProps {
+  /** The periods of the company, newest first. */
   periods: readonly IAccountingOverviewPeriod[];
-  period: TCashFlowPeriod;
+  /** Those on screen: one at least. */
+  chosen: readonly TCashFlowPeriod[];
   /** Set for a user who may post: the button "Gán chỉ tiêu", for the rows ticked. */
   bulk?: { selectedCount: number; onOpen: () => void };
 }
 
 /**
- * The filters of the lines (Figma 743:75439): one period (chốt 6b D6), the indicator, who chose
- * it, the fund source, and "only money moved inside the group". A change goes back to page 1.
+ * The filters of the lines (UC 4.14 bước 2; Figma 1709:199488, 1665:234517): one period or more, the
+ * indicator, who chose it, the fund source, and "only money moved inside the group". The last period
+ * taken out gives way to the one the page opens with. A change goes back to page 1.
  */
-export const CashFlowFilters = ({ periods, period, bulk }: ICashFlowFiltersProps) => {
+export const CashFlowFilters = ({ periods, chosen, bulk }: ICashFlowFiltersProps) => {
   const { t } = useTranslation('cashFlow');
   const id = useId();
   const [{ indicator, source, cashSource, internal }, setParams] = useCashFlowParams();
@@ -47,11 +50,11 @@ export const CashFlowFilters = ({ periods, period, bulk }: ICashFlowFiltersProps
     <div className={styles.filters}>
       <Field className={styles.periodField}>
         <FieldLabel htmlFor={`${id}-period`}>{t('filters.period')}</FieldLabel>
-        <Select
-          className={styles.select}
+        <MultiSelect
           id={`${id}-period`}
-          onChange={(event) => change({ period: event.target.value })}
-          value={period.id}
+          onValueChange={(period) => change({ period })}
+          summary={chosen.length > 1 ? formatPeriods(chosen, periods) : undefined}
+          value={chosen.map((period) => period.id)}
         >
           {periods.map((option) => (
             <SelectOption key={option.id} value={option.id}>
@@ -60,7 +63,7 @@ export const CashFlowFilters = ({ periods, period, bulk }: ICashFlowFiltersProps
               })}
             </SelectOption>
           ))}
-        </Select>
+        </MultiSelect>
       </Field>
       <Field className={styles.indicatorField}>
         <FieldLabel htmlFor={`${id}-indicator`}>{t('filters.indicator')}</FieldLabel>

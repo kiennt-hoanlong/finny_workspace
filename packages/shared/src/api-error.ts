@@ -564,8 +564,14 @@ export const EApiErrorCode = {
   LedgerRangeTooWide: 'LEDGER_RANGE_TOO_WIDE',
   /** The cash line is gone: an amendment of its entry rebuilt the lines. */
   CashFlowLineNotFound: 'CASH_FLOW_LINE_NOT_FOUND',
-  /** Someone else changed the cash line after it was read: the `version` sent is not current. */
+  /**
+   * Someone else changed the indicator of the cash line after it was read (UC 4.14, 4c): nothing is
+   * saved. `mentions`: the number of its entry, who, the role they did it by ('' when it is not
+   * known), when.
+   */
   CashFlowLineStale: 'CASH_FLOW_LINE_STALE',
+  /** The caller did, in another browser tab (MSG-CHUNG-03). `mentions`: the number, when. */
+  CashFlowLineChangedByYou: 'CASH_FLOW_LINE_CHANGED_BY_YOU',
   /**
    * The parts do not add up to the cash line (UC 4.14, 4a). `mentions`: what the parts add up to,
    * then the amount of the line, in dong (chốt 6b A12).
@@ -573,7 +579,7 @@ export const EApiErrorCode = {
   CashFlowSplitMismatch: 'CASH_FLOW_SPLIT_MISMATCH',
   /** The entry of the cash line is cancelled, or not posted. */
   CashFlowEntryNotPosted: 'CASH_FLOW_ENTRY_NOT_POSTED',
-  /** The indicator chosen is a total line of B03 (UC 4.14, 4b). */
+  /** The indicator chosen is a total line of B03 (UC 4.14, 4b). `mentions`: its code. */
   CashFlowIndicatorIsTotal: 'CASH_FLOW_INDICATOR_IS_TOTAL',
   /** A reversal keeps the indicators of its original (QT-78 f). */
   CashFlowEntryIsReversal: 'CASH_FLOW_ENTRY_IS_REVERSAL',

@@ -9,7 +9,7 @@ import { BookEmptyState, BookPageHeader } from '@/features/journal-book';
 import { Card } from '@mindra-ui';
 
 import { useCashFlowLinesQuery } from '../hooks';
-import { hasLineFilter, resolveCashFlowPeriod, toCashFlowLineQuery } from '../search-params';
+import { hasLineFilter, resolveCashFlowPeriods, toCashFlowLineQuery } from '../search-params';
 import { useCashFlowParams } from '../use-cash-flow-params';
 import { CashFlowCallouts } from './cash-flow-callouts';
 import { CashFlowFailure } from './cash-flow-failure';
@@ -20,21 +20,23 @@ import type { IAccountingOverviewPeriod, TCashFlowPeriod } from '@finny/shared';
 
 import type { ICashFlowScreenSlots } from './cash-flow-failure';
 
-interface ICashFlowPeriodViewProps extends ICashFlowScreenSlots {
+interface ICashFlowPeriodsViewProps extends ICashFlowScreenSlots {
+  /** The periods of the company, newest first. */
   periods: readonly IAccountingOverviewPeriod[];
-  period: TCashFlowPeriod;
+  /** Those on screen: one at least. */
+  chosen: readonly TCashFlowPeriod[];
 }
 
-/** The callouts and the lines of one period (chốt 6b D6). */
-const CashFlowPeriodView = ({
+/** The callouts and the lines of the periods chosen (UC 4.14 bước 1, 2). */
+const CashFlowPeriodsView = ({
   periods,
-  period,
+  chosen,
   loading,
   renderError,
-}: ICashFlowPeriodViewProps) => {
+}: ICashFlowPeriodsViewProps) => {
   const [params, setParams] = useCashFlowParams();
   const canPost = useWritePermission(EAuditModule.Fin13, EPermissionAction.Post);
-  const lines = useCashFlowLinesQuery(toCashFlowLineQuery(period.id, params));
+  const lines = useCashFlowLinesQuery(toCashFlowLineQuery(chosen, params));
   const [round, setRound] = useState(0);
 
   const handlePageChange = (page: number): void => {
@@ -45,19 +47,20 @@ const CashFlowPeriodView = ({
     <>
       {canPost ? (
         <CashFlowCallouts
-          period={period}
-          unclassified={lines.isPlaceholderData ? undefined : lines.data?.meta.unclassified}
+          chosen={chosen}
+          periods={periods}
+          unclassified={lines.data?.meta.unclassifiedByPeriod}
         />
       ) : null}
       <CashFlowWorkspace
         key={round}
         canPost={canPost}
+        chosen={chosen}
         isFiltered={hasLineFilter(params)}
         lines={lines}
         loading={loading}
         onAssigned={() => setRound((previous) => previous + 1)}
         onPageChange={handlePageChange}
-        period={period}
         periods={periods}
         renderError={renderError}
       />
@@ -65,7 +68,7 @@ const CashFlowPeriodView = ({
   );
 };
 
-/** The periods of the company, then the one the address names or the earliest open one. */
+/** The periods of the company, then those the address names or the earliest open one. */
 const CashFlowBody = ({ loading, renderError }: ICashFlowScreenSlots) => {
   const { t } = useTranslation('cashFlow');
   const overview = useAccountingOverviewQuery();
@@ -80,8 +83,9 @@ const CashFlowBody = ({ loading, renderError }: ICashFlowScreenSlots) => {
       <CashFlowFailure error={overview.error} onRetry={handleRetry} renderError={renderError} />
     );
   }
-  const period = resolveCashFlowPeriod(overview.data.periods, asked);
-  if (!period) {
+  const { periods } = overview.data;
+  const chosen = resolveCashFlowPeriods(periods, asked);
+  if (chosen.length === 0) {
     return (
       <Card className={styles.card}>
         <BookEmptyState
@@ -93,18 +97,19 @@ const CashFlowBody = ({ loading, renderError }: ICashFlowScreenSlots) => {
     );
   }
   return (
-    <CashFlowPeriodView
+    <CashFlowPeriodsView
+      chosen={chosen}
       loading={loading}
-      period={period}
-      periods={overview.data.periods}
+      periods={periods}
       renderError={renderError}
     />
   );
 };
 
 /**
- * "Kế toán › Dòng tiền" (FIN-13 UC 4.14; Figma 758:29310): the cash lines of a period and their
- * indicators of B03. Who may post sees what to sort out, changes one line, or ticks several.
+ * "Kế toán › Dòng tiền" (FIN-13 UC 4.14; Figma 1709:199488): the cash lines of one period or more
+ * and their indicators of B03. Who may post sees what to sort out, changes one line, or ticks
+ * several.
  */
 export const CashFlowScreen = ({ loading, renderError }: ICashFlowScreenSlots) => {
   const { t } = useTranslation('cashFlow');

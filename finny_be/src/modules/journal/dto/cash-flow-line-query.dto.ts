@@ -1,21 +1,45 @@
 import {
   CASH_FLOW_INDICATOR_FILTERS,
+  CASH_FLOW_PERIODS_MAX,
   ECashFlowIndicatorSource,
   ICashFlowLineListQuery,
 } from '@finny/shared';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Transform, Type } from 'class-transformer';
-import { IsBoolean, IsIn, IsInt, IsOptional, IsUUID, Min, ValidateIf } from 'class-validator';
-import { parseBooleanFlag } from '../../../common/dto/transforms';
+import {
+  ArrayMaxSize,
+  ArrayMinSize,
+  ArrayUnique,
+  IsArray,
+  IsBoolean,
+  IsIn,
+  IsInt,
+  IsOptional,
+  IsUUID,
+  Min,
+  ValidateIf,
+} from 'class-validator';
+import { parseBooleanFlag, toList } from '../../../common/dto/transforms';
 
 const isIndicatorFilter = (value: unknown): boolean =>
   CASH_FLOW_INDICATOR_FILTERS.some((filter) => filter === value);
 
 /** Route 6.1. */
 export class CashFlowLineListQueryDto implements ICashFlowLineListQuery {
-  @ApiProperty({ format: 'uuid', description: 'The period (chốt 6b D6)' })
-  @IsUUID()
-  periodId!: string;
+  @ApiProperty({
+    type: [String],
+    format: 'uuid',
+    minItems: 1,
+    maxItems: CASH_FLOW_PERIODS_MAX,
+    description: 'The periods: the key once for each (UC 4.14, bước 2)',
+  })
+  @Transform(toList)
+  @IsArray()
+  @ArrayMinSize(1)
+  @ArrayMaxSize(CASH_FLOW_PERIODS_MAX)
+  @ArrayUnique()
+  @IsUUID(undefined, { each: true })
+  periodId!: string[];
 
   @ApiPropertyOptional({ minimum: 1, default: 1 })
   @IsOptional()

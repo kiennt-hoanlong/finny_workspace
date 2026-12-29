@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 
 import { Button, Field, FieldError, FieldLabel, NumberInput, Select } from '@mindra-ui';
 
+import { isTotalIndicator, useCashFlowRefusal } from '../use-cash-flow-refusal';
 import styles from './cash-flow.module.css';
 import { indicatorOptions } from './indicator-options';
 
@@ -21,14 +22,12 @@ interface ISingleChoiceFieldsProps {
  */
 export const SingleChoiceFields = ({ edit, indicators }: ISingleChoiceFieldsProps) => {
   const { t } = useTranslation('cashFlow');
+  const describeRefusal = useCashFlowRefusal('edit');
   const id = useId();
-  const { form, lineAmount, refusedTotalId, startSplit } = edit;
+  const { error, form, lineAmount, startSplit } = edit;
   const label = t('edit.newIndicator');
   const schemaError = form.formState.errors.parts?.[0]?.choice?.message;
-  const totalError =
-    refusedTotalId === null
-      ? null
-      : t('edit.totalChosen', { code: indicators.codeOf(refusedTotalId) });
+  const totalError = isTotalIndicator(error) ? describeRefusal(error) : null;
   const message = schemaError ? t(schemaError, { field: label }) : totalError;
 
   return (

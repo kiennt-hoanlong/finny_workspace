@@ -12,7 +12,7 @@ import { EMPTY_PART, hasTypedChange, isSplitLine, openingParts } from './edit-va
 import { editIndicatorFormSchema } from './form-schemas';
 import { choiceOf, toIndicatorChoice } from './format';
 import { useSplitCashFlowLineMutation, useUpdateCashFlowLineMutation } from './hooks';
-import { isForbidden, isTotalIndicator } from './use-cash-flow-refusal';
+import { isForbidden } from './use-cash-flow-refusal';
 
 import type { ICashFlowLineDetail } from '@finny/shared';
 
@@ -52,8 +52,6 @@ const useEditIndicatorSaving = ({ onSaved, onForbidden }: IEditIndicatorSaving) 
     },
     isSaving: update.isPending || split.isPending,
     error: update.error ?? split.error,
-    /** The indicator 6.2 refused as a total line (4b): its code is in the sentence. */
-    refusedTotalId: isTotalIndicator(update.error) ? update.variables?.input.indicatorId : null,
   };
 };
 
@@ -150,7 +148,6 @@ export const useEditIndicatorForm = ({ detail, ...options }: IEditIndicatorOptio
     save,
     isSaving: saving.isSaving,
     error: getStandingRefusal(formState, saving.error),
-    refusedTotalId: saving.refusedTotalId,
   };
 };
 

@@ -2,11 +2,10 @@ import { useQueryStates } from 'nuqs';
 import { useTranslation } from 'react-i18next';
 
 import { useSessionQuery } from '@/features/auth';
-import { toVersionAsk, useAccountingOverviewQuery } from '@/features/journal';
+import { formatMonthRange, toVersionAsk, useAccountingOverviewQuery } from '@/features/journal';
 import { BookEmptyState, BooksVersionSelect } from '@/features/journal-book';
 import { Button, Card, cn, Switch } from '@mindra-ui';
 
-import { formatMonthRange } from '../balance-trace';
 import { useTrialBalanceExport, useTrialBalanceQuery } from '../hooks';
 import {
   isPeriodRangeOrdered,

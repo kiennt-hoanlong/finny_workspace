@@ -11,7 +11,6 @@
   },
   "errors": {
     "PERIOD_LOCKED": "Period {{period}} is locked, so its indicators cannot be changed. Ask the chief accountant to reopen the period, then change them",
-    "CASH_FLOW_LINE_STALE": "Someone else has just changed the indicator of this cash line. Reload, then change it",
     "CASH_FLOW_LINE_NOT_FOUND": "This cash line no longer exists: its entry has just been changed. Reload the page to see the latest version",
     "CASH_FLOW_ENTRY_NOT_POSTED": "The entry of this cash line is cancelled or not posted, so its indicator cannot be changed",
     "CASH_FLOW_ENTRY_IS_REVERSAL": "This is a reversing entry. Change the indicator on the original entry",
@@ -43,8 +42,8 @@
   },
   "card": {
     "title": "Cash lines of {{period}}",
-    "count_one": "{{count}} line",
-    "count_other": "{{count}} lines",
+    "count_one": "{{count}} cash line of {{period}}",
+    "count_other": "{{count}} cash lines of {{period}}",
     "selected_one": "{{count}} line selected",
     "selected_other": "{{count}} lines selected",
     "selectedLocked_one": "{{count}} line selected · period {{period}} is locked",
@@ -81,6 +80,7 @@
     "lineNo": "Line {{lineNo}}",
     "lineIn": "{{entry}} · Cash in {{amount}} · Debit {{account}}, contra {{contra}}",
     "lineOut": "{{entry}} · Cash out {{amount}} · Credit {{account}}, contra {{contra}}",
+    "record": "The indicator of the cash line of {{entry}}",
     "current": "Current indicator",
     "newIndicator": "New indicator",
     "amount": "Amount",
@@ -129,6 +129,7 @@
       "CASH_FLOW_ENTRY_IS_REVERSAL": "{{entry}} is a reversing entry: change the indicator on the original entry",
       "CASH_FLOW_ENTRY_NOT_POSTED": "{{entry}} is cancelled or not posted and keeps its indicator"
     },
+    "changedByYou": "{{entry}} has just been changed by you in another browser tab and keeps its indicator",
     "more_one": "And {{count}} more entry",
     "more_other": "And {{count}} more entries"
   },

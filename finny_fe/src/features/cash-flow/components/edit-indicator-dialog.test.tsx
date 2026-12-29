@@ -430,6 +430,23 @@ describe('EditIndicatorDialog', () => {
       expect(await box.findByRole('alert')).toHaveTextContent(/bút toán đảo/);
     });
 
+    it('names the total line among the indicators of the parts (4b)', async () => {
+      const { body, status } = cashFlowRefusalFixtures.indicatorIsTotal;
+      server.use(http.post(SPLIT_URL, () => HttpResponse.json(body, { status })));
+      await openBox();
+      await press('Chia thành nhiều chỉ tiêu');
+      await retype(1, '12000000');
+      await choose(LOAN_REPAID, 'Chỉ tiêu của phần 2');
+      await userEvent.type(amountBox(2), '8000000');
+
+      await press('Lưu');
+
+      const box = within(screen.getByRole('dialog', { name: TITLE }));
+      expect(await box.findByRole('alert')).toHaveTextContent(
+        'Chỉ tiêu 20 là dòng tổng. Hãy chọn chỉ tiêu chi tiết',
+      );
+    });
+
     it('tells both problems of the amounts at once', async () => {
       await openBox();
       await press('Chia thành nhiều chỉ tiêu');

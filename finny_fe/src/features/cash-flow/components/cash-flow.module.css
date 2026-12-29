@@ -1,4 +1,4 @@
-/* "Dòng tiền" (FIN-13 UC 4.14; Figma 758:29310): header, callouts, filters, one card, and the
+/* "Dòng tiền" (FIN-13 UC 4.14; Figma 1709:199488): header, callouts, filters, one card, and the
    boxes "Sửa chỉ tiêu" and "Gán chỉ tiêu". */
 .screen {
   display: flex;
@@ -18,7 +18,7 @@
   color: var(--mindra-muted-foreground);
 }
 
-/* The filters: one field a row on a phone, one row from a tablet up (Figma 743:75439). */
+/* The filters: one field a row on a phone, one row from a tablet up (Figma 1709:199488). */
 .filters {
   display: flex;
   flex-direction: column;
