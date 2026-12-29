@@ -58,18 +58,34 @@ const stopAtFirstStep =
 
 const NO_CODE_TAKEN: TIsCodeTaken = () => false;
 
+interface IPartnerFormOptions {
+  /** The partner to edit. Left out, the form adds a new one. */
+  partner?: IPartner;
+  /**
+   * What the form of a new partner opens with, e.g. the name searched for (UC 4.4 bước 2). The
+   * user typed none of it here, so closing the form does not ask about it.
+   */
+  preset?: Partial<TPartnerFormValues>;
+  /** The code of a partner being edited is locked: only a new one is asked about. */
+  isCodeTaken?: TIsCodeTaken;
+}
+
 /**
- * The partner form of design 4.2: empty for a new partner, or filled with the one to edit. An
- * individual's tax code and "Số giấy tờ" then come masked (QT-34 a), and may stay so. The code of
- * a partner being edited is locked: only a new one is asked about.
+ * The partner form of design 4.2: empty for a new partner, but for its preset, or filled with the
+ * one to edit. An individual's tax code and "Số giấy tờ" then come masked (QT-34 a), and may stay
+ * so.
  */
-export const usePartnerForm = (partner?: IPartner, isCodeTaken: TIsCodeTaken = NO_CODE_TAKEN) =>
+export const usePartnerForm = ({
+  partner,
+  preset,
+  isCodeTaken = NO_CODE_TAKEN,
+}: IPartnerFormOptions) =>
   useForm<TPartnerFormValues, unknown, TPartnerFormInput>({
     resolver: stopAtFirstStep(
       zodResolver(partner ? editPartnerFormSchema(partner) : partnerFormSchema),
       isCodeTaken,
     ),
-    defaultValues: partner ? toPartnerFormValues(partner) : EMPTY_PARTNER_FORM,
+    defaultValues: partner ? toPartnerFormValues(partner) : { ...EMPTY_PARTNER_FORM, ...preset },
     // `submitPartnerForm` moves the focus: the first box registered need not be the one that says why.
     shouldFocusError: false,
   });

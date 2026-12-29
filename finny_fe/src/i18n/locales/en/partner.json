@@ -163,6 +163,7 @@
   "toast": {
     "created": "Partner {{code}} added",
     "createdWithMerge": "Partner {{code}} added. A merge suggestion was made for an accountant to review",
+    "roleAdded": "The {{role}} role was added to {{code}}",
     "saved": "Partner {{code}} saved",
     "savedWithMerge": "Saved. This partner looks like {{others}}, so a merge suggestion was made for an accountant to review",
     "supplemented": {
@@ -268,6 +269,8 @@
     "createNew": "No, add a new partner",
     "useExisting": "Use this partner",
     "useFailed": "This partner could not be used",
+    "used": "Used {{code}}",
+    "usedWithAlias": "Used {{code}}. The name {{name}} is kept as another name",
     "internal": {
       "title": "This tax code belongs to {{code}}, a group company. The new partner will not be marked as a group company. Add it anyway?",
       "confirm": "Add anyway",
@@ -398,6 +401,25 @@
     "skip": "Skip",
     "confirm": "Fill in",
     "failed": "The details were not filled in"
+  },
+  "quickAdd": {
+    "presetNote": "The selected line uses account {{account}}, so the {{role}} role is picked already.",
+    "entryNote": "What you typed on the entry stays as it is.",
+    "identityNoPlaceholder": "ID card or passport number",
+    "identityNoHint": "Optional",
+    "submit": "Add",
+    "submitting": "Adding…"
+  },
+  "roleQuestion": {
+    "title": "Add the {{role}} role to {{code}}?",
+    "description": {
+      "customer": "The selected line uses account {{account}}, but {{code}} {{name}} is only a supplier so far.",
+      "supplier": "The selected line uses account {{account}}, but {{code}} {{name}} is only a customer so far."
+    },
+    "skip": "Skip",
+    "confirm": "Add",
+    "pending": "Adding…",
+    "failed": "The role was not added"
   },
   "detail": {
     "edit": "Edit",
@@ -836,8 +858,6 @@
         "confirm": "Skip row"
       },
       "done": {
-        "USE_EXISTING": "Used {{code}}",
-        "aliasSaved": "Used {{code}}. The name {{name}} is kept as another name",
         "CREATE_NEW": {
           "EXCEL": "Partner {{code}} added from row {{row}} of the import {{name}}",
           "SYNC": "Partner {{code}} added from row {{row}} of the sync {{name}}"

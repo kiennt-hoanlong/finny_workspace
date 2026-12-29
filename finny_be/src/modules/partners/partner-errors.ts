@@ -17,6 +17,14 @@ export const partnerMergedError = (merged?: {
     merged?.mergedInto ? { mentions: [merged.code, merged.mergedInto.code] } : {},
   );
 
+/** QT-22 g: "Dùng đối tác này" on a partner not in use, which has to be used again first. */
+export const partnerInactiveError = (code: string): AppException =>
+  new AppException(
+    HttpStatus.CONFLICT,
+    EApiErrorCode.PartnerInactive,
+    `Partner ${code} is inactive: choose to use it again (QT-22 g)`,
+  );
+
 /**
  * QT-01: another partner carries the code, or carried it before its code changed. Without `code`,
  * it is one Finny picked and lost to a partner saved at the same moment.

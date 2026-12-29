@@ -28,6 +28,7 @@ import {
   partnerGroupSchema,
   partnerListItemSchema,
   partnerSchema,
+  partnerWithSavedAliasSchema,
   sessionUserSchema,
 } from './support/schemas';
 
@@ -204,7 +205,10 @@ describe('FIN-03 QT-19: who may do what on the directory', () => {
     const edited = await call(manager, ['patch', `/partners/${partner.id}`, { name: 'Minh An' }]);
 
     expect(kept.status).toBe(200);
-    expect(partnerSchema.parse(kept.data).aliases).toEqual(['Minh An']);
+    expect(partnerWithSavedAliasSchema.parse(kept.data)).toMatchObject({
+      aliases: ['Minh An'],
+      savedAlias: 'Minh An',
+    });
     expect([edited.status, edited.code]).toEqual([403, EApiErrorCode.PermissionDenied]);
   });
 

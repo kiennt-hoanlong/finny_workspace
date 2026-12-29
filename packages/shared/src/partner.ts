@@ -5,6 +5,7 @@
  * against the enums Prisma generates on the backend. A value added on one side only stops the build.
  */
 
+import { EAccountDueDateSource } from './account';
 import { CASH_SOURCE_CODE_PATTERN } from './cash-source';
 import { EPermissionAction } from './permission';
 
@@ -96,20 +97,30 @@ export const PARTNER_PAYABLE_ACCOUNT_PATTERN = /^331\d{0,7}$/;
 export const PARTNER_CREDIT_LIMIT_PATTERN = /^\d{1,16}(\.\d{1,2})?$/;
 
 /**
- * QT-33 a: the roles a partner created on a journal line is given beforehand, by the account of
- * the line. `null`: none, the user chooses. The user may change them (QT-33 c).
+ * QT-33 a: the roles a partner added on a journal line is given beforehand, by the "Nguồn ngày đến
+ * hạn" of the account of the line: the accounts whose due date follows the receivable days of a
+ * partner (131 and those under it, as seeded) are for customers, those of the payable days (331)
+ * for suppliers. `null`: none, the user chooses. The user may change them (QT-33 c).
  */
 export const partnerRolesForAccount = (
-  accountCode: string,
+  dueDateSource: EAccountDueDateSource | null,
 ): { isCustomer: boolean; isSupplier: boolean } | null => {
-  if (PARTNER_RECEIVABLE_ACCOUNT_PATTERN.test(accountCode)) {
-    return { isCustomer: true, isSupplier: false };
+  switch (dueDateSource) {
+    case EAccountDueDateSource.PaymentTermReceivable:
+      return { isCustomer: true, isSupplier: false };
+    case EAccountDueDateSource.PaymentTermPayable:
+      return { isCustomer: false, isSupplier: true };
+    default:
+      return null;
   }
-  if (PARTNER_PAYABLE_ACCOUNT_PATTERN.test(accountCode)) {
-    return { isCustomer: false, isSupplier: true };
-  }
-  return null;
 };
+
+/**
+ * QT-37 a: the fixed code of "Khách lẻ", the partner shared by the sales to buyers nobody names.
+ * Nobody is asked to give it another role (QT-37 e).
+ */
+export const WALK_IN_PARTNER_CODE = 'KHACH-LE';
+
 /** Groups one partner can be in. */
 export const PARTNER_GROUPS_MAX = 20;
 export const PARTNER_GROUP_CODE_MAX_LENGTH = 20;
@@ -482,11 +493,23 @@ export interface IPartnerExportRow {
 /**
  * Body of `POST /partners/:id/aliases`: one more name the partner is known by, such as the name a
  * user typed before choosing this partner with "Dùng đối tác này". A name the partner already
- * carries, as its name or as an alias (case and spaces ignored), changes nothing and is no error.
- * Answers with the partner. Refused with `PARTNER_MERGED` when the partner is merged.
+ * carries, as its name or as an alias ("tên chuẩn hóa"), changes nothing and is no error. Answers
+ * with `IPartnerWithSavedAlias`. Refused with `PARTNER_MERGED` when the partner is merged.
  */
 export interface IAddPartnerAliasInput {
   name: string;
+}
+
+/**
+ * What `POST /partners/:id/aliases` answers: the partner, and what "Dùng đối tác này" kept of the
+ * name typed, for the message after it (QT-22 b).
+ */
+export interface IPartnerWithSavedAlias extends IPartner {
+  /**
+   * The name added as an alias. `null` when none was: the partner carries it already, or it is
+   * only a word such as "Công ty TNHH".
+   */
+  savedAlias: string | null;
 }
 
 /**

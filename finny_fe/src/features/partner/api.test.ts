@@ -214,12 +214,13 @@ describe('partner api', () => {
     expect(hasErrorCode(error, EApiErrorCode.PartnerCodeTaken)).toBe(true);
   });
 
-  it('adds a name to the partner it names, and answers with the partner', async () => {
+  it('adds a name to the partner it names, and answers with the partner and the name added', async () => {
+    const named = { ...partnerFixture, aliases: ['Cty An Phat'] };
     let sent: { id: unknown; body: unknown } | undefined;
     server.use(
       http.post('*/partners/:id/aliases', async ({ params, request }) => {
         sent = { id: params.id, body: await request.json() };
-        return HttpResponse.json({ ...partnerFixture, aliases: ['Cty An Phat'] });
+        return HttpResponse.json({ ...named, savedAlias: 'Cty An Phat' });
       }),
     );
 
@@ -228,8 +229,18 @@ describe('partner api', () => {
       input: { name: 'Cty An Phat' },
     });
 
-    expect(partner.aliases).toEqual(['Cty An Phat']);
+    expect(partner).toEqual({ ...named, savedAlias: 'Cty An Phat' });
+    // The page of the partner keeps the partner alone.
+    expect(partnerOfSave(partner)).toEqual(named);
     expect(sent).toEqual({ id: partnerFixture.id, body: { name: 'Cty An Phat' } });
+  });
+
+  it('claims no name added when the backend of the release before does not say', async () => {
+    server.use(http.post('*/partners/:id/aliases', () => HttpResponse.json(partnerFixture)));
+
+    await expect(
+      addPartnerAlias({ id: partnerFixture.id, input: { name: 'Cty An Phat' } }),
+    ).resolves.toMatchObject({ savedAlias: null });
   });
 
   it('removes an alias by its name, and deletes a partner at its own path', async () => {

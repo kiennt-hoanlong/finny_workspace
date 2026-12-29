@@ -7,8 +7,8 @@ import {
   EPartnerSearchMatchField,
   EPartnerSource,
   EPartnerStatus,
-  IPartner,
   IPartnerGroup,
+  IPartnerWithSavedAlias,
   ISavedPartner,
   IWorkingCompany,
 } from '@finny/shared';
@@ -31,6 +31,7 @@ import {
   partnerGroupSchema,
   partnerListItemSchema,
   partnerSchema,
+  partnerWithSavedAliasSchema,
   savedPartnerSchema,
 } from './support/schemas';
 
@@ -881,24 +882,27 @@ describe('partner directory', () => {
   describe('aliases', () => {
     const minhAn = { code: 'NCC0001', name: 'Công ty TNHH Vật tư Minh An' };
 
-    it('adds another name to a partner once, by its "tên chuẩn hóa"', async () => {
+    it('adds another name to a partner once, by its "tên chuẩn hóa", and answers the name it added', async () => {
       const partner = await createPartner(minhAn);
-      const addAlias = async (name: string): Promise<IPartner> => {
+      const addAlias = async (name: string): Promise<IPartnerWithSavedAlias> => {
         const reply = await post(`/partners/${partner.id}/aliases`, { name });
         expect(reply.status).toBe(200);
-        return partnerSchema.parse(reply.data);
+        return partnerWithSavedAliasSchema.parse(reply.data);
       };
 
-      await addAlias('  Minh An Co. ');
-      await addAlias('Cty Minh An');
+      const added = [await addAlias('  Minh An Co. '), await addAlias('Cty Minh An')];
       // Names the partner already carries by their "tên chuẩn hóa" (QT-22 b): one of its aliases,
       // whatever the case, marks and legal-form words, and its own name.
-      await addAlias('cty   MINH an');
-      await addAlias('Công ty Minh Ân');
-      await addAlias('TNHH');
-      const last = await addAlias('CÔNG TY TNHH VẬT TƯ MINH AN');
+      const carried = [
+        await addAlias('cty   MINH an'),
+        await addAlias('Công ty Minh Ân'),
+        await addAlias('TNHH'),
+        await addAlias('CÔNG TY TNHH VẬT TƯ MINH AN'),
+      ];
 
-      expect(last.aliases).toEqual(['Cty Minh An', 'Minh An Co.']);
+      expect(added.map(({ savedAlias }) => savedAlias)).toEqual(['Minh An Co.', 'Cty Minh An']);
+      expect(carried.map(({ savedAlias }) => savedAlias)).toEqual(carried.map(() => null));
+      expect(carried.at(-1)?.aliases).toEqual(['Cty Minh An', 'Minh An Co.']);
       expect(partnerSchema.parse((await get(`/partners/${partner.id}`)).data).aliases).toEqual([
         'Cty Minh An',
         'Minh An Co.',
@@ -924,17 +928,40 @@ describe('partner directory', () => {
       await expect(app.prisma.partnerAlias.count()).resolves.toBe(0);
     });
 
+    it('keeps no name for a partner stopped since it was offered, until it is used again (QT-22 g)', async () => {
+      const partner = await createPartner(minhAn);
+      const setStatus = async (status: EPartnerStatus): Promise<void> => {
+        expect((await patch(`/partners/${partner.id}`, { status })).status).toBe(200);
+      };
+      const addAlias = () => post(`/partners/${partner.id}/aliases`, { name: 'Cty Minh An' });
+
+      await setStatus(EPartnerStatus.Inactive);
+      const refused = await addAlias();
+      const kept = await app.prisma.partnerAlias.count();
+      await setStatus(EPartnerStatus.Active);
+      const added = await addAlias();
+
+      expect([refused.status, refused.code]).toEqual([409, EApiErrorCode.PartnerInactive]);
+      expect(kept).toBe(0);
+      expect(partnerWithSavedAliasSchema.parse(added.data).savedAlias).toBe('Cty Minh An');
+    });
+
     it('keeps one copy of a name that two requests add together', async () => {
       const partners = app.get(PartnersService);
       const context = composeSystemAuditContext(EAuditSource.User);
       const partner = await createPartner(minhAn);
       for (let round = 1; round <= ROUNDS; round += 1) {
-        const outcomes = await Promise.allSettled([
+        const replies = await Promise.all([
           partners.addAlias(partner.id, { name: `Minh An ${round}` }, actor.user.id, context),
           partners.addAlias(partner.id, { name: `MINH AN ${round}` }, actor.user.id, context),
         ]);
 
-        expect(outcomes.map((outcome) => outcome.status)).toEqual(['fulfilled', 'fulfilled']);
+        // Only one of them says it was added: the one whose spelling is kept.
+        const kept = await app.prisma.partnerAlias.findFirstOrThrow({
+          where: { partnerId: partner.id, name: { endsWith: ` ${round}` } },
+          select: { name: true },
+        });
+        expect(replies.flatMap(({ savedAlias }) => savedAlias ?? [])).toEqual([kept.name]);
       }
       await expect(app.prisma.partnerAlias.count()).resolves.toBe(ROUNDS);
     });

@@ -273,7 +273,10 @@ export const handlers = [
   http.post('*/partners/duplicate-suggestions', () =>
     HttpResponse.json(partnerDuplicateSuggestionFixtures),
   ),
-  http.post('*/partners/:id/aliases', () => HttpResponse.json(partnerFixture)),
+  http.post('*/partners/:id/aliases', async ({ request }) => {
+    const { name } = (await request.json()) as { name: string };
+    return HttpResponse.json({ ...partnerFixture, aliases: [name], savedAlias: name });
+  }),
   http.post('*/partners/:id/aliases/remove', () => HttpResponse.json(partnerFixture)),
   http.delete('*/partners/:id', () => new HttpResponse(null, { status: 204 })),
   http.post('*/partners/:id/reveal', () => HttpResponse.json(partnerRevealedNumbersFixture)),

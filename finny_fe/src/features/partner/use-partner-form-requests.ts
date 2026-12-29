@@ -1,6 +1,12 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
-import { addPartnerAlias, checkPartnerCode, createPartner, findPartnerDuplicates } from './api';
+import {
+  addPartnerAlias,
+  checkPartnerCode,
+  createPartner,
+  findPartnerDuplicates,
+  partnerOfSave,
+} from './api';
 import {
   internalCompanyListOptions,
   partnerGroupKeys,
@@ -8,7 +14,7 @@ import {
   partnerMergeSuggestionKeys,
 } from './queries';
 
-import type { ISavedPartner } from '@finny/shared';
+import type { IPartnerWithSavedAlias, ISavedPartner } from '@finny/shared';
 
 /** The choices of "Pháp nhân tương ứng" on the partner form (QT-06). */
 export const useInternalCompaniesQuery = () => useQuery(internalCompanyListOptions);
@@ -41,15 +47,19 @@ export const useCreatePartnerMutation = (onDone: (created: ISavedPartner) => voi
   });
 };
 
-/** "Dùng đối tác này": the name typed on the form becomes another name of the partner chosen. */
-export const useAddPartnerAliasMutation = () => {
+/**
+ * "Dùng đối tác này": the name typed on the form becomes another name of the partner chosen.
+ * `onDone`: see `useUpdatePartnerMutation`. It runs even once the form was left.
+ */
+export const useAddPartnerAliasMutation = (onDone: (used: IPartnerWithSavedAlias) => void) => {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: addPartnerAlias,
     // A search now finds the partner by that name too.
-    onSuccess: async (partner) => {
-      queryClient.setQueryData(partnerKeys.detail(partner.id), partner);
+    onSuccess: async (used) => {
+      queryClient.setQueryData(partnerKeys.detail(used.id), partnerOfSave(used));
       await queryClient.invalidateQueries({ queryKey: partnerKeys.lists() });
+      onDone(used);
     },
   });
 };

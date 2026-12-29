@@ -10,7 +10,9 @@ interface IPartnerCodeFieldProps extends IPartnerFieldState {
   form: TPartnerFormApi;
   id: string;
   /** The code of a saved partner changes only through an approved code change (design 4.10). */
-  isLocked: boolean;
+  isLocked?: boolean;
+  /** The line under the box, which the short form of design 4.4 leaves out. */
+  hasHint?: boolean;
 }
 
 /**
@@ -21,25 +23,27 @@ interface IPartnerCodeFieldProps extends IPartnerFieldState {
 export const PartnerCodeField = ({
   form,
   id,
-  isLocked,
+  isLocked = false,
+  hasHint = true,
   isInvalid,
   error,
 }: IPartnerCodeFieldProps) => {
   const { t } = useTranslation('partner');
+  const hint = isLocked
+    ? t('form.codeLockedHint')
+    : t('form.codeHint', { max: PARTNER_CODE_MAX_LENGTH });
 
   return (
     <PartnerTextField
       autoComplete="off"
       disabled={isLocked}
       error={error}
+      hint={hasHint ? hint : undefined}
       id={id}
       isInvalid={isInvalid}
       label={t('field.code')}
       maxLength={PARTNER_CODE_MAX_LENGTH}
       placeholder={isLocked ? undefined : t('form.codePlaceholder')}
-      hint={
-        isLocked ? t('form.codeLockedHint') : t('form.codeHint', { max: PARTNER_CODE_MAX_LENGTH })
-      }
       {...form.register('code')}
     />
   );

@@ -1,5 +1,4 @@
 import {
-  EApiErrorCode,
   EAuditAction,
   EAuditObjectType,
   EPartnerImportColumn,
@@ -11,7 +10,7 @@ import {
   normalizePartnerNameKey,
   PARTNER_IMPORT_REVIEW_RESULTS,
 } from '@finny/shared';
-import { BadRequestException, HttpStatus, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import {
   PartnerImportRow,
   PartnerImportRowResult,
@@ -20,7 +19,6 @@ import {
   Prisma,
 } from '@prisma/client';
 import { PaginatedResult } from '../../common/dto/paginated-result';
-import { AppException } from '../../common/exceptions/app.exception';
 import { IAuditContext } from '../../common/interfaces/audit-context.interface';
 import { IAuthUser } from '../../common/interfaces/auth-user.interface';
 import { uniqueViolationFields } from '../../database/prisma-errors';
@@ -34,7 +32,7 @@ import {
 import { ResolvePartnerImportRowDto } from './dto/resolve-partner-import-row.dto';
 import { PartnerAuditService, partnerAuditEntry } from './partner-audit.service';
 import { saveCreatedDespiteHint } from './partner-duplicates';
-import { partnerMergedError } from './partner-errors';
+import { partnerInactiveError, partnerMergedError } from './partner-errors';
 import {
   assertRowCodeFree,
   checkRowAgainstDirectory,
@@ -73,13 +71,6 @@ const ROW_ORDER = {
 } as const satisfies Prisma.PartnerImportRowOrderByWithRelationInput;
 
 const importNotFoundError = (): NotFoundException => new NotFoundException('Import not found');
-
-const partnerInactiveError = (code: string): AppException =>
-  new AppException(
-    HttpStatus.CONFLICT,
-    EApiErrorCode.PartnerInactive,
-    `Partner ${code} is inactive: choose to use it again (QT-22 g)`,
-  );
 
 interface IWaitingRow {
   id: string;

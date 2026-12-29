@@ -18,14 +18,15 @@ const isUnchanged = (before: TPartnerFormValues, now: TPartnerFormValues): boole
  * checks the form with the answer. With no answer the form is checked without it: the backend
  * checks the code again when it adds the partner. A box typed in while the code is asked about
  * holds what "Lưu" was not pressed for, a code half typed maybe: the form then waits for the next.
+ * `preset`: what the boxes hold at first, see `usePartnerForm`.
  */
-export const useCreatePartnerForm = () => {
+export const useCreatePartnerForm = (preset?: Partial<TPartnerFormValues>) => {
   const lastCheck = useRef<IPartnerCodeCheck | null>(null);
   const { mutate, isPending } = useCheckPartnerCodeMutation();
-  const form = usePartnerForm(
-    undefined,
-    (code) => lastCheck.current?.isTaken === true && lastCheck.current.code === code,
-  );
+  const form = usePartnerForm({
+    preset,
+    isCodeTaken: (code) => lastCheck.current?.isTaken === true && lastCheck.current.code === code,
+  });
 
   const submit = (onValid: (input: TPartnerFormInput) => void): void => {
     const pressed = form.getValues();
