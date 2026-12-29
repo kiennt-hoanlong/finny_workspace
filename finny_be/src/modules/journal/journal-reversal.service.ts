@@ -102,9 +102,16 @@ interface IReversalPlace {
   number: IReversalNumber;
 }
 
-/** QT-21 a, j (UC 4.5 1h, 1i): a basis no longer than its box takes, and at least one file of it. */
-const assertBasis = ({ reversalBasis, basisFileIds }: IReverseJournalEntryInput): void => {
+/**
+ * The boxes left empty, all at once: the number the user has to type (M-19), the basis, no longer
+ * than its box takes, and at least one file of it (QT-21 a, j; UC 4.5 1h, 1i).
+ */
+const assertFields = (
+  { reversalBasis, basisFileIds }: IReverseJournalEntryInput,
+  { documentNumber }: IReversalNumber,
+): void => {
   const errors = [
+    ...(documentNumber === '' ? [fieldError('documentNumber', EApiErrorCode.FieldRequired)] : []),
     ...findRequiredTextErrors('reversalBasis', reversalBasis, JOURNAL_REVERSAL_BASIS_MAX_LENGTH),
     ...(basisFileIds.length === 0 ? [fieldError('basisFileIds', EApiErrorCode.FieldRequired)] : []),
   ];
@@ -147,7 +154,10 @@ export class JournalReversalService {
         idempotencyKey,
       }),
     );
-    return { entry: await this.reads.readView(user, reversalId) };
+    return {
+      entry: await this.reads.readView(user, reversalId),
+      postResult: { posted: true, code: null, issues: [] },
+    };
   }
 
   /** Under the lock of the books, then of the original row. Answers the id of the reversal. */
@@ -178,9 +188,9 @@ export class JournalReversalService {
     if (blockers.length > 0) {
       throw journalEntryErrors.amendBlocked(blockers);
     }
-    assertBasis(input);
-    const period = await this.lockTargetPeriod(tx, companyId, input.postingDate, facts);
     const number = await this.pickNumber(tx, companyId, original, input);
+    assertFields(input, number);
+    const period = await this.lockTargetPeriod(tx, companyId, input.postingDate, facts);
     const written = await this.write(tx, actor, original, { period, number }, request);
     const posted = await this.posting.postReversal(tx, actor, written.reversal, original);
     return {
@@ -331,7 +341,7 @@ export class JournalReversalService {
 
   /**
    * M-19: the system numbers the document when a rule of the type of the original is in force on
-   * the date; with none, the number the user typed. The posting checks it as any other.
+   * the date; with none, the number the user typed, '' for none. The posting checks it as any other.
    */
   private async pickNumber(
     tx: TTx,
@@ -355,11 +365,10 @@ export class JournalReversalService {
     if (lookup.rule !== null) {
       return { source: EDocumentNumberSource.System, documentNumber: null };
     }
-    const documentNumber = input.documentNumber?.trim() ?? '';
-    if (documentNumber === '') {
-      throw fieldsRejected([fieldError('documentNumber', EApiErrorCode.FieldRequired)]);
-    }
-    return { source: EDocumentNumberSource.Manual, documentNumber };
+    return {
+      source: EDocumentNumberSource.Manual,
+      documentNumber: input.documentNumber?.trim() ?? '',
+    };
   }
 
   /**

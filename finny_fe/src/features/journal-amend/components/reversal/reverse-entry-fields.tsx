@@ -1,7 +1,7 @@
 import { useId } from 'react';
 
 import { DOCUMENT_NUMBER_MAX_LENGTH, JOURNAL_REVERSAL_BASIS_MAX_LENGTH } from '@finny/shared';
-import { Controller } from 'react-hook-form';
+import { useController } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 
 import { AttachmentPicker } from '@/features/journal';
@@ -35,9 +35,14 @@ export const ReverseEntryFields = ({ reversal, postingDateRange }: IReverseEntry
   const { t: tCommon } = useTranslation('common');
   const id = useId();
   const { form, uploads, needsNumber, textOf, isPending } = reversal;
+  // Known to the form before the basis below it: the cursor goes to the first box that is wrong.
+  const {
+    field: { ref: dateRef, value: day, onBlur: handleDateBlur, onChange: handleDateChange },
+  } = useController({ control: form.control, name: 'postingDate' });
   const dateText = textOf('postingDate');
   const numberText = textOf('documentNumber');
   const basisText = textOf('reversalBasis');
+  const filesText = textOf('basisFileIds');
   const sayCut = (field: string, max: number): string =>
     tCommon('input.cut', { field, max: formatVnNumber(max, 0) });
 
@@ -47,24 +52,19 @@ export const ReverseEntryFields = ({ reversal, postingDateRange }: IReverseEntry
         <FieldLabel className={styles.required} htmlFor={`${id}-date`}>
           {t('reverse.postingDate')}
         </FieldLabel>
-        <Controller
-          control={form.control}
-          name="postingDate"
-          render={({ field }) => (
-            <DateInput
-              aria-required
-              aria-describedby={dateText ? `${id}-date-error` : undefined}
-              aria-invalid={Boolean(dateText)}
-              disabled={isPending}
-              id={`${id}-date`}
-              max={postingDateRange?.to}
-              min={postingDateRange?.from}
-              onBlur={field.onBlur}
-              onValueChange={(value) => field.onChange(value ?? '')}
-              pickerLabel={t('reverse.pickDate')}
-              value={field.value}
-            />
-          )}
+        <DateInput
+          ref={dateRef}
+          aria-required
+          aria-describedby={dateText ? `${id}-date-error` : undefined}
+          aria-invalid={Boolean(dateText)}
+          disabled={isPending}
+          id={`${id}-date`}
+          max={postingDateRange?.to}
+          min={postingDateRange?.from}
+          onBlur={handleDateBlur}
+          onValueChange={(value) => handleDateChange(value ?? '')}
+          pickerLabel={t('reverse.pickDate')}
+          value={day}
         />
         <FieldError id={`${id}-date-error`}>{dateText}</FieldError>
       </Field>
@@ -114,10 +114,15 @@ export const ReverseEntryFields = ({ reversal, postingDateRange }: IReverseEntry
         />
         <FieldError id={`${id}-basis-error`}>{basisText}</FieldError>
       </Field>
-      <Field>
-        <span className={cn(styles.required, 'mindra-text-sm-medium')}>{t('reverse.files')}</span>
+      <Field
+        aria-describedby={filesText ? `${id}-files-error` : undefined}
+        aria-labelledby={`${id}-files`}
+      >
+        <span className={cn(styles.required, 'mindra-text-sm-medium')} id={`${id}-files`}>
+          {t('reverse.files')}
+        </span>
         <AttachmentPicker isDisabled={isPending} uploads={uploads} />
-        <FieldError>{textOf('basisFileIds')}</FieldError>
+        <FieldError id={`${id}-files-error`}>{filesText}</FieldError>
       </Field>
     </>
   );

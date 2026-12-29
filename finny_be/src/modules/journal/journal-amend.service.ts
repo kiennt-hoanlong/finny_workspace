@@ -3,7 +3,6 @@ import {
   EAuditAction,
   EAuditModule,
   EAuditObjectType,
-  EJournalEntryKind,
   EJournalEntryStatus,
   EJournalRevisionKind,
   EManualEntryControl,
@@ -425,20 +424,15 @@ export class JournalAmendService {
   ) {
     const facts = await this.amendCheck.readFacts(tx, entry.companyId, entry, periods.period);
     const blockers = findAmendBlockers(facts);
-    const isCorrectable =
-      entry.status === EJournalEntryStatus.Posted && entry.kind === EJournalEntryKind.Normal;
-    if (!isCorrectable) {
+    if (blockers.length > 0) {
       return blockers;
     }
-    return [
-      ...blockers,
-      ...findAmendLimits({
-        fiscalYear: { id: entry.fiscalYearId, year: entry.fiscalYear.year },
-        newPeriod: periods.newPeriod,
-        documentCycleKey: entry.documentCycleKey,
-        newCycleKey: await this.cycleKeyOf(tx, entry, input.entry.documentDate),
-      }),
-    ];
+    return findAmendLimits({
+      fiscalYear: { id: entry.fiscalYearId, year: entry.fiscalYear.year },
+      newPeriod: periods.newPeriod,
+      documentCycleKey: entry.documentCycleKey,
+      newCycleKey: await this.cycleKeyOf(tx, entry, input.entry.documentDate),
+    });
   }
 
   /** QT-63 c: the cycle the new document date falls in, under the rule of the document type. */

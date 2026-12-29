@@ -432,7 +432,10 @@ export const EApiErrorCode = {
   // `details`, each an `IJournalIssue`.
   /** No such entry at the company the session works in. */
   JournalEntryNotFound: 'JOURNAL_ENTRY_NOT_FOUND',
-  /** Someone else saved the draft after it was read: the `version` sent is not the current one. */
+  /**
+   * Someone else saved the draft after it was read: the `version` sent is not the current one. Also
+   * of a posted entry whose files are attached, detached or described.
+   */
   JournalEntryStale: 'JOURNAL_ENTRY_STALE',
   /**
    * Someone amended, cancelled or reversed the posted entry since it was read (UC 4.5 4b,

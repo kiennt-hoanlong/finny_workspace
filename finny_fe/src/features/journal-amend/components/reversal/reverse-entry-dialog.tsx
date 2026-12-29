@@ -15,13 +15,12 @@ import styles from '../correction.module.css';
 import { ReverseEntryFields } from './reverse-entry-fields';
 import { useReverseEntryForm } from './use-reverse-entry-form';
 
-import type { IJournalEntryDetail, IJournalIssue, ILedgerDayRange } from '@finny/shared';
+import type { IJournalEntryDetail, ILedgerDayRange } from '@finny/shared';
 
 interface IReverseEntryDialogProps {
   entry: IJournalEntryDetail;
   postingDateRange: ILedgerDayRange | null;
   onClose: () => void;
-  onBlocked: (blockers: IJournalIssue[]) => void;
 }
 
 /**
@@ -34,10 +33,9 @@ export const ReverseEntryDialog = ({
   entry,
   postingDateRange,
   onClose,
-  onBlocked,
 }: IReverseEntryDialogProps) => {
   const { t } = useTranslation('journalAmend');
-  const reversal = useReverseEntryForm(entry, { onReversed: onClose, onBlocked });
+  const reversal = useReverseEntryForm(entry, onClose);
   useFocusAfterSend(reversal.isPending);
   const entryNumber = entry.entryNumber ?? '';
   const handleOpenChange = (): void => {

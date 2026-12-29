@@ -1,6 +1,6 @@
 import { useState } from 'react';
 
-import { EJournalEntryAction } from '@finny/shared';
+import { EJournalEntryAction, EJournalEntryKind } from '@finny/shared';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 
@@ -14,14 +14,19 @@ import { useEntrySave } from './use-entry-save';
 import type { IAccountingLookups, IJournalEntryDetail } from '@finny/shared';
 import type { TFunction } from 'i18next';
 
-/** G2 mục 6: an entry posted meanwhile says the number it was given. */
+/**
+ * G2 mục 6: an entry posted meanwhile says the number it was given. A reversal left as a draft from
+ * before v0.4.0 can only be read and deleted: a reversal is posted at once now.
+ */
 const getNotEditableText = (
   t: TFunction<'journal'>,
-  { entryNumber }: Pick<IJournalEntryDetail, 'entryNumber'>,
-): string =>
-  entryNumber === null
-    ? t('entryForm.notEditable.body')
-    : t('entryForm.notEditable.posted', { entryNumber });
+  { entryNumber, kind }: Pick<IJournalEntryDetail, 'entryNumber' | 'kind'>,
+): string => {
+  if (entryNumber !== null) return t('entryForm.notEditable.posted', { entryNumber });
+  return kind === EJournalEntryKind.Reversal
+    ? t('entryForm.notEditable.reversal')
+    : t('entryForm.notEditable.body');
+};
 
 interface IDraftEntryFormProps {
   /** As it was last read: read again while the form is open. */

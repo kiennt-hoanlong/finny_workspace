@@ -4,7 +4,7 @@ import {
   EJournalEntryAction,
   EJournalEntryCopyKind,
 } from '@finny/shared';
-import { screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 
@@ -24,6 +24,7 @@ import {
 import { EntryCorrectionActions } from './entry-correction-actions';
 
 import type { IJournalAmendCheck, IJournalEntryDetail } from '@finny/shared';
+import type { JsonBodyType } from 'msw';
 
 stubModalDialogs();
 
@@ -121,32 +122,53 @@ describe('EntryCorrectionActions', () => {
     );
   });
 
-  it('says each reason on a line of its own (UC 4.5, 1c, 1f)', async () => {
+  it('says one reason when there are several, the one the server puts first (UC 4.5, 1b, 1c)', async () => {
+    const { periodLocked } = journalAmendBlockerFixtures;
+    const statementsIssued = {
+      ...periodLocked,
+      code: EJournalBlockerCode.FinancialStatementsIssued,
+      params: { fiscalYear: 2027 },
+    };
     answerCheck({
       ...journalAmendCheckFixture,
-      reverse: {
-        allowed: false,
-        blockers: [
-          {
-            ...journalAmendBlockerFixtures.periodLocked,
-            code: EJournalBlockerCode.FinancialStatementsIssued,
-            params: { fiscalYear: 2026 },
-          },
-          journalAmendBlockerFixtures.reversalYearHasNoOpenPeriod,
-        ],
-      },
+      amend: { allowed: false, blockers: [periodLocked, statementsIssued] },
     });
     renderActions();
 
-    await userEvent.click(screen.getByRole('button', { name: 'Ghi đảo (quy định bắt buộc)' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Sửa' }));
 
-    const dialog = await screen.findByRole('dialog', { name: 'Chưa ghi đảo được bút toán' });
-    expect(within(dialog).getByText(/^Năm 2026 đã phát hành báo cáo tài chính/)).toBeVisible();
-    expect(
-      within(dialog).getByText(
-        'Năm 2026 không còn kỳ đang mở. Hãy nhờ Kế toán trưởng mở lại kỳ 12/2026',
-      ),
-    ).toBeVisible();
+    const dialog = await screen.findByRole('dialog', { name: 'Chưa sửa được bút toán' });
+    expect(dialog).toHaveTextContent(/^Chưa sửa được bút toánKỳ 01\/2027 đã khóa/);
+    expect(dialog).not.toHaveTextContent('đã phát hành báo cáo tài chính');
+  });
+
+  it('holds the buttons while the server is asked, and keeps the keyboard on the one pressed', async () => {
+    let answer = (): void => undefined;
+    let asked = 0;
+    server.use(
+      http.get('*/journal-entries/:id/amend-check', async () => {
+        asked += 1;
+        await new Promise<void>((resolve) => {
+          answer = resolve;
+        });
+        return HttpResponse.json(lockedJournalAmendCheckFixture);
+      }),
+    );
+    renderActions();
+    const button = screen.getByRole('button', { name: 'Sửa' });
+    await userEvent.click(button);
+    await waitFor(() => expect(asked).toBe(1));
+
+    screen.getAllByRole('button').forEach((each) => {
+      expect(each).toHaveAttribute('aria-disabled', 'true');
+      fireEvent.click(each);
+    });
+    expect(button).toHaveFocus();
+
+    answer();
+    expect(await screen.findByRole('dialog', { name: 'Chưa sửa được bút toán' })).toBeVisible();
+    expect(asked).toBe(1);
+    expect(button).not.toHaveAttribute('aria-disabled');
   });
 
   it.each([
@@ -185,6 +207,9 @@ describe('EntryCorrectionActions', () => {
 });
 
 describe('EntryCorrectionActions, "Hủy bút toán"', () => {
+  const answerRefusal = ({ status, body }: { status: number; body: JsonBodyType }) =>
+    HttpResponse.json(body, { status });
+
   const openCancel = async () => {
     answerCheck(journalAmendCheckFixture);
     renderActions();
@@ -241,38 +266,34 @@ describe('EntryCorrectionActions, "Hủy bút toán"', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 
-  it('turns into the lock box when the period was locked after the check', async () => {
-    const { status, body } = journalAmendRefusalFixtures.amendBlocked;
-    server.use(
-      http.post('*/journal-entries/:id/cancel', () => HttpResponse.json(body, { status })),
-    );
-    const dialog = await openCancel();
-
-    await userEvent.type(within(dialog).getByLabelText('Lý do'), 'Ghi trùng chứng từ');
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Hủy bút toán' }));
-
-    const lock = await screen.findByRole('dialog', { name: 'Chưa hủy được bút toán' });
-    expect(lock).toHaveTextContent('Kỳ 01/2027 đã khóa nên không hủy được bút toán.');
-    expect(lock).toHaveTextContent('mở lại kỳ rồi hủy');
-    expect(screen.queryByRole('dialog', { name: 'Hủy bút toán' })).toBeNull();
-  });
-
   it.each([
     [
       'someone changed the entry first (4b)',
-      journalAmendRefusalFixtures.changed,
+      () => answerRefusal(journalAmendRefusalFixtures.changed),
       'Bút toán BT-2027-00005 đã được Lê Minh Châu, Kế toán trưởng, đổi lúc 10:10 20/01/2027. Hãy tải lại trang để xem bản mới nhất',
     ],
     [
+      'the period was locked after the check (1b)',
+      () => answerRefusal(journalAmendRefusalFixtures.amendBlocked),
+      'Kỳ 01/2027 đã khóa nên không hủy được bút toán. Hãy nhờ Kế toán trưởng mở lại kỳ rồi hủy',
+    ],
+    [
       'the write failed half-way (5a)',
-      { status: 500, body: { code: EApiErrorCode.Internal } },
+      () => answerRefusal({ status: 500, body: { code: EApiErrorCode.Internal } }),
       'Hủy bút toán không thành công, dữ liệu chưa thay đổi. Hãy thử lại',
     ],
-  ])('keeps the dialog open with the reason when %s', async (_case, refusal, text) => {
-    const { status, body } = refusal;
-    server.use(
-      http.post('*/journal-entries/:id/cancel', () => HttpResponse.json(body, { status })),
-    );
+    [
+      'the log could not be written (FIN-21 E1)',
+      () => answerRefusal({ status: 500, body: { code: EApiErrorCode.AuditLogWriteFailed } }),
+      'Không ghi được nhật ký nên thao tác chưa được thực hiện. Hãy thử lại',
+    ],
+    [
+      'the connection was lost (MSG-CHUNG-34)',
+      () => HttpResponse.error(),
+      'Không kết nối được tới Finny. Dữ liệu chưa được lưu. Hãy kiểm tra mạng rồi bấm Lưu lại',
+    ],
+  ])('keeps the dialog open with the reason when %s', async (_case, answer, text) => {
+    server.use(http.post('*/journal-entries/:id/cancel', answer));
     const dialog = await openCancel();
 
     await userEvent.type(within(dialog).getByLabelText('Lý do'), 'Ghi trùng chứng từ');
@@ -280,5 +301,9 @@ describe('EntryCorrectionActions, "Hủy bút toán"', () => {
 
     expect(await within(dialog).findByText(text)).toBeVisible();
     expect(within(dialog).getByLabelText('Lý do')).toHaveValue('Ghi trùng chứng từ');
+    // The keyboard goes on from the button that sent it, and no other box took over.
+    const again = within(dialog).getByRole('button', { name: 'Hủy bút toán' });
+    await waitFor(() => expect(again).toHaveFocus());
+    expect(screen.getAllByRole('dialog')).toEqual([dialog]);
   });
 });

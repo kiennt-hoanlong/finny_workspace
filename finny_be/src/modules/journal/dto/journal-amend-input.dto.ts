@@ -11,6 +11,7 @@ import {
   JOURNAL_ATTACHMENT_NOTE_MAX_LENGTH,
   JOURNAL_ATTACHMENT_REASON_MAX_LENGTH,
   JOURNAL_CANCEL_REASON_MAX_LENGTH,
+  JOURNAL_FILES_PER_REQUEST_MAX,
   JOURNAL_REVERSAL_BASIS_MAX_LENGTH,
   TAmendedJournalEntry,
 } from '@finny/shared';
@@ -42,8 +43,6 @@ import {
   JournalEntryInputDto,
 } from './journal-entry-input.dto';
 
-/** The files one request may attach or name as the basis of a reversal. */
-const FILES_PER_REQUEST_MAX = 20;
 const FILE_CATEGORY_MAX_LENGTH = 40;
 
 /** The version of the record as the screen read it. */
@@ -103,9 +102,14 @@ export class ReverseJournalEntryDto implements IReverseJournalEntryInput {
   @ServiceCheckedTextField(JOURNAL_REVERSAL_BASIS_MAX_LENGTH)
   reversalBasis!: string;
 
-  @ApiProperty({ type: String, format: 'uuid', isArray: true, maxItems: FILES_PER_REQUEST_MAX })
+  @ApiProperty({
+    type: String,
+    format: 'uuid',
+    isArray: true,
+    maxItems: JOURNAL_FILES_PER_REQUEST_MAX,
+  })
   @IsArray()
-  @ArrayMaxSize(FILES_PER_REQUEST_MAX)
+  @ArrayMaxSize(JOURNAL_FILES_PER_REQUEST_MAX)
   @IsUUID('all', { each: true })
   basisFileIds!: string[];
 
@@ -142,9 +146,13 @@ export class AttachJournalFilesDto implements IAttachJournalFilesInput {
   @OptionalReasonField()
   reason!: string | null;
 
-  @ApiProperty({ type: JournalAttachmentInputDto, isArray: true, maxItems: FILES_PER_REQUEST_MAX })
+  @ApiProperty({
+    type: JournalAttachmentInputDto,
+    isArray: true,
+    maxItems: JOURNAL_FILES_PER_REQUEST_MAX,
+  })
   @IsArray()
-  @ArrayMaxSize(FILES_PER_REQUEST_MAX)
+  @ArrayMaxSize(JOURNAL_FILES_PER_REQUEST_MAX)
   @ValidateNested({ each: true })
   @Type(() => JournalAttachmentInputDto)
   files!: JournalAttachmentInputDto[];

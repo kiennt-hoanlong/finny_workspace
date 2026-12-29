@@ -1,4 +1,4 @@
-import { useId, useRef, useState } from 'react';
+import { useId, useImperativeHandle, useRef, useState } from 'react';
 
 import { useControllableState, usePopup } from '../../hooks';
 import { CalendarIcon } from '../../icons';
@@ -65,10 +65,16 @@ export const DateInput = ({
   onBlur,
   onFocus,
   onKeyDown,
+  ref,
   ...props
 }: TDateInputProps) => {
   const calendarId = useId();
   const inputRef = useRef<HTMLInputElement>(null);
+  // The caller (e.g. react-hook-form) still receives the <input>.
+  useImperativeHandle(ref, () => {
+    if (!inputRef.current) throw new Error('Date input is not mounted');
+    return inputRef.current;
+  });
   const [current, setCurrent] = useControllableState({
     value,
     defaultValue,

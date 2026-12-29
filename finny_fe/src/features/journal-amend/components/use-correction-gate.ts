@@ -15,7 +15,7 @@ import type {
 
 import type { TCorrection } from './correction-blocker-text';
 
-/** Why a correction cannot be made now: the reasons the server gave, or the failure to ask it. */
+/** Why a correction cannot be made now: what the server gave, or the failure to ask it. */
 export interface ICorrectionRefusal {
   correction: TCorrection;
   blockers: IJournalIssue[];
@@ -68,15 +68,11 @@ export const useCorrectionGate = (entry: IJournalEntryDetail) => {
 
   return {
     pressed,
+    /** One at a time: the buttons are held while the server answers. */
     press: (correction: TCorrection): void => {
-      void press(correction);
+      if (pressed === null) void press(correction);
     },
     refusal,
-    /** A write refused for a reason that came after the check: the lock box says it too. */
-    refuse: (correction: TCorrection, blockers: IJournalIssue[]): void => {
-      setOpened(null);
-      setRefusal({ correction, blockers, error: null });
-    },
     closeRefusal: (): void => {
       setRefusal(null);
     },

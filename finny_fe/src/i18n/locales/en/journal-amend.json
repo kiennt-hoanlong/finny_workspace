@@ -67,6 +67,7 @@
     "basisRequired": "The regulatory basis is missing. Enter it",
     "files": "Basis files",
     "filesRequired": "No basis file is attached. Attach one",
+    "fileLimit": "A reversal takes at most {{count}} basis files. Remove one with Remove file, then choose again",
     "fieldRefused": "This value is not accepted. Correct it, then press Reverse",
     "keep": "No",
     "submit": "Reverse",
