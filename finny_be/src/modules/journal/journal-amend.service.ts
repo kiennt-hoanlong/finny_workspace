@@ -12,9 +12,12 @@ import {
   IJournalEntryDetail,
   IJournalEntryInput,
   IJournalNotice,
+  JOURNAL_AMEND_REASON_MAX_LENGTH,
+  JOURNAL_CANCEL_REASON_MAX_LENGTH,
 } from '@finny/shared';
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
+import { requireText } from '../../common/exceptions/fields-rejected';
 import { IAuditContext } from '../../common/interfaces/audit-context.interface';
 import { IAuthUser } from '../../common/interfaces/auth-user.interface';
 import { toDateColumn } from '../../database/date-column';
@@ -47,7 +50,6 @@ import { IPostingAccount, IPostingPeriod, LedgerCatalogService } from './ledger-
 import { LedgerWriteService } from './ledger-write.service';
 import { PayrollImportStateService } from './payroll-import-state.service';
 import { PostingSuggestionStatsService } from './posting-suggestion-stats.service';
-import { requireReason } from './require-reason';
 import { uniqueIds } from './unique-ids';
 
 type TTx = Prisma.TransactionClient;
@@ -151,7 +153,7 @@ export class JournalAmendService {
     if (blockers.length > 0) {
       throw journalEntryErrors.amendBlocked(blockers);
     }
-    const reason = requireReason(input.reason);
+    const reason = requireText('reason', input.reason, JOURNAL_AMEND_REASON_MAX_LENGTH);
     await this.posting.assertCompanyCanPost(tx, companyId);
     // The accounts and the fund sources of the old lines and of the new ones, held before the check
     // reads whether they are in use: both change what a source holds (FIN-02 QT-59 g).
@@ -294,7 +296,7 @@ export class JournalAmendService {
     if (blockers.length > 0) {
       throw journalEntryErrors.amendBlocked(blockers);
     }
-    const reason = requireReason(input.reason);
+    const reason = requireText('reason', input.reason, JOURNAL_CANCEL_REASON_MAX_LENGTH);
     const before = await this.readSnapshot(tx, companyId, id);
     const accounts = await this.lockLineCatalogues(tx, companyId, entry.lines);
     await this.balances.applyEntries(tx, {

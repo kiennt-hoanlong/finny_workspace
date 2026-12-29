@@ -43,8 +43,8 @@ export const EntryForm = ({
     onSave={saving.save}
     saveError={saving.error}
     submitIntent="draft"
-    renderActions={({ save, isBusy }) => (
-      <EntryFormActions cancelTo={cancelTo} isBusy={isBusy} onSaveAndPost={save('post')} />
+    renderActions={({ save, ...waiting }) => (
+      <EntryFormActions cancelTo={cancelTo} onSaveAndPost={save('post')} {...waiting} />
     )}
   />
 );

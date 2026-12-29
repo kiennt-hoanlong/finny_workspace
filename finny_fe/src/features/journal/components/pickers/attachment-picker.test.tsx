@@ -174,6 +174,33 @@ describe('AttachmentPicker', () => {
     expect([getNames(), getSaved()]).toEqual([[], '']);
   });
 
+  it('asks to choose again after a lost connection, and sends nothing on its own (MSG-CHUNG-35)', async () => {
+    let sent = 0;
+    server.use(
+      http.post('*/journal-entries/attachments/upload', () => {
+        sent += 1;
+        return HttpResponse.error();
+      }),
+    );
+    renderWithProviders(<Harness />, { locale: 'vi' });
+    await userEvent.upload(getInput(), makeFile('hop-dong-thue.pdf'));
+    const lost = 'Không kết nối được tới Finny. Hãy kiểm tra mạng rồi bấm Tải lại';
+    expect(await screen.findByText(lost)).toBeInTheDocument();
+    expect([getNames(), getSaved()]).toEqual([[], '']);
+
+    const opened = vi.fn();
+    getInput().addEventListener('click', opened);
+    await userEvent.click(screen.getByRole('button', { name: 'Tải lại' }));
+
+    expect(opened).toHaveBeenCalledTimes(1);
+    expect(screen.queryByText(lost)).not.toBeInTheDocument();
+    expect(sent).toBe(1);
+
+    serveUploads({ fileName: 'hop-dong-thue.pdf' });
+    await userEvent.upload(getInput(), makeFile('hop-dong-thue.pdf'));
+    await waitFor(() => expect(getSaved()).toBe('sf-1'));
+  });
+
   it('tells of a file the company already keeps with the same content (FIN-21 QT-16)', async () => {
     serveUploads({
       fileName: 'HD-0001234-ban-2.pdf',

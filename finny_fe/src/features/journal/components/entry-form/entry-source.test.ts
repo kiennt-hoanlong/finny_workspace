@@ -65,7 +65,7 @@ describe('toEntryFormValues', () => {
     expect(values.lines[0]).toMatchObject({ rateType: null, foreignAmount: null });
     expect(values.lines[1]).toMatchObject({
       credit: 30_000_000,
-      foreignAmount: 1200.5,
+      foreignAmount: '1200.5',
       rateType: EExchangeRateType.Book,
       // As it was saved: the form does not pick another.
       isRateTypeChosen: true,
@@ -81,7 +81,7 @@ describe('toEntryFormValues', () => {
     });
 
     expect(values.lines[0]).toMatchObject({
-      foreignAmount: 0,
+      foreignAmount: '0',
       rateType: EExchangeRateType.Actual,
       isRateTypeChosen: false,
     });

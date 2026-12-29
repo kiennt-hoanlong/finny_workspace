@@ -1,3 +1,4 @@
+import { JOURNAL_AMOUNT_MAX_DIGITS } from '@finny/shared';
 import { useTranslation } from 'react-i18next';
 
 import { cn, GridCell, GridNumberEditCell, GridRow } from '@mindra-ui';
@@ -64,11 +65,13 @@ export const EntryLineRow = ({
       />
       <GridNumberEditCell
         label={name(t('entryForm.lines.debit'))}
+        maxDigits={JOURNAL_AMOUNT_MAX_DIGITS}
         onCommit={(debit) => lines.change(index, { debit })}
         value={line.debit}
       />
       <GridNumberEditCell
         label={name(t('entryForm.lines.credit'))}
+        maxDigits={JOURNAL_AMOUNT_MAX_DIGITS}
         onCommit={(credit) => lines.change(index, { credit })}
         value={line.credit}
       />

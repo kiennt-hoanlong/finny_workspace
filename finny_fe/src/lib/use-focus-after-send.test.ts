@@ -24,12 +24,15 @@ afterEach(() => document.body.replaceChildren());
 describe('useFocusAfterSend', () => {
   it('gives the focus back to the button that sent the request', () => {
     const button = addButton();
+    const focus = vi.spyOn(button, 'focus');
     const hook = send(button);
     expect(document.body).toHaveFocus();
 
     hook.rerender({ isPending: false });
 
     expect(button).toHaveFocus();
+    // The page stays where it is: it may just have scrolled to what was refused.
+    expect(focus).toHaveBeenLastCalledWith({ preventScroll: true });
   });
 
   it('leaves a focus the user has moved meanwhile', () => {

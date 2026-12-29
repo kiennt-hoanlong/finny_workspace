@@ -52,6 +52,8 @@ export const DetailPanel = ({
   const getRefProblem = useRefProblems(values, getLineUsage(account));
   const getProblem = (box: TLineUsageKey): string | undefined =>
     box === 'dueDate' ? undefined : getRefProblem(box);
+  const getErrorId = (box: TLineUsageKey): string | undefined =>
+    getProblem(box) ? `${id}-${box}-error` : undefined;
 
   const getOptions = (box: 'department' | 'expenseItem' | 'fundSource'): ILookupOption[] => {
     if (box === 'fundSource') return catalogs.getFundSources(account?.code ?? '');
@@ -61,13 +63,15 @@ export const DetailPanel = ({
   const renderBox = (box: TLineUsageKey) => {
     const boxId = `${id}-${box}`;
     const label = t(`entryForm.lines.${box}`);
-    const isInvalid = getProblem(box) !== undefined;
+    const errorId = getErrorId(box);
+    const isInvalid = errorId !== undefined;
     switch (box) {
       case 'partner':
         return (
           <PartnerPicker
             isActiveOnly
             isClearable
+            aria-describedby={errorId}
             aria-invalid={isInvalid || undefined}
             id={boxId}
             onValueChange={(_id, partner) => onPartnerChange(partner ?? null)}
@@ -78,6 +82,7 @@ export const DetailPanel = ({
       case 'employee':
         return (
           <EmployeeLookup
+            describedBy={errorId}
             id={boxId}
             isInvalid={isInvalid}
             label={label}
@@ -97,6 +102,7 @@ export const DetailPanel = ({
       default:
         return (
           <CatalogLookup
+            describedBy={errorId}
             id={boxId}
             isInvalid={isInvalid}
             label={label}
@@ -128,7 +134,7 @@ export const DetailPanel = ({
               {t(`entryForm.lines.${box}`)}
             </FieldLabel>
             {renderBox(box)}
-            <FieldError>{getProblem(box)}</FieldError>
+            <FieldError id={getErrorId(box)}>{getProblem(box)}</FieldError>
           </Field>
           {box === 'expenseItem' && isProjectCost(values.expenseItem) ? (
             <ProjectFields onChange={change} projects={catalogs.projects} values={values} />

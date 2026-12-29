@@ -8,7 +8,13 @@ import { readIsoDate } from '@mindra-ui';
 
 import { bookRateOptions } from '../../queries';
 import { POSTING_ACCOUNT_FILTER, useAccountOptions } from '../pickers';
-import { getBookDong, getSourceCurrency, isFilledAtBookRate, patchLine } from './foreign-line';
+import {
+  getBookDong,
+  getSourceCurrency,
+  hasForeignAmount,
+  isFilledAtBookRate,
+  patchLine,
+} from './foreign-line';
 import { useSourceBalances } from './use-source-balances';
 
 import type { IAccountingLookups, IAccountView, IBookRate, ICodedRef } from '@finny/shared';
@@ -63,7 +69,7 @@ export const useForeignLines = (
   const fillBlanks = (fundSourceId: string, bookRate: IBookRate): void =>
     getValues('lines').forEach((line, index) => {
       const { credit, foreignAmount, fundSource } = line;
-      if (credit !== null || foreignAmount === null || foreignAmount <= 0) return;
+      if (credit !== null || !hasForeignAmount(foreignAmount)) return;
       if (fundSource?.id !== fundSourceId || !isFilled(line)) return;
       lines.change(index, { credit: getBookDong(foreignAmount, bookRate) });
     });
@@ -89,8 +95,7 @@ export const useForeignLines = (
 
   const fillDong = (index: number): void => {
     const line = getValues(`lines.${index}`);
-    // Without a foreign amount there is nothing to work out: the dong of a revaluation are typed.
-    if (!line.fundSource || !isFilled(line) || (line.foreignAmount ?? 0) <= 0) return;
+    if (!line.fundSource || !isFilled(line) || !hasForeignAmount(line.foreignAmount)) return;
     if (!getPostingDay()) return;
     // Dong of another amount, source or day are worse than none, for as long as the answer takes.
     if (line.credit !== null) lines.change(index, { credit: null });
@@ -120,7 +125,7 @@ export const useForeignLines = (
       change(index, isMoved ? { debit, credit: null } : { debit });
     },
     changeCredit: (index: number, credit: number | null): void => change(index, { credit }),
-    changeForeignAmount: (index: number, foreignAmount: number | null): void => {
+    changeForeignAmount: (index: number, foreignAmount: string | null): void => {
       change(index, { foreignAmount });
       fillDong(index);
     },

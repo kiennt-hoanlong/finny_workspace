@@ -24,6 +24,7 @@ import {
 import { journalEntryErrors } from './journal-entry.errors';
 import { ISavedReferences } from './journal-issue.reference.rules';
 import { findDraftIssues, sortJournalIssues } from './journal-issue.rules';
+import { findTextIssues } from './journal-issue.text.rules';
 import { IJournalLineContext, ILineRate, normalizeLine } from './journal-line.rules';
 import { JournalNumberingService } from './journal-numbering.service';
 import { isAttachmentRequired } from './ledger-catalog.rules';
@@ -56,7 +57,7 @@ export interface IPreparedEntry {
   voucherType: IPostingVoucherType | null;
   /** Sorted by `sortJournalIssues`. ERROR refuses the save; WARNING goes back with the draft. */
   issues: IJournalIssue[];
-  totalAmount: number;
+  totalAmount: Prisma.Decimal;
   missingAttachmentReasons: EMissingAttachmentReason[];
 }
 
@@ -282,7 +283,9 @@ export class JournalEntryCheckService {
       saved: options.saved,
     });
     const numberIssues = await this.findDocumentNumberIssues(tx, companyId, header, options, facts);
-    return sortJournalIssues(mergeDocumentInfoIssues([...draftIssues, ...numberIssues]));
+    return sortJournalIssues(
+      mergeDocumentInfoIssues([...draftIssues, ...findTextIssues(header), ...numberIssues]),
+    );
   }
 
   /** UC 4.2 9f and the warnings of QT-09, QT-10 g, k: only with a type and a date to number by. */

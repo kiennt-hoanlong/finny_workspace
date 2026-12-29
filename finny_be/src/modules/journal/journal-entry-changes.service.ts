@@ -66,16 +66,20 @@ export class JournalEntryChangesService {
    * draft has no number to be named by, unless what they did was to post it.
    */
   async describeChange(tx: TTx, id: string, actorId: string): Promise<AppException> {
-    const { companyId, entryNumber, updatedAt, updatedBy } =
-      await tx.journalEntry.findUniqueOrThrow({
-        where: { id },
-        select: {
-          companyId: true,
-          entryNumber: true,
-          updatedAt: true,
-          updatedBy: { select: { id: true, name: true } },
-        },
-      });
+    const entry = await tx.journalEntry.findUnique({
+      where: { id },
+      select: {
+        companyId: true,
+        entryNumber: true,
+        updatedAt: true,
+        updatedBy: { select: { id: true, name: true } },
+      },
+    });
+    if (entry === null) {
+      // A draft deleted since the caller found it changed.
+      return journalEntryErrors.notFound();
+    }
+    const { companyId, entryNumber, updatedAt, updatedBy } = entry;
     const number = entryNumber ?? '';
     if (updatedBy.id === actorId) {
       return journalEntryErrors.changedByYou([number, updatedAt.toISOString()]);

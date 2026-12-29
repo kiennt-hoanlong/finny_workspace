@@ -20,15 +20,13 @@ import {
   IsIn,
   IsInt,
   IsISO8601,
-  IsNotEmpty,
   IsOptional,
-  IsString,
   IsUUID,
   Matches,
-  MaxLength,
   Min,
 } from 'class-validator';
-import { parseBooleanFlag, trimText } from '../../../common/dto/transforms';
+import { ServiceCheckedTextField } from '../../../common/dto/form-fields';
+import { parseBooleanFlag } from '../../../common/dto/transforms';
 import { DAY_PATTERN } from './journal-entry-input.dto';
 
 const OptionalDayField = (description: string): PropertyDecorator =>
@@ -37,15 +35,6 @@ const OptionalDayField = (description: string): PropertyDecorator =>
     IsOptional(),
     Matches(DAY_PATTERN),
     IsISO8601({ strict: true }),
-  );
-
-const NoteField = (): PropertyDecorator =>
-  applyDecorators(
-    ApiProperty({ minLength: 1, maxLength: DISCREPANCY_NOTE_MAX_LENGTH }),
-    Transform(trimText),
-    IsString(),
-    IsNotEmpty(),
-    MaxLength(DISCREPANCY_NOTE_MAX_LENGTH),
   );
 
 /** Route 7.3. The lists take a page, never a size: 50 rows (catalogue section 0). */
@@ -102,7 +91,7 @@ export class ReconciliationRunDetailQueryDto
 
 /** Route 7.4. */
 export class ResolveDiscrepancyDto implements IResolveDiscrepancyInput {
-  @NoteField()
+  @ServiceCheckedTextField(DISCREPANCY_NOTE_MAX_LENGTH)
   note!: string;
 
   /** One too many passes here: the service answers it as `DISCREPANCY_ATTACHMENT_LIMIT`. */
@@ -121,6 +110,6 @@ export class ResolveDiscrepancyDto implements IResolveDiscrepancyInput {
 
 /** Route 7.5. */
 export class RecalculateBalancesDto implements IRecalculateBalancesInput {
-  @NoteField()
+  @ServiceCheckedTextField(DISCREPANCY_NOTE_MAX_LENGTH)
   note!: string;
 }

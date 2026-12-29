@@ -168,12 +168,19 @@ export const EJournalIssueCode = {
   /** Both sides, no side, zero or a negative amount. */
   LineAmountInvalid: 'LINE_AMOUNT_INVALID',
   /**
+   * Bảng 4.2b rows 2 and 3 (BA-Q-090): `field`, `debit` or `credit`, has more digits than an amount
+   * takes. `params.maxDigits`.
+   */
+  LineAmountTooLong: 'LINE_AMOUNT_TOO_LONG',
+  /**
    * UC 4.2, 5a, in place of the one above: a foreign amount without its dong, so without a rate.
    * `params.accountCode`, `params.foreignAmount`, `params.currencyCode`.
    */
   LineDongMissing: 'LINE_DONG_MISSING',
   /** UC 4.2, 5d. `params.accountCode`: a foreign-currency cash account in an entry in dong. */
   LineForeignCashInDong: 'LINE_FOREIGN_CASH_IN_DONG',
+  /** Bảng 4.2b row 10: too many digits before the decimals of `foreignAmount`. `params.maxDigits`. */
+  LineForeignAmountTooLong: 'LINE_FOREIGN_AMOUNT_TOO_LONG',
   /** A pair that is not one debit and one credit of the same amount. */
   PairInvalid: 'PAIR_INVALID',
   /** `params.missing`: the fields, out of `documentTypeId`, `documentNumber`, `documentDate`. */
@@ -186,9 +193,11 @@ export const EJournalIssueCode = {
   DocumentSequenceClosed: 'DOCUMENT_SEQUENCE_CLOSED',
   /**
    * UC 4.2, 4e, in the general part: `field` is `documentTypeId` or `currencyCode`, no longer in
-   * use. `params.reference`: its code, `null` for one that is not found.
+   * use. `params.reference`: its code, `null` for a document type that is not found.
    */
   EntryReferenceInactive: 'ENTRY_REFERENCE_INACTIVE',
+  /** MSG-CHUNG-21, in the general part: `field` is `description`. `params.maxLength`. */
+  EntryTextTooLong: 'ENTRY_TEXT_TOO_LONG',
   /**
    * `params.accountCode`, `params.reason`: an `EAccountPostingBlock`. `params.substituteCode`: the
    * account below it to choose instead, `null` when there is none (MSG-CHUNG-54).
@@ -217,6 +226,8 @@ export const EJournalIssueCode = {
   /** FIN-02 4.15 3d (QT-40 b): `field` is `projectId`, an internal project. `params.reference`: its code. */
   ProjectWithoutCustomer: 'PROJECT_WITHOUT_CUSTOMER',
   LineDueDateBeforeDocumentDate: 'LINE_DUE_DATE_BEFORE_DOCUMENT_DATE',
+  /** MSG-CHUNG-21, on a line: `field` is `description`. `params.maxLength`. */
+  LineTextTooLong: 'LINE_TEXT_TOO_LONG',
   /** FIN-02 QT-37: no foreign-currency entry until the company has its default rate bank. */
   RateBankDefaultMissing: 'RATE_BANK_DEFAULT_MISSING',
 } as const;
@@ -323,14 +334,14 @@ export type EMissingAttachmentReason =
 
 /** Bảng 4.2a row 5. */
 export const DOCUMENT_NUMBER_MAX_LENGTH = 50;
-/** "Diễn giải" of an entry. The one composed for a reversal is cut to it. */
-export const JOURNAL_DESCRIPTION_MAX_LENGTH = 500;
+/** "Diễn giải" of an entry (BA-Q-089). The one composed for a reversal is cut to it. */
+export const JOURNAL_DESCRIPTION_MAX_LENGTH = 255;
 /** "Diễn giải dòng", and the description of a pair, which its two lines take. */
-export const JOURNAL_LINE_DESCRIPTION_MAX_LENGTH = 500;
+export const JOURNAL_LINE_DESCRIPTION_MAX_LENGTH = 255;
 /** "Lý do sửa" (UC 4.5). */
-export const JOURNAL_AMEND_REASON_MAX_LENGTH = 500;
+export const JOURNAL_AMEND_REASON_MAX_LENGTH = 1000;
 /** The reason an entry is cancelled with (UC 4.5). */
-export const JOURNAL_CANCEL_REASON_MAX_LENGTH = 500;
+export const JOURNAL_CANCEL_REASON_MAX_LENGTH = 1000;
 /** "Căn cứ quy định" of a reversal (UC 4.5). */
 export const JOURNAL_REVERSAL_BASIS_MAX_LENGTH = 1000;
 /** Ours: the spec sets no limit to why a file is attached to a posted entry, or taken off it. */
@@ -343,14 +354,27 @@ export const JOURNAL_LINES_MIN = 2;
 export const JOURNAL_LINES_MAX = 500;
 /**
  * The largest JSON body a write of `/journal-entries` takes: `JOURNAL_LINES_MAX` lines, each with
- * every id and both texts at their longest in Vietnamese, come to about 1.6 MB.
+ * every id and its text at its longest in Vietnamese, come to about 0.7 MB. The rest lets a text
+ * past its limit reach the check that says so.
  */
 export const JOURNAL_ENTRY_MAX_BODY_BYTES = 2 * 1024 * 1024;
-/** Ours, in dong: whole numbers up to here are exact in a JSON number, and so are their sums. */
-export const JOURNAL_AMOUNT_MAX = 9_999_999_999_999;
 
+/** Bảng 4.2b rows 2 and 3 (BA-Q-090): an amount in dong is a whole number of at most 15 digits. */
+export const JOURNAL_AMOUNT_MAX_DIGITS = 15;
+/** The largest of them. A JSON number holds each exactly, though not every sum: see `sumDong`. */
+export const JOURNAL_AMOUNT_MAX = 999_999_999_999_999;
+
+/**
+ * Amounts in dong added up without losing one: ten of the largest are past what a JavaScript number
+ * holds, and an entry off by a dong would pass for a balanced one.
+ */
+export const sumDong = (amounts: readonly number[]): bigint =>
+  amounts.reduce((total, amount) => total + BigInt(amount), 0n);
+
+/** Bảng 4.2b row 10: the most digits of an amount in a foreign currency, its decimals aside. */
+export const FOREIGN_AMOUNT_MAX_DIGITS = 15;
 /** An amount in a foreign currency: a decimal string with at most two decimals (QT-15). */
-export const FOREIGN_AMOUNT_PATTERN = /^\d{1,12}(\.\d{1,2})?$/;
+export const FOREIGN_AMOUNT_PATTERN = /^\d{1,15}(\.\d{1,2})?$/;
 
 /** The currency the books are kept in. */
 export const ACCOUNTING_CURRENCY = 'VND';

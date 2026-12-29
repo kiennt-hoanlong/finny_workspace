@@ -1,5 +1,6 @@
 /* Design 4.2 "Thêm bút toán" (Figma 736:290155): the cards one under the other, 12px apart. */
-.form {
+.form,
+.cards {
   display: flex;
   flex-direction: column;
   gap: var(--mindra-space-3);

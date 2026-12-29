@@ -1,11 +1,15 @@
+import { useState } from 'react';
+
 import {
+  EApiErrorCode,
   ECashFlowIndicatorSource,
+  EDocumentNumberSource,
   EExchangeRateType,
   EJournalEntryStatus,
   EJournalIssueCode,
   EJournalIssueSeverity,
 } from '@finny/shared';
-import { screen, waitFor } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 
@@ -22,7 +26,7 @@ import {
 import { toSavedEntryFormValues } from './entry-source';
 import { JournalEntryForm } from './journal-entry-form';
 
-import type { IJournalEntry, IJournalEntryInput } from '@finny/shared';
+import type { IJournalEntry, IJournalEntryInput, IJournalIssue } from '@finny/shared';
 
 /** A posted entry, as "Sửa bút toán" (UF-2) opens it. */
 const posted = {
@@ -58,7 +62,7 @@ const renderAmendForm = (saveError: unknown = null, entry: IJournalEntry = poste
     <JournalEntryForm<'amend'>
       amendedEntryId={entry.id}
       defaultValues={toSavedEntryFormValues(entry)}
-      generalInfoExtra={<input aria-label="Lý do sửa" />}
+      generalInfoExtra={<input aria-label="Lý do" />}
       isSaving={false}
       lockedFields={['documentTypeId', 'documentNumber']}
       lookups={accountingLookupsFixture}
@@ -76,6 +80,10 @@ const renderAmendForm = (saveError: unknown = null, entry: IJournalEntry = poste
   return onSave;
 };
 
+beforeAll(() => {
+  Element.prototype.scrollIntoView = vi.fn();
+});
+
 describe('JournalEntryForm', () => {
   it('keeps the locked boxes, adds the box of the page and hands it the entry made', async () => {
     const onSave = renderAmendForm();
@@ -85,7 +93,7 @@ describe('JournalEntryForm', () => {
     expect(number).toBeDisabled();
     expect(screen.getByRole('combobox', { name: 'Loại chứng từ' })).toBeDisabled();
     expect(screen.queryByRole('button', { name: 'Dùng số hệ thống' })).not.toBeInTheDocument();
-    expect(screen.getByRole('textbox', { name: 'Lý do sửa' })).toBeInTheDocument();
+    expect(screen.getByRole('textbox', { name: 'Lý do' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Lưu nháp' })).not.toBeInTheDocument();
 
     await userEvent.click(screen.getByRole('button', { name: 'Lưu' }));
@@ -177,5 +185,100 @@ describe('JournalEntryForm', () => {
     renderAmendForm(error);
 
     expect(await screen.findByText('Chưa lưu được bút toán')).toBeInTheDocument();
+  });
+});
+
+/** A page whose save is refused for one thing. */
+const RefusedForm = ({ entry, issue }: { entry: IJournalEntry; issue: IJournalIssue }) => {
+  const [saveError, setSaveError] = useState<ApiError | null>(null);
+  const refuse = () =>
+    setSaveError(
+      new ApiError(422, 'Refused', { code: EApiErrorCode.JournalEntryInvalid, details: [issue] }),
+    );
+  return (
+    <JournalEntryForm<'draft'>
+      defaultValues={toSavedEntryFormValues(entry)}
+      isSaving={false}
+      lookups={accountingLookupsFixture}
+      onSave={refuse}
+      renderActions={() => <button type="submit">Lưu nháp</button>}
+      saveError={saveError}
+      submitIntent="draft"
+    />
+  );
+};
+
+const refuse = async (entry: IJournalEntry, issue: IJournalIssue) => {
+  server.use(http.get('*/accounts', () => HttpResponse.json([])));
+  renderWithProviders(<RefusedForm entry={entry} issue={issue} />, {
+    locale: 'vi',
+    route: '/ledger/entries/je-1/edit',
+  });
+  await userEvent.click(await screen.findByRole('button', { name: 'Lưu nháp' }));
+  expect(await screen.findByText('Chưa lưu được bút toán')).toBeInTheDocument();
+};
+
+describe('What a save was refused for', () => {
+  const { Error: severity } = EJournalIssueSeverity;
+
+  it('quotes the document number that was sent, and is over once another takes its place', async () => {
+    const typed = {
+      ...journalEntryFixture,
+      documentNumber: 'PKT-2027-00007',
+      documentNumberSource: EDocumentNumberSource.Manual,
+    };
+    await refuse(typed, {
+      code: EJournalIssueCode.DocumentNumberDuplicate,
+      severity,
+      field: 'documentNumber',
+      params: { cycleKey: '2027' },
+    });
+    const number = screen.getByRole('textbox', { name: 'Số chứng từ' });
+    expect(number).toHaveAccessibleDescription(
+      'Số chứng từ PKT-2027-00007 đã được dùng trong chu kỳ đánh số năm 2027. Hãy dùng số khác',
+    );
+
+    await userEvent.click(screen.getByRole('button', { name: 'Dùng số hệ thống' }));
+
+    expect(number).toHaveValue('PKT-2027-00001');
+    expect(number).toBeValid();
+    expect(screen.queryByText(/đã được dùng/)).not.toBeInTheDocument();
+    expect(screen.queryByText('Chưa lưu được bút toán')).not.toBeInTheDocument();
+  });
+
+  it('follows its row while others are taken away, and goes with it', async () => {
+    const [rent, bank] = journalEntryFixture.lines;
+    if (!rent || !bank) throw new Error('the entry of the fixture has two lines');
+    const lines = [rent, rent, bank, rent].map((line, index) => ({
+      ...line,
+      id: `jl-${index + 1}`,
+      lineNo: index + 1,
+    }));
+    await refuse(
+      { ...journalEntryFixture, lines },
+      {
+        code: EJournalIssueCode.LineFundSourceRequired,
+        severity,
+        lineNo: 3,
+        field: 'fundSourceId',
+      },
+    );
+    const sentence = 'tài khoản 1121 bắt buộc có nguồn tiền. Hãy chọn nguồn tiền';
+    const listMarked = () =>
+      within(screen.getByRole('table', { name: 'Các dòng Nợ Có' }))
+        .getAllByRole('row')
+        .filter(({ className }) => className.includes('invalid'))
+        .map((row) => within(row).getAllByRole('cell')[0]?.textContent);
+    expect(screen.getByText(`Dòng 3: ${sentence}`)).toBeInTheDocument();
+    expect(listMarked()).toEqual(['3']);
+
+    await userEvent.click(screen.getByRole('button', { name: 'Xóa dòng 1' }));
+    expect(screen.getByText(`Dòng 2: ${sentence}`)).toBeInTheDocument();
+    expect(listMarked()).toEqual(['2']);
+
+    await userEvent.click(screen.getByRole('button', { name: 'Xóa dòng 2' }));
+    expect(screen.queryByText(new RegExp(sentence))).not.toBeInTheDocument();
+    expect(listMarked()).toEqual([]);
+    expect(screen.queryByText('Chưa lưu được bút toán')).not.toBeInTheDocument();
   });
 });

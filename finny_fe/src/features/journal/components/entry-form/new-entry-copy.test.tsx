@@ -173,12 +173,40 @@ describe('NewEntryForm filled from another entry', () => {
     const debit = screen.getByRole('region', { name: 'Chi tiết bên Nợ' });
     const box = within(debit).getByRole('combobox', { name: 'Hạng mục chi phí' });
     expect(box).toBeInvalid();
+    expect(box).toHaveAccessibleDescription(STOPPED);
     expect(within(debit).getByText(STOPPED)).toBeInTheDocument();
 
     await chooseInBox(box, 'CP012');
 
     expect(box).toBeValid();
     expect(screen.queryByText(/đã ngừng dùng/i)).not.toBeInTheDocument();
+  });
+
+  it('asks for no account of a pair once "Dùng" of a suggestion has put one in', async () => {
+    const sent = await renderCopy({
+      inputMode: EJournalEntryInputMode.Pair,
+      lines: [
+        { ...rentLine, pairNo: 1, account: null, expenseItem: RENT_ITEM },
+        { ...bankLine, pairNo: 1, account: null },
+      ],
+      clearedFields: [
+        { lineNo: 1, field: 'accountId' },
+        { lineNo: 2, field: 'accountId' },
+      ],
+    });
+    expect(
+      await screen.findByText('Có 1 dòng dùng tài khoản đã ngừng dùng. Hãy chọn lại'),
+    ).toBeInTheDocument();
+
+    const card = await screen.findByRole('region', { name: 'Gợi ý định khoản' }, { timeout: 3000 });
+    await userEvent.click(
+      within(card).getByRole('button', { name: 'Dùng gợi ý 1: Lịch sử ghi sổ' }),
+    );
+
+    expect(screen.queryByText(/đã ngừng dùng/i)).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Lưu nháp' }));
+    await waitFor(() => expect(sent).toHaveLength(1));
+    expect(sent[0]?.lines).toMatchObject([{ accountId: 'acc-6427' }, { accountId: 'acc-1121' }]);
   });
 
   it('asks for the project out of use beside its expense item, and not for a sub-item of it', async () => {
@@ -201,6 +229,7 @@ describe('NewEntryForm filled from another entry', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Chi tiết dòng 1' }));
     const box = screen.getByRole('combobox', { name: 'Dự án' });
     expect(box).toBeInvalid();
+    expect(box).toHaveAccessibleDescription(STOPPED);
     await chooseInBox(box, 'DA001');
 
     expect(screen.queryByText(title)).not.toBeInTheDocument();

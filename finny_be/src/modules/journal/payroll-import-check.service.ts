@@ -6,7 +6,7 @@ import { fromDateColumn } from '../../database/date-column';
 import { PrismaService } from '../../database/prisma.service';
 import { visibleAt } from '../accounts/account.view';
 import { LedgerCatalogService } from './ledger-catalog.service';
-import { PAYROLL_ACCOUNT_CODES } from './payroll-import-entry.rules';
+import { PAYROLL_ACCOUNT_CODES, TPayrollAccount } from './payroll-import-entry.rules';
 import {
   checkPayrollRows,
   IPayrollCatalogues,
@@ -28,7 +28,7 @@ export interface IPayrollFileContent {
   skipped: IPayrollFileCheck['skipped'];
   columnTotals: TPayrollColumnTotals;
   /** By code: the accounts of Bảng 4.16b at the company. */
-  accountIds: ReadonlyMap<string, string>;
+  accounts: ReadonlyMap<string, TPayrollAccount>;
 }
 
 const byCode = <TRow extends { code: string }>(rows: readonly TRow[]): Map<string, TRow> =>
@@ -59,7 +59,7 @@ export class PayrollImportCheckService {
     const rows = await this.readRows(bytes);
     const accounts = await this.prisma.account.findMany({
       where: { AND: [visibleAt(companyId), this.accountsNamedBy(rows)] },
-      select: { id: true, code: true },
+      select: { id: true, code: true, requiresEmployee: true, tracksPartner: true },
     });
     const check = checkPayrollRows(rows, salaryMonth, {
       employees: await this.findEmployees(companyId, rows),
@@ -74,7 +74,7 @@ export class PayrollImportCheckService {
       taken: check.taken,
       skipped: check.skipped,
       columnTotals: sumPayrollColumns(check.taken),
-      accountIds: this.pickFixedAccounts(accounts),
+      accounts: this.pickFixedAccounts(accounts),
     };
   }
 
@@ -94,14 +94,14 @@ export class PayrollImportCheckService {
   }
 
   private pickFixedAccounts(
-    accounts: readonly { id: string; code: string }[],
-  ): ReadonlyMap<string, string> {
-    const ids = new Map(accounts.map(({ code, id }) => [code, id]));
-    const missing = PAYROLL_ACCOUNT_CODES.filter((code) => !ids.has(code));
+    accounts: readonly (TPayrollAccount & { code: string })[],
+  ): ReadonlyMap<string, TPayrollAccount> {
+    const found = byCode(accounts);
+    const missing = PAYROLL_ACCOUNT_CODES.filter((code) => !found.has(code));
     if (missing.length > 0) {
       throw payrollImportErrors.accountsMissing(missing);
     }
-    return ids;
+    return found;
   }
 
   private async findEmployees(

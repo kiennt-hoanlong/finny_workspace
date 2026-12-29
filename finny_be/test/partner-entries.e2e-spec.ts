@@ -4,6 +4,8 @@ import {
   EAuditAction,
   EAuditObjectType,
   EJournalEntryStatus,
+  EJournalIssueCode,
+  EJournalIssueSeverity,
   EPartnerStatus,
   EPermissionAction,
   IJournalEntry,
@@ -29,7 +31,7 @@ import {
   registerClerk,
   storeEvidence,
 } from './support/journal-books';
-import { savedJournalEntrySchema } from './support/journal-schemas';
+import { issuesRefusalSchema, savedJournalEntrySchema } from './support/journal-schemas';
 import { allowPartnerDirectory } from './support/partners';
 import { addHolder, readNotices } from './support/reconciliation';
 import {
@@ -165,7 +167,7 @@ describe('Partners and the entries that name them (e2e)', () => {
       expect((await removePartner(minhAn.id)).status).toBe(204);
     });
 
-    it('lets no entry be posted with a partner deleted since the draft was saved', async () => {
+    it('lets no draft be saved or posted with a partner deleted since it was saved', async () => {
       const { minhAn } = books.partners;
       const draft = await save(paymentLines(books), false);
       // As a deletion that ran beside the saving of the draft leaves it.
@@ -174,13 +176,31 @@ describe('Partners and the entries that name them (e2e)', () => {
         data: { deletedAt: new Date() },
       });
 
-      const reply = await api.post(draft.id, draft.version);
+      const lines = paymentLines(books).map((line, index) => ({
+        ...line,
+        id: draft.lines[index]?.id,
+      }));
+      const replies = [
+        await api.update(draft.id, { ...entryOf(books, lines), version: draft.version }),
+        await api.post(draft.id, draft.version),
+      ];
 
-      expect(reply.status).toBe(422);
-      const { status } = await app.prisma.journalEntry.findUniqueOrThrow({
+      expect(replies.map(({ status }) => status)).toEqual([422, 422]);
+      const issue = {
+        lineNo: 1,
+        code: EJournalIssueCode.LineReferenceInactive,
+        severity: EJournalIssueSeverity.Error,
+        field: 'partnerId',
+        params: { reference: null },
+      };
+      expect(replies.map(({ body }) => issuesRefusalSchema.parse(body).details)).toEqual([
+        [issue],
+        [issue],
+      ]);
+      const { status, version } = await app.prisma.journalEntry.findUniqueOrThrow({
         where: { id: draft.id },
       });
-      expect(status).toBe(EJournalEntryStatus.Draft);
+      expect([status, version]).toEqual([EJournalEntryStatus.Draft, draft.version]);
     });
   });
 

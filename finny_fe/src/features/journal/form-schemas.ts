@@ -1,9 +1,13 @@
 import {
   ACCOUNTING_CURRENCY,
+  countCharacters,
   DOCUMENT_NUMBER_MAX_LENGTH,
   EDocumentNumberSource,
   EExchangeRateType,
   EJournalEntryInputMode,
+  EJournalIssueCode,
+  FOREIGN_AMOUNT_PATTERN,
+  JOURNAL_AMOUNT_MAX,
   JOURNAL_DESCRIPTION_MAX_LENGTH,
   JOURNAL_LINE_DESCRIPTION_MAX_LENGTH,
   JOURNAL_LINES_MIN,
@@ -56,7 +60,7 @@ const stoppedRefsSchema = z.array(z.enum(LINE_REFS));
 
 /**
  * One row of "Các dòng Nợ Có". What a row points at is kept with its code and name, so that a cell
- * shows it without asking the server again. Messages are i18n keys of the `journal` namespace.
+ * shows it without asking the server again.
  */
 export const entryLineFormSchema = z.object({
   /** Of a line already saved: it is changed in place. */
@@ -74,7 +78,7 @@ export const entryLineFormSchema = z.object({
   fundSource: codedRefSchema.nullable(),
   stoppedRefs: stoppedRefsSchema,
   ...dueDateFields,
-  description: z.string().max(JOURNAL_LINE_DESCRIPTION_MAX_LENGTH),
+  description: z.string(),
   /**
    * UC 4.2 bước 5: the three are set only on a line of an account that tracks the foreign currency of
    * the entry. The user types the foreign amount beside the dong; the rate is worked out of the two.
@@ -82,7 +86,8 @@ export const entryLineFormSchema = z.object({
   rateType: z.enum(EExchangeRateType).nullable(),
   /** The user chose the type, so the form no longer picks one when the line changes. */
   isRateTypeChosen: z.boolean(),
-  foreignAmount: z.number().nullable(),
+  /** A decimal string, as it is sent: a number does not hold 15 digits and two decimals. */
+  foreignAmount: z.string().nullable(),
 });
 
 export type TEntryLineFormValues = z.infer<typeof entryLineFormSchema>;
@@ -159,7 +164,7 @@ export const entryPairFormSchema = z.object({
   debitAccount: codedRefSchema.nullable(),
   creditAccount: codedRefSchema.nullable(),
   amount: z.number().nullable(),
-  description: z.string().max(JOURNAL_LINE_DESCRIPTION_MAX_LENGTH),
+  description: z.string(),
   debit: entrySideFormSchema,
   credit: entrySideFormSchema,
 });
@@ -191,9 +196,17 @@ const postingDateSchema = dayBoxSchema.refine(
   'entryForm.error.postingDateRequired',
 );
 
+const isAmountTooLong = (amount: number | null): boolean => (amount ?? 0) > JOURNAL_AMOUNT_MAX;
+
+const isLineTextTooLong = (text: string): boolean =>
+  countCharacters(text) > JOURNAL_LINE_DESCRIPTION_MAX_LENGTH;
+
 /**
  * Bảng 4.2a and 4.2b as the form holds them. Only what keeps the form from being sent is checked
- * here (UC 4.2 9a); the server finds the rest and answers the whole list at once.
+ * here (UC 4.2 9a); the server finds the rest and answers the whole list at once. Messages are i18n
+ * keys of the `journal` namespace, or the code of the issue the server would answer for what is past
+ * the limit of its box. No box takes that as it is typed: it was pasted, or saved with the entry
+ * while the limit was higher.
  */
 export const entryFormSchema = z
   .object({
@@ -208,7 +221,9 @@ export const entryFormSchema = z
     documentNumberSource: z.enum(EDocumentNumberSource),
     /** What the user typed; the number the system expects is not kept here. */
     documentNumber: z.string().max(DOCUMENT_NUMBER_MAX_LENGTH),
-    description: z.string().max(JOURNAL_DESCRIPTION_MAX_LENGTH),
+    description: z
+      .string()
+      .max(JOURNAL_DESCRIPTION_MAX_LENGTH, { error: EJournalIssueCode.EntryTextTooLong }),
     currencyCode: z.string(),
     template: codedRefSchema.nullable(),
     inputMode: z.enum(EJournalEntryInputMode),
@@ -234,6 +249,12 @@ export const entryFormSchema = z
         if (pair.creditAccount === null) {
           refuse(['pairs', index, 'creditAccount'], 'entryForm.error.creditAccountRequired');
         }
+        if (isAmountTooLong(pair.amount)) {
+          refuse(['pairs', index, 'amount'], EJournalIssueCode.LineAmountTooLong);
+        }
+        if (isLineTextTooLong(pair.description)) {
+          refuse(['pairs', index, 'description'], EJournalIssueCode.LineTextTooLong);
+        }
         (['debit', 'credit'] as const).forEach((side) => {
           if (isUnreadableDay(pair[side].dueDate)) {
             refuse(['pairs', index, side, 'dueDate'], DATE_INVALID_KEY);
@@ -246,7 +267,18 @@ export const entryFormSchema = z
       if (isBlankEntryLine(line)) return;
       if (line.account === null)
         refuse(['lines', index, 'account'], 'entryForm.error.accountRequired');
+      (['debit', 'credit'] as const).forEach((side) => {
+        if (isAmountTooLong(line[side])) {
+          refuse(['lines', index, side], EJournalIssueCode.LineAmountTooLong);
+        }
+      });
+      if (line.foreignAmount !== null && !FOREIGN_AMOUNT_PATTERN.test(line.foreignAmount)) {
+        refuse(['lines', index, 'foreignAmount'], EJournalIssueCode.LineForeignAmountTooLong);
+      }
       if (isUnreadableDay(line.dueDate)) refuse(['lines', index, 'dueDate'], DATE_INVALID_KEY);
+      if (isLineTextTooLong(line.description)) {
+        refuse(['lines', index, 'description'], EJournalIssueCode.LineTextTooLong);
+      }
     });
   });
 

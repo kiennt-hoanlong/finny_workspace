@@ -5,7 +5,7 @@ import {
   EJournalBlockerCode,
   EPermissionAction,
 } from '@finny/shared';
-import { screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { Route, Routes } from 'react-router';
@@ -267,6 +267,29 @@ describe('PayrollImportPage actions', () => {
     expect(bodies).toEqual([{ version: 2, reason: 'Nhập nhầm tệp của tháng 11' }]);
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(router.state.location.pathname).toBe('/ledger/payroll-imports/pi-2026-12');
+  });
+
+  it('cuts a reason pasted past 1.000 characters, and sends none longer (MSG-CHUNG-20, 21)', async () => {
+    const bodies = recordBodies('post', '*/payroll-imports/:id/cancel');
+    await renderImport('pi-2026-12', [View, AmendPosted]);
+    const dialog = await openDialog('Hủy lần nhập');
+    const reason = within(dialog).getByRole('textbox', { name: 'Lý do hủy' });
+
+    await userEvent.click(reason);
+    await userEvent.paste('a'.repeat(1200));
+
+    expect(
+      await within(dialog).findByText(
+        'Lý do tối đa 1.000 ký tự, phần thừa đã bị cắt. Hãy kiểm tra lại',
+      ),
+    ).toBeInTheDocument();
+    expect(reason).toHaveValue('a'.repeat(1000));
+
+    fireEvent.change(reason, { target: { value: 'a'.repeat(1001) } });
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Hủy lần nhập' }));
+
+    expect(reason).toHaveAccessibleDescription('Lý do tối đa 1.000 ký tự. Hãy rút gọn');
+    expect(bodies).toEqual([]);
   });
 
   it('says which period to reopen when it keeps the import from being cancelled (UC 4.16 7a)', async () => {

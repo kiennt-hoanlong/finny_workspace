@@ -18,6 +18,7 @@ import {
   signInWith,
 } from '@/test-utils';
 
+import { accountingLookupKeys } from '../../queries';
 import { NewEntryForm } from './new-entry-form';
 
 import type { ICreateJournalEntryInput } from '@finny/shared';
@@ -162,11 +163,30 @@ describe('NewEntryForm', () => {
     await typeAmount('Số tiền Nợ', 1, '500000');
     await userEvent.click(screen.getByRole('button', { name: 'Lưu nháp' }));
 
-    expect(
-      await screen.findByText('Chưa nhập Ngày hạch toán. Hãy nhập Ngày hạch toán'),
-    ).toBeInTheDocument();
+    const missing = 'Chưa nhập Ngày hạch toán. Hãy nhập Ngày hạch toán';
+    expect(await screen.findByText(missing)).toBeInTheDocument();
+    expect(screen.getByRole('textbox', { name: 'Ngày hạch toán' })).toHaveAccessibleDescription(
+      missing,
+    );
     expect(screen.getByText('Dòng 1: chưa chọn Tài khoản. Hãy chọn Tài khoản')).toBeInTheDocument();
     expect(sent).toHaveLength(0);
+  });
+
+  it('keeps what is typed when reading its catalogues again fails', async () => {
+    signInWith(fin13(EPermissionAction.Create));
+    serve();
+    const { queryClient } = renderForm();
+    const description = await screen.findByRole('textbox', { name: 'Diễn giải' });
+    await userEvent.type(description, 'Thuê văn phòng');
+
+    server.use(http.get('*/accounting/lookups', () => new HttpResponse(null, { status: 503 })));
+    await queryClient.refetchQueries({ queryKey: accountingLookupKeys.lists() });
+
+    expect(queryClient.getQueryState(accountingLookupKeys.lists())?.status).toBe('error');
+    await userEvent.type(description, ' tháng 1');
+    expect(screen.getByRole('textbox', { name: 'Diễn giải' })).toHaveValue(
+      'Thuê văn phòng tháng 1',
+    );
   });
 
   it('says all a refused save found: under the box, under the table, with the row in red', async () => {

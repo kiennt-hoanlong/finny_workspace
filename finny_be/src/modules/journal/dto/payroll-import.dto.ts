@@ -9,7 +9,7 @@ import {
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
 import { IsInt, IsOptional, Matches, Min } from 'class-validator';
-import { RequiredTextField } from '../../../common/dto/form-fields';
+import { ServiceCheckedTextField } from '../../../common/dto/form-fields';
 import { VersionField } from './journal-amend-input.dto';
 
 /** The fields sent beside the file of route 8.3. */
@@ -28,8 +28,7 @@ export class CancelPayrollImportDto implements ICancelPayrollImportInput {
   @VersionField()
   version!: number;
 
-  /** Blank passes here: the service answers it as `FIELD_REQUIRED`. */
-  @RequiredTextField(PAYROLL_IMPORT_CANCEL_REASON_MAX_LENGTH)
+  @ServiceCheckedTextField(PAYROLL_IMPORT_CANCEL_REASON_MAX_LENGTH)
   reason!: string;
 }
 

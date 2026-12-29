@@ -1,5 +1,6 @@
 import {
   ACCOUNTING_CURRENCY,
+  DISCREPANCY_NOTE_MAX_LENGTH,
   EApiErrorCode,
   EAuditAction,
   EAuditModule,
@@ -52,7 +53,7 @@ import {
   skewPayable,
   waitUntil,
 } from './support/reconciliation';
-import { accountingOverviewSchema } from './support/schemas';
+import { accountingOverviewSchema, fieldsRejectedSchema } from './support/schemas';
 
 const { Open, Resolved } = EDiscrepancyStatus;
 const { Nightly, Recalculation } = EReconciliationRunKind;
@@ -130,6 +131,11 @@ describe('Balance reconciliation (e2e)', () => {
     accountingOverviewSchema.parse((await api.readOverview()).data).reconciliation;
 
   const resolveBody = (over: object = {}) => ({ note: NOTE, storedFileIds: [], ...over });
+
+  const noteErrorsOf = ({ status, body }: IReply) => {
+    expect(status).toBe(400);
+    return fieldsRejectedSchema.parse(body).fieldErrors;
+  };
 
   /** The one open row, of 331. */
   const onlyOpen = async () => {
@@ -544,7 +550,7 @@ describe('Balance reconciliation (e2e)', () => {
       expect([unknown.status, unknown.code]).toEqual([404, EApiErrorCode.DiscrepancyNotFound]);
     });
 
-    it('refuses six files, a file of someone else, and a blank note, and closes nothing', async () => {
+    it('refuses six files, a file of someone else, a note blank or too long, and closes nothing', async () => {
       const { discrepancyId } = await onlyOpen();
       const files = await Promise.all(
         Array.from({ length: 6 }, () => storeEvidence(app, books.company.id, chief.userId)),
@@ -560,10 +566,25 @@ describe('Balance reconciliation (e2e)', () => {
         EApiErrorCode.DiscrepancyAttachmentLimit,
       ]);
       expect((await attempt({ storedFileIds: [others.id] }))[0]).toBe(422);
-      expect((await attempt({ note: '   ' }))[0]).toBe(400);
-      expect((await attempt({ note: 'x'.repeat(501) }))[0]).toBe(400);
+      expect(noteErrorsOf(await api.resolve(discrepancyId, resolveBody({ note: '   ' })))).toEqual([
+        { field: 'note', code: EApiErrorCode.FieldRequired, mentions: [] },
+      ]);
+      const longer = resolveBody({ note: 'x'.repeat(DISCREPANCY_NOTE_MAX_LENGTH + 1) });
+      expect(noteErrorsOf(await api.resolve(discrepancyId, longer))).toEqual([
+        { field: 'note', code: EApiErrorCode.FieldTooLong, mentions: ['1000'] },
+      ]);
       expect((await onlyOpen()).discrepancyId).toBe(discrepancyId);
       expect(await app.prisma.balanceDiscrepancyAttachment.count()).toBe(0);
+    });
+
+    it('keeps a note as long as its box takes (BA-Q-089)', async () => {
+      const longest = 'ữ'.repeat(DISCREPANCY_NOTE_MAX_LENGTH);
+      const { discrepancyId, lastRun } = await onlyOpen();
+
+      expect((await api.resolve(discrepancyId, resolveBody({ note: longest }))).status).toBe(200);
+
+      const [line] = (await readRun(lastRun.id)).discrepancies.items;
+      expect(line?.note).toBe(longest);
     });
 
     it('is one of the two when the night closes the line at the same moment (pair 9)', async () => {
@@ -761,8 +782,24 @@ describe('Balance reconciliation (e2e)', () => {
       );
     });
 
+    it('keeps a note as long as its box takes (BA-Q-089)', async () => {
+      const longest = 'ữ'.repeat(DISCREPANCY_NOTE_MAX_LENGTH);
+
+      const reply = await api.recalculate({ note: longest });
+
+      expect(reply.status).toBe(201);
+      const ended = await waitForEnd(runSchema.parse(reply.data).id);
+      expect(ended).toMatchObject({ status: Done, note: longest });
+    });
+
     it('asks for a note, and for a company still active', async () => {
-      expect((await api.recalculate({ note: ' ' })).status).toBe(400);
+      expect(noteErrorsOf(await api.recalculate({ note: ' ' }))).toEqual([
+        { field: 'note', code: EApiErrorCode.FieldRequired, mentions: [] },
+      ]);
+      const longer = 'x'.repeat(DISCREPANCY_NOTE_MAX_LENGTH + 1);
+      expect(noteErrorsOf(await api.recalculate({ note: longer }))).toEqual([
+        { field: 'note', code: EApiErrorCode.FieldTooLong, mentions: ['1000'] },
+      ]);
       await app.prisma.company.update({
         where: { id: books.company.id },
         data: { status: 'INACTIVE' },

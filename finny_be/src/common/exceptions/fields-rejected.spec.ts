@@ -1,5 +1,5 @@
 import { EApiErrorCode } from '@finny/shared';
-import { findRequiredTextErrors } from './fields-rejected';
+import { findRequiredTextErrors, requireText } from './fields-rejected';
 
 describe('findRequiredTextErrors', () => {
   it.each([undefined, '', '   '])('asks for a text left blank (%j)', (text) => {
@@ -20,5 +20,30 @@ describe('findRequiredTextErrors', () => {
 
   it('counts a letter outside the basic plane once, as the column does', () => {
     expect(findRequiredTextErrors('reason', '😀'.repeat(10), 10)).toEqual([]);
+  });
+});
+
+describe('requireText', () => {
+  it('answers the text without the spaces around it', () => {
+    expect(requireText('reason', `  ${'a'.repeat(10)}  `, 10)).toBe('a'.repeat(10));
+  });
+
+  const refusalOf = (text: string | undefined): unknown => {
+    try {
+      return requireText('reason', text, 10);
+    } catch (error) {
+      return error;
+    }
+  };
+
+  it.each([
+    [undefined, EApiErrorCode.FieldRequired, []],
+    ['   ', EApiErrorCode.FieldRequired, []],
+    ['a'.repeat(11), EApiErrorCode.FieldTooLong, ['10']],
+  ])('refuses %j at its field', (text, code, mentions) => {
+    expect(refusalOf(text)).toMatchObject({
+      code: EApiErrorCode.FieldsRejected,
+      fieldErrors: [{ field: 'reason', code, mentions }],
+    });
   });
 });

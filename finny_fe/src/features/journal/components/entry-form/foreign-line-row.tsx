@@ -1,6 +1,7 @@
+import { FOREIGN_AMOUNT_MAX_DIGITS, JOURNAL_AMOUNT_MAX_DIGITS } from '@finny/shared';
 import { useTranslation } from 'react-i18next';
 
-import { cn, GridCell, GridNumberEditCell, GridRow } from '@mindra-ui';
+import { cn, GridCell, GridDecimalEditCell, GridNumberEditCell, GridRow } from '@mindra-ui';
 
 import styles from './entry-lines.module.css';
 import { getLineRate, isForeignLine } from './foreign-line';
@@ -99,9 +100,10 @@ export const ForeignLineRow = ({
         {summary}
       </GridCell>
       {isForeign ? (
-        <GridNumberEditCell
+        <GridDecimalEditCell
           fractionDigits={foreignDigits}
           label={name(t('entryForm.foreign.foreignAmount'))}
+          maxDigits={FOREIGN_AMOUNT_MAX_DIGITS}
           onCommit={(amount) => foreign.changeForeignAmount(index, amount)}
           value={line.foreignAmount}
         />
@@ -120,11 +122,13 @@ export const ForeignLineRow = ({
       {isForeign ? <RateCell rate={getLineRate(line)} /> : <OffCell />}
       <GridNumberEditCell
         label={name(t('entryForm.lines.debit'))}
+        maxDigits={JOURNAL_AMOUNT_MAX_DIGITS}
         onCommit={(debit) => foreign.changeDebit(index, debit)}
         value={line.debit}
       />
       <GridNumberEditCell
         label={name(t('entryForm.lines.credit'))}
+        maxDigits={JOURNAL_AMOUNT_MAX_DIGITS}
         onCommit={(credit) => foreign.changeCredit(index, credit)}
         value={line.credit}
       />

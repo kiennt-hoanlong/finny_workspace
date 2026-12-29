@@ -1,4 +1,3 @@
-import { JOURNAL_CANCEL_REASON_MAX_LENGTH } from '@finny/shared';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
@@ -47,13 +46,10 @@ export const useCancelEntryForm = (
     );
   });
 
-  const reasonMessage = form.formState.errors.reason?.message;
   const [issue] = readJournalIssues(mutation.error);
   return {
     reasonInput: form.register('reason'),
-    reasonText: reasonMessage
-      ? t(reasonMessage, { max: JOURNAL_CANCEL_REASON_MAX_LENGTH })
-      : undefined,
+    reasonError: form.formState.errors.reason?.message,
     submit,
     isPending: mutation.isPending,
     problem: issue ? sayIssue(issue) : sayError(mutation.error),

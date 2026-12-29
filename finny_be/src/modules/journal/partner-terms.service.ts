@@ -3,6 +3,7 @@ import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../../database/prisma.service';
 import { workingCompanyOf } from '../accounts/account-reads.service';
 import { toAppliedCreditDays } from '../partners/partner-credit-days.rules';
+import { LIVE_PARTNER } from '../partners/partner-scope';
 import { JournalAccessService } from './journal-access.service';
 import { ENTRY_FORM_CELLS, IPreviewRequest } from './journal-entry-preview.service';
 import { uniqueIds } from './unique-ids';
@@ -32,7 +33,7 @@ export class PartnerTermsService {
       path,
     );
     const partners = await this.prisma.partner.findMany({
-      where: { id: { in: uniqueIds(partnerIds) } },
+      where: { id: { in: uniqueIds(partnerIds) }, ...LIVE_PARTNER },
       select: {
         id: true,
         ...CREDIT_DAYS_SELECT,

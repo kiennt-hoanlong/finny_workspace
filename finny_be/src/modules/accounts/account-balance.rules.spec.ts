@@ -75,6 +75,15 @@ describe('findAccountLeft (UC 4.2 nhánh 1a, QT-10)', () => {
     expect(find([cents('a', 0.1), cents('b', 0.2)])).toMatchObject({ amount: 0.3 });
   });
 
+  it('adds 15 digits exactly: nothing is left of an account settled in parts (BA-Q-090)', () => {
+    const parts = [999_999_999_999_998, -500_000_000_000_000, -499_999_999_999_998];
+
+    expect(find(parts.map((balance) => row({ balance })))).toBeNull();
+    expect(find([row({ balance: 999_999_999_999_998 })])).toMatchObject({
+      amount: 999_999_999_999_998,
+    });
+  });
+
   it('dong moved between two currencies is settled', () => {
     const rows = [row({ balance: 5_000 }), row({ currencyCode: 'USD', balance: -5_000 })];
 

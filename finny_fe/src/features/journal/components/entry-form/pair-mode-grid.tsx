@@ -1,5 +1,6 @@
 import { useState } from 'react';
 
+import { sumDong } from '@finny/shared';
 import { useTranslation } from 'react-i18next';
 
 import {
@@ -11,7 +12,6 @@ import {
   GridHead,
   GridHeaderCell,
   GridRow,
-  sumBy,
 } from '@mindra-ui';
 
 import { POSTING_ACCOUNT_FILTER, useAccountOptions } from '../pickers';
@@ -19,6 +19,7 @@ import { DetailPanel } from './detail-panel';
 import styles from './entry-lines.module.css';
 import { EntryPairRow } from './entry-pair-row';
 import { getLineUsage, getPanelBoxes } from './line-usage';
+import { showRowDetail } from './show-on-screen';
 
 import type { TEntryPairsApi } from './use-entry-pairs';
 import type { ILineCatalogs } from './use-line-catalogs';
@@ -50,7 +51,7 @@ export const PairModeGrid = ({ pairs, catalogs, invalidRows }: IPairModeGridProp
   const { t } = useTranslation('journal');
   const { findAccount } = useAccountOptions(POSTING_ACCOUNT_FILTER);
   const [openKey, setOpenKey] = useState<string | null>(null);
-  const total = sumBy(pairs.values, (pair) => pair.amount ?? 0);
+  const total = sumDong(pairs.values.map((pair) => pair.amount ?? 0));
   const totalText = formatVnNumber(total, 0);
 
   return (
@@ -95,7 +96,7 @@ export const PairModeGrid = ({ pairs, catalogs, invalidRows }: IPairModeGridProp
             row,
             <GridRow key={`${key}-detail`}>
               <GridCell colSpan={COLUMN_COUNT}>
-                <div className={styles.sides}>
+                <div ref={showRowDetail} className={styles.sides}>
                   {(['debit', 'credit'] as const).map((side) => (
                     <DetailPanel
                       key={side}

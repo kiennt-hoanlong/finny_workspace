@@ -18,7 +18,7 @@ export const cancelEntrySchema = z.object({
     .string()
     .trim()
     .min(1, { error: 'journalAmend:cancel.reasonRequired', abort: true })
-    .max(JOURNAL_CANCEL_REASON_MAX_LENGTH, { error: 'journalAmend:reasonTooLong' }),
+    .max(JOURNAL_CANCEL_REASON_MAX_LENGTH, { error: 'common:input.tooLong' }),
 });
 
 export type TCancelEntryValues = z.input<typeof cancelEntrySchema>;
@@ -47,7 +47,7 @@ export const createReverseEntrySchema = (originalDate: string) =>
 export type TReverseEntryValues = z.input<ReturnType<typeof createReverseEntrySchema>>;
 
 /**
- * "Lý do sửa *" of "Sửa bút toán" (UC 4.5 bước 3, 3a): kept with the revision (QT-29). It sits
+ * "Lý do *" of "Sửa bút toán" (UC 4.5 bước 3, 3a): kept with the revision (QT-29). It sits
  * outside the form of the entry, which UF-1 owns. Messages are i18n keys.
  */
 export const amendReasonSchema = z.object({
@@ -55,7 +55,7 @@ export const amendReasonSchema = z.object({
     .string()
     .trim()
     .min(1, { error: 'journalAmend:amend.reasonRequired', abort: true })
-    .max(JOURNAL_AMEND_REASON_MAX_LENGTH, { error: 'journalAmend:reasonTooLong' }),
+    .max(JOURNAL_AMEND_REASON_MAX_LENGTH, { error: 'common:input.tooLong' }),
 });
 
 export type TAmendReasonValues = z.input<typeof amendReasonSchema>;
@@ -69,7 +69,7 @@ export const attachFilesSchema = z.object({
     .string()
     .trim()
     .min(1, { error: 'journalAmend:attach.reasonRequired', abort: true })
-    .max(JOURNAL_ATTACHMENT_REASON_MAX_LENGTH, { error: 'journalAmend:reasonTooLong' }),
+    .max(JOURNAL_ATTACHMENT_REASON_MAX_LENGTH, { error: 'common:input.tooLong' }),
 });
 
 export type TAttachFilesValues = z.input<typeof attachFilesSchema>;

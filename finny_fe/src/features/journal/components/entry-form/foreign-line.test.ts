@@ -7,13 +7,13 @@ import {
   getBookDong,
   getLineRate,
   getSourceCurrency,
+  hasForeignAmount,
   isFilledAtBookRate,
   isForeignLine,
   isOverBalance,
   isTypeKeptOnAccount,
   patchLine,
   pickRateType,
-  toForeignText,
 } from './foreign-line';
 
 import type { TEntryLineFormValues } from '../../form-schemas';
@@ -35,21 +35,16 @@ const lineOf = (patch: Partial<TEntryLineFormValues>): TEntryLineFormValues => (
 
 describe('the rate of a line (UC 4.2 bước 5)', () => {
   it('is its dong over its foreign amount, on either side, with six decimals', () => {
-    expect(getLineRate({ foreignAmount: 1_000, debit: 25_400_500, credit: null })).toBe(
+    expect(getLineRate({ foreignAmount: '1000', debit: 25_400_500, credit: null })).toBe(
       '25400.500000',
     );
-    expect(getLineRate({ foreignAmount: 3, debit: null, credit: 10 })).toBe('3.333333');
+    expect(getLineRate({ foreignAmount: '3', debit: null, credit: 10 })).toBe('3.333333');
   });
 
   it('is blank until the line has both amounts', () => {
     expect(getLineRate({ foreignAmount: null, debit: 25_400_500, credit: null })).toBeNull();
-    expect(getLineRate({ foreignAmount: 0, debit: 25_400_500, credit: null })).toBeNull();
-    expect(getLineRate({ foreignAmount: 1_000, debit: null, credit: null })).toBeNull();
-  });
-
-  it('is worked out from every digit of a large amount', () => {
-    expect(toForeignText(1_234_567_890_123.45)).toBe('1234567890123.45');
-    expect(toForeignText(0.01)).toBe('0.01');
+    expect(getLineRate({ foreignAmount: '0', debit: 25_400_500, credit: null })).toBeNull();
+    expect(getLineRate({ foreignAmount: '1000', debit: null, credit: null })).toBeNull();
   });
 });
 
@@ -130,7 +125,7 @@ describe('patchLine', () => {
   ])('drops the foreign boxes on %s, and keeps the dong', (_case, currency) => {
     const line = lineOf({
       credit: 2_540_000,
-      foreignAmount: 100,
+      foreignAmount: '100',
       rateType: Advance,
       isRateTypeChosen: true,
     });
@@ -166,21 +161,25 @@ describe('the dong filled in at the book rate (field 11)', () => {
   });
 
   it('are the foreign amount at that rate, rounded to the dong', () => {
-    expect(getBookDong(600, bookRate)).toBe(15_240_000);
-    expect(getBookDong(100, { ...bookRate, rate: '25150.255000' })).toBe(2_515_026);
+    expect(getBookDong('600', bookRate)).toBe(15_240_000);
+    expect(getBookDong('100', { ...bookRate, rate: '25150.255000' })).toBe(2_515_026);
+  });
+
+  it('need an amount to be worked out of: none, or 0 as in a revaluation, has them typed', () => {
+    expect([null, '0', '0.00', '0.01'].map(hasForeignAmount)).toEqual([false, false, false, true]);
   });
 
   it('are left to the user when the source holds less, or has no rate (5e)', () => {
-    expect(isOverBalance(600, bookRate)).toBe(false);
-    expect(isOverBalance(600.01, bookRate)).toBe(true);
+    expect(isOverBalance('600', bookRate)).toBe(false);
+    expect(isOverBalance('600.01', bookRate)).toBe(true);
     // Nothing is paid out yet, or it is a revaluation.
     const empty = { rate: null, foreignBalance: '0.00', balance: 0 };
-    expect([null, 0, 0.01].map((amount) => isOverBalance(amount, empty))).toEqual([
+    expect([null, '0', '0.01'].map((amount) => isOverBalance(amount, empty))).toEqual([
       false,
       false,
       true,
     ]);
-    expect(getBookDong(600.01, bookRate)).toBeNull();
-    expect(getBookDong(100, { ...bookRate, rate: null })).toBeNull();
+    expect(getBookDong('600.01', bookRate)).toBeNull();
+    expect(getBookDong('100', { ...bookRate, rate: null })).toBeNull();
   });
 });

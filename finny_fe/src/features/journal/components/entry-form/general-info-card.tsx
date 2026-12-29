@@ -18,6 +18,7 @@ import {
 } from '@mindra-ui';
 
 import { CurrencyField } from './currency-field';
+import { DescriptionField } from './description-field';
 import { DocumentTypeField } from './document-type-field';
 import { EntryCard } from './entry-card';
 import styles from './entry-form.module.css';
@@ -27,7 +28,7 @@ import type { IAccountingLookups } from '@finny/shared';
 import type { ReactNode } from 'react';
 
 import type { TDocumentNumberApi } from './use-document-number';
-import type { IEntryFormReport } from './use-entry-form-report';
+import type { IEntryFormReport, TEntryFieldName } from './use-entry-form-report';
 import type { TEntryFormApi } from './use-entry-lines';
 
 /** Boxes another flow keeps as the entry has them: "Sửa bút toán" (UF-2) changes neither. */
@@ -46,7 +47,7 @@ interface IGeneralInfoCardProps {
   lockedFields: readonly TEntryLockedField[];
   /** Whether the posting date is told to be in an open period. */
   hasPeriodHint: boolean;
-  /** Boxes another flow adds at the end of the card: "Lý do sửa *" of UF-2. */
+  /** Boxes another flow adds at the end of the card: "Lý do *" of UF-2. */
   extra?: ReactNode;
 }
 
@@ -67,11 +68,13 @@ export const GeneralInfoCard = ({
 }: IGeneralInfoCardProps) => {
   const { t } = useTranslation('journal');
   const id = useId();
-  const { control, register } = form;
+  const { control } = form;
   const company = useSessionQuery().data?.activeCompany;
   const [postingDate, template] = useWatch({ control, name: ['postingDate', 'template'] });
   const periodHint = useOpenPeriodHint(hasPeriodHint ? postingDate : null);
   const noteClass = cn(styles.hint, 'mindra-text-xs-regular');
+  const getErrorId = (name: TEntryFieldName): string | undefined =>
+    fieldTexts[name] ? `${id}-${name}-error` : undefined;
 
   return (
     <EntryCard
@@ -99,6 +102,7 @@ export const GeneralInfoCard = ({
             render={({ field }) => (
               <DateInput
                 aria-required
+                aria-describedby={getErrorId('postingDate')}
                 aria-invalid={fieldTexts.postingDate ? true : undefined}
                 id={`${id}-posting`}
                 onBlur={field.onBlur}
@@ -111,7 +115,7 @@ export const GeneralInfoCard = ({
               />
             )}
           />
-          <FieldError>{fieldTexts.postingDate}</FieldError>
+          <FieldError id={getErrorId('postingDate')}>{fieldTexts.postingDate}</FieldError>
           {!fieldTexts.postingDate && periodHint ? <p className={noteClass}>{periodHint}</p> : null}
         </Field>
         <Field>
@@ -123,6 +127,7 @@ export const GeneralInfoCard = ({
             name="documentDate"
             render={({ field }) => (
               <DateInput
+                aria-describedby={getErrorId('documentDate')}
                 aria-invalid={Boolean(fieldTexts.documentDate)}
                 id={`${id}-document-date`}
                 onBlur={field.onBlur}
@@ -132,7 +137,7 @@ export const GeneralInfoCard = ({
               />
             )}
           />
-          <FieldError>{fieldTexts.documentDate}</FieldError>
+          <FieldError id={getErrorId('documentDate')}>{fieldTexts.documentDate}</FieldError>
         </Field>
         <DocumentTypeField
           documentTypes={lookups.documentTypes}
@@ -143,6 +148,7 @@ export const GeneralInfoCard = ({
         <Field>
           <FieldLabel htmlFor={`${id}-number`}>{t('entryForm.general.documentNumber')}</FieldLabel>
           <Input
+            aria-describedby={getErrorId('documentNumber')}
             aria-invalid={fieldTexts.documentNumber ? true : undefined}
             disabled={numbering.isLocked}
             id={`${id}-number`}
@@ -150,7 +156,7 @@ export const GeneralInfoCard = ({
             onChange={(event) => numbering.type(event.target.value)}
             value={numbering.shown}
           />
-          <FieldError>{fieldTexts.documentNumber}</FieldError>
+          <FieldError id={getErrorId('documentNumber')}>{fieldTexts.documentNumber}</FieldError>
           {!fieldTexts.documentNumber && numbering.isExpectedShown ? (
             <p className={noteClass}>{t('entryForm.general.expectedNumber')}</p>
           ) : null}
@@ -169,12 +175,7 @@ export const GeneralInfoCard = ({
           <FieldLabel htmlFor={`${id}-template`}>{t('entryForm.general.template')}</FieldLabel>
           <Input disabled readOnly id={`${id}-template`} value={template?.name ?? ''} />
         </Field>
-        <Field>
-          <FieldLabel htmlFor={`${id}-description`}>
-            {t('entryForm.general.description')}
-          </FieldLabel>
-          <Input id={`${id}-description`} {...register('description')} />
-        </Field>
+        <DescriptionField error={fieldTexts.description} form={form} />
         <CurrencyField
           currencies={lookups.currencies}
           error={fieldTexts.currencyCode}

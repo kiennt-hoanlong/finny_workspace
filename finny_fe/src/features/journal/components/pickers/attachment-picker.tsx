@@ -1,7 +1,8 @@
-import { useRef } from 'react';
+import { useId, useRef } from 'react';
 
 import { useTranslation } from 'react-i18next';
 
+import { UploadReload } from '@/features/stored-file';
 import { Button, cn } from '@mindra-ui';
 
 import styles from './attachment-picker.module.css';
@@ -24,7 +25,8 @@ interface IAttachmentPickerProps {
 /**
  * "Chọn tệp" with the files chosen under it, each with "Bỏ tệp" (Figma 4.13 "Xử lý chênh lệch",
  * 4.2 "Tệp đính kèm"). Several files are taken at once, of any kind (FIN-21 UC 4.5 Bảng 4.5). What
- * could not be taken is said under the list.
+ * could not be taken is said under the list; after a lost connection "Tải lại" opens the choice of
+ * files again (MSG-CHUNG-35).
  */
 export const AttachmentPicker = ({
   uploads,
@@ -34,7 +36,9 @@ export const AttachmentPicker = ({
   className,
 }: IAttachmentPickerProps) => {
   const { t } = useTranslation('journal');
+  const inputId = useId();
   const inputRef = useRef<HTMLInputElement>(null);
+  const chooseRef = useRef<HTMLButtonElement>(null);
   const { files, uploading, problems } = uploads;
 
   const handleChange = (event: ChangeEvent<HTMLInputElement>): void => {
@@ -42,6 +46,12 @@ export const AttachmentPicker = ({
     uploads.choose([...(input.files ?? [])]);
     // Choosing the same file again after "Bỏ tệp" still counts as a choice.
     input.value = '';
+  };
+
+  const handleReload = (): void => {
+    uploads.dismissProblems();
+    // "Tải lại" goes, and the box of the files is hidden: the keyboard goes on from "Chọn tệp".
+    chooseRef.current?.focus();
   };
 
   return (
@@ -53,10 +63,16 @@ export const AttachmentPicker = ({
           multiple
           aria-label={t('pickers.attachment.choose')}
           disabled={isDisabled}
+          id={inputId}
           onChange={handleChange}
           type="file"
         />
-        <Button disabled={isDisabled} onClick={() => inputRef.current?.click()} variant="outline">
+        <Button
+          ref={chooseRef}
+          disabled={isDisabled}
+          onClick={() => inputRef.current?.click()}
+          variant="outline"
+        >
           {t('pickers.attachment.choose')}
         </Button>
         {hint ? <span className={cn(styles.hint, 'mindra-text-sm-regular')}>{hint}</span> : null}
@@ -97,6 +113,7 @@ export const AttachmentPicker = ({
           {problem}
         </p>
       ))}
+      {uploads.isConnectionLost ? <UploadReload inputId={inputId} onClear={handleReload} /> : null}
     </div>
   );
 };

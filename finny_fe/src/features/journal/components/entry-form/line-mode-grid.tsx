@@ -1,13 +1,10 @@
-import { useId, useState } from 'react';
+import { useState } from 'react';
 
-import { JOURNAL_LINE_DESCRIPTION_MAX_LENGTH } from '@finny/shared';
 import { useTranslation } from 'react-i18next';
 
 import {
   cn,
   DataGrid,
-  Field,
-  FieldLabel,
   formatVnNumber,
   GridBody,
   GridCell,
@@ -15,15 +12,16 @@ import {
   GridHead,
   GridHeaderCell,
   GridRow,
-  Input,
-  sumBy,
 } from '@mindra-ui';
 
 import { POSTING_ACCOUNT_FILTER, useAccountOptions } from '../pickers';
 import { EntryLineRow } from './entry-line-row';
 import styles from './entry-lines.module.css';
+import { LineDescriptionField } from './line-description-field';
+import { getLineTotals } from './line-totals';
 import { getLineUsage, isProjectCost } from './line-usage';
 import { ProjectFields } from './project-fields';
+import { showRowDetail } from './show-on-screen';
 
 import type { TEntryLinesApi } from './use-entry-lines';
 import type { IEntryPreviewView } from './use-entry-preview';
@@ -60,13 +58,10 @@ interface ILineModeGridProps {
  */
 export const LineModeGrid = ({ lines, catalogs, contraTexts, invalidRows }: ILineModeGridProps) => {
   const { t } = useTranslation('journal');
-  const detailId = useId();
   const { findAccount } = useAccountOptions(POSTING_ACCOUNT_FILTER);
   const [openKey, setOpenKey] = useState<string | null>(null);
 
-  const debit = sumBy(lines.values, (line) => line.debit ?? 0);
-  const credit = sumBy(lines.values, (line) => line.credit ?? 0);
-  const difference = Math.abs(debit - credit);
+  const { debit, credit, difference } = getLineTotals(lines.values);
 
   return (
     <DataGrid aria-label={t('entryForm.lines.title')}>
@@ -108,24 +103,19 @@ export const LineModeGrid = ({ lines, catalogs, contraTexts, invalidRows }: ILin
             row,
             <GridRow key={`${key}-detail`}>
               <GridCell colSpan={COLUMN_COUNT}>
-                {isProjectCost(line.expenseItem) ? (
-                  <div className={styles.project}>
+                <div ref={showRowDetail} className={styles.detail}>
+                  {isProjectCost(line.expenseItem) ? (
                     <ProjectFields
                       onChange={(patch) => lines.change(index, patch)}
                       projects={catalogs.projects}
                       values={line}
                     />
-                  </div>
-                ) : null}
-                <Field className={styles.detail}>
-                  <FieldLabel htmlFor={detailId}>{t('entryForm.lines.lineDescription')}</FieldLabel>
-                  <Input
-                    id={detailId}
-                    maxLength={JOURNAL_LINE_DESCRIPTION_MAX_LENGTH}
-                    onChange={(event) => lines.change(index, { description: event.target.value })}
+                  ) : null}
+                  <LineDescriptionField
+                    onChange={(description) => lines.change(index, { description })}
                     value={line.description}
                   />
-                </Field>
+                </div>
               </GridCell>
             </GridRow>,
           ];
@@ -137,7 +127,10 @@ export const LineModeGrid = ({ lines, catalogs, contraTexts, invalidRows }: ILin
           <GridCell>{t('entryForm.lines.total')}</GridCell>
           <GridCell type="total">{formatVnNumber(debit, 0)}</GridCell>
           <GridCell type="total">{formatVnNumber(credit, 0)}</GridCell>
-          <GridCell className={cn(difference !== 0 && styles.unbalanced)} colSpan={DIFFERENCE_SPAN}>
+          <GridCell
+            className={cn(difference !== 0n && styles.unbalanced)}
+            colSpan={DIFFERENCE_SPAN}
+          >
             {t('entryForm.lines.difference', { amount: formatVnNumber(difference, 0) })}
           </GridCell>
         </GridRow>

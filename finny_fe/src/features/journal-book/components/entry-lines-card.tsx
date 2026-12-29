@@ -1,4 +1,4 @@
-import { EJournalEntryStatus } from '@finny/shared';
+import { EJournalEntryStatus, sumDong } from '@finny/shared';
 import { useTranslation } from 'react-i18next';
 
 import { Card, cn } from '@mindra-ui';
@@ -23,9 +23,8 @@ const linesNote = (
 ): string | null => {
   if (entry.status === EJournalEntryStatus.Cancelled) return t('entry.lines.readOnly');
   if (entry.status === EJournalEntryStatus.Reversed && !isMisaVersion) return t('entry.lines.kept');
-  const debit = entry.lines.reduce((sum, line) => sum + line.debit, 0);
-  const credit = entry.lines.reduce((sum, line) => sum + line.credit, 0);
-  return debit === credit ? t('entry.lines.balanced') : null;
+  const difference = sumDong(entry.lines.map(({ debit, credit }) => debit - credit));
+  return difference === 0n ? t('entry.lines.balanced') : null;
 };
 
 /** "Các dòng Nợ Có" of the page of an entry (Figma 1475:262667). */

@@ -312,7 +312,7 @@ export class PayrollImportCreateService {
     ]);
     const postingDate = toDateColumn(lastOfMonth(firstOfMonth(salaryMonth)));
     const targets = {
-      accountIds: content.accountIds,
+      accounts: content.accounts,
       expenseItemId: expenseItem?.id ?? null,
     };
     const drafts = content.taken.map((row) => ({

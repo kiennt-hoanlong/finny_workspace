@@ -158,6 +158,16 @@
   box-shadow: none;
 }
 
+/* What is said of the text of a cell, under it: "phần thừa đã bị cắt". */
+.cellNote {
+  margin: 0;
+  padding: 0 var(--mindra-grid-cell-padding-x) var(--mindra-space-1);
+  color: var(--mindra-destructive);
+  font-size: var(--mindra-font-size-xs);
+  line-height: var(--mindra-font-line-height-xs);
+  white-space: normal;
+}
+
 /* Tree cells: Figma "Tree Cell". */
 
 .treeNode {

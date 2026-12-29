@@ -534,6 +534,12 @@ describe('Journal entries: reads around the form (e2e)', () => {
           { partnerId: minhAn.id, receivableCreditDays: null, payableCreditDays: null },
         ]),
       );
+
+      await app.prisma.partner.update({
+        where: { id: songHong.id },
+        data: { deletedAt: new Date() },
+      });
+      expect(partnerTermsSchema.parse((await ask([songHong.id])).data)).toEqual([]);
     });
 
     it('refuses what is not a list of partners, and whoever may not write an entry', async () => {

@@ -198,6 +198,52 @@ describe('EditEntryForm', () => {
     expect(description).toHaveValue(`${journalEntryDetailFixture.description} và 2`);
   });
 
+  it.each([
+    ['closes the form while nothing is typed', '', 0],
+    ['keeps what is typed: the save is what says it', ' và 2', 1],
+  ])('once someone posts the draft, %s', async (_case, text, forms) => {
+    const { queryClient } = renderDraft();
+    const description = await screen.findByRole('textbox', { name: 'Diễn giải' });
+    if (text) await userEvent.type(description, text);
+
+    server.use(
+      http.get('*/journal-entries/:id', () => HttpResponse.json(postedJournalEntryDetailFixture)),
+    );
+    await queryClient.invalidateQueries({ queryKey: journalEntryKeys.all });
+
+    await waitFor(() =>
+      expect(screen.queryAllByText('Không sửa được bút toán này')).toHaveLength(1 - forms),
+    );
+    const kept = screen.queryAllByDisplayValue(`${journalEntryDetailFixture.description}${text}`);
+    expect(kept).toHaveLength(forms);
+  });
+
+  it('says on the button pressed that it is saving, and holds the boxes meanwhile', async () => {
+    const { sent } = renderDraft();
+    let finish = (): void => undefined;
+    const finished = new Promise<void>((resolve) => {
+      finish = resolve;
+    });
+    server.use(
+      http.put('*/journal-entries/:id', async () => {
+        await finished;
+        return refuseChanged('');
+      }),
+    );
+    const isHeld = (element: HTMLElement): boolean => element.closest('[inert]') !== null;
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Lưu và ghi sổ' }));
+
+    expect(await screen.findByRole('button', { name: 'Đang lưu…' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Lưu nháp' })).toBeDisabled();
+    expect(isHeld(screen.getByRole('textbox', { name: 'Diễn giải' }))).toBe(true);
+    expect(isHeld(screen.getByRole('link', { name: 'Hủy' }))).toBe(false);
+    finish();
+    expect(await screen.findByRole('button', { name: 'Lưu và ghi sổ' })).toBeEnabled();
+    expect(isHeld(screen.getByRole('textbox', { name: 'Diễn giải' }))).toBe(false);
+    expect(sent).toHaveLength(0);
+  });
+
   it('names a document type stopped since, and asks for another one under the box (4e)', async () => {
     const stopped = { id: 'dt-old', code: 'PCU', name: 'Phiếu chi cũ' };
     renderDraft({ ...journalEntryDetailFixture, documentType: stopped });

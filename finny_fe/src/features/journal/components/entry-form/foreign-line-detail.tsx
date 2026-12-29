@@ -1,13 +1,12 @@
-import { useId } from 'react';
-
-import { JOURNAL_LINE_DESCRIPTION_MAX_LENGTH } from '@finny/shared';
 import { useTranslation } from 'react-i18next';
 
-import { Field, FieldLabel, GridCell, GridRow, Input } from '@mindra-ui';
+import { GridCell, GridRow } from '@mindra-ui';
 
 import { DetailPanel } from './detail-panel';
 import styles from './entry-lines.module.css';
+import { LineDescriptionField } from './line-description-field';
 import { getLineUsage } from './line-usage';
+import { showRowDetail } from './show-on-screen';
 
 import type { IAccountView } from '@finny/shared';
 
@@ -38,12 +37,11 @@ export const ForeignLineDetail = ({
   span,
 }: IForeignLineDetailProps) => {
   const { t } = useTranslation('journal');
-  const id = useId();
   const usage = getLineUsage(account);
   return (
     <GridRow>
       <GridCell colSpan={span}>
-        <div className={styles.sides}>
+        <div ref={showRowDetail} className={styles.sides}>
           <DetailPanel
             account={account}
             boxes={DETAIL_BOXES.filter((box) => usage[box])}
@@ -53,15 +51,10 @@ export const ForeignLineDetail = ({
             title={t('entryForm.foreign.detailTitle', { lineNo: index + 1 })}
             values={line}
           />
-          <Field>
-            <FieldLabel htmlFor={id}>{t('entryForm.lines.lineDescription')}</FieldLabel>
-            <Input
-              id={id}
-              maxLength={JOURNAL_LINE_DESCRIPTION_MAX_LENGTH}
-              onChange={(event) => lines.change(index, { description: event.target.value })}
-              value={line.description}
-            />
-          </Field>
+          <LineDescriptionField
+            onChange={(description) => lines.change(index, { description })}
+            value={line.description}
+          />
         </div>
       </GridCell>
     </GridRow>

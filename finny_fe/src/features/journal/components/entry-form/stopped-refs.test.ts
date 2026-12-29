@@ -4,11 +4,16 @@ import { makeAccount } from '@/test-utils';
 
 import { EMPTY_ENTRY_LINE, EMPTY_ENTRY_PAIR, EMPTY_ENTRY_SIDE } from '../../form-schemas';
 import { getLineUsage } from './line-usage';
-import { getRefsToChoose, listStoppedRows, settleStoppedRefs } from './stopped-refs';
+import {
+  getRefsToChoose,
+  listStoppedRows,
+  settleStoppedPair,
+  settleStoppedRefs,
+} from './stopped-refs';
 
 import type { ICodedRef } from '@finny/shared';
 
-import type { TEntryLineFormValues } from '../../form-schemas';
+import type { TEntryLineFormValues, TLineRef } from '../../form-schemas';
 
 const ref = (id: string, code = id): ICodedRef => ({ id, code, name: `Tên ${code}` });
 
@@ -70,6 +75,27 @@ describe('settleStoppedRefs', () => {
     const line = makeLine({ expenseItem: PROJECT_COST, stoppedRefs: ['project', 'projectItem'] });
 
     expect(settleStoppedRefs(line, { ...line, project: ref('pj-sky') }).stoppedRefs).toEqual([]);
+  });
+});
+
+describe('settleStoppedPair', () => {
+  const pair = {
+    ...EMPTY_ENTRY_PAIR,
+    amount: 1_000_000,
+    debit: { ...EMPTY_ENTRY_SIDE, stoppedRefs: ['account', 'partner'] satisfies TLineRef[] },
+    credit: { ...EMPTY_ENTRY_SIDE, stoppedRefs: ['account', 'fundSource'] satisfies TLineRef[] },
+  };
+
+  it('takes off the account and the boxes chosen on a side, whatever else was put in place', () => {
+    const { debit, credit } = settleStoppedPair(pair, {
+      ...pair,
+      debitAccount: ref('a-331'),
+      debit: { ...pair.debit, partner: ref('p-1') },
+      amount: 2_000_000,
+    });
+
+    expect(debit.stoppedRefs).toEqual([]);
+    expect(credit.stoppedRefs).toEqual(['account', 'fundSource']);
   });
 });
 

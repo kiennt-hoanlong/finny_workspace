@@ -15,6 +15,8 @@ import {
   EJournalIssueSeverity,
   EMissingAttachmentReason,
   EPermissionAction,
+  JOURNAL_AMOUNT_MAX,
+  JOURNAL_DESCRIPTION_MAX_LENGTH,
   JOURNAL_LINE_DESCRIPTION_MAX_LENGTH,
   JOURNAL_LINES_MAX,
 } from '@finny/shared';
@@ -241,6 +243,73 @@ describe('Journal entries: drafts (e2e)', () => {
       expect(changed.status).toBe(200);
     });
 
+    it('keeps the longest texts, and every dong of the largest amounts (BA-Q-089, BA-Q-090)', async () => {
+      const description = 'ữ'.repeat(JOURNAL_DESCRIPTION_MAX_LENGTH);
+      const lines = Array.from({ length: 11 }, () => [
+        lineOf(books.accounts.expense, { debit: JOURNAL_AMOUNT_MAX }),
+        lineOf(books.accounts.vat, { credit: JOURNAL_AMOUNT_MAX }),
+      ]).flat();
+
+      const saved = await createDraft(entryOf(books, lines, { description }));
+
+      expect(saved.description).toBe(description);
+      expect(new Set(saved.lines.map(({ debit, credit }) => debit + credit))).toEqual(
+        new Set([999_999_999_999_999]),
+      );
+      const { totalAmount } = await app.prisma.journalEntry.findUniqueOrThrow({
+        where: { id: saved.id },
+        select: { totalAmount: true },
+      });
+      // Past what a number holds: added up as one, it would end in 88.
+      expect(totalAmount.toFixed()).toBe('10999999999999989');
+    });
+
+    it('refuses longer ones at their fields, all at once, and saves nothing (MSG-CHUNG-21)', async () => {
+      const amount = JOURNAL_AMOUNT_MAX + 1;
+
+      const reply = await api.create(
+        entryOf(
+          books,
+          [
+            lineOf(books.accounts.expense, { debit: amount }, { description: 'a'.repeat(256) }),
+            lineOf(books.accounts.vat, { credit: amount }),
+          ],
+          { description: 'a'.repeat(300) },
+        ),
+      );
+
+      expect(reply.status).toBe(422);
+      const refusal = issuesRefusalSchema.parse(reply.body);
+      expect(refusal.code).toBe(EApiErrorCode.JournalEntryInvalid);
+      expect(
+        refusal.details.map(({ code, lineNo, field, params }) => [code, lineNo, field, params]),
+      ).toEqual([
+        [EJournalIssueCode.EntryTextTooLong, undefined, 'description', { maxLength: 255 }],
+        [EJournalIssueCode.LineAmountTooLong, 1, 'debit', { maxDigits: 15 }],
+        [EJournalIssueCode.LineTextTooLong, 1, 'description', { maxLength: 255 }],
+        [EJournalIssueCode.LineAmountTooLong, 2, 'credit', { maxDigits: 15 }],
+      ]);
+      expect(await countEntries()).toBe(0);
+    });
+
+    it('answers a number that is no amount at all as malformed, not with an error of its own', async () => {
+      const body = entryOf(
+        books,
+        [
+          lineOf(books.accounts.expense, { debit: 1e308, credit: 1e308 }, { foreignAmount: '1' }),
+          lineOf(books.accounts.vat, { credit: 1e308 }),
+        ],
+        { currencyCode: 'USD' },
+      );
+
+      const replies = [await api.create(body), await api.validate(body)];
+
+      expect(replies.map(({ status, code }) => [status, code])).toEqual([
+        [400, EApiErrorCode.ValidationFailed],
+        [400, EApiErrorCode.ValidationFailed],
+      ]);
+    });
+
     it('refuses a draft with every error at once, and saves nothing (UC 4.2 step 9)', async () => {
       await app.prisma.partner.update({
         where: { id: books.partners.minhAn.id },
@@ -408,6 +477,61 @@ describe('Journal entries: drafts (e2e)', () => {
       expect(await refusals()).toEqual([
         expect.objectContaining(posted),
         expect.objectContaining(posted),
+      ]);
+    });
+
+    it('answers a save sent again by whoever made it, and writes it once (FIN-01 mục 6 dòng 7)', async () => {
+      const file = await storeEvidence(app, books.company.id, books.accountant.userId);
+      const draft = await createDraft();
+      const body = entryOf(books, paymentLines(books), {
+        description: '  Trả tiền Minh An ',
+        attachments: [
+          {
+            storedFileId: file.id,
+            purpose: EJournalAttachmentPurpose.Evidence,
+            fileCategory: null,
+            note: null,
+          },
+        ],
+      });
+      const readLog = () =>
+        app.prisma.auditLog.findMany({
+          where: { objectType: EAuditObjectType.JournalEntry, objectId: draft.id },
+          orderBy: { seq: 'asc' },
+          select: { action: true },
+        });
+      const saveTwice = async (over: object) => {
+        const first = await api.update(draft.id, { ...body, ...over });
+        const second = await api.update(draft.id, { ...body, ...over });
+        expect([first.status, second.status]).toEqual([200, 200]);
+        return [first, second].map(({ data }) => savedJournalEntrySchema.parse(data));
+      };
+
+      const [saved, savedAgain] = await saveTwice({ version: draft.version });
+      expect(savedAgain).toEqual(saved);
+      expect(await readLog()).toHaveLength(2);
+
+      const version = draft.version + 1;
+      const [posted, postedAgain] = await saveTwice({ version, post: true });
+      expect(posted?.entry.entryNumber).toBe('BT-2027-00001');
+      expect(postedAgain).toEqual(posted);
+      expect((await readLog()).map(({ action }) => action)).toEqual([
+        EAuditAction.Create,
+        EAuditAction.Update,
+        EAuditAction.Update,
+        EAuditAction.Post,
+      ]);
+
+      // Posted since, it is no longer the draft "Lưu nháp" saves; nor with another content.
+      const refused = [
+        await api.update(draft.id, { ...body, version }),
+        await api.update(draft.id, { ...body, version, post: true, description: 'Trả tiền' }),
+      ];
+      const change = await readChangeByCaller(app, draft.id);
+      expect(refused.map(({ status }) => status)).toEqual([409, 409]);
+      expect(refused.map((reply) => mentionsSchema.parse(reply.body))).toEqual([
+        expect.objectContaining(change),
+        expect.objectContaining(change),
       ]);
     });
 

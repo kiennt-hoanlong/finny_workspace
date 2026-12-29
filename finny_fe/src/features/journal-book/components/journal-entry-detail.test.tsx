@@ -65,6 +65,30 @@ const cellsOf = (row: HTMLElement) =>
 const linesTable = () => nth(screen.getAllByRole('table'), 0);
 
 describe('JournalEntryDetail', () => {
+  it('adds the lines up to the dong, past what a number holds', () => {
+    const [first] = postedJournalEntryDetailFixture.lines;
+    if (!first) throw new Error('the fixture has lines');
+    const amount = 999_999_999_999_999;
+    const lines = Array.from({ length: 22 }, (_, index) => ({
+      ...first,
+      id: `line-${index}`,
+      lineNo: index + 1,
+      debit: index % 2 === 0 ? amount : 0,
+      credit: index % 2 === 0 ? 0 : amount,
+    }));
+
+    renderDetail({ ...postedJournalEntryDetailFixture, lines });
+
+    const total = nth(within(linesTable()).getAllByRole('row'), lines.length + 1);
+    expect(cellsOf(total).slice(1, 5)).toEqual([
+      'Tổng',
+      '10.999.999.999.999.989',
+      '10.999.999.999.999.989',
+      'Chênh lệch Nợ Có: 0',
+    ]);
+    expect(screen.getByText('Tổng Nợ bằng tổng Có')).toBeInTheDocument();
+  });
+
   it('shows a posted entry as Figma 1475:262667 draws it, with its marks and cards', async () => {
     renderDetail(postedJournalEntryDetailFixture);
 

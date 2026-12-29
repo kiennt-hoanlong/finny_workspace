@@ -31,6 +31,8 @@ export const ProjectFields = ({ values, projects, onChange }: IProjectFieldsProp
   const subItems = projects.find(({ value }) => value === project?.id)?.subItems ?? [];
   const isProjectStopped = stoppedRefs.includes('project');
   const isItemStopped = stoppedRefs.includes('projectItem');
+  const projectErrorId = isProjectStopped ? `${id}-project-error` : undefined;
+  const itemErrorId = isItemStopped ? `${id}-item-error` : undefined;
 
   const changeProject = (next: ICodedRef | null): void => {
     if (next?.id !== project?.id) onChange({ project: next, projectItem: null });
@@ -43,6 +45,7 @@ export const ProjectFields = ({ values, projects, onChange }: IProjectFieldsProp
           {t('entryForm.lines.project')}
         </FieldLabel>
         <CatalogLookup
+          describedBy={projectErrorId}
           id={`${id}-project`}
           isInvalid={isProjectStopped}
           label={t('entryForm.lines.project')}
@@ -50,12 +53,15 @@ export const ProjectFields = ({ values, projects, onChange }: IProjectFieldsProp
           options={projects}
           value={project}
         />
-        <FieldError>{isProjectStopped ? t('entryForm.copy.chooseAgain') : null}</FieldError>
+        <FieldError id={projectErrorId}>
+          {isProjectStopped ? t('entryForm.copy.chooseAgain') : null}
+        </FieldError>
       </Field>
       {project ? (
         <Field>
           <FieldLabel htmlFor={`${id}-item`}>{t('entryForm.lines.projectItem')}</FieldLabel>
           <CatalogLookup
+            describedBy={itemErrorId}
             id={`${id}-item`}
             isInvalid={isItemStopped}
             label={t('entryForm.lines.projectItem')}
@@ -63,7 +69,9 @@ export const ProjectFields = ({ values, projects, onChange }: IProjectFieldsProp
             options={subItems}
             value={projectItem}
           />
-          <FieldError>{isItemStopped ? t('entryForm.copy.chooseAgain') : null}</FieldError>
+          <FieldError id={itemErrorId}>
+            {isItemStopped ? t('entryForm.copy.chooseAgain') : null}
+          </FieldError>
         </Field>
       ) : null}
     </>

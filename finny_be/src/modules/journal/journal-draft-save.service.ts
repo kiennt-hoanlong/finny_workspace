@@ -129,6 +129,16 @@ export class JournalDraftSaveService {
     return prepared;
   }
 
+  /** The entry in the form it would be saved in, without a lock and whatever is wrong with it. */
+  async compose(
+    tx: TTx,
+    companyId: string,
+    input: IJournalEntryInput,
+    options: Omit<IPrepareOptions, 'lockPeriodIds'>,
+  ): Promise<IPreparedEntry> {
+    return this.check.prepare(tx, companyId, input, { ...options, lockPeriodIds: null });
+  }
+
   /** The warnings a saved draft goes back with. */
   warningsOf(prepared: IPreparedEntry): IJournalIssue[] {
     return prepared.issues.filter((issue) => !isError(issue));
@@ -193,7 +203,7 @@ export class JournalDraftSaveService {
   snapshotOf(prepared: IPreparedEntry): Record<string, unknown> {
     return composeEntrySnapshot(
       { ...prepared.header, lines: prepared.lines },
-      prepared.totalAmount,
+      prepared.totalAmount.toNumber(),
     );
   }
 

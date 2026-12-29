@@ -5,26 +5,17 @@ import {
   EAccountType,
   EEntrySide,
   EExchangeRateType,
-  FOREIGN_AMOUNT_DECIMALS,
   isForeignCashAccount,
   isOverForeignBalance,
   takesForeignAmount,
 } from '@finny/shared';
 
-import { sumBy } from '@mindra-ui';
-
 import { EMPTY_ENTRY_LINE } from '../../form-schemas';
+import { getLineTotals } from './line-totals';
 
 import type { IAccountView, IBookRate } from '@finny/shared';
 
 import type { TEntryLineFormValues } from '../../form-schemas';
-
-/** A foreign amount as the server takes it: every digit written out, no exponent however long. */
-export const toForeignText = (amount: number): string =>
-  amount.toLocaleString('en-US', {
-    maximumFractionDigits: FOREIGN_AMOUNT_DECIMALS,
-    useGrouping: false,
-  });
 
 /** "Tỷ giá của dòng = số tiền Việt ÷ số nguyên tệ": shown, never typed. `null` without the two. */
 export const getLineRate = ({
@@ -32,9 +23,7 @@ export const getLineRate = ({
   debit,
   credit,
 }: Pick<TEntryLineFormValues, 'foreignAmount' | 'debit' | 'credit'>): string | null =>
-  foreignAmount === null
-    ? null
-    : computeLineRate(toForeignText(foreignAmount), (debit ?? 0) + (credit ?? 0));
+  computeLineRate(foreignAmount, (debit ?? 0) + (credit ?? 0));
 
 /**
  * The side of a line: the one its amount is on or, before it has one, the one the other lines are
@@ -46,9 +35,9 @@ const getLineSide = (
 ): EEntrySide | null => {
   if ((line.debit ?? 0) > 0) return EEntrySide.Debit;
   if ((line.credit ?? 0) > 0) return EEntrySide.Credit;
-  const excess = sumBy(others, ({ debit, credit }) => (debit ?? 0) - (credit ?? 0));
-  if (excess === 0) return null;
-  return excess > 0 ? EEntrySide.Credit : EEntrySide.Debit;
+  const { debit, credit } = getLineTotals(others);
+  if (debit === credit) return null;
+  return debit > credit ? EEntrySide.Credit : EEntrySide.Debit;
 };
 
 /** "Ứng trước" and "Hợp đồng": what the money is for, whatever the account and the side. */
@@ -141,14 +130,16 @@ export const isFilledAtBookRate = (
   (debit ?? 0) <= 0 &&
   (account === undefined || isForeignCashAccount(account));
 
+/** Without one, or with 0 as in a revaluation, there is no dong to work out: they are typed. */
+export const hasForeignAmount = (foreignAmount: string | null): foreignAmount is string =>
+  Number(foreignAmount) > 0;
+
 /** The line pays more than its fund source holds in the currency (UC 4.2, 5e). */
-export const isOverBalance = (foreignAmount: number | null, bookRate: IBookRate): boolean =>
-  foreignAmount !== null &&
-  foreignAmount > 0 &&
-  isOverForeignBalance(toForeignText(foreignAmount), bookRate);
+export const isOverBalance = (foreignAmount: string | null, bookRate: IBookRate): boolean =>
+  hasForeignAmount(foreignAmount) && isOverForeignBalance(foreignAmount, bookRate);
 
 /** What the system fills in; `null` leaves the box to the user, who types from the balances. */
-export const getBookDong = (foreignAmount: number, bookRate: IBookRate): number | null =>
+export const getBookDong = (foreignAmount: string, bookRate: IBookRate): number | null =>
   bookRate.rate === null || isOverBalance(foreignAmount, bookRate)
     ? null
-    : computeBookDong(toForeignText(foreignAmount), bookRate.rate);
+    : computeBookDong(foreignAmount, bookRate.rate);
