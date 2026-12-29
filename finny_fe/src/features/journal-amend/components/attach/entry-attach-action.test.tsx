@@ -77,6 +77,22 @@ describe('EntryAttachAction', () => {
     expect(sent).toBe(0);
   });
 
+  it('cuts a longer reason pasted at 500 characters, and says so (MSG-CHUNG-20)', async () => {
+    renderAction();
+    const dialog = await openDialog();
+    const reason = within(dialog).getByRole('textbox', { name: 'Lý do' });
+
+    await userEvent.click(reason);
+    await userEvent.paste('a'.repeat(600));
+
+    expect(
+      await within(dialog).findByText(
+        'Lý do tối đa 500 ký tự, phần thừa đã bị cắt. Hãy kiểm tra lại',
+      ),
+    ).toBeVisible();
+    expect(reason).toHaveValue('a'.repeat(500));
+  });
+
   it('attaches the files as evidence with the reason, then closes', async () => {
     let body: unknown = null;
     server.use(

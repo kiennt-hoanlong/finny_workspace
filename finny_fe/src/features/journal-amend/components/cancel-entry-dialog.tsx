@@ -1,5 +1,3 @@
-import { useId } from 'react';
-
 import { JOURNAL_CANCEL_REASON_MAX_LENGTH } from '@finny/shared';
 import { useTranslation } from 'react-i18next';
 
@@ -12,13 +10,10 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-  Field,
-  FieldError,
-  FieldLabel,
-  Input,
 } from '@mindra-ui';
 
 import styles from './correction.module.css';
+import { ReasonField } from './reason-field';
 import { useCancelEntryForm } from './use-cancel-entry-form';
 
 import type { IJournalEntryDetail } from '@finny/shared';
@@ -34,10 +29,8 @@ interface ICancelEntryDialogProps {
  */
 export const CancelEntryDialog = ({ entry, onClose }: ICancelEntryDialogProps) => {
   const { t } = useTranslation('journalAmend');
-  const reasonId = useId();
   const form = useCancelEntryForm(entry, onClose);
   useFocusAfterSend(form.isPending);
-  const errorId = form.reasonText ? `${reasonId}-error` : undefined;
   const handleOpenChange = (): void => {
     if (!form.isPending) onClose();
   };
@@ -57,22 +50,13 @@ export const CancelEntryDialog = ({ entry, onClose }: ICancelEntryDialogProps) =
               {form.problem}
             </Callout>
           ) : null}
-          <Field>
-            <FieldLabel className={styles.required} htmlFor={reasonId}>
-              {t('cancel.reason')}
-            </FieldLabel>
-            <Input
-              aria-required
-              aria-describedby={errorId}
-              aria-invalid={Boolean(form.reasonText)}
-              autoComplete="off"
-              disabled={form.isPending}
-              id={reasonId}
-              maxLength={JOURNAL_CANCEL_REASON_MAX_LENGTH}
-              {...form.reasonInput}
-            />
-            <FieldError id={errorId}>{form.reasonText}</FieldError>
-          </Field>
+          <ReasonField
+            error={form.reasonError}
+            isDisabled={form.isPending}
+            label={t('cancel.reason')}
+            maxLength={JOURNAL_CANCEL_REASON_MAX_LENGTH}
+            registration={form.reasonInput}
+          />
         </div>
         <DialogFooter className={styles.footer}>
           <Button disabled={form.isPending} onClick={onClose} type="button" variant="outline">

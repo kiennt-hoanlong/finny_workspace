@@ -96,7 +96,6 @@
     "note": "Resolution note",
     "notePlaceholder": "Enter the cause and how it was handled",
     "noteRequired": "No resolution note yet. Enter the cause and how it was handled",
-    "noteTooLong": "The resolution note takes at most {{max}} characters",
     "mark": "Mark as resolved",
     "recalculate": "Recalculate balances from the books",
     "hint": "Cause found and fixed with an entry: press Mark as resolved. Entries are right but the stored balance is wrong: press Recalculate balances from the books",

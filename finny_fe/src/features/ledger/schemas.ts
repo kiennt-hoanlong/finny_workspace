@@ -18,8 +18,11 @@ import type {
 
 /** `YYYY-MM-DD`. */
 const calendarDaySchema = z.iso.date();
-/** Dong: a whole number, never negative. The side of an amount is told apart from its size. */
-const dongSchema = z.number().int().nonnegative();
+/**
+ * Dong: a whole number, never negative. The side of an amount is told apart from its size. Zod's
+ * `.int()` stops at 2^53, which ten amounts of 15 digits add up past.
+ */
+const dongSchema = z.number().nonnegative().refine(Number.isInteger);
 /** An amount in a foreign currency, or a rate: a decimal string, so that no digit is lost. */
 const decimalSchema = z.string().regex(/^\d+(\.\d+)?$/);
 

@@ -51,7 +51,7 @@
     "failed": "Chưa hủy được bút toán",
     "done": "Đã hủy bút toán {{entryNumber}}"
   },
-  "reasonTooLong": "Lý do dài tối đa {{max}} ký tự. Hãy viết gọn lại",
+  "reason": "Lý do",
   "reverse": {
     "title": "Ghi đảo bút toán {{entryNumber}}",
     "description": "Finny lập bút toán đảo có Nợ và Có đổi cho nhau, cấp số mới và ghi sổ ngay. Bút toán {{entryNumber}} chuyển sang Đã bị đảo.",

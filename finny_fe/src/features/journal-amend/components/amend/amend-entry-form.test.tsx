@@ -6,7 +6,7 @@ import {
   EJournalEntryStatus,
   EJournalIssueSeverity,
 } from '@finny/shared';
-import { screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 
@@ -94,6 +94,24 @@ describe('AmendEntryForm', () => {
       'true',
     );
     expect(sent).toBe(0);
+  });
+
+  it('cuts a reason pasted past 1.000 characters, and sends none longer (MSG-CHUNG-20, 21)', async () => {
+    renderForm();
+    const reason = await screen.findByRole('textbox', { name: 'Lý do sửa' });
+
+    await userEvent.click(reason);
+    await userEvent.paste('a'.repeat(1200));
+
+    expect(
+      await screen.findByText('Lý do tối đa 1.000 ký tự, phần thừa đã bị cắt. Hãy kiểm tra lại'),
+    ).toBeVisible();
+    expect(reason).toHaveValue('a'.repeat(1000));
+
+    fireEvent.change(reason, { target: { value: 'a'.repeat(1001) } });
+    await userEvent.click(screen.getByRole('button', { name: 'Lưu' }));
+
+    expect(await screen.findByText('Lý do tối đa 1.000 ký tự. Hãy rút gọn')).toBeVisible();
   });
 
   it('sends the entry without its type and number, with the reason, then opens it again', async () => {

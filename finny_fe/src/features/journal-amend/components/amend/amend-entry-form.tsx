@@ -1,4 +1,4 @@
-import { useId, useState } from 'react';
+import { useState } from 'react';
 
 import { EJournalEntryAction, JOURNAL_AMEND_REASON_MAX_LENGTH } from '@finny/shared';
 import { useTranslation } from 'react-i18next';
@@ -11,10 +11,11 @@ import {
   toAttachmentFiles,
   toSavedEntryFormValues,
 } from '@/features/journal';
-import { Button, buttonVariants, Callout, Field, FieldError, FieldLabel, Input } from '@mindra-ui';
+import { Button, buttonVariants, Callout } from '@mindra-ui';
 
 import { CorrectionBlockedDialog } from '../correction-blocked-dialog';
 import { areFormBlockers } from '../correction-blocker-text';
+import { ReasonField } from '../reason-field';
 import { showOnScreen } from '../show-on-screen';
 import styles from './amend.module.css';
 import { useAmendEntryForm } from './use-amend-entry-form';
@@ -43,12 +44,10 @@ const LOCKED_FIELDS = ['documentTypeId', 'documentNumber'] as const;
 export const AmendEntryForm = ({ entry, check, lookups }: IAmendEntryFormProps) => {
   const { t } = useTranslation('journalAmend');
   const navigate = useNavigate();
-  const reasonId = useId();
   const [filledFrom] = useState(entry);
   const amend = useAmendEntryForm(filledFrom);
   const entryNumber = entry.entryNumber ?? '';
   const backTo = journalEntryPath(entry.id);
-  const reasonErrorId = amend.reasonText ? `${reasonId}-error` : undefined;
   const leave = (): void => {
     void navigate(backTo, { replace: true });
   };
@@ -81,21 +80,13 @@ export const AmendEntryForm = ({ entry, check, lookups }: IAmendEntryFormProps) 
         saveError={amend.saveError}
         submitIntent="amend"
         generalInfoExtra={
-          <Field className={styles.reason}>
-            <FieldLabel className={styles.required} htmlFor={reasonId}>
-              {t('amend.reason')}
-            </FieldLabel>
-            <Input
-              aria-required
-              aria-describedby={reasonErrorId}
-              aria-invalid={amend.reasonText ? true : undefined}
-              autoComplete="off"
-              id={reasonId}
-              maxLength={JOURNAL_AMEND_REASON_MAX_LENGTH}
-              {...amend.reasonInput}
-            />
-            <FieldError id={reasonErrorId}>{amend.reasonText}</FieldError>
-          </Field>
+          <ReasonField
+            className={styles.reason}
+            error={amend.reasonError}
+            label={t('amend.reason')}
+            maxLength={JOURNAL_AMEND_REASON_MAX_LENGTH}
+            registration={amend.reasonInput}
+          />
         }
         notice={
           amend.noticeText ? (
