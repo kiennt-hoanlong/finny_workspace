@@ -111,7 +111,12 @@ describe('the dialog "Đề xuất gộp", a picker only (FIN-03 TC-04 H16)', ()
   type TApp = ReturnType<typeof renderFin02App>;
   const WAYS_OUT: [string, (dialog: HTMLElement, app: TApp) => Promise<void>][] = [
     ['"Hủy"', async (dialog) => press('Hủy', dialog)],
-    ['Esc', async () => userEvent.keyboard('{Escape}')],
+    [
+      'Esc',
+      async () => {
+        await userEvent.keyboard('{Escape}');
+      },
+    ],
     [
       'Back',
       async (_dialog, { router }) => {
