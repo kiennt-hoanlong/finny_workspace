@@ -433,6 +433,39 @@ describe('Who confirms a payroll account request (e2e)', () => {
       expect(await statusOf(id)).toBe(EPayrollRequestStatus.Pending);
     });
 
+    it('gives a request at an inactive company to the HR head of its parent once its own is locked, and to nobody to decide, until it is active again (TASK-1334 E30, E31)', async () => {
+      await markAtMindra('CL', group.people.strategyHead);
+      const id = idOf(await send('qcHead', 'mindra'));
+      const setMindra = (status: ECompanyStatus) =>
+        app.prisma.company.update({ where: { id: group.mindra.id }, data: { status } });
+      const parentHead = await sessionOf('hrHead');
+      const director = await sessionOf('directorMindra');
+      expect(await waitingFor(parentHead)).toEqual([]);
+      await setStatus(group.people.strategyHead, UserStatus.LOCKED);
+      await setMindra(ECompanyStatus.Inactive);
+
+      expect(await waitingFor(parentHead)).toEqual([id]);
+      expect(await waitingFor(director)).toEqual([]);
+      expect(await open('hrHead', id)).toBe(200);
+      expect(await open('directorMindra', id)).toBe(403);
+      const refused = [
+        await checkApproval(parentHead, id),
+        await approve(parentHead, id),
+        await reject(parentHead, id),
+      ];
+      expect(refused.map(({ code }) => code)).toEqual([
+        EApiErrorCode.CompanyInactive,
+        EApiErrorCode.CompanyInactive,
+        EApiErrorCode.CompanyInactive,
+      ]);
+      expect(await statusOf(id)).toBe(EPayrollRequestStatus.Pending);
+
+      await setMindra(ECompanyStatus.Active);
+      expect(await waitingFor(parentHead)).toEqual([id]);
+      expect(await waitingFor(director)).toEqual([]);
+      expect((await approve(parentHead, id)).status).toBe(204);
+    });
+
     it('E48, R57 takes a reason of 1.000 characters to reject, and refuses one of 1.001', async () => {
       const id = idOf(await send('chiefAccountant'));
       const hr = await sessionOf('hrHead');

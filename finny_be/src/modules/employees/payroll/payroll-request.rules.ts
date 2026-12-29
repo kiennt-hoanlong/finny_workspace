@@ -27,6 +27,11 @@ export interface IConfirmerFacts {
   /** Active companies of the group. */
   companies: readonly IGroupCompany[];
   /**
+   * The parent of each company, active or not: only read to find the parent of the record's
+   * company while that one is inactive.
+   */
+  parentIds: Partial<Record<string, string | null>>;
+  /**
    * The valid HR head of each company, by company id: the head of its marked department in use,
    * with a working record there and an active account (QT-17 d, h; QT-44.5 a, c).
    */
@@ -70,6 +75,24 @@ const orderDirectorCompanies = ({ recordCompanyId, companies }: IConfirmerFacts)
 };
 
 /**
+ * The parent of the record's company, whose HR head comes first of the substitutes (QT-44.5 d). A
+ * record at an inactive company keeps the substitute it would have were the company active, so its
+ * request already waits with who decides it later; its parent counts only while active (QT-16.2).
+ */
+const findParentId = ({
+  recordCompanyId,
+  companies,
+  parentIds,
+}: IConfirmerFacts): string | null => {
+  const recordCompany = companies.find((company) => company.id === recordCompanyId);
+  if (recordCompany) {
+    return recordCompany.parentId;
+  }
+  const parentId = parentIds[recordCompanyId] ?? null;
+  return companies.some((company) => company.id === parentId) ? parentId : null;
+};
+
+/**
  * Bảng 3.2, QT-44.5 a to f, h: who confirms, by the facts of this moment. The HR head of the
  * record's company; its director when the record is that HR head's own. When nobody valid holds
  * that role (QT-44.5 d): the HR head of the parent company unless the record is theirs, then the
@@ -77,7 +100,7 @@ const orderDirectorCompanies = ({ recordCompanyId, companies }: IConfirmerFacts)
  * out (QT-44.5 h) the usual role is named with nobody to hold it: the request waits.
  */
 export const chooseConfirmer = (facts: IConfirmerFacts): IConfirmerChoice => {
-  const { recordCompanyId, companies, hrHeads } = facts;
+  const { recordCompanyId, hrHeads } = facts;
   const ownHead = hrHeads[recordCompanyId];
   if (ownHead !== undefined && mayConfirm(ownHead, facts)) {
     return { role: EPayrollConfirmerRole.HrHead, companyId: recordCompanyId, userIds: [ownHead] };
@@ -86,7 +109,7 @@ export const chooseConfirmer = (facts: IConfirmerFacts): IConfirmerChoice => {
   if (ownHead !== undefined && directorsOf(recordCompanyId, facts).length > 0) {
     return { role: Ceo, companyId: recordCompanyId, userIds: directorsOf(recordCompanyId, facts) };
   }
-  const parentId = companies.find((company) => company.id === recordCompanyId)?.parentId ?? null;
+  const parentId = findParentId(facts);
   const parentHead = parentId === null ? undefined : hrHeads[parentId];
   if (parentId !== null && parentHead !== undefined && mayConfirm(parentHead, facts)) {
     return { role: HrHead, companyId: parentId, userIds: [parentHead] };
