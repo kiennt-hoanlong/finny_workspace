@@ -141,24 +141,39 @@ export const formatCodeChangeApprovers = (
   });
 };
 
-/** Why "Gửi duyệt" failed, when no box of the send dialog explains it (UC 4.10 3c). */
-export const getCodeChangeSendErrorText = (error: unknown, t: TTranslate): string => {
+/** MSG-CHUNG-08 (UC 4.10 4f, issue #119): nobody writes for a company while it is inactive. */
+export const formatCompanyInactive = (company: string, t: TTranslate): string =>
+  t('company.inactiveNotice', { ns: 'common', company });
+
+/**
+ * Why "Gửi duyệt" failed, when no box of the send dialog explains it (UC 4.10 3c). `company` is the
+ * name of the working company, which the request would belong to.
+ */
+export const getCodeChangeSendErrorText = (
+  error: unknown,
+  company: string,
+  t: TTranslate,
+): string => {
   if (hasErrorCode(error, EApiErrorCode.PartnerCodeChangePending)) {
     return t('codeChange.dialog.error.pending');
   }
   if (hasErrorCode(error, EApiErrorCode.PartnerMerged)) return t('codeChange.dialog.error.merged');
   if (hasErrorCode(error, EApiErrorCode.CompanyInactive)) {
-    return t('codeChange.notice.companyInactive');
+    return formatCompanyInactive(company, t);
   }
   return t(getErrorTextKey(error), { ns: 'common' });
 };
 
 /**
- * Why a withdrawal, an approval or a rejection failed (UC 4.10 4f for an inactive company). The
+ * Why a withdrawal, an approval or a rejection failed. `company` is the name of the request's. The
  * last approval fails with `PARTNER_CODE_TAKEN` when another partner took the new code while the
  * request waited; the request still waits, and only a rejection closes it.
  */
-export const getCodeChangeCommandErrorText = (error: unknown, t: TTranslate): string => {
+export const getCodeChangeCommandErrorText = (
+  error: unknown,
+  company: string,
+  t: TTranslate,
+): string => {
   if (hasErrorCode(error, EApiErrorCode.PartnerCodeChangeDecided)) {
     return t('codeChange.notice.decided');
   }
@@ -166,7 +181,7 @@ export const getCodeChangeCommandErrorText = (error: unknown, t: TTranslate): st
     return t('codeChange.notice.codeTaken');
   }
   if (hasErrorCode(error, EApiErrorCode.CompanyInactive)) {
-    return t('codeChange.notice.companyInactive');
+    return formatCompanyInactive(company, t);
   }
   return t(getErrorTextKey(error), { ns: 'common' });
 };

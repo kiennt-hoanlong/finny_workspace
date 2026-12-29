@@ -15,9 +15,10 @@ import type { TPartnerCodeChangeStepRole } from '@finny/shared';
 /**
  * What a viewer does on the page of a request (design 4.10): its sender withdraws it, and the
  * approver whose turn it is approves or rejects the step. The page keeps the outcomes, because
- * the dialog and the card that send a command are gone once it is carried out.
+ * the dialog and the card that send a command are gone once it is carried out. `readAt` is when the
+ * request on the page was read, `null` when the last try to read it failed.
  */
-export const usePartnerCodeChangeCommands = (changeId: string) => {
+export const usePartnerCodeChangeCommands = (changeId: string, readAt: number | null) => {
   const withdrawal = useWithdrawPartnerCodeChangeMutation();
   const approval = useApprovePartnerCodeChangeMutation();
   const rejection = useRejectPartnerCodeChangeMutation();
@@ -52,6 +53,16 @@ export const usePartnerCodeChangeCommands = (changeId: string) => {
     rejection.mutate({ id: changeId, input: { role, reason } });
   };
 
+  /** The failure for the page to explain. The dialog explains a failed withdrawal while open. */
+  const failed = [approval, rejection, ...(isWithdrawalOpen ? [] : [withdrawal])].find(
+    ({ error }) => error !== null,
+  );
+  const isAnsweredByRead =
+    failed !== undefined &&
+    readAt !== null &&
+    readAt >= failed.submittedAt &&
+    hasErrorCode(failed.error, EApiErrorCode.CompanyInactive);
+
   return {
     withdrawal: {
       isOpen: isWithdrawalOpen,
@@ -67,8 +78,11 @@ export const usePartnerCodeChangeCommands = (changeId: string) => {
       approve,
       reject,
     },
-    /** A failure for the page to explain. The dialog explains a failed withdrawal while open. */
-    error: approval.error ?? rejection.error ?? (isWithdrawalOpen ? null : withdrawal.error),
+    /**
+     * Without the refusal of an inactive company once the request was read after the command: the
+     * request itself then says whether its company is inactive.
+     */
+    error: failed && !isAnsweredByRead ? failed.error : null,
     /**
      * The request once the caller approved its last step: it names the companies whose MISA
      * needs the new code too. Gone when the page is left, so the reminder shows once (QT-25 d).

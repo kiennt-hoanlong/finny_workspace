@@ -5,6 +5,8 @@ import type { EPendingApprovalKind, TPendingApprovalKind } from './config';
 export interface IApprovalCompany {
   id: string;
   name: string;
+  /** While it is not, its requests wait and nobody decides them (FIN-01 QT-16.2). */
+  isActive: boolean;
 }
 
 interface IPendingApprovalBase {

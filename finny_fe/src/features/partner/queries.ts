@@ -209,6 +209,8 @@ export const partnerCodeChangeDetailOptions = (id: string) =>
   queryOptions({
     queryKey: partnerCodeChangeKeys.detail(id),
     queryFn: async () => getPartnerCodeChangeById(id),
+    // Others decide it, and its company stops and starts: opened again, it shows as it stands.
+    staleTime: 0,
   });
 
 export const partnerCodeChangePreviewOptions = queryOptions({

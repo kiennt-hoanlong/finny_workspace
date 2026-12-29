@@ -125,6 +125,19 @@ const toFallbackOrder = (companies: (ICodeChangeCompany & { isRoot: boolean })[]
     .sort((first, second) => Number(second.isRoot) - Number(first.isRoot))
     .map(({ id }) => id);
 
+/** A request as `viewerId` sees it: its steps, and what they may do to it now. */
+const presentCodeChange = (
+  row: TCodeChangeRow,
+  viewerId: string,
+  { deciders, companyOf }: IDecidersContext,
+): IPartnerCodeChangeView => {
+  const facts = toCodeChangeFacts(row);
+  const steps = resolveCodeChangeSteps(facts, deciders);
+  const isCompanyActive = row.approverCompany.status === ECompanyStatus.Active;
+  const rights = findCodeChangeViewerRights(facts, steps, viewerId, deciders, isCompanyActive);
+  return toCodeChangeView(row, steps, rights, companyOf);
+};
+
 /**
  * UC 4.10: code change requests. Anyone signed in reads one (QT-24.2 f); sending one for a partner
  * at the working company needs the Update cell, which the controller checks. The steps are decided
@@ -157,25 +170,27 @@ export class PartnerCodeChangesService {
   }
 
   /**
-   * "Đề nghị chờ tôi duyệt" (FIN-01 QT-44.7 f): the requests whose waiting step the caller may
-   * decide now, oldest first. Opening one needs no cell of the matrix (QT-24.2 f); a request of
-   * an inactive company waits without anyone deciding it (QT-24.2 g).
+   * "Đề nghị chờ tôi duyệt" (FIN-01 QT-44.7 f): the requests whose waiting step is the caller's to
+   * decide, oldest first. Opening one needs no cell of the matrix (QT-24.2 f). A request of an
+   * inactive company stays with whose turn it is, though nobody decides it until the company is
+   * active again (QT-24.2 g): the row then says so, with the rights its own page gives.
    */
   async findWaitingFor(viewer: IAuthUser): Promise<IPartnerCodeChangeView[]> {
     const rows = await this.prisma.partnerCodeChange.findMany({
-      where: { status: Pending, approverCompany: { status: ECompanyStatus.Active } },
+      where: { status: Pending },
       select: CODE_CHANGE_SELECT,
       orderBy: { submittedAt: 'asc' },
     });
     const context = await this.loadDeciders(this.prisma);
-    return rows.flatMap((row) => {
-      const facts = toCodeChangeFacts(row);
-      const steps = resolveCodeChangeSteps(facts, context.deciders);
-      const rights = findCodeChangeViewerRights(facts, steps, viewer.id, context.deciders, true);
-      return rights.decidableRole === null
-        ? []
-        : [toCodeChangeView(row, steps, rights, context.companyOf)];
-    });
+    return rows
+      .filter((row) => {
+        const facts = toCodeChangeFacts(row);
+        const steps = resolveCodeChangeSteps(facts, context.deciders);
+        // Whose turn it is, as if the company were active.
+        const turn = findCodeChangeViewerRights(facts, steps, viewer.id, context.deciders, true);
+        return turn.decidableRole !== null;
+      })
+      .map((row) => presentCodeChange(row, viewer.id, context));
   }
 
   /** The partner's request that waits, or `null` (UC 4.10 3c). */
@@ -530,18 +545,7 @@ export class PartnerCodeChangesService {
   }
 
   private async present(row: TCodeChangeRow, viewer: IAuthUser): Promise<IPartnerCodeChangeView> {
-    const context = await this.loadDeciders(this.prisma);
-    const facts = toCodeChangeFacts(row);
-    const steps = resolveCodeChangeSteps(facts, context.deciders);
-    const isCompanyActive = row.approverCompany.status === ECompanyStatus.Active;
-    const viewerRights = findCodeChangeViewerRights(
-      facts,
-      steps,
-      viewer.id,
-      context.deciders,
-      isCompanyActive,
-    );
-    return toCodeChangeView(row, steps, viewerRights, context.companyOf);
+    return presentCodeChange(row, viewer.id, await this.loadDeciders(this.prisma));
   }
 
   /** Every company, and every active holder of the roles of the steps: a handful of rows. */

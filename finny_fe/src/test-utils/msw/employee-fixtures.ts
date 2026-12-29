@@ -86,7 +86,12 @@ export const payrollRequestRowFixture: IPayrollRequestRow = {
 export const pendingApprovalFixture: IPendingApprovalRow = {
   id: 'req-1',
   kind: EPayrollRequestKind.Change,
-  company: { id: 'b1f2c3d4-0000-4000-8000-0000000000a2', code: 'MDR', name: 'Mindra' },
+  company: {
+    id: 'b1f2c3d4-0000-4000-8000-0000000000a2',
+    code: 'MDR',
+    name: 'Mindra',
+    isActive: true,
+  },
   employee: { id: employeeDetailFixture.id, code: 'NV012', name: 'Đặng Thu Trang' },
   submittedBy: 'Đặng Thu Trang',
   submittedAt: '2027-01-11T02:00:00.000Z',
