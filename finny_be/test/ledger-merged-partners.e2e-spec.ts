@@ -356,6 +356,52 @@ describe('QT-37: merged partners in the books, by what was locked at the merge',
     expect(await readBalances(hoanLong, january)).toEqual(ofJanuary);
   });
 
+  it('goes by the suggestion each merge leaves, and without one shows the partner kept', async () => {
+    const { december } = hoanLong;
+    const { dt00125, dt00131, dt00141 } = customers;
+    const other = await addCustomer('DT00142', 'Minh An cũ');
+    await sell(hoanLong, '2026-12-10', dt00141, 2);
+    await sell(hoanLong, '2026-12-11', other, 3);
+    await lock(hoanLong, december);
+
+    await mergeThroughSuggestion(app, dt00131, dt00141);
+    await mergeThroughSuggestion(app, dt00125, dt00131);
+    const into = (code: string) => ({ mergedInto: { code } });
+    expect(
+      await app.prisma.partner.findMany({
+        where: { id: { in: [dt00131.id, dt00141.id] } },
+        select: { mergedInto: { select: { code: true } } },
+      }),
+    ).toEqual([into('DT00125'), into('DT00125')]);
+    expect(
+      await app.prisma.partnerMergeSuggestion.findMany({
+        where: { status: 'MERGED' },
+        select: { firstPartnerId: true, keptPartnerId: true, decidedAt: true },
+        orderBy: { decidedAt: 'asc' },
+      }),
+    ).toEqual([
+      {
+        firstPartnerId: dt00141.id,
+        keptPartnerId: dt00131.id,
+        decidedAt: expect.any(Date) as Date,
+      },
+      {
+        firstPartnerId: dt00131.id,
+        keptPartnerId: dt00125.id,
+        decidedAt: expect.any(Date) as Date,
+      },
+    ]);
+
+    await app.prisma.partner.update({
+      where: { id: other.id },
+      data: { status: 'MERGED', mergedIntoId: dt00125.id },
+    });
+    expect((await readBalances(hoanLong, december)).parties).toEqual({
+      DT00125: [0, 0, 3, 0, 3, 0],
+      DT00141: [0, 0, 2, 0, 2, 0],
+    });
+  });
+
   it('goes by the locks of each company', async () => {
     const mindra = await openCompany(await createCompany(app));
     const { dt00125, dt00131 } = customers;

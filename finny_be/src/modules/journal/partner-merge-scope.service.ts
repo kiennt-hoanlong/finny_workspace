@@ -2,7 +2,11 @@ import { ELedgerPartnerScope, EPartnerMergeSuggestionStatus, ICodedRef } from '@
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { toDateColumn } from '../../database/date-column';
-import { composeCountedPartnerOf, IPartnerMergeFacts } from './partner-merge-scope.rules';
+import {
+  composeCountedPartnerOf,
+  IPartnerMergeFacts,
+  IPartnerMergeStep,
+} from './partner-merge-scope.rules';
 
 type TTx = Prisma.TransactionClient;
 
@@ -22,30 +26,27 @@ export interface ICountedPartners {
   membersOf: (partnerId: string) => string[];
 }
 
-const PARTNER_SELECT = {
-  id: true,
-  code: true,
-  name: true,
-  mergedIntoId: true,
-} satisfies Prisma.PartnerSelect;
-
-type TPartnerRow = Prisma.PartnerGetPayload<{ select: typeof PARTNER_SELECT }>;
+const PARTNER_SELECT = { id: true, code: true, name: true } satisfies Prisma.PartnerSelect;
 
 const toCountedPartners = (
-  partners: readonly TPartnerRow[],
+  partners: readonly ICodedRef[],
   countedIdOf: (partnerId: string) => string,
 ): ICountedPartners => {
   const refOf = new Map(partners.map(({ id, code, name }) => [id, { id, code, name }]));
   return {
     countedOf: (partnerId) => refOf.get(countedIdOf(partnerId)) ?? null,
-    membersOf: (partnerId) =>
-      partners.filter(({ id }) => countedIdOf(id) === partnerId).map(({ id }) => id),
+    membersOf: (partnerId) => [...refOf.keys()].filter((id) => countedIdOf(id) === partnerId),
   };
 };
 
 /**
  * Where the books show the postings of a merged partner (QT-37). A merge never touches a line that
  * is posted: each view asks here, for its own days, which partner the line counts for.
+ *
+ * What was merged when is read from the MERGED suggestions: confirming one writes it, with
+ * `decidedAt`, in the transaction that merges. `mergedIntoId` cannot tell, a later merge points it
+ * on to the last partner kept. Whatever else comes to merge partners has to leave such a record
+ * too: a merge without one counts in every view, one of locked periods included.
  */
 @Injectable()
 export class PartnerMergeScopeService {
@@ -57,41 +58,58 @@ export class PartnerMergeScopeService {
   ): Promise<ICountedPartners> {
     const asked = await tx.partner.findMany({
       where: { id: { in: [...new Set(partnerIds)] } },
-      select: PARTNER_SELECT,
+      select: { ...PARTNER_SELECT, mergedIntoId: true },
     });
     if (view.partnerScope === ELedgerPartnerScope.OriginalOnly) {
       return toCountedPartners(asked, (id) => id);
     }
-    // `mergedIntoId` always names the last partner kept, so one step finds all of them.
-    const lastKeptIds = asked.map(({ id, mergedIntoId }) => mergedIntoId ?? id);
-    const partners = await tx.partner.findMany({
-      where: { OR: [{ id: { in: lastKeptIds } }, { mergedIntoId: { in: lastKeptIds } }] },
-      select: PARTNER_SELECT,
+    // `mergedIntoId` always names the last partner kept, so one step finds all of them. One list to
+    // a query: Prisma splits a long one, but not two, and a table may name every partner.
+    const lastKeptIds = new Set(asked.map(({ id, mergedIntoId }) => mergedIntoId ?? id));
+    const merged = await tx.partner.findMany({
+      where: { mergedIntoId: { in: [...lastKeptIds] } },
+      select: { ...PARTNER_SELECT, mergedInto: { select: PARTNER_SELECT } },
     });
-    const mergedIds = partners
-      .filter(({ mergedIntoId }) => mergedIntoId !== null)
-      .map(({ id }) => id);
-    if (mergedIds.length === 0) {
-      return toCountedPartners(partners, (id) => id);
+    if (merged.length === 0) {
+      return toCountedPartners(asked, (id) => id);
     }
+    const kept = merged.flatMap(({ mergedInto }) => mergedInto ?? []);
+    const mergesNow = merged.flatMap(({ id, mergedInto }) =>
+      mergedInto ? { mergedId: id, keptId: mergedInto.id, at: null } : [],
+    );
     return toCountedPartners(
-      partners,
-      composeCountedPartnerOf(await this.readFacts(tx, view, mergedIds)),
+      [...asked, ...merged, ...kept],
+      composeCountedPartnerOf(await this.readFacts(tx, view, mergesNow)),
     );
   }
 
+  /** `mergesNow`: who each merged partner stands under today, for a merge without a record. */
   private async readFacts(
     tx: TTx,
     { companyId, from, to }: IPartnerMergeView,
-    mergedIds: string[],
+    mergesNow: readonly IPartnerMergeStep[],
   ): Promise<IPartnerMergeFacts> {
-    const merges = await tx.partnerMergeSuggestion.findMany({
+    const records = await tx.partnerMergeSuggestion.findMany({
       where: {
         status: EPartnerMergeSuggestionStatus.Merged,
-        OR: [{ firstPartnerId: { in: mergedIds } }, { secondPartnerId: { in: mergedIds } }],
+        // Whoever one of them was merged into is one of them.
+        keptPartnerId: {
+          in: [...new Set(mergesNow.flatMap(({ mergedId, keptId }) => [mergedId, keptId]))],
+        },
       },
       select: { firstPartnerId: true, secondPartnerId: true, keptPartnerId: true, decidedAt: true },
     });
+    const recorded = records.flatMap(
+      ({ firstPartnerId, secondPartnerId, keptPartnerId, decidedAt }) =>
+        keptPartnerId === null
+          ? []
+          : {
+              mergedId: keptPartnerId === firstPartnerId ? secondPartnerId : firstPartnerId,
+              keptId: keptPartnerId,
+              at: decidedAt,
+            },
+    );
+    const recordedIds = new Set(recorded.map(({ mergedId }) => mergedId));
     const periods = await tx.accountingPeriod.findMany({
       where: {
         companyId,
@@ -103,16 +121,7 @@ export class PartnerMergeScopeService {
       select: { id: true, lockEvents: { select: { action: true, occurredAt: true } } },
     });
     return {
-      steps: merges.flatMap(({ firstPartnerId, secondPartnerId, keptPartnerId, decidedAt }) =>
-        // A merge always has both (CHECK constraint).
-        keptPartnerId === null || decidedAt === null
-          ? []
-          : {
-              mergedId: keptPartnerId === firstPartnerId ? secondPartnerId : firstPartnerId,
-              keptId: keptPartnerId,
-              at: decidedAt,
-            },
-      ),
+      steps: [...recorded, ...mergesNow.filter(({ mergedId }) => !recordedIds.has(mergedId))],
       periodIds: periods.map(({ id }) => id),
       lockChanges: periods.flatMap(({ id, lockEvents }) =>
         lockEvents.map(({ action, occurredAt }) => ({ periodId: id, action, at: occurredAt })),

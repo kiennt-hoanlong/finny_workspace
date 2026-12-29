@@ -67,7 +67,7 @@ describe('composeCountedPartnerOf (QT-37, FIN-03 QT-13.4 b)', () => {
       [DECEMBER_LOCKED, change(Reopen, DECEMBER, '2027-01-11')],
       'DT00125',
     ],
-    ['the same period at a company that had not locked it', [DECEMBER], [], 'DT00125'],
+    ['a period without a history: its company had not locked it', [DECEMBER], [], 'DT00125'],
     [
       'a locked period given a new hash before the merge',
       [DECEMBER],
@@ -81,6 +81,16 @@ describe('composeCountedPartnerOf (QT-37, FIN-03 QT-13.4 b)', () => {
     expect(countedOf('DT00131')).toBe(expected);
     expect(countedOf('DT00125')).toBe('DT00125');
     expect(countedOf('DT00200')).toBe('DT00200');
+  });
+
+  it('counts a merge that nothing says the time of, in a locked period too', () => {
+    const countedOf = composeCountedPartnerOf({
+      steps: [{ ...MERGE, at: null }, merge('DT00141', 'DT00131', '2027-01-12')],
+      periodIds: [DECEMBER],
+      lockChanges: [DECEMBER_LOCKED],
+    });
+
+    expect(['DT00141', 'DT00131'].map(countedOf)).toEqual(['DT00125', 'DT00125']);
   });
 
   describe('merges that follow one another (FIN-03 QT-13.5)', () => {

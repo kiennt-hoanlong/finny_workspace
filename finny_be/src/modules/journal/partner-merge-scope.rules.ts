@@ -4,7 +4,8 @@ import { EPeriodLockAction } from '@finny/shared';
 export interface IPartnerMergeStep {
   mergedId: string;
   keptId: string;
-  at: Date;
+  /** `null`: nothing says when, so the merge counts in every view. */
+  at: Date | null;
 }
 
 /** A line of the lock history of a period (FIN-02 QT-21). */
@@ -18,7 +19,10 @@ export interface IPartnerMergeFacts {
   steps: readonly IPartnerMergeStep[];
   /** The periods of the view, all of one company: each company locks its own. */
   periodIds: readonly string[];
-  /** The history of those periods, in any order. */
+  /**
+   * The history of those periods, in any order. Locking a period always writes a line of it, so a
+   * period without any was open at every merge, whatever its status says.
+   */
   lockChanges: readonly IPeriodLockChange[];
 }
 
@@ -51,7 +55,10 @@ export const composeCountedPartnerOf = ({
   };
 
   const stepOf = new Map(
-    steps.map((step) => [step.mergedId, { ...step, counts: !wasAllLocked(step.at) }]),
+    steps.map(({ mergedId, keptId, at }) => [
+      mergedId,
+      { keptId, counts: at === null || !wasAllLocked(at) },
+    ]),
   );
   return (partnerId) => {
     let countedId = partnerId;

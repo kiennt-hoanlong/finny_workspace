@@ -50,7 +50,6 @@ import {
   partyBalancesSchema,
   trialBalanceSchema,
 } from './support/ledger-schemas';
-import { mergeThroughSuggestion } from './support/merge';
 import { mentionsSchema } from './support/schemas';
 
 const { View, Create, Update, Delete, Post, AmendPosted } = EPermissionAction;
@@ -766,7 +765,10 @@ describe('Ledger books (e2e)', () => {
       await postExample();
       const { songHong, minhAn } = books.partners;
       const { payable } = books.accounts;
-      await mergeThroughSuggestion(app, songHong, minhAn);
+      await app.prisma.partner.update({
+        where: { id: minhAn.id },
+        data: { status: 'MERGED', mergedIntoId: songHong.id },
+      });
 
       const merged = await readLedger(payable.id, `${JANUARY}&partnerId=${minhAn.id}`);
       expect(merged.party?.id).toBe(songHong.id);
