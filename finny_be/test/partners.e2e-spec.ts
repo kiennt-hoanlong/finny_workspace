@@ -193,6 +193,7 @@ describe('partner directory', () => {
       ['an ID number with a dash', { identityNo: '0010-8501' }],
       ['an ID number that is too long', { identityNo: '1'.repeat(21) }],
       ['a tax code that is too long', { taxCode: '1'.repeat(21) }],
+      ['an email that is too long', { email: `${'k'.repeat(246)}@congty.vn` }],
       ['a null foreign flag', { isForeign: null }],
       ['a blank name', { name: '   ' }],
       ['a null kind', { kind: null }],
@@ -209,6 +210,14 @@ describe('partner directory', () => {
 
       expect(reply.status).toBe(400);
       expect(reply.code).toBe(EApiErrorCode.ValidationFailed);
+    });
+
+    it('keeps an email of 255 characters, more than an account takes (table 4.2, field 12)', async () => {
+      const email = `${'k'.repeat(245)}@congty.vn`;
+
+      const partner = await createPartner({ code: 'NCC0001', name: 'An Phát', email });
+
+      expect(partner.email).toBe(email);
     });
 
     it('tells whether a partner carries a code, or has carried it (QT-01)', async () => {

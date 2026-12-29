@@ -1,4 +1,8 @@
-import { EPartnerKind, PARTNER_TAX_CODE_MAX_LENGTH } from '@finny/shared';
+import {
+  EPartnerKind,
+  PARTNER_IDENTITY_NO_MAX_LENGTH,
+  PARTNER_TAX_CODE_MAX_LENGTH,
+} from '@finny/shared';
 import { useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 
@@ -48,7 +52,6 @@ export const PartnerTaxFields = ({
         {...taxCode}
         {...form.register('taxCode')}
       />
-      {/* Spaces are left out of the number, so the box takes more than its 20 characters. */}
       {kind === EPartnerKind.Individual ? (
         <PartnerTextField
           autoComplete="off"
@@ -56,6 +59,7 @@ export const PartnerTaxFields = ({
           hint={identityNoHint}
           id={`${id}-identity-no`}
           label={t('field.identityNo')}
+          maxLength={PARTNER_IDENTITY_NO_MAX_LENGTH}
           placeholder={identityNoPlaceholder}
           {...identityNo}
           {...form.register('identityNo')}

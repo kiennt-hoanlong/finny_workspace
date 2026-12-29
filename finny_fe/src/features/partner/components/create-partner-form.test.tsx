@@ -522,7 +522,11 @@ describe('CreatePartnerForm', () => {
     renderWithProviders(<CreatePartnerForm />);
     const code = screen.getByLabelText('Partner code');
     expect(code).not.toBeRequired();
-    expect(code).toHaveAttribute('placeholder', 'Leave empty to have one assigned');
+    expect(code).toHaveAttribute(
+      'placeholder',
+      'Leave empty to have one assigned, or type the code used in MISA',
+    );
+    expect(code).toHaveAccessibleDescription('Up to 30 characters');
 
     await fillSupplier({ code: '' });
     await save();
@@ -555,17 +559,45 @@ describe('CreatePartnerForm', () => {
     expect(requests.bodies[0]).toMatchObject({ code: cut });
   });
 
-  it('refuses a code with a character no code may have (5d)', async () => {
+  it('takes no character typed that no code may have, and refuses one pasted in (5d)', async () => {
     const requests = answerPartners();
     renderWithProviders(<CreatePartnerForm />);
+    const code = screen.getByLabelText('Partner code');
 
-    await fillSupplier({ code: 'NCC 01' });
+    await userEvent.type(code, 'NCC đ-0/1');
+    expect(code).toHaveValue('NCC-01');
+    await userEvent.clear(code);
+    await userEvent.paste('NCC 01');
+    await fillSupplier({ code: '' });
     await save();
 
     expect(await screen.findByText(CODE_FORMAT)).toBeInTheDocument();
-    expect(screen.getByLabelText('Partner code')).toHaveFocus();
+    expect(code).toHaveValue('NCC 01');
+    expect(code).toHaveFocus();
     expect(requests).toEqual({ searches: [], bodies: [] });
   });
+
+  it.each([
+    { label: 'Email', box: 'Email', max: 255 },
+    { label: 'Số giấy tờ', box: 'ID number', max: 20 },
+  ])(
+    'cuts a paste over the $max characters of "$label", and says so (MSG-CHUNG-20)',
+    async ({ box, max }) => {
+      renderWithProviders(<CreatePartnerForm />);
+      await chooseKind('Individual');
+      const field = screen.getByLabelText(box);
+
+      await userEvent.click(field);
+      await userEvent.paste('1'.repeat(max + 1));
+
+      expect(field).toHaveValue('1'.repeat(max));
+      expect(
+        await screen.findByText(
+          `${box} takes at most ${max} characters, the rest was cut off. Please check it`,
+        ),
+      ).toBeInTheDocument();
+    },
+  );
 
   it.each([
     { taxCode: '', sent: null },

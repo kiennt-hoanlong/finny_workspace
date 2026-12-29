@@ -29,8 +29,8 @@ export const QuickAddPartnerFields = ({ form }: IQuickAddPartnerFieldsProps) => 
   return (
     <>
       <PartnerCodeField
+        isShort
         form={form}
-        hasHint={false}
         id={`${id}-code`}
         {...getFieldState('code', PARTNER_CODE_MAX_LENGTH)}
       />

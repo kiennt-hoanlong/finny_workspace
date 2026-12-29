@@ -93,7 +93,9 @@ describe('EditPartnerForm', () => {
     const code = screen.getByLabelText('Partner code');
     expect(code).toHaveValue('NCC0001');
     expect(code).toBeDisabled();
-    expect(code).toHaveAccessibleDescription('The code changes only through "Change code"');
+    expect(code).toHaveAccessibleDescription(
+      'To change the code, use "Change code" on the partner page',
+    );
     expect(screen.getByLabelText('Partner name')).toHaveValue('An Phat Paper Co., Ltd');
     expect(screen.getByRole('combobox', { name: 'Partner type' })).toHaveTextContent(
       'Organization',

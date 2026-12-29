@@ -73,6 +73,8 @@ export const PARTNER_TAX_CODE_MAX_LENGTH = 20;
 /** Số giấy tờ (table 4.2, field 16): a citizen ID card has 12 digits, a passport fewer. */
 export const PARTNER_IDENTITY_NO_MAX_LENGTH = 20;
 export const PARTNER_ADDRESS_MAX_LENGTH = 500;
+/** Table 4.2, field 12. The address of an account takes one character less (`EMAIL_MAX_LENGTH`). */
+export const PARTNER_EMAIL_MAX_LENGTH = 255;
 export const PARTNER_PHONE_MAX_LENGTH = 30;
 export const PARTNER_CONTACT_NAME_MAX_LENGTH = 200;
 /** Longest default credit term, in days. Table 4.2 asks only for a whole number from 0: a guard of ours. */

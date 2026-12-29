@@ -6,6 +6,7 @@ import {
   PARTNER_CODE_MAX_LENGTH,
   PARTNER_CONTACT_NAME_MAX_LENGTH,
   PARTNER_CREDIT_DAYS_MAX,
+  PARTNER_EMAIL_MAX_LENGTH,
   PARTNER_NAME_MAX_LENGTH,
   PARTNER_PHONE_MAX_LENGTH,
   PARTNER_SHORT_NAME_MAX_LENGTH,
@@ -117,6 +118,7 @@ export const PartnerFormFields = ({ form, isCodeLocked }: IPartnerFormFieldsProp
         id={`${id}-email`}
         inputMode="email"
         label={t('field.email')}
+        maxLength={PARTNER_EMAIL_MAX_LENGTH}
         placeholder={t('form.emailPlaceholder')}
         type="email"
         {...getFieldState('email')}

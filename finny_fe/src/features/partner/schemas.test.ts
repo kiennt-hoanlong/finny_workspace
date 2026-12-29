@@ -199,6 +199,16 @@ describe('partnerFormSchema', () => {
     });
   });
 
+  it('takes an email of 255 characters, and no longer one (table 4.2, field 12)', () => {
+    const emailOf = (length: number): string =>
+      `${'k'.repeat(length - '@congty.vn'.length)}@congty.vn`;
+
+    expect(partnerFormSchema.parse({ ...VALUES, email: emailOf(255) }).email).toHaveLength(255);
+    expect(getMessages({ ...VALUES, email: emailOf(256) })).toEqual({
+      email: 'partner:form.error.tooLong',
+    });
+  });
+
   it('keeps the ID number of an individual in stored form, and none of an organization', () => {
     const individual = { ...VALUES, kind: EPartnerKind.Individual };
     expect(

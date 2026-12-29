@@ -38,6 +38,7 @@ import {
   PARTNER_CONTACT_NAME_MAX_LENGTH,
   PARTNER_CREDIT_DAYS_MAX,
   PARTNER_CREDIT_LIMIT_PATTERN,
+  PARTNER_EMAIL_MAX_LENGTH,
   PARTNER_GROUP_CODE_MAX_LENGTH,
   PARTNER_GROUP_NAME_MAX_LENGTH,
   PARTNER_IDENTITY_NO_MAX_LENGTH,
@@ -652,6 +653,7 @@ const composePartnerFormSchema = (masks: IPartnerFormMasks) =>
       email: z
         .string()
         .trim()
+        .max(PARTNER_EMAIL_MAX_LENGTH, { error: TOO_LONG })
         .refine((value) => value === '' || z.email().safeParse(value).success, {
           error: 'common:validation.email',
         })
