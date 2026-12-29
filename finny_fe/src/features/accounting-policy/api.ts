@@ -24,6 +24,7 @@ import type {
   IRegulationOption,
   IRegulationQuery,
   IUpdatePolicyChoiceInput,
+  IUpdateRegulationInput,
   IUploadedStoredFile,
 } from '@finny/shared';
 
@@ -76,12 +77,24 @@ export const updateRegulation = async ({
   input,
 }: {
   id: string;
-  input: IRegulationInput;
+  input: IUpdateRegulationInput;
 }): Promise<IAccountingRegulation> =>
   apiClient(regulationPath(id), regulationSchema, write('PATCH', input));
 
-export const deleteRegulation = async (id: string): Promise<void> =>
-  apiClient(regulationPath(id), emptyResponseSchema, write('DELETE'));
+export const deleteRegulation = async ({
+  id,
+  expectedUpdatedAt,
+}: {
+  id: string;
+  expectedUpdatedAt: string;
+}): Promise<void> => {
+  const search = new URLSearchParams({ expectedUpdatedAt });
+  return apiClient(
+    `${regulationPath(id)}?${search.toString()}`,
+    emptyResponseSchema,
+    write('DELETE'),
+  );
+};
 
 export const getPolicyYear = async (
   fiscalYearId: string,

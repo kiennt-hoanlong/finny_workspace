@@ -1061,6 +1061,7 @@ export const regulationSchema = z.strictObject({
   isReferenced: z.boolean(),
   isReferencedByPolicy: z.boolean(),
   unlockedAccountCodes: z.array(z.string()),
+  updatedAt: z.iso.datetime(),
 });
 
 export const regulationDetailSchema = regulationSchema.extend({

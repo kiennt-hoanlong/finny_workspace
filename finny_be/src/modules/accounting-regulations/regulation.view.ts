@@ -12,6 +12,7 @@ export const REGULATION_SELECT = {
   topic: true,
   content: true,
   signedFileId: true,
+  updatedAt: true,
   signedFile: { select: { id: true, fileName: true, sizeBytes: true } },
   _count: { select: { policyChoices: true } },
   unlockedAccounts: { select: { code: true }, orderBy: { code: 'asc' } },
@@ -40,4 +41,5 @@ export const toRegulationView = (row: TRegulationRow): IAccountingRegulation => 
   isReferenced: row._count.policyChoices > 0 || row.unlockedAccounts.length > 0,
   isReferencedByPolicy: row._count.policyChoices > 0,
   unlockedAccountCodes: row.unlockedAccounts.map(({ code }) => code),
+  updatedAt: row.updatedAt.toISOString(),
 });

@@ -73,7 +73,7 @@ const write = <TVariables,>(
 /** One write of each refresh the hooks have, and what the backend answers it (nothing: 204). */
 const WRITES = [
   write('account', () => useDeleteAccountMutation(done), 'x'),
-  write('regulation', () => useDeleteRegulationMutation(done), 'x'),
+  write('regulation', () => useDeleteRegulationMutation(done), ref),
   write(
     'approval',
     () => useRejectApprovalMutation(done),
