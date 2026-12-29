@@ -6,10 +6,14 @@ import { http, HttpResponse } from 'msw';
 import {
   FAILED_REQUEST_ID,
   failFin02,
+  failReads,
   FIN02_EXPENSE_ITEM,
   FIN02_FORMS,
   FIN02_PROJECT,
   FIN02_SCREENS,
+  FIN03_CELLS,
+  FIN03_SCREENS,
+  hoanLongFixture,
   makeAccount,
   makeCurrency,
   mindraFixture,
@@ -19,22 +23,28 @@ import {
   server,
   sessionUserFixture,
   stubModalDialogs,
+  stubViewportWidth,
 } from '@/test-utils';
 
 import { routes } from './router';
 
-import type { TFin02Read } from '@/test-utils';
+import type { IWorkingCompany, TPermissionCode } from '@finny/shared';
+
+import type { IAppScreen, TFin02Read } from '@/test-utils';
 
 const { View, Create, Update, Delete, ChangePolicy } = EPermissionAction;
 const FAILED = 'Đã có lỗi xảy ra';
 const LOST = 'Không kết nối được tới Finny. Hãy kiểm tra mạng rồi bấm Tải lại';
 const REQUEST_LINE = `Mã yêu cầu: ${FAILED_REQUEST_ID}`;
 
-const openPage = (route: string) => {
+const SCREENS: Omit<IAppScreen, 'files'>[] = [...FIN02_SCREENS, ...FIN03_SCREENS];
+
+const openPage = (route: string, permissions?: TPermissionCode[]) => {
   const app = renderFin02App({
     routes,
     route,
     actions: [View, Create, Update, Delete, ChangePolicy],
+    permissions,
     isApprovalParticipant: true,
   });
   const reload = async (): Promise<void> => rereadScreen(app.queryClient);
@@ -66,59 +76,67 @@ const findNotice = async (text: string): Promise<HTMLElement> => {
 
 beforeEach(() => {
   stubModalDialogs();
+  stubViewportWidth(1440);
   Element.prototype.scrollIntoView = vi.fn();
 });
 
 afterEach(() => {
+  vi.unstubAllGlobals();
   window.history.replaceState(null, '', '/');
 });
 
-describe('every screen of FIN-02 when a read fails (mục 2.3 dòng 7; FIN-01 mục 6 dòng 17, 19 c)', () => {
-  it.each(FIN02_SCREENS)(
+describe('every screen when a read fails (mục 2.3 dòng 7; FIN-01 mục 6 dòng 17, 19 c)', () => {
+  it.each(SCREENS)(
     'US-01 H44, H43 $name: a failed reload keeps the page and is told above it',
-    async ({ route, reads, shows }) => {
-      serveFin02();
-      const { reload } = openPage(route);
+    async ({ route, permissions, serve = serveFin02, reads, shows }) => {
+      serve();
+      const { reload } = openPage(route, permissions);
       const main = within(await screen.findByRole('main'));
       expect((await main.findAllByText(shows))[0]).toBeInTheDocument();
 
-      failFin02(reads);
+      failReads(reads);
       await reload();
 
       const notice = await findNotice(FAILED);
       expect(notice).toHaveTextContent(REQUEST_LINE);
       expect(main.getAllByText(shows)[0]).toBeInTheDocument();
 
-      serveFin02();
+      serve();
       await userEvent.click(within(notice).getByRole('button', { name: 'Thử lại' }));
       await waitFor(() => expect(screen.queryByText(FAILED)).not.toBeInTheDocument());
       expect(main.getAllByText(shows)[0]).toBeInTheDocument();
     },
   );
 
-  it.each(
-    FIN02_SCREENS.flatMap((screenRow) => [403, 404].map((status) => ({ ...screenRow, status }))),
-  )(
+  it.each(SCREENS.flatMap((screenRow) => [403, 404].map((status) => ({ ...screenRow, status }))))(
     'US-01 R44, US-07 R50 $name: a reload refused with $status',
-    async ({ route, reads, shows, isKeptWhenRefused = false, status }) => {
-      serveFin02();
-      const { reload } = openPage(route);
+    async ({
+      route,
+      permissions,
+      serve = serveFin02,
+      reads,
+      shows,
+      isKeptWhenRefused = false,
+      status,
+    }) => {
+      serve();
+      const { reload } = openPage(route, permissions);
       const main = within(await screen.findByRole('main'));
       await main.findAllByText(shows);
 
-      failFin02(reads, status);
+      failReads(reads, status);
       await reload();
 
       expect(main.queryAllByText(shows).length > 0).toBe(isKeptWhenRefused);
     },
   );
 
-  it.each(FIN02_SCREENS.filter(({ ownFailure }) => !ownFailure))(
+  it.each(SCREENS.filter(({ ownFailure }) => !ownFailure))(
     'US-01 R42 $name: a failed first read takes the place of the page',
-    async ({ route, reads }) => {
-      serveFin02();
-      failFin02(reads);
-      openPage(route);
+    async ({ route, permissions, serve = serveFin02, reads }) => {
+      serve();
+      failReads(reads);
+      openPage(route, permissions);
 
       const title = await screen.findByRole('heading', { name: FAILED });
       const failure = within(title.parentElement as HTMLElement);
@@ -289,6 +307,47 @@ describe('a form open while another tab moves the session to a company of no rig
       expect(router.state.location.pathname).not.toBe('/');
     },
   );
+});
+
+describe('the partner directory refused on a reload (FIN-03 TC-01 R16)', () => {
+  const PARTNERS = '/catalogs/partners';
+  const refuseWhileIn = (activeCompany: IWorkingCompany): void =>
+    server.use(
+      http.get('*/api/backend/auth/me', () =>
+        HttpResponse.json({ ...sessionUserFixture, activeCompany, permissions: [] }),
+      ),
+      http.get('*/api/backend/partners', () =>
+        HttpResponse.json({ code: EApiErrorCode.PermissionDenied }, { status: 403 }),
+      ),
+    );
+
+  it('the View cell is gone: leads to the home page', async () => {
+    const { router, reload } = openPage(PARTNERS, FIN03_CELLS);
+    await screen.findAllByText('KH0001');
+    refuseWhileIn(hoanLongFixture);
+
+    await reload();
+
+    await waitFor(() => expect(router.state.location.pathname).toBe('/'));
+    expect(screen.queryByText('KH0001')).not.toBeInTheDocument();
+  });
+
+  it('another tab moved the session to another company: the list stays', async () => {
+    const { router, queryClient } = openPage(PARTNERS, FIN03_CELLS);
+    await screen.findAllByText('KH0001');
+    refuseWhileIn(mindraFixture);
+
+    await act(async () =>
+      queryClient.refetchQueries({
+        type: 'active',
+        predicate: ({ queryKey }) => queryKey[0] !== 'auth',
+      }),
+    );
+    await waitFor(() => expect(queryClient.isFetching()).toBe(0));
+
+    expect(router.state.location.pathname).toBe(PARTNERS);
+    expect(screen.getAllByText('KH0001')[0]).toBeInTheDocument();
+  });
 });
 
 describe('a dialog open while a reload fails or brings other data', () => {

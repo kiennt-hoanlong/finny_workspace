@@ -10,7 +10,8 @@ Coverage của phần giữ dữ liệu đang nhập 29/12/2026 (C4 đọc lại
 
 | Kỹ thuật | Đối tượng | Đã phủ | Case |
 | --- | --- | --- | --- |
-| Rời biểu mẫu | Hủy, Esc, Back, Forward, menu, liên kết; đã nhập và chưa nhập; lưu xong rồi chuyển trang | 1/1 | H16 |
+| Rời biểu mẫu | Hủy, Esc, Back, Forward, menu, liên kết; đã nhập và chưa nhập; lưu xong rồi chuyển trang | 4/4 | H16, H17, E17, E18 |
+| Phụ thuộc lỗi | Đọc lại hỏng khi màn đã có dữ liệu; lần đọc đầu hỏng | 1/1 | R14 |
 
 | ID  | Nhánh | Điều kiện và thao tác | Kết quả mong đợi | Kết quả |
 | --- | ----- | --------------------- | ---------------- | ------- |
@@ -30,6 +31,7 @@ Coverage của phần giữ dữ liệu đang nhập 29/12/2026 (C4 đọc lại
 | H14 | Bước 8, QT-13.3 c | Như H13 | Thông báo kiểm soát ghi tài khoản chuyển sang bằng tên ngân hàng gõ tay và 4 số cuối | PASS |
 | H15 | Bước 2, QT-34 a | Đề xuất gộp hai đối tác cá nhân; một người có CCCD, mã số thuế và tài khoản ngân hàng. Kế toán mở trang so sánh | Số giấy tờ, mã số thuế, số tài khoản của cá nhân hiện bản che, chỉ 4 số cuối; phản hồi của máy chủ không lộ các số đó ở dạng đầy đủ | PASS |
 | H16 | FIN-01 mục 6 dòng 19 f, g (MSG-CHUNG-37); giữ dữ liệu đang nhập 29/12/2026 | Đề xuất gộp: chọn đối tác, Hủy, Ở lại; Tạo đề xuất. Kiểm: test frontend (`fin02-forms.test.tsx`, `fin02-leave.test.tsx`) | Hỏi rồi giữ lựa chọn; tạo xong mở trang so sánh, không hỏi | PASS |
+| H17 | FIN-01 mục 6 dòng 19 f, g (MSG-CHUNG-37); giữ dữ liệu đang nhập 29/12/2026 | Trang so sánh: gõ nội dung xác minh và mã; Back; Ở lại. Kiểm: test frontend, app thật (`fin03-page-forms.test.tsx`) | Hỏi; chữ và bên giữ lại còn nguyên | PENDING: chưa chạy trên Chrome; phần test đã PASS |
 | E01 | 1a, QT-23 e | Đề xuất của cặp DT00141 (gắn Công ty trong nhóm Mindra) và DT00142 đã bị từ chối; Người lập phiếu đề xuất lại cặp này | Có một đề xuất mới Chờ xác nhận; đề xuất cũ vẫn Từ chối | PASS |
 | E02 | 1d, QT-23 f | Cặp DT00131 với DT00125 đang có đề xuất chờ; Người lập phiếu đề xuất cặp DT00125 với DT00131 | Không tạo đề xuất thứ hai; trả về đề xuất đang chờ | PASS |
 | E03 | Kiểm thêm 1, 1c, Q30 | Ô Tạo hàng FIN-03 bật cho vai trò Người lập phiếu. Trưởng bộ phận kinh doanh ở trang chi tiết DT00131 bấm "Đề xuất gộp", chọn DT00125 | Đề xuất được tạo, màn hình so sánh mở; không có nút "Xác nhận gộp" và "Không phải một đối tượng"; dòng công nợ ghi "Không có" vì giai đoạn 0 chưa có số dư (Q30) | PASS |
@@ -46,6 +48,8 @@ Coverage của phần giữ dữ liệu đang nhập 29/12/2026 (C4 đọc lại
 | E14 | Bước 8, QT-13.7 b | Gộp đề xuất lệch mã số thuế như E04 | Tiêu đề thông báo kiểm soát có "[LỆCH DANH TÍNH]"; dòng đầu ghi "LỆCH DANH TÍNH. Có nội dung xác minh:" kèm đường dẫn tới đề xuất, chữ đỏ; không có nội dung xác minh, không có mã số thuế | PASS |
 | E15 | Bước 7, QT-13.7 c, FIN-04 QT-44 | Kế toán trưởng Hoàn Long bị khóa, hoặc Hoàn Long không có Kế toán trưởng; kế toán gộp | Tin nhắc gộp bên MISA gửi Tổng giám đốc Hoàn Long thay cho Kế toán trưởng | PASS |
 | E16 | Bước 6, QT-13.6 a, QT-24.1 e | Như H05, người gửi yêu cầu đổi mã đã bị khóa tài khoản | Lần gộp vẫn qua; người gửi đã bị khóa không nhận tin yêu cầu bị từ chối | PASS |
+| E17 | FIN-01 mục 6 dòng 19 f, g (MSG-CHUNG-37); giữ dữ liệu đang nhập 29/12/2026 | "Không phải một đối tượng", gõ lý do, Esc; Hủy. Kiểm: test frontend (`fin03-page-forms.test.tsx`) | Đóng ngay, đề xuất vẫn chờ | PASS |
+| E18 | FIN-01 mục 6 dòng 19 f, g (MSG-CHUNG-37); giữ dữ liệu đang nhập 29/12/2026 | Chỉ đổi bên giữ lại rồi Back; làm lại, gộp xong rồi Back. Kiểm: test frontend (`fin03-page-forms.test.tsx`) | Lần đầu hỏi; gộp xong rời ngay | PASS |
 | R01 | 1a, 1b | Đề xuất DT00125 với chính nó; với một đối tác không tồn tại; với một đối tác Đã gộp; gửi mã thay cho định danh đối tác | Không tạo đề xuất: lần lượt `PARTNER_MERGE_SAME_PARTNER`, `NOT_FOUND`, `PARTNER_MERGED`, `VALIDATION_FAILED` | PASS |
 | R02 | 2c, QT-13.1 b | DT00141 gắn Công ty trong nhóm Mindra, DT00142 không gắn; kế toán xác nhận gộp | Đề xuất cho biết bị chặn; không gộp (`PARTNER_MERGE_BLOCKED`), không gì thay đổi; vẫn từ chối được (E11) | PASS |
 | R03 | 3a | Kế toán từ chối với lý do chỉ có dấu cách | Không lưu (`VALIDATION_FAILED`); đề xuất vẫn chờ | PASS |
@@ -59,6 +63,7 @@ Coverage của phần giữ dữ liệu đang nhập 29/12/2026 (C4 đọc lại
 | R11 | 4a | Lỗi xảy ra giữa lúc gộp | Không có gì bị chuyển; đề xuất vẫn chờ; màn hình hiện "Gộp không thành công, dữ liệu chưa thay đổi. Hãy thử lại" | PASS |
 | R12 | 1a, 2c, 3a, 3b, 3c, màn hình | Trên giao diện: chọn chính đối tác đang xem; mở đề xuất DT00141 với DT00142; từ chối để trống lý do; xác nhận đề xuất lệch mã số thuế mà để trống nội dung xác minh; gõ sai mã | Đúng từng chữ câu 1a, 2c (nút "Xác nhận gộp" bị khóa), 3a, 3b, 3c; không lưu gì | PASS |
 | R13 | QT-14 a, QT-01 | Sau H01, thêm đối tác mới với mã DT00131 | Không lưu; báo mã đã được dùng | PASS |
+| R14 | FIN-01 mục 6 dòng 17, 19 c; giữ dữ liệu đang nhập 29/12/2026 | Danh sách đề xuất gộp đọc lại lỗi. Kiểm: test frontend (`fin02-reads.test.tsx`) | Danh sách còn, có khung báo | PASS |
 
 Cách chạy ngày 2026-12-11: chưa chạy tay case nào. PASS là case có test tự động chạy đúng tình huống đó, trên `8d3fc44` của nhánh `feature/fin03/partner-api` (gồm `develop` ở `c46f5d9`). Mọi bộ đều qua trên commit này: frontend lint, prettier, type-check, i18n, vitest 145 tệp, 1522 test; backend lint, type-check, unit 41 suite, 490 test, e2e 22 suite, 328 test. Test thêm ngày 2026-12-11: H14 trong `finny_be/test/partner-control-notices.e2e-spec.ts`; R11, R13 trong `partner-merge-suggestions.e2e-spec.ts`. E08 còn CHƯA CHẠY: máy chủ đã trả DT00125 khi gõ DT00131, kèm `searchMatches` (cùng tệp), nhưng danh sách chưa hiện dòng giải thích.
 

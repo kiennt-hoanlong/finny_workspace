@@ -1,6 +1,6 @@
 import { useTranslation } from 'react-i18next';
 
-import { isApiError } from '@/lib';
+import { useKeptRead } from '@/lib';
 import { Card, cn, formatVnNumber } from '@mindra-ui';
 
 import {
@@ -41,11 +41,10 @@ export const PartnerMergeSuggestionList = ({
 }: IPartnerMergeSuggestionListProps) => {
   const { t } = useTranslation('partner');
   const [params, setParams] = usePartnerMergeSuggestionListParams();
-  const query = usePartnerMergeSuggestionsQuery(toPartnerMergeSuggestionListQuery(params));
+  const { data, failure, isReading } = useKeptRead(
+    usePartnerMergeSuggestionsQuery(toPartnerMergeSuggestionListQuery(params)),
+  );
 
-  const handleRetry = (): void => {
-    void query.refetch();
-  };
   const handleClearFilters = (): void => {
     void setParams(null);
   };
@@ -53,13 +52,10 @@ export const PartnerMergeSuggestionList = ({
     void setParams({ page });
   };
 
-  if (query.isPending) return loading;
-  if (query.isError) {
-    const requestId = isApiError(query.error) ? query.error.requestId : undefined;
-    return renderError({ onRetry: handleRetry, requestId });
-  }
+  if (failure) return renderError({ onRetry: failure.onRetry, requestId: failure.requestId });
+  if (!data) return loading;
 
-  const { items, meta } = query.data;
+  const { items, meta } = data;
   const hasRows = items.length > 0;
   // A page past the last one also comes back empty: the way out is the same.
   const isNarrowed = isPartnerMergeSuggestionListFiltered(params) || meta.total > 0;
@@ -67,7 +63,7 @@ export const PartnerMergeSuggestionList = ({
 
   return (
     <>
-      <Card aria-busy={query.isFetching} className={styles.card}>
+      <Card aria-busy={isReading} className={styles.card}>
         <div className={styles.header}>
           <h2 className={cn(styles.count, 'mindra-text-base-semibold')}>
             {/* The filter keeps the focus: a screen reader hears from here how many suggestions

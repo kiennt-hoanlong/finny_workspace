@@ -2,15 +2,21 @@ import { EPartnerStatus } from '@finny/shared';
 import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
+import writeXlsxFile from 'write-excel-file/browser';
 
 import {
+  failReads,
   fillNewPartner,
   FIN03_CELLS,
   holdWrites,
+  internalCompanyFixture,
+  partnerCodeChangeAtChiefAccountantFixture,
   partnerFixture,
+  partnerMergeSuggestionMismatchFixture,
   press,
   refuseConsoleErrors,
   renderFin02App,
+  rereadScreen,
   server,
   stubModalDialogs,
   stubViewportWidth,
@@ -23,6 +29,7 @@ import type { IPartner } from '@finny/shared';
 const LEAVE = 'Dữ liệu chưa lưu sẽ mất. Vẫn rời đi?';
 const CATALOGS = '/catalogs';
 const PARTNERS = `${CATALOGS}/partners`;
+const XLSX_TYPE = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 const NEW = `${PARTNERS}/new`;
 const otherPartner: IPartner = {
   ...partnerFixture,
@@ -65,6 +72,17 @@ const WAYS_OUT: [string, (app: TApp) => Promise<void>, string][] = [
   ['a breadcrumb', async () => clickLink('Đường dẫn', 'Danh bạ đối tác'), PARTNERS],
   ['the menu', async () => clickLink('Menu chính', 'Tổng quan'), '/'],
   ['Back', goBack, CATALOGS],
+];
+
+const pressEscape = async (): Promise<void> => {
+  await userEvent.keyboard('{Escape}');
+};
+
+/** Out of a confirmation with a reason: it names the deed, so nothing is asked (dòng 19 d). */
+const CONFIRMATION_WAYS_OUT: [string, (dialog: HTMLElement, app: TApp) => Promise<void>][] = [
+  ['Esc', pressEscape],
+  ['"Hủy"', async (dialog) => press('Hủy', dialog)],
+  ['Back', async (_dialog, app) => goBack(app)],
 ];
 
 refuseConsoleErrors();
@@ -173,6 +191,29 @@ describe('the partner form while it is left (FIN-01 mục 6 dòng 19 g)', () => 
     });
   });
 
+  it.each([500, 403, 'offline'] as const)(
+    'TC-01 R17 the companies read again and failed (%s): the one picked and the list stay',
+    async (status) => {
+      const { queryClient } = openPage(NEW);
+      await userEvent.click(await screen.findByLabelText('Đối tác là pháp nhân khác trong nhóm'));
+      const field = await screen.findByRole('combobox', { name: 'Pháp nhân tương ứng' });
+      await userEvent.click(field);
+      await userEvent.click(
+        await screen.findByRole('option', { name: internalCompanyFixture.name }),
+      );
+
+      failReads(['/internal-companies'], status);
+      await rereadScreen(queryClient);
+
+      expect(field).toHaveTextContent(internalCompanyFixture.name);
+      expect(field).not.toHaveAttribute('aria-invalid', 'true');
+      await userEvent.click(field);
+      expect(
+        await screen.findByRole('option', { name: internalCompanyFixture.name }),
+      ).toBeInTheDocument();
+    },
+  );
+
   it('TC-01 E18 merged by someone meanwhile: the partner opens, and nothing is asked', async () => {
     const { router, queryClient } = openPage(editPath(partnerFixture));
     await userEvent.type(await nameBox(), ' mới');
@@ -193,5 +234,150 @@ describe('the partner form while it is left (FIN-01 mục 6 dòng 19 g)', () => 
     await waitFor(() => expect(router.state.location.pathname).toBe(`${PARTNERS}/pt-1`));
     expect(states).not.toContain('blocked');
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+});
+
+describe('the page that imports partners (FIN-03 TC-03)', () => {
+  const IMPORT = `${PARTNERS}/import`;
+  const chooseFile = async (): Promise<void> => {
+    const rows = [
+      ['Tên đối tác *', 'Loại đối tác *', 'Mã số thuế', 'Là nhà cung cấp *'],
+      ['Cty Minh An', 'Tổ chức', '0101234567', 'x'],
+    ];
+    const file = new File([await writeXlsxFile(rows).toBlob()], 'DoiTac.xlsx', { type: XLSX_TYPE });
+    await userEvent.upload(await screen.findByLabelText('Tệp Excel theo mẫu'), file);
+  };
+  const isFileChosen = (): boolean => screen.queryByText('DoiTac.xlsx') !== null;
+
+  it('H15 a file chosen is asked about, and once uploaded no more', async () => {
+    const { router } = openPage(IMPORT);
+    await chooseFile();
+
+    await clickLink('Menu chính', 'Tổng quan');
+    await answer('Ở lại');
+    expect(isFileChosen()).toBe(true);
+    expect(router.state.location.pathname).toBe(IMPORT);
+
+    await press('Tải lên');
+    await waitFor(() => expect(writes).toHaveLength(1));
+    await waitFor(() => expect(isFileChosen()).toBe(false));
+    await clickLink('Menu chính', 'Tổng quan');
+    await waitFor(() => expect(router.state.location.pathname).toBe('/'));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('E13 the file stays while the other tab is read', async () => {
+    openPage(IMPORT);
+    await chooseFile();
+
+    await userEvent.click(screen.getByRole('tab', { name: /^Dòng chờ chọn/ }));
+    await screen.findByRole('button', { name: 'Bỏ qua dòng này' });
+    await userEvent.click(screen.getByRole('tab', { name: 'Lượt nhập' }));
+
+    await waitFor(() => expect(isFileChosen()).toBe(true));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  const openSkip = async () => {
+    const app = openPage(`${IMPORT}?tab=pending`);
+    await press('Bỏ qua dòng này');
+    const dialog = await screen.findByRole('dialog', { name: 'Bỏ qua dòng 5?' });
+    await userEvent.type(within(dialog).getByLabelText('Lý do bỏ qua'), 'Ngừng giao dịch');
+    return { app, dialog };
+  };
+
+  it.each(CONFIRMATION_WAYS_OUT)(
+    'E12 "Bỏ qua dòng này" with a reason typed: %s asks nothing',
+    async (_how, leave) => {
+      const { app, dialog } = await openSkip();
+
+      await leave(dialog, app);
+
+      await waitFor(() => expect(dialog).not.toBeInTheDocument());
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+      expect(writes).toEqual([]);
+    },
+  );
+});
+
+describe('the page that compares two partners (FIN-03 TC-04)', () => {
+  const suggestion = partnerMergeSuggestionMismatchFixture;
+  const COMPARE = `${PARTNERS}/merge-suggestions/${suggestion.id}`;
+  const { code: mergedCode } = suggestion.first.partner;
+  const noteBox = async () => screen.findByLabelText('Nội dung xác minh');
+  const codeBox = () => screen.getByLabelText('Gõ mã đối tác bị gộp để xác nhận');
+  const keepOther = async (): Promise<HTMLElement> => {
+    const other = await screen.findByRole('radio', { checked: false });
+    await userEvent.click(other);
+    return other;
+  };
+
+  it('H17 the note and the code typed are asked about, and stay with the partner kept', async () => {
+    const app = openPage(COMPARE);
+    const kept = await keepOther();
+    await userEvent.type(await noteBox(), 'Đã gọi điện');
+    await userEvent.type(codeBox(), 'DT');
+
+    await goBack(app);
+    await answer('Ở lại');
+
+    expect(await noteBox()).toHaveValue('Đã gọi điện');
+    expect(codeBox()).toHaveValue('DT');
+    expect(kept).toBeChecked();
+    expect(app.router.state.location.pathname).toBe(COMPARE);
+    await goBack(app);
+    await answer('Vẫn rời đi');
+    await waitFor(() => expect(app.router.state.location.pathname).toBe(CATALOGS));
+    expect(writes).toEqual([]);
+  });
+
+  it('E18 the other partner kept is asked about, and nothing once they are merged', async () => {
+    const app = openPage(COMPARE);
+    await keepOther();
+    await goBack(app);
+    await answer('Ở lại');
+
+    await userEvent.click(screen.getByRole('radio', { checked: false }));
+    await userEvent.type(await noteBox(), 'Đã gọi điện');
+    await userEvent.type(codeBox(), mergedCode);
+    await press('Xác nhận gộp');
+    await waitFor(() =>
+      expect(screen.queryByRole('region', { name: 'Xác nhận' })).not.toBeInTheDocument(),
+    );
+    await goBack(app);
+
+    await waitFor(() => expect(app.router.state.location.pathname).toBe(CATALOGS));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it.each(CONFIRMATION_WAYS_OUT)(
+    'E17 "Không phải một đối tượng" with a reason typed: %s asks nothing',
+    async (_how, leave) => {
+      const app = openPage(COMPARE);
+      await press('Không phải một đối tượng');
+      const dialog = await screen.findByRole('dialog', { name: 'Không phải một đối tượng' });
+      await userEvent.type(within(dialog).getByLabelText('Lý do'), 'Hai pháp nhân khác nhau');
+
+      await leave(dialog, app);
+
+      await waitFor(() => expect(dialog).not.toBeInTheDocument());
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+      expect(writes).toEqual([]);
+    },
+  );
+});
+
+describe('the page of a code change (FIN-03 TC-05)', () => {
+  it('E17 a reason typed in the card of the approver is not asked about', async () => {
+    const { router } = openPage(
+      `${PARTNERS}/code-changes/${partnerCodeChangeAtChiefAccountantFixture.id}`,
+    );
+    await userEvent.type(await screen.findByLabelText('Lý do từ chối'), 'Sai mã');
+
+    await clickLink('Menu chính', 'Tổng quan');
+
+    await waitFor(() => expect(router.state.location.pathname).toBe('/'));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(writes).toEqual([]);
   });
 });

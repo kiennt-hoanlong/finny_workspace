@@ -13,6 +13,7 @@ import {
 import { PARTNER_IMPORT_TABS, partnerImportSearchParams } from '../import-search-params';
 import { usePartnerImportCreation } from '../use-partner-import-creation';
 import { usePartnerImportTab } from '../use-partner-import-tab';
+import { usePartnerImportUpload } from '../use-partner-import-upload';
 import { useFailedPartnerImport } from '../use-partner-import-watch';
 import { PartnerImportFailedCallout } from './partner-import-failed-callout';
 import { PartnerImportPendingTab } from './partner-import-pending-tab';
@@ -24,13 +25,13 @@ import type { IPartnerListSlots } from '../types';
 
 /**
  * "Lượt nhập" and "Dòng chờ chọn" of design 4.6: line tabs from a tablet up, a select on a phone.
- * Only the tab shown loads its data. The file being uploaded, and the imports while one runs, are
+ * Only the tab shown loads its data. The file chosen or being uploaded, and the imports while one runs, are
  * held here, above them; so is the newest import when it had failed (UC 4.6 3a), told once.
  */
 export const PartnerImportTabs = (slots: IPartnerListSlots) => {
   const { t } = useTranslation('partner');
   const { tab, setTab, pendingCount } = usePartnerImportTab();
-  const creation = usePartnerImportCreation();
+  const upload = usePartnerImportUpload(usePartnerImportCreation());
   const failedRun = useFailedPartnerImport();
   // "Dòng chờ chọn · 0" once the last row is decided (P0-T13-S3); no number while it loads.
   const getLabel = (value: TPartnerImportTab): string =>
@@ -65,7 +66,7 @@ export const PartnerImportTabs = (slots: IPartnerListSlots) => {
           ))}
         </Select>
         <TabsContent className={styles.panel} value="runs">
-          {tab === 'runs' ? <PartnerImportRunsTab {...slots} creation={creation} /> : null}
+          {tab === 'runs' ? <PartnerImportRunsTab {...slots} upload={upload} /> : null}
         </TabsContent>
         <TabsContent className={styles.panel} value="pending">
           {tab === 'pending' ? <PartnerImportPendingTab {...slots} /> : null}

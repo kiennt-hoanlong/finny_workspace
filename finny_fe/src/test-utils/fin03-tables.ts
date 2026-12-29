@@ -3,17 +3,22 @@ import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 
+import { answerReads } from './fin02-backend';
 import { chooseInRow, press, typeIn } from './fin02-forms';
 import {
   partnerCodeChangeFixture,
   partnerDuplicateSuggestionFixtures,
   partnerFixture,
+  partnerPageFixture,
 } from './msw/fixtures';
-import { partnerMergeSuggestionFixture } from './msw/partner-merge-fixtures';
+import {
+  partnerMergeSuggestionFixture,
+  partnerMergeSuggestionPageFixture,
+} from './msw/partner-merge-fixtures';
 import { server } from './msw/server';
 import { fin03Cells } from './session';
 
-import type { IAppForm, ILeadsAway } from './app-tables';
+import type { IAppForm, IAppScreen, ILeadsAway } from './app-tables';
 
 const { Create, Update, Delete } = EPermissionAction;
 
@@ -48,6 +53,28 @@ const NEW_PARTNER = {
   serve: serveAlike(partnerDuplicateSuggestionFixtures),
   lands: PARTNER,
 };
+
+/** The lists of FIN-03 (TC-01 R15, TC-04 R14). */
+export const FIN03_SCREENS: IAppScreen[] = [
+  {
+    name: 'Danh bạ đối tác',
+    files: ['partner/components/partner-list.tsx'],
+    route: PARTNERS,
+    permissions: FIN03_CELLS,
+    serve: () => answerReads({ '/partners': partnerPageFixture }),
+    reads: ['/partners'],
+    shows: 'KH0001',
+  },
+  {
+    name: 'Đề xuất gộp',
+    files: ['partner/components/partner-merge-suggestion-list.tsx'],
+    route: `${PARTNERS}/merge-suggestions`,
+    permissions: FIN03_CELLS,
+    serve: () => answerReads({ '/partner-merge-suggestions': partnerMergeSuggestionPageFixture }),
+    reads: ['/partner-merge-suggestions'],
+    shows: new RegExp(partnerMergeSuggestionFixture.first.partner.code),
+  },
+];
 
 /** Another partner than the one of the page, to pair with it. */
 const OTHER_PARTNER = { ...partnerFixture, id: 'pt-125', code: 'DT00125', name: 'Vật tư Minh An' };

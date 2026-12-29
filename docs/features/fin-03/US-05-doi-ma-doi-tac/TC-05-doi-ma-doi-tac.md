@@ -10,7 +10,7 @@ Coverage của phần giữ dữ liệu đang nhập 29/12/2026 (C4 đọc lại
 
 | Kỹ thuật | Đối tượng | Đã phủ | Case |
 | --- | --- | --- | --- |
-| Rời biểu mẫu | Hủy, Esc, Back, Forward, menu, liên kết; đã nhập và chưa nhập; lưu xong rồi chuyển trang | 1/1 | H14 |
+| Rời biểu mẫu | Hủy, Esc, Back, Forward, menu, liên kết; đã nhập và chưa nhập; lưu xong rồi chuyển trang | 2/2 | H14, E17 |
 
 | ID  | Nhánh | Điều kiện và thao tác | Kết quả mong đợi | Kết quả |
 | --- | ----- | --------------------- | ---------------- | ------- |
@@ -44,6 +44,7 @@ Coverage của phần giữ dữ liệu đang nhập 29/12/2026 (C4 đọc lại
 | E14 | Kiểm thêm 4 | Trưởng bộ phận kinh doanh gửi khi làm việc ở Mindra; Kế toán trưởng duyệt; tài khoản Kế toán trưởng bị khóa, Mindra không còn ai giữ vai trò này; Giám đốc Mindra duyệt | Mã mới có hiệu lực; tin nhắc đổi mã bên MISA gửi Trưởng bộ phận kinh doanh và Giám đốc Mindra, mỗi người một tin | PASS |
 | E15 | 4e, QT-24.2 e | Mọi Kế toán trưởng Hoàn Long bị khóa, bước Kế toán trưởng đã chuyển sang Tổng giám đốc như E06; sau đó các Kế toán trưởng hoạt động lại | Lần chạy kế tiếp đưa bước về Kế toán trưởng; mỗi Kế toán trưởng nhận một tin tới lượt; nhật ký thêm một dòng chuyển; chạy lại cùng ngày không báo thêm | PASS |
 | E16 | Bước 8, FIN-04 QT-44 c | Kế toán gửi; Kế toán trưởng duyệt; mọi Kế toán trưởng Hoàn Long bị khóa; Tổng giám đốc duyệt bước cuối | Tin nhắc đổi mã bên MISA gửi Kế toán (người gửi) và Tổng giám đốc Hoàn Long, mỗi người một tin | PASS |
+| E17 | FIN-01 mục 6 dòng 19 f, g (MSG-CHUNG-37); giữ dữ liệu đang nhập 29/12/2026 | Thẻ duyệt đổi mã: gõ lý do, bấm menu. Kiểm: test frontend (`fin03-page-forms.test.tsx`) | Rời ngay, yêu cầu không đổi | PASS |
 | R01 | 3a, QT-01 | KH0007 đã đổi thành KH-ANPHAT. KH0008 gửi đổi sang KH0007 (mã cũ của đối tác khác), sang KH-ANPHAT (mã đang dùng), sang KH0008 (mã hiện tại của nó); thêm đối tác mới mang KH0007 | Tất cả bị từ chối (`PARTNER_CODE_TAKEN`), không có yêu cầu nào được tạo | PASS |
 | R02 | 3a, QT-02 a | Gửi đổi sang mã của một đối tác đã xóa; gửi mã mới dài 31 ký tự | Không gửi; lần lượt báo "Mã đối tác đã được dùng. Hãy nhập mã khác" và "Mã đối tác dài quá 30 ký tự. Hãy nhập mã ngắn hơn" | CHƯA CHẠY |
 | R03 | 3a, Q19 (để sau) | KH-03 đã gộp vào DT00015; gửi đổi DT00015 thành KH-03 | Theo Q19: chưa cho phép, bị từ chối (`PARTNER_CODE_TAKEN`) | PASS |

@@ -1,6 +1,6 @@
 import { useTranslation } from 'react-i18next';
 
-import { isApiError } from '@/lib';
+import { useKeptRead } from '@/lib';
 import { Card, cn, formatVnNumber } from '@mindra-ui';
 
 import { usePartnerListParams, usePartnersQuery } from '../hooks';
@@ -16,16 +16,14 @@ import type { IPartnerListSlots } from '../types';
 
 /**
  * Result card of design 4.1 (Figma 191:853) and the line under it. `loading` stands in while the
- * first page loads, `renderError` in place of the card.
+ * first page loads, `renderError` in place of the card. A page read already stays while reading it
+ * again fails, which is told above the page.
  */
 export const PartnerList = ({ loading, renderError }: IPartnerListSlots) => {
   const { t } = useTranslation('partner');
   const [params, setParams] = usePartnerListParams();
-  const query = usePartnersQuery(toPartnerListQuery(params));
+  const { data, failure, isReading } = useKeptRead(usePartnersQuery(toPartnerListQuery(params)));
 
-  const handleRetry = (): void => {
-    void query.refetch();
-  };
   const handleClearFilters = (): void => {
     void setParams(null);
   };
@@ -33,13 +31,10 @@ export const PartnerList = ({ loading, renderError }: IPartnerListSlots) => {
     void setParams({ page });
   };
 
-  if (query.isPending) return loading;
-  if (query.isError) {
-    const requestId = isApiError(query.error) ? query.error.requestId : undefined;
-    return renderError({ onRetry: handleRetry, requestId });
-  }
+  if (failure) return renderError({ onRetry: failure.onRetry, requestId: failure.requestId });
+  if (!data) return loading;
 
-  const { items, meta } = query.data;
+  const { items, meta } = data;
   const q = params.q.trim();
   const total = formatVnNumber(meta.total, 0);
   const countText = q
@@ -63,7 +58,7 @@ export const PartnerList = ({ loading, renderError }: IPartnerListSlots) => {
 
   return (
     <>
-      <Card aria-busy={query.isFetching} className={styles.card}>
+      <Card aria-busy={isReading} className={styles.card}>
         <div className={styles.header}>
           <h2 className={cn(styles.count, 'mindra-text-base-semibold')}>{countText}</h2>
           <p className={cn(styles.hint, 'mindra-text-xs-regular')}>{t('list.searchHint')}</p>

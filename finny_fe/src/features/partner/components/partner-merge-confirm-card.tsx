@@ -4,6 +4,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 
+import { useUnsavedChanges } from '@/lib';
 import { Button, cn } from '@mindra-ui';
 
 import { createPartnerMergeConfirmSchema } from '../schemas';
@@ -36,7 +37,7 @@ interface IPartnerMergeConfirmCardProps {
  * Card "Xác nhận" of design 4.9 (Figma 736:360055, 739:109890), shown to an accountant only.
  * Switching the partner kept gives a new `mergedCode`: the code typed for the other partner is
  * cleared, the verification note stays, since an identity mismatch belongs to the pair
- * (QT-13.2 a).
+ * (QT-13.2 a). Leaving the page with either typed asks (FIN-01 mục 6 dòng 19 g).
  */
 export const PartnerMergeConfirmCard = ({
   mergedCode,
@@ -60,11 +61,12 @@ export const PartnerMergeConfirmCard = ({
     register,
     handleSubmit,
     resetField,
-    formState: { errors, isSubmitting },
+    formState: { errors, isSubmitting, isDirty },
   } = useForm<TPartnerMergeConfirmValues, unknown, TPartnerMergeConfirmInput>({
     resolver: zodResolver(schema),
     defaultValues: { verificationNote: '', typedCode: '' },
   });
+  useUnsavedChanges(isDirty);
   // Held from the click itself, while the form is checked: a second click sends nothing.
   const isHeld = isPending || isSubmitting;
 

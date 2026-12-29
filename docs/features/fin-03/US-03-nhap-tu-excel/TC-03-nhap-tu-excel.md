@@ -1,10 +1,16 @@
-Last run: 2026-12-11
-Last synced: 2026-12-11 (thêm test máy chủ: E02, E09, E10, E11, R05, R06 sang PASS; H13 kiểm người làm)
+Last run: 2026-12-29 (giữ dữ liệu đang nhập 29/12/2026: case mới ở bảng coverage cùng tên, chạy bằng test frontend; phần Chrome chưa chạy). Trước đó: 2026-12-11
+Last synced: 2026-12-29. Trước đó: 2026-12-11 (thêm test máy chủ: E02, E09, E10, E11, R05, R06 sang PASS; H13 kiểm người làm)
 
 <!-- Mode: Mixed -->
 <!-- Nguồn: docs/product/release-0/fin-03/uc-4-06-nhap-danh-ba-tu-excel.md, docs/product/release-0/fin-03/uc-4-02-them-va-sua-doi-tac.md (nhánh 5a đến 5d), docs/product/release-0/fin-03/rules.md (QT-02, QT-04, QT-15, QT-16, QT-18, QT-19, QT-21, QT-22, QT-27.1, QT-28, QT-34, QT-35), docs/product/release-0/fin-03/examples-and-nfr.md (mục 5, mục 6), docs/product/release-0/fin-01/examples-and-nfr.md (mục 6 dòng 11) -->
 
 Dữ liệu chung: Hoàn Long đang hoạt động. Danh bạ có DT00125 "Công ty TNHH Vật tư Minh An", tổ chức, mã số thuế 0101234567, nhà cung cấp, Đang dùng; mã DT lớn nhất là DT00125. Danh mục nhóm có NCC-VT, KH-LE đang dùng và CU đã ngừng dùng; danh mục ngân hàng có Vietcombank và dòng "Ngân hàng nước ngoài". Người dùng làm việc ở Hoàn Long: Kế toán trưởng và Kế toán có ô Tạo, Sửa, Xóa, Xuất dữ liệu nạp sẵn; Người lập phiếu được bật thêm ô Tạo, không có ô Xóa; Quản lý chỉ có ô Xem; một người là Kế toán ở Hoàn Long và Quản trị ở Mindra. Dòng 1 là dòng ngay dưới dòng tiêu đề của tệp; dòng trống vẫn giữ số của nó.
+
+Coverage của phần giữ dữ liệu đang nhập 29/12/2026 (C4 đọc lại lỗi, C5 Hủy và Esc, C6 rời trang, lệnh lưu trả lời muộn):
+
+| Kỹ thuật | Đối tượng | Đã phủ | Case |
+| --- | --- | --- | --- |
+| Rời biểu mẫu | Hủy, Esc, Back, Forward, menu, liên kết; đã nhập và chưa nhập; lưu xong rồi chuyển trang | 3/3 | H15, E12, E13 |
 
 | ID  | Nhánh | Điều kiện và thao tác | Kết quả mong đợi | Kết quả |
 | --- | ----- | --------------------- | ---------------- | ------- |
@@ -22,6 +28,7 @@ Dữ liệu chung: Hoàn Long đang hoạt động. Danh bạ có DT00125 "Công
 | H12 | Chính bước 2 | Kế toán trưởng tải tệp lên rồi mở lượt nhập vừa tạo | Tệp gốc được lưu làm tệp đính kèm của lượt nhập và tải về lại được | CHƯA CHẠY |
 | H13 | Chính bước 6, QT-18 | Sau H08, đọc nhật ký thao tác của lượt nhập đó | Có đúng một dòng Sửa trên lượt nhập: số dòng, kết quả trước là Chờ chọn, kết quả sau là Bỏ qua, lý do "Trùng nhà cung cấp cũ" | PASS |
 | H14 | Chính bước 6, QT-21 d f | Dòng chờ chọn có gợi ý khớp theo Số giấy tờ và Số tài khoản; lần khác, gợi ý khớp DT00090 đã gộp vào nó. Người lập phiếu mở thẻ "Dòng chờ chọn" | Gợi ý có ô chọn và được chọn sẵn. Cột "Khớp theo" ghi "Số giấy tờ, Số tài khoản", cùng chữ với form thêm đối tác; điện thoại ghi "MST 0101234567 · khớp theo Số giấy tờ, Số tài khoản". Lần sau, gợi ý ghi "khớp với DT00090 đã gộp vào đối tác này" | PASS |
+| H15 | FIN-01 mục 6 dòng 19 f, g (MSG-CHUNG-37); giữ dữ liệu đang nhập 29/12/2026 | Chọn tệp, bấm menu, Ở lại; bấm Tải lên; bấm menu. Kiểm: test frontend, app thật (`fin03-page-forms.test.tsx`) | Lần đầu hỏi, tệp còn; tải xong thì rời ngay | PENDING: chưa chạy trên Chrome; phần test đã PASS |
 | E01 | 3a, QT-16 | Sau H05, Người lập phiếu tải lại đúng tệp 120 dòng của H02 | 0 thành công, 1 lỗi, 118 bỏ qua "Mã đối tác đã tồn tại", 1 chờ chọn; danh bạ không thêm đối tác nào. Dòng 50 lại Chờ chọn với DT00125, nay khớp theo Mã số thuế và Tên vì "Cty Minh An" đã là tên gọi khác | PASS |
 | E02 | Chính bước 4, ý 2; QT-02 | Tệp có một dòng mang mã cũ của một đối tác đã đổi mã, một dòng mang mã của đối tác đã xóa | Cả hai dòng Bỏ qua "Mã đối tác đã tồn tại", không tạo đối tác | PASS |
 | E03 | Chính bước 4, ý 3 | Lượt trước còn dòng "Cty Minh An", mã số thuế 0101234567 ở Chờ chọn. Tải tệp có dòng "Minh An Hà Nội" cùng mã số thuế; sau đó bỏ qua dòng ở lượt trước rồi tải lại tệp đó | Lần tải đầu: dòng Bỏ qua "Đối tác đang chờ chọn ở lượt nhập trước"; bộ lọc lượt nhập của thẻ "Dòng chờ chọn" chỉ đưa ra lượt trước. Lần tải sau: dòng thành Chờ chọn | PASS |
@@ -33,6 +40,8 @@ Dữ liệu chung: Hoàn Long đang hoạt động. Danh bạ có DT00125 "Công
 | E09 | Kiểm thêm 1 của UC 4.6 | Người lập phiếu có dòng Chờ chọn gợi ý DT00125 và DT00126, bấm "Không phải, tạo mới" | Đối tác mới nguồn Nhập Excel, dòng Đã nhập. Có hai đề xuất gộp Chờ xác nhận: đối tác mới với DT00125, đối tác mới với DT00126; không cặp nào thành cặp đã ghi nhớ | PASS |
 | E10 | Chính bước 6, QT-28 c | Dòng Chờ chọn có đủ bốn cột ngân hàng; bấm "Dùng đối tác này" | DT00125 không có thêm tài khoản ngân hàng nào | PASS |
 | E11 | Chính bước 4, ý 1; QT-27.1 d, QT-28 c | Dòng ghi "Ngân hàng nước ngoài" ở cột Ngân hàng, kèm số tài khoản và chủ tài khoản | Dòng Lỗi "Ngân hàng không có trong danh mục": tệp mẫu không có cột Tên ngân hàng, Mã SWIFT | PASS |
+| E12 | FIN-01 mục 6 dòng 19 f, g (MSG-CHUNG-37); giữ dữ liệu đang nhập 29/12/2026 | "Bỏ qua dòng này", gõ lý do, Esc; Hủy; Back. Kiểm: test frontend (`fin03-page-forms.test.tsx`) | Đóng hoặc rời ngay, không hỏi, dòng vẫn chờ chọn | PASS |
+| E13 | FIN-01 mục 6 dòng 19 f, g (MSG-CHUNG-37); giữ dữ liệu đang nhập 29/12/2026 | Chọn tệp, sang thẻ Dòng chờ chọn rồi quay lại. Kiểm: test frontend (`fin03-page-forms.test.tsx`) | Tệp còn nguyên | PASS |
 | R01 | 2a | Chọn tệp thiếu cột của mẫu, hoặc tệp không phải bảng tính Excel | Hiện "Tệp không đúng mẫu. Hãy tải tệp mẫu và nhập lại", tệp vẫn nằm ở ô chọn, không gửi gì, không có lượt nhập mới | PASS |
 | R02 | 2b | Chọn tệp 5.001 dòng, rồi tệp lớn hơn 5 MB; sau đó tệp đúng 5.000 dòng | Hai tệp đầu: "Tệp quá 5.000 dòng hoặc quá 5 MB. Hãy chia thành nhiều tệp nhỏ hơn", không gửi gì. Tệp 5.000 dòng gửi được | PASS |
 | R03 | 2b, hợp đồng P0-T12 (giới hạn cỡ lệnh) | Gửi thẳng máy chủ một lượt nhập lớn hơn 32 MiB; gửi một lượt khoảng 160 KB; gửi lệnh thêm đối tác khoảng 160 KB | Lượt trên 32 MiB bị từ chối 413 `PARTNER_IMPORT_TOO_LARGE` ở server Hono và ở backend, không có lượt nhập mới, trang báo tệp quá nhiều dữ liệu. Lượt 160 KB được nhận. Lệnh thêm đối tác 160 KB bị 413 | PASS |
