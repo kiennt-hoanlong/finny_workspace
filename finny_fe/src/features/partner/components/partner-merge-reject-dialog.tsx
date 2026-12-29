@@ -21,20 +21,20 @@ import { PartnerTextField } from './partner-text-field';
 import type { TPartnerMergeRejectValues } from '../schemas';
 
 interface IPartnerMergeRejectDialogProps {
-  /** "Lưu" with a reason: the suggestion becomes "Từ chối" and the pair is remembered. */
+  /** "Từ chối đề xuất" with a reason: the suggestion becomes "Từ chối" and the pair is remembered. */
   onReject: (reason: string) => void;
   /**
-   * "Hủy" or Escape: closes the dialog. Before "Lưu" nothing changes; a rejection already sent
-   * still completes, and the page shows how it ended.
+   * "Không" or Escape: closes the dialog. Before "Từ chối đề xuất" nothing changes; a rejection
+   * already sent still completes, and the page shows how it ended.
    */
   onDismiss: () => void;
-  /** The rejection is on its way: "Lưu" waits for it, and says so. */
+  /** The rejection is on its way: "Từ chối đề xuất" waits for it, and says so. */
   isPending?: boolean;
   /** Translated reason the last rejection failed. It takes the focus as it shows. */
   error?: string;
 }
 
-/** Dialog "Không phải một đối tượng" of design 4.9 Bước 7 (Figma 739:110148). */
+/** Dialog "Từ chối đề xuất gộp" of design 4.9 Bước 7 (Figma 739:110148). */
 export const PartnerMergeRejectDialog = ({
   onReject,
   onDismiss,
@@ -63,7 +63,8 @@ export const PartnerMergeRejectDialog = ({
         <DialogTitle>{t('merge.reject.title')}</DialogTitle>
         <DialogDescription>{t('merge.reject.description')}</DialogDescription>
       </DialogHeader>
-      {/* The buttons sit in the dialog's footer, outside the form: "Lưu" names it in `form`. */}
+      {/* The buttons sit in the dialog's footer, outside the form: "Từ chối đề xuất" names it in
+          `form`. */}
       <form noValidate className={styles.body} id={formId} onSubmit={handleSubmit(handleReject)}>
         <PartnerTextField
           isRequired
@@ -73,8 +74,8 @@ export const PartnerMergeRejectDialog = ({
           placeholder={t('merge.reject.reasonPlaceholder')}
           {...register('reason')}
         />
-        {/* "Lưu" is held while saving, so the focus would fall back to the dialog: the failure
-            takes it. */}
+        {/* "Từ chối đề xuất" is held while saving, so the focus would fall back to the dialog: the
+            failure takes it. */}
         {error ? <PartnerMergeErrorCallout title={error} /> : null}
       </form>
       <DialogFooter className={styles.footer}>

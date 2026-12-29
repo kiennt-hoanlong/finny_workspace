@@ -84,6 +84,11 @@ const CONFIRMATION_WAYS_OUT: [string, (dialog: HTMLElement, app: TApp) => Promis
   ['"Hủy"', async (dialog) => press('Hủy', dialog)],
   ['Back', async (_dialog, app) => goBack(app)],
 ];
+/** The same, of the dialog whose button says "Không". */
+const REJECTION_WAYS_OUT = CONFIRMATION_WAYS_OUT.map(
+  ([how, leave]): (typeof CONFIRMATION_WAYS_OUT)[number] =>
+    how === '"Hủy"' ? ['"Không"', async (dialog) => press('Không', dialog)] : [how, leave],
+);
 
 refuseConsoleErrors();
 
@@ -350,12 +355,12 @@ describe('the page that compares two partners (FIN-03 TC-04)', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
-  it.each(CONFIRMATION_WAYS_OUT)(
+  it.each(REJECTION_WAYS_OUT)(
     'E17 "Không phải một đối tượng" with a reason typed: %s asks nothing',
     async (_how, leave) => {
       const app = openPage(COMPARE);
       await press('Không phải một đối tượng');
-      const dialog = await screen.findByRole('dialog', { name: 'Không phải một đối tượng' });
+      const dialog = await screen.findByRole('dialog', { name: 'Từ chối đề xuất gộp' });
       await userEvent.type(within(dialog).getByLabelText('Lý do'), 'Hai pháp nhân khác nhau');
 
       await leave(dialog, app);

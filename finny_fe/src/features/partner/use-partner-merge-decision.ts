@@ -31,7 +31,7 @@ interface IPartnerMergeDecisionState {
   isConfirming: boolean;
   /** The rejection is on its way. */
   isRejecting: boolean;
-  /** The dialog "Không phải một đối tượng" shows. It goes with the card. */
+  /** The dialog "Từ chối đề xuất gộp" shows. It goes with the card. */
   isRejectOpen: boolean;
   /**
    * Why the last command failed, translated, in one place only: in the dialog while it is open
@@ -52,9 +52,9 @@ interface IPartnerMergeDecisionState {
   confirm: (input: TPartnerMergeConfirmInput) => void;
   /** "Không phải một đối tượng" in the card. */
   openReject: () => void;
-  /** "Lưu" in the dialog, with the reason. */
+  /** "Từ chối đề xuất" in the dialog, with the reason. */
   reject: (reason: string) => void;
-  /** "Hủy" or Escape in the dialog. */
+  /** "Không" or Escape in the dialog. */
   dismissReject: () => void;
 }
 

@@ -178,11 +178,11 @@ const confirmWith = async (code: string): Promise<void> => {
   await userEvent.click(screen.getByRole('button', { name: 'Confirm merge' }));
 };
 
-/** Opens the dialog "Not the same party", types `reason`, then clicks "Save". */
+/** Opens the dialog "Reject merge suggestion", types `reason`, then clicks "Reject suggestion". */
 const rejectWith = async (reason: string): Promise<void> => {
   await userEvent.click(screen.getByRole('button', { name: 'Not the same party' }));
   await userEvent.type(screen.getByLabelText('Reason'), reason);
-  await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+  await userEvent.click(screen.getByRole('button', { name: 'Reject suggestion' }));
 };
 
 const CHANGED_BY_OTHERS = 'Someone else changed this data. Reload the page';
@@ -970,7 +970,7 @@ describe('PartnerMergeSuggestionPage', () => {
       await userEvent.click(screen.getByRole('button', { name: 'Not the same party' }));
 
       expect(confirm).toBeDisabled();
-      expect(screen.getByRole('dialog', { name: 'Not the same party' })).toBeInTheDocument();
+      expect(screen.getByRole('dialog', { name: 'Reject merge suggestion' })).toBeInTheDocument();
       expect(bodies).toHaveLength(0);
     });
 
@@ -1178,7 +1178,7 @@ describe('PartnerMergeSuggestionPage', () => {
       handleCommand('reject', { answer: refusal(EApiErrorCode.Internal, 500), gate: gate.promise });
       await openSuggestion('pms-1', 'en');
       await rejectWith('Two companies, one trading name');
-      await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+      await userEvent.click(screen.getByRole('button', { name: 'No' }));
       gate.open();
       expect(await within(getCard('Confirm')).findByRole('alert')).toHaveTextContent(UNEXPECTED);
     };
@@ -1193,7 +1193,7 @@ describe('PartnerMergeSuggestionPage', () => {
         screen.getByLabelText('Reason'),
         'Hai công ty khác nhau, trùng tên giao dịch',
       );
-      await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+      await userEvent.click(screen.getByRole('button', { name: 'Reject suggestion' }));
 
       const outcome = await screen.findByRole('status');
       expect(outcome).toHaveTextContent('Reason for rejecting');
@@ -1210,13 +1210,13 @@ describe('PartnerMergeSuggestionPage', () => {
       await openSuggestion('pms-1', 'en');
 
       await userEvent.click(screen.getByRole('button', { name: 'Not the same party' }));
-      await userEvent.click(screen.getByRole('button', { name: 'Save' }));
-      expect(await screen.findByText('Enter the reason for rejecting')).toBeInTheDocument();
+      await userEvent.click(screen.getByRole('button', { name: 'Reject suggestion' }));
+      expect(await screen.findByText('No Reason entered. Enter a Reason')).toBeInTheDocument();
       // Again from an empty dialog: the error of the first try is gone with it.
-      await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+      await userEvent.click(screen.getByRole('button', { name: 'No' }));
       await rejectWith('   ');
 
-      expect(await screen.findByText('Enter the reason for rejecting')).toBeInTheDocument();
+      expect(await screen.findByText('No Reason entered. Enter a Reason')).toBeInTheDocument();
       expect(isDialogOpen()).toBe(true);
       expect(bodies).toHaveLength(0);
     });
@@ -1227,17 +1227,19 @@ describe('PartnerMergeSuggestionPage', () => {
 
       await rejectWith('Two companies, one trading name');
 
-      const dialog = screen.getByRole('dialog', { name: 'Not the same party' });
+      const dialog = screen.getByRole('dialog', { name: 'Reject merge suggestion' });
       const failure = await within(dialog).findByRole('alert');
       expect(failure).toHaveTextContent(UNEXPECTED);
       expectFocusAround(failure);
       // Told once, where it happened: the card behind the dialog does not say it too.
       expect(within(getCard('Confirm')).queryByRole('alert')).not.toBeInTheDocument();
-      await userEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+      await userEvent.click(within(dialog).getByRole('button', { name: 'No' }));
       expect(screen.queryByText(UNEXPECTED)).not.toBeInTheDocument();
       await userEvent.click(screen.getByRole('button', { name: 'Not the same party' }));
       expect(
-        within(screen.getByRole('dialog', { name: 'Not the same party' })).queryByRole('alert'),
+        within(screen.getByRole('dialog', { name: 'Reject merge suggestion' })).queryByRole(
+          'alert',
+        ),
       ).not.toBeInTheDocument();
     });
 
@@ -1247,7 +1249,7 @@ describe('PartnerMergeSuggestionPage', () => {
       await openSuggestion('pms-1', 'en');
 
       await rejectWith('Two companies, one trading name');
-      await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+      await userEvent.click(screen.getByRole('button', { name: 'No' }));
 
       const card = getCard('Confirm');
       expect(within(card).getByRole('button', { name: 'Confirm merge' })).toBeDisabled();
@@ -1266,7 +1268,7 @@ describe('PartnerMergeSuggestionPage', () => {
       await userEvent.click(screen.getByRole('button', { name: 'Not the same party' }));
 
       // The card told the failure: the new try starts without it, in the dialog or anywhere else.
-      const dialog = screen.getByRole('dialog', { name: 'Not the same party' });
+      const dialog = screen.getByRole('dialog', { name: 'Reject merge suggestion' });
       expect(within(dialog).queryByRole('alert')).not.toBeInTheDocument();
       expect(screen.queryByText(UNEXPECTED)).not.toBeInTheDocument();
     });
@@ -1288,7 +1290,7 @@ describe('PartnerMergeSuggestionPage', () => {
       await openSuggestion('pms-1', 'en');
 
       await rejectWith('Two companies, one trading name');
-      await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+      await userEvent.click(screen.getByRole('button', { name: 'No' }));
       gate.open();
 
       const outcome = await screen.findByRole('status');
@@ -1360,7 +1362,7 @@ describe('PartnerMergeSuggestionPage', () => {
       await userEvent.click(screen.getByRole('button', { name: 'Not the same party' }));
       await userEvent.type(screen.getByLabelText('Reason'), 'Two companies, one trading name');
 
-      await userEvent.setup().dblClick(screen.getByRole('button', { name: 'Save' }));
+      await userEvent.setup().dblClick(screen.getByRole('button', { name: 'Reject suggestion' }));
 
       expect(await screen.findByRole('button', { name: 'Saving…' })).toBeDisabled();
       gate.open();

@@ -527,13 +527,13 @@
     },
     "reject": {
       "open": "Không phải một đối tượng",
-      "title": "Không phải một đối tượng",
+      "title": "Từ chối đề xuất gộp",
       "description": "Hai đối tác giữ nguyên, cặp này được ghi nhớ và hệ thống không gợi ý lại.",
       "reason": "Lý do",
       "reasonPlaceholder": "Nêu vì sao hai đối tác không phải một",
-      "reasonRequired": "Chưa nhập lý do từ chối. Hãy nhập lý do",
-      "cancel": "Hủy",
-      "save": "Lưu"
+      "reasonRequired": "Chưa nhập Lý do. Hãy nhập Lý do",
+      "cancel": "Không",
+      "save": "Từ chối đề xuất"
     },
     "suggest": {
       "open": "Đề xuất gộp",

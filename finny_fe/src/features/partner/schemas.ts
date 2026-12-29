@@ -668,7 +668,7 @@ export const partnerCodeChangeRejectFormSchema = z.object({
 
 export type TPartnerCodeChangeRejectFormValues = z.infer<typeof partnerCodeChangeRejectFormSchema>;
 
-/** "Không phải một đối tượng" of design 4.9: the reason is required (exception 3a). */
+/** "Từ chối đề xuất gộp" of design 4.9: the reason is required (exception 3a). */
 export const partnerMergeRejectSchema = z.object({
   reason: z
     .string()

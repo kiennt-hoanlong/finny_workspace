@@ -527,13 +527,13 @@
     },
     "reject": {
       "open": "Not the same party",
-      "title": "Not the same party",
+      "title": "Reject merge suggestion",
       "description": "Both partners stay as they are. The pair is remembered and not suggested again.",
       "reason": "Reason",
       "reasonPlaceholder": "Why the two partners are not the same",
-      "reasonRequired": "Enter the reason for rejecting",
-      "cancel": "Cancel",
-      "save": "Save"
+      "reasonRequired": "No Reason entered. Enter a Reason",
+      "cancel": "No",
+      "save": "Reject suggestion"
     },
     "suggest": {
       "open": "Suggest merge",
