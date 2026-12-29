@@ -789,13 +789,9 @@ describe('Journal entries: reads around the form (e2e)', () => {
       return listSchema.parse(reply.body);
     };
 
-    it('lists the cancelled entries, then the drafts, and never a posted one', async () => {
-      const first = await save(entryOf(books, consultingLines(books)));
-      const second = await save(
-        entryOf(books, consultingLines(books), {
-          expectedDocumentNumber: 'PKT-DU-KIEN-07',
-          description: 'Thuê văn phòng',
-        }),
+    it('lists the drafts, then the cancelled entries, and never a posted one', async () => {
+      const draft = await save(
+        entryOf(books, consultingLines(books), { expectedDocumentNumber: 'PKT-DU-KIEN-07' }),
       );
       await save(entryOf(books, consultingLines(books)), true);
       const cancelled = await save(entryOf(books, consultingLines(books)), true);
@@ -804,24 +800,48 @@ describe('Journal entries: reads around the form (e2e)', () => {
       const page = await list();
 
       expect(page.data.map(({ id, status }) => [id, status])).toEqual([
+        [draft.id, EJournalEntryStatus.Draft],
         [cancelled.id, EJournalEntryStatus.Cancelled],
-        [first.id, EJournalEntryStatus.Draft],
-        [second.id, EJournalEntryStatus.Draft],
       ]);
-      expect(page.meta).toEqual({ page: 1, limit: 50, total: 3, totalPages: 1 });
+      expect(page.meta).toEqual({ page: 1, limit: 50, total: 2, totalPages: 1 });
       expect(page.data[0]).toMatchObject({
+        entryNumber: null,
+        documentNumber: null,
+        expectedDocumentNumber: 'PKT-DU-KIEN-07',
+        cancelledBy: null,
+      });
+      expect(page.data[1]).toMatchObject({
         entryNumber: 'BT-2027-00002',
         cancelledBy: { id: books.accountant.userId },
         cancelReason: 'Sai số tiền',
         totalAmount: 33_000_000,
         payrollMasked: false,
       });
-      expect(page.data[2]).toMatchObject({
-        entryNumber: null,
-        documentNumber: null,
-        expectedDocumentNumber: 'PKT-DU-KIEN-07',
-        cancelledBy: null,
-      });
+    });
+
+    it('puts the newest day of the drafts on top, and the cancelled entries by number', async () => {
+      const on = (day: string) =>
+        entryOf(books, consultingLines(books), { postingDate: day, documentDate: day });
+      const middle = await save(on('2027-01-15'));
+      const oldest = await save(on('2027-01-05'));
+      const newest = await save(on('2027-02-10'));
+      const savedLater = await save(on('2027-01-15'));
+      // Numbered as they are posted, whatever their days and whichever is cancelled first.
+      const first = await save(on('2027-01-28'), true);
+      const second = await save(on('2027-01-03'), true);
+      await cancel(second.id);
+      await cancel(first.id);
+
+      const page = await list('?fiscalYear=2027');
+
+      expect(page.data.map(({ id }) => id)).toEqual([
+        newest.id,
+        savedLater.id,
+        middle.id,
+        oldest.id,
+        first.id,
+        second.id,
+      ]);
     });
 
     it('filters by status, fiscal year and words, and refuses a status in the books', async () => {

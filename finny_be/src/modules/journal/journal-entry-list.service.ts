@@ -38,18 +38,17 @@ const LIST_ITEM_SELECT = {
 type TListItemRow = Prisma.JournalEntryGetPayload<{ select: typeof LIST_ITEM_SELECT }>;
 
 /**
- * Catalogue 4.2: the entries with a number first, by number, then the drafts by posting date. Of
- * the two statuses of this list only a cancelled entry has a number (CHECK
- * journal_entries_status_check), and Postgres orders an enum as it was declared, DRAFT first and
- * CANCELLED last: `status` descending puts the numbered ones first. A number counts within its
- * fiscal year.
+ * UC 4.7 bước 10: the drafts, which have no number, on top and the newest posting date first, then
+ * the cancelled entries by number. Of the two statuses of this list only a cancelled entry has a
+ * number (CHECK journal_entries_status_check), and Postgres orders an enum as it was declared, DRAFT
+ * first and CANCELLED last. A number counts within its fiscal year.
  */
 const LIST_ORDER: Prisma.JournalEntryOrderByWithRelationInput[] = [
-  { status: 'desc' },
-  { fiscalYear: { startDate: 'asc' } },
+  { status: 'asc' },
+  { fiscalYear: { startDate: 'desc' } },
   { entryNumberSeq: 'asc' },
-  { postingDate: 'asc' },
-  { createdAt: 'asc' },
+  { postingDate: 'desc' },
+  { createdAt: 'desc' },
   { id: 'asc' },
 ];
 
