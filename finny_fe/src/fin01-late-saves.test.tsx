@@ -122,7 +122,7 @@ describe('a password of the account page confirmed, left, and asked for again (T
   );
 });
 
-describe('the matrix of a role saved while the user goes on (TC-08 E98)', () => {
+describe('the matrix of a role saved while the user goes on (TC-08 E100)', () => {
   it('keeps the cell switched since, which the next save sends from the new version', async () => {
     const matrix = { version: 1, isOn: false };
     const sent: { version: number; changes: { action: string }[] }[] = [];
@@ -185,7 +185,7 @@ describe('the matrix of a role saved while the user goes on (TC-08 E98)', () => 
   });
 });
 
-describe('the edit of a role saved while its history is open (TC-08 E99)', () => {
+describe('the edit of a role saved while its history is open (TC-08 E101)', () => {
   it('leaves the history open', async () => {
     serveEditableRoles();
     openPage('/system/roles');

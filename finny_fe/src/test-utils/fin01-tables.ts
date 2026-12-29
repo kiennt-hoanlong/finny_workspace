@@ -214,7 +214,7 @@ const HISTORY = 'Lịch sử thay đổi';
 const openTab = async (): Promise<void> =>
   userEvent.click(await screen.findByRole('tab', { name: HISTORY }));
 
-/** Every change history of FIN-01 (TC-06 R53, TC-07 R44, TC-08 R48, TC-09 R84). */
+/** Every change history of FIN-01 (TC-06 R53, TC-07 R45, TC-08 R48, TC-09 R84). */
 export const FIN01_HISTORIES: IAppHistory[] = [
   {
     name: 'người dùng',
@@ -262,7 +262,7 @@ export const FIN01_HISTORIES: IAppHistory[] = [
 export const serveEditableRoles = (): void =>
   answerReads({ '/roles': { ...roleMatrixPageFixture, canEdit: true } });
 
-/** Every screen of FIN-01 that opens forms with "Lưu" (TC-08 E99). */
+/** Every screen of FIN-01 that opens forms with "Lưu" (TC-08 E101). */
 export const FIN01_DIALOG_SCREENS: IAppDialogScreen[] = [
   {
     name: 'Vai trò và quyền',
@@ -449,7 +449,7 @@ const openerOf = (
   return { ...row, answers, reads: Object.keys(answers), title, ...rest };
 };
 
-/** Every dialog of FIN-01 that reads before its form opens (TC-07 R43, TC-09 R83). */
+/** Every dialog of FIN-01 that reads before its form opens (TC-07 R44, TC-09 R83). */
 export const FIN01_OPENERS: IAppOpener[] = [
   openerOf(
     'Sửa pháp nhân',

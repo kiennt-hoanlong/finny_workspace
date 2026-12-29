@@ -203,7 +203,7 @@ describe('the matrix of a role with cells not saved (TC-08)', () => {
     expect(box).toBeChecked();
   });
 
-  it('E100 "Hủy" asks before it drops the cells, and stays on the page', async () => {
+  it('E102 "Hủy" asks before it drops the cells, and stays on the page', async () => {
     const { path } = openPage(ROLES);
     const box = await switchCell();
 

@@ -361,7 +361,7 @@ describe('the partner directory refused on a reload (FIN-03 TC-01 R16)', () => {
   });
 });
 
-describe('a change history read again (FIN-01 TC-06 R53, TC-07 R44, TC-08 R48, TC-09 R84)', () => {
+describe('a change history read again (FIN-01 TC-06 R53, TC-07 R45, TC-08 R48, TC-09 R84)', () => {
   const openHistory = async ({ route, permissions, serve, open }: IAppHistory) => {
     serve?.();
     const app = openPage(route, permissions);
@@ -503,8 +503,8 @@ describe('a form of FIN-01 open while a reload fails', () => {
   };
 
   it.each([
-    ['TC-07 R42', 'Thêm phòng ban', '/departments'],
-    ['TC-07 R42', 'Sửa phòng ban', '/departments'],
+    ['TC-07 R43', 'Thêm phòng ban', '/departments'],
+    ['TC-07 R43', 'Sửa phòng ban', '/departments'],
     ['TC-09 R82', 'Sửa hồ sơ nhân viên', '/employees/:id'],
     ['TC-09 R82', 'Ghi nhận nghỉ việc', '/employees/:id'],
     ['TC-09 R82', 'Thêm nhân viên', '/employees'],
@@ -535,7 +535,7 @@ describe('a form of FIN-01 open while a reload fails', () => {
       ([500, 403, 'offline'] as const).map((status) => ({ name, reads, status })),
     ),
   )(
-    'TC-07 R43, TC-09 R83 $name stays, as typed, when what it chooses from fails again: $status',
+    'TC-07 R44, TC-09 R83 $name stays, as typed, when what it chooses from fails again: $status',
     async ({ name, reads, status }) => {
       const { form, reload } = await openFin01Form(name);
       const typed = readFields(form);

@@ -18,8 +18,8 @@ Coverage của phần giữ dữ liệu đang nhập 29/12/2026 (C4 đọc lại
 
 | Kỹ thuật | Đối tượng | Đã phủ | Case |
 | --- | --- | --- | --- |
-| Phụ thuộc lỗi | Đọc lại hỏng khi màn đã có dữ liệu; lần đọc đầu hỏng | 3/3 | R44, R42, R43 |
-| Rời biểu mẫu | Hủy, Esc, Back, Forward, menu, liên kết; đã nhập và chưa nhập; lưu xong rồi chuyển trang | 2/2 | H38, E34 |
+| Phụ thuộc lỗi | Đọc lại hỏng khi màn đã có dữ liệu; lần đọc đầu hỏng | 3/3 | R45, R43, R44 |
+| Rời biểu mẫu | Hủy, Esc, Back, Forward, menu, liên kết; đã nhập và chưa nhập; lưu xong rồi chuyển trang | 2/2 | H40, E34 |
 | Đồng thời | Câu trả lời của lệnh lưu về sau khi hộp hoặc trang đã rời | 2/2 | E35, E36 |
 
 | ID  | Nhánh | Điều kiện và thao tác | Kết quả mong đợi | Kết quả |
@@ -58,7 +58,7 @@ Coverage của phần giữ dữ liệu đang nhập 29/12/2026 (C4 đọc lại
 | H32 | 4.5 bước 5a, việc US-06 để lại | QT khóa QC (trưởng phòng Bộ phận QC) và KTT (đứng tên kế toán trưởng) như US-06 H14, H15; bấm các liên kết trong câu báo | Liên kết pháp nhân mở trang chi tiết pháp nhân đó; liên kết phòng ban mở trang Phòng ban với đúng dòng được chọn | PASS |
 | H36 | FIN-01 4.7 bước 3 (sửa lỗi lẻ, PR #196, chạy 28/12/2026) | Cây phòng ban: KTT có con KT1, thu gọn KTT, chọn một dòng khác, Thêm phòng ban KT2 với Phòng ban cha KTT. Cách kiểm: Trình duyệt + Test (`department-page.test.tsx`) | Câu "Đã lưu phòng ban KT2"; KTT và mọi cấp trên của nó mở ra, dòng KT2 hiện trên cây nhưng không được chọn; dòng đang chọn giữ nguyên | PASS · artifacts/H36-buoc-1-them-phong-ban.png |
 | H37 | FIN-01 4.7 bước 4 (sửa lỗi lẻ, PR #196, chạy 28/12/2026) | Thu gọn KTT, chọn một phòng ban ở nhánh khác, Sửa, đổi Phòng ban cha thành KTT, lưu. Cách kiểm: Trình duyệt + Test (`department-page.test.tsx`) | KTT mở ra, phòng ban vừa sửa hiện dưới KTT và vẫn được chọn | PASS |
-| H38 | Mục 6 dòng 19 f, g (MSG-CHUNG-37); giữ dữ liệu đang nhập 29/12/2026 | Thêm, Sửa pháp nhân; Thêm, Sửa phòng ban: nhập rồi Hủy, Esc, Back; Lưu thêm pháp nhân. Kiểm: test frontend, app thật (`fin02-forms.test.tsx`, `fin02-leave.test.tsx`) | Hỏi; thêm xong mở trang pháp nhân, không hỏi | PENDING: chưa chạy trên Chrome; phần test đã PASS |
+| H40 | Mục 6 dòng 19 f, g (MSG-CHUNG-37); giữ dữ liệu đang nhập 29/12/2026 | Thêm, Sửa pháp nhân; Thêm, Sửa phòng ban: nhập rồi Hủy, Esc, Back; Lưu thêm pháp nhân. Kiểm: test frontend, app thật (`fin02-forms.test.tsx`, `fin02-leave.test.tsx`) | Hỏi; thêm xong mở trang pháp nhân, không hỏi | PENDING: chưa chạy trên Chrome; phần test đã PASS |
 | E01 | QT-12 a | Hai yêu cầu thêm pháp nhân cùng mã gửi cùng lúc | Đúng một pháp nhân được tạo, đúng một lần gán vai trò; yêu cầu kia nhận mã lỗi của 4b | PASS |
 | E02 | QT-12 b | Hai yêu cầu thêm hai pháp nhân khác mã, cùng mã số thuế, gửi cùng lúc | Đúng một yêu cầu thành công | PASS |
 | E03 | QT-15 c | A và B cùng có công ty mẹ HL; hai yêu cầu cùng lúc: đặt công ty mẹ của A là B, đặt công ty mẹ của B là A | Nhiều nhất một yêu cầu thành công; không có vòng | PASS |
@@ -142,9 +142,9 @@ Coverage của phần giữ dữ liệu đang nhập 29/12/2026 (C4 đọc lại
 | H38 | TASK-1432. Bảng 3.8, dòng Pháp nhân (đặc tả v0.5.0) | Danh sách Pháp nhân: gõ vào ô tìm một phần của mã, tên, mã số thuế; gõ không dấu, khác chữ hoa thường, có dấu cách hai đầu; tìm cùng lúc với lọc Trạng thái, lọc Thiếu tệp. Kiểm: e2e, test frontend | Hiện đúng các pháp nhân khớp một trong ba trường và khớp bộ lọc; số lượng đếm theo kết quả; xóa ô tìm thì hiện lại đủ | PASS |
 | H39 | TASK-1432. Bảng 3.8 | Gõ chữ không khớp pháp nhân nào; gõ `%`, `_`. Kiểm: e2e, test frontend | Thay bảng bằng câu "Không có dòng nào khớp điều kiện tìm, lọc", như danh sách Người dùng và Nhân viên; `%`, `_` được hiểu là chữ thường | PASS |
 | R42 | TASK-1432 | Tìm 255 ký tự; gọi API với 256 ký tự; mở địa chỉ có `q` dài 300 ký tự. Kiểm: e2e, test frontend | 255: chạy. 256: 400. Địa chỉ quá dài: màn hình cắt còn 255 rồi tìm, không báo lỗi | PASS |
-| R42 | Mục 6 dòng 17, 19 c; giữ dữ liệu đang nhập 29/12/2026 | Danh sách pháp nhân; cây phòng ban khi hộp Thêm đang nhập: đọc lại lỗi. Kiểm: test frontend, app thật (`fin02-reads.test.tsx`) | Còn cả hộp và chữ | PENDING: chưa chạy trên Chrome; phần test đã PASS |
-| R43 | Mục 6 dòng 17, 19 c; giữ dữ liệu đang nhập 29/12/2026 | Danh sách chọn của Sửa pháp nhân, Thêm và Sửa phòng ban: lần đầu lỗi; đọc lại lỗi, 403. Kiểm: test frontend (`fin02-openers.test.tsx`, `fin02-reads.test.tsx`) | Lần đầu: lỗi trong hộp, "Tải lại" được; sau đó: form giữ chữ | PASS |
-| R44 | Mục 6 dòng 17, 19 c; giữ dữ liệu đang nhập 29/12/2026 | Lịch sử pháp nhân, phòng ban đọc lại lỗi. Kiểm: test frontend (`fin02-reads.test.tsx`) | Như TC-06 R53 | PASS |
+| R43 | Mục 6 dòng 17, 19 c; giữ dữ liệu đang nhập 29/12/2026 | Danh sách pháp nhân; cây phòng ban khi hộp Thêm đang nhập: đọc lại lỗi. Kiểm: test frontend, app thật (`fin02-reads.test.tsx`) | Còn cả hộp và chữ | PENDING: chưa chạy trên Chrome; phần test đã PASS |
+| R44 | Mục 6 dòng 17, 19 c; giữ dữ liệu đang nhập 29/12/2026 | Danh sách chọn của Sửa pháp nhân, Thêm và Sửa phòng ban: lần đầu lỗi; đọc lại lỗi, 403. Kiểm: test frontend (`fin02-openers.test.tsx`, `fin02-reads.test.tsx`) | Lần đầu: lỗi trong hộp, "Tải lại" được; sau đó: form giữ chữ | PASS |
+| R45 | Mục 6 dòng 17, 19 c; giữ dữ liệu đang nhập 29/12/2026 | Lịch sử pháp nhân, phòng ban đọc lại lỗi. Kiểm: test frontend (`fin02-reads.test.tsx`) | Như TC-06 R53 | PASS |
 
 ## Ảnh chụp
 
