@@ -1,4 +1,4 @@
-import { ELedgerPartnerScope } from '@finny/shared';
+import { EBooksVersion, ELedgerPartnerScope } from '@finny/shared';
 
 import {
   accountLedgerSearchParams,
@@ -149,7 +149,12 @@ describe('the days of a ledger in the address', () => {
 
 describe('toAccountLedgerRequest', () => {
   const DAYS = { from: '2027-01-01', to: '2027-01-31' };
-  const PAYABLES = { account: 'acc-331', partner: 'pt-150', cashSource: null };
+  const PAYABLES = {
+    version: EBooksVersion.Original,
+    account: 'acc-331',
+    partner: 'pt-150',
+    cashSource: null,
+  };
 
   it('asks for nothing until there is an account and days', () => {
     expect(
@@ -186,5 +191,16 @@ describe('toAccountLedgerRequest', () => {
         DAYS,
       ),
     ).toEqual({ accountId: 'acc-331', ...DAYS, fundSourceId: 'fs-vcb' });
+  });
+
+  it('asks for the MISA version of the books by name, and for the original one by none', () => {
+    const ask = { ...PAYABLES, q: '', partner: null, partnerScope: 'kept' as const };
+
+    expect(toAccountLedgerRequest({ ...ask, version: EBooksVersion.Misa }, DAYS)).toEqual({
+      accountId: 'acc-331',
+      ...DAYS,
+      version: EBooksVersion.Misa,
+    });
+    expect(toAccountLedgerRequest(ask, DAYS)).toEqual({ accountId: 'acc-331', ...DAYS });
   });
 });

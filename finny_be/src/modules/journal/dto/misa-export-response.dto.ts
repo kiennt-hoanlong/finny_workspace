@@ -36,7 +36,7 @@ export class MisaExportCheckResponseDto implements IMisaExportCheck {
   @ApiProperty()
   entryCount!: number;
 
-  @ApiProperty({ description: 'Rows of the first two sheets' })
+  @ApiProperty({ description: 'Rows of the first sheet' })
   lineCount!: number;
 
   @ApiProperty({ type: [MisaExportBlockerDto] })
@@ -62,10 +62,10 @@ export class MisaExportResponseDto implements IMisaExport {
   @ApiProperty()
   entryCount!: number;
 
-  @ApiProperty({ description: 'Rows of the first two sheets' })
+  @ApiProperty({ description: 'Rows of the first sheet' })
   lineCount!: number;
 
-  @ApiProperty({ description: 'Entries to type into MISA by hand' })
+  @ApiProperty({ description: 'Entries to type into MISA by hand, in the exports that had any' })
   manualEntryCount!: number;
 
   @ApiProperty({ example: 'HL-so-nhat-ky-chung-01-2027-20270128-153000.xlsx' })

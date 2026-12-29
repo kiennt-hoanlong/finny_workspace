@@ -27,6 +27,20 @@ export const collectSubtree = (
   parentOf: ReadonlyMap<string, string | null>,
 ): Set<string> => new Set([...parentOf.keys()].filter((id) => isAtOrBelow(id, rootId, parentOf)));
 
+/** The nodes above `id`, its parent first. A cycle ends the walk, as in `isAtOrBelow`. */
+export const collectAncestors = (
+  id: string,
+  parentOf: ReadonlyMap<string, string | null>,
+): string[] => {
+  const above = new Set<string>();
+  let current = parentOf.get(id);
+  while (current && current !== id && !above.has(current)) {
+    above.add(current);
+    current = parentOf.get(current);
+  }
+  return [...above];
+};
+
 export interface ITreeNode {
   id: string;
   parentId: string | null;

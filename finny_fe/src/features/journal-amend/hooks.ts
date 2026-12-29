@@ -4,7 +4,7 @@ import { EApiErrorCode } from '@finny/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { journalEntryKeys } from '@/features/journal';
-import { hasErrorCode, refreshAfterWrite } from '@/lib';
+import { getErrorTextKey, hasErrorCode, isConnectionLost, refreshAfterWrite } from '@/lib';
 
 import {
   amendJournalEntry,
@@ -20,6 +20,8 @@ import {
   journalRevisionsOptions,
 } from './queries';
 
+import type { IAmendedJournalEntry } from '@finny/shared';
+
 import type {
   IAmendCheckOptions,
   IJournalRevisionRef,
@@ -27,14 +29,14 @@ import type {
 } from './types';
 
 /**
- * "Sửa", "Hủy", "Đảo": whether each may be done now, and why not. The buttons show by
- * `allowedActions` of the entry; a lock or a pending reversal comes from here, so a button reads it
- * again when pressed: `{ enabled: false }`, then `refetch()` (chốt 6a A3).
+ * "Sửa", "Hủy", "Ghi đảo": whether each may be done now, and why not. The buttons show by
+ * `allowedActions` of the entry; a lock or a change by someone else comes from here, so a button
+ * reads it again when pressed: `{ enabled: false }`, then `refetch()` (chốt 6a A3).
  */
 export const useAmendCheckQuery = (
   id: string | null,
-  { enabled = true }: IAmendCheckOptions = {},
-) => useQuery({ ...journalAmendCheckOptions(id), enabled });
+  { enabled = true, version }: IAmendCheckOptions = {},
+) => useQuery({ ...journalAmendCheckOptions(id, version), enabled });
 
 /** "Lịch sử sửa" of an entry, newest first. */
 export const useJournalRevisionsQuery = (id: string | null) =>
@@ -44,28 +46,38 @@ export const useJournalRevisionsQuery = (id: string | null) =>
 export const useJournalRevisionQuery = (ref: IJournalRevisionRef | null) =>
   useQuery(journalRevisionOptions(ref));
 
+/** No answer, or none in time: the write may have been carried out all the same. */
+const isAnswerLost = (error: Error): boolean =>
+  isConnectionLost(error) || getErrorTextKey(error) === 'error.timeout';
+
 /**
  * Reads the entry, the journal, the books, the cash lines and the history again after a write: they
- * are all kept under `journalEntryKeys.all`. Also after a write refused because the entry is no
- * longer what the page read: someone amended, cancelled or reversed it, or locked its period.
+ * are all kept under `journalEntryKeys.all`. Then calls `onDone`, here and not in `mutate`, whose
+ * callbacks TanStack drops once its component is gone. Also reads them after a write refused because
+ * the entry is no longer what the page read: someone amended, cancelled or reversed it, or locked
+ * its period; and after one that got no answer.
  */
-const useAmendRefresh = () => {
+const useAmendRefresh = <TSaved = unknown>(onDone?: (saved: TSaved) => void) => {
   const queryClient = useQueryClient();
   const refresh = async (): Promise<void> =>
     queryClient.invalidateQueries({ queryKey: journalEntryKeys.all });
   const refreshWhenOutdated = (error: Error): void => {
     const isOutdated = hasErrorCode(
       error,
+      EApiErrorCode.JournalEntryChanged,
+      EApiErrorCode.JournalEntryChangedByYou,
       EApiErrorCode.JournalEntryStale,
       EApiErrorCode.JournalEntryNotFound,
       EApiErrorCode.JournalEntryAmendBlocked,
-      EApiErrorCode.JournalEntryReversalExists,
       EApiErrorCode.AttachmentPeriodLocked,
     );
-    if (isOutdated) void refresh();
+    if (isOutdated || isAnswerLost(error)) void refresh();
   };
   return {
-    onSuccess: async () => refreshAfterWrite(queryClient, [journalEntryKeys.all]),
+    onSuccess: async (saved: TSaved): Promise<void> => {
+      await refreshAfterWrite(queryClient, [journalEntryKeys.all]);
+      onDone?.(saved);
+    },
     onError: refreshWhenOutdated,
   };
 };
@@ -74,8 +86,8 @@ const useAmendRefresh = () => {
  * "Lưu thay đổi" of a posted entry. A refusal that lists what is wrong: `readJournalIssues(error)`;
  * `JOURNAL_ENTRY_NO_CHANGE` says nothing was changed.
  */
-export const useAmendJournalEntryMutation = () =>
-  useMutation({ mutationFn: amendJournalEntry, ...useAmendRefresh() });
+export const useAmendJournalEntryMutation = (onDone?: (amended: IAmendedJournalEntry) => void) =>
+  useMutation({ mutationFn: amendJournalEntry, ...useAmendRefresh(onDone) });
 
 export const useCancelJournalEntryMutation = () =>
   useMutation({ mutationFn: cancelJournalEntry, ...useAmendRefresh() });
@@ -97,19 +109,16 @@ const useReversalKey = () => {
   return { keyOf, release };
 };
 
-/**
- * "Ghi sổ bút toán đảo". It resolves with the reversal even when it could not be posted:
- * `postResult.posted` is then `false`, and the reversal waits as a draft (QT-21 g).
- */
+/** "Ghi đảo": it resolves with the reversal, posted. Refused, nothing was made (UC 4.5 5a). */
 export const useReverseJournalEntryMutation = () => {
   const { keyOf, release } = useReversalKey();
   const { onSuccess, onError } = useAmendRefresh();
   return useMutation({
     mutationFn: async (variables: IReverseJournalEntryVariables) =>
       reverseJournalEntry({ ...variables, idempotencyKey: keyOf(variables) }),
-    onSuccess: async () => {
+    onSuccess: async (reversed) => {
       release();
-      await onSuccess();
+      await onSuccess(reversed);
     },
     onError,
   });

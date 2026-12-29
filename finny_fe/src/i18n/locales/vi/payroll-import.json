@@ -196,7 +196,7 @@
       "reason": {
         "label": "Lý do hủy",
         "required": "Chưa nhập lý do hủy. Hãy nhập lý do",
-        "tooLong": "Lý do dài quá {{max}} ký tự. Hãy nhập ngắn hơn"
+        "name": "Lý do"
       }
     },
     "delete": {

@@ -6,9 +6,11 @@ import {
   ICancelPayrollImportInput,
   IJournalIssue,
   IPayrollImport,
+  PAYROLL_IMPORT_CANCEL_REASON_MAX_LENGTH,
 } from '@finny/shared';
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
+import { requireText } from '../../common/exceptions/fields-rejected';
 import { workingCompanyOf } from '../accounts/account-reads.service';
 import { IAuditEntry } from '../audit-log/audit-log.service';
 import { EmployeePostingNameService } from './employee-posting-name.service';
@@ -23,7 +25,6 @@ import { LEDGER_BATCH_TIMEOUT_MS, LedgerWriteService } from './ledger-write.serv
 import { IPayrollImportRequest, PayrollImportReadsService } from './payroll-import-reads.service';
 import { IPayrollImportActor, PayrollImportStateService } from './payroll-import-state.service';
 import { payrollImportErrors } from './payroll-import.errors';
-import { requireReason } from './require-reason';
 import { uniqueIds } from './unique-ids';
 
 type TTx = Prisma.TransactionClient;
@@ -117,7 +118,7 @@ export class PayrollImportRemovalService {
     input: ICancelPayrollImportInput,
   ): Promise<IPayrollImport> {
     const companyId = workingCompanyOf(user);
-    const reason = requireReason(input.reason);
+    const reason = requireText('reason', input.reason, PAYROLL_IMPORT_CANCEL_REASON_MAX_LENGTH);
     await this.ledger.run(companyId, { audit, timeoutMs: LEDGER_BATCH_TIMEOUT_MS }, async (tx) => {
       const actor: ICancellation = { companyId, actorId: user.id, at: new Date(), reason };
       const locked = await this.state.lock(tx, companyId, id);
@@ -260,15 +261,6 @@ export class PayrollImportRemovalService {
       uniqueIds(entries.map(({ periodId }) => periodId)),
     );
     const periods = new Map(locked.map((period) => [period.id, period]));
-    const reversals = await tx.journalEntry.findMany({
-      where: {
-        companyId,
-        reversesEntryId: { in: entries.map(({ id }) => id) },
-        status: EJournalEntryStatus.Draft,
-      },
-      select: { id: true, reversesEntryId: true },
-    });
-    const reversalIds = new Map(reversals.map(({ id, reversesEntryId }) => [reversesEntryId, id]));
     const blockers = entries.flatMap((entry) => {
       const period = periods.get(entry.periodId);
       if (period === undefined) {
@@ -279,7 +271,6 @@ export class PayrollImportRemovalService {
         kind: entry.kind,
         hasSourceDocument: entry.sourceDocumentId !== null,
         period,
-        pendingReversalId: reversalIds.get(entry.id) ?? null,
       }).map((blocker): IJournalIssue => ({
         ...blocker,
         entryId: entry.id,

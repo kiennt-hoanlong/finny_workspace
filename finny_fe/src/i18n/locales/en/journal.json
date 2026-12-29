@@ -40,12 +40,16 @@
     "DEBIT": "Dr",
     "CREDIT": "Cr"
   },
+  "entryRecord": {
+    "numbered": "Entry {{number}}",
+    "draft": "The draft entry"
+  },
   "errors": {
     "LEDGER_BUSY": "The books are busy with another operation. Try again in a few minutes.",
     "JOURNAL_ENTRY_STALE": "Someone else has just changed this entry. The page shows the latest version: check it, then try again.",
     "JOURNAL_ENTRY_NOT_FOUND": "This entry was not found at {{company}}.",
     "COMPANY_INACTIVE": "{{company}} no longer operates, so nothing can be written to its books.",
-    "PERIOD_BEFORE_FIRST": "{{date}} is before the first period of the company on Finny ({{firstPeriod}}).",
+    "PERIOD_BEFORE_FIRST": "{{date}} is before the first period on Finny ({{firstPeriod}}). Enter a date from {{firstDay}} on",
     "MISA_EXPORT_STALE": "The books changed during the export. Export again.",
     "PERIOD_LOCKING": "The accounting period is being locked, so nothing can be posted yet. Wait until the lock is done and try again",
     "JOURNAL_ENTRY_IN_PAYROLL_IMPORT": "This entry belongs to a payroll import. Post the whole import from the Payroll import screen"
@@ -63,20 +67,23 @@
     "account": {
       "code": "Code",
       "name": "Name",
-      "empty": "No matching account. Try other keywords"
+      "empty": "No matching account. Try other keywords",
+      "emptyNumber": "Account {{number}} was not found. Try another number"
     },
     "partner": {
       "code": "Code",
       "name": "Name",
       "empty": "No matching partner. Try other keywords",
-      "originalCode": "By original code (not under the partner kept)"
+      "originalCode": "By original code (not under the partner kept)",
+      "add": "+ Add partner \"{{name}}\"",
+      "addHint": "No partner matches; this box searches other names too"
     },
     "attachment": {
       "choose": "Choose files",
       "remove": "Remove",
       "removeFile": "Remove {{name}}",
       "uploading": "Uploading…",
-      "tooLarge": "The file {{name}} is larger than {{size}} MB. Reduce its size or split it into several files",
+      "tooLarge": "File {{name}} is larger than {{size}} MB. Make it smaller, split it into several files or choose another file",
       "uploadFailed": "The file could not be uploaded. Try again",
       "duplicate": "This file has the same content as {{name}}, uploaded earlier"
     }
@@ -100,7 +107,6 @@
       "template": "Posting template",
       "description": "Description",
       "currency": "Currency",
-      "exchangeRate": "Exchange rate",
       "openPeriod": "In the open period {{period}}"
     },
     "lines": {
@@ -112,9 +118,12 @@
       "partner": "Partner",
       "department": "Department",
       "expenseItem": "Expense item",
+      "project": "Project",
+      "projectItem": "Sub item",
       "employee": "Employee",
       "fundSource": "Fund source",
       "dueDate": "Due date",
+      "dueDateFailed": "Could not read the days of credit of the partner. Enter the due date or press Try again",
       "contraAccount": "Contra account",
       "actions": "Actions",
       "cellOfLine": "{{column}}, line {{lineNo}}",
@@ -142,39 +151,47 @@
     "actions": {
       "cancel": "Cancel",
       "saveAndPost": "Save and post",
-      "saveDraft": "Save draft"
+      "saveDraft": "Save draft",
+      "saving": "Saving…"
     },
     "createOnly": {
       "title": "You may create draft entries. To post, ask someone with the Post permission",
       "body": "The form only has the Save draft button."
     },
+    "created": "Draft entry added",
     "saved": "Draft entry saved",
     "posted": "Entry {{entryNumber}} posted",
     "savedNotPosted": "The draft entry was saved but could not be posted",
     "saveFailed": {
       "title": "The entry could not be saved",
-      "marked": "Fix the fields and lines marked in red, then save again.",
-      "stale": "Someone else has just changed this entry. Reload the page, then edit it"
+      "marked": "Fix the fields and lines marked in red, then save again."
+    },
+    "copy": {
+      "stopped_one": "{{count}} line uses something no longer in use ({{items}}). Choose again",
+      "stopped_other": "{{count}} lines use something no longer in use ({{items}}). Choose again",
+      "stoppedRows": "{{column}}: line {{lineNos}}",
+      "chooseAgain": "No longer in use. Choose again",
+      "documentTypeStopped": "The document type of the original entry is no longer in use. Choose again"
     },
     "error": {
       "postingDateRequired": "The posting date is missing. Enter it",
-      "exchangeRateRequired": "The exchange rate is missing. Enter it",
       "accountRequired": "Line {{lineNo}}: the account is missing. Pick it",
       "debitAccountRequired": "Line {{lineNo}}: the debit account is missing. Pick it",
       "creditAccountRequired": "Line {{lineNo}}: the credit account is missing. Pick it",
-      "foreignAmountRequired": "Line {{lineNo}}: the foreign amount is missing. Enter it",
-      "lineRateRequired": "Line {{lineNo}}: the rate is missing. Enter it",
+      "dueDateUnsure": "Line {{lineNo}}: could not read the days of credit of the partner to work the due date out again. Enter the due date or press Try again",
+      "dueDatePartnerGone": "Line {{lineNo}}: the partner it had was deleted, so the due date cannot be worked out again. Enter the due date",
       "ofLine": "Line {{lineNo}}: {{sentence}}"
     },
     "issue": {
       "PERIOD_NOT_OPEN": "Period {{period}} is locked. Choose a posting date in an open period",
       "PERIOD_NOT_FOUND": "{{date}} belongs to no accounting period yet. Choose another date or ask the chief accountant to declare the period",
+      "POSTING_DATE_OUTSIDE_PERIOD": "The posting date must be in period {{period}}. Choose a date from {{from}} to {{to}}",
       "ENTRY_UNBALANCED": "Total debit and total credit differ by {{difference}}. Fix the amounts of the lines",
       "LINE_AMOUNT_INVALID": "Line {{lineNo}} is not right. Enter either a debit or a credit, greater than 0",
       "DOCUMENT_NUMBER_DUPLICATE": "Document number {{number}} is already used in the numbering cycle {{cycle}}. Use another number",
       "DOCUMENT_NUMBER_EXCEEDS_SEQUENCE": "Number {{number}} has the form of the automatic sequence and is greater than the last number issued, {{lastIssuedNumber}}. Use another number or let the system issue one",
       "noIssuedNumber": "none yet",
-      "LINE_ACCOUNT_MANUAL_BLOCKED": "Account {{accountCode}} on line {{lineNo}} is at control level Blocked and takes no manual entries. Choose another account",
+      "LINE_ACCOUNT_MANUAL_BLOCKED": "Account {{accountCode}} is at control level Blocked and takes no manual entries. Choose another account",
       "LINE_PARTY_REQUIRED": "Line {{lineNo}}: account {{accountCode}} requires a party. Choose a party",
       "LINE_FUND_SOURCE_REQUIRED": "Line {{lineNo}}: account {{accountCode}} requires a fund source. Choose a fund source",
       "dimension": {
@@ -182,42 +199,49 @@
         "EXPENSE_ITEM": "Line {{lineNo}}: account {{accountCode}} requires an expense item. Choose an expense item",
         "EMPLOYEE": "Line {{lineNo}}: account {{accountCode}} requires an employee. Choose an employee",
         "PROJECT": "Line {{lineNo}}: account {{accountCode}} requires a project. Choose a project",
-        "PROJECT_ITEM": "Line {{lineNo}}: account {{accountCode}} requires a project item. Choose a project item",
-        "FOREIGN_AMOUNT": "Line {{lineNo}}: account {{accountCode}} tracks a foreign currency. Type the foreign amount",
-        "LINE_RATE": "Line {{lineNo}}: account {{accountCode}} tracks a foreign currency. Type the rate of the line",
+        "PROJECT_ITEM": "Line {{lineNo}}: account {{accountCode}} requires a sub item. Choose a sub item",
+        "FOREIGN_AMOUNT": "Line {{lineNo}}: account {{accountCode}} requires a foreign amount greater than 0. Enter the foreign amount",
         "RATE_TYPE": "Line {{lineNo}}: account {{accountCode}} tracks a foreign currency. Choose a rate type"
       },
       "LINE_EMPLOYEE_NOT_IN_COMPANY": "The employee does not belong to this company. Choose an employee of {{company}}",
       "PROJECT_WITHOUT_CUSTOMER": "The item Project costs is only for a project with a customer. Choose a project with a customer or change the item",
-      "LINE_DUE_DATE_BEFORE_DOCUMENT_DATE": "The due date {{dueDate}} on line {{lineNo}} is before the document date {{documentDate}}. Choose a due date on or after the document date",
-      "DOCUMENT_INFO_MISSING": "The {{fields}} is missing. Fill in the document information",
-      "DOCUMENT_SEQUENCE_CLOSED": "The automatic numbering of {{documentType}} is closed because period {{period}} is locked. Type the document number yourself",
-      "LINE_ACCOUNT_NOT_POSTABLE": "Account {{accountCode}} on line {{lineNo}} takes no entries. Choose another account",
-      "LINE_REFERENCE_INACTIVE": "Line {{lineNo}}: the {{item}} is no longer in use. Choose another {{item}}",
+      "LINE_DUE_DATE_BEFORE_DOCUMENT_DATE": "Line {{lineNo}}: the due date must be on or after the document date. Change the due date",
+      "DOCUMENT_INFO_MISSING": "The entry lacks its document type, document number or document date. Fill them in, then post",
+      "DOCUMENT_INFO_MISSING_AMENDED": "The entry lacks its document type, document number or document date. Fill them in, then press Save",
+      "DOCUMENT_SEQUENCE_CLOSED": "The {{documentType}} sequence {{cycle}} is closed because period {{period}} is locked. Change the document date, type the number of the document or reopen period {{period}}",
+      "LINE_ACCOUNT_NOT_POSTABLE": "Line {{lineNo}}: account {{accountCode}} cannot be used. Choose an account in use without child accounts",
+      "LINE_ACCOUNT_NOT_POSTABLE_SUBSTITUTE": "Line {{lineNo}}: account {{accountCode}} cannot be used. Choose an account in use without child accounts, such as {{substitute}}",
+      "LINE_REFERENCE_INACTIVE": "Line {{lineNo}}: {{item}} {{reference}} cannot be used. Choose a different {{item}} in use",
+      "LINE_FUND_SOURCE_OTHER_ACCOUNT": "Line {{lineNo}}: fund source {{reference}} does not belong to account {{accountCode}}. Choose a fund source of account {{accountCode}}",
+      "entryReference": {
+        "documentTypeId": "Document type {{reference}} cannot be used. Choose a document type in use",
+        "currencyCode": "Currency {{reference}} cannot be used. Choose a currency in use"
+      },
       "item": {
         "partnerId": "partner",
-        "employeeId": "employee",
         "departmentId": "department",
         "expenseItemId": "expense item",
+        "projectId": "project",
+        "projectItemId": "sub item",
         "fundSourceId": "fund source",
-        "documentTypeId": "document type",
-        "documentNumber": "document number",
-        "documentDate": "document date"
+        "accountId": "account",
+        "employeeId": "employee"
       },
       "DOCUMENT_NUMBER_DUPLICATE_ANY": "Document number {{number}} is already used. Use another number",
       "cycleYear": "of {{year}}",
       "cycleMonth": "of {{month}}",
-      "REVERSAL_ORIGINAL_NOT_POSTED": "The original entry {{entryNumber}} is no longer posted. Delete this adjusting entry",
-      "LINE_RATE_TYPE_WRONG_SIDE": "Line {{lineNo}}: the Book rate type is only for the credit of a cash account, the credit of a receivable and the debit of a payable. Choose Actual",
-      "LINE_RATE_TYPE_WRONG_SIDE_ADVANCE": "Line {{lineNo}}: the Advance rate type is only for revenue, expense and asset lines paid in advance. Choose Actual",
-      "LINE_RATE_TYPE_WRONG_SIDE_OTHER": "Line {{lineNo}}: this rate type cannot be used on this side of the line. Choose Actual",
-      "PAIR_INVALID": "Line {{lineNo}}: each pair needs a debit account, a credit account and an amount above 0"
+      "LINE_DONG_MISSING": "Line {{lineNo}}: account {{accountCode}} has {{amount}} {{currency}} but no amount in dong, so there is no rate yet. Enter the amount in dong",
+      "LINE_FOREIGN_CASH_IN_DONG": "Line {{lineNo}}: account {{accountCode}} is only used in a foreign currency while the entry is in VND. Change the currency of the entry to a foreign one",
+      "PAIR_INVALID": "Line {{lineNo}}: each pair needs a debit account, a credit account and an amount above 0",
+      "LINE_AMOUNT_TOO_LONG": "{{field}} is a whole number of dong with at most {{max}} digits. Enter it again",
+      "LINE_FOREIGN_AMOUNT_TOO_LONG": "The foreign amount has at most {{max}} digits before its decimals. Enter it again"
     },
     "mode": {
       "label": "Entry mode",
       "LINE": "Line by line",
       "PAIR": "Debit-credit pairs",
-      "locked": "Can only be changed while the lines table is empty"
+      "locked": "Can only be changed while the lines table is empty",
+      "foreign": "A foreign currency can only be entered line by line"
     },
     "pairs": {
       "debitAccount": "Debit account",
@@ -241,15 +265,12 @@
       "applyOne": "Use suggestion {{index}}: {{source}}"
     },
     "editTitle": "Edit draft entry",
-    "reversal": {
-      "basisRequired": "The regulatory basis is missing. Enter it",
-      "filesRequired": "No basis file is attached. Choose one, then save again"
-    },
     "notEditable": {
       "title": "This entry cannot be edited",
       "body": "The entry is no longer a draft, or you may not edit this draft.",
       "back": "Open the entry",
-      "posted": "The entry has been posted as {{entryNumber}}. Open it to see it."
+      "posted": "The entry has been posted as {{entryNumber}}. Open it to see it.",
+      "reversal": "This is a draft reversal from before: it can only be read and deleted. Open it to delete it, then reverse the original entry again."
     },
     "foreign": {
       "lineDetail": "Line detail",
@@ -259,10 +280,10 @@
       "cashFlow": "Cash flow item",
       "unclassified": "Unclassified",
       "detailTitle": "Detail of line {{lineNo}}",
-      "note": "Foreign lines: amount in dong = foreign amount × rate of the line, rounded to the dong, worked out again when either changes, never typed over. Lines that do not track a foreign currency take dong directly.",
-      "switchSide": "Move line {{lineNo}} to the {{column}} column",
-      "bookRateFailed": "Could not read the Book rate of line {{lineNo}}. Type the rate or try again",
-      "bookRateNone": "The fund source of line {{lineNo}} has no foreign currency balance, so there is no Book rate. Type the rate",
+      "overBalance": "Line {{lineNo}}: the fund source {{fundSource}} has only {{balance}} {{currency}} left, this line pays {{amount}} {{currency}}. Check the foreign amount",
+      "balance": "The fund source {{fundSource}} has {{foreignBalance}} {{currency}} and {{dong}} left",
+      "balanceReading": "Reading the balance and Book rate of the fund source {{fundSource}}…",
+      "balanceFailed": "Could not read the balance and Book rate of the fund source {{fundSource}}. Enter the amount in dong or press Try again",
       "rateTypes": {
         "ACTUAL": "Actual",
         "BOOK": "Book",
@@ -273,9 +294,10 @@
         "partner": "Partner: {{value}}",
         "department": "Department: {{value}}",
         "expenseItem": "Expense item: {{value}}",
+        "project": "Project: {{value}}",
+        "projectItem": "Sub item: {{value}}",
         "fundSource": "Fund source: {{value}}"
       },
-      "mode": "Input: line by line · currency {{currency}}",
       "cashFlowNote": "Cash flow items are filled from the mapping once a line has its account and contra account. Unmatched lines show Unclassified in yellow and still post."
     }
   },
@@ -304,7 +326,7 @@
       "refusedListTitle": "The entry was not posted. Fix the following, then post again:",
       "notDraftTitle": "Cannot post again",
       "notDraft": "The entry has already been posted. Reload the page to see it.",
-      "chiefAccountantMissing": "The company has no chief accountant. Ask an administrator to set one in Companies.",
+      "chiefAccountantMissing": "{{company}} has no chief accountant named. Ask an administrator at Hoàn Long to name one on the Companies screen, then post",
       "failed": "Posting failed: the entry is still a draft and no balance changed. Try again in a few minutes.",
       "reassigned": "The document number is {{assignedNumber}}, not the expected {{expectedNumber}}, which another entry took",
       "postedReassigned": "Entry {{entryNumber}} posted. The document number is {{assignedNumber}}, not the expected {{expectedNumber}}, which another entry took",

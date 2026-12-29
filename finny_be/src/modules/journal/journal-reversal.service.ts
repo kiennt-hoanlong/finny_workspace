@@ -8,44 +8,38 @@ import {
   EJournalEntryKind,
   EJournalEntryOrigin,
   EJournalEntryStatus,
-  EJournalIssueSeverity,
-  IApiErrorDetail,
-  IJournalIssue,
-  IJournalPostResult,
   IReverseJournalEntryInput,
   IReversedJournalEntry,
+  JOURNAL_REVERSAL_BASIS_MAX_LENGTH,
 } from '@finny/shared';
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
-import { AppException } from '../../common/exceptions/app.exception';
-import { fieldError, fieldsRejected } from '../../common/exceptions/fields-rejected';
+import {
+  fieldError,
+  fieldsRejected,
+  findRequiredTextErrors,
+} from '../../common/exceptions/fields-rejected';
 import { IAuditContext } from '../../common/interfaces/audit-context.interface';
 import { IAuthUser } from '../../common/interfaces/auth-user.interface';
 import { toDateColumn } from '../../database/date-column';
-import { isUniqueViolation } from '../../database/prisma-errors';
-import { PrismaService } from '../../database/prisma.service';
 import { workingCompanyOf } from '../accounts/account-reads.service';
 import { IAuditEntry } from '../audit-log/audit-log.service';
 import { AMEND_TARGET_SELECT, JournalAmendCheckService } from './journal-amend-check.service';
 import {
   IAmendFacts,
   composeReversalDescription,
-  findBlankFields,
   findReverseBlockers,
   findReversalDateIssues,
 } from './journal-amend.rules';
-import { JournalCashFlowService } from './journal-cash-flow.service';
 import { JournalDraftWriterService } from './journal-draft-writer.service';
+import { JournalEntryChangesService } from './journal-entry-changes.service';
 import { JournalEntryReadService } from './journal-entry-read.service';
 import { journalEntryErrors } from './journal-entry.errors';
-import { JournalNumberingService } from './journal-numbering.service';
-import { JournalPostingService } from './journal-posting.service';
+import { IPostingActor, JournalPostingService } from './journal-posting.service';
 import { IPostingPeriod, LedgerCatalogService } from './ledger-catalog.service';
-import { LedgerWriteService } from './ledger-write.service';
+import { ILedgerWriteOutcome, LedgerWriteService } from './ledger-write.service';
 
 type TTx = Prisma.TransactionClient;
-
-const isJournalIssue = (detail: IApiErrorDetail): detail is IJournalIssue => 'severity' in detail;
 
 /** What the reversal copies of its original (data-design 5.3). */
 const ORIGINAL_SELECT = {
@@ -69,7 +63,6 @@ const ORIGINAL_SELECT = {
       debit: true,
       credit: true,
       partnerId: true,
-      partner: { select: { mergedIntoId: true } },
       employeeId: true,
       departmentId: true,
       expenseItemId: true,
@@ -91,33 +84,54 @@ const ORIGINAL_SELECT = {
 
 type TOriginal = Prisma.JournalEntryGetPayload<{ select: typeof ORIGINAL_SELECT }>;
 
-interface IReversalActor {
-  companyId: string;
-  actorId: string;
-  at: Date;
-}
-
 /** The number the reversal is saved with (M-19). */
 interface IReversalNumber {
   source: EDocumentNumberSource;
   documentNumber: string | null;
 }
 
+/** What route 3.4 asks. */
+interface IReversalRequest {
+  input: IReverseJournalEntryInput;
+  idempotencyKey: string | null;
+}
+
+/** Where the reversal goes: its period, read under its lock, and its document number. */
+interface IReversalPlace {
+  period: IPostingPeriod;
+  number: IReversalNumber;
+}
+
 /**
- * "Ghi đảo" (QT-21, QT-23, data-design 5.3): the reversal saved as a draft in one transaction, then
- * posted in another as "Lưu và ghi sổ" posts (D-15). A posting refused leaves the draft, and the
- * original keeps its status until the draft is posted or deleted (QT-21 g).
+ * The boxes left empty, all at once: the number the user has to type (M-19), the basis, no longer
+ * than its box takes, and at least one file of it (QT-21 a, j; UC 4.5 1h, 1i).
+ */
+const assertFields = (
+  { reversalBasis, basisFileIds }: IReverseJournalEntryInput,
+  { documentNumber }: IReversalNumber,
+): void => {
+  const errors = [
+    ...(documentNumber === '' ? [fieldError('documentNumber', EApiErrorCode.FieldRequired)] : []),
+    ...findRequiredTextErrors('reversalBasis', reversalBasis, JOURNAL_REVERSAL_BASIS_MAX_LENGTH),
+    ...(basisFileIds.length === 0 ? [fieldError('basisFileIds', EApiErrorCode.FieldRequired)] : []),
+  ];
+  if (errors.length > 0) {
+    throw fieldsRejected(errors);
+  }
+};
+
+/**
+ * "Ghi đảo" (QT-21, QT-23, UC 4.5): the reversal made, posted, and its original marked as reversed
+ * in one transaction. A refusal leaves nothing behind, neither a draft nor a number taken.
  */
 @Injectable()
 export class JournalReversalService {
   constructor(
-    private readonly prisma: PrismaService,
     private readonly ledger: LedgerWriteService,
+    private readonly changes: JournalEntryChangesService,
     private readonly amendCheck: JournalAmendCheckService,
     private readonly catalog: LedgerCatalogService,
-    private readonly numbering: JournalNumberingService,
     private readonly writer: JournalDraftWriterService,
-    private readonly cashFlow: JournalCashFlowService,
     private readonly posting: JournalPostingService,
     private readonly reads: JournalEntryReadService,
   ) {}
@@ -131,54 +145,30 @@ export class JournalReversalService {
     audit: IAuditContext,
   ): Promise<IReversedJournalEntry> {
     const companyId = workingCompanyOf(user);
-    // QT-21 a, j and chốt 6a D10: a basis and at least one file of it.
-    const blank = [
-      ...findBlankFields({ reversalBasis: input.reversalBasis }),
-      ...(input.basisFileIds.length === 0 ? ['basisFileIds'] : []),
-    ];
-    if (blank.length > 0) {
-      throw fieldsRejected(blank.map((field) => fieldError(field, EApiErrorCode.FieldRequired)));
-    }
     if (new Set(input.basisFileIds).size !== input.basisFileIds.length) {
       throw journalEntryErrors.rejected('basisFileIds: a file is sent twice');
     }
-    const replay = await this.findReplay(companyId, user.id, idempotencyKey, id);
-    if (replay !== null) {
-      return this.answer(user, replay, null);
-    }
-    const actor: IReversalActor = { companyId, actorId: user.id, at: new Date() };
-    let created: { id: string; isReplay: boolean };
-    try {
-      created = await this.ledger.run(companyId, { audit }, (tx) =>
-        this.createLocked(tx, actor, id, input, idempotencyKey),
-      );
-    } catch (error) {
-      if (!isUniqueViolation(error)) throw error;
-      // The same key at once: answer what the first request made. Else another reversal won.
-      const again = await this.findReplay(companyId, user.id, idempotencyKey, id);
-      if (again !== null) return this.answer(user, again, null);
-      const existing = await this.prisma.journalEntry.findFirst({
-        where: { companyId, reversesEntryId: id },
-        select: { id: true },
-      });
-      if (existing === null) throw error;
-      throw journalEntryErrors.reversalExists(existing.id);
-    }
-    if (created.isReplay) {
-      return this.answer(user, created.id, null);
-    }
-    return this.answer(user, created.id, await this.post(actor, created.id, audit));
+    const reversalId = await this.ledger.run(companyId, { audit }, (tx) =>
+      this.reverseLocked(tx, { companyId, actorId: user.id, at: new Date() }, id, {
+        input,
+        idempotencyKey,
+      }),
+    );
+    return {
+      entry: await this.reads.readView(user, reversalId),
+      postResult: { posted: true, code: null, issues: [] },
+    };
   }
 
-  /** Transaction 1 of 5.3, under the lock of the books and of the original row. */
-  private async createLocked(
+  /** Under the lock of the books, then of the original row. Answers the id of the reversal. */
+  private async reverseLocked(
     tx: TTx,
-    actor: IReversalActor,
+    actor: IPostingActor,
     originalId: string,
-    input: IReverseJournalEntryInput,
-    idempotencyKey: string | null,
-  ): Promise<{ result: { id: string; isReplay: boolean }; auditEntries: IAuditEntry[] }> {
+    request: IReversalRequest,
+  ): Promise<ILedgerWriteOutcome<string>> {
     const { companyId } = actor;
+    const { input } = request;
     await this.ledger.lockEntries(tx, companyId, [originalId]);
     const original = await tx.journalEntry.findFirst({
       where: { id: originalId, companyId },
@@ -187,34 +177,41 @@ export class JournalReversalService {
     if (original === null) {
       throw journalEntryErrors.notFound();
     }
-    // QT-21 g: one reversal per original, a draft one included; the link to it goes back.
-    const existing = await tx.journalEntry.findFirst({
-      where: { companyId, reversesEntryId: originalId },
-      select: { id: true, createdById: true, idempotencyKey: true },
-    });
-    if (existing !== null) {
-      // The same key sent twice at once: the second waited here for the first one's reversal.
-      const isReplay =
-        idempotencyKey !== null &&
-        existing.idempotencyKey === idempotencyKey &&
-        existing.createdById === actor.actorId;
-      if (isReplay) {
-        return { result: { id: existing.id, isReplay }, auditEntries: [] };
-      }
-      throw journalEntryErrors.reversalExists(existing.id);
+    const replayedId = await this.findReplay(tx, actor, originalId, request.idempotencyKey);
+    if (replayedId !== null) {
+      return { result: replayedId, auditEntries: [] };
     }
-    if (original.version !== input.version) {
-      throw journalEntryErrors.stale();
-    }
-    const [period] = await this.catalog.lockPeriods(tx, companyId, [original.periodId]);
-    const facts = await this.amendCheck.readFacts(tx, companyId, original, period ?? null);
+    // UC 4.5 4b: what someone did meanwhile comes before every other reason.
+    await this.changes.assertUnchanged(tx, original, input.version, actor.actorId);
+    const facts = await this.amendCheck.readFacts(tx, companyId, original, null);
     const blockers = findReverseBlockers(facts);
     if (blockers.length > 0) {
       throw journalEntryErrors.amendBlocked(blockers);
     }
-    const target = await this.lockTargetPeriod(tx, companyId, input.postingDate, facts);
     const number = await this.pickNumber(tx, companyId, original, input);
-    const created = await tx.journalEntry.create({
+    assertFields(input, number);
+    const period = await this.lockTargetPeriod(tx, companyId, input.postingDate, facts);
+    const written = await this.write(tx, actor, original, { period, number }, request);
+    const posted = await this.posting.postReversal(tx, actor, written.reversal, original);
+    return {
+      result: written.reversal.id,
+      auditEntries: [...written.auditEntries, ...posted.auditEntries],
+      noticeIds: posted.noticeIds,
+    };
+  }
+
+  /** The reversal with its lines and the files of its basis, not posted yet. */
+  private async write(
+    tx: TTx,
+    actor: IPostingActor,
+    original: TOriginal,
+    { period, number }: IReversalPlace,
+    { input, idempotencyKey }: IReversalRequest,
+  ): Promise<{ reversal: { id: string; version: number }; auditEntries: IAuditEntry[] }> {
+    const { companyId } = actor;
+    const postingDate = toDateColumn(input.postingDate);
+    const reversalBasis = input.reversalBasis.trim();
+    const reversal = await tx.journalEntry.create({
       data: {
         companyId,
         status: EJournalEntryStatus.Draft,
@@ -223,12 +220,12 @@ export class JournalReversalService {
         // PAYROLL_IMPORT to an import, and the reversal belongs to none (data-design 5.3).
         origin: EJournalEntryOrigin.Manual,
         reversesEntryId: original.id,
-        reversalBasis: input.reversalBasis.trim(),
-        postingDate: toDateColumn(input.postingDate),
-        fiscalYearId: target.fiscalYear.id,
-        periodId: target.id,
+        reversalBasis,
+        postingDate,
+        fiscalYearId: period.fiscalYear.id,
+        periodId: period.id,
         // QT-21: the document of a reversal is dated the day it is posted (CHECK).
-        documentDate: toDateColumn(input.postingDate),
+        documentDate: postingDate,
         documentTypeId: original.documentTypeId,
         documentNumberSource: number.source,
         documentNumber: number.documentNumber,
@@ -243,34 +240,61 @@ export class JournalReversalService {
         createdById: actor.actorId,
         updatedById: actor.actorId,
       },
-      select: { id: true },
+      select: { id: true, version: true },
     });
-    // 5.3: each line on the other side, under the same number; everything else as it was. What is
-    // written after a merge names the partner kept (FIN-03 UC 4.9 step 2).
+    // 5.3: each line on the other side, under the same number; everything else as it was. A partner
+    // merged since stays the one named: a period locked at the merge is still read by its own code
+    // (QT-37), and there the two entries come to 0 only under the same one.
     await tx.journalEntryLine.createMany({
-      data: original.lines.map(({ partner, ...line }) => ({
+      data: original.lines.map((line) => ({
         ...line,
-        partnerId: partner?.mergedIntoId ?? line.partnerId,
         debit: line.credit,
         credit: line.debit,
-        journalEntryId: created.id,
+        journalEntryId: reversal.id,
         companyId,
-        postingDate: toDateColumn(input.postingDate),
+        postingDate,
       })),
     });
-    const files = input.basisFileIds.map((storedFileId) => ({
+    const auditEntry: IAuditEntry = {
+      action: EAuditAction.Create,
+      objectType: EAuditObjectType.JournalEntry,
+      module: EAuditModule.Fin13,
+      objectId: reversal.id,
+      companyId,
+      before: null,
+      after: {
+        kind: EJournalEntryKind.Reversal,
+        reversesEntryId: original.id,
+        postingDate: input.postingDate,
+        documentNumberSource: number.source,
+        documentNumber: number.documentNumber,
+        reversalBasis,
+      },
+    };
+    const fileEntries = await this.attachBasis(tx, actor, reversal.id, input.basisFileIds);
+    return { reversal, auditEntries: [auditEntry, ...fileEntries] };
+  }
+
+  /** The files of the basis, uploaded by the caller and attached to nothing yet. */
+  private async attachBasis(
+    tx: TTx,
+    actor: IPostingActor,
+    reversalId: string,
+    basisFileIds: readonly string[],
+  ): Promise<IAuditEntry[]> {
+    const files = basisFileIds.map((storedFileId) => ({
       storedFileId,
       purpose: EJournalAttachmentPurpose.ReversalBasis,
       fileCategory: null,
       note: null,
     }));
-    await this.writer.takeOwnFiles(tx, companyId, files, actor);
+    await this.writer.takeOwnFiles(tx, actor.companyId, files, actor);
     const attached = await Promise.all(
       files.map((file) =>
         tx.journalEntryAttachment.create({
           data: {
             ...file,
-            journalEntryId: created.id,
+            journalEntryId: reversalId,
             attachedById: actor.actorId,
             attachedAt: actor.at,
           },
@@ -278,49 +302,23 @@ export class JournalReversalService {
         }),
       ),
     );
-    // Shown on the draft as they will be posted: the cash lines of the original, turned around.
-    await this.cashFlow.copyReversed(tx, companyId, {
-      originalId: original.id,
-      reversalId: created.id,
-    });
-    return {
-      result: { id: created.id, isReplay: false },
-      auditEntries: [
-        {
-          action: EAuditAction.Create,
-          objectType: EAuditObjectType.JournalEntry,
-          module: EAuditModule.Fin13,
-          objectId: created.id,
-          companyId,
-          before: null,
-          after: {
-            kind: EJournalEntryKind.Reversal,
-            reversesEntryId: original.id,
-            postingDate: input.postingDate,
-            documentNumberSource: number.source,
-            documentNumber: number.documentNumber,
-            reversalBasis: input.reversalBasis.trim(),
-          },
-        },
-        ...attached.map((row): IAuditEntry => ({
-          action: EAuditAction.Create,
-          objectType: EAuditObjectType.JournalEntryAttachment,
-          module: EAuditModule.Fin13,
-          objectId: row.id,
-          companyId,
-          after: {
-            journalEntryId: created.id,
-            storedFileId: row.storedFileId,
-            purpose: EJournalAttachmentPurpose.ReversalBasis,
-          },
-        })),
-      ],
-    };
+    return attached.map((row): IAuditEntry => ({
+      action: EAuditAction.Create,
+      objectType: EAuditObjectType.JournalEntryAttachment,
+      module: EAuditModule.Fin13,
+      objectId: row.id,
+      companyId: actor.companyId,
+      after: {
+        journalEntryId: reversalId,
+        storedFileId: row.storedFileId,
+        purpose: EJournalAttachmentPurpose.ReversalBasis,
+      },
+    }));
   }
 
   /**
-   * QT-24.1 (chốt 6a A9): the posting date falls in an open period of the year the reversal goes
-   * to, held FOR SHARE until the draft is saved. Refused at the field `postingDate`.
+   * QT-24.1 (chốt 6a A9): the period of the posting date, held FOR SHARE until the reversal is
+   * posted. A date the reversal cannot take is refused at the field `postingDate`.
    */
   private async lockTargetPeriod(
     tx: TTx,
@@ -334,7 +332,7 @@ export class JournalReversalService {
         ? []
         : await this.catalog.lockPeriods(tx, companyId, [lookup.period.id]);
     const checked = locked === undefined ? lookup : { period: locked, issue: null };
-    const issues = findReversalDateIssues(checked, postingDate, facts.reversalYear);
+    const issues = findReversalDateIssues(checked, postingDate, facts);
     if (issues.length > 0 || checked.period === null) {
       throw journalEntryErrors.invalid(issues);
     }
@@ -343,7 +341,7 @@ export class JournalReversalService {
 
   /**
    * M-19: the system numbers the document when a rule of the type of the original is in force on
-   * the date; with none, the number the user typed, refused like one typed in a draft.
+   * the date; with none, the number the user typed, '' for none. The posting checks it as any other.
    */
   private async pickNumber(
     tx: TTx,
@@ -364,103 +362,35 @@ export class JournalReversalService {
     if (lookup === undefined) {
       throw new Error(`No numbering lookup for the type ${documentTypeId}`);
     }
-    const typed = input.documentNumber?.trim() ?? '';
-    const number: IReversalNumber =
-      lookup.rule === null
-        ? { source: EDocumentNumberSource.Manual, documentNumber: typed }
-        : { source: EDocumentNumberSource.System, documentNumber: null };
-    if (number.source === EDocumentNumberSource.Manual && typed === '') {
-      throw fieldsRejected([fieldError('documentNumber', EApiErrorCode.FieldRequired)]);
+    if (lookup.rule !== null) {
+      return { source: EDocumentNumberSource.System, documentNumber: null };
     }
-    const issues = await this.numbering.findDocumentNumberIssues(tx, companyId, {
-      entryId: null,
-      origin: EJournalEntryOrigin.Manual,
-      source: number.source,
-      documentTypeId,
-      documentDate: input.postingDate,
-      documentNumber: number.documentNumber,
-      lookup,
-      posting: true,
-    });
-    if (issues.length > 0) {
-      throw journalEntryErrors.invalid(
-        issues.map((issue) => ({ ...issue, severity: EJournalIssueSeverity.Error })),
-      );
-    }
-    return number;
-  }
-
-  /** Transaction 2 of 5.3: a refusal leaves the draft and goes in `postResult`. */
-  private async post(
-    actor: IReversalActor,
-    reversalId: string,
-    audit: IAuditContext,
-  ): Promise<IJournalPostResult> {
-    const saved = await this.prisma.journalEntry.findFirst({
-      where: { id: reversalId, companyId: actor.companyId },
-      select: { version: true },
-    });
-    if (saved === null) {
-      throw journalEntryErrors.notFound();
-    }
-    try {
-      await this.posting.post(
-        actor.companyId,
-        { id: reversalId, version: saved.version },
-        audit,
-        actor.actorId,
-      );
-      return { posted: true, code: null, issues: [] };
-    } catch (error) {
-      if (!(error instanceof AppException)) throw error;
-      return {
-        posted: false,
-        code: error.code,
-        issues: (error.details ?? []).filter(isJournalIssue),
-      };
-    }
+    return {
+      source: EDocumentNumberSource.Manual,
+      documentNumber: input.documentNumber?.trim() ?? '',
+    };
   }
 
   /**
-   * The same key sent again: the reversal the first request made, as it is now. A key the caller
-   * used for another request is refused.
+   * The same key sent again, at once or later: the reversal the first request made. A key the
+   * caller used for another request is refused.
    */
   private async findReplay(
-    companyId: string,
-    createdById: string,
-    idempotencyKey: string | null,
+    tx: TTx,
+    { companyId, actorId }: IPostingActor,
     originalId: string,
+    idempotencyKey: string | null,
   ): Promise<string | null> {
     if (idempotencyKey === null) {
       return null;
     }
-    const row = await this.prisma.journalEntry.findFirst({
-      where: { companyId, createdById, idempotencyKey },
+    const row = await tx.journalEntry.findFirst({
+      where: { companyId, createdById: actorId, idempotencyKey },
       select: { id: true, reversesEntryId: true },
     });
-    if (row === null) {
-      return null;
-    }
-    if (row.reversesEntryId !== originalId) {
+    if (row !== null && row.reversesEntryId !== originalId) {
       throw journalEntryErrors.rejected('Idempotency-Key: already used for another request');
     }
-    return row.id;
-  }
-
-  /** A replay says what happened to the reversal since: posted, or still a draft. */
-  private async answer(
-    user: IAuthUser,
-    reversalId: string,
-    postResult: IJournalPostResult | null,
-  ): Promise<IReversedJournalEntry> {
-    const entry = await this.reads.readView(user, reversalId);
-    return {
-      entry,
-      postResult: postResult ?? {
-        posted: entry.status !== EJournalEntryStatus.Draft,
-        code: null,
-        issues: [],
-      },
-    };
+    return row?.id ?? null;
   }
 }

@@ -11,6 +11,7 @@ import {
   IJournalEntryCopy,
   IJournalEntryListItem,
   IJournalHistoryEntry,
+  IPartnerTerms,
   IPostingSuggestions,
   ITemplatePostingSuggestion,
   IUploadedJournalFile,
@@ -24,16 +25,26 @@ import { CodedRefResponseDto } from '../../../common/swagger/coded-ref-response.
 import { PaginationMetaDto } from '../../../common/swagger/pagination-meta.dto';
 import { UserRefResponseDto } from '../../partners/dto/user-ref-response.dto';
 import { JournalEntryLineResponseDto } from './journal-entry-response.dto';
+import { MisaEntryStandingResponseDto } from './misa-version-response.dto';
 
 export class JournalEntryCopyLineResponseDto
   extends OmitType(JournalEntryLineResponseDto, [
     'id',
+    'account',
     'suggestedBookRate',
     'contraAccountText',
     'roundingAdjusted',
     'payrollMasked',
   ] as const)
-  implements TJournalEntryCopyLine {}
+  implements TJournalEntryCopyLine
+{
+  @ApiProperty({
+    type: CodedRefResponseDto,
+    nullable: true,
+    description: '`null` once no line may be written to it: named in `clearedFields`',
+  })
+  account!: CodedRefResponseDto | null;
+}
 
 export class ClearedJournalFieldResponseDto implements IClearedJournalField {
   @ApiProperty({ type: Number, nullable: true, description: '`null` for a field of the entry' })
@@ -146,6 +157,17 @@ export class BookRateResponseDto implements IBookRate {
   balance!: number;
 }
 
+export class PartnerTermsResponseDto implements IPartnerTerms {
+  @ApiProperty({ format: 'uuid' })
+  partnerId!: string;
+
+  @ApiProperty({ type: Number, nullable: true, example: 30 })
+  receivableCreditDays!: number | null;
+
+  @ApiProperty({ type: Number, nullable: true, example: 45 })
+  payableCreditDays!: number | null;
+}
+
 export class DuplicateJournalFileResponseDto {
   @ApiProperty({ format: 'uuid' })
   storedFileId!: string;
@@ -213,6 +235,13 @@ export class GeneralJournalLineResponseDto implements IGeneralJournalLine {
 
   @ApiProperty()
   payrollMasked!: boolean;
+
+  @ApiProperty({
+    type: MisaEntryStandingResponseDto,
+    nullable: true,
+    description: '`null` in the original books',
+  })
+  misa!: MisaEntryStandingResponseDto | null;
 }
 
 export class DayRangeResponseDto {

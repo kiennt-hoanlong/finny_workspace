@@ -8,20 +8,19 @@ import {
   EJournalEntryOrigin,
   EManualEntryControl,
   EPartnerStatus,
+  IJournalEntryLineInput,
 } from '@finny/shared';
 import { CashSourceStatus, ExpenseItemStatus } from '@prisma/client';
-import type {
-  IIssueLine,
-  IJournalIssueCheck,
-  TIssueEntry,
-} from '../modules/journal/journal-issue.rules';
+import type { IJournalIssueCheck, TIssueEntry } from '../modules/journal/journal-issue.rules';
 import type { ILineReferences, IPostingAccount } from '../modules/journal/ledger-catalog.service';
 
 export const account = (code: string, flags: Partial<IPostingAccount> = {}): IPostingAccount => ({
   id: `acc-${code}`,
   code,
   name: code,
+  parentIds: [],
   block: null,
+  substituteCode: null,
   manualControl: EManualEntryControl.Free,
   balanceNature: null,
   tracksPartner: false,
@@ -42,7 +41,11 @@ export const ACCOUNTS = byId(
   account('6427', { requiresExpenseItem: true }),
   account('1111', { requiresCashSource: true }),
   account('331', { tracksPartner: true, tracksForeignCurrency: true }),
-  account('1122', { tracksForeignCurrency: true, requiresCashSource: true }),
+  account('1122', {
+    tracksForeignCurrency: true,
+    requiresCashSource: true,
+    isForeignMonetaryItem: true,
+  }),
   account('515'),
   account('4131'),
 );
@@ -75,7 +78,9 @@ const REFERENCES: ILineReferences = {
   cashSources: byId(fund('fund-cash', 'acc-1111', 'VND'), fund('fund-usd', 'acc-1122', 'USD')),
 };
 
-export const line = (values: Partial<IIssueLine> & Pick<IIssueLine, 'accountId'>): IIssueLine => ({
+export const line = (
+  values: Partial<IJournalEntryLineInput> & Pick<IJournalEntryLineInput, 'accountId'>,
+): IJournalEntryLineInput => ({
   pairNo: null,
   debit: 0,
   credit: 0,
@@ -89,9 +94,7 @@ export const line = (values: Partial<IIssueLine> & Pick<IIssueLine, 'accountId'>
   fundSourceId: null,
   dueDate: null,
   foreignAmount: null,
-  lineExchangeRate: null,
   rateType: null,
-  rateOverrideReason: null,
   ...values,
 });
 
@@ -123,7 +126,7 @@ export const CLEAN_ENTRY: TIssueEntry = {
 export const issueCheck = (overrides: Partial<IJournalIssueCheck> = {}): IJournalIssueCheck => ({
   entry: CLEAN_ENTRY,
   origin: EJournalEntryOrigin.Manual,
-  reversalOf: null,
+  isReversal: false,
   period: {
     period: {
       id: 'period-7',
@@ -144,9 +147,10 @@ export const issueCheck = (overrides: Partial<IJournalIssueCheck> = {}): IJourna
     isActive: true,
     attachmentRules: [],
   },
+  isCurrencyActive: true,
   ...overrides,
 });
 
-export const withLines = (...lines: IIssueLine[]): Partial<IJournalIssueCheck> => ({
+export const withLines = (...lines: IJournalEntryLineInput[]): Partial<IJournalIssueCheck> => ({
   entry: { ...CLEAN_ENTRY, lines },
 });

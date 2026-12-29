@@ -87,6 +87,9 @@
       "entry": "Số bút toán, số chứng từ",
       "description": "Diễn giải",
       "contraAccount": "Tài khoản đối ứng",
+      "currency": "Loại tiền",
+      "foreignAmount": "Số tiền nguyên tệ",
+      "rate": "Tỷ giá",
       "debit": "Nợ",
       "credit": "Có",
       "balance": "Số dư"

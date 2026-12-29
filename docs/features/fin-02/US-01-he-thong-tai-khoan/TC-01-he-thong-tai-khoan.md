@@ -399,13 +399,13 @@ Case Trình duyệt chạy bằng hai phiên thật: hai profile riêng qua `.cl
 - Ngoài FIN-02, cùng mẫu code (đọc code ngày 28/12/2026, chưa chạy thử trên app; đường dẫn tính từ `finny_fe/src/features` trừ khi ghi `pages`):
   - C4, đọc lại bị lỗi thì màn lỗi thay màn đang có dữ liệu:
     - FIN-03: `partner/components/partner-list.tsx`, `partner-merge-suggestion-list.tsx`.
-    - FIN-13: `journal/components/accounting-overview.tsx`, `journal/components/entry-form/new-entry-form.tsx`, `journal-book/components/general-journal.tsx`, `draft-entries.tsx`, `entry-history-line.tsx`, `ledger/components/account-ledger-card.tsx`, `account-ledger-screen.tsx`, `party-balances-screen.tsx`, `trial-balance-screen.tsx`, `cash-flow/components/cash-flow-screen.tsx`, `reconciliation/components/open-tab.tsx`, `payroll-import/components/payroll-imports-view.tsx`, `pages/reverse-journal-entry-page.tsx`, `pages/amend-journal-entry-page.tsx`.
+    - FIN-13: `journal/components/accounting-overview.tsx`, `journal/components/entry-form/new-entry-form.tsx`, `journal-book/components/general-journal.tsx`, `draft-entries.tsx`, `entry-history-line.tsx`, `ledger/components/account-ledger-card.tsx`, `account-ledger-screen.tsx`, `party-balances-screen.tsx`, `trial-balance-screen.tsx`, `cash-flow/components/cash-flow-screen.tsx`, `reconciliation/components/open-tab.tsx`, `payroll-import/components/payroll-imports-view.tsx`, `pages/amend-journal-entry-page.tsx`.
   - C5, hộp nhập liệu đóng ngay khi bấm Hủy hoặc Esc dù đã nhập:
     - FIN-03: thêm, sửa tài khoản ngân hàng; thiết lập theo pháp nhân; đổi mã đối tác. Đề xuất gộp chỉ có ô chọn, từ chối gộp là hộp xác nhận: đóng ngay là đúng.
     - FIN-13: hủy bút toán, đính kèm tệp, gán và sửa chỉ tiêu lưu chuyển tiền, nhập và hủy lần nhập lương.
   - C6, rời trang bằng Back hoặc menu không hỏi:
-    - Chỉ báo có dữ liệu chưa lưu cho đăng xuất và chuyển pháp nhân: đối tác (`partner/components/partner-form.tsx`), bút toán, sửa bút toán đã ghi sổ và nháp của bút toán đảo (`journal/components/entry-form/`).
-    - Không báo gì, nên đăng xuất và chuyển pháp nhân cũng không hỏi: Đảo bút toán (`journal-amend/components/reversal/`) và các hộp ở mục C5.
+    - Chỉ báo có dữ liệu chưa lưu cho đăng xuất và chuyển pháp nhân: đối tác (`partner/components/partner-form.tsx`), bút toán, sửa bút toán đã ghi sổ (`journal/components/entry-form/`).
+    - Không báo gì, nên đăng xuất và chuyển pháp nhân cũng không hỏi: hộp Ghi đảo (`journal-amend/components/reversal/`) và các hộp ở mục C5.
   - Phần của FIN-01 đã làm ngày 29/12/2026 (case mới ở TC-05 đến TC-09, TC-14 của FIN-01), nên không còn trong danh sách. Các trang của FIN-03 và FIN-13 nằm ngoài `LeaveGuard`.
   - Bản ngày 28/12/2026 của mục này ghi sai hai chỗ: lịch sử thay đổi (`record-history`) lúc đó vẫn bị lỗi C4; FIN-03 không có hộp "sửa dòng nhập Excel", chỉ có "Bỏ qua dòng này", là hộp xác nhận nên không hỏi.
 - Báo mọi ô sai cùng lúc, 28/12/2026 (FIN-01 mục 6 dòng 8): chạy trên app dựng tại chỗ (Postgres 17, dữ liệu từ lệnh setup), Kế toán trưởng của Hoàn Long.

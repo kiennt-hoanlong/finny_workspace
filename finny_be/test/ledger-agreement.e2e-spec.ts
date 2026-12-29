@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import {
+  EBooksVersion,
   EEntrySide,
   EJournalEntryCopyKind,
   EPermissionAction,
@@ -36,9 +37,11 @@ import {
   partyBalancesSchema,
   trialBalanceSchema,
 } from './support/ledger-schemas';
+import { editOf, misaEntryDetailSchema, misaVersionApi } from './support/misa-version';
 import { runNight } from './support/reconciliation';
 
 const { View, Create, Update, Delete, Post, AmendPosted, ConfirmDifference } = EPermissionAction;
+const { Misa, Original } = EBooksVersion;
 
 const MILLION = 1_000_000;
 
@@ -101,7 +104,6 @@ describe('Books that agree (e2e)', () => {
         documentDate: entry.documentDate,
         description: entry.description,
         currencyCode: entry.currencyCode,
-        exchangeRate: entry.exchangeRate,
         templateId: null,
         inputMode: entry.inputMode,
         lines: lines.map((line, index) => ({ ...line, id: entry.lines[index]?.id })),
@@ -135,6 +137,19 @@ describe('Books that agree (e2e)', () => {
     expect(reply.status).toBe(201);
   };
 
+  const readInMisa = async (id: string, clerk: IClerk = chief) =>
+    misaEntryDetailSchema.parse((await misaVersionApi(app, clerk).read(id)).data);
+
+  /** Gives the entry other lines in the MISA version, and no more than that to its original. */
+  const editInMisa = async (
+    { id }: IJournalEntry,
+    lines: IJournalEntryLineInput[],
+    postingDate = '2027-01-28',
+  ): Promise<void> => {
+    const input = editOf(await readInMisa(id), { postingDate, lines });
+    expect((await misaVersionApi(app, chief).edit(id, input)).status).toBe(200);
+  };
+
   /** Every page of "Sổ Nhật ký chung" for the days, and the totals it prints. */
   const readJournal = async (days: string, clerk: IClerk = chief) => {
     const lines: IGeneralJournalLine[] = [];
@@ -166,13 +181,18 @@ describe('Books that agree (e2e)', () => {
   });
 
   /** The four books for the same days, held against one another account by account. */
-  const expectBooksToAgree = async (clerk: IClerk = chief): Promise<void> => {
+  const expectBooksToAgree = async (
+    clerk: IClerk = chief,
+    version: EBooksVersion = Original,
+  ): Promise<void> => {
     const { january, february } = books;
-    const periodsOf = (from: string, to: string) => `fromPeriodId=${from}&toPeriodId=${to}`;
+    const ofVersion = (query: string) => `${query}&version=${version}`;
+    const periodsOf = (from: string, to: string) =>
+      ofVersion(`fromPeriodId=${from}&toPeriodId=${to}`);
     for (const [days, periods] of [
-      ['from=2027-01-01&to=2027-01-31', periodsOf(january.id, january.id)],
-      ['from=2027-02-01&to=2027-02-28', periodsOf(february.id, february.id)],
-      ['from=2027-01-01&to=2027-02-28', periodsOf(january.id, february.id)],
+      [ofVersion('from=2027-01-01&to=2027-01-31'), periodsOf(january.id, january.id)],
+      [ofVersion('from=2027-02-01&to=2027-02-28'), periodsOf(february.id, february.id)],
+      [ofVersion('from=2027-01-01&to=2027-02-28'), periodsOf(january.id, february.id)],
     ] as const) {
       const journal = await readJournal(days, clerk);
       const { rows, total } = await readTrialBalance(periods, clerk);
@@ -193,11 +213,14 @@ describe('Books that agree (e2e)', () => {
       for (const row of rows) {
         const ofAccount = journal.lines.filter(({ account }) => account.id === row.account.id);
         const ledger = await readLedger(row.account.id, days, clerk);
-        const sideOf = ({ debit, credit }: { debit: number; credit: number }) => [debit, credit];
+        const factsOf = (
+          entryNumber: string,
+          { debit, credit, misa }: Pick<IGeneralJournalLine, 'debit' | 'credit' | 'misa'>,
+        ) => [entryNumber, debit, credit, misa?.state, ...(misa?.labels ?? [])];
         // Line by line: the ledger of an account is the journal without the other accounts.
-        expect(
-          ledger.lines.map((line) => [line.entry.entryNumber, ...sideOf(line)]).sort(),
-        ).toEqual(ofAccount.map((line) => [line.entryNumber, ...sideOf(line)]).sort());
+        expect(ledger.lines.map((line) => factsOf(line.entry.entryNumber, line)).sort()).toEqual(
+          ofAccount.map((line) => factsOf(line.entryNumber, line)).sort(),
+        );
         expect(netFigures(row)).toEqual({
           opening: netOf(ledger.openingBalance),
           debit: ledger.totalDebit,
@@ -359,6 +382,54 @@ describe('Books that agree (e2e)', () => {
     await expectNothingOff();
   });
 
+  it('agree in the MISA version too, whatever becomes of the originals of what is edited', async () => {
+    const { payable, vat } = books.accounts;
+    const { minhAn } = books.partners;
+    const dutyOwed = (millions: number) => [
+      lineOf(vat, { debit: millions * MILLION }),
+      lineOf(payable, { credit: millions * MILLION }, { partnerId: minhAn.id }),
+    ];
+    const edited = await post(consultingLines(books));
+    const moved = await post(paymentLines(books), { postingDate: '2027-01-15' });
+    const cancelled = await post(consultingLines(books), { postingDate: '2027-01-21' });
+    const reversed = await post(paymentLines(books), { postingDate: '2027-01-22' });
+    await post(paymentLines(books), { postingDate: '2027-02-03' });
+    // Nothing differs yet but how each entry stands.
+    await expectBooksToAgree(chief, Misa);
+    const original = await readTrialBalance(periodsOfBoth());
+    expect(await readTrialBalance(`${periodsOfBoth()}&version=${Misa}`)).toEqual(original);
+
+    await editInMisa(edited, dutyOwed(40));
+    await editInMisa(moved, dutyOwed(7), '2027-01-02');
+    await editInMisa(cancelled, dutyOwed(9));
+    await editInMisa(reversed, dutyOwed(11));
+    await expectBooksToAgree(chief, Misa);
+    expect(await readTrialBalance(periodsOfBoth())).toEqual(original);
+
+    await amend(moved, paymentLines(books), '2027-02-10');
+    await cancel(cancelled);
+    await reverse(reversed);
+    await expectBooksToAgree(chief, Misa);
+    await expectBooksToAgree();
+    // Kept for the original books alone, the balances of each period are still right (QT-33).
+    await expectNothingOff();
+
+    const { january } = books;
+    const { rows } = await readTrialBalance(
+      `fromPeriodId=${january.id}&toPeriodId=${january.id}&version=${Misa}`,
+    );
+    expect(
+      rows.map(({ account, periodDebit, periodCredit }) => [
+        account.code,
+        periodDebit / MILLION,
+        periodCredit / MILLION,
+      ]),
+    ).toEqual([
+      ['133', 67, 0],
+      ['331', 0, 67],
+    ]);
+  });
+
   it('agree for who may not see the pay too, and on the same totals', async () => {
     const payroll = await addPayroll();
     await post(owedLines(payroll), { description: 'Lương tháng 1' });
@@ -385,6 +456,42 @@ describe('Books that agree (e2e)', () => {
     );
   });
 
+  it('agree in the MISA version for who may not see the pay, and lead to its line there', async () => {
+    const payroll = await addPayroll();
+    const { payable, an, binh } = payroll;
+    const owed = await post(owedLines(payroll), { description: 'Lương tháng 1' });
+    await post(paidLines(payroll), { postingDate: '2027-02-05', description: 'Chi lương tháng 1' });
+    await editInMisa(owed, [
+      lineOf(books.accounts.expense, { debit: 3 * MILLION }),
+      lineOf(payable, { credit: MILLION }, { employeeId: binh.id, description: 'Lương chị Bình' }),
+      lineOf(payable, { credit: 2 * MILLION }, { employeeId: an.id, description: 'Lương anh An' }),
+    ]);
+
+    await expectBooksToAgree(chief, Misa);
+    await expectBooksToAgree(viewer, Misa);
+
+    // Whoever it is asked for, the balance February opens with is that of both.
+    const february = `from=2027-02-01&to=2027-02-28&version=${Misa}`;
+    const ofBoth = await readLedger(payable.id, february, viewer);
+    expect(netOf(ofBoth.openingBalance)).toBe(-3 * MILLION);
+    for (const { id } of [an, binh]) {
+      expect(await readLedger(payable.id, `${february}&employeeId=${id}`, viewer)).toEqual(ofBoth);
+    }
+
+    const days = `from=2027-01-01&to=2027-02-28&version=${Misa}`;
+    const { lines: rows } = await readLedger(payable.id, days, viewer);
+    expect(rows.map(({ debit, credit, payrollMasked }) => [debit, credit, payrollMasked])).toEqual([
+      [0, 3 * MILLION, true],
+      [PAY_OF_AN + PAY_OF_BINH, 0, true],
+    ]);
+    for (const row of rows) {
+      const { lines } = (await readInMisa(row.entry.id, viewer)).entry;
+      expect(lines.filter(({ payrollMasked }) => payrollMasked).map(({ id }) => id)).toEqual([
+        row.id,
+      ]);
+    }
+  });
+
   const periodsOfBoth = () => `fromPeriodId=${books.january.id}&toPeriodId=${books.february.id}`;
 
   it('never tell the pay of a person to who may not see it, whatever is asked (QT-59 d)', async () => {
@@ -396,6 +503,10 @@ describe('Books that agree (e2e)', () => {
     await amend(
       corrected,
       owedLines(payroll).map((line) => ({ ...line, description: 'Lương tháng 1, bản sửa' })),
+    );
+    await editInMisa(
+      corrected,
+      owedLines(payroll).map((line) => ({ ...line, description: 'Lương tháng 1, theo MISA' })),
     );
     const cancelled = await post(owedLines(payroll), { postingDate: '2027-01-14' });
     await cancel(cancelled);
@@ -419,14 +530,18 @@ describe('Books that agree (e2e)', () => {
     const days = 'from=2027-01-01&to=2027-02-28';
     const january = `periodId=${books.january.id}`;
     const words = ['anh An', 'NV012', 'Nguyễn An', String(PAY_OF_AN)].map(encodeURIComponent);
-    const ofPerson = (employee: Employee) => [
-      `/general-journal?${days}&employeeId=${employee.id}`,
-      `/general-journal?${days}&accountId=${payable.id}&employeeId=${employee.id}`,
-      `/ledger/accounts/${payable.id}?${days}&employeeId=${employee.id}`,
-    ];
+    const inBothVersions = (path: string) => [path, `${path}&version=${Misa}`];
+    const ofPerson = (employee: Employee) =>
+      [
+        `/general-journal?${days}&employeeId=${employee.id}`,
+        `/general-journal?${days}&accountId=${payable.id}&employeeId=${employee.id}`,
+        `/ledger/accounts/${payable.id}?${days}&employeeId=${employee.id}`,
+      ].flatMap(inBothVersions);
     /** The head of these names the employee they were asked for: not who the lines are about. */
     const namingWhoWasAsked = [books.accounts.expense, books.accounts.bank].flatMap((account) =>
-      [an, binh].map(({ id }) => `/ledger/accounts/${account.id}?${days}&employeeId=${id}`),
+      [an, binh].flatMap(({ id }) =>
+        inBothVersions(`/ledger/accounts/${account.id}?${days}&employeeId=${id}`),
+      ),
     );
     /** M-26: a line that is off hides its party and keeps its figures, until the BA says more. */
     const showingWhatIsOff = [
@@ -435,12 +550,14 @@ describe('Books that agree (e2e)', () => {
     ];
     const entries = [owed, paid, corrected, cancelled, reversed, draft];
     const paths = [
-      `/general-journal?${days}`,
-      `/general-journal?${days}&accountId=${payable.id}`,
-      `/ledger/accounts/${payable.id}?${days}`,
-      `/ledger/accounts/${payable.id}?${days}&departmentId=${an.departmentId}`,
-      `/ledger/trial-balance?${periodsOfBoth()}`,
-      `/ledger/party-balances?accountId=${payable.id}&${periodsOfBoth()}`,
+      ...[
+        `/general-journal?${days}`,
+        `/general-journal?${days}&accountId=${payable.id}`,
+        `/ledger/accounts/${payable.id}?${days}`,
+        `/ledger/accounts/${payable.id}?${days}&departmentId=${an.departmentId}`,
+        `/ledger/trial-balance?${periodsOfBoth()}`,
+        `/ledger/party-balances?accountId=${payable.id}&${periodsOfBoth()}`,
+      ].flatMap(inBothVersions),
       `/cash-flow-lines?${january}`,
       `/cash-flow-lines/${cashLine.id}`,
       '/journal-entries?status=DRAFT',
@@ -448,8 +565,8 @@ describe('Books that agree (e2e)', () => {
       `/journal-entries/posting-suggestions?description=${encodeURIComponent('Lương tháng 1')}`,
       ...[an, binh].flatMap(ofPerson),
       ...words.flatMap((word) => [
-        `/general-journal?${days}&q=${word}`,
-        `/ledger/accounts/${payable.id}?${days}&q=${word}`,
+        ...inBothVersions(`/general-journal?${days}&q=${word}`),
+        ...inBothVersions(`/ledger/accounts/${payable.id}?${days}&q=${word}`),
         `/journal-entries?status=DRAFT&q=${word}`,
         `/journal-entries?status=CANCELLED&q=${word}`,
       ]),
@@ -493,8 +610,10 @@ describe('Books that agree (e2e)', () => {
     };
     expect(await about(an)).toEqual(await about(binh));
     for (const word of words) {
-      const { body } = await get(`/general-journal?${days}&q=${word}`, viewer);
-      expect(journalPageSchema.parse(body).data).toEqual([]);
+      for (const path of inBothVersions(`/general-journal?${days}&q=${word}`)) {
+        const { body } = await get(path, viewer);
+        expect(journalPageSchema.parse(body).data).toEqual([]);
+      }
     }
   });
 });

@@ -1,4 +1,7 @@
-import { JOURNAL_REASON_MAX_LENGTH, PAYROLL_IMPORT_MAX_FILE_BYTES } from '@finny/shared';
+import {
+  PAYROLL_IMPORT_CANCEL_REASON_MAX_LENGTH,
+  PAYROLL_IMPORT_MAX_FILE_BYTES,
+} from '@finny/shared';
 import { z } from 'zod';
 
 import { isCatchUpMonth, parseSalaryMonth } from './format';
@@ -64,7 +67,7 @@ export const cancelPayrollImportSchema = z.object({
     .string()
     .trim()
     .min(1, { error: 'payrollImport:action.cancel.reason.required', abort: true })
-    .max(JOURNAL_REASON_MAX_LENGTH, { error: 'payrollImport:action.cancel.reason.tooLong' }),
+    .max(PAYROLL_IMPORT_CANCEL_REASON_MAX_LENGTH, { error: 'common:input.tooLong' }),
 });
 
 export type TCancelPayrollImportValues = z.input<typeof cancelPayrollImportSchema>;

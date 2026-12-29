@@ -11,6 +11,7 @@ import {
   journalEntryDetailSchema,
   journalEntryPreviewSchema,
   nextDocumentNumberSchema,
+  partnerTermsSchema,
   postedJournalEntrySchema,
   postingSuggestionsSchema,
   savedJournalEntrySchema,
@@ -30,6 +31,7 @@ import type {
   IJournalEntryPreview,
   INextDocumentNumber,
   INextDocumentNumberQuery,
+  IPartnerTerms,
   IPostedJournalEntry,
   IPostingSuggestionQuery,
   IPostingSuggestions,
@@ -39,7 +41,7 @@ import type {
 
 import type {
   ICreateJournalEntryVariables,
-  IJournalAttachmentRef,
+  IJournalAttachmentDownload,
   IJournalEntryCopyQuery,
   IJournalEntryRef,
   IUpdateJournalEntryVariables,
@@ -130,6 +132,13 @@ export const getPostingSuggestions = async ({
     postingSuggestionsSchema,
   );
 
+/** The partners go in the body: an entry can name hundreds. Nothing is saved, so this is a read. */
+export const getPartnerTerms = async (partnerIds: string[]): Promise<IPartnerTerms[]> =>
+  apiClient(`${JOURNAL_ENTRIES_PATH}/partner-terms`, partnerTermsSchema, {
+    method: 'POST',
+    body: JSON.stringify({ partnerIds }),
+  });
+
 export const getBookRate = async ({
   fundSourceId,
   postingDate,
@@ -162,8 +171,11 @@ export const getJournalEntry = async (id: string): Promise<IJournalEntryDetail> 
 export const downloadJournalAttachment = async ({
   entryId,
   attachmentId,
-}: IJournalAttachmentRef): Promise<Blob> =>
-  apiFileClient(`${entryPath(entryId)}/attachments/${encodeURIComponent(attachmentId)}/file`);
+  isMisaVersion = false,
+}: IJournalAttachmentDownload): Promise<Blob> => {
+  const holder = `${entryPath(entryId)}${isMisaVersion ? '/misa-version' : ''}`;
+  return apiFileClient(`${holder}/attachments/${encodeURIComponent(attachmentId)}/file`);
+};
 
 /** What the selects of the form and of the filters offer, of the working company. */
 export const getAccountingLookups = async (): Promise<IAccountingLookups> =>

@@ -2,7 +2,7 @@ import { EApiErrorCode } from '@finny/shared';
 import { useQueryStates } from 'nuqs';
 import { useTranslation } from 'react-i18next';
 
-import { useAccountingOverviewQuery } from '@/features/journal';
+import { toVersionAsk, useAccountingOverviewQuery } from '@/features/journal';
 import { BookEmptyState } from '@/features/journal-book';
 import { hasErrorCode, isApiError } from '@/lib';
 import { Button, Card, cn } from '@mindra-ui';
@@ -17,7 +17,7 @@ import { LedgerNotFound } from './ledger-not-found';
 import { PartyBalancesCard, PartyBalancesPlaceholder } from './party-balances-card';
 import { PartyBalancesFilters } from './party-balances-filters';
 
-import type { IAccountingOverview, IPartyBalanceQuery } from '@finny/shared';
+import type { EBooksVersion, IAccountingOverview, IPartyBalanceQuery } from '@finny/shared';
 
 import type { ILedgerScreenSlots } from './ledger-failure';
 
@@ -29,12 +29,14 @@ interface IPartyBalancesBodyProps extends ILedgerScreenSlots {
   balances: ReturnType<typeof usePartyBalancesQuery>;
   /** No account chosen yet, or one that keeps no balance by party: nothing to load or to show. */
   hasNoTable: boolean;
+  version: EBooksVersion;
 }
 
 /** Under the filters: the table, or what stands in its place. */
 const PartyBalancesBody = ({
   balances,
   hasNoTable,
+  version,
   loading,
   renderError,
 }: IPartyBalancesBodyProps) => {
@@ -51,7 +53,13 @@ const PartyBalancesBody = ({
     };
     return <LedgerFailure error={balances.error} onRetry={handleRetry} renderError={renderError} />;
   }
-  return <PartyBalancesCard balances={balances.data} isStale={balances.isPlaceholderData} />;
+  return (
+    <PartyBalancesCard
+      balances={balances.data}
+      isStale={balances.isPlaceholderData}
+      version={version}
+    />
+  );
 };
 
 interface IPartyBalancesViewProps extends ILedgerScreenSlots {
@@ -65,7 +73,12 @@ const PartyBalancesView = ({ overview, loading, renderError }: IPartyBalancesVie
   const range = resolvePeriodRange(overview.periods, overview.currentPeriodId, params);
   const query: IPartyBalanceQuery | null =
     range && params.account
-      ? { accountId: params.account, fromPeriodId: range.from.id, toPeriodId: range.to.id }
+      ? {
+          accountId: params.account,
+          fromPeriodId: range.from.id,
+          toPeriodId: range.to.id,
+          ...toVersionAsk(params.version),
+        }
       : null;
   const balances = usePartyBalancesQuery(query);
   const exporter = usePartyBalancesExport();
@@ -76,6 +89,7 @@ const PartyBalancesView = ({ overview, loading, renderError }: IPartyBalancesVie
   return (
     <BalancesFrame
       range={range}
+      version={params.version}
       actions={
         <Button
           disabled={shown === null || exporter.isExporting}
@@ -92,6 +106,7 @@ const PartyBalancesView = ({ overview, loading, renderError }: IPartyBalancesVie
             accountId={params.account}
             periods={overview.periods}
             range={range}
+            version={params.version}
             accountError={
               isUntracked
                 ? t('partyBalances.notTracked', { account: getMentionedAccount(balances.error) })
@@ -106,6 +121,7 @@ const PartyBalancesView = ({ overview, loading, renderError }: IPartyBalancesVie
             hasNoTable={query === null || isUntracked}
             loading={loading}
             renderError={renderError}
+            version={params.version}
           />
         </>
       ) : (

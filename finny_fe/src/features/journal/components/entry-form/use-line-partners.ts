@@ -1,0 +1,56 @@
+import { useState } from 'react';
+
+import { EAuditModule, EPermissionAction } from '@finny/shared';
+
+import { useWritePermission } from '@/features/access';
+import { usePartnerRoleQuestion } from '@/features/partner';
+
+import type { IAccountView, ICodedRef, IPartnerListItem } from '@finny/shared';
+
+/** What the box "Đối tác" of one line does. */
+export interface IPartnerBox {
+  /** A partner was taken from the list, or the box was emptied. */
+  onChange: (partner: IPartnerListItem | null) => void;
+  /** "+ Thêm đối tác", with what was typed. Left out for a user who may not add partners. */
+  onAdd?: (typedName: string) => void;
+}
+
+interface IPartnerAddition {
+  typedName: string;
+  account: IAccountView | null;
+  /** Puts the partner on the line that asked for it. */
+  put: (partner: ICodedRef) => void;
+}
+
+/**
+ * The boxes "Đối tác" of an entry (FIN-03 UC 4.4). The box offers partners of any role: one that
+ * lacks the role the account of the line expects is asked about once it is on the line (QT-33 d).
+ * A partner the directory does not have is added without leaving the entry. One per form, whose
+ * dialogs `LinePartnerDialogs` shows.
+ */
+export const useLinePartners = () => {
+  const canAdd = useWritePermission(EAuditModule.Fin03, EPermissionAction.Create);
+  const roleQuestion = usePartnerRoleQuestion();
+  const [addition, setAddition] = useState<IPartnerAddition | null>(null);
+
+  return {
+    /** The box of one line, from the account of the line and what puts a partner on it. */
+    getBox: (
+      account: IAccountView | undefined,
+      put: (partner: ICodedRef | null) => void,
+    ): IPartnerBox => ({
+      onChange: (partner) => {
+        put(partner);
+        if (partner) roleQuestion.ask(partner, account ?? null);
+      },
+      onAdd: canAdd
+        ? (typedName) => setAddition({ typedName, account: account ?? null, put })
+        : undefined,
+    }),
+    addition,
+    endAddition: (): void => setAddition(null),
+    roleQuestion,
+  };
+};
+
+export type TLinePartnersApi = ReturnType<typeof useLinePartners>;

@@ -3,6 +3,8 @@ import {
   EJournalEntryCopyKind,
   EJournalEntryInputMode,
   EJournalHistoryAction,
+  EMisaEntryLabel,
+  EMisaEntryState,
   EPostingSuggestionKind,
   IBookRate,
   IGeneralJournalLine,
@@ -10,6 +12,8 @@ import {
   IJournalEntryCopy,
   IJournalEntryListItem,
   IJournalHistoryEntry,
+  IMisaEntryStanding,
+  IPartnerTerms,
   IPostingSuggestions,
   IUploadedJournalFile,
   OFF_BOOK_ENTRY_STATUSES,
@@ -29,7 +33,7 @@ const userRefSchema = z.strictObject({ id: z.uuid(), name: z.string() });
 const copyLineSchema = z.strictObject({
   lineNo: z.number().int().positive(),
   pairNo: z.number().int().nullable(),
-  account: codedRefSchema,
+  account: codedRefSchema.nullable(),
   debit: z.number().int().nonnegative(),
   credit: z.number().int().nonnegative(),
   partner: codedRefSchema.nullable(),
@@ -39,7 +43,7 @@ const copyLineSchema = z.strictObject({
   project: codedRefSchema.nullable(),
   projectItem: codedRefSchema.nullable(),
   fundSource: codedRefSchema.nullable(),
-  dueDate: daySchema.nullable(),
+  dueDate: z.null(),
   foreignAmount: z.string().nullable(),
   lineExchangeRate: z.string().nullable(),
   rateType: z.enum(EExchangeRateType).nullable(),
@@ -92,12 +96,25 @@ export const bookRateSchema = z.strictObject({
   balance: z.number().int(),
 }) satisfies z.ZodType<IBookRate>;
 
+export const partnerTermsSchema = z.array(
+  z.strictObject({
+    partnerId: z.uuid(),
+    receivableCreditDays: z.number().int().nullable(),
+    payableCreditDays: z.number().int().nullable(),
+  }),
+) satisfies z.ZodType<IPartnerTerms[]>;
+
 export const uploadedJournalFileSchema = z.strictObject({
   storedFileId: z.uuid(),
   fileName: z.string(),
   byteSize: z.number().int().positive(),
   duplicateOf: z.strictObject({ storedFileId: z.uuid(), fileName: z.string() }).nullable(),
 }) satisfies z.ZodType<IUploadedJournalFile>;
+
+export const misaStandingSchema = z.strictObject({
+  state: z.enum(EMisaEntryState),
+  labels: z.array(z.enum(EMisaEntryLabel)),
+}) satisfies z.ZodType<IMisaEntryStanding>;
 
 export const generalJournalLineSchema = z.strictObject({
   entryId: z.uuid(),
@@ -115,6 +132,7 @@ export const generalJournalLineSchema = z.strictObject({
   missingAttachment: z.boolean(),
   needsMisaReexport: z.boolean(),
   payrollMasked: z.boolean(),
+  misa: misaStandingSchema.nullable(),
 }) satisfies z.ZodType<IGeneralJournalLine>;
 
 export const generalJournalMetaSchema = pageMetaSchema.extend({

@@ -4,7 +4,9 @@ import {
   composePayrollDescription,
   composePayrollDocumentNumbers,
   composePayrollEntry,
+  IPayrollEntryTargets,
   PAYROLL_ACCOUNT_CODES,
+  TPayrollAccount,
 } from './payroll-import-entry.rules';
 import { IPayrollTakenRow } from './payroll-import-file.rules';
 
@@ -32,10 +34,25 @@ const rowOf = (over: Partial<TPayrollColumnTotals> = {}): IPayrollTakenRow => ({
   amounts: { ...AMOUNTS, ...over },
 });
 
-const targets = {
-  accountIds: new Map(PAYROLL_ACCOUNT_CODES.map((code) => [code, `tk-${code}`])),
+/** The accounts of Bảng 4.16b as FIN-02 loads them, and the flags of one changed since. */
+const targetsWith = (
+  changed: Record<string, Pick<TPayrollAccount, 'requiresEmployee' | 'tracksPartner'>> = {},
+): IPayrollEntryTargets => ({
+  accounts: new Map(
+    PAYROLL_ACCOUNT_CODES.map((code) => [
+      code,
+      {
+        id: `tk-${code}`,
+        requiresEmployee: ['141', '3341'].includes(code),
+        tracksPartner: code === '1388',
+        ...changed[code],
+      },
+    ]),
+  ),
   expenseItemId: 'luong',
-};
+});
+
+const targets = targetsWith();
 
 /** `[account, debit, credit, contra accounts]` of each line. */
 const linesOf = (row: IPayrollTakenRow) =>
@@ -47,7 +64,7 @@ const linesOf = (row: IPayrollTakenRow) =>
 describe('the entry of an employee (Bảng 4.16b)', () => {
   it('P5-S1: writes the 13 lines of NV012, 28,920,000 in all', () => {
     const { lines, totalAmount } = composePayrollEntry(rowOf(), targets);
-    expect(totalAmount).toBe(28_920_000);
+    expect(totalAmount.toFixed()).toBe('28920000');
     expect(lines.map(({ lineNo }) => lineNo)).toEqual(lines.map((_line, index) => index + 1));
     expect(linesOf(rowOf()).map(([account, debit, credit]) => [account, debit, credit])).toEqual([
       ['6421', 22_000_000, 0],
@@ -111,6 +128,30 @@ describe('the entry of an employee (Bảng 4.16b)', () => {
         expenseItemId: isExpense ? 'luong' : null,
       });
     }
+  });
+
+  it.each([
+    ['nothing', { requiresEmployee: false, tracksPartner: false }, null],
+    ['"Bắt buộc nhân viên"', { requiresEmployee: true, tracksPartner: false }, 'nv012'],
+    ['"Theo dõi đối tượng công nợ"', { requiresEmployee: false, tracksPartner: true }, 'nv012'],
+  ])(
+    'BA-Q-093: with %s ticked on their accounts, the deductions name %s',
+    (_ticked, flags, employeeId) => {
+      const { lines } = composePayrollEntry(
+        rowOf({ advanceDeduction: 1, otherDeduction: 1 }),
+        targetsWith({ '141': flags, '1388': flags }),
+      );
+      const named = lines.map((line) => [line.accountId, line.employeeId]);
+      expect(named).toContainEqual(['tk-141', employeeId]);
+      expect(named).toContainEqual(['tk-1388', employeeId]);
+    },
+  );
+
+  it('BA-Q-093: names the employee on 3341 whatever its boxes say', () => {
+    const none = { requiresEmployee: false, tracksPartner: false };
+    const { lines } = composePayrollEntry(rowOf(), targetsWith({ '3341': none }));
+    const payable = lines.filter(({ accountId }) => accountId === 'tk-3341');
+    expect(payable.map(({ employeeId }) => employeeId)).toEqual(['nv012', 'nv012', 'nv012']);
   });
 
   it('says whose pay of which month it is', () => {

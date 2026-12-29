@@ -8,7 +8,10 @@ import { useNativeSelect } from './use-native-select';
 
 import type { ComponentProps } from 'react';
 
-type TSelectProps = Omit<ComponentProps<'select'>, 'multiple' | 'size'>;
+interface ISelectProps extends Omit<ComponentProps<'select'>, 'multiple' | 'size'> {
+  /** Shows its list as soon as it appears: the editor of a grid cell the user just clicked. */
+  shouldOpenOnMount?: boolean;
+}
 
 /**
  * Select-Only Combobox (WAI-ARIA) with its own list instead of the browser one, styled like
@@ -28,8 +31,9 @@ export const Select = ({
   'aria-label': ariaLabel,
   'aria-labelledby': ariaLabelledBy,
   'aria-describedby': ariaDescribedBy,
+  shouldOpenOnMount = false,
   ...nativeProps
-}: TSelectProps) => {
+}: ISelectProps) => {
   const ownId = useId();
   const triggerRef = useRef<HTMLButtonElement>(null);
   const options = getSelectOptions(children);
@@ -87,6 +91,7 @@ export const Select = ({
         isSelected={(index) => index === selectedIndex}
         onBlur={reportBlur}
         options={options}
+        shouldOpenOnMount={shouldOpenOnMount}
         startIndex={selectedIndex}
         onChoose={(chosen) => {
           if (chosen !== selectedValue) commitValue(chosen);

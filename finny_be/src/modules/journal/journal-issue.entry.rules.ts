@@ -1,27 +1,21 @@
 import {
   EDocumentNumberSource,
   EJournalEntryInputMode,
-  EJournalEntryStatus,
   EJournalIssueCode,
   EJournalIssueSeverity,
   IJournalEntryInput,
   IJournalEntryLineInput,
   IJournalIssue,
   JOURNAL_LINES_MIN,
+  sumDong,
 } from '@finny/shared';
 import { isLineAmountValid } from './journal-issue.line.rules';
+import type { ISavedReferences } from './journal-issue.reference.rules';
 import type { IPostingVoucherType, TPeriodLookup } from './ledger-catalog.service';
 
 const { Error: ERROR, Warning: WARNING } = EJournalIssueSeverity;
 
 type TEntryLine = Pick<IJournalEntryLineInput, 'pairNo' | 'debit' | 'credit'>;
-
-/** The entry a reversal turns around (QT-21). */
-export interface IReversalOriginal {
-  status: EJournalEntryStatus;
-  /** Quoted by the sentence of UC 4.4 exception 6h. */
-  entryNumber: string | null;
-}
 
 export interface IEntryIssueCheck {
   entry: Pick<
@@ -31,6 +25,7 @@ export interface IEntryIssueCheck {
     | 'documentTypeId'
     | 'documentNumberSource'
     | 'documentNumber'
+    | 'currencyCode'
     | 'inputMode'
   > & {
     /** In the order of their `lineNo`, from 1. */
@@ -41,8 +36,12 @@ export interface IEntryIssueCheck {
   firstPeriodStart: string | null;
   /** The type `documentTypeId` names; `null` when the entry names none, or one that is not found. */
   voucherType: IPostingVoucherType | null;
-  /** `null` unless the entry is a reversal. */
-  reversalOf: IReversalOriginal | null;
+  /** Whether the currency of the entry is in the catalogue and in use. */
+  isCurrencyActive: boolean;
+  /** What the entry pointed to before; left out for a new one. */
+  saved?: Pick<ISavedReferences, 'isDraft' | 'currencyCode'>;
+  /** Made by the system from its original (QT-21). */
+  isReversal: boolean;
 }
 
 /** A period as the sentences name it, `YYYY-MM`: FIN-02 makes one a month. */
@@ -77,14 +76,13 @@ const findPeriodIssues = ({
   return [{ ...place, code: period.issue, params: { date, firstPeriod } }];
 };
 
-const sum = (amounts: readonly number[]): number =>
-  amounts.reduce((total, amount) => total + amount, 0);
+/** The debits less the credits. */
+const composeBalance = (lines: readonly TEntryLine[]): bigint =>
+  sumDong(lines.map(({ debit }) => debit)) - sumDong(lines.map(({ credit }) => credit));
 
 /** QT-03 (exception 9d): a difference of one dong refuses the draft as well. */
 const findBalanceIssues = (lines: readonly TEntryLine[]): IJournalIssue[] => {
-  const difference = Math.abs(
-    sum(lines.map(({ debit }) => debit)) - sum(lines.map(({ credit }) => credit)),
-  );
+  const difference = Math.abs(Number(composeBalance(lines)));
   return difference === 0
     ? []
     : [{ code: EJournalIssueCode.EntryUnbalanced, severity: ERROR, params: { difference } }];
@@ -102,9 +100,7 @@ interface IPlacedLine extends TEntryLine {
 
 /** Two lines of one side each that balance: one debit and one credit of the same amount. */
 const isPair = (lines: readonly IPlacedLine[]): boolean =>
-  lines.length === 2 &&
-  lines.every(isLineAmountValid) &&
-  sum(lines.map(({ debit }) => debit)) === sum(lines.map(({ credit }) => credit));
+  lines.length === 2 && lines.every(isLineAmountValid) && composeBalance(lines) === 0n;
 
 const composePairIssue = (lineNo: number, pairNo?: number): IJournalIssue => ({
   code: EJournalIssueCode.PairInvalid,
@@ -149,45 +145,52 @@ const DOCUMENT_FIELDS = ['documentTypeId', 'documentNumber', 'documentDate'] as 
 /**
  * QT-09 (UC 4.4 exception 5a): the type, the number and the date of the document. A draft may lack
  * them (UC 4.2 step 9). A number the system gives is given at posting, so only one left to the user
- * can be missing. A type that is out of use is no type to post with.
+ * can be missing.
  */
-const findDocumentIssues = ({ entry, voucherType }: IEntryIssueCheck): IJournalIssue[] => {
+const findDocumentIssues = ({ entry }: IEntryIssueCheck): IJournalIssue[] => {
   const isMissing: Record<(typeof DOCUMENT_FIELDS)[number], boolean> = {
-    documentTypeId: entry.documentTypeId === null || voucherType?.isActive !== true,
+    documentTypeId: entry.documentTypeId === null,
     documentNumber:
       entry.documentNumberSource === EDocumentNumberSource.Manual &&
       (entry.documentNumber === null || entry.documentNumber.trim() === ''),
     documentDate: entry.documentDate === null,
   };
   const missing: string[] = DOCUMENT_FIELDS.filter((field) => isMissing[field]);
-  if (missing.length === 0) {
-    return [];
-  }
-  // A type that is not found cannot be saved on the entry at all.
-  const namesNoType = entry.documentTypeId !== null && voucherType === null;
-  return [
-    {
-      code: EJournalIssueCode.DocumentInfoMissing,
-      severity: namesNoType ? ERROR : WARNING,
-      params: { missing },
-    },
-  ];
+  return missing.length === 0
+    ? []
+    : [{ code: EJournalIssueCode.DocumentInfoMissing, severity: WARNING, params: { missing } }];
 };
 
 /**
- * QT-21 g (UC 4.4 exception 6h): the draft of a reversal is of no use once its original is no longer
- * posted. Saving it again changes nothing in the books, so only posting is refused.
+ * UC 4.2, 4e: the document type and the currency are in use. An entry in the books keeps those it
+ * was posted with (its type cannot be changed at all, UC 4.5), and a reversal takes those of its
+ * original whatever became of them.
  */
-const findReversalIssues = ({ reversalOf }: IEntryIssueCheck): IJournalIssue[] =>
-  reversalOf === null || reversalOf.status === EJournalEntryStatus.Posted
-    ? []
-    : [
-        {
-          code: EJournalIssueCode.ReversalOriginalNotPosted,
-          severity: WARNING,
-          params: { originalEntryNumber: reversalOf.entryNumber },
-        },
-      ];
+const findInactiveIssues = ({
+  entry,
+  voucherType,
+  isCurrencyActive,
+  saved,
+  isReversal,
+}: IEntryIssueCheck): IJournalIssue[] => {
+  if (isReversal) {
+    return [];
+  }
+  const isOnBooks = saved?.isDraft === false;
+  const isCurrencyKept = isOnBooks && saved.currencyCode === entry.currencyCode;
+  const refuse = (field: 'documentTypeId' | 'currencyCode', reference: string | null) => ({
+    code: EJournalIssueCode.EntryReferenceInactive,
+    severity: ERROR,
+    field,
+    params: { reference },
+  });
+  return [
+    ...(entry.documentTypeId === null || voucherType?.isActive === true || isOnBooks
+      ? []
+      : [refuse('documentTypeId', voucherType?.code ?? null)]),
+    ...(isCurrencyActive || isCurrencyKept ? [] : [refuse('currencyCode', entry.currencyCode)]),
+  ];
+};
 
 /** What is wrong with the entry as a whole, and with its pairs. */
 export const findEntryIssues = (check: IEntryIssueCheck): IJournalIssue[] => {
@@ -198,6 +201,6 @@ export const findEntryIssues = (check: IEntryIssueCheck): IJournalIssue[] => {
     ...findLineCountIssues(lines),
     ...findPairIssues(check.entry.inputMode, lines),
     ...findDocumentIssues(check),
-    ...findReversalIssues(check),
+    ...findInactiveIssues(check),
   ];
 };

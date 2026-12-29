@@ -54,7 +54,7 @@ export const compactEntryPairs = (pairs: TEntryPairFormValues[]): TEntryPairForm
   return [...filled, ...Array.from({ length: missing }, () => ({ ...EMPTY_ENTRY_PAIR }))];
 };
 
-/** Where a line the server numbers sits on the form, and what the sentences quote of it. */
+/** Where a line the server numbers sits on the form, and the account the sentences quote. */
 export interface IEntryLineSlot extends IJournalIssueLineSlot {
   /** The side of a pair; `null` for a row of "Từng dòng". */
   side: 'debit' | 'credit' | null;
@@ -71,64 +71,28 @@ export const getEntryLineSlots = (
         isBlankEntryPair(pair)
           ? []
           : [
-              {
-                row,
-                side: 'debit',
-                lineId: pair.debitLineId,
-                account: pair.debitAccount,
-                dueDate: readIsoDate(pair.debit.dueDate),
-              },
-              {
-                row,
-                side: 'credit',
-                lineId: pair.creditLineId,
-                account: pair.creditAccount,
-                dueDate: readIsoDate(pair.credit.dueDate),
-              },
+              { row, side: 'debit', lineId: pair.debitLineId, account: pair.debitAccount },
+              { row, side: 'credit', lineId: pair.creditLineId, account: pair.creditAccount },
             ],
       )
     : values.lines.flatMap((line, row) =>
-        isBlankEntryLine(line)
-          ? []
-          : [
-              {
-                row,
-                side: null,
-                lineId: line.id,
-                account: line.account,
-                dueDate: readIsoDate(line.dueDate),
-              },
-            ],
+        isBlankEntryLine(line) ? [] : [{ row, side: null, lineId: line.id, account: line.account }],
       );
 
-const NO_FOREIGN_AMOUNT = {
-  projectId: null,
-  projectItemId: null,
-  foreignAmount: null,
-  lineExchangeRate: null,
-  rateType: null,
-  rateOverrideReason: null,
-} as const;
+const NO_FOREIGN_AMOUNT = { foreignAmount: null, rateType: null } as const;
 
 const toSideInput = (side: TEntrySideFormValues) => ({
   partnerId: side.partner?.id ?? null,
   employeeId: side.employee?.id ?? null,
   departmentId: side.department?.id ?? null,
   expenseItemId: side.expenseItem?.id ?? null,
+  projectId: side.project?.id ?? null,
+  projectItemId: side.projectItem?.id ?? null,
   fundSourceId: side.fundSource?.id ?? null,
   dueDate: side.dueDate,
 });
 
-/** QT-15: the server works the dong out again from what the user typed (chốt 18/12, mục 2). */
-const toForeignInput = ({ rateType, foreignAmount, lineExchangeRate }: TEntryLineFormValues) =>
-  rateType === null
-    ? {}
-    : {
-        rateType,
-        foreignAmount: String(foreignAmount ?? 0),
-        lineExchangeRate: String(lineExchangeRate ?? 0),
-      };
-
+/** The two amounts are sent as typed: the server works the rate out of them, as the form does. */
 const toLineInput = (line: TEntryLineFormValues): IJournalEntryLineInput => ({
   ...(line.id ? { id: line.id } : {}),
   pairNo: null,
@@ -137,8 +101,8 @@ const toLineInput = (line: TEntryLineFormValues): IJournalEntryLineInput => ({
   credit: line.credit ?? 0,
   description: line.description.trim() || null,
   ...toSideInput(line),
-  ...NO_FOREIGN_AMOUNT,
-  ...toForeignInput(line),
+  foreignAmount: line.foreignAmount,
+  rateType: line.rateType,
 });
 
 /** UC 4.2 bước 4: a pair goes as its debit line and its credit line, the same `pairNo`. */
@@ -187,7 +151,6 @@ export const toJournalEntryInput = (
     expectedDocumentNumber: isTyped ? null : expectedDocumentNumber,
     description: values.description.trim(),
     currencyCode: values.currencyCode,
-    exchangeRate: String(values.exchangeRate ?? 1),
     templateId: values.template?.id ?? null,
     inputMode: values.inputMode,
     lines: toLineInputs(values),
@@ -230,7 +193,6 @@ export const canPreviewEntry = (values: TEntryFormValues): boolean => {
   const slots = getEntryLineSlots(values);
   return (
     readIsoDate(values.postingDate) !== null &&
-    values.exchangeRate !== null &&
     slots.length >= JOURNAL_LINES_MIN &&
     slots.every((slot) => slot.account !== null)
   );

@@ -10,7 +10,7 @@ export class MisaExportInputDto implements IMisaExportInput {
   @IsUUID()
   periodId!: string;
 
-  @ApiProperty({ description: '"Chỉ bút toán chưa có trong lượt xuất nào"' })
+  @ApiProperty({ description: '"Chỉ xuất bút toán chưa từng xuất sang MISA"' })
   @IsBoolean()
   onlyNew!: boolean;
 }

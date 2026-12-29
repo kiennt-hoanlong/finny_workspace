@@ -8,6 +8,12 @@ import { EJournalEntryStatus } from './journal-entry';
 
 import type { IPaginationMeta } from './api-response';
 import type { EJournalEntryKind } from './journal-entry';
+import type {
+  EBooksVersion,
+  EMisaEntryLabel,
+  EMisaEntryState,
+  IMisaEntryStanding,
+} from './misa-version';
 import type { ICodedRef } from './partner';
 import type { IUserRef } from './user';
 
@@ -58,6 +64,11 @@ export interface IGeneralJournalQuery {
   missingAttachment?: boolean;
   /** `true`: only the lines of entries marked "Cần xuất lại" (FIN-02 QT-89 m). */
   needsMisaReexport?: boolean;
+  /** Left out: the original books. */
+  version?: EBooksVersion;
+  /** The two below only go with the MISA version (UC 4.18 bước 1). */
+  misaState?: EMisaEntryState;
+  misaLabel?: EMisaEntryLabel;
 }
 
 /** One line of a posted entry, as a row of the journal (mẫu S03a-DN). */
@@ -88,6 +99,8 @@ export interface IGeneralJournalLine {
   needsMisaReexport: boolean;
   /** QT-59 d: the payroll lines of the entry on this account, summed into this row. */
   payrollMasked: boolean;
+  /** How the entry stands in the MISA version; `null` when the journal is that of the original. */
+  misa: IMisaEntryStanding | null;
 }
 
 /** The `meta` of `GET /general-journal`: the page, and what the journal says as a whole. */

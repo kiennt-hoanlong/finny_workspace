@@ -1,9 +1,12 @@
 import {
+  composePermissionCode,
   EAttentionNote,
+  EAuditModule,
   ECompanyRole,
   EEmployeeStatus,
   ELoginAttemptResult,
   ELoginMethod,
+  EPermissionAction,
   ERecordHistoryChange,
   ERecordHistoryField,
   EReviewAccountStatus,
@@ -36,6 +39,7 @@ import {
   userPageFixture,
 } from './msw/fixtures';
 import { composeHistoryEntry, composeHistoryPage } from './msw/history-fixtures';
+import { misaEntryDetailFixture } from './msw/misa-version-fixtures';
 import { companyRolesFixture, roleMatrixPageFixture } from './msw/role-fixtures';
 import { server } from './msw/server';
 import { FIN01_CELLS } from './session';
@@ -87,6 +91,7 @@ const COMPANY = `/system/companies/${companyDetailFixture.id}`;
 const DEPARTMENTS = '/system/departments?department=d-qc';
 const EMPLOYEES = '/system/employees';
 const EMPLOYEE = `${EMPLOYEES}/${employeeDetailFixture.id}`;
+const MISA_ENTRY = `/ledger/entries/${misaEntryDetailFixture.entry.id}/misa`;
 
 /** The records of Mindra: a list of one, its page, and what the form chooses from. */
 export const serveEmployees = (overrides: object = {}): void => {
@@ -562,7 +567,7 @@ const PASSWORD_CHANGE = {
   lands: '/login',
 };
 
-/** Every form of FIN-01 whose save opens another page. */
+/** Every form of FIN-01 whose save opens another page, and that of the MISA version (FIN-13). */
 export const FIN01_LEADS_AWAY: ILeadsAway[] = [
   {
     name: 'Thêm người dùng',
@@ -646,5 +651,18 @@ export const FIN01_LEADS_AWAY: ILeadsAway[] = [
     },
     save: async () => press('Lưu'),
     lands: EMPLOYEE,
+  },
+  {
+    name: 'Sửa bút toán ở version MISA',
+    files: ['misa-version/components/edit-misa-entry-form.tsx'],
+    route: `${MISA_ENTRY}/edit`,
+    permissions: [EPermissionAction.View, EPermissionAction.AmendPosted].map((action) =>
+      composePermissionCode(EAuditModule.Fin13, action),
+    ),
+    serve: () => answerReads({ '/accounts': [] }),
+    fill: async () =>
+      userEvent.type(await screen.findByRole('textbox', { name: 'Diễn giải' }), ' (đã sửa)'),
+    save: async () => press('Lưu'),
+    lands: MISA_ENTRY,
   },
 ];

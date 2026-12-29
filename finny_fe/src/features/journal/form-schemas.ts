@@ -1,13 +1,16 @@
 import {
   ACCOUNTING_CURRENCY,
+  countCharacters,
   DOCUMENT_NUMBER_MAX_LENGTH,
   EDocumentNumberSource,
-  EEntrySide,
   EExchangeRateType,
   EJournalEntryInputMode,
+  EJournalIssueCode,
+  FOREIGN_AMOUNT_PATTERN,
+  JOURNAL_AMOUNT_MAX,
   JOURNAL_DESCRIPTION_MAX_LENGTH,
+  JOURNAL_LINE_DESCRIPTION_MAX_LENGTH,
   JOURNAL_LINES_MIN,
-  JOURNAL_REASON_MAX_LENGTH,
 } from '@finny/shared';
 import { z } from 'zod';
 
@@ -19,9 +22,45 @@ import {
   isUnreadableDay,
 } from '@/lib';
 
+/** What the due date of a row is worked out of. */
+const dueDateBasisSchema = z.object({
+  accountCode: z.string(),
+  documentDate: z.string().nullable(),
+  partnerId: z.string().nullable(),
+});
+
+export type TDueDateBasis = z.infer<typeof dueDateBasisSchema>;
+
+const dueDateFields = {
+  /**
+   * As typed, or as the entry was saved with. Not what the form shows: `fillInDueDates` tells that.
+   * A text that is no real day is refused for the way chosen only, in `entryFormSchema`.
+   */
+  dueDate: z.string().nullable(),
+  /** What the row held when its due date was typed or saved; `null` where it never was. */
+  dueDateBasis: dueDateBasisSchema.nullable(),
+};
+
+/** The boxes of a line that choose from a catalogue, in the order of its columns. */
+export const LINE_REFS = [
+  'account',
+  'partner',
+  'employee',
+  'department',
+  'expenseItem',
+  'project',
+  'projectItem',
+  'fundSource',
+] as const;
+
+export type TLineRef = (typeof LINE_REFS)[number];
+
+/** Of a copied line: the boxes to choose again, left empty as what they named is out of use. */
+const stoppedRefsSchema = z.array(z.enum(LINE_REFS));
+
 /**
  * One row of "Các dòng Nợ Có". What a row points at is kept with its code and name, so that a cell
- * shows it without asking the server again. Messages are i18n keys of the `journal` namespace.
+ * shows it without asking the server again.
  */
 export const entryLineFormSchema = z.object({
   /** Of a line already saved: it is changed in place. */
@@ -33,18 +72,22 @@ export const entryLineFormSchema = z.object({
   employee: codedRefSchema.nullable(),
   department: codedRefSchema.nullable(),
   expenseItem: codedRefSchema.nullable(),
+  /** The two are set only beside the expense item "Chi phí cho dự án" (field 7). */
+  project: codedRefSchema.nullable(),
+  projectItem: codedRefSchema.nullable(),
   fundSource: codedRefSchema.nullable(),
-  /** A text that is no real day is refused for the way chosen only, in `entryFormSchema`. */
-  dueDate: z.string().nullable(),
-  description: z.string().max(JOURNAL_DESCRIPTION_MAX_LENGTH),
+  stoppedRefs: stoppedRefsSchema,
+  ...dueDateFields,
+  description: z.string(),
   /**
-   * QT-15: set only on a line in a foreign currency whose account tracks it. The user types the
-   * foreign amount and the rate of the line; its dong is worked out on `side` and not typed.
+   * UC 4.2 bước 5: the three are set only on a line of an account that tracks the foreign currency of
+   * the entry. The user types the foreign amount beside the dong; the rate is worked out of the two.
    */
   rateType: z.enum(EExchangeRateType).nullable(),
-  foreignAmount: z.number().nullable(),
-  lineExchangeRate: z.number().nullable(),
-  side: z.enum(EEntrySide).nullable(),
+  /** The user chose the type, so the form no longer picks one when the line changes. */
+  isRateTypeChosen: z.boolean(),
+  /** A decimal string, as it is sent: a number does not hold 15 digits and two decimals. */
+  foreignAmount: z.string().nullable(),
 });
 
 export type TEntryLineFormValues = z.infer<typeof entryLineFormSchema>;
@@ -57,18 +100,29 @@ export const EMPTY_ENTRY_LINE: TEntryLineFormValues = {
   employee: null,
   department: null,
   expenseItem: null,
+  project: null,
+  projectItem: null,
   fundSource: null,
+  stoppedRefs: [],
   dueDate: null,
+  dueDateBasis: null,
   description: '',
   rateType: null,
+  isRateTypeChosen: false,
   foreignAmount: null,
-  lineExchangeRate: null,
-  side: null,
 };
 
+/** Kept beside what a row holds: none of them makes it a filled one. */
+const UNTYPED_KEYS = ['id', 'dueDateBasis', 'stoppedRefs'];
+
+const holdsNothing = (row: object): boolean =>
+  Object.entries(row).every(
+    ([key, value]) =>
+      UNTYPED_KEYS.includes(key) || value === null || value === '' || value === false,
+  );
+
 /** A row nothing was typed in: it is not sent, and takes no line number. */
-export const isBlankEntryLine = (line: TEntryLineFormValues): boolean =>
-  Object.entries(line).every(([key, value]) => key === 'id' || value === null || value === '');
+export const isBlankEntryLine = (line: TEntryLineFormValues): boolean => holdsNothing(line);
 
 /** What one side of a pair holds besides its account: "Chi tiết bên Nợ", "Chi tiết bên Có". */
 export const entrySideFormSchema = z.object({
@@ -76,8 +130,12 @@ export const entrySideFormSchema = z.object({
   employee: codedRefSchema.nullable(),
   department: codedRefSchema.nullable(),
   expenseItem: codedRefSchema.nullable(),
+  project: codedRefSchema.nullable(),
+  projectItem: codedRefSchema.nullable(),
   fundSource: codedRefSchema.nullable(),
-  dueDate: z.string().nullable(),
+  /** The account of the side among them, though the pair holds it. */
+  stoppedRefs: stoppedRefsSchema,
+  ...dueDateFields,
 });
 
 export type TEntrySideFormValues = z.infer<typeof entrySideFormSchema>;
@@ -87,8 +145,12 @@ export const EMPTY_ENTRY_SIDE: TEntrySideFormValues = {
   employee: null,
   department: null,
   expenseItem: null,
+  project: null,
+  projectItem: null,
   fundSource: null,
+  stoppedRefs: [],
   dueDate: null,
+  dueDateBasis: null,
 };
 
 /**
@@ -102,7 +164,7 @@ export const entryPairFormSchema = z.object({
   debitAccount: codedRefSchema.nullable(),
   creditAccount: codedRefSchema.nullable(),
   amount: z.number().nullable(),
-  description: z.string().max(JOURNAL_DESCRIPTION_MAX_LENGTH),
+  description: z.string(),
   debit: entrySideFormSchema,
   credit: entrySideFormSchema,
 });
@@ -121,25 +183,30 @@ export const EMPTY_ENTRY_PAIR: TEntryPairFormValues = {
 /** Rows of "Cặp Nợ Có" a new form opens with, as drawn (Figma 739:93758). */
 const NEW_PAIR_ROWS = 2;
 
-const isBlankSide = (side: TEntrySideFormValues): boolean =>
-  Object.values(side).every((value) => value === null);
-
 export const isBlankEntryPair = (pair: TEntryPairFormValues): boolean =>
   pair.debitAccount === null &&
   pair.creditAccount === null &&
   pair.amount === null &&
   pair.description === '' &&
-  isBlankSide(pair.debit) &&
-  isBlankSide(pair.credit);
+  holdsNothing(pair.debit) &&
+  holdsNothing(pair.credit);
 
 const postingDateSchema = dayBoxSchema.refine(
   (day) => Boolean(day),
   'entryForm.error.postingDateRequired',
 );
 
+const isAmountTooLong = (amount: number | null): boolean => (amount ?? 0) > JOURNAL_AMOUNT_MAX;
+
+const isLineTextTooLong = (text: string): boolean =>
+  countCharacters(text) > JOURNAL_LINE_DESCRIPTION_MAX_LENGTH;
+
 /**
  * Bảng 4.2a and 4.2b as the form holds them. Only what keeps the form from being sent is checked
- * here (UC 4.2 9a); the server finds the rest and answers the whole list at once.
+ * here (UC 4.2 9a); the server finds the rest and answers the whole list at once. Messages are i18n
+ * keys of the `journal` namespace, or the code of the issue the server would answer for what is past
+ * the limit of its box. No box takes that as it is typed: it was pasted, or saved with the entry
+ * while the limit was higher.
  */
 export const entryFormSchema = z
   .object({
@@ -147,15 +214,17 @@ export const entryFormSchema = z
     documentDate: dayBoxSchema,
     /** Empty: none chosen. */
     documentTypeId: z.string(),
+    /** The type of the entry the form was filled from: named even once it is out of use. */
+    savedType: codedRefSchema.nullable(),
+    /** The type of the entry copied is out of use: its box is empty, to choose again. */
+    isTypeStopped: z.boolean(),
     documentNumberSource: z.enum(EDocumentNumberSource),
     /** What the user typed; the number the system expects is not kept here. */
     documentNumber: z.string().max(DOCUMENT_NUMBER_MAX_LENGTH),
-    description: z.string().max(JOURNAL_DESCRIPTION_MAX_LENGTH),
+    description: z
+      .string()
+      .max(JOURNAL_DESCRIPTION_MAX_LENGTH, { error: EJournalIssueCode.EntryTextTooLong }),
     currencyCode: z.string(),
-    exchangeRate: z
-      .number()
-      .nullable()
-      .refine((rate) => rate !== null && rate > 0, 'entryForm.error.exchangeRateRequired'),
     template: codedRefSchema.nullable(),
     inputMode: z.enum(EJournalEntryInputMode),
     lines: z.array(entryLineFormSchema),
@@ -180,6 +249,12 @@ export const entryFormSchema = z
         if (pair.creditAccount === null) {
           refuse(['pairs', index, 'creditAccount'], 'entryForm.error.creditAccountRequired');
         }
+        if (isAmountTooLong(pair.amount)) {
+          refuse(['pairs', index, 'amount'], EJournalIssueCode.LineAmountTooLong);
+        }
+        if (isLineTextTooLong(pair.description)) {
+          refuse(['pairs', index, 'description'], EJournalIssueCode.LineTextTooLong);
+        }
         (['debit', 'credit'] as const).forEach((side) => {
           if (isUnreadableDay(pair[side].dueDate)) {
             refuse(['pairs', index, side, 'dueDate'], DATE_INVALID_KEY);
@@ -192,45 +267,34 @@ export const entryFormSchema = z
       if (isBlankEntryLine(line)) return;
       if (line.account === null)
         refuse(['lines', index, 'account'], 'entryForm.error.accountRequired');
-      if (isUnreadableDay(line.dueDate)) refuse(['lines', index, 'dueDate'], DATE_INVALID_KEY);
-      // QT-15 b: a line in a foreign currency has its foreign amount and its rate.
-      if (line.rateType === null) return;
-      if ((line.foreignAmount ?? 0) <= 0) {
-        refuse(['lines', index, 'foreignAmount'], 'entryForm.error.foreignAmountRequired');
+      (['debit', 'credit'] as const).forEach((side) => {
+        if (isAmountTooLong(line[side])) {
+          refuse(['lines', index, side], EJournalIssueCode.LineAmountTooLong);
+        }
+      });
+      if (line.foreignAmount !== null && !FOREIGN_AMOUNT_PATTERN.test(line.foreignAmount)) {
+        refuse(['lines', index, 'foreignAmount'], EJournalIssueCode.LineForeignAmountTooLong);
       }
-      if ((line.lineExchangeRate ?? 0) <= 0) {
-        refuse(['lines', index, 'lineExchangeRate'], 'entryForm.error.lineRateRequired');
+      if (isUnreadableDay(line.dueDate)) refuse(['lines', index, 'dueDate'], DATE_INVALID_KEY);
+      if (isLineTextTooLong(line.description)) {
+        refuse(['lines', index, 'description'], EJournalIssueCode.LineTextTooLong);
       }
     });
   });
 
 export type TEntryFormValues = z.infer<typeof entryFormSchema>;
 
-/**
- * What may be changed of a draft reversal (G3): its posting date and "Căn cứ quy định", both
- * required as on the page "Đảo bút toán" (QT-21). Its files are kept outside the form.
- */
-export const reversalDraftFormSchema = z.object({
-  postingDate: postingDateSchema,
-  reversalBasis: z
-    .string()
-    .trim()
-    .min(1, 'entryForm.reversal.basisRequired')
-    .max(JOURNAL_REASON_MAX_LENGTH),
-});
-
-export type TReversalDraftFormValues = z.input<typeof reversalDraftFormSchema>;
-
-/** UC 4.2 bước 2: dated today, in dong at a rate of 1, with two empty rows. */
+/** UC 4.2 bước 2: dated today, in dong, with two empty rows. */
 export const getNewEntryFormValues = (today = getVnTodayIso()): TEntryFormValues => ({
   postingDate: today,
   documentDate: today,
   documentTypeId: '',
+  savedType: null,
+  isTypeStopped: false,
   documentNumberSource: EDocumentNumberSource.System,
   documentNumber: '',
   description: '',
   currencyCode: ACCOUNTING_CURRENCY,
-  exchangeRate: 1,
   template: null,
   inputMode: EJournalEntryInputMode.Line,
   lines: Array.from({ length: JOURNAL_LINES_MIN }, () => ({ ...EMPTY_ENTRY_LINE })),

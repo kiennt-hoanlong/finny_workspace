@@ -23,6 +23,8 @@ import {
   useReverseJournalEntryMutation,
 } from './hooks';
 
+import type { JsonBodyType } from 'msw';
+
 const { id } = orbisJournalEntryDetailFixture;
 const laterReversal = { ...reverseJournalEntryInputFixture, postingDate: '2027-01-28' };
 
@@ -147,15 +149,30 @@ describe('journal amend hooks', () => {
     expect(await screen.findByText('entry v2')).toBeInTheDocument();
   });
 
+  const answer = ({ status: code, body }: { status: number; body: JsonBodyType }) =>
+    HttpResponse.json(body, { status: code });
+
   it.each([
-    ['a blocker that came up meanwhile', journalAmendRefusalFixtures.amendBlocked, 2],
-    ['an entry changed meanwhile', journalAmendRefusalFixtures.stale, 2],
-    ['a form sent as it was read', journalAmendRefusalFixtures.noChange, 1],
-  ])('after %s the entry is read %i times', async (_case, { status: code, body }, expected) => {
+    [
+      'a blocker that came up meanwhile',
+      () => answer(journalAmendRefusalFixtures.amendBlocked),
+      'twice',
+      2,
+    ],
+    ['an entry changed meanwhile', () => answer(journalAmendRefusalFixtures.changed), 'twice', 2],
+    [
+      'the same, in another tab of the user',
+      () => answer(journalAmendRefusalFixtures.changedByYou),
+      'twice',
+      2,
+    ],
+    // It may have been amended all the same: the page does not go on showing it as it was.
+    ['an answer that came too late', () => answer({ status: 504, body: {} }), 'twice', 2],
+    ['a connection lost', () => HttpResponse.error(), 'twice', 2],
+    ['a form sent as it was read', () => answer(journalAmendRefusalFixtures.noChange), 'once', 1],
+  ])('after %s the entry is read %s', async (_case, refuse, _times, expected) => {
     const reads = countEntryReads();
-    server.use(
-      http.post('*/journal-entries/:id/amend', () => HttpResponse.json(body, { status: code })),
-    );
+    server.use(http.post('*/journal-entries/:id/amend', refuse));
     renderWithProviders(<AmendProbe />);
     expect(await screen.findByText('entry v1')).toBeInTheDocument();
 

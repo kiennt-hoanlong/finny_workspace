@@ -1,4 +1,3 @@
-import { JOURNAL_REASON_MAX_LENGTH } from '@finny/shared';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
@@ -45,10 +44,9 @@ export const useCancelPayrollImportForm = (
     );
   });
 
-  const reasonMessage = form.formState.errors.reason?.message;
   return {
     reasonInput: form.register('reason'),
-    reasonText: reasonMessage ? t(reasonMessage, { max: JOURNAL_REASON_MAX_LENGTH }) : undefined,
+    reasonError: form.formState.errors.reason?.message,
     submit,
     isPending: mutation.isPending,
     problem,

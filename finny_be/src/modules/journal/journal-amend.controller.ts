@@ -23,6 +23,7 @@ import {
   ParseUUIDPipe,
   Patch,
   Post,
+  Query,
   StreamableFile,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiHeader, ApiOkResponse, ApiTags } from '@nestjs/swagger';
@@ -38,6 +39,7 @@ import {
   AttachJournalFilesDto,
   CancelJournalEntryDto,
   DetachJournalFileDto,
+  JournalAmendCheckQueryDto,
   ReverseJournalEntryDto,
   UpdateJournalAttachmentDto,
 } from './dto/journal-amend-input.dto';
@@ -90,15 +92,17 @@ export class JournalAmendController {
 
   /** 3.1: whether the entry may be amended, cancelled or reversed now, and why not. */
   @ApiEnvelope(JournalAmendCheckResponseDto)
+  @ApiErrors(HttpStatus.CONFLICT)
   @RequireAccountingPermission(Fin13, EPermissionAction.View)
   @Get(':id/amend-check')
   amendCheck(
     @CurrentUser() user: IAuthUser,
     @Param('id', ID_PARAM) id: string,
+    @Query() query: JournalAmendCheckQueryDto,
     @AuditContext() audit: IAuditContext,
     @RequestPath() path: string,
   ): Promise<IJournalAmendCheck> {
-    return this.checks.check(user, id, audit, path);
+    return this.checks.check(user, id, query.version, audit, path);
   }
 
   /** 3.2: amended in place (QT-19, QT-25, QT-63). */
@@ -131,7 +135,7 @@ export class JournalAmendController {
     return this.amendments.cancel(user, id, dto, audit);
   }
 
-  /** 3.4: the reversal made, then posted (QT-21, QT-23). */
+  /** 3.4: the reversal made and posted in one go (QT-21, QT-23). */
   @ApiEnvelope(ReversedJournalEntryResponseDto, { status: HttpStatus.CREATED })
   @ApiErrors(HttpStatus.CONFLICT, HttpStatus.UNPROCESSABLE_ENTITY)
   @ApiHeader({ name: IDEMPOTENCY_KEY_HEADER, required: false })

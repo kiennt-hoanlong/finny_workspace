@@ -9,7 +9,7 @@ export interface INumberFormatOptions {
  * number with fewer decimals show fewer.
  */
 export const formatVnNumber = (
-  value: number,
+  value: number | bigint,
   fractionDigits: number,
   minFractionDigits = fractionDigits,
 ): string =>
@@ -17,6 +17,21 @@ export const formatVnNumber = (
     minimumFractionDigits: minFractionDigits,
     maximumFractionDigits: fractionDigits,
   }).format(value);
+
+/** Between two digits followed by whole groups of three. */
+const GROUP_START = /\B(?=(\d{3})+$)/g;
+
+/**
+ * A decimal string as `formatVnNumber` writes a number, with no zero at its end past the `fewest`
+ * decimals: `1250.5` → `1.250,50` with 2. Worked on as text: past 2^53 a JavaScript number drops
+ * digits.
+ */
+export const formatVnDecimal = (decimal: string, fewest: number): string => {
+  const [whole = '', fraction = ''] = decimal.split('.');
+  const decimals = fraction.replace(/0+$/, '').padEnd(fewest, '0');
+  const grouped = whole.replace(GROUP_START, '.');
+  return decimals ? `${grouped},${decimals}` : grouped;
+};
 
 /** A leading minus, "-" or the "\u2212" a paste may hold, or the parenthesis accountants write. */
 const NEGATIVE_START = /^\s*[-\u2212(]/;
@@ -38,10 +53,16 @@ export const sanitizeNumberText = (
   return `${sign}${integer},${decimals}`;
 };
 
-/** Number typed in vi-VN format, or null when the field holds no number. */
-export const parseVnNumber = (text: string, options: INumberFormatOptions): number | null => {
-  const normalized = sanitizeNumberText(text, options).replaceAll('.', '').replace(',', '.');
-  if (!/\d/.test(normalized)) return null;
-  const value = Number(normalized);
-  return Number.isFinite(value) ? value : null;
+/** A decimal string without the zeros that say nothing: `0100.50` → `100.5`. */
+export const trimDecimal = (decimal: string): string => {
+  const [whole = '', fraction = ''] = decimal.split('.');
+  const integer = whole.replace(/^(-?)0+/, '$1').replace(/^-?$/, '$&0');
+  const decimals = fraction.replace(/0+$/, '');
+  return decimals ? `${integer}.${decimals}` : integer;
+};
+
+/** A number typed in vi-VN format as a decimal string, or null when the field holds no number. */
+export const parseVnDecimal = (text: string, options: INumberFormatOptions): string | null => {
+  const decimal = sanitizeNumberText(text, options).replaceAll('.', '').replace(',', '.');
+  return /\d/.test(decimal) ? trimDecimal(decimal) : null;
 };

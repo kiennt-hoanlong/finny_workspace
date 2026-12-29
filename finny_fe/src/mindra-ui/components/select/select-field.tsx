@@ -23,6 +23,8 @@ interface IOwnProps {
   isSelected: (index: number) => boolean;
   /** Several options can be chosen: the list stays open after each one. */
   isMultiple?: boolean;
+  /** Shows its list as soon as it appears. */
+  shouldOpenOnMount?: boolean;
   /** Told the value of the option pressed, or picked with the keys. */
   onChoose: (value: string) => void;
 }
@@ -38,6 +40,7 @@ export const SelectField = ({
   startIndex,
   isSelected,
   isMultiple = false,
+  shouldOpenOnMount = false,
   onChoose,
   className,
   children,
@@ -54,7 +57,14 @@ export const SelectField = ({
     choose,
     handleKeyDown,
     handleMouseDown,
-  } = useSelectList({ options, startIndex, isMultiple, onChoose });
+  } = useSelectList({
+    options,
+    startIndex,
+    isMultiple,
+    shouldOpenOnMount,
+    label: props['aria-label'],
+    onChoose,
+  });
   const isOpen = activeIndex !== null;
 
   // The caller (e.g. react-hook-form) still receives the field, to focus it.

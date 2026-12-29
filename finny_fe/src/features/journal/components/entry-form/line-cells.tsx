@@ -1,3 +1,4 @@
+import { flushSync } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 
 import { DateInput, formatDayText, GridCustomEditCell } from '@mindra-ui';
@@ -5,20 +6,27 @@ import { DateInput, formatDayText, GridCustomEditCell } from '@mindra-ui';
 import { AccountPicker, PartnerPicker, POSTING_ACCOUNT_FILTER } from '../pickers';
 import { CatalogLookup, EmployeeLookup } from './catalog-lookups';
 
-import type { IAccountView, ICodedRef, IPartnerListItem } from '@finny/shared';
+import type { IAccountView, ICodedRef } from '@finny/shared';
 
 import type { ILookupOption } from '@mindra-ui';
 
-interface ICellProps<TValue> {
+import type { IPartnerBox } from './use-line-partners';
+
+interface ICellBaseProps {
   /** The name of the column, with the number of the row: "Tài khoản dòng 2". */
   label: string;
   value: ICodedRef | null;
+  /** Why the cell is to be filled in again: `useRefProblems`. */
+  problem?: string;
+}
+
+interface ICellProps<TValue> extends ICellBaseProps {
   onChange: (value: TValue) => void;
 }
 
 /** "Tài khoản": the accounts that take a line (UC 4.2 4a). The cell shows the number. */
-export const AccountCell = ({ label, value, onChange }: ICellProps<IAccountView>) => (
-  <GridCustomEditCell display={value?.code ?? ''} label={label}>
+export const AccountCell = ({ label, value, onChange, problem }: ICellProps<IAccountView>) => (
+  <GridCustomEditCell display={value?.code ?? ''} label={label} problem={problem}>
     {({ className, close }) => (
       <AccountPicker
         aria-label={label}
@@ -34,23 +42,36 @@ export const AccountCell = ({ label, value, onChange }: ICellProps<IAccountView>
   </GridCustomEditCell>
 );
 
-/** "Đối tác": partners in use (UC 4.2 4b). The cell shows the code. */
-export const PartnerCell = ({ label, value, onChange }: ICellProps<IPartnerListItem | null>) => (
-  <GridCustomEditCell display={value?.code ?? ''} label={label}>
-    {({ className, close }) => (
-      <PartnerPicker
-        isActiveOnly
-        isClearable
-        aria-label={label}
-        className={className}
-        selected={value}
-        value={value?.id ?? null}
-        onValueChange={(id, partner) => {
-          onChange(partner ?? null);
-          if (id !== null) close(true);
-        }}
-      />
-    )}
+interface IPartnerCellProps extends ICellBaseProps {
+  box: IPartnerBox;
+}
+
+/** "Đối tác": partners in use (UC 4.2 4b), or one added here. The cell shows the code. */
+export const PartnerCell = ({ label, value, box, problem }: IPartnerCellProps) => (
+  <GridCustomEditCell display={value?.code ?? ''} label={label} problem={problem}>
+    {({ className, close }) => {
+      // The cell takes the focus before a dialog of the box does, to get it back from the dialog.
+      const leave = (): void => flushSync(() => close(true));
+      const handleAdd = (typedName: string): void => {
+        leave();
+        box.onAdd?.(typedName);
+      };
+      return (
+        <PartnerPicker
+          isActiveOnly
+          isClearable
+          aria-label={label}
+          className={className}
+          onAdd={box.onAdd ? handleAdd : undefined}
+          selected={value}
+          value={value?.id ?? null}
+          onValueChange={(id, partner) => {
+            if (id !== null) leave();
+            box.onChange(partner ?? null);
+          }}
+        />
+      );
+    }}
   </GridCustomEditCell>
 );
 
@@ -59,8 +80,8 @@ interface ICatalogCellProps extends ICellProps<ICodedRef | null> {
 }
 
 /** A cell that chooses a row of a short catalogue by code or name. The cell shows the name. */
-export const CatalogCell = ({ label, value, onChange, options }: ICatalogCellProps) => (
-  <GridCustomEditCell display={value?.name ?? ''} label={label}>
+export const CatalogCell = ({ label, value, onChange, options, problem }: ICatalogCellProps) => (
+  <GridCustomEditCell display={value?.name ?? ''} label={label} problem={problem}>
     {({ className, close }) => (
       <CatalogLookup
         className={className}
@@ -75,8 +96,8 @@ export const CatalogCell = ({ label, value, onChange, options }: ICatalogCellPro
 );
 
 /** "Nhân viên": the employees of the company. The cell shows the name. */
-export const EmployeeCell = ({ label, value, onChange }: ICellProps<ICodedRef | null>) => (
-  <GridCustomEditCell display={value?.name ?? ''} label={label}>
+export const EmployeeCell = ({ label, value, onChange, problem }: ICellProps<ICodedRef | null>) => (
+  <GridCustomEditCell display={value?.name ?? ''} label={label} problem={problem}>
     {({ className, close }) => (
       <EmployeeLookup
         className={className}

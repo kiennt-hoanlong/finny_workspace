@@ -1,5 +1,4 @@
 import {
-  ACCOUNTING_CURRENCY,
   EAuditAction,
   EAuditModule,
   EAuditObjectType,
@@ -7,10 +6,11 @@ import {
   EManualEntryControl,
 } from '@finny/shared';
 import { IAuditEntry } from '../audit-log/audit-log.service';
-import { TSavedEntry } from './journal-entry-saved';
+import { findBookRateOverrides } from './journal-book-rate.rules';
+import { toLineInput, TSavedEntry } from './journal-entry-saved';
 import { IPostingAccount } from './ledger-catalog.service';
 
-type TAccounts = ReadonlyMap<string, Pick<IPostingAccount, 'code' | 'manualControl'>>;
+export type TPostingAccounts = ReadonlyMap<string, Pick<IPostingAccount, 'code' | 'manualControl'>>;
 
 interface IPostedEntryAudit {
   companyId: string;
@@ -20,13 +20,13 @@ interface IPostedEntryAudit {
   /** Someone typed the document number, rather than Finny giving it. */
   isDocumentNumberTyped: boolean;
   isAttachmentMissing: boolean;
-  accounts: TAccounts;
+  accounts: TPostingAccounts;
 }
 
 /** The codes of the "Nhạy cảm" accounts among the lines, each once, sorted. */
 export const findSensitiveAccountCodes = (
-  { lines }: Pick<TSavedEntry, 'lines'>,
-  accounts: TAccounts,
+  { lines }: { lines: readonly { accountId: string }[] },
+  accounts: TPostingAccounts,
 ): string[] => {
   const codes = lines.flatMap(({ accountId }) => {
     const account = accounts.get(accountId);
@@ -68,11 +68,13 @@ export const composePostAudit = (
       ? { number: documentNumber, documentTypeId: entry.documentTypeId }
       : null,
     sensitiveAccounts: findSensitiveAccountCodes(entry, accounts),
-    // The book rate is not worked out until route 1.8: nothing can be typed over it yet.
-    bookRateOverridden: null,
-    manualExchangeRate:
-      entry.currencyCode === ACCOUNTING_CURRENCY
-        ? null
-        : { currencyCode: entry.currencyCode, rate: entry.exchangeRate.toFixed(6) },
+    bookRateOverridden: findBookRateOverrides({
+      kind: entry.kind,
+      lines: entry.lines.map((line) => ({
+        ...toLineInput(line),
+        lineNo: line.lineNo,
+        suggestedBookRate: line.suggestedBookRate?.toFixed(6) ?? null,
+      })),
+    }),
   },
 });

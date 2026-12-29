@@ -1,7 +1,7 @@
 import { useId, useLayoutEffect, useState } from 'react';
 
 import { usePopup } from '../../hooks';
-import { getSelectTargetIndex } from './select-options';
+import { getSelectTargetIndex, getStartIndex } from './select-options';
 
 import type { KeyboardEvent, MouseEvent } from 'react';
 
@@ -13,6 +13,10 @@ interface ISelectListOptions {
   startIndex: number;
   /** Several options can be chosen: the list stays open after each one. */
   isMultiple: boolean;
+  /** Shows the list as soon as the field appears. */
+  shouldOpenOnMount: boolean;
+  /** The aria-label of the field: names a list open before the field is on the page to be asked. */
+  label: string | undefined;
   /** Told the value of the option pressed, or picked with the keys. */
   onChoose: (value: string) => void;
 }
@@ -37,10 +41,12 @@ export const useSelectList = ({
   options,
   startIndex,
   isMultiple,
+  shouldOpenOnMount,
+  label,
   onChoose,
 }: ISelectListOptions) => {
   const listboxId = useId();
-  const [listLabel, setListLabel] = useState<string>();
+  const [listLabel, setListLabel] = useState(label);
   const {
     triggerRef,
     popupRef,
@@ -48,7 +54,11 @@ export const useSelectList = ({
     isOpen,
     open: setActiveIndex,
     close,
-  } = usePopup<number>({ side: 'bottom', align: 'start' });
+  } = usePopup<number>({
+    side: 'bottom',
+    align: 'start',
+    initialOpenState: shouldOpenOnMount ? getStartIndex(options, startIndex) : undefined,
+  });
   const getOptionId = (index: number) => `${listboxId}-${index}`;
 
   useLayoutEffect(() => {
@@ -58,7 +68,7 @@ export const useSelectList = ({
 
   const openAt = (index: number) => {
     setListLabel(getFieldLabel(triggerRef.current));
-    setActiveIndex(index < 0 ? (getSelectTargetIndex('Home', options, -1) ?? -1) : index);
+    setActiveIndex(getStartIndex(options, index));
   };
 
   const activate = (index: number) => {

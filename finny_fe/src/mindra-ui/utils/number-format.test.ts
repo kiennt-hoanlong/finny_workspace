@@ -1,4 +1,10 @@
-import { formatVnNumber, parseVnNumber, sanitizeNumberText } from './number-format';
+import {
+  formatVnDecimal,
+  formatVnNumber,
+  parseVnDecimal,
+  sanitizeNumberText,
+  trimDecimal,
+} from './number-format';
 
 describe('Vietnamese number format', () => {
   it('groups thousands with dots and uses a comma for decimals', () => {
@@ -15,24 +21,51 @@ describe('Vietnamese number format', () => {
     ]);
   });
 
-  it('reads back what it prints, and nothing for an empty field', () => {
-    expect([
-      parseVnNumber('1.250.000', { fractionDigits: 0, allowNegative: false }),
-      parseVnNumber('1.250,5', { fractionDigits: 2, allowNegative: false }),
-      parseVnNumber('', { fractionDigits: 0, allowNegative: false }),
-      parseVnNumber('-', { fractionDigits: 0, allowNegative: true }),
-    ]).toEqual([1250000, 1250.5, null, null]);
+  it('writes a total past what a number holds to its last digit', () => {
+    expect(formatVnNumber(10_999_999_999_999_989n, 0)).toBe('10.999.999.999.999.989');
   });
 
   it.each([
-    ['(5.000.000)', '-5.000.000', -5_000_000],
-    ['\u22125.000.000', '-5.000.000', -5_000_000],
-    [' ( 1.250,5 )', '-1.250,5', -1250.5],
+    ['1000', 0, '1.000'],
+    ['1000.5', 2, '1.000,50'],
+    ['-1250.5', 2, '-1.250,50'],
+    ['-100', 0, '-100'],
+    ['25400.500000', 0, '25.400,5'],
+    ['999999999999999.99', 2, '999.999.999.999.999,99'],
+  ])('writes the decimal string %s with %i decimals at least as %s', (decimal, fewest, text) => {
+    expect(formatVnDecimal(decimal, fewest)).toBe(text);
+  });
+
+  it('reads back what it prints, and nothing for an empty field', () => {
+    expect([
+      parseVnDecimal('1.250.000', { fractionDigits: 0, allowNegative: false }),
+      parseVnDecimal('1.250,5', { fractionDigits: 2, allowNegative: false }),
+      parseVnDecimal('999.999.999.999.999,99', { fractionDigits: 2, allowNegative: false }),
+      parseVnDecimal('', { fractionDigits: 0, allowNegative: false }),
+      parseVnDecimal('-', { fractionDigits: 0, allowNegative: true }),
+    ]).toEqual(['1250000', '1250.5', '999999999999999.99', null, null]);
+  });
+
+  it.each([
+    ['0100.50', '100.5'],
+    ['1000.00', '1000'],
+    ['0.00', '0'],
+    ['.5', '0.5'],
+    ['1250.', '1250'],
+    ['-0.50', '-0.5'],
+  ])('writes the decimal string %s the short way, %s', (decimal, trimmed) => {
+    expect(trimDecimal(decimal)).toBe(trimmed);
+  });
+
+  it.each([
+    ['(5.000.000)', '-5.000.000', '-5000000'],
+    ['\u22125.000.000', '-5.000.000', '-5000000'],
+    [' ( 1.250,5 )', '-1.250,5', '-1250.5'],
     ['(', '-', null],
   ])('reads the negative amount "%s" of a spreadsheet when allowed', (text, kept, value) => {
     const options = { fractionDigits: 2, allowNegative: true };
     expect(sanitizeNumberText(text, options)).toBe(kept);
-    expect(parseVnNumber(text, options)).toBe(value);
+    expect(parseVnDecimal(text, options)).toBe(value);
     expect(sanitizeNumberText(text, { ...options, allowNegative: false })).toBe(kept.slice(1));
   });
 

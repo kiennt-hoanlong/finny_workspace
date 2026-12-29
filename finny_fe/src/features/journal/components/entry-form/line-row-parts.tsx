@@ -5,6 +5,7 @@ import { GridCell } from '@mindra-ui';
 import styles from './entry-lines.module.css';
 import { CatalogCell, DueDateCell, EmployeeCell } from './line-cells';
 import { DetailToggle, RemoveRowAction } from './row-actions';
+import { useRefProblems } from './use-ref-problems';
 
 import type { ICodedRef } from '@finny/shared';
 
@@ -33,6 +34,7 @@ export const LineTailCells = ({
   onFundSourceChange = (fundSource) => lines.change(index, { fundSource }),
 }: ILineTailCellsProps) => {
   const { t } = useTranslation('journal');
+  const getProblem = useRefProblems(line, usage);
   const name = (column: string): string =>
     t('entryForm.lines.cellOfLine', { column, lineNo: index + 1 });
   return (
@@ -41,6 +43,7 @@ export const LineTailCells = ({
         <EmployeeCell
           label={name(t('entryForm.lines.employee'))}
           onChange={(employee) => lines.change(index, { employee })}
+          problem={getProblem('employee')}
           value={line.employee}
         />
       ) : (
@@ -50,7 +53,8 @@ export const LineTailCells = ({
         <CatalogCell
           label={name(t('entryForm.lines.fundSource'))}
           onChange={onFundSourceChange}
-          options={catalogs.fundSources}
+          options={catalogs.getFundSources(line.account?.code ?? '')}
+          problem={getProblem('fundSource')}
           value={line.fundSource}
         />
       ) : (

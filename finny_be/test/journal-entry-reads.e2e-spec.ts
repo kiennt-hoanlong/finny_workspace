@@ -13,15 +13,16 @@ import {
   EPostingSuggestionKind,
   JOURNAL_ATTACHMENT_FILE_FIELD,
   JOURNAL_ATTACHMENT_MAX_BYTES,
+  PARTNER_TERMS_MAX,
   WORKING_COMPANY_HEADER,
 } from '@finny/shared';
-import { Account, CompanyRole, ExpenseItem, Prisma } from '@prisma/client';
+import { Account, CompanyRole, EmployeeStatus, ExpenseItem, Prisma } from '@prisma/client';
 import { z } from 'zod';
 import { calendarDateOf } from '../src/common/rules/calendar';
 import { toDateColumn } from '../src/database/date-column';
 import { PostingSuggestionStatsService } from '../src/modules/journal/posting-suggestion-stats.service';
 import { FileStorageService } from '../src/storage/file-storage.service';
-import { createCompany } from './support/actors';
+import { createCompany, createEmployee, createUser } from './support/actors';
 import { ITestApp, startApp } from './support/app';
 import { resetDatabase } from './support/database';
 import {
@@ -42,6 +43,7 @@ import {
   journalEntryCopySchema,
   journalEntryListItemSchema,
   journalHistorySchema,
+  partnerTermsSchema,
   postingSuggestionsSchema,
   uploadedJournalFileSchema,
 } from './support/journal-read-schemas';
@@ -193,6 +195,44 @@ describe('Journal entries: reads around the form (e2e)', () => {
       // The item of the last entry of the description, the partner having none.
       expect(other.lastExpenseItem).toMatchObject({ id: item.id });
       expect(otherWords).toEqual({ suggestions: [], lastExpenseItem: null });
+    });
+
+    it('never offers "Chi phí cho dự án", which a person chooses line by line', async () => {
+      const projectCost = await app.prisma.expenseItem.create({
+        data: {
+          code: 'CP-DUAN',
+          name: 'Chi phí cho dự án',
+          nameFold: 'chi phi cho du an',
+          level: 1,
+          nature: 'DIRECT_SERVICE',
+          isSystem: true,
+          status: 'ACTIVE',
+        },
+      });
+      const project = await app.prisma.project.create({
+        data: {
+          companyId: books.company.id,
+          code: 'DA001',
+          name: 'Ocean Park',
+          customerPartnerId: books.partners.minhAn.id,
+        },
+      });
+      const ofProject = entryOf(
+        books,
+        consultingLines(books).map((line, index) =>
+          index === 0 ? { ...line, expenseItemId: projectCost.id, projectId: project.id } : line,
+        ),
+      );
+      const ofPartner = `partnerId=${books.partners.songHong.id}`;
+
+      await save(ofProject, true);
+      const afterProject = await suggest(ofPartner);
+      await save(consultingWithItem(), true);
+      await save(ofProject, true);
+      const afterBoth = await suggest(ofPartner);
+
+      expect(afterProject.lastExpenseItem).toBeNull();
+      expect(afterBoth.lastExpenseItem).toMatchObject({ id: item.id });
     });
 
     it('adds the sample entries of FIN-02 whose keywords are in the description, after the history', async () => {
@@ -458,6 +498,62 @@ describe('Journal entries: reads around the form (e2e)', () => {
     });
   });
 
+  describe('days of credit of the partners of a form (UC 4.2, field 16)', () => {
+    const ask = (partnerIds: unknown, clerk: IClerk = books.accountant) =>
+      app.api.post('/journal-entries/partner-terms', {
+        token: clerk.token,
+        companyId: clerk.companyId,
+        body: { partnerIds },
+      });
+
+    it('answers what the working company set, else the days of the partner (FIN-03 QT-09 b)', async () => {
+      const { songHong, minhAn } = books.partners;
+      const elsewhere = await createCompany(app);
+      await app.prisma.partner.update({
+        where: { id: songHong.id },
+        data: {
+          receivableCreditDays: 15,
+          payableCreditDays: 30,
+          companySettings: {
+            create: [
+              { companyId: books.company.id, payableCreditDays: 45 },
+              { companyId: elsewhere.id, receivableCreditDays: 7, payableCreditDays: 7 },
+            ],
+          },
+        },
+      });
+
+      const reply = await ask([songHong.id, minhAn.id, songHong.id, randomUUID()]);
+
+      expect(reply.status).toBe(200);
+      const terms = partnerTermsSchema.parse(reply.data);
+      expect(terms).toHaveLength(2);
+      expect(terms).toEqual(
+        expect.arrayContaining([
+          { partnerId: songHong.id, receivableCreditDays: 15, payableCreditDays: 45 },
+          { partnerId: minhAn.id, receivableCreditDays: null, payableCreditDays: null },
+        ]),
+      );
+
+      await app.prisma.partner.update({
+        where: { id: songHong.id },
+        data: { deletedAt: new Date() },
+      });
+      expect(partnerTermsSchema.parse((await ask([songHong.id])).data)).toEqual([]);
+    });
+
+    it('refuses what is not a list of partners, and whoever may not write an entry', async () => {
+      const viewer = await registerClerk(app, books.company, CompanyRole.REPORT_VIEWER, [View]);
+
+      expect((await ask('all')).status).toBe(400);
+      expect((await ask(['1'])).status).toBe(400);
+      expect((await ask(Array.from({ length: PARTNER_TERMS_MAX + 1 }, randomUUID))).status).toBe(
+        400,
+      );
+      expect((await ask([], viewer)).status).toBe(403);
+    });
+  });
+
   describe('1.9 upload of a voucher file', () => {
     const PDF = Buffer.from('%PDF-1.4\n% hoá đơn\n');
 
@@ -561,7 +657,10 @@ describe('Journal entries: reads around the form (e2e)', () => {
       get(`/journal-entries/${id}/copy-template?copyKind=${copyKind}`, clerk);
 
     it('fills a new entry from a posted one, on today, with its lines and document type', async () => {
-      const source = await save(entryOf(books, consultingLines(books)), true);
+      const lines = consultingLines(books).map((line, index) =>
+        index === 2 ? { ...line, dueDate: '2027-02-11' } : line,
+      );
+      const source = await save(entryOf(books, lines), true);
 
       const reply = await copy(source.id, EJournalEntryCopyKind.Duplicate);
 
@@ -581,7 +680,7 @@ describe('Journal entries: reads around the form (e2e)', () => {
       expect(
         filled.lines.map(({ lineNo, account, debit, credit, partner }) => [
           lineNo,
-          account.code,
+          account?.code,
           debit,
           credit,
           partner?.code ?? null,
@@ -591,6 +690,8 @@ describe('Journal entries: reads around the form (e2e)', () => {
         [2, '133', 3_000_000, 0, null],
         [3, '331', 0, 33_000_000, 'DT00150'],
       ]);
+      // The form works it out again on the new date.
+      expect(filled.lines[2]?.dueDate).toBeNull();
     });
 
     it('empties what is no longer in use and names each field (QT-77 a)', async () => {
@@ -603,17 +704,53 @@ describe('Journal entries: reads around the form (e2e)', () => {
         where: { id: books.voucherType.id },
         data: { status: 'INACTIVE' },
       });
+      await app.prisma.account.update({
+        where: { id: books.accounts.expense.id },
+        data: { status: 'INACTIVE' },
+      });
 
       const filled = journalEntryCopySchema.parse(
         (await copy(source.id, EJournalEntryCopyKind.Duplicate)).data,
       );
 
       expect(filled.documentType).toBeNull();
+      expect(filled.lines[0]).toMatchObject({ account: null, debit: 30_000_000 });
       expect(filled.lines[2]?.partner).toBeNull();
       expect(filled.clearedFields).toEqual([
         { lineNo: null, field: 'documentTypeId' },
+        { lineNo: 1, field: 'accountId' },
         { lineNo: 3, field: 'partnerId' },
       ]);
+    });
+
+    it('leaves out an employee who has resigned since, and names the box (QT-77 a)', async () => {
+      const { expense, vat } = books.accounts;
+      await app.prisma.account.update({
+        where: { id: expense.id },
+        data: { requiresEmployee: true },
+      });
+      const { id: userId } = await createUser(app, { name: 'Test Leaver' });
+      await createEmployee(app, userId, books.company.id);
+      const employee = await app.prisma.employee.findFirstOrThrow({ where: { userId } });
+      const source = await save(
+        entryOf(books, [
+          lineOf(expense, { debit: 1_000_000 }, { employeeId: employee.id }),
+          lineOf(vat, { credit: 1_000_000 }),
+        ]),
+      );
+      const readCopy = async () =>
+        journalEntryCopySchema.parse((await copy(source.id, EJournalEntryCopyKind.Duplicate)).data);
+      const whileActive = await readCopy();
+      await app.prisma.employee.update({
+        where: { id: employee.id },
+        data: { status: EmployeeStatus.RESIGNED },
+      });
+      const afterwards = await readCopy();
+
+      expect(whileActive.lines[0]?.employee?.id).toBe(employee.id);
+      expect(whileActive.clearedFields).toEqual([]);
+      expect(afterwards.lines[0]?.employee).toBeNull();
+      expect(afterwards.clearedFields).toEqual([{ lineNo: 1, field: 'employeeId' }]);
     });
 
     it('makes again only an entry cancelled or reversed, and refuses a bad question', async () => {

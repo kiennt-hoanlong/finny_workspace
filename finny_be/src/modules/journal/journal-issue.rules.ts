@@ -9,9 +9,9 @@ import {
   IJournalIssue,
 } from '@finny/shared';
 import { findCurrencyIssues } from './journal-issue.currency.rules';
-import { findEntryIssues, IReversalOriginal } from './journal-issue.entry.rules';
+import { findEntryIssues } from './journal-issue.entry.rules';
 import { findLineIssues, sideOfLine } from './journal-issue.line.rules';
-import { TLineReferenceValues } from './journal-issue.reference.rules';
+import { ISavedReferences } from './journal-issue.reference.rules';
 import { composeContraAccountText, IContraLine } from './journal-pairs.rules';
 import type {
   ILineReferences,
@@ -19,16 +19,6 @@ import type {
   IPostingVoucherType,
   TPeriodLookup,
 } from './ledger-catalog.service';
-
-/** A line of the entry being checked. Its `lineNo` is its place in the list, from 1. */
-export interface IIssueLine extends IJournalEntryLineInput {
-  /**
-   * The book rate the server works out for the line. Left out until it is computed: the reason of
-   * a rate typed over it is then asked of nobody (ruling of 18/12). Posting passes the one saved
-   * with the draft, not one worked out again (M-09).
-   */
-  suggestedBookRate?: string | null;
-}
 
 /** What the checks read of an entry: the form sends it all, posting reads it back from the books. */
 export type TIssueEntry = Pick<
@@ -40,22 +30,21 @@ export type TIssueEntry = Pick<
   | 'documentNumber'
   | 'currencyCode'
   | 'inputMode'
-> & { lines: readonly IIssueLine[] };
+> & {
+  /** The `lineNo` of a line is its place in the list, from 1. */
+  lines: readonly IJournalEntryLineInput[];
+};
 
 /**
  * An entry and what the catalogues say about it today. The caller reads the facts through
  * `LedgerCatalogService`, under its locks when posting; nothing is read here.
  */
 export interface IJournalIssueCheck {
-  /**
-   * The entry as it is saved: its lines have gone through `normalizeLine` and the rounding of
-   * QT-03 e. They are not normalized again here, since that would work the dong of a line out of
-   * its foreign amount once more and lose the odd dong the rounding put on it.
-   */
+  /** The entry as it is saved: its lines have gone through `normalizeLine`. */
   entry: TIssueEntry;
   origin: EJournalEntryOrigin;
-  /** The original of a reversal; `null` for any other entry. */
-  reversalOf: IReversalOriginal | null;
+  /** A reversal whose lines are the ones the system copied: they are not checked. */
+  isReversal: boolean;
   period: TPeriodLookup;
   /** `companies.firstPeriodStart`, quoted by `PERIOD_BEFORE_FIRST`. */
   firstPeriodStart: string | null;
@@ -64,11 +53,13 @@ export interface IJournalIssueCheck {
   references: ILineReferences;
   /** The type the entry names; `null` when it names none, or one that is not found. */
   voucherType: IPostingVoucherType | null;
+  /** Whether the currency of the entry is in the catalogue and in use. */
+  isCurrencyActive: boolean;
   /**
-   * When a draft is saved again: by line id, what each saved line pointed to. A value left as it
-   * was is kept even if it went out of use since (data-design 5.1). Posting does not read it.
+   * What the entry pointed to before: when it is saved again, amended or posted. Left out for a new
+   * one. It decides what a value gone out of use since means (UC 4.2, 4e; UC 4.4, 6j).
    */
-  savedLines?: ReadonlyMap<string, TLineReferenceValues>;
+  saved?: ISavedReferences;
 }
 
 /** UC 4.4 steps 3 to 6 in the order of the use case, then what refuses an amendment. */
@@ -101,7 +92,11 @@ export const sortJournalIssues = <TIssue extends Pick<IJournalIssue, 'code' | 'l
 
 type TAccounts = IJournalIssueCheck['accounts'];
 
-const toContraLine = (accounts: TAccounts, line: IIssueLine, lineNo: number): IContraLine => ({
+const toContraLine = (
+  accounts: TAccounts,
+  line: IJournalEntryLineInput,
+  lineNo: number,
+): IContraLine => ({
   lineNo,
   pairNo: line.pairNo,
   debit: line.debit,
@@ -116,7 +111,7 @@ const toContraLine = (accounts: TAccounts, line: IIssueLine, lineNo: number): IC
  */
 const composeContraCodes = (
   { entry, accounts }: IJournalIssueCheck,
-  line: IIssueLine,
+  line: IJournalEntryLineInput,
   lineNo: number,
   contraLines: readonly IContraLine[],
 ): string[] =>
@@ -128,11 +123,11 @@ const composeContraCodes = (
 
 const findIssuesOfLine = (
   check: IJournalIssueCheck,
-  line: IIssueLine,
+  line: IJournalEntryLineInput,
   lineNo: number,
   contraLines: readonly IContraLine[],
 ): IJournalIssue[] => {
-  const { entry, origin, reversalOf, accounts, references, savedLines } = check;
+  const { entry, origin, accounts, references, saved } = check;
   const account = accounts.get(line.accountId);
   const side = sideOfLine(line);
   // Typed as a pair, the form finds the half to point at by the pair and the side.
@@ -145,9 +140,10 @@ const findIssuesOfLine = (
     account,
     references,
     documentDate: entry.documentDate,
-    // QT-68: a reversal still turns an old entry around, and a payroll import is not made by hand.
-    isManualBlockApplied: origin === EJournalEntryOrigin.Manual && reversalOf === null,
-    savedLine: line.id === undefined ? undefined : savedLines?.get(line.id),
+    // QT-68: a payroll import is not made by hand.
+    isManualBlockApplied: origin === EJournalEntryOrigin.Manual,
+    savedLine: line.id === undefined ? undefined : saved?.lines.get(line.id),
+    isDraft: saved?.isDraft ?? true,
   });
   // Without its account nothing says what the line owes the currency; the account is refused.
   const currencyIssues =
@@ -155,16 +151,29 @@ const findIssuesOfLine = (
       ? []
       : findCurrencyIssues({
           entryCurrency: entry.currencyCode,
-          side,
           account,
           contraAccountCodes: composeContraCodes(check, line, lineNo, contraLines),
           line,
         });
-  return [...lineIssues, ...currencyIssues].map((issue) => ({ ...place, ...issue }));
+  // UC 4.2, 5a: "Hiện câu này thay cho câu của 9e".
+  const isDongMissing = currencyIssues.some(
+    ({ code }) => code === EJournalIssueCode.LineDongMissing,
+  );
+  return [
+    ...lineIssues.filter(
+      ({ code }) => !(isDongMissing && code === EJournalIssueCode.LineAmountInvalid),
+    ),
+    ...currencyIssues,
+  ].map((issue) => ({ ...place, ...issue }));
 };
 
 const collectIssues = (check: IJournalIssueCheck): IJournalIssue[] => {
-  const { entry, accounts } = check;
+  const { entry, accounts, isReversal } = check;
+  if (isReversal) {
+    // The lines of the original turned around, whatever went out of use or was blocked since: the
+    // catalogues are not asked again (UC 4.5, reversal step 2).
+    return findEntryIssues(check);
+  }
   const contraLines = entry.lines.map((line, index) => toContraLine(accounts, line, index + 1));
   return [
     ...findEntryIssues(check),

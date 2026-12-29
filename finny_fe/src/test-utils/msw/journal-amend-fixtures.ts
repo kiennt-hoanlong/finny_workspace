@@ -1,5 +1,6 @@
 import {
   EApiErrorCode,
+  ECompanyRole,
   EJournalAttachmentPurpose,
   EJournalBlockerCode,
   EJournalEntryAction,
@@ -139,7 +140,7 @@ const blocker = (code: EJournalBlockerCode, params: IJournalIssue['params']): IJ
 export const journalAmendBlockerFixtures = {
   /** UC 4.5, 1b: January is locked. */
   periodLocked: blocker(EJournalBlockerCode.PeriodLocked, { period: '2027-01' }),
-  /** UC 4.5, 1e: the reversal BT-2027-00006 waits as a draft. */
+  /** A reversal of before v0.4.0 was left as a draft. */
   pendingReversalDraft: blocker(EJournalBlockerCode.PendingReversalDraft, {
     reversalEntryId: 'je-2027-00006',
   }),
@@ -158,8 +159,8 @@ export const journalAmendCheckFixture: IJournalAmendCheck = {
   cancel: allowed,
   reverse: allowed,
   amendPostingDateRange: { from: '2027-01-01', to: '2027-01-31' },
-  reversalPostingDateRange: { from: '2027-01-01', to: '2027-01-31' },
-  reversalDescription: 'Đảo bút toán BT-2027-00005: Doanh thu tư vấn Orbis tháng 01/2027',
+  // From the posting date of the entry on (UC 4.5, 1k).
+  reversalPostingDateRange: { from: '2027-01-15', to: '2027-01-31' },
 };
 
 /**
@@ -174,13 +175,10 @@ export const lockedJournalAmendCheckFixture: IJournalAmendCheck = {
   reversalPostingDateRange: { from: '2027-02-01', to: '2027-02-28' },
 };
 
-/** Its reversal waits as a draft: nothing may be done until it is posted or deleted. */
+/** A reversal of before v0.4.0 was left as a draft: it is deleted before another one is made. */
 export const pendingReversalAmendCheckFixture: IJournalAmendCheck = {
   ...journalAmendCheckFixture,
-  amend: { allowed: false, blockers: [journalAmendBlockerFixtures.pendingReversalDraft] },
-  cancel: { allowed: false, blockers: [journalAmendBlockerFixtures.pendingReversalDraft] },
   reverse: { allowed: false, blockers: [journalAmendBlockerFixtures.pendingReversalDraft] },
-  amendPostingDateRange: null,
   reversalPostingDateRange: null,
 };
 
@@ -195,7 +193,6 @@ export const amendJournalEntryInputFixture: IAmendJournalEntryInput = {
     documentDate: orbisJournalEntryFixture.documentDate,
     description: 'Doanh thu tư vấn Orbis theo HĐ 12/2026/ORB',
     currencyCode: orbisJournalEntryFixture.currencyCode,
-    exchangeRate: orbisJournalEntryFixture.exchangeRate,
     templateId: null,
     inputMode: orbisJournalEntryFixture.inputMode,
     // Each line keeps its id: changed in place, not deleted and made again (D-14).
@@ -215,9 +212,7 @@ export const amendJournalEntryInputFixture: IAmendJournalEntryInput = {
       fundSourceId: null,
       dueDate: line.dueDate,
       foreignAmount: null,
-      lineExchangeRate: null,
       rateType: null,
-      rateOverrideReason: null,
     })),
     attachments: [],
     cashFlowOverrides: [],
@@ -254,7 +249,7 @@ export const cancelledJournalEntryDetailFixture: IJournalEntryDetail = {
   allowedActions: [EJournalEntryAction.Print, EJournalEntryAction.Redo],
 };
 
-/** "Ghi sổ bút toán đảo" on 25/01/2027, on the ground of the contract's termination. */
+/** "Ghi đảo" on 25/01/2027, on the ground of the contract's termination. */
 export const reverseJournalEntryInputFixture: IReverseJournalEntryInput = {
   version: orbisJournalEntryFixture.version,
   postingDate: '2027-01-25',
@@ -286,7 +281,7 @@ export const reversedJournalEntryFixture: IReversedJournalEntry = {
     documentNumber: 'PKT-2027-00006',
     expectedDocumentNumber: 'PKT-2027-00006',
     entryNumber: 'BT-2027-00006',
-    description: journalAmendCheckFixture.reversalDescription,
+    description: 'Đảo BT-2027-00005: Doanh thu tư vấn Orbis tháng 01/2027',
     reversesEntryId: orbisJournalEntryFixture.id,
     reversalBasis: reverseJournalEntryInputFixture.reversalBasis,
     version: 2,
@@ -298,7 +293,6 @@ export const reversedJournalEntryFixture: IReversedJournalEntry = {
     lines: orbisLines('reversal'),
     attachments: [basisFile],
   },
-  postResult: { posted: true, code: null, issues: [] },
 };
 
 /** The original once its reversal is posted. */
@@ -317,7 +311,12 @@ export const reversedOrbisJournalEntryDetailFixture: IJournalEntryDetail = {
       reason: reverseJournalEntryInputFixture.reversalBasis,
     },
   ],
-  allowedActions: [EJournalEntryAction.Print, EJournalEntryAction.Redo],
+  allowedActions: [
+    EJournalEntryAction.Print,
+    EJournalEntryAction.Duplicate,
+    EJournalEntryAction.Redo,
+    EJournalEntryAction.Attach,
+  ],
 };
 
 const amendRevision: IJournalRevision = {
@@ -417,6 +416,20 @@ const postingDateNotOpen: IJournalIssue = {
   params: { period: '2026-12' },
 };
 
+/** A reversal dated in 2028 while the statements of 2027 are not issued (QT-24.1). */
+const postingDateOtherYear: IJournalIssue = {
+  ...blocker(EJournalBlockerCode.ReversalDateOtherFiscalYear, { fiscalYear: 2027 }),
+  field: 'postingDate',
+};
+
+/** The number typed for the reversal already stands in its cycle (M-19). */
+const documentNumberTaken: IJournalIssue = {
+  code: EJournalIssueCode.DocumentNumberDuplicate,
+  severity: EJournalIssueSeverity.Error,
+  field: 'documentNumber',
+  params: { cycleKey: '2027' },
+};
+
 interface IRefusalFixture {
   status: number;
   body: Pick<IApiErrorResponse, 'code' | 'mentions' | 'details' | 'fieldErrors'>;
@@ -455,6 +468,16 @@ export const journalAmendRefusalFixtures = {
     status: 422,
     body: { code: EApiErrorCode.JournalEntryInvalid, details: [postingDateNotOpen] },
   },
+  /** 3.4: the posting date is not in the year of the original. */
+  reversalDateOtherYear: {
+    status: 422,
+    body: { code: EApiErrorCode.JournalEntryInvalid, details: [postingDateOtherYear] },
+  },
+  /** 3.4: the document number typed is taken. */
+  reversalNumberTaken: {
+    status: 422,
+    body: { code: EApiErrorCode.JournalEntryPostBlocked, details: [documentNumberTaken] },
+  },
   /** 3.4: no file of the basis (chốt 6a D10). */
   basisFilesMissing: {
     status: 400,
@@ -463,12 +486,25 @@ export const journalAmendRefusalFixtures = {
       fieldErrors: [{ field: 'basisFileIds', code: EApiErrorCode.FieldRequired, mentions: [] }],
     },
   },
-  /** 3.4: BT-2027-00006 reverses it already. */
-  reversalExists: {
+  /** 3.1 to 3.4: someone else amended, cancelled or reversed the entry first (UC 4.5, 4b). */
+  changed: {
     status: 409,
     body: {
-      code: EApiErrorCode.JournalEntryReversalExists,
-      mentions: [reversedJournalEntryFixture.entry.id],
+      code: EApiErrorCode.JournalEntryChanged,
+      mentions: [
+        'BT-2027-00005',
+        chiefAccountant.name,
+        ECompanyRole.ChiefAccountant,
+        '2027-01-20T03:10:00.000Z',
+      ],
+    },
+  },
+  /** The same, by the user in another browser tab. */
+  changedByYou: {
+    status: 409,
+    body: {
+      code: EApiErrorCode.JournalEntryChangedByYou,
+      mentions: ['BT-2027-00005', '2027-01-20T03:10:00.000Z'],
     },
   },
   /** 3.7, 3.8: a posted entry takes or loses a file only with a reason. */
@@ -481,7 +517,7 @@ export const journalAmendRefusalFixtures = {
     status: 409,
     body: { code: EApiErrorCode.AttachmentPeriodLocked, mentions: ['2027-01'] },
   },
-  /** Any write: someone else changed the entry, or the file, first. */
+  /** 3.7, 3.8, 3.10: someone else changed the entry, or the file, first. */
   stale: { status: 409, body: { code: EApiErrorCode.JournalEntryStale } },
   notFound: { status: 404, body: { code: EApiErrorCode.JournalEntryNotFound } },
 } satisfies Record<string, IRefusalFixture>;

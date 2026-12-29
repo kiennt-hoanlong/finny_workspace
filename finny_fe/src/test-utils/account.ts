@@ -37,3 +37,16 @@ export const makeAccount = (overrides: Partial<IAccountView> = {}): IAccountView
   updatedAt: '2026-12-16T00:00:00.000Z',
   ...overrides,
 });
+
+/** 1122: money in a foreign currency, out of a fund source such as VCB02 of the lookups. */
+export const foreignCashAccountFixture = makeAccount({
+  id: 'acc-1122',
+  code: '1122',
+  name: 'Tiền gửi ngân hàng ngoại tệ',
+  type: EAccountType.Asset,
+  requiresDepartment: false,
+  requiresExpenseItem: false,
+  requiresCashSource: true,
+  tracksForeignCurrency: true,
+  isForeignMonetaryItem: true,
+});

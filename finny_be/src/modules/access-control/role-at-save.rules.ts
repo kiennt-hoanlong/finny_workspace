@@ -42,6 +42,11 @@ const CELL_ACTIONS: Partial<Record<string, EPermissionAction>> = {
   [EAuditAction.Create]: EPermissionAction.Create,
   [EAuditAction.Delete]: EPermissionAction.Delete,
   [EAuditAction.ChangePolicy]: EPermissionAction.ChangePolicy,
+  // FIN-13: "Sửa, hủy bút toán đã ghi sổ" is one cell; a reversal is posted by whoever posts.
+  [EAuditAction.Post]: EPermissionAction.Post,
+  [EAuditAction.AmendPosted]: EPermissionAction.AmendPosted,
+  [EAuditAction.Cancel]: EPermissionAction.AmendPosted,
+  [EAuditAction.Reverse]: EPermissionAction.Post,
 };
 
 /**
@@ -60,7 +65,8 @@ const PARTNER_EDITS: Partial<Record<string, readonly string[]>> = {
 /**
  * What a line "Sửa" needed. "Ngừng dùng", "Dùng lại", "Đóng", "Mở lại" are logged as "Sửa" and need
  * the cell "Xóa"; the first use of an expense item ("Kích hoạt") needs "Sửa". A fiscal year only
- * changes status with a period that is locked or reopened (FIN-02 QT-23).
+ * changes status with a period that is locked or reopened (FIN-02 QT-23). A posted entry is changed
+ * in its MISA version by the cell that amends it (FIN-13 UC 4.18).
  */
 const findUpdateAction = ({ objectType, before, after }: ILastChange): EPermissionAction => {
   // A bank account of a partner is stopped by a flag, and its line holds what changed alone.
@@ -68,6 +74,9 @@ const findUpdateAction = ({ objectType, before, after }: ILastChange): EPermissi
     return EPermissionAction.Delete;
   }
   const [from, to] = [toValues(before).status, toValues(after).status];
+  if (objectType === EAuditObjectType.MisaVersionEntry) {
+    return EPermissionAction.AmendPosted;
+  }
   if (typeof from !== 'string' || typeof to !== 'string' || from === to) {
     return EPermissionAction.Update;
   }

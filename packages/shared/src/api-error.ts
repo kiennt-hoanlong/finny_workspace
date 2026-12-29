@@ -85,6 +85,8 @@ export const EApiErrorCode = {
   // `UserLocked` (S1d, 3d), `PersonHasResignation` (QT-43.7 b) and `CannotActOnSelf` (QT-17 g) also
   // are on a company or department form.
   FieldRequired: 'FIELD_REQUIRED',
+  /** MSG-CHUNG-21: a text sent around its box, longer than the box takes. `mentions`: the most. */
+  FieldTooLong: 'FIELD_TOO_LONG',
   /** Another company has this code, whatever the case (QT-12 a). `mentions`: its code. */
   CompanyCodeTaken: 'COMPANY_CODE_TAKEN',
   /** A character other than letters without marks, digits and - _ . (UC 4.6, 4b). */
@@ -466,8 +468,30 @@ export const EApiErrorCode = {
   // `details`, each an `IJournalIssue`.
   /** No such entry at the company the session works in. */
   JournalEntryNotFound: 'JOURNAL_ENTRY_NOT_FOUND',
-  /** Someone else saved the entry after it was read: the `version` sent is not the current one. */
+  /**
+   * Someone else saved the draft after it was read: the `version` sent is not the current one. Also
+   * of a posted entry whose files are attached, detached or described.
+   */
   JournalEntryStale: 'JOURNAL_ENTRY_STALE',
+  /**
+   * Someone changed the entry since it was read (MSG-CHUNG-02): saved or posted the draft (UC 4.2),
+   * or amended, cancelled or reversed the posted entry, which is told before anything else that
+   * refuses the correction (UC 4.5 4b). `mentions`: its entry number ('' for a draft), then who,
+   * the role they did it by ('' when it is not known), when.
+   */
+  JournalEntryChanged: 'JOURNAL_ENTRY_CHANGED',
+  /** The caller did, in another browser tab (MSG-CHUNG-03). `mentions`: its number or '', when. */
+  JournalEntryChangedByYou: 'JOURNAL_ENTRY_CHANGED_BY_YOU',
+  /**
+   * Someone deleted the draft since it was read (MSG-CHUNG-10). `mentions`: who, the role they did
+   * it by ('' when it is not known), when.
+   */
+  JournalEntryRemoved: 'JOURNAL_ENTRY_REMOVED',
+  /**
+   * The key of a new entry has made one of another content, and makes no second one: it is saved over
+   * by naming its version (`replacesVersion`).
+   */
+  JournalEntryAlreadyMade: 'JOURNAL_ENTRY_ALREADY_MADE',
   /** It is no longer a draft. `mentions`: its status, then its entry number. */
   JournalEntryNotDraft: 'JOURNAL_ENTRY_NOT_DRAFT',
   /** The draft cannot be saved. `details`. */
@@ -478,11 +502,6 @@ export const EApiErrorCode = {
   JournalEntryAmendBlocked: 'JOURNAL_ENTRY_AMEND_BLOCKED',
   /** An amendment that changes nothing (UC 4.5, 3b). */
   JournalEntryNoChange: 'JOURNAL_ENTRY_NO_CHANGE',
-  /**
-   * The original already has a reversal, a draft included (UC 4.5, 1e). `mentions`: the id of the
-   * reversal, for the link to it.
-   */
-  JournalEntryReversalExists: 'JOURNAL_ENTRY_REVERSAL_EXISTS',
   /** A draft of a payroll import is posted and deleted with the import, not alone. */
   JournalEntryInPayrollImport: 'JOURNAL_ENTRY_IN_PAYROLL_IMPORT',
   /** Another write to the books of the company took too long to wait for. Nothing was saved. */
@@ -588,10 +607,35 @@ export const EApiErrorCode = {
   PayrollImportCancelBlocked: 'PAYROLL_IMPORT_CANCEL_BLOCKED',
   /** `details`: the `IMisaExportBlocker`s of `POST /misa-exports/check`, one per account. */
   MisaExportBlocked: 'MISA_EXPORT_BLOCKED',
+  /** 4.7 11a: no entry of the period is closed in the MISA version. */
   MisaExportNothingToExport: 'MISA_EXPORT_NOTHING_TO_EXPORT',
+  /** 4.7 11d: `onlyNew`, and every closed entry of the period is in an export already. */
   MisaExportNothingNew: 'MISA_EXPORT_NOTHING_NEW',
   /** An entry changed while the file was made: ask for the export again. */
   MisaExportStale: 'MISA_EXPORT_STALE',
+  // FIN-13 the MISA version of the books (UC 4.18 to 4.20).
+  /**
+   * 4.18 2a (MSG-CHUNG-11): the original was cancelled, so the entry is no longer in that version.
+   * `mentions`: its number.
+   */
+  MisaEntryNotFound: 'MISA_ENTRY_NOT_FOUND',
+  /**
+   * 4.18 4d, 4.19 4a, 4.20 3b (MSG-CHUNG-02): someone else changed the entry in that version, or
+   * changed its original, since it was read. `mentions`: its number, who, their role at the working
+   * company (empty when several or none), when (ISO date-time).
+   */
+  MisaEntryChanged: 'MISA_ENTRY_CHANGED',
+  /** MSG-CHUNG-03: the caller made that change. `mentions`: the number, when (ISO date-time). */
+  MisaEntryChangedByYou: 'MISA_ENTRY_CHANGED_BY_YOU',
+  /**
+   * MSG-CHUNG-04: someone else has chosen between the two contents already (4.20 3c), or has closed
+   * the entry since the list was read (4.19).
+   */
+  MisaEntryHandled: 'MISA_ENTRY_HANDLED',
+  /** The original changed after the entry was edited: UC 4.20 goes first. `mentions`: its number. */
+  MisaEntryNeedsReview: 'MISA_ENTRY_NEEDS_REVIEW',
+  /** 4.19 3a: every entry of the list was left open, or there was none. */
+  MisaClosingNothingToClose: 'MISA_CLOSING_NOTHING_TO_CLOSE',
   /** FIN-02 UC 4.3 5a: the company has this year. `mentions`: the company, the year. */
   FiscalYearTaken: 'FISCAL_YEAR_TAKEN',
   /** 5b: the start is not the day after the last year ends. `mentions`: that day, the last year. */

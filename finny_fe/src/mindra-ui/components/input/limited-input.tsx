@@ -9,7 +9,10 @@ import type { ComponentProps, ReactNode } from 'react';
 
 interface ILimitedInputProps extends ComponentProps<'input'> {
   maxLength: number;
-  /** What to say under the box when a paste was cut, e.g. "Họ và tên tối đa 200 ký tự…". */
+  /**
+   * What to say under the box when a paste was cut, e.g. "Họ và tên tối đa 200 ký tự…". `null`:
+   * nothing, as the box says something else.
+   */
   cutNote: ReactNode;
   /** Put on the right of the box, on the same row (the show-password button). */
   suffix?: ReactNode;
@@ -33,7 +36,8 @@ export const LimitedInput = ({
 }: ILimitedInputProps) => {
   const noteId = useId();
   const { isCut, handlePaste, handleChange } = usePasteCut();
-  const describedByIds = cn(describedBy, isCut && noteId) || undefined;
+  const note = isCut ? cutNote : null;
+  const describedByIds = cn(describedBy, note ? noteId : undefined) || undefined;
 
   return (
     <div className={cn(styles.wrapper, wrapperClassName)}>
@@ -53,9 +57,9 @@ export const LimitedInput = ({
         />
         {suffix}
       </div>
-      {isCut ? (
+      {note ? (
         <p className={styles.note} id={noteId} role="status">
-          {cutNote}
+          {note}
         </p>
       ) : null}
     </div>

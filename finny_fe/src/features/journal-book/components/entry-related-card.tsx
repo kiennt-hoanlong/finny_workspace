@@ -2,7 +2,6 @@ import { EJournalEntryRelation } from '@finny/shared';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 
-import { journalEntryPath } from '@/features/journal';
 import {
   Card,
   cn,
@@ -18,6 +17,7 @@ import {
 import bookStyles from './book-card.module.css';
 import tableStyles from './book-table.module.css';
 import styles from './entry-related-card.module.css';
+import { useRelatedEntryLink } from './use-related-entry-link';
 
 import type { IEntrySlotProps } from './entry-detail-slots';
 
@@ -27,9 +27,15 @@ const DRAWN_RELATIONS: readonly EJournalEntryRelation[] = [
   EJournalEntryRelation.Reversal,
 ];
 
+interface IEntryRelatedCardProps extends IEntrySlotProps {
+  /** The links stay in the MISA version. */
+  isMisaVersion?: boolean;
+}
+
 /** "Bút toán liên quan" (Figma 1475:219326): shown only when the entry has a drawn tie. */
-export const EntryRelatedCard = ({ entry }: IEntrySlotProps) => {
+export const EntryRelatedCard = ({ entry, isMisaVersion = false }: IEntryRelatedCardProps) => {
   const { t } = useTranslation('journalBook');
+  const getLink = useRelatedEntryLink(isMisaVersion);
   const related = entry.related.filter((item) => DRAWN_RELATIONS.includes(item.relation));
 
   if (related.length === 0) return null;
@@ -61,9 +67,7 @@ export const EntryRelatedCard = ({ entry }: IEntrySlotProps) => {
             {related.map((item) => (
               <GridRow key={item.id}>
                 <GridCell type="link">
-                  <Link to={journalEntryPath(item.id)}>
-                    {item.entryNumber ?? t('entry.noEntryNumber')}
-                  </Link>
+                  <Link {...getLink(item)}>{item.entryNumber ?? t('entry.noEntryNumber')}</Link>
                 </GridCell>
                 <GridCell>{t(`entry.kind.${item.kind}`)}</GridCell>
                 <GridCell>{formatIsoAsVnDate(item.postingDate)}</GridCell>

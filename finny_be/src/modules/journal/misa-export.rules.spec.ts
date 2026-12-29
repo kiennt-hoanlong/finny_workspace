@@ -69,11 +69,11 @@ const consulting = (seq: number, over: Partial<IMisaPeriodEntry> = {}): IMisaPer
     over,
   );
 
-/** Nợ 243 5 / Có 6427 5: MISA has no 243. */
+/** Nợ 243 5 / Có 6427 5. */
 const deferredTax = (seq: number): IMisaPeriodEntry =>
   entryOf(seq, [lineOf(1, '243', { debit: 5 }), lineOf(2, '6427', { credit: 5 })]);
 
-/** 243 is not on MISA, 3386 waits for someone, 221 has no rule; the rest get an "M" in front. */
+/** 243 is not on MISA, 3386 waits for someone, 221 has no rule; the rest have an account there. */
 const pickRule: TMisaRulePicker = ({ accountId }) => {
   if (accountId === '243') return { outcome: EMisaRuleOutcome.Manual, ruleId: 'r243' };
   if (accountId === '3386') return { outcome: EMisaRuleOutcome.Unconfirmed };
@@ -89,22 +89,24 @@ const plan = (entries: IMisaPeriodEntry[], over: Partial<IMisaExportAsk> = {}) =
   planMisaExport({ entries, onlyNew: false, firstExportNos: new Map(), pickRule, ...over });
 
 describe('what an export to MISA holds (FIN-02 QT-89)', () => {
-  it('gives a row for each debit against a credit, with the accounts of MISA', () => {
-    const { main, blockers, entryCount, lineCount } = plan([consulting(1)]);
+  it('gives a row for each debit against a credit, with the accounts of Finny', () => {
+    const { entries, blockers, lineCount } = plan([consulting(1)]);
     expect(blockers).toEqual([]);
-    expect({ entryCount, lineCount }).toEqual({ entryCount: 1, lineCount: 2 });
+    expect(lineCount).toBe(2);
     const shared = {
       postingDate: '2027-01-12',
       documentDate: '2027-01-10',
       entryNumber: 'BT-2027-00001',
       entryDescription: 'Chi phí tư vấn tháng 1',
-      creditAccountCode: 'M331',
+      creditAccountCode: '331',
       debitPartnerCode: null,
       creditPartnerCode: 'DT00150',
     };
-    expect(main[0]?.rows).toEqual([
-      { ...shared, description: 'Phí tư vấn', debitAccountCode: 'M6427', amount: 30 },
-      { ...shared, description: 'Thuế GTGT', debitAccountCode: 'M133', amount: 3 },
+    expect(entries.map(({ rows }) => rows)).toEqual([
+      [
+        { ...shared, description: 'Phí tư vấn', debitAccountCode: '6427', amount: 30 },
+        { ...shared, description: 'Thuế GTGT', debitAccountCode: '133', amount: 3 },
+      ],
     ]);
   });
 
@@ -114,29 +116,25 @@ describe('what an export to MISA holds (FIN-02 QT-89)', () => {
       lineOf(2, '112', { credit: 7 }, { description: 'Qua ngân hàng' }),
       lineOf(3, '111', { credit: 3 }),
     ]);
-    const { main } = plan([
+    const { entries } = plan([
       salary,
       entryOf(2, [lineOf(1, '1', { debit: 1 }), lineOf(2, '2', { credit: 1 })]),
     ]);
-    expect(main.flatMap(({ rows }) => rows.map(({ description }) => description))).toEqual([
+    expect(entries.flatMap(({ rows }) => rows.map(({ description }) => description))).toEqual([
       'Qua ngân hàng',
       'Trả lương',
       'Chi phí tư vấn tháng 1',
     ]);
   });
 
-  it('sends the whole entry to the second sheet for one line MISA has no account for', () => {
-    const result = plan([consulting(1), deferredTax(2)]);
-    expect(result.main.map(({ entry }) => entry.id)).toEqual(['e1']);
-    expect(result.manual.map(({ id }) => id)).toEqual(['e2']);
-    // Two rows of the first entry, two lines of the second.
-    expect({ entryCount: result.entryCount, lineCount: result.lineCount }).toEqual({
-      entryCount: 2,
-      lineCount: 4,
-    });
-    // The rule of 6427 is used by the first entry; of the second one, only that of 243 is.
-    expect(result.ruleIds).toEqual(['r133', 'r243', 'r331', 'r6427']);
-    expect(plan([deferredTax(2)]).ruleIds).toEqual(['r243']);
+  it('gives an entry on an account MISA does not have as any other', () => {
+    const { entries, blockers, lineCount } = plan([consulting(1), deferredTax(2)]);
+    expect(blockers).toEqual([]);
+    expect(entries.map(({ entry }) => entry.id)).toEqual(['e1', 'e2']);
+    expect(entries[1]?.rows).toMatchObject([
+      { debitAccountCode: '243', creditAccountCode: '6427', amount: 5 },
+    ]);
+    expect(lineCount).toBe(3);
   });
 
   it('names an account once per reason, with the first day it has no rule on', () => {
@@ -162,13 +160,13 @@ describe('what an export to MISA holds (FIN-02 QT-89)', () => {
 
   it('takes only the entries in no export yet when asked to', () => {
     const firstExportNos = new Map([['e1', 4]]);
-    const entries = [consulting(1), consulting(2)];
-    expect(plan(entries, { firstExportNos }).main.map((item) => item.firstExportNo)).toEqual([
+    const closed = [consulting(1), consulting(2)];
+    expect(plan(closed, { firstExportNos }).entries.map((item) => item.firstExportNo)).toEqual([
       4,
       null,
     ]);
     expect(
-      plan(entries, { firstExportNos, onlyNew: true }).main.map(({ entry }) => entry.id),
+      plan(closed, { firstExportNos, onlyNew: true }).entries.map(({ entry }) => entry.id),
     ).toEqual(['e2']);
     // An entry left out is not looked at: its accounts block nothing.
     const blocked = entryOf(1, [lineOf(1, '221', { debit: 1 }), lineOf(2, '1', { credit: 1 })]);
@@ -176,15 +174,12 @@ describe('what an export to MISA holds (FIN-02 QT-89)', () => {
   });
 
   it.each([
-    ['no entry in the books', [], EMisaExportBlockerCode.NoEntries],
+    ['no closed entry', [], EMisaExportBlockerCode.NoEntries],
     ['no new entry', [consulting(1)], EMisaExportBlockerCode.NothingNew],
   ])('has nothing to give for a period with %s', (_case, entries, code) => {
     expect(plan(entries, { onlyNew: true, firstExportNos: new Map([['e1', 1]]) })).toEqual({
       blockers: [{ code, accountCode: null, postingDate: null }],
-      main: [],
-      manual: [],
-      ruleIds: [],
-      entryCount: 0,
+      entries: [],
       lineCount: 0,
     });
   });

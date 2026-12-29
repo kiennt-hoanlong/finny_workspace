@@ -12,10 +12,15 @@ import type { IJournalAttachment } from '@finny/shared';
 interface IEntryAttachmentRowProps {
   entryId: string;
   attachment: IJournalAttachment;
+  isMisaVersion: boolean;
 }
 
 /** One file of an entry: its name and size, and "Xem", which opens it in a new tab. */
-export const EntryAttachmentRow = ({ entryId, attachment }: IEntryAttachmentRowProps) => {
+export const EntryAttachmentRow = ({
+  entryId,
+  attachment,
+  isMisaVersion,
+}: IEntryAttachmentRowProps) => {
   const { t } = useTranslation(['journalBook', 'common']);
   const { showToast } = useToast();
   const { mutate, isPending } = useDownloadJournalAttachmentMutation();
@@ -25,7 +30,7 @@ export const EntryAttachmentRow = ({ entryId, attachment }: IEntryAttachmentRowP
   const handleView = (): void => {
     const tab = window.open('', '_blank');
     mutate(
-      { entryId, attachmentId: attachment.id },
+      { entryId, attachmentId: attachment.id, isMisaVersion },
       {
         onSuccess: (file) => showBlob(file, attachment.fileName, tab),
         onError: (error) => {

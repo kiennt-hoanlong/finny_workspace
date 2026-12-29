@@ -18,6 +18,7 @@ import enJournalBook from './locales/en/journal-book.json';
 import enJournal from './locales/en/journal.json';
 import enLedger from './locales/en/ledger.json';
 import enMisaAccount from './locales/en/misa-account.json';
+import enMisaVersion from './locales/en/misa-version.json';
 import enNumberingRule from './locales/en/numbering-rule.json';
 import enPartner from './locales/en/partner.json';
 import enPayrollImport from './locales/en/payroll-import.json';
@@ -51,6 +52,7 @@ import viJournalBook from './locales/vi/journal-book.json';
 import viJournal from './locales/vi/journal.json';
 import viLedger from './locales/vi/ledger.json';
 import viMisaAccount from './locales/vi/misa-account.json';
+import viMisaVersion from './locales/vi/misa-version.json';
 import viNumberingRule from './locales/vi/numbering-rule.json';
 import viPartner from './locales/vi/partner.json';
 import viPayrollImport from './locales/vi/payroll-import.json';
@@ -85,6 +87,7 @@ export const RESOURCES: Record<TLocale, TLocaleResources> = {
     reconciliation: viReconciliation,
     payrollImport: viPayrollImport,
     journalAmend: viJournalAmend,
+    misaVersion: viMisaVersion,
     cashFlow: viCashFlow,
     fiscalYear: viFiscalYear,
     currency: viCurrency,
@@ -120,6 +123,7 @@ export const RESOURCES: Record<TLocale, TLocaleResources> = {
     reconciliation: enReconciliation,
     payrollImport: enPayrollImport,
     journalAmend: enJournalAmend,
+    misaVersion: enMisaVersion,
     cashFlow: enCashFlow,
     fiscalYear: enFiscalYear,
     currency: enCurrency,

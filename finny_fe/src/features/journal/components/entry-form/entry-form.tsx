@@ -1,4 +1,4 @@
-import { ACCOUNTING_PATH } from '../../config';
+import { JOURNAL_DRAFTS_PATH } from '../../config';
 import { CreateOnlyNotice, EntryFormActions } from './entry-form-actions';
 import { JournalEntryForm } from './journal-entry-form';
 
@@ -19,7 +19,7 @@ interface IEntryFormProps {
   saving: TEntrySaving;
   /** The files the draft already has. */
   initialFiles?: IAttachmentFile[];
-  /** Where "Hủy" leads: the page of the draft, or "Kế toán" for a new entry. */
+  /** Where "Hủy" leads: the page of the draft, or the list of drafts for a new entry. */
   cancelTo?: string;
 }
 
@@ -32,7 +32,7 @@ export const EntryForm = ({
   defaultValues,
   saving,
   initialFiles,
-  cancelTo = ACCOUNTING_PATH,
+  cancelTo = JOURNAL_DRAFTS_PATH,
 }: IEntryFormProps) => (
   <JournalEntryForm<TEntrySaveIntent>
     defaultValues={defaultValues}
@@ -43,8 +43,8 @@ export const EntryForm = ({
     onSave={saving.save}
     saveError={saving.error}
     submitIntent="draft"
-    renderActions={({ save, isBusy }) => (
-      <EntryFormActions cancelTo={cancelTo} isBusy={isBusy} onSaveAndPost={save('post')} />
+    renderActions={({ save, ...waiting }) => (
+      <EntryFormActions cancelTo={cancelTo} onSaveAndPost={save('post')} {...waiting} />
     )}
   />
 );

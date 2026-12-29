@@ -1,12 +1,15 @@
-import { useState } from 'react';
-
 import { EApiErrorCode } from '@finny/shared';
-import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+  keepPreviousData,
+  useMutation,
+  useQueries,
+  useQuery,
+  useQueryClient,
+} from '@tanstack/react-query';
 
 import { hasErrorCode, refreshAfterWrite } from '@/lib';
 
 import {
-  createJournalEntry,
   deleteJournalEntry,
   downloadJournalAttachment,
   postJournalEntry,
@@ -23,15 +26,17 @@ import {
   journalEntryKeys,
   journalEntryPreviewOptions,
   nextDocumentNumberOptions,
+  partnerTermsOptions,
   postingSuggestionsOptions,
 } from './queries';
+import { useSaveNewEntry } from './use-save-new-entry';
 
 import type {
   IBookRateQuery,
-  ICreateJournalEntryInput,
   IJournalEntryInput,
   INextDocumentNumberQuery,
   IPostingSuggestionQuery,
+  ISavedJournalEntry,
 } from '@finny/shared';
 
 import type { IJournalEntryCopyQuery } from './types';
@@ -69,24 +74,39 @@ export const useNextDocumentNumberQuery = (query: INextDocumentNumberQuery | nul
 export const usePostingSuggestionsQuery = (query: IPostingSuggestionQuery | null) =>
   useQuery(postingSuggestionsOptions(query));
 
-/** `null` until the line has a fund source in a foreign currency. */
-export const useBookRateQuery = (query: IBookRateQuery | null) => useQuery(bookRateOptions(query));
+/** The days of credit of these partners at the company of the session. */
+export const usePartnerTermsQuery = (partnerIds: string[]) =>
+  useQuery(partnerTermsOptions(partnerIds));
+
+/** What each fund source holds on a day, in the order asked for. No two of `queries` are the same. */
+export const useBookRateQueries = (queries: IBookRateQuery[]) =>
+  useQueries({ queries: queries.map((query) => bookRateOptions(query)) });
 
 /** "Nhân bản" and "Lập lại bút toán đúng"; `null` for a form that starts empty. */
 export const useJournalEntryCopyQuery = (query: IJournalEntryCopyQuery | null) =>
   useQuery(journalEntryCopyOptions(query));
 
 /**
- * Reads the entries again after a write. Also after one refused because the entry is no longer what
- * the page read: someone saved, posted or deleted it since.
+ * Reads the entries again after a write, then calls `onDone`. It lives here, not in `mutate`:
+ * TanStack drops the callbacks of `mutate` once its component is gone, and a page left while it
+ * saves still says that it is done. Also reads them after a write refused because the entry is no
+ * longer what the page read: someone saved, posted or deleted it since. Once a draft was deleted
+ * they are read when a page next asks: now, the page would say it is not there in place of who
+ * deleted it.
  */
-const useJournalEntryRefresh = () => {
+const useJournalEntryRefresh = <TSaved = unknown>(onDone?: (saved: TSaved) => void) => {
   const queryClient = useQueryClient();
   const refresh = async (): Promise<void> =>
     queryClient.invalidateQueries({ queryKey: journalEntryKeys.all });
   const refreshWhenOutdated = (error: Error): void => {
+    if (hasErrorCode(error, EApiErrorCode.JournalEntryRemoved)) {
+      void queryClient.invalidateQueries({ queryKey: journalEntryKeys.all, refetchType: 'none' });
+      return;
+    }
     const isOutdated = hasErrorCode(
       error,
+      EApiErrorCode.JournalEntryChanged,
+      EApiErrorCode.JournalEntryChangedByYou,
       EApiErrorCode.JournalEntryStale,
       EApiErrorCode.JournalEntryNotDraft,
       EApiErrorCode.JournalEntryNotFound,
@@ -94,35 +114,43 @@ const useJournalEntryRefresh = () => {
     if (isOutdated) void refresh();
   };
   return {
-    onSuccess: async () => refreshAfterWrite(queryClient, [journalEntryKeys.all]),
+    onSuccess: async (saved: TSaved): Promise<void> => {
+      await refreshAfterWrite(queryClient, [journalEntryKeys.all]);
+      onDone?.(saved);
+    },
     onError: refreshWhenOutdated,
   };
 };
 
-/**
- * Saves a new draft; with `post`, posts it too. One form makes one entry: a save sent again, after
- * a timeout or a double click, carries the same key and answers with the entry made the first time.
- * Once an entry is made the key changes, for the next entry of a form that stays open.
- */
-export const useCreateJournalEntryMutation = () => {
-  const [idempotencyKey, setIdempotencyKey] = useState(() => crypto.randomUUID());
-  const { onSuccess, onError } = useJournalEntryRefresh();
+/** Saves a new draft; with `post`, posts it too. One form makes one entry (`useSaveNewEntry`). */
+export const useCreateJournalEntryMutation = (onDone?: (saved: ISavedJournalEntry) => void) => {
+  const { save, startNext } = useSaveNewEntry();
+  const { onSuccess, onError } = useJournalEntryRefresh(onDone);
   return useMutation({
-    mutationFn: async (input: ICreateJournalEntryInput) =>
-      createJournalEntry({ idempotencyKey, input }),
-    onSuccess: async () => {
-      setIdempotencyKey(crypto.randomUUID());
-      await onSuccess();
+    mutationFn: save,
+    onSuccess: async (saved) => {
+      startNext();
+      await onSuccess(saved);
     },
     onError,
   });
 };
 
-export const useUpdateJournalEntryMutation = () =>
-  useMutation({ mutationFn: updateJournalEntry, ...useJournalEntryRefresh() });
+export const useUpdateJournalEntryMutation = (onDone?: (saved: ISavedJournalEntry) => void) =>
+  useMutation({ mutationFn: updateJournalEntry, ...useJournalEntryRefresh(onDone) });
 
-export const useDeleteJournalEntryMutation = () =>
-  useMutation({ mutationFn: deleteJournalEntry, ...useJournalEntryRefresh() });
+/** The draft itself is not read again: its page would say it is not there before it closes. */
+export const useDeleteJournalEntryMutation = (onDone?: () => void) => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: deleteJournalEntry,
+    onSuccess: async (_none, { id }) => {
+      await refreshAfterWrite(queryClient, [journalEntryKeys.all], journalEntryKeys.detail(id));
+      onDone?.();
+    },
+    onError: useJournalEntryRefresh().onError,
+  });
+};
 
 /** A refusal lists everything wrong at once: `readJournalIssues(error)`. */
 export const usePostJournalEntryMutation = () =>

@@ -16,9 +16,10 @@ import {
   JOURNAL_DRAFTS_PATH,
   JOURNAL_ENTRY_AMEND_ROUTE,
   JOURNAL_ENTRY_EDIT_ROUTE,
-  JOURNAL_ENTRY_REVERSE_ROUTE,
   JOURNAL_ENTRY_ROUTE,
   JOURNAL_PATH,
+  MISA_ENTRY_EDIT_ROUTE,
+  MISA_ENTRY_ROUTE,
   NEW_JOURNAL_ENTRY_PATH,
   PARTY_BALANCES_PATH,
   PAYROLL_IMPORT_ROUTE,
@@ -37,6 +38,7 @@ import {
   CeoApprovalsPage,
   ChangePasswordPage,
   EditJournalEntryPage,
+  EditMisaEntryPage,
   GeneralLedgerPage,
   HomePage,
   JournalDraftsPage,
@@ -44,6 +46,7 @@ import {
   JournalPage,
   LeaveGuard,
   LoginPage,
+  MisaEntryPage,
   NewJournalEntryPage,
   NotFoundPage,
   PartyBalancesPage,
@@ -51,7 +54,6 @@ import {
   PayrollImportsPage,
   ProfilePage,
   ReconciliationPage,
-  ReverseJournalEntryPage,
   RootLayout,
   RouteError,
   SessionUserChangedPage,
@@ -133,39 +135,39 @@ export const routes: RouteObject[] = [
                       ...partnerPages,
                       // FIN-21 UC 4.9: open to a CEO and to whoever sent a request.
                       { path: APP_PATHS.ceoApprovals, element: <CeoApprovalsPage /> },
+                      // An entry in the MISA version of the books (FIN-13 UC 4.18, UC 4.20).
+                      { path: MISA_ENTRY_ROUTE, element: <MisaEntryPage /> },
+                      { path: MISA_ENTRY_EDIT_ROUTE, element: <EditMisaEntryPage /> },
                       // Needs no permission: every signed-in user has a profile (FIN-01 QT-33).
                       { path: PROFILE_PATH, element: <ProfilePage /> },
+                      // The landing page of "Kế toán" (FIN-13 UC 4.7 bước 12).
+                      { path: ACCOUNTING_PATH, element: <AccountingPage /> },
+                      // "Thêm bút toán" (FIN-13 UC 4.2).
+                      { path: NEW_JOURNAL_ENTRY_PATH, element: <NewJournalEntryPage /> },
+                      // "Sửa bút toán nháp" (FIN-13 UC 4.2).
+                      { path: JOURNAL_ENTRY_EDIT_ROUTE, element: <EditJournalEntryPage /> },
+                      // "Sửa bút toán" of a posted entry (FIN-13 UC 4.5, QT-19).
+                      { path: JOURNAL_ENTRY_AMEND_ROUTE, element: <AmendJournalEntryPage /> },
+                      // "Sổ sách" (FIN-13 UC 4.7): each of its tabs is a route.
+                      { path: JOURNAL_PATH, element: <JournalPage /> },
+                      { path: GENERAL_LEDGER_PATH, element: <GeneralLedgerPage /> },
+                      { path: SUB_LEDGER_PATH, element: <SubLedgerPage /> },
+                      { path: JOURNAL_DRAFTS_PATH, element: <JournalDraftsPage /> },
+                      // An entry of the journal, in every status (FIN-13 UC 4.7 bước 9).
+                      { path: JOURNAL_ENTRY_ROUTE, element: <JournalEntryPage /> },
+                      // "Số dư" (FIN-13 UC 4.8): its two tabs are two pages.
+                      { path: TRIAL_BALANCE_PATH, element: <TrialBalancePage /> },
+                      { path: PARTY_BALANCES_PATH, element: <PartyBalancesPage /> },
+                      // "Lương nhập bù" (FIN-13 UC 4.16): the payroll files of the catch-up months.
+                      { path: PAYROLL_IMPORTS_PATH, element: <PayrollImportsPage /> },
+                      { path: PAYROLL_IMPORT_ROUTE, element: <PayrollImportPage /> },
+                      // "Đối soát số dư" (FIN-13 UC 4.13).
+                      { path: RECONCILIATION_PATH, element: <ReconciliationPage /> },
+                      // "Dòng tiền" (FIN-13 UC 4.14).
+                      { path: CASH_FLOW_PATH, element: <CashFlowPage /> },
                       { path: '*', element: <NotFoundPage /> },
                     ],
                   },
-                  // FIN-13 is out of `LeaveGuard`: its forms do not call `release` yet before a save
-                  // leads to another page. First the landing page of "Kế toán" (UC 4.7 bước 12).
-                  { path: ACCOUNTING_PATH, element: <AccountingPage /> },
-                  // "Thêm bút toán" (FIN-13 UC 4.2).
-                  { path: NEW_JOURNAL_ENTRY_PATH, element: <NewJournalEntryPage /> },
-                  // "Sửa bút toán nháp" (FIN-13 UC 4.2).
-                  { path: JOURNAL_ENTRY_EDIT_ROUTE, element: <EditJournalEntryPage /> },
-                  // "Sửa bút toán" of a posted entry (FIN-13 UC 4.5, QT-19).
-                  { path: JOURNAL_ENTRY_AMEND_ROUTE, element: <AmendJournalEntryPage /> },
-                  // "Sổ sách" (FIN-13 UC 4.7): each of its tabs is a route.
-                  { path: JOURNAL_PATH, element: <JournalPage /> },
-                  { path: GENERAL_LEDGER_PATH, element: <GeneralLedgerPage /> },
-                  { path: SUB_LEDGER_PATH, element: <SubLedgerPage /> },
-                  { path: JOURNAL_DRAFTS_PATH, element: <JournalDraftsPage /> },
-                  // An entry of the journal, in every status (FIN-13 UC 4.7 bước 9).
-                  { path: JOURNAL_ENTRY_ROUTE, element: <JournalEntryPage /> },
-                  // "Đảo bút toán" of a posted entry (FIN-13 UC 4.5 luồng ghi đảo).
-                  { path: JOURNAL_ENTRY_REVERSE_ROUTE, element: <ReverseJournalEntryPage /> },
-                  // "Số dư" (FIN-13 UC 4.8): its two tabs are two pages.
-                  { path: TRIAL_BALANCE_PATH, element: <TrialBalancePage /> },
-                  { path: PARTY_BALANCES_PATH, element: <PartyBalancesPage /> },
-                  // "Lương nhập bù" (FIN-13 UC 4.16): the payroll files of the catch-up months.
-                  { path: PAYROLL_IMPORTS_PATH, element: <PayrollImportsPage /> },
-                  { path: PAYROLL_IMPORT_ROUTE, element: <PayrollImportPage /> },
-                  // "Đối soát số dư" (FIN-13 UC 4.13).
-                  { path: RECONCILIATION_PATH, element: <ReconciliationPage /> },
-                  // "Dòng tiền" (FIN-13 UC 4.14).
-                  { path: CASH_FLOW_PATH, element: <CashFlowPage /> },
                 ],
               },
             ],

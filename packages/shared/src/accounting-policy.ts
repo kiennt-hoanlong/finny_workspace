@@ -1,5 +1,4 @@
 import { EApiErrorCode } from './api-error';
-import { JOURNAL_AMOUNT_MAX } from './journal-entry';
 
 /**
  * FIN-02 UC 4.7: the accounting policies the law lets a company choose, one value per fiscal year
@@ -36,6 +35,8 @@ export const EPolicyValueKind = {
 export type EPolicyValueKind = (typeof EPolicyValueKind)[keyof typeof EPolicyValueKind];
 
 export const POLICY_TEXT_MAX_LENGTH = 500;
+/** Dòng 4. A limit of its own: the largest amount of the books changes without it. */
+export const POLICY_AMOUNT_MAX_DIGITS = 13;
 export const POLICY_LEGAL_BASIS_MAX_LENGTH = 500;
 export const POLICY_REASON_MAX_LENGTH = 1000;
 export const POLICY_MONTHS_MAX = 36;
@@ -218,10 +219,10 @@ const WHOLE_NUMBER = /^\d+$/;
 
 const isBlank = (value: string | null): boolean => (value ?? '').trim().length === 0;
 
-/** Bảng 4.7b: 500 characters, or for an amount (dòng 4) the 13 digits of the largest one of the books. */
+/** Bảng 4.7b: 500 characters, or for an amount (dòng 4) 13 digits. */
 export const getPolicyValueMaxLength = (key: EAccountingPolicyKey): number =>
   findPolicyDefinition(key).valueKind === EPolicyValueKind.Amount
-    ? String(JOURNAL_AMOUNT_MAX).length
+    ? POLICY_AMOUNT_MAX_DIGITS
     : POLICY_TEXT_MAX_LENGTH;
 
 /**

@@ -141,11 +141,16 @@ describe('AccountPicker', () => {
   it('says so when no account matches, and why when the chart could not be read', async () => {
     serveAccounts();
     const { unmount } = renderWithProviders(<Harness />, { locale: 'vi' });
-    await userEvent.type(getField(), '999');
-    const nothing = await screen.findByText(
-      'Không tìm thấy tài khoản phù hợp. Hãy thử từ khóa khác',
-    );
-    expect(nothing).toBeInTheDocument();
+    await userEvent.type(getField(), '1129');
+    // UC 4.2, câu 4a: a number is quoted, words are not.
+    expect(
+      await screen.findByText('Không tìm thấy tài khoản 1129. Hãy thử số hiệu khác'),
+    ).toBeInTheDocument();
+    await userEvent.clear(getField());
+    await userEvent.type(getField(), 'hang hoa');
+    expect(
+      await screen.findByText('Không tìm thấy tài khoản phù hợp. Hãy thử từ khóa khác'),
+    ).toBeInTheDocument();
     unmount();
 
     server.use(http.get('*/accounts', () => HttpResponse.error()));

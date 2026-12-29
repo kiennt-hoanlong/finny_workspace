@@ -6,7 +6,7 @@ import {
   EJournalEntryStatus,
   EJournalIssueSeverity,
 } from '@finny/shared';
-import { screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 
@@ -14,6 +14,7 @@ import { journalEntryAmendPath, journalEntryPath } from '@/features/journal';
 import {
   accountingLookupsFixture,
   amendedJournalEntryFixture,
+  foreignCashAccountFixture,
   journalAmendCheckFixture,
   journalAmendRefusalFixtures,
   journalEntryDetailFixture,
@@ -56,7 +57,7 @@ const answerAmend = (status: number, body: JsonBodyType) => {
 };
 
 const saveWithReason = async () => {
-  await userEvent.type(await screen.findByRole('textbox', { name: 'Lý do sửa' }), REASON);
+  await userEvent.type(await screen.findByRole('textbox', { name: 'Lý do' }), REASON);
   await userEvent.click(screen.getByRole('button', { name: 'Lưu' }));
 };
 
@@ -85,14 +86,68 @@ describe('AmendEntryForm', () => {
 
     await userEvent.click(await screen.findByRole('button', { name: 'Lưu' }));
 
-    expect(
-      await screen.findByText('Bạn chưa nhập lý do sửa. Hãy nhập lý do rồi bấm Lưu'),
-    ).toBeVisible();
-    expect(screen.getByRole('textbox', { name: 'Lý do sửa' })).toHaveAttribute(
-      'aria-invalid',
-      'true',
-    );
+    expect(await screen.findByText('Chưa nhập Lý do. Hãy nhập Lý do')).toBeVisible();
+    expect(screen.getByRole('textbox', { name: 'Lý do' })).toHaveAttribute('aria-invalid', 'true');
     expect(sent).toBe(0);
+  });
+
+  it('saves on Enter in a box, and asks for the reason as "Lưu" does until it is typed', async () => {
+    let sent = 0;
+    server.use(
+      http.post(AMEND_URL, () => {
+        sent += 1;
+        return HttpResponse.json(amendedJournalEntryFixture);
+      }),
+    );
+    renderForm();
+    const missing = 'Chưa nhập Lý do. Hãy nhập Lý do';
+    const reason = await screen.findByRole('textbox', { name: 'Lý do' });
+
+    await userEvent.type(reason, '{Enter}');
+    expect(await screen.findByText(missing)).toBeVisible();
+    expect(sent).toBe(0);
+    await userEvent.type(reason, REASON);
+    expect(screen.queryByText(missing)).not.toBeInTheDocument();
+    await userEvent.type(reason, '{Enter}');
+
+    await waitFor(() => expect(sent).toBe(1));
+  });
+
+  it('cuts a reason pasted past 1.000 characters, and sends none longer (MSG-CHUNG-20, 21)', async () => {
+    let sent = 0;
+    server.use(
+      http.post(AMEND_URL, () => {
+        sent += 1;
+        return HttpResponse.json(amendedJournalEntryFixture);
+      }),
+    );
+    renderForm();
+    const reason = await screen.findByRole('textbox', { name: 'Lý do' });
+
+    await userEvent.click(reason);
+    await userEvent.paste('a'.repeat(1200));
+
+    expect(
+      await screen.findByText('Lý do tối đa 1.000 ký tự, phần thừa đã bị cắt. Hãy kiểm tra lại'),
+    ).toBeVisible();
+    expect(reason).toHaveValue('a'.repeat(1000));
+
+    fireEvent.change(reason, { target: { value: 'a'.repeat(1001) } });
+    await userEvent.click(screen.getByRole('button', { name: 'Lưu' }));
+
+    expect(await screen.findByText('Lý do tối đa 1.000 ký tự. Hãy rút gọn')).toBeVisible();
+    expect(sent).toBe(0);
+  });
+
+  it('says a missing reason with what is wrong with the entry, not after it', async () => {
+    renderForm();
+    const description = await screen.findByRole('textbox', { name: 'Diễn giải' });
+
+    fireEvent.change(description, { target: { value: 'a'.repeat(256) } });
+    await userEvent.click(screen.getByRole('button', { name: 'Lưu' }));
+
+    expect(await screen.findByText('Diễn giải tối đa 255 ký tự. Hãy rút gọn')).toBeVisible();
+    expect(await screen.findByText('Chưa nhập Lý do. Hãy nhập Lý do')).toBeVisible();
   });
 
   it('sends the entry without its type and number, with the reason, then opens it again', async () => {
@@ -120,6 +175,7 @@ describe('AmendEntryForm', () => {
   it('asks for the "Ghi sổ" rate without the entry being amended (QT-15)', async () => {
     const asked: string[] = [];
     server.use(
+      http.get('*/accounts', () => HttpResponse.json([foreignCashAccountFixture])),
       http.get('*/journal-entries/book-rate', ({ request }) => {
         asked.push(new URL(request.url).search);
         return HttpResponse.json({
@@ -129,28 +185,33 @@ describe('AmendEntryForm', () => {
         });
       }),
     );
+    const { id, code, name } = foreignCashAccountFixture;
     const paidInDollars = {
+      account: { id, code, name },
       credit: 2_500_000,
       foreignAmount: '100.00',
-      lineExchangeRate: '25000.000000',
       rateType: EExchangeRateType.Book,
       fundSource: { id: 'cs-vcb02', code: 'VCB02', name: 'Vietcombank USD' },
     };
     renderForm({
       ...entry,
       currencyCode: 'USD',
-      exchangeRate: '25000.000000',
       lines: entry.lines.map((line) => (line.credit > 0 ? { ...line, ...paidInDollars } : line)),
     });
 
-    const postingDate = await screen.findByRole('textbox', { name: 'Ngày hạch toán' });
+    expect(
+      await screen.findByText('Nguồn tiền Vietcombank USD còn 2.000,00 USD và 50.800.000 đ'),
+    ).toBeInTheDocument();
+    const postingDate = screen.getByRole('textbox', { name: 'Ngày hạch toán' });
     await userEvent.clear(postingDate);
     await userEvent.type(postingDate, '20/01/2027');
 
     await waitFor(() =>
-      expect(asked).toEqual([
-        `?fundSourceId=cs-vcb02&postingDate=2027-01-20&excludeEntryId=${entry.id}`,
-      ]),
+      expect(asked).toEqual(
+        [entry.postingDate, '2027-01-20'].map(
+          (day) => `?fundSourceId=cs-vcb02&postingDate=${day}&excludeEntryId=${entry.id}`,
+        ),
+      ),
     );
   });
 
@@ -180,17 +241,56 @@ describe('AmendEntryForm', () => {
     ).toBeVisible();
   });
 
-  it('says someone else changed the entry, and keeps what was typed (UC 4.5, 4b)', async () => {
-    const { status, body } = journalAmendRefusalFixtures.stale;
+  it.each([
+    [
+      'someone else changed the entry (4b)',
+      journalAmendRefusalFixtures.changed,
+      'Bút toán BT-2027-00005 đã được Lê Minh Châu, Kế toán trưởng, đổi lúc 10:10 20/01/2027. Hãy tải lại trang để xem bản mới nhất',
+    ],
+    [
+      'the user changed it in another tab (4b)',
+      journalAmendRefusalFixtures.changedByYou,
+      'Bạn vừa đổi bút toán BT-2027-00005 ở thẻ trình duyệt khác lúc 10:10 20/01/2027. Hãy tải lại trang để xem bản mới nhất',
+    ],
+    [
+      'the write failed half-way (5a)',
+      { status: 500, body: { code: EApiErrorCode.Internal } },
+      'Sửa bút toán không thành công, dữ liệu chưa thay đổi. Hãy thử lại',
+    ],
+    [
+      'the log could not be written (FIN-21 E1)',
+      { status: 500, body: { code: EApiErrorCode.AuditLogWriteFailed } },
+      'Không ghi được nhật ký nên thao tác chưa được thực hiện. Hãy thử lại',
+    ],
+    [
+      'the connection was lost (MSG-CHUNG-34)',
+      null,
+      'Không kết nối được tới Finny. Dữ liệu chưa được lưu. Hãy kiểm tra mạng rồi bấm Lưu lại',
+    ],
+  ])('says once that %s, and keeps what was typed', async (_case, refusal, text) => {
+    if (refusal) answerAmend(refusal.status, refusal.body);
+    else server.use(http.post(AMEND_URL, () => HttpResponse.error()));
+    renderForm();
+
+    await saveWithReason();
+
+    expect(await screen.findAllByText(text)).toHaveLength(1);
+    expect(screen.getAllByRole('alert')).toHaveLength(1);
+    expect(screen.getByRole('textbox', { name: 'Lý do' })).toHaveValue(REASON);
+  });
+
+  it('marks what is wrong with the entry on the form, and says nothing above it', async () => {
+    const { status, body } = journalAmendRefusalFixtures.postBlocked;
     answerAmend(status, body);
     renderForm();
 
     await saveWithReason();
 
     expect(
-      await screen.findByText('Bút toán vừa được người khác sửa. Hãy tải lại rồi sửa'),
+      await screen.findByText('Dòng 2: tài khoản 1121 bắt buộc có nguồn tiền. Hãy chọn nguồn tiền'),
     ).toBeVisible();
-    expect(screen.getByRole('textbox', { name: 'Lý do sửa' })).toHaveValue(REASON);
+    expect(screen.queryByText(/dữ liệu chưa thay đổi/)).not.toBeInTheDocument();
+    expect(screen.getByRole('textbox', { name: 'Lý do' })).toHaveValue(REASON);
   });
 
   it.each([
@@ -216,10 +316,10 @@ describe('AmendEntryForm', () => {
     const dialog = await screen.findByRole('dialog', { name: 'Chưa sửa được bút toán' });
     expect(dialog).toHaveTextContent(text);
     await userEvent.click(within(dialog).getByRole('button', { name: 'Đóng' }));
-    expect(screen.getByRole('textbox', { name: 'Lý do sửa' })).toHaveValue(REASON);
+    expect(screen.getByRole('textbox', { name: 'Lý do' })).toHaveValue(REASON);
   });
 
-  it('says in the lock box that the period was locked meanwhile, then goes back', async () => {
+  it('says in the lock box that the period was locked meanwhile, and keeps the form', async () => {
     const { status, body } = journalAmendRefusalFixtures.amendBlocked;
     answerAmend(status, body);
     const { router } = renderForm();
@@ -229,7 +329,9 @@ describe('AmendEntryForm', () => {
     const dialog = await screen.findByRole('dialog', { name: 'Chưa sửa được bút toán' });
     expect(dialog).toHaveTextContent('Kỳ 01/2027 đã khóa nên không sửa được bút toán.');
     await userEvent.click(within(dialog).getByRole('button', { name: 'Đóng' }));
-    await waitFor(() => expect(router.state.location.pathname).toBe(journalEntryPath(entry.id)));
+    await waitFor(() => expect(dialog).not.toBeInTheDocument());
+    expect(router.state.location.pathname).toBe(journalEntryAmendPath(entry.id));
+    expect(screen.getByRole('textbox', { name: 'Lý do' })).toHaveValue(REASON);
   });
 
   it('says why in the lock box when the entry may not be amended, then goes back', async () => {

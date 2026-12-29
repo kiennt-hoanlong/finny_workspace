@@ -55,6 +55,10 @@ describe('The role a change was saved by (FIN-01 mục 6 dòng 7, 23)', () => {
     [EAuditAction.Update, EPermissionAction.Update],
     [EAuditAction.Delete, EPermissionAction.Delete],
     [EAuditAction.ChangePolicy, EPermissionAction.ChangePolicy],
+    [EAuditAction.Post, EPermissionAction.Post],
+    [EAuditAction.AmendPosted, EPermissionAction.AmendPosted],
+    [EAuditAction.Cancel, EPermissionAction.AmendPosted],
+    [EAuditAction.Reverse, EPermissionAction.Post],
   ])('a line %s needed the cell %s', (action, needed) => {
     expect(findSaveRight(lineOf({ action }))).toBe(cell(needed));
   });
@@ -80,6 +84,24 @@ describe('The role a change was saved by (FIN-01 mục 6 dòng 7, 23)', () => {
 
     expect(move('OPEN', 'LOCKED')).toBe(cell(EPermissionAction.LockPeriod));
     expect(move('LOCKED', 'OPEN')).toBe(cell(EPermissionAction.Reopen));
+  });
+
+  it('FIN-13 a posted entry changed or cancelled needed the cell of both, a reversal "Ghi sổ"', () => {
+    const needed = (action: EAuditAction, objectType: EAuditObjectType) =>
+      findSaveRight(lineOf({ module: EAuditModule.Fin13, action, objectType }));
+    const { JournalEntry, MisaVersionEntry } = EAuditObjectType;
+    const amend = `${EAuditModule.Fin13}.${EPermissionAction.AmendPosted}`;
+
+    expect(needed(EAuditAction.AmendPosted, JournalEntry)).toBe(amend);
+    expect(needed(EAuditAction.Cancel, JournalEntry)).toBe(amend);
+    expect(needed(EAuditAction.Update, MisaVersionEntry)).toBe(amend);
+    expect(needed(EAuditAction.Reverse, JournalEntry)).toBe(
+      `${EAuditModule.Fin13}.${EPermissionAction.Post}`,
+    );
+    // A draft is edited by the cell "Sửa".
+    expect(needed(EAuditAction.Update, JournalEntry)).toBe(
+      `${EAuditModule.Fin13}.${EPermissionAction.Update}`,
+    );
   });
 
   it('a CEO option needed the CEO, a control parameter the cell', () => {

@@ -1,0 +1,6 @@
+/* The header and the cards 16px apart, as on the page of the original (Figma 1475:262667). */
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mindra-space-4);
+}

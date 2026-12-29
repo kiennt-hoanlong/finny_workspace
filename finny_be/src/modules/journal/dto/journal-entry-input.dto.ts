@@ -5,7 +5,6 @@ import {
   EJournalAttachmentPurpose,
   EJournalEntryCopyKind,
   EJournalEntryInputMode,
-  EXCHANGE_RATE_PATTERN,
   FOREIGN_AMOUNT_PATTERN,
   ICashFlowOverrideInput,
   ICreateJournalEntryInput,
@@ -18,14 +17,14 @@ import {
   JOURNAL_AMOUNT_MAX,
   JOURNAL_ATTACHMENT_NOTE_MAX_LENGTH,
   JOURNAL_DESCRIPTION_MAX_LENGTH,
+  JOURNAL_LINE_DESCRIPTION_MAX_LENGTH,
   JOURNAL_LINES_MAX,
-  JOURNAL_REASON_MAX_LENGTH,
-  RATE_OVERRIDE_REASON_MAX_LENGTH,
 } from '@finny/shared';
 import { applyDecorators } from '@nestjs/common';
-import { ApiProperty } from '@nestjs/swagger';
+import { ApiHideProperty, ApiProperty } from '@nestjs/swagger';
 import { Transform, Type } from 'class-transformer';
 import {
+  Allow,
   ArrayMaxSize,
   IsArray,
   IsBoolean,
@@ -37,16 +36,23 @@ import {
   IsUUID,
   Matches,
   Max,
-  MaxLength,
   Min,
   ValidateIf,
   ValidateNested,
 } from 'class-validator';
-import { NullableIdField, NullableTextField } from '../../../common/dto/form-fields';
+import {
+  NullableIdField,
+  NullableTextField,
+  ServiceCheckedNullableTextField,
+} from '../../../common/dto/form-fields';
 import { trimText } from '../../../common/dto/transforms';
 
 /** `journal_entry_attachments.fileCategory` is a varchar(40). */
 const FILE_CATEGORY_MAX_LENGTH = 40;
+/** What reads as an amount in a foreign currency, past the limit of its box or not. */
+const FOREIGN_AMOUNT_SHAPE = /^\d{1,30}(\.\d{1,2})?$/;
+/** As many digits in dong. Without an end two amounts could add up to Infinity, which is no answer. */
+const AMOUNT_SHAPE_MAX = 1e30;
 export const CURRENCY_CODE_PATTERN = /^[A-Z]{3}$/;
 export const DAY_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -65,21 +71,36 @@ const NullableDayField = (description: string): PropertyDecorator =>
     IsISO8601({ strict: true }),
   );
 
-const NullablePatternField = (pattern: RegExp, description: string): PropertyDecorator =>
+/** Too many digits pass here: the service answers them with the issues of the line. */
+const ForeignAmountField = (): PropertyDecorator =>
   applyDecorators(
-    ApiProperty({ type: String, nullable: true, pattern: pattern.source, description }),
+    ApiProperty({
+      type: String,
+      nullable: true,
+      pattern: FOREIGN_AMOUNT_PATTERN.source,
+      description: 'The amount in the currency of the entry',
+    }),
     ValidateIf((_object: object, value: unknown) => value !== null),
     IsString(),
-    Matches(pattern),
+    Matches(FOREIGN_AMOUNT_SHAPE),
   );
 
-/** An amount in dong: a whole number, one of the two sides 0 (checked with the issues). */
+/**
+ * A rate the form used to send. A tab opened before the rates were worked out of the amounts still
+ * does: it is let through, or its work could not be saved, and read by nobody.
+ */
+const IgnoredField = (): PropertyDecorator => applyDecorators(ApiHideProperty(), Allow());
+
+/**
+ * An amount in dong: a whole number, one of the two sides 0. Which side, and how many digits it
+ * has, is checked with the issues.
+ */
 const AmountField = (): PropertyDecorator =>
   applyDecorators(
     ApiProperty({ type: Number, minimum: 0, maximum: JOURNAL_AMOUNT_MAX }),
     IsInt(),
     Min(0),
-    Max(JOURNAL_AMOUNT_MAX),
+    Max(AMOUNT_SHAPE_MAX),
   );
 
 /** Bảng 4.2b: one line. What breaks a business rule is answered as an issue, all at once. */
@@ -129,22 +150,22 @@ export class JournalEntryLineDto implements IJournalEntryLineInput {
   @NullableDayField('The due date')
   dueDate!: string | null;
 
-  @NullablePatternField(FOREIGN_AMOUNT_PATTERN, 'The amount in the currency of the entry')
+  @ForeignAmountField()
   foreignAmount!: string | null;
-
-  @NullablePatternField(EXCHANGE_RATE_PATTERN, 'The rate of the line')
-  lineExchangeRate!: string | null;
 
   @ApiProperty({ enum: Object.values(EExchangeRateType), nullable: true })
   @ValidateIf((_object: object, value: unknown) => value !== null)
   @IsIn(Object.values(EExchangeRateType))
   rateType!: EExchangeRateType | null;
 
-  @NullableTextField(RATE_OVERRIDE_REASON_MAX_LENGTH)
-  rateOverrideReason!: string | null;
-
-  @NullableTextField(JOURNAL_DESCRIPTION_MAX_LENGTH)
+  @ServiceCheckedNullableTextField(JOURNAL_LINE_DESCRIPTION_MAX_LENGTH)
   description!: string | null;
+
+  @IgnoredField()
+  lineExchangeRate?: unknown;
+
+  @IgnoredField()
+  rateOverrideReason?: unknown;
 }
 
 export class JournalAttachmentInputDto implements IJournalAttachmentInput {
@@ -200,10 +221,10 @@ export class JournalEntryInputDto implements IJournalEntryInput {
   @NullableTextField(DOCUMENT_NUMBER_MAX_LENGTH)
   expectedDocumentNumber!: string | null;
 
+  /** Too long, it passes here: the service answers it with the issues of the entry. */
   @ApiProperty({ type: String, maxLength: JOURNAL_DESCRIPTION_MAX_LENGTH })
   @Transform(trimText)
   @IsString()
-  @MaxLength(JOURNAL_DESCRIPTION_MAX_LENGTH)
   description!: string;
 
   @ApiProperty({ type: String, pattern: CURRENCY_CODE_PATTERN.source })
@@ -211,10 +232,8 @@ export class JournalEntryInputDto implements IJournalEntryInput {
   @Matches(CURRENCY_CODE_PATTERN)
   currencyCode!: string;
 
-  @ApiProperty({ type: String, pattern: EXCHANGE_RATE_PATTERN.source })
-  @IsString()
-  @Matches(EXCHANGE_RATE_PATTERN)
-  exchangeRate!: string;
+  @IgnoredField()
+  exchangeRate?: unknown;
 
   @NullableIdField('The sample entry the form was filled from')
   templateId!: string | null;
@@ -262,6 +281,17 @@ export class CreateJournalEntryDto
   @IsOptional()
   @IsBoolean()
   post?: boolean;
+
+  @ApiProperty({
+    type: Number,
+    minimum: 0,
+    required: false,
+    description: 'Of the draft of another content the key has made: saves this one over it',
+  })
+  @IsOptional()
+  @IsInt()
+  @Min(0)
+  replacesVersion?: number;
 }
 
 /** Route 1.2: the whole draft, at the version read. */
@@ -273,13 +303,6 @@ export class UpdateJournalEntryDto
   @IsInt()
   @Min(0)
   version!: number;
-
-  @ApiProperty({ type: String, required: false, maxLength: JOURNAL_REASON_MAX_LENGTH })
-  @IsOptional()
-  @Transform(trimText)
-  @IsString()
-  @MaxLength(JOURNAL_REASON_MAX_LENGTH)
-  reversalBasis?: string;
 
   @ApiProperty({ type: Boolean, required: false, description: '"Lưu và ghi sổ"' })
   @IsOptional()

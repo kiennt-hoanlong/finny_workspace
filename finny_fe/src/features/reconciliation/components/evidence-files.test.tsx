@@ -92,7 +92,7 @@ describe('evidence files of "Xử lý chênh lệch"', () => {
 
     expect(
       await screen.findByText(
-        'Tệp so-phu-ngan-hang.pdf lớn hơn 20 MB. Hãy giảm dung lượng hoặc chia thành nhiều tệp',
+        'Tệp so-phu-ngan-hang.pdf lớn hơn 20 MB. Hãy giảm dung lượng, chia thành nhiều tệp hoặc chọn tệp khác',
       ),
     ).toBeInTheDocument();
     expect(

@@ -47,7 +47,7 @@ export const RevisionSnapshot = ({ title, snapshot }: IRevisionSnapshotProps) =>
           </div>
         ))}
       </dl>
-      <EntryLinesTable lines={snapshot.lines} />
+      <EntryLinesTable currencyCode={snapshot.currencyCode} lines={snapshot.lines} />
     </section>
   );
 };

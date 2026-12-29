@@ -1,6 +1,7 @@
 import {
   DISCREPANCY_ATTACHMENT_MAX_COUNT,
   EApiErrorCode,
+  EBooksVersion,
   EDiscrepancyStatus,
   EPartnerImportRowResult,
   EPartnerImportStatus,
@@ -106,6 +107,14 @@ import {
   partyBalancesExportFileNameFixture,
   trialBalanceExportFileNameFixture,
 } from './ledger-fixtures';
+import {
+  editedMisaEntryDetailFixture,
+  misaClosingResultFixture,
+  misaEntryDetailFixture,
+  misaEntryTakenFixture,
+  misaGeneralJournalPageFixture,
+  misaOpenEntriesFixture,
+} from './misa-version-fixtures';
 import {
   partnerMergeSuggestionFixture,
   partnerMergeSuggestionFixtures,
@@ -543,6 +552,7 @@ export const handlers = [
     HttpResponse.json(postingSuggestionsFixture),
   ),
   http.get('*/journal-entries/book-rate', () => HttpResponse.json(bookRateFixture)),
+  http.post('*/journal-entries/partner-terms', () => HttpResponse.json([])),
   http.get('*/journal-entries/:id/attachments/:attachmentId/file', () =>
     HttpResponse.arrayBuffer(new TextEncoder().encode('%PDF-1.7').buffer, {
       headers: { 'content-type': 'application/pdf' },
@@ -577,7 +587,10 @@ export const handlers = [
     ({ params }) => discrepancyAttachment(params.id, params.attachmentId),
   ),
   // FIN-13 UC 4.7: the general journal, its other tab, the export to MISA and the incident notice.
-  http.get('*/general-journal', () => HttpResponse.json(generalJournalPageFixture)),
+  http.get('*/general-journal', ({ request }) => {
+    const isMisa = new URL(request.url).searchParams.get('version') === EBooksVersion.Misa;
+    return HttpResponse.json(isMisa ? misaGeneralJournalPageFixture : generalJournalPageFixture);
+  }),
   http.get('*/journal-entries', () => HttpResponse.json(journalEntryListPageFixture)),
   http.get('*/journal-entries/:id/history', () => HttpResponse.json(journalHistoryFixture)),
   http.post('*/misa-exports/check', () => HttpResponse.json(misaExportCheckFixture)),
@@ -613,6 +626,26 @@ export const handlers = [
   http.patch('*/journal-entries/:id/attachments/:attachmentId', () =>
     HttpResponse.json(updatedContractAttachmentFixture),
   ),
+  // FIN-13 UC 4.18, UC 4.20: BT-2027-00001 in the MISA version of the books.
+  http.get('*/journal-entries/:id/misa-version', () => HttpResponse.json(misaEntryDetailFixture)),
+  http.put('*/journal-entries/:id/misa-version', () =>
+    HttpResponse.json(editedMisaEntryDetailFixture),
+  ),
+  http.post('*/journal-entries/:id/misa-version/keep', () =>
+    HttpResponse.json({ ...editedMisaEntryDetailFixture, version: 3, originalChanges: 1 }),
+  ),
+  http.post('*/journal-entries/:id/misa-version/take-original', () =>
+    HttpResponse.json(misaEntryTakenFixture),
+  ),
+  http.get('*/journal-entries/:id/misa-version/history', () => HttpResponse.json([])),
+  http.get('*/journal-entries/:id/misa-version/attachments/:attachmentId/file', () =>
+    HttpResponse.arrayBuffer(new TextEncoder().encode('%PDF-1.7').buffer, {
+      headers: { 'content-type': 'application/pdf' },
+    }),
+  ),
+  // FIN-13 UC 4.19: closing the MISA version of January 2027.
+  http.get('*/misa-closings/open-entries', () => HttpResponse.json(misaOpenEntriesFixture)),
+  http.post('*/misa-closings', () => HttpResponse.json(misaClosingResultFixture)),
   // FIN-13 UC 4.14: "Dòng tiền" of January 2027 at Hoàn Long.
   http.get('*/cash-flow-lines', () => HttpResponse.json(cashFlowLinePageFixture)),
   http.post('*/cash-flow-lines/bulk-assign', () =>

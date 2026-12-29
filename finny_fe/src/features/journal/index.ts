@@ -1,6 +1,7 @@
 export * from './api';
 export * from './components';
 export * from './config';
+export * from './entry-change-text';
 export * from './format';
 export * from './hooks';
 export * from './issue-text';

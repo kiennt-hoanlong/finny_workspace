@@ -1,6 +1,7 @@
 import { EMisaExportBlockerCode } from '@finny/shared';
 import { useTranslation } from 'react-i18next';
 
+import { useFocusAfterSend } from '@/lib';
 import {
   Button,
   Callout,
@@ -16,36 +17,13 @@ import {
 import styles from './misa-export.module.css';
 
 import type { IMisaExportBlocker } from '@finny/shared';
-import type { ReactNode } from 'react';
 
 const LOCK_SIZE = 20;
 
-interface IMisaRefusalDialogProps {
-  title: string;
-  children: ReactNode;
-  onClose: () => void;
-}
-
-/** A dialog that says why nothing was made, with only "Đóng" (Figma 1475:260231, 1475:258993). */
-const MisaRefusalDialog = ({ title, children, onClose }: IMisaRefusalDialogProps) => {
-  const { t } = useTranslation('journalBook');
-  return (
-    <Dialog open onOpenChange={onClose}>
-      <DialogHeader>
-        <LockIcon className={styles.lock} size={LOCK_SIZE} />
-        <DialogTitle>{title}</DialogTitle>
-        <DialogDescription className={styles.lines}>{children}</DialogDescription>
-      </DialogHeader>
-      <DialogFooter>
-        <Button onClick={onClose} type="button" variant="outline">
-          {t('misa.close')}
-        </Button>
-      </DialogFooter>
-    </Dialog>
-  );
-};
-
-/** 11c "Chưa xuất được sang MISA": one line for each account whose MISA rule is not settled. */
+/**
+ * 11c "Chưa xuất được sang MISA" (Figma 1475:260231): one line for each account whose MISA rule is
+ * not settled.
+ */
 export const MisaBlockedDialog = ({
   blockers,
   onClose,
@@ -63,28 +41,23 @@ export const MisaBlockedDialog = ({
       : t('misa.mappingUnconfirmed', { account: accountCode });
 
   return (
-    <MisaRefusalDialog onClose={onClose} title={t('misa.blockedTitle')}>
-      {blockers.map((blocker) => (
-        // An account is named once for each reason.
-        <span key={`${blocker.code}-${blocker.accountCode ?? ''}`}>{lineOf(blocker)}</span>
-      ))}
-    </MisaRefusalDialog>
-  );
-};
-
-/** 11d "Không có gì để xuất": every entry of the period is in an export already. */
-export const MisaNothingNewDialog = ({
-  period,
-  onClose,
-}: {
-  period: string;
-  onClose: () => void;
-}) => {
-  const { t } = useTranslation('journalBook');
-  return (
-    <MisaRefusalDialog onClose={onClose} title={t('misa.nothingNewTitle')}>
-      {t('misa.nothingNew', { period })}
-    </MisaRefusalDialog>
+    <Dialog open onOpenChange={onClose}>
+      <DialogHeader>
+        <LockIcon className={styles.lock} size={LOCK_SIZE} />
+        <DialogTitle>{t('misa.blockedTitle')}</DialogTitle>
+        <DialogDescription className={styles.lines}>
+          {blockers.map((blocker) => (
+            // An account is named once for each reason.
+            <span key={`${blocker.code}-${blocker.accountCode ?? ''}`}>{lineOf(blocker)}</span>
+          ))}
+        </DialogDescription>
+      </DialogHeader>
+      <DialogFooter>
+        <Button onClick={onClose} type="button" variant="outline">
+          {t('misa.close')}
+        </Button>
+      </DialogFooter>
+    </Dialog>
   );
 };
 
@@ -130,6 +103,7 @@ export const MisaDownloadFailedDialog = ({
   onClose,
 }: IMisaQuestionProps) => {
   const { t } = useTranslation('journalBook');
+  useFocusAfterSend(isPending);
   return (
     <Dialog open onOpenChange={onClose}>
       <DialogHeader>

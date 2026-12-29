@@ -8,6 +8,7 @@
  * exports and answers the Excel file itself, named in its `Content-Disposition` header.
  */
 import type { ISidedAmount } from './journal-entry';
+import type { EBooksVersion, IMisaEntryStanding } from './misa-version';
 import type { ICodedRef } from './partner';
 
 /** Who a balance by party is kept for (QT-35). */
@@ -68,6 +69,12 @@ export interface ILedgerRange extends ILedgerDayRange {
   previousRange: ILedgerDayRange | null;
 }
 
+/** The box "Version" above a ledger or a balance table (UC 4.7 bước 14, UC 4.8 bước 1). */
+export interface ILedgerVersionAsk {
+  /** The original books when left out. */
+  version?: EBooksVersion;
+}
+
 /** An account as the title of its ledger names it. */
 export interface ILedgerAccount extends ICodedRef {
   /** It keeps balances by partner or by employee: the balances by party answer for it. */
@@ -100,7 +107,9 @@ export interface IAccountLedgerFilter {
 }
 
 /** The query of `GET /ledger/accounts/:accountId`: two days or two periods, then the filters. */
-export type TAccountLedgerQuery = (ILedgerDayRange | ILedgerPeriodRange) & IAccountLedgerFilter;
+export type TAccountLedgerQuery = (ILedgerDayRange | ILedgerPeriodRange) &
+  IAccountLedgerFilter &
+  ILedgerVersionAsk;
 
 /** The partner of a line, under both of its codes (FIN-03 UC 4.10 bước 6). */
 export interface ILedgerLinePartner extends ICodedRef {
@@ -119,7 +128,8 @@ export interface ILedgerLineEntry {
 export interface ILedgerLineForeign {
   currencyCode: string;
   amount: string;
-  exchangeRate: string;
+  /** `null` on a line of dong alone, such as a revaluation: its foreign amount is 0. */
+  exchangeRate: string | null;
 }
 
 export interface ILedgerLine {
@@ -149,6 +159,8 @@ export interface ILedgerLine {
    * see pay (QT-59 d): no description, no employee. The screen writes "Nhân viên (đã ẩn)".
    */
   payrollMasked: boolean;
+  /** How the entry stands in the MISA version; `null` when the ledger is that of the original. */
+  misa: IMisaEntryStanding | null;
 }
 
 /**
@@ -205,7 +217,7 @@ export interface IBalanceRowFigures extends IBalanceFigures {
   foreign: TForeignBalanceFigures | null;
 }
 
-export interface ITrialBalanceQuery extends ILedgerPeriodRange {
+export interface ITrialBalanceQuery extends ILedgerPeriodRange, ILedgerVersionAsk {
   /** Adds the figures in that currency to every row. The figures in dong stay of all currencies. */
   currencyCode?: string;
   /** "Hiện tài khoản không có số" (UC 4.8, 2a). Off when left out. */
@@ -236,7 +248,7 @@ export interface ITrialBalance {
   total: IBalanceRowFigures;
 }
 
-export interface IPartyBalanceQuery extends ILedgerPeriodRange {
+export interface IPartyBalanceQuery extends ILedgerPeriodRange, ILedgerVersionAsk {
   accountId: string;
   /** Left out: every party the account keeps balances for. */
   partyKind?: ELedgerPartyKind;

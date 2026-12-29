@@ -16,6 +16,9 @@ const MANAGER_SELECT = {
   employees: { where: { status: EmployeeStatus.ACTIVE }, select: { companyId: true } },
 } satisfies Prisma.UserSelect;
 
+/** The lines that name a project or a sub item, in either version of the books (QT-02 a). */
+const LINE_COUNT = { select: { journalEntryLines: true, misaVersionLines: true } } as const;
+
 const CUSTOMER_SELECT = { id: true, code: true, name: true } satisfies Prisma.PartnerSelect;
 
 /** The columns of a project, its customer and manager, and whether a journal line names it. */
@@ -32,7 +35,7 @@ export const PROJECT_SELECT = {
   updatedAt: true,
   customerPartner: { select: { ...CUSTOMER_SELECT, mergedInto: { select: CUSTOMER_SELECT } } },
   manager: { select: MANAGER_SELECT },
-  _count: { select: { journalEntryLines: true } },
+  _count: LINE_COUNT,
 } satisfies Prisma.ProjectSelect;
 
 export type TProjectRow = Prisma.ProjectGetPayload<{ select: typeof PROJECT_SELECT }>;
@@ -63,10 +66,13 @@ export const SUB_ITEM_SELECT = {
   costTypeId: true,
   updatedAt: true,
   costType: { select: COST_TYPE_SELECT },
-  _count: { select: { journalEntryLines: true } },
+  _count: LINE_COUNT,
 } satisfies Prisma.ProjectSubItemSelect;
 
 export type TSubItemRow = Prisma.ProjectSubItemGetPayload<{ select: typeof SUB_ITEM_SELECT }>;
+
+const isUsedRow = ({ _count: count }: Pick<TProjectRow, '_count'>): boolean =>
+  count.journalEntryLines + count.misaVersionLines > 0;
 
 /**
  * Bảng 4.15 dòng 4: the customer a project shows, the partner kept when it was merged since. One
@@ -98,7 +104,7 @@ export const toProjectFacts = (row: TProjectRow): IProjectFacts => ({
   code: row.code,
   status: row.status,
   customerPartnerId: row.customerPartnerId,
-  isUsed: row._count.journalEntryLines > 0,
+  isUsed: isUsedRow(row),
 });
 
 export const toProjectView = (row: TProjectRow): IProject => ({
@@ -110,7 +116,7 @@ export const toProjectView = (row: TProjectRow): IProject => ({
   startDate: row.startDate && fromDateColumn(row.startDate),
   endDate: row.endDate && fromDateColumn(row.endDate),
   status: row.status,
-  isUsed: row._count.journalEntryLines > 0,
+  isUsed: isUsedRow(row),
   updatedAt: row.updatedAt.toISOString(),
 });
 
@@ -139,7 +145,7 @@ export const toSubItemFacts = (row: TSubItemRow): ISubItemFacts => ({
   code: row.code,
   name: row.name,
   status: row.status,
-  isUsed: row._count.journalEntryLines > 0,
+  isUsed: isUsedRow(row),
 });
 
 export const toSubItemView = (row: TSubItemRow): IProjectSubItem => ({
@@ -148,6 +154,6 @@ export const toSubItemView = (row: TSubItemRow): IProjectSubItem => ({
   name: row.name,
   costType: toCostTypeView(row.costType),
   status: row.status,
-  isUsed: row._count.journalEntryLines > 0,
+  isUsed: isUsedRow(row),
   updatedAt: row.updatedAt.toISOString(),
 });

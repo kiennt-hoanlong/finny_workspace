@@ -3,7 +3,6 @@ import {
   EAuditAction,
   EAuditModule,
   EAuditObjectType,
-  EJournalAttachmentPurpose,
   EJournalEntryKind,
   EJournalEntryOrigin,
   EJournalEntryStatus,
@@ -20,7 +19,6 @@ import {
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { AppException } from '../../common/exceptions/app.exception';
-import { fieldError, fieldsRejected } from '../../common/exceptions/fields-rejected';
 import { IAuditContext } from '../../common/interfaces/audit-context.interface';
 import { IAuthUser } from '../../common/interfaces/auth-user.interface';
 import { toDateColumn } from '../../database/date-column';
@@ -29,18 +27,23 @@ import { PrismaService } from '../../database/prisma.service';
 import { workingCompanyOf } from '../accounts/account-reads.service';
 import { IAuditEntry } from '../audit-log/audit-log.service';
 import { IJournalAccess, JournalAccessService, seesPayroll } from './journal-access.service';
-import { findBlankFields } from './journal-amend.rules';
+import {
+  ISavedDraft,
+  JournalDraftRepeatService,
+  TDraftInput,
+} from './journal-draft-repeat.service';
 import { IDraftActor, JournalDraftSaveService } from './journal-draft-save.service';
+import { JournalEntryChangesService } from './journal-entry-changes.service';
 import { JournalEntryReadService } from './journal-entry-read.service';
 import {
   composeEntrySnapshot,
-  SAVED_ENTRY_SELECT,
+  SAVED_DRAFT_SELECT,
   toEntryInput,
+  toSavedBookRates,
   toSavedReferences,
   TSavedEntry,
 } from './journal-entry-saved';
 import { journalEntryErrors } from './journal-entry.errors';
-import { IReversalOriginal } from './journal-issue.entry.rules';
 import { JournalPostingService } from './journal-posting.service';
 
 type TTx = Prisma.TransactionClient;
@@ -55,40 +58,13 @@ export interface IDraftRequest {
 
 const isJournalIssue = (detail: IApiErrorDetail): detail is IJournalIssue => 'severity' in detail;
 
-/** A saved draft and the version the posting that follows has to name. */
-interface ISavedDraft {
-  id: string;
-  version: number;
-  warnings: IJournalIssue[];
+/** What came of the posting that was asked for, and what it told. */
+interface IPostOutcome {
+  postResult: IJournalPostResult;
+  notices: IJournalNotice[];
 }
 
-const SAVED_DRAFT_SELECT = {
-  ...SAVED_ENTRY_SELECT,
-  attachments: {
-    where: { detachedAt: null },
-    select: { id: true, storedFileId: true, purpose: true, fileCategory: true, note: true },
-  },
-} satisfies Prisma.JournalEntrySelect;
-
-/**
- * QT-21 a, j: a reversal keeps a basis and at least one file of it, as route 3.4 asks when it is
- * made. A basis left out of the body stays as saved.
- */
-const assertReversalBasis = ({
-  reversalBasis,
-  attachments,
-}: Pick<IUpdateJournalEntryInput, 'reversalBasis' | 'attachments'>): void => {
-  const hasFile = attachments.some(
-    ({ purpose }) => purpose === EJournalAttachmentPurpose.ReversalBasis,
-  );
-  const blank = [
-    ...(reversalBasis === undefined ? [] : findBlankFields({ reversalBasis })),
-    ...(hasFile ? [] : ['attachments']),
-  ];
-  if (blank.length > 0) {
-    throw fieldsRejected(blank.map((field) => fieldError(field, EApiErrorCode.FieldRequired)));
-  }
-};
+const POSTED: IJournalPostResult = { posted: true, code: null, issues: [] };
 
 /**
  * Routes 1.1, 1.2 and 1.3: a draft made, changed, deleted (UC 4.2, data-design 5.1). "Lưu và ghi
@@ -100,8 +76,10 @@ export class JournalDraftService {
     private readonly prisma: PrismaService,
     private readonly access: JournalAccessService,
     private readonly save: JournalDraftSaveService,
+    private readonly repeats: JournalDraftRepeatService,
     private readonly read: JournalEntryReadService,
     private readonly posting: JournalPostingService,
+    private readonly changes: JournalEntryChangesService,
   ) {}
 
   async create(
@@ -112,28 +90,11 @@ export class JournalDraftService {
     const { user, audit } = request;
     const companyId = workingCompanyOf(user);
     const access = await this.readAccess(request, companyId, input.post === true);
-    if (idempotencyKey !== null) {
-      const replay = await this.findCreated(companyId, user.id, idempotencyKey);
-      if (replay !== null) {
-        return this.answerReplay(companyId, replay, access);
-      }
-    }
     const actor: IDraftActor = { companyId, actorId: user.id, at: new Date() };
-    let saved: ISavedDraft;
-    try {
-      saved = await this.save.inTransaction(audit, (tx) =>
-        this.createInside(tx, actor, input, idempotencyKey),
-      );
-    } catch (error) {
-      // Two requests with the same key at once: the second one answers what the first made.
-      const replay =
-        idempotencyKey !== null && isUniqueViolation(error)
-          ? await this.findCreated(companyId, user.id, idempotencyKey)
-          : null;
-      if (replay === null) throw error;
-      return this.answerReplay(companyId, replay, access);
-    }
-    return this.answerSaved(request, companyId, access, saved, input.post === true);
+    const saved =
+      (await this.saveOverMade(audit, actor, input, idempotencyKey)) ??
+      (await this.createOnce(audit, actor, input, idempotencyKey));
+    return this.answerSaved(audit, actor, access, saved, input);
   }
 
   async update(
@@ -148,12 +109,13 @@ export class JournalDraftService {
     const saved = await this.save.inTransaction(audit, (tx) =>
       this.updateInside(tx, actor, id, input),
     );
-    return this.answerSaved(request, companyId, access, saved, input.post === true);
+    return this.answerSaved(audit, actor, access, saved, input);
   }
 
   /**
    * QT-20: only a draft without a number, not of a payroll import, at the version read. The
-   * `deleteMany` decides; the read before it only gives the audit log what was deleted.
+   * `deleteMany` decides; the read before it only gives the audit log what was deleted. Asked again
+   * by whoever deleted it, it is done (FIN-01 mục 6 dòng 7).
    */
   async remove(request: IDraftRequest, id: string, version: number): Promise<void> {
     const { user, audit } = request;
@@ -175,7 +137,11 @@ export class JournalDraftService {
         },
       });
       if (deleted.count === 0 || before === null) {
-        throw await this.explainRefusal(tx, companyId, id, true);
+        const removal = await this.changes.findRemoval(tx, id, companyId);
+        if (removal?.actorId === actor.actorId) {
+          return { result: undefined, auditEntries: [] };
+        }
+        throw await this.explainRefusal(tx, actor, id, true);
       }
       const entryInput = toEntryInput(before);
       return {
@@ -218,17 +184,75 @@ export class JournalDraftService {
     return access;
   }
 
+  /**
+   * A new entry whose key has made one already; `null` when it made none, or a draft deleted since.
+   * The same content is not written twice. Another one goes over that draft while it is at the
+   * version its form names, and as the caller left it: that needs no right to change drafts. When it
+   * is not, the caller is told what became of the entry (MSG-CHUNG-02, 03). Without a version it may
+   * be the older of the two, come late: it is refused.
+   */
+  private async saveOverMade(
+    audit: IAuditContext,
+    actor: IDraftActor,
+    input: ICreateJournalEntryInput,
+    idempotencyKey: string | null,
+  ): Promise<ISavedDraft | null> {
+    const { replacesVersion: version } = input;
+    if (idempotencyKey === null) {
+      if (version !== undefined) {
+        throw journalEntryErrors.rejected('replacesVersion: only with an Idempotency-Key');
+      }
+      return null;
+    }
+    const made = await this.prisma.journalEntry.findFirst({
+      where: { companyId: actor.companyId, createdById: actor.actorId, idempotencyKey },
+      select: { id: true },
+    });
+    if (made === null) {
+      return null;
+    }
+    const repeated = await this.repeats.findSaved(this.prisma, actor, made.id, input);
+    if (repeated !== null) {
+      return repeated;
+    }
+    if (version === undefined) {
+      throw journalEntryErrors.alreadyMade();
+    }
+    return this.save.inTransaction(audit, (tx) =>
+      this.updateInside(tx, actor, made.id, { ...input, version }, { updatedById: actor.actorId }),
+    );
+  }
+
+  private async createOnce(
+    audit: IAuditContext,
+    actor: IDraftActor,
+    input: ICreateJournalEntryInput,
+    idempotencyKey: string | null,
+  ): Promise<ISavedDraft> {
+    try {
+      return await this.save.inTransaction(audit, (tx) =>
+        this.createInside(tx, actor, input, idempotencyKey),
+      );
+    } catch (error) {
+      // Two requests with the same key at once: the second one finds what the first made.
+      const made = isUniqueViolation(error)
+        ? await this.saveOverMade(audit, actor, input, idempotencyKey)
+        : null;
+      if (made === null) throw error;
+      return made;
+    }
+  }
+
   private async createInside(
     tx: TTx,
     actor: IDraftActor,
     input: ICreateJournalEntryInput,
     idempotencyKey: string | null,
-  ) {
+  ): Promise<{ result: ISavedDraft; auditEntries: IAuditEntry[] }> {
     await this.assertCopySource(tx, actor.companyId, input);
     const prepared = await this.save.prepare(tx, actor.companyId, input, {
       entryId: null,
       origin: EJournalEntryOrigin.Manual,
-      reversalOf: null,
       lockPeriodIds: [],
       attachedFileCount: input.attachments.length,
     });
@@ -267,11 +291,7 @@ export class JournalDraftService {
         ? {}
         : { copiedFromEntryId: input.copiedFromEntryId, copyKind: input.copyKind ?? null };
     return {
-      result: {
-        id: created.id,
-        version: created.version,
-        warnings: this.save.warningsOf(prepared),
-      },
+      result: { id: created.id, version: created.version, prepared },
       auditEntries: [
         this.save.composeAuditEntry(EAuditAction.Create, actor, created.id, {
           before: null,
@@ -282,12 +302,14 @@ export class JournalDraftService {
     };
   }
 
+  /** `only`: what else the draft must be for this save to go over it. */
   private async updateInside(
     tx: TTx,
     actor: IDraftActor,
     id: string,
     input: IUpdateJournalEntryInput,
-  ) {
+    only: { updatedById?: string } = {},
+  ): Promise<{ result: ISavedDraft; auditEntries: IAuditEntry[] }> {
     // 5.1 step 3: the first statement checks the version and locks the row in one go.
     const claimed = await tx.journalEntry.updateMany({
       where: {
@@ -295,27 +317,32 @@ export class JournalDraftService {
         companyId: actor.companyId,
         version: input.version,
         status: EJournalEntryStatus.Draft,
+        ...only,
       },
       data: { version: { increment: 1 }, updatedById: actor.actorId },
     });
     if (claimed.count === 0) {
-      throw await this.explainRefusal(tx, actor.companyId, id, false);
+      const repeated = await this.repeats.findSaved(tx, actor, id, input);
+      if (repeated !== null) {
+        return { result: repeated, auditEntries: [] };
+      }
+      throw await this.explainRefusal(tx, actor, id, false);
     }
     const saved = await tx.journalEntry.findUniqueOrThrow({
       where: { id },
       select: SAVED_DRAFT_SELECT,
     });
     if (saved.kind === EJournalEntryKind.Reversal) {
-      assertReversalBasis(input);
+      throw journalEntryErrors.reversalDraft();
     }
-    const effective = this.composeEffectiveInput(saved, input);
-    const prepared = await this.save.prepare(tx, actor.companyId, effective, {
+    this.assertImportKept(saved, input);
+    const prepared = await this.save.prepare(tx, actor.companyId, input, {
       entryId: id,
       origin: saved.origin,
-      reversalOf: await this.findReversalOriginal(tx, actor.companyId, saved),
-      savedLines: toSavedReferences(saved),
+      saved: toSavedReferences(saved),
+      savedBookRates: toSavedBookRates(saved),
       lockPeriodIds: [saved.periodId],
-      attachedFileCount: effective.attachments.length,
+      attachedFileCount: input.attachments.length,
     });
     const columns = this.save.composeEntryColumns(prepared);
     await tx.journalEntry.update({
@@ -324,9 +351,6 @@ export class JournalDraftService {
         ...columns,
         postingDate: toDateColumn(columns.postingDate),
         documentDate: columns.documentDate === null ? null : toDateColumn(columns.documentDate),
-        ...(saved.kind === EJournalEntryKind.Reversal && input.reversalBasis !== undefined
-          ? { reversalBasis: input.reversalBasis.trim() }
-          : {}),
       },
     });
     const target = { id, companyId: actor.companyId, postingDate: columns.postingDate };
@@ -336,14 +360,14 @@ export class JournalDraftService {
       target,
       {
         prepared,
-        attachments: effective.attachments,
-        cashFlowOverrides: effective.cashFlowOverrides,
+        attachments: input.attachments,
+        cashFlowOverrides: input.cashFlowOverrides,
       },
       { lineIds: saved.lines.map((line) => line.id), attachments: saved.attachments },
     );
     const savedInput = toEntryInput(saved);
     return {
-      result: { id, version: input.version + 1, warnings: this.save.warningsOf(prepared) },
+      result: { id, version: input.version + 1, prepared },
       auditEntries: [
         this.save.composeAuditEntry(EAuditAction.Update, actor, id, {
           before: composeEntrySnapshot(savedInput, saved.totalAmount.toNumber()),
@@ -356,45 +380,19 @@ export class JournalDraftService {
 
   /**
    * Data-design 5.1, last paragraph: a draft of a payroll import keeps its date and its document
-   * type; a reversal changes only its date, its basis and its files, the rest is kept as saved. Its
-   * document date goes with its posting date (QT-21, the CHECK of `journal_entries`).
+   * type.
    */
-  private composeEffectiveInput(
-    saved: TSavedEntry,
-    input: IUpdateJournalEntryInput,
-  ): IJournalEntryInput {
-    if (saved.payrollImportId !== null) {
-      const savedInput = toEntryInput(saved);
-      if (
-        input.postingDate !== savedInput.postingDate ||
-        input.documentTypeId !== savedInput.documentTypeId
-      ) {
-        throw journalEntryErrors.inPayrollImport();
-      }
+  private assertImportKept(saved: TSavedEntry, input: IJournalEntryInput): void {
+    if (saved.payrollImportId === null) {
+      return;
     }
-    if (saved.kind !== EJournalEntryKind.Reversal) {
-      return input;
+    const savedInput = toEntryInput(saved);
+    if (
+      input.postingDate !== savedInput.postingDate ||
+      input.documentTypeId !== savedInput.documentTypeId
+    ) {
+      throw journalEntryErrors.inPayrollImport();
     }
-    return {
-      ...toEntryInput(saved),
-      postingDate: input.postingDate,
-      documentDate: input.postingDate,
-      attachments: input.attachments,
-    };
-  }
-
-  private async findReversalOriginal(
-    tx: TTx,
-    companyId: string,
-    saved: TSavedEntry,
-  ): Promise<IReversalOriginal | null> {
-    if (saved.reversesEntryId === null) {
-      return null;
-    }
-    return tx.journalEntry.findFirst({
-      where: { id: saved.reversesEntryId, companyId },
-      select: { status: true, entryNumber: true },
-    });
   }
 
   /** QT-77: a copy names an entry of the same company, and says which kind of copy it is. */
@@ -420,86 +418,40 @@ export class JournalDraftService {
 
   /**
    * Why the conditional write touched no row: read once more to say which refusal it is. A draft
-   * of a payroll import is refused as such only where its import keeps it (`payrollBlocks`).
+   * of a payroll import is refused as such only where its import keeps it (`payrollBlocks`). Any
+   * other was saved, posted or deleted since the page read it: who did, and when (UC 4.2,
+   * MSG-CHUNG-02, 03, 10).
    */
   private async explainRefusal(
     tx: TTx,
-    companyId: string,
+    { companyId, actorId }: IDraftActor,
     id: string,
     payrollBlocks: boolean,
   ): Promise<AppException> {
     const row = await tx.journalEntry.findFirst({
       where: { id, companyId },
-      select: { status: true, entryNumber: true, payrollImportId: true },
+      select: { status: true, payrollImportId: true },
     });
     if (row === null) {
-      return journalEntryErrors.notFound();
+      const removal = await this.changes.findRemoval(tx, id, companyId);
+      return removal?.refusal ?? journalEntryErrors.notFound();
     }
-    if (row.status !== EJournalEntryStatus.Draft) {
-      return journalEntryErrors.notDraft(row.status, row.entryNumber);
-    }
-    if (payrollBlocks && row.payrollImportId !== null) {
-      return journalEntryErrors.inPayrollImport();
-    }
-    return journalEntryErrors.stale();
+    const isImportDraft = row.status === EJournalEntryStatus.Draft && row.payrollImportId !== null;
+    return payrollBlocks && isImportDraft
+      ? journalEntryErrors.inPayrollImport()
+      : this.changes.describeChange(tx, id, actorId);
   }
 
-  private async findCreated(
-    companyId: string,
-    createdById: string,
-    idempotencyKey: string,
-  ): Promise<string | null> {
-    const row = await this.prisma.journalEntry.findFirst({
-      where: { companyId, createdById, idempotencyKey },
-      select: { id: true },
-    });
-    return row?.id ?? null;
-  }
-
-  /** The same key sent again: the entry the first request made, as it is now. */
-  private async answerReplay(
-    companyId: string,
-    id: string,
-    access: IJournalAccess,
-  ): Promise<ISavedJournalEntry> {
-    const entry = await this.read.findView(this.prisma, companyId, id, {
-      canSeePayroll: seesPayroll(access),
-    });
-    if (entry === null) {
-      throw journalEntryErrors.notFound();
-    }
-    return { entry, issues: [], notices: [], postResult: null };
-  }
-
-  /** 5.3: the second transaction, when asked; its refusal goes in `postResult`. */
+  /** The draft as it is now, posted first when "Lưu và ghi sổ" asks for it. */
   private async answerSaved(
-    request: IDraftRequest,
-    companyId: string,
+    audit: IAuditContext,
+    actor: IDraftActor,
     access: IJournalAccess,
     saved: ISavedDraft,
-    wantsPost: boolean,
+    input: TDraftInput,
   ): Promise<ISavedJournalEntry> {
-    let postResult: IJournalPostResult | null = null;
-    let notices: IJournalNotice[] = [];
-    if (wantsPost) {
-      try {
-        notices = await this.posting.post(
-          companyId,
-          { id: saved.id, version: saved.version },
-          request.audit,
-          request.user.id,
-        );
-        postResult = { posted: true, code: null, issues: [] };
-      } catch (error) {
-        if (!(error instanceof AppException)) throw error;
-        postResult = {
-          posted: false,
-          code: error.code,
-          issues: (error.details ?? []).filter(isJournalIssue),
-        };
-      }
-    }
-    const entry = await this.read.findView(this.prisma, companyId, saved.id, {
+    const outcome = input.post === true ? await this.postSaved(audit, actor, saved, input) : null;
+    const entry = await this.read.findView(this.prisma, actor.companyId, saved.id, {
       canSeePayroll: seesPayroll(access),
     });
     if (entry === null) {
@@ -507,9 +459,49 @@ export class JournalDraftService {
     }
     return {
       entry,
-      issues: postResult?.posted === true ? [] : saved.warnings,
-      notices,
-      postResult,
+      issues: outcome?.postResult.posted === true ? [] : this.save.warningsOf(saved.prepared),
+      notices: outcome?.notices ?? [],
+      postResult: outcome?.postResult ?? null,
     };
+  }
+
+  /** 5.3: the second transaction; its refusal goes in `postResult`. */
+  private async postSaved(
+    audit: IAuditContext,
+    actor: IDraftActor,
+    saved: ISavedDraft,
+    input: TDraftInput,
+  ): Promise<IPostOutcome> {
+    if (saved.isPosted === true) {
+      return this.answerPosted(actor.companyId, saved);
+    }
+    const { id, version } = saved;
+    try {
+      const notices = await this.posting.post(
+        actor.companyId,
+        { id, version },
+        audit,
+        actor.actorId,
+      );
+      return { postResult: POSTED, notices };
+    } catch (error) {
+      if (!(error instanceof AppException)) throw error;
+      // The same press sent twice at once: the other one has posted the entry meanwhile.
+      const repeated =
+        error.code === EApiErrorCode.JournalEntryNotDraft
+          ? await this.repeats.findSaved(this.prisma, actor, id, input)
+          : null;
+      if (repeated?.isPosted === true) {
+        return this.answerPosted(actor.companyId, repeated);
+      }
+      const issues = (error.details ?? []).filter(isJournalIssue);
+      return { postResult: { posted: false, code: error.code, issues }, notices: [] };
+    }
+  }
+
+  /** "Lưu và ghi sổ" sent again: what the first one was told. */
+  private async answerPosted(companyId: string, saved: ISavedDraft): Promise<IPostOutcome> {
+    const notices = await this.repeats.findPostingNotices(this.prisma, companyId, saved);
+    return { postResult: POSTED, notices };
   }
 }

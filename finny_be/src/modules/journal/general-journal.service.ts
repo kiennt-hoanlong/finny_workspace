@@ -1,7 +1,9 @@
 import {
+  EBooksVersion,
   EJournalEntryOrigin,
   EManualEntryControl,
   EExchangeRateType,
+  EMisaEntryState,
   GENERAL_JOURNAL_PAGE_SIZE,
   IGeneralJournalLine,
   IGeneralJournalMeta,
@@ -24,6 +26,8 @@ import { journalEntryErrors } from './journal-entry.errors';
 import { PAYABLE_TO_EMPLOYEES } from './journal-payroll.rules';
 import { entrySearchSql } from './journal-search.sql';
 import { PAYROLL_EXPENSE_ITEM_CODE } from './ledger-catalog.rules';
+import { composeMisaStanding, IMisaMarks, MARK_OF_LABEL } from './misa-version.rules';
+import { booksSqlOf, hasRowSql, IBooksTable } from './misa-version.sql';
 
 type TMetaExtra = Omit<IGeneralJournalMeta, 'page' | 'limit' | 'total' | 'totalPages'>;
 
@@ -59,7 +63,7 @@ interface IJournalScope extends ICatalogFacts {
 }
 
 /** A row of the page as the query gives it. */
-interface IJournalRow {
+interface IJournalRow extends IMisaMarks {
   entryId: string;
   lineNo: number;
   accountId: string;
@@ -74,7 +78,6 @@ interface IJournalRow {
   documentDate: Date;
   entryDescription: string;
   postedAt: Date;
-  needsMisaReexport: boolean;
   missingAttachment: boolean;
 }
 
@@ -87,11 +90,11 @@ interface ITotalsRow {
 const { PayrollImport, Manual } = EJournalEntryOrigin;
 
 /**
- * The rows of the journal as one SQL text: the entries kept by the filters with their "Thiếu tệp"
- * mark (QT-11 e, `findMissingAttachmentReasons` in SQL), their lines, and the lines a caller who
- * may not see pay reads added up per entry, account and side (QT-59 d, `maskPayrollLines` in SQL):
- * the page is cut after that, so every page and the totals tell the same story. Only the tables of
- * FIN-13.
+ * The rows of the journal as one SQL text: the entries of the version asked for, kept by the
+ * filters, with their "Thiếu tệp" mark (QT-11 e, `findMissingAttachmentReasons` in SQL), their
+ * lines, and the lines a caller who may not see pay reads added up per entry, account and side
+ * (QT-59 d, `maskPayrollLines` in SQL): the page is cut after that, so every page and the totals
+ * tell the same story. Only the tables of FIN-13.
  */
 const rowsSql = ({
   companyId,
@@ -100,17 +103,29 @@ const rowsSql = ({
   canSeePayroll,
   ...facts
 }: IJournalScope): Prisma.Sql => {
-  const statuses = query.status === undefined ? [...ON_BOOK_ENTRY_STATUSES] : [query.status];
+  const books = booksSqlOf(query.version);
+  // The MISA version holds what is on the books, and a cancelled entry edited there (UC 4.20).
+  const onBook = query.version === EBooksVersion.Misa ? undefined : [...ON_BOOK_ENTRY_STATUSES];
+  const statuses = query.status === undefined ? onBook : [query.status];
   const words = query.q ?? '';
   const and = (condition: boolean, sql: Prisma.Sql): Prisma.Sql =>
     condition ? Prisma.sql`AND ${sql}` : Prisma.empty;
+  const linesOf = ({ name, counts }: IBooksTable): Prisma.Sql => Prisma.sql`
+      SELECT x."journalEntryId", x."lineNo", x."accountId", x."debit", x."credit", x."description",
+        x."contraAccountText", x."employeeId",
+        (NOT ${canSeePayroll}::boolean AND (e."origin" = ${PayrollImport}::"JournalEntryOrigin"
+          OR x."accountId" = ANY(${facts.payrollAccountIds})
+          OR COALESCE(x."expenseItemId" = ANY(${facts.payrollItemIds}), false))) AS "masked"
+      FROM ${name} x JOIN "entries" e ON e."id" = x."journalEntryId"
+      WHERE ${counts}
+        ${and(query.accountId !== undefined, Prisma.sql`x."accountId" = ${query.accountId}`)}
+        ${and(query.partnerId !== undefined, Prisma.sql`x."partnerId" = ${query.partnerId}`)}`;
   return Prisma.sql`
     WITH "scoped" AS (
       SELECT e."id", e."entryNumber", e."entryNumberSeq", e."postingDate", e."documentNumber",
         e."documentDate", e."description", e."origin", e."postedAt", e."needsMisaReexport",
-        (NOT EXISTS (
-            SELECT 1 FROM "journal_entry_attachments" a
-            WHERE a."journalEntryId" = e."id" AND a."detachedAt" IS NULL)
+        e."isClosed", e."isLeftOpen", e."isEdited", e."isOriginalChanged",
+        (NOT ${hasRowSql(books.files)}
           AND e."origin" <> ${PayrollImport}::"JournalEntryOrigin"
           -- The rule of the company first, else the shared one; on from its day (FIN-02 QT-46).
           AND (COALESCE((
@@ -121,38 +136,27 @@ const rowsSql = ({
                 AND (r."companyId" = e."companyId" OR r."companyId" IS NULL)
               ORDER BY r."companyId" NULLS LAST
               LIMIT 1), false)
-            OR (e."origin" = ${Manual}::"JournalEntryOrigin" AND EXISTS (
-              SELECT 1 FROM "journal_entry_lines" s
-              WHERE s."journalEntryId" = e."id" AND s."accountId" = ANY(${facts.sensitiveAccountIds})))
-            OR EXISTS (
-              SELECT 1 FROM "journal_entry_lines" c
-              WHERE c."journalEntryId" = e."id"
-                AND c."rateType" = ${EExchangeRateType.Contract}::"ExchangeRateType"))
+            OR (e."origin" = ${Manual}::"JournalEntryOrigin"
+              AND ${hasRowSql(books.lines, Prisma.sql`x."accountId" = ANY(${facts.sensitiveAccountIds})`)})
+            OR ${hasRowSql(books.lines, Prisma.sql`x."rateType" = ${EExchangeRateType.Contract}::"ExchangeRateType"`)})
         ) AS "missingAttachment"
-      FROM "journal_entries" e
+      FROM ${books.entries} e
       WHERE e."companyId" = ${companyId}
-        AND e."status"::text = ANY(${statuses})
         AND e."postingDate" BETWEEN ${toDateColumn(range.from)} AND ${toDateColumn(range.to)}
+        ${and(statuses !== undefined, Prisma.sql`e."status"::text = ANY(${statuses})`)}
         ${and(query.kind !== undefined, Prisma.sql`e."kind"::text = ${query.kind}`)}
         ${and(query.documentTypeId !== undefined, Prisma.sql`e."documentTypeId" = ${query.documentTypeId}`)}
         ${and(query.createdById !== undefined, Prisma.sql`e."createdById" = ${query.createdById}`)}
         ${and(query.needsMisaReexport === true, Prisma.sql`e."needsMisaReexport"`)}
+        ${and(query.misaState !== undefined, Prisma.sql`e."isClosed" = ${query.misaState === EMisaEntryState.Closed}`)}
+        ${query.misaLabel === undefined ? Prisma.empty : Prisma.raw(`AND e."${MARK_OF_LABEL[query.misaLabel]}"`)}
         ${and(words !== '', entrySearchSql({ words, canSeePayroll, withExpectedNumber: false }))}
     ),
     "entries" AS (
       SELECT * FROM "scoped"
       ${query.missingAttachment === true ? Prisma.sql`WHERE "missingAttachment"` : Prisma.empty}
     ),
-    "lines" AS (
-      SELECT l."journalEntryId", l."lineNo", l."accountId", l."debit", l."credit", l."description",
-        l."contraAccountText", l."employeeId",
-        (NOT ${canSeePayroll}::boolean AND (e."origin" = ${PayrollImport}::"JournalEntryOrigin"
-          OR l."accountId" = ANY(${facts.payrollAccountIds})
-          OR COALESCE(l."expenseItemId" = ANY(${facts.payrollItemIds}), false))) AS "masked"
-      FROM "journal_entry_lines" l JOIN "entries" e ON e."id" = l."journalEntryId"
-      WHERE TRUE
-        ${and(query.accountId !== undefined, Prisma.sql`l."accountId" = ${query.accountId}`)}
-        ${and(query.partnerId !== undefined, Prisma.sql`l."partnerId" = ${query.partnerId}`)}
+    "lines" AS (${Prisma.join(books.lines.map(linesOf), ' UNION ALL ')}
     ),
     "rows" AS (
       SELECT "journalEntryId" AS "entryId", "lineNo", "accountId", "debit", "credit",
@@ -188,6 +192,10 @@ export class GeneralJournalService {
     now = new Date(),
   ): Promise<GeneralJournalPage> {
     const companyId = workingCompanyOf(user);
+    const isMisa = query.version === EBooksVersion.Misa;
+    if (!isMisa && (query.misaState !== undefined || query.misaLabel !== undefined)) {
+      throw journalEntryErrors.rejected('misaState, misaLabel: only with version=MISA');
+    }
     const [access, range, facts] = await Promise.all([
       this.access.read(user.id, companyId),
       this.resolveRange(companyId, query, calendarDateOf(now)),
@@ -209,7 +217,8 @@ export class GeneralJournalService {
           SELECT r."entryId", r."lineNo", r."accountId", r."debit", r."credit", r."lineDescription",
             r."contraTexts", r."payrollMasked", e."entryNumber", e."postingDate", e."documentNumber",
             e."documentDate", e."description" AS "entryDescription", e."postedAt",
-            e."needsMisaReexport", e."missingAttachment"
+            e."needsMisaReexport", e."missingAttachment", e."isClosed", e."isLeftOpen",
+            e."isEdited", e."isOriginalChanged"
           FROM "rows" r JOIN "entries" e ON e."id" = r."entryId"
           ORDER BY e."postingDate", e."entryNumberSeq", r."lineNo"
           LIMIT ${GENERAL_JOURNAL_PAGE_SIZE} OFFSET ${offset}`,
@@ -220,7 +229,13 @@ export class GeneralJournalService {
         // FIN-02 QT-89 m: of the whole company, the cancelled entries too.
         this.prisma.journalEntry.count({ where: { companyId, needsMisaReexport: true } }),
         this.prisma.journalEntry.findFirst({
-          where: { companyId, status: { in: [...ON_BOOK_ENTRY_STATUSES] } },
+          where: {
+            companyId,
+            OR: [
+              { status: { in: [...ON_BOOK_ENTRY_STATUSES] } },
+              ...(isMisa ? [{ misaVersion: { isEdited: true } }] : []),
+            ],
+          },
           select: { id: true },
         }),
       ],
@@ -233,7 +248,7 @@ export class GeneralJournalService {
     const accountOf = new Map(accounts.map((account) => [account.id, account]));
     const items = pageRows.flatMap((row) => {
       const account = accountOf.get(row.accountId);
-      return account === undefined ? [] : [toJournalLine(row, account)];
+      return account === undefined ? [] : [toJournalLine(row, account, isMisa)];
     });
     const total = totals[0];
     return new GeneralJournalPage(
@@ -333,6 +348,7 @@ export class GeneralJournalService {
 const toJournalLine = (
   row: IJournalRow,
   account: { id: string; code: string; name: string },
+  isMisa: boolean,
 ): IGeneralJournalLine => ({
   entryId: row.entryId,
   entryNumber: row.entryNumber,
@@ -349,4 +365,5 @@ const toJournalLine = (
   missingAttachment: row.missingAttachment,
   needsMisaReexport: row.needsMisaReexport,
   payrollMasked: row.payrollMasked,
+  misa: isMisa ? composeMisaStanding(row) : null,
 });

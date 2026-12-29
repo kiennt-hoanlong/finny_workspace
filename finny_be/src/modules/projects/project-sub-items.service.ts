@@ -214,7 +214,7 @@ export class ProjectSubItemsService {
         await this.record(tx, EAuditAction.Delete, target, subItemValuesOf(row), null, context);
       });
     } catch (error) {
-      if (isForeignKeyViolation(error, 'journal_entry_lines_projectItemId')) {
+      if (isForeignKeyViolation(error, '_lines_projectItemId')) {
         throw projectConflictError({ code: EApiErrorCode.ProjectSubItemInUse, mentions: [] });
       }
       throw error;

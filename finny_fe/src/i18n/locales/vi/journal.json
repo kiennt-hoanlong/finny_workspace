@@ -40,12 +40,16 @@
     "DEBIT": "Nợ",
     "CREDIT": "Có"
   },
+  "entryRecord": {
+    "numbered": "Bút toán {{number}}",
+    "draft": "Bút toán"
+  },
   "errors": {
     "LEDGER_BUSY": "Sổ đang bận xử lý một thao tác khác. Hãy thử lại sau ít phút.",
     "JOURNAL_ENTRY_STALE": "Bút toán vừa được người khác thay đổi. Trang đã tải lại dữ liệu mới nhất, hãy kiểm tra rồi thao tác lại.",
     "JOURNAL_ENTRY_NOT_FOUND": "Không tìm thấy bút toán này ở {{company}}.",
     "COMPANY_INACTIVE": "{{company}} đã ngừng hoạt động nên không ghi được vào sổ.",
-    "PERIOD_BEFORE_FIRST": "Ngày {{date}} nằm trước kỳ đầu tiên của công ty trên Finny ({{firstPeriod}}).",
+    "PERIOD_BEFORE_FIRST": "Ngày {{date}} nằm trước kỳ đầu tiên dùng Finny ({{firstPeriod}}). Hãy nhập ngày từ {{firstDay}} trở đi",
     "MISA_EXPORT_STALE": "Sổ vừa có thay đổi trong lúc xuất. Hãy bấm xuất lại.",
     "PERIOD_LOCKING": "Kỳ kế toán đang được khóa nên chưa ghi vào sổ được. Hãy chờ khóa kỳ xong rồi thử lại",
     "JOURNAL_ENTRY_IN_PAYROLL_IMPORT": "Bút toán thuộc một lần nhập lương. Hãy ghi sổ cả lần nhập ở màn Lương nhập bù"
@@ -63,20 +67,23 @@
     "account": {
       "code": "Mã",
       "name": "Tên",
-      "empty": "Không tìm thấy tài khoản phù hợp. Hãy thử từ khóa khác"
+      "empty": "Không tìm thấy tài khoản phù hợp. Hãy thử từ khóa khác",
+      "emptyNumber": "Không tìm thấy tài khoản {{number}}. Hãy thử số hiệu khác"
     },
     "partner": {
       "code": "Mã",
       "name": "Tên",
       "empty": "Không tìm thấy đối tác phù hợp. Hãy thử từ khóa khác",
-      "originalCode": "Theo mã gốc (không quy về đối tác giữ lại)"
+      "originalCode": "Theo mã gốc (không quy về đối tác giữ lại)",
+      "add": "+ Thêm đối tác \"{{name}}\"",
+      "addHint": "Không có đối tác khớp; ô này tìm cả theo tên gọi khác"
     },
     "attachment": {
       "choose": "Chọn tệp",
       "remove": "Bỏ tệp",
       "removeFile": "Bỏ tệp {{name}}",
       "uploading": "Đang tải lên…",
-      "tooLarge": "Tệp {{name}} lớn hơn {{size}} MB. Hãy giảm dung lượng hoặc chia thành nhiều tệp",
+      "tooLarge": "Tệp {{name}} lớn hơn {{size}} MB. Hãy giảm dung lượng, chia thành nhiều tệp hoặc chọn tệp khác",
       "uploadFailed": "Tải tệp không thành công. Hãy thử lại",
       "duplicate": "Tệp có nội dung giống tệp {{name}} đã tải lên"
     }
@@ -88,7 +95,7 @@
     "requiredNote": "Trường có dấu * là bắt buộc",
     "general": {
       "title": "Thông tin chung",
-      "company": "Công ty",
+      "company": "Pháp nhân",
       "postingDate": "Ngày hạch toán",
       "documentDate": "Ngày chứng từ",
       "pickDate": "Chọn ngày",
@@ -100,7 +107,6 @@
       "template": "Nghiệp vụ mẫu",
       "description": "Diễn giải",
       "currency": "Loại tiền",
-      "exchangeRate": "Tỷ giá",
       "openPeriod": "Thuộc kỳ đang mở {{period}}"
     },
     "lines": {
@@ -112,9 +118,12 @@
       "partner": "Đối tác",
       "department": "Phòng ban",
       "expenseItem": "Hạng mục chi phí",
+      "project": "Dự án",
+      "projectItem": "Hạng mục con",
       "employee": "Nhân viên",
       "fundSource": "Nguồn tiền",
       "dueDate": "Hạn thanh toán",
+      "dueDateFailed": "Chưa lấy được số ngày được nợ của đối tác. Hãy nhập hạn thanh toán hoặc bấm Thử lại",
       "contraAccount": "Tài khoản đối ứng",
       "actions": "Thao tác",
       "cellOfLine": "{{column}} dòng {{lineNo}}",
@@ -142,39 +151,47 @@
     "actions": {
       "cancel": "Hủy",
       "saveAndPost": "Lưu và ghi sổ",
-      "saveDraft": "Lưu nháp"
+      "saveDraft": "Lưu nháp",
+      "saving": "Đang lưu…"
     },
     "createOnly": {
       "title": "Bạn có quyền lập bút toán nháp. Muốn ghi sổ, hãy nhờ người có quyền Ghi sổ",
       "body": "Biểu mẫu chỉ có nút Lưu nháp."
     },
+    "created": "Đã thêm bút toán nháp",
     "saved": "Đã lưu bút toán nháp",
     "posted": "Đã ghi sổ bút toán {{entryNumber}}",
     "savedNotPosted": "Đã lưu bút toán nháp nhưng chưa ghi sổ được",
     "saveFailed": {
       "title": "Chưa lưu được bút toán",
-      "marked": "Sửa các ô và dòng được đánh dấu đỏ rồi lưu lại.",
-      "stale": "Bút toán vừa được người khác sửa. Hãy tải lại rồi sửa"
+      "marked": "Sửa các ô và dòng được đánh dấu đỏ rồi lưu lại."
+    },
+    "copy": {
+      "stopped_one": "Có {{count}} dòng dùng {{items}} đã ngừng dùng. Hãy chọn lại",
+      "stopped_other": "Có {{count}} dòng dùng {{items}} đã ngừng dùng. Hãy chọn lại",
+      "stoppedRows": "{{column}}: dòng {{lineNos}}",
+      "chooseAgain": "Đã ngừng dùng. Hãy chọn lại",
+      "documentTypeStopped": "Loại chứng từ của bút toán gốc đã ngừng dùng. Hãy chọn lại"
     },
     "error": {
       "postingDateRequired": "Chưa nhập Ngày hạch toán. Hãy nhập Ngày hạch toán",
-      "exchangeRateRequired": "Chưa nhập Tỷ giá. Hãy nhập Tỷ giá",
       "accountRequired": "Dòng {{lineNo}}: chưa chọn Tài khoản. Hãy chọn Tài khoản",
       "debitAccountRequired": "Dòng {{lineNo}}: chưa chọn Tài khoản Nợ. Hãy chọn Tài khoản Nợ",
       "creditAccountRequired": "Dòng {{lineNo}}: chưa chọn Tài khoản Có. Hãy chọn Tài khoản Có",
-      "foreignAmountRequired": "Dòng {{lineNo}}: chưa nhập Số nguyên tệ. Hãy nhập Số nguyên tệ",
-      "lineRateRequired": "Dòng {{lineNo}}: chưa nhập Tỷ giá. Hãy nhập Tỷ giá",
+      "dueDateUnsure": "Dòng {{lineNo}}: chưa lấy được số ngày được nợ của đối tác để tính lại hạn thanh toán. Hãy nhập hạn thanh toán hoặc bấm Thử lại",
+      "dueDatePartnerGone": "Dòng {{lineNo}}: đối tác trước đó đã bị xóa nên không tính lại được hạn thanh toán. Hãy nhập hạn thanh toán",
       "ofLine": "Dòng {{lineNo}}: {{sentence}}"
     },
     "issue": {
       "PERIOD_NOT_OPEN": "Kỳ {{period}} đã khóa. Hãy chọn ngày hạch toán thuộc kỳ đang mở",
       "PERIOD_NOT_FOUND": "Ngày {{date}} chưa thuộc kỳ kế toán nào. Hãy chọn ngày khác hoặc nhờ kế toán trưởng khai báo kỳ",
+      "POSTING_DATE_OUTSIDE_PERIOD": "Ngày hạch toán phải thuộc kỳ {{period}}. Hãy chọn ngày từ {{from}} đến {{to}}",
       "ENTRY_UNBALANCED": "Tổng Nợ và tổng Có chưa bằng nhau, lệch {{difference}}. Hãy sửa số tiền các dòng",
       "LINE_AMOUNT_INVALID": "Dòng {{lineNo}} chưa đúng. Hãy nhập một bên Nợ hoặc Có, số tiền lớn hơn 0",
       "DOCUMENT_NUMBER_DUPLICATE": "Số chứng từ {{number}} đã được dùng trong chu kỳ đánh số {{cycle}}. Hãy dùng số khác",
       "DOCUMENT_NUMBER_EXCEEDS_SEQUENCE": "Số {{number}} trùng dạng dãy số tự động và lớn hơn số đã cấp gần nhất {{lastIssuedNumber}}. Hãy dùng số khác hoặc để hệ thống cấp số",
       "noIssuedNumber": "chưa có",
-      "LINE_ACCOUNT_MANUAL_BLOCKED": "Tài khoản {{accountCode}} ở dòng {{lineNo}} đang ở mức kiểm soát Chặn, không nhận bút toán lập tay. Hãy chọn tài khoản khác",
+      "LINE_ACCOUNT_MANUAL_BLOCKED": "Tài khoản {{accountCode}} ở mức Chặn, không lập tay được. Hãy chọn tài khoản khác",
       "LINE_PARTY_REQUIRED": "Dòng {{lineNo}}: tài khoản {{accountCode}} bắt buộc có đối tượng. Hãy chọn đối tượng",
       "LINE_FUND_SOURCE_REQUIRED": "Dòng {{lineNo}}: tài khoản {{accountCode}} bắt buộc có nguồn tiền. Hãy chọn nguồn tiền",
       "dimension": {
@@ -182,42 +199,49 @@
         "EXPENSE_ITEM": "Dòng {{lineNo}}: tài khoản {{accountCode}} bắt buộc có hạng mục chi phí. Hãy chọn hạng mục chi phí",
         "EMPLOYEE": "Dòng {{lineNo}}: tài khoản {{accountCode}} bắt buộc có nhân viên. Hãy chọn nhân viên",
         "PROJECT": "Dòng {{lineNo}}: tài khoản {{accountCode}} bắt buộc có dự án. Hãy chọn dự án",
-        "PROJECT_ITEM": "Dòng {{lineNo}}: tài khoản {{accountCode}} bắt buộc có hạng mục dự án. Hãy chọn hạng mục dự án",
-        "FOREIGN_AMOUNT": "Dòng {{lineNo}}: tài khoản {{accountCode}} theo dõi nguyên tệ. Hãy nhập số nguyên tệ",
-        "LINE_RATE": "Dòng {{lineNo}}: tài khoản {{accountCode}} theo dõi nguyên tệ. Hãy nhập tỷ giá của dòng",
+        "PROJECT_ITEM": "Dòng {{lineNo}}: tài khoản {{accountCode}} bắt buộc có hạng mục con. Hãy chọn hạng mục con",
+        "FOREIGN_AMOUNT": "Dòng {{lineNo}}: tài khoản {{accountCode}} bắt buộc có số nguyên tệ lớn hơn 0. Hãy nhập số nguyên tệ",
         "RATE_TYPE": "Dòng {{lineNo}}: tài khoản {{accountCode}} theo dõi nguyên tệ. Hãy chọn loại tỷ giá"
       },
-      "LINE_EMPLOYEE_NOT_IN_COMPANY": "Nhân viên không thuộc công ty này. Hãy chọn nhân viên của công ty {{company}}",
+      "LINE_EMPLOYEE_NOT_IN_COMPANY": "Nhân viên không thuộc pháp nhân này. Hãy chọn nhân viên của pháp nhân {{company}}",
       "PROJECT_WITHOUT_CUSTOMER": "Hạng mục Chi phí cho dự án chỉ dùng cho dự án có khách hàng. Hãy chọn dự án có khách hàng hoặc đổi hạng mục",
-      "LINE_DUE_DATE_BEFORE_DOCUMENT_DATE": "Hạn thanh toán {{dueDate}} ở dòng {{lineNo}} trước ngày chứng từ {{documentDate}}. Hãy chọn hạn thanh toán từ ngày chứng từ trở đi",
-      "DOCUMENT_INFO_MISSING": "Chưa nhập {{fields}}. Hãy nhập đủ thông tin chứng từ",
-      "DOCUMENT_SEQUENCE_CLOSED": "Dãy số tự động của {{documentType}} đã đóng vì kỳ {{period}} đã khóa. Hãy tự nhập số chứng từ",
-      "LINE_ACCOUNT_NOT_POSTABLE": "Tài khoản {{accountCode}} ở dòng {{lineNo}} không nhận bút toán. Hãy chọn tài khoản khác",
-      "LINE_REFERENCE_INACTIVE": "Dòng {{lineNo}}: {{item}} đã ngừng sử dụng. Hãy chọn {{item}} khác",
+      "LINE_DUE_DATE_BEFORE_DOCUMENT_DATE": "Dòng {{lineNo}}: hạn thanh toán phải từ ngày chứng từ trở đi. Hãy sửa hạn thanh toán",
+      "DOCUMENT_INFO_MISSING": "Bút toán chưa có đủ loại chứng từ, số chứng từ và ngày chứng từ. Hãy nhập đủ rồi ghi sổ",
+      "DOCUMENT_INFO_MISSING_AMENDED": "Bút toán chưa có đủ loại chứng từ, số chứng từ và ngày chứng từ. Hãy nhập đủ rồi bấm Lưu",
+      "DOCUMENT_SEQUENCE_CLOSED": "Dãy số {{documentType}} {{cycle}} đã đóng vì kỳ {{period}} đã khóa. Hãy sửa ngày chứng từ, gõ số của chứng từ hoặc mở lại kỳ {{period}}",
+      "LINE_ACCOUNT_NOT_POSTABLE": "Dòng {{lineNo}}: tài khoản {{accountCode}} không dùng được. Hãy chọn tài khoản chi tiết nhất đang dùng",
+      "LINE_ACCOUNT_NOT_POSTABLE_SUBSTITUTE": "Dòng {{lineNo}}: tài khoản {{accountCode}} không dùng được. Hãy chọn tài khoản chi tiết nhất đang dùng, như {{substitute}}",
+      "LINE_REFERENCE_INACTIVE": "Dòng {{lineNo}}: {{item}} {{reference}} không dùng được. Hãy chọn {{item}} đang dùng",
+      "LINE_FUND_SOURCE_OTHER_ACCOUNT": "Dòng {{lineNo}}: nguồn tiền {{reference}} không gắn với tài khoản {{accountCode}}. Hãy chọn nguồn tiền của tài khoản {{accountCode}}",
+      "entryReference": {
+        "documentTypeId": "Loại chứng từ {{reference}} không dùng được. Hãy chọn loại chứng từ đang dùng",
+        "currencyCode": "Loại tiền {{reference}} không dùng được. Hãy chọn loại tiền đang dùng"
+      },
       "item": {
         "partnerId": "đối tác",
-        "employeeId": "nhân viên",
         "departmentId": "phòng ban",
         "expenseItemId": "hạng mục chi phí",
+        "projectId": "dự án",
+        "projectItemId": "hạng mục con",
         "fundSourceId": "nguồn tiền",
-        "documentTypeId": "loại chứng từ",
-        "documentNumber": "số chứng từ",
-        "documentDate": "ngày chứng từ"
+        "accountId": "tài khoản",
+        "employeeId": "nhân viên"
       },
       "DOCUMENT_NUMBER_DUPLICATE_ANY": "Số chứng từ {{number}} đã được dùng. Hãy dùng số khác",
       "cycleYear": "năm {{year}}",
       "cycleMonth": "tháng {{month}}",
-      "REVERSAL_ORIGINAL_NOT_POSTED": "Bút toán gốc {{entryNumber}} không còn ở trạng thái Đã ghi sổ. Hãy xóa bút toán điều chỉnh này",
-      "LINE_RATE_TYPE_WRONG_SIDE": "Dòng {{lineNo}}: loại tỷ giá Ghi sổ chỉ dùng cho bên Có tài khoản tiền, Có phải thu, Nợ phải trả. Hãy chọn loại Thực tế",
-      "LINE_RATE_TYPE_WRONG_SIDE_ADVANCE": "Dòng {{lineNo}}: loại tỷ giá Ứng trước chỉ dùng cho dòng doanh thu, chi phí, tài sản đã ứng trước tiền. Hãy chọn loại Thực tế",
-      "LINE_RATE_TYPE_WRONG_SIDE_OTHER": "Dòng {{lineNo}}: loại tỷ giá này không dùng được ở bên này của dòng. Hãy chọn loại Thực tế",
-      "PAIR_INVALID": "Dòng {{lineNo}}: mỗi cặp cần một tài khoản Nợ, một tài khoản Có và một số tiền lớn hơn 0"
+      "LINE_DONG_MISSING": "Dòng {{lineNo}}: tài khoản {{accountCode}} có {{amount}} {{currency}} mà chưa có số tiền Việt, chưa tính được tỷ giá. Hãy nhập số tiền Việt",
+      "LINE_FOREIGN_CASH_IN_DONG": "Dòng {{lineNo}}: tài khoản {{accountCode}} chỉ dùng với loại tiền ngoại tệ mà bút toán đang có loại tiền VND. Hãy đổi loại tiền của bút toán sang ngoại tệ",
+      "PAIR_INVALID": "Dòng {{lineNo}}: mỗi cặp cần một tài khoản Nợ, một tài khoản Có và một số tiền lớn hơn 0",
+      "LINE_AMOUNT_TOO_LONG": "{{field}} là số nguyên đồng, tối đa {{max}} chữ số. Hãy nhập lại",
+      "LINE_FOREIGN_AMOUNT_TOO_LONG": "Số tiền nguyên tệ tối đa {{max}} chữ số phần nguyên. Hãy nhập lại"
     },
     "mode": {
       "label": "Kiểu nhập",
       "LINE": "Từng dòng",
       "PAIR": "Cặp Nợ Có",
-      "locked": "Chỉ đổi được khi bảng dòng còn trống"
+      "locked": "Chỉ đổi được khi bảng dòng còn trống",
+      "foreign": "Loại tiền ngoại tệ chỉ nhập được kiểu Từng dòng"
     },
     "pairs": {
       "debitAccount": "Tài khoản Nợ",
@@ -241,15 +265,12 @@
       "applyOne": "Dùng gợi ý {{index}}: {{source}}"
     },
     "editTitle": "Sửa bút toán nháp",
-    "reversal": {
-      "basisRequired": "Chưa nhập Căn cứ quy định. Hãy nhập Căn cứ quy định",
-      "filesRequired": "Bạn chưa đính kèm tệp căn cứ. Hãy chọn tệp rồi lưu lại"
-    },
     "notEditable": {
       "title": "Không sửa được bút toán này",
       "body": "Bút toán không còn là nháp, hoặc bạn không có quyền sửa nháp này.",
       "back": "Mở bút toán",
-      "posted": "Bút toán đã được ghi sổ với số {{entryNumber}}. Mở bút toán để xem."
+      "posted": "Bút toán đã được ghi sổ với số {{entryNumber}}. Mở bút toán để xem.",
+      "reversal": "Đây là bút toán đảo Nháp lập từ trước, chỉ xem và xóa được. Mở bút toán để xóa rồi ghi đảo lại bút toán gốc."
     },
     "foreign": {
       "lineDetail": "Chi tiết dòng",
@@ -259,10 +280,10 @@
       "cashFlow": "Chỉ tiêu lưu chuyển tiền",
       "unclassified": "Chưa phân loại",
       "detailTitle": "Chi tiết dòng {{lineNo}}",
-      "note": "Dòng ngoại tệ: số tiền đồng = số nguyên tệ × tỷ giá của dòng, làm tròn tới đồng, tự tính lại khi đổi một trong hai, không gõ đè. Dòng không theo dõi nguyên tệ gõ thẳng số đồng.",
-      "switchSide": "Chuyển dòng {{lineNo}} sang cột {{column}}",
-      "bookRateFailed": "Chưa lấy được tỷ giá Ghi sổ của dòng {{lineNo}}. Hãy nhập tỷ giá hoặc thử lại",
-      "bookRateNone": "Nguồn tiền của dòng {{lineNo}} chưa có số dư ngoại tệ nên chưa có tỷ giá Ghi sổ. Hãy nhập tỷ giá",
+      "overBalance": "Dòng {{lineNo}}: nguồn tiền {{fundSource}} chỉ còn {{balance}} {{currency}}, dòng này chi {{amount}} {{currency}}. Hãy kiểm lại số nguyên tệ",
+      "balance": "Nguồn tiền {{fundSource}} còn {{foreignBalance}} {{currency}} và {{dong}}",
+      "balanceReading": "Đang lấy số dư và tỷ giá Ghi sổ của nguồn tiền {{fundSource}}…",
+      "balanceFailed": "Chưa lấy được số dư và tỷ giá Ghi sổ của nguồn tiền {{fundSource}}. Hãy nhập số tiền Việt hoặc bấm Thử lại",
       "rateTypes": {
         "ACTUAL": "Thực tế",
         "BOOK": "Ghi sổ",
@@ -273,9 +294,10 @@
         "partner": "Đối tác: {{value}}",
         "department": "Phòng ban: {{value}}",
         "expenseItem": "Hạng mục chi phí: {{value}}",
+        "project": "Dự án: {{value}}",
+        "projectItem": "Hạng mục con: {{value}}",
         "fundSource": "Nguồn tiền: {{value}}"
       },
-      "mode": "Kiểu nhập: Từng dòng · loại tiền {{currency}}",
       "cashFlowNote": "Hệ thống điền chỉ tiêu theo bảng ánh xạ khi dòng đủ tài khoản và tài khoản đối ứng. Chưa khớp thì hiện Chưa phân loại màu vàng, vẫn ghi sổ được."
     }
   },
@@ -304,7 +326,7 @@
       "refusedListTitle": "Chưa ghi sổ được bút toán. Sửa các lỗi sau rồi ghi sổ lại:",
       "notDraftTitle": "Không ghi sổ lại được",
       "notDraft": "Bút toán đã được ghi sổ. Hãy tải lại trang để xem.",
-      "chiefAccountantMissing": "Công ty chưa khai kế toán trưởng. Hãy nhờ quản trị viên khai kế toán trưởng ở phần Công ty.",
+      "chiefAccountantMissing": "{{company}} chưa khai báo kế toán trưởng. Hãy nhờ quản trị viên tại Hoàn Long khai báo ở màn hình Khai báo pháp nhân rồi ghi sổ",
       "failed": "Có lỗi khi ghi sổ, bút toán vẫn ở Nháp và số dư không đổi. Hãy thử lại sau ít phút.",
       "reassigned": "Số chứng từ là {{assignedNumber}}, khác số dự kiến {{expectedNumber}} vì số đó đã được cấp cho bút toán khác",
       "postedReassigned": "Đã ghi sổ bút toán {{entryNumber}}. Số chứng từ là {{assignedNumber}}, khác số dự kiến {{expectedNumber}} vì số đó đã được cấp cho bút toán khác",

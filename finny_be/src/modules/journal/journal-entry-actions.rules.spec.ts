@@ -91,6 +91,12 @@ describe('composeAllowedActions (UC 4.7)', () => {
     ).toEqual([Print, Reverse]);
   });
 
+  it('only deletes the draft of a reversal, left from before they were posted at once', () => {
+    expect(composeAllowedActions(check({ kind: EJournalEntryKind.Reversal }))).toEqual([
+      DeleteDraft,
+    ]);
+  });
+
   it('neither amends, cancels nor reverses a reversal', () => {
     expect(
       composeAllowedActions(
@@ -118,17 +124,19 @@ describe('composeAllowedActions (UC 4.7)', () => {
     );
   });
 
-  it('neither amends nor reverses an entry already reversed, and redoes it', () => {
-    expect(
-      composeAllowedActions(
-        check({ status: EJournalEntryStatus.Reversed, hasCashFlowLines: true }),
-      ),
-    ).toEqual([
+  it('neither amends, cancels nor reverses an entry already reversed, and redoes it (BA-Q-100)', () => {
+    const reversed = { status: EJournalEntryStatus.Reversed, hasCashFlowLines: true };
+    expect(composeAllowedActions(check(reversed))).toEqual([
       Print,
       Duplicate,
       Redo,
       EJournalEntryAction.Attach,
       EJournalEntryAction.EditCashFlow,
+    ]);
+    expect(composeAllowedActions(check({ ...reversed, periodIsLocked: true }))).toEqual([
+      Print,
+      Duplicate,
+      Redo,
     ]);
   });
 });

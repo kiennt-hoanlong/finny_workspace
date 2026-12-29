@@ -98,7 +98,6 @@ describe('Fund sources: a stop and a correction of the books at once (e2e)', () 
     documentDate: '2025-07-15',
     description: 'Chuyển khoản lương',
     currencyCode: 'VND',
-    exchangeRate: '1',
     templateId: null,
     inputMode: EJournalEntryInputMode.Line,
     lines,

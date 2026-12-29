@@ -1,5 +1,6 @@
 import { useState } from 'react';
 
+import { sumDong } from '@finny/shared';
 import { useTranslation } from 'react-i18next';
 
 import {
@@ -11,7 +12,6 @@ import {
   GridHead,
   GridHeaderCell,
   GridRow,
-  sumBy,
 } from '@mindra-ui';
 
 import { POSTING_ACCOUNT_FILTER, useAccountOptions } from '../pickers';
@@ -19,9 +19,11 @@ import { DetailPanel } from './detail-panel';
 import styles from './entry-lines.module.css';
 import { EntryPairRow } from './entry-pair-row';
 import { getLineUsage, getPanelBoxes } from './line-usage';
+import { showRowDetail } from './show-on-screen';
 
 import type { TEntryPairsApi } from './use-entry-pairs';
 import type { ILineCatalogs } from './use-line-catalogs';
+import type { TLinePartnersApi } from './use-line-partners';
 
 /** Columns of the table, the one of the row actions included. */
 const COLUMN_COUNT = 10;
@@ -41,16 +43,17 @@ const HEADERS = [
 
 interface IPairModeGridProps {
   pairs: TEntryPairsApi;
+  partners: TLinePartnersApi;
   catalogs: ILineCatalogs;
   invalidRows: number[];
 }
 
 /** The table of "Cặp Nợ Có" (Figma 739:93758), each row opening the details of its two sides. */
-export const PairModeGrid = ({ pairs, catalogs, invalidRows }: IPairModeGridProps) => {
+export const PairModeGrid = ({ pairs, partners, catalogs, invalidRows }: IPairModeGridProps) => {
   const { t } = useTranslation('journal');
   const { findAccount } = useAccountOptions(POSTING_ACCOUNT_FILTER);
   const [openKey, setOpenKey] = useState<string | null>(null);
-  const total = sumBy(pairs.values, (pair) => pair.amount ?? 0);
+  const total = sumDong(pairs.values.map((pair) => pair.amount ?? 0));
   const totalText = formatVnNumber(total, 0);
 
   return (
@@ -70,8 +73,12 @@ export const PairModeGrid = ({ pairs, catalogs, invalidRows }: IPairModeGridProp
         {pairs.values.flatMap((pair, index) => {
           const key = pairs.keys[index] ?? String(index);
           const isDetailOpen = openKey === key;
-          const debitUsage = getLineUsage(findAccount(pair.debitAccount?.id ?? null));
-          const creditUsage = getLineUsage(findAccount(pair.creditAccount?.id ?? null));
+          const accounts = {
+            debit: findAccount(pair.debitAccount?.id ?? null),
+            credit: findAccount(pair.creditAccount?.id ?? null),
+          };
+          const debitUsage = getLineUsage(accounts.debit);
+          const creditUsage = getLineUsage(accounts.credit);
           const row = (
             <EntryPairRow
               key={key}
@@ -91,16 +98,19 @@ export const PairModeGrid = ({ pairs, catalogs, invalidRows }: IPairModeGridProp
             row,
             <GridRow key={`${key}-detail`}>
               <GridCell colSpan={COLUMN_COUNT}>
-                <div className={styles.sides}>
+                <div ref={showRowDetail} className={styles.sides}>
                   {(['debit', 'credit'] as const).map((side) => (
                     <DetailPanel
                       key={side}
+                      account={accounts[side]}
                       boxes={getPanelBoxes(side, debitUsage, creditUsage)}
                       catalogs={catalogs}
                       onChange={(patch) => pairs.changeSide(index, side, patch)}
-                      onPartnerChange={(partner) => pairs.changePartner(index, side, partner)}
                       title={t(`entryForm.pairs.${side}Detail`)}
                       values={pair[side]}
+                      partnerBox={partners.getBox(accounts[side], (partner) =>
+                        pairs.changePartner(index, side, partner),
+                      )}
                     />
                   ))}
                 </div>

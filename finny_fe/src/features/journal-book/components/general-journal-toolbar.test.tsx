@@ -86,6 +86,73 @@ describe('GeneralJournalToolbar', () => {
     renderToolbar();
 
     expect(await screen.findByRole('searchbox')).toBeInTheDocument();
-    await waitFor(() => expect(screen.queryByRole('combobox')).not.toBeInTheDocument());
+    await waitFor(() =>
+      expect(screen.queryByRole('combobox', { name: 'Khoảng thời gian' })).not.toBeInTheDocument(),
+    );
+    expect(screen.getByRole('combobox', { name: 'Version' })).toBeInTheDocument();
+  });
+});
+
+describe('"Version" above the journal (UC 4.7 bước 14, UC 4.18 bước 1)', () => {
+  const findVersion = () => screen.findByRole('combobox', { name: 'Version' });
+
+  it('opens on the original, without the filters of the MISA version (S4)', async () => {
+    renderToolbar();
+
+    expect(await findVersion()).toHaveTextContent('Version gốc');
+    expect(screen.queryByRole('button', { name: /Bộ lọc khác/ })).not.toBeInTheDocument();
+  });
+
+  it('writes the version chosen, keeps the other filters, and goes back to page 1', async () => {
+    const { lastUrl } = renderToolbar('?period=ap-2026-12&q=thuê&missingAttachment=true&page=3');
+
+    await userEvent.click(await findVersion());
+    await userEvent.click(screen.getByRole('option', { name: 'Version MISA' }));
+
+    expect(lastUrl()).toBe('?period=ap-2026-12&q=thuê&missingAttachment=true&version=MISA');
+    expect(screen.getByRole('button', { name: 'Bộ lọc khác' })).toBeInTheDocument();
+  });
+
+  it('drops the filters only the MISA version has once back to the original', async () => {
+    const { lastUrl } = renderToolbar('?version=MISA&misaState=OPEN&misaLabel=EDITED&page=2');
+
+    await userEvent.click(await findVersion());
+    await userEvent.click(screen.getByRole('option', { name: 'Version gốc' }));
+
+    expect(lastUrl()).toBe('');
+    expect(screen.queryByRole('button', { name: /Bộ lọc khác/ })).not.toBeInTheDocument();
+  });
+
+  it('filters by the state and by a label, counts them on the button, and goes back to page 1', async () => {
+    const { lastUrl } = renderToolbar('?version=MISA&page=2');
+
+    await userEvent.click(screen.getByRole('button', { name: 'Bộ lọc khác' }));
+    await userEvent.click(screen.getByRole('combobox', { name: 'Trạng thái' }));
+    await userEvent.click(screen.getByRole('option', { name: 'Chưa chốt' }));
+    expect(lastUrl()).toBe('?version=MISA&misaState=OPEN');
+    expect(screen.getByRole('button', { name: 'Bộ lọc khác (1)' })).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole('combobox', { name: 'Nhãn' }));
+    expect(screen.getAllByRole('option').map((option) => option.textContent)).toEqual([
+      'Tất cả',
+      'Đã sửa khác version gốc',
+      'Để lại, chưa chốt',
+      'Version gốc đã đổi, kiểm lại',
+      'Cần xuất lại',
+    ]);
+    await userEvent.click(screen.getByRole('option', { name: 'Version gốc đã đổi, kiểm lại' }));
+    expect(lastUrl()).toBe('?version=MISA&misaState=OPEN&misaLabel=ORIGINAL_CHANGED');
+    expect(screen.getByRole('button', { name: 'Bộ lọc khác (2)' })).toBeInTheDocument();
+  });
+
+  it('takes a filter off with "Tất cả"', async () => {
+    const { lastUrl } = renderToolbar('?version=MISA&misaState=CLOSED');
+
+    await userEvent.click(screen.getByRole('button', { name: 'Bộ lọc khác (1)' }));
+    await userEvent.click(screen.getByRole('combobox', { name: 'Trạng thái' }));
+    await userEvent.click(screen.getByRole('option', { name: 'Tất cả' }));
+
+    expect(lastUrl()).toBe('?version=MISA');
+    expect(screen.getByRole('button', { name: 'Bộ lọc khác' })).toBeInTheDocument();
   });
 });
