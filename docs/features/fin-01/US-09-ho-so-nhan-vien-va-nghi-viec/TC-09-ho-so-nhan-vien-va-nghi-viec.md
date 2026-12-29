@@ -1,4 +1,4 @@
-Last run: 2026-12-29 (H126, E126, E128 của TASK-1288 ô 28); 2026-12-29 (H140 đến H144, E140 đến E146, R140 của TASK-1472, 1473, 1474, 1478, 1479); 2026-12-29 (H124, E125, sửa R48 của TASK-1471); 2026-12-29 (R124 của TASK-1469); 2026-12-29 (H122, H123, H125, E123, E124, R122, R123, chạy lại H77 của TASK-1470, TASK-1477); 2026-12-29 (H101 đến H109, E100 đến E112, R100 đến R109 của TASK-1460 đến TASK-1467); 2026-12-29 (H89, H90, E87, R88 của TASK-1458; E88 của TASK-1459); 2026-12-29 (rà soát đủ trường hợp 29/12/2026: E81, E82, E83, E84, E85, E86, R85, chạy bằng test frontend; giữ dữ liệu đang nhập 29/12/2026: case mới ở bảng coverage cùng tên, chạy bằng test frontend và trên Chrome, theo cột Kết quả). Trước đó: 2026-12-28 (rà soát 28/12/2026: ô ngày không hợp lệ, case mới R80, R81; hai người sửa cùng lúc, case mới E78). Trước đó: 2026-12-26
+Last run: 2026-12-29 (H126, E126, E128 của TASK-1288 ô 28; R126, R127, E127 của TASK-1482); 2026-12-29 (H140 đến H144, E140 đến E146, R140 của TASK-1472, 1473, 1474, 1478, 1479); 2026-12-29 (H124, E125, sửa R48 của TASK-1471); 2026-12-29 (R124 của TASK-1469); 2026-12-29 (H122, H123, H125, E123, E124, R122, R123, chạy lại H77 của TASK-1470, TASK-1477); 2026-12-29 (H101 đến H109, E100 đến E112, R100 đến R109 của TASK-1460 đến TASK-1467); 2026-12-29 (H89, H90, E87, R88 của TASK-1458; E88 của TASK-1459); 2026-12-29 (rà soát đủ trường hợp 29/12/2026: E81, E82, E83, E84, E85, E86, R85, chạy bằng test frontend; giữ dữ liệu đang nhập 29/12/2026: case mới ở bảng coverage cùng tên, chạy bằng test frontend và trên Chrome, theo cột Kết quả). Trước đó: 2026-12-28 (rà soát 28/12/2026: ô ngày không hợp lệ, case mới R80, R81; hai người sửa cùng lúc, case mới E78). Trước đó: 2026-12-26
 Last synced: 2026-12-29. Trước đó: 2026-12-28
 
 <!-- Mode: Mixed -->
@@ -31,7 +31,7 @@ Dữ liệu: lệnh cài đặt ban đầu (QT-47), Hoàn Long (HL) và Mindra (
 | Danh sách | Bảng 3.8: tìm theo mã, họ tên không dấu; lọc phòng ban, trạng thái và ba bộ lọc; sắp theo mã; rỗng; trang 50 dòng | Đủ; biên 50, 51 | H50, E30, E31, E35 |
 | Nhánh biểu đồ | #9, #10, #16, #17, #21 trong phạm vi | Đủ | Cột Nhánh |
 | Error guessing | Thẻ HTML trong dữ liệu đưa vào email | 1/1 | E33 |
-| Ngoài phạm vi | #9 opt nhắc lại 08:00 (QT-44.7); #10 opt còn tạm ứng (QT-23.3), opt đang là trưởng phòng (tin Lark); X1a | — | `out_of_scope` của story |
+| Ngoài phạm vi | #9 opt nhắc lại 08:00 (QT-44.7); #10 opt còn tạm ứng (QT-23.3), opt đang là trưởng phòng (tin Lark) | — | `out_of_scope` của story |
 | Câu hỏi mở | Không còn (câu 7, 9 đã chốt 2026-12-11; câu 8 có ở Bảng 3.8) | — | — |
 
 Coverage của phần bổ sung TASK-1359 (H52 đến H60, E36 đến E60, R38 đến R58): luồng thêm hồ sơ người đã nghỉ trước khi dùng Finny (QT-43.8). "Hồ sơ loại này" là hồ sơ thêm theo luồng đó. "Hồ sơ L" là hồ sơ NV0019 ở MDR thêm theo luồng đó: có họ tên, phòng ban đang dùng, ngày nghỉ việc 30/11/2026, không có số CCCD, không nối tài khoản. "Ba chỗ thiếu CCCD" là bộ lọc "Thiếu số CCCD" của danh sách Nhân viên, dòng "Hồ sơ thiếu số CCCD" của Rà soát quyền và dòng cần chú ý của báo cáo ngoại lệ hằng tháng. Case việc 00:00, việc 02:00 và báo cáo gọi thẳng việc với ngày giả lập như các case cũ.
@@ -234,7 +234,7 @@ Coverage của phần rà soát đủ trường hợp 29/12/2026: E81, E82, E83,
 | R23 | Đ3a | Gọi API: NS rút đề nghị vừa được duyệt | Câu Đ3a, không đổi gì | BYPASS |
 | R24 | N1a | Ghi ngày nghỉ trước ngày vào làm | Câu N1a, không lưu | PASS |
 | R25 | L1a | Gọi API: ngày làm việc lại bằng ngày nghỉ việc; khi sửa ngày làm việc lại cũng vậy | Câu L1a, không lưu | PASS |
-| R26 | X1b đến X1e | Gọi API: xóa hồ sơ vừa có tài khoản nhận lương, đề nghị, là quản lý trực tiếp và trưởng phòng | Hiện mọi câu vướng, mỗi câu một dòng theo thứ tự X1b đến X1e, không xóa; từ TASK-1288 ô 28 có thêm câu X1f vì trưởng phòng luôn nối tài khoản | PASS |
+| R26 | X1b đến X1e | Gọi API: xóa hồ sơ vừa có tài khoản nhận lương, đề nghị, là quản lý trực tiếp và trưởng phòng | Hiện mọi câu vướng, mỗi câu một dòng theo thứ tự X1b đến X1e, không xóa; từ TASK-1288 ô 28 có thêm câu X1f vì trưởng phòng luôn nối tài khoản (R127) | PASS |
 | R27 | X1b | NS bấm Xóa ở NV012 (có tài khoản nhận lương) | Màn hình báo xóa bị chặn với câu X1b, không xóa | PASS |
 | R28 | QT-21a g | Gọi API: QTV gọi xem đủ số CCCD của NV012 | Bị từ chối; dòng nhật ký Bị từ chối | PASS |
 | R29 | Ma trận hồ sơ | Gọi API trên hồ sơ Đang làm việc chưa có ngày nghỉ: sửa ngày nghỉ, hủy nghỉ việc, làm việc lại, sửa ngày nghỉ ghi nhầm, sửa ngày làm việc lại, hủy làm việc lại | Mỗi lần bị từ chối; hồ sơ không đổi, không gửi email | PASS |
@@ -820,3 +820,22 @@ Nguồn: anhdt-mindra/finny-tai-lieu-ba, docs/r0-fin-01.md, commit d195d9e ngày
 | H126 | X1f | Hồ sơ NVX1F đang nối tài khoản, không vướng gì khác. NS bấm Xóa; gửi thẳng yêu cầu xóa đã xác nhận. Lần khác: hồ sơ không nối tài khoản, bấm Xóa rồi xác nhận. Kiểm: unit test, e2e (`employee-deletion.e2e-spec.ts`), app thật | "Hồ sơ này đang nối với tài khoản người dùng. Hãy bỏ nối tài khoản trước khi xóa", không có hộp hỏi, không xóa; hồ sơ không nối thì xóa được | PASS | artifacts/H126-buoc-1-dang-noi-tai-khoan.png, artifacts/H126-buoc-2-khong-noi-thi-xoa-duoc.png, artifacts/H126-kich-thuoc-390.png |
 | E126 | X1f, QT-11a | Một người nối tài khoản, một người xóa hồ sơ đó cùng lúc. Kiểm: e2e | Nối được; lần xóa bị chặn bằng câu X1f, hồ sơ còn | PASS | |
 | E128 | X1f | Hộp hỏi xóa đang mở thì hồ sơ được nối tài khoản; NS bấm Xóa trong hộp. Kiểm: test frontend, app thật (nối bằng cách ghi thẳng vào cơ sở dữ liệu thử) | Hộp đóng, trang hiện câu X1f và đọc lại hồ sơ, không xóa | PASS | artifacts/E128-buoc-1-hop-hoi.png, artifacts/E128-buoc-2-noi-khi-hop-dang-mo.png |
+
+## Case của TASK-1482: xóa hồ sơ đã có bút toán, số dư (X1a, QT-23.2 a)
+
+Nguồn: như phần trên. Bút toán tính cả bản nháp và bút toán đã hủy, vì cơ sở dữ liệu không cho xóa hồ sơ còn được nhắc tới.
+
+| Kỹ thuật | Đối tượng | Đã phủ | Case |
+| --- | --- | --- | --- |
+| Phân vùng | Dòng bút toán, bút toán của tệp lương, số dư, dòng chênh lệch của lần đối chiếu số dư | 4/4 | R126 |
+| Bảng quyết định | Nhiều lý do cùng lúc, thứ tự X1a đến X1f | 6/6 | R127, unit test `checkDeletion` |
+| Đồng thời | Lập bút toán, nạp tệp lương xong trước khi lần xóa kết thúc | 2/2 | E127 |
+| Đồng thời | Xóa xong trước khi bút toán đang lập được lưu: bút toán không lưu, dữ liệu đúng, nhưng câu trả lời là lỗi 500 của module kế toán | 0/1 | Có từ trước, ngoài phạm vi |
+
+| ID | Nhánh | Điều kiện và thao tác | Kết quả mong đợi | Kết quả | Ảnh |
+| --- | --- | --- | --- | --- | --- |
+| R126 | X1a | Hồ sơ có một dòng bút toán; có bút toán của tệp lương; có số dư; có dòng chênh lệch số dư. NS bấm Xóa; gửi thẳng yêu cầu xóa đã xác nhận. Kiểm: e2e, app thật (bút toán đã ghi sổ) | "Nhân viên đã có bút toán, phiếu, chứng từ hoặc số dư nên không xóa được. Hãy ghi nhận nghỉ việc", không xóa, không còn lỗi 500 | PASS | artifacts/R126-buoc-1-da-co-but-toan.png |
+| R127 | X1a đến X1f | Hồ sơ vướng nhiều điều. Kiểm: unit test (đủ sáu), e2e (trừ X1c), test frontend (X1a, X1f), app thật (X1a, X1d, X1e, X1f) | Mỗi câu một dòng, đúng thứ tự X1a đến X1f, không xóa | PASS | artifacts/R127-buoc-1-moi-ly-do-mot-dong.png |
+| E127 | X1a | Một người lập bút toán (hoặc nạp tệp lương) có nhân viên, một người xóa hồ sơ đó cùng lúc. Kiểm: e2e | Bút toán lưu được; lần xóa bị chặn bằng câu X1a, hồ sơ còn | PASS | |
+
+Điểm mở, chờ BA: bút toán đã ghi sổ từng có nhân viên này, sau đó sửa thẳng sang người khác, thì chỉ còn trong lịch sử sửa; hồ sơ như vậy hiện vẫn xóa được.

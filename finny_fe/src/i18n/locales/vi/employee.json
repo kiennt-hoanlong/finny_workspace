@@ -258,6 +258,7 @@
     "HIRE_AFTER_RESIGNATION": "Ngày vào làm sau ngày nghỉ việc {{mention}}. Hãy nhập lại ngày vào làm",
     "RESIGNATION_BEFORE_HIRE": "Ngày nghỉ việc trước ngày vào làm. Hãy nhập lại ngày nghỉ việc",
     "REHIRE_NOT_AFTER_RESIGNATION": "Ngày làm việc lại không sau ngày nghỉ việc {{mention}}. Hãy nhập ngày sau ngày đó",
+    "EMPLOYEE_HAS_ENTRIES": "Nhân viên đã có bút toán, phiếu, chứng từ hoặc số dư nên không xóa được. Hãy ghi nhận nghỉ việc",
     "EMPLOYEE_HAS_PAYROLL_ACCOUNT": "Hồ sơ đã có tài khoản nhận lương nên không xóa được. Hãy ghi nhận nghỉ việc",
     "EMPLOYEE_HAS_PAYROLL_REQUESTS": "Hồ sơ đã có đề nghị đổi tài khoản nhận lương nên không xóa được. Hãy ghi nhận nghỉ việc",
     "EMPLOYEE_IS_MANAGER": "Hồ sơ này đang là quản lý trực tiếp của {{mention}}. Hãy đổi quản lý trực tiếp của các hồ sơ đó trước",

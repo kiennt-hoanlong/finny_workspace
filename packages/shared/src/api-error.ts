@@ -283,6 +283,8 @@ export const EApiErrorCode = {
   HireAfterResignation: 'HIRE_AFTER_RESIGNATION',
   /** L1a: the return date is not after the resignation date. `mentions`: that date. */
   RehireNotAfterResignation: 'REHIRE_NOT_AFTER_RESIGNATION',
+  /** X1a: an entry, a balance or a payroll import names the record. */
+  EmployeeHasEntries: 'EMPLOYEE_HAS_ENTRIES',
   /** X1b: the record has a payroll account. */
   EmployeeHasPayrollAccount: 'EMPLOYEE_HAS_PAYROLL_ACCOUNT',
   /** X1c: the record has had a payroll request, in any state. */

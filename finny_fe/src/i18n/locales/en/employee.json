@@ -258,6 +258,7 @@
     "HIRE_AFTER_RESIGNATION": "The hire date is after the resignation date {{mention}}. Enter the hire date again",
     "RESIGNATION_BEFORE_HIRE": "The resignation date is before the hire date. Enter it again",
     "REHIRE_NOT_AFTER_RESIGNATION": "The rehire date is not after the resignation date {{mention}}. Enter a later date",
+    "EMPLOYEE_HAS_ENTRIES": "This employee already has entries, vouchers, documents or a balance, so the record cannot be deleted. Record a resignation instead",
     "EMPLOYEE_HAS_PAYROLL_ACCOUNT": "The record has a payroll account, so it cannot be deleted. Record a resignation",
     "EMPLOYEE_HAS_PAYROLL_REQUESTS": "The record has payroll account requests, so it cannot be deleted. Record a resignation",
     "EMPLOYEE_IS_MANAGER": "This record manages {{mention}}. Change their manager first",

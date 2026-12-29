@@ -635,6 +635,34 @@ describe('employee pages (FIN-01 UC 4.8)', () => {
     ).toBeInTheDocument();
   });
 
+  it('gives each reason a line of its own, in the order of the answer (R26, H126, R126)', async () => {
+    server.use(
+      http.delete('*/api/backend/employees/:id', () =>
+        HttpResponse.json(
+          {
+            code: EApiErrorCode.FieldsRejected,
+            fieldErrors: [
+              { field: 'employee', code: EApiErrorCode.EmployeeHasEntries, mentions: [] },
+              { field: 'employee', code: EApiErrorCode.EmployeeIsLinked, mentions: [] },
+            ],
+          },
+          { status: 400 },
+        ),
+      ),
+    );
+    renderApp(RECORD);
+
+    await press('Xóa');
+
+    const entries = await screen.findByText(
+      'Nhân viên đã có bút toán, phiếu, chứng từ hoặc số dư nên không xóa được. Hãy ghi nhận nghỉ việc',
+    );
+    const linked = screen.getByText(
+      'Hồ sơ này đang nối với tài khoản người dùng. Hãy bỏ nối tài khoản trước khi xóa',
+    );
+    expect(entries.compareDocumentPosition(linked)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+  });
+
   it('closes the question and gives the reasons when the record is linked meanwhile (E128)', async () => {
     server.use(
       http.delete('*/api/backend/employees/:id', ({ request }) =>

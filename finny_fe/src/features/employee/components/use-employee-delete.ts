@@ -7,7 +7,7 @@ import { readFieldMessages, readWarning } from '../format';
 import { useDeleteEmployeeMutation } from '../hooks';
 
 /**
- * The delete flow (QT-23.2): the backend answers every reason the record cannot go (X1b to X1f),
+ * The delete flow (QT-23.2): the backend answers every reason the record cannot go (X1a to X1f),
  * shown above the page as Figma 739:102867 draws it; otherwise the question of X1, then the delete.
  */
 export const useEmployeeDelete = (

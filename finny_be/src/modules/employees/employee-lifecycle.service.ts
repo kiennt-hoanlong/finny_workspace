@@ -44,7 +44,7 @@ import { composeClearedMark } from './prior-leaver.rules';
 import { findResignationImpact } from './resignation-impact';
 
 /** The columns pointing at a record that a concurrent write may fill while it is deleted. */
-const REFERENCES = ['employeeId', 'managerId'] as const;
+const REFERENCES = ['employeeId', 'payrollEmployeeId', 'managerId'] as const;
 
 const RECORD_SELECT = {
   id: true,
@@ -277,7 +277,7 @@ export class EmployeeLifecycleService {
   }
 
   /**
-   * The delete flow (QT-23.2): every reason it cannot go at once (X1b to X1f); otherwise the
+   * The delete flow (QT-23.2): every reason it cannot go at once (X1a to X1f); otherwise the
    * question of X1 first, then the delete.
    */
   async remove(
@@ -291,8 +291,8 @@ export class EmployeeLifecycleService {
     try {
       await this.deleteRecord(companyId, id, acknowledged, audit);
     } catch (error) {
-      // A request or a manager link written at the same moment makes the delete fail on its foreign
-      // key. Read again: the checks now see it and refuse with X1b to X1e.
+      // An entry, a request or a manager link written at the same moment makes the delete fail on
+      // its foreign key. Read again: the checks now see it and refuse with X1a to X1e.
       if (!REFERENCES.some((field) => isForeignKeyViolation(error, field))) {
         throw error;
       }
@@ -308,7 +308,8 @@ export class EmployeeLifecycleService {
   ): Promise<void> {
     await this.prisma.serializable(async (tx) => {
       const record = await this.findRecord(tx, companyId, id, audit);
-      const [requests, managed, headed] = await Promise.all([
+      const [hasEntries, requests, managed, headed] = await Promise.all([
+        this.hasEntries(tx, companyId, id),
         tx.payrollAccountRequest.count({ where: { employeeId: id } }),
         tx.employee.findMany({
           where: { managerId: id },
@@ -324,6 +325,7 @@ export class EmployeeLifecycleService {
           : Promise.resolve([]),
       ]);
       const errors = checkDeletion({
+        hasEntries,
         hasPayrollAccount: record.bankAccountNo !== null,
         hasPayrollRequests: requests > 0,
         managedCodes: managed.map(({ code }) => code),
@@ -365,6 +367,28 @@ export class EmployeeLifecycleService {
     if (warning) {
       throw employeeRefusal.warning(warning.code, warning.mentions, warning.details);
     }
+  }
+
+  /**
+   * X1a: whether the books name the record, by the relations of the record itself. Every one of them
+   * has a foreign key that refuses the delete.
+   */
+  private async hasEntries(
+    tx: Prisma.TransactionClient,
+    companyId: string,
+    id: string,
+  ): Promise<boolean> {
+    const first = { where: { companyId }, take: 1, select: { id: true } } as const;
+    const uses = await tx.employee.findUniqueOrThrow({
+      where: { id },
+      select: {
+        journalEntryLines: first,
+        payrollJournalEntries: first,
+        accountPartyBalances: first,
+        balanceDiscrepancies: first,
+      },
+    });
+    return Object.values(uses).some((rows) => rows.length > 0);
   }
 
   /** R29 to R32: the step fits the record's state now, or nothing changes. */

@@ -177,6 +177,8 @@ export const checkLinkChange = (state: ILinkState): IApiFieldError | null => {
 };
 
 export interface IDeletionFacts {
+  /** An entry, drafts and cancelled ones included, a payroll import or a balance names it. */
+  hasEntries: boolean;
   hasPayrollAccount: boolean;
   hasPayrollRequests: boolean;
   /** Codes of the records it is the manager of. */
@@ -187,11 +189,9 @@ export interface IDeletionFacts {
   isLinked: boolean;
 }
 
-/**
- * X1b to X1f (QT-23.2): every reason the record cannot go, in that order. X1a (entries, vouchers,
- * balances) waits for the accounting modules.
- */
+/** X1a to X1f (QT-23.2): every reason the record cannot go, in that order. */
 export const checkDeletion = (facts: IDeletionFacts): IApiFieldError[] => [
+  ...(facts.hasEntries ? [fieldError('employee', EApiErrorCode.EmployeeHasEntries)] : []),
   ...(facts.hasPayrollAccount
     ? [fieldError('employee', EApiErrorCode.EmployeeHasPayrollAccount)]
     : []),

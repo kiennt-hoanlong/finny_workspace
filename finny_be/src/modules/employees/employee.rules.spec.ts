@@ -254,8 +254,9 @@ describe('checkLinkChange (5i, QT-43.7)', () => {
   });
 });
 
-describe('checkDeletion (X1b to X1f, QT-23.2)', () => {
+describe('checkDeletion (X1a to X1f, QT-23.2)', () => {
   const unused = {
+    hasEntries: false,
     hasPayrollAccount: false,
     hasPayrollRequests: false,
     managedCodes: [],
@@ -267,8 +268,9 @@ describe('checkDeletion (X1b to X1f, QT-23.2)', () => {
     expect(checkDeletion(unused)).toEqual([]);
   });
 
-  it('lists every reason at once, in the order X1b to X1f (R26)', () => {
+  it('lists every reason at once, in the order X1a to X1f (R26, R127)', () => {
     const errors = checkDeletion({
+      hasEntries: true,
       hasPayrollAccount: true,
       hasPayrollRequests: true,
       managedCodes: ['NV012', 'NV013'],
@@ -277,6 +279,7 @@ describe('checkDeletion (X1b to X1f, QT-23.2)', () => {
     });
 
     expect(errors.map(({ code, mentions }) => [code, mentions])).toEqual([
+      [EApiErrorCode.EmployeeHasEntries, []],
       [EApiErrorCode.EmployeeHasPayrollAccount, []],
       [EApiErrorCode.EmployeeHasPayrollRequests, []],
       [EApiErrorCode.EmployeeIsManager, ['NV012', 'NV013']],
