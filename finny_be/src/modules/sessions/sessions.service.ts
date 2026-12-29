@@ -206,6 +206,25 @@ export class SessionsService {
   }
 
   /**
+   * FIN-04 "Phiên mở qua tài khoản Lark cũ": ends the sessions of a user that were opened with
+   * this Lark account as the one that had Finny open, however the person signed in. The session
+   * that is making the change stays. A session opened in a browser has no Lark account and stays.
+   */
+  async endOpenedThroughLark(
+    client: Prisma.TransactionClient,
+    userId: string,
+    larkOpenId: string,
+    keptSessionId: string | null,
+    end: ISessionEnd,
+  ): Promise<number> {
+    return this.endWhere(
+      client,
+      { userId, larkOpenId, ...(keptSessionId === null ? {} : { id: { not: keptSessionId } }) },
+      end,
+    );
+  }
+
+  /**
    * QT-49a b: removes the sessions that ended before `before`. A session ends when it is ended or
    * twelve hours after the login, whichever comes first (issue #126). Ending one that had already
    * run out moves `endedAt` and `expiresAt`, so the twelve hours are also counted from the login.

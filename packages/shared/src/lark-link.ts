@@ -32,3 +32,61 @@ export const LARK_SIGN_IN_ROLES: readonly string[] = [ECompanyRole.Requester, EC
 
 export const canRolesSignInByLark = (roles: readonly string[]): boolean =>
   roles.length > 0 && roles.every((role) => LARK_SIGN_IN_ROLES.includes(role));
+
+/** The page of "Liên kết tài khoản Lark", and the one Lark sends the person back to. */
+export const LARK_LINK_PATH = '/lark-link';
+export const LARK_LINK_RETURN_PATH = '/lark-link/return';
+
+/** The Lark account a user is linked to, as their own screen and the user page show it. */
+export interface ILarkLink {
+  displayName: string;
+  /** `null`: the Lark account has no email. */
+  email: string | null;
+  openId: string;
+  source: ELarkLinkSource;
+  /** The link may sign its owner in; their roles still decide whether it does. */
+  canSignIn: boolean;
+}
+
+/** `GET /me/lark-link`. */
+export interface ILarkLinkStatus {
+  /** Whether the connection to Lark is set up: without it nothing can be linked (E1). */
+  isLarkConnected: boolean;
+  link: ILarkLink | null;
+}
+
+/** `POST /me/lark-link/start`: where the browser goes next. */
+export interface ILarkLinkStart {
+  authorizeUrl: string;
+}
+
+/** What Lark sent back with the person (step 4 of UC-03). */
+export interface ILarkLinkReturn {
+  code: string;
+  state: string;
+}
+
+/** The account Lark named, checked and waiting for the person to confirm (step 5). */
+export interface ILarkLinkCandidate {
+  /** Names this candidate when the person confirms. Works once, for ten minutes. */
+  token: string;
+  displayName: string;
+  email: string | null;
+  openId: string;
+  /** The name of the other Lark account the person is linked to now, which this one replaces. */
+  replacesDisplayName: string | null;
+}
+
+export interface ILarkLinkConfirmation {
+  token: string;
+}
+
+export interface ILarkUnlinkRequest {
+  /** "Đăng xuất Lark trên điện thoại". */
+  shouldLogoutPhones?: boolean;
+}
+
+/** `null`: signing out of the phones was not asked for. `false`: asked, and Lark did not do it (E12). */
+export interface ILarkUnlinkResult {
+  hasLoggedOutPhones: boolean | null;
+}

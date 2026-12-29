@@ -3,6 +3,7 @@ import { AccessControlModule } from '../access-control/access-control.module';
 import { AuditLogModule } from '../audit-log/audit-log.module';
 import { AuthModule } from '../auth/auth.module';
 import { CustodiansModule } from '../custodians/custodians.module';
+import { LarkAccountsModule } from '../lark-accounts/lark-accounts.module';
 import { NotificationsModule } from '../notifications/notifications.module';
 import { SessionsModule } from '../sessions/sessions.module';
 import { TemporaryPasswordMailService } from './temporary-password-mail.service';
@@ -28,6 +29,7 @@ import { UsersModule } from './users.module';
     AuditLogModule,
     AccessControlModule,
     NotificationsModule,
+    LarkAccountsModule,
     CustodiansModule,
   ],
   controllers: [UsersController],

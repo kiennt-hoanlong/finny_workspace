@@ -6,6 +6,7 @@ import { AuditLogModule } from '../audit-log/audit-log.module';
 import { AuthModule } from '../auth/auth.module';
 import { CustodiansModule } from '../custodians/custodians.module';
 import { JournalModule } from '../journal/journal.module';
+import { LarkAccountsModule } from '../lark-accounts/lark-accounts.module';
 import { NotificationsModule } from '../notifications/notifications.module';
 import { SessionsModule } from '../sessions/sessions.module';
 import { JobFailureModule } from './job-failure.module';
@@ -28,6 +29,7 @@ import { SchedulerCronService } from './scheduler-cron.service';
     AuditLogModule,
     AuthModule,
     NotificationsModule,
+    LarkAccountsModule,
     SessionsModule,
     CustodiansModule,
     JobFailureModule,

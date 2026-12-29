@@ -1088,6 +1088,20 @@ export const EApiErrorCode = {
   NoticeAlreadyHandled: 'NOTICE_ALREADY_HANDLED',
   /** FIN-04 UC-02: more notices were sent for "Gửi lại các dòng đã chọn" than one press may take. */
   NoticeResendTooMany: 'NOTICE_RESEND_TOO_MANY',
+  /** FIN-04 UC-03 E1: the connection to Lark is not set up. */
+  LarkNotConnected: 'LARK_NOT_CONNECTED',
+  /** UC-03 E2: Lark did not say who signed in. */
+  LarkSignInFailed: 'LARK_SIGN_IN_FAILED',
+  /** UC-03 E3: another user, who is not locked, linked this Lark account themselves. */
+  LarkAccountTaken: 'LARK_ACCOUNT_TAKEN',
+  /** UC-03 E4: the caller is already linked to this account, and it may sign them in. */
+  LarkAccountAlreadyLinked: 'LARK_ACCOUNT_ALREADY_LINKED',
+  /** UC-03 E5: the Lark account is not of the organisation the Finny app belongs to. */
+  LarkAccountOutsideOrganisation: 'LARK_ACCOUNT_OUTSIDE_ORGANISATION',
+  /** UC-03 E7: what came back from Lark is not the answer to the request this session started. */
+  LarkLinkStateInvalid: 'LARK_LINK_STATE_INVALID',
+  /** UC-03 E10 (MSG-CHUNG-04): the link was removed or changed by someone else meanwhile. */
+  LarkLinkChanged: 'LARK_LINK_CHANGED',
 } as const;
 
 export type EApiErrorCode = (typeof EApiErrorCode)[keyof typeof EApiErrorCode];

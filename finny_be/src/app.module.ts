@@ -31,6 +31,7 @@ import { ExpenseItemsModule } from './modules/expense-items/expense-items.module
 import { FiscalYearsModule } from './modules/fiscal-years/fiscal-years.module';
 import { HealthModule } from './modules/health/health.module';
 import { JournalModule } from './modules/journal/journal.module';
+import { LarkLinksModule } from './modules/lark-links/lark-links.module';
 import { MisaAccountsModule } from './modules/misa-accounts/misa-accounts.module';
 import { NoticeWorkerModule } from './modules/notifications/notice-worker.module';
 import { NumberingRulesModule } from './modules/numbering-rules/numbering-rules.module';
@@ -122,6 +123,7 @@ import { RedisModule } from './redis/redis.module';
     SchedulerModule,
     NoticeWorkerModule,
     SentNoticesModule,
+    LarkLinksModule,
     PartnersModule,
     JournalModule,
     RolesModule,

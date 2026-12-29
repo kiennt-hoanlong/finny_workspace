@@ -194,6 +194,34 @@ export class ControlRecipientsService {
     });
   }
 
+  /**
+   * FIN-04 "Tin do FIN-04 gửi" dòng 6, a Lark link changed or removed: the directors of every
+   * company where the user holds a role, or of the root company when they hold none; never the
+   * user. When that leaves nobody, the next in the order of QT-35 b.
+   */
+  async findForLarkLinkChange(tx: Prisma.TransactionClient, subjectId: string): Promise<string[]> {
+    const held = await tx.userCompanyRole.findMany({
+      where: { userId: subjectId },
+      orderBy: { company: { code: 'asc' } },
+      select: { companyId: true },
+    });
+    const rootCompanyId = await this.findRootCompanyId(tx);
+    const companyIds = held.length > 0 ? held.map(({ companyId }) => companyId) : [rootCompanyId];
+    const directorsByCompany = await this.findDirectors(tx);
+    const told = companyIds
+      .flatMap((companyId) => directorsByCompany.get(companyId) ?? [])
+      .filter((id) => id !== subjectId);
+    if (told.length > 0) {
+      return [...new Set(told)];
+    }
+    return chooseCompanyRecipients({
+      companyId: companyIds[0] ?? rootCompanyId,
+      excludedIds: [subjectId],
+      directorsByCompany,
+      rootCompanyId,
+    });
+  }
+
   /** Every active director: a change to what the whole group shares (QT-40 d, QT-24). */
   async findEveryDirector(tx: Prisma.TransactionClient): Promise<string[]> {
     return [...new Set([...(await this.findDirectors(tx)).values()].flat())];
