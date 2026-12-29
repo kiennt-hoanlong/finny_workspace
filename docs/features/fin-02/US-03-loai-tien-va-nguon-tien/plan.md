@@ -210,7 +210,7 @@ Trong các bảng, "mới" là case thêm ở lần rà soát case ngày 29/12/2
 
 | # | Nhóm | Diff chạm gì | Case hoặc test đã có | Case mới |
 | --- | --- | --- | --- | --- |
-| 1 | Điểm vào | 24 route ghi nhận thêm `expectedUpdatedAt` (thân lệnh, hoặc query của DELETE); không thêm màn hình, job | TC-07 R73, TC-08 R65, e2e "every write asks for the version" ở ba tệp `*versions*.e2e-spec.ts` | không |
+| 1 | Điểm vào | 28 route ghi nhận thêm `expectedUpdatedAt` (thân lệnh, hoặc query của DELETE); không thêm màn hình, job | TC-07 R73, TC-08 R65, e2e "every write asks for the version" ở ba tệp `*versions*.e2e-spec.ts` | không |
 | 2 | Trường nhập | Trường mới `expectedUpdatedAt` (`ExpectedVersionDto`, `IsInstant`) | TC-07 R73 (thiếu, sai dạng: 400) | không |
 | 3 | Quy tắc nhiều điều kiện | Ai đã đổi × cùng hay khác nội dung × việc đã xong × đã xóa; thứ tự với câu từ chối cũ | Các dòng "Bảng quyết định" mới của TC-03, 04, 07, 08, 09; TC-03 E145, R151, R152 | TC-07 R78 |
 | 4 | Thực thể có vòng đời | Ngừng dùng, dùng lại, đóng, xóa trên bản cũ | TC-03 H127, R143, R150; TC-07 H32, R70, R77; TC-08 H55, R66; TC-09 H29, R75 | không |
@@ -222,7 +222,7 @@ Trong các bảng, "mới" là case thêm ở lần rà soát case ngày 29/12/2
 | 10 | Nhánh của biểu đồ | không có: các biểu đồ của 10, 13, 15, 16 không có nhánh nào cho sửa cùng lúc; nhánh nằm ở bảng FIN-01 mục 6 | (xem bảng 1) | |
 | 11 | Câu chữ và chi tiết | MSG-CHUNG-02, 03, 04, 10 cho tám loại bản ghi | Bảng 1 | TC-03 R153, R155 (FAIL), R154, E146 (chờ BA) |
 | 12 | Điều hướng | Không thêm route, không thêm chỗ tự chuyển; đổi kết quả "bị từ chối" trên hai trang chi tiết và sáu danh sách | TC-07 E36, R50; TC-08 H06, R52 | TC-07 E42, TC-08 E79, TC-03 E149 |
-| 13 | Bàn phím và tiêu điểm | Lệnh gửi của 7 hộp Sửa, 9 hộp hỏi, 3 hộp gửi, trang chi tiết loại chứng từ | TC-03 H117, E113, R121; TC-09 E30; TC-07 E14 | TC-03 E147, E148 |
+| 13 | Bàn phím và tiêu điểm | Lệnh gửi của 7 hộp Sửa, 12 hộp hỏi, 3 hộp gửi, trang chi tiết loại chứng từ | TC-03 H117, E113, R121; TC-09 E30; TC-07 E14 | TC-03 E147, E148 |
 | 14 | Trạng thái đổi khi trang đang mở | Bản ghi bị sửa, xóa khi hộp đang mở | TC-07 R65; TC-08 E77; `catalogue-versions-currency-regulation.test.tsx` (đọc lại sau hộp) | TC-03 E149, TC-07 R78 |
 | 15 | Tương tác với phần khác | `StaleRecordService`, `findPending`, `error-text`, `useApprovalSendMutation`, view có thêm `updatedAt` | Bảng 5 | X1 |
 | 16 | Trạng thái của giao diện | Chỉ trạng thái "đang gửi" của các lệnh ghi; các vùng tải không đổi | TC-07 E22 (nút mờ), TC-03 E113 | TC-03 E147 (bước b) |
@@ -232,7 +232,7 @@ Trong các bảng, "mới" là case thêm ở lần rà soát case ngày 29/12/2
 | 20 | Kích thước màn hình | Không sửa bố cục; chỉ có câu dài trong hộp và ở góc | | TC-08 E80 (375, 768, 1440) |
 | 21 | Ngôn ngữ | 16 khóa mới ở `en/common.json`; đổi khóa ở `project`, `voucher-type`, `default-account` | `pnpm i18n:check` (đủ khóa); trước đợt này chưa có test nào so câu tiếng Anh | TC-03 E150 |
 | 22 | Thư và thông báo gửi đi | Gửi lại không báo lần hai | TC-03 H129, H130, R146, R149, E143; TC-08 H54 | không |
-| 23 | Việc chạy theo giờ | không có: diff không chạm job nào | | |
+| 23 | Việc chạy theo giờ | Không sửa job nào; `useUploadOnce` giữ mã tệp đã tải lên, trong khi việc hằng đêm của FIN-21 xóa tệp chưa gắn quá 24 giờ (`retention-job.service.ts`): quá 12 giờ thì tải lại | `use-upload-once.test.ts` | không |
 | 24 | Dữ liệu cũ và nâng cấp | Không có migration; mọi bảng đã có `updatedAt`. Hợp đồng ghi đổi: thẻ mở từ trước khi phát hành gửi thiếu phiên bản thì nhận 400 | TC-07 R73, TC-08 R65; `numbering-rules.e2e-spec.ts`, `cash-source-balance.e2e-spec.ts` đã sửa theo | không |
 | 25 | Nhiều tab, nhiều thiết bị | MSG-CHUNG-03; đổi pháp nhân ở tab khác | TC-03 R141, R147; TC-04 R115; TC-07 R66, R72, R46; TC-08 R62, R68, E67, E68; TC-09 R74 | không |
 | 26 | Bảo mật ở đầu vào | `expectedUpdatedAt` sai dạng; mã của pháp nhân khác không lộ ai đã xóa | TC-07 R73, R69; TC-09 E39; TC-03 R148 | TC-07 R78 |
@@ -321,7 +321,7 @@ Trang lấy lại từ bộ nhớ trình duyệt: không có case; hộp và bi�
 
 ### Bảng 3: bàn phím và tiêu điểm
 
-Biểu mẫu và hộp có lệnh gửi bị đổi: hộp Sửa của loại tiền, nguồn tiền, quy chế, dự án, hạng mục con, tài khoản ngầm định, quy định đính kèm; biểu mẫu trên trang chi tiết loại chứng từ; chín hộp hỏi Ngừng dùng, Đóng dự án, Xóa; ba hộp gửi Tổng giám đốc của nguồn tiền.
+Biểu mẫu và hộp có lệnh gửi bị đổi: hộp Sửa của loại tiền, nguồn tiền, quy chế, dự án, hạng mục con, tài khoản ngầm định, quy định đính kèm; biểu mẫu trên trang chi tiết loại chứng từ; mười hai hộp hỏi Ngừng dùng, Đóng dự án, Xóa; ba hộp gửi Tổng giám đốc của nguồn tiền.
 
 | Việc | Đã có | Mới |
 | --- | --- | --- |
@@ -352,12 +352,13 @@ Dữ liệu đang nhập không mất khi bị từ chối: TC-08 E77 (a), TC-04
 
 ### Bảng 5: ảnh hưởng tới phần khác
 
-Cách tìm: `git grep` trên `finny_be/src` và `finny_fe/src` cho `findPending(`, `describeChange(`, `describeRemoval(`, `StaleRecordService`, `getWriteErrorText`, `findStaleRecordText`, `useApprovalSendMutation`, `useUploadOnce`, `ApprovalSendDialog`, và mọi lệnh `update`, `delete` của tám bảng.
+Cách tìm: `git grep` trên `finny_be/src`, `finny_be/test` và `finny_fe/src` cho `findPending(`, `findLastChange(`, địa chỉ của các route bị đổi, `describeChange(`, `describeRemoval(`, `StaleRecordService`, `getWriteErrorText`, `findStaleRecordText`, `useApprovalSendMutation`, `useUploadOnce`, `ApprovalSendDialog`, và mọi lệnh `update`, `delete` của tám bảng.
 
 | Phần bị sửa | Nơi khác dùng | Story bị chạm | Case kiểm |
 | --- | --- | --- | --- |
 | `StaleRecordService.findLastChange` (viết lại cách ghép điều kiện, thêm `isAnyCompany`) | `accounts/account-versions`, `accounting-policies/policy-writes`, `control-settings/control-setting-versions`, `report-lines`, `cash-flow-mappings`, `sample-entries/sample-entry-stale`, `roles/role-definitions` | FIN-02 US-01, US-04, US-09, US-10; FIN-01 US-08 | Chạy lại: `accounts-versions.e2e-spec.ts`; TC-04 H85, H89, E70; TC-09 E32, R49; một case sửa cùng lúc của US-10 và của FIN-01 US-08 (ma trận quyền) |
-| `AuditLogService.findLastChange` (`companyId` nhận `undefined`) | như trên | như trên | như trên |
+| `AuditLogService.findLastChange` (`companyId` nhận `undefined`, trả thêm `companyId`) | như trên, và gọi thẳng: `expense-items/expense-item-changes.service.ts`, `fiscal-years/fiscal-year-writes.service.ts` | như trên, FIN-02 US-02, US-06 | Chạy lại: `expense-items.e2e-spec.ts`, `fiscal-years.e2e-spec.ts` |
+| Lệnh ngừng dùng, dùng lại, đổi người giữ quỹ bắt buộc có phiên bản | `cash-source-corrections.e2e-spec.ts` (TASK-1427: sửa, hủy bút toán và ngừng dùng nguồn tiền cùng lúc) | US-03 và FIN-13 4.5, 4.16 | Chạy lại: `cash-source-corrections.e2e-spec.ts`, thân lệnh thêm phiên bản |
 | `ApprovalsService.findPending` (trả thêm `reason`, `evidenceFileIds`) | `cash-source-reads`, `control-settings.service`, `fiscal-year-reads`, `fiscal-year-writes`, `period-list.service`, `period-lock.service`, `period-reopen.service` | US-02, US-03, US-04, US-05 | Chạy lại một happy-path mỗi nơi: danh sách năm và kỳ có đề nghị đang chờ, thẻ Tham số có đề nghị chờ (TC-04 H66), nguồn tiền chờ xác nhận (TC-03 H121) |
 | `useApprovalSendMutation` dùng `useUploadOnce` | `period-reopen-dialog.tsx`, `parameter-dialog.tsx`, `fiscal-year-approval-send.tsx`, `cash-source-create-send.tsx`, `cash-source-request-send.tsx` | US-02, US-03, US-04, US-05 | mới X1; chạy lại TC-03 R108, H130 |
 | `useUploadOnce` ở quy chế và nguồn tiền | `accounting-policy/hooks.ts`, `cash-source/use-cash-source-save.ts` | US-03, US-04 | TC-04 R114, E95, R70; TC-03 H129, R107 |
@@ -374,6 +375,7 @@ Case liên story cho `docs/features/fin-02/TC-lien-story.md`: X1 (mục 6).
 Các case đang có mà bảng 5 chỉ ra chạy lại bằng test tự động ngày 29/12/2026, không chạy lại trên trình duyệt:
 
 - E2e backend: 22 tệp, 720 test, đạt hết: `accounts-versions`, `accounting-policies-versions`, `accounting-regulations`, `sample-entries`, `report-lines`, `cash-flow-mappings`, `roles`, `fiscal-years`, `period-locks`, `control-settings`, `control-settings-versions`, `cash-sources`, `cash-source-versions`, `cash-source-balance`, `catalogue-versions-currency-regulation`, `catalogue-versions-projects-vouchers`, `default-accounts`, `projects`, `project-customer-ledger`, `voucher-types`, `numbering-rules`, `currencies` (`.e2e-spec.ts`).
+- E2e backend, thêm sau vòng đọc lại: `cash-source-corrections`, `expense-items`: 37 test, đạt hết.
 - Frontend: 50 tệp test của các màn FIN-02, bút toán, vai trò và các tệp `fin02-*`, `refresh-after-write`. Lần đầu 1.441 trên 1.443 test đạt; hai test còn lại là TC-03 R139 (`fin02-stale-refusal.test.tsx`), dựng thứ tự trả lời không còn xảy ra từ khi nút Lưu chờ lần lưu trước (TC-08 E67). Case và test đã sửa theo, chạy lại riêng tệp đó đạt 17 trên 17.
 
 ### Không viết case

@@ -47,17 +47,25 @@ interface IDetailActionsProps {
   formId: string;
   isEditing: boolean;
   isPending: boolean;
+  isEditHeld: boolean;
   onEdit: () => void;
   onCancel: () => void;
 }
 
 /** The buttons at the top: "Sửa" while reading, "Hủy" and "Lưu" while editing (Figma 673:155700). */
-const DetailActions = ({ formId, isEditing, isPending, onEdit, onCancel }: IDetailActionsProps) => {
+const DetailActions = ({
+  formId,
+  isEditing,
+  isPending,
+  isEditHeld,
+  onEdit,
+  onCancel,
+}: IDetailActionsProps) => {
   const { t } = useTranslation('voucherType');
   if (!isEditing) {
     return (
       <div className={styles.actions}>
-        <Button onClick={onEdit} variant="outline">
+        <Button disabled={isEditHeld} onClick={onEdit} variant="outline">
           {t('action.edit')}
         </Button>
       </div>
@@ -135,6 +143,7 @@ export const VoucherTypeDetail = ({ type }: { type: IVoucherTypeDetail | null })
         {canWrite ? (
           <DetailActions
             formId={formId}
+            isEditHeld={saving.isOpenedOnOldReading}
             isEditing={isEditing}
             isPending={saving.isPending}
             onCancel={leaving.requestClose}

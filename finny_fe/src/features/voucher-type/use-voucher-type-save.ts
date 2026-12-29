@@ -74,6 +74,8 @@ export const useVoucherTypeSave = (type: IVoucherTypeDetail | null) => {
   const update = useUpdateVoucherTypeMutation(handleSaved);
   const mutation = type ? update : create;
   const isTypeSaving = useIsSavingVoucherType(type?.id ?? null);
+  /** The page was left while it saved the type, then opened again before the answer. */
+  const [wasSavingAtOpening] = useState(isTypeSaving);
 
   /** The held save failed for another reason: back to the form, which says it; "Lưu" starts over. */
   const dropHeldSave = (): void => {
@@ -132,6 +134,8 @@ export const useVoucherTypeSave = (type: IVoucherTypeDetail | null) => {
      * would take the two for saves of two tabs (FIN-01 mục 6 dòng 7).
      */
     isPending: mutation.isPending || isTypeSaving,
+    /** What is on screen is older than the save on its way: an edit begun on it would be refused. */
+    isOpenedOnOldReading: wasSavingAtOpening && isTypeSaving,
     /** The form goes back to reading: whatever "Lưu" is answered now is not asked about there. */
     leave: () => {
       if (current.current) current.current.isLeft = true;
