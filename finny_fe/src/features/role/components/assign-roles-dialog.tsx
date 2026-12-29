@@ -112,7 +112,9 @@ export const AssignRolesDialog = ({ block, user, onClose, onDone }: IAssignRoles
       );
     }
     if (!hasErrorText(assign.error)) return null;
-    return <PasswordConfirmationError attemptedAt={assign.attemptedAt} error={assign.error} />;
+    return (
+      <PasswordConfirmationError isForm attemptedAt={assign.attemptedAt} error={assign.error} />
+    );
   };
 
   const renderOption = ({ role, name, block: why }: IRoleOption) => (

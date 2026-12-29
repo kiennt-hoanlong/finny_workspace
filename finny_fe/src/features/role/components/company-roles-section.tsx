@@ -3,7 +3,7 @@ import { useEffect, useId, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useLocation } from 'react-router';
 
-import { ReadFailure } from '@/features/approval';
+import { ChoiceReadNotice } from '@/features/approval';
 import { getErrorTextKey, useKeptRead, useOpenDialog } from '@/lib';
 import { cn } from '@mindra-ui';
 
@@ -38,9 +38,10 @@ export const CompanyRolesSection = ({ user, onNotice }: ICompanyRolesSectionProp
   const titleId = useId();
   const titleRef = useRef<HTMLHeadingElement>(null);
   const isPointedAt = useLocation().hash === COMPANY_ROLES_HASH;
-  const { data: blocks, failure } = useKeptRead(useCompanyRolesQuery(user.id), {
+  const read = useKeptRead(useCompanyRolesQuery(user.id), {
     isKeptWhenRefused: true,
   });
+  const blocks = read.data;
   const { dialog, open, close, finish } = useOpenDialog<TDialog>();
   const isLoaded = blocks !== undefined;
 
@@ -66,13 +67,10 @@ export const CompanyRolesSection = ({ user, onNotice }: ICompanyRolesSectionProp
       >
         {t('companyRoles.title')}
       </h2>
-      {failure ? (
-        <ReadFailure
-          describeError={(error) => t(getErrorTextKey(error), { ns: 'common' })}
-          error={failure.error}
-          onRetry={failure.onRetry}
-        />
-      ) : null}
+      <ChoiceReadNotice
+        describeError={(error) => t(getErrorTextKey(error), { ns: 'common' })}
+        reads={[read]}
+      />
       {blocks?.length === 0 ? (
         <p className={cn(styles.muted, 'mindra-text-sm-regular')}>{t('companyRoles.empty')}</p>
       ) : null}

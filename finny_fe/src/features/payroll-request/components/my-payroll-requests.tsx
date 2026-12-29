@@ -2,7 +2,7 @@ import { useState } from 'react';
 
 import { useTranslation } from 'react-i18next';
 
-import { ReadFailure } from '@/features/approval';
+import { ChoiceReadNotice } from '@/features/approval';
 import { getErrorTextKey, useKeptRead } from '@/lib';
 import { cn } from '@mindra-ui';
 
@@ -19,9 +19,10 @@ import type { EPayrollRequestStatus } from '@finny/shared';
 export const MyPayrollRequests = ({ employeeId }: { employeeId: string }) => {
   const { t } = useTranslation(['payrollRequest', 'common']);
   const [status, setStatus] = useState<EPayrollRequestStatus | ''>('');
-  const { data: rows, failure } = useKeptRead(useMyPayrollRequestsQuery(employeeId, status), {
+  const read = useKeptRead(useMyPayrollRequestsQuery(employeeId, status), {
     isKeptWhenRefused: true,
   });
+  const rows = read.data;
 
   return (
     <div className={styles.block}>
@@ -29,13 +30,10 @@ export const MyPayrollRequests = ({ employeeId }: { employeeId: string }) => {
         <h3 className="mindra-text-sm-semibold">{t('requests.title')}</h3>
         <PayrollRequestStatusFilter onChange={setStatus} value={status} />
       </div>
-      {failure ? (
-        <ReadFailure
-          describeError={(error) => t(getErrorTextKey(error), { ns: 'common' })}
-          error={failure.error}
-          onRetry={failure.onRetry}
-        />
-      ) : null}
+      <ChoiceReadNotice
+        describeError={(error) => t(getErrorTextKey(error), { ns: 'common' })}
+        reads={[read]}
+      />
       {rows && rows.length > 0 ? <PayrollRequestsTable rows={rows} /> : null}
       {rows?.length === 0 ? (
         <p className={cn(styles.note, 'mindra-text-sm-regular')}>{t('requests.empty')}</p>

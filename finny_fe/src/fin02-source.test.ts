@@ -362,10 +362,17 @@ describe('the source of the screens (US-01 R48)', () => {
     const own = 'approval/components/read-failure.tsx';
     // TC-05 R20 in `fin02-reads.test.tsx`.
     const payroll = 'payroll-request/components/payroll-request-fields.tsx';
-    // No form: TC-07 R47 in `fin01-coverage.test.tsx`.
-    const sessions = 'company/components/deactivate-company-dialog.tsx';
+    // No form: TC-07 R47, TC-09 R85 and X07 in `fin01-coverage.test.tsx`.
+    const noForms = [
+      'company/components/deactivate-company-dialog.tsx',
+      'employee/components/payroll-requests-card.tsx',
+      'payroll-request/components/my-payroll-requests.tsx',
+      'role/components/company-roles-section.tsx',
+    ];
     expect(
-      lists.filter((name) => ![panel, own, payroll, sessions].includes(name) && !tested.has(name)),
+      lists.filter(
+        (name) => ![panel, own, payroll, ...noForms].includes(name) && !tested.has(name),
+      ),
     ).toEqual([]);
   });
 
