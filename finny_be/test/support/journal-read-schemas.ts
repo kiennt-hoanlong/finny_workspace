@@ -29,7 +29,7 @@ const userRefSchema = z.strictObject({ id: z.uuid(), name: z.string() });
 const copyLineSchema = z.strictObject({
   lineNo: z.number().int().positive(),
   pairNo: z.number().int().nullable(),
-  account: codedRefSchema,
+  account: codedRefSchema.nullable(),
   debit: z.number().int().nonnegative(),
   credit: z.number().int().nonnegative(),
   partner: codedRefSchema.nullable(),
@@ -39,7 +39,7 @@ const copyLineSchema = z.strictObject({
   project: codedRefSchema.nullable(),
   projectItem: codedRefSchema.nullable(),
   fundSource: codedRefSchema.nullable(),
-  dueDate: daySchema.nullable(),
+  dueDate: z.null(),
   foreignAmount: z.string().nullable(),
   lineExchangeRate: z.string().nullable(),
   rateType: z.enum(EExchangeRateType).nullable(),
