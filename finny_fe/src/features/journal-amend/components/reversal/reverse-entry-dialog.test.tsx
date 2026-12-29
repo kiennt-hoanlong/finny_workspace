@@ -220,10 +220,13 @@ describe('ReverseEntryDialog', () => {
     await userEvent.click(basisBox());
     await userEvent.paste('x'.repeat(1200));
 
-    expect(basisBox()).toHaveValue('x'.repeat(1000));
+    // The note comes on the task after the paste.
     expect(
-      screen.getByText('Căn cứ quy định tối đa 1.000 ký tự, phần thừa đã bị cắt. Hãy kiểm tra lại'),
+      await screen.findByText(
+        'Căn cứ quy định tối đa 1.000 ký tự, phần thừa đã bị cắt. Hãy kiểm tra lại',
+      ),
     ).toBeVisible();
+    expect(basisBox()).toHaveValue('x'.repeat(1000));
   });
 
   it('sends the reversal once, names both entries and closes', async () => {
