@@ -167,7 +167,12 @@
     "internalCompanyId": "Matching company",
     "contactName": "Contact person",
     "creditDays": "Default credit days",
-    "aliases": "Other names"
+    "aliases": "Other names",
+    "otherIdentityNos": "Other ID numbers",
+    "groups": "Partner groups",
+    "note": "Note",
+    "source": "Source",
+    "status": "Status"
   },
   "reason": {
     "label": "Reason",
@@ -484,6 +489,8 @@
     },
     "infoTitle": "General information",
     "source": "Source: {{source}}",
+    "yes": "Yes",
+    "no": "No",
     "notInternal": "No",
     "none": "None",
     "creditDays": "Receivable: {{receivable}} · Payable: {{payable}}",
@@ -730,6 +737,42 @@
       "limitNegative": "The credit limit cannot be negative. Enter 0 or more",
       "limitFormat": "The credit limit is a whole amount in dong, at most 15 digits. Enter it again"
     }
+  },
+  "history": {
+    "title": "Change history",
+    "note": "From the access log, newest first",
+    "column": {
+      "act": "Action",
+      "changes": "What changed",
+      "field": "Field"
+    },
+    "act": {
+      "CREATE": "Add",
+      "UPDATE": "Edit",
+      "DELETE": "Delete",
+      "MERGE": "Merge"
+    },
+    "subject": {
+      "BANK_ACCOUNT": "Bank account {{name}}",
+      "ALIAS": "Other name {{name}}",
+      "COMPANY_SETTING": "Settings at {{company}}"
+    },
+    "created": "Partner added, source {{source}}",
+    "mergedIn": "{{partner}} merged into this partner",
+    "mergedInto": "Merged into {{partner}}",
+    "change": "{{field}}: {{before}} to {{after}}",
+    "fieldAt": "{{field}} at {{company}}",
+    "empty": "empty",
+    "field": {
+      "code": "Code",
+      "receivableCreditDays": "Default receivable credit days",
+      "payableCreditDays": "Default payable credit days",
+      "mergedPartner": "Merged partner",
+      "foreignBankName": "Bank name"
+    },
+    "open": "See the change at {{time}}",
+    "compareTitle": "Change at {{time}}",
+    "close": "Close"
   },
   "import": {
     "title": "Import from Excel",

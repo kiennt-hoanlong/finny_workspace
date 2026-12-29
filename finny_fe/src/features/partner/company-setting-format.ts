@@ -68,7 +68,7 @@ export const formatCompanySettingCompany = (
 ): string => (saved ? company.name : [company.name, t('companySetting.defaultMark')].join(' · '));
 
 /** A credit limit in the vi-VN form: "500.000.000", and "1.234,50" when it has decimals. */
-const formatCreditLimit = (amount: string): string => {
+export const formatCreditLimit = (amount: string): string => {
   const value = Number(amount);
   return formatVnNumber(value, Number.isInteger(value) ? 0 : CREDIT_LIMIT_FRACTION_DIGITS);
 };

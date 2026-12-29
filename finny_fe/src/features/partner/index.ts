@@ -12,6 +12,7 @@ export * from './use-partner-code-change-action';
 export * from './use-partner-code-changes';
 export * from './use-partner-company-settings';
 export * from './use-partner-delete-action';
+export * from './use-partner-details';
 export * from './use-partner-export';
 export * from './use-partner-form-requests';
 export * from './use-partner-groups';

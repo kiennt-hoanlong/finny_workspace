@@ -1,9 +1,13 @@
 import {
   ECompanyRole,
+  EPartnerAliasSource,
   EPartnerCodeChangeSkipReason,
   EPartnerCodeChangeStatus,
   EPartnerCodeChangeStepStatus,
   EPartnerDuplicateSignal,
+  EPartnerHistoryAct,
+  EPartnerHistoryField,
+  EPartnerHistorySubject,
   EPartnerIdentityField,
   EPartnerImportColumn,
   EPartnerImportRowReason,
@@ -63,10 +67,12 @@ import type {
   ICreatePartnerMergeSuggestionInput,
   ICreatePartnerMergeSuggestionResult,
   IPartner,
+  IPartnerAlias,
   IPartnerAppliedSetting,
   IPartnerBankAccount,
   IPartnerCodeChange,
   IPartnerCodeChangePreview,
+  IPartnerCodeChangeSummary,
   IPartnerCodeCheck,
   IPartnerCompanyBalance,
   IPartnerCompanySetting,
@@ -75,12 +81,14 @@ import type {
   IPartnerExportRow,
   IPartnerForeignBank,
   IPartnerGroup,
+  IPartnerHistoryEntry,
   IPartnerImport,
   IPartnerImportPendingRow,
   IPartnerImportRow,
   IPartnerListItem,
   IPartnerMergeSuggestion,
   IPartnerMergeSuggestionSummary,
+  IPartnerProvenance,
   IPartnerRevealedNumbers,
   IPartnerSearchMatch,
   IPartnerWithSavedAlias,
@@ -348,6 +356,66 @@ export const partnerCodeChangeSchema = z.object({
 export const pendingPartnerCodeChangeSchema = partnerCodeChangeSchema.nullable();
 
 export const partnerCodeChangeListSchema = z.array(partnerCodeChangeSchema);
+
+/** "Yêu cầu đổi mã" of the partner page. */
+export const partnerCodeChangeSummaryListSchema = z.array(
+  partnerCodeChangeSchema.pick({
+    id: true,
+    oldCode: true,
+    newCode: true,
+    submittedBy: true,
+    submittedAt: true,
+    status: true,
+  }),
+) satisfies z.ZodType<IPartnerCodeChangeSummary[]>;
+
+/** "Tên gọi khác" of the partner page. */
+export const partnerAliasListSchema = z.array(
+  z.object({
+    id: z.string(),
+    name: z.string(),
+    source: z.enum(EPartnerAliasSource),
+    createdBy: userRefSchema,
+    createdAt: z.string(),
+  }),
+) satisfies z.ZodType<IPartnerAlias[]>;
+
+/** "Nguồn tạo" and "Mã cũ" of the partner page. */
+export const partnerProvenanceSchema = z.object({
+  importedFrom: z.object({ id: z.string(), name: z.string(), createdAt: z.string() }).nullable(),
+  oldCodes: z.array(
+    z.object({
+      code: z.string(),
+      codeChangeId: z.string().nullable(),
+      mergedPartner: codedRefSchema.nullable(),
+    }),
+  ),
+}) satisfies z.ZodType<IPartnerProvenance>;
+
+const partnerHistoryValueSchema = z.union([z.string(), z.boolean()]).nullable();
+
+/** "Lịch sử thay đổi" of the partner page, one page of it. */
+export const partnerHistoryPageSchema = paginatedSchema(
+  z.object({
+    id: z.string(),
+    occurredAt: z.string(),
+    actorName: z.string().nullable(),
+    act: z.enum(EPartnerHistoryAct),
+    subject: z.enum(EPartnerHistorySubject),
+    subjectName: z.string().nullable(),
+    companyName: z.string().nullable(),
+    importName: z.string().nullable(),
+    changes: z
+      .array(
+        z.object({
+          field: z.enum(EPartnerHistoryField),
+          before: partnerHistoryValueSchema,
+          after: partnerHistoryValueSchema,
+        }),
+      )
+      .nullable(),
+  }) satisfies z.ZodType<IPartnerHistoryEntry>,
+);
 
 export const partnerCodeChangePreviewSchema = z.object({
   company: partnerCodeChangeCompanySchema,

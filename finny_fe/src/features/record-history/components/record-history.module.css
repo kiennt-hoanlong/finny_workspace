@@ -92,6 +92,11 @@
   border-top: var(--mindra-border-width-1) solid var(--mindra-border);
 }
 
+/* "Xem thêm", or why no more could be read, under the last row. */
+.flush > .entries:not(:last-child) {
+  border-bottom: var(--mindra-border-width-1) solid var(--mindra-border);
+}
+
 .card > :not(.cardHeader, .entries),
 .flush > :not(.entries) {
   margin: var(--mindra-space-3) var(--mindra-space-4);

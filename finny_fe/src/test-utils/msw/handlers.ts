@@ -58,7 +58,7 @@ import {
   userLockResultFixture,
   userPageFixture,
 } from './fixtures';
-import { roleHistoryFixture, userHistoryFixture } from './history-fixtures';
+import { composeHistoryPage, roleHistoryFixture, userHistoryFixture } from './history-fixtures';
 import {
   amendedJournalEntryFixture,
   cancelledJournalEntryDetailFixture,
@@ -282,6 +282,13 @@ export const handlers = [
   http.post('*/partners/:id/reveal', () => HttpResponse.json(partnerRevealedNumbersFixture)),
   // QT-11.1: nothing is open anywhere unless a test says so.
   http.get('*/partners/:id/balances', () => HttpResponse.json([])),
+  // The sections of the partner page (UC 4.3) hold nothing unless a test says so.
+  http.get('*/partners/:id/aliases', () => HttpResponse.json([])),
+  http.get('*/partners/:id/provenance', () =>
+    HttpResponse.json({ importedFrom: null, oldCodes: [] }),
+  ),
+  http.get('*/partners/:id/code-changes', () => HttpResponse.json([])),
+  http.get('*/partners/:id/history', () => HttpResponse.json(composeHistoryPage([]))),
   http.get('*/partners/:id/company-settings', () =>
     HttpResponse.json([partnerCompanySettingFixture]),
   ),

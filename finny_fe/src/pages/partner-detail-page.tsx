@@ -8,6 +8,7 @@ import {
   PartnerCompanySettingCard,
   PartnerDeleteBlockedNotice,
   PartnerDetailHeader,
+  PartnerHistoryCard,
   PartnerInactiveNotice,
   PartnerInfoCard,
   PartnerMergedNotice,
@@ -71,6 +72,7 @@ const PartnerDetail = ({ partner, isChangingCode }: IPartnerDetailProps) => {
       <PartnerInfoCard partner={partner} />
       <PartnerBankAccountCard partner={partner} />
       <PartnerCompanySettingCard partner={partner} />
+      <PartnerHistoryCard partnerId={partner.id} />
       {changeCode.isDialogOpen ? (
         <PartnerCodeChangeDialog
           onDismiss={changeCode.closeDialog}
@@ -108,7 +110,7 @@ const PartnerDetail = ({ partner, isChangingCode }: IPartnerDetailProps) => {
 /**
  * FIN-03 design 4.3 "Xem chi tiết đối tác" (Figma 383:23724), with the bank accounts of design
  * 4.5, the settings per company of 4.7, "Ngừng dùng" and "Xóa" of 4.8, "Đề xuất gộp" of 4.9 and
- * "Đổi mã" of 4.10. The card "Lịch sử thay đổi" waits for its API.
+ * "Đổi mã" of 4.10.
  */
 export const PartnerDetailPage = ({ isChangingCode = false }: IPartnerDetailPageProps) => {
   const renderPage = (partner: IPartner) => (

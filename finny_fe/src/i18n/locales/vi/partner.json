@@ -167,7 +167,12 @@
     "internalCompanyId": "Pháp nhân tương ứng",
     "contactName": "Người liên hệ",
     "creditDays": "Số ngày được nợ mặc định",
-    "aliases": "Tên gọi khác"
+    "aliases": "Tên gọi khác",
+    "otherIdentityNos": "Số giấy tờ khác",
+    "groups": "Nhóm đối tác",
+    "note": "Ghi chú",
+    "source": "Nguồn tạo",
+    "status": "Trạng thái"
   },
   "reason": {
     "label": "Lý do",
@@ -484,6 +489,8 @@
     },
     "infoTitle": "Thông tin chung",
     "source": "Nguồn tạo: {{source}}",
+    "yes": "Có",
+    "no": "Không",
     "notInternal": "Không",
     "none": "Chưa có",
     "creditDays": "Phải thu: {{receivable}} · Phải trả: {{payable}}",
@@ -730,6 +737,42 @@
       "limitNegative": "Hạn mức công nợ không được âm. Hãy nhập số từ 0 trở lên",
       "limitFormat": "Hạn mức công nợ là số nguyên đồng, tối đa 15 chữ số. Hãy nhập lại"
     }
+  },
+  "history": {
+    "title": "Lịch sử thay đổi",
+    "note": "Lấy từ nhật ký truy cập, mới nhất ở trên",
+    "column": {
+      "act": "Thao tác",
+      "changes": "Trường đã đổi",
+      "field": "Trường"
+    },
+    "act": {
+      "CREATE": "Thêm",
+      "UPDATE": "Sửa",
+      "DELETE": "Xóa",
+      "MERGE": "Gộp"
+    },
+    "subject": {
+      "BANK_ACCOUNT": "Tài khoản ngân hàng {{name}}",
+      "ALIAS": "Tên gọi khác {{name}}",
+      "COMPANY_SETTING": "Thiết lập theo pháp nhân tại {{company}}"
+    },
+    "created": "Thêm đối tác, nguồn {{source}}",
+    "mergedIn": "Gộp {{partner}} vào đối tác này",
+    "mergedInto": "Gộp vào {{partner}}",
+    "change": "{{field}}: {{before}} thành {{after}}",
+    "fieldAt": "{{field}} tại {{company}}",
+    "empty": "trống",
+    "field": {
+      "code": "Mã",
+      "receivableCreditDays": "Số ngày được nợ mặc định phải thu",
+      "payableCreditDays": "Số ngày được nợ mặc định phải trả",
+      "mergedPartner": "Đối tác bị gộp",
+      "foreignBankName": "Tên ngân hàng"
+    },
+    "open": "Xem thay đổi lúc {{time}}",
+    "compareTitle": "Thay đổi lúc {{time}}",
+    "close": "Đóng"
   },
   "import": {
     "title": "Nhập từ Excel",
