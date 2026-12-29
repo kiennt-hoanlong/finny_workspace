@@ -10,6 +10,7 @@
 }
 
 .search,
+.filters .version,
 .filters .account,
 .filters .partner,
 .filters .codeMode,
@@ -27,9 +28,17 @@
   min-width: 71rem;
 }
 
-/* The three columns of a foreign currency come on top. */
+/* The three columns of a foreign currency come on top, and the two of the MISA version, 19rem. */
 .foreignTable.foreignTable.foreignTable {
   min-width: 91rem;
+}
+
+.misaTable.misaTable.misaTable {
+  min-width: 90rem;
+}
+
+.misaTable.misaTable.misaTable.foreignTable {
+  min-width: 110rem;
 }
 
 .dateColumn {
@@ -151,12 +160,21 @@
     margin-block-start: calc(var(--mindra-font-line-height-sm) + var(--mindra-space-1-5));
   }
 
+  .filters .version {
+    inline-size: 10rem;
+  }
+
   .filters .account {
     inline-size: 16.25rem;
   }
 
   .subFilters .search {
     inline-size: 11.25rem;
+  }
+
+  /* Wider than the 7.5rem drawn: "Version MISA" would be cut. */
+  .subFilters .version {
+    inline-size: 8.75rem;
   }
 
   .subFilters .account {

@@ -62,6 +62,7 @@ import { LedgerExportService } from './ledger-export.service';
 import { LedgerIncidentsService } from './ledger-incidents.service';
 import { LedgerIntegrityCheckService } from './ledger-integrity-check.service';
 import { LedgerIntegrityController } from './ledger-integrity.controller';
+import { LedgerLinesService } from './ledger-lines.service';
 import { LedgerNightlyCheckService } from './ledger-nightly-check.service';
 import { LedgerScopeService } from './ledger-scope.service';
 import { LedgerWriteService } from './ledger-write.service';
@@ -170,6 +171,7 @@ import { PostingSuggestionsService } from './posting-suggestions.service';
     LedgerIntegrityCheckService,
     LedgerNightlyCheckService,
     LedgerScopeService,
+    LedgerLinesService,
     PartnerMergeScopeService,
     AccountLedgerService,
     LedgerBalanceTablesService,

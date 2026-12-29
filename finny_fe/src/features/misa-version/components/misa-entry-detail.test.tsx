@@ -3,7 +3,12 @@ import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 
-import { MISA_JOURNAL_PATH, misaEntryEditPath, misaEntryPath } from '@/features/journal';
+import {
+  MISA_JOURNAL_PATH,
+  misaEntryEditPath,
+  misaEntryPath,
+  TRACE_STATE,
+} from '@/features/journal';
 import {
   contractAttachmentFixture,
   editedMisaEntryDetailFixture,
@@ -29,13 +34,13 @@ const KEEP = 'Giữ bản đã sửa';
 const TAKE = 'Lấy theo version gốc';
 const LIST = '/ledger/journal?version=MISA&period=ap-2027-01&page=2';
 
-const renderDetail = async (detail: IMisaEntryDetail) => {
+const renderDetail = async (detail: IMisaEntryDetail, searchParams = '') => {
   signInWith([], mindraFixture);
   const app = renderWithProviders(
     <main>
       <MisaEntryDetail detail={detail} />
     </main>,
-    { locale: 'vi', route: misaEntryPath(detail.entry.id) },
+    { locale: 'vi', route: misaEntryPath(detail.entry.id), searchParams },
   );
   await act(async () =>
     app.router.navigate(misaEntryPath(detail.entry.id), { state: { misaList: LIST } }),
@@ -158,6 +163,68 @@ describe('MisaEntryDetail (UC 4.18 bước 2)', () => {
         'Lịch sử thay đổi: Nguyễn Minh Khoa sửa ở version MISA lúc 26/01/2027 09:05; Nguyễn Minh Khoa ghi sổ lúc 14/01/2027 10:15; Trần Thị Bình lập lúc 12/01/2027 09:15.',
       ),
     ).toBeInTheDocument();
+  });
+});
+
+describe('an entry a trace came for (UC 4.9 bước 3)', () => {
+  /** Every row the page scrolled to: jsdom does not lay out, hence has no scrolling of its own. */
+  const watchScrolling = (): Element[] => {
+    const scrolled: Element[] = [];
+    Object.defineProperty(HTMLElement.prototype, 'scrollIntoView', {
+      configurable: true,
+      value(this: Element) {
+        scrolled.push(this);
+      },
+    });
+    onTestFinished(() => {
+      Reflect.deleteProperty(HTMLElement.prototype, 'scrollIntoView');
+    });
+    return scrolled;
+  };
+
+  it('brings out the line that was pressed, and scrolls to it', async () => {
+    const scrolled = watchScrolling();
+    await renderDetail(editedMisaEntryDetailFixture, 'line=ml-2');
+
+    const rows = screen.getAllByRole('row');
+    expect(rows.filter((row) => row.getAttribute('aria-selected') === 'true')).toEqual([rows[2]]);
+    expect(scrolled).toEqual([rows[2]]);
+  });
+
+  it('brings it out where two versions are compared, in the MISA version alone', async () => {
+    const scrolled = watchScrolling();
+    await renderDetail(outdatedMisaEntryDetailFixture, 'line=ml-2');
+
+    const inMisa = within(
+      screen.getByRole('region', { name: 'Version MISA (bản đã sửa)' }),
+    ).getAllByRole('row');
+    const traced = screen
+      .getAllByRole('row')
+      .filter((row) => row.getAttribute('aria-current') === 'true');
+    expect(traced).toEqual([inMisa[2]]);
+    expect(scrolled).toEqual(traced);
+  });
+
+  it('goes back one step on "Quay lại", which only a page opened by a trace has', async () => {
+    const { router } = await renderDetail(misaEntryDetailFixture);
+    expect(screen.queryByRole('button', { name: 'Quay lại' })).not.toBeInTheDocument();
+    await act(async () => router.navigate('/ledger/general-ledger'));
+    await act(async () => router.navigate(misaEntryPath('je-1'), { state: TRACE_STATE }));
+
+    await press('Quay lại');
+
+    await waitFor(() => expect(router.state.location.pathname).toBe('/ledger/general-ledger'));
+  });
+
+  it('hands the form the list the entry was opened from, not the trace: the page is left for good', async () => {
+    const { router } = await renderDetail(misaEntryDetailFixture);
+    const state = { misaList: LIST, ...TRACE_STATE };
+    await act(async () => router.navigate(misaEntryPath('je-1'), { state }));
+
+    await userEvent.click(screen.getByRole('link', { name: 'Sửa' }));
+
+    await waitFor(() => expect(router.state.location.pathname).toBe(misaEntryEditPath('je-1')));
+    expect(router.state.location.state).toEqual({ misaList: LIST });
   });
 });
 

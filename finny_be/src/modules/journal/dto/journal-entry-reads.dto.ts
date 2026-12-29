@@ -57,6 +57,17 @@ export const OptionalIdField = (description: string): PropertyDecorator =>
     IsUUID(),
   );
 
+/** The box "Version" of the books and of their figures. */
+export const BooksVersionField = (): PropertyDecorator =>
+  applyDecorators(
+    ApiPropertyOptional({
+      enum: Object.values(EBooksVersion),
+      description: 'Left out: the original books',
+    }),
+    IsOptional(),
+    IsIn(Object.values(EBooksVersion)),
+  );
+
 /** `true` and `false` in the query string; the frontend leaves out a mark that is off. */
 export const OptionalFlagField = (description: string): PropertyDecorator =>
   applyDecorators(
@@ -175,12 +186,7 @@ export class GeneralJournalQueryDto extends BookPageQueryDto implements IGeneral
   @OptionalFlagField('Only the lines of entries marked "Cần xuất lại" (FIN-02 QT-89 m)')
   needsMisaReexport?: boolean;
 
-  @ApiPropertyOptional({
-    enum: Object.values(EBooksVersion),
-    description: 'Left out: the original books',
-  })
-  @IsOptional()
-  @IsIn(Object.values(EBooksVersion))
+  @BooksVersionField()
   version?: EBooksVersion;
 
   @ApiPropertyOptional({

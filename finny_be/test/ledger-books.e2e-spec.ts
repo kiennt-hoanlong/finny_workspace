@@ -13,7 +13,6 @@ import {
   IJournalEntry,
   IJournalEntryLineInput,
   LEDGER_LINES_MAX,
-  WORKING_COMPANY_HEADER,
 } from '@finny/shared';
 import {
   Account,
@@ -24,7 +23,6 @@ import {
   ExpenseItem,
   Prisma,
 } from '@prisma/client';
-import readXlsxFile from 'read-excel-file/node';
 import { toDateColumn } from '../src/database/date-column';
 import { createCompany } from './support/actors';
 import { ITestApp, startApp } from './support/app';
@@ -45,6 +43,7 @@ import {
   registerClerk,
 } from './support/journal-books';
 import { savedJournalEntrySchema } from './support/journal-schemas';
+import { exportLedgerFile } from './support/ledger-files';
 import {
   accountLedgerSchema,
   partyBalancesSchema,
@@ -340,26 +339,8 @@ describe('Ledger books (e2e)', () => {
     expect(ledger).toMatchObject({ totalDebit: sumOf('debit'), totalCredit: sumOf('credit') });
   };
 
-  /** Calls an export: a file cannot go through the JSON helper. */
-  const exportFile = async (path: string, clerk: IClerk = books.accountant) => {
-    const response = await fetch(`${app.baseUrl}/ledger/${path}`, {
-      method: 'POST',
-      headers: {
-        Authorization: `Bearer ${clerk.token}`,
-        [WORKING_COMPANY_HEADER]: clerk.companyId,
-        'Content-Type': 'application/json',
-      },
-      body: '{}',
-    });
-    expect(response.status).toBe(200);
-    expect(response.headers.get('content-type')).toBe(
-      'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-    );
-    const [, name = ''] =
-      /filename\*=UTF-8''(.+)$/.exec(response.headers.get('content-disposition') ?? '') ?? [];
-    const [sheet] = await readXlsxFile(Buffer.from(await response.arrayBuffer()));
-    return { fileName: decodeURIComponent(name), rows: sheet?.data ?? [] };
-  };
+  const exportFile = (path: string, clerk: IClerk = books.accountant) =>
+    exportLedgerFile(app, path, clerk);
   const exportRefused = (path: string, clerk: IClerk = books.accountant) =>
     app.api.post(`/ledger/${path}`, { token: clerk.token, companyId: clerk.companyId, body: {} });
 
@@ -905,6 +886,7 @@ describe('Ledger books (e2e)', () => {
           employee: null,
           foreign: null,
           payrollMasked: true,
+          misa: null,
         },
       ]);
       // Naming one of them, or their department, leaves the very same ledger.
@@ -1049,7 +1031,8 @@ describe('Ledger books (e2e)', () => {
       expect(fileName).toBe('Sổ chi tiết 331 (01-01-2027 đến 31-01-2027).xlsx');
       expect(rows[0]?.[0]).toBe('Sổ chi tiết 331 · DT00150 Công ty Sông Hồng');
       expect(rows[1]?.slice(0, 2)).toEqual(['Công ty', '=HYPERLINK("http://evil","Mindra")']);
-      expect(rows[3]?.slice(0, 2)).toEqual(['Đối tác', 'DT00150 Công ty Sông Hồng']);
+      expect(rows[3]?.slice(0, 2)).toEqual(['Version', 'Version gốc']);
+      expect(rows[4]?.slice(0, 2)).toEqual(['Đối tác', 'DT00150 Công ty Sông Hồng']);
       const ledger = await readLedger(payable.id, query);
       expect(rows.slice(-4).map((row) => row.slice(2))).toEqual([
         ['Chi phí tư vấn tháng 1', '133, 6427', null, 35_200_000, 35_200_000],

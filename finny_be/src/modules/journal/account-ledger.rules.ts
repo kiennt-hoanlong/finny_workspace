@@ -6,6 +6,7 @@ import {
   ILedgerLineEntry,
   ILedgerLineForeign,
   ILedgerLinePartner,
+  IMisaEntryStanding,
   ISidedAmount,
 } from '@finny/shared';
 import { mergeContraAccountTexts } from './general-journal.rules';
@@ -25,6 +26,7 @@ export interface ILedgerSourceLine extends IMaskableLine {
   partner: ILedgerLinePartner | null;
   employee: ICodedRef | null;
   foreign: ILedgerLineForeign | null;
+  misa: IMisaEntryStanding | null;
 }
 
 export interface ILedgerRowsAsk {
@@ -94,6 +96,7 @@ const toPlainLine = (line: ILedgerSourceLine): TUnbalancedLine => ({
   employee: line.employee,
   foreign: line.foreign,
   payrollMasked: false,
+  misa: line.misa,
 });
 
 /**
@@ -102,7 +105,12 @@ const toPlainLine = (line: ILedgerSourceLine): TUnbalancedLine => ({
  */
 const toPayrollLine = (
   total: IPayrollTotal,
-  { id, entry, postingDate }: Pick<ILedgerSourceLine, 'id' | 'entry' | 'postingDate'>,
+  {
+    id,
+    entry,
+    postingDate,
+    misa,
+  }: Pick<ILedgerSourceLine, 'id' | 'entry' | 'postingDate' | 'misa'>,
 ): TUnbalancedLine => ({
   id,
   entry,
@@ -115,6 +123,7 @@ const toPayrollLine = (
   employee: null,
   foreign: null,
   payrollMasked: true,
+  misa,
 });
 
 const composeSearch = (q: string | undefined): ((line: ILedgerLine) => boolean) => {

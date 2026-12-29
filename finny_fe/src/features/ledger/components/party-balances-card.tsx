@@ -7,7 +7,7 @@ import { formatMonthRange } from '../balance-trace';
 import styles from './balances.module.css';
 import { PartyBalancesHead, PartyBalancesTable } from './party-balances-table';
 
-import type { IPartyBalances } from '@finny/shared';
+import type { EBooksVersion, IPartyBalances } from '@finny/shared';
 
 /** The header row over the empty state: what to choose to get a table (Figma 745:26615). */
 const EmptyPartyTable = () => {
@@ -42,10 +42,11 @@ interface IPartyBalancesCardProps {
   balances: IPartyBalances;
   /** The table is of the filters before the ones just chosen, whose table is loading. */
   isStale: boolean;
+  version: EBooksVersion;
 }
 
 /** The card of the table: the account in its title, the periods and QT-35 in its note. */
-export const PartyBalancesCard = ({ balances, isStale }: IPartyBalancesCardProps) => {
+export const PartyBalancesCard = ({ balances, isStale, version }: IPartyBalancesCardProps) => {
   const { t } = useTranslation('ledger');
   const { account, range, rows } = balances;
 
@@ -66,7 +67,7 @@ export const PartyBalancesCard = ({ balances, isStale }: IPartyBalancesCardProps
         <EmptyPartyTable />
       ) : (
         <div className={cn(styles.tableScroll, isStale && styles.stale)}>
-          <PartyBalancesTable balances={balances} />
+          <PartyBalancesTable balances={balances} version={version} />
         </div>
       )}
     </Card>

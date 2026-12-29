@@ -1,6 +1,7 @@
 import { EEntrySide, ELedgerPartyKind } from '@finny/shared';
 import { z } from 'zod';
 
+import { misaStandingSchema } from '@/features/journal-book';
 import { codedRefSchema } from '@/lib';
 
 import type {
@@ -75,6 +76,7 @@ const ledgerLineSchema = z.object({
     })
     .nullable(),
   payrollMasked: z.boolean(),
+  misa: misaStandingSchema.nullable().default(null),
 }) satisfies z.ZodType<ILedgerLine>;
 
 /** 5.1 `GET /ledger/accounts/:accountId`. */

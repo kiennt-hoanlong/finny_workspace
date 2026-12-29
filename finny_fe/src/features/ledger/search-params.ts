@@ -1,30 +1,38 @@
 import { ELedgerPartnerScope } from '@finny/shared';
 import { parseAsBoolean, parseAsString, parseAsStringLiteral } from 'nuqs';
 
+import { toVersionAsk } from '@/features/journal';
+import { booksVersionParser } from '@/features/journal-book';
 import { parseAsIsoDay } from '@/lib';
 
-import type { IAccountingOverviewPeriod, ILedgerDayRange } from '@finny/shared';
+import type { EBooksVersion, IAccountingOverviewPeriod, ILedgerDayRange } from '@finny/shared';
 
 import type { TAccountLedgerRequest } from './types';
 
-// `fromPeriod`, `toPeriod`, `account`, `partner`, `cashSource`, `from`, `to`, `q` and `line` are what the links
-// of the other screens write: see `partyBalancesPath`, `generalLedgerPath` and `subLedgerPath` of
-// `@/features/journal`. `zero`, `partnerCode` and `partnerScope` only live on their page.
+// `version`, `fromPeriod`, `toPeriod`, `account`, `partner`, `cashSource`, `from`, `to`, `q` and
+// `line` are what the links of the other screens write: see `partyBalancesPath`,
+// `generalLedgerPath` and `subLedgerPath` of `@/features/journal`. `zero`, `partnerCode` and
+// `partnerScope` only live on their page.
+
+/** What the two tabs of "Số dư" share: each opens on the version and the periods of the other. */
+export const balancesSearchParams = {
+  fromPeriod: parseAsString,
+  toPeriod: parseAsString,
+  version: booksVersionParser,
+};
 
 /** URL state of "Bảng cân đối số phát sinh". */
 export const trialBalanceSearchParams = {
-  fromPeriod: parseAsString,
-  toPeriod: parseAsString,
+  ...balancesSearchParams,
   /** "Hiện tài khoản không có số" (UC 4.8, 2a). */
   zero: parseAsBoolean.withDefault(false),
 };
 
 /** URL state of "Số dư theo đối tượng". */
 export const partyBalancesSearchParams = {
+  ...balancesSearchParams,
   /** The id of the account. */
   account: parseAsString,
-  fromPeriod: parseAsString,
-  toPeriod: parseAsString,
 };
 
 /** The two ends of the periods on screen, the earlier one first. */
@@ -83,11 +91,13 @@ export const PARTNER_SCOPES = ['kept', 'original'] as const;
 export type TPartnerScope = (typeof PARTNER_SCOPES)[number];
 
 /**
- * URL state of "Sổ cái" and of "Sổ chi tiết". Days are `YYYY-MM-DD`. "Sổ cái" reads only `account`,
- * `from`, `to` and `q`; `partner` narrows "Sổ chi tiết" to one partner, read as `partnerScope` says,
- * `cashSource` to one cash source, and `line` is the line a trace brought the reader to (UC 4.9 bước 3).
+ * URL state of "Sổ cái" and of "Sổ chi tiết". Days are `YYYY-MM-DD`. "Sổ cái" reads only `version`,
+ * `account`, `from`, `to` and `q`; `partner` narrows "Sổ chi tiết" to one partner, read as
+ * `partnerScope` says, `cashSource` to one cash source, and `line` is the line a trace brought the
+ * reader to (UC 4.9 bước 3).
  */
 export const accountLedgerSearchParams = {
+  version: booksVersionParser,
   account: parseAsString,
   from: parseAsIsoDay,
   to: parseAsIsoDay,
@@ -122,6 +132,7 @@ export const resolveLedgerDays = (
 };
 
 interface IAccountLedgerAsk {
+  version: EBooksVersion;
   account: string | null;
   q: string;
   partner: string | null;
@@ -132,7 +143,7 @@ interface IAccountLedgerAsk {
 
 /** What `GET /ledger/accounts/:accountId` is asked for. `null` until there is an account. */
 export const toAccountLedgerRequest = (
-  { account, q, partner, partnerScope, cashSource }: IAccountLedgerAsk,
+  { version, account, q, partner, partnerScope, cashSource }: IAccountLedgerAsk,
   days: ILedgerDayRange | null,
 ): TAccountLedgerRequest | null => {
   if (!account || !days) return null;
@@ -146,5 +157,6 @@ export const toAccountLedgerRequest = (
       ? { partnerScope: ELedgerPartnerScope.OriginalOnly }
       : {}),
     ...(cashSource ? { fundSourceId: cashSource } : {}),
+    ...toVersionAsk(version),
   };
 };

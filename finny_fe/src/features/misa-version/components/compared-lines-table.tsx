@@ -1,5 +1,6 @@
 import { useTranslation } from 'react-i18next';
 
+import { showOnScreen } from '@/features/journal';
 import { formatBookAmount } from '@/features/journal-book';
 import {
   cn,
@@ -24,13 +25,19 @@ import type { ILineDifferences } from '../compare';
 interface IComparedLineRowProps extends Pick<ILineDifferences, 'details'> {
   line: IJournalEntryLine;
   isMarked: boolean;
+  /** The line a trace came for: framed, since a tint says that the versions differ in it. */
+  isTraced: boolean;
 }
 
-const ComparedLineRow = ({ line, details, isMarked }: IComparedLineRowProps) => {
+const ComparedLineRow = ({ line, details, isMarked, isTraced }: IComparedLineRowProps) => {
   const { t } = useTranslation('misaVersion');
   const { describe } = useLineDetail();
   return (
-    <GridRow className={cn(isMarked && styles.marked)}>
+    <GridRow
+      ref={isTraced ? showOnScreen : undefined}
+      aria-current={isTraced ? 'true' : undefined}
+      className={cn(isMarked && styles.marked, isTraced && styles.traced)}
+    >
       <GridCell>
         {line.lineNo}
         {isMarked ? <span className={styles.srOnly}>{t('compare.marked')}</span> : null}
@@ -58,13 +65,19 @@ const ComparedLineRow = ({ line, details, isMarked }: IComparedLineRowProps) => 
 
 interface IComparedLinesTableProps extends ILineDifferences {
   lines: readonly IJournalEntryLine[];
+  tracedLineId?: string | null;
 }
 
 /**
  * The lines of one version of an entry (Figma 1680:304638): account, amounts and contra accounts,
  * then what the two versions differ in and nothing else, the lines that differ on a tint.
  */
-export const ComparedLinesTable = ({ lines, details, markedIds }: IComparedLinesTableProps) => {
+export const ComparedLinesTable = ({
+  lines,
+  details,
+  markedIds,
+  tracedLineId,
+}: IComparedLinesTableProps) => {
   const { t } = useTranslation('journalBook');
   const { nameColumn } = useLineDetail();
   const totalDebit = sumBy(lines, ({ debit }) => debit);
@@ -101,6 +114,7 @@ export const ComparedLinesTable = ({ lines, details, markedIds }: IComparedLines
               key={line.id}
               details={details}
               isMarked={markedIds.has(line.id)}
+              isTraced={line.id === tracedLineId}
               line={line}
             />
           ))}
