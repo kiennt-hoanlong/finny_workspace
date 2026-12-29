@@ -29,6 +29,7 @@ import {
   partnerTermsOptions,
   postingSuggestionsOptions,
 } from './queries';
+import { useDraftSaves } from './use-draft-saves';
 import { useSaveNewEntry } from './use-save-new-entry';
 
 import type {
@@ -37,9 +38,13 @@ import type {
   INextDocumentNumberQuery,
   IPostingSuggestionQuery,
   ISavedJournalEntry,
+  IUpdateJournalEntryInput,
 } from '@finny/shared';
 
-import type { IJournalEntryCopyQuery } from './types';
+import type { IJournalEntryCopyQuery, IUpdateJournalEntryVariables } from './types';
+
+/** A draft as its form sends it, but for the version it goes over. */
+type TDraftContent = Omit<IUpdateJournalEntryInput, 'version'> & { id: string };
 
 /**
  * The figures of the "Kế toán" page. Every screen of the group takes its periods from here:
@@ -136,8 +141,17 @@ export const useCreateJournalEntryMutation = (onDone?: (saved: ISavedJournalEntr
   });
 };
 
-export const useUpdateJournalEntryMutation = (onDone?: (saved: ISavedJournalEntry) => void) =>
-  useMutation({ mutationFn: updateJournalEntry, ...useJournalEntryRefresh(onDone) });
+/** Saves a draft over the version its form was filled from, as often as asked (`useDraftSaves`). */
+export const useUpdateJournalEntryMutation = (onDone?: (saved: ISavedJournalEntry) => void) => {
+  const { save } = useDraftSaves<TDraftContent>(async ({ input: { id, ...input }, version }) =>
+    updateJournalEntry({ id, input: { ...input, version } }),
+  );
+  return useMutation({
+    mutationFn: async ({ id, input: { version, ...input } }: IUpdateJournalEntryVariables) =>
+      save({ id, ...input }, version),
+    ...useJournalEntryRefresh(onDone),
+  });
+};
 
 /** The draft itself is not read again: its page would say it is not there before it closes. */
 export const useDeleteJournalEntryMutation = (onDone?: () => void) => {
