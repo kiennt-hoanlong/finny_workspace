@@ -81,7 +81,7 @@ const WRITES = [
     makeApprovalRequest(),
   ),
   write('cash flow mapping', () => useDeleteMappingMutation(done), ref),
-  write('cash source', () => useDeleteCashSourceMutation(done), 'x'),
+  write('cash source', () => useDeleteCashSourceMutation(done), ref),
   write('currency', () => useDeleteCurrencyMutation(done), { ...ref, code: 'x' }),
   write(
     'default account',

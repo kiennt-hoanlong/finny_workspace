@@ -48,6 +48,7 @@ export const makeCashSource = (overrides: Partial<ICashSource> = {}): ICashSourc
   isConfirmed: true,
   isAccountUsable: true,
   isCurrencyActive: true,
+  updatedAt: '2027-01-12T03:05:00.000Z',
   ...overrides,
 });
 

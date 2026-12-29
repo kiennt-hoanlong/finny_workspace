@@ -88,3 +88,9 @@ user_story:
     Best guess: vẫn gửi. Dev làm theo cách này.
 
 Last synced: 2026-12-24
+19. **(non-blocking, 29/12/2026, chưa tạo issue) Câu báo dữ liệu vừa được người khác đổi hoặc xóa gọi loại tiền, nguồn tiền là gì.**
+    Why it matters: tên này đứng đầu câu MSG-CHUNG-02, MSG-CHUNG-10 và giữa câu MSG-CHUNG-03; FIN-01 mục 6 dòng 7 không nêu cách gọi từng danh mục.
+    Best guess: "Loại tiền USD", "Nguồn tiền VCB-HL"; giữa câu thì viết thường chữ đầu. Dev làm theo cách này; chữ nằm ở một nhóm `recordName` của `common.json`.
+20. **(non-blocking, 29/12/2026, chưa tạo issue) Người đề nghị gửi lại đề nghị đang chờ với lý do khác thì báo gì.**
+    Why it matters: FIN-01 mục 6 dòng 7 chỉ cho thành công khi gửi lại cùng nội dung; Tổng giám đốc vẫn đọc lý do cũ.
+    Best guess: cùng lý do, cùng tệp, cùng người giữ quỹ thì thành công; khác thì câu 1a của FIN-21 4.9 (đang chờ xác nhận). Dev làm theo cách này (H130, R151).

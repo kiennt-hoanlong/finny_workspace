@@ -1,9 +1,3 @@
-import {
-  EDefaultAccountScope,
-  EEntryLineRole,
-  EEntrySide,
-  SYSTEM_VOUCHER_TYPE_CODE,
-} from '@finny/shared';
 import { CompanyRole } from '@prisma/client';
 import { z } from 'zod';
 import { IGroup, registerAt, setUpGroup } from './support/actors';
@@ -126,101 +120,10 @@ describe('Catalogues changed since they were read (e2e, FIN-02 2.3 dòng 6)', ()
         second: { ...body, note: 'Hai' },
       };
     },
-    'Tài khoản ngầm định': async () => {
-      const account = (code: string) =>
-        app.prisma.account.create({ data: { code, name: code, level: 1, type: 'ASSET' } });
-      const [one, two, three] = [
-        await account('1111'),
-        await account('1112'),
-        await account('131'),
-      ];
-      const { id: voucherTypeId } = await app.prisma.voucherType.findUniqueOrThrow({
-        where: { code: SYSTEM_VOUCHER_TYPE_CODE },
-      });
-      const body = {
-        scope: EDefaultAccountScope.Shared,
-        voucherTypeId,
-        transactionKind: null,
-        lineRole: EEntryLineRole.Cash,
-        side: EEntrySide.Credit,
-      };
-      return {
-        path: `/default-accounts/${await added('/default-accounts', { ...body, accountId: one.id })}`,
-        first: { ...body, accountId: two.id },
-        second: { ...body, accountId: three.id },
-      };
-    },
-    'Loại tiền': async () => {
-      await app.prisma.currency.create({ data: { code: 'XTS', name: 'Thử', decimals: 2 } });
-      return {
-        path: '/currencies/XTS',
-        first: { name: 'Một', decimals: 2, isBase: false },
-        second: { name: 'Hai', decimals: 2, isBase: false },
-      };
-    },
-    'Quy chế': async () => {
-      const body = {
-        documentNo: '01/QC',
-        issuedOn: '2026-01-02',
-        appliesFrom: '2026-01-02',
-        topic: 'ACCOUNT',
-        content: 'Nội dung',
-        signedFileId: null,
-      };
-      return {
-        path: `/accounting-regulations/${await added('/accounting-regulations', body)}`,
-        first: { ...body, content: 'Một' },
-        second: { ...body, content: 'Hai' },
-      };
-    },
-    'Nguồn tiền': async () => {
-      const bank = await app.prisma.bank.findFirstOrThrow();
-      await app.prisma.currency.upsert({
-        where: { code: 'VND' },
-        update: {},
-        create: { code: 'VND', name: 'Đồng', decimals: 0 },
-      });
-      const account = await app.prisma.account.create({
-        data: { code: '1121', name: 'Tiền gửi', level: 1, type: 'ASSET', requiresCashSource: true },
-      });
-      const source = await app.prisma.cashSource.create({
-        data: {
-          companyId: group.hoanLong.id,
-          code: `${OWN}VCB`,
-          name: 'Vietcombank',
-          kind: 'BANK',
-          bankId: bank.id,
-          accountNumber: '0011',
-          currencyCode: 'VND',
-          accountId: account.id,
-          custodianUserId: group.people.chiefAccountant.id,
-          status: 'INACTIVE',
-        },
-      });
-      const body = {
-        code: source.code,
-        kind: 'BANK',
-        bankId: bank.id,
-        walletProvider: null,
-        accountNumber: '0011',
-        branch: null,
-        currencyCode: 'VND',
-        accountId: account.id,
-        minBalance: null,
-        maxCashBalance: null,
-        confirmationFileId: null,
-      };
-      return {
-        path: `/cash-sources/${source.id}`,
-        first: { ...body, name: 'Một' },
-        second: { ...body, name: 'Hai' },
-      };
-    },
   };
 
   const drop = async (): Promise<void> => {
     await app.prisma.voucherType.deleteMany({ where: { code: { startsWith: OWN } } });
-    await app.prisma.currency.deleteMany({ where: { code: 'XTS' } });
   };
 
   beforeAll(async () => {

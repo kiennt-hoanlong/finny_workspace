@@ -128,14 +128,18 @@ export class CashSourceReadsService {
 
   /** The row of the working company, or not found. */
   async findRow(client: TClient, companyId: string, id: string): Promise<TCashSourceRow> {
-    const row = await client.cashSource.findFirst({
-      where: { id, companyId },
-      select: CASH_SOURCE_SELECT,
-    });
+    const row = await this.findRowIfAny(client, companyId, id);
     if (!row) {
       throw new NotFoundException('Cash source not found');
     }
     return row;
+  }
+
+  findRowIfAny(client: TClient, companyId: string, id: string): Promise<TCashSourceRow | null> {
+    return client.cashSource.findFirst({
+      where: { id, companyId },
+      select: CASH_SOURCE_SELECT,
+    });
   }
 
   /** "Được hạch toán" accounts the company sees, active only (QT-07). */

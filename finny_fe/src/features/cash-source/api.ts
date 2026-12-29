@@ -24,6 +24,7 @@ import type {
 import type {
   ICashSourceSendVariables,
   IChangeCustodianVariables,
+  IDeleteCashSourceVariables,
   IUpdateCashSourceVariables,
 } from './types';
 
@@ -101,5 +102,12 @@ export const reactivateCashSource = async ({
 }: ICashSourceSendVariables): Promise<ICashSourceSaved> =>
   apiClient(`${sourcePath(id)}/reactivate`, cashSourceSavedSchema, post(input));
 
-export const deleteCashSource = async (id: string): Promise<void> =>
-  apiClient(sourcePath(id), emptyResponseSchema, { method: 'DELETE' });
+export const deleteCashSource = async ({
+  id,
+  expectedUpdatedAt,
+}: IDeleteCashSourceVariables): Promise<void> => {
+  const search = new URLSearchParams({ expectedUpdatedAt });
+  return apiClient(`${sourcePath(id)}?${search.toString()}`, emptyResponseSchema, {
+    method: 'DELETE',
+  });
+};
