@@ -330,6 +330,7 @@ describe('Danh mục › Tài khoản ngầm định (FIN-02 UC 4.12)', () => {
       lineRole: 'CASH',
       side: 'CREDIT',
       accountId: 'acc-1112',
+      expectedUpdatedAt: '2027-01-12T03:05:00.000Z',
     });
   });
 

@@ -63,6 +63,7 @@ export const defaultAccountSchema = z.strictObject({
   side: z.enum(EEntrySide),
   account: codedRefSchema,
   status: z.enum(ECatalogStatus),
+  updatedAt: z.iso.datetime(),
 }) satisfies z.ZodType<IDefaultAccount>;
 
 /** The answers of the FIN-02 routes of "Chỉ tiêu báo cáo" (UC 4.5). */

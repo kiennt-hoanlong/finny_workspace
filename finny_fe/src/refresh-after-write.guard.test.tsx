@@ -86,7 +86,7 @@ const WRITES = [
   write(
     'default account',
     () => useDeactivateDefaultAccountMutation(done),
-    'x',
+    ref,
     makeDefaultAccount(),
   ),
   write('expense item', () => useDeleteExpenseItemMutation(done), 'x'),

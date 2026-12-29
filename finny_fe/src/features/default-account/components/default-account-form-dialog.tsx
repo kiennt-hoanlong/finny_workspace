@@ -72,8 +72,11 @@ export const DefaultAccountFormDialog = ({
   const leaving = useFormLeave({ isDirty, onClose });
 
   const handleSave = (input: IDefaultAccountInput): void => {
-    if (row) update.mutate({ id: row.id, input });
-    else create.mutate(input);
+    if (row) {
+      update.mutate({ id: row.id, input: { ...input, expectedUpdatedAt: row.updatedAt } });
+    } else {
+      create.mutate(input);
+    }
   };
 
   return (

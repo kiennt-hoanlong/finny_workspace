@@ -47,3 +47,7 @@ Không có câu nào chặn việc làm. BA đã trả lời cả năm issue ở
 - Issue #59: ô Mã nghiệp vụ có khóa khi sửa nghiệp vụ đã có không Trả lời: khóa khi nghiệp vụ nạp sẵn hoặc đã được dùng; gửi thẳng thì câu QT-93 h.
 
 Last synced: 2026-12-23
+
+1. **(non-blocking, 29/12/2026, chưa tạo issue) Câu báo dữ liệu vừa được người khác đổi gọi một dòng tài khoản ngầm định là gì.**
+    Why it matters: tên này đứng đầu câu MSG-CHUNG-02, MSG-CHUNG-10 và giữa câu MSG-CHUNG-03; FIN-01 mục 6 dòng 7 không nêu cách gọi từng danh mục.
+    Best guess: "Tài khoản ngầm định của PC, dòng Tiền"; dòng để trống loại chứng từ thì "Tài khoản ngầm định dòng Tiền" (issue #57 dùng "Mọi loại chứng từ" ở câu khác, nhờ BA chọn). Dev làm theo cách này; chữ nằm ở một nhóm `recordName` của `common.json`.

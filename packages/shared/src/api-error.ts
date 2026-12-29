@@ -1017,7 +1017,7 @@ export const EApiErrorCode = {
   DefaultAccountAccountNotAllowed: 'DEFAULT_ACCOUNT_ACCOUNT_NOT_ALLOWED',
   /** QT-02 b: an inactive voucher type. `mentions`: its code. */
   DefaultAccountVoucherTypeNotActive: 'DEFAULT_ACCOUNT_VOUCHER_TYPE_NOT_ACTIVE',
-  /** QT-93 e. `mentions`: the status the row has now. */
+  /** FIN-01 mục 6 dòng 12: someone else stopped it, or used it again, first. */
   DefaultAccountStatusChanged: 'DEFAULT_ACCOUNT_STATUS_CHANGED',
   /**
    * UC 4.2 nhánh 1c: an active sample entry uses the account. `mentions`: the account code, then
