@@ -1,5 +1,5 @@
-Last run: 2026-12-28 (rà soát 28/12/2026: ô ngày không hợp lệ, case mới E95). Trước đó: 2026-12-28 (E83, E90, E91; E92 đến E94 của TASK-1360); 2026-12-25 (H40 đến H45, E51 đến E68, R25 đến R32 của TASK-1318; H46 đến H52, E69 đến E89, R33 đến R46 của TASK-1358; H37 đến H39, E43 đến E50, R22 đến R24 của TASK-1311 chạy 2026-12-24; H31 đến H36, E29 đến E42, R21 của TASK-1236 chạy 2026-12-23; các case khác chạy 2026-12-10)
-Last synced: 2026-12-28
+Last run: 2026-12-29 (giữ dữ liệu đang nhập 29/12/2026: case mới ở bảng coverage cùng tên, chạy bằng test frontend; phần Chrome chưa chạy). Trước đó: 2026-12-28 (rà soát 28/12/2026: ô ngày không hợp lệ, case mới E95). Trước đó: 2026-12-28 (E83, E90, E91; E92 đến E94 của TASK-1360); 2026-12-25 (H40 đến H45, E51 đến E68, R25 đến R32 của TASK-1318; H46 đến H52, E69 đến E89, R33 đến R46 của TASK-1358; H37 đến H39, E43 đến E50, R22 đến R24 của TASK-1311 chạy 2026-12-24; H31 đến H36, E29 đến E42, R21 của TASK-1236 chạy 2026-12-23; các case khác chạy 2026-12-10)
+Last synced: 2026-12-29. Trước đó: 2026-12-28
 
 <!-- Mode: Mixed -->
 <!-- Nguồn: uc-4-09, uc-4-10, uc-4-11, uc-4-12; sequences.md#7-gán-và-gỡ-vai-trò, #8-lưu-ma-trận-quyền, #18-vai-trò-xem-báo-cáo, #19-rà-soát-quyền-phiên-và-lượt-đăng-nhập -->
@@ -71,6 +71,12 @@ Coverage của phần bổ sung TASK-1358 (H46 đến H52, E69 đến E89, R33 �
 | Ngoài phạm vi | Bảng lịch sử dùng chung: kiểm ở TC-06 (E17, E20, E26, E27, R24, R33, R36). Các chỗ khác của UC 4.11 lệch đặc tả 25/12/2026. Dòng thời gian của FIN-21 UC-03 | — | Story, out_of_scope |
 | Câu hỏi mở | Không còn. Ô nạp sẵn và chữ cột Việc (câu 9), hai người sửa cùng lúc (câu 10), danh sách mục menu và tên gốc (câu 11): chủ dự án chốt 2026-12-25, theo đề xuất | — | E79, E75, R36, E85; story câu 12 đến 14 |
 | Rà soát 28/12/2026 | Ô lọc Từ ngày gõ ngày không có thật ở lượt đăng nhập, lịch sử hồ sơ nhân viên, đối soát số dư; phần chung ở FIN-02 US-02 | 3/3 | E95 |
+
+Coverage của phần giữ dữ liệu đang nhập 29/12/2026 (C4 đọc lại lỗi, C5 Hủy và Esc, C6 rời trang, lệnh lưu trả lời muộn):
+
+| Kỹ thuật | Đối tượng | Đã phủ | Case |
+| --- | --- | --- | --- |
+| Phụ thuộc lỗi | Đọc lại hỏng khi màn đã có dữ liệu; lần đọc đầu hỏng | 2/2 | R47, R48 |
 
 | ID | Nhánh | Điều kiện và thao tác | Kết quả mong đợi | Kết quả |
 | --- | --- | --- | --- | --- |
@@ -267,6 +273,8 @@ Coverage của phần bổ sung TASK-1358 (H46 đến H52, E69 đến E89, R33 �
 | R44 | Phân vùng tham số | TASK-1358. Gọi API lịch sử của vai trò với `from=05/01/2027`; `limit=51`; `page=0`, mỗi lần sai một tham số. Kiểm: e2e | Mỗi lần 400, không trả dữ liệu | PASS |
 | R45 | QT-46, FIN-04 QT-41 | TASK-1358. Máy chủ thư từ chối tin báo đổi tên vai trò. Kiểm: e2e hoặc unit với máy chủ thư giả | Tên vẫn lưu, màn hình vẫn hiện câu thành công; dòng thông báo ghi Gửi lỗi; hệ thống không tự gửi lại và không ghi lại tên | PASS |
 | R46 | 4.1 bước 6a, L-004 | TASK-1358. Phiên của QTV bị kết thúc ở máy chủ khi hộp Sửa đang mở; bấm Lưu. Làm lại với nút "Lịch sử thay đổi". Kiểm: test frontend, app thật | Về màn hình đăng nhập với câu 6a; tên vai trò không đổi; Back không hiện lại hộp hay dữ liệu cũ | PASS |
+| R47 | Mục 6 dòng 17, 19 c; giữ dữ liệu đang nhập 29/12/2026 | Rà soát quyền, Lượt đăng nhập, Phiên đọc lại lỗi, kể cả khi đang hỏi kết thúc phiên của mình. Kiểm: test frontend (`fin02-reads.test.tsx`) | Bảng và câu hỏi còn | PASS |
+| R48 | Mục 6 dòng 17, 19 c; giữ dữ liệu đang nhập 29/12/2026 | Hộp lịch sử vai trò đọc lại lỗi. Kiểm: test frontend (`fin02-reads.test.tsx`) | Dòng còn, câu lỗi trong hộp | PASS |
 
 ## Ghi chú của phần TASK-1358
 

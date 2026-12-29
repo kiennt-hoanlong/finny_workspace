@@ -1,5 +1,5 @@
-Last run: 2026-12-28 (E35; H41 đến H46, E41 đến E48, R34 đến R40 của TASK-1360); 2026-12-27 (H27; H28, E10 đến E12, R18 chạy ngày 2026-12-26; các case của TASK-1360 và H33 đến H40, E23 đến E40, R23 đến R33 của TASK-1358 chạy ngày 2026-12-25, riêng E28 chạy lại 2026-12-27; các case cũ giữ kết quả ngày 2026-12-10)
-Last synced: 2026-12-28
+Last run: 2026-12-29 (giữ dữ liệu đang nhập 29/12/2026: case mới ở bảng coverage cùng tên, chạy bằng test frontend; phần Chrome chưa chạy). Trước đó: 2026-12-28 (E35; H41 đến H46, E41 đến E48, R34 đến R40 của TASK-1360); 2026-12-27 (H27; H28, E10 đến E12, R18 chạy ngày 2026-12-26; các case của TASK-1360 và H33 đến H40, E23 đến E40, R23 đến R33 của TASK-1358 chạy ngày 2026-12-25, riêng E28 chạy lại 2026-12-27; các case cũ giữ kết quả ngày 2026-12-10)
+Last synced: 2026-12-29. Trước đó: 2026-12-28
 
 <!-- Mode: Mixed -->
 <!-- Nguồn: docs/product/release-0/fin-01/uc-4-04-them-va-sua-nguoi-dung.md, uc-4-05-khoa-va-mo-khoa-nguoi-dung.md, sequences.md biểu đồ 5, 6, 12 -->
@@ -89,6 +89,12 @@ Coverage của phần sửa sai sót khi code trong TASK-1360 (H41 đến H46, E
 | Không có | Trường nhập mới; mốc thời gian; trạng thái dùng chung trên đường ghi (chỉ đọc, không có case đồng thời); phụ thuộc bên ngoài mới | — | — |
 | Ngoài phạm vi | Ô lối vào ở Trang chủ; thay đổi ở trang chi tiết mở theo QT-10a | — | Story, out_of_scope |
 | Câu hỏi mở | Tùy chọn của ô lọc phòng ban, vai trò (câu 8) và phiên không có pháp nhân làm việc (câu 9): đã chọn phương án không nới quyền, đã báo chủ dự án qua session điều phối ngày 2026-12-28 | — | H44, R37; story câu 8, 9 |
+
+Coverage của phần giữ dữ liệu đang nhập 29/12/2026 (C4 đọc lại lỗi, C5 Hủy và Esc, C6 rời trang, lệnh lưu trả lời muộn):
+
+| Kỹ thuật | Đối tượng | Đã phủ | Case |
+| --- | --- | --- | --- |
+| Phụ thuộc lỗi | Đọc lại hỏng khi màn đã có dữ liệu; lần đọc đầu hỏng | 2/2 | R52, R53 |
 
 | ID  | Nhánh | Điều kiện và thao tác | Kết quả mong đợi | Kết quả |
 | --- | ----- | --------------------- | ---------------- | ------- |
@@ -233,6 +239,8 @@ Coverage của phần sửa sai sót khi code trong TASK-1360 (H41 đến H46, E
 | R38 | TASK-1360. Không mở thêm gì ngoài QT-10a f | TGĐ-M gọi thẳng: thêm, sửa, cấp mật khẩu tạm, khóa, mở khóa, gỡ khóa tạm trên A1; `GET /users/:id/history` của A1; `GET /users/:id` của QC và của N; danh sách pháp nhân, vai trò, phiên đăng nhập, rà soát quyền; mở thẳng các trang đó. Kiểm: e2e, test frontend | Mọi lời gọi 403 kèm dòng Bị từ chối, không có gì thay đổi; các trang đưa về Trang chủ kèm hộp không có quyền | PASS |
 | R39 | TASK-1360. Không dò được ngoài tài khoản quản trị | TGĐ-M gọi `GET /users` với `q` là đúng email của QC, của N, của một địa chỉ không có tài khoản; với `departmentId` của Bộ phận QC (QC là trưởng phòng, không quản trị viên nào thuộc phòng này); với `role` là Nhân sự (NS giữ, không quản trị viên nào giữ ở Mindra). Kiểm: e2e | Mọi lời gọi trả không dòng nào và tổng số 0, giống hệt nhau giữa "có tài khoản nhưng không là quản trị" và "không có tài khoản" | PASS |
 | R40 | TASK-1360. Mục 6 dòng 17, L-012 | Ở danh sách hẹp, API danh sách trả 500; rồi mất mạng lúc tải. Kiểm: test frontend | Hiện khung lỗi có nút tải lại, không hiện câu trống; không bị đưa về Trang chủ, không có hộp không có quyền; tải lại được thì danh sách hẹp hiện lại | PASS |
+| R52 | Mục 6 dòng 17, 19 c; giữ dữ liệu đang nhập 29/12/2026 | Danh sách người dùng đọc lại lỗi. Kiểm: test frontend (`fin02-reads.test.tsx`) | Còn, có khung báo | PASS |
+| R53 | Mục 6 dòng 17, 19 c; giữ dữ liệu đang nhập 29/12/2026 | Lịch sử người dùng đọc lại lỗi 500, mất mạng, 403. Kiểm: test frontend (`fin02-reads.test.tsx`) | 500, mất mạng: dòng còn, câu lỗi dưới bảng. 403: lấy đi | PASS |
 
 ## Ghi chú của phần TASK-1360, danh sách cho Tổng giám đốc không có ô Xem (2026-12-28)
 

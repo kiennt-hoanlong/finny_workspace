@@ -4,19 +4,26 @@ import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 
 import {
+  chooseInRow,
   FAILED_REQUEST_ID,
   failFin02,
   failReads,
+  FIN01_CELLS,
+  FIN01_HISTORIES,
+  FIN01_SCREENS,
   FIN02_EXPENSE_ITEM,
   FIN02_FORMS,
   FIN02_PROJECT,
   FIN02_SCREENS,
   FIN03_CELLS,
   FIN03_SCREENS,
+  HISTORY_ROW,
   hoanLongFixture,
   makeAccount,
   makeCurrency,
   mindraFixture,
+  OWN_REVIEW_SESSION,
+  press,
   renderFin02App,
   rereadScreen,
   serveFin02,
@@ -30,14 +37,14 @@ import { routes } from './router';
 
 import type { IWorkingCompany, TPermissionCode } from '@finny/shared';
 
-import type { IAppScreen, TFin02Read } from '@/test-utils';
+import type { IAppHistory, IAppScreen, TFin02Read } from '@/test-utils';
 
 const { View, Create, Update, Delete, ChangePolicy } = EPermissionAction;
 const FAILED = 'Đã có lỗi xảy ra';
 const LOST = 'Không kết nối được tới Finny. Hãy kiểm tra mạng rồi bấm Tải lại';
 const REQUEST_LINE = `Mã yêu cầu: ${FAILED_REQUEST_ID}`;
 
-const SCREENS: Omit<IAppScreen, 'files'>[] = [...FIN02_SCREENS, ...FIN03_SCREENS];
+const SCREENS: Omit<IAppScreen, 'files'>[] = [...FIN02_SCREENS, ...FIN03_SCREENS, ...FIN01_SCREENS];
 
 const openPage = (route: string, permissions?: TPermissionCode[]) => {
   const app = renderFin02App({
@@ -347,6 +354,100 @@ describe('the partner directory refused on a reload (FIN-03 TC-01 R16)', () => {
 
     expect(router.state.location.pathname).toBe(PARTNERS);
     expect(screen.getAllByText('KH0001')[0]).toBeInTheDocument();
+  });
+});
+
+describe('a change history read again (FIN-01 TC-06 R53, TC-07 R44, TC-08 R48, TC-09 R84)', () => {
+  const openHistory = async ({ route, permissions, serve, open }: IAppHistory) => {
+    serve?.();
+    const app = openPage(route, permissions);
+    await open();
+    expect(await screen.findByRole('cell', { name: HISTORY_ROW })).toBeInTheDocument();
+    return app;
+  };
+
+  it.each(FIN01_HISTORIES)(
+    'of $name: 500 keeps the lines and says so under them, then reads them again',
+    async (row) => {
+      const { reload } = await openHistory(row);
+      failReads([row.read]);
+      await reload();
+
+      const table = screen.getByRole('cell', { name: HISTORY_ROW }).closest('table');
+      const failure = await screen.findByText('Đã có lỗi xảy ra. Vui lòng thử lại.');
+      expect(table?.compareDocumentPosition(failure)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+      expect(screen.queryByText(FAILED)).not.toBeInTheDocument();
+
+      row.serve?.();
+      await userEvent.click(screen.getByRole('button', { name: 'Tải lại' }));
+      await waitFor(() => expect(failure).not.toBeInTheDocument());
+      expect(screen.getByRole('cell', { name: HISTORY_ROW })).toBeInTheDocument();
+    },
+  );
+
+  it.each(FIN01_HISTORIES)('of $name: a lost connection keeps the lines too', async (row) => {
+    const { reload } = await openHistory(row);
+    failReads([row.read], 'offline');
+    await reload();
+
+    expect(await screen.findByText(LOST)).toBeInTheDocument();
+    expect(screen.getByRole('cell', { name: HISTORY_ROW })).toBeInTheDocument();
+  });
+
+  it.each(FIN01_HISTORIES)('of $name: 403 takes the lines away', async (row) => {
+    const { reload } = await openHistory(row);
+    failReads([row.read], 403);
+    await reload();
+
+    await waitFor(() =>
+      expect(screen.queryByRole('cell', { name: HISTORY_ROW })).not.toBeInTheDocument(),
+    );
+    expect(screen.getByRole('button', { name: 'Tải lại' })).toBeInTheDocument();
+  });
+});
+
+describe('what is open over a screen of FIN-01 read again and failed', () => {
+  it('TC-05 R20 the phone being typed stays, and is told above the page', async () => {
+    const { reload } = openPage('/profile', FIN01_CELLS);
+    const phone = await screen.findByLabelText('Số điện thoại');
+    await userEvent.clear(phone);
+    await userEvent.type(phone, '0987 111 222');
+
+    failReads(['/me/profile']);
+    await reload();
+
+    expect(await findNotice(FAILED)).toBeInTheDocument();
+    expect(phone).toBeInTheDocument();
+    expect(phone).toHaveValue('0987 111 222');
+  });
+
+  it('TC-05 R20 the request for a payroll account being filled in stays', async () => {
+    const { reload } = openPage('/profile', FIN01_CELLS);
+    await press('Đề nghị đổi');
+    const dialog = await screen.findByRole('dialog');
+    const account = within(dialog).getByLabelText('Số tài khoản');
+    await userEvent.type(account, '123456');
+
+    failReads(['/me/profile']);
+    await reload();
+
+    expect(dialog).toBeInTheDocument();
+    expect(account).toHaveValue('123456');
+  });
+
+  it('TC-08 R47 the question about ending the session in use stays', async () => {
+    const row = FIN01_SCREENS.find(({ name }) => name === 'Phiên đăng nhập');
+    row?.serve?.();
+    const { reload } = openPage('/system/sessions', FIN01_CELLS);
+    await screen.findAllByText(new RegExp(OWN_REVIEW_SESSION.userName));
+    await chooseInRow(/Trung Anh/, 'Kết thúc phiên này');
+    const question = await screen.findByRole('dialog');
+
+    failReads(['/access-review/sessions', '/access-review/sessions/filters']);
+    await reload();
+
+    expect(await findNotice(FAILED)).toBeInTheDocument();
+    expect(question).toBeInTheDocument();
   });
 });
 

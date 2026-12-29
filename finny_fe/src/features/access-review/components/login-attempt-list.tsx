@@ -1,6 +1,6 @@
 import { useTranslation } from 'react-i18next';
 
-import { isApiError } from '@/lib';
+import { useKeptRead } from '@/lib';
 import { Card, cn } from '@mindra-ui';
 
 import { useReviewLoginAttemptsQuery, useSessionsParams } from '../hooks';
@@ -16,24 +16,17 @@ import type { IReviewListProps } from '../types';
 export const LoginAttemptList = ({ loading, renderError }: IReviewListProps) => {
   const { t } = useTranslation('accessReview');
   const [params, setParams] = useSessionsParams();
-  const query = useReviewLoginAttemptsQuery(toLoginAttemptQuery(params));
+  const { data, failure, isReading } = useKeptRead(
+    useReviewLoginAttemptsQuery(toLoginAttemptQuery(params)),
+  );
 
-  if (query.isPending) return loading;
-  if (query.isError) {
-    const requestId = isApiError(query.error) ? query.error.requestId : undefined;
-    return renderError({
-      onRetry: () => {
-        void query.refetch();
-      },
-      requestId,
-      error: query.error,
-    });
-  }
+  if (failure) return renderError(failure);
+  if (!data) return loading;
 
-  const { items, meta } = query.data;
+  const { items, meta } = data;
 
   return (
-    <Card aria-busy={query.isFetching} className={styles.listCard}>
+    <Card aria-busy={isReading} className={styles.listCard}>
       {items.length > 0 ? (
         <>
           <LoginAttemptTable attempts={items} />

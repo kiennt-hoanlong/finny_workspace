@@ -2,7 +2,7 @@ import { ESessionState } from '@finny/shared';
 import { useTranslation } from 'react-i18next';
 
 import { useRereadLostFilters } from '@/features/list-filter';
-import { isApiError } from '@/lib';
+import { useKeptRead } from '@/lib';
 import { Callout, Card, cn } from '@mindra-ui';
 
 import { formatReviewTime, getEndSessionErrorTextKey } from '../format';
@@ -34,23 +34,23 @@ export const SessionList = ({ loading, renderError }: IReviewListProps) => {
   const end = useEndReviewSession();
   const labels = useSessionLabels();
 
+  const users = useKeptRead(usersQuery);
+  const sessions = useKeptRead(query);
+
   // A list waiting for the people fails with them, and tries them again.
-  const neededQuery = isAwaitingUsers ? usersQuery : query;
-  if (neededQuery.isError) {
-    const { error: loadError } = neededQuery;
-    const requestId = isApiError(loadError) ? loadError.requestId : undefined;
+  const { failure } = isAwaitingUsers ? users : sessions;
+  if (failure) {
     return renderError({
+      ...failure,
       onRetry: () => {
-        void neededQuery.refetch();
+        failure.onRetry();
         if (!isAwaitingUsers) rereadLostUsers();
       },
-      requestId,
-      error: loadError,
     });
   }
-  if (isAwaitingUsers || query.data === undefined) return loading;
+  if (isAwaitingUsers || !sessions.data) return loading;
 
-  const { items, meta } = query.data;
+  const { items, meta } = sessions.data;
   // An empty list kept from the filter before would be told with the sentence of the new one.
   if (query.isPlaceholderData && items.length === 0) return loading;
   const { ended, error } = end;
@@ -68,7 +68,7 @@ export const SessionList = ({ loading, renderError }: IReviewListProps) => {
         </Callout>
       ) : null}
       {error ? <Callout title={t(getEndSessionErrorTextKey(error))} tone="destructive" /> : null}
-      <Card aria-busy={query.isFetching} className={styles.listCard}>
+      <Card aria-busy={sessions.isReading} className={styles.listCard}>
         {items.length > 0 ? (
           <>
             <SessionTable onEnd={end.requestEnd} sessions={items} />

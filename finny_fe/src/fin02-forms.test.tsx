@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event';
 
 import { hasUnsavedChanges } from '@/lib';
 import {
+  FIN01_FORMS,
   FIN02_FORMS,
   FIN03_FORMS,
   pressBackTwiceFast,
@@ -24,7 +25,7 @@ import type { IAppForm } from '@/test-utils';
 const { View, Create, Update, Delete, ChangePolicy } = EPermissionAction;
 const LEAVE = 'Dữ liệu chưa lưu sẽ mất. Vẫn rời đi?';
 const CATALOGS = '/catalogs';
-const FORMS: IAppForm[] = [...FIN02_FORMS, ...FIN03_FORMS];
+const FORMS: IAppForm[] = [...FIN02_FORMS, ...FIN03_FORMS, ...FIN01_FORMS];
 
 let writes: string[];
 /** Of the browser history: it listens to the window until it is disposed. */
