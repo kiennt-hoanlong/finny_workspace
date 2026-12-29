@@ -119,11 +119,15 @@ const findAccountBlockers = (
   return [...blockers.entries()].sort(([a], [b]) => (a < b ? -1 : 1)).map(([, value]) => value);
 };
 
-/** Of the two lines of a pair, the one that tells it from the other pairs of the entry. */
-const findDetailLineNo = (pair: IJournalPair, pairs: readonly IJournalPair[]): number => {
-  const ofDebit = pairs.filter(({ debitLineNo }) => debitLineNo === pair.debitLineNo).length;
-  const ofCredit = pairs.filter(({ creditLineNo }) => creditLineNo === pair.creditLineNo).length;
-  return ofDebit <= ofCredit ? pair.debitLineNo : pair.creditLineNo;
+/** How many of the pairs each line is in. */
+const countPairs = (pairs: readonly IJournalPair[]): Map<number, number> => {
+  const counts = new Map<number, number>();
+  pairs.forEach(({ debitLineNo, creditLineNo }) => {
+    [debitLineNo, creditLineNo].forEach((lineNo) => {
+      counts.set(lineNo, (counts.get(lineNo) ?? 0) + 1);
+    });
+  });
+  return counts;
 };
 
 /**
@@ -133,11 +137,13 @@ const findDetailLineNo = (pair: IJournalPair, pairs: readonly IJournalPair[]): n
 const composeVoucherRows = (entry: IMisaPeriodEntry): IMisaVoucherRow[] => {
   const pairs = splitIntoMisaPairs(entry.lines);
   const lines = new Map(entry.lines.map((line) => [line.lineNo, line]));
-  return pairs.map((pair) => {
-    const { debitLineNo, creditLineNo, amount, foreign } = pair;
+  const counts = countPairs(pairs);
+  const pairsOf = (lineNo: number): number => counts.get(lineNo) ?? 0;
+  return pairs.map(({ debitLineNo, creditLineNo, amount, foreign }) => {
     const [debit, credit] = [lines.get(debitLineNo), lines.get(creditLineNo)];
-    const [detail, other] =
-      findDetailLineNo(pair, pairs) === debitLineNo ? [debit, credit] : [credit, debit];
+    // Of the two lines of a pair, the one that tells it from the other pairs of the entry.
+    const isOfDebit = pairsOf(debitLineNo) <= pairsOf(creditLineNo);
+    const [detail, other] = isOfDebit ? [debit, credit] : [credit, debit];
     return {
       postingDate: entry.postingDate,
       documentDate: entry.documentDate,
