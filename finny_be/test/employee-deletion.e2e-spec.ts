@@ -1,10 +1,18 @@
-import { ACCOUNTING_CURRENCY, EApiErrorCode, EAuditModule, EPermissionAction } from '@finny/shared';
+import {
+  ACCOUNTING_CURRENCY,
+  EApiErrorCode,
+  EAuditModule,
+  EDocumentNumberSource,
+  EPermissionAction,
+} from '@finny/shared';
 import { CompanyRole } from '@prisma/client';
 import { allow, createUser, ICompanyActor, registerAt } from './support/actors';
 import { IReply } from './support/api';
 import { ITestApp, startApp } from './support/app';
 import { resetDatabase } from './support/database';
 import { entryOf, journalApi, lineOf } from './support/journal-books';
+import { savedJournalEntrySchema } from './support/journal-schemas';
+import { editOf, misaEntryDetailSchema, misaVersionApi } from './support/misa-version';
 import { runInOrder } from './support/overlap';
 import {
   addPayrollCatalogues,
@@ -153,6 +161,34 @@ describe('Deleting an employee record (e2e)', () => {
         ),
       );
 
+    /** The entry names nobody in the original books, and the employee once edited for MISA. */
+    const editForMisa = async (): Promise<IReply> => {
+      const [debit, credit] = [{ debit: 1_000_000 }, { credit: 1_000_000 }];
+      const entry = entryOf(
+        { voucherType: catalogues.documentType },
+        [lineOf(accountOf('4212'), debit), lineOf(accountOf('4211'), credit)],
+        {
+          postingDate: '2025-07-12',
+          documentDate: '2025-07-12',
+          documentNumberSource: EDocumentNumberSource.Manual,
+          documentNumber: 'CT-01',
+        },
+      );
+      const created = await journalApi(app.api, books.accountant).create({ ...entry, post: true });
+      const { id: entryId } = savedJournalEntrySchema.parse(created.data).entry;
+      const misa = misaVersionApi(app, books.accountant);
+      const detail = misaEntryDetailSchema.parse((await misa.read(entryId)).data);
+      return misa.edit(
+        entryId,
+        editOf(detail, {
+          lines: [
+            lineOf(accountOf('141'), debit, { employeeId: id }),
+            lineOf(accountOf('4211'), credit),
+          ],
+        }),
+      );
+    };
+
     /** The entry of a payroll import alone: its lines name nobody. */
     const importPayrollWithoutParty = async (): Promise<IReply> => {
       const reply = await importPayroll();
@@ -191,6 +227,7 @@ describe('Deleting an employee record (e2e)', () => {
 
     it.each([
       ['a line of an entry', addDraft],
+      ['a line of an entry in the MISA version', editForMisa],
       ['an entry of a payroll import', importPayrollWithoutParty],
       ['a balance', addBalance],
       ['a difference of a reconciliation', addDiscrepancy],
