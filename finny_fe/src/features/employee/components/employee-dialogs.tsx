@@ -18,7 +18,7 @@ interface IEmployeeDialogsProps {
   dialog: TEmployeeDialog | null;
   onClose: () => void;
   /** A sentence of Bảng 3.6 for the page to show once a step is saved. */
-  onDone: (notice: string, headOf?: string[]) => void;
+  onDone: (notice: string) => void;
 }
 
 /** The dialog the button of the record opened, one at a time. */
@@ -47,9 +47,7 @@ export const EmployeeDialogs = ({ employee, dialog, onClose, onDone }: IEmployee
           employee={employee}
           isChange={dialog === 'changeResignation'}
           onClose={onClose}
-          onSaved={(headOf, date) =>
-            onDone(t('done.resignationSaved', { date: day(date), code }), headOf)
-          }
+          onSaved={(date) => onDone(t('done.resignationSaved', { date: day(date), code }))}
         />
       );
     case 'rehire':

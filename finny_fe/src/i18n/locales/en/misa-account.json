@@ -37,6 +37,7 @@
   "dialog": {
     "title": "Edit lookup row of old MISA account {{code}}",
     "account": "Finny account",
+    "accountPlaceholder": "Choose a Finny account",
     "hint": "Only shared accounts in use without child accounts are listed",
     "accountCode": "Code",
     "accountName": "Account name",

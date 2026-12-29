@@ -760,7 +760,9 @@ describe('Danh mục › Nguồn tiền (FIN-02 UC 4.16)', () => {
         await userEvent.click(within(dialog).getByRole('combobox', { name: 'Loại nguồn' }));
         await userEvent.click(await screen.findByRole('option', { name: 'Ví điện tử' }));
 
-        await userEvent.click(within(dialog).getByRole('combobox', { name: 'Nhà cung cấp ví' }));
+        const wallet = within(dialog).getByRole('combobox', { name: 'Nhà cung cấp ví' });
+        expect(wallet).toHaveAttribute('placeholder', 'Chọn nhà cung cấp ví');
+        await userEvent.click(wallet);
         expect(await screen.findByRole('option', { name: /Vietcombank/ })).toBeInTheDocument();
         expect(screen.queryByRole('option', { name: /nước ngoài/ })).not.toBeInTheDocument();
       });

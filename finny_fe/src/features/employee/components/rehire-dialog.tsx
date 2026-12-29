@@ -1,4 +1,3 @@
-import { EApiErrorCode } from '@finny/shared';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Controller, useForm, useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
@@ -23,13 +22,16 @@ import {
   Input,
 } from '@mindra-ui';
 
-import { readFieldMessages } from '../format';
+import { readWarning } from '../format';
 import { useSaveRehireMutation } from '../hooks';
 import { composeRehireFormSchema } from '../schemas';
+import { ConfirmDialog } from './confirm-dialog';
 import styles from './employee.module.css';
 import { useRefusalText } from './use-refusal-text';
+import { useRehireErrors } from './use-rehire-errors';
+import { useWarnedSave } from './use-warned-save';
 
-import type { IEmployeeDetail } from '@finny/shared';
+import type { EEmployeeWarning, IEmployeeDetail } from '@finny/shared';
 
 import type { TRehireFormInput, TRehireFormValues } from '../schemas';
 
@@ -37,7 +39,7 @@ interface IRehireDialogProps {
   employee: IEmployeeDetail;
   /** "Sửa ngày làm việc lại". */
   isChange: boolean;
-  /** Opened by "Sửa ngày nghỉ ghi nhầm": the box is ticked (kiểm 21). */
+  /** Opened by "Sửa ngày nghỉ ghi nhầm": it is the title, and the box is ticked (kiểm 21). */
   isMistaken: boolean;
   onClose: () => void;
   /** The return date saved; `null` for a mistaken resignation. */
@@ -46,7 +48,8 @@ interface IRehireDialogProps {
 
 /**
  * "Làm việc lại" (Figma 739:102650), "Sửa ngày làm việc lại" and "Sửa ngày nghỉ ghi nhầm" in one
- * dialog. A record whose numbers were erased asks for the citizen id again (QT-21b f).
+ * dialog. A record whose numbers were erased asks for the citizen id again (QT-21b f). A day that is
+ * today or past asks first, the record works again at once (step 2).
  */
 export const RehireDialog = ({
   employee,
@@ -57,6 +60,7 @@ export const RehireDialog = ({
 }: IRehireDialogProps) => {
   const { t } = useTranslation('employee');
   const refusal = useRefusalText({ isForm: true });
+  const warned = useWarnedSave();
   const save = useSaveRehireMutation();
   const form = useForm<TRehireFormValues, unknown, TRehireFormInput>({
     resolver: zodResolver(composeRehireFormSchema(employee.isErased)),
@@ -69,49 +73,43 @@ export const RehireDialog = ({
   const isMistakenNow = useWatch({ control: form.control, name: 'isResignationMistaken' });
   const { errors, isDirty } = form.formState;
   const leaving = useFormLeave({ isDirty, onClose });
-  const messages = readFieldMessages(save.error);
-  const messageOf = (field: string, label: string): string | null => {
-    const found = messages.find((message) => message.field === field);
-    return found
-      ? t(found.key, { label, mention: found.mentions.map(formatIsoAsVnDate).join(', ') })
-      : null;
-  };
-  // MSG-CHUNG-16, told by the form; any other sentence is the backend's.
-  const dateError = errors.date?.message
-    ? t(errors.date.message, { field: t('rehire.date') })
-    : messageOf('date', t('rehire.date'));
-  // L1c: an erased number is asked for with its own sentence.
-  const ownCitizenError = errors.citizenId?.message;
-  const isCitizenIdMissing =
-    ownCitizenError === `error.${EApiErrorCode.FieldRequired}` ||
-    messages.some(
-      ({ field, key }) => field === 'citizenId' && key === `error.${EApiErrorCode.FieldRequired}`,
-    );
-  const composeCitizenError = (): string | null => {
-    if (isCitizenIdMissing) return t('rehire.citizenIdErased');
-    const label = t('rehire.citizenId');
-    return ownCitizenError ? t(ownCitizenError, { label }) : messageOf('citizenId', label);
-  };
-  const citizenError = composeCitizenError();
+  const { dateError, citizenError, hasFieldErrors } = useRehireErrors(errors, save.error);
+  const refusalText = hasFieldErrors || readWarning(save.error) ? null : refusal(save.error);
+  const openTitle = isMistaken ? 'rehire.mistakenTitle' : 'rehire.title';
   const resignedOn = formatIsoAsVnDate(employee.resignationDate ?? '');
+
+  const submit = (acknowledge: () => EEmployeeWarning[]) =>
+    form.handleSubmit(
+      (input) => {
+        const acknowledged = acknowledge();
+        save.mutate(
+          {
+            id: employee.id,
+            isChange,
+            // The backend release before this one refuses the field, and asks nothing.
+            input: acknowledged.length > 0 ? { ...input, acknowledged } : input,
+          },
+          {
+            onSuccess: () => onSaved(input.isResignationMistaken ? null : input.date),
+            onError: (error) => {
+              warned.take(error);
+            },
+          },
+        );
+      },
+      // What the backend said was about the values before.
+      () => save.reset(),
+    );
+  const sendFirst = submit(() => {
+    warned.reset();
+    return [];
+  });
 
   return (
     <Dialog open className={styles.dialog} onOpenChange={leaving.requestClose}>
-      <form
-        noValidate
-        className={styles.dialogForm}
-        onSubmit={form.handleSubmit(
-          (input) =>
-            save.mutate(
-              { id: employee.id, isChange, input },
-              { onSuccess: () => onSaved(input.isResignationMistaken ? null : input.date) },
-            ),
-          // What the backend said was about the values before.
-          () => save.reset(),
-        )}
-      >
+      <form noValidate className={styles.dialogForm} onSubmit={sendFirst}>
         <DialogHeader>
-          <DialogTitle>{t(isChange ? 'rehire.changeTitle' : 'rehire.title')}</DialogTitle>
+          <DialogTitle>{t(isChange ? 'rehire.changeTitle' : openTitle)}</DialogTitle>
           <DialogDescription>
             {t('rehire.description', {
               code: employee.code,
@@ -179,9 +177,7 @@ export const RehireDialog = ({
               {t('rehire.lockedAccount', { email: employee.user.email })}
             </p>
           ) : null}
-          {messages.length === 0 && save.error ? (
-            <Callout title={refusal(save.error) ?? ''} tone="destructive" />
-          ) : null}
+          {refusalText ? <Callout title={refusalText} tone="destructive" /> : null}
         </div>
         <DialogFooter className={styles.dialogFooter}>
           <Button onClick={leaving.requestClose} type="button" variant="outline">
@@ -192,6 +188,16 @@ export const RehireDialog = ({
           </Button>
         </DialogFooter>
       </form>
+      <ConfirmDialog
+        confirmLabel={t('action.rehire')}
+        error={null}
+        isOpen={warned.warning !== null}
+        isPending={save.isPending}
+        message={t('warning.REHIRE_TAKES_EFFECT', { code: employee.code })}
+        onClose={warned.reset}
+        onConfirm={submit(warned.accept)}
+        title={t('action.rehire')}
+      />
       <LeaveFormQuestion {...leaving.question} />
     </Dialog>
   );

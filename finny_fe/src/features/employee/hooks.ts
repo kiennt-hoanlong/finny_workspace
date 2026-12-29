@@ -8,6 +8,8 @@ import {
 import { useQueryStates } from 'nuqs';
 import { useLocation } from 'react-router';
 
+import { getFieldErrors } from '@/lib';
+
 import {
   cancelRehire,
   cancelResignation,
@@ -89,7 +91,8 @@ export const useCancelRehireMutation = () => useEmployeeWrite(cancelRehire);
 
 /**
  * The deleted record is not asked for again while its page is still open: a refetch would answer
- * 404 and unmount the page before it goes back to the list. Everything is marked stale instead.
+ * 404 and unmount the page before it goes back to the list. Everything is marked stale instead. A
+ * record that is refused for what uses it is read again: the page may not show that use yet.
  */
 export const useDeleteEmployeeMutation = () => {
   const queryClient = useQueryClient();
@@ -97,6 +100,11 @@ export const useDeleteEmployeeMutation = () => {
     mutationFn: deleteEmployee,
     onSuccess: async () =>
       queryClient.invalidateQueries({ queryKey: employeeKeys.all, refetchType: 'none' }),
+    onError: async (error) => {
+      if (getFieldErrors(error).length > 0) {
+        await queryClient.invalidateQueries({ queryKey: employeeKeys.all });
+      }
+    },
   });
 };
 

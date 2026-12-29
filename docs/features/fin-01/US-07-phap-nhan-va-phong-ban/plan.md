@@ -162,3 +162,15 @@ Theo 4.7 3e và Bảng 3.3c. Tin ghi vào bảng thông báo chờ gửi trong c
 | Tin báo Tổng giám đốc về trưởng phòng | Ghi cùng lúc với tin mới | H22, H24 |
 | Dấu Bộ phận Nhân sự | Cùng lần lưu | `department-hr-flag.e2e-spec.ts` |
 | Mẫu tin FIN-01 | Thêm một mẫu | `notification-templates.spec.ts` |
+
+## Không chọn mới người đã có ngày nghỉ việc (TASK-1468)
+
+Theo QT-43.7 b (`finny-tai-lieu-ba/docs/r0-fin-01.md@d195d9e`). Hai điểm đặc tả không nói rõ, làm tạm trong lúc chờ BA (session điều phối đồng ý ngày 29/12/2026):
+
+- Câu báo khi gửi thẳng, dùng cho cả ba ô: "Trưởng bộ phận QC đã có ngày nghỉ việc 20/01/2027 tại Mindra. Hãy chọn người khác".
+- Chỉ xét hồ sơ ở đúng pháp nhân đang sửa, như gán vai trò (4.9 bước 3i) và người giữ quỹ. Biểu mẫu Thêm pháp nhân không lọc thêm, vì pháp nhân mới chưa có hồ sơ nào.
+
+| Phần bị chạm | Vì sao | Case hoặc bộ đã chạy lại |
+| --- | --- | --- |
+| Ô Trưởng phòng ở Thêm, Sửa phòng ban | Danh sách chọn và chỗ kiểm lúc lưu | H120, E120, R120; `departments.e2e-spec.ts` |
+| Ô Kế toán trưởng, Người đại diện theo pháp luật | Như trên | H121, E121, E122, R121; `companies.e2e-spec.ts` |

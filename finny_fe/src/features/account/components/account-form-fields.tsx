@@ -124,7 +124,7 @@ export const AccountFormFields = <TOutput,>({
           />
         ) : (
           <Select id="account-balance" {...form.register('balanceNature')}>
-            <SelectOption value="" />
+            <SelectOption value="">{t('field.balanceNaturePlaceholder')}</SelectOption>
             {Object.values(EBalanceNature).map((value) => (
               <SelectOption key={value} value={value}>
                 {t(`balance.${value}`)}

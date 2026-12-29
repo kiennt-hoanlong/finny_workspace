@@ -102,7 +102,7 @@ export const DepartmentFormFields = ({
               id="department-parent"
               {...form.register('parentId')}
             >
-              <SelectOption value="" />
+              <SelectOption value="">{t('form.parentPlaceholder')}</SelectOption>
               {options.parents.map((parent) => (
                 <SelectOption key={parent.id} value={parent.id}>
                   {formatDepartmentRef(parent)}

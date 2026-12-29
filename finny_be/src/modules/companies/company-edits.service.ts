@@ -256,7 +256,7 @@ export class CompanyEditsService {
       errors.push(...(await checkChiefAccountant(tx, id, dto.chiefAccountantId)));
     }
     if (changed.has('legalRepresentativeId') && dto.legalRepresentativeId !== null) {
-      errors.push(...(await checkLegalRepresentative(tx, dto.legalRepresentativeId)));
+      errors.push(...(await checkLegalRepresentative(tx, id, dto.legalRepresentativeId)));
     }
     if (changed.has('isDualRoleAllowed') && !dto.isDualRoleAllowed) {
       errors.push(...(await checkNoDualRoleHolders(tx, id)));

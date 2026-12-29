@@ -6,6 +6,7 @@ import {
   EPermissionAction,
   ERecordHistoryChange,
   ERecordHistoryField,
+  EResignationReminder,
 } from '@finny/shared';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, render, screen, waitFor, within } from '@testing-library/react';
@@ -434,11 +435,179 @@ describe('employee pages (FIN-01 UC 4.8)', () => {
     ).toBeInTheDocument();
     await press('Vẫn lưu');
 
-    expect(
-      await screen.findByText(/Người này đang là trưởng phòng Bộ phận QC/),
-    ).toBeInTheDocument();
+    expect(await screen.findByText(/^Đã lưu ngày nghỉ việc 20\/06\/2027/)).toBeInTheDocument();
+    // Step 2 reminds before the save, not after it.
+    expect(screen.queryByText(/đang là trưởng phòng/)).not.toBeInTheDocument();
     expect(bodies).toHaveLength(2);
     expect(bodies[1]).toMatchObject({ acknowledged: [EApiErrorCode.ResignationDateFar] });
+  });
+
+  describe('the questions before a resignation is saved (US-09 H140 to H142)', () => {
+    const REMINDERS = [
+      'Người này đang là trưởng phòng Bộ phận Phát triển. Hãy chọn trưởng phòng mới',
+      'Mindra sẽ không còn quản trị viên đang hoạt động. Hãy báo Tổng giám đốc',
+      'Mindra sẽ không còn Tổng giám đốc đang hoạt động. Hãy báo quản trị viên',
+    ];
+    const FAR = /^Ngày nghỉ việc 15\/09\/2026 cách hôm nay hơn 90 ngày/;
+    const LAST = /^Hồ sơ NV012 sẽ chuyển Đã nghỉ việc lúc 00:00 ngày 30\/12\/2026/;
+
+    /** Asks N1c, step 2 and step 3 in turn, as the backend does, until each is accepted. */
+    const answerQuestions = () => {
+      const sent: string[][] = [];
+      const questions = [
+        { code: EApiErrorCode.ResignationDateFar, mentions: ['2026-09-15'] },
+        {
+          code: EApiErrorCode.ResignationReminders,
+          details: [
+            { code: EResignationReminder.DepartmentHead, mentions: ['Bộ phận Phát triển'] },
+            { code: EResignationReminder.LastAdministrator, mentions: ['Mindra'] },
+            { code: EResignationReminder.LastCeo, mentions: ['Mindra'] },
+          ],
+        },
+        { code: EApiErrorCode.ResignationTakesEffect, mentions: ['NV012', '2026-12-30'] },
+      ];
+      server.use(
+        http.post('*/api/backend/employees/:id/resignation', async ({ request }) => {
+          const { acknowledged } = (await request.json()) as { acknowledged: string[] };
+          sent.push(acknowledged);
+          const next = questions.find(({ code }) => !acknowledged.includes(code));
+          return next
+            ? HttpResponse.json(next, { status: 409 })
+            : HttpResponse.json({ employee: employeeDetailFixture, headOf: [] });
+        }),
+      );
+      return sent;
+    };
+    const askUntilReminded = async () => {
+      await press('Ghi nhận nghỉ việc');
+      await userEvent.type(await screen.findByLabelText('Ngày nghỉ việc'), '15/09/2026');
+      await press('Lưu');
+      expect(await screen.findByText(FAR)).toBeInTheDocument();
+      expect(screen.queryByText(LAST)).not.toBeInTheDocument();
+      await press('Vẫn lưu');
+      await screen.findByRole('button', { name: 'Vẫn ghi nhận' });
+    };
+
+    it('shows every reminder a line each, after the far date and before the last question', async () => {
+      const sent = answerQuestions();
+      renderApp(RECORD);
+
+      await askUntilReminded();
+      const lines = REMINDERS.map((line) => screen.getByText(line));
+      expect(lines.map((line) => line.parentElement)).toEqual(
+        lines.map(() => lines[0]?.parentElement),
+      );
+      expect(screen.queryByText(FAR)).not.toBeInTheDocument();
+      await press('Vẫn ghi nhận');
+      expect(await screen.findByText(LAST)).toBeInTheDocument();
+      expect(screen.queryByText(REMINDERS[0] ?? '')).not.toBeInTheDocument();
+      await press('Vẫn lưu');
+
+      expect(await screen.findByText(/^Đã lưu ngày nghỉ việc 15\/09\/2026/)).toBeInTheDocument();
+      expect(sent.at(-1)).toEqual([
+        EApiErrorCode.ResignationDateFar,
+        EApiErrorCode.ResignationReminders,
+        EApiErrorCode.ResignationTakesEffect,
+      ]);
+    });
+
+    it.each([
+      ['"Không"', () => press('Không')],
+      ['Esc', () => userEvent.keyboard('{Escape}')],
+    ])('goes back to the date by %s and sends nothing more', async (_name, goBack) => {
+      const sent = answerQuestions();
+      renderApp(RECORD);
+      await askUntilReminded();
+
+      await goBack();
+
+      await waitFor(() => expect(screen.queryByText(REMINDERS[0] ?? '')).not.toBeInTheDocument());
+      expect(screen.getByLabelText('Ngày nghỉ việc')).toHaveValue('15/09/2026');
+      expect(screen.getByRole('button', { name: 'Hủy' })).toBeInTheDocument();
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+      expect(sent).toHaveLength(2);
+    });
+
+    it('asks from the start about a date typed over the one a warning was about', async () => {
+      const sent = answerQuestions();
+      renderApp(RECORD);
+      await askUntilReminded();
+
+      await retypeDay(screen.getByLabelText('Ngày nghỉ việc'), '15/09/2025');
+      await press('Vẫn ghi nhận');
+
+      expect(await screen.findByText(FAR)).toBeInTheDocument();
+      expect(sent.at(-1)).toEqual([]);
+    });
+  });
+
+  describe('a return to work (US-09 H143, H144)', () => {
+    const QUESTION = 'Cho NV012 làm việc lại từ hôm nay? Hồ sơ chuyển Đang làm việc ngay';
+    const resigned = http.get('*/api/backend/employees/:id', () =>
+      HttpResponse.json({
+        ...employeeDetailFixture,
+        status: EEmployeeStatus.Resigned,
+        resignationDate: '2026-12-22',
+        actions: { ...employeeDetailFixture.actions, canRehire: true },
+      }),
+    );
+    const openWith = (bodies: { acknowledged?: string[] }[]) =>
+      renderApp(RECORD, {
+        handlers: [
+          resigned,
+          http.post('*/api/backend/employees/:id/rehire', async ({ request }) => {
+            const body = (await request.json()) as { acknowledged?: string[] };
+            bodies.push(body);
+            return body.acknowledged?.includes(EApiErrorCode.RehireTakesEffect)
+              ? HttpResponse.json(employeeDetailFixture)
+              : HttpResponse.json(
+                  { code: EApiErrorCode.RehireTakesEffect, mentions: ['NV012'] },
+                  { status: 409 },
+                );
+          }),
+        ],
+      });
+
+    it('from today asks first: "Không" changes nothing, "Làm việc lại" saves', async () => {
+      const bodies: { acknowledged?: string[] }[] = [];
+      openWith(bodies);
+      await press('Làm việc lại');
+      await userEvent.type(await screen.findByLabelText('Ngày làm việc lại'), '28/12/2026');
+      await press('Lưu');
+
+      const question = await screen.findByRole('dialog', { name: 'Làm việc lại' });
+      expect(within(question).getByText(QUESTION)).toBeInTheDocument();
+      await userEvent.click(within(question).getByRole('button', { name: 'Không' }));
+      await waitFor(() => expect(screen.queryByText(QUESTION)).not.toBeInTheDocument());
+      expect(screen.getByLabelText('Ngày làm việc lại')).toHaveValue('28/12/2026');
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+      expect(bodies).toHaveLength(1);
+
+      await press('Lưu');
+      const again = await screen.findByRole('dialog', { name: 'Làm việc lại' });
+      await userEvent.click(within(again).getByRole('button', { name: 'Làm việc lại' }));
+
+      expect(
+        await screen.findByText('Đã lưu ngày làm việc lại 28/12/2026 của NV012'),
+      ).toBeInTheDocument();
+      expect(bodies.map(({ acknowledged }) => acknowledged)).toEqual([
+        undefined,
+        undefined,
+        [EApiErrorCode.RehireTakesEffect],
+      ]);
+    });
+
+    it.each([
+      ['Sửa ngày nghỉ ghi nhầm', 'Sửa ngày nghỉ ghi nhầm', true],
+      ['Làm việc lại', 'Ghi nhận làm việc lại', false],
+    ])('opened by "%s" is titled "%s"', async (button, title, isTicked) => {
+      openWith([]);
+      await press(button);
+
+      const dialog = await screen.findByRole('dialog', { name: title });
+      const box = within(dialog).getByRole('checkbox', { name: 'Ghi nhầm ngày nghỉ việc' });
+      expect((box as HTMLInputElement).checked).toBe(isTicked);
+    });
   });
 
   it('shows every reason a record cannot be deleted above the page (R27, X1b)', async () => {
@@ -464,6 +633,78 @@ describe('employee pages (FIN-01 UC 4.8)', () => {
         'Hồ sơ đã có tài khoản nhận lương nên không xóa được. Hãy ghi nhận nghỉ việc',
       ),
     ).toBeInTheDocument();
+  });
+
+  it('gives each reason a line of its own, in the order of the answer (R26, H126, R126)', async () => {
+    server.use(
+      http.delete('*/api/backend/employees/:id', () =>
+        HttpResponse.json(
+          {
+            code: EApiErrorCode.FieldsRejected,
+            fieldErrors: [
+              { field: 'employee', code: EApiErrorCode.EmployeeHasEntries, mentions: [] },
+              { field: 'employee', code: EApiErrorCode.EmployeeIsLinked, mentions: [] },
+            ],
+          },
+          { status: 400 },
+        ),
+      ),
+    );
+    renderApp(RECORD);
+
+    await press('Xóa');
+
+    const entries = await screen.findByText(
+      'Nhân viên đã có bút toán, phiếu, chứng từ hoặc số dư nên không xóa được. Hãy ghi nhận nghỉ việc',
+    );
+    const linked = screen.getByText(
+      'Hồ sơ này đang nối với tài khoản người dùng. Hãy bỏ nối tài khoản trước khi xóa',
+    );
+    expect(entries.compareDocumentPosition(linked)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+  });
+
+  it('closes the question and gives the reasons when the record is linked meanwhile (E128)', async () => {
+    server.use(
+      http.delete('*/api/backend/employees/:id', ({ request }) =>
+        new URL(request.url).searchParams.has('acknowledged')
+          ? HttpResponse.json(
+              {
+                code: EApiErrorCode.FieldsRejected,
+                fieldErrors: [
+                  { field: 'employee', code: EApiErrorCode.EmployeeIsLinked, mentions: [] },
+                ],
+              },
+              { status: 400 },
+            )
+          : HttpResponse.json(
+              {
+                code: EApiErrorCode.EmployeeDeleteIrreversible,
+                mentions: ['NV012', 'Đặng Thu Trang', 'Mindra'],
+              },
+              { status: 409 },
+            ),
+      ),
+    );
+    renderApp(RECORD);
+
+    await press('Xóa');
+    const dialog = await screen.findByRole('dialog');
+    let readCount = 0;
+    server.events.on('request:start', ({ request }) => {
+      readCount += request.method === 'GET' && request.url.includes('/employees/') ? 1 : 0;
+    });
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Xóa' }));
+
+    expect(
+      await screen.findByText(
+        'Hồ sơ này đang nối với tài khoản người dùng. Hãy bỏ nối tài khoản trước khi xóa',
+      ),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    await waitFor(() => {
+      expect(readCount).toBeGreaterThan(0);
+    });
+    server.events.removeAllListeners();
   });
 
   describe('a record deleted by someone else since the page was opened (R82, MSG-CHUNG-10)', () => {
