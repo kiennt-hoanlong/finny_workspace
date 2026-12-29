@@ -283,11 +283,20 @@ const findDocumentDateLimit = (check: IAmendLimitCheck): IJournalIssue[] => {
       ];
 };
 
-/** Refused with what else is wrong in the entry, each at its field (UC 4.5 step 4). */
-export const findAmendLimits = (check: IAmendLimitCheck): IJournalIssue[] => [
-  ...findPostingDateLimit(check),
-  ...findDocumentDateLimit(check),
-];
+/**
+ * Refused with what else is wrong in the entry, each at its field (UC 4.5 step 4). A reversal is
+ * documented on its posting date, the only one the form lets change: one sentence, at that field.
+ */
+export const findAmendLimits = (check: IAmendLimitCheck): IJournalIssue[] => {
+  const ofPosting = findPostingDateLimit(check);
+  const ofDocument = findDocumentDateLimit(check);
+  if (check.originalDate === null) {
+    return [...ofPosting, ...ofDocument];
+  }
+  return ofPosting.length > 0
+    ? ofPosting
+    : ofDocument.map((issue) => placeAt('postingDate', issue));
+};
 
 /**
  * Route 3.4 (chốt 6a A9): why the reversal cannot take a posting date, at the field `postingDate`.

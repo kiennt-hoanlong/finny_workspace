@@ -304,6 +304,31 @@ describe('journal amend rules (QT-21, QT-24.1, QT-25, QT-63)', () => {
       ).toEqual([]);
     });
 
+    it('tells a reversal of another numbering cycle at its posting date, the only one it has', () => {
+      const moved = {
+        ...limits,
+        originalDate: '2027-01-15',
+        documentDate: '2027-02-05',
+        newCycleKey: '2027-02',
+      };
+      expect(findAmendLimits(moved)).toEqual([
+        {
+          code: EJournalBlockerCode.DocumentDateOtherCycle,
+          severity: ERROR,
+          field: 'postingDate',
+          params: {
+            cycleKey: '2027-01',
+            date: '2027-02-05',
+            documentNumber: 'PKT-2027-01-0002',
+          },
+        },
+      ]);
+      // One sentence for the date: the year says more than the cycle.
+      expect(findAmendLimits({ ...moved, ...inNextYear }).map(({ code }) => code)).toEqual([
+        EJournalBlockerCode.PostingDateOtherFiscalYear,
+      ]);
+    });
+
     it('holds a reversal from the day of its original on (4e), told before the year', () => {
       const dayOf = (postingDate: string) => ({
         ...limits,

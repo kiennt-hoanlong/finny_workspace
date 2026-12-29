@@ -1128,6 +1128,23 @@ describe('Journal entries: corrections after posting (e2e)', () => {
 
       const after = journalEntryDetailSchema.parse((await api.read(reversal.id)).data);
       expect(after).toMatchObject({ version: now.version, attachments: [{ id: kept?.id }] });
+
+      // The right file attached by itself takes the place of the wrong one.
+      const right = await storeEvidence(app, books.company.id, corrector.userId);
+      const attached = await g3.attach(reversal.id, {
+        version: now.version,
+        reason: 'Biên bản đúng',
+        files: [evidenceOf(right.id)],
+      });
+      expect(attached.status).toBe(200);
+      const replaced = await g3.detach(reversal.id, kept?.id ?? '', {
+        version: now.version + 1,
+        reason: 'Gắn nhầm',
+      });
+      expect(replaced.status).toBe(200);
+      expect(attachmentsSchema.parse(replaced.data).attachments).toMatchObject([
+        { storedFileId: right.id, purpose: EJournalAttachmentPurpose.ReversalBasis },
+      ]);
     });
 
     it('asks for a basis of up to 1.000 characters and a file of it (1h, 1i)', async () => {

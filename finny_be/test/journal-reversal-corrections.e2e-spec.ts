@@ -235,7 +235,9 @@ describe('Journal entries: a reversal amended or cancelled (e2e)', () => {
       });
 
       const replaced = await amendAs(described.entry, { attachments: [evidenceOf(right.id)] });
-      expect(replaced.entry.attachments).toMatchObject([{ storedFileId: right.id }]);
+      expect(replaced.entry.attachments).toMatchObject([
+        { storedFileId: right.id, purpose: EJournalAttachmentPurpose.ReversalBasis },
+      ]);
     });
 
     it('keeps the cash lines of its original while the money is the same, whatever the mapping says by now', async () => {

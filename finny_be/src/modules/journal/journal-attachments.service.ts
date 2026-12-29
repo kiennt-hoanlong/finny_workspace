@@ -3,6 +3,7 @@ import {
   EAuditAction,
   EAuditModule,
   EAuditObjectType,
+  EJournalAttachmentPurpose,
   EJournalBlockerCode,
   EJournalEntryKind,
   EJournalEntryStatus,
@@ -138,7 +139,7 @@ export class JournalAttachmentsService {
       const auditEntries = entry.isNumbered
         ? await this.markDetached(tx, id, [row], actor)
         : await this.deleteLinks(tx, id, [row], companyId);
-      await this.assertBasisKept(tx, id);
+      await this.keepBasis(tx, id);
       await this.bumpEntry(tx, id, actor.actorId);
       return { result: null, auditEntries };
     });
@@ -279,7 +280,7 @@ export class JournalAttachmentsService {
       );
     }
     const created = await this.create(tx, entryId, added, actor, true);
-    await this.assertBasisKept(tx, entryId);
+    await this.keepBasis(tx, entryId);
     return {
       isChanged: removed.length + added.length + changed.length > 0,
       auditEntries: [...detached, ...updated, ...created],
@@ -344,19 +345,28 @@ export class JournalAttachmentsService {
   }
 
   /**
-   * QT-21 j: a reversal, draft or posted, keeps at least one file to rest on. One attached later
-   * counts as those it was made with, so that a wrong file can be replaced. Read after the files
-   * changed, under the lock of the entry: two people cannot each take one of the last two.
+   * QT-21 j: a reversal, draft or posted, rests on at least one file. Those attached later take the
+   * place of the ones it was made with once these are gone, so that a wrong file can be replaced.
+   * Read after the files changed, under the lock of the entry: two people cannot each take one of
+   * the last two.
    */
-  private async assertBasisKept(tx: TTx, entryId: string): Promise<void> {
+  private async keepBasis(tx: TTx, entryId: string): Promise<void> {
+    const { ReversalBasis } = EJournalAttachmentPurpose;
     const bare = await tx.journalEntry.count({
       where: {
         id: entryId,
         kind: EJournalEntryKind.Reversal,
-        attachments: { none: { detachedAt: null } },
+        attachments: { none: { detachedAt: null, purpose: ReversalBasis } },
       },
     });
-    if (bare > 0) {
+    if (bare === 0) {
+      return;
+    }
+    const left = await tx.journalEntryAttachment.updateMany({
+      where: { journalEntryId: entryId, detachedAt: null },
+      data: { purpose: ReversalBasis },
+    });
+    if (left.count === 0) {
       throw fieldsRejected([fieldError('attachments', EApiErrorCode.FieldRequired)]);
     }
   }

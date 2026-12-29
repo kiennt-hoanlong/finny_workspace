@@ -269,8 +269,9 @@ export const EJournalBlockerCode = {
   /** UC 4.5 4c, at `postingDate`. `params.fiscalYear`: the year of the entry; `params.date`. */
   PostingDateOtherFiscalYear: 'POSTING_DATE_OTHER_FISCAL_YEAR',
   /**
-   * UC 4.5 4d, at `documentDate`. `params.cycleKey`, such as `2027` or `2027-01`: the cycle the
-   * number was given in; `params.date`; `params.documentNumber`.
+   * UC 4.5 4d, at `documentDate`, or at `postingDate` of a reversal, which has one date for both.
+   * `params.cycleKey`, such as `2027` or `2027-01`: the cycle the number was given in;
+   * `params.date`; `params.documentNumber`.
    */
   DocumentDateOtherCycle: 'DOCUMENT_DATE_OTHER_CYCLE',
   /**
