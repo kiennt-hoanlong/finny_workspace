@@ -51,7 +51,11 @@ export const OLD_CODE_SOURCES_SELECT = {
   },
   // Those merged into one of them before included (QT-13.5).
   mergedFrom: { select: { id: true, code: true, name: true }, orderBy: { code: 'asc' } },
-  importedCodes: { select: { code: true }, orderBy: [{ createdAt: 'desc' }, { code: 'asc' }] },
+  importedCodes: {
+    where: { removedAt: null },
+    select: { code: true },
+    orderBy: [{ createdAt: 'desc' }, { code: 'asc' }],
+  },
 } as const satisfies Prisma.PartnerSelect;
 
 /**

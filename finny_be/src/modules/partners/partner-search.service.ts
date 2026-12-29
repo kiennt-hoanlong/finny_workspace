@@ -96,7 +96,7 @@ export class PartnerSearchService {
       UNION ALL
       SELECT p."id", ${EPartnerSearchMatchField.OldCode}, i."code", NULL, p."kind"
       FROM "partner_imported_codes" i JOIN "partners" p ON p."id" = i."partnerId", "needle" n
-      WHERE fold_search_text(i."code") LIKE n."pattern"
+      WHERE i."removedAt" IS NULL AND fold_search_text(i."code") LIKE n."pattern"
       UNION ALL
       SELECT p."id", ${EPartnerSearchMatchField.MergedCode}, m."code", NULL, p."kind"
       FROM "partners" m JOIN "partners" p ON p."id" = m."mergedIntoId", "needle" n

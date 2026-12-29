@@ -533,7 +533,13 @@ export class PartnerImportsService {
     if (code === '' || (await isPartnerCodeTaken(tx, code))) {
       return null;
     }
-    await tx.partnerImportedCode.create({ data: { code, partnerId, createdById, createdAt } });
+    // A row is there when the code was taken off a partner before (UC 4.3 step 7).
+    const kept = { partnerId, createdById, createdAt, removedAt: null };
+    await tx.partnerImportedCode.upsert({
+      where: { code },
+      create: { code, ...kept },
+      update: kept,
+    });
     return code;
   }
 
@@ -584,7 +590,9 @@ export class PartnerImportsService {
     const aliasCount = await tx.partnerAlias.count({
       where: { ...byThisChoice, nameKey: normalizePartnerNameKey(name) },
     });
-    const codeCount = await tx.partnerImportedCode.count({ where: { ...byThisChoice, code } });
+    const codeCount = await tx.partnerImportedCode.count({
+      where: { ...byThisChoice, code, removedAt: null },
+    });
     return {
       savedAlias: aliasCount > 0 ? name : null,
       savedOldCode: codeCount > 0 ? code : null,

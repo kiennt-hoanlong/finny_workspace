@@ -1,6 +1,7 @@
 -- FIN-03 QT-22 b: "Dùng đối tác này" for a row of an Excel file keeps the code of the row as an old
--- code of the partner chosen, taken off by hand once the choice was a mistake (UC 4.3 step 7). Only
--- a new table: the previous backend goes on without it.
+-- code of the partner chosen, taken off by hand once the choice was a mistake (UC 4.3 step 7): the
+-- row then stays with "removedAt", for the next automatic code to count (QT-02 c). Only a new table:
+-- the previous backend goes on without it.
 
 -- CreateTable
 CREATE TABLE "partner_imported_codes" (
@@ -8,6 +9,7 @@ CREATE TABLE "partner_imported_codes" (
     "partnerId" TEXT NOT NULL,
     "createdById" TEXT NOT NULL,
     "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "removedAt" TIMESTAMP(3),
 
     CONSTRAINT "partner_imported_codes_pkey" PRIMARY KEY ("code")
 );

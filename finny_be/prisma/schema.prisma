@@ -1068,15 +1068,18 @@ model PartnerAlias {
 }
 
 /// The code of an Excel row "Dùng đối tác này" was chosen for, kept as an old code of that partner
-/// (QT-22 b): a search finds the partner by it, and no other partner is given it (QT-01). Taken off
-/// by hand (UC 4.3 step 7), the row is deleted and the code is free again.
+/// (QT-22 b): a search finds the partner by it, and no other partner is given it (QT-01).
 model PartnerImportedCode {
-  code        String   @id
+  code        String    @id
   partnerId   String
-  partner     Partner  @relation(fields: [partnerId], references: [id], onDelete: Restrict)
+  partner     Partner   @relation(fields: [partnerId], references: [id], onDelete: Restrict)
   createdById String
-  createdBy   User     @relation(fields: [createdById], references: [id], onDelete: Restrict)
-  createdAt   DateTime @default(now())
+  createdBy   User      @relation(fields: [createdById], references: [id], onDelete: Restrict)
+  createdAt   DateTime  @default(now())
+  /// Taken off by hand (UC 4.3 step 7): the code is no old code any more and a new partner may have
+  /// it. The row stays only for the next automatic code, which counts every code there ever was
+  /// (QT-02 c). A row used with the code again starts it anew.
+  removedAt   DateTime?
 
   @@index([partnerId])
   @@map("partner_imported_codes")

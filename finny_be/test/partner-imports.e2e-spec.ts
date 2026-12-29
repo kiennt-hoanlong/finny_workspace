@@ -1249,6 +1249,9 @@ describe('FIN-03 UC 4.6: importing partners from Excel', () => {
     expect(partnerSchema.parse(removed.data)).toMatchObject({ code: 'DT00125' });
     expect(await oldCodesOf(minhAn)).toEqual([]);
     expect(await search('DT00131')).toEqual([]);
+    // A partner saved without a code does not get it: every code there ever was counts (QT-02 c).
+    const next = await post('/partners', { ...partnerBody({ name: 'Công ty Khác' }), code: null });
+    expect(partnerSchema.parse(next.data).code).toBe('DT00132');
     // The row waits for the tax code alone, and its partner takes the code.
     const again = await pendingRowOf((await runImport([minhAnRow(1, { [Code]: 'DT00131' })])).id);
     expect(again.suggestions.map(({ partner }) => partner.code)).toEqual(['DT00125']);
@@ -1259,6 +1262,28 @@ describe('FIN-03 UC 4.6: importing partners from Excel', () => {
       partner: { code: 'DT00131', name: 'Cty Minh An' },
       savedOldCode: null,
     });
+  });
+
+  it('keeps a code taken off one partner as an old code of the one its row is used for next (QT-22 b)', async () => {
+    const other = await createPartner('DT00126', 'Minh An Group', { taxCode: '0109000001' });
+    const rows = [minhAnRow(1, { [Code]: 'DT00131', [Name]: other.name })];
+    await useFor(await pendingRowOf((await runImport(rows)).id), minhAn);
+    const takeOff = (partner: IPartner): Promise<IReply> =>
+      post(`/partners/${partner.id}/old-codes/remove`, { code: 'DT00131' }, accountant);
+    expect((await takeOff(minhAn)).status).toBe(200);
+
+    const kept = await useFor(await pendingRowOf((await runImport(rows)).id), other);
+
+    expect(kept.savedOldCode).toBe('DT00131');
+    expect(await oldCodesOf(minhAn)).toEqual([]);
+    expect((await oldCodesOf(other)).map(({ code }) => code)).toEqual(['DT00131']);
+    expect((await search('DT00131')).map(([code]) => code)).toEqual(['DT00126']);
+    const byHand = await post('/partners', partnerBody({ code: 'DT00131', name: 'Công ty Khác' }));
+    expect([byHand.status, byHand.code]).toEqual([409, EApiErrorCode.PartnerCodeTaken]);
+    // And off again, this time from the partner that has it now.
+    expect((await takeOff(other)).status).toBe(200);
+    expect(await oldCodesOf(other)).toEqual([]);
+    expect(await search('DT00131')).toEqual([]);
   });
 
   it('gives a code either to a partner saved with it or to the one its row is used for (QT-01)', async () => {

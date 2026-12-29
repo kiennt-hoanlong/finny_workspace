@@ -857,7 +857,7 @@ export class PartnersService {
       if (oldCode.codeChangeId !== null || oldCode.mergedPartner !== null) {
         throw partnerOldCodeKeptError(code);
       }
-      await tx.partnerImportedCode.delete({ where: { code } });
+      await tx.partnerImportedCode.update({ where: { code }, data: { removedAt: new Date() } });
       const view = await tx.partner.update({
         where: { id },
         data: { updatedById: actorId },

@@ -18,7 +18,7 @@ export const findTakenPartnerCodes = async (
   // Prisma leaves out a condition whose value is `undefined`.
   const anotherPartner = partnerId === null ? undefined : { not: partnerId };
   const keptOfRows = await db.partnerImportedCode.findMany({
-    where: { code: { in: codes }, partnerId: anotherPartner },
+    where: { code: { in: codes }, removedAt: null, partnerId: anotherPartner },
     select: { code: true },
   });
   const carried = await db.partner.findMany({
@@ -53,9 +53,11 @@ export const isPartnerCodeTaken = async (
 
 /**
  * QT-02 c: the code a partner saved without one is given: one more than the largest `DT` code of
- * 5 digits a partner carries or has as an old code. Read in the transaction that writes the
- * partner; nothing is reserved (QT-02 b), so a partner saved at the same moment can be given the
- * same code, and the unique index on `partners.code` turns the second one away.
+ * 5 digits there ever was, carried by a partner or an old code of one. The code of an Excel row
+ * taken off again (UC 4.3 step 7) still counts: it is free for the partner it was meant for, by hand
+ * or by a row, so the next partner saved without a code does not get it. Read in the transaction
+ * that writes the partner; nothing is reserved (QT-02 b), so a partner saved at the same moment can
+ * be given the same code, and the unique index on `partners.code` turns the second one away.
  */
 export const nextPartnerAutoCode = async (tx: Prisma.TransactionClient): Promise<string> => {
   const rows = await tx.$queryRaw<{ largest: number | null }[]>`

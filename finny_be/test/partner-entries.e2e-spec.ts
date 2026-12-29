@@ -666,6 +666,29 @@ describe('Partners and the entries that name them (e2e)', () => {
       ]);
     });
 
+    it("logs why a person's tax code changes, with neither number in full (QT-34 a)", async () => {
+      const { songHong } = books.partners;
+      const citizenId = '001085012345';
+      const person = { kind: EPartnerKind.Individual, taxCode: WRONG_TAX_CODE };
+      expect((await patchPartner(songHong.id, person)).status).toBe(200);
+      await save(consultingLines(books), true);
+
+      const refused = await patchPartner(songHong.id, { taxCode: citizenId });
+      const saved = await patchPartner(songHong.id, { taxCode: citizenId, reason: REASON });
+
+      expect(reasonErrors(refused)).toEqual(REASON_MISSING);
+      expect(saved.status).toBe(200);
+      const edit = (await editsOf(songHong)).at(-1);
+      expect(edit?.after).toMatchObject({ reason: REASON });
+      const history = await app.api.get(`/partners/${songHong.id}/history`, as());
+      expect(partnerHistoryPageSchema.parse(history.body).data[0]?.changes).toEqual([
+        { field: EPartnerHistoryField.TaxCode, before: '******8136', after: '********2345' },
+      ]);
+      for (const number of [WRONG_TAX_CODE, citizenId]) {
+        expect(JSON.stringify(edit)).not.toContain(number);
+      }
+    });
+
     it('counts what is posted only, and what a partner merged into it left in the books', async () => {
       const { minhAn, songHong } = books.partners;
       await expect(isInBooks(songHong)).resolves.toBe(false);
@@ -879,6 +902,9 @@ describe('Partners and the entries that name them (e2e)', () => {
       expect(holdsOf(await drop(Supplier))).toEqual([
         { code: Open, role: Supplier, companyName: 'Hoàn Long', amount: null },
       ]);
+      // It names the partner on 331 only: "Khách hàng" goes, and comes back.
+      expect((await drop(Customer)).status).toBe(200);
+      expect((await patchPartner(partner.id, { isCustomer: true })).status).toBe(200);
       expect((await api.remove(draft.id, draft.version)).status).toBe(204);
       expect((await drop(Supplier)).status).toBe(200);
     });
