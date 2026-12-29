@@ -11,6 +11,7 @@ import {
   GeneralJournalToolbar,
   LedgerIncidentBanner,
   MisaExportButton,
+  MisaExportHistory,
 } from '@/features/journal-book';
 import { MisaClosingButton } from '@/features/misa-version';
 
@@ -53,6 +54,7 @@ export const JournalPage = () => {
             <ErrorState onRetry={onRetry} requestId={requestId} />
           )}
         />
+        <MisaExportHistory />
       </PermissionGate>
     </section>
   );

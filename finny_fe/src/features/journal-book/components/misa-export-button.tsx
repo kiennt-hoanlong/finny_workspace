@@ -4,20 +4,17 @@ import { EApiErrorCode } from '@finny/shared';
 import { useTranslation } from 'react-i18next';
 
 import { useSessionQuery } from '@/features/auth';
-import { formatMonth, useAccountingOverviewQuery } from '@/features/journal';
-import { getErrorTextKey, hasErrorCode } from '@/lib';
+import { formatMonth } from '@/features/journal';
+import { getErrorTextWithCode, hasErrorCode, isConnectionLost, isFailedMidway } from '@/lib';
 import { Button, formatVnNumber, useToast } from '@mindra-ui';
 
-import { useGeneralJournalQuery } from '../hooks';
-import { toGeneralJournalQuery } from '../search-params';
-import { useGeneralJournalParams } from '../use-general-journal-params';
 import { useMisaExport } from '../use-misa-export';
+import { useMisaPeriods } from '../use-misa-periods';
 import { MisaExportDialog } from './misa-export-dialog';
 import {
   MisaBlockedDialog,
   MisaCatchUpDialog,
   MisaDownloadFailedDialog,
-  MisaNothingNewDialog,
 } from './misa-export-notices';
 
 import type { IAccountingOverviewPeriod, IMisaExport } from '@finny/shared';
@@ -38,8 +35,9 @@ interface IMisaExportFlowProps {
 }
 
 /**
- * The dialogs of an export to MISA, one at a time: the period, then what the check found (11a,
- * 11c, 11d, 11e). Once the file is saved the dialog closes with a toast (Figma 1475:258393).
+ * The dialogs of an export to MISA, one at a time: the period, which says itself that there is
+ * nothing to export (11a, 11d), then what else the check found (11c, 11e). Once the file is saved
+ * the dialog closes with a toast (Figma 1665:224098).
  */
 const MisaExportFlow = ({ periods, defaultPeriodId, onClose }: IMisaExportFlowProps) => {
   const { t } = useTranslation(['journalBook', 'journal', 'common']);
@@ -60,7 +58,8 @@ const MisaExportFlow = ({ periods, defaultPeriodId, onClose }: IMisaExportFlowPr
     showToast(t('misa.done', { period: monthOf(made.periodId), total, file: made.fileName }));
     onClose();
   };
-  const { step, submit, confirmCatchUp, retryDownload, isPending } = useMisaExport(handleDone);
+  const { step, submit, confirmCatchUp, cancelCatchUp, retryDownload, isPending } =
+    useMisaExport(handleDone);
   // Not while a request runs: the export would be made all the same, its file and its toast lost.
   const handleClose = (): void => {
     if (!isPending) onClose();
@@ -71,22 +70,22 @@ const MisaExportFlow = ({ periods, defaultPeriodId, onClose }: IMisaExportFlowPr
   };
   const errorText = (error: unknown): string | undefined => {
     if (error === null) return undefined;
-    const code = SHARED_ERRORS.find((each) => hasErrorCode(error, each));
-    return code
-      ? t(`journal:errors.${code}`, { company })
-      : t(getErrorTextKey(error), { ns: 'common' });
+    const shared = SHARED_ERRORS.find((each) => hasErrorCode(error, each));
+    if (shared) return t(`journal:errors.${shared}`, { company });
+    // MSG-CHUNG-36: the export writes many records, or none.
+    if (isFailedMidway(error) && !isConnectionLost(error)) return t('misa.failed');
+    const { key, code } = getErrorTextWithCode(error);
+    return t(key, { ns: 'common', code });
   };
 
   switch (step.kind) {
     case 'blocked':
       return <MisaBlockedDialog blockers={step.blockers} onClose={handleClose} />;
-    case 'nothingNew':
-      return <MisaNothingNewDialog onClose={handleClose} period={monthOf(step.periodId)} />;
     case 'catchUp':
       return (
         <MisaCatchUpDialog
           isPending={isPending}
-          onClose={handleClose}
+          onClose={cancelCatchUp}
           onConfirm={confirmCatchUp}
           period={monthOf(step.input.periodId)}
         />
@@ -104,9 +103,9 @@ const MisaExportFlow = ({ periods, defaultPeriodId, onClose }: IMisaExportFlowPr
       return (
         <MisaExportDialog
           defaultValues={sent}
-          emptyPeriodId={step.emptyPeriodId}
           error={errorText(step.error)}
           isPending={isPending}
+          nothingFound={step.nothingFound}
           onClose={handleClose}
           onSubmit={handleSubmit}
           periods={periods}
@@ -121,12 +120,10 @@ const MisaExportFlow = ({ periods, defaultPeriodId, onClose }: IMisaExportFlowPr
  */
 export const MisaExportButton = () => {
   const { t } = useTranslation('journalBook');
-  const [params] = useGeneralJournalParams();
-  const journal = useGeneralJournalQuery(toGeneralJournalQuery(params)).data;
-  const overview = useAccountingOverviewQuery().data;
+  const misa = useMisaPeriods();
   const [isOpen, setIsOpen] = useState(false);
 
-  if (!journal?.meta.canExportMisa || !overview) return null;
+  if (!misa?.canExport) return null;
   return (
     <>
       <Button onClick={() => setIsOpen(true)} type="button" variant="outline">
@@ -134,9 +131,9 @@ export const MisaExportButton = () => {
       </Button>
       {isOpen ? (
         <MisaExportFlow
-          defaultPeriodId={params.period ?? overview.currentPeriodId ?? ''}
+          defaultPeriodId={misa.shownPeriodId}
           onClose={() => setIsOpen(false)}
-          periods={overview.periods}
+          periods={misa.periods}
         />
       ) : null}
     </>

@@ -1,0 +1,36 @@
+/* The columns of "Các lần đã xuất sang MISA" (Figma 1665:224098); "Tệp" takes what they leave. */
+.exportNo {
+  width: 5rem;
+}
+
+.period {
+  width: 6.25rem;
+}
+
+.exportedBy {
+  width: 12.5rem;
+}
+
+.exportedAt {
+  width: 11.25rem;
+}
+
+.count {
+  width: 8.125rem;
+}
+
+/* `button.` outranks the height and padding of the button whatever order the sheets load in. */
+button.file {
+  height: auto;
+  padding: 0;
+}
+
+.failure,
+.error {
+  margin: 0;
+  padding: var(--mindra-space-4);
+}
+
+.error {
+  color: var(--mindra-destructive);
+}

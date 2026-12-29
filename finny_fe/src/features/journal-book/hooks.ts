@@ -38,7 +38,7 @@ export const useJournalEntryListQuery = (query: IJournalEntryListQuery) =>
 /** "Lịch sử thay đổi" of the entry of a detail page, newest first. */
 export const useJournalEntryHistoryQuery = (id: string) => useQuery(journalEntryHistoryOptions(id));
 
-/** The exports already made, for "Nối tài khoản MISA". */
+/** The exports already made, for "Các lần đã xuất sang MISA". */
 export const useMisaExportListQuery = (query: IMisaExportListQuery) =>
   useQuery({ ...misaExportListOptions(query), placeholderData: keepPreviousData });
 

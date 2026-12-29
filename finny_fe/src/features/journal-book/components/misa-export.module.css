@@ -1,3 +1,8 @@
+/* 800px wide in Figma 1665:224913. */
+.dialog {
+  max-width: 50rem;
+}
+
 .body {
   display: flex;
   flex-direction: column;
@@ -22,7 +27,9 @@
   width: fit-content;
 }
 
+.note,
 .reminder {
+  margin: 0;
   color: var(--mindra-muted-foreground);
 }
 

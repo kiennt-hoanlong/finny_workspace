@@ -65,7 +65,7 @@ describe('JournalPage', () => {
     expect(await screen.findByRole('table')).toBeInTheDocument();
   });
 
-  it('closes and exports the MISA version from its head (Figma 1680:304637)', async () => {
+  it('closes and exports the MISA version from its head, and lists the exports under the journal (Figma 1680:304637, 1665:224098)', async () => {
     const ofMisa = [EPermissionAction.View, EPermissionAction.Export].map((action) =>
       composePermissionCode(EAuditModule.Fin02, action),
     );
@@ -79,6 +79,9 @@ describe('JournalPage', () => {
     const close = await screen.findByRole('button', { name: 'Chốt version MISA' });
     const exportButton = screen.getByRole('button', { name: 'Xuất sang MISA' });
     expect(exportButton.compareDocumentPosition(close)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    const exports = await screen.findByRole('heading', { name: 'Các lần đã xuất sang MISA' });
+    const journal = screen.getByRole('heading', { name: 'Nhật ký chung · Mindra' });
+    expect(journal.compareDocumentPosition(exports)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
   });
 
   it('warns above the tabs while an incident is open on the books (UC 4.7, 2b)', async () => {

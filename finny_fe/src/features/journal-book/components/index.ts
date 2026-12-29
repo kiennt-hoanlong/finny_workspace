@@ -22,5 +22,6 @@ export * from './general-journal-toolbar';
 export * from './journal-entry-detail';
 export * from './ledger-incident-banner';
 export * from './misa-export-button';
+export * from './misa-export-history';
 export * from './misa-standing-badges';
 export * from './misa-standing-cells';

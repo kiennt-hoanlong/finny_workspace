@@ -230,12 +230,15 @@
   "misa": {
     "open": "Xuất sang MISA",
     "title": "Xuất sang MISA",
-    "description": "Xuất các bút toán đã ghi sổ của kỳ ra tệp Excel để nhập vào MISA.",
+    "description": "Xuất các bút toán đã chốt của kỳ ra tệp Excel để nhập vào MISA.",
     "period": "Kỳ",
-    "periodRequired": "Hãy chọn kỳ",
-    "onlyNew": "Chỉ bút toán chưa có trong lượt xuất nào",
+    "periodPlaceholder": "Chọn kỳ",
+    "periodRequired": "Chưa chọn kỳ. Hãy chọn kỳ",
+    "onlyNew": "Chỉ xuất bút toán chưa từng xuất sang MISA",
+    "onlyNewNote": "Bỏ đánh dấu thì xuất cả kỳ, gồm cả bút toán đã xuất trước đây",
     "partnerReminder": "Hãy xuất danh bạ đối tác mới trong kỳ (FIN-03) và nhập vào MISA trước khi nhập tệp này",
-    "noEntries": "Kỳ {{period}} chưa có bút toán đã ghi sổ để xuất. Hãy chọn kỳ khác",
+    "noEntries": "Kỳ {{period}} chưa có bút toán đã chốt để xuất. Hãy chốt version MISA của kỳ này hoặc chọn kỳ khác",
+    "nothingNew": "Kỳ {{period}} không còn bút toán đã chốt chưa xuất. Hãy bỏ đánh dấu để xuất lại cả kỳ hoặc chốt thêm bút toán",
     "cancel": "Hủy",
     "submit": "Xuất",
     "submitting": "Đang xuất",
@@ -243,14 +246,27 @@
     "blockedTitle": "Chưa xuất được sang MISA",
     "mappingUnconfirmed": "Tài khoản {{account}} chưa xác nhận tài khoản MISA tương ứng. Hãy xác nhận ở Bảng tra tài khoản MISA cũ rồi xuất lại.",
     "ruleMissing": "Tài khoản {{account}} chưa có quy tắc ngầm định còn hiệu lực ở ngày {{date}}. Hãy thêm quy tắc rồi xuất lại",
-    "nothingNewTitle": "Không có gì để xuất",
-    "nothingNew": "Kỳ {{period}} không còn bút toán chưa xuất. Mọi bút toán của kỳ đã xuất sang MISA trước đó. Hãy bỏ đánh dấu để xuất lại cả kỳ.",
     "catchUpTitle": "Kỳ nhập bù",
-    "catchUp": "Kỳ {{period}} là kỳ nhập bù, đã có trên MISA. Xuất lại có thể ghi trùng số trên MISA. Bạn vẫn muốn xuất?",
+    "catchUp": "Kỳ {{period}} là kỳ nhập bù, đã có trên MISA. Xuất lại có thể nhân đôi số liệu",
     "catchUpCancel": "Không",
     "catchUpConfirm": "Vẫn xuất",
+    "failed": "Xuất sang MISA không thành công, dữ liệu chưa thay đổi. Hãy thử lại",
     "done": "Đã xuất sang MISA. Kỳ {{period}}: {{total}} bút toán, tệp {{file}}",
     "downloadFailed": "Đã xuất kỳ {{period}} nhưng tệp chưa tải về máy. Hãy bấm Tải lại tệp.",
     "retryDownload": "Tải lại tệp"
+  },
+  "misaExports": {
+    "title": "Các lần đã xuất sang MISA",
+    "total": "{{total}} lượt",
+    "column": {
+      "exportNo": "Lượt",
+      "period": "Kỳ",
+      "exportedBy": "Người xuất",
+      "exportedAt": "Thời điểm",
+      "entryCount": "Số bút toán",
+      "lineCount": "Số dòng",
+      "file": "Tệp"
+    },
+    "download": "Tải tệp {{file}}"
   }
 }
