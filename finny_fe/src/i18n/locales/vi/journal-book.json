@@ -4,8 +4,8 @@
     "accounting": "Kế toán",
     "books": "Sổ sách",
     "form": "Mẫu {{code}}",
-    "company": "Công ty: {{company}}",
-    "companyScope": "Công ty: {{company}}, {{scope}}"
+    "company": "Pháp nhân: {{company}}",
+    "companyScope": "Pháp nhân: {{company}}, {{scope}}"
   },
   "tabs": {
     "label": "Sổ sách",
@@ -40,13 +40,10 @@
       "postedAt": "Ngày ghi sổ"
     },
     "empty": {
-      "title": "Chưa có bút toán đã ghi sổ",
-      "range": "Khoảng ngày {{range}} chưa có bút toán đã ghi sổ của công ty.",
+      "range": "Khoảng ngày {{range}} chưa có bút toán đã ghi sổ.",
       "company": "{{company}} chưa có bút toán nào. Hãy bấm Thêm bút toán",
-      "companyReadOnly": "{{company}} chưa có bút toán nào.",
+      "companyReadOnly": "{{company}} chưa có bút toán nào",
       "addEntry": "Thêm bút toán",
-      "noMatchTitle": "Không có dòng khớp bộ lọc",
-      "noMatch": "Hãy đổi từ khóa tìm hoặc bỏ bớt bộ lọc.",
       "clearFilters": "Bỏ lọc"
     }
   },
@@ -98,8 +95,7 @@
     },
     "empty": {
       "title": "Không có bút toán nháp hay đã hủy",
-      "description": "Năm tài chính {{year}} không có bút toán nháp hay bút toán đã hủy.",
-      "noMatchTitle": "Không có bút toán khớp bộ lọc"
+      "description": "Năm tài chính {{year}} không có bút toán nháp hay bút toán đã hủy."
     },
     "moreFilters": "Bộ lọc khác",
     "period": "Kỳ",

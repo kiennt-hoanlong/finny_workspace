@@ -39,7 +39,7 @@ describe('JournalPage', () => {
       await screen.findByRole('heading', { level: 1, name: 'Sổ Nhật ký chung' }),
     ).toBeInTheDocument();
     expect(screen.getByText('Mẫu S03a-DN')).toBeInTheDocument();
-    expect(screen.getByText('Công ty: Mindra')).toBeInTheDocument();
+    expect(screen.getByText('Pháp nhân: Mindra')).toBeInTheDocument();
     expect(
       within(screen.getByRole('navigation', { name: 'Sổ sách' })).getByRole('link', {
         name: 'Nhật ký chung',

@@ -1,6 +1,6 @@
 import { formatVnDateTime } from '@/lib';
 
-import { JOURNAL_DRAFTS_PATH, PAYROLL_IMPORTS_PATH, RECONCILIATION_PATH } from '../config';
+import { DRAFT_ENTRIES_ONLY_PATH, PAYROLL_IMPORTS_PATH, RECONCILIATION_PATH } from '../config';
 import { formatMonth } from '../format';
 
 import type { IAccountingOverview } from '@finny/shared';
@@ -39,7 +39,7 @@ export const getWaitingWorkTiles = (
     title: t('overview.drafts.title'),
     description: t('overview.drafts.description'),
     figure: t('overview.drafts.count', { count: draftCount }),
-    to: JOURNAL_DRAFTS_PATH,
+    to: DRAFT_ENTRIES_ONLY_PATH,
   },
   reconciliation: {
     title: t('overview.reconciliation.title'),

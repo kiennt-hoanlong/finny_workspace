@@ -40,13 +40,10 @@
       "postedAt": "Posted on"
     },
     "empty": {
-      "title": "No posted entries yet",
-      "range": "The days {{range}} have no posted entry of the company.",
+      "range": "The days {{range}} have no posted entry.",
       "company": "{{company}} has no entry yet. Press Add entry",
-      "companyReadOnly": "{{company}} has no entry yet.",
+      "companyReadOnly": "{{company}} has no entry yet",
       "addEntry": "Add entry",
-      "noMatchTitle": "No line matches the filters",
-      "noMatch": "Change the search text or remove some filters.",
       "clearFilters": "Clear filters"
     }
   },
@@ -98,8 +95,7 @@
     },
     "empty": {
       "title": "No draft or cancelled entry",
-      "description": "Fiscal year {{year}} has no draft and no cancelled entry.",
-      "noMatchTitle": "No entry matches the filters"
+      "description": "Fiscal year {{year}} has no draft and no cancelled entry."
     },
     "moreFilters": "More filters",
     "period": "Period",

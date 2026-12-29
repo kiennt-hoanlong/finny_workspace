@@ -15,7 +15,7 @@ describe('BookPageHeader', () => {
       { locale: 'vi' },
     );
 
-    expect(await screen.findByText('Công ty: Hoàn Long')).toBeInTheDocument();
+    expect(await screen.findByText('Pháp nhân: Hoàn Long')).toBeInTheDocument();
     const crumbs = screen.getByRole('navigation', { name: 'Đường dẫn' });
     expect(within(crumbs).getByRole('link', { name: 'Kế toán' })).toHaveAttribute(
       'href',
@@ -32,7 +32,7 @@ describe('BookPageHeader', () => {
       locale: 'vi',
     });
 
-    expect(await screen.findByText('Công ty: Hoàn Long, kỳ 01/2027')).toBeInTheDocument();
+    expect(await screen.findByText('Pháp nhân: Hoàn Long, kỳ 01/2027')).toBeInTheDocument();
     const crumbs = screen.getByRole('navigation', { name: 'Đường dẫn' });
     expect(within(crumbs).getByText('Số dư')).toHaveAttribute('aria-current', 'page');
     expect(screen.queryByText(/^Mẫu/)).not.toBeInTheDocument();

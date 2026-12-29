@@ -85,7 +85,7 @@ describe('MisaEntryDetail (UC 4.18 bước 2)', () => {
     expect(
       screen.getByRole('heading', { level: 1, name: 'BT-2027-00001 · Thuê văn phòng tháng 1' }),
     ).toBeInTheDocument();
-    expect(await screen.findByText('Công ty: Mindra · Version MISA')).toBeInTheDocument();
+    expect(await screen.findByText('Pháp nhân: Mindra · Version MISA')).toBeInTheDocument();
     expect(screen.getByText('Đã chốt')).toBeInTheDocument();
     expect(screen.queryByText('Đã ghi sổ')).not.toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Sửa' })).toHaveAttribute(
@@ -149,7 +149,7 @@ describe('MisaEntryDetail (UC 4.18 bước 2)', () => {
   it('has no button for whoever may only look (UC 4.18, 3a)', async () => {
     await renderDetail({ ...editedMisaEntryDetailFixture, allowedActions: [] });
 
-    expect(await screen.findByText('Công ty: Mindra · Version MISA')).toBeInTheDocument();
+    expect(await screen.findByText('Pháp nhân: Mindra · Version MISA')).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'Sửa' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: TAKE })).not.toBeInTheDocument();
   });

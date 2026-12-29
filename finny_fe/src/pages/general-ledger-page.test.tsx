@@ -88,7 +88,7 @@ describe('GeneralLedgerPage', () => {
     expect(screen.getByText('Chọn tài khoản để xem sổ.')).toBeInTheDocument();
     expect(screen.getByRole('heading', { level: 1, name: 'Sổ cái' })).toBeInTheDocument();
     expect(screen.getByText('Mẫu S03b-DN')).toBeInTheDocument();
-    expect(screen.getByText('Công ty: Mindra')).toBeInTheDocument();
+    expect(screen.getByText('Pháp nhân: Mindra')).toBeInTheDocument();
     // jsdom is as narrow as a phone: the tabs are a select.
     expect(screen.getByRole('combobox', { name: 'Sổ sách' })).toHaveTextContent('Sổ cái');
     expect(screen.getByRole('textbox', { name: 'Từ ngày' })).toHaveValue('01/01/2027');
@@ -298,7 +298,7 @@ describe('GeneralLedgerPage', () => {
   it('says when the search keeps no line', async () => {
     renderPage(`${PAYABLES}&q=khong-co`);
 
-    expect(await rowOf('Không có dòng nào khớp với ô tìm')).toBeInTheDocument();
+    expect(await rowOf('Không tìm thấy kết quả phù hợp')).toBeInTheDocument();
     expect(cellsOf(await rowOf('Số dư cuối kỳ')).at(-1)).toBe('130.200.000 Có');
   });
 

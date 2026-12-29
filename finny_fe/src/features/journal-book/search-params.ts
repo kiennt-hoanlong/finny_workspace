@@ -84,25 +84,23 @@ export const toGeneralJournalPath = (params: TGeneralJournalParams): string =>
 
 /**
  * URL state of the tab "Bút toán nháp và đã hủy". Without `year` the tab opens on the fiscal year
- * of the current period.
+ * of the current period. `period`, the id of one period, and `status` are the two boxes of "Bộ lọc
+ * khác" (UC 4.7 bước 10); left out, they are "Tất cả". The dialog that locks a period links here
+ * with all three (FIN-02 4.4 3b).
  */
 export const draftEntriesSearchParams = {
   year: parseAsInteger,
-  /**
-   * The id of one period (FIN-02 4.4 3b: the drafts that keep a period from locking). Only the
-   * address sets it: the design of the tab (Figma 1475:254875) has no period control.
-   */
   period: parseAsString,
-  /**
-   * `DRAFT` or `CANCELLED`, also set by the address only (3b: "lọc sẵn bút toán nháp"). Left out:
-   * both, as the tab opens.
-   */
   status: parseAsStringLiteral(OFF_BOOK_ENTRY_STATUSES),
   q: parseAsString.withDefault(''),
   page: parseAsInteger.withDefault(1),
 };
 
 export type TDraftEntriesParams = inferParserType<typeof draftEntriesSearchParams>;
+
+/** Whether a filter hides entries of the fiscal year. */
+export const isDraftEntriesFiltered = ({ q, period, status }: TDraftEntriesParams): boolean =>
+  q.trim() !== '' || period !== null || status !== null;
 
 /** What `GET /journal-entries` is asked for the tab the URL describes, in `fiscalYear`. */
 export const toJournalEntryListQuery = (

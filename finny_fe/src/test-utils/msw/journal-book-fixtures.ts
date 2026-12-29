@@ -157,10 +157,20 @@ const draft: IJournalEntryListItem = {
 };
 
 /**
- * Figma 1475:254875: the four entries of fiscal year 2027 that are not on the books, numbered ones
- * first. The numbers are those of the design, which draws BT-2027-00003 on the journal as well.
+ * Figma 1475:254875: the four entries of fiscal year 2027 that are not on the books, in the order of
+ * UC 4.7 bước 10: the drafts, the newest day first, then the cancelled ones by number. The numbers
+ * are those of the design, which draws BT-2027-00003 on the journal as well.
  */
 export const journalEntryListFixtures: IJournalEntryListItem[] = [
+  {
+    ...draft,
+    id: 'je-draft-2',
+    postingDate: '2027-01-31',
+    expectedDocumentNumber: null,
+    description: 'Trả tiền dịch vụ phần mềm',
+    totalAmount: 12_700_000,
+  },
+  draft,
   {
     ...draft,
     id: 'je-cancelled-1',
@@ -188,15 +198,6 @@ export const journalEntryListFixtures: IJournalEntryListItem[] = [
     cancelledBy: chiefAccountant,
     cancelledAt: '2027-01-27T08:20:00.000Z',
     cancelReason: 'Ghi trùng hóa đơn',
-  },
-  draft,
-  {
-    ...draft,
-    id: 'je-draft-2',
-    postingDate: '2027-01-31',
-    expectedDocumentNumber: null,
-    description: 'Trả tiền dịch vụ phần mềm',
-    totalAmount: 12_700_000,
   },
 ];
 

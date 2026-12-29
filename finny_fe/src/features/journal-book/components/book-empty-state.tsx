@@ -13,8 +13,9 @@ interface IBookEmptyStateProps {
   /** `document`: nothing there yet. `search`: the filters keep nothing. */
   icon: keyof typeof ICONS;
   title: string;
-  description: string;
-  /** The way on: a button or a link under the text. */
+  /** What the title leaves unsaid. */
+  description?: string;
+  /** The ways on: the buttons or links under the text, side by side. */
   action?: ReactNode;
 }
 
@@ -25,8 +26,10 @@ export const BookEmptyState = ({ icon, title, description, action }: IBookEmptyS
     <div className={styles.empty}>
       <StateIcon className={styles.icon} size={ICON_SIZE} />
       <p className={cn(styles.title, 'mindra-text-base-semibold')}>{title}</p>
-      <p className={cn(styles.description, 'mindra-text-sm-regular')}>{description}</p>
-      {action}
+      {description ? (
+        <p className={cn(styles.description, 'mindra-text-sm-regular')}>{description}</p>
+      ) : null}
+      {action ? <div className={styles.actions}>{action}</div> : null}
     </div>
   );
 };

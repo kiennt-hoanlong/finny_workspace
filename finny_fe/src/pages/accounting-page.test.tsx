@@ -76,7 +76,7 @@ describe('AccountingPage', () => {
     );
     expect(within(drafts).getByRole('link', { name: 'Mở Bút toán nháp' })).toHaveAttribute(
       'href',
-      '/ledger/journal/drafts',
+      '/ledger/journal/drafts?status=DRAFT',
     );
 
     const reconciliation = await tileOf('Đối soát');

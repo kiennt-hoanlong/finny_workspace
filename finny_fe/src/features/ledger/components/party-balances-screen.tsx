@@ -8,7 +8,11 @@ import { hasErrorCode, isApiError } from '@/lib';
 import { Button, Card, cn } from '@mindra-ui';
 
 import { usePartyBalancesExport, usePartyBalancesQuery } from '../hooks';
-import { partyBalancesSearchParams, resolvePeriodRange } from '../search-params';
+import {
+  isPeriodRangeOrdered,
+  partyBalancesSearchParams,
+  resolvePeriodRange,
+} from '../search-params';
 import { useExportErrorToast } from '../use-export-error-toast';
 import { BalancesFrame } from './balances-frame';
 import styles from './balances.module.css';
@@ -71,8 +75,9 @@ const PartyBalancesView = ({ overview, loading, renderError }: IPartyBalancesVie
   const { t } = useTranslation('ledger');
   const [params, setParams] = useQueryStates(partyBalancesSearchParams);
   const range = resolvePeriodRange(overview.periods, overview.currentPeriodId, params);
+  const isOrdered = range !== null && isPeriodRangeOrdered(range);
   const query: IPartyBalanceQuery | null =
-    range && params.account
+    isOrdered && params.account
       ? {
           accountId: params.account,
           fromPeriodId: range.from.id,
@@ -116,13 +121,15 @@ const PartyBalancesView = ({ overview, loading, renderError }: IPartyBalancesVie
               void setParams(patch);
             }}
           />
-          <PartyBalancesBody
-            balances={balances}
-            hasNoTable={query === null || isUntracked}
-            loading={loading}
-            renderError={renderError}
-            version={params.version}
-          />
+          {isOrdered ? (
+            <PartyBalancesBody
+              balances={balances}
+              hasNoTable={query === null || isUntracked}
+              loading={loading}
+              renderError={renderError}
+              version={params.version}
+            />
+          ) : null}
         </>
       ) : (
         <Card className={styles.card}>
@@ -146,7 +153,8 @@ const PartyBalancesView = ({ overview, loading, renderError }: IPartyBalancesVie
  * "Kế toán › Số dư", tab "Số dư theo đối tượng" (UC 4.8 bước 5; Figma 745:26368, 745:26615). The
  * account and the periods come from the address: "Xem theo đối tượng" of the trial balance opens
  * the page on them. Without an account, or with one that keeps no balance by party (5b), the
- * card shows what to choose instead of a table.
+ * card shows what to choose instead of a table; with the periods the wrong way round there is no
+ * card (1a).
  */
 export const PartyBalancesScreen = ({ loading, renderError }: ILedgerScreenSlots) => {
   const overview = useAccountingOverviewQuery();
