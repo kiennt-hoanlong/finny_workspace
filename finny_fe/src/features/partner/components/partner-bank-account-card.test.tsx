@@ -799,6 +799,7 @@ describe('PartnerBankAccountCard', () => {
 
     // Opened again, the dialog starts from their save, and saving it goes through.
     await userEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Leave anyway' }));
     await waitForDialogToClose();
     await chooseFromMenu(`Edit ${TCB}`, 'Edit');
     dialog = await screen.findByRole('dialog', { name: 'Edit account' });
@@ -1094,7 +1095,9 @@ describe('PartnerBankAccountCard', () => {
         'Số tài khoản chỉ gồm chữ số, dài 6 đến 20 chữ số. Hãy nhập lại',
       ),
     ).toBeInTheDocument();
-    await closeDialog(dialog);
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Hủy' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Vẫn rời đi' }));
+    await waitForDialogToClose();
 
     // 4a.
     await chooseFromMenu(`Sửa ${VCB}`, 'Sửa');

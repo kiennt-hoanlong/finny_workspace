@@ -3,6 +3,7 @@ import { useId } from 'react';
 import { PARTNER_CODE_CHANGE_REASON_MAX_LENGTH, PARTNER_CODE_MAX_LENGTH } from '@finny/shared';
 import { useTranslation } from 'react-i18next';
 
+import { LeaveFormQuestion } from '@/features/approval';
 import {
   Button,
   Callout,
@@ -26,7 +27,7 @@ interface IPartnerCodeChangeDialogProps {
   partner: Pick<IPartner, 'id' | 'code'>;
   /** "Gửi duyệt" went through: the request waits for approval. */
   onSent: (change: IPartnerCodeChange) => void;
-  /** "Hủy" and Escape: nothing is sent. */
+  /** "Hủy" and Escape, once agreed to if something was typed: nothing is sent. */
   onDismiss: () => void;
 }
 
@@ -42,7 +43,11 @@ export const PartnerCodeChangeDialog = ({
 }: IPartnerCodeChangeDialogProps) => {
   const { t } = useTranslation('partner');
   const id = useId();
-  const { form, submit, isSending, error } = usePartnerCodeChangeForm({ partner, onSent });
+  const { form, leaving, submit, isSending, error } = usePartnerCodeChangeForm({
+    partner,
+    onSent,
+    onDismiss,
+  });
   const { data: preview } = usePartnerCodeChangePreviewQuery({ enabled: true });
   const {
     register,
@@ -56,7 +61,7 @@ export const PartnerCodeChangeDialog = ({
     message ? t(message, { max: PARTNER_CODE_MAX_LENGTH }) : undefined;
 
   return (
-    <Dialog open className={styles.dialog} onOpenChange={onDismiss}>
+    <Dialog open className={styles.dialog} onOpenChange={leaving.requestClose}>
       <DialogHeader className={styles.header}>
         <DialogTitle>{t('codeChange.dialog.title')}</DialogTitle>
         <DialogDescription>{description}</DialogDescription>
@@ -96,7 +101,7 @@ export const PartnerCodeChangeDialog = ({
           {...register('reason')}
         />
         <DialogFooter className={styles.footer}>
-          <Button onClick={onDismiss} variant="outline">
+          <Button onClick={leaving.requestClose} variant="outline">
             {t('codeChange.dialog.cancel')}
           </Button>
           <Button disabled={isSending} type="submit">
@@ -104,6 +109,7 @@ export const PartnerCodeChangeDialog = ({
           </Button>
         </DialogFooter>
       </form>
+      <LeaveFormQuestion {...leaving.question} />
     </Dialog>
   );
 };

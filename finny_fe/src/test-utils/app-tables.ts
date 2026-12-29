@@ -12,6 +12,13 @@ export interface IAppRow {
   serve?: () => void;
 }
 
+/** A form in a dialog, opened from its page. */
+export interface IAppForm extends IAppRow {
+  open: () => Promise<void>;
+  /** Changes one field of it. */
+  change: (form: HTMLElement) => Promise<void>;
+}
+
 /** A form whose save opens another page. */
 export interface ILeadsAway extends IAppRow {
   /** Fills the form in, up to the press that saves it. */

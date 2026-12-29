@@ -1,10 +1,16 @@
-Last run: 2026-12-11
-Last synced: 2026-12-11 (thêm test máy chủ: E10, E12, E14, R03, R04 sang PASS; R04 theo Q34)
+Last run: 2026-12-29 (giữ dữ liệu đang nhập 29/12/2026: case mới ở bảng coverage cùng tên, chạy bằng test frontend; phần Chrome chưa chạy). Trước đó: 2026-12-11
+Last synced: 2026-12-29. Trước đó: 2026-12-11 (thêm test máy chủ: E10, E12, E14, R03, R04 sang PASS; R04 theo Q34)
 
 <!-- Mode: Mixed -->
 <!-- Nguồn: docs/product/release-0/fin-03/uc-4-10-doi-ma-doi-tac.md, docs/product/release-0/fin-03/rules.md (QT-01, QT-02, QT-24, QT-25, QT-32), docs/product/release-0/fin-03/system-jobs.md -->
 
 Dữ liệu chung: Hoàn Long và Mindra đang hoạt động. Ở Hoàn Long: Kế toán (người gửi thường dùng), hai Kế toán trưởng, Tổng giám đốc; ở Mindra: Giám đốc Mindra giữ vai trò Tổng giám đốc, thêm Kế toán và Kế toán trưởng Mindra khi case cần. Đối tác KH0007, KH0008; mã mới KH-ANPHAT, lý do "Chuẩn hoá mã theo tên viết tắt". Nhắc duyệt mỗi 5 ngày lịch theo giờ Việt Nam. Tin gửi qua email vì chưa nối Lark (Q22). Mã Q là câu hỏi đã chốt trong plan FIN-03.
+
+Coverage của phần giữ dữ liệu đang nhập 29/12/2026 (C4 đọc lại lỗi, C5 Hủy và Esc, C6 rời trang, lệnh lưu trả lời muộn):
+
+| Kỹ thuật | Đối tượng | Đã phủ | Case |
+| --- | --- | --- | --- |
+| Rời biểu mẫu | Hủy, Esc, Back, Forward, menu, liên kết; đã nhập và chưa nhập; lưu xong rồi chuyển trang | 1/1 | H14 |
 
 | ID  | Nhánh | Điều kiện và thao tác | Kết quả mong đợi | Kết quả |
 | --- | ----- | --------------------- | ---------------- | ------- |
@@ -21,6 +27,7 @@ Dữ liệu chung: Hoàn Long và Mindra đang hoạt động. Ở Hoàn Long: K
 | H11 | QT-25 b | Sau H01, gõ KH0007 vào ô tìm kiếm của danh bạ | Kết quả có đối tác KH-ANPHAT, kèm dòng "KH0007 là mã cũ của đối tác này" | CHƯA CHẠY |
 | H12 | Bước 8, QT-25 d, e | Như H05: Kế toán gửi khi Hoàn Long có hai Kế toán trưởng; một Kế toán trưởng duyệt, Tổng giám đốc duyệt; việc nhắc chạy ở ngày 30 | Sau bước cuối, người gửi và từng Kế toán trưởng nhận đúng một tin "Nhớ đổi mã này bên MISA của Công ty Hoàn Long: KH0007 thành KH-ANPHAT", kèm đường dẫn tới yêu cầu; ngày 30 không nhắc lại | PASS |
 | H13 | 8a | Kế toán trưởng gửi; Tổng giám đốc duyệt | Kế toán trưởng đã gửi chỉ nhận một tin nhắc đổi mã bên MISA, dù vừa là người gửi vừa giữ vai trò; Kế toán trưởng còn lại cũng nhận một tin | PASS |
+| H14 | FIN-01 mục 6 dòng 19 f, g (MSG-CHUNG-37); giữ dữ liệu đang nhập 29/12/2026 | Đổi mã: gõ mã mới, Hủy, Esc, Back; rồi Gửi duyệt. Kiểm: test frontend (`fin02-forms.test.tsx`, `fin02-leave.test.tsx`) | Hỏi; gửi xong mở trang yêu cầu, không hỏi | PASS |
 | E01 | 3a, QT-01 | KH0007 đã đổi thành KH-ANPHAT; Kế toán trưởng gửi đổi về KH0007 cho chính đối tác đó, Tổng giám đốc duyệt | Gửi được, qua đủ bước, đối tác mang lại KH0007 | PASS |
 | E02 | 4c, QT-24.4 a, d | Yêu cầu chờ bước Kế toán trưởng; việc nhắc chạy ở ngày thứ 4, ngày 5 (hai lần), ngày 10 | Ngày 4 không nhắc; ngày 5 mỗi Kế toán trưởng nhận "Yêu cầu đổi mã KH0007 thành KH-ANPHAT đã chờ duyệt 5 ngày. Hãy duyệt hoặc từ chối" kèm đường dẫn; lần chạy thứ hai cùng ngày không nhắc thêm; ngày 10 nhắc với "10 ngày"; người gửi không nhận | PASS |
 | E03 | 4e, QT-24.2 e | Tiếp E02 tới ngày 15, rồi ngày 20; Tổng giám đốc duyệt | Ngày 15 bước Kế toán trưởng được bỏ qua vì đã nhắc hai lần, bước Tổng giám đốc tới lượt, Tổng giám đốc nhận tin tới lượt, nhật ký có một dòng do việc theo lịch ghi lần chuyển; trang của Kế toán trưởng mở từ trước bấm "Duyệt" thì báo đã được quyết; ngày 20 nhắc Tổng giám đốc (bước này đếm ngày từ lúc tới lượt); duyệt xong thì không nhắc nữa | PASS |

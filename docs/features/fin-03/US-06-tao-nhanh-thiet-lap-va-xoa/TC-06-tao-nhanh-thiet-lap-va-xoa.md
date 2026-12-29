@@ -1,10 +1,16 @@
-Last run: 2026-12-11
-Last synced: 2026-12-11 (thêm test máy chủ: E01, E05, E07, E11, E12, R05, R06 sang PASS)
+Last run: 2026-12-29 (giữ dữ liệu đang nhập 29/12/2026: case mới ở bảng coverage cùng tên, chạy bằng test frontend; phần Chrome chưa chạy). Trước đó: 2026-12-11
+Last synced: 2026-12-29. Trước đó: 2026-12-11 (thêm test máy chủ: E01, E05, E07, E11, E12, R05, R06 sang PASS)
 
 <!-- Mode: Mixed -->
 <!-- Nguồn: docs/product/release-0/fin-03/uc-4-04-tao-nhanh-doi-tac-tren-chung-tu.md, docs/product/release-0/fin-03/uc-4-07-sua-thiet-lap-theo-phap-nhan.md, docs/product/release-0/fin-03/uc-4-08-ngung-dung-va-xoa-doi-tac.md, docs/product/release-0/fin-03/rules.md (QT-02, QT-09 đến QT-12, QT-13.3, QT-17, QT-22, QT-33), docs/product/release-0/fin-03/examples-and-nfr.md (mục 6) -->
 
 Dữ liệu chung: Hoàn Long và Mindra đang hoạt động. Ma trận quyền nạp sẵn của hàng FIN-03: Kế toán và Kế toán trưởng có ô Xem, Tạo, Sửa, Xoá; Quản lý và Người lập phiếu chỉ có ô Xem; Quản trị không có ô nào. Người dùng D giữ vai trò Quản lý ở Hoàn Long và Kế toán ở Mindra, đang làm việc ở Hoàn Long. DT00140 "Công ty CP Giáo dục Sao Việt" là khách hàng, số ngày được nợ phải thu mặc định 30, chưa có thiết lập theo pháp nhân. DT00019 "Nguyễn Văn An" là đối tác cá nhân, có nhóm VPP, tên gọi khác "Anh An", một tài khoản ngân hàng, một đề xuất gộp Chờ xác nhận với KH-01, một đề xuất Từ chối (cặp đã ghi nhớ) với KH-02, một yêu cầu đổi mã sang KH-AN đang chờ duyệt. DT00131 "Cty Minh An" đang dùng. Giai đoạn 0 chưa có chứng từ, số dư và màn bút toán (FIN-13). Không ghi gì khác thì người làm là kế toán, đang làm việc ở Hoàn Long.
+
+Coverage của phần giữ dữ liệu đang nhập 29/12/2026 (C4 đọc lại lỗi, C5 Hủy và Esc, C6 rời trang, lệnh lưu trả lời muộn):
+
+| Kỹ thuật | Đối tượng | Đã phủ | Case |
+| --- | --- | --- | --- |
+| Rời biểu mẫu | Hủy, Esc, Back, Forward, menu, liên kết; đã nhập và chưa nhập; lưu xong rồi chuyển trang | 1/1 | E14 |
 
 | ID  | Nhánh | Điều kiện và thao tác | Kết quả mong đợi | Kết quả |
 | --- | ----- | --------------------- | ---------------- | ------- |
@@ -30,6 +36,7 @@ Dữ liệu chung: Hoàn Long và Mindra đang hoạt động. Ma trận quyền
 | E11 | 4.4 bước 3, QT-33 a; Q29 | Chọn sẵn tư cách theo tài khoản của dòng bút toán: 131, 1311, 331, 3311, 642 | 131 và 1311 chọn sẵn Khách hàng; 331 và 3311 chọn sẵn Nhà cung cấp; 642 không chọn sẵn | PASS |
 | E12 | 4.4 4a, QT-22 e f | Tạo nhanh có gợi ý trùng. Người lập phiếu được bật ô Tạo chọn "Không phải, tạo mới"; kế toán chọn "Không phải, tạo mới" ở một lần tạo nhanh khác | Đối tác mới được tạo với nguồn Tạo nhanh. Lần của Người lập phiếu sinh một đề xuất gộp Chờ xác nhận cho mỗi cặp được gợi ý. Lần của kế toán ghi cặp đã ghi nhớ, lần rà sau không đề xuất lại | PASS |
 | E13 | 4.4 4a, QT-22 b | Quản lý được bật ô Tạo, không có ô Sửa. Ở bước "Dùng đối tác này", gọi lệnh lưu tên gọi khác "Minh An" cho DT00125 Công ty TNHH Vật tư Minh An. Rồi gọi lệnh sửa tên DT00125 | "Minh An" lưu thành tên gọi khác của DT00125 dù người đó không có ô Sửa. Lệnh sửa tên bị từ chối `PERMISSION_DENIED` | PASS |
+| E14 | FIN-01 mục 6 dòng 19 f, g (MSG-CHUNG-37); giữ dữ liệu đang nhập 29/12/2026 | Hộp thiết lập theo pháp nhân đã nhập: Hủy, Esc; đang lưu: Esc. Kiểm: test frontend (`partner-company-setting-card.test.tsx`) | Hỏi; đang lưu vẫn khóa. Chưa trang nào dùng hộp, kiểm ở component | PASS |
 | R01 | 4.8 3b, QT-12 a b | KH-02 đã gộp vào KH-01 qua đề xuất đã xác nhận. Kế toán gọi thẳng máy chủ để xoá KH-01, rồi KH-02 | Không xoá: KH-01 bị chặn vì đã tham gia một lần gộp đã xác nhận; KH-02 bị chặn vì đã gộp. Không đối tác nào bị xoá | PASS |
 | R02 | 4.8 3b, màn hình | Sau R01, kế toán bấm "Xóa" ở trang KH-01; mở trang KH-02 | Hiện "Đối tác đã tham gia một lần gộp đã xác nhận nên không xóa được. Hãy ngừng dùng đối tác này", không xoá. Trang KH-02 Đã gộp không có nút "Xóa" | CHƯA CHẠY |
 | R03 | 4.8 3a, 3c, QT-12 a b; Q30: bỏ qua ở giai đoạn 0 | DT00131 đã có 6 chứng từ; một đối tác khác chưa có chứng từ nhưng có số dư đầu kỳ. Kế toán bấm "Xóa" ở từng đối tác | Hiện "Đối tác đã phát sinh 6 chứng từ nên không xóa được. Hãy ngừng dùng đối tác này", rồi "Đối tác đã có số dư đầu kỳ nên không xóa được. Hãy ngừng dùng đối tác này"; không xoá. Đối tác thiếu nhiều điều kiện chỉ hiện câu của điều kiện đầu tiên theo thứ tự 3a, 3b, 3c | CHƯA CHẠY |

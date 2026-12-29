@@ -1,6 +1,7 @@
 import { useTranslation } from 'react-i18next';
 
-import { useHoldEscape } from '@/lib';
+import { LeaveFormQuestion } from '@/features/approval';
+import { useFormLeave, useHoldEscape } from '@/lib';
 import {
   Button,
   Callout,
@@ -32,7 +33,8 @@ interface IEditPartnerCompanySettingDialogProps {
  * Dialog "Sửa thiết lập theo pháp nhân" (UC 4.7, design 4.7): what one company sets for the
  * partner. "Lưu" sends the five values together, as the PUT replaces the whole row. When it
  * fails, the dialog stays open with what was typed and says why; while it runs, neither "Hủy"
- * nor Escape closes it, as the request cannot be called back.
+ * nor Escape closes it, as the request cannot be called back. Before, both ask once something was
+ * typed (FIN-01 mục 6 dòng 19 g).
  */
 export const EditPartnerCompanySettingDialog = ({
   partner,
@@ -42,6 +44,7 @@ export const EditPartnerCompanySettingDialog = ({
   const { t } = useTranslation('partner');
   const update = useUpdatePartnerCompanySettingMutation();
   const form = usePartnerCompanySettingForm(setting.saved);
+  const leaving = useFormLeave({ isDirty: form.formState.isDirty, onClose });
   const isSaving = update.isPending;
   useHoldEscape(isSaving);
 
@@ -59,7 +62,7 @@ export const EditPartnerCompanySettingDialog = ({
     );
   });
   const handleOpenChange = (): void => {
-    if (!isSaving) onClose();
+    if (!isSaving) leaving.requestClose();
   };
 
   return (
@@ -82,7 +85,7 @@ export const EditPartnerCompanySettingDialog = ({
           />
         </div>
         <DialogFooter className={styles.footer}>
-          <Button disabled={isSaving} onClick={onClose} variant="outline">
+          <Button disabled={isSaving} onClick={leaving.requestClose} variant="outline">
             {t('form.cancel')}
           </Button>
           <Button disabled={isSaving} type="submit">
@@ -90,6 +93,7 @@ export const EditPartnerCompanySettingDialog = ({
           </Button>
         </DialogFooter>
       </form>
+      <LeaveFormQuestion {...leaving.question} />
     </Dialog>
   );
 };

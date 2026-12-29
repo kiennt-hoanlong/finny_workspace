@@ -4,6 +4,8 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { useController, useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 
+import { LeaveFormQuestion } from '@/features/approval';
+import { useFormLeave } from '@/lib';
 import {
   Button,
   Dialog,
@@ -27,7 +29,7 @@ interface IPartnerMergeSuggestDialogProps {
   /** The partner of the page: the first of the pair. */
   partner: IPartner;
   /**
-   * "Hủy" or Escape: closes the dialog. A suggestion already sent is still made, but its page
+   * "Hủy" or Escape, once agreed to if a partner was picked: closes the dialog. A suggestion already sent is still made, but its page
    * does not open; sending the pair again opens it (1d).
    */
   onDismiss: () => void;
@@ -49,7 +51,7 @@ export const PartnerMergeSuggestDialog = ({
   const {
     control,
     handleSubmit,
-    formState: { isSubmitting },
+    formState: { isSubmitting, isDirty },
   } = useForm<TPartnerMergeSuggestValues, unknown, ICreatePartnerMergeSuggestionInput>({
     resolver: zodResolver(schema),
     defaultValues: { secondPartnerId: '' },
@@ -60,7 +62,8 @@ export const PartnerMergeSuggestDialog = ({
     field: { ref: pickRef, name: pickName, value: pickedId, onChange, onBlur },
     fieldState: { error: pickError },
   } = useController({ control, name: 'secondPartnerId' });
-  const creation = usePartnerMergeSuggestCreation(pickedId);
+  const leaving = useFormLeave({ isDirty, onClose: onDismiss });
+  const creation = usePartnerMergeSuggestCreation(pickedId, leaving.release);
 
   const handlePick = (partnerId: string): void => {
     onChange(partnerId);
@@ -68,7 +71,7 @@ export const PartnerMergeSuggestDialog = ({
   };
 
   return (
-    <Dialog open className={styles.dialog} onOpenChange={onDismiss}>
+    <Dialog open className={styles.dialog} onOpenChange={leaving.requestClose}>
       <DialogHeader className={styles.header}>
         <DialogTitle>
           {t('merge.suggest.title', { code: partner.code, name: partner.name })}
@@ -94,7 +97,7 @@ export const PartnerMergeSuggestDialog = ({
       <DialogFooter className={styles.footer}>
         {/* Not held while sending: Escape cannot be held either, so both ways out behave the
             same. */}
-        <Button onClick={onDismiss} type="button" variant="outline">
+        <Button onClick={leaving.requestClose} type="button" variant="outline">
           {t('form.cancel')}
         </Button>
         {/* Held from the click itself, while the pick is checked: a second click sends nothing. */}
@@ -102,6 +105,7 @@ export const PartnerMergeSuggestDialog = ({
           {creation.isCreating ? t('form.saving') : t('merge.suggest.submit')}
         </Button>
       </DialogFooter>
+      <LeaveFormQuestion {...leaving.question} />
     </Dialog>
   );
 };

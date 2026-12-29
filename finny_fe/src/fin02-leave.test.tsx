@@ -41,6 +41,7 @@ import {
   server,
   settleHistory,
   stubModalDialogs,
+  stubViewportWidth,
 } from '@/test-utils';
 
 import { LeaveGuard } from './pages';
@@ -116,10 +117,12 @@ refuseConsoleErrors();
 
 beforeEach(() => {
   stubModalDialogs();
+  stubViewportWidth(1440);
   Element.prototype.scrollIntoView = vi.fn();
 });
 
 afterEach(() => {
+  vi.unstubAllGlobals();
   window.history.replaceState(null, '', '/');
 });
 

@@ -4,7 +4,7 @@ import { EApiErrorCode } from '@finny/shared';
 import { useController } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 
-import { hasErrorCode } from '@/lib';
+import { hasErrorCode, useFormLeave, useKeptRead } from '@/lib';
 import { Callout, Field, FieldError, FieldLabel } from '@mindra-ui';
 
 import { getBankAccountErrorText } from '../bank-account-format';
@@ -60,15 +60,17 @@ export const AddPartnerBankAccountDialog = ({
 }: IAddPartnerBankAccountDialogProps) => {
   const { t } = useTranslation('partner');
   const id = useId();
-  const banks = useBanksQuery();
+  // What was read stays, whatever reading it again answers: a bank is picked from it.
+  const banks = useKeptRead(useBanksQuery(), { isKeptWhenRefused: true });
   const create = useCreatePartnerBankAccountMutation();
   const {
     control,
     register,
     handleSubmit,
     setError,
-    formState: { errors },
+    formState: { errors, isDirty },
   } = useAddPartnerBankAccountForm(isFirstAccount);
+  const leaving = useFormLeave({ isDirty, onClose });
   // The pair is what is taken: a change to either one checks the other again.
   const {
     field: {
@@ -107,14 +109,14 @@ export const AddPartnerBankAccountDialog = ({
   };
   const getErrorText = (message?: string): string | undefined => (message ? t(message) : undefined);
   const isTaken = errors.bankId?.type === TAKEN || errors.accountNo?.type === TAKEN;
-  const bankError = banks.isError ? t('bank.banksFailed') : getErrorText(errors.bankId?.message);
+  const bankError = banks.failure ? t('bank.banksFailed') : getErrorText(errors.bankId?.message);
 
   return (
     <PartnerBankAccountDialogFrame
       description={t('bank.addDescription')}
       isSaving={create.isPending}
+      leaving={leaving}
       notice={<SaveNotice error={create.error} isTaken={isTaken} />}
-      onClose={onClose}
       onSubmit={handleSave}
       title={t('bank.addTitle')}
     >
@@ -131,8 +133,8 @@ export const AddPartnerBankAccountDialog = ({
             id={`${id}-bank`}
             // Never disabled: the dialog opens on this field even while the catalogue loads, and
             // a field that loses the focus to a failed catalogue would drop it out of the dialog.
-            isError={banks.isError}
-            isLoading={banks.isPending}
+            isError={banks.failure !== null}
+            isLoading={banks.waiting !== null}
             loadingText={t('bank.lookup.loading')}
             name={bankName}
             onBlur={onBankBlur}

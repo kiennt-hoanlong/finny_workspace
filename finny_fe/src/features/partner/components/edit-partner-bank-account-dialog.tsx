@@ -2,6 +2,7 @@ import { useId } from 'react';
 
 import { useTranslation } from 'react-i18next';
 
+import { useFormLeave } from '@/lib';
 import { Callout, Field, FieldLabel, Select, SelectOption } from '@mindra-ui';
 
 import { getBankAccountErrorText } from '../bank-account-format';
@@ -54,8 +55,9 @@ export const EditPartnerBankAccountDialog = ({
   const {
     register,
     handleSubmit,
-    formState: { errors },
+    formState: { errors, isDirty },
   } = useEditPartnerBankAccountForm(account);
+  const leaving = useFormLeave({ isDirty, onClose });
 
   const handleSave = handleSubmit((values) => {
     update.mutate(
@@ -74,8 +76,8 @@ export const EditPartnerBankAccountDialog = ({
   return (
     <PartnerBankAccountDialogFrame
       isSaving={update.isPending}
+      leaving={leaving}
       notice={notice}
-      onClose={onClose}
       onSubmit={handleSave}
       title={t('bank.editTitle')}
     >
