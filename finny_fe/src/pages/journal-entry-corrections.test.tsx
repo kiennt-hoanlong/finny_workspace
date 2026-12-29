@@ -141,7 +141,7 @@ describe('UF-2 once the entry read again has changed', () => {
     const { router } = renderAt(`${ENTRY_PATH}/amend`);
 
     await userEvent.type(
-      await screen.findByRole('textbox', { name: 'Lý do sửa' }),
+      await screen.findByRole('textbox', { name: 'Lý do' }),
       'Ghi sai diễn giải',
     );
     await userEvent.click(screen.getByRole('button', { name: 'Lưu' }));
@@ -165,7 +165,7 @@ describe('UF-2 once the entry read again has changed', () => {
     );
     renderAt(`${ENTRY_PATH}/amend`);
 
-    await userEvent.type(await screen.findByRole('textbox', { name: 'Lý do sửa' }), 'Sai số tiền');
+    await userEvent.type(await screen.findByRole('textbox', { name: 'Lý do' }), 'Sai số tiền');
     await userEvent.click(screen.getByRole('button', { name: 'Lưu' }));
 
     expect(await screen.findByText('Hãy xem lại chỉ tiêu lưu chuyển tiền')).toBeVisible();
@@ -189,7 +189,7 @@ describe('UF-2 once the entry read again has changed', () => {
       }),
     );
     const { queryClient } = renderAt(`${ENTRY_PATH}/amend`);
-    await userEvent.type(await screen.findByRole('textbox', { name: 'Lý do sửa' }), 'Sai số tiền');
+    await userEvent.type(await screen.findByRole('textbox', { name: 'Lý do' }), 'Sai số tiền');
 
     changedElsewhere();
     await queryClient.refetchQueries({ queryKey: journalEntryKeys.detail(id) });
@@ -197,6 +197,25 @@ describe('UF-2 once the entry read again has changed', () => {
 
     expect(await screen.findByText(/^Bút toán BT-2027-00005 đã được Lê Minh Châu/)).toBeVisible();
     expect(body).toMatchObject({ version });
+  });
+
+  it('keeps what was typed when the entry may no longer be amended: "Lưu" is what says it', async () => {
+    const reversedElsewhere = serveEntry(() => ({
+      entry: reversedOrbisJournalEntryDetailFixture,
+      check: lockedJournalAmendCheckFixture,
+    }));
+    const { router, queryClient } = renderAt(`${ENTRY_PATH}/amend`);
+    await userEvent.type(await screen.findByRole('textbox', { name: 'Lý do' }), 'Sai số tiền');
+
+    reversedElsewhere();
+    await queryClient.refetchQueries({ queryKey: journalEntryKeys.all });
+
+    expect(queryClient.getQueryData(journalEntryKeys.detail(id))).toMatchObject({
+      allowedActions: reversedOrbisJournalEntryDetailFixture.allowedActions,
+    });
+    expect(screen.getByRole('textbox', { name: 'Lý do' })).toHaveValue('Sai số tiền');
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(router.state.location.pathname).toBe(`${ENTRY_PATH}/amend`);
   });
 
   it('shows the original, now reversed, after "Ghi đảo" (UC 4.5, bước 3)', async () => {

@@ -21,6 +21,7 @@ import { LineDescriptionField } from './line-description-field';
 import { getLineTotals } from './line-totals';
 import { getLineUsage, isProjectCost } from './line-usage';
 import { ProjectFields } from './project-fields';
+import { showRowDetail } from './show-on-screen';
 
 import type { TEntryLinesApi } from './use-entry-lines';
 import type { IEntryPreviewView } from './use-entry-preview';
@@ -102,20 +103,19 @@ export const LineModeGrid = ({ lines, catalogs, contraTexts, invalidRows }: ILin
             row,
             <GridRow key={`${key}-detail`}>
               <GridCell colSpan={COLUMN_COUNT}>
-                {isProjectCost(line.expenseItem) ? (
-                  <div className={styles.project}>
+                <div ref={showRowDetail} className={styles.detail}>
+                  {isProjectCost(line.expenseItem) ? (
                     <ProjectFields
                       onChange={(patch) => lines.change(index, patch)}
                       projects={catalogs.projects}
                       values={line}
                     />
-                  </div>
-                ) : null}
-                <LineDescriptionField
-                  className={styles.detail}
-                  onChange={(description) => lines.change(index, { description })}
-                  value={line.description}
-                />
+                  ) : null}
+                  <LineDescriptionField
+                    onChange={(description) => lines.change(index, { description })}
+                    value={line.description}
+                  />
+                </div>
               </GridCell>
             </GridRow>,
           ];

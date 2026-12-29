@@ -188,7 +188,7 @@ export const EJournalIssueCode = {
   DocumentSequenceClosed: 'DOCUMENT_SEQUENCE_CLOSED',
   /**
    * UC 4.2, 4e, in the general part: `field` is `documentTypeId` or `currencyCode`, no longer in
-   * use. `params.reference`: its code, `null` for one that is not found.
+   * use. `params.reference`: its code, `null` for a document type that is not found.
    */
   EntryReferenceInactive: 'ENTRY_REFERENCE_INACTIVE',
   /** MSG-CHUNG-21, in the general part: `field` is `description`. `params.maxLength`. */

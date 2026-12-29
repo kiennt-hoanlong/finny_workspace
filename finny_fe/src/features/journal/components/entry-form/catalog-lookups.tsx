@@ -28,6 +28,8 @@ interface ICatalogLookupProps {
   /** Told when a row is taken: a cell of the table closes then. */
   onChosen?: () => void;
   isInvalid?: boolean;
+  /** The id of the sentence under the box. */
+  describedBy?: string;
   className?: string;
 }
 
@@ -45,6 +47,7 @@ export const CatalogLookup = ({
   onSearch,
   onChosen,
   isInvalid = false,
+  describedBy,
   className,
 }: ICatalogLookupProps) => {
   const { t } = useTranslation(['journal', 'common']);
@@ -52,6 +55,7 @@ export const CatalogLookup = ({
   const own = isOffered ? [] : [{ value: value.id, code: value.code, name: value.name }];
   return (
     <Lookup
+      aria-describedby={describedBy}
       aria-invalid={isInvalid || undefined}
       aria-label={id ? undefined : label}
       className={className}

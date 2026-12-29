@@ -386,7 +386,7 @@ describe('lines of an entry in a foreign currency (UC 4.2 bước 5)', () => {
     expect(getCell(2, 'credit')).toHaveTextContent(/^$/);
     await saveDraft();
     expect(await screen.findByText(READING_NOTE)).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Lưu nháp' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Đang lưu…' })).toBeDisabled();
     expect(sent).toHaveLength(0);
     release();
 

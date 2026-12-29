@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { JOURNAL_ATTACHMENT_MAX_BYTES } from '@finny/shared';
 import { useTranslation } from 'react-i18next';
 
-import { getErrorTextKey, holdSessionUser, isApiError } from '@/lib';
+import { getErrorTextKey, holdSessionUser, isApiError, isConnectionLost } from '@/lib';
 
 import { useUploadJournalFileMutation } from '../../hooks';
 
@@ -53,6 +53,10 @@ export interface IAttachmentUploads {
   isUploading: boolean;
   /** Why files of the last choice were left out, one sentence each. */
   problems: string[];
+  /** A file of the last choice got no answer (MSG-CHUNG-35): it is to be chosen again. */
+  isConnectionLost: boolean;
+  /** Takes back what is said of the last choice, before another one. */
+  dismissProblems: () => void;
   choose: (chosen: File[]) => void;
   remove: (storedFileId: string) => void;
   /** Back to an empty list, once the record is saved and the form stays open. */
@@ -85,6 +89,12 @@ export const useAttachmentUploads = ({
   const [files, setFiles] = useState(initialFiles);
   const [uploading, setUploading] = useState<IUploadingFile[]>([]);
   const [problems, setProblems] = useState<string[]>([]);
+  const [isLost, setLost] = useState(false);
+
+  const say = (sentences: string[]): void => {
+    setProblems(sentences);
+    setLost(false);
+  };
 
   const send = async (key: string, file: File): Promise<void> => {
     try {
@@ -96,6 +106,10 @@ export const useAttachmentUploads = ({
           : [...current, kept],
       );
     } catch (error) {
+      if (isConnectionLost(error)) {
+        setLost(true);
+        return;
+      }
       const problem = tellUploadError(error, file.name, t);
       setProblems((current) => (current.includes(problem) ? current : [...current, problem]));
     } finally {
@@ -110,7 +124,7 @@ export const useAttachmentUploads = ({
     const accepted = fitting.slice(0, room).map((file) => ({ key: crypto.randomUUID(), file }));
     const refusals = tooLarge.map((file) => tellTooLarge(file.name, t));
     // What is said is about this choice: the sentences of the one before go.
-    setProblems(limit && fitting.length > room ? [...refusals, limit.message] : refusals);
+    say(limit && fitting.length > room ? [...refusals, limit.message] : refusals);
     setUploading((current) => [
       ...current,
       ...accepted.map(({ key, file }) => ({ key, fileName: file.name })),
@@ -132,14 +146,16 @@ export const useAttachmentUploads = ({
     uploading,
     isUploading: uploading.length > 0,
     problems,
+    isConnectionLost: isLost,
+    dismissProblems: () => say([]),
     choose,
     remove: (storedFileId) => {
       setFiles((current) => current.filter((file) => file.storedFileId !== storedFileId));
-      setProblems([]);
+      say([]);
     },
     clear: () => {
       setFiles([]);
-      setProblems([]);
+      say([]);
     },
   };
 };

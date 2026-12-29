@@ -51,8 +51,9 @@ export const accountingLookupKeys = {
   all: ['accounting-lookups'] as const,
   lists: () => [...accountingLookupKeys.all, 'lists'] as const,
   employees: (q: string) => [...accountingLookupKeys.all, 'employees', q] as const,
-  partnerTerms: (partnerIds: string[]) =>
-    [...accountingLookupKeys.all, 'partner-terms', partnerIds] as const,
+  partnerTerms: () => [...accountingLookupKeys.all, 'partner-terms'] as const,
+  partnerTermsOf: (partnerIds: string[]) =>
+    [...accountingLookupKeys.partnerTerms(), partnerIds] as const,
 };
 
 /** A catalogue changes a few times a year: a form does not read it again each time it opens. */
@@ -127,7 +128,7 @@ export const accountingLookupsOptions = () =>
 /** Pass the ids in one order. `always`: a save waits for the answer, as it does for a book rate. */
 export const partnerTermsOptions = (partnerIds: string[]) =>
   queryOptions({
-    queryKey: accountingLookupKeys.partnerTerms(partnerIds),
+    queryKey: accountingLookupKeys.partnerTermsOf(partnerIds),
     queryFn: partnerIds.length > 0 ? async () => getPartnerTerms(partnerIds) : skipToken,
     networkMode: 'always',
   });

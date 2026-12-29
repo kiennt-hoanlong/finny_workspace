@@ -63,7 +63,8 @@ export const NewEntryForm = ({ loading, renderError }: INewEntryFormProps) => {
     ? { copiedFromEntryId: copy.data.copiedFromEntryId, copyKind: copy.data.copyKind }
     : undefined;
   const saving = useEntrySave({ copyOf });
-  const failed = [lookups, copy].find((query) => query.isError);
+  // Only a first reading: when a later one fails, what is typed stays on screen.
+  const failed = [lookups, copy].find((query) => query.isLoadingError);
 
   if (failed) {
     const requestId = isApiError(failed.error) ? failed.error.requestId : undefined;

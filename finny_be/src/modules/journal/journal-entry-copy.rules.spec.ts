@@ -31,7 +31,10 @@ const REFERENCES: ILineReferences = {
     { id: 'partner', code: 'KH001', status: EPartnerStatus.Active },
     { id: 'partner-stopped', code: 'KH002', status: EPartnerStatus.Inactive },
   ),
-  employees: byId({ id: 'employee-resigned', code: 'NV002', status: EmployeeStatus.RESIGNED }),
+  employees: byId(
+    { id: 'employee', code: 'NV001', status: EmployeeStatus.ACTIVE },
+    { id: 'employee-resigned', code: 'NV002', status: EmployeeStatus.RESIGNED },
+  ),
   departments: byId({ id: 'department', code: 'KD', status: EDepartmentStatus.Active }),
   expenseItems: byId({
     id: 'item-stopped',
@@ -120,11 +123,11 @@ describe('isCopyAllowed (QT-77)', () => {
 describe('clearUnusableReferences (QT-77 a)', () => {
   const today = { account: account('6427'), references: REFERENCES };
 
-  it('keeps what is in use, a resigned employee included', () => {
+  it('keeps what is in use', () => {
     const line = {
       ...LINE,
       partner: ref('partner'),
-      employee: ref('employee-resigned'),
+      employee: ref('employee'),
       department: ref('department'),
       fundSource: ref('fund'),
     };
@@ -140,6 +143,12 @@ describe('clearUnusableReferences (QT-77 a)', () => {
 
     expect(cleared).toEqual(['partnerId', 'expenseItemId']);
     expect(line).toEqual({ ...LINE, partner: null, expenseItem: null });
+  });
+
+  it('empties an employee who has resigned since: whoever copies the line names them again', () => {
+    expect(clearUnusableReferences({ ...LINE, employee: ref('employee-resigned') }, today)).toEqual(
+      { line: LINE, cleared: ['employeeId'] },
+    );
   });
 
   it('empties an account no line may be written to, or that the company sees no more', () => {

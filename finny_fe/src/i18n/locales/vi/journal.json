@@ -149,7 +149,8 @@
     "actions": {
       "cancel": "Hủy",
       "saveAndPost": "Lưu và ghi sổ",
-      "saveDraft": "Lưu nháp"
+      "saveDraft": "Lưu nháp",
+      "saving": "Đang lưu…"
     },
     "createOnly": {
       "title": "Bạn có quyền lập bút toán nháp. Muốn ghi sổ, hãy nhờ người có quyền Ghi sổ",
@@ -175,6 +176,7 @@
       "accountRequired": "Dòng {{lineNo}}: chưa chọn Tài khoản. Hãy chọn Tài khoản",
       "debitAccountRequired": "Dòng {{lineNo}}: chưa chọn Tài khoản Nợ. Hãy chọn Tài khoản Nợ",
       "creditAccountRequired": "Dòng {{lineNo}}: chưa chọn Tài khoản Có. Hãy chọn Tài khoản Có",
+      "dueDateUnsure": "Dòng {{lineNo}}: chưa lấy được số ngày được nợ của đối tác để tính lại hạn thanh toán. Hãy nhập hạn thanh toán hoặc bấm Thử lại",
       "ofLine": "Dòng {{lineNo}}: {{sentence}}"
     },
     "issue": {

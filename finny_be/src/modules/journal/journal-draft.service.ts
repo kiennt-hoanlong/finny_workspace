@@ -29,6 +29,7 @@ import { IJournalAccess, JournalAccessService, seesPayroll } from './journal-acc
 import { IDraftActor, JournalDraftSaveService } from './journal-draft-save.service';
 import { JournalEntryChangesService } from './journal-entry-changes.service';
 import { JournalEntryReadService } from './journal-entry-read.service';
+import { isSameDraft } from './journal-entry-repeat.rules';
 import {
   composeEntrySnapshot,
   SAVED_ENTRY_SELECT,
@@ -57,7 +58,11 @@ interface ISavedDraft {
   id: string;
   version: number;
   warnings: IJournalIssue[];
+  /** "Lưu và ghi sổ" sent again once it has posted the entry: nothing is left to post. */
+  isPosted?: boolean;
 }
+
+const POSTED: IJournalPostResult = { posted: true, code: null, issues: [] };
 
 const SAVED_DRAFT_SELECT = {
   ...SAVED_ENTRY_SELECT,
@@ -269,7 +274,7 @@ export class JournalDraftService {
     actor: IDraftActor,
     id: string,
     input: IUpdateJournalEntryInput,
-  ) {
+  ): Promise<{ result: ISavedDraft; auditEntries: IAuditEntry[] }> {
     // 5.1 step 3: the first statement checks the version and locks the row in one go.
     const claimed = await tx.journalEntry.updateMany({
       where: {
@@ -281,6 +286,10 @@ export class JournalDraftService {
       data: { version: { increment: 1 }, updatedById: actor.actorId },
     });
     if (claimed.count === 0) {
+      const repeated = await this.findRepeated(tx, actor, id, input);
+      if (repeated !== null) {
+        return { result: repeated, auditEntries: [] };
+      }
       throw await this.explainRefusal(tx, actor, id, false);
     }
     const saved = await tx.journalEntry.findUniqueOrThrow({
@@ -331,6 +340,44 @@ export class JournalDraftService {
         ...fileEntries,
       ],
     };
+  }
+
+  /**
+   * The draft sent again by whoever saved it last, as after an answer that never came: it is saved,
+   * so nothing is written and the answer is that of the first time (FIN-01 mục 6 dòng 7). Once
+   * "Lưu và ghi sổ" has posted it, only "Lưu và ghi sổ" is that save again. `null` when it is
+   * another save, one with indicators chosen by hand included: those are not compared.
+   */
+  private async findRepeated(
+    tx: TTx,
+    { companyId, actorId }: IDraftActor,
+    id: string,
+    input: IUpdateJournalEntryInput,
+  ): Promise<ISavedDraft | null> {
+    const saved = await tx.journalEntry.findFirst({
+      where: { id, companyId, updatedById: actorId, kind: EJournalEntryKind.Normal },
+      select: SAVED_DRAFT_SELECT,
+    });
+    const isPosted = saved?.status === EJournalEntryStatus.Posted && input.post === true;
+    if (saved === null || !(isPosted || saved.status === EJournalEntryStatus.Draft)) {
+      return null;
+    }
+    const prepared = await this.save.compose(tx, companyId, input, {
+      entryId: id,
+      origin: saved.origin,
+      saved: toSavedReferences(saved),
+      savedBookRates: toSavedBookRates(saved),
+      attachedFileCount: input.attachments.length,
+    });
+    const isSame =
+      input.cashFlowOverrides.length === 0 &&
+      isSameDraft(
+        { ...toEntryInput(saved), attachments: saved.attachments },
+        { ...prepared.header, lines: prepared.lines },
+      );
+    return isSame
+      ? { id, version: saved.version, warnings: this.save.warningsOf(prepared), isPosted }
+      : null;
   }
 
   /**
@@ -432,9 +479,9 @@ export class JournalDraftService {
     saved: ISavedDraft,
     wantsPost: boolean,
   ): Promise<ISavedJournalEntry> {
-    let postResult: IJournalPostResult | null = null;
+    let postResult: IJournalPostResult | null = saved.isPosted === true ? POSTED : null;
     let notices: IJournalNotice[] = [];
-    if (wantsPost) {
+    if (wantsPost && postResult === null) {
       try {
         notices = await this.posting.post(
           companyId,
@@ -442,7 +489,7 @@ export class JournalDraftService {
           request.audit,
           request.user.id,
         );
-        postResult = { posted: true, code: null, issues: [] };
+        postResult = POSTED;
       } catch (error) {
         if (!(error instanceof AppException)) throw error;
         postResult = {
