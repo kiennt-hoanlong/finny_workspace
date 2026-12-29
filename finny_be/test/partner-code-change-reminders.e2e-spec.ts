@@ -544,19 +544,131 @@ describe('FIN-03 QT-24.4: the notices and reminders of a code change request', (
     expect(await reminders.remindAll(await at(40))).toEqual(ran(0, 0));
   });
 
-  it('keeps reminding the chief accountant when the CEO sent the request (QT-24.3 b)', async () => {
+  it('passes the chief accountant step on when the CEO sent the request too, to the CEO of the other company (QT-24.3 e)', async () => {
+    const mindra = await createCompany(app, { code: 'MDR', name: 'Công ty Mindra' });
+    const director = await signInAt([CompanyRole.CEO], 'Giám đốc Mindra', mindra);
     const sent = await send(await createPartner('KH0007'), 'KH-ANPHAT', ceo);
     const at = (days: number): Promise<Date> => daysAfterSending(sent, days);
+    expect(await reminders.remindAll(await at(5))).toEqual(ran(1, 0));
+    expect(await reminders.remindAll(await at(10))).toEqual(ran(1, 0));
+    await app.prisma.notificationOutbox.deleteMany();
 
-    await reminders.remindAll(await at(5));
-    await reminders.remindAll(await at(10));
+    expect(await reminders.remindAll(await at(15))).toEqual(ran(0, 1));
 
-    expect(await reminders.remindAll(await at(15))).toEqual(ran(1, 0));
-    expect(stepsOf(await read(sent, ceo))[0]).toEqual({
-      role: ChiefAccountant,
-      status: Waiting,
-      skipReason: null,
+    expect(stepsOf(await read(sent, ceo))).toEqual([
+      {
+        role: ChiefAccountant,
+        status: Skipped,
+        skipReason: EPartnerCodeChangeSkipReason.RemindedTwice,
+      },
+      { role: Ceo, status: Waiting, skipReason: null },
+    ]);
+    expect(await notices()).toEqual([
+      { kind: ENotificationKind.PartnerCodeChangeTurn, to: 'Giám đốc Mindra' },
+    ]);
+    expect((await approve(sent, Ceo, ceo)).code).toBe(EApiErrorCode.PermissionDenied);
+    expect((await approve(sent, Ceo, director)).status).toBe(200);
+  });
+
+  describe('with nobody left to decide the CEO step but the submitter (UC 4.10 4g)', () => {
+    let mindra: IWorkingCompany;
+    /** Chief accountant of Mindra, and CEO of Hoàn Long, whose other CEO is locked. */
+    let mindraChief: ISignedIn;
+
+    const lock = ({ id }: ISignedIn) =>
+      app.prisma.user.update({ where: { id }, data: { status: UserStatus.LOCKED } });
+
+    beforeEach(async () => {
+      mindra = await createCompany(app, { code: 'MDR', name: 'Công ty Mindra' });
+      mindraChief = await signInAt([CompanyRole.CHIEF_ACCOUNTANT], 'Kế toán trưởng Mindra', mindra);
+      await grantRole(app, mindraChief.id, hoanLong.id, CompanyRole.CEO);
+      await lock(ceo);
     });
+
+    it('tells the submitter that it is their turn as soon as they send', async () => {
+      const sent = await send(await createPartner('DT00126'), 'DT00200', mindraChief);
+
+      expect(await notices()).toEqual([
+        { kind: ENotificationKind.PartnerCodeChangeTurn, to: 'Kế toán trưởng Mindra' },
+      ]);
+      expect(await waitingFor(mindraChief)).toEqual(['DT00200']);
+      expect(await reminders.tellMoves(await daysAfterSending(sent, 1))).toEqual(ran(0, 0));
+    });
+
+    it('tells them when the last other CEO leaves, reminds them, and tells them of the change as a CEO', async () => {
+      const director = await signInAt([CompanyRole.CEO], 'Giám đốc Mindra', mindra);
+      const sent = await send(await createPartner('DT00126'), 'DT00200', mindraChief);
+      const at = (days: number): Promise<Date> => daysAfterSending(sent, days);
+      expect(await notices()).toEqual([
+        { kind: ENotificationKind.PartnerCodeChangeTurn, to: 'Giám đốc Mindra' },
+      ]);
+      expect(await waitingFor(mindraChief)).toEqual([]);
+      await lock(director);
+      await app.prisma.notificationOutbox.deleteMany();
+
+      expect(await reminders.tellMoves(await at(1))).toEqual(ran(0, 0, 1));
+      expect(await reminders.tellMoves(await at(1))).toEqual(ran(0, 0));
+
+      expect(await waitingFor(mindraChief)).toEqual(['DT00200']);
+      expect(await moves()).toEqual([
+        {
+          before: { waitingRole: Ceo, waitingCompanyId: mindra.id },
+          after: { waitingRole: Ceo, waitingCompanyId: hoanLong.id, skipReason: null },
+        },
+      ]);
+      // No step comes after the CEO's: the third reminder is sent as the others are.
+      for (const days of [5, 10, 15]) {
+        expect(await reminders.remindAll(await at(days))).toEqual(ran(1, 0));
+      }
+      expect(await notices()).toEqual([
+        { kind: ENotificationKind.PartnerCodeChangeTurn, to: 'Kế toán trưởng Mindra' },
+        ...[5, 10, 15].map((waitedDays) => ({
+          kind: ENotificationKind.PartnerCodeChangeReminder,
+          to: 'Kế toán trưởng Mindra',
+          waitedDays,
+        })),
+      ]);
+      await app.prisma.notificationOutbox.deleteMany();
+
+      expect((await approve(sent, Ceo, mindraChief)).status).toBe(200);
+
+      // BA-Q-045: no notice of its own; the control notice, as any CEO gets, and MISA once (8a).
+      expect(byRecipient(await notices())).toEqual([
+        { kind: ENotificationKind.PartnerCodeChangedControl, to: 'Kế toán trưởng Mindra' },
+        { kind: ENotificationKind.PartnerCodeChangeMisaReminder, to: 'Kế toán trưởng Mindra' },
+      ]);
+    });
+  });
+
+  it('neither approves nor rejects a request while no company has an active CEO, and reminds whoever takes the role (QT-24.2 b)', async () => {
+    const sent = await send(await createPartner('DT00126'), 'DT00200', accountant);
+    const at = (days: number): Promise<Date> => daysAfterSending(sent, days);
+    await app.prisma.user.update({ where: { id: ceo.id }, data: { status: UserStatus.LOCKED } });
+    expect((await approve(sent, ChiefAccountant, chiefAccountant)).status).toBe(200);
+    await app.prisma.notificationOutbox.deleteMany();
+
+    for (const days of [5, 10, 15, 20]) {
+      await reminders.remindAll(await at(days));
+    }
+
+    expect(await notices()).toEqual([]);
+    expect(await read(sent, accountant)).toMatchObject({
+      status: EPartnerCodeChangeStatus.Pending,
+      partner: { code: 'DT00126' },
+    });
+
+    const newCeo = await signInAt([CompanyRole.CEO], 'Tổng giám đốc mới');
+
+    expect(await waitingFor(newCeo)).toEqual(['DT00200']);
+    await reminders.remindAll(await at(25));
+    expect(await notices()).toEqual([
+      {
+        kind: ENotificationKind.PartnerCodeChangeReminder,
+        to: 'Tổng giám đốc mới',
+        waitedDays: 25,
+      },
+    ]);
+    expect((await approve(sent, Ceo, newCeo)).status).toBe(200);
   });
 
   it('waits without reminders while the company is inactive (QT-24.2 g)', async () => {

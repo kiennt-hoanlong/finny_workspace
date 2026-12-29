@@ -81,8 +81,8 @@ export interface IPartnerCodeChangeViewer {
   /** The caller sent the request, it waits, and its company is active (QT-24.1 c). */
   canWithdraw: boolean;
   /**
-   * The step the caller may approve or reject now, or `null`. A submitter never decides a step of
-   * their own request, and nobody decides both steps of one (QT-24.2 d, QT-24.3).
+   * The step the caller may approve or reject now, or `null`. The submitter, and whoever approved
+   * the chief accountant step, decide the CEO step only when nobody else can (QT-24.2 d, QT-24.3 e).
    */
   decidableRole: TPartnerCodeChangeStepRole | null;
 }

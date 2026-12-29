@@ -45,7 +45,7 @@ const STEP_MOVES = 'partner-code-change-step-moves';
 export const CODE_CHANGE_MOVES_EVERY_MINUTES = 5;
 
 const { Pending } = EPartnerCodeChangeStatus;
-const { Waiting, Skipped } = EPartnerCodeChangeStepStatus;
+const { Waiting } = EPartnerCodeChangeStepStatus;
 
 const REMINDER_SELECT = {
   ...CODE_CHANGE_SELECT,
@@ -277,9 +277,8 @@ export class PartnerCodeChangeRemindersService implements OnModuleInit {
     }
     const waitingSince = findWaitingSince(turns, waiting.role) ?? waitingSinceOf(row, waiting.role);
     const sent = row.reminders.filter(({ approverRole }) => approverRole === waiting.role);
-    const ceoStep = steps.find(({ role }) => role === ECompanyRole.Ceo);
     const action = decideCodeChangeReminder({
-      canPassOn: waiting.role === ECompanyRole.ChiefAccountant && ceoStep?.status !== Skipped,
+      canPassOn: waiting.role === ECompanyRole.ChiefAccountant,
       waitingSince,
       remindersSent: sent.length,
       // A reminder from before the step moved away and back starts no count of days.

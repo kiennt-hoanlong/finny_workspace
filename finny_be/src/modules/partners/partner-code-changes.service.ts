@@ -75,6 +75,20 @@ const codeChangeEntry = (
     after,
   });
 
+/**
+ * QT-32 e: the submitter, or whoever approved the step before, approves only when nobody else can
+ * (UC 4.10 4g). The line of such an approval says so, for the report of exceptions.
+ */
+const lastResortMarks = (
+  { submittedById, decisions }: ICodeChangeFacts,
+  approverId: string,
+): TAuditValues => ({
+  ...(approverId === submittedById && { approvedOwnRequest: true }),
+  ...(decisions.some(({ decidedById }) => decidedById === approverId) && {
+    approvedBothSteps: true,
+  }),
+});
+
 /** Who could decide the steps now, and the companies the request page names. */
 export interface IDecidersContext {
   deciders: ICodeChangeDeciders;
@@ -410,8 +424,8 @@ export class PartnerCodeChangesService {
         const rights = findCodeChangeViewerRights(facts, steps, actor.id, deciders, true);
         if (rights.decidableRole !== role) {
           throw permissionError(
-            'Only a holder of the role of the step, at its company, decides it: never the submitter, ' +
-              'never one person both steps',
+            'Only a holder of the role of the step, at its company, decides it; the submitter, or ' +
+              'whoever approved the step before, only when nobody else can',
           );
         }
         const decidedAt = new Date();
@@ -458,7 +472,11 @@ export class PartnerCodeChangesService {
             EAuditAction.Approve,
             row,
             { status: Pending },
-            { status: isDone ? Approved : Pending, role },
+            {
+              status: isDone ? Approved : Pending,
+              role,
+              ...lastResortMarks(facts, actor.id),
+            },
           ),
         );
         if (isDone) {

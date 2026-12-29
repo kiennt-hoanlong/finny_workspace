@@ -77,8 +77,9 @@ export class PartnerCodeChangeViewerResponseDto implements IPartnerCodeChangeVie
     enum: STEP_ROLES,
     nullable: true,
     description:
-      'The step the caller may approve or reject now. Never a step of their own request, never ' +
-      'both steps of one (QT-24.2 d, QT-24.3).',
+      'The step the caller may approve or reject now. The CEO step of their own request, or of ' +
+      'one whose chief accountant step they approved, only when nobody else can decide it ' +
+      '(QT-24.2 d, QT-24.3 e).',
   })
   decidableRole!: TPartnerCodeChangeStepRole | null;
 }

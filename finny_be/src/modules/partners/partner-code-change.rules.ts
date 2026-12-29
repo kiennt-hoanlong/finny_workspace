@@ -15,7 +15,9 @@ import { vietnamDay } from '../../common/jobs/daily-time';
  * What the submitter held when sending is fixed (QT-24.3); who holds the roles now is not. While a
  * request waits, a step therefore follows the current holders: the chief accountant step passes to
  * the CEO step when no chief accountant is left but the submitter (QT-24.2 e), and the CEO step to
- * another company's CEO when the request's company has none left (QT-24.2 b). A decision fixes the
+ * another company's CEO when the request's company has none left (QT-24.2 b). With no other CEO
+ * left anywhere it comes back to whoever approved the step before, then to the submitter, so a
+ * request never waits for nobody while a CEO is active (QT-24.2 d, QT-24.3 e). A decision fixes the
  * step it decides, with the company it was decided at.
  */
 
@@ -101,19 +103,31 @@ const decidedStep = (decision: ICodeChangeDecision): ICodeChangeStepState => ({
   decision,
 });
 
-const holdsRole = (
+/** Each holds the role once at a company (the key of `user_company_roles`), so nobody comes twice. */
+const holderIdsAt = (
   holders: readonly IStepRoleHolder[],
-  userId: string,
   role: TPartnerCodeChangeStepRole,
   companyId: string,
-): boolean =>
-  holders.some(
-    (holder) => holder.userId === userId && holder.role === role && holder.companyId === companyId,
+): string[] =>
+  holders
+    .filter((holder) => holder.role === role && holder.companyId === companyId)
+    .map(({ userId }) => userId);
+
+/**
+ * Who may decide the chief accountant step: never the submitter, whose request passes to the CEO
+ * step when no other chief accountant is left (QT-24.2 e).
+ */
+const findChiefAccountantIds = (
+  facts: ICodeChangeFacts,
+  { holders }: ICodeChangeDeciders,
+): string[] =>
+  holderIdsAt(holders, ChiefAccountant, facts.companyId).filter(
+    (userId) => userId !== facts.submittedById,
   );
 
 const resolveChiefAccountantStep = (
   facts: ICodeChangeFacts,
-  { holders }: ICodeChangeDeciders,
+  deciders: ICodeChangeDeciders,
 ): ICodeChangeStepState => {
   const { companyId } = facts;
   if (facts.submitterRoles.includes(ChiefAccountant)) {
@@ -132,41 +146,48 @@ const resolveChiefAccountantStep = (
       ? stepState(ChiefAccountant, companyId, Skipped, NoOtherHolder)
       : stepState(ChiefAccountant, companyId, Undecided);
   }
-  const someoneElseHolds = holders.some(
-    (holder) =>
-      holder.role === ChiefAccountant &&
-      holder.companyId === companyId &&
-      holder.userId !== facts.submittedById,
-  );
-  return someoneElseHolds
+  return findChiefAccountantIds(facts, deciders).length > 0
     ? stepState(ChiefAccountant, companyId, Waiting)
     : stepState(ChiefAccountant, companyId, Skipped, NoOtherHolder);
 };
 
+/** Whose turn the CEO step is: the CEOs who may decide it, and the company they hold the role at. */
+interface ICeoTurn {
+  companyId: string;
+  userIds: string[];
+}
+
 /**
- * The first company, the request's own first, where an active CEO may decide: not the submitter
- * (QT-24.3), not whoever approved the chief accountant step (QT-24.2 d). With nobody anywhere, the
- * request's company: the step then waits for someone to take the role.
+ * The request's company, then the others in their order (QT-24.2 b), gone through for a CEO who had
+ * no part in the request; when there is none left, for whoever approved the chief accountant step
+ * (QT-24.2 d); at last for the submitter, who decides only when nobody else can (QT-24.3 e, UC 4.10
+ * 4g). While no company has an active CEO the step waits at the request's company, nobody's turn,
+ * until someone takes the role: a request is never approved or rejected by itself.
  */
-const findCeoCompany = (
+const findCeoTurn = (
   facts: ICodeChangeFacts,
   { holders, fallbackCompanyIds }: ICodeChangeDeciders,
-  chiefAccountantApproverId: string | null,
-): string => {
-  const mayDecide = (userId: string): boolean =>
-    userId !== facts.submittedById && userId !== chiefAccountantApproverId;
-  const candidates = [
+): ICeoTurn => {
+  const chiefAccountantApproverId = decisionOn(facts, ChiefAccountant)?.decidedById;
+  const isSubmitter = (userId: string): boolean => userId === facts.submittedById;
+  const companyIds = [
     facts.companyId,
     ...fallbackCompanyIds.filter((companyId) => companyId !== facts.companyId),
   ];
-  return (
-    candidates.find((companyId) =>
-      holders.some(
-        (holder) =>
-          holder.role === Ceo && holder.companyId === companyId && mayDecide(holder.userId),
-      ),
-    ) ?? facts.companyId
-  );
+  const mayDecideInTurn: ((userId: string) => boolean)[] = [
+    (userId) => !isSubmitter(userId) && userId !== chiefAccountantApproverId,
+    (userId) => !isSubmitter(userId),
+    isSubmitter,
+  ];
+  for (const mayDecide of mayDecideInTurn) {
+    for (const companyId of companyIds) {
+      const userIds = holderIdsAt(holders, Ceo, companyId).filter(mayDecide);
+      if (userIds.length > 0) {
+        return { companyId, userIds };
+      }
+    }
+  }
+  return { companyId: facts.companyId, userIds: [] };
 };
 
 const resolveCeoStep = (
@@ -179,18 +200,14 @@ const resolveCeoStep = (
     return decidedStep(decision);
   }
   // QT-24.3 b. A request never goes through with no step at all: when the chief accountant step
-  // does not run either, a CEO other than the submitter decides (Q16 of the FIN-03 plan).
+  // does not run either, the CEO step does (Q16 of the FIN-03 plan, QT-24.3 e).
   if (facts.submitterRoles.includes(Ceo) && chiefAccountantStep.status !== Skipped) {
     return stepState(Ceo, facts.companyId, Skipped, SubmitterHoldsRole);
   }
   if (!facts.isPending) {
     return stepState(Ceo, facts.companyId, Undecided);
   }
-  const companyId = findCeoCompany(
-    facts,
-    deciders,
-    chiefAccountantStep.decision?.decidedById ?? null,
-  );
+  const { companyId } = findCeoTurn(facts, deciders);
   return stepState(Ceo, companyId, chiefAccountantStep.status === Waiting ? Upcoming : Waiting);
 };
 
@@ -208,24 +225,35 @@ export const areCodeChangeStepsDone = (steps: readonly ICodeChangeStepState[]): 
   steps.every(({ status }) => status === Approved || status === Skipped);
 
 /**
- * The step `viewerId` may decide now: the one that waits, by a holder of its role at its company.
- * Never the submitter's (QT-24.3), never a second step by one person (QT-24.2 d, UC 4.10 4d).
+ * Who may decide the step that waits, of `steps` as resolved for the same facts and deciders:
+ * active holders of its role at its company. They alone see "Duyệt" and decide (UC 4.10 4d, 4g),
+ * are told when the step comes up and are reminded while it waits (QT-24.4 a, c). Nobody while no
+ * step waits, or while no company has an active CEO.
  */
+export const findWaitingStepDeciderIds = (
+  facts: ICodeChangeFacts,
+  steps: readonly ICodeChangeStepState[],
+  deciders: ICodeChangeDeciders,
+): string[] => {
+  const waiting = steps.find(({ status }) => status === Waiting);
+  if (!waiting) {
+    return [];
+  }
+  return waiting.role === Ceo
+    ? findCeoTurn(facts, deciders).userIds
+    : findChiefAccountantIds(facts, deciders);
+};
+
+/** The step `viewerId` may decide now, or `null`. */
 const findDecidableRole = (
   facts: ICodeChangeFacts,
   steps: readonly ICodeChangeStepState[],
   viewerId: string,
-  { holders }: ICodeChangeDeciders,
-): TPartnerCodeChangeStepRole | null => {
-  const waiting = steps.find(({ status }) => status === Waiting);
-  if (!waiting || viewerId === facts.submittedById) {
-    return null;
-  }
-  if (steps.some(({ decision }) => decision?.decidedById === viewerId)) {
-    return null;
-  }
-  return holdsRole(holders, viewerId, waiting.role, waiting.companyId) ? waiting.role : null;
-};
+  deciders: ICodeChangeDeciders,
+): TPartnerCodeChangeStepRole | null =>
+  findWaitingStepDeciderIds(facts, steps, deciders).includes(viewerId)
+    ? (steps.find(({ status }) => status === Waiting)?.role ?? null)
+    : null;
 
 /**
  * What `viewerId` may do with the request now. Nothing while its company is inactive: every write
@@ -245,46 +273,13 @@ export const findCodeChangeViewerRights = (
   };
 };
 
-/**
- * Who may decide the step that waits: every active holder of its role at its company, but the
- * submitter (QT-24.3) and whoever decided the other step (QT-24.2 d). They are told when the step
- * comes up and reminded while it waits (QT-24.4 a, c).
- */
-export const findWaitingStepDeciderIds = (
-  facts: ICodeChangeFacts,
-  steps: readonly ICodeChangeStepState[],
-  { holders }: ICodeChangeDeciders,
-): string[] => {
-  const waiting = steps.find(({ status }) => status === Waiting);
-  if (!waiting) {
-    return [];
-  }
-  const decided = new Set(
-    steps.flatMap(({ decision }) => (decision ? [decision.decidedById] : [])),
-  );
-  return [
-    ...new Set(
-      holders
-        .filter(
-          ({ userId, role, companyId }) =>
-            role === waiting.role &&
-            companyId === waiting.companyId &&
-            userId !== facts.submittedById &&
-            !decided.has(userId),
-        )
-        .map(({ userId }) => userId),
-    ),
-  ];
-};
-
 /** QT-24.2 e: the chief accountant step passes on once reminded this often, in vain. */
 export const CODE_CHANGE_REMINDERS_BEFORE_PASSING_ON = 2;
 
 export interface ICodeChangeReminderInput {
   /**
-   * The step passes to the next one after reminders nobody answered: the chief accountant step,
-   * when a CEO step follows it. With the CEO step skipped (the submitter holds the role) there is
-   * nobody to pass it to, and the reminders go on.
+   * The step passes to the next one after reminders nobody answered: the chief accountant step
+   * does, whoever sent the request (QT-24.3 e). The CEO step has none after it: its reminders go on.
    */
   canPassOn: boolean;
   /** When the step came up: the request sent, the step before decided, or passed on. */
@@ -338,7 +333,7 @@ export interface ICodeChangeTurn {
  * - `TOLD`: the same step, or none waits.
  * - `MOVED`: the step moved by itself, because who holds its role changed: the chief accountant
  *   step to the CEO step once no chief accountant is left but the submitter (QT-24.2 e), the CEO
- *   step to another company once its own has no CEO left (QT-24.2 b, UC 4.10 5c), or back when a
+ *   step to another company once its own has no CEO left (QT-24.2 b, UC 4.10 5c, 4g), or back when a
  *   holder is active again. Its deciders are told, and the move logged, once (QT-24.4 c).
  * - `KEEP`: the turn is kept without telling anybody. A request sent before Finny kept turns, or a
  *   step that a decision or a pass-on brought up in a backend that did not keep them: whoever made

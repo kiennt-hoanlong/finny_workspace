@@ -205,6 +205,30 @@ describe('PartnerCodeChangePage', () => {
     expect(withdrawals).toEqual([]);
   });
 
+  it('offers its sender the last step too when nobody else can decide it (UC 4.10 4g)', async () => {
+    const approvals = watchCommand('/partner-code-changes/pcc-1/approve');
+    answerChange({
+      ...partnerCodeChangeFixture,
+      viewer: { canWithdraw: true, decidableRole: ECompanyRole.Ceo },
+    });
+    renderAt('pcc-1');
+
+    const decision = await screen.findByRole('region', { name: 'Duyệt bước Tổng giám đốc' });
+    expect(
+      within(decision).getByText('Bạn duyệt với vai trò Tổng giám đốc Hoàn Long'),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^Rút/ })).toBeInTheDocument();
+    // Their one approval changes the code, not the sending of the request.
+    expect(getStatus()).toHaveTextContent('Chờ duyệt');
+    await userEvent.click(within(decision).getByRole('button', { name: 'Duyệt' }));
+
+    await waitFor(() => expect(getStatus()).toHaveTextContent('Đã duyệt'));
+    expect(approvals).toEqual([{ role: ECompanyRole.Ceo }]);
+    expect(
+      screen.queryByRole('region', { name: 'Duyệt bước Tổng giám đốc' }),
+    ).not.toBeInTheDocument();
+  });
+
   it('says so when someone decided the request before the withdrawal', async () => {
     renderAt('pcc-1');
     await userEvent.click(await screen.findByRole('button', { name: 'Rút yêu cầu' }));
