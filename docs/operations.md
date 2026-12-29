@@ -122,6 +122,34 @@ WHERE u."isEmergencyLocked" <> (
 
 Mở `psql` trên máy chủ bằng `docker compose -p finny-infra-<env> -f infra/docker-compose.yml --env-file .env exec postgres psql -U finny -d finny`, rồi dán câu lệnh.
 
+### Sau khi quay về bản backend trước `20261229040000_fin13_line_employee_name_log` rồi lên lại
+
+Cột `journal_entry_lines.employeeNameLogSeq` cho biết nhân viên trên dòng bút toán mang họ tên nào lúc ghi sổ (FIN-01 QT-21 l). Bản backend trước migration này không ghi cột đó: bút toán ghi sổ trong lúc nó chạy, của người đã từng đổi tên trước đó, sẽ hiện họ tên đầu tiên của người ấy. Sau khi bản mới chạy lại, chạy câu lệnh dưới đây một lần trong `psql` (cách mở ở mục trên). Đây là câu của chính migration: chỉ điền dòng còn trống, chạy nhiều lần cũng không sao. Đo trên 540.000 dòng, 5.000 nhân viên: khoảng 1,5 giây.
+
+```sql
+UPDATE "journal_entry_lines" AS l
+SET "employeeNameLogSeq" = renamed."seq"
+FROM (
+  SELECT posted."id", max(a."seq") AS "seq"
+  FROM "journal_entry_lines" AS posted
+  JOIN "journal_entries" AS e ON e."id" = posted."journalEntryId" AND e."postedAt" IS NOT NULL
+  JOIN "audit_logs" AS a
+    ON a."objectType" = 'EMPLOYEE'
+   AND a."objectId" = posted."employeeId"
+   AND a."action" = 'UPDATE'
+   AND a."before" ? 'fullName'
+   -- An amendment moves `postedAt`: the first posting is on the first revision.
+   AND a."occurredAt" <= COALESCE(
+     (SELECT min(r."previousPostedAt") FROM "journal_entry_revisions" AS r
+      WHERE r."journalEntryId" = e."id"),
+     e."postedAt"
+   )
+  GROUP BY posted."id"
+) AS renamed
+WHERE l."id" = renamed."id"
+  AND l."employeeNameLogSeq" IS NULL;
+```
+
 ### Migration nạp sẵn của FIN-02
 
 Migration nạp sẵn của FIN-02 (chỉ tiêu báo cáo, dòng gắn, dòng nối: `20261223090100`, `20261223090200`) nối dữ liệu với tài khoản dùng chung theo số hiệu. Database không còn tài khoản đó thì dòng bị bỏ qua, migration vẫn chạy xong. `prisma migrate deploy` không in dòng nào bị bỏ qua; Postgres ghi mức `WARNING` vào log máy chủ. Sau lần deploy có hai migration này, xem log rồi thêm tay các dòng thiếu ở màn Chỉ tiêu báo cáo và Nối lưu chuyển tiền:
@@ -311,7 +339,7 @@ Danh mục nạp sẵn (loại chứng từ, tài khoản...) do migration ghi v
 
 Chạy thừa không hại gì: lệnh chỉ đổi dòng còn mang giá trị cũ, dòng nào đúng rồi thì để yên. Người dùng vẫn dùng Finny bình thường trong lúc lệnh chạy; ai đang mở biểu mẫu sửa dòng gắn, nghiệp vụ mẫu hoặc dòng tra mà lệnh vừa đổi thì bấm Lưu sẽ nhận câu dữ liệu đã đổi, phải tải lại.
 
-**Lệnh làm gì:** bảy bước, theo thứ tự.
+**Lệnh làm gì:** chín bước, theo thứ tự.
 
 | Bước | Đổi gì (trên database chưa ai sửa) |
 | --- | --- |
@@ -322,6 +350,8 @@ Chạy thừa không hại gì: lệnh chỉ đổi dòng còn mang giá trị c
 | `sample-entries-23-12` | nghiệp vụ mẫu dùng 1111, 1121, 3341: 29 dòng |
 | `cash-flow-mappings-23-12` | thêm dòng nối chỉ tiêu lưu chuyển tiền: 11 dòng |
 | `misa-lookup-23-12` | tài khoản Finny của bảng tra tài khoản MISA cũ: 7 dòng (lần chạy thử đầu tiên chỉ báo 5, xem bước 2) |
+| `linked-employee-names` | hồ sơ nhân viên đã nối tài khoản mà còn họ tên cũ thì lấy họ tên của tài khoản (TASK-1419). Số dòng tùy dữ liệu; chứng từ đã ghi giữ họ tên cũ |
+| `hr-department-flag` | Bộ phận Nhân sự của Hoàn Long mang dấu Là Bộ phận Nhân sự: 0 hoặc 1 dòng |
 
 Bản có ba cột mới của tài khoản (US-13) lên mà chưa chạy lệnh thì màn Chỉ tiêu báo cáo chưa cho chọn Ngắn hạn, Dài hạn và cách lấy số từng tài khoản chi tiết. Chạy lệnh ngay sau khi deploy.
 

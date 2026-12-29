@@ -220,6 +220,15 @@ Coverage của phần sửa sai sót khi code trong TASK-1360 (H41 đến H46, E
 | H55 | TASK-1424. Mục 6 dòng 19 f, g (MSG-CHUNG-37) | Thêm người dùng hợp lệ, bấm Lưu. Kiểm: test frontend, app thật | Hiện hộp kết quả (H61), không hỏi rời đi | PASS |
 | H56 | TASK-1424. Mục 6 dòng 17, 19 g | Sửa người dùng, Lưu khi máy chủ trả lời chậm, bấm Hủy, Vẫn rời đi, mở lại Sửa và gõ tiếp; lúc đó lần lưu đầu mới xong. Kiểm: test frontend | Câu đã lưu hiện ở trang chi tiết; biểu mẫu mở sau không bị đóng | PASS |
 | H57 | TASK-1424. Mục 6 dòng 7 | Mở Sửa người dùng; trong lúc gõ, tài khoản được đọc lại vì đã có bản lưu mới hơn (của người khác, hoặc của lần lưu chậm ở H56); bấm Lưu. Kiểm: test frontend | Yêu cầu lưu mang phiên bản của lúc mở biểu mẫu, nên máy chủ từ chối như E03, không ghi đè bản mới | PASS |
+| H63 | TASK-1419. FIN-01 QT-21 l, Bảng 4.4 dòng 2 (đặc tả v0.5.0) | QT đổi họ tên của người có hồ sơ nối tài khoản ở hai pháp nhân, một hồ sơ đã nghỉ việc; người đó là trưởng phòng. Kiểm: e2e, test frontend | Mọi hồ sơ đang nối, Trưởng phòng và ô chọn người hiện họ tên mới mà không phải tải lại trang; hồ sơ của người khác không đổi; mỗi hồ sơ có một dòng Lịch sử thay đổi | PASS |
+| H64 | TASK-1419. FIN-01 QT-21 l, Bảng 4.4 dòng 2 (đặc tả v0.5.0) | Ghi sổ một bút toán, đổi tên, ghi bút toán thứ hai, đổi tên lần nữa, ghi bút toán thứ ba; có một bút toán nháp. Kiểm: e2e | Trang bút toán và sổ chi tiết: mỗi bút toán giữ họ tên lúc ghi sổ. Bút toán nháp hiện họ tên hiện tại, ghi sổ xong thì giữ họ tên lúc đó | PASS |
+| H65 | TASK-1419 | Hồ sơ đã lệch họ tên từ trước; chạy thử rồi chạy ghi lệnh cập nhật dữ liệu, bước `linked-employee-names`. Kiểm: e2e | Chạy thử chỉ liệt kê; chạy ghi thì hồ sơ lấy họ tên của tài khoản, có dòng nhật ký ghi người chạy; chứng từ đã ghi giữ họ tên cũ; chạy lại không đổi gì | PASS |
+| E51 | TASK-1419 | Sửa bút toán đã ghi sau khi đổi tên: giữ nhân viên cũ, đổi sang người khác, rồi đổi lại. Kiểm: e2e | Giữ nhân viên thì giữ họ tên lúc ghi; nhân viên vừa đặt vào thì lấy họ tên lúc sửa; bản cũ trong lịch sử bút toán giữ họ tên của nó | PASS |
+| E52 | TASK-1419 | Đảo bút toán sau khi đổi tên. Kiểm: e2e | Bút toán đảo mang họ tên lúc ghi nó; bút toán gốc không đổi | PASS |
+| E53 | TASK-1419 | Bút toán ghi trước khi nâng cấp, có cái đã sửa sau lần đổi tên cuối. Kiểm: e2e, chạy câu lệnh của migration | Hiện họ tên lúc ghi lần đầu; chạy lại không đổi dòng nào | PASS |
+| E54 | TASK-1419 | Nhân sự nối hồ sơ với tài khoản đúng lúc QT đổi tên tài khoản đó, cả hai thứ tự. Kiểm: e2e | Hai việc đều xong, hồ sơ mang họ tên mới | PASS |
+| E55 | TASK-1419 | Lưu mà không đổi họ tên; lưu bị từ chối vì người khác đã sửa. Kiểm: e2e | Hồ sơ không đổi, không có dòng nhật ký của hồ sơ | PASS |
+| E56 | TASK-1419 | Bảng lương nhập từ tệp: ghi sổ, đổi tên, rồi hủy. Kiểm: e2e | Danh sách, bút toán và bản lưu khi hủy giữ họ tên lúc ghi; bản nháp của lần nhập sau hiện họ tên hiện tại | PASS |
 | E41 | TASK-1360. Ô Xem đổi giữa phiên (L-001) | TGĐ-M đang mở danh sách hẹp; quản trị viên tại Hoàn Long bật ô Xem FIN-01 cho vai trò Người lập phiếu; TGĐ-M đọc lại danh sách bằng phiên đang mở; ô đó bị tắt lại; TGĐ-M đọc lại lần nữa. Kiểm: e2e | Lần đọc sau khi bật trả danh sách đầy đủ của Mindra (có QC, N); lần đọc sau khi tắt trả lại danh sách hẹp, không 403; không lần nào có dòng Bị từ chối | PASS |
 | E42 | TASK-1360. QT-10a f "từ bất kỳ pháp nhân đang làm việc nào" | Tổng giám đốc Hoàn Long giữ thêm Người lập phiếu ở công ty X đang ngừng hoạt động và đang làm việc ở X; mở danh sách, mở trang của A1. Kiểm: e2e | Danh sách hẹp hiện như H41; trang chi tiết của A1 mở được và có nút Khóa khẩn | PASS |
 | E43 | TASK-1360. Bảng 3.8 chia trang 50 dòng | Có đúng 50 tài khoản quản trị, rồi 51; ngoài ra có hơn 50 người dùng thường. TGĐ-M mở danh sách, sang trang 2. Kiểm: e2e | 50: một trang, tổng 50; 51: trang đầu 50 dòng, tổng 51, trang 2 có 1 dòng; tổng số và số trang không tính người dùng thường | PASS |
@@ -274,6 +283,8 @@ TASK-1358, chạy 2026-12-25:
 - artifacts/R33-buoc-1-khung-loi.png: R33, khung lỗi có nút Tải lại.
 
 ## Ghi chú kết quả
+
+TASK-1419, chạy 2026-12-29: H63 đến H65, E51 đến E56, 9 PASS. Kiểm bằng unit test, e2e với cơ sở dữ liệu thật và test frontend. Họ tên lúc ghi lấy từ nhật ký truy cập, lưu 10 năm (QT-49): dòng đổi tên hết hạn bị xóa thì chứng từ ghi trước lần đổi đó hiện họ tên kế tiếp.
 
 TASK-1409, chạy 2026-12-28: H59, H60, 2 PASS. Kiểm bằng e2e với cơ sở dữ liệu thật và test frontend; hộp khóa của H59 đã xem trên ứng dụng thật.
 
