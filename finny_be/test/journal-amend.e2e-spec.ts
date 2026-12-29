@@ -6,6 +6,7 @@ import {
   ECashFlowClassification,
   ECashFlowDirection,
   ECashFlowIndicatorSource,
+  EDocumentNumberSource,
   EJournalAttachmentPurpose,
   EJournalBlockerCode,
   EJournalEntryAction,
@@ -52,6 +53,7 @@ import {
   postedJournalEntrySchema,
   savedJournalEntrySchema,
 } from './support/journal-schemas';
+import { holdRows } from './support/overlap';
 import { addHolder, readNotices } from './support/reconciliation';
 import { fieldsRejectedSchema, mentionsSchema } from './support/schemas';
 
@@ -71,13 +73,23 @@ const amendCheckSchema = z.strictObject({
   reverse: checkItemSchema,
   amendPostingDateRange: dayRangeSchema.nullable(),
   reversalPostingDateRange: dayRangeSchema.nullable(),
+  // For a page opened before v0.4.0.
+  reversalDescription: z.literal(''),
 });
 const amendedSchema = z.strictObject({
   entry: journalEntryDetailSchema,
   revisionNo: z.number().int().positive(),
   notices: postedJournalEntrySchema.shape.notices,
 });
-const reversedSchema = z.strictObject({ entry: journalEntrySchema });
+const reversedSchema = z.strictObject({
+  entry: journalEntrySchema,
+  // For a page opened before v0.4.0.
+  postResult: z.strictObject({
+    posted: z.literal(true),
+    code: z.null(),
+    issues: z.array(z.never()),
+  }),
+});
 const revisionSchema = z.strictObject({
   revisionNo: z.number().int().positive(),
   kind: z.enum(EJournalRevisionKind),
@@ -214,22 +226,28 @@ describe('Journal entries: corrections after posting (e2e)', () => {
       data: { fsIssuedOn: toDateColumn('2028-03-20') },
     });
 
-  /** January of the fiscal year after the one of the books. */
-  const openNextYear = async () => {
-    const [startDate, endDate] = [toDateColumn('2028-01-01'), toDateColumn('2028-12-31')];
-    const year = await app.prisma.fiscalYear.create({
-      data: { companyId: books.company.id, year: 2028, startDate, endDate },
+  /** Another fiscal year than the one of the books, with one period of it open. */
+  const openYear = async (year: number, period: { number: number; from: string; to: string }) => {
+    const { company } = books;
+    const { id: fiscalYearId } = await app.prisma.fiscalYear.create({
+      data: {
+        companyId: company.id,
+        year,
+        startDate: toDateColumn(`${year}-01-01`),
+        endDate: toDateColumn(`${year}-12-31`),
+      },
     });
     await app.prisma.accountingPeriod.create({
       data: {
-        companyId: books.company.id,
-        fiscalYearId: year.id,
-        number: 1,
-        startDate,
-        endDate: toDateColumn('2028-01-31'),
+        companyId: company.id,
+        fiscalYearId,
+        number: period.number,
+        startDate: toDateColumn(period.from),
+        endDate: toDateColumn(period.to),
       },
     });
   };
+  const openNextYear = () => openYear(2028, { number: 1, from: '2028-01-01', to: '2028-01-31' });
 
   /** The refusal of UC 4.5 4b when `corrector` made the last change of `id` (MSG-CHUNG-03). */
   const changedByCorrector = (id: string) => readChangeByCaller(app, id);
@@ -276,6 +294,7 @@ describe('Journal entries: corrections after posting (e2e)', () => {
         amendPostingDateRange: { from: '2027-01-01', to: '2027-02-28' },
         // No earlier than the entry it turns around (1k).
         reversalPostingDateRange: { from: '2027-01-12', to: '2027-02-28' },
+        reversalDescription: '',
       });
     });
 
@@ -352,6 +371,20 @@ describe('Journal entries: corrections after posting (e2e)', () => {
         });
       });
       expect(await app.prisma.journalEntryRevision.count()).toBe(0);
+    });
+
+    it('says one reason when there are several: the locked period first (UC 4.5)', async () => {
+      const entry = await postEntry(consultingLines(books));
+      await issueStatements();
+      await lockPeriods([books.january.id]);
+
+      const cancelled = await g3.cancel(entry.id, { version: entry.version, reason: 'Trùng' });
+
+      expect(cancelled.status).toBe(409);
+      const { details } = issuesRefusalSchema.parse(cancelled.body);
+      expect(details.map(({ code }) => code)).toEqual([EJournalBlockerCode.PeriodLocked]);
+      const check = amendCheckSchema.parse((await g3.check(entry.id)).data);
+      expect([check.amend.blockers, check.cancel.blockers]).toEqual([details, details]);
     });
 
     it('says HAS_SOURCE_DOCUMENT: such an entry is corrected on its voucher (QT-21 i, QT-26 c)', async () => {
@@ -810,7 +843,54 @@ describe('Journal entries: corrections after posting (e2e)', () => {
       ]);
     });
 
-    it('saves nothing when it cannot be posted, and gives no number away (UC 4.5 step 2)', async () => {
+    it('refuses a key already used to reverse another entry', async () => {
+      const [first, second] = [
+        await postEntry(paymentLines(books)),
+        await postEntry(consultingLines(books)),
+      ];
+      const [basis, other] = [
+        await storeEvidence(app, books.company.id, corrector.userId),
+        await storeEvidence(app, books.company.id, corrector.userId),
+      ];
+      const key = randomUUID();
+      expect((await g3.reverse(first.id, reversalOf(first, basis.id), key)).status).toBe(201);
+
+      const refused = await g3.reverse(second.id, reversalOf(second, other.id), key);
+
+      expect([refused.status, refused.code]).toEqual([400, EApiErrorCode.ValidationFailed]);
+      const kept = journalEntryDetailSchema.parse((await api.read(second.id)).data);
+      expect(kept.status).toBe(EJournalEntryStatus.Posted);
+    });
+
+    it('takes its numbers back when it fails at its last step (UC 4.5 5a)', async () => {
+      const entry = await postEntry(paymentLines(books));
+      const basis = await storeEvidence(app, books.company.id, corrector.userId);
+      const key = randomUUID();
+      // The log is written last, once the reversal has its numbers: it waits here, then gives up.
+      const letGo = await holdRows(
+        app,
+        (tx) => tx.$queryRaw`SELECT "id" FROM "audit_log_head" FOR UPDATE`,
+      );
+
+      const failed = await g3.reverse(entry.id, reversalOf(entry, basis.id), key);
+
+      await letGo();
+      expect([failed.status, failed.code]).toEqual([409, EApiErrorCode.LedgerBusy]);
+      expect(await app.prisma.journalEntry.count()).toBe(1);
+      expect(await app.prisma.journalEntryAttachment.count()).toBe(0);
+      const original = journalEntryDetailSchema.parse((await api.read(entry.id)).data);
+      expect(original).toMatchObject({ status: EJournalEntryStatus.Posted, version: 1 });
+
+      // "Hãy thử lại": the box still open sends the same request with the same key.
+      const again = await g3.reverse(entry.id, reversalOf(entry, basis.id), key);
+      expect(again.status).toBe(201);
+      expect(reversedSchema.parse(again.data).entry).toMatchObject({
+        entryNumber: 'BT-2027-00002',
+        documentNumber: 'PKT-2027-00002',
+      });
+    });
+
+    it('saves nothing when it cannot be posted (UC 4.5 step 2)', async () => {
       const entry = await postEntry(paymentLines(books));
       const basis = await storeEvidence(app, books.company.id, corrector.userId);
       await setChiefAccountant(null);
@@ -942,6 +1022,45 @@ describe('Journal entries: corrections after posting (e2e)', () => {
       expect(reversedSchema.parse(longest.data).entry.reversalBasis).toHaveLength(1000);
     });
 
+    it('takes the number typed where the system gives none, up to 31/12/2026 (M-19)', async () => {
+      await openYear(2026, { number: 12, from: '2026-12-01', to: '2026-12-31' });
+      const entry = await postEntry(consultingLines(books), {
+        postingDate: '2026-12-10',
+        documentDate: '2026-12-10',
+        documentNumberSource: EDocumentNumberSource.Manual,
+        documentNumber: 'PKT-12-01',
+      });
+      const basis = await storeEvidence(app, books.company.id, corrector.userId);
+      const send = (over: object) =>
+        g3.reverse(entry.id, reversalOf(entry, basis.id, { postingDate: '2026-12-31', ...over }));
+
+      // Every box left empty is told at once.
+      const empty = await send({ documentNumber: ' ', reversalBasis: '', basisFileIds: [] });
+      expect(empty.status).toBe(400);
+      expect(fieldsRejectedSchema.parse(empty.body).fieldErrors).toEqual(
+        ['documentNumber', 'reversalBasis', 'basisFileIds'].map((field) => ({
+          field,
+          code: EApiErrorCode.FieldRequired,
+          mentions: [],
+        })),
+      );
+      const repeated = await send({ documentNumber: 'PKT-12-01' });
+      expect(repeated.status).toBe(422);
+      expect(issuesRefusalSchema.parse(repeated.body)).toMatchObject({
+        code: EApiErrorCode.JournalEntryPostBlocked,
+        details: [{ code: EJournalIssueCode.DocumentNumberDuplicate, field: 'documentNumber' }],
+      });
+      expect(await app.prisma.journalEntry.count()).toBe(1);
+
+      const reply = await send({ documentNumber: 'PKT-12-02' });
+      expect(reply.status).toBe(201);
+      expect(reversedSchema.parse(reply.data).entry).toMatchObject({
+        entryNumber: 'BT-2026-00002',
+        documentNumber: 'PKT-12-02',
+        documentNumberSource: EDocumentNumberSource.Manual,
+      });
+    });
+
     it('refuses at its field a date before the entry, of another year or of a locked period', async () => {
       const entry = await postEntry(consultingLines(books));
       await openNextYear();
@@ -994,17 +1113,25 @@ describe('Journal entries: corrections after posting (e2e)', () => {
   });
 
   describe('an entry someone changed since the page read it (UC 4.5 4b)', () => {
-    it('names who, by which role and when, before anything else that would refuse', async () => {
+    it.each([
+      ['amended', 'amend'],
+      ['cancelled', 'cancel'],
+    ])('names who %s it, by which role and when, before any other reason', async (_done, route) => {
       const entry = await postEntry(consultingLines(books));
       const other = await registerClerk(app, books.company, CompanyRole.ACCOUNTANT, [AmendPosted]);
-      // The other role they hold gives no right to cancel: it is not the one named.
+      // The other role they hold gives no right to correct: it is not the one named.
       await grantRole(app, other.userId, books.company.id, CompanyRole.REPORT_VIEWER);
-      const cancelled = await app.api.post(`/journal-entries/${entry.id}/cancel`, {
+      const amended = amendedOf(entry, consultingLines(books), { description: 'Đổi' });
+      const changed = await app.api.post(`/journal-entries/${entry.id}/${route}`, {
         token: other.token,
         companyId: other.companyId,
-        body: { version: entry.version, reason: 'Nhập trùng' },
+        body: {
+          version: entry.version,
+          reason: 'Nhập trùng',
+          ...(route === 'amend' ? { entry: amended } : {}),
+        },
       });
-      expect(cancelled.status).toBe(200);
+      expect(changed.status).toBe(200);
 
       const replies = [
         await g3.check(entry.id, entry.version),

@@ -52,45 +52,45 @@ const facts = (over: Partial<IAmendFacts> = {}): IAmendFacts => ({
 
 describe('journal amend rules (QT-21, QT-24.1, QT-25, QT-63)', () => {
   describe('findAmendBlockers', () => {
-    it('gives only the status and the kind when the entry is not a posted normal one', () => {
-      expect(
-        findAmendBlockers(
-          facts({
-            status: EJournalEntryStatus.Cancelled,
-            kind: EJournalEntryKind.Reversal,
-            period: periodOf(1, false),
-          }),
-        ),
-      ).toEqual([
-        { code: EJournalBlockerCode.StatusNotPosted, severity: ERROR },
-        { code: EJournalBlockerCode.KindNotNormal, severity: ERROR },
-      ]);
-    });
-
-    it('gives every other reason at once, the period as YYYY-MM (chốt 6a A4)', () => {
+    it('gives one reason, the first in the order of UC 4.5 (1b, then 1c)', () => {
       const issued = { ...year, statementsIssuedOn: '2028-03-01' };
-      expect(
-        findAmendBlockers(
-          facts({
-            period: { ...periodOf(1, false), fiscalYear: issued },
-            // Left from before v0.4.0: it can only be deleted, so it stands in nobody's way here.
-            pendingReversalId: 'r-1',
-            hasSourceDocument: true,
-          }),
-        ),
-      ).toEqual([
-        { code: EJournalBlockerCode.PeriodLocked, severity: ERROR, params: { period: '2027-01' } },
-        {
-          code: EJournalBlockerCode.FinancialStatementsIssued,
-          severity: ERROR,
-          params: { fiscalYear: 2027 },
-        },
-        { code: EJournalBlockerCode.HasSourceDocument, severity: ERROR },
+      const everything = facts({
+        status: EJournalEntryStatus.Cancelled,
+        kind: EJournalEntryKind.Reversal,
+        period: { ...periodOf(1, false), fiscalYear: issued },
+        hasSourceDocument: true,
+      });
+      const posted = { ...everything, status: EJournalEntryStatus.Posted };
+      const normal = { ...posted, kind: EJournalEntryKind.Normal };
+      const unlocked = { ...normal, period: { ...january, fiscalYear: issued } };
+      const notIssued = { ...unlocked, period: january };
+
+      expect([everything, posted, normal, unlocked, notIssued].map(findAmendBlockers)).toEqual([
+        [{ code: EJournalBlockerCode.StatusNotPosted, severity: ERROR }],
+        [{ code: EJournalBlockerCode.KindNotNormal, severity: ERROR }],
+        // The period as YYYY-MM (chốt 6a A4).
+        [
+          {
+            code: EJournalBlockerCode.PeriodLocked,
+            severity: ERROR,
+            params: { period: '2027-01' },
+          },
+        ],
+        [
+          {
+            code: EJournalBlockerCode.FinancialStatementsIssued,
+            severity: ERROR,
+            params: { fiscalYear: 2027 },
+          },
+        ],
+        [{ code: EJournalBlockerCode.HasSourceDocument, severity: ERROR }],
       ]);
     });
 
     it('lets an open posted entry be amended', () => {
       expect(findAmendBlockers(facts())).toEqual([]);
+      // Left from before v0.4.0: it can only be deleted, so it stands in nobody's way here.
+      expect(findAmendBlockers(facts({ pendingReversalId: 'r-1' }))).toEqual([]);
     });
   });
 
@@ -99,8 +99,9 @@ describe('journal amend rules (QT-21, QT-24.1, QT-25, QT-63)', () => {
       expect(findReverseBlockers(facts({ period: periodOf(1, false) }))).toEqual([]);
     });
 
-    it('leads to the reversal left as a draft before they were posted at once', () => {
-      expect(findReverseBlockers(facts({ pendingReversalId: 'r-1' }))).toEqual([
+    it('leads to the reversal left as a draft before they were posted at once, and to no more', () => {
+      const pending = facts({ pendingReversalId: 'r-1', hasSourceDocument: true });
+      expect(findReverseBlockers(pending)).toEqual([
         {
           code: EJournalBlockerCode.PendingReversalDraft,
           severity: ERROR,

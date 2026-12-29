@@ -410,3 +410,6 @@ export type { IUploadedStoredFile as IUploadedJournalFile } from './stored-file'
 /** The name of the file part in the multipart body of the upload. */
 export const JOURNAL_ATTACHMENT_FILE_FIELD = 'file';
 export const JOURNAL_ATTACHMENT_MAX_BYTES = 20 * 1024 * 1024;
+
+/** The most files one request attaches, or names as the basis of a reversal. */
+export const JOURNAL_FILES_PER_REQUEST_MAX = 20;

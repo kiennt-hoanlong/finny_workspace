@@ -203,8 +203,19 @@ describe('AmendEntryForm', () => {
       { status: 500, body: { code: EApiErrorCode.Internal } },
       'Sửa bút toán không thành công, dữ liệu chưa thay đổi. Hãy thử lại',
     ],
-  ])('says once that %s, and keeps what was typed', async (_case, { status, body }, text) => {
-    answerAmend(status, body);
+    [
+      'the log could not be written (FIN-21 E1)',
+      { status: 500, body: { code: EApiErrorCode.AuditLogWriteFailed } },
+      'Không ghi được nhật ký nên thao tác chưa được thực hiện. Hãy thử lại',
+    ],
+    [
+      'the connection was lost (MSG-CHUNG-34)',
+      null,
+      'Không kết nối được tới Finny. Dữ liệu chưa được lưu. Hãy kiểm tra mạng rồi bấm Lưu lại',
+    ],
+  ])('says once that %s, and keeps what was typed', async (_case, refusal, text) => {
+    if (refusal) answerAmend(refusal.status, refusal.body);
+    else server.use(http.post(AMEND_URL, () => HttpResponse.error()));
     renderForm();
 
     await saveWithReason();

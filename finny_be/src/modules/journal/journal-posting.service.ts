@@ -255,7 +255,6 @@ export class JournalPostingService {
             originalNumber: original.entryNumber,
             reversalNumber: numbers.entryNumber,
             postingDate: entry.postingDate,
-            authorId: entry.createdById,
             posterId: actor.actorId,
             at: actor.at,
           });

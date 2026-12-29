@@ -777,7 +777,7 @@ describe('Journal entries: drafts (e2e)', () => {
   });
 
   describe('permissions (column "Quyền" of the catalogue)', () => {
-    it('refuses whoever lacks the cell, and opens 1.4 and 1.6 to Tạo, Sửa or Sửa hủy', async () => {
+    it('refuses whoever lacks the cell; 1.4 opens to Tạo, Sửa or Sửa hủy, 1.6 to Ghi sổ too', async () => {
       const draft = await createDraft();
       const viewer = journalApi(
         app.api,
@@ -786,6 +786,10 @@ describe('Journal entries: drafts (e2e)', () => {
       const editor = journalApi(
         app.api,
         await registerClerk(app, books.company, CompanyRole.MANAGER, [View, Update]),
+      );
+      const poster = journalApi(
+        app.api,
+        await registerClerk(app, books.company, CompanyRole.CASHIER, [View, Post]),
       );
       const body = entryOf(books, consultingLines(books));
 
@@ -799,6 +803,10 @@ describe('Journal entries: drafts (e2e)', () => {
       expect((await editor.validate(body)).status).toBe(200);
       expect((await editor.nextNumber(books.voucherType.id, '2027-01-12')).status).toBe(200);
       expect((await editor.create(body)).status).toBe(403);
+
+      // Whoever posts may reverse: the dialog asks for the number of the reversal.
+      expect((await poster.nextNumber(books.voucherType.id, '2027-01-12')).status).toBe(200);
+      expect((await poster.validate(body)).status).toBe(403);
     });
 
     it('refuses "Lưu và ghi sổ" without Ghi sổ before saving anything', async () => {

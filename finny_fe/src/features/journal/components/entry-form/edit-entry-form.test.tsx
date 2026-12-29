@@ -3,6 +3,8 @@ import {
   EApiErrorCode,
   EAuditModule,
   ECompanyRole,
+  EJournalEntryAction,
+  EJournalEntryKind,
   EJournalIssueCode,
   EJournalIssueSeverity,
   EPermissionAction,
@@ -271,6 +273,21 @@ describe('EditEntryForm', () => {
       ),
     ).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Mở bút toán' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Lưu nháp' })).not.toBeInTheDocument();
+  });
+
+  it('says what is left to do with a reversal kept as a draft from before v0.4.0', async () => {
+    renderDraft({
+      ...journalEntryDetailFixture,
+      kind: EJournalEntryKind.Reversal,
+      allowedActions: [EJournalEntryAction.DeleteDraft],
+    });
+
+    expect(
+      await screen.findByText(
+        'Đây là bút toán đảo Nháp lập từ trước, chỉ xem và xóa được. Mở bút toán để xóa rồi ghi đảo lại bút toán gốc.',
+      ),
+    ).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Lưu nháp' })).not.toBeInTheDocument();
   });
 });

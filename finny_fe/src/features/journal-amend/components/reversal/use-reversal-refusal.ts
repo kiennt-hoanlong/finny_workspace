@@ -1,12 +1,14 @@
 import { EApiErrorCode, JOURNAL_REVERSAL_BASIS_MAX_LENGTH } from '@finny/shared';
 import { useTranslation } from 'react-i18next';
 
-import { readJournalIssues, useJournalIssueText } from '@/features/journal';
-import { hasErrorCode, pickDrawnFieldErrors } from '@/lib';
+import { readJournalIssues } from '@/features/journal';
+import { pickDrawnFieldErrors } from '@/lib';
 import { formatVnNumber } from '@mindra-ui';
 
-import { formatCorrectionBlocker } from '../correction-blocker-text';
 import { useCorrectionErrorText } from '../use-correction-error-text';
+import { useCorrectionIssueText } from '../use-correction-issue-text';
+
+import type { IReverseJournalEntryInput } from '@finny/shared';
 
 import type { TDrawnFieldErrors } from '@/lib';
 
@@ -30,41 +32,45 @@ const DRAWN_FIELD_ERRORS: TDrawnFieldErrors<TReversalField> = {
   documentNumber: { [EApiErrorCode.FieldRequired]: 'journalAmend:reverse.documentNumberRequired' },
 };
 
-interface IReversalContext {
-  /** Of the original. */
-  entryNumber: string;
-  /** The one that was sent, for the sentences that quote it (M-19). */
-  documentNumber: string;
+interface ISentReversal {
+  error: Error | null;
+  /** What was sent, until "Ghi đảo" is pressed again. */
+  sent: IReverseJournalEntryInput | undefined;
 }
 
 /**
  * What a refused "Ghi đảo" says, and where: a sentence under each box the server named, or one above
- * them for anything else. The reasons of the lock box are said there, not here.
+ * them for anything else, as when the last open period was locked after the check (1f).
  */
-export const useReversalRefusal = (
-  error: Error | null,
-  { entryNumber, documentNumber }: IReversalContext,
-) => {
+export const useReversalRefusal = ({ error, sent }: ISentReversal, entryNumber: string) => {
   const { t } = useTranslation('journalAmend');
-  const describe = useJournalIssueText();
   const sayError = useCorrectionErrorText('reverse');
+  const sayIssue = useCorrectionIssueText({
+    correction: 'reverse',
+    entryNumber,
+    documentNumber: sent?.documentNumber,
+  });
   const fieldTexts: TReversalFieldTexts = {};
   const looseTexts: string[] = [];
-  if (hasErrorCode(error, EApiErrorCode.JournalEntryAmendBlocked))
-    return { fieldTexts, problem: null };
 
   pickDrawnFieldErrors(error, DRAWN_FIELD_ERRORS).forEach(({ field, key }) => {
     const max = formatVnNumber(JOURNAL_REVERSAL_BASIS_MAX_LENGTH, 0);
     fieldTexts[field] = t(key, { field: t('reverse.basis'), max });
   });
   readJournalIssues(error).forEach((issue) => {
-    const text =
-      formatCorrectionBlocker(t, issue, { correction: 'reverse', entryNumber }) ??
-      describe(issue, { documentNumber }) ??
-      t('reverse.fieldRefused');
-    if (isReversalField(issue.field)) fieldTexts[issue.field] ??= text;
-    else looseTexts.push(text);
+    if (isReversalField(issue.field)) fieldTexts[issue.field] ??= sayIssue(issue);
+    else looseTexts.push(sayIssue(issue));
   });
   const isPlaced = looseTexts.length === 0 && Object.keys(fieldTexts).length > 0;
-  return { fieldTexts, problem: isPlaced ? null : looseTexts.join(' ') || sayError(error) };
+  return {
+    /** The sentence under a box stands while the box holds what was sent. */
+    fieldTextOf: (
+      field: TReversalField,
+      current: Pick<IReverseJournalEntryInput, TReversalField>,
+    ): string | undefined =>
+      JSON.stringify(current[field]) === JSON.stringify(sent?.[field])
+        ? fieldTexts[field]
+        : undefined,
+    problem: isPlaced ? null : looseTexts.join(' ') || sayError(error),
+  };
 };

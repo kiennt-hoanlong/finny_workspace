@@ -35,11 +35,14 @@
   color: var(--mindra-foreground);
 }
 
-/* Each reason the server gave on a line of its own. */
-.reasons {
-  display: flex;
-  flex-direction: column;
-  gap: var(--mindra-space-1-5);
+/* While the server is asked: held as a disabled button is, but the pressed one keeps the keyboard
+   focus. It does not fade then: the ring would fade with it. */
+.correction[aria-disabled='true'] {
+  pointer-events: none;
+}
+
+.correction[aria-disabled='true']:not(:focus-visible) {
+  opacity: 0.5;
 }
 
 /* A phone stacks the buttons of the dialog, the one that goes on at the top. */

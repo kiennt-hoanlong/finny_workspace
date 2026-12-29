@@ -7,6 +7,7 @@ import { Button, buttonVariants } from '@mindra-ui';
 
 import { CancelEntryDialog } from './cancel-entry-dialog';
 import { CorrectionBlockedDialog } from './correction-blocked-dialog';
+import styles from './correction.module.css';
 import { ReverseEntryDialog } from './reversal/reverse-entry-dialog';
 import { useCorrectionGate } from './use-correction-gate';
 
@@ -44,7 +45,8 @@ export const EntryCorrectionActions = ({ entry }: { entry: IJournalEntryDetail }
         <Button
           key={correction}
           aria-busy={gate.pressed === correction}
-          disabled={gate.pressed !== null}
+          aria-disabled={gate.pressed !== null || undefined}
+          className={styles.correction}
           onClick={() => gate.press(correction)}
           variant={variant}
         >
@@ -60,16 +62,11 @@ export const EntryCorrectionActions = ({ entry }: { entry: IJournalEntryDetail }
         </Link>
       ) : null}
       {opened?.correction === 'cancel' ? (
-        <CancelEntryDialog
-          entry={opened.entry}
-          onBlocked={(blockers) => gate.refuse('cancel', blockers)}
-          onClose={gate.close}
-        />
+        <CancelEntryDialog entry={opened.entry} onClose={gate.close} />
       ) : null}
       {opened?.correction === 'reverse' ? (
         <ReverseEntryDialog
           entry={opened.entry}
-          onBlocked={(blockers) => gate.refuse('reverse', blockers)}
           onClose={gate.close}
           postingDateRange={opened.postingDateRange}
         />

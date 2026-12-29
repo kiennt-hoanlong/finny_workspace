@@ -17,11 +17,8 @@ const refusal = (code: EApiErrorCode, mentions: string[]): ApiError =>
 describe('formatEntryChange', () => {
   const tell = (error: unknown, locale: 'vi' | 'en' = 'vi') => {
     const i18n = createI18n(locale);
-    return formatEntryChange(
-      i18n.getFixedT(locale, 'journal'),
-      i18n.getFixedT(locale, 'common'),
-      error,
-    );
+    const [t, tCommon] = [i18n.getFixedT(locale, 'journal'), i18n.getFixedT(locale, 'common')];
+    return formatEntryChange(t, tCommon, error);
   };
 
   it('names who changed the entry, their role and when (MSG-CHUNG-02)', () => {

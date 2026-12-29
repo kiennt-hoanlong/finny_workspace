@@ -55,10 +55,10 @@ const blocker = (code: EJournalBlockerCode, params?: IJournalIssue['params']): I
 /** Every `params.period` is `YYYY-MM` (chốt 6a A4): FIN-02 makes one period a month. */
 const monthOf = (period: Pick<IPostingPeriod, 'startDate'>): string => period.startDate.slice(0, 7);
 
-/**
- * QT-25 g: only a posted entry of the normal kind is corrected at all. When it is not, that is the
- * one reason given: a locked period of a cancelled entry says nothing more.
- */
+/** Several reasons at once: the page says one, the first in the order of UC 4.5 (1b, then 1c). */
+const takeFirst = (blockers: readonly IJournalIssue[]): IJournalIssue[] => blockers.slice(0, 1);
+
+/** QT-25 g: only a posted entry of the normal kind is corrected at all, whatever else is wrong. */
 const findKindBlockers = ({ status, kind }: TAmendBlockerFacts): IJournalIssue[] => [
   ...(status === EJournalEntryStatus.Posted ? [] : [blocker(EJournalBlockerCode.StatusNotPosted)]),
   ...(kind === EJournalEntryKind.Normal ? [] : [blocker(EJournalBlockerCode.KindNotNormal)]),
@@ -68,17 +68,14 @@ const findSourceDocument = ({ hasSourceDocument }: TAmendBlockerFacts): IJournal
   hasSourceDocument ? [blocker(EJournalBlockerCode.HasSourceDocument)] : [];
 
 /**
- * Amend and cancel (QT-25 c, d, g, h; UC 4.5 1b, 1c). Every reason at once, for the box "Chưa sửa
- * được bút toán". `LINE_REFERENCED` waits for the modules that point at lines (Release 1).
+ * Amend and cancel (QT-25 c, d, g, h; UC 4.5 1b, 1c): why not, or nothing. `LINE_REFERENCED` waits
+ * for the modules that point at lines (Release 1).
  */
 export const findAmendBlockers = (facts: TAmendBlockerFacts): IJournalIssue[] => {
-  const kindBlockers = findKindBlockers(facts);
-  if (kindBlockers.length > 0) {
-    return kindBlockers;
-  }
   const { period } = facts;
   const { statementsIssuedOn, year } = period.fiscalYear;
-  return [
+  return takeFirst([
+    ...findKindBlockers(facts),
     ...(period.isOpen
       ? []
       : [blocker(EJournalBlockerCode.PeriodLocked, { period: monthOf(period) })]),
@@ -86,7 +83,7 @@ export const findAmendBlockers = (facts: TAmendBlockerFacts): IJournalIssue[] =>
       ? []
       : [blocker(EJournalBlockerCode.FinancialStatementsIssued, { fiscalYear: year })]),
     ...findSourceDocument(facts),
-  ];
+  ]);
 };
 
 /** The open periods a reversal may be dated in: one that ended before its original is no use (1k). */
@@ -101,13 +98,10 @@ const findOpenReversalPeriods = ({
  * a reversal goes to an open period QT-24.1 leaves it, whatever became of the original's.
  */
 export const findReverseBlockers = (facts: IAmendFacts): IJournalIssue[] => {
-  const kindBlockers = findKindBlockers(facts);
-  if (kindBlockers.length > 0) {
-    return kindBlockers;
-  }
   const { pendingReversalId, period, reversalPeriods } = facts;
   const last = reversalPeriods.periods.at(-1) ?? period;
-  return [
+  return takeFirst([
+    ...findKindBlockers(facts),
     ...(pendingReversalId === null
       ? []
       : [
@@ -122,7 +116,7 @@ export const findReverseBlockers = (facts: IAmendFacts): IJournalIssue[] => {
             lastPeriod: monthOf(last),
           }),
         ]),
-  ];
+  ]);
 };
 
 /**
@@ -170,6 +164,7 @@ export const composeAmendCheck = (facts: IAmendFacts): IJournalAmendCheck => {
     reverse: { allowed: isReversible, blockers: reverseBlockers },
     amendPostingDateRange: isAmendable ? composeOpenRange(facts.yearPeriods) : null,
     reversalPostingDateRange: isReversible ? composeReversalRange(facts) : null,
+    reversalDescription: '',
   };
 };
 
