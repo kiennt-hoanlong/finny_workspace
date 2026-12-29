@@ -59,6 +59,7 @@
     "no": "Không"
   },
   "viewOnly": "Chỉ người giữ vai trò Nhân sự thêm, sửa được",
+  "noDepartment": "{{company}} chưa có phòng ban nào đang dùng. Hãy thêm phòng ban ở màn hình Phòng ban trước",
   "tab": {
     "general": "Thông tin chung",
     "history": "Lịch sử thay đổi"

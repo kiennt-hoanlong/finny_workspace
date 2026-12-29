@@ -95,6 +95,7 @@ const EmployeeForm = ({
             <PriorLeaverToggle form={form} isDisabled={isPending} onChanged={forgetSentences} />
           )}
           <EmployeeFormFields
+            companyName={companyName}
             employee={employee}
             form={form}
             messages={messages}

@@ -44,6 +44,7 @@ interface IEmployeeFormFieldsProps {
   messages: IFieldMessage[];
   /** The record edited. */
   employee: IEmployeeDetail | undefined;
+  companyName: string;
 }
 
 /**
@@ -57,6 +58,7 @@ export const EmployeeFormFields = ({
   options,
   messages,
   employee,
+  companyName,
 }: IEmployeeFormFieldsProps) => {
   const { t } = useTranslation('employee');
   const isLinked = Boolean(useWatch({ control: form.control, name: 'userId' }));
@@ -161,7 +163,12 @@ export const EmployeeFormFields = ({
         'form.department',
         options.departments.map(({ id, code, name }) => ({ id, label: `${code} · ${name}` })),
         {
-          notes: employee ? [t('form.departmentNote')] : [],
+          notes: [
+            ...(employee ? [t('form.departmentNote')] : []),
+            ...(options.departments.length === 0
+              ? [t('noDepartment', { company: companyName })]
+              : []),
+          ],
         },
       )}
       <EmployeeTextField error={errorOf('jobTitle')} field="jobTitle" form={form} />

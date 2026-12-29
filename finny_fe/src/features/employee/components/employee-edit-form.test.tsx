@@ -387,4 +387,14 @@ describe('the text boxes of the record form (TASK-1466)', () => {
     expect(box).toHaveValue('01923');
     expect(box.selectionStart).toBe(3);
   });
+
+  it('says there is no department to choose when the list is empty (R100, Bảng 4.8 dòng 5)', async () => {
+    await renderDialog({ options: { ...employeeFormOptionsFixture, departments: [] } });
+
+    expect(
+      screen.getByText(
+        'Mindra chưa có phòng ban nào đang dùng. Hãy thêm phòng ban ở màn hình Phòng ban trước',
+      ),
+    ).toBeInTheDocument();
+  });
 });

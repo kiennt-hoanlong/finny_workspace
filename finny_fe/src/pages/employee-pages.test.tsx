@@ -229,6 +229,73 @@ describe('employee pages (FIN-01 UC 4.8)', () => {
     expect(screen.getByLabelText('Số CCCD')).toHaveValue('********2345');
   });
 
+  describe('"Thêm nhân viên" at a company without a department in use (TASK-1460, 2d)', () => {
+    const REFUSAL =
+      'Mindra chưa có phòng ban nào đang dùng. Hãy thêm phòng ban ở màn hình Phòng ban trước';
+    const answerDepartments = (departments: typeof employeeFormOptionsFixture.departments) =>
+      http.get('*/api/backend/employees/form-options', () =>
+        HttpResponse.json({ ...employeeFormOptionsFixture, departments }),
+      );
+
+    it('says so and opens no form (R100)', async () => {
+      renderApp('/system/employees', { handlers: [answerDepartments([])] });
+      await press('Thêm nhân viên');
+
+      expect(await screen.findByText(REFUSAL)).toBeInTheDocument();
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
+
+    it('opens the form once a department was added meanwhile, without a reload (E110)', async () => {
+      renderApp('/system/employees', { handlers: [answerDepartments([])] });
+      await press('Thêm nhân viên');
+      await screen.findByText(REFUSAL);
+      server.use(answerDepartments(employeeFormOptionsFixture.departments));
+
+      await press('Thêm nhân viên');
+
+      expect(await screen.findByLabelText('Mã nhân viên')).toBeInTheDocument();
+      expect(screen.queryByText(REFUSAL)).not.toBeInTheDocument();
+    });
+
+    it('answers the click at once while the list is slow, and can be left (E115)', async () => {
+      renderApp('/system/employees');
+      await screen.findByRole('table');
+      const answers: (() => void)[] = [];
+      server.use(
+        http.get('*/api/backend/employees/form-options', async () => {
+          await new Promise<void>((resolve) => {
+            answers.push(resolve);
+          });
+          return HttpResponse.json(employeeFormOptionsFixture);
+        }),
+      );
+      await press('Thêm nhân viên');
+      expect(await screen.findByRole('status', { name: 'Đang tải…' })).toBeInTheDocument();
+
+      await press('Hủy');
+      answers.forEach((answer) => answer());
+      await new Promise((resolve) => {
+        setTimeout(resolve, 50);
+      });
+
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
+
+    it('says the list could not be read instead, and lets it be read again (R109)', async () => {
+      renderApp('/system/employees');
+      await screen.findByRole('table');
+      server.use(
+        http.get('*/api/backend/employees/form-options', () =>
+          HttpResponse.json({ code: 'INTERNAL_ERROR' }, { status: 500 }),
+        ),
+      );
+      await press('Thêm nhân viên');
+
+      expect(await screen.findByRole('dialog')).toBeInTheDocument();
+      expect(screen.queryByText(REFUSAL)).not.toBeInTheDocument();
+    });
+  });
+
   describe('from one record straight to another one read before (US-09 E81)', () => {
     const other = {
       ...employeeDetailFixture,

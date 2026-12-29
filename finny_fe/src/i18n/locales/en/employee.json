@@ -59,6 +59,7 @@
     "no": "No"
   },
   "viewOnly": "Only the HR role can add or edit",
+  "noDepartment": "{{company}} has no department in use. Add one on the Departments screen first",
   "tab": {
     "general": "General",
     "history": "Change history"
