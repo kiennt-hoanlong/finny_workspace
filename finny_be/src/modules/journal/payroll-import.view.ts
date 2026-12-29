@@ -46,8 +46,10 @@ export const PAYROLL_IMPORT_ENTRY_SELECT = {
   totalAmount: true,
   postedAt: true,
   payrollEmployee: { select: { id: true, code: true, fullName: true } },
-  // Every line of the entry was posted at once: any one tells the name of that day.
-  lines: { where: { employeeId: { not: null } }, take: 1, select: { employeeNameLogSeq: true } },
+  lines: {
+    where: { employeeId: { not: null } },
+    select: { employeeId: true, employeeNameLogSeq: true },
+  },
 } satisfies Prisma.JournalEntrySelect;
 
 type TImportRow = Prisma.PayrollImportGetPayload<{ select: typeof PAYROLL_IMPORT_SELECT }>;

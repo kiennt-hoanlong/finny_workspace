@@ -1,4 +1,4 @@
-import { nameAtPosting } from './employee-posting-name.rules';
+import { findFirstMark, nameAtPosting } from './employee-posting-name.rules';
 
 describe('nameAtPosting (TASK-1419)', () => {
   const changes = [
@@ -22,5 +22,28 @@ describe('nameAtPosting (TASK-1419)', () => {
     expect(nameAtPosting([{ seq: 40, before: 'Nguyễn Văn An' }], 20, 'Nguyễn Văn Ân')).toBe(
       'Nguyễn Văn An',
     );
+  });
+});
+
+describe('findFirstMark (TASK-1419)', () => {
+  const lineOf = (employeeId: string | null, employeeNameLogSeq: number | null) => ({
+    employeeId,
+    employeeNameLogSeq,
+  });
+
+  it('takes the oldest mark of that person, whatever the order and the others on the entry', () => {
+    const lines = [lineOf('a', 40), lineOf('b', 5), lineOf('a', 20), lineOf(null, null)];
+
+    expect(findFirstMark(lines, 'a')).toEqual({ employeeNameLogSeq: 20 });
+  });
+
+  it('counts a line posted before any change of name as the oldest', () => {
+    expect(findFirstMark([lineOf('a', 40), lineOf('a', null)], 'a')).toEqual({
+      employeeNameLogSeq: null,
+    });
+  });
+
+  it.each([['c'], [null]])('has none for %s, on no line', (employeeId) => {
+    expect(findFirstMark([lineOf('a', 40), lineOf(null, null)], employeeId)).toBeNull();
   });
 });

@@ -125,6 +125,7 @@ describe('The name of an employee after their account is renamed (e2e)', () => {
     entry: IJournalEntry,
     version: number,
     employeeId: string,
+    description = 'Chi phí tư vấn, sửa',
   ): Promise<number> => {
     const reply = await correct(entry.id, 'amend', {
       version,
@@ -132,7 +133,7 @@ describe('The name of an employee after their account is renamed (e2e)', () => {
       entry: {
         postingDate: entry.postingDate,
         documentDate: entry.documentDate,
-        description: 'Chi phí tư vấn, sửa',
+        description,
         currencyCode: entry.currencyCode,
         exchangeRate: entry.exchangeRate,
         templateId: null,
@@ -310,13 +311,50 @@ describe('The name of an employee after their account is renamed (e2e)', () => {
     // Without its mark, a line would show the first name of all.
     expect(await nameOn(between.id)).toBe(FIRST);
     const sql = readFileSync(MIGRATION, 'utf8');
-    const backfill = sql.slice(sql.indexOf('UPDATE "journal_entry_lines"'));
+    const backfill = sql.slice(sql.indexOf('WITH "found"'));
 
     await app.prisma.$executeRawUnsafe(backfill);
 
     expect(await nameOn(before.id)).toBe(FIRST);
     expect(await nameOn(between.id)).toBe(SECOND);
     expect(await nameOn(draft.id)).toBe(THIRD);
+    expect(await app.prisma.$executeRawUnsafe(backfill)).toBe(0);
+  });
+
+  it('E59 finds the mark of a person an amendment put on the line before the release, and mends one left from who was there', async () => {
+    const other = await createUser(app, { name: FIRST });
+    await createEmployee(app, other.id, books.company.id);
+    const otherId = (await recordOf(other.id, books.company.id)).id;
+    await renamed(SECOND);
+    const swapped = await save(true, linesFor(otherId));
+    await renamed(THIRD);
+    const version = await amend(swapped, swapped.version, recordId);
+    await amend(swapped, version, recordId, 'Chi phí tư vấn, sửa lần hai');
+    await renamed(FIRST);
+    const lineId = swapped.lines[0]?.id;
+    const { employeeNameLogSeq: right } = await app.prisma.journalEntryLine.findUniqueOrThrow({
+      where: { id: lineId },
+    });
+    expect(await nameOn(swapped.id)).toBe(THIRD);
+    const foreign = await app.prisma.auditLog.findFirstOrThrow({
+      where: { objectType: { not: EAuditObjectType.Employee } },
+      orderBy: { seq: 'asc' },
+    });
+    const sql = readFileSync(MIGRATION, 'utf8');
+    const backfill = sql.slice(sql.indexOf('WITH "found"'));
+
+    for (const left of [null, foreign.seq]) {
+      await app.prisma.journalEntryLine.update({
+        where: { id: lineId },
+        data: { employeeNameLogSeq: left },
+      });
+      expect(await app.prisma.$executeRawUnsafe(backfill)).toBe(1);
+      expect(
+        (await app.prisma.journalEntryLine.findUniqueOrThrow({ where: { id: lineId } }))
+          .employeeNameLogSeq,
+      ).toBe(right);
+      expect(await nameOn(swapped.id)).toBe(THIRD);
+    }
     expect(await app.prisma.$executeRawUnsafe(backfill)).toBe(0);
   });
 

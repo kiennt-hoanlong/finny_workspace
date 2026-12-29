@@ -18,6 +18,7 @@ import { PrismaService } from '../../database/prisma.service';
 import { FileStorageService } from '../../storage/file-storage.service';
 import { workingCompanyOf } from '../accounts/account-reads.service';
 import { AuditLogService } from '../audit-log/audit-log.service';
+import { findFirstMark } from './employee-posting-name.rules';
 import { EmployeePostingNameService } from './employee-posting-name.service';
 import { IExcelFile } from './excel-response';
 import { JournalAccessService, seesPayroll } from './journal-access.service';
@@ -138,13 +139,12 @@ export class PayrollImportReadsService {
     ]);
     const posted = await this.postingNames.asPosted(
       this.prisma,
-      rows
-        .filter(({ postedAt }) => postedAt !== null)
-        .map(({ id: entryId, payrollEmployee, lines }) => ({
-          entryId,
-          employee: payrollEmployee,
-          employeeNameLogSeq: lines[0]?.employeeNameLogSeq ?? null,
-        })),
+      rows.flatMap(({ id: entryId, postedAt, payrollEmployee, lines }) => {
+        const mark = findFirstMark(lines, payrollEmployee?.id ?? null);
+        return postedAt === null || mark === null
+          ? []
+          : [{ entryId, employee: payrollEmployee, ...mark }];
+      }),
     );
     const employeeOf = new Map(posted.map(({ entryId, employee }) => [entryId, employee]));
     return new PaginatedResult(
