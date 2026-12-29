@@ -4,7 +4,7 @@
 #   docker compose -f docker-compose.test.yml down
 # Ports differ from docker-compose.yml on purpose: the tests can never reach the development
 # database, nor a Redis that already listens on 6379 on the machine. Data lives in memory (tmpfs),
-# so every `up` starts empty. CI starts the same services on the same ports (be-ci.yml).
+# so every `up` starts empty. CI starts the same services on ports Docker picks (be-ci.yml).
 name: finny-test
 
 services:
