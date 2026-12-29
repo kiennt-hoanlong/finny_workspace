@@ -499,4 +499,96 @@ describe('department page, UC 4.7 as specified', () => {
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     });
   });
+
+  describe('the fields of "Thêm phòng ban" (step 3)', () => {
+    const openForm = async (locale: TLocale = 'vi') => {
+      const calls: unknown[] = [];
+      server.use(
+        http.post('*/api/backend/departments', async ({ request }) => {
+          calls.push(await request.json());
+          return HttpResponse.json(departmentTreeFixture.rows[0], { status: 201 });
+        }),
+      );
+      renderPage('', locale);
+      await findRows();
+      const [button] = screen.getAllByRole('button', {
+        name: locale === 'vi' ? 'Thêm phòng ban' : 'Add department',
+      });
+      if (!button) throw new Error('No button to add a department');
+      await userEvent.click(button);
+      return calls;
+    };
+    const errors = async (): Promise<string[]> =>
+      (await screen.findAllByRole('alert')).map(({ textContent }) => textContent);
+    const paste = async (label: string, text: string): Promise<HTMLElement> => {
+      const box = await screen.findByLabelText(label);
+      await userEvent.click(box);
+      await userEvent.paste(text);
+      return box;
+    };
+
+    it('US-07 R68 names both missing fields at once (3a)', async () => {
+      const calls = await openForm();
+      await screen.findByLabelText('Mã phòng ban');
+      await press('Lưu');
+
+      expect(await errors()).toEqual([
+        'Chưa nhập Mã phòng ban. Hãy nhập Mã phòng ban',
+        'Chưa nhập Tên phòng ban. Hãy nhập Tên phòng ban',
+      ]);
+      expect(calls).toEqual([]);
+    });
+
+    it.each(['Mã phòng ban', 'Tên phòng ban'])(
+      'US-07 R69 names %s alone when only it is missing, or only spaces (3a)',
+      async (missing) => {
+        await openForm();
+        const other = missing === 'Mã phòng ban' ? 'Tên phòng ban' : 'Mã phòng ban';
+        await userEvent.type(await screen.findByLabelText(other), 'KT');
+        await paste(missing, '  ');
+        await press('Lưu');
+
+        expect(await errors()).toEqual([`Chưa nhập ${missing}. Hãy nhập ${missing}`]);
+      },
+    );
+
+    it('US-07 R70 names the code taken and the working company (3b, MSG-CHUNG-24)', async () => {
+      await openForm();
+      server.use(
+        http.post('*/api/backend/departments', () =>
+          HttpResponse.json(
+            {
+              code: EApiErrorCode.FieldsRejected,
+              fieldErrors: [
+                {
+                  field: 'code',
+                  code: EApiErrorCode.DepartmentCodeTaken,
+                  mentions: ['Mindra', 'QC'],
+                },
+              ],
+            },
+            { status: 400 },
+          ),
+        ),
+      );
+      await userEvent.type(await screen.findByLabelText('Mã phòng ban'), 'QC');
+      await userEvent.type(screen.getByLabelText('Tên phòng ban'), 'Nhóm');
+      await press('Lưu');
+
+      expect(await errors()).toEqual([
+        'Mã phòng ban QC đã có ở Mindra. Hãy nhập mã phòng ban khác',
+      ]);
+    });
+
+    it('US-07 R68 words them in English', async () => {
+      await openForm('en');
+      await screen.findByLabelText('Department code');
+      await press('Save');
+
+      expect(await errors()).toEqual([
+        'Department code is missing. Enter it',
+        'Department name is missing. Enter it',
+      ]);
+    });
+  });
 });
