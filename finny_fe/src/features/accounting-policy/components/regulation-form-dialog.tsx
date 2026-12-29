@@ -1,11 +1,13 @@
+import { useState } from 'react';
+
 import { ERegulationTopic, REGULATION_DOCUMENT_NO_MAX_LENGTH } from '@finny/shared';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { Controller, useForm } from 'react-hook-form';
+import { Controller, useForm, useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 
 import { LeaveFormQuestion } from '@/features/approval';
 import { getLostFile, isRefusedForItself } from '@/features/stored-file';
-import { DATE_INVALID_KEY, getFieldErrors, useFormLeave } from '@/lib';
+import { DATE_INVALID_KEY, getFieldErrors, getStandingRefusal, useFormLeave } from '@/lib';
 import {
   Button,
   Callout,
@@ -25,7 +27,7 @@ import {
 } from '@mindra-ui';
 
 import { useSaveRegulationMutation } from '../hooks';
-import { getRegulationFieldErrorText } from '../policy-error-text';
+import { getRegulationFieldErrorText, getRequiredKey } from '../policy-error-text';
 import { regulationFormSchema } from '../schemas';
 import { usePolicyErrorText } from '../use-policy-error-text';
 import styles from './accounting-policy.module.css';
@@ -75,17 +77,28 @@ export const RegulationFormDialog = ({
   });
   const save = useSaveRegulationMutation(regulation?.id ?? null, onSaved);
   const isLocked = regulation?.isReferenced === true;
+  // What the last "Lưu" sent, so a refusal under a field goes once that field changes.
+  const [sentValues, setSentValues] = useState<TRegulationFormValues | null>(null);
+  const values = useWatch({ control: form.control });
   const serverErrors = getFieldErrors(save.error);
   // Said at the file: one refused for itself, or whose upload got no answer.
   const isAboutFile = isRefusedForItself(save.error) || getLostFile(save.error) !== null;
-  const refusal = save.error && !isAboutFile && serverErrors.length === 0 ? save.error : null;
+  const refusal =
+    !isAboutFile && serverErrors.length === 0
+      ? getStandingRefusal(form.formState, save.error)
+      : null;
   const leaving = useFormLeave({ isDirty: form.formState.isDirty, onClose: onCancel });
+  // The day it applies from is refused beside the day it was issued: either one changed is enough.
+  const isAsSent = (field: TField): boolean =>
+    (field === 'appliesFrom' ? (['issuedOn', 'appliesFrom'] as const) : [field]).every(
+      (name) => values[name] === sentValues?.[name],
+    );
   const errorOf = (field: TField): string | undefined => {
     const label = t(`regulation.field.${field}`);
     const own = form.formState.errors[field]?.message;
-    if (own) return t(OWN_ERROR_KEYS[own] ?? 'error.required', { field: label });
+    if (own) return t(OWN_ERROR_KEYS[own] ?? getRequiredKey(field), { field: label });
     const server = serverErrors.find((item) => item.field === field);
-    return server ? getRegulationFieldErrorText(server, label, t) : undefined;
+    return server && isAsSent(field) ? getRegulationFieldErrorText(server, label, t) : undefined;
   };
   const renderDate = (name: 'issuedOn' | 'appliesFrom', isDisabled: boolean) => (
     <Field data-invalid={errorOf(name) !== undefined}>
@@ -114,7 +127,10 @@ export const RegulationFormDialog = ({
         <form
           noValidate
           className={styles.dialogForm}
-          onSubmit={form.handleSubmit((values) => save.mutate(values))}
+          onSubmit={form.handleSubmit((input) => {
+            setSentValues(form.getValues());
+            save.mutate(input);
+          })}
         >
           <DialogHeader>
             <DialogTitle>

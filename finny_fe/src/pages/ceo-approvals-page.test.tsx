@@ -55,6 +55,8 @@ const openDetail = async (target: string): Promise<HTMLElement> => {
 const refuse = (code: EApiErrorCode, mentions: string[] = []) =>
   HttpResponse.json({ code, message: 'refused', mentions }, { status: 409 });
 
+const UNEXPECTED = 'Đã có lỗi xảy ra. Vui lòng thử lại.';
+
 describe('Quản trị › Xác nhận của Tổng giám đốc (FIN-21 UC 4.9)', () => {
   beforeEach(() => {
     stubModalDialogs();
@@ -207,6 +209,23 @@ describe('Quản trị › Xác nhận của Tổng giám đốc (FIN-21 UC 4.9)
         'Không xác nhận được: Kế toán trưởng không còn quyền Mở lại kỳ tại Hoàn Long. Hãy từ chối yêu cầu hoặc chờ người đề nghị xử lý',
       ),
     ).toBeInTheDocument();
+  });
+
+  it('US-03 R137 a refused rejection is no longer told of once the note is emptied', async () => {
+    renderApprovals();
+    server.use(
+      http.post('*/api/backend/approvals/:id/reject', () => refuse(EApiErrorCode.BadRequest)),
+    );
+    await openDetail('VCB-HL');
+    const note = screen.getByLabelText(/^Ý kiến/);
+    await userEvent.type(note, 'Chưa đủ căn cứ');
+    await press('Từ chối');
+    expect(await screen.findByText(UNEXPECTED)).toBeInTheDocument();
+
+    await userEvent.clear(note);
+    await press('Từ chối');
+
+    await waitFor(() => expect(screen.queryByText(UNEXPECTED)).not.toBeInTheDocument());
   });
 
   it('R50 a rejection needs a note (6b); H41 with one it is rejected', async () => {

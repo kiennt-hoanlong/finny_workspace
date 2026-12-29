@@ -7,6 +7,7 @@ import { useTranslation } from 'react-i18next';
 
 import { ApprovalSendDialog, useSendSummary } from '@/features/approval';
 import { ConfirmPasswordDialog, useSessionQuery } from '@/features/auth';
+import { getStandingRefusal } from '@/lib';
 import {
   Button,
   Callout,
@@ -76,6 +77,7 @@ const PeriodReopenForm = ({ period, onClose, onDone, onFailed }: IPeriodReopenDi
     resolver: zodResolver(periodReopenFormSchema),
     defaultValues: { reason: '' },
   });
+  const standing = getStandingRefusal(form.formState, refusal);
   const label = getPeriodLabel(period.startDate);
   const reasonError = form.formState.errors.reason?.message;
   const handleSubmit = form.handleSubmit(({ reason }) => {
@@ -106,7 +108,7 @@ const PeriodReopenForm = ({ period, onClose, onDone, onFailed }: IPeriodReopenDi
           <Callout title={t('periodReopen.orderTitle')} tone="info">
             {t('periodReopen.orderNote')}
           </Callout>
-          {refusal ? <Callout title={errorText(refusal)} tone="destructive" /> : null}
+          {standing ? <Callout title={errorText(standing)} tone="destructive" /> : null}
           <DialogFooter>
             <Button onClick={onClose} type="button" variant="outline">
               {t('action.no')}

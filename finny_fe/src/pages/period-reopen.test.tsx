@@ -143,6 +143,25 @@ describe('Mở lại kỳ (FIN-02 UC 4.4 luồng mở lại; Figma 743:101845)',
     stubModalDialogs();
   });
 
+  it('US-03 R137 a refusal is no longer told of once the reason is emptied', async () => {
+    const { dialog } = await openReopen({
+      status: 400,
+      body: { code: EApiErrorCode.BadRequest },
+    });
+    const reopen = within(dialog).getByRole('button', { name: 'Mở lại kỳ' });
+    const reason = within(dialog).getByLabelText(/^Lý do/);
+    await userEvent.type(reason, 'Sửa hóa đơn');
+    await userEvent.click(reopen);
+    await typePassword();
+    const refusal = await within(dialog).findByText(/Vui lòng thử lại|chưa mở lại/i);
+
+    await userEvent.clear(reason);
+    await userEvent.click(reopen);
+
+    expect(await within(dialog).findByText(REASON_REQUIRED)).toBeInTheDocument();
+    expect(refusal).not.toBeInTheDocument();
+  });
+
   it('H11 opens the dialog with the period, the deed and the reason with its hint', async () => {
     const { dialog } = await openReopen();
 

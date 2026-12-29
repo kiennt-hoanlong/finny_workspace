@@ -2,7 +2,7 @@ import { useTranslation } from 'react-i18next';
 
 import { ChoiceReadNotice, LeaveFormQuestion } from '@/features/approval';
 import { useSessionQuery } from '@/features/auth';
-import { useFormLeave, useKeptRead } from '@/lib';
+import { getStandingRefusal, useFormLeave, useKeptRead } from '@/lib';
 import {
   Button,
   Callout,
@@ -68,6 +68,7 @@ export const DefaultAccountFormDialog = ({
   const errorField = getDefaultAccountErrorField(save.error);
   const serverErrorOf = (field: TDefaultAccountErrorField): string | null =>
     save.error && errorField === field ? errorText(save.error) : null;
+  const refusal = errorField === null ? getStandingRefusal(form.formState, save.error) : null;
   const leaving = useFormLeave({ isDirty, onClose });
 
   const handleSave = (input: IDefaultAccountInput): void => {
@@ -92,9 +93,7 @@ export const DefaultAccountFormDialog = ({
             voucherTypes={voucherTypes.choices}
           />
           <ChoiceReadNotice describeError={errorText} reads={[voucherTypes.read, accounts]} />
-          {save.error && errorField === null ? (
-            <Callout title={errorText(save.error)} tone="destructive" />
-          ) : null}
+          {refusal ? <Callout title={errorText(refusal)} tone="destructive" /> : null}
           <DialogFooter>
             <Button onClick={leaving.requestClose} type="button" variant="outline">
               {t('action.cancel')}

@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { ChoiceReadNotice, LeaveFormQuestion } from '@/features/approval';
-import { useFormLeave, useKeptRead } from '@/lib';
+import { getStandingRefusal, useFormLeave, useKeptRead } from '@/lib';
 import {
   Button,
   Callout,
@@ -61,6 +61,7 @@ export const SubItemFormDialog = ({
   // Read while rendering, so the form tracks them.
   const { errors, isDirty } = form.formState;
 
+  const refusal = serverField === null ? getStandingRefusal(form.formState, save.error) : null;
   const leaving = useFormLeave({ isDirty, onClose });
   const errorOf = (field: keyof ISubItemFormValues): string | undefined => {
     const message = errors[field]?.message;
@@ -95,9 +96,7 @@ export const SubItemFormDialog = ({
               subItem={subItem}
             />
             <ChoiceReadNotice describeError={errorText} reads={[options]} />
-            {save.error && serverField === null ? (
-              <Callout title={errorText(save.error)} tone="destructive" />
-            ) : null}
+            {refusal ? <Callout title={errorText(refusal)} tone="destructive" /> : null}
           </div>
           <DialogFooter>
             <Button onClick={leaving.requestClose} type="button" variant="outline">

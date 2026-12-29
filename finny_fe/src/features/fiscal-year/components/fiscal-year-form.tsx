@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { LeaveFormQuestion } from '@/features/approval';
 import { useSessionQuery } from '@/features/auth';
 import { findFileRefusal, getLostFile, isRefusedForItself } from '@/features/stored-file';
-import { hasErrorCode, useFormLeave, useIsMounted } from '@/lib';
+import { getStandingRefusal, hasErrorCode, useFormLeave, useIsMounted } from '@/lib';
 import {
   Button,
   Callout,
@@ -104,7 +104,10 @@ export const FiscalYearForm = ({
     isAskingToConfirm || isAskingApproval || lostFile !== null || isRefusedForItself(save.error);
   const refusal = save.error && !isAnswered ? save.error : null;
   const refusals = refusal ? splitFiscalYearError(refusal) : [];
-  const wholeYearRefusal = refusals.find((part) => getFiscalYearErrorField(part) === null);
+  const wholeYearRefusal = getStandingRefusal(
+    form.formState,
+    refusals.find((part) => getFiscalYearErrorField(part) === null),
+  );
   // A sentence under a field stays while the values it is about are the ones that were refused.
   const refused = save.variables?.values;
   const refusalOf = (name: keyof TFiscalYearFormValues): unknown =>

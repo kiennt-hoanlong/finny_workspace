@@ -248,7 +248,7 @@
     },
     "editTitle": "Edit draft entry",
     "reversal": {
-      "basisRequired": "The regulatory basis is missing. Enter it, then save again",
+      "basisRequired": "The regulatory basis is missing. Enter it",
       "filesRequired": "No basis file is attached. Choose one, then save again"
     },
     "notEditable": {

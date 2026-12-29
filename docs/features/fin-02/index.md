@@ -111,7 +111,7 @@ UC 4.17 của FIN-13 chưa có trên develop (kiểm 23/12/2026). US-11 chỉ l�
 | US-01 | N4: bỏ Khóa ghi sổ của tài khoản dùng chung khi thiếu quyền Sửa ở Hoàn Long thì hiện sai câu và không ghi nhật ký Bị từ chối | QT-63, mục 2.3 dòng 14 | PR sau |
 | US-01 | Thêm tài khoản con ở mức kiểm soát chặt hơn cấp trên không gửi thông báo kiểm soát, trong khi quy tắc ghi "mỗi lần đổi" | QT-81 f | Chờ BA |
 | US-03 | N7: pháp nhân ngừng hoạt động mà nguồn tiền có đề nghị chờ vẫn hiện nút Rút đề nghị cho người gửi; máy chủ từ chối (TC-03 R122) | QT-83 c2, FIN-01 QT-16.2 a | PR sau (ngoài Release 0) |
-| US-03, US-04 | Hộp Loại tiền và hộp Quy chế còn giữ câu lỗi máy chủ của lần Lưu trước khi lần Lưu sau bị biểu mẫu tự chặn (có từ trước 28/12/2026; tài khoản, hạng mục, nghiệp vụ mẫu đã sửa) | FIN-01 mục 6 dòng 8, 17 | PR sau |
+| US-03, US-04 | Chi tiết yêu cầu gửi Tổng giám đốc: Xác nhận bị từ chối rồi bấm Từ chối thì câu lỗi của lần Xác nhận vẫn đứng đó và che câu lỗi mới nếu Từ chối cũng bị từ chối (có từ trước 29/12/2026) | FIN-21 UC 4.9 6a | PR sau |
 | US-04 | Ô Căn cứ pháp lý của Lựa chọn chính sách không cắt chữ dán dài hơn giới hạn, chỉ báo quá dài khi Lưu | FIN-01 mục 6 dòng 8 | PR sau |
 | US-04 | Ô Nội dung của Quy chế chưa có giới hạn độ dài | FIN-01 mục 6 dòng 8 | Chờ BA |
 | US-03 | Nguồn tiền: luật phải tra dữ liệu (trùng mã; tài khoản không hợp loại nguồn và loại tiền; người giữ quỹ) hiện ở lượt Lưu kế tiếp, không cùng lượt với các ô trống như dòng 8 đòi | FIN-01 mục 6 dòng 8; UC 4.16 3a, 3b, 3g, 3i | Chờ BA |

@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 
 import { ChoiceReadNotice, LeaveFormQuestion } from '@/features/approval';
 import { useSessionQuery } from '@/features/auth';
-import { useFormLeave, useKeptRead } from '@/lib';
+import { getStandingRefusal, useFormLeave, useKeptRead } from '@/lib';
 import {
   Button,
   Callout,
@@ -57,6 +57,7 @@ export const ProjectFormDialog = ({ project, onClose, onSaved }: IProjectFormDia
   // Read while rendering, so the form tracks them.
   const { errors, isDirty } = form.formState;
 
+  const refusal = serverField === null ? getStandingRefusal(form.formState, save.error) : null;
   const leaving = useFormLeave({ isDirty, onClose });
   const errorOf = (field: keyof IProjectFormValues): string | undefined => {
     const message = errors[field]?.message;
@@ -90,9 +91,7 @@ export const ProjectFormDialog = ({ project, onClose, onSaved }: IProjectFormDia
               project={project}
             />
             <ChoiceReadNotice describeError={errorText} reads={[options]} />
-            {save.error && serverField === null ? (
-              <Callout title={errorText(save.error)} tone="destructive" />
-            ) : null}
+            {refusal ? <Callout title={errorText(refusal)} tone="destructive" /> : null}
           </div>
           <DialogFooter>
             <Button onClick={leaving.requestClose} type="button" variant="outline">

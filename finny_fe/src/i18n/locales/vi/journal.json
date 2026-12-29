@@ -248,7 +248,7 @@
     },
     "editTitle": "Sửa bút toán nháp",
     "reversal": {
-      "basisRequired": "Bạn chưa nhập căn cứ quy định. Hãy nhập căn cứ rồi lưu lại",
+      "basisRequired": "Chưa nhập Căn cứ quy định. Hãy nhập Căn cứ quy định",
       "filesRequired": "Bạn chưa đính kèm tệp căn cứ. Hãy chọn tệp rồi lưu lại"
     },
     "notEditable": {

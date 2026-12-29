@@ -4,7 +4,7 @@ import { useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 
 import { LeaveFormQuestion } from '@/features/approval';
-import { useFormLeave } from '@/lib';
+import { getStandingRefusal, useFormLeave } from '@/lib';
 import {
   Button,
   Callout,
@@ -63,7 +63,8 @@ export const CeoOptionDialog = ({ setting, onDone, onCancel }: ICeoOptionDialogP
   const valueError = form.formState.errors.value
     ? t(`error.CONTROL_VALUE_OUT_OF_RANGE.${setting.key}`)
     : undefined;
-  const refusal = change.error ? errorText(change.error) : null;
+  const saveError = getStandingRefusal(form.formState, change.error);
+  const refusal = saveError ? errorText(saveError) : null;
 
   return (
     <>
