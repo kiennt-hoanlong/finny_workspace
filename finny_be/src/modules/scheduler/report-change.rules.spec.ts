@@ -100,6 +100,20 @@ describe('what a line of the monthly report says happened (Bảng 3.3b)', () => 
   });
 
   it.each([
+    [{ documentName: null }, ', thiếu giấy tờ ngân hàng'],
+    [{ documentName: 'Giay-xac-nhan-TK.pdf' }, ''],
+  ])('names a request sent without its bank document: %j (QT-44.2 f, TASK-1485)', (kept, said) => {
+    expect(
+      describeChange(
+        request({
+          action: EAuditAction.Create,
+          after: { kind: EPayrollRequestKind.Add, acknowledged: [], ...kept },
+        }),
+      ),
+    ).toBe(`gửi đề nghị nhập tài khoản nhận lương${said}`);
+  });
+
+  it.each([
     [{ confirmerRole: EPayrollConfirmerRole.HrHead, isConfirmerFallback: false }, ''],
     [
       { confirmerRole: EPayrollConfirmerRole.HrHead, isConfirmerFallback: true },

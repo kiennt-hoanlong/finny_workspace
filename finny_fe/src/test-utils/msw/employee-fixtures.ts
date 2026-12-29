@@ -81,6 +81,7 @@ export const payrollRequestRowFixture: IPayrollRequestRow = {
   rejectReason: null,
   documentName: 'Giay-xac-nhan-TK.pdf',
   canOpenDocument: true,
+  isMissingFile: false,
 };
 
 export const pendingApprovalFixture: IPendingApprovalRow = {
@@ -96,6 +97,7 @@ export const pendingApprovalFixture: IPendingApprovalRow = {
   submittedBy: 'Đặng Thu Trang',
   submittedAt: '2027-01-11T02:00:00.000Z',
   daysWaiting: 1,
+  isMissingFile: false,
 };
 
 export const payrollApprovalFixture: IPayrollApproval = {
@@ -118,6 +120,7 @@ export const payrollApprovalFixture: IPayrollApproval = {
   submittedBy: 'Đặng Thu Trang',
   submittedAt: '2027-01-11T02:00:00.000Z',
   documentName: 'Giay-xac-nhan-TK.pdf',
+  isMissingFile: false,
   inUseBy: null,
   isOwnerLocked: false,
 };

@@ -13,7 +13,7 @@ import {
   getPendingApprovals,
 } from './api';
 
-import type { EPayrollRequestStatus, IEmployeeListQuery } from '@finny/shared';
+import type { IEmployeeListQuery, IPayrollRequestFilter } from '@finny/shared';
 
 import type { IHistoryRange } from '@/lib';
 
@@ -26,8 +26,8 @@ export const employeeKeys = {
   detail: (id: string) => [...employeeKeys.all, 'detail', id] as const,
   history: (id: string, range: IHistoryRange) =>
     [...employeeKeys.detail(id), 'history', range] as const,
-  requests: (id: string, status: EPayrollRequestStatus | '') =>
-    [...employeeKeys.detail(id), 'payroll-requests', status] as const,
+  requests: (id: string, filter: IPayrollRequestFilter) =>
+    [...employeeKeys.detail(id), 'payroll-requests', filter] as const,
 };
 
 /** The requests live with the record, and with the approvers' list. */
@@ -68,10 +68,10 @@ export const employeeHistoryOptions = (id: string, range: IHistoryRange) =>
     ...HISTORY_PAGES,
   });
 
-export const payrollRequestsOptions = (id: string, status: EPayrollRequestStatus | '') =>
+export const payrollRequestsOptions = (id: string, filter: IPayrollRequestFilter) =>
   queryOptions({
-    queryKey: employeeKeys.requests(id, status),
-    queryFn: async () => getPayrollRequests(id, status),
+    queryKey: employeeKeys.requests(id, filter),
+    queryFn: async () => getPayrollRequests(id, filter),
   });
 
 /** Requests come and go with other people's decisions. */

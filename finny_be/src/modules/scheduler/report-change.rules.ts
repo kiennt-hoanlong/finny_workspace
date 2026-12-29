@@ -128,7 +128,10 @@ const describeSubstitute = (values: TValues): string[] => {
     : ['Tổng giám đốc xác nhận thay'];
 };
 
-/** QT-44.5, QT-44.7b: the kind sent, a number paying another record, who confirms instead. */
+/**
+ * QT-44.2 f, QT-44.5, QT-44.7b: the kind sent, a number paying another record, no bank document,
+ * who confirms instead.
+ */
 const describeRequest = ({ action, after }: IChange): string | null => {
   const values = readValues(after);
   if (action === EAuditAction.Create) {
@@ -138,6 +141,7 @@ const describeRequest = ({ action, after }: IChange): string | null => {
       ...(acknowledged.some((code) => DUPLICATE_WARNINGS.includes(code))
         ? ['số tài khoản trùng hồ sơ khác']
         : []),
+      ...(values.documentName === null ? ['thiếu giấy tờ ngân hàng'] : []),
       ...describeSubstitute(values),
     ].join(', ');
   }

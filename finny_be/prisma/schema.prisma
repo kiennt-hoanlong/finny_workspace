@@ -622,7 +622,8 @@ model PayrollAccountRequest {
   newAccountNoHash  String?
   /// Empty for the request a new record starts with (UC 4.8 step 4).
   reason            String?
-  /// The bank document; empty once erased with the personal numbers (QT-21b d).
+  /// The bank document; empty when sent without one (QT-44.2 f), or once erased with the personal
+  /// numbers (QT-21b d).
   documentId        String?                     @unique
   document          StoredFile?                 @relation(fields: [documentId], references: [id], onDelete: Restrict)
   /// Until TASK-1353: the role that approved. No longer read nor written; the default keeps the

@@ -48,12 +48,16 @@ export class SubmitPayrollRequestDto implements ISubmitPayrollRequestInput {
   reason!: string;
 
   @ApiProperty({
+    type: String,
     format: 'uuid',
-    description: '`storedFileId` of what `POST /me/payroll-documents` answered',
+    nullable: true,
+    description:
+      '`storedFileId` of what `POST /me/payroll-documents` answered; `null` without a document (Đ2h)',
   })
-  @ValidateIf((_object: object, value: unknown) => value !== '')
+  // The frontend of the release before sends an empty text for no document.
+  @ValidateIf((_object: object, value: unknown) => value !== null && value !== '')
   @IsUUID()
-  documentId!: string;
+  documentId!: string | null;
 
   @ApiProperty({ enum: Object.values(EEmployeeWarning), isArray: true, required: false })
   @IsOptional()

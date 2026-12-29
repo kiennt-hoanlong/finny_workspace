@@ -1,4 +1,4 @@
-import { payrollRequestRowsSchema } from '@/features/payroll-request';
+import { payrollRequestRowsSchema, toPayrollRequestQuery } from '@/features/payroll-request';
 import {
   apiClient,
   composeConfirmPasswordHeaders,
@@ -21,7 +21,6 @@ import {
 
 import type {
   EEmployeePersonalField,
-  EPayrollRequestStatus,
   ICreateEmployeeInput,
   ICreatePriorLeaverInput,
   IEmployeeDetail,
@@ -30,6 +29,7 @@ import type {
   IEmployeeListQuery,
   IEmployeeListRow,
   IPayrollApproval,
+  IPayrollRequestFilter,
   IPayrollRequestRow,
   IPendingApprovalRow,
   IRecordHistoryEntry,
@@ -146,15 +146,17 @@ export const deleteEmployee = async ({
   });
 };
 
-/** Sending 5: every request of a record, for whoever holds View of FIN-01-HR at its company. */
+/** Sending 5: the requests of a record the filter keeps, for whoever holds View of FIN-01-HR at its company. */
 export const getPayrollRequests = async (
   employeeId: string,
-  status: EPayrollRequestStatus | '',
-): Promise<IPayrollRequestRow[]> =>
-  apiClient(
-    `${employeePath(employeeId)}/payroll-requests${status ? `?status=${status}` : ''}`,
+  filter: IPayrollRequestFilter,
+): Promise<IPayrollRequestRow[]> => {
+  const query = new URLSearchParams(toPayrollRequestQuery(filter)).toString();
+  return apiClient(
+    `${employeePath(employeeId)}/payroll-requests${query ? `?${query}` : ''}`,
     payrollRequestRowsSchema,
   );
+};
 
 export const getPendingApprovals = async (): Promise<IPendingApprovalRow[]> =>
   apiClient('/payroll-requests/pending-for-me', pendingApprovalsSchema);

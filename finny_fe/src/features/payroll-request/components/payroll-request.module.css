@@ -38,6 +38,20 @@
   color: var(--mindra-muted-foreground);
 }
 
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--mindra-space-2) var(--mindra-space-4);
+}
+
+.checkboxFilter {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--mindra-space-2);
+  min-height: var(--mindra-input-height);
+}
+
 /* The requests of the record (Bảng 3.8): nine columns scroll sideways in a narrow card. */
 .tableScroll {
   overflow-x: auto;
