@@ -177,14 +177,18 @@ describe('FIN-03 UC 4.10: partner code changes', () => {
       select: { recipientUserIds: true, payload: true },
     });
 
-  /** Who was reminded to change the code in MISA too, an id for each notice (QT-25 d). */
-  const misaReminderRecipients = async (): Promise<string[]> => {
+  /** Who the notices of a kind went to, an id for each notice. */
+  const recipientsOf = async (kind: string): Promise<string[]> => {
     const notices = await app.prisma.notificationOutbox.findMany({
-      where: { kind: ENotificationKind.PartnerCodeChangeMisaReminder },
+      where: { kind },
       select: { recipientUserIds: true },
     });
     return notices.flatMap(({ recipientUserIds }) => recipientUserIds).sort();
   };
+
+  /** Who was reminded to change the code in MISA too (QT-25 d). */
+  const misaReminderRecipients = (): Promise<string[]> =>
+    recipientsOf(ENotificationKind.PartnerCodeChangeMisaReminder);
 
   /** What an approval that went through leaves: its row, and the notices it sends. */
   const leftBy = async ({
@@ -560,6 +564,12 @@ describe('FIN-03 UC 4.10: partner code changes', () => {
       await expect(codeOf(partner)).resolves.toBe(`KH-MOI-${round}`);
       // One approval; one control notice to each CEO, one reminder of MISA to the submitter.
       await expect(leftBy(sent)).resolves.toEqual({ approvals: 1, notices: 3 });
+      await expect(recipientsOf(ENotificationKind.PartnerCodeChangedControl)).resolves.toEqual(
+        [ceo.id, second.id].sort(),
+      );
+      await expect(recipientsOf(ENotificationKind.PartnerCodeChangeMisaReminder)).resolves.toEqual([
+        chiefAccountant.id,
+      ]);
     }
   });
 
@@ -987,6 +997,49 @@ describe('FIN-03 UC 4.10: partner code changes', () => {
     ]);
     expect(decided(await approve(own, Ceo, mindraChief))).toMatchObject({ status: Approved });
     expect(decided(await approve(sent, Ceo, mindraChief))).toMatchObject({ status: Approved });
+  });
+
+  it('still counts whoever resigned at one company and works at the other (FIN-01 QT-10 b)', async () => {
+    const mindra = await createCompany(app, { code: 'MDR', name: 'Công ty Mindra' });
+    const sent = await send(await createPartner('DT00127'), 'DT00201', accountant);
+
+    await createEmployee(app, chiefAccountant.id, mindra.id, EmployeeStatus.RESIGNED);
+    await createEmployee(app, chiefAccountant.id, hoanLong.id, EmployeeStatus.ACTIVE);
+
+    expect(stepsOf(await read(sent, accountant))).toEqual([
+      stepRow(ChiefAccountant, Waiting),
+      stepRow(Ceo, Upcoming),
+    ]);
+    expect(decided(await approve(sent, ChiefAccountant, chiefAccountant))).toMatchObject({
+      status: Pending,
+    });
+  });
+
+  it('gives the CEO step to nobody of a company that stopped: it waits at the company of the request (QT-24.2 b, FIN-01 QT-16.2 a)', async () => {
+    const mindra = await createCompany(app, { code: 'MDR', name: 'Công ty Mindra' });
+    const director = await signInAt(mindra, [CompanyRole.CEO], 'Giám đốc Mindra');
+    const partner = await createPartner('DT00126');
+    const sent = await send(partner, 'DT00200', chiefAccountant);
+    await setStatusOf(ceo, UserStatus.LOCKED);
+    // Until Mindra stops, the step is its director's.
+    await expect(read(sent, director)).resolves.toMatchObject({ viewer: { decidableRole: Ceo } });
+
+    await app.prisma.company.update({
+      where: { id: mindra.id },
+      data: { status: ECompanyStatus.Inactive },
+    });
+
+    const waiting = await read(sent, director);
+    expect(waiting).toMatchObject({ status: Pending, viewer: { decidableRole: null } });
+    expect(stepsOf(waiting)).toEqual([
+      stepRow(ChiefAccountant, Skipped, 'HL', SubmitterHoldsRole),
+      stepRow(Ceo, Waiting, 'HL'),
+    ]);
+    expect(statusAndCode(await approve(sent, Ceo, director))).toEqual([
+      403,
+      EApiErrorCode.PermissionDenied,
+    ]);
+    await expect(codeOf(partner)).resolves.toBe('DT00126');
   });
 
   it('keeps the request waiting while no company has an active CEO, until somebody takes the role (QT-24.2 b)', async () => {

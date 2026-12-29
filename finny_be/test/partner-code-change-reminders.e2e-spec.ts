@@ -570,6 +570,36 @@ describe('FIN-03 QT-24.4: the notices and reminders of a code change request', (
     expect((await approve(sent, Ceo, director)).status).toBe(200);
   });
 
+  it('passes the chief accountant step on to the CEO who sent the request when no other CEO is left (QT-24.3 e, UC 4.10 4g)', async () => {
+    const sent = await send(await createPartner('KH0007'), 'KH-ANPHAT', ceo);
+    const at = (days: number): Promise<Date> => daysAfterSending(sent, days);
+    expect(await reminders.remindAll(await at(5))).toEqual(ran(1, 0));
+    expect(await reminders.remindAll(await at(10))).toEqual(ran(1, 0));
+    expect(await waitingFor(ceo)).toEqual([]);
+    await app.prisma.notificationOutbox.deleteMany();
+
+    expect(await reminders.remindAll(await at(15))).toEqual(ran(0, 1));
+
+    expect(await notices()).toEqual([
+      { kind: ENotificationKind.PartnerCodeChangeTurn, to: 'Tổng giám đốc' },
+    ]);
+    expect(await waitingFor(ceo)).toEqual(['KH-ANPHAT']);
+    const approved = await approve(sent, Ceo, ceo);
+    expect(partnerCodeChangeSchema.parse(approved.data)).toMatchObject({
+      status: EPartnerCodeChangeStatus.Approved,
+      partner: { code: 'KH-ANPHAT' },
+    });
+    expect(
+      await app.prisma.auditLog.findMany({
+        where: {
+          objectType: EAuditObjectType.PartnerCodeChange,
+          objectId: sent.id,
+          action: EAuditAction.Approve,
+        },
+      }),
+    ).toMatchObject([{ actorId: ceo.id, after: { role: Ceo, approvedOwnRequest: true } }]);
+  });
+
   describe('with nobody left to decide the CEO step but the submitter (UC 4.10 4g)', () => {
     let mindra: IWorkingCompany;
     /** Chief accountant of Mindra, and CEO of Hoàn Long, whose other CEO is locked. */
@@ -640,18 +670,23 @@ describe('FIN-03 QT-24.4: the notices and reminders of a code change request', (
     });
   });
 
-  it('neither approves nor rejects a request while no company has an active CEO, and reminds whoever takes the role (QT-24.2 b)', async () => {
+  it('neither approves nor rejects a request while no company has an active CEO, and reminds whoever takes the role at the next run (QT-24.2 b)', async () => {
     const sent = await send(await createPartner('DT00126'), 'DT00200', accountant);
-    const at = (days: number): Promise<Date> => daysAfterSending(sent, days);
     await app.prisma.user.update({ where: { id: ceo.id }, data: { status: UserStatus.LOCKED } });
     expect((await approve(sent, ChiefAccountant, chiefAccountant)).status).toBe(200);
+    // The CEO step came up with that approval: its days count from then.
+    const { decidedAt } = await app.prisma.partnerCodeChangeApproval.findFirstOrThrow({
+      where: { changeId: sent.id },
+    });
+    const at = (days: number): Date => new Date(decidedAt.getTime() + days * DAY_MS);
     await app.prisma.notificationOutbox.deleteMany();
 
     for (const days of [5, 10, 15, 20]) {
-      await reminders.remindAll(await at(days));
+      expect(await reminders.remindAll(at(days))).toEqual(ran(0, 0));
     }
 
     expect(await notices()).toEqual([]);
+    expect(await app.prisma.partnerCodeChangeReminder.count()).toBe(0);
     expect(await read(sent, accountant)).toMatchObject({
       status: EPartnerCodeChangeStatus.Pending,
       partner: { code: 'DT00126' },
@@ -660,14 +695,17 @@ describe('FIN-03 QT-24.4: the notices and reminders of a code change request', (
     const newCeo = await signInAt([CompanyRole.CEO], 'Tổng giám đốc mới');
 
     expect(await waitingFor(newCeo)).toEqual(['DT00200']);
-    await reminders.remindAll(await at(25));
-    expect(await notices()).toEqual([
-      {
+    // The next 08:00, not the next fifth day; the reminders after it come 5 days apart again.
+    expect(await reminders.remindAll(at(21))).toEqual(ran(1, 0));
+    expect(await reminders.remindAll(at(25))).toEqual(ran(0, 0));
+    expect(await reminders.remindAll(at(26))).toEqual(ran(1, 0));
+    expect(await notices()).toEqual(
+      [21, 26].map((waitedDays) => ({
         kind: ENotificationKind.PartnerCodeChangeReminder,
         to: 'Tổng giám đốc mới',
-        waitedDays: 25,
-      },
-    ]);
+        waitedDays,
+      })),
+    );
     expect((await approve(sent, Ceo, newCeo)).status).toBe(200);
   });
 

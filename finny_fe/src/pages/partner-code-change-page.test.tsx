@@ -217,6 +217,7 @@ describe('PartnerCodeChangePage', () => {
     expect(
       within(decision).getByText('Bạn duyệt với vai trò Tổng giám đốc Hoàn Long'),
     ).toBeInTheDocument();
+    expect(within(decision).getByRole('button', { name: 'Từ chối' })).toBeEnabled();
     expect(screen.getByRole('button', { name: /^Rút/ })).toBeInTheDocument();
     // Their one approval changes the code, not the sending of the request.
     expect(getStatus()).toHaveTextContent('Chờ duyệt');
