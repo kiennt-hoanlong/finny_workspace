@@ -15,12 +15,6 @@
   text-overflow: ellipsis;
 }
 
-/* An account number is read to its end: one of 34 characters (QT-27.1 a) takes a second line. */
-.grid .number {
-  white-space: normal;
-  overflow-wrap: anywhere;
-}
-
 /* The card draws the bottom edge. */
 .grid tbody tr:last-child > td {
   border-bottom: 0;
