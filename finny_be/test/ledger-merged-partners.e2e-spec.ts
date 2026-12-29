@@ -393,6 +393,16 @@ describe('QT-37: merged partners in the books, by what was locked at the merge',
       lines: [['DT00125', 'DT00131', -12.5]],
       closing: 17.5,
     });
+    // One day of October, which lies in no period: nobody locked it.
+    expect(await readSubLedger(hoanLong, dt00131, 'from=2026-10-31&to=2026-12-31')).toEqual({
+      party: partyOf(dt00125),
+      opening: 0,
+      lines: [
+        ['DT00125', 'DT00125', 30],
+        ['DT00125', 'DT00131', -12.5],
+      ],
+      closing: 17.5,
+    });
   });
 
   it('goes by the suggestion each merge leaves, and without one shows the partner kept', async () => {

@@ -49,6 +49,19 @@ export const chooseLedgerDays = (
     : inOrder(first.startDate, last.endDate, 'fromPeriodId, toPeriodId');
 };
 
+/** Whether each of the days lies in one of `periods`: those of the company, by date. */
+export const liesInPeriods = (
+  { from, to }: ILedgerDayRange,
+  periods: readonly ILedgerPeriod[],
+): boolean => {
+  const firstOutside = periods.reduce(
+    (day, { startDate, endDate }) =>
+      startDate <= day && day <= endDate ? addDays(endDate, 1) : day,
+    from,
+  );
+  return firstOutside > to;
+};
+
 /**
  * The days with what lies before them (UC 4.9, 1b). `periods`: every period of the company, by
  * date. The days that bring the opening balance are those of the last period begun before `from`,

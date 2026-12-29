@@ -1,6 +1,7 @@
 import { EPeriodLockAction } from '@finny/shared';
 import {
   composeCountedPartnerOf,
+  IPartnerMergeFacts,
   IPartnerMergeStep,
   IPeriodLockChange,
 } from './partner-merge-scope.rules';
@@ -26,6 +27,16 @@ const merge = (mergedId: string, keptId: string, day: string): IPartnerMergeStep
 /** The example of QT-37: DT00131 into DT00125 on 12/01/2027, December locked, January open. */
 const MERGE = merge('DT00131', 'DT00125', '2027-01-12');
 const DECEMBER_LOCKED = change(Lock, DECEMBER, '2027-01-10');
+
+/** That merge in a view of December, but for what `over` says. */
+const countedIn = (over: Partial<IPartnerMergeFacts>): ((partnerId: string) => string) =>
+  composeCountedPartnerOf({
+    steps: [MERGE],
+    periodIds: [DECEMBER],
+    isWithinPeriods: true,
+    lockChanges: [DECEMBER_LOCKED],
+    ...over,
+  });
 
 describe('composeCountedPartnerOf (QT-37, FIN-03 QT-13.4 b)', () => {
   it.each<[string, string[], IPeriodLockChange[], string]>([
@@ -75,29 +86,32 @@ describe('composeCountedPartnerOf (QT-37, FIN-03 QT-13.4 b)', () => {
       [DECEMBER_LOCKED, change(Rebaseline, DECEMBER, '2027-01-11')],
       'DT00131',
     ],
-    ['days in no period', [], [], 'DT00125'],
   ])('counts DT00131 in %s', (_view, periodIds, lockChanges, expected) => {
-    const countedOf = composeCountedPartnerOf({ steps: [MERGE], periodIds, lockChanges });
+    const countedOf = countedIn({ periodIds, lockChanges });
 
     expect(countedOf('DT00131')).toBe(expected);
     expect(countedOf('DT00125')).toBe('DT00125');
     expect(countedOf('DT00200')).toBe('DT00200');
   });
 
+  it.each([
+    ['a locked period and a day in no period', [DECEMBER]],
+    ['days in no period only', []],
+  ])('counts DT00131 for the partner kept in %s', (_view, periodIds) => {
+    expect(countedIn({ periodIds, isWithinPeriods: false })('DT00131')).toBe('DT00125');
+  });
+
   it('counts a merge that nothing says the time of, in a locked period too', () => {
-    const countedOf = composeCountedPartnerOf({
+    const countedOf = countedIn({
       steps: [{ ...MERGE, at: null }, merge('DT00141', 'DT00131', '2027-01-12')],
-      periodIds: [DECEMBER],
-      lockChanges: [DECEMBER_LOCKED],
     });
 
     expect(['DT00141', 'DT00131'].map(countedOf)).toEqual(['DT00125', 'DT00125']);
   });
 
   it('comes to an end on rows that lead in a circle', () => {
-    const countedOf = composeCountedPartnerOf({
+    const countedOf = countedIn({
       steps: [MERGE, merge('DT00125', 'DT00131', '2027-01-13')],
-      periodIds: [JANUARY],
       lockChanges: [],
     });
 
@@ -129,7 +143,7 @@ describe('composeCountedPartnerOf (QT-37, FIN-03 QT-13.4 b)', () => {
         ['DT00125', 'DT00125'],
       ],
     ])('counts DT00141 and DT00131 in %s', (_view, periodIds, lockChanges, expected) => {
-      const countedOf = composeCountedPartnerOf({ steps, periodIds, lockChanges });
+      const countedOf = countedIn({ steps, periodIds, lockChanges });
 
       expect(['DT00141', 'DT00131'].map(countedOf)).toEqual(expected);
     });

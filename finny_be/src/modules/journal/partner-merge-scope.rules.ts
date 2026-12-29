@@ -19,6 +19,8 @@ export interface IPartnerMergeFacts {
   steps: readonly IPartnerMergeStep[];
   /** The periods of the view, all of one company: each company locks its own. */
   periodIds: readonly string[];
+  /** Whether each day of the view lies in a period of the company. */
+  isWithinPeriods: boolean;
   /**
    * The history of those periods, in any order. Locking a period always writes a line of it, so a
    * period without any was open at every merge, whatever its status says.
@@ -31,13 +33,14 @@ export interface IPartnerMergeFacts {
  *
  * A merge counts in a view unless every period of it was locked when the merge was confirmed: such
  * books read the same for good, also once a period is reopened or locked again. A period that did
- * not exist yet was not locked. A view has one answer for all its days, so that the opening
- * figures, the movements and the closing figures of a row add up. Of merges that follow one
- * another the last one that counts decides (FIN-03 QT-13.5).
+ * not exist yet was not locked, and neither were days that lie in no period. A view has one answer
+ * for all its days, so that the opening figures, the movements and the closing figures of a row add
+ * up. Of merges that follow one another the last one that counts decides (FIN-03 QT-13.5).
  */
 export const composeCountedPartnerOf = ({
   steps,
   periodIds,
+  isWithinPeriods,
   lockChanges,
 }: IPartnerMergeFacts): ((partnerId: string) => string) => {
   const history = lockChanges
@@ -50,7 +53,7 @@ export const composeCountedPartnerOf = ({
       history.filter((change) => change.at <= at).map(({ periodId, action }) => [periodId, action]),
     );
     return (
-      periodIds.length > 0 && periodIds.every((id) => lastAction.get(id) === EPeriodLockAction.Lock)
+      isWithinPeriods && periodIds.every((id) => lastAction.get(id) === EPeriodLockAction.Lock)
     );
   };
 

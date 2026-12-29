@@ -1,4 +1,9 @@
-import { chooseLedgerDays, composeLedgerRange, ILedgerPeriod } from './ledger-range.rules';
+import {
+  chooseLedgerDays,
+  composeLedgerRange,
+  ILedgerPeriod,
+  liesInPeriods,
+} from './ledger-range.rules';
 
 const december: ILedgerPeriod = { id: 'dec', startDate: '2026-12-01', endDate: '2026-12-31' };
 const january: ILedgerPeriod = { id: 'jan', startDate: '2027-01-01', endDate: '2027-01-31' };
@@ -34,6 +39,25 @@ describe('chooseLedgerDays', () => {
     ['a period of someone else', { fromPeriodId: 'jan', toPeriodId: 'other' }],
   ])('refuses %s', (_name, ask) => {
     expect(chooseLedgerDays(ask, periods).kind).toBe('invalid');
+  });
+});
+
+describe('liesInPeriods', () => {
+  it.each([
+    ['a period', '2027-01-01', '2027-01-31', true],
+    ['a part of one', '2027-01-10', '2027-01-10', true],
+    ['parts of two and one between them', '2026-12-31', '2027-02-01', true],
+    ['the day before the first period', '2026-11-30', '2026-12-31', false],
+    ['the day after the last period', '2027-02-01', '2027-03-01', false],
+    ['days after all of them', '2027-04-01', '2027-04-30', false],
+  ])('answers for %s', (_days, from, to, expected) => {
+    expect(liesInPeriods({ from, to }, periods)).toBe(expected);
+  });
+
+  it('sees a gap between two periods', () => {
+    expect(liesInPeriods({ from: '2026-12-01', to: '2027-02-28' }, [december, february])).toBe(
+      false,
+    );
   });
 });
 

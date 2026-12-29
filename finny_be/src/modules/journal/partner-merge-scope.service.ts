@@ -1,7 +1,8 @@
 import { ELedgerPartnerScope, EPartnerMergeSuggestionStatus, ICodedRef } from '@finny/shared';
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
-import { toDateColumn } from '../../database/date-column';
+import { fromDateColumn, toDateColumn } from '../../database/date-column';
+import { liesInPeriods } from './ledger-range.rules';
 import {
   composeCountedPartnerOf,
   IPartnerMergeFacts,
@@ -114,16 +115,30 @@ export class PartnerMergeScopeService {
     const periods = await tx.accountingPeriod.findMany({
       where: {
         companyId,
-        // One that only fills the first year has no entry and no history.
-        isPreLocked: false,
         startDate: { lte: toDateColumn(to) },
         endDate: { gte: toDateColumn(from) },
       },
-      select: { id: true, lockEvents: { select: { action: true, occurredAt: true } } },
+      orderBy: { startDate: 'asc' },
+      select: {
+        id: true,
+        startDate: true,
+        endDate: true,
+        isPreLocked: true,
+        lockEvents: { select: { action: true, occurredAt: true } },
+      },
     });
     return {
       steps: mergesNow.map((merge) => recordOf.get(merge.mergedId) ?? merge),
-      periodIds: periods.map(({ id }) => id),
+      // One that only fills the first year has no entry and no history: it was never open.
+      periodIds: periods.filter(({ isPreLocked }) => !isPreLocked).map(({ id }) => id),
+      isWithinPeriods: liesInPeriods(
+        { from, to },
+        periods.map(({ id, startDate, endDate }) => ({
+          id,
+          startDate: fromDateColumn(startDate),
+          endDate: fromDateColumn(endDate),
+        })),
+      ),
       lockChanges: periods.flatMap(({ id, lockEvents }) =>
         lockEvents.map(({ action, occurredAt }) => ({ periodId: id, action, at: occurredAt })),
       ),
