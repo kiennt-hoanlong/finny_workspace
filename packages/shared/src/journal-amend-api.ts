@@ -19,17 +19,19 @@ import type {
   IJournalAttachmentInput,
   IJournalEntry,
   IJournalEntryInput,
+  IJournalPostResult,
 } from './journal-entry-api';
 import type { IJournalEntryDetail } from './journal-entry-detail';
 import type { ILedgerDayRange } from './ledger-api';
 import type { IUserRef } from './user';
 
-/** Whether one of the three corrections may be made now, and every reason it may not. */
+/** Whether one of the three corrections may be made now, and why it may not. */
 export interface IAmendCheckItem {
   allowed: boolean;
   /**
-   * Empty when `allowed`. Each an `EJournalBlockerCode`, with the `params` its comment names: the
-   * page says them all at once, in the box "Chưa sửa được bút toán" (design 1475:219531).
+   * Empty when `allowed`, else the one reason the page says, in the box "Chưa sửa được bút toán"
+   * (design 1475:219531): the first in the order of UC 4.5 (1b, then 1c). Its code is an
+   * `EJournalBlockerCode`, with the `params` the comment of that code names.
    */
   blockers: IJournalIssue[];
 }
@@ -59,6 +61,11 @@ export interface IJournalAmendCheck {
    * original on (UC 4.5 1k). `null` when not allowed.
    */
   reversalPostingDateRange: ILedgerDayRange | null;
+  /**
+   * Always ''. Only for a page opened before v0.4.0, which refuses an answer without it: the
+   * release after can leave it out.
+   */
+  reversalDescription?: string;
 }
 
 /**
@@ -113,8 +120,8 @@ export interface ICancelJournalEntryInput {
  * The reversal is made, posted, and its original marked as reversed in one go (QT-21, v0.4.0): a
  * refusal leaves nothing behind, no draft and no number taken. A field left empty, or a basis too
  * long, is refused as `FIELDS_REJECTED`, with `fieldErrors` naming it. A posting date outside
- * `reversalPostingDateRange`, or a document number the rules refuse, is refused as
- * `JOURNAL_ENTRY_INVALID`, each issue with its `field` (`postingDate`, `documentNumber`). The
+ * `reversalPostingDateRange` is refused as `JOURNAL_ENTRY_INVALID`, at the `field` `postingDate`; a
+ * document number the rules refuse as `JOURNAL_ENTRY_POST_BLOCKED`, at `documentNumber`. The
  * original that cannot be reversed: `JOURNAL_ENTRY_AMEND_BLOCKED`. A company without its chief
  * accountant: `CHIEF_ACCOUNTANT_MISSING`.
  */
@@ -140,6 +147,8 @@ export interface IReverseJournalEntryInput {
 export interface IReversedJournalEntry {
   /** The reversal, posted: its `entryNumber` is the one of the toast "Đã đảo bút toán … bằng …". */
   entry: IJournalEntry;
+  /** Always posted. Only for a page opened before v0.4.0, as `reversalDescription` above. */
+  postResult?: IJournalPostResult;
 }
 
 /** A line of "Lịch sử sửa" (route 3.5, QT-29): one amendment or the cancellation. */

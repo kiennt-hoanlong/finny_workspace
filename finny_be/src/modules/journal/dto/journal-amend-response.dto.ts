@@ -19,6 +19,7 @@ import {
   JournalEntryResponseDto,
   JournalIssueResponseDto,
   JournalNoticeResponseDto,
+  JournalPostResultResponseDto,
 } from './journal-entry-response.dto';
 
 export class LedgerDayRangeResponseDto implements ILedgerDayRange {
@@ -53,6 +54,9 @@ export class JournalAmendCheckResponseDto implements IJournalAmendCheck {
 
   @ApiProperty({ type: LedgerDayRangeResponseDto, nullable: true })
   reversalPostingDateRange!: LedgerDayRangeResponseDto | null;
+
+  @ApiProperty()
+  reversalDescription!: string;
 }
 
 /** Route 3.2. */
@@ -71,6 +75,9 @@ export class AmendedJournalEntryResponseDto implements IAmendedJournalEntry {
 export class ReversedJournalEntryResponseDto implements IReversedJournalEntry {
   @ApiProperty({ type: JournalEntryResponseDto })
   entry!: JournalEntryResponseDto;
+
+  @ApiProperty({ type: JournalPostResultResponseDto })
+  postResult!: JournalPostResultResponseDto;
 }
 
 /** Route 3.5, one line. */
