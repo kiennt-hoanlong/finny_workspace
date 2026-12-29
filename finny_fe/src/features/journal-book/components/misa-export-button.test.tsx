@@ -11,7 +11,9 @@ import { delay, http, HttpResponse } from 'msw';
 
 import {
   accountingOverviewFixture,
+  failReads,
   generalJournalPageFixture,
+  holdReads,
   mindraFixture,
   misaExportCheckAccountsFixture,
   misaExportCheckCatchUpFixture,
@@ -34,6 +36,9 @@ const EXPORT = [EPermissionAction.View, EPermissionAction.Export].map((action) =
 const DONE = 'Kỳ 01/2027: 12 dòng bút toán, tệp MDR-01-2027-20270128-1530.xlsx';
 const NEW_PARTNERS =
   'Kỳ này có đối tác mới chưa có trên MISA. Hãy xuất danh bạ đối tác, nhập vào MISA trước, rồi mới nhập tệp này';
+const PARTNERS_PATH = '/misa-exports/new-partners';
+const READING = 'Đang tải…';
+const UNREACHABLE = 'Không kết nối được tới Finny. Hãy kiểm tra mạng rồi bấm Tải lại';
 const ONLY_NEW = 'Chỉ xuất bút toán chưa từng xuất sang MISA';
 const NO_ENTRIES =
   'Kỳ 01/2027 chưa có bút toán đã chốt để xuất. Hãy chốt version MISA của kỳ này hoặc chọn kỳ khác';
@@ -66,7 +71,7 @@ const recordRequests = (check?: IMisaExportCheck) => {
 const answerNewPartners = () => {
   const asked: (string | null)[] = [];
   server.use(
-    http.get('*/misa-exports/new-partners', ({ request }) => {
+    http.get(`*${PARTNERS_PATH}`, ({ request }) => {
       const periodId = new URL(request.url).searchParams.get('periodId');
       asked.push(periodId);
       return HttpResponse.json({ hasNewPartners: periodId === 'ap-2027-01' });
@@ -145,7 +150,7 @@ describe('MisaExportButton', () => {
     const user = userEvent.setup();
     const { checked, made } = recordRequests();
     const saved = recordSavedFiles();
-    renderButton();
+    const { queryClient } = renderButton();
 
     await user.click(await screen.findByRole('button', { name: OPEN }));
     const dialog = screen.getByRole('dialog', { name: OPEN });
@@ -158,6 +163,9 @@ describe('MisaExportButton', () => {
     expect(onlyNew).toHaveAccessibleDescription(
       'Bỏ đánh dấu thì xuất cả kỳ, gồm cả bút toán đã xuất trước đây',
     );
+    await waitFor(() => expect(queryClient.isFetching()).toBe(0));
+    expect(within(dialog).queryByText(NEW_PARTNERS)).not.toBeInTheDocument();
+    expect(within(dialog).queryByText(READING)).not.toBeInTheDocument();
 
     await user.click(within(dialog).getByRole('button', { name: 'Xuất' }));
 
@@ -174,7 +182,7 @@ describe('MisaExportButton', () => {
     const asked = answerNewPartners();
     const { made } = recordRequests();
     recordSavedFiles();
-    renderButton();
+    const { queryClient } = renderButton();
 
     await user.click(await screen.findByRole('button', { name: OPEN }));
     expect(await screen.findByText(NEW_PARTNERS)).toBeInTheDocument();
@@ -185,6 +193,7 @@ describe('MisaExportButton', () => {
     await user.click(period);
     await user.click(await screen.findByRole('option', { name: '12/2026' }));
     await waitFor(() => expect(asked).toEqual(['ap-2027-01', 'ap-2026-12']));
+    await waitFor(() => expect(queryClient.isFetching()).toBe(0));
     expect(screen.queryByText(NEW_PARTNERS)).not.toBeInTheDocument();
     await user.click(period);
     await user.click(await screen.findByRole('option', { name: '01/2027' }));
@@ -209,12 +218,35 @@ describe('MisaExportButton', () => {
     expect(screen.queryByText(NEW_PARTNERS)).not.toBeInTheDocument();
   });
 
+  it('says that it is still asking about new partners, and holds nothing back meanwhile', async () => {
+    const user = userEvent.setup();
+    const answer = holdReads({ [PARTNERS_PATH]: { hasNewPartners: true } });
+    renderButton();
+
+    await user.click(await screen.findByRole('button', { name: OPEN }));
+    expect(await screen.findByText(READING)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Xuất' })).toBeEnabled();
+    answer();
+
+    expect(await screen.findByText(NEW_PARTNERS)).toBeInTheDocument();
+    expect(screen.queryByText(READING)).not.toBeInTheDocument();
+  });
+
+  it('asks again each time it opens, and never goes by the answer of before', async () => {
+    const user = userEvent.setup();
+    const { queryClient } = renderButton();
+    await user.click(await screen.findByRole('button', { name: OPEN }));
+    await waitFor(() => expect(queryClient.isFetching()).toBe(0));
+    await user.click(screen.getByRole('button', { name: 'Hủy' }));
+
+    failReads([PARTNERS_PATH], 'offline');
+    await user.click(screen.getByRole('button', { name: OPEN }));
+
+    expect(await screen.findByText(UNREACHABLE)).toBeInTheDocument();
+  });
+
   it.each([
-    [
-      'Finny cannot be reached (MSG-CHUNG-35)',
-      HttpResponse.error(),
-      'Không kết nối được tới Finny. Hãy kiểm tra mạng rồi bấm Tải lại',
-    ],
+    ['Finny cannot be reached (MSG-CHUNG-35)', HttpResponse.error(), UNREACHABLE],
     [
       'it failed unexpectedly (MSG-CHUNG-33)',
       HttpResponse.json(
@@ -225,19 +257,21 @@ describe('MisaExportButton', () => {
     ],
   ])(
     'says that it cannot tell about new partners, and asks again on "Tải lại": %s',
-    async (_, answer, sentence) => {
+    async (_, failure, sentence) => {
       const user = userEvent.setup();
-      answerNewPartners();
-      server.use(http.get('*/misa-exports/new-partners', () => answer, { once: true }));
+      const answer = holdReads({ [PARTNERS_PATH]: { hasNewPartners: true } });
+      server.use(http.get(`*${PARTNERS_PATH}`, () => failure, { once: true }));
       renderButton();
 
       await user.click(await screen.findByRole('button', { name: OPEN }));
       expect(await screen.findByText(sentence)).toBeInTheDocument();
       expect(screen.getByRole('button', { name: 'Xuất' })).toBeEnabled();
       await user.click(screen.getByRole('button', { name: 'Tải lại' }));
+      expect(await screen.findByText(READING)).toBeInTheDocument();
+      expect(screen.queryByText(sentence)).not.toBeInTheDocument();
+      answer();
 
       expect(await screen.findByText(NEW_PARTNERS)).toBeInTheDocument();
-      expect(screen.queryByText(sentence)).not.toBeInTheDocument();
     },
   );
 
@@ -397,6 +431,7 @@ describe('MisaExportButton', () => {
     expect(await within(dialog).findByRole('alert')).toHaveTextContent('Chưa chọn kỳ. Hãy chọn kỳ');
     expect(checked).toEqual([]);
     expect(asked).toEqual([]);
+    expect(within(dialog).queryByText(READING)).not.toBeInTheDocument();
   });
 
   it('stays open until the export is made: closed before, its file would be lost', async () => {

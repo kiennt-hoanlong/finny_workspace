@@ -95,7 +95,6 @@ export const MisaExportDialog = ({
   // Nothing goes into MISA from a period that cannot be exported.
   const isReminded = !periodError && partners.data?.hasNewPartners === true;
   const reminderRef = isReminded ? reminderId : undefined;
-  const isNotAsked = partners.failure !== null || partners.waiting === 'offline';
 
   return (
     <Dialog open className={styles.dialog} onOpenChange={onClose}>
@@ -151,9 +150,8 @@ export const MisaExportDialog = ({
             {isNothingNew ? t('misa.nothingNew', { period }) : null}
           </FieldError>
         </fieldset>
-        {isNotAsked ? (
-          <ChoiceReadNotice describeError={describeFailure} reads={[partners]} />
-        ) : null}
+        {/* A company without a period has nothing to ask about. */}
+        {periodId ? <ChoiceReadNotice describeError={describeFailure} reads={[partners]} /> : null}
         {error ? <Callout title={error} tone="destructive" /> : null}
         <DialogFooter>
           <Button disabled={isPending} onClick={onClose} variant="outline">

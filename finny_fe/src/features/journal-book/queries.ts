@@ -62,12 +62,13 @@ export const misaExportListOptions = (query: IMisaExportListQuery) =>
     queryFn: async () => getMisaExports(query),
   });
 
-/** Asked again each time: a partner, or an entry that names one, may be new since. */
+/** Asked each time, never from the cache: a partner, or an entry with one, may be new since. */
 export const misaNewPartnersOptions = (periodId: string) =>
   queryOptions({
     queryKey: journalBookKeys.misaNewPartners(periodId),
     queryFn: periodId ? async () => getMisaNewPartners(periodId) : skipToken,
     staleTime: 0,
+    gcTime: 0,
   });
 
 export const ledgerIntegrityOptions = () =>

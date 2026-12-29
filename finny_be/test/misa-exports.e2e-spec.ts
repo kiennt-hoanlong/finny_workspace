@@ -440,7 +440,7 @@ describe('Export of the general journal to MISA (e2e)', () => {
       expect(main[0]?.[COLUMN.creditPartner]).toBe(books.partners.minhAn.code);
     });
 
-    it('writes the last partner kept when one merge follows another (FIN-03 QT-37)', async () => {
+    it('writes the last partner kept when one merge follows another (QT-37)', async () => {
       const { songHong, minhAn } = books.partners;
       const last = await app.prisma.partner.create({
         data: {
