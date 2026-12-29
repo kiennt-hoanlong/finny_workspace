@@ -32,6 +32,7 @@ on:
       - '.github/workflows/_build-images.yml'
       - '.github/workflows/_deploy.yml'
       - '.github/workflows/be-ci.yml'
+      - '.github/actions/setup-fe/**'
       - '.github/workflows/fe-ci.yml'
   workflow_dispatch:
 
@@ -99,6 +100,7 @@ jobs:
               - 'pnpm-workspace.yaml'
               - '.nvmrc'
               - '.dockerignore'
+              - '.github/actions/setup-fe/**'
               - '.github/workflows/fe-ci.yml'
             nginx:
               - 'nginx/**'
