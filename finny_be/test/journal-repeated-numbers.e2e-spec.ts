@@ -299,6 +299,8 @@ describe('Journal entries: a document number typed twice (e2e)', () => {
 
   it('is posted once when two entries of one partner are sent at the same time', async () => {
     const press = () => send(typedOn([anBinh]));
+    // The first posting of a company adds the row of its books, which is held here.
+    await post([books.partners.minhAn], bySystem);
 
     const [first, second] = await runInOrder(
       app,
