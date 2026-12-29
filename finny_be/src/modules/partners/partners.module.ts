@@ -6,6 +6,7 @@ import { AuditLogModule } from '../audit-log/audit-log.module';
 import { ControlSettingValuesModule } from '../control-settings/control-setting-values.module';
 import { JournalModule } from '../journal/journal.module';
 import { NotificationsModule } from '../notifications/notifications.module';
+import { ProjectsModule } from '../projects/projects.module';
 import { InternalCompaniesController } from './internal-companies.controller';
 import { PartnerAccessService } from './partner-access.service';
 import { PartnerAuditService } from './partner-audit.service';
@@ -54,6 +55,7 @@ import { PartnersService } from './partners.service';
     JournalModule,
     NotificationsModule,
     ControlSettingValuesModule,
+    ProjectsModule,
   ],
   controllers: [
     PartnersController,

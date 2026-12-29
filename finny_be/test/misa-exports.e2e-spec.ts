@@ -137,9 +137,9 @@ describe('Export of the general journal to MISA (e2e)', () => {
         ...over,
       },
     });
-  const cancel = (entry: IJournalEntry) =>
+  const cancel = (entry: Pick<IJournalEntry, 'id' | 'version'>) =>
     correct(`${entry.id}/cancel`, { version: entry.version, reason: 'Ghi nhầm' });
-  const reverse = async (entry: IJournalEntry) => {
+  const reverse = async (entry: Pick<IJournalEntry, 'id' | 'version'>) => {
     const basis = await storeEvidence(app, books.company.id, chief.userId);
     await correct(`${entry.id}/reversal`, {
       version: entry.version,
@@ -147,6 +147,24 @@ describe('Export of the general journal to MISA (e2e)', () => {
       reversalBasis: 'Biên bản đối chiếu công nợ số 12',
       basisFileIds: [basis.id],
     });
+  };
+  /** The reversal of the entry in force. */
+  const readReversal = (entry: Pick<IJournalEntry, 'id'>) =>
+    app.prisma.journalEntry.findFirstOrThrow({
+      where: { reversesEntryId: entry.id, status: EJournalEntryStatus.Posted },
+      select: { id: true, version: true, entryNumber: true },
+    });
+  /** Cancels the reversal of the entry, then reverses the entry again. */
+  const reverseAgain = async (entry: Pick<IJournalEntry, 'id'>) => {
+    const cancelled = await readReversal(entry);
+    await cancel(cancelled);
+    await reverse(
+      await app.prisma.journalEntry.findUniqueOrThrow({
+        where: { id: entry.id },
+        select: { id: true, version: true },
+      }),
+    );
+    return { cancelled, made: await readReversal(entry) };
   };
 
   const addAccount = (code: string, over: Partial<Prisma.AccountUncheckedCreateInput> = {}) =>
@@ -958,6 +976,38 @@ describe('Export of the general journal to MISA (e2e)', () => {
       });
 
       // Nothing changed since: the sheet stays, empty.
+      expect((await readFile(await exportAs(chief))).comparison).toEqual([]);
+    });
+
+    it('lists a reversal cancelled since, if MISA has it, and the one made in its place', async () => {
+      const reversed = await post(serviceLines(1_000_000));
+      const kept = await post(serviceLines(2_000_000));
+      await reverse(reversed);
+      await closeAll();
+      await exportAs(chief);
+      const known = await reverseAgain(reversed);
+      expect(await flaggedIds()).toEqual([known.cancelled.id]);
+      await reverse(kept);
+      const unknown = await reverseAgain(kept);
+      await closeAll();
+
+      const { main, comparison } = await readFile(await exportAs(chief));
+
+      expect(main.map((row) => [row[COLUMN.entryNumber], row[COLUMN.firstExport]])).toEqual([
+        [reversed.entryNumber, 1],
+        [kept.entryNumber, 1],
+        [known.made.entryNumber, null],
+        [unknown.made.entryNumber, null],
+      ]);
+      // The first entry was reversed in MISA before, and still is. The first reversal of the second
+      // never got there.
+      expect(comparison).toEqual([
+        [kept.entryNumber, 'Đã đảo'],
+        [known.cancelled.entryNumber, 'Đã hủy'],
+        [known.made.entryNumber, 'Mới'],
+        [unknown.made.entryNumber, 'Mới'],
+      ]);
+      expect(await flaggedIds()).toEqual([]);
       expect((await readFile(await exportAs(chief))).comparison).toEqual([]);
     });
 
