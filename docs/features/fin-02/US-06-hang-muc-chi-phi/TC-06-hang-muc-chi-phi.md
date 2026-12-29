@@ -5,6 +5,7 @@ Last synced: 2026-12-28
 <!-- Nguồn: finny-tai-lieu-ba docs/r0-fin-02.md mục 4.8, 4.9 (bản fe3109e); docs/product/release-0/fin-02/sequences.md#17-hạng-mục-chi-phí-thêm-kích-hoạt-ngừng-dùng; issue #41, #42 -->
 <!-- TASK-1247 (23/12/2026): thêm R60; chữ đối chiếu finny-tai-lieu-ba docs/r0-fin-02.md bản fb1f16c. Kế hoạch: ../US-03-loai-tien-va-nguon-tien/plan.md, mục TASK-1247 -->
 <!-- TASK-1247 phần 2 (24/12/2026): thêm E30, R61 đến R63; chữ đối chiếu finny-tai-lieu-ba docs/r0-fin-02.md bản 4ff10ef (4.9 ngoại lệ 2a, Dùng lại 3a). Kế hoạch: ../US-03-loai-tien-va-nguon-tien/plan.md, mục TASK-1247, phần 2 -->
+<!-- TASK-1392 (29/12/2026): thêm H38, E45, R73, R74, sửa câu của R60; nguồn: đặc tả v0.4.0, docs/r0-fin-02/08-them-sua-hang-muc-chi-phi.md, 09-kich-hoat-ngung-hang-muc.md; bảng thay đổi ở issue #79, dòng 34, 41, 42 -->
 <!-- Rà soát 28/12/2026 (hai người cùng sửa một hạng mục): thêm H35. Nguồn: FIN-02 mục 2.3 dòng 6 bản BA 22596f2, UC 4.8 -->
 
 Dữ liệu dựng sẵn: Kế toán trưởng `claude.test@mindra.vn` tại Hoàn Long (HL) và Mindra (MDR); nhóm VP "Văn phòng" (Quản lý, Đang dùng) có VP-THUE "Thuê văn phòng" (Đang dùng, đủ ba điều kiện, tài khoản gợi ý 6427) và VP-DIEN (Chưa kích hoạt); hạng mục nạp sẵn CP, CP-DUAN, NS, LUONG.
@@ -42,7 +43,9 @@ Vai trò thử quyền ở HL: Chỉ Xem; Xem + Tạo; Xem + Sửa; Xem + Xóa; 
 | Ngoài phạm vi | Dòng báo cáo ngoại lệ khi đổi tài khoản gợi ý, dấu được trừ, tính chất, yếu tố của hạng mục đã có bút toán | — | Báo cáo của FIN-21 chưa có; H21 chỉ kiểm nhật ký có đủ giá trị trước, sau |
 | Ngoài phạm vi | Kiểm thêm FIN-05 của 4.8 (chọn hạng mục trên phiếu, điền sẵn theo đối tác, nhãn Thiếu tệp, nhãn Không được trừ trên dòng phiếu) | — | FIN-05 chưa có |
 | Câu hỏi mở | không có | — | — |
-| Câu chữ (TASK-1247) | Chữ đổi theo đặc tả fb1f16c: câu 2c của nhóm CP, NS ghi do Finny quản lý | 1/1 câu | R60 |
+| Câu chữ (TASK-1247) | Chữ đổi theo đặc tả fb1f16c: câu 2c của nhóm CP, NS ghi do Finny quản lý (TASK-1392 đổi lại, xem dòng dưới) | 1/1 câu | R60 |
+| Câu chữ (TASK-1392) | "do Finny quản lý" thành "do hệ thống quản lý": sửa, xóa CP-DUAN; đổi mã, xóa nhóm CP, NS; ngừng dùng CP-DUAN | 3/3 câu | R60, R73, R74 |
+| Danh sách (TASK-1392) | Nhóm CP đứng đầu cây khi có nhóm mã nhỏ hơn; dòng được chọn sau khi xóa nhóm đó | 2/2 | H38, E45 |
 | Bảng quyết định (TASK-1247 phần 2) | Câu còn thiếu × Được trừ: Có và thiếu điều kiện (R24); Không và thiếu lý do; Không và thiếu cả căn cứ lẫn lý do; Dùng lại khi Không và thiếu lý do; khối Điều kiện kích hoạt của hạng mục không được trừ | 5/5 cột | R24, R61, R62, R63, E30 |
 | Rà soát 28/12/2026 | Hai người cùng sửa một hạng mục, người trước chỉ đổi dòng hồ sơ bắt buộc | 1/1 | H35 |
 | Rà soát 28/12/2026 | Dữ liệu cũ sau thao tác: nút Xóa của hạng mục sau khi ghi sổ bút toán dùng nó | 1/1 | H32 |
@@ -171,7 +174,7 @@ Vai trò thử quyền ở HL: Chỉ Xem; Xem + Tạo; Xem + Sửa; Xem + Xóa; 
 | R57 | Bảng 4.8b dòng 3 | Gửi thẳng thứ tự hiển thị 1000 (giới hạn của dev: 999) | Không lưu, 400 | PASS | |
 | R58 | Hủy biểu mẫu | Gõ vào một ô của biểu mẫu rồi bấm Hủy | Hỏi "Dữ liệu chưa lưu sẽ mất. Vẫn rời đi?", chưa đóng biểu mẫu | PASS | artifacts/R58-buoc-1-hoi-truoc-khi-roi-di.png |
 | R59 | 5d, QT-39 b | Thêm nhóm cấp 1 tính chất Trực tiếp dịch vụ, không chọn yếu tố chi phí | Không lưu, câu 5d | PASS | artifacts/R59-buoc-1-nhom-thieu-yeu-to.png |
-| R60 | Sửa, xóa 2c, QT-38 d (TASK-1247) | API: gửi thẳng xóa nhóm NS; lần khác gửi thẳng đổi mã nhóm CP | Không đổi gì, mã lỗi nêu tên nhóm; câu của mã lỗi: "Hạng mục Chi phí nhân sự do Finny quản lý nên không đổi mã, không xóa được. Hãy chọn hạng mục khác" (nhóm CP: Chi phí dự án); màn hình không có nút nên chữ kiểm ở unit test frontend | PASS |  |
+| R60 | Sửa, xóa 2c, QT-38 d (TASK-1247) | API: gửi thẳng xóa nhóm NS; lần khác gửi thẳng đổi mã nhóm CP | Không đổi gì, mã lỗi nêu tên nhóm; câu của mã lỗi: "Hạng mục Chi phí nhân sự do hệ thống quản lý nên không đổi mã, không xóa được. Hãy chọn hạng mục khác" (nhóm CP: Chi phí dự án); màn hình không có nút nên chữ kiểm ở unit test frontend | PASS |  |
 | E30 | 4.9 bước 2, kiểm thêm 1, QT-41 b (TASK-1247 phần 2) | Dựng: VP-KHONGHD cấp 2, Chưa kích hoạt, Được trừ là Không, có căn cứ pháp lý, chưa có lý do không được trừ. KTT mở trang chi tiết VP-KHONGHD | Khối Điều kiện kích hoạt có hai dòng: Căn cứ pháp lý ghi Đã có, Lý do không được trừ ghi Còn thiếu; không có dòng hồ sơ bắt buộc | PASS | artifacts/E30-buoc-1-dieu-kien-kich-hoat.png |
 | E32 | QT-41 b (sửa lỗi lẻ 28/12/2026) | Hạng mục cấp 2 được trừ, Chưa kích hoạt, chưa có hồ sơ. Cách kiểm: Trình duyệt + Test | Ô Hồ sơ ghi "Chưa có hồ sơ nào." kèm câu cần ít nhất một hồ sơ bắt buộc, có nút Thêm hồ sơ (như trước) | PASS (trình duyệt, test) | artifacts/E32-buoc-1-duoc-tru.png |
 | E33 | 4.8 bước 3 (sửa lỗi lẻ 28/12/2026) | (review vòng 2, 28/12/2026) Hạng mục: tài khoản 621 tự chọn bị từ chối vì ngừng dùng; chọn Yếu tố chi phí gợi ý đúng 621. Cách kiểm: Test | Tài khoản không đổi nên ô còn đỏ, câu còn | PASS (test) |  |
@@ -192,6 +195,10 @@ Vai trò thử quyền ở HL: Chỉ Xem; Xem + Tạo; Xem + Sửa; Xem + Xóa; 
 | E44 | Xóa, QT-93 b (biểu mẫu báo đủ lỗi 28/12/2026) | Trang chi tiết một hạng mục chưa dùng: bấm Xóa, xác nhận; máy chủ xóa xong, lần đọc chi tiết trả 404 trước, lần đọc danh sách trả lời chậm hơn. Cách kiểm: Test (`expense-item-detail-page.test.tsx`) | Có câu đã xóa; về cây hạng mục, không dừng ở trang "không tìm thấy" | PASS |  |
 | R71 | 5e, 5g, FIN-01 mục 6 dòng 8 (báo mọi ô sai cùng lúc, 28/12/2026) | Thêm hạng mục, trống Mã và Tên, chọn tài khoản 632, Lưu; đổi Tính chất chi phí sang Chi phí khác, rồi sang Trực tiếp dịch vụ; lần khác đổi tài khoản sang 8111. Cách kiểm: Trình duyệt + Test (`expense-items-page.test.tsx`; phần đổi sang Trực tiếp dịch vụ và đổi tài khoản: Test) | Không gửi gì; ba ô cùng đỏ, mỗi ô một câu (câu 5e ở ô tài khoản); đổi sang Chi phí khác thì ô tài khoản đổi thành câu 5g; hai lần đổi còn lại thì ô tài khoản hết đỏ | PASS | artifacts/R71-buoc-1-ba-o-sai.png |
 | R72 | 5d, Bảng 4.8b, FIN-01 mục 6 dòng 8 (báo mọi ô sai cùng lúc, 28/12/2026) | Thêm hạng mục Trực tiếp dịch vụ, chưa chọn Yếu tố chi phí, thêm một hồ sơ rồi xóa trống Thứ tự hiển thị, Lưu. Cách kiểm: Test (`expense-items-page.test.tsx`) | Cùng lúc có câu của Mã, câu 5d và câu của Thứ tự hiển thị | PASS |  |
+| H38 | 4.8 bước 1 (TASK-1392) | Cây có thêm nhóm mã AA cùng hạng mục của nhóm. Cách kiểm: Test (`expense-item-view.test.ts`) | Nhóm CP và hạng mục của nhóm đứng đầu, rồi tới AA; các nhóm sau CP sắp theo mã | PASS |  |
+| E45 | Xóa, QT-93 b (TASK-1392) | Xóa nhóm mã AA khi cây còn CP, KD, VP. Cách kiểm: Test (`expense-item-view.test.ts`) | Chọn sẵn nhóm KD ở ngay dưới, không chọn CP | PASS |  |
+| R73 | Sửa, xóa 2c (TASK-1392) | Máy chủ từ chối sửa hoặc xóa CP-DUAN. Cách kiểm: Test (`expense-item-error-text.test.ts`) | Câu "Hạng mục Chi phí cho dự án do hệ thống quản lý nên không sửa, không xóa được. Hãy chọn hạng mục khác" | PASS |  |
+| R74 | Ngừng dùng 1c (TASK-1392) | Máy chủ từ chối ngừng dùng CP-DUAN. Cách kiểm: Test (`expense-item-error-text.test.ts`) | Câu "Hạng mục Chi phí cho dự án do hệ thống quản lý nên không ngừng dùng được. Hãy chọn hạng mục khác" | PASS |  |
 
 ## Ảnh chụp
 

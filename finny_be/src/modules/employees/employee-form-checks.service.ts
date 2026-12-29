@@ -39,7 +39,7 @@ export class EmployeeFormChecksService {
 
   /**
    * Maps what a unique index refused to the field of the form (5b, 5c, 5d, E03, E04). `code` is the
-   * one a new record is saved under.
+   * one the record is saved under.
    */
   async save<T>(
     { companyId, code: newCode }: { companyId: string; code?: string },

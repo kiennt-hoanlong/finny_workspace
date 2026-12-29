@@ -2,9 +2,10 @@ import { EEmployeePersonalField } from '@finny/shared';
 import { useTranslation } from 'react-i18next';
 
 import { formatVnDateTime } from '@/lib';
-import { Button, Card, CardHeader, CardTitle, cn } from '@mindra-ui';
+import { Card, CardHeader, CardTitle, cn } from '@mindra-ui';
 
 import styles from './employee.module.css';
+import { RevealButton } from './reveal-button';
 
 import type { IEmployeeDetail } from '@finny/shared';
 
@@ -40,15 +41,7 @@ export const PayrollAccountCard = ({ employee, revealed }: IPayrollAccountCardPr
               <dd className={styles.headerAside}>
                 {revealed.shown[field] ?? account.accountNo}
                 {employee.actions.canReveal ? (
-                  <Button
-                    disabled={revealed.isPending}
-                    onClick={() => revealed.reveal(field)}
-                    size="sm"
-                    type="button"
-                    variant="outline"
-                  >
-                    {t('action.reveal')}
-                  </Button>
+                  <RevealButton field={field} revealed={revealed} size="sm" />
                 ) : null}
               </dd>
             </div>

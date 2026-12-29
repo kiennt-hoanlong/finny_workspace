@@ -267,6 +267,141 @@ describe('Employee records (e2e)', () => {
     expect(jobTitle).toBe('Một');
   });
 
+  describe('the edit form (TASK-1461, 1463, 1467)', () => {
+    /** A record at Mindra, and its edit form sent as HR with `changes`. */
+    const openEdit = async (overrides: Record<string, unknown> = {}) => {
+      const { id } = (await createAs(overrides)).data as { id: string };
+      const { token, companyId } = await hrAtMindra();
+      const readRecord = () => app.prisma.employee.findUniqueOrThrow({ where: { id } });
+      const edit = async (changes: Record<string, unknown>) => {
+        const { updatedAt } = await readRecord();
+        return app.api.patch(`/employees/${id}`, {
+          token,
+          companyId,
+          body: {
+            ...newRecord(overrides),
+            code: undefined,
+            citizenId: undefined,
+            updatedAt: updatedAt.toISOString(),
+            ...changes,
+          },
+        });
+      };
+      return { id, as: { token, companyId }, readRecord, edit };
+    };
+
+    it('changes the code to one the company does not have, in one audit line (H103, QT-21 a)', async () => {
+      const { id, as, readRecord, edit } = await openEdit();
+
+      const reply = await edit({ code: ' NV99 ' });
+
+      expect(reply.status).toBe(200);
+      expect(reply.data).toMatchObject({ code: 'NV99' });
+      expect((await readRecord()).code).toBe('NV99');
+      const lines = await app.prisma.auditLog.findMany({
+        where: { objectId: id, action: EAuditAction.Update },
+        select: { before: true, after: true },
+      });
+      expect(lines).toEqual([{ before: { code: 'NV020' }, after: { code: 'NV99' } }]);
+      const history = await app.api.get(`/employees/${id}/history?page=1&limit=20`, as);
+      expect((history.data as unknown[])[0]).toMatchObject({
+        field: 'CODE',
+        before: 'NV020',
+        after: 'NV99',
+      });
+    });
+
+    it('keeps the code a form leaves out, as the release before sends it (E101)', async () => {
+      const { readRecord, edit } = await openEdit();
+
+      expect((await edit({ jobTitle: 'QC' })).status).toBe(200);
+      expect(await readRecord()).toMatchObject({ code: 'NV020', jobTitle: 'QC' });
+    });
+
+    it('takes its own code in another case, and a code used at another company (E102)', async () => {
+      const { readRecord, edit } = await openEdit();
+      // Of Hoàn Long only.
+      const { employeeCode: code } = SETUP_SAMPLE.people.hrHead;
+
+      expect((await edit({ code: 'nv020' })).status).toBe(200);
+      expect((await edit({ code })).status).toBe(200);
+      expect((await readRecord()).code).toBe(code);
+    });
+
+    it('keeps a code of other characters while it is not edited (E113, QT-22)', async () => {
+      const { readRecord, edit } = await openEdit({ code: 'NV 20/A' });
+
+      expect((await edit({ code: 'NV 20/A', jobTitle: 'QC' })).status).toBe(200);
+      expect(await readRecord()).toMatchObject({ code: 'NV 20/A', jobTitle: 'QC' });
+    });
+
+    it.each([
+      ['', 'code:FIELD_REQUIRED'],
+      ['NV 99', 'code:EMPLOYEE_CODE_INVALID'],
+      ['NVĐ9', 'code:EMPLOYEE_CODE_INVALID'],
+      ['nv021', 'code:EMPLOYEE_CODE_TAKEN'],
+    ])('refuses the code "%s" and saves nothing (R101, R102, R103)', async (code, expected) => {
+      await createAs({ code: 'NV021', citizenId: '001190099999' });
+      const { readRecord, edit } = await openEdit();
+
+      const reply = await edit({ code, jobTitle: 'QC' });
+
+      expect(reply.status).toBe(400);
+      expect(fieldCodes(reply.body)).toEqual([expected]);
+      expect(await readRecord()).toMatchObject({ code: 'NV020', jobTitle: null });
+    });
+
+    it('names the code typed and the company when it is taken (R101, MSG-CHUNG-24)', async () => {
+      await createAs({ code: 'NV021', citizenId: '001190099999' });
+      const { edit } = await openEdit();
+
+      const { body } = await edit({ code: 'nv021' });
+
+      expect(body).toMatchObject({ fieldErrors: [{ mentions: ['nv021', 'Mindra'] }] });
+    });
+
+    it('gives a code to one of two records that take it at once (E103)', async () => {
+      const one = await openEdit();
+      const two = await openEdit({ code: 'NV021', citizenId: '001190099999' });
+
+      const replies = await Promise.all([one.edit({ code: 'NV99' }), two.edit({ code: 'NV99' })]);
+
+      expect(replies.map(({ status }) => status).sort()).toEqual([200, 400]);
+      expect(replies.flatMap(({ body }) => fieldCodes(body))).toEqual(['code:EMPLOYEE_CODE_TAKEN']);
+      expect(await app.prisma.employee.count({ where: { code: 'NV99' } })).toBe(1);
+    });
+
+    it('refuses a hire date after the last working day, not the day itself (R107, E107, 5m)', async () => {
+      const { id, readRecord, edit } = await openEdit();
+      await app.prisma.employee.update({
+        where: { id },
+        data: { resignationDate: new Date('2027-01-20') },
+      });
+
+      const refused = await edit({ hireDate: '2027-01-21' });
+
+      expect(refused.status).toBe(400);
+      expect(refused.body).toMatchObject({
+        fieldErrors: [
+          { field: 'hireDate', code: 'HIRE_AFTER_RESIGNATION', mentions: ['2027-01-20'] },
+        ],
+      });
+      expect((await readRecord()).hireDate).toEqual(new Date('2027-01-05'));
+      expect((await edit({ hireDate: '2027-01-20' })).status).toBe(200);
+    });
+
+    it('offers no account linked to a record of this company, and those of another (H101, 5c)', async () => {
+      const { salesHead, qcHead } = group.people;
+      const { as } = await openEdit();
+
+      const { data } = await app.api.get('/employees/form-options', as);
+
+      const offered = (data as { users: { id: string }[] }).users.map(({ id }) => id);
+      expect(offered).toContain(salesHead.id);
+      expect(offered).not.toContain(qcHead.id);
+    });
+  });
+
   it('shows the full number to HR and logs the look (H03)', async () => {
     const created = await createAs();
     const { id } = created.data as { id: string };

@@ -45,3 +45,10 @@ Cập nhật chữ theo đặc tả fb1f16c, chỉ đổi chữ. Kế hoạch ch
 ## TASK-1247, phần 2 (24/12/2026)
 
 Phần còn lại của issue #48 theo đặc tả 4ff10ef. Kế hoạch chung ở [plan của US-03](../US-03-loai-tien-va-nguon-tien/plan.md), mục "TASK-1247, phần 2": việc 38 (câu "Còn thiếu lý do không được trừ" ở 4.9 ngoại lệ 2a và Dùng lại 3a; case R61, R62, R63, E30).
+
+## TASK-1392 (29/12/2026)
+
+Theo đặc tả v0.4.0 (bảng thay đổi ở issue #79, Phần 2), chỉ đổi frontend:
+
+- Dòng 34: nhóm CP luôn đứng đầu cây, các nhóm khác sắp theo mã (`expense-item-view.ts`; case H38, E45). Tệp Excel theo thứ tự của cây.
+- Dòng 41, 42: "do Finny quản lý" thành "do hệ thống quản lý" ở ba câu (case R60, R73, R74). Thay chữ đã đổi ở TASK-1247.

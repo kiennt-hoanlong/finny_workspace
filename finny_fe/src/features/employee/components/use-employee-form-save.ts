@@ -41,6 +41,8 @@ export const useEmployeeFormSave = (
           id: opened.id,
           input: {
             ...input,
+            // The release before refuses a body with a code: only a changed one is sent.
+            code: code === opened.code ? undefined : code,
             userId,
             citizenId: keep(input.citizenId),
             personalTaxCode: keep(input.personalTaxCode),
