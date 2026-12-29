@@ -451,7 +451,7 @@ describe('Export of the general journal to MISA (e2e)', () => {
       ]);
     });
 
-    it('writes the partner a merged one went into, and no text that a program runs (QT-89 c, p)', async () => {
+    it('writes the partner a merged one went into, and no words that a program runs (QT-89 c, p)', async () => {
       await post(serviceLines(1_000_000, { description: '=HYPERLINK("http://x")' }), {
         documentNumberSource: EDocumentNumberSource.Manual,
         documentNumber: '-HD 12',
@@ -466,7 +466,7 @@ describe('Export of the general journal to MISA (e2e)', () => {
       const { main } = await readFile(await exportAs(chief));
 
       expect(main).toHaveLength(1);
-      expect(main[0]?.slice(2, 5)).toEqual(["'-HD 12", "'+Phí tư vấn", '\'=HYPERLINK("http://x")']);
+      expect(main[0]?.slice(2, 5)).toEqual(['-HD 12', "'+Phí tư vấn", '\'=HYPERLINK("http://x")']);
       expect(main[0]?.[COLUMN.creditParty]).toBe(books.partners.minhAn.code);
     });
 
@@ -561,15 +561,18 @@ describe('Export of the general journal to MISA (e2e)', () => {
         where: { id: books.accounts.payable.id },
         data: { tracksForeignCurrency: true },
       });
-      const difference = await addAccount('635', { type: 'EXPENSE' });
+      const loss = await addAccount('635', { type: 'EXPENSE' });
+      const gain = await addAccount('515', { type: 'REVENUE' });
       await addMisaRule(app, dollarBank, '1122');
-      await addMisaRule(app, difference, '635');
+      await addMisaRule(app, loss, '635');
+      await addMisaRule(app, gain, '515');
       const dollars = (foreignAmount: string) => ({
         foreignAmount,
         rateType: EExchangeRateType.Actual,
       });
-      const owed = (foreignAmount: string) => ({
-        partnerId: books.partners.songHong.id,
+      const { songHong, minhAn } = books.partners;
+      const owed = (foreignAmount: string, partnerId = songHong.id) => ({
+        partnerId,
         ...dollars(foreignAmount),
       });
       await post(
@@ -584,9 +587,19 @@ describe('Export of the general journal to MISA (e2e)', () => {
       await post(
         [
           lineOf(payable, { debit: 25_000_000 }, owed('1000')),
+          lineOf(loss, { debit: 480_000 }),
           lineOf(books.accounts.expense, { debit: 50_960 }),
-          lineOf(difference, { debit: 480_000 }),
           lineOf(dollarBank, { credit: 25_530_960 }, { fundSourceId, ...dollars('1002') }),
+        ],
+        { currencyCode: 'USD' },
+      );
+      // Two debts, booked at a rate each, paid at once at a lower one.
+      await post(
+        [
+          lineOf(payable, { debit: 25_200_000 }, owed('1000')),
+          lineOf(payable, { debit: 12_700_000 }, owed('500', minhAn.id)),
+          lineOf(dollarBank, { credit: 37_500_000 }, { fundSourceId, ...dollars('1500') }),
+          lineOf(gain, { credit: 400_000 }),
         ],
         { currencyCode: 'USD' },
       );
@@ -617,8 +630,12 @@ describe('Export of the general journal to MISA (e2e)', () => {
         ['6427', '331', 10_000_000, 'USD', 400, 25_000],
         ['133', '331', 1_000_000, 'USD', 40, 25_000],
         ['331', '1122', 25_000_000, 'USD', 1000, 25_000],
-        ['6427', '1122', 50_960, 'USD', 2, 25_480],
         ['635', '1122', 480_000, 'USD', null, null],
+        ['6427', '1122', 50_960, 'USD', 2, 25_480],
+        ['331', '1122', 25_000_000, 'USD', 1000, 25_000],
+        ['331', '515', 200_000, 'USD', null, null],
+        ['331', '1122', 12_500_000, 'USD', 500, 25_000],
+        ['331', '515', 200_000, 'USD', null, null],
         ['331', '1122', 7_644_100, 'USD', 300, 25_480.333333],
         ['6427', '331', 2_000_000, 'VND', null, null],
       ]);

@@ -87,10 +87,10 @@ describe('the file for MISA (FIN-02 QT-89 f, j, p)', () => {
     ]);
   });
 
-  it('has the dollars and the rate of a row as numbers, and a number typed as a formula as text', async () => {
+  it('has the dollars and the rate of a row as numbers, and the number on the paper as it is', async () => {
     const inDollars = (amount: string, exchangeRate: string | null): IMisaVoucherRow => ({
       ...row,
-      documentNumber: '=9',
+      documentNumber: '-HD 12',
       currencyCode: 'USD',
       foreign: {
         amount: new Prisma.Decimal(amount),
@@ -106,8 +106,8 @@ describe('the file for MISA (FIN-02 QT-89 f, j, p)', () => {
       composeMisaSheets([{ entry, firstExportNo: null, rows }], null),
     );
     expect(vouchers?.data.slice(1).map((cells) => [cells[2], ...cells.slice(8, 11)])).toEqual([
-      ["'=9", 'USD', 1000, 25_480],
-      ["'=9", 'USD', 300.5, 25_480.333333],
+      ['-HD 12', 'USD', 1000, 25_480],
+      ['-HD 12', 'USD', 300.5, 25_480.333333],
       ['PC-2027-00009', 'USD', null, null],
     ]);
   });

@@ -1,5 +1,5 @@
 import { Cell } from 'write-excel-file/node';
-import { IForeignShare } from './misa-export-foreign.rules';
+import { IForeignShare } from './misa-export-pairs.rules';
 import {
   dayCell,
   DONG_FORMAT,
@@ -14,7 +14,7 @@ import {
 export interface IMisaVoucherRow {
   postingDate: string;
   documentDate: string;
-  /** The number on the paper, which the accountant looks for on MISA. */
+  /** The number on the paper, letter for letter: the accountant looks for it on MISA. */
   documentNumber: string;
   /** Of the voucher, then of the row. */
   entryDescription: string;
@@ -52,7 +52,7 @@ export const MISA_VOUCHER_SHEET_NAME = 'Chứng từ nghiệp vụ khác';
 export const MISA_VOUCHER_COLUMNS: readonly IMisaVoucherColumn[] = [
   { header: 'Ngày hạch toán (*)', width: 18, toCell: (row) => dayCell(row.postingDate) },
   { header: 'Ngày chứng từ (*)', width: 18, toCell: (row) => dayCell(row.documentDate) },
-  { header: 'Số chứng từ (*)', width: 24, toCell: (row) => typedTextCell(row.documentNumber) },
+  { header: 'Số chứng từ (*)', width: 24, toCell: (row) => textCell(row.documentNumber) },
   { header: 'Diễn giải', width: 44, toCell: (row) => typedTextCell(row.entryDescription) },
   { header: 'Diễn giải (Hạch toán)', width: 44, toCell: (row) => typedTextCell(row.description) },
   { header: 'TK Nợ (*)', width: 12, toCell: (row) => textCell(row.debitAccountCode) },

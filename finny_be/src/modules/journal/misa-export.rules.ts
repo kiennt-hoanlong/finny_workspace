@@ -4,8 +4,8 @@ import {
   EMisaExportSheet,
   IMisaExportBlocker,
 } from '@finny/shared';
-import { IJournalPair, splitIntoPairs } from './journal-pairs.rules';
-import { IForeignLine, shareForeignAmounts } from './misa-export-foreign.rules';
+import { IJournalPair } from './journal-pairs.rules';
+import { IMisaPairableLine, splitIntoMisaPairs } from './misa-export-pairs.rules';
 import { IMisaVoucherRow } from './misa-export-template';
 import { EMisaRuleOutcome, IMisaRuleConditions, TMisaRulePicker } from './misa-mapping.rules';
 
@@ -20,7 +20,7 @@ export interface IMisaEntryState {
   checksum: string;
 }
 
-export interface IMisaEntryLine extends IForeignLine, IMisaRuleConditions {
+export interface IMisaEntryLine extends IMisaPairableLine, IMisaRuleConditions {
   accountId: string;
   /** Of Finny, and MISA takes it as it is. */
   accountCode: string;
@@ -126,13 +126,15 @@ const findDetailLineNo = (pair: IJournalPair, pairs: readonly IJournalPair[]): n
   return ofDebit <= ofCredit ? pair.debitLineNo : pair.creditLineNo;
 };
 
-/** The rows of an entry on the first sheet: one for each debit against a credit (QT-16). */
+/**
+ * The rows of an entry on the first sheet: one for each debit against a credit (QT-16), and one more
+ * for an exchange difference between the same two lines.
+ */
 const composeVoucherRows = (entry: IMisaPeriodEntry): IMisaVoucherRow[] => {
-  const pairs = splitIntoPairs(entry.lines);
-  const foreignShares = shareForeignAmounts(pairs, entry.lines);
+  const pairs = splitIntoMisaPairs(entry.lines);
   const lines = new Map(entry.lines.map((line) => [line.lineNo, line]));
   return pairs.map((pair) => {
-    const { debitLineNo, creditLineNo, amount } = pair;
+    const { debitLineNo, creditLineNo, amount, foreign } = pair;
     const [debit, credit] = [lines.get(debitLineNo), lines.get(creditLineNo)];
     const [detail, other] =
       findDetailLineNo(pair, pairs) === debitLineNo ? [debit, credit] : [credit, debit];
@@ -146,7 +148,7 @@ const composeVoucherRows = (entry: IMisaPeriodEntry): IMisaVoucherRow[] => {
       creditAccountCode: credit?.accountCode ?? '',
       amount,
       currencyCode: entry.currencyCode,
-      foreign: foreignShares.get(pair) ?? null,
+      foreign,
       debitPartyCode: debit?.partyCode ?? null,
       creditPartyCode: credit?.partyCode ?? null,
     };
