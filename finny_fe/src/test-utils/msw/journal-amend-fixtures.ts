@@ -314,7 +314,12 @@ export const reversedOrbisJournalEntryDetailFixture: IJournalEntryDetail = {
       reason: reverseJournalEntryInputFixture.reversalBasis,
     },
   ],
-  allowedActions: [EJournalEntryAction.Print, EJournalEntryAction.Redo],
+  allowedActions: [
+    EJournalEntryAction.Print,
+    EJournalEntryAction.Duplicate,
+    EJournalEntryAction.Redo,
+    EJournalEntryAction.Attach,
+  ],
 };
 
 const amendRevision: IJournalRevision = {

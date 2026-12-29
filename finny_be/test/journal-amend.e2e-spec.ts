@@ -697,6 +697,14 @@ describe('Journal entries: corrections after posting (e2e)', () => {
       ]);
       const original = journalEntryDetailSchema.parse((await api.read(entry.id)).data);
       expect(original.status).toBe(EJournalEntryStatus.Reversed);
+      // BA-Q-100: none of "Sửa", "Hủy bút toán" and "Ghi đảo" is left on it.
+      expect(original.allowedActions).toEqual([
+        EJournalEntryAction.Print,
+        EJournalEntryAction.Duplicate,
+        EJournalEntryAction.Redo,
+        EJournalEntryAction.Attach,
+        EJournalEntryAction.EditCashFlow,
+      ]);
       expect(await balanceOf(books.accounts.bank.id)).toEqual([
         { periodId: books.january.id, debit: dong(0), credit: dong(20_000_000) },
         { periodId: books.february.id, debit: dong(20_000_000), credit: dong(0) },

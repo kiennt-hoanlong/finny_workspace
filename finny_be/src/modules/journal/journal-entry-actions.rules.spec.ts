@@ -124,17 +124,19 @@ describe('composeAllowedActions (UC 4.7)', () => {
     );
   });
 
-  it('neither amends nor reverses an entry already reversed, and redoes it', () => {
-    expect(
-      composeAllowedActions(
-        check({ status: EJournalEntryStatus.Reversed, hasCashFlowLines: true }),
-      ),
-    ).toEqual([
+  it('neither amends, cancels nor reverses an entry already reversed, and redoes it (BA-Q-100)', () => {
+    const reversed = { status: EJournalEntryStatus.Reversed, hasCashFlowLines: true };
+    expect(composeAllowedActions(check(reversed))).toEqual([
       Print,
       Duplicate,
       Redo,
       EJournalEntryAction.Attach,
       EJournalEntryAction.EditCashFlow,
+    ]);
+    expect(composeAllowedActions(check({ ...reversed, periodIsLocked: true }))).toEqual([
+      Print,
+      Duplicate,
+      Redo,
     ]);
   });
 });
