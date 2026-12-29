@@ -34,7 +34,7 @@ export const checkCodeFree = async (
   code: string,
 ): Promise<IApiFieldError[]> =>
   (await tx.company.count({ where: { code } })) > 0
-    ? [fieldError('code', EApiErrorCode.CompanyCodeTaken)]
+    ? [fieldError('code', EApiErrorCode.CompanyCodeTaken, [code])]
     : [];
 
 /** QT-12 b: no other company has this tax code; the refusal names the one that has (4b). */

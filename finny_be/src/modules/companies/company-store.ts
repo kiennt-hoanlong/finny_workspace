@@ -47,19 +47,21 @@ export const toStoredRatio = (percent: string | null): Prisma.Decimal | null =>
 /**
  * Runs a save of a company. The unique indexes decide between two saves of one code or tax code
  * (QT-12, E01, E02): the one they refuse gets the same answer as when the check before it saw the
- * clash.
+ * clash. An edit gives no code: it never changes one.
  */
 export const orCompanyTaken = async <T>(
   prisma: PrismaService,
   save: () => Promise<T>,
-  taxCode: string | null,
+  { code, taxCode }: { code?: string; taxCode: string | null },
 ): Promise<T> => {
   try {
     return await save();
   } catch (error) {
     const field = findTakenCompanyField(error);
     if (field === 'code') {
-      throw fieldsRejected([fieldError('code', EApiErrorCode.CompanyCodeTaken)]);
+      throw fieldsRejected([
+        fieldError('code', EApiErrorCode.CompanyCodeTaken, code ? [code] : []),
+      ]);
     }
     if (field === 'taxCode' && taxCode !== null) {
       const holder = await prisma.company.findUnique({

@@ -112,7 +112,7 @@ export class CompanyEditsService {
       const noticeIds = await orCompanyTaken(
         this.prisma,
         () => this.prisma.serializable((tx) => this.updateIn(tx, id, dto, writer)),
-        dto.taxCode,
+        { taxCode: dto.taxCode },
       );
       this.notifications.dispatchAll(noticeIds);
     } catch (error) {

@@ -94,8 +94,8 @@
     "cancel": "Cancel",
     "error": {
       "required": "{{field}} is missing. Enter it",
-      "codeTaken": "This legal entity code is already used. Choose another code",
-      "taxCodeInvalid": "The tax code is not valid. Enter 10 digits, or 13 digits such as 0109876543-001",
+      "codeTaken": "Legal entity code {{name}} already exists. Enter another legal entity code",
+      "taxCodeInvalid": "The tax code is not in the right format. Enter 10 digits, or 13 digits such as 0123456789-001",
       "chiefAccountantRoleMissing": "{{name}} does not hold the Chief accountant role at this legal entity. Assign the role before choosing them",
       "taxCodeTaken": "This tax code is already declared for legal entity {{name}}. Check it again",
       "parentRequired": "No parent company is chosen. Choose an active legal entity",

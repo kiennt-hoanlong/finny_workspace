@@ -72,7 +72,7 @@ export class CompanyCreationService {
     const saved = await orCompanyTaken(
       this.prisma,
       () => this.prisma.serializable((tx) => this.createIn(tx, dto, writer)),
-      dto.taxCode,
+      dto,
     );
     this.notifications.dispatchAll(saved.noticeIds);
     return this.directory.findOne(user, saved.id);

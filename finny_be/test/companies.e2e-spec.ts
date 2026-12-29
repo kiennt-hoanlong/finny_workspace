@@ -556,14 +556,14 @@ describe('FIN-01 UC 4.6: companies', () => {
       expect(await app.prisma.company.count()).toBe(2);
     });
 
-    it('R04 R05 refuses a code or a tax code already used, naming the company that has the tax code', async () => {
+    it('R04 R05 refuses a code or a tax code already used, naming the code that has it', async () => {
       await app.prisma.company.update({
         where: { id: group.mindra.id },
         data: { taxCode: '0109876543' },
       });
 
-      expect(fieldCodesOf(await create(qt, newCompany({ code: 'MDR' })))).toEqual([
-        ['code', EApiErrorCode.CompanyCodeTaken],
+      expect(fieldErrorsOf(await create(qt, newCompany({ code: ' MDR ' })))).toEqual([
+        { field: 'code', code: EApiErrorCode.CompanyCodeTaken, mentions: ['MDR'] },
       ]);
       expect(fieldErrorsOf(await create(qt, newCompany({ taxCode: '0109876543' })))).toEqual([
         { field: 'taxCode', code: EApiErrorCode.CompanyTaxCodeTaken, mentions: ['MDR'] },
@@ -648,7 +648,9 @@ describe('FIN-01 UC 4.6: companies', () => {
 
       expect(replies.map(({ status }) => status).sort()).toEqual([201, 400]);
       const refused = replies.find(({ status }) => status === 400);
-      expect(refused && fieldCodesOf(refused)).toEqual([['code', EApiErrorCode.CompanyCodeTaken]]);
+      expect(refused && fieldErrorsOf(refused)).toEqual([
+        { field: 'code', code: EApiErrorCode.CompanyCodeTaken, mentions: ['SAME'] },
+      ]);
       const companies = await app.prisma.company.findMany({ where: { code: 'SAME' } });
       expect(companies).toHaveLength(1);
       expect(
