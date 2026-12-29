@@ -1,11 +1,10 @@
 import { useState } from 'react';
 
-import { EApiErrorCode, EJournalEntryCopyKind, IDEMPOTENCY_KEY_HEADER } from '@finny/shared';
+import { EApiErrorCode, IDEMPOTENCY_KEY_HEADER } from '@finny/shared';
 import { fireEvent, screen, waitFor } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
 
 import {
-  journalEntryFixture,
   journalEntryInputFixture,
   renderWithProviders,
   savedJournalEntryFixture,
@@ -14,7 +13,10 @@ import {
 
 import { useCreateJournalEntryMutation } from './hooks';
 
-import type { ICreateJournalEntryInput, IUpdateJournalEntryInput } from '@finny/shared';
+import type { ICreateJournalEntryInput } from '@finny/shared';
+
+/** Of one request: carried out and answered, carried out with its answer lost, or lost itself. */
+type TFate = 'answered' | 'unanswered' | 'lost';
 
 interface IServedDraft {
   key: string | null;
@@ -23,52 +25,45 @@ interface IServedDraft {
 }
 
 /**
- * The two routes of a draft as the backend answers them, for one form and one entry. The answers of
- * the first `lostAnswers` requests never arrive, though what they ask is done.
+ * The route of a new entry as the backend answers it, for one form and one entry. `fates` are those
+ * of its requests in order; the ones after them are answered.
  */
-const serveDraft = (lostAnswers: number) => {
-  const books: { draft: IServedDraft | null; bodies: object[] } = { draft: null, bodies: [] };
-  let answers = 0;
-  const answer = () => {
-    answers += 1;
-    return answers <= lostAnswers
-      ? HttpResponse.json({}, { status: 504 })
-      : HttpResponse.json(savedJournalEntryFixture);
+const serveDraft = (...fates: TFate[]) => {
+  const books: { draft: IServedDraft | null; bodies: ICreateJournalEntryInput[] } = {
+    draft: null,
+    bodies: [],
   };
   const refuse = (code: EApiErrorCode, mentions: string[]) =>
     HttpResponse.json({ code, mentions }, { status: 409 });
+  const keep = (draft: IServedDraft) => {
+    books.draft = draft;
+    const entry = { ...savedJournalEntryFixture.entry, version: draft.version };
+    return HttpResponse.json({ ...savedJournalEntryFixture, entry });
+  };
+
+  const carryOut = (key: string | null, body: ICreateJournalEntryInput) => {
+    const { description, replacesVersion } = body;
+    const { draft } = books;
+    if (draft?.key !== key) return keep({ key, version: 0, description });
+    if (draft.description === description) return keep(draft);
+    if (replacesVersion === undefined) return refuse(EApiErrorCode.JournalEntryAlreadyMade, []);
+    return replacesVersion === draft.version
+      ? keep({ key, version: draft.version + 1, description })
+      : refuse(EApiErrorCode.JournalEntryChangedByYou, ['', '2027-01-12T03:05:00.000Z']);
+  };
 
   server.use(
     http.post('*/journal-entries', async ({ request }) => {
-      const key = request.headers.get(IDEMPOTENCY_KEY_HEADER);
-      const { description } = (await request.json()) as ICreateJournalEntryInput;
-      const { draft } = books;
-      if (draft?.key !== key) {
-        books.draft = { key, version: 0, description };
-        return answer();
-      }
-      return draft.description === description
-        ? answer()
-        : refuse(EApiErrorCode.JournalEntryAlreadyMade, [
-            journalEntryFixture.id,
-            String(draft.version),
-          ]);
-    }),
-    http.put(`*/journal-entries/${journalEntryFixture.id}`, async ({ request }) => {
-      const body = (await request.json()) as IUpdateJournalEntryInput;
-      const { draft } = books;
-      if (draft?.version !== body.version) {
-        return refuse(EApiErrorCode.JournalEntryChangedByYou, ['', '2027-01-12T03:05:00.000Z']);
-      }
+      const fate = fates[books.bodies.length] ?? 'answered';
+      const body = (await request.json()) as ICreateJournalEntryInput;
       books.bodies.push(body);
-      books.draft = { ...draft, version: draft.version + 1, description: body.description };
-      return answer();
+      if (fate === 'lost') return HttpResponse.json({}, { status: 502 });
+      const answer = carryOut(request.headers.get(IDEMPOTENCY_KEY_HEADER), body);
+      return fate === 'answered' ? answer : HttpResponse.json({}, { status: 504 });
     }),
   );
   return books;
 };
-
-const COPY = { copiedFromEntryId: 'je-0', copyKind: EJournalEntryCopyKind.Duplicate };
 
 const Probe = () => {
   const [saves, setSaves] = useState(0);
@@ -79,7 +74,7 @@ const Probe = () => {
       {['A', 'B', 'C'].map((description) => {
         const onSave = () =>
           create.mutate(
-            { ...journalEntryInputFixture, ...COPY, description },
+            { ...journalEntryInputFixture, description, post: true },
             { onSettled: () => setSaves((count) => count + 1) },
           );
         return (
@@ -102,50 +97,76 @@ const save = async (description: string): Promise<string> => {
   return (status.textContent ?? '').replace(/^\d+\. /, '').trim();
 };
 
-const LOST = `error ${EApiErrorCode.UpstreamUnavailable}`;
+const NO_ANSWER = `error ${EApiErrorCode.UpstreamUnavailable}`;
 const CHANGED = `error ${EApiErrorCode.JournalEntryChangedByYou}`;
 
 describe('useSaveNewEntry', () => {
   it('saves what was changed since over the draft whose answer never came', async () => {
-    const books = serveDraft(1);
+    const books = serveDraft('unanswered');
     renderWithProviders(<Probe />);
 
-    expect(await save('A')).toBe(LOST);
+    expect(await save('A')).toBe(NO_ANSWER);
     const key = books.draft?.key;
     expect(await save('B')).toBe('success');
 
     expect(books.draft).toEqual({ key, version: 1, description: 'B' });
-    // A saved draft already names what it is a copy of: the route that changes it takes neither.
-    expect(books.bodies).toEqual([{ ...journalEntryInputFixture, description: 'B', version: 0 }]);
   });
 
-  it('does it again when that answer never comes either', async () => {
-    const books = serveDraft(2);
+  it.each<[string, TFate]>([
+    ['carried out', 'unanswered'],
+    ['lost', 'lost'],
+  ])('does it again after one of these got no answer, %s', async (_what, fate) => {
+    const books = serveDraft('unanswered', 'answered', fate);
     renderWithProviders(<Probe />);
 
-    expect(await save('A')).toBe(LOST);
-    expect(await save('B')).toBe(LOST);
+    expect(await save('A')).toBe(NO_ANSWER);
+    expect(await save('B')).toBe(NO_ANSWER);
     expect(await save('C')).toBe('success');
 
     expect(books.draft).toMatchObject({ version: 2, description: 'C' });
+    // Sent again to know the version alone: by now the user posts another content.
+    const [asked, last] = books.bodies.slice(-2);
+    expect(asked).toMatchObject({ description: 'B', post: false, replacesVersion: 0 });
+    expect(last).toMatchObject({ description: 'C', post: true, replacesVersion: 1 });
   });
 
-  it('keeps what was changed in another tab, however often it is sent', async () => {
-    const books = serveDraft(1);
+  it.each<[string, TFate[]]>([
+    ['the draft was made', ['unanswered']],
+    ['a save over it was lost', ['unanswered', 'answered', 'lost']],
+  ])('keeps what another tab changed once %s, however often it is sent', async (_what, fates) => {
+    const books = serveDraft(...fates);
     renderWithProviders(<Probe />);
-    expect(await save('A')).toBe(LOST);
+    expect(await save('A')).toBe(NO_ANSWER);
+    if (fates.length > 1) expect(await save('B')).toBe(NO_ANSWER);
     const { key = null } = books.draft ?? {};
     const inOtherTab = { key, version: 1, description: 'Ở thẻ khác' };
     books.draft = inOtherTab;
 
-    expect(await save('B')).toBe(CHANGED);
-    expect(await save('B')).toBe(CHANGED);
+    expect(await save('C')).toBe(CHANGED);
+    expect(await save('C')).toBe(CHANGED);
 
     expect(books.draft).toEqual(inOtherTab);
   });
 
+  it('names no version while the key has made nothing, as far as it knows', async () => {
+    const books = serveDraft('lost', 'lost');
+    renderWithProviders(<Probe />);
+
+    expect(await save('A')).toBe(NO_ANSWER);
+    expect(await save('B')).toBe(NO_ANSWER);
+    expect(await save('C')).toBe('success');
+
+    expect(books.draft).toMatchObject({ version: 0, description: 'C' });
+    // Either of the first two may still arrive: it must not go over the third.
+    expect(books.bodies.map(({ replacesVersion }) => replacesVersion)).toEqual([
+      undefined,
+      undefined,
+      undefined,
+    ]);
+  });
+
   it('starts another entry once one is saved', async () => {
-    const books = serveDraft(1);
+    const books = serveDraft('unanswered');
     renderWithProviders(<Probe />);
     await save('A');
     await save('B');

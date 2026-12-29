@@ -11,6 +11,7 @@ import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { AuditLogService } from '../audit-log/audit-log.service';
 import { valuesOf } from '../audit-log/record-history.rules';
+import { ICashFlowChoice } from './journal-cash-flow.rules';
 import { IDraftActor, JournalDraftSaveService } from './journal-draft-save.service';
 import { IPreparedEntry } from './journal-entry-check.service';
 import { isSameDraft } from './journal-entry-repeat.rules';
@@ -26,6 +27,13 @@ type TTx = Prisma.TransactionClient;
 
 /** What the form of a draft sends; `post`: "Lưu và ghi sổ". */
 export type TDraftInput = IJournalEntryInput & { post?: boolean };
+
+/** The indicators chosen by hand, in whatever order they come. */
+const composeChoices = (choices: readonly ICashFlowChoice[]): string =>
+  choices
+    .map(({ lineNo, groupNo, indicatorId }) => `${lineNo} ${groupNo} ${indicatorId}`)
+    .sort()
+    .join();
 
 /** A draft as a save leaves it, or as the same save sent again finds it. */
 export interface ISavedDraft {
@@ -49,10 +57,9 @@ export class JournalDraftRepeatService {
   ) {}
 
   /**
-   * The entry the caller saved last, when what is sent is that save again. Once "Lưu và ghi sổ" has
-   * posted it, only "Lưu và ghi sổ" is. `null` when it is another save, one over an indicator
-   * chosen by hand included: those are not compared. On the books that choice is no part of the
-   * save ("Sửa chỉ tiêu", UC 4.14).
+   * The entry the caller saved last, when what is sent is that save again; `null` when it is another
+   * one. Once "Lưu và ghi sổ" has posted it, only "Lưu và ghi sổ" is, and an indicator chosen by
+   * hand on the books ("Sửa chỉ tiêu", UC 4.14) is no part of the save.
    */
   async findSaved(
     tx: TTx,
@@ -66,17 +73,24 @@ export class JournalDraftRepeatService {
         ...SAVED_DRAFT_SELECT,
         cashFlowLines: {
           where: { source: ECashFlowIndicatorSource.Accountant },
-          select: { id: true },
-          take: 1,
+          select: { groupNo: true, indicatorId: true, journalLine: { select: { lineNo: true } } },
         },
       },
     });
-    if (saved === null || input.cashFlowOverrides.length > 0) {
+    if (saved === null) {
       return null;
     }
-    const isDraft = saved.status === EJournalEntryStatus.Draft && saved.cashFlowLines.length === 0;
     const isPosted = saved.status === EJournalEntryStatus.Posted && input.post === true;
-    if (!isDraft && !isPosted) {
+    if (saved.status !== EJournalEntryStatus.Draft && !isPosted) {
+      return null;
+    }
+    const { cashFlowOverrides: choices } = input;
+    const savedChoices = saved.cashFlowLines.map(({ journalLine, ...choice }) => ({
+      ...choice,
+      ...journalLine,
+    }));
+    const isChosenOnBooks = isPosted && choices.length === 0;
+    if (!isChosenOnBooks && composeChoices(savedChoices) !== composeChoices(choices)) {
       return null;
     }
     const prepared = await this.save.compose(tx, companyId, input, {

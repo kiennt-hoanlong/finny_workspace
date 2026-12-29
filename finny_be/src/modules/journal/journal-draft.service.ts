@@ -92,7 +92,7 @@ export class JournalDraftService {
     const access = await this.readAccess(request, companyId, input.post === true);
     const actor: IDraftActor = { companyId, actorId: user.id, at: new Date() };
     const saved =
-      (await this.findMade(actor, input, idempotencyKey)) ??
+      (await this.saveOverMade(audit, actor, input, idempotencyKey)) ??
       (await this.createOnce(audit, actor, input, idempotencyKey));
     return this.answerSaved(audit, actor, access, saved, input);
   }
@@ -185,12 +185,14 @@ export class JournalDraftService {
   }
 
   /**
-   * What the key of a new entry has made already, when this is that save sent again; `null` when it
-   * made nothing, or a draft deleted since. Of another content it is a save of its own, never
-   * answered as if it were that one: over the draft while the caller is the last to have changed it,
-   * refused with what became of the entry otherwise (MSG-CHUNG-02, 03).
+   * A new entry whose key has made one already; `null` when it made none, or a draft deleted since.
+   * The same content is not written twice. Another one goes over that draft while it is at the
+   * version its form names, which needs no right to change drafts: nobody else has touched it. When
+   * someone has, it is told what became of the entry (MSG-CHUNG-02, 03). Without a version it may be
+   * the older of the two, come late: it is refused.
    */
-  private async findMade(
+  private async saveOverMade(
+    audit: IAuditContext,
     actor: IDraftActor,
     input: ICreateJournalEntryInput,
     idempotencyKey: string | null,
@@ -198,10 +200,9 @@ export class JournalDraftService {
     if (idempotencyKey === null) {
       return null;
     }
-    const { companyId, actorId } = actor;
     const made = await this.prisma.journalEntry.findFirst({
-      where: { companyId, createdById: actorId, idempotencyKey },
-      select: { id: true, version: true, status: true, updatedById: true },
+      where: { companyId: actor.companyId, createdById: actor.actorId, idempotencyKey },
+      select: { id: true },
     });
     if (made === null) {
       return null;
@@ -210,9 +211,13 @@ export class JournalDraftService {
     if (repeated !== null) {
       return repeated;
     }
-    throw made.status === EJournalEntryStatus.Draft && made.updatedById === actorId
-      ? journalEntryErrors.alreadyMade(made)
-      : await this.explainRefusal(this.prisma, actor, made.id, false);
+    const { replacesVersion: version } = input;
+    if (version === undefined) {
+      throw journalEntryErrors.alreadyMade();
+    }
+    return this.save.inTransaction(audit, (tx) =>
+      this.updateInside(tx, actor, made.id, { ...input, version }),
+    );
   }
 
   private async createOnce(
@@ -228,7 +233,7 @@ export class JournalDraftService {
     } catch (error) {
       // Two requests with the same key at once: the second one finds what the first made.
       const made = isUniqueViolation(error)
-        ? await this.findMade(actor, input, idempotencyKey)
+        ? await this.saveOverMade(audit, actor, input, idempotencyKey)
         : null;
       if (made === null) throw error;
       return made;

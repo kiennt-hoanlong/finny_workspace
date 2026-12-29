@@ -12,6 +12,7 @@ import {
   IJournalEntryInput,
 } from '@finny/shared';
 import { CompanyRole } from '@prisma/client';
+import { lockRow } from '../src/database/row-lock';
 import { IReply } from './support/api';
 import { ITestApp, startApp } from './support/app';
 import { resetDatabase } from './support/database';
@@ -30,11 +31,11 @@ import {
 } from './support/journal-books';
 import { readChangeByCaller, readChangeByOther } from './support/journal-changes';
 import { savedJournalEntrySchema } from './support/journal-schemas';
-import { waitForBlocked } from './support/overlap';
+import { runInOrder, waitForBlocked } from './support/overlap';
 import { holdBooks } from './support/reconciliation';
 import { mentionsSchema } from './support/schemas';
 
-const { View, Update, Post } = EPermissionAction;
+const { View, Create, Update, Post, AmendPosted } = EPermissionAction;
 
 /**
  * FIN-13 routes 1.1 and 1.2, a save sent again: its answer never came, or the button was pressed
@@ -73,6 +74,17 @@ describe('Journal entries: a save sent again (e2e)', () => {
     return rows.map((row) => ({ ...row, totalAmount: row.totalAmount.toNumber() }));
   };
 
+  /** Two saves of one form that overlap: neither finds what the other makes. */
+  const sendAtOnce = (first: object, second: object) => {
+    const key = randomUUID();
+    return runInOrder(
+      app,
+      (tx) => lockRow(tx, 'accounts', books.accounts.payable.id),
+      () => api.create(first, key),
+      () => api.create(second, key),
+    );
+  };
+
   const readActions = async (id: string) => {
     const lines = await app.prisma.auditLog.findMany({
       where: { objectType: EAuditObjectType.JournalEntry, objectId: id },
@@ -100,58 +112,118 @@ describe('Journal entries: a save sent again (e2e)', () => {
   });
 
   describe('a new entry, under the key of its form', () => {
-    it('names the draft made first when the content is another, and saves nothing', async () => {
+    it('saves another content over the draft made first, at the version its form knows', async () => {
       const key = randomUUID();
       const { entry: made } = await create(consulting(), key);
+      const changed = { ...payment(), replacesVersion: 0 };
 
-      expectRefused(await api.create(payment(), key), {
-        code: EApiErrorCode.JournalEntryAlreadyMade,
-        mentions: [made.id, '0'],
-      });
-      expect(await listEntries()).toEqual([{ id: made.id, version: 0, totalAmount: 33_000_000 }]);
+      expect((await create(changed, key)).entry).toMatchObject({ id: made.id, version: 1 });
+      // Its answer never came either: by now that content is there.
+      expect((await create(changed, key)).entry).toMatchObject({ id: made.id, version: 1 });
 
-      // Saved over it, that content is what the key answers with from then on.
-      await update(made.id, { ...payment(), version: 0 });
-      expect((await create(payment(), key)).entry).toMatchObject({ id: made.id, version: 1 });
       expect(await listEntries()).toEqual([{ id: made.id, version: 1, totalAmount: 20_000_000 }]);
+      expect(await readActions(made.id)).toEqual([EAuditAction.Create, EAuditAction.Update]);
     });
 
-    it('names the version it is at: a form that knows an older one is refused there', async () => {
+    it('refuses another content that names no version: it may be the older one, come late', async () => {
+      const key = randomUUID();
+      const { entry: made } = await create({ ...payment(), replacesVersion: 0 }, key);
+
+      expect(await api.create(consulting(), key)).toMatchObject({
+        status: 409,
+        code: EApiErrorCode.JournalEntryAlreadyMade,
+      });
+
+      expect(await listEntries()).toEqual([{ id: made.id, version: 0, totalAmount: 20_000_000 }]);
+    });
+
+    it('makes one entry of two contents sent at once', async () => {
+      const replies = await sendAtOnce(consulting(), payment());
+
+      expect(replies.map(({ status }) => status).sort()).toEqual([201, 409]);
+      expect(await listEntries()).toEqual([expect.objectContaining({ version: 0 })]);
+    });
+
+    it('keeps the newer of two sent at once, whichever of them is written first', async () => {
+      const [, newer] = await sendAtOnce(consulting(), { ...payment(), replacesVersion: 0 });
+
+      expect(newer.status).toBe(201);
+      expect(await listEntries()).toEqual([expect.objectContaining({ totalAmount: 20_000_000 })]);
+    });
+
+    it('needs no right to change drafts for that', async () => {
+      const clerk = await registerClerk(app, books.company, CompanyRole.REPORT_VIEWER, [
+        View,
+        Create,
+      ]);
+      const own = journalApi(app.api, clerk);
+      const key = randomUUID();
+      const { entry: made } = readSaved(await own.create(consulting(), key), 201);
+
+      expect((await own.update(made.id, { ...payment(), version: 0 })).status).toBe(403);
+      const again = await own.create({ ...payment(), replacesVersion: 0 }, key);
+
+      expect(readSaved(again, 201).entry).toMatchObject({ id: made.id, version: 1 });
+    });
+
+    it('keeps what the same person changed in another tab (MSG-CHUNG-03)', async () => {
       const key = randomUUID();
       const { entry: made } = await create(consulting(), key);
       await update(made.id, { ...consulting({ description: 'Ở thẻ khác' }), version: 0 });
 
-      expectRefused(await api.create(payment(), key), {
-        code: EApiErrorCode.JournalEntryAlreadyMade,
-        mentions: [made.id, '1'],
-      });
       expectRefused(
-        await api.update(made.id, { ...payment(), version: 0 }),
+        await api.create({ ...payment(), replacesVersion: 0 }, key),
         await readChangeByCaller(app, made.id),
       );
+      expect(await listEntries()).toEqual([{ id: made.id, version: 1, totalAmount: 33_000_000 }]);
     });
 
-    it('tells what became of it since, instead (MSG-CHUNG-02, 03)', async () => {
+    it('keeps what someone else changed, whatever the form holds (MSG-CHUNG-02)', async () => {
       const key = randomUUID();
       const { entry: made } = await create(consulting(), key);
       const other = await registerClerk(app, books.company, CompanyRole.CHIEF_ACCOUNTANT, [
         View,
         Update,
-        Post,
       ]);
       await journalApi(app.api, other).update(made.id, { ...payment(), version: 0 });
-      const byOther = await readChangeByOther(app, made.id, CompanyRole.CHIEF_ACCOUNTANT);
+      const refusal = await readChangeByOther(app, made.id, CompanyRole.CHIEF_ACCOUNTANT);
 
-      // Theirs is not saved over, whatever the form holds.
-      expectRefused(await api.create(consulting(), key), byOther);
-      expectRefused(await api.create(payment(), key), byOther);
+      const send = (body: object) => api.create({ ...body, replacesVersion: 0 }, key);
+      expectRefused(await send(consulting()), refusal);
+      expectRefused(await send(payment()), refusal);
+      expect(await listEntries()).toEqual([{ id: made.id, version: 1, totalAmount: 20_000_000 }]);
+    });
 
-      expect((await api.post(made.id, 1)).status).toBe(200);
-      const byCaller = await readChangeByCaller(app, made.id);
-      expect(byCaller.mentions[0]).toBe('BT-2027-00001');
-      expectRefused(await api.create(payment(), key), byCaller);
-      expectRefused(await api.create({ ...consulting(), post: true }, key), byCaller);
-      expect(await listEntries()).toHaveLength(1);
+    it('leaves the entry alone once it was posted, then cancelled (MSG-CHUNG-03)', async () => {
+      const clerk = await registerClerk(app, books.company, CompanyRole.CHIEF_ACCOUNTANT, [
+        View,
+        Create,
+        Post,
+        AmendPosted,
+      ]);
+      const own = journalApi(app.api, clerk);
+      const key = randomUUID();
+      const send = (body: object) => own.create({ ...body, replacesVersion: 0 }, key);
+      const { entry: made } = readSaved(await own.create(consulting(), key), 201);
+
+      expect((await own.post(made.id, 0)).status).toBe(200);
+      const posted = await readChangeByCaller(app, made.id);
+      expect(posted.mentions[0]).toBe('BT-2027-00001');
+      expectRefused(await send(payment()), posted);
+      expectRefused(await send({ ...payment(), post: true }), posted);
+      const [before] = await listEntries();
+
+      const { token, companyId } = clerk;
+      const cancelled = await app.api.post(`/journal-entries/${made.id}/cancel`, {
+        token,
+        companyId,
+        body: { version: before?.version, reason: 'Trùng chứng từ' },
+      });
+      expect(cancelled.status).toBe(200);
+      const refusal = await readChangeByCaller(app, made.id);
+      expectRefused(await send(consulting()), refusal);
+      expectRefused(await send({ ...consulting(), post: true }), refusal);
+      expect(await listEntries()).toEqual([expect.objectContaining({ totalAmount: 33_000_000 })]);
     });
 
     it('makes the entry anew once the draft was deleted', async () => {
@@ -159,7 +231,7 @@ describe('Journal entries: a save sent again (e2e)', () => {
       const { entry: made } = await create(consulting(), key);
       expect((await api.remove(made.id, made.version)).status).toBe(204);
 
-      const { entry } = await create(payment(), key);
+      const { entry } = await create({ ...payment(), replacesVersion: 0 }, key);
 
       expect(await listEntries()).toEqual([{ id: entry.id, version: 0, totalAmount: 20_000_000 }]);
     });
@@ -171,12 +243,9 @@ describe('Journal entries: a save sent again (e2e)', () => {
       const { entry: made } = await create({ ...consulting(), ...copy }, key);
 
       expect((await create({ ...consulting(), ...copy }, key)).entry).toEqual(made);
-      expectRefused(await api.create({ ...payment(), ...copy }, key), {
-        code: EApiErrorCode.JournalEntryAlreadyMade,
-        mentions: [made.id, '0'],
-      });
-      const { entry } = await update(made.id, { ...payment(), version: 0 });
-      expect(entry).toMatchObject({ ...copy, totalAmount: 20_000_000 });
+      const { entry } = await create({ ...payment(), ...copy, replacesVersion: 0 }, key);
+
+      expect(entry).toMatchObject({ ...copy, id: made.id, version: 1, totalAmount: 20_000_000 });
     });
   });
 
@@ -293,15 +362,17 @@ describe('Journal entries: a save sent again (e2e)', () => {
     });
   });
 
-  it('is another save where an indicator was chosen by hand, but not once it is posted', async () => {
+  it('takes an indicator chosen by hand for a part of the save, but not once it is posted', async () => {
     const { otherPayments } = catalogues;
     const { entry: draft } = await create(payment());
-    await update(draft.id, {
+    const chosen = {
       ...payment({
         cashFlowOverrides: [{ lineNo: 2, groupNo: 1, indicatorId: otherPayments.id }],
       }),
       version: 0,
-    });
+    };
+    await update(draft.id, chosen);
+    expect((await update(draft.id, chosen)).entry.version).toBe(1);
 
     // Another tab, which knows nothing of the choice, would take it away.
     expectRefused(

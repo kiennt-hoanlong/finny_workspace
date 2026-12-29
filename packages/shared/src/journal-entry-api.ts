@@ -102,6 +102,12 @@ export interface ICreateJournalEntryInput extends IJournalEntryInput {
   copyKind?: EJournalEntryCopyKind;
   /** "Lưu và ghi sổ": saves, then posts. */
   post?: boolean;
+  /**
+   * Saves this content over the draft of another one the key has made, at the version the caller
+   * knows it at. Left out, that is refused (`JOURNAL_ENTRY_ALREADY_MADE`): of two saves of a form the
+   * older may be the last to arrive.
+   */
+  replacesVersion?: number;
 }
 
 /**

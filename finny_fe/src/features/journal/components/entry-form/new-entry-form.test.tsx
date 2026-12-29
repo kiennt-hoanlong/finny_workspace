@@ -21,7 +21,7 @@ import {
 import { accountingLookupKeys } from '../../queries';
 import { NewEntryForm } from './new-entry-form';
 
-import type { ICreateJournalEntryInput, IUpdateJournalEntryInput } from '@finny/shared';
+import type { ICreateJournalEntryInput } from '@finny/shared';
 
 const RENT = makeAccount({
   id: 'a-6427',
@@ -241,27 +241,17 @@ describe('NewEntryForm', () => {
   describe('sent again with another content, after a save whose answer never came', () => {
     /** The first save makes a draft and is lost; `saveOver` answers the one over that draft. */
     const saveTwice = async (saveOver: () => Response) => {
-      signInWith(fin13(EPermissionAction.Create, EPermissionAction.Update));
-      const made: ICreateJournalEntryInput[] = [];
-      const over: IUpdateJournalEntryInput[] = [];
+      signInWith(fin13(EPermissionAction.Create));
+      const sent: ICreateJournalEntryInput[] = [];
       serve();
       server.use(
         http.post('*/journal-entries', async ({ request }) => {
-          made.push((await request.json()) as ICreateJournalEntryInput);
-          return made.length === 1
-            ? HttpResponse.json({}, { status: 504 })
-            : HttpResponse.json(
-                {
-                  code: EApiErrorCode.JournalEntryAlreadyMade,
-                  mentions: [savedJournalEntryFixture.entry.id, '0'],
-                },
-                { status: 409 },
-              );
-        }),
-        http.put('*/journal-entries/:id', async ({ params, request }) => {
-          expect(params.id).toBe(savedJournalEntryFixture.entry.id);
-          over.push((await request.json()) as IUpdateJournalEntryInput);
-          return saveOver();
+          const body = (await request.json()) as ICreateJournalEntryInput;
+          sent.push(body);
+          if (sent.length === 1) return HttpResponse.json({}, { status: 504 });
+          return body.replacesVersion === undefined
+            ? HttpResponse.json({ code: EApiErrorCode.JournalEntryAlreadyMade }, { status: 409 })
+            : saveOver();
         }),
       );
       const view = renderForm();
@@ -276,8 +266,8 @@ describe('NewEntryForm', () => {
       await typeAmount('Số tiền Nợ', 1, '4000000');
       await typeAmount('Số tiền Có', 2, '4000000');
       await userEvent.click(screen.getByRole('button', { name: 'Lưu nháp' }));
-      await waitFor(() => expect(over).toHaveLength(1));
-      expect(over[0]).toMatchObject({ version: 0, lines: [{ debit: 4_000_000 }, {}] });
+      await waitFor(() => expect(sent).toHaveLength(3));
+      expect(sent[2]).toMatchObject({ replacesVersion: 0, lines: [{ debit: 4_000_000 }, {}] });
       return view;
     };
 

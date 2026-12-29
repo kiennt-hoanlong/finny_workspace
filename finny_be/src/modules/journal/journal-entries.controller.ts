@@ -89,8 +89,8 @@ export class JournalEntriesController {
 
   /**
    * 1.1: a new draft; `post: true` posts it right after (5.3). A key sent again with the same entry
-   * is answered as the first time; with another content, 409 `JOURNAL_ENTRY_ALREADY_MADE` names the
-   * draft to save it over by 1.2.
+   * is answered as the first time. Another content is saved over that draft, at the version
+   * `replacesVersion` says it is at; without one it is refused, 409 `JOURNAL_ENTRY_ALREADY_MADE`.
    */
   @ApiEnvelope(SavedJournalEntryResponseDto, { status: HttpStatus.CREATED })
   @ApiErrors(HttpStatus.CONFLICT, HttpStatus.UNPROCESSABLE_ENTITY)

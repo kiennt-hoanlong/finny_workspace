@@ -4,20 +4,14 @@ import { EApiErrorCode } from '@finny/shared';
 
 import { hasErrorCode, isApiError } from '@/lib';
 
-import { createJournalEntry, updateJournalEntry } from './api';
+import { createJournalEntry } from './api';
 
 import type { ICreateJournalEntryInput, ISavedJournalEntry } from '@finny/shared';
 
-import type { IJournalEntryRef } from './types';
-
 const SERVER_ERROR = 500;
 
-/** The draft the key has made of another content, as the refusal names it. */
-const readMadeDraft = (error: unknown): IJournalEntryRef | null => {
-  if (!hasErrorCode(error, EApiErrorCode.JournalEntryAlreadyMade)) return null;
-  const [id, version] = error.mentions;
-  return id === undefined ? null : { id, version: Number(version) };
-};
+/** A content sent to be saved over the draft the form has made, at a version of it. */
+type TSaveOver = ICreateJournalEntryInput & { replacesVersion: number };
 
 /** Nothing was written. After any other failure the save may have been carried out all the same. */
 const isRefused = (error: unknown): boolean => isApiError(error) && error.status < SERVER_ERROR;
@@ -31,36 +25,49 @@ const isRefused = (error: unknown): boolean => isApiError(error) && error.status
  */
 export const useSaveNewEntry = () => {
   const [idempotencyKey, setIdempotencyKey] = useState(() => crypto.randomUUID());
-  /** The version the draft is at once every save of this form is carried out. */
-  const ownVersion = useRef(0);
+  /** The last save over the draft without an answer: that version is there still, or the next. */
+  const unanswered = useRef<TSaveOver | null>(null);
 
-  const saveOver = async (
-    made: IJournalEntryRef,
-    { copiedFromEntryId: _source, copyKind: _kind, ...input }: ICreateJournalEntryInput,
-  ): Promise<ISavedJournalEntry> => {
-    const version = Math.min(made.version, ownVersion.current);
+  const send = async (input: ICreateJournalEntryInput): Promise<ISavedJournalEntry> =>
+    createJournalEntry({ idempotencyKey, input });
+
+  /** The version this form left the draft at. A save without an answer is sent again to know. */
+  const findOwnVersion = async (): Promise<number> => {
+    const { current: last } = unanswered;
+    if (last === null) return 0;
     try {
-      return await updateJournalEntry({ id: made.id, input: { ...input, version } });
+      const { entry } = await send({ ...last, post: false });
+      return entry.version;
     } catch (error) {
-      if (!isRefused(error)) ownVersion.current = version + 1;
+      if (!isRefused(error)) throw error;
+      return last.replacesVersion;
+    }
+  };
+
+  const saveOver = async (input: ICreateJournalEntryInput): Promise<ISavedJournalEntry> => {
+    const next = { ...input, replacesVersion: await findOwnVersion() };
+    try {
+      return await send(next);
+    } catch (error) {
+      if (!isRefused(error)) unanswered.current = next;
       throw error;
     }
   };
 
+  /** Names no version at first: an older save, arriving after a newer one, must not undo it. */
   const save = async (input: ICreateJournalEntryInput): Promise<ISavedJournalEntry> => {
     try {
-      return await createJournalEntry({ idempotencyKey, input });
+      return await send(input);
     } catch (error) {
-      const made = readMadeDraft(error);
-      if (made === null) throw error;
-      return saveOver(made, input);
+      if (!hasErrorCode(error, EApiErrorCode.JournalEntryAlreadyMade)) throw error;
+      return saveOver(input);
     }
   };
 
   /** For the next entry of a form that stays open. */
   const startNext = (): void => {
     setIdempotencyKey(crypto.randomUUID());
-    ownVersion.current = 0;
+    unanswered.current = null;
   };
 
   return { save, startNext };
