@@ -34,12 +34,6 @@
       "description": "Nhập bảng lương các tháng từ {{from}} tới {{to}}. Bấm để mở danh sách lần nhập",
       "descriptionNoRange": "Bấm để mở danh sách lần nhập bảng lương",
       "count": "{{count}} lần nhập"
-    },
-    "entryImports": {
-      "title": "Bút toán nhập bù",
-      "description": "Nhập bút toán các kỳ từ {{from}} tới {{to}} từ Excel. Bấm để mở danh sách lần nhập",
-      "descriptionNoRange": "Bấm để mở danh sách lần nhập bút toán",
-      "count": "{{count}} lần nhập"
     }
   },
   "side": {

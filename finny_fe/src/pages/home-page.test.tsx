@@ -46,10 +46,11 @@ const VIEW_USERS = composePermissionCode(EAuditModule.Fin01, EPermissionAction.V
 const VIEW_ACCOUNTS = composePermissionCode(EAuditModule.Fin02, EPermissionAction.View);
 const VIEW_PARTNERS = composePermissionCode(EAuditModule.Fin03, EPermissionAction.View);
 const VIEW_LEDGER = composePermissionCode(EAuditModule.Fin13, EPermissionAction.View);
+const CREATE_ENTRIES = composePermissionCode(EAuditModule.Fin13, EPermissionAction.Create);
 const ADMIN_TILES = ['Người dùng', 'Pháp nhân'];
 const HR_TILES = ['Phòng ban', 'Nhân viên'];
 const REPORT_VIEWER_TILES = ['Kế toán', 'Danh mục'];
-const ACCOUNTING_TILES = ['Bút toán nháp', 'Đối soát'];
+const ACCOUNTING_TILES = ['Bút toán nháp', 'Đối soát', 'Lương nhập bù'];
 const SWITCH_ANSWER_MS = 30;
 const NO_SCREENS = /chưa có màn hình nào ở bản hiện tại/;
 
@@ -438,7 +439,7 @@ const tileTexts = (): (string | null)[] =>
 describe('home page of Kế toán and Kế toán trưởng (FIN-01 UC 4.1 bước 6)', () => {
   const chiefAccountant = {
     roles: [roleAt(hoanLongFixture, ECompanyRole.ChiefAccountant)],
-    permissions: [VIEW_HR, VIEW_ACCOUNTS, VIEW_PARTNERS, VIEW_LEDGER],
+    permissions: [VIEW_HR, VIEW_ACCOUNTS, VIEW_PARTNERS, VIEW_LEDGER, CREATE_ENTRIES],
   };
   const hrAndChiefAccountant = {
     ...chiefAccountant,
@@ -459,15 +460,18 @@ describe('home page of Kế toán and Kế toán trưởng (FIN-01 UC 4.1 bướ
       name: 'both, once each (E14)',
       held: [ECompanyRole.Accountant, ECompanyRole.ChiefAccountant],
     },
-  ])('shows the drafts and the reconciliation, and nothing else, to $name (H10)', async (each) => {
-    const roles = each.held.map((role) => roleAt(hoanLongFixture, role));
-    renderHome({ ...chiefAccountant, roles });
+  ])(
+    'shows the drafts, the reconciliation and the payroll imports, and nothing else, to $name (H10)',
+    async (each) => {
+      const roles = each.held.map((role) => roleAt(hoanLongFixture, role));
+      renderHome({ ...chiefAccountant, roles });
 
-    await findTiles(ACCOUNTING_TILES);
-    expect(screen.queryByText(NO_SCREENS)).not.toBeInTheDocument();
-  });
+      await findTiles(ACCOUNTING_TILES);
+      expect(screen.queryByText(NO_SCREENS)).not.toBeInTheDocument();
+    },
+  );
 
-  it('shows the four tiles of who is Nhân sự as well, in the order of the menu (H08)', async () => {
+  it('shows the five tiles of who is Nhân sự as well, in the order of the menu (H08)', async () => {
     renderHome(hrAndChiefAccountant);
 
     await findTiles([...ACCOUNTING_TILES, ...HR_TILES]);
@@ -481,6 +485,7 @@ describe('home page of Kế toán and Kế toán trưởng (FIN-01 UC 4.1 bướ
     expect(tileTexts()).toEqual([
       'Bút toán nháp3 bút toánBấm để mở thẻ "Bút toán nháp và đã hủy" của Sổ Nhật ký chung',
       'Đối soát2 dòng chênh lệch chưa xử lýLượt đối soát gần nhất: Hằng đêm 28/01/2027 23:00. Bấm để mở Đối soát số dư',
+      'Lương nhập bù3 lần nhậpNhập bảng lương các tháng từ 07/2025 tới 12/2026. Bấm để mở danh sách lần nhập',
     ]);
   });
 
@@ -502,22 +507,47 @@ describe('home page of Kế toán and Kế toán trưởng (FIN-01 UC 4.1 bướ
     expect(await screen.findByRole('table', { name: 'Lượt đối soát' })).toBeVisible();
   });
 
-  it('keeps both tiles at a company with no draft and no run yet (E15)', async () => {
+  it.each([
+    { action: EPermissionAction.Create },
+    { action: EPermissionAction.Post },
+    { action: EPermissionAction.AmendPosted },
+  ])('shows "Lương nhập bù" to who may $action, and opens its screen (H11)', async ({ action }) => {
+    const { router } = renderHome({
+      ...chiefAccountant,
+      permissions: [VIEW_LEDGER, composePermissionCode(EAuditModule.Fin13, action)],
+    });
+
+    await findTiles(ACCOUNTING_TILES);
+    await openTile('Lương nhập bù');
+    expect(router.state.location.pathname).toBe('/ledger/payroll-imports');
+    expect(await screen.findByRole('heading', { level: 1, name: 'Lương nhập bù' })).toBeVisible();
+  });
+
+  it('leaves "Lương nhập bù" out for who may only view the books (E20)', async () => {
+    renderHome({ ...chiefAccountant, permissions: [VIEW_LEDGER] });
+
+    await findTiles(['Bút toán nháp', 'Đối soát']);
+  });
+
+  it('keeps the tiles at a company with no draft, no run and no import yet (E15)', async () => {
     renderHome(chiefAccountant);
     answerOverview({
       ...accountingOverviewFixture,
       draftCount: 0,
       reconciliation: { lastRun: null, openDiscrepancyCount: 0 },
+      catchUp: null,
+      payrollImportCount: 0,
     });
 
     await findTiles(ACCOUNTING_TILES);
     expect(tileTexts()).toEqual([
       'Bút toán nháp0 bút toánBấm để mở thẻ "Bút toán nháp và đã hủy" của Sổ Nhật ký chung',
       'Đối soát0 dòng chênh lệch chưa xử lýChưa có lượt đối soát nào. Bấm để mở Đối soát số dư',
+      'Lương nhập bù0 lần nhậpBấm để mở danh sách lần nhập bảng lương',
     ]);
   });
 
-  it('leaves both out, and asks for no figure, once View of FIN-13 is taken (E18)', async () => {
+  it('leaves these out, and asks for no figure, once View of FIN-13 is taken (E18)', async () => {
     const reads = countOverviewReads();
     renderHome({ ...hrAndChiefAccountant, permissions: [VIEW_HR, VIEW_ACCOUNTS, VIEW_PARTNERS] });
 
@@ -592,7 +622,7 @@ describe('home page of Kế toán and Kế toán trưởng (FIN-01 UC 4.1 bướ
     expect(within(page()).getByRole('alert')).toHaveTextContent('Đã có lỗi xảy ra');
   });
 
-  it('drops both tiles without an error once the figures are refused (R05)', async () => {
+  it('drops these tiles without an error once the figures are refused (R05)', async () => {
     renderHome(hrAndChiefAccountant);
     await findTiles([...ACCOUNTING_TILES, ...HR_TILES]);
     await openTile('Nhân viên');
@@ -639,6 +669,22 @@ describe('home page of Kế toán and Kế toán trưởng (FIN-01 UC 4.1 bướ
     observer.disconnect();
     expect(underNewName.at(-1)).toContain('7 bút toán');
     expect(underNewName.filter((text) => text.includes('3 bút toán'))).toEqual([]);
+  });
+
+  it('drops "Lương nhập bù" at a company where the user may only view the books (E17, E20)', async () => {
+    renderHome({
+      ...chiefAccountant,
+      roles: [
+        roleAt(hoanLongFixture, ECompanyRole.ChiefAccountant),
+        roleAt(mindraFixture, ECompanyRole.ChiefAccountant),
+      ],
+    });
+    acceptSwitch({ [mindraFixture.id]: [VIEW_LEDGER] });
+    await findTiles(ACCOUNTING_TILES);
+
+    await switchTo(/HL · Hoàn Long/, /Mindra/);
+
+    await findTiles(['Bút toán nháp', 'Đối soát']);
   });
 
   it('does not ask for them once View is gone when the tab takes its company back (4.3, 3b)', async () => {

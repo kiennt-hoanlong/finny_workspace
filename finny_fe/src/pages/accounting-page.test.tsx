@@ -52,7 +52,7 @@ describe('AccountingPage', () => {
     vi.useRealTimers();
   });
 
-  it('shows the title row and the four tiles as the design draws them (Figma 385:700)', async () => {
+  it('shows the title row and the tiles whose screen exists (Figma 385:700)', async () => {
     signInWith(cells(EPermissionAction.View, EPermissionAction.Create), mindraFixture);
     renderPage();
 
@@ -68,7 +68,6 @@ describe('AccountingPage', () => {
       'Bút toán nháp',
       'Đối soát',
       'Lương nhập bù',
-      'Bút toán nhập bù',
     ]);
 
     const drafts = await tileOf('Bút toán nháp');
@@ -97,15 +96,6 @@ describe('AccountingPage', () => {
       'href',
       '/ledger/payroll-imports',
     );
-
-    const entries = await tileOf('Bút toán nhập bù');
-    expect(entries).toHaveTextContent(
-      'Bút toán nhập bùNhập bút toán các kỳ từ 07/2025 tới 12/2026 từ Excel. Bấm để mở danh sách lần nhập2 lần nhậpMở',
-    );
-    expect(within(entries).getByRole('link', { name: 'Mở Bút toán nhập bù' })).toHaveAttribute(
-      'href',
-      '/ledger/entry-imports',
-    );
   });
 
   it('has no "Thêm bút toán" for someone with View only (QT-61 c)', async () => {
@@ -114,6 +104,17 @@ describe('AccountingPage', () => {
 
     await screen.findByRole('heading', { level: 1, name: 'Kế toán' });
     expect(screen.queryByRole('link', { name: 'Thêm bút toán' })).not.toBeInTheDocument();
+  });
+
+  it('has "Lương nhập bù" only for who may create, post or amend entries (UC 4.7 bước 12)', async () => {
+    signInWith(VIEW, mindraFixture);
+    renderPage();
+
+    await tileOf('Đối soát');
+    expect(screen.getAllByRole('heading', { level: 2 }).map((node) => node.textContent)).toEqual([
+      'Bút toán nháp',
+      'Đối soát',
+    ]);
   });
 
   it('says a chosen period is locked, with its last day as the day of the figures', async () => {
@@ -138,7 +139,7 @@ describe('AccountingPage', () => {
   });
 
   it('shows a company with nothing yet: no period, no label, every figure at 0', async () => {
-    signInWith(VIEW, mindraFixture);
+    signInWith(cells(EPermissionAction.View, EPermissionAction.Post), mindraFixture);
     answerWith({
       periods: [],
       currentPeriodId: null,
@@ -158,9 +159,6 @@ describe('AccountingPage', () => {
     );
     expect(await tileOf('Lương nhập bù')).toHaveTextContent(
       'Lương nhập bùBấm để mở danh sách lần nhập bảng lương0 lần nhậpMở',
-    );
-    expect(await tileOf('Bút toán nhập bù')).toHaveTextContent(
-      'Bút toán nhập bùBấm để mở danh sách lần nhập bút toán0 lần nhậpMở',
     );
     expect(screen.getByText('Kế toán · Mindra')).toBeInTheDocument();
     expect(screen.queryByRole('combobox', { name: 'Kỳ' })).not.toBeInTheDocument();
