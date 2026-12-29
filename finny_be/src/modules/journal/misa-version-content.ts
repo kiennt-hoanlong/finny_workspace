@@ -170,15 +170,19 @@ export const toMisaSavedEntry = ({ misaVersion, ...original }: TMisaSavedRow) =>
 
 export type TMisaSavedEntry = ReturnType<typeof toMisaSavedEntry>;
 
-/** What the audit log keeps of the content, and what tells whether an edit changed any of it. */
-export const composeMisaSnapshot = (entry: TMisaSavedEntry): Record<string, unknown> => ({
-  ...composeEntrySnapshot(toEntryInput(entry), entry.totalAmount.toNumber()),
-  attachments: entry.attachments
+/** What an edit says of the files, in no order: they have none of their own. */
+export const toMisaFiles = ({ attachments }: Pick<TMisaSavedEntry, 'attachments'>) =>
+  attachments
     .map(({ storedFileId, purpose, fileCategory, note }) => ({
       storedFileId,
       purpose,
       fileCategory,
       note,
     }))
-    .sort((a, b) => a.storedFileId.localeCompare(b.storedFileId)),
+    .sort((a, b) => a.storedFileId.localeCompare(b.storedFileId));
+
+/** What the audit log keeps of the content (FIN-21 QT-02). */
+export const composeMisaSnapshot = (entry: TMisaSavedEntry): Record<string, unknown> => ({
+  ...composeEntrySnapshot(toEntryInput(entry), entry.totalAmount.toNumber()),
+  attachments: toMisaFiles(entry),
 });

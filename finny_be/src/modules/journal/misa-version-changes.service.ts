@@ -1,11 +1,11 @@
-import { EMisaEntryAction, IMisaEntryRead } from '@finny/shared';
+import { EAuditAction, EAuditObjectType, EMisaEntryAction, IMisaEntryRead } from '@finny/shared';
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PermissionsService } from '../access-control/permissions.service';
-import { ILastChange } from '../audit-log/audit-log.service';
+import { AuditLogService, ILastChange } from '../audit-log/audit-log.service';
 import { describeChangeActor } from '../audit-log/change-actor';
 import { TMisaSavedRow } from './misa-version-content';
-import { findMisaSteps } from './misa-version-log';
+import { readMisaStep } from './misa-version-log';
 import { misaVersionErrors } from './misa-version.errors';
 import {
   composeMisaActions,
@@ -24,16 +24,13 @@ export interface IMisaAsk {
   actorId: string;
 }
 
-/** The newest change a page has not seen. */
-interface IUnseenChange extends Omit<ILastChange, 'companyId'> {
-  /** What was done in the MISA version; `null` when the original is what changed. */
-  step: EMisaEntryAction | null;
-}
-
 /** Tells a write to the MISA version that its page is behind, and who got there first. */
 @Injectable()
 export class MisaVersionChangesService {
-  constructor(private readonly permissions: PermissionsService) {}
+  constructor(
+    private readonly auditLog: AuditLogService,
+    private readonly permissions: PermissionsService,
+  ) {}
 
   /** The entry is as the page read it, and what is asked for is on that page: else a refusal. */
   async assertCurrent(
@@ -65,62 +62,45 @@ export class MisaVersionChangesService {
     if (change?.actorId === ask.actorId) {
       throw misaVersionErrors.changedByYou(entryNumber, change.occurredAt);
     }
-    if (isMisaChoiceMade(ask.action, marks, change?.step ?? null)) {
+    // `null` when the original is what changed last.
+    const step =
+      change?.objectType === EAuditObjectType.MisaVersionEntry ? readMisaStep(change.after) : null;
+    if (isMisaChoiceMade(ask.action, marks, step)) {
       throw misaVersionErrors.handled();
     }
     throw misaVersionErrors.changed(
       entryNumber,
-      await describeChangeActor(change, entry.updatedAt, (actorId) =>
-        this.permissions.findRolesAt(tx, actorId, entry.companyId),
+      await describeChangeActor(change, entry.updatedAt, (line) =>
+        this.permissions.findRoleOfChange(tx, line),
       ),
     );
   }
 
-  /** The later of the two: here, or to the original. */
+  /** The newest change the page has not seen: here, or to the original. */
   private async findUnseenChange(
     tx: TTx,
-    entry: Pick<TMisaSavedRow, 'id' | 'companyId'>,
+    { id: objectId, companyId }: Pick<TMisaSavedRow, 'id' | 'companyId'>,
     seen: { isOriginalSame: boolean; isVersionSame: boolean },
-  ): Promise<IUnseenChange | null> {
-    const ofVersion = seen.isVersionSame ? null : await this.findLastStep(tx, entry);
-    const ofOriginal = seen.isOriginalSame ? null : await this.findLastRevision(tx, entry.id);
+  ): Promise<ILastChange | null> {
+    const ofVersion = seen.isVersionSame
+      ? null
+      : await this.auditLog.findLastChange(tx, {
+          objectType: EAuditObjectType.MisaVersionEntry,
+          objectId,
+          companyId,
+          actions: [EAuditAction.Update],
+        });
+    const ofOriginal = seen.isOriginalSame
+      ? null
+      : await this.auditLog.findLastChange(tx, {
+          objectType: EAuditObjectType.JournalEntry,
+          objectId,
+          companyId,
+          actions: [EAuditAction.AmendPosted, EAuditAction.Cancel],
+        });
     if (ofVersion === null || ofOriginal === null) {
       return ofVersion ?? ofOriginal;
     }
-    return ofVersion.occurredAt > ofOriginal.occurredAt ? ofVersion : ofOriginal;
-  }
-
-  private async findLastStep(
-    tx: TTx,
-    entry: Pick<TMisaSavedRow, 'id' | 'companyId'>,
-  ): Promise<IUnseenChange | null> {
-    const [line] = await findMisaSteps(tx, entry, 1);
-    return line === undefined
-      ? null
-      : {
-          step: line.step,
-          occurredAt: line.occurredAt,
-          actorId: line.actor?.id ?? null,
-          actorName: line.actor?.name ?? null,
-          before: null,
-        };
-  }
-
-  /** Every amendment and cancellation of a posted entry keeps a revision (QT-29). */
-  private async findLastRevision(tx: TTx, journalEntryId: string): Promise<IUnseenChange | null> {
-    const revision = await tx.journalEntryRevision.findFirst({
-      where: { journalEntryId },
-      orderBy: { revisionNo: 'desc' },
-      select: { editedAt: true, editedBy: { select: { id: true, name: true } } },
-    });
-    return (
-      revision && {
-        step: null,
-        occurredAt: revision.editedAt,
-        actorId: revision.editedBy.id,
-        actorName: revision.editedBy.name,
-        before: null,
-      }
-    );
+    return ofVersion.seq > ofOriginal.seq ? ofVersion : ofOriginal;
   }
 }

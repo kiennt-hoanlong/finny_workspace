@@ -13,18 +13,17 @@ export interface IMisaStep {
 const STEPS: readonly EMisaEntryAction[] = Object.values(EMisaEntryAction);
 
 /** The `step` a write to the MISA version leaves in its line. */
-const readStep = (after: Prisma.JsonValue | null): EMisaEntryAction | undefined => {
+export const readMisaStep = (after: Prisma.JsonValue | null): EMisaEntryAction | null => {
   if (after === null || typeof after !== 'object' || Array.isArray(after)) {
-    return undefined;
+    return null;
   }
-  return STEPS.find((step) => step === after.step);
+  return STEPS.find((step) => step === after.step) ?? null;
 };
 
-/** What was done to an entry in the MISA version, newest first; only the newest `take` of it. */
+/** What was done to an entry in the MISA version, newest first. */
 export const findMisaSteps = async (
   client: Prisma.TransactionClient,
   { id, companyId }: { id: string; companyId: string },
-  take?: number,
 ): Promise<IMisaStep[]> => {
   const lines = await client.auditLog.findMany({
     where: {
@@ -34,7 +33,6 @@ export const findMisaSteps = async (
       action: EAuditAction.Update,
     },
     orderBy: { seq: 'desc' },
-    take,
     select: {
       seq: true,
       occurredAt: true,
@@ -43,7 +41,7 @@ export const findMisaSteps = async (
     },
   });
   return lines.flatMap(({ seq, occurredAt, after, actor }) => {
-    const step = readStep(after);
-    return step === undefined ? [] : [{ id: String(seq), step, occurredAt, actor }];
+    const step = readMisaStep(after);
+    return step === null ? [] : [{ id: String(seq), step, occurredAt, actor }];
   });
 };

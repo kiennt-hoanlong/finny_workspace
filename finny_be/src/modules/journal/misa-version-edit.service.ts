@@ -11,7 +11,7 @@ import { EmployeePostingNameService } from './employee-posting-name.service';
 import { JournalDraftWriterService, toLineColumns } from './journal-draft-writer.service';
 import { IPreparedEntry, JournalEntryCheckService } from './journal-entry-check.service';
 import { planLineChanges } from './journal-entry-draft.rules';
-import { toSavedReferences } from './journal-entry-saved';
+import { toSavedBookRates, toSavedReferences } from './journal-entry-saved';
 import { journalEntryErrors } from './journal-entry.errors';
 import { LedgerCatalogService } from './ledger-catalog.service';
 import {
@@ -80,8 +80,6 @@ export class MisaVersionEditService {
       companyId,
       {
         ...entry,
-        // Every rate is on its line: that of a whole entry is none of the MISA version.
-        exchangeRate: '1',
         documentNumberSource: EDocumentNumberSource.Manual,
         expectedDocumentNumber: null,
         templateId: null,
@@ -97,6 +95,7 @@ export class MisaVersionEditService {
             ? null
             : { status: EJournalEntryStatus.Posted, entryNumber: null },
         savedLines: toSavedReferences(before),
+        savedBookRates: toSavedBookRates(before),
         lockPeriodIds: null,
         attachedFileCount: entry.attachments.length,
       },

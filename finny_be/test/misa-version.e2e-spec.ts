@@ -25,6 +25,7 @@ import { allow, createCompany, createEmployee } from './support/actors';
 import { IReply } from './support/api';
 import { ITestApp, startApp } from './support/app';
 import { resetDatabase } from './support/database';
+import { openDollarBank } from './support/dollar-bank';
 import { renameEmployee } from './support/employees';
 import {
   addJournalCatalogues,
@@ -54,6 +55,7 @@ import {
 } from './support/misa-version';
 import { holdRows, runInOrder, waitForBlocked } from './support/overlap';
 import { mentionsSchema } from './support/schemas';
+import { versionOf } from './support/versions';
 
 const { View, Create, Update, Delete, Post, AmendPosted } = EPermissionAction;
 const { Edit, Keep, TakeOriginal } = EMisaEntryAction;
@@ -96,6 +98,27 @@ describe('MISA version of the entries (e2e)', () => {
   };
 
   const original = (clerk: IClerk = chief) => originalApi(app, clerk);
+
+  /** Minh An is paid 1.000 USD, worth 25.480.500 đồng. */
+  const linesInDollars = async (): Promise<IJournalEntryLineInput[]> => {
+    const { account, fundSourceId } = await openDollarBank(app, {
+      companyId: books.company.id,
+      bankId: catalogues.bankId,
+      custodianUserId: books.chiefAccountantId,
+    });
+    return [
+      lineOf(
+        books.accounts.payable,
+        { debit: 25_480_500 },
+        { partnerId: books.partners.minhAn.id },
+      ),
+      lineOf(
+        account,
+        { credit: 25_480_500 },
+        { fundSourceId, foreignAmount: '1000', rateType: EExchangeRateType.Actual },
+      ),
+    ];
+  };
 
   /** An edit that goes through: the consulting fee on another day, under another number. */
   const edit = async (
@@ -524,61 +547,42 @@ describe('MISA version of the entries (e2e)', () => {
       expect(await read(entry.id)).toEqual(detail);
     });
 
-    it('takes a foreign currency, with its rates on the lines alone', async () => {
-      await app.prisma.currency.create({ data: { code: 'USD', name: 'Đô la Mỹ', decimals: 2 } });
-      const foreignBank = await app.prisma.account.create({
-        data: {
-          code: '1122',
-          name: 'Tiền gửi ngoại tệ',
-          level: 1,
-          type: 'ASSET',
-          balanceNature: 'DEBIT',
-          requiresCashSource: true,
-          tracksForeignCurrency: true,
-        },
-      });
-      const dollars = await app.prisma.cashSource.create({
-        data: {
-          companyId: books.company.id,
-          code: 'VCB-USD',
-          name: 'Vietcombank USD',
-          kind: 'BANK',
-          bankId: catalogues.bankId,
-          accountNumber: '0011007654321',
-          currencyCode: 'USD',
-          accountId: foreignBank.id,
-          custodianUserId: books.chiefAccountantId,
-          status: 'ACTIVE',
-        },
-      });
+    it('takes a foreign currency, each line at the rate of its two amounts', async () => {
       const entry = await post(paymentLines(books));
-      const rated = {
-        foreignAmount: '1000',
-        lineExchangeRate: '25480',
-        rateType: EExchangeRateType.Actual,
-      };
 
       const edited = await edit(await read(entry.id), {
         currencyCode: 'USD',
-        lines: [
-          lineOf(
-            books.accounts.payable,
-            { debit: 25_480_000 },
-            { partnerId: books.partners.minhAn.id, ...rated },
-          ),
-          lineOf(foreignBank, { credit: 25_480_000 }, { fundSourceId: dollars.id, ...rated }),
-        ],
+        lines: await linesInDollars(),
       });
 
-      expect(edited.entry).toMatchObject({ currencyCode: 'USD', totalAmount: 25_480_000 });
-      expect(edited.entry.lines[1]).toMatchObject({
-        account: { code: '1122' },
-        foreignAmount: '1000.00',
-        lineExchangeRate: '25480.000000',
-      });
+      expect(edited.entry).toMatchObject({ currencyCode: 'USD', totalAmount: 25_480_500 });
+      expect(
+        edited.entry.lines.map(({ foreignAmount, lineExchangeRate }) => [
+          foreignAmount,
+          lineExchangeRate,
+        ]),
+      ).toEqual([
+        [null, null],
+        ['1000.00', '25480.500000'],
+      ]);
       expect((await original().read(entry.id)).currencyCode).toBe('VND');
       // Nothing to type again for a second edit.
       expect((await edit(edited, { description: 'Trả bằng đô la' })).version).toBe(2);
+    });
+
+    it('has nothing to save on an entry posted while the rate was typed', async () => {
+      const entry = await post(await linesInDollars(), { currencyCode: 'USD' });
+      // As the release before left it: one rate for every line, a line in dong too.
+      await app.prisma.journalEntryLine.updateMany({
+        where: { journalEntryId: entry.id },
+        data: { lineExchangeRate: '25480', rateType: EExchangeRateType.Actual },
+      });
+      const detail = await read(entry.id);
+      expect(detail.entry.lines[1]?.lineExchangeRate).toBe('25480.000000');
+
+      const same = await misa().edit(entry.id, editOf(detail));
+
+      expect([same.status, same.code]).toEqual([422, EApiErrorCode.JournalEntryNoChange]);
     });
 
     it('opens a closed entry again, and marks one that was exported', async () => {
@@ -1027,32 +1031,29 @@ describe('MISA version of the entries (e2e)', () => {
       ],
     });
 
+    const subItemId = project.subItems[0]?.id ?? '';
+    const asRead = async (table: Parameters<typeof versionOf>[1], id: string): Promise<string> =>
+      `${id}?expectedUpdatedAt=${await versionOf(app, table, id)}`;
     const refusals: Record<string, string | undefined> = {};
-    for (const path of [
-      `/projects/${project.id}/sub-items/${project.subItems[0]?.id ?? ''}`,
-      `/projects/${project.id}`,
-      `/expense-items/${item.id}`,
-      `/voucher-types/${type.id}`,
-      `/partners/${books.partners.minhAn.id}`,
-      `/accounts/${account.id}`,
-    ]) {
-      const reply = await app.api.delete(path, { token: chief.token, companyId: chief.companyId });
-      refusals[
-        path
-          .split('/')
-          .slice(1, 4)
-          .filter((_, index) => index !== 1)
-          .join(' ')
-      ] = reply.code;
+    for (const [record, path] of Object.entries({
+      subItem: `projects/${project.id}/sub-items/${await asRead('projectSubItem', subItemId)}`,
+      project: `projects/${await asRead('project', project.id)}`,
+      expenseItem: `expense-items/${item.id}`,
+      voucherType: `voucher-types/${await asRead('voucherType', type.id)}`,
+      partner: `partners/${books.partners.minhAn.id}`,
+      account: `accounts/${account.id}`,
+    })) {
+      const { token, companyId } = chief;
+      refusals[record] = (await app.api.delete(`/${path}`, { token, companyId })).code;
     }
 
     expect(refusals).toEqual({
-      'projects sub-items': EApiErrorCode.ProjectSubItemInUse,
-      projects: EApiErrorCode.ProjectInUse,
-      'expense-items': EApiErrorCode.ExpenseItemInUse,
-      'voucher-types': EApiErrorCode.VoucherTypeInUse,
-      partners: EApiErrorCode.PartnerHasEntries,
-      accounts: EApiErrorCode.AccountInUse,
+      subItem: EApiErrorCode.ProjectSubItemInUse,
+      project: EApiErrorCode.ProjectInUse,
+      expenseItem: EApiErrorCode.ExpenseItemInUse,
+      voucherType: EApiErrorCode.VoucherTypeInUse,
+      partner: EApiErrorCode.PartnerHasEntries,
+      account: EApiErrorCode.AccountInUse,
     });
   });
 

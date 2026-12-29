@@ -207,16 +207,16 @@ export class MisaExportWriterService {
     await tx.misaExportRule.createMany({
       data: plan.ruleIds.map((ruleId) => ({ misaExportId: made.id, ruleId })),
     });
-    await tx.journalEntry.updateMany({
-      where: {
-        companyId,
-        id: { in: settledIds },
-        needsMisaReexport: true,
-        // The file gives the original: MISA still lacks what was edited in its version.
-        NOT: { misaVersion: { isEdited: true } },
-      },
-      data: { needsMisaReexport: false },
-    });
+    // Raw, to leave `updatedAt` alone: it says when someone last changed the entry (UC 4.5 4b). The
+    // file gives the original, so MISA still lacks what was edited in its version.
+    await tx.$executeRaw`
+      UPDATE "journal_entries" e SET "needsMisaReexport" = false
+      WHERE e."companyId" = ${companyId} AND e."id" = ANY(${settledIds}::text[])
+        AND e."needsMisaReexport"
+        AND NOT EXISTS (
+          SELECT 1 FROM "misa_version_entries" m
+          WHERE m."journalEntryId" = e."id" AND m."isEdited"
+        )`;
     return toMisaExport(made);
   }
 

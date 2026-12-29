@@ -85,16 +85,11 @@ export interface IMisaEntryDetail extends IMisaEntryRead {
 
 /**
  * What an edit changes (UC 4.18): all of the entry but its number and its company. The document
- * number is typed, whatever gave that of the original, and no sequence moves. Rates are sent on the
- * lines alone.
+ * number is typed, whatever gave that of the original, and no sequence moves.
  */
 export type TMisaEntryInput = Omit<
   IJournalEntryInput,
-  | 'exchangeRate'
-  | 'documentNumberSource'
-  | 'expectedDocumentNumber'
-  | 'templateId'
-  | 'cashFlowOverrides'
+  'documentNumberSource' | 'expectedDocumentNumber' | 'templateId' | 'cashFlowOverrides'
 >;
 
 /**

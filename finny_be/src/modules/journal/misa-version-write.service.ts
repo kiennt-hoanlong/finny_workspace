@@ -15,6 +15,7 @@ import { IAuditContext } from '../../common/interfaces/audit-context.interface';
 import { IAuthUser } from '../../common/interfaces/auth-user.interface';
 import { workingCompanyOf } from '../accounts/account-reads.service';
 import { IAuditEntry } from '../audit-log/audit-log.service';
+import { isSameContent } from './journal-entry-checksum.rules';
 import { journalEntryErrors } from './journal-entry.errors';
 import { LedgerWriteService } from './ledger-write.service';
 import { MisaVersionChangesService } from './misa-version-changes.service';
@@ -24,6 +25,7 @@ import {
   MISA_SAVED_SELECT,
   REOPENED,
   TMisaSavedRow,
+  toMisaFiles,
   toMisaSavedEntry,
 } from './misa-version-content';
 import { MisaVersionEditService } from './misa-version-edit.service';
@@ -159,9 +161,9 @@ export class MisaVersionWriteService {
     if (written === null) {
       throw new Error(`The entry ${id} held for a write to the MISA version is gone`);
     }
-    const before = composeMisaSnapshot(toMisaSavedEntry(row));
-    const after = composeMisaSnapshot(toMisaSavedEntry(written));
-    const isChanged = !isDeepStrictEqual(before, after);
+    const [before, after] = [toMisaSavedEntry(row), toMisaSavedEntry(written)];
+    const isChanged =
+      !isSameContent(before, after) || !isDeepStrictEqual(toMisaFiles(before), toMisaFiles(after));
     if (action === EMisaEntryAction.Edit && !isChanged) {
       throw journalEntryErrors.noChange();
     }
@@ -171,12 +173,12 @@ export class MisaVersionWriteService {
       module: EAuditModule.Fin13,
       objectId: id,
       companyId,
-      before,
+      before: composeMisaSnapshot(before),
       after: {
         step: action,
         originalChanges: originalChangesOf(row),
         needsMisaReexport: isChanged && (await this.markForReexport(tx, row)),
-        ...after,
+        ...composeMisaSnapshot(after),
       },
     };
   }

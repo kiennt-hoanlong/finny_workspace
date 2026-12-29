@@ -87,9 +87,7 @@ const linesOf = ({ lines }: Pick<IJournalEntry, 'lines'>): IJournalEntryLineInpu
     fundSourceId: line.fundSource?.id ?? null,
     dueDate: line.dueDate,
     foreignAmount: line.foreignAmount,
-    lineExchangeRate: line.lineExchangeRate,
     rateType: line.rateType,
-    rateOverrideReason: line.rateOverrideReason,
     description: line.description,
   }));
 
@@ -153,7 +151,6 @@ export const originalApi = (app: ITestApp, clerk: IClerk) => {
           documentDate: entry.documentDate,
           description: entry.description,
           currencyCode: entry.currencyCode,
-          exchangeRate: entry.exchangeRate,
           templateId: null,
           inputMode: entry.inputMode,
           lines: linesOf(entry),
