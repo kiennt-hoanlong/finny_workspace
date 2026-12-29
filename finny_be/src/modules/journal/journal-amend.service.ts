@@ -43,6 +43,7 @@ import { JournalAttachmentsService } from './journal-attachments.service';
 import { findBookRateOverrides } from './journal-book-rate.rules';
 import { movesSameMoney } from './journal-cash-flow.rules';
 import { JournalCashFlowService } from './journal-cash-flow.service';
+import { JournalCorrectionRepeatService } from './journal-correction-repeat.service';
 import { JournalDraftWriterService } from './journal-draft-writer.service';
 import { JournalEntryChangesService } from './journal-entry-changes.service';
 import { IPreparedEntry, JournalEntryCheckService } from './journal-entry-check.service';
@@ -53,6 +54,7 @@ import {
 } from './journal-entry-checksum.rules';
 import { NO_ENTRY_RATE } from './journal-entry-draft.rules';
 import { JournalEntryReadService } from './journal-entry-read.service';
+import { isSameCancellation } from './journal-entry-repeat.rules';
 import {
   SAVED_ENTRY_SELECT,
   toEntryInput,
@@ -79,6 +81,8 @@ const AMEND_ENTRY_SELECT = {
   ...SAVED_ENTRY_SELECT,
   reversesEntry: AMEND_TARGET_SELECT.reversesEntry,
   checksum: true,
+  updatedById: true,
+  cancelReason: true,
   fiscalYear: { select: { year: true } },
 } satisfies Prisma.JournalEntrySelect;
 
@@ -123,6 +127,7 @@ export class JournalAmendService {
   constructor(
     private readonly ledger: LedgerWriteService,
     private readonly changes: JournalEntryChangesService,
+    private readonly repeats: JournalCorrectionRepeatService,
     private readonly amendCheck: JournalAmendCheckService,
     private readonly check: JournalEntryCheckService,
     private readonly catalog: LedgerCatalogService,
@@ -182,11 +187,16 @@ export class JournalAmendService {
     result: { revisionNo: number; notices: IJournalNotice[] };
     auditEntries: IAuditEntry[];
   }> {
-    const { companyId } = actor;
+    const { companyId, actorId } = actor;
     // Step 1: the entry row FOR UPDATE, then its version: of two amendments at once, the second
     // waits here and reads the version the first one moved.
-    const entry = await this.lockEntry(tx, actor, id, input.version);
+    const entry = await this.lockEntry(tx, companyId, id);
     const candidate = composeCandidate(entry, input);
+    const repeated = await this.repeats.findAmendment(tx, actorId, entry, input, candidate);
+    if (repeated !== null) {
+      return { result: repeated, auditEntries: [] };
+    }
+    await this.changes.assertUnchanged(tx, entry, input.version, actorId);
     // Steps 2 and 3: the old and the new period FOR SHARE, then QT-25.
     const newPeriod = await this.catalog.findPeriodByDate(tx, companyId, candidate.postingDate);
     const locked = await this.catalog.lockPeriods(
@@ -335,7 +345,11 @@ export class JournalAmendService {
   ): Promise<IAuditEntry[]> {
     const { companyId } = actor;
     const { version } = input;
-    const entry = await this.lockEntry(tx, actor, id, version);
+    const entry = await this.lockEntry(tx, companyId, id);
+    if (isSameCancellation(entry, actor.actorId, input)) {
+      return [];
+    }
+    await this.changes.assertUnchanged(tx, entry, version, actor.actorId);
     const [period] = await this.catalog.lockPeriods(tx, companyId, [entry.periodId]);
     const facts = await this.amendCheck.readFacts(tx, companyId, entry, period ?? null);
     const blockers = findCancelBlockers(facts);
@@ -415,25 +429,18 @@ export class JournalAmendService {
   }
 
   /**
-   * The entry row FOR UPDATE, with the one it turns around, which a cancellation gives back; then
-   * whether it is still the one the page read (data-design 5.4 step 1; UC 4.5 4b), before anything
-   * else that refuses the correction.
+   * The entry row FOR UPDATE, with the one it turns around, which a cancellation gives back. Whether
+   * it is still the one the page read comes next (data-design 5.4 step 1; UC 4.5 4b), before
+   * anything else that refuses the correction.
    */
-  private async lockEntry(
-    tx: TTx,
-    { companyId, actorId }: IAmendActor,
-    id: string,
-    version: number,
-  ): Promise<TAmendEntry> {
+  private async lockEntry(tx: TTx, companyId: string, id: string): Promise<TAmendEntry> {
     // Read before the locks, which go by id: which entry it turns around is settled when it is made.
     const target = await tx.journalEntry.findFirst({
       where: { id, companyId },
       select: { reversesEntryId: true },
     });
     await this.ledger.lockEntries(tx, companyId, uniqueIds([id, target?.reversesEntryId ?? null]));
-    const entry = await this.readEntry(tx, companyId, id);
-    await this.changes.assertUnchanged(tx, entry, version, actorId);
-    return entry;
+    return this.readEntry(tx, companyId, id);
   }
 
   /** The accounts, then the fund sources the lines name, FOR SHARE: the order of every module. */

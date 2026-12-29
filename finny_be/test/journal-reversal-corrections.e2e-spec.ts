@@ -17,7 +17,6 @@ import {
   EPermissionAction,
   IJournalEntry,
   IJournalEntryInput,
-  IJournalEntryLine,
   IJournalEntryLineInput,
 } from '@finny/shared';
 import { CompanyRole, Prisma } from '@prisma/client';
@@ -40,11 +39,13 @@ import {
 import { readChangeByCaller, readChangeByOther } from './support/journal-changes';
 import {
   amendCheckSchema,
-  amendedOf,
   amendedSchema,
   correctionsApi,
+  evidenceOf,
   reversalOf,
   reversedSchema,
+  sentBack,
+  sentLineOf,
 } from './support/journal-corrections';
 import { journalHistorySchema } from './support/journal-read-schemas';
 import {
@@ -60,46 +61,9 @@ const { Line, Pair } = EJournalEntryInputMode;
 
 const dong = (amount: number): Prisma.Decimal => new Prisma.Decimal(amount);
 
-/** A line as the form of an amendment gives it back, untouched. */
-const toInput = (line: IJournalEntryLine): IJournalEntryLineInput => ({
-  id: line.id,
-  pairNo: line.pairNo,
-  accountId: line.account.id,
-  debit: line.debit,
-  credit: line.credit,
-  partnerId: line.partner?.id ?? null,
-  employeeId: line.employee?.id ?? null,
-  departmentId: line.department?.id ?? null,
-  expenseItemId: line.expenseItem?.id ?? null,
-  projectId: line.project?.id ?? null,
-  projectItemId: line.projectItem?.id ?? null,
-  fundSourceId: line.fundSource?.id ?? null,
-  dueDate: line.dueDate,
-  foreignAmount: null,
-  rateType: null,
-  description: line.description,
-});
-
-const evidenceOf = (storedFileId: string) => ({
-  storedFileId,
-  purpose: EJournalAttachmentPurpose.Evidence,
-  fileCategory: null,
-  note: null,
-});
-
-/** What the form sends when nothing was typed: the debit of a pair first, every file as evidence. */
-const sentBack = (entry: IJournalEntry, over: object = {}) => ({
-  ...amendedOf(entry, []),
-  lines: entry.lines
-    .map(toInput)
-    .sort((a, b) => (a.pairNo ?? 0) - (b.pairNo ?? 0) || (a.pairNo ? b.debit - a.debit : 0)),
-  attachments: entry.attachments.map(({ storedFileId }) => evidenceOf(storedFileId)),
-  ...over,
-});
-
 /** The lines the form sends, each amount of money made `amount`. */
 const linesOver = (entry: IJournalEntry, amount: number): IJournalEntryLineInput[] =>
-  entry.lines.map(toInput).map((line) => ({
+  entry.lines.map(sentLineOf).map((line) => ({
     ...line,
     debit: line.debit === 0 ? 0 : amount,
     credit: line.credit === 0 ? 0 : amount,
@@ -353,7 +317,7 @@ describe('Journal entries: a reversal amended or cancelled (e2e)', () => {
 
       expect(entry.lines.map(({ dueDate }) => dueDate)).toEqual([null, null, '2027-01-15']);
       const typed = entry.lines
-        .map(toInput)
+        .map(sentLineOf)
         .map((line) => (line.dueDate === null ? line : { ...line, dueDate: '2027-01-20' }));
       expect(await issuesOf(entry, { lines: typed })).toEqual([
         expect.objectContaining({

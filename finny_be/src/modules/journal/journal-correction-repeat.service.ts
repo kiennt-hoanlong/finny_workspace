@@ -1,0 +1,156 @@
+import {
+  EJournalAttachmentPurpose,
+  EJournalEntryStatus,
+  IAmendJournalEntryInput,
+  IJournalEntryInput,
+  IJournalNotice,
+  IReverseJournalEntryInput,
+} from '@finny/shared';
+import { Injectable } from '@nestjs/common';
+import { Prisma } from '@prisma/client';
+import { fromDateColumn } from '../../database/date-column';
+import { JournalEntryCheckService } from './journal-entry-check.service';
+import {
+  findSplitResets,
+  isLastChangedBy,
+  isSameDraft,
+  isSameReversal,
+} from './journal-entry-repeat.rules';
+import {
+  toEntryInput,
+  toSavedBookRates,
+  toSavedReferences,
+  TSavedEntry,
+} from './journal-entry-saved';
+import { readRevisionSnapshot } from './journal-revision.view';
+
+type TTx = Prisma.TransactionClient;
+
+/** The entry as the correction finds it, under its lock. */
+type TCorrectedEntry = TSavedEntry & { updatedById: string };
+
+/** What an amendment answers besides the entry. */
+interface IAmendmentAnswer {
+  revisionNo: number;
+  notices: IJournalNotice[];
+}
+
+/**
+ * A correction sent again by whoever made it, as after an answer that never came or a button
+ * pressed twice (FIN-01 mục 6 dòng 7): it is in the books already, so nothing is written and the
+ * answer is that of the first time. Asked under the lock of the entry, before whoever sends it is
+ * told that the entry changed, and before a period locked since. `null`: it is another correction.
+ */
+@Injectable()
+export class JournalCorrectionRepeatService {
+  constructor(private readonly check: JournalEntryCheckService) {}
+
+  /** "Sửa". `candidate`: what is sent, with what an amendment does not change (QT-63 b). */
+  async findAmendment(
+    tx: TTx,
+    actorId: string,
+    entry: TCorrectedEntry,
+    { version, reason }: IAmendJournalEntryInput,
+    candidate: IJournalEntryInput,
+  ): Promise<IAmendmentAnswer | null> {
+    if (!isLastChangedBy(entry, actorId, { version, leaves: EJournalEntryStatus.Posted })) {
+      return null;
+    }
+    const { id: journalEntryId, revisionCount: revisionNo } = entry;
+    const last = await tx.journalEntryRevision.findUnique({
+      where: { journalEntryId_revisionNo: { journalEntryId, revisionNo } },
+      select: { editedById: true, reason: true, before: true, after: true },
+    });
+    const isSameReason = last?.editedById === actorId && last.reason === reason;
+    if (!isSameReason || !(await this.isSaved(tx, entry, candidate))) {
+      return null;
+    }
+    const readSnapshot = (stored: Prisma.JsonValue) =>
+      readRevisionSnapshot(stored, entry, { canSeePayroll: true });
+    return {
+      revisionNo,
+      notices: findSplitResets(readSnapshot(last.before), readSnapshot(last.after)),
+    };
+  }
+
+  /** "Ghi đảo": the id of the reversal in force. */
+  async findReversal(
+    tx: TTx,
+    actorId: string,
+    original: Pick<TCorrectedEntry, 'id' | 'status' | 'version' | 'updatedById'>,
+    input: IReverseJournalEntryInput,
+  ): Promise<string | null> {
+    const sent = { version: input.version, leaves: EJournalEntryStatus.Reversed };
+    if (!isLastChangedBy(original, actorId, sent)) {
+      return null;
+    }
+    const made = await tx.journalEntry.findFirst({
+      where: {
+        reversesEntryId: original.id,
+        status: { not: EJournalEntryStatus.Cancelled },
+        createdById: actorId,
+      },
+      select: {
+        id: true,
+        postingDate: true,
+        reversalBasis: true,
+        documentNumberSource: true,
+        documentNumber: true,
+        attachments: {
+          where: { detachedAt: null, purpose: EJournalAttachmentPurpose.ReversalBasis },
+          select: { storedFileId: true },
+        },
+      },
+    });
+    if (made === null) {
+      return null;
+    }
+    const isSame = isSameReversal(
+      {
+        ...made,
+        postingDate: fromDateColumn(made.postingDate),
+        basisFileIds: made.attachments.map(({ storedFileId }) => storedFileId),
+      },
+      input,
+    );
+    return isSame ? made.id : null;
+  }
+
+  /**
+   * Whether the entry says what is sent already. The ids of the lines are not compared: a line
+   * added the first time is sent without one again. A file is what it was attached as: the form
+   * sends the basis of a reversal back as any other.
+   */
+  private async isSaved(
+    tx: TTx,
+    entry: TCorrectedEntry,
+    candidate: IJournalEntryInput,
+  ): Promise<boolean> {
+    const attachments = await tx.journalEntryAttachment.findMany({
+      where: { journalEntryId: entry.id, detachedAt: null },
+      select: { storedFileId: true, purpose: true, fileCategory: true, note: true },
+    });
+    const purposes = new Map(
+      attachments.map(({ storedFileId, purpose }) => [storedFileId, purpose]),
+    );
+    const { header, lines } = await this.check.prepare(tx, entry.companyId, candidate, {
+      entryId: entry.id,
+      origin: entry.origin,
+      saved: toSavedReferences(entry),
+      savedBookRates: toSavedBookRates(entry),
+      lockPeriodIds: null,
+      attachedFileCount: candidate.attachments.length,
+    });
+    return isSameDraft(
+      { ...toEntryInput(entry), attachments },
+      {
+        ...header,
+        lines,
+        attachments: candidate.attachments.map((file) => ({
+          ...file,
+          purpose: purposes.get(file.storedFileId) ?? file.purpose,
+        })),
+      },
+    );
+  }
+}

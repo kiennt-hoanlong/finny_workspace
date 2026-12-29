@@ -1,8 +1,13 @@
 import {
   EDocumentNumberSource,
+  EJournalEntryStatus,
+  EJournalNoticeCode,
   FOREIGN_AMOUNT_DECIMALS,
+  ICancelJournalEntryInput,
   IJournalAttachmentInput,
   IJournalEntryInput,
+  IJournalNotice,
+  IReverseJournalEntryInput,
 } from '@finny/shared';
 import { Prisma } from '@prisma/client';
 import { TNormalizableLine } from './journal-line.rules';
@@ -70,3 +75,77 @@ const composeForm = ({ lines, attachments, ...header }: IDraftContent): string =
  */
 export const isSameDraft = (saved: IDraftContent, sent: IDraftContent): boolean =>
   composeForm(saved) === composeForm(sent);
+
+/** An entry in the books as its last change left it. */
+interface IChangedEntry {
+  status: EJournalEntryStatus;
+  version: number;
+  updatedById: string;
+}
+
+/**
+ * Whether one change was made since the page read the entry, by the caller, and left it in the
+ * status the correction they send leaves it in: only then may the two be the same.
+ */
+export const isLastChangedBy = (
+  entry: IChangedEntry,
+  actorId: string,
+  sent: { version: number; leaves: EJournalEntryStatus },
+): boolean =>
+  entry.updatedById === actorId &&
+  entry.version === sent.version + 1 &&
+  entry.status === sent.leaves;
+
+/** "Hủy bút toán" sent again: the caller has just cancelled the entry, for the same reason. */
+export const isSameCancellation = (
+  entry: IChangedEntry & { cancelReason: string | null },
+  actorId: string,
+  { version, reason }: ICancelJournalEntryInput,
+): boolean =>
+  isLastChangedBy(entry, actorId, { version, leaves: EJournalEntryStatus.Cancelled }) &&
+  entry.cancelReason === reason;
+
+/** A reversal as what was asked for it left it. */
+interface IMadeReversal {
+  postingDate: string;
+  reversalBasis: string | null;
+  documentNumberSource: EDocumentNumberSource;
+  documentNumber: string | null;
+  basisFileIds: readonly string[];
+}
+
+const composeFileIds = (ids: readonly string[]): string => JSON.stringify([...ids].sort());
+
+/** "Ghi đảo" sent again, the number only where one was typed (M-19). */
+export const isSameReversal = (made: IMadeReversal, asked: IReverseJournalEntryInput): boolean =>
+  made.postingDate === asked.postingDate &&
+  made.reversalBasis === asked.reversalBasis &&
+  composeFileIds(made.basisFileIds) === composeFileIds(asked.basisFileIds) &&
+  (made.documentNumberSource === EDocumentNumberSource.System ||
+    made.documentNumber === asked.documentNumber);
+
+/** The cash lines of an entry, as a revision keeps them. */
+interface ICashLines {
+  lines: readonly { id: string; lineNo: number }[];
+  cashFlowLines: readonly { lineNo: number; groupNo: number; partNo: number }[];
+}
+
+/** One row for each group of cash lines someone split: only a split has a second part. */
+const splitGroupsOf = ({ cashFlowLines }: ICashLines) =>
+  cashFlowLines.filter(({ partNo }) => partNo === 2);
+
+/**
+ * What an amendment said of the cash lines it put back together (QT-79), told from what it changed:
+ * a split no longer there on a line that is.
+ */
+export const findSplitResets = (before: ICashLines, after: ICashLines): IJournalNotice[] => {
+  const idByNo = new Map(before.lines.map(({ id, lineNo }) => [lineNo, id]));
+  const noById = new Map(after.lines.map(({ id, lineNo }) => [id, lineNo]));
+  const kept = new Set(splitGroupsOf(after).map(({ lineNo, groupNo }) => `${lineNo}|${groupNo}`));
+  return splitGroupsOf(before).flatMap(({ lineNo: oldNo, groupNo }) => {
+    const lineNo = noById.get(idByNo.get(oldNo) ?? '');
+    return lineNo === undefined || kept.has(`${lineNo}|${groupNo}`)
+      ? []
+      : [{ code: EJournalNoticeCode.CashFlowSplitReset, lineNo }];
+  });
+};

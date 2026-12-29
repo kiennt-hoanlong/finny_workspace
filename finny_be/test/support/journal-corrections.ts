@@ -1,5 +1,11 @@
 import { randomUUID } from 'node:crypto';
-import { IJournalEntry, IJournalEntryLineInput } from '@finny/shared';
+import {
+  EJournalAttachmentPurpose,
+  IJournalAttachmentInput,
+  IJournalEntry,
+  IJournalEntryLine,
+  IJournalEntryLineInput,
+} from '@finny/shared';
 import { z } from 'zod';
 import { IApi, IReply } from './api';
 import { IClerk } from './journal-books';
@@ -92,6 +98,44 @@ export const amendedOf = (
   lines: lines.map((line, index) => ({ ...line, id: entry.lines[index]?.id })),
   attachments: [],
   cashFlowOverrides: [],
+  ...over,
+});
+
+/** A line in dong as the form of an amendment gives it back, untouched. */
+export const sentLineOf = (line: IJournalEntryLine): IJournalEntryLineInput => ({
+  id: line.id,
+  pairNo: line.pairNo,
+  accountId: line.account.id,
+  debit: line.debit,
+  credit: line.credit,
+  partnerId: line.partner?.id ?? null,
+  employeeId: line.employee?.id ?? null,
+  departmentId: line.department?.id ?? null,
+  expenseItemId: line.expenseItem?.id ?? null,
+  projectId: line.project?.id ?? null,
+  projectItemId: line.projectItem?.id ?? null,
+  fundSourceId: line.fundSource?.id ?? null,
+  dueDate: line.dueDate,
+  foreignAmount: null,
+  rateType: null,
+  description: line.description,
+});
+
+/** A file as every form sends it. */
+export const evidenceOf = (storedFileId: string): IJournalAttachmentInput => ({
+  storedFileId,
+  purpose: EJournalAttachmentPurpose.Evidence,
+  fileCategory: null,
+  note: null,
+});
+
+/** What the form sends when nothing was typed: the debit of a pair first, every file as evidence. */
+export const sentBack = (entry: IJournalEntry, over: object = {}) => ({
+  ...amendedOf(entry, []),
+  lines: entry.lines
+    .map(sentLineOf)
+    .sort((a, b) => (a.pairNo ?? 0) - (b.pairNo ?? 0) || (a.pairNo ? b.debit - a.debit : 0)),
+  attachments: entry.attachments.map(({ storedFileId }) => evidenceOf(storedFileId)),
   ...over,
 });
 

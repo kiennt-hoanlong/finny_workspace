@@ -31,6 +31,7 @@ import {
   findReverseBlockers,
   findReversalDateIssues,
 } from './journal-amend.rules';
+import { JournalCorrectionRepeatService } from './journal-correction-repeat.service';
 import { JournalDraftWriterService } from './journal-draft-writer.service';
 import { JournalEntryChangesService } from './journal-entry-changes.service';
 import { JournalEntryReadService } from './journal-entry-read.service';
@@ -47,6 +48,7 @@ const ORIGINAL_SELECT = {
   ...AMEND_TARGET_SELECT,
   companyId: true,
   version: true,
+  updatedById: true,
   entryNumber: true,
   documentTypeId: true,
   description: true,
@@ -138,6 +140,7 @@ export class JournalReversalService {
   constructor(
     private readonly ledger: LedgerWriteService,
     private readonly changes: JournalEntryChangesService,
+    private readonly repeats: JournalCorrectionRepeatService,
     private readonly amendCheck: JournalAmendCheckService,
     private readonly catalog: LedgerCatalogService,
     private readonly writer: JournalDraftWriterService,
@@ -225,9 +228,11 @@ export class JournalReversalService {
     if (original === null) {
       throw journalEntryErrors.notFound();
     }
-    const replayedId = await this.findReplay(tx, actor, originalId, request.idempotencyKey);
-    if (replayedId !== null) {
-      return { result: replayedId, auditEntries: [] };
+    const madeId =
+      (await this.findReplay(tx, actor, originalId, request.idempotencyKey)) ??
+      (await this.repeats.findReversal(tx, actor.actorId, original, input));
+    if (madeId !== null) {
+      return { result: madeId, auditEntries: [] };
     }
     // UC 4.5 4b: what someone did meanwhile comes before every other reason.
     await this.changes.assertUnchanged(tx, original, input.version, actor.actorId);
@@ -420,8 +425,9 @@ export class JournalReversalService {
   }
 
   /**
-   * The same key sent again, at once or later: the reversal the first request made. A key the
-   * caller used for another request is refused.
+   * The same key sent again, at once or later: the reversal the first request made, unless it was
+   * cancelled since; the entry is then told as changed. A key the caller used for another request
+   * is refused.
    */
   private async findReplay(
     tx: TTx,
@@ -434,11 +440,11 @@ export class JournalReversalService {
     }
     const row = await tx.journalEntry.findFirst({
       where: { companyId, createdById: actorId, idempotencyKey },
-      select: { id: true, reversesEntryId: true },
+      select: { id: true, reversesEntryId: true, status: true },
     });
     if (row !== null && row.reversesEntryId !== originalId) {
       throw journalEntryErrors.rejected('Idempotency-Key: already used for another request');
     }
-    return row?.id ?? null;
+    return row === null || row.status === EJournalEntryStatus.Cancelled ? null : row.id;
   }
 }

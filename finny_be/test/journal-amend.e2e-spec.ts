@@ -702,6 +702,7 @@ describe('Journal entries: corrections after posting (e2e)', () => {
 
       const described = await amend(entry.version, 20_000_000, 'Trả tiền Minh An');
       const resized = await amend(described.entry.version, 25_000_000, 'Trả tiền Minh An');
+      const again = await amend(described.entry.version, 25_000_000, 'Trả tiền Minh An');
 
       // The same money: the parts the accountant made stay.
       expect(described.notices).toEqual([]);
@@ -716,6 +717,8 @@ describe('Journal entries: corrections after posting (e2e)', () => {
           indicator: { id: catalogues.supplierPayments.id },
         },
       ]);
+      // Sent again after an answer that never came: the split to make anew is still told.
+      expect(again).toEqual(resized);
     });
 
     it('lets one of two amendments at once win; the other is stale', async () => {

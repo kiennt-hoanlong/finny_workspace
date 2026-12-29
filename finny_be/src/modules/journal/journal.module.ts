@@ -34,6 +34,7 @@ import { JournalAttachmentUploadService } from './journal-attachment-upload.serv
 import { JournalAttachmentsService } from './journal-attachments.service';
 import { JournalBookRateService } from './journal-book-rate.service';
 import { JournalCashFlowService } from './journal-cash-flow.service';
+import { JournalCorrectionRepeatService } from './journal-correction-repeat.service';
 import { JournalDraftSaveService } from './journal-draft-save.service';
 import { JournalDraftWriterService } from './journal-draft-writer.service';
 import { JournalDraftService } from './journal-draft.service';
@@ -130,6 +131,7 @@ import { PostingSuggestionsService } from './posting-suggestions.service';
     JournalAmendCashFlowService,
     JournalRevisionsService,
     JournalAttachmentsService,
+    JournalCorrectionRepeatService,
     JournalAmendService,
     JournalReversalNoticeService,
     JournalReversalService,
