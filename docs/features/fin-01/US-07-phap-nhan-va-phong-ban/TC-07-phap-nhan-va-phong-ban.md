@@ -1,5 +1,5 @@
-Last run: 2026-12-28 (rà soát 28/12/2026: ô ngày không hợp lệ, case mới E31; hai người sửa cùng lúc, case mới E32, E33). Trước đó: 2026-12-25 (H33 đến H35, E25 đến E28, R40, R41 của TASK-1358). Các case khác chạy 2026-12-10, trừ H36, H37, E29, E30 của PR #196 chạy 2026-12-28
-Last synced: 2026-12-28
+Last run: 2026-12-29 (giữ dữ liệu đang nhập 29/12/2026: case mới ở bảng coverage cùng tên, chạy bằng test frontend; phần Chrome chưa chạy). Trước đó: 2026-12-28 (rà soát 28/12/2026: ô ngày không hợp lệ, case mới E31; hai người sửa cùng lúc, case mới E32, E33). Trước đó: 2026-12-25 (H33 đến H35, E25 đến E28, R40, R41 của TASK-1358). Các case khác chạy 2026-12-10, trừ H36, H37, E29, E30 của PR #196 chạy 2026-12-28
+Last synced: 2026-12-29. Trước đó: 2026-12-28
 
 <!-- Mode: Mixed -->
 <!-- Nguồn: docs/product/release-0/fin-01/uc-4-06-khai-bao-phap-nhan.md, uc-4-07-khai-bao-phong-ban.md, sequences.md biểu đồ 13, 14, 15 -->
@@ -13,6 +13,12 @@ Coverage của phần rà soát 28/12/2026:
 | --- | --- | --- | --- |
 | Rà soát 28/12/2026 | Ô lọc Đến ngày của lịch sử thay đổi gõ ngày không có thật; phần chung ở FIN-02 US-02 | 2/2 màn | E31 |
 | Đồng thời | Hai người cùng sửa một pháp nhân, một phòng ban | 2/2 biểu mẫu | E32, E33 |
+
+Coverage của phần giữ dữ liệu đang nhập 29/12/2026 (C4 đọc lại lỗi, C5 Hủy và Esc, C6 rời trang, lệnh lưu trả lời muộn):
+
+| Kỹ thuật | Đối tượng | Đã phủ | Case |
+| --- | --- | --- | --- |
+| Phụ thuộc lỗi | Đọc lại hỏng khi màn đã có dữ liệu; lần đọc đầu hỏng | 1/1 | R44 |
 
 | ID  | Nhánh | Điều kiện và thao tác | Kết quả mong đợi | Kết quả |
 | --- | ----- | --------------------- | ---------------- | ------- |
@@ -130,6 +136,7 @@ Coverage của phần rà soát 28/12/2026:
 | H38 | TASK-1432. Bảng 3.8, dòng Pháp nhân (đặc tả v0.5.0) | Danh sách Pháp nhân: gõ vào ô tìm một phần của mã, tên, mã số thuế; gõ không dấu, khác chữ hoa thường, có dấu cách hai đầu; tìm cùng lúc với lọc Trạng thái, lọc Thiếu tệp. Kiểm: e2e, test frontend | Hiện đúng các pháp nhân khớp một trong ba trường và khớp bộ lọc; số lượng đếm theo kết quả; xóa ô tìm thì hiện lại đủ | PASS |
 | H39 | TASK-1432. Bảng 3.8 | Gõ chữ không khớp pháp nhân nào; gõ `%`, `_`. Kiểm: e2e, test frontend | Thay bảng bằng câu "Không có dòng nào khớp điều kiện tìm, lọc", như danh sách Người dùng và Nhân viên; `%`, `_` được hiểu là chữ thường | PASS |
 | R42 | TASK-1432 | Tìm 255 ký tự; gọi API với 256 ký tự; mở địa chỉ có `q` dài 300 ký tự. Kiểm: e2e, test frontend | 255: chạy. 256: 400. Địa chỉ quá dài: màn hình cắt còn 255 rồi tìm, không báo lỗi | PASS |
+| R44 | Mục 6 dòng 17, 19 c; giữ dữ liệu đang nhập 29/12/2026 | Lịch sử pháp nhân, phòng ban đọc lại lỗi. Kiểm: test frontend (`fin02-reads.test.tsx`) | Như TC-06 R53 | PASS |
 
 ## Ảnh chụp
 

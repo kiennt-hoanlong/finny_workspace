@@ -24,6 +24,13 @@ export interface IAppScreen extends IAppRow {
   isKeptWhenRefused?: boolean;
 }
 
+/** The change history of a record: "Lịch sử thay đổi" in a tab, a card or a dialog of its page. */
+export interface IAppHistory extends IAppRow {
+  /** Its read, by path after `/api/backend`. */
+  read: string;
+  open: () => Promise<void>;
+}
+
 /** A form in a dialog, opened from its page. */
 export interface IAppForm extends IAppRow {
   open: () => Promise<void>;

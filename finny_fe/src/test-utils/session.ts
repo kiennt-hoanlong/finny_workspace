@@ -18,7 +18,10 @@ export const FIN01_CELLS: TPermissionCode[] = [
   EPermissionAction.Create,
   EPermissionAction.Update,
   EPermissionAction.Delete,
-].map((action) => composePermissionCode(EAuditModule.Fin01, action));
+].flatMap((action) => [
+  composePermissionCode(EAuditModule.Fin01, action),
+  composePermissionCode(EAuditModule.Fin01Hr, action),
+]);
 
 /**
  * Signs the test user in with `permissions` at `activeCompany`. The default session holds no

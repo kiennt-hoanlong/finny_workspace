@@ -2,6 +2,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 
 import {
+  FIN01_FORMS,
   FIN01_LEADS_AWAY,
   FIN02_CHOICES,
   FIN02_DIALOG_SCREENS,
@@ -34,7 +35,7 @@ const FIN02_FEATURES = [
 ];
 
 /** The features of FIN-01 and FIN-03 that keep what is typed by the same rules. */
-const OTHER_FEATURES = ['partner'];
+const OTHER_FEATURES = ['access-review', 'partner', 'record-history', 'user'];
 
 /** Confirmations with a reason: Esc is their "Không", and nothing is asked (mục 2.3 dòng 8). */
 const CONFIRMATIONS = [
@@ -318,7 +319,7 @@ describe('the source of the screens (US-01 R48)', () => {
 
   it('has every form in the table of FIN02_FORMS, whose test leaves it', () => {
     const tested = [
-      ...[...FIN02_FORMS, ...FIN03_FORMS].flatMap((form) => form.files),
+      ...[...FIN01_FORMS, ...FIN02_FORMS, ...FIN03_FORMS].flatMap((form) => form.files),
       ...Object.keys(FORMS_APART),
     ];
     expect(findUntestedForms(files, tested)).toEqual([]);

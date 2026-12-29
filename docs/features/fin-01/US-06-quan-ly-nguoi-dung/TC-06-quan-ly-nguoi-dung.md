@@ -1,5 +1,5 @@
-Last run: 2026-12-28 (E35; H41 đến H46, E41 đến E48, R34 đến R40 của TASK-1360); 2026-12-27 (H27; H28, E10 đến E12, R18 chạy ngày 2026-12-26; các case của TASK-1360 và H33 đến H40, E23 đến E40, R23 đến R33 của TASK-1358 chạy ngày 2026-12-25, riêng E28 chạy lại 2026-12-27; các case cũ giữ kết quả ngày 2026-12-10)
-Last synced: 2026-12-28
+Last run: 2026-12-29 (giữ dữ liệu đang nhập 29/12/2026: case mới ở bảng coverage cùng tên, chạy bằng test frontend; phần Chrome chưa chạy). Trước đó: 2026-12-28 (E35; H41 đến H46, E41 đến E48, R34 đến R40 của TASK-1360); 2026-12-27 (H27; H28, E10 đến E12, R18 chạy ngày 2026-12-26; các case của TASK-1360 và H33 đến H40, E23 đến E40, R23 đến R33 của TASK-1358 chạy ngày 2026-12-25, riêng E28 chạy lại 2026-12-27; các case cũ giữ kết quả ngày 2026-12-10)
+Last synced: 2026-12-29. Trước đó: 2026-12-28
 
 <!-- Mode: Mixed -->
 <!-- Nguồn: docs/product/release-0/fin-01/uc-4-04-them-va-sua-nguoi-dung.md, uc-4-05-khoa-va-mo-khoa-nguoi-dung.md, sequences.md biểu đồ 5, 6, 12 -->
@@ -89,6 +89,12 @@ Coverage của phần sửa sai sót khi code trong TASK-1360 (H41 đến H46, E
 | Không có | Trường nhập mới; mốc thời gian; trạng thái dùng chung trên đường ghi (chỉ đọc, không có case đồng thời); phụ thuộc bên ngoài mới | — | — |
 | Ngoài phạm vi | Ô lối vào ở Trang chủ; thay đổi ở trang chi tiết mở theo QT-10a | — | Story, out_of_scope |
 | Câu hỏi mở | Tùy chọn của ô lọc phòng ban, vai trò (câu 8) và phiên không có pháp nhân làm việc (câu 9): đã chọn phương án không nới quyền, đã báo chủ dự án qua session điều phối ngày 2026-12-28 | — | H44, R37; story câu 8, 9 |
+
+Coverage của phần giữ dữ liệu đang nhập 29/12/2026 (C4 đọc lại lỗi, C5 Hủy và Esc, C6 rời trang, lệnh lưu trả lời muộn):
+
+| Kỹ thuật | Đối tượng | Đã phủ | Case |
+| --- | --- | --- | --- |
+| Phụ thuộc lỗi | Đọc lại hỏng khi màn đã có dữ liệu; lần đọc đầu hỏng | 2/2 | R52, R53 |
 
 | ID  | Nhánh | Điều kiện và thao tác | Kết quả mong đợi | Kết quả |
 | --- | ----- | --------------------- | ---------------- | ------- |
@@ -240,6 +246,8 @@ Coverage của phần sửa sai sót khi code trong TASK-1360 (H41 đến H46, E
 | H58 | TASK-1412. 4.4 xem, bước 1; Bảng 3.8 (đặc tả v0.5.0) | QT mở danh sách; có người chưa đăng nhập lần nào, có người chưa đăng nhập và có mật khẩu tạm hạn 16:47 24/12/2026, có người đã từng đăng nhập nhưng vừa được cấp lại mật khẩu tạm. Kiểm: e2e, test frontend | Cột Lần đăng nhập gần nhất: người thứ nhất hiện "Chưa có"; người thứ hai hiện "Chưa có" kèm "Mật khẩu tạm hết hạn lúc 16:47 24/12/2026"; người thứ ba hiện lần đăng nhập kèm dòng hạn đó | PASS |
 | E49 | TASK-1412. Bảng 3.7 | Mật khẩu tạm đã quá hạn mà chưa dùng; tài khoản Đã khóa còn mật khẩu tạm chưa dùng; tài khoản đã đổi mật khẩu tạm. Kiểm: unit test, e2e | Quá hạn: vẫn hiện dòng hạn để quản trị viên biết mà cấp lại. Đã khóa: không hiện, vì mở khóa sẽ gửi mật khẩu tạm mới. Đã đổi mật khẩu: không hiện | PASS |
 | R51 | TASK-1420. Mục 6 dòng 17 (MSG-CHUNG-34) | QT thêm người dùng, rồi sửa người dùng: nhập dữ liệu, ngắt mạng, bấm Lưu. Kiểm: test frontend, app thật (phần thêm) | Hiện "Không kết nối được tới Finny. Dữ liệu chưa được lưu. Hãy kiểm tra mạng rồi bấm Lưu lại"; dữ liệu đã nhập còn nguyên. Máy chủ trả lời quá lâu thì vẫn hiện câu riêng, vì việc có thể đã lưu | PASS, `artifacts/R51-buoc-1-mat-ket-noi.png` |
+| R52 | Mục 6 dòng 17, 19 c; giữ dữ liệu đang nhập 29/12/2026 | Danh sách người dùng đọc lại lỗi. Kiểm: test frontend (`fin02-reads.test.tsx`) | Còn, có khung báo | PASS |
+| R53 | Mục 6 dòng 17, 19 c; giữ dữ liệu đang nhập 29/12/2026 | Lịch sử người dùng đọc lại lỗi 500, mất mạng, 403. Kiểm: test frontend (`fin02-reads.test.tsx`) | 500, mất mạng: dòng còn, câu lỗi dưới bảng. 403: lấy đi | PASS |
 
 ## Ghi chú của phần TASK-1360, danh sách cho Tổng giám đốc không có ô Xem (2026-12-28)
 
