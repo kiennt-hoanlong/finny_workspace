@@ -68,6 +68,7 @@ import type {
   IPartnerCodeChange,
   IPartnerCodeChangePreview,
   IPartnerCodeCheck,
+  IPartnerCompanyBalance,
   IPartnerCompanySetting,
   IPartnerCompanySettingValues,
   IPartnerDuplicateSuggestion,
@@ -338,6 +339,8 @@ export const partnerCodeChangeSchema = z.object({
   viewer: z.object({
     canWithdraw: z.boolean(),
     decidableRole: partnerCodeChangeStepRoleSchema.nullable(),
+    // A backend one release behind does not send it.
+    isKeptOffCeoStep: z.boolean().default(false),
   }),
 }) satisfies z.ZodType<IPartnerCodeChange>;
 
@@ -370,17 +373,21 @@ export const partnerMergeSuggestionPageSchema = paginatedSchema(
   partnerMergeSuggestionSummarySchema,
 );
 
+export const partnerCompanyBalanceListSchema = z.array(
+  z.object({
+    company: codedRefSchema.nullable(),
+    // A backend one release behind does not send it.
+    hasBalance: z.boolean().nullable().default(null),
+    receivable: z.number().nullable(),
+    payable: z.number().nullable(),
+    unpostedVoucherCount: z.number().nullable(),
+  }),
+) satisfies z.ZodType<IPartnerCompanyBalance[]>;
+
 const partnerMergeSideSchema = z.object({
   partner: partnerSchema,
   bankAccounts: z.array(partnerBankAccountSchema),
-  balances: z.array(
-    z.object({
-      company: codedRefSchema.nullable(),
-      receivable: z.number().nullable(),
-      payable: z.number().nullable(),
-      unpostedVoucherCount: z.number().nullable(),
-    }),
-  ),
+  balances: partnerCompanyBalanceListSchema,
   ifMerged: z.object({
     unpostedVouchers: z.array(z.object({ voucherType: z.string().nullable(), count: z.number() })),
     postedVoucherCount: z.number(),

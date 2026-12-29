@@ -91,7 +91,10 @@ export const PartnerCodeChangeDialog = ({
             <Callout title={t('codeChange.dialog.failed')} tone="destructive">
               {getCodeChangeSendErrorText(
                 error,
-                activeCompany ? getCompanyShortName(activeCompany) : '',
+                {
+                  company: activeCompany ? getCompanyShortName(activeCompany) : '',
+                  code: partner.code,
+                },
                 t,
                 tCommon,
               )}

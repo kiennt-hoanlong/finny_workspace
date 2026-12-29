@@ -14,17 +14,14 @@ export interface IViewerRole {
   role: ECompanyRole;
 }
 
-const ELSEWHERE: IPartnerCompanyBalance = {
-  company: null,
-  receivable: null,
-  payable: null,
-  unpostedVoucherCount: null,
-};
+const HIDDEN = { receivable: null, payable: null, unpostedVoucherCount: null } as const;
+
+const ELSEWHERE: IPartnerCompanyBalance = { company: null, hasBalance: null, ...HIDDEN };
 
 /**
  * QT-11.1 b, a line per company in the order given: an accountant or a chief accountant there sees
- * the figures, another role the name alone. The companies where the viewer holds no role are one
- * line together, the last, which names none of them.
+ * the figures, another role whether it is a balance or only drafts. The companies where the viewer
+ * holds no role are one line together, the last, which names none of them.
  */
 export const composeCompanyBalances = (
   exposures: readonly IPartnerExposure[],
@@ -39,16 +36,17 @@ export const composeCompanyBalances = (
   });
   const named = lines
     .filter(({ roles }) => roles.length > 0)
-    .map(({ company, exposure, roles }): IPartnerCompanyBalance =>
-      roles.some(({ role }) => ACCOUNTANT_ROLES.some((accountant) => accountant === role))
-        ? {
-            company,
-            receivable: exposure.receivable,
-            payable: exposure.payable,
-            unpostedVoucherCount: exposure.draftCount,
-          }
-        : { ...ELSEWHERE, company },
-    );
+    .map(({ company, exposure, roles }): IPartnerCompanyBalance => {
+      const { receivable, payable, draftCount } = exposure;
+      const seesFigures = roles.some(({ role }) =>
+        ACCOUNTANT_ROLES.some((accountant) => accountant === role),
+      );
+      return {
+        company,
+        hasBalance: receivable !== 0 || payable !== 0,
+        ...(seesFigures ? { receivable, payable, unpostedVoucherCount: draftCount } : HIDDEN),
+      };
+    });
   return named.length < lines.length ? [...named, ELSEWHERE] : named;
 };
 

@@ -384,7 +384,11 @@ const chiefAccountantSkippedStep: IPartnerCodeChangeStep = {
   skipReason: EPartnerCodeChangeSkipReason.SubmitterHoldsRole,
 };
 
-const closedViewer = { canWithdraw: false, decidableRole: null };
+const closedViewer: IPartnerCodeChange['viewer'] = {
+  canWithdraw: false,
+  decidableRole: null,
+  isKeptOffCeoStep: false,
+};
 
 /**
  * Design 4.10 steps 2 and 3: the chief accountant sent it at Hoàn Long, so only the CEO approves.
@@ -410,7 +414,7 @@ export const partnerCodeChangeFixture: IPartnerCodeChange = {
   mergedInto: null,
   isPartnerDeleted: false,
   misaCompanies: [],
-  viewer: { canWithdraw: true, decidableRole: null },
+  viewer: { ...closedViewer, canWithdraw: true },
 };
 
 /** UC 4.10 check 2: an accountant sent it, and it waits for the chief accountant, who sees it. */
@@ -431,7 +435,7 @@ export const partnerCodeChangeAtChiefAccountantFixture: IPartnerCodeChange = {
     },
     { ...codeChangeStep, role: ECompanyRole.Ceo, status: EPartnerCodeChangeStepStatus.Upcoming },
   ],
-  viewer: { canWithdraw: false, decidableRole: ECompanyRole.ChiefAccountant },
+  viewer: { ...closedViewer, decidableRole: ECompanyRole.ChiefAccountant },
 };
 
 /** Design 4.10 step 5: the CEO approved, the partner carries DT00200 and MISA must follow. */

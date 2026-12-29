@@ -14,7 +14,7 @@ import {
   TPartnerCodeChangeStepRole,
 } from '@finny/shared';
 import { HttpStatus, Injectable, NotFoundException } from '@nestjs/common';
-import { Prisma, UserStatus } from '@prisma/client';
+import { Prisma } from '@prisma/client';
 import { AppException } from '../../common/exceptions/app.exception';
 import { IAuditContext } from '../../common/interfaces/audit-context.interface';
 import { IAuthUser } from '../../common/interfaces/auth-user.interface';
@@ -22,6 +22,7 @@ import { isUniqueViolation, uniqueViolationFields } from '../../database/prisma-
 import { PrismaService } from '../../database/prisma.service';
 import { IAuditEntry } from '../audit-log/audit-log.service';
 import { PartnerEntriesService } from '../journal/partner-entries.service';
+import { ACTIVE_USER_WHERE } from '../users/active-user';
 import { CreatePartnerCodeChangeDto } from './dto/create-partner-code-change.dto';
 import {
   ApprovePartnerCodeChangeDto,
@@ -35,11 +36,13 @@ import {
 import {
   areCodeChangeStepsDone,
   findCodeChangeViewerRights,
+  findLastResortMarks,
   findWaitingStepDeciderIds,
   ICodeChangeDeciders,
   ICodeChangeFacts,
   isCodeChangeStepRole,
   resolveCodeChangeSteps,
+  toFallbackOrder,
 } from './partner-code-change.rules';
 import {
   CODE_CHANGE_SELECT,
@@ -119,13 +122,6 @@ const requireWorkingCompany = (user: IAuthUser): string => {
   }
   return user.activeCompanyId;
 };
-
-/** The root company (Hoàn Long) first, then the others by code (QT-24.2 b). */
-const toFallbackOrder = (companies: (ICodeChangeCompany & { isRoot: boolean })[]): string[] =>
-  companies
-    .filter(({ status }) => status === ECompanyStatus.Active)
-    .sort((first, second) => Number(second.isRoot) - Number(first.isRoot))
-    .map(({ id }) => id);
 
 /** A request as `viewerId` sees it: its steps, and what they may do to it now. */
 const presentCodeChange = (
@@ -430,8 +426,8 @@ export class PartnerCodeChangesService {
         const rights = findCodeChangeViewerRights(facts, steps, actor.id, deciders, true);
         if (rights.decidableRole !== role) {
           throw permissionError(
-            'Only a holder of the role of the step, at its company, decides it: never the submitter, ' +
-              'never one person both steps',
+            'Only a holder of the role of the step, at its company, decides it; the submitter, or ' +
+              'whoever approved the step before, only when nobody else can',
           );
         }
         const decidedAt = new Date();
@@ -475,7 +471,11 @@ export class PartnerCodeChangesService {
             EAuditAction.Approve,
             row,
             { status: Pending },
-            { status: isDone ? Approved : Pending, role },
+            {
+              status: isDone ? Approved : Pending,
+              role,
+              ...findLastResortMarks(facts, actor.id),
+            },
           ),
         );
         if (isDone) {
@@ -606,7 +606,7 @@ export class PartnerCodeChangesService {
     return presentCodeChange(row, viewer.id, await this.loadDeciders(this.prisma));
   }
 
-  /** Every company, and every active holder of the roles of the steps: a handful of rows. */
+  /** Every company, and every holder of the roles of the steps who is active (FIN-01 QT-10 b, c). */
   async loadDeciders(client: TClient): Promise<IDecidersContext> {
     const companies = await client.company.findMany({
       select: { id: true, code: true, name: true, status: true, parentCompanyId: true },
@@ -615,7 +615,7 @@ export class PartnerCodeChangesService {
     const holders = await client.userCompanyRole.findMany({
       where: {
         role: { in: [...PARTNER_CODE_CHANGE_STEP_ROLES] },
-        user: { status: UserStatus.ACTIVE },
+        user: ACTIVE_USER_WHERE,
       },
       select: { userId: true, companyId: true, role: true },
     });
@@ -625,8 +625,13 @@ export class PartnerCodeChangesService {
         holders: holders.flatMap(({ userId, companyId, role }) =>
           isCodeChangeStepRole(role) ? [{ userId, companyId, role }] : [],
         ),
+        // By code, as read: the order of the companies after the root one.
         fallbackCompanyIds: toFallbackOrder(
-          companies.map((company) => ({ ...company, isRoot: company.parentCompanyId === null })),
+          companies.map(({ id, status, parentCompanyId }) => ({
+            id,
+            isRoot: parentCompanyId === null,
+            isActive: status === ECompanyStatus.Active,
+          })),
         ),
       },
       companyOf: (companyId: string): ICodedRef => {

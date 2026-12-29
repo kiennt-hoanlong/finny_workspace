@@ -304,6 +304,7 @@ export const partnerMergeSuggestionSummarySchema = z.strictObject({
 
 export const partnerCompanyBalanceSchema = z.strictObject({
   company: codedRefSchema.nullable(),
+  hasBalance: z.boolean().nullable(),
   receivable: z.number().nullable(),
   payable: z.number().nullable(),
   unpostedVoucherCount: z.number().int().nullable(),
@@ -394,6 +395,7 @@ export const partnerCodeChangeSchema = z.strictObject({
   viewer: z.strictObject({
     canWithdraw: z.boolean(),
     decidableRole: codeChangeStepRoleSchema.nullable(),
+    isKeptOffCeoStep: z.boolean(),
   }),
 }) satisfies z.ZodType<IPartnerCodeChange>;
 

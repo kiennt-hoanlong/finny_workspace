@@ -17,8 +17,8 @@ interface IPartnerCodeChangeViewProps {
    * one request says nothing about the next.
    */
   change: IPartnerCodeChange;
-  /** When it was read; `null` when the last try to read it failed, and it may be out of date. */
-  readAt: number | null;
+  /** When it was last read. */
+  readAt: number;
 }
 
 /**
@@ -28,7 +28,10 @@ interface IPartnerCodeChangeViewProps {
  * it (UC 4.10 4f).
  */
 export const PartnerCodeChangeView = ({ change, readAt }: IPartnerCodeChangeViewProps) => {
-  const { withdrawal, decision, error, approved } = usePartnerCodeChangeCommands(change.id, readAt);
+  const { withdrawal, decision, error, failedApproval, approved } = usePartnerCodeChangeCommands(
+    change,
+    readAt,
+  );
   const companyName = useRequestCompanyName(change.company);
   const isFrozen = change.status === EPartnerCodeChangeStatus.Pending && !change.company.isActive;
   const canWithdraw = change.viewer.canWithdraw && !isFrozen;
@@ -40,6 +43,7 @@ export const PartnerCodeChangeView = ({ change, readAt }: IPartnerCodeChangeView
     <>
       <PartnerCodeChangeHeader
         change={change}
+        isDeciding={decision.isApproving || decision.isRejecting}
         onWithdraw={canWithdraw ? withdrawal.open : undefined}
       />
       <PartnerCodeChangeNotices
@@ -47,6 +51,7 @@ export const PartnerCodeChangeView = ({ change, readAt }: IPartnerCodeChangeView
         change={change}
         companyName={companyName}
         error={error}
+        failedApproval={failedApproval}
         isFrozen={isFrozen}
       />
       <PartnerCodeChangeRequestCard change={change} />

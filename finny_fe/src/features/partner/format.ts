@@ -5,7 +5,7 @@ import {
   partnerTaxCodeProblem,
 } from '@finny/shared';
 
-import { formatVnd, getErrorTextKey, getErrorTextWithCode, isApiError } from '@/lib';
+import { getErrorTextKey, getErrorTextWithCode, hasErrorCode, isApiError } from '@/lib';
 import { formatVnNumber } from '@mindra-ui';
 
 import type {
@@ -13,8 +13,8 @@ import type {
   ICodedRef,
   IFindPartnerDuplicatesInput,
   IPartner,
-  IPartnerCompanyBalance,
   IPartnerDuplicateSuggestion,
+  IPartnerMergeDecision,
   IPartnerMergeSuggestionSummary,
   IPartnerSearchMatch,
   IPartnerVoucherCount,
@@ -48,45 +48,6 @@ export const formatPartnerMergeBasis = (
     : t(`merge.basisByOrigin.${origin}`);
 
 /**
- * Label of a line of "Công nợ hiện tại" on the compare page: the company the balance is at,
- * "Công nợ hiện tại tại Hoàn Long". `null`: the line of the companies where the user holds no
- * role, which the API does not name.
- */
-export const formatPartnerBalanceLabel = (companyName: string | null, t: TTranslate): string =>
-  companyName === null
-    ? t('merge.compare.balance')
-    : t('merge.compare.balanceAt', { company: companyName });
-
-/** An amount or a count to show: neither hidden (`null`) nor nothing (0). */
-const isOpen = (value: number | null): value is number => value !== null && value !== 0;
-
-/**
- * Value of a line of "Công nợ hiện tại" (QT-11.1 b, c): what is open there, "Phải thu 15.000.000 đ ·
- * 2 chứng từ chưa ghi sổ". At a company where the user is no accountant the API hides the figures,
- * so the line only says something is open; the companies where they hold no role share one line.
- */
-export const formatPartnerBalanceValue = (
-  { company, receivable, payable, unpostedVoucherCount }: IPartnerCompanyBalance,
-  t: TTranslate,
-): string => {
-  if (company === null) return t('merge.compare.balanceElsewhere');
-  if (receivable === null && payable === null && unpostedVoucherCount === null) {
-    return t('merge.compare.balanceHidden', { company: company.name });
-  }
-  const parts = [
-    isOpen(receivable) ? t('merge.compare.receivable', { amount: formatVnd(receivable, t) }) : '',
-    isOpen(payable) ? t('merge.compare.payable', { amount: formatVnd(payable, t) }) : '',
-    isOpen(unpostedVoucherCount)
-      ? t('merge.compare.unpostedVouchers', {
-          count: unpostedVoucherCount,
-          total: formatVnNumber(unpostedVoucherCount, 0),
-        })
-      : '',
-  ].filter(Boolean);
-  return parts.length > 0 ? parts.join(' · ') : t('merge.compare.nothing');
-};
-
-/**
  * "Chứng từ chưa ghi sổ sẽ chuyển": how many in all, then how many of each type, "2 (chứng từ chi
  * tiền: 2)". A type shows under the name its catalogue gives it; drafts may have none yet.
  */
@@ -112,6 +73,46 @@ export const formatPartnerMergeAliases = (aliases: string[], t: TTranslate): str
 /** Our companies by name, as a MISA reminder lists them: "Hoàn Long, Mindra" (QT-25 d). */
 export const formatCompanyNames = (companies: Pick<ICodedRef, 'name'>[]): string =>
   companies.map(({ name }) => name).join(', ');
+
+/** What a merge did, in the words of UC 4.9 step 7. */
+interface IPartnerMergeOutcomeText {
+  /** "Đã gộp DT00131 vào DT00125, chuyển 2 chứng từ chưa ghi sổ". */
+  merged: string;
+  /** "Nhớ gộp bên MISA của Hoàn Long: DT00131 vào DT00125" (QT-13.7 c). */
+  misaReminder?: string;
+}
+
+/**
+ * What a merge did. `misaCompanies`: those to remind of, none for a merge read afterwards. `null`
+ * when the API left out what the sentence needs: "chuyển 0 chứng từ" for a missing count could be
+ * wrong.
+ */
+export const formatPartnerMergeOutcome = (
+  {
+    kept,
+    merged,
+    movedVoucherCount,
+  }: Pick<IPartnerMergeDecision, 'kept' | 'merged' | 'movedVoucherCount'>,
+  misaCompanies: ICodedRef[],
+  t: TTranslate,
+): IPartnerMergeOutcomeText | null => {
+  if (kept === null || merged === null || movedVoucherCount === null) return null;
+  const codes = { merged: merged.code, kept: kept.code };
+  return {
+    merged: t('merge.outcome.merged', {
+      ...codes,
+      count: movedVoucherCount,
+      total: formatVnNumber(movedVoucherCount, 0),
+    }),
+    misaReminder:
+      misaCompanies.length > 0
+        ? t('merge.outcome.misaReminder', {
+            ...codes,
+            companies: formatCompanyNames(misaCompanies),
+          })
+        : undefined,
+  };
+};
 
 /**
  * A merge command: "Thêm đề xuất" of design 4.9, then "Xác nhận gộp" or "Không phải một đối
@@ -146,6 +147,10 @@ const CHANGED_BY_OTHERS: TPartnerMergeErrorKeyByCode = {
   [EApiErrorCode.NotFound]: 'common:error.changedSinceRead',
 };
 
+/** Whether a merge command failed because of what someone else did first (`CHANGED_BY_OTHERS`). */
+export const isMergeChangedByOthers = (error: unknown): boolean =>
+  isApiError(error) && error.code in CHANGED_BY_OTHERS;
+
 /**
  * The rules of UC 4.9 the server checks a command against, in the words of exceptions 1a and 2c
  * to 3c. A pair a user puts together may be one partner twice (1a).
@@ -164,20 +169,31 @@ const MERGE_ERROR_BY_COMMAND: Record<TPartnerMergeCommand, TPartnerMergeErrorKey
   reject: CHANGED_BY_OTHERS,
 };
 
+/** What the card "Xác nhận" checks too, by the suggestion as the page last read it. */
+const CARD_CODES = [
+  EApiErrorCode.PartnerMergeCodeMismatch,
+  EApiErrorCode.PartnerMergeVerificationRequired,
+] as const;
+
 /**
  * Why a merge command failed: the merge rules in the words of UC 4.9, the rest in the words the
  * whole app uses (`common:error.*`). `codeMismatch` comes without its `code`, the partner code to
- * type, which the page knows.
+ * type, which the page knows. `isReadAgain`: the suggestion was read after a merge failed, and waits.
  */
 export const getPartnerMergeErrorText = (
   error: unknown,
   command: TPartnerMergeCommand,
+  isReadAgain = false,
 ): IPartnerMergeErrorText => {
   const own = isApiError(error) ? MERGE_ERROR_BY_COMMAND[command][error.code] : undefined;
-  if (own) return { key: own };
-  // A merge runs in one transaction, so a refusal with no words of its own changed nothing (4a).
-  // Not so after a timeout, or an answer that breaks the contract: the merge may have gone through.
-  if (command === 'confirm' && isApiError(error) && getErrorTextKey(error) === 'error.unexpected') {
+  // The card checks both before it sends: the pair changed since it was read, and the code to type
+  // or the box of the note shows once it is read again.
+  const isCardOutdated = own !== undefined && !isReadAgain && hasErrorCode(error, ...CARD_CODES);
+  if (own) return { key: isCardOutdated ? 'common:error.changedSinceRead' : own };
+  // A merge runs in one transaction, which the server undid whole (4a). Not said after a timeout, or
+  // an answer that breaks the contract: the merge may still go through.
+  const isUnexplained = isApiError(error) && getErrorTextKey(error) === 'error.unexpected';
+  if (command === 'confirm' && isReadAgain && isUnexplained) {
     return { key: 'partner:merge.confirm.failed' };
   }
   const { key, code } = getErrorTextWithCode(error);

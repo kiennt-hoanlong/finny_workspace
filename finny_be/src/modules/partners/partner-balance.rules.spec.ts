@@ -15,10 +15,13 @@ const exposureAt = (companyId: string, over: Partial<IPartnerExposure> = {}): IP
   ...over,
 });
 
+const HIDDEN = { receivable: null, payable: null, unpostedVoucherCount: null };
+const asAccountant = [{ companyId: 'c-hl', role: ECompanyRole.Accountant }];
+const asRequester = [{ companyId: 'c-hl', role: ECompanyRole.Requester }];
+
 describe('composeCompanyBalances (FIN-03 QT-11.1 b)', () => {
   it('gives the figures to an accountant, the name to another role, one line for the rest', () => {
     const exposures = [exposureAt('c-hl'), exposureAt('c-md'), exposureAt('c-ht')];
-    const hidden = { receivable: null, payable: null, unpostedVoucherCount: null };
 
     expect(
       composeCompanyBalances(
@@ -31,9 +34,15 @@ describe('composeCompanyBalances (FIN-03 QT-11.1 b)', () => {
         ],
       ),
     ).toEqual([
-      { company: hoanLong, receivable: 0, payable: 44_000_000, unpostedVoucherCount: 2 },
-      { company: mindra, ...hidden },
-      { company: null, ...hidden },
+      {
+        company: hoanLong,
+        hasBalance: true,
+        receivable: 0,
+        payable: 44_000_000,
+        unpostedVoucherCount: 2,
+      },
+      { company: mindra, hasBalance: true, ...HIDDEN },
+      { company: null, hasBalance: null, ...HIDDEN },
     ]);
   });
 
@@ -42,6 +51,21 @@ describe('composeCompanyBalances (FIN-03 QT-11.1 b)', () => {
       composeCompanyBalances([exposureAt('c-hl'), exposureAt('c-md')], [hoanLong, mindra], []),
     ).toHaveLength(1);
     expect(composeCompanyBalances([], [hoanLong], [])).toEqual([]);
+  });
+
+  it('tells a balance on either side from drafts alone, whoever asks (UC 4.8 1a)', () => {
+    const drafts = [exposureAt('c-hl', { payable: 0 })];
+    const receivable = [exposureAt('c-hl', { receivable: 30_000_000, payable: 0 })];
+
+    expect(composeCompanyBalances(drafts, [hoanLong], asRequester)).toEqual([
+      { company: hoanLong, hasBalance: false, ...HIDDEN },
+    ]);
+    expect(composeCompanyBalances(drafts, [hoanLong], asAccountant)).toEqual([
+      { company: hoanLong, hasBalance: false, receivable: 0, payable: 0, unpostedVoucherCount: 2 },
+    ]);
+    expect(composeCompanyBalances(receivable, [hoanLong], asRequester)).toEqual([
+      { company: hoanLong, hasBalance: true, ...HIDDEN },
+    ]);
   });
 });
 

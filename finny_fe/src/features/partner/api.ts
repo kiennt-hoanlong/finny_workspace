@@ -12,6 +12,7 @@ import {
   partnerCodeChangePreviewSchema,
   partnerCodeChangeSchema,
   partnerCodeCheckSchema,
+  partnerCompanyBalanceListSchema,
   partnerCompanySettingListSchema,
   partnerCompanySettingSchema,
   partnerDuplicateSuggestionListSchema,
@@ -52,6 +53,7 @@ import type {
   IPartnerCodeChange,
   IPartnerCodeChangePreview,
   IPartnerCodeCheck,
+  IPartnerCompanyBalance,
   IPartnerCompanySetting,
   IPartnerDuplicateSuggestion,
   IPartnerExportRow,
@@ -136,6 +138,10 @@ export const exportPartners = async (filter: TPartnerExportQuery): Promise<IPart
 
 export const getPartnerById = async (id: string): Promise<IPartner> =>
   apiClient(`/partners/${encodeURIComponent(id)}`, partnerSchema);
+
+/** QT-11.1: what the partner has open at each company, as the user may see it. */
+export const getPartnerBalances = async (id: string): Promise<IPartnerCompanyBalance[]> =>
+  apiClient(`/partners/${encodeURIComponent(id)}/balances`, partnerCompanyBalanceListSchema);
 
 /**
  * "Lưu" on the "Thêm đối tác" form: `notDuplicateOfIds` names the suggestions the user answered

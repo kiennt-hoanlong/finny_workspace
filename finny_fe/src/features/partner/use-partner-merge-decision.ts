@@ -4,10 +4,11 @@ import { EPartnerMergeSuggestionStatus } from '@finny/shared';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router';
 
-import { releaseUnsavedChanges, useIsMounted } from '@/lib';
+import { useSessionQuery } from '@/features/auth';
+import { isLeaveAsked, releaseUnsavedChanges, useIsMounted } from '@/lib';
 
 import { PARTNER_MERGE_SUGGESTIONS_PATH } from './config';
-import { getPartnerMergeErrorText } from './format';
+import { getPartnerMergeErrorText, isMergeChangedByOthers } from './format';
 import {
   useConfirmPartnerMergeMutation,
   useRejectPartnerMergeSuggestionMutation,
@@ -21,6 +22,8 @@ import type { TPartnerMergeConfirmInput } from './schemas';
 
 interface IPartnerMergeDecisionOptions {
   suggestion: IPartnerMergeSuggestion;
+  /** When it was last read. */
+  readAt: number;
   /** The partner to keep: the other one is merged into it. */
   keepPartnerId: string;
 }
@@ -47,8 +50,8 @@ interface IPartnerMergeDecisionState {
   cardError?: string;
   pageError?: string;
   /**
-   * The companies of the MISA reminder (QT-13.7 c), from the answer to this page's own merge:
-   * shown once, to the accountant who merged. Empty for a merge seen afterwards.
+   * The companies of the MISA reminder (QT-13.7 c), of this page's own merge: shown once, to the
+   * accountant who merged. Empty for a merge seen afterwards.
    */
   misaCompanies: ICodedRef[];
   /** This page merged the two partners: the outcome takes the focus. */
@@ -68,52 +71,73 @@ interface IPartnerMergeDecisionState {
 /**
  * Confirming and rejecting a merge suggestion on its compare page (UC 4.9 steps 5 to 7, design 4.9
  * steps 4 to 7). One command at a time, none sent again on its own: a click on a command on its
- * way does nothing. After a merge the page stays: the answer turns it into the suggestion decided.
- * A rejection goes back to the list (3a), or only says that it is done once the page was left.
+ * way does nothing. After a merge the page stays: the answer turns it into the suggestion decided,
+ * which says what the merge did. A rejection goes back to the list (3a). Once the page was left, or
+ * while the user is asked about leaving it, either only says in the corner of the screen that it is
+ * done: the user goes where they were going.
  */
 export const usePartnerMergeDecision = ({
   suggestion,
+  readAt,
   keepPartnerId,
 }: IPartnerMergeDecisionOptions): IPartnerMergeDecisionState => {
   const { t } = useTranslation('partner');
   const navigate = useNavigate();
   const toast = usePartnerToast();
+  const userId = useSessionQuery().data?.id;
   const isMounted = useIsMounted();
-  const confirmation = useConfirmPartnerMergeMutation();
+  const isPageLeft = (): boolean => !isMounted() || isLeaveAsked();
+  const confirmation = useConfirmPartnerMergeMutation((merged) => {
+    if (merged.decision && isPageLeft()) toast.showMerged(merged.decision);
+  });
   const rejection = useRejectPartnerMergeSuggestionMutation((rejected) => {
     toast.showMergeRejected(rejected.first.partner, rejected.second.partner);
-    if (!isMounted()) return;
+    if (isPageLeft()) return;
     // The card may hold a code or a note typed to merge the pair: nothing is left to confirm.
     releaseUnsavedChanges();
     void navigate(PARTNER_MERGE_SUGGESTIONS_PATH);
   });
   const [isRejectOpen, setIsRejectOpen] = useState(false);
+  /** When the last command failed: only a reading since then tells how that command ended. */
+  const [failedAt, setFailedAt] = useState(0);
   // Up from the moment a command is sent to the moment it ends. The page learns of a command on
   // its way a moment after it is sent: a second click within that moment finds the buttons free
   // again (the card's check is over), but not this. Nothing calls `reset()` while it is up: that
   // would drop the callback that takes it down.
   const isSending = useRef(false);
-  const { id, first, second, status, viewer } = suggestion;
-  const showCard = viewer.canDecide && status === EPartnerMergeSuggestionStatus.Pending;
+  const { id, first, second, status, decision, viewer } = suggestion;
+  const isPending = status === EPartnerMergeSuggestionStatus.Pending;
+  const showCard = viewer.canDecide && isPending;
   const mergedCode = (first.partner.id === keepPartnerId ? second : first).partner.code;
   // The dialog goes with the card, and stays closed: a card that a later reading brings back (the
   // role given back) does not open it again by itself.
   if (isRejectOpen && !showCard) setIsRejectOpen(false);
 
   const getErrorText = (error: Error | null, command: TPartnerMergeCommand) => {
-    if (!error) return undefined;
+    // Decided by now, the suggestion says how: the command may have gone through though its answer
+    // was lost. What someone else did first still has to be told.
+    if (!error || (!isPending && !isMergeChangedByOthers(error))) return undefined;
+    const isReadAgain = isPending && readAt >= failedAt;
     // Without a code of its own, the sentence names the code to type (3c), as the page reads it
     // now: a reading after the failure may have brought a new one.
-    const { key, code = mergedCode } = getPartnerMergeErrorText(error, command);
+    const { key, code = mergedCode } = getPartnerMergeErrorText(error, command, isReadAgain);
     return t(key, { code });
   };
   // Each command clears the failure of the other before it is sent: one at most is left.
   const confirmError = getErrorText(confirmation.error, 'confirm');
   const rejectError = getErrorText(rejection.error, 'reject');
   const outsideDialogError = confirmError ?? (isRejectOpen ? undefined : rejectError);
-  const release = (): void => {
-    isSending.current = false;
+  const ending = {
+    onError: () => setFailedAt(Date.now()),
+    onSettled: () => {
+      isSending.current = false;
+    },
   };
+  const isMergedAnyway =
+    confirmation.isError &&
+    status === EPartnerMergeSuggestionStatus.Merged &&
+    decision?.decidedBy?.id === userId;
+  const ownMerge = confirmation.data ?? (isMergedAnyway ? suggestion : undefined);
 
   return {
     showCard,
@@ -125,13 +149,13 @@ export const usePartnerMergeDecision = ({
     dialogError: isRejectOpen ? rejectError : undefined,
     cardError: showCard ? outsideDialogError : undefined,
     pageError: showCard ? undefined : outsideDialogError,
-    misaCompanies: confirmation.data?.decision?.misaCompanies ?? [],
-    isDecidedHere: confirmation.isSuccess,
+    misaCompanies: ownMerge?.decision?.misaCompanies ?? [],
+    isDecidedHere: ownMerge !== undefined,
     confirm: (input) => {
       if (isSending.current) return;
       isSending.current = true;
       rejection.reset();
-      confirmation.mutate({ id, input: { keepPartnerId, ...input } }, { onSettled: release });
+      confirmation.mutate({ id, input: { keepPartnerId, ...input } }, ending);
     },
     clearError: () => {
       if (isSending.current) return;
@@ -148,7 +172,7 @@ export const usePartnerMergeDecision = ({
       if (isSending.current) return;
       isSending.current = true;
       confirmation.reset();
-      rejection.mutate({ id, input: { reason } }, { onSettled: release });
+      rejection.mutate({ id, input: { reason } }, ending);
     },
     dismissReject: () => {
       // A rejection on its way goes on: the card, or the page, tells how it ended. A failure

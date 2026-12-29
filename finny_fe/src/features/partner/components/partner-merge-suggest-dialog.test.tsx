@@ -12,6 +12,7 @@ import {
   partnerMergeSuggestionFixture,
   renderWithProviders,
   server,
+  sessionUserFixture,
   stubModalDialogs,
 } from '@/test-utils';
 
@@ -19,7 +20,7 @@ import { partnerKeys, partnerMergeSuggestionKeys } from '../queries';
 import pickerStyles from './partner-merge-picker.module.css';
 import { PartnerMergeSuggestDialog } from './partner-merge-suggest-dialog';
 
-import type { IPartner } from '@finny/shared';
+import type { IPartner, IPartnerMergeSuggestion } from '@finny/shared';
 
 import type { TLocale } from '@/i18n';
 import type { IPaginatedResponse } from '@/lib';
@@ -296,6 +297,125 @@ describe('PartnerMergeSuggestDialog', () => {
     expect(router.state.location.state).toEqual({ mergeSuggestionNotice: 'existing' });
     // Nothing was added: the page it opens says that the pair was waiting already.
     expect(screen.queryByText(ADDED)).not.toBeInTheDocument();
+  });
+
+  describe('pressed again after a failure, for a pair that waits by now', () => {
+    const DAY_MS = 86_400_000;
+    /** The suggestion of the pair, which the user of the session made `ago` milliseconds ago. */
+    const mine = (ago = 0): IPartnerMergeSuggestion => ({
+      ...partnerMergeSuggestionFixture,
+      createdBy: { id: sessionUserFixture.id, name: sessionUserFixture.name },
+      createdAt: new Date(Date.now() - ago).toISOString(),
+    });
+    const lose = () => HttpResponse.error();
+
+    /** The requests end with `answers`, in turn; the one after them finds a suggestion waiting. */
+    const failThenFind = (answers: (() => Response)[], find: () => IPartnerMergeSuggestion) => {
+      const bodies: unknown[] = handleCreate(() => {
+        const answer = answers[bodies.length - 1];
+        return answer ? answer() : HttpResponse.json({ suggestion: find(), isExisting: true });
+      });
+      answerSearch(() => [second, third]);
+      return renderDialog().router;
+    };
+    const pressFor = async (code: string): Promise<void> => {
+      await pick(code);
+      await userEvent.click(screen.getByRole('button', { name: 'Add suggestion' }));
+    };
+
+    it.each([
+      ['the connection was lost', lose],
+      ['the gateway gave up', () => new HttpResponse(null, { status: 504 })],
+      ['the server broke down after it', refusal(EApiErrorCode.Internal, 500)],
+    ])(
+      'tells of the suggestion the first press made when %s (FIN-01 mục 6 dòng 7)',
+      async (_case, answer) => {
+        const router = failThenFind([answer], mine);
+        await pressFor('DT00125');
+        await screen.findByRole('alert');
+
+        await userEvent.click(screen.getByRole('button', { name: 'Add suggestion' }));
+
+        await waitFor(() => expect(router.state.location.pathname).toBe(SUGGESTION_PATH));
+        expect(router.state.location.state).toBeNull();
+        expect(screen.getByText(ADDED)).toBeVisible();
+      },
+    );
+
+    it('allows for a server whose clock is behind the one of the computer', async () => {
+      const router = failThenFind([lose], () => mine(30_000));
+      await pressFor('DT00125');
+      await screen.findByRole('alert');
+
+      await userEvent.click(screen.getByRole('button', { name: 'Add suggestion' }));
+
+      await waitFor(() => expect(router.state.location.pathname).toBe(SUGGESTION_PATH));
+      expect(router.state.location.state).toBeNull();
+      expect(screen.getByText(ADDED)).toBeVisible();
+    });
+
+    it('goes back to the first press whose answer was lost, however long ago', async () => {
+      vi.useFakeTimers({ toFake: ['Date'] });
+      onTestFinished(() => {
+        vi.useRealTimers();
+      });
+      const made = mine();
+      const loseAgain = vi.fn(lose);
+      const router = failThenFind([lose, loseAgain], () => made);
+      await pressFor('DT00125');
+      await screen.findByRole('alert');
+
+      vi.setSystemTime(Date.now() + DAY_MS);
+      await userEvent.click(screen.getByRole('button', { name: 'Add suggestion' }));
+      await waitFor(() => expect(loseAgain).toHaveBeenCalledOnce());
+      await screen.findByRole('alert');
+      await userEvent.click(screen.getByRole('button', { name: 'Add suggestion' }));
+
+      await waitFor(() => expect(router.state.location.pathname).toBe(SUGGESTION_PATH));
+      expect(router.state.location.state).toBeNull();
+      expect(screen.getByText(ADDED)).toBeVisible();
+    });
+
+    it('remembers each pair whose answer was lost', async () => {
+      const router = failThenFind([lose, lose], mine);
+      await pressFor('DT00125');
+      await screen.findByRole('alert');
+      await pressFor('DT00128');
+      await screen.findByRole('alert');
+
+      await pressFor('DT00125');
+
+      await waitFor(() => expect(router.state.location.pathname).toBe(SUGGESTION_PATH));
+      expect(router.state.location.state).toBeNull();
+      expect(screen.getByText(ADDED)).toBeVisible();
+    });
+
+    it.each([
+      [
+        'someone else made it',
+        lose,
+        () => ({ ...mine(), createdBy: partnerMergeSuggestionFixture.createdBy }),
+        'DT00125',
+      ],
+      ['the user made it the day before', lose, () => mine(DAY_MS), 'DT00125'],
+      ['the first press was refused', refusal(EApiErrorCode.Forbidden, 403), mine, 'DT00125'],
+      [
+        'the first press was for another pair',
+        lose,
+        () => ({ ...mine(), second: { ...partnerMergeSuggestionFixture.second, partner: third } }),
+        'DT00128',
+      ],
+    ])('says that it was waiting already when %s (1d)', async (_case, answer, find, nextCode) => {
+      const router = failThenFind([answer], find);
+      await pressFor('DT00125');
+      await screen.findByRole('alert');
+
+      await pressFor(nextCode);
+
+      await waitFor(() => expect(router.state.location.pathname).toBe(SUGGESTION_PATH));
+      expect(router.state.location.state).toEqual({ mergeSuggestionNotice: 'existing' });
+      expect(screen.queryByText(/^Merge suggestion added/)).not.toBeInTheDocument();
+    });
   });
 
   it('says why a request failed, keeps the pick, and reads the partners again (S2-T9)', async () => {

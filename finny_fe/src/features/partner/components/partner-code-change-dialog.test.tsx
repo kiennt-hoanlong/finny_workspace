@@ -181,7 +181,8 @@ describe('PartnerCodeChangeDialog', () => {
       'the partner already has a request waiting',
       EApiErrorCode.PartnerCodeChangePending,
       [],
-      'Đối tác đang có một yêu cầu đổi mã chờ duyệt',
+      'Đối tác DT00126 đang có yêu cầu đổi mã chờ duyệt nên chưa gửi yêu cầu mới được. ' +
+        'Hãy chờ kết quả hoặc rút yêu cầu đó',
     ],
     [
       'the partner was merged meanwhile',
@@ -218,7 +219,8 @@ describe('PartnerCodeChangeDialog', () => {
 
     const alert = await screen.findByRole('alert');
     expect(alert).toHaveTextContent('Chưa gửi được yêu cầu');
-    expect(alert).toHaveTextContent(message);
+    // The session names the company: here nothing waits for it to be read, as the app does.
+    await waitFor(() => expect(alert).toHaveTextContent(message));
     expect(screen.getByRole('button', { name: 'Gửi duyệt' })).toBeEnabled();
   });
 

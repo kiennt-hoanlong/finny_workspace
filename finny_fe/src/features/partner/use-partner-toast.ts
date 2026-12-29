@@ -4,8 +4,8 @@ import { useTranslation } from 'react-i18next';
 import { formatVnNumber, useToast } from '@mindra-ui';
 
 import { getBankAccountEnding } from './bank-account-format';
-import { formatCodeChangeStepActor } from './code-change-format';
-import { formatUsedPartner } from './format';
+import { formatCodeChangeMisaReminder, formatCodeChangeStepActor } from './code-change-format';
+import { formatPartnerMergeOutcome, formatUsedPartner } from './format';
 
 import type {
   ICodedRef,
@@ -13,6 +13,7 @@ import type {
   IPartnerBankAccount,
   IPartnerCodeChange,
   IPartnerGroup,
+  IPartnerMergeDecision,
   IPartnerWithSavedAlias,
   ISavedPartner,
   TPartnerCodeChangeStepRole,
@@ -29,8 +30,8 @@ type TPartnerCode = Pick<IPartner, 'code'>;
 export const usePartnerToast = () => {
   const { t } = useTranslation('partner');
   const { showToast } = useToast();
-  const showDone = (key: string, values: Record<string, string>): void =>
-    showToast(t(`toast.${key}`, values));
+  const showDone = (key: string, values: Record<string, string>, description?: string): void =>
+    showToast(t(`toast.${key}`, values), 'success', description);
 
   return {
     /** UC 4.2 step 6; QT-22 f tells of the merge suggestions the save opened. */
@@ -72,28 +73,42 @@ export const usePartnerToast = () => {
     /** UC 4.9 step 1: the pair now waits for an accountant. */
     showMergeSuggested: (first: TPartnerCode, second: TPartnerCode): void =>
       showDone('mergeSuggested', { first: first.code, second: second.code }),
+    /** UC 4.9 step 7, with the reminder about MISA (QT-13.7 c): for whoever left the page. */
+    showMerged: (decision: IPartnerMergeDecision): void => {
+      const outcome = formatPartnerMergeOutcome(decision, decision.misaCompanies, t);
+      if (outcome) showToast(outcome.merged, 'success', outcome.misaReminder);
+    },
     /** UC 4.9 3a: the pair is remembered. */
     showMergeRejected: (first: TPartnerCode, second: TPartnerCode): void =>
       showDone('mergeRejected', { first: first.code, second: second.code }),
     /**
      * UC 4.10 steps 4 and 5: who decides next, or the code now in force. Told from the steps, not
      * from what the request waits for: the same press again says the same, whatever was decided
-     * since.
+     * since. `isPageLeft`: the page that reminds of MISA (step 8) is gone, so this does.
      */
     showCodeChangeApproved: (
-      { steps, newCode }: IPartnerCodeChange,
+      change: IPartnerCodeChange,
       role: TPartnerCodeChangeStepRole,
+      { isPageLeft }: { isPageLeft: boolean },
     ): void => {
+      const { steps, newCode } = change;
       const step = t(`toast.codeChange.step.${role}`);
       const own = steps.findIndex((each) => each.role === role);
       const next = steps
         .slice(own + 1)
         .find(({ status }) => status !== EPartnerCodeChangeStepStatus.Skipped);
-      if (next) showDone('codeChange.passedOn', { step, next: formatCodeChangeStepActor(next, t) });
-      else showDone('codeChange.approved', { step, newCode });
+      if (next) {
+        showDone('codeChange.passedOn', { step, next: formatCodeChangeStepActor(next, t) });
+        return;
+      }
+      const misaReminder = isPageLeft ? formatCodeChangeMisaReminder(change, t) : undefined;
+      showDone('codeChange.approved', { step, newCode }, misaReminder);
     },
     /** UC 4.10 4a, 5a. */
     showCodeChangeRejected: ({ oldCode, newCode }: IPartnerCodeChange): void =>
       showDone('codeChange.rejected', { oldCode, newCode }),
+    /** UC 4.10 3d (MSG-CHUNG-45). */
+    showCodeChangeWithdrawn: ({ oldCode, newCode }: IPartnerCodeChange): void =>
+      showDone('codeChange.withdrawn', { oldCode, newCode }),
   };
 };
