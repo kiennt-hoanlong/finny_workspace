@@ -3,6 +3,8 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { Controller, useForm, useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 
+import { LeaveFormQuestion } from '@/features/approval';
+import { useFormLeave } from '@/lib';
 import {
   Button,
   Callout,
@@ -65,7 +67,8 @@ export const RehireDialog = ({
     },
   });
   const isMistakenNow = useWatch({ control: form.control, name: 'isResignationMistaken' });
-  const { errors } = form.formState;
+  const { errors, isDirty } = form.formState;
+  const leaving = useFormLeave({ isDirty, onClose });
   const messages = readFieldMessages(save.error);
   const messageOf = (field: string, label: string): string | null => {
     const found = messages.find((message) => message.field === field);
@@ -93,7 +96,7 @@ export const RehireDialog = ({
   const resignedOn = formatIsoAsVnDate(employee.resignationDate ?? '');
 
   return (
-    <Dialog open className={styles.dialog} onOpenChange={onClose}>
+    <Dialog open className={styles.dialog} onOpenChange={leaving.requestClose}>
       <form
         noValidate
         className={styles.dialogForm}
@@ -181,7 +184,7 @@ export const RehireDialog = ({
           ) : null}
         </div>
         <DialogFooter className={styles.dialogFooter}>
-          <Button onClick={onClose} type="button" variant="outline">
+          <Button onClick={leaving.requestClose} type="button" variant="outline">
             {t('action.cancel')}
           </Button>
           <Button disabled={save.isPending} type="submit">
@@ -189,6 +192,7 @@ export const RehireDialog = ({
           </Button>
         </DialogFooter>
       </form>
+      <LeaveFormQuestion {...leaving.question} />
     </Dialog>
   );
 };

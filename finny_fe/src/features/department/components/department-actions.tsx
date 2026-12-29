@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { ConfirmQuestionDialog } from '@/features/approval';
+import { useOpenDialog } from '@/lib';
 import {
   BREAKPOINT_QUERIES,
   Button,
@@ -48,11 +49,6 @@ interface IDepartmentAction {
 
 type TDialog = 'history' | 'edit' | 'delete';
 
-interface IOpenedDialog {
-  dialog: TDialog;
-  department: IDepartmentTreeRow;
-}
-
 /**
  * The buttons over the tree (FIN-01 UC 4.7; Figma 736:295173, 824:13910). A button shows exactly
  * when the backend says the viewer may use it now: the tree's `canCreate`, the selected row's
@@ -68,13 +64,16 @@ export const DepartmentActions = ({
 }: IDepartmentActionsProps) => {
   const { t } = useTranslation('department');
   const isDesktop = useMediaQuery(BREAKPOINT_QUERIES.desktop);
-  // With the row it was opened on: a dialog outlives its row leaving the search or the filter.
-  const [opened, setOpened] = useState<IOpenedDialog | null>(null);
+  // With the row it was opened on: a dialog outlives its row leaving the search, the filter or the
+  // tree, and a delete left before its answer is still told.
+  const { dialog, open, close, finish } = useOpenDialog<TDialog>();
+  const [department, setDepartment] = useState<IDepartmentTreeRow | null>(null);
   const status = useDepartmentStatusWrites();
   const can = selected?.actions;
-  const close = (): void => setOpened(null);
-  const open = (dialog: TDialog) => () => {
-    if (selected) setOpened({ dialog, department: selected });
+  const openFor = (next: TDialog) => () => {
+    if (!selected) return;
+    setDepartment(selected);
+    open(next);
   };
 
   const offered: (IDepartmentAction | false | undefined)[] = [
@@ -83,14 +82,14 @@ export const DepartmentActions = ({
       label: t('action.history'),
       variant: 'outline',
       isKept: false,
-      run: open('history'),
+      run: openFor('history'),
     },
     can?.canEdit && {
       id: 'edit',
       label: t('action.edit'),
       variant: 'outline',
       isKept: false,
-      run: open('edit'),
+      run: openFor('edit'),
     },
     can?.canDeactivate &&
       selected && {
@@ -116,7 +115,7 @@ export const DepartmentActions = ({
       label: t('action.delete'),
       variant: 'destructive',
       isKept: true,
-      run: open('delete'),
+      run: openFor('delete'),
     },
     canCreate && {
       id: 'create',
@@ -159,26 +158,27 @@ export const DepartmentActions = ({
           {action.label}
         </Button>
       ))}
-      {opened ? (
+      {department ? (
         <>
           <DepartmentHistoryDialog
-            department={opened.department}
-            isOpen={opened.dialog === 'history'}
+            department={department}
+            isOpen={dialog === 'history'}
             onClose={close}
           />
           <EditDepartmentDialog
-            department={opened.department}
-            isOpen={opened.dialog === 'edit'}
+            department={department}
+            isOpen={dialog === 'edit'}
             onClose={close}
             onSaved={onEdited}
           />
           <DeleteDepartmentDialog
-            department={opened.department}
-            isOpen={opened.dialog === 'delete'}
+            department={department}
+            isOpen={dialog === 'delete'}
             onClose={close}
+            onRefused={finish}
+            // With another dialog open by now, the row it is about stays selected.
             onDeleted={() => {
-              close();
-              onDeleted();
+              if (finish()) onDeleted();
             }}
           />
         </>

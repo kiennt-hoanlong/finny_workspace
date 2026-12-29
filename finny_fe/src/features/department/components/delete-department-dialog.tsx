@@ -19,6 +19,8 @@ interface IDeleteDepartmentDialogProps {
   isOpen: boolean;
   onClose: () => void;
   onDeleted: () => void;
+  /** The delete was refused: the toast says why. */
+  onRefused: () => void;
 }
 
 /**
@@ -30,6 +32,7 @@ export const DeleteDepartmentDialog = ({
   isOpen,
   onClose,
   onDeleted,
+  onRefused,
 }: IDeleteDepartmentDialogProps) => {
   const { t } = useTranslation('department');
   const { mutate, isPending } = useDeleteDepartmentMutation();
@@ -42,7 +45,7 @@ export const DeleteDepartmentDialog = ({
         onDeleted();
       },
       onError: (error) => {
-        onClose();
+        onRefused();
         showRefusal(error);
       },
     });
