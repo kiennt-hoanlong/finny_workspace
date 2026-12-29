@@ -498,6 +498,7 @@ describe('FIN-04 the queue of notices sent through Lark', () => {
 
       await queue.runOnce(at('09:10'));
       const second = await record(group.people.strategyHead.id, 'SK-2');
+      await queue.runOnce(new Date(at('09:10').getTime() + 5000));
 
       expect(await stateOf()).toMatchObject({
         pausedSince: at('09:10'),

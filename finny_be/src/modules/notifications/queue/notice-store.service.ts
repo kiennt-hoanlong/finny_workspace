@@ -41,8 +41,6 @@ export interface INewQueuedNotice {
   recordLabel: string | null;
   larkAccount: string | null;
   sourceNoticeId: string | null;
-  /** `null`: sending is not paused. Otherwise the notice starts out waiting for Lark. */
-  pauseReason: TNoticeGeneralReason | null;
   now: Date;
   waitingMs: number;
 }
@@ -72,7 +70,7 @@ export class NoticeStoreService {
    * the table decides, also between two transactions that write at once.
    */
   async create(tx: Prisma.TransactionClient, notice: INewQueuedNotice): Promise<string | null> {
-    const { now, waitingMs, pauseReason, companyId, ...data } = notice;
+    const { now, waitingMs, companyId, ...data } = notice;
     const id = randomUUID();
     const { count } = await tx.notice.createMany({
       data: [
@@ -82,7 +80,6 @@ export class NoticeStoreService {
           companyId,
           companyKey: companyId ?? '',
           status: ENoticeStatus.Waiting,
-          reason: pauseReason,
           sendKey: newSendKey(),
           nextAttemptAt: now,
           deadlineAt: new Date(now.getTime() + waitingMs),
@@ -166,7 +163,9 @@ export class NoticeStoreService {
 
   /**
    * "Tin đang chờ": while sending is paused a waiting notice says why, except one Lark left
-   * unanswered, which keeps saying that.
+   * unanswered, which keeps saying that. Called at the pause and on every pass during it, so a
+   * notice written meanwhile says so too; writing one reads nothing of the pause, which keeps the
+   * transactions of the modules clear of a row the queue changes.
    */
   async markWaitingFor(reason: TNoticeGeneralReason): Promise<void> {
     await this.prisma.notice.updateMany({

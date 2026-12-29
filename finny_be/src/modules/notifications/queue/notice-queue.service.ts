@@ -114,8 +114,12 @@ export class NoticeQueueService implements OnModuleDestroy {
 
   private async runPass(clock: () => Date): Promise<void> {
     await this.sweep(clock());
-    if ((await this.state.read()).pausedSince !== null && !(await this.probe(clock()))) {
-      return;
+    const { pauseReason } = await this.state.read();
+    if (pauseReason !== null) {
+      await this.store.markWaitingFor(pauseReason);
+      if (!(await this.probe(clock()))) {
+        return;
+      }
     }
     for (let sent = 0; sent < PASS_SIZE && !this.isStopping; sent += 1) {
       const now = clock();

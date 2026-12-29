@@ -41,6 +41,8 @@ export class LarkSendStateService {
           "lastProbeAt" = NULL, "updatedAt" = ${now}
       FROM (SELECT "pauseReason" FROM "lark_send_state" WHERE "id" = ${STATE_ID} FOR UPDATE) AS old
       WHERE s."id" = ${STATE_ID}
+        -- Nothing to write while all is well: the row then changes only when Lark fails.
+        AND (s."consecutiveFailures" <> 0 OR s."pausedSince" IS NOT NULL)
       RETURNING old."pauseReason"`;
     return rows[0]?.pauseReason ?? null;
   }

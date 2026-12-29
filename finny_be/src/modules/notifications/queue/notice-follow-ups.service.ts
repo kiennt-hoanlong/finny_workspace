@@ -15,6 +15,7 @@ import { PrismaService } from '../../../database/prisma.service';
 import { AuditLogService } from '../../audit-log/audit-log.service';
 import { ACTIVE_USER_WHERE } from '../../users/active-user';
 import { messageOf } from '../channels/notice-channel';
+import { KINDS_SHOWN_TO_RESOLVERS_ONLY } from '../notice-visibility';
 import {
   ENoticeFailedAdvice,
   ENotificationKind,
@@ -31,13 +32,6 @@ import { NoticeRecorderService } from './notice-recorder.service';
 
 /** How a notice to an administrator names them, whatever the role is called on screen. */
 const ADMINISTRATOR_LABEL = 'quản trị viên';
-
-/**
- * Kinds whose title and text an administrator must not learn (FIN-13: a balance reconciliation
- * with differences). The notice about a failed one says "Một thông báo". A module adds its kind
- * here when it moves that notice to Lark.
- */
-const KINDS_HIDDEN_FROM_ADMINISTRATORS: ReadonlySet<string> = new Set();
 
 const FAILED_NOTICE_SELECT = {
   id: true,
@@ -140,7 +134,7 @@ export class NoticeFollowUpsService {
       companies: await this.findDirectors(tx),
     });
     const payload: INoticeFailedNotice = {
-      title: KINDS_HIDDEN_FROM_ADMINISTRATORS.has(notice.kind) ? null : notice.title,
+      title: KINDS_SHOWN_TO_RESOLVERS_ONLY.has(notice.kind) ? null : notice.title,
       recipientLabel: await this.findRecipientLabel(tx, notice),
       companyName: notice.company?.name ?? null,
       at: notice.createdAt.toISOString(),

@@ -9,7 +9,6 @@ import { Injectable } from '@nestjs/common';
 import { EmployeeStatus, Prisma, UserStatus } from '@prisma/client';
 import { ENoticeChannel } from '../channels/notice-channel';
 import { composeStoredMail } from '../notification-templates';
-import { LarkSendStateService } from './lark-send-state.service';
 import { NoticeSettings } from './notice-settings';
 import { NoticeStoreService } from './notice-store.service';
 
@@ -59,7 +58,6 @@ const cut = (value: string, length: number): string => Array.from(value).slice(0
 export class NoticeRecorderService {
   constructor(
     private readonly store: NoticeStoreService,
-    private readonly state: LarkSendStateService,
     private readonly settings: NoticeSettings,
   ) {}
 
@@ -88,7 +86,6 @@ export class NoticeRecorderService {
       return null;
     }
     const content = composeStoredMail(kind, payload);
-    const { pauseReason } = await this.state.read(tx);
     return this.store.create(tx, {
       kind,
       channel: ENoticeChannel.Lark,
@@ -105,7 +102,6 @@ export class NoticeRecorderService {
       recordLabel: event.record?.label ?? null,
       larkAccount: event.larkAccount ?? null,
       sourceNoticeId: event.sourceNoticeId ?? null,
-      pauseReason,
       now,
       waitingMs: this.settings.waitingMs,
     });
@@ -128,7 +124,6 @@ export class NoticeRecorderService {
     if (!recipient) {
       return null;
     }
-    const { pauseReason } = await this.state.read(tx);
     return this.store.create(tx, {
       kind: source.kind,
       channel: source.channel,
@@ -145,7 +140,6 @@ export class NoticeRecorderService {
       recordLabel: source.recordLabel,
       larkAccount: null,
       sourceNoticeId: source.sourceNoticeId,
-      pauseReason,
       now,
       waitingMs: this.settings.waitingMs,
     });

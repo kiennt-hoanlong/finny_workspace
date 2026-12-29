@@ -89,3 +89,160 @@ export const LARK_OPEN_PATH = '/lark/open';
 
 export const composeLarkOpenPath = (noticeId: string): string =>
   `${LARK_OPEN_PATH}/${encodeURIComponent(noticeId)}`;
+
+export const NOTICE_LIST_PAGE_SIZE = 50;
+export const NOTICE_SEARCH_MAX_LENGTH = 100;
+/** "Số dòng gửi lại một lần". */
+export const NOTICE_RESEND_MAX = 50;
+
+/** The value of the company filter that means "no company" ("Dùng chung"). */
+export const NOTICE_SHARED_COMPANY = 'shared';
+
+/** The columns the list sorts by; `group` sorts by the group, then the title. */
+export const ENoticeSort = {
+  CreatedAt: 'createdAt',
+  Recipient: 'recipient',
+  Company: 'company',
+  Group: 'group',
+  Status: 'status',
+  Reason: 'reason',
+  SentAt: 'sentAt',
+  ReadAt: 'readAt',
+} as const;
+
+export type ENoticeSort = (typeof ENoticeSort)[keyof typeof ENoticeSort];
+
+export const ESortOrder = { Asc: 'asc', Desc: 'desc' } as const;
+
+export type ESortOrder = (typeof ESortOrder)[keyof typeof ESortOrder];
+
+/** Query of `GET /notices` (FIN-04 UC-02, "Thông tin lưu"). */
+export interface INoticeListQuery {
+  page?: number;
+  limit?: number;
+  /** Found anywhere in the title, the text or the label of the record, whatever the case. */
+  q?: string;
+  recipientId?: string;
+  /** A company id, or `NOTICE_SHARED_COMPANY`. */
+  companyId?: string;
+  group?: ENoticeGroup;
+  status?: ENoticeStatus;
+  reason?: ENoticeReason;
+  /** Days in Viet Nam (`yyyy-mm-dd`), both included, of when the notice was written. */
+  from?: string;
+  to?: string;
+  sort?: ENoticeSort;
+  order?: ESortOrder;
+}
+
+/** One row of "Thông báo đã gửi". */
+export interface INoticeListItem {
+  id: string;
+  createdAt: string;
+  recipientName: string;
+  /** `null`: a notice of no company. */
+  companyName: string | null;
+  group: ENoticeGroup;
+  title: string;
+  status: ENoticeStatus;
+  reason: ENoticeReason | null;
+  sentAt: string | null;
+  readAt: string | null;
+  /** The notice has failed and the viewer may send it again. */
+  canResend: boolean;
+  /** A send of it is under way: nobody can start another. */
+  isBeingSent: boolean;
+  /** UC-02 A9: sent to a role its recipient no longer holds; the name of that role. */
+  lostRoleName: string | null;
+}
+
+export interface INoticeDetail extends INoticeListItem {
+  /** The role the notice was sent to, by its name of today; `null` for a named person. */
+  sentByRoleName: string | null;
+  eventKey: string;
+  body: string;
+  recordLabel: string | null;
+  autoRetries: number;
+  firstSilentAt: string | null;
+  providerMessageId: string | null;
+  larkAccount: string | null;
+}
+
+export interface INoticeFilterRecipient {
+  id: string;
+  name: string;
+}
+
+export interface INoticeFilterCompany {
+  id: string;
+  code: string;
+  name: string;
+}
+
+/**
+ * FIN-04 "Cảnh báo: số và giờ": notices that failed and whose word to the administrators failed
+ * too. `since` is when the oldest of them was written.
+ */
+export interface INoticeWarning {
+  count: number;
+  since: string;
+}
+
+/** What the filters of the screen offer, and the warning above it. */
+export interface INoticeFilters {
+  recipients: INoticeFilterRecipient[];
+  companies: INoticeFilterCompany[];
+  /** `null`: nothing to warn of, or the viewer may not send again. */
+  warning: INoticeWarning | null;
+}
+
+/** How a press of "Gửi lại" ended (FIN-04 UC-02, step 6). */
+export const ENoticeResendResult = {
+  Sent: 'SENT',
+  /** Still failed; `reason` is that of this send (E2). */
+  Failed: 'FAILED',
+  /** Left to the queue: sending is paused, or Lark could not be reached (E5). */
+  Waiting: 'WAITING',
+  /** The recipient resigned, or is locked for more than 14 days (E6). */
+  Stopped: 'STOPPED',
+  /** The recipient is locked: nothing was sent (E7). */
+  RecipientLocked: 'RECIPIENT_LOCKED',
+} as const;
+
+export type ENoticeResendResult = (typeof ENoticeResendResult)[keyof typeof ENoticeResendResult];
+
+export interface INoticeResendOutcome {
+  result: ENoticeResendResult;
+  /** With `Failed`. */
+  reason: ENoticeReason | null;
+  /** With `Waiting`: sending is paused, as opposed to Lark being out of reach just now. */
+  isPaused: boolean;
+}
+
+export interface INoticeResendBatchRequest {
+  noticeIds: string[];
+}
+
+/** One press of "Gửi lại các dòng đã chọn" (UC-02 A2); the counts make the closing sentence. */
+export interface INoticeResendBatch {
+  id: string;
+  total: number;
+  isFinished: boolean;
+  sent: number;
+  failed: number;
+  waiting: number;
+  stopped: number;
+  locked: number;
+  /** Someone else sent them meanwhile. */
+  skipped: number;
+}
+
+/**
+ * FIN-04 "Tạm dừng gửi khi Lark lỗi chung", the warning on the home page of an administrator:
+ * since when, why, and how many notices wait.
+ */
+export interface ILarkPauseWarning {
+  since: string;
+  reason: TNoticeGeneralReason;
+  waitingCount: number;
+}

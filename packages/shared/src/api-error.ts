@@ -1084,6 +1084,10 @@ export const EApiErrorCode = {
   CashFlowMappingChangedByYou: 'CASH_FLOW_MAPPING_CHANGED_BY_YOU',
   /** MSG-CHUNG-10. `mentions`: as `CashFlowMappingChanged`. */
   CashFlowMappingRemoved: 'CASH_FLOW_MAPPING_REMOVED',
+  /** FIN-04 UC-02 A6 (MSG-CHUNG-04): someone else is sending the notice, or already sent it. */
+  NoticeAlreadyHandled: 'NOTICE_ALREADY_HANDLED',
+  /** FIN-04 UC-02: more notices were sent for "Gửi lại các dòng đã chọn" than one press may take. */
+  NoticeResendTooMany: 'NOTICE_RESEND_TOO_MANY',
 } as const;
 
 export type EApiErrorCode = (typeof EApiErrorCode)[keyof typeof EApiErrorCode];

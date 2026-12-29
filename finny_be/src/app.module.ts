@@ -42,6 +42,7 @@ import { ReportLinesModule } from './modules/report-lines/report-lines.module';
 import { RolesModule } from './modules/roles/roles.module';
 import { SampleEntriesModule } from './modules/sample-entries/sample-entries.module';
 import { SchedulerModule } from './modules/scheduler/scheduler.module';
+import { SentNoticesModule } from './modules/sent-notices/sent-notices.module';
 import { SetupModule } from './modules/setup/setup.module';
 import { UserAdminModule } from './modules/users/user-admin.module';
 import { UsersModule } from './modules/users/users.module';
@@ -120,6 +121,7 @@ import { RedisModule } from './redis/redis.module';
     EmployeesModule,
     SchedulerModule,
     NoticeWorkerModule,
+    SentNoticesModule,
     PartnersModule,
     JournalModule,
     RolesModule,
