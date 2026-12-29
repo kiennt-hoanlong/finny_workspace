@@ -2,9 +2,11 @@ import {
   EAuditModule,
   EDocumentNumberSource,
   EEntrySide,
+  ELedgerPartyKind,
   EPermissionAction,
   IBalanceFigures,
   IJournalEntryLineInput,
+  ILedgerParty,
   ISidedAmount,
   IWorkingCompany,
 } from '@finny/shared';
@@ -61,6 +63,17 @@ const inMillions = (row: IBalanceFigures): TFigures => [
 const netInMillions = (balance: ISidedAmount | null): number | null =>
   balance && (balance.side === EEntrySide.Debit ? balance.amount : -balance.amount) / MILLION;
 
+const partyOf = ({ id, code, name }: Partner): ILedgerParty => ({
+  kind: ELedgerPartyKind.Partner,
+  id,
+  code,
+  name,
+});
+
+/** The part of a query that asks for a range of periods. */
+const periodsOf = (from: AccountingPeriod, to: AccountingPeriod = from): string =>
+  `fromPeriodId=${from.id}&toPeriodId=${to.id}`;
+
 /** A company with December 2026 and January 2027, and its chief accountant signed in. */
 interface ICompanyBooks {
   chief: IClerk;
@@ -88,6 +101,7 @@ describe('QT-37: merged partners in the books, by what was locked at the merge',
     year: number,
     number: number,
     days: [string, string],
+    over: Partial<Prisma.AccountingPeriodUncheckedCreateInput> = {},
   ) => {
     const fiscalYear = await app.prisma.fiscalYear.upsert({
       where: { companyId_year: { companyId, year } },
@@ -106,6 +120,7 @@ describe('QT-37: merged partners in the books, by what was locked at the merge',
         number,
         startDate: toDateColumn(days[0]),
         endDate: toDateColumn(days[1]),
+        ...over,
       },
     });
   };
@@ -208,7 +223,7 @@ describe('QT-37: merged partners in the books, by what was locked at the merge',
     from: AccountingPeriod,
     to: AccountingPeriod = from,
   ) => {
-    const periods = `fromPeriodId=${from.id}&toPeriodId=${to.id}`;
+    const periods = periodsOf(from, to);
     const parties = await app.api.get(
       `/ledger/party-balances?accountId=${receivable.id}&${periods}`,
       chief,
@@ -227,22 +242,15 @@ describe('QT-37: merged partners in the books, by what was locked at the merge',
     };
   };
 
-  /** "Sổ chi tiết" of 131 narrowed to a partner, over a range of periods. */
-  const readSubLedger = async (
-    { chief }: ICompanyBooks,
-    partner: Partner,
-    from: AccountingPeriod,
-    to: AccountingPeriod = from,
-    scope = '',
-  ) => {
+  /** "Sổ chi tiết" of 131 narrowed to a partner. `query`: its two periods or two days. */
+  const readSubLedger = async ({ chief }: ICompanyBooks, partner: Partner, query: string) => {
     const reply = await app.api.get(
-      `/ledger/accounts/${receivable.id}?fromPeriodId=${from.id}&toPeriodId=${to.id}` +
-        `&partnerId=${partner.id}${scope}`,
+      `/ledger/accounts/${receivable.id}?partnerId=${partner.id}&${query}`,
       chief,
     );
     const ledger = accountLedgerSchema.parse(reply.data);
     return {
-      party: ledger.party?.code,
+      party: ledger.party,
       opening: netInMillions(ledger.openingBalance),
       lines: ledger.lines.map((line) => [
         line.partner?.code,
@@ -316,26 +324,26 @@ describe('QT-37: merged partners in the books, by what was locked at the merge',
       trialBalance: [0, 0, 31, 12.5, 18.5, 0],
     });
 
-    expect(await readSubLedger(hoanLong, dt00131, december)).toEqual({
-      party: 'DT00131',
+    expect(await readSubLedger(hoanLong, dt00131, periodsOf(december))).toEqual({
+      party: partyOf(dt00131),
       opening: 0,
       lines: [['DT00131', 'DT00131', -12.5]],
       closing: -12.5,
     });
-    expect(await readSubLedger(hoanLong, dt00125, december)).toEqual({
-      party: 'DT00125',
+    expect(await readSubLedger(hoanLong, dt00125, periodsOf(december))).toEqual({
+      party: partyOf(dt00125),
       opening: 0,
       lines: [['DT00125', 'DT00125', 30]],
       closing: 30,
     });
-    expect(await readSubLedger(hoanLong, dt00131, january)).toEqual({
-      party: 'DT00125',
+    expect(await readSubLedger(hoanLong, dt00131, periodsOf(january))).toEqual({
+      party: partyOf(dt00125),
       opening: 17.5,
       lines: [['DT00125', 'DT00131', 1]],
       closing: 18.5,
     });
-    expect(await readSubLedger(hoanLong, dt00125, december, january)).toEqual({
-      party: 'DT00125',
+    expect(await readSubLedger(hoanLong, dt00125, periodsOf(december, january))).toEqual({
+      party: partyOf(dt00125),
       opening: 0,
       lines: [
         ['DT00125', 'DT00125', 30],
@@ -354,6 +362,37 @@ describe('QT-37: merged partners in the books, by what was locked at the merge',
     await lock(hoanLong, december);
     expect(await readBalances(hoanLong, december)).toEqual(ofDecember);
     expect(await readBalances(hoanLong, january)).toEqual(ofJanuary);
+  });
+
+  it('goes by the periods that the days of a sub-ledger touch', async () => {
+    const { december } = hoanLong;
+    const { dt00125, dt00131 } = customers;
+    // Before the first period of the company: there only to fill its year, without a history.
+    await addPeriod(books.company.id, 2026, 11, ['2026-11-01', '2026-11-30'], {
+      isPreLocked: true,
+      status: 'LOCKED',
+    });
+    await sell(hoanLong, '2026-12-10', dt00125, 30);
+    await collect(hoanLong, '2026-12-15', dt00131, 12.5);
+    await lock(hoanLong, december);
+    await mergeThroughSuggestion(app, dt00125, dt00131);
+
+    const onItsOwn = {
+      party: partyOf(dt00131),
+      opening: 0,
+      lines: [['DT00131', 'DT00131', -12.5]],
+      closing: -12.5,
+    };
+    for (const days of ['from=2026-12-12&to=2026-12-20', 'from=2026-11-15&to=2026-12-31']) {
+      expect(await readSubLedger(hoanLong, dt00131, days)).toEqual(onItsOwn);
+    }
+    // One day into January, which was open at the merge.
+    expect(await readSubLedger(hoanLong, dt00131, 'from=2026-12-12&to=2027-01-01')).toEqual({
+      party: partyOf(dt00125),
+      opening: 30,
+      lines: [['DT00125', 'DT00131', -12.5]],
+      closing: 17.5,
+    });
   });
 
   it('goes by the suggestion each merge leaves, and without one shows the partner kept', async () => {
@@ -392,6 +431,10 @@ describe('QT-37: merged partners in the books, by what was locked at the merge',
       },
     ]);
 
+    expect((await readBalances(hoanLong, december)).parties).toEqual({
+      DT00141: [0, 0, 2, 0, 2, 0],
+      DT00142: [0, 0, 3, 0, 3, 0],
+    });
     await app.prisma.partner.update({
       where: { id: other.id },
       data: { status: 'MERGED', mergedIntoId: dt00125.id },
@@ -472,8 +515,8 @@ describe('QT-37: merged partners in the books, by what was locked at the merge',
     expect((await readBalances(hoanLong, december, january)).parties).toEqual({
       DT00125: [0, 0, 32, 12.5, 19.5, 0],
     });
-    expect(await readSubLedger(hoanLong, dt00141, december)).toEqual({
-      party: 'DT00131',
+    expect(await readSubLedger(hoanLong, dt00141, periodsOf(december))).toEqual({
+      party: partyOf(dt00131),
       opening: 0,
       lines: [
         ['DT00131', 'DT00131', -12.5],
@@ -482,10 +525,9 @@ describe('QT-37: merged partners in the books, by what was locked at the merge',
       closing: -10.5,
     });
     // "Theo mã gốc" stays with the very partner asked for.
-    expect(
-      await readSubLedger(hoanLong, dt00141, december, january, '&partnerScope=ORIGINAL_ONLY'),
-    ).toEqual({
-      party: 'DT00141',
+    const originalOnly = `${periodsOf(december, january)}&partnerScope=ORIGINAL_ONLY`;
+    expect(await readSubLedger(hoanLong, dt00141, originalOnly)).toEqual({
+      party: partyOf(dt00141),
       opening: 0,
       lines: [['DT00141', 'DT00141', 2]],
       closing: 2,

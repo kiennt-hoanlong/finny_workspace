@@ -64,7 +64,8 @@ describe('composeCountedPartnerOf (QT-37, FIN-03 QT-13.4 b)', () => {
     [
       'a period locked, then reopened before the merge',
       [DECEMBER],
-      [DECEMBER_LOCKED, change(Reopen, DECEMBER, '2027-01-11')],
+      // The history comes in any order.
+      [change(Reopen, DECEMBER, '2027-01-11'), DECEMBER_LOCKED],
       'DT00125',
     ],
     ['a period without a history: its company had not locked it', [DECEMBER], [], 'DT00125'],
