@@ -5,6 +5,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 
+import { getStandingRefusal } from '@/lib';
 import {
   Button,
   cn,
@@ -46,6 +47,7 @@ export const PartnerImportSkipDialog = ({
     defaultValues: { reason: '' },
   });
   const problem = form.formState.errors.reason?.message;
+  const refusalText = getStandingRefusal(form.formState, failureText);
 
   return (
     <Dialog open onOpenChange={onCancel}>
@@ -72,9 +74,9 @@ export const PartnerImportSkipDialog = ({
           placeholder={t('import.pending.skipDialog.placeholder')}
           {...form.register('reason')}
         />
-        {failureText ? (
+        {refusalText ? (
           <p className={cn(styles.failure, 'mindra-text-sm-regular')} role="alert">
-            {failureText}
+            {refusalText}
           </p>
         ) : null}
         <DialogFooter>

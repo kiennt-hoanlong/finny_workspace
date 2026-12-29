@@ -75,6 +75,7 @@ const PartnerDetail = ({ partner }: IPartnerDetailProps) => {
       {status.isDialogOpen ? (
         <DeactivatePartnerDialog
           error={status.deactivateError}
+          isConfirmDisabled={status.isConfirmDisabled}
           isPending={status.isDeactivating}
           onCancel={status.closeDialog}
           onConfirm={status.deactivate}
@@ -85,6 +86,7 @@ const PartnerDetail = ({ partner }: IPartnerDetailProps) => {
         <DeletePartnerDialog
           code={partner.code}
           error={deletion.error}
+          isConfirmDisabled={deletion.isConfirmDisabled}
           isPending={deletion.isDeleting}
           onCancel={deletion.closeDialog}
           onConfirm={deletion.remove}
@@ -94,7 +96,7 @@ const PartnerDetail = ({ partner }: IPartnerDetailProps) => {
   );
 };
 
-const renderPage = (partner: IPartner) => <PartnerDetail partner={partner} />;
+const renderPage = (partner: IPartner) => <PartnerDetail key={partner.id} partner={partner} />;
 
 /**
  * FIN-03 design 4.3 "Xem chi tiết đối tác" (Figma 383:23724), with the bank accounts of design

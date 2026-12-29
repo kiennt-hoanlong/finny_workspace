@@ -1,5 +1,11 @@
-import { EApiErrorCode, EPartnerStatus, EPermissionAction } from '@finny/shared';
-import { screen, waitFor, within } from '@testing-library/react';
+import {
+  EApiErrorCode,
+  EAuditObjectType,
+  ECompanyRole,
+  EPartnerStatus,
+  EPermissionAction,
+} from '@finny/shared';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { Route, Routes } from 'react-router';
@@ -141,6 +147,31 @@ describe('"Ngừng dùng" and "Xóa" on the partner page (UC 4.3 step 4, UC 4.8)
     );
     // Behind the question the page shows what the partner is now.
     expect(await screen.findByText('Đối tác đang Ngừng dùng')).toBeInTheDocument();
+    // The same press could only be refused again.
+    expect(within(question).getByRole('button', { name: 'Ngừng dùng' })).toBeDisabled();
+    expect(within(question).getByRole('button', { name: 'Không' })).toBeEnabled();
+  });
+
+  it('drops why "Dùng lại" failed once "Ngừng dùng" is pressed', async () => {
+    let partner: IPartner = { ...partnerFixture, status: EPartnerStatus.Inactive };
+    server.use(
+      http.get('*/partners/:id', () => HttpResponse.json(partner)),
+      http.patch('*/partners/:id', () => {
+        // Someone else pressed first.
+        partner = partnerFixture;
+        return HttpResponse.json({ code: EApiErrorCode.DoneBySomeoneElse }, { status: 409 });
+      }),
+    );
+    const user = userEvent.setup();
+    await openPage();
+    await user.click(inTitleRow().getByRole('button', { name: 'Dùng lại' }));
+    const failure = 'Việc này vừa được người khác làm. Hãy tải lại trang';
+    expect(await screen.findByText(failure)).toBeVisible();
+
+    await user.click(await inTitleRow().findByRole('button', { name: 'Ngừng dùng' }));
+
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+    expect(screen.queryByText(failure)).not.toBeInTheDocument();
   });
 
   it('tells a user without the Delete cell to ask an accountant (UC 4.3)', async () => {
@@ -173,6 +204,31 @@ describe('"Ngừng dùng" and "Xóa" on the partner page (UC 4.3 step 4, UC 4.8)
     expect(screen.getByText('Đã xóa đối tác NCC0001')).toBeVisible();
   });
 
+  it('says in the question who deleted the partner first (MSG-CHUNG-10)', async () => {
+    const named = [EAuditObjectType.Partner, partnerFixture.code, ''];
+    const who = ['Trần Thị Bình', ECompanyRole.Accountant, '2027-01-12T03:05:00.000Z'];
+    server.use(
+      http.delete('*/partners/:id', () =>
+        HttpResponse.json(
+          { code: EApiErrorCode.RecordRemoved, mentions: [...named, ...who] },
+          { status: 409 },
+        ),
+      ),
+    );
+    const user = userEvent.setup();
+    await openPage();
+    await user.click(inTitleRow().getByRole('button', { name: 'Xóa' }));
+    const question = screen.getByRole('dialog', { name: 'Xóa đối tác NCC0001?' });
+
+    await user.click(within(question).getByRole('button', { name: 'Xóa' }));
+
+    expect(await within(question).findByRole('alert')).toHaveTextContent(
+      'Đối tác NCC0001 đã được Trần Thị Bình, Kế toán, xóa lúc 10:05 12/01/2027. Hãy tải lại trang',
+    );
+    expect(within(question).getByRole('button', { name: 'Xóa' })).toBeDisabled();
+    expect(within(question).getByRole('button', { name: 'Không' })).toBeEnabled();
+  });
+
   it('says under the title why a partner in use stays (UC 4.8 3a)', async () => {
     server.use(
       http.delete('*/partners/:id', () =>
@@ -190,6 +246,26 @@ describe('"Ngừng dùng" and "Xóa" on the partner page (UC 4.3 step 4, UC 4.8)
 
     expect(await screen.findByText('Đối tác đã được dùng nên không xóa được')).toBeVisible();
     expect(screen.getByText('Hãy ngừng dùng đối tác này')).toBeVisible();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+});
+
+describe('The page of a partner, moved on to another one read before', () => {
+  it('closes what was asked about the first', async () => {
+    const other: IPartner = { ...partnerFixture, id: 'pt-2', code: 'NCC0002', name: 'Minh An' };
+    server.use(http.get('*/partners/pt-2', () => HttpResponse.json(other)));
+    const { router } = await openPage();
+    await act(async () => router.navigate('/catalogs/partners/pt-2'));
+    await screen.findByRole('heading', { level: 1, name: 'NCC0002 Minh An' });
+    await act(async () => router.navigate('/catalogs/partners/pt-1'));
+    await screen.findByRole('heading', { level: 1, name: TITLE });
+    await userEvent.click(inTitleRow().getByRole('button', { name: 'Ngừng dùng' }));
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+
+    await act(async () => router.navigate('/catalogs/partners/pt-2'));
+
+    // Read before, so it shows at once: nothing of the first partner may stay.
+    await screen.findByRole('heading', { level: 1, name: 'NCC0002 Minh An' });
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 });

@@ -57,6 +57,7 @@ const StatusOnPage = ({ partner }: { partner: IPartner }) => {
       {status.isDialogOpen ? (
         <DeactivatePartnerDialog
           error={status.deactivateError}
+          isConfirmDisabled={status.isConfirmDisabled}
           isPending={status.isDeactivating}
           onCancel={status.closeDialog}
           onConfirm={status.deactivate}

@@ -13,6 +13,7 @@ export const EmployeeInfoCard = ({ employee }: { employee: IEmployeeDetail }) =>
   const pairs: [string, string][] = [
     [t('info.company'), employee.companyName],
     [t('info.user'), employee.user?.email ?? ''],
+    [t('info.phone'), employee.user?.phone ?? ''],
     [t('info.department'), employee.department.name],
     [t('info.jobTitle'), employee.jobTitle ?? ''],
     [

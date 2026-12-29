@@ -66,7 +66,7 @@ const answerDeletion = (status: number, code?: EApiErrorCode): void => {
 const DeleteProbe = () => {
   const accounts = usePartnerBankAccountsQuery(partnerId);
   const settings = usePartnerCompanySettingsQuery(partnerId);
-  const deletion = useDeletePartnerMutation();
+  const deletion = useDeletePartnerMutation(vi.fn());
   const isRead = accounts.isSuccess && settings.isSuccess;
   return (
     <>

@@ -1,4 +1,4 @@
-import { useHoldEscape } from '@/lib';
+import { useFocusAfterSend, useHoldEscape } from '@/lib';
 import {
   Button,
   Callout,
@@ -61,6 +61,7 @@ export const PartnerConfirmDialog = ({
   onCancel,
 }: IPartnerConfirmDialogProps) => {
   useHoldEscape(isPending);
+  useFocusAfterSend(isPending);
 
   const handleOpenChange = (): void => {
     if (!isPending) onCancel();

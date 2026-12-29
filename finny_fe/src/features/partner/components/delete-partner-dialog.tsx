@@ -10,6 +10,8 @@ interface IDeletePartnerDialogProps {
   /** The deletion was sent: the dialog waits for it. */
   isPending: boolean;
   error: IPartnerConfirmDialogError | null;
+  /** The same command could only be refused again (`isPartnerOutOfDate`). */
+  isConfirmDisabled?: boolean;
   onConfirm: () => void;
   /** "Không", Escape or a click outside: nothing is sent. */
   onCancel: () => void;
@@ -23,6 +25,7 @@ export const DeletePartnerDialog = ({
   code,
   isPending,
   error,
+  isConfirmDisabled,
   onConfirm,
   onCancel,
 }: IDeletePartnerDialogProps) => {
@@ -34,6 +37,7 @@ export const DeletePartnerDialog = ({
       confirmLabel={t('detail.delete')}
       description={t('detail.deleteDescription')}
       error={error}
+      isConfirmDisabled={isConfirmDisabled}
       isPending={isPending}
       onCancel={onCancel}
       onConfirm={onConfirm}

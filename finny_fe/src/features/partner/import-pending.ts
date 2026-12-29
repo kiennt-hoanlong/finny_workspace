@@ -1,12 +1,13 @@
 import { EApiErrorCode, EPartnerImportRowAction, EPartnerImportRowResult } from '@finny/shared';
 
-import { getErrorTextKey, hasErrorCode, pickMentionValues } from '@/lib';
+import { hasErrorCode, pickMentionValues } from '@/lib';
 
 import {
   formatPartnerImportPendingTitle,
   formatPartnerImportReason,
   getPartnerImportName,
 } from './import-format';
+import { getCommonErrorText } from './partner-error-text';
 
 import type { IPartnerImport, IResolvedPartnerImportRow, TPartnerImportRef } from '@finny/shared';
 import type { TFunction } from 'i18next';
@@ -98,7 +99,7 @@ export const getPartnerImportResolveErrorText = (
   ) {
     return t('import.pending.error.notFound');
   }
-  return t(getErrorTextKey(error), { ns: 'common' });
+  return getCommonErrorText(error, t);
 };
 
 /**

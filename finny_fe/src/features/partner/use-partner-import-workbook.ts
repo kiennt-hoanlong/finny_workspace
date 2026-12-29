@@ -2,7 +2,7 @@ import { useRef, useState } from 'react';
 
 import { useTranslation } from 'react-i18next';
 
-import { getErrorTextKey, saveWorkbook } from '@/lib';
+import { saveWorkbook } from '@/lib';
 
 import {
   buildPartnerImportErrorFile,
@@ -10,6 +10,7 @@ import {
   getPartnerImportErrorFileName,
   toPartnerImportErrorFileRows,
 } from './import-workbook';
+import { getCommonErrorText } from './partner-error-text';
 
 import type { IPartnerImport, IPartnerImportRow } from '@finny/shared';
 
@@ -65,7 +66,7 @@ export const usePartnerImportWorkbook = () => {
   const getErrorText = (): string => {
     if (!failure) return '';
     if (failure.step === 'write') return t('workbook.fileFailed');
-    return t(getErrorTextKey(failure.error), { ns: 'common' });
+    return getCommonErrorText(failure.error, t);
   };
 
   return { downloadTemplate, downloadErrors, isSaving, errorText: getErrorText() };

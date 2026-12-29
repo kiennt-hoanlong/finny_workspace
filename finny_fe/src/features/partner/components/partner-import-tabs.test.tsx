@@ -238,7 +238,7 @@ describe('PartnerImportTabs', () => {
   it('takes the focus to why the error file could not be made, wherever it shows', async () => {
     server.use(
       http.get('*/partner-imports/:id/error-rows', () =>
-        HttpResponse.json({ message: 'Internal' }, { status: 500 }),
+        HttpResponse.json({ message: 'Internal', requestId: 'req-rows' }, { status: 500 }),
       ),
     );
     renderTabs();
@@ -250,7 +250,7 @@ describe('PartnerImportTabs', () => {
     );
 
     const alert = await screen.findByRole('alert');
-    expect(alert).toHaveTextContent('Something went wrong. Please try again.');
+    expect(alert).toHaveTextContent('The system ran into an error, reference code req-rows.');
     expect(alert.closest('[tabindex="-1"]')).toHaveFocus();
   });
 

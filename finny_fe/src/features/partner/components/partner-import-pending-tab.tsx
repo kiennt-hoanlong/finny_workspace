@@ -1,5 +1,6 @@
 import { useTranslation } from 'react-i18next';
 
+import { useFocusAfterSend } from '@/lib';
 import { Callout, Card, cn } from '@mindra-ui';
 
 import { usePartnerImportPending } from '../use-partner-import-pending';
@@ -25,6 +26,8 @@ export const PartnerImportPendingTab = ({ loading, renderError }: IPartnerListSl
   // The rows of the page left, kept while the page asked for is read, fade and take no choice: a
   // dialog opened on one would go with its card.
   const isStale = view.rows.isPlaceholderData;
+  // For the buttons of a row as well as for the dialog of "Bỏ qua dòng này" on top of it.
+  useFocusAfterSend(view.isResolving);
 
   return (
     <div className={styles.tab}>

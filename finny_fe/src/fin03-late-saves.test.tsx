@@ -1,11 +1,13 @@
-import { EPermissionAction } from '@finny/shared';
+import { EPartnerStatus, EPermissionAction } from '@finny/shared';
 import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 
 import {
+  chooseInRow,
   FIN03_LEADS_AWAY,
   fin03Cells,
+  partnerFixture,
   partnerMergeSuggestionFixture,
   partnerPageFixture,
   press,
@@ -42,6 +44,11 @@ const SAID_BY_FORM: Record<string, string> = {
 const { first, second } = partnerMergeSuggestionFixture;
 /** The request that waits for the chief accountant, whom the test user is. */
 const CODE_CHANGE = `${PARTNERS}/code-changes/pcc-2`;
+const PARTNER = `${PARTNERS}/${partnerFixture.id}`;
+
+/** Agrees in the question `title` asks. */
+const agree = async (title: string, answer: string): Promise<void> =>
+  press(answer, await screen.findByRole('dialog', { name: title }));
 
 const SAVES: ILateSave[] = [
   ...FIN03_LEADS_AWAY.map(({ fill, save, ...row }) => ({
@@ -90,6 +97,99 @@ const SAVES: ILateSave[] = [
       await press('Từ chối');
     },
     said: 'Đã từ chối yêu cầu đổi mã DT00127 thành DT00210. Người gửi đã được báo',
+  },
+  {
+    name: 'Ngừng dùng đối tác',
+    files: ['partner/use-partner-status-action.ts'],
+    route: PARTNER,
+    permissions: fin03Cells(EPermissionAction.Delete),
+    send: async () => {
+      await press('Ngừng dùng');
+      await agree('Ngừng dùng đối tác NCC0001?', 'Ngừng dùng');
+    },
+    said: 'Đã ngừng dùng đối tác NCC0001',
+  },
+  {
+    name: 'Dùng lại đối tác',
+    files: ['partner/use-partner-status-action.ts'],
+    route: PARTNER,
+    permissions: fin03Cells(EPermissionAction.Delete),
+    serve: () =>
+      server.use(
+        http.get('*/api/backend/partners/:id', () =>
+          HttpResponse.json({ ...partnerFixture, status: EPartnerStatus.Inactive }),
+        ),
+      ),
+    send: async () => press('Dùng lại'),
+    said: 'Đã dùng lại đối tác NCC0001',
+  },
+  {
+    name: 'Xóa đối tác',
+    files: ['partner/use-partner-delete-action.ts'],
+    route: PARTNER,
+    permissions: fin03Cells(EPermissionAction.Delete),
+    send: async () => {
+      await press('Xóa');
+      await agree('Xóa đối tác NCC0001?', 'Xóa');
+    },
+    said: 'Đã xóa đối tác NCC0001',
+  },
+  {
+    name: 'Thêm tài khoản',
+    files: ['partner/components/add-partner-bank-account-dialog.tsx'],
+    route: PARTNER,
+    permissions: fin03Cells(EPermissionAction.Update),
+    send: async () => {
+      await press('Thêm tài khoản');
+      const dialog = within(await screen.findByRole('dialog', { name: 'Thêm tài khoản' }));
+      await userEvent.click(dialog.getByRole('combobox', { name: 'Ngân hàng' }));
+      await userEvent.click(await screen.findByRole('option', { name: /^Vietcombank/ }));
+      await userEvent.type(dialog.getByLabelText('Số tài khoản'), '0011004567890');
+      await userEvent.type(dialog.getByLabelText('Chủ tài khoản'), 'Giấy An Phát');
+      await userEvent.click(dialog.getByRole('button', { name: 'Lưu' }));
+    },
+    said: 'Đã thêm tài khoản Vietcombank, số cuối 7890',
+  },
+  {
+    name: 'Sửa tài khoản',
+    files: ['partner/components/edit-partner-bank-account-dialog.tsx'],
+    route: PARTNER,
+    permissions: fin03Cells(EPermissionAction.Update),
+    send: async () => {
+      await chooseInRow(/Vietcombank/, 'Sửa');
+      await agree('Sửa tài khoản', 'Lưu');
+    },
+    said: 'Đã lưu tài khoản Vietcombank, số cuối 7890',
+  },
+  {
+    name: 'Ngừng dùng tài khoản',
+    files: ['partner/use-partner-bank-account-change.ts'],
+    route: PARTNER,
+    permissions: fin03Cells(EPermissionAction.Update, EPermissionAction.Delete),
+    send: async () => chooseInRow(/Vietcombank/, 'Ngừng dùng'),
+    said: 'Đã ngừng dùng tài khoản Vietcombank, số cuối 7890',
+  },
+  {
+    name: 'Xóa tài khoản',
+    files: ['partner/components/delete-partner-bank-account-dialog.tsx'],
+    route: PARTNER,
+    permissions: fin03Cells(EPermissionAction.Update, EPermissionAction.Delete),
+    send: async () => {
+      await chooseInRow(/Vietcombank/, 'Xóa');
+      await agree('Xóa tài khoản Vietcombank, số cuối 7890?', 'Xóa');
+    },
+    said: 'Đã xóa tài khoản Vietcombank, số cuối 7890',
+  },
+  {
+    name: 'Sửa thiết lập theo pháp nhân',
+    files: ['partner/components/edit-partner-company-setting-dialog.tsx'],
+    route: PARTNER,
+    permissions: fin03Cells(EPermissionAction.Update),
+    send: async () => {
+      await press('Sửa thiết lập tại Hoàn Long');
+      await agree('Sửa thiết lập theo pháp nhân', 'Lưu');
+    },
+    said: 'Đã lưu thiết lập của NCC0001 tại Hoàn Long',
   },
 ];
 
