@@ -1,4 +1,4 @@
-import { deflateSync } from 'node:zlib';
+import { crc32, deflateRawSync, deflateSync } from 'node:zlib';
 import writeXlsxFile from 'write-excel-file/node';
 
 /**
@@ -108,6 +108,66 @@ export const HEIC_HEAD = Buffer.concat([Buffer.from([0, 0, 0, 24]), Buffer.from(
 /** One sheet of one cell, as Excel has written it since 2007. */
 export const composeXlsx = (): Promise<Buffer> =>
   writeXlsxFile([{ sheet: 'Sao kê', data: [[{ value: '331' }]] }]).toBuffer();
+
+/** What `[Content_Types].xml` says the part of the workbook is, by the end of the name. */
+const WORKBOOK_TYPES = {
+  xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml',
+  xlsm: 'application/vnd.ms-excel.sheet.macroEnabled.main+xml',
+  xltx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.template.main+xml',
+};
+
+/** A ZIP file of these parts, each deflated, or as it is with `isStored`. */
+const composeZip = (parts: ReadonlyMap<string, string>, isStored: boolean): Buffer => {
+  const heads: Buffer[] = [];
+  const table: Buffer[] = [];
+  let at = 0;
+  for (const [name, text] of parts) {
+    const bytes = Buffer.from(text);
+    const packed = isStored ? bytes : deflateRawSync(bytes);
+    // From "version needed" to the length of the name: the same in both places.
+    const facts = Buffer.alloc(24);
+    facts.writeUInt16LE(20, 0);
+    facts.writeUInt16LE(isStored ? 0 : 8, 4);
+    facts.writeUInt32LE(crc32(bytes), 10);
+    facts.writeUInt32LE(packed.length, 14);
+    facts.writeUInt32LE(bytes.length, 18);
+    facts.writeUInt16LE(name.length, 22);
+    const place = Buffer.alloc(16);
+    place.writeUInt32LE(at, 12);
+    const head = [Buffer.from('PK\x03\x04', 'latin1'), facts, Buffer.alloc(2), Buffer.from(name)];
+    heads.push(...head, packed);
+    table.push(Buffer.from('PK\x01\x02\x14\x00', 'latin1'), facts, place, Buffer.from(name));
+    at += Buffer.concat([...head, packed]).length;
+  }
+  const end = Buffer.alloc(22);
+  end.write('PK\x05\x06', 'latin1');
+  end.writeUInt16LE(parts.size, 8);
+  end.writeUInt16LE(parts.size, 10);
+  end.writeUInt32LE(Buffer.concat(table).length, 12);
+  end.writeUInt32LE(at, 16);
+  return Buffer.concat([...heads, ...table, end]);
+};
+
+/**
+ * A workbook of Excel since 2007 whose first part says that it is one of `type`, or says `types`
+ * instead. `others`: the names of parts it holds besides.
+ */
+export const composeWorkbookZip = (
+  type: keyof typeof WORKBOOK_TYPES,
+  {
+    others = [],
+    types = `<Types><Override PartName="/xl/workbook.xml" ContentType="${WORKBOOK_TYPES[type]}"/></Types>`,
+    isStored = false,
+  }: { others?: string[]; types?: string; isStored?: boolean } = {},
+): Buffer =>
+  composeZip(
+    new Map([
+      ['[Content_Types].xml', types],
+      ['xl/workbook.xml', '<workbook/>'],
+      ...others.map((name): [string, string] => [name, name]),
+    ]),
+    isStored,
+  );
 
 const COMPOUND_SECTOR_BYTES = 512;
 const COMPOUND_ENTRY_BYTES = 128;

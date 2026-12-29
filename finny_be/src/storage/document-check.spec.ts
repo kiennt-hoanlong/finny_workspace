@@ -3,6 +3,7 @@ import { EApiErrorCode } from '@finny/shared';
 import {
   BLANK_PDF,
   composeCompoundFile,
+  composeWorkbookZip,
   composeXlsx,
   HEIC_HEAD,
   OPEN_PASSWORD_PDF,
@@ -131,6 +132,10 @@ describe('findDocumentRefusal where a workbook is taken too (FIN-13 UC 4.13, "Tá
     return bytes;
   };
 
+  const stored = { isStored: true };
+  /** What an XLSX says of its workbook. */
+  const sheetTypes = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml';
+
   /** The records an XLS starts with: BOF, then `type`. */
   const recordsOf = (type: number): Buffer =>
     Buffer.concat([
@@ -145,8 +150,10 @@ describe('findDocumentRefusal where a workbook is taken too (FIN-13 UC 4.13, "Tá
     ['an XLSX', 'SAO-KE.XLSX', () => xlsx],
     ['an XLSX with a comment after it', 'sao-ke.xlsx', withComment],
     ['an XLSX of Excel on the web', 'sao-ke.xlsx', () => withPart('xl/workbook22.xml')],
+    ['an XLSX whose parts are not deflated', 'a.xlsx', () => composeWorkbookZip('xlsx', stored)],
     ['an XLS', 'sao-ke.xls', () => composeCompoundFile('Workbook', recordsOf(0xe1))],
     ['an XLS of Excel 5.0', 'sao-ke.xls', () => composeCompoundFile('Book')],
+    ['an XLS whose names are in capitals', 'sao-ke.xls', () => composeCompoundFile('WORKBOOK')],
   ])('takes %s', async (_case, name, bytes) => {
     expect(await refusalOf(name, bytes())).toBeNull();
   });
@@ -165,6 +172,18 @@ describe('findDocumentRefusal where a workbook is taken too (FIN-13 UC 4.13, "Tá
     ['a file of no bytes', 'a.xlsx', () => Buffer.alloc(0)],
     ['a table of a web page named XLS', 'a.xls', () => Buffer.from('<table>'.repeat(99))],
     ['a Word file named XLSX', 'a.xlsx', () => withPart('word/document.xml')],
+    ['an XLSM named XLSX', 'a.xlsx', () => composeWorkbookZip('xlsm')],
+    ['an XLTX named XLSX', 'a.xlsx', () => composeWorkbookZip('xltx')],
+    [
+      'an XLSX with macros in it',
+      'a.xlsx',
+      () => composeWorkbookZip('xlsx', { others: ['xl/vbaProject.bin'] }),
+    ],
+    [
+      'an XLSX that says what it is in too many words',
+      'a.xlsx',
+      () => composeWorkbookZip('xlsx', { types: `${' '.repeat(2 ** 21)}${sheetTypes}` }),
+    ],
     ['an XLSX cut short', 'a.xlsx', () => xlsx.subarray(0, -30)],
     ['an XLSX without its start', 'a.xlsx', () => xlsx.subarray(99)],
     [
@@ -182,6 +201,7 @@ describe('findDocumentRefusal where a workbook is taken too (FIN-13 UC 4.13, "Tá
     ],
     ['a Word file named XLS', 'a.xls', () => composeCompoundFile('WordDocument')],
     ['an XLS cut short', 'a.xls', () => xls.subarray(0, 1_000)],
+    ['an XLS without its last sheets', 'a.xls', () => xls.subarray(0, -700)],
     ['the first bytes of an XLS', 'a.xls', () => xls.subarray(0, 8)],
   ])('MSG-CHUNG-27: refuses %s', async (_case, name, bytes) => {
     expect(await refusalOf(name, bytes())).toBe(UploadFileInvalid);
