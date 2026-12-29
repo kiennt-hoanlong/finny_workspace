@@ -9,7 +9,6 @@ import {
   ISharedRecord,
   StaleRecordService,
 } from '../access-control/stale-record.service';
-import { describeChangeActor } from '../audit-log/change-actor';
 import { partnerMergedError } from './partner-errors';
 
 type TClient = Prisma.TransactionClient;
@@ -236,17 +235,14 @@ export class PartnerStaleService {
   }
 
   /** Who, the role they alone hold at the working company, when. */
-  private describeEditor(
+  private async describeEditor(
     tx: TClient,
     { id, name }: { id: string; name: string },
     at: Date,
     { companyId }: IAuditContext,
   ): Promise<string[]> {
-    return describeChangeActor(
-      { occurredAt: at, actorId: id, actorName: name, before: null },
-      at,
-      (actorId) =>
-        companyId ? this.permissions.findRolesAt(tx, actorId, companyId) : Promise.resolve([]),
-    );
+    const roles = companyId ? await this.permissions.findRolesAt(tx, id, companyId) : [];
+    const [role] = roles;
+    return [name, roles.length === 1 && role ? role : '', at.toISOString()];
   }
 }
