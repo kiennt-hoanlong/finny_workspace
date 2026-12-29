@@ -227,7 +227,7 @@ Câu 12, 13, 14 của story: chủ dự án chốt 2026-12-25, theo đề xuất
 - **Bản frontend cũ** (trang mở từ trước khi deploy) gửi `PATCH` không có `expected`: máy chủ vẫn lưu, không so, như trước TASK-1358. Lý do: từ chối thì người đang mở trang cũ không lưu được mà câu báo không giải thích được vì sao; khoảng thời gian này ngắn. Màn hình mới luôn gửi `expected`. Deploy máy chủ trước màn hình.
 - **Câu MSG-CHUNG-02 nêu vai trò Quản trị** (tên hiển thị hiện tại): chỉ vai trò này sửa được tên, mô tả vai trò (QT-32). Hàm dùng chung chỉ nêu vai trò khi người đó giữ đúng một vai trò tại pháp nhân đang làm việc nên không dùng phần vai trò của nó.
 - **Danh sách mục menu** gồm 14 mục menu trái, 8 tab Quản trị, 15 mục trang Danh mục, 2 mục menu tài khoản (kể cả "Đăng xuất"). Bỏ "Tổng hợp" vì app không còn. Tên các nhóm ở trang Danh mục và chữ "Quản trị" trên thanh tab là tiêu đề, không phải mục.
-- **Rời trang khi hộp Sửa có chữ chưa lưu** (mục 6 dòng 19 g): react-router chỉ có một blocker một lúc nên blocker của ma trận đọc `hasUnsavedChanges()`, nơi hộp Sửa cũng đăng ký. Ma trận có ô chưa lưu thì hỏi câu của ma trận, không thì hỏi MSG-CHUNG-37. Đường về màn hình đăng nhập không bị chặn: trước đây phiên hết hạn khi ma trận có ô chưa lưu thì câu hỏi rời trang giữ người dùng lại.
+- **Rời trang khi hộp Sửa có chữ chưa lưu** (mục 6 dòng 19 g): react-router chỉ có một blocker một lúc nên blocker của ma trận đọc `hasUnsavedChanges()`, nơi hộp Sửa cũng đăng ký. Ma trận và hộp Sửa cùng hỏi MSG-CHUNG-37 (finny-tai-lieu-ba/docs/r0-fin-01.md@d195d9e, UC 4.11 5a). Đường về màn hình đăng nhập không bị chặn: trước đây phiên hết hạn khi ma trận có ô chưa lưu thì câu hỏi rời trang giữ người dùng lại.
 
 ## Tên vai trò ở giao diện tiếng Anh (28/12/2026, PR #192)
 

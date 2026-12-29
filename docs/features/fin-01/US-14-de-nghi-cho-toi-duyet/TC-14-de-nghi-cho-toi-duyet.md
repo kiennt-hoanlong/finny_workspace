@@ -1,4 +1,4 @@
-Last run: 2026-12-29 (26 case của TASK-1334; case cũ chạy 2026-12-25)
+Last run: 2026-12-29 (26 case của TASK-1334; giữ dữ liệu đang nhập 29/12/2026: case mới ở bảng coverage cùng tên, chạy bằng test frontend, phần Chrome chưa chạy; case cũ chạy 2026-12-25)
 Last synced: 2026-12-29
 
 <!-- Mode: UI (Browser) -->
@@ -36,6 +36,13 @@ Case ghi "TASK-1334" thuộc change request ngày 2026-12-28 (issue #119), chạ
 | Nhánh biểu đồ (TASK-1334) | Biểu đồ 9 nhánh D3c (giữ nguyên, kiểm lại ở danh sách); FIN-03 4.10 nhánh 4f | 2/2 | H15, H13 |
 | Người xác nhận thay (TASK-1334) | Người xác nhận thay của hồ sơ ở pháp nhân ngừng hoạt động (QT-44.5 d), việc 11 của plan, đã quyết 2026-12-29: làm trong TASK-1334 | 2/2 | E30, E31 |
 | Ngoài phạm vi (TASK-1334) | Hộp xác nhận lương và nút Rút đề nghị giữ D3c (US-09 E61); tin nhắc đề nghị lương (TASK-1149); nhãn ở bộ lọc Pháp nhân | — | Theo out_of_scope (8) của story |
+
+Coverage của phần giữ dữ liệu đang nhập 29/12/2026 (C4 đọc lại lỗi, C5 Hủy và Esc, C6 rời trang, lệnh lưu trả lời muộn):
+
+| Kỹ thuật | Đối tượng | Đã phủ | Case |
+| --- | --- | --- | --- |
+| Rời biểu mẫu | Hủy, Esc, Back, Forward, menu, liên kết; đã nhập và chưa nhập; lưu xong rồi chuyển trang | 1/1 | E32 |
+| Đồng thời | Câu trả lời của lệnh lưu về sau khi hộp hoặc trang đã rời | 1/1 | E33 |
 
 | ID  | Nhánh | Điều kiện và thao tác | Kết quả mong đợi | Kết quả | Ảnh |
 | --- | ----- | --------------------- | ---------------- | ------- | --- |
@@ -87,6 +94,8 @@ Case ghi "TASK-1334" thuộc change request ngày 2026-12-28 (issue #119), chạ
 | E29 | Bảng 3.8 | TASK-1334. 51 đề nghị, trong đó dòng thứ 51 (mới nhất) của MDR đang ngừng hoạt động | Trang 2 có 1 dòng kèm nhãn; các số ghi 51 | PASS |  |
 | E30 | QT-44.5 d | TASK-1334 (việc 11, đã quyết 2026-12-29: làm trong TASK-1334). Đề nghị lương của hồ sơ ở MDR chốt Trưởng bộ phận nhân sự MDR; khóa tài khoản người đó; MDR ngừng hoạt động; Trưởng bộ phận nhân sự HL và Giám đốc Mindra mở danh sách | Dòng kèm nhãn nằm ở danh sách của Trưởng bộ phận nhân sự HL (công ty mẹ), không ở danh sách của Giám đốc Mindra; Trưởng bộ phận nhân sự HL mở được hộp xác nhận | PASS |  |
 | E31 | QT-44.5 d | TASK-1334 (việc 11, đã quyết 2026-12-29: làm trong TASK-1334). Sau E30, MDR hoạt động lại | Dòng vẫn ở danh sách của Trưởng bộ phận nhân sự HL, mất nhãn; người đó xác nhận được | PASS |  |
+| E32 | Mục 6 dòng 19 f, g (MSG-CHUNG-37); giữ dữ liệu đang nhập 29/12/2026 | Hộp duyệt: gõ lý do, "Không", Esc, Back. Kiểm: test frontend (`fin01-late-saves.test.tsx`) | Đóng hoặc rời ngay, không hỏi (UC 4.8 bước 3) | PASS | |
+| E33 | Mục 6 dòng 19 g, trả lời muộn; giữ dữ liệu đang nhập 29/12/2026 | Xác nhận đề nghị A chậm, đóng, mở B và gõ lý do, A trả lời. Kiểm: test frontend (`fin01-late-saves.test.tsx`) | Hộp B còn nguyên; trang báo A | PASS | |
 | R01 | Nguồn lỗi | API đổi mã trả 500, API lương trả 2 dòng | Hiện 2 dòng lương và một dòng báo chưa tải được yêu cầu đổi mã, kèm nút "Thử lại"; không có huy hiệu số; mục menu và nút tài khoản không kèm số | PASS | artifacts/R01-buoc-1-nguon-doi-ma-loi.png |
 | R02 | Nguồn lỗi | API đổi mã trả 500, API lương trả rỗng | Không hiện câu trống; hiện dòng báo và nút "Thử lại" như R01; không con số nào hiện | PASS | |
 | R03 | Nguồn lỗi | API lương trả 500, API đổi mã trả 3 dòng | Hiện 3 dòng đổi mã và dòng báo chưa tải được đề nghị đổi tài khoản nhận lương; không con số nào hiện | PASS | |

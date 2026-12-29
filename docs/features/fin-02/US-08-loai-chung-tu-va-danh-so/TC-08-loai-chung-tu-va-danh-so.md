@@ -1,5 +1,5 @@
-Last run: 2026-12-28 (chạy lại R51 với câu mất kết nối của PR #195). Trước đó: 2026-12-28 (biểu mẫu báo đủ lỗi 28/12/2026: case mới H53, E69, E70, E71, E72, E73, E74). Trước đó: 2026-12-28 (rà soát 28/12/2026: ô ngày không hợp lệ, case mới R60). Trước đó: 2026-12-28 (giữ dữ liệu đang nhập 28/12/2026: case mới H47, H48, H49, H50, H51, H52, E52, E53, E54, E55, E56, E57, E58, E59, E60, E61, E62, E63, E64, E65, E66, E67, E68, R58, R59). Trước đó: 2026-12-28 (sửa lỗi rà soát 28/12/2026: case mới H44, H45, H46, E41, E42, E43, E44, E45, E46, E47, E48, E49, E50, E51, R54, R55, R56, R57). Trước đó: 2026-12-28 (sửa lỗi lẻ 28/12/2026: case mới H42, E34, E35, E36, E37, E38, E39, R49, R50, H43, E40, R51, R52, R53). Trước đó: 2026-12-24 (TASK-1247 phần 2: case mới H40, H41, E32, E33; chạy lại H21, H30, H34, E23). Trước đó: 2026-12-23
-Last synced: 2026-12-28
+Last run: 2026-12-29 (giữ dữ liệu đang nhập 29/12/2026: case mới E75, chạy bằng test frontend). Trước đó: 2026-12-28 (chạy lại R51 với câu mất kết nối của PR #195). Trước đó: 2026-12-28 (biểu mẫu báo đủ lỗi 28/12/2026: case mới H53, E69, E70, E71, E72, E73, E74). Trước đó: 2026-12-28 (rà soát 28/12/2026: ô ngày không hợp lệ, case mới R60). Trước đó: 2026-12-28 (giữ dữ liệu đang nhập 28/12/2026: case mới H47, H48, H49, H50, H51, H52, E52, E53, E54, E55, E56, E57, E58, E59, E60, E61, E62, E63, E64, E65, E66, E67, E68, R58, R59). Trước đó: 2026-12-28 (sửa lỗi rà soát 28/12/2026: case mới H44, H45, H46, E41, E42, E43, E44, E45, E46, E47, E48, E49, E50, E51, R54, R55, R56, R57). Trước đó: 2026-12-28 (sửa lỗi lẻ 28/12/2026: case mới H42, E34, E35, E36, E37, E38, E39, R49, R50, H43, E40, R51, R52, R53). Trước đó: 2026-12-24 (TASK-1247 phần 2: case mới H40, H41, E32, E33; chạy lại H21, H30, H34, E23). Trước đó: 2026-12-23
+Last synced: 2026-12-29. Trước đó: 2026-12-28
 
 <!-- Mode: Mixed (Browser cho màn hình, Integration cho lệnh gửi thẳng, đồng thời và phần cấp số của FIN-13) -->
 <!-- Nguồn: finny-tai-lieu-ba docs/r0-fin-02.md 4.10, 4.17, QT-43 đến QT-46, QT-70 đến QT-76, QT-93, Bảng 3.1 dòng 25 (bản 61eeb22); sequences.md#19, #20 -->
@@ -52,7 +52,7 @@ Dữ liệu của R60 (rà soát 28/12/2026): Kế toán trưởng ở Hoàn Lon
 | Đồng thời | Back hai lần liên tiếp; lưu xong lúc hộp hỏi đang mở; đọc lại lỗi lúc đang lưu; bấm Hủy lúc đang lưu (giữ dữ liệu đang nhập 28/12/2026) | 4/4 | E62, E58, E63; US-01 E40, E44, E33; US-03 E113 |
 | Đồng thời | Máy chủ trả lời lệnh ghi sau khi người dùng đã rời biểu mẫu: lưu được, bị từ chối cần hỏi thêm; chuyển pháp nhân xong lúc hộp hỏi đang mở (giữ dữ liệu đang nhập 28/12/2026) | 3/3 | E64, E65, E66, E67 |
 | Phụ thuộc | Kiểm phiên khi điều hướng (SessionGate): Ở lại không gọi, Vẫn rời đi gọi một lần, trang lấy lại từ bộ nhớ vẫn được kiểm (giữ dữ liệu đang nhập 28/12/2026) | 3/3 | E52, E53; US-01 E41 |
-| Hồi quy | Màn có blocker riêng hoặc sổ đăng ký cũ: lựa chọn chính sách theo năm, Vai trò và quyền, Đổi mật khẩu, bút toán (giữ dữ liệu đang nhập 28/12/2026) | 4/4 | E59, E61; US-04 E58 |
+| Hồi quy | Màn có blocker riêng hoặc sổ đăng ký cũ: lựa chọn chính sách theo năm, Vai trò và quyền, Đổi mật khẩu, bút toán (giữ dữ liệu đang nhập 28/12/2026); bảng route của cả app (29/12/2026) | 5/5 | E59, E61, E75; US-04 E58 |
 | Bảng quyết định | Lệnh lưu bị từ chối vì lệch pháp nhân, chọn lại đúng pháp nhân (giữ dữ liệu đang nhập 28/12/2026) | 1/1 | E68 |
 | Rà soát 28/12/2026 | Ô Hiệu lực từ ngày, Ngày hiệu lực mới gõ ngày không có thật; phần chung ở US-02 | 1/1 | R60 |
 | Rà soát 28/12/2026 | Dữ liệu cũ sau thao tác: ô Loại chứng từ của bút toán sau khi ngừng dùng; nút ở Đánh số sau khi ghi sổ | 2/2 | H44, H45 |
@@ -241,6 +241,7 @@ Dữ liệu của R60 (rà soát 28/12/2026): Kế toán trưởng ở Hoàn Lon
 | E72 | V21, biên (biểu mẫu báo đủ lỗi 28/12/2026) | Tiền tố đang có số ký tự bằng giới hạn trừ 2, bôi đen 5 ký tự rồi dán 8 ký tự. Cách kiểm: Test (`use-paste-cut.test.tsx`) | Ô đầy đúng giới hạn và hiện câu (5 ký tự bị thay được trừ khi tính) | PASS |  |
 | E73 | V21 (biểu mẫu báo đủ lỗi 28/12/2026) | Độ dài phần số gợi ý: dán "12345". Cách kiểm: Test (`fin02-fields.test.tsx`) | Ô giữ "12", hiện câu NFR 8 nêu tên ô và 2 | PASS |  |
 | E74 | Lưu muộn (biểu mẫu báo đủ lỗi 28/12/2026) | Lưu muộn khi hộp mở sau là hộp xác nhận Ngừng dùng của dòng khác. Cách kiểm: Test (`fin02-late-saves.test.tsx`) | Hộp xác nhận còn mở, vẫn của đúng dòng đó | PASS |  |
+| E75 | Hồi quy (giữ dữ liệu đang nhập 29/12/2026) | Duyệt bảng route của app: đếm `LeaveGuard` ở trên từng trang. Lưu một biểu mẫu rồi mở trang khác (thêm người dùng rồi bấm Gán vai trò ở hộp kết quả, thêm pháp nhân, thêm nhân viên, đổi mật khẩu). Cách kiểm: Test (`fin02-leave.test.tsx`, `fin02-source.test.ts`) | Mỗi trang nằm dưới đúng một `LeaveGuard`, trừ trang đăng nhập, các trang FIN-03 và FIN-13; lưu xong tới đúng trang, không lần nào bị câu hỏi rời trang giữ lại | PASS |  |
 
 ## Ảnh chụp
 
