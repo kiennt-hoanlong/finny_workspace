@@ -131,7 +131,7 @@ Deploy: backend và frontend lên trong cùng một lượt. Giao diện mới g
 
 | Phần bị chạm | Vì sao | Case hoặc bộ đã chạy lại |
 | --- | --- | --- |
-| Gán, gỡ vai trò (US-08) | Ô Kế toán trưởng đọc vai trò tại pháp nhân | H40 |
+| Gán, gỡ vai trò (US-08) | Ô Kế toán trưởng đọc vai trò tại pháp nhân | H43 |
 | Phiên và thanh trên cùng (US-03) | Hoạt động lại từ trong pháp nhân thì đọc lại phiên | H42 |
 | Các route ghi khác khi pháp nhân ngừng hoạt động | Mở riêng một route trong guard chung | H18, R54 |
 | Kỳ kế toán (FIN-02) | Hộp ngừng hoạt động đọc trạng thái kỳ, không ghi | H41 |

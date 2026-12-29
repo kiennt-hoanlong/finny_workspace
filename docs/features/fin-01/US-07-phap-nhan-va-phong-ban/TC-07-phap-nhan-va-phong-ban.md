@@ -14,7 +14,7 @@ Coverage của phần rà soát 28/12/2026:
 | Rà soát 28/12/2026 | Ô lọc Đến ngày của lịch sử thay đổi gõ ngày không có thật; phần chung ở FIN-02 US-02 | 2/2 màn | E31 |
 | Đồng thời | Hai người cùng sửa một pháp nhân, một phòng ban | 2/2 biểu mẫu | E32, E33 |
 
-Coverage của 19 bug QC ngày 29/12/2026 (TASK-1436 đến TASK-1454: H40 đến H42, H60 đến H69, E40 đến E46, E60 đến E80, R50 đến R54, R60 đến R71). Nguồn: finny-tai-lieu-ba/docs/r0-fin-01.md@d195d9e0, UC 4.6, UC 4.7, Bảng 3.8.
+Coverage của 19 bug QC ngày 29/12/2026 (TASK-1436 đến TASK-1454: H41 đến H43, H60 đến H69, E40 đến E46, E60 đến E80, R50 đến R54, R60 đến R71). Nguồn: finny-tai-lieu-ba/docs/r0-fin-01.md@d195d9e0, UC 4.6, UC 4.7, Bảng 3.8.
 
 Đối chiếu từng câu, phần Pháp nhân (UC 4.6):
 
@@ -28,8 +28,8 @@ Coverage của 19 bug QC ngày 29/12/2026 (TASK-1436 đến TASK-1454: H40 đế
 | 4c | "Tỷ lệ từ 50 trở xuống: hiện "Tỷ lệ sở hữu chưa đủ để là công ty mẹ. Hãy nhập trên 50"" | R50, E40 |
 | 4c | chỉ nhận chữ số và một dấu phẩy khi gõ; dán có dấu chấm hoặc chữ thì như tỷ lệ sai | R08 |
 | Mục 6 dòng 8 | chỉ ô vừa đổi giá trị được kiểm lại | E40, E43 |
-| S1d | chỉ liệt kê người đang hoạt động và đang giữ vai trò Kế toán trưởng tại pháp nhân này | H40 |
-| S1d | Danh sách trống thì hiện "Chưa ai giữ vai trò Kế toán trưởng tại Mindra. ..." | H40 |
+| S1d | chỉ liệt kê người đang hoạt động và đang giữ vai trò Kế toán trưởng tại pháp nhân này | H43 |
+| S1d | Danh sách trống thì hiện "Chưa ai giữ vai trò Kế toán trưởng tại Mindra. ..." | H43 |
 | S1d | Người đang đứng tên mà bị khóa tài khoản vẫn hiện ở ô cho tới khi được thay | E15 |
 | S1b | Gửi thẳng người chưa giữ vai trò | R10 |
 | Bảng 4.6 dòng 5 | Địa chỉ tối đa 500 ký tự | E43, E44, R53 |
@@ -45,24 +45,24 @@ Coverage 30 nhóm, phần Pháp nhân:
 
 | Nhóm | Đối tượng | Đã phủ | Case |
 | --- | --- | --- | --- |
-| 1. Điểm vào | `POST`, `PATCH /companies`; form-options; deactivation-preview; reactivate; hai biểu mẫu, hai hộp hỏi | đủ | H15, H19, H40, H41, R51 |
+| 1. Điểm vào | `POST`, `PATCH /companies`; form-options; deactivation-preview; reactivate; hai biểu mẫu, hai hộp hỏi | đủ | H15, H19, H43, H41, R51 |
 | 2. Trường nhập | Mã (dấu cách, có dấu, ký tự lạ, trùng khác hoa thường); tỷ lệ (chữ, dấu chấm, âm, ba số thập phân, 0, 50, 50,01, 100, 100,01); địa chỉ 500, 501 | mọi vùng | R08, R50 đến R53, E43, E44, E11 |
 | 3. Quy tắc nhiều điều kiện | Tỷ lệ: đúng dạng × có công ty mẹ × trên 50 | 4/4 cột có nghĩa | R08, R50, E40 |
 | 4. Vòng đời | Ngừng hoạt động × (hoạt động lại, thêm, sửa, ngừng), từ trong và ngoài pháp nhân | đủ ô | H19, H42, R13, R54, H18 |
 | 5. Mốc thời gian | Kỳ kết thúc trước hôm nay theo giờ Việt Nam; kỳ chưa kết thúc | 2/2 | H41 |
 | 6. Trạng thái dùng chung | Hai mã khác hoa thường gửi cùng lúc | 1/1 | E41 |
 | 7. Phụ thuộc bên ngoài | Không có thay đổi | — | — |
-| 8. Danh sách | Người chọn làm Kế toán trưởng: trống, một người, người đang đứng tên | 3/3 | H40, E15, E16 |
+| 8. Danh sách | Người chọn làm Kế toán trưởng: trống, một người, người đang đứng tên | 3/3 | H43, E15, E16 |
 | 9. Phân quyền | Quản trị tại Hoàn Long, chỉ quản trị ở pháp nhân ngừng hoạt động | 2/2 | H42, R54 |
 | 10. Nhánh của biểu đồ | Không thêm nhánh | — | — |
 | 11. Câu chữ | Bảng trên | đủ | — |
 | 12. Điều hướng | Không đổi | — | H04 (có sẵn) |
 | 13. Bàn phím và tiêu điểm | Hai hộp hỏi: Enter, Esc, tiêu điểm mở ở "Không". Rời biểu mẫu thuộc nhánh fix/fin-01-giu-du-lieu-dang-nhap | 6/6 | E46 |
-| 14. Đổi khi trang đang mở | Người giữ vai trò bị khóa giữa hai lần mở biểu mẫu; pháp nhân đang làm việc hoạt động lại thì phiên đọc lại | 2/2 | H40, H42 |
+| 14. Đổi khi trang đang mở | Người giữ vai trò bị khóa giữa hai lần mở biểu mẫu; pháp nhân đang làm việc hoạt động lại thì phiên đọc lại | 2/2 | H43, H42 |
 | 15. Tương tác với phần khác | Bảng ảnh hưởng ở `plan.md` | — | — |
-| 16. Trạng thái của giao diện | Ô Kế toán trưởng khi không có ai | 1/1 | H40 |
+| 16. Trạng thái của giao diện | Ô Kế toán trưởng khi không có ai | 1/1 | H43 |
 | 17. Dữ liệu đang nhập dở | Ngoài phạm vi: nhánh fix/fin-01-giu-du-lieu-dang-nhap | — | — |
-| 18. Hiển thị và định dạng | Câu dài dưới ô; nhiều kỳ; tên khi không có tên viết tắt | 3/3 | E44, H41, H40 |
+| 18. Hiển thị và định dạng | Câu dài dưới ô; nhiều kỳ; tên khi không có tên viết tắt | 3/3 | E44, H41, H43 |
 | 19. Nhật ký | Bị từ chối vì quyền: có dòng; các lần từ chối của biểu mẫu: không đổi | — | R54, R23 |
 | 20. Kích thước màn hình | 1440, 768, 375 | 3/3 | Ứng dụng thật |
 | 21. Ngôn ngữ | Mọi câu mới có bản tiếng Anh | — | `i18n:check` |
@@ -72,7 +72,7 @@ Coverage 30 nhóm, phần Pháp nhân:
 | 25. Nhiều tab | Hai người cùng thêm | 1/1 | E41 |
 | 26. Bảo mật ở đầu vào | Gửi thẳng, bỏ qua ô nhập; `_` không là ký tự đại diện | đủ | R51 đến R54 |
 | 27. Tải lớn | Không có: vài chục pháp nhân | — | — |
-| 28. Khả năng tiếp cận | Câu của ô Kế toán trưởng gắn với ô; lỗi gắn với ô | 2/2 | H40, R51 |
+| 28. Khả năng tiếp cận | Câu của ô Kế toán trưởng gắn với ô; lỗi gắn với ô | 2/2 | H43, R51 |
 | 29. Trình duyệt | Chrome; trình duyệt khác ngoài phạm vi | 1/1 | Ứng dụng thật |
 | 30. Mạng chậm, mất mạng | Không đổi | — | — |
 
@@ -262,9 +262,9 @@ Coverage 30 nhóm, phần Phòng ban:
 | H38 | TASK-1432. Bảng 3.8, dòng Pháp nhân (đặc tả v0.5.0) | Danh sách Pháp nhân: gõ vào ô tìm một phần của mã, tên, mã số thuế; gõ không dấu, khác chữ hoa thường, có dấu cách hai đầu; tìm cùng lúc với lọc Trạng thái, lọc Thiếu tệp. Kiểm: e2e, test frontend | Hiện đúng các pháp nhân khớp một trong ba trường và khớp bộ lọc; số lượng đếm theo kết quả; xóa ô tìm thì hiện lại đủ | PASS |
 | H39 | TASK-1432. Bảng 3.8 | Gõ chữ không khớp pháp nhân nào; gõ `%`, `_`. Kiểm: e2e, test frontend | Thay bảng bằng câu "Không có dòng nào khớp điều kiện tìm, lọc", như danh sách Người dùng và Nhân viên; `%`, `_` được hiểu là chữ thường | PASS |
 | R42 | TASK-1432 | Tìm 255 ký tự; gọi API với 256 ký tự; mở địa chỉ có `q` dài 300 ký tự. Kiểm: e2e, test frontend | 255: chạy. 256: 400. Địa chỉ quá dài: màn hình cắt còn 255 rồi tìm, không báo lỗi | PASS |
-| H40 | TASK-1439. S1d | X chưa có ai giữ vai trò Kế toán trưởng: mở hộp Sửa của X. Gán vai trò đó tại X cho một người, vai trò Kế toán cho người khác; mở lại. Khóa tài khoản người thứ nhất; mở lại. Kiểm: e2e, test frontend | Lần đầu ô khóa lại, dưới ô có câu "Chưa ai giữ vai trò Kế toán trưởng tại <tên>. Hãy gán vai trò ở trang chi tiết người dùng trước"; lần hai chỉ có người thứ nhất; lần ba trống. Ô của MDR vẫn chỉ có Kế toán trưởng của MDR | PASS |
 | H41 | TASK-1446. Ngừng hoạt động, bước 1 | X có bốn kỳ: ba kỳ đã kết thúc (một kỳ đã khóa), một kỳ chưa kết thúc; mở hộp Ngừng hoạt động. Kiểm: e2e (danh sách kỳ), test frontend (câu) | Hộp nêu thêm "<tên> còn 2 kỳ kế toán chưa khóa (<tháng>/<năm>, <tháng>/<năm>). Hãy hỏi kế toán trưởng trước khi ngừng hoạt động"; kỳ đã khóa và kỳ chưa kết thúc không có. Không còn kỳ nào thì không có câu này | PASS |
 | H42 | TASK-1445. QT-16.2 a, QT-32 b | Người giữ vai trò Quản trị tại Hoàn Long đang làm việc ở chính X đang ngừng hoạt động; mở chi tiết X, bấm Hoạt động lại. Kiểm: e2e, test frontend | Trang chi tiết X chỉ có nút Hoạt động lại; bấm thì X hoạt động lại, phiên được đọc lại nên ghi được ngay ở X | PASS |
+| H43 | TASK-1439. S1d | X chưa có ai giữ vai trò Kế toán trưởng: mở hộp Sửa của X. Gán vai trò đó tại X cho một người, vai trò Kế toán cho người khác; mở lại. Khóa tài khoản người thứ nhất; mở lại. Kiểm: e2e, test frontend | Lần đầu ô khóa lại, dưới ô có câu "Chưa ai giữ vai trò Kế toán trưởng tại <tên>. Hãy gán vai trò ở trang chi tiết người dùng trước"; lần hai chỉ có người thứ nhất; lần ba trống. Ô của MDR vẫn chỉ có Kế toán trưởng của MDR | PASS |
 | E40 | TASK-1437, TASK-1438. 4c; mục 6 dòng 8 | X đã lưu với tỷ lệ 50,00 từ trước; sửa địa chỉ; rồi sửa tỷ lệ thành 49 (gọi API: 40). Kiểm: e2e, test frontend | Lần đầu lưu được, tỷ lệ giữ 50,00; lần sau bị từ chối với câu của R50 | PASS |
 | E41 | TASK-1444. QT-12 a | Hai yêu cầu thêm pháp nhân mã "Twin" và "TWIN" gửi cùng lúc. Kiểm: e2e | Chỉ một pháp nhân được tạo; yêu cầu kia nhận câu mã đã có | PASS |
 | E42 | TASK-1444, dữ liệu cũ | Đã có sẵn hai pháp nhân mã "TW" và "tw"; sửa từng pháp nhân; thêm pháp nhân mã "Tw". Kiểm: e2e | Hai lần sửa lưu được; lần thêm bị từ chối. Không có migration nên dữ liệu trùng không làm hỏng lần deploy | PASS |
@@ -332,7 +332,7 @@ TASK-1358, chạy 2026-12-25:
 
 ## Ghi chú kết quả
 
-TASK-1436 đến TASK-1454, chạy 2026-12-29: mọi case mới PASS. Kiểm bằng unit test, e2e với cơ sở dữ liệu thật, test frontend; các màn chính đã xem trên ứng dụng thật. TASK-1436 và TASK-1443: ứng dụng đã đúng đặc tả, không sửa. TASK-1453 và TASK-1454: đã được PR #223 và #240 sửa, chỉ thêm test. Ảnh: `artifacts/H40-buoc-1-chua-ai-giu-vai-tro.png`, `artifacts/H41-buoc-1-con-ky-chua-khoa.png`, `artifacts/H42-buoc-1-chi-con-nut-hoat-dong-lai.png`, `artifacts/E44-buoc-1-dan-qua-dai.png`, `artifacts/H61-buoc-1-hop-hoi.png`, `artifacts/H64-buoc-1-phong-ngung-dung.png`, `artifacts/H69-buoc-1-loc-ngung-dung.png`, `artifacts/H69-kich-thuoc-375.png`, `artifacts/R62-buoc-1-con-nguoi-va-truong-phong.png`.
+TASK-1436 đến TASK-1454, chạy 2026-12-29: mọi case mới PASS. Kiểm bằng unit test, e2e với cơ sở dữ liệu thật, test frontend; các màn chính đã xem trên ứng dụng thật. TASK-1436 và TASK-1443: ứng dụng đã đúng đặc tả, không sửa. TASK-1453 và TASK-1454: đã được PR #223 và #240 sửa, chỉ thêm test. Ảnh: `artifacts/H43-buoc-1-chua-ai-giu-vai-tro.png`, `artifacts/H41-buoc-1-con-ky-chua-khoa.png`, `artifacts/H42-buoc-1-chi-con-nut-hoat-dong-lai.png`, `artifacts/E44-buoc-1-dan-qua-dai.png`, `artifacts/H61-buoc-1-hop-hoi.png`, `artifacts/H64-buoc-1-phong-ngung-dung.png`, `artifacts/H69-buoc-1-loc-ngung-dung.png`, `artifacts/H69-kich-thuoc-375.png`, `artifacts/R62-buoc-1-con-nguoi-va-truong-phong.png`.
 
 Phần Phòng ban, TASK-1448 đến TASK-1454, chạy 2026-12-29: các case mã từ H60, E60, R60, đều PASS bằng e2e với cơ sở dữ liệu thật và test frontend; các luồng chính đã xem trên ứng dụng thật. R68 đến R70 (TASK-1453, TASK-1454) đã đúng từ trước khi sửa, chỉ thêm test.
 

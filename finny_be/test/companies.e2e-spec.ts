@@ -975,7 +975,7 @@ describe('FIN-01 UC 4.6: companies', () => {
       expect(reply.status).toBe(200);
     });
 
-    it('H40 offers as chief accountant only who holds that role at the company and is active, nobody when there is none (S1d)', async () => {
+    it('H43 offers as chief accountant only who holds that role at the company and is active, nobody when there is none (S1d)', async () => {
       const chiefsOf = async (id: string) =>
         companyEditOptionsSchema
           .parse((await app.api.get(`/companies/${id}/form-options`, { token: qt.token })).data)

@@ -214,7 +214,7 @@ describe('the form of a company', () => {
       ['Mindra', 'Mindra'],
       [null, 'Công ty TNHH Mindra'],
     ])(
-      'says nobody holds the role when there is no one to choose, short name %s (H40, S1d)',
+      'says nobody holds the role when there is no one to choose, short name %s (H43, S1d)',
       async (shortName, named) => {
         const bodies = open({ shortName, chiefAccountant: null }, { chiefAccountants: [] });
 
