@@ -14,7 +14,7 @@
 | 10 | Nhắc gộp bên MISA và dấu lệch danh tính (`2e0243a`, PR #40): tin nhắc MISA kèm đường dẫn tới đề xuất, người nhận theo FIN-04 QT-44; thông báo kiểm soát có dấu lệch danh tính; tin đổi mã bị từ chối bỏ qua người gửi đã bị khóa | H12, E13 đến E16 | `partner-misa-reminders.service.ts`, `partner-control-notices.service.ts`, `partner-code-change-notices.service.ts`, `finny_be/src/modules/notifications/*` |
 | 11 | Tài khoản ở "Ngân hàng nước ngoài" (`e350884`, PR #40): gộp chuyển cả tên ngân hàng gõ tay; thông báo kiểm soát ghi tên đó | H13, H14 | `partner-merge-suggestions.service.ts`, `partner-merge.rules.ts`, `partner-control-notices.service.ts` |
 | 12 | Test bổ sung (`b85285b`): dòng nhật ký của lần từ chối gộp; trang so sánh che số của cá nhân | E12, H15 | `finny_be/test/partner-merge-suggestions.e2e-spec.ts`, `partner-masking.e2e-spec.ts` |
-| 13 | Theo đặc tả v0.4.0 (TASK-1298): máy chủ so mã xác nhận không phân biệt hoa thường; dòng nhắc bút toán đã ghi sổ, câu 1d, hai câu của danh sách trống; bấm lại "Thêm đề xuất" sau khi mất trả lời; người rời trang khi đang gộp vẫn nghe kết quả | R04, H11, E06, E17 đến E19 | `partner-merge.rules.ts`, `finny_fe/src/features/partner/format.ts` (`formatPartnerMergeOutcome`), `use-partner-merge-suggest-creation.ts`, `use-partner-merge-decision.ts`, `partner.json` của mọi ngôn ngữ |
+| 13 | Theo đặc tả v0.4.0 (TASK-1298): máy chủ so mã xác nhận không phân biệt hoa thường; dòng nhắc bút toán đã ghi sổ, câu 1d, hai câu của danh sách trống; bấm lại "Thêm đề xuất" sau khi mất trả lời; người rời trang khi đang gộp vẫn nghe kết quả; lỗi hiện ngay, gộp xong mà mất trả lời thì vẫn ra kết quả | R04, R11, R14, H11, E06, E17 đến E20 | `partner-merge.rules.ts`, `finny_fe/src/features/partner/format.ts` (`formatPartnerMergeOutcome`, `getPartnerMergeErrorText`), `use-partner-merge-suggest-creation.ts`, `use-partner-merge-decision.ts`, `partner.json` của mọi ngôn ngữ |
 
 ## Quyết định kỹ thuật
 
@@ -34,7 +34,9 @@
 - **Nhật ký ghi cả lần từ chối gộp, không ghi lúc tạo đề xuất, chỉ ghi trường đổi (Q25)**.
 - **Trang so sánh che số của đối tác cá nhân (Q26)**.
 - **Báo cáo ngoại lệ hằng tháng thuộc FIN-21**: FIN-03 chỉ ghi nhật ký để báo cáo đọc (mục A của plan FIN-03).
-- **Câu 1d hiện cả với chính người đã đề xuất (TASK-1298)**: đề xuất lại một cặp mình đã đề xuất là một lần bấm mới, đặc tả nói rõ câu cho trường hợp này. Chỉ lần bấm lại sau khi lần trước không có câu trả lời (mất mạng, hết thời gian chờ) mới được coi là cùng một lần theo FIN-01 mục 6 dòng 7.
+- **Câu 1d hiện cả với chính người đã đề xuất (TASK-1298)**: đề xuất lại một cặp mình đã đề xuất là một lần bấm mới, đặc tả nói rõ câu cho trường hợp này. Chỉ lần bấm lại trong cùng hộp, sau khi lần trước mất trả lời hoặc gặp lỗi hệ thống (5xx), mới được coi là cùng một lần theo FIN-01 mục 6 dòng 7. Hộp nhớ lần bấm đầu của từng đối tác thứ hai. Đề xuất phải do chính người đó tạo, không sớm hơn lần bấm đầu quá 60 giây: đồng hồ của máy người dùng có thể nhanh hơn đồng hồ máy chủ.
+- **Lỗi hiện ngay, không chờ đọc lại dữ liệu (TASK-1298)**: đọc lại có thể lâu hoặc hỏng, nên lúc đầu màn hình chỉ nói điều đã chắc. Lỗi hệ thống thì hiện câu chung kèm mã tra cứu. Máy chủ báo sai mã (3c) hay thiếu nội dung xác minh (3b), là hai điều thẻ "Xác nhận" đã kiểm trước khi gửi, thì cặp đó đã đổi từ khi trang đọc: hiện "Dữ liệu đã được người khác thay đổi. Hãy tải lại trang". Đọc lại xong mới đổi sang câu riêng: "Gộp không thành công, dữ liệu chưa thay đổi. Hãy thử lại" khi đề xuất vẫn chờ (4a), mã mới cần gõ (3c), ô "Nội dung xác minh" (3b). Chỉ tính lần đọc từ lúc lệnh hỏng trở đi.
+- **Đọc lại thấy chính mình đã gộp thì coi như gộp xong (TASK-1298, FIN-01 mục 6 dòng 7)**: trang hiện kết quả kèm lời nhắc MISA, câu lỗi mất. Người khác đã gộp thì chỉ hiện kết quả: lời nhắc trên màn hình dành cho người gộp.
 
 ## Để lại cho story sau
 
@@ -42,6 +44,7 @@
 - Test thêm ngày 2026-12-11 (`364d919`): thêm đối tác mang mã của đối tác đã gộp (R13); thông báo kiểm soát có tài khoản ở ngân hàng nước ngoài (H14); lỗi giữa chừng lúc gộp ở máy chủ (R11).
 - Hợp đồng, đơn hàng, liên kết với hệ thống ngoài (QT-20): Finny chưa có.
 - Chuyển tệp đính kèm của đối tác bị gộp (4.9 bước 4, QT-13.3 a): đối tác chưa có phần Tệp đính kèm. Khi có thì làm trong `confirm` của `partner-merge-suggestions.service.ts`, cùng giao dịch với lần gộp.
+- Danh sách đề xuất gộp (4.1 bước 7): ô tìm theo mã hoặc tên của một trong hai đối tác, mới nhất ở trên khi lọc trạng thái khác Chờ xác nhận, tên trạng thái "Đã xác nhận" thay "Đã gộp".
 - Phần Lịch sử gộp ở trang chi tiết (4.3 bước 6) và việc mở phần đó sau khi gộp (4.9 bước 7). Bản ghi đã có: đề xuất Đã gộp giữ `decidedAt`, `keptPartnerId`, số chứng từ đã chuyển và bản chụp dữ liệu.
 - Lấy lại mã của đối tác đã gộp vào nó qua yêu cầu đổi mã (Q19).
 - Tài khoản ngân hàng của đối tác đã gộp vẫn hiện Đang dùng trên trang của nó (Q17, đang để nguyên).
