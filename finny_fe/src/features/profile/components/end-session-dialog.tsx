@@ -37,7 +37,7 @@ export const EndSessionDialog = ({
           {t('sessions.cancel')}
         </Button>
         <Button disabled={isPending} onClick={onConfirm}>
-          {isPending ? t('sessions.ending') : t('sessions.end')}
+          {isPending ? t('sessions.ending') : t('sessions.submit')}
         </Button>
       </DialogFooter>
     </Dialog>

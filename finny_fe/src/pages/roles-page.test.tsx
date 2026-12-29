@@ -9,6 +9,7 @@ import {
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { delay, http, HttpResponse } from 'msw';
+import { Route, Routes } from 'react-router';
 
 import {
   composeRoleMatrixFixture,
@@ -19,11 +20,21 @@ import {
   sessionUserFixture,
 } from '@/test-utils';
 
+import { LeaveGuard } from './leave-guard';
 import { RolesPage } from './roles-page';
 
 import type { IRoleMatrixPreview, ISaveRoleMatrixInput } from '@finny/shared';
 
 const VIEWER = [composePermissionCode(EAuditModule.Fin01, EPermissionAction.View)];
+
+/** The page under the question of the app about unsaved input, as the router places it. */
+const GuardedRolesPage = () => (
+  <Routes>
+    <Route element={<LeaveGuard />}>
+      <Route element={<RolesPage />} path="*" />
+    </Route>
+  </Routes>
+);
 
 const renderPage = async (canEdit = true) => {
   server.use(
@@ -32,7 +43,7 @@ const renderPage = async (canEdit = true) => {
     ),
     http.get('*/api/backend/roles', () => HttpResponse.json({ ...roleMatrixPageFixture, canEdit })),
   );
-  const view = renderWithProviders(<RolesPage />, { locale: 'vi', route: '/system/roles' });
+  const view = renderWithProviders(<GuardedRolesPage />, { locale: 'vi', route: '/system/roles' });
   await screen.findByRole('heading', { level: 1, name: 'Vai trò và quyền' });
   return view;
 };
@@ -208,6 +219,7 @@ describe('RolesPage', () => {
     const grid = await selectRole('Quản lý');
     await userEvent.click(cellBox(grid, 'Tạo', 'Danh bạ đối tác'));
     await userEvent.click(screen.getByRole('button', { name: 'Hủy' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Vẫn rời đi' }));
     expect(cellBox(grid, 'Tạo', 'Danh bạ đối tác')).not.toBeChecked();
     expect(screen.queryByText(/ô chưa lưu/)).not.toBeInTheDocument();
   });
@@ -226,15 +238,14 @@ describe('RolesPage', () => {
     void router.navigate('/system/access-review');
 
     const dialog = within(
-      await screen.findByRole('dialog', { name: 'Thay đổi chưa lưu sẽ mất. Vẫn rời đi?' }),
+      await screen.findByRole('dialog', { name: 'Dữ liệu chưa lưu sẽ mất. Vẫn rời đi?' }),
     );
-    expect(dialog.getByText('Có 1 ô quyền của vai trò Kế toán chưa lưu.')).toBeInTheDocument();
     await userEvent.click(dialog.getByRole('button', { name: 'Ở lại' }));
     expect(router.state.location.pathname).toBe('/system/roles');
     expect(cellBox(grid, 'Tạo', 'Kết nối hệ thống')).toBeChecked();
 
     void router.navigate('/system/access-review');
-    await userEvent.click(await screen.findByRole('button', { name: 'Rời trang' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Vẫn rời đi' }));
     await waitFor(() => expect(router.state.location.pathname).toBe('/system/access-review'));
   });
 
@@ -267,17 +278,15 @@ describe('RolesPage', () => {
       await waitFor(() => expect(router.state.location.pathname).toBe('/system/access-review'));
     });
 
-    it('asks the question of the matrix when cells are not saved either', async () => {
+    it('asks once when cells are not saved either (E87)', async () => {
       const { router } = await renderPage();
       const grid = await selectRole('Kế toán');
       await userEvent.click(cellBox(grid, 'Tạo', 'Kết nối hệ thống'));
       const box = await typeName();
       void router.navigate('/system/access-review');
 
-      expect(
-        await screen.findByText('Có 1 ô quyền của vai trò Kế toán chưa lưu.'),
-      ).toBeInTheDocument();
-      expect(screen.queryByText(QUESTION)).not.toBeInTheDocument();
+      // `getByText` refuses two of them.
+      expect(await screen.findByText(QUESTION)).toBeInTheDocument();
       await userEvent.click(screen.getByRole('button', { name: 'Ở lại' }));
       expect(box).toHaveValue('Kế toán viên');
       expect(cellBox(grid, 'Tạo', 'Kết nối hệ thống')).toBeChecked();
@@ -299,7 +308,7 @@ describe('RolesPage', () => {
     const list = screen.getByRole('navigation', { name: 'Vai trò' });
     await userEvent.click(within(list).getByRole('button', { name: 'Quản lý' }));
 
-    await userEvent.click(await screen.findByRole('button', { name: 'Rời trang' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Vẫn rời đi' }));
     expect(await screen.findByRole('table', { name: 'Quản lý' })).toBeInTheDocument();
   });
 
@@ -439,6 +448,7 @@ describe('RolesPage', () => {
       await waitForReads(matrix, reads + 1);
 
       await userEvent.click(screen.getByRole('button', { name: 'Hủy' }));
+      await userEvent.click(await screen.findByRole('button', { name: 'Vẫn rời đi' }));
       await switchCell();
       await saveMatrix();
 

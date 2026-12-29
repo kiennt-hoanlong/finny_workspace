@@ -1,6 +1,6 @@
 import { EApiErrorCode, ESessionDevice } from '@finny/shared';
 
-import { formatVnDateTime, getErrorTextKey, isApiError } from '@/lib';
+import { formatVnDateTime, getErrorTextKey, isApiError, isSaveLost } from '@/lib';
 
 import type { IMyProfile, IProfileSession, IUpdateMyProfileInput } from '@finny/shared';
 
@@ -51,8 +51,12 @@ const PROFILE_ERROR_BY_CODE: Partial<Record<EApiErrorCode, TProfileErrorKey>> = 
   [EApiErrorCode.CannotEndCurrentSession]: 'profile:sessions.cannotEndCurrent',
 };
 
-/** What to say about a refused save or a session that could not be ended, with its namespace. */
+/** What to say about a refused step of the profile, with its namespace. */
 export const getProfileErrorTextKey = (error: unknown): string => {
   const key = isApiError(error) ? PROFILE_ERROR_BY_CODE[error.code] : undefined;
   return key ?? `common:${getErrorTextKey(error)}`;
 };
+
+/** The same for "Lưu", which says of a lost connection that nothing was saved (MSG-CHUNG-34). */
+export const getProfileSaveErrorTextKey = (error: unknown): string =>
+  isSaveLost(error) ? 'common:error.notSaved' : getProfileErrorTextKey(error);

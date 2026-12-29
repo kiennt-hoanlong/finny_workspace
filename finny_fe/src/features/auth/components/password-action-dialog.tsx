@@ -3,7 +3,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm, useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 
-import { formatClockTime } from '@/lib';
+import { formatClockTime, isSaveLost } from '@/lib';
 import {
   Button,
   Callout,
@@ -37,9 +37,12 @@ const HINT_ID = 'own-password-hint';
 export const PasswordConfirmationError = ({
   error,
   attemptedAt,
+  isForm = false,
 }: {
   error: unknown;
   attemptedAt: number;
+  /** Under a "Lưu": a lost connection says that nothing was saved (MSG-CHUNG-34). */
+  isForm?: boolean;
 }) => {
   const { t, i18n } = useTranslation('common');
   const { key, lockedUntil, failedAttempts } = getPasswordConfirmationErrorText(error, attemptedAt);
@@ -47,8 +50,11 @@ export const PasswordConfirmationError = ({
   return (
     <Callout
       className={styles.wrap}
-      title={t(key, { time, attempts: failedAttempts })}
       tone="destructive"
+      title={t(isForm && isSaveLost(error) ? 'error.notSaved' : key, {
+        time,
+        attempts: failedAttempts,
+      })}
     />
   );
 };

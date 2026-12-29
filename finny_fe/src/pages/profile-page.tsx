@@ -35,7 +35,10 @@ export const ProfilePage = () => {
         )}
       />
       {mayChangePassword && passwordChange.isOpen ? (
-        <ChangePasswordDialog onClose={passwordChange.close} />
+        <ChangePasswordDialog
+          onClose={passwordChange.close}
+          onTypedChange={passwordChange.setIsTyped}
+        />
       ) : null}
     </section>
   );

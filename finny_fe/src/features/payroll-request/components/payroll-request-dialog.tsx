@@ -3,8 +3,10 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm, useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 
+import { LeaveFormQuestion } from '@/features/approval';
 import { ConfirmPasswordDialog } from '@/features/auth';
 import { getLostFile, getUploadRefusal } from '@/features/stored-file';
+import { useFormLeave } from '@/lib';
 import {
   Button,
   Callout,
@@ -54,13 +56,15 @@ export const PayrollRequestDialog = ({
   onSent,
 }: IPayrollRequestDialogProps) => {
   const { t, i18n } = useTranslation('payrollRequest');
-  const refusal = usePayrollRefusalText(block.companyName);
+  const refusal = usePayrollRefusalText(block.companyName, { isForm: true });
   const send = usePayrollRequestSend({ employeeId: block.employeeId, kind, onSent });
   const form = useForm<TPayrollRequestFormValues>({
     resolver: zodResolver(composePayrollRequestFormSchema(kind)),
     defaultValues: EMPTY,
   });
   const document = useWatch({ control: form.control, name: 'document' });
+  // A file alone is input too. "Sửa lại" goes back to the form: it leaves nothing.
+  const leaving = useFormLeave({ isDirty: form.formState.isDirty || document !== null, onClose });
 
   // A sentence about the file sent is about that file only: another one picked starts clean.
   const isAboutHeldFile = document !== null && document === send.sentDocument;
@@ -85,14 +89,20 @@ export const PayrollRequestDialog = ({
         )
       : null;
   const warning = send.warning ? composeWarningText(send.warning) : null;
+  // The warning is a choice of its own: its way back, Esc included, is "Sửa lại" (dòng 19 f).
+  const goBack = warning ? send.fixAgain : leaving.requestClose;
   const isSaidElsewhere =
     Object.keys(refused).length > 0 || getUploadRefusal(send.failure) !== null;
   const refusalText = isSaidElsewhere ? null : refusal(send.failure);
   const fields = { form, errorOf };
+  /** Beside the words of the button pressed, which stay (dòng 17). */
+  const waitingSign = send.isPending ? (
+    <span aria-hidden="true" className={styles.waiting} />
+  ) : null;
 
   return (
     <>
-      <Dialog open className={styles.dialog} onOpenChange={onClose}>
+      <Dialog open className={styles.dialog} onOpenChange={goBack}>
         <form noValidate className={styles.dialogForm} onSubmit={form.handleSubmit(send.start)}>
           <DialogHeader>
             <DialogTitle>{t('dialog.title', { kind: t(`kindWord.${kind}`) })}</DialogTitle>
@@ -112,19 +122,22 @@ export const PayrollRequestDialog = ({
             {refusalText ? <Callout title={refusalText} tone="destructive" /> : null}
           </div>
           <DialogFooter className={styles.dialogFooter}>
-            <Button onClick={warning ? send.fixAgain : onClose} type="button" variant="outline">
+            <Button onClick={goBack} type="button" variant="outline">
               {warning ? t('action.fixAgain') : t('action.cancel')}
             </Button>
-            {warning ? (
+            {warning || send.isSendingAnyway ? (
               <Button
+                aria-busy={send.isPending}
                 disabled={send.isPending}
                 onClick={form.handleSubmit(send.sendAnyway)}
                 type="button"
               >
+                {waitingSign}
                 {t('action.sendAnyway')}
               </Button>
             ) : (
-              <Button disabled={send.isPending} type="submit">
+              <Button aria-busy={send.isPending} disabled={send.isPending} type="submit">
+                {waitingSign}
                 {t('action.send')}
               </Button>
             )}
@@ -132,6 +145,7 @@ export const PayrollRequestDialog = ({
         </form>
       </Dialog>
       <ConfirmPasswordDialog {...send.passwordDialog} />
+      <LeaveFormQuestion {...leaving.question} />
     </>
   );
 };

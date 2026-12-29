@@ -1,9 +1,12 @@
 import { useState } from 'react';
 
+import { EApiErrorCode } from '@finny/shared';
 import { useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 
+import { LeaveFormQuestion, ReadGateDialog } from '@/features/approval';
 import { getCompanyShortName, useSessionQuery } from '@/features/auth';
+import { getErrorTextKey, hasErrorCode, useFormLeave, useKeptRead } from '@/lib';
 import {
   Button,
   Callout,
@@ -12,7 +15,6 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-  Skeleton,
 } from '@mindra-ui';
 
 import { toUpdateDepartmentInput } from '../format';
@@ -46,7 +48,10 @@ interface IEditDepartmentFormProps extends Omit<IEditDepartmentDialogProps, 'isO
   removedText: string | undefined;
 }
 
-/** Lives only while the dialog is open, and what was typed with it. */
+/**
+ * Lives only while the dialog is open, and what was typed with it: "Hủy", Esc and another page ask
+ * before it is lost (mục 6 dòng 19 g).
+ */
 const EditDepartmentForm = ({
   department,
   options,
@@ -61,6 +66,7 @@ const EditDepartmentForm = ({
   // department has been saved since.
   const [opened] = useState(department);
   const form = useDepartmentForm(opened);
+  const leaving = useFormLeave({ isDirty: form.formState.isDirty, onClose });
   const { mutate, isPending, error } = useUpdateDepartmentMutation();
   const { showSaved } = useDepartmentToast();
   const head = useWatch({ control: form.control, name: 'headEmployeeId' });
@@ -82,61 +88,70 @@ const EditDepartmentForm = ({
     );
 
   return (
-    <form noValidate className={styles.dialogForm} onSubmit={form.handleSubmit(handleSave)}>
-      <DialogHeader>
-        <DialogTitle>{t('form.editTitle', { code: department.code })}</DialogTitle>
-        <DialogDescription className={styles.wrapText}>
-          {t('form.editDescription', { name: department.name, company })}
-        </DialogDescription>
-      </DialogHeader>
-      {refusedText ? (
-        <Callout className={styles.wrapText} title={refusedText} tone="destructive" />
-      ) : null}
-      <DepartmentFormFields
-        isCodeLocked
-        companyLabel={company}
-        department={opened}
-        errorText={refusals.errorText}
-        form={form}
-        headNote={<HeadNotManagerNote headEmployeeId={head} options={options} />}
-        options={options}
-      />
-      <DialogFooter className={styles.dialogFooter}>
-        <Button onClick={onClose} type="button" variant="outline">
-          {t('form.cancel')}
-        </Button>
-        <Button disabled={isPending} type="submit">
-          {t('form.save')}
-        </Button>
-      </DialogFooter>
-    </form>
+    <Dialog open className={styles.dialog} onOpenChange={leaving.requestClose}>
+      <form noValidate className={styles.dialogForm} onSubmit={form.handleSubmit(handleSave)}>
+        <DialogHeader>
+          <DialogTitle>{t('form.editTitle', { code: department.code })}</DialogTitle>
+          <DialogDescription className={styles.wrapText}>
+            {t('form.editDescription', { name: department.name, company })}
+          </DialogDescription>
+        </DialogHeader>
+        {refusedText ? (
+          <Callout className={styles.wrapText} title={refusedText} tone="destructive" />
+        ) : null}
+        <DepartmentFormFields
+          isCodeLocked
+          companyLabel={company}
+          department={opened}
+          errorText={refusals.errorText}
+          form={form}
+          headNote={<HeadNotManagerNote headEmployeeId={head} options={options} />}
+          options={options}
+        />
+        <DialogFooter className={styles.dialogFooter}>
+          <Button onClick={leaving.requestClose} type="button" variant="outline">
+            {t('form.cancel')}
+          </Button>
+          <Button disabled={isPending} type="submit">
+            {isPending ? t('form.saving') : t('form.save')}
+          </Button>
+        </DialogFooter>
+      </form>
+      <LeaveFormQuestion {...leaving.question} />
+    </Dialog>
   );
 };
 
-/** The form waits for the departments and people it chooses from. */
+/** The form waits for the departments and people it chooses from, which then stay as they were read. */
 const EditDepartmentContent = ({
   department,
   ...props
 }: Omit<IEditDepartmentDialogProps, 'isOpen'>) => {
-  const { t } = useTranslation('department');
-  const { data: options, error } = useDepartmentEditOptionsQuery(department.id);
-  const removedText = useDepartmentRemovedText()(error);
-
+  const { t } = useTranslation(['department', 'common']);
+  const query = useDepartmentEditOptionsQuery(department.id);
   // Read once, they stay: reading them again must not take away what was typed.
-  if (options)
+  const options = useKeptRead(query, {
+    isKeptWhenRefused: true,
+    isToldByScreen: (error) => hasErrorCode(error, EApiErrorCode.DepartmentRemoved),
+  });
+  const removedText = useDepartmentRemovedText()(query.error);
+  const title = t('form.editTitle', { code: department.code });
+
+  if (options.data)
     return (
       <EditDepartmentForm
         department={department}
-        options={options}
+        options={options.data}
         removedText={removedText}
         {...props}
       />
     );
+  // Gone for good: there is nothing to read again.
   if (removedText) {
     return (
-      <>
+      <Dialog open className={styles.dialog} onOpenChange={props.onClose}>
         <DialogHeader>
-          <DialogTitle>{t('form.editTitle', { code: department.code })}</DialogTitle>
+          <DialogTitle>{title}</DialogTitle>
         </DialogHeader>
         <Callout className={styles.wrapText} title={removedText} tone="destructive" />
         <DialogFooter className={styles.dialogFooter}>
@@ -144,19 +159,23 @@ const EditDepartmentContent = ({
             {t('form.cancel')}
           </Button>
         </DialogFooter>
-      </>
+      </Dialog>
     );
   }
-  if (error) throw error;
-  return <Skeleton aria-busy="true" className={styles.skeleton} />;
+  return (
+    <ReadGateDialog
+      closeLabel={t('form.cancel')}
+      describeError={(error) => t(getErrorTextKey(error), { ns: 'common' })}
+      onClose={props.onClose}
+      reads={[options]}
+      title={title}
+    />
+  );
 };
 
 /**
  * "Sửa phòng ban" (FIN-01 UC 4.7, step 4; Figma 739:97574). The code is read-only. Note 3e shows
  * as soon as the chosen head does not hold the Manager role here; it does not stop the save.
  */
-export const EditDepartmentDialog = ({ isOpen, ...props }: IEditDepartmentDialogProps) => (
-  <Dialog className={styles.dialog} onOpenChange={props.onClose} open={isOpen}>
-    <EditDepartmentContent {...props} />
-  </Dialog>
-);
+export const EditDepartmentDialog = ({ isOpen, ...props }: IEditDepartmentDialogProps) =>
+  isOpen ? <EditDepartmentContent {...props} /> : null;

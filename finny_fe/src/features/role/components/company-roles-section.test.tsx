@@ -259,7 +259,7 @@ describe('CompanyRolesSection', () => {
     expect(question).toHaveTextContent(
       'Pháp nhân này được phép cho một người giữ cả hai việc Kế toán trưởng và Thủ quỹ, vì công ty nhỏ chưa đủ người. Cặp này sẽ hiện ở màn hình rà soát quyền để theo dõi. Vẫn gán?',
     );
-    await userEvent.click(within(question).getByRole('button', { name: 'Hủy' }));
+    await userEvent.click(within(question).getByRole('button', { name: 'Không' }));
     expect(requests).toHaveLength(1);
 
     await userEvent.click(dialog.getByRole('button', { name: 'Lưu' }));

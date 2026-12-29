@@ -49,6 +49,7 @@
     "isHrDepartment": "Là Bộ phận Nhân sự",
     "isHrDepartmentHint": "Trưởng phòng của phòng ban này xác nhận đề nghị đổi tài khoản nhận lương. Mỗi pháp nhân nhiều nhất một phòng ban mang dấu này",
     "save": "Lưu",
+    "saving": "Đang lưu…",
     "cancel": "Hủy",
     "error": {
       "codeChars": "Mã phòng ban chỉ gồm chữ không dấu, chữ số và các dấu - _ . Hãy nhập lại",
@@ -67,6 +68,7 @@
     "description": "Phòng ban này sẽ không chọn được trên hồ sơ, chứng từ mới"
   },
   "delete": {
+    "no": "Không",
     "title": "Xóa phòng ban",
     "confirm": "Xóa phòng ban {{name}}? Việc này không hoàn tác được"
   },

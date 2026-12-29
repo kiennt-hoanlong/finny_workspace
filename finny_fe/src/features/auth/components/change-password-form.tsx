@@ -1,5 +1,6 @@
 import { useTranslation } from 'react-i18next';
 
+import { useUnsavedChanges } from '@/lib';
 import { Button, Callout, FieldGroup } from '@mindra-ui';
 
 import { useChangePasswordForm } from '../use-change-password-form';
@@ -14,6 +15,7 @@ import { UnsavedChangesDialog } from './unsaved-changes-dialog';
 export const ChangePasswordForm = () => {
   const { t } = useTranslation('common');
   const form = useChangePasswordForm();
+  useUnsavedChanges(form.isDirty);
   const logout = useLogoutQuestion();
 
   return (

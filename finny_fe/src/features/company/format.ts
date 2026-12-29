@@ -1,7 +1,13 @@
 import { EApiErrorCode } from '@finny/shared';
 
 import { getLostFile } from '@/features/stored-file';
-import { getErrorTextKey, getFieldErrors, hasErrorCode, pickDrawnFieldErrors } from '@/lib';
+import {
+  getErrorTextKey,
+  getFieldErrors,
+  hasErrorCode,
+  isSaveLost,
+  pickDrawnFieldErrors,
+} from '@/lib';
 
 import type { ICodedRef, ICompanyDetail, IUpdateCompanyInput } from '@finny/shared';
 import type { TFunction } from 'i18next';
@@ -158,7 +164,7 @@ export const getCompanySaveErrorKey = (error: unknown): string | undefined => {
       : 'common:error.unexpected';
   }
   if (hasErrorCode(error, EApiErrorCode.CompanyChanged)) return 'common:error.changedSinceRead';
-  return `common:${getErrorTextKey(error)}`;
+  return isSaveLost(error) ? 'common:error.notSaved' : `common:${getErrorTextKey(error)}`;
 };
 
 /** A refused deactivation (N1a, N1c) or reactivation (N3a, N3b), as UC 4.6 words it. */

@@ -185,7 +185,7 @@ describe('SessionList', () => {
     expect(within(dialog).getByText('Bạn sẽ bị đăng xuất. Tiếp tục?')).toBeInTheDocument();
     expect(ended).toEqual([]);
 
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Tiếp tục' }));
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Kết thúc phiên' }));
 
     await waitFor(() => expect(getLogouts()).toBe(1));
     expect(ended).toEqual([ownSession.id]);
@@ -199,7 +199,7 @@ describe('SessionList', () => {
     await userEvent.click(row.getByRole('button', { name: 'Kết thúc phiên của Trung Anh' }));
     await userEvent.click(await screen.findByRole('menuitem', { name: 'Kết thúc phiên này' }));
     const dialog = await screen.findByRole('dialog', { name: 'Kết thúc phiên đang dùng' });
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Hủy' }));
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Không' }));
 
     await waitFor(() => expect(dialog).not.toHaveAttribute('open'));
     expect(ended).toEqual([]);
