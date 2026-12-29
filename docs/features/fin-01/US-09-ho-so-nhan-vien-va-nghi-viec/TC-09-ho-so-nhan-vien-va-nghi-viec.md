@@ -1,4 +1,4 @@
-Last run: 2026-12-29 (H89, H90, E87, R88 của TASK-1458); 2026-12-29 (rà soát đủ trường hợp 29/12/2026: E81, E82, E83, E84, E85, E86, R85, chạy bằng test frontend; giữ dữ liệu đang nhập 29/12/2026: case mới ở bảng coverage cùng tên, chạy bằng test frontend và trên Chrome, theo cột Kết quả). Trước đó: 2026-12-28 (rà soát 28/12/2026: ô ngày không hợp lệ, case mới R80, R81; hai người sửa cùng lúc, case mới E78). Trước đó: 2026-12-26
+Last run: 2026-12-29 (H89, H90, E87, R88 của TASK-1458; E88 của TASK-1459); 2026-12-29 (rà soát đủ trường hợp 29/12/2026: E81, E82, E83, E84, E85, E86, R85, chạy bằng test frontend; giữ dữ liệu đang nhập 29/12/2026: case mới ở bảng coverage cùng tên, chạy bằng test frontend và trên Chrome, theo cột Kết quả). Trước đó: 2026-12-28 (rà soát 28/12/2026: ô ngày không hợp lệ, case mới R80, R81; hai người sửa cùng lúc, case mới E78). Trước đó: 2026-12-26
 Last synced: 2026-12-29. Trước đó: 2026-12-28
 
 <!-- Mode: Mixed -->
@@ -81,6 +81,7 @@ Coverage của phần giữ dữ liệu đang nhập 29/12/2026 (C4 đọc lại
 | Phụ thuộc lỗi | Đọc lại hỏng khi màn đã có dữ liệu; lần đọc đầu hỏng | 3/3 | R84, R86, R87 |
 | Rời biểu mẫu | Hủy, Esc, Back, Forward, menu, liên kết; đã nhập và chưa nhập; lưu xong rồi chuyển trang | 3/3 | H88, H86, H87 |
 | Đồng thời | Câu trả lời của lệnh lưu về sau khi hộp hoặc trang đã rời | 2/2 | E79, E80 |
+| Bảng quyết định (TASK-1459) | Khoảng ngày ngược của lịch sử hồ sơ sau khi đã lọc một ô; phần chung ở US-06 R29, E89, E90 | 1/1 | E88 |
 
 ## Case
 
@@ -286,8 +287,9 @@ Coverage của phần rà soát đủ trường hợp 29/12/2026: E81, E82, E83,
 | E84 | Mục 6 dòng 19 f, MSG-CHUNG-41 (finny-tai-lieu-ba/docs/r0-fin-01.md@d195d9e0); rà soát đủ trường hợp 29/12/2026 | Đang hiện cảnh báo ngày nghỉ xa, hoặc số tài khoản trùng: Esc, rồi Esc lần nữa. Kiểm: test frontend (`fin01-coverage.test.tsx`) | Lần đầu như "Sửa lại", không hỏi; lần sau hỏi MSG-CHUNG-37 | PASS |
 | E85 | Mục 6 dòng 19 g; rà soát đủ trường hợp 29/12/2026 | Bấm Xóa, bước kiểm chậm; mở Sửa và gõ; câu hỏi xóa về. Kiểm: test frontend (`fin01-coverage.test.tsx`) | Câu hỏi không đè lên biểu mẫu; chữ còn; không xóa | PASS |
 | E86 | Mục 6 dòng 17; rà soát đủ trường hợp 29/12/2026 | Đề nghị tài khoản lương: "Gửi đề nghị", rồi "Vẫn gửi" ở cảnh báo, máy chủ chậm. Kiểm: test frontend (`fin01-coverage.test.tsx`) | Nút vừa bấm khóa, giữ nguyên chữ và có dấu chờ bên cạnh | PASS, `artifacts/E86-buoc-1-dau-cho-khi-gui.png` |
+| E88 | Bảng 3.8, FIN-21 UC-03 bước 2 | TASK-1459. Lịch sử của RUNTEST2 có 5 mốc; nhập Đến ngày 23/12/2026 rồi Từ ngày 28/12/2026. Kiểm: test frontend, app thật | Sau ô thứ nhất không còn mốc nào; sau ô thứ hai hiện câu khoảng ngày ngược và đủ 5 mốc | PASS |
 | E87 | Bảng 4.8 dòng 7a | TASK-1458. Trong biểu mẫu Sửa của NV004, đổi ô Tài khoản người dùng sang "Không nối tài khoản", rồi chọn lại tài khoản cũ. Kiểm: test frontend, app thật (bước đầu) | Ô Số điện thoại trống khi tài khoản đang chọn không phải tài khoản đang nối; chọn lại thì hiện lại số | PASS |
-| R78 | Bảng 3.8, MSG-CHUNG-16 | TASK-1358. Ở lịch sử của hồ sơ: nhập Từ ngày sau Đến ngày; rồi nhập ngày không có thật (31/31/2027). Kiểm: test frontend, app thật | Câu "Ngày bắt đầu phải trước hoặc bằng ngày kết thúc. Hãy chọn lại"; câu "Từ ngày không hợp lệ. Hãy nhập ngày dạng dd/mm/yyyy"; danh sách giữ nguyên, không gọi API | PASS |
+| R78 | Bảng 3.8, MSG-CHUNG-16 | TASK-1358. Ở lịch sử của hồ sơ: nhập Từ ngày sau Đến ngày; rồi nhập ngày không có thật (31/31/2027). Kiểm: test frontend, app thật | Câu "Ngày bắt đầu phải trước hoặc bằng ngày kết thúc. Hãy chọn lại"; câu "Từ ngày không hợp lệ. Hãy nhập ngày dạng dd/mm/yyyy"; khoảng ngược thì bỏ lọc theo ngày, hiện đủ mọi mốc (TASK-1459); ngày sai thì danh sách giữ nguyên, không gọi API | PASS |
 | R79 | MSG-CHUNG-35 | TASK-1358. API lịch sử của hồ sơ trả lỗi khi mở; rồi trả lỗi ở lần bấm "Xem thêm"; bấm Tải lại. Kiểm: test frontend | Lỗi hiện tại chỗ của lịch sử kèm nút Tải lại, phần còn lại của trang vẫn dùng được; lỗi ở "Xem thêm" thì 20 mốc đã hiện còn nguyên; bấm Tải lại thì đọc tiếp được | PASS |
 | R80 | MSG-CHUNG-16 (rà soát 28/12/2026) | FIN-01 Sửa hồ sơ nhân viên có Ngày vào làm 05/01/2027: gõ 31/06/2027, Lưu | Bị từ chối, tên ô Ngày vào làm; mở lại vẫn 05/01/2027 | PASS |
 | R81 | MSG-CHUNG-16 (rà soát 28/12/2026) | FIN-01 Ghi nhận nghỉ việc; Làm việc lại; Thêm hồ sơ nghỉ trước 2027: gõ ô ngày 31/06/2027, Lưu | Cả ba bị từ chối với tên ô Ngày nghỉ việc, Ngày làm việc lại, Ngày nghỉ việc; không phải câu chưa nhập hay câu chung | PASS |
@@ -304,6 +306,10 @@ Coverage của phần rà soát đủ trường hợp 29/12/2026: E81, E82, E83,
 - artifacts/H89-buoc-1-so-cua-tai-khoan.png, artifacts/H89-buoc-2-chua-noi-de-trong.png, artifacts/H89-kich-thuoc-390.png: H89, hồ sơ đã nối, hồ sơ chưa nối, và khung điện thoại.
 - artifacts/H90-buoc-1-chi-xem.png: H90, ô chỉ xem trong biểu mẫu Sửa.
 - artifacts/E87-buoc-1-chon-khong-noi.png: E87, ô trống khi chọn "Không nối tài khoản".
+
+## Ảnh chụp của phần TASK-1459, chạy 2026-12-29
+
+- artifacts/E88-buoc-1-loc-mot-dau.png, artifacts/E88-buoc-2-khoang-nguoc-hien-du.png: E88, lọc theo một ô không còn mốc nào, rồi khoảng ngược thì hiện đủ 5 mốc.
 
 ## Ảnh chụp của phần MSG-CHUNG-10, chạy 2026-12-29
 

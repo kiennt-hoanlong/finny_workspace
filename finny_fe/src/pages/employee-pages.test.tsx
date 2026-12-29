@@ -424,6 +424,27 @@ describe('employee pages (FIN-01 UC 4.8)', () => {
     });
   });
 
+  it('shows every change again when the days run backwards (US-09 E88, TASK-1459)', async () => {
+    renderApp(RECORD);
+    const asked: string[] = [];
+    server.use(
+      http.get('*/api/backend/employees/:id/history', ({ request }) => {
+        asked.push(new URL(request.url).search);
+        return HttpResponse.json(composeHistoryPage([]));
+      }),
+    );
+    await userEvent.click(await screen.findByRole('tab', { name: 'Lịch sử thay đổi' }));
+    await userEvent.type(await screen.findByLabelText('Từ ngày'), '28/12/2026{Enter}');
+    await waitFor(() => expect(asked.at(-1)).toContain('from=2026-12-28'));
+
+    await userEvent.type(screen.getByLabelText('Đến ngày'), '23/12/2026{Enter}');
+
+    expect(
+      screen.getByText('Ngày bắt đầu phải trước hoặc bằng ngày kết thúc. Hãy chọn lại'),
+    ).toBeInTheDocument();
+    await waitFor(() => expect(asked.at(-1)).toBe('?page=1&limit=20'));
+  });
+
   it('names every column of the history', async () => {
     const added = composeHistoryEntry({ change: ERecordHistoryChange.Created });
     renderApp(RECORD, {

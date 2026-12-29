@@ -252,6 +252,11 @@
   width: 100%;
 }
 
+/* About both boxes: a line of its own under the filters. */
+.toolbar .daysOrder {
+  width: 100%;
+}
+
 @media (width >= 48rem) {
   /* The sentence under a day that does not exist leaves the boxes on one line. */
   .toolbar:has(.dateFilter) {
