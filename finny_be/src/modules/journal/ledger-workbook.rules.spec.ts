@@ -155,6 +155,20 @@ describe('the ledger as a file', () => {
     expect(file?.data[7]?.slice(4, 7)).toEqual(['Loại tiền', 'Số tiền nguyên tệ', 'Tỷ giá']);
     expect(file?.data[9]?.slice(4)).toEqual(['USD', 2000.5, 25_400, null, 35_200_000, 155_200_000]);
   });
+
+  it('leaves the rate of a foreign amount of 0 empty', async () => {
+    const [line] = ledger.lines;
+    const foreign = { currencyCode: 'USD', amount: '0.00', exchangeRate: null };
+    const usd = {
+      ...ledger,
+      account: { ...ledger.account, tracksForeignCurrency: true },
+      lines: [{ ...line, foreign } as (typeof ledger.lines)[0]],
+    };
+
+    const file = await readBack(composeLedgerSheet(usd, false, head));
+
+    expect(file?.data[9]?.slice(4, 7)).toEqual(['USD', 0, null]);
+  });
 });
 
 describe('the balance tables as files', () => {

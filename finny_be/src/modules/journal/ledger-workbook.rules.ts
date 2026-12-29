@@ -83,7 +83,9 @@ const toForeignCells = ({ foreign }: ILedgerLine): Cell[] =>
     : [
         textCell(foreign.currencyCode),
         numberCell(Number(foreign.amount), FOREIGN_FORMAT),
-        numberCell(Number(foreign.exchangeRate), RATE_FORMAT),
+        foreign.exchangeRate === null
+          ? null
+          : numberCell(Number(foreign.exchangeRate), RATE_FORMAT),
       ];
 
 const LEDGER_HEADERS = [

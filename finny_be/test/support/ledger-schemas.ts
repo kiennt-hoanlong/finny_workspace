@@ -60,7 +60,7 @@ export const accountLedgerSchema = z.strictObject({
         .strictObject({
           currencyCode: z.string(),
           amount: decimalSchema,
-          exchangeRate: decimalSchema,
+          exchangeRate: decimalSchema.nullable(),
         })
         .nullable(),
       payrollMasked: z.boolean(),

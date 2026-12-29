@@ -72,7 +72,6 @@ describe('FIN-02 UC 4.19: the mapping as FIN-13 posts (e2e)', () => {
       expectedDocumentNumber: null,
       description: 'Trả tiền',
       currencyCode: 'VND',
-      exchangeRate: '1',
       templateId: entryTemplateId,
       inputMode: EJournalEntryInputMode.Line,
       lines,

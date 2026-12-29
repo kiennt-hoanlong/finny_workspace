@@ -34,7 +34,6 @@ export const LEDGER_LINE_SELECT = {
       documentNumber: true,
       description: true,
       currencyCode: true,
-      exchangeRate: true,
     },
   },
 } satisfies Prisma.JournalEntryLineSelect;
@@ -80,7 +79,7 @@ export const toLedgerSourceLine = (
         : {
             currencyCode: entry.currencyCode,
             amount: foreignAmount.toFixed(FOREIGN_DECIMALS),
-            exchangeRate: (row.lineExchangeRate ?? entry.exchangeRate).toFixed(RATE_DECIMALS),
+            exchangeRate: row.lineExchangeRate?.toFixed(RATE_DECIMALS) ?? null,
           },
   };
 };

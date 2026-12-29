@@ -36,6 +36,7 @@ import {
   composeEntrySnapshot,
   SAVED_ENTRY_SELECT,
   toEntryInput,
+  toSavedBookRates,
   toSavedReferences,
   TSavedEntry,
 } from './journal-entry-saved';
@@ -314,6 +315,7 @@ export class JournalDraftService {
       origin: saved.origin,
       reversalOf: await this.findReversalOriginal(tx, actor.companyId, saved),
       savedLines: toSavedReferences(saved),
+      savedBookRates: toSavedBookRates(saved),
       lockPeriodIds: [saved.periodId],
       attachedFileCount: effective.attachments.length,
     });

@@ -1,5 +1,4 @@
 import {
-  ACCOUNTING_CURRENCY,
   EAuditAction,
   EAuditModule,
   EAuditObjectType,
@@ -27,12 +26,18 @@ import { JournalAmendCashFlowService } from './journal-amend-cash-flow.service';
 import { JournalAmendCheckService } from './journal-amend-check.service';
 import { findAmendBlockers, findAmendIssues, findAmendLimits } from './journal-amend.rules';
 import { JournalAttachmentsService } from './journal-attachments.service';
+import { findBookRateOverrides } from './journal-book-rate.rules';
 import { JournalCashFlowService } from './journal-cash-flow.service';
 import { JournalDraftWriterService } from './journal-draft-writer.service';
 import { IPreparedEntry, JournalEntryCheckService } from './journal-entry-check.service';
-import { CHECKSUM_VERSION, computeEntryChecksum } from './journal-entry-checksum.rules';
+import {
+  CHECKSUM_VERSION,
+  computeEntryChecksum,
+  isSameContent,
+} from './journal-entry-checksum.rules';
+import { NO_ENTRY_RATE } from './journal-entry-draft.rules';
 import { JournalEntryReadService } from './journal-entry-read.service';
-import { SAVED_ENTRY_SELECT } from './journal-entry-saved';
+import { SAVED_ENTRY_SELECT, toSavedBookRates } from './journal-entry-saved';
 import { journalEntryErrors } from './journal-entry.errors';
 import { composeCycle } from './journal-numbering.rules';
 import { JournalPostingService } from './journal-posting.service';
@@ -201,9 +206,7 @@ export class JournalAmendService {
     });
     // Step 5, once the new form of the entry is written: refused, the transaction undoes it all.
     const amended = await this.readEntry(tx, companyId, id);
-    const isSameEntry =
-      computeEntryChecksum(amended, amended.lines) === computeEntryChecksum(entry, entry.lines);
-    if (isSameEntry && !files.isChanged) {
+    if (isSameContent(entry, amended) && !files.isChanged) {
       throw journalEntryErrors.noChange();
     }
     // Step 11.
@@ -264,12 +267,7 @@ export class JournalAmendService {
         totalAmount: after.totalAmount,
         missingAttachment: after.missingAttachmentReasons.length > 0,
         sensitiveAccounts: this.sensitiveAccountCodes(prepared, accounts),
-        // The book rate is not worked out until route 1.8: nothing can be typed over it yet.
-        bookRateOverridden: null,
-        manualExchangeRate:
-          after.currencyCode === ACCOUNTING_CURRENCY
-            ? null
-            : { currencyCode: after.currencyCode, rate: after.exchangeRate },
+        bookRateOverridden: findBookRateOverrides({ kind: entry.kind, lines: after.lines }),
         needsMisaReexport: isExported,
       },
     };
@@ -473,6 +471,7 @@ export class JournalAmendService {
       entryId: entry.id,
       origin: entry.origin,
       reversalOf: null,
+      savedBookRates: toSavedBookRates(entry),
       lockPeriodIds: [entry.periodId],
       attachedFileCount: input.entry.attachments.length,
     });
@@ -512,7 +511,7 @@ export class JournalAmendService {
         documentDate: header.documentDate === null ? null : toDateColumn(header.documentDate),
         description: header.description,
         currencyCode: header.currencyCode,
-        exchangeRate: header.exchangeRate,
+        exchangeRate: NO_ENTRY_RATE,
         templateId: header.templateId,
         inputMode: header.inputMode,
         totalAmount: prepared.totalAmount,
