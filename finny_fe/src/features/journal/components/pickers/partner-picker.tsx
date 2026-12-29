@@ -1,4 +1,4 @@
-import { PARTNER_SEARCH_MAX_LENGTH } from '@finny/shared';
+import { PARTNER_NAME_MAX_LENGTH, PARTNER_SEARCH_MAX_LENGTH } from '@finny/shared';
 import { useTranslation } from 'react-i18next';
 
 import { getErrorTextKey } from '@/lib';
@@ -13,8 +13,9 @@ import type { ComponentProps, KeyboardEvent } from 'react';
 
 import type { ILookupOption } from '@mindra-ui';
 
-/** The value of "Theo mã gốc" among the partners of the list, whose values are ids. */
+/** The values of "Theo mã gốc" and "+ Thêm đối tác" among the partners, whose values are ids. */
 const ORIGINAL_CODE_OPTION = 'original-code';
+const ADD_OPTION = 'add';
 /** Before "Theo mã gốc" while it is on, in the column of the codes. */
 const ON_MARK = '✓';
 
@@ -55,6 +56,12 @@ type TPartnerPickerProps = Omit<
    * merged partners themselves. Left out: no such row.
    */
   originalCode?: { isOn: boolean; onChange: (isOn: boolean) => void };
+  /**
+   * Shows "+ Thêm đối tác "Cty Minh An"" where a search finds no partner (FIN-03 UC 4.4); taking it
+   * hands over the text typed and leaves the partner chosen. Only for a user who may add partners.
+   * Left out: the list says that nothing matches.
+   */
+  onAdd?: (typedName: string) => void;
 };
 
 /**
@@ -71,6 +78,7 @@ export const PartnerPicker = ({
   isActiveOnly = false,
   isClearable = false,
   originalCode,
+  onAdd,
   className,
   onKeyDown,
   ...props
@@ -93,6 +101,20 @@ export const PartnerPicker = ({
           },
         ]
       : [];
+  const { unmatched } = partners;
+  const addOptions: ILookupOption[] =
+    onAdd && unmatched !== null
+      ? [
+          {
+            value: ADD_OPTION,
+            code: '',
+            name: [
+              t('pickers.partner.add', { name: unmatched }),
+              t('pickers.partner.addHint'),
+            ].join('\n'),
+          },
+        ]
+      : [];
 
   const handleQueryChange = (text: string): void => {
     partners.setText(text);
@@ -102,6 +124,10 @@ export const PartnerPicker = ({
   const handleValueChange = (next: string | null): void => {
     if (originalCode && next === ORIGINAL_CODE_OPTION) {
       originalCode.onChange(!originalCode.isOn);
+      return;
+    }
+    if (onAdd && unmatched !== null && next === ADD_OPTION) {
+      onAdd(unmatched);
       return;
     }
     const partner = partners.take(next);
@@ -121,26 +147,33 @@ export const PartnerPicker = ({
 
   return (
     <Lookup
-      className={cn(styles.picker, styles.partner, className)}
       codeLabel={t('pickers.partner.code')}
       formatSelected={formatCodeAndName}
       isLoading={partners.isLoading}
       loadingText={t('common:loading')}
-      maxLength={PARTNER_SEARCH_MAX_LENGTH}
+      // What is typed may become the name of a partner; the search sends as much as it takes.
+      maxLength={onAdd ? PARTNER_NAME_MAX_LENGTH : PARTNER_SEARCH_MAX_LENGTH}
       nameLabel={t('pickers.partner.name')}
       onKeyDown={handleKeyDown}
       onOpenChange={handleOpenChange}
       onQueryChange={handleQueryChange}
       onValueChange={handleValueChange}
-      options={[...partners.options, ...originalCodeOptions]}
+      options={[...partners.options, ...originalCodeOptions, ...addOptions]}
       value={value}
+      className={cn(
+        styles.picker,
+        styles.partner,
+        addOptions.length > 0 && styles.adding,
+        className,
+      )}
       emptyText={
         partners.error
           ? t(getErrorTextKey(partners.error), { ns: 'common' })
           : t('pickers.partner.empty')
       }
       filterOption={(option, query) =>
-        option.value === ORIGINAL_CODE_OPTION || partners.isListed(option, query)
+        [ORIGINAL_CODE_OPTION, ADD_OPTION].includes(option.value) ||
+        partners.isListed(option, query)
       }
       {...props}
     />

@@ -1,7 +1,7 @@
 import { useState } from 'react';
 
 import { EApiErrorCode, EPartnerMergeSuggestionStatus } from '@finny/shared';
-import { fireEvent, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor } from '@testing-library/react';
 import { delay, http, HttpResponse } from 'msw';
 
 import { hasErrorCode } from '@/lib';
@@ -17,8 +17,9 @@ import {
   toMergeSuggestionSummary,
 } from '@/test-utils';
 
-import { usePartnerQuery, usePartnersQuery } from './hooks';
+import { usePartnerQuery } from './hooks';
 import { usePendingPartnerCodeChangeQuery } from './use-partner-code-changes';
+import { usePartnersQuery } from './use-partner-list';
 import {
   useConfirmPartnerMergeMutation,
   useCreatePartnerMergeSuggestionMutation,
@@ -77,6 +78,7 @@ const ConfirmProbe = () => {
       <button onClick={onClick} type="button">
         confirm
       </button>
+      <p>{confirm.isError ? 'not merged' : ''}</p>
       <p role="alert">
         {hasErrorCode(confirm.error, EApiErrorCode.PartnerMergeSuggestionDecided) ? 'decided' : ''}
       </p>
@@ -138,7 +140,7 @@ describe('partner merge suggestion hooks', () => {
     fireEvent.click(screen.getByRole('button', { name: 'confirm' }));
 
     await screen.findByText(EPartnerMergeSuggestionStatus.Merged);
-    expect(screen.getByText('Hoàn Long')).toBeInTheDocument();
+    expect(await screen.findByText('Hoàn Long')).toBeInTheDocument();
     await waitFor(() => expect(listReads()).toBe(2));
     await waitFor(() => expect(codeChangeReads()).toBe(2));
     await waitFor(() => expect(suggestionReads(otherId)).toBe(2));
@@ -157,8 +159,56 @@ describe('partner merge suggestion hooks', () => {
     await screen.findByText(EPartnerMergeSuggestionStatus.Pending);
     fireEvent.click(screen.getByRole('button', { name: 'confirm' }));
 
-    expect(await screen.findByRole('alert')).toHaveTextContent('decided');
+    expect(await screen.findByText('decided')).toBeInTheDocument();
     await waitFor(() => expect(suggestionReads(id)).toBe(2));
+  });
+
+  it('tells the failure at once, while what is on screen is still being read again', async () => {
+    renderWithProviders(<ConfirmProbe />);
+    await screen.findByText(EPartnerMergeSuggestionStatus.Pending);
+    await screen.findByText('pending 3');
+    await screen.findByText('code change read');
+    server.use(
+      http.post('*/partner-merge-suggestions/:id/confirm', () =>
+        HttpResponse.json({ code: EApiErrorCode.PartnerMergeSuggestionDecided }, { status: 409 }),
+      ),
+      http.get('*/partner-merge-suggestions', async () => delay('infinite')),
+      http.get('*/partner-merge-suggestions/:id', async () => delay('infinite')),
+      http.get('*/partners/:id/code-changes/pending', async () => delay('infinite')),
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'confirm' }));
+
+    expect(await screen.findByText('decided')).toBeInTheDocument();
+  });
+
+  it('is not overwritten by what a try that failed read again, and which comes late', async () => {
+    const reading = Promise.withResolvers<undefined>();
+    const answered = vi.fn();
+    renderWithProviders(<ConfirmProbe />);
+    await screen.findByText(EPartnerMergeSuggestionStatus.Pending);
+    server.use(
+      http.post('*/partner-merge-suggestions/:id/confirm', () => HttpResponse.error(), {
+        once: true,
+      }),
+      http.get(`*/partner-merge-suggestions/${id}`, async () => {
+        await reading.promise;
+        answered();
+        return HttpResponse.json(partnerMergeSuggestionFixture);
+      }),
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'confirm' }));
+    expect(await screen.findByText('not merged')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'confirm' }));
+    await screen.findByText(EPartnerMergeSuggestionStatus.Merged);
+    await act(async () => {
+      reading.resolve(undefined);
+      await waitFor(() => expect(answered).toHaveBeenCalled());
+      await delay(50);
+    });
+
+    expect(screen.getByText(EPartnerMergeSuggestionStatus.Merged)).toBeInTheDocument();
   });
 
   it('keeps the page shown while another status is read', async () => {
@@ -199,11 +249,38 @@ describe('partner merge suggestion hooks', () => {
     await screen.findByText('read');
     fireEvent.click(screen.getByRole('button', { name: 'suggest' }));
 
-    expect(await screen.findByRole('alert')).toHaveTextContent('merged meanwhile');
+    expect(await screen.findByText('merged meanwhile')).toBeInTheDocument();
     await waitFor(() => {
       expect(pickerReads()).toBe(2);
       expect(viewedReads()).toBe(2);
       expect(listReads()).toBe(2);
     });
+  });
+
+  it('tells why no suggestion was made at once, while the partners are still being read', async () => {
+    renderWithProviders(<CreateProbe />);
+    await screen.findByText('read');
+    server.use(
+      http.post('*/partner-merge-suggestions', () =>
+        HttpResponse.json({ code: EApiErrorCode.PartnerMerged }, { status: 409 }),
+      ),
+      http.get('*/partner-merge-suggestions', async () => delay('infinite')),
+      http.get('*/partners', async () => delay('infinite')),
+      http.get('*/partners/:id', async () => delay('infinite')),
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'suggest' }));
+
+    expect(await screen.findByText('merged meanwhile')).toBeInTheDocument();
+  });
+
+  it('counts a suggestion made among those that wait', async () => {
+    const listReads = countGets('*/partner-merge-suggestions', partnerMergeSuggestionPageFixture);
+    renderWithProviders(<CreateProbe />);
+    await screen.findByText('read');
+
+    fireEvent.click(screen.getByRole('button', { name: 'suggest' }));
+
+    await waitFor(() => expect(listReads()).toBe(2));
   });
 });

@@ -1,6 +1,7 @@
-import { EPartnerStatus } from '@finny/shared';
+import { EAuditModule, EPartnerStatus, EPermissionAction } from '@finny/shared';
 import { useTranslation } from 'react-i18next';
 
+import { useWritePermission } from '@/features/access';
 import { cn } from '@mindra-ui';
 
 import { getEditPartnerPath } from '../config';
@@ -20,18 +21,21 @@ interface IPartnerDetailHeaderProps {
 
 /**
  * Title row of design 4.3 (Figma 383:23724): code and name, status, then the actions, which
- * `PartnerDetailActions` lays out by width. A phone moves the name under the code.
+ * `PartnerDetailActions` lays out by width. "Sửa" needs the Update cell (QT-19 d); whoever gives
+ * another action checks its own. A phone moves the name under the code.
  */
 export const PartnerDetailHeader = ({ partner, actions = [] }: IPartnerDetailHeaderProps) => {
   const { t } = useTranslation('partner');
+  const canEdit = useWritePermission(EAuditModule.Fin03, EPermissionAction.Update);
   const editAction: TPartnerDetailAction = {
     id: 'edit',
     label: t('detail.edit'),
     to: getEditPartnerPath(partner.id),
     buttonFrom: 'desktop',
   };
+  const offered = canEdit ? [editAction, ...actions] : actions;
   // A merged partner can no longer change.
-  const rowActions = partner.status === EPartnerStatus.Merged ? [] : [editAction, ...actions];
+  const rowActions = partner.status === EPartnerStatus.Merged ? [] : offered;
 
   return (
     <header className={styles.header}>

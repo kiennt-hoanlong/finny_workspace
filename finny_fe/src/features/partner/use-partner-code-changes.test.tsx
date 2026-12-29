@@ -9,9 +9,11 @@ import { partnerCodeChangeDetailOptions } from './queries';
 import {
   useApprovePartnerCodeChangeMutation,
   usePartnerCodeChangeQuery,
+  usePartnerCodeChangesWaitingForMeQuery,
   usePendingPartnerCodeChangeQuery,
 } from './use-partner-code-changes';
 
+import type { IPartnerCodeChange } from '@finny/shared';
 import type { JsonBodyType } from 'msw';
 
 /** Counts the GETs to `path`, answering each with `body`. */
@@ -48,6 +50,12 @@ const ApproveProbe = () => {
   );
 };
 
+/** "Đề nghị chờ tôi duyệt", which counts what waits for the caller next to the page. */
+const WaitingProbe = () => {
+  const waiting = usePartnerCodeChangesWaitingForMeQuery();
+  return <p>{waiting.isSuccess ? `${waiting.data.length} waiting` : ''}</p>;
+};
+
 describe('partner code change hooks', () => {
   it('shows the request as approving left it, and reads the partner again', async () => {
     const requestReads = countGets('*/partner-code-changes/:id', partnerCodeChangeFixture);
@@ -62,6 +70,24 @@ describe('partner code change hooks', () => {
     expect(screen.getByText('Hoàn Long')).toBeInTheDocument();
     await waitFor(() => expect(pendingReads()).toBe(2));
     expect(requestReads()).toBe(1);
+  });
+
+  it('reads again what waits for the caller, which the decision empties of the request', async () => {
+    let waiting: IPartnerCodeChange[] = [partnerCodeChangeFixture];
+    server.use(http.get('*/partner-code-changes/waiting-for-me', () => HttpResponse.json(waiting)));
+    renderWithProviders(
+      <>
+        <ApproveProbe />
+        <WaitingProbe />
+      </>,
+    );
+    await screen.findByText(EPartnerCodeChangeStatus.Pending);
+    await screen.findByText('1 waiting');
+
+    waiting = [];
+    fireEvent.click(screen.getByRole('button', { name: 'approve' }));
+
+    expect(await screen.findByText('0 waiting')).toBeInTheDocument();
   });
 
   it('is not overwritten by a slower read that began before the decision', async () => {
@@ -97,8 +123,26 @@ describe('partner code change hooks', () => {
     expect(screen.getByText(EPartnerCodeChangeStatus.Approved)).toBeInTheDocument();
   });
 
+  it('tells the failure at once, while what is on screen is still being read again', async () => {
+    renderWithProviders(<ApproveProbe />);
+    await screen.findByText(EPartnerCodeChangeStatus.Pending);
+    await screen.findByText('pending read');
+    server.use(
+      http.post('*/partner-code-changes/:id/approve', () =>
+        HttpResponse.json({ code: EApiErrorCode.PartnerCodeChangeDecided }, { status: 409 }),
+      ),
+      http.get('*/partner-code-changes/:id', async () => delay('infinite')),
+      http.get('*/partners/:id/code-changes/pending', async () => delay('infinite')),
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'approve' }));
+
+    expect(await screen.findByText('decided')).toBeInTheDocument();
+  });
+
   it('reads the request again when someone else decided first', async () => {
     const requestReads = countGets('*/partner-code-changes/:id', partnerCodeChangeFixture);
+    const pendingReads = countGets('*/partners/:id/code-changes/pending', partnerCodeChangeFixture);
     server.use(
       http.post('*/partner-code-changes/:id/approve', () =>
         HttpResponse.json({ code: EApiErrorCode.PartnerCodeChangeDecided }, { status: 409 }),
@@ -107,9 +151,11 @@ describe('partner code change hooks', () => {
 
     renderWithProviders(<ApproveProbe />);
     await screen.findByText(EPartnerCodeChangeStatus.Pending);
+    await screen.findByText('pending read');
     fireEvent.click(screen.getByRole('button', { name: 'approve' }));
 
-    expect(await screen.findByRole('alert')).toHaveTextContent('decided');
+    expect(await screen.findByText('decided')).toBeInTheDocument();
     await waitFor(() => expect(requestReads()).toBe(2));
+    await waitFor(() => expect(pendingReads()).toBe(2));
   });
 });

@@ -23,6 +23,7 @@ import { showRowDetail } from './show-on-screen';
 
 import type { TEntryPairsApi } from './use-entry-pairs';
 import type { ILineCatalogs } from './use-line-catalogs';
+import type { TLinePartnersApi } from './use-line-partners';
 
 /** Columns of the table, the one of the row actions included. */
 const COLUMN_COUNT = 10;
@@ -42,12 +43,13 @@ const HEADERS = [
 
 interface IPairModeGridProps {
   pairs: TEntryPairsApi;
+  partners: TLinePartnersApi;
   catalogs: ILineCatalogs;
   invalidRows: number[];
 }
 
 /** The table of "Cặp Nợ Có" (Figma 739:93758), each row opening the details of its two sides. */
-export const PairModeGrid = ({ pairs, catalogs, invalidRows }: IPairModeGridProps) => {
+export const PairModeGrid = ({ pairs, partners, catalogs, invalidRows }: IPairModeGridProps) => {
   const { t } = useTranslation('journal');
   const { findAccount } = useAccountOptions(POSTING_ACCOUNT_FILTER);
   const [openKey, setOpenKey] = useState<string | null>(null);
@@ -104,9 +106,11 @@ export const PairModeGrid = ({ pairs, catalogs, invalidRows }: IPairModeGridProp
                       boxes={getPanelBoxes(side, debitUsage, creditUsage)}
                       catalogs={catalogs}
                       onChange={(patch) => pairs.changeSide(index, side, patch)}
-                      onPartnerChange={(partner) => pairs.changePartner(index, side, partner)}
                       title={t(`entryForm.pairs.${side}Detail`)}
                       values={pair[side]}
+                      partnerBox={partners.getBox(accounts[side], (partner) =>
+                        pairs.changePartner(index, side, partner),
+                      )}
                     />
                   ))}
                 </div>

@@ -184,8 +184,10 @@ const payFromDollars = async () => {
 
 const saveDraft = () => userEvent.click(screen.getByRole('button', { name: 'Lưu nháp' }));
 
+const scrollIntoView = vi.fn<Element['scrollIntoView']>();
+
 beforeAll(() => {
-  Element.prototype.scrollIntoView = vi.fn();
+  Element.prototype.scrollIntoView = scrollIntoView;
 });
 
 describe('lines of an entry in a foreign currency (UC 4.2 bước 5)', () => {
@@ -568,6 +570,20 @@ describe('lines of an entry in a foreign currency (UC 4.2 bước 5)', () => {
 
     await waitFor(() => expect(sent).toHaveLength(1));
     expect(sent[0]?.lines[0]).toMatchObject({ foreignAmount: '1.23' });
+  });
+
+  it('opens the details of a line from their first box', async () => {
+    serve();
+    await renderForm();
+    await pickCurrency('USD');
+    await pickAccount(1, '6427');
+
+    await userEvent.click(screen.getByRole('button', { name: 'Chi tiết dòng 1' }));
+
+    expect(scrollIntoView).toHaveBeenLastCalledWith({ block: 'nearest', inline: 'start' });
+    expect(scrollIntoView.mock.contexts.at(-1)).toContainElement(
+      screen.getByRole('textbox', { name: 'Diễn giải dòng' }),
+    );
   });
 
   it('is typed line by line: "Cặp Nợ Có" cannot be chosen', async () => {

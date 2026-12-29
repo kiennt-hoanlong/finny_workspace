@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { CryptoModule } from '../../common/crypto/crypto.module';
 import { ScheduledJobsModule } from '../../common/jobs/scheduled-jobs.module';
 import { AccessControlModule } from '../access-control/access-control.module';
 import { AuditLogModule } from '../audit-log/audit-log.module';
@@ -36,12 +37,14 @@ import { PartnerMergeSuggestionsController } from './partner-merge-suggestions.c
 import { PartnerMergeSuggestionsService } from './partner-merge-suggestions.service';
 import { PartnerMisaRemindersService } from './partner-misa-reminders.service';
 import { PartnerSearchService } from './partner-search.service';
+import { PartnerVersionsService } from './partner-versions.service';
 import { PartnersController } from './partners.controller';
 import { PartnersService } from './partners.service';
 
 /** FIN-03: the partner directory shared by both companies. */
 @Module({
   imports: [
+    CryptoModule,
     ScheduledJobsModule,
     AccessControlModule,
     AuditLogModule,
@@ -81,6 +84,7 @@ import { PartnersService } from './partners.service';
     PartnerDuplicateScanService,
     PartnerAccessService,
     PartnerSearchService,
+    PartnerVersionsService,
   ],
 })
 export class PartnersModule {}

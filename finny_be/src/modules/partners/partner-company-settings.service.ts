@@ -10,8 +10,6 @@ import {
   IPartnerAppliedSetting,
   IPartnerCompanySetting,
   IPartnerCompanySettingValues,
-  PARTNER_DEFAULT_PAYABLE_ACCOUNT,
-  PARTNER_DEFAULT_RECEIVABLE_ACCOUNT,
 } from '@finny/shared';
 import { HttpStatus, Injectable, NotFoundException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
@@ -22,6 +20,7 @@ import { PrismaService } from '../../database/prisma.service';
 import { PermissionsService } from '../access-control/permissions.service';
 import { UpdatePartnerCompanySettingDto } from './dto/update-partner-company-setting.dto';
 import { PartnerAccessService } from './partner-access.service';
+import { toAppliedAccountCodes } from './partner-account.rules';
 import {
   diffAuditValues,
   PARTNER_COMPANY_SETTING_AUDIT_SELECT,
@@ -30,8 +29,9 @@ import {
   toSettingAuditValues,
 } from './partner-audit.service';
 import { TCreditDays, toAppliedCreditDays } from './partner-credit-days.rules';
-import { assertUnchangedSince, partnerMergedError } from './partner-errors';
+import { isAlreadySaved } from './partner-repeats';
 import { LIVE_PARTNER } from './partner-scope';
+import { PartnerVersionsService } from './partner-versions.service';
 
 /** What a company's empty field falls back to (QT-09 b): the partner's own credit days. */
 const PARTNER_DEFAULTS_SELECT = {
@@ -67,8 +67,7 @@ export const toAppliedSetting = (
   saved: IPartnerCompanySettingValues | null,
   partner: TCreditDays,
 ): IPartnerAppliedSetting => ({
-  receivableAccountCode: saved?.receivableAccountCode ?? PARTNER_DEFAULT_RECEIVABLE_ACCOUNT,
-  payableAccountCode: saved?.payableAccountCode ?? PARTNER_DEFAULT_PAYABLE_ACCOUNT,
+  ...toAppliedAccountCodes(saved),
   creditLimit: saved?.creditLimit ?? null,
   ...toAppliedCreditDays(saved, partner),
 });
@@ -81,6 +80,7 @@ export class PartnerCompanySettingsService {
     private readonly permissions: PermissionsService,
     private readonly access: PartnerAccessService,
     private readonly audit: PartnerAuditService,
+    private readonly versions: PartnerVersionsService,
   ) {}
 
   /**
@@ -147,7 +147,8 @@ export class PartnerCompanySettingsService {
     const values = {
       receivableAccountCode: dto.receivableAccountCode ?? null,
       payableAccountCode: dto.payableAccountCode ?? null,
-      creditLimit: dto.creditLimit ?? null,
+      // As the database gives it back: "1000.50" is the limit saved as 1000.5.
+      creditLimit: dto.creditLimit ? new Prisma.Decimal(dto.creditLimit).toString() : null,
       receivableCreditDays: dto.receivableCreditDays ?? null,
       payableCreditDays: dto.payableCreditDays ?? null,
     };
@@ -155,13 +156,13 @@ export class PartnerCompanySettingsService {
     return this.prisma.serializable(async (tx) => {
       const partner = await tx.partner.findUnique({
         where: { id: partnerId, ...LIVE_PARTNER },
-        select: PARTNER_DEFAULTS_SELECT,
+        select: { id: true, code: true, ...PARTNER_DEFAULTS_SELECT },
       });
       if (!partner) {
-        throw new NotFoundException('Partner not found');
+        return this.versions.refuseMissingPartner(tx, partnerId, context);
       }
       if (partner.status === EPartnerStatus.Merged) {
-        throw partnerMergedError();
+        throw await this.versions.mergedPartnerError(tx, partnerId);
       }
       const found = await tx.company.findUnique({
         where: { id: companyId },
@@ -180,7 +181,26 @@ export class PartnerCompanySettingsService {
       }
       const where = { partnerId_companyId: { partnerId, companyId } };
       const before = await tx.partnerCompanySetting.findUnique({ where, select: SETTING_SELECT });
-      assertUnchangedSince(before?.updatedAt ?? null, dto.expectedUpdatedAt);
+      const present = (row: TSettingRow | null): IPartnerCompanySetting => {
+        const saved = row && toSavedValues(row);
+        return {
+          company,
+          saved,
+          updatedAt: row && row.updatedAt.toISOString(),
+          applied: toAppliedSetting(saved, partner),
+          canUpdate: true,
+        };
+      };
+      const isSaved = before ? isAlreadySaved(toSavedValues(before), values) : isEmpty;
+      await this.versions.assertSettingFresh(
+        tx,
+        { partner, company, row: before },
+        { expectedUpdatedAt: dto.expectedUpdatedAt, context },
+        isSaved,
+      );
+      if (isSaved) {
+        return present(before);
+      }
       const entry = (
         action: EAuditAction,
         id: string,
@@ -190,22 +210,14 @@ export class PartnerCompanySettingsService {
           companyId,
           ...logged,
         });
-      if (isEmpty) {
-        if (before) {
-          await tx.partnerCompanySetting.delete({ where: { id: before.id } });
-          await this.audit.record(
-            tx,
-            context,
-            entry(EAuditAction.Delete, before.id, { before: toSettingAuditValues(before) }),
-          );
-        }
-        return {
-          company,
-          saved: null,
-          updatedAt: null,
-          applied: toAppliedSetting(null, partner),
-          canUpdate: true,
-        };
+      if (before && isEmpty) {
+        await tx.partnerCompanySetting.delete({ where: { id: before.id } });
+        await this.audit.record(
+          tx,
+          context,
+          entry(EAuditAction.Delete, before.id, { before: toSettingAuditValues(before) }),
+        );
+        return present(null);
       }
       const after = await tx.partnerCompanySetting.upsert({
         where,
@@ -225,14 +237,7 @@ export class PartnerCompanySettingsService {
           await this.audit.record(tx, context, entry(EAuditAction.Update, after.id, changed));
         }
       }
-      const saved = toSavedValues(after);
-      return {
-        company,
-        saved,
-        updatedAt: after.updatedAt.toISOString(),
-        applied: toAppliedSetting(saved, partner),
-        canUpdate: true,
-      };
+      return present(after);
     });
   }
 }

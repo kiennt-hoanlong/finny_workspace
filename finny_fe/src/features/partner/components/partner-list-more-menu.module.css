@@ -1,0 +1,4 @@
+/* 6a: why the item is held, on a line of its own under it: a held item shows no tooltip on touch. */
+.reason {
+  display: block;
+}

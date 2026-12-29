@@ -5,6 +5,8 @@
  * against the enums Prisma generates on the backend. A value added on one side only stops the build.
  */
 
+import { EAccountDueDateSource } from './account';
+import { CASH_SOURCE_CODE_PATTERN } from './cash-source';
 import { EPermissionAction } from './permission';
 
 import type { IBank } from './bank';
@@ -95,24 +97,34 @@ export const PARTNER_PAYABLE_ACCOUNT_PATTERN = /^331\d{0,7}$/;
 export const PARTNER_CREDIT_LIMIT_PATTERN = /^\d{1,16}(\.\d{1,2})?$/;
 
 /**
- * QT-33 a: the roles a partner created on a journal line is given beforehand, by the account of
- * the line. `null`: none, the user chooses. The user may change them (QT-33 c).
+ * QT-33 a: the roles a partner added on a journal line is given beforehand, by the "Nguồn ngày đến
+ * hạn" of the account of the line: the accounts whose due date follows the receivable days of a
+ * partner (131 and those under it, as seeded) are for customers, those of the payable days (331)
+ * for suppliers. `null`: none, the user chooses. The user may change them (QT-33 c).
  */
 export const partnerRolesForAccount = (
-  accountCode: string,
+  dueDateSource: EAccountDueDateSource | null,
 ): { isCustomer: boolean; isSupplier: boolean } | null => {
-  if (PARTNER_RECEIVABLE_ACCOUNT_PATTERN.test(accountCode)) {
-    return { isCustomer: true, isSupplier: false };
+  switch (dueDateSource) {
+    case EAccountDueDateSource.PaymentTermReceivable:
+      return { isCustomer: true, isSupplier: false };
+    case EAccountDueDateSource.PaymentTermPayable:
+      return { isCustomer: false, isSupplier: true };
+    default:
+      return null;
   }
-  if (PARTNER_PAYABLE_ACCOUNT_PATTERN.test(accountCode)) {
-    return { isCustomer: false, isSupplier: true };
-  }
-  return null;
 };
+
+/**
+ * QT-37 a: the fixed code of "Khách lẻ", the partner shared by the sales to buyers nobody names.
+ * Nobody is asked to give it another role (QT-37 e).
+ */
+export const WALK_IN_PARTNER_CODE = 'KHACH-LE';
+
 /** Groups one partner can be in. */
 export const PARTNER_GROUPS_MAX = 20;
 export const PARTNER_GROUP_CODE_MAX_LENGTH = 20;
-export const PARTNER_GROUP_NAME_MAX_LENGTH = 100;
+export const PARTNER_GROUP_NAME_MAX_LENGTH = 255;
 export const PARTNER_BANK_ACCOUNT_HOLDER_MAX_LENGTH = 255;
 export const PARTNER_BANK_BRANCH_MAX_LENGTH = 255;
 
@@ -146,6 +158,9 @@ export const normalizeSwiftCode = (value: string): string => value.replace(/\s/g
  * underscore, starting with a letter or a digit.
  */
 export const PARTNER_CODE_PATTERN = /^[A-Z0-9][A-Z0-9._-]*$/;
+
+/** What the box of such a code takes as it is typed: the same characters, in either case. */
+export const PARTNER_TYPED_CODE_PATTERN = CASH_SOURCE_CODE_PATTERN;
 
 /**
  * The stored form of a partner or group code: trimmed and in upper case, so `ncc0001` and
@@ -303,11 +318,26 @@ export interface IPartnerSaveMergeSuggestion {
 /**
  * What `POST /partners` and `PATCH /partners/:id` answer: the partner saved, and the merge
  * suggestions its save made, for the message after it. A create makes them when someone not an
- * accountant answers "Không phải, tạo mới" (QT-22 f, UC 4.2 bước 6); an edit, when the scan that
- * follows it finds a pair (QT-23 b, UC 4.2 luồng sửa bước 4). Empty otherwise.
+ * accountant answers "Không phải, thêm đối tác mới" (QT-22 f, UC 4.2 bước 6); an edit, when the scan
+ * that follows it finds a pair (QT-23 b, UC 4.2 luồng sửa bước 4). Empty otherwise.
  */
 export interface ISavedPartner extends IPartner {
   createdMergeSuggestions: IPartnerSaveMergeSuggestion[];
+}
+
+/**
+ * What `GET /partners/code-check?code=` answers. The "Thêm đối tác" form asks it first, so that a
+ * taken code is told before what is checked after it (FIN-03 UC 4.2 5c). Nothing is kept for
+ * whoever asks: the save checks again.
+ */
+export interface IPartnerCodeCheck {
+  /** The code asked about, in its stored form. */
+  code: string;
+  /**
+   * QT-01: a partner carries the code, a merged or a deleted one included, or carried it before a
+   * code change.
+   */
+  isTaken: boolean;
 }
 
 /**
@@ -388,9 +418,10 @@ export interface ICreatePartnerInput {
   /** One of our companies, an active one; several partners may stand for one (QT-06 b). */
   internalCompanyId?: string | null;
   /**
-   * "Không phải, tạo mới" (QT-22 e, f): the partners `POST /partners/duplicate-suggestions` offered
-   * that the user said this one is not. Each pair is remembered when an accountant of the working
-   * company creates the partner; otherwise each is left as a merge suggestion waiting.
+   * "Không phải, thêm đối tác mới" (QT-22 e, f): the partners
+   * `POST /partners/duplicate-suggestions` offered that the user said this one is not. Each pair is
+   * remembered when an accountant of the working company creates the partner; otherwise each is left
+   * as a merge suggestion waiting.
    */
   notDuplicateOfIds?: string[];
 }
@@ -405,16 +436,38 @@ export interface IUpdatePartnerInput extends Partial<
 > {
   status?: TPartnerEditableStatus;
   /**
-   * The `updatedAt` of the partner the page read. Someone saved it since: `409 CHANGED_SINCE_READ`
-   * and nothing is saved ("Hai người sửa cùng lúc"). Left out, nothing is checked.
+   * The `updatedAt` of the partner the page read. Saved since, nothing is saved ("Hai người sửa
+   * cùng lúc"): `409 RECORD_CHANGED`, or `RECORD_CHANGED_BY_YOU` when the caller did it; the
+   * caller's own save sent again is answered as saved. A `status` alone, moved already by someone
+   * else: `409 DONE_BY_SOMEONE_ELSE`. Left out, nothing is checked.
    */
   expectedUpdatedAt?: string;
 }
 
-/** Query of `GET /partners`. Results are in the order of their codes. */
+/** A column the partner list is sorted by (UC 4.1 step 1). */
+export const EPartnerSort = {
+  Code: 'code',
+  Name: 'name',
+} as const;
+
+export type EPartnerSort = (typeof EPartnerSort)[keyof typeof EPartnerSort];
+
+/** Which way a list is sorted: up, from A to Z, or down. */
+export const ESortDirection = {
+  Asc: 'asc',
+  Desc: 'desc',
+} as const;
+
+export type ESortDirection = (typeof ESortDirection)[keyof typeof ESortDirection];
+
+/** Query of `GET /partners`. */
 export interface IPartnerListQuery {
   page?: number;
   limit?: number;
+  /** By code when left out. */
+  sort?: EPartnerSort;
+  /** Up when left out. */
+  direction?: ESortDirection;
   /** Part of the code, the name, the short name, an alias or the tax code, case ignored. */
   q?: string;
   /** A whole tax code, normalised: how a form finds partners that already carry it. */
@@ -436,8 +489,8 @@ export interface IPartnerListQuery {
   createdTo?: string;
 }
 
-/** QT-36: `POST /partners/export` takes the filters of the list, without its pages. */
-export type TPartnerExportQuery = Omit<IPartnerListQuery, 'page' | 'limit'>;
+/** QT-36: `POST /partners/export` takes the filters of the list, without its pages and its order. */
+export type TPartnerExportQuery = Omit<IPartnerListQuery, 'page' | 'limit' | 'sort' | 'direction'>;
 
 /**
  * QT-36 b: a partner as the MISA template of customers and suppliers takes it, in the order of
@@ -460,11 +513,23 @@ export interface IPartnerExportRow {
 /**
  * Body of `POST /partners/:id/aliases`: one more name the partner is known by, such as the name a
  * user typed before choosing this partner with "Dùng đối tác này". A name the partner already
- * carries, as its name or as an alias (case and spaces ignored), changes nothing and is no error.
- * Answers with the partner. Refused with `PARTNER_MERGED` when the partner is merged.
+ * carries, as its name or as an alias ("tên chuẩn hóa"), changes nothing and is no error. Answers
+ * with `IPartnerWithSavedAlias`. Refused with `PARTNER_MERGED` when the partner is merged.
  */
 export interface IAddPartnerAliasInput {
   name: string;
+}
+
+/**
+ * What `POST /partners/:id/aliases` answers: the partner, and what "Dùng đối tác này" kept of the
+ * name typed, for the message after it (QT-22 b).
+ */
+export interface IPartnerWithSavedAlias extends IPartner {
+  /**
+   * The name added as an alias. `null` when none was: the partner carries it already, or it is
+   * only a word such as "Công ty TNHH".
+   */
+  savedAlias: string | null;
 }
 
 /**
@@ -551,7 +616,10 @@ export interface IPartnerGroup {
   code: string;
   name: string;
   isActive: boolean;
-  /** Partners in the group, whatever their status. */
+  /**
+   * Partners in the group, active or not. The merged ones are left out: the partner kept took their
+   * groups over (QT-13.3 e), and nobody can take them out of one.
+   */
   partnerCount: number;
   createdAt: string;
   updatedAt: string;
@@ -563,11 +631,15 @@ export interface ICreatePartnerGroupInput {
   name: string;
 }
 
-/** Body of `PATCH /partner-groups/:id`. An inactive group keeps its partners but takes no new one. */
+/**
+ * Body of `PATCH /partner-groups/:id`. The code of a group never changes (QT-35 b). An inactive
+ * group keeps its partners but takes no new one.
+ */
 export interface IUpdatePartnerGroupInput {
-  code?: string;
   name?: string;
   isActive?: boolean;
+  /** The `updatedAt` of the group as it was read: a newer one is refused. */
+  expectedUpdatedAt: string;
 }
 
 /** Query of `GET /partner-groups`. Results are in the order of their codes. */

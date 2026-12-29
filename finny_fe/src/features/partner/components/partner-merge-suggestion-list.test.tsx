@@ -122,7 +122,7 @@ describe('PartnerMergeSuggestionList', () => {
       'DT00131 Cty Minh An',
       'DT00125 Công ty TNHH Vật tư Minh An',
       'Same tax code, Similar name',
-      'Created despite a duplicate hint',
+      'Added despite a duplicate hint',
       'Lê Minh Châu',
       '05/01/2027',
       'Pending',
@@ -136,7 +136,7 @@ describe('PartnerMergeSuggestionList', () => {
     ).toBeInTheDocument();
     expect(
       screen.getByText(
-        'Origin is one of three: system scan, a user clicked Suggest merge, created despite a duplicate hint.',
+        'Origin is one of three: system scan, a user clicked Suggest merge, added despite a duplicate hint.',
       ),
     ).toBeInTheDocument();
     expect(screen.queryByRole('navigation', { name: 'Pages' })).not.toBeInTheDocument();
@@ -196,7 +196,7 @@ describe('PartnerMergeSuggestionList', () => {
     expect(screen.getByText('Chỉ Kế toán, Kế toán trưởng thấy nút xác nhận')).toBeInTheDocument();
     expect(
       screen.getByText(
-        'Cách sinh là một trong ba: hệ thống tự rà, người dùng bấm Đề xuất gộp, tạo mới dù có gợi ý trùng.',
+        'Cách sinh là một trong ba: hệ thống tự rà, người dùng bấm Đề xuất gộp, thêm đối tác mới dù có gợi ý trùng.',
       ),
     ).toBeInTheDocument();
   });
@@ -322,17 +322,27 @@ describe('PartnerMergeSuggestionList', () => {
     renderSuggestions();
 
     expect(await screen.findByRole('heading', { name: '0 suggestions' })).toBeInTheDocument();
-    expect(screen.getByText('No merge suggestion is waiting for a decision')).toBeInTheDocument();
+    expect(screen.getByText('No merge suggestion is waiting for confirmation')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Clear filters' })).not.toBeInTheDocument();
     expect(screen.queryByRole('navigation', { name: 'Pages' })).not.toBeInTheDocument();
     expect(screen.queryByText(/^Origin is one of three/)).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ['', 'Không có đề xuất gộp nào đang chờ xác nhận'],
+    ['?status=REJECTED', 'Không tìm thấy kết quả phù hợp'],
+  ])('is empty at "%s" in the words of the spec: %s', async (searchParams, sentence) => {
+    answerSuggestions(emptyPage);
+    renderSuggestions({ searchParams, locale: 'vi' });
+
+    expect(await screen.findByText(sentence)).toBeInTheDocument();
   });
 
   it('offers to clear the filter when nothing matches it', async () => {
     const requests = answerSuggestions(emptyPage);
     const { urls } = renderSuggestions({ searchParams: '?status=REJECTED' });
 
-    expect(await screen.findByText('No merge suggestion matches the filter')).toBeInTheDocument();
+    expect(await screen.findByText('No matching results')).toBeInTheDocument();
     expect(requests[0]?.get('status')).toBe(EPartnerMergeSuggestionStatus.Rejected);
 
     await userEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
@@ -347,7 +357,7 @@ describe('PartnerMergeSuggestionList', () => {
     const requests = answerSuggestions(pageOf([], { page: 4, total: 120, totalPages: 3 }));
     renderSuggestions({ searchParams: '?page=4' });
 
-    expect(await screen.findByText('No merge suggestion matches the filter')).toBeInTheDocument();
+    expect(await screen.findByText('No matching results')).toBeInTheDocument();
     // The pages show only with rows: the button is the one way back.
     expect(screen.queryByRole('navigation', { name: 'Pages' })).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
@@ -400,6 +410,30 @@ describe('PartnerMergeSuggestionList', () => {
 
     expect(await screen.findByRole('heading', { name: '1 suggestion' })).toBeInTheDocument();
     expect(card).toHaveAttribute('aria-busy', 'false');
+  });
+
+  it('does not tell of the next status in the words for the last one, which was empty', async () => {
+    // The suggestions waiting wait until the test gives them.
+    const waiting = Promise.withResolvers<TSuggestionPage>();
+    server.use(
+      http.get('*/partner-merge-suggestions', async ({ request }) => {
+        const status = new URL(request.url).searchParams.get('status');
+        const isWaiting = status === EPartnerMergeSuggestionStatus.Pending;
+        return HttpResponse.json(isWaiting ? await waiting.promise : emptyPage);
+      }),
+    );
+    renderSuggestions({ searchParams: '?status=MERGED' });
+    expect(await screen.findByText('No matching results')).toBeInTheDocument();
+
+    await chooseStatus('Pending');
+
+    expect(await screen.findByText('loading suggestions')).toBeInTheDocument();
+    expect(
+      screen.queryByText('No merge suggestion is waiting for confirmation'),
+    ).not.toBeInTheDocument();
+
+    waiting.resolve(waitingPage);
+    expect(await screen.findByRole('heading', { name: '3 suggestions' })).toBeInTheDocument();
   });
 
   it('opens the compare page from anywhere on a row', async () => {

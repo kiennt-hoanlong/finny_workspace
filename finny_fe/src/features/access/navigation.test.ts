@@ -196,8 +196,8 @@ describe('getVisibleAdminTabs for an active director without a cell', () => {
 });
 
 describe('getVisibleCatalogGroups', () => {
-  const entryIdsFor = (permissions: string[]): string[][] =>
-    getVisibleCatalogGroups(CATALOG_GROUPS, permissions).map(({ entries }) =>
+  const entryIdsFor = (permissions: string[], isCompanyActive = true): string[][] =>
+    getVisibleCatalogGroups(CATALOG_GROUPS, permissions, isCompanyActive).map(({ entries }) =>
       entries.map(({ id }) => id),
     );
 
@@ -209,12 +209,24 @@ describe('getVisibleCatalogGroups', () => {
       ['expenseItems', 'projects'],
       ['voucherTypes', 'numberingRules', 'sampleEntries', 'defaultAccounts'],
       ['reportLines', 'cashFlowMappings'],
-      ['partners'],
+      ['partners', 'partnerMergeSuggestions'],
     ]);
   });
 
+  // FIN-03 UC 4.1: the import screen is for whoever may add partners, as its button is.
+  it('adds the screens that only write for whoever may write there, at an active company', () => {
+    const create = composePermissionCode(EAuditModule.Fin03, EPermissionAction.Create);
+    const cells = [view(EAuditModule.Fin03), create];
+
+    expect(entryIdsFor(cells)).toEqual([['partners', 'partnerImport', 'partnerMergeSuggestions']]);
+    expect(entryIdsFor(cells, false)).toEqual([['partners', 'partnerMergeSuggestions']]);
+    expect(entryIdsFor([create])).toEqual([]);
+  });
+
   it('E14 drops a group left without an entry', () => {
-    expect(entryIdsFor([view(EAuditModule.Fin03)])).toEqual([['partners']]);
+    expect(entryIdsFor([view(EAuditModule.Fin03)])).toEqual([
+      ['partners', 'partnerMergeSuggestions'],
+    ]);
     expect(entryIdsFor([])).toEqual([]);
   });
 });

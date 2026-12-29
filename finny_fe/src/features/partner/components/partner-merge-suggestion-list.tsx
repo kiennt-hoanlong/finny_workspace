@@ -61,6 +61,8 @@ export const PartnerMergeSuggestionList = ({
 
   const { items, meta } = query.data;
   const hasRows = items.length > 0;
+  // The last page had none: it says nothing of the status or the page now asked for.
+  if (!hasRows && query.isPlaceholderData) return loading;
   // A page past the last one also comes back empty: the way out is the same.
   const isNarrowed = isPartnerMergeSuggestionListFiltered(params) || meta.total > 0;
   const emptyText = isNarrowed ? t('merge.list.noMatch') : t('merge.list.empty');

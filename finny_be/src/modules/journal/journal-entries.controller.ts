@@ -87,7 +87,11 @@ export class JournalEntriesController {
     private readonly reads: JournalEntryReadService,
   ) {}
 
-  /** 1.1: a new draft; `post: true` posts it right after (5.3). */
+  /**
+   * 1.1: a new draft; `post: true` posts it right after (5.3). A key sent again with the same entry
+   * is answered as the first time. Another content is saved over that draft, at the version
+   * `replacesVersion` says it is at; without one it is refused, 409 `JOURNAL_ENTRY_ALREADY_MADE`.
+   */
   @ApiEnvelope(SavedJournalEntryResponseDto, { status: HttpStatus.CREATED })
   @ApiErrors(HttpStatus.CONFLICT, HttpStatus.UNPROCESSABLE_ENTITY)
   @ApiHeader({ name: IDEMPOTENCY_KEY_HEADER, required: false })

@@ -102,6 +102,12 @@ export interface ICreateJournalEntryInput extends IJournalEntryInput {
   copyKind?: EJournalEntryCopyKind;
   /** "Lưu và ghi sổ": saves, then posts. */
   post?: boolean;
+  /**
+   * Saves this content over the draft of another one the key has made, at the version the caller
+   * knows it at. Left out, that is refused (`JOURNAL_ENTRY_ALREADY_MADE`): of two saves of a form the
+   * older may be the last to arrive.
+   */
+  replacesVersion?: number;
 }
 
 /**
@@ -408,14 +414,20 @@ export interface IPartnerTermsInput {
 }
 
 /**
- * What applies to a partner on a line of the working company (FIN-03 QT-09): the days of credit the
- * company set, else those of the partner; `null` where neither has any. A partner that is no longer
- * there is left out of the answer.
+ * What applies to a partner on a line of the working company (FIN-03 QT-09, QT-10 a): the days of
+ * credit the company set, else those of the partner; `null` where neither has any. A partner that
+ * is no longer there is left out of the answer.
  */
 export interface IPartnerTerms {
   partnerId: string;
   receivableCreditDays: number | null;
   payableCreditDays: number | null;
+  /**
+   * The account a line without one is filled in with when the partner is chosen. `null` leaves it
+   * to the author: the partner is both a customer and a supplier, or its account takes no line at
+   * the company.
+   */
+  defaultAccountId: string | null;
 }
 
 /** `GET /journal-entries/book-rate`: the book rate of a fund source, with what it comes from. */

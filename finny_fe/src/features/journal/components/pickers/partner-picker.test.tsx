@@ -1,6 +1,6 @@
 import { useState } from 'react';
 
-import { EPartnerSearchMatchField, EPartnerStatus } from '@finny/shared';
+import { EPartnerSearchMatchField, EPartnerStatus, PARTNER_SEARCH_MAX_LENGTH } from '@finny/shared';
 import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
@@ -15,13 +15,17 @@ const [PAPER, TRADING] = partnerPageFixture.items;
 const ORIGINAL_CODE = 'Theo mã gốc (không quy về đối tác giữ lại)';
 const SONG_HONG: ICodedRef = { id: 'pt-150', code: 'DT00150', name: 'Công ty Sông Hồng' };
 
-/** The directory answering a search on a name; `searches` keeps the query of each read. */
-const servePartners = () => {
+/**
+ * The directory answering a search on a name, held back until `wait` is over; `searches` keeps the
+ * query of each read.
+ */
+const servePartners = (wait: Promise<void> = Promise.resolve()) => {
   const searches: URLSearchParams[] = [];
   server.use(
-    http.get('*/partners', ({ request }) => {
+    http.get('*/partners', async ({ request }) => {
       const query = new URL(request.url).searchParams;
       searches.push(query);
+      await wait;
       const q = query.get('q')?.toLowerCase() ?? '';
       const items = partnerPageFixture.items.filter((item) => item.name.toLowerCase().includes(q));
       return HttpResponse.json({ ...partnerPageFixture, items });
@@ -78,6 +82,7 @@ interface IHarnessProps {
   isActiveOnly?: boolean;
   isClearable?: boolean;
   hasOriginalCode?: boolean;
+  onAdd?: (typedName: string) => void;
   onPick?: (id: string | null, partner?: IPartnerListItem) => void;
 }
 
@@ -217,6 +222,87 @@ describe('PartnerPicker', () => {
     );
 
     expect(getField()).toHaveValue('DT00200 · In Hoa Sen');
+  });
+
+  describe('with "+ Thêm đối tác" (FIN-03 UC 4.4, bước 1)', () => {
+    const ADD_ROW =
+      /^\+ Thêm đối tác "Cty Minh An"\s+Không có đối tác khớp; ô này tìm cả theo tên gọi khác$/;
+    const EMPTY_TEXT = 'Không tìm thấy đối tác phù hợp. Hãy thử từ khóa khác';
+
+    it('offers to add what is typed once the search found nothing, and gives it over', async () => {
+      const { promise: answered, resolve: answer } = Promise.withResolvers<undefined>();
+      const searches = servePartners(answered);
+      const onAdd = vi.fn();
+      const onPick = vi.fn();
+      renderWithProviders(
+        <Harness initial={SONG_HONG.id} onAdd={onAdd} onPick={onPick} selected={SONG_HONG} />,
+        { locale: 'vi' },
+      );
+      await userEvent.clear(getField());
+
+      await userEvent.type(getField(), '  Cty Minh An ');
+      await waitFor(() => expect(searches.at(-1)?.get('q')).toBe('Cty Minh An'));
+      // Nothing to add before the server has answered.
+      expect(screen.queryByRole('option')).not.toBeInTheDocument();
+      answer(undefined);
+      expect(await screen.findByRole('option')).toHaveAccessibleName(ADD_ROW);
+      expect(screen.queryByText(EMPTY_TEXT)).not.toBeInTheDocument();
+      await userEvent.click(screen.getByRole('option'));
+
+      expect(onAdd.mock.calls).toEqual([['Cty Minh An']]);
+      // The partner chosen before stays: the caller puts another one in its place, or none.
+      expect(onPick).not.toHaveBeenCalled();
+      expect(getField()).toHaveValue('DT00150 · Công ty Sông Hồng');
+    });
+
+    it('takes the row with Enter', async () => {
+      servePartners();
+      const onAdd = vi.fn();
+      renderWithProviders(<Harness onAdd={onAdd} />, { locale: 'vi' });
+
+      await userEvent.type(getField(), 'Cty Minh An');
+      await screen.findByRole('option');
+      await userEvent.keyboard('{Enter}');
+
+      expect(onAdd.mock.calls).toEqual([['Cty Minh An']]);
+      expect(getField()).toHaveValue('');
+    });
+
+    it('gives over a name longer than a search whole', async () => {
+      const searches = servePartners();
+      const onAdd = vi.fn();
+      renderWithProviders(<Harness onAdd={onAdd} />, { locale: 'vi' });
+      const name = `Công ty ${'x'.repeat(PARTNER_SEARCH_MAX_LENGTH)}`;
+
+      await userEvent.click(getField());
+      await userEvent.paste(name);
+      await userEvent.click(await screen.findByRole('option', { name: /^\+ Thêm đối tác/ }));
+
+      expect(searches.at(-1)?.get('q')).toBe(name.slice(0, PARTNER_SEARCH_MAX_LENGTH));
+      expect(onAdd.mock.calls).toEqual([[name]]);
+    });
+
+    it('offers the partners a search found alone', async () => {
+      servePartners();
+      renderWithProviders(<Harness onAdd={vi.fn()} />, { locale: 'vi' });
+
+      await userEvent.click(getField());
+      expect(await screen.findAllByRole('option')).toHaveLength(partnerPageFixture.items.length);
+      await userEvent.type(getField(), 'binh');
+
+      await waitFor(() => expect(screen.getAllByRole('option')).toHaveLength(1));
+      expect(screen.getByRole('option')).toHaveAccessibleName(/KH0001/);
+    });
+
+    it('offers nothing to add when the search failed: the partner may be there', async () => {
+      server.use(http.get('*/partners', () => HttpResponse.error()));
+      renderWithProviders(<Harness onAdd={vi.fn()} />, { locale: 'vi' });
+
+      await userEvent.type(getField(), 'Cty Minh An');
+
+      expect(await screen.findByText(/Không kết nối được/)).toBeInTheDocument();
+      expect(screen.queryByRole('option')).not.toBeInTheDocument();
+    });
   });
 
   it('has no "Theo mã gốc" unless asked for', async () => {

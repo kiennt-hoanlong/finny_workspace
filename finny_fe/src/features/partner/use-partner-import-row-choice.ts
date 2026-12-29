@@ -18,10 +18,10 @@ import type { TPartnerImportRowResolver } from './use-partner-import-pending';
 
 /**
  * What a card asks before or instead of sending a choice: the reason to skip, using a partner
- * again (QT-22 g), creating a partner with the tax code of a company of the group (QT-22 d), or
- * the note that only an accountant can use a partner again.
+ * again (QT-22 g), creating a partner with the tax code of a company of the group (QT-22 d); or
+ * the note that only an accountant can use a partner again, or that the code of the row is taken.
  */
-export type TPartnerImportRowPrompt = 'skip' | 'reactivate' | 'internal' | 'blocked';
+export type TPartnerImportRowPrompt = 'skip' | 'reactivate' | 'internal' | 'blocked' | 'codeTaken';
 
 /** The suggestion of the partner picked, or of the partner it was merged into since. */
 const findPicked = (
@@ -97,15 +97,21 @@ export const usePartnerImportRowChoice = (
     },
     internal,
     chooseExisting: () => {
-      if (selected?.partner.status === EPartnerStatus.Inactive) askReactivate();
-      else sendExisting(false);
+      if (selected?.partner.status === EPartnerStatus.Inactive) {
+        askReactivate();
+        return;
+      }
+      setPrompt(null);
+      sendExisting(false);
     },
     reactivate: () => {
       setPrompt(null);
       sendExisting(true);
     },
+    // UC 4.6 6c comes before the question of QT-22 d: a row whose code is taken adds nobody, so
+    // nothing is asked about it. With no question to ask, the backend answers for the code.
     chooseNew: () => {
-      if (internal) setPrompt('internal');
+      if (internal) setPrompt(row.takenCode === null ? 'internal' : 'codeTaken');
       else sendNew();
     },
     confirmNew: sendNew,

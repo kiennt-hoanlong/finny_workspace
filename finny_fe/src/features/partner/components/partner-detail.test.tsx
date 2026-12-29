@@ -1,8 +1,16 @@
-import { EPartnerKind, EPartnerSource, EPartnerStatus } from '@finny/shared';
+import { EPartnerKind, EPartnerSource, EPartnerStatus, EPermissionAction } from '@finny/shared';
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { Route, Routes } from 'react-router';
 
-import { partnerFixture, renderWithProviders, stubViewportWidth } from '@/test-utils';
+import { RequireAuth } from '@/features/auth';
+import {
+  fin03Cells,
+  partnerFixture,
+  renderWithProviders,
+  signInWith,
+  stubViewportWidth,
+} from '@/test-utils';
 
 import { PartnerDetailHeader } from './partner-detail-header';
 import { PartnerInfoCard } from './partner-info-card';
@@ -59,13 +67,36 @@ const makeDisabledActions = () => {
 const getMenuItemNames = (): (string | null)[] =>
   screen.getAllByRole('menuitem').map((item) => item.textContent);
 
+/**
+ * The header as the partner page shows it: under `RequireAuth`, so the cells of the user are read
+ * before it shows.
+ */
+const renderHeader = async (
+  partner: IPartner = partnerFixture,
+  actions?: TPartnerDetailAction[],
+) => {
+  const view = renderWithProviders(
+    <Routes>
+      <Route element={<RequireAuth />}>
+        <Route element={<PartnerDetailHeader actions={actions} partner={partner} />} path="*" />
+      </Route>
+    </Routes>,
+  );
+  await screen.findByRole('heading', { level: 1 });
+  return view;
+};
+
 describe('PartnerDetailHeader', () => {
+  beforeEach(() => {
+    signInWith(fin03Cells(EPermissionAction.Update));
+  });
+
   afterEach(() => {
     vi.unstubAllGlobals();
   });
 
-  it('titles the page with the code and the name, and shows the status', () => {
-    renderWithProviders(<PartnerDetailHeader partner={partnerFixture} />);
+  it('titles the page with the code and the name, and shows the status', async () => {
+    await renderHeader();
 
     expect(
       screen.getByRole('heading', { level: 1, name: 'NCC0001 An Phat Paper Co., Ltd' }),
@@ -73,9 +104,9 @@ describe('PartnerDetailHeader', () => {
     expect(screen.getByText('In use')).toBeInTheDocument();
   });
 
-  it('leads to the edit screen from a button on a desktop (P0-T06-S3)', () => {
+  it('leads to the edit screen from a button on a desktop (P0-T06-S3)', async () => {
     stubViewportWidth(1440);
-    renderWithProviders(<PartnerDetailHeader partner={partnerFixture} />);
+    await renderHeader();
 
     expect(screen.getByRole('link', { name: 'Edit' })).toHaveAttribute(
       'href',
@@ -86,7 +117,7 @@ describe('PartnerDetailHeader', () => {
 
   it('leads to the edit screen from the "…" menu below a desktop (P0-T06-S3)', async () => {
     stubViewportWidth(1024);
-    const { router } = renderWithProviders(<PartnerDetailHeader partner={partnerFixture} />);
+    const { router } = await renderHeader();
 
     expect(screen.queryByRole('link', { name: 'Edit' })).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'More actions' }));
@@ -95,10 +126,22 @@ describe('PartnerDetailHeader', () => {
     expect(router.state.location.pathname).toBe('/catalogs/partners/pt-1/edit');
   });
 
-  it('offers no action for a merged partner', () => {
+  it.each([1440, 1024])(
+    'offers no "Edit" to a user without the Update cell, at %ipx (QT-19 d)',
+    async (width) => {
+      signInWith(fin03Cells());
+      stubViewportWidth(width);
+      await renderHeader();
+
+      expect(screen.queryByRole('link', { name: 'Edit' })).not.toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'More actions' })).not.toBeInTheDocument();
+    },
+  );
+
+  it('offers no action for a merged partner', async () => {
     stubViewportWidth(1440);
     const { actions } = makeOtherActions();
-    renderWithProviders(<PartnerDetailHeader actions={actions} partner={mergedPartner} />);
+    await renderHeader(mergedPartner, actions);
 
     expect(screen.getByText('Merged')).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'Edit' })).not.toBeInTheDocument();
@@ -110,7 +153,7 @@ describe('PartnerDetailHeader', () => {
     it('shows each one as a button on a desktop', async () => {
       stubViewportWidth(1440);
       const { actions, changeCode } = makeOtherActions();
-      renderWithProviders(<PartnerDetailHeader actions={actions} partner={partnerFixture} />);
+      await renderHeader(partnerFixture, actions);
 
       expect(screen.getByRole('link', { name: 'Edit' })).toBeInTheDocument();
       expect(screen.getByRole('button', { name: 'Delete' })).toBeInTheDocument();
@@ -123,7 +166,7 @@ describe('PartnerDetailHeader', () => {
     it('keeps a tablet action as a button and folds the others into "…" on a tablet', async () => {
       stubViewportWidth(1024);
       const { actions, changeCode } = makeOtherActions();
-      renderWithProviders(<PartnerDetailHeader actions={actions} partner={partnerFixture} />);
+      await renderHeader(partnerFixture, actions);
 
       expect(screen.getByRole('button', { name: 'Delete' })).toBeInTheDocument();
       expect(screen.queryByRole('button', { name: 'Change code' })).not.toBeInTheDocument();
@@ -137,7 +180,7 @@ describe('PartnerDetailHeader', () => {
     it('folds every action into "…" on a phone, in the order given', async () => {
       stubViewportWidth(375);
       const { actions, remove } = makeOtherActions();
-      renderWithProviders(<PartnerDetailHeader actions={actions} partner={partnerFixture} />);
+      await renderHeader(partnerFixture, actions);
 
       expect(screen.queryByRole('button', { name: 'Delete' })).not.toBeInTheDocument();
       await userEvent.click(screen.getByRole('button', { name: 'More actions' }));
@@ -150,9 +193,7 @@ describe('PartnerDetailHeader', () => {
     it('shows a disabled action as a disabled button on a desktop, even one with a link', async () => {
       stubViewportWidth(1440);
       const { actions, changeCode } = makeDisabledActions();
-      const { router } = renderWithProviders(
-        <PartnerDetailHeader actions={actions} partner={partnerFixture} />,
-      );
+      const { router } = await renderHeader(partnerFixture, actions);
 
       expect(screen.getByRole('link', { name: 'Edit' })).toBeInTheDocument();
       expect(screen.queryByRole('link', { name: 'Suggest merge' })).not.toBeInTheDocument();
@@ -168,9 +209,7 @@ describe('PartnerDetailHeader', () => {
     it('greys out a disabled action in "…" and runs nothing from it', async () => {
       stubViewportWidth(375);
       const { actions, changeCode } = makeDisabledActions();
-      const { router } = renderWithProviders(
-        <PartnerDetailHeader actions={actions} partner={partnerFixture} />,
-      );
+      const { router } = await renderHeader(partnerFixture, actions);
 
       await userEvent.click(screen.getByRole('button', { name: 'More actions' }));
       expect(screen.getByRole('menuitem', { name: 'Edit' })).toBeEnabled();

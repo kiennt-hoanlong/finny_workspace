@@ -96,8 +96,10 @@ const typeAmount = async (lineNo: number, amount: string) => {
   await userEvent.tab();
 };
 
+const scrollIntoView = vi.fn<Element['scrollIntoView']>();
+
 beforeAll(() => {
-  Element.prototype.scrollIntoView = vi.fn();
+  Element.prototype.scrollIntoView = scrollIntoView;
 });
 
 describe('NewEntryForm, "Cặp Nợ Có"', () => {
@@ -137,6 +139,8 @@ describe('NewEntryForm, "Cặp Nợ Có"', () => {
 
     await userEvent.click(screen.getByRole('button', { name: 'Chi tiết dòng 1' }));
 
+    // From the first box: the button is at the far end of the table.
+    expect(scrollIntoView).toHaveBeenLastCalledWith({ block: 'nearest', inline: 'start' });
     const debit = screen.getByRole('region', { name: 'Chi tiết bên Nợ' });
     const credit = screen.getByRole('region', { name: 'Chi tiết bên Có' });
     expect(within(debit).getByRole('combobox', { name: 'Hạng mục chi phí' })).toBeInTheDocument();

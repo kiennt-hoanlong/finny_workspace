@@ -1,4 +1,4 @@
-import { EApiErrorCode } from '@finny/shared';
+import { EApiErrorCode, EAuditObjectType } from '@finny/shared';
 
 import { createI18n } from '@/i18n';
 import { ApiError } from '@/lib';
@@ -6,7 +6,8 @@ import { partnerBankAccountFixture } from '@/test-utils';
 
 import { getBankAccountEnding, getBankAccountErrorText } from './bank-account-format';
 
-const t = createI18n('vi').getFixedT('vi', 'partner');
+const i18n = createI18n('vi');
+const t = i18n.getFixedT('vi', 'partner');
 
 describe('getBankAccountEnding', () => {
   // A person's number comes masked to its last 4 digits (QT-34 a): it names the same account.
@@ -40,11 +41,23 @@ describe('getBankAccountEnding', () => {
 });
 
 describe('getBankAccountErrorText', () => {
-  it('leaves a save someone else made first to the common words (examples-and-nfr, row 6)', () => {
-    const refusal = new ApiError(409, '', { code: EApiErrorCode.ChangedSinceRead });
+  const tCommon = i18n.getFixedT('vi', 'common');
 
-    expect(getBankAccountErrorText(refusal, t)).toBe(
-      'Dữ liệu đã được người khác thay đổi. Hãy tải lại trang',
+  it('says who deleted the account meanwhile (MSG-CHUNG-10)', () => {
+    const account = [EAuditObjectType.PartnerBankAccount, 'Vietcombank', '7890'];
+    const refusal = new ApiError(409, '', {
+      code: EApiErrorCode.RecordRemoved,
+      mentions: [...account, 'Trần Thị Bình', '', '2027-01-12T03:05:00.000Z'],
+    });
+
+    expect(getBankAccountErrorText(refusal, 'change', t, tCommon)).toBe(
+      'Tài khoản Vietcombank, số cuối 7890 đã được Trần Thị Bình xóa lúc 10:05 12/01/2027. Hãy tải lại trang',
     );
+  });
+
+  it('keeps the words of the rule that an inactive account is never the default', () => {
+    const refusal = new ApiError(409, '', { code: EApiErrorCode.PartnerBankAccountInactive });
+
+    expect(getBankAccountErrorText(refusal, 'change', t, tCommon)).toBe(t('bank.error.inactive'));
   });
 });

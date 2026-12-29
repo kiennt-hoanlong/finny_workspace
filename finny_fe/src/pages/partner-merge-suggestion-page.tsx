@@ -30,6 +30,8 @@ import type { IPartnerMergeSide, IPartnerMergeSuggestion } from '@finny/shared';
 
 interface IPartnerMergeSuggestionViewProps {
   suggestion: IPartnerMergeSuggestion;
+  /** When it was last read. */
+  readAt: number;
 }
 
 /**
@@ -37,7 +39,7 @@ interface IPartnerMergeSuggestionViewProps {
  * (P0-T10.5, P0-T10.6). Mounted again for each suggestion, so a partner chosen to keep on one,
  * and how a command on it ended, are not carried over to the next.
  */
-const PartnerMergeSuggestionView = ({ suggestion }: IPartnerMergeSuggestionViewProps) => {
+const PartnerMergeSuggestionView = ({ suggestion, readAt }: IPartnerMergeSuggestionViewProps) => {
   const { t } = useTranslation('partner');
   const workingCompanyName = useSessionQuery().data?.activeCompany?.name ?? null;
   // Only what the user picked: the partner the system chose stays with the suggestion.
@@ -71,8 +73,8 @@ const PartnerMergeSuggestionView = ({ suggestion }: IPartnerMergeSuggestionViewP
   // (open question 7). The card still asks for the note whenever they differ, so a refusal that
   // asks for it (3b) finds its box.
   const showsIdentityMismatch = showsImpact && identityMismatches.length > 0;
-  const decide = usePartnerMergeDecision({ suggestion, keepPartnerId: keepId });
-  // "Tạo đề xuất" found the pair already waiting (1d): this is that suggestion, not a new one.
+  const decide = usePartnerMergeDecision({ suggestion, readAt, keepPartnerId: keepId });
+  // "Thêm đề xuất" found the pair already waiting (1d): this is that suggestion, not a new one.
   const isLandingOnExisting = usePartnerMergeLandingNotice();
   const showsExisting = isPending && isLandingOnExisting;
 
@@ -159,6 +161,7 @@ const PartnerMergeSuggestionView = ({ suggestion }: IPartnerMergeSuggestionViewP
           mergedCode={decide.mergedCode}
           needsVerification={identityMismatches.length > 0}
           onConfirm={decide.confirm}
+          onInvalid={decide.clearError}
           onReject={decide.openReject}
         />
       ) : null}
@@ -174,8 +177,8 @@ const PartnerMergeSuggestionView = ({ suggestion }: IPartnerMergeSuggestionViewP
   );
 };
 
-const renderView = (suggestion: IPartnerMergeSuggestion) => (
-  <PartnerMergeSuggestionView key={suggestion.id} suggestion={suggestion} />
+const renderView = (suggestion: IPartnerMergeSuggestion, readAt: number) => (
+  <PartnerMergeSuggestionView key={suggestion.id} readAt={readAt} suggestion={suggestion} />
 );
 
 /**

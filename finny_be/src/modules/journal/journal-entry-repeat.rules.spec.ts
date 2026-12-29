@@ -64,15 +64,69 @@ describe('isSameDraft (FIN-01 mục 6 dòng 7)', () => {
   });
 
   it.each<[string, Partial<IDraftContent>]>([
-    ['the general part', { description: 'Trả tiền nhập khẩu tháng 1' }],
-    ['a line', { lines: [{ ...LINE, dueDate: null }, ...DRAFT.lines.slice(1)] }],
     ['the order of the lines', { lines: [...DRAFT.lines].reverse() }],
-    ['the files', { attachments: [FILE] }],
-    [
-      'what is said of a file',
-      { attachments: [{ ...FILE, note: 'Bản chụp' }, ...DRAFT.attachments.slice(1)] },
-    ],
+    ['a line taken off', { lines: DRAFT.lines.slice(1) }],
+    ['a file taken off', { attachments: [FILE] }],
   ])('tells another save by %s', (_part, change) => {
     expect(isSameDraft(DRAFT, { ...DRAFT, ...change })).toBe(false);
+  });
+
+  // Every box of the form with another value: one that is not compared would be a change lost,
+  // and told as saved.
+  it.each(
+    Object.entries({
+      postingDate: '2027-01-13',
+      documentDate: null,
+      documentTypeId: 'pc',
+      documentNumberSource: EDocumentNumberSource.System,
+      documentNumber: 'PKT-2027-00005',
+      description: 'Trả tiền nhập khẩu tháng 1',
+      currencyCode: 'VND',
+      templateId: 't-1',
+      inputMode: EJournalEntryInputMode.Pair,
+    } satisfies Omit<IDraftContent, 'lines' | 'attachments'>),
+  )('tells another save by %s', (box, value) => {
+    const typed: IDraftContent = {
+      ...DRAFT,
+      documentNumberSource: EDocumentNumberSource.Manual,
+      documentNumber: 'PKT-2027-00004',
+    };
+    expect(isSameDraft(typed, { ...typed })).toBe(true);
+    expect(isSameDraft(typed, { ...typed, [box]: value })).toBe(false);
+  });
+
+  it.each(
+    Object.entries({
+      pairNo: 1,
+      accountId: 'a-131',
+      debit: 12_700_001,
+      credit: 1,
+      partnerId: 'p-2',
+      employeeId: 'e-1',
+      departmentId: 'd-1',
+      expenseItemId: 'i-1',
+      projectId: 'j-1',
+      projectItemId: 's-1',
+      fundSourceId: 'f-1',
+      dueDate: null,
+      foreignAmount: '500.01',
+      rateType: EExchangeRateType.Book,
+      description: 'Đợt 1',
+    } satisfies IDraftContent['lines'][number]),
+  )('tells another save by %s of a line', (box, value) => {
+    const lines = [{ ...LINE, [box]: value }, ...DRAFT.lines.slice(1)];
+    expect(isSameDraft(DRAFT, { ...DRAFT, lines })).toBe(false);
+  });
+
+  it.each(
+    Object.entries({
+      storedFileId: 'f-3',
+      purpose: EJournalAttachmentPurpose.ReversalBasis,
+      fileCategory: 'Hợp đồng',
+      note: 'Bản chụp',
+    } satisfies IDraftContent['attachments'][number]),
+  )('tells another save by %s of a file', (box, value) => {
+    const attachments = [{ ...FILE, [box]: value }, ...DRAFT.attachments.slice(1)];
+    expect(isSameDraft(DRAFT, { ...DRAFT, attachments })).toBe(false);
   });
 });

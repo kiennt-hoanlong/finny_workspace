@@ -39,7 +39,7 @@ const NOT_MERGED = {
   ...LIVE_PARTNER,
 } satisfies Prisma.PartnerWhereInput;
 
-/** A pair a person rejected, or an accountant answered "Không phải, tạo mới" for (QT-23 d). */
+/** QT-23 d: a person rejected it, or an accountant answered "Không phải, thêm đối tác mới". */
 const REMEMBERED = {
   status: Rejected,
   decidedById: { not: null },

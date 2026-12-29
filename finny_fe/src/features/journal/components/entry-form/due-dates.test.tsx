@@ -1,8 +1,10 @@
 import { composePermissionCode, EAuditModule, EPermissionAction } from '@finny/shared';
-import { screen, waitFor, within } from '@testing-library/react';
+import { focusManager } from '@tanstack/react-query';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 
+import { makeQueryClient } from '@/lib';
 import {
   journalEntryCopyFixture,
   journalEntryDetailFixture,
@@ -46,8 +48,18 @@ const CREDITOR = { ...partnerFixture, payableCreditDays: 30 };
 const CREDITOR_REF = { id: CREDITOR.id, code: CREDITOR.code, name: CREDITOR.name };
 const OTHER = { ...partnerFixture, id: 'pt-9', code: 'NCC0009', name: 'Minh An Office Supply' };
 const TERMS: IPartnerTerms[] = [
-  { partnerId: CREDITOR.id, receivableCreditDays: 15, payableCreditDays: 45 },
-  { partnerId: OTHER.id, receivableCreditDays: null, payableCreditDays: 10 },
+  {
+    partnerId: CREDITOR.id,
+    receivableCreditDays: 15,
+    payableCreditDays: 45,
+    defaultAccountId: null,
+  },
+  {
+    partnerId: OTHER.id,
+    receivableCreditDays: null,
+    payableCreditDays: 10,
+    defaultAccountId: null,
+  },
 ];
 const FAILED_NOTE =
   'Chưa lấy được số ngày được nợ của đối tác. Hãy nhập hạn thanh toán hoặc bấm Thử lại';
@@ -173,6 +185,33 @@ beforeAll(() => {
 });
 
 describe('"Hạn thanh toán" of a line (UC 4.2, field 16)', () => {
+  afterEach(() => {
+    focusManager.setFocused(undefined);
+  });
+
+  it('follows the days of credit changed meanwhile, once the user is back on the form', async () => {
+    serve();
+    serveTerms();
+    const { queryClient } = await renderNewEntry();
+    queryClient.setDefaultOptions(makeQueryClient().getDefaultOptions());
+    await oweCreditor();
+    expect(await expectDueDate(1, '26/02/2027')).toBeInTheDocument();
+
+    server.use(
+      http.post('*/journal-entries/partner-terms', () =>
+        HttpResponse.json([
+          { partnerId: CREDITOR.id, receivableCreditDays: 15, payableCreditDays: 60 },
+        ]),
+      ),
+    );
+    act(() => {
+      focusManager.setFocused(false);
+      focusManager.setFocused(true);
+    });
+
+    expect(await expectDueDate(1, '13/03/2027')).toBeInTheDocument();
+  });
+
   it('is the document date plus the days of the working company, and follows what it is made of', async () => {
     const sent = serve();
     const asked = serveTerms();
@@ -300,6 +339,9 @@ describe('"Hạn thanh toán" of a line (UC 4.2, field 16)', () => {
 });
 
 describe('"Hạn thanh toán" of a saved line', () => {
+  const UNSURE =
+    'Dòng 2: chưa lấy được số ngày được nợ của đối tác để tính lại hạn thanh toán. Hãy nhập hạn thanh toán hoặc bấm Thử lại';
+
   it('stays as saved until the line changes: other days of credit are for later lines', async () => {
     serve();
     const asked = serveTerms();
@@ -326,9 +368,6 @@ describe('"Hạn thanh toán" of a saved line', () => {
   });
 
   describe('given another partner while no days of credit can be read', () => {
-    const UNSURE =
-      'Dòng 2: chưa lấy được số ngày được nợ của đối tác để tính lại hạn thanh toán. Hãy nhập hạn thanh toán hoặc bấm Thử lại';
-
     const saveForAnotherPartner = async () => {
       const sent = serve();
       refuseTerms();
@@ -364,6 +403,31 @@ describe('"Hạn thanh toán" of a saved line', () => {
       expect(screen.queryByText(UNSURE)).not.toBeInTheDocument();
       expect(screen.queryByText('Chưa lưu được bút toán')).not.toBeInTheDocument();
     });
+  });
+
+  it('is not sent for another partner either once the one before is deleted', async () => {
+    const sent = serve();
+    server.use(
+      http.post('*/journal-entries/partner-terms', () =>
+        HttpResponse.json(TERMS.filter(({ partnerId }) => partnerId !== CREDITOR.id)),
+      ),
+    );
+    await renderDraft(makeDraft('2027-02-26'));
+    await pickCell('Đối tác dòng 2', OTHER.name);
+    await pressSave();
+
+    expect(
+      await screen.findByText(
+        'Dòng 2: đối tác trước đó đã bị xóa nên không tính lại được hạn thanh toán. Hãy nhập hạn thanh toán',
+      ),
+    ).toBeInTheDocument();
+    expect(sent).toHaveLength(0);
+
+    await typeDueDate(2, '22/01/2027');
+    await pressSave();
+
+    await waitFor(() => expect(sent).toHaveLength(1));
+    expect(sent[0]?.lines[1]).toMatchObject({ partnerId: OTHER.id, dueDate: '2027-01-22' });
   });
 
   it('is not copied: the copy takes the due date of its own date (quy-tac, "Nhân bản")', async () => {

@@ -2,14 +2,16 @@ import { useId } from 'react';
 
 import { useTranslation } from 'react-i18next';
 
+import { getStandingRefusal } from '@/lib';
 import { Callout, Field, FieldLabel, Select, SelectOption } from '@mindra-ui';
 
 import { getBankAccountErrorText } from '../bank-account-format';
 import { useEditPartnerBankAccountForm } from '../use-partner-bank-account-form';
 import { useUpdatePartnerBankAccountMutation } from '../use-partner-bank-accounts';
+import { usePartnerToast } from '../use-partner-toast';
 import { PartnerBankAccountDetailFields } from './partner-bank-account-detail-fields';
-import { PartnerBankAccountDialogFrame } from './partner-bank-account-dialog-frame';
 import styles from './partner-bank-account-dialog.module.css';
+import { PartnerFormDialogFrame } from './partner-form-dialog-frame';
 import { PartnerTextField } from './partner-text-field';
 
 import type { IPartnerBankAccount, IUpdatePartnerBankAccountInput } from '@finny/shared';
@@ -26,7 +28,7 @@ interface IEditPartnerBankAccountDialogProps {
  * What a save sends. "Mặc định" goes only when the user changed it, so that saving the holder
  * does not take the default from an account that was given it in the meantime. The save names
  * the version of the account the form was filled from: once someone else has saved the account,
- * it is refused (409 `CHANGED_SINCE_READ`) rather than written over theirs.
+ * it is refused (409 `RECORD_CHANGED`) rather than written over theirs.
  */
 const toUpdateInput = (
   { isDefault, ...fields }: TPartnerBankAccountEditFormInput,
@@ -46,33 +48,34 @@ export const EditPartnerBankAccountDialog = ({
   onClose,
 }: IEditPartnerBankAccountDialogProps) => {
   const { t } = useTranslation('partner');
+  const { t: tCommon } = useTranslation('common');
+  const toast = usePartnerToast();
   const id = useId();
   const numberId = `${id}-account-no`;
   // The id `PartnerTextField` gives the hint under the number, which the bank points to too.
   const numberHintId = `${numberId}-hint`;
-  const update = useUpdatePartnerBankAccountMutation();
-  const {
-    register,
-    handleSubmit,
-    formState: { errors },
-  } = useEditPartnerBankAccountForm(account);
+  const update = useUpdatePartnerBankAccountMutation((saved) => {
+    onClose();
+    toast.showBankAccountDone('saved', saved);
+  });
+  const { register, handleSubmit, formState } = useEditPartnerBankAccountForm(account);
+  const { errors, isDirty } = formState;
+  const refusal = getStandingRefusal(formState, update.error);
 
   const handleSave = handleSubmit((values) => {
-    update.mutate(
-      { partnerId, accountId: account.id, input: toUpdateInput(values, account) },
-      { onSuccess: onClose },
-    );
+    update.mutate({ partnerId, accountId: account.id, input: toUpdateInput(values, account) });
   });
 
   const getErrorText = (message?: string): string | undefined => (message ? t(message) : undefined);
-  const notice = update.isError ? (
+  const notice = refusal ? (
     <Callout title={t('bank.saveFailed')} tone="destructive">
-      {getBankAccountErrorText(update.error, t)}
+      {getBankAccountErrorText(refusal, 'save', t, tCommon)}
     </Callout>
   ) : null;
 
   return (
-    <PartnerBankAccountDialogFrame
+    <PartnerFormDialogFrame
+      isDirty={isDirty}
       isSaving={update.isPending}
       notice={notice}
       onClose={onClose}
@@ -109,6 +112,6 @@ export const EditPartnerBankAccountDialog = ({
         id={id}
         isDefault={register('isDefault')}
       />
-    </PartnerBankAccountDialogFrame>
+    </PartnerFormDialogFrame>
   );
 };

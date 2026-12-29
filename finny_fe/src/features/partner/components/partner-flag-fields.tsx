@@ -1,53 +1,32 @@
 import { useTranslation } from 'react-i18next';
 
-import { cn, Field, FieldError } from '@mindra-ui';
+import { cn, Field } from '@mindra-ui';
 
 import { PartnerCheckField } from './partner-check-field';
 import styles from './partner-form.module.css';
+import { PartnerRoleFields } from './partner-role-fields';
 
+import type { IPartnerFieldState } from '../partner-form-errors';
 import type { TPartnerFormApi } from '../use-partner-form';
 
 interface IPartnerFlagFieldsProps {
   form: TPartnerFormApi;
   /** Prefix of the ids of the checkboxes. */
   id: string;
-  rolesError?: string;
+  roles: IPartnerFieldState;
 }
 
 /**
  * Row 4 of design 4.2, three groups of checkboxes: "Tư cách", "Nước ngoài" and "Công ty trong
  * nhóm" (table 4.2, fields 5 and 7 to 9). Side by side from a tablet up, stacked on a phone.
  */
-export const PartnerFlagFields = ({ form, id, rolesError }: IPartnerFlagFieldsProps) => {
+export const PartnerFlagFields = ({ form, id, roles }: IPartnerFlagFieldsProps) => {
   const { t } = useTranslation('partner');
   const { register } = form;
 
   return (
     <div className={cn(styles.checks, styles.wide)}>
-      <Field
-        aria-labelledby={`${id}-roles`}
-        className={styles.checkGroup}
-        data-invalid={Boolean(rolesError)}
-      >
-        <span
-          className={cn(styles.groupTitle, styles.required, 'mindra-text-sm-medium')}
-          id={`${id}-roles`}
-        >
-          {t('field.roles')}
-        </span>
-        {/* One role is enough: either box clears the error the schema puts on the first. */}
-        <PartnerCheckField
-          id={`${id}-customer`}
-          label={t('form.isCustomer')}
-          {...register('isCustomer')}
-        />
-        <PartnerCheckField
-          id={`${id}-supplier`}
-          label={t('form.isSupplier')}
-          {...register('isSupplier', { deps: ['isCustomer'] })}
-        />
-        <FieldError>{rolesError}</FieldError>
-      </Field>
+      <PartnerRoleFields form={form} id={id} {...roles} />
       <Field aria-labelledby={`${id}-foreign`} className={styles.checkGroup}>
         <span className={cn(styles.groupTitle, 'mindra-text-sm-medium')} id={`${id}-foreign`}>
           {t('field.isForeign')}
@@ -67,11 +46,16 @@ export const PartnerFlagFields = ({ form, id, rolesError }: IPartnerFlagFieldsPr
         <span className={cn(styles.groupTitle, 'mindra-text-sm-medium')} id={`${id}-internal`}>
           {t('field.internalCompany')}
         </span>
-        {/* Ticked, the company the partner stands for is picked under the row (QT-06). */}
+        {/* Ticked, the company the partner stands for is picked under the row (QT-06). The error of
+            that box goes with the box: left behind, it would keep the message of another one. */}
         <PartnerCheckField
           id={`${id}-is-internal`}
           label={t('form.internal')}
-          {...register('isInternal')}
+          {...register('isInternal', {
+            onChange: () => {
+              form.clearErrors('internalCompanyId');
+            },
+          })}
         />
       </Field>
     </div>

@@ -18,15 +18,15 @@ user_story:
     - "Người có ô Sửa thêm được tài khoản; tài khoản lưu ở trạng thái Đang dùng; tài khoản đầu tiên của đối tác tự thành mặc định (bước 3, QT-07 b, QT-27.1 a)"
     - "Đánh dấu một tài khoản làm mặc định thì tài khoản mặc định cũ tự bỏ đánh dấu; đối tác có tối đa một tài khoản mặc định, kể cả khi nhiều lệnh chạy cùng lúc (3d, QT-07 a)"
     - "Cùng đối tác, cùng ngân hàng, cùng số tài khoản (khoảng trắng bỏ qua) thì không lưu và hiện câu 3a, kể cả khi nhiều lệnh thêm chạy cùng lúc (3a, QT-08)"
-    - "Thiếu ngân hàng, số tài khoản hoặc chủ tài khoản, hay số tài khoản không phải 6 đến 20 chữ số, thì không lưu và hiện câu 3b, 3c đúng từng chữ (3b, 3c, QT-27.1 b; máy chủ và hộp thoại đã chặn, câu báo chưa đúng chữ)"
+    - "Thiếu ngân hàng, số tài khoản hoặc chủ tài khoản, hay số tài khoản không phải 6 đến 20 chữ số, thì không lưu và hiện câu 3b, 3c đúng từng chữ (3b, 3c, QT-27.1 b; máy chủ và hộp thoại đã chặn)"
     - "Sửa chỉ đổi được chủ tài khoản, chi nhánh và ô Mặc định; ô Ngân hàng và Số tài khoản bị khoá, bấm vào thì hiện câu 4a; gọi thẳng máy chủ cũng không đổi được (bước 4, 4a, QT-27.2 a d; câu 4a chưa có)"
-    - "Người có ô Xoá ngừng dùng, dùng lại và xoá được tài khoản; xoá có câu hỏi xác nhận của bước 6; tài khoản Ngừng dùng thì ô Mặc định bị khoá (bước 5, 6, 5b; câu hỏi xoá chưa đúng chữ)"
+    - "Người có ô Xoá ngừng dùng, dùng lại và xoá được tài khoản; xoá có câu hỏi xác nhận của bước 6; tài khoản Ngừng dùng thì ô Mặc định bị khoá; mỗi lần làm xong hiện câu báo ở góc màn hình (bước 3, 5, 6, 5b)"
     - "Tài khoản mặc định bị ngừng dùng hoặc bị xoá thì tài khoản đang dùng được thêm sớm nhất tự thành mặc định; không còn tài khoản đang dùng thì đối tác không có tài khoản mặc định (5a, 6b, QT-07 c d)"
     - "Người không có ô Sửa không thấy 'Thêm tài khoản', 'Sửa'; người không có ô Xoá không thấy 'Ngừng dùng', 'Dùng lại', 'Xóa'; công ty đang làm việc ngừng hoạt động thì không có nút nào; gọi thẳng máy chủ khi thiếu ô thì bị từ chối và có một dòng nhật ký Bị từ chối (1a, QT-19 c d e, QT-27.1 a, FIN-01 QT-16.2)"
     - "Đối tác Nước ngoài chọn được 'Ngân hàng nước ngoài', nhập Tên ngân hàng, Mã SWIFT và số tài khoản gồm chữ và số tối đa 34 ký tự; thiếu thì hiện câu 3e; hai ô này khoá sau khi lưu; đối tác trong nước không chọn được dòng này (QT-27.1 d, 3c, 3e, Bảng 4.5 dòng 1a; máy chủ đã làm, hộp thoại chưa có hai ô)"
     - "Số tài khoản của đối tác cá nhân hiện dạng che, chỉ 4 số cuối; của tổ chức hiện đủ; người có ô Sửa gọi 'Hiện' thì xem đủ (QT-34 a b d)"
     - "Mọi lần thêm, sửa, đổi mặc định, ngừng dùng, dùng lại, xoá tài khoản ghi nhật ký; nhật ký không có số tài khoản ở dạng rõ (QT-18)"
-    - "Hai người sửa cùng một tài khoản: người lưu sau nhận 'Dữ liệu đã được người khác thay đổi. Hãy tải lại trang', không lưu gì (mục 6 của examples-and-nfr.md; máy chủ đã chặn, màn hình chưa gửi giờ sửa đã đọc)"
+    - "Hai người sửa cùng một tài khoản: người lưu sau nhận câu nêu tài khoản, ai đổi, vai trò, lúc đổi (MSG-CHUNG-02), không lưu gì (mục 6 của examples-and-nfr.md)"
     - "Đối tác Đã gộp: phần Tài khoản ngân hàng chỉ đọc, máy chủ từ chối mọi lệnh ghi; gộp chép tài khoản sang đối tác giữ lại, không tài khoản chép nào là mặc định (điều kiện trước, QT-07 b, QT-13.3 b)"
 ```
 

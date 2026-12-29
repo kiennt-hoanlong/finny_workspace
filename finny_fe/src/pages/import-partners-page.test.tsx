@@ -29,6 +29,7 @@ import {
   partnerImportPendingRowFixture,
   partnerImportPendingRowPageFixture,
   partnerImportRowPageFixture,
+  refuseLate,
   renderWithProviders,
   server,
   sessionUserFixture,
@@ -43,6 +44,7 @@ import type {
   IPartnerDuplicateSuggestion,
   IPartnerImport,
   IPartnerImportPendingRow,
+  IResolvedPartnerImportRow,
   TResolvePartnerImportRowInput,
 } from '@finny/shared';
 import type { QueryClient } from '@tanstack/react-query';
@@ -158,28 +160,33 @@ const answerPendingRows = (rows: IPartnerImportPendingRow[]): void => {
 const decideAs = (
   choice: TResolvePartnerImportRowInput,
   code: string,
-): Pick<IPartnerImportPendingRow, 'partner' | 'reason' | 'result'> => {
+  savedAlias: string | null,
+): Pick<IResolvedPartnerImportRow, 'partner' | 'reason' | 'result' | 'savedAlias'> => {
   const partner = { id: 'pt-x', code, name: 'Cty Minh An' };
   if (choice.action === EPartnerImportRowAction.CreateNew) {
-    return { result: EPartnerImportRowResult.Imported, reason: null, partner };
+    return { result: EPartnerImportRowResult.Imported, reason: null, partner, savedAlias: null };
   }
   if (choice.action === EPartnerImportRowAction.UseExisting) {
     const reason = { code: EPartnerImportRowReason.UsedExisting, column: null, value: code };
-    return { result: EPartnerImportRowResult.Skipped, reason, partner };
+    return { result: EPartnerImportRowResult.Skipped, reason, partner, savedAlias };
   }
   const reason = {
     code: EPartnerImportRowReason.SkippedByUser,
     column: null,
     value: choice.reason,
   };
-  return { result: EPartnerImportRowResult.Skipped, reason, partner: null };
+  return { result: EPartnerImportRowResult.Skipped, reason, partner: null, savedAlias: null };
 };
 
 /**
  * Records the body of every choice sent, and answers with the row decided as the API does: the
- * partner `partnerCode` made or used, or the row skipped.
+ * partner `partnerCode` made or used, or the row skipped. A partner used keeps `savedAlias`, the
+ * name of the row, unless it carries that name already.
  */
-const recordChoices = (partnerCode = 'DT00131'): unknown[] => {
+const recordChoices = (
+  partnerCode = 'DT00131',
+  savedAlias: string | null = 'Cty Minh An',
+): unknown[] => {
   const bodies: unknown[] = [];
   server.use(
     http.post('*/partner-import-rows/:id/resolve', async ({ request }) => {
@@ -188,7 +195,7 @@ const recordChoices = (partnerCode = 'DT00131'): unknown[] => {
       answerPendingRows([]);
       return HttpResponse.json({
         ...partnerImportPendingRowFixture,
-        ...decideAs(body, partnerCode),
+        ...decideAs(body, partnerCode, savedAlias),
       });
     }),
   );
@@ -233,10 +240,18 @@ const uploadFile = async (name: string): Promise<void> => {
 const pageAsked = (request: Request): number =>
   Number(new URL(request.url).searchParams.get('page'));
 
-/** Row 5 of the example as its card and the outcome of its choice name it. */
+/** Row 5 of the example as its card names it, and an outcome that added no partner. */
 const ROW_5 = 'Row 5, import DanhBaDoiTac-MISA.xlsx (Excel, 05/01/2027 09:00)';
 
+/** What is said once row 5 added a partner (FIN-03 mục 6). */
+const ADDED_FROM_ROW_5 = 'Partner DT00131 added from row 5 of the import DanhBaDoiTac-MISA.xlsx';
+
 const findCard = async () => screen.findByRole('region', { name: ROW_5 });
+
+/** MSG-CHUNG-33, with the code to look the failure up by. */
+const composeUnexpected = (requestId: string): string =>
+  `The system ran into an error, reference code ${requestId}. ` +
+  'Please try again or send this code to an administrator';
 
 /** No row waits for a choice. */
 const NO_PENDING_ROWS = { items: [], meta: { page: 1, limit: 10, total: 0, totalPages: 1 } };
@@ -806,9 +821,56 @@ describe('ImportPartnersPage, tab "Dòng chờ chọn"', () => {
       within(await findCard()).getByRole('button', { name: 'Use this partner' }),
     );
 
-    expect(await screen.findByText(`${ROW_5}: used partner DT00125`)).toBeVisible();
+    expect(
+      await screen.findByText('Used DT00125. The name Cty Minh An is kept as another name'),
+    ).toBeVisible();
     expect(bodies).toEqual([{ action: EPartnerImportRowAction.UseExisting, partnerId: 'pt-125' }]);
     expect(await screen.findByText('No rows awaiting a choice')).toBeVisible();
+  });
+
+  // The code of the row, DT00131, is not among what the partner keeps (BA-Q-091).
+  it.each([
+    ['Cty Minh An', 'Đã dùng DT00125. Tên Cty Minh An được lưu làm tên gọi khác'],
+    [null, 'Đã dùng DT00125'],
+  ])('says what the partner used keeps of the row: the name %s', async (savedAlias, text) => {
+    recordChoices('DT00125', savedAlias);
+    renderPage('?tab=pending', 'vi');
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Dùng đối tác này' }));
+
+    expect(await screen.findByText(text)).toBeVisible();
+  });
+
+  it('adds nobody when the code of the row is taken, and the row still waits (6c)', async () => {
+    server.use(
+      http.post('*/partner-import-rows/:id/resolve', () =>
+        HttpResponse.json(
+          { code: EApiErrorCode.PartnerCodeTaken, mentions: ['DT00131'] },
+          { status: 409 },
+        ),
+      ),
+    );
+    renderPage('?tab=pending', 'vi');
+
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Không phải, thêm đối tác mới' }),
+    );
+    // What the button does with the pair, by who presses it (UC 4.6 step 6).
+    expect(
+      screen.getByText('Kế toán chọn Không phải, thêm đối tác mới thì cặp này được ghi nhớ'),
+    ).toBeVisible();
+    expect(
+      screen.getByText(
+        'Người không phải kế toán chọn thì hệ thống tạo đề xuất gộp, chờ kế toán quyết',
+      ),
+    ).toBeVisible();
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Mã đối tác DT00131 đã có. Hãy chọn "Dùng đối tác này" hoặc "Bỏ qua dòng này"',
+    );
+    expect(screen.getByRole('tab', { name: 'Dòng chờ chọn · 1' })).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Dùng đối tác này' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Bỏ qua dòng này' })).toBeEnabled();
   });
 
   it('creates a new partner from the row', async () => {
@@ -816,10 +878,10 @@ describe('ImportPartnersPage, tab "Dòng chờ chọn"', () => {
     renderPage('?tab=pending');
 
     await userEvent.click(
-      within(await findCard()).getByRole('button', { name: 'No, create a new one' }),
+      within(await findCard()).getByRole('button', { name: 'No, add a new partner' }),
     );
 
-    expect(await screen.findByText(`${ROW_5}: created partner DT00131`)).toBeVisible();
+    expect(await screen.findByText(ADDED_FROM_ROW_5)).toBeVisible();
     expect(bodies).toEqual([{ action: EPartnerImportRowAction.CreateNew }]);
   });
 
@@ -853,10 +915,10 @@ describe('ImportPartnersPage, tab "Dòng chờ chọn"', () => {
     expect(await screen.findByRole('tab', { name: 'Awaiting choice · 1' })).toBeVisible();
 
     await userEvent.click(
-      within(await findCard()).getByRole('button', { name: 'No, create a new one' }),
+      within(await findCard()).getByRole('button', { name: 'No, add a new partner' }),
     );
 
-    expect(await screen.findByText(`${ROW_5}: created partner DT00131`)).toBeVisible();
+    expect(await screen.findByText(ADDED_FROM_ROW_5)).toBeVisible();
     expect(await screen.findByText('No rows awaiting a choice')).toBeVisible();
     expect(await screen.findByRole('tab', { name: 'Awaiting choice · 0' })).toBeVisible();
     await userEvent.click(screen.getByRole('tab', { name: 'Imports' }));
@@ -877,11 +939,11 @@ describe('ImportPartnersPage, tab "Dòng chờ chọn"', () => {
     renderPage('?tab=pending');
 
     await userEvent.click(
-      within(await findCard()).getByRole('button', { name: 'No, create a new one' }),
+      within(await findCard()).getByRole('button', { name: 'No, add a new partner' }),
     );
     const dialog = within(await screen.findByRole('dialog'));
     expect(dialog.getByText(/This tax code belongs to DT00125, a group company/)).toBeVisible();
-    await userEvent.click(dialog.getByRole('button', { name: 'Create' }));
+    await userEvent.click(dialog.getByRole('button', { name: 'Add anyway' }));
 
     await waitFor(() => expect(bodies).toEqual([{ action: EPartnerImportRowAction.CreateNew }]));
   });
@@ -893,11 +955,13 @@ describe('ImportPartnersPage, tab "Dòng chờ chọn"', () => {
     await userEvent.click(within(await findCard()).getByRole('button', { name: 'Skip this row' }));
     const dialog = within(await screen.findByRole('dialog'));
     await userEvent.click(dialog.getByRole('button', { name: 'Skip row' }));
-    expect(await dialog.findByText('Enter the reason for skipping')).toBeVisible();
-    await userEvent.type(dialog.getByLabelText('Reason for skipping'), ' Đã ngừng giao dịch ');
+    expect(await dialog.findByText('Reason is missing. Enter Reason')).toBeVisible();
+    await userEvent.type(dialog.getByLabelText('Reason'), ' Đã ngừng giao dịch ');
     await userEvent.click(dialog.getByRole('button', { name: 'Skip row' }));
 
-    expect(await screen.findByText(`${ROW_5}: skipped`)).toBeVisible();
+    expect(
+      await screen.findByText('Row 5 of the import DanhBaDoiTac-MISA.xlsx skipped'),
+    ).toBeVisible();
     expect(bodies).toEqual([
       { action: EPartnerImportRowAction.Skip, reason: 'Đã ngừng giao dịch' },
     ]);
@@ -949,7 +1013,7 @@ describe('ImportPartnersPage, tab "Dòng chờ chọn"', () => {
     );
     const dialog = within(await screen.findByRole('dialog'));
     expect(dialog.getByText('Partner DT00125 is inactive. Use it again?')).toBeVisible();
-    await userEvent.click(dialog.getByRole('button', { name: 'Cancel' }));
+    await userEvent.click(dialog.getByRole('button', { name: 'No' }));
 
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     // A choice sent would still be on its way, or would be recorded.
@@ -1005,7 +1069,7 @@ describe('ImportPartnersPage, tab "Dòng chờ chọn"', () => {
     );
 
     expect(
-      await screen.findByText('Someone else changed this data. Reload the page'),
+      await screen.findByText('Someone else has just done this. Reload the page'),
     ).toBeVisible();
   });
 });
@@ -1420,7 +1484,7 @@ describe('ImportPartnersPage, the imports and their rows', () => {
   it('says why the error file could not be made', async () => {
     server.use(
       http.get('*/partner-imports/:id/error-rows', () =>
-        HttpResponse.json({ message: 'Internal' }, { status: 500 }),
+        HttpResponse.json({ message: 'Internal', requestId: 'req-rows' }, { status: 500 }),
       ),
     );
     renderPage();
@@ -1431,9 +1495,7 @@ describe('ImportPartnersPage, the imports and their rows', () => {
       }),
     );
 
-    expect(await screen.findByRole('alert')).toHaveTextContent(
-      'Something went wrong. Please try again.',
-    );
+    expect(await screen.findByRole('alert')).toHaveTextContent(composeUnexpected('req-rows'));
   });
 
   it('says nothing of a failed import past the first page of imports', async () => {
@@ -1601,14 +1663,14 @@ describe('ImportPartnersPage, choosing for a row', () => {
     });
 
     it.each([
-      [375, ['Use this partner', 'No, create a new one', 'Skip this row']],
-      [768, ['Skip this row', 'No, create a new one', 'Use this partner']],
+      [375, ['Use this partner', 'No, add a new partner', 'Skip this row']],
+      [768, ['Skip this row', 'No, add a new partner', 'Use this partner']],
     ])('come in the order they are shown, %ipx wide', async (width, names) => {
       stubViewportWidth(width);
       renderPage('?tab=pending');
 
       const buttons = within(await findCard()).getAllByRole('button', {
-        name: /^(Use this partner|No, create a new one|Skip this row)$/,
+        name: /^(Use this partner|No, add a new partner|Skip this row)$/,
       });
 
       expect(buttons.map((button) => button.textContent)).toEqual(names);
@@ -1623,35 +1685,67 @@ describe('ImportPartnersPage, choosing for a row', () => {
       within(await findCard()).getByRole('button', { name: 'Use this partner' }),
     );
 
-    const done = await screen.findByText(`${ROW_5}: used partner DT00125`);
+    const done = await screen.findByText(/^Used DT00125\./);
     await waitFor(() => expect(done.closest('[tabindex="-1"]')).toHaveFocus());
   });
 
   it('keeps the skip dialog open, with the reason typed, when the row could not be skipped', async () => {
     server.use(
       http.post('*/partner-import-rows/:id/resolve', () =>
-        HttpResponse.json({ message: 'Internal' }, { status: 500 }),
+        HttpResponse.json({ message: 'Internal', requestId: 'req-skip' }, { status: 500 }),
       ),
     );
     renderPage('?tab=pending');
 
     await userEvent.click(within(await findCard()).getByRole('button', { name: 'Skip this row' }));
     const dialog = within(await screen.findByRole('dialog'));
-    await userEvent.type(dialog.getByLabelText('Reason for skipping'), 'Đã ngừng giao dịch');
+    await userEvent.type(dialog.getByLabelText('Reason'), 'Đã ngừng giao dịch');
     await userEvent.click(dialog.getByRole('button', { name: 'Skip row' }));
 
-    expect(await dialog.findByRole('alert')).toHaveTextContent(
-      'Something went wrong. Please try again.',
-    );
-    expect(dialog.getByLabelText('Reason for skipping')).toHaveValue('Đã ngừng giao dịch');
+    expect(await dialog.findByRole('alert')).toHaveTextContent(composeUnexpected('req-skip'));
+    expect(dialog.getByLabelText('Reason')).toHaveValue('Đã ngừng giao dịch');
+
+    // The dialog refuses the next press itself: the failure of the one before is old news.
+    await userEvent.clear(dialog.getByLabelText('Reason'));
+    await userEvent.click(dialog.getByRole('button', { name: 'Skip row' }));
+    expect(await dialog.findByText('Reason is missing. Enter Reason')).toBeInTheDocument();
+    expect(dialog.queryByText(composeUnexpected('req-skip'))).not.toBeInTheDocument();
   });
+
+  it('gives the focus back to "Skip row" once refused', async () => {
+    server.use(http.post('*/partner-import-rows/:id/resolve', refuseLate));
+    renderPage('?tab=pending');
+    await userEvent.click(within(await findCard()).getByRole('button', { name: 'Skip this row' }));
+    const dialog = within(await screen.findByRole('dialog'));
+    await userEvent.type(dialog.getByLabelText('Reason'), 'Đã ngừng giao dịch');
+    const skip = dialog.getByRole('button', { name: 'Skip row' });
+
+    await userEvent.click(skip);
+
+    expect(await dialog.findByRole('alert')).toBeInTheDocument();
+    await waitFor(() => expect(skip).toHaveFocus());
+  });
+
+  it.each(['Use this partner', 'No, add a new partner'])(
+    'gives the focus back to "%s" of the row once refused',
+    async (name) => {
+      server.use(http.post('*/partner-import-rows/:id/resolve', refuseLate));
+      renderPage('?tab=pending');
+      const card = within(await findCard());
+
+      await userEvent.click(card.getByRole('button', { name }));
+
+      expect(await card.findByRole('alert')).toBeInTheDocument();
+      await waitFor(() => expect(card.getByRole('button', { name })).toHaveFocus());
+    },
+  );
 
   it.each([
     [
       // A right taken away while the page was open.
       EApiErrorCode.PermissionDenied,
       403,
-      'No, create a new one',
+      'No, add a new partner',
       'You do not have permission to do this. Contact your administrator',
     ],
     [
@@ -1665,13 +1759,13 @@ describe('ImportPartnersPage, choosing for a row', () => {
       EApiErrorCode.NotFound,
       404,
       'Use this partner',
-      'The partner you chose is no longer in the directory. Choose another partner, create a new one or skip the row',
+      'The partner you chose is no longer in the directory. Choose another partner, add a new one or skip the row',
     ],
     [
       // Not found for another choice says nothing of the partner.
       EApiErrorCode.NotFound,
       404,
-      'No, create a new one',
+      'No, add a new partner',
       'Something went wrong. Please try again.',
     ],
   ])('says why the API refused the choice (%s)', async (code, status, button, text) => {
@@ -1686,42 +1780,33 @@ describe('ImportPartnersPage, choosing for a row', () => {
     expect(await card.findByRole('alert')).toHaveTextContent(text);
   });
 
-  it.each([
-    [
-      EPartnerImportRowResult.Skipped,
-      { code: EPartnerImportRowReason.CodeExists, column: null, value: null },
-      `${ROW_5} created no partner and moved to Skipped. Reason: The partner code already exists`,
-    ],
-    [
-      EPartnerImportRowResult.Error,
-      { code: EPartnerImportRowReason.GroupInactive, column: null, value: 'NCC-HN' },
-      `${ROW_5} created no partner and moved to Error. Reason: Partner group NCC-HN is inactive. Use another group or make it active again before importing`,
-    ],
-  ])(
-    'says no partner was created when the API, checking the row again, ends it %s',
-    async (result, reason, text) => {
-      server.use(
-        http.post('*/partner-import-rows/:id/resolve', () => {
-          answerPendingRows([]);
-          return HttpResponse.json({
-            ...partnerImportPendingRowFixture,
-            result,
-            reason,
-            partner: null,
-            suggestions: [],
-          });
-        }),
-      );
-      renderPage('?tab=pending');
+  it('says no partner was created when the API, checking the row again, ends it in Error', async () => {
+    server.use(
+      http.post('*/partner-import-rows/:id/resolve', () => {
+        answerPendingRows([]);
+        return HttpResponse.json({
+          ...partnerImportPendingRowFixture,
+          result: EPartnerImportRowResult.Error,
+          reason: { code: EPartnerImportRowReason.GroupInactive, column: null, value: 'NCC-HN' },
+          partner: null,
+          suggestions: [],
+          savedAlias: null,
+        });
+      }),
+    );
+    renderPage('?tab=pending');
 
-      await userEvent.click(
-        within(await findCard()).getByRole('button', { name: 'No, create a new one' }),
-      );
+    await userEvent.click(
+      within(await findCard()).getByRole('button', { name: 'No, add a new partner' }),
+    );
 
-      expect(await screen.findByText(text)).toBeVisible();
-      expect(screen.queryByText(/created partner/)).not.toBeInTheDocument();
-    },
-  );
+    expect(
+      await screen.findByText(
+        `${ROW_5} added no partner and moved to Error. Reason: Partner group NCC-HN is inactive. Use another group or make it active again before importing`,
+      ),
+    ).toBeVisible();
+    expect(screen.queryByText(/ added from row /)).not.toBeInTheDocument();
+  });
 
   it('says in the skip dialog that the API refused the user (403)', async () => {
     server.use(
@@ -1733,7 +1818,7 @@ describe('ImportPartnersPage, choosing for a row', () => {
 
     await userEvent.click(within(await findCard()).getByRole('button', { name: 'Skip this row' }));
     const dialog = within(await screen.findByRole('dialog'));
-    await userEvent.type(dialog.getByLabelText('Reason for skipping'), 'Đã ngừng giao dịch');
+    await userEvent.type(dialog.getByLabelText('Reason'), 'Đã ngừng giao dịch');
     await userEvent.click(dialog.getByRole('button', { name: 'Skip row' }));
 
     expect(await dialog.findByRole('alert')).toHaveTextContent(
@@ -1749,7 +1834,7 @@ describe('ImportPartnersPage, choosing for a row', () => {
     );
     renderPage('?tab=pending');
     const card = within(await findCard());
-    await userEvent.click(card.getByRole('button', { name: 'No, create a new one' }));
+    await userEvent.click(card.getByRole('button', { name: 'No, add a new partner' }));
     await card.findByRole('alert');
 
     await userEvent.click(card.getByRole('button', { name: 'Skip this row' }));
@@ -1772,7 +1857,7 @@ describe('ImportPartnersPage, choosing for a row', () => {
     );
     renderPage('?tab=pending');
     const card = within(await findCard());
-    await userEvent.click(card.getByRole('button', { name: 'No, create a new one' }));
+    await userEvent.click(card.getByRole('button', { name: 'No, add a new partner' }));
     await card.findByRole('alert');
 
     await selectOption('Source', 'Source: Sync');
@@ -1840,7 +1925,7 @@ describe('ImportPartnersPage, choosing for a row', () => {
 
   describe('when the partner picked is merged or deleted elsewhere', () => {
     const NOT_FOUND_TEXT =
-      'The partner you chose is no longer in the directory. Choose another partner, create a new one or skip the row';
+      'The partner you chose is no longer in the directory. Choose another partner, add a new one or skip the row';
 
     /** Picks DT00140 on the card of row 5 and presses "Dùng đối tác này". */
     const useMinhAnPhat = async () => {
@@ -1941,10 +2026,12 @@ describe('ImportPartnersPage, choosing for a row', () => {
     renderPage('?tab=pending');
 
     await userEvent.click(
-      within(await findCard()).getByRole('button', { name: 'No, create a new one' }),
+      within(await findCard()).getByRole('button', { name: 'No, add a new partner' }),
     );
     await userEvent.click(
-      within(await screen.findByRole('dialog')).getByRole('button', { name: 'Cancel' }),
+      within(await screen.findByRole('dialog')).getByRole('button', {
+        name: 'Back to the duplicate partners',
+      }),
     );
 
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());

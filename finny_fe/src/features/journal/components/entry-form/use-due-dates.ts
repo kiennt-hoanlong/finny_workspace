@@ -23,7 +23,7 @@ export const useDueDates = ({ control, getValues }: TEntryFormApi) => {
     name: ['documentDate', 'inputMode', 'lines', 'pairs'],
   });
   const partnerIds = listTermPartners({ documentDate, lines, pairs });
-  const { data = [], isError, isFetching, refetch } = usePartnerTermsQuery(partnerIds);
+  const { data = [], isError, isFetching, isSuccess, refetch } = usePartnerTermsQuery(partnerIds);
 
   /**
    * Each partner added asks for all of them again: what was read before stands until the answer
@@ -41,21 +41,21 @@ export const useDueDates = ({ control, getValues }: TEntryFormApi) => {
 
   /**
    * Before a save: the days of credit the rows need, those known when the others cannot be read.
-   * `null` when nothing is to be sent, for the sake of `unsureRows`.
+   * `null` when nothing is to be sent, for the sake of `unsureRows`: also where the answer leaves
+   * out a partner deleted since.
    */
   const settle = async (): Promise<IPartnerTerms[] | null> => {
     setIsSaveStopped(false);
     const awaited = listTermPartners(getValues());
     if (awaited.length === 0) return [];
-    try {
-      // Once: whoever pressed the button is waiting.
-      return await queryClient.query({ ...partnerTermsOptions(awaited), retry: false });
-    } catch {
-      const known = getKnownTerms();
-      if (listUnsureRows(getValues(), known).length === 0) return known;
-      setIsSaveStopped(true);
-      return null;
-    }
+    // Once: whoever pressed the button is waiting.
+    const read = await queryClient
+      .query({ ...partnerTermsOptions(awaited), retry: false })
+      .catch((): IPartnerTerms[] => []);
+    const known = [...getKnownTerms(), ...read];
+    if (listUnsureRows(getValues(), known).length === 0) return known;
+    setIsSaveStopped(true);
+    return null;
   };
 
   return {
@@ -70,6 +70,8 @@ export const useDueDates = ({ control, getValues }: TEntryFormApi) => {
     unsureRows: isSaveStopped
       ? listUnsureRows({ documentDate, inputMode, lines, pairs }, terms)
       : [],
+    /** Those rows wait for a partner the answer leaves out, deleted since: asking again won't help. */
+    isPartnerGone: isSuccess,
     askAgain: (): void => {
       void refetch();
     },

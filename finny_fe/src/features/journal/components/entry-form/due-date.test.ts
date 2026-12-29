@@ -21,8 +21,18 @@ const OTHER_PAYABLE = { id: 'a-3388', code: '3388', name: 'Phải trả khác' }
 const SONG_HONG = { id: 'p-1', code: 'DT001', name: 'Công ty Sông Hồng' };
 const MINH_AN = { id: 'p-2', code: 'DT002', name: 'Công ty Minh An' };
 const TERMS = [
-  { partnerId: SONG_HONG.id, receivableCreditDays: 15, payableCreditDays: 45 },
-  { partnerId: MINH_AN.id, receivableCreditDays: null, payableCreditDays: 7 },
+  {
+    partnerId: SONG_HONG.id,
+    receivableCreditDays: 15,
+    payableCreditDays: 45,
+    defaultAccountId: null,
+  },
+  {
+    partnerId: MINH_AN.id,
+    receivableCreditDays: null,
+    payableCreditDays: 7,
+    defaultAccountId: null,
+  },
 ];
 const DAY = '2027-01-12';
 

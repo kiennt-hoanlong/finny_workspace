@@ -26,7 +26,12 @@ export const PartnerCodeChangePage = () => {
   const { t } = useTranslation('partner');
   const { changeId = '' } = useParams();
   const canViewPartners = usePermission(EAuditModule.Fin03, EPermissionAction.View);
-  const { data: change, dataUpdatedAt, error, isPending } = usePartnerCodeChangeQuery(changeId);
+  const {
+    data: change,
+    dataUpdatedAt: readAt,
+    error,
+    isPending,
+  } = usePartnerCodeChangeQuery(changeId);
 
   if (isPending) return <Skeleton aria-busy="true" className={styles.skeleton} />;
   // BAD_REQUEST: the id in the URL is not a UUID, so no such request can exist.
@@ -42,11 +47,7 @@ export const PartnerCodeChangePage = () => {
         title={t('codeChange.pageTitle', { oldCode: change.oldCode, newCode: change.newCode })}
       />
       {canViewPartners ? <PartnerBreadcrumb current={t('codeChange.title')} /> : null}
-      <PartnerCodeChangeView
-        key={change.id}
-        change={change}
-        readAt={error ? null : dataUpdatedAt}
-      />
+      <PartnerCodeChangeView key={change.id} change={change} readAt={readAt} />
     </article>
   );
 };

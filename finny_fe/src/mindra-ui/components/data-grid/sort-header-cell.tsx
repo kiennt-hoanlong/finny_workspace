@@ -17,15 +17,21 @@ interface IGridSortHeaderCellProps {
   onSort: () => void;
   /** The name of the column. */
   children: ReactNode;
+  className?: string;
 }
 
 /** A header pressed to sort the rows by its column. The caller decides the next direction. */
-export const GridSortHeaderCell = ({ sorted, onSort, children }: IGridSortHeaderCellProps) => {
+export const GridSortHeaderCell = ({
+  sorted,
+  onSort,
+  children,
+  className,
+}: IGridSortHeaderCellProps) => {
   const state = sorted === null ? null : SORTED[sorted];
   const Icon = state?.Icon ?? SortIcon;
 
   return (
-    <GridHeaderCell aria-sort={state?.announced}>
+    <GridHeaderCell aria-sort={state?.announced} className={className}>
       <button className={styles.sortButton} onClick={onSort} type="button">
         {children}
         <Icon aria-hidden="true" />

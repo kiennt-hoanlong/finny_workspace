@@ -18,6 +18,7 @@ import type { IJournalIssue } from '@finny/shared';
 import type { FieldErrors } from 'react-hook-form';
 
 import type { TEntryFormValues } from '../../form-schemas';
+import type { TDueDatesApi } from './use-due-dates';
 
 /** The boxes of "Thông tin chung" a sentence can go under. */
 const FIELD_NAMES = [
@@ -74,8 +75,8 @@ interface IEntryFormReportInput {
   documentNumber: string;
   /** Of the rows of the way chosen, in order. */
   rowKeys: string[];
-  /** The rows, from 0, a save stopped for because of their due date. */
-  unsureRows: number[];
+  /** The rows, from 0, a save stopped for because of their due date, and why. */
+  dueDates: Pick<TDueDatesApi, 'unsureRows' | 'isPartnerGone'>;
   /** The entry is in the books: what it lacks is said for "Lưu", not for posting it. */
   isAmendment: boolean;
 }
@@ -91,7 +92,7 @@ export const useEntryFormReport = ({
   values,
   documentNumber,
   rowKeys,
-  unsureRows,
+  dueDates,
   isAmendment,
 }: IEntryFormReportInput): IEntryFormReport => {
   const { t } = useTranslation('journal');
@@ -128,11 +129,14 @@ export const useEntryFormReport = ({
     fieldTexts.documentDate = t(errors.documentDate.message, { field });
   }
   if (errors.description) fieldTexts.description = tell(DESCRIPTION_TOO_LONG) ?? undefined;
+  const unsureKey = dueDates.isPartnerGone
+    ? 'entryForm.error.dueDatePartnerGone'
+    : 'entryForm.error.dueDateUnsure';
   const stoppedRows = [
     ...refusedRows,
-    ...unsureRows.map((row) => ({
+    ...dueDates.unsureRows.map((row) => ({
       row,
-      text: t('entryForm.error.dueDateUnsure', { lineNo: row + 1 }),
+      text: t(unsureKey, { lineNo: row + 1 }),
     })),
   ];
   const lineTexts = stoppedRows.flatMap(({ text }) => text ?? []);

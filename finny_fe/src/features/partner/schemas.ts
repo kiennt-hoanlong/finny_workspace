@@ -34,6 +34,8 @@ import {
   PARTNER_CONTACT_NAME_MAX_LENGTH,
   PARTNER_CREDIT_DAYS_MAX,
   PARTNER_CREDIT_LIMIT_PATTERN,
+  PARTNER_GROUP_CODE_MAX_LENGTH,
+  PARTNER_GROUP_NAME_MAX_LENGTH,
   PARTNER_IDENTITY_NO_MAX_LENGTH,
   PARTNER_IDENTITY_NO_PATTERN,
   PARTNER_IMPORT_SKIP_REASON_MAX_LENGTH,
@@ -56,6 +58,7 @@ import type {
   IConfirmPartnerMergeInput,
   ICreatePartnerBankAccountInput,
   ICreatePartnerCodeChangeInput,
+  ICreatePartnerGroupInput,
   ICreatePartnerInput,
   ICreatePartnerMergeSuggestionInput,
   ICreatePartnerMergeSuggestionResult,
@@ -64,6 +67,8 @@ import type {
   IPartnerBankAccount,
   IPartnerCodeChange,
   IPartnerCodeChangePreview,
+  IPartnerCodeCheck,
+  IPartnerCompanyBalance,
   IPartnerCompanySetting,
   IPartnerCompanySettingValues,
   IPartnerDuplicateSuggestion,
@@ -78,8 +83,10 @@ import type {
   IPartnerMergeSuggestionSummary,
   IPartnerRevealedNumbers,
   IPartnerSearchMatch,
+  IPartnerWithSavedAlias,
   IRejectPartnerCodeChangeInput,
   IRejectPartnerMergeSuggestionInput,
+  IResolvedPartnerImportRow,
   ISavedPartner,
   IUpdatePartnerBankAccountInput,
   TPartnerImportCells,
@@ -123,6 +130,20 @@ export const partnerSchema = z.object({
 export const savedPartnerSchema = partnerSchema.extend({
   createdMergeSuggestions: z.array(z.object({ id: z.string(), other: codedRefSchema })).default([]),
 }) satisfies z.ZodType<ISavedPartner>;
+
+/**
+ * What "Dùng đối tác này" answers (`IPartnerWithSavedAlias`). A backend deployed before the name
+ * answers without it: read as nothing added, which the message then does not claim.
+ */
+export const partnerWithSavedAliasSchema = partnerSchema.extend({
+  savedAlias: z.string().nullable().default(null),
+}) satisfies z.ZodType<IPartnerWithSavedAlias>;
+
+/** Whether a code is taken, asked before a partner is added with it. */
+export const partnerCodeCheckSchema = z.object({
+  code: z.string(),
+  isTaken: z.boolean(),
+}) satisfies z.ZodType<IPartnerCodeCheck>;
 
 const partnerSearchMatchSchema = z.object({
   field: z.enum(EPartnerSearchMatchField),
@@ -266,6 +287,11 @@ export const partnerImportRowPageSchema = paginatedSchema(partnerImportRowSchema
 
 export const partnerImportRowListSchema = z.array(partnerImportRowSchema);
 
+/** What the choice for a row answers. A backend of the release before does not say `savedAlias`. */
+export const resolvedPartnerImportRowSchema = partnerImportRowSchema.extend({
+  savedAlias: z.string().nullable().default(null),
+}) satisfies z.ZodType<IResolvedPartnerImportRow>;
+
 export const partnerImportPendingRowSchema = partnerImportRowSchema.extend({
   import: partnerImportSchema.pick({
     id: true,
@@ -274,6 +300,8 @@ export const partnerImportPendingRowSchema = partnerImportRowSchema.extend({
     externalSystem: true,
     createdAt: true,
   }),
+  // A backend of the release before does not say it; "Không phải, thêm đối tác mới" finds out.
+  takenCode: z.string().nullable().default(null),
 }) satisfies z.ZodType<IPartnerImportPendingRow>;
 
 export const partnerImportPendingRowPageSchema = paginatedSchema(partnerImportPendingRowSchema);
@@ -311,6 +339,8 @@ export const partnerCodeChangeSchema = z.object({
   viewer: z.object({
     canWithdraw: z.boolean(),
     decidableRole: partnerCodeChangeStepRoleSchema.nullable(),
+    // A backend one release behind does not send it.
+    isKeptOffCeoStep: z.boolean().default(false),
   }),
 }) satisfies z.ZodType<IPartnerCodeChange>;
 
@@ -343,17 +373,21 @@ export const partnerMergeSuggestionPageSchema = paginatedSchema(
   partnerMergeSuggestionSummarySchema,
 );
 
+export const partnerCompanyBalanceListSchema = z.array(
+  z.object({
+    company: codedRefSchema.nullable(),
+    // A backend one release behind does not send it.
+    hasBalance: z.boolean().nullable().default(null),
+    receivable: z.number().nullable(),
+    payable: z.number().nullable(),
+    unpostedVoucherCount: z.number().nullable(),
+  }),
+) satisfies z.ZodType<IPartnerCompanyBalance[]>;
+
 const partnerMergeSideSchema = z.object({
   partner: partnerSchema,
   bankAccounts: z.array(partnerBankAccountSchema),
-  balances: z.array(
-    z.object({
-      company: codedRefSchema.nullable(),
-      receivable: z.number().nullable(),
-      payable: z.number().nullable(),
-      unpostedVoucherCount: z.number().nullable(),
-    }),
-  ),
+  balances: partnerCompanyBalanceListSchema,
   ifMerged: z.object({
     unpostedVouchers: z.array(z.object({ voucherType: z.string().nullable(), count: z.number() })),
     postedVoucherCount: z.number(),
@@ -389,8 +423,16 @@ export const createPartnerMergeSuggestionResultSchema = z.object({
 }) satisfies z.ZodType<ICreatePartnerMergeSuggestionResult>;
 
 /** Messages of the partner form: i18n keys with their namespace, translated when they are shown. */
-const REQUIRED = 'common:validation.required';
 const TOO_LONG = 'partner:form.error.tooLong';
+
+/** The box "Lý do", asked for in the same words wherever it stands (FIN-03 mục 6, MSG-CHUNG-14). */
+const requiredReason = (maxLength: number) =>
+  z
+    .string()
+    .trim()
+    .min(1, { error: 'partner:reason.required' })
+    .max(maxLength, { error: TOO_LONG });
+
 /** Shown with `{ max: PARTNER_CREDIT_DAYS_MAX }`. */
 const CREDIT_DAYS = 'partner:form.error.creditDays';
 
@@ -625,26 +667,42 @@ export type TPartnerBankAccountEditFormValues = z.input<typeof partnerBankAccoun
 export type TPartnerBankAccountEditFormInput = z.output<typeof partnerBankAccountEditFormSchema>;
 
 /**
+ * The row of dialog "Nhóm đối tác" (QT-35 b). The code leaves in its stored form, so "vt" is VT;
+ * the locked one of a saved group passes as it is.
+ */
+export const partnerGroupFormSchema = z.object({
+  code: z
+    .string()
+    .overwrite(normalizePartnerCode)
+    .min(1, { error: 'partner:group.error.codeRequired' })
+    .max(PARTNER_GROUP_CODE_MAX_LENGTH, { error: 'partner:group.error.codeTooLong' })
+    .regex(PARTNER_CODE_PATTERN, { error: 'partner:group.error.codeFormat' }),
+  name: z
+    .string()
+    .trim()
+    .min(1, { error: 'partner:group.error.nameRequired' })
+    .max(PARTNER_GROUP_NAME_MAX_LENGTH, { error: 'partner:group.error.nameTooLong' }),
+}) satisfies z.ZodType<ICreatePartnerGroupInput>;
+
+export type TPartnerGroupFormValues = z.input<typeof partnerGroupFormSchema>;
+export type TPartnerGroupFormInput = z.output<typeof partnerGroupFormSchema>;
+
+/**
  * The send dialog of design 4.10 ("Đổi mã đối tác"), for a partner that carries `currentCode`.
- * The new code is checked as the code box of form 4.2 is. UC 4.10 words the errors of a code
- * that is too long (3a) and of a missing reason (3b).
+ * The new code is checked as the code box of form 4.2 is.
  */
 export const createPartnerCodeChangeFormSchema = (currentCode: string) =>
   z.object({
     newCode: z
       .string()
       .overwrite(normalizePartnerCode)
-      .min(1, { error: REQUIRED })
+      .min(1, { error: 'partner:codeChange.dialog.error.codeRequired' })
       .max(PARTNER_CODE_MAX_LENGTH, { error: 'partner:codeChange.dialog.error.codeTooLong' })
       .regex(PARTNER_CODE_PATTERN, { error: 'partner:form.error.codeFormat' })
       .refine((value) => value !== currentCode, {
         error: 'partner:codeChange.dialog.error.sameCode',
       }),
-    reason: z
-      .string()
-      .trim()
-      .min(1, { error: 'partner:codeChange.dialog.error.reasonRequired' })
-      .max(PARTNER_CODE_CHANGE_REASON_MAX_LENGTH, { error: TOO_LONG }),
+    reason: requiredReason(PARTNER_CODE_CHANGE_REASON_MAX_LENGTH),
   }) satisfies z.ZodType<ICreatePartnerCodeChangeInput>;
 
 type TPartnerCodeChangeFormSchema = ReturnType<typeof createPartnerCodeChangeFormSchema>;
@@ -659,22 +717,14 @@ export type TPartnerCodeChangeFormInput = z.output<TPartnerCodeChangeFormSchema>
  * "Duyệt" sends nothing from the form.
  */
 export const partnerCodeChangeRejectFormSchema = z.object({
-  reason: z
-    .string()
-    .trim()
-    .min(1, { error: 'partner:codeChange.decision.reasonRequired' })
-    .max(PARTNER_CODE_CHANGE_REJECT_REASON_MAX_LENGTH, { error: TOO_LONG }),
+  reason: requiredReason(PARTNER_CODE_CHANGE_REJECT_REASON_MAX_LENGTH),
 }) satisfies z.ZodType<Pick<IRejectPartnerCodeChangeInput, 'reason'>>;
 
 export type TPartnerCodeChangeRejectFormValues = z.infer<typeof partnerCodeChangeRejectFormSchema>;
 
 /** "Không phải một đối tượng" of design 4.9: the reason is required (exception 3a). */
 export const partnerMergeRejectSchema = z.object({
-  reason: z
-    .string()
-    .trim()
-    .min(1, { error: 'partner:merge.reject.reasonRequired' })
-    .max(PARTNER_MERGE_REJECT_REASON_MAX_LENGTH, { error: TOO_LONG }),
+  reason: requiredReason(PARTNER_MERGE_REJECT_REASON_MAX_LENGTH),
 }) satisfies z.ZodType<IRejectPartnerMergeSuggestionInput>;
 
 export type TPartnerMergeRejectValues = z.infer<typeof partnerMergeRejectSchema>;
@@ -734,7 +784,7 @@ export const createPartnerMergeSuggestSchema = (firstPartnerId: string) =>
     .object({
       secondPartnerId: z
         .string()
-        .min(1, { error: REQUIRED })
+        .min(1, { error: 'partner:merge.suggest.partnerRequired' })
         .refine((id) => id !== firstPartnerId, { error: 'partner:merge.suggest.samePartner' }),
     })
     .transform(({ secondPartnerId }) => ({
@@ -748,7 +798,7 @@ export type TPartnerMergeSuggestValues = z.input<
 >;
 
 /**
- * The router navigation state of a compare page opened by "Tạo đề xuất" when the pair already had
+ * The router navigation state of a compare page opened by "Thêm đề xuất" when the pair already had
  * a suggestion waiting (exception 1d): that suggestion opens instead of a new one.
  */
 export const partnerMergeLandingStateSchema = z.object({
@@ -852,13 +902,7 @@ export type TPartnerImportUploadInput = z.output<typeof partnerImportUploadSchem
 
 /** "Bỏ qua dòng này" (UC 4.6 step 6): the reason goes into the log, so it is required. */
 export const partnerImportSkipSchema = z.object({
-  reason: z
-    .string()
-    .trim()
-    .min(1, { error: 'partner:import.pending.skipDialog.required' })
-    .max(PARTNER_IMPORT_SKIP_REASON_MAX_LENGTH, {
-      error: 'partner:import.pending.skipDialog.tooLong',
-    }),
+  reason: requiredReason(PARTNER_IMPORT_SKIP_REASON_MAX_LENGTH),
 });
 
 export type TPartnerImportSkipValues = z.input<typeof partnerImportSkipSchema>;

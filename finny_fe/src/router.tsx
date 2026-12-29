@@ -28,7 +28,6 @@ import {
   SUB_LEDGER_PATH,
   TRIAL_BALANCE_PATH,
 } from '@/features/journal';
-import { PARTNERS_PATH } from '@/features/partner';
 import { isApiError } from '@/lib';
 import {
   AccountingPage,
@@ -40,10 +39,8 @@ import {
   ChangePasswordPage,
   EditJournalEntryPage,
   EditMisaEntryPage,
-  EditPartnerPage,
   GeneralLedgerPage,
   HomePage,
-  ImportPartnersPage,
   JournalDraftsPage,
   JournalEntryPage,
   JournalPage,
@@ -51,14 +48,7 @@ import {
   LoginPage,
   MisaEntryPage,
   NewJournalEntryPage,
-  NewPartnerPage,
   NotFoundPage,
-  PartnerCodeChangePage,
-  PartnerDetailPage,
-  PartnerMergeSuggestionPage,
-  PartnerMergeSuggestionsPage,
-  PartnerPagesLayout,
-  PartnersPage,
   PartyBalancesPage,
   PayrollImportPage,
   PayrollImportsPage,
@@ -72,6 +62,7 @@ import {
 } from '@/pages';
 
 import { catalogPages } from './catalog-routes';
+import { partnerPages } from './partner-routes';
 import { systemPages } from './system-routes';
 
 import type { RouteObject } from 'react-router';
@@ -140,6 +131,8 @@ export const routes: RouteObject[] = [
                       ...catalogPages,
                       // FIN-01: the screens of "Hệ thống".
                       ...systemPages,
+                      // FIN-03: the partner directory.
+                      ...partnerPages,
                       // FIN-21 UC 4.9: open to a CEO and to whoever sent a request.
                       { path: APP_PATHS.ceoApprovals, element: <CeoApprovalsPage /> },
                       // An entry in the MISA version of the books (FIN-13 UC 4.18, UC 4.20).
@@ -173,32 +166,6 @@ export const routes: RouteObject[] = [
                       // "Dòng tiền" (FIN-13 UC 4.14).
                       { path: CASH_FLOW_PATH, element: <CashFlowPage /> },
                       { path: '*', element: <NotFoundPage /> },
-                    ],
-                  },
-                  // FIN-03, out of `LeaveGuard`: its forms do not call `release` yet before a save
-                  // leads to another page.
-                  {
-                    path: PARTNERS_PATH,
-                    children: [
-                      {
-                        // Every page of the directory needs View on FIN-03 (QT-19 a).
-                        element: <PartnerPagesLayout />,
-                        children: [
-                          { index: true, element: <PartnersPage /> },
-                          { path: 'new', element: <NewPartnerPage /> },
-                          { path: 'import', element: <ImportPartnersPage /> },
-                          { path: 'merge-suggestions', element: <PartnerMergeSuggestionsPage /> },
-                          {
-                            path: 'merge-suggestions/:suggestionId',
-                            element: <PartnerMergeSuggestionPage />,
-                          },
-                          { path: ':id', element: <PartnerDetailPage /> },
-                          { path: ':id/edit', element: <EditPartnerPage /> },
-                        ],
-                      },
-                      // A code-change request needs no cell of FIN-03: the CEO who approves it may
-                      // not see the directory (Q21).
-                      { path: 'code-changes/:changeId', element: <PartnerCodeChangePage /> },
                     ],
                   },
                 ],
