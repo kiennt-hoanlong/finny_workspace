@@ -108,7 +108,7 @@
     "endOwn": {
       "title": "Kết thúc phiên đang dùng",
       "question": "Bạn sẽ bị đăng xuất. Tiếp tục?",
-      "cancel": "Hủy",
+      "cancel": "Không",
       "confirm": "Tiếp tục"
     }
   },

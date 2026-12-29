@@ -74,7 +74,7 @@
     "dualRole": {
       "title": "Dual roles allowed",
       "question": "This company allows one person to hold both {{accounting}} and {{cashier}}, because a small company lacks staff. The pair will show on the access review screen to be followed up. Assign anyway?",
-      "cancel": "Cancel",
+      "cancel": "No",
       "confirm": "Assign anyway"
     }
   },
@@ -88,7 +88,7 @@
   "endSessions": {
     "action": "End all sessions",
     "question": "End the {{count}} open sessions of {{name}}?",
-    "cancel": "Cancel",
+    "cancel": "No",
     "submit": "End",
     "done": "Ended {{count}} sessions"
   },

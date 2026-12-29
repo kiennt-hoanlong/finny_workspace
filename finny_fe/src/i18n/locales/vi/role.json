@@ -74,7 +74,7 @@
     "dualRole": {
       "title": "Được kiêm nhiệm",
       "question": "Pháp nhân này được phép cho một người giữ cả hai việc {{accounting}} và {{cashier}}, vì công ty nhỏ chưa đủ người. Cặp này sẽ hiện ở màn hình rà soát quyền để theo dõi. Vẫn gán?",
-      "cancel": "Hủy",
+      "cancel": "Không",
       "confirm": "Vẫn gán"
     }
   },
@@ -88,7 +88,7 @@
   "endSessions": {
     "action": "Kết thúc tất cả phiên",
     "question": "Kết thúc {{count}} phiên đang mở của {{name}}?",
-    "cancel": "Hủy",
+    "cancel": "Không",
     "submit": "Kết thúc",
     "done": "Đã kết thúc {{count}} phiên đăng nhập"
   },

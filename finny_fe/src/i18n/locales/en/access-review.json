@@ -108,7 +108,7 @@
     "endOwn": {
       "title": "End the session in use",
       "question": "You will be logged out. Continue?",
-      "cancel": "Cancel",
+      "cancel": "No",
       "confirm": "Continue"
     }
   },

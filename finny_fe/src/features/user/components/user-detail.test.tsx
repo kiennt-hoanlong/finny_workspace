@@ -506,7 +506,7 @@ describe('UserDetail', () => {
       const passwords = answerAction('lock', () => HttpResponse.json(userLockResultFixture));
       await renderAccount();
       await press('Khóa tài khoản');
-      await press('Hủy');
+      await press('Không');
 
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
       expect(passwords).toEqual([]);

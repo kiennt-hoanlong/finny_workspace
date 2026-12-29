@@ -41,7 +41,7 @@ export const ConfirmDialog = ({
       </div>
       <DialogFooter className={styles.dialogFooter}>
         <Button onClick={onClose} type="button" variant="outline">
-          {t('action.cancel')}
+          {t('action.no')}
         </Button>
         <Button
           disabled={isPending}
