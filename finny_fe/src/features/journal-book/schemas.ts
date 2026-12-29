@@ -21,6 +21,7 @@ import type {
   IMisaEntryStanding,
   IMisaExport,
   IMisaExportCheck,
+  IMisaNewPartners,
 } from '@finny/shared';
 
 import type { IGeneralJournalPage } from './types';
@@ -96,6 +97,11 @@ export const journalHistorySchema = z.array(
     at: momentSchema,
   }) satisfies z.ZodType<IJournalHistoryEntry>,
 );
+
+/** `GET /misa-exports/new-partners`. */
+export const misaNewPartnersSchema = z.object({
+  hasNewPartners: z.boolean(),
+}) satisfies z.ZodType<IMisaNewPartners>;
 
 /** `POST /misa-exports/check`. */
 export const misaExportCheckSchema = z.object({

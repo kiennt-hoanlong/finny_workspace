@@ -81,6 +81,7 @@ import {
   misaExportFileFixture,
   misaExportFixture,
   misaExportPageFixture,
+  misaNewPartnersFixture,
 } from './journal-book-fixtures';
 import {
   accountingLookupsFixture,
@@ -593,6 +594,7 @@ export const handlers = [
   }),
   http.get('*/journal-entries', () => HttpResponse.json(journalEntryListPageFixture)),
   http.get('*/journal-entries/:id/history', () => HttpResponse.json(journalHistoryFixture)),
+  http.get('*/misa-exports/new-partners', () => HttpResponse.json(misaNewPartnersFixture)),
   http.post('*/misa-exports/check', () => HttpResponse.json(misaExportCheckFixture)),
   http.post('*/misa-exports', () => HttpResponse.json(misaExportFixture, { status: 201 })),
   http.get('*/misa-exports', () => HttpResponse.json(misaExportPageFixture)),

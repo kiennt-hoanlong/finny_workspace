@@ -9,6 +9,7 @@ import {
   IMisaExportCheck,
   IMisaExportInput,
   IMisaExportListQuery,
+  IMisaNewPartners,
 } from '@finny/shared';
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
@@ -34,7 +35,7 @@ const MAX_ATTEMPTS = 5;
  */
 const FIRST_DOWNLOAD_MS = 5 * 60_000;
 
-/** Routes 4.9 to 4.12: the general journal of a period as a file for MISA (FIN-02 QT-89). */
+/** The routes of the general journal of a period as a file for MISA (FIN-02 QT-89). */
 @Injectable()
 export class MisaExportsService {
   constructor(
@@ -45,6 +46,12 @@ export class MisaExportsService {
     private readonly storage: FileStorageService,
     private readonly auditLog: AuditLogService,
   ) {}
+
+  /** The reminder of the export dialog. It stops nothing: whoever exports may have done it. */
+  async findNewPartners(request: IJournalRequest, periodId: string): Promise<IMisaNewPartners> {
+    const companyId = await this.access.assertMayExportMisa(request);
+    return { hasNewPartners: await this.reader.hasNewPartners(companyId, periodId) };
+  }
 
   /** Route 4.9: what an export would find. Nothing is made. */
   async check(request: IJournalRequest, input: IMisaExportInput): Promise<IMisaExportCheck> {

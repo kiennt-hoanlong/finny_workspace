@@ -92,7 +92,8 @@ describe('what an export to MISA holds (FIN-02 QT-89)', () => {
   it('gives a row for each debit against a credit, with the accounts of Finny', () => {
     const { entries, blockers, lineCount } = plan([consulting(1)]);
     expect(blockers).toEqual([]);
-    expect(lineCount).toBe(2);
+    // "Dòng bút toán" of the journal: the entry has three, its file two rows.
+    expect(lineCount).toBe(3);
     const shared = {
       postingDate: '2027-01-12',
       documentDate: '2027-01-10',
@@ -134,7 +135,7 @@ describe('what an export to MISA holds (FIN-02 QT-89)', () => {
     expect(entries[1]?.rows).toMatchObject([
       { debitAccountCode: '243', creditAccountCode: '6427', amount: 5 },
     ]);
-    expect(lineCount).toBe(3);
+    expect(lineCount).toBe(5);
   });
 
   it('names an account once per reason, with the first day it has no rule on', () => {
