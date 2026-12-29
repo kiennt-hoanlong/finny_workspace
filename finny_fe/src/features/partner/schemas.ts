@@ -18,6 +18,8 @@ import {
   EPartnerKind,
   EPartnerMergeSuggestionOrigin,
   EPartnerMergeSuggestionStatus,
+  EPartnerRole,
+  EPartnerRoleHold,
   EPartnerSearchMatchField,
   EPartnerSource,
   EPartnerStatus,
@@ -95,6 +97,7 @@ import type {
   IPartnerMergeSuggestionSummary,
   IPartnerProvenance,
   IPartnerRevealedNumbers,
+  IPartnerRoleHold,
   IPartnerSearchMatch,
   IPartnerUsage,
   IPartnerWithSavedAlias,
@@ -405,6 +408,16 @@ export const partnerProvenanceSchema = z.object({
 export const partnerUsageSchema = z.object({
   hasPostedEntry: z.boolean(),
 }) satisfies z.ZodType<IPartnerUsage>;
+
+/** The `details` of `PARTNER_ROLE_IN_USE` (UC 4.2 S3c). */
+export const partnerRoleHoldsSchema = z.array(
+  z.object({
+    code: z.enum(EPartnerRoleHold),
+    role: z.enum(EPartnerRole),
+    companyName: z.string().nullable(),
+    amount: z.number().nullable(),
+  }),
+) satisfies z.ZodType<IPartnerRoleHold[]>;
 
 const partnerHistoryValueSchema = z.union([z.string(), z.boolean()]).nullable();
 

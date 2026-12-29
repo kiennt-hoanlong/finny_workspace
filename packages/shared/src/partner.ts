@@ -9,6 +9,7 @@ import { EAccountDueDateSource } from './account';
 import { CASH_SOURCE_CODE_PATTERN } from './cash-source';
 import { EPermissionAction } from './permission';
 
+import type { IApiErrorDetail } from './api-response';
 import type { IBank } from './bank';
 
 export const EPartnerKind = {
@@ -118,6 +119,40 @@ export const partnerRolesForAccount = (
       return null;
   }
 };
+
+export const EPartnerRole = {
+  /** "Là khách hàng". */
+  Customer: 'CUSTOMER',
+  /** "Là nhà cung cấp". */
+  Supplier: 'SUPPLIER',
+} as const;
+
+export type EPartnerRole = (typeof EPartnerRole)[keyof typeof EPartnerRole];
+
+/** What keeps a partner in a role at a company (QT-26 e), as far as the user may know it. */
+export const EPartnerRoleHold = {
+  /** A balance on the side of the role: a customer owes, a supplier is owed. */
+  Balance: 'BALANCE',
+  /** Only a balance on the other side: money paid in advance. */
+  Advance: 'ADVANCE',
+  /** Drafts alone, or anything at a company where the user is no accountant: without figures. */
+  Open: 'OPEN',
+  /** Anything at the companies where the user holds no role: one entry for all, naming none. */
+  Elsewhere: 'ELSEWHERE',
+} as const;
+
+export type EPartnerRoleHold = (typeof EPartnerRoleHold)[keyof typeof EPartnerRoleHold];
+
+/** One of the `details` of `PARTNER_ROLE_IN_USE`: what is open at one company (UC 4.2 S3c). */
+export interface IPartnerRoleHold extends IApiErrorDetail {
+  code: EPartnerRoleHold;
+  /** The role that cannot go. */
+  role: EPartnerRole;
+  /** `null` of `ELSEWHERE`. */
+  companyName: string | null;
+  /** In dong, above 0, of `BALANCE` and `ADVANCE`; `null` of the others. */
+  amount: number | null;
+}
 
 /**
  * QT-37 a: the fixed code of "Khách lẻ", the partner shared by the sales to buyers nobody names.

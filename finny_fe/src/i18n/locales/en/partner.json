@@ -531,6 +531,20 @@
     "drafts": "The partner has unposted vouchers at {{company}}",
     "elsewhere": "The partner has balances or unposted vouchers at other companies of the group"
   },
+  "roleInUse": {
+    "CUSTOMER": {
+      "BALANCE": "The partner still owes {{amount}} at {{company}}, so it stays a customer. Settle everything first",
+      "ADVANCE": "The partner still has {{amount}} paid in advance at {{company}}, so it stays a customer. Settle everything first",
+      "OPEN": "The partner still has a receivable balance or voucher at {{company}}, so it stays a customer. Settle everything first",
+      "ELSEWHERE": "The partner still has a receivable balance or voucher at another company of the group, so it stays a customer. Ask the accountant of that company to settle everything first"
+    },
+    "SUPPLIER": {
+      "BALANCE": "The partner is still owed {{amount}} at {{company}}, so it stays a supplier. Settle everything first",
+      "ADVANCE": "The partner still holds an advance of {{amount}} at {{company}}, so it stays a supplier. Settle everything first",
+      "OPEN": "The partner still has a payable balance or voucher at {{company}}, so it stays a supplier. Settle everything first",
+      "ELSEWHERE": "The partner still has a payable balance or voucher at another company of the group, so it stays a supplier. Ask the accountant of that company to settle everything first"
+    }
+  },
   "alias": {
     "title": "Other names",
     "note": "Searching for another name still finds this partner",

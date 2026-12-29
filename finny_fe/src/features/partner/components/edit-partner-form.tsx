@@ -6,6 +6,7 @@ import { useNavigate } from 'react-router';
 
 import { getStandingRefusal, useFormLeave, useIsMounted } from '@/lib';
 
+import { findRoleInUseText } from '../balance-format';
 import { getPartnerPath } from '../config';
 import { toUpdatePartnerInput } from '../format';
 import { useUpdatePartnerMutation } from '../hooks';
@@ -84,7 +85,7 @@ export const EditPartnerForm = ({ partner }: IEditPartnerFormProps) => {
   const getSaveErrorText = (): string | undefined => {
     // A refusal of one box is shown at the box.
     if (!refusal || isPartnerFieldError(refusal)) return undefined;
-    return getPartnerErrorText(refusal, 'save', t, tCommon);
+    return findRoleInUseText(refusal, t) ?? getPartnerErrorText(refusal, 'save', t, tCommon);
   };
 
   return (

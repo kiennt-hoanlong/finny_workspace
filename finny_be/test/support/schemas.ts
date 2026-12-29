@@ -33,6 +33,8 @@ import {
   EPartnerKind,
   EPartnerMergeSuggestionOrigin,
   EPartnerMergeSuggestionStatus,
+  EPartnerRole,
+  EPartnerRoleHold,
   EPartnerSearchMatchField,
   EPartnerSource,
   EPartnerStatus,
@@ -95,6 +97,7 @@ import {
   IPartnerMergeSuggestion,
   IPartnerMergeSuggestionSummary,
   IPartnerProvenance,
+  IPartnerRoleHold,
   IPartnerSaveMergeSuggestion,
   IPartnerSearchMatch,
   IPartnerUsage,
@@ -540,6 +543,19 @@ export const departmentStaffRefusalSchema = mentionsSchema.extend({
     ]),
   ),
 });
+
+/** The refusal to take away a role a partner has something open under (FIN-03 UC 4.2 S3c). */
+export const partnerRoleInUseSchema = z.looseObject({
+  code: z.literal(EApiErrorCode.PartnerRoleInUse),
+  details: z.array(
+    z.strictObject({
+      code: z.enum(EPartnerRoleHold),
+      role: z.enum(EPartnerRole),
+      companyName: z.string().nullable(),
+      amount: z.number().positive().nullable(),
+    }),
+  ),
+}) satisfies z.ZodType<{ details: IPartnerRoleHold[] }>;
 
 /** An error answer read only for its code: errors with nothing to name carry no `mentions`. */
 export const errorCodeSchema = z.looseObject({ code: z.string() });

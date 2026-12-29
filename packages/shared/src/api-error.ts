@@ -404,6 +404,12 @@ export const EApiErrorCode = {
    */
   PartnerOldCodeKept: 'PARTNER_OLD_CODE_KEPT',
   /**
+   * The partner still has a balance or a draft, at any company, on the accounts of the role that
+   * was unticked: it keeps the role (UC 4.2 S3c, QT-26 e). `details`: `IPartnerRoleHold[]`, by
+   * company.
+   */
+  PartnerRoleInUse: 'PARTNER_ROLE_IN_USE',
+  /**
    * The partner has a code change waiting for approval: no second one until then. A merge does not
    * wait for it: the request of the partner merged is rejected (QT-13.6 a).
    */

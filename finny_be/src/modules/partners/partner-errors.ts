@@ -1,4 +1,4 @@
-import { EApiErrorCode } from '@finny/shared';
+import { EApiErrorCode, IPartnerRoleHold } from '@finny/shared';
 import { HttpStatus } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { AppException } from '../../common/exceptions/app.exception';
@@ -59,6 +59,15 @@ export const partnerOldCodeKeptError = (code: string): AppException =>
     EApiErrorCode.PartnerOldCodeKept,
     'Only the code of an Excel row is taken off',
     { mentions: [code] },
+  );
+
+/** UC 4.2 S3c: what is open under a role keeps the partner in it, at whatever company. */
+export const partnerRoleInUseError = (holds: IPartnerRoleHold[]): AppException =>
+  new AppException(
+    HttpStatus.CONFLICT,
+    EApiErrorCode.PartnerRoleInUse,
+    'The partner still has something open under the role',
+    { details: holds },
   );
 
 /**

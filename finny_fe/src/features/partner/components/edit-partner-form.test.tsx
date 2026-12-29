@@ -3,6 +3,8 @@ import {
   EAuditObjectType,
   ECompanyRole,
   EPartnerKind,
+  EPartnerRole,
+  EPartnerRoleHold,
   EPermissionAction,
 } from '@finny/shared';
 import { screen, waitFor, within } from '@testing-library/react';
@@ -729,6 +731,54 @@ describe('EditPartnerForm', () => {
       ).toBeInTheDocument();
       expect(reason).toHaveValue('ệ'.repeat(1000));
     });
+  });
+
+  it('says at which companies a role is still in use, and keeps it unticked (UC 4.2 S3c)', async () => {
+    const bodies: unknown[] = [];
+    server.use(
+      http.patch('*/partners/:id', async ({ request }) => {
+        bodies.push(await request.json());
+        return HttpResponse.json(
+          {
+            code: EApiErrorCode.PartnerRoleInUse,
+            details: [
+              {
+                code: EPartnerRoleHold.Balance,
+                role: EPartnerRole.Customer,
+                companyName: 'Mindra',
+                amount: 12_000_000,
+              },
+              {
+                code: EPartnerRoleHold.Elsewhere,
+                role: EPartnerRole.Customer,
+                companyName: null,
+                amount: null,
+              },
+            ],
+          },
+          { status: 409 },
+        );
+      }),
+    );
+    renderWithProviders(
+      <EditPartnerForm partner={{ ...partnerFixture, isCustomer: true, isSupplier: true }} />,
+      { locale: 'vi' },
+    );
+    const customer = screen.getByRole('checkbox', { name: 'Là khách hàng' });
+
+    await userEvent.click(customer);
+    await userEvent.click(screen.getByRole('button', { name: 'Lưu' }));
+
+    const refusal = await screen.findByRole('alert');
+    expect(refusal).toHaveTextContent(
+      'Đối tác còn số dư phải thu tại Mindra: 12.000.000 đ nên không bỏ được tư cách Khách hàng. Hãy xử lý hết trước',
+    );
+    expect(refusal).toHaveTextContent(
+      'Đối tác còn số dư hoặc chứng từ phải thu ở pháp nhân khác trong nhóm nên không bỏ được tư cách Khách hàng. Hãy nhờ kế toán của pháp nhân đó xử lý hết trước',
+    );
+    expect(bodies).toEqual([expect.objectContaining({ isCustomer: false, isSupplier: true })]);
+    expect(customer).not.toBeChecked();
+    expect(screen.getByRole('button', { name: 'Lưu' })).toBeEnabled();
   });
 
   it('says who saved the partner since it was read (MSG-CHUNG-02) and keeps what was typed', async () => {

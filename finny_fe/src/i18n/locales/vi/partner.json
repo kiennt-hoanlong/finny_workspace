@@ -531,6 +531,20 @@
     "drafts": "Đối tác còn chứng từ chưa ghi sổ tại {{company}}",
     "elsewhere": "Đối tác còn công nợ hoặc chứng từ chưa ghi sổ ở pháp nhân khác trong nhóm"
   },
+  "roleInUse": {
+    "CUSTOMER": {
+      "BALANCE": "Đối tác còn số dư phải thu tại {{company}}: {{amount}} nên không bỏ được tư cách Khách hàng. Hãy xử lý hết trước",
+      "ADVANCE": "Đối tác còn tiền khách trả trước tại {{company}}: {{amount}} nên không bỏ được tư cách Khách hàng. Hãy xử lý hết trước",
+      "OPEN": "Đối tác còn số dư hoặc chứng từ phải thu tại {{company}} nên không bỏ được tư cách Khách hàng. Hãy xử lý hết trước",
+      "ELSEWHERE": "Đối tác còn số dư hoặc chứng từ phải thu ở pháp nhân khác trong nhóm nên không bỏ được tư cách Khách hàng. Hãy nhờ kế toán của pháp nhân đó xử lý hết trước"
+    },
+    "SUPPLIER": {
+      "BALANCE": "Đối tác còn số dư phải trả tại {{company}}: {{amount}} nên không bỏ được tư cách Nhà cung cấp. Hãy xử lý hết trước",
+      "ADVANCE": "Đối tác còn tiền trả trước cho nhà cung cấp tại {{company}}: {{amount}} nên không bỏ được tư cách Nhà cung cấp. Hãy xử lý hết trước",
+      "OPEN": "Đối tác còn số dư hoặc chứng từ phải trả tại {{company}} nên không bỏ được tư cách Nhà cung cấp. Hãy xử lý hết trước",
+      "ELSEWHERE": "Đối tác còn số dư hoặc chứng từ phải trả ở pháp nhân khác trong nhóm nên không bỏ được tư cách Nhà cung cấp. Hãy nhờ kế toán của pháp nhân đó xử lý hết trước"
+    }
+  },
   "alias": {
     "title": "Tên gọi khác",
     "note": "Gõ tên gọi khác ở ô tìm vẫn ra đối tác này",

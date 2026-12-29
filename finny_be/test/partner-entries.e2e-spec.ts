@@ -8,13 +8,17 @@ import {
   EJournalIssueSeverity,
   EPartnerHistoryField,
   EPartnerKind,
+  EPartnerRole,
+  EPartnerRoleHold,
   EPermissionAction,
   IJournalEntry,
   IJournalEntryLineInput,
+  IPartnerRoleHold,
   PARTNER_UPDATE_REASON_MAX_LENGTH,
 } from '@finny/shared';
-import { Account, CompanyRole } from '@prisma/client';
-import { createCompany, ICompanyActor, registerAt } from './support/actors';
+import { Account, CompanyRole, Partner } from '@prisma/client';
+import { toDateColumn } from '../src/database/date-column';
+import { createCompany, grantRole, ICompanyActor, registerAt } from './support/actors';
 import { IReply } from './support/api';
 import { ITestApp, startApp } from './support/app';
 import { resetDatabase } from './support/database';
@@ -34,6 +38,7 @@ import {
   storeEvidence,
 } from './support/journal-books';
 import { issuesRefusalSchema, savedJournalEntrySchema } from './support/journal-schemas';
+import { runInOrder } from './support/overlap';
 import { allowPartnerDirectory } from './support/partners';
 import { addHolder, readNotices } from './support/reconciliation';
 import {
@@ -43,6 +48,7 @@ import {
   partnerCompanyBalanceSchema,
   partnerHistoryPageSchema,
   partnerMergeSuggestionSchema,
+  partnerRoleInUseSchema,
   partnerSchema,
   partnerUsageSchema,
   savedPartnerSchema,
@@ -56,7 +62,7 @@ const HIDDEN = { receivable: null, payable: null, unpostedVoucherCount: null };
 /**
  * The rules of FIN-03 that ask FIN-13 which entries name a partner: deleting (QT-12 a), merging
  * (QT-13.3 a, QT-13.7 c), what is open at each company (QT-11.1), the identity of a partner in the
- * books (QT-26 a) and its bank accounts (QT-27.3).
+ * books (QT-26 a), the roles something is open under (QT-26 e) and its bank accounts (QT-27.3).
  */
 describe('Partners and the entries that name them (e2e)', () => {
   let app: ITestApp;
@@ -71,9 +77,10 @@ describe('Partners and the entries that name them (e2e)', () => {
     lines: IJournalEntryLineInput[],
     post: boolean,
     postingDate?: string,
+    by = api,
   ): Promise<IJournalEntry> => {
     const over = postingDate === undefined ? {} : { postingDate };
-    const reply = await api.create({ ...entryOf(books, lines, over), post });
+    const reply = await by.create({ ...entryOf(books, lines, over), post });
     expect(reply.status).toBe(201);
     const saved = savedJournalEntrySchema.parse(reply.data);
     expect(saved.postResult?.posted ?? false).toBe(post);
@@ -701,6 +708,218 @@ describe('Partners and the entries that name them (e2e)', () => {
 
       expect([refused.status, refused.code]).toEqual([403, EApiErrorCode.PermissionDenied]);
       expect([unknown.status, unknown.code]).toEqual([404, EApiErrorCode.NotFound]);
+    });
+  });
+
+  describe('the roles something is still open under (QT-26 e)', () => {
+    const { Balance, Advance, Open, Elsewhere } = EPartnerRoleHold;
+    const { Customer, Supplier } = EPartnerRole;
+    let receivable: Account;
+    /** DT00150, a customer and a supplier. */
+    let partner: Partner;
+
+    const addReceivable = (code: string, over: Partial<Account> = {}): Promise<Account> =>
+      app.prisma.account.create({
+        data: {
+          code,
+          name: `Tài khoản ${code}`,
+          level: 1,
+          type: 'ASSET',
+          balanceNature: 'BOTH',
+          tracksPartner: true,
+          dueDateSource: 'PAYMENT_TERM_RECEIVABLE',
+          ...over,
+        },
+      });
+
+    /** Another company with January 2027 on the accounts of the books, and its accountant. */
+    const openBooksOf = async (name: string) => {
+      const company = await createCompany(app, { name: `Công ty CP ${name}`, shortName: name });
+      const days = { startDate: toDateColumn('2027-01-01') };
+      const year = await app.prisma.fiscalYear.create({
+        data: {
+          companyId: company.id,
+          year: 2027,
+          ...days,
+          endDate: toDateColumn('2027-12-31'),
+        },
+      });
+      await app.prisma.accountingPeriod.create({
+        data: {
+          companyId: company.id,
+          fiscalYearId: year.id,
+          number: 1,
+          ...days,
+          endDate: toDateColumn('2027-01-31'),
+        },
+      });
+      const accountant = await registerClerk(app, company, CompanyRole.CHIEF_ACCOUNTANT, [
+        View,
+        Create,
+        Post,
+      ]);
+      await app.prisma.company.update({
+        where: { id: company.id },
+        data: { chiefAccountantId: accountant.userId },
+      });
+      return { company, api: journalApi(app.api, accountant) };
+    };
+
+    /** Nợ 131 / Có 6427. */
+    const sellTo = ({ id: partnerId }: Partner, amount: number, on = receivable) => [
+      lineOf(on, { debit: amount }, { partnerId }),
+      lineOf(books.accounts.expense, { credit: amount }),
+    ];
+    /** Nợ 6427 / Có 131. */
+    const collectFrom = ({ id: partnerId }: Partner, amount: number, on = receivable) => [
+      lineOf(books.accounts.expense, { debit: amount }),
+      lineOf(on, { credit: amount }, { partnerId }),
+    ];
+
+    const drop = (role: EPartnerRole, { id }: Partner = partner): Promise<IReply> =>
+      patchPartner(id, role === Customer ? { isCustomer: false } : { isSupplier: false });
+
+    /** What a refusal says is open. */
+    const holdsOf = (reply: IReply): IPartnerRoleHold[] => {
+      expect(reply.status).toBe(409);
+      return partnerRoleInUseSchema.parse(reply.body).details;
+    };
+
+    const rolesOf = ({ id }: Partner) =>
+      app.prisma.partner.findUniqueOrThrow({
+        where: { id },
+        select: { isCustomer: true, isSupplier: true },
+      });
+
+    beforeEach(async () => {
+      receivable = await addReceivable('131');
+      await app.prisma.account.update({
+        where: { id: books.accounts.payable.id },
+        data: { dueDateSource: 'PAYMENT_TERM_PAYABLE' },
+      });
+      await app.prisma.company.update({
+        where: { id: books.company.id },
+        data: { shortName: 'Hoàn Long' },
+      });
+      partner = await app.prisma.partner.update({
+        where: { id: books.partners.songHong.id },
+        data: { isCustomer: true },
+      });
+    });
+
+    it('keeps "Khách hàng" while a customer owes at any company, and says which (nghiệm thu 4.2 dòng 9)', async () => {
+      const mindra = await openBooksOf('Mindra');
+      await grantRole(app, clerk.userId, mindra.company.id, CompanyRole.CHIEF_ACCOUNTANT);
+      await save(sellTo(partner, 12_000_000), true, undefined, mindra.api);
+
+      const refused = await drop(Customer);
+
+      expect(holdsOf(refused)).toEqual([
+        { code: Balance, role: Customer, companyName: 'Mindra', amount: 12_000_000 },
+      ]);
+      await expect(rolesOf(partner)).resolves.toEqual({ isCustomer: true, isSupplier: true });
+      // Nothing is open on 331: that role goes, and comes back.
+      expect((await drop(Supplier)).status).toBe(200);
+      const swapped = await patchPartner(partner.id, { isCustomer: false, isSupplier: true });
+      expect(holdsOf(swapped)).toHaveLength(1);
+
+      await save(collectFrom(partner, 12_000_000), true, undefined, mindra.api);
+
+      expect((await patchPartner(partner.id, { isCustomer: false, isSupplier: true })).status).toBe(
+        200,
+      );
+      await expect(rolesOf(partner)).resolves.toEqual({ isCustomer: false, isSupplier: true });
+    });
+
+    it('says of each company what the role held there may know (QT-11.1 b)', async () => {
+      const mindra = await openBooksOf('Mindra');
+      const songDa = await openBooksOf('Sông Đà');
+      const hongThai = await openBooksOf('Hồng Thái');
+      await grantRole(app, clerk.userId, songDa.company.id, CompanyRole.MANAGER);
+      await save(collectFrom(partner, 5_000_000), true);
+      for (const { api: there } of [mindra, songDa, hongThai]) {
+        await save(sellTo(partner, 12_000_000), true, undefined, there);
+      }
+
+      expect(holdsOf(await drop(Customer))).toEqual([
+        { code: Advance, role: Customer, companyName: 'Hoàn Long', amount: 5_000_000 },
+        { code: Open, role: Customer, companyName: 'Sông Đà', amount: null },
+        { code: Elsewhere, role: Customer, companyName: null, amount: null },
+      ]);
+    });
+
+    it('keeps "Nhà cung cấp" the same way: owed to the supplier, then only paid in advance', async () => {
+      await save(consultingLines(books), true);
+      expect(holdsOf(await drop(Supplier))).toEqual([
+        { code: Balance, role: Supplier, companyName: 'Hoàn Long', amount: 33_000_000 },
+      ]);
+
+      const payAll = [
+        lineOf(books.accounts.payable, { debit: 38_000_000 }, { partnerId: partner.id }),
+        lineOf(books.accounts.expense, { credit: 38_000_000 }),
+      ];
+      await save(payAll, true);
+
+      expect(holdsOf(await drop(Supplier))).toEqual([
+        { code: Advance, role: Supplier, companyName: 'Hoàn Long', amount: 5_000_000 },
+      ]);
+      expect((await drop(Customer)).status).toBe(200);
+    });
+
+    it('counts a draft on the accounts of the role, without a figure', async () => {
+      const draft = await save(
+        [
+          lineOf(books.accounts.payable, { debit: 4_000_000 }, { partnerId: partner.id }),
+          lineOf(books.accounts.expense, { credit: 4_000_000 }),
+        ],
+        false,
+      );
+
+      expect(holdsOf(await drop(Supplier))).toEqual([
+        { code: Open, role: Supplier, companyName: 'Hoàn Long', amount: null },
+      ]);
+      expect((await api.remove(draft.id, draft.version)).status).toBe(204);
+      expect((await drop(Supplier)).status).toBe(200);
+    });
+
+    it('adds up each side over the accounts of the role, and looks at no other account', async () => {
+      const detail = await addReceivable('1311');
+      // Kept by partner, but not an account "Khách hàng" is picked for.
+      const other = await addReceivable('1388', { dueDateSource: null });
+      await save(sellTo(partner, 7_000_000, other), true);
+      expect((await drop(Customer)).status).toBe(200);
+      expect((await patchPartner(partner.id, { isCustomer: true })).status).toBe(200);
+
+      await save(sellTo(partner, 12_000_000), true);
+      await save(sellTo(partner, 3_000_000, detail), true);
+      expect(holdsOf(await drop(Customer))).toMatchObject([{ amount: 15_000_000 }]);
+
+      // 131 stands on the credit side now: what 1311 still holds is not set off against it.
+      await save(collectFrom(partner, 20_000_000), true, '2027-02-05');
+      expect(holdsOf(await drop(Customer))).toMatchObject([{ code: Balance, amount: 3_000_000 }]);
+    });
+
+    it('counts what a partner merged into it left, also when the merge ends beside the edit', async () => {
+      const { minhAn } = books.partners;
+      await save(sellTo(minhAn, 9_000_000), true);
+      const suggestionId = await suggestMerge(minhAn.id, partner.id);
+
+      // The merge has written both partners and waits to close its suggestion. The edit, which read
+      // the books before that, found nothing open and waits for the partner: it has to look again.
+      const [merging, dropping] = await runInOrder(
+        app,
+        (tx) =>
+          tx.$queryRaw`
+            SELECT "id" FROM "partner_merge_suggestions" WHERE "id" = ${suggestionId} FOR UPDATE`,
+        () => confirmMerge(suggestionId, partner, minhAn),
+        () => drop(Customer),
+      );
+
+      expect(merging.status).toBe(200);
+      expect(holdsOf(dropping)).toEqual([
+        { code: Balance, role: Customer, companyName: 'Hoàn Long', amount: 9_000_000 },
+      ]);
+      await expect(rolesOf(partner)).resolves.toEqual({ isCustomer: true, isSupplier: true });
     });
   });
 

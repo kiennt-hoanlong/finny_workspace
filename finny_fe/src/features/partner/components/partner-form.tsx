@@ -19,7 +19,7 @@ interface IPartnerFormProps {
   /** Left out for a new partner. */
   editing?: IPartnerFormEditing;
   isSaving: boolean;
-  /** Translated reason the last save failed, when no field explains it. */
+  /** Translated reason the last save failed, when no field explains it. May hold several lines. */
   errorText?: string;
   /** "Hủy", which asks first once something was typed (MSG-CHUNG-37). */
   leaving: Pick<ReturnType<typeof useFormLeave>, 'requestClose' | 'question'>;
@@ -51,7 +51,12 @@ export const PartnerForm = ({
         <PartnerSectionCard note={t('form.requiredNote')} title={t('form.cardTitle')}>
           {/* The button that failed sits below the card: the reason is brought into view. */}
           {errorText ? (
-            <Callout ref={showOnScreen} title={t('form.saveFailed')} tone="destructive">
+            <Callout
+              ref={showOnScreen}
+              className={styles.refusal}
+              title={t('form.saveFailed')}
+              tone="destructive"
+            >
               {errorText}
             </Callout>
           ) : null}

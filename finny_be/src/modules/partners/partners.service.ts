@@ -50,6 +50,8 @@ import {
   partnerAuditEntry,
   toSettingAuditValues,
 } from './partner-audit.service';
+import { findDroppedRole } from './partner-balance.rules';
+import { PartnerBalancesService } from './partner-balances.service';
 import { PARTNER_BANK_ACCOUNT_ORDER } from './partner-bank-account.view';
 import {
   CODE_CHANGE_NOTICE_SELECT,
@@ -377,6 +379,7 @@ export class PartnersService {
     private readonly search: PartnerSearchService,
     private readonly entries: PartnerEntriesService,
     private readonly versions: PartnerVersionsService,
+    private readonly balances: PartnerBalancesService,
   ) {}
 
   async findAll(
@@ -677,6 +680,10 @@ export class PartnersService {
           changesPartnerIdentity(current, next) && (await this.entries.hasPostedEntry(tx, id))
             ? requireText('reason', reason, PARTNER_UPDATE_REASON_MAX_LENGTH)
             : undefined;
+        const droppedRole = findDroppedRole(current, next);
+        if (droppedRole !== null) {
+          await this.balances.assertRoleFree(tx, id, droppedRole, actorId);
+        }
         const { internalCompanyId } = fields;
         if (internalCompanyId && internalCompanyId !== current.internalCompanyId) {
           await assertCompanyTakesPartners(tx, internalCompanyId);
