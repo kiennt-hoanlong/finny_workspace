@@ -17,7 +17,7 @@ Nguồn: `finny-tai-lieu-ba/docs/r0-fin-01.md@d195d9e`, mục 6 dòng 7, 12, 23;
 
 Mã đã bỏ: `COMPANY_CHANGED`, `DEPARTMENT_CHANGED`, `EMPLOYEE_CHANGED`. `USER_CHANGED`, `ROLE_CHANGED` còn trong `api-error.ts` nhưng máy chủ không trả nữa: bỏ cùng lúc sửa giao diện. `DEPARTMENT_REMOVED`, `EMPLOYEE_REMOVED` (#251) giữ nguyên, nhưng chính người đã xóa bấm Xóa lại thì thành công. Việc 00:00 chỉ đánh dấu "đã xét nghỉ việc" thì không còn đổi `updatedAt`.
 
-## Giao diện còn thiếu (sau khi #250 vào develop)
+## Giao diện còn thiếu (#250 đã vào develop 331076b7, nhánh này còn đứng trên 23fc468c: rebase trước)
 
 - `i18n/locales/{vi,en}/common.json`, `recordName`: "Người dùng {{name}}", "Pháp nhân {{name}}", "Phòng ban {{name}}", "Hồ sơ nhân viên {{name}}", "Ma trận quyền của vai trò {{name}}", "Vai trò của {{name}} tại {{detail}}". Câu dựng bằng `findStaleRecordText` (`lib/stale-record-text.ts`).
 - `features/company/format.ts`, `features/department/format.ts`: thay mã đã bỏ; mã trạng thái mới hiện "Việc này vừa được người khác làm. Hãy tải lại trang".
@@ -37,6 +37,10 @@ Thêm case vào TC-06 (người dùng), TC-07 (pháp nhân, phòng ban), TC-08 (
 `setUpGroup` (`finny_be/test/support/actors.ts`) cho bộ dữ liệu cài đặt; `registerAt(app, pháp nhân, [vai trò], { name })` thêm người thứ hai; mẫu của từng tình huống ở `test/fin01-record-versions.e2e-spec.ts`, `test/fin01-hr-versions.e2e-spec.ts`. Trên màn hình: hai trình duyệt đăng nhập hai người, cùng mở một biểu mẫu, người thứ hai lưu trước. Chạy e2e:
 
 `E2E_DATABASE_URL="postgresql://finny:finny@localhost:55432/finny_test?schema=public" E2E_REDIS_URL=redis://localhost:56379/0 pnpm --filter finny-be test:e2e "/(fin01-.*)\."`
+
+## Rà soát
+
+Lượt 1 phần máy chủ: 9 góp ý, đã sửa (mã thừa `USER_CHANGED`, `ROLE_CHANGED` bỏ cùng giao diện). **Chưa có lượt 2**: phiên mới cho rà lại máy chủ cùng giao diện. Đánh dấu nghỉ việc của hồ sơ chưa nối tài khoản nay là một câu lệnh, không có test riêng cho hai việc cùng lúc. Sau khi sửa: unit 3.258 đạt, e2e liên quan 548 đạt (chưa chạy toàn bộ e2e).
 
 ## Đưa lên nhánh chung
 
