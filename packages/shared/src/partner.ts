@@ -112,7 +112,7 @@ export const partnerRolesForAccount = (
 /** Groups one partner can be in. */
 export const PARTNER_GROUPS_MAX = 20;
 export const PARTNER_GROUP_CODE_MAX_LENGTH = 20;
-export const PARTNER_GROUP_NAME_MAX_LENGTH = 100;
+export const PARTNER_GROUP_NAME_MAX_LENGTH = 255;
 export const PARTNER_BANK_ACCOUNT_HOLDER_MAX_LENGTH = 255;
 export const PARTNER_BANK_BRANCH_MAX_LENGTH = 255;
 
@@ -569,7 +569,10 @@ export interface IPartnerGroup {
   code: string;
   name: string;
   isActive: boolean;
-  /** Partners in the group, whatever their status. */
+  /**
+   * Partners in the group, active or not. The merged ones are left out: the partner kept took their
+   * groups over (QT-13.3 e), and nobody can take them out of one.
+   */
   partnerCount: number;
   createdAt: string;
   updatedAt: string;
@@ -581,11 +584,15 @@ export interface ICreatePartnerGroupInput {
   name: string;
 }
 
-/** Body of `PATCH /partner-groups/:id`. An inactive group keeps its partners but takes no new one. */
+/**
+ * Body of `PATCH /partner-groups/:id`. The code of a group never changes (QT-35 b). An inactive
+ * group keeps its partners but takes no new one.
+ */
 export interface IUpdatePartnerGroupInput {
-  code?: string;
   name?: string;
   isActive?: boolean;
+  /** The `updatedAt` of the group as it was read: a newer one is refused. */
+  expectedUpdatedAt: string;
 }
 
 /** Query of `GET /partner-groups`. Results are in the order of their codes. */

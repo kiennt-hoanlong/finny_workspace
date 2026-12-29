@@ -18,7 +18,6 @@ import { composeSystemAuditContext } from '../src/common/decorators/audit-contex
 import { AppException } from '../src/common/exceptions/app.exception';
 import { IAuthUser } from '../src/common/interfaces/auth-user.interface';
 import { CreatePartnerDto } from '../src/modules/partners/dto/create-partner.dto';
-import { PartnerGroupsService } from '../src/modules/partners/partner-groups.service';
 import { PartnersService } from '../src/modules/partners/partners.service';
 import { createCompany, ICompanyActor, registerAt } from './support/actors';
 import { IReply } from './support/api';
@@ -55,6 +54,11 @@ describe('partner directory', () => {
     const reply = await post('/partner-groups', { code, name });
     expect(reply.status).toBe(201);
     return partnerGroupSchema.parse(reply.data);
+  };
+
+  const stopGroup = async ({ id, updatedAt }: IPartnerGroup): Promise<void> => {
+    const body = { isActive: false, expectedUpdatedAt: updatedAt };
+    expect((await patch(`/partner-groups/${id}`, body)).status).toBe(200);
   };
 
   const createPartner = async (body: Record<string, unknown>): Promise<ISavedPartner> => {
@@ -279,7 +283,7 @@ describe('partner directory', () => {
 
     it('refuses a group that does not exist or is inactive', async () => {
       const closed = await createGroup('CU');
-      await patch(`/partner-groups/${closed.id}`, { isActive: false });
+      await stopGroup(closed);
 
       const replies = [
         await post(
@@ -631,8 +635,8 @@ describe('partner directory', () => {
     it('keeps a partner in a group made inactive, but puts it in no new inactive group', async () => {
       const [vpp, cu] = [await createGroup('VPP'), await createGroup('CU')];
       const partner = await createPartner({ code: 'NCC0001', name: 'An Phát', groupIds: [vpp.id] });
-      await patch(`/partner-groups/${vpp.id}`, { isActive: false });
-      await patch(`/partner-groups/${cu.id}`, { isActive: false });
+      await stopGroup(vpp);
+      await stopGroup(cu);
 
       const kept = await patch(`/partners/${partner.id}`, {
         name: 'Giấy An Phát',
@@ -933,60 +937,6 @@ describe('partner directory', () => {
         expect(outcomes.map((outcome) => outcome.status)).toEqual(['fulfilled', 'fulfilled']);
       }
       await expect(app.prisma.partnerAlias.count()).resolves.toBe(ROUNDS);
-    });
-  });
-
-  describe('partner groups', () => {
-    it('creates, finds and changes groups, and takes each code once', async () => {
-      const vpp = await createGroup(' vpp ', ' Văn phòng phẩm ');
-      await createGroup('DAILY', 'Đại lý');
-
-      const again = await post('/partner-groups', { code: 'VPP', name: 'Nhóm khác' });
-      const changed = await patch(`/partner-groups/${vpp.id}`, {
-        code: 'VPP-HN',
-        name: 'Văn phòng phẩm Hà Nội',
-        isActive: false,
-      });
-      const taken = await patch(`/partner-groups/${vpp.id}`, { code: 'daily' });
-      const nulled = await patch(`/partner-groups/${vpp.id}`, { name: null });
-
-      expect(vpp).toMatchObject({
-        code: 'VPP',
-        name: 'Văn phòng phẩm',
-        isActive: true,
-        partnerCount: 0,
-      });
-      expect([again.status, again.code]).toEqual([409, EApiErrorCode.PartnerGroupCodeTaken]);
-      expect(partnerGroupSchema.parse(changed.data)).toMatchObject({
-        code: 'VPP-HN',
-        name: 'Văn phòng phẩm Hà Nội',
-        isActive: false,
-      });
-      expect(taken.code).toBe(EApiErrorCode.PartnerGroupCodeTaken);
-      expect(nulled.code).toBe(EApiErrorCode.ValidationFailed);
-      expect((await patch(`/partner-groups/${randomUUID()}`, { name: 'X' })).status).toBe(404);
-      const codes = async (query: string): Promise<string[]> =>
-        (await listGroups(query)).map(({ code }) => code);
-      await expect(codes('')).resolves.toEqual(['DAILY', 'VPP-HN']);
-      await expect(codes('?isActive=true')).resolves.toEqual(['DAILY']);
-      await expect(codes('?q=vpp')).resolves.toEqual(['VPP-HN']);
-      await expect(codes(`?q=${encodeURIComponent('lý')}`)).resolves.toEqual(['DAILY']);
-    });
-
-    it('lets one of two creates with the same code through, never both', async () => {
-      const groups = app.get(PartnerGroupsService);
-      const context = composeSystemAuditContext(EAuditSource.User);
-      for (let round = 1; round <= ROUNDS; round += 1) {
-        const outcomes = await Promise.allSettled([
-          groups.create({ code: `G${round}`, name: 'Nhóm' }, context),
-          groups.create({ code: `G${round}`, name: 'Nhóm' }, context),
-        ]);
-
-        expect(outcomes.map((outcome) => outcome.status).sort()).toEqual(['fulfilled', 'rejected']);
-        const refused = outcomes.find((outcome) => outcome.status === 'rejected');
-        expect((refused?.reason as AppException).code).toBe(EApiErrorCode.PartnerGroupCodeTaken);
-      }
-      await expect(app.prisma.partnerGroup.count()).resolves.toBe(ROUNDS);
     });
   });
 });

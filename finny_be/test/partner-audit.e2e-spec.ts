@@ -115,7 +115,8 @@ describe('FIN-03 QT-18: every operation on partners is logged, before and after'
     const group = partnerGroupSchema.parse(
       (await post('/partner-groups', { code: 'VPP', name: 'Văn phòng phẩm' })).data,
     );
-    expect((await patch(`/partner-groups/${group.id}`, { name: 'VP phẩm' })).status).toBe(200);
+    const renamed = { name: 'VP phẩm', expectedUpdatedAt: group.updatedAt };
+    expect((await patch(`/partner-groups/${group.id}`, renamed)).status).toBe(200);
     const partner = await create({ code: 'KH-01', name: 'Cty Sao Mai', groupIds: [group.id] });
     const path = `/partners/${partner.id}`;
     expect((await patch(path, { name: 'Cty Sao Mai Việt Nam' })).status).toBe(200);

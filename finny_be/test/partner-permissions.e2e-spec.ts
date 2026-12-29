@@ -125,6 +125,7 @@ describe('FIN-03 QT-19: who may do what on the directory', () => {
       ['post', `/partners/${partner.id}/aliases`, { name: 'Minh An' }],
       ['post', '/partner-groups', { code: 'IN', name: 'In ấn' }],
       ['patch', `/partner-groups/${group.id}`, { name: 'Văn phòng' }],
+      ['delete', `/partner-groups/${group.id}`],
       ['post', `/partners/${partner.id}/bank-accounts`, { accountNo: '1', accountHolder: 'A' }],
       ['delete', `/partners/${partner.id}/bank-accounts/${account.id}`],
       ['post', `/partners/${partner.id}/code-changes`, { newCode: 'NCC-01', reason: 'Khớp MISA' }],

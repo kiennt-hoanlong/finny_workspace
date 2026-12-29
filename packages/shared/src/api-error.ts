@@ -320,8 +320,10 @@ export const EApiErrorCode = {
   PartnerTaxCodeInvalid: 'PARTNER_TAX_CODE_INVALID',
   /** A partner is a customer, a supplier, or both (UC 4.2 step 3). */
   PartnerRoleRequired: 'PARTNER_ROLE_REQUIRED',
-  /** Another group already has this code. */
+  /** Another group already has this code. `mentions`: the code. */
   PartnerGroupCodeTaken: 'PARTNER_GROUP_CODE_TAKEN',
+  /** Partners are in the group, so it is not deleted (QT-35 b). `mentions`: how many. */
+  PartnerGroupHasPartners: 'PARTNER_GROUP_HAS_PARTNERS',
   /** A group sent in `groupIds` does not exist or is inactive. */
   PartnerGroupUnavailable: 'PARTNER_GROUP_UNAVAILABLE',
   /**
