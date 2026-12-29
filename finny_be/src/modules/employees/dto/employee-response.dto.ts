@@ -129,6 +129,9 @@ class LinkedUserResponseDto {
 
   @ApiProperty()
   email!: string;
+
+  @ApiProperty({ type: String, nullable: true })
+  phone!: string | null;
 }
 
 export class EmployeeDetailResponseDto implements IEmployeeDetail {

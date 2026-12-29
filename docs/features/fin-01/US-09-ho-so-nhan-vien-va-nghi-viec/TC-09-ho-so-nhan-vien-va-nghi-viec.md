@@ -1,4 +1,4 @@
-Last run: 2026-12-29 (rà soát đủ trường hợp 29/12/2026: E81, E82, E83, E84, E85, E86, R85, chạy bằng test frontend; giữ dữ liệu đang nhập 29/12/2026: case mới ở bảng coverage cùng tên, chạy bằng test frontend và trên Chrome, theo cột Kết quả). Trước đó: 2026-12-28 (rà soát 28/12/2026: ô ngày không hợp lệ, case mới R80, R81; hai người sửa cùng lúc, case mới E78). Trước đó: 2026-12-26
+Last run: 2026-12-29 (H89, H90, E87, R88 của TASK-1458); 2026-12-29 (rà soát đủ trường hợp 29/12/2026: E81, E82, E83, E84, E85, E86, R85, chạy bằng test frontend; giữ dữ liệu đang nhập 29/12/2026: case mới ở bảng coverage cùng tên, chạy bằng test frontend và trên Chrome, theo cột Kết quả). Trước đó: 2026-12-28 (rà soát 28/12/2026: ô ngày không hợp lệ, case mới R80, R81; hai người sửa cùng lúc, case mới E78). Trước đó: 2026-12-26
 Last synced: 2026-12-29. Trước đó: 2026-12-28
 
 <!-- Mode: Mixed -->
@@ -72,6 +72,7 @@ Coverage của phần bổ sung TASK-1359 (H52 đến H60, E36 đến E60, R38 �
 | Rà soát 28/12/2026 | Ô ngày gõ ngày không có thật ở hồ sơ nhân viên, nghỉ việc, làm việc lại; phần chung ở FIN-02 US-02 | 2/2 | R80, R81 |
 | Đồng thời | Hai người cùng sửa một hồ sơ nhân viên | 1/1 biểu mẫu | E78 |
 | Đồng thời | Hồ sơ vừa bị người khác xóa: Sửa, ghi nhận và hủy nghỉ việc, làm việc lại và hủy, Xóa; của pháp nhân khác hoặc chưa từng có | 8/8 | R82, R83 |
+| Bảng quyết định (TASK-1458) | Số điện thoại: hồ sơ nối tài khoản có số, nối tài khoản không có số, chưa nối × trang chi tiết, biểu mẫu Sửa; đổi ô Tài khoản người dùng trong biểu mẫu; biểu mẫu Thêm không có ô; máy chủ nhận số gửi kèm | 6/6 | H89, H90, E87, R88 |
 
 Coverage của phần giữ dữ liệu đang nhập 29/12/2026 (C4 đọc lại lỗi, C5 Hủy và Esc, C6 rời trang, lệnh lưu trả lời muộn):
 
@@ -270,6 +271,8 @@ Coverage của phần rà soát đủ trường hợp 29/12/2026: E81, E82, E83,
 | H86 | Mục 6 dòng 19 f, g (MSG-CHUNG-37); giữ dữ liệu đang nhập 29/12/2026 | Thêm, Sửa nhân viên: nhập rồi Hủy, Esc, Back; Lưu. Kiểm: test frontend, app thật (`fin02-forms.test.tsx`, `fin02-leave.test.tsx`) | Hỏi; lưu xong mở hồ sơ, không hỏi | PASS, `artifacts/H86-buoc-1-back-hoi.png`, `artifacts/H86-buoc-2-luu-xong.png` |
 | H87 | Mục 6 dòng 19 f, g (MSG-CHUNG-37); giữ dữ liệu đang nhập 29/12/2026 | Ghi nhận nghỉ việc, Làm việc lại: đổi ngày rồi Hủy, Esc. Kiểm: test frontend (`fin02-forms.test.tsx`, `fin01-leave.test.tsx`) | Hỏi; "Sửa lại" không hỏi | PASS |
 | H88 | Mục 6 dòng 19 f, g (MSG-CHUNG-37); giữ dữ liệu đang nhập 29/12/2026 | Đề nghị tài khoản lương: gõ số; làm lại chỉ với tệp; Hủy, Esc, Back. Kiểm: test frontend, app thật (`fin01-late-saves.test.tsx`, `fin02-forms.test.tsx`) | Hỏi cả hai lần; gửi xong không hỏi | PASS, `artifacts/H88-buoc-1-back-hoi.png`, `artifacts/H88-buoc-2-gui-xong.png` |
+| H89 | Bảng 3.0, Bảng 4.8 dòng 7a | TASK-1458. NS mở trang chi tiết của: NV004 ở HL nối tài khoản có số 0912 345 678; một hồ sơ nối tài khoản không có số; RUNTEST2 chưa nối tài khoản. Kiểm: unit test, e2e, test frontend, app thật | Thẻ Thông tin nhân viên có dòng Số điện thoại ở cả ba: "0912 345 678"; để trống; để trống | PASS |
+| H90 | Bảng 3.0, Bảng 4.8 dòng 7a | TASK-1458. NS bấm Sửa ở NV004, gõ vào ô Số điện thoại rồi bấm Lưu; mở Sửa của hồ sơ chưa nối; mở Thêm nhân viên. Kiểm: test frontend, app thật (ô chỉ xem) | Ô Số điện thoại hiện số của tài khoản đang nối, chỉ xem, gõ không vào; yêu cầu lưu không kèm số điện thoại; hồ sơ chưa nối thì ô trống; biểu mẫu Thêm không có ô này | PASS |
 | E74 | Biên, issue #129 | TASK-1358. Hồ sơ có đúng 20 mốc; rồi thêm một mốc (21). Kiểm: test frontend | 20 mốc: không có nút "Xem thêm"; 21 mốc: hiện 20 mốc mới nhất, bấm một lần thêm 1 mốc cũ nhất rồi nút ẩn | PASS |
 | E75 | Issue #129 | TASK-1358. 45 mốc, đã bấm "Xem thêm" (đang hiện 40); nhập Từ ngày rồi Enter. Kiểm: test frontend | Danh sách về 20 mốc mới nhất trong khoảng ngày; còn mốc cũ hơn thì có lại nút | PASS |
 | E76 | Đồng thời, FIN-21 UC-03 A1 | TASK-1358. 45 mốc, NS đang ở 20 mốc đầu; người khác sửa hồ sơ; NS bấm "Xem thêm" hai lần, rồi mở lại tab. Kiểm: e2e | Hai lần thêm ra 20 và 5 mốc, không mốc nào lặp hay sót, tổng vẫn 45; mở lại thì mốc mới ở trên cùng | PASS |
@@ -283,6 +286,7 @@ Coverage của phần rà soát đủ trường hợp 29/12/2026: E81, E82, E83,
 | E84 | Mục 6 dòng 19 f, MSG-CHUNG-41 (finny-tai-lieu-ba/docs/r0-fin-01.md@d195d9e0); rà soát đủ trường hợp 29/12/2026 | Đang hiện cảnh báo ngày nghỉ xa, hoặc số tài khoản trùng: Esc, rồi Esc lần nữa. Kiểm: test frontend (`fin01-coverage.test.tsx`) | Lần đầu như "Sửa lại", không hỏi; lần sau hỏi MSG-CHUNG-37 | PASS |
 | E85 | Mục 6 dòng 19 g; rà soát đủ trường hợp 29/12/2026 | Bấm Xóa, bước kiểm chậm; mở Sửa và gõ; câu hỏi xóa về. Kiểm: test frontend (`fin01-coverage.test.tsx`) | Câu hỏi không đè lên biểu mẫu; chữ còn; không xóa | PASS |
 | E86 | Mục 6 dòng 17; rà soát đủ trường hợp 29/12/2026 | Đề nghị tài khoản lương: "Gửi đề nghị", rồi "Vẫn gửi" ở cảnh báo, máy chủ chậm. Kiểm: test frontend (`fin01-coverage.test.tsx`) | Nút vừa bấm khóa, giữ nguyên chữ và có dấu chờ bên cạnh | PASS, `artifacts/E86-buoc-1-dau-cho-khi-gui.png` |
+| E87 | Bảng 4.8 dòng 7a | TASK-1458. Trong biểu mẫu Sửa của NV004, đổi ô Tài khoản người dùng sang "Không nối tài khoản", rồi chọn lại tài khoản cũ. Kiểm: test frontend, app thật (bước đầu) | Ô Số điện thoại trống khi tài khoản đang chọn không phải tài khoản đang nối; chọn lại thì hiện lại số | PASS |
 | R78 | Bảng 3.8, MSG-CHUNG-16 | TASK-1358. Ở lịch sử của hồ sơ: nhập Từ ngày sau Đến ngày; rồi nhập ngày không có thật (31/31/2027). Kiểm: test frontend, app thật | Câu "Ngày bắt đầu phải trước hoặc bằng ngày kết thúc. Hãy chọn lại"; câu "Từ ngày không hợp lệ. Hãy nhập ngày dạng dd/mm/yyyy"; danh sách giữ nguyên, không gọi API | PASS |
 | R79 | MSG-CHUNG-35 | TASK-1358. API lịch sử của hồ sơ trả lỗi khi mở; rồi trả lỗi ở lần bấm "Xem thêm"; bấm Tải lại. Kiểm: test frontend | Lỗi hiện tại chỗ của lịch sử kèm nút Tải lại, phần còn lại của trang vẫn dùng được; lỗi ở "Xem thêm" thì 20 mốc đã hiện còn nguyên; bấm Tải lại thì đọc tiếp được | PASS |
 | R80 | MSG-CHUNG-16 (rà soát 28/12/2026) | FIN-01 Sửa hồ sơ nhân viên có Ngày vào làm 05/01/2027: gõ 31/06/2027, Lưu | Bị từ chối, tên ô Ngày vào làm; mở lại vẫn 05/01/2027 | PASS |
@@ -293,6 +297,13 @@ Coverage của phần rà soát đủ trường hợp 29/12/2026: E81, E82, E83,
 | R85 | Mục 6 dòng 17; rà soát đủ trường hợp 29/12/2026 | Danh sách đề nghị lương của hồ sơ đọc lỗi 500, mất mạng, trình duyệt ngoại tuyến. Kiểm: test frontend (`fin01-coverage.test.tsx`) | Nói không đọc được kèm "Tải lại", không nói "Chưa có đề nghị nào" | PASS |
 | R86 | Mục 6 dòng 17, 19 c; giữ dữ liệu đang nhập 29/12/2026 | Danh sách và trang nhân viên đọc lại lỗi khi hộp đang nhập; 404. Kiểm: test frontend, app thật (`fin02-reads.test.tsx`) | Còn cả hộp; 404 thì không tìm thấy trang | PASS; ca 404 kiểm bằng test frontend, `artifacts/R86-buoc-2-mat-mang.png` |
 | R87 | Mục 6 dòng 17, 19 c; giữ dữ liệu đang nhập 29/12/2026 | Danh sách chọn của form nhân viên lỗi lần đầu; đọc lại lỗi, 403. Kiểm: test frontend (`fin02-openers.test.tsx`, `fin02-reads.test.tsx`) | Như TC-07 R44 | PASS |
+| R88 | Bảng 3.0 | TASK-1458. Gửi thẳng yêu cầu sửa hồ sơ kèm trường `phone`. Kiểm: e2e (`employees.e2e-spec.ts`) | Bị từ chối (400), hồ sơ không đổi | PASS |
+
+## Ảnh chụp của phần TASK-1458, chạy 2026-12-29
+
+- artifacts/H89-buoc-1-so-cua-tai-khoan.png, artifacts/H89-buoc-2-chua-noi-de-trong.png, artifacts/H89-kich-thuoc-390.png: H89, hồ sơ đã nối, hồ sơ chưa nối, và khung điện thoại.
+- artifacts/H90-buoc-1-chi-xem.png: H90, ô chỉ xem trong biểu mẫu Sửa.
+- artifacts/E87-buoc-1-chon-khong-noi.png: E87, ô trống khi chọn "Không nối tài khoản".
 
 ## Ảnh chụp của phần MSG-CHUNG-10, chạy 2026-12-29
 

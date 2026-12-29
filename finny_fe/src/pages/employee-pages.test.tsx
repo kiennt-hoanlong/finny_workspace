@@ -249,6 +249,27 @@ describe('employee pages (FIN-01 UC 4.8)', () => {
     });
   });
 
+  it.each([
+    [
+      'of the linked account',
+      { id: 'u-qc', email: 'qc@mindra.vn', phone: '0912 345 678' },
+      '0912 345 678',
+    ],
+    ['empty when that account has none', { id: 'u-qc', email: 'qc@mindra.vn', phone: null }, ''],
+    ['empty when no account is linked', null, ''],
+  ])('shows the phone number, %s (H89, Bảng 4.8 dòng 7a)', async (_case, user, phone) => {
+    renderApp(RECORD, {
+      handlers: [
+        http.get('*/api/backend/employees/:id', () =>
+          HttpResponse.json({ ...employeeDetailFixture, user }),
+        ),
+      ],
+    });
+
+    const label = await screen.findByText('Số điện thoại');
+    expect(label.nextElementSibling).toHaveTextContent(new RegExp(`^${phone}$`));
+  });
+
   it('asks before a resignation date far from today, then saves it acknowledged (E08)', async () => {
     const bodies: unknown[] = [];
     server.use(
