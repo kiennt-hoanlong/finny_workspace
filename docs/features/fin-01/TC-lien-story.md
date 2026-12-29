@@ -25,4 +25,3 @@ Nguồn: finny-tai-lieu-ba/docs/r0-fin-01.md@d195d9e0, mục 6 dòng 12, 17, 19;
 ## Chưa đạt đặc tả, để lại
 
 - Lưu hồ sơ nhân viên vừa bị người khác xóa báo "Đã có lỗi xảy ra. Vui lòng thử lại.", đặc tả cần MSG-CHUNG-10 (mục 6 dòng 7). Lỗi có sẵn trên develop: API chưa trả người xóa và giờ xóa. Chưa có task. Cùng lỗi ở phòng ban: US-07 R46, phiên TASK-1419 làm.
-- Nút "Gửi đề nghị", "Vẫn gửi" của Đề nghị tài khoản lương chỉ khóa, chưa có dấu chờ (mục 6 dòng 17): chưa có chữ cho lúc đang gửi. Chưa có task.

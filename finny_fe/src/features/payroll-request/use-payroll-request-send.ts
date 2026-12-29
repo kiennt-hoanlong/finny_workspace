@@ -106,6 +106,8 @@ export const usePayrollRequestSend = ({ employeeId, kind, onSent }: IPayrollRequ
     failure: warning ? null : failure,
     /** The document the failed step was sent with: a sentence about a file is about this one. */
     sentDocument: check.variables?.values.document ?? null,
+    /** "Vẫn gửi" is on its way: its button stays the one shown. */
+    isSendingAnyway: check.isPending && check.variables.acknowledged.length > 0,
     isPending: check.isPending || confirmation.dialog.isPending,
     passwordDialog: confirmation.dialog,
   };
