@@ -2,8 +2,8 @@ import { useState } from 'react';
 
 import { useTranslation } from 'react-i18next';
 
-import { LeaveFormQuestion } from '@/features/approval';
-import { useFormLeave } from '@/lib';
+import { ChoiceReadNotice, LeaveFormQuestion } from '@/features/approval';
+import { useFormLeave, useKeptRead } from '@/lib';
 import {
   Button,
   Callout,
@@ -49,7 +49,7 @@ export const SubItemFormDialog = ({
 }: ISubItemFormDialogProps) => {
   const { t } = useTranslation('project');
   const errorText = useProjectErrorText();
-  const options = useProjectFormOptionsQuery().data;
+  const options = useKeptRead(useProjectFormOptionsQuery(), { isKeptWhenRefused: true });
   const form = useSubItemForm(subItem);
   const create = useCreateSubItemMutation(onSaved);
   const update = useUpdateSubItemMutation(onSaved);
@@ -90,10 +90,11 @@ export const SubItemFormDialog = ({
             <SubItemFormFields
               errorOf={errorOf}
               form={form}
-              options={options}
+              options={options.data}
               project={project}
               subItem={subItem}
             />
+            <ChoiceReadNotice describeError={errorText} reads={[options]} />
             {save.error && serverField === null ? (
               <Callout title={errorText(save.error)} tone="destructive" />
             ) : null}

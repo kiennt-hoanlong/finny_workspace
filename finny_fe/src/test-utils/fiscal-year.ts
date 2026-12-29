@@ -1,9 +1,10 @@
-import { ELockStatus } from '@finny/shared';
+import { ELockStatus, EPeriodLockConditionCode } from '@finny/shared';
 
 import type {
   IAccountingPeriodListItem,
   IAccountingPeriodRights,
   IFiscalYearDetail,
+  IPeriodLockPreview,
 } from '@finny/shared';
 
 /** A fiscal year for tests: 2025 of Hoàn Long, the first year, kept on Finny from 07/2025. */
@@ -61,3 +62,22 @@ export const makeMonthlyPeriods = (year: number, preLocked = 0): IAccountingPeri
       rights: NO_PERIOD_RIGHTS,
     };
   });
+
+/** Every condition of a lock is met: what `GET /accounting-periods/:id/lock-preview` answers. */
+export const makeLockPreview = (periodId: string): IPeriodLockPreview => ({
+  periodId,
+  period: '2027-01',
+  companyName: 'Hoàn Long',
+  conditions: Object.values(EPeriodLockConditionCode).map((code, index) => ({
+    number: index + 1,
+    code,
+    isMet: true,
+    mentions: [],
+    isAwaitingSource: false,
+  })),
+  areConditionsMet: true,
+  unclassifiedCash: null,
+  canOpenUnclassifiedCash: false,
+  expiringReopen: null,
+  unsettledAccounts: [],
+});

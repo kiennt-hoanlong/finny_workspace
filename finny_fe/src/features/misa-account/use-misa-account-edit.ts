@@ -2,6 +2,8 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { useController, useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 
+import { useKeptRead } from '@/lib';
+
 import { useFinnyAccountChoicesQuery, useUpdateMisaAccountMutation } from './hooks';
 import { getFinnyAccountErrorText } from './misa-account-error-text';
 import { misaAccountFormSchema } from './schemas';
@@ -27,7 +29,7 @@ const toCurrentOption = ({ finnyAccount }: IMisaAccount): ILookupOption | undefi
 export const useMisaAccountEdit = (row: IMisaAccount, onSaved: TMisaAccountSaved) => {
   const { t } = useTranslation('misaAccount');
   const errorText = useMisaAccountErrorText();
-  const choices = useFinnyAccountChoicesQuery();
+  const choices = useKeptRead(useFinnyAccountChoicesQuery(), { isKeptWhenRefused: true });
   const update = useUpdateMisaAccountMutation(onSaved);
   const { control, formState, handleSubmit } = useForm<TMisaAccountFormValues>({
     resolver: zodResolver(misaAccountFormSchema),
@@ -46,24 +48,20 @@ export const useMisaAccountEdit = (row: IMisaAccount, onSaved: TMisaAccountSaved
   const refusedNow = isAsSent ? (refused ?? undefined) : undefined;
 
   const saveError = update.error && refused === null ? errorText(update.error) : null;
-  const reloadChoices = (): void => {
-    void choices.refetch();
-  };
 
   return {
     field,
     chosen,
     offered,
-    isLoadingChoices: choices.isPending,
+    isLoadingChoices: choices.waiting !== null,
     isDirty: formState.isDirty,
     isSaving: update.isPending,
     fieldError: required ? t(required, { code: row.code }) : refusedNow,
     /** Why nothing was saved. */
     saveError,
-    /** Why the accounts could not be read. */
-    choicesError: choices.error,
+    /** The accounts to choose from. */
+    choices,
     describeError: errorText,
-    reloadChoices,
     submit: handleSubmit(({ finnyAccountId }) =>
       update.mutate({ id: row.id, input: { finnyAccountId, expectedUpdatedAt: row.updatedAt } }),
     ),

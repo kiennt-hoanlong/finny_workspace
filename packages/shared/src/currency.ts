@@ -8,6 +8,7 @@ import { ECatalogStatus } from './account';
 /** QT-52 b: the only base currency. */
 export const BASE_CURRENCY_CODE = 'VND';
 
+export const CURRENCY_CODE_LENGTH = 3;
 /** QT-52 a: three upper case letters. */
 export const CURRENCY_CODE_PATTERN = /^[A-Z]{3}$/;
 

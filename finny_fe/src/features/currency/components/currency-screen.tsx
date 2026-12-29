@@ -1,10 +1,8 @@
-import { useState } from 'react';
-
 import { EAuditModule, EPermissionAction } from '@finny/shared';
 import { useTranslation } from 'react-i18next';
 
 import { useWritePermission } from '@/features/access';
-import { isApiError, useKeptRead } from '@/lib';
+import { isApiError, useKeptRead, useOpenDialog } from '@/lib';
 import { Button, Callout, Card, cn, useToast } from '@mindra-ui';
 
 import { getKeyAfterDelete } from '../currency-view';
@@ -25,7 +23,7 @@ interface ICurrencyScreenProps {
 }
 
 type TOpenDialog =
-  { kind: 'add' } | { kind: 'edit' | 'deactivate' | 'delete'; currency: ICurrency } | null;
+  { kind: 'add' } | { kind: 'edit' | 'deactivate' | 'delete'; currency: ICurrency };
 
 const { Fin02 } = EAuditModule;
 
@@ -35,20 +33,20 @@ const CurrencyListView = ({ rows }: { rows: ICurrency[] }) => {
   const { showToast } = useToast();
   const errorText = useCurrencyErrorText();
   const { selectedCode, select } = useSelectedCurrency();
-  const [dialog, setDialog] = useState<TOpenDialog>(null);
+  const { dialog, open, close, finish, isClear } = useOpenDialog<TOpenDialog>();
   const canCreate = useWritePermission(Fin02, EPermissionAction.Create);
   const canUpdate = useWritePermission(Fin02, EPermissionAction.Update);
   const canDelete = useWritePermission(Fin02, EPermissionAction.Delete);
 
-  // QT-93 a, c: the dialog closes, the sentence shows in the corner, the row is selected.
+  // QT-93 a, c: the sentence shows in the corner, the dialog closes, the row is selected.
   const done = (key: string, code: string, selected: string | null = code): void => {
-    setDialog(null);
     showToast(t(key, { code }));
-    select(selected);
+    if (finish()) select(selected);
   };
-  const reactivate = useReactivateCurrencyMutation((saved) =>
-    done('notice.reactivated', saved.code),
-  );
+  const reactivate = useReactivateCurrencyMutation(({ code }) => {
+    showToast(t('notice.reactivated', { code }));
+    if (isClear()) select(code);
+  });
   // "Dùng lại" asks nothing (bước 5): a refusal shows in the corner, in red.
   const handleReactivate = (currency: ICurrency): void =>
     reactivate.mutate(currency.code, {
@@ -63,7 +61,7 @@ const CurrencyListView = ({ rows }: { rows: ICurrency[] }) => {
         <h1 className={cn(styles.title, 'mindra-text-xl-semibold')}>{t('page.title')}</h1>
         <div className={styles.actions}>
           {canCreate ? (
-            <Button onClick={() => setDialog({ kind: 'add' })}>{t('action.add')}</Button>
+            <Button onClick={() => open({ kind: 'add' })}>{t('action.add')}</Button>
           ) : null}
         </div>
       </header>
@@ -79,9 +77,9 @@ const CurrencyListView = ({ rows }: { rows: ICurrency[] }) => {
               canDelete={canDelete}
               canUpdate={canUpdate}
               isReactivating={reactivate.isPending}
-              onDeactivate={(currency) => setDialog({ kind: 'deactivate', currency })}
-              onDelete={(currency) => setDialog({ kind: 'delete', currency })}
-              onEdit={(currency) => setDialog({ kind: 'edit', currency })}
+              onDeactivate={(currency) => open({ kind: 'deactivate', currency })}
+              onDelete={(currency) => open({ kind: 'delete', currency })}
+              onEdit={(currency) => open({ kind: 'edit', currency })}
               onReactivate={handleReactivate}
               rows={rows}
               selectedCode={selectedCode}
@@ -94,28 +92,28 @@ const CurrencyListView = ({ rows }: { rows: ICurrency[] }) => {
       {dialog?.kind === 'add' ? (
         <CurrencyFormDialog
           currency={null}
-          onClose={() => setDialog(null)}
+          onClose={close}
           onSaved={(saved) => done('notice.added', saved.code)}
         />
       ) : null}
       {dialog?.kind === 'edit' ? (
         <CurrencyFormDialog
           currency={dialog.currency}
-          onClose={() => setDialog(null)}
+          onClose={close}
           onSaved={(saved) => done('notice.saved', saved.code)}
         />
       ) : null}
       {dialog?.kind === 'deactivate' ? (
         <CurrencyDeactivateDialog
           currency={dialog.currency}
-          onClose={() => setDialog(null)}
+          onClose={close}
           onDone={() => done('notice.deactivated', dialog.currency.code)}
         />
       ) : null}
       {dialog?.kind === 'delete' ? (
         <CurrencyDeleteDialog
           currency={dialog.currency}
-          onClose={() => setDialog(null)}
+          onClose={close}
           onDone={() =>
             done(
               'notice.deleted',

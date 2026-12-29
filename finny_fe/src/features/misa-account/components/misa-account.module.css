@@ -48,7 +48,8 @@
 
 .searchIcon {
   position: absolute;
-  top: 50%;
+  /* The middle of the box, whatever is said under it. */
+  top: calc(var(--mindra-input-height) / 2);
   left: var(--mindra-space-2);
   color: var(--mindra-muted-foreground);
   transform: translateY(-50%);

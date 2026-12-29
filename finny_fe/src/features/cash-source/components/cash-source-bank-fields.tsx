@@ -9,7 +9,7 @@ import {
 import { useController, useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 
-import { BankLookup, useBanksQuery } from '@/features/partner';
+import { BankLookup } from '@/features/partner';
 import { cn, Field, FieldError, FieldLabel, LimitedInput, Select, SelectOption } from '@mindra-ui';
 
 import { CashSourceWalletField } from './cash-source-wallet-field';
@@ -23,9 +23,15 @@ import type { ICashSourceFieldsProps } from '../types-form';
  * 4 to 7). The bank and the number show for a bank or an e-wallet; for an e-wallet the bank is
  * "Nhà cung cấp ví", picked or typed. Kind, bank and number are locked once confirmed (QT-59 f).
  */
-export const CashSourceBankFields = ({ form, rules, errorOf, source }: ICashSourceFieldsProps) => {
+export const CashSourceBankFields = ({
+  form,
+  rules,
+  errorOf,
+  source,
+  lists,
+}: ICashSourceFieldsProps) => {
   const { t } = useTranslation('cashSource');
-  const banks = useBanksQuery();
+  const { banks } = lists;
   const kind = useWatch({ control: form.control, name: 'kind' });
   const {
     field: { ref: bankRef, name: bankField, value: bankId, onChange: onBankChange, onBlur },
@@ -37,6 +43,9 @@ export const CashSourceBankFields = ({ form, rules, errorOf, source }: ICashSour
     () => banks.data?.filter((bank) => !isForeignBank(bank)) ?? [],
     [banks.data],
   );
+  // What 3c and 3e said was about the kind before.
+  const dropKindErrors = (): void =>
+    form.clearErrors(['bankId', 'accountNumber', 'maxCashBalance']);
   const hasAccount = kind !== ECashSourceKind.Cash;
 
   const renderBank = () => {
@@ -52,8 +61,8 @@ export const CashSourceBankFields = ({ form, rules, errorOf, source }: ICashSour
           banks={offered}
           errorOf={errorOf}
           form={form}
-          isError={banks.isError}
-          isLoading={banks.isPending}
+          isError={banks.failure !== null}
+          isLoading={banks.waiting !== null}
         />
       );
     }
@@ -70,8 +79,8 @@ export const CashSourceBankFields = ({ form, rules, errorOf, source }: ICashSour
           aria-invalid={Boolean(errorOf('bankId'))}
           banks={offered}
           id="cash-source-bank"
-          isError={banks.isError}
-          isLoading={banks.isPending}
+          isError={banks.failure !== null}
+          isLoading={banks.waiting !== null}
           name={bankField}
           onBlur={onBlur}
           onValueChange={(next) => onBankChange(next ?? '')}
@@ -91,7 +100,7 @@ export const CashSourceBankFields = ({ form, rules, errorOf, source }: ICashSour
           <FieldLabel className={styles.required} htmlFor="cash-source-kind">
             {t('field.kind')}
           </FieldLabel>
-          <Select id="cash-source-kind" {...form.register('kind')}>
+          <Select id="cash-source-kind" {...form.register('kind', { onChange: dropKindErrors })}>
             {Object.values(ECashSourceKind).map((value) => (
               <SelectOption key={value} value={value}>
                 {t(`kind.${value}`)}

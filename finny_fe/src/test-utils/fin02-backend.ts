@@ -22,9 +22,14 @@ import {
 } from './cash-source';
 import { makeDefaultAccount } from './default-account';
 import { makeExpenseGroup, makeExpenseItem } from './expense-item';
-import { makeFiscalYear, makeMonthlyPeriods } from './fiscal-year';
+import {
+  makeFiscalYear,
+  makeLockPreview,
+  makeMonthlyPeriods,
+  NO_PERIOD_RIGHTS,
+} from './fiscal-year';
 import { makeMisaAccount, makeMisaTarget } from './misa-account';
-import { hoanLongFixture, mindraFixture } from './msw/fixtures';
+import { bankFixture, hoanLongFixture, mindraFixture } from './msw/fixtures';
 import { server } from './msw/server';
 import { makeProject, makeProjectDetail, makeProjectFormOptions, makeSubItem } from './project';
 import { makeReportLine, makeReportLineAccount } from './report-line';
@@ -48,8 +53,17 @@ const ACCOUNTS = [
     parentId: null,
     balanceNature: EBalanceNature.Both,
   }),
+  makeAccount({
+    id: 'a-811',
+    code: '811',
+    name: 'Tài khoản đang khóa',
+    parentId: null,
+    level: 1,
+    postingLocked: true,
+    isPostable: false,
+  }),
 ];
-const REGULATION: IAccountingRegulation = {
+export const FIN02_REGULATION: IAccountingRegulation = {
   id: 'qc-1',
   documentNo: '01/2027/QC-HL',
   issuedOn: '2027-01-02',
@@ -84,7 +98,7 @@ export const FIN02_UNAPPLIED_YEAR: IAccountingPolicyYear = {
   isApplied: false,
   choices: FIN02_POLICY_YEAR.choices.map((choice) => ({ ...choice, updatedAt: null })),
 };
-const SETTINGS: IControlSettings = {
+export const FIN02_SETTINGS: IControlSettings = {
   parameters: [
     { key: EControlSettingKey.PeriodLockDeadlineDay, value: 20, pending: null, updatedAt: null },
   ],
@@ -94,7 +108,7 @@ const SETTINGS: IControlSettings = {
   requiresCeoConfirmation: true,
   canEditCeoOptions: true,
 };
-const NUMBERING: INumberingScreen = {
+export const FIN02_NUMBERING: INumberingScreen = {
   suggestedTypeCount: 0,
   rows: [
     {
@@ -136,12 +150,20 @@ const ANSWERS = {
   '/accounts/:id': ACCOUNTS[0],
   '/accounts/:id/history': { items: [], meta: { page: 1, limit: 50, total: 0, totalPages: 0 } },
   '/accounts/:id/control-raise': { codes: [], otherCompanyCount: 0 },
-  '/accounting-regulations': [REGULATION],
-  '/accounting-regulations/options': [],
+  '/accounting-regulations': [FIN02_REGULATION],
+  '/accounting-regulations/options': [
+    {
+      id: FIN02_REGULATION.id,
+      documentNo: FIN02_REGULATION.documentNo,
+      topic: FIN02_REGULATION.topic,
+      isMissingFile: true,
+    },
+  ],
   '/accounting-policies/:id': FIN02_POLICY_YEAR,
-  '/control-settings': SETTINGS,
+  '/control-settings': FIN02_SETTINGS,
   '/approvals': [makeApprovalRequest()],
   '/auth/companies': [hoanLongFixture, mindraFixture],
+  '/banks': [bankFixture],
   '/cash-flow-mappings': [makeCashFlowMapping()],
   '/cash-flow-mappings/choices': {
     indicators: [{ id: 'rl-02', code: '02', name: 'Tiền chi trả cho người cung cấp' }],
@@ -154,6 +176,7 @@ const ANSWERS = {
       code: 'TM-HL',
       name: 'Quỹ tiền mặt',
       kind: ECashSourceKind.Cash,
+      maxCashBalance: 50_000_000,
       bank: null,
       accountNumber: null,
       branch: null,
@@ -174,11 +197,15 @@ const ANSWERS = {
     canChooseFirstPeriod: true,
   },
   '/fiscal-years/:id': FIN02_YEAR,
-  '/fiscal-years/:id/periods': makeMonthlyPeriods(2027),
+  '/fiscal-years/:id/periods': makeMonthlyPeriods(2027).map((period) => ({
+    ...period,
+    rights: { ...NO_PERIOD_RIGHTS, canLock: true },
+  })),
+  '/accounting-periods/:id/lock-preview': makeLockPreview('p-2027-01'),
   '/misa-accounts': [
     makeMisaAccount({ code: '1122', name: 'Ngoại tệ', finnyAccount: makeMisaTarget('1122') }),
   ],
-  '/numbering-rules': NUMBERING,
+  '/numbering-rules': FIN02_NUMBERING,
   '/projects': [makeProject()],
   '/projects/form-options': makeProjectFormOptions(),
   '/projects/:id': FIN02_PROJECT,
@@ -216,3 +243,37 @@ export const failFin02 = (reads: TFin02Read[], status: number | 'offline' = 500)
       ),
     ),
   );
+
+/**
+ * Holds these reads back as a slow server does, until the function it gives is called: they then
+ * answer as `serveFin02` does, or as `failFin02` does with a status.
+ */
+export const holdFin02 = (reads: TFin02Read[]): ((status?: number) => void) => {
+  const { promise, resolve } = Promise.withResolvers<number>();
+  server.use(
+    ...reads.map((path) =>
+      http.get(`*/api/backend${path}`, async () => {
+        const status = await promise;
+        return status === 200
+          ? HttpResponse.json(ANSWERS[path])
+          : HttpResponse.json({ message: 'refused' }, { status });
+      }),
+    ),
+  );
+  return (status = 200) => resolve(status);
+};
+
+/** Holds every write back as a slow server does; the function it gives answers them all. */
+export const holdWrites = (): ((body: object | null, status?: number) => void) => {
+  const { promise, resolve } = Promise.withResolvers<{ body: object | null; status: number }>();
+  server.use(
+    http.all('*/api/backend/*', async ({ request }) => {
+      if (request.method === 'GET') return undefined;
+      // Asks where the lines being typed go: saves nothing.
+      if (request.url.endsWith('/cash-flow-preview')) return HttpResponse.json([]);
+      const { body, status } = await promise;
+      return body ? HttpResponse.json(body, { status }) : new HttpResponse(null, { status: 204 });
+    }),
+  );
+  return (body, status = 200) => resolve({ body, status });
+};

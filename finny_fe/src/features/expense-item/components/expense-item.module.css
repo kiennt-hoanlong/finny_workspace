@@ -230,6 +230,11 @@
   min-width: 9rem;
 }
 
+.cutNote {
+  margin: 0;
+  color: var(--mindra-destructive);
+}
+
 .documentOrder {
   width: 4rem;
 }

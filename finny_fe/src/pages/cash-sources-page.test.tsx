@@ -929,18 +929,12 @@ describe('Danh mục › Nguồn tiền (FIN-02 UC 4.16)', () => {
 
     it('R116, E106 keeps the minus sign, and tells 3d and 3e each under its field', async () => {
       renderSources();
-      const checked: unknown[] = [];
-      server.use(
-        http.post('*/api/backend/cash-sources/check', async ({ request }) => {
-          checked.push(await request.json());
-          return refuseFields([
-            ['minBalance', EApiErrorCode.CashSourceAmountNegative],
-            ['maxCashBalance', EApiErrorCode.CashSourceMaxBalanceRequired],
-          ]);
-        }),
-      );
+      const checked = vi.fn();
+      server.use(http.post('*/api/backend/cash-sources/check', checked));
       const dialog = await openAddForm();
       await fillAddForm(dialog);
+      await userEvent.click(within(dialog).getByRole('combobox', { name: 'Loại nguồn' }));
+      await userEvent.click(await screen.findByRole('option', { name: 'Tiền mặt' }));
       const minimum = within(dialog).getByLabelText('Số dư tối thiểu');
       const maximum = within(dialog).getByLabelText('Mức tồn quỹ tối đa');
       await userEvent.type(minimum, '-5000000');
@@ -955,9 +949,8 @@ describe('Danh mục › Nguồn tiền (FIN-02 UC 4.16)', () => {
       expect(within(fieldOf(maximum)).getByRole('alert')).toHaveTextContent(
         /^Quỹ tiền mặt chưa có mức tồn quỹ tối đa/,
       );
-      expect(checked).toEqual([
-        expect.objectContaining({ minBalance: -5_000_000, maxCashBalance: null }),
-      ]);
+      // The form knows both rules: nothing is asked of the backend (FIN-01 mục 6 dòng 8).
+      expect(checked).not.toHaveBeenCalled();
     });
 
     it('R107 a confirmation whose upload is lost is asked for again, never sent again by itself', async () => {
@@ -1327,15 +1320,10 @@ describe('Danh mục › Nguồn tiền (FIN-02 UC 4.16)', () => {
       ]);
     });
 
-    it('R117 an edit takes a negative maximum to the backend, which refuses it there', async () => {
+    it('R117 an edit tells a negative maximum under its field, and sends nothing', async () => {
       renderSources();
-      const bodies: unknown[] = [];
-      server.use(
-        http.patch('*/api/backend/cash-sources/:id', async ({ request }) => {
-          bodies.push(await request.json());
-          return refuseFields([['maxCashBalance', EApiErrorCode.CashSourceAmountNegative]]);
-        }),
-      );
+      const saves = vi.fn();
+      server.use(http.patch('*/api/backend/cash-sources/:id', saves));
       await press('Sửa', await rowOf('VCB-HL'));
       const dialog = await screen.findByRole('dialog', { name: 'Sửa nguồn tiền VCB-HL' });
       const maximum = within(dialog).getByLabelText('Mức tồn quỹ tối đa');
@@ -1346,7 +1334,7 @@ describe('Danh mục › Nguồn tiền (FIN-02 UC 4.16)', () => {
       expect(within(fieldOf(maximum)).getByRole('alert')).toHaveTextContent(
         'Giá trị không được nhỏ hơn 0. Hãy nhập lại',
       );
-      expect(bodies).toEqual([expect.objectContaining({ maxCashBalance: -1 })]);
+      expect(saves).not.toHaveBeenCalled();
     });
 
     it.each([
@@ -1387,6 +1375,25 @@ describe('Danh mục › Nguồn tiền (FIN-02 UC 4.16)', () => {
       expect(within(dialog).getByLabelText('Tên nguồn tiền')).not.toHaveAttribute('readonly');
       expect(within(dialog).getByLabelText('Chi nhánh')).toHaveAttribute('readonly');
       expect(within(dialog).getByLabelText('Mức tồn quỹ tối đa')).toHaveAttribute('readonly');
+    });
+
+    it('US-03 E139 an inactive source is renamed though its kind now asks for more', async () => {
+      const old = { ...TM, maxCashBalance: null, status: ECashSourceStatus.Inactive };
+      renderSources({ rows: [old] });
+      const bodies: unknown[] = [];
+      server.use(
+        http.patch('*/api/backend/cash-sources/:id', async ({ request }) => {
+          bodies.push(await request.json());
+          return HttpResponse.json(saved(old));
+        }),
+      );
+      await press('Sửa', await rowOf('TM-HL'));
+      const dialog = await screen.findByRole('dialog', { name: 'Sửa nguồn tiền TM-HL' });
+      await userEvent.type(within(dialog).getByLabelText('Tên nguồn tiền'), ' cũ');
+      await press('Lưu', dialog);
+
+      expect(await screen.findByText('Đã lưu nguồn tiền TM-HL')).toBeInTheDocument();
+      expect(bodies).toHaveLength(1);
     });
 
     it('H22, H103 sends a new custodian through the send dialog', async () => {

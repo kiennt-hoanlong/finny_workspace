@@ -5,10 +5,12 @@ import {
   EPermissionAction,
   EProjectStatus,
 } from '@finny/shared';
+import { QueryObserver } from '@tanstack/react-query';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { http, HttpResponse } from 'msw';
+import { delay, http, HttpResponse } from 'msw';
 
+import { projectListOptions } from '@/features/project';
 import {
   makeCostType,
   makeProjectDetail,
@@ -58,8 +60,7 @@ const renderProject = (
     ),
     http.get('*/api/backend/projects/:id', () => HttpResponse.json(db.project)),
   );
-  renderFin02App({ routes, route: ROUTE, actions });
-  return db;
+  return Object.assign(db, renderFin02App({ routes, route: ROUTE, actions }));
 };
 
 const subItemRow = async (code: string) =>
@@ -206,6 +207,17 @@ describe('Trang dự án và hạng mục con (FIN-02 UC 4.15)', () => {
     expect(await subItemRow('TK')).toHaveAttribute('aria-selected', 'true');
   });
 
+  it('R22 one "Lưu" names the code, the name and the cost type at once', async () => {
+    renderProject();
+    const dialog = await openAddSubItem();
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Lưu' }));
+
+    expect(await within(dialog).findByText(/^Chưa nhập Mã hạng mục con/)).toBeInTheDocument();
+    expect(within(dialog).getByText(/^Chưa nhập Tên hạng mục con/)).toBeInTheDocument();
+    expect(within(dialog).getByText(/^Chưa chọn Loại chi phí/)).toBeInTheDocument();
+    expect(within(dialog).getByRole('combobox', { name: /Loại chi phí/ })).toBeInvalid();
+  });
+
   it('R22 1e asks for the cost type; R15 1a shows the refusal under the code', async () => {
     renderProject();
     server.use(
@@ -315,6 +327,30 @@ describe('Trang dự án và hạng mục con (FIN-02 UC 4.15)', () => {
 
     expect(await screen.findByText('Đã xóa dự án DA-2027-01')).toBeInTheDocument();
     expect(reads).toBe(0);
+  });
+
+  it('US-07 E36 goes back to the list though the project is gone before the list is read', async () => {
+    const { router, queryClient } = renderProject();
+    const info = await screen.findByRole('region', { name: 'Thông tin dự án' });
+    server.use(
+      http.delete('*/api/backend/projects/:id', () => new HttpResponse(null, { status: 204 })),
+      http.get('*/api/backend/projects/:id', () =>
+        HttpResponse.json({ code: EApiErrorCode.NotFound, message: 'gone' }, { status: 404 }),
+      ),
+      http.get('*/api/backend/projects', async () => {
+        await delay(100);
+        return HttpResponse.json([]);
+      }),
+    );
+    // Something on screen lists the projects too: it is read again, and answers last.
+    onTestFinished(new QueryObserver(queryClient, projectListOptions()).subscribe(() => undefined));
+    await runRowAction(info, 'Xóa');
+    await userEvent.click(
+      within(await screen.findByRole('dialog')).getByRole('button', { name: 'Xóa' }),
+    );
+
+    expect(await screen.findByText('Đã xóa dự án DA-2027-01')).toBeInTheDocument();
+    await waitFor(() => expect(router.state.location.pathname).toBe('/catalogs/projects'));
   });
 
   it('H04 saving the project from its page stays on the page', async () => {

@@ -1,4 +1,4 @@
-Last run: 2026-12-28 (sửa lỗi lẻ 28/12/2026: case mới E58, E59, E60, E61, E62, R60, R61, R62). Trước đó: 2026-12-23
+Last run: 2026-12-28 (báo mọi ô sai cùng lúc: chạy lại R32, R33). Trước đó: 2026-12-28 (sửa lỗi lẻ 28/12/2026: case mới E58, E59, E60, E61, E62, R60, R61, R62). Trước đó: 2026-12-23
 Last synced: 2026-12-28
 
 <!-- Mode: Mixed (Browser cho màn hình; Integration cho dữ liệu nạp sẵn, lệnh gửi thẳng, đồng thời và phần ghi sổ của FIN-13) -->
@@ -193,7 +193,7 @@ G1 là dòng gắn tự thêm ở B01 chỉ tiêu 134 (131, Tổng dư Nợ chi 
 | R29 | 4.19 ngoại lệ 1a, 4.1 ngoại lệ 4b | QT (vai trò Quản trị) mở thẳng URL màn Nối lưu chuyển tiền và màn Chỉ tiêu báo cáo | Không hiện bảng; hiện câu riêng cho vai trò Quản trị của 4.1 ngoại lệ 4b. Từ TASK-1383 (fin-01 US-16): không ở lại trang mà về Trang chủ, câu này hiện trong hộp. | PASS | artifacts/R29-buoc-1-quan-tri.png |
 | R30 | FIN-01 QT-16 | API: KTT ở CY gửi lệnh thêm dòng gắn và thêm dòng nối | Từ chối cả hai, không lưu | PASS | |
 | R31 | 2.3 dòng 7 | KTT nhập đủ biểu mẫu Thêm dòng nối, ngắt mạng, bấm Lưu | Hiện câu MSG-CHUNG-34; biểu mẫu giữ dữ liệu; nối mạng lại bấm Lưu thì lưu được một dòng | PASS | artifacts/R31-buoc-1-mat-mang.png, artifacts/R31-buoc-2-luu-lai.png |
-| R32 | 3a, kiểm thêm 7 | KTT mở Thử tra, chưa chọn gì, bấm Xem chỉ tiêu | Không tra; ô Chiều đỏ; chỉ hiện câu 3a, không hiện câu 3b | PASS | artifacts/R32-buoc-1-thieu-chieu.png |
+| R32 | 3a, 3b, kiểm thêm 7, FIN-01 mục 6 dòng 8 | KTT mở Thử tra, chưa chọn gì, bấm Xem chỉ tiêu | Không tra; ô Chiều và ô Tài khoản đối ứng cùng đỏ; hiện câu 3a và câu 3b | PASS | artifacts/R32-buoc-1-thieu-chieu.png |
 | R33 | 3b, kiểm thêm 7 | KTT chọn Tiền ra, để trống Tài khoản đối ứng, bấm Xem chỉ tiêu | Không tra; ô Tài khoản đối ứng đỏ; hiện câu 3b | PASS | artifacts/R33-buoc-1-thieu-tai-khoan.png |
 | R34 | 4.19 bước 3 | API: thử tra với tài khoản không tồn tại; với chiều "X" | Từ chối cả hai | PASS | |
 | R35 | 5a, QT-90 c | KTT thêm dòng Tiền ra, 331, không có nghiệp vụ mẫu, chỉ tiêu 07 | Không lưu, đúng câu 5a | PASS | artifacts/R35-buoc-1-cau-5a.png |
@@ -233,6 +233,7 @@ G1 là dòng gắn tự thêm ở B01 chỉ tiêu 134 (131, Tổng dư Nợ chi 
 
 ## Ghi chú kết quả
 
+- Biểu mẫu báo đủ lỗi 28/12/2026, không có case riêng ở đây, các dòng của màn này nằm trong test bảng: hộp Gắn tài khoản vào chỉ tiêu và hộp dòng nối kiểm ở US-09 H27 (dấu chờ), US-02 H35, US-02 E39 (Tải lại), US-03 H122 (mất mạng); danh sách tài khoản trong hai hộp và trong khung Thử tra ở US-07 H29; lưu muộn ở US-03 H125, US-03 E138. Biểu mẫu Gắn tài khoản vào chỉ tiêu chưa đạt FIN-01 mục 6 dòng 8: để trống Cách lấy số, Dấu, Kỳ hạn thì tô đỏ mà không có câu (chỉ ô trống đầu tiên có câu theo 5c), xem US-01 R95.
 - BA đổi tệp dòng gắn nạp sẵn từ 151 sang 155 dòng ngày 23/12/2026 (issue #77): chỉ tiêu 135 của B01 có thêm 4 dòng. Ảnh chụp ở lần chạy đầu có thể còn số dòng cũ của chỉ tiêu 135.
 - Chạy ngày 23/12/2026 trên backend và frontend thật (Postgres, Redis, trình duyệt Chrome có giao diện, cửa sổ 1440 x 900), database nạp bằng migration. Case ghi "API", "DB" không có ảnh.
 - E17, E18, E39, E41, E57: người thứ hai thao tác bằng lệnh gửi thẳng trong lúc người thứ nhất đang mở hộp trên trình duyệt. E40 dùng hai thẻ trình duyệt thật.
@@ -241,3 +242,4 @@ G1 là dòng gắn tự thêm ở B01 chỉ tiêu 134 (131, Tổng dư Nợ chi 
 - R59: màn hình gửi lại lệnh xem trước vài lần rồi mới báo lỗi, trong khoảng 7 giây đó ô còn hiện chỉ tiêu cũ.
 - Chạy lại chiều 23/12/2026 sau khi BA đổi tệp dòng gắn thành 155 dòng (issue #77) và rebase lên develop có US-09: 57 case DB và API, cùng 17 case trình duyệt chính (H04 đến H08, H10, H13, H14, H16, H21, H22, H25, H26, H34, E46, E48, E53), đều PASS. Các case còn lại giữ kết quả lần chạy trước vì phần chúng kiểm không đổi.
 - Sửa lỗi lẻ 28/12/2026 (PR #201; đặc tả bản 22596f2): Chạy 28/12/2026 trên app dựng tại chỗ (Postgres 17, dữ liệu từ lệnh setup), Kế toán trưởng của Hoàn Long. R61 trên app dùng tài khoản ngừng dùng thay cho nghiệp vụ mẫu. Giới hạn đã biết: lời từ chối nói về hai ô (5b, 5e) chỉ hết khi đổi ô đang đỏ. Các mã V, T trong case là mã của báo cáo rà soát FIN-02 ngày 28/12/2026.
+- Báo mọi ô sai cùng lúc, 28/12/2026 (FIN-01 mục 6 dòng 8): chạy trên app dựng tại chỗ (Postgres 17, dữ liệu từ lệnh setup), Kế toán trưởng của Hoàn Long. R32, R33 đổi kết quả mong đợi: một lần bấm Xem chỉ tiêu báo cả hai ô trống.

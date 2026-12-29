@@ -7,7 +7,7 @@ import {
 } from '@finny/shared';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { http, HttpResponse } from 'msw';
+import { delay, http, HttpResponse } from 'msw';
 
 import {
   makeExpenseGroup,
@@ -224,5 +224,30 @@ describe('Hạng mục chi phí, trang của một hạng mục (Figma 673:15524
       }),
     );
     expect(held).not.toHaveBeenCalled();
+  });
+
+  it('US-06 E44 "Xóa" goes back to the tree though the item is gone before the tree is read', async () => {
+    stubModalDialogs();
+    const { router } = renderDetail(WAITING);
+    const remove = await screen.findByRole('button', { name: 'Xóa' });
+    server.use(
+      http.delete('*/api/backend/expense-items/:id', () => new HttpResponse(null, { status: 204 })),
+      http.get('*/api/backend/expense-items/:id', () =>
+        HttpResponse.json({ code: EApiErrorCode.NotFound, message: 'gone' }, { status: 404 }),
+      ),
+      http.get('*/api/backend/expense-items', async () => {
+        await delay(100);
+        return HttpResponse.json([VP]);
+      }),
+    );
+
+    await userEvent.click(remove);
+    await userEvent.click(
+      within(await screen.findByRole('dialog')).getByRole('button', { name: 'Xóa' }),
+    );
+
+    expect(await screen.findByText('Đã xóa hạng mục VP-THUE')).toBeInTheDocument();
+    await waitFor(() => expect(router.state.location.pathname).toBe('/catalogs/expense-items'));
+    expect(await screen.findByRole('link', { name: VP.code })).toBeInTheDocument();
   });
 });

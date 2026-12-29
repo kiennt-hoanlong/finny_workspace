@@ -2,9 +2,9 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 
-import { ApprovalTextField, LeaveFormQuestion } from '@/features/approval';
+import { ApprovalTextField, ChoiceReadNotice, LeaveFormQuestion } from '@/features/approval';
 import { getCompanyShortName, useWorkingCompaniesQuery } from '@/features/auth';
-import { useFormLeave } from '@/lib';
+import { useFormLeave, useKeptRead } from '@/lib';
 import {
   Button,
   Callout,
@@ -50,8 +50,9 @@ const useFreeCompanies = (type: IVoucherTypeDetail) => {
   const taken = new Set(
     type.attachmentRules.flatMap(({ company }) => (company ? [company.id] : [])),
   );
-  const companies = useWorkingCompaniesQuery(true).data ?? [];
-  return companies.filter(({ id, isActive }) => isActive && !taken.has(id));
+  const read = useKeptRead(useWorkingCompaniesQuery(true), { isKeptWhenRefused: true });
+  const companies = (read.data ?? []).filter(({ id, isActive }) => isActive && !taken.has(id));
+  return { read, companies };
 };
 
 /**
@@ -67,7 +68,7 @@ export const AttachmentRuleDialog = ({
 }: IAttachmentRuleDialogProps) => {
   const { t } = useTranslation('voucherType');
   const errorText = useVoucherTypeErrorText();
-  const companies = useFreeCompanies(type);
+  const { read, companies } = useFreeCompanies(type);
   const isAdd = rule === null;
   const form = useForm<IAttachmentRuleFormValues, unknown, TRuleOutput>({
     resolver: zodResolver(isAdd ? ownAttachmentRuleFormSchema : attachmentRuleFormSchema),
@@ -122,6 +123,7 @@ export const AttachmentRuleDialog = ({
                 ))}
               </Select>
               <FieldError>{companyError ? t(companyError) : undefined}</FieldError>
+              <ChoiceReadNotice describeError={errorText} reads={[read]} />
             </Field>
           ) : null}
           <label className={cn(styles.checkboxLabel, 'mindra-text-sm-regular')}>

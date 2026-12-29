@@ -13,6 +13,8 @@ import {
 } from '@finny/shared';
 import { z } from 'zod';
 
+import { isUnlockingAccount } from './account-view';
+
 import type {
   IAccountBalanceRefusal,
   IAccountExport,
@@ -119,18 +121,22 @@ export const accountFormSchema = z.object({
  * "Thêm tài khoản con": the balance is required (Bảng 4.2 row 9). A new account is never unlocked
  * on a regulation, so that field is dropped from what is sent.
  */
-export const accountCreateFormSchema = accountFormSchema
-  .omit({ unlockRegulationId: true })
-  .transform(({ balanceNature, ...values }, context) => {
-    if (balanceNature === '') {
-      context.addIssue({
-        code: 'custom',
-        path: ['balanceNature'],
-        message: 'error.balanceRequired',
-      });
-      return z.NEVER;
-    }
-    return { ...values, balanceNature };
+export const accountCreateFormSchema = accountFormSchema.omit({ unlockRegulationId: true }).extend({
+  // A check of its own field, so it is told beside the others (FIN-01 mục 6 dòng 8).
+  balanceNature: z
+    .union([z.enum(EBalanceNature), z.literal('')])
+    .pipe(z.enum(EBalanceNature, { error: 'error.balanceRequired' })),
+});
+
+/** "Sửa": lifting the posting lock needs its ground (luồng sửa 3a). */
+export const makeAccountEditFormSchema = (account: Pick<IAccountView, 'postingLocked'>) =>
+  accountFormSchema.superRefine((values, context) => {
+    if (!isUnlockingAccount(account, values) || values.unlockRegulationId !== '') return;
+    context.addIssue({
+      code: 'custom',
+      path: ['unlockRegulationId'],
+      message: 'error.ACCOUNT_UNLOCK_REGULATION_REQUIRED',
+    });
   });
 
 export type TAccountFormValues = z.input<typeof accountFormSchema>;

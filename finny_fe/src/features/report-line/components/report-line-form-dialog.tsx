@@ -2,7 +2,7 @@ import { useState } from 'react';
 
 import { useTranslation } from 'react-i18next';
 
-import { LeaveFormQuestion, ReadFailureDialog } from '@/features/approval';
+import { LeaveFormQuestion, ReadGateDialog } from '@/features/approval';
 import { useFormLeave, useKeptRead } from '@/lib';
 import {
   Button,
@@ -103,23 +103,21 @@ const ReportLineForm = ({ line, row, accounts, onClose, onSaved }: IReportLineFo
 };
 
 /**
- * Opens once the chart is read: the methods and terms offered follow the account of the row. A read
- * that fails says so in the place of the form.
+ * Opens once the chart is read: the methods and terms offered follow the account of the row.
+ * `ReadGateDialog` stands there until then.
  */
 export const ReportLineFormDialog = (props: IReportLineFormDialogProps) => {
   const { t } = useTranslation('reportLine');
   const errorText = useReportLineErrorText();
   const { row, onClose } = props;
-  const { data, failure } = useKeptRead(useAccountsQuery(), { isKeptWhenRefused: true });
-  if (data) return <ReportLineForm {...props} accounts={data} />;
-  if (!failure) return null;
+  const accounts = useKeptRead(useAccountsQuery(), { isKeptWhenRefused: true });
+  if (accounts.data) return <ReportLineForm {...props} accounts={accounts.data} />;
   return (
-    <ReadFailureDialog
+    <ReadGateDialog
       closeLabel={t('action.cancel')}
       describeError={errorText}
-      error={failure.error}
       onClose={onClose}
-      onRetry={failure.onRetry}
+      reads={[accounts]}
       title={t(row ? 'dialog.editTitle' : 'dialog.addTitle')}
     />
   );

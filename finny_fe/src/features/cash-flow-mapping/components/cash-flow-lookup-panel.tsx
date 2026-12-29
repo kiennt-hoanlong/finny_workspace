@@ -2,7 +2,8 @@ import { useController } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 
 import { SharedAccountLookup } from '@/features/account';
-import { ReadFailure } from '@/features/approval';
+import { ChoiceReadNotice, ReadFailure } from '@/features/approval';
+import { useKeptRead } from '@/lib';
 import { Badge, Button, Card, cn } from '@mindra-ui';
 
 import { composeLookupText, composeMappingName, getMappingParts } from '../cash-flow-mapping-view';
@@ -20,7 +21,8 @@ import type { TCashFlowLookupForm } from '../use-cash-flow-lookup';
 /** The three choices; 3a and 3b under the field they are about. */
 const LookupFields = ({ form }: { form: TCashFlowLookupForm }) => {
   const { t } = useTranslation('cashFlowMapping');
-  const entries = useCashFlowMappingChoicesQuery().data?.sampleEntries ?? [];
+  const errorText = useCashFlowMappingErrorText();
+  const choices = useKeptRead(useCashFlowMappingChoicesQuery(), { isKeptWhenRefused: true });
   const {
     field: { ref, value, onBlur, onChange },
   } = useController({ control: form.control, name: 'accountId' });
@@ -60,10 +62,11 @@ const LookupFields = ({ form }: { form: TCashFlowLookupForm }) => {
       </CashFlowMappingField>
       <CashFlowMappingField id="cash-flow-lookup-entry" label={t('field.sampleEntry')}>
         <SampleEntrySelect
-          entries={entries}
+          entries={choices.data?.sampleEntries ?? []}
           id="cash-flow-lookup-entry"
           {...form.register('sampleEntryId')}
         />
+        <ChoiceReadNotice describeError={errorText} reads={[choices]} />
       </CashFlowMappingField>
     </>
   );
