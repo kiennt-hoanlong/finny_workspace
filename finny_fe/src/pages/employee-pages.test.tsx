@@ -249,6 +249,27 @@ describe('employee pages (FIN-01 UC 4.8)', () => {
     });
   });
 
+  it.each([
+    [
+      'of the linked account',
+      { id: 'u-qc', email: 'qc@mindra.vn', phone: '0912 345 678' },
+      '0912 345 678',
+    ],
+    ['empty when that account has none', { id: 'u-qc', email: 'qc@mindra.vn', phone: null }, ''],
+    ['empty when no account is linked', null, ''],
+  ])('shows the phone number, %s (H89, Bảng 4.8 dòng 7a)', async (_case, user, phone) => {
+    renderApp(RECORD, {
+      handlers: [
+        http.get('*/api/backend/employees/:id', () =>
+          HttpResponse.json({ ...employeeDetailFixture, user }),
+        ),
+      ],
+    });
+
+    const label = await screen.findByText('Số điện thoại');
+    expect(label.nextElementSibling).toHaveTextContent(new RegExp(`^${phone}$`));
+  });
+
   it('asks before a resignation date far from today, then saves it acknowledged (E08)', async () => {
     const bodies: unknown[] = [];
     server.use(
@@ -401,6 +422,27 @@ describe('employee pages (FIN-01 UC 4.8)', () => {
     await waitFor(() => {
       expect(asked.some((search) => search.includes('from=2027-01-05'))).toBe(true);
     });
+  });
+
+  it('shows every change again when the days run backwards (US-09 E88, TASK-1459)', async () => {
+    renderApp(RECORD);
+    const asked: string[] = [];
+    server.use(
+      http.get('*/api/backend/employees/:id/history', ({ request }) => {
+        asked.push(new URL(request.url).search);
+        return HttpResponse.json(composeHistoryPage([]));
+      }),
+    );
+    await userEvent.click(await screen.findByRole('tab', { name: 'Lịch sử thay đổi' }));
+    await userEvent.type(await screen.findByLabelText('Từ ngày'), '28/12/2026{Enter}');
+    await waitFor(() => expect(asked.at(-1)).toContain('from=2026-12-28'));
+
+    await userEvent.type(screen.getByLabelText('Đến ngày'), '23/12/2026{Enter}');
+
+    expect(
+      screen.getByText('Ngày bắt đầu phải trước hoặc bằng ngày kết thúc. Hãy chọn lại'),
+    ).toBeInTheDocument();
+    await waitFor(() => expect(asked.at(-1)).toBe('?page=1&limit=20'));
   });
 
   it('names every column of the history', async () => {

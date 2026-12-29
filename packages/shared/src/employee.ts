@@ -140,7 +140,8 @@ export interface IEmployeeDetail {
   companyName: string;
   code: string;
   fullName: string;
-  user: { id: string; email: string } | null;
+  /** The linked account. Its phone number is changed there, never on the record (Bảng 3.0). */
+  user: { id: string; email: string; phone: string | null } | null;
   department: ICodedRef;
   jobTitle: string | null;
   manager: IEmployeeRef | null;
