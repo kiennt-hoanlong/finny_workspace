@@ -1,9 +1,10 @@
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router';
 
-import { getErrorTextKey, getStandingRefusal, isSaveLost, useFormLeave } from '@/lib';
+import { getStandingRefusal, useFormLeave, useIsMounted } from '@/lib';
 
 import { getPartnerPath, PARTNERS_PATH } from '../config';
+import { getPartnerErrorText } from '../partner-error-text';
 import { useCreatePartnerFlow } from '../use-create-partner-flow';
 import { useCreatePartnerForm } from '../use-create-partner-form';
 import { setPartnerServerError } from '../use-partner-form';
@@ -20,9 +21,11 @@ import type { IPartner } from '@finny/shared';
  * partner opens it, once the user said whether to fill in what it lacks (QT-22 c).
  */
 export const CreatePartnerForm = () => {
-  const { t } = useTranslation(['partner', 'common']);
+  const { t } = useTranslation('partner');
+  const { t: tCommon } = useTranslation('common');
   const navigate = useNavigate();
   const toast = usePartnerToast();
+  const isMounted = useIsMounted();
   const { form, submit, isCheckingCode } = useCreatePartnerForm();
   const leaving = useFormLeave({
     isDirty: form.formState.isDirty,
@@ -38,7 +41,7 @@ export const CreatePartnerForm = () => {
   const flow = useCreatePartnerFlow({
     onCreated: (saved) => {
       toast.showCreated(saved);
-      openPartner(saved);
+      if (isMounted()) openPartner(saved);
     },
     onUsedExisting: openPartner,
     onFieldError: (error) => {
@@ -48,12 +51,11 @@ export const CreatePartnerForm = () => {
   const { choice, supplement } = flow;
   // One "Lưu" tells one thing: what an earlier one failed on goes once "Lưu" is pressed again.
   const saveError = isCheckingCode ? null : getStandingRefusal(form.formState, flow.error);
-  const saveErrorKey = isSaveLost(saveError) ? 'error.notSaved' : getErrorTextKey(saveError);
 
   return (
     <>
       <PartnerForm
-        errorText={saveError ? t(saveErrorKey, { ns: 'common' }) : undefined}
+        errorText={saveError ? getPartnerErrorText(saveError, 'save', t, tCommon) : undefined}
         form={form}
         isSaving={isCheckingCode || flow.isSaving}
         leaving={leaving}

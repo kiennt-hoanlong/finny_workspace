@@ -15,6 +15,7 @@ import type { TPartnerFormInput } from './schemas';
 import type { IPartnerDuplicates } from './use-duplicate-partner-choice';
 
 interface ICreatePartnerFlowOptions {
+  /** The partner is added. Runs even once the form was left: it opens a page only while it shows. */
   onCreated: (partner: ISavedPartner) => void;
   /**
    * "Dùng đối tác này" went through, and so did the question of QT-22 c where it was asked:
@@ -35,14 +36,13 @@ export const useCreatePartnerFlow = ({
   onUsedExisting,
   onFieldError,
 }: ICreatePartnerFlowOptions) => {
-  const creation = useCreatePartnerMutation();
+  const creation = useCreatePartnerMutation(onCreated);
   const search = useFindPartnerDuplicatesMutation();
   // The form as it was when "Lưu" was pressed: what "Không phải, thêm đối tác mới" adds.
   const [checkedInput, setCheckedInput] = useState<TPartnerFormInput | null>(null);
 
   const create = (input: ICreatePartnerInput): void => {
     creation.mutate(input, {
-      onSuccess: onCreated,
       onError: (error) => {
         if (isPartnerFieldError(error)) onFieldError(error);
       },
