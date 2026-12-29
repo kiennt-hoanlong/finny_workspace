@@ -81,7 +81,7 @@ export class MisaExportsController {
     return this.exports.create({ user, audit, path }, dto, readIdempotencyKey(idempotencyKey));
   }
 
-  /** 4.11: the exports of the company, on the page "Nối tài khoản MISA" (QT-89 k). */
+  /** 4.11: "Các lần đã xuất sang MISA", under the general journal (QT-89 k). */
   @ApiEnvelope(MisaExportResponseDto, { paginated: true })
   @RequireAccountingPermission(Fin02, EPermissionAction.View)
   @Get()

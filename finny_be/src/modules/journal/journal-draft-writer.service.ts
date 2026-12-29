@@ -40,7 +40,8 @@ const toFileAudit = ({
   note,
 }: Omit<ISavedAttachment, 'id'>): TFileAudit => ({ storedFileId, purpose, fileCategory, note });
 
-const toLineColumns = (line: IPreparedLine) => ({
+/** A checked line as the columns of its row. */
+export const toLineColumns = (line: IPreparedLine) => ({
   lineNo: line.lineNo,
   pairNo: line.pairNo,
   accountId: line.accountId,

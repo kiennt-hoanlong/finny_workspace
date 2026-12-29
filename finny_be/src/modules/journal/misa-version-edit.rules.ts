@@ -1,4 +1,7 @@
+import { EJournalIssueCode, EJournalIssueSeverity, IJournalIssue } from '@finny/shared';
 import { Prisma } from '@prisma/client';
+import { sortJournalIssues } from './journal-issue.rules';
+import type { IPostingVoucherType } from './ledger-catalog.service';
 
 /** What `putPairsInOrder` reads of a line. */
 interface IPlacedLine {
@@ -58,4 +61,105 @@ export const findKeptEarlyDueLines = (
       .filter(({ id, dueDate }) => dueDate !== null && early.get(id) === dueDate)
       .map(({ lineNo }) => lineNo),
   );
+};
+
+/** The period an entry has in the MISA version, by its first and last day. */
+export interface IMisaPeriod {
+  startDate: string;
+  endDate: string;
+}
+
+export interface IMisaIssueCheck {
+  postingDate: string;
+  period: IMisaPeriod;
+  /** The level "Chặn" of an account does not hold for an entry that turns another around (QT-68). */
+  isReversal: boolean;
+  documentTypeId: string | null;
+  /** The type `documentTypeId` names; `null` when it names none, or one that is not found. */
+  documentType: Pick<IPostingVoucherType, 'code' | 'isActive'> | null;
+  /** The one the entry had. */
+  savedDocumentTypeId: string | null;
+  /** `findKeptEarlyDueLines`. */
+  keptEarlyDueLines: ReadonlySet<number>;
+}
+
+const PERIOD_CODES: ReadonlySet<IJournalIssue['code']> = new Set([
+  EJournalIssueCode.PeriodNotOpen,
+  EJournalIssueCode.PeriodNotFound,
+  EJournalIssueCode.PeriodBeforeFirst,
+]);
+
+/** What the checks of a draft find, and the MISA version does not mind. */
+const isLeftOut = (
+  { code, field, lineNo }: IJournalIssue,
+  { isReversal, keptEarlyDueLines }: IMisaIssueCheck,
+): boolean =>
+  PERIOD_CODES.has(code) ||
+  field === 'documentNumber' ||
+  (isReversal && code === EJournalIssueCode.LineAccountManualBlocked) ||
+  (code === EJournalIssueCode.LineDueDateBeforeDocumentDate &&
+    lineNo !== undefined &&
+    keptEarlyDueLines.has(lineNo));
+
+/** UC 4.18, 4b: the entry stays in its period, locked or not. */
+const findPeriodIssues = ({ postingDate, period }: IMisaIssueCheck): IJournalIssue[] =>
+  postingDate >= period.startDate && postingDate <= period.endDate
+    ? []
+    : [
+        {
+          code: EJournalIssueCode.PostingDateOutsidePeriod,
+          severity: EJournalIssueSeverity.Error,
+          field: 'postingDate',
+          params: {
+            period: period.startDate.slice(0, 7),
+            from: period.startDate,
+            to: period.endDate,
+          },
+        },
+      ];
+
+/**
+ * UC 4.2, 4e. The checks do not ask it of an entry on the books, whose type never changes there
+ * (UC 4.5): here another one can be chosen, among those in use.
+ */
+const findDocumentTypeIssues = ({
+  documentTypeId,
+  documentType,
+  savedDocumentTypeId,
+}: IMisaIssueCheck): IJournalIssue[] =>
+  documentTypeId === null ||
+  documentTypeId === savedDocumentTypeId ||
+  documentType?.isActive === true
+    ? []
+    : [
+        {
+          code: EJournalIssueCode.EntryReferenceInactive,
+          severity: EJournalIssueSeverity.Error,
+          field: 'documentTypeId',
+          params: { reference: documentType?.code ?? null },
+        },
+      ];
+
+/**
+ * UC 4.18 bước 4: what the checks find in the content sent, each issue refusing it, as an amendment
+ * is refused (UC 4.5, 4a). What a line already pointed to stays, even out of use since: the checks
+ * leave it to an entry on the books. Of what they find,
+ * - the period may be locked, and it is the one the entry has already (4b)
+ * - the document number is whatever the accountant types: the sequences and the numbers already
+ *   taken are those of the original books
+ * - a reversal goes on the accounts closed to entries made by hand
+ * - a due date before the document date stays where it was so already.
+ */
+export const findMisaIssues = (
+  issues: readonly IJournalIssue[],
+  check: IMisaIssueCheck,
+): IJournalIssue[] => {
+  const refusing = issues
+    .filter((issue) => !isLeftOut(issue, check))
+    .map((issue) => ({ ...issue, severity: EJournalIssueSeverity.Error }));
+  return sortJournalIssues([
+    ...findPeriodIssues(check),
+    ...findDocumentTypeIssues(check),
+    ...refusing,
+  ]);
 };

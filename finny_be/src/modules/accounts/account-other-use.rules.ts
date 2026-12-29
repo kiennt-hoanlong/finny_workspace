@@ -15,6 +15,7 @@ export const ACCOUNT_OTHER_USES = {
   misaMappingRules: true,
   oldMisaAccounts: true,
   journalEntryLines: true,
+  misaVersionLines: true,
   accountBalances: true,
   accountPartyBalances: true,
   balanceDiscrepancies: true,

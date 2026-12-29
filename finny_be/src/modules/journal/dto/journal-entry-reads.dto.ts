@@ -1,6 +1,9 @@
 import {
+  EBooksVersion,
   EJournalEntryCopyKind,
   EJournalEntryKind,
+  EMisaEntryLabel,
+  EMisaEntryState,
   GENERAL_JOURNAL_SEARCH_MAX_LENGTH,
   IBookRateQuery,
   IGeneralJournalQuery,
@@ -171,6 +174,30 @@ export class GeneralJournalQueryDto extends BookPageQueryDto implements IGeneral
 
   @OptionalFlagField('Only the lines of entries marked "Cần xuất lại" (FIN-02 QT-89 m)')
   needsMisaReexport?: boolean;
+
+  @ApiPropertyOptional({
+    enum: Object.values(EBooksVersion),
+    description: 'Left out: the original books',
+  })
+  @IsOptional()
+  @IsIn(Object.values(EBooksVersion))
+  version?: EBooksVersion;
+
+  @ApiPropertyOptional({
+    enum: Object.values(EMisaEntryState),
+    description: 'Only with version=MISA (UC 4.18)',
+  })
+  @IsOptional()
+  @IsIn(Object.values(EMisaEntryState))
+  misaState?: EMisaEntryState;
+
+  @ApiPropertyOptional({
+    enum: Object.values(EMisaEntryLabel),
+    description: 'Only with version=MISA (UC 4.18)',
+  })
+  @IsOptional()
+  @IsIn(Object.values(EMisaEntryLabel))
+  misaLabel?: EMisaEntryLabel;
 }
 
 /** Route 4.2. */

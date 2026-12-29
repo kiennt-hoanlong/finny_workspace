@@ -50,7 +50,8 @@ interface IForeignLineRowProps {
   /** Digits after the decimal mark of the currency of the entry: 2 for USD, 0 for KRW. */
   foreignDigits: number;
   contraAccountText: string;
-  cashFlowText: string;
+  /** `null`: the table has no column for it. */
+  cashFlowText: string | null;
   /** The server found no indicator for the line: "Chưa phân loại". */
   isUnclassified: boolean;
   isInvalid: boolean;
@@ -131,12 +132,14 @@ export const ForeignLineRow = ({
         onCommit={(credit) => foreign.changeCredit(index, credit)}
         value={line.credit}
       />
-      <GridCell
-        className={cn(styles.summary, isUnclassified && styles.unclassified)}
-        title={cashFlowText}
-      >
-        {cashFlowText}
-      </GridCell>
+      {cashFlowText === null ? null : (
+        <GridCell
+          className={cn(styles.summary, isUnclassified && styles.unclassified)}
+          title={cashFlowText}
+        >
+          {cashFlowText}
+        </GridCell>
+      )}
       <LineTailCells
         catalogs={catalogs}
         index={index}

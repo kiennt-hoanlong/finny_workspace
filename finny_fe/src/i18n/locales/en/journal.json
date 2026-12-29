@@ -182,6 +182,7 @@
     "issue": {
       "PERIOD_NOT_OPEN": "Period {{period}} is locked. Choose a posting date in an open period",
       "PERIOD_NOT_FOUND": "{{date}} belongs to no accounting period yet. Choose another date or ask the chief accountant to declare the period",
+      "POSTING_DATE_OUTSIDE_PERIOD": "The posting date must be in period {{period}}. Choose a date from {{from}} to {{to}}",
       "ENTRY_UNBALANCED": "Total debit and total credit differ by {{difference}}. Fix the amounts of the lines",
       "LINE_AMOUNT_INVALID": "Line {{lineNo}} is not right. Enter either a debit or a credit, greater than 0",
       "DOCUMENT_NUMBER_DUPLICATE": "Document number {{number}} is already used in the numbering cycle {{cycle}}. Use another number",

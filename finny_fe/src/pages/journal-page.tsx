@@ -11,7 +11,9 @@ import {
   GeneralJournalToolbar,
   LedgerIncidentBanner,
   MisaExportButton,
+  MisaExportHistory,
 } from '@/features/journal-book';
+import { MisaClosingButton } from '@/features/misa-version';
 
 import styles from './pages.module.css';
 
@@ -34,7 +36,14 @@ export const JournalPage = () => {
         module={EAuditModule.Fin13}
         refusalTitle={refusalTitle}
       >
-        <GeneralJournalHeader actions={<MisaExportButton />} />
+        <GeneralJournalHeader
+          actions={
+            <>
+              <MisaExportButton />
+              <MisaClosingButton />
+            </>
+          }
+        />
         <LedgerIncidentBanner />
         <BookTabs />
         <GeneralJournalToolbar />
@@ -45,6 +54,7 @@ export const JournalPage = () => {
             <ErrorState onRetry={onRetry} requestId={requestId} />
           )}
         />
+        <MisaExportHistory />
       </PermissionGate>
     </section>
   );

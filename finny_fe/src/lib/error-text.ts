@@ -74,12 +74,23 @@ export const isConnectionLost = (error: unknown): boolean =>
 export const isSaveLost = (error: unknown): boolean =>
   isConnectionLost(error) && getErrorTextKey(error) !== 'error.timeout';
 
+/** No answer, or none in time: a write may have been carried out all the same. */
+export const isAnswerLost = (error: unknown): boolean =>
+  isConnectionLost(error) || getErrorTextKey(error) === 'error.timeout';
+
 /**
  * MSG-CHUNG-36: the backend failed half-way through a write and undid all of it. One that ran out of
  * time may have been carried out: `error.timeout` says so instead.
  */
 export const isFailedMidway = (error: unknown): boolean =>
   isApiError(error) && error.status >= SERVER_ERROR && error.status !== GATEWAY_TIMEOUT;
+
+/**
+ * `isFailedMidway` with nothing more to say than MSG-CHUNG-36: a log that could not be written and a
+ * backend out of reach have sentences of their own.
+ */
+export const isUndoneWrite = (error: unknown): boolean =>
+  isFailedMidway(error) && getErrorTextKey(error) === 'error.unexpected';
 
 export interface IErrorText {
   key: TErrorTextKey | 'error.unexpectedWithCode';

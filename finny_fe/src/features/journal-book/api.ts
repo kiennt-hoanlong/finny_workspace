@@ -89,7 +89,7 @@ export const createMisaExport = async ({
     body: JSON.stringify(input),
   });
 
-/** The exports of the company, newest first, for "Nối tài khoản MISA" (FIN-02 QT-89 k). */
+/** "Các lần đã xuất sang MISA": the exports of the company, newest first (FIN-02 QT-89). */
 export const getMisaExports = async (
   query: IMisaExportListQuery,
 ): Promise<IPaginatedResponse<IMisaExport>> =>

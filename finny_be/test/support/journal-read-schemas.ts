@@ -3,6 +3,8 @@ import {
   EJournalEntryCopyKind,
   EJournalEntryInputMode,
   EJournalHistoryAction,
+  EMisaEntryLabel,
+  EMisaEntryState,
   EPostingSuggestionKind,
   IBookRate,
   IGeneralJournalLine,
@@ -10,6 +12,7 @@ import {
   IJournalEntryCopy,
   IJournalEntryListItem,
   IJournalHistoryEntry,
+  IMisaEntryStanding,
   IPartnerTerms,
   IPostingSuggestions,
   IUploadedJournalFile,
@@ -108,6 +111,11 @@ export const uploadedJournalFileSchema = z.strictObject({
   duplicateOf: z.strictObject({ storedFileId: z.uuid(), fileName: z.string() }).nullable(),
 }) satisfies z.ZodType<IUploadedJournalFile>;
 
+export const misaStandingSchema = z.strictObject({
+  state: z.enum(EMisaEntryState),
+  labels: z.array(z.enum(EMisaEntryLabel)),
+}) satisfies z.ZodType<IMisaEntryStanding>;
+
 export const generalJournalLineSchema = z.strictObject({
   entryId: z.uuid(),
   entryNumber: z.string(),
@@ -124,6 +132,7 @@ export const generalJournalLineSchema = z.strictObject({
   missingAttachment: z.boolean(),
   needsMisaReexport: z.boolean(),
   payrollMasked: z.boolean(),
+  misa: misaStandingSchema.nullable(),
 }) satisfies z.ZodType<IGeneralJournalLine>;
 
 export const generalJournalMetaSchema = pageMetaSchema.extend({

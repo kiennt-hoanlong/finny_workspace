@@ -38,6 +38,7 @@ import {
   storeEvidence,
 } from './support/journal-books';
 import { savedJournalEntrySchema } from './support/journal-schemas';
+import { misaClosingApi } from './support/misa-closings';
 import {
   addMisaRule,
   dropMisaAccounts,
@@ -46,6 +47,7 @@ import {
   misaExportCheckSchema,
   misaExportSchema,
 } from './support/misa-exports';
+import { editOf, misaEntryDetailSchema, misaVersionApi, readOf } from './support/misa-version';
 
 const { View, Create, Update, Delete, Post, AmendPosted, Export } = EPermissionAction;
 const { Fin02 } = EAuditModule;
@@ -53,7 +55,6 @@ const { AccountRuleMissing, AccountMappingUnconfirmed, NoEntries, NothingNew } =
   EMisaExportBlockerCode;
 
 const MAIN = 'Chứng từ nghiệp vụ khác';
-const MANUAL = 'Nhập tay vào MISA';
 const COMPARISON = 'Thay đổi so với lần xuất trước';
 /** The columns of the first sheet the tests read, by position. */
 const COLUMN = { entryNumber: 2, description: 4, debit: 5, credit: 6, amount: 7, creditPartner: 9 };
@@ -62,14 +63,15 @@ const FIRST_EXPORT_COLUMN = 10;
 const day = (text: string): Date => toDateColumn(text);
 
 /**
- * FIN-13 routes 4.9 to 4.12 (UC 4.7 step 11, FIN-02 QT-89): the general journal of a period as a
- * file for MISA, exported again after corrections, by several people, while the books move.
+ * FIN-13 routes 4.9 to 4.12 (UC 4.7 step 11, FIN-02 QT-89): the entries of a period closed in the
+ * MISA version as a file for MISA, exported again after corrections, by several people, while the
+ * books move.
  */
 describe('Export of the general journal to MISA (e2e)', () => {
   let app: ITestApp;
   let catalogues: IJournalCatalogues;
   let books: IJournalBooks;
-  /** Holds every cell: posts, amends, cancels and exports. */
+  /** Holds every cell: posts, amends, cancels, closes and exports. */
   let chief: IClerk;
   let chiefMisa: ReturnType<typeof misaApi>;
   let january: IMisaExportInput;
@@ -153,6 +155,19 @@ describe('Export of the general journal to MISA (e2e)', () => {
     lineOf(books.accounts.vat, { credit: amount }),
   ];
 
+  /** "Chốt version MISA" of January, or of the period given: every entry but those left open. */
+  const closeAll = (periodId: string = books.january.id, leftOpenIds: readonly string[] = []) =>
+    misaClosingApi(app, chief).closePeriod(periodId, leftOpenIds);
+  /** Changes the entry in the MISA version, where it is then open again. */
+  const editInMisa = async (
+    entry: IJournalEntry,
+    over: Parameters<typeof editOf>[1],
+  ): Promise<void> => {
+    const version = misaVersionApi(app, chief);
+    const detail = misaEntryDetailSchema.parse((await version.read(entry.id)).data);
+    expect((await version.edit(entry.id, editOf(detail, over))).status).toBe(200);
+  };
+
   const exportAs = async (
     clerk: IClerk,
     input: IMisaExportInput = january,
@@ -175,7 +190,6 @@ describe('Export of the general journal to MISA (e2e)', () => {
     return {
       names: sheets.map(({ sheet }) => sheet),
       main: rowsOf(MAIN) ?? [],
-      manual: rowsOf(MANUAL) ?? [],
       /** Number and label of each row; `undefined` without the sheet. */
       comparison: rowsOf(COMPARISON)?.map((row) => [row[0], row[2]]),
     };
@@ -251,19 +265,22 @@ describe('Export of the general journal to MISA (e2e)', () => {
   });
 
   describe('4.10 the first export of a period', () => {
-    it('gives the example of QT-89: 20 entries, one of them to type by hand for its line on 243', async () => {
+    it('gives the example of QT-89: 20 closed entries, the one on 243 as any other', async () => {
       const deferredTax = await addAccount('243');
-      const noTransfer = await addMisaRule(app, deferredTax, null);
+      await addMisaRule(app, deferredTax, null);
       const first = await post(consultingLines(books), { documentDate: '2027-01-10' });
       for (let count = 0; count < 18; count += 1) {
         await post(serviceLines(1_000_000 + count));
       }
-      const byHand = await post(against(deferredTax, 5_000_000), {
+      const last = await post(against(deferredTax, 5_000_000), {
         postingDate: '2027-01-31',
         description: 'Tài sản thuế hoãn lại',
       });
+      await closeAll();
+      // Posted after the closing: not for this file.
+      await post(serviceLines(9_000_000));
 
-      expect(await check()).toEqual({ entryCount: 20, lineCount: 22, blockers: [], notices: [] });
+      expect(await check()).toEqual({ entryCount: 20, lineCount: 21, blockers: [], notices: [] });
       expect(await countFiles()).toBe(0);
       const made = await exportAs(chief);
 
@@ -272,16 +289,16 @@ describe('Export of the general journal to MISA (e2e)', () => {
         periodId: books.january.id,
         onlyNew: false,
         entryCount: 20,
-        lineCount: 22,
-        manualEntryCount: 1,
+        lineCount: 21,
+        manualEntryCount: 0,
         exportedBy: { id: chief.userId },
       });
       expect(made.fileName).toMatch(
         new RegExp(`^${books.company.code}-so-nhat-ky-chung-01-2027-\\d{8}-\\d{6}\\.xlsx$`),
       );
-      const { names, main, manual } = await readFile(made);
-      expect(names).toEqual([MAIN, MANUAL]);
-      expect(new Set(main.map((row) => row[COLUMN.entryNumber])).size).toBe(19);
+      const { names, main } = await readFile(made);
+      expect(names).toEqual([MAIN]);
+      expect(new Set(main.map((row) => row[COLUMN.entryNumber])).size).toBe(20);
       // A number, a day and a code are what they are, not texts that look like them.
       expect(main.slice(0, 2)).toEqual([
         [
@@ -290,7 +307,7 @@ describe('Export of the general journal to MISA (e2e)', () => {
           first.entryNumber,
           'Chi phí tư vấn tháng 1',
           'Chi phí tư vấn tháng 1',
-          '6422',
+          '6427',
           '331',
           30_000_000,
           null,
@@ -303,7 +320,7 @@ describe('Export of the general journal to MISA (e2e)', () => {
           first.entryNumber,
           'Chi phí tư vấn tháng 1',
           'Chi phí tư vấn tháng 1',
-          '1331',
+          '133',
           '331',
           3_000_000,
           null,
@@ -311,10 +328,19 @@ describe('Export of the general journal to MISA (e2e)', () => {
           null,
         ],
       ]);
-      const head = [byHand.entryNumber, day('2027-01-31'), 'Tài sản thuế hoãn lại'];
-      expect(manual).toEqual([
-        [...head, '243', 'Nợ', 5_000_000],
-        [...head, '133', 'Có', 5_000_000],
+      // The accounts are those of Finny, whatever the mapping says of them.
+      expect(main.at(-1)).toEqual([
+        day('2027-01-31'),
+        day('2027-01-31'),
+        last.entryNumber,
+        'Tài sản thuế hoãn lại',
+        'Tài sản thuế hoãn lại',
+        '243',
+        '133',
+        5_000_000,
+        null,
+        null,
+        null,
       ]);
 
       const kept = await app.prisma.misaExport.findUniqueOrThrow({
@@ -330,13 +356,15 @@ describe('Export of the general journal to MISA (e2e)', () => {
         companyId: books.company.id,
         attachedAt: new Date(made.exportedAt),
       });
-      expect(kept.entries.filter(({ sheet }) => sheet === EMisaExportSheet.Manual)).toHaveLength(1);
       expect(kept.entries).toHaveLength(20);
-      // QT-32 c: the rules of 6427, 133, 331 and 243 are used from now on, that of 112 is not.
-      expect(kept.rules).toHaveLength(4);
-      expect(kept.rules).toContainEqual({ ruleId: noTransfer.id });
-      const used = await app.prisma.misaMappingRule.findMany({ select: { firstUsedAt: true } });
-      expect(used.filter(({ firstUsedAt }) => firstUsedAt !== null)).toHaveLength(4);
+      expect(new Set(kept.entries.map(({ sheet }) => sheet))).toEqual(
+        new Set([EMisaExportSheet.Main]),
+      );
+      // No rule gives an account any more: none is used.
+      expect(kept.rules).toEqual([]);
+      expect(
+        await app.prisma.misaMappingRule.count({ where: { firstUsedAt: { not: null } } }),
+      ).toBe(0);
       // One line for the export; the file the screen fetches at once adds none.
       expect(await auditLines()).toEqual([
         {
@@ -349,32 +377,42 @@ describe('Export of the general journal to MISA (e2e)', () => {
       ]);
     });
 
-    it('takes the rules of the company first, and those of the account above when it has none', async () => {
-      const child = await addAccount('64278', { parentId: books.accounts.expense.id, level: 2 });
-      const { id: companyId } = books.company;
-      const own = await addMisaRule(app, books.accounts.expense, '6421', {
-        companyId,
-        isDefault: false,
-        priority: 5,
-        partnerId: null,
-        currencyCode: 'VND',
+    it('gives an entry as the MISA version has it, and none left open there', async () => {
+      const edited = await post(serviceLines(1_000_000));
+      const left = await post(serviceLines(2_000_000));
+      const [expense, payable] = edited.lines;
+      await editInMisa(edited, {
+        postingDate: '2027-01-20',
+        documentDate: '2027-01-19',
+        description: 'Theo MISA',
+        lines: [
+          lineOf(books.accounts.vat, { debit: 1_500_000 }, { id: expense?.id }),
+          lineOf(
+            books.accounts.payable,
+            { credit: 1_500_000 },
+            { id: payable?.id, partnerId: books.partners.minhAn.id },
+          ),
+        ],
       });
-      await addMisaRule(app, books.accounts.expense, '6423', {
-        isDefault: false,
-        priority: 1,
-        currencyCode: 'VND',
-      });
-      const elsewhere = await createCompany(app);
-      await addMisaRule(app, child, '6429', { companyId: elsewhere.id });
-      await post(against(child, 7_000_000));
+      await closeAll(books.january.id, [left.id]);
 
-      const made = await exportAs(chief);
+      const { main } = await readFile(await exportAs(chief));
 
-      const { main } = await readFile(made);
-      expect(main.map((row) => row[COLUMN.debit])).toEqual(['6421']);
-      expect(
-        await app.prisma.misaExportRule.count({ where: { misaExportId: made.id, ruleId: own.id } }),
-      ).toBe(1);
+      expect(main).toEqual([
+        [
+          day('2027-01-20'),
+          day('2027-01-19'),
+          edited.entryNumber,
+          'Theo MISA',
+          'Theo MISA',
+          '133',
+          '331',
+          1_500_000,
+          null,
+          books.partners.minhAn.code,
+          null,
+        ],
+      ]);
     });
 
     it('writes the partner a merged one went into, and no text that a program runs (QT-89 c, p)', async () => {
@@ -385,6 +423,7 @@ describe('Export of the general journal to MISA (e2e)', () => {
         where: { id: books.partners.songHong.id },
         data: { status: 'MERGED', mergedIntoId: books.partners.minhAn.id },
       });
+      await closeAll();
 
       const { main } = await readFile(await exportAs(chief));
 
@@ -421,6 +460,7 @@ describe('Export of the general journal to MISA (e2e)', () => {
         documentNumberSource: EDocumentNumberSource.Manual,
         documentNumber: 'PKT-12-2026',
       });
+      await closeAll(december.id);
       const input = { periodId: december.id, onlyNew: false };
 
       expect(await check(input)).toEqual({
@@ -441,9 +481,12 @@ describe('Export of the general journal to MISA (e2e)', () => {
       return reply;
     };
 
-    it('11a: a period without an entry in its books, drafts and cancelled ones aside', async () => {
+    it('11a: a period with nothing closed: a draft, a cancelled entry, one left open', async () => {
       await journalApi(app.api, chief).create(entryOf(books, consultingLines(books)));
-      await cancel(await post(consultingLines(books)));
+      const cancelled = await post(consultingLines(books));
+      const left = await post(consultingLines(books));
+      await closeAll(books.january.id, [left.id]);
+      await cancel(cancelled);
 
       const found = await check();
 
@@ -456,10 +499,12 @@ describe('Export of the general journal to MISA (e2e)', () => {
       await expectRefused(january, EApiErrorCode.MisaExportNothingToExport);
     });
 
-    it('11c: every account not settled, once, by what it waits for', async () => {
+    it('11c: every account of the closed entries not settled, once, by what it waits for', async () => {
       const accrued = await addAccount('3386');
       const investment = await addAccount('221');
       const ended = await addAccount('344');
+      // One without a rule of its own goes by those of the account above it.
+      const child = await addAccount('64278', { parentId: books.accounts.expense.id, level: 2 });
       await addMisaRule(app, accrued, '3386', { choiceStatus: EMisaChoiceStatus.NotChosen });
       // UC 4.6 acceptance test 1: a condition alone is no default.
       await addMisaRule(app, investment, '221', { isDefault: false, currencyCode: 'VND' });
@@ -470,6 +515,9 @@ describe('Export of the general journal to MISA (e2e)', () => {
       await post(against(investment, 1_000_000), { postingDate: '2027-01-15' });
       await post(against(ended, 1_000_000), { postingDate: '2027-01-14' });
       await post(against(ended, 1_000_000), { postingDate: '2027-01-15' });
+      await post(against(child, 1_000_000));
+      await closeAll();
+      await post(against(await addAccount('335'), 1_000_000));
       const blockers = [
         { code: AccountRuleMissing, accountCode: '221', postingDate: '2027-01-15' },
         { code: AccountMappingUnconfirmed, accountCode: '3386', postingDate: null },
@@ -482,9 +530,11 @@ describe('Export of the general journal to MISA (e2e)', () => {
       expect(await app.prisma.misaExport.count()).toBe(0);
     });
 
-    it('11d: only new entries asked for, and none left', async () => {
+    it('11d: only new entries asked for, and none of the closed ones is', async () => {
       await post(serviceLines(1_000_000));
+      await closeAll();
       await exportAs(chief);
+      const added = await post(serviceLines(2_000_000));
       const onlyNew = { ...january, onlyNew: true };
 
       expect((await check(onlyNew)).blockers).toEqual([
@@ -492,7 +542,7 @@ describe('Export of the general journal to MISA (e2e)', () => {
       ]);
       await expectRefused(onlyNew, EApiErrorCode.MisaExportNothingNew);
 
-      const added = await post(serviceLines(2_000_000));
+      await closeAll();
       const made = await exportAs(chief, onlyNew);
       expect(made).toMatchObject({ exportNo: 2, onlyNew: true, entryCount: 1, lineCount: 1 });
       const { main, comparison } = await readFile(made);
@@ -502,6 +552,7 @@ describe('Export of the general journal to MISA (e2e)', () => {
 
     it('a period, and an export, of another company', async () => {
       await post(serviceLines(1_000_000));
+      await closeAll();
       const made = await exportAs(chief);
       const other = await createCompany(app);
       const elsewhere = misaApi(
@@ -525,12 +576,14 @@ describe('Export of the general journal to MISA (e2e)', () => {
       const amended = await post(serviceLines(2_000_000));
       const cancelled = await post(serviceLines(3_000_000));
       const reversed = await post(serviceLines(4_000_000));
+      await closeAll();
       await exportAs(chief);
       await amend(amended, serviceLines(2_500_000));
       await cancel(cancelled);
       await reverse(reversed);
       const added = await post(serviceLines(5_000_000));
       expect(await flaggedIds()).toEqual([amended.id, cancelled.id].sort());
+      await closeAll();
       const readLastChanges = () =>
         app.prisma.journalEntry.findMany({
           orderBy: { id: 'asc' },
@@ -545,7 +598,7 @@ describe('Export of the general journal to MISA (e2e)', () => {
         select: { entryNumber: true },
       });
       const { names, main, comparison } = await readFile(made);
-      expect(names).toEqual([MAIN, MANUAL, COMPARISON]);
+      expect(names).toEqual([MAIN, COMPARISON]);
       expect(
         main.map((row) => [row[COLUMN.entryNumber], row[COLUMN.amount], row[FIRST_EXPORT_COLUMN]]),
       ).toEqual([
@@ -581,11 +634,35 @@ describe('Export of the general journal to MISA (e2e)', () => {
       expect((await readFile(await exportAs(chief))).comparison).toEqual([]);
     });
 
+    it('says nothing of an amended entry, which keeps its label, until it is closed again', async () => {
+      const kept = await post(serviceLines(1_000_000));
+      const amended = await post(serviceLines(2_000_000));
+      await closeAll();
+      await exportAs(chief);
+      await amend(amended, serviceLines(2_500_000));
+
+      const before = await readFile(await exportAs(chief));
+      expect(before.main.map((row) => row[COLUMN.entryNumber])).toEqual([kept.entryNumber]);
+      expect(before.comparison).toEqual([]);
+      expect(await flaggedIds()).toEqual([amended.id]);
+
+      await closeAll();
+      const after = await readFile(await exportAs(chief));
+      expect(after.main.map((row) => [row[COLUMN.amount], row[FIRST_EXPORT_COLUMN]])).toEqual([
+        [1_000_000, 1],
+        [2_500_000, 1],
+      ]);
+      expect(after.comparison).toEqual([[amended.entryNumber, 'Đã sửa (Cần xuất lại)']]);
+      expect(await flaggedIds()).toEqual([]);
+    });
+
     it('keeps the label of an amended entry that "only new" lists without giving it', async () => {
       const amended = await post(serviceLines(1_000_000));
+      await closeAll();
       await exportAs(chief);
       await amend(amended, serviceLines(1_500_000));
       const added = await post(serviceLines(2_000_000));
+      await closeAll();
 
       const { main, comparison } = await readFile(
         await exportAs(chief, { ...january, onlyNew: true }),
@@ -605,14 +682,71 @@ describe('Export of the general journal to MISA (e2e)', () => {
       expect(await flaggedIds()).toEqual([]);
     });
 
+    it('lists an entry edited in the MISA version as amended, once for each content given', async () => {
+      const edited = await post(serviceLines(1_000_000));
+      await closeAll();
+      await exportAs(chief);
+      await editInMisa(edited, { description: 'Theo MISA' });
+      expect(await flaggedIds()).toEqual([edited.id]);
+      await closeAll();
+
+      const first = await readFile(await exportAs(chief));
+      expect(first.main.map((row) => row[COLUMN.description])).toEqual(['Theo MISA']);
+      expect(first.comparison).toEqual([[edited.entryNumber, 'Đã sửa (Cần xuất lại)']]);
+      expect(await flaggedIds()).toEqual([]);
+      expect((await readFile(await exportAs(chief))).comparison).toEqual([]);
+
+      // The original is amended and the edit kept over it: MISA has the right content already.
+      await amend(edited, serviceLines(3_000_000));
+      const version = misaVersionApi(app, chief);
+      const detail = misaEntryDetailSchema.parse((await version.read(edited.id)).data);
+      expect((await version.keep(edited.id, readOf(detail))).status).toBe(200);
+      await closeAll();
+      expect(await flaggedIds()).toEqual([edited.id]);
+      const kept = await readFile(await exportAs(chief));
+      expect(kept.main.map((row) => row[COLUMN.amount])).toEqual([1_000_000]);
+      expect(kept.comparison).toEqual([]);
+      expect(await flaggedIds()).toEqual([]);
+
+      const again = misaEntryDetailSchema.parse((await version.read(edited.id)).data);
+      expect((await version.takeOriginal(edited.id, readOf(again))).status).toBe(200);
+      await closeAll();
+      const taken = await readFile(await exportAs(chief));
+      expect(taken.main.map((row) => row[COLUMN.amount])).toEqual([3_000_000]);
+      expect(taken.comparison).toEqual([[edited.entryNumber, 'Đã sửa (Cần xuất lại)']]);
+    });
+
+    it('lists an edited entry as cancelled once its original is taken, not while it waits', async () => {
+      const cancelled = await post(serviceLines(1_000_000));
+      const other = await post(serviceLines(2_000_000));
+      await editInMisa(cancelled, { description: 'Theo MISA' });
+      await closeAll();
+      await exportAs(chief);
+      await cancel(cancelled);
+
+      const before = await readFile(await exportAs(chief));
+      expect(before.main.map((row) => row[COLUMN.entryNumber])).toEqual([other.entryNumber]);
+      expect(before.comparison).toEqual([]);
+      expect(await flaggedIds()).toEqual([cancelled.id]);
+
+      const version = misaVersionApi(app, chief);
+      const detail = misaEntryDetailSchema.parse((await version.read(cancelled.id)).data);
+      expect((await version.takeOriginal(cancelled.id, readOf(detail))).status).toBe(200);
+      const after = await readFile(await exportAs(chief));
+      expect(after.comparison).toEqual([[cancelled.entryNumber, 'Đã hủy']]);
+      expect(await flaggedIds()).toEqual([]);
+    });
+
     it('lists an entry moved to another period where it was, and gives it where it is (M-14)', async () => {
       const kept = await post(serviceLines(1_000_000));
       const moved = await post(serviceLines(2_000_000));
+      await closeAll();
       await exportAs(chief);
       await amend(moved, serviceLines(2_000_000), {
         postingDate: '2027-02-03',
         documentDate: '2027-02-03',
       });
+      await closeAll(books.february.id);
 
       const again = await readFile(await exportAs(chief));
 
@@ -624,7 +758,7 @@ describe('Export of the general journal to MISA (e2e)', () => {
       const february = await readFile(
         await exportAs(chief, { periodId: books.february.id, onlyNew: false }),
       );
-      expect(february.names).toEqual([MAIN, MANUAL]);
+      expect(february.names).toEqual([MAIN]);
       expect(
         february.main.map((row) => [row[COLUMN.entryNumber], row[FIRST_EXPORT_COLUMN]]),
       ).toEqual([[moved.entryNumber, 1]]);
@@ -642,6 +776,7 @@ describe('Export of the general journal to MISA (e2e)', () => {
     it('gives two people who export at once an export each, one number apart', async () => {
       await allowAccountant();
       await post(serviceLines(1_000_000));
+      await closeAll();
 
       const made = await Promise.all([exportAs(chief), exportAs(books.accountant)]);
 
@@ -656,6 +791,7 @@ describe('Export of the general journal to MISA (e2e)', () => {
     it('makes the file again when another export of the company was made after the reading', async () => {
       await allowAccountant();
       await post(serviceLines(1_000_000));
+      await closeAll();
       const lost = duringNextExport(() => exportAs(books.accountant));
 
       const made = await exportAs(chief);
@@ -666,26 +802,44 @@ describe('Export of the general journal to MISA (e2e)', () => {
       await expect(app.get(FileStorageService).read(lost[0] ?? '')).rejects.toThrow();
     });
 
-    it('refuses with MISA_EXPORT_STALE when an entry was amended after the reading', async () => {
-      const entry = await post(serviceLines(1_000_000));
-      const lost = duringNextExport(() => amend(entry, serviceLines(1_200_000)));
+    it.each([
+      ['amended', (entry: IJournalEntry) => amend(entry, serviceLines(1_200_000))],
+      [
+        'edited in the MISA version',
+        (entry: IJournalEntry) =>
+          editInMisa(entry, {
+            lines: serviceLines(1_200_000).map((line, index) => ({
+              ...line,
+              id: entry.lines[index]?.id,
+            })),
+          }),
+      ],
+    ])(
+      'refuses with MISA_EXPORT_STALE when an entry was %s after the reading',
+      async (_case, change) => {
+        const entry = await post(serviceLines(1_000_000));
+        await closeAll();
+        const lost = duringNextExport(() => change(entry));
 
-      expect(await chiefMisa.create(january)).toMatchObject({
-        status: 409,
-        code: EApiErrorCode.MisaExportStale,
-      });
+        expect(await chiefMisa.create(january)).toMatchObject({
+          status: 409,
+          code: EApiErrorCode.MisaExportStale,
+        });
 
-      expect(await app.prisma.misaExport.count()).toBe(0);
-      expect(await countFiles()).toBe(0);
-      await expect(app.get(FileStorageService).read(lost[0] ?? '')).rejects.toThrow();
-      expect(await auditLines()).toEqual([]);
-      const made = await exportAs(chief);
-      expect(made.exportNo).toBe(1);
-      expect((await readFile(made)).main.map((row) => row[COLUMN.amount])).toEqual([1_200_000]);
-    });
+        expect(await app.prisma.misaExport.count()).toBe(0);
+        expect(await countFiles()).toBe(0);
+        await expect(app.get(FileStorageService).read(lost[0] ?? '')).rejects.toThrow();
+        expect(await auditLines()).toEqual([]);
+        await closeAll();
+        const made = await exportAs(chief);
+        expect(made.exportNo).toBe(1);
+        expect((await readFile(made)).main.map((row) => row[COLUMN.amount])).toEqual([1_200_000]);
+      },
+    );
 
     it('refuses with MISA_EXPORT_STALE when a rule changed after the reading', async () => {
       await post(serviceLines(1_000_000));
+      await closeAll();
       duringNextExport(() =>
         addMisaRule(app, books.accounts.expense, '6421', { companyId: books.company.id }),
       );
@@ -694,14 +848,12 @@ describe('Export of the general journal to MISA (e2e)', () => {
         status: 409,
         code: EApiErrorCode.MisaExportStale,
       });
-      const used = await app.prisma.misaMappingRule.count({
-        where: { firstUsedAt: { not: null } },
-      });
-      expect(used).toBe(0);
+      expect(await app.prisma.misaExport.count()).toBe(0);
     });
 
     it('answers the same export to the same Idempotency-Key, one after the other and at once', async () => {
       await post(serviceLines(1_000_000));
+      await closeAll();
       const key = randomUUID();
 
       const [first, twin] = await Promise.all([
@@ -723,6 +875,8 @@ describe('Export of the general journal to MISA (e2e)', () => {
     it('lists them newest first, by period, and the page asked for', async () => {
       await post(serviceLines(1_000_000));
       await post(serviceLines(1_000_000), { postingDate: '2027-02-02' });
+      await closeAll();
+      await closeAll(books.february.id);
       const first = await exportAs(chief);
       const february = await exportAs(chief, { periodId: books.february.id, onlyNew: false });
       const last = await exportAs(chief);
@@ -745,6 +899,7 @@ describe('Export of the general journal to MISA (e2e)', () => {
         [Fin02, Export],
       ]);
       const entry = await post(serviceLines(1_000_000));
+      await closeAll();
       const made = await exportAs(chief);
       await amend(entry, serviceLines(9_000_000));
 
@@ -782,6 +937,7 @@ describe('Export of the general journal to MISA (e2e)', () => {
 
     beforeEach(async () => {
       await post(serviceLines(1_000_000));
+      await closeAll();
       made = await exportAs(chief);
     });
 

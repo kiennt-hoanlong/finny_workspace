@@ -11,9 +11,15 @@ import {
   journalEntryEditPath,
   journalEntryPath,
   keepDraftList,
+  MISA_ENTRY_EDIT_ROUTE,
+  MISA_ENTRY_ROUTE,
+  MISA_JOURNAL_PATH,
+  misaEntryEditPath,
+  misaEntryPath,
   partyBalancesPath,
   payrollImportPath,
   readDraftList,
+  readMisaList,
   reconciliationRunPath,
   subLedgerPath,
   TRACE_STATE,
@@ -29,6 +35,22 @@ describe('the paths of the "Kế toán" group', () => {
   it('amends a posted entry on a page of its own', () => {
     expect(JOURNAL_ENTRY_AMEND_ROUTE).toBe('/ledger/entries/:entryId/amend');
     expect(journalEntryAmendPath('je 5')).toBe('/ledger/entries/je%205/amend');
+  });
+
+  it('opens an entry in the MISA version of the books, and its form', () => {
+    expect(MISA_ENTRY_ROUTE).toBe('/ledger/entries/:entryId/misa');
+    expect(MISA_ENTRY_EDIT_ROUTE).toBe('/ledger/entries/:entryId/misa/edit');
+    expect(misaEntryPath('je 5')).toBe('/ledger/entries/je%205/misa');
+    expect(misaEntryEditPath('je 5')).toBe('/ledger/entries/je%205/misa/edit');
+    expect(MISA_JOURNAL_PATH).toBe('/ledger/journal?version=MISA');
+  });
+
+  it('leads back to the list an entry of the MISA version was opened from', () => {
+    const misaList = '/ledger/journal?version=MISA&page=2';
+    expect(readMisaList({ misaList })).toBe(misaList);
+    expect([null, 'misaList', {}, { misaList: 2 }].map(readMisaList)).toEqual(
+      Array.from({ length: 4 }, () => MISA_JOURNAL_PATH),
+    );
   });
 
   it('opens the form filled from another entry', () => {

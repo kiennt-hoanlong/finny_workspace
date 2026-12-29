@@ -24,6 +24,7 @@ export const LIST_NS_I18N = [
   'reconciliation',
   'payrollImport',
   'journalAmend',
+  'misaVersion',
   'cashFlow',
   'fiscalYear',
   'currency',

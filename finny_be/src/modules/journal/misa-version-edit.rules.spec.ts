@@ -1,5 +1,13 @@
+import { EJournalIssueCode, EJournalIssueSeverity, IJournalIssue } from '@finny/shared';
 import { Prisma } from '@prisma/client';
-import { findKeptEarlyDueLines, putPairsInOrder } from './misa-version-edit.rules';
+import {
+  findKeptEarlyDueLines,
+  findMisaIssues,
+  IMisaIssueCheck,
+  putPairsInOrder,
+} from './misa-version-edit.rules';
+
+const { Error: ERROR, Warning: WARNING } = EJournalIssueSeverity;
 
 describe('the edit of an entry in the MISA version (UC 4.18)', () => {
   describe('putPairsInOrder', () => {
@@ -71,6 +79,123 @@ describe('the edit of an entry in the MISA version (UC 4.18)', () => {
           documentDate: null,
         }).size,
       ).toBe(0);
+    });
+  });
+
+  describe('findMisaIssues', () => {
+    const issueOf = (
+      code: IJournalIssue['code'],
+      over: Partial<IJournalIssue> = {},
+    ): IJournalIssue => ({ code, severity: ERROR, ...over });
+    const find = (issues: IJournalIssue[], over: Partial<IMisaIssueCheck> = {}) =>
+      findMisaIssues(issues, {
+        postingDate: '2027-01-20',
+        period: { startDate: '2027-01-01', endDate: '2027-01-31' },
+        isReversal: false,
+        documentTypeId: 'pkt',
+        documentType: { code: 'PKT', isActive: true },
+        savedDocumentTypeId: 'pkt',
+        keptEarlyDueLines: new Set(),
+        ...over,
+      });
+
+    it('lets an entry be edited in a period that is locked', () => {
+      expect(
+        find([
+          issueOf(EJournalIssueCode.PeriodNotOpen, {
+            field: 'postingDate',
+            params: { period: '2027-01' },
+          }),
+        ]),
+      ).toEqual([]);
+    });
+
+    it('keeps the entry in its period, whatever else is wrong with the date (4b)', () => {
+      const outside = {
+        code: EJournalIssueCode.PostingDateOutsidePeriod,
+        severity: ERROR,
+        field: 'postingDate',
+        params: { period: '2027-01', from: '2027-01-01', to: '2027-01-31' },
+      };
+      expect(find([], { postingDate: '2027-02-01' })).toEqual([outside]);
+      expect(find([], { postingDate: '2026-12-31' })).toEqual([outside]);
+      expect(
+        find([issueOf(EJournalIssueCode.PeriodNotFound, { field: 'postingDate' })], {
+          postingDate: '2031-01-01',
+        }),
+      ).toEqual([outside]);
+      expect(find([], { postingDate: '2027-01-01' })).toEqual([]);
+      expect(find([], { postingDate: '2027-01-31' })).toEqual([]);
+    });
+
+    it('refuses what a draft is only warned about', () => {
+      expect(
+        find([
+          issueOf(EJournalIssueCode.EntryUnbalanced, {
+            severity: WARNING,
+            params: { difference: 3_000_000 },
+          }),
+          issueOf(EJournalIssueCode.LinePartyRequired, { severity: WARNING, lineNo: 3 }),
+        ]),
+      ).toEqual([
+        {
+          code: EJournalIssueCode.EntryUnbalanced,
+          severity: ERROR,
+          params: { difference: 3_000_000 },
+        },
+        { code: EJournalIssueCode.LinePartyRequired, severity: ERROR, lineNo: 3 },
+      ]);
+    });
+
+    it('takes any document number: the sequences are those of the original books', () => {
+      expect(
+        find([
+          issueOf(EJournalIssueCode.DocumentNumberDuplicate, { field: 'documentNumber' }),
+          issueOf(EJournalIssueCode.DocumentNumberExceedsSequence, { field: 'documentNumber' }),
+          issueOf(EJournalIssueCode.DocumentSequenceClosed, { field: 'documentNumber' }),
+        ]),
+      ).toEqual([]);
+    });
+
+    it('asks for the type, the number and the date of the document', () => {
+      const missing = issueOf(EJournalIssueCode.DocumentInfoMissing, {
+        severity: WARNING,
+        params: { missing: ['documentTypeId', 'documentNumber'] },
+      });
+      expect(find([missing], { documentTypeId: null, documentType: null })).toEqual([
+        { ...missing, severity: ERROR },
+      ]);
+    });
+
+    it('takes another document type among those in use, and keeps one out of use since', () => {
+      const stopped = { code: 'UNC', isActive: false };
+      const refused = (reference: string | null) =>
+        issueOf(EJournalIssueCode.EntryReferenceInactive, {
+          field: 'documentTypeId',
+          params: { reference },
+        });
+      expect(find([], { savedDocumentTypeId: 'unc' })).toEqual([]);
+      expect(find([], { documentType: stopped })).toEqual([]);
+      expect(find([], { savedDocumentTypeId: 'unc', documentType: stopped })).toEqual([
+        refused('UNC'),
+      ]);
+      // Not found: of no catalogue.
+      expect(find([], { savedDocumentTypeId: 'unc', documentType: null })).toEqual([refused(null)]);
+    });
+
+    it('lets a reversal alone go on an account closed to entries made by hand (QT-68)', () => {
+      const blocked = issueOf(EJournalIssueCode.LineAccountManualBlocked, { lineNo: 1 });
+      const unusable = issueOf(EJournalIssueCode.LineAccountNotPostable, { lineNo: 2 });
+      expect(find([blocked, unusable])).toEqual([blocked, unusable]);
+      expect(find([blocked, unusable], { isReversal: true })).toEqual([unusable]);
+    });
+
+    it('leaves a due date that was too early already, and refuses any other (9j)', () => {
+      const dueTooEarly = (lineNo: number) =>
+        issueOf(EJournalIssueCode.LineDueDateBeforeDocumentDate, { lineNo, field: 'dueDate' });
+      expect(find([dueTooEarly(1), dueTooEarly(3)], { keptEarlyDueLines: new Set([3]) })).toEqual([
+        dueTooEarly(1),
+      ]);
     });
   });
 });

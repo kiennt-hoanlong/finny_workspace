@@ -46,6 +46,11 @@ describe('formatJournalIssue', () => {
     expect(
       tell(issue(EJournalIssueCode.EntryUnbalanced, { params: { difference: '3000000' } })),
     ).toBe('Tổng Nợ và tổng Có chưa bằng nhau, lệch 3.000.000. Hãy sửa số tiền các dòng');
+    // UC 4.18, 4b: in the MISA version an entry stays in its period.
+    const params = { period: '2027-01', from: '2027-01-01', to: '2027-01-31' };
+    expect(tell(issue(EJournalIssueCode.PostingDateOutsidePeriod, { params }))).toBe(
+      'Ngày hạch toán phải thuộc kỳ 01/2027. Hãy chọn ngày từ 01/01/2027 đến 31/01/2027',
+    );
     expect(
       tell(
         issue(EJournalIssueCode.PeriodBeforeFirst, {

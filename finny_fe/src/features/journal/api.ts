@@ -41,7 +41,7 @@ import type {
 
 import type {
   ICreateJournalEntryVariables,
-  IJournalAttachmentRef,
+  IJournalAttachmentDownload,
   IJournalEntryCopyQuery,
   IJournalEntryRef,
   IUpdateJournalEntryVariables,
@@ -171,8 +171,11 @@ export const getJournalEntry = async (id: string): Promise<IJournalEntryDetail> 
 export const downloadJournalAttachment = async ({
   entryId,
   attachmentId,
-}: IJournalAttachmentRef): Promise<Blob> =>
-  apiFileClient(`${entryPath(entryId)}/attachments/${encodeURIComponent(attachmentId)}/file`);
+  isMisaVersion = false,
+}: IJournalAttachmentDownload): Promise<Blob> => {
+  const holder = `${entryPath(entryId)}${isMisaVersion ? '/misa-version' : ''}`;
+  return apiFileClient(`${holder}/attachments/${encodeURIComponent(attachmentId)}/file`);
+};
 
 /** What the selects of the form and of the filters offer, of the working company. */
 export const getAccountingLookups = async (): Promise<IAccountingLookups> =>

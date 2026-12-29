@@ -1,0 +1,48 @@
+import { EMisaEntryAction } from '@finny/shared';
+import { useTranslation } from 'react-i18next';
+import { Link, useLocation } from 'react-router';
+
+import { misaEntryEditPath } from '@/features/journal';
+import { Button, buttonVariants } from '@mindra-ui';
+
+import { useMisaEntryChoice } from './use-misa-entry-choice';
+
+import type { IMisaEntryDetail } from '@finny/shared';
+
+/**
+ * What the reader may do with an entry in the MISA version (UC 4.18 bước 2, UC 4.20 bước 3). The
+ * main button is "Sửa", or "Lấy theo version gốc" where there are two versions to choose from. "Hủy
+ * bút toán", "Ghi đảo" and "Nhân bản" are of the original alone.
+ */
+export const MisaEntryActions = ({ detail }: { detail: IMisaEntryDetail }) => {
+  const { t } = useTranslation('misaVersion');
+  const { state } = useLocation();
+  const { isPending, keep, takeOriginal } = useMisaEntryChoice(detail);
+  const may = (action: EMisaEntryAction): boolean => detail.allowedActions.includes(action);
+  const mayEdit = may(EMisaEntryAction.Edit);
+
+  return (
+    <>
+      {may(EMisaEntryAction.Keep) ? (
+        <Button disabled={isPending} onClick={keep} variant="outline">
+          {t('action.keep')}
+        </Button>
+      ) : null}
+      {may(EMisaEntryAction.TakeOriginal) ? (
+        <Button
+          disabled={isPending}
+          onClick={takeOriginal}
+          variant={detail.original ? 'default' : 'outline'}
+        >
+          {t('action.takeOriginal')}
+        </Button>
+      ) : null}
+      {mayEdit && isPending ? <Button disabled>{t('action.edit')}</Button> : null}
+      {mayEdit && !isPending ? (
+        <Link className={buttonVariants()} state={state} to={misaEntryEditPath(detail.entry.id)}>
+          {t('action.edit')}
+        </Link>
+      ) : null}
+    </>
+  );
+};

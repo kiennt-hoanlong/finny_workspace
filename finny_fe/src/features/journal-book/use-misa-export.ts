@@ -1,15 +1,20 @@
 import { useState } from 'react';
 
-import { EApiErrorCode } from '@finny/shared';
+import { EApiErrorCode, EMisaExportBlockerCode } from '@finny/shared';
 
-import { hasErrorCode } from '@/lib';
+import { hasErrorCode, isAnswerLost } from '@/lib';
 
 import {
   useCreateMisaExportMutation,
   useDownloadMisaExportMutation,
   useMisaExportCheckMutation,
 } from './hooks';
-import { MISA_FORM_STEP, stepOfMisaCheck } from './misa-export-steps';
+import {
+  isSameMisaExport,
+  MISA_FORM_STEP,
+  nothingFoundStep,
+  stepOfMisaCheck,
+} from './misa-export-steps';
 
 import type { IMisaExport, IMisaExportInput } from '@finny/shared';
 
@@ -19,12 +24,16 @@ import type { TMisaExportStep } from './misa-export-steps';
  * The steps of "Xuất sang MISA" (UC 4.7 bước 11, G4 mục 6): check the period (4.9), ask about what
  * the check found, make the export (4.10), then save its file (4.12). `onDone` gets the export
  * once its file is saved. Nothing is sent again by itself.
+ *
+ * "Xuất" pressed again after an export that got no answer skips the check, which would count the
+ * entries of an export already made as exported: the same request answers with that export.
  */
 export const useMisaExport = (onDone: (made: IMisaExport) => void) => {
   const [step, setStep] = useState<TMisaExportStep>(MISA_FORM_STEP);
   const check = useMisaExportCheckMutation();
   const create = useCreateMisaExportMutation();
   const download = useDownloadMisaExportMutation();
+  const isPending = check.isPending || create.isPending || download.isPending;
 
   const showError = (error: unknown): void => {
     setStep({ ...MISA_FORM_STEP, error });
@@ -58,19 +67,28 @@ export const useMisaExport = (onDone: (made: IMisaExport) => void) => {
     create.mutate(input, {
       onSuccess: save,
       onError: (error) => {
+        const { periodId } = input;
+        const { NoEntries, NothingNew } = EMisaExportBlockerCode;
         if (hasErrorCode(error, EApiErrorCode.MisaExportBlocked)) recheck(input);
         else if (hasErrorCode(error, EApiErrorCode.MisaExportNothingToExport)) {
-          setStep({ ...MISA_FORM_STEP, emptyPeriodId: input.periodId });
+          setStep(nothingFoundStep({ code: NoEntries, periodId }));
         } else if (hasErrorCode(error, EApiErrorCode.MisaExportNothingNew)) {
-          setStep({ kind: 'nothingNew', periodId: input.periodId });
-        } else showError(error);
+          setStep(nothingFoundStep({ code: NothingNew, periodId }));
+        } else {
+          setStep({ ...MISA_FORM_STEP, error, unanswered: isAnswerLost(error) ? input : null });
+        }
       },
     });
   };
 
   /** "Xuất" of the dialog with the period. */
   const submit = (input: IMisaExportInput): void => {
+    const unanswered = step.kind === 'form' ? step.unanswered : null;
     setStep(MISA_FORM_STEP);
+    if (unanswered && isSameMisaExport(unanswered, input)) {
+      make(input);
+      return;
+    }
     check.mutate(input, {
       onSuccess: (result) => {
         const next = stepOfMisaCheck(result, input);
@@ -86,6 +104,11 @@ export const useMisaExport = (onDone: (made: IMisaExport) => void) => {
     if (step.kind === 'catchUp') make(step.input);
   };
 
+  /** "Không" of that question: back to the period (11e). Not while the export is being made. */
+  const cancelCatchUp = (): void => {
+    if (!isPending) setStep(MISA_FORM_STEP);
+  };
+
   /** "Tải lại tệp" once the export is made: its file only, the export is not made again. */
   const retryDownload = (): void => {
     if (step.kind === 'downloadFailed') save(step.made);
@@ -95,7 +118,8 @@ export const useMisaExport = (onDone: (made: IMisaExport) => void) => {
     step,
     submit,
     confirmCatchUp,
+    cancelCatchUp,
     retryDownload,
-    isPending: check.isPending || create.isPending || download.isPending,
+    isPending,
   };
 };

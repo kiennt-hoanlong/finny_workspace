@@ -4,6 +4,7 @@ import { Link } from 'react-router';
 import { journalEntryPath } from '@/features/journal';
 import { formatVnDateTime } from '@/lib';
 import {
+  Badge,
   DataGrid,
   formatIsoAsVnDate,
   formatVnNumber,
@@ -30,7 +31,8 @@ interface IDraftEntryRowProps {
 
 /**
  * One entry that is not on the books. It opens from its posting date, as the design draws it: a
- * draft has no number to carry the link.
+ * draft has no number to carry the link. One cancelled after an export to MISA held it is marked
+ * "Cần xuất lại" (UC 4.7, 11b).
  */
 const DraftEntryRow = ({ entry, listPath }: IDraftEntryRowProps) => {
   const { t } = useTranslation('journalBook');
@@ -49,8 +51,13 @@ const DraftEntryRow = ({ entry, listPath }: IDraftEntryRowProps) => {
       <GridCell className={styles.documentCell}>
         {documentNumber ?? t('drafts.noDocumentNumber')}
       </GridCell>
-      <GridCell className={styles.statusCell} type="status">
-        <EntryStatusBadge status={entry.status} />
+      <GridCell type="status">
+        <div className={styles.badges}>
+          <EntryStatusBadge status={entry.status} />
+          {entry.needsMisaReexport ? (
+            <Badge variant="warning">{t('entry.needsReexport')}</Badge>
+          ) : null}
+        </div>
       </GridCell>
       <GridCell className={bookStyles.fill} title={entry.description ?? undefined}>
         {entry.description ?? t('journal.maskedDescription')}

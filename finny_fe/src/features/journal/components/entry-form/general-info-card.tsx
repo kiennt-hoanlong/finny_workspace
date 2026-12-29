@@ -45,6 +45,8 @@ interface IGeneralInfoCardProps {
   /** The posting date changed: the lines at "Ghi sổ" follow. */
   onPostingDateChange: () => void;
   lockedFields: readonly TEntryLockedField[];
+  /** Whether the posting date is told to be in an open period. */
+  hasPeriodHint: boolean;
   /** Boxes another flow adds at the end of the card: "Lý do *" of UF-2. */
   extra?: ReactNode;
 }
@@ -61,6 +63,7 @@ export const GeneralInfoCard = ({
   onCurrencyChange,
   onPostingDateChange,
   lockedFields,
+  hasPeriodHint,
   extra,
 }: IGeneralInfoCardProps) => {
   const { t } = useTranslation('journal');
@@ -68,7 +71,7 @@ export const GeneralInfoCard = ({
   const { control } = form;
   const company = useSessionQuery().data?.activeCompany;
   const [postingDate, template] = useWatch({ control, name: ['postingDate', 'template'] });
-  const periodHint = useOpenPeriodHint(postingDate);
+  const periodHint = useOpenPeriodHint(hasPeriodHint ? postingDate : null);
   const noteClass = cn(styles.hint, 'mindra-text-xs-regular');
   const getErrorId = (name: TEntryFieldName): string | undefined =>
     fieldTexts[name] ? `${id}-${name}-error` : undefined;
@@ -157,7 +160,7 @@ export const GeneralInfoCard = ({
           {!fieldTexts.documentNumber && numbering.isExpectedShown ? (
             <p className={noteClass}>{t('entryForm.general.expectedNumber')}</p>
           ) : null}
-          {numbering.isLocked ? null : (
+          {numbering.hasSystemNumber ? (
             <Button
               className={styles.systemNumber}
               onClick={numbering.takeSystemNumber}
@@ -166,7 +169,7 @@ export const GeneralInfoCard = ({
             >
               {t('entryForm.general.useSystemNumber')}
             </Button>
-          )}
+          ) : null}
         </Field>
         <Field>
           <FieldLabel htmlFor={`${id}-template`}>{t('entryForm.general.template')}</FieldLabel>

@@ -6,7 +6,7 @@ import { ISavedReferences } from './journal-issue.reference.rules';
 import { ILineRate } from './journal-line.rules';
 
 /** Every column of a line the checksum reads (`IChecksumLine`), with its id. */
-const SAVED_LINE_SELECT = {
+export const SAVED_LINE_SELECT = {
   id: true,
   lineNo: true,
   pairNo: true,

@@ -26,12 +26,11 @@ import type { IEntryPreviewView } from './use-entry-preview';
 import type { TForeignLinesApi } from './use-foreign-lines';
 import type { ILineCatalogs } from './use-line-catalogs';
 
-/** Columns of the table, the one of the row actions included. */
-const COLUMN_COUNT = 14;
-/** Columns after the two totals, which "Chênh lệch Nợ Có" runs across. */
-const DIFFERENCE_SPAN = COLUMN_COUNT - 8;
 /** "Chi tiết dòng" to "Tỷ giá": the cells of the total row before the totals. */
 const BEFORE_TOTALS_SPAN = 4;
+/** "Dòng" to "Phát sinh Có": the columns before the ones "Chênh lệch Nợ Có" runs across. */
+const COLUMNS_TO_TOTALS = 8;
+const CASH_FLOW_KEY = 'entryForm.foreign.cashFlow';
 
 const HEADERS = [
   ['entryForm.lines.account', 'text'],
@@ -41,7 +40,7 @@ const HEADERS = [
   ['entryForm.foreign.rate', 'number'],
   ['entryForm.lines.debit', 'number'],
   ['entryForm.lines.credit', 'number'],
-  ['entryForm.foreign.cashFlow', 'text'],
+  [CASH_FLOW_KEY, 'text'],
   ['entryForm.lines.employee', 'text'],
   ['entryForm.lines.fundSource', 'text'],
   ['entryForm.lines.dueDate', 'text'],
@@ -78,22 +77,27 @@ export const ForeignLineGrid = ({
   const [openKey, setOpenKey] = useState<string | null>(null);
 
   const { debit, credit, difference } = getLineTotals(lines.values);
-  const getCashFlowText = (row: number): string => {
-    const note = preview.cashFlowNotes.find((item) => item.row === row);
+  const { cashFlowNotes } = preview;
+  const headers = cashFlowNotes ? HEADERS : HEADERS.filter(([key]) => key !== CASH_FLOW_KEY);
+  // "Dòng" before them, the row actions after.
+  const columnCount = headers.length + 2;
+  const getCashFlowText = (row: number): string | null => {
+    if (!cashFlowNotes) return null;
+    const note = cashFlowNotes.find((item) => item.row === row);
     if (!note) return '';
     return note.indicator
       ? `${note.indicator.code} ${note.indicator.name}`
       : t('entryForm.foreign.unclassified');
   };
   const isUnclassified = (row: number): boolean =>
-    preview.cashFlowNotes.some((item) => item.row === row && item.indicator === null);
+    (cashFlowNotes ?? []).some((item) => item.row === row && item.indicator === null);
 
   return (
     <DataGrid aria-label={t('entryForm.lines.title')}>
       <GridHead>
         <GridRow>
           <GridHeaderCell>{t('entryForm.lines.line')}</GridHeaderCell>
-          {HEADERS.map(([key, type]) => (
+          {headers.map(([key, type]) => (
             <GridHeaderCell key={key} type={type}>
               {t(key)}
             </GridHeaderCell>
@@ -127,7 +131,7 @@ export const ForeignLineGrid = ({
               />
               {reminder ? (
                 <GridRow>
-                  <GridCell className={styles.reminder} colSpan={COLUMN_COUNT}>
+                  <GridCell className={styles.reminder} colSpan={columnCount}>
                     <span role="status">{reminder}</span>
                   </GridCell>
                 </GridRow>
@@ -139,7 +143,7 @@ export const ForeignLineGrid = ({
                   index={index}
                   line={line}
                   lines={lines}
-                  span={COLUMN_COUNT}
+                  span={columnCount}
                 />
               ) : null}
             </Fragment>
@@ -155,7 +159,7 @@ export const ForeignLineGrid = ({
           <GridCell type="total">{formatVnNumber(credit, 0)}</GridCell>
           <GridCell
             className={cn(difference !== 0n && styles.unbalanced)}
-            colSpan={DIFFERENCE_SPAN}
+            colSpan={columnCount - COLUMNS_TO_TOTALS}
           >
             {t('entryForm.lines.difference', { amount: formatVnNumber(difference, 0) })}
           </GridCell>

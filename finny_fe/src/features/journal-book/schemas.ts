@@ -2,6 +2,8 @@ import {
   EJournalHistoryAction,
   ELedgerCheckType,
   ELedgerIntegrityRunKind,
+  EMisaEntryLabel,
+  EMisaEntryState,
   EMisaExportBlockerCode,
   EMisaExportNoticeCode,
   OFF_BOOK_ENTRY_STATUSES,
@@ -16,6 +18,7 @@ import type {
   IJournalEntryListItem,
   IJournalHistoryEntry,
   ILedgerIntegrity,
+  IMisaEntryStanding,
   IMisaExport,
   IMisaExportCheck,
 } from '@finny/shared';
@@ -24,6 +27,12 @@ import type { IGeneralJournalPage } from './types';
 
 const calendarDaySchema = z.iso.date();
 const momentSchema = z.iso.datetime();
+
+/** Where an entry stands in the MISA version of the books. */
+export const misaStandingSchema = z.object({
+  state: z.enum(EMisaEntryState),
+  labels: z.array(z.enum(EMisaEntryLabel)),
+}) satisfies z.ZodType<IMisaEntryStanding>;
 
 const generalJournalLineSchema = z.object({
   entryId: z.string(),
@@ -41,6 +50,7 @@ const generalJournalLineSchema = z.object({
   missingAttachment: z.boolean(),
   needsMisaReexport: z.boolean(),
   payrollMasked: z.boolean(),
+  misa: misaStandingSchema.nullable().default(null),
 }) satisfies z.ZodType<IGeneralJournalLine>;
 
 const generalJournalMetaSchema = paginationMetaSchema.extend({

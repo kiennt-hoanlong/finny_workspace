@@ -24,6 +24,11 @@ import {
 } from '@/features/journal';
 import { useDetachJournalFileMutation } from '@/features/journal-amend';
 import { useUpdateMisaAccountMutation } from '@/features/misa-account';
+import {
+  misaOpenEntriesOptions,
+  useCloseMisaPeriodMutation,
+  useKeepMisaEntryMutation,
+} from '@/features/misa-version';
 import { useDeleteNumberingMutation } from '@/features/numbering-rule';
 import {
   useDeletePayrollImportMutation,
@@ -39,6 +44,8 @@ import {
   makeApprovalRequest,
   makeDefaultAccount,
   makeMisaAccount,
+  misaClosingResultFixture,
+  misaEntryDetailFixture,
   postedPayrollImportFixture,
   server,
 } from '@/test-utils';
@@ -105,6 +112,18 @@ const WRITES = [
     { id: 'x', input: { ...ref, finnyAccountId: 'a' } },
     makeMisaAccount(),
   ),
+  write(
+    'entry of the MISA version',
+    () => useKeepMisaEntryMutation({ onDone: done }),
+    { id: 'x', read: { version: 1, originalChanges: 1 } },
+    misaEntryDetailFixture,
+  ),
+  write(
+    'closing of the MISA version',
+    () => useCloseMisaPeriodMutation({ onDone: done }),
+    { periodId: 'x', entries: [] },
+    misaClosingResultFixture,
+  ),
   write('numbering rule', () => useDeleteNumberingMutation(done), 'x', numberingRow),
   write(
     'payroll import',
@@ -144,6 +163,7 @@ const KEPT: {
   { name: 'E44 the session check of a page', options: pageCheckOptions('visit') },
   { name: 'E44 the quiet session check', options: quietCheckOptions('visit') },
   { name: 'the defaults of the form of a year', options: fiscalYearDefaultsOptions() },
+  { name: 'the entries a closing is ticked on', options: misaOpenEntriesOptions('x') },
 ];
 
 describe('what a write leaves stale (FIN-02 US-08)', () => {
