@@ -4,7 +4,13 @@ import { useTranslation } from 'react-i18next';
 import { LeaveFormQuestion } from '@/features/approval';
 import { useSessionQuery } from '@/features/auth';
 import { findFileRefusal, getLostFile, isRefusedForItself } from '@/features/stored-file';
-import { getStandingRefusal, hasErrorCode, useFormLeave, useIsMounted } from '@/lib';
+import {
+  getStandingRefusal,
+  hasErrorCode,
+  useFocusAfterSend,
+  useFormLeave,
+  useIsMounted,
+} from '@/lib';
 import {
   Button,
   Callout,
@@ -139,6 +145,7 @@ export const FiscalYearForm = ({
   const handleConfirm = (): void => {
     void submit(true)();
   };
+  useFocusAfterSend(save.isPending);
 
   return (
     <>

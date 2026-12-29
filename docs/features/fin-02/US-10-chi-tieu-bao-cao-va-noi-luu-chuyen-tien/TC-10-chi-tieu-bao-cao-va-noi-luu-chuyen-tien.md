@@ -238,7 +238,7 @@ G1 là dòng gắn tự thêm ở B01 chỉ tiêu 134 (131, Tổng dư Nợ chi 
 - Chạy ngày 23/12/2026 trên backend và frontend thật (Postgres, Redis, trình duyệt Chrome có giao diện, cửa sổ 1440 x 900), database nạp bằng migration. Case ghi "API", "DB" không có ảnh.
 - E17, E18, E39, E41, E57: người thứ hai thao tác bằng lệnh gửi thẳng trong lúc người thứ nhất đang mở hộp trên trình duyệt. E40 dùng hai thẻ trình duyệt thật.
 - E04: tài khoản 1368 ở trạng thái Đang dùng như lúc mới nạp (dữ liệu dựng của các case khác cho nó Ngừng dùng).
-- E39, E41, E18: vai trò của người đổi chỉ hiện khi người đó giữ đúng một vai trò ở pháp nhân. Đây là quy tắc chung có sẵn (`change-actor.ts`), vì nhật ký không lưu vai trò lúc lưu.
+- E39, E41, E18: vai trò của người đổi là vai trò cho quyền làm việc đó lúc lưu, tìm từ nhật ký theo quy tắc chung (`access-control/role-at-save.ts`, TC-03 R153 đến R156).
 - R59: màn hình gửi lại lệnh xem trước vài lần rồi mới báo lỗi, trong khoảng 7 giây đó ô còn hiện chỉ tiêu cũ.
 - Chạy lại chiều 23/12/2026 sau khi BA đổi tệp dòng gắn thành 155 dòng (issue #77) và rebase lên develop có US-09: 57 case DB và API, cùng 17 case trình duyệt chính (H04 đến H08, H10, H13, H14, H16, H21, H22, H25, H26, H34, E46, E48, E53), đều PASS. Các case còn lại giữ kết quả lần chạy trước vì phần chúng kiểm không đổi.
 - Sửa lỗi lẻ 28/12/2026 (PR #201; đặc tả bản 22596f2): Chạy 28/12/2026 trên app dựng tại chỗ (Postgres 17, dữ liệu từ lệnh setup), Kế toán trưởng của Hoàn Long. R61 trên app dùng tài khoản ngừng dùng thay cho nghiệp vụ mẫu. Giới hạn đã biết: lời từ chối nói về hai ô (5b, 5e) chỉ hết khi đổi ô đang đỏ. Các mã V, T trong case là mã của báo cáo rà soát FIN-02 ngày 28/12/2026.

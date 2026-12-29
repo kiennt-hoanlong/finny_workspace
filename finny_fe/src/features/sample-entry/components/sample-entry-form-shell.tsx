@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { LeaveFormQuestion } from '@/features/approval';
-import { useFormLeave } from '@/lib';
+import { useFocusAfterSend, useFormLeave } from '@/lib';
 import {
   Button,
   Callout,
@@ -84,6 +84,7 @@ export const SampleEntryFormShell = ({
     markChecked(false);
     onSave(values);
   };
+  useFocusAfterSend(isPending);
 
   return (
     <>
