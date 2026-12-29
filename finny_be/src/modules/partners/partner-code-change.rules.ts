@@ -17,8 +17,8 @@ import { vietnamDay } from '../../common/jobs/daily-time';
  * the CEO step when no chief accountant is left but the submitter (QT-24.2 e), and the CEO step to
  * another company's CEO when the request's company has none left (QT-24.2 b). With no other CEO
  * left anywhere it comes back to whoever approved the step before, then to the submitter, so a
- * request never waits for nobody while a CEO is active (QT-24.2 d, QT-24.3 e). A decision fixes the
- * step it decides, with the company it was decided at.
+ * request never waits for nobody while an active company has an active CEO (QT-24.2 d, QT-24.3 e).
+ * A decision fixes the step it decides, with the company it was decided at.
  */
 
 const { ChiefAccountant, Ceo } = ECompanyRole;
@@ -82,6 +82,24 @@ export interface ICodeChangeStepState {
   /** Set exactly when `status` is APPROVED or REJECTED. */
   decision: ICodeChangeDecision | null;
 }
+
+/** A company of the group, as the order of the CEO step reads it. */
+export interface IFallbackCompany {
+  id: string;
+  isRoot: boolean;
+  isActive: boolean;
+}
+
+/**
+ * The root company (Hoàn Long) first, then the others as given (QT-24.2 b). An inactive company
+ * takes no step: its people only look (FIN-01 QT-16.2 a). This is what keeps them out: the commands
+ * name no cell, so `AccessGuard` does not look at the working company.
+ */
+export const toFallbackOrder = (companies: readonly IFallbackCompany[]): string[] =>
+  companies
+    .filter(({ isActive }) => isActive)
+    .sort((first, second) => Number(second.isRoot) - Number(first.isRoot))
+    .map(({ id }) => id);
 
 const decisionOn = (
   facts: ICodeChangeFacts,
@@ -158,11 +176,13 @@ interface ICeoTurn {
 }
 
 /**
- * The request's company, then the others in their order (QT-24.2 b), gone through for a CEO who had
- * no part in the request; when there is none left, for whoever approved the chief accountant step
- * (QT-24.2 d); at last for the submitter, who decides only when nobody else can (QT-24.3 e, UC 4.10
- * 4g). While no company has an active CEO the step waits at the request's company, nobody's turn,
- * until someone takes the role: a request is never approved or rejected by itself.
+ * Goes through the request's company, then the others in their order (QT-24.2 b), up to three times:
+ * - for a CEO who had no part in the request;
+ * - with none left, for whoever approved the chief accountant step (QT-24.2 d);
+ * - at last for the submitter, who decides only when nobody else can (QT-24.3 e, UC 4.10 4g).
+ *
+ * While no active company has an active CEO, the step waits at the request's company, nobody's
+ * turn, until someone takes the role: a request is never approved or rejected by itself.
  */
 const findCeoTurn = (
   facts: ICodeChangeFacts,
@@ -170,10 +190,7 @@ const findCeoTurn = (
 ): ICeoTurn => {
   const chiefAccountantApproverId = decisionOn(facts, ChiefAccountant)?.decidedById;
   const isSubmitter = (userId: string): boolean => userId === facts.submittedById;
-  const companyIds = [
-    facts.companyId,
-    ...fallbackCompanyIds.filter((companyId) => companyId !== facts.companyId),
-  ];
+  const companyIds = new Set([facts.companyId, ...fallbackCompanyIds]);
   const mayDecideInTurn: ((userId: string) => boolean)[] = [
     (userId) => !isSubmitter(userId) && userId !== chiefAccountantApproverId,
     (userId) => !isSubmitter(userId),
@@ -228,7 +245,7 @@ export const areCodeChangeStepsDone = (steps: readonly ICodeChangeStepState[]): 
  * Who may decide the step that waits, of `steps` as resolved for the same facts and deciders:
  * active holders of its role at its company. They alone see "Duyệt" and decide (UC 4.10 4d, 4g),
  * are told when the step comes up and are reminded while it waits (QT-24.4 a, c). Nobody while no
- * step waits, or while no company has an active CEO.
+ * step waits, or while the CEO step does and no active company has an active CEO.
  */
 export const findWaitingStepDeciderIds = (
   facts: ICodeChangeFacts,
@@ -250,10 +267,12 @@ const findDecidableRole = (
   steps: readonly ICodeChangeStepState[],
   viewerId: string,
   deciders: ICodeChangeDeciders,
-): TPartnerCodeChangeStepRole | null =>
-  findWaitingStepDeciderIds(facts, steps, deciders).includes(viewerId)
-    ? (steps.find(({ status }) => status === Waiting)?.role ?? null)
+): TPartnerCodeChangeStepRole | null => {
+  const waiting = steps.find(({ status }) => status === Waiting);
+  return waiting && findWaitingStepDeciderIds(facts, steps, deciders).includes(viewerId)
+    ? waiting.role
     : null;
+};
 
 /**
  * What `viewerId` may do with the request now. Nothing while its company is inactive: every write
@@ -273,15 +292,37 @@ export const findCodeChangeViewerRights = (
   };
 };
 
+/** What the log adds to an approval that only somebody with a part in the request could give. */
+export interface ILastResortMarks {
+  approvedOwnRequest?: true;
+  approvedBothSteps?: true;
+}
+
+/**
+ * QT-32 e: the submitter, or whoever approved the step before, approves only when nobody else can
+ * (UC 4.10 4g). The line of such an approval says so, for the report of exceptions. `decisions` are
+ * those before this one.
+ */
+export const findLastResortMarks = (
+  { submittedById, decisions }: Pick<ICodeChangeFacts, 'submittedById' | 'decisions'>,
+  approverId: string,
+): ILastResortMarks => ({
+  ...(approverId === submittedById && { approvedOwnRequest: true }),
+  ...(decisions.some(({ decidedById }) => decidedById === approverId) && {
+    approvedBothSteps: true,
+  }),
+});
+
 /** QT-24.2 e: the chief accountant step passes on once reminded this often, in vain. */
 export const CODE_CHANGE_REMINDERS_BEFORE_PASSING_ON = 2;
 
 export interface ICodeChangeReminderInput {
   /**
-   * The step passes to the next one after reminders nobody answered: the chief accountant step
-   * does, whoever sent the request (QT-24.3 e). The CEO step has none after it: its reminders go on.
+   * The step that waits. The chief accountant's passes to the CEO step after reminders nobody
+   * answered, whoever sent the request (QT-24.3 e); no step comes after the CEO's, so its reminders
+   * go on.
    */
-  canPassOn: boolean;
+  role: TPartnerCodeChangeStepRole;
   /** When the step came up: the request sent, the step before decided, or passed on. */
   waitingSince: Date;
   /** The reminders already sent for the step, and when the last one was. */
@@ -303,7 +344,7 @@ export type TCodeChangeReminderAction =
  * reminder, and the next comes "Số ngày nhắc lại" days after it.
  */
 export const decideCodeChangeReminder = ({
-  canPassOn,
+  role,
   waitingSince,
   remindersSent,
   lastRemindedAt,
@@ -314,7 +355,7 @@ export const decideCodeChangeReminder = ({
   if (today - vietnamDay(lastRemindedAt ?? waitingSince) < everyDays) {
     return { kind: 'NONE' };
   }
-  if (canPassOn && remindersSent >= CODE_CHANGE_REMINDERS_BEFORE_PASSING_ON) {
+  if (role === ChiefAccountant && remindersSent >= CODE_CHANGE_REMINDERS_BEFORE_PASSING_ON) {
     return { kind: 'PASS_ON' };
   }
   return { kind: 'REMIND', seq: remindersSent + 1, waitedDays: today - vietnamDay(waitingSince) };

@@ -36,11 +36,13 @@ import {
 import {
   areCodeChangeStepsDone,
   findCodeChangeViewerRights,
+  findLastResortMarks,
   findWaitingStepDeciderIds,
   ICodeChangeDeciders,
   ICodeChangeFacts,
   isCodeChangeStepRole,
   resolveCodeChangeSteps,
+  toFallbackOrder,
 } from './partner-code-change.rules';
 import {
   CODE_CHANGE_SELECT,
@@ -75,20 +77,6 @@ const codeChangeEntry = (
     before,
     after,
   });
-
-/**
- * QT-32 e: the submitter, or whoever approved the step before, approves only when nobody else can
- * (UC 4.10 4g). The line of such an approval says so, for the report of exceptions.
- */
-const lastResortMarks = (
-  { submittedById, decisions }: ICodeChangeFacts,
-  approverId: string,
-): TAuditValues => ({
-  ...(approverId === submittedById && { approvedOwnRequest: true }),
-  ...(decisions.some(({ decidedById }) => decidedById === approverId) && {
-    approvedBothSteps: true,
-  }),
-});
 
 /** Who could decide the steps now, and the companies the request page names. */
 export interface IDecidersContext {
@@ -132,16 +120,6 @@ const requireWorkingCompany = (user: IAuthUser): string => {
   }
   return user.activeCompanyId;
 };
-
-/**
- * The root company (Hoàn Long) first, then the others by code (QT-24.2 b). An inactive one takes no
- * step: whoever works there only looks, `AccessGuard` refuses their writes (FIN-01 QT-16.2 a).
- */
-const toFallbackOrder = (companies: (ICodeChangeCompany & { isRoot: boolean })[]): string[] =>
-  companies
-    .filter(({ status }) => status === ECompanyStatus.Active)
-    .sort((first, second) => Number(second.isRoot) - Number(first.isRoot))
-    .map(({ id }) => id);
 
 /** A request as `viewerId` sees it: its steps, and what they may do to it now. */
 const presentCodeChange = (
@@ -479,7 +457,7 @@ export class PartnerCodeChangesService {
             {
               status: isDone ? Approved : Pending,
               role,
-              ...lastResortMarks(facts, actor.id),
+              ...findLastResortMarks(facts, actor.id),
             },
           ),
         );
@@ -589,8 +567,13 @@ export class PartnerCodeChangesService {
         holders: holders.flatMap(({ userId, companyId, role }) =>
           isCodeChangeStepRole(role) ? [{ userId, companyId, role }] : [],
         ),
+        // By code, as read: the order of the companies after the root one.
         fallbackCompanyIds: toFallbackOrder(
-          companies.map((company) => ({ ...company, isRoot: company.parentCompanyId === null })),
+          companies.map(({ id, status, parentCompanyId }) => ({
+            id,
+            isRoot: parentCompanyId === null,
+            isActive: status === ECompanyStatus.Active,
+          })),
         ),
       },
       companyOf: (companyId: string): ICodedRef => {

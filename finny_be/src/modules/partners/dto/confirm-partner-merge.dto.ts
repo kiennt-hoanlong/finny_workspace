@@ -20,8 +20,8 @@ export class ConfirmPartnerMergeDto implements IConfirmPartnerMergeInput {
     maxLength: PARTNER_CODE_MAX_LENGTH,
     example: 'DT00131',
     description:
-      'The code of the partner merged, as typed: it must match, in whatever case and with spaces ' +
-      'around it or not.',
+      'The code of the partner merged, as typed: it must match. Case and surrounding spaces do ' +
+      'not matter.',
   })
   @Transform(trimText)
   @IsString()
