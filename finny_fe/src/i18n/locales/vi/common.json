@@ -52,6 +52,26 @@
     "doneBySomeoneElse": "Việc này vừa được người khác làm. Hãy tải lại trang",
     "formCompanyChanged": "Bạn đã chuyển sang pháp nhân khác. Hãy mở lại biểu mẫu ở pháp nhân cần lưu"
   },
+  "stale": {
+    "system": "Hệ thống",
+    "changed": "{{record}} đã được {{who}}, {{role}}, đổi lúc {{time}}. Hãy tải lại trang để xem bản mới nhất",
+    "changedNoRole": "{{record}} đã được {{who}} đổi lúc {{time}}. Hãy tải lại trang để xem bản mới nhất",
+    "changedByYou": "Bạn vừa đổi {{record}} ở thẻ trình duyệt khác lúc {{time}}. Hãy tải lại trang để xem bản mới nhất",
+    "removed": "{{record}} đã được {{who}}, {{role}}, xóa lúc {{time}}. Hãy tải lại trang",
+    "removedNoRole": "{{record}} đã được {{who}} xóa lúc {{time}}. Hãy tải lại trang"
+  },
+  "recordName": {
+    "PROJECT": "Dự án {{name}}",
+    "PROJECT_SUB_ITEM": "Hạng mục {{name}}",
+    "VOUCHER_TYPE": "Loại chứng từ {{name}}",
+    "VOUCHER_ATTACHMENT_RULE": "Quy định đính kèm của loại chứng từ {{name}} ở {{detail}}",
+    "VOUCHER_ATTACHMENT_RULE_SHARED": "Quy định đính kèm dùng chung của loại chứng từ {{name}}",
+    "DEFAULT_ACCOUNT": "Tài khoản ngầm định của {{name}}, dòng {{detail}}",
+    "DEFAULT_ACCOUNT_ANY": "Tài khoản ngầm định dòng {{detail}}",
+    "CURRENCY": "Loại tiền {{name}}",
+    "CASH_SOURCE": "Nguồn tiền {{name}}",
+    "ACCOUNTING_REGULATION": "Quy chế {{name}}"
+  },
   "notFound": {
     "title": "Không tìm thấy trang",
     "back": "Về trang chủ"

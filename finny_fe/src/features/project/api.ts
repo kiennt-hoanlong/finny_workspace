@@ -1,4 +1,4 @@
-import { apiClient, emptyResponseSchema } from '@/lib';
+import { apiClient, emptyResponseSchema, withExpectedVersion } from '@/lib';
 
 import {
   projectDetailSchema,
@@ -18,11 +18,13 @@ import type {
 
 import type {
   ICreateSubItemVariables,
+  IDeleteProjectVariables,
+  IDeleteSubItemVariables,
+  IProjectStatusVariables,
+  ISubItemStatusVariables,
   ISubItemTarget,
   IUpdateProjectVariables,
   IUpdateSubItemVariables,
-  TProjectStatusAction,
-  TSubItemStatusAction,
 } from './types';
 
 const PROJECTS = '/projects';
@@ -53,14 +55,20 @@ export const updateProject = async ({ id, input }: IUpdateProjectVariables): Pro
 export const changeProjectStatus = async ({
   id,
   action,
-}: {
-  id: string;
-  action: TProjectStatusAction;
-}): Promise<IProject> =>
-  apiClient(`${projectPath(id)}/${action}`, projectSchema, { method: 'POST' });
+  expectedUpdatedAt,
+}: IProjectStatusVariables): Promise<IProject> =>
+  apiClient(`${projectPath(id)}/${action}`, projectSchema, {
+    method: 'POST',
+    body: JSON.stringify({ expectedUpdatedAt }),
+  });
 
-export const deleteProject = async (id: string): Promise<void> =>
-  apiClient(projectPath(id), emptyResponseSchema, { method: 'DELETE' });
+export const deleteProject = async ({
+  id,
+  expectedUpdatedAt,
+}: IDeleteProjectVariables): Promise<void> =>
+  apiClient(withExpectedVersion(projectPath(id), expectedUpdatedAt), emptyResponseSchema, {
+    method: 'DELETE',
+  });
 
 export const createSubItem = async ({
   projectId,
@@ -79,9 +87,18 @@ export const updateSubItem = async ({
 
 export const changeSubItemStatus = async ({
   action,
+  expectedUpdatedAt,
   ...target
-}: ISubItemTarget & { action: TSubItemStatusAction }): Promise<IProjectSubItem> =>
-  apiClient(`${subItemPath(target)}/${action}`, subItemSchema, { method: 'POST' });
+}: ISubItemStatusVariables): Promise<IProjectSubItem> =>
+  apiClient(`${subItemPath(target)}/${action}`, subItemSchema, {
+    method: 'POST',
+    body: JSON.stringify({ expectedUpdatedAt }),
+  });
 
-export const deleteSubItem = async (target: ISubItemTarget): Promise<void> =>
-  apiClient(subItemPath(target), emptyResponseSchema, { method: 'DELETE' });
+export const deleteSubItem = async ({
+  expectedUpdatedAt,
+  ...target
+}: IDeleteSubItemVariables): Promise<void> =>
+  apiClient(withExpectedVersion(subItemPath(target), expectedUpdatedAt), emptyResponseSchema, {
+    method: 'DELETE',
+  });

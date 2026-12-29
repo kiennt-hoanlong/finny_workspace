@@ -28,6 +28,7 @@ import { mergeThroughSuggestion } from './support/merge';
 import { holdRows, waitForBlocked } from './support/overlap';
 import { createGate } from './support/reconciliation';
 import { mentionsSchema } from './support/schemas';
+import { versionOf } from './support/versions';
 
 const { View, Create, Update, Delete, Post, AmendPosted } = EPermissionAction;
 const CODE = 'DA-2027-01';
@@ -52,7 +53,7 @@ describe('The customer of a project with journal entries (e2e)', () => {
       data: { companyId: books.company.id, code: CODE, name: 'Cổng thanh toán', customerPartnerId },
     });
 
-  const edit = (id: string, over: object = {}): Promise<IReply> =>
+  const edit = async (id: string, over: object = {}): Promise<IReply> =>
     app.api.patch(`/projects/${id}`, {
       token: clerk.token,
       companyId: clerk.companyId,
@@ -63,6 +64,7 @@ describe('The customer of a project with journal entries (e2e)', () => {
         managerUserId: null,
         startDate: null,
         endDate: null,
+        expectedUpdatedAt: await versionOf(app, 'project', id),
         ...over,
       },
     });

@@ -79,6 +79,30 @@
   outline-offset: calc(-1 * var(--mindra-border-width-2));
 }
 
+/* A parent that the filter does not match, shown for the place of the rows it does. */
+.dimmedRow > td {
+  color: var(--mindra-muted-foreground);
+}
+
+/* The search and the filter, as on the company list (Bảng 3.8). */
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--mindra-space-4);
+}
+
+.search,
+.statusFilter {
+  width: 100%;
+}
+
+.noMatch {
+  margin: 0;
+  padding: var(--mindra-space-4);
+  color: var(--mindra-muted-foreground);
+}
+
 /* Dialogs (Figma 736:295173, 739:97574): two columns from a tablet up, one on a phone. */
 .dialog {
   max-width: 35rem;
@@ -136,6 +160,14 @@
 }
 
 @media (width >= 48rem) {
+  .search {
+    width: 20rem;
+  }
+
+  .statusFilter {
+    width: 13.75rem;
+  }
+
   .screen {
     gap: var(--mindra-space-4);
   }

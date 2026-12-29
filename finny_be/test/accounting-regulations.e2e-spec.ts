@@ -19,6 +19,7 @@ import {
   regulationDetailSchema,
   regulationSchema,
 } from './support/schemas';
+import { versionOf } from './support/versions';
 
 const IP = '203.0.113.140';
 
@@ -41,6 +42,23 @@ describe('FIN-02 UC 4.7: accounting regulations', () => {
     app.api.post('/accounting-regulations', { ...session, ip: IP, body: body(overrides) });
   const added = async (session: ISession, overrides: object = {}) =>
     regulationSchema.parse((await add(session, overrides)).data);
+  /** Each write is made on the regulation as it is now. */
+  const edit = async (id: string, overrides: object): Promise<IReply> =>
+    app.api.patch(`/accounting-regulations/${id}`, {
+      ...ktt,
+      ip: IP,
+      body: {
+        ...body(overrides),
+        expectedUpdatedAt: await versionOf(app, 'accountingRegulation', id),
+      },
+    });
+  const remove = async (id: string): Promise<IReply> => {
+    const version = encodeURIComponent(await versionOf(app, 'accountingRegulation', id));
+    return app.api.delete(`/accounting-regulations/${id}?expectedUpdatedAt=${version}`, {
+      ...ktt,
+      ip: IP,
+    });
+  };
   /** An account whose posting lock was lifted on the strength of the regulation (QT-11 c). */
   const unlockWith = (regulationId: string, code = '136') =>
     app.prisma.account.create({
@@ -159,11 +177,7 @@ describe('FIN-02 UC 4.7: accounting regulations', () => {
     );
     for (const over of wrong) {
       const created = await add(ktt, { documentNo: '09/2026/QC-HL', ...over });
-      const edited = await app.api.patch(`/accounting-regulations/${regulation.id}`, {
-        ...ktt,
-        ip: IP,
-        body: body(over),
-      });
+      const edited = await edit(regulation.id, over);
       expect([over, created.status, edited.status]).toEqual([over, 400, 400]);
     }
     const rows = await app.prisma.accountingRegulation.findMany({
@@ -177,12 +191,7 @@ describe('FIN-02 UC 4.7: accounting regulations', () => {
   it('H54, R10 a regulation an account points at keeps its number but takes a new content', async () => {
     const regulation = await added(ktt);
     await unlockWith(regulation.id);
-    const patch = (overrides: object) =>
-      app.api.patch(`/accounting-regulations/${regulation.id}`, {
-        ...ktt,
-        ip: IP,
-        body: body(overrides),
-      });
+    const patch = (overrides: object) => edit(regulation.id, overrides);
 
     const renamed = await patch({ documentNo: '02/2026/QC-HL' });
     const reworded = await patch({ content: 'Nội dung mới' });
@@ -201,11 +210,7 @@ describe('FIN-02 UC 4.7: accounting regulations', () => {
     const second = await uploadRegulationFile('ban-2.pdf', composePdf(['(2)']));
     const regulation = await added(ktt, { signedFileId: first });
 
-    await app.api.patch(`/accounting-regulations/${regulation.id}`, {
-      ...ktt,
-      ip: IP,
-      body: body({ signedFileId: second }),
-    });
+    await edit(regulation.id, { signedFileId: second });
 
     const detail = regulationDetailSchema.parse(
       (await app.api.get(`/accounting-regulations/${regulation.id}`, { token: ktt.token })).data,
@@ -226,8 +231,8 @@ describe('FIN-02 UC 4.7: accounting regulations', () => {
     await unlockWith(kept.id, '336');
     const account = await unlockWith(kept.id, '136');
 
-    const removed = await app.api.delete(`/accounting-regulations/${free.id}`, { ...ktt, ip: IP });
-    const refused = await app.api.delete(`/accounting-regulations/${kept.id}`, { ...ktt, ip: IP });
+    const removed = await remove(free.id);
+    const refused = await remove(kept.id);
 
     expect(removed.status).toBe(204);
     expect(refused.status).toBe(409);
@@ -259,16 +264,9 @@ describe('FIN-02 UC 4.7: accounting regulations', () => {
     });
     const theirs = await added(atMindra);
 
-    const edit = await app.api.patch(`/accounting-regulations/${theirs.id}`, {
-      ...ktt,
-      ip: IP,
-      body: body({ content: 'Sửa trộm' }),
-    });
-    const removal = await app.api.delete(`/accounting-regulations/${theirs.id}`, {
-      ...ktt,
-      ip: IP,
-    });
+    const edited = await edit(theirs.id, { content: 'Sửa trộm' });
+    const removal = await remove(theirs.id);
 
-    expect([edit.status, removal.status]).toEqual([404, 404]);
+    expect([edited.status, removal.status]).toEqual([404, 404]);
   });
 });

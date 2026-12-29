@@ -18,6 +18,8 @@ import { PrismaService } from '../../database/prisma.service';
 import { FileStorageService } from '../../storage/file-storage.service';
 import { workingCompanyOf } from '../accounts/account-reads.service';
 import { AuditLogService } from '../audit-log/audit-log.service';
+import { findFirstMark } from './employee-posting-name.rules';
+import { EmployeePostingNameService } from './employee-posting-name.service';
 import { IExcelFile } from './excel-response';
 import { JournalAccessService, seesPayroll } from './journal-access.service';
 import { IEntryViewOptions } from './journal-entry.view';
@@ -52,6 +54,7 @@ export class PayrollImportReadsService {
     private readonly access: JournalAccessService,
     private readonly storage: FileStorageService,
     private readonly auditLog: AuditLogService,
+    private readonly postingNames: EmployeePostingNameService,
   ) {}
 
   /** Route 8.1: newest first. */
@@ -134,8 +137,23 @@ export class PayrollImportReadsService {
       this.prisma.journalEntry.count({ where }),
       this.readOptions(user, companyId),
     ]);
+    const posted = await this.postingNames.asPosted(
+      this.prisma,
+      rows.flatMap(({ id: entryId, postedAt, payrollEmployee, lines }) => {
+        const mark = findFirstMark(lines, payrollEmployee?.id ?? null);
+        return postedAt === null || mark === null
+          ? []
+          : [{ entryId, employee: payrollEmployee, ...mark }];
+      }),
+    );
+    const employeeOf = new Map(posted.map(({ entryId, employee }) => [entryId, employee]));
     return new PaginatedResult(
-      rows.map((row) => toPayrollImportEntry(row, options)),
+      rows.map((row) =>
+        toPayrollImportEntry(
+          { ...row, payrollEmployee: employeeOf.get(row.id) ?? row.payrollEmployee },
+          options,
+        ),
+      ),
       total,
       { page, limit: ADMIN_LIST_PAGE_SIZE },
     );

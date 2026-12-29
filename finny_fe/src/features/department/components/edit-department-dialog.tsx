@@ -90,6 +90,7 @@ const EditDepartmentForm = ({
       <DepartmentFormFields
         isCodeLocked
         companyLabel={company}
+        department={opened}
         errorText={refusals.errorText}
         form={form}
         headNote={<HeadNotManagerNote headEmployeeId={head} options={options} />}

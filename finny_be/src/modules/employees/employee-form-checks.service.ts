@@ -110,10 +110,10 @@ export class EmployeeFormChecksService {
       }
     }
     if (check.userId && refs.userId !== null) {
-      const account = await tx.user.findUnique({
-        where: { id: refs.userId },
-        select: { name: true },
-      });
+      // Held until the save is done: a new name given to the account meanwhile either waits and
+      // then reaches this record, or makes this save run again (`renameLinkedEmployees`).
+      const [account = null] = await tx.$queryRaw<{ name: string }[]>`
+        SELECT "name" FROM "users" WHERE "id" = ${refs.userId} FOR SHARE`;
       const isActive =
         account !== null &&
         (await tx.user.count({ where: { id: refs.userId, ...ACTIVE_USER_WHERE } })) > 0;

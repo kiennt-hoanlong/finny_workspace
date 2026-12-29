@@ -19,6 +19,7 @@ import {
   makeMonthlyPeriods,
   NO_PERIOD_RIGHTS,
   renderFiscalYearApp,
+  sendEvidenceTwice,
   server,
   stubModalDialogs,
 } from '@/test-utils';
@@ -367,6 +368,35 @@ describe('Mở lại kỳ (FIN-02 UC 4.4 luồng mở lại; Figma 743:101845)',
         await within(await july()).findByText('Đang chờ Tổng giám đốc xác nhận mở lại'),
       ).toBeInTheDocument();
     });
+
+    it.each([
+      [
+        'the first one had arrived',
+        () =>
+          HttpResponse.json(
+            { code: EApiErrorCode.PeriodReopenPending, mentions: ['2025-07'] },
+            { status: 409 },
+          ),
+        'Kỳ 07/2025 đã có đề nghị mở lại đang chờ Tổng giám đốc xác nhận',
+      ],
+      ['it had not', () => HttpResponse.json({ message: 'no answer' }, { status: 504 }), null],
+    ])(
+      'X1 "Gửi" again after no answer, %s: one file, named the same',
+      async (_how, second, said) => {
+        await openSend();
+        const { bodies, countUploads } = await sendEvidenceTwice(
+          ['post', '/accounting-periods/:id/reopen'],
+          second,
+        );
+
+        expect(bodies).toEqual([
+          { reason: 'Sửa sai sót', evidenceFileIds: ['f-1'] },
+          { reason: 'Sửa sai sót', evidenceFileIds: ['f-1'] },
+        ]);
+        expect(countUploads()).toBe(1);
+        if (said) expect(await screen.findByText(said)).toBeInTheDocument();
+      },
+    );
 
     it('R20 an empty reason sends nothing', async () => {
       const { dialog, bodies } = await openSend();

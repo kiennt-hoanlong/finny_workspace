@@ -22,6 +22,7 @@ import { CashFlowLineWriteService } from './cash-flow-line-write.service';
 import { CashFlowLinesController } from './cash-flow-lines.controller';
 import { CatalogueUsageService } from './catalogue-usage.service';
 import { DocumentSequenceLockService } from './document-sequence-lock.service';
+import { EmployeePostingNameService } from './employee-posting-name.service';
 import { GeneralJournalController } from './general-journal.controller';
 import { GeneralJournalService } from './general-journal.service';
 import { JournalAccessService } from './journal-access.service';
@@ -108,6 +109,7 @@ import { PostingSuggestionsService } from './posting-suggestions.service';
     PayrollImportsController,
   ],
   providers: [
+    EmployeePostingNameService,
     LedgerWriteService,
     LedgerCatalogService,
     LedgerBalanceService,

@@ -4,6 +4,7 @@ import {
   EAuditAction,
   EAuditModule,
   EAuditObjectType,
+  EAuditSource,
   EDocumentNumberSource,
   EJournalBlockerCode,
   EJournalEntryStatus,
@@ -14,7 +15,10 @@ import {
   IPayrollImport,
 } from '@finny/shared';
 import { CompanyRole, Prisma } from '@prisma/client';
+import { composeSystemAuditContext } from '../src/common/decorators/audit-context.decorator';
 import { toDateColumn } from '../src/database/date-column';
+import { AuditLogService } from '../src/modules/audit-log/audit-log.service';
+import { composeEmployeeEntry } from '../src/modules/employees/employee-store';
 import { BalanceComparisonService } from '../src/modules/journal/balance-comparison.service';
 import { FileStorageService } from '../src/storage/file-storage.service';
 import { createCompany, grantRole } from './support/actors';
@@ -765,6 +769,61 @@ describe('Payroll imports (e2e)', () => {
       expect((await entryDetail(await firstEntryId(payrollImport.id))).documentNumber).toBe(
         'PKT-2025-00004',
       );
+    });
+
+    it('names each person as on the day the import was posted, in its list, on the entry and in what a cancellation keeps (US-06 E56)', async () => {
+      const record = await app.prisma.employee.findFirstOrThrow({ where: { code: NV012.code } });
+      const rename = async (from: string, to: string): Promise<void> => {
+        await app.prisma.$transaction(async (tx) => {
+          await tx.employee.update({ where: { id: record.id }, data: { fullName: to } });
+          await app.get(AuditLogService).record(
+            tx,
+            composeSystemAuditContext(EAuditSource.Setup),
+            composeEmployeeEntry(EAuditAction.Update, record.id, record.companyId, {
+              before: { fullName: from },
+              after: { fullName: to },
+            }),
+          );
+        });
+      };
+      const nameInList = async (): Promise<string | undefined> =>
+        (await entriesOf(draft.id))[0]?.employee?.name;
+      await rename(record.fullName, 'Tên lúc ghi');
+      const draft = await importRows();
+      await postImport(draft);
+      await rename('Tên lúc ghi', 'Tên về sau');
+
+      expect(await nameInList()).toBe('Tên lúc ghi');
+      const entryId = await firstEntryId(draft.id);
+      const lines = await app.prisma.journalEntryLine.findMany({
+        where: { journalEntryId: entryId, employeeId: record.id },
+        select: { id: true, employeeNameLogSeq: true },
+      });
+      const latest = await app.prisma.auditLog.findFirstOrThrow({
+        where: { objectId: record.id },
+        orderBy: { seq: 'desc' },
+      });
+      // Each line in turn as one an amendment adds after the new name: the list keeps the first.
+      expect(lines.length).toBeGreaterThan(1);
+      for (const { id, employeeNameLogSeq } of lines) {
+        const mark = (seq: number | null) =>
+          app.prisma.journalEntryLine.update({ where: { id }, data: { employeeNameLogSeq: seq } });
+        await mark(latest.seq);
+        expect(await nameInList()).toBe('Tên lúc ghi');
+        await mark(employeeNameLogSeq);
+      }
+      const named = (await entryDetail(entryId)).lines.flatMap(({ employee }) => employee ?? []);
+      expect(new Set(named.map(({ name }) => name))).toEqual(new Set(['Tên lúc ghi']));
+      expect((await api.cancel(draft.id, { version: 1, reason })).status).toBe(200);
+      const revision = await app.prisma.journalEntryRevision.findFirstOrThrow({
+        where: { journalEntryId: entryId },
+      });
+      expect(JSON.stringify(revision.before)).toContain('Tên lúc ghi');
+      expect(JSON.stringify(revision.before)).not.toContain('Tên về sau');
+      expect(await nameInList()).toBe('Tên lúc ghi');
+      // A draft of the next import goes by today's name.
+      const next = await importRows();
+      expect((await entriesOf(next.id))[0]?.employee?.name).toBe('Tên về sau');
     });
 
     it('passes over an entry reversed meanwhile', async () => {

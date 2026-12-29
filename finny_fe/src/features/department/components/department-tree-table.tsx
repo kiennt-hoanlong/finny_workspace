@@ -1,6 +1,7 @@
 import { useTranslation } from 'react-i18next';
 
 import {
+  cn,
   DataGrid,
   formatVnNumber,
   GridBody,
@@ -23,6 +24,8 @@ interface IDepartmentTreeTableProps {
   selectedId: string | undefined;
   onSelect: (id: string) => void;
   closedIds: ReadonlySet<string>;
+  /** Parents shown only to place the rows found: in pale letters, their status without a label. */
+  dimmedIds: ReadonlySet<string>;
   /** Opens or closes a branch. */
   onToggle: (id: string) => void;
 }
@@ -39,6 +42,7 @@ export const DepartmentTreeTable = ({
   selectedId,
   onSelect,
   closedIds,
+  dimmedIds,
   onToggle,
 }: IDepartmentTreeTableProps) => {
   const { t } = useTranslation('department');
@@ -63,7 +67,7 @@ export const DepartmentTreeTable = ({
         {getVisibleTreeLines(rows, closedIds).map(({ row, kind }) => (
           <GridRow
             key={row.id}
-            className={styles.row}
+            className={cn(styles.row, dimmedIds.has(row.id) && styles.dimmedRow)}
             isSelected={row.id === selectedId}
             onClick={() => onSelect(row.id)}
             onKeyDown={(event) => handleKeyDown(event, row.id)}
@@ -81,7 +85,11 @@ export const DepartmentTreeTable = ({
             <GridCell>{row.head?.name}</GridCell>
             <GridCell type="number">{formatVnNumber(row.activeEmployeeCount, 0)}</GridCell>
             <GridCell type="status">
-              <DepartmentStatusBadge status={row.status} />
+              {dimmedIds.has(row.id) ? (
+                t(`status.${row.status}`)
+              ) : (
+                <DepartmentStatusBadge status={row.status} />
+              )}
             </GridCell>
           </GridRow>
         ))}

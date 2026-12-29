@@ -54,6 +54,13 @@ export const updateDepartment = async ({
     body: JSON.stringify(input),
   });
 
+/** Step 5, before the question: refused by 5a and 5c, changes nothing. */
+export const checkDepartmentDeactivation = async (id: string): Promise<void> =>
+  apiClient(`${departmentPath(id)}/deactivate/checks`, emptyResponseSchema, {
+    method: 'POST',
+    body: '{}',
+  });
+
 export const deactivateDepartment = async (id: string): Promise<IDepartment> =>
   apiClient(`${departmentPath(id)}/deactivate`, departmentSchema, { method: 'POST', body: '{}' });
 

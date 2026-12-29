@@ -28,6 +28,7 @@ import { ITestApp, startApp } from './support/app';
 import { resetDatabase } from './support/database';
 import { BLANK_PDF } from './support/documents';
 import { companyDetailSchema, fieldsRejectedSchema, mentionsSchema } from './support/schemas';
+import { versionOf } from './support/versions';
 
 const IP = '203.0.113.140';
 const OTHER_IP = '203.0.113.141';
@@ -105,6 +106,25 @@ describe('FIN-02 UC 4.16 and FIN-21 UC 4.9: cash sources and the CEO', () => {
       ...session,
       ip: IP,
       body: { ...bankDraft(rest), reason: 'Mở tài khoản mới' },
+    });
+  /** Each write on a source is made on it as it is now. */
+  const versionNow = (id: string) => versionOf(app, 'cashSource', id);
+  const patch = async (id: string, body: object): Promise<IReply> =>
+    app.api.patch(`/cash-sources/${id}`, {
+      ...ktt,
+      ip: IP,
+      body: { ...body, expectedUpdatedAt: await versionNow(id) },
+    });
+  const request = async (
+    session: ISession,
+    id: string,
+    action: 'custodian' | 'deactivate' | 'reactivate',
+    body: object,
+  ): Promise<IReply> =>
+    app.api.post(`/cash-sources/${id}/${action}`, {
+      ...session,
+      ip: IP,
+      body: { ...body, expectedUpdatedAt: await versionNow(id) },
     });
   const check = (rest: object): Promise<IReply> =>
     app.api.post('/cash-sources/check', { ...ktt, ip: IP, body: bankDraft(rest) });
@@ -682,12 +702,7 @@ describe('FIN-02 UC 4.16 and FIN-21 UC 4.9: cash sources and the CEO', () => {
   describe('a confirmed source', () => {
     it('H20 R40 R43b an edit saves at once and tells the CEO; locked fields and the code are refused', async () => {
       const source = await confirmed();
-      const edit = (rest: object) =>
-        app.api.patch(`/cash-sources/${source.id}`, {
-          ...ktt,
-          ip: IP,
-          body: editDraft(rest),
-        });
+      const edit = (rest: object) => patch(source.id, editDraft(rest));
 
       expect((await edit({ name: 'VCB Hoàn Long', code: undefined })).status).toBe(200);
       expect(await notices('CONTROL_CASH_SOURCE_CHANGED')).toHaveLength(1);
@@ -700,11 +715,10 @@ describe('FIN-02 UC 4.16 and FIN-21 UC 4.9: cash sources and the CEO', () => {
     it('E107 the bank of an e-wallet stays while its name changes', async () => {
       const wallet = { kind: 'E_WALLET', name: 'Ví thu tiền' };
       const source = await confirmed(wallet);
-      const reply = await app.api.patch(`/cash-sources/${source.id}`, {
-        ...ktt,
-        ip: IP,
-        body: editDraft({ ...wallet, name: 'Ví mới', code: undefined }),
-      });
+      const reply = await patch(
+        source.id,
+        editDraft({ ...wallet, name: 'Ví mới', code: undefined }),
+      );
 
       expect(reply.status).toBe(200);
       expect(
@@ -714,11 +728,7 @@ describe('FIN-02 UC 4.16 and FIN-21 UC 4.9: cash sources and the CEO', () => {
 
     it('R117 an edit to a negative amount is refused under its field', async () => {
       const source = await confirmed();
-      const reply = await app.api.patch(`/cash-sources/${source.id}`, {
-        ...ktt,
-        ip: IP,
-        body: editDraft({ maxCashBalance: -1, code: undefined }),
-      });
+      const reply = await patch(source.id, editDraft({ maxCashBalance: -1, code: undefined }));
 
       expect(fieldsRejectedSchema.parse(reply.body).fieldErrors).toEqual([
         { field: 'maxCashBalance', code: EApiErrorCode.CashSourceAmountNegative, mentions: [] },
@@ -729,40 +739,23 @@ describe('FIN-02 UC 4.16 and FIN-21 UC 4.9: cash sources and the CEO', () => {
       const kt = await registerAt(app, group.hoanLong, [CompanyRole.ACCOUNTANT]);
       const source = await confirmed();
       const custodian = (userId: string) =>
-        app.api.post(`/cash-sources/${source.id}/custodian`, {
-          ...ktt,
-          ip: IP,
-          body: { custodianUserId: userId, reason: 'Bàn giao' },
-        });
+        request(ktt, source.id, 'custodian', { custodianUserId: userId, reason: 'Bàn giao' });
 
       expect((await custodian(kt.user.id)).status).toBe(200);
-      expect(
-        (
-          await app.api.patch(`/cash-sources/${source.id}`, {
-            ...ktt,
-            ip: IP,
-            body: editDraft({ name: 'Mới', code: undefined }),
-          })
-        ).code,
-      ).toBe(EApiErrorCode.ApprovalTargetLocked);
-      await approve(tgd, (await pendingRequest(source.id)).id);
-      await app.api.post(`/cash-sources/${source.id}/deactivate`, {
-        ...ktt,
-        ip: IP,
-        body: { reason: 'Đóng tài khoản' },
-      });
-      expect(
-        (
-          await app.api.patch(`/cash-sources/${source.id}`, {
-            ...ktt,
-            ip: IP,
-            body: editDraft({ name: 'Mới', code: undefined }),
-          })
-        ).status,
-      ).toBe(200);
-      expect((await app.api.delete(`/cash-sources/${source.id}`, { ...ktt, ip: IP })).code).toBe(
+      expect((await patch(source.id, editDraft({ name: 'Mới', code: undefined }))).code).toBe(
         EApiErrorCode.ApprovalTargetLocked,
       );
+      await approve(tgd, (await pendingRequest(source.id)).id);
+      await request(ktt, source.id, 'deactivate', { reason: 'Đóng tài khoản' });
+      expect((await patch(source.id, editDraft({ name: 'Mới', code: undefined }))).status).toBe(
+        200,
+      );
+      const version = encodeURIComponent(await versionNow(source.id));
+      const removal = await app.api.delete(
+        `/cash-sources/${source.id}?expectedUpdatedAt=${version}`,
+        { ...ktt, ip: IP },
+      );
+      expect(removal.code).toBe(EApiErrorCode.ApprovalTargetLocked);
     });
 
     /**
@@ -779,10 +772,9 @@ describe('FIN-02 UC 4.16 and FIN-21 UC 4.9: cash sources and the CEO', () => {
 
       const post = (caller: ISession, path: string, body: object = {}) =>
         app.api.post(path, { ...caller, ip: IP, body });
-      const stop = (id: string) =>
-        post(kt, `/cash-sources/${id}/deactivate`, { reason: 'Đóng quỹ' });
+      const stop = (id: string) => request(kt, id, 'deactivate', { reason: 'Đóng quỹ' });
       const changeCustodian = (id: string) =>
-        post(ktt, `/cash-sources/${id}/custodian`, {
+        request(ktt, id, 'custodian', {
           custodianUserId: newCustodianId,
           reason: 'Bàn giao',
         });
@@ -877,7 +869,7 @@ describe('FIN-02 UC 4.16 and FIN-21 UC 4.9: cash sources and the CEO', () => {
 
       it('E99 a source used again takes a new custodian change; the old one stays expired', async () => {
         await approve(tgd, stopId);
-        await post(kt, `/cash-sources/${sourceId}/reactivate`, { reason: 'Dùng lại quỹ' });
+        await request(kt, sourceId, 'reactivate', { reason: 'Dùng lại quỹ' });
         await approve(tgd, (await pendingRequest(sourceId)).id);
 
         expect((await changeCustodian(sourceId)).status).toBe(200);
@@ -969,10 +961,9 @@ describe('FIN-02 UC 4.16 and FIN-21 UC 4.9: cash sources and the CEO', () => {
     it('R41b R42 the same custodian, or an inactive source, cannot change custodian', async () => {
       const source = await confirmed();
       const custodian = () =>
-        app.api.post(`/cash-sources/${source.id}/custodian`, {
-          ...ktt,
-          ip: IP,
-          body: { custodianUserId: group.people.chiefAccountant.id, reason: 'x' },
+        request(ktt, source.id, 'custodian', {
+          custodianUserId: group.people.chiefAccountant.id,
+          reason: 'x',
         });
 
       expect((await custodian()).code).toBe(EApiErrorCode.CashSourceSameCustodian);
@@ -991,11 +982,7 @@ describe('FIN-02 UC 4.16 and FIN-21 UC 4.9: cash sources and the CEO', () => {
       });
       await app.prisma.currency.update({ where: { code: 'USD' }, data: { status: 'INACTIVE' } });
 
-      const reply = await app.api.post(`/cash-sources/${source.id}/reactivate`, {
-        ...ktt,
-        ip: IP,
-        body: { reason: 'x' },
-      });
+      const reply = await request(ktt, source.id, 'reactivate', { reason: 'x' });
 
       expect(reply.code).toBe(EApiErrorCode.CashSourceReactivateCurrencyInactive);
       expect(await app.prisma.approvalRequest.count({ where: { status: 'PENDING' } })).toBe(0);
@@ -1016,11 +1003,7 @@ describe('FIN-02 UC 4.16 and FIN-21 UC 4.9: cash sources and the CEO', () => {
       const list = z
         .array(sourceSchema)
         .parse((await app.api.get('/cash-sources?status=INACTIVE', { token: ktt.token })).data);
-      const reply = await app.api.post(`/cash-sources/${stopped.id}/reactivate`, {
-        ...ktt,
-        ip: IP,
-        body: { reason: 'Dùng lại' },
-      });
+      const reply = await request(ktt, stopped.id, 'reactivate', { reason: 'Dùng lại' });
 
       expect(list.map(({ code, isAccountUsable }) => [code, isAccountUsable])).toEqual([
         ['TCB-HL', false],

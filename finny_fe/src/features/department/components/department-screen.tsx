@@ -7,9 +7,11 @@ import { isApiError, useTreeFolds } from '@/lib';
 import { Card, cn } from '@mindra-ui';
 
 import { useDepartmentTreeQuery, useSelectedDepartment } from '../hooks';
+import { useFilteredDepartments } from '../use-department-filter';
 import { CreateDepartmentDialog } from './create-department-dialog';
 import { DepartmentActions } from './department-actions';
 import { DepartmentEmptyState } from './department-empty-state';
+import { DepartmentFilters } from './department-filters';
 import { DepartmentTreeTable } from './department-tree-table';
 import styles from './department.module.css';
 
@@ -20,13 +22,15 @@ import type { IDepartmentScreenProps } from '../types';
 /** The title, the buttons and the tree, once the tree is here. */
 const DepartmentTreeView = ({ tree }: { tree: IDepartmentTree }) => {
   const { t } = useTranslation('department');
-  const company = useSessionQuery().data?.activeCompany;
-  const { selected, select } = useSelectedDepartment(tree.rows);
-  const folds = useTreeFolds(tree.rows);
+  const activeCompany = useSessionQuery().data?.activeCompany;
+  const company = activeCompany ? getCompanyShortName(activeCompany) : '';
+  const found = useFilteredDepartments(tree.rows);
+  const { selected, select } = useSelectedDepartment(found.rows);
+  const folds = useTreeFolds(found.rows, found.filterKey);
   const [isCreating, setIsCreating] = useState(false);
   const openCreate = (): void => setIsCreating(true);
   const isEmpty = tree.rows.length === 0;
-  const intro = t('page.subtitle', { company: company ? getCompanyShortName(company) : '' });
+  const intro = t('page.subtitle', { company });
   // The sentence about the row buttons needs rows to select (Figma 824:15104).
   const subtitle = isEmpty ? intro : `${intro} ${t('page.subtitleActions')}`;
 
@@ -46,9 +50,13 @@ const DepartmentTreeView = ({ tree }: { tree: IDepartmentTree }) => {
       {tree.canCreate ? null : (
         <p className={cn(styles.subtitle, 'mindra-text-xs-regular')}>{t('page.viewOnly')}</p>
       )}
+      {isEmpty ? null : <DepartmentFilters />}
       <Card className={styles.tableCard}>
         {isEmpty ? (
-          <DepartmentEmptyState onCreate={tree.canCreate ? openCreate : undefined} />
+          <DepartmentEmptyState
+            company={company}
+            onCreate={tree.canCreate ? openCreate : undefined}
+          />
         ) : (
           <>
             <header className={styles.cardHeader}>
@@ -56,17 +64,24 @@ const DepartmentTreeView = ({ tree }: { tree: IDepartmentTree }) => {
                 {t('page.title')}
               </h2>
               <span className={cn(styles.subtitle, 'mindra-text-xs-regular')}>
-                {t('page.count', { count: tree.rows.length })}
+                {t('page.count', { count: found.matchCount })}
               </span>
             </header>
             <div className={styles.tableScroll}>
-              <DepartmentTreeTable
-                closedIds={folds.closedIds}
-                onSelect={select}
-                onToggle={folds.toggle}
-                rows={tree.rows}
-                selectedId={selected?.id}
-              />
+              {found.matchCount > 0 ? (
+                <DepartmentTreeTable
+                  closedIds={folds.closedIds}
+                  dimmedIds={found.dimmedIds}
+                  onSelect={select}
+                  onToggle={folds.toggle}
+                  rows={found.rows}
+                  selectedId={selected?.id}
+                />
+              ) : (
+                <p className={cn(styles.noMatch, 'mindra-text-sm-regular')}>
+                  {t('filter.noMatch')}
+                </p>
+              )}
             </div>
           </>
         )}

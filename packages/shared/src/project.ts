@@ -114,8 +114,18 @@ export interface ISaveProjectInput {
   endDate: string | null;
 }
 
+export interface IUpdateProjectInput extends ISaveProjectInput {
+  /** The `updatedAt` the form read: another save in between refuses this one. */
+  expectedUpdatedAt: string;
+}
+
 export interface ISaveProjectSubItemInput {
   code: string;
   name: string;
   costTypeId: string;
+}
+
+export interface IUpdateProjectSubItemInput extends ISaveProjectSubItemInput {
+  /** The `updatedAt` the form read: another save in between refuses this one. */
+  expectedUpdatedAt: string;
 }

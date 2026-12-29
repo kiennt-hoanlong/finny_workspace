@@ -10,6 +10,7 @@ import { NotificationsModule } from '../notifications/notifications.module';
 import { CashSourceApprovalsService } from './cash-source-approvals.service';
 import { CashSourceBalanceService } from './cash-source-balance.service';
 import { CashSourceReadsService } from './cash-source-reads.service';
+import { CashSourceVersionsService } from './cash-source-versions.service';
 import { CashSourceWritesService } from './cash-source-writes.service';
 import { CashSourcesController } from './cash-sources.controller';
 
@@ -28,6 +29,7 @@ import { CashSourcesController } from './cash-sources.controller';
   controllers: [CashSourcesController],
   providers: [
     CashSourceReadsService,
+    CashSourceVersionsService,
     CashSourceBalanceService,
     CashSourceWritesService,
     CashSourceApprovalsService,

@@ -67,6 +67,8 @@ export interface IDefaultAccount {
   side: EEntrySide;
   account: { id: string; code: string; name: string };
   status: ECatalogStatus;
+  /** The version an edit or an action on it is made on (`expectedUpdatedAt`). */
+  updatedAt: string;
 }
 
 /**
@@ -80,4 +82,9 @@ export interface IDefaultAccountInput {
   lineRole: EEntryLineRole | null;
   side: EEntrySide | null;
   accountId: string | null;
+}
+
+export interface IUpdateDefaultAccountInput extends IDefaultAccountInput {
+  /** `updatedAt` as the form read it: a newer one is refused (FIN-01 mục 6 dòng 7). */
+  expectedUpdatedAt: string;
 }

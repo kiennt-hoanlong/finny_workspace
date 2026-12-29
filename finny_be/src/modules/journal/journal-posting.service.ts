@@ -21,6 +21,7 @@ import { IAuthUser } from '../../common/interfaces/auth-user.interface';
 import { fromDateColumn } from '../../database/date-column';
 import { workingCompanyOf } from '../accounts/account-reads.service';
 import { IAuditEntry } from '../audit-log/audit-log.service';
+import { EmployeePostingNameService } from './employee-posting-name.service';
 import { findMissingAttachmentReasons } from './journal-attachment.rules';
 import { JournalCashFlowService } from './journal-cash-flow.service';
 import { CHECKSUM_VERSION, computeEntryChecksum } from './journal-entry-checksum.rules';
@@ -103,6 +104,7 @@ export class JournalPostingService {
     private readonly read: JournalEntryReadService,
     private readonly suggestionStats: PostingSuggestionStatsService,
     private readonly reversalNotice: JournalReversalNoticeService,
+    private readonly postingNames: EmployeePostingNameService,
   ) {}
 
   /** Route 2.1: posts a saved draft, then answers it as its author now reads it. */
@@ -508,22 +510,31 @@ export class JournalPostingService {
     };
   }
 
-  /** QT-05, QT-13: the code of the partner and whether the cost is deductible, at posting. */
+  /**
+   * QT-05, QT-13, FIN-01 QT-21 l: the code of the partner, whether the cost is deductible and the
+   * name of the employee, at posting.
+   */
   private async keepPostingValues(
     tx: TTx,
     entry: TSavedEntry,
     references: ILineReferences,
   ): Promise<void> {
+    const nameChanges = await this.postingNames.findLastChanges(
+      tx,
+      entry.lines.map(({ employeeId }) => employeeId),
+    );
     for (const line of entry.lines) {
+      const nameLogSeq = line.employeeId === null ? undefined : nameChanges.get(line.employeeId);
       const partner = line.partnerId === null ? undefined : references.partners.get(line.partnerId);
       const item =
         line.expenseItemId === null ? undefined : references.expenseItems.get(line.expenseItemId);
-      if (partner === undefined && item === undefined) continue;
+      if (partner === undefined && item === undefined && nameLogSeq === undefined) continue;
       await tx.journalEntryLine.update({
         where: { id: line.id },
         data: {
           partnerCodeAtPosting: partner?.code ?? null,
           deductibleAtPosting: item?.isDeductible ?? null,
+          employeeNameLogSeq: nameLogSeq ?? null,
         },
       });
     }

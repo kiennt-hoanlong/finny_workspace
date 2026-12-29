@@ -75,7 +75,7 @@ export const RegulationFormDialog = ({
     resolver: zodResolver(regulationFormSchema),
     defaultValues: valuesOf(regulation),
   });
-  const save = useSaveRegulationMutation(regulation?.id ?? null, onSaved);
+  const save = useSaveRegulationMutation(regulation, onSaved);
   const isLocked = regulation?.isReferenced === true;
   // What the last "Lưu" sent, so a refusal under a field goes once that field changes.
   const [sentValues, setSentValues] = useState<TRegulationFormValues | null>(null);

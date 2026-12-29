@@ -52,8 +52,10 @@ const DeleteRuleQuestion = ({ type, rule, company, onClose, onDone }: IDeleteRul
       errorText={remove.error ? errorText(remove.error) : null}
       isPending={remove.isPending}
       onCancel={onClose}
-      onConfirm={() => remove.mutate({ typeId: type.id, ruleId: rule.id })}
       question={t('rule.deleteQuestion', { company, type: type.name })}
+      onConfirm={() =>
+        remove.mutate({ typeId: type.id, ruleId: rule.id, expectedUpdatedAt: rule.updatedAt })
+      }
     />
   );
 };

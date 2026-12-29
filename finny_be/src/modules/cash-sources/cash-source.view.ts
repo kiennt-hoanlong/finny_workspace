@@ -25,6 +25,7 @@ export const CASH_SOURCE_SELECT = {
   confirmationFile: { select: { id: true, fileName: true, sizeBytes: true } },
   status: true,
   createdAt: true,
+  updatedAt: true,
 } satisfies Prisma.CashSourceSelect;
 
 export type TCashSourceRow = Prisma.CashSourceGetPayload<{ select: typeof CASH_SOURCE_SELECT }>;
@@ -75,5 +76,6 @@ export const toCashSourceView = (
     isConfirmed: row.status !== CashSourceStatus.PENDING,
     isAccountUsable: context.postableAccountIds.has(row.accountId),
     isCurrencyActive: row.currency.status === CatalogStatus.ACTIVE,
+    updatedAt: row.updatedAt.toISOString(),
   };
 };

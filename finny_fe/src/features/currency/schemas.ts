@@ -12,6 +12,7 @@ export const currencySchema = z.object({
   isBase: z.boolean(),
   status: z.enum(ECatalogStatus),
   isUsed: z.boolean(),
+  updatedAt: z.string(),
 }) satisfies z.ZodType<ICurrency>;
 
 export const currencyListSchema = z.array(currencySchema);

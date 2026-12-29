@@ -43,4 +43,10 @@ None — ready for /plan
    Why it matters: QC đối chiếu theo Figma sẽ thấy thiếu nút và hộp hỏi.
    Best guess: làm theo đặc tả, không có nút xuất, Dùng lại làm ngay (giống câu trả lời issue #42).
 
-Last synced: 2026-12-22
+Hỏi BA (không chờ trả lời):
+
+1. **(non-blocking) Tên bản ghi trong câu MSG-CHUNG-02, 03, 10 của FIN-01 mục 7: "Dự án <mã>" và "Hạng mục <mã>" có đúng không?**
+   Why it matters: đặc tả chỉ có mẫu chung, chưa cho tên của dự án và hạng mục con; màn Hạng mục chi phí cũng gọi bản ghi của mình là hạng mục.
+   Best guess: dùng "Dự án DA-01", "Hạng mục HM-01"; giữa câu thì viết thường ("Bạn vừa đổi dự án DA-01…"). Đổi ở nhóm `recordName` của `common.json`.
+
+Last synced: 2026-12-29

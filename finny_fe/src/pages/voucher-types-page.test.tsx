@@ -1,5 +1,5 @@
 import { EApiErrorCode, EAuditModule, ECatalogStatus, EPermissionAction } from '@finny/shared';
-import { screen, waitFor, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 
@@ -52,13 +52,13 @@ const renderTypes = (
       return HttpResponse.json(db.rows);
     }),
   );
-  const { router } = renderFin02App({
+  const { router, queryClient } = renderFin02App({
     routes,
     route: ROUTE,
     actions: options.actions ?? [View, Create, Update, Delete],
     company: { ...hoanLongFixture, isActive: options.isCompanyActive ?? true },
   });
-  return { db, router };
+  return { db, router, queryClient };
 };
 
 const rowOf = async (code: string) => screen.findByRole('row', { name: new RegExp(`^${code} `) });
@@ -271,7 +271,42 @@ describe('Danh mục › Loại chứng từ (FIN-02 UC 4.10, the list)', () => 
     ).toBeInTheDocument();
   });
 
-  it('E12 says the new status when another tab stopped the type first', async () => {
+  it.each([
+    ['R63', 'Ngừng dùng', 'post', '/deactivate'],
+    ['R64', 'Xóa', 'delete', ''],
+  ] as const)(
+    '%s "%s" sends the version its dialog was opened on, though the list was read again',
+    async (_id, action, method, suffix) => {
+      const { db, queryClient } = renderTypes([PC, PT]);
+      const newer = '2027-01-05T03:05:00.000Z';
+      const versions: unknown[] = [];
+      server.use(
+        http[method](`*/api/backend/voucher-types/vt-pt${suffix}`, async ({ request }) => {
+          versions.push(
+            method === 'delete'
+              ? { expectedUpdatedAt: new URL(request.url).searchParams.get('expectedUpdatedAt') }
+              : await request.json(),
+          );
+          return refuse(EApiErrorCode.RecordChangedByYou, ['VOUCHER_TYPE', 'PT', '', newer]);
+        }),
+      );
+      await userEvent.click(within(await rowOf('PT')).getByRole('button', { name: action }));
+      const dialog = await screen.findByRole('dialog');
+      db.rows = [PC, { ...PT, name: 'Tên từ thẻ khác', updatedAt: newer }];
+      await act(async () => queryClient.invalidateQueries());
+      await screen.findByText('Tên từ thẻ khác');
+      await userEvent.click(within(dialog).getByRole('button', { name: action }));
+
+      expect(
+        await within(dialog).findByText(
+          'Bạn vừa đổi loại chứng từ PT ở thẻ trình duyệt khác lúc 10:05 05/01/2027. Hãy tải lại trang để xem bản mới nhất',
+        ),
+      ).toBeInTheDocument();
+      expect(versions).toEqual([{ expectedUpdatedAt: PT.updatedAt }]);
+    },
+  );
+
+  it('E12, R66 says someone else has just done it when the type was stopped first', async () => {
     renderTypes([PT]);
     server.use(
       http.post('*/api/backend/voucher-types/vt-pt/deactivate', () =>
@@ -283,9 +318,7 @@ describe('Danh mục › Loại chứng từ (FIN-02 UC 4.10, the list)', () => 
     await userEvent.click(within(dialog).getByRole('button', { name: 'Ngừng dùng' }));
 
     expect(
-      await within(dialog).findByText(
-        'Loại chứng từ PT đã ngừng dùng. Hãy tải lại trang để xem trạng thái mới',
-      ),
+      await within(dialog).findByText('Việc này vừa được người khác làm. Hãy tải lại trang'),
     ).toBeInTheDocument();
   });
 });
