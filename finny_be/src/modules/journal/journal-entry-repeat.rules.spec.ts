@@ -214,8 +214,8 @@ describe('isSameReversal', () => {
 
 describe('findSplitResets (QT-79)', () => {
   const lines = [
-    { id: 'l-331', lineNo: 1 },
-    { id: 'l-112', lineNo: 2 },
+    { id: 'l-331', lineNo: 1, pairNo: null },
+    { id: 'l-112', lineNo: 2, pairNo: null },
   ];
   /** The parts of one group of the line on 112. */
   const parts = (groupNo: number, contraAccountText: string, ...amounts: number[]) =>
@@ -231,7 +231,7 @@ describe('findSplitResets (QT-79)', () => {
   it('says once each split put back together, on the line as it is numbered now', () => {
     const after = {
       lines: [
-        { id: 'l-new', lineNo: 1 },
+        { id: 'l-new', lineNo: 1, pairNo: null },
         ...lines.map((line) => ({ ...line, lineNo: line.lineNo + 1 })),
       ],
       cashFlowLines: parts(1, '331', 25_000_000).map((line) => ({ ...line, lineNo: 3 })),
@@ -250,6 +250,35 @@ describe('findSplitResets (QT-79)', () => {
 
   it('says nothing of a line that moves no cash any more: there is nothing to split again', () => {
     expect(findSplitResets(split, { lines, cashFlowLines: [] })).toEqual([]);
+  });
+
+  it('says it on the other line of a pair turned around, where the cash is now', () => {
+    const [debit, credit] = lines.map((line) => ({ ...line, pairNo: 1 }));
+    const other = [
+      { id: 'l-642', lineNo: 3, pairNo: 2 },
+      { id: 'l-111', lineNo: 4, pairNo: 2 },
+    ];
+    if (debit === undefined || credit === undefined) throw new Error('No pair');
+    const pairs = [debit, credit, ...other];
+    const cashOn = (...lineNos: number[]) =>
+      lineNos.map((lineNo) => ({
+        lineNo,
+        groupNo: 1,
+        partNo: 1,
+        amount: 20_000_000,
+        contraAccountText: '331',
+      }));
+    const before = { lines: pairs, cashFlowLines: [...split.cashFlowLines, ...cashOn(4)] };
+    const reset = { code: EJournalNoticeCode.CashFlowSplitReset };
+
+    expect(findSplitResets(before, { lines: pairs, cashFlowLines: cashOn(1, 4) })).toEqual([
+      { ...reset, lineNo: 1 },
+    ]);
+    // No cash is left in the pair: what the one below it moves now says nothing of the split.
+    expect(findSplitResets(before, { lines: pairs, cashFlowLines: cashOn(3, 4) })).toEqual([]);
+    // A move between two cash accounts had cash lines on both sides: the other one is no news.
+    const move = { lines: pairs, cashFlowLines: [...split.cashFlowLines, ...cashOn(1)] };
+    expect(findSplitResets(move, { lines: pairs, cashFlowLines: cashOn(1) })).toEqual([]);
   });
 
   it('knows a split by what it is made of, whatever number its group has now', () => {

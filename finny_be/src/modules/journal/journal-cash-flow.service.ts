@@ -15,7 +15,12 @@ import {
 } from '../cash-flow-mappings/cash-flow-mapping.rules';
 import { ReportLineLookupService } from '../report-lines/report-line-lookup.service';
 import { hasExchangeDifference, placeExchangeDifferences } from './cash-flow-exchange.rules';
-import { findKeptGroups, isSplitGroup } from './cash-flow-kept-groups.rules';
+import {
+  findKeptGroups,
+  IEntryLine,
+  isSplitGroup,
+  renumberGroups,
+} from './cash-flow-kept-groups.rules';
 import {
   cashFlowGroupKey,
   ICashFlowLineGroup,
@@ -77,6 +82,12 @@ export interface ICashFlowMapping {
   isReversal: boolean;
 }
 
+/** The cash lines of an entry before an amendment, with the lines they were made of. */
+export interface ICashFlowBefore {
+  groups: readonly ICashFlowLineGroup[];
+  lines: readonly IEntryLine[];
+}
+
 /** How a rebuild reads the mapping and treats the indicators chosen by hand. */
 export interface ICashFlowRebuild extends ICashFlowMapping {
   /** A draft saved: the choices the form sends, made now by the caller. */
@@ -87,10 +98,10 @@ export interface ICashFlowRebuild extends ICashFlowMapping {
    */
   keepSavedChoices: boolean;
   /**
-   * An amendment: the groups as they were before the lines changed, since their cash accounts change
-   * with the lines. Left out, they are read as they are.
+   * An amendment: the groups and the lines as they were before it, since the lines have changed and
+   * the cash accounts of the groups with them. Left out, both are read as they are.
    */
-  before?: readonly ICashFlowLineGroup[];
+  before?: ICashFlowBefore;
   actorId: string;
   at: Date;
 }
@@ -105,18 +116,6 @@ const reportedBy = (part: TCashFlowGroupLine): TReported => ({
   editedAt: part.editedAt,
   editReason: part.editReason,
 });
-
-/** The groups whose line is still there, on the same cash account, with the number it has now. */
-const renumberGroups = (
-  groups: readonly ICashFlowLineGroup[],
-  lines: readonly { id: string; lineNo: number; accountId: string }[],
-): ICashFlowLineGroup[] => {
-  const lineById = new Map(lines.map((line) => [line.id, line]));
-  return groups.flatMap((group) => {
-    const line = lineById.get(group.journalLineId);
-    return line?.accountId === group.cashAccountId ? [{ ...group, lineNo: line.lineNo }] : [];
-  });
-};
 
 /** What a group that is not split reports: chosen before, chosen now by the actor, or by nobody. */
 const composeReported = (
@@ -259,11 +258,17 @@ export class JournalCashFlowService {
       orderBy: { lineNo: 'asc' },
       select: CASH_FLOW_SOURCE_LINE_SELECT,
     });
-    const groupsBefore =
-      options.before ?? (await readCashFlowGroups(tx, { journalEntryId: entryId }));
+    const before: ICashFlowBefore = options.before ?? {
+      groups: await readCashFlowGroups(tx, { journalEntryId: entryId }),
+      lines,
+    };
     const parts = await this.classifyParts(tx, companyId, lines.map(toCashFlowSourceLine), options);
     const kept = options.keepSavedChoices
-      ? findKeptGroups(parts, renumberGroups(groupsBefore, lines), options.isReversal)
+      ? findKeptGroups(
+          parts,
+          renumberGroups(before.groups, before.lines, lines),
+          options.isReversal,
+        )
       : new Map<IClassifiedCashFlowPart, ICashFlowLineGroup>();
     const groups = applyCashFlowChoices(groupCashFlowParts(parts, kept), options.choices);
     const lineIdByNo = new Map(lines.map(({ id, lineNo }) => [lineNo, id]));
@@ -273,7 +278,7 @@ export class JournalCashFlowService {
     });
     // A line taken away took its cash lines with it.
     const lineIds = new Set(lines.map(({ id }) => id));
-    const saved = groupsBefore
+    const saved = before.groups
       .filter(({ journalLineId }) => lineIds.has(journalLineId))
       .flatMap((group) => group.parts);
     await this.write(tx, { companyId, journalEntryId: entryId }, saved, identifyRows(rows, saved));

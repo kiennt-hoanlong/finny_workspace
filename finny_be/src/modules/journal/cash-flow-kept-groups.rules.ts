@@ -2,56 +2,142 @@ import { ECashFlowIndicatorSource } from '@finny/shared';
 import { ICashFlowLineGroup } from './cash-flow-line-group';
 import { ICashFlowPart } from './journal-cash-flow.rules';
 
-/**
- * A group of cash lines as it was before its entry was saved again, `lineNo` being the number its
- * line has now.
- */
-type TEarlierGroup = Pick<
+/** A line of an entry: saved again, it keeps its id and nothing else for sure. */
+export interface IEntryLine {
+  id: string;
+  lineNo: number;
+  accountId: string;
+  partnerId: string | null;
+}
+
+/** A group of cash lines as it was before its entry was saved again, its lines numbered as now. */
+interface IEarlierGroup extends Pick<
   ICashFlowLineGroup,
   'key' | 'lineNo' | 'contraAccountIds' | 'contraPartnerId' | 'direction' | 'amount' | 'parts'
->;
+> {
+  /** The contra lines it stood for that are still in the entry, whatever they say now. */
+  contraLineNos: readonly number[];
+}
+
+/** What a cash line moves against one account for one partner, on however many contra lines. */
+interface IPayment<TPart extends ICashFlowPart> extends Pick<
+  ICashFlowPart,
+  'cashLineNo' | 'contraAccountId' | 'contraPartnerId'
+> {
+  parts: TPart[];
+}
+
+type TPayment = IPayment<ICashFlowPart>;
+
+/**
+ * The groups whose line is still there, on the same cash account, with the numbers the lines have
+ * now. A cash line has all it moves for one partner against one account in one group, so the account
+ * and the partner a contra line had tell which one stood for it. The `sources` of a group do not:
+ * those of a reversal have the numbers of its original.
+ */
+export const renumberGroups = (
+  groups: readonly ICashFlowLineGroup[],
+  linesBefore: readonly IEntryLine[],
+  lines: readonly IEntryLine[],
+): (ICashFlowLineGroup & IEarlierGroup)[] => {
+  const lineById = new Map(lines.map((line) => [line.id, line]));
+  return groups.flatMap((group) => {
+    const line = lineById.get(group.journalLineId);
+    if (line?.accountId !== group.cashAccountId) {
+      return [];
+    }
+    const contraLineNos = linesBefore
+      .filter(
+        ({ accountId, partnerId }) =>
+          group.contraAccountIds.includes(accountId) && partnerId === group.contraPartnerId,
+      )
+      .flatMap(({ id }) => lineById.get(id)?.lineNo ?? []);
+    return [{ ...group, lineNo: line.lineNo, contraLineNos }];
+  });
+};
 
 /** Whether an accountant split the group into parts (QT-79 c). */
 export const isSplitGroup = ({ parts }: Pick<ICashFlowLineGroup, 'parts'>): boolean =>
   parts.length > 1;
 
-const accountKeyOf = ({ key }: TEarlierGroup, { contraAccountId }: ICashFlowPart): string =>
-  `${key} ${contraAccountId}`;
+const isChosen = ({ parts }: IEarlierGroup): boolean =>
+  parts.some(({ source }) => source === ECashFlowIndicatorSource.Accountant);
+
+const toPayments = <TPart extends ICashFlowPart>(parts: readonly TPart[]): IPayment<TPart>[] => {
+  const payments = new Map<string, IPayment<TPart>>();
+  parts.forEach((part) => {
+    const { cashLineNo, contraAccountId, contraPartnerId } = part;
+    const key = [cashLineNo, contraAccountId, contraPartnerId ?? ''].join(' ');
+    const others = payments.get(key)?.parts ?? [];
+    payments.set(key, { cashLineNo, contraAccountId, contraPartnerId, parts: [...others, part] });
+  });
+  return [...payments.values()];
+};
+
+/** Whether the group had money of the cash line of the payment against its account. */
+const isAgainst = (group: IEarlierGroup, { cashLineNo, contraAccountId }: TPayment): boolean =>
+  group.lineNo === cashLineNo && group.contraAccountIds.includes(contraAccountId);
+
+const hasLineOf = (payment: TPayment, group: IEarlierGroup): boolean =>
+  isAgainst(group, payment) &&
+  payment.parts.some(({ contraLineNo }) => group.contraLineNos.includes(contraLineNo));
 
 /**
- * Which group of before each part goes on with: the one of its cash line against the same account
- * and partner. The partner of a contra line may have changed: such a part goes on with a group
- * nothing else stands for on that account.
+ * What tells that a payment goes on with a group of before, the surest first. A choice was made for
+ * the payment of a partner, so the same partner comes first. With another one now, the payment goes
+ * on with the group its own lines were in; when they were in several, with one an accountant chose
+ * for. New to its cash line, it stands for a payment that cash line has no more.
  */
-const traceParts = <TPart extends ICashFlowPart, TGroup extends TEarlierGroup>(
+const composeClues = (
+  payments: readonly TPayment[],
+  earlier: readonly IEarlierGroup[],
+): ((payment: TPayment, group: IEarlierGroup) => boolean)[] => {
+  const isNew = (payment: TPayment): boolean => !earlier.some((group) => hasLineOf(payment, group));
+  const isGone = (group: IEarlierGroup, contraAccountId: string): boolean =>
+    !payments.some(
+      (payment) => payment.contraAccountId === contraAccountId && hasLineOf(payment, group),
+    );
+  return [
+    (payment, group) => payment.contraPartnerId === group.contraPartnerId,
+    (payment, group) => isChosen(group) && hasLineOf(payment, group),
+    hasLineOf,
+    (payment, group) => isNew(payment) && isGone(group, payment.contraAccountId),
+  ];
+};
+
+/**
+ * Which group of before each part goes on with, by the surest of the clues. Against one account a
+ * group goes on as one payment: what was chosen for it reaches no other.
+ */
+const traceParts = <TPart extends ICashFlowPart, TGroup extends IEarlierGroup>(
   parts: readonly TPart[],
   earlier: readonly TGroup[],
 ): Map<TPart, TGroup> => {
+  const payments = toPayments(parts);
   const traced = new Map<TPart, TGroup>();
-  const trace = (isLikely: (part: TPart, group: TGroup) => boolean): void => {
-    parts.forEach((part) => {
-      if (traced.has(part)) return;
+  const taken = new Set<string>();
+  composeClues(payments, earlier).forEach((isLikely) => {
+    payments.forEach((payment) => {
+      const takenKeyOf = ({ key }: TGroup): string => `${key} ${payment.contraAccountId}`;
+      if (payment.parts.some((part) => traced.has(part))) return;
       const found = earlier.find(
         (group) =>
-          group.lineNo === part.cashLineNo &&
-          group.contraAccountIds.includes(part.contraAccountId) &&
-          isLikely(part, group),
+          isAgainst(group, payment) && !taken.has(takenKeyOf(group)) && isLikely(payment, group),
       );
-      if (found !== undefined) traced.set(part, found);
+      if (found === undefined) return;
+      payment.parts.forEach((part) => traced.set(part, found));
+      taken.add(takenKeyOf(found));
     });
-  };
-  trace((part, group) => part.contraPartnerId === group.contraPartnerId);
-  const taken = new Set([...traced].map(([part, group]) => accountKeyOf(group, part)));
-  trace((part, group) => !taken.has(accountKeyOf(group, part)));
+  });
   return traced;
 };
 
-const hasItsAccounts = (group: TEarlierGroup, own: readonly ICashFlowPart[]): boolean => {
+const hasItsAccounts = (group: IEarlierGroup, own: readonly ICashFlowPart[]): boolean => {
   const accountIds = new Set(own.map(({ contraAccountId }) => contraAccountId));
   return group.contraAccountIds.every((id) => accountIds.has(id));
 };
 
-const movesItsMoney = (group: TEarlierGroup, own: readonly ICashFlowPart[]): boolean =>
+const movesItsMoney = (group: IEarlierGroup, own: readonly ICashFlowPart[]): boolean =>
   own.reduce((total, { amount }) => total + amount, 0) === group.amount &&
   own.every(
     ({ direction, contraPartnerId }) =>
@@ -64,25 +150,24 @@ const movesItsMoney = (group: TEarlierGroup, own: readonly ICashFlowPart[]): boo
  * from its original (QT-78 f): each is kept like a split.
  */
 const isKept = (
-  group: TEarlierGroup,
+  group: IEarlierGroup,
   own: readonly ICashFlowPart[],
   isReversal: boolean,
 ): boolean => {
   if (!hasItsAccounts(group, own)) {
     return false;
   }
-  const isChosen = group.parts.some(({ source }) => source === ECashFlowIndicatorSource.Accountant);
-  if (isChosen && !isSplitGroup(group)) {
+  if (isChosen(group) && !isSplitGroup(group)) {
     return true;
   }
-  return (isChosen || isReversal) && movesItsMoney(group, own);
+  return (isChosen(group) || isReversal) && movesItsMoney(group, own);
 };
 
 /**
  * The parts of an entry saved again that stay in the group they were in, whatever the mapping makes
  * of them by now: it may have been changed since. The others are for the mapping to group.
  */
-export const findKeptGroups = <TPart extends ICashFlowPart, TGroup extends TEarlierGroup>(
+export const findKeptGroups = <TPart extends ICashFlowPart, TGroup extends IEarlierGroup>(
   parts: readonly TPart[],
   earlier: readonly TGroup[],
   isReversal: boolean,

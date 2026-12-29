@@ -132,7 +132,7 @@ export const isSameReversal = (made: IMadeReversal, asked: IReverseJournalEntryI
 
 /** The cash lines of an entry, as a revision keeps them. */
 interface ICashLines {
-  lines: readonly Pick<IJournalEntryLine, 'id' | 'lineNo'>[];
+  lines: readonly Pick<IJournalEntryLine, 'id' | 'lineNo' | 'pairNo'>[];
   cashFlowLines: readonly Pick<
     ICashFlowLine,
     'lineNo' | 'groupNo' | 'partNo' | 'amount' | 'contraAccountText'
@@ -156,13 +156,30 @@ const splitGroupsOf = ({ lines, cashFlowLines }: ICashLines) => {
     }));
 };
 
+/** The ids of the lines that have cash lines. */
+const cashLineIdsOf = ({ lines, cashFlowLines }: ICashLines): Set<string> => {
+  const lineNos = new Set(cashFlowLines.map(({ lineNo }) => lineNo));
+  return new Set(lines.filter(({ lineNo }) => lineNos.has(lineNo)).map(({ id }) => id));
+};
+
 /**
  * What an amendment says of the cash lines it put back together (QT-79), once for each line: a split
  * no longer there, on a line that still has cash lines to split. The number of a group does not tell
- * it, since it changes with the contra lines.
+ * it, since it changes with the contra lines. In a pair the first line stays the debit: turned
+ * around, its cash is on the other line, which is then the one to split.
  */
 export const findSplitResets = (before: ICashLines, after: ICashLines): IJournalNotice[] => {
-  const noById = new Map(after.lines.map(({ id, lineNo }) => [id, lineNo]));
+  const [hadCash, hasCash] = [cashLineIdsOf(before), cashLineIdsOf(after)];
+  const findCashLine = (lineId: string) => {
+    const line = after.lines.find(({ id }) => id === lineId);
+    if (line === undefined || hasCash.has(lineId)) {
+      return line;
+    }
+    return after.lines.find(
+      ({ id, pairNo }) =>
+        pairNo !== null && pairNo === line.pairNo && hasCash.has(id) && !hadCash.has(id),
+    );
+  };
   const left = splitGroupsOf(after);
   const lineNos = splitGroupsOf(before).flatMap(({ lineId, split }) => {
     const index = left.findIndex((group) => group.lineId === lineId && group.split === split);
@@ -170,9 +187,8 @@ export const findSplitResets = (before: ICashLines, after: ICashLines): IJournal
       left.splice(index, 1);
       return [];
     }
-    return after.cashFlowLines
-      .filter(({ lineNo }) => lineNo === noById.get(lineId))
-      .map(({ lineNo }) => lineNo);
+    const line = findCashLine(lineId);
+    return line === undefined ? [] : [line.lineNo];
   });
   return [...new Set(lineNos)].map((lineNo) => ({
     code: EJournalNoticeCode.CashFlowSplitReset,

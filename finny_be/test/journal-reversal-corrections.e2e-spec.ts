@@ -28,6 +28,7 @@ import { bulkAssignResultSchema, cashFlowLinePageSchema } from './support/cash-f
 import { resetDatabase } from './support/database';
 import {
   addJournalCatalogues,
+  addSupplier,
   consultingLines,
   dropJournalCatalogues,
   entryOf,
@@ -502,6 +503,35 @@ describe('Journal entries: a reversal amended or cancelled (e2e)', () => {
       expect(cashLinesOf(await read(reversal.id))).toEqual([
         [11_000_000, otherPayments.id],
         [15_000_000, supplierPayments.id],
+      ]);
+    });
+
+    it('takes each payment back from the line of B03 it went to, both partners corrected (QT-78 f)', async () => {
+      const { payable, bank } = books.accounts;
+      const { minhAn, songHong } = books.partners;
+      const { supplierPayments, otherPayments } = catalogues;
+      const original = await postEntry([
+        lineOf(payable, { debit: 20_000_000 }, { partnerId: minhAn.id }),
+        lineOf(payable, { debit: 30_000_000 }, { partnerId: songHong.id }),
+        lineOf(bank, { credit: 50_000_000 }, { fundSourceId: books.vietcombankId }),
+      ]);
+      expect((await choose(original.cashFlowLines[0], otherPayments.id)).status).toBe(200);
+      const reversal = await reverse(await read(original.id));
+      const corrected = new Map([
+        [minhAn.id, await addSupplier(app, corrector, 'DT00301', 'Công ty An Phát')],
+        [songHong.id, await addSupplier(app, corrector, 'DT00302', 'Công ty Thăng Long')],
+      ]);
+
+      const { entry } = await amendAs(reversal, {
+        lines: sentBack(reversal).lines.map((line) => ({
+          ...line,
+          partnerId: corrected.get(line.partnerId ?? '')?.id ?? null,
+        })),
+      });
+
+      expect(entry.cashFlowLines).toMatchObject([
+        { amount: 20_000_000, indicator: { id: otherPayments.id } },
+        { amount: 30_000_000, indicator: { id: supplierPayments.id } },
       ]);
     });
 

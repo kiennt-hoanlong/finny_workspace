@@ -627,7 +627,7 @@ export class JournalAmendService {
       isReversal,
       choices: [],
       keepSavedChoices: true,
-      before: groups,
+      before: { groups, lines: entry.lines },
       actorId,
       at,
     });

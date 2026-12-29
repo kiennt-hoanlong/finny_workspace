@@ -207,10 +207,8 @@ describe('groupCashFlowParts (data-design 3.6 step 3)', () => {
     };
 
     it('keeps in one group what the mapping would cut in two by now', () => {
-      const taxElsewhere = { ...tax, indicatorId: 'b03-21' };
-      const kept = new Map([expense, taxElsewhere].map((part) => [part, chosen]));
-
-      const groups = groupCashFlowParts([expense, taxElsewhere], kept);
+      const parts = [{ ...expense, indicatorId: 'b03-21' }, tax];
+      const groups = groupCashFlowParts(parts, new Map(parts.map((part) => [part, chosen])));
 
       expect(groups).toMatchObject([
         {
