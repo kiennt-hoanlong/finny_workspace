@@ -11,6 +11,7 @@ import {
 } from '@finny/shared';
 import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { http, HttpResponse } from 'msw';
 
 import { answerReads } from './fin02-backend';
 import { press, typeIn } from './fin02-forms';
@@ -24,6 +25,8 @@ import {
   userPageFixture,
 } from './msw/fixtures';
 import { composeHistoryEntry, composeHistoryPage } from './msw/history-fixtures';
+import { roleMatrixPageFixture } from './msw/role-fixtures';
+import { server } from './msw/server';
 import { FIN01_CELLS } from './session';
 
 import type { IAccessReviewRow, IReviewLoginAttempt, IReviewSession } from '@finny/shared';
@@ -188,6 +191,10 @@ export const FIN01_HISTORIES: IAppHistory[] = [
     }),
 }));
 
+/** "Vai trò và quyền" as an administrator at the root company sees it (QT-32). */
+export const serveEditableRoles = (): void =>
+  answerReads({ '/roles': { ...roleMatrixPageFixture, canEdit: true } });
+
 /** Every dialog of FIN-01 with a form. */
 export const FIN01_FORMS: IAppForm[] = [
   {
@@ -211,7 +218,38 @@ export const FIN01_FORMS: IAppForm[] = [
     open: async () => press('Sửa'),
     change: typeIn('Số điện thoại'),
   },
+  {
+    name: 'Sửa vai trò',
+    files: ['role/components/edit-role-dialog.tsx'],
+    route: '/system/roles',
+    serve: serveEditableRoles,
+    open: async () => press('Sửa'),
+    change: typeIn('Tên vai trò'),
+  },
+  {
+    name: 'Đổi mật khẩu',
+    files: ['profile/components/change-password-dialog.tsx'],
+    route: '/profile',
+    open: async () => press('Đổi mật khẩu'),
+    change: typeIn('Mật khẩu mới'),
+  },
 ].map((row) => ({ ...row, permissions: FIN01_CELLS }));
+
+const fillPasswords = async (): Promise<void> => {
+  await userEvent.type(await screen.findByLabelText('Mật khẩu hiện tại'), 'old-password1');
+  await userEvent.type(screen.getByLabelText('Mật khẩu mới'), 'new-password1');
+  await userEvent.type(screen.getByLabelText('Nhập lại mật khẩu mới'), 'new-password1');
+};
+
+/** A change of password ends every session: the login page opens. */
+const PASSWORD_CHANGE = {
+  permissions: FIN01_CELLS,
+  serve: (): void =>
+    server.use(
+      http.post('*/api/auth/change-password', () => new HttpResponse(null, { status: 204 })),
+    ),
+  lands: '/login',
+};
 
 /** Every form of FIN-01 whose save opens another page. */
 export const FIN01_LEADS_AWAY: ILeadsAway[] = [
@@ -227,5 +265,26 @@ export const FIN01_LEADS_AWAY: ILeadsAway[] = [
     },
     save: async () => press('Lưu'),
     lands: `/system/users/${createdUserFixture.id}`,
+  },
+  {
+    ...PASSWORD_CHANGE,
+    name: 'Đổi mật khẩu, từ Hồ sơ của tôi',
+    files: ['profile/components/change-password-dialog.tsx'],
+    route: '/profile',
+    fill: async () => {
+      await press('Đổi mật khẩu');
+      await fillPasswords();
+    },
+    // The profile under it has a "Lưu" too.
+    save: async () => press('Lưu', await screen.findByRole('dialog')),
+  },
+  {
+    ...PASSWORD_CHANGE,
+    name: 'Đổi mật khẩu tạm',
+    files: ['auth/components/change-password-form.tsx'],
+    route: '/change-password',
+    user: { mustChangePassword: true },
+    fill: fillPasswords,
+    save: async () => press('Lưu'),
   },
 ];

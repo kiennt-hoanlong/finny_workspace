@@ -35,7 +35,7 @@ const FIN02_FEATURES = [
 ];
 
 /** The features of FIN-01 and FIN-03 that keep what is typed by the same rules. */
-const OTHER_FEATURES = ['access-review', 'partner', 'record-history', 'user'];
+const OTHER_FEATURES = ['access-review', 'partner', 'profile', 'record-history', 'user'];
 
 /** Confirmations with a reason: Esc is their "Không", and nothing is asked (mục 2.3 dòng 8). */
 const CONFIRMATIONS = [
@@ -283,12 +283,6 @@ const findHeldWrites = (files: ISourceFile[]): string[] =>
 const findOwnBlockers = (files: ISourceFile[]): string[] =>
   files.filter(({ source }) => /\buseBlocker\(/.test(source)).map(({ name }) => name);
 
-/** Questions about leaving asked by the page itself, which is out of `LeaveGuard` in `router.tsx`. */
-const ASKS_ITSELF = [
-  'profile/components/change-password-dialog.tsx',
-  'role/use-role-matrix-editor.ts',
-];
-
 /** Forms whose save opens another page, tested apart from the tables of `LEADS_AWAY`. */
 const LEADS_AWAY_APART = [
   // `fin02-leave.test.tsx`: US-08 H51 and E65.
@@ -327,7 +321,7 @@ describe('the source of the screens (US-01 R48)', () => {
 
   it('asks about unsaved input in one place, LeaveGuard', () => {
     const pages = fin02Files.filter(({ name }) => /^pages\/(?!leave-guard)/.test(name));
-    expect(findOwnBlockers([...allFeatures, ...pages]).toSorted()).toEqual(ASKS_ITSELF);
+    expect(findOwnBlockers([...allFeatures, ...pages])).toEqual([]);
   });
 
   it('US-08 E75 has every form that opens another page in the tables of LEADS_AWAY', () => {

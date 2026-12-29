@@ -78,6 +78,7 @@ Coverage của phần giữ dữ liệu đang nhập 29/12/2026 (C4 đọc lại
 | Kỹ thuật | Đối tượng | Đã phủ | Case |
 | --- | --- | --- | --- |
 | Phụ thuộc lỗi | Đọc lại hỏng khi màn đã có dữ liệu; lần đọc đầu hỏng | 2/2 | R47, R48 |
+| Rời biểu mẫu | Hủy, Esc, Back, Forward, menu, liên kết; đã nhập và chưa nhập; lưu xong rồi chuyển trang | 2/2 | H53, E100 |
 
 | ID | Nhánh | Điều kiện và thao tác | Kết quả mong đợi | Kết quả |
 | --- | --- | --- | --- | --- |
@@ -233,6 +234,7 @@ Coverage của phần giữ dữ liệu đang nhập 29/12/2026 (C4 đọc lại
 | H50 | 4.11 bước 7, Đóng | TASK-1358. QTV tại HL chọn vai trò Quản lý, bật hai ô chưa lưu, bấm "Lịch sử thay đổi", rồi bấm Đóng; mở lại rồi bấm Esc. Kiểm: test frontend, app thật | Mở hộp không bị hỏi rời trang; đóng xong vẫn ở vai trò Quản lý, hai ô đã đổi còn tô nền, nhãn "2 ô chưa lưu" còn, nút Lưu còn bấm được | PASS |
 | H51 | Bảng 3.8, lọc khoảng ngày | TASK-1358. Trong hộp lịch sử của Kế toán, chọn Từ ngày và Đến ngày bao một phần các lần thay đổi; rồi chỉ một ô. Kiểm: e2e, test frontend | Chỉ còn dòng trong khoảng, tính cả hai ngày đầu mút; một ô thì lọc một phía; số mốc đổi theo | PASS |
 | H52 | L-004 | TASK-1358. QTV tại HL xem hộp lịch sử của Kế toán, đóng, lưu ma trận (bật một ô), sửa mô tả, mở lại hộp. Kiểm: test frontend | Hai dòng mới đứng đầu, không cần tải lại trang | PASS |
+| H53 | Mục 6 dòng 19 f, g (MSG-CHUNG-37); giữ dữ liệu đang nhập 29/12/2026 | Ma trận có ô chưa lưu: menu; Back khi đang hỏi đổi vai trò. Kiểm: test frontend, app thật (`fin01-leave.test.tsx`) | Lời 5a kèm số ô, luôn chỉ một hộp | PENDING: chưa chạy trên Chrome; phần test đã PASS |
 | E69 | Mục 6 dòng 7 | TASK-1358. Mở hộp Sửa rồi bấm Lưu khi chưa đổi gì; gọi PATCH với tên và mô tả y như đang có. Kiểm: e2e, test frontend | Hiện câu thành công, hộp đóng; không có dòng nhật ký mới, không tin, thời điểm sửa của vai trò không đổi; hộp lịch sử không thêm dòng | PASS |
 | E70 | S1a, S1b, mục 6 dòng 22 a | TASK-1358. Gõ "  Thủ quỹ tiền mặt  " (có khoảng trắng hai đầu); rồi đổi tên vai trò Kế toán thành "KẾ TOÁN". Kiểm: e2e | Tên lưu không còn khoảng trắng hai đầu; đổi hoa thường của chính vai trò đó lưu được, coi là đổi tên nên có tin | PASS |
 | E71 | Bảng 4.11e, biên | TASK-1358. Tên đúng 100 ký tự, mô tả đúng 500 ký tự. Kiểm: e2e, test frontend | Lưu được, hiện đủ không bị cắt | PASS |
@@ -262,6 +264,7 @@ Coverage của phần giữ dữ liệu đang nhập 29/12/2026 (C4 đọc lại
 | E95 | MSG-CHUNG-16, ô lọc (rà soát 28/12/2026) | Rà soát phiên, thẻ lượt đăng nhập; lịch sử hồ sơ nhân viên; đối soát số dư: gõ Từ ngày 31/06/2027, rời ô | Như FIN-03 US-01 E13 ở cả ba màn: không lọc, địa chỉ trang không mang ngày sai, câu dưới ô | PASS |
 | E96 | TASK-1430. 4.1 bước 5c, 4.12 phiên 1 | Người còn vai trò, có phiên mở từ trước, nghỉ việc ở mọi pháp nhân mà tài khoản còn mở; sau đó làm việc lại. Kiểm: unit test, e2e | Phiên vẫn hiện; cột Pháp nhân đang làm việc là "Chưa chọn", như phiên mở sau khi nghỉ; làm việc lại thì hiện lại pháp nhân của phiên. Người còn làm ở một pháp nhân khác, hoặc chưa có hồ sơ nào, thì hiện pháp nhân như thường | PASS |
 | E97 | TASK-1430. 4.12 phiên 1 | Phiên Đã kết thúc hoặc Hết hạn của người ở E96. Kiểm: unit test, e2e | Giữ pháp nhân lúc phiên còn mở, vì là lịch sử | PASS |
+| E100 | Mục 6 dòng 19 f, g (MSG-CHUNG-37); giữ dữ liệu đang nhập 29/12/2026 | Ma trận có ô chưa lưu, bấm "Hủy"; Ở lại; Hủy, Vẫn rời đi. Kiểm: test frontend (`fin01-leave.test.tsx`) | Hỏi MSG-CHUNG-37; Ở lại giữ ô; sau đó bỏ hết ô, vẫn ở trang | PASS |
 | R33 | S1a, MSG-CHUNG-14 | TASK-1358. Trong hộp Sửa, xóa trống ô Tên vai trò rồi bấm Lưu; gõ toàn khoảng trắng rồi bấm Lưu. Kiểm: test frontend | Câu S1a hiện dưới ô, ô tô đỏ, hộp vẫn mở; không lưu, không có dòng nhật ký | PASS |
 | R34 | S1b, trùng vai trò | TASK-1358. Đổi tên vai trò Thủ quỹ thành "kế toán" (khác hoa thường với vai trò Kế toán). Kiểm: test frontend, e2e | Câu S1b thứ nhất nêu tên hiển thị của vai trò đang dùng tên đó, hiện dưới ô; không lưu, không tin, không dòng nhật ký; hộp giữ chữ đã gõ | PASS |
 | R35 | S1b, trùng mục menu | TASK-1358. Đổi tên một vai trò thành "nhân viên". Kiểm: test frontend, e2e | Câu S1b thứ hai nêu tên màn hình "Nhân viên"; không lưu | PASS |
