@@ -174,7 +174,7 @@ describe('PartyBalancesPage', () => {
     ]);
     expect(
       screen.getByText(
-        'Bấm số để truy vết tới sổ chi tiết và bút toán. Đối tác đã bị gộp cộng vào dòng của đối tác giữ lại.',
+        'Bấm số để truy vết tới sổ chi tiết và bút toán. Đối tác đã bị gộp cộng vào dòng của đối tác giữ lại ở kỳ chưa khóa lúc gộp.',
       ),
     ).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Xuất Excel' })).toBeEnabled();

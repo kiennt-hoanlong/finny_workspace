@@ -1,4 +1,4 @@
-import { ACCOUNTING_CURRENCY } from '@finny/shared';
+import { ACCOUNTING_CURRENCY, ICodedRef } from '@finny/shared';
 import { Prisma } from '@prisma/client';
 import { fromDateColumn } from '../../database/date-column';
 import { ILedgerSourceLine } from './account-ledger.rules';
@@ -22,7 +22,7 @@ export const LEDGER_LINE_SELECT = {
   lineExchangeRate: true,
   partnerCodeAtPosting: true,
   account: { select: CODED_REF_SELECT },
-  partner: { select: { ...CODED_REF_SELECT, mergedInto: { select: CODED_REF_SELECT } } },
+  partner: { select: CODED_REF_SELECT },
   employee: { select: { id: true, code: true, fullName: true } },
   expenseItem: { select: { code: true } },
   journalEntry: {
@@ -40,10 +40,13 @@ export const LEDGER_LINE_SELECT = {
 
 type TLineRow = Prisma.JournalEntryLineGetPayload<{ select: typeof LEDGER_LINE_SELECT }>;
 
-/** `isOriginal`: "Theo mã gốc", the partner of the line itself and not the one kept (QT-37). */
-export const toLedgerSourceLine = (row: TLineRow, isOriginal: boolean): ILedgerSourceLine => {
+/** `countedOf`: the partner the ledger shows the postings of a partner under (QT-37). */
+export const toLedgerSourceLine = (
+  row: TLineRow,
+  countedOf: (partnerId: string) => ICodedRef | null,
+): ILedgerSourceLine => {
   const { journalEntry: entry, partner, employee } = row;
-  const counted = isOriginal ? partner : (partner?.mergedInto ?? partner);
+  const counted = partner && countedOf(partner.id);
   const foreignAmount = entry.currencyCode === ACCOUNTING_CURRENCY ? null : row.foreignAmount;
   return {
     id: row.id,
@@ -66,12 +69,7 @@ export const toLedgerSourceLine = (row: TLineRow, isOriginal: boolean): ILedgerS
     partner:
       partner === null || counted === null
         ? null
-        : {
-            id: counted.id,
-            code: counted.code,
-            name: counted.name,
-            postedCode: row.partnerCodeAtPosting ?? partner.code,
-          },
+        : { ...counted, postedCode: row.partnerCodeAtPosting ?? partner.code },
     employeeId: employee?.id ?? null,
     employee:
       employee === null ? null : { id: employee.id, code: employee.code, name: employee.fullName },
