@@ -83,6 +83,15 @@ const sayRepeated = (t: TFunction<'journal'>, { params }: IJournalNotice): strin
     : t('entryActions.outcome.numberRepeatedAny', used);
 };
 
+/** QT-78: the cash lines whose split went back to automatic, each by its number when several did. */
+const saySplitsReset = (t: TFunction<'journal'>, notices: IJournalNotice[]): string[] => {
+  const sentence = t('entryActions.outcome.cashFlowSplitReset');
+  const reset = notices.filter(({ code }) => code === EJournalNoticeCode.CashFlowSplitReset);
+  return reset.length === 1
+    ? [sentence]
+    : reset.map(({ lineNo }) => t('entryForm.error.ofLine', { lineNo, sentence }));
+};
+
 /**
  * What a save or a posting tells the user, one sentence each: why the entry is "Thiếu tệp", a
  * number that changed or that another entry has too, then each cash line whose split went back to
@@ -100,16 +109,11 @@ export const getJournalNoticeTexts = (
   );
   const reassigned = getReassigned(notices);
   const repeated = findNotice(notices, EJournalNoticeCode.DocumentNumberRepeated);
-  const splitsReset = notices.flatMap(({ code, lineNo }) =>
-    code === EJournalNoticeCode.CashFlowSplitReset
-      ? [t('entryActions.outcome.cashFlowSplitReset', { lineNo })]
-      : [],
-  );
   return [
     ...reasons,
     ...(reassigned ? [t('entryActions.outcome.reassigned', reassigned)] : []),
     ...(repeated ? [sayRepeated(t, repeated)] : []),
-    ...splitsReset,
+    ...saySplitsReset(t, notices),
   ];
 };
 

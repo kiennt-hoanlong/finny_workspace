@@ -4,6 +4,10 @@ import { createI18n } from '@/i18n';
 
 import { getJournalNoticeTexts } from './post-outcome';
 
+/** QT-78, word for word. */
+const SPLIT_RESET =
+  'Số tiền của dòng tiền đã đổi nên phần chia chỉ tiêu đã bỏ. Hãy chia lại ở khung Lưu chuyển tiền';
+
 describe('getJournalNoticeTexts', () => {
   const tell = getJournalNoticeTexts.bind(null, createI18n('vi').getFixedT('vi', 'journal'));
 
@@ -22,9 +26,16 @@ describe('getJournalNoticeTexts', () => {
 
     expect(texts).toHaveLength(3);
     expect(texts[1]).toContain('PKT-2027-00008');
-    expect(texts[2]).toBe(
-      'Dòng 2 đổi số tiền, tài khoản hoặc đối tác đối ứng nên các phần chia chỉ tiêu lưu chuyển tiền đã bỏ, dòng quay về chỉ tiêu hệ thống tự gắn',
-    );
+    expect(texts[2]).toBe(SPLIT_RESET);
+  });
+
+  it('says which lines lost their split when several did', () => {
+    const texts = tell([
+      { code: EJournalNoticeCode.CashFlowSplitReset, lineNo: 2 },
+      { code: EJournalNoticeCode.CashFlowSplitReset, lineNo: 5 },
+    ]);
+
+    expect(texts).toEqual([`Dòng 2: ${SPLIT_RESET}`, `Dòng 5: ${SPLIT_RESET}`]);
   });
 
   it.each([

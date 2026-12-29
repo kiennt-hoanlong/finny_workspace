@@ -160,7 +160,7 @@ describe('UF-2 once the entry read again has changed', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
-  it('says on the page of the entry which line lost its cash flow split (chốt 6a A7)', async () => {
+  it('says on the page of the entry that a cash line lost its split (QT-78)', async () => {
     const written = serveEntry(() => ({
       entry: amendedJournalEntryFixture.entry,
       check: journalAmendCheckFixture,
@@ -179,7 +179,9 @@ describe('UF-2 once the entry read again has changed', () => {
 
     expect(await screen.findByText('Hãy xem lại chỉ tiêu lưu chuyển tiền')).toBeVisible();
     expect(
-      screen.getByText(/^Dòng 2 đổi số tiền, tài khoản hoặc đối tác đối ứng nên các phần chia/),
+      screen.getByText(
+        'Số tiền của dòng tiền đã đổi nên phần chia chỉ tiêu đã bỏ. Hãy chia lại ở khung Lưu chuyển tiền',
+      ),
     ).toBeVisible();
   });
 
