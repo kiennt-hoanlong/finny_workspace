@@ -121,6 +121,7 @@
       "employee": "Nhân viên",
       "fundSource": "Nguồn tiền",
       "dueDate": "Hạn thanh toán",
+      "dueDateFailed": "Chưa lấy được số ngày được nợ của đối tác. Hãy nhập hạn thanh toán hoặc bấm Thử lại",
       "contraAccount": "Tài khoản đối ứng",
       "actions": "Thao tác",
       "cellOfLine": "{{column}} dòng {{lineNo}}",

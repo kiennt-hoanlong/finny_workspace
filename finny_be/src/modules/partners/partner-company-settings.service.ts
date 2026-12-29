@@ -29,6 +29,7 @@ import {
   partnerAuditEntry,
   toSettingAuditValues,
 } from './partner-audit.service';
+import { TCreditDays, toAppliedCreditDays } from './partner-credit-days.rules';
 import { assertUnchangedSince, partnerMergedError } from './partner-errors';
 import { LIVE_PARTNER } from './partner-scope';
 
@@ -64,13 +65,12 @@ const toSavedValues = (row: TSettingRow): IPartnerCompanySettingValues => ({
  */
 export const toAppliedSetting = (
   saved: IPartnerCompanySettingValues | null,
-  partner: { receivableCreditDays: number | null; payableCreditDays: number | null },
+  partner: TCreditDays,
 ): IPartnerAppliedSetting => ({
   receivableAccountCode: saved?.receivableAccountCode ?? PARTNER_DEFAULT_RECEIVABLE_ACCOUNT,
   payableAccountCode: saved?.payableAccountCode ?? PARTNER_DEFAULT_PAYABLE_ACCOUNT,
   creditLimit: saved?.creditLimit ?? null,
-  receivableCreditDays: saved?.receivableCreditDays ?? partner.receivableCreditDays,
-  payableCreditDays: saved?.payableCreditDays ?? partner.payableCreditDays,
+  ...toAppliedCreditDays(saved, partner),
 });
 
 /** "Thiết lập theo pháp nhân" of the partner page (UC 4.3 step 2, UC 4.7). */

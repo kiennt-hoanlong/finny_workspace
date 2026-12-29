@@ -5,10 +5,12 @@ import type { Control } from 'react-hook-form';
 import type { TEntryFormValues } from '../../form-schemas';
 
 /**
- * Everything the form holds, read again on each change: the totals, the preview and the sentences
- * of a refused save are all worked out of it.
+ * What the form holds besides its rows, read again on each change: the preview and the sentences of
+ * a refused save are worked out of it.
  */
-export const useEntryValues = (control: Control<TEntryFormValues>): TEntryFormValues => {
+export const useEntryValues = (
+  control: Control<TEntryFormValues>,
+): Omit<TEntryFormValues, 'lines' | 'pairs'> => {
   const [
     postingDate,
     documentDate,
@@ -20,8 +22,6 @@ export const useEntryValues = (control: Control<TEntryFormValues>): TEntryFormVa
     currencyCode,
     template,
     inputMode,
-    lines,
-    pairs,
     chosenCashFlowLineIds,
   ] = useWatch({
     control,
@@ -36,8 +36,6 @@ export const useEntryValues = (control: Control<TEntryFormValues>): TEntryFormVa
       'currencyCode',
       'template',
       'inputMode',
-      'lines',
-      'pairs',
       'chosenCashFlowLineIds',
     ],
   });
@@ -52,8 +50,6 @@ export const useEntryValues = (control: Control<TEntryFormValues>): TEntryFormVa
     currencyCode,
     template,
     inputMode,
-    lines,
-    pairs,
     chosenCashFlowLineIds,
   };
 };

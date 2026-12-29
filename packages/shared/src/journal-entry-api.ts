@@ -22,6 +22,7 @@ import type {
   IJournalIssue,
   IJournalNotice,
 } from './journal-entry';
+import { JOURNAL_LINES_MAX } from './journal-entry';
 import type { ICodedRef } from './partner';
 import type { IUserRef } from './user';
 
@@ -393,6 +394,28 @@ export interface IBookRateQuery {
   postingDate: string;
   /** The posted entry being amended: its own lines do not count. */
   excludeEntryId?: string;
+}
+
+/**
+ * Ours: two partners a line at most, the one it has and the one its due date was filled in for.
+ */
+export const PARTNER_TERMS_MAX = 2 * JOURNAL_LINES_MAX;
+
+/** Body of `POST /journal-entries/partner-terms`, a read: an entry can name hundreds of partners. */
+export interface IPartnerTermsInput {
+  /** At most `PARTNER_TERMS_MAX`. */
+  partnerIds: string[];
+}
+
+/**
+ * What applies to a partner on a line of the working company (FIN-03 QT-09): the days of credit the
+ * company set, else those of the partner; `null` where neither has any. A partner that is no longer
+ * there is left out of the answer.
+ */
+export interface IPartnerTerms {
+  partnerId: string;
+  receivableCreditDays: number | null;
+  payableCreditDays: number | null;
 }
 
 /** `GET /journal-entries/book-rate`: the book rate of a fund source, with what it comes from. */

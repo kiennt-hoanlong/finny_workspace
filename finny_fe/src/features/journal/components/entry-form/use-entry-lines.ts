@@ -1,10 +1,11 @@
 import { JOURNAL_LINES_MIN } from '@finny/shared';
-import { useFieldArray, useWatch } from 'react-hook-form';
+import { useFieldArray } from 'react-hook-form';
 
 import { EMPTY_ENTRY_LINE } from '../../form-schemas';
+import { getDueDateBasis, noteTypedDueDate } from './due-date';
 import { compactEntryLines } from './entry-input';
 import { isTypeKeptOnAccount, patchLine } from './foreign-line';
-import { dropStrayProject, getDueDateOfPartner, getLineUsage, keepUsedBoxes } from './line-usage';
+import { dropStrayProject, getLineUsage, keepUsedBoxes } from './line-usage';
 
 import type { IAccountView, IPartnerListItem } from '@finny/shared';
 import type { UseFormReturn } from 'react-hook-form';
@@ -15,19 +16,19 @@ export type TEntryFormApi = UseFormReturn<TEntryFormValues>;
 
 /**
  * The rows of "Các dòng Nợ Có" and what is done to them. One per form: react-hook-form keeps one
- * list of rows for a name.
+ * list of rows for a name. `values`: the rows as shown, with the due dates filled in.
  */
-export const useEntryLines = (form: TEntryFormApi) => {
+export const useEntryLines = (form: TEntryFormApi, values: TEntryLineFormValues[]) => {
   const { control, getValues, setValue } = form;
   // After a first save the rows are checked again as they change, so a fixed row loses its mark.
   const { isSubmitted } = form.formState;
   // `rowKey`, not the default `id`: a saved line has an `id` of its own.
   const rows = useFieldArray({ control, name: 'lines', keyName: 'rowKey' });
-  const values = useWatch({ control, name: 'lines' });
 
   const change = (index: number, patch: Partial<TEntryLineFormValues>): void => {
-    const line = getValues(`lines.${index}`);
-    setValue(`lines.${index}`, dropStrayProject({ ...line, ...patch }), {
+    const line = dropStrayProject({ ...getValues(`lines.${index}`), ...patch });
+    const basis = getDueDateBasis(line, line.account, getValues('documentDate'));
+    setValue(`lines.${index}`, noteTypedDueDate(line, patch, basis), {
       shouldDirty: true,
       shouldValidate: isSubmitted,
     });
@@ -49,17 +50,10 @@ export const useEntryLines = (form: TEntryFormApi) => {
       const currency = { account, currencyCode: getValues('currencyCode') };
       change(index, patchLine(getValues('lines'), index, patch, currency));
     },
-    /** Bảng 4.2b row 16: the partner brings the due date of a row that has none yet. */
-    changePartner: (index: number, partner: IPartnerListItem | null): void => {
-      const line = getValues(`lines.${index}`);
-      const ownDueDate = partner
-        ? getDueDateOfPartner(line.account?.code ?? '', getValues('documentDate'), partner)
-        : null;
+    changePartner: (index: number, partner: IPartnerListItem | null): void =>
       change(index, {
         partner: partner ? { id: partner.id, code: partner.code, name: partner.name } : null,
-        dueDate: line.dueDate ?? ownDueDate,
-      });
-    },
+      }),
     add: (): void => {
       rows.append({ ...EMPTY_ENTRY_LINE });
     },

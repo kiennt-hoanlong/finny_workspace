@@ -11,6 +11,7 @@ import {
   journalEntryDetailSchema,
   journalEntryPreviewSchema,
   nextDocumentNumberSchema,
+  partnerTermsSchema,
   postedJournalEntrySchema,
   postingSuggestionsSchema,
   savedJournalEntrySchema,
@@ -30,6 +31,7 @@ import type {
   IJournalEntryPreview,
   INextDocumentNumber,
   INextDocumentNumberQuery,
+  IPartnerTerms,
   IPostedJournalEntry,
   IPostingSuggestionQuery,
   IPostingSuggestions,
@@ -129,6 +131,13 @@ export const getPostingSuggestions = async ({
     `${JOURNAL_ENTRIES_PATH}/posting-suggestions${toQueryString({ description, partnerId, expenseItemId })}`,
     postingSuggestionsSchema,
   );
+
+/** The partners go in the body: an entry can name hundreds. Nothing is saved, so this is a read. */
+export const getPartnerTerms = async (partnerIds: string[]): Promise<IPartnerTerms[]> =>
+  apiClient(`${JOURNAL_ENTRIES_PATH}/partner-terms`, partnerTermsSchema, {
+    method: 'POST',
+    body: JSON.stringify({ partnerIds }),
+  });
 
 export const getBookRate = async ({
   fundSourceId,

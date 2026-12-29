@@ -97,13 +97,12 @@ export const useForeignLines = (
     askBookRate(line.fundSource.id);
   };
 
-  /** Resolves once no dong is being filled in, with whether it had to wait for some. */
-  const settle = async (): Promise<boolean> => {
-    if (fills.current.size === 0) return false;
+  /** Resolves once no dong is being filled in. */
+  const settle = async (): Promise<void> => {
+    if (fills.current.size === 0) return;
     await Promise.all(fills.current);
     // The form can still be typed in meanwhile, which may ask for others.
     await settle();
-    return true;
   };
 
   return {

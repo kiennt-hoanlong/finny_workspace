@@ -121,6 +121,7 @@
       "employee": "Employee",
       "fundSource": "Fund source",
       "dueDate": "Due date",
+      "dueDateFailed": "Could not read the days of credit of the partner. Enter the due date or press Try again",
       "contraAccount": "Contra account",
       "actions": "Actions",
       "cellOfLine": "{{column}}, line {{lineNo}}",

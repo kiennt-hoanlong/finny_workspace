@@ -29,6 +29,7 @@ import {
   journalEntryKeys,
   journalEntryPreviewOptions,
   nextDocumentNumberOptions,
+  partnerTermsOptions,
   postingSuggestionsOptions,
 } from './queries';
 
@@ -74,6 +75,10 @@ export const useNextDocumentNumberQuery = (query: INextDocumentNumberQuery | nul
 /** `null` until the form has one of the three things to suggest from. */
 export const usePostingSuggestionsQuery = (query: IPostingSuggestionQuery | null) =>
   useQuery(postingSuggestionsOptions(query));
+
+/** The days of credit of these partners at the company of the session. */
+export const usePartnerTermsQuery = (partnerIds: string[]) =>
+  useQuery(partnerTermsOptions(partnerIds));
 
 /** What each fund source holds on a day, in the order asked for. No two of `queries` are the same. */
 export const useBookRateQueries = (queries: IBookRateQuery[]) =>

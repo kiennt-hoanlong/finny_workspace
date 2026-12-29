@@ -7,6 +7,7 @@ import {
 } from '@finny/shared';
 
 import { EMPTY_ENTRY_LINE, EMPTY_ENTRY_PAIR, EMPTY_ENTRY_SIDE } from '../../form-schemas';
+import { getDueDateBasis } from './due-date';
 import { JOURNAL_PAIRS_MIN } from './entry-input';
 
 import type { IJournalEntry, IJournalEntryCopy, TJournalEntryCopyLine } from '@finny/shared';
@@ -34,7 +35,16 @@ type TEntrySource = Pick<
   | 'inputMode'
 > & { lines: TSourceLine[] };
 
-const toSide = (line: TSourceLine | undefined): TEntrySideFormValues =>
+/** A copy takes the due dates of a new entry (quy-tac, "Nhân bản bút toán"): it brings none. */
+const toDueDate = (line: TSourceLine, documentDate: string | null) =>
+  line.id === undefined
+    ? { dueDate: null, dueDateBasis: null }
+    : { dueDate: line.dueDate, dueDateBasis: getDueDateBasis(line, line.account, documentDate) };
+
+const toSide = (
+  line: TSourceLine | undefined,
+  documentDate: string | null,
+): TEntrySideFormValues =>
   line
     ? {
         partner: line.partner,
@@ -44,7 +54,7 @@ const toSide = (line: TSourceLine | undefined): TEntrySideFormValues =>
         project: line.project,
         projectItem: line.projectItem,
         fundSource: line.fundSource,
-        dueDate: line.dueDate,
+        ...toDueDate(line, documentDate),
       }
     : EMPTY_ENTRY_SIDE;
 
@@ -61,18 +71,18 @@ const toForeignPart = ({ rateType, foreignAmount }: TSourceLine) =>
         foreignAmount: Number(foreignAmount),
       };
 
-const toLineRow = (line: TSourceLine): TEntryLineFormValues => ({
+const toLineRow = (line: TSourceLine, documentDate: string | null): TEntryLineFormValues => ({
   ...(line.id ? { id: line.id } : {}),
   account: line.account,
   debit: orEmpty(line.debit),
   credit: orEmpty(line.credit),
-  ...toSide(line),
+  ...toSide(line, documentDate),
   description: line.description ?? '',
   ...toForeignPart(line),
 });
 
 /** The two lines of each `pairNo` make one row of "Cặp Nợ Có", in the order of their numbers. */
-const toPairRows = (lines: TSourceLine[]): TEntryPairFormValues[] => {
+const toPairRows = (lines: TSourceLine[], documentDate: string | null): TEntryPairFormValues[] => {
   const pairNos = [...new Set(lines.map(({ pairNo }) => pairNo ?? 0))];
   return pairNos.map((pairNo) => {
     const ofPair = lines.filter((line) => (line.pairNo ?? 0) === pairNo);
@@ -85,8 +95,8 @@ const toPairRows = (lines: TSourceLine[]): TEntryPairFormValues[] => {
       creditAccount: credit?.account ?? null,
       amount: orEmpty(debit?.debit ?? 0),
       description: debit?.description ?? credit?.description ?? '',
-      debit: toSide(debit),
-      credit: toSide(credit),
+      debit: toSide(debit, documentDate),
+      credit: toSide(credit, documentDate),
     };
   });
 };
@@ -104,9 +114,11 @@ const fill = <TRow>(rows: TRow[], fewest: number, empty: TRow): TRow[] => [
 export const toEntryFormValues = (source: TEntrySource): TEntryFormValues => {
   const lines = [...source.lines].sort((one, other) => one.lineNo - other.lineNo);
   const isPair = source.inputMode === EJournalEntryInputMode.Pair;
+  const { documentDate } = source;
+  const lineRows = isPair ? [] : lines.map((line) => toLineRow(line, documentDate));
   return {
     postingDate: source.postingDate,
-    documentDate: source.documentDate,
+    documentDate,
     documentTypeId: source.documentType?.id ?? '',
     savedType: source.documentType,
     documentNumberSource: EDocumentNumberSource.System,
@@ -115,8 +127,8 @@ export const toEntryFormValues = (source: TEntrySource): TEntryFormValues => {
     currencyCode: source.currencyCode,
     template: source.template,
     inputMode: source.inputMode,
-    lines: fill(isPair ? [] : lines.map(toLineRow), JOURNAL_LINES_MIN, EMPTY_ENTRY_LINE),
-    pairs: fill(isPair ? toPairRows(lines) : [], JOURNAL_PAIRS_MIN, EMPTY_ENTRY_PAIR),
+    lines: fill(lineRows, JOURNAL_LINES_MIN, EMPTY_ENTRY_LINE),
+    pairs: fill(isPair ? toPairRows(lines, documentDate) : [], JOURNAL_PAIRS_MIN, EMPTY_ENTRY_PAIR),
     chosenCashFlowLineIds: [],
   };
 };

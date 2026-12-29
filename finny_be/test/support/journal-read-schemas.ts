@@ -10,6 +10,7 @@ import {
   IJournalEntryCopy,
   IJournalEntryListItem,
   IJournalHistoryEntry,
+  IPartnerTerms,
   IPostingSuggestions,
   IUploadedJournalFile,
   OFF_BOOK_ENTRY_STATUSES,
@@ -91,6 +92,14 @@ export const bookRateSchema = z.strictObject({
   foreignBalance: z.string(),
   balance: z.number().int(),
 }) satisfies z.ZodType<IBookRate>;
+
+export const partnerTermsSchema = z.array(
+  z.strictObject({
+    partnerId: z.uuid(),
+    receivableCreditDays: z.number().int().nullable(),
+    payableCreditDays: z.number().int().nullable(),
+  }),
+) satisfies z.ZodType<IPartnerTerms[]>;
 
 export const uploadedJournalFileSchema = z.strictObject({
   storedFileId: z.uuid(),
