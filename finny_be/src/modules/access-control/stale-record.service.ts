@@ -19,7 +19,8 @@ export interface IRecordChange {
 /** A record as the log names it: one shared by the group, unless `companyId` says whose it is. */
 export interface ISharedRecord {
   objectType: EAuditObjectType;
-  objectId: string;
+  /** Left out when `match` alone tells the record. */
+  objectId?: string;
   companyId?: string;
   /** What a save of it is logged as; "Sửa" and "Thêm" when left out. */
   actions?: readonly EAuditAction[];
@@ -31,6 +32,16 @@ const SAVE_ACTIONS: readonly EAuditAction[] = [EAuditAction.Update, EAuditAction
 
 /** The values a line of the log kept, by field name. */
 type TLoggedValues = Readonly<Record<string, Prisma.JsonValue | undefined>>;
+
+/** Who deleted a record a page still shows. */
+export interface IRecordRemoval {
+  /** The caller did: the same deletion sent again. */
+  isOwn: boolean;
+  /** What the record held. */
+  values: TLoggedValues;
+  /** Who, their role, when (MSG-CHUNG-10). */
+  mentions: string[];
+}
 
 const toValues = (before: Prisma.JsonValue | null): TLoggedValues =>
   before !== null && typeof before === 'object' && !Array.isArray(before) ? before : {};
@@ -63,15 +74,16 @@ export class StaleRecordService {
     };
   }
 
-  /** Who deleted the record (name, role, when) and what it held; `null` when the log saw none. */
+  /** Who deleted the record and what it held; `null` when the log saw no deletion. */
   async describeRemoval(
     tx: TClient,
     record: ISharedRecord,
     context: IAuditContext,
-  ): Promise<{ values: TLoggedValues; mentions: string[] } | null> {
+  ): Promise<IRecordRemoval | null> {
     const line = await this.findLastChange(tx, record, [EAuditAction.Delete]);
     return (
       line && {
+        isOwn: line.actorId !== null && line.actorId === context.actorId,
         values: toValues(line.before),
         mentions: await this.describeActor(tx, line, line.occurredAt, context),
       }

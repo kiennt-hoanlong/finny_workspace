@@ -25,8 +25,9 @@ export class UpdatePartnerBankAccountDto
   @ApiPropertyOptional({
     format: 'date-time',
     description:
-      'The updatedAt the page read. Someone saved the record since: 409 CHANGED_SINCE_READ, ' +
-      'nothing saved. Left out: no check.',
+      'The updatedAt the page read. Someone else saved the record since: 409 CHANGED_SINCE_READ; ' +
+      'the caller did: 409 CHANGED_SINCE_READ_BY_YOU. Nothing is saved then, unless the record ' +
+      'already holds what is sent: 200. Left out: no check.',
   })
   @OptionalNotNull()
   @IsISO8601({ strict: true })

@@ -36,6 +36,7 @@ import { PartnerMergeSuggestionsController } from './partner-merge-suggestions.c
 import { PartnerMergeSuggestionsService } from './partner-merge-suggestions.service';
 import { PartnerMisaRemindersService } from './partner-misa-reminders.service';
 import { PartnerSearchService } from './partner-search.service';
+import { PartnerStaleService } from './partner-stale.service';
 import { PartnersController } from './partners.controller';
 import { PartnersService } from './partners.service';
 
@@ -81,6 +82,7 @@ import { PartnersService } from './partners.service';
     PartnerDuplicateScanService,
     PartnerAccessService,
     PartnerSearchService,
+    PartnerStaleService,
   ],
 })
 export class PartnersModule {}

@@ -17,10 +17,9 @@ import {
   toAccountView,
 } from './partner-bank-account.view';
 import { PartnerControlNoticesService } from './partner-control-notices.service';
-import { assertUnchangedSince, partnerMergedError } from './partner-errors';
+import { isAlreadySaved } from './partner-errors';
 import { LIVE_PARTNER } from './partner-scope';
-
-const accountNotFound = (): NotFoundException => new NotFoundException('Bank account not found');
+import { PartnerStaleService } from './partner-stale.service';
 
 /** The rules the database holds for an account write, as the errors a client reads. */
 const toAccountWriteError = (error: unknown): unknown => {
@@ -45,27 +44,6 @@ const toAccountWriteError = (error: unknown): unknown => {
     return new BadRequestException('Bank not found');
   }
   return error;
-};
-
-/**
- * An account is written only on a partner that exists and was not merged away. Returns its kind,
- * which decides how the account is shown (QT-34), and whether it is marked foreign (QT-27.1 d).
- */
-const assertPartnerTakesChanges = async (
-  tx: Prisma.TransactionClient,
-  partnerId: string,
-): Promise<{ kind: EPartnerKind; isForeign: boolean }> => {
-  const partner = await tx.partner.findUnique({
-    where: { id: partnerId, ...LIVE_PARTNER },
-    select: { status: true, kind: true, isForeign: true },
-  });
-  if (!partner) {
-    throw new NotFoundException('Partner not found');
-  }
-  if (partner.status === EPartnerStatus.Merged) {
-    throw partnerMergedError();
-  }
-  return { kind: partner.kind, isForeign: partner.isForeign };
 };
 
 /**
@@ -143,6 +121,7 @@ export class PartnerBankAccountsService {
     private readonly audit: PartnerAuditService,
     private readonly entries: PartnerEntriesService,
     private readonly controlNotices: PartnerControlNoticesService,
+    private readonly stale: PartnerStaleService,
   ) {}
 
   /** A merged partner still lists its accounts: the partner kept has copies of them. */
@@ -177,7 +156,7 @@ export class PartnerBankAccountsService {
   ): Promise<IPartnerBankAccountView> {
     try {
       const { view, noticeIds } = await this.prisma.serializable(async (tx) => {
-        const { kind, isForeign } = await assertPartnerTakesChanges(tx, partnerId);
+        const { kind, isForeign } = await this.assertPartnerTakesChanges(tx, partnerId, context);
         const bank = await foreignBankColumns(tx, fields.bankId, foreignBank, isForeign);
         const before = await this.audit.readAccounts(tx, partnerId);
         const defaultBeforeId = await findDefaultId(tx, partnerId);
@@ -223,17 +202,24 @@ export class PartnerBankAccountsService {
   ): Promise<IPartnerBankAccountView> {
     try {
       const { view, noticeIds } = await this.prisma.serializable(async (tx) => {
-        const { kind } = await assertPartnerTakesChanges(tx, partnerId);
+        const { kind } = await this.assertPartnerTakesChanges(tx, partnerId, context);
         const before = await this.audit.readAccounts(tx, partnerId);
         const defaultBeforeId = await findDefaultId(tx, partnerId);
         const current = await tx.partnerBankAccount.findFirst({
           where: { id: accountId, partnerId },
-          select: { isDefault: true, isActive: true, updatedAt: true },
+          select: PARTNER_BANK_ACCOUNT_VIEW_SELECT,
         });
         if (!current) {
-          throw accountNotFound();
+          throw (await this.stale.describeMissingAccount(tx, accountId, context)).error;
         }
-        assertUnchangedSince(current.updatedAt, expectedUpdatedAt);
+        // Checked first, so that the same save sent again is not told its first copy got there.
+        if (isAlreadySaved(current, { ...fields, isDefault, isActive })) {
+          if (isDefault !== undefined || isActive !== undefined) {
+            await this.stale.assertAccountNotSetByOthers(tx, current, expectedUpdatedAt, context);
+          }
+          return { view: toAccountView(kind, current), noticeIds: [] };
+        }
+        await this.stale.assertAccountUnchanged(tx, current, expectedUpdatedAt, context);
         const nextIsActive = isActive ?? current.isActive;
         if (isDefault === true && !nextIsActive) {
           throw new AppException(
@@ -277,7 +263,7 @@ export class PartnerBankAccountsService {
    */
   async remove(partnerId: string, accountId: string, context: IAuditContext): Promise<void> {
     const noticeIds = await this.prisma.serializable(async (tx) => {
-      await assertPartnerTakesChanges(tx, partnerId);
+      await this.assertPartnerTakesChanges(tx, partnerId, context);
       const before = await this.audit.readAccounts(tx, partnerId);
       const defaultBeforeId = await findDefaultId(tx, partnerId);
       const removed = await tx.partnerBankAccount.findFirst({
@@ -285,7 +271,11 @@ export class PartnerBankAccountsService {
         select: { isDefault: true },
       });
       if (!removed) {
-        throw accountNotFound();
+        const missing = await this.stale.describeMissingAccount(tx, accountId, context);
+        if (missing.isOwn) {
+          return [];
+        }
+        throw missing.error;
       }
       await tx.partnerBankAccount.delete({ where: { id: accountId } });
       if (removed.isDefault) {
@@ -295,6 +285,28 @@ export class PartnerBankAccountsService {
       return this.recordNotices(tx, context, { partnerId, addedAccountId: null, defaultBeforeId });
     });
     this.controlNotices.dispatch(noticeIds);
+  }
+
+  /**
+   * An account is written only on a partner that exists and was not merged away. Returns its kind,
+   * which decides how the account is shown (QT-34), and whether it is marked foreign (QT-27.1 d).
+   */
+  private async assertPartnerTakesChanges(
+    tx: Prisma.TransactionClient,
+    partnerId: string,
+    context: IAuditContext,
+  ): Promise<{ kind: EPartnerKind; isForeign: boolean }> {
+    const partner = await tx.partner.findUnique({
+      where: { id: partnerId, ...LIVE_PARTNER },
+      select: { status: true, kind: true, isForeign: true },
+    });
+    if (!partner) {
+      throw (await this.stale.describeMissingPartner(tx, partnerId, context)).error;
+    }
+    if (partner.status === EPartnerStatus.Merged) {
+      throw await this.stale.mergedPartnerError(tx, partnerId);
+    }
+    return { kind: partner.kind, isForeign: partner.isForeign };
   }
 
   /** QT-27.3 a: the CEOs learn at once of a change to a partner that is in the books. */

@@ -12,6 +12,7 @@ import { PartnerImportRowResult, Prisma } from '@prisma/client';
 import { AppException } from '../../common/exceptions/app.exception';
 import { isPartnerCodeTaken, nextPartnerAutoCode } from './partner-codes';
 import { IDuplicateProbe, IStoredSuggestion } from './partner-duplicates';
+import { partnerCodeTakenError } from './partner-errors';
 import {
   checkImportRow,
   IImportCatalogues,
@@ -106,15 +107,6 @@ export const importRowDecidedError = (): AppException =>
     'The row no longer waits for a choice',
   );
 
-/** UC 4.6 6c: the code of the row is taken, so its partner is not added and the row still waits. */
-const importRowCodeTakenError = (code: string): AppException =>
-  new AppException(
-    HttpStatus.CONFLICT,
-    EApiErrorCode.PartnerCodeTaken,
-    `Partner code ${code} is already in use`,
-    { mentions: [code] },
-  );
-
 /**
  * UC 4.6 6c, before "Không phải, tạo mới" adds the partner of a row: the code the row came with
  * must still be free (QT-01). No other code is given in its place. A row without a code passes.
@@ -125,7 +117,7 @@ export const assertRowCodeFree = async (
 ): Promise<void> => {
   const code = getImportCode(cells);
   if (code !== '' && (await isPartnerCodeTaken(tx, code))) {
-    throw importRowCodeTakenError(code);
+    throw partnerCodeTakenError(code);
   }
 };
 

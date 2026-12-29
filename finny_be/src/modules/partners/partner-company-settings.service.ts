@@ -29,8 +29,9 @@ import {
   partnerAuditEntry,
   toSettingAuditValues,
 } from './partner-audit.service';
-import { assertUnchangedSince, partnerMergedError } from './partner-errors';
+import { isAlreadySaved } from './partner-errors';
 import { LIVE_PARTNER } from './partner-scope';
+import { PartnerStaleService } from './partner-stale.service';
 
 /** What a company's empty field falls back to (QT-09 b): the partner's own credit days. */
 const PARTNER_DEFAULTS_SELECT = {
@@ -81,6 +82,7 @@ export class PartnerCompanySettingsService {
     private readonly permissions: PermissionsService,
     private readonly access: PartnerAccessService,
     private readonly audit: PartnerAuditService,
+    private readonly stale: PartnerStaleService,
   ) {}
 
   /**
@@ -158,10 +160,10 @@ export class PartnerCompanySettingsService {
         select: PARTNER_DEFAULTS_SELECT,
       });
       if (!partner) {
-        throw new NotFoundException('Partner not found');
+        throw (await this.stale.describeMissingPartner(tx, partnerId, context)).error;
       }
       if (partner.status === EPartnerStatus.Merged) {
-        throw partnerMergedError();
+        throw await this.stale.mergedPartnerError(tx, partnerId);
       }
       const found = await tx.company.findUnique({
         where: { id: companyId },
@@ -180,7 +182,26 @@ export class PartnerCompanySettingsService {
       }
       const where = { partnerId_companyId: { partnerId, companyId } };
       const before = await tx.partnerCompanySetting.findUnique({ where, select: SETTING_SELECT });
-      assertUnchangedSince(before?.updatedAt ?? null, dto.expectedUpdatedAt);
+      const present = (row: TSettingRow | null): IPartnerCompanySetting => {
+        const saved = row && toSavedValues(row);
+        return {
+          company,
+          saved,
+          updatedAt: row && row.updatedAt.toISOString(),
+          applied: toAppliedSetting(saved, partner),
+          canUpdate: true,
+        };
+      };
+      // Checked first, so that the same save sent again is not told its first copy got there.
+      if (before ? isAlreadySaved(toSavedValues(before), values) : isEmpty) {
+        return present(before);
+      }
+      await this.stale.assertSettingUnchanged(
+        tx,
+        { partnerId, companyId, row: before },
+        dto.expectedUpdatedAt,
+        context,
+      );
       const entry = (
         action: EAuditAction,
         id: string,
@@ -190,22 +211,14 @@ export class PartnerCompanySettingsService {
           companyId,
           ...logged,
         });
-      if (isEmpty) {
-        if (before) {
-          await tx.partnerCompanySetting.delete({ where: { id: before.id } });
-          await this.audit.record(
-            tx,
-            context,
-            entry(EAuditAction.Delete, before.id, { before: toSettingAuditValues(before) }),
-          );
-        }
-        return {
-          company,
-          saved: null,
-          updatedAt: null,
-          applied: toAppliedSetting(null, partner),
-          canUpdate: true,
-        };
+      if (before && isEmpty) {
+        await tx.partnerCompanySetting.delete({ where: { id: before.id } });
+        await this.audit.record(
+          tx,
+          context,
+          entry(EAuditAction.Delete, before.id, { before: toSettingAuditValues(before) }),
+        );
+        return present(null);
       }
       const after = await tx.partnerCompanySetting.upsert({
         where,
@@ -225,14 +238,7 @@ export class PartnerCompanySettingsService {
           await this.audit.record(tx, context, entry(EAuditAction.Update, after.id, changed));
         }
       }
-      const saved = toSavedValues(after);
-      return {
-        company,
-        saved,
-        updatedAt: after.updatedAt.toISOString(),
-        applied: toAppliedSetting(saved, partner),
-        canUpdate: true,
-      };
+      return present(after);
     });
   }
 }
