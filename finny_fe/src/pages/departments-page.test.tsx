@@ -333,6 +333,32 @@ describe('department page, UC 4.7 as specified', () => {
     });
   });
 
+  it.each([
+    [true, 'says the administrators were told'],
+    [false, 'says no more than "Đã lưu"'],
+  ])('US-07 H74 after a save, isHeadWithoutRoleReported %s, %s', async (isReported) => {
+    server.use(
+      http.patch('*/api/backend/departments/:id', () =>
+        HttpResponse.json({
+          ...departmentTreeFixture.rows[0],
+          code: 'QC',
+          isHeadWithoutRoleReported: isReported,
+        }),
+      ),
+    );
+    renderPage('?department=d-qc');
+    await findRows();
+    await press('Sửa');
+    await userEvent.type(await screen.findByLabelText('Tên phòng ban'), ' 2');
+    await press('Lưu');
+
+    expect(await screen.findByText('Đã lưu phòng ban QC')).toBeInTheDocument();
+    const told = screen.queryByText(
+      'Người này chưa giữ vai trò Quản lý ở pháp nhân này nên phiếu của phòng ban sẽ do Tổng giám đốc duyệt. Hệ thống đã báo quản trị viên',
+    );
+    expect(told !== null).toBe(isReported);
+  });
+
   describe('a department deleted by someone else since the page was opened (MSG-CHUNG-10)', () => {
     it('US-07 R72 says so as soon as "Sửa" is pressed', async () => {
       server.use(

@@ -45,7 +45,7 @@ const CreateDepartmentForm = ({
   const company = useSessionQuery().data?.activeCompany;
   const form = useDepartmentForm();
   const { mutate, isPending, error } = useCreateDepartmentMutation();
-  const { showDone } = useDepartmentToast();
+  const { showSaved } = useDepartmentToast();
   const refusals = useDepartmentErrors(form, error);
   const head = useWatch({ control: form.control, name: 'headEmployeeId' });
 
@@ -54,7 +54,7 @@ const CreateDepartmentForm = ({
       onSuccess: (created) => {
         onClose();
         onSaved(created.id);
-        showDone('toast.saved', created);
+        showSaved(created);
       },
       onError: refusals.applyRefusal,
     });

@@ -429,6 +429,67 @@ describe('FIN-01 UC 4.7: departments', () => {
       expect(reply.status).toBe(200);
     });
 
+    describe('a head without the manager role, reported to the administrators (3e, Bảng 3.3c)', () => {
+      const adminRole = (userId: string) => ({
+        userId_companyId_role: {
+          userId,
+          companyId: group.mindra.id,
+          role: CompanyRole.COMPANY_ADMIN,
+        },
+      });
+      const makeAdmin = (userId: string) =>
+        app.prisma.userCompanyRole.upsert({
+          where: adminRole(userId),
+          create: adminRole(userId).userId_companyId_role,
+          update: {},
+        });
+      const roleMails = () => app.outbox.filter(({ text }) => text.includes('Hãy gán vai trò'));
+      const isReported = (reply: IReply): boolean | undefined =>
+        departmentSchema.parse(reply.data).isHeadWithoutRoleReported;
+
+      it('H74 tells them when such a head is set, by an add or an edit, and only then', async () => {
+        await makeAdmin(admin.id);
+        const directorId = (await employeeOf(group.mindra.id, director)).id;
+        const managerId = (await employeeOf(group.mindra.id, qc)).id;
+
+        const added = await create(
+          ns,
+          newDepartment({ name: 'Nhóm Thử', headEmployeeId: directorId }),
+        );
+        expect(isReported(added)).toBe(true);
+        const { id } = departmentSchema.parse(added.data);
+        const save = async (changes: object) =>
+          isReported(await edit(ns, id, await formOf(ns, id, changes)));
+        // The head stays: there is nothing new to tell.
+        expect(await save({ name: 'Nhóm Thử 2' })).toBe(false);
+        expect(await save({ headEmployeeId: managerId })).toBe(false);
+        expect(await save({ headEmployeeId: null })).toBe(false);
+        expect(await save({ headEmployeeId: directorId })).toBe(true);
+        await settled();
+
+        const sentence = (name: string) =>
+          `Trưởng bộ phận nhân sự vừa đặt ${director.name} làm trưởng phòng ${name} tại Mindra. Người này chưa giữ vai trò Quản lý. Hãy gán vai trò Quản lý nếu cần`;
+        expect(roleMails().map(({ to, text }) => [to, text])).toEqual([
+          [admin.email, expect.stringContaining(sentence('Nhóm Thử'))],
+          [admin.email, expect.stringContaining(sentence('Nhóm Thử 2'))],
+        ]);
+      });
+
+      it('E84 claims nothing when no other administrator is there to be told', async () => {
+        await app.prisma.userCompanyRole.deleteMany({
+          where: { companyId: group.mindra.id, role: CompanyRole.COMPANY_ADMIN },
+        });
+        await makeAdmin(director.id);
+        const directorId = (await employeeOf(group.mindra.id, director)).id;
+
+        expect(isReported(await create(ns, newDepartment({ headEmployeeId: directorId })))).toBe(
+          false,
+        );
+        await settled();
+        expect(roleMails()).toEqual([]);
+      });
+    });
+
     it('H30 takes a code used in another company', async () => {
       const atHoanLong = await openSession(app, hr.email, {
         ip: HR_IP,

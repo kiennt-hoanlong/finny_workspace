@@ -152,3 +152,13 @@ Theo mục 6 dòng 7 của `finny-tai-lieu-ba/docs/r0-fin-01.md@d195d9e0`. Dùng
 | Mở hộp Sửa phòng ban | Đọc lựa chọn của phòng ban đã xóa; đọc lại khi hộp đang mở thì giữ biểu mẫu | R72, R73 |
 | Sửa, nghỉ việc, làm việc lại, Xóa hồ sơ nhân viên | Cùng chỗ đọc hồ sơ trước khi ghi | `employees.e2e-spec.ts`, `resigned-access.e2e-spec.ts`, `resigned-approvals.e2e-spec.ts` |
 | Bấm Xóa hồ sơ bị từ chối ngoài các lý do X1b đến X1e (mất mạng, hết quyền, bản ghi đã bị xóa) | Trước đây trang không báo gì; nay hiện câu báo trên trang | R82; `employee-pages.test.tsx` |
+
+## Báo quản trị viên khi trưởng phòng chưa giữ vai trò Quản lý (TASK-1455)
+
+Theo 4.7 3e và Bảng 3.3c. Tin ghi vào bảng thông báo chờ gửi trong cùng giao dịch lưu phòng ban, gửi bằng email như các dòng khác của Bảng 3.3c cho tới khi nối Lark (TASK-1149). Người nhận: người đang giữ vai trò Quản trị của pháp nhân, trừ chính trưởng phòng đó. Câu trả lời của Lưu có thêm `isHeadWithoutRoleReported`; màn hình chỉ nói "Hệ thống đã báo" khi giá trị này đúng. Lưu ý trong hộp bỏ vế "Hãy báo quản trị viên nếu cần gán vai trò". Không migration. Case H74, E84.
+
+| Phần bị chạm | Vì sao | Case hoặc bộ đã chạy lại |
+| --- | --- | --- |
+| Tin báo Tổng giám đốc về trưởng phòng | Ghi cùng lúc với tin mới | H22, H24 |
+| Dấu Bộ phận Nhân sự | Cùng lần lưu | `department-hr-flag.e2e-spec.ts` |
+| Mẫu tin FIN-01 | Thêm một mẫu | `notification-templates.spec.ts` |

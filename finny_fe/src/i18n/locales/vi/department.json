@@ -44,7 +44,7 @@
     "head": "Trưởng phòng",
     "headPlaceholder": "Chọn trưởng phòng",
     "headHint": "Chỉ hiện người có hồ sơ Đang làm việc ở {{company}} và đã nối tài khoản đăng nhập",
-    "headNotManager": "Người này chưa giữ vai trò Quản lý ở pháp nhân này nên phiếu của phòng ban sẽ do Tổng giám đốc duyệt. Hãy báo quản trị viên nếu cần gán vai trò",
+    "headNotManager": "Người này chưa giữ vai trò Quản lý ở pháp nhân này nên phiếu của phòng ban sẽ do Tổng giám đốc duyệt",
     "headNotManagerDetail": "Vẫn lưu được.",
     "isHrDepartment": "Là Bộ phận Nhân sự",
     "isHrDepartmentHint": "Trưởng phòng của phòng ban này xác nhận đề nghị đổi tài khoản nhận lương. Mỗi pháp nhân nhiều nhất một phòng ban mang dấu này",
@@ -89,6 +89,7 @@
   "empty": "{{company}} chưa có phòng ban nào",
   "toast": {
     "saved": "Đã lưu phòng ban {{code}}",
+    "headWithoutRole": "Người này chưa giữ vai trò Quản lý ở pháp nhân này nên phiếu của phòng ban sẽ do Tổng giám đốc duyệt. Hệ thống đã báo quản trị viên",
     "deactivated": "Đã ngừng dùng phòng ban {{code}}",
     "reactivated": "Đã dùng lại phòng ban {{code}}",
     "deleted": "Đã xóa phòng ban {{code}}"

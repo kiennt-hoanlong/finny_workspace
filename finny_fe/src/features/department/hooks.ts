@@ -26,7 +26,7 @@ import { departmentPageSearchParams } from './search-params';
 import { describeStaffLeft } from './staff-refusal';
 import { useDepartmentRemovedText } from './use-department-removed-text';
 
-import type { IDepartment, IDepartmentTreeRow } from '@finny/shared';
+import type { IDepartment, IDepartmentSaved, IDepartmentTreeRow } from '@finny/shared';
 
 import type { IHistoryRange } from '@/lib';
 
@@ -107,6 +107,13 @@ export const useDepartmentToast = () => {
   return {
     showDone: (key: string, { code }: Pick<IDepartment, 'code'>): void =>
       showToast(t(key, { ns: 'department', code })),
+    // 3e: the administrators are named only once they were told.
+    showSaved: ({ code, isHeadWithoutRoleReported }: IDepartmentSaved): void =>
+      showToast(
+        tDepartment('toast.saved', { code }),
+        'success',
+        isHeadWithoutRoleReported ? tDepartment('toast.headWithoutRole') : undefined,
+      ),
     showRefusal: (error: unknown): void => {
       // 5c: the employees and the head on a line each.
       const [staff, head] = describeStaffLeft(error, tDepartment);

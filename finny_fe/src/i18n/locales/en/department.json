@@ -44,7 +44,7 @@
     "head": "Head",
     "headPlaceholder": "Choose a head",
     "headHint": "Only people with a working employee record at {{company}} linked to a sign-in account",
-    "headNotManager": "This person does not hold the Manager role at this legal entity, so the department's requests will be approved by the CEO. Ask an administrator if the role should be assigned",
+    "headNotManager": "This person does not hold the Manager role at this legal entity, so the department's requests will be approved by the CEO",
     "headNotManagerDetail": "You can still save.",
     "isHrDepartment": "This is the HR department",
     "isHrDepartmentHint": "The head of this department confirms payroll account change requests. At most one department a company carries this mark",
@@ -89,6 +89,7 @@
   "empty": "{{company}} has no departments yet",
   "toast": {
     "saved": "Department {{code}} saved",
+    "headWithoutRole": "This person does not hold the Manager role at this legal entity, so the department's requests will be approved by the CEO. The administrators have been told",
     "deactivated": "Stopped using department {{code}}",
     "reactivated": "Department {{code}} is in use again",
     "deleted": "Department {{code}} deleted"

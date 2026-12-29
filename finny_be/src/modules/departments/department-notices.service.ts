@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { Prisma } from '@prisma/client';
+import { CompanyRole, Prisma } from '@prisma/client';
 import { displayCompanyName } from '../../common/rules/company-name';
 import { ControlRecipientsService } from '../notifications/control-recipients.service';
 import { ENotificationKind } from '../notifications/notification-kinds';
@@ -67,6 +67,44 @@ export class DepartmentNoticesService {
     return this.notifications.recordForAll(tx, recipients, {
       kind: ENotificationKind.DepartmentHeadSetControl,
       payload: { ...notice, headName },
+    });
+  }
+
+  /**
+   * UC 4.7, 3e, Bảng 3.3c: a new head who does not hold the Manager role there is reported to the
+   * administrators of the company, who may give it. By email until Lark is connected.
+   */
+  async recordHeadWithoutRole(
+    tx: Prisma.TransactionClient,
+    { companyId, actor }: IWriter,
+    { departmentName, fromUserId, toUserId }: IHeadChange,
+  ): Promise<string[]> {
+    if (toUserId === null || fromUserId === toUserId) {
+      return [];
+    }
+    const held = await tx.userCompanyRole.count({
+      where: { userId: toUserId, companyId, role: CompanyRole.MANAGER },
+    });
+    if (held > 0) {
+      return [];
+    }
+    const recipients = await this.controlRecipients.findRoleGivers(tx, companyId, toUserId);
+    const company = await tx.company.findUniqueOrThrow({
+      where: { id: companyId },
+      select: { name: true, shortName: true },
+    });
+    const head = await tx.user.findUniqueOrThrow({
+      where: { id: toUserId },
+      select: { name: true },
+    });
+    return this.notifications.recordForAll(tx, recipients, {
+      kind: ENotificationKind.DepartmentHeadWithoutRole,
+      payload: {
+        actor,
+        headName: head.name,
+        departmentName,
+        companyName: displayCompanyName(company),
+      },
     });
   }
 

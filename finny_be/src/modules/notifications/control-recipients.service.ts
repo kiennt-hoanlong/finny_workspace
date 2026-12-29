@@ -142,6 +142,19 @@ export class ControlRecipientsService {
   }
 
   /**
+   * FIN-01 Bảng 3.3c: the administrators of a company, asked to give `subjectId` a role; never that
+   * person, and nobody in their place.
+   */
+  async findRoleGivers(
+    tx: Prisma.TransactionClient,
+    companyId: string,
+    subjectId: string,
+  ): Promise<string[]> {
+    const administrators = await this.findActiveHolders(tx, companyId, CompanyRole.COMPANY_ADMIN);
+    return administrators.filter((id) => id !== subjectId);
+  }
+
+  /**
    * FIN-02 QT-84 b, Bảng 3.1 dòng 14: a CEO option of a company changed. Every active CEO and
    * chief accountant of the company, the CEO who changed it included.
    */

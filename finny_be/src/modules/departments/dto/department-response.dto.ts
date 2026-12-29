@@ -1,6 +1,7 @@
 import {
   EDepartmentStatus,
   IDepartment,
+  IDepartmentSaved,
   IDepartmentActions,
   IDepartmentFormOptions,
   IDepartmentHead,
@@ -45,6 +46,13 @@ export class DepartmentResponseDto implements IDepartment {
 
   @ApiProperty({ format: 'date-time' })
   updatedAt!: string;
+}
+
+export class DepartmentSavedResponseDto extends DepartmentResponseDto implements IDepartmentSaved {
+  @ApiProperty({
+    description: 'This save set a head without the Manager role, and the administrators were told',
+  })
+  isHeadWithoutRoleReported!: boolean;
 }
 
 export class DepartmentActionsResponseDto implements IDepartmentActions {

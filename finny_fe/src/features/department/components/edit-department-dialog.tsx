@@ -59,7 +59,7 @@ const EditDepartmentForm = ({
   const [opened] = useState(department);
   const form = useDepartmentForm(opened);
   const { mutate, isPending, error } = useUpdateDepartmentMutation();
-  const { showDone } = useDepartmentToast();
+  const { showSaved } = useDepartmentToast();
   const head = useWatch({ control: form.control, name: 'headEmployeeId' });
   const refusals = useDepartmentErrors(form, error);
 
@@ -71,7 +71,7 @@ const EditDepartmentForm = ({
         onSuccess: (saved) => {
           onClose();
           onSaved(saved.id);
-          showDone('toast.saved', saved);
+          showSaved(saved);
         },
         onError: refusals.applyRefusal,
       },

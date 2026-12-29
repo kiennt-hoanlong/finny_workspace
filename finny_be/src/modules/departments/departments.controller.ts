@@ -2,6 +2,7 @@ import {
   EAuditModule,
   EPermissionAction,
   IDepartment,
+  IDepartmentSaved,
   IDepartmentFormOptions,
   IDepartmentTree,
   IRecordHistoryEntry,
@@ -37,6 +38,7 @@ import { CreateDepartmentDto } from './dto/create-department.dto';
 import {
   DepartmentFormOptionsResponseDto,
   DepartmentResponseDto,
+  DepartmentSavedResponseDto,
   DepartmentTreeResponseDto,
 } from './dto/department-response.dto';
 import { UpdateDepartmentDto } from './dto/update-department.dto';
@@ -103,18 +105,18 @@ export class DepartmentsController {
     return this.tree.findHistory(user, id, query);
   }
 
-  @ApiEnvelope(DepartmentResponseDto, { status: HttpStatus.CREATED })
+  @ApiEnvelope(DepartmentSavedResponseDto, { status: HttpStatus.CREATED })
   @RequireHrWrite(Create)
   @Post()
   create(
     @CurrentUser() user: IAuthUser,
     @Body() dto: CreateDepartmentDto,
     @AuditContext() audit: IAuditContext,
-  ): Promise<IDepartment> {
+  ): Promise<IDepartmentSaved> {
     return this.writes.create(user, dto, audit);
   }
 
-  @ApiEnvelope(DepartmentResponseDto)
+  @ApiEnvelope(DepartmentSavedResponseDto)
   @ApiErrors(HttpStatus.NOT_FOUND, HttpStatus.CONFLICT)
   @RequireHrWrite(Update)
   @Patch(':id')
@@ -123,7 +125,7 @@ export class DepartmentsController {
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: UpdateDepartmentDto,
     @AuditContext() audit: IAuditContext,
-  ): Promise<IDepartment> {
+  ): Promise<IDepartmentSaved> {
     return this.writes.update(user, id, dto, audit);
   }
 
