@@ -1,11 +1,13 @@
 import { useId } from 'react';
 
+import { PARTNER_CREDIT_DAYS_MAX } from '@finny/shared';
 import { Controller } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 
 import { Field, FieldError, FieldLabel, NumberInput } from '@mindra-ui';
 
 import { CREDIT_LIMIT_FRACTION_DIGITS } from '../company-setting-format';
+import { filterTypedDays } from '../typed-days';
 import styles from './edit-partner-company-setting-dialog.module.css';
 import { PartnerTextField } from './partner-text-field';
 
@@ -21,9 +23,9 @@ interface IPartnerCreditLimitFieldProps {
 }
 
 /**
- * "Hạn mức công nợ" (Bảng 4.7 field 4): đồng in the vi-VN form, "500.000.000", at most 2
- * decimals. A minus goes through, so that the message of UC 4.7 3c can name it. The form holds
- * the amount as the decimal text the backend takes, "500000000".
+ * "Hạn mức công nợ" (Bảng 4.7 field 4): whole đồng in the vi-VN form, "500.000.000". A minus and
+ * decimals go through, so that the messages of UC 4.7 3c and 3e can name them. The form holds the
+ * amount as the text the backend takes, "500000000".
  */
 const PartnerCreditLimitField = ({ control, id, error }: IPartnerCreditLimitFieldProps) => {
   const { t } = useTranslation('partner');
@@ -42,6 +44,7 @@ const PartnerCreditLimitField = ({ control, id, error }: IPartnerCreditLimitFiel
             autoComplete="off"
             fractionDigits={CREDIT_LIMIT_FRACTION_DIGITS}
             id={id}
+            minFractionDigits={0}
             name={name}
             onBlur={onBlur}
             onValueChange={(amount) => onChange(amount === null ? '' : String(amount))}
@@ -52,6 +55,51 @@ const PartnerCreditLimitField = ({ control, id, error }: IPartnerCreditLimitFiel
       />
       <FieldError>{error}</FieldError>
     </Field>
+  );
+};
+
+interface ICompanyCreditDaysFieldProps {
+  form: TPartnerCompanySettingFormApi;
+  name: 'receivableCreditDays' | 'payableCreditDays';
+  id: string;
+  /** The partner's own term, which the box overrides (QT-09); `null` when it has none. */
+  partnerDays: number | null;
+  className?: string;
+}
+
+/** One box of "Số ngày được nợ" (Bảng 4.7 field 5): empty, the term of the partner applies. */
+const CompanyCreditDaysField = ({
+  form,
+  name,
+  id,
+  partnerDays,
+  className,
+}: ICompanyCreditDaysFieldProps) => {
+  const { t } = useTranslation('partner');
+  const box = form.register(name);
+  const message = form.formState.errors[name]?.message;
+
+  return (
+    <PartnerTextField
+      autoComplete="off"
+      className={styles.number}
+      error={message ? t(message, { max: PARTNER_CREDIT_DAYS_MAX }) : undefined}
+      fieldClassName={className}
+      id={id}
+      inputMode="numeric"
+      label={t(`companySetting.field.${name}`)}
+      placeholder={t('companySetting.placeholder.empty')}
+      hint={
+        partnerDays === null
+          ? undefined
+          : t('companySetting.daysOverrideHint', { days: partnerDays })
+      }
+      {...box}
+      onChange={(event) => {
+        filterTypedDays(event);
+        void box.onChange(event);
+      }}
+    />
   );
 };
 
@@ -82,9 +130,6 @@ export const PartnerCompanySettingFields = ({
 
   /** Messages of the schema are i18n keys with their namespace. */
   const getErrorText = (message?: string): string | undefined => (message ? t(message) : undefined);
-  /** Under a box of days, while the partner has a term of its own that the box overrides. */
-  const getDaysHint = (days: number | null): string | undefined =>
-    days === null ? undefined : t('companySetting.daysOverrideHint', { days });
 
   return (
     <div className={styles.fields}>
@@ -119,28 +164,18 @@ export const PartnerCompanySettingFields = ({
         error={getErrorText(errors.creditLimit?.message)}
         id={`${id}-limit`}
       />
-      <PartnerTextField
-        autoComplete="off"
-        className={styles.number}
-        error={getErrorText(errors.receivableCreditDays?.message)}
-        fieldClassName={styles.firstColumn}
-        hint={getDaysHint(defaults.receivableCreditDays)}
+      <CompanyCreditDaysField
+        className={styles.firstColumn}
+        form={form}
         id={`${id}-receivable-days`}
-        inputMode="numeric"
-        label={t('companySetting.field.receivableCreditDays')}
-        placeholder={t('companySetting.placeholder.empty')}
-        {...register('receivableCreditDays')}
+        name="receivableCreditDays"
+        partnerDays={defaults.receivableCreditDays}
       />
-      <PartnerTextField
-        autoComplete="off"
-        className={styles.number}
-        error={getErrorText(errors.payableCreditDays?.message)}
-        hint={getDaysHint(defaults.payableCreditDays)}
+      <CompanyCreditDaysField
+        form={form}
         id={`${id}-payable-days`}
-        inputMode="numeric"
-        label={t('companySetting.field.payableCreditDays')}
-        placeholder={t('companySetting.placeholder.empty')}
-        {...register('payableCreditDays')}
+        name="payableCreditDays"
+        partnerDays={defaults.payableCreditDays}
       />
     </div>
   );

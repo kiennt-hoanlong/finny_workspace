@@ -93,8 +93,8 @@ export const PARTNER_DEFAULT_PAYABLE_ACCOUNT = '331';
 export const PARTNER_RECEIVABLE_ACCOUNT_PATTERN = /^131\d{0,7}$/;
 /** UC 4.7 3b: 331, or an account under it such as 3311. */
 export const PARTNER_PAYABLE_ACCOUNT_PATTERN = /^331\d{0,7}$/;
-/** UC 4.7 Bảng 4.7 field 4: đồng, 0 or more, at most 2 decimals. */
-export const PARTNER_CREDIT_LIMIT_PATTERN = /^\d{1,16}(\.\d{1,2})?$/;
+/** UC 4.7 3e, Bảng 4.7 field 4: whole đồng, 0 or more, at most 15 digits. */
+export const PARTNER_CREDIT_LIMIT_PATTERN = /^\d{1,15}$/;
 
 /**
  * QT-33 a: the roles a partner added on a journal line is given beforehand, by the "Nguồn ngày đến
@@ -657,7 +657,7 @@ export interface IPartnerCompanySettingValues {
   receivableAccountCode: string | null;
   /** `PARTNER_PAYABLE_ACCOUNT_PATTERN`. */
   payableAccountCode: string | null;
-  /** Đồng, as a decimal string: `PARTNER_CREDIT_LIMIT_PATTERN`. */
+  /** Đồng: `PARTNER_CREDIT_LIMIT_PATTERN`. A limit saved before v0.4.0 may have decimals: "1234.5". */
   creditLimit: string | null;
   /** Whole numbers from 0 to `PARTNER_CREDIT_DAYS_MAX`. */
   receivableCreditDays: number | null;

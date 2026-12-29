@@ -264,8 +264,16 @@
       "roleRequired": "No role is picked. Pick Is a customer, Is a supplier or both",
       "internalCompanyRequired": "The matching company is missing. Pick it",
       "companyUnavailable": "This company is no longer active. Pick another company",
-      "creditDays": "Credit days are a whole number from 0 to {{max}}",
       "identityLocked": "This partner has posted entries, so its tax code, its type and the Foreign box can no longer change. If they are wrong, add a new partner with the right details, then merge this one into it"
+    }
+  },
+  "creditDays": {
+    "error": {
+      "receivableNegative": "Receivable credit days cannot be negative. Enter 0 or more",
+      "payableNegative": "Payable credit days cannot be negative. Enter 0 or more",
+      "notWhole": "Credit days must be a whole number of 0 or more. Enter them again",
+      "receivableTooMany": "Receivable credit days must be from 0 to {{max}}. Enter them again",
+      "payableTooMany": "Payable credit days must be from 0 to {{max}}. Enter them again"
     }
   },
   "duplicate": {
@@ -708,9 +716,8 @@
     "error": {
       "receivableAccount": "The receivable account is not 131 or an account under 131. Choose again",
       "payableAccount": "The payable account is not 331 or an account under 331. Choose again",
-      "negative": "The credit limit and credit days cannot be negative. Enter 0 or more",
-      "amountFormat": "The credit limit is an amount with at most 2 decimals",
-      "daysFormat": "Credit days are a whole number from 0 to 999"
+      "limitNegative": "The credit limit cannot be negative. Enter 0 or more",
+      "limitFormat": "The credit limit is a whole amount in dong, at most 15 digits. Enter it again"
     }
   },
   "import": {

@@ -426,9 +426,6 @@ const requiredReason = (maxLength: number) =>
     .min(1, { error: 'partner:reason.required' })
     .max(maxLength, { error: TOO_LONG });
 
-/** Shown with `{ max: PARTNER_CREDIT_DAYS_MAX }`. */
-const CREDIT_DAYS = 'partner:form.error.creditDays';
-
 /** A text box that may stay empty: blank means "none", which the backend stores as `null`. */
 const optionalText = (maxLength: number) =>
   z
@@ -437,23 +434,49 @@ const optionalText = (maxLength: number) =>
     .max(maxLength, { error: TOO_LONG })
     .transform((value) => value || null);
 
+const isNegative = (value: string): boolean => value.startsWith('-');
+
+/** Messages that name the box they are about (MSG-CHUNG-22). */
+interface ICreditDaysMessages {
+  negative: string;
+  /** Shown with `{ max: PARTNER_CREDIT_DAYS_MAX }`. */
+  tooMany: string;
+}
+
+const RECEIVABLE_DAYS: ICreditDaysMessages = {
+  negative: 'partner:creditDays.error.receivableNegative',
+  tooMany: 'partner:creditDays.error.receivableTooMany',
+};
+
+const PAYABLE_DAYS: ICreditDaysMessages = {
+  negative: 'partner:creditDays.error.payableNegative',
+  tooMany: 'partner:creditDays.error.payableTooMany',
+};
+
+/** What is wrong with a number of days (UC 4.2 5d, UC 4.7 3c), `undefined` when nothing is. */
+const getCreditDaysMessage = (
+  value: string,
+  { negative, tooMany }: ICreditDaysMessages,
+): string | undefined => {
+  if (isNegative(value)) return negative;
+  if (!/^\d*$/.test(value)) return 'partner:creditDays.error.notWhole';
+  return Number(value) > PARTNER_CREDIT_DAYS_MAX ? tooMany : undefined;
+};
+
 /**
- * A box of credit days (table 4.2, field 15): whole days, typed as text. Anything but digits is
- * refused, not read, so "7.5" or "1,5" never becomes 75 or 15 days. An empty box is `null`, no
- * term at the partner (QT-09); 0 is a term, payment on the day.
+ * A box of credit days, of the partner (table 4.2, field 15) or of one company (Bảng 4.7): whole
+ * days, typed as text. Anything but digits is refused, not read, so "7.5" or "1,5" never becomes 75
+ * or 15 days. An empty box is `null`, no term of its own (QT-09); 0 is a term, payment on the day.
  */
-const creditDays = z
-  .string()
-  .trim()
-  .regex(/^\d*$/, { error: CREDIT_DAYS })
-  .transform((value) => (value ? Number(value) : null))
-  // `z.number` also refuses digits too many to hold, which read as Infinity.
-  .pipe(
-    z
-      .number({ error: CREDIT_DAYS })
-      .max(PARTNER_CREDIT_DAYS_MAX, { error: CREDIT_DAYS })
-      .nullable(),
-  );
+const creditDays = (messages: ICreditDaysMessages) =>
+  z
+    .string()
+    .trim()
+    .superRefine((value, ctx) => {
+      const message = getCreditDaysMessage(value, messages);
+      if (message) ctx.addIssue({ code: 'custom', message });
+    })
+    .transform((value) => (value === '' ? null : Number(value)));
 
 /** A number typed over its mask that still holds some of its `*` (QT-34 a). */
 const MASKED_NUMBER = 'partner:form.error.maskedNumber';
@@ -559,8 +582,8 @@ const composePartnerFormSchema = (masks: IPartnerFormMasks) =>
         })
         .transform((value) => value || null),
       contactName: optionalText(PARTNER_CONTACT_NAME_MAX_LENGTH),
-      receivableCreditDays: creditDays,
-      payableCreditDays: creditDays,
+      receivableCreditDays: creditDays(RECEIVABLE_DAYS),
+      payableCreditDays: creditDays(PAYABLE_DAYS),
     })
     .superRefine((form, ctx) => {
       const addIssue = (path: keyof typeof form, message: string | undefined): void => {
@@ -833,22 +856,6 @@ const accountCodeField = (pattern: RegExp, error: string) =>
     .refine((value) => value === '' || pattern.test(value), { error })
     .transform((value) => value || null);
 
-/** UC 4.7 3c names a negative number; another wrong text gets the format of the field. */
-const notNegative = (value: string): boolean => !value.startsWith('-');
-
-const creditDaysField = z
-  .string()
-  .trim()
-  .refine(notNegative, { error: `${COMPANY_SETTING_ERROR}.negative` })
-  .refine(
-    (value) =>
-      !notNegative(value) ||
-      value === '' ||
-      (/^\d+$/.test(value) && Number(value) <= PARTNER_CREDIT_DAYS_MAX),
-    { error: `${COMPANY_SETTING_ERROR}.daysFormat` },
-  )
-  .transform((value) => (value === '' ? null : Number(value)));
-
 /**
  * The dialog "Sửa thiết lập theo pháp nhân" (UC 4.7, Bảng 4.7), its boxes as typed. Every box
  * empty brings the company back to the defaults.
@@ -865,14 +872,15 @@ export const partnerCompanySettingFormSchema = z.object({
   creditLimit: z
     .string()
     .trim()
-    .refine(notNegative, { error: `${COMPANY_SETTING_ERROR}.negative` })
+    // 3c, then 3e: one message tells one thing.
+    .refine((value) => !isNegative(value), { error: `${COMPANY_SETTING_ERROR}.limitNegative` })
     .refine(
-      (value) => !notNegative(value) || value === '' || PARTNER_CREDIT_LIMIT_PATTERN.test(value),
-      { error: `${COMPANY_SETTING_ERROR}.amountFormat` },
+      (value) => isNegative(value) || value === '' || PARTNER_CREDIT_LIMIT_PATTERN.test(value),
+      { error: `${COMPANY_SETTING_ERROR}.limitFormat` },
     )
     .transform((value) => value || null),
-  receivableCreditDays: creditDaysField,
-  payableCreditDays: creditDaysField,
+  receivableCreditDays: creditDays(RECEIVABLE_DAYS),
+  payableCreditDays: creditDays(PAYABLE_DAYS),
 }) satisfies z.ZodType<TUpdatePartnerCompanySettingInput>;
 
 export type TPartnerCompanySettingFormValues = z.input<typeof partnerCompanySettingFormSchema>;

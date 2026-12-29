@@ -553,8 +553,8 @@ describe('FIN-03 mục 6: a partner, a bank account or a setting someone changed
     });
 
     it('answers the same save sent again as saved, and writes it once', async () => {
-      // "1000.50" is kept as 1000.5: the same limit.
-      const save = { creditLimit: '1000.50', expectedUpdatedAt: null };
+      // "0001000" is kept as 1000: the same limit.
+      const save = { creditLimit: '0001000', expectedUpdatedAt: null };
 
       const replies = [await put(save), await put(save)];
 

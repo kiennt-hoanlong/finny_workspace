@@ -149,7 +149,7 @@ export class PartnerCompanySettingsService {
     const values = {
       receivableAccountCode: dto.receivableAccountCode ?? null,
       payableAccountCode: dto.payableAccountCode ?? null,
-      // As the database gives it back: "1000.50" is the limit saved as 1000.5.
+      // As the database gives it back: "0001000" is the limit saved as 1000.
       creditLimit: dto.creditLimit ? new Prisma.Decimal(dto.creditLimit).toString() : null,
       receivableCreditDays: dto.receivableCreditDays ?? null,
       payableCreditDays: dto.payableCreditDays ?? null,

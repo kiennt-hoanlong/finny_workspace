@@ -73,9 +73,6 @@ const sameNameSuggestion: IPartnerDuplicateSuggestion = {
   signals: [EPartnerDuplicateSignal.SameName],
 };
 
-/** The one message under the two credit days boxes. */
-const CREDIT_DAYS_MESSAGE = 'Credit days are a whole number from 0 to 999';
-
 /** QT-22 g: the partner not in use, as the backend gives it back once it is in use again. */
 const { partner: inactivePartner } = inactiveDuplicateSuggestionFixture;
 const reactivatedPartner: IPartner = {
@@ -816,6 +813,7 @@ describe('CreatePartnerForm', () => {
     { wrong: 'Receivable', right: 'Payable' },
     { wrong: 'Payable', right: 'Receivable' },
   ])('takes up to 999 days and points at the $wrong box when it holds more', async (boxes) => {
+    const message = `${boxes.wrong} credit days must be from 0 to 999. Enter them again`;
     const requests = answerPartners();
     renderWithProviders(<CreatePartnerForm />);
 
@@ -826,9 +824,9 @@ describe('CreatePartnerForm', () => {
     await userEvent.type(wrong, '1000');
     await save();
 
-    expect(await screen.findByText(CREDIT_DAYS_MESSAGE)).toBeInTheDocument();
+    expect(await screen.findByText(message)).toBeInTheDocument();
     expect(wrong).toBeInvalid();
-    expect(wrong).toHaveAccessibleDescription(CREDIT_DAYS_MESSAGE);
+    expect(wrong).toHaveAccessibleDescription(message);
     expect(wrong).toHaveFocus();
     expect(right).toBeValid();
     expect(right).not.toHaveAccessibleDescription();
@@ -847,11 +845,36 @@ describe('CreatePartnerForm', () => {
     await userEvent.type(payable, '7.5{Enter}');
 
     // One message for the pair, both boxes marked, the first one wrong takes the focus.
-    expect(await screen.findAllByText(CREDIT_DAYS_MESSAGE)).toHaveLength(1);
+    expect(
+      await screen.findAllByText(
+        'Credit days must be a whole number of 0 or more. Enter them again',
+      ),
+    ).toHaveLength(1);
     expect(receivable).toHaveValue('1,5');
     expect(payable).toHaveValue('7.5');
     expect(receivable).toBeInvalid();
     expect(payable).toBeInvalid();
+    expect(receivable).toHaveFocus();
+    expect(requests).toEqual({ searches: [], bodies: [] });
+  });
+
+  it('tells a negative number of days in the words of UC 4.2 5d, and takes no letter typed', async () => {
+    const requests = answerPartners();
+    renderWithProviders(<CreatePartnerForm />, { locale: 'vi' });
+    await userEvent.type(await screen.findByLabelText(/^Tên đối tác/), 'Công ty A');
+    await userEvent.type(screen.getByLabelText(/^Mã số thuế/), '0101234567');
+    await userEvent.click(screen.getByLabelText('Là khách hàng'));
+    const receivable = screen.getByLabelText('Phải thu');
+
+    await userEvent.type(receivable, '3a0b');
+    expect(receivable).toHaveValue('30');
+    await userEvent.clear(receivable);
+    await userEvent.type(receivable, '-30');
+    await userEvent.click(screen.getByRole('button', { name: 'Lưu' }));
+
+    expect(
+      await screen.findByText('Số ngày được nợ Phải thu không được âm. Hãy nhập số từ 0 trở lên'),
+    ).toBeInTheDocument();
     expect(receivable).toHaveFocus();
     expect(requests).toEqual({ searches: [], bodies: [] });
   });

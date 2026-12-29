@@ -264,8 +264,16 @@
       "roleRequired": "Chưa chọn tư cách. Hãy chọn Là khách hàng, Là nhà cung cấp hoặc cả hai",
       "internalCompanyRequired": "Chưa chọn Pháp nhân tương ứng. Hãy chọn Pháp nhân tương ứng",
       "companyUnavailable": "Pháp nhân này không còn hoạt động. Hãy chọn pháp nhân khác",
-      "creditDays": "Số ngày được nợ là số nguyên từ 0 đến {{max}}",
       "identityLocked": "Đối tác đã có chứng từ ghi sổ nên không đổi được mã số thuế, loại đối tác và ô Nước ngoài. Nếu thông tin cũ sai, hãy thêm đối tác mới với thông tin đúng rồi gộp đối tác này vào"
+    }
+  },
+  "creditDays": {
+    "error": {
+      "receivableNegative": "Số ngày được nợ Phải thu không được âm. Hãy nhập số từ 0 trở lên",
+      "payableNegative": "Số ngày được nợ Phải trả không được âm. Hãy nhập số từ 0 trở lên",
+      "notWhole": "Số ngày được nợ phải là số nguyên từ 0 trở lên. Hãy nhập lại",
+      "receivableTooMany": "Số ngày được nợ Phải thu phải từ 0 đến {{max}}. Hãy nhập lại",
+      "payableTooMany": "Số ngày được nợ Phải trả phải từ 0 đến {{max}}. Hãy nhập lại"
     }
   },
   "duplicate": {
@@ -708,9 +716,8 @@
     "error": {
       "receivableAccount": "Tài khoản phải thu không phải 131 hoặc tài khoản chi tiết của 131. Hãy chọn lại",
       "payableAccount": "Tài khoản phải trả không phải 331 hoặc tài khoản chi tiết của 331. Hãy chọn lại",
-      "negative": "Hạn mức công nợ và số ngày được nợ không được âm. Hãy nhập số từ 0 trở lên",
-      "amountFormat": "Hạn mức công nợ là số tiền, tối đa 2 chữ số thập phân",
-      "daysFormat": "Số ngày được nợ là số nguyên từ 0 đến 999"
+      "limitNegative": "Hạn mức công nợ không được âm. Hãy nhập số từ 0 trở lên",
+      "limitFormat": "Hạn mức công nợ là số nguyên đồng, tối đa 15 chữ số. Hãy nhập lại"
     }
   },
   "import": {

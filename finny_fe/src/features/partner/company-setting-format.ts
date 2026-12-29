@@ -17,7 +17,11 @@ import type { TPartnerCompanySettingFormValues } from './schemas';
 /** `t` of `useTranslation('partner')`. */
 type TTranslate = TFunction<'partner'>;
 
-/** Bảng 4.7 field 4: the credit limit takes at most 2 decimals (`PARTNER_CREDIT_LIMIT_PATTERN`). */
+/**
+ * The decimals a credit limit may show. One saved now is whole đồng (UC 4.7 3e), but one saved
+ * before v0.4.0 may have decimals, and the box takes them as typed for "Lưu" to refuse: dropped in
+ * silence, "1.000,5" would read as 10.005.
+ */
 export const CREDIT_LIMIT_FRACTION_DIGITS = 2;
 
 /** The status of a refusal that names the row's own company: it stopped (UC 4.7 precondition). */

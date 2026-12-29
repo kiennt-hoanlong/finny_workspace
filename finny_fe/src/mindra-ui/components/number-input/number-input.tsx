@@ -17,6 +17,8 @@ type TNumberInputProps = Omit<
   onValueChange?: (value: number | null) => void;
   /** Digits after the decimal comma (default 0: whole VND amounts). */
   fractionDigits?: number;
+  /** Fewest digits after it once formatted (default all): 0 shows a whole number without ",00". */
+  minFractionDigits?: number;
   allowNegative?: boolean;
 };
 
@@ -29,6 +31,7 @@ export const NumberInput = ({
   defaultValue = null,
   onValueChange,
   fractionDigits = 0,
+  minFractionDigits = fractionDigits,
   allowNegative = false,
   className,
   onBlur,
@@ -41,7 +44,8 @@ export const NumberInput = ({
     onChange: onValueChange,
   });
   const [draft, setDraft] = useState<string | null>(null);
-  const text = draft ?? (current === null ? '' : formatVnNumber(current, fractionDigits));
+  const text =
+    draft ?? (current === null ? '' : formatVnNumber(current, fractionDigits, minFractionDigits));
 
   return (
     <Input

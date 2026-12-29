@@ -156,7 +156,7 @@ describe('FIN-03 UC 4.7: what each company sets for a partner', () => {
       (
         await put(director, mindra, {
           receivableAccountCode: '1311',
-          creditLimit: '500000000.00',
+          creditLimit: '0500000000',
           receivableCreditDays: 45,
         })
       ).status,
@@ -265,10 +265,15 @@ describe('FIN-03 UC 4.7: what each company sets for a partner', () => {
         { receivableAccountCode: '331' },
         { payableAccountCode: '1311' },
         { creditLimit: '-1' },
-        { creditLimit: '1.234' },
+        { creditLimit: '1000.5' },
+        { creditLimit: '1000000000000000' },
         { payableCreditDays: -1 },
+        { payableCreditDays: 1.5 },
       ]),
-    ).toEqual([400, 400, 400, 400, 400]);
+    ).toEqual([400, 400, 400, 400, 400, 400, 400]);
+    // UC 4.7 3e: whole đồng, 15 digits at most.
+    const largest = await put(accountant, hoanLong, { creditLimit: '999999999999999' });
+    expect(settingSchema.parse(largest.data).saved?.creditLimit).toBe('999999999999999');
     const administrator = await registerAt(app, hoanLong, [
       CompanyRole.ACCOUNTANT,
       CompanyRole.COMPANY_ADMIN,

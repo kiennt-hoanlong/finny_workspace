@@ -8,6 +8,13 @@ describe('Vietnamese number format', () => {
     ]);
   });
 
+  it('shows only the decimals a number has once fewer may show', () => {
+    expect([formatVnNumber(1250000, 2, 0), formatVnNumber(1250.5, 2, 0)]).toEqual([
+      '1.250.000',
+      '1.250,5',
+    ]);
+  });
+
   it('reads back what it prints, and nothing for an empty field', () => {
     expect([
       parseVnNumber('1.250.000', { fractionDigits: 0, allowNegative: false }),

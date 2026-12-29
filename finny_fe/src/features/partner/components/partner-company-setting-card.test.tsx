@@ -264,7 +264,6 @@ describe('PartnerCompanySettingCard', () => {
     await userEvent.type(receivableDays, '-1');
     await userEvent.click(within(dialog).getByRole('button', { name: 'Lưu' }));
 
-    const negative = 'Hạn mức công nợ và số ngày được nợ không được âm. Hãy nhập số từ 0 trở lên';
     expect(await within(dialog).findAllByRole('alert')).toHaveLength(4);
     expect(
       within(dialog)
@@ -273,8 +272,8 @@ describe('PartnerCompanySettingCard', () => {
     ).toEqual([
       'Tài khoản phải thu không phải 131 hoặc tài khoản chi tiết của 131. Hãy chọn lại',
       'Tài khoản phải trả không phải 331 hoặc tài khoản chi tiết của 331. Hãy chọn lại',
-      negative,
-      negative,
+      'Hạn mức công nợ không được âm. Hãy nhập số từ 0 trở lên',
+      'Số ngày được nợ Phải thu không được âm. Hãy nhập số từ 0 trở lên',
     ]);
     expect(puts).toEqual([]);
     expect(within(dialog).getByRole('button', { name: 'Hủy' })).toBeEnabled();
@@ -329,7 +328,7 @@ describe('PartnerCompanySettingCard', () => {
     expect(within(dialog).getByLabelText('Company')).toHaveValue('Mindra');
     expect(within(dialog).getByLabelText('Receivable account')).toHaveValue('1311');
     expect(within(dialog).getByLabelText('Payable account')).toHaveValue('3311');
-    expect(within(dialog).getByLabelText('Credit limit')).toHaveValue('500.000.000,00');
+    expect(within(dialog).getByLabelText('Credit limit')).toHaveValue('500.000.000');
     expect(within(dialog).getByLabelText('Receivable credit days')).toHaveValue('45');
     const payableDays = within(dialog).getByLabelText('Payable credit days');
     expect(payableDays).toHaveValue('');
@@ -384,6 +383,28 @@ describe('PartnerCompanySettingCard', () => {
     ]);
   });
 
+  it.each([
+    ['decimals', '1000,5', '1.000,5'],
+    ['16 digits', '1000000000000000', '1.000.000.000.000.000'],
+  ])('refuses a limit with %s, which stays as typed (UC 4.7 3e)', async (_case, typed, shown) => {
+    const puts = serveSettings([hoanLongRow]);
+    signInWith(fin03Cells(EPermissionAction.Update));
+    stubViewportWidth(1440);
+    renderCard();
+
+    const dialog = await openDialog('Hoàn Long');
+    const limit = within(dialog).getByLabelText('Credit limit');
+    await userEvent.type(limit, typed);
+    await save(dialog);
+
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent(
+      'The credit limit is a whole amount in dong, at most 15 digits. Enter it again',
+    );
+    expect(limit).toBeInvalid();
+    expect(limit).toHaveValue(shown);
+    expect(puts).toEqual([]);
+  });
+
   it('refuses a negative limit or term with the words of UC 4.7 3c, and sends nothing', async () => {
     const puts = serveSettings([hoanLongRow]);
     signInWith(fin03Cells(EPermissionAction.Update));
@@ -396,7 +417,7 @@ describe('PartnerCompanySettingCard', () => {
     await save(dialog);
 
     expect(await within(dialog).findByRole('alert')).toHaveTextContent(
-      'The credit limit and credit days cannot be negative. Enter 0 or more',
+      'The credit limit cannot be negative. Enter 0 or more',
     );
     expect(limit).toBeInvalid();
     expect(puts).toEqual([]);
@@ -485,9 +506,7 @@ describe('PartnerCompanySettingCard', () => {
     await save(dialog);
 
     expect(
-      await within(dialog).findByText(
-        'The credit limit and credit days cannot be negative. Enter 0 or more',
-      ),
+      await within(dialog).findByText('The credit limit cannot be negative. Enter 0 or more'),
     ).toBeInTheDocument();
     expect(within(dialog).queryByText('The settings were not saved')).not.toBeInTheDocument();
   });
