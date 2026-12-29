@@ -271,8 +271,8 @@ export const EApiErrorCode = {
   /** The upload of a bank document came without a file. */
   BankDocumentRequired: 'BANK_DOCUMENT_REQUIRED',
   /**
-   * Đ2h, MSG-CHUNG-27: the content is not what the name says (a PDF, a JPG or a PNG), or the file is
-   * not one this caller uploaded and may still attach.
+   * Đ2h, MSG-CHUNG-27: the content is not what the name says (a PDF, a JPG or a PNG), cannot be read or
+   * asks for a password, or the file is not one this caller uploaded and may still attach.
    */
   BankDocumentInvalid: 'BANK_DOCUMENT_INVALID',
   /** Đ2h: the name does not end in .pdf, .jpg, .jpeg or .png. */

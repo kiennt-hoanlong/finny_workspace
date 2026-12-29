@@ -26,6 +26,7 @@ import {
 import { uploadFile } from './support/api';
 import { ITestApp, startApp } from './support/app';
 import { resetDatabase } from './support/database';
+import { BLANK_PDF, OPEN_PASSWORD_PDF, OWNER_PASSWORD_PDF, PIXEL_PNG } from './support/documents';
 import {
   composeRequestBody,
   PDF,
@@ -38,7 +39,6 @@ import { answerOf, PROFILE_ONLY, resign } from './support/resigned';
 import { fieldsRejectedSchema } from './support/schemas';
 
 const { people } = SETUP_SAMPLE;
-const PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0]);
 
 const rowSchema = z.strictObject({
   id: z.string(),
@@ -112,7 +112,7 @@ describe('My payroll account requests (e2e)', () => {
       const png = await upload(
         qc,
         'anh.png',
-        Buffer.concat([PNG, Buffer.alloc(BANK_DOCUMENT_MAX_BYTES - PNG.length)]),
+        Buffer.concat([PIXEL_PNG, Buffer.alloc(BANK_DOCUMENT_MAX_BYTES - PIXEL_PNG.length)]),
       );
 
       expect(pdf.status).toBe(201);
@@ -149,6 +149,28 @@ describe('My payroll account requests (e2e)', () => {
         { field: 'file', code: EApiErrorCode.BankDocumentInvalid, mentions: [] },
       ]);
       expect(await app.prisma.storedFile.count()).toBe(0);
+    });
+
+    it('refuses a PDF that asks for a password, one cut short and a broken photo, and keeps no file (TASK-1492, R132, R133)', async () => {
+      const qc = await asQc();
+
+      for (const [name, bytes] of [
+        ['mat-khau-mo.pdf', OPEN_PASSWORD_PDF],
+        ['cut.pdf', BLANK_PDF.subarray(0, BLANK_PDF.length - 8)],
+        ['anh.png', PIXEL_PNG.subarray(0, PIXEL_PNG.length - 12)],
+      ] as const) {
+        const refused = await upload(qc, name, bytes);
+        expect(fieldsRejectedSchema.parse(refused.body).fieldErrors).toEqual([
+          { field: 'file', code: EApiErrorCode.BankDocumentInvalid, mentions: [] },
+        ]);
+      }
+      expect(await app.prisma.storedFile.count()).toBe(0);
+    });
+
+    it('takes a PDF that opens and only asks for a password to be changed (TASK-1492, E134)', async () => {
+      const kept = await upload(await asQc(), 'Giay-xac-nhan-TK.pdf', OWNER_PASSWORD_PDF);
+
+      expect(kept.status).toBe(201);
     });
 
     it('refuses someone no employee record is linked to, and keeps no file (R65)', async () => {
