@@ -35,6 +35,7 @@ import {
 } from './support/journal-books';
 import { issuesRefusalSchema } from './support/journal-schemas';
 import { mentionsSchema } from './support/schemas';
+import { versionOf } from './support/versions';
 
 const IP = '203.0.113.150';
 const ROOT = path.join(__dirname, '..');
@@ -218,12 +219,31 @@ describe('FIN-02 UC 4.15: projects and their sub items', () => {
   });
   const addProject = (session: ISession, overrides: object = {}): Promise<IReply> =>
     app.api.post('/projects', { ...session, ip: IP, body: projectBody(overrides) });
-  const editProject = (session: ISession, id: string, overrides: object = {}): Promise<IReply> =>
-    app.api.patch(`/projects/${id}`, { ...session, ip: IP, body: projectBody(overrides) });
-  const act = (session: ISession, route: string): Promise<IReply> =>
-    app.api.post(route, { ...session, ip: IP });
-  const remove = (session: ISession, route: string): Promise<IReply> =>
-    app.api.delete(route, { ...session, ip: IP });
+  /** The version of the project or the sub item a route is about, as whoever reads it now has it. */
+  const versionAt = (route: string): Promise<string> => {
+    const [, , projectId = '', , subItemId] = route.split('/');
+    return subItemId
+      ? versionOf(app, 'projectSubItem', subItemId)
+      : versionOf(app, 'project', projectId);
+  };
+  const editProject = async (
+    session: ISession,
+    id: string,
+    overrides: object = {},
+  ): Promise<IReply> => {
+    const expectedUpdatedAt = await versionOf(app, 'project', id);
+    const body = { ...projectBody(overrides), expectedUpdatedAt };
+    return app.api.patch(`/projects/${id}`, { ...session, ip: IP, body });
+  };
+  /** `/projects/:id/:action`, `/projects/:id/sub-items/:subItemId/:action`. */
+  const act = async (session: ISession, route: string): Promise<IReply> => {
+    const expectedUpdatedAt = await versionAt(route);
+    return app.api.post(route, { ...session, ip: IP, body: { expectedUpdatedAt } });
+  };
+  const remove = async (session: ISession, route: string): Promise<IReply> => {
+    const query = new URLSearchParams({ expectedUpdatedAt: await versionAt(route) });
+    return app.api.delete(`${route}?${query.toString()}`, { ...session, ip: IP });
+  };
   const newProject = async (overrides: object = {}): Promise<TProjectReply> => {
     const reply = await addProject(kt, overrides);
     expect(reply.status).toBe(201);
@@ -242,17 +262,19 @@ describe('FIN-02 UC 4.15: projects and their sub items', () => {
       ip: IP,
       body: subItemBody(overrides),
     });
-  const editSubItem = (
+  const editSubItem = async (
     session: ISession,
     projectId: string,
     id: string,
     overrides: object = {},
-  ): Promise<IReply> =>
-    app.api.patch(`/projects/${projectId}/sub-items/${id}`, {
+  ): Promise<IReply> => {
+    const expectedUpdatedAt = await versionOf(app, 'projectSubItem', id);
+    return app.api.patch(`/projects/${projectId}/sub-items/${id}`, {
       ...session,
       ip: IP,
-      body: subItemBody(overrides),
+      body: { ...subItemBody(overrides), expectedUpdatedAt },
     });
+  };
   const newSubItem = async (projectId: string, overrides: object = {}) => {
     const reply = await addSubItem(kt, projectId, overrides);
     expect(reply.status).toBe(201);
@@ -521,7 +543,11 @@ describe('FIN-02 UC 4.15: projects and their sub items', () => {
       const reply = await app.api.patch(`/projects/${project.id}`, {
         ...kt,
         ip: IP,
-        body: { ...projectBody(), status: Closed },
+        body: {
+          ...projectBody(),
+          expectedUpdatedAt: await versionOf(app, 'project', project.id),
+          status: Closed,
+        },
       });
 
       expect(reply.status).toBe(400);
@@ -537,7 +563,12 @@ describe('FIN-02 UC 4.15: projects and their sub items', () => {
       expect(mentionsOf(reopenOpen)).toEqual(['DA-2027-01', InProgress]);
 
       expect(projectOf(await act(kt, route('close'))).status).toBe(Closed);
-      expect(mentionsOf(await act(kt, route('close')))).toEqual(['DA-2027-01', Closed]);
+      // The same person again is told it is done; someone else that it was done before them.
+      expect(projectOf(await act(kt, route('close'))).status).toBe(Closed);
+      const other = await sessionWith(CompanyRole.MANAGER, [View, Update, Delete]);
+      const closedBefore = await act(other, route('close'));
+      expect(codeOf(closedBefore)).toBe(EApiErrorCode.ProjectStatusChanged);
+      expect(mentionsOf(closedBefore)).toEqual(['DA-2027-01', Closed]);
       const renamed = await editProject(kt, project.id, { name: 'Đã xong' });
       expect(projectOf(renamed)).toMatchObject({ name: 'Đã xong', status: Closed });
       // Hạng mục con bước 4: a closed project changes its name only.
@@ -753,13 +784,14 @@ describe('FIN-02 UC 4.15: projects and their sub items', () => {
 
     it('H12, R33 deletes an unused sub item; a second stop or a use of one in use is refused', async () => {
       const subItem = await newSubItem(project.id);
+      const other = await sessionWith(CompanyRole.MANAGER, [View, Update, Delete]);
 
       await act(kt, subItemRoute(project.id, subItem.id, '/deactivate'));
-      const twice = await act(kt, subItemRoute(project.id, subItem.id, '/deactivate'));
+      const twice = await act(other, subItemRoute(project.id, subItem.id, '/deactivate'));
       expect(codeOf(twice)).toBe(EApiErrorCode.ProjectSubItemStatusChanged);
       expect(mentionsOf(twice)).toEqual(['Thiết kế giao diện', ECatalogStatus.Inactive]);
       await act(kt, subItemRoute(project.id, subItem.id, '/reactivate'));
-      expect(codeOf(await act(kt, subItemRoute(project.id, subItem.id, '/reactivate')))).toBe(
+      expect(codeOf(await act(other, subItemRoute(project.id, subItem.id, '/reactivate')))).toBe(
         EApiErrorCode.ProjectSubItemStatusChanged,
       );
 
@@ -975,12 +1007,13 @@ describe('FIN-02 UC 4.15: projects and their sub items', () => {
       expect(lines).toBe(removed.status === 204 ? 0 : 1);
     });
 
-    it('E22 a second close changes nothing and logs once', async () => {
+    it('E22 a second close, by someone else, changes nothing and logs once', async () => {
       const project = await newProject();
+      const other = await sessionWith(CompanyRole.MANAGER, [View, Update, Delete]);
 
       const replies = await Promise.all([
         act(kt, `/projects/${project.id}/close`),
-        act(kt, `/projects/${project.id}/close`),
+        act(other, `/projects/${project.id}/close`),
       ]);
 
       expect(replies.map(({ status }) => status).sort()).toEqual([200, 409]);

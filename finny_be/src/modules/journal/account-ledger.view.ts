@@ -24,6 +24,7 @@ export const LEDGER_LINE_SELECT = {
   account: { select: CODED_REF_SELECT },
   partner: { select: CODED_REF_SELECT },
   employee: { select: { id: true, code: true, fullName: true } },
+  employeeNameLogSeq: true,
   expenseItem: { select: { code: true } },
   journalEntry: {
     select: {

@@ -68,6 +68,7 @@ const LINE: JournalEntryLine = {
   debit: decimal('30000000'),
   credit: decimal('0'),
   partnerId: null,
+  employeeNameLogSeq: null,
   partnerCodeAtPosting: null,
   employeeId: null,
   departmentId: '7a1f0000-0000-4000-8000-000000000008',
@@ -109,8 +110,19 @@ const ENTRY_COLUMNS_LEFT_OUT = [
   'checksumVersion',
 ];
 
-/** Of a line: its id, and what it repeats from its entry. */
-const LINE_COLUMNS_LEFT_OUT = ['id', 'journalEntryId', 'companyId', 'postingDate'];
+/**
+ * Of a line: its id, what it repeats from its entry, and which change of name was in force when it
+ * was posted. That one only picks the name shown (TASK-1419): the employee is in the checksum, and
+ * the names are in the audit log, which has a check of its own. Taking it in would need a new
+ * version for every entry posted so far.
+ */
+const LINE_COLUMNS_LEFT_OUT = [
+  'id',
+  'journalEntryId',
+  'companyId',
+  'postingDate',
+  'employeeNameLogSeq',
+];
 
 interface IWatched<T> {
   row: T;

@@ -13,16 +13,17 @@ import { PrismaService } from '../../database/prisma.service';
 import { workingCompanyOf } from '../accounts/account-reads.service';
 import { AuditLogService } from '../audit-log/audit-log.service';
 import { projectConflictError, refuseProjectChange } from './project-errors';
-import { findProjectRow, ProjectReadsService } from './project-reads.service';
+import { ProjectReadsService } from './project-reads.service';
+import { ProjectVersionsService } from './project-versions.service';
 import { composeProjectEntry, projectValuesOfRow } from './project-writes.service';
-import { findProjectDeleteConflict, projectStatusChanged } from './project.rules';
+import { findProjectDeleteConflict } from './project.rules';
 import { toProjectFacts } from './project.view';
 
 const { InProgress, Closed } = EProjectStatus;
 
 /**
- * "Đóng dự án", "Dùng lại" (4.15 bước 4) and "Xóa" (bước 5) of the working company. A status
- * moves with one conditional update, so a second click changes nothing (QT-93 e, E22).
+ * "Đóng dự án", "Dùng lại" (4.15 bước 4) and "Xóa" (bước 5) of the working company. Each is made on
+ * the version the caller read, and one made twice is written once (FIN-01 mục 6 dòng 7, 12).
  */
 @Injectable()
 export class ProjectStatusService {
@@ -30,23 +31,43 @@ export class ProjectStatusService {
     private readonly prisma: PrismaService,
     private readonly auditLog: AuditLogService,
     private readonly reads: ProjectReadsService,
+    private readonly versions: ProjectVersionsService,
   ) {}
 
-  close(user: IAuthUser, id: string, context: IAuditContext): Promise<IProject> {
-    return this.move(user, id, InProgress, Closed, context);
+  close(
+    user: IAuthUser,
+    id: string,
+    expectedUpdatedAt: string,
+    context: IAuditContext,
+  ): Promise<IProject> {
+    return this.move(user, id, { from: InProgress, to: Closed }, expectedUpdatedAt, context);
   }
 
   /** No question first (issue #44). */
-  reopen(user: IAuthUser, id: string, context: IAuditContext): Promise<IProject> {
-    return this.move(user, id, Closed, InProgress, context);
+  reopen(
+    user: IAuthUser,
+    id: string,
+    expectedUpdatedAt: string,
+    context: IAuditContext,
+  ): Promise<IProject> {
+    return this.move(user, id, { from: Closed, to: InProgress }, expectedUpdatedAt, context);
   }
 
   /** 5, 5a: the sub items go with it; a journal line written in between is settled by its key (E21). */
-  async remove(user: IAuthUser, id: string, context: IAuditContext): Promise<void> {
+  async remove(
+    user: IAuthUser,
+    id: string,
+    expectedUpdatedAt: string,
+    context: IAuditContext,
+  ): Promise<void> {
     const companyId = workingCompanyOf(user);
     try {
       await this.prisma.serializable(async (tx) => {
-        const row = await findProjectRow(tx, companyId, id);
+        const row = await this.versions.findProjectToDelete(tx, { companyId, id }, context);
+        if (!row) {
+          return;
+        }
+        await this.versions.assertProjectFresh(tx, row, expectedUpdatedAt, context);
         refuseProjectChange(findProjectDeleteConflict(toProjectFacts(row)));
         // The sub items go by cascade: the one line of the delete names them (no line of their own).
         const subItems = await tx.projectSubItem.findMany({
@@ -82,20 +103,24 @@ export class ProjectStatusService {
   private async move(
     user: IAuthUser,
     id: string,
-    from: EProjectStatus,
-    to: EProjectStatus,
+    step: { from: EProjectStatus; to: EProjectStatus },
+    expectedUpdatedAt: string,
     context: IAuditContext,
   ): Promise<IProject> {
     const companyId = workingCompanyOf(user);
     await this.prisma.serializable(async (tx) => {
-      const row = await findProjectRow(tx, companyId, id);
-      const { count } = await tx.project.updateMany({
-        where: { id, companyId, status: from },
-        data: { status: to },
-      });
-      if (count === 0) {
-        throw projectConflictError(projectStatusChanged(toProjectFacts(row)));
+      const row = await this.versions.findProject(tx, { companyId, id }, context);
+      const verdict = await this.versions.assertProjectMove(
+        tx,
+        row,
+        step,
+        expectedUpdatedAt,
+        context,
+      );
+      if (verdict === 'repeat') {
+        return;
       }
+      await tx.project.update({ where: { id }, data: { status: step.to } });
       await this.auditLog.record(
         tx,
         context,
@@ -103,8 +128,8 @@ export class ProjectStatusService {
           EAuditAction.Update,
           EAuditObjectType.Project,
           { id, companyId },
-          { status: from },
-          { status: to },
+          { status: step.from },
+          { status: step.to },
         ),
       );
     });

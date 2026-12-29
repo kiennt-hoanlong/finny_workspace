@@ -303,6 +303,7 @@ describe('Numbering rules (e2e)', () => {
           defaultResetCycle: ENumberResetCycle.Monthly,
           suggestedPattern: '{PREFIX}{YY}{MM}/{SEQ}',
           suggestedSeqLength: 4,
+          expectedUpdatedAt: type.updatedAt.toISOString(),
         },
       });
       expect(edit.status).toBe(200);
@@ -338,6 +339,7 @@ describe('Numbering rules (e2e)', () => {
             defaultResetCycle: ENumberResetCycle.Monthly,
             suggestedPattern: '{PREFIX}{YY}{MM}/{SEQ}',
             suggestedSeqLength: 4,
+            expectedUpdatedAt: type.updatedAt.toISOString(),
           },
         }),
       ]);

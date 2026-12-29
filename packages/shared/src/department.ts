@@ -2,6 +2,8 @@
  * FIN-01 UC 4.7: the department tree of the working company. Writes need a cell of the FIN-01-HR
  * row there, and are refused to anyone holding the administrator role at any company (QT-31.6).
  */
+import { CASH_SOURCE_CODE_PATTERN } from './cash-source';
+
 import type { ICodedRef } from './partner';
 
 export const EDepartmentStatus = {
@@ -14,7 +16,11 @@ export type EDepartmentStatus = (typeof EDepartmentStatus)[keyof typeof EDepartm
 
 // FIN-01 Bảng 4.7.
 export const DEPARTMENT_CODE_MAX_LENGTH = 30;
+/** A new code; an older one with other characters stays, for a code never changes. */
+export const DEPARTMENT_CODE_PATTERN = CASH_SOURCE_CODE_PATTERN;
 export const DEPARTMENT_NAME_MAX_LENGTH = 200;
+/** The search of the tree: no field it looks in is longer than a name. */
+export const DEPARTMENT_SEARCH_MAX_LENGTH = DEPARTMENT_NAME_MAX_LENGTH;
 
 /** The head is chosen by employee record; the department stores the account linked to it. */
 export interface IDepartmentHead {
@@ -29,7 +35,7 @@ export interface IDepartmentHead {
  */
 export interface IDepartmentActions {
   canEdit: boolean;
-  /** And the department is active. Active children (5a) are answered when the action is sent. */
+  /** And the department is active. 5a and 5c are answered when the action is sent. */
   canDeactivate: boolean;
   /** And the department is inactive. An inactive parent (5b) is answered when the action is sent. */
   canReactivate: boolean;
@@ -54,6 +60,15 @@ export interface IDepartment {
   updatedAt: string;
 }
 
+/** The answer of "Lưu" in the add and edit dialogs. */
+export interface IDepartmentSaved extends IDepartment {
+  /**
+   * Note 3e: this save set a head without the Manager role, and the administrators of the company
+   * were told (Bảng 3.3c).
+   */
+  isHeadWithoutRoleReported?: boolean | undefined;
+}
+
 /** One row of the tree, listed depth first, siblings in the order of their codes. */
 export interface IDepartmentTreeRow extends IDepartment {
   /** 0 for a department without a parent. */
@@ -68,6 +83,21 @@ export interface IDepartmentTree {
   rows: IDepartmentTreeRow[];
   canCreate: boolean;
 }
+
+/** Who is still in a department that is to stop (UC 4.7, 5c; QT-20 e), in the order shown. */
+export const EDepartmentStaffIssue = {
+  /** Records still working there; a leaver's does not count. */
+  ActiveEmployees: 'ACTIVE_EMPLOYEES',
+  Head: 'HEAD',
+} as const;
+
+export type EDepartmentStaffIssue =
+  (typeof EDepartmentStaffIssue)[keyof typeof EDepartmentStaffIssue];
+
+/** One of the `details` of `DEPARTMENT_HAS_STAFF`: each is a sentence of its own. */
+export type TDepartmentStaffIssue =
+  | { code: typeof EDepartmentStaffIssue.ActiveEmployees; count: number }
+  | { code: typeof EDepartmentStaffIssue.Head };
 
 /** Body of `POST /departments`. The company is always the working company (QT-17 a). */
 export interface ICreateDepartmentInput {

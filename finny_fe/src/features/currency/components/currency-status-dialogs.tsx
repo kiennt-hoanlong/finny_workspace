@@ -28,8 +28,10 @@ export const CurrencyDeactivateDialog = ({ currency, onClose, onDone }: ICurrenc
       errorText={deactivate.error ? errorText(deactivate.error) : null}
       isPending={deactivate.isPending}
       onCancel={onClose}
-      onConfirm={() => deactivate.mutate(currency.code)}
       question={t('dialog.deactivateQuestion', { code: currency.code })}
+      onConfirm={() =>
+        deactivate.mutate({ code: currency.code, expectedUpdatedAt: currency.updatedAt })
+      }
     />
   );
 };
@@ -49,8 +51,10 @@ export const CurrencyDeleteDialog = ({ currency, onClose, onDone }: ICurrencyQue
       errorText={remove.error ? errorText(remove.error) : null}
       isPending={remove.isPending}
       onCancel={onClose}
-      onConfirm={() => remove.mutate(currency.code)}
       question={t('dialog.deleteQuestion', { code: currency.code })}
+      onConfirm={() =>
+        remove.mutate({ code: currency.code, expectedUpdatedAt: currency.updatedAt })
+      }
     />
   );
 };

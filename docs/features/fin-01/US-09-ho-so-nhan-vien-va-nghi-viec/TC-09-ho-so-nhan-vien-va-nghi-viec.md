@@ -71,6 +71,7 @@ Coverage của phần bổ sung TASK-1359 (H52 đến H60, E36 đến E60, R38 �
 | Câu hỏi mở | Câu 10: ngày vào làm sau ngày nghỉ việc ở luồng này. Câu 11: miễn số CCCD sau khi nghỉ lại | — | Câu 10 chưa có case; E44 viết theo best guess của câu 11 |
 | Rà soát 28/12/2026 | Ô ngày gõ ngày không có thật ở hồ sơ nhân viên, nghỉ việc, làm việc lại; phần chung ở FIN-02 US-02 | 2/2 | R80, R81 |
 | Đồng thời | Hai người cùng sửa một hồ sơ nhân viên | 1/1 biểu mẫu | E78 |
+| Đồng thời | Hồ sơ vừa bị người khác xóa: Sửa, ghi nhận và hủy nghỉ việc, làm việc lại và hủy, Xóa; của pháp nhân khác hoặc chưa từng có | 8/8 | R82, R83 |
 
 ## Case
 
@@ -265,6 +266,13 @@ Coverage của phần bổ sung TASK-1359 (H52 đến H60, E36 đến E60, R38 �
 | R79 | MSG-CHUNG-35 | TASK-1358. API lịch sử của hồ sơ trả lỗi khi mở; rồi trả lỗi ở lần bấm "Xem thêm"; bấm Tải lại. Kiểm: test frontend | Lỗi hiện tại chỗ của lịch sử kèm nút Tải lại, phần còn lại của trang vẫn dùng được; lỗi ở "Xem thêm" thì 20 mốc đã hiện còn nguyên; bấm Tải lại thì đọc tiếp được | PASS |
 | R80 | MSG-CHUNG-16 (rà soát 28/12/2026) | FIN-01 Sửa hồ sơ nhân viên có Ngày vào làm 05/01/2027: gõ 31/06/2027, Lưu | Bị từ chối, tên ô Ngày vào làm; mở lại vẫn 05/01/2027 | PASS |
 | R81 | MSG-CHUNG-16 (rà soát 28/12/2026) | FIN-01 Ghi nhận nghỉ việc; Làm việc lại; Thêm hồ sơ nghỉ trước 2027: gõ ô ngày 31/06/2027, Lưu | Cả ba bị từ chối với tên ô Ngày nghỉ việc, Ngày làm việc lại, Ngày nghỉ việc; không phải câu chưa nhập hay câu chung | PASS |
+| R82 | MSG-CHUNG-10, mục 6 dòng 7 | Người khác xóa hồ sơ NV020 sau khi mình mở trang; mình bấm Lưu ở "Sửa", ghi nhận và hủy nghỉ việc, làm việc lại và hủy làm việc lại, Xóa. Làm lại khi hồ sơ bị xóa giữa lúc kiểm và lúc ghi; khi người xóa không còn vai trò tại pháp nhân (phần này chỉ kiểm ở test frontend). Kiểm: e2e (`employees.e2e-spec.ts`), test frontend (`employee-pages.test.tsx`) | Không lưu gì; "Hồ sơ nhân viên NV020 đã được <họ tên>, <vai trò>, xóa lúc <hh:mm dd/mm/yyyy>. Hãy tải lại trang", không có vai trò thì bỏ phần vai trò; hộp Sửa giữ nguyên chữ đã gõ; Xóa thì câu hiện ngay trên trang | PASS |
+| R83 | MSG-CHUNG-10, phân quyền | Xóa hồ sơ của pháp nhân khác, đang có rồi đã xóa; xóa mã định danh chưa từng có. Kiểm: e2e (`employees.e2e-spec.ts`) | Không tìm thấy; không lộ là hồ sơ từng tồn tại | PASS |
+
+## Ảnh chụp của phần MSG-CHUNG-10, chạy 2026-12-29
+
+- artifacts/R82-buoc-1-luu-ho-so-da-bi-xoa.png: R82, bấm Lưu khi người khác vừa xóa hồ sơ; chức danh đang gõ còn nguyên.
+- artifacts/R82-buoc-2-bam-xoa.png: R82, bấm Xóa, câu báo hiện ngay trên trang.
 
 ## Ảnh chụp của phần TASK-1358, chạy 2026-12-25
 

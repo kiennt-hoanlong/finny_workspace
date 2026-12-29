@@ -42,6 +42,7 @@ const makeRegulation = (overrides: Partial<IAccountingRegulation> = {}): IAccoun
   isReferenced: false,
   isReferencedByPolicy: false,
   unlockedAccountCodes: [],
+  updatedAt: '2027-01-12T03:05:00.000Z',
   ...overrides,
 });
 

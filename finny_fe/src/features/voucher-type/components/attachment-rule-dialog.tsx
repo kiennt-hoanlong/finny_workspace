@@ -95,7 +95,12 @@ export const AttachmentRuleDialog = ({
 
   const handleSave = ({ companyId, attachmentRequired, note }: TRuleOutput): void => {
     if (rule)
-      update.mutate({ typeId: type.id, ruleId: rule.id, input: { attachmentRequired, note } });
+      update.mutate({
+        typeId: type.id,
+        ruleId: rule.id,
+        // The version the dialog was opened on: the type may be read again behind it.
+        input: { attachmentRequired, note, expectedUpdatedAt: rule.updatedAt },
+      });
     else create.mutate({ typeId: type.id, input: { companyId, attachmentRequired, note } });
   };
 

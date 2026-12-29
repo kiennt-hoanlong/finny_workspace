@@ -92,6 +92,26 @@ describe('EditUserDialog', () => {
     expect(saves).toEqual([]);
   });
 
+  it('has what other screens show of the person read again after a save (H63)', async () => {
+    acceptSave();
+    const { queryClient, onSaved } = renderDialog();
+    const elsewhere = [
+      ['employees', 'list'],
+      ['departments', 'tree'],
+      ['journal-entries', 'detail'],
+    ];
+    elsewhere.forEach((queryKey) => queryClient.setQueryData(queryKey, { name: NAME }));
+    await retype('Họ và tên', 'Tên mới');
+    await save();
+
+    await waitFor(() => expect(onSaved).toHaveBeenCalled());
+    await waitFor(() =>
+      expect(
+        elsewhere.map((queryKey) => queryClient.getQueryState(queryKey)?.isInvalidated),
+      ).toEqual([true, true, true]),
+    );
+  });
+
   it('saves name, phone and default company without a password, then closes (H06)', async () => {
     const user = { ...userDetailFixture, selectableCompanies: [hoanLongFixture, mindraFixture] };
     const saves = acceptSave(user);

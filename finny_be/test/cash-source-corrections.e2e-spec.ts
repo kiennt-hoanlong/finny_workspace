@@ -40,6 +40,7 @@ import {
   payrollImportEntrySchema,
   payrollImportSchema,
 } from './support/payroll-imports';
+import { versionOf } from './support/versions';
 
 const { View, Create, Update, Delete, Post, AmendPosted } = EPermissionAction;
 
@@ -164,7 +165,10 @@ describe('Fund sources: a stop and a correction of the books at once (e2e)', () 
   const askStop = async (id: string): Promise<void> => {
     const reply = await app.api.post(`/cash-sources/${id}/deactivate`, {
       ...as(clerk),
-      body: { reason: 'Đóng tài khoản' },
+      body: {
+        reason: 'Đóng tài khoản',
+        expectedUpdatedAt: await versionOf(app, 'cashSource', id),
+      },
     });
     expect(reply.status).toBe(200);
   };
@@ -389,7 +393,11 @@ describe('Fund sources: a stop and a correction of the books at once (e2e)', () 
       const paid = await post(move('credit', sourceId));
       const reply = await app.api.post(`/cash-sources/${sourceId}/custodian`, {
         ...as(clerk),
-        body: { custodianUserId: books.accountant.userId, reason: 'Bàn giao' },
+        body: {
+          custodianUserId: books.accountant.userId,
+          reason: 'Bàn giao',
+          expectedUpdatedAt: await versionOf(app, 'cashSource', sourceId),
+        },
       });
       expect(reply.status).toBe(200);
 
@@ -403,7 +411,10 @@ describe('Fund sources: a stop and a correction of the books at once (e2e)', () 
       expect((await approve(sourceId)).status).toBe(200);
       const reply = await app.api.post(`/cash-sources/${sourceId}/reactivate`, {
         ...as(clerk),
-        body: { reason: 'Mở lại' },
+        body: {
+          reason: 'Mở lại',
+          expectedUpdatedAt: await versionOf(app, 'cashSource', sourceId),
+        },
       });
       expect(reply.status).toBe(200);
 

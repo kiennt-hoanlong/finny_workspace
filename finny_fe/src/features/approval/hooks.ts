@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useQueryStates } from 'nuqs';
 
 import { usePasswordConfirmation } from '@/features/auth';
+import { useUploadOnce } from '@/features/stored-file';
 import { refreshAfterWrite } from '@/lib';
 
 import { approveApproval, rejectApproval, uploadApprovalEvidence, withdrawApproval } from './api';
@@ -71,11 +72,10 @@ export const useApprovalSendMutation = <TData>(
   onSent: (data: TData) => void,
 ) => {
   const refreshApprovals = useRefreshApprovals();
+  const upload = useUploadOnce(uploadApprovalEvidence);
   return useMutation({
-    mutationFn: async ({ reason, files }: IApprovalSendDraft) => {
-      const uploaded = await Promise.all(files.map(uploadApprovalEvidence));
-      return send({ reason, evidenceFileIds: uploaded.map(({ storedFileId }) => storedFileId) });
-    },
+    mutationFn: async ({ reason, files }: IApprovalSendDraft) =>
+      send({ reason, evidenceFileIds: await Promise.all(files.map(upload)) }),
     onSuccess: async (data) => {
       await refreshApprovals();
       onSent(data);

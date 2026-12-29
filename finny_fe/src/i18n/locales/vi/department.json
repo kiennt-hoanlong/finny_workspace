@@ -11,6 +11,12 @@
     "count_one": "{{count}} phòng ban",
     "count_other": "{{count}} phòng ban"
   },
+  "filter": {
+    "search": "Tìm theo mã, tên",
+    "searchField": "Ô tìm",
+    "allStatuses": "Tất cả",
+    "noMatch": "Không có dòng nào khớp điều kiện tìm, lọc"
+  },
   "column": {
     "code": "Mã",
     "name": "Tên",
@@ -38,13 +44,14 @@
     "head": "Trưởng phòng",
     "headPlaceholder": "Chọn trưởng phòng",
     "headHint": "Chỉ hiện người có hồ sơ Đang làm việc ở {{company}} và đã nối tài khoản đăng nhập",
-    "headNotManager": "Người này chưa giữ vai trò Quản lý ở pháp nhân này nên phiếu của phòng ban sẽ do Tổng giám đốc duyệt. Hãy báo quản trị viên nếu cần gán vai trò",
+    "headNotManager": "Người này chưa giữ vai trò Quản lý ở pháp nhân này nên phiếu của phòng ban sẽ do Tổng giám đốc duyệt",
     "headNotManagerDetail": "Vẫn lưu được.",
     "isHrDepartment": "Là Bộ phận Nhân sự",
     "isHrDepartmentHint": "Trưởng phòng của phòng ban này xác nhận đề nghị đổi tài khoản nhận lương. Mỗi pháp nhân nhiều nhất một phòng ban mang dấu này",
     "save": "Lưu",
     "cancel": "Hủy",
     "error": {
+      "codeChars": "Mã phòng ban chỉ gồm chữ không dấu, chữ số và các dấu - _ . Hãy nhập lại",
       "codeTaken": "Mã phòng ban {{code}} đã có ở {{company}}. Hãy nhập mã phòng ban khác",
       "required": "Chưa nhập {{field}}. Hãy nhập {{field}}",
       "parentInvalid": "Phòng ban cha không hợp lệ vì tạo vòng lặp trong cây phòng ban hoặc đang ngừng dùng. Hãy chọn phòng ban khác",
@@ -54,6 +61,10 @@
       "headIsSelf": "Bạn không tự đặt mình làm trưởng phòng được. Hãy nhờ người khác giữ vai trò Nhân sự",
       "hrFlagTaken": "{{company}} đã có phòng mang dấu Bộ phận Nhân sự là {{code}}. Hãy bỏ dấu ở phòng đó trước"
     }
+  },
+  "deactivate": {
+    "title": "Ngừng dùng phòng ban {{name}}?",
+    "description": "Phòng ban này sẽ không chọn được trên hồ sơ, chứng từ mới"
   },
   "delete": {
     "title": "Xóa phòng ban",
@@ -75,19 +86,22 @@
       "HEAD": "Đổi trưởng phòng"
     }
   },
-  "empty": {
-    "title": "Chưa có phòng ban nào",
-    "hint": "Bấm Thêm phòng ban để dựng cây phòng ban của pháp nhân này."
-  },
+  "empty": "{{company}} chưa có phòng ban nào",
   "toast": {
     "saved": "Đã lưu phòng ban {{code}}",
+    "headWithoutRole": "Người này chưa giữ vai trò Quản lý ở pháp nhân này nên phiếu của phòng ban sẽ do Tổng giám đốc duyệt. Hệ thống đã báo quản trị viên",
     "deactivated": "Đã ngừng dùng phòng ban {{code}}",
     "reactivated": "Đã dùng lại phòng ban {{code}}",
     "deleted": "Đã xóa phòng ban {{code}}"
   },
   "refusal": {
     "hasActiveChildren": "Phòng ban còn phòng ban con đang dùng. Hãy ngừng dùng các phòng ban con trước",
+    "activeEmployees_one": "Phòng ban {{name}} còn {{count}} nhân viên đang làm việc. Hãy vào màn hình Nhân viên, chuyển họ sang phòng ban khác trước khi ngừng dùng",
+    "activeEmployees_other": "Phòng ban {{name}} còn {{count}} nhân viên đang làm việc. Hãy vào màn hình Nhân viên, chuyển họ sang phòng ban khác trước khi ngừng dùng",
+    "hasHead": "Phòng ban {{name}} còn trưởng phòng. Hãy bỏ trưởng phòng trước khi ngừng dùng",
     "parentInactive": "Phòng ban cha {{parent}} đang ngừng dùng. Hãy dùng lại phòng ban cha trước",
-    "inUse": "Phòng ban đã được dùng nên không xóa được. Hãy ngừng dùng phòng ban này"
+    "inUse": "Phòng ban đã được dùng nên không xóa được. Hãy ngừng dùng phòng ban này",
+    "removed": "Phòng ban {{code}} đã được {{name}}, {{role}}, xóa lúc {{time}}. Hãy tải lại trang",
+    "removedNoRole": "Phòng ban {{code}} đã được {{name}} xóa lúc {{time}}. Hãy tải lại trang"
   }
 }

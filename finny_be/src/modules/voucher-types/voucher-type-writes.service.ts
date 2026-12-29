@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from 'node:util';
 import {
   composePermissionCode,
   EApiErrorCode,
@@ -7,6 +8,7 @@ import {
   ECompanyStatus,
   EPermissionAction,
   ERegulationTopic,
+  IUpdateVoucherTypeInput,
   IVoucherType,
   IVoucherTypeDetail,
   IVoucherTypeInput,
@@ -26,9 +28,11 @@ import { ENotificationKind } from '../notifications/notification-kinds';
 import { NotificationsService } from '../notifications/notifications.service';
 import { NumberingRuleWritesService } from '../numbering-rules/numbering-rule-writes.service';
 import { VoucherTypeReadsService } from './voucher-type-reads.service';
+import { VoucherTypeVersionsService } from './voucher-type-versions.service';
 import {
   composeAttachmentRuleEntry,
   composeVoucherTypeEntry,
+  toLockError,
   toVoucherTypeWriteError,
   voucherTypeConflict,
   voucherTypeRefusal,
@@ -48,7 +52,7 @@ type TClient = Prisma.TransactionClient;
 const FIN02_VIEW = composePermissionCode(EAuditModule.Fin02, EPermissionAction.View);
 const FIN02_UPDATE = composePermissionCode(EAuditModule.Fin02, EPermissionAction.Update);
 
-/** How long the edit waits for a posting that holds the type, as a write to the books does. */
+/** How long an edit or a move waits for a posting that holds the type, as a write to the books does. */
 const LOCK_TIMEOUT_MS = 5_000;
 const EDIT_TIMEOUT_MS = 15_000;
 
@@ -63,6 +67,7 @@ export class VoucherTypeWritesService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly reads: VoucherTypeReadsService,
+    private readonly versions: VoucherTypeVersionsService,
     private readonly numbering: NumberingRuleWritesService,
     private readonly permissions: PermissionsService,
     private readonly auditLog: AuditLogService,
@@ -109,55 +114,59 @@ export class VoucherTypeWritesService {
     }
   }
 
-  /** Bước 3, luồng sửa: 3h on top of the checks of a create; the code locks once used (QT-02). */
+  /**
+   * Bước 3, luồng sửa: 3h on top of the checks of a create; the code locks once used (QT-02). A save
+   * sent again by whoever made it writes nothing and warns of nothing (FIN-01 mục 6 dòng 7).
+   */
   async update(
     user: IAuthUser,
     id: string,
-    input: IVoucherTypeInput,
+    input: IUpdateVoucherTypeInput,
     context: IAuditContext,
   ): Promise<IVoucherTypeDetail> {
     const companyId = workingCompanyOf(user);
     let noticeIds: string[];
     try {
-      // READ COMMITTED behind FOR UPDATE on the type: FIN-13 reads the suggestion under FOR SHARE,
-      // so the sequences read after the lock include every number it gave by the old one (3e).
-      noticeIds = await this.prisma.$transaction(
-        async (tx) => {
-          await tx.$executeRaw`SELECT set_config('lock_timeout', ${String(LOCK_TIMEOUT_MS)}, true)`;
-          await tx.$queryRaw`SELECT "id" FROM "voucher_types" WHERE "id" = ${id} FOR UPDATE`;
-          const row = await this.reads.findRow(tx, id);
-          const { retention, savedAnyway } = await this.check(
-            tx,
-            user,
-            input,
-            id,
-            toStoredFacts(row),
-          );
-          const data = { ...composeStoredVoucherType(input), retention };
-          if (isSuggestionChanged(row, data)) {
-            // 3e: companies that gave numbers by the old suggestion keep it.
-            const kept = await this.numbering.keepLockedSuggestions(tx, row);
-            await Promise.all(kept.map((entry) => this.auditLog.record(tx, context, entry)));
-          }
-          await tx.voucherType.update({ where: { id }, data });
-          const diff = diffFields(this.storedValues(row), data);
-          await this.auditLog.record(
-            tx,
-            context,
-            composeVoucherTypeEntry(EAuditAction.Update, id, diff.before, {
-              ...diff.after,
-              ...(savedAnyway && { savedWithoutRegulation: true }),
-            }),
-          );
-          return retention === row.retention
-            ? []
-            : this.recordRetentionNotice(tx, user, companyId, data.name);
-        },
-        {
-          isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted,
-          timeout: EDIT_TIMEOUT_MS,
-        },
-      );
+      noticeIds = await this.behindTypeLock(id, async (tx) => {
+        const row = await this.versions.findType(tx, id, context);
+        const sent = { ...composeStoredVoucherType(input), retention: input.retention };
+        const verdict = await this.versions.assertTypeFresh(
+          tx,
+          row,
+          input.expectedUpdatedAt,
+          context,
+          isDeepStrictEqual(this.storedValues(row), sent),
+        );
+        if (verdict === 'repeat') {
+          return [];
+        }
+        const { retention, savedAnyway } = await this.check(
+          tx,
+          user,
+          input,
+          id,
+          toStoredFacts(row),
+        );
+        const data = { ...composeStoredVoucherType(input), retention };
+        if (isSuggestionChanged(row, data)) {
+          // 3e: companies that gave numbers by the old suggestion keep it.
+          const kept = await this.numbering.keepLockedSuggestions(tx, row);
+          await Promise.all(kept.map((entry) => this.auditLog.record(tx, context, entry)));
+        }
+        await tx.voucherType.update({ where: { id }, data });
+        const diff = diffFields(this.storedValues(row), data);
+        await this.auditLog.record(
+          tx,
+          context,
+          composeVoucherTypeEntry(EAuditAction.Update, id, diff.before, {
+            ...diff.after,
+            ...(savedAnyway && { savedWithoutRegulation: true }),
+          }),
+        );
+        return retention === row.retention
+          ? []
+          : this.recordRetentionNotice(tx, user, companyId, data.name);
+      });
     } catch (error) {
       throw toVoucherTypeWriteError(error, input.code);
     }
@@ -166,24 +175,38 @@ export class VoucherTypeWritesService {
   }
 
   /** Luồng ngừng dùng bước 1; Phiếu kế toán never stops (1a, QT-76). */
-  async deactivate(id: string, context: IAuditContext): Promise<IVoucherType> {
-    return this.moveStatus(id, ECatalogStatus.Active, ECatalogStatus.Inactive, context);
+  async deactivate(
+    id: string,
+    expectedUpdatedAt: string,
+    context: IAuditContext,
+  ): Promise<IVoucherType> {
+    const step = { from: ECatalogStatus.Active, to: ECatalogStatus.Inactive };
+    return this.moveStatus(id, step, expectedUpdatedAt, context);
   }
 
   /** "Dùng lại": no confirmation. */
-  async reactivate(id: string, context: IAuditContext): Promise<IVoucherType> {
-    return this.moveStatus(id, ECatalogStatus.Inactive, ECatalogStatus.Active, context);
+  async reactivate(
+    id: string,
+    expectedUpdatedAt: string,
+    context: IAuditContext,
+  ): Promise<IVoucherType> {
+    const step = { from: ECatalogStatus.Inactive, to: ECatalogStatus.Active };
+    return this.moveStatus(id, step, expectedUpdatedAt, context);
   }
 
   /** Luồng xóa bước 2: a type nothing points at, with its rules (2a, 2b). */
-  async remove(id: string, context: IAuditContext): Promise<void> {
+  async remove(id: string, expectedUpdatedAt: string, context: IAuditContext): Promise<void> {
     try {
       await this.prisma.serializable(async (tx) => {
-        const row = await this.reads.findRow(tx, id);
+        const row = await this.versions.findTypeToDelete(tx, id, context);
+        if (!row) {
+          return;
+        }
         const facts = toStoredFacts(row);
         if (facts.isSystem) {
           throw voucherTypeConflict(EApiErrorCode.VoucherTypeSystem);
         }
+        await this.versions.assertTypeFresh(tx, row, expectedUpdatedAt, context);
         if (facts.isUsed) {
           throw voucherTypeConflict(EApiErrorCode.VoucherTypeInUse);
         }
@@ -300,38 +323,58 @@ export class VoucherTypeWritesService {
   }
 
   /**
-   * QT-93 e: the status moves only from `from`, in one statement; a command that finds it moved
-   * already changes nothing and names the status it found.
+   * Behind the lock an edit takes, so a move and an edit made on one reading go one after the other:
+   * the second one finds the version of the first (FIN-01 mục 6 dòng 7, 12).
    */
   private async moveStatus(
     id: string,
-    from: ECatalogStatus,
-    to: ECatalogStatus,
+    step: { from: ECatalogStatus; to: ECatalogStatus },
+    expectedUpdatedAt: string,
     context: IAuditContext,
   ): Promise<IVoucherType> {
-    await this.prisma.$transaction(async (tx) => {
-      const row = await this.reads.findRow(tx, id);
-      if (row.isSystem && to === ECatalogStatus.Inactive) {
-        throw voucherTypeConflict(EApiErrorCode.VoucherTypeSystem);
-      }
-      const { count } = await tx.voucherType.updateMany({
-        where: { id, status: from },
-        data: { status: to },
+    try {
+      await this.behindTypeLock(id, async (tx) => {
+        const row = await this.versions.findType(tx, id, context);
+        if (row.isSystem && step.to === ECatalogStatus.Inactive) {
+          throw voucherTypeConflict(EApiErrorCode.VoucherTypeSystem);
+        }
+        const verdict = await this.versions.assertTypeMove(
+          tx,
+          row,
+          step,
+          expectedUpdatedAt,
+          context,
+        );
+        if (verdict === 'repeat') {
+          return;
+        }
+        await tx.voucherType.update({ where: { id }, data: { status: step.to } });
+        const [before, after] = [{ status: step.from }, { status: step.to }];
+        const entry = composeVoucherTypeEntry(EAuditAction.Update, id, before, after);
+        await this.auditLog.record(tx, context, entry);
       });
-      if (count === 0) {
-        const current = await this.reads.findRow(tx, id);
-        throw voucherTypeConflict(EApiErrorCode.VoucherTypeStatusChanged, [
-          current.code,
-          current.status,
-        ]);
-      }
-      await this.auditLog.record(
-        tx,
-        context,
-        composeVoucherTypeEntry(EAuditAction.Update, id, { status: from }, { status: to }),
-      );
-    });
+    } catch (error) {
+      throw toLockError(error);
+    }
     return this.reads.findSummary(id);
+  }
+
+  /**
+   * READ COMMITTED behind FOR UPDATE on the type: FIN-13 reads the suggestion under FOR SHARE, so the
+   * sequences read after the lock include every number it gave by the old one (3e).
+   */
+  private behindTypeLock<T>(id: string, work: (tx: TClient) => Promise<T>): Promise<T> {
+    return this.prisma.$transaction(
+      async (tx) => {
+        await tx.$executeRaw`SELECT set_config('lock_timeout', ${String(LOCK_TIMEOUT_MS)}, true)`;
+        await tx.$queryRaw`SELECT "id" FROM "voucher_types" WHERE "id" = ${id} FOR UPDATE`;
+        return work(tx);
+      },
+      {
+        isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted,
+        timeout: EDIT_TIMEOUT_MS,
+      },
+    );
   }
 
   private storedValues(row: TVoucherTypeRow): Record<string, unknown> {

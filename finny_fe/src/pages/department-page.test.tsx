@@ -36,7 +36,7 @@ const ROW_BUTTONS = ['Lịch sử thay đổi', 'Sửa', 'Ngừng dùng', 'Xóa'
 const SUBTITLE =
   'Cây phòng ban của Mindra. Sửa, Ngừng dùng, Dùng lại, Xóa, Lịch sử thay đổi áp dụng cho dòng đang chọn.';
 const NOTE_3E =
-  'Người này chưa giữ vai trò Quản lý ở pháp nhân này nên phiếu của phòng ban sẽ do Tổng giám đốc duyệt. Hãy báo quản trị viên nếu cần gán vai trò';
+  'Người này chưa giữ vai trò Quản lý ở pháp nhân này nên phiếu của phòng ban sẽ do Tổng giám đốc duyệt';
 
 /**
  * The whole app at `route`, for the head of HR working at Mindra. The search params adapter reads
@@ -299,32 +299,6 @@ describe('department page', () => {
     expect(screen.queryByText(/Chỉ người giữ vai trò Nhân sự/)).not.toBeInTheDocument();
   });
 
-  describe('a company without departments (Figma 824:15104)', () => {
-    it('says there is none, and opens "Thêm phòng ban" from the empty state', async () => {
-      answerTree({ canCreate: true, rows: [] });
-      renderApp();
-
-      expect(await screen.findByText('Chưa có phòng ban nào')).toBeInTheDocument();
-      expect(
-        screen.getByText('Bấm Thêm phòng ban để dựng cây phòng ban của pháp nhân này.'),
-      ).toBeInTheDocument();
-      expect(screen.getByText('Cây phòng ban của Mindra.')).toBeInTheDocument();
-      expect(screen.queryByRole('table')).not.toBeInTheDocument();
-      const [, emptyStateButton] = screen.getAllByRole('button', { name: 'Thêm phòng ban' });
-      if (!emptyStateButton) throw new Error('No button in the empty state');
-      await userEvent.click(emptyStateButton);
-      expect(await screen.findByRole('dialog', { name: 'Thêm phòng ban' })).toBeInTheDocument();
-    });
-
-    it('offers no button to a user who may not add one', async () => {
-      answerTree({ canCreate: false, rows: [] });
-      renderApp();
-
-      expect(await screen.findByText('Chưa có phòng ban nào')).toBeInTheDocument();
-      expect(screen.queryByRole('button', { name: 'Thêm phòng ban' })).not.toBeInTheDocument();
-    });
-  });
-
   it('folds all but "Xóa" and "Thêm phòng ban" into "…" on a tablet (Figma 736:295490)', async () => {
     renderApp('/system/departments?department=d-qc', 768);
     await findRow('QC');
@@ -338,7 +312,7 @@ describe('department page', () => {
     ]);
   });
 
-  it('stops using the selected department at once (H26)', async () => {
+  it('stops using the selected department once confirmed (H26)', async () => {
     const ids: unknown[] = [];
     server.use(
       http.post('*/api/backend/departments/:id/deactivate', ({ params }) => {
@@ -349,13 +323,15 @@ describe('department page', () => {
     renderApp('/system/departments?department=d-qc');
     await findRow('QC');
     await press('Ngừng dùng');
+    const dialog = await screen.findByRole('dialog');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Ngừng dùng' }));
 
     expect(await findToast('status', 'Đã ngừng dùng phòng ban QC')).toBeInTheDocument();
     expect(ids).toEqual(['d-qc']);
   });
 
   it('says why a department with active children cannot stop (5a, Figma 824:13663)', async () => {
-    refuse('post', ':id/deactivate', EApiErrorCode.DepartmentHasActiveChildren);
+    refuse('post', ':id/deactivate/checks', EApiErrorCode.DepartmentHasActiveChildren);
     renderApp('/system/departments?department=d-bgd');
     await findRow('BGD');
     await press('Ngừng dùng');

@@ -37,6 +37,7 @@ import {
 } from './support/journal-books';
 import { generalJournalLineSchema } from './support/journal-read-schemas';
 import { mentionsSchema } from './support/schemas';
+import { versionOf } from './support/versions';
 
 const IP = '203.0.113.180';
 /** Voucher types survive the reset of the database: this file's start with it. */
@@ -50,6 +51,7 @@ const ruleSchema = z.strictObject({
   attachmentRequired: z.boolean(),
   note: z.string().nullable(),
   requiredSince: z.iso.date().nullable(),
+  updatedAt: z.iso.datetime(),
 });
 
 const typeSchema = z.strictObject({
@@ -70,6 +72,7 @@ const typeSchema = z.strictObject({
   attachmentRequired: z.boolean(),
   isUsed: z.boolean(),
   hasDocuments: z.boolean(),
+  updatedAt: z.iso.datetime(),
 });
 
 const detailSchema = typeSchema.extend({ attachmentRules: z.array(ruleSchema) });
@@ -116,30 +119,54 @@ const RETENTION_NOTICE = 'CONTROL_VOUCHER_RETENTION_CHANGED';
 describe('FIN-02 UC 4.10: voucher types (e2e)', () => {
   let app: ITestApp;
 
+  /** What a write sends of the record as whoever reads it now has it. */
+  const version = async (table: 'voucherType' | 'voucherAttachmentRule', id: string) => ({
+    expectedUpdatedAt: await versionOf(app, table, id),
+  });
+  const query = (sent: { expectedUpdatedAt: string }) => new URLSearchParams(sent).toString();
+
   const voucherTypes = (session: ISession) => ({
     list: (query = ''): Promise<IReply> =>
       app.api.get(`/voucher-types${query}`, { token: session.token }),
     read: (id: string): Promise<IReply> => app.api.get(`/voucher-types/${id}`, session),
     create: (body: TTypeBody): Promise<IReply> =>
       app.api.post('/voucher-types', { ...session, ip: IP, body }),
-    update: (id: string, body: TTypeBody): Promise<IReply> =>
-      app.api.patch(`/voucher-types/${id}`, { ...session, ip: IP, body }),
-    deactivate: (id: string): Promise<IReply> =>
-      app.api.post(`/voucher-types/${id}/deactivate`, { ...session, ip: IP }),
-    reactivate: (id: string): Promise<IReply> =>
-      app.api.post(`/voucher-types/${id}/reactivate`, { ...session, ip: IP }),
-    remove: (id: string): Promise<IReply> =>
-      app.api.delete(`/voucher-types/${id}`, { ...session, ip: IP }),
+    update: async (id: string, body: TTypeBody): Promise<IReply> =>
+      app.api.patch(`/voucher-types/${id}`, {
+        ...session,
+        ip: IP,
+        body: { ...body, ...(await version('voucherType', id)) },
+      }),
+    deactivate: async (id: string): Promise<IReply> =>
+      app.api.post(`/voucher-types/${id}/deactivate`, {
+        ...session,
+        ip: IP,
+        body: await version('voucherType', id),
+      }),
+    reactivate: async (id: string): Promise<IReply> =>
+      app.api.post(`/voucher-types/${id}/reactivate`, {
+        ...session,
+        ip: IP,
+        body: await version('voucherType', id),
+      }),
+    remove: async (id: string): Promise<IReply> =>
+      app.api.delete(`/voucher-types/${id}?${query(await version('voucherType', id))}`, {
+        ...session,
+        ip: IP,
+      }),
     addRule: (id: string, body: object): Promise<IReply> =>
       app.api.post(`/voucher-types/${id}/attachment-rules`, { ...session, ip: IP, body }),
-    editRule: (id: string, ruleId: string, body: object): Promise<IReply> =>
+    editRule: async (id: string, ruleId: string, body: object): Promise<IReply> =>
       app.api.patch(`/voucher-types/${id}/attachment-rules/${ruleId}`, {
         ...session,
         ip: IP,
-        body,
+        body: { ...body, ...(await version('voucherAttachmentRule', ruleId)) },
       }),
-    removeRule: (id: string, ruleId: string): Promise<IReply> =>
-      app.api.delete(`/voucher-types/${id}/attachment-rules/${ruleId}`, { ...session, ip: IP }),
+    removeRule: async (id: string, ruleId: string): Promise<IReply> =>
+      app.api.delete(
+        `/voucher-types/${id}/attachment-rules/${ruleId}?${query(await version('voucherAttachmentRule', ruleId))}`,
+        { ...session, ip: IP },
+      ),
   });
 
   const auditCount = (objectType: EAuditObjectType, objectId: string, action: EAuditAction) =>
@@ -226,6 +253,7 @@ describe('FIN-02 UC 4.10: voucher types (e2e)', () => {
           attachmentRequired: true,
           note: null,
           requiredSince: null,
+          updatedAt: type.attachmentRules[0]?.updatedAt,
         },
       ]);
       expect(await auditCount(EAuditObjectType.VoucherType, type.id, EAuditAction.Create)).toBe(1);
@@ -539,10 +567,18 @@ describe('FIN-02 UC 4.10: voucher types (e2e)', () => {
       ).toMatchObject({ code: 'PKT', isCustomForm: true, status: 'ACTIVE' });
     });
 
-    it('E13 two parallel stops change the status once and log once (QT-93 e)', async () => {
+    it('E13 two people stopping it at once change the status once and log once', async () => {
       const type = await created();
+      await allow(app, CompanyRole.MANAGER, [[Fin02, Delete]]);
+      const other = await openSession(app, group.people.salesHead.email, {
+        ip: IP,
+        companyId: group.hoanLong.id,
+      });
 
-      const replies = await Promise.all([api.deactivate(type.id), api.deactivate(type.id)]);
+      const replies = await Promise.all([
+        api.deactivate(type.id),
+        voucherTypes(other).deactivate(type.id),
+      ]);
 
       expect(replies.map(({ status }) => status).sort()).toEqual([200, 409]);
       expect(

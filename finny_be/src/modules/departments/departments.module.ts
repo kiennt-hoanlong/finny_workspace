@@ -7,6 +7,7 @@ import { UsersModule } from '../users/users.module';
 import { DepartmentNoticesService } from './department-notices.service';
 import { DepartmentStatusService } from './department-status.service';
 import { DepartmentTreeService } from './department-tree.service';
+import { DepartmentVersionsService } from './department-versions.service';
 import { DepartmentWritesService } from './department-writes.service';
 import { DepartmentsController } from './departments.controller';
 
@@ -18,6 +19,7 @@ import { DepartmentsController } from './departments.controller';
     DepartmentTreeService,
     DepartmentWritesService,
     DepartmentStatusService,
+    DepartmentVersionsService,
     DepartmentNoticesService,
   ],
 })

@@ -33,6 +33,8 @@ export const ENotificationKind = {
   CompanyReactivatedControl: 'CONTROL_COMPANY_REACTIVATED',
   DepartmentHeadSetControl: 'CONTROL_DEPARTMENT_HEAD_SET',
   DepartmentHeadRemovedControl: 'CONTROL_DEPARTMENT_HEAD_REMOVED',
+  /** FIN-01 Bảng 3.3c: to the administrators, a new head without the Manager role (3e, QT-26.1 c). */
+  DepartmentHeadWithoutRole: 'DEPARTMENT_HEAD_WITHOUT_ROLE',
   DepartmentHrFlagSetControl: 'CONTROL_DEPARTMENT_HR_FLAG_SET',
   DepartmentHrFlagRemovedControl: 'CONTROL_DEPARTMENT_HR_FLAG_REMOVED',
   RoleRemovedControl: 'CONTROL_ROLE_REMOVED',
@@ -278,6 +280,14 @@ export interface IDepartmentHeadRemovedNotice extends ICompanyNotice {
 /** A head set, or changed to another person (QT-17 e). */
 export interface IDepartmentHeadSetNotice extends IDepartmentHeadRemovedNotice {
   headName: string;
+}
+
+/** A head set who does not hold the Manager role at the company (UC 4.7, 3e). */
+export interface IDepartmentHeadWithoutRoleNotice {
+  actor: string;
+  headName: string;
+  departmentName: string;
+  companyName: string;
 }
 
 /** The mark "Là Bộ phận Nhân sự" taken off a department (QT-17 h). */
@@ -627,6 +637,7 @@ export interface INotificationPayloads {
   [ENotificationKind.CompanyReactivatedControl]: ICompanyNotice;
   [ENotificationKind.DepartmentHeadSetControl]: IDepartmentHeadSetNotice;
   [ENotificationKind.DepartmentHeadRemovedControl]: IDepartmentHeadRemovedNotice;
+  [ENotificationKind.DepartmentHeadWithoutRole]: IDepartmentHeadWithoutRoleNotice;
   [ENotificationKind.DepartmentHrFlagSetControl]: IDepartmentHrFlagSetNotice;
   [ENotificationKind.DepartmentHrFlagRemovedControl]: IDepartmentHrFlagRemovedNotice;
   [ENotificationKind.RoleRemovedControl]: IRoleAssignedNotice;

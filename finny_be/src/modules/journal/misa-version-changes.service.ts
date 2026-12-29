@@ -25,7 +25,7 @@ export interface IMisaAsk {
 }
 
 /** The newest change a page has not seen. */
-interface IUnseenChange extends ILastChange {
+interface IUnseenChange extends Omit<ILastChange, 'companyId'> {
   /** What was done in the MISA version; `null` when the original is what changed. */
   step: EMisaEntryAction | null;
 }

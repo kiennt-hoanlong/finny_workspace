@@ -13,11 +13,13 @@ import { IStoredVoucherTypeFacts } from './voucher-type.rules';
 export const ATTACHMENT_RULE_SELECT = {
   id: true,
   voucherTypeId: true,
+  voucherType: { select: { code: true } },
   companyId: true,
   company: { select: { id: true, name: true } },
   attachmentRequired: true,
   requiredSince: true,
   note: true,
+  updatedAt: true,
 } satisfies Prisma.VoucherAttachmentRuleSelect;
 
 export type TAttachmentRuleRow = Prisma.VoucherAttachmentRuleGetPayload<{
@@ -39,6 +41,7 @@ export const VOUCHER_TYPE_SELECT = {
   isDirectPosting: true,
   isSystem: true,
   status: true,
+  updatedAt: true,
   attachmentRules: { where: { companyId: null }, select: { attachmentRequired: true } },
   // QT-02: what makes a type "used"; 3h: only the entries.
   _count: {
@@ -95,6 +98,7 @@ export const toVoucherTypeView = (row: TVoucherTypeRow): IVoucherType => ({
   attachmentRequired: row.attachmentRules[0]?.attachmentRequired ?? false,
   isUsed: isVoucherTypeUsed(row),
   hasDocuments: hasDocuments(row),
+  updatedAt: row.updatedAt.toISOString(),
 });
 
 export const toAttachmentRuleView = (row: TAttachmentRuleRow): IVoucherAttachmentRule => ({
@@ -103,6 +107,7 @@ export const toAttachmentRuleView = (row: TAttachmentRuleRow): IVoucherAttachmen
   attachmentRequired: row.attachmentRequired,
   note: row.note,
   requiredSince: row.requiredSince && fromDateColumn(row.requiredSince),
+  updatedAt: row.updatedAt.toISOString(),
 });
 
 /** The shared rule first, then the companies' own by company name. */

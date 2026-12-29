@@ -71,7 +71,13 @@ export const SubItemFormDialog = ({
   };
   const handleSave = (input: ISaveProjectSubItemInput): void => {
     setSentValues(form.getValues());
-    if (subItem) update.mutate({ projectId: project.id, subItemId: subItem.id, input });
+    // The version the form was opened on: the project may be read again behind it.
+    if (subItem)
+      update.mutate({
+        projectId: project.id,
+        subItemId: subItem.id,
+        input: { ...input, expectedUpdatedAt: subItem.updatedAt },
+      });
     else create.mutate({ projectId: project.id, input });
   };
 

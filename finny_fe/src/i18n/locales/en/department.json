@@ -11,6 +11,12 @@
     "count_one": "{{count}} department",
     "count_other": "{{count}} departments"
   },
+  "filter": {
+    "search": "Search by code or name",
+    "searchField": "The search box",
+    "allStatuses": "All",
+    "noMatch": "No rows match the search and filters"
+  },
   "column": {
     "code": "Code",
     "name": "Name",
@@ -38,13 +44,14 @@
     "head": "Head",
     "headPlaceholder": "Choose a head",
     "headHint": "Only people with a working employee record at {{company}} linked to a sign-in account",
-    "headNotManager": "This person does not hold the Manager role at this legal entity, so the department's requests will be approved by the CEO. Ask an administrator if the role should be assigned",
+    "headNotManager": "This person does not hold the Manager role at this legal entity, so the department's requests will be approved by the CEO",
     "headNotManagerDetail": "You can still save.",
     "isHrDepartment": "This is the HR department",
     "isHrDepartmentHint": "The head of this department confirms payroll account change requests. At most one department a company carries this mark",
     "save": "Save",
     "cancel": "Cancel",
     "error": {
+      "codeChars": "Department code only takes letters without marks, digits and - _ . Enter it again",
       "codeTaken": "Department code {{code}} already exists at {{company}}. Enter another department code",
       "required": "{{field}} is missing. Enter it",
       "parentInvalid": "This parent department is not valid because it creates a loop in the tree or is no longer in use. Choose another department",
@@ -54,6 +61,10 @@
       "headIsSelf": "You cannot make yourself the head of a department. Ask someone else who holds the HR role",
       "hrFlagTaken": "{{company}} already has a department marked as the HR department: {{code}}. Remove the mark from that department first"
     }
+  },
+  "deactivate": {
+    "title": "Stop using department {{name}}?",
+    "description": "It will no longer be offered on new records and vouchers"
   },
   "delete": {
     "title": "Delete department",
@@ -75,19 +86,22 @@
       "HEAD": "Changed the head"
     }
   },
-  "empty": {
-    "title": "No departments yet",
-    "hint": "Press Add department to build the department tree of this legal entity."
-  },
+  "empty": "{{company}} has no departments yet",
   "toast": {
     "saved": "Department {{code}} saved",
+    "headWithoutRole": "This person does not hold the Manager role at this legal entity, so the department's requests will be approved by the CEO. The administrators have been told",
     "deactivated": "Stopped using department {{code}}",
     "reactivated": "Department {{code}} is in use again",
     "deleted": "Department {{code}} deleted"
   },
   "refusal": {
     "hasActiveChildren": "This department still has child departments in use. Stop using the child departments first",
+    "activeEmployees_one": "Department {{name}} still has {{count}} working employee. Go to the Employees screen and move them to another department before you stop using it",
+    "activeEmployees_other": "Department {{name}} still has {{count}} working employees. Go to the Employees screen and move them to another department before you stop using it",
+    "hasHead": "Department {{name}} still has a head. Remove the head before you stop using it",
     "parentInactive": "The parent department {{parent}} is not in use. Use the parent department again first",
-    "inUse": "This department has been used, so it cannot be deleted. Stop using it instead"
+    "inUse": "This department has been used, so it cannot be deleted. Stop using it instead",
+    "removed": "Department {{code}} was deleted by {{name}}, {{role}}, at {{time}}. Please reload the page",
+    "removedNoRole": "Department {{code}} was deleted by {{name}} at {{time}}. Please reload the page"
   }
 }

@@ -23,6 +23,7 @@ import {
 } from '../hooks';
 import { useDepartmentErrors } from '../use-department-errors';
 import { useDepartmentForm } from '../use-department-form';
+import { useDepartmentRemovedText } from '../use-department-removed-text';
 import { DepartmentFormFields } from './department-form-fields';
 import styles from './department.module.css';
 import { HeadNotManagerNote } from './head-not-manager-note';
@@ -41,12 +42,15 @@ interface IEditDepartmentDialogProps {
 
 interface IEditDepartmentFormProps extends Omit<IEditDepartmentDialogProps, 'isOpen'> {
   options: IDepartmentFormOptions;
+  /** MSG-CHUNG-10, learnt by reading the options again behind the form. */
+  removedText: string | undefined;
 }
 
 /** Lives only while the dialog is open, and what was typed with it. */
 const EditDepartmentForm = ({
   department,
   options,
+  removedText,
   onClose,
   onSaved,
 }: IEditDepartmentFormProps) => {
@@ -58,9 +62,10 @@ const EditDepartmentForm = ({
   const [opened] = useState(department);
   const form = useDepartmentForm(opened);
   const { mutate, isPending, error } = useUpdateDepartmentMutation();
-  const { showDone } = useDepartmentToast();
+  const { showSaved } = useDepartmentToast();
   const head = useWatch({ control: form.control, name: 'headEmployeeId' });
   const refusals = useDepartmentErrors(form, error);
+  const refusedText = refusals.saveErrorText ?? removedText;
 
   // Saved: a toast names the department (Figma 824:14157). Refused: the sentences of UC 4.7.
   const handleSave = (input: TDepartmentFormInput): void =>
@@ -70,7 +75,7 @@ const EditDepartmentForm = ({
         onSuccess: (saved) => {
           onClose();
           onSaved(saved.id);
-          showDone('toast.saved', saved);
+          showSaved(saved);
         },
         onError: refusals.applyRefusal,
       },
@@ -84,12 +89,13 @@ const EditDepartmentForm = ({
           {t('form.editDescription', { name: department.name, company })}
         </DialogDescription>
       </DialogHeader>
-      {refusals.saveErrorKey ? (
-        <Callout className={styles.wrapText} title={t(refusals.saveErrorKey)} tone="destructive" />
+      {refusedText ? (
+        <Callout className={styles.wrapText} title={refusedText} tone="destructive" />
       ) : null}
       <DepartmentFormFields
         isCodeLocked
         companyLabel={company}
+        department={opened}
         errorText={refusals.errorText}
         form={form}
         headNote={<HeadNotManagerNote headEmployeeId={head} options={options} />}
@@ -112,11 +118,37 @@ const EditDepartmentContent = ({
   department,
   ...props
 }: Omit<IEditDepartmentDialogProps, 'isOpen'>) => {
+  const { t } = useTranslation('department');
   const { data: options, error } = useDepartmentEditOptionsQuery(department.id);
+  const removedText = useDepartmentRemovedText()(error);
 
+  // Read once, they stay: reading them again must not take away what was typed.
+  if (options)
+    return (
+      <EditDepartmentForm
+        department={department}
+        options={options}
+        removedText={removedText}
+        {...props}
+      />
+    );
+  if (removedText) {
+    return (
+      <>
+        <DialogHeader>
+          <DialogTitle>{t('form.editTitle', { code: department.code })}</DialogTitle>
+        </DialogHeader>
+        <Callout className={styles.wrapText} title={removedText} tone="destructive" />
+        <DialogFooter className={styles.dialogFooter}>
+          <Button onClick={props.onClose} type="button" variant="outline">
+            {t('form.cancel')}
+          </Button>
+        </DialogFooter>
+      </>
+    );
+  }
   if (error) throw error;
-  if (!options) return <Skeleton aria-busy="true" className={styles.skeleton} />;
-  return <EditDepartmentForm department={department} options={options} {...props} />;
+  return <Skeleton aria-busy="true" className={styles.skeleton} />;
 };
 
 /**

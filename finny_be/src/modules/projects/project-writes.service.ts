@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from 'node:util';
 import {
   EApiErrorCode,
   EAuditAction,
@@ -6,6 +7,7 @@ import {
   EProjectStatus,
   IProject,
   ISaveProjectInput,
+  IUpdateProjectInput,
 } from '@finny/shared';
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
@@ -20,11 +22,11 @@ import { AuditLogService, IAuditEntry } from '../audit-log/audit-log.service';
 import { CatalogueUsageService } from '../journal/catalogue-usage.service';
 import { projectConflictError, refuseProjectChange } from './project-errors';
 import {
-  findProjectRow,
   isCustomerSelectable,
   isManagerSelectable,
   ProjectReadsService,
 } from './project-reads.service';
+import { ProjectVersionsService } from './project-versions.service';
 import {
   findProjectClosedLock,
   findProjectCodeLock,
@@ -133,6 +135,7 @@ export class ProjectWritesService {
     private readonly auditLog: AuditLogService,
     private readonly reads: ProjectReadsService,
     private readonly usage: CatalogueUsageService,
+    private readonly versions: ProjectVersionsService,
   ) {}
 
   /** The project starts in progress (Bảng 4.15 dòng 8). */
@@ -167,11 +170,14 @@ export class ProjectWritesService {
     return this.reads.findProject(companyId, id);
   }
 
-  /** Luồng sửa: the status stays; a closed project changes its name only (hạng mục con bước 4). */
+  /**
+   * Luồng sửa: the status stays; a closed project changes its name only (hạng mục con bước 4). A
+   * save sent again by whoever made it writes nothing (FIN-01 mục 6 dòng 7).
+   */
   async update(
     user: IAuthUser,
     id: string,
-    sent: ISaveProjectInput,
+    { expectedUpdatedAt, ...sent }: IUpdateProjectInput,
     context: IAuditContext,
   ): Promise<IProject> {
     const companyId = workingCompanyOf(user);
@@ -181,8 +187,20 @@ export class ProjectWritesService {
       tx: TClient,
       askTheBooks: (row: TProjectRow) => Promise<void>,
     ): Promise<void> => {
-      const row = await findProjectRow(tx, companyId, id);
+      const row = await this.versions.findProject(tx, { companyId, id }, context);
       const input = keepMergedCustomer(typed, row);
+      const before = projectValuesOfRow(row);
+      const after = projectValuesOf({ ...input, status: row.status });
+      const verdict = await this.versions.assertProjectFresh(
+        tx,
+        row,
+        expectedUpdatedAt,
+        context,
+        isDeepStrictEqual(before, after),
+      );
+      if (verdict === 'repeat') {
+        return;
+      }
       refuseProjectChange(findProjectClosedLock(row.status, inputOfRow(row), input));
       refuseProjectChange(findProjectCodeLock(toProjectFacts(row), input.code));
       await this.assertChecks(tx, companyId, input, id, row);
@@ -195,8 +213,8 @@ export class ProjectWritesService {
           EAuditAction.Update,
           EAuditObjectType.Project,
           { id, companyId },
-          projectValuesOfRow(row),
-          projectValuesOf({ ...input, status: row.status }),
+          before,
+          after,
         ),
       );
     };

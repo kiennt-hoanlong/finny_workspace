@@ -64,13 +64,6 @@ export const findVoucherTypeConflict = (
     ? conflict(EApiErrorCode.DefaultAccountVoucherTypeNotActive, [voucherType.code])
     : null;
 
-/** QT-93 e: a command that finds the row already moved names the status it has. */
-export const findStatusConflict = (
-  status: ECatalogStatus,
-  from: ECatalogStatus,
-): IDefaultAccountConflict | null =>
-  status === from ? null : conflict(EApiErrorCode.DefaultAccountStatusChanged, [status]);
-
 export interface IDefaultAccountOrderFacts {
   companyId: string | null;
   voucherTypeCode: string | null;

@@ -30,6 +30,7 @@ export const LINE_VIEW_SELECT = {
   credit: true,
   partner: CODED_REF,
   employee: { select: { id: true, code: true, fullName: true } },
+  employeeNameLogSeq: true,
   department: CODED_REF,
   expenseItem: CODED_REF,
   project: CODED_REF,

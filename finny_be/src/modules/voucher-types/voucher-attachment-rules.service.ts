@@ -1,23 +1,21 @@
 import {
   EApiErrorCode,
   EAuditAction,
+  IUpdateVoucherAttachmentRuleInput,
   IVoucherAttachmentRule,
   IVoucherAttachmentRuleCreateInput,
-  IVoucherAttachmentRuleInput,
 } from '@finny/shared';
 import { Injectable, NotFoundException } from '@nestjs/common';
-import { Prisma } from '@prisma/client';
 import { IAuditContext } from '../../common/interfaces/audit-context.interface';
 import { calendarDateOf } from '../../common/rules/calendar';
 import { fromDateColumn, toDateColumn } from '../../database/date-column';
 import { isUniqueViolation } from '../../database/prisma-errors';
 import { PrismaService } from '../../database/prisma.service';
 import { AuditLogService } from '../audit-log/audit-log.service';
+import { VoucherTypeVersionsService } from './voucher-type-versions.service';
 import { composeAttachmentRuleEntry, voucherTypeConflict } from './voucher-type.errors';
 import { nextRequiredSince } from './voucher-type.rules';
 import { ATTACHMENT_RULE_SELECT, toAttachmentRuleView } from './voucher-type.view';
-
-type TClient = Prisma.TransactionClient;
 
 const toColumn = (date: string | null): Date | null => (date === null ? null : toDateColumn(date));
 
@@ -31,6 +29,7 @@ export class VoucherAttachmentRulesService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly auditLog: AuditLogService,
+    private readonly versions: VoucherTypeVersionsService,
   ) {}
 
   /** Bước 5, 6; 5a when the company has one already (E17). */
@@ -85,24 +84,37 @@ export class VoucherAttachmentRulesService {
     }
   }
 
-  /** Bước 4: the shared rule or a company's own. */
+  /**
+   * Bước 4: the shared rule or a company's own. A save sent again by whoever made it writes nothing
+   * (FIN-01 mục 6 dòng 7).
+   */
   async update(
     voucherTypeId: string,
     ruleId: string,
-    input: IVoucherAttachmentRuleInput,
+    { expectedUpdatedAt, attachmentRequired, note }: IUpdateVoucherAttachmentRuleInput,
     context: IAuditContext,
   ): Promise<IVoucherAttachmentRule> {
     return this.prisma.serializable(async (tx) => {
-      const rule = await this.findRule(tx, voucherTypeId, ruleId);
+      const rule = await this.versions.findRule(tx, { voucherTypeId, ruleId }, context);
+      const verdict = await this.versions.assertRuleFresh(
+        tx,
+        rule,
+        expectedUpdatedAt,
+        context,
+        attachmentRequired === rule.attachmentRequired && note === rule.note,
+      );
+      if (verdict === 'repeat') {
+        return toAttachmentRuleView(rule);
+      }
       const before = {
         attachmentRequired: rule.attachmentRequired,
         note: rule.note,
         requiredSince: rule.requiredSince && fromDateColumn(rule.requiredSince),
       };
       const after = {
-        attachmentRequired: input.attachmentRequired,
-        note: input.note,
-        requiredSince: nextRequiredSince(before, input.attachmentRequired, this.today()),
+        attachmentRequired,
+        note,
+        requiredSince: nextRequiredSince(before, attachmentRequired, this.today()),
       };
       const row = await tx.voucherAttachmentRule.update({
         where: { id: ruleId },
@@ -119,9 +131,18 @@ export class VoucherAttachmentRulesService {
   }
 
   /** Luồng xóa bước 3: the company goes back to the shared rule, which itself stays. */
-  async remove(voucherTypeId: string, ruleId: string, context: IAuditContext): Promise<void> {
+  async remove(
+    voucherTypeId: string,
+    ruleId: string,
+    expectedUpdatedAt: string,
+    context: IAuditContext,
+  ): Promise<void> {
     await this.prisma.serializable(async (tx) => {
-      const rule = await this.findRule(tx, voucherTypeId, ruleId);
+      const rule = await this.versions.findRuleToDelete(tx, { voucherTypeId, ruleId }, context);
+      if (!rule) {
+        return;
+      }
+      await this.versions.assertRuleFresh(tx, rule, expectedUpdatedAt, context);
       if (rule.companyId === null) {
         throw voucherTypeConflict(EApiErrorCode.VoucherAttachmentRuleShared);
       }
@@ -137,17 +158,6 @@ export class VoucherAttachmentRulesService {
         ),
       );
     });
-  }
-
-  private async findRule(tx: TClient, voucherTypeId: string, ruleId: string) {
-    const rule = await tx.voucherAttachmentRule.findFirst({
-      where: { id: ruleId, voucherTypeId },
-      select: ATTACHMENT_RULE_SELECT,
-    });
-    if (!rule) {
-      throw new NotFoundException('Attachment rule not found');
-    }
-    return rule;
   }
 
   /** QT-46 e: the day in Vietnam. */
