@@ -2,6 +2,7 @@ import {
   composePermissionCode,
   EApiErrorCode,
   EAuditModule,
+  ECashFlowAssignmentBasis,
   ECashFlowClassification,
   EPermissionAction,
 } from '@finny/shared';
@@ -13,6 +14,7 @@ import {
   accountingOverviewFixture,
   bulkAssignCashFlowResultFixture,
   cashFlowIndicatorFixtures,
+  cashFlowLineDetailFixture,
   cashFlowLinePageFixture,
   cashFlowRefusalFixtures,
   editedCashFlowLineDetailFixture,
