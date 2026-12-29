@@ -44,6 +44,8 @@
     "changeRehire": "Change rehire date",
     "cancelRehire": "Cancel rehire",
     "reveal": "Show",
+    "hide": "Hide",
+    "retype": "Enter again",
     "cancel": "Cancel",
     "close": "Close",
     "save": "Save",
@@ -132,7 +134,8 @@
     "hireDate": "Hire date",
     "resignationDate": "Resignation date",
     "isPriorLeaver": "Left before {{date}}",
-    "keepNumber": "Leave empty to keep the stored number"
+    "keepNumber": "Leave empty to keep the stored number",
+    "departmentNote": "A change of department takes effect when you save. Save on the day the employee moves"
   },
   "resignation": {
     "title": "Record resignation",
@@ -169,6 +172,7 @@
       "REHIRED": "Back to working"
     },
     "field": {
+      "CODE": "Employee code",
       "NAME": "Full name",
       "ACCOUNT": "User account",
       "DEPARTMENT": "Department",

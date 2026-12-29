@@ -123,6 +123,7 @@ export const EmployeeDetail = ({ employee, onDeleted, initialNotice }: IEmployee
         onDone={(text, headOf = []) => {
           // Saved once its dialog was left, it is told all the same, and closes no other.
           finish();
+          revealed.hideAll();
           setNotice({ text, headOf });
         }}
       />

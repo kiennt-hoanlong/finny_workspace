@@ -86,7 +86,7 @@ const describeStatus = (before: TValues, after: TValues): string | null => {
 const describeRecordUpdate = (before: TValues, after: TValues): string => {
   const status = describeStatus(before, after);
   if (status !== null) return status;
-  const parts: string[] = [];
+  const parts: string[] = 'code' in after ? ['sửa mã nhân viên'] : [];
   if ('resignationDate' in after) {
     const date = describeDate(before.resignationDate, after.resignationDate, 'ngày nghỉ việc');
     parts.push(date === 'ghi ngày nghỉ việc' ? 'ghi nhận ngày nghỉ việc' : date);

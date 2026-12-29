@@ -44,6 +44,8 @@
     "changeRehire": "Sửa ngày làm việc lại",
     "cancelRehire": "Hủy làm việc lại",
     "reveal": "Hiện",
+    "hide": "Ẩn",
+    "retype": "Nhập lại",
     "cancel": "Hủy",
     "close": "Đóng",
     "save": "Lưu",
@@ -132,7 +134,8 @@
     "hireDate": "Ngày vào làm",
     "resignationDate": "Ngày nghỉ việc",
     "isPriorLeaver": "Đã nghỉ trước {{date}}",
-    "keepNumber": "Để trống thì giữ số đang lưu"
+    "keepNumber": "Để trống thì giữ số đang lưu",
+    "departmentNote": "Đổi phòng ban có hiệu lực từ lúc lưu. Hãy lưu đúng ngày nhân viên chuyển"
   },
   "resignation": {
     "title": "Ghi nhận nghỉ việc",
@@ -169,6 +172,7 @@
       "REHIRED": "Về Đang làm việc"
     },
     "field": {
+      "CODE": "Mã nhân viên",
       "NAME": "Họ và tên",
       "ACCOUNT": "Tài khoản người dùng",
       "DEPARTMENT": "Phòng ban",

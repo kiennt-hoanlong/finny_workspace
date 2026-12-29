@@ -158,6 +158,77 @@ describe('employee pages (FIN-01 UC 4.8)', () => {
     await waitFor(() => expect(field).toHaveValue('001190012345'));
   });
 
+  it('masks a number again on "Ẩn", and one saved over since (H109, E109, QT-21a h j)', async () => {
+    const reveals: unknown[] = [];
+    const saved = { ...employeeDetailFixture, citizenId: '********7890' };
+    renderApp(RECORD);
+    server.use(
+      http.post('*/api/backend/employees/:id/reveal', async ({ request }) => {
+        const { field } = (await request.json()) as { field: string };
+        reveals.push(field);
+        return HttpResponse.json({
+          field,
+          value: field === 'bankAccountNo' ? '1903456786543' : '001190012345',
+        });
+      }),
+      http.patch('*/api/backend/employees/:id', () => HttpResponse.json(saved)),
+    );
+    const citizenId = await screen.findByLabelText('Số CCCD');
+    const [first] = screen.getAllByRole('button', { name: 'Hiện' });
+    const last = screen.getAllByRole('button', { name: 'Hiện' }).at(-1);
+    if (!first || !last) throw new Error('No reveal button');
+    await userEvent.click(first);
+    await waitFor(() => expect(citizenId).toHaveValue('001190012345'));
+    await userEvent.click(last);
+    expect(await screen.findByText('1903456786543')).toBeInTheDocument();
+
+    const [hide] = screen.getAllByRole('button', { name: 'Ẩn' });
+    if (!hide) throw new Error('No hide button');
+    await userEvent.click(hide);
+    expect(citizenId).toHaveValue('********2345');
+    expect(screen.getByText('1903456786543')).toBeInTheDocument();
+    await press('Ẩn');
+    expect(screen.getByText('*********6543')).toBeInTheDocument();
+
+    await userEvent.click(first);
+    await waitFor(() => expect(citizenId).toHaveValue('001190012345'));
+    expect(reveals).toEqual(['citizenId', 'bankAccountNo', 'citizenId']);
+    await press('Sửa');
+    // The label of the form names the box of the form, not the one of the page behind it.
+    const dialog = await screen.findByRole('dialog');
+    expect(await within(dialog).findByLabelText('Số CCCD')).toHaveValue('********2345');
+    server.use(http.get('*/api/backend/employees/:id', () => HttpResponse.json(saved)));
+    await press('Lưu');
+    await screen.findByText('Đã lưu hồ sơ nhân viên NV012');
+    await waitFor(() => expect(screen.getByLabelText('Số CCCD')).toHaveValue('********7890'));
+  });
+
+  it('drops a number asked for before a save that comes after it (E109)', async () => {
+    renderApp(RECORD);
+    let answer = (): void => undefined;
+    server.use(
+      http.post('*/api/backend/employees/:id/reveal', async () => {
+        await new Promise<void>((resolve) => {
+          answer = resolve;
+        });
+        return HttpResponse.json({ field: 'citizenId', value: '001190012345' });
+      }),
+      http.patch('*/api/backend/employees/:id', () => HttpResponse.json(employeeDetailFixture)),
+    );
+    await screen.findByLabelText('Số CCCD');
+    const [reveal] = screen.getAllByRole('button', { name: 'Hiện' });
+    if (!reveal) throw new Error('No reveal button');
+    await userEvent.click(reveal);
+    await press('Sửa');
+    await press('Lưu');
+    await screen.findByText('Đã lưu hồ sơ nhân viên NV012');
+
+    answer();
+
+    await waitFor(() => expect(reveal).toBeEnabled());
+    expect(screen.getByLabelText('Số CCCD')).toHaveValue('********2345');
+  });
+
   describe('from one record straight to another one read before (US-09 E81)', () => {
     const other = {
       ...employeeDetailFixture,

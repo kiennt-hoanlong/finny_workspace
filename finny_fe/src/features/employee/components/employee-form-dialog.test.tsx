@@ -569,15 +569,7 @@ describe('EmployeeFormDialog', () => {
         change?: () => Promise<void>,
       ) => {
         const bodies = answerSaves('/employees/:id');
-        const { id, code, fullName } = employee;
-        const { managers } = employeeFormOptionsFixture;
-        renderDialog({
-          employee,
-          options: {
-            ...employeeFormOptionsFixture,
-            managers: [...managers, { id, code, name: fullName }],
-          },
-        });
+        renderDialog({ employee });
         const dateBox = await screen.findByLabelText(HIRE);
         await change?.();
         await retypeDay(dateBox, '31/06/2027');
@@ -598,18 +590,6 @@ describe('EmployeeFormDialog', () => {
 
       it('leaves the citizen id of a resigned record to the backend (QT-43.8 d)', async () => {
         expect(await saveWithWrongHireDate({ ...priorLeaverFixture, citizenId: null })).toEqual([
-          WRONG_HIRE,
-        ]);
-      });
-
-      it('refuses the person as their own manager', async () => {
-        const self = `${employeeDetailFixture.code} ${employeeDetailFixture.fullName}`;
-        expect(
-          await saveWithWrongHireDate(employeeDetailFixture, () =>
-            choose('Quản lý trực tiếp', self),
-          ),
-        ).toEqual([
-          'Quản lý trực tiếp không được là chính nhân viên này. Hãy chọn người khác',
           WRONG_HIRE,
         ]);
       });

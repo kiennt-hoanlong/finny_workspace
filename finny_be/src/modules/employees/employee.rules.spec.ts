@@ -6,6 +6,7 @@ import {
   EPayrollRequestHint,
 } from '@finny/shared';
 import {
+  checkCodeCharacters,
   checkDeletion,
   checkEmployeeFields,
   checkLinkChange,
@@ -35,6 +36,16 @@ const valid: IEmployeeFieldsInput = {
 
 const codesOf = (errors: { field: string; code: string }[]): string[] =>
   errors.map(({ field, code }) => `${field}:${code}`);
+
+describe('checkCodeCharacters (UC 4.8, 5b, MSG-CHUNG-19)', () => {
+  it.each(['NV99', 'nv-0_1.A', ''])('takes "%s": a blank code is a missing field', (code) => {
+    expect(checkCodeCharacters(code)).toEqual([]);
+  });
+
+  it.each(['NV 99', 'NVĐ9', 'NV/9'])('refuses "%s" (R102)', (code) => {
+    expect(codesOf(checkCodeCharacters(code))).toEqual(['code:EMPLOYEE_CODE_INVALID']);
+  });
+});
 
 describe('checkEmployeeFields (UC 4.8, 5a, 5e, 5g, 5k)', () => {
   const all = (): boolean => true;

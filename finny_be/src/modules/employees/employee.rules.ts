@@ -5,6 +5,7 @@ import {
   ECompanyRole,
   EEmployeeStatus,
   EEmployeeWarning,
+  EMPLOYEE_CODE_PATTERN,
   EMPLOYEE_DATE_MIN_YEAR,
   EPayrollRequestHint,
   EPermissionAction,
@@ -90,6 +91,12 @@ export const checkEmployeeFields = (
   }
   return errors;
 };
+
+/** 5b: the characters a code box takes; a blank code is a missing field (5a). */
+export const checkCodeCharacters = (code: string): IApiFieldError[] =>
+  !code || EMPLOYEE_CODE_PATTERN.test(code)
+    ? []
+    : [fieldError('code', EApiErrorCode.EmployeeCodeInvalid)];
 
 /** What decides whether the account linked to a record may change (QT-43.7). */
 export interface ILinkState {

@@ -213,7 +213,7 @@ export const EApiErrorCode = {
   // `EmployeeIsDepartmentHead` are answered inside `fieldErrors`.
   /** 5b. `mentions`: the code, the company. */
   EmployeeCodeTaken: 'EMPLOYEE_CODE_TAKEN',
-  /** 5b (MSG-CHUNG-19): the code of a prior leaver has a character outside the rule. */
+  /** 5b (MSG-CHUNG-19): a code edited, or of a prior leaver, has a character outside the rule. */
   EmployeeCodeInvalid: 'EMPLOYEE_CODE_INVALID',
   /** The account is linked to another record of this company (5c). `mentions`: its code. */
   EmployeeUserTaken: 'EMPLOYEE_USER_TAKEN',
