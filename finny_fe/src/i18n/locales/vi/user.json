@@ -69,8 +69,8 @@
     "created": "Đã tạo tài khoản {{name}}. Mật khẩu tạm đã gửi tới {{email}}, hạn dùng đến {{validUntil}}",
     "createdNotMailed": "Đã tạo tài khoản {{name}}. Chưa gửi được email mật khẩu tạm tới {{email}}. Hãy bấm Cấp mật khẩu tạm",
     "error": {
-      "required": "Chưa nhập {{field}}. Hãy nhập đủ các trường bắt buộc",
-      "emailInvalid": "Email không hợp lệ. Hãy kiểm tra lại",
+      "required": "Chưa nhập {{field}}. Hãy nhập {{field}}",
+      "emailInvalid": "Email không đúng định dạng. Hãy nhập dạng ketoan@congty.vn",
       "emailTaken": "Email này đã có tài khoản. Hãy dùng tài khoản đó",
       "emailLocked": "Email của người giữ vai trò này chỉ đổi được theo văn bản của Tổng giám đốc. Hãy gửi văn bản cho đội phát triển",
       "nameTooLong": "Họ và tên dài quá {{max}} ký tự. Hãy rút gọn",

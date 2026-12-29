@@ -17,7 +17,7 @@ import { CreateUserDialog } from './create-user-dialog';
 
 const PHONE_INVALID =
   'Số điện thoại không đúng định dạng. Hãy chỉ nhập chữ số và dấu cách, tối đa 30 ký tự';
-const EMAIL_INVALID = 'Email không hợp lệ. Hãy kiểm tra lại';
+const EMAIL_INVALID = 'Email không đúng định dạng. Hãy nhập dạng ketoan@congty.vn';
 const EMAIL_TAKEN = 'Email này đã có tài khoản. Hãy dùng tài khoản đó';
 
 /** Answers `POST /users` with `respond` and keeps every body sent. */
@@ -106,12 +106,8 @@ describe('CreateUserDialog', () => {
     renderForm();
     await save();
 
-    expect(
-      await screen.findByText('Chưa nhập Email. Hãy nhập đủ các trường bắt buộc'),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByText('Chưa nhập Họ và tên. Hãy nhập đủ các trường bắt buộc'),
-    ).toBeInTheDocument();
+    expect(await screen.findByText('Chưa nhập Email. Hãy nhập Email')).toBeInTheDocument();
+    expect(screen.getByText('Chưa nhập Họ và tên. Hãy nhập Họ và tên')).toBeInTheDocument();
     expect(screen.getByLabelText('Email')).toBeInvalid();
     expect(screen.getByLabelText('Họ và tên')).toBeInvalid();
     expect(screen.getByLabelText('Số điện thoại')).toBeValid();

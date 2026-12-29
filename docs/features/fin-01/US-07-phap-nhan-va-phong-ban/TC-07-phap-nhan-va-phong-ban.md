@@ -78,7 +78,7 @@ Coverage của phần rà soát 28/12/2026:
 | E30 | FIN-01 4.7 bước 6 (sửa lỗi lẻ, PR #196, chạy 28/12/2026) | Sau H36 (KTT tự mở), chọn KT2 rồi Xóa. Cách kiểm: Trình duyệt + Test (`department-page.test.tsx`) | KT2 mất khỏi cây, KTT vẫn mở, KT1 vẫn hiện | PASS |
 | R01 | 2a, QT-32 | Người chỉ giữ vai trò Quản trị ở Mindra, và TGĐ, mở danh sách, chi tiết; gọi thẳng máy chủ thêm, sửa, tải tệp, ngừng, hoạt động lại | Không có nút Thêm pháp nhân, Sửa, Tải tệp căn cứ, Ngừng hoạt động (nút Hoạt động lại: chờ design); mọi lời gọi, kể cả hoạt động lại, bị từ chối và có dòng nhật ký Bị từ chối | PASS |
 | R02 | QT-33 | Người không có quyền Xem FIN-01 mở Pháp nhân, gọi danh sách, gọi tải một tệp căn cứ; người không có ô Xem FIN-01-HR mở Phòng ban | Không có ô và tab tương ứng; máy chủ từ chối cả ba | PASS |
-| R03 | 4a | Thêm pháp nhân, để trống mã và tên | Hai ô tô đỏ, câu báo 4a nêu trường thiếu; không tạo | PASS |
+| R03 | 4a | Thêm pháp nhân, để trống mã và tên | Hai ô tô đỏ, dưới mỗi ô một câu "Chưa nhập Mã pháp nhân. Hãy nhập Mã pháp nhân", "Chưa nhập Tên. Hãy nhập Tên" (MSG-CHUNG-14; TASK-1417); không tạo | PASS |
 | R04 | 4b mã | Thêm pháp nhân với mã MDR | Câu báo 4b về mã dưới ô Mã pháp nhân; không tạo | PASS |
 | R05 | 4b mã số thuế | Thêm pháp nhân, và sửa pháp nhân X, với mã số thuế của MDR | Máy chủ từ chối với mã lỗi của 4b về mã số thuế, kèm pháp nhân đang giữ số đó; không lưu (câu báo trên màn hình: B1) | PASS |
 | R06 | 4c công ty mẹ | Gửi yêu cầu thêm pháp nhân không có công ty mẹ; với công ty mẹ đang ngừng hoạt động | Máy chủ từ chối với mã lỗi của 4c "chưa chọn công ty mẹ"; không tạo (câu báo trên màn hình: B1) | PASS |
