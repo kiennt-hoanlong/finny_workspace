@@ -7,6 +7,7 @@ import {
   EEmployeeWarning,
   EPayrollRequestKind,
   EPayrollRequestStatus,
+  FOREIGN_BANK_CODE,
 } from '@finny/shared';
 import { EmployeeStatus } from '@prisma/client';
 import { z } from 'zod';
@@ -321,6 +322,21 @@ describe('My payroll account requests (e2e)', () => {
             .fieldErrors.map(({ field, code }) => `${field}:${code}`),
         ).toEqual(['bankId:BANK_NOT_IN_CATALOGUE']);
       }
+      expect(await requestsOf(qcRecordId)).toBe(0);
+    });
+
+    it('refuses "Ngân hàng nước ngoài" as a bank that is not in the catalogue (TASK-1491, R131, QT-44.1 a)', async () => {
+      const qc = await asQc();
+      const foreign = await app.prisma.bank.findUniqueOrThrow({
+        where: { code: FOREIGN_BANK_CODE },
+        select: { id: true },
+      });
+
+      const reply = await submitOwnRequest(app, qc, qcRecordId, { bankId: foreign.id });
+
+      expect(fieldsRejectedSchema.parse(reply.body).fieldErrors).toEqual([
+        { field: 'bankId', code: EApiErrorCode.BankNotInCatalogue, mentions: [] },
+      ]);
       expect(await requestsOf(qcRecordId)).toBe(0);
     });
 

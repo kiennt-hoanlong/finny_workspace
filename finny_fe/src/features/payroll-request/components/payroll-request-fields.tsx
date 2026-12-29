@@ -1,4 +1,8 @@
-import { BANK_ACCOUNT_HOLDER_MAX_LENGTH, PAYROLL_REQUEST_REASON_MAX_LENGTH } from '@finny/shared';
+import {
+  BANK_ACCOUNT_HOLDER_MAX_LENGTH,
+  isForeignBank,
+  PAYROLL_REQUEST_REASON_MAX_LENGTH,
+} from '@finny/shared';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 
@@ -60,7 +64,8 @@ export const PayrollAccountFields = ({ form, errorOf }: IPayrollRequestFieldsPro
   const { t } = useTranslation('payrollRequest');
   const { t: tCommon } = useTranslation('common');
   const bankList = useKeptRead(useQuery(bankListOptions), { isKeptWhenRefused: true });
-  const banks = bankList.data ?? [];
+  // QT-44.1 a: a payroll account is never at "Ngân hàng nước ngoài".
+  const banks = bankList.data?.filter((bank) => !isForeignBank(bank)) ?? [];
   const isBankListLost = bankList.failure !== null || bankList.waiting === 'offline';
   const bankError = errorOf('bankId');
   const numberError = errorOf('accountNo');
