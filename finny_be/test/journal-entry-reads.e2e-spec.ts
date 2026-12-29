@@ -498,7 +498,7 @@ describe('Journal entries: reads around the form (e2e)', () => {
     });
   });
 
-  describe('days of credit of the partners of a form (UC 4.2, field 16)', () => {
+  describe('what the partners of a form bring to their lines (UC 4.2)', () => {
     const ask = (partnerIds: unknown, clerk: IClerk = books.accountant) =>
       app.api.post('/journal-entries/partner-terms', {
         token: clerk.token,
@@ -508,6 +508,7 @@ describe('Journal entries: reads around the form (e2e)', () => {
 
     it('answers what the working company set, else the days of the partner (FIN-03 QT-09 b)', async () => {
       const { songHong, minhAn } = books.partners;
+      const defaultAccountId = books.accounts.payable.id;
       const elsewhere = await createCompany(app);
       await app.prisma.partner.update({
         where: { id: songHong.id },
@@ -530,8 +531,18 @@ describe('Journal entries: reads around the form (e2e)', () => {
       expect(terms).toHaveLength(2);
       expect(terms).toEqual(
         expect.arrayContaining([
-          { partnerId: songHong.id, receivableCreditDays: 15, payableCreditDays: 45 },
-          { partnerId: minhAn.id, receivableCreditDays: null, payableCreditDays: null },
+          {
+            partnerId: songHong.id,
+            receivableCreditDays: 15,
+            payableCreditDays: 45,
+            defaultAccountId,
+          },
+          {
+            partnerId: minhAn.id,
+            receivableCreditDays: null,
+            payableCreditDays: null,
+            defaultAccountId,
+          },
         ]),
       );
 
@@ -540,6 +551,98 @@ describe('Journal entries: reads around the form (e2e)', () => {
         data: { deletedAt: new Date() },
       });
       expect(partnerTermsSchema.parse((await ask([songHong.id])).data)).toEqual([]);
+    });
+
+    describe('the account of a line that has none (FIN-03 QT-10 a)', () => {
+      const addAccount = (code: string, over: Partial<Prisma.AccountUncheckedCreateInput> = {}) =>
+        app.prisma.account.create({
+          data: {
+            code,
+            name: `Tài khoản ${code}`,
+            level: 1,
+            type: 'ASSET',
+            balanceNature: 'BOTH',
+            tracksPartner: true,
+            ...over,
+          },
+        });
+
+      const setPartner = (id: string, data: Prisma.PartnerUncheckedUpdateInput) =>
+        app.prisma.partner.update({ where: { id }, data });
+
+      const accountOf = async (partnerId: string) => {
+        const [terms] = partnerTermsSchema.parse((await ask([partnerId])).data);
+        return terms?.defaultAccountId;
+      };
+
+      it('is 131 of a customer, 331 of a supplier, and none of a partner that is both', async () => {
+        const { songHong, minhAn } = books.partners;
+        const receivable = await addAccount('131');
+        await setPartner(minhAn.id, { isCustomer: true, isSupplier: false });
+
+        expect(await accountOf(minhAn.id)).toBe(receivable.id);
+        expect(await accountOf(songHong.id)).toBe(books.accounts.payable.id);
+
+        // P5-T08-S4: DT00150 is both.
+        await setPartner(songHong.id, { isCustomer: true });
+        expect(await accountOf(songHong.id)).toBeNull();
+      });
+
+      it('is the one the working company set, as long as it takes lines there', async () => {
+        const { id } = books.partners.minhAn;
+        const elsewhere = await createCompany(app);
+        const receivable = await addAccount('131');
+        const detail = await addAccount('1311', { level: 2, parentId: receivable.id });
+        await setPartner(id, {
+          isCustomer: true,
+          isSupplier: false,
+          companySettings: {
+            create: { companyId: elsewhere.id, receivableAccountCode: '1311' },
+          },
+        });
+        // 131 has a child by now.
+        expect(await accountOf(id)).toBeNull();
+
+        await setPartner(id, {
+          companySettings: {
+            create: { companyId: books.company.id, receivableAccountCode: '1311' },
+          },
+        });
+        expect(await accountOf(id)).toBe(detail.id);
+
+        // P5-T08-S4: 1311 goes out of use after it was set.
+        const setDetail = (data: Prisma.AccountUncheckedUpdateInput) =>
+          app.prisma.account.update({ where: { id: detail.id }, data });
+        await setDetail({ status: 'INACTIVE' });
+        expect(await accountOf(id)).toBeNull();
+        await setDetail({ status: 'ACTIVE', postingLocked: true });
+        expect(await accountOf(id)).toBeNull();
+        await setDetail({ postingLocked: false });
+
+        // A child counts at the company that sees it.
+        const child = { level: 3, parentId: detail.id };
+        await addAccount('13111', { ...child, companyId: elsewhere.id });
+        expect(await accountOf(id)).toBe(detail.id);
+        await addAccount('13112', { ...child, companyId: books.company.id });
+        expect(await accountOf(id)).toBeNull();
+      });
+
+      it('is none when the company does not have the account that was set', async () => {
+        const { id } = books.partners.songHong;
+        const elsewhere = await createCompany(app);
+        await addAccount('3312', {
+          level: 2,
+          parentId: books.accounts.payable.id,
+          companyId: elsewhere.id,
+        });
+        await setPartner(id, {
+          companySettings: {
+            create: { companyId: books.company.id, payableAccountCode: '3312' },
+          },
+        });
+
+        expect(await accountOf(id)).toBeNull();
+      });
     });
 
     it('refuses what is not a list of partners, and whoever may not write an entry', async () => {

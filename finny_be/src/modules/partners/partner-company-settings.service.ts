@@ -10,8 +10,6 @@ import {
   IPartnerAppliedSetting,
   IPartnerCompanySetting,
   IPartnerCompanySettingValues,
-  PARTNER_DEFAULT_PAYABLE_ACCOUNT,
-  PARTNER_DEFAULT_RECEIVABLE_ACCOUNT,
 } from '@finny/shared';
 import { HttpStatus, Injectable, NotFoundException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
@@ -22,6 +20,7 @@ import { PrismaService } from '../../database/prisma.service';
 import { PermissionsService } from '../access-control/permissions.service';
 import { UpdatePartnerCompanySettingDto } from './dto/update-partner-company-setting.dto';
 import { PartnerAccessService } from './partner-access.service';
+import { toAppliedAccountCodes } from './partner-account.rules';
 import {
   diffAuditValues,
   PARTNER_COMPANY_SETTING_AUDIT_SELECT,
@@ -68,8 +67,7 @@ export const toAppliedSetting = (
   saved: IPartnerCompanySettingValues | null,
   partner: TCreditDays,
 ): IPartnerAppliedSetting => ({
-  receivableAccountCode: saved?.receivableAccountCode ?? PARTNER_DEFAULT_RECEIVABLE_ACCOUNT,
-  payableAccountCode: saved?.payableAccountCode ?? PARTNER_DEFAULT_PAYABLE_ACCOUNT,
+  ...toAppliedAccountCodes(saved),
   creditLimit: saved?.creditLimit ?? null,
   ...toAppliedCreditDays(saved, partner),
 });
