@@ -79,6 +79,7 @@ import type {
   IPartnerMergeSuggestionSummary,
   IPartnerRevealedNumbers,
   IPartnerSearchMatch,
+  IPartnerWithSavedAlias,
   IRejectPartnerCodeChangeInput,
   IRejectPartnerMergeSuggestionInput,
   IResolvedPartnerImportRow,
@@ -125,6 +126,14 @@ export const partnerSchema = z.object({
 export const savedPartnerSchema = partnerSchema.extend({
   createdMergeSuggestions: z.array(z.object({ id: z.string(), other: codedRefSchema })).default([]),
 }) satisfies z.ZodType<ISavedPartner>;
+
+/**
+ * What "Dùng đối tác này" answers (`IPartnerWithSavedAlias`). A backend deployed before the name
+ * answers without it: read as nothing added, which the message then does not claim.
+ */
+export const partnerWithSavedAliasSchema = partnerSchema.extend({
+  savedAlias: z.string().nullable().default(null),
+}) satisfies z.ZodType<IPartnerWithSavedAlias>;
 
 /** Whether a code is taken, asked before a partner is added with it. */
 export const partnerCodeCheckSchema = z.object({

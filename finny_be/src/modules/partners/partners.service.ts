@@ -65,6 +65,7 @@ import { PARTNER_VERSION_SELECT, PartnerVersionsService } from './partner-versio
 import {
   IPartnerListItemView,
   IPartnerView,
+  IPartnerWithSavedAliasView,
   ISavedPartnerView,
   maskPersonNumber,
   PARTNER_VIEW_SELECT,
@@ -641,14 +642,14 @@ export class PartnersService {
    * QT-22 b: "Dùng đối tác này" keeps the name typed as an alias, unless the partner already
    * carries it by its "tên chuẩn hóa" (the import card does the same). The unique index on the
    * partner and the name key keeps a name once when two requests add it together. Serializable
-   * because the status and the names are read first.
+   * because the status and the names are read first. Answers what it kept, for the message.
    */
   async addAlias(
     id: string,
     { name }: AddPartnerAliasDto,
     actorId: string,
     context: IAuditContext,
-  ): Promise<IPartnerView> {
+  ): Promise<IPartnerWithSavedAliasView> {
     const nameKey = normalizePartnerNameKey(name);
     return this.prisma.serializable(async (tx) => {
       const partner = await tx.partner.findUnique({
@@ -661,6 +662,7 @@ export class PartnersService {
       if (partner.status === EPartnerStatus.Merged) {
         throw await this.versions.mergedPartnerError(tx, id);
       }
+      let savedAlias: string | null = null;
       if (!carriesName([partner.name, ...partner.aliases.map((alias) => alias.name)], name)) {
         const { count } = await tx.partnerAlias.createMany({
           data: [{ partnerId: id, name, nameKey, createdById: actorId }],
@@ -678,11 +680,14 @@ export class PartnersService {
               after: { partnerId: id, name },
             }),
           );
+          savedAlias = name;
         }
       }
-      return toPartnerView(
-        await tx.partner.findUniqueOrThrow({ where: { id }, select: PARTNER_VIEW_SELECT }),
-      );
+      const saved = await tx.partner.findUniqueOrThrow({
+        where: { id },
+        select: PARTNER_VIEW_SELECT,
+      });
+      return { ...toPartnerView(saved), savedAlias };
     });
   }
 

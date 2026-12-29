@@ -89,6 +89,7 @@ import {
   IPartnerMergeSuggestionSummary,
   IPartnerSaveMergeSuggestion,
   IPartnerSearchMatch,
+  IPartnerWithSavedAlias,
   IRecordHistoryEntry,
   IResolvedPartnerImportRow,
   ISavedPartner,
@@ -209,6 +210,11 @@ export const partnerSchema = z.strictObject({
 export const savedPartnerSchema = partnerSchema.extend({
   createdMergeSuggestions: z.array(partnerSaveMergeSuggestionSchema),
 }) satisfies z.ZodType<ISavedPartner>;
+
+/** What `POST /partners/:id/aliases` answers. */
+export const partnerWithSavedAliasSchema = partnerSchema.extend({
+  savedAlias: z.string().nullable(),
+}) satisfies z.ZodType<IPartnerWithSavedAlias>;
 
 const partnerSearchMatchSchema = z.strictObject({
   field: z.enum(EPartnerSearchMatchField),

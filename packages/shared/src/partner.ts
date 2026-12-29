@@ -489,11 +489,23 @@ export interface IPartnerExportRow {
 /**
  * Body of `POST /partners/:id/aliases`: one more name the partner is known by, such as the name a
  * user typed before choosing this partner with "Dùng đối tác này". A name the partner already
- * carries, as its name or as an alias (case and spaces ignored), changes nothing and is no error.
- * Answers with the partner. Refused with `PARTNER_MERGED` when the partner is merged.
+ * carries, as its name or as an alias ("tên chuẩn hóa"), changes nothing and is no error. Answers
+ * with `IPartnerWithSavedAlias`. Refused with `PARTNER_MERGED` when the partner is merged.
  */
 export interface IAddPartnerAliasInput {
   name: string;
+}
+
+/**
+ * What `POST /partners/:id/aliases` answers: the partner, and what "Dùng đối tác này" kept of the
+ * name typed, for the message after it (QT-22 b).
+ */
+export interface IPartnerWithSavedAlias extends IPartner {
+  /**
+   * The name added as an alias. `null` when none was: the partner carries it already, or it is
+   * only a word such as "Công ty TNHH".
+   */
+  savedAlias: string | null;
 }
 
 /**

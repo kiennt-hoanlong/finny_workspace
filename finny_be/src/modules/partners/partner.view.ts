@@ -3,6 +3,7 @@ import {
   IPartner,
   IPartnerListItem,
   IPartnerSaveMergeSuggestion,
+  IPartnerWithSavedAlias,
   maskPartnerNumber,
 } from '@finny/shared';
 import { Prisma } from '@prisma/client';
@@ -21,6 +22,11 @@ export interface IPartnerListItemView extends IPartnerView {
 /** `ISavedPartner` before it is written as JSON. */
 export interface ISavedPartnerView extends IPartnerView {
   createdMergeSuggestions: IPartnerSaveMergeSuggestion[];
+}
+
+/** `IPartnerWithSavedAlias` before it is written as JSON. */
+export interface IPartnerWithSavedAliasView extends IPartnerView {
+  savedAlias: IPartnerWithSavedAlias['savedAlias'];
 }
 
 const CODED_REF_SELECT = { id: true, code: true, name: true } as const;

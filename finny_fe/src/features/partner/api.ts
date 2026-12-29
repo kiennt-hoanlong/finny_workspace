@@ -28,6 +28,7 @@ import {
   partnerPageSchema,
   partnerRevealedNumbersSchema,
   partnerSchema,
+  partnerWithSavedAliasSchema,
   pendingPartnerCodeChangeSchema,
   resolvedPartnerImportRowSchema,
   savedPartnerSchema,
@@ -69,6 +70,7 @@ import type {
   IPartnerMergeSuggestionListQuery,
   IPartnerMergeSuggestionSummary,
   IPartnerRevealedNumbers,
+  IPartnerWithSavedAlias,
   IRejectPartnerCodeChangeInput,
   IRejectPartnerMergeSuggestionInput,
   IRemovePartnerAliasInput,
@@ -165,17 +167,18 @@ export const updatePartner = async ({
   });
 
 /** The partner a save answered, without what the save made: what the detail page keeps. */
-export const partnerOfSave = (saved: ISavedPartner): IPartner => partnerSchema.parse(saved);
+export const partnerOfSave = (saved: ISavedPartner | IPartnerWithSavedAlias): IPartner =>
+  partnerSchema.parse(saved);
 
 /**
- * Adds a name the partner is known by, and answers with the partner. A name it already carries,
- * as its name or an alias, changes nothing.
+ * Adds a name the partner is known by, and answers with the partner and the name. A name it already
+ * carries, as its name or an alias, changes nothing: `savedAlias` is then `null`.
  */
 export const addPartnerAlias = async ({
   id,
   input,
-}: IUpdateVariables<IAddPartnerAliasInput>): Promise<IPartner> =>
-  apiClient(`/partners/${encodeURIComponent(id)}/aliases`, partnerSchema, {
+}: IUpdateVariables<IAddPartnerAliasInput>): Promise<IPartnerWithSavedAlias> =>
+  apiClient(`/partners/${encodeURIComponent(id)}/aliases`, partnerWithSavedAliasSchema, {
     method: 'POST',
     body: JSON.stringify(input),
   });
