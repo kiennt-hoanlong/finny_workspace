@@ -20,7 +20,7 @@ export const PAYROLL_IMPORT_FILE_FIELD = 'file';
 export const PAYROLL_IMPORT_MONTH_FIELD = 'salaryMonth';
 
 /** "Lý do" of "Hủy lần nhập" (QT-82 g). Every entry it cancels keeps it too, in its own column. */
-export const PAYROLL_IMPORT_CANCEL_REASON_MAX_LENGTH = 500;
+export const PAYROLL_IMPORT_CANCEL_REASON_MAX_LENGTH = 1000;
 
 /** A salary month, as the API takes and answers it: `2026-09`. */
 export const SALARY_MONTH_PATTERN = /^\d{4}-(0[1-9]|1[0-2])$/;

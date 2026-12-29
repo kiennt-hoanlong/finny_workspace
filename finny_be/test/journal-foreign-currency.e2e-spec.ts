@@ -218,7 +218,22 @@ describe('Journal entries: foreign currency (e2e)', () => {
     it('is kept for the largest amount over the smallest', async () => {
       const entry = await save(inDollars(received('0.01', JOURNAL_AMOUNT_MAX)));
 
-      expect(entry.lines[0]?.lineExchangeRate).toBe('999999999999900.000000');
+      expect(entry.lines[0]?.lineExchangeRate).toBe('99999999999999900.000000');
+    });
+
+    it('is worked out of 15 digits before the decimals, and refused past them (BA-Q-090)', async () => {
+      const entry = await save(inDollars(received('999999999999999.99', JOURNAL_AMOUNT_MAX)));
+      expect(entry.lines[0]).toMatchObject({
+        debit: JOURNAL_AMOUNT_MAX,
+        foreignAmount: '999999999999999.99',
+      });
+
+      const refusal = await refusalOf(inDollars(received('1000000000000000', JOURNAL_AMOUNT_MAX)));
+      expect(refusal.code).toBe(EApiErrorCode.JournalEntryInvalid);
+      expect(refusal.details.map(({ code, lineNo, field }) => [code, lineNo, field])).toEqual([
+        [EJournalIssueCode.LineForeignAmountTooLong, 1, 'foreignAmount'],
+        [EJournalIssueCode.LineForeignAmountTooLong, 2, 'foreignAmount'],
+      ]);
     });
 
     it('comes from the amounts even when a tab opened before the change sends one', async () => {

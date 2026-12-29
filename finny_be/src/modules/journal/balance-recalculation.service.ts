@@ -1,4 +1,5 @@
 import {
+  DISCREPANCY_NOTE_MAX_LENGTH,
   EAuditAction,
   EAuditModule,
   EAuditObjectType,
@@ -10,6 +11,7 @@ import {
 } from '@finny/shared';
 import { Injectable, OnModuleDestroy } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
+import { requireText } from '../../common/exceptions/fields-rejected';
 import { IAuditContext } from '../../common/interfaces/audit-context.interface';
 import { IAuthUser } from '../../common/interfaces/auth-user.interface';
 import { calendarDateOf } from '../../common/rules/calendar';
@@ -84,12 +86,16 @@ export class BalanceRecalculationService implements OnModuleDestroy {
   /** Answers the run, `RUNNING`; the screen then asks for it until it has ended. */
   async start(
     user: IAuthUser,
-    { note }: IRecalculateBalancesInput,
+    input: IRecalculateBalancesInput,
     audit: IAuditContext,
     clock: TClock = systemClock,
   ): Promise<IReconciliationRun> {
     const companyId = workingCompanyOf(user);
-    const ask: IRecalculationAsk = { actorId: user.id, note, audit };
+    const ask: IRecalculationAsk = {
+      actorId: user.id,
+      note: requireText('note', input.note, DISCREPANCY_NOTE_MAX_LENGTH),
+      audit,
+    };
     const run =
       (await this.open(companyId, ask, clock)) ??
       // The one in the way may be of a process that died: end it, and take its place.

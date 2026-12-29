@@ -1,3 +1,4 @@
+import { JOURNAL_AMOUNT_MAX } from '@finny/shared';
 import {
   composeContraAccountText,
   IContraLine,
@@ -82,6 +83,11 @@ describe('splitIntoPairs (QT-16, QT-78 b)', () => {
       'amounts whose product is past the safe integers',
       [9_999_999_999_998, 1],
       [5, 9_999_999_999_994],
+    ],
+    [
+      'ten of the largest amounts a side, whose total is past them too',
+      Array.from({ length: 10 }, () => JOURNAL_AMOUNT_MAX),
+      [...Array.from({ length: 9 }, () => JOURNAL_AMOUNT_MAX), JOURNAL_AMOUNT_MAX - 1, 1],
     ],
   ])('keeps every line whole on both sides: %s', (_case, debits, credits) => {
     const debitLines = debits.map((amount, index) => debit(index + 1, amount));

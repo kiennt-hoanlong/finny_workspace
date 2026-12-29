@@ -47,7 +47,7 @@ const linesOf = (row: IPayrollTakenRow) =>
 describe('the entry of an employee (Bảng 4.16b)', () => {
   it('P5-S1: writes the 13 lines of NV012, 28,920,000 in all', () => {
     const { lines, totalAmount } = composePayrollEntry(rowOf(), targets);
-    expect(totalAmount).toBe(28_920_000);
+    expect(totalAmount.toFixed()).toBe('28920000');
     expect(lines.map(({ lineNo }) => lineNo)).toEqual(lines.map((_line, index) => index + 1));
     expect(linesOf(rowOf()).map(([account, debit, credit]) => [account, debit, credit])).toEqual([
       ['6421', 22_000_000, 0],

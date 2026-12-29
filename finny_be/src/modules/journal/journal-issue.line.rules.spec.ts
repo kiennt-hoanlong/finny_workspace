@@ -6,6 +6,7 @@ import {
   EJournalLineDimension,
   EManualEntryControl,
   IJournalEntryLineInput,
+  JOURNAL_AMOUNT_MAX,
 } from '@finny/shared';
 import { BalanceNature } from '@prisma/client';
 import {
@@ -107,6 +108,39 @@ describe('the amount of a line (QT-04, QT-05, UC 4.2 exception 9e)', () => {
   it('takes one dong on one side', () => {
     expect(find({ line: { debit: 0, credit: 1 } })).toEqual([]);
     expect(isLineAmountValid({ debit: 1, credit: 0 })).toBe(true);
+  });
+
+  it('takes 15 digits on either side (BA-Q-090)', () => {
+    expect(find({ line: { debit: JOURNAL_AMOUNT_MAX, credit: 0 } })).toEqual([]);
+    expect(find({ line: { debit: 0, credit: 999_999_999_999_999 } })).toEqual([]);
+  });
+
+  it.each([
+    ['debit', { debit: 1_000_000_000_000_000, credit: 0 }],
+    ['credit', { debit: 0, credit: 1_000_000_000_000_000 }],
+    // Past what a number holds to the dong: still one number too long, not an amount of no side.
+    ['debit', { debit: 1e21, credit: 0 }],
+  ])('refuses a sixteenth digit at the %s, and says nothing else of the amount', (field, line) => {
+    expect(find({ line })).toEqual([
+      {
+        code: EJournalIssueCode.LineAmountTooLong,
+        severity: ERROR,
+        field,
+        params: { maxDigits: 15 },
+      },
+    ]);
+  });
+
+  it('takes 15 digits before the decimals of a foreign amount, and refuses a sixteenth', () => {
+    expect(find({ line: { foreignAmount: '999999999999999.99' } })).toEqual([]);
+    expect(find({ line: { foreignAmount: '1000000000000000' } })).toEqual([
+      {
+        code: EJournalIssueCode.LineForeignAmountTooLong,
+        severity: ERROR,
+        field: 'foreignAmount',
+        params: { maxDigits: 15 },
+      },
+    ]);
   });
 
   it('tells the side of a line, when its amounts say', () => {

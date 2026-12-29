@@ -33,3 +33,12 @@ export const findRequiredTextErrors = (
     ? [fieldError(field, EApiErrorCode.FieldTooLong, [String(maxLength)])]
     : [];
 };
+
+/** The one text a request cannot do without, trimmed: the same refusals, on their own. */
+export const requireText = (field: string, text: string | undefined, maxLength: number): string => {
+  const errors = findRequiredTextErrors(field, text, maxLength);
+  if (errors.length > 0 || text === undefined) {
+    throw fieldsRejected(errors);
+  }
+  return text.trim();
+};

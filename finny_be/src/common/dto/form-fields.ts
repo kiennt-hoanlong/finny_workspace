@@ -6,7 +6,7 @@ import { trimText, trimTextOrNull } from './transforms';
 
 /**
  * A required text whose limit the form words too (MSG-CHUNG-21): blank or too long, it passes here,
- * and the service answers both at the field with `findRequiredTextErrors`.
+ * and the service answers both at the field with `findRequiredTextErrors` or `requireText`.
  */
 export const ServiceCheckedTextField = (maxLength: number): PropertyDecorator =>
   applyDecorators(ApiProperty({ maxLength }), IsOptional(), Transform(trimText), IsString());
@@ -28,13 +28,19 @@ export const OptionalTextField = (maxLength: number): PropertyDecorator =>
     MaxLength(maxLength),
   );
 
-/** A text the form may leave empty: sent as `null`, and a blank one is stored as `null`. */
-export const NullableTextField = (maxLength?: number): PropertyDecorator =>
+/** A text the form may leave empty, whose limit it words too: too long, it passes here as well. */
+export const ServiceCheckedNullableTextField = (maxLength?: number): PropertyDecorator =>
   applyDecorators(
     ApiProperty({ type: String, nullable: true, ...(maxLength ? { maxLength } : {}) }),
     Transform(trimTextOrNull),
     ValidateIf((_object: object, value: unknown) => value !== null),
     IsString(),
+  );
+
+/** A text the form may leave empty: sent as `null`, and a blank one is stored as `null`. */
+export const NullableTextField = (maxLength?: number): PropertyDecorator =>
+  applyDecorators(
+    ServiceCheckedNullableTextField(maxLength),
     ...(maxLength ? [MaxLength(maxLength)] : []),
   );
 

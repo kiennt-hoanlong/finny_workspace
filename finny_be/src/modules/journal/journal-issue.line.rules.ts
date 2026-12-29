@@ -4,7 +4,11 @@ import {
   EJournalIssueCode,
   EJournalIssueSeverity,
   EManualEntryControl,
+  FOREIGN_AMOUNT_MAX_DIGITS,
+  FOREIGN_AMOUNT_PATTERN,
   IJournalEntryLineInput,
+  JOURNAL_AMOUNT_MAX,
+  JOURNAL_AMOUNT_MAX_DIGITS,
 } from '@finny/shared';
 import {
   findReferenceIssues,
@@ -28,9 +32,9 @@ export interface ILineIssueCheck extends IReferenceIssueCheck {
 
 type TAmounts = Pick<IJournalEntryLineInput, 'debit' | 'credit'>;
 
-/** QT-04, QT-05: whole dong on one side, the other side at 0. */
+/** QT-04, QT-05: whole dong on one side, the other side at 0. How long the number is, is asked apart. */
 export const isLineAmountValid = ({ debit, credit }: TAmounts): boolean =>
-  [debit, credit].every((amount) => Number.isSafeInteger(amount) && amount >= 0) &&
+  [debit, credit].every((amount) => Number.isInteger(amount) && amount >= 0) &&
   debit > 0 !== credit > 0;
 
 /** `null` when the amounts do not say: both sides, or none. */
@@ -39,6 +43,27 @@ export const sideOfLine = (line: TAmounts): EEntrySide | null => {
     return null;
   }
   return line.debit > 0 ? EEntrySide.Debit : EEntrySide.Credit;
+};
+
+/** Bảng 4.2b rows 2, 3 and 10 (BA-Q-090): the digits an amount in dong and a foreign one take. */
+const findAmountLengthIssues = ({ line }: ILineIssueCheck): TLineIssue[] => {
+  const { Error: severity } = EJournalIssueSeverity;
+  return [
+    ...(['debit', 'credit'] as const).flatMap((field) =>
+      issueIf(line[field] > JOURNAL_AMOUNT_MAX, {
+        code: EJournalIssueCode.LineAmountTooLong,
+        severity,
+        field,
+        params: { maxDigits: JOURNAL_AMOUNT_MAX_DIGITS },
+      }),
+    ),
+    ...issueIf(line.foreignAmount !== null && !FOREIGN_AMOUNT_PATTERN.test(line.foreignAmount), {
+      code: EJournalIssueCode.LineForeignAmountTooLong,
+      severity,
+      field: 'foreignAmount',
+      params: { maxDigits: FOREIGN_AMOUNT_MAX_DIGITS },
+    }),
+  ];
 };
 
 /**
@@ -91,6 +116,7 @@ export const findLineIssues = (check: ILineIssueCheck): TLineIssue[] => {
       code: EJournalIssueCode.LineAmountInvalid,
       severity: EJournalIssueSeverity.Error,
     }),
+    ...findAmountLengthIssues(check),
     ...findAccountIssues(check),
     // Without its account nothing says what the line must name; the account is refused already.
     ...(account === undefined ? [] : findRequirementIssues({ ...check, account })),

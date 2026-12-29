@@ -20,6 +20,8 @@ import {
   EStoredFilePurpose,
   IJournalEntry,
   IJournalEntryLineInput,
+  JOURNAL_AMEND_REASON_MAX_LENGTH,
+  JOURNAL_CANCEL_REASON_MAX_LENGTH,
   WORKING_COMPANY_HEADER,
 } from '@finny/shared';
 import { CompanyRole, Prisma } from '@prisma/client';
@@ -543,6 +545,11 @@ describe('Journal entries: corrections after posting (e2e)', () => {
       expect(fieldsRejectedSchema.parse(blank.body).fieldErrors).toEqual([
         { field: 'reason', code: EApiErrorCode.FieldRequired, mentions: [] },
       ]);
+      const tooLong = await g3.amend(entry.id, { ...body, reason: 'a'.repeat(1_001) });
+      expect(tooLong.status).toBe(400);
+      expect(fieldsRejectedSchema.parse(tooLong.body).fieldErrors).toEqual([
+        { field: 'reason', code: EApiErrorCode.FieldTooLong, mentions: ['1000'] },
+      ]);
 
       await lockPeriods([books.january.id]);
       const locked = await g3.amend(entry.id, {
@@ -555,6 +562,69 @@ describe('Journal entries: corrections after posting (e2e)', () => {
         details: [{ code: EJournalBlockerCode.PeriodLocked, params: { period: '2027-01' } }],
       });
       expect(await app.prisma.journalEntryRevision.count()).toBe(0);
+    });
+
+    it('takes the longest reason, also as the one its files are attached and detached with', async () => {
+      const first = await storeEvidence(app, books.company.id, corrector.userId);
+      const added = await storeEvidence(app, books.company.id, corrector.userId);
+      const attachmentOf = (storedFileId: string) => ({
+        storedFileId,
+        purpose: EJournalAttachmentPurpose.Evidence,
+        fileCategory: null,
+        note: null,
+      });
+      const entry = await postEntry(consultingLines(books), {
+        attachments: [attachmentOf(first.id)],
+      });
+      const reason = 'ữ'.repeat(JOURNAL_AMEND_REASON_MAX_LENGTH);
+
+      const reply = await g3.amend(entry.id, {
+        version: entry.version,
+        reason,
+        entry: amendedOf(entry, consultingLines(books), { attachments: [attachmentOf(added.id)] }),
+      });
+
+      expect(reply.status).toBe(200);
+      const links = await app.prisma.journalEntryAttachment.findMany({
+        where: { journalEntryId: entry.id },
+        select: { storedFileId: true, attachReason: true, detachReason: true },
+      });
+      expect(new Map(links.map(({ storedFileId, ...reasons }) => [storedFileId, reasons]))).toEqual(
+        new Map([
+          [first.id, { attachReason: null, detachReason: reason }],
+          [added.id, { attachReason: reason, detachReason: null }],
+        ]),
+      );
+      const revision = await app.prisma.journalEntryRevision.findFirstOrThrow({
+        where: { journalEntryId: entry.id },
+        select: { reason: true },
+      });
+      expect(revision.reason).toBe(reason);
+    });
+
+    it('still posts and cancels an entry saved with a longer description, but not as it is amended', async () => {
+      const saved = await api.create(entryOf(books, consultingLines(books)));
+      const { entry: draft } = savedJournalEntrySchema.parse(saved.data);
+      // As the form took it before the limit was 255.
+      const description = 'a'.repeat(300);
+      await app.prisma.journalEntry.update({ where: { id: draft.id }, data: { description } });
+      const posted = await api.post(draft.id, draft.version);
+      expect(posted.status).toBe(200);
+      const { entry } = postedJournalEntrySchema.parse(posted.data);
+
+      const refused = await g3.amend(entry.id, {
+        version: entry.version,
+        reason: 'Đổi phòng ban',
+        entry: amendedOf(entry, consultingLines(books), { description }),
+      });
+      const cancelled = await g3.cancel(entry.id, { version: entry.version, reason: 'Trùng' });
+
+      expect(refused.status).toBe(422);
+      expect(issuesRefusalSchema.parse(refused.body)).toMatchObject({
+        code: EApiErrorCode.JournalEntryPostBlocked,
+        details: [{ code: EJournalIssueCode.EntryTextTooLong, params: { maxLength: 255 } }],
+      });
+      expect(cancelled.status).toBe(200);
     });
 
     it('keeps what went out of use since, and refuses it where it is chosen now', async () => {
@@ -703,6 +773,22 @@ describe('Journal entries: corrections after posting (e2e)', () => {
       const again = await g3.cancel(entry.id, { version: detail.version, reason: 'Lần nữa' });
       expect(again.status).toBe(409);
       expect(mentionsSchema.parse(again.body)).toMatchObject(await changedByCorrector(entry.id));
+    });
+
+    it('takes a reason of 1.000 characters, and refuses one more at its field', async () => {
+      const entry = await postEntry(consultingLines(books));
+      const { version } = entry;
+
+      const tooLong = await g3.cancel(entry.id, { version, reason: 'a'.repeat(1_001) });
+      expect(tooLong.status).toBe(400);
+      expect(fieldsRejectedSchema.parse(tooLong.body).fieldErrors).toEqual([
+        { field: 'reason', code: EApiErrorCode.FieldTooLong, mentions: ['1000'] },
+      ]);
+
+      const reason = 'ữ'.repeat(JOURNAL_CANCEL_REASON_MAX_LENGTH);
+      const reply = await g3.cancel(entry.id, { version, reason });
+      expect(reply.status).toBe(200);
+      expect(journalEntryDetailSchema.parse(reply.data).cancelReason).toBe(reason);
     });
   });
 

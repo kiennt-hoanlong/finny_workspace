@@ -12,7 +12,6 @@ import {
   findAmendBlockers,
   findAmendIssues,
   findAmendLimits,
-  findBlankFields,
   findReversalDateIssues,
   findReverseBlockers,
   IAmendFacts,
@@ -322,12 +321,5 @@ describe('journal amend rules (QT-21, QT-24.1, QT-25, QT-63)', () => {
         ]),
       ).toEqual([]);
     });
-  });
-
-  it('finds the blank texts a correction needs', () => {
-    expect(findBlankFields({ reason: '  ', reversalBasis: 'Biên bản', note: undefined })).toEqual([
-      'reason',
-      'note',
-    ]);
   });
 });

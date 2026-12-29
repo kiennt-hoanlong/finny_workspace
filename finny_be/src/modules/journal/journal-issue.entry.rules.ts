@@ -7,6 +7,7 @@ import {
   IJournalEntryLineInput,
   IJournalIssue,
   JOURNAL_LINES_MIN,
+  sumDong,
 } from '@finny/shared';
 import { isLineAmountValid } from './journal-issue.line.rules';
 import type { ISavedReferences } from './journal-issue.reference.rules';
@@ -75,14 +76,13 @@ const findPeriodIssues = ({
   return [{ ...place, code: period.issue, params: { date, firstPeriod } }];
 };
 
-const sum = (amounts: readonly number[]): number =>
-  amounts.reduce((total, amount) => total + amount, 0);
+/** The debits less the credits. */
+const composeBalance = (lines: readonly TEntryLine[]): bigint =>
+  sumDong(lines.map(({ debit }) => debit)) - sumDong(lines.map(({ credit }) => credit));
 
 /** QT-03 (exception 9d): a difference of one dong refuses the draft as well. */
 const findBalanceIssues = (lines: readonly TEntryLine[]): IJournalIssue[] => {
-  const difference = Math.abs(
-    sum(lines.map(({ debit }) => debit)) - sum(lines.map(({ credit }) => credit)),
-  );
+  const difference = Math.abs(Number(composeBalance(lines)));
   return difference === 0
     ? []
     : [{ code: EJournalIssueCode.EntryUnbalanced, severity: ERROR, params: { difference } }];
@@ -100,9 +100,7 @@ interface IPlacedLine extends TEntryLine {
 
 /** Two lines of one side each that balance: one debit and one credit of the same amount. */
 const isPair = (lines: readonly IPlacedLine[]): boolean =>
-  lines.length === 2 &&
-  lines.every(isLineAmountValid) &&
-  sum(lines.map(({ debit }) => debit)) === sum(lines.map(({ credit }) => credit));
+  lines.length === 2 && lines.every(isLineAmountValid) && composeBalance(lines) === 0n;
 
 const composePairIssue = (lineNo: number, pairNo?: number): IJournalIssue => ({
   code: EJournalIssueCode.PairInvalid,

@@ -13,6 +13,7 @@ import {
   EPayrollImportStatus,
   EPermissionAction,
   IPayrollImport,
+  PAYROLL_IMPORT_CANCEL_REASON_MAX_LENGTH,
 } from '@finny/shared';
 import { CompanyRole, Prisma } from '@prisma/client';
 import { composeSystemAuditContext } from '../src/common/decorators/audit-context.decorator';
@@ -51,7 +52,7 @@ import {
   postedPayrollImportSchema,
 } from './support/payroll-imports';
 import { nightOf, runNight } from './support/reconciliation';
-import { mentionsSchema } from './support/schemas';
+import { fieldsRejectedSchema, mentionsSchema } from './support/schemas';
 
 const { View, Create, Post, AmendPosted } = EPermissionAction;
 const { Fin13 } = EAuditModule;
@@ -731,9 +732,11 @@ describe('Payroll imports (e2e)', () => {
     const reason = 'Nhập nhầm tháng';
 
     it('cancels every entry, empties the books and frees the month', async () => {
+      // As long as the box takes: the import, its entries and their revisions all keep it.
+      const longest = 'ữ'.repeat(PAYROLL_IMPORT_CANCEL_REASON_MAX_LENGTH);
       const draft = await importRows();
       await postImport(draft);
-      const reply = await api.cancel(draft.id, { version: 1, reason });
+      const reply = await api.cancel(draft.id, { version: 1, reason: longest });
       expect(reply.status).toBe(200);
       expect(payrollImportSchema.parse(reply.data)).toMatchObject({
         status: EPayrollImportStatus.Cancelled,
@@ -742,7 +745,7 @@ describe('Payroll imports (e2e)', () => {
       });
       expect(await readImport(draft.id)).toMatchObject({
         cancelledBy: { id: books.accountant.userId },
-        cancelReason: reason,
+        cancelReason: longest,
       });
       expect((await entriesOf(draft.id)).map(({ status }) => status)).toEqual([
         EJournalEntryStatus.Cancelled,
@@ -758,7 +761,11 @@ describe('Payroll imports (e2e)', () => {
       expect(await auditsOf(EAuditObjectType.PayrollImport, EAuditAction.Cancel)).toEqual([
         expect.objectContaining({
           objectId: draft.id,
-          after: { status: EPayrollImportStatus.Cancelled, reason, cancelledEntryCount: 3 },
+          after: {
+            status: EPayrollImportStatus.Cancelled,
+            reason: longest,
+            cancelledEntryCount: 3,
+          },
         }),
       ]);
 
@@ -878,7 +885,17 @@ describe('Payroll imports (e2e)', () => {
         EApiErrorCode.PayrollImportNotPosted,
       );
       await postImport(draft);
-      expect((await api.cancel(draft.id, { version: 1, reason: '  ' })).status).toBe(400);
+      const errorsOf = async (text: string) => {
+        const reply = await api.cancel(draft.id, { version: 1, reason: text });
+        expect(reply.status).toBe(400);
+        return fieldsRejectedSchema.parse(reply.body).fieldErrors;
+      };
+      expect(await errorsOf('  ')).toEqual([
+        { field: 'reason', code: EApiErrorCode.FieldRequired, mentions: [] },
+      ]);
+      expect(await errorsOf('a'.repeat(PAYROLL_IMPORT_CANCEL_REASON_MAX_LENGTH + 1))).toEqual([
+        { field: 'reason', code: EApiErrorCode.FieldTooLong, mentions: ['1000'] },
+      ]);
       expect((await api.cancel(draft.id, { version: 0, reason })).code).toBe(
         EApiErrorCode.PayrollImportStale,
       );

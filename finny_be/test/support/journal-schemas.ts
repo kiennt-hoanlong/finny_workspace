@@ -125,7 +125,8 @@ export const journalEntrySchema = z.strictObject({
   template: codedRefSchema.nullable(),
   inputMode: z.enum(EJournalEntryInputMode),
   entryNumber: z.string().nullable(),
-  totalAmount: z.number().int().positive(),
+  // Not `int()`: a total can be past the largest number that takes, 2^53.
+  totalAmount: z.number().positive().refine(Number.isInteger),
   reversesEntryId: z.uuid().nullable(),
   reversalBasis: z.string().nullable(),
   copiedFromEntryId: z.uuid().nullable(),

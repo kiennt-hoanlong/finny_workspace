@@ -5,6 +5,7 @@ import {
   EJournalIssueSeverity,
   IJournalEntryInput,
   IJournalIssue,
+  JOURNAL_AMOUNT_MAX,
 } from '@finny/shared';
 import {
   mergeDocumentInfoIssues,
@@ -51,7 +52,15 @@ describe('normalizeEntryHeader (Bảng 4.2a)', () => {
 
 describe('totalOf', () => {
   it('adds up the debits', () => {
-    expect(totalOf([{ debit: 30_000_000 }, { debit: 3_000_000 }, { debit: 0 }])).toBe(33_000_000);
+    const lines = [{ debit: 30_000_000 }, { debit: 3_000_000 }, { debit: 0 }];
+
+    expect(totalOf(lines).toFixed()).toBe('33000000');
+  });
+
+  it('keeps every dong of a total past what a number holds', () => {
+    const lines = Array.from({ length: 11 }, () => ({ debit: JOURNAL_AMOUNT_MAX }));
+
+    expect(totalOf(lines).toFixed()).toBe('10999999999999989');
   });
 });
 

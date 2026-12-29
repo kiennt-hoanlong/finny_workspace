@@ -1,4 +1,5 @@
 import { INumberingFormat, TPayrollColumnTotals } from '@finny/shared';
+import { Prisma } from '@prisma/client';
 import { composeContraTexts, totalOf } from './journal-entry-draft.rules';
 import { formatSequenceNumber, INumberingCycle } from './journal-numbering.rules';
 import { IPayrollTakenRow } from './payroll-import-file.rules';
@@ -54,7 +55,7 @@ export interface IPayrollEntryLine {
 
 export interface IPayrollEntryDraft {
   lines: IPayrollEntryLine[];
-  totalAmount: number;
+  totalAmount: Prisma.Decimal;
 }
 
 /** What the lines point to besides the row itself. */

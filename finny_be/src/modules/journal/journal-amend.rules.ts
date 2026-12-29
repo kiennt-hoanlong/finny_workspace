@@ -7,6 +7,7 @@ import {
   IJournalAmendCheck,
   IJournalIssue,
   ILedgerDayRange,
+  JOURNAL_DESCRIPTION_MAX_LENGTH,
 } from '@finny/shared';
 import type { IPostingPeriod, TPeriodLookup } from './ledger-catalog.service';
 
@@ -141,16 +142,12 @@ const composeReversalRange = (facts: TReversalDateFacts): ILedgerDayRange | null
     : open;
 };
 
-const REVERSAL_DESCRIPTION_MAX_LENGTH = 255;
-
 /** QT-21 h: "Đảo BT-2027-00010: …", the end of the description of the original cut to make it fit. */
 export const composeReversalDescription = (
   entryNumber: string | null,
   description: string,
 ): string =>
-  [...`Đảo ${entryNumber ?? ''}: ${description}`]
-    .slice(0, REVERSAL_DESCRIPTION_MAX_LENGTH)
-    .join('');
+  [...`Đảo ${entryNumber ?? ''}: ${description}`].slice(0, JOURNAL_DESCRIPTION_MAX_LENGTH).join('');
 
 /** Route 3.1 (chốt 6a A3): the three corrections, and the dates each may take. */
 export const composeAmendCheck = (facts: IAmendFacts): IJournalAmendCheck => {
@@ -269,13 +266,3 @@ export const findAmendIssues = (issues: readonly IJournalIssue[]): IJournalIssue
     }
     return [{ ...issue, severity: EJournalIssueSeverity.Error }];
   });
-
-const isBlank = (value: string | null | undefined): boolean => !value?.trim();
-
-/** The texts a correction cannot do without (QT-19, QT-21 a, QT-28): each `FIELD_REQUIRED`. */
-export const findBlankFields = (
-  fields: Readonly<Record<string, string | null | undefined>>,
-): string[] =>
-  Object.entries(fields)
-    .filter(([, value]) => isBlank(value))
-    .map(([field]) => field);
