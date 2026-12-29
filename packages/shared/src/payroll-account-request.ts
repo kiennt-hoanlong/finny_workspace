@@ -106,6 +106,16 @@ export interface IPayrollRequestRow {
   documentName: string | null;
   /** "Mở" shows: the caller is one of the people of QT-44.2 g and the document is still kept. */
   canOpenDocument: boolean;
+  /** "Thiếu tệp": it was sent without a bank document (QT-44.2 f). */
+  isMissingFile: boolean;
+}
+
+/** `GET /employees/:id/payroll-requests` and `GET /me/payroll-requests`: the filters of Bảng 3.8. */
+export interface IPayrollRequestFilter {
+  /** Every state when left out. */
+  status?: EPayrollRequestStatus;
+  /** `true`: only the requests labelled "Thiếu tệp". */
+  isMissingFile?: boolean;
 }
 
 /**
@@ -122,8 +132,11 @@ export interface ISubmitPayrollRequestInput {
   accountNo: string | null;
   holder: string | null;
   reason: string;
-  /** `storedFileId` of what `POST /me/payroll-documents` answered. */
-  documentId: string;
+  /**
+   * `storedFileId` of what `POST /me/payroll-documents` answered; `null` without a bank document,
+   * which marks the request "Thiếu tệp" (Đ2h).
+   */
+  documentId: string | null;
   acknowledged: EEmployeeWarning[];
 }
 
@@ -142,6 +155,8 @@ export interface IPendingApprovalRow {
   submittedAt: string;
   /** Calendar days since it was sent. */
   daysWaiting: number;
+  /** "Thiếu tệp" (QT-44.2 f). */
+  isMissingFile: boolean;
 }
 
 /** An account in the approval dialog. */
@@ -166,7 +181,10 @@ export interface IPayrollApproval {
   reason: string | null;
   submittedBy: string;
   submittedAt: string;
+  /** Empty without a bank document. */
   documentName: string;
+  /** "Thiếu tệp" (QT-44.7a a): it may be confirmed all the same. */
+  isMissingFile: boolean;
   /** The new number is the payroll account of a record of another person (QT-44.7b a). */
   inUseBy: { code: string; companyName: string } | null;
   /** D3g (QT-44.9 f): the account of the record's owner is locked, so only "Từ chối" is left. */

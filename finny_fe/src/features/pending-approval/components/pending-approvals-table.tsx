@@ -39,9 +39,12 @@ export const PendingApprovalsTable = ({ rows, onOpenPayroll }: IPendingApprovals
 
   const renderContent = (row: TPendingApproval) =>
     row.kind === EPendingApprovalKind.PayrollAccount ? (
-      <Button className={styles.link} onClick={() => onOpenPayroll(row.id)} variant="link">
-        {t('payrollContent', { code: row.employee.code, name: row.employee.name })}
-      </Button>
+      <span className={styles.payrollContent}>
+        <Button className={styles.link} onClick={() => onOpenPayroll(row.id)} variant="link">
+          {t('payrollContent', { code: row.employee.code, name: row.employee.name })}
+        </Button>
+        {row.isMissingFile ? <Badge variant="warning">{t('missingFile')}</Badge> : null}
+      </span>
     ) : (
       <Link className={styles.link} to={getPartnerCodeChangePath(row.id)}>
         {t('codeChangeContent', {

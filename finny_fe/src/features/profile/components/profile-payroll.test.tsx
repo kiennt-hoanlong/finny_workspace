@@ -304,7 +304,31 @@ describe('sending a payroll account request (UC 4.8, sending 1 to 2)', () => {
     });
   });
 
-  it('marks every missing field at once and sends nothing, the password not asked (R42, R44, R47)', async () => {
+  it.each([
+    ['Đề nghị nhập', EPayrollRequestKind.Add, 'TASK-1485, H130'],
+    ['Đề nghị bỏ', EPayrollRequestKind.Remove, 'TASK-1487, H131'],
+  ])(
+    'sends "%s" without a bank document, nothing uploaded (%s, %s)',
+    async (button, kind, _case) => {
+      const calls = serveSending();
+      await renderBlock(kind === EPayrollRequestKind.Add ? { payrollAccount: null } : {});
+      const dialog = await openDialog(button);
+
+      if (kind === EPayrollRequestKind.Add) await fillAccount(dialog);
+      await userEvent.type(dialog.getByLabelText('Lý do'), 'Đổi ngân hàng nhận lương');
+      await send(dialog);
+      await confirmPassword();
+
+      expect(await screen.findByText(/^Đã gửi đề nghị/)).toBeInTheDocument();
+      expect(calls).toMatchObject({
+        uploads: 0,
+        checks: [{ kind, documentId: null }],
+        sent: [{ kind, documentId: null }],
+      });
+    },
+  );
+
+  it('marks every missing field at once and sends nothing, the password not asked (R42, R44)', async () => {
     const calls = serveSending();
     await renderBlock();
     const dialog = await openDialog();
@@ -318,7 +342,8 @@ describe('sending a payroll account request (UC 4.8, sending 1 to 2)', () => {
       dialog.getByText('Chưa nhập Tên chủ tài khoản. Hãy nhập Tên chủ tài khoản'),
     ).toBeVisible();
     expect(dialog.getByText('Chưa nhập Lý do. Hãy nhập Lý do')).toBeVisible();
-    expect(dialog.getByText('Hãy đính kèm giấy tờ ngân hàng trước khi gửi đề nghị')).toBeVisible();
+    // Đ2h: a request without its document goes, so nothing is said of it here.
+    expect(dialog.getByLabelText('Giấy tờ ngân hàng')).not.toHaveAttribute('aria-invalid');
     expect(dialog.getByLabelText('Số tài khoản')).toBeInvalid();
     expect(calls).toMatchObject({ uploads: 0, checks: [], sent: [] });
     expect(screen.queryByRole('dialog', { name: 'Xác nhận bằng mật khẩu' })).toBeNull();
@@ -705,6 +730,47 @@ describe('the requests of the record on "Hồ sơ của tôi" (Bảng 3.8, sendi
       expect(within(card().getByRole('table')).getAllByRole('row')).toHaveLength(2),
     );
     expect(queries).toEqual(['employeeId=emp-12', 'employeeId=emp-12&status=REJECTED']);
+  });
+
+  it('marks a request without a document "Thiếu tệp" and filters by it (TASK-1489, H132, E132)', async () => {
+    const missing = {
+      ...payrollRequestRowFixture,
+      id: 'req-3',
+      documentName: null,
+      canOpenDocument: false,
+      isMissingFile: true,
+    };
+    const queries: string[] = [];
+    server.use(
+      http.get(`${ME}/payroll-requests`, ({ request }) => {
+        const { searchParams } = new URL(request.url);
+        queries.push(searchParams.toString());
+        if (searchParams.get('status')) return HttpResponse.json([]);
+        return HttpResponse.json(
+          searchParams.has('isMissingFile') ? [missing] : [missing, payrollRequestRowFixture],
+        );
+      }),
+    );
+    await renderBlock();
+    const readRows = () =>
+      within(card().getByRole('table'))
+        .getAllByRole('row')
+        .slice(1)
+        .map((row) => within(row).getAllByRole('cell').at(-1)?.textContent);
+
+    await card().findByRole('table');
+    expect(readRows()).toEqual(['Thiếu tệp', 'Giay-xac-nhan-TK.pdfMở']);
+    await userEvent.click(card().getByRole('checkbox', { name: 'Thiếu tệp' }));
+    await waitFor(() => expect(readRows()).toEqual(['Thiếu tệp']));
+    await userEvent.click(card().getByRole('combobox', { name: 'Trạng thái' }));
+    await userEvent.click(await screen.findByRole('option', { name: 'Trạng thái: Từ chối' }));
+
+    expect(await card().findByText('Không tìm thấy kết quả phù hợp')).toBeInTheDocument();
+    expect(queries).toEqual([
+      'employeeId=emp-12',
+      'employeeId=emp-12&isMissingFile=true',
+      'employeeId=emp-12&status=REJECTED&isMissingFile=true',
+    ]);
   });
 
   it('opens the document of a request with "Mở" (H56)', async () => {

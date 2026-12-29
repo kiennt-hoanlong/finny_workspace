@@ -144,6 +144,8 @@ export const pendingApprovalsSchema = z.array(
     submittedBy: z.string(),
     submittedAt: z.string(),
     daysWaiting: z.number(),
+    // A backend from before the field takes no request without its document: none is marked.
+    isMissingFile: z.boolean().default(false),
   }) satisfies z.ZodType<IPendingApprovalRow>,
 );
 
@@ -161,6 +163,8 @@ export const payrollApprovalSchema = z.object({
   submittedBy: z.string(),
   submittedAt: z.string(),
   documentName: z.string(),
+  // Likewise: see `pendingApprovalsSchema`.
+  isMissingFile: z.boolean().default(false),
   inUseBy: z.object({ code: z.string(), companyName: z.string() }).nullable(),
   isOwnerLocked: z.boolean(),
 }) satisfies z.ZodType<IPayrollApproval>;

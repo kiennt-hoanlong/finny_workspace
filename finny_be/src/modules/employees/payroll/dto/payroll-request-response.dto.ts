@@ -56,6 +56,9 @@ export class PayrollRequestRowResponseDto implements IPayrollRequestRow {
 
   @ApiProperty({ description: 'QT-44.2 g: the caller may open the document, and it is still kept' })
   canOpenDocument!: boolean;
+
+  @ApiProperty({ description: 'QT-44.2 f: labelled "Thiếu tệp"' })
+  isMissingFile!: boolean;
 }
 
 export class PayrollConfirmerResponseDto implements IPayrollConfirmer {
@@ -117,6 +120,9 @@ export class PendingApprovalRowResponseDto implements IPendingApprovalRow {
 
   @ApiProperty()
   daysWaiting!: number;
+
+  @ApiProperty({ description: 'QT-44.2 f: labelled "Thiếu tệp"' })
+  isMissingFile!: boolean;
 }
 
 export class PayrollAccountViewResponseDto implements IPayrollAccountView {
@@ -169,8 +175,11 @@ export class PayrollApprovalResponseDto implements IPayrollApproval {
   @ApiProperty({ format: 'date-time' })
   submittedAt!: string;
 
-  @ApiProperty()
+  @ApiProperty({ description: 'Empty without a bank document' })
   documentName!: string;
+
+  @ApiProperty({ description: 'QT-44.7a a: labelled "Thiếu tệp", and still to confirm' })
+  isMissingFile!: boolean;
 
   @ApiProperty({
     type: PayrollAccountUserResponseDto,

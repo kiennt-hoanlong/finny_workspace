@@ -268,7 +268,7 @@ export const EApiErrorCode = {
   PayrollRequestKindMismatch: 'PAYROLL_REQUEST_KIND_MISMATCH',
   /** Bảng 4.8b row 3: the bank of the new account is not one of the catalogue. */
   BankNotInCatalogue: 'BANK_NOT_IN_CATALOGUE',
-  /** Đ2h: no bank document attached. */
+  /** The upload of a bank document came without a file. */
   BankDocumentRequired: 'BANK_DOCUMENT_REQUIRED',
   /**
    * Đ2h, MSG-CHUNG-27: the content is not what the name says (a PDF, a JPG or a PNG), or the file is

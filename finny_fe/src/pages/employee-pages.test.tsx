@@ -1237,7 +1237,7 @@ describe('employee pages (FIN-01 UC 4.8)', () => {
       });
       await press('Làm việc lại');
       await retypeDay(await screen.findByLabelText('Ngày làm việc lại'), '31/06/2027');
-      await userEvent.click(screen.getByRole('checkbox'));
+      await userEvent.click(screen.getByRole('checkbox', { name: /^Ghi nhầm ngày nghỉ việc/ }));
       await press('Lưu');
 
       await waitFor(() => expect(bodies).toHaveLength(1));

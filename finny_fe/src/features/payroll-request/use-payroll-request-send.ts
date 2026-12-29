@@ -39,8 +39,8 @@ export const usePayrollRequestSend = ({ employeeId, kind, onSent }: IPayrollRequ
   /** What the backend answered the request itself with, once the password was right. */
   const [refusal, setRefusal] = useState<unknown>(null);
 
-  const keepDocument = async (file: File | null): Promise<string> => {
-    if (!file) return '';
+  const keepDocument = async (file: File | null): Promise<string | null> => {
+    if (!file) return null;
     if (kept.current?.file !== file) {
       const { storedFileId } = await uploadPayrollDocument(file);
       kept.current = { file, storedFileId };

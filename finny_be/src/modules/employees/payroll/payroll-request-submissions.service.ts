@@ -47,6 +47,8 @@ const conflict = (code: EApiErrorCode, message: string, mentions: string[] = [])
 /** A request as the form sends it, the record named. */
 export interface IPayrollRequestDraft extends IPayrollRequestFields {
   employeeId: string;
+  /** `null`: sent without a bank document, and marked "Thiếu tệp" (Đ2h). */
+  documentId: string | null;
   acknowledged: readonly string[];
 }
 
@@ -96,7 +98,7 @@ interface IPreparedRequest {
   record: TRecordForRequest;
   accountNo: string | null;
   accountNoHash: string | null;
-  document: { id: string; fileName: string };
+  document: { id: string; fileName: string } | null;
   confirmer: IConfirmerChoice & {
     /** The company the role is held at, as the sentence "Đã gửi" names it. */
     companyName: string;
@@ -287,8 +289,11 @@ export class PayrollRequestSubmissionsService {
     if (accountNoHash !== null) {
       await this.warnAboutDuplicates(tx, record, accountNoHash, draft.acknowledged);
     }
-    const document = await this.documents.findAttachable(tx, draft.documentId ?? '', userId);
-    if (!document) {
+    const document =
+      draft.documentId === null
+        ? null
+        : await this.documents.findAttachable(tx, draft.documentId, userId);
+    if (draft.documentId !== null && !document) {
       throw fieldsRejected([fieldError('documentId', EApiErrorCode.BankDocumentInvalid)]);
     }
     const confirmer = await this.chooseConfirmer(tx, record, userId);
@@ -308,7 +313,9 @@ export class PayrollRequestSubmissionsService {
       newHolder: isRemoval ? null : (draft.holder?.trim() ?? null),
       reason: draft.reason.trim(),
     };
-    await this.documents.markAttached(tx, document.id);
+    if (document) {
+      await this.documents.markAttached(tx, document.id);
+    }
     const created = await tx.payrollAccountRequest.create({
       data: {
         ...account,
@@ -319,7 +326,7 @@ export class PayrollRequestSubmissionsService {
         oldHolder: record.bankAccountHolder,
         newAccountNo: accountNo === null ? null : this.cipher.encrypt(accountNo),
         newAccountNoHash: accountNoHash,
-        documentId: document.id,
+        documentId: document?.id ?? null,
         confirmerRole: confirmer.role,
         approverCompanyId: confirmer.companyId,
         submittedById: userId,
@@ -337,7 +344,7 @@ export class PayrollRequestSubmissionsService {
         employeeId: record.id,
         kind: draft.kind,
         newAccountNo: accountNo,
-        documentName: document.fileName,
+        documentName: document?.fileName ?? null,
         confirmerRole: confirmer.role,
         confirmerCompanyId: confirmer.companyId,
         isConfirmerFallback: confirmer.isFallback,
