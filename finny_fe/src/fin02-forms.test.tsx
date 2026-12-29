@@ -51,7 +51,8 @@ const openForm = async ({ route, permissions, serve, open }: IAppForm) => {
 /** What every field of the form holds. */
 const readFields = (form: HTMLElement): string[] =>
   [...form.querySelectorAll<HTMLInputElement>('input, textarea, select, [role="combobox"]')].map(
-    (field) => `${field.id}=${field.value}|${field.textContent}`,
+    (field) =>
+      `${field.id}=${field.value}|${field.textContent}|${field instanceof HTMLInputElement && field.checked}`,
   );
 
 const pressCancel = async (form: HTMLElement): Promise<void> =>

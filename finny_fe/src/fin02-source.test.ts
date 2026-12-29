@@ -62,9 +62,6 @@ const CONFIRMATIONS = [
   'partner/components/partner-merge-reject-dialog.tsx',
 ];
 
-/** Left as it was until the change of the account page in progress is merged (TASK-1421). */
-const NOT_YET_LEFT_THROUGH_THE_HOOK = ['role/components/assign-roles-dialog.tsx'];
-
 /** Forms the tables do not open, and the test that leaves them. */
 const FORMS_APART: Record<string, string> = {
   'partner/components/edit-partner-company-setting-dialog.tsx':
@@ -343,10 +340,7 @@ const files = [
 
 describe('the source of the screens (US-01 R48)', () => {
   it('leaves every form of a dialog through useFormLeave, confirmations apart', () => {
-    expect(findUnguardedForms(files).toSorted()).toEqual([
-      ...CONFIRMATIONS,
-      ...NOT_YET_LEFT_THROUGH_THE_HOOK,
-    ]);
+    expect(findUnguardedForms(files).toSorted()).toEqual(CONFIRMATIONS);
   });
 
   it('has every form in the table of FIN02_FORMS, whose test leaves it', () => {
@@ -421,6 +415,7 @@ describe('the source of the screens (US-01 R48)', () => {
       // Theirs end in a password, not in "Lưu": `fin01-late-saves.test.tsx`.
       'payroll-request/components/my-payroll-account.tsx',
       'pending-approval/components/pending-approvals.tsx',
+      'role/components/company-roles-section.tsx',
     ];
     const tested = new Set([
       ...apart,

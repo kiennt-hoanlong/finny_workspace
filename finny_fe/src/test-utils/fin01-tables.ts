@@ -329,6 +329,15 @@ const FORMS: Omit<IAppForm, 'permissions'>[] = [
     change: typeIn('Số điện thoại'),
   },
   {
+    // TC-08 H54.
+    name: 'Gán vai trò',
+    files: ['role/components/assign-roles-dialog.tsx'],
+    route: `/system/users/${userDetailFixture.id}`,
+    open: async () => press('Gán vai trò'),
+    change: async (form) =>
+      userEvent.click(within(form).getByRole('checkbox', { name: 'Xem báo cáo' })),
+  },
+  {
     name: 'Sửa vai trò',
     files: ['role/components/edit-role-dialog.tsx'],
     route: '/system/roles',
@@ -507,16 +516,20 @@ const PASSWORD_CHANGE = {
 export const FIN01_LEADS_AWAY: ILeadsAway[] = [
   {
     name: 'Thêm người dùng',
-    files: ['user/components/create-user-dialog.tsx'],
+    files: ['user/components/create-user-dialog.tsx', 'user/components/user-created-dialog.tsx'],
     route: '/system/users',
     permissions: FIN01_CELLS,
     fill: async () => {
       await press('Thêm người dùng');
       await userEvent.type(await screen.findByLabelText('Email'), 'qc@mindra.vn');
       await userEvent.type(screen.getByLabelText('Họ và tên'), 'Trưởng bộ phận QC');
+      await press('Lưu');
+      await screen.findByRole('dialog', { name: 'Đã thêm tài khoản' });
     },
-    save: async () => press('Lưu'),
+    // The result of the save leads there (TC-06 H61).
+    save: async () => press('Gán vai trò', await screen.findByRole('dialog')),
     lands: `/system/users/${createdUserFixture.id}`,
+    focuses: 'Vai trò theo pháp nhân',
   },
   {
     ...PASSWORD_CHANGE,

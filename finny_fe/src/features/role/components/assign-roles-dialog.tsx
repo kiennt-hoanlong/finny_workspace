@@ -5,8 +5,9 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm, useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 
+import { LeaveFormQuestion } from '@/features/approval';
 import { OwnPasswordField, PasswordConfirmationError } from '@/features/auth';
-import { hasErrorCode, useRoleNames } from '@/lib';
+import { hasErrorCode, useFormLeave, useRoleNames } from '@/lib';
 import {
   Button,
   Callout,
@@ -40,7 +41,8 @@ interface IAssignRolesDialogProps {
   block: ICompanyRoles;
   user: IUserDetail;
   onClose: () => void;
-  onNotice: (notice: IRoleNotice) => void;
+  /** The roles are assigned, this dialog open or left since. */
+  onDone: (notice: IRoleNotice) => void;
 }
 
 const EMPTY_FORM: TAssignRolesForm = { roles: [], password: '' };
@@ -48,15 +50,17 @@ const EMPTY_FORM: TAssignRolesForm = { roles: [], password: '' };
 /**
  * "Gán vai trò" at one company (FIN-01 UC 4.9, steps 2 to 4; Figma 739:104866): the nine roles,
  * greyed with why where they cannot be chosen, the hint of step 2, the caller's password when a
- * role of the seven is chosen (QT-03b), the frame of 3i, and the question of 3d.
+ * role of the seven is chosen (QT-03b), the frame of 3i, and the question of 3d. Left with a role
+ * chosen, it asks first (mục 6 dòng 19 g).
  */
-export const AssignRolesDialog = ({ block, user, onClose, onNotice }: IAssignRolesDialogProps) => {
+export const AssignRolesDialog = ({ block, user, onClose, onDone }: IAssignRolesDialogProps) => {
   const { t } = useTranslation('role');
   const form = useForm<TAssignRolesForm>({
     resolver: zodResolver(assignRolesFormSchema),
     defaultValues: EMPTY_FORM,
   });
   const [roles, password] = useWatch({ control: form.control, name: ['roles', 'password'] });
+  const leaving = useFormLeave({ isDirty: roles.length > 0, onClose });
   const [dismissed, setDismissed] = useState<unknown>(null);
   const { nameOf } = useRoleNames();
   const sayRole = (role: ECompanyRole): string => {
@@ -64,7 +68,7 @@ export const AssignRolesDialog = ({ block, user, onClose, onNotice }: IAssignRol
     return option ? nameOf(role, option.name) : role;
   };
   const assign = useAssignRoles((variables) => {
-    onNotice({
+    onDone({
       tone: 'success',
       text: t('assign.done', {
         roles: joinNames(variables.roles.map(sayRole)),
@@ -73,7 +77,6 @@ export const AssignRolesDialog = ({ block, user, onClose, onNotice }: IAssignRol
       }),
       detail: t('assign.doneDetail'),
     });
-    onClose();
   });
   const sensitiveRoles = roles.filter(isImmediateNoticeRole);
   const needsPassword = sensitiveRoles.length > 0;
@@ -127,7 +130,7 @@ export const AssignRolesDialog = ({ block, user, onClose, onNotice }: IAssignRol
   );
 
   return (
-    <Dialog open onOpenChange={onClose}>
+    <Dialog open onOpenChange={leaving.requestClose}>
       <form
         noValidate
         className={styles.dialogForm}
@@ -148,7 +151,7 @@ export const AssignRolesDialog = ({ block, user, onClose, onNotice }: IAssignRol
           <OwnPasswordField deed={deed} registration={form.register('password')} />
         ) : null}
         <DialogFooter className={styles.footer}>
-          <Button onClick={onClose} type="button" variant="outline">
+          <Button onClick={leaving.requestClose} type="button" variant="outline">
             {t('assign.cancel')}
           </Button>
           <Button
@@ -165,6 +168,7 @@ export const AssignRolesDialog = ({ block, user, onClose, onNotice }: IAssignRol
         onConfirm={() => send(form.getValues(), true)}
         pair={pair}
       />
+      <LeaveFormQuestion {...leaving.question} />
     </Dialog>
   );
 };

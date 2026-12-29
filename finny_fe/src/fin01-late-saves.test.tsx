@@ -6,9 +6,11 @@ import { http, HttpResponse } from 'msw';
 import {
   answerReads,
   companyDetailFixture,
+  companyRolesFixture,
   composeRoleMatrixFixture,
   employeeDetailFixture,
   FIN01_CELLS,
+  hoanLongFixture,
   holdWrites,
   myProfileFixture,
   payrollApprovalFixture,
@@ -204,6 +206,71 @@ describe('the edit of a role saved while its history is open (TC-08 E101)', () =
 
     expect(await screen.findByText(/^Đã lưu vai trò/)).toBeInTheDocument();
     expect(history).toBeInTheDocument();
+  });
+});
+
+describe('a change of the roles of a user, answered late (TC-08)', () => {
+  const roleBox = (form: HTMLElement): HTMLElement =>
+    within(form).getByRole('checkbox', { name: 'Xem báo cáo' });
+  const openAccount = (): void => {
+    const other = {
+      ...companyRolesFixture,
+      companyId: hoanLongFixture.id,
+      companyCode: hoanLongFixture.code,
+      companyName: hoanLongFixture.name,
+      roles: [],
+    };
+    answerReads({ '/users/:id/company-roles': [companyRolesFixture, other] });
+    openPage(`/system/users/${userDetailFixture.id}`);
+  };
+  const openAssign = async (code: string, title: RegExp): Promise<HTMLElement> => {
+    const card = await screen.findByRole('article', { name: new RegExp(`^${code} ·`) });
+    await press('Gán vai trò', card);
+    return findDialog(title);
+  };
+
+  it('E98 assigned at one company: the dialog of another keeps its choice', async () => {
+    openAccount();
+    const first = await openAssign(companyRolesFixture.companyCode, /^Gán vai trò tại Mindra$/);
+    await userEvent.click(roleBox(first));
+    const answer = await confirmSlowly(first);
+    await press('Hủy', first);
+    await press('Vẫn rời đi', await findDialog(LEAVE));
+    const second = await openAssign(
+      hoanLongFixture.code,
+      new RegExp(`^Gán vai trò tại ${hoanLongFixture.name}$`),
+    );
+    await userEvent.click(roleBox(second));
+
+    answer(null);
+
+    expect(
+      await screen.findByText(/^Đã gán vai trò Xem báo cáo cho .* tại Mindra$/),
+    ).toBeInTheDocument();
+    await settleHistory();
+    expect(second).toBeInTheDocument();
+    expect(roleBox(second)).toBeChecked();
+    expect(writes).toHaveLength(1);
+  });
+
+  it('E99 removed: the dialog that assigns, opened since, keeps its choice', async () => {
+    openAccount();
+    await press('Gỡ vai trò Quản lý');
+    const question = await findDialog('Gỡ vai trò');
+    const answer = holdWrites();
+    await press('Gỡ', question);
+    await waitFor(() => expect(writes).toHaveLength(1));
+    await pressEscape();
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    const form = await openAssign(companyRolesFixture.companyCode, /^Gán vai trò tại Mindra$/);
+    await userEvent.click(roleBox(form));
+
+    answer(null);
+
+    expect(await screen.findByText(/^Đã gỡ vai trò Quản lý/)).toBeInTheDocument();
+    await settleHistory();
+    expect(form).toBeInTheDocument();
+    expect(roleBox(form)).toBeChecked();
   });
 });
 

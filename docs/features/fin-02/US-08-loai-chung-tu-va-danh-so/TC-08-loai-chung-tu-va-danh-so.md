@@ -241,7 +241,7 @@ Dữ liệu của R60 (rà soát 28/12/2026): Kế toán trưởng ở Hoàn Lon
 | E72 | V21, biên (biểu mẫu báo đủ lỗi 28/12/2026) | Tiền tố đang có số ký tự bằng giới hạn trừ 2, bôi đen 5 ký tự rồi dán 8 ký tự. Cách kiểm: Test (`use-paste-cut.test.tsx`) | Ô đầy đúng giới hạn và hiện câu (5 ký tự bị thay được trừ khi tính) | PASS |  |
 | E73 | V21 (biểu mẫu báo đủ lỗi 28/12/2026) | Độ dài phần số gợi ý: dán "12345". Cách kiểm: Test (`fin02-fields.test.tsx`) | Ô giữ "12", hiện câu NFR 8 nêu tên ô và 2 | PASS |  |
 | E74 | Lưu muộn (biểu mẫu báo đủ lỗi 28/12/2026) | Lưu muộn khi hộp mở sau là hộp xác nhận Ngừng dùng của dòng khác. Cách kiểm: Test (`fin02-late-saves.test.tsx`) | Hộp xác nhận còn mở, vẫn của đúng dòng đó | PASS |  |
-| E75 | Hồi quy (giữ dữ liệu đang nhập 29/12/2026) | Duyệt bảng route của app: đếm `LeaveGuard` ở trên từng trang. Lưu một biểu mẫu rồi mở trang khác (tạo, sửa đối tác, đổi mã, đề xuất gộp, thêm người dùng, thêm pháp nhân, thêm nhân viên, đổi mật khẩu). Cách kiểm: Test (`fin02-leave.test.tsx`, `fin02-source.test.ts`) | Mỗi trang nằm dưới đúng một `LeaveGuard`, trừ trang đăng nhập và các trang FIN-13; lưu xong tới đúng trang, không lần nào bị câu hỏi rời trang giữ lại | PASS |  |
+| E75 | Hồi quy (giữ dữ liệu đang nhập 29/12/2026) | Duyệt bảng route của app: đếm `LeaveGuard` ở trên từng trang. Lưu một biểu mẫu rồi mở trang khác (tạo, sửa đối tác, đổi mã, đề xuất gộp, thêm người dùng rồi bấm Gán vai trò ở hộp kết quả, thêm pháp nhân, thêm nhân viên, đổi mật khẩu). Cách kiểm: Test (`fin02-leave.test.tsx`, `fin02-source.test.ts`) | Mỗi trang nằm dưới đúng một `LeaveGuard`, trừ trang đăng nhập và các trang FIN-13; lưu xong tới đúng trang, không lần nào bị câu hỏi rời trang giữ lại | PASS |  |
 
 ## Ảnh chụp
 

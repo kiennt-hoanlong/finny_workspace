@@ -77,4 +77,6 @@ export interface ILeadsAway extends IAppRow {
   save: () => Promise<void>;
   /** The path of that page. */
   lands: string;
+  /** The heading of that page it points at. */
+  focuses?: string;
 }

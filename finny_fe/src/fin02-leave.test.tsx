@@ -618,7 +618,7 @@ describe('every page of the app (US-08 E61, E75)', () => {
 describe('a save that opens another page (US-08 E75; FIN-03 TC-01 H15)', () => {
   it.each([...FIN03_LEADS_AWAY, ...FIN01_LEADS_AWAY])(
     '$name: goes there, never held back',
-    async ({ route, permissions, user, serve, fill, save, lands }) => {
+    async ({ route, permissions, user, serve, fill, save, lands, focuses }) => {
       serve?.();
       const { router } = renderFin02App({ routes, route, history: [CATALOGS], permissions, user });
       await fill();
@@ -632,6 +632,7 @@ describe('a save that opens another page (US-08 E75; FIN-03 TC-01 H15)', () => {
       expect(states).not.toContain('blocked');
       expect(screen.queryByRole('dialog', { name: LEAVE })).not.toBeInTheDocument();
       expect(router.state.location.pathname).toBe(lands);
+      if (focuses) expect(await screen.findByRole('heading', { name: focuses })).toHaveFocus();
     },
   );
 });
