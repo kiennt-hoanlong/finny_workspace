@@ -1,14 +1,16 @@
 import {
+  EBalanceNature,
   ELedgerPartyKind,
   IBalanceFigures,
   IBalanceRowFigures,
   ICodedRef,
   ILedgerParty,
   IPartyBalanceRow,
+  isDualBalanceAccount,
   ITrialBalanceRow,
 } from '@finny/shared';
 import { Prisma } from '@prisma/client';
-import { orderDepthFirst } from '../../common/rules/tree';
+import { ITreeNode, orderDepthFirst } from '../../common/rules/tree';
 import { IBalanceUnit, IMovements } from './ledger-balance-units.rules';
 import { IBalanceAccount, partyDimensionOf } from './ledger-balance.rules';
 
@@ -62,20 +64,35 @@ const mapFigures = <TValue>(
 });
 
 const NO_FIGURES: TFigures = mapFigures(() => ZERO);
+const NOTHING: IFigurePair = { dong: NO_FIGURES, foreign: NO_FIGURES };
 
-/** The balance of a unit is on one side; its movements keep both. */
-const toFigures = ({ opening, period }: IMovements): TFigures => {
-  const before = opening.debit.minus(opening.credit);
-  const after = before.plus(period.debit).minus(period.credit);
+/** Opening and closing each on the one side they stand on; the movements keep both. */
+const netFigures = (figures: TFigures): TFigures => {
+  const opening = figures.openingDebit.minus(figures.openingCredit);
+  const closing = figures.closingDebit.minus(figures.closingCredit);
   return {
-    openingDebit: Prisma.Decimal.max(before, ZERO),
-    openingCredit: Prisma.Decimal.max(before.negated(), ZERO),
-    periodDebit: period.debit,
-    periodCredit: period.credit,
-    closingDebit: Prisma.Decimal.max(after, ZERO),
-    closingCredit: Prisma.Decimal.max(after.negated(), ZERO),
+    ...figures,
+    openingDebit: Prisma.Decimal.max(opening, ZERO),
+    openingCredit: Prisma.Decimal.max(opening.negated(), ZERO),
+    closingDebit: Prisma.Decimal.max(closing, ZERO),
+    closingCredit: Prisma.Decimal.max(closing.negated(), ZERO),
   };
 };
+
+const netPair = ({ dong, foreign }: IFigurePair): IFigurePair => ({
+  dong: netFigures(dong),
+  foreign: netFigures(foreign),
+});
+
+const toFigures = ({ opening, period }: IMovements): TFigures =>
+  netFigures({
+    openingDebit: opening.debit,
+    openingCredit: opening.credit,
+    periodDebit: period.debit,
+    periodCredit: period.credit,
+    closingDebit: opening.debit.plus(period.debit),
+    closingCredit: opening.credit.plus(period.credit),
+  });
 
 const toFigurePair = ({ dong, foreign }: IBalanceUnit): IFigurePair => ({
   dong: toFigures(dong),
@@ -102,9 +119,57 @@ const toRowFigures = (
   foreign: showsForeign ? mapFigures((name) => foreign[name].toFixed(FOREIGN_DECIMALS)) : null,
 });
 
-export interface ITrialBalanceAccount
-  extends ICodedRef, Pick<IBalanceAccount, 'tracksPartner' | 'requiresEmployee'> {
-  parentId: string | null;
+/** What says on which sides the balance of an account stands, and under which parent. */
+export interface IBalanceTreeAccount
+  extends ITreeNode, Pick<IBalanceAccount, 'tracksPartner' | 'requiresEmployee'> {
+  /** "Tính chất số dư". */
+  balanceNature: EBalanceNature | null;
+}
+
+interface IAccountFigures {
+  figuresOf: (accountId: string) => IFigurePair;
+  /** Of the accounts at the top: every other one already counts in its parent. */
+  total: IFigurePair;
+}
+
+/**
+ * The figures of each account of `tree` (from `orderDepthFirst`): what is posted on itself (4111,
+ * or an account that had entries before it had children, QT-34) and what its children have.
+ *
+ * QT-73, Bảng 3.5: a dual account keeps both sides. Nothing is set off between its parties, between
+ * its children, or between them and what is posted on itself, which is one balance where the
+ * account has no party. Any other account stands on one side, whatever its nature says.
+ */
+const composeAccountFigures = (
+  tree: readonly { node: IBalanceTreeAccount; depth: number }[],
+  units: readonly IBalanceUnit[],
+): IAccountFigures => {
+  const own = groupInto(units, ({ accountId }) => accountId);
+  const childrenOf = groupInto(tree, ({ node }) => node.parentId);
+  const figures = new Map<string, IFigurePair>();
+  const figuresOf = (accountId: string): IFigurePair => figures.get(accountId) ?? NOTHING;
+  // From the leaves up: every child comes after its parent in `tree`. An account without a figure is
+  // passed over, as the table by party goes through the tree once for each party.
+  tree.toReversed().forEach(({ node }) => {
+    const ownUnits = own.get(node.id) ?? [];
+    const ofChildren = (childrenOf.get(node.id) ?? []).flatMap(
+      (child) => figures.get(child.node.id) ?? [],
+    );
+    if (ownUnits.length === 0 && ofChildren.length === 0) {
+      return;
+    }
+    const posted = addUp(ownUnits.map(toFigurePair));
+    const sides = addUp([
+      partyDimensionOf(node) === null ? netPair(posted) : posted,
+      ...ofChildren,
+    ]);
+    figures.set(node.id, isDualBalanceAccount(node) ? sides : netPair(sides));
+  });
+  const roots = tree.filter(({ depth }) => depth === 0);
+  return { figuresOf, total: addUp(roots.map(({ node }) => figuresOf(node.id))) };
+};
+
+export interface ITrialBalanceAccount extends ICodedRef, IBalanceTreeAccount {
   isActive: boolean;
 }
 
@@ -120,56 +185,46 @@ export interface IBalanceTable<TRow> {
 }
 
 /**
- * Route 5.2 (UC 4.8 bước 1 to 4). `accounts`: the chart of the company, by code. Each side of a
- * parent adds up that side of its children, and of its own units for 4111 (QT-34, QT-73), so a
- * parent never sets one child off against another. An account in use hangs under all its parents,
- * a stopped one shows only while it has a figure.
+ * Route 5.2 (UC 4.8 bước 1 to 4). `accounts`: the chart of the company, by code. An account in use
+ * hangs under all its parents, a stopped one shows only while it has a figure.
  */
 export const composeTrialBalance = (
   accounts: readonly ITrialBalanceAccount[],
   units: readonly IBalanceUnit[],
   { showsForeign, includeZero }: ITableOptions,
 ): IBalanceTable<ITrialBalanceRow> => {
-  const ordered = orderDepthFirst(accounts);
-  const own = groupInto(units, ({ accountId }) => accountId);
-  const figuresOf = new Map<string, IFigurePair>();
+  const tree = orderDepthFirst(accounts);
+  const { figuresOf, total } = composeAccountFigures(tree, units);
   const shown = new Set<string>();
-  const childrenOf = groupInto(ordered, ({ node }) => node.parentId);
-  // From the leaves up: every child comes after its parent in `ordered`.
-  ordered.toReversed().forEach(({ node }) => {
-    const children = childrenOf.get(node.id) ?? [];
-    const figures = addUp([
-      ...(own.get(node.id) ?? []).map(toFigurePair),
-      ...children.flatMap((child) => figuresOf.get(child.node.id) ?? []),
-    ]);
-    figuresOf.set(node.id, figures);
-    const isShown =
-      hasFigure(figures) ||
-      (includeZero && node.isActive) ||
-      children.some((child) => shown.has(child.node.id));
-    if (isShown) {
-      shown.add(node.id);
+  // From the leaves up, so that the parents of a row are always there.
+  tree.toReversed().forEach(({ node: { id, parentId, isActive } }) => {
+    if (hasFigure(figuresOf(id)) || (includeZero && isActive)) {
+      shown.add(id);
+    }
+    if (shown.has(id) && parentId !== null) {
+      shown.add(parentId);
     }
   });
-  const rows = ordered.flatMap(({ node, depth }): ITrialBalanceRow[] => {
-    const figures = figuresOf.get(node.id);
-    return figures === undefined || !shown.has(node.id)
-      ? []
-      : [
-          {
-            account: { id: node.id, code: node.code, name: node.name },
-            parentId: depth === 0 ? null : node.parentId,
-            level: depth + 1,
-            tracksParty: partyDimensionOf(node) !== null,
-            ...toRowFigures(figures, showsForeign),
-          },
-        ];
-  });
-  const roots = ordered.flatMap(({ node, depth }) =>
-    depth === 0 ? (figuresOf.get(node.id) ?? []) : [],
-  );
-  return { rows, total: toRowFigures(addUp(roots), showsForeign) };
+  const rows = tree
+    .filter(({ node }) => shown.has(node.id))
+    .map(({ node, depth }): ITrialBalanceRow => ({
+      account: { id: node.id, code: node.code, name: node.name },
+      parentId: depth === 0 ? null : node.parentId,
+      level: depth + 1,
+      tracksParty: partyDimensionOf(node) !== null,
+      ...toRowFigures(figuresOf(node.id), showsForeign),
+    }));
+  return { rows, total: toRowFigures(total, showsForeign) };
 };
+
+/** What the table of one account is made of. */
+export interface IPartyTableFacts {
+  /** The account and those under it, by code. */
+  accounts: readonly IBalanceTreeAccount[];
+  units: readonly IBalanceUnit[];
+  /** Everyone the units are of, by name. */
+  parties: readonly ILedgerParty[];
+}
 
 export interface IPartyTableOptions extends ITableOptions {
   /** QT-59 d: one row stands for every employee. */
@@ -193,15 +248,17 @@ const comparePartyRows = (a: IPartyRow, b: IPartyRow): number => {
 };
 
 /**
- * Route 5.3 (UC 4.8 bước 5). `units`: those of the account and of the accounts under it. A row adds
- * up what its party has on each of them side by side, as the row of the account does in the trial
- * balance: the two always come to the same total (QT-35).
+ * Route 5.3 (UC 4.8 bước 5). A row has what the account would have if its party were alone on it.
+ * The total is the row of the account in the trial balance (QT-35). The rows add up to it where the
+ * account and those under it are dual; any other one sets its parties off against each other.
  */
 export const composePartyBalances = (
-  units: readonly IBalanceUnit[],
-  parties: readonly ILedgerParty[],
+  { accounts, units, parties }: IPartyTableFacts,
   { showsForeign, includeZero, hidesEmployees, partyKind }: IPartyTableOptions,
 ): IBalanceTable<IPartyBalanceRow> => {
+  const tree = orderDepthFirst(accounts);
+  const figuresFor = (some: readonly IBalanceUnit[]): IFigurePair =>
+    composeAccountFigures(tree, some).total;
   const nameOf = new Map(parties.map((party) => [`${party.kind}:${party.id}`, party]));
   const isHidden = ({ party }: IBalanceUnit): boolean =>
     hidesEmployees && party?.kind === ELedgerPartyKind.Employee;
@@ -216,7 +273,7 @@ export const composePartyBalances = (
     .map(([key, group]): IPartyRow => ({
       party: key === null ? null : (nameOf.get(key) ?? null),
       payrollMasked: key === 'HIDDEN',
-      figures: addUp(group.map(toFigurePair)),
+      figures: figuresFor(group),
     }))
     .filter(
       ({ party, payrollMasked, figures }) =>
@@ -229,6 +286,6 @@ export const composePartyBalances = (
       payrollMasked,
       ...toRowFigures(figures, showsForeign),
     })),
-    total: toRowFigures(addUp(rows.map(({ figures }) => figures)), showsForeign),
+    total: toRowFigures(figuresFor(kept), showsForeign),
   };
 };

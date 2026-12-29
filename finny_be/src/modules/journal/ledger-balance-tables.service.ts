@@ -103,7 +103,11 @@ export class LedgerBalanceTablesService {
     const canSeePayroll = seesPayroll(await this.access.read(user.id, companyId));
     return this.inSnapshot(async (tx) => {
       const range = await this.scope.readRange(tx, companyId, periodsOf(query));
-      const { account, accountIds } = await this.scope.readAccount(tx, companyId, query.accountId);
+      const { account, accountIds, accounts } = await this.scope.readAccount(
+        tx,
+        companyId,
+        query.accountId,
+      );
       if (!account.tracksParty) {
         throw ledgerErrors.notPartyTracked(account.code);
       }
@@ -116,12 +120,15 @@ export class LedgerBalanceTablesService {
       return {
         account,
         range,
-        ...composePartyBalances(units, parties, {
-          showsForeign: currencyCode !== null,
-          includeZero: query.includeZero === true,
-          hidesEmployees: !canSeePayroll,
-          partyKind: query.partyKind,
-        }),
+        ...composePartyBalances(
+          { accounts, units, parties },
+          {
+            showsForeign: currencyCode !== null,
+            includeZero: query.includeZero === true,
+            hidesEmployees: !canSeePayroll,
+            partyKind: query.partyKind,
+          },
+        ),
       };
     });
   }

@@ -180,9 +180,10 @@ export interface IAccountLedger {
 }
 
 /**
- * The six figures of a row of the two balance tables, in dong, none negative. An account whose
- * parties stand on both sides shows a debit and a credit balance at once: the two are added up by
- * party, never set off against each other (QT-73).
+ * The six figures of a row of the two balance tables, in dong, none negative. A dual account
+ * ("Lưỡng tính") shows a debit and a credit balance at once when its parties or its children stand
+ * on both sides: the two are never set off against each other. Any other account shows one balance,
+ * on the side it stands on, whatever its nature says (QT-73).
  */
 export interface IBalanceFigures {
   openingDebit: number;
@@ -220,8 +221,9 @@ export interface ITrialBalanceRow extends IBalanceRowFigures {
 
 /**
  * `GET /ledger/trial-balance`: "Bảng cân đối số phát sinh" (UC 4.8 bước 1 to 4). The rows come by
- * code, each parent right before its children. A parent adds up its children, and what is posted
- * on itself for 4111 (QT-34), so the parent of a row is always among the rows.
+ * code, each parent right before its children, so the parent of a row is always among the rows. A
+ * parent adds up its children and what is posted on itself: 4111 takes entries, any other account
+ * may have had some before it had children (QT-34).
  */
 export interface ITrialBalance {
   /** Its days open the ledger a figure leads to (UC 4.9 bước 1). */
@@ -257,6 +259,9 @@ export interface IPartyBalances {
   account: ILedgerAccount;
   range: ILedgerRange;
   rows: IPartyBalanceRow[];
-  /** Equal to the row of the account in the trial balance of the same periods (QT-35). */
+  /**
+   * The row of the account in the trial balance of the same periods (QT-35). An account that is not
+   * dual, here or among those under it, is one balance there: the rows then add up to more.
+   */
   total: IBalanceRowFigures;
 }

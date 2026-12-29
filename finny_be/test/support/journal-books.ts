@@ -201,7 +201,7 @@ export const openJournalBooks = async (
     vat: await addAccount(app, '133', {}),
     payable: await addAccount(app, '331', {
       type: 'LIABILITY',
-      balanceNature: 'CREDIT',
+      balanceNature: 'BOTH',
       tracksPartner: true,
     }),
     bank: await addAccount(app, '112', {
