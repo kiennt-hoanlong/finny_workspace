@@ -47,10 +47,11 @@ export const findStaleRecordText = (
     });
   }
   const [who = '', role = '', time = ''] = change;
-  if (!who || !time) return tCommon('error.changedSinceRead');
+  if (!time) return tCommon('error.changedSinceRead');
   return tCommon(`stale.${isRemoved ? 'removed' : 'changed'}${role ? '' : 'NoRole'}`, {
     record,
-    who,
+    // Nobody's name: Finny did it by itself ("đã được Hệ thống đổi lúc …").
+    who: who || tCommon('stale.system'),
     role: tCommon(`companyRole.${role}`, { defaultValue: role }),
     time: formatVnMomentText(time),
   });

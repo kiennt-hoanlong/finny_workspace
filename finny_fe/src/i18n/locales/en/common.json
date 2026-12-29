@@ -53,6 +53,7 @@
     "formCompanyChanged": "You switched to another company. Open the form again at the company to save in"
   },
   "stale": {
+    "system": "the system",
     "changed": "{{record}} was changed by {{who}}, {{role}}, at {{time}}. Reload the page to see the latest version",
     "changedNoRole": "{{record}} was changed by {{who}} at {{time}}. Reload the page to see the latest version",
     "changedByYou": "You just changed {{record}} in another browser tab at {{time}}. Reload the page to see the latest version",

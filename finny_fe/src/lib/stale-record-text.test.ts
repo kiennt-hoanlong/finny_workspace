@@ -61,10 +61,14 @@ describe('findStaleRecordText (FIN-01 mục 6 dòng 7)', () => {
     expect(text?.startsWith(`${name} đã được Trần Thị B`)).toBe(true);
   });
 
-  it('says it in common words when the log names nobody', () => {
-    expect(textOf(RecordChanged, ['PROJECT', 'DA-01', '', '', '', AT])).toBe(
-      tCommon('error.changedSinceRead'),
+  it('names Finny when nobody did it', () => {
+    expect(textOf(RecordChanged, ['VOUCHER_TYPE', 'PCT', '', '', '', AT])).toBe(
+      'Loại chứng từ PCT đã được Hệ thống đổi lúc 10:05 12/01/2027. Hãy tải lại trang để xem bản mới nhất',
     );
+  });
+
+  it('says it in common words when nothing tells who and when', () => {
+    expect(textOf(RecordChanged, ['PROJECT', 'DA-01', ''])).toBe(tCommon('error.changedSinceRead'));
   });
 
   it('leaves every other failure alone', () => {

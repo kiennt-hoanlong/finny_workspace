@@ -53,6 +53,7 @@
     "formCompanyChanged": "Bạn đã chuyển sang pháp nhân khác. Hãy mở lại biểu mẫu ở pháp nhân cần lưu"
   },
   "stale": {
+    "system": "Hệ thống",
     "changed": "{{record}} đã được {{who}}, {{role}}, đổi lúc {{time}}. Hãy tải lại trang để xem bản mới nhất",
     "changedNoRole": "{{record}} đã được {{who}} đổi lúc {{time}}. Hãy tải lại trang để xem bản mới nhất",
     "changedByYou": "Bạn vừa đổi {{record}} ở thẻ trình duyệt khác lúc {{time}}. Hãy tải lại trang để xem bản mới nhất",
