@@ -48,6 +48,7 @@ describe('Journal entries: the cash lines of an amended entry (e2e)', () => {
   let catalogues: IJournalCatalogues;
   let books: IJournalBooks;
   let corrector: IClerk;
+  let colleague: IClerk;
   let api: ReturnType<typeof journalApi>;
   let g3: ReturnType<typeof correctionsApi>;
 
@@ -76,11 +77,15 @@ describe('Journal entries: the cash lines of an amended entry (e2e)', () => {
   };
 
   /** "Sửa chỉ tiêu" on one cash line (route 6.2). */
-  const choose = (line: ICashFlowLine | undefined, { id: indicatorId }: ReportLine) =>
+  const choose = (
+    line: ICashFlowLine | undefined,
+    { id: indicatorId }: ReportLine,
+    { by = corrector, reason = null }: { by?: IClerk; reason?: string | null } = {},
+  ) =>
     app.api.patch(`/cash-flow-lines/${line?.id ?? ''}`, {
-      token: corrector.token,
-      companyId: corrector.companyId,
-      body: { classification: Classified, indicatorId, version: line?.version, reason: null },
+      token: by.token,
+      companyId: by.companyId,
+      body: { classification: Classified, indicatorId, version: line?.version, reason },
     });
 
   /** Splits a cash line in two: the first part a payment to a supplier, the other "Không tính". */
@@ -133,14 +138,9 @@ describe('Journal entries: the cash lines of an amended entry (e2e)', () => {
   beforeEach(async () => {
     await resetDatabase(app.prisma);
     books = await openJournalBooks(app, catalogues);
-    corrector = await registerClerk(app, books.company, CompanyRole.CHIEF_ACCOUNTANT, [
-      View,
-      Create,
-      Update,
-      Delete,
-      Post,
-      AmendPosted,
-    ]);
+    const actions = [View, Create, Update, Delete, Post, AmendPosted];
+    corrector = await registerClerk(app, books.company, CompanyRole.CHIEF_ACCOUNTANT, actions);
+    colleague = await registerClerk(app, books.company, CompanyRole.CHIEF_ACCOUNTANT, actions);
     api = journalApi(app.api, corrector);
     g3 = correctionsApi(app.api, corrector);
   });
@@ -229,6 +229,49 @@ describe('Journal entries: the cash lines of an amended entry (e2e)', () => {
       [Out, 10_000_000, null, Auto],
       [Out, 1_000_000, supplierPayments.id, Auto],
     ]);
+  });
+
+  it('leaves two choices apart, each with who made it and why, though the mapping would join them by now (QT-79 d)', async () => {
+    const { supplierPayments, otherPayments } = catalogues;
+    const taxApart = await mapPayment(books.accounts.vat, supplierPayments);
+    const posted = await postEntry(feeLines());
+    const [fee, tax] = posted.cashFlowLines;
+    const choices = [
+      [fee, { by: corrector, reason: 'Phí tư vấn' }],
+      [tax, { by: colleague, reason: 'Thuế của phí tư vấn' }],
+    ] as const;
+    for (const [line, how] of choices) {
+      expect((await choose(line, otherPayments, how)).status).toBe(200);
+    }
+    const readChoices = () =>
+      app.prisma.cashFlowLine.findMany({
+        where: { journalEntryId: posted.id },
+        orderBy: { groupNo: 'asc' },
+        select: {
+          id: true,
+          amount: true,
+          indicatorId: true,
+          editedById: true,
+          editedAt: true,
+          editReason: true,
+        },
+      });
+    const chosen = await readChoices();
+    expect(chosen.map(({ editedById, editReason }) => [editedById, editReason])).toEqual([
+      [corrector.userId, 'Phí tư vấn'],
+      [colleague.userId, 'Thuế của phí tư vấn'],
+    ]);
+    await app.prisma.cashFlowMapping.delete({ where: { id: taxApart.id } });
+
+    const { entry } = await amendAs(posted, posted.lines.map(sentLineOf), {
+      description: 'Phí tư vấn tháng 1',
+    });
+
+    expect(cashLinesOf(entry)).toEqual([
+      [Out, 10_000_000, otherPayments.id, Accountant],
+      [Out, 1_000_000, otherPayments.id, Accountant],
+    ]);
+    expect(await readChoices()).toEqual(chosen);
   });
 
   describe('when an accountant changes the cash line while another one amends the entry', () => {
