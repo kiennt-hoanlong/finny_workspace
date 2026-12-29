@@ -307,8 +307,8 @@ export interface IRehireCheck {
 
 /**
  * "Làm việc lại" and "Sửa ngày làm việc lại": L1a, 5k and QT-21b f. A day that is today or past, or a
- * resignation marked as a mistake, brings the record back at once (QT-23.4 d, QT-23.4a b); for such
- * a day it asks first (step 2).
+ * resignation marked as a mistake, brings the record back at once (QT-23.4 d, QT-23.4a b): it asks first
+ * (step 2, QT-23.4a e).
  */
 export const checkRehire = ({
   code,
@@ -339,14 +339,12 @@ export const checkRehire = ({
   } else if (isErased && !CITIZEN_ID_PATTERN.test(citizenId ?? '')) {
     errors.push(fieldError('citizenId', EApiErrorCode.CitizenIdInvalid));
   }
-  const isBackNow = !isResignationMistaken && date !== null && date <= today;
-  const isAsked =
-    errors.length === 0 && isBackNow && !acknowledged.includes(EEmployeeWarning.RehireTakesEffect);
-  return {
-    errors,
-    warning: isAsked ? { code: EEmployeeWarning.RehireTakesEffect, mentions: [code] } : null,
-    isImmediate: isResignationMistaken || isBackNow,
-  };
+  const isImmediate = isResignationMistaken || (date !== null && date <= today);
+  const question: IEmployeeWarningAsked = isResignationMistaken
+    ? { code: EEmployeeWarning.ResignationMistaken, mentions: [code, resignationDate] }
+    : { code: EEmployeeWarning.RehireTakesEffect, mentions: [code] };
+  const isAsked = errors.length === 0 && isImmediate && !acknowledged.includes(question.code);
+  return { errors, warning: isAsked ? question : null, isImmediate };
 };
 
 /** What the caller may do at the record's company. */
