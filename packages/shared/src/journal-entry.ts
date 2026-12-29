@@ -197,19 +197,19 @@ export const EJournalIssueCode = {
   RateBankDefaultMissing: 'RATE_BANK_DEFAULT_MISSING',
   /** The book rate differs from the one computed, and no reason says why. */
   BookRateReasonRequired: 'BOOK_RATE_REASON_REQUIRED',
-  /** A reversal whose original is no longer posted (UC 4.4, 6h). `params.originalEntryNumber`. */
-  ReversalOriginalNotPosted: 'REVERSAL_ORIGINAL_NOT_POSTED',
 } as const;
 
 export type EJournalIssueCode = (typeof EJournalIssueCode)[keyof typeof EJournalIssueCode];
 
 /** Why a posted entry cannot be amended, cancelled or reversed (QT-21, QT-24.1, QT-25, QT-63). */
 export const EJournalBlockerCode = {
+  /** Never posted. One reversed or cancelled since is told as changed, not blocked. */
   StatusNotPosted: 'STATUS_NOT_POSTED',
   KindNotNormal: 'KIND_NOT_NORMAL',
   /**
-   * A reversal of it waits as a draft: post it or delete it first (UC 4.5, 1e).
-   * `params.reversalEntryId`: the draft, for the link to it (chốt 6a A4).
+   * Only for reversing: a reversal of it was left as a draft before v0.4.0, when it was made first
+   * and posted next. No new one is; that draft is deleted before the entry is reversed again.
+   * `params.reversalEntryId`: the draft, for the link to it.
    */
   PendingReversalDraft: 'PENDING_REVERSAL_DRAFT',
   /** `params.period`, `YYYY-MM` (UC 4.5, 1b). */
@@ -227,6 +227,13 @@ export const EJournalBlockerCode = {
    * `params.fiscalYear`, such as 2026; `params.lastPeriod`, `YYYY-MM`: the period to reopen.
    */
   ReversalYearHasNoOpenPeriod: 'REVERSAL_YEAR_HAS_NO_OPEN_PERIOD',
+  /** UC 4.5 1k: a reversal is dated its original or later. `params.originalDate`, `YYYY-MM-DD`. */
+  ReversalDateBeforeOriginal: 'REVERSAL_DATE_BEFORE_ORIGINAL',
+  /**
+   * UC 4.5 1f: a reversal stays in the year of its original until the statements of that year are
+   * issued. `params.fiscalYear`, such as 2026.
+   */
+  ReversalDateOtherFiscalYear: 'REVERSAL_DATE_OTHER_FISCAL_YEAR',
 } as const;
 
 export type EJournalBlockerCode = (typeof EJournalBlockerCode)[keyof typeof EJournalBlockerCode];
@@ -303,7 +310,7 @@ export const JOURNAL_AMEND_REASON_MAX_LENGTH = 500;
 /** The reason an entry is cancelled with (UC 4.5). */
 export const JOURNAL_CANCEL_REASON_MAX_LENGTH = 500;
 /** "Căn cứ quy định" of a reversal (UC 4.5). */
-export const JOURNAL_REVERSAL_BASIS_MAX_LENGTH = 500;
+export const JOURNAL_REVERSAL_BASIS_MAX_LENGTH = 1000;
 /** Ours: the spec sets no limit to why a file is attached to a posted entry, or taken off it. */
 export const JOURNAL_ATTACHMENT_REASON_MAX_LENGTH = 500;
 export const RATE_OVERRIDE_REASON_MAX_LENGTH = 255;

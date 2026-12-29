@@ -4,7 +4,6 @@ import {
   EJournalEntryStatus,
   EJournalIssueCode,
   EJournalIssueSeverity,
-  JOURNAL_DESCRIPTION_MAX_LENGTH,
 } from '@finny/shared';
 import {
   composeAmendCheck,
@@ -23,15 +22,16 @@ import { IPostingPeriod } from './ledger-catalog.service';
 const { Error: ERROR, Warning: WARNING } = EJournalIssueSeverity;
 
 const year = { id: 'fy-2027', year: 2027, isOpen: true, statementsIssuedOn: null };
+const nextYear = { ...year, id: 'fy-2028', year: 2028 };
 
-const periodOf = (month: number, isOpen = true): IPostingPeriod => {
+const periodOf = (month: number, isOpen = true, fiscalYear = year): IPostingPeriod => {
   const mm = String(month).padStart(2, '0');
   return {
-    id: `p-${mm}`,
-    startDate: `2027-${mm}-01`,
-    endDate: `2027-${mm}-28`,
+    id: `p-${fiscalYear.year}-${mm}`,
+    startDate: `${fiscalYear.year}-${mm}-01`,
+    endDate: `${fiscalYear.year}-${mm}-28`,
     isOpen,
-    fiscalYear: year,
+    fiscalYear,
   };
 };
 
@@ -43,9 +43,10 @@ const facts = (over: Partial<IAmendFacts> = {}): IAmendFacts => ({
   kind: EJournalEntryKind.Normal,
   hasSourceDocument: false,
   period: january,
+  postingDate: '2027-01-15',
   pendingReversalId: null,
   yearPeriods: [january, february],
-  reversalYear: { id: year.id, year: 2027, periods: [january, february] },
+  reversalPeriods: { fiscalYear: year, periods: [january, february] },
   ...over,
 });
 
@@ -72,16 +73,12 @@ describe('journal amend rules (QT-21, QT-24.1, QT-25, QT-63)', () => {
         findAmendBlockers(
           facts({
             period: { ...periodOf(1, false), fiscalYear: issued },
+            // Left from before v0.4.0: it can only be deleted, so it stands in nobody's way here.
             pendingReversalId: 'r-1',
             hasSourceDocument: true,
           }),
         ),
       ).toEqual([
-        {
-          code: EJournalBlockerCode.PendingReversalDraft,
-          severity: ERROR,
-          params: { reversalEntryId: 'r-1' },
-        },
         { code: EJournalBlockerCode.PeriodLocked, severity: ERROR, params: { period: '2027-01' } },
         {
           code: EJournalBlockerCode.FinancialStatementsIssued,
@@ -102,10 +99,20 @@ describe('journal amend rules (QT-21, QT-24.1, QT-25, QT-63)', () => {
       expect(findReverseBlockers(facts({ period: periodOf(1, false) }))).toEqual([]);
     });
 
+    it('leads to the reversal left as a draft before they were posted at once', () => {
+      expect(findReverseBlockers(facts({ pendingReversalId: 'r-1' }))).toEqual([
+        {
+          code: EJournalBlockerCode.PendingReversalDraft,
+          severity: ERROR,
+          params: { reversalEntryId: 'r-1' },
+        },
+      ]);
+    });
+
     it('names the year and its last period when the year has no open period', () => {
-      const locked = [periodOf(1, false), periodOf(2, false)];
+      const periods = [periodOf(1, false), periodOf(2, false)];
       expect(
-        findReverseBlockers(facts({ reversalYear: { id: year.id, year: 2027, periods: locked } })),
+        findReverseBlockers(facts({ reversalPeriods: { fiscalYear: year, periods } })),
       ).toEqual([
         {
           code: EJournalBlockerCode.ReversalYearHasNoOpenPeriod,
@@ -115,10 +122,21 @@ describe('journal amend rules (QT-21, QT-24.1, QT-25, QT-63)', () => {
       ]);
     });
 
-    it('names December when the company has no year holding today', () => {
+    it('counts no period that ended before the original (1k)', () => {
+      const reversalPeriods = { fiscalYear: year, periods: [january, periodOf(2, false)] };
+      expect(findReverseBlockers(facts({ postingDate: '2027-01-28', reversalPeriods }))).toEqual(
+        [],
+      );
+      expect(findReverseBlockers(facts({ postingDate: '2027-02-01', reversalPeriods }))).toEqual([
+        expect.objectContaining({ code: EJournalBlockerCode.ReversalYearHasNoOpenPeriod }),
+      ]);
+    });
+
+    it('names the last period of the company once the statements of the year are issued', () => {
+      const periods = [periodOf(2, false), periodOf(1, false, nextYear)];
       expect(
-        findReverseBlockers(facts({ reversalYear: { id: null, year: 2029, periods: [] } })),
-      ).toEqual([expect.objectContaining({ params: { fiscalYear: 2029, lastPeriod: '2029-12' } })]);
+        findReverseBlockers(facts({ reversalPeriods: { fiscalYear: null, periods } })),
+      ).toEqual([expect.objectContaining({ params: { fiscalYear: 2028, lastPeriod: '2028-01' } })]);
     });
   });
 
@@ -133,9 +151,22 @@ describe('journal amend rules (QT-21, QT-24.1, QT-25, QT-63)', () => {
         cancel: { allowed: false },
         reverse: { allowed: true, blockers: [] },
         amendPostingDateRange: null,
-        reversalPostingDateRange: { from: '2027-01-01', to: '2027-02-28' },
-        reversalDescription: 'Đảo bút toán BT-2027-00005: Doanh thu tư vấn Orbis tháng 01/2027',
+        reversalPostingDateRange: { from: '2027-01-15', to: '2027-02-28' },
+        reversalDescription: 'Đảo BT-2027-00005: Doanh thu tư vấn Orbis tháng 01/2027',
       });
+    });
+
+    it('starts the days of a reversal at the first open one after its original', () => {
+      const rangeWith = (periods: IPostingPeriod[]) =>
+        composeAmendCheck(facts({ reversalPeriods: { fiscalYear: null, periods } }), {
+          entryNumber: 'BT-2027-00005',
+          description: '',
+        }).reversalPostingDateRange;
+      expect(rangeWith([periodOf(1, false), february, periodOf(1, true, nextYear)])).toEqual({
+        from: '2027-02-01',
+        to: '2028-01-28',
+      });
+      expect(rangeWith([periodOf(1, false)])).toBeNull();
     });
 
     it('runs from the first open period to the last one', () => {
@@ -146,10 +177,14 @@ describe('journal amend rules (QT-21, QT-24.1, QT-25, QT-63)', () => {
       expect(composeOpenRange([periodOf(1, false)])).toBeNull();
     });
 
-    it('cuts the description of the reversal to the most it may have', () => {
-      const text = composeReversalDescription('BT-2027-00001', 'x'.repeat(600));
-      expect(text).toHaveLength(JOURNAL_DESCRIPTION_MAX_LENGTH);
-      expect(text.startsWith('Đảo bút toán BT-2027-00001: ')).toBe(true);
+    it('cuts the end of the description of the original at 255 characters', () => {
+      expect(composeReversalDescription('BT-2027-00010', 'Tiền thuê văn phòng tháng 1')).toBe(
+        'Đảo BT-2027-00010: Tiền thuê văn phòng tháng 1',
+      );
+      const head = 'Đảo BT-2027-00001: ';
+      const kept = 'x'.repeat(255 - head.length);
+      expect(composeReversalDescription('BT-2027-00001', kept)).toBe(`${head}${kept}`);
+      expect(composeReversalDescription('BT-2027-00001', `${kept}yz`)).toBe(`${head}${kept}`);
     });
   });
 
@@ -190,11 +225,21 @@ describe('journal amend rules (QT-21, QT-24.1, QT-25, QT-63)', () => {
   });
 
   describe('findReversalDateIssues (chốt 6a A9)', () => {
-    const target = { id: year.id, year: 2027, periods: [january, february] };
+    it('refuses a date before the original, whatever its period (1k)', () => {
+      const asked = { period: periodOf(1, false), issue: null };
+      expect(findReversalDateIssues(asked, '2027-01-14', facts())).toEqual([
+        {
+          code: EJournalBlockerCode.ReversalDateBeforeOriginal,
+          severity: ERROR,
+          field: 'postingDate',
+          params: { originalDate: '2027-01-15' },
+        },
+      ]);
+    });
 
     it('refuses a locked period at postingDate, as YYYY-MM', () => {
       expect(
-        findReversalDateIssues({ period: periodOf(1, false), issue: null }, '2027-01-20', target),
+        findReversalDateIssues({ period: periodOf(1, false), issue: null }, '2027-01-20', facts()),
       ).toEqual([
         {
           code: EJournalIssueCode.PeriodNotOpen,
@@ -207,21 +252,32 @@ describe('journal amend rules (QT-21, QT-24.1, QT-25, QT-63)', () => {
 
     it('refuses a date without a period, and one of another year', () => {
       const missing = { period: null, issue: EJournalIssueCode.PeriodNotFound } as const;
-      expect(findReversalDateIssues(missing, '2030-01-01', target)).toEqual([
+      expect(findReversalDateIssues(missing, '2030-01-01', facts())).toEqual([
         expect.objectContaining({ code: EJournalIssueCode.PeriodNotFound, field: 'postingDate' }),
       ]);
-      const otherYear = { ...february, fiscalYear: { ...year, id: 'fy-2028' } };
-      expect(
-        findReversalDateIssues({ period: otherYear, issue: null }, '2028-02-01', target),
-      ).toEqual([
-        expect.objectContaining({ code: EJournalBlockerCode.PostingDateOtherFiscalYear }),
+      const otherYear = { period: periodOf(2, true, nextYear), issue: null };
+      expect(findReversalDateIssues(otherYear, '2028-02-01', facts())).toEqual([
+        {
+          code: EJournalBlockerCode.ReversalDateOtherFiscalYear,
+          severity: ERROR,
+          field: 'postingDate',
+          params: { fiscalYear: 2027 },
+        },
       ]);
     });
 
-    it('takes an open period of the year', () => {
+    it('takes an open period of the year, from the day of the original on', () => {
+      const asked = { period: january, issue: null };
+      expect(findReversalDateIssues(asked, '2027-01-15', facts())).toEqual([]);
       expect(
-        findReversalDateIssues({ period: february, issue: null }, '2027-02-05', target),
+        findReversalDateIssues({ period: february, issue: null }, '2027-02-05', facts()),
       ).toEqual([]);
+    });
+
+    it('takes an open period of any year once the statements of the original are issued', () => {
+      const issued = facts({ reversalPeriods: { fiscalYear: null, periods: [] } });
+      const asked = { period: periodOf(2, true, nextYear), issue: null };
+      expect(findReversalDateIssues(asked, '2028-02-01', issued)).toEqual([]);
     });
   });
 

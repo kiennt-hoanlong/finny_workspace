@@ -394,18 +394,25 @@ describe('Journal entries: writes that overlap (e2e)', () => {
     expect(replies.map(({ status }) => status).sort()).toEqual([201, 409]);
     const reversals = await app.prisma.journalEntry.findMany({
       where: { reversesEntryId: entry.id },
-      select: { id: true, status: true, entryNumber: true },
+      select: { status: true, entryNumber: true },
     });
     expect(reversals).toEqual([
-      expect.objectContaining({
-        status: EJournalEntryStatus.Posted,
-        entryNumber: 'BT-2027-00002',
-      }),
+      { status: EJournalEntryStatus.Posted, entryNumber: 'BT-2027-00002' },
     ]);
+    // The one who came second is told who was first (UC 4.5 4b).
+    const { updatedAt, updatedBy } = await app.prisma.journalEntry.findUniqueOrThrow({
+      where: { id: entry.id },
+      select: { updatedAt: true, updatedBy: { select: { name: true } } },
+    });
     const refused = replies.find(({ status }) => status === 409);
     expect(mentionsSchema.parse(refused?.body)).toMatchObject({
-      code: EApiErrorCode.JournalEntryReversalExists,
-      mentions: [reversals[0]?.id],
+      code: EApiErrorCode.JournalEntryChanged,
+      mentions: [
+        entry.entryNumber,
+        updatedBy.name,
+        CompanyRole.CHIEF_ACCOUNTANT,
+        updatedAt.toISOString(),
+      ],
     });
     // January keeps the entry, February undoes it, once.
     expect(await readPayable()).toEqual([

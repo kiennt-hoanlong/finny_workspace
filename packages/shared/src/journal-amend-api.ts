@@ -4,8 +4,9 @@
  * the files of a posted entry (QT-11 f). Amounts in dong are whole numbers; a day is `YYYY-MM-DD`,
  * a moment an ISO 8601 string.
  *
- * Every write on the entry sends the `version` it read: another one is refused with
- * `JOURNAL_ENTRY_STALE`, and the page reads the entry again.
+ * Every correction sends the `version` of the entry it read. An entry changed since is refused
+ * before anything else is said of it, with `JOURNAL_ENTRY_CHANGED` or
+ * `JOURNAL_ENTRY_CHANGED_BY_YOU` (UC 4.5 4b), and so is one already reversed or cancelled.
  */
 import type {
   EJournalRevisionKind,
@@ -18,7 +19,6 @@ import type {
   IJournalAttachmentInput,
   IJournalEntry,
   IJournalEntryInput,
-  IJournalPostResult,
 } from './journal-entry-api';
 import type { IJournalEntryDetail } from './journal-entry-detail';
 import type { ILedgerDayRange } from './ledger-api';
@@ -34,10 +34,16 @@ export interface IAmendCheckItem {
   blockers: IJournalIssue[];
 }
 
+/** The query of route 3.1. */
+export interface IJournalAmendCheckQuery {
+  /** Of the entry as the page read it: when it changed since, the answer is that refusal. */
+  version?: number;
+}
+
 /**
  * `GET /journal-entries/:id/amend-check` (route 3.1, chốt 6a A3). Asked again each time one of the
  * three buttons is pressed, since a period may have been locked meanwhile: the buttons show by
- * `allowedActions` of the entry, which leaves locks and pending reversals out (chốt 0, rule 9).
+ * `allowedActions` of the entry, which leaves locks out (chốt 0, rule 9).
  */
 export interface IJournalAmendCheck {
   amend: IAmendCheckItem;
@@ -48,7 +54,10 @@ export interface IJournalAmendCheck {
    * `null` when `amend` is not allowed.
    */
   amendPostingDateRange: ILedgerDayRange | null;
-  /** The posting dates a reversal may take: the open periods (QT-24.1). `null` when not allowed. */
+  /**
+   * The posting dates a reversal may take: the open periods QT-24.1 leaves it, from the date of the
+   * original on (UC 4.5 1k). `null` when not allowed.
+   */
   reversalPostingDateRange: ILedgerDayRange | null;
   /** The description the reversal will carry (QT-21 h, chốt 6a A10): the page shows it as is. */
   reversalDescription: string;
@@ -70,7 +79,7 @@ export type TAmendedJournalEntry = Omit<
  *
  * Refused with `JOURNAL_ENTRY_AMEND_BLOCKED` (`details`: the blockers of 3.1),
  * `JOURNAL_ENTRY_POST_BLOCKED` (`details`: what keeps the amended entry from the books, as when
- * posting), `JOURNAL_ENTRY_NO_CHANGE` (UC 4.5, 3b), `JOURNAL_ENTRY_STALE`, `LEDGER_BUSY`.
+ * posting), `JOURNAL_ENTRY_NO_CHANGE` (UC 4.5, 3b), `LEDGER_BUSY`.
  */
 export interface IAmendJournalEntryInput {
   version: number;
@@ -103,11 +112,13 @@ export interface ICancelJournalEntryInput {
  * The body of `POST /journal-entries/:id/reversal` (route 3.4, chốt 6a A8), with an
  * `Idempotency-Key` header: pressed twice, it makes one reversal.
  *
- * A field left empty is refused as `FIELDS_REJECTED`, with `fieldErrors` naming it. A posting date
- * outside `reversalPostingDateRange`, or a document number the rules refuse, is refused as
+ * The reversal is made, posted, and its original marked as reversed in one go (QT-21, v0.4.0): a
+ * refusal leaves nothing behind, no draft and no number taken. A field left empty, or a basis too
+ * long, is refused as `FIELDS_REJECTED`, with `fieldErrors` naming it. A posting date outside
+ * `reversalPostingDateRange`, or a document number the rules refuse, is refused as
  * `JOURNAL_ENTRY_INVALID`, each issue with its `field` (`postingDate`, `documentNumber`). The
- * original that can no longer be reversed: `JOURNAL_ENTRY_AMEND_BLOCKED`, or
- * `JOURNAL_ENTRY_REVERSAL_EXISTS`.
+ * original that cannot be reversed: `JOURNAL_ENTRY_AMEND_BLOCKED`. A company without its chief
+ * accountant: `CHIEF_ACCOUNTANT_MISSING`.
  */
 export interface IReverseJournalEntryInput {
   /** Of the original. */
@@ -127,15 +138,10 @@ export interface IReverseJournalEntryInput {
   documentNumber?: string;
 }
 
-/**
- * The answer of route 3.4. The reversal is saved, then posted (D-15). When posting fails it stays a
- * draft, `postResult.posted` is `false`, and the request still succeeds: the original keeps its
- * status until the draft is posted or deleted (QT-21 g).
- */
+/** The answer of route 3.4. */
 export interface IReversedJournalEntry {
-  /** The reversal: its `entryNumber` is the one of the toast "Đã đảo bút toán … bằng …". */
+  /** The reversal, posted: its `entryNumber` is the one of the toast "Đã đảo bút toán … bằng …". */
   entry: IJournalEntry;
-  postResult: IJournalPostResult;
 }
 
 /** A line of "Lịch sử sửa" (route 3.5, QT-29): one amendment or the cancellation. */

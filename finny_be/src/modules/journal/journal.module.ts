@@ -37,6 +37,7 @@ import { JournalDraftSaveService } from './journal-draft-save.service';
 import { JournalDraftWriterService } from './journal-draft-writer.service';
 import { JournalDraftService } from './journal-draft.service';
 import { JournalEntriesController } from './journal-entries.controller';
+import { JournalEntryChangesService } from './journal-entry-changes.service';
 import { JournalEntryCheckService } from './journal-entry-check.service';
 import { JournalEntryCopyService } from './journal-entry-copy.service';
 import { JournalEntryListService } from './journal-entry-list.service';
@@ -121,6 +122,7 @@ import { PostingSuggestionsService } from './posting-suggestions.service';
     JournalDraftSaveService,
     JournalDraftService,
     JournalPostingService,
+    JournalEntryChangesService,
     JournalAmendCheckService,
     JournalAmendCashFlowService,
     JournalRevisionsService,

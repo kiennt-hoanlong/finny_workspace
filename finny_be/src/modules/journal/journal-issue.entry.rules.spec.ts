@@ -1,7 +1,6 @@
 import {
   EDocumentNumberSource,
   EJournalEntryInputMode,
-  EJournalEntryStatus,
   EJournalIssueCode,
   EJournalIssueSeverity,
   IJournalIssue,
@@ -61,7 +60,7 @@ const find = (
     period: { period: PERIOD, issue: null },
     firstPeriodStart: '2026-01-01',
     voucherType: VOUCHER_TYPE,
-    reversalOf: null,
+    isReversal: false,
     ...facts,
   });
 
@@ -228,25 +227,5 @@ describe('the document of an entry (QT-09, UC 4.4 exception 5a)', () => {
 
   it('refuses to save a type that is not found', () => {
     expect(find({}, { voucherType: null })).toEqual([missing(['documentTypeId'], ERROR)]);
-  });
-});
-
-describe('the original of a reversal (QT-21 g, UC 4.4 exception 6h)', () => {
-  it('warns that the original is no longer posted, and names it', () => {
-    const reversalOf = { status: EJournalEntryStatus.Reversed, entryNumber: 'BT-2026-000123' };
-
-    expect(find({}, { reversalOf })).toEqual([
-      {
-        code: EJournalIssueCode.ReversalOriginalNotPosted,
-        severity: WARNING,
-        params: { originalEntryNumber: 'BT-2026-000123' },
-      },
-    ]);
-  });
-
-  it('finds nothing wrong while the original is posted', () => {
-    const reversalOf = { status: EJournalEntryStatus.Posted, entryNumber: 'BT-2026-000123' };
-
-    expect(find({}, { reversalOf })).toEqual([]);
   });
 });

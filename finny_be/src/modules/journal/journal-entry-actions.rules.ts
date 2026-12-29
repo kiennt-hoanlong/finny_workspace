@@ -31,12 +31,13 @@ const { Draft, Posted, Reversed, Cancelled } = EJournalEntryStatus;
  * - Print: an entry in the books.
  * - Duplicate (QT-77): any entry made by hand, not a reversal and not of a payroll import.
  * - Edit, delete, post a draft: a draft of a payroll import is posted and deleted with the import;
- *   posting is not offered on a locked period.
+ *   posting is not offered on a locked period. The draft of a reversal, left from before v0.4.0
+ *   made them posted at once, is only deleted.
  * - Amend, cancel (QT-19, QT-28), reverse (QT-21): a posted entry of the normal kind; a reversal
  *   is neither amended, cancelled nor reversed. Only the cell, the status, the kind and the company
- *   count (chốt 18/12 lệ 9, ngoại lệ UF-2): a locked period, a year whose statements are issued, a
- *   reversal waiting as a draft and a year with no open period leave the button there, and route
- *   3.1 says why when it is pressed (the box of design 4.5).
+ *   count (chốt 18/12 lệ 9, ngoại lệ UF-2): a locked period, a year whose statements are issued and
+ *   a year with no open period leave the button there, and route 3.1 says why when it is pressed
+ *   (the box of design 4.5).
  * - Redo: an entry made by hand that was reversed or cancelled.
  * - Attach (QT-11 f): a file comes and goes on a posted or reversed entry of an open period.
  * - Edit cash flow (QT-79): the cash lines of a posted or reversed entry of an open period, not of
@@ -51,17 +52,18 @@ export const composeAllowedActions = (check: IActionCheck): EJournalEntryAction[
   const isNormal = kind === EJournalEntryKind.Normal;
   const isPayroll = origin === EJournalEntryOrigin.PayrollImport;
   const isInBooks = status !== Draft;
+  const isEditableDraft = status === Draft && kind !== EJournalEntryKind.Reversal;
   const isNormalPosted = status === Posted && isNormal;
   const isOpenInBooks = (status === Posted || status === Reversed) && !periodIsLocked;
 
   const offered: Record<EJournalEntryAction, boolean> = {
     [EJournalEntryAction.Print]: isInBooks && can(EPermissionAction.View),
     [EJournalEntryAction.Duplicate]: isManual && isNormal && canWrite(EPermissionAction.Create),
-    [EJournalEntryAction.EditDraft]: status === Draft && canWrite(EPermissionAction.Update),
+    [EJournalEntryAction.EditDraft]: isEditableDraft && canWrite(EPermissionAction.Update),
     [EJournalEntryAction.DeleteDraft]:
       status === Draft && !isPayroll && canWrite(EPermissionAction.Delete),
     [EJournalEntryAction.Post]:
-      status === Draft && !isPayroll && !periodIsLocked && canWrite(EPermissionAction.Post),
+      isEditableDraft && !isPayroll && !periodIsLocked && canWrite(EPermissionAction.Post),
     [EJournalEntryAction.Amend]: isNormalPosted && canWrite(EPermissionAction.AmendPosted),
     [EJournalEntryAction.Cancel]: isNormalPosted && canWrite(EPermissionAction.AmendPosted),
     [EJournalEntryAction.Reverse]: isNormalPosted && canWrite(EPermissionAction.Post),

@@ -7,14 +7,17 @@ import {
   IJournalAmendCheck,
   IJournalIssue,
   ILedgerDayRange,
-  JOURNAL_DESCRIPTION_MAX_LENGTH,
 } from '@finny/shared';
 import type { IPostingPeriod, TPeriodLookup } from './ledger-catalog.service';
 
-/** The fiscal year a reversal goes to (QT-24.1), with its periods oldest first. */
-export interface IReversalYear {
-  id: string | null;
-  year: number;
+/**
+ * Where a reversal may be dated (QT-24.1): in the fiscal year of its original, or in any period of
+ * the company once the financial statements of that year are issued.
+ */
+export interface IReversalPeriods {
+  /** The year it stays in; `null` when it may go to any. */
+  fiscalYear: Pick<IPostingPeriod['fiscalYear'], 'id' | 'year'> | null;
+  /** Oldest first, open or not. */
   periods: readonly IPostingPeriod[];
 }
 
@@ -26,15 +29,22 @@ export interface IAmendFacts {
   hasSourceDocument: boolean;
   /** The period of its posting date, read under its lock when a write asks. */
   period: IPostingPeriod;
-  /** A reversal of it waiting as a draft (QT-21 g, UC 4.5 1e). */
+  /** `YYYY-MM-DD`: a reversal of it is dated no earlier (UC 4.5 1k). */
+  postingDate: string;
+  /** A reversal of it left as a draft before v0.4.0. */
   pendingReversalId: string | null;
   /** The periods of its fiscal year, oldest first: where an amendment may move it (QT-63 a). */
   yearPeriods: readonly IPostingPeriod[];
-  reversalYear: IReversalYear;
+  reversalPeriods: IReversalPeriods;
 }
 
 /** What an amendment or a cancellation asks: it stays in the entry's own year. */
-export type TAmendBlockerFacts = Omit<IAmendFacts, 'yearPeriods' | 'reversalYear'>;
+export type TAmendBlockerFacts = Pick<
+  IAmendFacts,
+  'status' | 'kind' | 'hasSourceDocument' | 'period'
+>;
+
+type TReversalDateFacts = Pick<IAmendFacts, 'postingDate' | 'reversalPeriods'>;
 
 const blocker = (code: EJournalBlockerCode, params?: IJournalIssue['params']): IJournalIssue => ({
   code,
@@ -54,21 +64,12 @@ const findKindBlockers = ({ status, kind }: TAmendBlockerFacts): IJournalIssue[]
   ...(kind === EJournalEntryKind.Normal ? [] : [blocker(EJournalBlockerCode.KindNotNormal)]),
 ];
 
-const findPendingReversal = ({ pendingReversalId }: TAmendBlockerFacts): IJournalIssue[] =>
-  pendingReversalId === null
-    ? []
-    : [
-        blocker(EJournalBlockerCode.PendingReversalDraft, {
-          reversalEntryId: pendingReversalId,
-        }),
-      ];
-
 const findSourceDocument = ({ hasSourceDocument }: TAmendBlockerFacts): IJournalIssue[] =>
   hasSourceDocument ? [blocker(EJournalBlockerCode.HasSourceDocument)] : [];
 
 /**
- * Amend and cancel (QT-25 c, d, g, h; UC 4.5 1b, 1c, 1e). Every reason at once, for the box "Chưa
- * sửa được bút toán". `LINE_REFERENCED` waits for the modules that point at lines (Release 1).
+ * Amend and cancel (QT-25 c, d, g, h; UC 4.5 1b, 1c). Every reason at once, for the box "Chưa sửa
+ * được bút toán". `LINE_REFERENCED` waits for the modules that point at lines (Release 1).
  */
 export const findAmendBlockers = (facts: TAmendBlockerFacts): IJournalIssue[] => {
   const kindBlockers = findKindBlockers(facts);
@@ -78,7 +79,6 @@ export const findAmendBlockers = (facts: TAmendBlockerFacts): IJournalIssue[] =>
   const { period } = facts;
   const { statementsIssuedOn, year } = period.fiscalYear;
   return [
-    ...findPendingReversal(facts),
     ...(period.isOpen
       ? []
       : [blocker(EJournalBlockerCode.PeriodLocked, { period: monthOf(period) })]),
@@ -89,27 +89,37 @@ export const findAmendBlockers = (facts: TAmendBlockerFacts): IJournalIssue[] =>
   ];
 };
 
+/** The open periods a reversal may be dated in: one that ended before its original is no use (1k). */
+const findOpenReversalPeriods = ({
+  postingDate,
+  reversalPeriods,
+}: TReversalDateFacts): IPostingPeriod[] =>
+  reversalPeriods.periods.filter(({ isOpen, endDate }) => isOpen && endDate >= postingDate);
+
 /**
- * Reverse (QT-21 f, g, i; QT-24 b, QT-24.1; UC 4.5 1e, 1f). The period of the original does not
- * count: a reversal goes to an open period of the year QT-24.1 names, whatever the original's.
+ * Reverse (QT-21 f, g, i; QT-24 b, QT-24.1; UC 4.5 1f). The period of the original does not count:
+ * a reversal goes to an open period QT-24.1 leaves it, whatever became of the original's.
  */
 export const findReverseBlockers = (facts: IAmendFacts): IJournalIssue[] => {
   const kindBlockers = findKindBlockers(facts);
   if (kindBlockers.length > 0) {
     return kindBlockers;
   }
-  const { reversalYear } = facts;
-  const last = reversalYear.periods.at(-1);
-  const hasOpenPeriod = reversalYear.periods.some(({ isOpen }) => isOpen);
+  const { pendingReversalId, period, reversalPeriods } = facts;
+  const last = reversalPeriods.periods.at(-1) ?? period;
   return [
-    ...findPendingReversal(facts),
+    ...(pendingReversalId === null
+      ? []
+      : [
+          blocker(EJournalBlockerCode.PendingReversalDraft, { reversalEntryId: pendingReversalId }),
+        ]),
     ...findSourceDocument(facts),
-    ...(hasOpenPeriod
+    ...(findOpenReversalPeriods(facts).length > 0
       ? []
       : [
           blocker(EJournalBlockerCode.ReversalYearHasNoOpenPeriod, {
-            fiscalYear: reversalYear.year,
-            lastPeriod: last === undefined ? `${reversalYear.year}-12` : monthOf(last),
+            fiscalYear: last.fiscalYear.year,
+            lastPeriod: monthOf(last),
           }),
         ]),
   ];
@@ -129,9 +139,24 @@ export const composeOpenRange = (periods: readonly IPostingPeriod[]): ILedgerDay
     : { from: first.startDate, to: last.endDate };
 };
 
-/** QT-21 h, chốt 6a A10: "Đảo bút toán BT-2027-00005: …", cut to the most it may have. */
-export const composeReversalDescription = (entryNumber: string | null, description: string) =>
-  `Đảo bút toán ${entryNumber ?? ''}: ${description}`.slice(0, JOURNAL_DESCRIPTION_MAX_LENGTH);
+/** The days a reversal may take, from the date of its original on. */
+const composeReversalRange = (facts: TReversalDateFacts): ILedgerDayRange | null => {
+  const open = composeOpenRange(findOpenReversalPeriods(facts));
+  return open !== null && open.from < facts.postingDate
+    ? { ...open, from: facts.postingDate }
+    : open;
+};
+
+const REVERSAL_DESCRIPTION_MAX_LENGTH = 255;
+
+/** QT-21 h: "Đảo BT-2027-00010: …", the end of the description of the original cut to make it fit. */
+export const composeReversalDescription = (
+  entryNumber: string | null,
+  description: string,
+): string =>
+  [...`Đảo ${entryNumber ?? ''}: ${description}`]
+    .slice(0, REVERSAL_DESCRIPTION_MAX_LENGTH)
+    .join('');
 
 /** Route 3.1 (chốt 6a A3): the three corrections, and the dates each may take. */
 export const composeAmendCheck = (
@@ -147,7 +172,7 @@ export const composeAmendCheck = (
     cancel: { allowed: isAmendable, blockers: amendBlockers },
     reverse: { allowed: isReversible, blockers: reverseBlockers },
     amendPostingDateRange: isAmendable ? composeOpenRange(facts.yearPeriods) : null,
-    reversalPostingDateRange: isReversible ? composeOpenRange(facts.reversalYear.periods) : null,
+    reversalPostingDateRange: isReversible ? composeReversalRange(facts) : null,
     reversalDescription: composeReversalDescription(entry.entryNumber, entry.description),
   };
 };
@@ -193,15 +218,21 @@ export const findAmendLimits = (check: IAmendLimitCheck): IJournalIssue[] => {
 };
 
 /**
- * Route 3.4 (chốt 6a A9): a posting date the reversal cannot take, at the field `postingDate`. The
- * period is the one read under its lock.
+ * Route 3.4 (chốt 6a A9): why the reversal cannot take a posting date, at the field `postingDate`.
+ * The period is the one read under its lock. A date before the original is told as such, whatever
+ * its period (UC 4.5 1k).
  */
 export const findReversalDateIssues = (
   lookup: TPeriodLookup,
   date: string,
-  reversalYear: IReversalYear,
+  { postingDate: originalDate, reversalPeriods: { fiscalYear } }: TReversalDateFacts,
 ): IJournalIssue[] => {
   const place = { severity: EJournalIssueSeverity.Error, field: 'postingDate' };
+  if (date < originalDate) {
+    return [
+      { ...place, code: EJournalBlockerCode.ReversalDateBeforeOriginal, params: { originalDate } },
+    ];
+  }
   const { period } = lookup;
   if (period === null) {
     return [{ ...place, code: lookup.issue, params: { date } }];
@@ -211,12 +242,12 @@ export const findReversalDateIssues = (
       { ...place, code: EJournalIssueCode.PeriodNotOpen, params: { period: monthOf(period) } },
     ];
   }
-  if (period.fiscalYear.id !== reversalYear.id) {
+  if (fiscalYear !== null && period.fiscalYear.id !== fiscalYear.id) {
     return [
       {
         ...place,
-        code: EJournalBlockerCode.PostingDateOtherFiscalYear,
-        params: { fiscalYear: reversalYear.year },
+        code: EJournalBlockerCode.ReversalDateOtherFiscalYear,
+        params: { fiscalYear: fiscalYear.year },
       },
     ];
   }

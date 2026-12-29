@@ -76,8 +76,7 @@ const amendedSchema = z.strictObject({
   revisionNo: z.number().int().positive(),
   notices: postedJournalEntrySchema.shape.notices,
 });
-const postResultSchema = savedJournalEntrySchema.shape.postResult.unwrap();
-const reversedSchema = z.strictObject({ entry: journalEntrySchema, postResult: postResultSchema });
+const reversedSchema = z.strictObject({ entry: journalEntrySchema });
 const revisionSchema = z.strictObject({
   revisionNo: z.number().int().positive(),
   kind: z.enum(EJournalRevisionKind),
@@ -129,7 +128,12 @@ describe('Journal entries: corrections after posting (e2e)', () => {
 
   const as = () => ({ token: corrector.token, companyId: corrector.companyId });
   const g3 = {
-    check: (id: string) => app.api.get(`/journal-entries/${id}/amend-check`, as()),
+    /** `version`: the one the page read, which the button sends. */
+    check: (id: string, version?: number) =>
+      app.api.get(
+        `/journal-entries/${id}/amend-check${version === undefined ? '' : `?version=${version}`}`,
+        as(),
+      ),
     amend: (id: string, body: object) =>
       app.api.post(`/journal-entries/${id}/amend`, { ...as(), body }),
     cancel: (id: string, body: object) =>
@@ -201,6 +205,44 @@ describe('Journal entries: corrections after posting (e2e)', () => {
     ...over,
   });
 
+  const setChiefAccountant = (chiefAccountantId: string | null) =>
+    app.prisma.company.update({ where: { id: books.company.id }, data: { chiefAccountantId } });
+
+  const issueStatements = () =>
+    app.prisma.fiscalYear.update({
+      where: { id: books.year.id },
+      data: { fsIssuedOn: toDateColumn('2028-03-20') },
+    });
+
+  /** January of the fiscal year after the one of the books. */
+  const openNextYear = async () => {
+    const [startDate, endDate] = [toDateColumn('2028-01-01'), toDateColumn('2028-12-31')];
+    const year = await app.prisma.fiscalYear.create({
+      data: { companyId: books.company.id, year: 2028, startDate, endDate },
+    });
+    await app.prisma.accountingPeriod.create({
+      data: {
+        companyId: books.company.id,
+        fiscalYearId: year.id,
+        number: 1,
+        startDate,
+        endDate: toDateColumn('2028-01-31'),
+      },
+    });
+  };
+
+  /** The refusal of UC 4.5 4b when `corrector` made the last change of `id` (MSG-CHUNG-03). */
+  const changedByCorrector = async (id: string) => {
+    const { entryNumber, updatedAt } = await app.prisma.journalEntry.findUniqueOrThrow({
+      where: { id },
+      select: { entryNumber: true, updatedAt: true },
+    });
+    return {
+      code: EApiErrorCode.JournalEntryChangedByYou,
+      mentions: [entryNumber, updatedAt.toISOString()],
+    };
+  };
+
   beforeAll(async () => {
     app = await startApp();
     catalogues = await addJournalCatalogues(app);
@@ -238,8 +280,9 @@ describe('Journal entries: corrections after posting (e2e)', () => {
         cancel: { allowed: true, blockers: [] },
         reverse: { allowed: true, blockers: [] },
         amendPostingDateRange: { from: '2027-01-01', to: '2027-02-28' },
-        reversalPostingDateRange: { from: '2027-01-01', to: '2027-02-28' },
-        reversalDescription: 'Đảo bút toán BT-2027-00001: Chi phí tư vấn tháng 1',
+        // No earlier than the entry it turns around (1k).
+        reversalPostingDateRange: { from: '2027-01-12', to: '2027-02-28' },
+        reversalDescription: 'Đảo BT-2027-00001: Chi phí tư vấn tháng 1',
       });
     });
 
@@ -285,10 +328,7 @@ describe('Journal entries: corrections after posting (e2e)', () => {
 
     it('says FINANCIAL_STATEMENTS_ISSUED, and amends or cancels nothing of that year (QT-25 d)', async () => {
       const entry = await postEntry(consultingLines(books));
-      await app.prisma.fiscalYear.update({
-        where: { id: books.year.id },
-        data: { fsIssuedOn: toDateColumn('2028-03-20') },
-      });
+      await issueStatements();
       const blockers = [
         {
           code: EJournalBlockerCode.FinancialStatementsIssued,
@@ -308,10 +348,9 @@ describe('Journal entries: corrections after posting (e2e)', () => {
       expect(check.amend).toEqual({ allowed: false, blockers });
       expect(check.cancel).toEqual({ allowed: false, blockers });
       expect(check.amendPostingDateRange).toBeNull();
-      // A reversal is still the way out, in the year of today (QT-24.1).
-      expect(check.reverse.blockers.map(({ code }) => code)).not.toContain(
-        EJournalBlockerCode.FinancialStatementsIssued,
-      );
+      // A reversal is still the way out, in any open period of the company (QT-24.1).
+      expect(check.reverse).toEqual({ allowed: true, blockers: [] });
+      expect(check.reversalPostingDateRange).toEqual({ from: '2027-01-12', to: '2027-02-28' });
       [amended, cancelled].forEach((reply) => {
         expect(reply.status).toBe(409);
         expect(issuesRefusalSchema.parse(reply.body)).toMatchObject({
@@ -471,7 +510,7 @@ describe('Journal entries: corrections after posting (e2e)', () => {
 
       const stale = await g3.amend(entry.id, { ...body, version: entry.version - 1 });
       expect(stale.status).toBe(409);
-      expect(stale.code).toBe(EApiErrorCode.JournalEntryStale);
+      expect(mentionsSchema.parse(stale.body)).toMatchObject(await changedByCorrector(entry.id));
 
       const blank = await g3.amend(entry.id, { ...body, reason: '  ' });
       expect(blank.status).toBe(400);
@@ -561,9 +600,8 @@ describe('Journal entries: corrections after posting (e2e)', () => {
       const replies = await Promise.all([amendTo('Lần một'), amendTo('Lần hai')]);
 
       expect(replies.map(({ status }) => status).sort()).toEqual([200, 409]);
-      expect(replies.find(({ status }) => status === 409)?.code).toBe(
-        EApiErrorCode.JournalEntryStale,
-      );
+      const refused = replies.find(({ status }) => status === 409);
+      expect(mentionsSchema.parse(refused?.body)).toMatchObject(await changedByCorrector(entry.id));
       expect(await app.prisma.journalEntryRevision.count()).toBe(1);
       expect(await balanceOf(books.accounts.expense.id)).toEqual([
         { periodId: books.january.id, debit: dong(30_000_000), credit: dong(0) },
@@ -594,11 +632,10 @@ describe('Journal entries: corrections after posting (e2e)', () => {
       expect(snapshot).toMatchObject({ kind: EJournalRevisionKind.Cancel, after: null });
       expect(snapshot.before.lines).toHaveLength(3);
 
+      // Even at the version it has now: whoever asks read it before it was cancelled.
       const again = await g3.cancel(entry.id, { version: detail.version, reason: 'Lần nữa' });
       expect(again.status).toBe(409);
-      expect(issuesRefusalSchema.parse(again.body).details).toEqual([
-        { code: EJournalBlockerCode.StatusNotPosted, severity: 'ERROR' },
-      ]);
+      expect(mentionsSchema.parse(again.body)).toMatchObject(await changedByCorrector(entry.id));
     });
   });
 
@@ -627,7 +664,7 @@ describe('Journal entries: corrections after posting (e2e)', () => {
       });
     });
 
-    it('makes and posts the reversal; the same key answers it again, another key is refused', async () => {
+    it('makes and posts the reversal at once; the same key answers it again', async () => {
       const entry = await postEntry(paymentLines(books));
       const basis = await storeEvidence(app, books.company.id, corrector.userId);
       const key = randomUUID();
@@ -635,16 +672,17 @@ describe('Journal entries: corrections after posting (e2e)', () => {
       const reply = await g3.reverse(entry.id, reversalOf(entry, basis.id), key);
 
       expect(reply.status).toBe(201);
-      const reversed = reversedSchema.parse(reply.data);
-      expect(reversed.postResult).toEqual({ posted: true, code: null, issues: [] });
-      expect(reversed.entry).toMatchObject({
+      const { entry: reversal } = reversedSchema.parse(reply.data);
+      expect(reversal).toMatchObject({
         status: EJournalEntryStatus.Posted,
         kind: EJournalEntryKind.Reversal,
         reversesEntryId: entry.id,
         entryNumber: 'BT-2027-00002',
+        documentNumber: 'PKT-2027-00002',
         postingDate: '2027-02-05',
         documentDate: '2027-02-05',
-        description: 'Đảo bút toán BT-2027-00001: Chi phí tư vấn tháng 1',
+        description: 'Đảo BT-2027-00001: Chi phí tư vấn tháng 1',
+        reversalBasis: 'Biên bản đối chiếu công nợ số 12',
         attachments: [
           expect.objectContaining({
             storedFileId: basis.id,
@@ -652,11 +690,11 @@ describe('Journal entries: corrections after posting (e2e)', () => {
           }),
         ],
       });
-      expect(reversed.entry.lines.map(({ debit, credit }) => [debit, credit])).toEqual([
+      expect(reversal.lines.map(({ debit, credit }) => [debit, credit])).toEqual([
         [0, 20_000_000],
         [20_000_000, 0],
       ]);
-      expect(reversed.entry.cashFlowLines).toEqual([
+      expect(reversal.cashFlowLines).toEqual([
         expect.objectContaining({ lineNo: 2, direction: ECashFlowDirection.In }),
       ]);
       const original = journalEntryDetailSchema.parse((await api.read(entry.id)).data);
@@ -668,14 +706,13 @@ describe('Journal entries: corrections after posting (e2e)', () => {
 
       const replay = await g3.reverse(entry.id, reversalOf(entry, basis.id), key);
       expect(replay.status).toBe(201);
-      expect(reversedSchema.parse(replay.data).entry.id).toBe(reversed.entry.id);
+      expect(reversedSchema.parse(replay.data).entry.id).toBe(reversal.id);
+      expect(await app.prisma.journalEntry.count()).toBe(2);
 
+      // Asked anew, even at the version it has now: it is reversed already (BA-Q-100).
       const second = await g3.reverse(entry.id, reversalOf(original, basis.id));
       expect(second.status).toBe(409);
-      expect(mentionsSchema.parse(second.body)).toMatchObject({
-        code: EApiErrorCode.JournalEntryReversalExists,
-        mentions: [reversed.entry.id],
-      });
+      expect(mentionsSchema.parse(second.body)).toMatchObject(await changedByCorrector(entry.id));
     });
 
     it('tells the director once a reversal is posted, and only once (Bảng 3.1 row 3)', async () => {
@@ -723,10 +760,10 @@ describe('Journal entries: corrections after posting (e2e)', () => {
       const reply = await g3.reverse(entry.id, reversalOf(entry, basis.id));
 
       expect(reply.status).toBe(201);
-      const reversed = reversedSchema.parse(reply.data);
-      expect(reversed.postResult).toEqual({ posted: true, code: null, issues: [] });
+      const { entry: reversal } = reversedSchema.parse(reply.data);
+      expect(reversal.status).toBe(EJournalEntryStatus.Posted);
       expect(
-        reversed.entry.lines.map(({ account, partner, fundSource, debit, credit }) => [
+        reversal.lines.map(({ account, partner, fundSource, debit, credit }) => [
           account.id,
           partner?.id ?? null,
           fundSource?.id ?? null,
@@ -739,200 +776,245 @@ describe('Journal entries: corrections after posting (e2e)', () => {
       ]);
     });
 
-    it('leaves the reversal a draft when posting fails, posted later by 2.1', async () => {
+    it('saves nothing when it cannot be posted, and gives no number away (UC 4.5 step 2)', async () => {
       const entry = await postEntry(paymentLines(books));
       const basis = await storeEvidence(app, books.company.id, corrector.userId);
-      await app.prisma.company.update({
-        where: { id: books.company.id },
-        data: { chiefAccountantId: null },
+      await setChiefAccountant(null);
+
+      const refused = await g3.reverse(entry.id, reversalOf(entry, basis.id));
+
+      expect(refused.status).toBe(409);
+      expect(refused.code).toBe(EApiErrorCode.ChiefAccountantMissing);
+      expect(await app.prisma.journalEntry.count()).toBe(1);
+      expect(await app.prisma.journalEntryAttachment.count()).toBe(0);
+      const original = journalEntryDetailSchema.parse((await api.read(entry.id)).data);
+      expect(original).toMatchObject({
+        status: EJournalEntryStatus.Posted,
+        version: entry.version,
       });
 
+      // The box still open, sent again with the same file.
+      await setChiefAccountant(books.chiefAccountantId);
       const reply = await g3.reverse(entry.id, reversalOf(entry, basis.id));
-
       expect(reply.status).toBe(201);
-      const reversed = reversedSchema.parse(reply.data);
-      expect(reversed.postResult).toEqual({
-        posted: false,
-        code: EApiErrorCode.ChiefAccountantMissing,
-        issues: [],
+      expect(reversedSchema.parse(reply.data).entry).toMatchObject({
+        status: EJournalEntryStatus.Posted,
+        entryNumber: 'BT-2027-00002',
+        documentNumber: 'PKT-2027-00002',
       });
-      expect(reversed.entry).toMatchObject({
-        status: EJournalEntryStatus.Draft,
-        kind: EJournalEntryKind.Reversal,
-        entryNumber: null,
+    });
+
+    it('only lets a reversal left as a draft before v0.4.0 be deleted, then the entry be reversed', async () => {
+      const entry = await postEntry(consultingLines(books));
+      const saved = await api.create(entryOf(books, consultingLines(books)));
+      const { entry: draft } = savedJournalEntrySchema.parse(saved.data);
+      await app.prisma.journalEntry.update({
+        where: { id: draft.id },
+        data: { kind: 'REVERSAL', reversesEntryId: entry.id, reversalBasis: 'Biên bản số 12' },
       });
+      const basis = await storeEvidence(app, books.company.id, corrector.userId);
+
+      const detail = journalEntryDetailSchema.parse((await api.read(draft.id)).data);
+      const changed = await api.update(draft.id, {
+        ...entryOf(books, consultingLines(books)),
+        version: draft.version,
+      });
+      const posted = await api.post(draft.id, draft.version);
+
+      expect(detail.allowedActions).toEqual([EJournalEntryAction.DeleteDraft]);
+      [changed, posted].forEach((reply) => {
+        expect([reply.status, reply.code]).toEqual([400, EApiErrorCode.ValidationFailed]);
+      });
+
       const check = amendCheckSchema.parse((await g3.check(entry.id)).data);
-      expect(check.amend.blockers).toEqual([
+      expect([check.amend.allowed, check.cancel.allowed]).toEqual([true, true]);
+      expect(check.reverse.blockers).toEqual([
         {
           code: EJournalBlockerCode.PendingReversalDraft,
           severity: 'ERROR',
-          params: { reversalEntryId: reversed.entry.id },
+          params: { reversalEntryId: draft.id },
         },
       ]);
-      const original = journalEntryDetailSchema.parse((await api.read(entry.id)).data);
-      expect(original.status).toBe(EJournalEntryStatus.Posted);
-      expect(original.allowedActions).toEqual(
-        expect.arrayContaining([EJournalEntryAction.Amend, EJournalEntryAction.Reverse]),
-      );
-
-      await app.prisma.company.update({
-        where: { id: books.company.id },
-        data: { chiefAccountantId: books.chiefAccountantId },
+      const blocked = await g3.reverse(entry.id, reversalOf(entry, basis.id));
+      expect(blocked.status).toBe(409);
+      expect(issuesRefusalSchema.parse(blocked.body)).toMatchObject({
+        code: EApiErrorCode.JournalEntryAmendBlocked,
+        details: check.reverse.blockers,
       });
-      const posted = await api.post(reversed.entry.id, reversed.entry.version);
-      expect(posted.status).toBe(200);
-      expect(postedJournalEntrySchema.parse(posted.data).entry.status).toBe(
-        EJournalEntryStatus.Posted,
-      );
-      const after = journalEntryDetailSchema.parse((await api.read(entry.id)).data);
-      expect(after.status).toBe(EJournalEntryStatus.Reversed);
-      expect(await balanceOf(books.accounts.payable.id)).toEqual([
-        { periodId: books.january.id, debit: dong(20_000_000), credit: dong(0) },
-        { periodId: books.february.id, debit: dong(0), credit: dong(20_000_000) },
-      ]);
+
+      expect((await api.remove(draft.id, draft.version)).status).toBe(204);
+      expect((await g3.reverse(entry.id, reversalOf(entry, basis.id))).status).toBe(201);
     });
 
-    it('keeps a basis and a file of it on the draft of a reversal changed by 1.2', async () => {
+    it('keeps the last file of the basis on a reversal', async () => {
       const entry = await postEntry(consultingLines(books));
-      const basis = await storeEvidence(app, books.company.id, corrector.userId);
-      await app.prisma.company.update({
-        where: { id: books.company.id },
-        data: { chiefAccountantId: null },
-      });
-      const reply = await g3.reverse(entry.id, reversalOf(entry, basis.id));
-      const draft = reversedSchema.parse(reply.data).entry;
-      const basisFile = {
-        storedFileId: basis.id,
-        purpose: EJournalAttachmentPurpose.ReversalBasis,
-        fileCategory: null,
-        note: null,
-      };
-      const change = (over: object) =>
-        api.update(draft.id, {
-          ...entryOf(books, consultingLines(books)),
-          postingDate: '2027-02-06',
-          attachments: [basisFile],
-          version: draft.version,
-          ...over,
-        });
-
-      const empty = await change({ reversalBasis: '  ', attachments: [] });
-      expect(empty.status).toBe(400);
-      expect(fieldsRejectedSchema.parse(empty.body).fieldErrors).toEqual([
-        { field: 'reversalBasis', code: EApiErrorCode.FieldRequired, mentions: [] },
-        { field: 'attachments', code: EApiErrorCode.FieldRequired, mentions: [] },
-      ]);
-      const evidenceOnly = await change({
-        attachments: [{ ...basisFile, purpose: EJournalAttachmentPurpose.Evidence }],
-      });
-      expect(evidenceOnly.status).toBe(400);
-
-      // Refused whole: the version did not move, so the same one still saves.
-      const saved = await change({ reversalBasis: ' Biên bản số 13 ' });
-      expect(saved.status).toBe(200);
-      const after = journalEntryDetailSchema.parse((await api.read(draft.id)).data);
-      expect(after).toMatchObject({
-        status: EJournalEntryStatus.Draft,
-        postingDate: '2027-02-06',
-        reversalBasis: 'Biên bản số 13',
-      });
-      expect(after.attachments.map(({ purpose }) => purpose)).toEqual([
-        EJournalAttachmentPurpose.ReversalBasis,
-      ]);
-    });
-
-    it('keeps the last file of the basis on a reversal, as a draft and once posted', async () => {
-      const [entry, other] = [
-        await postEntry(consultingLines(books)),
-        await postEntry(consultingLines(books)),
-      ];
-      const [first, second, third] = [
-        await storeEvidence(app, books.company.id, corrector.userId),
+      const [first, second] = [
         await storeEvidence(app, books.company.id, corrector.userId),
         await storeEvidence(app, books.company.id, corrector.userId),
       ];
-      const posted = reversedSchema.parse(
+      const { entry: reversal } = reversedSchema.parse(
         (
           await g3.reverse(
             entry.id,
             reversalOf(entry, first.id, { basisFileIds: [first.id, second.id] }),
           )
         ).data,
-      ).entry;
-      await app.prisma.company.update({
-        where: { id: books.company.id },
-        data: { chiefAccountantId: null },
-      });
-      const draft = reversedSchema.parse(
-        (await g3.reverse(other.id, reversalOf(other, third.id))).data,
-      ).entry;
-      expect([posted.status, draft.status]).toEqual([
-        EJournalEntryStatus.Posted,
-        EJournalEntryStatus.Draft,
-      ]);
-      const linkOf = ({ attachments }: IJournalEntry, storedFileId: string) =>
-        attachments.find((file) => file.storedFileId === storedFileId)?.id ?? '';
-      const needsAFile = [
-        { field: 'attachments', code: EApiErrorCode.FieldRequired, mentions: [] },
-      ];
-
-      const lastOfDraft = await g3.detach(draft.id, linkOf(draft, third.id), {
-        version: draft.version,
-        reason: null,
-      });
-      expect(lastOfDraft.status).toBe(400);
-      expect(fieldsRejectedSchema.parse(lastOfDraft.body).fieldErrors).toEqual(needsAFile);
+      );
+      const linkOf = (storedFileId: string) =>
+        reversal.attachments.find((file) => file.storedFileId === storedFileId)?.id ?? '';
 
       // Two people take one of the two each, from the same page: one of them has to be refused.
       const replies = await Promise.all(
         [first, second].map(({ id }) =>
-          g3.detach(posted.id, linkOf(posted, id), {
-            version: posted.version,
-            reason: 'Gắn nhầm',
-          }),
+          g3.detach(reversal.id, linkOf(id), { version: reversal.version, reason: 'Gắn nhầm' }),
         ),
       );
       expect(replies.map(({ status }) => status).sort()).toEqual([200, 409]);
-      const now = journalEntryDetailSchema.parse((await api.read(posted.id)).data);
+      const now = journalEntryDetailSchema.parse((await api.read(reversal.id)).data);
       const [kept] = now.attachments;
-      const lastOfPosted = await g3.detach(posted.id, kept?.id ?? '', {
+      const last = await g3.detach(reversal.id, kept?.id ?? '', {
         version: now.version,
         reason: 'Gắn nhầm',
       });
-      expect(lastOfPosted.status).toBe(400);
-      expect(fieldsRejectedSchema.parse(lastOfPosted.body).fieldErrors).toEqual(needsAFile);
+      expect(last.status).toBe(400);
+      expect(fieldsRejectedSchema.parse(last.body).fieldErrors).toEqual([
+        { field: 'attachments', code: EApiErrorCode.FieldRequired, mentions: [] },
+      ]);
 
-      const after = journalEntryDetailSchema.parse((await api.read(posted.id)).data);
+      const after = journalEntryDetailSchema.parse((await api.read(reversal.id)).data);
       expect(after).toMatchObject({ version: now.version, attachments: [{ id: kept?.id }] });
     });
 
-    it('refuses an empty basis, then a date of a locked period at its field', async () => {
+    it('asks for a basis of up to 1.000 characters and a file of it (1h, 1i)', async () => {
       const entry = await postEntry(consultingLines(books));
       const basis = await storeEvidence(app, books.company.id, corrector.userId);
+      const send = (over: object) => g3.reverse(entry.id, reversalOf(entry, basis.id, over));
 
-      const empty = await g3.reverse(entry.id, reversalOf(entry, basis.id, { basisFileIds: [] }));
+      const empty = await send({ reversalBasis: '  ', basisFileIds: [] });
       expect(empty.status).toBe(400);
       expect(fieldsRejectedSchema.parse(empty.body).fieldErrors).toEqual([
+        { field: 'reversalBasis', code: EApiErrorCode.FieldRequired, mentions: [] },
         { field: 'basisFileIds', code: EApiErrorCode.FieldRequired, mentions: [] },
       ]);
+      const tooLong = await send({ reversalBasis: 'a'.repeat(1001) });
+      expect(tooLong.status).toBe(400);
+      expect(fieldsRejectedSchema.parse(tooLong.body).fieldErrors).toEqual([
+        { field: 'reversalBasis', code: EApiErrorCode.FieldTooLong, mentions: ['1000'] },
+      ]);
+      expect(await app.prisma.journalEntry.count()).toBe(1);
 
-      await lockPeriods([books.january.id]);
-      const locked = await g3.reverse(
-        entry.id,
-        reversalOf(entry, basis.id, { postingDate: '2027-01-20' }),
-      );
-      expect(locked.status).toBe(422);
-      expect(issuesRefusalSchema.parse(locked.body)).toMatchObject({
+      const longest = await send({ reversalBasis: 'a'.repeat(1000) });
+      expect(longest.status).toBe(201);
+      expect(reversedSchema.parse(longest.data).entry.reversalBasis).toHaveLength(1000);
+    });
+
+    it('refuses at its field a date before the entry, of another year or of a locked period', async () => {
+      const entry = await postEntry(consultingLines(books));
+      await openNextYear();
+      const basis = await storeEvidence(app, books.company.id, corrector.userId);
+      const refusalOf = async (postingDate: string) => {
+        const reply = await g3.reverse(entry.id, reversalOf(entry, basis.id, { postingDate }));
+        expect(reply.status).toBe(422);
+        return issuesRefusalSchema.parse(reply.body);
+      };
+      const at = (code: string, params: object) => ({
         code: EApiErrorCode.JournalEntryInvalid,
-        details: [
-          {
-            code: EJournalIssueCode.PeriodNotOpen,
-            field: 'postingDate',
-            params: { period: '2027-01' },
-          },
-        ],
+        details: [{ code, severity: 'ERROR', field: 'postingDate', params }],
       });
-      expect(await app.prisma.journalEntry.count({ where: { reversesEntryId: entry.id } })).toBe(0);
+
+      expect(await refusalOf('2027-01-11')).toMatchObject(
+        at(EJournalBlockerCode.ReversalDateBeforeOriginal, { originalDate: '2027-01-12' }),
+      );
+      expect(await refusalOf('2028-01-10')).toMatchObject(
+        at(EJournalBlockerCode.ReversalDateOtherFiscalYear, { fiscalYear: 2027 }),
+      );
+      await lockPeriods([books.january.id]);
+      expect(await refusalOf('2027-01-20')).toMatchObject(
+        at(EJournalIssueCode.PeriodNotOpen, { period: '2027-01' }),
+      );
+      expect(await app.prisma.journalEntry.count()).toBe(1);
+    });
+
+    it('goes to any open period once the statements of its year are issued (1f)', async () => {
+      const entry = await postEntry(consultingLines(books));
+      await openNextYear();
+      await issueStatements();
+      await lockPeriods([books.january.id, books.february.id]);
+      const basis = await storeEvidence(app, books.company.id, corrector.userId);
+
+      const check = amendCheckSchema.parse((await g3.check(entry.id)).data);
+      const reply = await g3.reverse(
+        entry.id,
+        reversalOf(entry, basis.id, { postingDate: '2028-01-10' }),
+      );
+
+      expect(check.reverse).toEqual({ allowed: true, blockers: [] });
+      expect(check.reversalPostingDateRange).toEqual({ from: '2028-01-01', to: '2028-01-31' });
+      expect(reply.status).toBe(201);
+      expect(reversedSchema.parse(reply.data).entry).toMatchObject({
+        status: EJournalEntryStatus.Posted,
+        postingDate: '2028-01-10',
+        entryNumber: 'BT-2028-00001',
+      });
+    });
+  });
+
+  describe('an entry someone changed since the page read it (UC 4.5 4b)', () => {
+    it('names who and when, before anything else that would refuse', async () => {
+      const entry = await postEntry(consultingLines(books));
+      const other = await registerClerk(app, books.company, CompanyRole.ACCOUNTANT, [AmendPosted]);
+      const cancelled = await app.api.post(`/journal-entries/${entry.id}/cancel`, {
+        token: other.token,
+        companyId: other.companyId,
+        body: { version: entry.version, reason: 'Nhập trùng' },
+      });
+      expect(cancelled.status).toBe(200);
+      const { updatedAt, updatedBy } = await app.prisma.journalEntry.findUniqueOrThrow({
+        where: { id: entry.id },
+        select: { updatedAt: true, updatedBy: { select: { id: true, name: true } } },
+      });
+      expect(updatedBy.id).toBe(other.userId);
+
+      const replies = [
+        await g3.check(entry.id, entry.version),
+        await g3.amend(entry.id, {
+          version: entry.version,
+          reason: '',
+          entry: amendedOf(entry, consultingLines(books)),
+        }),
+        await g3.cancel(entry.id, { version: entry.version, reason: '' }),
+        await g3.reverse(entry.id, reversalOf(entry, '', { reversalBasis: '', basisFileIds: [] })),
+      ];
+
+      replies.forEach((reply) => {
+        expect(reply.status).toBe(409);
+        expect(mentionsSchema.parse(reply.body)).toMatchObject({
+          code: EApiErrorCode.JournalEntryChanged,
+          mentions: [
+            'BT-2027-00001',
+            updatedBy.name,
+            CompanyRole.ACCOUNTANT,
+            updatedAt.toISOString(),
+          ],
+        });
+      });
+    });
+
+    it('is asked of 3.1 only with the version the page read', async () => {
+      const entry = await postEntry(consultingLines(books));
+      const amended = await g3.amend(entry.id, {
+        version: entry.version,
+        reason: 'Sửa diễn giải',
+        entry: amendedOf(entry, consultingLines(books), { description: 'Đổi' }),
+      });
+      const { version } = amendedSchema.parse(amended.data).entry;
+
+      const stale = await g3.check(entry.id, entry.version);
+
+      expect(stale.status).toBe(409);
+      expect(mentionsSchema.parse(stale.body)).toMatchObject(await changedByCorrector(entry.id));
+      expect((await g3.check(entry.id, version)).status).toBe(200);
+      expect((await g3.check(entry.id)).status).toBe(200);
     });
   });
 

@@ -8,11 +8,12 @@ import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { IAuditContext } from '../../common/interfaces/audit-context.interface';
 import { IAuthUser } from '../../common/interfaces/auth-user.interface';
-import { calendarDateOf } from '../../common/rules/calendar';
+import { fromDateColumn } from '../../database/date-column';
 import { PrismaService } from '../../database/prisma.service';
 import { workingCompanyOf } from '../accounts/account-reads.service';
 import { JournalAccessService, seesPayroll } from './journal-access.service';
-import { IAmendFacts, IReversalYear, composeAmendCheck } from './journal-amend.rules';
+import { IAmendFacts, IReversalPeriods, composeAmendCheck } from './journal-amend.rules';
+import { JournalEntryChangesService } from './journal-entry-changes.service';
 import { journalEntryErrors } from './journal-entry.errors';
 import { maskEntryDescription } from './journal-payroll.rules';
 import { IPostingPeriod, LedgerCatalogService } from './ledger-catalog.service';
@@ -24,6 +25,7 @@ export interface IAmendTarget {
   id: string;
   status: EJournalEntryStatus;
   kind: EJournalEntryKind;
+  postingDate: Date;
   periodId: string;
   fiscalYearId: string;
   sourceDocumentId: string | null;
@@ -33,6 +35,7 @@ export const AMEND_TARGET_SELECT = {
   id: true,
   status: true,
   kind: true,
+  postingDate: true,
   periodId: true,
   fiscalYearId: true,
   sourceDocumentId: true,
@@ -48,12 +51,17 @@ export class JournalAmendCheckService {
     private readonly prisma: PrismaService,
     private readonly access: JournalAccessService,
     private readonly catalog: LedgerCatalogService,
+    private readonly changes: JournalEntryChangesService,
   ) {}
 
-  /** Route 3.1 (chốt 6a A3): for whoever may amend or reverse; nothing is locked. */
+  /**
+   * Route 3.1 (chốt 6a A3): for whoever may amend or reverse; nothing is locked. Asked with the
+   * version the page read, an entry changed since is told as such before any blocker (UC 4.5 4b).
+   */
   async check(
     user: IAuthUser,
     id: string,
+    version: number | undefined,
     audit: IAuditContext,
     path: string,
   ): Promise<IJournalAmendCheck> {
@@ -67,10 +75,20 @@ export class JournalAmendCheckService {
     );
     const entry = await this.prisma.journalEntry.findFirst({
       where: { id, companyId },
-      select: { ...AMEND_TARGET_SELECT, entryNumber: true, origin: true, description: true },
+      select: {
+        ...AMEND_TARGET_SELECT,
+        companyId: true,
+        version: true,
+        entryNumber: true,
+        origin: true,
+        description: true,
+      },
     });
     if (entry === null) {
       throw journalEntryErrors.notFound();
+    }
+    if (version !== undefined) {
+      await this.changes.assertUnchanged(this.prisma, entry, version, user.id);
     }
     const facts = await this.readFacts(this.prisma, companyId, entry, null);
     // The description of a payroll entry is pay: hidden from who may not see it (QT-59 d).
@@ -104,34 +122,25 @@ export class JournalAmendCheckService {
       kind: entry.kind,
       hasSourceDocument: entry.sourceDocumentId !== null,
       period,
+      postingDate: fromDateColumn(entry.postingDate),
       pendingReversalId: pendingReversal?.id ?? null,
       yearPeriods,
-      reversalYear: await this.findReversalYear(db, companyId, period.fiscalYear, yearPeriods),
+      reversalPeriods: await this.readReversalPeriods(db, companyId, period, yearPeriods),
     };
   }
 
   /**
    * QT-24.1: a reversal goes to the year of its original while the financial statements of that
-   * year are not issued, else to the year it is found in, today's (M-11). `id` is `null` when the
-   * company has no fiscal year holding today.
+   * year are not issued, else to any open period of the company (UC 4.5 1f).
    */
-  async findReversalYear(
+  private async readReversalPeriods(
     db: TTx,
     companyId: string,
-    original: Pick<IPostingPeriod['fiscalYear'], 'id' | 'year' | 'statementsIssuedOn'>,
-    originalPeriods?: readonly IPostingPeriod[],
-  ): Promise<IReversalYear> {
-    if (original.statementsIssuedOn === null) {
-      const periods =
-        originalPeriods ?? (await this.catalog.readYearPeriods(db, companyId, original.id));
-      return { id: original.id, year: original.year, periods };
-    }
-    const today = calendarDateOf(new Date());
-    const { period } = await this.catalog.findPeriodByDate(db, companyId, today);
-    if (period === null) {
-      return { id: null, year: Number(today.slice(0, 4)), periods: [] };
-    }
-    const { id, year } = period.fiscalYear;
-    return { id, year, periods: await this.catalog.readYearPeriods(db, companyId, id) };
+    { fiscalYear }: IPostingPeriod,
+    yearPeriods: readonly IPostingPeriod[],
+  ): Promise<IReversalPeriods> {
+    return fiscalYear.statementsIssuedOn === null
+      ? { fiscalYear, periods: yearPeriods }
+      : { fiscalYear: null, periods: await this.catalog.readCompanyPeriods(db, companyId) };
   }
 }

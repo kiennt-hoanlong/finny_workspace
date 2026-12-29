@@ -3,7 +3,6 @@ import {
   EAccountPostingBlock,
   EExchangeRateType,
   EJournalEntryOrigin,
-  EJournalEntryStatus,
   EJournalIssueCode,
   EJournalIssueSeverity,
   EJournalLineDimension,
@@ -83,7 +82,6 @@ describe('the level "Chặn" of an account, by where the entry comes from (QT-68
 });
 
 describe('a reversal: the lines of its original, turned around (UC 4.5, reversal step 2)', () => {
-  const reversalOf = { status: EJournalEntryStatus.Posted, entryNumber: 'BT-2026-00001' };
   const { voucherType } = issueCheck();
   const facts: Partial<IJournalIssueCheck> = {
     ...withLines(
@@ -104,7 +102,7 @@ describe('a reversal: the lines of its original, turned around (UC 4.5, reversal
   };
 
   it('is posted whatever went out of use, was blocked or is asked for since', () => {
-    expect(findPostingIssues(issueCheck({ ...facts, reversalOf }))).toEqual([]);
+    expect(findPostingIssues(issueCheck({ ...facts, isReversal: true }))).toEqual([]);
   });
 
   it('refuses any other entry for the same', () => {
@@ -132,7 +130,7 @@ describe('a reversal: the lines of its original, turned around (UC 4.5, reversal
       issue: null,
     };
 
-    expect(findPostingIssues(issueCheck({ ...facts, reversalOf, period }))).toEqual([
+    expect(findPostingIssues(issueCheck({ ...facts, isReversal: true, period }))).toEqual([
       {
         code: C.PeriodNotOpen,
         severity: ERROR,

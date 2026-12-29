@@ -9,7 +9,7 @@ import {
   IJournalIssue,
 } from '@finny/shared';
 import { findCurrencyIssues } from './journal-issue.currency.rules';
-import { findEntryIssues, IReversalOriginal } from './journal-issue.entry.rules';
+import { findEntryIssues } from './journal-issue.entry.rules';
 import { findLineIssues, sideOfLine } from './journal-issue.line.rules';
 import { TLineReferenceValues } from './journal-issue.reference.rules';
 import { composeContraAccountText, IContraLine } from './journal-pairs.rules';
@@ -54,11 +54,8 @@ export interface IJournalIssueCheck {
    */
   entry: TIssueEntry;
   origin: EJournalEntryOrigin;
-  /**
-   * The original of a reversal, when its lines are the ones the system copied: they are then not
-   * checked. `null` for any other entry, and for a reversal whose lines someone types.
-   */
-  reversalOf: IReversalOriginal | null;
+  /** A reversal whose lines are the ones the system copied: they are not checked. */
+  isReversal: boolean;
   period: TPeriodLookup;
   /** `companies.firstPeriodStart`, quoted by `PERIOD_BEFORE_FIRST`. */
   firstPeriodStart: string | null;
@@ -167,8 +164,8 @@ const findIssuesOfLine = (
 };
 
 const collectIssues = (check: IJournalIssueCheck): IJournalIssue[] => {
-  const { entry, accounts, reversalOf } = check;
-  if (reversalOf !== null) {
+  const { entry, accounts, isReversal } = check;
+  if (isReversal) {
     // The lines of the original turned around, whatever went out of use or was blocked since: the
     // catalogues are not asked again (UC 4.5, reversal step 2).
     return findEntryIssues(check);

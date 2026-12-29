@@ -112,11 +112,10 @@ export interface ICreateJournalEntryInput extends IJournalEntryInput {
 
 /**
  * `PUT /journal-entries/:id`. The whole entry is sent: a saved line that is not in the list is
- * deleted. Of a reversal, only the posting date, the basis and the files change.
+ * deleted.
  */
 export interface IUpdateJournalEntryInput extends IJournalEntryInput {
   version: number;
-  reversalBasis?: string;
   post?: boolean;
 }
 

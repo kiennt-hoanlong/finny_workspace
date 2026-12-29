@@ -4,6 +4,7 @@ import {
   IAttachJournalFilesInput,
   ICancelJournalEntryInput,
   IDetachJournalFileInput,
+  IJournalAmendCheckQuery,
   IReverseJournalEntryInput,
   IUpdateJournalAttachmentInput,
   JOURNAL_AMEND_REASON_MAX_LENGTH,
@@ -29,7 +30,11 @@ import {
   ValidateIf,
   ValidateNested,
 } from 'class-validator';
-import { NullableTextField, RequiredTextField } from '../../../common/dto/form-fields';
+import {
+  NullableTextField,
+  RequiredTextField,
+  ServiceCheckedTextField,
+} from '../../../common/dto/form-fields';
 import { trimText, trimTextOrNull } from '../../../common/dto/transforms';
 import {
   DayField,
@@ -44,6 +49,16 @@ const FILE_CATEGORY_MAX_LENGTH = 40;
 /** The version of the record as the screen read it. */
 export const VersionField = (): PropertyDecorator =>
   applyDecorators(ApiProperty({ type: Number, minimum: 0 }), IsInt(), Min(0));
+
+/** Route 3.1. */
+export class JournalAmendCheckQueryDto implements IJournalAmendCheckQuery {
+  @ApiProperty({ type: Number, minimum: 0, required: false })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(0)
+  version?: number;
+}
 
 /** Chốt 6a A5: the form of a draft without the document type, its numbering and its number. */
 export class AmendedJournalEntryDto
@@ -85,7 +100,7 @@ export class ReverseJournalEntryDto implements IReverseJournalEntryInput {
   @DayField('The posting date of the reversal')
   postingDate!: string;
 
-  @RequiredTextField(JOURNAL_REVERSAL_BASIS_MAX_LENGTH)
+  @ServiceCheckedTextField(JOURNAL_REVERSAL_BASIS_MAX_LENGTH)
   reversalBasis!: string;
 
   @ApiProperty({ type: String, format: 'uuid', isArray: true, maxItems: FILES_PER_REQUEST_MAX })

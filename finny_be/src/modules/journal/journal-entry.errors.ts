@@ -19,6 +19,24 @@ export const journalEntryErrors = {
       'The entry was saved by someone else since it was read',
     ),
 
+  /** UC 4.5 4b (MSG-CHUNG-02). `mentions`: the entry number, who, their role or '', when. */
+  changed: (mentions: string[]): AppException =>
+    new AppException(
+      HttpStatus.CONFLICT,
+      EApiErrorCode.JournalEntryChanged,
+      'Someone else changed the entry since it was read',
+      { mentions },
+    ),
+
+  /** UC 4.5 4b (MSG-CHUNG-03): the caller did, in another tab. `mentions`: the number, when. */
+  changedByYou: (mentions: string[]): AppException =>
+    new AppException(
+      HttpStatus.CONFLICT,
+      EApiErrorCode.JournalEntryChangedByYou,
+      'The caller changed the entry elsewhere since it was read',
+      { mentions },
+    ),
+
   /** UC 4.4 exception 8b: "Bút toán đã được ghi sổ với số BT-…". */
   notDraft: (status: string, entryNumber: string | null): AppException =>
     new AppException(
@@ -96,15 +114,6 @@ export const journalEntryErrors = {
       'The amendment changes nothing',
     ),
 
-  /** QT-21 f, g: one reversal per original, a draft one included. `mentions[0]`: its id. */
-  reversalExists: (reversalId: string): AppException =>
-    new AppException(
-      HttpStatus.CONFLICT,
-      EApiErrorCode.JournalEntryReversalExists,
-      'The entry already has a reversal',
-      { mentions: [reversalId] },
-    ),
-
   /** QT-11 f: a file of a numbered entry comes and goes only in an open period. `YYYY-MM`. */
   attachmentPeriodLocked: (month: string): AppException =>
     new AppException(
@@ -135,6 +144,17 @@ export const journalEntryErrors = {
       HttpStatus.CONFLICT,
       EApiErrorCode.LedgerBusy,
       'Another write to these entries is taking too long; nothing was saved',
+    ),
+
+  /**
+   * A reversal left as a draft before v0.4.0, when it was made first and posted next. No page asks
+   * for it any more: such a draft is deleted, and its original reversed again.
+   */
+  reversalDraft: (): AppException =>
+    new AppException(
+      HttpStatus.BAD_REQUEST,
+      EApiErrorCode.ValidationFailed,
+      'The draft of a reversal can only be deleted: reverse the original entry again',
     ),
 
   /** A body that names what the entry cannot hold, for the reason given. */
