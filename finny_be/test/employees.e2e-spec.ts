@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import {
   EApiErrorCode,
   EAuditAction,
@@ -7,8 +8,9 @@ import {
   EPermissionAction,
 } from '@finny/shared';
 import { CompanyRole, EmployeeStatus, UserStatus } from '@prisma/client';
+import { EmployeeAccessService } from '../src/modules/employees/employee-access.service';
 import { ResignationJobService } from '../src/modules/scheduler/resignation-job.service';
-import { allow, IGroup, openSession, setUpGroup, SETUP_SAMPLE } from './support/actors';
+import { allow, IGroup, ISession, openSession, setUpGroup, SETUP_SAMPLE } from './support/actors';
 import { ITestApp, startApp } from './support/app';
 import { resetDatabase } from './support/database';
 import { UNREAL_DAYS } from './support/days';
@@ -459,6 +461,67 @@ describe('Employee records (e2e)', () => {
     ]);
     // Exactly one side won: the record is gone or the link to it is written, never both or neither.
     expect(deleted === 0).not.toBe(linked === 1);
+  });
+
+  it('names who deleted a record meanwhile, on every write to it (R82, MSG-CHUNG-10)', async () => {
+    const { id, updatedAt } = (await createAs()).data as { id: string; updatedAt: string };
+    const hr = await hrAtMindra();
+    const send = { token: hr.token, companyId: hr.companyId };
+    const gone = `/employees/${id}?acknowledged=EMPLOYEE_DELETE_IRREVERSIBLE`;
+    expect((await app.api.delete(gone, send)).status).toBe(204);
+
+    const date = { date: '2027-01-20', acknowledged: [] };
+    const back = { date: '2027-02-01', isResignationMistaken: false, citizenId: null };
+    const writes = () => [
+      app.api.patch(`/employees/${id}`, {
+        ...send,
+        body: { ...newRecord(), code: undefined, updatedAt },
+      }),
+      app.api.post(`/employees/${id}/resignation`, { ...send, body: date }),
+      app.api.delete(`/employees/${id}/resignation`, send),
+      app.api.post(`/employees/${id}/rehire`, { ...send, body: back }),
+      app.api.delete(`/employees/${id}/rehire`, send),
+      app.api.delete(gone, send),
+    ];
+    const expectNamed = async (): Promise<void> => {
+      for (const reply of await Promise.all(writes())) {
+        expect(reply.status).toBe(409);
+        expect(reply.body).toMatchObject({
+          code: EApiErrorCode.EmployeeRemoved,
+          mentions: ['NV020', 'Trưởng bộ phận nhân sự', 'HR', expect.any(String)],
+        });
+      }
+    };
+    await expectNamed();
+    // Deleted between the first look and the transaction, which says the same.
+    const look = jest.spyOn(app.get(EmployeeAccessService), 'assertWritable').mockResolvedValue();
+    try {
+      await expectNamed();
+      expect(look).toHaveBeenCalledTimes(6);
+    } finally {
+      look.mockRestore();
+    }
+    expect((await app.api.get(`/employees/${id}`, send)).status).toBe(404);
+  });
+
+  it('finds nothing for a record of another company, there or deleted, or that never was (R83)', async () => {
+    const { id } = (await createAs()).data as { id: string };
+    const atMindra = await hrAtMindra();
+    const atHoanLong = await openSession(app, SETUP_SAMPLE.people.hrHead.email, {
+      companyId: group.hoanLong.id,
+    });
+    const removeAs = async ({ token, companyId }: ISession, record: string): Promise<number> =>
+      (
+        await app.api.delete(`/employees/${record}?acknowledged=EMPLOYEE_DELETE_IRREVERSIBLE`, {
+          token,
+          companyId,
+        })
+      ).status;
+
+    expect(await removeAs(atHoanLong, id)).toBe(404);
+    expect(await removeAs(atMindra, id)).toBe(204);
+    expect(await removeAs(atHoanLong, id)).toBe(404);
+    expect(await removeAs(atMindra, randomUUID())).toBe(404);
   });
 
   it('takes no payroll account on a new record, and starts no request (H69, R67)', async () => {

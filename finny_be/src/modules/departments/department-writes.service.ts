@@ -3,7 +3,7 @@ import {
   EAuditAction,
   EDepartmentStatus,
   IApiFieldError,
-  IDepartment,
+  IDepartmentSaved,
 } from '@finny/shared';
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
@@ -21,10 +21,10 @@ import { DepartmentNoticesService } from './department-notices.service';
 import {
   composeDepartmentEntry,
   composeWriter,
-  findCurrentDepartment,
   IDepartmentValues,
   IWriter,
 } from './department-store';
+import { DepartmentVersionsService } from './department-versions.service';
 import {
   departmentRefusal,
   isDepartmentCodeTaken,
@@ -32,9 +32,15 @@ import {
   isHrFlagTaken,
 } from './department.errors';
 import { checkDepartmentFields, checkHeadCandidate, checkInactiveLocks } from './department.rules';
-import { DEPARTMENT_SELECT, toDepartment } from './department.view';
+import { DEPARTMENT_SELECT, TDepartmentRow, toDepartment } from './department.view';
 import { CreateDepartmentDto } from './dto/create-department.dto';
 import { UpdateDepartmentDto } from './dto/update-department.dto';
+
+/** `roleNoticeIds`: what the administrators were told about the new head (3e). */
+const toSaved = (row: TDepartmentRow, roleNoticeIds: string[]): IDepartmentSaved => ({
+  ...toDepartment(row),
+  isHeadWithoutRoleReported: roleNoticeIds.length > 0,
+});
 
 /**
  * Adding and editing departments of the working company (FIN-01 UC 4.7, steps 2 to 4, sequence
@@ -47,6 +53,7 @@ export class DepartmentWritesService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly users: UsersService,
+    private readonly versions: DepartmentVersionsService,
     private readonly notifications: NotificationsService,
     private readonly notices: DepartmentNoticesService,
     private readonly auditLog: AuditLogService,
@@ -57,7 +64,7 @@ export class DepartmentWritesService {
     user: IAuthUser,
     dto: CreateDepartmentDto,
     audit: IAuditContext,
-  ): Promise<IDepartment> {
+  ): Promise<IDepartmentSaved> {
     const writer = composeWriter(user, (await this.users.findOne(user.id)).name, audit);
     return this.save(writer.companyId, dto.code, () =>
       this.prisma.serializable(async (tx) => {
@@ -88,12 +95,15 @@ export class DepartmentWritesService {
           },
           select: DEPARTMENT_SELECT,
         });
+        const headChange = {
+          departmentName: created.name,
+          fromUserId: null,
+          toUserId: head.userId,
+        };
+        const roleNoticeIds = await this.notices.recordHeadWithoutRole(tx, writer, headChange);
         const noticeIds = [
-          ...(await this.notices.recordHeadChange(tx, writer, {
-            departmentName: created.name,
-            fromUserId: null,
-            toUserId: head.userId,
-          })),
+          ...roleNoticeIds,
+          ...(await this.notices.recordHeadChange(tx, writer, headChange)),
           ...(await this.notices.recordHrFlagChange(tx, writer, {
             departmentName: created.name,
             headUserId: head.userId,
@@ -115,7 +125,7 @@ export class DepartmentWritesService {
             },
           }),
         );
-        return { department: toDepartment(created), noticeIds };
+        return { department: toSaved(created, roleNoticeIds), noticeIds };
       }),
     );
   }
@@ -130,11 +140,11 @@ export class DepartmentWritesService {
     id: string,
     dto: UpdateDepartmentDto,
     audit: IAuditContext,
-  ): Promise<IDepartment> {
+  ): Promise<IDepartmentSaved> {
     const writer = composeWriter(user, (await this.users.findOne(user.id)).name, audit);
     return this.save(writer.companyId, null, () =>
       this.prisma.serializable(async (tx) => {
-        const current = await findCurrentDepartment(tx, writer.companyId, id);
+        const current = await this.versions.findCurrent(tx, writer.companyId, id, audit);
         if (current.updatedAt.getTime() !== new Date(dto.updatedAt).getTime()) {
           throw departmentRefusal.changed();
         }
@@ -164,7 +174,7 @@ export class DepartmentWritesService {
           throw fieldsRejected(errors);
         }
         if (!changed.name && !changed.parentId && !changed.head && !changed.hrFlag) {
-          return { department: toDepartment(current), noticeIds: [] };
+          return { department: toSaved(current, []), noticeIds: [] };
         }
         const { count } = await tx.department.updateMany({
           where: { id, updatedAt: current.updatedAt },
@@ -178,14 +188,15 @@ export class DepartmentWritesService {
         if (count === 0) {
           throw departmentRefusal.changed();
         }
+        const headChange = {
+          departmentName: dto.name,
+          fromUserId: current.headUserId,
+          toUserId: head.userId,
+        };
+        const roleNoticeIds = await this.notices.recordHeadWithoutRole(tx, writer, headChange);
         const noticeIds = [
-          ...(changed.head
-            ? await this.notices.recordHeadChange(tx, writer, {
-                departmentName: dto.name,
-                fromUserId: current.headUserId,
-                toUserId: head.userId,
-              })
-            : []),
+          ...roleNoticeIds,
+          ...(await this.notices.recordHeadChange(tx, writer, headChange)),
           ...(await this.notices.recordHrFlagChange(tx, writer, {
             departmentName: dto.name,
             headUserId: head.userId,
@@ -214,7 +225,7 @@ export class DepartmentWritesService {
           where: { id },
           select: DEPARTMENT_SELECT,
         });
-        return { department: toDepartment(saved), noticeIds };
+        return { department: toSaved(saved, roleNoticeIds), noticeIds };
       }),
     );
   }
@@ -223,8 +234,8 @@ export class DepartmentWritesService {
   private async save(
     companyId: string,
     code: string | null,
-    work: () => Promise<{ department: IDepartment; noticeIds: string[] }>,
-  ): Promise<IDepartment> {
+    work: () => Promise<{ department: IDepartmentSaved; noticeIds: string[] }>,
+  ): Promise<IDepartmentSaved> {
     try {
       const { department, noticeIds } = await work();
       this.notifications.dispatchAll(noticeIds);

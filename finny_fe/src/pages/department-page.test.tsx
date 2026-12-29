@@ -36,7 +36,7 @@ const ROW_BUTTONS = ['Lịch sử thay đổi', 'Sửa', 'Ngừng dùng', 'Xóa'
 const SUBTITLE =
   'Cây phòng ban của Mindra. Sửa, Ngừng dùng, Dùng lại, Xóa, Lịch sử thay đổi áp dụng cho dòng đang chọn.';
 const NOTE_3E =
-  'Người này chưa giữ vai trò Quản lý ở pháp nhân này nên phiếu của phòng ban sẽ do Tổng giám đốc duyệt. Hãy báo quản trị viên nếu cần gán vai trò';
+  'Người này chưa giữ vai trò Quản lý ở pháp nhân này nên phiếu của phòng ban sẽ do Tổng giám đốc duyệt';
 
 /**
  * The whole app at `route`, for the head of HR working at Mindra. The search params adapter reads

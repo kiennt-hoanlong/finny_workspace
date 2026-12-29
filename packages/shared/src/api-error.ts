@@ -133,6 +133,8 @@ export const EApiErrorCode = {
   CompanyHasNoActiveAdministrator: 'COMPANY_HAS_NO_ACTIVE_ADMINISTRATOR',
   /** Someone else changed the department after the page was loaded, its status included. */
   DepartmentChanged: 'DEPARTMENT_CHANGED',
+  /** Deleted since the page read it. `mentions`: its code, who deleted it, their role, when. */
+  DepartmentRemoved: 'DEPARTMENT_REMOVED',
   /** It still has an active child department (5a). */
   DepartmentHasActiveChildren: 'DEPARTMENT_HAS_ACTIVE_CHILDREN',
   /**
@@ -277,6 +279,8 @@ export const EApiErrorCode = {
 
   /** Someone else changed the record after the page was loaded. */
   EmployeeChanged: 'EMPLOYEE_CHANGED',
+  /** Deleted since the page read it. `mentions`: its code, who deleted it, their role, when. */
+  EmployeeRemoved: 'EMPLOYEE_REMOVED',
   /** The action does not fit the record's state now (N1b, N4a, L1b, L3a). */
   EmployeeStateChanged: 'EMPLOYEE_STATE_CHANGED',
   // Warnings that do not block: sent again with the code in `acknowledged` (`EEmployeeWarning`).

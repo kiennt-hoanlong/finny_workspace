@@ -13,6 +13,8 @@ Coverage của phần rà soát 28/12/2026:
 | --- | --- | --- | --- |
 | Rà soát 28/12/2026 | Ô lọc Đến ngày của lịch sử thay đổi gõ ngày không có thật; phần chung ở FIN-02 US-02 | 2/2 màn | E31 |
 | Đồng thời | Hai người cùng sửa một pháp nhân, một phòng ban | 2/2 biểu mẫu | E32, E33 |
+| Đồng thời | Phòng ban vừa bị người khác xóa: mở hộp Sửa, Lưu, hỏi Ngừng dùng, Ngừng dùng, Dùng lại, Xóa; của pháp nhân khác hoặc chưa từng có; người chỉ có quyền Xem | 8/8 | R72, R73 |
+| Phân vùng | Trưởng phòng chưa giữ vai trò Quản lý (3e): thêm, sửa, giữ nguyên, đổi sang người có vai trò, bỏ; quản trị viên: có, không có, chính là trưởng phòng | 8/8 | H25, H74, E84 |
 
 Coverage của 19 bug QC ngày 29/12/2026 (TASK-1436 đến TASK-1454: H41 đến H43, H60 đến H69, E40 đến E46, E60 đến E82, R50 đến R54, R60 đến R71). Nguồn: finny-tai-lieu-ba/docs/r0-fin-01.md@d195d9e0, UC 4.6, UC 4.7, Bảng 3.8.
 
@@ -172,7 +174,7 @@ Coverage 30 nhóm, phần Phòng ban:
 | H22 | 15 opt trưởng phòng | NS thêm phòng ban, chọn trưởng phòng là người đang giữ vai trò Quản lý ở Mindra | Lưu được; GĐ nhận thông báo "đặt trưởng phòng"; người được đặt không nhận | PASS |
 | H23 | 15 Sửa, bước 4 | NS sửa tên và phòng ban cha của một phòng ban, giữ nguyên trưởng phòng | Mã phòng ban chỉ xem; lưu được; có dòng nhật ký trước và sau; không có thông báo kiểm soát | PASS |
 | H24 | QT-17 e | NS đổi trưởng phòng của Bộ phận QC sang người khác; rồi bỏ trống ô Trưởng phòng | Lần đầu GĐ nhận tin "đổi"; lần sau GĐ nhận tin "bỏ trưởng phòng"; mỗi lần Lưu một tin | PASS |
-| H25 | 3e, QT-26.1c | NS mở hộp Sửa, chọn trưởng phòng là người chưa giữ vai trò Quản lý ở Mindra, Lưu | Lưu ý 3e hiện trong hộp thoại ngay khi chọn, như Figma; vẫn lưu được | PASS |
+| H25 | 3e, QT-26.1c | NS mở hộp Sửa, chọn trưởng phòng là người chưa giữ vai trò Quản lý ở Mindra, Lưu | Lưu ý 3e hiện trong hộp thoại ngay khi chọn, như Figma; vẫn lưu được. Trong hộp chưa nói "Hệ thống đã báo quản trị viên", câu đó hiện sau khi lưu (H74) | PASS |
 | H26 | 15 bước 5, QT-20 d | NS chọn một phòng ban lá, bấm Ngừng dùng; mở hộp Thêm xem ô Phòng ban cha; rồi gọi API dùng lại (nút Dùng lại: chờ design) | Cây hiện Ngừng dùng rồi Đang dùng; khi đang Ngừng dùng thì không có trong danh sách chọn phòng ban cha; mỗi lần có dòng nhật ký (câu báo: B2) | PASS |
 | H27 | 15 bước 6 | NS chọn một phòng ban chưa có hồ sơ và chưa có phòng ban con, bấm Xóa, xác nhận | Hộp hỏi như Figma; xóa xong mất khỏi cây; có dòng nhật ký (câu báo: B2) | PASS |
 | H28 | 15 bước 7, QT-34 e | KTT (chỉ có ô Xem ở hàng FIN-01-HR) chọn Bộ phận QC, bấm Lịch sử thay đổi | Hộp thoại như Figma: thời điểm, người thao tác, việc, trước, sau, mới nhất ở trên, có lần đổi trưởng phòng; API nhận thêm khoảng ngày (ô lọc: chờ design) | PASS |
@@ -322,8 +324,20 @@ Coverage 30 nhóm, phần Phòng ban:
 | R69 | 3a | TASK-1453. Chỉ một ô trống hoặc chỉ có dấu cách. Kiểm: test frontend (`departments-page.test.tsx`) | Một câu dưới đúng ô đó | PASS |
 | R70 | 3b, MSG-CHUNG-24 | TASK-1454. Thêm phòng ban mã QC đã có. Kiểm: e2e (R25), test frontend (`departments-page.test.tsx`) | "Mã phòng ban QC đã có ở Mindra. Hãy nhập mã phòng ban khác" | PASS |
 | R71 | Mã phòng ban | Dán "KẾ TOÁN" vào Mã phòng ban, Lưu; gửi thẳng mã đó tới máy chủ. Kiểm: e2e (`departments.e2e-spec.ts`), test frontend (`departments-page.test.tsx`) | Ô đánh dấu đỏ, "Mã phòng ban chỉ gồm chữ không dấu, chữ số và các dấu - _ . Hãy nhập lại"; không lưu, máy chủ cũng từ chối | PASS |
+| R72 | MSG-CHUNG-10, mục 6 dòng 7 | Người khác xóa phòng ban KT9 sau khi mình mở màn hình; mình bấm "Sửa" (lần đầu, và lần sau khi hộp đã từng mở), bấm Lưu ở hộp "Sửa" đã mở, Ngừng dùng (lúc hỏi và lúc xác nhận), Dùng lại, Xóa. Làm lại khi người xóa không còn vai trò tại pháp nhân (phần này chỉ kiểm ở test frontend). Kiểm: e2e (`departments.e2e-spec.ts`), test frontend (`departments-page.test.tsx`) | Không lưu gì; "Phòng ban KT9 đã được <họ tên>, <vai trò>, xóa lúc <hh:mm dd/mm/yyyy>. Hãy tải lại trang", không có vai trò thì bỏ phần vai trò; hộp Sửa giữ nguyên chữ đã gõ | PASS |
+| R73 | MSG-CHUNG-10, phân quyền | Gửi thẳng yêu cầu trên phòng ban đã xóa của pháp nhân khác, và trên mã định danh chưa từng có; người chỉ có quyền Xem đọc phòng ban đã xóa. Kiểm: e2e (`departments.e2e-spec.ts`) | Không tìm thấy; không lộ là phòng ban từng tồn tại | PASS |
+| H74 | 4.7 3e, Bảng 3.3c, QT-26.1c | TASK-1455. Thêm phòng ban, rồi sửa phòng ban, chọn trưởng phòng chưa giữ vai trò Quản lý ở Mindra, Lưu. Sau đó lưu lại chỉ đổi tên; đổi sang người giữ vai trò Quản lý; bỏ trưởng phòng. Kiểm: e2e (`departments.e2e-spec.ts`), test mẫu tin, test frontend (`departments-page.test.tsx`) | Hai lần đầu: câu "Đã lưu phòng ban …" kèm "Người này chưa giữ vai trò Quản lý ở pháp nhân này nên phiếu của phòng ban sẽ do Tổng giám đốc duyệt. Hệ thống đã báo quản trị viên"; người giữ vai trò Quản trị của Mindra nhận đúng câu Bảng 3.3c, qua email cho tới khi nối Lark. Ba lần sau: chỉ "Đã lưu phòng ban …", không tin nào | PASS |
+| E84 | 4.7 3e, Bảng 3.3c | TASK-1455. Mindra không có quản trị viên đang hoạt động; đặt trưởng phòng chưa giữ vai trò Quản lý. Làm lại khi quản trị viên duy nhất chính là trưởng phòng đó. Kiểm: e2e (`departments.e2e-spec.ts`) | Lần đầu: vẫn lưu, không tin nào, màn hình không nói đã báo quản trị viên. Lần hai: người đó nhận tin, vì Bảng 3.3c không nêu ngoại lệ | PASS |
 
 ## Ảnh chụp
+
+TASK-1455 và MSG-CHUNG-10, chạy trên ứng dụng thật (Chrome) ngày 2026-12-29, dữ liệu thử:
+
+- artifacts/H74-buoc-1-chon-truong-phong.png: H74, H25, lưu ý trong hộp Sửa khi chọn trưởng phòng chưa giữ vai trò Quản lý.
+- artifacts/H74-buoc-2-da-bao-quan-tri-vien.png: H74, sau khi lưu hiện câu có "Hệ thống đã báo quản trị viên"; tin đã gửi tới quản trị viên của Mindra.
+- artifacts/R72-buoc-1-luu-phong-ban-da-bi-xoa.png: R72, bấm Lưu khi người khác vừa xóa phòng ban; tên đang gõ còn nguyên.
+- artifacts/R72-buoc-2-bam-sua.png: R72, bấm Sửa lần nữa, câu báo hiện ngay.
+- artifacts/R72-buoc-3-bam-xoa.png: R72, bấm Xóa; dòng đã xóa không còn trong cây.
 
 TASK-1358, chạy 2026-12-25:
 
