@@ -7,6 +7,7 @@ import {
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { classifyCashFlowPart } from '../cash-flow-mappings/cash-flow-mapping.rules';
+import { oppositeDirection } from './cash-flow-line.rules';
 import {
   applyCashFlowChoices,
   groupCashFlowParts,
@@ -50,9 +51,19 @@ interface ICashFlowRow {
   data: ICashFlowRowData;
 }
 
-/** How a rebuild treats the indicators chosen by hand. */
-export interface ICashFlowRebuild {
+/** How the mapping of FIN-02 is read for an entry. */
+export interface ICashFlowMapping {
+  /** The rows made for this template win. */
   templateId: string | null;
+  /**
+   * A reversal undoes what its original reported (QT-78 f): its money is looked up the way it went
+   * there, and reported the way it goes now.
+   */
+  isReversal: boolean;
+}
+
+/** How a rebuild reads the mapping and treats the indicators chosen by hand. */
+export interface ICashFlowRebuild extends ICashFlowMapping {
   /** A draft saved: the choices the form sends, made now by the caller. */
   choices: readonly ICashFlowChoice[];
   /**
@@ -78,11 +89,6 @@ export interface ICashFlowRebuild {
 export const cashFlowGroupKey = (journalLineId: string, groupNo: number): string =>
   `${journalLineId}:${groupNo}`;
 
-const FLIPPED_DIRECTION: Readonly<Record<ECashFlowDirection, ECashFlowDirection>> = {
-  [ECashFlowDirection.In]: ECashFlowDirection.Out,
-  [ECashFlowDirection.Out]: ECashFlowDirection.In,
-};
-
 /**
  * The cash lines of an entry (QT-78, data-design 3.6): each line of 111, 112, 113 cut by its contra
  * lines, each part put under a line of B03 by the mapping of FIN-02, the parts of one indicator and
@@ -96,17 +102,17 @@ export class JournalCashFlowService {
     tx: TTx,
     companyId: string,
     lines: readonly ICashFlowSourceLine[],
-    templateId: string | null,
+    { templateId, isReversal }: ICashFlowMapping,
     choices: readonly ICashFlowChoice[],
   ): Promise<ICashFlowGroup[]> {
     const parts = splitCashFlowParts(lines);
     const table = await this.catalog.readCashFlowMappings(tx, companyId, [
       ...new Set(parts.map(({ contraAccountId }) => contraAccountId)),
     ]);
-    const classified = parts.map((part) => ({
-      ...part,
-      ...classifyCashFlowPart(part, table, templateId),
-    }));
+    const classified = parts.map((part) => {
+      const direction = isReversal ? oppositeDirection(part.direction) : part.direction;
+      return { ...part, ...classifyCashFlowPart({ ...part, direction }, table, templateId) };
+    });
     return applyCashFlowChoices(groupCashFlowParts(classified), choices);
   }
 
@@ -115,10 +121,10 @@ export class JournalCashFlowService {
     tx: TTx,
     companyId: string,
     lines: readonly ICashFlowSourceLine[],
-    templateId: string | null,
+    mapping: ICashFlowMapping,
     choices: readonly ICashFlowChoice[],
   ): Promise<ICashFlowLinePreview[]> {
-    const groups = await this.compose(tx, companyId, lines, templateId, choices);
+    const groups = await this.compose(tx, companyId, lines, mapping, choices);
     const indicators = await this.catalog.readCashFlowIndicators(
       tx,
       groups.flatMap(({ indicatorId }) => (indicatorId === null ? [] : [indicatorId])),
@@ -221,7 +227,7 @@ export class JournalCashFlowService {
         credit: line.credit.toNumber(),
         partnerId: line.partnerId,
       })),
-      options.templateId,
+      options,
       [...kept, ...options.choices],
     );
     const fallback: IEditor = {
@@ -313,7 +319,7 @@ export class JournalCashFlowService {
           {
             ...row,
             sources: sources ?? [],
-            direction: FLIPPED_DIRECTION[row.direction],
+            direction: oppositeDirection(row.direction),
             companyId,
             journalEntryId: entries.reversalId,
             journalLineId,

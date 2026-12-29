@@ -231,8 +231,9 @@ export class PartnersController {
   }
 
   /**
-   * UC 4.8 "Xóa": `409 PARTNER_IN_CONFIRMED_MERGE` for a partner of a confirmed merge,
-   * `PARTNER_MERGED` for a merged one. Its code stays taken (QT-12 d).
+   * UC 4.8 "Xóa": the first reason that keeps the partner answers 409, in the order `PARTNER_MERGED`
+   * for a merged one, `PARTNER_HAS_ENTRIES`, `PARTNER_IS_PROJECT_CUSTOMER`, then
+   * `PARTNER_IN_CONFIRMED_MERGE`. Its code stays taken (QT-12 d).
    */
   @HttpCode(HttpStatus.NO_CONTENT)
   @ApiNoContentResponse({ description: 'The partner is gone, with its accounts and aliases' })

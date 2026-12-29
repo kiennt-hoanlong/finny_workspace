@@ -3,6 +3,7 @@ import { Prisma } from '@prisma/client';
 import { fromDateColumn } from '../../database/date-column';
 import { computeEntryChecksum } from './journal-entry-checksum.rules';
 import { SAVED_ENTRY_SELECT, SAVED_LINE_SELECT } from './journal-entry-saved';
+import { partyDimensionOf } from './ledger-balance.rules';
 import { IMisaEarlierRow, IMisaPeriodEntry } from './misa-export.rules';
 import { MISA_HEADER_SELECT, MISA_STANDING_SELECT, readMisaHeader } from './misa-version-content';
 
@@ -45,8 +46,9 @@ const LINES = {
   orderBy: { lineNo: 'asc' },
   select: {
     ...SAVED_LINE_SELECT,
-    account: { select: { code: true } },
+    account: { select: { code: true, tracksPartner: true, requiresEmployee: true } },
     partner: { select: { ...PARTNER_SELECT, mergedInto: { select: PARTNER_SELECT } } },
+    employee: { select: { code: true } },
   },
 } satisfies Prisma.JournalEntry$linesArgs;
 
@@ -112,11 +114,37 @@ const readContent = (row: TExportedEntryRow) => {
   return { ...edited, checksum: computeEntryChecksum({ ...edited, ...OF_THE_ORIGINAL }, lines) };
 };
 
-/** An entry that has left draft has a number and a checksum: the database holds to it. */
+type TExportedLine = TExportedEntryRow['lines'][number];
+
+/** QT-89, FIN-03 QT-13.7: the partner a merged one went into, on MISA as here. */
+const findKeptPartner = ({ partner }: Pick<TExportedLine, 'partner'>) =>
+  partner?.mergedInto ?? partner;
+
+/**
+ * "Đối tượng": the partner or the employee of the line. One that names both goes by whom its
+ * account is kept for, as the balances by party do: an advance is owed by the person.
+ */
+const pickPartyCode = (line: Pick<TExportedLine, 'account' | 'partner' | 'employee'>) => {
+  const [partner, employee] = [findKeptPartner(line), line.employee];
+  const party =
+    partyDimensionOf(line.account) === 'EMPLOYEE' ? (employee ?? partner) : (partner ?? employee);
+  return party?.code ?? null;
+};
+
+/**
+ * An entry that has left draft has its numbers and a checksum: the database, and the edit in the
+ * MISA version, hold to it.
+ */
 export const toPeriodEntry = (row: TExportedEntryRow): IMisaPeriodEntry => {
-  const { id, status, entryNumber, entryNumberSeq, checksum, ...content } = readContent(row);
-  if (entryNumber === null || entryNumberSeq === null || checksum === null) {
-    throw new Error(`Journal entry ${id} is in the books without a number or a checksum`);
+  const { id, status, entryNumber, entryNumberSeq, checksum, documentNumber, ...content } =
+    readContent(row);
+  if (
+    entryNumber === null ||
+    entryNumberSeq === null ||
+    checksum === null ||
+    documentNumber === null
+  ) {
+    throw new Error(`Journal entry ${id} is in the books without its numbers or a checksum`);
   }
   return {
     id,
@@ -126,27 +154,25 @@ export const toPeriodEntry = (row: TExportedEntryRow): IMisaPeriodEntry => {
     checksum,
     postingDate: fromDateColumn(content.postingDate),
     documentDate: fromDateColumn(content.documentDate ?? content.postingDate),
+    documentNumber,
     description: content.description,
-    lines: content.lines.map(
-      ({ lineNo, pairNo, account, partner, foreignAmount, debit, credit, ...line }) => {
-        // QT-89, FIN-03 QT-13.7: the partner a merged one went into, on MISA as here.
-        const kept = partner?.mergedInto ?? partner;
-        return {
-          lineNo,
-          pairNo,
-          accountId: line.accountId,
-          accountCode: account.code,
-          debit: debit.toNumber(),
-          credit: credit.toNumber(),
-          partnerId: kept?.id ?? null,
-          partnerCode: kept?.code ?? null,
-          departmentId: line.departmentId,
-          expenseItemId: line.expenseItemId,
-          currencyCode: foreignAmount === null ? ACCOUNTING_CURRENCY : content.currencyCode,
-          description: line.description,
-        };
-      },
-    ),
+    currencyCode: content.currencyCode,
+    lines: content.lines.map((line) => ({
+      lineNo: line.lineNo,
+      pairNo: line.pairNo,
+      accountId: line.accountId,
+      accountCode: line.account.code,
+      debit: line.debit.toNumber(),
+      credit: line.credit.toNumber(),
+      foreignAmount: line.foreignAmount,
+      lineExchangeRate: line.lineExchangeRate,
+      partnerId: findKeptPartner(line)?.id ?? null,
+      partyCode: pickPartyCode(line),
+      departmentId: line.departmentId,
+      expenseItemId: line.expenseItemId,
+      currencyCode: line.foreignAmount === null ? ACCOUNTING_CURRENCY : content.currencyCode,
+      description: line.description,
+    })),
   };
 };
 

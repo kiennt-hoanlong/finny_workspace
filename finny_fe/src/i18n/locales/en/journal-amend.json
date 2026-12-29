@@ -24,15 +24,13 @@
     "FINANCIAL_STATEMENTS_ISSUED": "The financial statements of {{year}} have been issued. Record a correcting entry in the open year instead",
     "PENDING_REVERSAL_DRAFT": "{{entryNumber}} still has a draft reversal made earlier. Delete that draft, then reverse the entry again",
     "REVERSAL_YEAR_HAS_NO_OPEN_PERIOD": "{{year}} has no open period left. Ask the chief accountant to reopen period {{period}}",
-    "REVERSAL_DATE_BEFORE_ORIGINAL": "The posting date of the reversal cannot be before {{date}}, the posting date of the original entry. Choose another date",
     "REVERSAL_DATE_OTHER_FISCAL_YEAR": "The posting date of the reversal must be in {{year}}, whose financial statements have not been issued. Choose another date",
     "STATUS_NOT_POSTED": "The entry is no longer posted, so you cannot {{verb}}. Reload the page to see its new status",
     "KIND_NOT_NORMAL": "Reversals, closing entries and system-generated entries: you cannot {{verb}}",
     "HAS_SOURCE_DOCUMENT": "The entry comes from a source document. Correct it on that document",
     "LINE_REFERENCED": "Another module uses a line of this entry, so you cannot {{verb}}",
-    "POSTING_DATE_OTHER_FISCAL_YEAR": "The posting date must be in {{year}}. To move the entry to another year, cancel it and record a new one",
-    "DOCUMENT_DATE_OTHER_YEAR": "The document date must be in {{year}}, the year its document number was given for. To move it to another year, cancel the entry and record a new one",
-    "DOCUMENT_DATE_OTHER_MONTH": "The document date must be in {{month}}, the month its document number was given for. To move it to another month, cancel the entry and record a new one",
+    "ORIGINAL_NUMBER_TAKEN": "Document number {{documentNumber}} of the original entry {{entryNumber}} is now used by entry {{holderNumber}}, so the reversal cannot be cancelled. Cancel entry {{holderNumber}}, then cancel the reversal again",
+    "ORIGINAL_IMPORT_CANCELLED": "The original entry {{entryNumber}} belongs to the payroll import of {{period}}, which was cancelled, so the reversal cannot be cancelled. Import the payroll file of {{period}} again if it still has to be recorded",
     "unknown": "You cannot {{verb}} right now. Reload the page and try again"
   },
   "undone": {
@@ -51,6 +49,14 @@
     "failed": "The entry was not cancelled",
     "done": "Entry {{entryNumber}} cancelled"
   },
+  "reversal": {
+    "title": "Reversal",
+    "amend": "{{entryNumber}} is the reversal of {{originalNumber}}. Edit it anyway?",
+    "cancel": "{{entryNumber}} is the reversal of {{originalNumber}}. Once it is cancelled, {{originalNumber}} is Posted again. Cancel it anyway?",
+    "keep": "No",
+    "confirmAmend": "Edit anyway",
+    "confirmCancel": "Cancel anyway"
+  },
   "reason": "Reason",
   "reverse": {
     "title": "Reverse entry {{entryNumber}}",
@@ -66,7 +72,6 @@
     "basisPlaceholder": "For example: the document or clause that requires the reversal",
     "basisRequired": "The regulatory basis is missing. Enter it",
     "files": "Basis files",
-    "filesRequired": "No basis file is attached. Attach one",
     "fileLimit": "A reversal takes at most {{count}} basis files. Remove one with Remove file, then choose again",
     "fieldRefused": "This value is not accepted. Correct it, then press Reverse",
     "keep": "No",

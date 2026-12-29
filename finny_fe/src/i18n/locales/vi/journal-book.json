@@ -223,7 +223,8 @@
         "POST": "ghi sổ",
         "AMEND_POSTED": "sửa thẳng",
         "CANCEL": "hủy",
-        "REVERSE": "đảo"
+        "REVERSE": "đảo",
+        "CANCEL_REVERSAL": "hủy bút toán đảo"
       }
     }
   },

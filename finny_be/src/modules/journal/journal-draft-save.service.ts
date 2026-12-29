@@ -191,6 +191,7 @@ export class JournalDraftSaveService {
     await this.assertIndicators(tx, content.cashFlowOverrides);
     await this.cashFlow.rebuild(tx, actor.companyId, target.id, {
       templateId: content.prepared.header.templateId,
+      isReversal: false,
       choices: content.cashFlowOverrides,
       keepSavedChoices: false,
       actorId: actor.actorId,

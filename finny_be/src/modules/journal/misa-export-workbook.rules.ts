@@ -11,8 +11,14 @@ import { dayCell, headerCell, numberCell, textCell } from './workbook-cells';
 
 export type TMisaSheet = Pick<Sheet<Buffer>, 'sheet' | 'columns' | 'data'>;
 
-/** The file is in Vietnamese, the language of the books, whatever language the screen is in. */
-const FIRST_EXPORT = { header: 'Xuất lần đầu ở lần số', width: 24 };
+/**
+ * What Finny adds after the columns of MISA (QT-89 c, j). The file is in Vietnamese, the language of
+ * the books, whatever language the screen is in.
+ */
+const FINNY_COLUMNS = [
+  { header: 'Số bút toán Finny', width: 20 },
+  { header: 'Xuất lần đầu ở lần số', width: 24 },
+];
 
 /** The header is the first row: that is where the import of MISA looks for the names. */
 const composeSheet = (
@@ -25,14 +31,15 @@ const composeSheet = (
   data: [columns.map(({ header }) => headerCell(header)), ...rows],
 });
 
-/** QT-89 f, j: MISA's own columns, then the first export that held the entry. */
+/** QT-89 f, j: MISA's own columns, then the entry of Finny and the first export that held it. */
 const composeVoucherSheet = (entries: readonly IMisaPlannedEntry[]): TMisaSheet =>
   composeSheet(
     MISA_VOUCHER_SHEET_NAME,
-    [...MISA_VOUCHER_COLUMNS, FIRST_EXPORT],
-    entries.flatMap(({ rows, firstExportNo }) =>
+    [...MISA_VOUCHER_COLUMNS, ...FINNY_COLUMNS],
+    entries.flatMap(({ entry, rows, firstExportNo }) =>
       rows.map((row): Row => [
         ...MISA_VOUCHER_COLUMNS.map(({ toCell }) => toCell(row)),
+        textCell(entry.entryNumber),
         firstExportNo === null ? null : numberCell(firstExportNo, '0'),
       ]),
     ),

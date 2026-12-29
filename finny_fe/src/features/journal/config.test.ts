@@ -7,6 +7,7 @@ import {
   isTraced,
   JOURNAL_DRAFTS_PATH,
   JOURNAL_ENTRY_AMEND_ROUTE,
+  JOURNAL_ENTRY_REVERSE_ROUTE,
   journalEntryAmendPath,
   journalEntryEditPath,
   journalEntryPath,
@@ -36,6 +37,10 @@ describe('the paths of the "Kế toán" group', () => {
   it('amends a posted entry on a page of its own', () => {
     expect(JOURNAL_ENTRY_AMEND_ROUTE).toBe('/ledger/entries/:entryId/amend');
     expect(journalEntryAmendPath('je 5')).toBe('/ledger/entries/je%205/amend');
+  });
+
+  it('still knows the page "Ghi đảo" had, for the links kept from then', () => {
+    expect(JOURNAL_ENTRY_REVERSE_ROUTE).toBe('/ledger/entries/:entryId/reverse');
   });
 
   it('opens an entry in the MISA version of the books, and its form', () => {

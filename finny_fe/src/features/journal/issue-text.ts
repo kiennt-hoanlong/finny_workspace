@@ -1,4 +1,9 @@
-import { EApiErrorCode, EJournalIssueCode, EJournalLineDimension } from '@finny/shared';
+import {
+  EApiErrorCode,
+  EJournalBlockerCode,
+  EJournalIssueCode,
+  EJournalLineDimension,
+} from '@finny/shared';
 import { useTranslation } from 'react-i18next';
 
 import { useSessionQuery } from '@/features/auth';
@@ -157,6 +162,20 @@ export const formatJournalIssue = (
         documentType: asText(params.documentTypeName),
         cycle: nameCycle(t, asText(params.cycleKey)),
         period: asPeriod(asText(params.lockedPeriod)),
+      });
+    // UC 4.5, câu 4c, 4d and 4e (1k): the dates an entry in the books cannot move to.
+    case EJournalBlockerCode.PostingDateOtherFiscalYear:
+      return t('entryForm.issue.POSTING_DATE_OTHER_FISCAL_YEAR', {
+        date: asDay(asText(params.date)),
+      });
+    case EJournalBlockerCode.DocumentDateOtherCycle:
+      return t('entryForm.issue.DOCUMENT_DATE_OTHER_CYCLE', {
+        ...quoted,
+        date: asDay(asText(params.date)),
+      });
+    case EJournalBlockerCode.ReversalDateBeforeOriginal:
+      return t('entryForm.issue.REVERSAL_DATE_BEFORE_ORIGINAL', {
+        date: asDay(asText(params.originalDate)),
       });
     // UC 4.2, câu 4e and 4a; UC 4.4, câu 6j says the same at posting.
     case EJournalIssueCode.EntryReferenceInactive:

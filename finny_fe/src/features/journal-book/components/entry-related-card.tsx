@@ -1,4 +1,4 @@
-import { EJournalEntryRelation } from '@finny/shared';
+import { EJournalEntryRelation, EJournalEntryStatus } from '@finny/shared';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 
@@ -17,6 +17,7 @@ import {
 import bookStyles from './book-card.module.css';
 import tableStyles from './book-table.module.css';
 import styles from './entry-related-card.module.css';
+import { EntryStatusBadge } from './entry-status-badge';
 import { useRelatedEntryLink } from './use-related-entry-link';
 
 import type { IEntrySlotProps } from './entry-detail-slots';
@@ -32,7 +33,10 @@ interface IEntryRelatedCardProps extends IEntrySlotProps {
   isMisaVersion?: boolean;
 }
 
-/** "Bút toán liên quan" (Figma 1475:219326): shown only when the entry has a drawn tie. */
+/**
+ * "Bút toán liên quan" (Figma 1475:219326): shown only when the entry has a drawn tie. A reversal
+ * cancelled since is still one, and says that it is.
+ */
 export const EntryRelatedCard = ({ entry, isMisaVersion = false }: IEntryRelatedCardProps) => {
   const { t } = useTranslation('journalBook');
   const getLink = useRelatedEntryLink(isMisaVersion);
@@ -69,7 +73,14 @@ export const EntryRelatedCard = ({ entry, isMisaVersion = false }: IEntryRelated
                 <GridCell type="link">
                   <Link {...getLink(item)}>{item.entryNumber ?? t('entry.noEntryNumber')}</Link>
                 </GridCell>
-                <GridCell>{t(`entry.kind.${item.kind}`)}</GridCell>
+                <GridCell>
+                  <span className={styles.tie}>
+                    {t(`entry.kind.${item.kind}`)}
+                    {item.status === EJournalEntryStatus.Cancelled ? (
+                      <EntryStatusBadge status={item.status} />
+                    ) : null}
+                  </span>
+                </GridCell>
                 <GridCell>{formatIsoAsVnDate(item.postingDate)}</GridCell>
                 <GridCell className={tableStyles.fill} title={item.reason ?? undefined}>
                   {item.reason}

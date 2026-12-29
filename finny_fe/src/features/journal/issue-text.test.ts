@@ -1,5 +1,6 @@
 import {
   EApiErrorCode,
+  EJournalBlockerCode,
   EJournalIssueCode,
   EJournalIssueSeverity,
   EJournalLineDimension,
@@ -156,6 +157,26 @@ describe('formatJournalIssue', () => {
     expect(tell(issue(EJournalIssueCode.LineDueDateBeforeDocumentDate, { lineNo: 3 }))).toBe(
       'Dòng 3: hạn thanh toán phải từ ngày chứng từ trở đi. Hãy sửa hạn thanh toán',
     );
+  });
+
+  it.each([
+    [
+      EJournalBlockerCode.PostingDateOtherFiscalYear,
+      { fiscalYear: 2027, date: '2026-12-31' },
+      'Ngày hạch toán 31/12/2026 thuộc năm tài chính khác với bút toán. Hãy hủy bút toán rồi lập bút toán mới',
+    ],
+    [
+      EJournalBlockerCode.DocumentDateOtherCycle,
+      { cycleKey: '2027', date: '2026-12-31', documentNumber: 'PKT-2027-00020' },
+      'Ngày chứng từ 31/12/2026 khác chu kỳ đánh số của số chứng từ PKT-2027-00020. Hãy hủy bút toán rồi lập bút toán mới',
+    ],
+    [
+      EJournalBlockerCode.ReversalDateBeforeOriginal,
+      { originalDate: '2027-03-15' },
+      'Ngày hạch toán của bút toán đảo không được trước ngày hạch toán của bút toán gốc 15/03/2027. Hãy chọn lại ngày',
+    ],
+  ])('says why an entry in the books cannot move to a date: %s (UC 4.5)', (code, params, text) => {
+    expect(tell(issue(code, { field: 'postingDate', params }))).toBe(text);
   });
 
   it('asks for the whole document, to post the entry or to save one in the books', () => {

@@ -109,6 +109,14 @@ export const partnerHasEntriesError = (entryCount: number): AppException =>
     { mentions: [String(entryCount)] },
   );
 
+/** UC 4.8 3f: the customer of a project is only stopped. One answer for one project or many. */
+export const partnerIsProjectCustomerError = (): AppException =>
+  new AppException(
+    HttpStatus.CONFLICT,
+    EApiErrorCode.PartnerIsProjectCustomer,
+    'The partner is the customer of a project, so it cannot be deleted',
+  );
+
 /** UC 4.8 3b: a partner of a confirmed merge, kept or merged, is only stopped. */
 export const partnerInConfirmedMergeError = (): AppException =>
   new AppException(

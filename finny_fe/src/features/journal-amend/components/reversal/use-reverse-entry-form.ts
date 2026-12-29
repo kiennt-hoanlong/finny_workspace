@@ -96,7 +96,9 @@ export const useReverseEntryForm = (entry: IJournalEntryDetail, onReversed: () =
     documentNumber: isSubmitted && lacksNumber ? t('reverse.documentNumberRequired') : undefined,
     reversalBasis: basisKey && t(basisKey, { field: t('reverse.basis'), max: basisMax }),
     basisFileIds:
-      isSubmitted && lacksFiles && !uploads.isUploading ? t('reverse.filesRequired') : undefined,
+      isSubmitted && lacksFiles && !uploads.isUploading
+        ? t('journal:entryForm.attachments.basisRequired')
+        : undefined,
   };
 
   return {

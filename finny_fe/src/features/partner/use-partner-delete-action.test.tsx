@@ -43,7 +43,7 @@ const SessionLoaded = () => (
   </Can>
 );
 
-/** "Xóa" as the partner page wires it: the title row, the notice of 3a and 3b, and the question. */
+/** "Xóa" as the partner page wires it: the title row, the notice of 3a, 3b or 3f, the question. */
 const DeleteOnPage = ({ partner }: { partner: IPartner }) => {
   const deletion = usePartnerDeleteAction(partner);
 
@@ -301,17 +301,30 @@ describe('usePartnerDeleteAction', () => {
       expect(screen.queryByRole('alert')).not.toBeInTheDocument();
     });
 
-    it('says that a partner in use cannot be deleted (UC 4.8, 3a)', async () => {
+    it.each([
+      [
+        'a partner in use cannot be deleted (UC 4.8, 3a)',
+        EApiErrorCode.PartnerHasEntries,
+        ['1206'],
+        'Đối tác đã được dùng nên không xóa được',
+      ],
+      [
+        'the customer of a project cannot be deleted (UC 4.8, 3f)',
+        EApiErrorCode.PartnerIsProjectCustomer,
+        undefined,
+        'Đối tác đang là khách hàng của dự án nên không xóa được',
+      ],
+    ])('says that %s', async (_case, code, mentions, sentence) => {
       const user = userEvent.setup();
       signInWith(fin03Cells(EPermissionAction.Delete));
-      failDeletion(409, EApiErrorCode.PartnerHasEntries, ['1206']);
+      failDeletion(409, code, mentions);
       countReads(() => partnerFixture);
       renderPage('vi');
 
       await confirmDeletion(user, 'Xóa');
 
       const notice = await screen.findByRole('alert');
-      expect(notice).toHaveTextContent('Đối tác đã được dùng nên không xóa được');
+      expect(notice).toHaveTextContent(sentence);
       expect(notice).toHaveTextContent('Hãy ngừng dùng đối tác này');
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     });

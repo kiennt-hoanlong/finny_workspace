@@ -10,7 +10,7 @@ user_story:
     figma: "383:23740, 383:23932, 383:23948"
   tasky: [TASK-1296, TASK-1397, TASK-1297, TASK-1300]
   in_scope: "UC 4.8 cả máy chủ và màn hình: ngừng dùng, dùng lại, xoá đối tác cùng những gì đi theo lần xoá (tài khoản ngân hàng, thiết lập theo pháp nhân, tên gọi khác, đề xuất gộp chưa xác nhận, cặp đã ghi nhớ, yêu cầu đổi mã đang chờ). UC 4.7 cả máy chủ và màn hình: phần Thiết lập theo pháp nhân ở trang chi tiết và hộp thoại sửa. Gộp chép thiết lập theo pháp nhân và số giấy tờ khác sang đối tác giữ lại (QT-13.3 a b f). UC 4.4 cả máy chủ và màn hình: lệnh tạo đối tác nhận nguồn Tạo nhanh; hộp tạo nhanh 'Thêm đối tác' với tư cách chọn sẵn theo Nguồn ngày đến hạn của tài khoản trên dòng bút toán, hộp gợi ý trùng, câu hỏi bổ sung (QT-22, QT-33 a); câu hỏi thêm tư cách 4c cho mọi lần chọn ở ô Đối tác (QT-33 d)."
-  out_of_scope: "Ô Đối tác trên bút toán và dòng '+ Thêm đối tác' mở hộp tạo nhanh: màn bút toán thuộc FIN-13 (TASK-1302). Đối tác 'Khách lẻ' nạp sẵn (QT-37): câu hỏi 4c mới chừa sẵn mã KHACH-LE. Đối tác Ngừng dùng không chọn được trên chứng từ mới (QT-11, FIN-13). Các luật cần chứng từ hay số dư: chặn xoá 3a và 3c của UC 4.8, cảnh báo 3d của UC 4.7, áp dụng thiết lập cho chứng từ ghi sổ sau lúc lưu (QT-10 b); giai đoạn 0 bỏ qua theo Q30 của plan FIN-03. Liên kết với hệ thống ngoài (QT-20, FIN-04 chưa có). Báo cáo ngoại lệ hằng tháng (QT-29, QT-32 e, FIN-21). Xoá tên gọi khác ở trang chi tiết (US-01). Gợi ý trùng và đề xuất gộp nói chung (US-01, US-04). Cơ chế chung của ô quyền, nhật ký và che số (US-07)."
+  out_of_scope: "Ô Đối tác trên bút toán và dòng '+ Thêm đối tác' mở hộp tạo nhanh: màn bút toán thuộc FIN-13 (TASK-1302). Đối tác 'Khách lẻ' nạp sẵn (QT-37): câu hỏi 4c mới chừa sẵn mã KHACH-LE. Đối tác Ngừng dùng không chọn được trên chứng từ mới (QT-11, FIN-13). Các luật còn chờ chứng từ và số dư: cảnh báo 3d của UC 4.7, áp dụng thiết lập cho chứng từ ghi sổ sau lúc lưu (QT-10 b); giai đoạn 0 bỏ qua theo Q30 của plan FIN-03. Liên kết với hệ thống ngoài (QT-20, FIN-04 chưa có). Báo cáo ngoại lệ hằng tháng (QT-29, QT-32 e, FIN-21). Xoá tên gọi khác ở trang chi tiết (US-01). Gợi ý trùng và đề xuất gộp nói chung (US-01, US-04). Cơ chế chung của ô quyền, nhật ký và che số (US-07)."
   depends_on: [US-01-danh-ba-doi-tac, US-04-gop-doi-tac-trung]
   acceptance_criteria:
     - "Người có ô Xoá ngừng dùng được đối tác Đang dùng sau câu hỏi 'Ngừng dùng đối tác DT00131? Đối tác sẽ không chọn được trên chứng từ mới', và dùng lại được đối tác Ngừng dùng; danh sách lọc được đối tác Ngừng dùng; mỗi lần ghi nhật ký (4.8 bước 1, 2, QT-11, QT-18)"
@@ -18,7 +18,8 @@ user_story:
     - "Yêu cầu đổi mã Chờ duyệt của đối tác bị xoá chuyển Bị từ chối với lý do 'Đối tác đã bị xóa', người gửi nhận tin (QT-12 c; tin qua email cho tới khi nối Lark)"
     - "Mã và các mã cũ của đối tác bị xoá không được cấp lại, kể cả khi gõ tay; mã tự cấp tính cả mã đã xoá; thông tin liên hệ của đối tác bị xoá trắng; lần xoá ghi nhật ký (QT-12 d, QT-02 c, QT-18; Q23: xoá mềm)"
     - "Đối tác đã tham gia lần gộp đã xác nhận, dù là đối tác giữ lại hay bị gộp, không xoá được; màn hình hiện câu 3b; đối tác Đã gộp không có nút 'Xóa' và không ngừng dùng được (4.8 3b, điều kiện trước, QT-12 a b)"
-    - "Đối tác đã có chứng từ hoặc số dư đầu kỳ không xoá được (3a, 3c) (chờ chứng từ và số dư của FIN-13, Q30)"
+    - "Đối tác đã có chứng từ, kể cả Nháp và Đã hủy, không xoá được; màn hình hiện câu 3a (4.8 3a, QT-12 a b)"
+    - "Đối tác đang là Khách hàng của một dự án không xoá được, dự án ở pháp nhân nào, trạng thái nào cũng tính; màn hình hiện câu 3f, không nêu mã dự án; dự án chuyển sang khách hàng khác thì xoá được. Thiếu nhiều điều kiện thì chỉ báo điều kiện đầu tiên theo thứ tự 3e, 3d, 3a, 3f, 3b (4.8 bước 3, 3f, QT-12 a b; TASK-1300)"
     - "Ngừng dùng đối tác còn số dư công nợ hoặc chứng từ chưa ghi sổ thì cảnh báo, không chặn: mỗi pháp nhân một dòng theo vai trò của người thao tác ở đó, phải thu và phải trả ghi riêng, không bù trừ, tính trên mọi tài khoản bật Theo dõi đối tượng công nợ; hai nút là 'Không' và 'Vẫn ngừng dùng' (1a, QT-11.1, thuật ngữ Số dư công nợ; TASK-1300)"
     - "Người thiếu ô Xoá không ngừng dùng, dùng lại, xoá được đối tác; máy chủ từ chối và ghi nhật ký Bị từ chối (4.8 điều kiện trước, QT-19 e)"
     - "Phần Thiết lập theo pháp nhân có mỗi công ty một dòng ở những công ty người dùng có ô Xem, với giá trị đang áp dụng theo QT-09, QT-10 và ghi chú 'mặc định' khi công ty chưa có thiết lập; công ty đang ngừng hoạt động vẫn có dòng, kèm chữ '(ngừng hoạt động)'; nút 'Sửa' chỉ có ở dòng của công ty người dùng có ô Sửa (4.7 bước 1, điều kiện trước, QT-19 b)"
@@ -36,9 +37,9 @@ user_story:
 
 ## Open questions for PO
 
-1. **(non-blocking) Giai đoạn 0 bỏ qua các luật cần chứng từ hay số dư (3a, 3c của UC 4.8; 3d của UC 4.7; cảnh báo 1a đã có từ TASK-1300) cho tới khi FIN-13 có chứng từ và số dư: có cần chặn tạm gì không?**
-   Why it matters: chưa có chứng từ và số dư nên mọi đối tác chưa tham gia lần gộp đã xác nhận đều xoá được.
-   Best guess: bỏ qua ở giai đoạn 0, thêm khi FIN-13 và các phân hệ có chứng từ, số dư (Q30 của plan FIN-03).
+1. **(non-blocking) Cảnh báo 3d của UC 4.7 (đổi tài khoản phải thu, phải trả khi còn số dư ở tài khoản cũ) chưa làm: có cần trước khi dùng thật không?**
+   Why it matters: đổi 131 sang 1311 mà không có câu nhắc thì khoản cũ còn nằm ở 131. FIN-13 đã có số dư nên làm được; ba luật khác từng chờ chứng từ (1a, 3a, 3f của UC 4.8) đã có, còn 3c không còn trong đặc tả v0.4.0.
+   Best guess: làm ở một task riêng, dùng số dư theo đối tượng của FIN-13 (Q30 của plan FIN-03).
 
 2. **(non-blocking) Xoá đối tác giữ dòng của đối tác để giữ mã, chỉ xoá trắng thông tin liên hệ: cách này có đủ khi đối tác cá nhân yêu cầu xoá dữ liệu cá nhân không?**
    Why it matters: dòng còn giữ mã và tên để mã không bị cấp lại (QT-12 d) và để báo cáo ngoại lệ vẫn hiện "đã xóa ngày …" (QT-32 e).
@@ -48,4 +49,4 @@ user_story:
    Why it matters: spec cho chọn trong mọi tài khoản với nhóm "Gợi ý"; chưa có bảng tài khoản thì chưa kiểm được 1311 có thật và đang dùng ở công ty đó.
    Best guess: nhận 131, 331 hoặc tài khoản con, lưu dạng chữ; đổi sang chọn tài khoản khi FIN-02 có bảng (Q28 của plan FIN-03).
 
-Last synced: 2026-12-29 (TASK-1296, TASK-1397: thiết lập theo pháp nhân theo UC 4.7 bản v0.4.0). Trước đó: 2026-12-29 (TASK-1300: cảnh báo 1a khi ngừng dùng; TASK-1297: hộp tạo nhanh và câu hỏi thêm tư cách theo UC 4.4 bản v0.4.0; TASK-1296: nút và thẻ đã gắn vào trang chi tiết). Trước đó: 2026-12-10 (PR #34, #39: xoá đối tác xoá cả thiết lập; tên gọi khác chỉ cần ô Tạo)
+Last synced: 2026-12-30 (TASK-1300: chặn xoá 3f). Trước đó: 2026-12-29 (TASK-1296, TASK-1397: thiết lập theo pháp nhân theo UC 4.7 bản v0.4.0). Trước đó: 2026-12-29 (TASK-1300: cảnh báo 1a khi ngừng dùng; TASK-1297: hộp tạo nhanh và câu hỏi thêm tư cách theo UC 4.4 bản v0.4.0; TASK-1296: nút và thẻ đã gắn vào trang chi tiết). Trước đó: 2026-12-10 (PR #34, #39: xoá đối tác xoá cả thiết lập; tên gọi khác chỉ cần ô Tạo)
