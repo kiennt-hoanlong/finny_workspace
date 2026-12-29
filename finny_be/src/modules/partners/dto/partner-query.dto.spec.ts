@@ -22,6 +22,8 @@ describe('PartnerQueryDto', () => {
       isSupplier: 'false',
       isInternal: 'false',
       source: 'EXCEL',
+      sort: 'name',
+      direction: 'desc',
       page: '2',
       limit: '10',
     });
@@ -34,6 +36,8 @@ describe('PartnerQueryDto', () => {
       isSupplier: false,
       isInternal: false,
       source: 'EXCEL',
+      sort: 'name',
+      direction: 'desc',
       page: 2,
       limit: 10,
     });
@@ -46,6 +50,8 @@ describe('PartnerQueryDto', () => {
     ['groupId', { groupId: 'VPP' }],
     ['isInternal', { isInternal: '1' }],
     ['source', { source: 'IMPORT' }],
+    ['sort', { sort: 'phone' }],
+    ['direction', { direction: 'up' }],
     ['q', { q: 'x'.repeat(101) }],
   ])('refuses %s in %j', async (field, query) => {
     expect((await read(PartnerQueryDto, query)).refused).toEqual([field]);

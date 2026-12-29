@@ -146,5 +146,11 @@ export const useAdminTabs = (): IAdminTab[] =>
   );
 
 /** The groups of the "Danh mục" page for the user at the working company. */
-export const useCatalogGroups = (): ICatalogGroup[] =>
-  getVisibleCatalogGroups(CATALOG_GROUPS, useSessionQuery().data?.permissions ?? []);
+export const useCatalogGroups = (): ICatalogGroup[] => {
+  const { data: user } = useSessionQuery();
+  return getVisibleCatalogGroups(
+    CATALOG_GROUPS,
+    user?.permissions ?? [],
+    user?.activeCompany?.isActive === true,
+  );
+};

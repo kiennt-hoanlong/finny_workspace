@@ -140,16 +140,22 @@ export const usePartnerImportErrorRowsMutation = () =>
 
 /**
  * "Tải lên": the new import is cached as it came. The list is read again even without an answer:
- * after a timeout or a 5xx the import may have been saved all the same.
+ * after a timeout or a 5xx the import may have been saved all the same. The failure is told at once,
+ * before that read ends.
  */
 export const useCreatePartnerImportMutation = () => {
   const queryClient = useQueryClient();
+  const readListsAgain = async (): Promise<void> =>
+    queryClient.invalidateQueries({ queryKey: partnerImportKeys.lists() });
   return useMutation({
     mutationFn: createPartnerImport,
-    onSuccess: (created) => {
+    onSuccess: async (created) => {
       queryClient.setQueryData(partnerImportKeys.detail(created.id), created);
+      await readListsAgain();
     },
-    onSettled: async () => queryClient.invalidateQueries({ queryKey: partnerImportKeys.lists() }),
+    onError: () => {
+      void readListsAgain();
+    },
   });
 };
 

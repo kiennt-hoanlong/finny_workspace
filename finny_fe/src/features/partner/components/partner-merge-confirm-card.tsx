@@ -1,9 +1,11 @@
 import { useEffect, useId, useMemo } from 'react';
 
+import { PARTNER_MERGE_VERIFICATION_NOTE_MAX_LENGTH } from '@finny/shared';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 
+import { useUnsavedChanges } from '@/lib';
 import { Button, cn } from '@mindra-ui';
 
 import { createPartnerMergeConfirmSchema } from '../schemas';
@@ -28,6 +30,8 @@ interface IPartnerMergeConfirmCardProps {
   /** Translated reason the last command failed. It takes the focus as it shows. */
   error?: string;
   onConfirm: (input: TPartnerMergeConfirmInput) => void;
+  /** "Xác nhận gộp" with a box empty or wrong: the card says which, and nothing is sent. */
+  onInvalid: () => void;
   /** "Không phải một đối tượng": opens the dialog that asks for the reason. */
   onReject: () => void;
 }
@@ -46,6 +50,7 @@ export const PartnerMergeConfirmCard = ({
   isConfirming = false,
   error,
   onConfirm,
+  onInvalid,
   onReject,
 }: IPartnerMergeConfirmCardProps) => {
   const { t } = useTranslation('partner');
@@ -60,11 +65,12 @@ export const PartnerMergeConfirmCard = ({
     register,
     handleSubmit,
     resetField,
-    formState: { errors, isSubmitting },
+    formState: { errors, isDirty, isSubmitting },
   } = useForm<TPartnerMergeConfirmValues, unknown, TPartnerMergeConfirmInput>({
     resolver: zodResolver(schema),
     defaultValues: { verificationNote: '', typedCode: '' },
   });
+  useUnsavedChanges(isDirty);
   // Held from the click itself, while the form is checked: a second click sends nothing.
   const isHeld = isPending || isSubmitting;
 
@@ -81,13 +87,14 @@ export const PartnerMergeConfirmCard = ({
 
   return (
     <PartnerSectionCard title={t('merge.confirm.title')}>
-      <form noValidate className={styles.form} onSubmit={handleSubmit(handleConfirm)}>
+      <form noValidate className={styles.form} onSubmit={handleSubmit(handleConfirm, onInvalid)}>
         {needsVerification ? (
           <PartnerTextField
             isRequired
             error={getErrorText(errors.verificationNote?.message)}
             id={verificationId}
             label={t('merge.confirm.verification')}
+            maxLength={PARTNER_MERGE_VERIFICATION_NOTE_MAX_LENGTH}
             placeholder={t('merge.confirm.verificationPlaceholder')}
             {...register('verificationNote')}
           />

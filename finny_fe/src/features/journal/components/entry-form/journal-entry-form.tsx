@@ -17,6 +17,7 @@ import { toJournalEntryInput } from './entry-input';
 import { EntryLinesCard } from './entry-lines-card';
 import { haveFilesChanged } from './files-changed';
 import { GeneralInfoCard } from './general-info-card';
+import { LinePartnerDialogs } from './line-partner-dialogs';
 import { PostingSuggestionsCard } from './posting-suggestions-card';
 import { showOnScreen } from './show-on-screen';
 import { StoppedRefsNotice } from './stopped-refs-notice';
@@ -28,6 +29,7 @@ import { useEntryPairs } from './use-entry-pairs';
 import { useEntryPreview } from './use-entry-preview';
 import { useEntryValues } from './use-entry-values';
 import { useForeignLines } from './use-foreign-lines';
+import { useLinePartners } from './use-line-partners';
 
 import type { IAccountingLookups, IJournalEntryInput } from '@finny/shared';
 import type { ReactNode, SyntheticEvent } from 'react';
@@ -127,6 +129,7 @@ export const JournalEntryForm = <TIntent extends string>({
   const dueDates = useDueDates(form);
   const lines = useEntryLines(form, dueDates.lines);
   const pairs = useEntryPairs(form, dueDates.pairs);
+  const partners = useLinePartners();
   const values = { ...useEntryValues(form.control), lines: lines.values, pairs: pairs.values };
   const { cashSources } = lookups;
   const foreign = useForeignLines(form, lines, { cashSources, amendedEntryId });
@@ -145,7 +148,7 @@ export const JournalEntryForm = <TIntent extends string>({
     values,
     documentNumber: numbering.shown,
     rowKeys: values.inputMode === EJournalEntryInputMode.Pair ? pairs.keys : lines.keys,
-    unsureRows: dueDates.unsureRows,
+    dueDates,
     isAmendment: amendedEntryId !== undefined,
   });
   const release = useUnsavedChanges(
@@ -180,55 +183,59 @@ export const JournalEntryForm = <TIntent extends string>({
   };
 
   return (
-    <form noValidate className={styles.form} onSubmit={save(submitIntent)}>
-      {/* What is typed over a save would be lost with it: the boxes wait too. */}
-      <div className={styles.cards} inert={isSending}>
-        {notice}
-        <StoppedRefsNotice values={values} />
-        <GeneralInfoCard
-          extra={generalInfoExtra}
-          fieldTexts={report.fieldTexts}
-          form={form}
-          hasPeriodHint={!isMisaVersion}
-          lockedFields={isReversal ? [...lockedFields, 'documentDate'] : lockedFields}
-          lookups={lookups}
-          numbering={numbering}
-          onCurrencyChange={foreign.followCurrency}
-          onPostingDateChange={followPostingDate}
-        />
-        {report.notice ? (
-          <Callout ref={showOnScreen} title={t('entryForm.saveFailed.title')} tone="destructive">
-            {report.notice}
-          </Callout>
-        ) : null}
-        {isMisaVersion ? null : (
-          <PostingSuggestionsCard form={form} lines={lines} pairs={pairs} values={values} />
-        )}
-        <EntryLinesCard
-          currencyCode={values.currencyCode}
-          dueDates={dueDates}
-          foreign={foreign}
-          lines={lines}
-          lookups={lookups}
-          mode={values.inputMode}
-          onModeChange={(mode) => form.setValue('inputMode', mode, { shouldDirty: true })}
-          pairs={pairs}
-          preview={isMisaVersion || isReversal ? { ...preview, cashFlowNotes: null } : preview}
-          report={report}
-        />
-        <AttachmentsCard
-          isBasisMissing={isBasisMissing}
-          isReversal={isReversal}
-          uploads={uploads}
-        />
-      </div>
-      <div className={styles.actions}>
-        {renderActions({
-          save,
-          isBusy: isSending || uploads.isUploading,
-          savingAs: isSending ? pressed : null,
-        })}
-      </div>
-    </form>
+    <>
+      <form noValidate className={styles.form} onSubmit={save(submitIntent)}>
+        {/* What is typed over a save would be lost with it: the boxes wait too. */}
+        <div className={styles.cards} inert={isSending}>
+          {notice}
+          <StoppedRefsNotice values={values} />
+          <GeneralInfoCard
+            extra={generalInfoExtra}
+            fieldTexts={report.fieldTexts}
+            form={form}
+            hasPeriodHint={!isMisaVersion}
+            lockedFields={isReversal ? [...lockedFields, 'documentDate'] : lockedFields}
+            lookups={lookups}
+            numbering={numbering}
+            onCurrencyChange={foreign.followCurrency}
+            onPostingDateChange={followPostingDate}
+          />
+          {report.notice ? (
+            <Callout ref={showOnScreen} title={t('entryForm.saveFailed.title')} tone="destructive">
+              {report.notice}
+            </Callout>
+          ) : null}
+          {isMisaVersion ? null : (
+            <PostingSuggestionsCard form={form} lines={lines} pairs={pairs} values={values} />
+          )}
+          <EntryLinesCard
+            currencyCode={values.currencyCode}
+            dueDates={dueDates}
+            foreign={foreign}
+            lines={lines}
+            lookups={lookups}
+            mode={values.inputMode}
+            onModeChange={(mode) => form.setValue('inputMode', mode, { shouldDirty: true })}
+            pairs={pairs}
+            partners={partners}
+            preview={isMisaVersion || isReversal ? { ...preview, cashFlowNotes: null } : preview}
+            report={report}
+          />
+          <AttachmentsCard
+            isBasisMissing={isBasisMissing}
+            isReversal={isReversal}
+            uploads={uploads}
+          />
+        </div>
+        <div className={styles.actions}>
+          {renderActions({
+            save,
+            isBusy: isSending || uploads.isUploading,
+            savingAs: isSending ? pressed : null,
+          })}
+        </div>
+      </form>
+      <LinePartnerDialogs partners={partners} />
+    </>
   );
 };

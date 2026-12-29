@@ -217,10 +217,10 @@ export interface IWaitingSuggestion {
 }
 
 /**
- * "Không phải, tạo mới" beside suggestions, written in the transaction that created `partnerId`.
- * An accountant's choice remembers each pair (QT-22 e): its suggestion is rejected by them at
- * once, without a reason. Anyone else's leaves a suggestion waiting for each pair (f): those are
- * returned.
+ * "Không phải, thêm đối tác mới" beside suggestions, written in the transaction that created
+ * `partnerId`. An accountant's choice remembers each pair (QT-22 e): its suggestion is rejected by
+ * them at once, without a reason. Anyone else's leaves a suggestion waiting for each pair (f):
+ * those are returned.
  */
 export const saveCreatedDespiteHint = async (
   tx: Prisma.TransactionClient,

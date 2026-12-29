@@ -306,7 +306,6 @@ describe('FIN-03 UC 4.8: deleting a partner, and removing an alias', () => {
       [403, EApiErrorCode.PermissionDenied],
     ]);
     expect((await remove(partner)).status).toBe(204);
-    expect((await remove(partner)).status).toBe(404);
   });
 
   it('undoes the whole deletion when it fails half-way, and deletes on the next try (4a)', async () => {

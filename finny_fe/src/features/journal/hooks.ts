@@ -1,5 +1,3 @@
-import { useState } from 'react';
-
 import { EApiErrorCode } from '@finny/shared';
 import {
   keepPreviousData,
@@ -12,7 +10,6 @@ import {
 import { hasErrorCode, refreshAfterWrite } from '@/lib';
 
 import {
-  createJournalEntry,
   deleteJournalEntry,
   downloadJournalAttachment,
   postJournalEntry,
@@ -32,10 +29,10 @@ import {
   partnerTermsOptions,
   postingSuggestionsOptions,
 } from './queries';
+import { useSaveNewEntry } from './use-save-new-entry';
 
 import type {
   IBookRateQuery,
-  ICreateJournalEntryInput,
   IJournalEntryInput,
   INextDocumentNumberQuery,
   IPostingSuggestionQuery,
@@ -125,19 +122,14 @@ const useJournalEntryRefresh = <TSaved = unknown>(onDone?: (saved: TSaved) => vo
   };
 };
 
-/**
- * Saves a new draft; with `post`, posts it too. One form makes one entry: a save sent again, after
- * a timeout or a double click, carries the same key and answers with the entry made the first time.
- * Once an entry is made the key changes, for the next entry of a form that stays open.
- */
+/** Saves a new draft; with `post`, posts it too. One form makes one entry (`useSaveNewEntry`). */
 export const useCreateJournalEntryMutation = (onDone?: (saved: ISavedJournalEntry) => void) => {
-  const [idempotencyKey, setIdempotencyKey] = useState(() => crypto.randomUUID());
+  const { save, startNext } = useSaveNewEntry();
   const { onSuccess, onError } = useJournalEntryRefresh(onDone);
   return useMutation({
-    mutationFn: async (input: ICreateJournalEntryInput) =>
-      createJournalEntry({ idempotencyKey, input }),
+    mutationFn: save,
     onSuccess: async (saved) => {
-      setIdempotencyKey(crypto.randomUUID());
+      startNext();
       await onSuccess(saved);
     },
     onError,

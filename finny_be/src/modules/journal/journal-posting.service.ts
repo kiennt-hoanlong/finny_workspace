@@ -7,7 +7,6 @@ import {
   EDocumentNumberSource,
   EJournalEntryKind,
   EJournalEntryStatus,
-  EJournalNoticeCode,
   EManualEntryControl,
   EMissingAttachmentReason,
   IJournalIssue,
@@ -37,7 +36,8 @@ import { journalEntryErrors } from './journal-entry.errors';
 import { findPostingIssues, sortJournalIssues } from './journal-issue.rules';
 import { composeCycle } from './journal-numbering.rules';
 import { IPostingNumbering, JournalNumberingService } from './journal-numbering.service';
-import { composePostAudit, findSensitiveAccountCodes } from './journal-posting-audit';
+import { composePostAudit } from './journal-posting-audit';
+import { composeAttachmentNotices, composeNumberNotices } from './journal-posting-notice.rules';
 import { JournalReversalNoticeService } from './journal-reversal-notice.service';
 import { LedgerBalanceService } from './ledger-balance.service';
 import { isAttachmentRequired } from './ledger-catalog.rules';
@@ -259,9 +259,12 @@ export class JournalPostingService {
             posterId: actor.actorId,
             at: actor.at,
           });
-    const missing = await this.findMissingAttachment(tx, entry, facts);
+    const missingReasons = await this.findMissingAttachment(tx, entry, facts);
     return {
-      notices: [...numbers.notices, ...missing.notices],
+      notices: [
+        ...numbers.notices,
+        ...composeAttachmentNotices(missingReasons, entry, facts.accounts),
+      ],
       auditEntries: [
         composePostAudit(entry, {
           companyId: actor.companyId,
@@ -269,7 +272,7 @@ export class JournalPostingService {
           entryNumber: numbers.entryNumber,
           documentNumber: numbers.documentNumber,
           isDocumentNumberTyped: entry.documentNumberSource === EDocumentNumberSource.Manual,
-          isAttachmentMissing: missing.reasons.length > 0,
+          isAttachmentMissing: missingReasons.length > 0,
           accounts: facts.accounts,
         }),
         ...reversed,
@@ -486,14 +489,7 @@ export class JournalPostingService {
       documentNumber = issued.number;
       documentSequenceId = issued.sequenceId;
       documentCycleKey = issued.cycleKey;
-      const expected = entry.expectedDocumentNumber;
-      // UC 4.4 exception 5c: someone took the number the form showed.
-      if (expected !== null && expected !== issued.number) {
-        notices.push({
-          code: EJournalNoticeCode.DocumentNumberReassigned,
-          params: { expectedNumber: expected, assignedNumber: issued.number },
-        });
-      }
+      notices.push(...composeNumberNotices(entry.expectedDocumentNumber, issued.number));
     }
     const [issuedEntry] = await this.numbering.issueEntryNumbers(tx, actor.companyId, {
       postingDate: fromDateColumn(entry.postingDate),
@@ -544,12 +540,12 @@ export class JournalPostingService {
     }
   }
 
-  /** UC 4.4 steps 7a to 7c: the entry is posted all the same, with a notice (QT-11 e). */
+  /** UC 4.4 steps 7a to 7c, on the rows read under the locks. */
   private async findMissingAttachment(
     tx: TTx,
     entry: TSavedEntry,
     facts: IPostingFacts,
-  ): Promise<{ notices: IJournalNotice[]; reasons: EMissingAttachmentReason[] }> {
+  ): Promise<EMissingAttachmentReason[]> {
     const [attachedFileCount, rules] = await Promise.all([
       tx.journalEntryAttachment.count({
         where: { journalEntryId: entry.id, detachedAt: null },
@@ -558,7 +554,7 @@ export class JournalPostingService {
         ? Promise.resolve(null)
         : this.catalog.findVoucherType(tx, entry.companyId, entry.documentTypeId),
     ]);
-    const reasons = findMissingAttachmentReasons({
+    return findMissingAttachmentReasons({
       origin: entry.origin,
       isFileAskedByDocumentType: isAttachmentRequired(
         rules?.attachmentRules ?? [],
@@ -571,22 +567,5 @@ export class JournalPostingService {
       })),
       attachedFileCount,
     });
-    if (reasons.length === 0) {
-      return { notices: [], reasons };
-    }
-    return {
-      reasons,
-      notices: [
-        {
-          code: EJournalNoticeCode.MissingAttachment,
-          params: {
-            reasons,
-            accountCodes: reasons.includes(EMissingAttachmentReason.SensitiveAccount)
-              ? findSensitiveAccountCodes(entry, facts.accounts)
-              : [],
-          },
-        },
-      ],
-    };
   }
 }

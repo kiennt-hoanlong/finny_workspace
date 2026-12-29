@@ -1,7 +1,7 @@
 import { useTranslation } from 'react-i18next';
 
 import { formatMonth } from '@/features/journal';
-import { formatVnDateTime, getErrorTextWithCode, useFocusAfterSend } from '@/lib';
+import { formatVnDate, formatVnDateTime, getErrorTextWithCode, useFocusAfterSend } from '@/lib';
 import {
   Button,
   cn,
@@ -12,6 +12,7 @@ import {
   GridHead,
   GridHeaderCell,
   GridRow,
+  useToast,
 } from '@mindra-ui';
 
 import { useDownloadMisaExportMutation } from '../hooks';
@@ -37,12 +38,24 @@ export const MisaExportHistoryTable = ({
 }: IMisaExportHistoryTableProps) => {
   const { t } = useTranslation('journalBook');
   const { t: tCommon } = useTranslation('common');
+  const { showToast } = useToast();
   const { mutate: download, isPending, error } = useDownloadMisaExportMutation();
   useFocusAfterSend(isPending);
   const failure = error ? getErrorTextWithCode(error) : null;
   const monthOf = (periodId: string): string => {
     const period = periods.find(({ id }) => id === periodId);
     return period ? formatMonth(period.startDate) : '';
+  };
+  const handleDownload = ({
+    id,
+    fileName,
+    exportedAt,
+  }: Pick<IMisaExport, 'id' | 'fileName' | 'exportedAt'>): void => {
+    const sayDone = (): void => {
+      const date = formatVnDate(new Date(exportedAt));
+      showToast(t('misaExports.downloaded', { date }));
+    };
+    download({ id, fileName }, { onSuccess: sayDone });
   };
 
   return (
@@ -97,7 +110,7 @@ export const MisaExportHistoryTable = ({
                         aria-label={t('misaExports.download', { file: fileName })}
                         className={styles.file}
                         disabled={isPending}
-                        onClick={() => download({ id, fileName })}
+                        onClick={() => handleDownload({ id, fileName, exportedAt })}
                         size="sm"
                         variant="link"
                       >

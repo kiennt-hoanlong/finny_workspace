@@ -26,6 +26,7 @@ import type { TEntryLinesApi } from './use-entry-lines';
 import type { TEntryPairsApi } from './use-entry-pairs';
 import type { IEntryPreviewView } from './use-entry-preview';
 import type { TForeignLinesApi } from './use-foreign-lines';
+import type { TLinePartnersApi } from './use-line-partners';
 
 interface IEntryLinesCardProps {
   mode: EJournalEntryInputMode;
@@ -33,6 +34,7 @@ interface IEntryLinesCardProps {
   lines: TEntryLinesApi;
   pairs: TEntryPairsApi;
   foreign: TForeignLinesApi;
+  partners: TLinePartnersApi;
   dueDates: Pick<TDueDatesApi, 'isFailed' | 'askAgain'>;
   lookups: IAccountingLookups;
   currencyCode: string;
@@ -50,6 +52,7 @@ export const EntryLinesCard = ({
   lines,
   pairs,
   foreign,
+  partners,
   dueDates,
   lookups,
   currencyCode,
@@ -79,7 +82,14 @@ export const EntryLinesCard = ({
 
   const renderTable = () => {
     if (isPairMode) {
-      return <PairModeGrid catalogs={catalogs} invalidRows={report.invalidRows} pairs={pairs} />;
+      return (
+        <PairModeGrid
+          catalogs={catalogs}
+          invalidRows={report.invalidRows}
+          pairs={pairs}
+          partners={partners}
+        />
+      );
     }
     if (isForeign) {
       return (
@@ -90,6 +100,7 @@ export const EntryLinesCard = ({
           foreignDigits={foreignDigits}
           invalidRows={report.invalidRows}
           lines={lines}
+          partners={partners}
           preview={preview}
         />
       );
@@ -100,6 +111,7 @@ export const EntryLinesCard = ({
         contraTexts={preview.contraTexts}
         invalidRows={report.invalidRows}
         lines={lines}
+        partners={partners}
       />
     );
   };

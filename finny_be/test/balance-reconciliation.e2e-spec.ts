@@ -550,6 +550,31 @@ describe('Balance reconciliation (e2e)', () => {
       expect([unknown.status, unknown.code]).toEqual([404, EApiErrorCode.DiscrepancyNotFound]);
     });
 
+    it('is refused at a company that stopped, as "Tính lại số dư từ sổ" is (MSG-CHUNG-08)', async () => {
+      const { discrepancyId } = await onlyOpen();
+      await app.prisma.company.update({
+        where: { id: books.company.id },
+        data: { status: 'INACTIVE' },
+      });
+
+      const replies = [
+        await api.resolve(discrepancyId, resolveBody()),
+        await api.recalculate({ note: NOTE }),
+      ];
+
+      expect(replies.map(({ status, code }) => [status, code])).toEqual([
+        [403, EApiErrorCode.CompanyInactive],
+        [403, EApiErrorCode.CompanyInactive],
+      ]);
+      const kept = await app.prisma.balanceDiscrepancy.findUniqueOrThrow({
+        where: { id: discrepancyId },
+      });
+      expect(kept.status).toBe(Open);
+      expect(
+        await app.prisma.balanceReconciliationRun.count({ where: { kind: Recalculation } }),
+      ).toBe(0);
+    });
+
     it('refuses six files, a file of someone else, a note blank or too long, and closes nothing', async () => {
       const { discrepancyId } = await onlyOpen();
       const files = await Promise.all(

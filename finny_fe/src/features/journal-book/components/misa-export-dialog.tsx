@@ -5,8 +5,10 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm, useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 
+import { ChoiceReadNotice } from '@/features/approval';
 import { formatMonth } from '@/features/journal';
-import { useFocusAfterSend } from '@/lib';
+import { useReadFailureText } from '@/features/list-filter';
+import { useFocusAfterSend, useKeptRead } from '@/lib';
 import {
   Button,
   Callout,
@@ -25,6 +27,7 @@ import {
 } from '@mindra-ui';
 
 import { misaExportFormSchema } from '../form-schemas';
+import { useMisaNewPartnersQuery } from '../hooks';
 import styles from './misa-export.module.css';
 
 import type { IAccountingOverviewPeriod } from '@finny/shared';
@@ -49,9 +52,9 @@ interface IMisaExportDialogProps {
 }
 
 /**
- * Dialog "Xuất sang MISA" (UC 4.7 bước 11; Figma 1665:224913): the period, then "Chỉ xuất bút toán
- * chưa từng xuất sang MISA" and the reminder about the partner directory, which the design leaves
- * out and the rules keep (D13).
+ * Dialog "Xuất sang MISA" (UC 4.7 bước 11; Figma 1665:224913, 1823:71302): the period, with a
+ * reminder when MISA has to get new partners first, then "Chỉ xuất bút toán chưa từng xuất sang
+ * MISA". The reminder stops nothing.
  */
 export const MisaExportDialog = ({
   periods,
@@ -65,6 +68,7 @@ export const MisaExportDialog = ({
   const { t } = useTranslation('journalBook');
   const periodFieldId = useId();
   const periodErrorId = useId();
+  const reminderId = useId();
   const noteId = useId();
   const nothingNewId = useId();
   const {
@@ -78,6 +82,8 @@ export const MisaExportDialog = ({
   });
   useFocusAfterSend(isPending);
   const [periodId, isOnlyNew] = useWatch({ control, name: ['periodId', 'onlyNew'] });
+  const partners = useKeptRead(useMisaNewPartnersQuery(periodId));
+  const describeFailure = useReadFailureText();
   const chosen = periods.find(({ id }) => id === periodId);
   const period = chosen ? formatMonth(chosen.startDate) : '';
   const nothing = nothingFound?.periodId === periodId ? nothingFound.code : null;
@@ -86,6 +92,9 @@ export const MisaExportDialog = ({
   const requiredKey = errors.periodId?.message;
   const emptyText = isEmpty ? t('misa.noEntries', { period }) : undefined;
   const periodError = requiredKey ? t(requiredKey) : emptyText;
+  // Nothing goes into MISA from a period that cannot be exported.
+  const isReminded = !periodError && partners.data?.hasNewPartners === true;
+  const reminderRef = isReminded ? reminderId : undefined;
 
   return (
     <Dialog open className={styles.dialog} onOpenChange={onClose}>
@@ -101,7 +110,7 @@ export const MisaExportDialog = ({
               {t('misa.period')}
             </FieldLabel>
             <Select
-              aria-describedby={periodError ? periodErrorId : undefined}
+              aria-describedby={periodError ? periodErrorId : reminderRef}
               aria-invalid={periodError ? true : undefined}
               className={styles.select}
               id={periodFieldId}
@@ -117,6 +126,15 @@ export const MisaExportDialog = ({
               ))}
             </Select>
             <FieldError id={periodErrorId}>{periodError}</FieldError>
+            {isReminded ? (
+              <p
+                className={cn(styles.reminder, 'mindra-text-xs-regular')}
+                id={reminderId}
+                role="status"
+              >
+                {t('misa.partnerReminder')}
+              </p>
+            ) : null}
           </Field>
           <label className={cn(styles.mark, 'mindra-text-sm-medium')}>
             <Checkbox
@@ -131,10 +149,9 @@ export const MisaExportDialog = ({
           <FieldError id={nothingNewId}>
             {isNothingNew ? t('misa.nothingNew', { period }) : null}
           </FieldError>
-          <p className={cn(styles.reminder, 'mindra-text-xs-regular')}>
-            {t('misa.partnerReminder')}
-          </p>
         </fieldset>
+        {/* A company without a period has nothing to ask about. */}
+        {periodId ? <ChoiceReadNotice describeError={describeFailure} reads={[partners]} /> : null}
         {error ? <Callout title={error} tone="destructive" /> : null}
         <DialogFooter>
           <Button disabled={isPending} onClick={onClose} variant="outline">

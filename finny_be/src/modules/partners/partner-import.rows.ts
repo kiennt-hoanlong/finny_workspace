@@ -1,6 +1,7 @@
 import {
   EApiErrorCode,
   EPartnerImportColumn,
+  EPartnerImportRowAction,
   EPartnerImportRowReason,
   EPartnerSource,
   FOREIGN_BANK_CODE,
@@ -8,16 +9,19 @@ import {
   TPartnerImportCells,
 } from '@finny/shared';
 import { HttpStatus } from '@nestjs/common';
-import { PartnerImportRowResult, Prisma } from '@prisma/client';
+import { PartnerImportRow, PartnerImportRowResult, Prisma } from '@prisma/client';
 import { AppException } from '../../common/exceptions/app.exception';
+import { ResolvePartnerImportRowDto } from './dto/resolve-partner-import-row.dto';
 import { isPartnerCodeTaken, nextPartnerAutoCode } from './partner-codes';
 import { IDuplicateProbe, IStoredSuggestion } from './partner-duplicates';
+import { partnerCodeTakenError } from './partner-errors';
 import {
   checkImportRow,
   IImportCatalogues,
   IImportEntry,
   splitGroupCodes,
 } from './partner-import-row.rules';
+import { getImportCode } from './partner-import.view';
 import { toPartnerMatchName } from './partner-match.rules';
 import { insertPartner } from './partners.service';
 
@@ -104,6 +108,41 @@ export const importRowDecidedError = (): AppException =>
     EApiErrorCode.PartnerImportRowDecided,
     'The row no longer waits for a choice',
   );
+
+/** Whether `actorId` made this very choice for the row already: pressed twice, it is made once. */
+export const isRowChoiceMade = (
+  row: Pick<PartnerImportRow, 'decidedById' | 'reasonCode' | 'reasonValue' | 'partnerId'>,
+  { action, partnerId, reason }: ResolvePartnerImportRowDto,
+  actorId: string,
+): boolean => {
+  if (row.decidedById !== actorId) {
+    return false;
+  }
+  const { SkippedByUser, UsedExisting } = EPartnerImportRowReason;
+  switch (action) {
+    case EPartnerImportRowAction.Skip:
+      return row.reasonCode === SkippedByUser && row.reasonValue === (reason ?? null);
+    case EPartnerImportRowAction.UseExisting:
+      return row.reasonCode === UsedExisting && row.partnerId === partnerId;
+    // Added, or ended by a fault found when it was checked again.
+    case EPartnerImportRowAction.CreateNew:
+      return row.reasonCode !== SkippedByUser && row.reasonCode !== UsedExisting;
+  }
+};
+
+/**
+ * UC 4.6 6c, before "Không phải, thêm đối tác mới" adds the partner of a row: the code the row came
+ * with must still be free (QT-01). No other code is given in its place. A row without a code passes.
+ */
+export const assertRowCodeFree = async (
+  tx: Prisma.TransactionClient,
+  cells: TPartnerImportCells,
+): Promise<void> => {
+  const code = getImportCode(cells);
+  if (code !== '' && (await isPartnerCodeTaken(tx, code))) {
+    throw partnerCodeTakenError(code);
+  }
+};
 
 /** The banks and groups a row names, read in the transaction that checks it. */
 export const loadCatalogues = async (

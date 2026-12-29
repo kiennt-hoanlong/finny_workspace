@@ -1,4 +1,10 @@
-import { EApiErrorCode, EPartnerStatus, EPermissionAction } from '@finny/shared';
+import {
+  EApiErrorCode,
+  EAuditObjectType,
+  ECompanyRole,
+  EPartnerStatus,
+  EPermissionAction,
+} from '@finny/shared';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
@@ -8,6 +14,7 @@ import {
   hoanLongFixture,
   partnerCompanySettingFixture,
   partnerFixture,
+  refuseLate,
   renderWithProviders,
   savedCompanySettingFixture,
   server,
@@ -83,8 +90,9 @@ const toSavedRow = (
 
 /**
  * Serves the rows as the backend keeps them, and keeps every PUT with its body. As the backend, it
- * refuses a PUT that names another version than the row's (409 CHANGED_SINCE_READ), and saves
- * nothing then; a PUT that names none is not checked. Each save gives the row a new version.
+ * refuses a PUT that names another version than the row's (409 RECORD_CHANGED, with who saved it
+ * and when), and saves nothing then; a PUT that names none is not checked. Each save gives the
+ * row a new version.
  */
 const serveSettings = (initial: IPartnerCompanySetting[]): IPut[] => {
   let rows = initial;
@@ -99,7 +107,14 @@ const serveSettings = (initial: IPartnerCompanySetting[]): IPut[] => {
       const { expectedUpdatedAt, ...values } = body;
       const current = rows.find((row) => row.company.id === companyId);
       if (expectedUpdatedAt !== undefined && expectedUpdatedAt !== current?.updatedAt) {
-        return HttpResponse.json({ code: EApiErrorCode.ChangedSinceRead }, { status: 409 });
+        const named = [
+          EAuditObjectType.PartnerCompanySetting,
+          supplier.code,
+          current?.company.name,
+        ];
+        const who = ['Trần Thị Bình', ECompanyRole.Accountant, current?.updatedAt];
+        const mentions = [...named, ...who];
+        return HttpResponse.json({ code: EApiErrorCode.RecordChanged, mentions }, { status: 409 });
       }
       saves += 1;
       const updatedAt = new Date(Date.UTC(2027, 1, 1, 0, 0, saves)).toISOString();
@@ -115,10 +130,10 @@ const serveSettings = (initial: IPartnerCompanySetting[]): IPut[] => {
 };
 
 /** Every PUT is refused with `code`. */
-const refuseSaves = (status: number, code: EApiErrorCode) => {
+const refuseSaves = (status: number, code: EApiErrorCode, mentions: string[] = []) => {
   server.use(
     http.put('*/partners/:id/company-settings/:companyId', () =>
-      HttpResponse.json({ code }, { status }),
+      HttpResponse.json({ code, mentions }, { status }),
     ),
   );
 };
@@ -337,6 +352,7 @@ describe('PartnerCompanySettingCard', () => {
     ]);
     // The dialog waits for the rows to be read again before it closes.
     expect(cellTexts(await findRow('Mindra')).at(5)).toBe('60');
+    expect(screen.getByText('The settings of NCC0001 at Mindra were saved')).toBeVisible();
   });
 
   it('reads "500.000.000" typed in the limit as 500000000', async () => {
@@ -455,7 +471,42 @@ describe('PartnerCompanySettingCard', () => {
     expect(within(dialog).getByRole('button', { name: 'Save' })).toBeEnabled();
   });
 
-  it('says someone else changed the settings (409 CHANGED_SINCE_READ), keeps the dialog and what was typed, and reads the rows again', async () => {
+  it('takes back why the settings were not saved once the form itself is at fault', async () => {
+    serveSettings([hoanLongRow]);
+    refuseSaves(409, EApiErrorCode.CompanyInactive);
+    signInWith(fin03Cells(EPermissionAction.Update));
+    stubViewportWidth(1440);
+    renderCard();
+    const dialog = await openDialog('Hoàn Long');
+    await save(dialog);
+    expect(await within(dialog).findByText('The settings were not saved')).toBeInTheDocument();
+
+    await userEvent.type(within(dialog).getByLabelText('Credit limit'), '-5');
+    await save(dialog);
+
+    expect(
+      await within(dialog).findByText(
+        'The credit limit and credit days cannot be negative. Enter 0 or more',
+      ),
+    ).toBeInTheDocument();
+    expect(within(dialog).queryByText('The settings were not saved')).not.toBeInTheDocument();
+  });
+
+  it('gives the focus back to "Save" once refused', async () => {
+    serveSettings([hoanLongRow]);
+    server.use(http.put('*/partners/:id/company-settings/:companyId', refuseLate));
+    signInWith(fin03Cells(EPermissionAction.Update));
+    stubViewportWidth(1440);
+    renderCard();
+    const dialog = await openDialog('Hoàn Long');
+
+    await save(dialog);
+
+    expect(await within(dialog).findByText('The settings were not saved')).toBeInTheDocument();
+    await waitFor(() => expect(within(dialog).getByRole('button', { name: 'Save' })).toHaveFocus());
+  });
+
+  it('says someone else changed the settings (409 RECORD_CHANGED), keeps the dialog and what was typed, and reads the rows again', async () => {
     serveSettings([hoanLongRow, mindraRow]);
     signInWith(fin03Cells(EPermissionAction.Update));
     stubViewportWidth(1440);
@@ -481,7 +532,10 @@ describe('PartnerCompanySettingCard', () => {
 
     const callout = await within(dialog).findByRole('alert');
     expect(callout).toHaveTextContent('The settings were not saved');
-    expect(callout).toHaveTextContent('Someone else changed this data. Reload the page');
+    expect(callout).toHaveTextContent(
+      'The settings row of NCC0001 at Mindra was changed by Trần Thị Bình, Accountant, at ' +
+        '10:00 16/01/2027. Reload the page to see the latest version',
+    );
     expect(screen.getByRole('dialog')).toBe(dialog);
     expect(payableDays).toHaveValue('60');
     expect(within(dialog).getByRole('button', { name: 'Save' })).toBeEnabled();
@@ -506,7 +560,7 @@ describe('PartnerCompanySettingCard', () => {
 
   it('says the partner was merged (409) and reads the partner again', async () => {
     serveSettings([hoanLongRow]);
-    refuseSaves(409, EApiErrorCode.PartnerMerged);
+    refuseSaves(409, EApiErrorCode.PartnerMerged, ['NCC0001', 'DT00125']);
     signInWith(fin03Cells(EPermissionAction.Update));
     stubViewportWidth(1440);
     const { queryClient } = renderCard();
@@ -516,7 +570,7 @@ describe('PartnerCompanySettingCard', () => {
     await save(dialog);
 
     expect(await within(dialog).findByRole('alert')).toHaveTextContent(
-      'This partner was merged into another one and can no longer change',
+      'Partner NCC0001 is Merged, so it cannot be edited. Do this on the partner kept, DT00125',
     );
     expect(queryClient.getQueryState(partnerKeys.detail(supplier.id))?.isInvalidated).toBe(true);
   });
@@ -574,7 +628,7 @@ describe('PartnerCompanySettingCard', () => {
     await waitForDialogToClose();
   });
 
-  it('closes on "Cancel" or Escape and sends nothing; it opens again with what is saved', async () => {
+  it('closes on "Cancel" or Escape and sends nothing, once the user agrees to lose what was typed', async () => {
     const puts = serveSettings([mindraRow]);
     signInWith(fin03Cells(EPermissionAction.Update));
     stubViewportWidth(1440);
@@ -583,8 +637,16 @@ describe('PartnerCompanySettingCard', () => {
     let dialog = await openDialog('Mindra');
     await userEvent.type(within(dialog).getByLabelText('Payable credit days'), '60');
     await userEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+    const question = await screen.findByRole('dialog', {
+      name: 'Unsaved data will be lost. Leave anyway?',
+    });
+    await userEvent.click(within(question).getByRole('button', { name: 'Stay' }));
+    expect(within(dialog).getByLabelText('Payable credit days')).toHaveValue('60');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Leave anyway' }));
     await waitForDialogToClose();
 
+    // Opened again with what is saved; nothing typed, so nothing is asked.
     dialog = await openDialog('Mindra');
     expect(within(dialog).getByLabelText('Payable credit days')).toHaveValue('');
     fireEvent.keyDown(document.body, { key: 'Escape' });
@@ -596,14 +658,16 @@ describe('PartnerCompanySettingCard', () => {
     let isDown = true;
     server.use(
       http.get('*/partners/:id/company-settings', () =>
-        isDown ? HttpResponse.json({}, { status: 500 }) : HttpResponse.json([hoanLongRow]),
+        isDown ? HttpResponse.error() : HttpResponse.json([hoanLongRow]),
       ),
     );
     stubViewportWidth(1440);
     renderCard();
 
-    const retry = await screen.findByRole('button', { name: 'Try again' });
-    expect(screen.getByRole('alert')).toHaveTextContent('Something went wrong. Please try again.');
+    const retry = await screen.findByRole('button', { name: 'Reload' });
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'Could not connect to Finny. Check the network, then press Reload',
+    );
     isDown = false;
     await userEvent.click(retry);
 

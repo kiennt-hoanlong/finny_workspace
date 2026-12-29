@@ -281,6 +281,17 @@ export class CreateJournalEntryDto
   @IsOptional()
   @IsBoolean()
   post?: boolean;
+
+  @ApiProperty({
+    type: Number,
+    minimum: 0,
+    required: false,
+    description: 'Of the draft of another content the key has made: saves this one over it',
+  })
+  @IsOptional()
+  @IsInt()
+  @Min(0)
+  replacesVersion?: number;
 }
 
 /** Route 1.2: the whole draft, at the version read. */

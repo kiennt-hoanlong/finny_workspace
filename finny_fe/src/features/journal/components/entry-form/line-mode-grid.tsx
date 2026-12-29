@@ -26,6 +26,7 @@ import { showRowDetail } from './show-on-screen';
 import type { TEntryLinesApi } from './use-entry-lines';
 import type { IEntryPreviewView } from './use-entry-preview';
 import type { ILineCatalogs } from './use-line-catalogs';
+import type { TLinePartnersApi } from './use-line-partners';
 
 /** Columns of the table, the one of the row actions included. */
 const COLUMN_COUNT = 12;
@@ -47,6 +48,7 @@ const HEADERS = [
 
 interface ILineModeGridProps {
   lines: TEntryLinesApi;
+  partners: TLinePartnersApi;
   catalogs: ILineCatalogs;
   contraTexts: IEntryPreviewView['contraTexts'];
   invalidRows: number[];
@@ -56,7 +58,13 @@ interface ILineModeGridProps {
  * The table of "Từng dòng" (Figma 736:290155): one account and one amount a row, the totals and
  * their difference under the rows (red when not 0).
  */
-export const LineModeGrid = ({ lines, catalogs, contraTexts, invalidRows }: ILineModeGridProps) => {
+export const LineModeGrid = ({
+  lines,
+  partners,
+  catalogs,
+  contraTexts,
+  invalidRows,
+}: ILineModeGridProps) => {
   const { t } = useTranslation('journal');
   const { findAccount } = useAccountOptions(POSTING_ACCOUNT_FILTER);
   const [openKey, setOpenKey] = useState<string | null>(null);
@@ -83,6 +91,7 @@ export const LineModeGrid = ({ lines, catalogs, contraTexts, invalidRows }: ILin
         {lines.values.flatMap((line, index) => {
           const key = lines.keys[index] ?? String(index);
           const isDetailOpen = openKey === key;
+          const account = findAccount(line.account?.id ?? null);
           const row = (
             <EntryLineRow
               key={key}
@@ -95,7 +104,10 @@ export const LineModeGrid = ({ lines, catalogs, contraTexts, invalidRows }: ILin
               lines={lines}
               onProjectCost={() => setOpenKey(key)}
               onToggleDetail={() => setOpenKey(isDetailOpen ? null : key)}
-              usage={getLineUsage(findAccount(line.account?.id ?? null))}
+              usage={getLineUsage(account)}
+              partnerBox={partners.getBox(account, (partner) =>
+                lines.changePartner(index, partner),
+              )}
             />
           );
           if (!isDetailOpen) return [row];

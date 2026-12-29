@@ -55,6 +55,20 @@ describe('RecordVersionsService (FIN-01 mục 6 dòng 7, 12)', () => {
 
       await expect(service.assertFresh(tx, record, READ_AT, context, true)).resolves.toBe('repeat');
     });
+
+    it('FIN-03 mục 6 takes nothing saved for a version too', async () => {
+      const emptied = { ...record, updatedAt: null };
+      staleRecords.describeChange.mockResolvedValue({ isOwn: false, mentions: OTHER });
+      const changed = conflict(EApiErrorCode.RecordChanged, ['PROJECT', 'DA-01', '', ...OTHER]);
+
+      await expect(service.assertFresh(tx, emptied, null, context, false)).resolves.toBe('write');
+      expect(staleRecords.describeChange).not.toHaveBeenCalled();
+      // Emptied since it was read, or saved since the page saw nothing.
+      await expect(service.assertFresh(tx, emptied, READ_AT, context, false)).rejects.toEqual(
+        changed,
+      );
+      await expect(service.assertFresh(tx, record, null, context, false)).rejects.toEqual(changed);
+    });
   });
 
   describe('assertMove', () => {
@@ -97,6 +111,30 @@ describe('RecordVersionsService (FIN-01 mục 6 dòng 7, 12)', () => {
           AND: [
             { before: { path: ['status'], equals: 'ACTIVE' } },
             { after: { path: ['status'], equals: 'INACTIVE' } },
+          ],
+        },
+      });
+    });
+
+    it('FIN-03 mục 6 asks who moved another field, a flag included, of its own lines', async () => {
+      staleRecords.describeChange.mockResolvedValue({ isOwn: true, mentions: [SAVED_AT] });
+      const alsoSavedBy = [{ objectType: EAuditObjectType.PartnerAlias }];
+
+      await service.assertMove(tx, { ...record, alsoSavedBy }, READ_AT, context, {
+        field: 'isDefault',
+        current: true,
+        from: false,
+        to: true,
+        alreadyDone: () => done,
+      });
+
+      const [, asked] = staleRecords.describeChange.mock.calls[0] as [unknown, object];
+      expect(asked).toMatchObject({
+        alsoSavedBy: [],
+        match: {
+          AND: [
+            { before: { path: ['isDefault'], equals: false } },
+            { after: { path: ['isDefault'], equals: true } },
           ],
         },
       });

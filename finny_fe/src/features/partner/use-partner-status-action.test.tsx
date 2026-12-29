@@ -1,4 +1,11 @@
-import { EApiErrorCode, EAuditModule, EPartnerStatus, EPermissionAction } from '@finny/shared';
+import {
+  EApiErrorCode,
+  EAuditModule,
+  EAuditObjectType,
+  ECompanyRole,
+  EPartnerStatus,
+  EPermissionAction,
+} from '@finny/shared';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
@@ -42,16 +49,19 @@ const StatusOnPage = ({ partner }: { partner: IPartner }) => {
   return (
     <>
       <PartnerDetailHeader actions={status.actions} partner={partner} />
-      {partner.status === EPartnerStatus.Inactive ? (
-        <PartnerInactiveNotice activateError={status.activateError} />
-      ) : null}
+      <PartnerInactiveNotice
+        activateError={status.activateError}
+        canActivate={status.actions.length > 0}
+        partner={partner}
+      />
       {status.isDialogOpen ? (
         <DeactivatePartnerDialog
-          code={partner.code}
           error={status.deactivateError}
+          isConfirmDisabled={status.isConfirmDisabled}
           isPending={status.isDeactivating}
           onCancel={status.closeDialog}
           onConfirm={status.deactivate}
+          partner={partner}
         />
       ) : null}
     </>
@@ -84,26 +94,30 @@ const ActionsOf = ({ partner }: { partner: IPartner }) => {
 /**
  * The partner as the server keeps it: a PATCH changes what it was sent and gives the partner a new
  * version, and the bodies are kept. As the backend, it refuses a PATCH that names another version
- * than the partner's (409 CHANGED_SINCE_READ). `refusal` answers every PATCH instead, until it is
- * cleared.
+ * than the partner's (409 RECORD_CHANGED, with who saved it and when). `refusal` answers every
+ * PATCH instead, until it is cleared.
  */
 const servePartner = (initial: IPartner) => {
   const state = {
     partner: initial,
     bodies: [] as IUpdatePartnerInput[],
-    refusal: null as { status: number; code: EApiErrorCode } | null,
+    refusal: null as { status: number; code: EApiErrorCode; mentions?: string[] } | null,
   };
   server.use(
     http.get('*/partners/:id', () => HttpResponse.json(state.partner)),
     http.patch('*/partners/:id', async ({ request }) => {
-      const body = (await request.json()) as IUpdatePartnerInput;
-      state.bodies.push(body);
+      const input = (await request.json()) as IUpdatePartnerInput;
+      state.bodies.push(input);
       if (state.refusal) {
-        return HttpResponse.json({ code: state.refusal.code }, { status: state.refusal.status });
+        const { status, ...body } = state.refusal;
+        return HttpResponse.json(body, { status });
       }
-      const { expectedUpdatedAt, ...fields } = body;
+      const { expectedUpdatedAt, ...fields } = input;
       if (expectedUpdatedAt !== undefined && expectedUpdatedAt !== state.partner.updatedAt) {
-        return HttpResponse.json({ code: EApiErrorCode.ChangedSinceRead }, { status: 409 });
+        const named = [EAuditObjectType.Partner, state.partner.code, ''];
+        const who = ['Trần Thị Bình', ECompanyRole.Accountant, state.partner.updatedAt];
+        const mentions = [...named, ...who];
+        return HttpResponse.json({ code: EApiErrorCode.RecordChanged, mentions }, { status: 409 });
       }
       const updatedAt = new Date(Date.parse(state.partner.updatedAt) + 60_000).toISOString();
       state.partner = { ...state.partner, ...fields, updatedAt };
@@ -115,6 +129,10 @@ const servePartner = (initial: IPartner) => {
 
 const renderPage = (locale: 'en' | 'vi' = 'en') =>
   renderWithProviders(<PartnerPage />, { route: '/catalogs/partners/pt-1', locale });
+
+/** The question "Ngừng dùng" asks: until what the partner has open is read, it says nothing. */
+const findQuestion = async (): Promise<HTMLElement> =>
+  screen.findByRole('dialog', { description: /./ });
 
 describe('usePartnerStatusAction', () => {
   beforeEach(() => {
@@ -132,7 +150,8 @@ describe('usePartnerStatusAction', () => {
     renderPage('vi');
 
     await user.click(await screen.findByRole('button', { name: 'Ngừng dùng' }));
-    const dialog = screen.getByRole('dialog', { name: 'Ngừng dùng NCC0001?' });
+    const dialog = await findQuestion();
+    expect(dialog).toHaveAccessibleName('Ngừng dùng đối tác NCC0001?');
     expect(dialog).toHaveAccessibleDescription('Đối tác sẽ không chọn được trên chứng từ mới');
     expect(within(dialog).getByRole('button', { name: 'Không' })).toBeEnabled();
     expect(backend.bodies).toEqual([]);
@@ -143,11 +162,12 @@ describe('usePartnerStatusAction', () => {
     await waitFor(() => {
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     });
-    const notice = screen.getByRole('status');
-    expect(notice).toHaveTextContent('Đối tác đang Ngừng dùng');
-    expect(notice).toHaveTextContent(
-      'Không chọn được trên chứng từ mới. Chứng từ đã có giữ nguyên; bấm Dùng lại để chọn lại được.',
+    expect(
+      screen.getByText('Đối tác đang Ngừng dùng').closest('[role="status"]'),
+    ).toHaveTextContent(
+      'Không chọn được trên chứng từ mới. Chứng từ đã có giữ nguyên; bấm Dùng lại để chọn lại được',
     );
+    expect(screen.getByText('Đã ngừng dùng đối tác NCC0001')).toBeVisible();
     // The Update cell is not held: the body holds the status and the version of the partner the
     // page read, which needs no cell. Any other field would be refused.
     expect(backend.bodies).toEqual([
@@ -164,11 +184,27 @@ describe('usePartnerStatusAction', () => {
     await user.click(await screen.findByRole('button', { name: 'Use again' }));
 
     expect(await screen.findByRole('button', { name: 'Stop using' })).toBeInTheDocument();
+    expect(await screen.findByText('Partner NCC0001 is in use again')).toBeVisible();
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(screen.queryByText('This partner is not in use')).not.toBeInTheDocument();
     expect(backend.bodies).toEqual([
       { status: EPartnerStatus.Active, expectedUpdatedAt: inactivePartner.updatedAt },
     ]);
+  });
+
+  it('sends a user who may not use it again to an accountant (UC 4.3)', async () => {
+    signInWith(fin03Cells(EPermissionAction.Create, EPermissionAction.Update));
+    servePartner(inactivePartner);
+    renderPage('vi');
+    await screen.findByText('signed in');
+
+    const notice = await screen.findByRole('status');
+    expect(notice).toHaveTextContent('Đối tác đang Ngừng dùng');
+    expect(notice).toHaveTextContent(
+      'Không chọn được trên chứng từ mới. Chứng từ đã có giữ nguyên. ' +
+        'Hãy nhờ kế toán dùng lại đối tác này',
+    );
+    expect(screen.queryByRole('button', { name: 'Dùng lại' })).not.toBeInTheDocument();
   });
 
   it('sends nothing when the answer is "Không"', async () => {
@@ -178,7 +214,7 @@ describe('usePartnerStatusAction', () => {
     renderPage();
 
     await user.click(await screen.findByRole('button', { name: 'Stop using' }));
-    await user.click(screen.getByRole('button', { name: 'No' }));
+    await user.click(within(await findQuestion()).getByRole('button', { name: 'No' }));
 
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(backend.bodies).toEqual([]);
@@ -275,7 +311,7 @@ describe('usePartnerStatusAction', () => {
       renderPage();
 
       await user.click(await screen.findByRole('button', { name: 'Stop using' }));
-      const dialog = screen.getByRole('dialog');
+      const dialog = await findQuestion();
       await user.click(within(dialog).getByRole('button', { name: 'Stop using' }));
 
       const callout = await within(dialog).findByRole('alert');
@@ -288,7 +324,7 @@ describe('usePartnerStatusAction', () => {
       // Asked again, the dialog no longer shows the last failure.
       await user.click(within(dialog).getByRole('button', { name: 'No' }));
       await user.click(screen.getByRole('button', { name: 'Stop using' }));
-      expect(within(screen.getByRole('dialog')).queryByRole('alert')).not.toBeInTheDocument();
+      expect(within(await findQuestion()).queryByRole('alert')).not.toBeInTheDocument();
     });
 
     it('shows why "Dùng lại" failed under the title row, above the notice', async () => {
@@ -325,12 +361,16 @@ describe('usePartnerStatusAction', () => {
 
       await user.click(await screen.findByRole('button', { name: 'Stop using' }));
       backend.partner = partnerMergedFixture;
-      backend.refusal = { status: 409, code: EApiErrorCode.PartnerMerged };
-      const dialog = screen.getByRole('dialog');
+      backend.refusal = {
+        status: 409,
+        code: EApiErrorCode.PartnerMerged,
+        mentions: ['NCC0001', 'DT00125'],
+      };
+      const dialog = await findQuestion();
       await user.click(within(dialog).getByRole('button', { name: 'Stop using' }));
 
       expect(await within(dialog).findByRole('alert')).toHaveTextContent(
-        'This partner was merged into another one and can no longer change',
+        'Partner NCC0001 is Merged, so it cannot be stopped. Do this on the partner kept, DT00125',
       );
       // Read again, the page shows it merged: no action is left behind the dialog.
       await waitFor(() => {
@@ -350,14 +390,17 @@ describe('usePartnerStatusAction', () => {
       backend.partner = {
         ...partnerFixture,
         name: 'Công ty CP Giấy An Phát',
-        updatedAt: '2026-01-02T00:00:00.000Z',
+        updatedAt: '2027-01-12T03:05:00.000Z',
       };
-      const dialog = screen.getByRole('dialog');
+      const dialog = await findQuestion();
       await user.click(within(dialog).getByRole('button', { name: 'Ngừng dùng' }));
 
       const callout = await within(dialog).findByRole('alert');
       expect(callout).toHaveTextContent('Chưa đổi được trạng thái');
-      expect(callout).toHaveTextContent('Dữ liệu đã được người khác thay đổi. Hãy tải lại trang');
+      expect(callout).toHaveTextContent(
+        'Đối tác NCC0001 đã được Trần Thị Bình, Kế toán, đổi lúc 10:05 12/01/2027. ' +
+          'Hãy tải lại trang để xem bản mới nhất',
+      );
       expect(backend.bodies).toEqual([
         { status: EPartnerStatus.Inactive, expectedUpdatedAt: partnerFixture.updatedAt },
       ]);
@@ -366,6 +409,25 @@ describe('usePartnerStatusAction', () => {
       expect(
         await screen.findByRole('heading', { level: 1, name: 'NCC0001 Công ty CP Giấy An Phát' }),
       ).toBeInTheDocument();
+    });
+
+    it('keeps saying that someone else used the partner again first (MSG-CHUNG-04)', async () => {
+      const user = userEvent.setup();
+      signInWith(fin03Cells(EPermissionAction.Delete));
+      const backend = servePartner(inactivePartner);
+      renderPage('vi');
+
+      await screen.findByRole('button', { name: 'Dùng lại' });
+      backend.partner = partnerFixture;
+      backend.refusal = { status: 409, code: EApiErrorCode.DoneBySomeoneElse };
+      await user.click(screen.getByRole('button', { name: 'Dùng lại' }));
+
+      // The partner is read again and found in use: the notice goes, what happened stays told.
+      expect(await screen.findByRole('button', { name: 'Ngừng dùng' })).toBeInTheDocument();
+      expect(screen.getByRole('alert')).toHaveTextContent(
+        'Việc này vừa được người khác làm. Hãy tải lại trang',
+      );
+      expect(screen.queryByText('Đối tác đang Ngừng dùng')).not.toBeInTheDocument();
     });
   });
 });

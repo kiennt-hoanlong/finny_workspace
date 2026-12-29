@@ -50,23 +50,27 @@ const composeLine = (line: TNormalizableLine) =>
   }) satisfies Record<keyof TNormalizableLine, TCell>;
 
 const composeFile = ({ storedFileId, purpose, fileCategory, note }: TDraftFile): string =>
-  JSON.stringify([storedFileId, purpose, fileCategory, note]);
+  JSON.stringify({ storedFileId, purpose, fileCategory, note } satisfies Record<
+    keyof TDraftFile,
+    TCell
+  >);
 
 const composeForm = ({ lines, attachments, ...header }: IDraftContent): string =>
-  JSON.stringify([
-    header.postingDate,
-    header.documentDate,
-    header.documentTypeId,
-    header.documentNumberSource,
+  JSON.stringify({
+    postingDate: header.postingDate,
+    documentDate: header.documentDate,
+    documentTypeId: header.documentTypeId,
+    documentNumberSource: header.documentNumberSource,
     // The system gives the other ones, at the posting.
-    header.documentNumberSource === EDocumentNumberSource.Manual ? header.documentNumber : null,
-    header.description,
-    header.currencyCode,
-    header.templateId,
-    header.inputMode,
-    lines.map(composeLine),
-    attachments.map(composeFile).sort(),
-  ]);
+    documentNumber:
+      header.documentNumberSource === EDocumentNumberSource.Manual ? header.documentNumber : null,
+    description: header.description,
+    currencyCode: header.currencyCode,
+    templateId: header.templateId,
+    inputMode: header.inputMode,
+    lines: lines.map(composeLine),
+    attachments: attachments.map(composeFile).sort(),
+  } satisfies Record<keyof IDraftContent, unknown>);
 
 /**
  * FIN-01 mục 6 dòng 7: the draft sent again as it is saved. Both as `normalizeEntryHeader` and

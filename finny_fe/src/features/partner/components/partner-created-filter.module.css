@@ -1,8 +1,9 @@
-/* The look of the toolbar's Select fields beside it (Figma "Input"), with their chevron. */
+/* The look of the Select fields beside it (Figma "Input"), with the icon of a Date Input. */
 .trigger {
   display: flex;
   align-items: center;
   gap: var(--mindra-space-2);
+  width: 100%;
   min-width: 0;
   height: var(--mindra-input-height);
   padding-inline: var(--mindra-input-padding-x);
@@ -20,6 +21,10 @@
 .trigger[aria-expanded='true'],
 .trigger:focus-visible {
   border-color: var(--mindra-ring);
+}
+
+.trigger.backwards {
+  border-color: var(--mindra-destructive);
 }
 
 .value {

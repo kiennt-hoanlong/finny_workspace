@@ -44,6 +44,9 @@ type TPartnerBankAccountRow = Prisma.PartnerBankAccountGetPayload<{
   select: typeof PARTNER_BANK_ACCOUNT_VIEW_SELECT;
 }>;
 
+/** QT-32 c: an account is named by its bank and its last 4 digits, never in full. */
+export const getLastDigits = (accountNo: string): string => accountNo.slice(-4);
+
 /**
  * An account as it is shown: the bank typed in at "Ngân hàng nước ngoài" (QT-27.1 d), and the
  * number of a person's account by its last 4 characters, an organization's in full (QT-34 a, d).

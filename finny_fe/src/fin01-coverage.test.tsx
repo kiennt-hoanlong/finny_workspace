@@ -886,12 +886,12 @@ describe('the matrix by the keyboard (X6)', () => {
   });
 });
 
-describe('X7 a partner being added, out of the question of FIN-01', () => {
+describe('X7 a partner being added', () => {
   const CELLS = fin03Cells(EPermissionAction.Create, EPermissionAction.Update);
   const type = async (label: string, text: string): Promise<void> =>
     userEvent.type(await screen.findByLabelText(label), text);
 
-  it('the menu leaves at once, a logout asks, and a save opens the partner', async () => {
+  it('the menu and a logout ask, and a save opens the partner', async () => {
     server.use(
       http.post('*/api/backend/partners/duplicate-suggestions', () => HttpResponse.json([])),
     );
@@ -907,8 +907,9 @@ describe('X7 a partner being added, out of the question of FIN-01', () => {
     expect(screen.getByLabelText('Tên đối tác')).toHaveValue('Minh An');
 
     await clickMenu('Tổng quan');
+    await answerLeave('Vẫn rời đi');
     await waitFor(() => expect(path()).toBe('/'));
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    await noDialog();
 
     await go(-1);
     await type('Tên đối tác', 'Minh An');

@@ -16,6 +16,7 @@ import {
   signInWith,
 } from '@/test-utils';
 
+import { ChangePartnerCodePage } from './change-partner-code-page';
 import { EditPartnerPage } from './edit-partner-page';
 import { NewPartnerPage } from './new-partner-page';
 import { PartnerDetailPage } from './partner-detail-page';
@@ -43,6 +44,7 @@ const renderAt = (route: string, locale?: TLocale) =>
           <Route element={<NewPartnerPage />} path="new" />
           <Route element={<PartnerDetailPage />} path=":id" />
           <Route element={<EditPartnerPage />} path=":id/edit" />
+          <Route element={<ChangePartnerCodePage />} path=":id/change-code" />
         </Route>
       </Route>
     </Routes>,
@@ -81,6 +83,7 @@ describe('the pages of the directory for a user without View (UC 4.1 4b)', () =>
     '/catalogs/partners/new',
     '/catalogs/partners/pt-1',
     '/catalogs/partners/pt-1/edit',
+    '/catalogs/partners/pt-1/change-code',
   ])('refuses %s, reads no partner, and has the server log it once', async (route) => {
     const readPartners = vi.fn(() => HttpResponse.json(partnerFixture));
     server.use(http.get('*/partners', readPartners), http.get('*/partners/:id', readPartners));
@@ -225,6 +228,7 @@ describe('an administrator who opens "Thêm đối tác" or "Sửa đối tác" 
   it.each([
     ['/catalogs/partners/new', EPermissionAction.Create],
     ['/catalogs/partners/pt-1/edit', EPermissionAction.Update],
+    ['/catalogs/partners/pt-1/change-code', EPermissionAction.Update],
   ])('says why at %s, and has the server log the refusal', async (path, action) => {
     const readPartner = vi.fn(() => HttpResponse.json(partnerFixture));
     server.use(http.get('*/partners/:id', readPartner));
@@ -240,22 +244,21 @@ describe('an administrator who opens "Thêm đối tác" or "Sửa đối tác" 
     expect(readPartner).not.toHaveBeenCalled();
   });
 
-  it('says why without View too, the cell the line then names (UC 4.2 1a)', async () => {
-    const checks = recordScreenChecks();
-    signInAsAdministrator([]);
-    renderAt('/catalogs/partners/new');
+  it.each(['/catalogs/partners/new', '/catalogs/partners/pt-1/change-code'])(
+    'says why at %s without View too, the cell the line then names (UC 4.2 1a)',
+    async (path) => {
+      const checks = recordScreenChecks();
+      signInAsAdministrator([]);
+      renderAt(path);
 
-    expect(await findRefusal(ADMINISTRATOR_REFUSED)).toBeInTheDocument();
-    await waitFor(() => {
-      expect(checks).toEqual([
-        {
-          module: EAuditModule.Fin03,
-          action: EPermissionAction.View,
-          path: '/catalogs/partners/new',
-        },
-      ]);
-    });
-  });
+      expect(await findRefusal(ADMINISTRATOR_REFUSED)).toBeInTheDocument();
+      await waitFor(() => {
+        expect(checks).toEqual([
+          { module: EAuditModule.Fin03, action: EPermissionAction.View, path },
+        ]);
+      });
+    },
+  );
 
   it('says it in the words of the spec', async () => {
     signInAsAdministrator();

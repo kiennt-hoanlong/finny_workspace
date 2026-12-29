@@ -25,6 +25,7 @@ import type { TEntryLinesApi } from './use-entry-lines';
 import type { IEntryPreviewView } from './use-entry-preview';
 import type { TForeignLinesApi } from './use-foreign-lines';
 import type { ILineCatalogs } from './use-line-catalogs';
+import type { TLinePartnersApi } from './use-line-partners';
 
 /** "Chi tiết dòng" to "Tỷ giá": the cells of the total row before the totals. */
 const BEFORE_TOTALS_SPAN = 4;
@@ -50,6 +51,7 @@ const HEADERS = [
 interface IForeignLineGridProps {
   lines: TEntryLinesApi;
   foreign: TForeignLinesApi;
+  partners: TLinePartnersApi;
   catalogs: ILineCatalogs;
   /** For the lines in dong alone: their fund sources hold dong. */
   dongCatalogs: ILineCatalogs;
@@ -66,6 +68,7 @@ interface IForeignLineGridProps {
 export const ForeignLineGrid = ({
   lines,
   foreign,
+  partners,
   catalogs,
   dongCatalogs,
   foreignDigits,
@@ -143,6 +146,7 @@ export const ForeignLineGrid = ({
                   index={index}
                   line={line}
                   lines={lines}
+                  partners={partners}
                   span={columnCount}
                 />
               ) : null}

@@ -271,6 +271,8 @@ export const partnerTermsSchema = z.array(
     partnerId: z.string(),
     receivableCreditDays: z.number().nullable(),
     payableCreditDays: z.number().nullable(),
+    // A server from before TASK-1300 does not tell: the author picks the account.
+    defaultAccountId: z.string().nullable().default(null),
   }),
 ) satisfies z.ZodType<IPartnerTerms[]>;
 

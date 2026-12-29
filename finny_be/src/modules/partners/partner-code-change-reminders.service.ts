@@ -45,7 +45,7 @@ const STEP_MOVES = 'partner-code-change-step-moves';
 export const CODE_CHANGE_MOVES_EVERY_MINUTES = 5;
 
 const { Pending } = EPartnerCodeChangeStatus;
-const { Waiting, Skipped } = EPartnerCodeChangeStepStatus;
+const { Waiting } = EPartnerCodeChangeStepStatus;
 
 const REMINDER_SELECT = {
   ...CODE_CHANGE_SELECT,
@@ -272,14 +272,16 @@ export class PartnerCodeChangeRemindersService implements OnModuleInit {
     now: Date,
   ): Promise<IReminderDone> {
     const waiting = steps.find(({ status }) => status === Waiting);
-    if (!waiting) {
+    const deciderIds = findWaitingStepDeciderIds(facts, steps, deciders);
+    // Nobody to remind, no reminder counted: the first run after somebody takes the role reminds
+    // them, of all the days the step has waited (QT-24.2 b, QT-24.4 d).
+    if (!waiting || deciderIds.length === 0) {
       return NOTHING_DONE;
     }
     const waitingSince = findWaitingSince(turns, waiting.role) ?? waitingSinceOf(row, waiting.role);
     const sent = row.reminders.filter(({ approverRole }) => approverRole === waiting.role);
-    const ceoStep = steps.find(({ role }) => role === ECompanyRole.Ceo);
     const action = decideCodeChangeReminder({
-      canPassOn: waiting.role === ECompanyRole.ChiefAccountant && ceoStep?.status !== Skipped,
+      role: waiting.role,
       waitingSince,
       remindersSent: sent.length,
       // A reminder from before the step moved away and back starts no count of days.
@@ -307,12 +309,7 @@ export class PartnerCodeChangeRemindersService implements OnModuleInit {
           sentAt: now,
         },
       });
-      const noticeIds = await this.notices.recordReminder(
-        tx,
-        row,
-        findWaitingStepDeciderIds(facts, steps, deciders),
-        action.waitedDays,
-      );
+      const noticeIds = await this.notices.recordReminder(tx, row, deciderIds, action.waitedDays);
       return { outcome: 'REMINDED', noticeIds };
     }
     await tx.partnerCodeChange.update({

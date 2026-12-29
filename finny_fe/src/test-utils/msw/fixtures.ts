@@ -63,7 +63,8 @@ import type { TAuthUser } from '@/features/auth';
 import type { IPaginatedResponse } from '@/lib';
 
 export const partnerGroupFixture: IPartnerGroup = {
-  id: 'pg-1',
+  // An id of the API: the list drops any other from its address.
+  id: '5e0c1f6a-2f0b-4a53-9d55-7a1f0c9be001',
   code: 'VPP',
   name: 'Office supplies',
   isActive: true,
@@ -72,9 +73,18 @@ export const partnerGroupFixture: IPartnerGroup = {
   updatedAt: '2026-01-01T00:00:00.000Z',
 };
 
+/** No partner in it: the only kind of group that can be deleted (QT-35 b). */
+export const emptyPartnerGroupFixture: IPartnerGroup = {
+  ...partnerGroupFixture,
+  id: '5e0c1f6a-2f0b-4a53-9d55-7a1f0c9be002',
+  code: 'VT',
+  name: 'Building materials',
+  partnerCount: 0,
+};
+
 export const partnerGroupPageFixture: IPaginatedResponse<IPartnerGroup> = {
-  items: [partnerGroupFixture],
-  meta: { page: 1, limit: 20, total: 1, totalPages: 1 },
+  items: [partnerGroupFixture, emptyPartnerGroupFixture],
+  meta: { page: 1, limit: 100, total: 2, totalPages: 1 },
 };
 
 /** A supplier in one group: the shape `GET /partners/:id` answers with. */
@@ -313,6 +323,7 @@ export const partnerImportPendingRowPageFixture: IPaginatedResponse<IPartnerImpo
         externalSystem: null,
         createdAt: partnerImportFixture.createdAt,
       },
+      takenCode: null,
     },
   ],
   meta: { page: 1, limit: 20, total: 1, totalPages: 1 },
@@ -373,7 +384,11 @@ const chiefAccountantSkippedStep: IPartnerCodeChangeStep = {
   skipReason: EPartnerCodeChangeSkipReason.SubmitterHoldsRole,
 };
 
-const closedViewer = { canWithdraw: false, decidableRole: null };
+const closedViewer: IPartnerCodeChange['viewer'] = {
+  canWithdraw: false,
+  decidableRole: null,
+  isKeptOffCeoStep: false,
+};
 
 /**
  * Design 4.10 steps 2 and 3: the chief accountant sent it at Hoàn Long, so only the CEO approves.
@@ -399,7 +414,7 @@ export const partnerCodeChangeFixture: IPartnerCodeChange = {
   mergedInto: null,
   isPartnerDeleted: false,
   misaCompanies: [],
-  viewer: { canWithdraw: true, decidableRole: null },
+  viewer: { ...closedViewer, canWithdraw: true },
 };
 
 /** UC 4.10 check 2: an accountant sent it, and it waits for the chief accountant, who sees it. */
@@ -420,7 +435,7 @@ export const partnerCodeChangeAtChiefAccountantFixture: IPartnerCodeChange = {
     },
     { ...codeChangeStep, role: ECompanyRole.Ceo, status: EPartnerCodeChangeStepStatus.Upcoming },
   ],
-  viewer: { canWithdraw: false, decidableRole: ECompanyRole.ChiefAccountant },
+  viewer: { ...closedViewer, decidableRole: ECompanyRole.ChiefAccountant },
 };
 
 /** Design 4.10 step 5: the CEO approved, the partner carries DT00200 and MISA must follow. */

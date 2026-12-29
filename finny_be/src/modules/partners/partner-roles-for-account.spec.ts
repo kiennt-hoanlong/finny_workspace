@@ -1,20 +1,24 @@
-import { partnerRolesForAccount } from '@finny/shared';
+import { EAccountDueDateSource, partnerRolesForAccount } from '@finny/shared';
 
-const customer = { isCustomer: true, isSupplier: false };
-const supplier = { isCustomer: false, isSupplier: true };
+const { PaymentTermReceivable, PaymentTermPayable, ...otherSources } = EAccountDueDateSource;
 
 describe('partnerRolesForAccount (FIN-03 QT-33 a, UC 4.4 bước 3)', () => {
-  it.each([
-    ['131', customer],
-    ['1311', customer],
-    ['331', supplier],
-    ['3311', supplier],
-  ])('picks the roles of a partner created on a line of account %s', (account, roles) => {
-    expect(partnerRolesForAccount(account)).toEqual(roles);
+  it('picks "Khách hàng" where the due date follows the receivable days, as on 131', () => {
+    expect(partnerRolesForAccount(PaymentTermReceivable)).toEqual({
+      isCustomer: true,
+      isSupplier: false,
+    });
   });
 
-  // Another account: no role picked, the user chooses. 1331 and 3331 only start like 131 and 331.
-  it.each(['642', '1331', '3331', '13'])('picks no role on a line of account %s', (account) => {
-    expect(partnerRolesForAccount(account)).toBeNull();
+  it('picks "Nhà cung cấp" where it follows the payable days, as on 331', () => {
+    expect(partnerRolesForAccount(PaymentTermPayable)).toEqual({
+      isCustomer: false,
+      isSupplier: true,
+    });
+  });
+
+  // Any other account, one that also starts with 131 or 331 included: the user chooses.
+  it.each([...Object.values(otherSources), null])('picks no role for the source %s', (source) => {
+    expect(partnerRolesForAccount(source)).toBeNull();
   });
 });

@@ -1,5 +1,5 @@
 import { fireEvent, screen, waitFor } from '@testing-library/react';
-import { http, HttpResponse } from 'msw';
+import { delay, http, HttpResponse } from 'msw';
 
 import {
   partnerCompanySettingFixture,
@@ -18,7 +18,7 @@ const companyId = partnerCompanySettingFixture.company.id;
 
 const SaveProbe = () => {
   const settings = usePartnerCompanySettingsQuery(partnerId);
-  const save = useUpdatePartnerCompanySettingMutation();
+  const save = useUpdatePartnerCompanySettingMutation(vi.fn());
   const onClick = () =>
     save.mutate({ partnerId, companyId, input: { receivableAccountCode: '1311' } });
   return (
@@ -57,5 +57,24 @@ describe('useUpdatePartnerCompanySettingMutation', () => {
     await waitFor(() => {
       expect(reads).toBe(2);
     });
+  });
+
+  it('tells a failure at once, while the rows are still being read again', async () => {
+    let reads = 0;
+    server.use(
+      http.get('*/partners/:id/company-settings', async () => {
+        reads += 1;
+        if (reads > 1) await delay('infinite');
+        return HttpResponse.json([partnerCompanySettingFixture]);
+      }),
+      http.put('*/partners/:id/company-settings/:companyId', () => HttpResponse.error()),
+    );
+    renderWithProviders(<SaveProbe />);
+    await screen.findByText('rows 1');
+
+    fireEvent.click(screen.getByRole('button', { name: 'save' }));
+
+    expect(await screen.findByText('failed')).toBeInTheDocument();
+    await waitFor(() => expect(reads).toBe(2));
   });
 });

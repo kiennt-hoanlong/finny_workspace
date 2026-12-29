@@ -237,7 +237,7 @@
     "periodRequired": "No period chosen. Choose a period",
     "onlyNew": "Only entries never exported to MISA",
     "onlyNewNote": "Cleared, the whole period is exported, with the entries exported before",
-    "partnerReminder": "Export the new partners of the period (FIN-03) and import them into MISA before importing this file",
+    "partnerReminder": "This period has new partners MISA does not have yet. Export the partner directory and import it into MISA first, then import this file",
     "noEntries": "Period {{period}} has no closed entry to export. Close the MISA version of this period or choose another one",
     "nothingNew": "Period {{period}} has no closed entry left to export. Clear the checkbox to export the whole period again, or close more entries",
     "cancel": "Cancel",
@@ -252,7 +252,8 @@
     "catchUpCancel": "No",
     "catchUpConfirm": "Export anyway",
     "failed": "Nothing was exported to MISA and nothing has changed. Try again",
-    "done": "Exported to MISA. Period {{period}}, entries: {{total}}, file {{file}}",
+    "done": "Exported to MISA",
+    "doneDetail": "Period {{period}}, entry lines: {{total}}, file {{file}}",
     "downloadFailed": "Period {{period}} was exported but its file did not arrive. Press Download again.",
     "retryDownload": "Download again"
   },
@@ -268,6 +269,7 @@
       "lineCount": "Lines",
       "file": "File"
     },
-    "download": "Download {{file}}"
+    "download": "Download {{file}}",
+    "downloaded": "Downloaded the file of the export of {{date}} again"
   }
 }

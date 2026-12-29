@@ -1,6 +1,8 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 
+import { useState } from 'react';
+
 import { EApiErrorCode } from '@finny/shared';
 import { act, fireEvent, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -10,6 +12,7 @@ import {
   partnerMergeSuggestionFixture,
   renderWithProviders,
   server,
+  sessionUserFixture,
   stubModalDialogs,
 } from '@/test-utils';
 
@@ -17,7 +20,7 @@ import { partnerKeys, partnerMergeSuggestionKeys } from '../queries';
 import pickerStyles from './partner-merge-picker.module.css';
 import { PartnerMergeSuggestDialog } from './partner-merge-suggest-dialog';
 
-import type { IPartner } from '@finny/shared';
+import type { IPartner, IPartnerMergeSuggestion } from '@finny/shared';
 
 import type { TLocale } from '@/i18n';
 import type { IPaginatedResponse } from '@/lib';
@@ -43,6 +46,13 @@ const renderDialog = (locale: TLocale = 'en') => {
     { locale },
   );
   return Object.assign(result, { onDismiss });
+};
+
+/** The partner page, which closes the dialog on "Cancel". */
+const DismissedDialog = () => {
+  const [isOpen, setIsOpen] = useState(true);
+  if (!isOpen) return null;
+  return <PartnerMergeSuggestDialog onDismiss={() => setIsOpen(false)} partner={first} />;
 };
 
 /**
@@ -80,6 +90,10 @@ const handleCreate = (answer: () => Response | Promise<Response> = created): unk
   );
   return bodies;
 };
+
+/** What the corner of the screen says once the suggestion is made (UC 4.9 1a). */
+const ADDED =
+  'Merge suggestion added for DT00131 and DT00125. An accountant will review and decide';
 
 /** The API refuses with `code`, as its error body says it. */
 const refusal = (code: EApiErrorCode, status: number) => () =>
@@ -123,7 +137,7 @@ describe('PartnerMergeSuggestDialog', () => {
     );
     expect(field).toHaveAttribute('aria-required', 'true');
     expect(screen.getByRole('button', { name: 'Hủy' })).toBeEnabled();
-    expect(screen.getByRole('button', { name: 'Tạo đề xuất' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Thêm đề xuất' })).toBeEnabled();
     expect(screen.queryByText('Đang chọn')).not.toBeInTheDocument();
   });
 
@@ -232,7 +246,7 @@ describe('PartnerMergeSuggestDialog', () => {
     expect(getField()).toHaveValue('DT00131');
     expect(getField()).toHaveAttribute('aria-invalid', 'true');
     expect(screen.queryByText('Đang chọn')).not.toBeInTheDocument();
-    const submit = screen.getByRole('button', { name: 'Tạo đề xuất' });
+    const submit = screen.getByRole('button', { name: 'Thêm đề xuất' });
     await userEvent.click(submit);
     await waitFor(() => expect(submit).toBeEnabled());
     expect(bodies).toHaveLength(0);
@@ -242,9 +256,11 @@ describe('PartnerMergeSuggestDialog', () => {
     const bodies = handleCreate();
     renderDialog('vi');
 
-    await userEvent.click(screen.getByRole('button', { name: 'Tạo đề xuất' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Thêm đề xuất' }));
 
-    expect(await screen.findByRole('alert')).toHaveTextContent('Trường này là bắt buộc');
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Chưa chọn Đối tác thứ hai. Hãy chọn Đối tác thứ hai',
+    );
     expect(getField()).toHaveAttribute('aria-invalid', 'true');
     expect(getField()).toHaveFocus();
     expect(bodies).toHaveLength(0);
@@ -256,11 +272,12 @@ describe('PartnerMergeSuggestDialog', () => {
     const { router, queryClient } = renderDialog();
     await pick('DT00125');
 
-    await userEvent.click(screen.getByRole('button', { name: 'Create suggestion' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Add suggestion' }));
 
     await waitFor(() => expect(router.state.location.pathname).toBe(SUGGESTION_PATH));
     expect(bodies).toEqual([{ firstPartnerId: 'pt-131', secondPartnerId: 'pt-125' }]);
     expect(router.state.location.state).toBeNull();
+    expect(screen.getByText(ADDED)).toBeVisible();
     expect(queryClient.getQueryData(partnerMergeSuggestionKeys.detail('pms-1'))).toEqual(
       partnerMergeSuggestionFixture,
     );
@@ -274,10 +291,131 @@ describe('PartnerMergeSuggestDialog', () => {
     const { router } = renderDialog();
     await pick('DT00125');
 
-    await userEvent.click(screen.getByRole('button', { name: 'Create suggestion' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Add suggestion' }));
 
     await waitFor(() => expect(router.state.location.pathname).toBe(SUGGESTION_PATH));
     expect(router.state.location.state).toEqual({ mergeSuggestionNotice: 'existing' });
+    // Nothing was added: the page it opens says that the pair was waiting already.
+    expect(screen.queryByText(ADDED)).not.toBeInTheDocument();
+  });
+
+  describe('pressed again after a failure, for a pair that waits by now', () => {
+    const DAY_MS = 86_400_000;
+    /** The suggestion of the pair, which the user of the session made `ago` milliseconds ago. */
+    const mine = (ago = 0): IPartnerMergeSuggestion => ({
+      ...partnerMergeSuggestionFixture,
+      createdBy: { id: sessionUserFixture.id, name: sessionUserFixture.name },
+      createdAt: new Date(Date.now() - ago).toISOString(),
+    });
+    const lose = () => HttpResponse.error();
+
+    /** The requests end with `answers`, in turn; the one after them finds a suggestion waiting. */
+    const failThenFind = (answers: (() => Response)[], find: () => IPartnerMergeSuggestion) => {
+      const bodies: unknown[] = handleCreate(() => {
+        const answer = answers[bodies.length - 1];
+        return answer ? answer() : HttpResponse.json({ suggestion: find(), isExisting: true });
+      });
+      answerSearch(() => [second, third]);
+      return renderDialog().router;
+    };
+    const pressFor = async (code: string): Promise<void> => {
+      await pick(code);
+      await userEvent.click(screen.getByRole('button', { name: 'Add suggestion' }));
+    };
+
+    it.each([
+      ['the connection was lost', lose],
+      ['the gateway gave up', () => new HttpResponse(null, { status: 504 })],
+      ['the server broke down after it', refusal(EApiErrorCode.Internal, 500)],
+    ])(
+      'tells of the suggestion the first press made when %s (FIN-01 mục 6 dòng 7)',
+      async (_case, answer) => {
+        const router = failThenFind([answer], mine);
+        await pressFor('DT00125');
+        await screen.findByRole('alert');
+
+        await userEvent.click(screen.getByRole('button', { name: 'Add suggestion' }));
+
+        await waitFor(() => expect(router.state.location.pathname).toBe(SUGGESTION_PATH));
+        expect(router.state.location.state).toBeNull();
+        expect(screen.getByText(ADDED)).toBeVisible();
+      },
+    );
+
+    it('allows for a server whose clock is behind the one of the computer', async () => {
+      const router = failThenFind([lose], () => mine(30_000));
+      await pressFor('DT00125');
+      await screen.findByRole('alert');
+
+      await userEvent.click(screen.getByRole('button', { name: 'Add suggestion' }));
+
+      await waitFor(() => expect(router.state.location.pathname).toBe(SUGGESTION_PATH));
+      expect(router.state.location.state).toBeNull();
+      expect(screen.getByText(ADDED)).toBeVisible();
+    });
+
+    it('goes back to the first press whose answer was lost, however long ago', async () => {
+      vi.useFakeTimers({ toFake: ['Date'] });
+      onTestFinished(() => {
+        vi.useRealTimers();
+      });
+      const made = mine();
+      const loseAgain = vi.fn(lose);
+      const router = failThenFind([lose, loseAgain], () => made);
+      await pressFor('DT00125');
+      await screen.findByRole('alert');
+
+      vi.setSystemTime(Date.now() + DAY_MS);
+      await userEvent.click(screen.getByRole('button', { name: 'Add suggestion' }));
+      await waitFor(() => expect(loseAgain).toHaveBeenCalledOnce());
+      await screen.findByRole('alert');
+      await userEvent.click(screen.getByRole('button', { name: 'Add suggestion' }));
+
+      await waitFor(() => expect(router.state.location.pathname).toBe(SUGGESTION_PATH));
+      expect(router.state.location.state).toBeNull();
+      expect(screen.getByText(ADDED)).toBeVisible();
+    });
+
+    it('remembers each pair whose answer was lost', async () => {
+      const router = failThenFind([lose, lose], mine);
+      await pressFor('DT00125');
+      await screen.findByRole('alert');
+      await pressFor('DT00128');
+      await screen.findByRole('alert');
+
+      await pressFor('DT00125');
+
+      await waitFor(() => expect(router.state.location.pathname).toBe(SUGGESTION_PATH));
+      expect(router.state.location.state).toBeNull();
+      expect(screen.getByText(ADDED)).toBeVisible();
+    });
+
+    it.each([
+      [
+        'someone else made it',
+        lose,
+        () => ({ ...mine(), createdBy: partnerMergeSuggestionFixture.createdBy }),
+        'DT00125',
+      ],
+      ['the user made it the day before', lose, () => mine(DAY_MS), 'DT00125'],
+      ['the first press was refused', refusal(EApiErrorCode.Forbidden, 403), mine, 'DT00125'],
+      [
+        'the first press was for another pair',
+        lose,
+        () => ({ ...mine(), second: { ...partnerMergeSuggestionFixture.second, partner: third } }),
+        'DT00128',
+      ],
+    ])('says that it was waiting already when %s (1d)', async (_case, answer, find, nextCode) => {
+      const router = failThenFind([answer], find);
+      await pressFor('DT00125');
+      await screen.findByRole('alert');
+
+      await pressFor(nextCode);
+
+      await waitFor(() => expect(router.state.location.pathname).toBe(SUGGESTION_PATH));
+      expect(router.state.location.state).toEqual({ mergeSuggestionNotice: 'existing' });
+      expect(screen.queryByText(/^Merge suggestion added/)).not.toBeInTheDocument();
+    });
   });
 
   it('says why a request failed, keeps the pick, and reads the partners again (S2-T9)', async () => {
@@ -297,7 +435,7 @@ describe('PartnerMergeSuggestDialog', () => {
     await pick('DT00125');
     /** Sends the pair again, and waits for the failure to say `text`. */
     const sendAndRead = async (text: string): Promise<void> => {
-      await userEvent.click(screen.getByRole('button', { name: 'Create suggestion' }));
+      await userEvent.click(screen.getByRole('button', { name: 'Add suggestion' }));
       await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent(text));
     };
 
@@ -326,7 +464,7 @@ describe('PartnerMergeSuggestDialog', () => {
     answerSearch();
     renderDialog();
     await pick('DT00125');
-    const submit = screen.getByRole('button', { name: 'Create suggestion' });
+    const submit = screen.getByRole('button', { name: 'Add suggestion' });
 
     await userEvent.click(submit);
 
@@ -341,7 +479,7 @@ describe('PartnerMergeSuggestDialog', () => {
     answerSearch(() => [second, first, third]);
     renderDialog();
     await pick('DT00125');
-    await userEvent.click(screen.getByRole('button', { name: 'Create suggestion' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Add suggestion' }));
     expect(await screen.findByRole('alert')).toHaveTextContent(
       'You do not have permission to do this. Contact your administrator',
     );
@@ -357,7 +495,7 @@ describe('PartnerMergeSuggestDialog', () => {
     answerSearch(() => [second, first, third]);
     renderDialog();
     await pick('DT00125');
-    await userEvent.click(screen.getByRole('button', { name: 'Create suggestion' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Add suggestion' }));
     expect(await screen.findByRole('alert')).toHaveTextContent(
       'You do not have permission to do this. Contact your administrator',
     );
@@ -376,7 +514,7 @@ describe('PartnerMergeSuggestDialog', () => {
     answerSearch();
     renderDialog();
     await pick('DT00125');
-    await userEvent.click(screen.getByRole('button', { name: 'Create suggestion' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Add suggestion' }));
     expect(await screen.findByRole('alert')).toHaveTextContent(
       'You do not have permission to do this. Contact your administrator',
     );
@@ -398,10 +536,10 @@ describe('PartnerMergeSuggestDialog', () => {
     answerSearch(() => [second, first, third]);
     renderDialog();
     await pick('DT00125');
-    await userEvent.click(screen.getByRole('button', { name: 'Create suggestion' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Add suggestion' }));
     await pick('DT00128');
     gate.resolve(undefined);
-    const submit = await screen.findByRole('button', { name: 'Create suggestion' });
+    const submit = await screen.findByRole('button', { name: 'Add suggestion' });
     // The pair with DT00125 failed: that tells nothing of the pair with DT00128.
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
     expect(screen.getByText('DT00128 · Minh An Hà Nội')).toBeInTheDocument();
@@ -415,7 +553,7 @@ describe('PartnerMergeSuggestDialog', () => {
     );
   });
 
-  it('sends one request at a time, and still lets the user leave (S2-T10)', async () => {
+  it('sends one request at a time (S2-T10)', async () => {
     const gate = Promise.withResolvers<undefined>();
     const bodies = handleCreate(async () => {
       await gate.promise;
@@ -426,7 +564,7 @@ describe('PartnerMergeSuggestDialog', () => {
     await pick('DT00125');
     const user = userEvent.setup();
 
-    await user.dblClick(screen.getByRole('button', { name: 'Create suggestion' }));
+    await user.dblClick(screen.getByRole('button', { name: 'Add suggestion' }));
     expect(await screen.findByRole('button', { name: 'Saving…' })).toBeDisabled();
     // Enter in the field sends the form itself, past the held button.
     act(() => {
@@ -434,18 +572,51 @@ describe('PartnerMergeSuggestDialog', () => {
     });
     await user.keyboard('{Enter}');
 
-    expect(screen.getByRole('button', { name: 'Cancel' })).toBeEnabled();
     gate.resolve(undefined);
     await waitFor(() => expect(router.state.location.pathname).toBe(SUGGESTION_PATH));
     expect(bodies).toHaveLength(1);
   });
 
-  it('holds "Create suggestion" from the click itself, while the pick is still checked', async () => {
+  it('lets the user leave while it is sending: told when it is made, and led nowhere (S2-T10)', async () => {
+    const gate = Promise.withResolvers<undefined>();
+    handleCreate(async () => {
+      await gate.promise;
+      return created();
+    });
+    answerSearch();
+    const { router } = renderWithProviders(<DismissedDialog />);
+    await pick('DT00125');
+    await userEvent.click(screen.getByRole('button', { name: 'Add suggestion' }));
+    expect(await screen.findByRole('button', { name: 'Saving…' })).toBeDisabled();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    gate.resolve(undefined);
+
+    expect(await screen.findByText(ADDED)).toBeVisible();
+    expect(router.state.location.pathname).toBe('/');
+  });
+
+  it('gives the code to look a failure up by (MSG-CHUNG-33)', async () => {
+    const boom = { code: EApiErrorCode.Internal, message: 'Boom', requestId: 'req-4f2a' };
+    handleCreate(() => HttpResponse.json(boom, { status: 500 }));
+    answerSearch();
+    renderDialog('vi');
+    await pick('DT00125');
+
+    await userEvent.click(screen.getByRole('button', { name: 'Thêm đề xuất' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Hệ thống gặp lỗi, mã tra cứu req-4f2a. Hãy thử lại hoặc gửi mã này cho quản trị viên',
+    );
+  });
+
+  it('holds "Add suggestion" from the click itself, while the pick is still checked', async () => {
     const bodies = handleCreate();
     answerSearch();
     const { router } = renderDialog();
     await pick('DT00125');
-    const submit = screen.getByRole('button', { name: 'Create suggestion' });
+    const submit = screen.getByRole('button', { name: 'Add suggestion' });
 
     // Nothing is awaited after the click: the form is still checking the pick, and no request is
     // on its way yet.
@@ -498,6 +669,20 @@ describe('PartnerMergeSuggestDialog', () => {
     expect(
       screen.queryByText('Could not reach the server. Check your connection and try again.'),
     ).not.toBeInTheDocument();
+  });
+
+  it('gives the code to look a failed search up by (MSG-CHUNG-33)', async () => {
+    const boom = { code: EApiErrorCode.Internal, message: 'Boom', requestId: 'req-4f2a' };
+    server.use(http.get('*/partners', () => HttpResponse.json(boom, { status: 500 })));
+    renderDialog('vi');
+
+    await userEvent.click(getField());
+
+    expect(
+      await screen.findByText(
+        'Hệ thống gặp lỗi, mã tra cứu req-4f2a. Hãy thử lại hoặc gửi mã này cho quản trị viên',
+      ),
+    ).toBeInTheDocument();
   });
 
   it('says the list is loading until the first search answers', async () => {

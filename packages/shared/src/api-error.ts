@@ -202,21 +202,20 @@ export const EApiErrorCode = {
   RoleDetailsChangedByYou: 'ROLE_DETAILS_CHANGED_BY_YOU',
 
   /**
-   * Someone saved the record after the page read it ("Hai người sửa cùng lúc", FIN-03 mục 6):
-   * the request named the `updatedAt` it read in `expectedUpdatedAt`, and nothing was saved.
-   */
-  ChangedSinceRead: 'CHANGED_SINCE_READ',
-  /**
-   * The same, for a catalogue of FIN-02, naming the record and who (FIN-01 mục 6 dòng 7,
-   * MSG-CHUNG-02). `mentions`: the kind of record (`EAuditObjectType`), what tells it from the
-   * others of its kind in two parts (the second may be ''), then who, the role they did it by
-   * ('' when it is not known), when.
+   * Someone else saved the record, of a catalogue of FIN-02 or of a partner, after the page read it
+   * (FIN-01 mục 6 dòng 7, FIN-03 mục 6, MSG-CHUNG-02): the request named the `updatedAt` it read in
+   * `expectedUpdatedAt`, and nothing was saved. `mentions`: the kind of record
+   * (`EAuditObjectType`), what tells it from the others of its kind in two parts (the second may be
+   * ''), then who, the role they did it by ('' when it is not known), when.
    */
   RecordChanged: 'RECORD_CHANGED',
   /** The caller did, in another browser tab (MSG-CHUNG-03). `mentions`: the record, when. */
   RecordChangedByYou: 'RECORD_CHANGED_BY_YOU',
   /** It was deleted since it was read (MSG-CHUNG-10). `mentions`: as `RecordChanged`. */
   RecordRemoved: 'RECORD_REMOVED',
+  /** What a button asks was just done by someone else, as a partner already stopped (MSG-CHUNG-04). */
+  DoneBySomeoneElse: 'DONE_BY_SOMEONE_ELSE',
+
   // FIN-01 employee records and payroll account requests (UC 4.8). The codes down to
   // `EmployeeIsLinked` are answered inside `fieldErrors`.
   /** 5b. `mentions`: the code, the company. */
@@ -334,7 +333,7 @@ export const EApiErrorCode = {
   PayrollOwnerLocked: 'PAYROLL_OWNER_LOCKED',
 
   // FIN-03 partner directory.
-  /** Another partner already has this code. */
+  /** Another partner already has this code. `mentions`: the code, unless Finny picked it. */
   PartnerCodeTaken: 'PARTNER_CODE_TAKEN',
   /** `internalCompanyId` names a company that does not exist or is inactive (QT-06). */
   PartnerCompanyUnavailable: 'PARTNER_COMPANY_UNAVAILABLE',
@@ -344,11 +343,16 @@ export const EApiErrorCode = {
   PartnerTaxCodeInvalid: 'PARTNER_TAX_CODE_INVALID',
   /** A partner is a customer, a supplier, or both (UC 4.2 step 3). */
   PartnerRoleRequired: 'PARTNER_ROLE_REQUIRED',
-  /** Another group already has this code. */
+  /** Another group already has this code. `mentions`: the code. */
   PartnerGroupCodeTaken: 'PARTNER_GROUP_CODE_TAKEN',
+  /** Partners are in the group, so it is not deleted (QT-35 b). `mentions`: how many. */
+  PartnerGroupHasPartners: 'PARTNER_GROUP_HAS_PARTNERS',
   /** A group sent in `groupIds` does not exist or is inactive. */
   PartnerGroupUnavailable: 'PARTNER_GROUP_UNAVAILABLE',
-  /** The partner was merged into another one: it can no longer change, nor take part in a merge. */
+  /**
+   * The partner was merged into another one: it can no longer change, nor take part in a merge.
+   * `mentions`, when the partner is the one asked about: its code, the code of the partner kept.
+   */
   PartnerMerged: 'PARTNER_MERGED',
   /**
    * The partner took part in a confirmed merge, kept or merged: it is not deleted, only stopped
@@ -474,6 +478,11 @@ export const EApiErrorCode = {
    * it by ('' when it is not known), when.
    */
   JournalEntryRemoved: 'JOURNAL_ENTRY_REMOVED',
+  /**
+   * The key of a new entry has made one of another content, and makes no second one: it is saved over
+   * by naming its version (`replacesVersion`).
+   */
+  JournalEntryAlreadyMade: 'JOURNAL_ENTRY_ALREADY_MADE',
   /** It is no longer a draft. `mentions`: its status, then its entry number. */
   JournalEntryNotDraft: 'JOURNAL_ENTRY_NOT_DRAFT',
   /** The draft cannot be saved. `details`. */

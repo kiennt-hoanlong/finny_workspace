@@ -10,6 +10,7 @@ import {
   IPartnerDuplicateSuggestion,
   IPartnerImportRow,
   IPartnerImportRowReasonDetail,
+  IResolvedPartnerImportRow,
 } from '@finny/shared';
 import { ApiProperty } from '@nestjs/swagger';
 import { CodedRefResponseDto } from '../../../common/swagger/coded-ref-response.dto';
@@ -186,10 +187,33 @@ export class PartnerImportRowResponseDto implements IPartnerImportRow {
   suggestions!: PartnerDuplicateSuggestionResponseDto[];
 }
 
+export class ResolvedPartnerImportRowResponseDto
+  extends PartnerImportRowResponseDto
+  implements IResolvedPartnerImportRow
+{
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description:
+      'USE_EXISTING: the name of the row, added as an alias of the partner. `null` when none was ' +
+      'added, as when the partner carries that name already, and for the other choices.',
+  })
+  savedAlias!: string | null;
+}
+
 export class PartnerImportPendingRowResponseDto
   extends PartnerImportRowResponseDto
   implements IPartnerImportPendingRowView
 {
   @ApiProperty({ type: PartnerImportRefResponseDto })
   import!: PartnerImportRefResponseDto;
+
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description:
+      'The code the row came with, once a partner has it (QT-01): CREATE_NEW then answers ' +
+      '`PARTNER_CODE_TAKEN`. `null` while it is free, and for a row without a code.',
+  })
+  takenCode!: string | null;
 }

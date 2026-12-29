@@ -14,9 +14,11 @@ import {
   EPermissionAction,
   IJournalEntry,
   IPayrollImport,
+  IUpdateJournalEntryInput,
   PAYROLL_IMPORT_CANCEL_REASON_MAX_LENGTH,
 } from '@finny/shared';
 import { CompanyRole, Prisma } from '@prisma/client';
+import { z } from 'zod';
 import { composeSystemAuditContext } from '../src/common/decorators/audit-context.decorator';
 import { toDateColumn } from '../src/database/date-column';
 import { AuditLogService } from '../src/modules/audit-log/audit-log.service';
@@ -26,7 +28,7 @@ import { FileStorageService } from '../src/storage/file-storage.service';
 import { createCompany, grantRole } from './support/actors';
 import { ITestApp, startApp } from './support/app';
 import { resetDatabase } from './support/database';
-import { journalApi, lineOf, registerClerk, storeEvidence } from './support/journal-books';
+import { IClerk, journalApi, lineOf, registerClerk, storeEvidence } from './support/journal-books';
 import { amendCheckSchema, correctionsApi, reversedSchema } from './support/journal-corrections';
 import {
   issuesRefusalSchema,
@@ -56,7 +58,7 @@ import {
 import { nightOf, runNight } from './support/reconciliation';
 import { fieldsRejectedSchema, mentionsSchema } from './support/schemas';
 
-const { View, Create, Post, AmendPosted } = EPermissionAction;
+const { View, Create, Update, Post, AmendPosted } = EPermissionAction;
 const { Fin13 } = EAuditModule;
 
 const JULY: readonly IPayrollRow[] = [NV012, NV015, NV020];
@@ -567,6 +569,40 @@ describe('Payroll imports (e2e)', () => {
   });
 
   describe('the drafts of an import', () => {
+    /** What the form of a draft sends once its pay is put to 15,000,000. */
+    const correctionOf = (
+      detail: z.infer<typeof journalEntryDetailSchema>,
+      over: Partial<IUpdateJournalEntryInput> = {},
+    ): IUpdateJournalEntryInput => {
+      const employeeId = detail.lines.find(({ employee }) => employee !== null)?.employee?.id;
+      const expenseItemId = detail.lines.find(({ expenseItem }) => expenseItem !== null)
+        ?.expenseItem?.id;
+      return {
+        version: detail.version,
+        postingDate: detail.postingDate,
+        documentDate: detail.documentDate,
+        documentTypeId: detail.documentType?.id ?? null,
+        documentNumberSource: detail.documentNumberSource,
+        documentNumber: detail.documentNumber,
+        expectedDocumentNumber: null,
+        description: detail.description,
+        currencyCode: detail.currencyCode,
+        templateId: null,
+        inputMode: detail.inputMode,
+        lines: [
+          lineOf(
+            accountOf('6421'),
+            { debit: 15_000_000 },
+            { departmentId: books.departmentId, expenseItemId: expenseItemId ?? null },
+          ),
+          lineOf(accountOf('3341'), { credit: 15_000_000 }, { employeeId: employeeId ?? null }),
+        ],
+        attachments: [],
+        cashFlowOverrides: [],
+        ...over,
+      };
+    };
+
     it('are not posted nor deleted one by one, but may be corrected', async () => {
       const { id } = await importRows();
       const entryId = await firstEntryId(id);
@@ -583,31 +619,13 @@ describe('Payroll imports (e2e)', () => {
       const { id } = await importRows();
       const [, second] = await entriesOf(id);
       const detail = await entryDetail(second?.id ?? '');
-      const { employeeId, departmentId, expenseItemId } = {
-        employeeId: detail.lines.find(({ employee }) => employee !== null)?.employee?.id ?? null,
-        departmentId: books.departmentId,
-        expenseItemId:
-          detail.lines.find(({ expenseItem }) => expenseItem !== null)?.expenseItem?.id ?? null,
-      };
-      const saved = await journal.update(detail.id, {
-        version: detail.version,
-        postingDate: detail.postingDate,
-        documentDate: detail.documentDate,
-        documentTypeId: detail.documentType?.id ?? null,
-        documentNumberSource: EDocumentNumberSource.Manual,
-        documentNumber: 'PKT-2025-00002',
-        expectedDocumentNumber: null,
-        description: detail.description,
-        currencyCode: detail.currencyCode,
-        templateId: null,
-        inputMode: detail.inputMode,
-        lines: [
-          lineOf(accountOf('6421'), { debit: 15_000_000 }, { departmentId, expenseItemId }),
-          lineOf(accountOf('3341'), { credit: 15_000_000 }, { employeeId }),
-        ],
-        attachments: [],
-        cashFlowOverrides: [],
-      });
+      const saved = await journal.update(
+        detail.id,
+        correctionOf(detail, {
+          documentNumberSource: EDocumentNumberSource.Manual,
+          documentNumber: 'PKT-2025-00002',
+        }),
+      );
       expect(saved.status).toBe(200);
       expect(savedJournalEntrySchema.parse(saved.data).entry.totalAmount).toBe(15_000_000);
       expect((await readImport(id)).totalAmount).toBe(28_920_000 + 15_000_000 + 16_080_000);
@@ -634,6 +652,31 @@ describe('Payroll imports (e2e)', () => {
         }),
         expect.objectContaining({ manualDocumentNumber: null }),
       ]);
+    });
+
+    it('answer a correction sent again as the first, without the pay for who may not see it', async () => {
+      const { id } = await importRows();
+      const detail = await entryDetail(await firstEntryId(id));
+      const correct = async (clerk: IClerk, version: number) => {
+        const reply = await journalApi(app.api, clerk).update(
+          detail.id,
+          correctionOf(detail, { version }),
+        );
+        expect(reply.status).toBe(200);
+        return savedJournalEntrySchema.parse(reply.data).entry;
+      };
+      const viewer = await registerClerk(app, books.company, CompanyRole.REPORT_VIEWER, [
+        View,
+        Update,
+      ]);
+
+      const first = await correct(books.accountant, detail.version);
+      expect(first.lines.map(({ payrollMasked }) => payrollMasked)).toEqual([false, false]);
+      expect(await correct(books.accountant, detail.version)).toEqual(first);
+
+      const masked = await correct(viewer, first.version);
+      expect(masked.lines.map(({ payrollMasked }) => payrollMasked)).toContain(true);
+      expect(await correct(viewer, first.version)).toEqual(masked);
     });
   });
 

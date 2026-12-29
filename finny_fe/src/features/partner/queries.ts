@@ -6,6 +6,7 @@ import { isApiError, isWorkingCompanyChanging, KEPT_AFTER_WRITE } from '@/lib';
 import {
   getBanks,
   getInternalCompanies,
+  getPartnerBalances,
   getPartnerBankAccounts,
   getPartnerById,
   getPartnerCodeChangeById,
@@ -25,7 +26,6 @@ import {
 } from './api';
 
 import type {
-  IPartnerGroupListQuery,
   IPartnerImport,
   IPartnerImportAssignedCodeQuery,
   IPartnerImportListQuery,
@@ -36,11 +36,14 @@ import type {
 } from '@finny/shared';
 import type { QueryFunctionContext, QueryKey } from '@tanstack/react-query';
 
+import type { TPartnerGroupFilter } from './types';
+
 export const partnerKeys = {
   all: ['partners'] as const,
   lists: () => [...partnerKeys.all, 'list'] as const,
   list: (filter: IPartnerListQuery) => [...partnerKeys.lists(), filter] as const,
   detail: (id: string) => [...partnerKeys.all, 'detail', id] as const,
+  balances: (id: string) => [...partnerKeys.all, 'balances', id] as const,
   bankAccounts: (id: string) => [...partnerKeys.all, 'bank-accounts', id] as const,
   companySettings: (id: string) => [...partnerKeys.all, 'company-settings', id] as const,
   /** Under the partner's keys: whatever is done to the partner reads it again. */
@@ -58,7 +61,7 @@ export const internalCompanyKeys = {
 export const partnerGroupKeys = {
   all: ['partner-groups'] as const,
   lists: () => [...partnerGroupKeys.all, 'list'] as const,
-  list: (filter: IPartnerGroupListQuery) => [...partnerGroupKeys.lists(), filter] as const,
+  list: (filter: TPartnerGroupFilter) => [...partnerGroupKeys.lists(), filter] as const,
 };
 
 export const partnerListOptions = (filter: IPartnerListQuery) =>
@@ -67,10 +70,21 @@ export const partnerListOptions = (filter: IPartnerListQuery) =>
 export const partnerDetailOptions = (id: string) =>
   queryOptions({ queryKey: partnerKeys.detail(id), queryFn: async () => getPartnerById(id) });
 
-export const partnerGroupListOptions = (filter: IPartnerGroupListQuery) =>
+export const partnerBalanceListOptions = (id: string) =>
+  queryOptions({
+    queryKey: partnerKeys.balances(id),
+    queryFn: async () => getPartnerBalances(id),
+    // Every posting moves them: the question that shows them reads them each time it opens.
+    staleTime: 0,
+    gcTime: 0,
+  });
+
+/** Every group, by code, with its partners counted: they join and leave it on other pages. */
+export const partnerGroupListOptions = (filter: TPartnerGroupFilter = {}) =>
   queryOptions({
     queryKey: partnerGroupKeys.list(filter),
     queryFn: async () => getPartnerGroups(filter),
+    staleTime: 0,
   });
 
 export const bankListOptions = queryOptions({

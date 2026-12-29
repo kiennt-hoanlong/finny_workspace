@@ -92,7 +92,7 @@ Với `LedgerWriteService.run`:
 - FIN-13 đọc danh mục của phân hệ khác (kỳ, tài khoản, đối tác, nhân viên, hạng mục, dự án, nguồn tiền, loại chứng từ) qua `LedgerCatalogService`, không tự viết câu truy vấn vào các bảng đó ở service ghi sổ.
 - Chờ khóa quá 5 giây, khóa chéo quá 3 lần, hoặc chạy quá giờ: trả `409 LEDGER_BUSY`, không lưu gì. Trùng unique index làm hỏng cả transaction nên bắt ở ngoài `run`.
 
-**Lệnh ghi có thể đến hai lần** (bấm đúp, hoặc phía gọi gửi lại sau khi hết thời gian chờ). Repo chưa có cơ chế idempotency chung. Endpoint nào mà chạy hai lần gây hậu quả (tạo đơn, trừ tiền) thì nhận một khoá do phía gọi sinh (header `Idempotency-Key`), lưu khoá đó vào cột có unique index, và lần thứ hai trả lại kết quả của lần đầu.
+**Lệnh ghi có thể đến hai lần** (bấm đúp, hoặc phía gọi gửi lại sau khi hết thời gian chờ). Repo chưa có cơ chế idempotency chung. Endpoint nào mà chạy hai lần gây hậu quả (tạo đơn, trừ tiền) thì nhận một khoá do phía gọi sinh (header `Idempotency-Key`), lưu khoá đó vào cột có unique index. Lần thứ hai cùng nội dung thì trả lại kết quả của lần đầu. Khác nội dung thì từ chối bằng một mã lỗi, không trả kết quả cũ như thể đã lưu: hoặc khoá gắn với nội dung ở phía gọi (`useImportKey`), hoặc backend so nội dung, và phía gọi gửi lại kèm phiên bản nó biết của bản ghi đã có để lưu tiếp vào bản ghi đó (`JournalDraftRepeatService`, `useSaveNewEntry`).
 
 ### Phiên đăng nhập
 

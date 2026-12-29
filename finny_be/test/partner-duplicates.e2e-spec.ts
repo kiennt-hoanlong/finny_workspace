@@ -40,9 +40,9 @@ interface ISignedIn {
 describe('FIN-03 QT-21 to QT-23: duplicate hints and the duplicate scan', () => {
   let app: ITestApp;
   let hoanLong: IWorkingCompany;
-  /** "Không phải, tạo mới" remembers the pair (QT-22 e). */
+  /** "Không phải, thêm đối tác mới" remembers the pair (QT-22 e). */
   let accountant: ISignedIn;
-  /** "Không phải, tạo mới" leaves a merge suggestion waiting (QT-22 f). */
+  /** "Không phải, thêm đối tác mới" leaves a merge suggestion waiting (QT-22 f). */
   let clerk: ISignedIn;
   let minhAn: IPartner;
 
@@ -234,9 +234,10 @@ describe('FIN-03 QT-21 to QT-23: duplicate hints and the duplicate scan', () => 
     expect(await scan()).toBe(0);
   });
 
-  it('answers "Không phải, tạo mới" on a quick create as on the form, the partner made "Tạo nhanh" (UC 4.4 4a)', async () => {
+  it('answers "Không phải, thêm đối tác mới" on a quick create as on the form, the partner made "Tạo nhanh" (UC 4.4 4a)', async () => {
     const shop = await createPartner('KH-01', 'Minh An Hà Nội', { phone: '024 3888 0002' });
-    // The dialog shows what the name may duplicate; "Không phải, tạo mới" sends back every one.
+    // The dialog shows what the name may duplicate; "Không phải, thêm đối tác mới" sends every one
+    // back.
     const quickCreate = async (name: string, body: object, as: ISignedIn): Promise<IPartner> => {
       const hints = await post('/partners/duplicate-suggestions', { name, ...body }, as);
       const shownIds = z

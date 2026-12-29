@@ -15,6 +15,7 @@ import type { TEntryLineFormValues } from '../../form-schemas';
 import type { ILineUsage } from './line-usage';
 import type { TEntryLinesApi } from './use-entry-lines';
 import type { ILineCatalogs } from './use-line-catalogs';
+import type { IPartnerBox } from './use-line-partners';
 
 interface IEntryLineRowProps {
   index: number;
@@ -23,6 +24,7 @@ interface IEntryLineRowProps {
   usage: ILineUsage;
   catalogs: ILineCatalogs;
   lines: TEntryLinesApi;
+  partnerBox: IPartnerBox;
   /** "Tài khoản đối ứng", as the server works it out. */
   contraAccountText: string;
   isInvalid: boolean;
@@ -39,6 +41,7 @@ export const EntryLineRow = ({
   usage,
   catalogs,
   lines,
+  partnerBox,
   contraAccountText,
   isInvalid,
   isDetailOpen,
@@ -77,8 +80,8 @@ export const EntryLineRow = ({
       />
       {usage.partner ? (
         <PartnerCell
+          box={partnerBox}
           label={name(t('entryForm.lines.partner'))}
-          onChange={(partner) => lines.changePartner(index, partner)}
           problem={getProblem('partner')}
           value={line.partner}
         />

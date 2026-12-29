@@ -74,7 +74,9 @@
       "code": "Mã",
       "name": "Tên",
       "empty": "Không tìm thấy đối tác phù hợp. Hãy thử từ khóa khác",
-      "originalCode": "Theo mã gốc (không quy về đối tác giữ lại)"
+      "originalCode": "Theo mã gốc (không quy về đối tác giữ lại)",
+      "add": "+ Thêm đối tác \"{{name}}\"",
+      "addHint": "Không có đối tác khớp; ô này tìm cả theo tên gọi khác"
     },
     "attachment": {
       "choose": "Chọn tệp",
@@ -178,6 +180,7 @@
       "debitAccountRequired": "Dòng {{lineNo}}: chưa chọn Tài khoản Nợ. Hãy chọn Tài khoản Nợ",
       "creditAccountRequired": "Dòng {{lineNo}}: chưa chọn Tài khoản Có. Hãy chọn Tài khoản Có",
       "dueDateUnsure": "Dòng {{lineNo}}: chưa lấy được số ngày được nợ của đối tác để tính lại hạn thanh toán. Hãy nhập hạn thanh toán hoặc bấm Thử lại",
+      "dueDatePartnerGone": "Dòng {{lineNo}}: đối tác trước đó đã bị xóa nên không tính lại được hạn thanh toán. Hãy nhập hạn thanh toán",
       "ofLine": "Dòng {{lineNo}}: {{sentence}}"
     },
     "issue": {

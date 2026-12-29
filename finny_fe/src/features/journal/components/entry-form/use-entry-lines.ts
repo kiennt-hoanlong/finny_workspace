@@ -8,7 +8,7 @@ import { isTypeKeptOnAccount, patchLine } from './foreign-line';
 import { dropStrayProject, getLineUsage, keepUsedBoxes } from './line-usage';
 import { settleStoppedRefs } from './stopped-refs';
 
-import type { IAccountView, IPartnerListItem } from '@finny/shared';
+import type { IAccountView, ICodedRef } from '@finny/shared';
 import type { UseFormReturn } from 'react-hook-form';
 
 import type { TEntryFormValues, TEntryLineFormValues } from '../../form-schemas';
@@ -52,7 +52,7 @@ export const useEntryLines = (form: TEntryFormApi, values: TEntryLineFormValues[
       const currency = { account, currencyCode: getValues('currencyCode') };
       change(index, patchLine(getValues('lines'), index, patch, currency));
     },
-    changePartner: (index: number, partner: IPartnerListItem | null): void =>
+    changePartner: (index: number, partner: ICodedRef | null): void =>
       change(index, {
         partner: partner ? { id: partner.id, code: partner.code, name: partner.name } : null,
       }),

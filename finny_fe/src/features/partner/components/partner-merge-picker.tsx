@@ -3,12 +3,12 @@ import { useEffect, useRef, useState } from 'react';
 import { PARTNER_SEARCH_MAX_LENGTH } from '@finny/shared';
 import { useTranslation } from 'react-i18next';
 
-import { getErrorTextKey, useDebouncedValue } from '@/lib';
+import { getErrorTextWithCode, useDebouncedValue } from '@/lib';
 import { Badge, cn, Field, FieldError, FieldLabel, Lookup } from '@mindra-ui';
 
 import { formatPartnerMergeCandidate } from '../format';
-import { usePartnersQuery } from '../hooks';
 import { PARTNER_SEARCH_DEBOUNCE_MS } from '../search-params';
+import { usePartnersQuery } from '../use-partner-list';
 import formStyles from './partner-form.module.css';
 import styles from './partner-merge-picker.module.css';
 
@@ -74,9 +74,11 @@ export const PartnerMergePicker = ({
   const options = (isLoading ? pickedOnly : listed).map(toOption);
   // The server matched the rows on more than their code and name: none of them is hidden.
   const isListed: TLookupFilter = (option) => !isLoading && resultIds.has(option.value);
-  const emptyText = search.error
-    ? t(getErrorTextKey(search.error), { ns: 'common' })
-    : t('merge.suggest.noResult');
+  const getSearchErrorText = (searchError: Error): string => {
+    const { key, code } = getErrorTextWithCode(searchError);
+    return t(key, { ns: 'common', code });
+  };
+  const emptyText = search.error ? getSearchErrorText(search.error) : t('merge.suggest.noResult');
   const hintId = `${id}-hint`;
 
   // The lookup drops what was typed each time its list closes (a pick, Escape, a press on its ▾

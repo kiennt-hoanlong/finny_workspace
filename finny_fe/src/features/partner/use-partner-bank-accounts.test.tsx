@@ -1,6 +1,6 @@
 import { EApiErrorCode, EPartnerStatus } from '@finny/shared';
 import { fireEvent, screen, waitFor } from '@testing-library/react';
-import { http, HttpResponse } from 'msw';
+import { delay, http, HttpResponse } from 'msw';
 
 import {
   partnerBankAccountFixture,
@@ -39,7 +39,7 @@ const partnerId = partnerFixture.id;
 const DeleteProbe = () => {
   const partner = usePartnerQuery(partnerId);
   const accounts = usePartnerBankAccountsQuery(partnerId);
-  const remove = useDeletePartnerBankAccountMutation();
+  const remove = useDeletePartnerBankAccountMutation(vi.fn());
   const onClick = () => remove.mutate({ partnerId, accountId: partnerBankAccountFixture.id });
   return (
     <>
@@ -59,7 +59,7 @@ const renderAndDelete = async () => {
   await screen.findByText(EPartnerStatus.Active);
   await screen.findByText('accounts 1');
   fireEvent.click(screen.getByRole('button', { name: 'delete' }));
-  expect(await screen.findByRole('alert')).toHaveTextContent('failed');
+  expect(await screen.findByText('failed')).toBeInTheDocument();
 };
 
 describe('partner bank account hooks', () => {
@@ -72,6 +72,21 @@ describe('partner bank account hooks', () => {
 
     await waitFor(() => expect(accountReads()).toBe(2));
     expect(partnerReads()).toBe(1);
+  });
+
+  it('tells the failure at once, while the accounts are still being read again', async () => {
+    let reads = 0;
+    server.use(
+      http.get('*/partners/:id/bank-accounts', async () => {
+        reads += 1;
+        if (reads > 1) await delay('infinite');
+      }),
+    );
+    failDeletes(404, EApiErrorCode.NotFound);
+
+    await renderAndDelete();
+
+    await waitFor(() => expect(reads).toBe(2));
   });
 
   it('reads the partner again when it was merged meanwhile', async () => {

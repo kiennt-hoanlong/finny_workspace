@@ -89,7 +89,9 @@ import {
   IPartnerMergeSuggestionSummary,
   IPartnerSaveMergeSuggestion,
   IPartnerSearchMatch,
+  IPartnerWithSavedAlias,
   IRecordHistoryEntry,
+  IResolvedPartnerImportRow,
   ISavedPartner,
   ISessionReviewFilters,
   ITemporaryPasswordIssue,
@@ -209,6 +211,11 @@ export const savedPartnerSchema = partnerSchema.extend({
   createdMergeSuggestions: z.array(partnerSaveMergeSuggestionSchema),
 }) satisfies z.ZodType<ISavedPartner>;
 
+/** What `POST /partners/:id/aliases` answers. */
+export const partnerWithSavedAliasSchema = partnerSchema.extend({
+  savedAlias: z.string().nullable(),
+}) satisfies z.ZodType<IPartnerWithSavedAlias>;
+
 const partnerSearchMatchSchema = z.strictObject({
   field: z.enum(EPartnerSearchMatchField),
   value: z.string(),
@@ -289,6 +296,7 @@ export const partnerMergeSuggestionSummarySchema = z.strictObject({
 
 export const partnerCompanyBalanceSchema = z.strictObject({
   company: codedRefSchema.nullable(),
+  hasBalance: z.boolean().nullable(),
   receivable: z.number().nullable(),
   payable: z.number().nullable(),
   unpostedVoucherCount: z.number().int().nullable(),
@@ -379,6 +387,7 @@ export const partnerCodeChangeSchema = z.strictObject({
   viewer: z.strictObject({
     canWithdraw: z.boolean(),
     decidableRole: codeChangeStepRoleSchema.nullable(),
+    isKeptOffCeoStep: z.boolean(),
   }),
 }) satisfies z.ZodType<IPartnerCodeChange>;
 
@@ -795,6 +804,11 @@ export const partnerImportRowSchema = z.strictObject({
   suggestions: z.array(partnerDuplicateSuggestionSchema),
 }) satisfies z.ZodType<IPartnerImportRow>;
 
+/** What the choice for a row waiting answers. */
+export const resolvedPartnerImportRowSchema = partnerImportRowSchema.extend({
+  savedAlias: z.string().nullable(),
+}) satisfies z.ZodType<IResolvedPartnerImportRow>;
+
 export const partnerImportPendingRowSchema = partnerImportRowSchema.extend({
   import: partnerImportSchema.pick({
     id: true,
@@ -803,6 +817,7 @@ export const partnerImportPendingRowSchema = partnerImportRowSchema.extend({
     externalSystem: true,
     createdAt: true,
   }),
+  takenCode: z.string().nullable(),
 }) satisfies z.ZodType<IPartnerImportPendingRow>;
 
 export const accountSchema = z.strictObject({

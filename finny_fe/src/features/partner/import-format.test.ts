@@ -108,7 +108,7 @@ describe('formatPartnerImportReason', () => {
       `Dòng ghi quá ${PARTNER_GROUPS_MAX} nhóm. Hãy bớt còn tối đa ${PARTNER_GROUPS_MAX} nhóm`,
     );
     expect(errorOf(EPartnerImportRowReason.CodeTooLong, null)).toBe(
-      `Mã đối tác dài quá ${PARTNER_CODE_MAX_LENGTH} ký tự. Hãy nhập mã ngắn hơn`,
+      `Mã đối tác tối đa ${PARTNER_CODE_MAX_LENGTH} ký tự. Hãy rút gọn`,
     );
   });
 
@@ -125,7 +125,7 @@ describe('formatPartnerImportReason', () => {
         },
         t,
       ),
-    ).toBe('Địa chỉ dài quá 500 ký tự. Hãy nhập ngắn hơn');
+    ).toBe('Địa chỉ tối đa 500 ký tự. Hãy rút gọn');
   });
 
   it('quotes the reason a user gave to skip a row', () => {

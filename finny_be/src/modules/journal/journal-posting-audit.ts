@@ -10,7 +10,7 @@ import { findBookRateOverrides } from './journal-book-rate.rules';
 import { toLineInput, TSavedEntry } from './journal-entry-saved';
 import { IPostingAccount } from './ledger-catalog.service';
 
-type TAccounts = ReadonlyMap<string, Pick<IPostingAccount, 'code' | 'manualControl'>>;
+export type TPostingAccounts = ReadonlyMap<string, Pick<IPostingAccount, 'code' | 'manualControl'>>;
 
 interface IPostedEntryAudit {
   companyId: string;
@@ -20,13 +20,13 @@ interface IPostedEntryAudit {
   /** Someone typed the document number, rather than Finny giving it. */
   isDocumentNumberTyped: boolean;
   isAttachmentMissing: boolean;
-  accounts: TAccounts;
+  accounts: TPostingAccounts;
 }
 
 /** The codes of the "Nhạy cảm" accounts among the lines, each once, sorted. */
 export const findSensitiveAccountCodes = (
-  { lines }: Pick<TSavedEntry, 'lines'>,
-  accounts: TAccounts,
+  { lines }: { lines: readonly { accountId: string }[] },
+  accounts: TPostingAccounts,
 ): string[] => {
   const codes = lines.flatMap(({ accountId }) => {
     const account = accounts.get(accountId);

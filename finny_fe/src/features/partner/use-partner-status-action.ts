@@ -5,20 +5,23 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 
 import { useWritePermission } from '@/features/access';
-import { getErrorTextKey, hasErrorCode } from '@/lib';
+import { hasErrorCode } from '@/lib';
 
 import { useUpdatePartnerMutation } from './hooks';
+import { getPartnerErrorText, isPartnerOutOfDate } from './partner-error-text';
 import { partnerKeys } from './queries';
+import { usePartnerToast } from './use-partner-toast';
 
 import type { IPartner, TPartnerEditableStatus } from '@finny/shared';
 
 import type { IPartnerConfirmDialogError } from './components/partner-confirm-dialog';
+import type { TPartnerCommand } from './partner-error-text';
 import type { TPartnerDetailAction } from './types';
 
 export interface IPartnerStatusAction {
   /** "Ngừng dùng", or "Dùng lại" for a partner not in use. None for a user who may not. */
   actions: TPartnerDetailAction[];
-  /** "Ngừng dùng {{code}}?" shows. "Dùng lại" asks nothing (UC 4.8, step 2). */
+  /** "Ngừng dùng đối tác {{code}}?" shows. "Dùng lại" asks nothing (UC 4.8, step 2). */
   isDialogOpen: boolean;
   closeDialog: () => void;
   /** "Ngừng dùng" of the dialog. */
@@ -26,6 +29,8 @@ export interface IPartnerStatusAction {
   isDeactivating: boolean;
   /** Why the dialog's "Ngừng dùng" failed: the dialog shows it and stays open. */
   deactivateError: IPartnerConfirmDialogError | null;
+  /** The partner changed since the page read it: the dialog tells who did, and only closes. */
+  isConfirmDisabled: boolean;
   /** Why "Dùng lại" failed: it has no dialog, so the page shows it under the title row. */
   activateError: IPartnerConfirmDialogError | null;
 }
@@ -37,18 +42,22 @@ export interface IPartnerStatusAction {
  * `actions` is empty for anyone else, and for a merged partner, which no longer changes.
  */
 export const usePartnerStatusAction = (
-  partner: Pick<IPartner, 'id' | 'status' | 'updatedAt'>,
+  partner: Pick<IPartner, 'id' | 'code' | 'status' | 'updatedAt'>,
 ): IPartnerStatusAction => {
   const { t } = useTranslation('partner');
+  const { t: tCommon } = useTranslation('common');
+  const toast = usePartnerToast();
   const queryClient = useQueryClient();
   const canChange = useWritePermission(EAuditModule.Fin03, EPermissionAction.Delete);
-  const deactivation = useUpdatePartnerMutation();
-  const activation = useUpdatePartnerMutation();
   const [isDialogOpen, setIsDialogOpen] = useState(false);
-
   const closeDialog = (): void => {
     setIsDialogOpen(false);
   };
+  const deactivation = useUpdatePartnerMutation((saved) => {
+    closeDialog();
+    toast.showDeactivated(saved);
+  });
+  const activation = useUpdatePartnerMutation(toast.showReactivated);
 
   // The body holds the status and the version of the partner the page shows, which needs no cell:
   // with any other field the server asks for the Update cell too. When someone saved the partner
@@ -57,8 +66,7 @@ export const usePartnerStatusAction = (
     mutation.mutate(
       { id: partner.id, input: { status, expectedUpdatedAt: partner.updatedAt } },
       {
-        onSuccess: closeDialog,
-        // Merged or deleted meanwhile: the page reads the partner again and shows what it is now.
+        // Merged meanwhile, or not there: the page reads the partner again, to show what it is now.
         onError: (error) => {
           if (hasErrorCode(error, EApiErrorCode.PartnerMerged, EApiErrorCode.NotFound)) {
             void queryClient.invalidateQueries({ queryKey: partnerKeys.detail(partner.id) });
@@ -68,13 +76,14 @@ export const usePartnerStatusAction = (
     );
   };
 
-  const describeError = (error: Error | null): IPartnerConfirmDialogError | null => {
-    if (!error) return null;
-    const text = hasErrorCode(error, EApiErrorCode.PartnerMerged)
-      ? t('form.error.merged')
-      : t(getErrorTextKey(error), { ns: 'common' });
-    return { title: t('detail.statusFailed'), text };
-  };
+  const describeError = (
+    error: Error | null,
+    command: TPartnerCommand,
+  ): IPartnerConfirmDialogError | null =>
+    error && {
+      title: t('detail.statusFailed'),
+      text: getPartnerErrorText(error, command, t, tCommon),
+    };
 
   const action: TPartnerDetailAction =
     partner.status === EPartnerStatus.Inactive
@@ -94,6 +103,8 @@ export const usePartnerStatusAction = (
           buttonFrom: 'tablet',
           onSelect: () => {
             deactivation.reset();
+            // Why an earlier "Dùng lại" failed is old news by then.
+            activation.reset();
             setIsDialogOpen(true);
           },
         };
@@ -107,7 +118,8 @@ export const usePartnerStatusAction = (
       send(deactivation, EPartnerStatus.Inactive);
     },
     isDeactivating: deactivation.isPending,
-    deactivateError: describeError(deactivation.error),
-    activateError: describeError(activation.error),
+    deactivateError: describeError(deactivation.error, 'deactivate'),
+    isConfirmDisabled: isPartnerOutOfDate(deactivation.error),
+    activateError: describeError(activation.error, 'activate'),
   };
 };

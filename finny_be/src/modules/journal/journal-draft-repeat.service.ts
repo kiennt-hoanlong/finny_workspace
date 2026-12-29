@@ -1,0 +1,136 @@
+import {
+  EAuditAction,
+  EAuditObjectType,
+  ECashFlowIndicatorSource,
+  EJournalEntryKind,
+  EJournalEntryStatus,
+  IJournalEntryInput,
+  IJournalNotice,
+} from '@finny/shared';
+import { Injectable } from '@nestjs/common';
+import { Prisma } from '@prisma/client';
+import { AuditLogService } from '../audit-log/audit-log.service';
+import { valuesOf } from '../audit-log/record-history.rules';
+import { ICashFlowChoice } from './journal-cash-flow.rules';
+import { IDraftActor, JournalDraftSaveService } from './journal-draft-save.service';
+import { IPreparedEntry } from './journal-entry-check.service';
+import { isSameDraft } from './journal-entry-repeat.rules';
+import {
+  SAVED_DRAFT_SELECT,
+  toEntryInput,
+  toSavedBookRates,
+  toSavedReferences,
+} from './journal-entry-saved';
+import { composeAttachmentNotices, composeNumberNotices } from './journal-posting-notice.rules';
+
+type TTx = Prisma.TransactionClient;
+
+/** What the form of a draft sends; `post`: "Lưu và ghi sổ". */
+export type TDraftInput = IJournalEntryInput & { post?: boolean };
+
+/** The indicators chosen by hand, in whatever order they come. */
+const composeChoices = (choices: readonly ICashFlowChoice[]): string =>
+  choices
+    .map(({ lineNo, groupNo, indicatorId }) => `${lineNo} ${groupNo} ${indicatorId}`)
+    .sort()
+    .join();
+
+/** A draft as a save leaves it, or as the same save sent again finds it. */
+export interface ISavedDraft {
+  id: string;
+  /** What the posting that follows has to name. */
+  version: number;
+  prepared: IPreparedEntry;
+  /** "Lưu và ghi sổ" sent again once it has posted the entry: nothing is left to post. */
+  isPosted?: boolean;
+}
+
+/**
+ * A save sent again by whoever made it, as after an answer that never came or a button pressed
+ * twice (FIN-01 mục 6 dòng 7 and 12): nothing is written and the answer is that of the first time.
+ */
+@Injectable()
+export class JournalDraftRepeatService {
+  constructor(
+    private readonly save: JournalDraftSaveService,
+    private readonly auditLog: AuditLogService,
+  ) {}
+
+  /**
+   * The entry the caller saved last, when what is sent is that save again; `null` when it is another
+   * one. Once "Lưu và ghi sổ" has posted it, only "Lưu và ghi sổ" is, and an indicator chosen by
+   * hand on the books ("Sửa chỉ tiêu", UC 4.14) is no part of the save.
+   */
+  async findSaved(
+    tx: TTx,
+    { companyId, actorId }: IDraftActor,
+    id: string,
+    input: TDraftInput,
+  ): Promise<ISavedDraft | null> {
+    const saved = await tx.journalEntry.findFirst({
+      where: { id, companyId, updatedById: actorId, kind: EJournalEntryKind.Normal },
+      select: {
+        ...SAVED_DRAFT_SELECT,
+        cashFlowLines: {
+          where: { source: ECashFlowIndicatorSource.Accountant },
+          select: { groupNo: true, indicatorId: true, journalLine: { select: { lineNo: true } } },
+        },
+      },
+    });
+    if (saved === null) {
+      return null;
+    }
+    const isPosted = saved.status === EJournalEntryStatus.Posted && input.post === true;
+    if (saved.status !== EJournalEntryStatus.Draft && !isPosted) {
+      return null;
+    }
+    const { cashFlowOverrides: choices } = input;
+    const savedChoices = saved.cashFlowLines.map(({ journalLine, ...choice }) => ({
+      ...choice,
+      ...journalLine,
+    }));
+    const isChosenOnBooks = isPosted && choices.length === 0;
+    if (!isChosenOnBooks && composeChoices(savedChoices) !== composeChoices(choices)) {
+      return null;
+    }
+    const prepared = await this.save.compose(tx, companyId, input, {
+      entryId: id,
+      origin: saved.origin,
+      saved: toSavedReferences(saved),
+      savedBookRates: toSavedBookRates(saved),
+      attachedFileCount: input.attachments.length,
+    });
+    const isSame = isSameDraft(
+      { ...toEntryInput(saved), attachments: saved.attachments },
+      { ...prepared.header, lines: prepared.lines },
+    );
+    return isSame ? { id, version: saved.version, prepared, isPosted } : null;
+  }
+
+  /** What the posting told whoever pressed "Lưu và ghi sổ", for the same press sent again. */
+  async findPostingNotices(
+    tx: TTx,
+    companyId: string,
+    { id, prepared }: ISavedDraft,
+  ): Promise<IJournalNotice[]> {
+    const { documentNumber } = await tx.journalEntry.findUniqueOrThrow({
+      where: { id },
+      select: { documentNumber: true },
+    });
+    const lastSave = await this.auditLog.findLastChange(tx, {
+      objectType: EAuditObjectType.JournalEntry,
+      objectId: id,
+      companyId,
+      actions: [EAuditAction.Create, EAuditAction.Update],
+    });
+    // The number the form showed at that save: the one it sends by now is that of a next entry.
+    const { expectedDocumentNumber } = valuesOf(lastSave?.after);
+    return [
+      ...composeNumberNotices(
+        typeof expectedDocumentNumber === 'string' ? expectedDocumentNumber : null,
+        documentNumber ?? '',
+      ),
+      ...composeAttachmentNotices(prepared.missingAttachmentReasons, prepared, prepared.accounts),
+    ];
+  }
+}

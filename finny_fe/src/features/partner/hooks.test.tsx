@@ -12,7 +12,7 @@ import {
   server,
 } from '@/test-utils';
 
-import { useDeletePartnerMutation, useUpdatePartnerMutation } from './hooks';
+import { useDeletePartnerMutation, usePartnerQuery, useUpdatePartnerMutation } from './hooks';
 import {
   partnerCodeChangeKeys,
   partnerGroupKeys,
@@ -44,7 +44,7 @@ const mergeSuggestionsKey = partnerMergeSuggestionKeys.list({
 /** The lists a deleted partner was in, as pages opened before left them in the cache. */
 const lists: [QueryKey, unknown][] = [
   [partnerKeys.list({ page: 1 }), partnerPageFixture],
-  [partnerGroupKeys.list({ isActive: true }), partnerGroupPageFixture],
+  [partnerGroupKeys.list({ isActive: true }), partnerGroupPageFixture.items],
   [mergeSuggestionsKey, partnerMergeSuggestionPageFixture],
   [partnerCodeChangeKeys.waitingForMe(), [partnerCodeChangeFixture]],
 ];
@@ -66,7 +66,7 @@ const answerDeletion = (status: number, code?: EApiErrorCode): void => {
 const DeleteProbe = () => {
   const accounts = usePartnerBankAccountsQuery(partnerId);
   const settings = usePartnerCompanySettingsQuery(partnerId);
-  const deletion = useDeletePartnerMutation();
+  const deletion = useDeletePartnerMutation(vi.fn());
   const isRead = accounts.isSuccess && settings.isSuccess;
   return (
     <>
@@ -98,18 +98,20 @@ const renderAndDelete = async (outcome: 'success' | 'error') => {
   return { queryClient, accountReads, settingReads };
 };
 
-/** The company settings of the partner on screen, as its page shows them, and its edit form. */
+/** The partner and its company settings on screen, as its page shows them, and its edit form. */
 const UpdateProbe = () => {
+  const partner = usePartnerQuery(partnerId);
   const settings = usePartnerCompanySettingsQuery(partnerId);
   const update = useUpdatePartnerMutation();
   const onClick = () => update.mutate({ id: partnerId, input: { payableCreditDays: 45 } });
   return (
     <>
-      <p>{settings.isSuccess ? 'read' : ''}</p>
+      <p>{partner.isSuccess && settings.isSuccess ? 'read' : ''}</p>
       <button onClick={onClick} type="button">
         save
       </button>
       <p>{update.isSuccess ? 'saved' : ''}</p>
+      <p>{update.isError ? 'refused' : ''}</p>
     </>
   );
 };
@@ -158,4 +160,28 @@ describe('useUpdatePartnerMutation', () => {
     // Every change looks for duplicates again.
     expect(queryClient.getQueryState(mergeSuggestionsKey)?.isInvalidated).toBe(true);
   });
+
+  it.each([
+    { since: 'saved by someone since', code: EApiErrorCode.RecordChanged, reads: 2 },
+    // Its new state would take the place of the form, and of what the form says.
+    { since: 'merged since', code: EApiErrorCode.PartnerMerged, reads: 1 },
+    { since: 'deleted since', code: EApiErrorCode.RecordRemoved, reads: 1 },
+    { since: 'not there', code: EApiErrorCode.NotFound, reads: 1 },
+  ])(
+    'after a refusal, reads a partner $since again: at once, or when a page next opens it',
+    async ({ code, reads }) => {
+      const partnerReads = countGets('*/partners/:id');
+      server.use(http.patch('*/partners/:id', () => HttpResponse.json({ code }, { status: 409 })));
+      const { queryClient } = renderWithProviders(<UpdateProbe />);
+      await screen.findByText('read');
+
+      fireEvent.click(screen.getByRole('button', { name: 'save' }));
+
+      await screen.findByText('refused');
+      await waitFor(() => expect(queryClient.isFetching()).toBe(0));
+      expect(partnerReads()).toBe(reads);
+      const state = queryClient.getQueryState(partnerKeys.detail(partnerId));
+      expect(state?.isInvalidated).toBe(reads === 1);
+    },
+  );
 });

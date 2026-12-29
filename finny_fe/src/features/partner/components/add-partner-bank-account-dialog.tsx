@@ -4,21 +4,24 @@ import { EApiErrorCode } from '@finny/shared';
 import { useController } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 
-import { hasErrorCode } from '@/lib';
+import { getStandingRefusal, hasErrorCode } from '@/lib';
 import { Callout, Field, FieldError, FieldLabel } from '@mindra-ui';
 
 import { getBankAccountErrorText } from '../bank-account-format';
 import { useAddPartnerBankAccountForm } from '../use-partner-bank-account-form';
 import { useBanksQuery, useCreatePartnerBankAccountMutation } from '../use-partner-bank-accounts';
+import { usePartnerToast } from '../use-partner-toast';
 import { BankLookup } from './bank-lookup';
 import { PartnerBankAccountDetailFields } from './partner-bank-account-detail-fields';
-import { PartnerBankAccountDialogFrame } from './partner-bank-account-dialog-frame';
 import styles from './partner-bank-account-dialog.module.css';
+import { PartnerFormDialogFrame } from './partner-form-dialog-frame';
 import formStyles from './partner-form.module.css';
 import { PartnerTextField } from './partner-text-field';
 
+import type { IPartner } from '@finny/shared';
+
 interface IAddPartnerBankAccountDialogProps {
-  partnerId: string;
+  partner: Pick<IPartner, 'id' | 'code'>;
   /** The partner had no account, active or not, when the dialog opened (QT-07 b). */
   isFirstAccount: boolean;
   onClose: () => void;
@@ -35,6 +38,7 @@ interface ISaveNoticeProps {
 /** Callout above the fields: the account the partner already has, or why the save failed. */
 const SaveNotice = ({ isTaken, error }: ISaveNoticeProps) => {
   const { t } = useTranslation('partner');
+  const { t: tCommon } = useTranslation('common');
 
   if (isTaken) {
     return (
@@ -47,28 +51,28 @@ const SaveNotice = ({ isTaken, error }: ISaveNoticeProps) => {
   if (!error || hasErrorCode(error, EApiErrorCode.PartnerBankAccountTaken)) return null;
   return (
     <Callout title={t('bank.saveFailed')} tone="destructive">
-      {getBankAccountErrorText(error, t)}
+      {getBankAccountErrorText(error, 'save', t, tCommon)}
     </Callout>
   );
 };
 
 /** Dialog "Thêm tài khoản" of design 4.5 (P0-T17-S1, P0-T17-S2). */
 export const AddPartnerBankAccountDialog = ({
-  partnerId,
+  partner,
   isFirstAccount,
   onClose,
 }: IAddPartnerBankAccountDialogProps) => {
   const { t } = useTranslation('partner');
+  const toast = usePartnerToast();
   const id = useId();
   const banks = useBanksQuery();
-  const create = useCreatePartnerBankAccountMutation();
-  const {
-    control,
-    register,
-    handleSubmit,
-    setError,
-    formState: { errors },
-  } = useAddPartnerBankAccountForm(isFirstAccount);
+  const create = useCreatePartnerBankAccountMutation((account) => {
+    onClose();
+    toast.showBankAccountDone('added', account);
+  });
+  const { control, register, handleSubmit, setError, formState } =
+    useAddPartnerBankAccountForm(isFirstAccount);
+  const { errors, isDirty } = formState;
   // The pair is what is taken: a change to either one checks the other again.
   const {
     field: {
@@ -89,9 +93,8 @@ export const AddPartnerBankAccountDialog = ({
       // For a first account the box only shows what the backend does anyway (QT-07 b), from its
       // own data. Asking for the flag would take it from an account added meanwhile elsewhere,
       // which the list behind the dialog may not show yet.
-      { partnerId, input: isFirstAccount ? { ...input, isDefault: false } : input },
+      { partnerId: partner.id, input: isFirstAccount ? { ...input, isDefault: false } : input },
       {
-        onSuccess: onClose,
         onError: (error) => {
           if (!hasErrorCode(error, EApiErrorCode.PartnerBankAccountTaken)) return;
           setError('bankId', { type: TAKEN });
@@ -110,10 +113,11 @@ export const AddPartnerBankAccountDialog = ({
   const bankError = banks.isError ? t('bank.banksFailed') : getErrorText(errors.bankId?.message);
 
   return (
-    <PartnerBankAccountDialogFrame
+    <PartnerFormDialogFrame
       description={t('bank.addDescription')}
+      isDirty={isDirty}
       isSaving={create.isPending}
-      notice={<SaveNotice error={create.error} isTaken={isTaken} />}
+      notice={<SaveNotice error={getStandingRefusal(formState, create.error)} isTaken={isTaken} />}
       onClose={onClose}
       onSubmit={handleSave}
       title={t('bank.addTitle')}
@@ -163,6 +167,6 @@ export const AddPartnerBankAccountDialog = ({
         id={id}
         isDefault={register('isDefault')}
       />
-    </PartnerBankAccountDialogFrame>
+    </PartnerFormDialogFrame>
   );
 };
