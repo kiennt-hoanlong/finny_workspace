@@ -8,7 +8,7 @@ import {
 } from '@finny/shared';
 import { parseAsBoolean, parseAsInteger, parseAsString, parseAsStringLiteral } from 'nuqs';
 
-import { parseAsIsoDay } from '@/lib';
+import { isRangeBackwards, parseAsIsoDay } from '@/lib';
 
 import { SESSION_STATE_ALL, SESSIONS_TABS } from './config';
 
@@ -86,6 +86,7 @@ export const toSessionReviewQuery = (
 /** Days of the date range are whole days in Vietnam time (UTC+7), as the books keep them. */
 const VN_OFFSET = '+07:00';
 
+/** A date range that runs backwards filters nothing (Bảng 3.8). */
 export const toLoginAttemptQuery = ({
   from,
   to,
@@ -93,12 +94,15 @@ export const toLoginAttemptQuery = ({
   method,
   result,
   page,
-}: TSessionsParams): ILoginAttemptReviewQuery => ({
-  from: from ? `${from}T00:00:00.000${VN_OFFSET}` : undefined,
-  to: to ? `${to}T23:59:59.999${VN_OFFSET}` : undefined,
-  email: email.trim() || undefined,
-  method: method ?? undefined,
-  result: result ?? undefined,
-  page,
-  limit: ADMIN_LIST_PAGE_SIZE,
-});
+}: TSessionsParams): ILoginAttemptReviewQuery => {
+  const hasDays = !isRangeBackwards({ from, to });
+  return {
+    from: hasDays && from ? `${from}T00:00:00.000${VN_OFFSET}` : undefined,
+    to: hasDays && to ? `${to}T23:59:59.999${VN_OFFSET}` : undefined,
+    email: email.trim() || undefined,
+    method: method ?? undefined,
+    result: result ?? undefined,
+    page,
+    limit: ADMIN_LIST_PAGE_SIZE,
+  };
+};

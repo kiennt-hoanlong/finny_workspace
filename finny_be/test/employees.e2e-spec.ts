@@ -577,6 +577,41 @@ describe('Employee records (e2e)', () => {
     expect((await read(qc.id)).payrollRequestHint).toBe(EPayrollRequestHint.ResignedNoLogin);
   });
 
+  it('reads the phone number from the linked account, and takes none on a save (H89, R88)', async () => {
+    const hr = await hrAtMindra();
+    const { id: unlinked } = (await createAs()).data as { id: string };
+    const qc = await app.prisma.employee.findFirstOrThrow({
+      where: { companyId: group.mindra.id, code: SETUP_SAMPLE.people.qcHead.employeeCode },
+      select: { id: true, userId: true },
+    });
+    const setPhone = (phone: string | null) =>
+      app.prisma.user.update({ where: { id: qc.userId ?? '' }, data: { phone } });
+    const read = async (id: string) =>
+      (await app.api.get(`/employees/${id}`, { token: hr.token })).data as {
+        user: { phone: string | null } | null;
+        updatedAt: string;
+      };
+
+    await setPhone('0912 345 678');
+    expect((await read(qc.id)).user?.phone).toBe('0912 345 678');
+    await setPhone(null);
+    expect((await read(qc.id)).user?.phone).toBeNull();
+    const { user, updatedAt } = await read(unlinked);
+    expect(user).toBeNull();
+
+    const refused = await app.api.patch(`/employees/${unlinked}`, {
+      token: hr.token,
+      companyId: hr.companyId,
+      body: { ...newRecord(), code: undefined, jobTitle: 'Mới', updatedAt, phone: '0900 000 000' },
+    });
+    expect(refused.status).toBe(400);
+    const { jobTitle } = await app.prisma.employee.findUniqueOrThrow({
+      where: { id: unlinked },
+      select: { jobTitle: true },
+    });
+    expect(jobTitle).toBeNull();
+  });
+
   it('gives 45 changes of a record 20 at a time, none twice or skipped while one more is written (H84, E76)', async () => {
     const hr = await hrAtMindra();
     const { id } = await app.prisma.employee.findFirstOrThrow({
