@@ -36,19 +36,19 @@ interface IEditMisaEntryFormProps {
  * the MISA version has it, but its number and its company. No reason is asked, and the period may be
  * locked.
  *
- * `detail` is read again while the form is open. The form stays with what it was filled from: after a
- * change by someone else, "Lưu" is refused and the user reloads (4d).
+ * `detail` is read again while the form is open. The form stays with what it was filled from, whatever
+ * is read then: after a change by someone else, "Lưu" is refused and the user reloads (4d).
  */
 export const EditMisaEntryForm = ({ detail, lookups }: IEditMisaEntryFormProps) => {
   const { t } = useTranslation('misaVersion');
   const { state } = useLocation();
   const [filledFrom] = useState(detail);
-  const { save: send, isSent, isPending, saveError, noticeText } = useEditMisaEntry(filledFrom);
-  const { entry } = filledFrom;
+  const { save: send, isPending, saveError, noticeText } = useEditMisaEntry(filledFrom);
+  const { entry, allowedActions } = filledFrom;
   const backTo = misaEntryPath(entry.id);
 
   // An old link, or two versions to choose from first: the page of the entry shows what may be done.
-  if (!isSent && !detail.allowedActions.includes(EMisaEntryAction.Edit)) {
+  if (!allowedActions.includes(EMisaEntryAction.Edit)) {
     return <Navigate replace state={state} to={backTo} />;
   }
 

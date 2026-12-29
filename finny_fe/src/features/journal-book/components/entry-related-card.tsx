@@ -1,6 +1,6 @@
-import { EJournalEntryRelation, EJournalEntryStatus } from '@finny/shared';
+import { EJournalEntryRelation, ON_BOOK_ENTRY_STATUSES } from '@finny/shared';
 import { useTranslation } from 'react-i18next';
-import { Link } from 'react-router';
+import { Link, useLocation } from 'react-router';
 
 import { journalEntryPath, misaEntryPath } from '@/features/journal';
 import {
@@ -19,7 +19,7 @@ import bookStyles from './book-card.module.css';
 import tableStyles from './book-table.module.css';
 import styles from './entry-related-card.module.css';
 
-import type { IRelatedJournalEntry } from '@finny/shared';
+import type { EJournalEntryStatus, IRelatedJournalEntry } from '@finny/shared';
 
 import type { IEntrySlotProps } from './entry-detail-slots';
 
@@ -30,19 +30,17 @@ const DRAWN_RELATIONS: readonly EJournalEntryRelation[] = [
 ];
 
 /** On the books, so in their MISA version too: a draft reversal opens on its own page. */
-const ON_BOOKS: readonly EJournalEntryStatus[] = [
-  EJournalEntryStatus.Posted,
-  EJournalEntryStatus.Reversed,
-];
+const ON_BOOKS: readonly EJournalEntryStatus[] = ON_BOOK_ENTRY_STATUSES;
 
 interface IEntryRelatedCardProps extends IEntrySlotProps {
-  /** The links stay in the MISA version. */
+  /** The links stay in the MISA version, and lead on to the list this page was opened from. */
   isMisaVersion?: boolean;
 }
 
 /** "Bút toán liên quan" (Figma 1475:219326): shown only when the entry has a drawn tie. */
 export const EntryRelatedCard = ({ entry, isMisaVersion = false }: IEntryRelatedCardProps) => {
   const { t } = useTranslation('journalBook');
+  const { state } = useLocation();
   const related = entry.related.filter((item) => DRAWN_RELATIONS.includes(item.relation));
   const toEntry = ({ id, status }: IRelatedJournalEntry): string =>
     isMisaVersion && ON_BOOKS.includes(status) ? misaEntryPath(id) : journalEntryPath(id);
@@ -76,7 +74,9 @@ export const EntryRelatedCard = ({ entry, isMisaVersion = false }: IEntryRelated
             {related.map((item) => (
               <GridRow key={item.id}>
                 <GridCell type="link">
-                  <Link to={toEntry(item)}>{item.entryNumber ?? t('entry.noEntryNumber')}</Link>
+                  <Link state={isMisaVersion ? state : undefined} to={toEntry(item)}>
+                    {item.entryNumber ?? t('entry.noEntryNumber')}
+                  </Link>
                 </GridCell>
                 <GridCell>{t(`entry.kind.${item.kind}`)}</GridCell>
                 <GridCell>{formatIsoAsVnDate(item.postingDate)}</GridCell>

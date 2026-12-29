@@ -166,7 +166,7 @@ describe('EditMisaEntryForm (UC 4.18 bước 3)', () => {
     await save();
 
     await findToast('Đã sửa bút toán BT-2027-00001 ở version MISA');
-    expect(router.state.location.pathname).toBe(misaEntryPath('je-1'));
+    await waitFor(() => expect(router.state.location.pathname).toBe(misaEntryPath('je-1')));
     expect(router.state.location.state).toEqual(STATE);
     const [body] = sent as [{ entry: Record<string, unknown> }];
     expect(body).toMatchObject({
@@ -205,7 +205,7 @@ describe('EditMisaEntryForm (UC 4.18 bước 3)', () => {
 
     await userEvent.click(screen.getByRole('link', { name: 'Hủy' }));
 
-    expect(router.state.location.pathname).toBe(misaEntryPath('je-1'));
+    await waitFor(() => expect(router.state.location.pathname).toBe(misaEntryPath('je-1')));
     expect(router.state.location.state).toEqual(STATE);
   });
 
@@ -214,6 +214,19 @@ describe('EditMisaEntryForm (UC 4.18 bước 3)', () => {
 
     await waitFor(() => expect(router.state.location.pathname).toBe(misaEntryPath('je-1')));
     expect(router.state.location.state).toEqual(STATE);
+  });
+
+  it('stays with what is typed when the original changes meanwhile, though it may not be edited then', async () => {
+    const { router } = await renderForm(
+      editedMisaEntryDetailFixture,
+      outdatedMisaEntryDetailFixture,
+    );
+    await typeOver('Diễn giải', 'Thuê văn phòng quý 1');
+
+    await userEvent.click(screen.getByRole('button', { name: 'read again' }));
+
+    expect(box('Diễn giải')).toHaveValue('Thuê văn phòng quý 1');
+    expect(router.state.location.pathname).toBe(misaEntryEditPath('je-1'));
   });
 });
 

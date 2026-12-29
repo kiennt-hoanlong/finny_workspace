@@ -18,7 +18,8 @@
     "cancel": "Cancel",
     "submit": "Save",
     "pending": "Saving…",
-    "failed": "The entry was not changed"
+    "failed": "The entry was not changed",
+    "notEdited": "Entry {{entryNumber}} was not changed in the MISA version"
   },
   "compare": {
     "misaTitle": "MISA version (edited copy)",

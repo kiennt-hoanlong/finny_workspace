@@ -13,7 +13,8 @@ import type { IMisaEntryDetail } from '@finny/shared';
 /**
  * "Giữ bản đã sửa" and "Lấy theo version gốc" (UC 4.18, UC 4.20 bước 3 and 4), done at one press.
  * The page of the entry shows what became of it; an entry whose original is cancelled leaves the
- * MISA version, and the user is back at the list.
+ * MISA version, and the user is back at the list: so they are when someone else took it out first,
+ * with the sentence of the refusal still in the corner of the screen (4.20, 3c).
  */
 export const useMisaEntryChoice = ({ entry, version, originalChanges }: IMisaEntryDetail) => {
   const { t } = useTranslation('misaVersion');
@@ -24,17 +25,29 @@ export const useMisaEntryChoice = ({ entry, version, originalChanges }: IMisaEnt
   const sayError = useMisaErrorText();
   const { entryNumber } = entry;
 
-  const keeping = useKeepMisaEntryMutation(() => showToast(t('done.kept', { entryNumber })));
-  const taking = useTakeOriginalEntryMutation(({ detail }) => {
-    showToast(t(detail ? 'done.taken' : 'done.left', { entryNumber }));
-    if (!detail && isMounted()) void navigate(readMisaList(state), { replace: true });
+  const openList = (): void => {
+    if (isMounted()) void navigate(readMisaList(state), { replace: true });
+  };
+  const refusal = {
+    onFailed: (error: Error): void => showToast(sayError(error, 'choose'), 'destructive'),
+    onGone: openList,
+  };
+  const keeping = useKeepMisaEntryMutation({
+    ...refusal,
+    onDone: () => showToast(t('done.kept', { entryNumber })),
+  });
+  const taking = useTakeOriginalEntryMutation({
+    ...refusal,
+    onDone: ({ detail }) => {
+      showToast(t(detail ? 'done.taken' : 'done.left', { entryNumber }));
+      if (!detail) openList();
+    },
   });
 
   const variables = { id: entry.id, read: { version, originalChanges } };
-  const onError = (error: Error): void => showToast(sayError(error, 'choose'), 'destructive');
   return {
     isPending: keeping.isPending || taking.isPending,
-    keep: (): void => keeping.mutate(variables, { onError }),
-    takeOriginal: (): void => taking.mutate(variables, { onError }),
+    keep: (): void => keeping.mutate(variables),
+    takeOriginal: (): void => taking.mutate(variables),
   };
 };

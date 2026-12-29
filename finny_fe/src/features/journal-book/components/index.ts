@@ -6,6 +6,7 @@ export * from './books-version-select';
 export * from './draft-entries';
 export * from './draft-entries-toolbar';
 export * from './entry-attachments-card';
+export * from './entry-badges';
 export * from './entry-banners';
 export type * from './entry-detail-slots';
 export * from './entry-field-rows';

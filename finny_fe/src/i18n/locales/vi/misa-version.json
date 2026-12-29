@@ -18,7 +18,8 @@
     "cancel": "Hủy",
     "submit": "Lưu",
     "pending": "Đang lưu…",
-    "failed": "Chưa sửa được bút toán"
+    "failed": "Chưa sửa được bút toán",
+    "notEdited": "Chưa sửa được bút toán {{entryNumber}} ở version MISA"
   },
   "compare": {
     "misaTitle": "Version MISA (bản đã sửa)",

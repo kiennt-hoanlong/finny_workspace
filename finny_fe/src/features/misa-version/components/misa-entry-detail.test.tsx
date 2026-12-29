@@ -1,4 +1,4 @@
-import { EApiErrorCode, EMisaEntryAction } from '@finny/shared';
+import { EApiErrorCode, EMisaEntryAction, EMissingAttachmentReason } from '@finny/shared';
 import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
@@ -14,6 +14,7 @@ import {
   orphanMisaEntryDetailFixture,
   outdatedMisaEntryDetailFixture,
   renderWithProviders,
+  reversedOrbisJournalEntryDetailFixture,
   server,
   signInWith,
 } from '@/test-utils';
@@ -91,6 +92,35 @@ describe('MisaEntryDetail (UC 4.18 bước 2)', () => {
     expect(ofOriginal.filter((name) => screen.queryByText(name) !== null)).toEqual([]);
   });
 
+  it('is marked "Thiếu tệp" as the original is, among its other labels (QT "Thiếu tệp")', async () => {
+    const { entry } = editedMisaEntryDetailFixture;
+    await renderDetail({
+      ...editedMisaEntryDetailFixture,
+      entry: {
+        ...entry,
+        missingAttachmentReasons: [EMissingAttachmentReason.DocumentType],
+      },
+    });
+
+    expect(screen.getByText('Thiếu tệp')).toBeInTheDocument();
+    expect(screen.getByText('Đã sửa khác version gốc')).toBeInTheDocument();
+  });
+
+  it('leads to a related entry in this version, and through it to the same list', async () => {
+    const { related } = reversedOrbisJournalEntryDetailFixture;
+    const { router } = await renderDetail({
+      ...misaEntryDetailFixture,
+      entry: { ...misaEntryDetailFixture.entry, related },
+    });
+
+    await userEvent.click(screen.getByRole('link', { name: 'BT-2027-00006' }));
+
+    await waitFor(() =>
+      expect(router.state.location.pathname).toBe(misaEntryPath(related[0]?.id ?? '')),
+    );
+    expect(router.state.location.state).toEqual({ misaList: LIST });
+  });
+
   it('has the cards of the original but the cash flow, which the original alone has', async () => {
     await renderDetail(misaEntryDetailFixture);
 
@@ -140,24 +170,31 @@ describe('"Lấy theo version gốc" of an edited entry (UC 4.18)', () => {
     expect(router.state.location.pathname).toBe(misaEntryPath('je-1'));
   });
 
-  it('is sent once: the button waits for the answer', async () => {
+  it('is sent once: nothing else may be pressed until the answer', async () => {
     let answer = (): void => undefined;
     const isHeld = new Promise<void>((resolve) => {
       answer = resolve;
     });
+    let sent = 0;
     server.use(
       http.post(`${MISA_URL}/take-original`, async () => {
+        sent += 1;
         await isHeld;
         return HttpResponse.json({ detail: misaEntryDetailFixture });
       }),
     );
     await renderDetail(editedMisaEntryDetailFixture);
 
-    await press(TAKE);
+    await userEvent.dblClick(screen.getByRole('button', { name: TAKE }));
 
-    expect(screen.getByRole('button', { name: TAKE })).toBeDisabled();
+    await waitFor(() => expect(screen.getByRole('button', { name: TAKE })).toBeDisabled());
+    // The form would be filled with what is about to go.
+    expect(screen.getByRole('button', { name: 'Sửa' })).toBeDisabled();
+    expect(screen.queryByRole('link', { name: 'Sửa' })).not.toBeInTheDocument();
     answer();
     await waitFor(() => expect(screen.getByRole('button', { name: TAKE })).toBeEnabled());
+    expect(screen.getByRole('link', { name: 'Sửa' })).toBeInTheDocument();
+    expect(sent).toBe(1);
   });
 
   it('says why nothing was taken, and stays on the page (UC 4.20, 4a)', async () => {
@@ -225,6 +262,23 @@ describe('two versions of an entry side by side (UC 4.20)', () => {
       readVersion(name).rows.map(([lineNo]) => lineNo);
     expect(linesOf('Version gốc')).toEqual(['1', '2khác version kia', '']);
     expect(linesOf('Version MISA (bản đã sửa)')).toEqual(['1', '2khác version kia', '']);
+  });
+
+  it('names no employee on the line of the pay of whoever may not see it', async () => {
+    const { entry } = outdatedMisaEntryDetailFixture;
+    const [rent, ...others] = entry.lines;
+    if (!rent) throw new Error('the fixture holds a line');
+    await renderDetail({
+      ...outdatedMisaEntryDetailFixture,
+      entry: {
+        ...entry,
+        lines: [{ ...rent, employee: null, payrollMasked: true }, ...others],
+      },
+    });
+
+    const { headers, rows } = readVersion('Version MISA (bản đã sửa)');
+    const employees = rows.map((cells) => cells[headers.indexOf('Nhân viên')]);
+    expect(employees.slice(0, 3)).toEqual(['Nhân viên (đã ẩn)', '', '']);
   });
 
   it('tells both values of a field the versions differ in, and one of the others', async () => {

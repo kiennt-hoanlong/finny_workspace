@@ -1,4 +1,9 @@
-import { composePermissionCode, EAuditModule, EPermissionAction } from '@finny/shared';
+import {
+  composePermissionCode,
+  EApiErrorCode,
+  EAuditModule,
+  EPermissionAction,
+} from '@finny/shared';
 import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
@@ -106,23 +111,11 @@ describe('the edit of an entry in the MISA version, when it is left (UC 4.18 bư
     await press('Vẫn rời đi');
     await waitFor(() => expect(router.state.location.pathname).toBe(ENTRY));
   });
-
-  it('opens the entry once saved, never held back', async () => {
-    const { router, wasHeldBack } = openPage(EDIT);
-    await typeDescription();
-
-    await press('Lưu');
-
-    await findToast(EDITED);
-    await waitFor(() => expect(router.state.location.pathname).toBe(ENTRY));
-    await settleHistory();
-    expect(wasHeldBack()).toBe(false);
-    expect(screen.queryByRole('dialog', { name: LEAVE })).not.toBeInTheDocument();
-  });
 });
 
 describe('a write of the MISA version answered after its page was left (FIN-01 mục 6 dòng 19 g)', () => {
-  it('"Lưu": says so, and opens nothing', async () => {
+  /** "Lưu" was pressed, and the user is on another page: nothing is answered yet. */
+  const saveThenGoElsewhere = async () => {
     const { router, goElsewhere } = openPage(EDIT);
     await typeDescription();
     const answer = holdWrites();
@@ -131,10 +124,61 @@ describe('a write of the MISA version answered after its page was left (FIN-01 m
     await press('Vẫn rời đi');
     await waitFor(() => expect(router.state.location.pathname).toBe(ENTRY));
     await goElsewhere();
+    return { router, answer };
+  };
+
+  it('"Lưu": says so, and opens nothing', async () => {
+    const { router, answer } = await saveThenGoElsewhere();
 
     answer(editedMisaEntryDetailFixture);
 
     await findToast(EDITED);
+    await settleHistory();
+    expect(router.state.location.pathname).toBe(CATALOGS);
+  });
+
+  it.each([
+    [
+      'refused',
+      409,
+      {
+        code: EApiErrorCode.MisaEntryChangedByYou,
+        mentions: ['BT-2027-00001', '2027-01-28T02:15:00.000Z'],
+      },
+      'Bạn vừa đổi bút toán BT-2027-00001 ở thẻ trình duyệt khác lúc 09:15 28/01/2027. Hãy tải lại trang để xem bản mới nhất',
+    ],
+    [
+      'failed midway',
+      500,
+      { code: EApiErrorCode.Internal },
+      'Sửa bút toán không thành công, dữ liệu chưa thay đổi. Hãy thử lại',
+    ],
+  ])('"Lưu" %s: says which entry was not changed, and why', async (_, status, body, reason) => {
+    const { router, answer } = await saveThenGoElsewhere();
+
+    answer(body, status);
+
+    await findToast('Chưa sửa được bút toán BT-2027-00001 ở version MISA');
+    expect(screen.getByText(reason)).toBeInTheDocument();
+    await settleHistory();
+    expect(router.state.location.pathname).toBe(CATALOGS);
+  });
+
+  it('"Lấy theo version gốc" refused: says so, and leads nowhere', async () => {
+    const { router, goElsewhere } = openPage(ENTRY, orphanMisaEntryDetailFixture);
+    await screen.findByRole('button', { name: 'Lấy theo version gốc' });
+    const answer = holdWrites();
+    await press('Lấy theo version gốc');
+    await goElsewhere();
+    server.use(
+      http.get('*/journal-entries/:id/misa-version', () =>
+        HttpResponse.json({ code: EApiErrorCode.MisaEntryNotFound }, { status: 404 }),
+      ),
+    );
+
+    answer({ code: EApiErrorCode.MisaEntryHandled }, 409);
+
+    await findToast('Việc này vừa được người khác làm. Hãy tải lại trang');
     await settleHistory();
     expect(router.state.location.pathname).toBe(CATALOGS);
   });

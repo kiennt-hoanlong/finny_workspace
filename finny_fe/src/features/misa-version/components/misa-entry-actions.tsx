@@ -19,6 +19,7 @@ export const MisaEntryActions = ({ detail }: { detail: IMisaEntryDetail }) => {
   const { state } = useLocation();
   const { isPending, keep, takeOriginal } = useMisaEntryChoice(detail);
   const may = (action: EMisaEntryAction): boolean => detail.allowedActions.includes(action);
+  const mayEdit = may(EMisaEntryAction.Edit);
 
   return (
     <>
@@ -36,7 +37,8 @@ export const MisaEntryActions = ({ detail }: { detail: IMisaEntryDetail }) => {
           {t('action.takeOriginal')}
         </Button>
       ) : null}
-      {may(EMisaEntryAction.Edit) ? (
+      {mayEdit && isPending ? <Button disabled>{t('action.edit')}</Button> : null}
+      {mayEdit && !isPending ? (
         <Link className={buttonVariants()} state={state} to={misaEntryEditPath(detail.entry.id)}>
           {t('action.edit')}
         </Link>

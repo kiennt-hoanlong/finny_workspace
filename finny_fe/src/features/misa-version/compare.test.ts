@@ -12,6 +12,7 @@ import type { IJournalEntryLine } from '@finny/shared';
 const { entry } = misaEntryDetailFixture;
 const [rent, bank] = entry.lines as [IJournalEntryLine, IJournalEntryLine];
 const partner = { id: 'p-150', code: 'DT00150', name: 'Công ty Sông Hồng' };
+const otherPartner = { id: 'p-151', code: 'DT00151', name: 'Công ty Minh An' };
 const project = { id: 'pj-ocean', code: 'DA001', name: 'Ocean Park' };
 
 /** The lines as an edit of the MISA version saves them: every id is new. */
@@ -69,6 +70,34 @@ describe('compareEntryLines (UC 4.20 bước 2)', () => {
       marked: ['jl-1', 'ml-1'],
       details: [],
     });
+  });
+
+  it('shows the detail two lines exchanged, though the versions name the same ones', () => {
+    const [first, second] = [
+      { ...rent, id: 'jl-1', partner, debit: 10_000_000 },
+      { ...rent, id: 'jl-2', partner: otherPartner, debit: 20_000_000 },
+    ];
+    const swapped = [
+      { ...first, partner: otherPartner },
+      { ...second, partner },
+    ];
+
+    expect(compare([first, second, bank], savedAgain([...swapped, bank]))).toEqual({
+      marked: ['jl-1', 'jl-2', 'ml-1', 'ml-2'],
+      details: ['partner'],
+    });
+    // Whatever order they stand in, and with other amounts too.
+    expect(compare([first, second], savedAgain(swapped.toReversed())).details).toEqual(['partner']);
+    const others = swapped.map((line) => ({ ...line, debit: line.debit + 1 }));
+    expect(compare([first, second], savedAgain(others)).details).toEqual(['partner']);
+  });
+
+  it('shows the employee where the pay of an entry is one line, whatever differs', () => {
+    const pay = { ...rent, payrollMasked: true, employee: null };
+
+    expect(compare([pay, bank], savedAgain([{ ...pay, debit: 1 }, bank])).details).toEqual([
+      'employee',
+    ]);
   });
 
   it('tells a rate and a foreign amount apart, on a line with the same amount in dong', () => {

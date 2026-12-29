@@ -5,6 +5,7 @@ import {
   EPermissionAction,
 } from '@finny/shared';
 import { act, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { Route, Routes } from 'react-router';
 
@@ -14,6 +15,7 @@ import {
   findToast,
   mindraFixture,
   misaEntryDetailFixture,
+  orphanMisaEntryDetailFixture,
   renderWithProviders,
   server,
   signInWith,
@@ -29,6 +31,8 @@ const MISA_URL = '*/journal-entries/:id/misa-version';
 const LIST = '/ledger/journal?version=MISA&period=ap-2027-01&page=2';
 const VIEW = [EPermissionAction.View];
 const AMEND = [EPermissionAction.View, EPermissionAction.AmendPosted];
+/** The MISA version does not have the entry (4.18, 2a). */
+const GONE = { code: EApiErrorCode.MisaEntryNotFound, mentions: ['BT-2027-00003'] };
 
 const cellsOf = (actions: EPermissionAction[]) =>
   actions.map((action) => composePermissionCode(EAuditModule.Fin13, action));
@@ -121,27 +125,72 @@ describe('EditMisaEntryPage', () => {
   it('keeps what was typed when reading the entry again finds it gone', async () => {
     const { queryClient } = await renderAt(misaEntryEditPath('je-1'), AMEND);
     const description = await screen.findByRole('textbox', { name: 'Diễn giải' });
+    await userEvent.type(description, ' (đã sửa)');
+    let reads = 0;
     server.use(
-      answerEntry(404, { code: EApiErrorCode.MisaEntryNotFound, mentions: ['BT-2027-00001'] }),
+      http.get(MISA_URL, () => {
+        reads += 1;
+        return HttpResponse.json(GONE, { status: 404 });
+      }),
     );
 
     await act(async () => queryClient.refetchQueries({ type: 'active' }));
 
-    expect(description).toBeInTheDocument();
+    expect(reads).toBe(1);
+    expect(screen.getByRole('textbox', { name: 'Diễn giải' })).toHaveValue(
+      'Thuê văn phòng tháng 1 (đã sửa)',
+    );
     expect(screen.queryByText('another page')).not.toBeInTheDocument();
+  });
+});
+
+describe('a choice refused because someone else chose first (UC 4.20, 3c)', () => {
+  const HANDLED = 'Việc này vừa được người khác làm. Hãy tải lại trang';
+
+  /** Presses "Lấy theo version gốc", refused; from then on the entry reads as `answer` says. */
+  const chooseTooLate = async (answer: RequestHandler) => {
+    const app = await renderAt(
+      misaEntryPath('je-1'),
+      AMEND,
+      answerEntry(200, orphanMisaEntryDetailFixture),
+      http.post(`${MISA_URL}/take-original`, () => {
+        server.use(answer);
+        return HttpResponse.json({ code: EApiErrorCode.MisaEntryHandled }, { status: 409 });
+      }),
+    );
+    await userEvent.click(await screen.findByRole('button', { name: 'Lấy theo version gốc' }));
+    return app;
+  };
+
+  it('leads to the list when that took the entry out, and says no other sentence', async () => {
+    const { router } = await chooseTooLate(answerEntry(404, GONE));
+
+    await waitFor(() =>
+      expect(router.state.location.pathname + router.state.location.search).toBe(LIST),
+    );
+    await findToast(HANDLED);
+    expect(screen.queryByText(/^Không tìm thấy bút toán/)).not.toBeInTheDocument();
+  });
+
+  it('shows what became of the entry when it is still there', async () => {
+    const { router } = await chooseTooLate(answerEntry(200, misaEntryDetailFixture));
+
+    await findToast(HANDLED);
+    await waitFor(() =>
+      expect(screen.queryByRole('button', { name: 'Lấy theo version gốc' })).toBeNull(),
+    );
+    expect(router.state.location.pathname).toBe(misaEntryPath('je-1'));
   });
 });
 
 describe.each(PAGES)('an entry %s cannot show', (_, route, actions) => {
   it('goes back to the list, and says that the MISA version does not have it (4.18, 2a)', async () => {
-    const { router } = await renderAt(
-      route,
-      actions,
-      answerEntry(404, { code: EApiErrorCode.MisaEntryNotFound, mentions: ['BT-2027-00003'] }),
-    );
+    const { router } = await renderAt(route, actions, answerEntry(404, GONE));
 
     await findToast('Không tìm thấy bút toán BT-2027-00003. Hãy quay về danh sách rồi chọn lại');
-    expect(router.state.location.pathname + router.state.location.search).toBe(LIST);
+    await waitFor(() =>
+      expect(router.state.location.pathname + router.state.location.search).toBe(LIST),
+    );
   });
 
   it.each([

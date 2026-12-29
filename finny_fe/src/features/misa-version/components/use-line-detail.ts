@@ -43,6 +43,10 @@ export const useLineDetail = () => {
     switch (detail) {
       case 'partner':
         return { text: line.partner?.code ?? '', title: line.partner?.name };
+      case 'employee':
+        return line.payrollMasked
+          ? { text: t('journalBook:entry.lines.maskedEmployee') }
+          : { text: line.employee?.name ?? '', title: line.employee?.name };
       case 'dueDate':
         return { text: line.dueDate ? formatIsoAsVnDate(line.dueDate) : '' };
       case 'foreignAmount':

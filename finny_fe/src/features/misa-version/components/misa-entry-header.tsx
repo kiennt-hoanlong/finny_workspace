@@ -1,7 +1,12 @@
 import { useTranslation } from 'react-i18next';
 
 import { useSessionQuery } from '@/features/auth';
-import { BookPageHeader, MisaLabelBadges, MisaStateBadge } from '@/features/journal-book';
+import {
+  BookPageHeader,
+  MisaLabelBadges,
+  MisaStateBadge,
+  MissingFileBadge,
+} from '@/features/journal-book';
 
 import type { IMisaEntryDetail } from '@finny/shared';
 import type { ReactNode } from 'react';
@@ -12,8 +17,8 @@ interface IMisaEntryHeaderProps {
 }
 
 /**
- * The top of the page of an entry in the MISA version (Figma 1680:304636): whether it is closed and
- * what it is marked with, in the place of the status of the original.
+ * The top of the page of an entry in the MISA version (Figma 1680:304636): whether it is closed,
+ * whether it lacks a file and what it is marked with, in the place of the status of the original.
  */
 export const MisaEntryHeader = ({
   detail: { entry, standing },
@@ -30,6 +35,7 @@ export const MisaEntryHeader = ({
       badges={
         <>
           <MisaStateBadge state={standing.state} />
+          <MissingFileBadge entry={entry} />
           <MisaLabelBadges labels={standing.labels} />
         </>
       }

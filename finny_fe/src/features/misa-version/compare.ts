@@ -37,22 +37,38 @@ const getContentKey = (line: IJournalEntryLine): string =>
     ...COMPARED_DETAILS.map((detail) => getDetailKey(line, detail)),
   ]);
 
-/** The lines of `lines` that `others` do not have, one of theirs standing for one line at most. */
-const findUnmatched = (
-  lines: readonly IJournalEntryLine[],
-  others: readonly IJournalEntryLine[],
-): IJournalEntryLine[] => {
-  const left = new Map<string, number>();
-  others.forEach((line) => {
-    const key = getContentKey(line);
-    left.set(key, (left.get(key) ?? 0) + 1);
+const getAmountsKey = ({ account, debit, credit }: IJournalEntryLine): string =>
+  JSON.stringify([account.id, debit, credit]);
+
+const getSideKey = ({ account, debit }: IJournalEntryLine): string =>
+  JSON.stringify([account.id, debit > 0]);
+
+interface IPairedLines {
+  /** A line of the original, and the one that stands for it in the MISA version. */
+  pairs: [IJournalEntryLine, IJournalEntryLine][];
+  /** The lines of either version that stand for none of the other. */
+  original: IJournalEntryLine[];
+  misa: IJournalEntryLine[];
+}
+
+/** Takes the lines of the two versions with the same key two by two, in their order. */
+const pairLines = (
+  original: readonly IJournalEntryLine[],
+  misa: readonly IJournalEntryLine[],
+  getKey: (line: IJournalEntryLine) => string,
+): IPairedLines => {
+  const waiting = new Map<string, IJournalEntryLine[]>();
+  misa.forEach((line) => {
+    const key = getKey(line);
+    waiting.set(key, [...(waiting.get(key) ?? []), line]);
   });
-  return lines.filter((line) => {
-    const key = getContentKey(line);
-    const count = left.get(key) ?? 0;
-    if (count > 0) left.set(key, count - 1);
-    return count === 0;
+  const pairs = original.flatMap((line): IPairedLines['pairs'] => {
+    const other = waiting.get(getKey(line))?.shift();
+    return other ? [[line, other]] : [];
   });
+  const paired = new Set(pairs.flat());
+  const isAlone = (line: IJournalEntryLine): boolean => !paired.has(line);
+  return { pairs, original: original.filter(isAlone), misa: misa.filter(isAlone) };
 };
 
 const listValues = (lines: readonly IJournalEntryLine[], detail: TComparedDetail): string =>
@@ -66,7 +82,7 @@ const listValues = (lines: readonly IJournalEntryLine[], detail: TComparedDetail
 export interface ILineDifferences {
   /** The ids of the lines to mark, of either version. */
   markedIds: ReadonlySet<string>;
-  /** The details the marked lines differ in. */
+  /** The details the marked lines differ in, and the employee where pay is hidden. */
   details: TComparedDetail[];
 }
 
@@ -74,17 +90,28 @@ export interface ILineDifferences {
  * What differs between the lines of the two versions of an entry (UC 4.20 bước 2). A line is the
  * same as one of the other version that says the same, wherever it stands: a line added in the
  * middle marks no other.
+ *
+ * Of the lines left, those with the same account and amounts are held against each other, then
+ * those of the same account on the same side: two lines that exchanged their partners differ in the
+ * partner, though the two versions name the same ones. The rest are compared by what they name.
  */
 export const compareEntryLines = (
   original: readonly IJournalEntryLine[],
   misa: readonly IJournalEntryLine[],
 ): ILineDifferences => {
-  const ofOriginal = findUnmatched(original, misa);
-  const ofMisa = findUnmatched(misa, original);
+  const marked = pairLines(original, misa, getContentKey);
+  const byAmounts = pairLines(marked.original, marked.misa, getAmountsKey);
+  const bySide = pairLines(byAmounts.original, byAmounts.misa, getSideKey);
+  const pairs = [...byAmounts.pairs, ...bySide.pairs];
+  const isDifferent = (detail: TComparedDetail): boolean =>
+    pairs.some(([line, other]) => getDetailKey(line, detail) !== getDetailKey(other, detail)) ||
+    listValues(bySide.original, detail) !== listValues(bySide.misa, detail);
+  // A line for all the pay of an entry is told as such, in the place of the employee.
+  const isPayHidden = [...original, ...misa].some(({ payrollMasked }) => payrollMasked);
   return {
-    markedIds: new Set([...ofOriginal, ...ofMisa].map(({ id }) => id)),
+    markedIds: new Set([...marked.original, ...marked.misa].map(({ id }) => id)),
     details: COMPARED_DETAILS.filter(
-      (detail) => listValues(ofOriginal, detail) !== listValues(ofMisa, detail),
+      (detail) => isDifferent(detail) || (detail === 'employee' && isPayHidden),
     ),
   };
 };

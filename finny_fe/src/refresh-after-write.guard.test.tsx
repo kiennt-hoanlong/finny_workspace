@@ -24,6 +24,7 @@ import {
 } from '@/features/journal';
 import { useDetachJournalFileMutation } from '@/features/journal-amend';
 import { useUpdateMisaAccountMutation } from '@/features/misa-account';
+import { useKeepMisaEntryMutation } from '@/features/misa-version';
 import { useDeleteNumberingMutation } from '@/features/numbering-rule';
 import {
   useDeletePayrollImportMutation,
@@ -39,6 +40,7 @@ import {
   makeApprovalRequest,
   makeDefaultAccount,
   makeMisaAccount,
+  misaEntryDetailFixture,
   postedPayrollImportFixture,
   server,
 } from '@/test-utils';
@@ -104,6 +106,12 @@ const WRITES = [
     () => useUpdateMisaAccountMutation(done),
     { id: 'x', input: { ...ref, finnyAccountId: 'a' } },
     makeMisaAccount(),
+  ),
+  write(
+    'entry of the MISA version',
+    () => useKeepMisaEntryMutation({ onDone: done }),
+    { id: 'x', read: { version: 1, originalChanges: 1 } },
+    misaEntryDetailFixture,
   ),
   write('numbering rule', () => useDeleteNumberingMutation(done), 'x', numberingRow),
   write(
