@@ -47,8 +47,7 @@ export const useNoticeQuery = (id: string | null) =>
   useQuery({ ...noticeDetailOptions(id ?? ''), enabled: id !== null });
 
 /** The pause of every send through Lark, for the home page of an administrator. */
-export const useLarkPauseWarningQuery = (isEnabled: boolean) =>
-  useQuery({ ...larkPauseWarningOptions, enabled: isEnabled });
+export const useLarkPauseWarningQuery = () => useQuery(larkPauseWarningOptions);
 
 /** One press of "Gửi lại". Whatever the answer, the row, its details and the warning are read again. */
 export const useResendNoticeMutation = () => {

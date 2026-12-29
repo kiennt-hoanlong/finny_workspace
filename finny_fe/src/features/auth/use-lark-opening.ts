@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 
 import { ELarkOpenOutcome } from '@finny/shared';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -19,6 +19,7 @@ import { larkOpeningOptions, sessionOptions } from './queries';
 import { leaveSession, setSession } from './session-cache';
 
 import type { ILarkOpeningNote } from './lark-opening-context';
+import type { TLarkOpenResponse } from './schemas';
 
 /**
  * Finny opened inside Lark (FIN-04 UC-04). Each load of the page is one opening: Lark says who has
@@ -41,36 +42,40 @@ export const useLarkOpening = (): { isPending: boolean; note: ILarkOpeningNote }
   if (hasSessionEnded && opening.endedAt !== key) {
     setOpening({ round: opening.round + 1, endedAt: key });
   }
-  const { data, error, isPending, dataUpdatedAt, errorUpdatedAt } = useQuery(
-    larkOpeningOptions(opening.round),
-  );
   const isAfterExpiry = opening.round > 0;
+  const next = search.get('next');
 
-  // Each answer is acted on once: what it leads to is decided where the page was when it came.
-  const appliedAt = useRef(0);
-  useEffect(() => {
-    if (!data || appliedAt.current === dataUpdatedAt) return;
-    appliedAt.current = dataUpdatedAt;
-    if (data.outcome === ELarkOpenOutcome.Continued) return;
-    if (data.outcome === ELarkOpenOutcome.SignedIn) {
-      setSession(queryClient, data.user);
+  /**
+   * As after a login, the session and the page it leads to are committed together: no guard sees
+   * the one without the other and leads somewhere else. Where to is decided by where the page was
+   * when the opening began.
+   */
+  const act = async (answer: TLarkOpenResponse): Promise<void> => {
+    if (answer.outcome === ELarkOpenOutcome.Continued) return;
+    if (answer.outcome === ELarkOpenOutcome.SignedIn) {
+      setSession(queryClient, answer.user);
       if (pathname !== LOGIN_PATH) return;
       const target = isAfterExpiry
         ? AFTER_LOGIN_PATH
-        : getLandingPath(data.user, search.get('next'), AFTER_LOGIN_PATH);
-      void navigate(target, {
+        : getLandingPath(answer.user, next, AFTER_LOGIN_PATH);
+      await navigate(target, {
         replace: true,
-        state: data.notice ? { loginNotice: data.notice } : null,
+        flushSync: true,
+        state: answer.notice ? { loginNotice: answer.notice } : null,
       });
       return;
     }
     // The server ended the session it found, if any: the page forgets it too.
     if (queryClient.getQueryData(sessionOptions.queryKey)) {
-      void leaveSession(queryClient, navigate, composeLoginPath(pathname));
+      await leaveSession(queryClient, navigate, composeLoginPath(pathname));
     }
-  }, [data, dataUpdatedAt, isAfterExpiry, navigate, pathname, queryClient, search]);
+  };
 
+  const { data, error, isPending, errorUpdatedAt } = useQuery(
+    larkOpeningOptions(opening.round, act),
+  );
   const isPasswordNeeded = data?.outcome === ELarkOpenOutcome.PasswordNeeded;
+
   return {
     isPending,
     note: {

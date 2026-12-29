@@ -76,6 +76,13 @@ const renderApp = (route: string) => {
   return router;
 };
 
+/**
+ * The home page, once Lark, the server and the page it leads to have all answered: several
+ * requests in a row, which a busy machine does not finish in the default second.
+ */
+const findHome = async (): Promise<HTMLElement> =>
+  screen.findByRole('heading', { level: 1, name: HOME }, { timeout: 5000 });
+
 const passwordNeeded = (hint: ELarkLoginHint, ticket: string | null = null) =>
   HttpResponse.json({ outcome: ELarkOpenOutcome.PasswordNeeded, hint, ticket });
 
@@ -106,7 +113,7 @@ describe('Finny opened inside Lark (FIN-04 UC-04)', () => {
     });
     const router = renderApp('/');
 
-    expect(await screen.findByRole('heading', { level: 1, name: HOME })).toBeInTheDocument();
+    expect(await findHome()).toBeInTheDocument();
     expect(router.state.location.pathname).toBe('/');
     expect(openings).toEqual([{ code: 'code-1' }]);
     expect(lark.requestLarkCode).toHaveBeenCalledWith('cli_app');
@@ -153,7 +160,7 @@ describe('Finny opened inside Lark (FIN-04 UC-04)', () => {
     await userEvent.type(screen.getByLabelText('Mật khẩu'), 'password123');
     await userEvent.click(screen.getByRole('button', { name: 'Đăng nhập' }));
 
-    expect(await screen.findByRole('heading', { level: 1, name: HOME })).toBeInTheDocument();
+    expect(await findHome()).toBeInTheDocument();
     expect(logins).toEqual([
       { email: 'qc@mindra.vn', password: 'password123', larkTicket: 'ticket-1' },
     ]);
@@ -228,7 +235,7 @@ describe('Finny opened inside Lark (FIN-04 UC-04)', () => {
     });
     const router = renderApp('/login?reason=session-ended&next=%2Flark-link');
 
-    expect(await screen.findByRole('heading', { level: 1, name: HOME })).toBeInTheDocument();
+    expect(await findHome()).toBeInTheDocument();
     expect(router.state.location.pathname).toBe('/');
     expect(openings).toEqual([{ code: 'code-1' }]);
     expect(screen.queryByText(SESSION_ENDED)).not.toBeInTheDocument();

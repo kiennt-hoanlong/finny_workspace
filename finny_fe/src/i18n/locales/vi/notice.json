@@ -164,5 +164,20 @@
     "goneAction": "Hãy quay về danh sách rồi chọn lại. Bạn mở nội dung này từ tin nhắn Lark",
     "home": "Về Trang chủ",
     "switched": "Đã chuyển sang {{company}} để mở nội dung này"
+  },
+  "pause": {
+    "title": "Finny không gửi được tin qua Lark từ {{since}} vì {{reason}}, {{count}} thông báo đang chờ.",
+    "reason": {
+      "LARK_SILENT": "Lark không phản hồi",
+      "LARK_BAD_CREDENTIALS": "khóa truy cập Lark không đúng",
+      "LARK_MISSING_PERMISSION": "ứng dụng Finny trên Lark thiếu quyền gửi tin",
+      "LARK_NOT_CONFIGURED": "chưa có kết nối Lark"
+    },
+    "action": {
+      "LARK_SILENT": "Hãy kiểm tra Lark; tin sẽ tự gửi khi Lark hoạt động lại",
+      "LARK_BAD_CREDENTIALS": "Hãy báo đội phát triển Finny khai lại khóa truy cập",
+      "LARK_MISSING_PERMISSION": "Hãy nhờ người quản trị tổ chức Lark cấp quyền gửi tin cho ứng dụng Finny",
+      "LARK_NOT_CONFIGURED": "Hãy báo đội phát triển Finny chạy lại lệnh cài đặt phần Lark"
+    }
   }
 }

@@ -391,6 +391,8 @@ export const handlers = [
   http.get('*/api/backend/me/profile', () => HttpResponse.json(myProfileFixture)),
   // The home page asks for it: linked, so it has nothing to remind of.
   http.get('*/api/backend/me/lark-link', () => HttpResponse.json(larkLinkStatusFixture)),
+  // The home page asks for it too: sending through Lark is not paused.
+  http.get('*/api/backend/notices/pause-warning', () => HttpResponse.json(null)),
   http.patch('*/api/backend/me/profile', () => HttpResponse.json(myProfileFixture)),
   http.delete('*/api/backend/me/sessions/:id', () => new HttpResponse(null, { status: 204 })),
   http.get('*/api/backend/users', () => HttpResponse.json(userPageFixture)),

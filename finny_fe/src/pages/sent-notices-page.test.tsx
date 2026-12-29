@@ -383,3 +383,40 @@ describe('sent notices page (FIN-04 UC-02)', () => {
     expect(screen.getByText('Hãy xử lý nguyên nhân rồi gửi lại')).toBeInTheDocument();
   });
 });
+
+describe('the pause warning on the home page (FIN-04 "Tạm dừng gửi khi Lark lỗi chung")', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    window.history.replaceState(null, '', '/');
+  });
+
+  it('tells an administrator since when and why sending is paused, and what to do', async () => {
+    renderApp('/');
+    // After the handlers of the page: `/notices/:id` there would take this address for an id.
+    server.use(
+      http.get(`${NOTICES}/pause-warning`, () =>
+        HttpResponse.json({
+          since: '2027-03-15T02:10:00.000Z',
+          reason: 'LARK_SILENT',
+          waitingCount: 300,
+        }),
+      ),
+    );
+
+    expect(
+      await screen.findByText(
+        'Finny không gửi được tin qua Lark từ 09:10 15/03/2027 vì Lark không phản hồi, 300 thông báo đang chờ.',
+      ),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText('Hãy kiểm tra Lark; tin sẽ tự gửi khi Lark hoạt động lại'),
+    ).toBeInTheDocument();
+  });
+
+  it('shows nothing while the server names no pause', async () => {
+    renderApp('/');
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'Finny' })).toBeInTheDocument();
+    expect(screen.queryByText(/^Finny không gửi được tin qua Lark/)).not.toBeInTheDocument();
+  });
+});

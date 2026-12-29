@@ -164,5 +164,20 @@
     "goneAction": "Go back to the list and choose again. You opened this from a Lark message",
     "home": "Back to the home page",
     "switched": "Switched to {{company}} to open this"
+  },
+  "pause": {
+    "title": "Finny has not been able to send through Lark since {{since}} because {{reason}}; {{count}} notices are waiting.",
+    "reason": {
+      "LARK_SILENT": "Lark does not answer",
+      "LARK_BAD_CREDENTIALS": "the Lark access key is wrong",
+      "LARK_MISSING_PERMISSION": "the Finny app on Lark lacks the permission to send messages",
+      "LARK_NOT_CONFIGURED": "there is no Lark connection yet"
+    },
+    "action": {
+      "LARK_SILENT": "Check Lark; the notices go by themselves once Lark works again",
+      "LARK_BAD_CREDENTIALS": "Tell the Finny development team to set the access key again",
+      "LARK_MISSING_PERMISSION": "Ask the administrator of the Lark organisation to let the Finny app send messages",
+      "LARK_NOT_CONFIGURED": "Tell the Finny development team to run the Lark part of the set-up again"
+    }
   }
 }
