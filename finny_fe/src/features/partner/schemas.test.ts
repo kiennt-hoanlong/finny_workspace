@@ -6,6 +6,7 @@ import {
   PARTNER_IDENTITY_NO_MAX_LENGTH,
   PARTNER_NOTE_MAX_LENGTH,
   PARTNER_SHORT_NAME_MAX_LENGTH,
+  PARTNER_TAX_CODE_MAX_LENGTH,
   PARTNER_UPDATE_REASON_MAX_LENGTH,
 } from '@finny/shared';
 
@@ -247,6 +248,14 @@ describe('partnerFormSchema', () => {
     { kind: EPartnerKind.Individual, taxCode: '0101234567-001', message: TAX_CODE_FORMAT },
   ])('checks $taxCode of an $kind in Vietnam against QT-04 (5d)', ({ kind, taxCode, message }) => {
     expect(getMessages({ ...VALUES, kind, taxCode }).taxCode).toBe(message);
+  });
+
+  it('takes a foreign tax code of up to 20 characters (UC 4.2, acceptance row 11)', () => {
+    const foreign = { ...VALUES, isForeign: true };
+    const longest = 'G'.repeat(PARTNER_TAX_CODE_MAX_LENGTH);
+
+    expect(partnerFormSchema.parse({ ...foreign, taxCode: longest }).taxCode).toBe(longest);
+    expect(Object.keys(getMessages({ ...foreign, taxCode: `${longest}G` }))).toEqual(['taxCode']);
   });
 
   it('takes the tax code of a foreign partner as it is written there, in stored form', () => {

@@ -11,6 +11,7 @@ import {
   IPartnerWithSavedAlias,
   ISavedPartner,
   IWorkingCompany,
+  PARTNER_TAX_CODE_MAX_LENGTH,
 } from '@finny/shared';
 import { CompanyRole } from '@prisma/client';
 import { z } from 'zod';
@@ -218,6 +219,20 @@ describe('partner directory', () => {
       const partner = await createPartner({ code: 'NCC0001', name: 'An Phát', email });
 
       expect(partner.email).toBe(email);
+    });
+
+    it('keeps a foreign tax code of exactly 20 characters (UC 4.2, acceptance row 11)', async () => {
+      const taxCode = 'GB12345678901234567A';
+      expect(taxCode).toHaveLength(PARTNER_TAX_CODE_MAX_LENGTH);
+
+      const partner = await createPartner({
+        code: 'NCC0001',
+        name: 'Mueller GmbH',
+        isForeign: true,
+        taxCode,
+      });
+
+      expect(partner.taxCode).toBe(taxCode);
     });
 
     it('tells whether a partner carries a code, or has carried it (QT-01)', async () => {
