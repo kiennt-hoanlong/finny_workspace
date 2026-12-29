@@ -74,7 +74,9 @@
       "code": "Code",
       "name": "Name",
       "empty": "No matching partner. Try other keywords",
-      "originalCode": "By original code (not under the partner kept)"
+      "originalCode": "By original code (not under the partner kept)",
+      "add": "+ Add partner \"{{name}}\"",
+      "addHint": "No partner matches; this box searches other names too"
     },
     "attachment": {
       "choose": "Choose files",

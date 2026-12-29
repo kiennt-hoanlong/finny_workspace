@@ -12,13 +12,14 @@ import { getLineUsage, isAskedFor, isProjectCost } from './line-usage';
 import { ProjectFields } from './project-fields';
 import { useRefProblems } from './use-ref-problems';
 
-import type { IAccountView, IPartnerListItem } from '@finny/shared';
+import type { IAccountView } from '@finny/shared';
 
 import type { ILookupOption } from '@mindra-ui';
 
 import type { TEntrySideFormValues } from '../../form-schemas';
 import type { TLineUsageKey } from './line-usage';
 import type { ILineCatalogs } from './use-line-catalogs';
+import type { IPartnerBox } from './use-line-partners';
 
 interface IDetailPanelProps {
   title: string;
@@ -30,7 +31,7 @@ interface IDetailPanelProps {
   catalogs: ILineCatalogs;
   onChange: (patch: Partial<TEntrySideFormValues>) => void;
   /** The partner brings the due date with it (Bảng 4.2b row 16). */
-  onPartnerChange: (partner: IPartnerListItem | null) => void;
+  partnerBox: IPartnerBox;
 }
 
 /**
@@ -45,7 +46,7 @@ export const DetailPanel = ({
   boxes,
   catalogs,
   onChange: change,
-  onPartnerChange,
+  partnerBox,
 }: IDetailPanelProps) => {
   const { t } = useTranslation('journal');
   const id = useId();
@@ -74,7 +75,8 @@ export const DetailPanel = ({
             aria-describedby={errorId}
             aria-invalid={isInvalid || undefined}
             id={boxId}
-            onValueChange={(_id, partner) => onPartnerChange(partner ?? null)}
+            onAdd={partnerBox.onAdd}
+            onValueChange={(_id, partner) => partnerBox.onChange(partner ?? null)}
             selected={values.partner}
             value={values.partner?.id ?? null}
           />

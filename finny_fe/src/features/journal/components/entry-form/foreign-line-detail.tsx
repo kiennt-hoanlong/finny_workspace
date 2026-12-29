@@ -13,6 +13,7 @@ import type { IAccountView } from '@finny/shared';
 import type { TEntryLineFormValues } from '../../form-schemas';
 import type { TEntryLinesApi } from './use-entry-lines';
 import type { ILineCatalogs } from './use-line-catalogs';
+import type { TLinePartnersApi } from './use-line-partners';
 
 /** What the account of a row asks that the row has no column for (D10). */
 const DETAIL_BOXES = ['partner', 'department', 'expenseItem'] as const;
@@ -23,6 +24,7 @@ interface IForeignLineDetailProps {
   account: IAccountView | undefined;
   catalogs: ILineCatalogs;
   lines: TEntryLinesApi;
+  partners: TLinePartnersApi;
   /** Columns of the table. */
   span: number;
 }
@@ -34,6 +36,7 @@ export const ForeignLineDetail = ({
   account,
   catalogs,
   lines,
+  partners,
   span,
 }: IForeignLineDetailProps) => {
   const { t } = useTranslation('journal');
@@ -47,7 +50,7 @@ export const ForeignLineDetail = ({
             boxes={DETAIL_BOXES.filter((box) => usage[box])}
             catalogs={catalogs}
             onChange={(patch) => lines.change(index, patch)}
-            onPartnerChange={(partner) => lines.changePartner(index, partner)}
+            partnerBox={partners.getBox(account, (partner) => lines.changePartner(index, partner))}
             title={t('entryForm.foreign.detailTitle', { lineNo: index + 1 })}
             values={line}
           />

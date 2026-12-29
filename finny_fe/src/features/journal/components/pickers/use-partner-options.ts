@@ -37,6 +37,8 @@ export interface IPartnerOptions {
   isLoading: boolean;
   /** What is typed matches no partner, or the search failed. */
   isWithoutMatch: boolean;
+  /** What is typed, once the server has answered that no partner matches it. */
+  unmatched: string | null;
   error: Error | null;
   /** What is typed in the field; `''` once its list closes. */
   setText: (text: string) => void;
@@ -80,6 +82,7 @@ export const usePartnerOptions = ({
   const results = search.data?.items ?? [];
   // Rows of an earlier search do not answer what is typed now.
   const isLoading = search.isPending || search.isPlaceholderData || query !== debounced;
+  const hasNoResult = query !== '' && results.length === 0;
 
   const candidates: (ICodedRef | null)[] = [taken, selected, ...results];
   const known = candidates.find((partner) => partner?.id === value) ?? null;
@@ -110,7 +113,8 @@ export const usePartnerOptions = ({
     ),
     isListed: (option) => !isLoading && resultIds.has(option.value),
     isLoading,
-    isWithoutMatch: search.isError || (query !== '' && results.length === 0),
+    isWithoutMatch: search.isError || hasNoResult,
+    unmatched: hasNoResult && !isLoading && !search.isError ? query : null,
     error: search.error,
     setText,
     take: (id) => {

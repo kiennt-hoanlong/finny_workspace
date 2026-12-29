@@ -6,7 +6,7 @@ import { compactEntryPairs, JOURNAL_PAIRS_MIN } from './entry-input';
 import { ACCOUNT_OF_SIDE, dropStrayProject, getLineUsage, keepUsedBoxes } from './line-usage';
 import { settleStoppedPair } from './stopped-refs';
 
-import type { IAccountView, ICodedRef, IPartnerListItem } from '@finny/shared';
+import type { IAccountView, ICodedRef } from '@finny/shared';
 
 import type { TEntryPairFormValues, TEntrySideFormValues } from '../../form-schemas';
 import type { TPairSide } from './line-usage';
@@ -55,7 +55,7 @@ export const useEntryPairs = (form: TEntryFormApi, values: TEntryPairFormValues[
         [ACCOUNT_OF_SIDE[side]]: toRef(account),
         [side]: keepUsedBoxes(getValues(`pairs.${index}.${side}`), getLineUsage(account)),
       }),
-    changePartner: (index: number, side: TPairSide, partner: IPartnerListItem | null): void =>
+    changePartner: (index: number, side: TPairSide, partner: ICodedRef | null): void =>
       changeSide(index, side, { partner: partner ? toRef(partner) : null }),
     add: (): void => {
       rows.append({ ...EMPTY_ENTRY_PAIR });
