@@ -415,6 +415,38 @@ describe('Journal entries: the cash lines of an amended entry (e2e)', () => {
         );
       },
     );
+
+    it.each<[string, after: [TSupplier, TSupplier], goesOnAs: number]>([
+      ['both partners corrected', ['anPhat', 'thangLong'], 0],
+      ['the partner of the first corrected', ['anPhat', 'minhAn'], 1],
+    ])('leaves it on both lines of that payment: %s (QT-78 g)', async (_case, after, goesOnAs) => {
+      const { otherPayments } = catalogues;
+      const posted = await postEntry(
+        payments([
+          ['minhAn', 12_000_000],
+          ['minhAn', 8_000_000],
+        ]),
+      );
+      const [chosen] = posted.cashFlowLines;
+      expect(chosen?.amount).toBe(20_000_000);
+      expect((await choose(chosen, otherPayments)).status).toBe(200);
+
+      const { entry, notices } = await amendAs(
+        posted,
+        posted.lines.map(sentLineOf).map((line, index) => {
+          const supplier = after[index];
+          return supplier === undefined ? line : { ...line, partnerId: suppliers[supplier].id };
+        }),
+      );
+
+      expect(notices).toEqual([]);
+      expect(cashLinesOf(entry)).toEqual([
+        [Out, 12_000_000, otherPayments.id, Accountant],
+        [Out, 8_000_000, otherPayments.id, Accountant],
+      ]);
+      // Data-design 3.6: the cash line of before goes on for its own partner, if that one is there.
+      expect(entry.cashFlowLines.findIndex(({ id }) => id === chosen?.id)).toBe(goesOnAs);
+    });
   });
 
   describe('when an accountant changes the cash line while another one amends the entry', () => {

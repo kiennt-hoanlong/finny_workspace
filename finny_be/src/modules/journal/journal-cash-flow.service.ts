@@ -178,23 +178,32 @@ const placeOf = (row: Pick<ICashFlowRow, 'journalLineId' | 'groupNo' | 'partNo'>
 
 /**
  * Data-design 3.6: a cash line does not change its id for nothing. A row goes on as the cash line it
- * was kept from, else as the one at its place that no other goes on as.
+ * was kept from, of several the one with the partner of that one, else as the cash line at its place
+ * that no other goes on as.
  */
 const identifyRows = (
   rows: readonly ICashFlowRow[],
   saved: readonly TCashFlowGroupLine[],
 ): ICashFlowRow[] => {
-  const taken = new Set<string>();
-  const take = (id: string | undefined): string | undefined => {
-    if (id === undefined || taken.has(id)) return undefined;
-    taken.add(id);
-    return id;
-  };
-  const kept = rows.map((row) => ({ ...row, id: take(row.id) }));
+  const partnerById = new Map(saved.map(({ id, contraPartnerId }) => [id, contraPartnerId]));
   const idByPlace = new Map(saved.map((part) => [placeOf(part), part.id]));
-  return kept.map((row) =>
-    row.id === undefined ? { ...row, id: take(idByPlace.get(placeOf(row))) } : row,
-  );
+  const claims: ((row: ICashFlowRow) => string | undefined)[] = [
+    ({ id, data }) =>
+      id !== undefined && partnerById.get(id) === data.contraPartnerId ? id : undefined,
+    ({ id }) => id,
+    (row) => idByPlace.get(placeOf(row)),
+  ];
+  const ids = new Map<ICashFlowRow, string>();
+  const taken = new Set<string>();
+  claims.forEach((claim) => {
+    rows.forEach((row) => {
+      const id = claim(row);
+      if (id === undefined || ids.has(row) || taken.has(id)) return;
+      ids.set(row, id);
+      taken.add(id);
+    });
+  });
+  return rows.map((row) => ({ ...row, id: ids.get(row) }));
 };
 
 /**
