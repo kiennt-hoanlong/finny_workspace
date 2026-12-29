@@ -27,18 +27,20 @@ import {
   readCashFlowGroups,
   TCashFlowGroupLine,
 } from './cash-flow-line-group';
-import { oppositeDirection, TCashFlowSource } from './cash-flow-line.rules';
+import { isInternalPartner, oppositeDirection, TCashFlowSource } from './cash-flow-line.rules';
 import { CASH_FLOW_SOURCE_LINE_SELECT, toCashFlowSourceLine } from './cash-flow-source-line';
 import {
   applyCashFlowChoices,
   groupCashFlowParts,
   ICashFlowChoice,
   ICashFlowGroup,
+  ICashFlowPart,
   ICashFlowSourceLine,
   IClassifiedCashFlowPart,
   splitCashFlowParts,
 } from './journal-cash-flow.rules';
 import { LedgerCatalogService } from './ledger-catalog.service';
+import { uniqueIds } from './unique-ids';
 
 type TTx = Prisma.TransactionClient;
 
@@ -66,6 +68,8 @@ interface ICashFlowRow {
   journalLineId: string;
   groupNo: number;
   partNo: number;
+  /** Money within the group of companies. */
+  isInternal: boolean;
   data: ICashFlowRowData;
 }
 
@@ -143,7 +147,7 @@ const toRows = (
   journalLineId: string,
   options: ICashFlowRebuild,
 ): ICashFlowRow[] => {
-  const place = { journalLineId, groupNo: group.groupNo };
+  const place = { journalLineId, groupNo: group.groupNo, isInternal: group.isInternal };
   const shared = {
     direction: group.direction,
     contraAccountIds: group.contraAccountIds,
@@ -178,18 +182,19 @@ const placeOf = (row: Pick<ICashFlowRow, 'journalLineId' | 'groupNo' | 'partNo'>
 
 /**
  * Data-design 3.6: a cash line does not change its id for nothing. A row goes on as the cash line it
- * was kept from, of several the one with the partner of that one, else as the cash line at its place
- * that no other goes on as.
+ * was kept from, of two the one with the mark of that one, else as the cash line at its place that
+ * no other goes on as.
  */
 const identifyRows = (
   rows: readonly ICashFlowRow[],
   saved: readonly TCashFlowGroupLine[],
 ): ICashFlowRow[] => {
-  const partnerById = new Map(saved.map(({ id, contraPartnerId }) => [id, contraPartnerId]));
+  const markById = new Map(
+    saved.map(({ id, contraPartner }) => [id, isInternalPartner(contraPartner)]),
+  );
   const idByPlace = new Map(saved.map((part) => [placeOf(part), part.id]));
   const claims: ((row: ICashFlowRow) => string | undefined)[] = [
-    ({ id, data }) =>
-      id !== undefined && partnerById.get(id) === data.contraPartnerId ? id : undefined,
+    ({ id, isInternal }) => (id !== undefined && markById.get(id) === isInternal ? id : undefined),
     ({ id }) => id,
     (row) => idByPlace.get(placeOf(row)),
   ];
@@ -209,7 +214,7 @@ const identifyRows = (
 /**
  * The cash lines of an entry (QT-78, data-design 3.6): each line of 111, 112, 113 cut by its contra
  * lines, each part put under a line of B03 by the mapping of FIN-02, the parts of one indicator and
- * one partner grouped. Built again whenever the lines are saved or posted.
+ * one mark "Nội bộ" grouped. Built again whenever the lines are saved or posted.
  */
 @Injectable()
 export class JournalCashFlowService {
@@ -275,7 +280,7 @@ export class JournalCashFlowService {
     const kept = options.keepSavedChoices
       ? findKeptGroups(
           parts,
-          renumberGroups(before.groups, before.lines, lines),
+          renumberGroups(before.groups, before.lines, lines, options.isReversal),
           options.isReversal,
         )
       : new Map<IClassifiedCashFlowPart, ICashFlowLineGroup>();
@@ -356,7 +361,7 @@ export class JournalCashFlowService {
     }
   }
 
-  /** The parts of the cash lines, each under the line of B03 the mapping gives it. */
+  /** The parts of the cash lines, each under the line of B03 the mapping gives it, with its mark. */
   private async classifyParts(
     tx: TTx,
     companyId: string,
@@ -367,14 +372,32 @@ export class JournalCashFlowService {
     const table = await this.catalog.readCashFlowMappings(tx, companyId, [
       ...new Set(parts.map(({ contraAccountId }) => contraAccountId)),
     ]);
+    const internalIds = await this.findInternalPartners(tx, parts);
     const classified = parts.map((part): IClassifiedCashFlowPart => {
       const direction = isReversal ? oppositeDirection(part.direction) : part.direction;
       const found = classifyCashFlowPart({ ...part, direction }, table, templateId);
-      return { ...part, ...found, isByCurrencyRule: false };
+      const isInternal = part.contraPartnerId !== null && internalIds.has(part.contraPartnerId);
+      return { ...part, ...found, isInternal, isByCurrencyRule: false };
     });
     return hasExchangeDifference(currencyCode, lines)
       ? this.placeDifferences(tx, classified, lines, table)
       : classified;
+  }
+
+  /** The partners of the parts that are companies of the group: `isInternalPartner`. */
+  private async findInternalPartners(
+    tx: TTx,
+    parts: readonly ICashFlowPart[],
+  ): Promise<ReadonlySet<string>> {
+    const ids = uniqueIds(parts.map(({ contraPartnerId }) => contraPartnerId));
+    if (ids.length === 0) {
+      return new Set();
+    }
+    const partners = await tx.partner.findMany({
+      where: { id: { in: ids }, internalCompanyId: { not: null } },
+      select: { id: true },
+    });
+    return new Set(partners.map(({ id }) => id));
   }
 
   private async placeDifferences(

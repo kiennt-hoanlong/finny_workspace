@@ -1,5 +1,10 @@
 import { Prisma } from '@prisma/client';
-import { readCashFlowSources, sumAmounts } from './cash-flow-line.rules';
+import {
+  isInternalPartner,
+  readCashFlowSources,
+  sumAmounts,
+  TCashFlowSource,
+} from './cash-flow-line.rules';
 import { IMirroredGroup } from './cash-flow-mirror.rules';
 
 type TTx = Prisma.TransactionClient;
@@ -22,6 +27,7 @@ export const CASH_FLOW_GROUP_LINE_SELECT = {
   contraAccountIds: true,
   contraAccountText: true,
   contraPartnerId: true,
+  contraPartner: { select: { internalCompanyId: true } },
   classification: true,
   indicatorId: true,
   indicator: { select: { code: true } },
@@ -46,12 +52,18 @@ export interface ICashFlowLineGroup extends IMirroredGroup {
   journalEntryId: string;
   lineNo: number;
   groupNo: number;
+  /** Money within the group of companies. */
+  isInternal: boolean;
+  /**
+   * The contra lines its money was cut from, by the numbers they had then: in a reversal, those of
+   * its original.
+   */
+  sourceLineNos: readonly number[];
   parts: TCashFlowGroupLine[];
 }
 
-/** `IMirroredGroup.origin` of a line. */
-const composeOrigin = ({ sources }: TCashFlowGroupLine): string =>
-  readCashFlowSources(sources)
+const composeOrigin = (sources: readonly TCashFlowSource[]): string =>
+  sources
     .map(({ cashLineNo, contraLineNo }) => [cashLineNo ?? '', contraLineNo].join(' '))
     .join(', ');
 
@@ -63,26 +75,31 @@ export const toCashFlowGroups = (lines: readonly TCashFlowGroupLine[]): ICashFlo
     byKey.set(key, [...(byKey.get(key) ?? []), line]);
   });
   return [...byKey].flatMap(([key, parts]) =>
-    parts.slice(0, 1).map((first) => ({
-      key,
-      journalEntryId: first.journalEntryId,
-      journalLineId: first.journalLineId,
-      lineNo: first.journalLine.lineNo,
-      place: first.journalLine.pairNo ?? first.journalLine.lineNo,
-      groupNo: first.groupNo,
-      cashAccountId: first.journalLine.accountId,
-      contraAccountIds: first.contraAccountIds,
-      contraPartnerId: first.contraPartnerId,
-      direction: first.direction,
-      amount: sumAmounts(parts.map(({ amount }) => ({ amount: amount.toNumber() }))),
-      report: parts
-        .map(({ amount, classification, indicatorId }) =>
-          [amount.toFixed(), classification, indicatorId ?? ''].join(' '),
-        )
-        .join(', '),
-      origin: composeOrigin(first),
-      parts,
-    })),
+    parts.slice(0, 1).map((first) => {
+      const sources = readCashFlowSources(first.sources);
+      return {
+        key,
+        journalEntryId: first.journalEntryId,
+        journalLineId: first.journalLineId,
+        lineNo: first.journalLine.lineNo,
+        place: first.journalLine.pairNo ?? first.journalLine.lineNo,
+        groupNo: first.groupNo,
+        cashAccountId: first.journalLine.accountId,
+        contraAccountIds: first.contraAccountIds,
+        contraPartnerId: first.contraPartnerId,
+        isInternal: isInternalPartner(first.contraPartner),
+        direction: first.direction,
+        amount: sumAmounts(parts.map(({ amount }) => ({ amount: amount.toNumber() }))),
+        report: parts
+          .map(({ amount, classification, indicatorId }) =>
+            [amount.toFixed(), classification, indicatorId ?? ''].join(' '),
+          )
+          .join(', '),
+        origin: composeOrigin(sources),
+        sourceLineNos: sources.map(({ contraLineNo }) => contraLineNo),
+        parts,
+      };
+    }),
   );
 };
 

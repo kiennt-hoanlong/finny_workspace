@@ -141,6 +141,7 @@ export class CashFlowMirrorService {
         journalEntryId: before.journalEntryId,
         journalLineId: before.journalLineId,
         groupNo: before.groupNo,
+        contraPartnerId: before.contraPartnerId,
         partNo: part.partNo,
         direction: oppositeDirection(part.direction),
         editedById: part.editedById,

@@ -61,6 +61,13 @@ export const isChoiceComplete = ({ classification, indicatorId }: ICashFlowIndic
   (classification === ECashFlowClassification.Classified) === (indicatorId !== null);
 
 /**
+ * QT-78 h "Nội bộ": the partner is a company of the group (FIN-03). By its mark of now, which is not
+ * kept with the cash line: the partner may be tied to a company, or untied, at any time.
+ */
+export const isInternalPartner = (partner: { internalCompanyId: string | null } | null): boolean =>
+  partner !== null && partner.internalCompanyId !== null;
+
+/**
  * One part merged into a cash line, as `cash_flow_lines.sources` keeps it (data-design 3.6). The
  * cash lines of a reversal have those of its original, with the numbers of the lines there.
  */

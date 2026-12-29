@@ -17,6 +17,7 @@ import { CompanyRole, ReportLine } from '@prisma/client';
 import { JournalCashFlowService } from '../src/modules/journal/journal-cash-flow.service';
 import { createCompany } from './support/actors';
 import { ITestApp, startApp } from './support/app';
+import { tieToCompany } from './support/cash-flow-groups';
 import {
   bulkAssignResultSchema,
   cashFlowLineDetailSchema,
@@ -39,7 +40,11 @@ import {
 } from './support/journal-books';
 import { readChangeByCaller, readChangeByOther } from './support/journal-changes';
 import { correctionsApi, sentBack, sentLineOf } from './support/journal-corrections';
-import { journalEntryDetailSchema, savedJournalEntrySchema } from './support/journal-schemas';
+import {
+  journalEntryDetailSchema,
+  journalEntryPreviewSchema,
+  savedJournalEntrySchema,
+} from './support/journal-schemas';
 import { fieldsRejectedSchema, mentionsSchema } from './support/schemas';
 
 /** B03 lines of this file only: the reset keeps them, `afterAll` takes them away. */
@@ -330,15 +335,44 @@ describe('Cash flow lines (e2e)', () => {
       expect(ids(await list(`&cashSourceId=${randomUUID()}`))).toEqual([]);
 
       // Minh An becomes a company of the group: worked out when read (QT-78 h).
-      const sister = await createCompany(app);
-      await app.prisma.partner.update({
-        where: { id: books.partners.minhAn.id },
-        data: { internalCompanyId: sister.id },
-      });
+      await tieToCompany(app, books.partners.minhAn);
       const internal = await list('&internal=true');
       expect(ids(internal)).toEqual([payment.id]);
       expect(internal.data[0]?.isInternal).toBe(true);
       expect((await list('&internal=false')).meta.total).toBe(2);
+    });
+
+    it('puts the payments of one indicator together, those within the group of companies apart (QT-78 b)', async () => {
+      const { minhAn, songHong } = books.partners;
+      const paidTo = (partnerId: string, debit: number) =>
+        lineOf(books.accounts.payable, { debit }, { partnerId });
+      const lines = [
+        paidTo(minhAn.id, 20_000_000),
+        paidTo(songHong.id, 30_000_000),
+        paidTo(minhAn.id, 5_000_000),
+        lineOf(books.accounts.bank, { credit: 55_000_000 }, { fundSourceId: books.vietcombankId }),
+      ];
+      const amountsOf = ({ data }: Awaited<ReturnType<typeof list>>) =>
+        data.map(({ amount, isInternal }) => [amount, isInternal]);
+      const amountsShown = async () => {
+        const reply = await journal.validate(entryOf(books, lines));
+        const { cashFlowLines } = journalEntryPreviewSchema.parse(reply.data);
+        return cashFlowLines.map(({ amount }) => amount);
+      };
+
+      expect(await amountsShown()).toEqual([55_000_000]);
+      await postWithLine(lines);
+      expect(amountsOf(await list())).toEqual([[55_000_000, false]]);
+
+      await tieToCompany(app, songHong);
+      expect(await amountsShown()).toEqual([25_000_000, 30_000_000]);
+      await postWithLine(lines, '2027-01-16');
+      expect(amountsOf(await list('&internal=true'))).toEqual([[30_000_000, true]]);
+      expect(amountsOf(await list())).toEqual([
+        [55_000_000, false],
+        [25_000_000, false],
+        [30_000_000, true],
+      ]);
     });
 
     it('lists several periods as one, and tells what each open one still has to classify', async () => {
