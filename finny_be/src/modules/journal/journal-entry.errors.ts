@@ -37,6 +37,15 @@ export const journalEntryErrors = {
       { mentions },
     ),
 
+  /** MSG-CHUNG-10. `mentions`: who deleted the draft, their role or '', when. */
+  removed: (mentions: string[]): AppException =>
+    new AppException(
+      HttpStatus.CONFLICT,
+      EApiErrorCode.JournalEntryRemoved,
+      'The draft was deleted since it was read',
+      { mentions },
+    ),
+
   /** UC 4.4 exception 8b: "Bút toán đã được ghi sổ với số BT-…". */
   notDraft: (status: string, entryNumber: string | null): AppException =>
     new AppException(

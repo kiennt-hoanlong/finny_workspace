@@ -51,7 +51,7 @@ import {
 } from './support/journal-schemas';
 import { accountingOverviewSchema, mentionsSchema } from './support/schemas';
 
-const { View, Create, Update, Post } = EPermissionAction;
+const { View, Create, Update, Delete, Post } = EPermissionAction;
 
 /**
  * FIN-13 routes 1.1 to 1.4, 1.6 and 4.3: the draft made, changed, deleted, checked, and the page
@@ -633,8 +633,41 @@ describe('Journal entries: drafts (e2e)', () => {
       ]);
       expect(logged[0]?.traceId).toBe(logged[1]?.traceId);
 
-      const gone = await api.remove(draft.id, draft.version);
-      expect(gone.status).toBe(404);
+      // Asked again by whoever deleted it: done, and logged once (FIN-01 mục 6 dòng 7).
+      expect((await api.remove(draft.id, draft.version)).status).toBe(204);
+      expect(await app.prisma.auditLog.count({ where: { action: EAuditAction.Delete } })).toBe(2);
+      expect((await api.remove(randomUUID(), 1)).status).toBe(404);
+    });
+
+    it('tells who deleted a draft that is still open elsewhere (MSG-CHUNG-10)', async () => {
+      const draft = await createDraft();
+      const clerk = await registerClerk(app, books.company, CompanyRole.CHIEF_ACCOUNTANT, [
+        View,
+        Update,
+        Delete,
+      ]);
+      const other = journalApi(app.api, clerk);
+      expect((await other.remove(draft.id, draft.version)).status).toBe(204);
+      const { occurredAt, actor } = await app.prisma.auditLog.findFirstOrThrow({
+        where: { action: EAuditAction.Delete, objectId: draft.id },
+        select: { occurredAt: true, actor: { select: { name: true } } },
+      });
+
+      const replies = [
+        await api.remove(draft.id, draft.version),
+        await api.update(draft.id, {
+          ...entryOf(books, consultingLines(books)),
+          version: draft.version,
+        }),
+      ];
+
+      for (const { status, body } of replies) {
+        expect(status).toBe(409);
+        expect(mentionsSchema.parse(body)).toMatchObject({
+          code: EApiErrorCode.JournalEntryRemoved,
+          mentions: [actor?.name, CompanyRole.CHIEF_ACCOUNTANT, occurredAt.toISOString()],
+        });
+      }
     });
 
     it('refuses a posted entry', async () => {

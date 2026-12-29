@@ -4,6 +4,7 @@ import { Prisma } from '@prisma/client';
 import { AppException } from '../../common/exceptions/app.exception';
 import { PermissionsService } from '../access-control/permissions.service';
 import { AuditLogService } from '../audit-log/audit-log.service';
+import { describeChangeActor } from '../audit-log/change-actor';
 import { journalEntryErrors } from './journal-entry.errors';
 
 type TTx = Prisma.TransactionClient;
@@ -17,6 +18,12 @@ const CHANGES: readonly EAuditAction[] = [
   EAuditAction.Cancel,
   EAuditAction.Reverse,
 ];
+
+/** Who deleted a draft, and how that is told to whoever still has it open. */
+export interface IDraftRemoval {
+  actorId: string | null;
+  refusal: AppException;
+}
 
 /** An entry as the correction that asks finds it, under its lock when it writes. */
 export interface ICorrectedEntry {
@@ -80,6 +87,26 @@ export class JournalEntryChangesService {
       role ?? '',
       updatedAt.toISOString(),
     ]);
+  }
+
+  /**
+   * Who deleted a draft that is not there, and when (MSG-CHUNG-10); `null` when the log saw no one
+   * do it at the company, where there is then no such entry.
+   */
+  async findRemoval(tx: TTx, id: string, companyId: string): Promise<IDraftRemoval | null> {
+    const line = await this.auditLog.findLastChange(tx, {
+      objectType: EAuditObjectType.JournalEntry,
+      objectId: id,
+      companyId,
+      actions: [EAuditAction.Delete],
+    });
+    if (line === null) {
+      return null;
+    }
+    const mentions = await describeChangeActor(line, line.occurredAt, (change) =>
+      this.permissions.findRoleOfChange(tx, change),
+    );
+    return { actorId: line.actorId, refusal: journalEntryErrors.removed(mentions) };
   }
 
   /**

@@ -443,6 +443,11 @@ export const EApiErrorCode = {
   JournalEntryChanged: 'JOURNAL_ENTRY_CHANGED',
   /** The caller did, in another browser tab (MSG-CHUNG-03). `mentions`: its number or '', when. */
   JournalEntryChangedByYou: 'JOURNAL_ENTRY_CHANGED_BY_YOU',
+  /**
+   * Someone deleted the draft since it was read (MSG-CHUNG-10). `mentions`: who, the role they did
+   * it by ('' when it is not known), when.
+   */
+  JournalEntryRemoved: 'JOURNAL_ENTRY_REMOVED',
   /** It is no longer a draft. `mentions`: its status, then its entry number. */
   JournalEntryNotDraft: 'JOURNAL_ENTRY_NOT_DRAFT',
   /** The draft cannot be saved. `details`. */

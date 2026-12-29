@@ -131,7 +131,8 @@ export class JournalDraftService {
 
   /**
    * QT-20: only a draft without a number, not of a payroll import, at the version read. The
-   * `deleteMany` decides; the read before it only gives the audit log what was deleted.
+   * `deleteMany` decides; the read before it only gives the audit log what was deleted. Asked again
+   * by whoever deleted it, it is done (FIN-01 mục 6 dòng 7).
    */
   async remove(request: IDraftRequest, id: string, version: number): Promise<void> {
     const { user, audit } = request;
@@ -153,6 +154,10 @@ export class JournalDraftService {
         },
       });
       if (deleted.count === 0 || before === null) {
+        const removal = await this.changes.findRemoval(tx, id, companyId);
+        if (removal?.actorId === actor.actorId) {
+          return { result: undefined, auditEntries: [] };
+        }
         throw await this.explainRefusal(tx, actor, id, true);
       }
       const entryInput = toEntryInput(before);
@@ -369,7 +374,8 @@ export class JournalDraftService {
   /**
    * Why the conditional write touched no row: read once more to say which refusal it is. A draft
    * of a payroll import is refused as such only where its import keeps it (`payrollBlocks`). Any
-   * other was saved or posted since the page read it: who did, and when (UC 4.2, MSG-CHUNG-02, 03).
+   * other was saved, posted or deleted since the page read it: who did, and when (UC 4.2,
+   * MSG-CHUNG-02, 03, 10).
    */
   private async explainRefusal(
     tx: TTx,
@@ -382,7 +388,8 @@ export class JournalDraftService {
       select: { status: true, payrollImportId: true },
     });
     if (row === null) {
-      return journalEntryErrors.notFound();
+      const removal = await this.changes.findRemoval(tx, id, companyId);
+      return removal?.refusal ?? journalEntryErrors.notFound();
     }
     const isImportDraft = row.status === EJournalEntryStatus.Draft && row.payrollImportId !== null;
     return payrollBlocks && isImportDraft
