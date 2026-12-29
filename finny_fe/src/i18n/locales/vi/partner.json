@@ -14,6 +14,8 @@
     "taxCodeValue": "MST {{value}}",
     "search": "Tìm đối tác",
     "searchHint": "Tìm trong mã, mã cũ, tên, tên viết tắt, tên gọi khác, mã số thuế",
+    "mergedHint": "Đối tác Đã gộp không chọn được trên chứng từ",
+    "keptPartner": "Đối tác giữ lại: {{code}} {{name}}",
     "count_one": "{{total}} đối tác",
     "count_other": "{{total}} đối tác",
     "matchCount_one": "{{total}} đối tác khớp \"{{q}}\"",
@@ -27,11 +29,28 @@
       "EMAIL": "Khớp email {{value}}"
     },
     "matchAccountNoBank": "Khớp số tài khoản {{value}}",
-    "footer": "{{from}}–{{to}} / {{total}} · {{pageSize}} dòng mỗi trang · sắp theo mã tăng dần",
+    "footer": "{{from}}–{{to}} / {{total}} · {{pageSize}} dòng mỗi trang · {{order}}",
+    "order": {
+      "code": {
+        "asc": "sắp theo mã tăng dần",
+        "desc": "sắp theo mã giảm dần"
+      },
+      "name": {
+        "asc": "sắp theo tên tăng dần",
+        "desc": "sắp theo tên giảm dần"
+      }
+    },
     "pagination": "Chuyển trang",
     "page": "Trang {{page}} / {{total}}",
     "previous": "Trang trước",
     "next": "Trang sau",
+    "pager": {
+      "previous": "Trước",
+      "next": "Sau",
+      "number": "Số trang",
+      "total_one": "/ {{total}} trang",
+      "total_other": "/ {{total}} trang"
+    },
     "empty": "Chưa có đối tác nào đang dùng",
     "notFound": "Không tìm thấy kết quả phù hợp",
     "clearFilters": "Xóa bộ lọc",
@@ -41,6 +60,8 @@
       "taxCode": "Mã số thuế",
       "role": "Tư cách",
       "phone": "Điện thoại",
+      "source": "Nguồn tạo",
+      "mergedInto": "Đối tác giữ lại",
       "status": "Trạng thái"
     },
     "filter": {
@@ -110,7 +131,9 @@
       "isSupplier": "Là nhà cung cấp",
       "groups": "Nhóm"
     },
-    "tooLarge": "Có hơn {{max}} đối tác khớp bộ lọc. Hãy thu hẹp bộ lọc, ví dụ theo Ngày tạo, rồi xuất lại"
+    "tooLarge": "Có hơn {{max}} đối tác khớp bộ lọc. Hãy thu hẹp bộ lọc, ví dụ theo Ngày tạo, rồi xuất lại",
+    "empty": "Không có đối tác nào để xuất",
+    "failed": "Xuất không thành công. Hãy thử lại"
   },
   "workbook": {
     "fileFailed": "Không tạo được tệp. Hãy thử lại"
@@ -197,7 +220,9 @@
       "passedOn": "Đã duyệt {{step}}. Yêu cầu chuyển sang {{next}}",
       "approved": "Đã duyệt {{step}}. Mã đổi thành {{newCode}}",
       "rejected": "Đã từ chối yêu cầu đổi mã {{oldCode}} thành {{newCode}}. Người gửi đã được báo"
-    }
+    },
+    "exported_one": "Đã xuất {{total}} đối tác ra Excel",
+    "exported_other": "Đã xuất {{total}} đối tác ra Excel"
   },
   "form": {
     "createTitle": "Thêm đối tác",

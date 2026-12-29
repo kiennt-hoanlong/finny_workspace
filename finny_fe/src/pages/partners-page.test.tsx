@@ -168,9 +168,69 @@ describe('PartnersPage, "Xuất ra Excel"', () => {
 
     await waitFor(() => expect(writer.toFile).toHaveBeenCalledTimes(1));
     expect(screen.queryByRole('menu')).not.toBeInTheDocument();
-    expect(screen.getByRole('status')).toHaveTextContent('Exporting…');
+    // The title row's button reads the same words: the sign over the list is the one announced.
+    const isWaiting = () =>
+      screen.queryAllByRole('status').some(({ textContent }) => textContent === 'Exporting…');
+    expect(isWaiting()).toBe(true);
     save();
-    await waitFor(() => expect(screen.queryByRole('status')).not.toBeInTheDocument());
+    await waitFor(() => expect(isWaiting()).toBe(false));
+  });
+
+  it('says how many partners the file holds, once it is saved', async () => {
+    answerExport(() => HttpResponse.json([partnerExportRowFixture, partnerExportRowFixture]));
+    renderPage();
+
+    await userEvent.click(await screen.findByRole('button', { name: EXPORT }));
+
+    expect(await screen.findByText('Exported 2 partners to Excel')).toBeInTheDocument();
+    expect(writer.toFile).toHaveBeenCalledTimes(1);
+  });
+
+  describe('with no partner under the filters (6a)', () => {
+    const NOTHING = 'No partner to export';
+    beforeEach(() => {
+      server.use(
+        http.get('*/partners', () =>
+          HttpResponse.json({ items: [], meta: { page: 1, limit: 50, total: 0, totalPages: 0 } }),
+        ),
+      );
+    });
+
+    it('dims the button, whose tooltip says why, and asks for no file', async () => {
+      const queries = answerExport();
+      renderPage('?q=zzz');
+      expect(await screen.findByText('No matching results')).toBeInTheDocument();
+
+      const button = screen.getByRole('button', { name: EXPORT });
+      expect(button).toHaveAttribute('aria-disabled', 'true');
+      expect(button).toHaveAccessibleDescription(NOTHING);
+      await userEvent.hover(button);
+      expect(screen.getByRole('tooltip')).toHaveTextContent(NOTHING);
+      await userEvent.click(button);
+
+      expect(queries).toEqual([]);
+    });
+
+    it('holds the item of the "…" menu, with the reason under it', async () => {
+      renderPage('?q=zzz');
+      expect(await screen.findByText('No matching results')).toBeInTheDocument();
+
+      await userEvent.click(screen.getByRole('button', { name: 'More actions' }));
+
+      const item = screen.getByRole('menuitem', { name: new RegExp(`^${EXPORT}`) });
+      expect(item).toBeDisabled();
+      expect(within(item).getByText(NOTHING)).toBeVisible();
+    });
+  });
+
+  it('saves no file when the last partner left the list since it was read', async () => {
+    answerExport(() => HttpResponse.json([]));
+    renderPage();
+
+    await userEvent.click(await screen.findByRole('button', { name: EXPORT }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('No partner to export');
+    expect(writer.writeXlsxFile).not.toHaveBeenCalled();
   });
 
   it.each([
@@ -197,16 +257,18 @@ describe('PartnersPage, "Xuất ra Excel"', () => {
     expect(screen.getByRole('button', { name: EXPORT })).toBeEnabled();
   });
 
-  it('gives the code to look an unexpected failure up by (MSG-CHUNG-33)', async () => {
-    answerExport(() => HttpResponse.json({ requestId: 'req-export' }, { status: 500 }));
+  it.each([
+    ['the server failed', () => HttpResponse.json({ requestId: 'req-export' }, { status: 500 })],
+    ['the connection was lost', () => HttpResponse.error()],
+  ])('says the export failed when %s (6b)', async (_failure, answer) => {
+    answerExport(answer);
     renderPage();
 
     await userEvent.click(await screen.findByRole('button', { name: EXPORT }));
 
-    expect(await screen.findByRole('alert')).toHaveTextContent(
-      'The system ran into an error, reference code req-export. Please try again or send this ' +
-        'code to an administrator',
-    );
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent(/^The export failed\. Try again$/);
+    expect(writer.writeXlsxFile).not.toHaveBeenCalled();
   });
 
   it('says so when the file could not be written, and sends nothing again by itself', async () => {
@@ -216,9 +278,7 @@ describe('PartnersPage, "Xuất ra Excel"', () => {
 
     await userEvent.click(await screen.findByRole('button', { name: EXPORT }));
 
-    expect(await screen.findByRole('alert')).toHaveTextContent(
-      'The file could not be created. Try again',
-    );
+    expect(await screen.findByRole('alert')).toHaveTextContent(/^The export failed\. Try again$/);
     expect(queries).toHaveLength(1);
 
     await userEvent.click(screen.getByRole('button', { name: EXPORT }));

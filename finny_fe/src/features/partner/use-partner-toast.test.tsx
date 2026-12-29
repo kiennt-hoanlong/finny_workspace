@@ -59,6 +59,8 @@ const { Approved, Rejected, Skipped, Undecided, Waiting } = EPartnerCodeChangeSt
 
 describe('usePartnerToast: the sentences of FIN-03, word for word', () => {
   it.each<[string, TSay]>([
+    ['Đã xuất 6 đối tác ra Excel', (toast) => toast.showExported(6)],
+    ['Đã xuất 1.234 đối tác ra Excel', (toast) => toast.showExported(1234)],
     ['Đã thêm đối tác DT00125', (toast) => toast.showCreated(savePartner())],
     [
       'Đã thêm đối tác DT00125. Đã tạo đề xuất gộp để kế toán xem lại',

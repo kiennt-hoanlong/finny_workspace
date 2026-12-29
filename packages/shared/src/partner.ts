@@ -444,10 +444,30 @@ export interface IUpdatePartnerInput extends Partial<
   expectedUpdatedAt?: string;
 }
 
-/** Query of `GET /partners`. Results are in the order of their codes. */
+/** A column the partner list is sorted by (UC 4.1 step 1). */
+export const EPartnerSort = {
+  Code: 'code',
+  Name: 'name',
+} as const;
+
+export type EPartnerSort = (typeof EPartnerSort)[keyof typeof EPartnerSort];
+
+/** Which way a list is sorted: up, from A to Z, or down. */
+export const ESortDirection = {
+  Asc: 'asc',
+  Desc: 'desc',
+} as const;
+
+export type ESortDirection = (typeof ESortDirection)[keyof typeof ESortDirection];
+
+/** Query of `GET /partners`. */
 export interface IPartnerListQuery {
   page?: number;
   limit?: number;
+  /** By code when left out. */
+  sort?: EPartnerSort;
+  /** Up when left out. */
+  direction?: ESortDirection;
   /** Part of the code, the name, the short name, an alias or the tax code, case ignored. */
   q?: string;
   /** A whole tax code, normalised: how a form finds partners that already carry it. */
@@ -469,8 +489,8 @@ export interface IPartnerListQuery {
   createdTo?: string;
 }
 
-/** QT-36: `POST /partners/export` takes the filters of the list, without its pages. */
-export type TPartnerExportQuery = Omit<IPartnerListQuery, 'page' | 'limit'>;
+/** QT-36: `POST /partners/export` takes the filters of the list, without its pages and its order. */
+export type TPartnerExportQuery = Omit<IPartnerListQuery, 'page' | 'limit' | 'sort' | 'direction'>;
 
 /**
  * QT-36 b: a partner as the MISA template of customers and suppliers takes it, in the order of

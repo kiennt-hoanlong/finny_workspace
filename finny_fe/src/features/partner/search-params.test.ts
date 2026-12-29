@@ -1,4 +1,4 @@
-import { EPartnerSource, EPartnerStatus } from '@finny/shared';
+import { EPartnerSort, EPartnerSource, EPartnerStatus, ESortDirection } from '@finny/shared';
 
 import {
   isPartnerListFiltered,
@@ -24,6 +24,8 @@ const defaults: TPartnerListParams = {
   group: null,
   createdFrom: null,
   createdTo: null,
+  sort: EPartnerSort.Code,
+  direction: ESortDirection.Asc,
 };
 
 const january: TPartnerListParams = {
@@ -34,10 +36,12 @@ const january: TPartnerListParams = {
 };
 
 describe('toPartnerListQuery', () => {
-  it('asks for the first page of partners in use by default', () => {
+  it('asks for the first page of partners in use, in the order of their codes, by default', () => {
     expect(toPartnerListQuery(defaults)).toEqual({
       page: 1,
       limit: PARTNER_LIST_PAGE_SIZE,
+      sort: EPartnerSort.Code,
+      direction: ESortDirection.Asc,
       q: '',
       isCustomer: undefined,
       isSupplier: undefined,
@@ -88,11 +92,13 @@ describe('toPartnerListQuery', () => {
 });
 
 describe('toPartnerListFilter', () => {
-  it('is the list query without its page, as the export takes it', () => {
-    const filter = toPartnerListFilter({ ...january, role: 'supplier' });
+  it('is the list query without its page and its order, as the export takes it', () => {
+    const filter = toPartnerListFilter({ ...january, role: 'supplier', sort: EPartnerSort.Name });
 
-    expect(filter).not.toHaveProperty('page');
-    expect(filter).not.toHaveProperty('limit');
+    // `toEqual` takes a key left `undefined` for one that is absent; the API refuses these four.
+    ['page', 'limit', 'sort', 'direction'].forEach((key) => {
+      expect(filter).not.toHaveProperty(key);
+    });
     expect(filter).toEqual({
       q: '',
       isCustomer: undefined,
@@ -133,10 +139,10 @@ describe('the choices of "Nguồn tạo"', () => {
 });
 
 describe('PARTNER_FILTERS_CLEARED', () => {
-  it('drops every parameter of the list but the words searched for', () => {
-    const { q, ...others } = partnerListSearchParams;
-    expect(q.parse('minh an')).toBe('minh an');
-    expect(Object.keys(PARTNER_FILTERS_CLEARED).sort()).toEqual(Object.keys(others).sort());
+  it('drops every parameter of the list but the words searched for and the order', () => {
+    const kept = ['q', 'sort', 'direction'];
+    const others = Object.keys(partnerListSearchParams).filter((key) => !kept.includes(key));
+    expect(Object.keys(PARTNER_FILTERS_CLEARED).sort()).toEqual(others.sort());
   });
 });
 
@@ -164,6 +170,11 @@ describe('isPartnerListFiltered', () => {
   it('is false for the default view, whitespace search included', () => {
     expect(isPartnerListFiltered(defaults)).toBe(false);
     expect(isPartnerListFiltered({ ...defaults, q: '  ' })).toBe(false);
+  });
+
+  it('is false for another page or another order: they hide no partner', () => {
+    const view = { page: 2, sort: EPartnerSort.Name, direction: ESortDirection.Desc };
+    expect(isPartnerListFiltered({ ...defaults, ...view })).toBe(false);
   });
 
   it.each<Partial<TPartnerListParams>>([

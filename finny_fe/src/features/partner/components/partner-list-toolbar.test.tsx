@@ -54,9 +54,8 @@ const expectDefaultFilters = (): void => {
 };
 
 describe('PartnerListToolbar', () => {
-  it('shows every filter at its default, with no button to open them', async () => {
-    renderDirectory();
-    await screen.findByText(partnerFixture.code);
+  it('shows every filter at its default, with no button to open them', () => {
+    renderWithProviders(<PartnerListToolbar />);
 
     expectDefaultFilters();
     expect(screen.getAllByRole('button').map((button) => button.textContent)).toEqual([
@@ -167,6 +166,8 @@ describe('PartnerListToolbar, "Xóa bộ lọc" (UC 4.1 step 4)', () => {
     expect(Object.fromEntries(requests[0] ?? [])).toEqual({
       page: '2',
       limit: '50',
+      sort: 'code',
+      direction: 'asc',
       q: 'minh an',
       isSupplier: 'true',
       status: 'INACTIVE',
@@ -183,6 +184,8 @@ describe('PartnerListToolbar, "Xóa bộ lọc" (UC 4.1 step 4)', () => {
     expect(Object.fromEntries(requests[1] ?? [])).toEqual({
       page: '1',
       limit: '50',
+      sort: 'code',
+      direction: 'asc',
       q: 'minh an',
       status: 'ACTIVE',
     });

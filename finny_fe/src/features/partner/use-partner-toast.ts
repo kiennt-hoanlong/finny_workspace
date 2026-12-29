@@ -1,7 +1,7 @@
 import { EPartnerCodeChangeStepStatus } from '@finny/shared';
 import { useTranslation } from 'react-i18next';
 
-import { useToast } from '@mindra-ui';
+import { formatVnNumber, useToast } from '@mindra-ui';
 
 import { getBankAccountEnding } from './bank-account-format';
 import { formatCodeChangeStepActor } from './code-change-format';
@@ -59,6 +59,9 @@ export const usePartnerToast = () => {
     ): void => showDone(`bank.${action}`, getBankAccountEnding(account)),
     showSettingSaved: ({ code }: TPartnerCode, company: Pick<ICodedRef, 'name'>): void =>
       showDone('settingSaved', { code, company: company.name }),
+    /** UC 4.1 step 6: how many partners the file holds. */
+    showExported: (count: number): void =>
+      showToast(t('toast.exported', { count, total: formatVnNumber(count, 0) })),
     /** UC 4.1 step 8. */
     showGroupAdded: ({ code, name }: Pick<IPartnerGroup, 'code' | 'name'>): void =>
       showDone('group.added', { code, name }),

@@ -1,3 +1,4 @@
+import { EPartnerStatus } from '@finny/shared';
 import { useTranslation } from 'react-i18next';
 
 import { isApiError } from '@/lib';
@@ -45,6 +46,7 @@ export const PartnerList = ({ loading, renderError }: IPartnerListSlots) => {
     ? t('list.matchCount', { count: meta.total, total, q })
     : t('list.count', { count: meta.total, total });
   const hasRows = items.length > 0;
+  const isMergedList = params.status === EPartnerStatus.Merged;
   const empty = isPartnerListFiltered(params) ? (
     <PartnerListNotFound />
   ) : (
@@ -56,12 +58,18 @@ export const PartnerList = ({ loading, renderError }: IPartnerListSlots) => {
       <Card aria-busy={query.isFetching} className={styles.card}>
         <div className={styles.header}>
           <h2 className={cn(styles.count, 'mindra-text-base-semibold')}>{countText}</h2>
-          <p className={cn(styles.hint, 'mindra-text-xs-regular')}>{t('list.searchHint')}</p>
+          <p className={cn(styles.hint, 'mindra-text-xs-regular')}>
+            {isMergedList ? t('list.mergedHint') : t('list.searchHint')}
+          </p>
         </div>
         {hasRows ? (
           <>
-            <PartnerTable className={styles.table} partners={items} />
-            <PartnerCardList className={styles.cards} partners={items} />
+            <PartnerTable className={styles.table} isMergedList={isMergedList} partners={items} />
+            <PartnerCardList
+              className={styles.cards}
+              isMergedList={isMergedList}
+              partners={items}
+            />
           </>
         ) : (
           empty

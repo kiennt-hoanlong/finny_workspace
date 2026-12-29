@@ -14,6 +14,8 @@
     "taxCodeValue": "Tax code {{value}}",
     "search": "Search partners",
     "searchHint": "Searches code, old code, name, short name, other names and tax code",
+    "mergedHint": "Merged partners cannot be picked on vouchers",
+    "keptPartner": "Partner kept: {{code}} {{name}}",
     "count_one": "{{total}} partner",
     "count_other": "{{total}} partners",
     "matchCount_one": "{{total}} partner matches \"{{q}}\"",
@@ -27,11 +29,28 @@
       "EMAIL": "Matches email {{value}}"
     },
     "matchAccountNoBank": "Matches account number {{value}}",
-    "footer": "{{from}}–{{to}} of {{total}} · {{pageSize}} rows per page · sorted by code",
+    "footer": "{{from}}–{{to}} of {{total}} · {{pageSize}} rows per page · {{order}}",
+    "order": {
+      "code": {
+        "asc": "sorted by code",
+        "desc": "sorted by code, descending"
+      },
+      "name": {
+        "asc": "sorted by name",
+        "desc": "sorted by name, descending"
+      }
+    },
     "pagination": "Pages",
     "page": "Page {{page}} of {{total}}",
     "previous": "Previous page",
     "next": "Next page",
+    "pager": {
+      "previous": "Previous",
+      "next": "Next",
+      "number": "Page number",
+      "total_one": "/ {{total}} page",
+      "total_other": "/ {{total}} pages"
+    },
     "empty": "No partner in use yet",
     "notFound": "No matching results",
     "clearFilters": "Clear filters",
@@ -41,6 +60,8 @@
       "taxCode": "Tax code",
       "role": "Role",
       "phone": "Phone",
+      "source": "Source",
+      "mergedInto": "Partner kept",
       "status": "Status"
     },
     "filter": {
@@ -110,7 +131,9 @@
       "isSupplier": "Is a supplier",
       "groups": "Groups"
     },
-    "tooLarge": "More than {{max}} partners match the filters. Narrow them, for example by Created, then export again"
+    "tooLarge": "More than {{max}} partners match the filters. Narrow them, for example by Created, then export again",
+    "empty": "No partner to export",
+    "failed": "The export failed. Try again"
   },
   "workbook": {
     "fileFailed": "The file could not be created. Try again"
@@ -197,7 +220,9 @@
       "passedOn": "The {{step}} is approved. The request goes to {{next}}",
       "approved": "The {{step}} is approved. The code is now {{newCode}}",
       "rejected": "The request to change the code {{oldCode}} to {{newCode}} was rejected. The sender has been told"
-    }
+    },
+    "exported_one": "Exported {{total}} partner to Excel",
+    "exported_other": "Exported {{total}} partners to Excel"
   },
   "form": {
     "createTitle": "Add partner",

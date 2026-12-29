@@ -105,13 +105,18 @@ describe('PartnerList', () => {
     expect(cells.getByText(partnerFixture.name)).toBeInTheDocument();
     expect(cells.getByText('0101234567')).toBeInTheDocument();
     expect(cells.getByText('Supplier')).toBeInTheDocument();
+    expect(cells.getByText('Manual entry')).toBeInTheDocument();
     expect(cells.getByText('In use')).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: '2 partners' })).toBeInTheDocument();
     expect(
       screen.getByText('Searches code, old code, name, short name, other names and tax code'),
     ).toBeInTheDocument();
     expect(screen.getByText('1–2 of 2 · 50 rows per page · sorted by code')).toBeInTheDocument();
-    expect(screen.queryByRole('navigation', { name: 'Pages' })).not.toBeInTheDocument();
+    // One page: first and last at once, so both buttons are held, without a word (step 1).
+    const pager = within(screen.getByRole('navigation', { name: 'Pages' }));
+    expect(pager.getByRole('button', { name: 'Previous page' })).toHaveAttribute('aria-disabled');
+    expect(pager.getByRole('button', { name: 'Next page' })).toHaveAttribute('aria-disabled');
+    expect(pager.getByRole('textbox', { name: 'Page number' })).toHaveValue('1');
 
     expect(requests[0]?.get('status')).toBe(EPartnerStatus.Active);
     expect(requests[0]?.get('limit')).toBe('50');
@@ -219,6 +224,103 @@ describe('PartnerList', () => {
     expect(screen.getByText('Page 2 of 2')).toBeInTheDocument();
   });
 
+  it('sorts by the code or the name, up, then down, from page one; by nothing else (step 1)', async () => {
+    const requests = answerPartners({
+      items: partnerPageFixture.items,
+      meta: { page: 2, limit: 50, total: 120, totalPages: 3 },
+    });
+    renderList('?q=minh+an&page=2');
+    const table = within(await screen.findByRole('table'));
+    const press = (column: string) => userEvent.click(table.getByRole('button', { name: column }));
+    /** What the last request asks for, and how the two headers and the footer tell the order. */
+    const expectOrder = async (
+      asked: Record<'sort' | 'direction' | 'page', string>,
+      headers: Record<'Code' | 'Name', string | null>,
+      footer: RegExp,
+    ): Promise<void> => {
+      await waitFor(() =>
+        expect(Object.fromEntries(requests.at(-1) ?? [])).toMatchObject({ q: 'minh an', ...asked }),
+      );
+      Object.entries(headers).forEach(([name, sorted]) => {
+        expect(table.getByRole('columnheader', { name }).getAttribute('aria-sort')).toBe(sorted);
+      });
+      expect(screen.getByText(footer)).toBeInTheDocument();
+    };
+    await expectOrder(
+      { sort: 'code', direction: 'asc', page: '2' },
+      { Code: 'ascending', Name: null },
+      /sorted by code$/,
+    );
+    expect(table.getAllByRole('button').map(({ textContent }) => textContent)).toEqual([
+      'Code',
+      'Name',
+    ]);
+
+    await press('Name');
+    await expectOrder(
+      { sort: 'name', direction: 'asc', page: '1' },
+      { Code: null, Name: 'ascending' },
+      /sorted by name$/,
+    );
+    await press('Name');
+    await expectOrder(
+      { sort: 'name', direction: 'desc', page: '1' },
+      { Code: null, Name: 'descending' },
+      /sorted by name, descending$/,
+    );
+    await press('Code');
+    await expectOrder(
+      { sort: 'code', direction: 'asc', page: '1' },
+      { Code: 'ascending', Name: null },
+      /sorted by code$/,
+    );
+    await press('Code');
+    await expectOrder(
+      { sort: 'code', direction: 'desc', page: '1' },
+      { Code: 'descending', Name: null },
+      /sorted by code, descending$/,
+    );
+  });
+
+  it('lists the merged partners with the partner each was merged into (4a)', async () => {
+    const mergedInto = { id: 'pt-125', code: 'DT00125', name: 'Công ty TNHH Vật tư Minh An' };
+    answerPartners(pageOf({ ...partnerFixture, code: 'DT00131', mergedInto, searchMatches: [] }));
+    renderList('?status=MERGED', 'vi');
+
+    const table = within(await screen.findByRole('table'));
+    expect(table.getAllByRole('columnheader').map(({ textContent }) => textContent)).toEqual([
+      'Mã',
+      'Tên',
+      'Mã số thuế',
+      'Tư cách',
+      'Nguồn tạo',
+      'Đối tác giữ lại',
+      'Trạng thái',
+    ]);
+    expect(
+      table.getByRole('link', { name: 'DT00125 Công ty TNHH Vật tư Minh An' }),
+    ).toHaveAttribute('href', '/catalogs/partners/pt-125');
+    expect(screen.getByText('Đối tác Đã gộp không chọn được trên chứng từ')).toBeInTheDocument();
+    expect(screen.queryByText(/^Tìm trong mã/)).not.toBeInTheDocument();
+  });
+
+  it('shows the phone, not the partner kept, in any other list', async () => {
+    answerPartners(pageOf({ ...partnerFixture, phone: '0243 123 4567', searchMatches: [] }));
+    renderList('?status=all', 'vi');
+
+    const table = within(await screen.findByRole('table'));
+    expect(table.getAllByRole('columnheader').map(({ textContent }) => textContent)).toEqual([
+      'Mã',
+      'Tên',
+      'Mã số thuế',
+      'Tư cách',
+      'Điện thoại',
+      'Nguồn tạo',
+      'Trạng thái',
+    ]);
+    expect(table.getByText('0243 123 4567')).toBeInTheDocument();
+  });
+
   it('moves between pages when there is more than one', async () => {
     const requests = answerPartners({
       items: partnerPageFixture.items,
@@ -237,6 +339,20 @@ describe('PartnerList', () => {
     await userEvent.click(within(pager).getByRole('button', { name: 'Next page' }));
 
     await waitFor(() => expect(requests.at(-1)?.get('page')).toBe('2'));
+  });
+
+  it('goes to the page typed in the page box (step 1)', async () => {
+    const requests = answerPartners({
+      items: partnerPageFixture.items,
+      meta: { page: 1, limit: 50, total: 120, totalPages: 3 },
+    });
+    renderList();
+    const box = await screen.findByRole('textbox', { name: 'Page number' });
+
+    await userEvent.clear(box);
+    await userEvent.type(box, '3{Enter}');
+
+    await waitFor(() => expect(requests.at(-1)?.get('page')).toBe('3'));
   });
 
   it('hands the request id to the error state and loads again on retry', async () => {

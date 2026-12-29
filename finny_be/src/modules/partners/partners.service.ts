@@ -7,9 +7,11 @@ import {
   EPartnerCodeChangeStatus,
   EPartnerKind,
   EPartnerMergeSuggestionStatus,
+  EPartnerSort,
   EPartnerSource,
   EPartnerStatus,
   EPartnerTaxCodeProblem,
+  ESortDirection,
   ICodedRef,
   IPartnerCodeCheck,
   IPartnerExportRow,
@@ -124,6 +126,9 @@ const toWhere = (
       : {}),
   };
 };
+
+/** The order of the Vietnamese alphabet, for the names. */
+const VIETNAMESE_ORDER = new Intl.Collator('vi');
 
 /** QT-36 b: the columns of the MISA template, and nothing else. */
 const PARTNER_EXPORT_SELECT = {
@@ -365,16 +370,9 @@ export class PartnersService {
   ): Promise<PaginatedResult<IPartnerListItemView>> {
     const search = await this.searchFor(query, user);
     const where = toWhere(query, search);
-    const [partners, total] = await this.prisma.$transaction([
-      this.prisma.partner.findMany({
-        where,
-        select: PARTNER_VIEW_SELECT,
-        skip: query.skip,
-        take: query.limit,
-        orderBy: { code: 'asc' },
-      }),
-      this.prisma.partner.count({ where }),
-    ]);
+    const [partners, total] = await (query.sort === EPartnerSort.Name
+      ? this.readPageByName(where, query)
+      : this.readPageByCode(where, query));
     return new PaginatedResult(
       partners.map((partner) => ({
         ...toPartnerView(partner),
@@ -383,6 +381,47 @@ export class PartnersService {
       total,
       query,
     );
+  }
+
+  private readPageByCode(
+    where: Prisma.PartnerWhereInput,
+    { skip, limit, direction = ESortDirection.Asc }: PartnerQueryDto,
+  ) {
+    return this.prisma.$transaction([
+      this.prisma.partner.findMany({
+        where,
+        select: PARTNER_VIEW_SELECT,
+        skip,
+        take: limit,
+        orderBy: { code: direction },
+      }),
+      this.prisma.partner.count({ where }),
+    ]);
+  }
+
+  /**
+   * A page of the partners in the order of their names. The names are put in order here: the
+   * collation of the database puts Đ and the accented letters after Z.
+   */
+  private async readPageByName(
+    where: Prisma.PartnerWhereInput,
+    { skip, limit, direction }: PartnerQueryDto,
+  ) {
+    const names = await this.prisma.partner.findMany({
+      where,
+      select: { id: true, name: true },
+      orderBy: { code: 'asc' },
+    });
+    const sign = direction === ESortDirection.Desc ? -1 : 1;
+    // The sort is stable: partners of one name stay in the order of their codes, either way.
+    names.sort((a, b) => sign * VIETNAMESE_ORDER.compare(a.name, b.name));
+    const ids = names.slice(skip, skip + limit).map(({ id }) => id);
+    const page = await this.prisma.partner.findMany({
+      where: { AND: [where, { id: { in: ids } }] },
+      select: PARTNER_VIEW_SELECT,
+    });
+    page.sort((a, b) => ids.indexOf(a.id) - ids.indexOf(b.id));
+    return [page, names.length] as const;
   }
 
   /**

@@ -1,4 +1,4 @@
-import { EPartnerSource, EPartnerStatus } from '@finny/shared';
+import { EPartnerSort, EPartnerSource, EPartnerStatus, ESortDirection } from '@finny/shared';
 import { parseAsInteger, parseAsString, parseAsStringLiteral } from 'nuqs';
 
 import { isRangeBackwards, parseAsIsoDay } from '@/lib';
@@ -55,13 +55,16 @@ export const partnerListSearchParams = {
   group: parseAsString,
   createdFrom: parseAsIsoDay,
   createdTo: parseAsIsoDay,
+  /** The column the list is sorted by; the other columns do not sort it (UC 4.1 step 1). */
+  sort: parseAsStringLiteral(Object.values(EPartnerSort)).withDefault(EPartnerSort.Code),
+  direction: parseAsStringLiteral(Object.values(ESortDirection)).withDefault(ESortDirection.Asc),
 };
 
 export type TPartnerListParams = inferParserType<typeof partnerListSearchParams>;
 
 /**
  * "Xóa bộ lọc": every filter goes back to its default, on the first page; the words searched for
- * stay (UC 4.1 step 4).
+ * stay (UC 4.1 step 4), and so does the order of the list.
  */
 export const PARTNER_FILTERS_CLEARED = {
   page: null,
@@ -72,7 +75,7 @@ export const PARTNER_FILTERS_CLEARED = {
   group: null,
   createdFrom: null,
   createdTo: null,
-} as const satisfies Record<Exclude<keyof TPartnerListParams, 'q'>, null>;
+} as const satisfies Record<Exclude<keyof TPartnerListParams, 'q' | 'sort' | 'direction'>, null>;
 
 /** Whether the list shows something narrower than its default view. */
 export const isPartnerListFiltered = ({
@@ -130,5 +133,7 @@ export const toPartnerListFilter = ({
 export const toPartnerListQuery = (params: TPartnerListParams): IPartnerListQuery => ({
   page: params.page,
   limit: PARTNER_LIST_PAGE_SIZE,
+  sort: params.sort,
+  direction: params.direction,
   ...toPartnerListFilter(params),
 });

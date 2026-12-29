@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { cn, formatVnNumber, getPageRange } from '@mindra-ui';
 
 import { PARTNER_LIST_PAGE_SIZE } from '../search-params';
+import { usePartnerListParams } from '../use-partner-list';
 import styles from './partner-list-footer.module.css';
 import { PartnerPager } from './partner-pager';
 
@@ -13,12 +14,10 @@ interface IPartnerListFooterProps {
   onPageChange: (page: number) => void;
 }
 
-/**
- * Line under the table (Figma 191:905). The design draws one page only, so the page buttons are
- * not from the design.
- */
+/** Line under the table (Figma 191:905): the rows shown and their order, then the pages. */
 export const PartnerListFooter = ({ meta, onPageChange }: IPartnerListFooterProps) => {
   const { t } = useTranslation('partner');
+  const [{ sort, direction }] = usePartnerListParams();
   const { from, to } = getPageRange(meta.page, PARTNER_LIST_PAGE_SIZE, meta.total);
 
   return (
@@ -29,9 +28,10 @@ export const PartnerListFooter = ({ meta, onPageChange }: IPartnerListFooterProp
           to: formatVnNumber(to, 0),
           total: formatVnNumber(meta.total, 0),
           pageSize: PARTNER_LIST_PAGE_SIZE,
+          order: t(`list.order.${sort}.${direction}`),
         })}
       </p>
-      <PartnerPager meta={meta} onPageChange={onPageChange} />
+      <PartnerPager isAlwaysShown meta={meta} onPageChange={onPageChange} />
     </div>
   );
 };

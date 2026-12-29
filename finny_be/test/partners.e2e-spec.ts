@@ -350,6 +350,35 @@ describe('partner directory', () => {
       expect((await get('/partners?isCustomer=yes')).code).toBe(EApiErrorCode.ValidationFailed);
     });
 
+    it('sorts by code or by name, either way, the names as the Vietnamese alphabet has them (UC 4.1 bước 1)', async () => {
+      const names = ['Đông Á', 'Ánh Dương', 'Dung Quất', 'An Phát', 'Ánh Dương'];
+      for (const [index, name] of names.entries()) {
+        await createPartner({ code: `KH${index + 1}`, name });
+      }
+      const codes = async (query: string): Promise<string[]> => (await listPartners(query)).codes;
+
+      await expect(codes('')).resolves.toEqual(['KH1', 'KH2', 'KH3', 'KH4', 'KH5']);
+      await expect(codes('?direction=desc')).resolves.toEqual(['KH5', 'KH4', 'KH3', 'KH2', 'KH1']);
+      // Two partners of one name stay in the order of their codes, either way.
+      await expect(codes('?sort=name')).resolves.toEqual(['KH4', 'KH2', 'KH5', 'KH3', 'KH1']);
+      await expect(codes('?sort=name&direction=desc')).resolves.toEqual([
+        'KH1',
+        'KH3',
+        'KH2',
+        'KH5',
+        'KH4',
+      ]);
+      await expect(listPartners('?sort=name&limit=2&page=2')).resolves.toEqual({
+        codes: ['KH5', 'KH3'],
+        total: 5,
+      });
+      await expect(listPartners('?sort=name&q=duong')).resolves.toEqual({
+        codes: ['KH2', 'KH5'],
+        total: 2,
+      });
+      expect((await get('/partners?sort=phone')).code).toBe(EApiErrorCode.ValidationFailed);
+    });
+
     it('finds partners by short name and alias, and filters our companies and the source', async () => {
       const mindra = await createCompany(app, { code: 'MINDRA', name: 'Công ty Mindra' });
       const minhAn = await createPartner({

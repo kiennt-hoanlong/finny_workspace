@@ -1,7 +1,8 @@
 import { useState } from 'react';
 
-import { screen } from '@testing-library/react';
+import { act, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { useSearchParams } from 'react-router';
 
 import { renderWithProviders } from '@/test-utils';
 
@@ -10,6 +11,13 @@ import { PartnerPager } from './partner-pager';
 import type { IPaginationMeta } from '@finny/shared';
 
 const PAGE_SIZE = 50;
+
+const metaOf = (total: number, page: number): IPaginationMeta => ({
+  page,
+  limit: PAGE_SIZE,
+  total,
+  totalPages: Math.ceil(total / PAGE_SIZE),
+});
 
 interface IPagedListProps {
   /** Rows in the list: 120 make 3 pages. */
@@ -22,18 +30,12 @@ interface IPagedListProps {
 /** A list that moves to the page asked for at once, as the URL of a list page does. */
 const PagedList = ({ total, page: firstPage, onPageChange }: IPagedListProps) => {
   const [page, setPage] = useState(firstPage);
-  const meta: IPaginationMeta = {
-    page,
-    limit: PAGE_SIZE,
-    total,
-    totalPages: Math.ceil(total / PAGE_SIZE),
-  };
   const changePage = (next: number) => {
     onPageChange(next);
     setPage(next);
   };
 
-  return <PartnerPager meta={meta} onPageChange={changePage} />;
+  return <PartnerPager meta={metaOf(total, page)} onPageChange={changePage} />;
 };
 
 const renderPager = (props: Omit<IPagedListProps, 'onPageChange'>) => {
@@ -42,11 +44,29 @@ const renderPager = (props: Omit<IPagedListProps, 'onPageChange'>) => {
   return onPageChange;
 };
 
+const pageBox = (): HTMLElement => screen.getByRole('textbox', { name: 'Page number' });
+
 describe('PartnerPager', () => {
   it('shows nothing for a list of one page', () => {
     renderPager({ total: 30, page: 1 });
 
     expect(screen.queryByRole('navigation', { name: 'Pages' })).not.toBeInTheDocument();
+  });
+
+  it('shows under a list of one page when asked to, with both buttons held', () => {
+    renderWithProviders(
+      <PartnerPager isAlwaysShown meta={metaOf(30, 1)} onPageChange={vi.fn()} />,
+      {
+        locale: 'vi',
+      },
+    );
+
+    const pager = screen.getByRole('navigation', { name: 'Chuyển trang' });
+    expect(pager).toHaveTextContent(/^Trước\/ 1 trangTrang 1 \/ 1Sau$/);
+    expect(screen.getByRole('textbox', { name: 'Số trang' })).toHaveValue('1');
+    ['Trang trước', 'Trang sau'].forEach((name) => {
+      expect(screen.getByRole('button', { name })).toHaveAttribute('aria-disabled', 'true');
+    });
   });
 
   it('keeps the focus on "Next page" at the last page, where Enter does nothing', async () => {
@@ -92,6 +112,72 @@ describe('PartnerPager', () => {
     expect(screen.getByRole('status')).toBe(status);
     expect(status).toHaveTextContent('Page 2 of 3');
     expect(screen.getByRole('button', { name: 'Next page' })).toHaveFocus();
+  });
+
+  describe('the page box (UC 4.1 step 1)', () => {
+    it('goes to the page typed at Enter, and follows the buttons', async () => {
+      const onPageChange = renderPager({ total: 180, page: 1 });
+      expect(screen.getByText('/ 4 pages')).toBeInTheDocument();
+
+      await userEvent.clear(pageBox());
+      await userEvent.type(pageBox(), '3{Enter}');
+
+      expect(onPageChange.mock.calls).toEqual([[3]]);
+      expect(pageBox()).toHaveValue('3');
+      expect(pageBox()).toHaveFocus();
+      await userEvent.click(screen.getByRole('button', { name: 'Next page' }));
+      expect(pageBox()).toHaveValue('4');
+      expect(onPageChange.mock.calls).toEqual([[3], [4]]);
+    });
+
+    it('goes to the page typed once the box is left', async () => {
+      const onPageChange = renderPager({ total: 180, page: 1 });
+
+      await userEvent.clear(pageBox());
+      await userEvent.type(pageBox(), '2');
+      expect(onPageChange).not.toHaveBeenCalled();
+      await userEvent.tab();
+
+      expect(onPageChange.mock.calls).toEqual([[2]]);
+    });
+
+    it.each([
+      { typed: '99', asked: [[4]], shown: '4' },
+      { typed: '0', asked: [[1]], shown: '1' },
+      { typed: '-x3.', asked: [[3]], shown: '3' },
+      { typed: '2', asked: [], shown: '2' },
+      { typed: ' ', asked: [], shown: '2' },
+    ])('takes $typed for page $shown', async ({ typed, asked, shown }) => {
+      const onPageChange = renderPager({ total: 180, page: 2 });
+
+      await userEvent.clear(pageBox());
+      await userEvent.type(pageBox(), `${typed}{Enter}`);
+
+      expect(onPageChange.mock.calls).toEqual(asked);
+      expect(pageBox()).toHaveValue(shown);
+    });
+
+    it('keeps the number typed while its page is read, then shows the page that came', async () => {
+      /** The page of the address, which moves later than asked to, or by the Back button. */
+      const SlowList = () => {
+        const page = Number(useSearchParams()[0].get('page') ?? 1);
+        return <PartnerPager meta={metaOf(180, page)} onPageChange={vi.fn()} />;
+      };
+      const { router } = renderWithProviders(<SlowList />);
+
+      await userEvent.clear(pageBox());
+      await userEvent.type(pageBox(), '99{Enter}');
+      expect(pageBox()).toHaveValue('4');
+      expect(screen.getByRole('status')).toHaveTextContent('Page 1 of 4');
+
+      await act(async () => router.navigate('?page=4'));
+      expect(pageBox()).toHaveValue('4');
+      expect(screen.getByRole('status')).toHaveTextContent('Page 4 of 4');
+
+      await act(async () => router.navigate(-1));
+      expect(pageBox()).toHaveFocus();
+      expect(pageBox()).toHaveValue('1');
+    });
   });
 
   it('leads back to the last page from a page past it', async () => {

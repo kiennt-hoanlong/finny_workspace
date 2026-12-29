@@ -8,7 +8,9 @@ import { PartnerCardList } from './partner-card-list';
 
 describe('PartnerCardList', () => {
   it('shows each partner as code and name over its tax code, roles and phone', () => {
-    renderWithProviders(<PartnerCardList partners={partnerPageFixture.items} />);
+    renderWithProviders(
+      <PartnerCardList isMergedList={false} partners={partnerPageFixture.items} />,
+    );
 
     const [supplier, customer] = screen.getAllByRole('listitem');
     expect(
@@ -26,6 +28,7 @@ describe('PartnerCardList', () => {
   it('shows why the search found a partner under its summary (UC 4.1 bước 3)', () => {
     renderWithProviders(
       <PartnerCardList
+        isMergedList={false}
         partners={[
           {
             ...partnerFixture,
@@ -47,9 +50,27 @@ describe('PartnerCardList', () => {
     );
   });
 
+  it.each([
+    { list: 'the merged partners', isMergedList: true, kept: ['Partner kept: DT00125 Minh An'] },
+    { list: 'any other partners', isMergedList: false, kept: [] },
+  ])('names the partner kept in a list of $list: $kept (UC 4.1 4a)', ({ isMergedList, kept }) => {
+    const mergedInto = { id: 'pt-125', code: 'DT00125', name: 'Minh An' };
+    renderWithProviders(
+      <PartnerCardList
+        isMergedList={isMergedList}
+        partners={[{ ...partnerFixture, mergedInto, searchMatches: [] }]}
+      />,
+    );
+
+    expect(screen.queryAllByText(/DT00125/).map(({ textContent }) => textContent)).toEqual(kept);
+  });
+
   it('opens the partner', async () => {
     const { router } = renderWithProviders(
-      <PartnerCardList partners={[{ ...partnerFixture, searchMatches: [] }]} />,
+      <PartnerCardList
+        isMergedList={false}
+        partners={[{ ...partnerFixture, searchMatches: [] }]}
+      />,
     );
 
     await userEvent.click(screen.getByRole('link'));
