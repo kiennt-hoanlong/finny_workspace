@@ -402,6 +402,46 @@ describe('Closing a period in the MISA version (e2e)', () => {
       await expectRefused(closingOf(list), [409, EApiErrorCode.MisaEntryHandled]);
     });
 
+    it('says so when the person who closes closed it themselves, leaving another one open', async () => {
+      const [first, second] = [await post(), await post()];
+      const list = await closing().readOpen(january);
+      await closing().closePeriod(january, [second.id]);
+
+      const reply = await expectRefused(closingOf(list), [
+        409,
+        EApiErrorCode.MisaEntryChangedByYou,
+      ]);
+      expect(mentionsSchema.parse(reply.body).mentions).toEqual([
+        first.entryNumber,
+        expect.any(String),
+      ]);
+    });
+
+    it('answers the same closing sent again by the same person as the first time, once done', async () => {
+      const [closed, left] = [await post(), await post()];
+      const body = {
+        periodId: january,
+        entries: closingOf(await closing().readOpen(january), [left.id]),
+      };
+      const first = await closing().close(body);
+      const rows = await readRows();
+
+      const again = await closing().close(body);
+
+      expect([again.status, again.data]).toEqual([200, first.data]);
+      expect(misaClosingResultSchema.parse(again.data)).toEqual({
+        periodId: january,
+        closedCount: 1,
+        leftOpenCount: 1,
+      });
+      expect(await readRows()).toEqual(rows);
+      expect(await auditLines()).toHaveLength(1);
+      expect(await standingsOf([closed, left])).toEqual([
+        { state: Closed, labels: [] },
+        { state: Open, labels: [LeftOpen] },
+      ]);
+    });
+
     it('lets one of two closings sent at once through', async () => {
       const entry = await post();
       const entries = closingOf(await closing().readOpen(january));

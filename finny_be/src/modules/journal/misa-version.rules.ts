@@ -3,6 +3,7 @@ import {
   EMisaEntryAction,
   EMisaEntryLabel,
   EMisaEntryState,
+  IMisaEntryRead,
   IMisaEntryStanding,
   ON_BOOK_ENTRY_STATUSES,
 } from '@finny/shared';
@@ -75,6 +76,21 @@ export const readMisaMarks = (original: IMisaOriginal, row: IMisaRow | null): IM
     needsMisaReexport,
   };
 };
+
+/** Which of the two contents of an entry is still the one a page read. */
+export interface ISeenContents {
+  isOriginalSame: boolean;
+  isVersionSame: boolean;
+}
+
+export const compareRead = (
+  original: Pick<IMisaOriginal, 'status' | 'revisionCount'>,
+  row: { version: number } | null,
+  read: IMisaEntryRead,
+): ISeenContents => ({
+  isOriginalSame: read.originalChanges === originalChangesOf(original),
+  isVersionSame: read.version === (row?.version ?? 0),
+});
 
 /** Where each label comes from. The SQL of the books names its columns the same. */
 export const MARK_OF_LABEL: Readonly<Record<EMisaEntryLabel, keyof IMisaMarks>> = {

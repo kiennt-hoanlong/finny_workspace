@@ -887,14 +887,36 @@ describe('MISA version of the entries (e2e)', () => {
         allowedActions: [Edit, TakeOriginal],
         entry: { description: 'Chi phí tư vấn, theo MISA' },
       });
-      // Someone else chose already: there is no label left (3c). The one who did is told so.
+      // Someone else chose already: there is no label left (3c). The one who did chose otherwise.
       const late = await misa(deputy).keep(entry.id, readOf(detail));
       expect([late.status, late.code]).toEqual([409, EApiErrorCode.MisaEntryHandled]);
-      const own = await misa().keep(entry.id, readOf(detail));
+      const own = await misa().takeOriginal(entry.id, readOf(detail));
       expect([own.status, own.code]).toEqual([409, EApiErrorCode.MisaEntryChangedByYou]);
       const again = await misa().keep(entry.id, readOf(kept));
       expect([again.status, again.code]).toEqual([409, EApiErrorCode.MisaEntryHandled]);
       expect((await edit(kept, { description: 'Sửa tiếp' })).version).toBe(3);
+    });
+
+    it('is made once when whoever made it sends it again, as when its answer was lost', async () => {
+      const [kept, taken] = [await post(consultingLines(books)), await post(paymentLines(books))];
+      for (const entry of [kept, taken]) {
+        await edit(await read(entry.id));
+        await original().amend(entry.id, { description: 'Sửa ở version gốc' });
+      }
+      const [keptRead, takenRead] = [readOf(await read(kept.id)), readOf(await read(taken.id))];
+      const keep = () => misa().keep(kept.id, keptRead);
+      const take = () => misa().takeOriginal(taken.id, takenRead);
+      const [firstKeep, firstTake] = [await keep(), await take()];
+      const lines = await app.prisma.auditLog.count();
+
+      const [againKept, againTaken] = [await keep(), await take()];
+
+      expect([againKept.status, againKept.data]).toEqual([200, firstKeep.data]);
+      expect([againTaken.status, againTaken.data]).toEqual([200, firstTake.data]);
+      expect(await app.prisma.auditLog.count()).toBe(lines);
+      // Changed since: the page is behind whatever it asks for.
+      await original(deputy).amend(kept.id, { description: 'Sửa lần nữa' });
+      expectChangedByDeputy(await keep(), kept);
     });
 
     it('is asked again when the original changed under the choice (3b)', async () => {
@@ -987,6 +1009,8 @@ describe('MISA version of the entries (e2e)', () => {
       const taken = await misa().takeOriginal(entry.id, readOf(detail));
       expect(misaEntryTakenSchema.parse(taken.data)).toEqual({ detail: null });
       expect((await misa().read(entry.id)).code).toBe(EApiErrorCode.MisaEntryNotFound);
+      const same = await misa().takeOriginal(entry.id, readOf(detail));
+      expect([same.status, same.data]).toEqual([200, { detail: null }]);
       const again = await misa(deputy).takeOriginal(entry.id, readOf(detail));
       expect([again.status, again.code]).toEqual([409, EApiErrorCode.MisaEntryHandled]);
     });

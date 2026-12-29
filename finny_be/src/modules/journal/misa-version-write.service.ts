@@ -138,11 +138,14 @@ export class MisaVersionWriteService {
         throw journalEntryErrors.notFound();
       }
       const actor = { companyId, actorId: user.id, at: new Date() };
-      await this.changes.assertCurrent(tx, row, row.entryNumber, {
+      const isRepeated = await this.changes.assertCurrent(tx, row, row.entryNumber, {
         action,
         read: { version, originalChanges },
         actorId: actor.actorId,
       });
+      if (isRepeated) {
+        return { result: null, auditEntries: [] };
+      }
       await change(tx, { row, actor });
       return { result: null, auditEntries: [await this.finish(tx, action, row)] };
     });

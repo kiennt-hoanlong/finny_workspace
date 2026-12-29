@@ -12,15 +12,25 @@ export const MISA_CLOSING_SELECT = {
   ...MISA_STANDING_SELECT,
   ...CONTENT_SELECT,
   entryNumber: true,
-  misaVersion: { select: { ...MISA_STANDING_SELECT.misaVersion.select, ...CONTENT_SELECT } },
+  misaVersion: {
+    select: {
+      ...MISA_STANDING_SELECT.misaVersion.select,
+      ...CONTENT_SELECT,
+      closedById: true,
+      closedAt: true,
+    },
+  },
 } satisfies Prisma.JournalEntrySelect;
 
 export type TMisaClosingRow = Prisma.JournalEntryGetPayload<{ select: typeof MISA_CLOSING_SELECT }>;
 
-/** On the books an entry has its number, and an edited one its own content (CHECK of the tables). */
+/**
+ * On the books an entry has its number; an edited one has its own content, a closed one who closed it
+ * and when (CHECK of the tables).
+ */
 const requirePart = <T>(value: T | null): T => {
   if (value === null) {
-    throw new Error('An entry of the MISA version is missing its number or a part of its content');
+    throw new Error('An entry of the MISA version is missing a part it always has');
   }
   return value;
 };
@@ -36,6 +46,15 @@ export const readMisaEntryDay = ({
     misaVersion?.isEdited === true ? requirePart(misaVersion.postingDate) : postingDate,
   ),
 });
+
+/** Who closed the entry, and when. One closed before its original changed is open again. */
+export const readMisaClosing = (row: TMisaClosingRow): { byId: string; at: Date } | null => {
+  const { misaVersion } = row;
+  if (misaVersion === null || !readMisaMarks(row, misaVersion).isClosed) {
+    return null;
+  }
+  return { byId: requirePart(misaVersion.closedById), at: requirePart(misaVersion.closedAt) };
+};
 
 export const toMisaOpenEntry = (row: TMisaClosingRow): IMisaOpenEntry => {
   const { misaVersion } = row;

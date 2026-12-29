@@ -5,14 +5,16 @@ import { AppException } from '../../common/exceptions/app.exception';
 import { PermissionsService } from '../access-control/permissions.service';
 import { AuditLogService, ILastChange } from '../audit-log/audit-log.service';
 import { describeChangeActor } from '../audit-log/change-actor';
+import { IMisaClosable } from './misa-closing.rules';
 import { TMisaStandingRow } from './misa-version-content';
 import { readMisaStep } from './misa-version-log';
 import { misaVersionErrors } from './misa-version.errors';
 import {
+  compareRead,
   composeMisaActions,
+  ISeenContents,
   isInMisaVersion,
   isMisaChoiceMade,
-  originalChangesOf,
   readMisaMarks,
 } from './misa-version.rules';
 
@@ -25,25 +27,6 @@ export interface IMisaAsk {
   actorId: string;
 }
 
-/** An entry of the list "Chốt version MISA", as it is now and as the list had it. */
-export interface IMisaClosable {
-  row: TMisaStandingRow;
-  entryNumber: string;
-  read: IMisaEntryRead;
-  isLeftOpen: boolean;
-}
-
-/** Which of the two contents of an entry is still the one that was read. */
-interface ISeen {
-  isOriginalSame: boolean;
-  isVersionSame: boolean;
-}
-
-const compareRead = (row: TMisaStandingRow, read: IMisaEntryRead): ISeen => ({
-  isOriginalSame: read.originalChanges === originalChangesOf(row),
-  isVersionSame: read.version === (row.misaVersion?.version ?? 0),
-});
-
 /** Tells a write to the MISA version that its page is behind, and who got there first. */
 @Injectable()
 export class MisaVersionChangesService {
@@ -52,13 +35,17 @@ export class MisaVersionChangesService {
     private readonly permissions: PermissionsService,
   ) {}
 
-  /** The entry is as the page read it, and what is asked for is on that page: else a refusal. */
+  /**
+   * The entry is as the page read it, and what is asked for is on that page: else a refusal. `true`
+   * for a choice of UC 4.20 sent again by whoever made it, as when its answer was lost: it is done,
+   * and nothing is written twice (FIN-01 mục 6 dòng 7).
+   */
   async assertCurrent(
     tx: TTx,
     entry: TMisaStandingRow,
     entryNumber: string,
     ask: IMisaAsk,
-  ): Promise<void> {
+  ): Promise<boolean> {
     const { misaVersion: row, status } = entry;
     const isEdit = ask.action === EMisaEntryAction.Edit;
     const isPresent = isInMisaVersion(entry, row);
@@ -67,13 +54,13 @@ export class MisaVersionChangesService {
       throw misaVersionErrors.notFound(entryNumber);
     }
     const marks = readMisaMarks(entry, row);
-    const seen = compareRead(entry, ask.read);
+    const seen = compareRead(entry, row, ask.read);
     if (seen.isOriginalSame && seen.isVersionSame) {
       const offered = isPresent
         ? composeMisaActions({ marks, status, canWrite: true, isPayHidden: false })
         : [];
       if (offered.includes(ask.action)) {
-        return;
+        return false;
       }
       throw isEdit ? misaVersionErrors.needsReview(entryNumber) : misaVersionErrors.handled();
     }
@@ -81,7 +68,12 @@ export class MisaVersionChangesService {
     // `null` when the original is what changed last.
     const step =
       change?.objectType === EAuditObjectType.MisaVersionEntry ? readMisaStep(change.after) : null;
-    if (change?.actorId !== ask.actorId && isMisaChoiceMade(ask.action, marks, step)) {
+    const isOwn = change?.actorId === ask.actorId;
+    const isNext = seen.isOriginalSame && row?.version === ask.read.version + 1;
+    if (isOwn && isNext && !isEdit && step === ask.action) {
+      return true;
+    }
+    if (!isOwn && isMisaChoiceMade(ask.action, marks, step)) {
       throw misaVersionErrors.handled();
     }
     throw await this.composeChanged(tx, { row: entry, entryNumber }, change, ask.actorId);
@@ -93,23 +85,24 @@ export class MisaVersionChangesService {
    */
   async assertClosable(tx: TTx, entries: readonly IMisaClosable[], actorId: string): Promise<void> {
     const behind = entries.find(({ row, read }) => {
-      const { isOriginalSame, isVersionSame } = compareRead(row, read);
+      const { isOriginalSame, isVersionSame } = compareRead(row, row.misaVersion, read);
       return !isOriginalSame || !isVersionSame;
     });
     if (behind !== undefined) {
-      const seen = compareRead(behind.row, behind.read);
+      const seen = compareRead(behind.row, behind.row.misaVersion, behind.read);
       const change = await this.findUnseenChange(tx, behind.row, seen);
       throw await this.composeChanged(tx, behind, change, actorId);
     }
-    entries.forEach(({ row, entryNumber, isLeftOpen }) => {
-      const { isClosed, isOriginalChanged } = readMisaMarks(row, row.misaVersion);
+    entries.forEach(({ row, entryNumber, isLeftOpen, closing }) => {
       if (!isInMisaVersion(row, row.misaVersion)) {
         throw misaVersionErrors.notFound(entryNumber);
       }
-      if (isClosed) {
-        throw misaVersionErrors.handled();
+      if (closing !== null) {
+        throw closing.byId === actorId
+          ? misaVersionErrors.changedByYou(entryNumber, closing.at)
+          : misaVersionErrors.handled();
       }
-      if (isOriginalChanged && !isLeftOpen) {
+      if (readMisaMarks(row, row.misaVersion).isOriginalChanged && !isLeftOpen) {
         throw misaVersionErrors.needsReview(entryNumber);
       }
     });
@@ -135,7 +128,7 @@ export class MisaVersionChangesService {
   private async findUnseenChange(
     tx: TTx,
     { id: objectId, companyId }: TMisaStandingRow,
-    seen: ISeen,
+    seen: ISeenContents,
   ): Promise<ILastChange | null> {
     const ofVersion = seen.isVersionSame
       ? null

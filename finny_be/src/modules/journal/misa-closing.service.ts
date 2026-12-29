@@ -16,8 +16,14 @@ import { IJournalRequest, JournalAccessService } from './journal-access.service'
 import { journalEntryErrors } from './journal-entry.errors';
 import { readLedgerSnapshot } from './ledger-snapshot';
 import { LEDGER_BATCH_TIMEOUT_MS, LedgerWriteService } from './ledger-write.service';
-import { MISA_CLOSING_SELECT, readMisaEntryDay, toMisaOpenEntry } from './misa-closing.view';
-import { IMisaClosable, MisaVersionChangesService } from './misa-version-changes.service';
+import { IMisaClosable, isClosingRepeated } from './misa-closing.rules';
+import {
+  MISA_CLOSING_SELECT,
+  readMisaClosing,
+  readMisaEntryDay,
+  toMisaOpenEntry,
+} from './misa-closing.view';
+import { MisaVersionChangesService } from './misa-version-changes.service';
 import { misaVersionErrors } from './misa-version.errors';
 import { findMisaPeriodIds, ORIGINAL_CHANGES } from './misa-version.sql';
 import { inOrderOf } from './unique-ids';
@@ -68,7 +74,10 @@ export class MisaClosingService {
     });
   }
 
-  /** Bước 4: all of the list, or none of it when one entry is not as the list had it. */
+  /**
+   * Bước 4: all of the list, or none of it when one entry is not as the list had it. Sent again by
+   * the same person, it answers as the first time and writes nothing.
+   */
   async close(
     request: IJournalRequest,
     { periodId, entries }: ICloseMisaPeriodInput,
@@ -82,15 +91,22 @@ export class MisaClosingService {
     const options = { audit, holdBooks: false, timeoutMs: LEDGER_BATCH_TIMEOUT_MS };
     return this.ledger.run(companyId, options, async (tx) => {
       const held = await this.holdEntries(tx, companyId, entries);
-      await this.changes.assertClosable(tx, held, user.id);
+      const isRepeated = isClosingRepeated(held, user.id);
+      if (!isRepeated) {
+        await this.changes.assertClosable(tx, held, user.id);
+      }
       await this.assertInPeriod(tx, companyId, periodId, held);
       const closed = held.filter(({ isLeftOpen }) => !isLeftOpen);
       const leftOpen = held.filter(({ isLeftOpen }) => isLeftOpen);
+      const result = { periodId, closedCount: closed.length, leftOpenCount: leftOpen.length };
+      if (isRepeated) {
+        return { result, auditEntries: [] };
+      }
       const mark: IWriteMark = { companyId, actorId: user.id, at: new Date() };
       await this.writeClosed(tx, idsOf(closed), mark);
       await this.writeLeftOpen(tx, idsOf(leftOpen), mark);
       return {
-        result: { periodId, closedCount: closed.length, leftOpenCount: leftOpen.length },
+        result,
         auditEntries: [
           {
             action: EAuditAction.Update,
@@ -139,9 +155,13 @@ export class MisaClosingService {
     });
     const held = rows.flatMap((row) => {
       const entry = asked.get(row.id);
-      return entry === undefined
-        ? []
-        : [{ row, ...readMisaEntryDay(row), read: entry, isLeftOpen: entry.isLeftOpen }];
+      if (entry === undefined) {
+        return [];
+      }
+      const closing = readMisaClosing(row);
+      return [
+        { row, ...readMisaEntryDay(row), read: entry, isLeftOpen: entry.isLeftOpen, closing },
+      ];
     });
     if (held.length !== entries.length) {
       throw journalEntryErrors.rejected('entries: one is unknown, a draft, or there twice');
