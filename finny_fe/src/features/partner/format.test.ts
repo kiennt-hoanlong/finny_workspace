@@ -169,6 +169,8 @@ const UNTOUCHED_INDIVIDUAL_INPUT: TPartnerFormInput = {
   contactName: null,
   receivableCreditDays: null,
   payableCreditDays: 30,
+  groupIds: ['pg-vt'],
+  note: null,
 };
 
 describe('formatPartnerRoles', () => {
@@ -623,6 +625,13 @@ describe('toPartnerFormValues', () => {
     });
   });
 
+  it('holds the groups of the partner with their names, and its note', () => {
+    expect(toPartnerFormValues({ ...partnerFixture, note: 'Chỉ nhận chuyển khoản' })).toMatchObject(
+      { groups: partnerFixture.groups, note: 'Chỉ nhận chuyển khoản' },
+    );
+    expect(toPartnerFormValues(individualPartnerFixture)).toMatchObject({ groups: [], note: '' });
+  });
+
   it('ticks "Công ty trong nhóm" with the company the partner stands for', () => {
     expect(
       toPartnerFormValues({ ...partnerFixture, internalCompany: internalCompanyFixture }),
@@ -652,8 +661,34 @@ describe('toUpdatePartnerInput', () => {
       contactName: null,
       receivableCreditDays: null,
       payableCreditDays: 30,
+      groupIds: ['pg-vt'],
+      note: null,
       expectedUpdatedAt: individualPartnerFixture.updatedAt,
     });
+  });
+
+  it('leaves out a text whose line breaks the box could not show, until it is changed', () => {
+    const imported = {
+      ...individualPartnerFixture,
+      name: 'Nguyễn Văn An',
+      address: '12 Láng Hạ\r\nĐống Đa\n\n Hà Nội',
+      note: 'Chỉ nhận\nchuyển khoản',
+    };
+    const { address, note } = toPartnerFormValues(imported);
+    expect({ address, note }).toEqual({
+      address: '12 Láng Hạ Đống Đa Hà Nội',
+      note: 'Chỉ nhận chuyển khoản',
+    });
+
+    const untouched = { ...UNTOUCHED_INDIVIDUAL_INPUT, address, note };
+    expect(toUpdatePartnerInput(untouched, imported)).toMatchObject({
+      name: 'Nguyễn Văn An',
+      address: undefined,
+      note: undefined,
+    });
+    expect(
+      toUpdatePartnerInput({ ...untouched, address: null, note: `${note}.` }, imported),
+    ).toMatchObject({ address: null, note: 'Chỉ nhận chuyển khoản.' });
   });
 
   it('names the version of the partner the form was filled from (expectedUpdatedAt)', () => {

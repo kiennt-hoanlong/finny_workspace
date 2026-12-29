@@ -41,6 +41,16 @@ describe('NumberInput', () => {
     ]);
   });
 
+  it('shows only the decimals typed once fewer may show', async () => {
+    render(<NumberInput aria-label="Số tiền" fractionDigits={2} minFractionDigits={0} />);
+    await userEvent.type(getAmount(), '1250');
+    await userEvent.tab();
+    expect(getAmount()).toHaveValue('1.250');
+    await userEvent.type(getAmount(), ',5');
+    await userEvent.tab();
+    expect(getAmount()).toHaveValue('1.250,5');
+  });
+
   it('reports an empty field as null', async () => {
     const onValueChange = vi.fn();
     render(<NumberInput aria-label="Số tiền" defaultValue={5} onValueChange={onValueChange} />);

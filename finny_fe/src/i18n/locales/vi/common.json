@@ -72,6 +72,7 @@
     "CASH_SOURCE": "Nguồn tiền {{name}}",
     "ACCOUNTING_REGULATION": "Quy chế {{name}}",
     "PARTNER": "Đối tác {{name}}",
+    "PARTNER_ALIAS": "Tên gọi khác {{name}}",
     "PARTNER_BANK_ACCOUNT": "Tài khoản {{name}}, số cuối {{detail}}",
     "PARTNER_COMPANY_SETTING": "Thiết lập của {{name}} tại {{detail}}",
     "PARTNER_GROUP": "Nhóm đối tác {{name}}"
@@ -265,6 +266,7 @@
     "count": "{{count}} mốc, mới nhất ở trên",
     "empty": "Chưa có thay đổi nào",
     "emptyInRange": "Không có thay đổi nào trong khoảng ngày đã chọn",
+    "valuesHidden": "Bạn không có quyền xem số liệu của phân hệ này. Hãy nhờ người có quyền Xem ở phân hệ đó xem giúp",
     "invalidDay": "{{field}} không hợp lệ. Hãy nhập ngày dạng dd/mm/yyyy",
     "daysOrder": "Ngày bắt đầu phải trước hoặc bằng ngày kết thúc. Hãy chọn lại",
     "column": {

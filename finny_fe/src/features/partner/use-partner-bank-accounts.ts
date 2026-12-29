@@ -43,17 +43,19 @@ const useRefreshBankAccounts = () => {
 
 /**
  * A write to one account of a partner. `onDone` comes last, even once the page was left
- * (`useUpdatePartnerMutation`). What a failed one reads again is not waited for: the refusal is told
- * at once.
+ * (`useUpdatePartnerMutation`). It does not wait for the history of the partner. What a failed one
+ * reads again is not waited for either: the refusal is told at once.
  */
 const useBankAccountWrite = <TVariables extends { partnerId: string }, TWritten>(
   mutationFn: (variables: TVariables) => Promise<TWritten>,
   onDone: (written: TWritten, sent: TVariables) => void,
 ) => {
+  const queryClient = useQueryClient();
   const refresh = useRefreshBankAccounts();
   return useMutation({
     mutationFn,
     onSuccess: async (written, sent) => {
+      void queryClient.invalidateQueries({ queryKey: partnerKeys.histories(sent.partnerId) });
       await refresh(null, sent);
       onDone(written, sent);
     },

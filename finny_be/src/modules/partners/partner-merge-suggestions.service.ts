@@ -3,6 +3,7 @@ import {
   ECompanyStatus,
   EAuditAction,
   EAuditObjectType,
+  EPartnerAliasSource,
   EPartnerCodeChangeStatus,
   EPartnerMergeSuggestionOrigin,
   EPartnerMergeSuggestionStatus,
@@ -314,7 +315,12 @@ export class PartnerMergeSuggestionsService {
         data: plan.bankAccounts.map((account) => ({ ...account, partnerId: keptId })),
       });
       await tx.partnerAlias.createMany({
-        data: plan.aliases.map((alias) => ({ ...alias, partnerId: keptId, createdById: actor.id })),
+        data: plan.aliases.map((alias) => ({
+          ...alias,
+          partnerId: keptId,
+          source: EPartnerAliasSource.Merged,
+          createdById: actor.id,
+        })),
         skipDuplicates: true,
       });
       // QT-13.3 a, b: the settings of the companies that set none for the partner kept.

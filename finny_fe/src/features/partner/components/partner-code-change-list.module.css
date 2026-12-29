@@ -1,0 +1,68 @@
+/* Card "Yêu cầu đổi mã" of design 4.3 (Figma 739:82822): the status takes what the other columns
+   leave. */
+.grid {
+  composes: grid from './partner-card-rows.module.css';
+}
+
+/* The whole row opens the request. */
+.row {
+  cursor: pointer;
+}
+
+/* The request the address points at, as an old code of the partner does. */
+.row.pointed > td,
+.item.pointed {
+  background: var(--mindra-selection);
+}
+
+.oldCode {
+  width: 8.75rem;
+}
+
+.newCode,
+.submitter {
+  width: 7.5rem;
+}
+
+.submittedAt {
+  width: 9.375rem;
+}
+
+/* A desktop has room for a whole name. */
+@media (width >= 80rem) {
+  .submitter {
+    width: 12.5rem;
+  }
+}
+
+/* Phone (not drawn): an item per request, the two codes over its status, who sent it and when. */
+.list {
+  composes: list from './partner-card-rows.module.css';
+}
+
+.item {
+  composes: item from './partner-card-rows.module.css';
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: var(--mindra-space-0-5);
+  padding: var(--mindra-space-3) var(--mindra-space-4);
+}
+
+.title {
+  color: var(--mindra-foreground);
+  overflow-wrap: anywhere;
+  text-decoration: none;
+}
+
+/* The whole item opens the request, as the row does in the grid. */
+.title::after {
+  position: absolute;
+  inset: 0;
+  content: '';
+}
+
+.details {
+  margin: 0;
+  color: var(--mindra-muted-foreground);
+}

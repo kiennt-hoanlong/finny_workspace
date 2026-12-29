@@ -3,6 +3,7 @@ import {
   EPartnerImportRowReason,
   EPartnerKind,
   IPartnerImportRowReasonDetail,
+  PARTNER_EMAIL_MAX_LENGTH,
   PARTNER_GROUPS_MAX,
   PARTNER_NAME_MAX_LENGTH,
   TPartnerImportCells,
@@ -137,6 +138,11 @@ describe('import row rules (UC 4.6 step 4a)', () => {
       fault(InvalidValue, EPartnerImportColumn.Email),
     ],
     [
+      'an email too long',
+      { [EPartnerImportColumn.Email]: `${'k'.repeat(PARTNER_EMAIL_MAX_LENGTH)}@congty.vn` },
+      fault(TooLong, EPartnerImportColumn.Email),
+    ],
+    [
       'credit days over 999',
       { [EPartnerImportColumn.ReceivableCreditDays]: '1000' },
       fault(InvalidValue, EPartnerImportColumn.ReceivableCreditDays),
@@ -148,6 +154,14 @@ describe('import row rules (UC 4.6 step 4a)', () => {
     ],
   ])('turns away %s', (_case, change, reason) => {
     expect(reasonOf(row(change))).toEqual(reason);
+  });
+
+  it('takes an email as long as the form does (table 4.2, field 12)', () => {
+    const email = `${'k'.repeat(PARTNER_EMAIL_MAX_LENGTH - '@congty.vn'.length)}@congty.vn`;
+
+    expect(
+      checkImportRow(row({ [EPartnerImportColumn.Email]: email }), catalogues).entry?.email,
+    ).toBe(email);
   });
 
   it('wants the customer or supplier role, in no column', () => {

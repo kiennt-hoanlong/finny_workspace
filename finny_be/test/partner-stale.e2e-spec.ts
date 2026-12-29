@@ -309,7 +309,7 @@ describe('FIN-03 mục 6: a partner, a bank account or a setting someone changed
       }
     });
 
-    it('names who deleted it to whoever still writes to it (MSG-CHUNG-10)', async () => {
+    it('names who deleted it to whoever still writes to it, or shows its numbers (MSG-CHUNG-10)', async () => {
       const read = await readPartner();
       expect((await app.api.delete(path(), as(other))).status).toBe(204);
 
@@ -325,6 +325,7 @@ describe('FIN-03 mục 6: a partner, a bank account or a setting someone changed
           ...as(caller),
           body: { payableCreditDays: 45 },
         }),
+        await app.api.post(`${path()}/reveal`, as(caller)),
       ];
 
       const removedAt = await lastLoggedAt(Partner, EAuditAction.Delete);
@@ -553,8 +554,8 @@ describe('FIN-03 mục 6: a partner, a bank account or a setting someone changed
     });
 
     it('answers the same save sent again as saved, and writes it once', async () => {
-      // "1000.50" is kept as 1000.5: the same limit.
-      const save = { creditLimit: '1000.50', expectedUpdatedAt: null };
+      // "0001000" is kept as 1000: the same limit.
+      const save = { creditLimit: '0001000', expectedUpdatedAt: null };
 
       const replies = [await put(save), await put(save)];
 

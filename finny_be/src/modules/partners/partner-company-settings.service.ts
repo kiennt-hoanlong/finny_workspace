@@ -10,8 +10,6 @@ import {
   IPartnerAppliedSetting,
   IPartnerCompanySetting,
   IPartnerCompanySettingValues,
-  PARTNER_DEFAULT_PAYABLE_ACCOUNT,
-  PARTNER_DEFAULT_RECEIVABLE_ACCOUNT,
 } from '@finny/shared';
 import { HttpStatus, Injectable, NotFoundException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
@@ -22,6 +20,7 @@ import { PrismaService } from '../../database/prisma.service';
 import { PermissionsService } from '../access-control/permissions.service';
 import { UpdatePartnerCompanySettingDto } from './dto/update-partner-company-setting.dto';
 import { PartnerAccessService } from './partner-access.service';
+import { toAppliedAccountCodes } from './partner-account.rules';
 import {
   diffAuditValues,
   PARTNER_COMPANY_SETTING_AUDIT_SELECT,
@@ -68,8 +67,7 @@ export const toAppliedSetting = (
   saved: IPartnerCompanySettingValues | null,
   partner: TCreditDays,
 ): IPartnerAppliedSetting => ({
-  receivableAccountCode: saved?.receivableAccountCode ?? PARTNER_DEFAULT_RECEIVABLE_ACCOUNT,
-  payableAccountCode: saved?.payableAccountCode ?? PARTNER_DEFAULT_PAYABLE_ACCOUNT,
+  ...toAppliedAccountCodes(saved),
   creditLimit: saved?.creditLimit ?? null,
   ...toAppliedCreditDays(saved, partner),
 });
@@ -86,8 +84,8 @@ export class PartnerCompanySettingsService {
   ) {}
 
   /**
-   * A row per company where the caller may see the directory (QT-19 b, h): the active companies,
-   * and an inactive one that saved something, in the order of the codes.
+   * A row per company where the caller may see the directory (QT-19 b, h), in the order of the
+   * codes. A company that stopped keeps its row, to be read only (UC 4.7 step 1).
    */
   async findAll(partnerId: string, user: IAuthUser): Promise<IPartnerCompanySetting[]> {
     const partner = await this.prisma.partner.findUnique({
@@ -98,12 +96,6 @@ export class PartnerCompanySettingsService {
       throw new NotFoundException('Partner not found');
     }
     const companies = await this.prisma.company.findMany({
-      where: {
-        OR: [
-          { status: ECompanyStatus.Active },
-          { id: { in: partner.companySettings.map(({ companyId }) => companyId) } },
-        ],
-      },
       select: COMPANY_SELECT,
       orderBy: { code: 'asc' },
     });
@@ -118,16 +110,18 @@ export class PartnerCompanySettingsService {
       }
       const row = partner.companySettings.find(({ companyId }) => companyId === company.id);
       const saved = row ? toSavedValues(row) : null;
+      const isCompanyActive = status === ECompanyStatus.Active;
       return [
         {
           company,
+          isCompanyActive,
           saved,
           updatedAt: row ? row.updatedAt.toISOString() : null,
           applied: toAppliedSetting(saved, partner),
           canUpdate:
             hasPermission(cells, EAuditModule.Fin03, EPermissionAction.Update) &&
             !isAdministrator &&
-            status === ECompanyStatus.Active &&
+            isCompanyActive &&
             partner.status !== EPartnerStatus.Merged,
         },
       ];
@@ -149,7 +143,7 @@ export class PartnerCompanySettingsService {
     const values = {
       receivableAccountCode: dto.receivableAccountCode ?? null,
       payableAccountCode: dto.payableAccountCode ?? null,
-      // As the database gives it back: "1000.50" is the limit saved as 1000.5.
+      // As the database gives it back: "0001000" is the limit saved as 1000.
       creditLimit: dto.creditLimit ? new Prisma.Decimal(dto.creditLimit).toString() : null,
       receivableCreditDays: dto.receivableCreditDays ?? null,
       payableCreditDays: dto.payableCreditDays ?? null,
@@ -187,6 +181,7 @@ export class PartnerCompanySettingsService {
         const saved = row && toSavedValues(row);
         return {
           company,
+          isCompanyActive: true,
           saved,
           updatedAt: row && row.updatedAt.toISOString(),
           applied: toAppliedSetting(saved, partner),

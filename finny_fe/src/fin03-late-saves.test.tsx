@@ -8,6 +8,7 @@ import {
   fillNewPartner,
   FIN03_LEADS_AWAY,
   fin03Cells,
+  partnerAliasFixtures,
   partnerCodeChangeFixture,
   partnerDuplicateSuggestionFixtures,
   partnerFixture,
@@ -301,6 +302,23 @@ const SAVES: ILateSave[] = [
       await agree('Xóa tài khoản Vietcombank, số cuối 7890?', 'Xóa');
     },
     said: 'Đã xóa tài khoản Vietcombank, số cuối 7890',
+  },
+  {
+    name: 'Xóa tên gọi khác',
+    files: ['partner/components/remove-partner-alias-dialog.tsx'],
+    route: PARTNER,
+    permissions: fin03Cells(EPermissionAction.Update),
+    serve: () =>
+      server.use(
+        http.get('*/api/backend/partners/:id/aliases', () =>
+          HttpResponse.json(partnerAliasFixtures),
+        ),
+      ),
+    send: async () => {
+      await press('Xóa tên gọi khác Cty Thiết bị An Phú');
+      await agree('Xóa tên gọi khác Cty Thiết bị An Phú?', 'Xóa');
+    },
+    said: 'Đã xóa tên gọi khác Cty Thiết bị An Phú',
   },
   {
     name: 'Sửa thiết lập theo pháp nhân',

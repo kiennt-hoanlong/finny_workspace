@@ -1,0 +1,95 @@
+/* Card "Lịch sử thay đổi" of design 4.3 (Figma 736:305866): what changed takes what the other
+   columns leave. */
+.grid {
+  composes: grid from './partner-card-rows.module.css';
+}
+
+.grid tbody tr {
+  cursor: pointer;
+}
+
+/* The time as plain text: the whole row opens the change, the button is for the keyboard. */
+.pick {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+  text-align: left;
+  cursor: pointer;
+}
+
+.pick:focus-visible {
+  outline: 3px solid color-mix(in oklch, var(--mindra-ring) 50%, transparent);
+  outline-offset: 1px;
+}
+
+/* A change of many fields keeps to three lines: its table has them all. */
+.changes {
+  display: -webkit-box;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+}
+
+/* Tablet (Figma 736:306370): 150px and 90px, who acted between them. */
+.at {
+  width: 9.375rem;
+}
+
+.actor {
+  width: 8.125rem;
+}
+
+.act {
+  width: 5.625rem;
+}
+
+/* Desktop: 170px, 160px, 110px. */
+@media (width >= 80rem) {
+  .at {
+    width: 10.625rem;
+  }
+
+  .actor {
+    width: 10rem;
+  }
+
+  .act {
+    width: 6.875rem;
+  }
+}
+
+/* Phone (Figma 736:306760): an item per change, what changed over when, who and how. */
+.list {
+  composes: list from './partner-card-rows.module.css';
+}
+
+.item {
+  composes: item from './partner-card-rows.module.css';
+}
+
+.itemButton {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mindra-space-0-5);
+  width: 100%;
+  padding: var(--mindra-space-3) var(--mindra-space-4);
+  border: 0;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.itemButton:focus-visible {
+  outline: 3px solid color-mix(in oklch, var(--mindra-ring) 50%, transparent);
+  outline-offset: -3px;
+}
+
+.details {
+  color: var(--mindra-muted-foreground);
+  overflow-wrap: anywhere;
+}

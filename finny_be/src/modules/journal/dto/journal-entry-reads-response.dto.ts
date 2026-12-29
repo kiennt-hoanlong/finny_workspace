@@ -166,6 +166,9 @@ export class PartnerTermsResponseDto implements IPartnerTerms {
 
   @ApiProperty({ type: Number, nullable: true, example: 45 })
   payableCreditDays!: number | null;
+
+  @ApiProperty({ type: String, nullable: true, format: 'uuid' })
+  defaultAccountId!: string | null;
 }
 
 export class DuplicateJournalFileResponseDto {

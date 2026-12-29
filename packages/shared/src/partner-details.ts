@@ -1,0 +1,62 @@
+/**
+ * What the page of a partner shows besides the partner itself (FIN-03 UC 4.3 step 1): its aliases,
+ * where it and its old codes come from, and the requests to change its code. Each is read by itself.
+ */
+import type { EPartnerCodeChangeStatus, ICodedRef } from './partner';
+import type { IUserRef } from './user';
+
+/** "Nguồn sinh" (step 5): how the partner came by an alias. */
+export const EPartnerAliasSource = {
+  /** "Dùng đối tác này": the name someone typed before choosing the partner. */
+  Used: 'USED',
+  /** "Gộp": a name of a partner merged into it (QT-14 d). */
+  Merged: 'MERGED',
+  /** "Đổi tên": the name it had before (QT-26 c). */
+  Renamed: 'RENAMED',
+} as const;
+
+export type EPartnerAliasSource = (typeof EPartnerAliasSource)[keyof typeof EPartnerAliasSource];
+
+/** A row of "Tên gọi khác", newest first. Only an alias of source `USED` is taken off by hand. */
+export interface IPartnerAlias {
+  id: string;
+  name: string;
+  source: EPartnerAliasSource;
+  createdBy: IUserRef;
+  createdAt: string;
+}
+
+/** The import that added the partner: "Nhập Excel (DanhBaDoiTac-MISA.xlsx, 05/01/2027)". */
+export interface IPartnerImportOrigin {
+  id: string;
+  /** The file, or the outside system of a sync run. */
+  name: string;
+  createdAt: string;
+}
+
+/** A code the partner is still found by. One of the two says where it comes from. */
+export interface IPartnerOldCode {
+  code: string;
+  /** The approved request that replaced it (QT-25 b), a row of "Yêu cầu đổi mã". */
+  codeChangeId: string | null;
+  /** The partner merged into this one, which keeps it (QT-14 a). */
+  mergedPartner: ICodedRef | null;
+}
+
+/** "Nguồn tạo" and "Mã cũ" of "Thông tin chung". */
+export interface IPartnerProvenance {
+  /** `null` unless an import added the partner. */
+  importedFrom: IPartnerImportOrigin | null;
+  /** Those of its code changes, newest first, then those of the partners merged into it. */
+  oldCodes: IPartnerOldCode[];
+}
+
+/** A row of "Yêu cầu đổi mã", newest first. Its request is read by `id` (UC 4.10). */
+export interface IPartnerCodeChangeSummary {
+  id: string;
+  oldCode: string;
+  newCode: string;
+  submittedBy: IUserRef;
+  submittedAt: string;
+  status: EPartnerCodeChangeStatus;
+}

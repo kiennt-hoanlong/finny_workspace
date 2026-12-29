@@ -6,7 +6,10 @@ import {
   PARTNER_CODE_MAX_LENGTH,
   PARTNER_CONTACT_NAME_MAX_LENGTH,
   PARTNER_CREDIT_DAYS_MAX,
+  PARTNER_EMAIL_MAX_LENGTH,
+  PARTNER_GROUPS_MAX,
   PARTNER_NAME_MAX_LENGTH,
+  PARTNER_NOTE_MAX_LENGTH,
   PARTNER_PHONE_MAX_LENGTH,
   PARTNER_SHORT_NAME_MAX_LENGTH,
 } from '@finny/shared';
@@ -20,23 +23,27 @@ import { PartnerCodeField } from './partner-code-field';
 import { PartnerCreditDaysField } from './partner-credit-days-field';
 import { PartnerFlagFields } from './partner-flag-fields';
 import styles from './partner-form.module.css';
+import { PartnerGroupsField } from './partner-groups-field';
 import { PartnerInternalCompanyField } from './partner-internal-company-field';
 import { PartnerTaxFields } from './partner-tax-fields';
 import { PartnerTextField } from './partner-text-field';
 
 import type { TPartnerFormApi } from '../use-partner-form';
+import type { IPartnerNumberReveal } from '../use-partner-number-reveal';
 
 interface IPartnerFormFieldsProps {
   form: TPartnerFormApi;
   /** The code of a saved partner changes only through an approved code change (design 4.10). */
   isCodeLocked: boolean;
+  /** "Hiện" of the saved partner the form was filled from (QT-34 c). */
+  reveal?: IPartnerNumberReveal;
 }
 
 /**
  * Fields of design 4.2, in the order of the design: the grid places them, so a field added
  * later takes its place without moving the others by hand.
  */
-export const PartnerFormFields = ({ form, isCodeLocked }: IPartnerFormFieldsProps) => {
+export const PartnerFormFields = ({ form, isCodeLocked, reveal }: IPartnerFormFieldsProps) => {
   const { t } = useTranslation('partner');
   const id = useId();
   const { control, register } = form;
@@ -91,6 +98,7 @@ export const PartnerFormFields = ({ form, isCodeLocked }: IPartnerFormFieldsProp
         form={form}
         id={id}
         identityNo={getFieldState('identityNo')}
+        reveal={reveal}
         taxCode={getFieldState('taxCode')}
         taxCodeHint={t('form.taxCodeHint')}
       />
@@ -117,6 +125,7 @@ export const PartnerFormFields = ({ form, isCodeLocked }: IPartnerFormFieldsProp
         id={`${id}-email`}
         inputMode="email"
         label={t('field.email')}
+        maxLength={PARTNER_EMAIL_MAX_LENGTH}
         placeholder={t('form.emailPlaceholder')}
         type="email"
         {...getFieldState('email')}
@@ -147,6 +156,21 @@ export const PartnerFormFields = ({ form, isCodeLocked }: IPartnerFormFieldsProp
         id={`${id}-credit-days`}
         payable={getFieldState('payableCreditDays', PARTNER_CREDIT_DAYS_MAX)}
         receivable={getFieldState('receivableCreditDays', PARTNER_CREDIT_DAYS_MAX)}
+      />
+      <PartnerGroupsField
+        form={form}
+        id={`${id}-groups`}
+        {...getFieldState('groups', PARTNER_GROUPS_MAX)}
+      />
+      <PartnerTextField
+        autoComplete="off"
+        fieldClassName={styles.wide}
+        id={`${id}-note`}
+        label={t('field.note')}
+        maxLength={PARTNER_NOTE_MAX_LENGTH}
+        placeholder={t('form.notePlaceholder')}
+        {...getFieldState('note')}
+        {...register('note')}
       />
     </div>
   );

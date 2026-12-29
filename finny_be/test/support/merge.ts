@@ -8,11 +8,13 @@ import { createPartnerMergeSuggestionResultSchema } from './schemas';
 /**
  * Merges `merged` into `kept` as UC 4.9 does: a suggestion, confirmed by an accountant of a
  * company made for the purpose. For the suites about what a merge leaves behind.
+ * `verificationNote`: needed when the two have different tax codes or ID numbers.
  */
 export const mergeThroughSuggestion = async (
   app: ITestApp,
   kept: Pick<IPartner, 'id' | 'code'>,
   merged: Pick<IPartner, 'id' | 'code'>,
+  verificationNote?: string,
 ): Promise<void> => {
   await allowPartnerDirectory(app);
   const { accessToken: token, companyId } = await registerAt(app, await createCompany(app), [
@@ -27,7 +29,7 @@ export const mergeThroughSuggestion = async (
   const reply = await app.api.post(`/partner-merge-suggestions/${suggestion.id}/confirm`, {
     token,
     companyId,
-    body: { keepPartnerId: kept.id, typedCode: merged.code },
+    body: { keepPartnerId: kept.id, typedCode: merged.code, verificationNote },
   });
   if (reply.status !== 200) {
     throw new Error(`confirm answered ${reply.status}: ${JSON.stringify(reply.body)}`);

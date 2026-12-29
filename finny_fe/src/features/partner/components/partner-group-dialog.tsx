@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next';
 
 import { LeaveFormQuestion, ReadFailure } from '@/features/approval';
 import { useReadFailureText } from '@/features/list-filter';
-import { useFocusAfterSend, useHoldEscape, useIsMounted } from '@/lib';
+import { getReadError, useFocusAfterSend, useHoldEscape, useIsMounted } from '@/lib';
 import {
   Button,
   cn,
@@ -50,16 +50,16 @@ const PartnerGroupList = ({ groupRow, onDelete }: IPartnerGroupListProps) => {
   const { t } = useTranslation('partner');
   const getFailureText = useReadFailureText();
   const groups = usePartnerGroupsQuery();
+  const error = getReadError(groups);
 
   const handleRetry = (): void => {
     void groups.refetch();
   };
 
-  if (groups.isPending) return <Skeleton aria-busy="true" className={styles.skeleton} />;
-  const notice = groups.isError ? (
-    <ReadFailure describeError={getFailureText} error={groups.error} onRetry={handleRetry} />
+  const notice = error ? (
+    <ReadFailure describeError={getFailureText} error={error} onRetry={handleRetry} />
   ) : null;
-  if (groups.isLoadingError) return notice;
+  if (!groups.data) return notice ?? <Skeleton aria-busy="true" className={styles.skeleton} />;
   return (
     <>
       {notice}

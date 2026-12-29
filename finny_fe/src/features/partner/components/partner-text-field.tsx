@@ -4,7 +4,7 @@ import { cn, Field, FieldError, FieldLabel, formatVnNumber, Input, LimitedInput 
 
 import styles from './partner-form.module.css';
 
-import type { ComponentProps } from 'react';
+import type { ComponentProps, ReactNode } from 'react';
 
 type TPartnerTextFieldProps = Omit<ComponentProps<typeof Input>, 'id'> & {
   /** Id of the text box; the ids of its hint and of its error start with it. */
@@ -18,6 +18,8 @@ type TPartnerTextFieldProps = Omit<ComponentProps<typeof Input>, 'id'> & {
   isInvalid?: boolean;
   /** Class of the field as a whole, e.g. its place in the grid. */
   fieldClassName?: string;
+  /** Put on the right of a box that has a `maxLength`, e.g. "Hiện" of a masked number. */
+  suffix?: ReactNode;
 };
 
 /**
@@ -32,6 +34,7 @@ export const PartnerTextField = ({
   error,
   isInvalid = Boolean(error),
   fieldClassName,
+  suffix,
   maxLength,
   'aria-describedby': describedBy,
   ...inputProps
@@ -58,6 +61,7 @@ export const PartnerTextField = ({
         <LimitedInput
           cutNote={t('input.cut', { field: label, max: formatVnNumber(maxLength, 0) })}
           maxLength={maxLength}
+          suffix={suffix}
           {...boxProps}
         />
       )}

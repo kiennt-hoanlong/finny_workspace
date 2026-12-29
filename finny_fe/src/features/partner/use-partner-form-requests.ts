@@ -13,6 +13,7 @@ import {
   partnerKeys,
   partnerMergeSuggestionKeys,
 } from './queries';
+import { readGroupsAfterRefusal } from './use-partner-groups';
 
 import type { IPartnerWithSavedAlias, ISavedPartner } from '@finny/shared';
 
@@ -44,6 +45,7 @@ export const useCreatePartnerMutation = (onDone: (created: ISavedPartner) => voi
       );
       onDone(created);
     },
+    onError: (error) => readGroupsAfterRefusal(queryClient, error),
   });
 };
 

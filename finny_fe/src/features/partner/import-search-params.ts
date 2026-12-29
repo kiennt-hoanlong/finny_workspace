@@ -1,6 +1,7 @@
 import { EPartnerImportSource, PARTNER_IMPORT_REVIEW_RESULTS } from '@finny/shared';
-import { parseAsInteger, parseAsString, parseAsStringLiteral } from 'nuqs';
+import { createSerializer, parseAsInteger, parseAsString, parseAsStringLiteral } from 'nuqs';
 
+import { IMPORT_PARTNERS_PATH } from './config';
 import { PARTNER_FILTER_ALL } from './search-params';
 
 import type { IPartnerImportRowQuery } from '@finny/shared';
@@ -54,6 +55,12 @@ export const partnerImportSearchParams = {
 };
 
 export type TPartnerImportParams = inferParserType<typeof partnerImportSearchParams>;
+
+const serializePartnerImport = createSerializer(partnerImportSearchParams);
+
+/** The import page with the result of one import under the list, whatever page lists it. */
+export const getPartnerImportRunPath = (run: string): string =>
+  serializePartnerImport(IMPORT_PARTNERS_PATH, { run });
 
 /** The rows to ask the API for when the filter reads `value`: no result asks for all three. */
 export const toPartnerImportRowQuery = (

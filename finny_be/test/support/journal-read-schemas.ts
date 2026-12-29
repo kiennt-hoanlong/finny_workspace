@@ -103,6 +103,7 @@ export const partnerTermsSchema = z.array(
     partnerId: z.uuid(),
     receivableCreditDays: z.number().int().nullable(),
     payableCreditDays: z.number().int().nullable(),
+    defaultAccountId: z.uuid().nullable(),
   }),
 ) satisfies z.ZodType<IPartnerTerms[]>;
 

@@ -73,9 +73,6 @@ const sameNameSuggestion: IPartnerDuplicateSuggestion = {
   signals: [EPartnerDuplicateSignal.SameName],
 };
 
-/** The one message under the two credit days boxes. */
-const CREDIT_DAYS_MESSAGE = 'Credit days are a whole number from 0 to 999';
-
 /** QT-22 g: the partner not in use, as the backend gives it back once it is in use again. */
 const { partner: inactivePartner } = inactiveDuplicateSuggestionFixture;
 const reactivatedPartner: IPartner = {
@@ -207,6 +204,19 @@ const saveIntoSupplementQuestion = async () => {
 beforeAll(stubModalDialogs);
 
 describe('CreatePartnerForm', () => {
+  it('opens with the cursor in its first box, the code, and "Tổ chức" picked (UC 4.2 step 2)', async () => {
+    renderWithProviders(<CreatePartnerForm />, { locale: 'vi' });
+
+    const code = screen.getByLabelText('Mã đối tác');
+    await waitFor(() => expect(code).toHaveFocus());
+    expect(code).toHaveValue('');
+    expect(code).toHaveAttribute(
+      'placeholder',
+      'Để trống để tự cấp, hoặc gõ mã đang dùng bên MISA',
+    );
+    expect(screen.getByRole('combobox', { name: 'Loại đối tác' })).toHaveTextContent('Tổ chức');
+  });
+
   it('marks every required box left empty, says why at the first one, and sends nothing (5a)', async () => {
     const requests = answerPartners();
     const { router } = renderWithProviders(<CreatePartnerForm />);
@@ -491,6 +501,8 @@ describe('CreatePartnerForm', () => {
         contactName: null,
         receivableCreditDays: null,
         payableCreditDays: null,
+        groupIds: [],
+        note: null,
       },
     ]);
   });
@@ -525,7 +537,11 @@ describe('CreatePartnerForm', () => {
     renderWithProviders(<CreatePartnerForm />);
     const code = screen.getByLabelText('Partner code');
     expect(code).not.toBeRequired();
-    expect(code).toHaveAttribute('placeholder', 'Leave empty to have one assigned');
+    expect(code).toHaveAttribute(
+      'placeholder',
+      'Leave empty to have one assigned, or type the code used in MISA',
+    );
+    expect(code).toHaveAccessibleDescription('Up to 30 characters');
 
     await fillSupplier({ code: '' });
     await save();
@@ -558,17 +574,45 @@ describe('CreatePartnerForm', () => {
     expect(requests.bodies[0]).toMatchObject({ code: cut });
   });
 
-  it('refuses a code with a character no code may have (5d)', async () => {
+  it('takes no character typed that no code may have, and refuses one pasted in (5d)', async () => {
     const requests = answerPartners();
     renderWithProviders(<CreatePartnerForm />);
+    const code = screen.getByLabelText('Partner code');
 
-    await fillSupplier({ code: 'NCC 01' });
+    await userEvent.type(code, 'NCC đ-0/1');
+    expect(code).toHaveValue('NCC-01');
+    await userEvent.clear(code);
+    await userEvent.paste('NCC 01');
+    await fillSupplier({ code: '' });
     await save();
 
     expect(await screen.findByText(CODE_FORMAT)).toBeInTheDocument();
-    expect(screen.getByLabelText('Partner code')).toHaveFocus();
+    expect(code).toHaveValue('NCC 01');
+    expect(code).toHaveFocus();
     expect(requests).toEqual({ searches: [], bodies: [] });
   });
+
+  it.each([
+    { label: 'Email', box: 'Email', max: 255 },
+    { label: 'Số giấy tờ', box: 'ID number', max: 20 },
+  ])(
+    'cuts a paste over the $max characters of "$label", and says so (MSG-CHUNG-20)',
+    async ({ box, max }) => {
+      renderWithProviders(<CreatePartnerForm />);
+      await chooseKind('Individual');
+      const field = screen.getByLabelText(box);
+
+      await userEvent.click(field);
+      await userEvent.paste('1'.repeat(max + 1));
+
+      expect(field).toHaveValue('1'.repeat(max));
+      expect(
+        await screen.findByText(
+          `${box} takes at most ${max} characters, the rest was cut off. Please check it`,
+        ),
+      ).toBeInTheDocument();
+    },
+  );
 
   it.each([
     { taxCode: '', sent: null },
@@ -816,6 +860,7 @@ describe('CreatePartnerForm', () => {
     { wrong: 'Receivable', right: 'Payable' },
     { wrong: 'Payable', right: 'Receivable' },
   ])('takes up to 999 days and points at the $wrong box when it holds more', async (boxes) => {
+    const message = `${boxes.wrong} credit days must be from 0 to 999. Enter them again`;
     const requests = answerPartners();
     renderWithProviders(<CreatePartnerForm />);
 
@@ -826,9 +871,9 @@ describe('CreatePartnerForm', () => {
     await userEvent.type(wrong, '1000');
     await save();
 
-    expect(await screen.findByText(CREDIT_DAYS_MESSAGE)).toBeInTheDocument();
+    expect(await screen.findByText(message)).toBeInTheDocument();
     expect(wrong).toBeInvalid();
-    expect(wrong).toHaveAccessibleDescription(CREDIT_DAYS_MESSAGE);
+    expect(wrong).toHaveAccessibleDescription(message);
     expect(wrong).toHaveFocus();
     expect(right).toBeValid();
     expect(right).not.toHaveAccessibleDescription();
@@ -847,11 +892,36 @@ describe('CreatePartnerForm', () => {
     await userEvent.type(payable, '7.5{Enter}');
 
     // One message for the pair, both boxes marked, the first one wrong takes the focus.
-    expect(await screen.findAllByText(CREDIT_DAYS_MESSAGE)).toHaveLength(1);
+    expect(
+      await screen.findAllByText(
+        'Credit days must be a whole number of 0 or more. Enter them again',
+      ),
+    ).toHaveLength(1);
     expect(receivable).toHaveValue('1,5');
     expect(payable).toHaveValue('7.5');
     expect(receivable).toBeInvalid();
     expect(payable).toBeInvalid();
+    expect(receivable).toHaveFocus();
+    expect(requests).toEqual({ searches: [], bodies: [] });
+  });
+
+  it('tells a negative number of days in the words of UC 4.2 5d, and takes no letter typed', async () => {
+    const requests = answerPartners();
+    renderWithProviders(<CreatePartnerForm />, { locale: 'vi' });
+    await userEvent.type(await screen.findByLabelText(/^Tên đối tác/), 'Công ty A');
+    await userEvent.type(screen.getByLabelText(/^Mã số thuế/), '0101234567');
+    await userEvent.click(screen.getByLabelText('Là khách hàng'));
+    const receivable = screen.getByLabelText('Phải thu');
+
+    await userEvent.type(receivable, '3a0b');
+    expect(receivable).toHaveValue('30');
+    await userEvent.clear(receivable);
+    await userEvent.type(receivable, '-30');
+    await userEvent.click(screen.getByRole('button', { name: 'Lưu' }));
+
+    expect(
+      await screen.findByText('Số ngày được nợ Phải thu không được âm. Hãy nhập số từ 0 trở lên'),
+    ).toBeInTheDocument();
     expect(receivable).toHaveFocus();
     expect(requests).toEqual({ searches: [], bodies: [] });
   });
