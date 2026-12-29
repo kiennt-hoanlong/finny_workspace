@@ -18,6 +18,7 @@ import {
   computePayrollRequestHint,
   IEmployeeFieldsInput,
   IEmployeeState,
+  ILinkState,
   isLifecycleActionAllowed,
   TLifecycleAction,
 } from './employee.rules';
@@ -148,70 +149,106 @@ describe('checkEmployeeFields (UC 4.8, 5a, 5e, 5g, 5k)', () => {
 });
 
 describe('checkLinkChange (5i, QT-43.7)', () => {
-  const free = {
+  const free: ILinkState = {
     status: EEmployeeStatus.Active,
     resignationDate: null,
+    isLinked: true,
     isAccountOpen: true,
-    hasPayrollAccountOrRequest: false,
+    hasPayrollAccount: false,
+    hasPayrollRequest: false,
     hasPendingRequest: false,
+    rolesOnLastRecord: [],
     isHrHead: false,
   };
+  const resigned: ILinkState = {
+    ...free,
+    status: EEmployeeStatus.Resigned,
+    resignationDate: '2027-01-20',
+    isAccountOpen: false,
+  };
+  const codeOf = (state: ILinkState) => checkLinkChange(state)?.code ?? null;
 
-  it('lets a working record without anything pending change its account', () => {
+  it('lets a working record without anything pending link, change or drop its account', () => {
     expect(checkLinkChange(free)).toBeNull();
-  });
-
-  it('keeps the account of a record with a resignation date, even a past one', () => {
-    expect(checkLinkChange({ ...free, resignationDate: '2027-01-20' })).toEqual({
-      field: 'userId',
-      code: EApiErrorCode.EmployeeLinkHasResignation,
-      mentions: ['2027-01-20'],
-    });
-  });
-
-  it('keeps the account of a resigned record while the account is open', () => {
-    expect(
-      checkLinkChange({ ...free, status: EEmployeeStatus.Resigned, resignationDate: '2027-01-20' })
-        ?.code,
-    ).toBe(EApiErrorCode.EmployeeLinkAccountOpen);
-  });
-
-  it('keeps the account of a resigned record that has a payroll account or a request', () => {
-    expect(
-      checkLinkChange({
-        ...free,
-        status: EEmployeeStatus.Resigned,
-        resignationDate: '2027-01-20',
-        isAccountOpen: false,
-        hasPayrollAccountOrRequest: true,
-      })?.code,
-    ).toBe(EApiErrorCode.EmployeeLinkHasPayroll);
+    expect(checkLinkChange({ ...free, isLinked: false, isAccountOpen: false })).toBeNull();
   });
 
   it('lets a resigned record with a locked account and no payroll data change it', () => {
+    expect(checkLinkChange(resigned)).toBeNull();
+  });
+
+  it('names the resignation date, on a first link as well (reason 1, QT-43.7 a)', () => {
+    const refusal = {
+      field: 'userId',
+      code: EApiErrorCode.EmployeeLinkHasResignation,
+      mentions: ['2027-01-20'],
+    };
+    const leaving = { ...free, resignationDate: '2027-01-20' };
+
+    expect(checkLinkChange(leaving)).toEqual(refusal);
+    expect(checkLinkChange({ ...leaving, isLinked: false, isAccountOpen: false })).toEqual(refusal);
+  });
+
+  it('names the roles that need the last working record (reason 7, QT-43.7 h)', () => {
+    expect(checkLinkChange({ ...free, rolesOnLastRecord: ['Kế toán', 'Kế toán trưởng'] })).toEqual({
+      field: 'userId',
+      code: EApiErrorCode.EmployeeLinkLastWorkingRecord,
+      mentions: ['Kế toán', 'Kế toán trưởng'],
+    });
+  });
+
+  it('gives the first reason only, in the order (1) to (8) of 5i', () => {
+    const everyWorking = {
+      ...free,
+      resignationDate: '2027-01-20',
+      hasPayrollAccount: true,
+      hasPayrollRequest: true,
+      hasPendingRequest: true,
+      rolesOnLastRecord: ['Nhân sự'],
+      isHrHead: true,
+    };
     expect(
-      checkLinkChange({
-        ...free,
-        status: EEmployeeStatus.Resigned,
-        resignationDate: '2027-01-20',
-        isAccountOpen: false,
-      }),
-    ).toBeNull();
-  });
-
-  it('keeps the account while a request waits (QT-43.7 f), and of an HR head (c, H77)', () => {
-    expect(checkLinkChange({ ...free, hasPendingRequest: true })?.code).toBe(
-      EApiErrorCode.EmployeeLinkHasPendingRequest,
-    );
-    expect(checkLinkChange({ ...free, isHrHead: true })?.code).toBe(
-      EApiErrorCode.EmployeeLinkHrHead,
-    );
-  });
-
-  it('names the HR head last, after every other reason (5i, reason 8)', () => {
-    expect(checkLinkChange({ ...free, isHrHead: true, resignationDate: '2027-01-20' })?.code).toBe(
+      [
+        everyWorking,
+        { ...everyWorking, resignationDate: null },
+        { ...everyWorking, resignationDate: null, hasPendingRequest: false },
+        {
+          ...everyWorking,
+          resignationDate: null,
+          hasPendingRequest: false,
+          rolesOnLastRecord: [],
+        },
+      ].map(codeOf),
+    ).toEqual([
       EApiErrorCode.EmployeeLinkHasResignation,
-    );
+      EApiErrorCode.EmployeeLinkHasPendingRequest,
+      EApiErrorCode.EmployeeLinkLastWorkingRecord,
+      EApiErrorCode.EmployeeLinkHrHead,
+    ]);
+
+    const everyResigned = {
+      ...resigned,
+      isAccountOpen: true,
+      hasPayrollAccount: true,
+      hasPayrollRequest: true,
+      hasPendingRequest: true,
+      isHrHead: true,
+    };
+    expect(
+      [
+        { ...everyResigned, isLinked: false },
+        everyResigned,
+        { ...everyResigned, isAccountOpen: false },
+        { ...everyResigned, isAccountOpen: false, hasPayrollAccount: false },
+        { ...resigned, isHrHead: true },
+      ].map(codeOf),
+    ).toEqual([
+      EApiErrorCode.EmployeeLinkResignedUnlinked,
+      EApiErrorCode.EmployeeLinkAccountOpen,
+      EApiErrorCode.EmployeeLinkHasPayroll,
+      EApiErrorCode.EmployeeLinkHasPayrollRequest,
+      EApiErrorCode.EmployeeLinkHrHead,
+    ]);
   });
 });
 

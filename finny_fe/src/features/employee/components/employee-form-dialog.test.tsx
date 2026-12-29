@@ -1,7 +1,7 @@
 import { useState } from 'react';
 
 import { EApiErrorCode, EEmployeeStatus, EPayrollRequestKind } from '@finny/shared';
-import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 
@@ -606,10 +606,9 @@ describe('EmployeeFormDialog', () => {
         ]);
       });
 
-      it('refuses to change the account while a request waits, before the resignation (5i)', async () => {
+      it('refuses to change the account while a request waits, after the resignation (5i, reasons 1 and 6)', async () => {
         const waiting = {
           ...employeeDetailFixture,
-          resignationDate: '2027-06-20',
           pendingRequest: {
             id: 'req-1',
             kind: EPayrollRequestKind.Change,
@@ -618,12 +617,45 @@ describe('EmployeeFormDialog', () => {
             confirmerRole: null,
           },
         };
-        const [account] = await saveWithWrongHireDate(waiting, () =>
-          choose('Tài khoản người dùng', 'Không nối tài khoản'),
-        );
+        const unlink = () => choose('Tài khoản người dùng', 'Không nối tài khoản');
+        const [account] = await saveWithWrongHireDate(waiting, unlink);
         expect(account).toMatch(/đang có đề nghị đổi tài khoản nhận lương chờ xác nhận/);
+        cleanup();
+
+        const [first] = await saveWithWrongHireDate(
+          { ...waiting, resignationDate: '2027-06-20' },
+          unlink,
+        );
+        expect(first).toMatch(/đã có ngày nghỉ việc 20\/06\/2027/);
       });
     });
+
+    it.each([
+      [
+        EApiErrorCode.EmployeeLinkLastWorkingRecord,
+        ['Kế toán', 'Nhân sự'],
+        'đây là hồ sơ Đang làm việc cuối cùng của tài khoản đang giữ vai trò Kế toán, Nhân sự',
+      ],
+      [
+        EApiErrorCode.EmployeeLinkHasPayrollRequest,
+        [],
+        'hồ sơ đã nghỉ việc và đã có đề nghị đổi tài khoản nhận lương',
+      ],
+    ])(
+      'gives the reason the backend refused the account for: %s (H122, R123)',
+      async (code, mentions, reason) => {
+        answerSaves('/employees/:id', [refuse('userId', code, mentions)]);
+        renderDialog({ employee: employeeDetailFixture });
+        await screen.findByLabelText('Mã nhân viên');
+        await save();
+
+        expect(
+          await screen.findByText(
+            `Không đổi được tài khoản đăng nhập của hồ sơ này vì ${reason}. Hãy giữ nguyên tài khoản đăng nhập`,
+          ),
+        ).toBeInTheDocument();
+      },
+    );
 
     it('leaves the last working day out once the record is no prior leaver', async () => {
       const bodies = answerSaves('/employees');

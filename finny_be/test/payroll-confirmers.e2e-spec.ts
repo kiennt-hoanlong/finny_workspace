@@ -547,7 +547,7 @@ describe('Who confirms a payroll account request (e2e)', () => {
   });
 
   describe('the account linked to the record of an HR head (5i, QT-43.7 c)', () => {
-    it('H77 keeps the account of the HR head on their record, and no longer that of a chief accountant', async () => {
+    it('H77 keeps the account of the HR head on their record, not that of a head of another department', async () => {
       const hr = await openSession(app, people.hrHead.email, { companyId: group.hoanLong.id });
       const other = await createUser(app);
       await grantRole(app, other.id, group.hoanLong.id, CompanyRole.HR);
@@ -578,19 +578,28 @@ describe('Who confirms a payroll account request (e2e)', () => {
         });
       };
       const spare = await createUser(app);
+      // With no other working record, the HR role is the reason given (5i, reason 7 before 8).
+      const onLastRecord = await edit(await ownRecordOf('hrHead', 'hoanLong'), null);
+      expect(fieldsRejectedSchema.parse(onLastRecord.body).fieldErrors).toEqual([
+        {
+          field: 'userId',
+          code: EApiErrorCode.EmployeeLinkLastWorkingRecord,
+          mentions: ['Nhân sự'],
+        },
+      ]);
+      await createEmployee(app, group.people.hrHead.id, group.mindra.id);
 
       const unlinked = await edit(await ownRecordOf('hrHead', 'hoanLong'), null);
       const changed = await edit(await ownRecordOf('hrHead', 'hoanLong'), spare.id);
-      const ofChief = await edit(await ownRecordOf('chiefAccountant', 'hoanLong'), null);
+      const ofSales = await edit(await ownRecordOf('salesHead', 'hoanLong'), null);
 
       for (const reply of [unlinked, changed]) {
         expect(fieldsRejectedSchema.parse(reply.body).fieldErrors).toEqual([
           { field: 'userId', code: EApiErrorCode.EmployeeLinkHrHead, mentions: [] },
         ]);
       }
-      // The role of chief accountant alone keeps nothing: the record is unlinked.
-      expect(ofChief.status).toBe(200);
-      expect(ofChief.data).toMatchObject({ user: null });
+      expect(ofSales.status).toBe(200);
+      expect(ofSales.data).toMatchObject({ user: null });
     });
   });
 });

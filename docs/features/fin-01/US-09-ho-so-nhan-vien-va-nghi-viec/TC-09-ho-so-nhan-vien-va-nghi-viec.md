@@ -1,4 +1,4 @@
-Last run: 2026-12-29 (H101 đến H109, E100 đến E112, R100 đến R109 của TASK-1460 đến TASK-1467); 2026-12-29 (H89, H90, E87, R88 của TASK-1458; E88 của TASK-1459); 2026-12-29 (rà soát đủ trường hợp 29/12/2026: E81, E82, E83, E84, E85, E86, R85, chạy bằng test frontend; giữ dữ liệu đang nhập 29/12/2026: case mới ở bảng coverage cùng tên, chạy bằng test frontend và trên Chrome, theo cột Kết quả). Trước đó: 2026-12-28 (rà soát 28/12/2026: ô ngày không hợp lệ, case mới R80, R81; hai người sửa cùng lúc, case mới E78). Trước đó: 2026-12-26
+Last run: 2026-12-29 (H122, H123, H125, E123, E124, R122, R123, chạy lại H77 của TASK-1470, TASK-1477); 2026-12-29 (H101 đến H109, E100 đến E112, R100 đến R109 của TASK-1460 đến TASK-1467); 2026-12-29 (H89, H90, E87, R88 của TASK-1458; E88 của TASK-1459); 2026-12-29 (rà soát đủ trường hợp 29/12/2026: E81, E82, E83, E84, E85, E86, R85, chạy bằng test frontend; giữ dữ liệu đang nhập 29/12/2026: case mới ở bảng coverage cùng tên, chạy bằng test frontend và trên Chrome, theo cột Kết quả). Trước đó: 2026-12-28 (rà soát 28/12/2026: ô ngày không hợp lệ, case mới R80, R81; hai người sửa cùng lúc, case mới E78). Trước đó: 2026-12-26
 Last synced: 2026-12-29. Trước đó: 2026-12-28
 
 <!-- Mode: Mixed -->
@@ -495,7 +495,7 @@ Route mới: `POST /me/payroll-documents`, `POST /me/payroll-requests/checks` (k
 | H74 | Migration | Database ở bản ngay trước, có Bộ phận Nhân sự của HL, một đề nghị chờ vai trò Tổng giám đốc và một đề nghị chờ vai trò Kế toán trưởng; chạy migration; rồi chèn một đề nghị như bản backend trước vẫn chèn | Migration không đặt dấu cho phòng nào (quyết định 3 của chủ dự án, 2026-12-25: dấu của HL do bước seed-update đặt, xem H83); đề nghị thứ nhất có vai trò xác nhận Tổng giám đốc, đề nghị thứ hai để trống; cột vai trò duyệt cũ còn nguyên giá trị; lần chèn kiểu cũ thành công | PASS |  |
 | H75 | 4.2 Mô tả ngắn | KTT, TGĐ HL và NS lần lượt mở menu tài khoản | Cả ba thấy mục Đề nghị chờ tôi duyệt, kèm số khi có đề nghị chờ | PASS | artifacts/H75-buoc-1-menu-truong-bo-phan-nhan-su.png, artifacts/H75-buoc-2-menu-tong-giam-doc.png, artifacts/H75-buoc-3-menu-ke-toan-truong.png |
 | H76 | 4.2 Mô tả ngắn | QC, không giữ vai trò Kế toán trưởng, Tổng giám đốc và không là trưởng phòng mang dấu, mở menu tài khoản | Không có mục Đề nghị chờ tôi duyệt; các mục khác như cũ | PASS | artifacts/H76-buoc-1-menu-qc-khong-co-muc.png |
-| H77 | 5i lý do (8), QT-43.7 c | Người giữ vai trò Nhân sự khác bỏ nối, rồi đổi tài khoản nối của hồ sơ NV003 (đang nối với tài khoản của NS, trưởng phòng mang dấu); sau đó đổi tài khoản nối của hồ sơ NV002 của KTT | Hai lần đầu: câu 5i với lý do Trưởng bộ phận nhân sự, không lưu. Hồ sơ của KTT không còn bị chặn vì lý do Kế toán trưởng | PASS | artifacts/H77-buoc-1-bo-noi-ho-so-truong-bo-phan-nhan-su.png, artifacts/H77-buoc-2-doi-noi-ho-so-truong-bo-phan-nhan-su.png, artifacts/H77-buoc-3-ho-so-ke-toan-truong.png |
+| H77 | 5i lý do (8), QT-43.7 c | Người giữ vai trò Nhân sự khác bỏ nối, rồi đổi tài khoản nối của hồ sơ NV003 (đang nối với tài khoản của NS, trưởng phòng mang dấu, NS còn một hồ sơ Đang làm việc khác ở MDR); sau đó đổi tài khoản nối của hồ sơ NV002 của KTT; bước 4 (TASK-1470): NS chỉ có hồ sơ NV003 | Hai lần đầu: câu 5i với lý do Trưởng bộ phận nhân sự, không lưu. Hồ sơ của KTT bị chặn bằng lý do (7), vì là hồ sơ Đang làm việc cuối cùng của người giữ Kế toán, Kế toán trưởng (TASK-1470). Bước 4: lý do (7) đứng trước lý do (8) nên câu nêu vai trò Nhân sự | PASS | artifacts/H77-buoc-1-bo-noi-ho-so-truong-bo-phan-nhan-su.png, artifacts/H77-buoc-2-doi-noi-ho-so-truong-bo-phan-nhan-su.png, artifacts/H77-buoc-3-ho-so-ke-toan-truong.png, artifacts/H77-buoc-4-con-mot-ho-so-thi-ly-do-7.png |
 | H78 | Bảng 3.3b, QT-17 h | Trong tháng có: gửi, xác nhận, mở giấy tờ của một đề nghị; đặt dấu, bỏ dấu và đổi tên một phòng ban; chạy việc báo cáo đầu tháng sau | Email báo cáo của pháp nhân có dòng cho từng việc, chữ "xác nhận" thay "duyệt", số tài khoản chỉ 4 số cuối | PASS |  |
 | H79 | QT-44.9 a, b | Đề nghị của KTT chốt Trưởng bộ phận nhân sự của HL; người giữ vai trò Nhân sự khác đổi trưởng phòng của phòng mang dấu sang Y (hợp lệ) | Đề nghị vẫn Chờ xác nhận; Y thấy và xác nhận được; NS mở thì nhận câu D1a | PASS | artifacts/H79-buoc-1-truong-phong-moi-xac-nhan-duoc.png |
 | H80 | QT-44.8 a, b; kiểm 3 | qc@mindra.vn đã dùng hai địa chỉ email trong 90 ngày; NS xác nhận đề nghị của NV012 | Mỗi địa chỉ một email bảo mật, số tài khoản chỉ 4 số cuối | PASS |  |
@@ -714,3 +714,28 @@ Nguồn: finny-tai-lieu-ba/docs/r0-fin-01.md@d195d9e: mục 4.8 (luồng chính,
 - H109: artifacts/H109-buoc-1-trang-chi-tiet-co-nut-an.png, artifacts/H109-buoc-2-da-che-lai.png.
 - E106: artifacts/E106-buoc-1-dan-qua-dai.png. E107: artifacts/E107-buoc-1-bang-ngay-nghi-luu-duoc.png. E110: artifacts/E110-buoc-1-co-phong-ban-thi-mo.png. E111: artifacts/E111-buoc-1-dien-thoai.png. E112: artifacts/E112-buoc-1-tieng-anh.png.
 - R100: artifacts/R100-buoc-1-chua-co-phong-ban.png. R101: artifacts/R101-buoc-1-ma-da-co.png. R102: artifacts/R102-buoc-1-ma-sai-ky-tu.png. R104: artifacts/R104-buoc-1-o-so-chi-nhan-chu-so.png. R107: artifacts/R107-buoc-1-ho-so-co-ngay-nghi.png. R108: artifacts/R108-buoc-1-ho-so-nghi-truoc-2027.png.
+
+## Case của TASK-1470: lý do và thứ tự của câu 5i (QT-43.7)
+
+Nguồn: finny-tai-lieu-ba, docs/r0-fin-01.md, commit d195d9e ngày 28/12/2026.
+
+| Kỹ thuật | Đối tượng | Đã phủ | Case |
+| --- | --- | --- | --- |
+| Bảng quyết định | Bốn vai trò cần hồ sơ, một vai trò không cần, nhiều vai trò; bỏ nối và đổi | 6/6 | H122, H123 |
+| Bảng quyết định | Tám lý do của 5i, từng lý do và thứ tự (1) đến (8); nối lần đầu, bỏ nối, đổi | 8/8 | H77, H122, H125, R122, R123, unit test `checkLinkChange` |
+| Phạm vi | Vai trò và hồ sơ tính ở mọi pháp nhân, chỉ hồ sơ Đang làm việc | 3/3 | E123 |
+| Đồng thời | Bỏ nối hai hồ sơ cuối ở hai pháp nhân cùng lúc | 1/1 | E124 |
+
+| ID | Nhánh | Điều kiện và thao tác | Kết quả mong đợi | Kết quả | Ảnh |
+| --- | --- | --- | --- | --- | --- |
+| H122 | 5i lý do 7, QT-43.7 h | NVBKT là hồ sơ Đang làm việc duy nhất của Test Kế toán, giữ vai trò Kế toán. NS bỏ nối, rồi đổi sang tài khoản khác, bấm Lưu; gán thêm vai trò Nhân sự rồi lưu lại. Kiểm: e2e (cả bốn vai trò), test frontend, app thật | Câu "Không đổi được tài khoản đăng nhập của hồ sơ này vì đây là hồ sơ Đang làm việc cuối cùng của tài khoản đang giữ vai trò Kế toán. Hãy giữ nguyên tài khoản đăng nhập"; hai vai trò thì ghi "Kế toán, Nhân sự"; hồ sơ vẫn nối tài khoản cũ | PASS | artifacts/H122-buoc-1-khong-bo-noi-duoc.png, artifacts/H122-buoc-2-khong-doi-duoc.png, artifacts/H122-buoc-3-nhieu-vai-tro.png, artifacts/H122-kich-thuoc-390.png |
+| H123 | QT-43.7 h | Gỡ các vai trò đó rồi bỏ nối; người chỉ giữ Người lập phiếu cũng bỏ nối được. Kiểm: e2e, app thật | Lưu được, hồ sơ không còn nối tài khoản | PASS | artifacts/H123-buoc-1-go-vai-tro-roi-bo-noi.png |
+| E123 | QT-43.7 h, QT-45.1 e | Vai trò ở HL, hồ sơ Đang làm việc ở MDR, hồ sơ ở HL Đã nghỉ việc; sau đó hồ sơ ở HL về Đang làm việc. Kiểm: e2e | Lần đầu bị chặn bằng lý do 7; lần sau bỏ nối hồ sơ MDR được, hồ sơ HL thành hồ sơ cuối nên bị chặn | PASS | |
+| E124 | QT-43.7 h, QT-11a | Hai hồ sơ Đang làm việc ở hai pháp nhân, hai người bỏ nối cùng lúc. Kiểm: e2e | Một lần lưu được, một lần bị chặn; còn một hồ sơ nối tài khoản | PASS | |
+| R122 | 5i lý do 1, 2; QT-43.7 a, g; Bảng 3.7b | Hồ sơ chưa nối tài khoản: gửi thẳng yêu cầu nối khi hồ sơ có ngày nghỉ việc; khi hồ sơ Đã nghỉ việc (hồ sơ thường). Kiểm: e2e | Lý do 1; lý do 2; hồ sơ vẫn chưa nối | PASS | |
+| R123 | 5i lý do 3, 4, 5; kiểm thêm dòng 48 | Hồ sơ Đã nghỉ việc, tài khoản còn mở, có tài khoản nhận lương, có đề nghị đã rút: bỏ nối; khóa tài khoản rồi thử lại; bỏ tài khoản nhận lương rồi thử lại. Kiểm: e2e, test frontend (câu lý do 5) | Lần lượt chỉ một câu: lý do 3, lý do 4, lý do 5 | PASS | |
+| H125 | 5i lý do 7 trước lý do 8 | TASK-1477. Trưởng phòng của phòng mang dấu Bộ phận Nhân sự giữ vai trò Nhân sự, chỉ có một hồ sơ Đang làm việc, không có ngày nghỉ việc, không có đề nghị chờ. NS bỏ nối tài khoản của hồ sơ đó, bấm Lưu. Kiểm: unit test, e2e (H77 trong `payroll-confirmers.e2e-spec.ts`), app thật | Chỉ hiện câu lý do 7, nêu vai trò Nhân sự, không hiện câu lý do 8; hồ sơ vẫn nối tài khoản | PASS | artifacts/H77-buoc-4-con-mot-ho-so-thi-ly-do-7.png |
+
+Còn thiếu, có từ trước và ngoài phạm vi task này (TASK-1288 ô 28): xóa hồ sơ chưa chặn khi hồ sơ đang nối tài khoản (X1f, QT-23.2 e), nên hồ sơ cuối vẫn xóa được.
+
+Điểm mở: bảng kiểm khi nghiệm thu dòng 33 của đặc tả mong câu lý do (8) cho hồ sơ NV003, trong khi theo thứ tự ở 5i thì lý do (7) đứng trước; làm theo 5i, đã báo session điều phối.

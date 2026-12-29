@@ -111,14 +111,34 @@ export const checkHireDate = (
     ? [fieldError('hireDate', EApiErrorCode.HireAfterResignation, [resignationDate])]
     : [];
 
-/** What decides whether the account linked to a record may change (QT-43.7). */
+/**
+ * The roles that need a working record (QT-45.1 e): the last one of their holder keeps its account
+ * (QT-43.7 h). In the order a sentence lists them.
+ */
+export const WORKING_RECORD_ROLES = [
+  ECompanyRole.Accountant,
+  ECompanyRole.ChiefAccountant,
+  ECompanyRole.Cashier,
+  ECompanyRole.Hr,
+] as const satisfies readonly ECompanyRole[];
+
+/** What decides whether the account of a record may be linked, changed or removed (QT-43.7). */
 export interface ILinkState {
   status: EEmployeeStatus;
   resignationDate: string | null;
+  /** The record has an account now. */
+  isLinked: boolean;
   /** The linked account is not locked. */
   isAccountOpen: boolean;
-  hasPayrollAccountOrRequest: boolean;
+  hasPayrollAccount: boolean;
+  /** A payroll account request in any state, withdrawn and rejected ones included. */
+  hasPayrollRequest: boolean;
   hasPendingRequest: boolean;
+  /**
+   * The names of the `WORKING_RECORD_ROLES` the linked account holds, at any company, when this is
+   * its last working record; empty otherwise.
+   */
+  rolesOnLastRecord: string[];
   /**
    * The linked account heads a department marked "Là Bộ phận Nhân sự", at any company (QT-43.7 c):
    * with another account linked, that person could confirm their own record (QT-44.5 b).
@@ -126,23 +146,32 @@ export interface ILinkState {
   isHrHead: boolean;
 }
 
-/** 5i: why the linked account may not be removed or changed now; `null` when it may. */
+/**
+ * 5i: why the account may not be linked, changed or removed now; `null` when it may. Only the first
+ * reason is given, in the order (1) to (8) of 5i.
+ */
 export const checkLinkChange = (state: ILinkState): IApiFieldError | null => {
-  const refuse = (code: EApiErrorCode, mentions: string[] = []): IApiFieldError =>
-    fieldError('userId', code, mentions);
-  if (state.hasPendingRequest) {
-    return refuse(EApiErrorCode.EmployeeLinkHasPendingRequest);
-  }
-  if (state.status === EEmployeeStatus.Active && state.resignationDate !== null) {
-    return refuse(EApiErrorCode.EmployeeLinkHasResignation, [state.resignationDate]);
-  }
-  if (state.status === EEmployeeStatus.Resigned && state.isAccountOpen) {
-    return refuse(EApiErrorCode.EmployeeLinkAccountOpen);
-  }
-  if (state.status === EEmployeeStatus.Resigned && state.hasPayrollAccountOrRequest) {
-    return refuse(EApiErrorCode.EmployeeLinkHasPayroll);
-  }
-  return state.isHrHead ? refuse(EApiErrorCode.EmployeeLinkHrHead) : null;
+  const isResigned = state.status === EEmployeeStatus.Resigned;
+  const reasons: [boolean, EApiErrorCode, string[]?][] = [
+    [
+      !isResigned && state.resignationDate !== null,
+      EApiErrorCode.EmployeeLinkHasResignation,
+      [state.resignationDate ?? ''],
+    ],
+    [isResigned && !state.isLinked, EApiErrorCode.EmployeeLinkResignedUnlinked],
+    [isResigned && state.isAccountOpen, EApiErrorCode.EmployeeLinkAccountOpen],
+    [isResigned && state.hasPayrollAccount, EApiErrorCode.EmployeeLinkHasPayroll],
+    [isResigned && state.hasPayrollRequest, EApiErrorCode.EmployeeLinkHasPayrollRequest],
+    [state.isLinked && state.hasPendingRequest, EApiErrorCode.EmployeeLinkHasPendingRequest],
+    [
+      state.rolesOnLastRecord.length > 0,
+      EApiErrorCode.EmployeeLinkLastWorkingRecord,
+      state.rolesOnLastRecord,
+    ],
+    [state.isHrHead, EApiErrorCode.EmployeeLinkHrHead],
+  ];
+  const first = reasons.find(([applies]) => applies);
+  return first ? fieldError('userId', first[1], first[2] ?? []) : null;
 };
 
 export interface IDeletionFacts {

@@ -246,10 +246,17 @@ export const EApiErrorCode = {
   EmployeeLinkResignedUnlinked: 'EMPLOYEE_LINK_RESIGNED_UNLINKED',
   /** 5i: the person resigned and the account is still open. */
   EmployeeLinkAccountOpen: 'EMPLOYEE_LINK_ACCOUNT_OPEN',
-  /** 5i: the record resigned and has a payroll account or a request. */
+  /** 5i: the record resigned and has a payroll account. */
   EmployeeLinkHasPayroll: 'EMPLOYEE_LINK_HAS_PAYROLL',
+  /** 5i: the record resigned and has had a payroll account request, in any state (QT-43.7 d). */
+  EmployeeLinkHasPayrollRequest: 'EMPLOYEE_LINK_HAS_PAYROLL_REQUEST',
   /** 5i: a payroll request waits for approval (QT-43.7 f). */
   EmployeeLinkHasPendingRequest: 'EMPLOYEE_LINK_HAS_PENDING_REQUEST',
+  /**
+   * 5i: the last working record of an account that holds accountant, chief accountant, cashier or HR
+   * (QT-43.7 h). `mentions`: the names of those it holds.
+   */
+  EmployeeLinkLastWorkingRecord: 'EMPLOYEE_LINK_LAST_WORKING_RECORD',
   /** 5i: the linked account heads a department marked "Là Bộ phận Nhân sự" (QT-43.7 c). */
   EmployeeLinkHrHead: 'EMPLOYEE_LINK_HR_HEAD',
   /** Đ2c: bank, number and holder all equal the account in use. */

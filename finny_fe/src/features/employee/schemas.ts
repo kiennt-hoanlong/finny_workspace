@@ -265,14 +265,15 @@ const findMissingBoxes = (
 };
 
 /**
- * 5i (QT-43.7): why the account linked to `employee` may not change, as far as the record says so;
- * in the order of the backend, which knows the other reasons.
+ * 5i (QT-43.7): why the account of the working record `employee` may not be linked, changed or
+ * removed, as far as the record says so; in the order of the backend, which knows the other reasons.
  */
 const findLinkProblem = (userId: string | null, employee: IEmployeeDetail): string | null => {
-  if (!employee.user || userId === employee.user.id) return null;
-  if (employee.pendingRequest) return `error.${EApiErrorCode.EmployeeLinkHasPendingRequest}`;
-  return employee.status === EEmployeeStatus.Active && employee.resignationDate !== null
-    ? `error.${EApiErrorCode.EmployeeLinkHasResignation}`
+  const isUnchanged = userId === (employee.user?.id ?? null);
+  if (isUnchanged || employee.status !== EEmployeeStatus.Active) return null;
+  if (employee.resignationDate !== null) return `error.${EApiErrorCode.EmployeeLinkHasResignation}`;
+  return employee.user && employee.pendingRequest
+    ? `error.${EApiErrorCode.EmployeeLinkHasPendingRequest}`
     : null;
 };
 
