@@ -8,7 +8,11 @@ import { hasErrorCode, useIsMounted } from '@/lib';
 import { useToast } from '@mindra-ui';
 
 import { composeVoucherTypePath, DECLARE_REGULATION_PATH } from './config';
-import { useCreateVoucherTypeMutation, useUpdateVoucherTypeMutation } from './hooks';
+import {
+  useCreateVoucherTypeMutation,
+  useIsSavingVoucherType,
+  useUpdateVoucherTypeMutation,
+} from './hooks';
 import { readMissingRegulation } from './voucher-type-view';
 
 import type { IVoucherTypeDetail, IVoucherTypeInput } from '@finny/shared';
@@ -69,6 +73,7 @@ export const useVoucherTypeSave = (type: IVoucherTypeDetail | null) => {
   const create = useCreateVoucherTypeMutation(handleSaved);
   const update = useUpdateVoucherTypeMutation(handleSaved);
   const mutation = type ? update : create;
+  const isTypeSaving = useIsSavingVoucherType(type?.id ?? null);
 
   /** The held save failed for another reason: back to the form, which says it; "Lưu" starts over. */
   const dropHeldSave = (): void => {
@@ -122,7 +127,11 @@ export const useVoucherTypeSave = (type: IVoucherTypeDetail | null) => {
     save,
     choose,
     held: held?.missing ?? null,
-    isPending: mutation.isPending,
+    /**
+     * The save of a form left meanwhile counts: the next one is made on its answer, or the server
+     * would take the two for saves of two tabs (FIN-01 mục 6 dòng 7).
+     */
+    isPending: mutation.isPending || isTypeSaving,
     /** The form goes back to reading: whatever "Lưu" is answered now is not asked about there. */
     leave: () => {
       if (current.current) current.current.isLeft = true;
