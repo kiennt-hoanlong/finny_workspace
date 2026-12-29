@@ -1,7 +1,7 @@
 import { EApiErrorCode } from '@finny/shared';
 
 import { ApiError } from './api-error';
-import { pickDrawnFieldErrors } from './form-errors';
+import { getStandingRefusal, pickDrawnFieldErrors } from './form-errors';
 
 const DRAWN = {
   code: { [EApiErrorCode.CompanyCodeTaken]: 'form.error.codeTaken' },
@@ -38,5 +38,15 @@ describe('pickDrawnFieldErrors', () => {
 
   it('has none for a failure without field errors', () => {
     expect(pickDrawnFieldErrors(new TypeError('Failed to fetch'), DRAWN)).toEqual([]);
+  });
+});
+
+describe('getStandingRefusal', () => {
+  it.each([
+    ['a save sent to the backend', true, true, 'refused'],
+    ['a later save the form refused itself', true, false, null],
+    ['a form never sent, or reset by a save answered late', false, false, 'refused'],
+  ])('%s', (_name, isSubmitted, isSubmitSuccessful, expected) => {
+    expect(getStandingRefusal({ isSubmitted, isSubmitSuccessful }, 'refused')).toBe(expected);
   });
 });

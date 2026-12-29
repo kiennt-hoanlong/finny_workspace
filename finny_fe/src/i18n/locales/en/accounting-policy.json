@@ -221,7 +221,8 @@
     }
   },
   "error": {
-    "required": "{{field}} is empty. Fill in every required field",
+    "required": "{{field}} is missing. Enter it",
+    "notPicked": "{{field}} is missing. Pick it",
     "tooLong": "{{field}} is too long. Shorten it",
     "reasonCut": "The reason is at most 1,000 characters; the extra was cut. Please check it",
     "POLICY_REASON_TOO_LONG": "The reason is at most 1,000 characters. Please shorten it",

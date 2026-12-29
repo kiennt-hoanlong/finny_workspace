@@ -1,3 +1,5 @@
+import { useState } from 'react';
+
 import {
   EApiErrorCode,
   EPolicyValueKind,
@@ -12,7 +14,7 @@ import { useForm, useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 
 import { ApprovalTextField, ChoiceReadNotice, LeaveFormQuestion } from '@/features/approval';
-import { getFieldErrors, useFormLeave, useKeptRead } from '@/lib';
+import { getFieldErrors, getStandingRefusal, useFormLeave, useKeptRead } from '@/lib';
 import {
   Button,
   Callout,
@@ -104,7 +106,12 @@ export const PolicyChoiceDialog = ({
   const isOffLaw = !isPolicyValueAtLaw(choice.key, toPolicyInputValue(choice.key, value));
   const suffixKey = SUFFIX_KEYS[definition.valueKind];
   const chosen = offered.find((item) => item.id === regulationId);
+  // What the last "Lưu" sent, so a refusal under a field goes once that field changes.
+  const [sentValues, setSentValues] = useState<TPolicyChoiceFormValues | null>(null);
+  const values = useWatch({ control: form.control });
   const serverErrors = getFieldErrors(error);
+  const findServerCode = (field: TField): string | undefined =>
+    serverErrors.find((item) => item.field === field)?.code;
   const errorOf = (field: TField): string | undefined => {
     const own = form.formState.errors[field]?.message;
     if (own === 'validation.tooLong') {
@@ -112,7 +119,7 @@ export const PolicyChoiceDialog = ({
         ? t('error.POLICY_REASON_TOO_LONG')
         : t('error.tooLong', { field: t(LABEL_KEYS[field]) });
     }
-    const code = own ?? serverErrors.find((item) => item.field === field)?.code;
+    const code = own ?? (values[field] === sentValues?.[field] ? findServerCode(field) : undefined);
     if (code === EApiErrorCode.FieldRequired) {
       return t('error.required', { field: t(LABEL_KEYS[field]) });
     }
@@ -120,9 +127,12 @@ export const PolicyChoiceDialog = ({
       ? getPolicyFieldErrorText(code, name, t, getPolicyValueMaxLength(choice.key))
       : undefined;
   };
-  const refusal = error && serverErrors.length === 0 ? errorText(error) : null;
-  const handleSave = (values: TPolicyChoiceFormValues): void =>
-    onSave(toPolicyChoiceInput(choice.key, values));
+  const standing = serverErrors.length === 0 ? getStandingRefusal(form.formState, error) : null;
+  const refusal = standing ? errorText(standing) : null;
+  const handleSave = (input: TPolicyChoiceFormValues): void => {
+    setSentValues(form.getValues());
+    onSave(toPolicyChoiceInput(choice.key, input));
+  };
 
   return (
     <>

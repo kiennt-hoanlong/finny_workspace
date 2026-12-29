@@ -6,6 +6,7 @@ import { useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 
 import { ConfirmPasswordDialog } from '@/features/auth';
+import { getStandingRefusal } from '@/lib';
 import { Button, Callout, useToast } from '@mindra-ui';
 
 import {
@@ -47,7 +48,7 @@ export const ApprovalDecision = ({ request }: { request: IApprovalRequest }) => 
   });
   const noteError = formState.errors.note?.message;
   const approveRefusal = approve.dialog.isOpen ? null : approve.dialog.error;
-  const refusal = approveRefusal ?? reject.error;
+  const refusal = approveRefusal ?? getStandingRefusal(formState, reject.error);
 
   if (request.status !== EApprovalRequestStatus.Pending) return null;
   if (request.isCompanyInactive) {

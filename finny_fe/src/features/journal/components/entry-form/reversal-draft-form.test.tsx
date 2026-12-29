@@ -139,7 +139,7 @@ describe('ReversalDraftForm', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Lưu và ghi sổ' }));
 
     expect(
-      await screen.findByText('Bạn chưa nhập căn cứ quy định. Hãy nhập căn cứ rồi lưu lại'),
+      await screen.findByText('Chưa nhập Căn cứ quy định. Hãy nhập Căn cứ quy định'),
     ).toBeInTheDocument();
     expect(
       screen.getByText('Bạn chưa đính kèm tệp căn cứ. Hãy chọn tệp rồi lưu lại'),
@@ -168,7 +168,7 @@ describe('ReversalDraftForm', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Lưu nháp' }));
 
     expect(
-      await screen.findByText('Bạn chưa nhập căn cứ quy định. Hãy nhập căn cứ rồi lưu lại'),
+      await screen.findByText('Chưa nhập Căn cứ quy định. Hãy nhập Căn cứ quy định'),
     ).toBeInTheDocument();
     expect(screen.getByRole('textbox', { name: 'Căn cứ quy định' })).toBeInvalid();
     expect(
