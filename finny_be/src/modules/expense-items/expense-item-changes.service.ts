@@ -26,11 +26,7 @@ export class ExpenseItemChangesService {
   ) {}
 
   /** The item to write; one deleted since names who deleted it (MSG-CHUNG-10). */
-  async findRow(
-    tx: Prisma.TransactionClient,
-    id: string,
-    context: IAuditContext,
-  ): Promise<TExpenseItemRow> {
+  async findRow(tx: Prisma.TransactionClient, id: string): Promise<TExpenseItemRow> {
     const row = await tx.expenseItem.findUnique({ where: { id }, select: EXPENSE_ITEM_SELECT });
     if (row) {
       return row;
@@ -41,10 +37,7 @@ export class ExpenseItemChangesService {
     }
     throw expenseItemConflictError({
       code: EApiErrorCode.ExpenseItemRemoved,
-      mentions: [
-        readCode(line.before),
-        ...(await this.describeActor(tx, line, line.occurredAt, context)),
-      ],
+      mentions: [readCode(line.before), ...(await this.describeActor(tx, line, line.occurredAt))],
     });
   }
 
@@ -67,7 +60,7 @@ export class ExpenseItemChangesService {
     }
     throw expenseItemConflictError({
       code: EApiErrorCode.ExpenseItemChanged,
-      mentions: [row.code, ...(await this.describeActor(tx, line, row.updatedAt, context))],
+      mentions: [row.code, ...(await this.describeActor(tx, line, row.updatedAt))],
     });
   }
 
@@ -88,10 +81,9 @@ export class ExpenseItemChangesService {
     tx: Prisma.TransactionClient,
     line: ILastChange | null,
     fallback: Date,
-    { companyId }: IAuditContext,
   ): Promise<[string, string, string]> {
-    return describeChangeActor(line, fallback, (actorId) =>
-      companyId ? this.permissions.findRolesAt(tx, actorId, companyId) : Promise.resolve([]),
+    return describeChangeActor(line, fallback, (change) =>
+      this.permissions.findRoleOfChange(tx, change),
     );
   }
 }

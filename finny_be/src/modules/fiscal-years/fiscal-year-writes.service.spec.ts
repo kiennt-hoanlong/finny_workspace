@@ -191,7 +191,7 @@ class FakeDatabase {
 
 describe('FiscalYearWritesService', () => {
   let db: FakeDatabase;
-  const permissions = { holdsRole: jest.fn(), findRolesAt: jest.fn() };
+  const permissions = { holdsRole: jest.fn(), findRoleOfChange: jest.fn() };
   const auditLog = { record: jest.fn(), findLastChange: jest.fn() };
   const notices = { recordIssueDateFilled: jest.fn(), dispatch: jest.fn() };
   const files = { attach: jest.fn(), findRefs: jest.fn() };
@@ -589,7 +589,7 @@ describe('FiscalYearWritesService', () => {
         actorName: 'Trần Thị B',
         before: { taxNoticeNo: null },
       });
-      permissions.findRolesAt.mockResolvedValue(['CHIEF_ACCOUNTANT']);
+      permissions.findRoleOfChange.mockResolvedValue('CHIEF_ACCOUNTANT');
 
       const changed = await service
         .update(year.id, { expectedUpdatedAt: '2026-11-30T00:00:00.000Z' }, user, context)
@@ -605,7 +605,10 @@ describe('FiscalYearWritesService', () => {
         companyId: HL,
         actions: [EAuditAction.Update, EAuditAction.Create],
       });
-      expect(permissions.findRolesAt).toHaveBeenCalledWith(db, 'ktt-2', HL);
+      expect(permissions.findRoleOfChange).toHaveBeenCalledWith(
+        db,
+        expect.objectContaining({ actorId: 'ktt-2' }),
+      );
     });
 
     it('E13: a year deleted since names its year from the log, who deleted it and when', async () => {
@@ -615,7 +618,7 @@ describe('FiscalYearWritesService', () => {
         actorName: 'Trần Thị B',
         before: { year: 2025 },
       });
-      permissions.findRolesAt.mockResolvedValue(['ACCOUNTANT', 'CASHIER']);
+      permissions.findRoleOfChange.mockResolvedValue(null);
 
       const removed = await update('fy-gone', { taxNoticeNo: 'x' }).catch(
         (caught: unknown) => caught,

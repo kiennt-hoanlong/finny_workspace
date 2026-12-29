@@ -163,7 +163,7 @@ export class ExpenseItemWritesService {
   ): Promise<IExpenseItem> {
     const nameFold = foldSearchText(input.name);
     await this.saving(input.code, nameFold, id, async (tx) => {
-      const row = await this.changes.findRow(tx, id, context);
+      const row = await this.changes.findRow(tx, id);
       const data = composeSaveData(input, row);
       const found = await this.readSaveContext(tx, input, {
         parentId: row.parentId,

@@ -220,7 +220,7 @@ Trong các bảng, "mới" là case thêm ở lần rà soát case ngày 29/12/2
 | 8 | Danh sách | không có: diff chỉ thêm cột `updatedAt` vào view, không đổi lọc, sắp xếp, phân trang | | |
 | 9 | Phân quyền và phạm vi | Câu từ chối nêu tên người; bản ghi của pháp nhân khác; vai trò của người đổi | TC-07 R69, TC-09 E39, TC-03 R148 | TC-03 R153, TC-07 R78 |
 | 10 | Nhánh của biểu đồ | không có: các biểu đồ của 10, 13, 15, 16 không có nhánh nào cho sửa cùng lúc; nhánh nằm ở bảng FIN-01 mục 6 | (xem bảng 1) | |
-| 11 | Câu chữ và chi tiết | MSG-CHUNG-02, 03, 04, 10 cho tám loại bản ghi | Bảng 1 | TC-03 R153, R155 (FAIL), R154, E146 (chờ BA) |
+| 11 | Câu chữ và chi tiết | MSG-CHUNG-02, 03, 04, 10 cho tám loại bản ghi | Bảng 1 | TC-03 R153 đến R156, E151 đến E154, E146 (chờ BA) |
 | 12 | Điều hướng | Không thêm route, không thêm chỗ tự chuyển; đổi kết quả "bị từ chối" trên hai trang chi tiết và sáu danh sách | TC-07 E36, R50; TC-08 H06, R52 | TC-07 E42, TC-08 E79, TC-03 E149 |
 | 13 | Bàn phím và tiêu điểm | Lệnh gửi của 7 hộp Sửa, 12 hộp hỏi, 3 hộp gửi, trang chi tiết loại chứng từ | TC-03 H117, E113, R121; TC-09 E30; TC-07 E14 | TC-03 E147, E148 |
 | 14 | Trạng thái đổi khi trang đang mở | Bản ghi bị sửa, xóa khi hộp đang mở | TC-07 R65; TC-08 E77; `catalogue-versions-currency-regulation.test.tsx` (đọc lại sau hộp) | TC-03 E149, TC-07 R78 |
@@ -249,7 +249,7 @@ Vị trí viết tắt: F6.<n> là finny-tai-lieu-ba/docs/r0-fin-01.md@d195d9e, 
 | --- | --- | --- | --- |
 | 1 | "Hai người sửa cùng lúc: bản ghi đã bị người khác đổi kể từ lúc mình mở. Khi đó hệ thống không lưu gì" | F6.7 | TC-03 R140, R146; TC-04 R114; TC-07 R65, R71; TC-08 R61, R67; TC-09 R73 |
 | 2 | "và hiện MSG-CHUNG-02, nêu bản ghi, người đã đổi và lúc đổi" | F6.7 | như dòng 1; chữ: `stale-record-text.test.ts` |
-| 3 | "Người đã đổi gọi bằng họ tên thật kèm vai trò người đó dùng khi lưu thay đổi" | F6.7 | Một vai trò, cùng pháp nhân: như dòng 1. Khác pháp nhân: mới TC-03 R153 (FAIL) |
+| 3 | "Người đã đổi gọi bằng họ tên thật kèm vai trò người đó dùng khi lưu thay đổi" | F6.7 | Một vai trò, cùng pháp nhân: như dòng 1. Khác pháp nhân: TC-03 R153. Nhiều vai trò: TC-03 R156, E154 |
 | 4 | "người giữ nhiều vai thì nêu vai dùng lúc lưu" | F6.7 | Ngoài phạm vi: FIN-01 (nhật ký chưa lưu vai), `US-02/plan.md` dòng 36. Lưu ý: TC-03 R140, TC-07 R65, TC-08 R61 đang ghim ngược lại |
 | 5 | "Chính người dùng đã đổi bản ghi ở thẻ hoặc cửa sổ trình duyệt khác, với nội dung khác, thì cũng bị chặn lưu đè: hệ thống không lưu gì" | F6.7 | TC-03 R141, R147; TC-04 R115; TC-07 R66, R72; TC-08 R62, R68; TC-09 R74 |
 | 6 | "và hiện MSG-CHUNG-03, không hiện câu thành công" | F6.7 | như dòng 5 |
@@ -262,8 +262,8 @@ Vị trí viết tắt: F6.<n> là finny-tai-lieu-ba/docs/r0-fin-01.md@d195d9e, 
 | 13 | "Người dùng vừa đổi họ tên thì ghi họ tên sau lần đổi" | F6.7 | mới TC-03 R154 |
 | 14 | "Việc hệ thống tự chạy đổi thì câu ghi "đã được Hệ thống đổi lúc …", không có vai trò" | F6.7 | TC-08 R61 (e2e "a change Finny made itself", unit "names Finny when nobody did it") |
 | 15 | "MSG-CHUNG-03 viết loại bản ghi bằng chữ thường" | F6.7 | TC-03 R141, TC-04 R115, TC-07 R66, TC-08 R62, TC-09 R74 |
-| 16 | "Vai trò trong câu là một vai trò theo dòng 23, không thêm "tại <pháp nhân>"" | F6.7 | mới TC-03 R153 (FAIL) |
-| 17 | "Người đã đổi sau đó bị khóa hoặc nghỉ việc thì câu vẫn ghi họ tên và vai trò của người đó lúc lưu" | F6.7 | mới TC-03 R154 (bị khóa), R155 (mất vai trò, nghỉ việc; FAIL) |
+| 16 | "Vai trò trong câu là một vai trò theo dòng 23, không thêm "tại <pháp nhân>"" | F6.7 | TC-03 R153 |
+| 17 | "Người đã đổi sau đó bị khóa hoặc nghỉ việc thì câu vẫn ghi họ tên và vai trò của người đó lúc lưu" | F6.7 | mới TC-03 R154 (bị khóa), R155 (mất vai trò, nghỉ việc), E151, E152 |
 | 18 | "Các kiểm tra chạy lại lúc ghi theo QT-11a" | F6.7 | TC-03 E145, R152; TC-07 E41; TC-08 E76 |
 | 19 | "Yêu cầu ghi mang pháp nhân lúc mở biểu mẫu theo QT-08" | F6.7 | Ngoài phạm vi: nhánh không đổi; TC-07 R46, TC-08 E68 chạy lại |
 | 20 | "các phân hệ khác dẫn chiếu dòng này và chỉ thêm tên bản ghi, không chép lại câu báo" | F6.7 | Câu hỏi BA đã ghi ở US-03 (19), US-04 (7), US-07, US-08, US-09 |
@@ -278,7 +278,7 @@ Vị trí viết tắt: F6.<n> là finny-tai-lieu-ba/docs/r0-fin-01.md@d195d9e, 
 | 29 | "Bản ghi vừa bị người khác xóa không thuộc dòng này mà theo dòng 7" | F6.12 | như dòng 9 |
 | 30 | "Chữ cố định giữ nguyên; phần cụ thể thay bằng dữ liệu thật tại thời điểm đó" | F6.23 | `stale-record-text.test.ts` |
 | 31 | "Câu báo, tin nhắn và nhãn ngắn viết giờ trước ngày: hh:mm dd/mm/yyyy" | F6.23 | `stale-record-text.test.ts` |
-| 32 | "Hai vai trò cùng cho quyền làm việc đó thì ghi vai trò đứng trước theo thứ tự ở QT-24 a" | F6.23 | Ngoài phạm vi: như dòng 4 |
+| 32 | "Hai vai trò cùng cho quyền làm việc đó thì ghi vai trò đứng trước theo thứ tự ở QT-24 a" | F6.23 | TC-03 R156 |
 | 33 | "Việc do hệ thống tự chạy mà câu mẫu mở đầu bằng chức vụ thì thay chức vụ bằng "Hệ thống", không có ngoặc" | F6.23 | như dòng 14 |
 | 34 | Phần còn lại của dòng 23 (chữ đầu tin, "tại <pháp nhân>" trong tin, đổi tên vai trò) | F6.23 | Ngoài phạm vi: tin Lark, FIN-01 và FIN-21; nhánh không gửi tin mới |
 | 35 | MSG-CHUNG-02: "<Loại bản ghi> <mã> đã được <họ tên>, <vai trò>, đổi lúc <hh:mm dd/mm/yyyy>. Hãy tải lại trang để xem bản mới nhất" | F7.1 | như dòng 1; chữ đúng từng chữ ở `stale-record-text.test.ts` |
@@ -385,3 +385,30 @@ Các case đang có mà bảng 5 chỉ ra chạy lại bằng test tự động 
 - Đề nghị bị rút hoặc từ chối giữa hai lần bấm Gửi của cùng một hộp: cần ba người thao tác trong vài giây, không có vế đặc tả nào.
 - Hai lần lưu rơi vào cùng một mili giây: không dựng được bằng test, không có vế đặc tả.
 - Thẻ mở từ trước khi phát hành gửi thiếu phiên bản: API đã kiểm (TC-07 R73); giao diện bản cũ không dựng lại được.
+
+## Vai trò lúc lưu trong câu báo (29/12/2026)
+
+Nguồn: finny-tai-lieu-ba/docs/r0-fin-01.md@d195d9e, mục 6 dòng 7, dòng 23, QT-24 a. Điều phối đã chọn phương án không đổi schema.
+
+Cách làm (`finny_be/src/modules/access-control/role-at-save.ts`, `role-at-save.rules.ts`):
+
+- Nhật ký không có cột vai trò. Lấy vai trò và ô quyền đang có, rồi bỏ đi mọi thay đổi có số thứ tự lớn hơn dòng lưu (dòng gán, gỡ vai trò; dòng bật, tắt ô ma trận).
+- Quyền của việc: Thêm, Sửa, Xóa, Đổi chính sách theo thao tác của dòng; dòng Sửa có đổi trạng thái cần ô Xóa, trừ Kích hoạt hạng mục cần ô Sửa; lựa chọn của Tổng giám đốc, và việc Tổng giám đốc xác nhận hoặc từ chối, lấy vai trò Tổng giám đốc.
+- Bản ghi của một pháp nhân xét vai trò ở pháp nhân đó; bản ghi dùng chung và việc xác nhận xét mọi pháp nhân. Nhiều vai trò cùng có quyền thì lấy theo thứ tự QT-24 a.
+- Không tìm ra thì câu không nêu vai trò.
+- Chỉ đọc khi lần lưu bị từ chối. Lần lưu thành công không thêm truy vấn.
+
+Giới hạn: migration `20261218090000_fin13_amend_posted_permission` thêm ô quyền FIN-13 mà không ghi nhật ký, nên với lần lưu trước đó ô này được xem như đã bật. Các câu báo ở bảng dưới không dùng ô này. Bản ghi dùng chung không cho biết người lưu làm ở pháp nhân nào, nên người giữ hai vai trò cùng có quyền ở hai pháp nhân được gọi theo QT-24 a.
+
+Bảng ảnh hưởng:
+
+| Màn hình | Hàm gọi | Test chạy lại |
+| --- | --- | --- |
+| FIN-01, tên và mô tả vai trò | `role-definitions.service.ts` | `roles.e2e-spec.ts`; câu luôn nêu Quản trị, không dùng vai trò tìm được |
+| FIN-02, tài khoản | `account-versions.service.ts` | `accounts-versions.e2e-spec.ts` (E56, E57 đổi kết quả), `accounts.e2e-spec.ts` |
+| FIN-02, năm tài chính | `fiscal-year-writes.service.ts` | `fiscal-years.e2e-spec.ts` |
+| FIN-02, chính sách, tham số, lựa chọn của Tổng giám đốc | `policy-writes.service.ts`, `control-setting-versions.service.ts` | `accounting-policies-versions.e2e-spec.ts`, `control-settings-versions.e2e-spec.ts` (E64 đổi kết quả) |
+| FIN-02, chỉ tiêu, dòng nối, nghiệp vụ mẫu | `report-line-account-writes.service.ts`, `cash-flow-mapping-writes.service.ts`, `sample-entry-stale.service.ts` | `report-lines`, `cash-flow-mappings`, `sample-entries` |
+| FIN-02, hạng mục chi phí | `expense-item-changes.service.ts` | `expense-items.e2e-spec.ts` |
+| FIN-02, dòng tra MISA | `misa-account-writes.service.ts` | `misa-accounts.e2e-spec.ts` |
+| FIN-02, tám danh mục của bảng 1 | `record-versions.service.ts` | `catalogue-versions-*.e2e-spec.ts`, `cash-source-versions.e2e-spec.ts` |

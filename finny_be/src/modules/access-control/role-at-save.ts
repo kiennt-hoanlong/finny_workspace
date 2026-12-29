@@ -1,0 +1,146 @@
+import { EApprovalRequestStatus, EAuditObjectType, ECompanyRole } from '@finny/shared';
+import { Prisma } from '@prisma/client';
+import { ILastChange } from '../audit-log/audit-log.service';
+import {
+  findSaveRight,
+  readCellBefore,
+  readRolesBefore,
+  ROLES_IN_ORDER,
+  TSaveRight,
+} from './role-at-save.rules';
+
+type TClient = Prisma.TransactionClient;
+
+/** The oldest line of each group, of lines in the order they were written. */
+const keepOldest = <T>(lines: readonly T[], keyOf: (line: T) => string): Map<string, T> => {
+  const oldest = new Map<string, T>();
+  lines.forEach((line) => {
+    const key = keyOf(line);
+    if (!oldest.has(key)) oldest.set(key, line);
+  });
+  return oldest;
+};
+
+/** A CEO who confirms or rejects a request writes the record's line in the same operation. */
+const isDecision = async (tx: TClient, { traceId, actorId }: ILastChange): Promise<boolean> => {
+  if (traceId === null) {
+    return false;
+  }
+  const { Approved, Rejected } = EApprovalRequestStatus;
+  const decision = await tx.auditLog.findFirst({
+    where: {
+      traceId,
+      actorId,
+      objectType: EAuditObjectType.ApprovalRequest,
+      OR: [Approved, Rejected].map((status) => ({ after: { path: ['status'], equals: status } })),
+    },
+    select: { seq: true },
+  });
+  return decision !== null;
+};
+
+/**
+ * The roles the person held at any of the companies when line `seq` was written: those held now,
+ * with every assignment and removal logged since undone. `null` when a line does not tell.
+ */
+const findRolesThen = async (
+  tx: TClient,
+  { userId, seq, companyIds }: { userId: string; seq: number; companyIds: string[] },
+): Promise<Set<ECompanyRole> | null> => {
+  const [held, lines] = await Promise.all([
+    tx.userCompanyRole.findMany({
+      where: { userId, companyId: { in: companyIds } },
+      select: { companyId: true, role: true },
+    }),
+    tx.auditLog.findMany({
+      where: {
+        objectType: EAuditObjectType.UserCompanyRole,
+        // By whole keys, which the index finds: `user:company`, and `user:company:role` as the
+        // setup and the creation of a company write it.
+        objectId: {
+          in: companyIds.flatMap((companyId) => [
+            `${userId}:${companyId}`,
+            ...ROLES_IN_ORDER.map((role) => `${userId}:${companyId}:${role}`),
+          ]),
+        },
+        seq: { gt: seq },
+      },
+      orderBy: { seq: 'asc' },
+      select: { companyId: true, before: true, after: true },
+    }),
+  ]);
+  const changes = keepOldest(lines, ({ companyId }) => companyId ?? '');
+  const then = new Set(held.filter((row) => !changes.has(row.companyId)).map(({ role }) => role));
+  for (const change of changes.values()) {
+    const before = readRolesBefore(change);
+    if (before === null) {
+      return null;
+    }
+    before.forEach((role) => then.add(role));
+  }
+  return then;
+};
+
+/** The roles that had the right when line `seq` was written, from the matrix and its log. */
+const findRolesWithRight = async (
+  tx: TClient,
+  right: TSaveRight,
+  seq: number,
+): Promise<Set<ECompanyRole>> => {
+  if (right === ECompanyRole.Ceo) {
+    return new Set([right]);
+  }
+  const keyOf = (role: ECompanyRole): string => `${role}:${right}`;
+  const [cells, lines] = await Promise.all([
+    tx.rolePermission.findMany({ where: { permissionCode: right }, select: { role: true } }),
+    tx.auditLog.findMany({
+      where: {
+        objectType: EAuditObjectType.RolePermission,
+        objectId: { in: ROLES_IN_ORDER.map(keyOf) },
+        seq: { gt: seq },
+      },
+      orderBy: { seq: 'asc' },
+      select: { objectId: true, before: true },
+    }),
+  ]);
+  const changes = keepOldest(lines, ({ objectId }) => objectId ?? '');
+  const isOnNow = new Set<ECompanyRole>(cells.map(({ role }) => role));
+  return new Set(
+    ROLES_IN_ORDER.filter((role) => {
+      const change = changes.get(keyOf(role));
+      return change ? readCellBefore(change.before) === true : isOnNow.has(role);
+    }),
+  );
+};
+
+/**
+ * The role a logged change was made by, as it was at that moment (FIN-01 mục 6 dòng 7, 23): of the
+ * roles the person held, the first in the order of QT-24 a that gave them the right to do it. The
+ * log keeps no role, so what was assigned, removed or switched since is undone. A record of the
+ * group is looked at in every company, since its line does not say where its author worked.
+ * `null` when no role is found: nothing is guessed.
+ */
+export const findRoleAtSave = async (
+  tx: TClient,
+  line: ILastChange,
+): Promise<ECompanyRole | null> => {
+  const { actorId, seq, companyId } = line;
+  if (actorId === null) {
+    return null;
+  }
+  const isDecided = await isDecision(tx, line);
+  const right = isDecided ? ECompanyRole.Ceo : findSaveRight(line);
+  if (right === null) {
+    return null;
+  }
+  // The CEO who decides may stand in for the one of the company (FIN-21 UC 4.9).
+  const companyIds =
+    companyId === null || isDecided
+      ? (await tx.company.findMany({ select: { id: true } })).map(({ id }) => id)
+      : [companyId];
+  const [held, granting] = await Promise.all([
+    findRolesThen(tx, { userId: actorId, seq, companyIds }),
+    findRolesWithRight(tx, right, seq),
+  ]);
+  return ROLES_IN_ORDER.find((role) => held?.has(role) && granting.has(role)) ?? null;
+};
