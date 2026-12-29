@@ -93,8 +93,9 @@ export const useRemovePartnerAliasMutation = () => {
  * (accounts, settings) are left to go, never read again into a 404. A 404 is a partner that is not
  * there at all: the page leaves all the same, so the cache is cleared the same way before it does.
  * A partner someone else deleted first leaves the lists too, but its page stays: it says who did.
+ * `onDone` comes last, even once the page was left (`useUpdatePartnerMutation`).
  */
-export const useDeletePartnerMutation = () => {
+export const useDeletePartnerMutation = (onDone: () => void) => {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: deletePartner,
@@ -110,6 +111,7 @@ export const useDeletePartnerMutation = () => {
       ].forEach((queryKey) => {
         void queryClient.invalidateQueries({ queryKey });
       });
+      if (error === null) onDone();
     },
   });
 };

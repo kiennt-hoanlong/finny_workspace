@@ -24,21 +24,18 @@ export const usePartnerBankAccountChange = (partnerId: string) => {
   const { t } = useTranslation('partner');
   const { t: tCommon } = useTranslation('common');
   const toast = usePartnerToast();
-  const { mutate, reset, isPending, error } = useUpdatePartnerBankAccountMutation();
+  const { mutate, reset, isPending, error } = useUpdatePartnerBankAccountMutation(
+    (saved, { input }) => {
+      toast.showBankAccountDone(getDoneAction(input), saved);
+    },
+  );
 
   const change = (account: IPartnerBankAccount, input: IUpdatePartnerBankAccountInput): void => {
-    mutate(
-      {
-        partnerId,
-        accountId: account.id,
-        input: { ...input, expectedUpdatedAt: account.updatedAt },
-      },
-      {
-        onSuccess: (saved) => {
-          toast.showBankAccountDone(getDoneAction(input), saved);
-        },
-      },
-    );
+    mutate({
+      partnerId,
+      accountId: account.id,
+      input: { ...input, expectedUpdatedAt: account.updatedAt },
+    });
   };
 
   return {

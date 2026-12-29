@@ -163,7 +163,7 @@ describe('PartnerImportPendingCard', () => {
     await userEvent.click(screen.getByLabelText('Lý do'));
     await userEvent.paste(`${longest}x`);
     expect(
-      screen.getByText('Lý do tối đa 1.000 ký tự, phần thừa đã bị cắt. Hãy kiểm tra lại'),
+      await screen.findByText('Lý do tối đa 1.000 ký tự, phần thừa đã bị cắt. Hãy kiểm tra lại'),
     ).toBeInTheDocument();
     await press('Bỏ qua dòng');
     await waitFor(() => {

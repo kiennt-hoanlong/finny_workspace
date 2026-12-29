@@ -10,6 +10,8 @@ interface IDeactivatePartnerDialogProps {
   /** The change was sent: the dialog waits for it. */
   isPending: boolean;
   error: IPartnerConfirmDialogError | null;
+  /** The same command could only be refused again (`isPartnerOutOfDate`). */
+  isConfirmDisabled?: boolean;
   onConfirm: () => void;
   /** "Không", Escape or a click outside: nothing is sent. */
   onCancel: () => void;
@@ -24,6 +26,7 @@ export const DeactivatePartnerDialog = ({
   code,
   isPending,
   error,
+  isConfirmDisabled,
   onConfirm,
   onCancel,
 }: IDeactivatePartnerDialogProps) => {
@@ -35,6 +38,7 @@ export const DeactivatePartnerDialog = ({
       confirmLabel={t('detail.deactivate')}
       description={t('detail.deactivateDescription')}
       error={error}
+      isConfirmDisabled={isConfirmDisabled}
       isPending={isPending}
       onCancel={onCancel}
       onConfirm={onConfirm}

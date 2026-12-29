@@ -3,7 +3,12 @@ import { EApiErrorCode, EAuditObjectType, ECompanyRole } from '@finny/shared';
 import { createI18n } from '@/i18n';
 import { ApiError, NetworkError } from '@/lib';
 
-import { getPartnerErrorText, isPartnerOutOfDate, isPartnerRemoved } from './partner-error-text';
+import {
+  getCommonErrorText,
+  getPartnerErrorText,
+  isPartnerOutOfDate,
+  isPartnerRemoved,
+} from './partner-error-text';
 
 import type { TPartnerCommand } from './partner-error-text';
 
@@ -116,6 +121,20 @@ describe('getPartnerErrorText', () => {
         /^Máy chủ phản hồi quá lâu\. Thao tác có thể đã được thực hiện/,
       );
     });
+  });
+});
+
+describe('getCommonErrorText', () => {
+  it.each([
+    [
+      '7f3a9c2e',
+      'Hệ thống gặp lỗi, mã tra cứu 7f3a9c2e. Hãy thử lại hoặc gửi mã này cho quản trị viên',
+    ],
+    [undefined, 'Đã có lỗi xảy ra. Vui lòng thử lại.'],
+  ])('reads the common sentence, with the code of the request (%s)', (requestId, sentence) => {
+    const error = new ApiError(500, '', { code: EApiErrorCode.Internal, requestId });
+
+    expect(getCommonErrorText(error, t)).toBe(sentence);
   });
 });
 

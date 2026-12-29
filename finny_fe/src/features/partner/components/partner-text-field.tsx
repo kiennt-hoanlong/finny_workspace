@@ -7,7 +7,7 @@ import styles from './partner-form.module.css';
 import type { ComponentProps } from 'react';
 
 type TPartnerTextFieldProps = Omit<ComponentProps<typeof Input>, 'id'> & {
-  /** Id of the text box, which the label and the hint point at. */
+  /** Id of the text box; the ids of its hint and of its error start with it. */
   id: string;
   label: string;
   isRequired?: boolean;
@@ -37,8 +37,9 @@ export const PartnerTextField = ({
 }: TPartnerTextFieldProps) => {
   const { t } = useTranslation('common');
   const hintId = `${id}-hint`;
+  const errorId = `${id}-error`;
   const boxProps = {
-    'aria-describedby': hint ? hintId : undefined,
+    'aria-describedby': cn(hint && hintId, error && errorId) || undefined,
     'aria-invalid': isInvalid,
     'aria-required': isRequired,
     id,
@@ -64,7 +65,7 @@ export const PartnerTextField = ({
           {hint}
         </p>
       ) : null}
-      <FieldError>{error}</FieldError>
+      <FieldError id={errorId}>{error}</FieldError>
     </Field>
   );
 };

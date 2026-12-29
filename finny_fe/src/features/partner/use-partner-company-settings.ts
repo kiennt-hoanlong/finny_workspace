@@ -11,7 +11,7 @@ import { isPartnerRemoved } from './partner-error-text';
 import { partnerCompanySettingListOptions, partnerKeys } from './queries';
 import { partnerCompanySettingFormSchema } from './schemas';
 
-import type { IPartnerCompanySettingValues } from '@finny/shared';
+import type { IPartnerCompanySetting, IPartnerCompanySettingValues } from '@finny/shared';
 
 import type { TPartnerCompanySettingFormValues } from './schemas';
 
@@ -23,9 +23,12 @@ export const usePartnerCompanySettingsQuery = (partnerId: string) =>
  * UC 4.7 "Lưu". The rows are read again whether it worked or not: a 409 (the partner merged, the
  * company stopped) or a timeout means the rows on screen are out of date. A partner merged
  * meanwhile is read again too, so the page shows what it has become. One deleted meanwhile has no
- * rows left to read: its page keeps what it shows, with who deleted it.
+ * rows left to read: its page keeps what it shows, with who deleted it. `onDone` comes last, even
+ * once the page was left (`useUpdatePartnerMutation`).
  */
-export const useUpdatePartnerCompanySettingMutation = () => {
+export const useUpdatePartnerCompanySettingMutation = (
+  onDone: (saved: IPartnerCompanySetting) => void,
+) => {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: updatePartnerCompanySetting,
@@ -34,9 +37,10 @@ export const useUpdatePartnerCompanySettingMutation = () => {
         void queryClient.invalidateQueries({ queryKey: partnerKeys.detail(partnerId) });
       }
     },
-    onSettled: async (_setting, error, { partnerId }) => {
+    onSettled: async (saved, error, { partnerId }) => {
       if (isPartnerRemoved(error)) return;
       await queryClient.invalidateQueries({ queryKey: partnerKeys.companySettings(partnerId) });
+      if (saved) onDone(saved);
     },
   });
 };

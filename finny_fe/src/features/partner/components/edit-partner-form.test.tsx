@@ -7,6 +7,7 @@ import {
   individualPartnerFixture,
   internalCompanyFixture,
   partnerFixture,
+  refuseLate,
   renderWithProviders,
   server,
   stubModalDialogs,
@@ -222,6 +223,16 @@ describe('EditPartnerForm', () => {
     await save();
 
     await waitFor(() => expect(listMessages()).toEqual(['The partner name is missing. Enter it']));
+  });
+
+  it('gives the focus back to "Lưu" once the save was refused', async () => {
+    server.use(http.patch('*/partners/:id', refuseLate));
+    renderWithProviders(<EditPartnerForm partner={partnerFixture} />);
+
+    await save();
+
+    expect(await screen.findByText('The partner was not saved')).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Save' })).toHaveFocus());
   });
 
   it('opens a person with the numbers masked as they came, and asks for nothing in full', () => {

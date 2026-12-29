@@ -18,7 +18,7 @@ const companyId = partnerCompanySettingFixture.company.id;
 
 const SaveProbe = () => {
   const settings = usePartnerCompanySettingsQuery(partnerId);
-  const save = useUpdatePartnerCompanySettingMutation();
+  const save = useUpdatePartnerCompanySettingMutation(vi.fn());
   const onClick = () =>
     save.mutate({ partnerId, companyId, input: { receivableAccountCode: '1311' } });
   return (

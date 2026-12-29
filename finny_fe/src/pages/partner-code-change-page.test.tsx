@@ -269,7 +269,7 @@ describe('PartnerCodeChangePage', () => {
     await userEvent.paste(`${longest}x`);
 
     expect(
-      screen.getByText('Lý do tối đa 1.000 ký tự, phần thừa đã bị cắt. Hãy kiểm tra lại'),
+      await screen.findByText('Lý do tối đa 1.000 ký tự, phần thừa đã bị cắt. Hãy kiểm tra lại'),
     ).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Từ chối' }));
     await waitFor(() =>

@@ -37,7 +37,7 @@ const recordUploads = (): unknown[] => {
   server.use(
     http.post('*/partner-imports', async ({ request }) => {
       bodies.push(await request.json());
-      return HttpResponse.json({ code: 'INTERNAL' }, { status: 500 });
+      return HttpResponse.json({ code: 'INTERNAL', requestId: 'req-upload' }, { status: 500 });
     }),
   );
   return bodies;
@@ -161,7 +161,8 @@ describe('PartnerImportUploadCard', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Upload' }));
 
     expect(await screen.findByRole('alert')).toHaveTextContent(
-      'Something went wrong. Please try again.',
+      'The system ran into an error, reference code req-upload. Please try again or send this ' +
+        'code to an administrator',
     );
     // The file is not at fault.
     expect(getFileInput()).not.toHaveAttribute('aria-invalid', 'true');
