@@ -77,6 +77,16 @@ describe('composeExpenseTree (4.8 bước 1)', () => {
     expect(codes()).toEqual(['CP', 'CP-DUAN', 'KD', 'VP', 'VP-DIEN', 'VP-THUE']);
   });
 
+  it('H38 keeps the group CP first, the other groups by code', () => {
+    const rows = [row({ code: 'AA' }), row({ code: 'BB', parentId: 'AA', level: 2 }), ...ROWS];
+
+    const tree = composeExpenseTree(rows, DEFAULT_EXPENSE_FILTER);
+
+    expect(tree.map(({ item }) => item.code)).toEqual([
+      ...['CP', 'CP-DUAN', 'AA', 'BB', 'KD', 'VP', 'VP-DIEN', 'VP-THUE'],
+    ]);
+  });
+
   it('E12 shows stopped items only when the status filter asks for them, with their group', () => {
     expect(codes({ ...DEFAULT_EXPENSE_FILTER, status: Inactive })).toEqual(['VP', 'VP-CU']);
   });
@@ -236,6 +246,10 @@ describe('composeExpensePlace (QT-93 a, b)', () => {
     filter: Partial<typeof DEFAULT_EXPENSE_FILTER> = {},
     items = ROWS,
   ) => composeExpensePlace(items, { ...DEFAULT_EXPENSE_FILTER, ...filter }, { kind, item });
+
+  it('E45 a deleted group before CP by code selects the group below it, not CP', () => {
+    expect(place('deleted', row({ code: 'AA' })).selected).toBe('KD');
+  });
 
   it('H12 a stopped item moves the status filter to Ngừng dùng', () => {
     expect(place('status', itemOf('VP-THUE', { status: Inactive }))).toEqual({
