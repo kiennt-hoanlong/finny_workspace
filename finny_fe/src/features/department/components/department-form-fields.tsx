@@ -1,8 +1,4 @@
-import {
-  DEPARTMENT_CODE_MAX_LENGTH,
-  DEPARTMENT_NAME_MAX_LENGTH,
-  EDepartmentStatus,
-} from '@finny/shared';
+import { DEPARTMENT_NAME_MAX_LENGTH, EDepartmentStatus } from '@finny/shared';
 import { useTranslation } from 'react-i18next';
 
 import {
@@ -12,11 +8,13 @@ import {
   FieldError,
   FieldLabel,
   Input,
+  LimitedInput,
   Select,
   SelectOption,
 } from '@mindra-ui';
 
 import { formatDepartmentRef } from '../format';
+import { DepartmentCodeField } from './department-code-field';
 import styles from './department.module.css';
 import { LockedDepartmentFields } from './locked-department-fields';
 
@@ -55,7 +53,7 @@ export const DepartmentFormFields = ({
   errorText,
 }: IDepartmentFormFieldsProps) => {
   const { t } = useTranslation('department');
-  const codeError = errorText('code', t('form.code'));
+  const { t: tCommon } = useTranslation('common');
   const nameError = errorText('name', t('form.name'));
   const parentError = errorText('parentId');
   const headError = errorText('headEmployeeId');
@@ -69,22 +67,11 @@ export const DepartmentFormFields = ({
         </FieldLabel>
         <Input readOnly className={styles.readOnly} id="department-company" value={companyLabel} />
       </Field>
-      <Field data-invalid={Boolean(codeError)}>
-        <FieldLabel className={styles.required} htmlFor="department-code">
-          {t('form.code')}
-        </FieldLabel>
-        <Input
-          aria-invalid={Boolean(codeError)}
-          aria-required="true"
-          autoComplete="off"
-          className={cn(isCodeLocked && styles.readOnly)}
-          id="department-code"
-          maxLength={DEPARTMENT_CODE_MAX_LENGTH}
-          readOnly={isCodeLocked}
-          {...form.register('code')}
-        />
-        <FieldError>{codeError}</FieldError>
-      </Field>
+      <DepartmentCodeField
+        errorText={errorText('code', t('form.code'))}
+        form={form}
+        isLocked={isCodeLocked}
+      />
       {department?.status === EDepartmentStatus.Inactive ? (
         <LockedDepartmentFields department={department} />
       ) : (
@@ -93,12 +80,16 @@ export const DepartmentFormFields = ({
             <FieldLabel className={styles.required} htmlFor="department-name">
               {t('form.name')}
             </FieldLabel>
-            <Input
+            <LimitedInput
               aria-invalid={Boolean(nameError)}
               aria-required="true"
               autoComplete="off"
               id="department-name"
               maxLength={DEPARTMENT_NAME_MAX_LENGTH}
+              cutNote={tCommon('input.cut', {
+                field: t('form.name'),
+                max: DEPARTMENT_NAME_MAX_LENGTH,
+              })}
               {...form.register('name')}
             />
             <FieldError>{nameError}</FieldError>

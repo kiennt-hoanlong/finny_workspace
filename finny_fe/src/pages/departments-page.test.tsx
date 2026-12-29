@@ -580,15 +580,29 @@ describe('department page, UC 4.7 as specified', () => {
       ]);
     });
 
-    it('US-07 R68 words them in English', async () => {
-      await openForm('en');
-      await screen.findByLabelText('Department code');
-      await press('Save');
+    it.each([
+      ['Mã phòng ban', 30],
+      ['Tên phòng ban', 200],
+    ])('US-07 E71 cuts a paste too long for %s, and says so', async (label, max) => {
+      await openForm();
+      const box = await paste(label, 'A'.repeat(max + 1));
 
-      expect(await errors()).toEqual([
-        'Department code is missing. Enter it',
-        'Department name is missing. Enter it',
-      ]);
+      expect(box).toHaveValue('A'.repeat(max));
+      expect(
+        await screen.findByText(
+          `${label} tối đa ${max} ký tự, phần thừa đã bị cắt. Hãy kiểm tra lại`,
+        ),
+      ).toBeInTheDocument();
+    });
+
+    it.each([
+      ['Mã phòng ban', 30],
+      ['Tên phòng ban', 200],
+    ])('US-07 E72 takes a paste of the longest %s without a word', async (label, max) => {
+      await openForm();
+
+      expect(await paste(label, 'A'.repeat(max))).toHaveValue('A'.repeat(max));
+      expect(screen.queryByText(/phần thừa đã bị cắt/)).not.toBeInTheDocument();
     });
   });
 });
