@@ -232,7 +232,7 @@
     "periodRequired": "Chưa chọn kỳ. Hãy chọn kỳ",
     "onlyNew": "Chỉ xuất bút toán chưa từng xuất sang MISA",
     "onlyNewNote": "Bỏ đánh dấu thì xuất cả kỳ, gồm cả bút toán đã xuất trước đây",
-    "partnerReminder": "Hãy xuất danh bạ đối tác mới trong kỳ (FIN-03) và nhập vào MISA trước khi nhập tệp này",
+    "partnerReminder": "Kỳ này có đối tác mới chưa có trên MISA. Hãy xuất danh bạ đối tác, nhập vào MISA trước, rồi mới nhập tệp này",
     "noEntries": "Kỳ {{period}} chưa có bút toán đã chốt để xuất. Hãy chốt version MISA của kỳ này hoặc chọn kỳ khác",
     "nothingNew": "Kỳ {{period}} không còn bút toán đã chốt chưa xuất. Hãy bỏ đánh dấu để xuất lại cả kỳ hoặc chốt thêm bút toán",
     "cancel": "Hủy",
@@ -247,7 +247,8 @@
     "catchUpCancel": "Không",
     "catchUpConfirm": "Vẫn xuất",
     "failed": "Xuất sang MISA không thành công, dữ liệu chưa thay đổi. Hãy thử lại",
-    "done": "Đã xuất sang MISA. Kỳ {{period}}: {{total}} bút toán, tệp {{file}}",
+    "done": "Đã xuất sang MISA",
+    "doneDetail": "Kỳ {{period}}: {{total}} dòng bút toán, tệp {{file}}",
     "downloadFailed": "Đã xuất kỳ {{period}} nhưng tệp chưa tải về máy. Hãy bấm Tải lại tệp.",
     "retryDownload": "Tải lại tệp"
   },
@@ -263,6 +264,7 @@
       "lineCount": "Số dòng",
       "file": "Tệp"
     },
-    "download": "Tải tệp {{file}}"
+    "download": "Tải tệp {{file}}",
+    "downloaded": "Đã tải lại tệp lượt xuất ngày {{date}}"
   }
 }

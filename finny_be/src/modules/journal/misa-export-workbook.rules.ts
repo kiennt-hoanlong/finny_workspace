@@ -78,18 +78,17 @@ const momentFormat = new Intl.DateTimeFormat('en-CA', {
   day: '2-digit',
   hour: '2-digit',
   minute: '2-digit',
-  second: '2-digit',
   hourCycle: 'h23',
 });
 
 /**
- * QT-89 f: the company, the period and the moment, in letters any file system takes:
- * `HL-so-nhat-ky-chung-01-2027-20270128-153000.xlsx`.
+ * QT-89: the company, the period and the moment, in letters any file system takes:
+ * `MDR-01-2027-20270205-1005.xlsx`.
  */
 export const composeMisaFileName = (companyCode: string, periodStart: string, at: Date): string => {
   const [year, month] = periodStart.split('-');
-  // "2027-01-28, 15:30:00" becomes "20270128-153000".
+  // "2027-02-05, 10:05" becomes "20270205-1005".
   const moment = momentFormat.format(at).replace(/[-:]/g, '').replace(', ', '-');
   const code = companyCode.replace(/[^A-Za-z0-9]+/g, '_');
-  return `${code}-so-nhat-ky-chung-${month}-${year}-${moment}.xlsx`;
+  return `${code}-${month}-${year}-${moment}.xlsx`;
 };

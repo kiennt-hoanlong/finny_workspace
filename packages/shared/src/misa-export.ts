@@ -59,12 +59,18 @@ export interface IMisaExportNotice {
 
 /** `POST /misa-exports/check`: what an export of the period would find. Nothing is made. */
 export interface IMisaExportCheck {
-  /** Entries and lines the file would hold. */
   entryCount: number;
+  /** Of those entries, as the journal lists them: the file has a row for each debit and credit. */
   lineCount: number;
   /** Not empty: `POST /misa-exports` would refuse to make the export. */
   blockers: IMisaExportBlocker[];
   notices: IMisaExportNotice[];
+}
+
+/** `GET /misa-exports/new-partners?periodId=` (UC 4.7 step 11, QT-89): asked before an export. */
+export interface IMisaNewPartners {
+  /** An entry of the period names a partner added to Finny since the period began. */
+  hasNewPartners: boolean;
 }
 
 /**
@@ -78,6 +84,7 @@ export interface IMisaExport {
   periodId: string;
   onlyNew: boolean;
   entryCount: number;
+  /** As in `IMisaExportCheck`. The oldest exports hold the number of rows of their file. */
   lineCount: number;
   /** Entries to type into MISA by hand: 0 since the export reads the MISA version of the books. */
   manualEntryCount: number;

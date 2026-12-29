@@ -56,6 +56,7 @@ export interface IMisaPlannedEntry {
 export interface IMisaExportPlan {
   blockers: IMisaExportBlocker[];
   entries: IMisaPlannedEntry[];
+  /** Lines of the entries, not rows of the file: "Kỳ 01/2027: 11 dòng bút toán" (FIN-02). */
   lineCount: number;
 }
 
@@ -176,6 +177,6 @@ export const planMisaExport = ({
   return {
     blockers: findAccountBlockers(asked, pickRule),
     entries: planned,
-    lineCount: planned.reduce((total, { rows }) => total + rows.length, 0),
+    lineCount: asked.reduce((total, { lines }) => total + lines.length, 0),
   };
 };

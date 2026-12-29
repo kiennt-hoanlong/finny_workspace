@@ -4,12 +4,6 @@ import { Type } from 'class-transformer';
 import { ArrayMaxSize, IsArray, IsBoolean, IsUUID, ValidateNested } from 'class-validator';
 import { MisaEntryReadDto } from './misa-version.dto';
 
-export class MisaOpenEntriesQueryDto {
-  @ApiProperty({ format: 'uuid' })
-  @IsUUID()
-  periodId!: string;
-}
-
 export class MisaClosingEntryDto extends MisaEntryReadDto implements IMisaClosingEntry {
   @ApiProperty({ format: 'uuid' })
   @IsUUID()
