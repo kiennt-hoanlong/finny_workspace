@@ -12,6 +12,7 @@
 | 8 | Màn hình theo Figma 383:23986 (P0-T15, đã làm nhưng chưa push nên chưa vào `develop`): hộp thoại Đổi mã ở trang chi tiết, dòng báo yêu cầu đang chờ, trang yêu cầu với hai bước, duyệt, từ chối, rút | H09, H10, R14 | `finny_fe/src/features/partner/*`, `finny_fe/src/pages/*`, file locale |
 | 9 | Tìm theo mã cũ không phân biệt dấu (`f52ca65`, PR #39): ra đối tác, kèm `searchMatches` loại mã cũ. Frontend mới đọc trường này, chưa hiện dòng | H11 (phần máy chủ) | `partner-search.service.ts`, `finny_fe/src/features/partner/schemas.ts` |
 | 10 | Nhắc MISA, báo bước tự chuyển, bỏ qua người gửi bị khóa (`2e0243a`, PR #40): tin nhắc đổi mã bên MISA, người nhận theo FIN-04 QT-44; bảng `partner_code_change_turns` ghi lượt đã báo; việc chạy 5 phút một lần (`9d882fe`, Q40) thấy bước tự chuyển thì báo người nhận mới và ghi nhật ký; tin bị từ chối và tin nhắc MISA bỏ qua người gửi đã bị khóa | H12, H13, E06, E13, E15, E16, R15, R16 | `partner-misa-reminders.service.ts`, `partner-code-change-reminders.service.ts`, `partner-code-change-notices.service.ts`, `partner-code-change.rules.ts`, `finny_be/src/modules/notifications/*`, migration mới |
+| 11 | Nút, hộp hỏi "Rút đề nghị" thay "Rút yêu cầu", và câu "Đã rút đề nghị đổi mã ..." ở góc màn hình khi rút xong (TASK-1380, BA-Q-103; trước đó màn hình không báo gì sau khi rút) | H14, R14 | `finny_fe/src/features/partner/use-partner-code-change-commands.ts`, `partner.json` của mọi ngôn ngữ |
 
 ## Quyết định kỹ thuật
 

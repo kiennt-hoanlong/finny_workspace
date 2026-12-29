@@ -24,7 +24,7 @@ interface IPartnerCodeChangeWithdrawDialogProps {
   isPending: boolean;
   /** Why the last try failed, if it did. */
   error: unknown;
-  /** "Rút yêu cầu". */
+  /** "Rút đề nghị". */
   onConfirm: () => void;
   /** "Không" and Escape: the request stays as it is. */
   onDismiss: () => void;

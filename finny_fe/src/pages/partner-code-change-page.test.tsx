@@ -35,6 +35,8 @@ const STOPPED_MINDRA = { id: mindraFixture.id, code: 'MDR', name: 'Mindra', isAc
 /** MSG-CHUNG-08. */
 const MINDRA_INACTIVE =
   'Mindra đang ngừng hoạt động nên chỉ xem được. Hãy chờ pháp nhân hoạt động lại';
+/** UC 4.10 3d (BA-Q-103), in the corner of the screen. */
+const WITHDRAWN = 'Đã rút đề nghị đổi mã DT00126 thành DT00200';
 const VIEW_PARTNERS = composePermissionCode(EAuditModule.Fin03, EPermissionAction.View);
 /** The last step waits, for the one who opens it. */
 const waitingForCeo: IPartnerCodeChange = {
@@ -147,7 +149,7 @@ describe('PartnerCodeChangePage', () => {
       '',
     ]);
 
-    expect(screen.getByRole('button', { name: 'Rút yêu cầu' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Rút đề nghị' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Duyệt' })).not.toBeInTheDocument();
     expect(screen.queryByRole('status')).not.toBeInTheDocument();
     await waitFor(() => expect(document.title).toContain('Yêu cầu đổi mã DT00126 thành DT00200'));
@@ -187,15 +189,19 @@ describe('PartnerCodeChangePage', () => {
     const withdrawals = watchCommand('/partner-code-changes/pcc-1/withdraw');
     renderAt('pcc-1');
 
-    await userEvent.click(await screen.findByRole('button', { name: 'Rút yêu cầu' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Rút đề nghị' }));
     const dialog = screen.getByRole('dialog', {
-      name: 'Rút yêu cầu đổi mã DT00126 thành DT00200?',
+      name: 'Rút đề nghị đổi mã DT00126 thành DT00200?',
     });
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Rút yêu cầu' }));
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Rút đề nghị' }));
 
-    await waitFor(() => expect(getStatus()).toHaveTextContent('Đã rút'));
+    const done = await screen.findByText(WITHDRAWN);
+    expect(screen.getByRole('article')).not.toContainElement(done);
+    expect(getStatus()).toHaveTextContent('Đã rút');
+    // The code and the name of the request stay as they were (BA-Q-103).
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Yêu cầu đổi mã');
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Rút yêu cầu' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Rút đề nghị' })).not.toBeInTheDocument();
     // No code changes, so nothing is said about the old code.
     expect(screen.queryByText('Mã cũ sau khi đổi')).not.toBeInTheDocument();
     expect(withdrawals).toEqual([null]);
@@ -205,11 +211,12 @@ describe('PartnerCodeChangePage', () => {
     const withdrawals = watchCommand('/partner-code-changes/pcc-1/withdraw');
     renderAt('pcc-1');
 
-    await userEvent.click(await screen.findByRole('button', { name: 'Rút yêu cầu' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Rút đề nghị' }));
     await userEvent.click(screen.getByRole('button', { name: 'Không' }));
 
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(getStatus()).toHaveTextContent('Chờ duyệt');
+    expect(screen.queryByText(WITHDRAWN)).not.toBeInTheDocument();
     expect(withdrawals).toEqual([]);
   });
 
@@ -240,7 +247,7 @@ describe('PartnerCodeChangePage', () => {
 
   it('says so when someone decided the request before the withdrawal', async () => {
     renderAt('pcc-1');
-    await userEvent.click(await screen.findByRole('button', { name: 'Rút yêu cầu' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Rút đề nghị' }));
     answerChange({ ...partnerCodeChangeApprovedFixture, id: 'pcc-1' });
     server.use(
       http.post('*/partner-code-changes/:id/withdraw', () =>
@@ -249,7 +256,7 @@ describe('PartnerCodeChangePage', () => {
     );
 
     const dialog = screen.getByRole('dialog');
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Rút yêu cầu' }));
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Rút đề nghị' }));
 
     // MSG-CHUNG-04.
     expect(
@@ -258,6 +265,7 @@ describe('PartnerCodeChangePage', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     await waitFor(() => expect(getStatus()).toHaveTextContent('Đã duyệt'));
     expect(screen.queryByText(/Nhớ đổi mã này bên MISA/)).not.toBeInTheDocument();
+    expect(screen.queryByText(WITHDRAWN)).not.toBeInTheDocument();
   });
 
   it('offers the approver whose turn it is the step to decide', async () => {
@@ -271,7 +279,7 @@ describe('PartnerCodeChangePage', () => {
       'placeholder',
       'Bắt buộc khi từ chối',
     );
-    expect(screen.queryByRole('button', { name: 'Rút yêu cầu' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Rút đề nghị' })).not.toBeInTheDocument();
   });
 
   it('asks for the reason before it rejects (UC 4.10 4a)', async () => {
@@ -636,7 +644,7 @@ describe('PartnerCodeChangePage', () => {
     });
   });
 
-  it('says why "Rút yêu cầu" did nothing when the company stopped meanwhile (TASK-1334)', async () => {
+  it('says why "Rút đề nghị" did nothing when the company stopped meanwhile (TASK-1334)', async () => {
     answerChange({ ...partnerCodeChangeFixture, company: { ...STOPPED_MINDRA, isActive: true } });
     server.use(
       http.post('*/partner-code-changes/:id/withdraw', () =>
@@ -645,11 +653,12 @@ describe('PartnerCodeChangePage', () => {
     );
     renderAt('pcc-1');
 
-    await userEvent.click(await screen.findByRole('button', { name: 'Rút yêu cầu' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Rút đề nghị' }));
     const dialog = within(screen.getByRole('dialog'));
-    await userEvent.click(dialog.getByRole('button', { name: 'Rút yêu cầu' }));
+    await userEvent.click(dialog.getByRole('button', { name: 'Rút đề nghị' }));
 
     expect(await dialog.findByText(MINDRA_INACTIVE)).toBeInTheDocument();
+    expect(screen.queryByText(WITHDRAWN)).not.toBeInTheDocument();
   });
 
   it.each([
