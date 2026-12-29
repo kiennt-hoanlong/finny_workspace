@@ -5,7 +5,7 @@ import { useLocation } from 'react-router';
 import { Callout } from '@mindra-ui';
 
 import styles from './entry-actions.module.css';
-import { getJournalNoticeTexts, hasMissingAttachment, isEntryOutcomeState } from './post-outcome';
+import { getJournalNoticeTexts, isEntryOutcomeState, isToldOnPage } from './post-outcome';
 import { useRefusedTexts } from './use-refused-texts';
 
 import type { IJournalEntryDetail, IJournalPostResult } from '@finny/shared';
@@ -47,8 +47,8 @@ const RefusedNotice = ({ entry, result }: IEntryNoticeProps & { result: IJournal
 /**
  * The note under the title of an entry that was just posted or refused (UC 4.4), from the
  * `location.state` the form or "Ghi sổ" opened the page with. A posting that leaves the entry
- * "Thiếu tệp" is said here in green (Figma 736:291821, 739:59752); any other one only in a toast
- * (D12). Nothing when the page was opened another way.
+ * "Thiếu tệp" (Figma 736:291821, 739:59752) or its number on another entry too is said here in
+ * green; any other one only in a toast (D12). Nothing when the page was opened another way.
  */
 export const EntryOutcomeNotice = ({ entry }: IEntryNoticeProps) => {
   const { t } = useTranslation('journal');
@@ -58,7 +58,7 @@ export const EntryOutcomeNotice = ({ entry }: IEntryNoticeProps) => {
   if (postResult === null) return null;
   if (!postResult.posted) return <RefusedNotice entry={entry} result={postResult} />;
   // Until the page reads the entry again it is still the draft, which has no number to say.
-  if (!hasMissingAttachment(notices) || entry.entryNumber === null) return null;
+  if (!isToldOnPage(notices) || entry.entryNumber === null) return null;
 
   return (
     <Callout

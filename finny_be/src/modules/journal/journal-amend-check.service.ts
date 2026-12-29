@@ -26,6 +26,7 @@ import { journalEntryErrors } from './journal-entry.errors';
 import { JournalNumberingService } from './journal-numbering.service';
 import { IPostingPeriod, LedgerCatalogService } from './ledger-catalog.service';
 import { toSalaryMonth } from './payroll-import.view';
+import { uniqueIds } from './unique-ids';
 
 type TTx = Prisma.TransactionClient;
 
@@ -41,6 +42,7 @@ interface IReversedEntry {
   documentTypeId: string | null;
   documentCycleKey: string | null;
   documentNumber: string | null;
+  lines: { partnerId: string | null }[];
   payrollImport: { status: EPayrollImportStatus; salaryMonth: Date } | null;
 }
 
@@ -74,6 +76,7 @@ export const AMEND_TARGET_SELECT = {
       documentTypeId: true,
       documentCycleKey: true,
       documentNumber: true,
+      lines: { select: { partnerId: true } },
       payrollImport: { select: { status: true, salaryMonth: true } },
     },
   },
@@ -181,25 +184,28 @@ export class JournalAmendCheckService {
 
   /**
    * The number of a reversed entry is free when it was typed (QT-09 c): the entry made again takes
-   * it. A write reads this under the lock of the books, where no other posting takes one.
+   * it, and one of other partners stands beside it. A write reads this under the lock of the books,
+   * where no other posting takes one.
    */
   private async findTakenNumber(
     db: TTx,
     companyId: string,
     original: IReversedEntry,
   ): Promise<ITakenNumber | null> {
-    const { id, entryNumber, origin, documentTypeId, documentCycleKey, documentNumber } = original;
+    const { id, entryNumber, origin, documentTypeId, documentCycleKey, documentNumber, lines } =
+      original;
     if (documentTypeId === null || documentCycleKey === null || documentNumber === null) {
       return null;
     }
-    const holder = await this.numbering.findNumberHolder(db, companyId, {
+    const { takenBy } = await this.numbering.findNumberUse(db, companyId, {
       entryId: id,
       origin,
       documentTypeId,
       cycleKey: documentCycleKey,
       documentNumber,
+      partnerIds: uniqueIds(lines.map(({ partnerId }) => partnerId)),
     });
-    return holder && { documentNumber, entryNumber, holderNumber: holder.entryNumber };
+    return takenBy && { documentNumber, entryNumber, holderNumber: takenBy.entryNumber };
   }
 
   /**

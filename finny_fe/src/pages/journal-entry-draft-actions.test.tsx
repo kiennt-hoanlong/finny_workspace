@@ -212,6 +212,25 @@ describe('JournalEntryPage of a draft', () => {
     expect(screen.queryByRole('button', { name: 'Ghi sổ' })).not.toBeInTheDocument();
   });
 
+  it('keeps on the page that an entry of another partner has the number typed', async () => {
+    postWith([
+      {
+        code: EJournalNoticeCode.DocumentNumberRepeated,
+        params: { documentNumber: '00000125', entryNumber: 'BT-2027-00007', cycleKey: '2027' },
+      },
+    ]);
+    renderDraft();
+    await pressPost();
+
+    // Once: the green note says it all, no toast beside it.
+    expect(await screen.findByText('Đã ghi sổ bút toán BT-2027-00001')).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        'Số chứng từ 00000125 đã được dùng ở bút toán BT-2027-00007 của đối tác khác, trong chu kỳ đánh số năm 2027. Hãy kiểm lại nếu nhập trùng',
+      ),
+    ).toBeInTheDocument();
+  });
+
   it('says a posting in a toast, with the number that changed', async () => {
     postWith([
       {

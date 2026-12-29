@@ -37,7 +37,11 @@ import { findPostingIssues, sortJournalIssues } from './journal-issue.rules';
 import { composeCycle } from './journal-numbering.rules';
 import { IPostingNumbering, JournalNumberingService } from './journal-numbering.service';
 import { composePostAudit } from './journal-posting-audit';
-import { composeAttachmentNotices, composeNumberNotices } from './journal-posting-notice.rules';
+import {
+  composeAttachmentNotices,
+  composeNumberNotices,
+  composeRepeatedNumberNotices,
+} from './journal-posting-notice.rules';
 import { JournalReversalNoticeService } from './journal-reversal-notice.service';
 import { LedgerBalanceService } from './ledger-balance.service';
 import { isAttachmentRequired } from './ledger-catalog.rules';
@@ -91,6 +95,9 @@ interface IPostingNumbers {
   documentCycleKey: string;
   notices: IJournalNotice[];
 }
+
+const partnerIdsOf = ({ lines }: Pick<TSavedEntry, 'lines'>): string[] =>
+  uniqueIds(lines.map(({ partnerId }) => partnerId));
 
 /**
  * Posting a saved draft (UC 4.4, data-design 5.2), always inside `LedgerWriteService.run`: the lock
@@ -391,7 +398,7 @@ export class JournalPostingService {
       documentDate: entry.documentDate === null ? null : fromDateColumn(entry.documentDate),
     });
     const references = await this.catalog.readLineReferences(tx, companyId, {
-      partnerIds: uniqueIds(entry.lines.map(({ partnerId }) => partnerId)),
+      partnerIds: partnerIdsOf(entry),
       employeeIds: uniqueIds(entry.lines.map(({ employeeId }) => employeeId)),
       departmentIds: uniqueIds(entry.lines.map(({ departmentId }) => departmentId)),
       expenseItemIds: uniqueIds(entry.lines.map(({ expenseItemId }) => expenseItemId)),
@@ -453,6 +460,7 @@ export class JournalPostingService {
             documentTypeId: entry.documentTypeId,
             documentDate,
             documentNumber: entry.documentNumber,
+            partnerIds: partnerIdsOf(entry),
             lookup: document,
             posting: true,
           });
@@ -491,6 +499,15 @@ export class JournalPostingService {
       documentSequenceId = issued.sequenceId;
       documentCycleKey = issued.cycleKey;
       notices.push(...composeNumberNotices(entry.expectedDocumentNumber, issued.number));
+    } else {
+      const number = { documentTypeId, cycleKey: documentCycleKey, documentNumber };
+      const { repeats } = await this.numbering.findNumberUse(tx, actor.companyId, {
+        ...number,
+        entryId: entry.id,
+        origin: entry.origin,
+        partnerIds: partnerIdsOf(entry),
+      });
+      notices.push(...composeRepeatedNumberNotices(repeats, number));
     }
     const [issuedEntry] = await this.numbering.issueEntryNumbers(tx, actor.companyId, {
       postingDate: fromDateColumn(entry.postingDate),

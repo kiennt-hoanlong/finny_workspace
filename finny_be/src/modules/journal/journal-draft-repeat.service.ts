@@ -2,6 +2,7 @@ import {
   EAuditAction,
   EAuditObjectType,
   ECashFlowIndicatorSource,
+  EDocumentNumberSource,
   EJournalEntryKind,
   EJournalEntryStatus,
   IJournalEntryInput,
@@ -21,12 +22,32 @@ import {
   toSavedBookRates,
   toSavedReferences,
 } from './journal-entry-saved';
-import { composeAttachmentNotices, composeNumberNotices } from './journal-posting-notice.rules';
+import { JournalNumberingService } from './journal-numbering.service';
+import {
+  composeAttachmentNotices,
+  composeNumberNotices,
+  composeRepeatedNumberNotices,
+} from './journal-posting-notice.rules';
+import { uniqueIds } from './unique-ids';
 
 type TTx = Prisma.TransactionClient;
 
 /** What the form of a draft sends; `post`: "Lưu và ghi sổ". */
 export type TDraftInput = IJournalEntryInput & { post?: boolean };
+
+/** The document number of an entry in the books, and what other entries may have it beside. */
+const POSTED_NUMBER_SELECT = {
+  id: true,
+  origin: true,
+  documentTypeId: true,
+  documentNumberSource: true,
+  documentCycleKey: true,
+  documentNumber: true,
+  postedAt: true,
+  lines: { select: { partnerId: true } },
+} satisfies Prisma.JournalEntrySelect;
+
+type TPostedNumber = Prisma.JournalEntryGetPayload<{ select: typeof POSTED_NUMBER_SELECT }>;
 
 /** The indicators chosen by hand, in whatever order they come. */
 const composeChoices = (choices: readonly ICashFlowChoice[]): string =>
@@ -53,6 +74,7 @@ export interface ISavedDraft {
 export class JournalDraftRepeatService {
   constructor(
     private readonly save: JournalDraftSaveService,
+    private readonly numbering: JournalNumberingService,
     private readonly auditLog: AuditLogService,
   ) {}
 
@@ -113,9 +135,9 @@ export class JournalDraftRepeatService {
     companyId: string,
     { id, prepared }: ISavedDraft,
   ): Promise<IJournalNotice[]> {
-    const { documentNumber } = await tx.journalEntry.findUniqueOrThrow({
+    const posted = await tx.journalEntry.findUniqueOrThrow({
       where: { id },
-      select: { documentNumber: true },
+      select: POSTED_NUMBER_SELECT,
     });
     const lastSave = await this.auditLog.findLastChange(tx, {
       objectType: EAuditObjectType.JournalEntry,
@@ -128,9 +150,37 @@ export class JournalDraftRepeatService {
     return [
       ...composeNumberNotices(
         typeof expectedDocumentNumber === 'string' ? expectedDocumentNumber : null,
-        documentNumber ?? '',
+        posted.documentNumber ?? '',
       ),
+      ...(await this.findRepeatedNumberNotices(tx, companyId, posted)),
       ...composeAttachmentNotices(prepared.missingAttachmentReasons, prepared, prepared.accounts),
     ];
+  }
+
+  /** The entry of other partners its typed number was on already when it was posted. */
+  private async findRepeatedNumberNotices(
+    tx: TTx,
+    companyId: string,
+    { id, documentNumberSource, documentCycleKey, postedAt, lines, ...posted }: TPostedNumber,
+  ): Promise<IJournalNotice[]> {
+    const { origin, documentTypeId, documentNumber } = posted;
+    if (
+      documentNumberSource === EDocumentNumberSource.System ||
+      documentTypeId === null ||
+      documentCycleKey === null ||
+      documentNumber === null ||
+      postedAt === null
+    ) {
+      return [];
+    }
+    const number = { documentTypeId, cycleKey: documentCycleKey, documentNumber };
+    const { repeats } = await this.numbering.findNumberUse(tx, companyId, {
+      ...number,
+      entryId: id,
+      origin,
+      partnerIds: uniqueIds(lines.map(({ partnerId }) => partnerId)),
+      postedBefore: postedAt,
+    });
+    return composeRepeatedNumberNotices(repeats, number);
   }
 }

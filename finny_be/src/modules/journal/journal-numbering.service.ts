@@ -17,14 +17,19 @@ import { AppException } from '../../common/exceptions/app.exception';
 import {
   composeCycle,
   composeIssuedRange,
+  composeNumberUse,
   composeOpeningLastIssued,
   formatSequenceNumber,
+  INumberAsker,
+  INumberHolder,
   INumberingCycle,
   INumberingLookup,
   INumberingRule,
+  INumberUse,
   readSequenceNumber,
 } from './journal-numbering.rules';
 import { LedgerCatalogService } from './ledger-catalog.service';
+import { uniqueIds } from './unique-ids';
 
 type TTx = Prisma.TransactionClient;
 
@@ -41,8 +46,11 @@ export interface IPostingNumbering {
   document: INumberingLookup | null;
 }
 
-/** The document number of an entry, as the save or the posting checks it. */
-export interface IDocumentNumberCheck {
+/**
+ * The document number of an entry, as the save or the posting checks it. The partners are those of
+ * an entry made by hand; without them any other entry with the number refuses it.
+ */
+export interface IDocumentNumberCheck extends Partial<INumberAsker> {
   /** The entry itself, left out of the duplicate check; `null` for one not saved yet. */
   entryId: string | null;
   origin: JournalEntryOrigin;
@@ -65,10 +73,16 @@ export interface IDocumentNumberCheck {
 export interface IHeldDocumentNumber {
   /** Left out of the search; `null` for an entry not saved yet. */
   entryId: string | null;
-  origin: JournalEntryOrigin;
   documentTypeId: string;
   cycleKey: string;
   documentNumber: string;
+  /** Only the entries posted before then: what a posting found, for the same one sent again. */
+  postedBefore?: Date;
+}
+
+/** The number an entry of `origin` with these partners has, or wants. */
+export interface IAskedDocumentNumber extends IHeldDocumentNumber, INumberAsker {
+  origin: JournalEntryOrigin;
 }
 
 export interface IIssuedDocumentNumber {
@@ -90,6 +104,15 @@ export interface IAcceptedGaps {
   at: Date;
 }
 
+/** The sequence a number is taken from, and by which rule. */
+interface ISequenceToMove {
+  documentTypeId: string;
+  lookup: INumberingLookup;
+  rule: INumberingRule;
+  cycle: INumberingCycle;
+  at: Date;
+}
+
 interface ISequenceState {
   id: string;
   lastIssued: number;
@@ -97,6 +120,13 @@ interface ISequenceState {
   closedAt: Date | null;
   closedByPeriodId: string | null;
 }
+
+/** A partner on a line, with the one it was merged into: what it has is of that one now. */
+const PARTNER_SELECT = { id: true, mergedIntoId: true } satisfies Prisma.PartnerSelect;
+
+type TNamedPartner = Prisma.PartnerGetPayload<{ select: typeof PARTNER_SELECT }>;
+
+const keptIdOf = ({ id, mergedIntoId }: TNamedPartner): string => mergedIntoId ?? id;
 
 const issueOf = (
   code: EJournalIssueCode,
@@ -154,7 +184,7 @@ export class JournalNumberingService {
    * The issues of a document number that only the database can tell (QT-09 c, QT-10 g and i), to
    * merge with those of `findPostingIssues` and sort with `sortJournalIssues`:
    * - a number typed on an entry made by hand that another entry in the books of the same type and
-   *   cycle carries: DOCUMENT_NUMBER_DUPLICATE, as the unique index of the table would refuse it;
+   *   cycle carries, unless each is of other partners (`findNumberUse`): DOCUMENT_NUMBER_DUPLICATE;
    * - a number typed that has the shape of the sequence and is beyond its last number:
    *   DOCUMENT_NUMBER_EXCEEDS_SEQUENCE;
    * - a number the system has to give from a closed sequence: DOCUMENT_SEQUENCE_CLOSED;
@@ -179,14 +209,16 @@ export class JournalNumberingService {
       return [];
     }
     const issues: IJournalIssue[] = [];
-    const holder = await this.findNumberHolder(tx, companyId, {
+    const { takenBy } = await this.findNumberUse(tx, companyId, {
       entryId: check.entryId,
       origin: check.origin,
       documentTypeId: check.documentTypeId,
       cycleKey: cycle.key,
       documentNumber: typed,
+      partnerIds: check.partnerIds ?? [],
+      postedPartnerIds: check.postedPartnerIds,
     });
-    if (holder !== null) {
+    if (takenBy !== null) {
       issues.push(
         issueOf(EJournalIssueCode.DocumentNumberDuplicate, posting, { cycleKey: cycle.key }),
       );
@@ -207,7 +239,8 @@ export class JournalNumberingService {
    * Step 5 of 5.2 for a number of the system: the next number of the sequence of the type and the
    * cycle of the document date, the sequence opened on its first number (data-design 3.8). The
    * rule that gives it is locked for good (FIN-02 QT-73 a). A sequence closed since the check
-   * refuses the posting with DOCUMENT_SEQUENCE_CLOSED.
+   * refuses the posting with DOCUMENT_SEQUENCE_CLOSED. A number in the books already, typed on a day
+   * before the numbering started (D-05), is passed over for the next one that is free (UC 4.4 5c).
    *
    * The caller holds the books and the rules (`lockNumbering`) and writes `documentNumber`,
    * `documentSequenceId` and `documentCycleKey` in the UPDATE that posts the entry.
@@ -232,29 +265,12 @@ export class JournalNumberingService {
       VALUES (gen_random_uuid()::text, ${companyId}, ${documentTypeId}, ${rule.id}, ${cycle.key},
         ${composeOpeningLastIssued(rule, cycle)})
       ON CONFLICT ("companyId", "documentTypeId", "cycleKey") DO NOTHING`;
-    // A NEVER rule that follows a NEVER rule goes on in the same row: the rule is the one that
-    // gives the number, the count goes on (data-design 3.8).
-    const [issued] = await tx.$queryRaw<{ id: string; lastIssued: number }[]>`
-      UPDATE "document_number_sequences"
-      SET "lastIssued" = "lastIssued" + 1, "numberingRuleId" = ${rule.id},
-        "firstIssuedAt" = COALESCE("firstIssuedAt", ${at})
-      WHERE "companyId" = ${companyId} AND "documentTypeId" = ${documentTypeId}
-        AND "cycleKey" = ${cycle.key} AND "closedAt" IS NULL
-      RETURNING "id", "lastIssued"`;
-    if (issued === undefined) {
-      const closed = await this.closedIssue(tx, companyId, documentTypeId, lookup, cycle, true);
-      throw new AppException(
-        HttpStatus.UNPROCESSABLE_ENTITY,
-        EApiErrorCode.JournalEntryPostBlocked,
-        `The document numbers of cycle ${cycle.key} are closed`,
-        { details: [closed] },
-      );
+    const sequence = { documentTypeId, lookup, rule, cycle, at };
+    let issued = await this.takeNextNumber(tx, companyId, sequence);
+    while (await this.isNumberHeld(tx, companyId, documentTypeId, issued)) {
+      issued = await this.takeNextNumber(tx, companyId, sequence);
     }
-    return {
-      sequenceId: issued.id,
-      cycleKey: cycle.key,
-      number: formatSequenceNumber(rule, cycle, issued.lastIssued),
-    };
+    return issued;
   }
 
   /**
@@ -374,6 +390,52 @@ export class JournalNumberingService {
     return count;
   }
 
+  /** Moves the sequence on by one. */
+  private async takeNextNumber(
+    tx: TTx,
+    companyId: string,
+    { documentTypeId, lookup, rule, cycle, at }: ISequenceToMove,
+  ): Promise<IIssuedDocumentNumber> {
+    // A NEVER rule that follows a NEVER rule goes on in the same row: the rule is the one that
+    // gives the number, the count goes on (data-design 3.8).
+    const [issued] = await tx.$queryRaw<{ id: string; lastIssued: number }[]>`
+      UPDATE "document_number_sequences"
+      SET "lastIssued" = "lastIssued" + 1, "numberingRuleId" = ${rule.id},
+        "firstIssuedAt" = COALESCE("firstIssuedAt", ${at})
+      WHERE "companyId" = ${companyId} AND "documentTypeId" = ${documentTypeId}
+        AND "cycleKey" = ${cycle.key} AND "closedAt" IS NULL
+      RETURNING "id", "lastIssued"`;
+    if (issued === undefined) {
+      const closed = await this.closedIssue(tx, companyId, documentTypeId, lookup, cycle, true);
+      throw new AppException(
+        HttpStatus.UNPROCESSABLE_ENTITY,
+        EApiErrorCode.JournalEntryPostBlocked,
+        `The document numbers of cycle ${cycle.key} are closed`,
+        { details: [closed] },
+      );
+    }
+    return {
+      sequenceId: issued.id,
+      cycleKey: cycle.key,
+      number: formatSequenceNumber(rule, cycle, issued.lastIssued),
+    };
+  }
+
+  private async isNumberHeld(
+    tx: TTx,
+    companyId: string,
+    documentTypeId: string,
+    { cycleKey, number }: IIssuedDocumentNumber,
+  ): Promise<boolean> {
+    const holders = await this.findNumberHolders(tx, companyId, {
+      entryId: null,
+      documentTypeId,
+      cycleKey,
+      documentNumber: number,
+    });
+    return holders.length > 0;
+  }
+
   private async findSystemNumberIssues(
     tx: TTx,
     companyId: string,
@@ -393,20 +455,40 @@ export class JournalNumberingService {
   }
 
   /**
-   * The other entry that has the number, `null` when none does. Mirrors
-   * `journal_entries_document_number_key`: only entries made by hand take part, and among them
-   * those in the books, plus the reversed or cancelled ones whose number the system gave. A
-   * payroll import or a source voucher numbers its own documents (M-01).
+   * QT-09 c: who refuses the number to the entry, or whom to tell of. Only entries made by hand take
+   * part: a payroll import or a source voucher numbers its own documents (M-01). The database holds
+   * apart only the numbers the system gave (`journal_entries_system_document_number_key`): a write
+   * asks this under the lock of the books, where no other entry takes the number meanwhile.
    */
-  async findNumberHolder(
+  async findNumberUse(
     tx: TTx,
     companyId: string,
-    { entryId, origin, documentTypeId, cycleKey, documentNumber }: IHeldDocumentNumber,
-  ): Promise<{ entryNumber: string | null } | null> {
-    if (origin !== JournalEntryOrigin.MANUAL) {
-      return null;
+    { origin, partnerIds, postedPartnerIds, ...held }: IAskedDocumentNumber,
+  ): Promise<INumberUse> {
+    const holders =
+      origin === JournalEntryOrigin.MANUAL ? await this.findNumberHolders(tx, companyId, held) : [];
+    if (holders.length === 0) {
+      return { takenBy: null, repeats: null };
     }
-    return tx.journalEntry.findFirst({
+    return composeNumberUse(holders, {
+      partnerIds: await this.findKeptIds(tx, partnerIds),
+      ...(postedPartnerIds === undefined
+        ? {}
+        : { postedPartnerIds: await this.findKeptIds(tx, postedPartnerIds) }),
+    });
+  }
+
+  /**
+   * The other entries made by hand that have the number, the last posted first: those in the books,
+   * and the reversed or cancelled ones whose number the system gave. A number typed is free again
+   * once its entry is reversed or cancelled: the one made again has it.
+   */
+  private async findNumberHolders(
+    tx: TTx,
+    companyId: string,
+    { entryId, documentTypeId, cycleKey, documentNumber, postedBefore }: IHeldDocumentNumber,
+  ): Promise<INumberHolder[]> {
+    const holders = await tx.journalEntry.findMany({
       where: {
         companyId,
         documentTypeId,
@@ -421,9 +503,33 @@ export class JournalNumberingService {
           },
         ],
         ...(entryId === null ? {} : { id: { not: entryId } }),
+        ...(postedBefore === undefined ? {} : { postedAt: { lt: postedBefore } }),
       },
-      select: { entryNumber: true },
+      orderBy: { postedAt: 'desc' },
+      select: {
+        entryNumber: true,
+        documentNumberSource: true,
+        lines: {
+          where: { partnerId: { not: null } },
+          distinct: ['partnerId'],
+          select: { partner: { select: PARTNER_SELECT } },
+        },
+      },
     });
+    return holders.map(({ entryNumber, documentNumberSource, lines }) => ({
+      entryNumber,
+      isGivenBySystem: documentNumberSource === DocumentNumberSource.SYSTEM,
+      partnerIds: uniqueIds(lines.map(({ partner }) => partner && keptIdOf(partner))),
+    }));
+  }
+
+  /** The partners of a list of lines, one merged since as the partner kept. */
+  private async findKeptIds(tx: TTx, partnerIds: readonly string[]): Promise<string[]> {
+    const partners = await tx.partner.findMany({
+      where: { id: { in: [...partnerIds] } },
+      select: PARTNER_SELECT,
+    });
+    return uniqueIds(partners.map(keptIdOf));
   }
 
   /**

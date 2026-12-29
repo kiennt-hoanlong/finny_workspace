@@ -185,7 +185,10 @@ export const EJournalIssueCode = {
   PairInvalid: 'PAIR_INVALID',
   /** `params.missing`: the fields, out of `documentTypeId`, `documentNumber`, `documentDate`. */
   DocumentInfoMissing: 'DOCUMENT_INFO_MISSING',
-  /** QT-09 c. `params.cycleKey`: the numbering cycle the number is already used in. */
+  /**
+   * QT-09 c: used by an entry that shares a partner with this one, or one of the two names none.
+   * `params.cycleKey`: the numbering cycle the number is already used in.
+   */
   DocumentNumberDuplicate: 'DOCUMENT_NUMBER_DUPLICATE',
   /** QT-10 i. `params.lastIssuedNumber`: `null` when the sequence has given none yet. */
   DocumentNumberExceedsSequence: 'DOCUMENT_NUMBER_EXCEEDS_SEQUENCE',
@@ -329,6 +332,12 @@ export const EJournalNoticeCode = {
   MissingAttachment: 'MISSING_ATTACHMENT',
   /** Someone took the number first. `params.expectedNumber`, `params.assignedNumber`. */
   DocumentNumberReassigned: 'DOCUMENT_NUMBER_REASSIGNED',
+  /**
+   * UC 4.4 5b: another partner's entry has the number typed, such as two suppliers who number their
+   * invoices alike. `params.documentNumber`; `params.entryNumber`: the last one posted;
+   * `params.cycleKey`.
+   */
+  DocumentNumberRepeated: 'DOCUMENT_NUMBER_REPEATED',
   /** The amount of a cash line that was split by hand changed: its indicator is automatic again. */
   CashFlowSplitReset: 'CASH_FLOW_SPLIT_RESET',
 } as const;

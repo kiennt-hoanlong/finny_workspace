@@ -85,7 +85,7 @@ const getAmountKey = ({ pairNo, field }: IJournalIssue) => {
 };
 
 /** The numbering cycle as the design says it: "năm 2027", "tháng 03/2027"; empty for one sequence. */
-const nameCycle = (t: TFunction<'journal'>, cycleKey: string): string => {
+export const nameCycle = (t: TFunction<'journal'>, cycleKey: string): string => {
   if (/^\d{4}$/.test(cycleKey)) return t('entryForm.issue.cycleYear', { year: cycleKey });
   if (/^\d{4}-\d{2}$/.test(cycleKey)) {
     return t('entryForm.issue.cycleMonth', { month: asPeriod(cycleKey) });

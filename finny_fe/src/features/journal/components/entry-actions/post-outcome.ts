@@ -2,6 +2,7 @@ import { EJournalNoticeCode, EMissingAttachmentReason } from '@finny/shared';
 
 import { isApiError } from '@/lib';
 
+import { nameCycle } from '../../issue-text';
 import { readJournalIssues } from '../../issues';
 
 import type { IJournalNotice, IPostedJournalEntry, TJournalIssueParam } from '@finny/shared';
@@ -49,9 +50,16 @@ const MISSING_KEYS = {
 const isMissingReason = (reason: string): reason is keyof typeof MISSING_KEYS =>
   reason in MISSING_KEYS;
 
-/** The posting took a file the entry lacks: the page says so in a green note, not a toast (D12). */
-export const hasMissingAttachment = (notices: IJournalNotice[]): boolean =>
-  findNotice(notices, EJournalNoticeCode.MissingAttachment) !== undefined;
+/**
+ * The posting left something to do: a file the entry lacks, or a number that is on another entry too,
+ * to check. The page says so in a green note, which stays, not in a toast (D12).
+ */
+export const isToldOnPage = (notices: IJournalNotice[]): boolean =>
+  notices.some(
+    ({ code }) =>
+      code === EJournalNoticeCode.MissingAttachment ||
+      code === EJournalNoticeCode.DocumentNumberRepeated,
+  );
 
 /** The two numbers of a document number someone else took first, if one was. */
 const getReassigned = (notices: IJournalNotice[]) => {
@@ -63,10 +71,23 @@ const getReassigned = (notices: IJournalNotice[]) => {
   };
 };
 
+/** UC 4.4 5b: the entry of another partner that has the number typed, the last one posted. */
+const sayRepeated = (t: TFunction<'journal'>, { params }: IJournalNotice): string => {
+  const cycle = nameCycle(t, asText(params?.cycleKey));
+  const used = {
+    number: asText(params?.documentNumber),
+    entryNumber: asText(params?.entryNumber),
+  };
+  return cycle
+    ? t('entryActions.outcome.numberRepeated', { ...used, cycle })
+    : t('entryActions.outcome.numberRepeatedAny', used);
+};
+
 /**
  * What a save or a posting tells the user, one sentence each: why the entry is "Thiếu tệp", a
- * number that changed, then each cash line whose split went back to automatic (M-10, sửa thẳng).
- * The green note of a posting and the page of "Sửa bút toán" (UF-2) say them.
+ * number that changed or that another entry has too, then each cash line whose split went back to
+ * automatic (M-10, sửa thẳng). The green note of a posting and the page of "Sửa bút toán" (UF-2)
+ * say them.
  */
 export const getJournalNoticeTexts = (
   t: TFunction<'journal'>,
@@ -78,6 +99,7 @@ export const getJournalNoticeTexts = (
     isMissingReason(reason) ? [t(MISSING_KEYS[reason], { accounts })] : [],
   );
   const reassigned = getReassigned(notices);
+  const repeated = findNotice(notices, EJournalNoticeCode.DocumentNumberRepeated);
   const splitsReset = notices.flatMap(({ code, lineNo }) =>
     code === EJournalNoticeCode.CashFlowSplitReset
       ? [t('entryActions.outcome.cashFlowSplitReset', { lineNo })]
@@ -86,20 +108,21 @@ export const getJournalNoticeTexts = (
   return [
     ...reasons,
     ...(reassigned ? [t('entryActions.outcome.reassigned', reassigned)] : []),
+    ...(repeated ? [sayRepeated(t, repeated)] : []),
     ...splitsReset,
   ];
 };
 
 /**
  * The toast of a posting (D12): "Đã ghi sổ bút toán BT-…", with the number that changed if one did.
- * `null` when the entry lacks a file: the green note on the page says it all.
+ * `null` when the green note on the page says it all.
  */
 export const getPostedToastText = (
   t: TFunction<'journal'>,
   entryNumber: string | null,
   notices: IJournalNotice[],
 ): string | null => {
-  if (hasMissingAttachment(notices)) return null;
+  if (isToldOnPage(notices)) return null;
   const reassigned = getReassigned(notices);
   const number = { entryNumber: entryNumber ?? '' };
   return reassigned

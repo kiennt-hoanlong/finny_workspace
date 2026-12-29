@@ -71,6 +71,8 @@ export interface IPrepareOptions {
   saved?: ISavedReferences;
   /** What the saved entry had its dong filled in at. */
   savedBookRates?: ISavedBookRates;
+  /** Of an entry in the books: the partners on its lines (`INumberAsker`). */
+  postedPartnerIds?: readonly string[];
   /**
    * Saving: the periods to hold FOR SHARE with the one of the posting date, oldest first (the
    * period the draft was saved in, when its date changes). `null` checks without a lock.
@@ -322,6 +324,8 @@ export class JournalEntryCheckService {
       documentDate,
       documentNumber:
         header.documentNumberSource === EDocumentNumberSource.Manual ? header.documentNumber : null,
+      partnerIds: uniqueIds(header.lines.map(({ partnerId }) => partnerId)),
+      postedPartnerIds: options.postedPartnerIds,
       lookup,
       posting: false,
     });
