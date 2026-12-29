@@ -56,6 +56,11 @@ export class UserCredentialsService {
     return this.prisma.user.findUnique({ where: { email }, select: CREDENTIALS_SELECT });
   }
 
+  /** The same for a sign-in that knows the account by something other than its email (FIN-04). */
+  findById(id: string): Promise<TUserCredentials | null> {
+    return this.prisma.user.findUnique({ where: { id }, select: CREDENTIALS_SELECT });
+  }
+
   /**
    * An account whose only password is a temporary one (FIN-01 UC 4.4): nobody chooses a password
    * for someone else. The unique index on the email refuses a second account for one address.

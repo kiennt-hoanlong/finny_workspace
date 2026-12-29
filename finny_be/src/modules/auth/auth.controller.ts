@@ -13,15 +13,17 @@ import { ApiEnvelope, ApiErrors } from '../../common/swagger/api-envelope.decora
 import { AUTH_THROTTLE } from './auth-throttle';
 import { AuthService, ILoginView, TSessionUserView } from './auth.service';
 import {
+  LarkOpenResponseDto,
   LoginResultResponseDto,
   SessionUserResponseDto,
   TokenPairResponseDto,
   WorkingCompanyResponseDto,
 } from './dto/auth-response.dto';
 import { ChangePasswordDto } from './dto/change-password.dto';
-import { LoginDto } from './dto/login.dto';
+import { LarkOpenDto, LoginDto } from './dto/login.dto';
 import { RefreshTokenDto } from './dto/refresh-token.dto';
 import { SwitchCompanyDto } from './dto/switch-company.dto';
+import { LarkOpenService, TLarkOpenView } from './lark-open.service';
 import { PasswordChangeService } from './password-change.service';
 
 @ApiTags('auth')
@@ -31,6 +33,7 @@ export class AuthController {
   constructor(
     private readonly authService: AuthService,
     private readonly passwordChange: PasswordChangeService,
+    private readonly larkOpen: LarkOpenService,
   ) {}
 
   @Public()
@@ -41,6 +44,24 @@ export class AuthController {
   @Post('login')
   login(@Body() dto: LoginDto, @AuditContext() audit: IAuditContext): Promise<ILoginView> {
     return this.authService.login(dto, audit);
+  }
+
+  /**
+   * FIN-04 UC-04: a page of Finny opened inside Lark. Answers whether the session it holds goes
+   * on, a new session when Lark vouches for someone who may sign in without a password, or that
+   * the login screen is to be shown. A locked account is refused with the sentence of its lock.
+   */
+  @Public()
+  @Throttle(AUTH_THROTTLE)
+  @HttpCode(HttpStatus.OK)
+  @ApiEnvelope(LarkOpenResponseDto)
+  @ApiErrors(HttpStatus.FORBIDDEN)
+  @Post('lark/open')
+  openInLark(
+    @Body() { code, refreshToken }: LarkOpenDto,
+    @AuditContext() audit: IAuditContext,
+  ): Promise<TLarkOpenView> {
+    return this.larkOpen.open({ code, refreshToken }, audit);
   }
 
   @Public()

@@ -1,3 +1,4 @@
+import type { ILoginResult } from './auth';
 import { ECompanyRole } from './permission';
 
 /** FIN-04 "Nguồn liên kết": how a person's Lark account came to be linked. */
@@ -90,3 +91,50 @@ export interface ILarkUnlinkRequest {
 export interface ILarkUnlinkResult {
   hasLoggedOutPhones: boolean | null;
 }
+
+/** How opening Finny inside Lark ended (FIN-04 UC-04, steps 2 and 3). */
+export const ELarkOpenOutcome = {
+  /** A session was open, and Lark is open as its user: nothing changes. */
+  Continued: 'CONTINUED',
+  /** Finny signed the person in without a password. */
+  SignedIn: 'SIGNED_IN',
+  /** The login screen: this person types their password. */
+  PasswordNeeded: 'PASSWORD_NEEDED',
+} as const;
+
+export type ELarkOpenOutcome = (typeof ELarkOpenOutcome)[keyof typeof ELarkOpenOutcome];
+
+/** The line under "Đăng nhập" on the login screen inside Lark (UC-04 A2). */
+export const ELarkLoginHint = {
+  None: 'NONE',
+  /** The Lark account is linked to nobody. */
+  NotLinked: 'NOT_LINKED',
+  /** It is linked, but its owner has not confirmed it, or not since the account was locked. */
+  LinkUnconfirmed: 'LINK_UNCONFIRMED',
+} as const;
+
+export type ELarkLoginHint = (typeof ELarkLoginHint)[keyof typeof ELarkLoginHint];
+
+/** What the page sends when it opens inside Lark. */
+export interface ILarkOpenRequest {
+  /** The one-time code Lark gave the page; left out when Lark gave none. */
+  code?: string;
+}
+
+/**
+ * What the login that follows sends along, so that the session records which Lark account had
+ * Finny open. Works for an hour.
+ */
+export const LARK_TICKET_MAX_LENGTH = 200;
+
+export type TLarkOpenResult =
+  | { outcome: typeof ELarkOpenOutcome.Continued }
+  | { outcome: typeof ELarkOpenOutcome.SignedIn; login: ILoginResult }
+  | {
+      outcome: typeof ELarkOpenOutcome.PasswordNeeded;
+      hint: ELarkLoginHint;
+      /** Sent with the login that follows; `null` when Lark did not say who has Finny open. */
+      ticket: string | null;
+      /** A session was open as someone else and has ended: the page forgets it. */
+      hasEndedSession: boolean;
+    };

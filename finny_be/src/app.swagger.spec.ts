@@ -14,6 +14,7 @@ import { ApiErrorResponseDto } from './common/swagger/api-error-response.dto';
 import { PaginationMetaDto } from './common/swagger/pagination-meta.dto';
 import { AuthController } from './modules/auth/auth.controller';
 import { AuthService } from './modules/auth/auth.service';
+import { LarkOpenService } from './modules/auth/lark-open.service';
 import { PasswordChangeService } from './modules/auth/password-change.service';
 import { BanksController } from './modules/banks/banks.controller';
 import { BanksService } from './modules/banks/banks.service';
@@ -40,6 +41,8 @@ import { PayrollRequestReadsService } from './modules/employees/payroll/payroll-
 import { PayrollRequestSubmissionsService } from './modules/employees/payroll/payroll-request-submissions.service';
 import { PayrollRequestsController } from './modules/employees/payroll/payroll-requests.controller';
 import { PriorLeaverWritesService } from './modules/employees/prior-leaver-writes.service';
+import { LarkLinkingService } from './modules/lark-links/lark-linking.service';
+import { LarkLinksController } from './modules/lark-links/lark-links.controller';
 import { InternalCompaniesController } from './modules/partners/internal-companies.controller';
 import { PartnerAccessService } from './modules/partners/partner-access.service';
 import { PartnerBalancesService } from './modules/partners/partner-balances.service';
@@ -64,6 +67,10 @@ import { PartnersController } from './modules/partners/partners.controller';
 import { PartnersService } from './modules/partners/partners.service';
 import { ProfileController } from './modules/profile/profile.controller';
 import { ProfileService } from './modules/profile/profile.service';
+import { NoticeResendService } from './modules/sent-notices/notice-resend.service';
+import { NoticeWarningsService } from './modules/sent-notices/notice-warnings.service';
+import { SentNoticesController } from './modules/sent-notices/sent-notices.controller';
+import { SentNoticesService } from './modules/sent-notices/sent-notices.service';
 import { UserAccountsService } from './modules/users/user-accounts.service';
 import { UserDirectoryService } from './modules/users/user-directory.service';
 import { UserEditsService } from './modules/users/user-edits.service';
@@ -73,6 +80,8 @@ import { UsersController } from './modules/users/users.controller';
 
 const CONTROLLERS = [
   AuthController,
+  SentNoticesController,
+  LarkLinksController,
   UsersController,
   PartnersController,
   PartnerGroupsController,
@@ -93,6 +102,11 @@ const CONTROLLERS = [
 ];
 const SERVICES = [
   AuthService,
+  LarkOpenService,
+  SentNoticesService,
+  NoticeResendService,
+  NoticeWarningsService,
+  LarkLinkingService,
   UserDirectoryService,
   UserAccountsService,
   UserEditsService,
@@ -134,6 +148,7 @@ const VERBS = ['get', 'post', 'put', 'patch', 'delete'] as const;
 /** The routes that return a `PaginatedResult`. */
 const LIST_ROUTES = [
   'GET /users',
+  'GET /notices',
   'GET /partners',
   'GET /partner-merge-suggestions',
   'GET /partner-groups',
@@ -168,7 +183,7 @@ const FILE_ROUTES = [
   'GET /payroll-requests/{id}/document',
 ];
 /** The routes whose `data` is `null` when there is nothing to answer with. */
-const NULLABLE_ROUTES = ['GET /partners/{id}/code-changes/pending'];
+const NULLABLE_ROUTES = ['GET /partners/{id}/code-changes/pending', 'GET /notices/pause-warning'];
 
 type TSchema = SchemaObject | ReferenceObject;
 

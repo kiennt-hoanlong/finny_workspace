@@ -14,6 +14,8 @@ export interface INewSession {
   activeCompanyId: string | null;
   ip: string;
   userAgent: string | null;
+  /** FIN-04: the Lark account that had Finny open; left out for a session opened in a browser. */
+  larkOpenId?: string | null;
 }
 
 export interface ISessionForRefresh {
@@ -186,6 +188,17 @@ export class SessionsService {
   ): Promise<boolean> {
     const ended = await this.endWhere(client, { id, userId, expiresAt: { gt: new Date() } }, end);
     return ended === 1;
+  }
+
+  /**
+   * FIN-04: the session goes on inside Lark, open as this Lark account. Nothing changes for a
+   * session that has ended.
+   */
+  async setLarkOpener(id: string, larkOpenId: string): Promise<void> {
+    await this.prisma.session.updateMany({
+      where: { id, endedAt: null },
+      data: { larkOpenId },
+    });
   }
 
   /** Ends one session in place. Not an error when it has already ended. */
