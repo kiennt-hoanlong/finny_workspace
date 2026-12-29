@@ -185,7 +185,7 @@ describe('SessionList', () => {
     expect(within(dialog).getByText('Bạn sẽ bị đăng xuất. Tiếp tục?')).toBeInTheDocument();
     expect(ended).toEqual([]);
 
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Tiếp tục' }));
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Kết thúc phiên' }));
 
     await waitFor(() => expect(getLogouts()).toBe(1));
     expect(ended).toEqual([ownSession.id]);

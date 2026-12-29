@@ -436,7 +436,7 @@ describe('UserDetail', () => {
 
       const dialog = screen.getByRole('dialog', { name: 'Kết thúc tất cả phiên' });
       expect(dialog).toHaveTextContent(`Kết thúc 2 phiên đang mở của ${NAME}?`);
-      await userEvent.click(within(dialog).getByRole('button', { name: 'Kết thúc' }));
+      await userEvent.click(within(dialog).getByRole('button', { name: 'Kết thúc tất cả phiên' }));
 
       expect(await screen.findByText('Đã kết thúc 2 phiên đăng nhập')).toBeInTheDocument();
       expect(passwords).toEqual([null]);

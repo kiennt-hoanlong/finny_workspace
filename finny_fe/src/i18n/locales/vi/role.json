@@ -89,7 +89,7 @@
     "action": "Kết thúc tất cả phiên",
     "question": "Kết thúc {{count}} phiên đang mở của {{name}}?",
     "cancel": "Không",
-    "submit": "Kết thúc",
+    "submit": "Kết thúc tất cả phiên",
     "done": "Đã kết thúc {{count}} phiên đăng nhập"
   },
   "matrix": {

@@ -43,6 +43,7 @@
     "action": "Action",
     "current": "This session",
     "end": "End",
+    "submit": "End session",
     "ending": "Ending…",
     "cancel": "No",
     "confirm": "End the session on {{device}}, IP {{ip}}?",

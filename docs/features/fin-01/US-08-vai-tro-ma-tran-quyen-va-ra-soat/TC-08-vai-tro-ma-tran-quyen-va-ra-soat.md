@@ -113,7 +113,7 @@ Coverage của phần rà soát đủ trường hợp 29/12/2026: E103, E104, E1
 | H26 | 4.12 phiên 1 | Mở tab Phiên đăng nhập | Cột theo Bảng 3.8, mặc định lọc Đang mở, mới nhất ở trên; phiên chưa có pháp nhân hiện "Chưa chọn"; chỉ phiên của người có vai trò ở pháp nhân người xem có quyền Xem | PASS |
 | H27 | 4.12 phiên 2 | QTV (Quản trị tại HL) mở tab Lượt đăng nhập, lọc theo một email không có tài khoản đã thử 3 lần | Thấy đủ 3 lượt thất bại kèm thời điểm, lý do, IP; mới nhất ở trên; không có nút sửa, xóa; lọc theo khoảng ngày, email, kết quả | PASS |
 | H28 | Kết thúc phiên | QTV bấm Kết thúc ở một phiên Đang mở của Trưởng bộ phận QC, xác nhận | Phiên chuyển Đã kết thúc; câu báo Bảng 3.6; một dòng nhật ký; thao tác kế tiếp của phiên đó về đăng nhập với câu 6a | PASS |
-| H29 | K1d | QTV bấm "Kết thúc tất cả phiên" ở trang chi tiết Trưởng bộ phận QC (2 phiên mở) | Hỏi theo K1d nêu đúng số phiên; đồng ý thì cả hai phiên kết thúc; câu báo Bảng 3.6 | PASS |
+| H29 | K1d | QTV bấm "Kết thúc tất cả phiên" ở trang chi tiết Trưởng bộ phận QC (2 phiên mở) | Hỏi theo K1d nêu đúng số phiên, hai nút "Kết thúc tất cả phiên" và "Không"; đồng ý thì cả hai phiên kết thúc; câu báo Bảng 3.6 | PASS |
 | H30 | Kết thúc phiên, Bảng 3.3a | QTV kết thúc một phiên của Tổng giám đốc MDR | Tổng giám đốc khác trong nhóm nhận ngay thông báo kiểm soát; Tổng giám đốc bị kết thúc phiên không nhận tin này | PASS |
 | H31 | Bảng 3.8 | QTV mở Hệ thống, Phiên đăng nhập, tab Lượt đăng nhập, cửa sổ 1440 | Bảng có bảy cột theo thứ tự: Thời điểm, Email đã nhập, Người dùng, Cách đăng nhập, Kết quả, Lý do thất bại, Địa chỉ IP; mọi dòng hiện "Tài khoản Finny"; cột không có nút hay liên kết; thanh lọc có năm ô: email, từ ngày, đến ngày, cách đăng nhập, kết quả, ô Cách đăng nhập ở "Tất cả" | PASS |
 | H32 | 4.1 bước 4 | Một người dùng đăng nhập thành công ở màn hình đăng nhập; QTV mở lại tab | Lượt mới nhất của email đó: Thành công, cách đăng nhập "Tài khoản Finny"; dòng `login_attempts` có `method = PASSWORD` | PASS |
@@ -155,7 +155,7 @@ Coverage của phần rà soát đủ trường hợp 29/12/2026: E103, E104, E1
 | E23 | 4.12 kiểm thêm 3 | Giám đốc Mindra chỉ có quyền Xem FIN-01 tại MDR mở Rà soát quyền và Phiên đăng nhập | Chỉ thấy lần gán tại MDR và phiên của người có vai trò ở MDR; không có nút Kết thúc (K1b) | PASS |
 | E24 | QT-06, kiểm thêm 4 của 4.12 | Giám đốc Mindra mở Lượt đăng nhập, lọc email không có tài khoản ở H27 | Không thấy lượt nào | PASS |
 | E25 | K1a | Xem phiên Hết hạn và Đã kết thúc | Không có nút Kết thúc | PASS |
-| E26 | K1c | QTV bấm Kết thúc ở chính phiên đang dùng | Hỏi câu K1c; đồng ý thì xử lý như đăng xuất | PASS |
+| E26 | K1c | QTV bấm Kết thúc ở chính phiên đang dùng | Hỏi câu K1c, hai nút "Kết thúc phiên" và "Không"; đồng ý thì xử lý như đăng xuất | PASS |
 | E27 | QT-16.2 | Pháp nhân đang làm việc ngừng hoạt động, mở Phiên đăng nhập | Xem được, không có nút Kết thúc; gọi API kết thúc bị từ chối | PASS |
 | E28 | QT-06 | Lượt đăng nhập với chuỗi không phải email | Cột email hiện "không hợp lệ" | PASS |
 | E29 | QT-06 e | Tạo lượt thất bại với từng lý do của QT-06 a: sai mật khẩu, email không có tài khoản, email không hợp lệ, đang khóa tạm, tài khoản đã khóa, mật khẩu tạm hết hạn | Cả sáu lượt có `method = PASSWORD` | PASS |

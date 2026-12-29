@@ -72,7 +72,7 @@ Coverage của phần rà soát đủ trường hợp 29/12/2026: E19, E20 (rờ
 | H05 | Biểu đồ 11 | A đã đăng nhập thành công một lần trước lần này; C đăng nhập lần đầu | Hồ sơ của A hiện đúng thời điểm lần đăng nhập trước; hồ sơ của C hiện "Chưa có" | PASS |
 | H06 | Biểu đồ 11 | Người giữ vai trò Xem báo cáo mở hồ sơ | Dòng vai trò đó có ghi chú "Xem báo cáo: toàn bộ pháp nhân" | PASS |
 | H07 | Bước 3 | A sửa số điện thoại thành `0912 345 678` và chọn pháp nhân mặc định, bấm Lưu | Được lưu; hiện "Đã lưu thông tin của bạn"; có dòng nhật ký ghi giá trị trước và sau | PASS |
-| H08 | Bước 4 | A có hai phiên; ở phiên 1 bấm Kết thúc ở phiên 2 rồi xác nhận | Câu hỏi nêu thiết bị và IP của phiên 2; phiên 2 bị từ chối từ yêu cầu kế tiếp với lý do tự kết thúc; phiên 1 vẫn dùng được; có dòng nhật ký; hiện câu báo ở bước 4 | PASS |
+| H08 | Bước 4 | A có hai phiên; ở phiên 1 bấm Kết thúc ở phiên 2 rồi xác nhận | Câu hỏi nêu thiết bị và IP của phiên 2, hai nút "Kết thúc phiên" và "Không"; phiên 2 bị từ chối từ yêu cầu kế tiếp với lý do tự kết thúc; phiên 1 vẫn dùng được; có dòng nhật ký; hiện câu báo ở bước 4 | PASS |
 | H09 | QT-33 | TASK-1349, sửa lời 2026-12-26. Người không có ô quyền nào mở Hồ sơ của tôi, mở modal Đổi mật khẩu và đổi mật khẩu | Cả hai đều làm được | PASS |
 | E01 | QT-03 a | Mật khẩu mới dài đúng 8 ký tự và đúng 128 ký tự, có chữ và số | Cả hai được chấp nhận | PASS |
 | E02 | QT-07 c | Hai yêu cầu đổi mật khẩu của A gửi cùng lúc với hai mật khẩu mới khác nhau | Chỉ một yêu cầu thành công; mật khẩu sau cùng là của yêu cầu đó | PASS |

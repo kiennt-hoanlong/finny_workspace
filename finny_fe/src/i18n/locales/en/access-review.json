@@ -109,7 +109,7 @@
       "title": "End the session in use",
       "question": "You will be logged out. Continue?",
       "cancel": "No",
-      "confirm": "Continue"
+      "confirm": "End session"
     }
   },
   "attempts": {
