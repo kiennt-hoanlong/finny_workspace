@@ -4,6 +4,7 @@ import { EJournalEntryKind } from '@finny/shared';
 import { useNavigate } from 'react-router';
 
 import { journalEntryAmendPath } from '@/features/journal';
+import { useIsMounted } from '@/lib';
 
 import { useAmendCheckQuery } from '../hooks';
 import { REVERSAL_REMINDED_STATE } from './amend/reversal-reminder';
@@ -46,16 +47,22 @@ interface IOpenedCorrection {
  */
 export const useCorrectionGate = (entry: IJournalEntryDetail) => {
   const navigate = useNavigate();
+  const isMounted = useIsMounted();
   const check = useAmendCheckQuery(entry.id, { enabled: false, version: entry.version });
   const [pressed, setPressed] = useState<TCorrection | null>(null);
   const [refusal, setRefusal] = useState<ICorrectionRefusal | null>(null);
   const [opened, setOpened] = useState<IOpenedCorrection | null>(null);
 
-  /** What the server says of a correction it allows; `null` once the lock box says why not. */
+  /**
+   * What the server says of a correction it allows; `null` once the lock box says why not, or once
+   * the page was left.
+   */
   const ask = async (correction: TCorrection): Promise<IJournalAmendCheck | null> => {
     setPressed(correction);
     // What the cache holds may be old: a period is locked by someone else at any moment.
     const { data, error } = await check.refetch();
+    // Leaving the page cancels the question, and gives what an earlier one was answered.
+    if (!isMounted()) return null;
     setPressed(null);
     if (error || !data) {
       setRefusal({ correction, blockers: [], error });

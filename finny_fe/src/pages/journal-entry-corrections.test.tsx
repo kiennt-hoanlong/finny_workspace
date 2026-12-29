@@ -183,6 +183,33 @@ describe('UF-2 once the entry read again has changed', () => {
     ).toBeVisible();
   });
 
+  it('leads nowhere on "Vẫn sửa" once another page was opened while the server was asked', async () => {
+    const reversal = orbisReversalDetailFixture;
+    let asked = 0;
+    server.use(
+      http.get(`*/journal-entries/${reversal.id}`, () => HttpResponse.json(reversal)),
+      http.get(`*/journal-entries/${id}`, () => HttpResponse.json(orbisJournalEntryDetailFixture)),
+      http.get('*/journal-entries/:id/amend-check', async () => {
+        asked += 1;
+        if (asked > 1) await delay('infinite');
+        return HttpResponse.json(journalAmendCheckFixture);
+      }),
+    );
+    const { router } = renderAt(`/ledger/entries/${reversal.id}`);
+    await userEvent.click(await screen.findByRole('button', { name: 'Sửa' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Bút toán đảo' });
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Vẫn sửa' }));
+    await waitFor(() => expect(asked).toBe(2));
+
+    await userEvent.click(screen.getByRole('link', { name: 'BT-2027-00005' }));
+
+    // Only the original has this button: its page is the one on screen.
+    expect(
+      await screen.findByRole('button', { name: 'Ghi đảo (quy định bắt buộc)' }),
+    ).toBeVisible();
+    expect(router.state.location.pathname).toBe(ENTRY_PATH);
+  });
+
   it('sends the version the form was filled from, though the entry was read again since', async () => {
     const { version } = orbisJournalEntryDetailFixture;
     const { changed } = journalAmendRefusalFixtures;
