@@ -161,8 +161,9 @@ describe('every form in a dialog, when it is left (mục 2.3 dòng 8; FIN-01 m�
     },
   );
 
-  const IN_ADDRESS = FIN02_FORMS.filter(({ name }) =>
-    ['Sửa tài khoản', 'Sửa tham số', 'Gắn tài khoản vào chỉ tiêu'].includes(name),
+  // The last is TC-07 E38 of FIN-01.
+  const IN_ADDRESS = FORMS.filter(({ name }) =>
+    ['Sửa tài khoản', 'Sửa tham số', 'Gắn tài khoản vào chỉ tiêu', 'Sửa phòng ban'].includes(name),
   );
 
   it.each(IN_ADDRESS)('US-01 E43 $name: Forward asks, and "Ở lại" keeps it', async (row) => {
