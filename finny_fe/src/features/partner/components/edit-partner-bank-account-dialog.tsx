@@ -10,8 +10,8 @@ import { useEditPartnerBankAccountForm } from '../use-partner-bank-account-form'
 import { useUpdatePartnerBankAccountMutation } from '../use-partner-bank-accounts';
 import { usePartnerToast } from '../use-partner-toast';
 import { PartnerBankAccountDetailFields } from './partner-bank-account-detail-fields';
-import { PartnerBankAccountDialogFrame } from './partner-bank-account-dialog-frame';
 import styles from './partner-bank-account-dialog.module.css';
+import { PartnerFormDialogFrame } from './partner-form-dialog-frame';
 import { PartnerTextField } from './partner-text-field';
 
 import type { IPartnerBankAccount, IUpdatePartnerBankAccountInput } from '@finny/shared';
@@ -74,7 +74,7 @@ export const EditPartnerBankAccountDialog = ({
   ) : null;
 
   return (
-    <PartnerBankAccountDialogFrame
+    <PartnerFormDialogFrame
       isDirty={isDirty}
       isSaving={update.isPending}
       notice={notice}
@@ -112,6 +112,6 @@ export const EditPartnerBankAccountDialog = ({
         id={id}
         isDefault={register('isDefault')}
       />
-    </PartnerBankAccountDialogFrame>
+    </PartnerFormDialogFrame>
   );
 };

@@ -35,5 +35,7 @@ export * from './partner-merge-suggestion-status-filter';
 export * from './partner-merge-suggestions-label';
 export * from './partner-merged-notice';
 export * from './partner-pending-code-change-notice';
+export * from './partner-role-question';
 export * from './partner-status-badge';
+export * from './quick-add-partner-dialog';
 export * from './bank-lookup';

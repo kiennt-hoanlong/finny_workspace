@@ -2,6 +2,7 @@ import { EApiErrorCode, EPartnerImportRowAction, EPartnerImportRowResult } from 
 
 import { hasErrorCode, pickMentionValues } from '@/lib';
 
+import { formatUsedPartner } from './format';
 import {
   formatPartnerImportPendingTitle,
   formatPartnerImportReason,
@@ -35,16 +36,14 @@ const describeDone = (
   t: TFunction<'partner'>,
 ): string => {
   const code = row.partner?.code ?? '';
-  if (action !== EPartnerImportRowAction.UseExisting) {
-    return t(`import.pending.done.${action}.${run.source}`, {
-      code,
-      row: row.rowNumber,
-      name: getPartnerImportName(run),
-    });
+  if (action === EPartnerImportRowAction.UseExisting) {
+    return formatUsedPartner({ code, savedAlias: row.savedAlias }, t);
   }
-  return row.savedAlias === null
-    ? t('import.pending.done.USE_EXISTING', { code })
-    : t('import.pending.done.aliasSaved', { code, name: row.savedAlias });
+  return t(`import.pending.done.${action}.${run.source}`, {
+    code,
+    row: row.rowNumber,
+    name: getPartnerImportName(run),
+  });
 };
 
 /**

@@ -2,7 +2,6 @@ import {
   EApiErrorCode,
   EPartnerSearchMatchField,
   isMaskedPartnerNumber,
-  normalizePartnerNameKey,
   partnerTaxCodeProblem,
 } from '@finny/shared';
 
@@ -18,6 +17,7 @@ import type {
   IPartnerMergeSuggestionSummary,
   IPartnerSearchMatch,
   IPartnerVoucherCount,
+  IPartnerWithSavedAlias,
   IUpdatePartnerInput,
 } from '@finny/shared';
 import type { TFunction } from 'i18next';
@@ -265,16 +265,16 @@ export const toPartnerFormValues = (partner: IPartner): TPartnerFormValues => ({
 });
 
 /**
- * Whether `typed` would be a new name for the partner: neither its name nor one of its other
- * names, compared as the backend compares them (case and spaces ignored).
+ * What "Dùng đối tác này" did, wherever it is offered (QT-22 b): the partner used, and the name kept
+ * for it. `savedAlias` is `null` when the partner went by the name already.
  */
-export const isNewPartnerName = (
-  { name, aliases }: Pick<IPartner, 'name' | 'aliases'>,
-  typed: string,
-): boolean => {
-  const key = normalizePartnerNameKey(typed);
-  return [name, ...aliases].every((known) => normalizePartnerNameKey(known) !== key);
-};
+export const formatUsedPartner = (
+  { code, savedAlias }: Pick<IPartnerWithSavedAlias, 'code' | 'savedAlias'>,
+  t: TTranslate,
+): string =>
+  savedAlias === null
+    ? t('duplicate.used', { code })
+    : t('duplicate.usedWithAlias', { code, name: savedAlias });
 
 /** What "Bổ sung" of QT-22 c fills in: the tax code, the address, or both. */
 export type TPartnerSupplementInput = Pick<IUpdatePartnerInput, 'taxCode' | 'address'>;

@@ -2,7 +2,6 @@ import { useId } from 'react';
 
 import {
   EPartnerKind,
-  normalizePartnerCode,
   PARTNER_ADDRESS_MAX_LENGTH,
   PARTNER_CODE_MAX_LENGTH,
   PARTNER_CONTACT_NAME_MAX_LENGTH,
@@ -16,7 +15,7 @@ import { useTranslation } from 'react-i18next';
 
 import { Field, FieldLabel, Select, SelectOption } from '@mindra-ui';
 
-import { findMessageField } from '../partner-form-errors';
+import { usePartnerFieldState } from '../use-partner-field-state';
 import { PartnerCodeField } from './partner-code-field';
 import { PartnerCreditDaysField } from './partner-credit-days-field';
 import { PartnerFlagFields } from './partner-flag-fields';
@@ -25,7 +24,6 @@ import { PartnerInternalCompanyField } from './partner-internal-company-field';
 import { PartnerTaxFields } from './partner-tax-fields';
 import { PartnerTextField } from './partner-text-field';
 
-import type { IPartnerFieldState, TPartnerFormField } from '../partner-form-errors';
 import type { TPartnerFormApi } from '../use-partner-form';
 
 interface IPartnerFormFieldsProps {
@@ -39,26 +37,11 @@ interface IPartnerFormFieldsProps {
  * later takes its place without moving the others by hand.
  */
 export const PartnerFormFields = ({ form, isCodeLocked }: IPartnerFormFieldsProps) => {
-  const { t } = useTranslation(['partner', 'common']);
+  const { t } = useTranslation('partner');
   const id = useId();
-  const {
-    control,
-    register,
-    formState: { errors },
-  } = form;
+  const { control, register } = form;
   const isInternal = useWatch({ control, name: 'isInternal' });
-  const messageField = findMessageField(errors);
-
-  /** Messages of the schema are i18n keys, some of which name a limit (`max`) or the code taken. */
-  const getFieldState = (name: TPartnerFormField, max?: number): IPartnerFieldState => {
-    const message = name === messageField ? errors[name]?.message : undefined;
-    return {
-      isInvalid: Boolean(errors[name]),
-      error: message
-        ? t(message, { max, code: normalizePartnerCode(form.getValues('code')) })
-        : undefined,
-    };
-  };
+  const getFieldState = usePartnerFieldState(form);
 
   return (
     <div className={styles.fields}>
@@ -109,6 +92,7 @@ export const PartnerFormFields = ({ form, isCodeLocked }: IPartnerFormFieldsProp
         id={id}
         identityNo={getFieldState('identityNo')}
         taxCode={getFieldState('taxCode')}
+        taxCodeHint={t('form.taxCodeHint')}
       />
       <PartnerFlagFields form={form} id={id} roles={getFieldState('isCustomer')} />
       {isInternal ? (

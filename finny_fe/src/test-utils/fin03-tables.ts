@@ -15,6 +15,13 @@ const PARTNERS = '/catalogs/partners';
 const PARTNER = `${PARTNERS}/${partnerFixture.id}`;
 const MERGE_SUGGESTIONS = `${PARTNERS}/merge-suggestions`;
 
+/** Fills "Thêm đối tác" in with a supplier the schema accepts. */
+export const fillNewPartner = async (): Promise<void> => {
+  await userEvent.type(await screen.findByLabelText('Tên đối tác'), 'Minh An');
+  await userEvent.type(screen.getByLabelText('Mã số thuế'), '0101234567');
+  await userEvent.click(screen.getByLabelText('Là nhà cung cấp'));
+};
+
 /** Every form of the partner directory (FIN-03) whose save opens another page. */
 export const FIN03_LEADS_AWAY: ILeadsAway[] = [
   {
@@ -26,11 +33,7 @@ export const FIN03_LEADS_AWAY: ILeadsAway[] = [
       server.use(
         http.post('*/api/backend/partners/duplicate-suggestions', () => HttpResponse.json([])),
       ),
-    fill: async () => {
-      await userEvent.type(await screen.findByLabelText('Tên đối tác'), 'Minh An');
-      await userEvent.type(screen.getByLabelText('Mã số thuế'), '0101234567');
-      await userEvent.click(screen.getByLabelText('Là nhà cung cấp'));
-    },
+    fill: fillNewPartner,
     save: async () => press('Lưu'),
     lands: PARTNER,
   },

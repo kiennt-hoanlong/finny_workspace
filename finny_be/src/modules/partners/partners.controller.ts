@@ -41,6 +41,7 @@ import { PartnerExportQueryDto, PartnerQueryDto } from './dto/partner-query.dto'
 import {
   PartnerListItemResponseDto,
   PartnerResponseDto,
+  PartnerWithSavedAliasResponseDto,
   SavedPartnerResponseDto,
 } from './dto/partner-response.dto';
 import { PartnerRevealedNumbersResponseDto } from './dto/partner-revealed-numbers-response.dto';
@@ -53,7 +54,12 @@ import {
 } from './partner-access.service';
 import { PartnerBalancesService } from './partner-balances.service';
 import { PartnerDuplicateHintsService } from './partner-duplicate-hints.service';
-import { IPartnerListItemView, IPartnerView, ISavedPartnerView } from './partner.view';
+import {
+  IPartnerListItemView,
+  IPartnerView,
+  IPartnerWithSavedAliasView,
+  ISavedPartnerView,
+} from './partner.view';
 import { PartnersService } from './partners.service';
 
 /** QT-19: each route names the cell of FIN-03 it needs at the working company. */
@@ -171,9 +177,10 @@ export class PartnersController {
   /**
    * "Dùng đối tác này" wherever a partner is typed: the Create cell, since keeping the name typed
    * as an alias needs no Update (QT-22 b). Answers with the partner, whether the name was new to it
-   * or not.
+   * or not, and with the name when it was. `409 PARTNER_INACTIVE` for a partner stopped since it
+   * was offered: it is used again first (QT-22 g).
    */
-  @ApiEnvelope(PartnerResponseDto)
+  @ApiEnvelope(PartnerWithSavedAliasResponseDto)
   @ApiErrors(HttpStatus.NOT_FOUND, HttpStatus.CONFLICT)
   @HttpCode(HttpStatus.OK)
   @RequirePermission(EAuditModule.Fin03, EPermissionAction.Create)
@@ -183,7 +190,7 @@ export class PartnersController {
     @Body() dto: AddPartnerAliasDto,
     @CurrentUser() actor: IAuthUser,
     @AuditContext() context: IAuditContext,
-  ): Promise<IPartnerView> {
+  ): Promise<IPartnerWithSavedAliasView> {
     return this.partnersService.addAlias(id, dto, actor.id, context);
   }
 

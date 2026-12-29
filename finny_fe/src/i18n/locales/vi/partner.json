@@ -132,6 +132,7 @@
   "toast": {
     "created": "Đã thêm đối tác {{code}}",
     "createdWithMerge": "Đã thêm đối tác {{code}}. Đã tạo đề xuất gộp để kế toán xem lại",
+    "roleAdded": "Đã thêm tư cách {{role}} cho {{code}}",
     "saved": "Đã lưu đối tác {{code}}",
     "savedWithMerge": "Đã lưu. Đối tác này có dấu hiệu trùng với {{others}}, đã tạo đề xuất gộp để kế toán xem lại",
     "supplemented": {
@@ -232,6 +233,8 @@
     "createNew": "Không phải, thêm đối tác mới",
     "useExisting": "Dùng đối tác này",
     "useFailed": "Chưa dùng được đối tác này",
+    "used": "Đã dùng {{code}}",
+    "usedWithAlias": "Đã dùng {{code}}. Tên {{name}} được lưu làm tên gọi khác",
     "internal": {
       "title": "Mã số thuế này là của {{code}}, công ty trong nhóm. Đối tác mới sẽ không được đánh dấu Công ty trong nhóm. Vẫn thêm?",
       "confirm": "Vẫn thêm",
@@ -363,6 +366,25 @@
     "skip": "Bỏ qua",
     "confirm": "Bổ sung",
     "failed": "Chưa bổ sung được thông tin"
+  },
+  "quickAdd": {
+    "presetNote": "Dòng đang chọn ghi tài khoản {{account}} nên tư cách chọn sẵn {{role}}.",
+    "entryNote": "Dữ liệu trên bút toán giữ nguyên.",
+    "identityNoPlaceholder": "Số căn cước hoặc hộ chiếu",
+    "identityNoHint": "Không bắt buộc",
+    "submit": "Thêm",
+    "submitting": "Đang thêm…"
+  },
+  "roleQuestion": {
+    "title": "Thêm tư cách {{role}} cho {{code}}?",
+    "description": {
+      "customer": "Dòng đang chọn ghi tài khoản {{account}} nhưng {{code}} {{name}} mới là nhà cung cấp.",
+      "supplier": "Dòng đang chọn ghi tài khoản {{account}} nhưng {{code}} {{name}} mới là khách hàng."
+    },
+    "skip": "Bỏ qua",
+    "confirm": "Thêm",
+    "pending": "Đang thêm…",
+    "failed": "Chưa thêm được tư cách"
   },
   "detail": {
     "edit": "Sửa",
@@ -808,8 +830,6 @@
         "confirm": "Bỏ qua dòng"
       },
       "done": {
-        "USE_EXISTING": "Đã dùng {{code}}",
-        "aliasSaved": "Đã dùng {{code}}. Tên {{name}} được lưu làm tên gọi khác",
         "CREATE_NEW": {
           "EXCEL": "Đã thêm đối tác {{code}} từ dòng {{row}} của lượt nhập {{name}}",
           "SYNC": "Đã thêm đối tác {{code}} từ dòng {{row}} của lượt đồng bộ {{name}}"

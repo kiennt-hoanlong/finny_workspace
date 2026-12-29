@@ -13,21 +13,30 @@ import { http, HttpResponse } from 'msw';
 import { Route, Routes } from 'react-router';
 
 import {
+  answerAliases,
+  answerCodeChecks,
+  answerPartners,
+  answerPartnerUpdates,
   fin03Cells,
   inactiveDuplicateSuggestionFixture,
   internalDuplicateSuggestionFixture,
   mergedDuplicateSuggestionFixture,
   partnerFixture,
+  pickSuggestion,
+  refusePartner,
   renderWithProviders,
   server,
   signInWith,
   stubModalDialogs,
+  withSavedAlias,
 } from '@/test-utils';
 
 import { partnerKeys } from '../queries';
 import { CreatePartnerForm } from './create-partner-form';
 
 import type { IPartner, IPartnerDuplicateSuggestion } from '@finny/shared';
+
+import type { IPartnerAnswers } from '@/test-utils';
 
 /** P0-T06-S2: the partner that looks like the one typed on the form (QT-21). */
 const existingSuggestion: IPartnerDuplicateSuggestion = {
@@ -67,74 +76,6 @@ const sameNameSuggestion: IPartnerDuplicateSuggestion = {
 /** The one message under the two credit days boxes. */
 const CREDIT_DAYS_MESSAGE = 'Credit days are a whole number from 0 to 999';
 
-/**
- * Answers the search for likely duplicates with `suggestions`, and keeps the body of every
- * search and of every `POST /partners`.
- */
-const answerPartners = (suggestions: IPartnerDuplicateSuggestion[] = []) => {
-  const requests = { searches: [] as unknown[], bodies: [] as unknown[] };
-  server.use(
-    http.post('*/partners/duplicate-suggestions', async ({ request }) => {
-      requests.searches.push(await request.json());
-      return HttpResponse.json(suggestions);
-    }),
-    http.post('*/partners', async ({ request }) => {
-      requests.bodies.push(await request.json());
-      return HttpResponse.json(partnerFixture, { status: 201 });
-    }),
-  );
-  return requests;
-};
-
-/**
- * Answers whether a code is taken (5c): one of `taken` is. Every answer waits for `hold`. Keeps
- * every code asked about.
- */
-const answerCodeChecks = (taken: string[], hold?: Promise<void>) => {
-  const asked: (string | null)[] = [];
-  server.use(
-    http.get('*/partners/code-check', async ({ request }) => {
-      const code = new URL(request.url).searchParams.get('code');
-      asked.push(code);
-      await hold;
-      return HttpResponse.json({ code, isTaken: code !== null && taken.includes(code) });
-    }),
-  );
-  return asked;
-};
-
-interface IAliasAnswers {
-  /** A new failure for every request, in place of the partner. */
-  failure?: () => Response;
-  /** Every answer waits for this. */
-  hold?: Promise<void>;
-  /** What the partner answered holds in place of the fields of `partnerFixture`. */
-  partner?: Partial<IPartner>;
-}
-
-/**
- * Answers `POST /partners/:id/aliases` with the partner of that id carrying the new name, and keeps
- * the partner id and the body of every request.
- */
-const answerAliases = ({ failure, hold, partner }: IAliasAnswers = {}) => {
-  const requests: { id: unknown; body: unknown }[] = [];
-  server.use(
-    http.post('*/partners/:id/aliases', async ({ request, params }) => {
-      const body = (await request.json()) as { name: string };
-      requests.push({ id: params.id, body });
-      await hold;
-      if (failure) return failure();
-      return HttpResponse.json({
-        ...partnerFixture,
-        ...partner,
-        id: params.id,
-        aliases: [body.name],
-      });
-    }),
-  );
-  return requests;
-};
-
 /** QT-22 g: the partner not in use, as the backend gives it back once it is in use again. */
 const { partner: inactivePartner } = inactiveDuplicateSuggestionFixture;
 const reactivatedPartner: IPartner = {
@@ -153,7 +94,7 @@ const reactivatedPartner: IPartner = {
 const answerReactivation = ({
   failure,
   partner = reactivatedPartner,
-}: Pick<IAliasAnswers, 'failure'> & { partner?: IPartner } = {}) => {
+}: Pick<IPartnerAnswers, 'failure'> & { partner?: IPartner } = {}) => {
   const requests: { method: string; id: unknown; body: unknown }[] = [];
   server.use(
     http.patch('*/partners/:id', async ({ request, params }) => {
@@ -164,7 +105,7 @@ const answerReactivation = ({
     http.post('*/partners/:id/aliases', async ({ request, params }) => {
       const body = (await request.json()) as { name: string };
       requests.push({ method: 'POST', id: params.id, body });
-      return HttpResponse.json({ ...partner, aliases: [body.name] });
+      return HttpResponse.json(withSavedAlias(partner, body.name));
     }),
   );
   return requests;
@@ -182,35 +123,9 @@ const partnerWithoutTaxCode: Partial<IPartner> = {
   updatedAt: READ_AT,
 };
 
-/**
- * Answers "Bổ sung" (`PATCH /partners/:id`) with the partner, or refuses it with `failure`; keeps
- * the body of every request.
- */
-const answerSupplement = ({ failure, hold }: Omit<IAliasAnswers, 'partner'> = {}) => {
-  const bodies: unknown[] = [];
-  server.use(
-    http.patch('*/partners/:id', async ({ request, params }) => {
-      bodies.push(await request.json());
-      await hold;
-      if (failure) return failure();
-      return HttpResponse.json({ ...partnerFixture, ...partnerWithoutTaxCode, id: params.id });
-    }),
-  );
-  return bodies;
-};
-
-/** A refusal of the backend with `code`; `mentions`: what its sentence names. */
-const refusal =
-  (code: EApiErrorCode, status: number, mentions: string[] = []) =>
-  () =>
-    HttpResponse.json({ code, mentions }, { status });
-
-/**
- * Picks a partner in the dialog by its radio button: in the table of a wide screen, where the row
- * takes the click too, or in the cards of a phone, where the radio is all there is.
- */
-const pick = async (dialog: HTMLElement, code: string, view: 'table' | 'list' = 'table') =>
-  userEvent.click(within(within(dialog).getByRole(view)).getByLabelText(`Select ${code}`));
+/** Answers "Bổ sung" with the partner; see `answerPartnerUpdates`. */
+const answerSupplement = (answers: Omit<IPartnerAnswers, 'partner'> = {}) =>
+  answerPartnerUpdates({ ...answers, partner: partnerWithoutTaxCode });
 
 /** Fills in a supplier the schema accepts. An empty `code` leaves the box as it is. */
 const fillSupplier = async ({ code = 'ncc0001', taxCode = '0101234567' } = {}) => {
@@ -230,6 +145,15 @@ const pickInternalCompany = async (company: string) => {
   await userEvent.click(screen.getByLabelText('The partner is another company of the group'));
   await userEvent.click(screen.getByRole('combobox', { name: 'Matching company' }));
   await userEvent.click(await screen.findByRole('option', { name: company }));
+};
+
+/** Refuses the next "Dùng đối tác này": the partner was stopped since it was offered (QT-22 g). */
+const refuseStoppedPartner = () => {
+  server.use(
+    http.post('*/partners/:id/aliases', refusePartner(EApiErrorCode.PartnerInactive, 409), {
+      once: true,
+    }),
+  );
 };
 
 /** Answers `POST /partners` with the refusal `code` of the backend. */
@@ -1011,7 +935,7 @@ describe('CreatePartnerForm', () => {
   it('stays in the dialog and says why the partner could not be used', async () => {
     answerPartners([existingSuggestion]);
     answerAliases({
-      failure: refusal(EApiErrorCode.PartnerMerged, 409, ['DT00125', 'DT00020']),
+      failure: refusePartner(EApiErrorCode.PartnerMerged, 409, ['DT00125', 'DT00020']),
     });
     const { router } = renderWithProviders(<CreatePartnerForm />);
 
@@ -1037,7 +961,7 @@ describe('CreatePartnerForm', () => {
     renderWithProviders(<CreatePartnerForm />);
 
     const dialog = await saveIntoDialog();
-    await pick(dialog, 'DT00126');
+    await pickSuggestion(dialog, 'DT00126');
     await userEvent.click(within(dialog).getByRole('button', { name: 'Use this partner' }));
     await within(dialog).findByRole('button', { name: 'Saving…' });
     expect(fireEvent.keyDown(document.body, { key: 'Escape' })).toBe(false);
@@ -1051,9 +975,9 @@ describe('CreatePartnerForm', () => {
     expect(alert).not.toHaveTextContent(/merged/);
     expect(aliases).toEqual([{ id: 'pt-126', body: { name: 'An Phat Paper Co., Ltd' } }]);
     // The reason is about DT00126: it goes with another pick and comes back with DT00126.
-    await pick(dialog, 'DT00125');
+    await pickSuggestion(dialog, 'DT00125');
     expect(within(dialog).queryByRole('alert')).not.toBeInTheDocument();
-    await pick(dialog, 'DT00126');
+    await pickSuggestion(dialog, 'DT00126');
     expect(within(dialog).getByRole('alert')).toBeInTheDocument();
 
     // The request is over: Escape closes the dialog again, and the next one starts clean.
@@ -1109,7 +1033,7 @@ describe('CreatePartnerForm', () => {
 
   it('uses the partner picked among several, the title following the pick (P0-T06-S2)', async () => {
     const requests = answerPartners([existingSuggestion, otherSuggestion]);
-    const aliases = answerAliases();
+    const aliases = answerAliases({ partner: { code: 'DT00126' } });
     const { router } = renderWithProviders(<CreatePartnerForm />);
 
     const dialog = await saveIntoDialog();
@@ -1119,18 +1043,25 @@ describe('CreatePartnerForm', () => {
         '"An Phat Paper Co., Ltd" is kept as another name for the partner you pick.',
     );
     // The cards of a phone: no row takes the click, the radio alone makes the pick.
-    await pick(dialog, 'DT00126', 'list');
+    await pickSuggestion(dialog, 'DT00126', 'list');
     expect(dialog).toHaveAccessibleName('Is it DT00126 Minh An Trading Co., Ltd?');
     await userEvent.click(within(dialog).getByRole('button', { name: 'Use this partner' }));
 
     await waitFor(() => expect(router.state.location.pathname).toBe('/catalogs/partners/pt-126'));
     expect(aliases).toEqual([{ id: 'pt-126', body: { name: 'An Phat Paper Co., Ltd' } }]);
     expect(requests.bodies).toEqual([]);
+    expect(
+      screen.getByText('Used DT00126. The name An Phat Paper Co., Ltd is kept as another name'),
+    ).toBeInTheDocument();
   });
 
   it('words the dialog for the partner picked: a name it goes by is not saved again', async () => {
-    answerPartners([existingSuggestion, sameNameSuggestion]);
-    const aliases = answerAliases();
+    // DT00126 goes by it as another of its names, which the dialog does not list.
+    answerPartners([
+      existingSuggestion,
+      { ...otherSuggestion, signals: [EPartnerDuplicateSignal.SameName] },
+    ]);
+    const aliases = answerAliases({ partner: { code: 'DT00126' }, isKnownName: true });
     const { router } = renderWithProviders(<CreatePartnerForm />);
 
     const dialog = await saveIntoDialog();
@@ -1138,7 +1069,7 @@ describe('CreatePartnerForm', () => {
       'Pick the partner to use. Using an existing partner adds no new one; the name ' +
         '"An Phat Paper Co., Ltd" is kept as another name for the partner you pick.',
     );
-    await pick(dialog, 'DT00126');
+    await pickSuggestion(dialog, 'DT00126');
 
     expect(dialog).toHaveAccessibleDescription(
       'Pick the partner to use. Using an existing partner adds no new one.',
@@ -1146,8 +1077,9 @@ describe('CreatePartnerForm', () => {
     await userEvent.click(within(dialog).getByRole('button', { name: 'Use this partner' }));
 
     await waitFor(() => expect(router.state.location.pathname).toBe('/catalogs/partners/pt-126'));
-    // The backend keeps the name as nothing new (QT-22 b).
+    // The backend keeps the name as nothing new (QT-22 b), and the user is told of the partner alone.
     expect(aliases).toEqual([{ id: 'pt-126', body: { name: 'An Phat Paper Co., Ltd' } }]);
+    expect(screen.getByText('Used DT00126')).toBeInTheDocument();
   });
 
   it('saves the name for the partner picked when only another one goes by it', async () => {
@@ -1195,6 +1127,40 @@ describe('CreatePartnerForm', () => {
     await save();
     expect(await screen.findByRole('dialog')).toBeInTheDocument();
     expect(requests.searches).toHaveLength(2);
+  });
+
+  it('tells no more of an earlier save that failed, back from the dialog on "Edit again"', async () => {
+    answerPartners();
+    refuseCreation(EApiErrorCode.PermissionDenied, 403);
+    renderWithProviders(<CreatePartnerForm />);
+    await fillSupplier();
+    await save();
+    expect(await screen.findByText('The partner was not saved')).toBeInTheDocument();
+
+    answerPartners([existingSuggestion]);
+    await save();
+    const dialog = await screen.findByRole('dialog');
+    await userEvent.click(within(dialog).getByRole('button', { name: EDIT_AGAIN }));
+
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(listMessages()).toEqual([]);
+  });
+
+  it('offers a partner refused before anew on the next save, once the new one was refused too', async () => {
+    answerPartners([existingSuggestion]);
+    answerAliases({ failure: refusePartner(EApiErrorCode.PermissionDenied, 403) });
+    renderWithProviders(<CreatePartnerForm />);
+    const dialog = await saveIntoDialog();
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Use this partner' }));
+    await within(dialog).findByRole('alert');
+    refuseCreation(EApiErrorCode.PermissionDenied, 403);
+    await userEvent.click(within(dialog).getByRole('button', { name: ADD_NEW }));
+    expect(await screen.findByText('The partner was not saved')).toBeInTheDocument();
+
+    await save();
+
+    const next = await screen.findByRole('dialog');
+    expect(within(next).queryByRole('alert')).not.toBeInTheDocument();
   });
 
   it('goes back to the form on Escape, and asks again on the next save', async () => {
@@ -1326,6 +1292,78 @@ describe('CreatePartnerForm', () => {
     expect(requests.bodies).toEqual([]);
   });
 
+  it('holds "Use again" through both of its requests: no button, no Escape', async () => {
+    signInWith(fin03Cells(EPermissionAction.Create, EPermissionAction.Delete));
+    answerPartners([inactiveDuplicateSuggestionFixture]);
+    const reactivated = Promise.withResolvers<undefined>();
+    const named = Promise.withResolvers<undefined>();
+    const updates = answerPartnerUpdates({ hold: reactivated.promise });
+    const aliases = answerAliases({ hold: named.promise });
+    const { router } = renderWithProviders(<CreatePartnerForm />);
+
+    const dialog = await saveIntoDialog();
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Use this partner' }));
+    const prompt = await screen.findByRole('dialog', { name: REACTIVATE_PROMPT });
+    await userEvent.click(within(prompt).getByRole('button', { name: 'Use again' }));
+
+    const expectHeld = async () => {
+      expect(await within(prompt).findByRole('button', { name: 'Saving…' })).toBeDisabled();
+      expect(within(prompt).getByRole('button', { name: 'No' })).toBeDisabled();
+      expect(fireEvent.keyDown(document.body, { key: 'Escape' })).toBe(false);
+    };
+    await expectHeld();
+    reactivated.resolve(undefined);
+    await waitFor(() => expect(aliases).toHaveLength(1));
+    await expectHeld();
+    named.resolve(undefined);
+    await waitFor(() => expect(router.state.location.pathname).toBe('/catalogs/partners/pt-140'));
+    expect(updates).toHaveLength(1);
+  });
+
+  it('asks to use a partner stopped since it was offered again, then uses it (QT-22 g)', async () => {
+    signInWith(fin03Cells(EPermissionAction.Create, EPermissionAction.Delete));
+    const requests = answerPartners([existingSuggestion]);
+    const sent = answerReactivation({ partner: { ...reactivatedPartner, id: 'pt-125' } });
+    refuseStoppedPartner();
+    const { router } = renderWithProviders(<CreatePartnerForm />);
+
+    const dialog = await saveIntoDialog();
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Use this partner' }));
+
+    const prompt = await screen.findByRole('dialog', {
+      name: 'Partner DT00125 is inactive. Use it again?',
+    });
+    // The question tells it all.
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(sent).toEqual([]);
+    await userEvent.click(within(prompt).getByRole('button', { name: 'Use again' }));
+
+    await waitFor(() => expect(router.state.location.pathname).toBe('/catalogs/partners/pt-125'));
+    expect(sent).toEqual([
+      { method: 'PATCH', id: 'pt-125', body: { status: 'ACTIVE' } },
+      { method: 'POST', id: 'pt-125', body: { name: 'An Phat Paper Co., Ltd' } },
+    ]);
+    expect(requests.bodies).toEqual([]);
+  });
+
+  it('sends whoever may not use a partner stopped since again to an accountant (QT-22 g)', async () => {
+    signInWith(fin03Cells(EPermissionAction.Create, EPermissionAction.Update));
+    answerPartners([existingSuggestion]);
+    refuseStoppedPartner();
+    const { router } = renderWithProviders(<CreatePartnerForm />);
+
+    const dialog = await saveIntoDialog();
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Use this partner' }));
+
+    const alert = await within(dialog).findByRole('alert');
+    expect(alert).toHaveTextContent('This partner could not be used');
+    expect(alert).toHaveTextContent(
+      'Partner DT00125 is inactive. Ask an accountant to make it active again',
+    );
+    expect(screen.getAllByRole('dialog')).toEqual([dialog]);
+    expect(router.state.location.pathname).toBe('/');
+  });
+
   it('keeps the question open and says why the partner could not be used again', async () => {
     signInWith(fin03Cells(EPermissionAction.Create, EPermissionAction.Delete));
     answerPartners([inactiveDuplicateSuggestionFixture]);
@@ -1371,7 +1409,7 @@ describe('CreatePartnerForm', () => {
     expect(requests.bodies).toEqual([]);
     expect(router.state.location.pathname).toBe('/');
     // The message is about DT00140: it goes with another pick.
-    await pick(dialog, 'DT00125');
+    await pickSuggestion(dialog, 'DT00125');
     expect(within(dialog).queryByRole('alert')).not.toBeInTheDocument();
   });
 
@@ -1514,6 +1552,7 @@ describe('CreatePartnerForm', () => {
     signInWith(fin03Cells(EPermissionAction.Create, EPermissionAction.Update));
     answerPartners([sameNameSuggestion]);
     answerAliases({
+      isKnownName: true,
       partner: {
         code: sameNameSuggestion.partner.code,
         name: sameNameSuggestion.partner.name,
@@ -1549,7 +1588,7 @@ describe('CreatePartnerForm', () => {
   it.each([
     {
       since: 'someone else changed the partner since (RECORD_CHANGED)',
-      failure: refusal(EApiErrorCode.RecordChanged, 409, [
+      failure: refusePartner(EApiErrorCode.RecordChanged, 409, [
         EAuditObjectType.Partner,
         'DT00125',
         '',
@@ -1563,7 +1602,7 @@ describe('CreatePartnerForm', () => {
     },
     {
       since: 'the partner was merged since (PARTNER_MERGED)',
-      failure: refusal(EApiErrorCode.PartnerMerged, 409, ['DT00125', 'DT00020']),
+      failure: refusePartner(EApiErrorCode.PartnerMerged, 409, ['DT00125', 'DT00020']),
       text: 'Partner DT00125 is Merged, so it cannot be edited. Do this on the partner kept, DT00020',
     },
   ])('says $since: "Fill in" stays off, "Skip" opens the partner, read anew', async (since) => {
@@ -1593,7 +1632,7 @@ describe('CreatePartnerForm', () => {
   it.each([
     {
       refused: 'a refused Update cell (403)',
-      failure: refusal(EApiErrorCode.PermissionDenied, 403),
+      failure: refusePartner(EApiErrorCode.PermissionDenied, 403),
       text: 'You do not have permission to do this. Contact your administrator',
     },
     {
@@ -1667,6 +1706,42 @@ describe('CreatePartnerForm', () => {
     answer.resolve(undefined);
 
     expect(await screen.findByText('Tax code filled in for DT00125')).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe('/elsewhere');
+  });
+
+  it('keeps the name and says so once "Use again" was pressed, though the page was left (QT-22 g)', async () => {
+    signInWith(
+      fin03Cells(EPermissionAction.Create, EPermissionAction.Delete, EPermissionAction.Update),
+    );
+    answerPartners([inactiveDuplicateSuggestionFixture]);
+    const answer = Promise.withResolvers<undefined>();
+    const updates = answerPartnerUpdates({ hold: answer.promise, partner: reactivatedPartner });
+    const aliases = answerAliases({ partner: { ...reactivatedPartner, taxCode: null } });
+    const { router } = renderWithProviders(
+      <Routes>
+        <Route element={<CreatePartnerForm />} path="new" />
+        <Route element={<p>elsewhere</p>} path="*" />
+      </Routes>,
+      { route: '/new' },
+    );
+    const dialog = await saveIntoDialog();
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Use this partner' }));
+    const prompt = await screen.findByRole('dialog', { name: REACTIVATE_PROMPT });
+    await userEvent.click(within(prompt).getByRole('button', { name: 'Use again' }));
+    await waitFor(() => expect(updates).toEqual([{ status: 'ACTIVE' }]));
+
+    await act(async () => router.navigate('/elsewhere'));
+    expect(aliases).toEqual([]);
+    answer.resolve(undefined);
+
+    expect(
+      await screen.findByText(
+        'Used DT00140. The name An Phat Paper Co., Ltd is kept as another name',
+      ),
+    ).toBeInTheDocument();
+    expect(aliases).toEqual([{ id: 'pt-140', body: { name: 'An Phat Paper Co., Ltd' } }]);
+    // The tax code it lacks is not asked about: the form it was typed on is gone.
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(router.state.location.pathname).toBe('/elsewhere');
   });
 

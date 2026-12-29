@@ -1,9 +1,10 @@
 import { useTranslation } from 'react-i18next';
 
-import { cn, Field, FieldError } from '@mindra-ui';
+import { cn, Field } from '@mindra-ui';
 
 import { PartnerCheckField } from './partner-check-field';
 import styles from './partner-form.module.css';
+import { PartnerRoleFields } from './partner-role-fields';
 
 import type { IPartnerFieldState } from '../partner-form-errors';
 import type { TPartnerFormApi } from '../use-partner-form';
@@ -25,32 +26,7 @@ export const PartnerFlagFields = ({ form, id, roles }: IPartnerFlagFieldsProps) 
 
   return (
     <div className={cn(styles.checks, styles.wide)}>
-      <Field
-        aria-labelledby={`${id}-roles`}
-        className={styles.checkGroup}
-        data-invalid={roles.isInvalid}
-      >
-        <span
-          className={cn(styles.groupTitle, styles.required, 'mindra-text-sm-medium')}
-          id={`${id}-roles`}
-        >
-          {t('field.roles')}
-        </span>
-        {/* One role is enough: either box clears the error the schema puts on the first. */}
-        <PartnerCheckField
-          aria-invalid={roles.isInvalid}
-          id={`${id}-customer`}
-          label={t('form.isCustomer')}
-          {...register('isCustomer')}
-        />
-        <PartnerCheckField
-          aria-invalid={roles.isInvalid}
-          id={`${id}-supplier`}
-          label={t('form.isSupplier')}
-          {...register('isSupplier', { deps: ['isCustomer'] })}
-        />
-        <FieldError>{roles.error}</FieldError>
-      </Field>
+      <PartnerRoleFields form={form} id={id} {...roles} />
       <Field aria-labelledby={`${id}-foreign`} className={styles.checkGroup}>
         <span className={cn(styles.groupTitle, 'mindra-text-sm-medium')} id={`${id}-foreign`}>
           {t('field.isForeign')}

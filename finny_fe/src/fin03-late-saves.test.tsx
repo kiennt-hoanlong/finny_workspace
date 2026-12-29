@@ -5,8 +5,10 @@ import { http, HttpResponse } from 'msw';
 
 import {
   chooseInRow,
+  fillNewPartner,
   FIN03_LEADS_AWAY,
   fin03Cells,
+  partnerDuplicateSuggestionFixtures,
   partnerFixture,
   partnerMergeSuggestionFixture,
   partnerPageFixture,
@@ -59,6 +61,24 @@ const SAVES: ILateSave[] = [
     },
     said: SAID_BY_FORM[row.name] ?? '',
   })),
+  {
+    name: 'Dùng đối tác này',
+    files: ['partner/use-duplicate-partner-choice.ts'],
+    route: `${PARTNERS}/new`,
+    permissions: fin03Cells(EPermissionAction.Create),
+    serve: () =>
+      server.use(
+        http.post('*/api/backend/partners/duplicate-suggestions', () =>
+          HttpResponse.json(partnerDuplicateSuggestionFixtures),
+        ),
+      ),
+    send: async () => {
+      await fillNewPartner();
+      await press('Lưu');
+      await press('Dùng đối tác này');
+    },
+    said: 'Đã dùng NCC0001. Tên Minh An được lưu làm tên gọi khác',
+  },
   {
     name: 'Đề xuất gộp',
     files: ['partner/use-partner-merge-suggest-creation.ts'],
@@ -241,9 +261,12 @@ describe('a write of FIN-03 answered once its page was left (FIN-01 mục 6 dòn
     });
     await row.send();
     await waitFor(() => expect(held).toHaveLength(1));
+    const page = screen.getByRole('heading', { level: 1 });
 
     await leave(async () => router.navigate(-1));
-    await waitFor(() => expect(router.state.location.pathname).toBe(CATALOGS));
+    // The address changes a moment before the page goes: only then was it left.
+    await waitFor(() => expect(page).not.toBeInTheDocument());
+    expect(router.state.location.pathname).toBe(CATALOGS);
     answer();
 
     expect(await screen.findByText(row.said)).toBeInTheDocument();
