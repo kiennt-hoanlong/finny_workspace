@@ -7,7 +7,7 @@ import type { EEmployeeWarning } from '@finny/shared';
 import type { IWarningAsked } from '../types';
 
 /**
- * The warnings that ask before a save goes through (N1c, steps 2 and 3, 5j,
+ * The warnings that ask before a save goes through (N1c, steps 2 and 3, the return to work, 5j,
  * Đ2f, Đ2g, X1): the backend answers one; once the user accepts it, the same request is sent again
  * with it acknowledged, until none is left.
  */

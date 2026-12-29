@@ -541,6 +541,63 @@ describe('employee pages (FIN-01 UC 4.8)', () => {
     });
   });
 
+  describe('a return to work (US-09 H143)', () => {
+    const QUESTION = 'Cho NV012 làm việc lại từ hôm nay? Hồ sơ chuyển Đang làm việc ngay';
+    const resigned = http.get('*/api/backend/employees/:id', () =>
+      HttpResponse.json({
+        ...employeeDetailFixture,
+        status: EEmployeeStatus.Resigned,
+        resignationDate: '2026-12-22',
+        actions: { ...employeeDetailFixture.actions, canRehire: true },
+      }),
+    );
+    const openWith = (bodies: { acknowledged?: string[] }[]) =>
+      renderApp(RECORD, {
+        handlers: [
+          resigned,
+          http.post('*/api/backend/employees/:id/rehire', async ({ request }) => {
+            const body = (await request.json()) as { acknowledged?: string[] };
+            bodies.push(body);
+            return body.acknowledged?.includes(EApiErrorCode.RehireTakesEffect)
+              ? HttpResponse.json(employeeDetailFixture)
+              : HttpResponse.json(
+                  { code: EApiErrorCode.RehireTakesEffect, mentions: ['NV012'] },
+                  { status: 409 },
+                );
+          }),
+        ],
+      });
+
+    it('from today asks first: "Không" changes nothing, "Làm việc lại" saves', async () => {
+      const bodies: { acknowledged?: string[] }[] = [];
+      openWith(bodies);
+      await press('Làm việc lại');
+      await userEvent.type(await screen.findByLabelText('Ngày làm việc lại'), '28/12/2026');
+      await press('Lưu');
+
+      const question = await screen.findByRole('dialog', { name: 'Làm việc lại' });
+      expect(within(question).getByText(QUESTION)).toBeInTheDocument();
+      await userEvent.click(within(question).getByRole('button', { name: 'Không' }));
+      await waitFor(() => expect(screen.queryByText(QUESTION)).not.toBeInTheDocument());
+      expect(screen.getByLabelText('Ngày làm việc lại')).toHaveValue('28/12/2026');
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+      expect(bodies).toHaveLength(1);
+
+      await press('Lưu');
+      const again = await screen.findByRole('dialog', { name: 'Làm việc lại' });
+      await userEvent.click(within(again).getByRole('button', { name: 'Làm việc lại' }));
+
+      expect(
+        await screen.findByText('Đã lưu ngày làm việc lại 28/12/2026 của NV012'),
+      ).toBeInTheDocument();
+      expect(bodies.map(({ acknowledged }) => acknowledged)).toEqual([
+        undefined,
+        undefined,
+        [EApiErrorCode.RehireTakesEffect],
+      ]);
+    });
+  });
+
   it('shows every reason a record cannot be deleted above the page (R27, X1b)', async () => {
     server.use(
       http.delete('*/api/backend/employees/:id', () =>

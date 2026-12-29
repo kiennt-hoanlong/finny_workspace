@@ -7,16 +7,18 @@ import { ITestApp, startApp } from './support/app';
 import { resetDatabase } from './support/database';
 import { createEmployed } from './support/resigned';
 
-const { ResignationDateFar, ResignationReminders, ResignationTakesEffect } = EEmployeeWarning;
+const { ResignationDateFar, ResignationReminders, ResignationTakesEffect, RehireTakesEffect } =
+  EEmployeeWarning;
 const { DepartmentHead, LastAdministrator, LastCeo } = EResignationReminder;
 
 const day = (date: string): Date => new Date(`${date}T00:00:00.000Z`);
 
 /**
- * What HR is asked before a resignation is saved (FIN-01 UC 4.8, steps 2 and 3), over HTTP. Nothing is saved until the last
+ * What HR is asked before a resignation or a return to work is saved (FIN-01 UC 4.8: the resignation
+ * flow, steps 2 and 3; the return to work, step 2), over HTTP. Nothing is saved until the last
  * question is accepted.
  */
-describe('Questions before a resignation (e2e)', () => {
+describe('Questions before a resignation or a return to work (e2e)', () => {
   let app: ITestApp;
   let group: IGroup;
   let hr: ISession;
@@ -51,6 +53,17 @@ describe('Questions before a resignation (e2e)', () => {
     method: 'post' | 'patch' = 'post',
   ): Promise<IReply> =>
     app.api[method](`/employees/${id}/resignation`, { ...hr, body: { date, acknowledged } });
+
+  const rehire = (
+    id: string,
+    date: string | null,
+    acknowledged: EEmployeeWarning[] = [],
+    isResignationMistaken = false,
+  ): Promise<IReply> =>
+    app.api.post(`/employees/${id}/rehire`, {
+      ...hr,
+      body: { date, isResignationMistaken, citizenId: null, acknowledged },
+    });
 
   const remindersOf = ({ body }: IReply) =>
     (body as { details?: { code: string; mentions: string[] }[] }).details;
@@ -149,6 +162,68 @@ describe('Questions before a resignation (e2e)', () => {
       for (const date of ['1999-12-31', addDays(today, -1)]) {
         expect((await resign(id, date)).code).toBe(EApiErrorCode.FieldsRejected);
       }
+    });
+  });
+
+  describe('a return to work', () => {
+    const resignedRecord = async (): Promise<string> => {
+      const { id } = await recordOf(group.people.qcHead.id);
+      await app.prisma.employee.update({
+        where: { id },
+        data: {
+          status: EmployeeStatus.RESIGNED,
+          resignationDate: day(addDays(today, -7)),
+          resignationProcessedAt: new Date(),
+        },
+      });
+      await app.prisma.user.update({
+        where: { id: group.people.qcHead.id },
+        data: { status: UserStatus.LOCKED, lockedAt: new Date() },
+      });
+      return id;
+    };
+
+    it.each([
+      ['today', today, 'H143'],
+      ['a past day', addDays(today, -2), 'E141'],
+    ])(
+      'asks before %s, then brings the record back at once (%s, %s, TASK-1478)',
+      async (_name, date) => {
+        const id = await resignedRecord();
+
+        const asked = await rehire(id, date);
+
+        expect([asked.status, asked.code]).toEqual([409, RehireTakesEffect]);
+        expect(asked.body).toMatchObject({ mentions: ['NV012'] });
+        expect((await reload(id)).status).toBe(EmployeeStatus.RESIGNED);
+        expect((await rehire(id, date, [RehireTakesEffect])).status).toBe(200);
+        expect(await reload(id)).toMatchObject({
+          status: EmployeeStatus.ACTIVE,
+          hireDate: day(date),
+          resignationDate: null,
+          rehireDate: null,
+        });
+        const { status } = await app.prisma.user.findUniqueOrThrow({
+          where: { id: group.people.qcHead.id },
+        });
+        expect(status).toBe(UserStatus.LOCKED);
+      },
+    );
+
+    it('asks nothing before a later day, and asks when that day is changed to today (E145)', async () => {
+      const id = await resignedRecord();
+      expect((await rehire(id, tomorrow)).status).toBe(200);
+
+      const changed = await app.api.patch(`/employees/${id}/rehire`, {
+        ...hr,
+        body: { date: today, isResignationMistaken: false, citizenId: null },
+      });
+
+      expect(changed.code).toBe(RehireTakesEffect);
+      expect(await reload(id)).toMatchObject({
+        status: EmployeeStatus.RESIGNED,
+        rehireDate: day(tomorrow),
+      });
     });
   });
 });

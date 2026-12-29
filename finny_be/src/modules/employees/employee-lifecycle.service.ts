@@ -172,8 +172,8 @@ export class EmployeeLifecycleService {
 
   /**
    * "Làm việc lại", "Sửa ngày làm việc lại" and "Sửa ngày nghỉ ghi nhầm" (QT-23.4, QT-23.4a): a day
-   * that is today or past, or a mistaken resignation, brings the record back at once; the account
-   * stays locked until an administrator opens it.
+   * that is today or past, or a mistaken resignation, brings the record back at once, asked
+   * first for such a day; the account stays locked until an administrator opens it.
    */
   async rehire(
     user: IAuthUser,
@@ -195,16 +195,16 @@ export class EmployeeLifecycleService {
       }
       const isErased = record.personalDataErasedAt !== null;
       const check = checkRehire({
+        code: record.code,
         resignationDate,
         isErased,
         date: dto.date,
         isResignationMistaken: dto.isResignationMistaken,
         citizenId: dto.citizenId,
         today,
+        acknowledged: dto.acknowledged,
       });
-      if (check.errors.length > 0) {
-        throw fieldsRejected(check.errors);
-      }
+      this.assertAccepted(check);
       const restored =
         isErased && dto.citizenId
           ? {

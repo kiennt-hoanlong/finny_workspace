@@ -222,7 +222,8 @@
     "RESIGNATION_DATE_FAR": "The resignation date {{date}} is more than 90 days from today. Check it before saving",
     "RESIGNATION_TAKES_EFFECT": "Record {{code}} turns resigned at 00:00 on {{day}}. The account {{name}} is only locked when the person has no other working record. Ask an administrator to lock it now if needed",
     "RESIGNATION_TAKES_EFFECT_UNLINKED": "Record {{code}} turns resigned at 00:00 on {{day}}. Ask an administrator to lock it now if needed",
-    "EMPLOYEE_DELETE_IRREVERSIBLE": "Delete record {{code}} {{name}} at {{company}}? This cannot be undone"
+    "EMPLOYEE_DELETE_IRREVERSIBLE": "Delete record {{code}} {{name}} at {{company}}? This cannot be undone",
+    "REHIRE_TAKES_EFFECT": "Let {{code}} work again from today? The record turns to working at once"
   },
   "reminder": {
     "DEPARTMENT_HEAD": "This person heads {{mention}}. Choose a new head",

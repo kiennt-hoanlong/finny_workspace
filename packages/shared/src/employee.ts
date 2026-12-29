@@ -232,8 +232,8 @@ export interface IUpdateEmployeeInput {
 
 /**
  * The warnings that do not block: the request is sent again with the code in `acknowledged`
- * (Đ2f, Đ2g, N1c, steps 2 and 3 of the resignation flow, the confirmation of a delete). Each is
- * also the error code the first answer carries.
+ * (Đ2f, Đ2g, N1c, steps 2 and 3 of the resignation flow, step 2 of the return to work, the
+ * confirmation of a delete). Each is also the error code the first answer carries.
  */
 export const EEmployeeWarning = {
   PayrollAccountInUse: EApiErrorCode.PayrollAccountInUse,
@@ -241,6 +241,7 @@ export const EEmployeeWarning = {
   ResignationDateFar: EApiErrorCode.ResignationDateFar,
   ResignationReminders: EApiErrorCode.ResignationReminders,
   ResignationTakesEffect: EApiErrorCode.ResignationTakesEffect,
+  RehireTakesEffect: EApiErrorCode.RehireTakesEffect,
   DeleteIrreversible: EApiErrorCode.EmployeeDeleteIrreversible,
 } as const;
 
@@ -280,6 +281,8 @@ export interface IRehireInput {
   date: string | null;
   isResignationMistaken: boolean;
   citizenId: string | null;
+  /** Left out: nothing accepted yet. */
+  acknowledged?: EEmployeeWarning[];
 }
 
 /** `GET /employees/form-options`: what the add form chooses from. */

@@ -455,7 +455,12 @@ describe('checkResignation (N1a, N1c, step 3, 5k)', () => {
 });
 
 describe('checkRehire (L1a, QT-23.4a, QT-21b f)', () => {
-  const resigned = { resignationDate: '2027-01-20', isErased: false };
+  const resigned = {
+    code: 'NV012',
+    resignationDate: '2027-01-20',
+    isErased: false,
+    acknowledged: [],
+  };
 
   it('takes a day after the resignation date, now or later', () => {
     expect(
@@ -468,6 +473,7 @@ describe('checkRehire (L1a, QT-23.4a, QT-21b f)', () => {
       }),
     ).toEqual({
       errors: [],
+      warning: null,
       isImmediate: false,
     });
     expect(
@@ -479,6 +485,26 @@ describe('checkRehire (L1a, QT-23.4a, QT-21b f)', () => {
         today: '2027-02-01',
       }).isImmediate,
     ).toBe(true);
+  });
+
+  it('asks before a day that is today or past, and not before a later one (H143, E141)', () => {
+    const ask = (date: string, acknowledged: EEmployeeWarning[] = []) =>
+      checkRehire({
+        ...resigned,
+        date,
+        isResignationMistaken: false,
+        citizenId: null,
+        today: '2027-02-01',
+        acknowledged,
+      }).warning;
+    const question = { code: EEmployeeWarning.RehireTakesEffect, mentions: ['NV012'] };
+
+    expect(ask('2027-02-01')).toEqual(question);
+    expect(ask('2027-01-21')).toEqual(question);
+    expect(ask('2027-02-02')).toBeNull();
+    expect(ask('2027-02-01', [EEmployeeWarning.RehireTakesEffect])).toBeNull();
+    // L1a comes first: nothing is asked about a day that is refused.
+    expect(ask('2027-01-20')).toBeNull();
   });
 
   it('refuses the resignation date itself or a day before it (R25)', () => {
@@ -517,6 +543,7 @@ describe('checkRehire (L1a, QT-23.4a, QT-21b f)', () => {
       }),
     ).toEqual({
       errors: [],
+      warning: null,
       isImmediate: true,
     });
   });
@@ -525,7 +552,7 @@ describe('checkRehire (L1a, QT-23.4a, QT-21b f)', () => {
     expect(
       codesOf(
         checkRehire({
-          resignationDate: '2027-01-20',
+          ...resigned,
           isErased: true,
           date: null,
           isResignationMistaken: true,
@@ -536,7 +563,7 @@ describe('checkRehire (L1a, QT-23.4a, QT-21b f)', () => {
     ).toEqual(['citizenId:FIELD_REQUIRED']);
     expect(
       checkRehire({
-        resignationDate: '2027-01-20',
+        ...resigned,
         isErased: true,
         date: null,
         isResignationMistaken: true,

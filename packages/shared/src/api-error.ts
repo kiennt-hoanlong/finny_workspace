@@ -312,6 +312,8 @@ export const EApiErrorCode = {
   ResignationReminders: 'RESIGNATION_REMINDERS',
   /** Step 3. `mentions`: the code, the day it takes effect, the name of the linked account. */
   ResignationTakesEffect: 'RESIGNATION_TAKES_EFFECT',
+  /** A return date that is today or past: the record works again at once. `mentions`: its code. */
+  RehireTakesEffect: 'REHIRE_TAKES_EFFECT',
   /** X1. `mentions`: the code, the name, the company. */
   EmployeeDeleteIrreversible: 'EMPLOYEE_DELETE_IRREVERSIBLE',
   /** Đ1a, Đ2e: the record already has a request waiting for approval. */

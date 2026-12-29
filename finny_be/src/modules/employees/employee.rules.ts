@@ -291,6 +291,7 @@ export const checkResignation = ({
 };
 
 export interface IRehireCheck {
+  code: string;
   resignationDate: string;
   /** The personal numbers were erased (QT-21b). */
   isErased: boolean;
@@ -298,20 +299,28 @@ export interface IRehireCheck {
   isResignationMistaken: boolean;
   citizenId: string | null;
   today: string;
+  acknowledged: readonly string[];
 }
 
 /**
  * "Làm việc lại" and "Sửa ngày làm việc lại": L1a, 5k and QT-21b f. A day that is today or past, or a
- * resignation marked as a mistake, brings the record back at once (QT-23.4 d, QT-23.4a b).
+ * resignation marked as a mistake, brings the record back at once (QT-23.4 d, QT-23.4a b); for such
+ * a day it asks first (step 2).
  */
 export const checkRehire = ({
+  code,
   resignationDate,
   isErased,
   date,
   isResignationMistaken,
   citizenId,
   today,
-}: IRehireCheck): { errors: IApiFieldError[]; isImmediate: boolean } => {
+  acknowledged,
+}: IRehireCheck): {
+  errors: IApiFieldError[];
+  warning: IEmployeeWarningAsked | null;
+  isImmediate: boolean;
+} => {
   const errors: IApiFieldError[] = [];
   if (!isResignationMistaken) {
     if (date === null) {
@@ -327,7 +336,14 @@ export const checkRehire = ({
   } else if (isErased && !CITIZEN_ID_PATTERN.test(citizenId ?? '')) {
     errors.push(fieldError('citizenId', EApiErrorCode.CitizenIdInvalid));
   }
-  return { errors, isImmediate: isResignationMistaken || (date !== null && date <= today) };
+  const isBackNow = !isResignationMistaken && date !== null && date <= today;
+  const isAsked =
+    errors.length === 0 && isBackNow && !acknowledged.includes(EEmployeeWarning.RehireTakesEffect);
+  return {
+    errors,
+    warning: isAsked ? { code: EEmployeeWarning.RehireTakesEffect, mentions: [code] } : null,
+    isImmediate: isResignationMistaken || isBackNow,
+  };
 };
 
 /** What the caller may do at the record's company. */
