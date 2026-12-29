@@ -30,14 +30,17 @@ export const showAsModal = (node: HTMLDialogElement | null) => {
   if (!node.open) node.showModal();
   modals.push(node);
   return () => {
-    const isCovered = modals.findLast((modal) => modal.open) !== node;
+    // Closed already, as while the page is put aside, it is under nothing.
+    const isCovered = node.open && modals.findLast((modal) => modal.open) !== node;
     modals.splice(modals.indexOf(node), 1);
     node.close();
     if (isCovered) {
       missedOpener ??= opener;
       return;
     }
-    if (missedOpener instanceof HTMLElement && isFocusLost()) missedOpener.focus();
+    if (missedOpener instanceof HTMLElement && isFocusLost()) {
+      missedOpener.focus({ preventScroll: true });
+    }
     missedOpener = null;
   };
 };
