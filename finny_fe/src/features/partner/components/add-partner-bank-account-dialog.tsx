@@ -33,13 +33,12 @@ const TAKEN = 'taken';
 interface ISaveNoticeProps {
   isTaken: boolean;
   error: Error | null;
-  /** The code of the partner the account would be added to. */
-  code: string;
 }
 
 /** Callout above the fields: the account the partner already has, or why the save failed. */
-const SaveNotice = ({ isTaken, error, code }: ISaveNoticeProps) => {
+const SaveNotice = ({ isTaken, error }: ISaveNoticeProps) => {
   const { t } = useTranslation('partner');
+  const { t: tCommon } = useTranslation('common');
 
   if (isTaken) {
     return (
@@ -50,10 +49,9 @@ const SaveNotice = ({ isTaken, error, code }: ISaveNoticeProps) => {
   }
   // Once the bank or the number changes, the 409 has nothing more to say.
   if (!error || hasErrorCode(error, EApiErrorCode.PartnerBankAccountTaken)) return null;
-  const record = t('record.partner', { code });
   return (
     <Callout title={t('bank.saveFailed')} tone="destructive">
-      {getBankAccountErrorText(error, { record, command: 'save' }, t)}
+      {getBankAccountErrorText(error, 'save', t, tCommon)}
     </Callout>
   );
 };
@@ -124,7 +122,7 @@ export const AddPartnerBankAccountDialog = ({
       description={t('bank.addDescription')}
       isDirty={isDirty}
       isSaving={create.isPending}
-      notice={<SaveNotice code={partner.code} error={create.error} isTaken={isTaken} />}
+      notice={<SaveNotice error={create.error} isTaken={isTaken} />}
       onClose={onClose}
       onSubmit={handleSave}
       title={t('bank.addTitle')}

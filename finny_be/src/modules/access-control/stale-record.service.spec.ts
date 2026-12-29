@@ -6,7 +6,7 @@ const AT = new Date('2027-01-12T03:05:00.000Z');
 
 describe('StaleRecordService (FIN-02 2.3 dòng 6)', () => {
   const auditLog = { findLastChange: jest.fn() };
-  const permissions = { findRolesAt: jest.fn() };
+  const permissions = { findRoleOfChange: jest.fn() };
   const tx = {} as Prisma.TransactionClient;
   const context = { actorId: 'me', companyId: 'company-hl' };
   const record = { objectType: EAuditObjectType.CashFlowMapping, objectId: 'row-1' };
@@ -23,7 +23,7 @@ describe('StaleRecordService (FIN-02 2.3 dòng 6)', () => {
 
   beforeEach(() => {
     jest.resetAllMocks();
-    permissions.findRolesAt.mockResolvedValue(['CHIEF_ACCOUNTANT']);
+    permissions.findRoleOfChange.mockResolvedValue('CHIEF_ACCOUNTANT');
   });
 
   it('E39 names who else saved the record, their role and when (MSG-CHUNG-02)', async () => {
@@ -64,6 +64,23 @@ describe('StaleRecordService (FIN-02 2.3 dòng 6)', () => {
       actions: [EAuditAction.Update, EAuditAction.Create],
     });
     expect(auditLog.findLastChange).toHaveBeenNthCalledWith(2, tx, asked);
+  });
+
+  it('FIN-03 mục 6 tells of the newest save, among the lines of other records too', async () => {
+    const alias = { objectType: EAuditObjectType.PartnerAlias, actions: [EAuditAction.Delete] };
+    const asked = { ...record, alsoSavedBy: [alias] };
+    const line = (seq: number, actorName: string) => ({ seq, actorName, occurredAt: AT });
+    const tellOf = async (own: object | null, other: object | null) => {
+      auditLog.findLastChange.mockResolvedValueOnce(own).mockResolvedValueOnce(other);
+      const { mentions } = await service.describeChange(tx, asked, AT, context as never);
+      return mentions[0];
+    };
+
+    expect(await tellOf(line(3, 'Trần Thị B'), line(5, 'Lê Văn C'))).toBe('Lê Văn C');
+    expect(await tellOf(line(7, 'Trần Thị B'), line(5, 'Lê Văn C'))).toBe('Trần Thị B');
+    expect(await tellOf(line(3, 'Trần Thị B'), null)).toBe('Trần Thị B');
+    expect(await tellOf(null, null)).toBe('');
+    expect(auditLog.findLastChange).toHaveBeenNthCalledWith(2, tx, { ...alias, companyId: null });
   });
 
   it('E41 names who deleted the record, with the values it had (MSG-CHUNG-10)', async () => {

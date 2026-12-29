@@ -1,16 +1,13 @@
-import { EApiErrorCode, ECompanyRole } from '@finny/shared';
+import { EApiErrorCode, EAuditObjectType } from '@finny/shared';
 
 import { createI18n } from '@/i18n';
 import { ApiError } from '@/lib';
 import { partnerBankAccountFixture } from '@/test-utils';
 
-import {
-  getBankAccountEnding,
-  getBankAccountErrorText,
-  nameBankAccount,
-} from './bank-account-format';
+import { getBankAccountEnding, getBankAccountErrorText } from './bank-account-format';
 
-const t = createI18n('vi').getFixedT('vi', 'partner');
+const i18n = createI18n('vi');
+const t = i18n.getFixedT('vi', 'partner');
 
 describe('getBankAccountEnding', () => {
   // A person's number comes masked to its last 4 digits (QT-34 a): it names the same account.
@@ -44,29 +41,16 @@ describe('getBankAccountEnding', () => {
 });
 
 describe('getBankAccountErrorText', () => {
-  const context = {
-    record: nameBankAccount(partnerBankAccountFixture, t),
-    command: 'change',
-  } as const;
-
-  it('says who saved the account meanwhile, in what role and when (MSG-CHUNG-02)', () => {
-    const refusal = new ApiError(409, '', {
-      code: EApiErrorCode.ChangedSinceRead,
-      mentions: ['Trần Thị Bình', ECompanyRole.Accountant, '2027-01-12T03:05:00.000Z'],
-    });
-
-    expect(getBankAccountErrorText(refusal, context, t)).toBe(
-      'Tài khoản Vietcombank, số cuối 7890 đã được Trần Thị Bình, Kế toán, đổi lúc 10:05 12/01/2027. Hãy tải lại trang để xem bản mới nhất',
-    );
-  });
+  const tCommon = i18n.getFixedT('vi', 'common');
 
   it('says who deleted the account meanwhile (MSG-CHUNG-10)', () => {
+    const account = [EAuditObjectType.PartnerBankAccount, 'Vietcombank', '7890'];
     const refusal = new ApiError(409, '', {
-      code: EApiErrorCode.PartnerBankAccountRemoved,
-      mentions: ['Trần Thị Bình', '', '2027-01-12T03:05:00.000Z'],
+      code: EApiErrorCode.RecordRemoved,
+      mentions: [...account, 'Trần Thị Bình', '', '2027-01-12T03:05:00.000Z'],
     });
 
-    expect(getBankAccountErrorText(refusal, context, t)).toBe(
+    expect(getBankAccountErrorText(refusal, 'change', t, tCommon)).toBe(
       'Tài khoản Vietcombank, số cuối 7890 đã được Trần Thị Bình xóa lúc 10:05 12/01/2027. Hãy tải lại trang',
     );
   });
@@ -74,6 +58,6 @@ describe('getBankAccountErrorText', () => {
   it('keeps the words of the rule that an inactive account is never the default', () => {
     const refusal = new ApiError(409, '', { code: EApiErrorCode.PartnerBankAccountInactive });
 
-    expect(getBankAccountErrorText(refusal, context, t)).toBe(t('bank.error.inactive'));
+    expect(getBankAccountErrorText(refusal, 'change', t, tCommon)).toBe(t('bank.error.inactive'));
   });
 });

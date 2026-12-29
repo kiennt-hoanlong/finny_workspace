@@ -120,14 +120,6 @@
     "required": "Chưa nhập Lý do. Hãy nhập Lý do"
   },
   "record": {
-    "partner": "Đối tác {{code}}",
-    "bankAccount": "Tài khoản {{bank}}, số cuối {{digits}}",
-    "companySetting": "Thiết lập của {{code}} tại {{company}}",
-    "changed": "{{record}} đã được {{name}}, {{role}}, đổi lúc {{time}}. Hãy tải lại trang để xem bản mới nhất",
-    "changedNoRole": "{{record}} đã được {{name}} đổi lúc {{time}}. Hãy tải lại trang để xem bản mới nhất",
-    "changedByYou": "Bạn vừa đổi {{record}} ở thẻ trình duyệt khác lúc {{time}}. Hãy tải lại trang để xem bản mới nhất",
-    "removed": "{{record}} đã được {{name}}, {{role}}, xóa lúc {{time}}. Hãy tải lại trang",
-    "removedNoRole": "{{record}} đã được {{name}} xóa lúc {{time}}. Hãy tải lại trang",
     "merged": {
       "save": "Đối tác {{code}} đang ở trạng thái Đã gộp nên không sửa được. Hãy làm việc này ở đối tác giữ lại {{kept}}",
       "activate": "Đối tác {{code}} đang ở trạng thái Đã gộp nên không dùng lại được. Hãy làm việc này ở đối tác giữ lại {{kept}}",

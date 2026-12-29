@@ -9,9 +9,6 @@ import {
   RequireAuth,
   SessionGate,
 } from '@/features/auth';
-import { COMPANIES_PATH } from '@/features/company';
-import { DEPARTMENTS_PATH } from '@/features/department';
-import { EMPLOYEES_PATH } from '@/features/employee';
 import {
   ACCOUNTING_PATH,
   CASH_FLOW_PATH,
@@ -30,11 +27,8 @@ import {
   SUB_LEDGER_PATH,
   TRIAL_BALANCE_PATH,
 } from '@/features/journal';
-import { PARTNERS_PATH } from '@/features/partner';
-import { USERS_PATH } from '@/features/user';
 import { isApiError } from '@/lib';
 import {
-  AccessReviewPage,
   AccountingPage,
   AmendJournalEntryPage,
   AppLayout,
@@ -42,50 +36,32 @@ import {
   CatalogsPage,
   CeoApprovalsPage,
   ChangePasswordPage,
-  CompaniesPage,
-  CompanyDetailPage,
-  DepartmentsPage,
   EditJournalEntryPage,
-  EditPartnerPage,
-  EmployeeDetailPage,
-  EmployeesPage,
   GeneralLedgerPage,
   HomePage,
-  ImportPartnersPage,
   JournalDraftsPage,
   JournalEntryPage,
   JournalPage,
   LeaveGuard,
   LoginPage,
   NewJournalEntryPage,
-  NewPartnerPage,
   NotFoundPage,
-  PartnerCodeChangePage,
-  PartnerDetailPage,
-  PartnerMergeSuggestionPage,
-  PartnerMergeSuggestionsPage,
-  PartnerPagesLayout,
-  PartnersPage,
   PartyBalancesPage,
-  PayrollApprovalsPage,
   PayrollImportPage,
   PayrollImportsPage,
   ProfilePage,
   ReconciliationPage,
   ReverseJournalEntryPage,
-  RolesPage,
   RootLayout,
   RouteError,
-  SessionsPage,
   SessionUserChangedPage,
   SubLedgerPage,
-  SystemPage,
   TrialBalancePage,
-  UserDetailPage,
-  UsersPage,
 } from '@/pages';
 
-import { catalogRoutes } from './catalog-routes';
+import { catalogPages } from './catalog-routes';
+import { partnerPages } from './partner-routes';
+import { systemPages } from './system-routes';
 
 import type { RouteObject } from 'react-router';
 
@@ -126,7 +102,13 @@ export const routes: RouteObject[] = [
           {
             element: <SessionGate renderError={renderCheckError} />,
             errorElement: <RouteError />,
-            children: [{ path: CHANGE_PASSWORD_PATH, element: <ChangePasswordPage /> }],
+            children: [
+              {
+                // Its own: the guard of the frame is not above it, and never beside it.
+                element: <LeaveGuard />,
+                children: [{ path: CHANGE_PASSWORD_PATH, element: <ChangePasswordPage /> }],
+              },
+            ],
           },
           {
             element: <AppLayout />,
@@ -137,37 +119,27 @@ export const routes: RouteObject[] = [
                 // Inside the frame: a failing page keeps the side menu and the header.
                 errorElement: <RouteError />,
                 children: [
-                  { index: true, element: <HomePage /> },
-                  { path: APP_PATHS.catalogs, element: <CatalogsPage /> },
-                  // FIN-02: the catalogue screens.
-                  ...catalogRoutes,
                   {
-                    // One question for every way out of a form of the directory (MSG-CHUNG-37).
-                    path: PARTNERS_PATH,
+                    // One question for every way out of a form (mục 6 dòng 19 g). A new page goes here.
                     element: <LeaveGuard />,
                     children: [
-                      {
-                        // Every page of the directory needs View on FIN-03 (QT-19 a).
-                        element: <PartnerPagesLayout />,
-                        children: [
-                          { index: true, element: <PartnersPage /> },
-                          { path: 'new', element: <NewPartnerPage /> },
-                          { path: 'import', element: <ImportPartnersPage /> },
-                          { path: 'merge-suggestions', element: <PartnerMergeSuggestionsPage /> },
-                          {
-                            path: 'merge-suggestions/:suggestionId',
-                            element: <PartnerMergeSuggestionPage />,
-                          },
-                          { path: ':id', element: <PartnerDetailPage /> },
-                          { path: ':id/edit', element: <EditPartnerPage /> },
-                        ],
-                      },
-                      // A code-change request needs no cell of FIN-03: the CEO who approves it may
-                      // not see the directory (Q21).
-                      { path: 'code-changes/:changeId', element: <PartnerCodeChangePage /> },
+                      { index: true, element: <HomePage /> },
+                      { path: APP_PATHS.catalogs, element: <CatalogsPage /> },
+                      // FIN-02: the catalogue screens.
+                      ...catalogPages,
+                      // FIN-01: the screens of "Hệ thống".
+                      ...systemPages,
+                      // FIN-03: the partner directory.
+                      ...partnerPages,
+                      // FIN-21 UC 4.9: open to a CEO and to whoever sent a request.
+                      { path: APP_PATHS.ceoApprovals, element: <CeoApprovalsPage /> },
+                      // Needs no permission: every signed-in user has a profile (FIN-01 QT-33).
+                      { path: PROFILE_PATH, element: <ProfilePage /> },
+                      { path: '*', element: <NotFoundPage /> },
                     ],
                   },
-                  // The landing page of "Kế toán" (FIN-13 UC 4.7 bước 12).
+                  // FIN-13 is out of `LeaveGuard`: its forms do not call `release` yet before a save
+                  // leads to another page. First the landing page of "Kế toán" (UC 4.7 bước 12).
                   { path: ACCOUNTING_PATH, element: <AccountingPage /> },
                   // "Thêm bút toán" (FIN-13 UC 4.2).
                   { path: NEW_JOURNAL_ENTRY_PATH, element: <NewJournalEntryPage /> },
@@ -194,38 +166,6 @@ export const routes: RouteObject[] = [
                   { path: RECONCILIATION_PATH, element: <ReconciliationPage /> },
                   // "Dòng tiền" (FIN-13 UC 4.14).
                   { path: CASH_FLOW_PATH, element: <CashFlowPage /> },
-                  // The overview of "Hệ thống": the way to its screens (FIN-01 UC 4.12).
-                  { path: APP_PATHS.system, element: <SystemPage /> },
-                  {
-                    // One question for every way out of the user form (mục 6 dòng 19 g).
-                    path: USERS_PATH,
-                    element: <LeaveGuard />,
-                    children: [
-                      { index: true, element: <UsersPage /> },
-                      { path: ':id', element: <UserDetailPage /> },
-                    ],
-                  },
-                  { path: COMPANIES_PATH, element: <CompaniesPage /> },
-                  { path: `${COMPANIES_PATH}/:id`, element: <CompanyDetailPage /> },
-                  { path: DEPARTMENTS_PATH, element: <DepartmentsPage /> },
-                  // FIN-01 UC 4.8.
-                  {
-                    path: EMPLOYEES_PATH,
-                    children: [
-                      { index: true, element: <EmployeesPage /> },
-                      { path: ':id', element: <EmployeeDetailPage /> },
-                    ],
-                  },
-                  { path: APP_PATHS.payrollApprovals, element: <PayrollApprovalsPage /> },
-                  // FIN-01 UC 4.11 and 4.12.
-                  { path: APP_PATHS.roles, element: <RolesPage /> },
-                  { path: APP_PATHS.accessReview, element: <AccessReviewPage /> },
-                  { path: APP_PATHS.sessions, element: <SessionsPage /> },
-                  // FIN-21 UC 4.9: open to a CEO and to whoever sent a request.
-                  { path: APP_PATHS.ceoApprovals, element: <CeoApprovalsPage /> },
-                  // Needs no permission: every signed-in user has a profile (FIN-01 QT-33).
-                  { path: PROFILE_PATH, element: <ProfilePage /> },
-                  { path: '*', element: <NotFoundPage /> },
                 ],
               },
             ],

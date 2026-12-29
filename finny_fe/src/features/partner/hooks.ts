@@ -10,6 +10,7 @@ import {
   revealPartnerNumbers,
   updatePartner,
 } from './api';
+import { isPartnerRemoved } from './partner-error-text';
 import {
   partnerBalanceListOptions,
   partnerCodeChangeKeys,
@@ -21,8 +22,8 @@ import {
 
 /** Someone, or the user in another tab, saved the partner first. */
 const CHANGED_CODES = [
-  EApiErrorCode.ChangedSinceRead,
-  EApiErrorCode.ChangedSinceReadByYou,
+  EApiErrorCode.RecordChanged,
+  EApiErrorCode.RecordChangedByYou,
   EApiErrorCode.DoneBySomeoneElse,
 ] as const;
 
@@ -87,7 +88,7 @@ export const useDeletePartnerMutation = () => {
     mutationFn: deletePartner,
     onSettled: (_data, error, id) => {
       const isLeft = error === null || hasErrorCode(error, EApiErrorCode.NotFound);
-      if (!isLeft && !hasErrorCode(error, EApiErrorCode.PartnerRemoved)) return;
+      if (!isLeft && !isPartnerRemoved(error)) return;
       if (isLeft) queryClient.removeQueries({ queryKey: partnerKeys.detail(id) });
       [
         partnerKeys.lists(),

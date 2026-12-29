@@ -60,6 +60,15 @@ export interface IDepartment {
   updatedAt: string;
 }
 
+/** The answer of "Lưu" in the add and edit dialogs. */
+export interface IDepartmentSaved extends IDepartment {
+  /**
+   * Note 3e: this save set a head without the Manager role, and the administrators of the company
+   * were told (Bảng 3.3c).
+   */
+  isHeadWithoutRoleReported?: boolean | undefined;
+}
+
 /** One row of the tree, listed depth first, siblings in the order of their codes. */
 export interface IDepartmentTreeRow extends IDepartment {
   /** 0 for a department without a parent. */

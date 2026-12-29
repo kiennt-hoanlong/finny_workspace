@@ -77,6 +77,22 @@ describe('readView', () => {
     expect(view.reloadFailure).not.toBeNull();
   });
 
+  it('leaves out a failed reload the screen tells itself, and only that one', () => {
+    const removed = makeError(409);
+    const reload = (error: Error) =>
+      readView(
+        { data: ROWS, error, fetchStatus: 'idle' },
+        { isToldByScreen: (failed) => failed === removed },
+      );
+    expect(reload(removed)).toEqual({
+      data: ROWS,
+      failure: null,
+      reloadFailure: null,
+      waiting: null,
+    });
+    expect(reload(makeError(409)).reloadFailure).not.toBeNull();
+  });
+
   it('says nothing of an ended session: the login page is on its way', () => {
     expect(readView({ data: ROWS, error: makeError(401), fetchStatus: 'idle' })).toEqual({
       data: ROWS,

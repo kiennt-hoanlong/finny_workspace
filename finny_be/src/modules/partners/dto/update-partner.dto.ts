@@ -34,9 +34,10 @@ export class UpdatePartnerDto
   @ApiPropertyOptional({
     format: 'date-time',
     description:
-      'The updatedAt the page read. Someone else saved the record since: 409 CHANGED_SINCE_READ; ' +
-      'the caller did: 409 CHANGED_SINCE_READ_BY_YOU. Nothing is saved then, unless the record ' +
-      'already holds what is sent: 200. Left out: no check.',
+      'The updatedAt the page read. Someone else saved the partner since: 409 RECORD_CHANGED; ' +
+      'the caller did: 409 RECORD_CHANGED_BY_YOU, but their own save sent again is answered as ' +
+      'saved. A status alone, moved already by someone else: 409 DONE_BY_SOMEONE_ELSE. Left ' +
+      'out: no check.',
   })
   @OptionalNotNull()
   @IsISO8601({ strict: true })

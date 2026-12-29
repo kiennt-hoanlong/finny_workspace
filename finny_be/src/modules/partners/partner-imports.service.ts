@@ -13,6 +13,7 @@ import {
 } from '@finny/shared';
 import { BadRequestException, HttpStatus, Injectable, NotFoundException } from '@nestjs/common';
 import {
+  PartnerImportRow,
   PartnerImportRowResult,
   PartnerImportSource,
   PartnerImportStatus,
@@ -41,6 +42,7 @@ import {
   importedOutcome,
   importRowDecidedError,
   IRowOutcome,
+  isRowChoiceMade,
   isRowOutcome,
   rowReason,
   skippedOutcome,
@@ -86,6 +88,10 @@ interface IWaitingRow {
   cells: Prisma.JsonValue;
   suggestions: Prisma.JsonValue;
 }
+
+/** The name a row came with. */
+const getRowName = ({ cells }: Pick<IWaitingRow, 'cells'>): string =>
+  toImportCells(cells)[EPartnerImportColumn.Name]?.trim() ?? '';
 
 interface IDecision {
   decidedById: string;
@@ -294,8 +300,9 @@ export class PartnerImportsService {
 
   /**
    * SERIALIZABLE, and the row is written only while it waits, so two people choosing at once decide
-   * it once: the second gets 409. Tried again when a partner saved at the same moment took the code
-   * of the row's partner: a code given is given anew, a code of the file is then found taken (6c).
+   * it once: the second gets 409, unless it is the first one's own choice sent again (mục 6). Tried
+   * again when a partner saved at the same moment took the code of the row's partner: a code given
+   * is given anew, a code of the file is then found taken (6c).
    */
   private async decide(
     id: string,
@@ -315,13 +322,21 @@ export class PartnerImportsService {
               result: true,
               cells: true,
               suggestions: true,
+              reasonCode: true,
+              reasonValue: true,
+              partnerId: true,
+              decidedById: true,
+              decidedAt: true,
             },
           });
           if (!row) {
             throw new NotFoundException('Import row not found');
           }
           if (row.result !== PENDING) {
-            throw importRowDecidedError();
+            if (!isRowChoiceMade(row, input, actor.id)) {
+              throw importRowDecidedError();
+            }
+            return this.findKept(tx, row);
           }
           const decision = { decidedById: actor.id, decidedAt: new Date() };
           return this.decideRow(tx, row, input, actor, decision, context);
@@ -425,13 +440,12 @@ export class PartnerImportsService {
       });
       await this.audit.partnerChanged(tx, context, partner.id, before);
     }
-    const name = toImportCells(row.cells)[EPartnerImportColumn.Name]?.trim() ?? '';
+    const name = getRowName(row);
     const isCarried = carriesName(
       [partner.name, ...partner.aliases.map((alias) => alias.name)],
       name,
     );
-    const isSaved =
-      !isCarried && (await this.saveAlias(tx, partner.id, name, decision.decidedById, context));
+    const isSaved = !isCarried && (await this.saveAlias(tx, partner.id, name, decision, context));
     await this.writeDecision(
       tx,
       row.id,
@@ -445,19 +459,20 @@ export class PartnerImportsService {
   }
 
   /**
-   * Whether the name was added. Of two people adding one name at once, the second is tried again
-   * from the start and finds the name carried; the unique index would leave it out here too.
+   * Whether the name was added, at the moment of the choice (`findKept` reads it back by that). Of
+   * two people adding one name at once, the second is tried again from the start and finds the name
+   * carried; the unique index would leave it out here too.
    */
   private async saveAlias(
     tx: Prisma.TransactionClient,
     partnerId: string,
     name: string,
-    createdById: string,
+    { decidedById: createdById, decidedAt: createdAt }: IDecision,
     context: IAuditContext,
   ): Promise<boolean> {
     const nameKey = normalizePartnerNameKey(name);
     const { count } = await tx.partnerAlias.createMany({
-      data: [{ partnerId, name, nameKey, createdById }],
+      data: [{ partnerId, name, nameKey, createdById, createdAt }],
       skipDuplicates: true,
     });
     if (count === 0) {
@@ -511,6 +526,27 @@ export class PartnerImportsService {
       shown.map(({ partner: suggested, signals }) => ({ partnerId: suggested.id, signals })),
       { id: actor.id, isAccountant: await isAccountant(tx, actor) },
     );
+  }
+
+  /** What the choice kept, for the answer to the same choice sent again: the alias it saved. */
+  private async findKept(
+    tx: Prisma.TransactionClient,
+    row: Pick<PartnerImportRow, 'cells' | 'partnerId' | 'decidedById' | 'decidedAt'>,
+  ): Promise<TKeptOfRow> {
+    const { partnerId, decidedById, decidedAt } = row;
+    if (!partnerId || !decidedById || !decidedAt) {
+      return NOTHING_KEPT;
+    }
+    const name = getRowName(row);
+    const count = await tx.partnerAlias.count({
+      where: {
+        partnerId,
+        nameKey: normalizePartnerNameKey(name),
+        createdById: decidedById,
+        createdAt: decidedAt,
+      },
+    });
+    return { savedAlias: count > 0 ? name : null };
   }
 
   /** The row's choice, written only while the row waits. */

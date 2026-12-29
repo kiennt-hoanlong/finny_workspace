@@ -1,6 +1,8 @@
 import { useTranslation } from 'react-i18next';
 
+import { ChoiceReadNotice } from '@/features/approval';
 import { getCompanyShortName } from '@/features/auth';
+import { getErrorTextKey, useKeptRead } from '@/lib';
 import {
   Button,
   cn,
@@ -30,8 +32,9 @@ const DeactivateCompanyQuestion = ({
   company,
   onClose,
 }: Omit<IDeactivateCompanyDialogProps, 'isOpen'>) => {
-  const { t } = useTranslation('company');
-  const preview = useCompanyDeactivationPreviewQuery(company.id).data;
+  const { t } = useTranslation(['company', 'common']);
+  const read = useKeptRead(useCompanyDeactivationPreviewQuery(company.id));
+  const preview = read.data;
   const { showToast } = useToast();
   const showRefusal = useCompanyRefusalToast();
   const { mutate, isPending } = useDeactivateCompanyMutation();
@@ -65,6 +68,10 @@ const DeactivateCompanyQuestion = ({
           })}
         </p>
       ) : null}
+      <ChoiceReadNotice
+        describeError={(error) => t(getErrorTextKey(error), { ns: 'common' })}
+        reads={[read]}
+      />
       <DialogFooter>
         <Button onClick={onClose} variant="outline">
           {t('no')}

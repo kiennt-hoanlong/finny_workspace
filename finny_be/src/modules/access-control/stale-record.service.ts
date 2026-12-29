@@ -38,6 +38,8 @@ export interface ISharedRecord {
   actions?: readonly EAuditAction[];
   /** Tells its lines from those of the other records logged under `objectId`. */
   match?: Prisma.AuditLogWhereInput;
+  /** The lines of other records that save it too, as a name taken off a partner does. */
+  alsoSavedBy?: readonly ISharedRecord[];
 }
 
 const SAVE_ACTIONS: readonly EAuditAction[] = [EAuditAction.Update, EAuditAction.Create];
@@ -66,13 +68,13 @@ export class StaleRecordService {
     updatedAt: Date,
     context: IAuditContext,
   ): Promise<IRecordChange> {
-    const line = await this.findLastChange(tx, record, record.actions ?? SAVE_ACTIONS);
+    const line = await this.findLastSave(tx, record);
     if (line?.actorId && line.actorId === context.actorId) {
       return { isOwn: true, mentions: [line.occurredAt.toISOString()] };
     }
     return {
       isOwn: false,
-      mentions: await this.describeActor(tx, line, updatedAt, context),
+      mentions: await this.describeActor(tx, line, updatedAt),
     };
   }
 
@@ -88,9 +90,18 @@ export class StaleRecordService {
         isOwn: line.actorId !== null && line.actorId === context.actorId,
         values: toValues(line.before),
         companyId: line.companyId,
-        mentions: await this.describeActor(tx, line, line.occurredAt, context),
+        mentions: await this.describeActor(tx, line, line.occurredAt),
       }
     );
+  }
+
+  private async findLastSave(tx: TClient, record: ISharedRecord): Promise<ILastChange | null> {
+    const lines = await Promise.all(
+      [record, ...(record.alsoSavedBy ?? [])].map((one) =>
+        this.findLastChange(tx, one, one.actions ?? SAVE_ACTIONS),
+      ),
+    );
+    return lines.reduce((last, line) => (line && (!last || line.seq > last.seq) ? line : last));
   }
 
   private findLastChange(
@@ -108,14 +119,9 @@ export class StaleRecordService {
     });
   }
 
-  private describeActor(
-    tx: TClient,
-    line: ILastChange | null,
-    fallback: Date,
-    { companyId }: IAuditContext,
-  ): Promise<string[]> {
-    return describeChangeActor(line, fallback, (actorId) =>
-      companyId ? this.permissions.findRolesAt(tx, actorId, companyId) : Promise.resolve([]),
+  private describeActor(tx: TClient, line: ILastChange | null, fallback: Date): Promise<string[]> {
+    return describeChangeActor(line, fallback, (change) =>
+      this.permissions.findRoleOfChange(tx, change),
     );
   }
 }

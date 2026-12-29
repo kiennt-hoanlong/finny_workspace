@@ -7,7 +7,6 @@ import {
   getBankAccountEnding,
   getBankAccountErrorText,
   getNextDefaultBankAccount,
-  nameBankAccount,
 } from '../bank-account-format';
 import {
   useDeletePartnerBankAccountMutation,
@@ -59,6 +58,7 @@ export const DeletePartnerBankAccountDialog = ({
   onDeleted,
 }: IDeletePartnerBankAccountDialogProps) => {
   const { t } = useTranslation('partner');
+  const { t: tCommon } = useTranslation('common');
   const toast = usePartnerToast();
   const deletion = useDeletePartnerBankAccountMutation();
   const accounts = usePartnerBankAccountsQuery(partnerId);
@@ -79,9 +79,11 @@ export const DeletePartnerBankAccountDialog = ({
     );
   };
 
-  const context = { record: nameBankAccount(account, t), command: 'change' } as const;
   const error = deletion.isError
-    ? { title: t('bank.deleteFailed'), text: getBankAccountErrorText(deletion.error, context, t) }
+    ? {
+        title: t('bank.deleteFailed'),
+        text: getBankAccountErrorText(deletion.error, 'change', t, tCommon),
+      }
     : null;
 
   return (

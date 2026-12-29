@@ -6,7 +6,13 @@ import { ChoiceReadNotice, LeaveFormQuestion } from '@/features/approval';
 import { useCurrencyListQuery } from '@/features/currency';
 import { useBanksQuery } from '@/features/partner';
 import { getLostFile, isRefusedForItself } from '@/features/stored-file';
-import { getFieldErrors, getStandingRefusal, useFormLeave, useKeptRead } from '@/lib';
+import {
+  getFieldErrors,
+  getStandingRefusal,
+  useFocusAfterSend,
+  useFormLeave,
+  useKeptRead,
+} from '@/lib';
 import {
   Button,
   Callout,
@@ -84,6 +90,7 @@ export const CashSourceFormShell = ({
     setSentValues(form.getValues());
     onSave(values);
   };
+  useFocusAfterSend(isPending);
 
   return (
     <>

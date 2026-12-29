@@ -17,9 +17,9 @@ import {
   toAccountView,
 } from './partner-bank-account.view';
 import { PartnerControlNoticesService } from './partner-control-notices.service';
-import { isAlreadySaved } from './partner-errors';
+import { isAlreadySaved, isLeftOut } from './partner-repeats';
 import { LIVE_PARTNER } from './partner-scope';
-import { PartnerStaleService } from './partner-stale.service';
+import { PartnerVersionsService } from './partner-versions.service';
 
 /** The rules the database holds for an account write, as the errors a client reads. */
 const toAccountWriteError = (error: unknown): unknown => {
@@ -121,7 +121,7 @@ export class PartnerBankAccountsService {
     private readonly audit: PartnerAuditService,
     private readonly entries: PartnerEntriesService,
     private readonly controlNotices: PartnerControlNoticesService,
-    private readonly stale: PartnerStaleService,
+    private readonly versions: PartnerVersionsService,
   ) {}
 
   /** A merged partner still lists its accounts: the partner kept has copies of them. */
@@ -210,16 +210,20 @@ export class PartnerBankAccountsService {
           select: PARTNER_BANK_ACCOUNT_VIEW_SELECT,
         });
         if (!current) {
-          throw (await this.stale.describeMissingAccount(tx, accountId, context)).error;
+          return this.versions.refuseMissingAccount(tx, accountId, context);
         }
-        // Checked first, so that the same save sent again is not told its first copy got there.
-        if (isAlreadySaved(current, { ...fields, isDefault, isActive })) {
-          if (isDefault !== undefined || isActive !== undefined) {
-            await this.stale.assertAccountNotSetByOthers(tx, current, expectedUpdatedAt, context);
-          }
+        const flags = { isDefault, isActive };
+        const isSaved = isAlreadySaved(current, { ...fields, ...flags });
+        const sentFrom = { expectedUpdatedAt, context };
+        // "Ngừng dùng", "Dùng lại" and "Đặt làm mặc định" send their flag alone.
+        if (isLeftOut(fields)) {
+          await this.versions.assertAccountMove(tx, current, flags, sentFrom);
+        } else {
+          await this.versions.assertAccountFresh(tx, current, sentFrom, isSaved);
+        }
+        if (isSaved) {
           return { view: toAccountView(kind, current), noticeIds: [] };
         }
-        await this.stale.assertAccountUnchanged(tx, current, expectedUpdatedAt, context);
         const nextIsActive = isActive ?? current.isActive;
         if (isDefault === true && !nextIsActive) {
           throw new AppException(
@@ -271,11 +275,8 @@ export class PartnerBankAccountsService {
         select: { isDefault: true },
       });
       if (!removed) {
-        const missing = await this.stale.describeMissingAccount(tx, accountId, context);
-        if (missing.isOwn) {
-          return [];
-        }
-        throw missing.error;
+        await this.versions.assertAccountDeletedByCaller(tx, accountId, context);
+        return [];
       }
       await tx.partnerBankAccount.delete({ where: { id: accountId } });
       if (removed.isDefault) {
@@ -301,10 +302,10 @@ export class PartnerBankAccountsService {
       select: { status: true, kind: true, isForeign: true },
     });
     if (!partner) {
-      throw (await this.stale.describeMissingPartner(tx, partnerId, context)).error;
+      return this.versions.refuseMissingPartner(tx, partnerId, context);
     }
     if (partner.status === EPartnerStatus.Merged) {
-      throw await this.stale.mergedPartnerError(tx, partnerId);
+      throw await this.versions.mergedPartnerError(tx, partnerId);
     }
     return { kind: partner.kind, isForeign: partner.isForeign };
   }

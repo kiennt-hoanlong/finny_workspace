@@ -20,6 +20,8 @@ interface IReactivateCompanyDialogProps {
   company: ICompanyDetail;
   isOpen: boolean;
   onClose: () => void;
+  /** Answered, one way or the other: by then another dialog of the page may be open. */
+  onDone: () => void;
 }
 
 /**
@@ -30,6 +32,7 @@ export const ReactivateCompanyDialog = ({
   company,
   isOpen,
   onClose,
+  onDone,
 }: IReactivateCompanyDialogProps) => {
   const { t } = useTranslation('company');
   const { showToast } = useToast();
@@ -40,7 +43,7 @@ export const ReactivateCompanyDialog = ({
     mutate(company.id, {
       onSuccess: () => showToast(t('toast.reactivated', { code: company.code })),
       onError: showRefusal,
-      onSettled: onClose,
+      onSettled: onDone,
     });
 
   return (

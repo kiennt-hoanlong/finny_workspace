@@ -517,7 +517,7 @@ export class FiscalYearWritesService {
       const line = await this.findLastChange(tx, id, companyId, [Update, Create]);
       throw fiscalYearRefusal.changed([
         String(row.year),
-        ...(await this.describeActor(tx, line, companyId, row.updatedAt)),
+        ...(await this.describeActor(tx, line, row.updatedAt)),
       ]);
     }
     return row;
@@ -535,7 +535,7 @@ export class FiscalYearWritesService {
     }
     return fiscalYearRefusal.removed([
       readYear(line.before),
-      ...(await this.describeActor(tx, line, companyId, line.occurredAt)),
+      ...(await this.describeActor(tx, line, line.occurredAt)),
     ]);
   }
 
@@ -556,11 +556,10 @@ export class FiscalYearWritesService {
   private describeActor(
     tx: Prisma.TransactionClient,
     line: ILastChange | null,
-    companyId: string,
     fallback: Date,
   ): Promise<[string, string, string]> {
-    return describeChangeActor(line, fallback, (actorId) =>
-      this.permissions.findRolesAt(tx, actorId, companyId),
+    return describeChangeActor(line, fallback, (change) =>
+      this.permissions.findRoleOfChange(tx, change),
     );
   }
 

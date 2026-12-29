@@ -11,8 +11,10 @@ import { ToastProvider } from '@mindra-ui';
 import { hoanLongFixture, sessionUserFixture } from './msw/fixtures';
 import { server } from './msw/server';
 
-import type { IWorkingCompany } from '@finny/shared';
+import type { IWorkingCompany, TPermissionCode } from '@finny/shared';
 import type { RouteObject } from 'react-router';
+
+import type { TAuthUser } from '@/features/auth';
 
 const { View, Create, Update, Delete } = EPermissionAction;
 
@@ -29,13 +31,27 @@ interface IFin02AppOptions {
   hasBrowserHistory?: boolean;
   /** The cells of FIN-02 the user holds at the working company. */
   actions?: EPermissionAction[];
+  /** Cells of other modules the user holds beside them. */
+  permissions?: TPermissionCode[];
   /** View of FIN-13: the links to the books show. */
   canViewLedger?: boolean;
   company?: IWorkingCompany;
   isAdministrator?: boolean;
+  /** What else the session says of the user, such as a temporary password. */
+  user?: Partial<TAuthUser>;
   /** Whether "Xác nhận của Tổng giám đốc" shows (FIN-21 4.9 bước 4). */
   isApprovalParticipant?: boolean;
 }
+
+/** Reads again everything on screen, as coming back to the window does. */
+export const rereadScreen = async (queryClient: QueryClient): Promise<void> =>
+  act(async () => {
+    await queryClient.refetchQueries({ type: 'active' });
+    // TanStack Query tells the screen in a task of its own.
+    await new Promise((resolve) => {
+      setTimeout(resolve, 0);
+    });
+  });
 
 /**
  * The whole app at `route`, signed in at `company` with `actions` of FIN-02, with the toasts of
@@ -47,9 +63,11 @@ export const renderFin02App = ({
   history = [],
   hasBrowserHistory = false,
   actions = [View, Create, Update, Delete],
+  permissions = [],
   canViewLedger = false,
   company = hoanLongFixture,
   isAdministrator = false,
+  user = {},
   isApprovalParticipant = false,
 }: IFin02AppOptions) => {
   // nuqs reads the search params of the window as well as the router's.
@@ -63,8 +81,10 @@ export const renderFin02App = ({
         permissions: [
           ...actions.map((action) => composePermissionCode(EAuditModule.Fin02, action)),
           ...(canViewLedger ? [composePermissionCode(EAuditModule.Fin13, View)] : []),
+          ...permissions,
         ],
         isAdministrator,
+        ...user,
       }),
     ),
     http.get('*/api/backend/approvals/access', () =>

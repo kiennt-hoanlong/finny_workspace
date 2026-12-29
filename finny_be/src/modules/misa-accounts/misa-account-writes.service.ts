@@ -1,4 +1,4 @@
-import { IMisaAccount } from '@finny/shared';
+import { EAuditAction, EAuditObjectType, IMisaAccount } from '@finny/shared';
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { fieldsRejected } from '../../common/exceptions/fields-rejected';
@@ -9,7 +9,6 @@ import { PermissionsService } from '../access-control/permissions.service';
 import { workingCompanyOf } from '../accounts/account-reads.service';
 import { AccountUsabilityService } from '../accounts/account-usability.service';
 import { AuditLogService } from '../audit-log/audit-log.service';
-import { describeChangeActor } from '../audit-log/change-actor';
 import { UpdateMisaAccountDto } from './dto/update-misa-account.dto';
 import { saveMisaAccountChoice } from './misa-account-choice';
 import { misaAccountRefusal } from './misa-account-errors';
@@ -50,7 +49,7 @@ export class MisaAccountWritesService {
       if (error) {
         throw fieldsRejected([error]);
       }
-      await this.assertUnchanged(tx, row, dto.expectedUpdatedAt, { userId: user.id, companyId });
+      await this.assertUnchanged(tx, row, dto.expectedUpdatedAt, user.id);
       const entry = await saveMisaAccountChoice(tx, { row, account, actorId: user.id });
       const saved = await tx.misaAccount.findUniqueOrThrow({
         where: { id },
@@ -71,7 +70,7 @@ export class MisaAccountWritesService {
     tx: Prisma.TransactionClient,
     row: TMisaAccountRow,
     expectedUpdatedAt: string,
-    { userId, companyId }: { userId: string; companyId: string },
+    userId: string,
   ): Promise<void> {
     if (row.updatedAt.getTime() === Date.parse(expectedUpdatedAt)) {
       return;
@@ -80,15 +79,22 @@ export class MisaAccountWritesService {
     if (row.editedBy?.id === userId) {
       throw misaAccountRefusal.changedByYou([row.code, changedAt.toISOString()]);
     }
-    const line = row.editedBy && {
-      occurredAt: changedAt,
-      actorId: row.editedBy.id,
-      actorName: row.editedBy.name,
-      before: null,
-    };
-    const actor = await describeChangeActor(line, changedAt, (actorId) =>
-      this.permissions.findRolesAt(tx, actorId, companyId),
-    );
-    throw misaAccountRefusal.changed([row.code, ...actor]);
+    // The row keeps who and when; the line of that save tells the role they did it by.
+    const line = await this.auditLog.findLastChange(tx, {
+      objectType: EAuditObjectType.MisaAccount,
+      objectId: row.id,
+      companyId: null,
+      actions: [EAuditAction.Update],
+    });
+    const role =
+      line && line.actorId === row.editedBy?.id
+        ? await this.permissions.findRoleOfChange(tx, line)
+        : null;
+    throw misaAccountRefusal.changed([
+      row.code,
+      row.editedBy?.name ?? '',
+      role ?? '',
+      changedAt.toISOString(),
+    ]);
   }
 }

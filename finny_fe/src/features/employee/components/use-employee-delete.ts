@@ -10,7 +10,12 @@ import { useDeleteEmployeeMutation } from '../hooks';
  * The delete flow (QT-23.2): the backend answers every reason the record cannot go (X1b to X1e),
  * shown above the page as Figma 739:102867 draws it; otherwise the question of X1, then the delete.
  */
-export const useEmployeeDelete = (employeeId: string, onDeleted: () => void) => {
+export const useEmployeeDelete = (
+  employeeId: string,
+  onDeleted: () => void,
+  /** Whether the page is free of dialogs: the question never covers a form being filled in. */
+  isPageClear: () => boolean,
+) => {
   const { t } = useTranslation('employee');
   const remove = useDeleteEmployeeMutation();
   const [blocked, setBlocked] = useState<string[]>([]);
@@ -25,6 +30,7 @@ export const useEmployeeDelete = (employeeId: string, onDeleted: () => void) => 
         onError: (error) => {
           const warning = readWarning(error);
           if (warning?.code === EEmployeeWarning.DeleteIrreversible) {
+            if (!isPageClear()) return;
             const [code = '', name = '', company = ''] = warning.mentions;
             setQuestion(t('warning.EMPLOYEE_DELETE_IRREVERSIBLE', { code, name, company }));
             return;
@@ -50,7 +56,14 @@ export const useEmployeeDelete = (employeeId: string, onDeleted: () => void) => 
     remove.reset();
   };
 
+  /** Another action starts: what the last delete was refused for goes. */
+  const forget = (): void => {
+    setBlocked([]);
+    remove.reset();
+  };
+
   return {
+    forget,
     blocked,
     question,
     start,

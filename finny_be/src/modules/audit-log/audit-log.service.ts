@@ -68,11 +68,18 @@ export interface ILastChangeQuery {
 
 /** The newest line about a record: who wrote it, when, and the values it replaced. */
 export interface ILastChange {
+  seq: number;
   occurredAt: Date;
   actorId: string | null;
   actorName: string | null;
+  action: string;
+  module: string | null;
+  objectType: string;
+  objectId: string | null;
   before: Prisma.JsonValue | null;
+  after: Prisma.JsonValue | null;
   companyId: string | null;
+  traceId: string | null;
 }
 
 const ACTIONS: ReadonlySet<string> = new Set(Object.values(EAuditAction));
@@ -157,22 +164,25 @@ export class AuditLogService {
       where: { ...match, objectType, objectId, companyId, action: { in: [...actions] } },
       orderBy: { seq: 'desc' },
       select: {
+        seq: true,
         occurredAt: true,
         actorId: true,
+        action: true,
+        module: true,
+        objectType: true,
+        objectId: true,
         before: true,
+        after: true,
         companyId: true,
+        traceId: true,
         actor: { select: { name: true } },
       },
     });
-    return (
-      line && {
-        occurredAt: line.occurredAt,
-        actorId: line.actorId,
-        actorName: line.actor?.name ?? null,
-        before: line.before,
-        companyId: line.companyId,
-      }
-    );
+    if (!line) {
+      return null;
+    }
+    const { actor, ...change } = line;
+    return { ...change, actorName: actor?.name ?? null };
   }
 
   /**

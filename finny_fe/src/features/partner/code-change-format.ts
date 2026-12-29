@@ -4,7 +4,7 @@ import {
   EPartnerCodeChangeStepStatus,
 } from '@finny/shared';
 
-import { formatVnDateTime, getErrorTextKey, hasErrorCode } from '@/lib';
+import { formatVnDateTime, hasErrorCode } from '@/lib';
 
 import { getPartnerErrorText } from './partner-error-text';
 
@@ -148,13 +148,14 @@ export const formatCompanyInactive = (company: string, t: TTranslate): string =>
   t('company.inactiveNotice', { ns: 'common', company });
 
 /**
- * Why "Gửi duyệt" failed, when no box of the send dialog explains it (UC 4.10 3c). `code` is the
- * partner's; `company` is the name of the working company, which the request would belong to.
+ * Why "Gửi duyệt" failed, when no box of the send dialog explains it (UC 4.10 3c). `company` is the
+ * name of the working company, which the request would belong to.
  */
 export const getCodeChangeSendErrorText = (
   error: unknown,
-  { code, company }: { code: string; company: string },
+  company: string,
   t: TTranslate,
+  tCommon: TFunction<'common'>,
 ): string => {
   if (hasErrorCode(error, EApiErrorCode.PartnerCodeChangePending)) {
     return t('codeChange.dialog.error.pending');
@@ -162,8 +163,7 @@ export const getCodeChangeSendErrorText = (
   if (hasErrorCode(error, EApiErrorCode.CompanyInactive)) {
     return formatCompanyInactive(company, t);
   }
-  const record = t('record.partner', { code });
-  return getPartnerErrorText(error, { record, command: 'changeCode' }, t);
+  return getPartnerErrorText(error, 'changeCode', t, tCommon);
 };
 
 /**
@@ -175,9 +175,10 @@ export const getCodeChangeCommandErrorText = (
   error: unknown,
   company: string,
   t: TTranslate,
+  tCommon: TFunction<'common'>,
 ): string => {
   if (hasErrorCode(error, EApiErrorCode.PartnerCodeChangeDecided)) {
-    return t('error.doneBySomeoneElse', { ns: 'common' });
+    return tCommon('error.doneBySomeoneElse');
   }
   if (hasErrorCode(error, EApiErrorCode.PartnerCodeTaken)) {
     return t('codeChange.notice.codeTaken');
@@ -185,5 +186,5 @@ export const getCodeChangeCommandErrorText = (
   if (hasErrorCode(error, EApiErrorCode.CompanyInactive)) {
     return formatCompanyInactive(company, t);
   }
-  return t(getErrorTextKey(error), { ns: 'common' });
+  return getPartnerErrorText(error, 'changeCode', t, tCommon);
 };

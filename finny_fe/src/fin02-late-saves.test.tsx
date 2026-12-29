@@ -6,6 +6,8 @@ import { http, HttpResponse } from 'msw';
 import {
   chooseInRow,
   choosePeriodAction,
+  FIN01_DIALOG_SCREENS,
+  FIN01_FORMS,
   FIN02_DIALOG_SCREENS,
   FIN02_FORMS,
   FIN02_REGULATION,
@@ -19,10 +21,14 @@ import {
   renderFin02App,
   serveFin02,
   server,
+  settleHistory,
   stubModalDialogs,
+  stubViewportWidth,
 } from '@/test-utils';
 
 import { routes } from './router';
+
+import type { IAppDialogScreen } from '@/test-utils';
 
 const { View, Create, Update, Delete, ChangePolicy } = EPermissionAction;
 const LEAVE = 'Dữ liệu chưa lưu sẽ mất. Vẫn rời đi?';
@@ -35,13 +41,17 @@ const recordWrite = ({ request }: { request: Request }): void => {
   }
 };
 
-type TScreen = (typeof FIN02_DIALOG_SCREENS)[number];
+const FORMS = [...FIN02_FORMS, ...FIN01_FORMS];
 
-const findForm = async (): Promise<HTMLElement> => {
-  const form = (await screen.findByRole('button', { name: 'Lưu' })).closest('dialog');
-  if (!form) throw new Error('"Lưu" is in no dialog');
-  return form;
-};
+/** The dialog with "Lưu": the page under it may have one too. */
+const findForm = async (): Promise<HTMLElement> =>
+  waitFor(() => {
+    const [form] = screen
+      .getAllByRole('button', { name: 'Lưu' })
+      .flatMap((button) => button.closest('dialog') ?? []);
+    if (!form) throw new Error('"Lưu" is in no dialog');
+    return form;
+  });
 
 /** What every field of the form holds. */
 const readFields = (form: HTMLElement): string[] =>
@@ -49,17 +59,19 @@ const readFields = (form: HTMLElement): string[] =>
     (field) => `${field.id}=${field.value}|${field.textContent}`,
   );
 
-const openPage = (route: string) => {
+const openPage = (route: string, { permissions, serve }: Partial<IAppDialogScreen> = {}) => {
   serveFin02();
+  serve?.();
   return renderFin02App({
     routes,
     route,
     actions: [View, Create, Update, Delete, ChangePolicy],
+    permissions,
   });
 };
 
 /** "Lưu" of the first form, with the server slow to answer. */
-const sendFirst = async ({ openFirst, change }: TScreen) => {
+const sendFirst = async ({ openFirst, change }: IAppDialogScreen) => {
   await openFirst();
   const form = await findForm();
   await change(form);
@@ -67,6 +79,12 @@ const sendFirst = async ({ openFirst, change }: TScreen) => {
   await userEvent.click(within(form).getByRole('button', { name: 'Lưu' }));
   await waitFor(() => expect(writes).toHaveLength(1));
   return { form, answer };
+};
+
+/** The screen tells of the save; where it does not, the answer has time to do its harm. */
+const expectTold = async ({ said }: IAppDialogScreen): Promise<void> => {
+  if (said) expect((await screen.findAllByText(said)).at(-1)).toBeInTheDocument();
+  else await settleHistory();
 };
 
 const leave = async (form: HTMLElement): Promise<void> => {
@@ -78,7 +96,7 @@ const leave = async (form: HTMLElement): Promise<void> => {
   await waitFor(() => expect(form).not.toBeInTheDocument());
 };
 
-const openAgain = async ({ openFirst, change }: TScreen) => {
+const openAgain = async ({ openFirst, change }: IAppDialogScreen) => {
   await openFirst();
   const form = await findForm();
   await change(form);
@@ -86,7 +104,7 @@ const openAgain = async ({ openFirst, change }: TScreen) => {
 };
 
 const openSecond = async (name: string) => {
-  const row = FIN02_FORMS.find((form) => form.name === name);
+  const row = FORMS.find((form) => form.name === name);
   if (!row) throw new Error(`No form ${name}`);
   await row.open();
   const form = await findForm();
@@ -96,21 +114,23 @@ const openSecond = async (name: string) => {
 
 beforeEach(() => {
   stubModalDialogs();
+  stubViewportWidth(1440);
   Element.prototype.scrollIntoView = vi.fn();
   writes = [];
   server.events.on('request:start', recordWrite);
 });
 
 afterEach(() => {
+  vi.unstubAllGlobals();
   server.events.removeListener('request:start', recordWrite);
   window.history.replaceState(null, '', '/');
 });
 
 describe('a save answered once its form was left (mục 2.3 dòng 8; FIN-01 mục 6 dòng 19 g)', () => {
-  it.each(FIN02_DIALOG_SCREENS)(
+  it.each([...FIN02_DIALOG_SCREENS, ...FIN01_DIALOG_SCREENS])(
     'US-03 H125 $name: tells that it is saved, and leaves the form opened since alone',
     async (row) => {
-      openPage(row.route);
+      openPage(row.route, row);
       const { form, answer } = await sendFirst(row);
       await leave(form);
       const { form: second, typed } = row.second
@@ -120,7 +140,7 @@ describe('a save answered once its form was left (mục 2.3 dòng 8; FIN-01 mụ
 
       answer(row.saved);
 
-      expect((await screen.findAllByText(row.said)).at(-1)).toBeInTheDocument();
+      await expectTold(row);
       expect(second).toBeInTheDocument();
       expect(readFields(second)).toEqual(typed);
       expect(window.location.href).toBe(address);
@@ -130,10 +150,10 @@ describe('a save answered once its form was left (mục 2.3 dòng 8; FIN-01 mụ
 });
 
 describe('a save answered once its page was left', () => {
-  it.each(FIN02_DIALOG_SCREENS)(
-    'US-03 E138 $name: tells that it is saved, and leads nowhere',
+  it.each([...FIN02_DIALOG_SCREENS, ...FIN01_DIALOG_SCREENS])(
+    'US-03 E138 $name: leads nowhere, and FIN-02 tells that it is saved',
     async (row) => {
-      const { router } = openPage(row.route);
+      const { router } = openPage(row.route, row);
       const { form, answer } = await sendFirst(row);
       await leave(form);
       await act(async () => router.navigate('/catalogs'));
@@ -141,7 +161,9 @@ describe('a save answered once its page was left', () => {
 
       answer(row.saved);
 
-      expect((await screen.findAllByText(row.said)).at(-1)).toBeInTheDocument();
+      // The screens of FIN-01 tell it on the page itself, which is gone.
+      if (FIN02_DIALOG_SCREENS.includes(row)) await expectTold(row);
+      else await settleHistory();
       expect(router.state.location.pathname).toBe('/catalogs');
       expect(router.state.location.search).toBe('');
     },
@@ -203,18 +225,21 @@ describe('the questions of a tab that deletes (Quy chế)', () => {
 });
 
 describe('a save answered while its form is still open', () => {
-  it.each(FIN02_DIALOG_SCREENS)('$name: closes the form, asking nothing', async (row) => {
-    openPage(row.route);
-    const { form, answer } = await sendFirst(row);
-    answer(row.saved);
-    await waitFor(() => expect(form).not.toBeInTheDocument());
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-    expect(screen.getByText(row.said)).toBeInTheDocument();
-  });
+  it.each([...FIN02_DIALOG_SCREENS, ...FIN01_DIALOG_SCREENS])(
+    '$name: closes the form, asking nothing',
+    async (row) => {
+      openPage(row.route, row);
+      const { form, answer } = await sendFirst(row);
+      answer(row.saved);
+      await waitFor(() => expect(form).not.toBeInTheDocument());
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+      if (row.said) expect(screen.getByText(row.said)).toBeInTheDocument();
+    },
+  );
 });
 
 describe('what else a late answer must not touch', () => {
-  const rowOf = (name: string): TScreen => {
+  const rowOf = (name: string): IAppDialogScreen => {
     const row = FIN02_DIALOG_SCREENS.find((candidate) => candidate.name === name);
     if (!row) throw new Error(`No screen ${name}`);
     return row;
@@ -226,11 +251,11 @@ describe('what else a late answer must not touch', () => {
 
   it('US-03 E133 selects the row as before when nothing else was opened', async () => {
     const row = rowOf('Loại tiền');
-    openPage(row.route);
+    openPage(row.route, row);
     const { form, answer } = await sendFirst(row);
     await leave(form);
     answer(row.saved);
-    expect(await screen.findByText(row.said)).toBeInTheDocument();
+    await expectTold(row);
     expect(screen.getByRole('row', { name: /^VND/ })).toHaveAttribute('aria-selected', 'true');
   });
 
@@ -316,7 +341,7 @@ describe('what else a late answer must not touch', () => {
 
   it('US-01 E75 keeps the account chosen since, with its form (Hệ thống tài khoản)', async () => {
     const row = rowOf('Hệ thống tài khoản');
-    openPage(row.route);
+    openPage(row.route, row);
     const { form, answer } = await sendFirst(row);
     await leave(form);
     const [other] = await screen.findAllByText('Phải thu của khách hàng');
@@ -330,7 +355,7 @@ describe('what else a late answer must not touch', () => {
 
     answer(row.saved);
 
-    expect(await screen.findByText(row.said)).toBeInTheDocument();
+    await expectTold(row);
     expect(second).toBeInTheDocument();
     expect(readFields(second)).toEqual(typed);
     expect(window.location.href).toBe(address);
@@ -338,7 +363,7 @@ describe('what else a late answer must not touch', () => {
 
   it('US-03 E136 keeps the question of the form opened since, and the form under it', async () => {
     const row = rowOf('Nguồn tiền');
-    openPage(row.route);
+    openPage(row.route, row);
     const { form, answer } = await sendFirst(row);
     await leave(form);
     const { form: second, typed } = row.second
@@ -349,7 +374,7 @@ describe('what else a late answer must not touch', () => {
 
     answer(row.saved);
 
-    expect(await screen.findByText(row.said)).toBeInTheDocument();
+    await expectTold(row);
     expect(question).toBeInTheDocument();
     await userEvent.click(within(question).getByRole('button', { name: 'Ở lại' }));
     expect(second).toBeInTheDocument();
@@ -361,7 +386,7 @@ describe('what else a late answer must not touch', () => {
     ['US-03 R136 lost', 0],
   ])('%s: says nothing in the form opened since', async (_how, status) => {
     const row = rowOf('Loại tiền');
-    const { queryClient } = openPage(row.route);
+    const { queryClient } = openPage(row.route, row);
     const { form, answer } = await sendFirst(row);
     await leave(form);
     const { form: second, typed } = row.second

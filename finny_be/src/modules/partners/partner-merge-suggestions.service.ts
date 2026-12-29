@@ -48,6 +48,7 @@ import {
 } from './partner-merge-suggestion.view';
 import { findIdentityMismatches, findMergeRefusal, planMerge } from './partner-merge.rules';
 import { PartnerMisaRemindersService } from './partner-misa-reminders.service';
+import { isAlreadySaved } from './partner-repeats';
 import { ACCOUNTANT_ROLES } from './partner-roles';
 import { LIVE_PARTNER } from './partner-scope';
 
@@ -233,10 +234,23 @@ export class PartnerMergeSuggestionsService {
     const noticeIds = await this.prisma.serializable(async (tx) => {
       const suggestion = await tx.partnerMergeSuggestion.findUnique({
         where: { id },
-        select: { status: true, firstPartnerId: true, secondPartnerId: true },
+        select: {
+          status: true,
+          firstPartnerId: true,
+          secondPartnerId: true,
+          decidedById: true,
+          keptPartnerId: true,
+          verificationNote: true,
+        },
       });
       if (!suggestion) {
         throw notFoundError();
+      }
+      // Their own merge sent again is made already (mục 6).
+      const { keepPartnerId: keptPartnerId } = dto;
+      const merge = { status: Merged, decidedById: actor.id, keptPartnerId, verificationNote };
+      if (isAlreadySaved(suggestion, merge)) {
+        return [];
       }
       if (suggestion.status !== Pending) {
         throw decidedError();
@@ -484,8 +498,18 @@ export class PartnerMergeSuggestionsService {
       return rejected.count;
     });
     if (count === 0) {
-      const found = await this.prisma.partnerMergeSuggestion.count({ where: { id } });
-      throw found === 0 ? notFoundError() : decidedError();
+      const decided = await this.prisma.partnerMergeSuggestion.findUnique({
+        where: { id },
+        select: { status: true, decidedById: true, rejectReason: true },
+      });
+      if (!decided) {
+        throw notFoundError();
+      }
+      // Their own rejection sent again is made already (mục 6).
+      const rejection = { status: Rejected, decidedById: actor.id, rejectReason: reason };
+      if (!isAlreadySaved(decided, rejection)) {
+        throw decidedError();
+      }
     }
     return this.findOne(id, actor);
   }

@@ -1,7 +1,17 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 
-import { FIN02_CHOICES, FIN02_DIALOG_SCREENS, FIN02_FORMS, FIN02_OPENERS } from '@/test-utils';
+import {
+  FIN01_DIALOG_SCREENS,
+  FIN01_FORMS,
+  FIN01_LEADS_AWAY,
+  FIN01_OPENERS,
+  FIN02_CHOICES,
+  FIN02_DIALOG_SCREENS,
+  FIN02_FORMS,
+  FIN02_OPENERS,
+  FIN03_LEADS_AWAY,
+} from '@/test-utils';
 
 const FEATURES = path.resolve(import.meta.dirname, 'features');
 const PAGES = path.resolve(import.meta.dirname, 'pages');
@@ -25,15 +35,34 @@ const FIN02_FEATURES = [
   'voucher-type',
 ];
 
+/** The features of FIN-01 that keep what is typed by the same rules. */
+const OTHER_FEATURES = [
+  'access-review',
+  'company',
+  'department',
+  'employee',
+  'payroll-request',
+  'pending-approval',
+  'profile',
+  'record-history',
+  'role',
+  'user',
+];
+
 /** Confirmations with a reason: Esc is their "Không", and nothing is asked (mục 2.3 dòng 8). */
 const CONFIRMATIONS = [
   'approval/components/approval-send-dialog.tsx',
+  // UC 4.8 bước 3: "Không" and Esc close it, a reason typed or not.
+  'employee/components/approval-dialog.tsx',
   'fiscal-year/components/period-lock-dialog.tsx',
   'fiscal-year/components/period-reopen-dialog.tsx',
 ];
 
-/** A form of the page, not of a dialog: `router.leave.test.tsx` and `fin02-leave.test.tsx`. */
-const PAGE_FORMS = ['voucher-type/components/voucher-type-detail.tsx'];
+/** Forms the tables do not open, and the test that leaves them. */
+const FORMS_APART: Record<string, string> = {
+  'voucher-type/components/voucher-type-detail.tsx':
+    'a form of the page: `router.leave.test.tsx` and `fin02-leave.test.tsx`',
+};
 
 interface ISourceFile {
   name: string;
@@ -48,8 +77,8 @@ const readFeature = (feature: string): ISourceFile[] =>
       source: readFileSync(path.join(FEATURES, feature, name), 'utf8'),
     }));
 
-/** The pages that use a feature of FIN-02, as `pages/<file>`. */
-const readPages = (): ISourceFile[] =>
+/** The pages that use one of these features, as `pages/<file>`. */
+const readPages = (features: string[]): ISourceFile[] =>
   readdirSync(PAGES)
     .filter((name) => name.endsWith('.tsx') && !name.endsWith('.test.tsx'))
     .map((name) => ({
@@ -57,7 +86,7 @@ const readPages = (): ISourceFile[] =>
       source: readFileSync(path.join(PAGES, name), 'utf8'),
     }))
     .filter(({ source }) =>
-      FIN02_FEATURES.some(
+      features.some(
         // A decision on a request is asked for by other modules too.
         (feature) => feature !== 'approval' && source.includes(`'@/features/${feature}'`),
       ),
@@ -70,7 +99,12 @@ const isFormInDialog = (source: string): boolean =>
 /** Forms in a dialog that are left without `useFormLeave`. */
 const findUnguardedForms = (files: ISourceFile[]): string[] =>
   files
-    .filter(({ source }) => isFormInDialog(source) && !source.includes('useFormLeave('))
+    .filter(
+      ({ source }) =>
+        isFormInDialog(source) &&
+        // The hook of the form may hold it, or the dialog around its frame.
+        !/\buseFormLeave\(|\bleaving\.requestClose\b/.test(source),
+    )
     .map(({ name }) => name);
 
 /** Users of `useFormLeave` that no test over the forms opens. */
@@ -81,7 +115,8 @@ const findUntestedForms = (files: ISourceFile[], tested: string[]): string[] =>
 
 /**
  * Files that look at the failure of a read themselves, and why they may. Each shows a sentence
- * beside a field or in a form that stays as it is: none takes a screen or a dialog away.
+ * beside something that stays as it is: none takes away what is on screen because reading it again
+ * failed, but for a right or a thing that is gone.
  */
 const READS_APART: Record<string, string> = {
   'accounting-policy/components/policy-sections.tsx':
@@ -90,9 +125,17 @@ const READS_APART: Record<string, string> = {
   'cash-source/components/cash-source-wallet-field.tsx': 'a sentence in the list of wallets',
   'cash-source/use-linked-cash-source.ts':
     'the source a link names, read once before the list shows',
+  'department/components/edit-department-dialog.tsx':
+    'a sentence over the form, which stays: someone else deleted the department',
+  'employee/components/approval-dialog.tsx': 'a sentence in the dialog, under what was read',
   'fiscal-year/components/period-history-dialog.tsx': 'a sentence under the lines, which stay',
   'numbering-rule/components/numbering-rule-head.tsx': 'a sentence in the form, which stays',
   'numbering-rule/use-numbering-rule-form.ts': 'a sentence in the form, which stays',
+  'pages/company-detail-page.tsx': 'throws only while there is no company to show',
+  'pages/roles-page.tsx': 'a sentence over the matrix, which stays with the cells not saved',
+  'pages/user-loader.tsx': 'throws only while there is no user to show',
+  'pending-approval/use-pending-approvals.ts':
+    'fails only while neither of its two lists was ever read',
   'sample-entry/use-sample-entry-cash-flow.ts': 'a sentence in the field it is about',
 };
 
@@ -100,6 +143,13 @@ const READS_APART: Record<string, string> = {
 const findQueryNames = (source: string): string[] =>
   [...source.matchAll(/const (\w+) = use\w*(?:Query|Choices)\(/g)].flatMap(
     ([, name]) => name ?? [],
+  );
+
+/** `save.isError` of a mutation is no read either. */
+const withoutWriteFailures = (source: string): string =>
+  [...source.matchAll(/const (\w+) = use\w*Mutation\(/g)].reduce(
+    (rest, [, name]) => rest.replaceAll(`${name}.isError`, ''),
+    source,
   );
 
 /**
@@ -110,7 +160,7 @@ const findQueryNames = (source: string): string[] =>
 const hasOwnReadRule = (source: string): boolean => {
   const names = findQueryNames(source);
   return (
-    /\bis(?:Loading|Refetch)?Error\b(?!=)/.test(source) ||
+    /\bis(?:Loading|Refetch)?Error\b(?!=)/.test(withoutWriteFailures(source)) ||
     /\bstatus === 'error'/.test(source) ||
     /\bthrow (?:\w+\.)*error\b/.test(source) ||
     /const \{[^}]*\berror\b[^}]*\} = use\w*Query\(/.test(source) ||
@@ -236,22 +286,55 @@ const findHeldWrites = (files: ISourceFile[]): string[] =>
 const findOwnBlockers = (files: ISourceFile[]): string[] =>
   files.filter(({ source }) => /\buseBlocker\(/.test(source)).map(({ name }) => name);
 
-const files = [...FIN02_FEATURES.flatMap(readFeature), ...readPages()];
+/** Forms whose save opens another page, tested apart from the tables of `LEADS_AWAY`. */
+const LEADS_AWAY_APART = [
+  // `fin02-leave.test.tsx`: US-08 H51 and E65.
+  'account/components/account-form-dialog.tsx',
+  'voucher-type/components/voucher-type-detail.tsx',
+];
 
-describe('the source of FIN-02 (US-01 R48)', () => {
+const findOpenersOfPages = (files: ISourceFile[]): string[] =>
+  files
+    .filter(
+      ({ source }) =>
+        /\buse(?:FormLeave|UnsavedChanges)\(/.test(source) && /\bnavigate\(/.test(source),
+    )
+    .map(({ name }) => name);
+
+/** Every feature, for the two rules that hold wherever there is a form. */
+const allFeatures = readdirSync(FEATURES, { withFileTypes: true })
+  .filter((entry) => entry.isDirectory())
+  .flatMap(({ name }) => readFeature(name));
+
+const fin02Files = [...FIN02_FEATURES.flatMap(readFeature), ...readPages(FIN02_FEATURES)];
+const files = [
+  ...FIN02_FEATURES.flatMap(readFeature),
+  ...OTHER_FEATURES.flatMap(readFeature),
+  ...readPages([...FIN02_FEATURES, ...OTHER_FEATURES]),
+];
+
+describe('the source of the screens (US-01 R48)', () => {
   it('leaves every form of a dialog through useFormLeave, confirmations apart', () => {
     expect(findUnguardedForms(files).toSorted()).toEqual(CONFIRMATIONS);
   });
 
   it('has every form in the table of FIN02_FORMS, whose test leaves it', () => {
-    const tested = [...FIN02_FORMS.flatMap((form) => form.files), ...PAGE_FORMS];
+    const tested = [
+      ...[...FIN01_FORMS, ...FIN02_FORMS].flatMap((form) => form.files),
+      ...Object.keys(FORMS_APART),
+    ];
     expect(findUntestedForms(files, tested)).toEqual([]);
   });
 
   it('asks about unsaved input in one place, LeaveGuard', () => {
-    expect(findOwnBlockers(files.filter(({ name }) => name !== 'pages/leave-guard.tsx'))).toEqual(
-      [],
-    );
+    const pages = files.filter(({ name }) => /^pages\/(?!leave-guard)/.test(name));
+    expect(findOwnBlockers([...allFeatures, ...pages])).toEqual([]);
+  });
+
+  it('US-08 E82 has every form that opens another page in the tables of LEADS_AWAY', () => {
+    const tested = [...FIN01_LEADS_AWAY, ...FIN03_LEADS_AWAY].flatMap((row) => row.files);
+    const known = new Set([...tested, ...LEADS_AWAY_APART]);
+    expect(findOpenersOfPages(allFeatures).filter((name) => !known.has(name))).toEqual([]);
   });
 
   it('decides what a failed read shows in one place, useKeptRead', () => {
@@ -263,13 +346,13 @@ describe('the source of FIN-02 (US-01 R48)', () => {
   });
 
   it('US-01 R94 has every dialog that reads before it opens in the table of FIN02_OPENERS', () => {
-    const tested = new Set(FIN02_OPENERS.flatMap((opener) => opener.files));
+    const tested = new Set([...FIN01_OPENERS, ...FIN02_OPENERS].flatMap((opener) => opener.files));
     const gates = files.filter(({ source }) => source.includes('<ReadGateDialog'));
     expect(gates.map(({ name }) => name).filter((name) => !tested.has(name))).toEqual([]);
   });
 
   it('US-01 R94 says it when a list of a form could not be read, through ChoiceReadNotice', () => {
-    expect(findSilentChoices(files).toSorted()).toEqual(Object.keys(NOT_CHOICES).toSorted());
+    expect(findSilentChoices(fin02Files).toSorted()).toEqual(Object.keys(NOT_CHOICES).toSorted());
   });
 
   it('US-01 R94 has every form with such a list in the table of FIN02_CHOICES', () => {
@@ -280,15 +363,28 @@ describe('the source of FIN-02 (US-01 R48)', () => {
     // "Thử tra" is a panel of the page: `cash-flow-mappings-page.test.tsx`.
     const panel = 'cash-flow-mapping/components/cash-flow-lookup-panel.tsx';
     const own = 'approval/components/read-failure.tsx';
-    expect(lists.filter((name) => ![panel, own].includes(name) && !tested.has(name))).toEqual([]);
+    // TC-05 R20 in `fin02-reads.test.tsx`.
+    const payroll = 'payroll-request/components/payroll-request-fields.tsx';
+    // No form: TC-07 R47, TC-09 R85 and X8 in `fin01-coverage.test.tsx`.
+    const noForms = [
+      'company/components/deactivate-company-dialog.tsx',
+      'employee/components/payroll-requests-card.tsx',
+      'payroll-request/components/my-payroll-requests.tsx',
+      'role/components/company-roles-section.tsx',
+    ];
+    expect(
+      lists.filter(
+        (name) => ![panel, own, payroll, ...noForms].includes(name) && !tested.has(name),
+      ),
+    ).toEqual([]);
   });
 
   it('US-01 R94 checks a field by refining it, so that every sentence comes at once', () => {
-    expect(findGivenUpFields(files)).toEqual(GIVES_UP);
+    expect(findGivenUpFields(fin02Files)).toEqual(GIVES_UP);
   });
 
   it('US-01 R94 says it when a box cuts a long paste', () => {
-    expect(findSilentCuts(files).filter((name) => !CUTS_APART.includes(name))).toEqual([]);
+    expect(findSilentCuts(fin02Files).filter((name) => !CUTS_APART.includes(name))).toEqual([]);
   });
 
   it('US-01 R94 keeps the dialog of a screen in useOpenDialog', () => {
@@ -297,11 +393,18 @@ describe('the source of FIN-02 (US-01 R48)', () => {
 
   it('US-01 R94 has every such screen in the table of FIN02_DIALOG_SCREENS', () => {
     // Its dialogs are questions, with no form: tests of their own in `fin02-late-saves.test.tsx`.
-    const questions = [
+    const apart = [
       'fiscal-year/components/accounting-period-screen.tsx',
       'voucher-type/use-voucher-type-list-actions.ts',
+      // Theirs end in a password, not in "Lưu": `fin01-late-saves.test.tsx`.
+      'payroll-request/components/my-payroll-account.tsx',
+      'pending-approval/components/pending-approvals.tsx',
+      'role/components/company-roles-section.tsx',
     ];
-    const tested = new Set([...questions, ...FIN02_DIALOG_SCREENS.flatMap((row) => row.files)]);
+    const tested = new Set([
+      ...apart,
+      ...[...FIN01_DIALOG_SCREENS, ...FIN02_DIALOG_SCREENS].flatMap((row) => row.files),
+    ]);
     const screens = files.filter(({ source }) => /\buseOpenDialog</.test(source));
     expect(screens.map(({ name }) => name).filter((name) => !tested.has(name))).toEqual([]);
   });
@@ -348,6 +451,7 @@ describe('the checks themselves', () => {
   it('leave the failure of a write alone', () => {
     const source = 'const save = useCreateCurrencyMutation(onSaved);\nif (save.error) return null;';
     expect(findOwnReadRules(file(source))).toEqual([]);
+    expect(findOwnReadRules(file(source.replace('.error', '.isError')))).toEqual([]);
   });
 
   it.each([
@@ -398,6 +502,11 @@ describe('the checks themselves', () => {
       );
     expect(findHeldWrites(hold('if (opened.finish()) select(next);'))).toEqual(['new.tsx']);
     expect(findHeldWrites(hold('if (opened.isClear()) select(next);'))).toEqual([]);
+  });
+
+  it('name a form that opens another page', () => {
+    const source = 'const leaving = useFormLeave({ isDirty, onClose });\nvoid navigate(path);';
+    expect(findOpenersOfPages(file(source))).toEqual(['new.tsx']);
   });
 
   it('name a blocker of a page', () => {

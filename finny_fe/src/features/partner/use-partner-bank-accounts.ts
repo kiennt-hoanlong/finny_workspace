@@ -8,6 +8,7 @@ import {
   deletePartnerBankAccount,
   updatePartnerBankAccount,
 } from './api';
+import { isPartnerRemoved } from './partner-error-text';
 import { bankListOptions, partnerBankAccountListOptions, partnerKeys } from './queries';
 
 /** The bank catalogue, for the bank picker of an account. */
@@ -27,7 +28,7 @@ export const usePartnerBankAccountsQuery = (partnerId: string) =>
 const useRefreshBankAccounts = () => {
   const queryClient = useQueryClient();
   return async (error: Error | null, { partnerId }: { partnerId: string }) => {
-    if (hasErrorCode(error, EApiErrorCode.PartnerRemoved)) return;
+    if (isPartnerRemoved(error)) return;
     const accounts = partnerKeys.bankAccounts(partnerId);
     const stale = hasErrorCode(error, EApiErrorCode.PartnerMerged)
       ? [accounts, partnerKeys.detail(partnerId), partnerKeys.lists()]

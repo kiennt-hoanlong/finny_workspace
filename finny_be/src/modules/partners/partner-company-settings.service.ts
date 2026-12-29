@@ -29,9 +29,9 @@ import {
   partnerAuditEntry,
   toSettingAuditValues,
 } from './partner-audit.service';
-import { isAlreadySaved } from './partner-errors';
+import { isAlreadySaved } from './partner-repeats';
 import { LIVE_PARTNER } from './partner-scope';
-import { PartnerStaleService } from './partner-stale.service';
+import { PartnerVersionsService } from './partner-versions.service';
 
 /** What a company's empty field falls back to (QT-09 b): the partner's own credit days. */
 const PARTNER_DEFAULTS_SELECT = {
@@ -82,7 +82,7 @@ export class PartnerCompanySettingsService {
     private readonly permissions: PermissionsService,
     private readonly access: PartnerAccessService,
     private readonly audit: PartnerAuditService,
-    private readonly stale: PartnerStaleService,
+    private readonly versions: PartnerVersionsService,
   ) {}
 
   /**
@@ -149,7 +149,8 @@ export class PartnerCompanySettingsService {
     const values = {
       receivableAccountCode: dto.receivableAccountCode ?? null,
       payableAccountCode: dto.payableAccountCode ?? null,
-      creditLimit: dto.creditLimit ?? null,
+      // As the database gives it back: "1000.50" is the limit saved as 1000.5.
+      creditLimit: dto.creditLimit ? new Prisma.Decimal(dto.creditLimit).toString() : null,
       receivableCreditDays: dto.receivableCreditDays ?? null,
       payableCreditDays: dto.payableCreditDays ?? null,
     };
@@ -157,13 +158,13 @@ export class PartnerCompanySettingsService {
     return this.prisma.serializable(async (tx) => {
       const partner = await tx.partner.findUnique({
         where: { id: partnerId, ...LIVE_PARTNER },
-        select: PARTNER_DEFAULTS_SELECT,
+        select: { id: true, code: true, ...PARTNER_DEFAULTS_SELECT },
       });
       if (!partner) {
-        throw (await this.stale.describeMissingPartner(tx, partnerId, context)).error;
+        return this.versions.refuseMissingPartner(tx, partnerId, context);
       }
       if (partner.status === EPartnerStatus.Merged) {
-        throw await this.stale.mergedPartnerError(tx, partnerId);
+        throw await this.versions.mergedPartnerError(tx, partnerId);
       }
       const found = await tx.company.findUnique({
         where: { id: companyId },
@@ -192,16 +193,16 @@ export class PartnerCompanySettingsService {
           canUpdate: true,
         };
       };
-      // Checked first, so that the same save sent again is not told its first copy got there.
-      if (before ? isAlreadySaved(toSavedValues(before), values) : isEmpty) {
+      const isSaved = before ? isAlreadySaved(toSavedValues(before), values) : isEmpty;
+      await this.versions.assertSettingFresh(
+        tx,
+        { partner, company, row: before },
+        { expectedUpdatedAt: dto.expectedUpdatedAt, context },
+        isSaved,
+      );
+      if (isSaved) {
         return present(before);
       }
-      await this.stale.assertSettingUnchanged(
-        tx,
-        { partnerId, companyId, row: before },
-        dto.expectedUpdatedAt,
-        context,
-      );
       const entry = (
         action: EAuditAction,
         id: string,

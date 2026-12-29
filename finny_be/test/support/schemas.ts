@@ -625,6 +625,8 @@ export const recordHistoryPageSchema = z.strictObject({
 });
 
 export const departmentSchema = z.strictObject({
+  /** Only in the answer of a save (3e). */
+  isHeadWithoutRoleReported: z.boolean().optional(),
   id: z.uuid(),
   code: z.string(),
   name: z.string(),

@@ -3,15 +3,6 @@ import { HttpStatus } from '@nestjs/common';
 import { AppException } from '../../common/exceptions/app.exception';
 
 /**
- * Whether saving `changes` over `current` would change nothing: a save sent again finds it done and
- * writes nothing twice (FIN-03 mục 6). A field left out keeps its value.
- */
-export const isAlreadySaved = <T extends object>(current: T, changes: Partial<T>): boolean =>
-  (Object.keys(changes) as (keyof T)[]).every(
-    (field) => changes[field] === undefined || changes[field] === current[field],
-  );
-
-/**
  * A merged partner is read-only: what it had now belongs to the partner kept. `merged` names both,
  * for the page of the partner merged (MSG-CHUNG-05).
  */

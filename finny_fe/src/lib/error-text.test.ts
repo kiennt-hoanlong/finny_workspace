@@ -68,16 +68,6 @@ describe('getErrorTextKey', () => {
       'error.auditLogWriteFailed',
     ],
     [
-      'a record someone saved after the page read it',
-      apiError(409, EApiErrorCode.ChangedSinceRead),
-      'error.changedSinceRead',
-    ],
-    [
-      'a record the user saved in another tab after the page read it',
-      apiError(409, EApiErrorCode.ChangedSinceReadByYou),
-      'error.changedSinceRead',
-    ],
-    [
       'the same change, made by someone else first (MSG-CHUNG-04)',
       apiError(409, EApiErrorCode.DoneBySomeoneElse),
       'error.doneBySomeoneElse',

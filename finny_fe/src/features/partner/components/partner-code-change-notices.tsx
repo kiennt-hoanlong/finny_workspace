@@ -33,20 +33,16 @@ const PartnerCodeChangeCommandError = ({
   companyName,
 }: Pick<IPartnerCodeChangeNoticesProps, 'error' | 'companyName'>) => {
   const { t } = useTranslation('partner');
+  const { t: tCommon } = useTranslation('common');
+  const errorText = getCodeChangeCommandErrorText(error, companyName, t, tCommon);
 
   // Someone else decided the request first: it was read again and shows as it stands.
   if (hasErrorCode(error, EApiErrorCode.PartnerCodeChangeDecided)) {
-    return (
-      <Callout
-        ref={showOnScreen}
-        title={getCodeChangeCommandErrorText(error, companyName, t)}
-        tone="warning"
-      />
-    );
+    return <Callout ref={showOnScreen} title={errorText} tone="warning" />;
   }
   return (
     <Callout ref={showOnScreen} title={t('codeChange.notice.failed')} tone="destructive">
-      {getCodeChangeCommandErrorText(error, companyName, t)}
+      {errorText}
     </Callout>
   );
 };

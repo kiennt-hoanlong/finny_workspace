@@ -2,6 +2,7 @@ import { useState } from 'react';
 
 import { useTranslation } from 'react-i18next';
 
+import { useOpenDialog } from '@/lib';
 import { Callout, Tabs, TabsContent, TabsList, TabsTrigger } from '@mindra-ui';
 
 import { ConfirmDialog } from './confirm-dialog';
@@ -46,13 +47,16 @@ interface INotice {
 export const EmployeeDetail = ({ employee, onDeleted, initialNotice }: IEmployeeDetailProps) => {
   const { t } = useTranslation('employee');
   const refusal = useRefusalText();
-  const [dialog, setDialog] = useState<TEmployeeDialog | null>(null);
+  const { dialog, open, close, finish, isClear } = useOpenDialog<TEmployeeDialog>();
   const [notice, setNotice] = useState<INotice | null>(
     initialNotice ? { text: initialNotice, headOf: [] } : null,
   );
   const [tab, setTab] = useState(GENERAL_TAB);
   const revealed = useRevealedNumbers(employee.id);
-  const deletion = useEmployeeDelete(employee.id, () => onDeleted(employee.code));
+  const deletion = useEmployeeDelete(employee.id, () => onDeleted(employee.code), isClear);
+  const deleteRefusal = refusal(deletion.error);
+  // The question shows a refusal of its own answer; without one, the page does.
+  const isRefusedAtOnce = deletion.question === null && deletion.blocked.length === 0;
 
   return (
     <>
@@ -67,7 +71,8 @@ export const EmployeeDetail = ({ employee, onDeleted, initialNotice }: IEmployee
           onDelete={deletion.start}
           onOpen={(next) => {
             setNotice(null);
-            setDialog(next);
+            deletion.forget();
+            open(next);
           }}
         />
       </header>
@@ -79,6 +84,9 @@ export const EmployeeDetail = ({ employee, onDeleted, initialNotice }: IEmployee
             ))}
           </ul>
         </Callout>
+      ) : null}
+      {deleteRefusal && isRefusedAtOnce ? (
+        <Callout title={deleteRefusal} tone="destructive" />
       ) : null}
       {notice ? (
         <Callout title={notice.text} tone="success">
@@ -111,16 +119,17 @@ export const EmployeeDetail = ({ employee, onDeleted, initialNotice }: IEmployee
       <EmployeeDialogs
         dialog={dialog}
         employee={employee}
-        onClose={() => setDialog(null)}
+        onClose={close}
         onDone={(text, headOf = []) => {
-          setDialog(null);
+          // Saved once its dialog was left, it is told all the same, and closes no other.
+          finish();
           setNotice({ text, headOf });
         }}
       />
       <ConfirmDialog
         isDestructive
         confirmLabel={t('action.delete')}
-        error={refusal(deletion.error)}
+        error={deleteRefusal}
         isOpen={deletion.question !== null}
         isPending={deletion.isPending}
         message={deletion.question ?? ''}

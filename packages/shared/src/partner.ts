@@ -422,8 +422,9 @@ export interface IUpdatePartnerInput extends Partial<
   status?: TPartnerEditableStatus;
   /**
    * The `updatedAt` of the partner the page read. Saved since, nothing is saved ("Hai người sửa
-   * cùng lúc"): `409 CHANGED_SINCE_READ`, or `CHANGED_SINCE_READ_BY_YOU` when the caller did it,
-   * unless the partner holds what is asked already. Left out, nothing is checked.
+   * cùng lúc"): `409 RECORD_CHANGED`, or `RECORD_CHANGED_BY_YOU` when the caller did it; the
+   * caller's own save sent again is answered as saved. A `status` alone, moved already by someone
+   * else: `409 DONE_BY_SOMEONE_ELSE`. Left out, nothing is checked.
    */
   expectedUpdatedAt?: string;
 }

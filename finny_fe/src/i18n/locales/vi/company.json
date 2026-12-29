@@ -94,6 +94,7 @@
     "evidence": "Tệp căn cứ",
     "evidenceDrop": "Kéo tệp vào đây hoặc bấm Chọn tệp",
     "save": "Lưu",
+    "saving": "Đang lưu…",
     "cancel": "Hủy",
     "error": {
       "required": "Chưa nhập {{field}}. Hãy nhập {{field}}",
