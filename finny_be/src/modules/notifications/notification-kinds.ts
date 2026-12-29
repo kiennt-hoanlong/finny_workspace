@@ -68,6 +68,8 @@ export const ENotificationKind = {
   PayrollAccountChanged: 'PAYROLL_ACCOUNT_CHANGED',
   ResignationRecorded: 'RESIGNATION_RECORDED',
   ResignationControl: 'CONTROL_RESIGNATION',
+  /** A resignation recorded while an advance is not settled (FIN-01 QT-23.3 c). */
+  LeaverAdvance: 'LEAVER_ADVANCE',
   /** A resignation date taken back as a mistake (FIN-01 QT-23.4a d). */
   ResignationMistaken: 'RESIGNATION_MISTAKEN',
   PayrollAccountDuplicateControl: 'CONTROL_PAYROLL_ACCOUNT_DUPLICATE',
@@ -446,6 +448,14 @@ export interface IResignationControlNotice extends IControlNotice {
   lastDay: string;
 }
 
+/** QT-23.3 c, Bảng 3.3c: told to the accountants. The amount is never in it. */
+export interface ILeaverAdvanceNotice {
+  employeeCode: string;
+  employeeName: string;
+  /** `YYYY-MM-DD`. */
+  lastDay: string;
+}
+
 /** QT-23.4a d, Bảng 3.3c: told to the administrators. */
 export interface IResignationMistakenNotice {
   employeeName: string;
@@ -667,6 +677,7 @@ export interface INotificationPayloads {
   [ENotificationKind.PayrollAccountChanged]: IPayrollAccountChangedNotice;
   [ENotificationKind.ResignationRecorded]: IResignationRecordedNotice;
   [ENotificationKind.ResignationControl]: IResignationControlNotice;
+  [ENotificationKind.LeaverAdvance]: ILeaverAdvanceNotice;
   [ENotificationKind.ResignationMistaken]: IResignationMistakenNotice;
   [ENotificationKind.PayrollAccountDuplicateControl]: IPayrollAccountDuplicateNotice;
   [ENotificationKind.CompanyLostLastHolderControl]: ICompanyLostLastHolderNotice;

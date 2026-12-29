@@ -128,6 +128,7 @@ export class EmployeeLifecycleService {
       const noticeIds = [
         ...(await this.recordResignationMail(tx, record, dto.date, false)),
         ...(await this.recordResignationControl(tx, user, record, dto.date)),
+        ...(impact.hasAdvance ? await this.recordAdvanceNotice(tx, record, dto.date) : []),
       ];
       await this.auditLog.record(
         tx,
@@ -444,6 +445,23 @@ export class EmployeeLifecycleService {
         },
       }),
     ];
+  }
+
+  /** QT-23.3 c, Bảng 3.3c: the accountants recover the advance before the last pay. No amount. */
+  private async recordAdvanceNotice(
+    tx: Prisma.TransactionClient,
+    record: TRecord,
+    lastDay: string,
+  ): Promise<string[]> {
+    const recipients = await this.controlRecipients.findAccountants(
+      tx,
+      record.companyId,
+      record.userId,
+    );
+    return this.notifications.recordForAll(tx, recipients, {
+      kind: ENotificationKind.LeaverAdvance,
+      payload: { employeeCode: record.code, employeeName: record.fullName, lastDay },
+    });
   }
 
   /**

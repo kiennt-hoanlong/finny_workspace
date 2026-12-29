@@ -444,6 +444,7 @@ describe('employee pages (FIN-01 UC 4.8)', () => {
 
   describe('the questions before a resignation is saved (US-09 H140 to H142)', () => {
     const REMINDERS = [
+      'Nhân viên còn khoản tạm ứng chưa trả lại pháp nhân. Nếu vẫn ghi nhận, hệ thống sẽ báo kế toán',
       'Người này đang là trưởng phòng Bộ phận Phát triển. Hãy chọn trưởng phòng mới',
       'Mindra sẽ không còn quản trị viên đang hoạt động. Hãy báo Tổng giám đốc',
       'Mindra sẽ không còn Tổng giám đốc đang hoạt động. Hãy báo quản trị viên',
@@ -459,6 +460,7 @@ describe('employee pages (FIN-01 UC 4.8)', () => {
         {
           code: EApiErrorCode.ResignationReminders,
           details: [
+            { code: EResignationReminder.AdvanceOutstanding, mentions: [] },
             { code: EResignationReminder.DepartmentHead, mentions: ['Bộ phận Phát triển'] },
             { code: EResignationReminder.LastAdministrator, mentions: ['Mindra'] },
             { code: EResignationReminder.LastCeo, mentions: ['Mindra'] },
@@ -646,6 +648,31 @@ describe('employee pages (FIN-01 UC 4.8)', () => {
         expect(sent).toEqual([undefined, undefined, [EApiErrorCode.ResignationMistaken]]);
       },
     );
+
+    it.each([
+      [true, 1],
+      [false, 0],
+    ])('says the account is locked only when it is: %s (H148)', async (isLocked, lines) => {
+      renderApp(RECORD, {
+        handlers: [
+          http.get('*/api/backend/employees/:id', () =>
+            HttpResponse.json({
+              ...employeeDetailFixture,
+              user: { id: 'u-qc', email: 'qc@mindra.vn', phone: null, isLocked },
+              status: EEmployeeStatus.Resigned,
+              resignationDate: '2026-12-22',
+              actions: { ...employeeDetailFixture.actions, canRehire: true },
+            }),
+          ),
+        ],
+      });
+      await press('Làm việc lại');
+      await screen.findByLabelText('Ngày làm việc lại');
+
+      expect(screen.queryAllByText(/^Tài khoản đăng nhập qc@mindra.vn đang khóa/)).toHaveLength(
+        lines,
+      );
+    });
 
     it.each([
       ['Sửa ngày nghỉ ghi nhầm', 'Sửa ngày nghỉ ghi nhầm', true],

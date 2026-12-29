@@ -250,6 +250,8 @@ export type EEmployeeWarning = (typeof EEmployeeWarning)[keyof typeof EEmployeeW
 
 /** What HR is reminded of before a resignation is saved (step 2), in the order shown. */
 export const EResignationReminder = {
+  /** The person still owes an advance (QT-23.3). The amount is never told. No `mentions`. */
+  AdvanceOutstanding: 'ADVANCE_OUTSTANDING',
   /** `mentions`: the names of the departments the person heads. */
   DepartmentHead: 'DEPARTMENT_HEAD',
   /** The person is the last active administrator of the company (QT-43.2c). `mentions`: its name. */

@@ -304,6 +304,7 @@ describe('checkResignation (N1a, N1c, step 3, 5k)', () => {
   };
   const reminders = listResignationReminders({
     companyName: 'Mindra',
+    hasAdvance: true,
     headedDepartments: ['Bộ phận QC'],
     isLastAdministrator: true,
     isLastCeo: true,
@@ -397,6 +398,7 @@ describe('checkResignation (N1a, N1c, step 3, 5k)', () => {
 
   it('lists every reminder of step 2 at once, in its order (H141)', () => {
     expect(reminders).toEqual([
+      { code: EResignationReminder.AdvanceOutstanding, mentions: [] },
       { code: EResignationReminder.DepartmentHead, mentions: ['Bộ phận QC'] },
       { code: EResignationReminder.LastAdministrator, mentions: ['Mindra'] },
       { code: EResignationReminder.LastCeo, mentions: ['Mindra'] },
@@ -404,6 +406,7 @@ describe('checkResignation (N1a, N1c, step 3, 5k)', () => {
     expect(
       listResignationReminders({
         companyName: 'Mindra',
+        hasAdvance: false,
         headedDepartments: [],
         isLastAdministrator: false,
         isLastCeo: false,
