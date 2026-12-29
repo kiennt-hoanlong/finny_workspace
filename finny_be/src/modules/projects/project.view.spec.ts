@@ -29,7 +29,7 @@ const projectRow = (overrides: Partial<TProjectRow> = {}): TProjectRow => ({
     status: UserStatus.ACTIVE,
     employees: [{ companyId: 'mdr' }],
   },
-  _count: { journalEntryLines: 0 },
+  _count: { journalEntryLines: 0, misaVersionLines: 0 },
   ...overrides,
 });
 
@@ -68,8 +68,11 @@ describe('project view', () => {
     expect(toProjectView(projectRow({ customerPartner: merged })).customer).toEqual(kept);
   });
 
-  it('marks a project on a journal line as used', () => {
-    expect(toProjectView(projectRow({ _count: { journalEntryLines: 2 } })).isUsed).toBe(true);
+  it('marks a project on a journal line as used, in either version of the books', () => {
+    const isUsed = (journalEntryLines: number, misaVersionLines: number): boolean =>
+      toProjectView(projectRow({ _count: { journalEntryLines, misaVersionLines } })).isUsed;
+
+    expect([isUsed(2, 0), isUsed(0, 1), isUsed(0, 0)]).toEqual([true, true, false]);
   });
 
   it('H17 marks a manager locked, or no longer working at the company, as resigned', () => {
@@ -120,7 +123,7 @@ describe('project view', () => {
       costTypeId: 'dv',
       updatedAt: UPDATED_AT,
       costType: costTypeRow({ status: EExpenseItemStatus.Inactive }),
-      _count: { journalEntryLines: 1 },
+      _count: { journalEntryLines: 1, misaVersionLines: 0 },
     };
     expect(toSubItemView(row)).toEqual({
       id: 's1',

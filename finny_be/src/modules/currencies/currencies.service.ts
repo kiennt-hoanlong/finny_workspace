@@ -36,6 +36,7 @@ const IS_USED = {
     { misaMappingRules: { some: {} } },
     { accountBalances: { some: {} } },
     { accountPartyBalances: { some: {} } },
+    { misaVersionEntries: { some: {} } },
     { journalEntries: { some: {} } },
   ],
 } satisfies Prisma.CurrencyWhereInput;

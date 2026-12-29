@@ -28,6 +28,7 @@ export const EXPENSE_ITEM_SELECT = {
   _count: {
     select: {
       journalEntryLines: true,
+      misaVersionLines: true,
       sampleEntries: true,
       misaMappingRules: true,
       postingSuggestionStats: true,
@@ -38,7 +39,7 @@ export const EXPENSE_ITEM_SELECT = {
 
 export type TExpenseItemRow = Prisma.ExpenseItemGetPayload<{ select: typeof EXPENSE_ITEM_SELECT }>;
 
-/** QT-02 a: a journal line or another catalogue points to it. */
+/** QT-02 a: a journal line, in either version of the books, or another catalogue points to it. */
 const isUsedRow = ({ _count }: TExpenseItemRow): boolean =>
   Object.values(_count).some((count) => count > 0);
 

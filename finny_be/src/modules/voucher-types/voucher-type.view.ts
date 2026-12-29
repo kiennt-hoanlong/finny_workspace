@@ -44,6 +44,7 @@ export const VOUCHER_TYPE_SELECT = {
   _count: {
     select: {
       journalEntries: true,
+      misaVersionEntries: true,
       sampleEntries: true,
       defaultAccounts: true,
       numberingRules: true,
@@ -58,13 +59,12 @@ const MODULES: ReadonlySet<string> = new Set(Object.values(EAuditModule));
 
 const isAuditModule = (value: string): value is EAuditModule => MODULES.has(value);
 
+/** An entry has the type, in either version of the books. */
+const hasDocuments = ({ _count: count }: TVoucherTypeRow): boolean =>
+  count.journalEntries + count.misaVersionEntries > 0;
+
 export const isVoucherTypeUsed = ({ _count: count }: TVoucherTypeRow): boolean =>
-  count.journalEntries +
-    count.sampleEntries +
-    count.defaultAccounts +
-    count.numberingRules +
-    count.documentNumberSequences >
-  0;
+  Object.values(count).some((rows) => rows > 0);
 
 export const toStoredFacts = (row: TVoucherTypeRow): IStoredVoucherTypeFacts => ({
   code: row.code,
@@ -73,7 +73,7 @@ export const toStoredFacts = (row: TVoucherTypeRow): IStoredVoucherTypeFacts => 
   isCustomForm: row.isCustomForm,
   isSystem: row.isSystem,
   isUsed: isVoucherTypeUsed(row),
-  hasDocuments: row._count.journalEntries > 0,
+  hasDocuments: hasDocuments(row),
 });
 
 export const toVoucherTypeView = (row: TVoucherTypeRow): IVoucherType => ({
@@ -94,7 +94,7 @@ export const toVoucherTypeView = (row: TVoucherTypeRow): IVoucherType => ({
   status: row.status,
   attachmentRequired: row.attachmentRules[0]?.attachmentRequired ?? false,
   isUsed: isVoucherTypeUsed(row),
-  hasDocuments: row._count.journalEntries > 0,
+  hasDocuments: hasDocuments(row),
 });
 
 export const toAttachmentRuleView = (row: TAttachmentRuleRow): IVoucherAttachmentRule => ({
