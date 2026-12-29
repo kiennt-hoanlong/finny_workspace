@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef } from 'react';
 
-import { EApiErrorCode, EReconciliationRunStatus } from '@finny/shared';
+import { EApiErrorCode, EReconciliationRunStatus, ERunDiscrepancyList } from '@finny/shared';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { journalEntryKeys } from '@/features/journal';
@@ -13,11 +13,13 @@ import {
   reconciliationRunListOptions,
   reconciliationRunOptions,
 } from './queries';
+import { isOutdatedLine } from './resolve-errors';
 
 import type {
   IOpenDiscrepancyListQuery,
   IReconciliationRunDetail,
   IReconciliationRunListQuery,
+  IResolvedDiscrepancies,
 } from '@finny/shared';
 
 import type { IReconciliationRunQuery, IReconciliationRunWatch } from './types';
@@ -72,21 +74,47 @@ export const useReconciliationRunQuery = (
 };
 
 /**
- * "Đánh dấu đã xử lý": answers how many lines it closed. A line someone else closed first, or that
- * is not there, is a refusal after which the lists are read again as well.
+ * Bước 6: the newest run that still has open lines, whatever the filters, with the periods of those
+ * lines. `undefined` while it is not read yet, and when no run has one.
  */
-export const useResolveDiscrepancyMutation = () => {
+export const useNewestOpenRun = (): IReconciliationRunDetail | undefined => {
+  const { data } = useReconciliationRunsQuery({ openOnly: true, page: 1 });
+  const newest = data?.items.find(({ openDiscrepancyCount }) => openDiscrepancyCount > 0);
+  // The key the detail of the run on screen reads with: for that run, one request serves both.
+  const detail = useReconciliationRunQuery(
+    newest ? { id: newest.id, list: ERunDiscrepancyList.Found, page: 1 } : null,
+  );
+  return newest && detail.data;
+};
+
+interface IResolveDiscrepancyOptions {
+  /** The line is closed and the lists are read again. */
+  onDone: (result: IResolvedDiscrepancies) => void;
+  /** Refused, since the line is no longer there to close (`isOutdatedLine`). */
+  onOutdated: () => void;
+}
+
+/**
+ * "Đánh dấu đã xử lý": answers how many lines it closed. A line someone else closed first, or that
+ * is not there, is a refusal after which the lists are read again as well. What to say is given
+ * here, not to `mutate`: read again, the lists take the form away, and with it the callbacks of
+ * `mutate`.
+ */
+export const useResolveDiscrepancyMutation = ({
+  onDone,
+  onOutdated,
+}: IResolveDiscrepancyOptions) => {
   const refresh = useReconciliationRefresh();
   return useMutation({
     mutationFn: resolveDiscrepancy,
-    onSuccess: refresh,
+    onSuccess: async (result) => {
+      await refresh();
+      onDone(result);
+    },
     onError: (error) => {
-      const isOutdated = hasErrorCode(
-        error,
-        EApiErrorCode.DiscrepancyAlreadyResolved,
-        EApiErrorCode.DiscrepancyNotFound,
-      );
-      if (isOutdated) void refresh();
+      if (!isOutdatedLine(error)) return;
+      onOutdated();
+      void refresh();
     },
   });
 };

@@ -44,8 +44,12 @@
       "status": "Status",
       "discrepancyCount": "Discrepancy lines"
     },
+    "openNotice": {
+      "title": "The run of {{day}} has {{count}} discrepancy line(s)",
+      "notified": "Those who may confirm discrepancies were told on Lark and the General Director got a control notice.",
+      "period": "Period {{period}} and later ones cannot be locked while lines still differ"
+    },
     "empty": "No reconciliation run yet",
-    "emptyFiltered": "No reconciliation run matches the filters",
     "failedNote": "Failed run: the administrator is told that the background job broke, the chief accountant gets a Lark message in the to-do group; the system runs again the next night."
   },
   "lines": {
@@ -100,8 +104,7 @@
     "recalculate": "Recalculate balances from the books",
     "hint": "Cause found and fixed with an entry: press Mark as resolved. Entries are right but the stored balance is wrong: press Recalculate balances from the books",
     "viewOnly": "You can only view",
-    "marked": "Marked {{count}} discrepancy line(s) as resolved",
-    "outdated": "This discrepancy line has just been resolved. The lists were loaded again",
+    "marked": "Marked {{count}} differing line(s) as resolved",
     "failed": "The discrepancy line was not marked",
     "filesHint": "Evidence files, at most {{count}} files, {{size}} MB each",
     "fileLimit": "A line takes at most {{count}} files. Remove one with Remove file, then choose again"
@@ -119,27 +122,22 @@
   },
   "dialog": {
     "title": "Recalculate balances from the books",
-    "description": "The stored balances of {{company}} in every period, locked ones included, will be recalculated from the entry lines. No entry is changed.",
+    "description": "The stored balances of {{company}} in every period, locked ones included, will be recalculated from the entry lines. No entry is changed",
     "cancel": "No",
     "confirm": "Recalculate"
   },
   "callout": {
-    "found": {
-      "title": "The run of {{day}} has {{count}} discrepancy line(s)",
-      "notified": "Those who may confirm discrepancies were told on Lark and the General Director got a control notice.",
-      "periods": "Period {{periods}} cannot be locked while lines still differ."
-    },
     "recalculated": {
       "title": "Balances of {{company}} were recalculated from the books, 0 lines differ",
       "body": "The recalculation run of {{time}} closed {{count}} discrepancy line(s) with the note \"Recalculated from the books\". The cause is on the run."
     },
     "remaining": {
       "title": "Recalculated, but {{count}} line(s) still differ",
-      "body": "The difference does not come from the stored balances. Send the run id to the development team."
+      "body": "The difference does not come from the stored balances. Send the time of the run to the development team"
     },
     "failed": {
       "title": "Balances could not be recalculated",
-      "body": "Balances could not be recalculated, the stored balances are unchanged. Try again in a few minutes."
+      "body": "Recalculating the balances failed, nothing was changed. Try again"
     },
     "running": {
       "title": "Recalculating the balances of {{company}} from the books",
@@ -148,10 +146,8 @@
     "alreadyRunning": "The balances of {{company}} are being recalculated from the books. Wait for the running run to finish",
     "blocked": {
       "title": "Balances were not recalculated",
-      "ENTRY_CHECKSUM": "The books of {{company}} have a checksum mismatch in period {{period}}. Handle the incident in Administration › Data correction incidents before recalculating balances.",
-      "PERIOD_CHECKSUM": "The books of {{company}} have a checksum mismatch in period {{period}}. Handle the incident in Administration › Data correction incidents before recalculating balances.",
-      "NUMBER_GAP": "The books of {{company}} have a gap in entry numbers in period {{period}}. Handle the incident in Administration › Data correction incidents before recalculating balances.",
-      "other": "The books of {{company}} have an unresolved data correction incident. Handle the incident in Administration › Data correction incidents before recalculating balances."
+      "inPeriod": "The books of {{company}} have a data correction incident in period {{period}}. Handle the incident in Administration › Data correction incidents before recalculating balances",
+      "body": "The books of {{company}} have a data correction incident. Handle the incident in Administration › Data correction incidents before recalculating balances"
     }
   }
 }

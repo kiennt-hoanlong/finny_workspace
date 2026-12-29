@@ -34,14 +34,24 @@ const RECALCULATE_URL = '*/balance-reconciliation/recalculate';
 interface IProbeProps {
   runId?: string;
   refetchInterval?: number;
+  onDone?: (closedCount: number) => void;
+  onOutdated?: () => void;
 }
 
-const ReconciliationProbe = ({ runId, refetchInterval }: IProbeProps) => {
+const ReconciliationProbe = ({
+  runId,
+  refetchInterval,
+  onDone = vi.fn(),
+  onOutdated = vi.fn(),
+}: IProbeProps) => {
   const runs = useReconciliationRunsQuery({});
   const open = useOpenDiscrepanciesQuery();
   const overview = useAccountingOverviewQuery();
   const run = useReconciliationRunQuery(runId ? { id: runId } : null, { refetchInterval });
-  const resolve = useResolveDiscrepancyMutation();
+  const resolve = useResolveDiscrepancyMutation({
+    onDone: ({ closedCount }) => onDone(closedCount),
+    onOutdated,
+  });
   const recalculate = useRecalculateBalancesMutation();
   const onResolve = () =>
     resolve.mutate({
@@ -103,16 +113,43 @@ describe('balance reconciliation hooks', () => {
     expect(runReads).toBe(0);
   });
 
-  it('reads the runs, the open lines and the overview again once a line is marked', async () => {
+  it('reads the runs, the open lines and the overview again once a line is marked, then tells it is done', async () => {
     const reads = countReads();
-    renderWithProviders(<ReconciliationProbe />);
+    const readsWhenDone: object[] = [];
+    const onDone = vi.fn(() => {
+      readsWhenDone.push({ ...reads });
+    });
+    renderWithProviders(<ReconciliationProbe onDone={onDone} />);
     expect(await screen.findByText('open 1')).toBeInTheDocument();
 
     press('resolve');
 
     await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent(/^success/));
     expect(reads).toEqual({ runs: 2, open: 2, overview: 2 });
+    expect(onDone).toHaveBeenCalledExactlyOnceWith(1);
+    expect(readsWhenDone).toEqual([reads]);
   });
+
+  it.each([
+    [reconciliationRefusalFixtures.discrepancyAlreadyResolved, 1],
+    [reconciliationRefusalFixtures.discrepancyNotFound, 1],
+    [reconciliationRefusalFixtures.discrepancyAttachmentLimit, 0],
+  ])(
+    'tells that the line was closed first only when it was (%#)',
+    async ({ status, body }, told) => {
+      server.use(http.post(RESOLVE_URL, () => HttpResponse.json(body, { status })));
+      const onDone = vi.fn();
+      const onOutdated = vi.fn();
+      renderWithProviders(<ReconciliationProbe onDone={onDone} onOutdated={onOutdated} />);
+      expect(await screen.findByText('open 1')).toBeInTheDocument();
+
+      press('resolve');
+
+      await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent(/^error/));
+      expect(onOutdated).toHaveBeenCalledTimes(told);
+      expect(onDone).not.toHaveBeenCalled();
+    },
+  );
 
   it('reads them again once a recalculation starts, so that its run shows', async () => {
     const reads = countReads();
