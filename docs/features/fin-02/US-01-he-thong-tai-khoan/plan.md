@@ -44,3 +44,12 @@
 ## TASK-1247, phần 2 (24/12/2026)
 
 Phần còn lại của issue #48 theo đặc tả 4ff10ef. Kế hoạch chung ở [plan của US-03](../US-03-loai-tien-va-nguon-tien/plan.md), mục "TASK-1247, phần 2": việc 31 (nhập lại mật khẩu khi đổi mức kiểm soát lập tay; case H28, H29, E18 đến E21, R28 đến R31), việc 35 (câu trùng số hiệu; R27), việc 39 (ô Trạng thái có Tất cả và chuyển theo trạng thái mới; H24, H25, H26, E15, E16, E17, R26), việc 41 (hộp hỏi ngừng dùng, xóa và nhãn lịch sử; H21, H22, H23), việc 45, 46 (chữ pháp nhân; H27, E16, R25), việc 47 (mất kết nối ở component chung; R32 đến R36). H20 chuyển BYPASS, thay bằng H27.
+
+## TASK-1342 (29/12/2026)
+
+Câu báo khi ngừng dùng tài khoản đang gắn danh mục khác (4.2 ngoại lệ 1c), theo BA-Q-094 và đính chính ở issue #62, case H87 đến H89, E76, R97:
+
+- Backend đọc hạng mục chi phí, nghiệp vụ mẫu, nguồn tiền cùng lúc và trả một mã `ACCOUNT_USED_BY_CATALOGUES`, `details` là từng loại kèm số lượng và các mục người xem được thấy. Bỏ ba mã `ACCOUNT_USED_BY_EXPENSE_ITEM`, `ACCOUNT_USED_BY_SAMPLE_ENTRY`, `ACCOUNT_USED_BY_CASH_SOURCE`.
+- Một mục thì câu nêu loại và mã; từ hai mục thì đếm theo loại và có danh sách bên dưới. Chỉ có nguồn tiền thì câu kết thúc "Hãy ngừng dùng các nguồn tiền đó trước".
+- Tài khoản ngầm định vẫn chặn như cũ, hỏi sau ba loại trên; nguồn tiền đang chờ xác nhận hỏi sau cùng.
+- Không làm ở đây: BA-Q-086, 096 đã có sẵn; vị trí nút "Rút đề nghị" ở dòng kỳ (BA-Q-098) chờ chốt giữa đặc tả và Figma.

@@ -590,9 +590,12 @@ describe('FIN-02 UC 4.11: sample entries (e2e)', () => {
 
     const refused = await stop();
     expect([codeOf(refused), mentionsOf(refused)]).toEqual([
-      EApiErrorCode.AccountUsedBySampleEntry,
-      ['331', 'NV260'],
+      EApiErrorCode.AccountUsedByCatalogues,
+      ['331'],
     ]);
+    expect(refused.body).toMatchObject({
+      details: [{ code: 'SAMPLE_ENTRY', count: 1, entries: [{ code: 'NV260' }] }],
+    });
     await act(ktt, entry.id, 'deactivate');
     expect((await app.api.delete(`/accounts/${accounts.a331}`, { ...ktt, ip: IP })).status).toBe(
       409,

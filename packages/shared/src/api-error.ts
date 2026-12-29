@@ -616,8 +616,11 @@ export const EApiErrorCode = {
   FiscalYearChanged: 'FISCAL_YEAR_CHANGED',
   /** Someone else deleted the year after the form read it. `mentions`: as `FiscalYearChanged`. */
   FiscalYearRemoved: 'FISCAL_YEAR_REMOVED',
-  /** UC 4.2 nhánh 1c: a cash source still uses the account (mentions: code, then the sources). */
-  AccountUsedByCashSource: 'ACCOUNT_USED_BY_CASH_SOURCE',
+  /**
+   * UC 4.2 nhánh 1c: entries in use of other catalogues use the account. `mentions`: its code.
+   * `details`: an `IAccountCatalogueUse` for each kind there is, in the order the sentence names them.
+   */
+  AccountUsedByCatalogues: 'ACCOUNT_USED_BY_CATALOGUES',
   /** FIN-02 UC 4.13 2a (MSG-CHUNG-24). `mentions`: the code. */
   CurrencyCodeTaken: 'CURRENCY_CODE_TAKEN',
   /** 2b: only VND is the base currency (QT-52 b). */
@@ -640,8 +643,6 @@ export const EApiErrorCode = {
   CurrencyDecimalsLocked: 'CURRENCY_DECIMALS_LOCKED',
   /** FIN-01 mục 6 dòng 12: someone changed the status first. */
   CurrencyStatusChanged: 'CURRENCY_STATUS_CHANGED',
-  /** UC 4.2 nhánh 1c: an active expense item suggests the account (mentions: code, then items). */
-  AccountUsedByExpenseItem: 'ACCOUNT_USED_BY_EXPENSE_ITEM',
   // FIN-02 expense items (UC 4.8, 4.9). `mentions` are named on each code.
   /** 5b (mentions: the code). */
   ExpenseItemCodeTaken: 'EXPENSE_ITEM_CODE_TAKEN',
@@ -1039,11 +1040,6 @@ export const EApiErrorCode = {
   DefaultAccountVoucherTypeNotActive: 'DEFAULT_ACCOUNT_VOUCHER_TYPE_NOT_ACTIVE',
   /** FIN-01 mục 6 dòng 12: someone else stopped it, or used it again, first. */
   DefaultAccountStatusChanged: 'DEFAULT_ACCOUNT_STATUS_CHANGED',
-  /**
-   * UC 4.2 nhánh 1c: an active sample entry uses the account. `mentions`: the account code, then
-   * the entry codes.
-   */
-  AccountUsedBySampleEntry: 'ACCOUNT_USED_BY_SAMPLE_ENTRY',
   /**
    * UC 4.2 nhánh 1c: an active default account row uses the account. `mentions`: the account code,
    * then each row as "voucher type name|line role" the viewer may see, or how many there are.

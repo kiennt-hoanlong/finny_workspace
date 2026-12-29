@@ -200,18 +200,38 @@
     "ACCOUNT_REMOVED_NO_ROLE": "Tài khoản {{code}} đã được {{name}} xóa lúc {{time}}. Hãy tải lại trang",
     "ACCOUNT_IN_USE": "Tài khoản đã được dùng nên không xóa được. Hãy ngừng dùng tài khoản này",
     "ACCOUNT_EXPORT_EMPTY": "Không có tài khoản nào để xuất. Hãy đổi bộ lọc",
-    "ACCOUNT_USED_BY_CASH_SOURCE": "Tài khoản {{code}} đang được dùng ở nguồn tiền {{sources}}. Hãy đổi tài khoản hoặc ngừng dùng các mục đó trước",
-    "ACCOUNT_USED_BY_CASH_SOURCE_COUNT": "Tài khoản {{code}} đang được dùng ở {{count}} nguồn tiền. Hãy đổi tài khoản hoặc ngừng dùng các mục đó trước",
     "ACCOUNT_PARENT_USED_BY_CASH_SOURCE": "Tài khoản {{code}} đang được dùng ở nguồn tiền {{sources}} nên chưa mở tài khoản con được. Hãy xóa nguồn tiền chưa có bút toán, rút đề nghị đang chờ, hoặc ngừng dùng nguồn tiền đã có bút toán trước",
     "ACCOUNT_PARENT_USED_BY_CASH_SOURCE_COUNT": "Tài khoản {{code}} đang được dùng ở {{count}} nguồn tiền nên chưa mở tài khoản con được. Hãy xóa, rút đề nghị hoặc ngừng dùng các nguồn tiền đó trước",
-    "ACCOUNT_USED_BY_EXPENSE_ITEM": "Tài khoản {{code}} đang được dùng ở hạng mục chi phí {{sources}}. Hãy đổi tài khoản hoặc ngừng dùng các mục đó trước",
     "ACCOUNT_USED_BY_PENDING_CASH_SOURCE": "Tài khoản {{code}} đang gắn với nguồn tiền {{sources}} đang chờ Tổng giám đốc xác nhận. Hãy chờ Tổng giám đốc quyết định hoặc nhờ người đề nghị rút đề nghị",
     "ACCOUNT_USED_BY_PENDING_CASH_SOURCE_COUNT": "Tài khoản {{code}} đang gắn với {{count}} nguồn tiền đang chờ Tổng giám đốc xác nhận. Hãy chờ Tổng giám đốc quyết định hoặc nhờ người đề nghị rút đề nghị",
     "ACCOUNT_UNLOCK_REGULATION_REQUIRED": "Chưa chọn quy chế làm căn cứ bỏ khóa ghi sổ. Hãy chọn quy chế hạch toán kế toán",
     "ACCOUNT_UNLOCK_REGULATION_INVALID": "Quy chế này không làm căn cứ được cho tài khoản. Hãy chọn quy chế của pháp nhân sở hữu tài khoản, của Hoàn Long với tài khoản dùng chung",
-    "ACCOUNT_USED_BY_SAMPLE_ENTRY": "Tài khoản {{code}} đang được dùng ở nghiệp vụ mẫu {{sources}}. Hãy đổi tài khoản hoặc ngừng dùng các mục đó trước",
     "ACCOUNT_USED_BY_DEFAULT_ACCOUNT": "Tài khoản {{code}} đang được dùng ở tài khoản ngầm định {{sources}}. Hãy đổi tài khoản hoặc ngừng dùng các mục đó trước",
     "ACCOUNT_USED_BY_DEFAULT_ACCOUNT_COUNT": "Tài khoản {{code}} đang được dùng ở {{count}} tài khoản ngầm định. Hãy đổi tài khoản hoặc ngừng dùng các mục đó trước"
+  },
+  "catalogueUse": {
+    "any": "Tài khoản {{code}} đang được dùng ở {{places}}. Hãy đổi tài khoản hoặc ngừng dùng các mục đó trước",
+    "cashSourcesOnly": "Tài khoản {{code}} đang được dùng ở {{places}}. Hãy ngừng dùng các nguồn tiền đó trước",
+    "named": {
+      "EXPENSE_ITEM": "hạng mục chi phí {{code}}",
+      "SAMPLE_ENTRY": "nghiệp vụ mẫu {{code}}",
+      "CASH_SOURCE": "nguồn tiền {{code}}"
+    },
+    "counted": {
+      "EXPENSE_ITEM_one": "{{count}} hạng mục chi phí",
+      "EXPENSE_ITEM_other": "{{count}} hạng mục chi phí",
+      "SAMPLE_ENTRY_one": "{{count}} nghiệp vụ mẫu",
+      "SAMPLE_ENTRY_other": "{{count}} nghiệp vụ mẫu",
+      "CASH_SOURCE_one": "{{count}} nguồn tiền",
+      "CASH_SOURCE_other": "{{count}} nguồn tiền"
+    },
+    "entry": {
+      "EXPENSE_ITEM": "Hạng mục chi phí {{code}} {{name}}",
+      "SAMPLE_ENTRY": "Nghiệp vụ mẫu {{code}} {{name}}",
+      "CASH_SOURCE": "Nguồn tiền {{code}} {{name}}"
+    },
+    "hiddenCashSources_one": "{{count}} nguồn tiền của pháp nhân khác",
+    "hiddenCashSources_other": "{{count}} nguồn tiền của pháp nhân khác"
   },
   "balanceLeft": {
     "debit": "dư Nợ",

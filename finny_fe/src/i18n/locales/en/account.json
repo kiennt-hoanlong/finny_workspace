@@ -200,18 +200,38 @@
     "ACCOUNT_REMOVED_NO_ROLE": "Account {{code}} was deleted by {{name}} at {{time}}. Reload the page",
     "ACCOUNT_IN_USE": "The account is in use, so it cannot be deleted. Deactivate it instead",
     "ACCOUNT_EXPORT_EMPTY": "No account to export. Change the filters",
-    "ACCOUNT_USED_BY_CASH_SOURCE": "Account {{code}} is used by cash source {{sources}}. Change the account or deactivate those first",
-    "ACCOUNT_USED_BY_CASH_SOURCE_COUNT": "Account {{code}} is used by {{count}} cash sources. Change the account or deactivate those first",
     "ACCOUNT_PARENT_USED_BY_CASH_SOURCE": "Account {{code}} is used by cash source {{sources}}, so it cannot have a child account yet. First delete a source without entries, withdraw a waiting request, or deactivate a source with entries",
     "ACCOUNT_PARENT_USED_BY_CASH_SOURCE_COUNT": "Account {{code}} is used by {{count}} cash sources, so it cannot have a child account yet. Delete, withdraw or deactivate those first",
-    "ACCOUNT_USED_BY_EXPENSE_ITEM": "Account {{code}} is used by expense item {{sources}}. Change the account or deactivate those first",
     "ACCOUNT_USED_BY_PENDING_CASH_SOURCE": "Account {{code}} belongs to cash source {{sources}}, which waits for the CEO. Wait for the decision or ask the requester to withdraw it",
     "ACCOUNT_USED_BY_PENDING_CASH_SOURCE_COUNT": "Account {{code}} belongs to {{count}} cash sources waiting for the CEO. Wait for the decision or ask the requester to withdraw them",
     "ACCOUNT_UNLOCK_REGULATION_REQUIRED": "No regulation chosen as the ground for unlocking. Choose an accounting regulation",
     "ACCOUNT_UNLOCK_REGULATION_INVALID": "This regulation cannot ground the account. Choose one of the company that owns the account, of Hoan Long for a shared account",
-    "ACCOUNT_USED_BY_SAMPLE_ENTRY": "Account {{code}} is used by sample transaction {{sources}}. Change the account or deactivate those first",
     "ACCOUNT_USED_BY_DEFAULT_ACCOUNT": "Account {{code}} is used by default account {{sources}}. Change the account or deactivate those first",
     "ACCOUNT_USED_BY_DEFAULT_ACCOUNT_COUNT": "Account {{code}} is used by {{count}} default accounts. Change the account or deactivate those first"
+  },
+  "catalogueUse": {
+    "any": "Account {{code}} is used by {{places}}. Change the account or deactivate those first",
+    "cashSourcesOnly": "Account {{code}} is used by {{places}}. Deactivate those cash sources first",
+    "named": {
+      "EXPENSE_ITEM": "expense item {{code}}",
+      "SAMPLE_ENTRY": "sample transaction {{code}}",
+      "CASH_SOURCE": "cash source {{code}}"
+    },
+    "counted": {
+      "EXPENSE_ITEM_one": "{{count}} expense item",
+      "EXPENSE_ITEM_other": "{{count}} expense items",
+      "SAMPLE_ENTRY_one": "{{count}} sample transaction",
+      "SAMPLE_ENTRY_other": "{{count}} sample transactions",
+      "CASH_SOURCE_one": "{{count}} cash source",
+      "CASH_SOURCE_other": "{{count}} cash sources"
+    },
+    "entry": {
+      "EXPENSE_ITEM": "Expense item {{code}} {{name}}",
+      "SAMPLE_ENTRY": "Sample transaction {{code}} {{name}}",
+      "CASH_SOURCE": "Cash source {{code}} {{name}}"
+    },
+    "hiddenCashSources_one": "{{count}} cash source of another company",
+    "hiddenCashSources_other": "{{count}} cash sources of other companies"
   },
   "balanceLeft": {
     "debit": "debit",

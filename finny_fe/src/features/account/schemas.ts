@@ -3,6 +3,7 @@ import {
   ACCOUNT_CODE_PATTERN,
   ACCOUNT_NAME_MAX_LENGTH,
   EAccountBalanceLeft,
+  EAccountCatalogue,
   EAccountDueDateSource,
   EAccountScope,
   EAccountTermSplit,
@@ -17,6 +18,7 @@ import { isUnlockingAccount } from './account-view';
 
 import type {
   IAccountBalanceRefusal,
+  IAccountCatalogueUse,
   IAccountExport,
   IAccountRaisePreview,
   IAccountView,
@@ -79,6 +81,15 @@ export const accountBalanceRefusalSchema = z.object({
     })
     .nullable(),
 }) satisfies z.ZodType<IAccountBalanceRefusal>;
+
+/** The `details` of `ACCOUNT_USED_BY_CATALOGUES` (UC 4.2 1c). */
+export const accountCatalogueUsesSchema = z.array(
+  z.object({
+    code: z.enum(EAccountCatalogue),
+    count: z.number().int().positive(),
+    entries: z.array(z.object({ code: z.string(), name: z.string() })),
+  }),
+) satisfies z.ZodType<IAccountCatalogueUse[]>;
 
 /**
  * The account form of Bảng 4.2, for "Thêm tài khoản con" and "Sửa" (the code, the scope, the
