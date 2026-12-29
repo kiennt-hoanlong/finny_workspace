@@ -155,6 +155,11 @@ export const journalAmendBlockerFixtures = {
     documentNumber: 'PKT-2027-00005',
     holderNumber: 'BT-2027-00009',
   }),
+  /** Of a reversal: cancelled, it would put a salary back that its import took off the books. */
+  originalImportCancelled: blocker(EJournalBlockerCode.OriginalImportCancelled, {
+    entryNumber: 'BT-2025-00001',
+    salaryMonth: '2025-07',
+  }),
 } satisfies Record<string, IJournalIssue>;
 
 const allowed = { allowed: true, blockers: [] };

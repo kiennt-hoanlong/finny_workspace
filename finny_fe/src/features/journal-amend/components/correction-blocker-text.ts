@@ -47,12 +47,17 @@ export const formatCorrectionBlocker = (
       return t('blocker.HAS_SOURCE_DOCUMENT');
     case EJournalBlockerCode.LineReferenced:
       return t('blocker.LINE_REFERENCED', { verb });
-    // Of a reversal to cancel: the numbers are those of the entry it turns around.
+    // Of a reversal to cancel, the last two: `entryNumber` is the entry it turns around.
     case EJournalBlockerCode.OriginalNumberTaken:
       return t('blocker.ORIGINAL_NUMBER_TAKEN', {
         entryNumber: asText(params.entryNumber),
         documentNumber: asText(params.documentNumber),
         holderNumber: asText(params.holderNumber),
+      });
+    case EJournalBlockerCode.OriginalImportCancelled:
+      return t('blocker.ORIGINAL_IMPORT_CANCELLED', {
+        entryNumber: asText(params.entryNumber),
+        period: asPeriod(asText(params.salaryMonth)),
       });
     default:
       return null;

@@ -2,6 +2,7 @@ import {
   EJournalEntryKind,
   EJournalEntryOrigin,
   EJournalEntryStatus,
+  EPayrollImportStatus,
   EPermissionAction,
   IJournalAmendCheck,
 } from '@finny/shared';
@@ -15,6 +16,7 @@ import { workingCompanyOf } from '../accounts/account-reads.service';
 import { JournalAccessService } from './journal-access.service';
 import {
   IAmendFacts,
+  ICancelledImport,
   IReversalPeriods,
   ITakenNumber,
   composeAmendCheck,
@@ -23,12 +25,13 @@ import { JournalEntryChangesService } from './journal-entry-changes.service';
 import { journalEntryErrors } from './journal-entry.errors';
 import { JournalNumberingService } from './journal-numbering.service';
 import { IPostingPeriod, LedgerCatalogService } from './ledger-catalog.service';
+import { toSalaryMonth } from './payroll-import.view';
 
 type TTx = Prisma.TransactionClient;
 
 /**
  * The entry a reversal turns around. While it is reversed neither its posting date nor its number
- * moves, and another entry may take the number.
+ * moves; another entry may take the number, and the payroll import it is of may be cancelled.
  */
 interface IReversedEntry {
   id: string;
@@ -38,6 +41,7 @@ interface IReversedEntry {
   documentTypeId: string | null;
   documentCycleKey: string | null;
   documentNumber: string | null;
+  payrollImport: { status: EPayrollImportStatus; salaryMonth: Date } | null;
 }
 
 /** What the blockers of route 3.1 read of the entry itself. */
@@ -70,9 +74,18 @@ export const AMEND_TARGET_SELECT = {
       documentTypeId: true,
       documentCycleKey: true,
       documentNumber: true,
+      payrollImport: { select: { status: true, salaryMonth: true } },
     },
   },
 } satisfies Prisma.JournalEntrySelect;
+
+const findCancelledImport = ({
+  entryNumber,
+  payrollImport,
+}: IReversedEntry): ICancelledImport | null =>
+  payrollImport?.status === EPayrollImportStatus.Cancelled
+    ? { entryNumber, salaryMonth: toSalaryMonth(payrollImport.salaryMonth) }
+    : null;
 
 /**
  * Whether a posted entry may be amended, cancelled or reversed now (QT-21, QT-24.1, QT-25), the
@@ -158,6 +171,8 @@ export class JournalAmendCheckService {
       originalDate:
         entry.reversesEntry === null ? null : fromDateColumn(entry.reversesEntry.postingDate),
       takenNumber,
+      cancelledImport:
+        entry.reversesEntry === null ? null : findCancelledImport(entry.reversesEntry),
       pendingReversalId: pendingReversal?.id ?? null,
       yearPeriods,
       reversalPeriods: await this.readReversalPeriods(db, companyId, period, yearPeriods),

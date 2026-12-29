@@ -12,6 +12,7 @@ import {
   EPayrollImportSkipReason,
   EPayrollImportStatus,
   EPermissionAction,
+  IJournalEntry,
   IPayrollImport,
   PAYROLL_IMPORT_CANCEL_REASON_MAX_LENGTH,
 } from '@finny/shared';
@@ -26,6 +27,7 @@ import { createCompany, grantRole } from './support/actors';
 import { ITestApp, startApp } from './support/app';
 import { resetDatabase } from './support/database';
 import { journalApi, lineOf, registerClerk, storeEvidence } from './support/journal-books';
+import { amendCheckSchema, correctionsApi, reversedSchema } from './support/journal-corrections';
 import {
   issuesRefusalSchema,
   journalEntryDetailSchema,
@@ -151,6 +153,8 @@ describe('Payroll imports (e2e)', () => {
       where: { id: books.july.id },
       data: { status: 'LOCKED' },
     });
+
+  const corrections = () => correctionsApi(app.api, books.accountant);
 
   const lockAccount = (code: string) =>
     app.prisma.account.update({ where: { id: accountOf(code).id }, data: { status: 'INACTIVE' } });
@@ -858,25 +862,30 @@ describe('Payroll imports (e2e)', () => {
       expect((await entriesOf(next.id))[0]?.employee?.name).toBe('Tên về sau');
     });
 
+    /** The entry turned around on its own, in August. */
+    const reverseEntry = async (entryId: string): Promise<IJournalEntry> => {
+      const basis = await storeEvidence(app, books.company.id, books.accountant.userId);
+      const reply = await corrections().reverse(entryId, {
+        version: (await entryDetail(entryId)).version,
+        postingDate: '2025-08-31',
+        reversalBasis: 'Biên bản số 12',
+        basisFileIds: [basis.id],
+        documentNumber: 'PKT-D01',
+      });
+      expect(reply.status).toBe(201);
+      return reversedSchema.parse(reply.data).entry;
+    };
+
+    const cancelEntry = async (id: string) =>
+      corrections().cancel(id, {
+        version: (await entryDetail(id)).version,
+        reason: 'Đảo nhầm bút toán',
+      });
+
     it('passes over an entry reversed meanwhile', async () => {
       const draft = await importRows();
       await postImport(draft);
-      const entryId = await firstEntryId(draft.id);
-      const { version } = await entryDetail(entryId);
-      const basis = await storeEvidence(app, books.company.id, books.accountant.userId);
-      const reversed = await app.api.post(`/journal-entries/${entryId}/reversal`, {
-        token: books.accountant.token,
-        companyId: books.company.id,
-        body: {
-          version,
-          postingDate: '2025-08-31',
-          reversalBasis: 'Biên bản số 12',
-          basisFileIds: [basis.id],
-          documentNumber: 'PKT-D01',
-        },
-        headers: { 'Idempotency-Key': randomUUID() },
-      });
-      expect(reversed.status).toBe(201);
+      await reverseEntry(await firstEntryId(draft.id));
 
       expect((await api.cancel(draft.id, { version: 1, reason })).status).toBe(200);
       expect((await entriesOf(draft.id)).map(({ status }) => status)).toEqual([
@@ -888,45 +897,44 @@ describe('Payroll imports (e2e)', () => {
       expect(await compareBalances()).toEqual([]);
     });
 
-    it('is left as it is by an entry given back since, and cancelled in its turn', async () => {
+    it('takes an entry back from its reversal while it is in force, and no longer once cancelled', async () => {
       const draft = await importRows();
       await postImport(draft);
+      const owed = await creditOf('3341');
       const entryId = await firstEntryId(draft.id);
-      const asAccountant = { token: books.accountant.token, companyId: books.company.id };
-      const basis = await storeEvidence(app, books.company.id, books.accountant.userId);
-      const reversed = await app.api.post(`/journal-entries/${entryId}/reversal`, {
-        ...asAccountant,
-        body: {
-          version: (await entryDetail(entryId)).version,
-          postingDate: '2025-08-31',
-          reversalBasis: 'Biên bản số 12',
-          basisFileIds: [basis.id],
-          documentNumber: 'PKT-D01',
-        },
-        headers: { 'Idempotency-Key': randomUUID() },
-      });
-      expect(reversed.status).toBe(201);
-      const { id: reversalId } = await app.prisma.journalEntry.findFirstOrThrow({
-        where: { reversesEntryId: entryId },
-      });
-      expect((await api.cancel(draft.id, { version: 1, reason })).status).toBe(200);
-      const cancelEntry = async (id: string) => {
-        const { version } = await entryDetail(id);
-        const body = { version, reason: 'Đảo nhầm bút toán' };
-        return app.api.post(`/journal-entries/${id}/cancel`, { ...asAccountant, body });
-      };
 
-      expect((await cancelEntry(reversalId)).status).toBe(200);
+      const undone = await reverseEntry(entryId);
+      expect((await cancelEntry(undone.id)).status).toBe(200);
       expect((await entryDetail(entryId)).status).toBe(EJournalEntryStatus.Posted);
-      expect((await cancelEntry(entryId)).status).toBe(200);
+      expect(await creditOf('3341')).toBe(owed);
 
-      expect(await readImport(draft.id)).toMatchObject({
-        status: EPayrollImportStatus.Cancelled,
-        cancelReason: reason,
-        version: 2,
+      const reversal = await reverseEntry(entryId);
+      expect((await api.cancel(draft.id, { version: 1, reason })).status).toBe(200);
+      const blocked = [
+        {
+          code: EJournalBlockerCode.OriginalImportCancelled,
+          severity: 'ERROR',
+          params: { entryNumber: 'BT-2025-00001', salaryMonth: '2025-07' },
+        },
+      ];
+      const check = await corrections().check(reversal.id);
+      expect(amendCheckSchema.parse(check.data)).toMatchObject({
+        amend: { allowed: true, blockers: [] },
+        cancel: { allowed: false, blockers: blocked },
       });
-      expect(await auditsOf(EAuditObjectType.PayrollImport, EAuditAction.Cancel)).toHaveLength(1);
+      const refuseToCancel = async () => {
+        const reply = await cancelEntry(reversal.id);
+        expect([reply.status, reply.code]).toEqual([409, EApiErrorCode.JournalEntryAmendBlocked]);
+        expect(issuesRefusalSchema.parse(reply.body).details).toEqual(blocked);
+      };
+      await refuseToCancel();
       expect(await creditOf('3341')).toBe(0);
+
+      // Imported again: what is owed to NV012 is in the books once.
+      await postImport(await importRows());
+      await refuseToCancel();
+      expect((await entryDetail(entryId)).status).toBe(EJournalEntryStatus.Reversed);
+      expect(await creditOf('3341')).toBe(owed);
       expect(await compareBalances()).toEqual([]);
     });
 

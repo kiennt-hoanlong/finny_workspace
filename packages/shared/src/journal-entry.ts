@@ -260,6 +260,12 @@ export const EJournalBlockerCode = {
    * `params.holderNumber`: the entry that has the number now.
    */
   OriginalNumberTaken: 'ORIGINAL_NUMBER_TAKEN',
+  /**
+   * Only for cancelling a reversal: its original is of a payroll import cancelled since, whose month
+   * is there to be imported again. `params.entryNumber`: the original; `params.salaryMonth`,
+   * `YYYY-MM`.
+   */
+  OriginalImportCancelled: 'ORIGINAL_IMPORT_CANCELLED',
   /** UC 4.5 4c, at `postingDate`. `params.fiscalYear`: the year of the entry; `params.date`. */
   PostingDateOtherFiscalYear: 'POSTING_DATE_OTHER_FISCAL_YEAR',
   /**

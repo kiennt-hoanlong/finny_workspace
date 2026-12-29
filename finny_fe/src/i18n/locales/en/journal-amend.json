@@ -30,6 +30,7 @@
     "HAS_SOURCE_DOCUMENT": "The entry comes from a source document. Correct it on that document",
     "LINE_REFERENCED": "Another module uses a line of this entry, so you cannot {{verb}}",
     "ORIGINAL_NUMBER_TAKEN": "Document number {{documentNumber}} of the original entry {{entryNumber}} is now used by entry {{holderNumber}}, so the reversal cannot be cancelled. Cancel entry {{holderNumber}}, then cancel the reversal again",
+    "ORIGINAL_IMPORT_CANCELLED": "The original entry {{entryNumber}} belongs to the payroll import of {{period}}, which was cancelled, so the reversal cannot be cancelled. Import the payroll file of {{period}} again if it still has to be recorded",
     "unknown": "You cannot {{verb}} right now. Reload the page and try again"
   },
   "undone": {

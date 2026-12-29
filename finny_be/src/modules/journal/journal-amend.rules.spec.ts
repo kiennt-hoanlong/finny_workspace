@@ -47,6 +47,7 @@ const facts = (over: Partial<IAmendFacts> = {}): IAmendFacts => ({
   postingDate: '2027-01-15',
   originalDate: null,
   takenNumber: null,
+  cancelledImport: null,
   pendingReversalId: null,
   yearPeriods: [january, february],
   reversalPeriods: { fiscalYear: year, periods: [january, february] },
@@ -108,6 +109,18 @@ describe('journal amend rules (QT-21, QT-24.1, QT-25, QT-63)', () => {
         { code: EJournalBlockerCode.OriginalNumberTaken, severity: ERROR, params: takenNumber },
       ]);
       expect(findCancelBlockers(facts())).toEqual([]);
+    });
+
+    it('keeps a reversal whose original has no payroll import to come back to', () => {
+      const cancelledImport = { entryNumber: 'BT-2025-00001', salaryMonth: '2025-07' };
+      expect(findCancelBlockers(facts({ cancelledImport }))).toEqual([
+        {
+          code: EJournalBlockerCode.OriginalImportCancelled,
+          severity: ERROR,
+          params: cancelledImport,
+        },
+      ]);
+      expect(findAmendBlockers(facts({ cancelledImport }))).toEqual([]);
     });
 
     it('says what stops an amendment first, and gives one reason', () => {

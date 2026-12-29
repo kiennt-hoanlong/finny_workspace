@@ -22,6 +22,12 @@ describe('formatCorrectionBlocker', () => {
     );
   });
 
+  it('names the payroll import the original left the books with (UC 4.5, 1d)', () => {
+    expect(tell(journalAmendBlockerFixtures.originalImportCancelled)).toBe(
+      'Bút toán gốc BT-2025-00001 thuộc lần nhập lương tháng 07/2025 đã hủy nên không hủy được bút toán đảo. Hãy nhập lại tệp lương tháng 07/2025 nếu cần ghi lại',
+    );
+  });
+
   it('leaves no code without a sentence, here or among those of any entry', () => {
     const t = i18n.getFixedT('vi', 'journal');
     const silent = Object.values(EJournalBlockerCode).filter((code) => {
