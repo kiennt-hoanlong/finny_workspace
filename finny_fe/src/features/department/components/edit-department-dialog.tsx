@@ -84,8 +84,8 @@ const EditDepartmentForm = ({
           {t('form.editDescription', { name: department.name, company })}
         </DialogDescription>
       </DialogHeader>
-      {refusals.saveErrorKey ? (
-        <Callout className={styles.wrapText} title={t(refusals.saveErrorKey)} tone="destructive" />
+      {refusals.saveErrorText ? (
+        <Callout className={styles.wrapText} title={refusals.saveErrorText} tone="destructive" />
       ) : null}
       <DepartmentFormFields
         isCodeLocked

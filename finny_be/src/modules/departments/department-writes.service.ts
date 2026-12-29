@@ -21,10 +21,10 @@ import { DepartmentNoticesService } from './department-notices.service';
 import {
   composeDepartmentEntry,
   composeWriter,
-  findCurrentDepartment,
   IDepartmentValues,
   IWriter,
 } from './department-store';
+import { DepartmentVersionsService } from './department-versions.service';
 import {
   departmentRefusal,
   isDepartmentCodeTaken,
@@ -47,6 +47,7 @@ export class DepartmentWritesService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly users: UsersService,
+    private readonly versions: DepartmentVersionsService,
     private readonly notifications: NotificationsService,
     private readonly notices: DepartmentNoticesService,
     private readonly auditLog: AuditLogService,
@@ -134,7 +135,7 @@ export class DepartmentWritesService {
     const writer = composeWriter(user, (await this.users.findOne(user.id)).name, audit);
     return this.save(writer.companyId, null, () =>
       this.prisma.serializable(async (tx) => {
-        const current = await findCurrentDepartment(tx, writer.companyId, id);
+        const current = await this.versions.findCurrent(tx, writer.companyId, id, audit);
         if (current.updatedAt.getTime() !== new Date(dto.updatedAt).getTime()) {
           throw departmentRefusal.changed();
         }

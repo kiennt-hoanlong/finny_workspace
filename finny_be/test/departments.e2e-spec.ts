@@ -699,6 +699,38 @@ describe('FIN-01 UC 4.7: departments', () => {
       ).toBe(1);
     });
 
+    it('R72 names who deleted a department meanwhile to whoever saves, stops, uses again or deletes it (MSG-CHUNG-10)', async () => {
+      const id = await created(ns, { code: 'KT9' });
+      const form = await formOf(ns, id);
+      expect((await remove(ns, id)).status).toBe(204);
+
+      for (const reply of [
+        await edit(ns, id, form),
+        await app.api.post(`/departments/${id}/deactivate/checks`, { ...ns, ip: HR_IP }),
+        await deactivate(ns, id),
+        await reactivate(ns, id),
+        await remove(ns, id),
+      ]) {
+        expect(reply.status).toBe(409);
+        expect(mentionsSchema.parse(reply.body)).toMatchObject({
+          code: EApiErrorCode.DepartmentRemoved,
+          mentions: ['KT9', 'Trưởng bộ phận nhân sự', 'HR', expect.any(String)],
+        });
+      }
+    });
+
+    it('R73 finds nothing for a department of another company, there or deleted, or that never was', async () => {
+      const id = await created(ns, { code: 'KT9' });
+      const atHoanLong = await openSession(app, group.people.hrHead.email, {
+        ip: HR_IP,
+        companyId: group.hoanLong.id,
+      });
+      expect((await remove(atHoanLong, id)).status).toBe(404);
+      expect((await remove(ns, id)).status).toBe(204);
+      expect((await remove(atHoanLong, id)).status).toBe(404);
+      expect((await remove(ns, randomUUID())).status).toBe(404);
+    });
+
     it('R29 refuses to deactivate a department with an active child (5a)', async () => {
       const parent = (await departmentOf(group.mindra.id, 'PT')).id;
       await created(ns, { parentId: parent });

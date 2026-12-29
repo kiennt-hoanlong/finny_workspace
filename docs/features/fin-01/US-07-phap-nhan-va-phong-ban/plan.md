@@ -141,3 +141,13 @@ Deploy: backend và frontend lên trong cùng một lượt. Giao diện mới g
 | Danh mục Hệ thống tài khoản (FIN-02) | Dùng chung `useTreeFolds`; tham số mới có giá trị mặc định, hành vi không đổi | `use-tree-folds.test.ts`, test frontend của tài khoản |
 | Xem trước `form-options` của phòng ban | Không sửa | `departments.e2e-spec.ts` |
 | Câu báo nổi (toast) | Dùng dòng mô tả có sẵn, không sửa phần chung | R62 |
+
+## Phòng ban, hồ sơ nhân viên vừa bị người khác xóa (MSG-CHUNG-10)
+
+Theo mục 6 dòng 7 của `finny-tai-lieu-ba/docs/r0-fin-01.md@d195d9e0`. Dùng lại `StaleRecordService.describeRemoval` của FIN-02: đọc dòng nhật ký Xóa để biết ai xóa, vai trò, lúc nào. Hai mã lỗi mới `DEPARTMENT_REMOVED`, `EMPLOYEE_REMOVED` (409). Không migration, không route mới. Các đường đọc vẫn trả không tìm thấy như cũ. Case R72, R73 của TC-07; R82, R83 của TC-09.
+
+| Phần bị chạm | Vì sao | Case hoặc bộ đã chạy lại |
+| --- | --- | --- |
+| Sửa, Ngừng dùng, Dùng lại, Xóa phòng ban | Cùng chỗ đọc phòng ban trước khi ghi | `department*.e2e-spec.ts` |
+| Sửa, nghỉ việc, làm việc lại, Xóa hồ sơ nhân viên | Cùng chỗ đọc hồ sơ trước khi ghi | `employees.e2e-spec.ts`, `resigned-access.e2e-spec.ts`, `resigned-approvals.e2e-spec.ts` |
+| Bấm Xóa hồ sơ bị từ chối ngoài các lý do X1b đến X1e (mất mạng, hết quyền, bản ghi đã bị xóa) | Trước đây trang không báo gì; nay hiện câu báo trên trang | R82; `employee-pages.test.tsx` |

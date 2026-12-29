@@ -5,12 +5,15 @@ import {
   ECompanyStatus,
 } from '@finny/shared';
 import { ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import { Prisma } from '@prisma/client';
 import { IAuditContext } from '../../common/interfaces/audit-context.interface';
 import { IAuthUser } from '../../common/interfaces/auth-user.interface';
 import { PrismaService } from '../../database/prisma.service';
 import { PermissionsService } from '../access-control/permissions.service';
+import { StaleRecordService } from '../access-control/stale-record.service';
 import { AuditLogService } from '../audit-log/audit-log.service';
 import { WorkingCompanyService } from '../auth/working-company.service';
+import { employeeRefusal } from './employee.errors';
 import { composeEmployeeCaller, IEmployeeCaller } from './employee.rules';
 
 /** Employee records are those of the working company (QT-21 a), which a permitted caller has. */
@@ -29,6 +32,7 @@ export class EmployeeAccessService {
     private readonly permissions: PermissionsService,
     private readonly workingCompany: WorkingCompanyService,
     private readonly auditLog: AuditLogService,
+    private readonly staleRecords: StaleRecordService,
   ) {}
 
   /**
@@ -60,6 +64,42 @@ export class EmployeeAccessService {
       });
     }
     throw new NotFoundException('Employee record not found');
+  }
+
+  /** `assertInCompany` for a write: a record deleted since the page read it says who did it. */
+  async assertWritable(
+    companyId: string,
+    id: string,
+    audit: IAuditContext,
+    path: string,
+  ): Promise<void> {
+    try {
+      await this.assertInCompany(companyId, id, audit, path);
+    } catch (error) {
+      if (!(error instanceof NotFoundException)) {
+        throw error;
+      }
+      await this.refuseMissing(this.prisma, companyId, id, audit);
+    }
+  }
+
+  /**
+   * FIN-01 mục 6 dòng 7: a record of this company deleted since names who deleted it
+   * (MSG-CHUNG-10). One that never was, or of another company, is not found, there or deleted.
+   */
+  async refuseMissing(
+    db: Prisma.TransactionClient,
+    companyId: string,
+    id: string,
+    audit: IAuditContext,
+  ): Promise<never> {
+    const record = { objectType: EAuditObjectType.Employee, objectId: id, companyId };
+    const removal = await this.staleRecords.describeRemoval(db, record, audit);
+    if (!removal) {
+      throw new NotFoundException('Employee record not found');
+    }
+    const { code } = removal.values;
+    throw employeeRefusal.removed([typeof code === 'string' ? code : '', ...removal.mentions]);
   }
 
   async findCaller(user: IAuthUser, companyId: string): Promise<IEmployeeCaller> {

@@ -64,8 +64,8 @@ const CreateDepartmentForm = ({
       <DialogHeader>
         <DialogTitle>{t('form.createTitle')}</DialogTitle>
       </DialogHeader>
-      {refusals.saveErrorKey ? (
-        <Callout className={styles.wrapText} title={t(refusals.saveErrorKey)} tone="destructive" />
+      {refusals.saveErrorText ? (
+        <Callout className={styles.wrapText} title={refusals.saveErrorText} tone="destructive" />
       ) : null}
       <DepartmentFormFields
         companyLabel={company ? formatCompanyShortLabel(company) : ''}

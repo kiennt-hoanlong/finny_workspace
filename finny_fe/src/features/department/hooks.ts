@@ -24,6 +24,7 @@ import {
 } from './queries';
 import { departmentPageSearchParams } from './search-params';
 import { describeStaffLeft } from './staff-refusal';
+import { useDepartmentRemovedText } from './use-department-removed-text';
 
 import type { IDepartment, IDepartmentTreeRow } from '@finny/shared';
 
@@ -102,6 +103,7 @@ export const useDepartmentToast = () => {
   const { t } = useTranslation(['department', 'common']);
   const { t: tDepartment } = useTranslation('department');
   const { showToast } = useToast();
+  const removedText = useDepartmentRemovedText();
   return {
     showDone: (key: string, { code }: Pick<IDepartment, 'code'>): void =>
       showToast(t(key, { ns: 'department', code })),
@@ -113,7 +115,7 @@ export const useDepartmentToast = () => {
         return;
       }
       const { key, ns, parent } = getDepartmentRefusalText(error);
-      showToast(t(key, { ns, parent }), 'destructive');
+      showToast(removedText(error) ?? t(key, { ns, parent }), 'destructive');
     },
   };
 };

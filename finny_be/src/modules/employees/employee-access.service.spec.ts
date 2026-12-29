@@ -2,6 +2,7 @@ import { NotFoundException } from '@nestjs/common';
 import { composeSystemAuditContext } from '../../common/decorators/audit-context.decorator';
 import { PrismaService } from '../../database/prisma.service';
 import { PermissionsService } from '../access-control/permissions.service';
+import { StaleRecordService } from '../access-control/stale-record.service';
 import { AuditLogService } from '../audit-log/audit-log.service';
 import { WorkingCompanyService } from '../auth/working-company.service';
 import { EmployeeAccessService } from './employee-access.service';
@@ -14,6 +15,7 @@ describe('EmployeeAccessService.assertInCompany (R34)', () => {
     {} as PermissionsService,
     {} as WorkingCompanyService,
     auditLog as unknown as AuditLogService,
+    {} as StaleRecordService,
   );
   const audit = composeSystemAuditContext('USER');
 

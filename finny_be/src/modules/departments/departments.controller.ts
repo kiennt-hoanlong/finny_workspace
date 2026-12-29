@@ -138,8 +138,9 @@ export class DepartmentsController {
   checkDeactivation(
     @CurrentUser() user: IAuthUser,
     @Param('id', ParseUUIDPipe) id: string,
+    @AuditContext() audit: IAuditContext,
   ): Promise<void> {
-    return this.statuses.checkDeactivation(user, id);
+    return this.statuses.checkDeactivation(user, id, audit);
   }
 
   @HttpCode(HttpStatus.OK)
