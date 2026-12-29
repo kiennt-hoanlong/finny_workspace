@@ -18,7 +18,7 @@ import { POSTING_ACCOUNT_FILTER, useAccountOptions } from '../pickers';
 import { DetailPanel } from './detail-panel';
 import styles from './entry-lines.module.css';
 import { EntryPairRow } from './entry-pair-row';
-import { getLineUsage, getPanelBoxes } from './line-usage';
+import { getPanelBoxes, getShownBoxes } from './line-usage';
 import { showRowDetail } from './show-on-screen';
 
 import type { TEntryPairsApi } from './use-entry-pairs';
@@ -77,14 +77,16 @@ export const PairModeGrid = ({ pairs, partners, catalogs, invalidRows }: IPairMo
             debit: findAccount(pair.debitAccount?.id ?? null),
             credit: findAccount(pair.creditAccount?.id ?? null),
           };
-          const debitUsage = getLineUsage(accounts.debit);
-          const creditUsage = getLineUsage(accounts.credit);
+          const usages = {
+            debit: getShownBoxes(pair.debitAccount, accounts.debit),
+            credit: getShownBoxes(pair.creditAccount, accounts.credit),
+          };
           const row = (
             <EntryPairRow
               key={key}
               catalogs={catalogs}
-              creditUsage={creditUsage}
-              debitUsage={debitUsage}
+              creditUsage={usages.credit}
+              debitUsage={usages.debit}
               index={index}
               isDetailOpen={isDetailOpen}
               isInvalid={invalidRows.includes(index)}
@@ -103,10 +105,11 @@ export const PairModeGrid = ({ pairs, partners, catalogs, invalidRows }: IPairMo
                     <DetailPanel
                       key={side}
                       account={accounts[side]}
-                      boxes={getPanelBoxes(side, debitUsage, creditUsage)}
+                      boxes={getPanelBoxes(side, usages.debit, usages.credit)}
                       catalogs={catalogs}
                       onChange={(patch) => pairs.changeSide(index, side, patch)}
                       title={t(`entryForm.pairs.${side}Detail`)}
+                      usage={usages[side]}
                       values={pair[side]}
                       partnerBox={partners.getBox(accounts[side], (partner) =>
                         pairs.changePartner(index, side, partner),

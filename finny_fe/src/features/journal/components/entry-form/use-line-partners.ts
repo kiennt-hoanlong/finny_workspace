@@ -26,9 +26,9 @@ interface IPartnerAddition {
  * The boxes "Đối tác" of an entry (FIN-03 UC 4.4). The box offers partners of any role: one that
  * lacks the role the account of the line expects is asked about once it is on the line (QT-33 d).
  * A partner the directory does not have is added without leaving the entry. One per form, whose
- * dialogs `LinePartnerDialogs` shows.
+ * dialogs `LinePartnerDialogs` shows. `onPut`: a partner, by its id, is on a line.
  */
-export const useLinePartners = () => {
+export const useLinePartners = (onPut: (partnerId: string) => void) => {
   const canAdd = useWritePermission(EAuditModule.Fin03, EPermissionAction.Create);
   const roleQuestion = usePartnerRoleQuestion();
   const [addition, setAddition] = useState<IPartnerAddition | null>(null);
@@ -37,16 +37,26 @@ export const useLinePartners = () => {
     /** The box of one line, from the account of the line and what puts a partner on it. */
     getBox: (
       account: IAccountView | undefined,
-      put: (partner: ICodedRef | null) => void,
-    ): IPartnerBox => ({
-      onChange: (partner) => {
-        put(partner);
-        if (partner) roleQuestion.ask(partner, account ?? null);
-      },
-      onAdd: canAdd
-        ? (typedName) => setAddition({ typedName, account: account ?? null, put })
-        : undefined,
-    }),
+      changePartner: (partner: ICodedRef | null) => void,
+    ): IPartnerBox => {
+      const put = (partner: ICodedRef): void => {
+        changePartner(partner);
+        onPut(partner.id);
+      };
+      return {
+        onChange: (partner) => {
+          if (partner === null) {
+            changePartner(null);
+            return;
+          }
+          put(partner);
+          roleQuestion.ask(partner, account ?? null);
+        },
+        onAdd: canAdd
+          ? (typedName) => setAddition({ typedName, account: account ?? null, put })
+          : undefined,
+      };
+    },
     addition,
     endAddition: (): void => setAddition(null),
     roleQuestion,

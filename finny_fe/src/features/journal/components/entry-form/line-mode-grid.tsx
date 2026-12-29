@@ -19,7 +19,7 @@ import { EntryLineRow } from './entry-line-row';
 import styles from './entry-lines.module.css';
 import { LineDescriptionField } from './line-description-field';
 import { getLineTotals } from './line-totals';
-import { getLineUsage, isProjectCost } from './line-usage';
+import { getShownBoxes, isProjectCost } from './line-usage';
 import { ProjectFields } from './project-fields';
 import { showRowDetail } from './show-on-screen';
 
@@ -104,7 +104,7 @@ export const LineModeGrid = ({
               lines={lines}
               onProjectCost={() => setOpenKey(key)}
               onToggleDetail={() => setOpenKey(isDetailOpen ? null : key)}
-              usage={getLineUsage(account)}
+              usage={getShownBoxes(line.account, account)}
               partnerBox={partners.getBox(account, (partner) =>
                 lines.changePartner(index, partner),
               )}

@@ -5,7 +5,7 @@ import { Callout, cn } from '@mindra-ui';
 import { LINE_REFS } from '../../form-schemas';
 import { POSTING_ACCOUNT_FILTER, useAccountOptions } from '../pickers';
 import styles from './entry-lines.module.css';
-import { getLineUsage } from './line-usage';
+import { getShownBoxes } from './line-usage';
 import { listStoppedRows } from './stopped-refs';
 
 import type { TEntryFormValues } from '../../form-schemas';
@@ -21,7 +21,9 @@ interface IStoppedRefsNoticeProps {
 export const StoppedRefsNotice = ({ values }: IStoppedRefsNoticeProps) => {
   const { t } = useTranslation('journal');
   const { findAccount } = useAccountOptions(POSTING_ACCOUNT_FILTER);
-  const rows = listStoppedRows(values, (account) => getLineUsage(findAccount(account?.id ?? null)));
+  const rows = listStoppedRows(values, (account) =>
+    getShownBoxes(account, findAccount(account?.id ?? null)),
+  );
   if (rows.length === 0) return null;
   const columns = LINE_REFS.flatMap((ref) => {
     const lineNos = rows.filter(({ refs }) => refs.includes(ref)).map(({ lineNo }) => lineNo);
