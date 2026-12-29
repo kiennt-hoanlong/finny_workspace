@@ -5,7 +5,6 @@ import {
   EJournalAttachmentPurpose,
   EJournalEntryCopyKind,
   EJournalEntryInputMode,
-  EXCHANGE_RATE_PATTERN,
   FOREIGN_AMOUNT_PATTERN,
   ICashFlowOverrideInput,
   ICreateJournalEntryInput,
@@ -20,12 +19,12 @@ import {
   JOURNAL_DESCRIPTION_MAX_LENGTH,
   JOURNAL_LINES_MAX,
   JOURNAL_REASON_MAX_LENGTH,
-  RATE_OVERRIDE_REASON_MAX_LENGTH,
 } from '@finny/shared';
 import { applyDecorators } from '@nestjs/common';
-import { ApiProperty } from '@nestjs/swagger';
+import { ApiHideProperty, ApiProperty } from '@nestjs/swagger';
 import { Transform, Type } from 'class-transformer';
 import {
+  Allow,
   ArrayMaxSize,
   IsArray,
   IsBoolean,
@@ -72,6 +71,12 @@ const NullablePatternField = (pattern: RegExp, description: string): PropertyDec
     IsString(),
     Matches(pattern),
   );
+
+/**
+ * A rate the form used to send. A tab opened before the rates were worked out of the amounts still
+ * does: it is let through, or its work could not be saved, and read by nobody.
+ */
+const IgnoredField = (): PropertyDecorator => applyDecorators(ApiHideProperty(), Allow());
 
 /** An amount in dong: a whole number, one of the two sides 0 (checked with the issues). */
 const AmountField = (): PropertyDecorator =>
@@ -132,19 +137,19 @@ export class JournalEntryLineDto implements IJournalEntryLineInput {
   @NullablePatternField(FOREIGN_AMOUNT_PATTERN, 'The amount in the currency of the entry')
   foreignAmount!: string | null;
 
-  @NullablePatternField(EXCHANGE_RATE_PATTERN, 'The rate of the line')
-  lineExchangeRate!: string | null;
-
   @ApiProperty({ enum: Object.values(EExchangeRateType), nullable: true })
   @ValidateIf((_object: object, value: unknown) => value !== null)
   @IsIn(Object.values(EExchangeRateType))
   rateType!: EExchangeRateType | null;
 
-  @NullableTextField(RATE_OVERRIDE_REASON_MAX_LENGTH)
-  rateOverrideReason!: string | null;
-
   @NullableTextField(JOURNAL_DESCRIPTION_MAX_LENGTH)
   description!: string | null;
+
+  @IgnoredField()
+  lineExchangeRate?: unknown;
+
+  @IgnoredField()
+  rateOverrideReason?: unknown;
 }
 
 export class JournalAttachmentInputDto implements IJournalAttachmentInput {
@@ -211,10 +216,8 @@ export class JournalEntryInputDto implements IJournalEntryInput {
   @Matches(CURRENCY_CODE_PATTERN)
   currencyCode!: string;
 
-  @ApiProperty({ type: String, pattern: EXCHANGE_RATE_PATTERN.source })
-  @IsString()
-  @Matches(EXCHANGE_RATE_PATTERN)
-  exchangeRate!: string;
+  @IgnoredField()
+  exchangeRate?: unknown;
 
   @NullableIdField('The sample entry the form was filled from')
   templateId!: string | null;

@@ -100,7 +100,6 @@
       "template": "Posting template",
       "description": "Description",
       "currency": "Currency",
-      "exchangeRate": "Exchange rate",
       "openPeriod": "In the open period {{period}}"
     },
     "lines": {
@@ -158,12 +157,9 @@
     },
     "error": {
       "postingDateRequired": "The posting date is missing. Enter it",
-      "exchangeRateRequired": "The exchange rate is missing. Enter it",
       "accountRequired": "Line {{lineNo}}: the account is missing. Pick it",
       "debitAccountRequired": "Line {{lineNo}}: the debit account is missing. Pick it",
       "creditAccountRequired": "Line {{lineNo}}: the credit account is missing. Pick it",
-      "foreignAmountRequired": "Line {{lineNo}}: the foreign amount is missing. Enter it",
-      "lineRateRequired": "Line {{lineNo}}: the rate is missing. Enter it",
       "ofLine": "Line {{lineNo}}: {{sentence}}"
     },
     "issue": {
@@ -184,8 +180,7 @@
         "EMPLOYEE": "Line {{lineNo}}: account {{accountCode}} requires an employee. Choose an employee",
         "PROJECT": "Line {{lineNo}}: account {{accountCode}} requires a project. Choose a project",
         "PROJECT_ITEM": "Line {{lineNo}}: account {{accountCode}} requires a project item. Choose a project item",
-        "FOREIGN_AMOUNT": "Line {{lineNo}}: account {{accountCode}} tracks a foreign currency. Type the foreign amount",
-        "LINE_RATE": "Line {{lineNo}}: account {{accountCode}} tracks a foreign currency. Type the rate of the line",
+        "FOREIGN_AMOUNT": "Line {{lineNo}}: account {{accountCode}} requires a foreign amount greater than 0. Enter the foreign amount",
         "RATE_TYPE": "Line {{lineNo}}: account {{accountCode}} tracks a foreign currency. Choose a rate type"
       },
       "LINE_EMPLOYEE_NOT_IN_COMPANY": "The employee does not belong to this company. Choose an employee of {{company}}",
@@ -209,16 +204,16 @@
       "cycleYear": "of {{year}}",
       "cycleMonth": "of {{month}}",
       "REVERSAL_ORIGINAL_NOT_POSTED": "The original entry {{entryNumber}} is no longer posted. Delete this adjusting entry",
-      "LINE_RATE_TYPE_WRONG_SIDE": "Line {{lineNo}}: the Book rate type is only for the credit of a cash account, the credit of a receivable and the debit of a payable. Choose Actual",
-      "LINE_RATE_TYPE_WRONG_SIDE_ADVANCE": "Line {{lineNo}}: the Advance rate type is only for revenue, expense and asset lines paid in advance. Choose Actual",
-      "LINE_RATE_TYPE_WRONG_SIDE_OTHER": "Line {{lineNo}}: this rate type cannot be used on this side of the line. Choose Actual",
+      "LINE_DONG_MISSING": "Line {{lineNo}}: account {{accountCode}} has {{amount}} {{currency}} but no amount in dong, so there is no rate yet. Enter the amount in dong",
+      "LINE_FOREIGN_CASH_IN_DONG": "Line {{lineNo}}: account {{accountCode}} is only used in a foreign currency while the entry is in VND. Change the currency of the entry to a foreign one",
       "PAIR_INVALID": "Line {{lineNo}}: each pair needs a debit account, a credit account and an amount above 0"
     },
     "mode": {
       "label": "Entry mode",
       "LINE": "Line by line",
       "PAIR": "Debit-credit pairs",
-      "locked": "Can only be changed while the lines table is empty"
+      "locked": "Can only be changed while the lines table is empty",
+      "foreign": "A foreign currency can only be entered line by line"
     },
     "pairs": {
       "debitAccount": "Debit account",
@@ -260,10 +255,10 @@
       "cashFlow": "Cash flow item",
       "unclassified": "Unclassified",
       "detailTitle": "Detail of line {{lineNo}}",
-      "note": "Foreign lines: amount in dong = foreign amount × rate of the line, rounded to the dong, worked out again when either changes, never typed over. Lines that do not track a foreign currency take dong directly.",
-      "switchSide": "Move line {{lineNo}} to the {{column}} column",
-      "bookRateFailed": "Could not read the Book rate of line {{lineNo}}. Type the rate or try again",
-      "bookRateNone": "The fund source of line {{lineNo}} has no foreign currency balance, so there is no Book rate. Type the rate",
+      "overBalance": "Line {{lineNo}}: the fund source {{fundSource}} has only {{balance}} {{currency}} left, this line pays {{amount}} {{currency}}. Check the foreign amount",
+      "balance": "The fund source {{fundSource}} has {{foreignBalance}} {{currency}} and {{dong}} left",
+      "balanceReading": "Reading the balance and Book rate of the fund source {{fundSource}}…",
+      "balanceFailed": "Could not read the balance and Book rate of the fund source {{fundSource}}. Enter the amount in dong or press Try again",
       "rateTypes": {
         "ACTUAL": "Actual",
         "BOOK": "Book",
@@ -276,7 +271,6 @@
         "expenseItem": "Expense item: {{value}}",
         "fundSource": "Fund source: {{value}}"
       },
-      "mode": "Input: line by line · currency {{currency}}",
       "cashFlowNote": "Cash flow items are filled from the mapping once a line has its account and contra account. Unmatched lines show Unclassified in yellow and still post."
     }
   },

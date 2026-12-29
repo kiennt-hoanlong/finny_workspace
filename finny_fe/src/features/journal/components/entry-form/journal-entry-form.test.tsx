@@ -12,6 +12,7 @@ import { http, HttpResponse } from 'msw';
 import { ApiError } from '@/lib';
 import {
   accountingLookupsFixture,
+  foreignCashAccountFixture,
   journalEntryFixture,
   journalEntryPreviewFixture,
   renderWithProviders,
@@ -30,15 +31,17 @@ const posted = {
   documentNumber: 'PKT-2027-00007',
 };
 
+const { id, code, name } = foreignCashAccountFixture;
+
 /** 100 USD paid out of VCB02 on its second line, at "Ghi sổ". */
 const postedInDollars: IJournalEntry = {
   ...posted,
   currencyCode: 'USD',
-  exchangeRate: '25000.000000',
   lines: posted.lines.map((line) =>
     line.credit > 0
       ? {
           ...line,
+          account: { id, code, name },
           credit: 2_500_000,
           foreignAmount: '100.00',
           lineExchangeRate: '25000.000000',
@@ -100,6 +103,7 @@ describe('JournalEntryForm', () => {
   it('asks for the "Ghi sổ" rate without the lines of the entry being amended', async () => {
     const asked: string[] = [];
     server.use(
+      http.get('*/accounts', () => HttpResponse.json([foreignCashAccountFixture])),
       http.get('*/journal-entries/book-rate', ({ request }) => {
         asked.push(new URL(request.url).search);
         return HttpResponse.json({
@@ -110,14 +114,19 @@ describe('JournalEntryForm', () => {
       }),
     );
     renderAmendForm(null, postedInDollars);
-    const postingDate = await screen.findByRole('textbox', { name: 'Ngày hạch toán' });
+    expect(
+      await screen.findByText('Nguồn tiền Vietcombank USD còn 2.000,00 USD và 50.800.000 đ'),
+    ).toBeInTheDocument();
+    const postingDate = screen.getByRole('textbox', { name: 'Ngày hạch toán' });
     await userEvent.clear(postingDate);
     await userEvent.type(postingDate, '20/01/2027');
 
     await waitFor(() =>
-      expect(asked).toEqual([
-        `?fundSourceId=cs-vcb02&postingDate=2027-01-20&excludeEntryId=${postedInDollars.id}`,
-      ]),
+      expect(asked).toEqual(
+        [postedInDollars.postingDate, '2027-01-20'].map(
+          (day) => `?fundSourceId=cs-vcb02&postingDate=${day}&excludeEntryId=${postedInDollars.id}`,
+        ),
+      ),
     );
   });
 

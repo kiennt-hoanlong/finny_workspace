@@ -9,7 +9,9 @@ import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 
 import {
+  accountLedgerFixture,
   dayInvalidText,
+  emptyAccountLedgerFixture,
   expectRefusedPage,
   ledgerExportFileNameFixture,
   makeAccount,
@@ -204,6 +206,42 @@ describe('GeneralLedgerPage', () => {
     expect(await rowOf('Không có phát sinh trong kỳ')).toBeInTheDocument();
     expect(cellsOf(await rowOf('Cộng phát sinh')).slice(4, 6)).toEqual(['0', '0']);
     expect(cellsOf(await rowOf('Số dư cuối kỳ')).at(-1)).toBe('300.000.000 Nợ');
+  });
+
+  it('adds the currency, the amount and the rate of an account that tracks one (UC 4.7 bước 6)', async () => {
+    const [paid, revalued, inDong] = accountLedgerFixture.lines;
+    if (!paid || !revalued || !inDong) throw new Error('the ledger of 331 has three lines');
+    const lines = [
+      {
+        ...paid,
+        foreign: { currencyCode: 'USD', amount: '1300.50', exchangeRate: '25374.855825' },
+      },
+      { ...revalued, foreign: { currencyCode: 'USD', amount: '0.00', exchangeRate: null } },
+      inDong,
+    ];
+    server.use(
+      http.get('*/ledger/accounts/:accountId', () =>
+        HttpResponse.json({ ...emptyAccountLedgerFixture, lines, lineCount: lines.length }),
+      ),
+    );
+    renderPage(`?account=acc-1122&${JANUARY}`);
+
+    const cells = cellsOf(await rowOf('Thuê văn phòng tháng 1'));
+    expect(screen.getAllByRole('columnheader').map((header) => header.textContent)).toEqual([
+      'Ngày hạch toán',
+      'Số bút toán, số chứng từ',
+      'Diễn giải',
+      'Tài khoản đối ứng',
+      'Loại tiền',
+      'Số tiền nguyên tệ',
+      'Tỷ giá',
+      'Nợ',
+      'Có',
+      'Số dư',
+    ]);
+    expect(cells.slice(3, 8)).toEqual(['6427, 133', 'USD', '1.300,50', '25.374,855825', '']);
+    expect(cellsOf(await rowOf('Trả nợ Minh An')).slice(4, 7)).toEqual(['USD', '0,00', '']);
+    expect(cellsOf(await rowOf('Phí dịch vụ kế toán tháng 1')).slice(4, 7)).toEqual(['', '', '']);
   });
 
   it('explains the 0 of the first period instead of leading on (UC 4.9, 1a)', async () => {

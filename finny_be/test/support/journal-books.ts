@@ -284,9 +284,7 @@ export const lineOf = (
   fundSourceId: null,
   dueDate: null,
   foreignAmount: null,
-  lineExchangeRate: null,
   rateType: null,
-  rateOverrideReason: null,
   description: null,
   ...over,
 });
@@ -318,7 +316,6 @@ export const entryOf = (
   expectedDocumentNumber: null,
   description: 'Chi phí tư vấn tháng 1',
   currencyCode: ACCOUNTING_CURRENCY,
-  exchangeRate: '1',
   templateId: null,
   inputMode: EJournalEntryInputMode.Line,
   lines,

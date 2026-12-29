@@ -176,9 +176,7 @@ const toLineInput = (line: IJournalEntryLine): IJournalEntryLineInput => ({
   fundSourceId: line.fundSource?.id ?? null,
   dueDate: line.dueDate,
   foreignAmount: line.foreignAmount,
-  lineExchangeRate: line.lineExchangeRate,
   rateType: line.rateType,
-  rateOverrideReason: line.rateOverrideReason,
 });
 
 /** What the form sends to make `journalEntryFixture`. */
@@ -191,7 +189,6 @@ export const journalEntryInputFixture: IJournalEntryInput & ICreateJournalEntryI
   expectedDocumentNumber: journalEntryFixture.expectedDocumentNumber,
   description: journalEntryFixture.description,
   currencyCode: ACCOUNTING_CURRENCY,
-  exchangeRate: journalEntryFixture.exchangeRate,
   templateId: null,
   inputMode: EJournalEntryInputMode.Line,
   lines: [rentLine, bankLine].map(toLineInput),

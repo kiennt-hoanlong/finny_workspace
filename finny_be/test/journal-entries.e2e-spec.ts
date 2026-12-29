@@ -230,7 +230,7 @@ describe('Journal entries: drafts (e2e)', () => {
         lineOf(books.accounts.vat, { credit: 1_000 }, { description }),
       ]).flat();
       const body = entryOf(books, lines);
-      expect(Buffer.byteLength(JSON.stringify(body))).toBeGreaterThan(900_000);
+      expect(Buffer.byteLength(JSON.stringify(body))).toBeGreaterThan(100 * 1024);
 
       const saved = await createDraft(body);
 

@@ -30,9 +30,11 @@ export const EditJournalEntryPage = () => {
         <EditEntryForm
           entryId={entryId}
           loading={<ListSkeleton rows={LOADING_ROWS} />}
-          renderLines={(lines) => <EntryLinesTable lines={lines} />}
           renderError={({ onRetry, requestId }) => (
             <ErrorState onRetry={onRetry} requestId={requestId} />
+          )}
+          renderLines={({ currencyCode, lines }) => (
+            <EntryLinesTable currencyCode={currencyCode} lines={lines} />
           )}
         />
       </PermissionGate>

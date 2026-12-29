@@ -1,4 +1,4 @@
-import { ILedgerAccount, ILedgerRange } from '@finny/shared';
+import { ILedgerAccount, ILedgerRange, takesForeignAmount } from '@finny/shared';
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { collectSubtree } from '../../common/rules/tree';
@@ -20,6 +20,7 @@ const CHART_SELECT = {
   tracksPartner: true,
   tracksForeignCurrency: true,
   requiresEmployee: true,
+  requiresCashSource: true,
   balanceNature: true,
 } satisfies Prisma.AccountSelect;
 
@@ -87,7 +88,7 @@ export class LedgerScopeService {
         code: account.code,
         name: account.name,
         tracksParty: partyDimensionOf(account) !== null,
-        tracksForeignCurrency: accounts.some(({ tracksForeignCurrency }) => tracksForeignCurrency),
+        tracksForeignCurrency: accounts.some(takesForeignAmount),
       },
       accountIds: accounts.map(({ id }) => id),
       accounts,

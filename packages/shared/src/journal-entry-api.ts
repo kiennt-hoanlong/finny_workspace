@@ -38,15 +38,12 @@ export interface IJournalLineDimensionsInput {
 }
 
 /**
- * The foreign-currency part of a line. Every field is `null` on a line in dong. The rate is typed from
- * the voucher: Finny keeps no table of rates.
+ * The foreign-currency part of a line, typed next to its dong. Every field is `null` on a line in
+ * dong. The rate is not sent: the server works it out of the two amounts (`computeLineRate`).
  */
 export interface IJournalLineCurrencyInput {
   foreignAmount: string | null;
-  lineExchangeRate: string | null;
   rateType: EExchangeRateType | null;
-  /** Why the book rate differs from the one the server computes. */
-  rateOverrideReason: string | null;
 }
 
 /** Bảng 4.2b. The order of the lines in the list is their `lineNo`, from 1. */
@@ -57,10 +54,7 @@ export interface IJournalEntryLineInput
   /** With `EJournalEntryInputMode.Pair`, the pair the line is of; `null` otherwise. */
   pairNo: number | null;
   accountId: string;
-  /**
-   * One of the two is 0. On a line with a foreign amount the server works the dong out again: what
-   * is sent only says which side it is (QT-15 i).
-   */
+  /** One of the two is 0. */
   debit: number;
   credit: number;
   /** Empty: the description of the entry stands for it. */
@@ -92,9 +86,8 @@ export interface IJournalEntryInput {
   /** The number the form showed, so that posting can say another one was given. */
   expectedDocumentNumber: string | null;
   description: string;
+  /** One for the whole entry. Each foreign-currency line has its own rate, the entry has none. */
   currencyCode: string;
-  /** Typed by the user: what the lines converted at the actual rate start from. */
-  exchangeRate: string;
   templateId: string | null;
   inputMode: EJournalEntryInputMode;
   lines: IJournalEntryLineInput[];
@@ -142,15 +135,20 @@ export interface IJournalEntryLine {
   fundSource: ICodedRef | null;
   dueDate: string | null;
   foreignAmount: string | null;
+  /** The dong over the foreign amount; `null` without one, or at 0. */
   lineExchangeRate: string | null;
   rateType: EExchangeRateType | null;
-
+  /**
+   * On the credit of a foreign-currency cash account at the book rate: the rate the dong were filled
+   * in at when the line was saved. `null` elsewhere, and when the fund source held too little.
+   */
   suggestedBookRate: string | null;
+  /** Only on lines saved while the rate was typed: why it was not the book rate. */
   rateOverrideReason: string | null;
   description: string | null;
   /** The accounts of the other side, such as "1121, 331" (QT-16). */
   contraAccountText: string;
-  /** "Đã cộng phần làm tròn" (QT-03 e). */
+  /** Only on lines saved while the dong were worked out: this one took the odd dong. */
   roundingAdjusted: boolean;
   /**
    * A payroll line read by someone who may not see salaries: `employee` is `null`, and the page says
@@ -205,6 +203,10 @@ export interface IJournalEntry {
   documentNumberSource: EDocumentNumberSource;
   description: string;
   currencyCode: string;
+  /**
+   * The rate typed for the whole entry while the form had a box for it; 1 on every entry saved
+   * since. The rates are on the lines.
+   */
   exchangeRate: string;
   template: ICodedRef | null;
   inputMode: EJournalEntryInputMode;

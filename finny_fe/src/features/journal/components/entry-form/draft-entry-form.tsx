@@ -12,7 +12,7 @@ import { toAttachmentFiles, toSavedEntryFormValues } from './entry-source';
 import { ReversalDraftForm } from './reversal-draft-form';
 import { useEntrySave } from './use-entry-save';
 
-import type { IAccountingLookups, IJournalEntryDetail, IJournalEntryLine } from '@finny/shared';
+import type { IAccountingLookups, IJournalEntryDetail } from '@finny/shared';
 import type { TFunction } from 'i18next';
 import type { ReactNode } from 'react';
 
@@ -29,7 +29,7 @@ interface IDraftEntryFormProps {
   /** As it was last read: read again while the form is open. */
   entry: IJournalEntryDetail;
   lookups: IAccountingLookups;
-  renderLines: (lines: IJournalEntryLine[]) => ReactNode;
+  renderLines: (entry: IJournalEntryDetail) => ReactNode;
 }
 
 /**

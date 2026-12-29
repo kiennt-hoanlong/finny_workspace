@@ -1,4 +1,4 @@
-import { EDocumentNumberSource, EJournalEntryInputMode } from '@finny/shared';
+import { EDocumentNumberSource, EExchangeRateType, EJournalEntryInputMode } from '@finny/shared';
 
 import {
   EMPTY_ENTRY_LINE,
@@ -101,7 +101,6 @@ describe('toJournalEntryInput', () => {
       documentNumber: null,
       expectedDocumentNumber: 'PKT-2027-00001',
       currencyCode: 'VND',
-      exchangeRate: '1',
     });
     expect(input.lines.map(({ accountId, debit, credit }) => [accountId, debit, credit])).toEqual([
       ['a-6427', 3_000_000, 0],
@@ -121,6 +120,24 @@ describe('toJournalEntryInput', () => {
       documentNumber: 'PKT-2027-00099',
       expectedDocumentNumber: null,
     });
+  });
+
+  it('sends the foreign amount and the rate type of a line in dollars, and no rate', () => {
+    const paid = {
+      ...bankLine,
+      foreignAmount: 1200.5,
+      rateType: EExchangeRateType.Book,
+      isRateTypeChosen: true,
+    };
+    const inDollars = { ...values, currencyCode: 'USD', lines: [rentLine, paid] };
+    const input = toJournalEntryInput(inDollars, extras);
+
+    expect(input.lines).toMatchObject([
+      { debit: 3_000_000, foreignAmount: null, rateType: null },
+      { credit: 3_000_000, foreignAmount: '1200.5', rateType: EExchangeRateType.Book },
+    ]);
+    expect(Object.keys(input)).not.toContain('exchangeRate');
+    expect(Object.keys(input.lines[1] ?? {})).not.toContain('lineExchangeRate');
   });
 
   it('leaves the blank rows out', () => {

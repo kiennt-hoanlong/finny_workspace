@@ -95,7 +95,7 @@ export const ReversalForm = ({ entry, check }: IReversalFormProps) => {
         <ExistingReversal entry={entry} reversalId={refusal.existingReversalId} />
       ) : null}
       <ReversalFieldsCard check={check} entry={entry} reversal={reversal} />
-      <ReversalLinesCard lines={entry.lines} />
+      <ReversalLinesCard currencyCode={entry.currencyCode} lines={entry.lines} />
       <div className={styles.actions}>
         <Link className={buttonVariants({ variant: 'outline' })} to={backTo}>
           {t('reverse.back')}

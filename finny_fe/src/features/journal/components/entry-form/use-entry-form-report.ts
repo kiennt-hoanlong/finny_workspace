@@ -15,7 +15,7 @@ import type { FieldErrors } from 'react-hook-form';
 import type { TEntryFormValues } from '../../form-schemas';
 
 /** The boxes of "Thông tin chung" a sentence can go under. */
-const FIELD_NAMES = ['postingDate', 'documentDate', 'documentNumber', 'exchangeRate'] as const;
+const FIELD_NAMES = ['postingDate', 'documentDate', 'documentNumber'] as const;
 
 export type TEntryFieldName = (typeof FIELD_NAMES)[number];
 
@@ -42,7 +42,6 @@ const getFieldOf = ({ code, field }: IJournalIssue): TEntryFieldName | null => {
     code === EJournalIssueCode.DocumentNumberExceedsSequence ||
     code === EJournalIssueCode.DocumentSequenceClosed;
   if (isNumber) return 'documentNumber';
-  if (code === EJournalIssueCode.ExchangeRateMissing) return 'exchangeRate';
   return FIELD_NAMES.find((name) => name === field) ?? null;
 };
 
@@ -65,12 +64,7 @@ const getUnfilledRows = (
   }
   return values.lines.flatMap((_line, row) => {
     const lineErrors = errors.lines?.[row];
-    const keys = [
-      lineErrors?.account?.message,
-      lineErrors?.foreignAmount?.message,
-      lineErrors?.lineExchangeRate?.message,
-      lineErrors?.dueDate?.message,
-    ];
+    const keys = [lineErrors?.account?.message, lineErrors?.dueDate?.message];
     return keys.flatMap((key) => (key ? [{ row, key }] : []));
   });
 };
@@ -113,7 +107,6 @@ export const useEntryFormReport = ({
     const field = t('entryForm.general.documentDate');
     fieldTexts.documentDate = t(errors.documentDate.message, { field });
   }
-  if (errors.exchangeRate?.message) fieldTexts.exchangeRate = t(errors.exchangeRate.message);
   const unfilled = getUnfilledRows(errors, values);
   const tellRow = (key: string, lineNo: number): string =>
     key === DATE_INVALID_KEY

@@ -19,15 +19,21 @@ const toReversalLines = (lines: readonly IJournalEntryLine[]): IJournalEntryLine
   return debitFirst.map((line, index) => ({ ...line, lineNo: index + 1 }));
 };
 
+interface IReversalLinesCardProps {
+  /** Of the original entry, and so the currency of both. */
+  currencyCode: string;
+  lines: readonly IJournalEntryLine[];
+}
+
 /**
  * Card "Các dòng của bút toán đảo" (Figma 738:43414): read only, in the table of the page of an
  * entry (D11).
  */
-export const ReversalLinesCard = ({ lines }: { lines: readonly IJournalEntryLine[] }) => {
+export const ReversalLinesCard = ({ currencyCode, lines }: IReversalLinesCardProps) => {
   const { t } = useTranslation('journalAmend');
   return (
     <CorrectionCard aside={t('reverse.linesNote')} title={t('reverse.linesTitle')}>
-      <EntryLinesTable lines={toReversalLines(lines)} />
+      <EntryLinesTable currencyCode={currencyCode} lines={toReversalLines(lines)} />
     </CorrectionCard>
   );
 };

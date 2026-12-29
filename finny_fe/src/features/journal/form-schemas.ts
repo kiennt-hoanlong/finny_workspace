@@ -2,7 +2,6 @@ import {
   ACCOUNTING_CURRENCY,
   DOCUMENT_NUMBER_MAX_LENGTH,
   EDocumentNumberSource,
-  EEntrySide,
   EExchangeRateType,
   EJournalEntryInputMode,
   JOURNAL_DESCRIPTION_MAX_LENGTH,
@@ -38,13 +37,13 @@ export const entryLineFormSchema = z.object({
   dueDate: z.string().nullable(),
   description: z.string().max(JOURNAL_DESCRIPTION_MAX_LENGTH),
   /**
-   * QT-15: set only on a line in a foreign currency whose account tracks it. The user types the
-   * foreign amount and the rate of the line; its dong is worked out on `side` and not typed.
+   * UC 4.2 bước 5: the three are set only on a line of an account that tracks the foreign currency of
+   * the entry. The user types the foreign amount beside the dong; the rate is worked out of the two.
    */
   rateType: z.enum(EExchangeRateType).nullable(),
+  /** The user chose the type, so the form no longer picks one when the line changes. */
+  isRateTypeChosen: z.boolean(),
   foreignAmount: z.number().nullable(),
-  lineExchangeRate: z.number().nullable(),
-  side: z.enum(EEntrySide).nullable(),
 });
 
 export type TEntryLineFormValues = z.infer<typeof entryLineFormSchema>;
@@ -61,14 +60,15 @@ export const EMPTY_ENTRY_LINE: TEntryLineFormValues = {
   dueDate: null,
   description: '',
   rateType: null,
+  isRateTypeChosen: false,
   foreignAmount: null,
-  lineExchangeRate: null,
-  side: null,
 };
 
 /** A row nothing was typed in: it is not sent, and takes no line number. */
 export const isBlankEntryLine = (line: TEntryLineFormValues): boolean =>
-  Object.entries(line).every(([key, value]) => key === 'id' || value === null || value === '');
+  Object.entries(line).every(
+    ([key, value]) => key === 'id' || value === null || value === '' || value === false,
+  );
 
 /** What one side of a pair holds besides its account: "Chi tiết bên Nợ", "Chi tiết bên Có". */
 export const entrySideFormSchema = z.object({
@@ -152,10 +152,6 @@ export const entryFormSchema = z
     documentNumber: z.string().max(DOCUMENT_NUMBER_MAX_LENGTH),
     description: z.string().max(JOURNAL_DESCRIPTION_MAX_LENGTH),
     currencyCode: z.string(),
-    exchangeRate: z
-      .number()
-      .nullable()
-      .refine((rate) => rate !== null && rate > 0, 'entryForm.error.exchangeRateRequired'),
     template: codedRefSchema.nullable(),
     inputMode: z.enum(EJournalEntryInputMode),
     lines: z.array(entryLineFormSchema),
@@ -193,14 +189,6 @@ export const entryFormSchema = z
       if (line.account === null)
         refuse(['lines', index, 'account'], 'entryForm.error.accountRequired');
       if (isUnreadableDay(line.dueDate)) refuse(['lines', index, 'dueDate'], DATE_INVALID_KEY);
-      // QT-15 b: a line in a foreign currency has its foreign amount and its rate.
-      if (line.rateType === null) return;
-      if ((line.foreignAmount ?? 0) <= 0) {
-        refuse(['lines', index, 'foreignAmount'], 'entryForm.error.foreignAmountRequired');
-      }
-      if ((line.lineExchangeRate ?? 0) <= 0) {
-        refuse(['lines', index, 'lineExchangeRate'], 'entryForm.error.lineRateRequired');
-      }
     });
   });
 
@@ -221,7 +209,7 @@ export const reversalDraftFormSchema = z.object({
 
 export type TReversalDraftFormValues = z.input<typeof reversalDraftFormSchema>;
 
-/** UC 4.2 bước 2: dated today, in dong at a rate of 1, with two empty rows. */
+/** UC 4.2 bước 2: dated today, in dong, with two empty rows. */
 export const getNewEntryFormValues = (today = getVnTodayIso()): TEntryFormValues => ({
   postingDate: today,
   documentDate: today,
@@ -230,7 +218,6 @@ export const getNewEntryFormValues = (today = getVnTodayIso()): TEntryFormValues
   documentNumber: '',
   description: '',
   currencyCode: ACCOUNTING_CURRENCY,
-  exchangeRate: 1,
   template: null,
   inputMode: EJournalEntryInputMode.Line,
   lines: Array.from({ length: JOURNAL_LINES_MIN }, () => ({ ...EMPTY_ENTRY_LINE })),

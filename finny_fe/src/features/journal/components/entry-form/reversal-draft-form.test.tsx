@@ -77,7 +77,7 @@ const renderReversal = () => {
       entryId={draftReversal.id}
       loading={<p>loading form</p>}
       renderError={() => <p>failed</p>}
-      renderLines={(lines) => <p>{`${lines.length} lines`}</p>}
+      renderLines={({ lines }) => <p>{`${lines.length} lines`}</p>}
     />,
     { locale: 'vi', route: `/ledger/entries/${draftReversal.id}/edit` },
   );

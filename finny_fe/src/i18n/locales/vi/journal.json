@@ -100,7 +100,6 @@
       "template": "Nghiệp vụ mẫu",
       "description": "Diễn giải",
       "currency": "Loại tiền",
-      "exchangeRate": "Tỷ giá",
       "openPeriod": "Thuộc kỳ đang mở {{period}}"
     },
     "lines": {
@@ -158,12 +157,9 @@
     },
     "error": {
       "postingDateRequired": "Chưa nhập Ngày hạch toán. Hãy nhập Ngày hạch toán",
-      "exchangeRateRequired": "Chưa nhập Tỷ giá. Hãy nhập Tỷ giá",
       "accountRequired": "Dòng {{lineNo}}: chưa chọn Tài khoản. Hãy chọn Tài khoản",
       "debitAccountRequired": "Dòng {{lineNo}}: chưa chọn Tài khoản Nợ. Hãy chọn Tài khoản Nợ",
       "creditAccountRequired": "Dòng {{lineNo}}: chưa chọn Tài khoản Có. Hãy chọn Tài khoản Có",
-      "foreignAmountRequired": "Dòng {{lineNo}}: chưa nhập Số nguyên tệ. Hãy nhập Số nguyên tệ",
-      "lineRateRequired": "Dòng {{lineNo}}: chưa nhập Tỷ giá. Hãy nhập Tỷ giá",
       "ofLine": "Dòng {{lineNo}}: {{sentence}}"
     },
     "issue": {
@@ -184,8 +180,7 @@
         "EMPLOYEE": "Dòng {{lineNo}}: tài khoản {{accountCode}} bắt buộc có nhân viên. Hãy chọn nhân viên",
         "PROJECT": "Dòng {{lineNo}}: tài khoản {{accountCode}} bắt buộc có dự án. Hãy chọn dự án",
         "PROJECT_ITEM": "Dòng {{lineNo}}: tài khoản {{accountCode}} bắt buộc có hạng mục dự án. Hãy chọn hạng mục dự án",
-        "FOREIGN_AMOUNT": "Dòng {{lineNo}}: tài khoản {{accountCode}} theo dõi nguyên tệ. Hãy nhập số nguyên tệ",
-        "LINE_RATE": "Dòng {{lineNo}}: tài khoản {{accountCode}} theo dõi nguyên tệ. Hãy nhập tỷ giá của dòng",
+        "FOREIGN_AMOUNT": "Dòng {{lineNo}}: tài khoản {{accountCode}} bắt buộc có số nguyên tệ lớn hơn 0. Hãy nhập số nguyên tệ",
         "RATE_TYPE": "Dòng {{lineNo}}: tài khoản {{accountCode}} theo dõi nguyên tệ. Hãy chọn loại tỷ giá"
       },
       "LINE_EMPLOYEE_NOT_IN_COMPANY": "Nhân viên không thuộc công ty này. Hãy chọn nhân viên của công ty {{company}}",
@@ -209,16 +204,16 @@
       "cycleYear": "năm {{year}}",
       "cycleMonth": "tháng {{month}}",
       "REVERSAL_ORIGINAL_NOT_POSTED": "Bút toán gốc {{entryNumber}} không còn ở trạng thái Đã ghi sổ. Hãy xóa bút toán điều chỉnh này",
-      "LINE_RATE_TYPE_WRONG_SIDE": "Dòng {{lineNo}}: loại tỷ giá Ghi sổ chỉ dùng cho bên Có tài khoản tiền, Có phải thu, Nợ phải trả. Hãy chọn loại Thực tế",
-      "LINE_RATE_TYPE_WRONG_SIDE_ADVANCE": "Dòng {{lineNo}}: loại tỷ giá Ứng trước chỉ dùng cho dòng doanh thu, chi phí, tài sản đã ứng trước tiền. Hãy chọn loại Thực tế",
-      "LINE_RATE_TYPE_WRONG_SIDE_OTHER": "Dòng {{lineNo}}: loại tỷ giá này không dùng được ở bên này của dòng. Hãy chọn loại Thực tế",
+      "LINE_DONG_MISSING": "Dòng {{lineNo}}: tài khoản {{accountCode}} có {{amount}} {{currency}} mà chưa có số tiền Việt, chưa tính được tỷ giá. Hãy nhập số tiền Việt",
+      "LINE_FOREIGN_CASH_IN_DONG": "Dòng {{lineNo}}: tài khoản {{accountCode}} chỉ dùng với loại tiền ngoại tệ mà bút toán đang có loại tiền VND. Hãy đổi loại tiền của bút toán sang ngoại tệ",
       "PAIR_INVALID": "Dòng {{lineNo}}: mỗi cặp cần một tài khoản Nợ, một tài khoản Có và một số tiền lớn hơn 0"
     },
     "mode": {
       "label": "Kiểu nhập",
       "LINE": "Từng dòng",
       "PAIR": "Cặp Nợ Có",
-      "locked": "Chỉ đổi được khi bảng dòng còn trống"
+      "locked": "Chỉ đổi được khi bảng dòng còn trống",
+      "foreign": "Loại tiền ngoại tệ chỉ nhập được kiểu Từng dòng"
     },
     "pairs": {
       "debitAccount": "Tài khoản Nợ",
@@ -260,10 +255,10 @@
       "cashFlow": "Chỉ tiêu lưu chuyển tiền",
       "unclassified": "Chưa phân loại",
       "detailTitle": "Chi tiết dòng {{lineNo}}",
-      "note": "Dòng ngoại tệ: số tiền đồng = số nguyên tệ × tỷ giá của dòng, làm tròn tới đồng, tự tính lại khi đổi một trong hai, không gõ đè. Dòng không theo dõi nguyên tệ gõ thẳng số đồng.",
-      "switchSide": "Chuyển dòng {{lineNo}} sang cột {{column}}",
-      "bookRateFailed": "Chưa lấy được tỷ giá Ghi sổ của dòng {{lineNo}}. Hãy nhập tỷ giá hoặc thử lại",
-      "bookRateNone": "Nguồn tiền của dòng {{lineNo}} chưa có số dư ngoại tệ nên chưa có tỷ giá Ghi sổ. Hãy nhập tỷ giá",
+      "overBalance": "Dòng {{lineNo}}: nguồn tiền {{fundSource}} chỉ còn {{balance}} {{currency}}, dòng này chi {{amount}} {{currency}}. Hãy kiểm lại số nguyên tệ",
+      "balance": "Nguồn tiền {{fundSource}} còn {{foreignBalance}} {{currency}} và {{dong}}",
+      "balanceReading": "Đang lấy số dư và tỷ giá Ghi sổ của nguồn tiền {{fundSource}}…",
+      "balanceFailed": "Chưa lấy được số dư và tỷ giá Ghi sổ của nguồn tiền {{fundSource}}. Hãy nhập số tiền Việt hoặc bấm Thử lại",
       "rateTypes": {
         "ACTUAL": "Thực tế",
         "BOOK": "Ghi sổ",
@@ -276,7 +271,6 @@
         "expenseItem": "Hạng mục chi phí: {{value}}",
         "fundSource": "Nguồn tiền: {{value}}"
       },
-      "mode": "Kiểu nhập: Từng dòng · loại tiền {{currency}}",
       "cashFlowNote": "Hệ thống điền chỉ tiêu theo bảng ánh xạ khi dòng đủ tài khoản và tài khoản đối ứng. Chưa khớp thì hiện Chưa phân loại màu vàng, vẫn ghi sổ được."
     }
   },

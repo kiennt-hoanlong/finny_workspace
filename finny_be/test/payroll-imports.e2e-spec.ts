@@ -573,7 +573,6 @@ describe('Payroll imports (e2e)', () => {
         expectedDocumentNumber: null,
         description: detail.description,
         currencyCode: detail.currencyCode,
-        exchangeRate: '1',
         templateId: null,
         inputMode: detail.inputMode,
         lines: [

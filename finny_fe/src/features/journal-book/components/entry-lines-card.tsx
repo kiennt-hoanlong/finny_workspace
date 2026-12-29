@@ -34,7 +34,11 @@ export const EntryLinesCard = ({ entry, markedLineId }: IEntryLinesCardProps) =>
         <h2 className={cn(styles.title, 'mindra-text-base-semibold')}>{t('entry.lines.title')}</h2>
         {note ? <p className={cn(styles.summary, 'mindra-text-xs-regular')}>{note}</p> : null}
       </div>
-      <EntryLinesTable lines={entry.lines} markedLineId={markedLineId} />
+      <EntryLinesTable
+        currencyCode={entry.currencyCode}
+        lines={entry.lines}
+        markedLineId={markedLineId}
+      />
     </Card>
   );
 };

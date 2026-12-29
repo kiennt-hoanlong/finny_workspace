@@ -1,15 +1,10 @@
-import {
-  EApiErrorCode,
-  EExchangeRateType,
-  EJournalIssueCode,
-  EJournalLineDimension,
-} from '@finny/shared';
+import { EApiErrorCode, EJournalIssueCode, EJournalLineDimension } from '@finny/shared';
 import { useTranslation } from 'react-i18next';
 
 import { useSessionQuery } from '@/features/auth';
 import { formatIsoAsVnDate, formatVnNumber } from '@mindra-ui';
 
-import { formatMonth } from './format';
+import { formatForeignAmount, formatMonth } from './format';
 
 import type { ICodedRef, IJournalIssue, TJournalIssueParam } from '@finny/shared';
 import type { TFunction } from 'i18next';
@@ -51,7 +46,6 @@ const DIMENSION_KEYS = {
   [EJournalLineDimension.ExpenseItem]: 'entryForm.issue.dimension.EXPENSE_ITEM',
   [EJournalLineDimension.Employee]: 'entryForm.issue.dimension.EMPLOYEE',
   [EJournalLineDimension.ForeignAmount]: 'entryForm.issue.dimension.FOREIGN_AMOUNT',
-  [EJournalLineDimension.LineRate]: 'entryForm.issue.dimension.LINE_RATE',
   [EJournalLineDimension.RateType]: 'entryForm.issue.dimension.RATE_TYPE',
 } as const;
 
@@ -69,15 +63,6 @@ const ITEM_KEYS = {
   documentNumber: 'entryForm.issue.item.documentNumber',
   documentDate: 'entryForm.issue.item.documentDate',
 } as const;
-
-/** QT-15 j: câu 9i for "Ghi sổ", QT-15 g for "Ứng trước", one sentence for any other type. */
-const getWrongSideKey = (rateType: TJournalIssueParam | undefined) => {
-  if (rateType === EExchangeRateType.Book) return 'entryForm.issue.LINE_RATE_TYPE_WRONG_SIDE';
-  if (rateType === EExchangeRateType.Advance) {
-    return 'entryForm.issue.LINE_RATE_TYPE_WRONG_SIDE_ADVANCE';
-  }
-  return 'entryForm.issue.LINE_RATE_TYPE_WRONG_SIDE_OTHER';
-};
 
 const isNamedItem = (field: string): field is keyof typeof ITEM_KEYS => field in ITEM_KEYS;
 
@@ -161,8 +146,6 @@ export const formatJournalIssue = (
         documentType: asText(params.documentTypeName),
         period: asPeriod(asText(params.lockedPeriod)),
       });
-    case EJournalIssueCode.ExchangeRateMissing:
-      return t('entryForm.error.exchangeRateRequired');
     case EJournalIssueCode.LineAccountNotPostable:
       return t('entryForm.issue.LINE_ACCOUNT_NOT_POSTABLE', quoted);
     case EJournalIssueCode.LineReferenceInactive:
@@ -190,8 +173,15 @@ export const formatJournalIssue = (
         dueDate: asDay(slot?.dueDate ?? asText(params.dueDate)),
         documentDate: asDay(documentDate),
       });
-    case EJournalIssueCode.LineRateTypeWrongSide:
-      return t(getWrongSideKey(params.rateType), { lineNo: rowNo });
+    // UC 4.2, câu 5a and 5d.
+    case EJournalIssueCode.LineDongMissing:
+      return t('entryForm.issue.LINE_DONG_MISSING', {
+        ...quoted,
+        amount: formatForeignAmount(asText(params.foreignAmount)),
+        currency: asText(params.currencyCode),
+      });
+    case EJournalIssueCode.LineForeignCashInDong:
+      return t('entryForm.issue.LINE_FOREIGN_CASH_IN_DONG', quoted);
     case EJournalIssueCode.PairInvalid:
       return t('entryForm.issue.PAIR_INVALID', { lineNo: rowNo });
     case EJournalIssueCode.ReversalOriginalNotPosted:

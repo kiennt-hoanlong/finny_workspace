@@ -10,6 +10,7 @@ import { CatalogueUsageService } from '../src/modules/journal/catalogue-usage.se
 import { createCompany } from './support/actors';
 import { ITestApp, startApp } from './support/app';
 import { resetDatabase } from './support/database';
+import { openDollarBank } from './support/dollar-bank';
 import {
   addJournalCatalogues,
   consultingLines,
@@ -233,52 +234,28 @@ describe('Usage of the catalogues by the books (e2e)', () => {
     let dollarsId: string;
 
     beforeEach(async () => {
-      await app.prisma.currency.create({ data: { code: 'USD', name: 'Đô la Mỹ', decimals: 2 } });
-      foreignBank = await app.prisma.account.create({
-        data: {
-          code: '1122',
-          name: 'Tiền gửi ngoại tệ',
-          level: 1,
-          type: 'ASSET',
-          balanceNature: 'DEBIT',
-          requiresCashSource: true,
-          tracksForeignCurrency: true,
-        },
-      });
-      const source = await app.prisma.cashSource.create({
-        data: {
-          companyId: books.company.id,
-          code: 'VCB-USD',
-          name: 'Vietcombank USD',
-          kind: 'BANK',
-          bankId: catalogues.bankId,
-          accountNumber: '0011007654321',
-          currencyCode: 'USD',
-          accountId: foreignBank.id,
-          custodianUserId: books.chiefAccountantId,
-          status: 'ACTIVE',
-        },
-      });
-      dollarsId = source.id;
+      ({ account: foreignBank, fundSourceId: dollarsId } = await openDollarBank(app, {
+        companyId: books.company.id,
+        bankId: catalogues.bankId,
+        custodianUserId: books.chiefAccountantId,
+      }));
     });
 
     it('in dong and in its own currency, up to a day', async () => {
       const { payable, bank } = books.accounts;
       const party = { partnerId: books.partners.songHong.id };
       const rateType = EExchangeRateType.Actual;
-      const inDollars = { foreignAmount: '1000', lineExchangeRate: '25000', rateType };
+      const inDollars = { foreignAmount: '1000', rateType };
       await postEntry({
         currencyCode: 'USD',
-        exchangeRate: '25000',
         lines: [
           lineOf(foreignBank, { debit: 25_000_000 }, { fundSourceId: dollarsId, ...inDollars }),
           lineOf(payable, { credit: 25_000_000 }, { ...party, ...inDollars }),
         ],
       });
-      const drawn = { foreignAmount: '400', lineExchangeRate: '25500', rateType };
+      const drawn = { foreignAmount: '400', rateType };
       await postEntry({
         currencyCode: 'USD',
-        exchangeRate: '25500',
         postingDate: '2027-02-03',
         lines: [
           lineOf(payable, { debit: 10_200_000 }, { ...party, ...drawn }),

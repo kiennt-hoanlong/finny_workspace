@@ -175,23 +175,19 @@ describe('Putting an account with a balance out of use (e2e)', () => {
         data: { tracksForeignCurrency: true },
       });
       await app.prisma.currency.create({ data: { code: 'USD', name: 'Đô la Mỹ', decimals: 2 } });
-      const swap = (dollars: string, rate: string, from: object, to: object) => {
-        const rated = {
-          foreignAmount: dollars,
-          lineExchangeRate: rate,
-          rateType: EExchangeRateType.Actual,
-        };
+      const swap = (dollars: string, from: object, to: object) => {
+        const inDollars = { foreignAmount: dollars, rateType: EExchangeRateType.Actual };
         return post(
           [
-            lineOf(payable, { debit: 27_500_000 }, { ...from, ...rated }),
-            lineOf(payable, { credit: 27_500_000 }, { ...to, ...rated }),
+            lineOf(payable, { debit: 27_500_000 }, { ...from, ...inDollars }),
+            lineOf(payable, { credit: 27_500_000 }, { ...to, ...inDollars }),
           ],
-          { currencyCode: 'USD', exchangeRate: rate },
+          { currencyCode: 'USD' },
         );
       };
       // 100 dollars each way, and not a dong.
-      await swap('1100', '25000', minhAn(), songHong());
-      await swap('1000', '27500', songHong(), minhAn());
+      await swap('1100', minhAn(), songHong());
+      await swap('1000', songHong(), minhAn());
       await expectKept(await deactivate(payable), payable, {
         code: Currency,
         companyName: books.company.name,
@@ -244,22 +240,22 @@ describe('Putting an account with a balance out of use (e2e)', () => {
           tracksForeignCurrency: true,
         },
       });
-      const rated = { rateType: EExchangeRateType.Actual };
-      const bought = { foreignAmount: '1100', lineExchangeRate: '25000', ...rated };
+      const rateType = EExchangeRateType.Actual;
+      const bought = { foreignAmount: '1100', rateType };
       await post(
         [
           lineOf(dollars, { debit: 27_500_000 }, bought),
           lineOf(payable, { credit: 27_500_000 }, { ...songHong(), ...bought }),
         ],
-        { currencyCode: 'USD', exchangeRate: '25000' },
+        { currencyCode: 'USD' },
       );
-      const sold = { foreignAmount: '100', lineExchangeRate: '275000', ...rated };
+      const sold = { foreignAmount: '100', rateType };
       await post(
         [
           lineOf(payable, { debit: 27_500_000 }, { ...songHong(), ...sold }),
           lineOf(dollars, { credit: 27_500_000 }, sold),
         ],
-        { currencyCode: 'USD', exchangeRate: '275000' },
+        { currencyCode: 'USD' },
       );
     });
 

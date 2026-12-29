@@ -20,16 +20,6 @@ import type {
   TPeriodLookup,
 } from './ledger-catalog.service';
 
-/** A line of the entry being checked. Its `lineNo` is its place in the list, from 1. */
-export interface IIssueLine extends IJournalEntryLineInput {
-  /**
-   * The book rate the server works out for the line. Left out until it is computed: the reason of
-   * a rate typed over it is then asked of nobody (ruling of 18/12). Posting passes the one saved
-   * with the draft, not one worked out again (M-09).
-   */
-  suggestedBookRate?: string | null;
-}
-
 /** What the checks read of an entry: the form sends it all, posting reads it back from the books. */
 export type TIssueEntry = Pick<
   IJournalEntryInput,
@@ -40,18 +30,17 @@ export type TIssueEntry = Pick<
   | 'documentNumber'
   | 'currencyCode'
   | 'inputMode'
-> & { lines: readonly IIssueLine[] };
+> & {
+  /** The `lineNo` of a line is its place in the list, from 1. */
+  lines: readonly IJournalEntryLineInput[];
+};
 
 /**
  * An entry and what the catalogues say about it today. The caller reads the facts through
  * `LedgerCatalogService`, under its locks when posting; nothing is read here.
  */
 export interface IJournalIssueCheck {
-  /**
-   * The entry as it is saved: its lines have gone through `normalizeLine` and the rounding of
-   * QT-03 e. They are not normalized again here, since that would work the dong of a line out of
-   * its foreign amount once more and lose the odd dong the rounding put on it.
-   */
+  /** The entry as it is saved: its lines have gone through `normalizeLine`. */
   entry: TIssueEntry;
   origin: EJournalEntryOrigin;
   /** The original of a reversal; `null` for any other entry. */
@@ -101,7 +90,11 @@ export const sortJournalIssues = <TIssue extends Pick<IJournalIssue, 'code' | 'l
 
 type TAccounts = IJournalIssueCheck['accounts'];
 
-const toContraLine = (accounts: TAccounts, line: IIssueLine, lineNo: number): IContraLine => ({
+const toContraLine = (
+  accounts: TAccounts,
+  line: IJournalEntryLineInput,
+  lineNo: number,
+): IContraLine => ({
   lineNo,
   pairNo: line.pairNo,
   debit: line.debit,
@@ -116,7 +109,7 @@ const toContraLine = (accounts: TAccounts, line: IIssueLine, lineNo: number): IC
  */
 const composeContraCodes = (
   { entry, accounts }: IJournalIssueCheck,
-  line: IIssueLine,
+  line: IJournalEntryLineInput,
   lineNo: number,
   contraLines: readonly IContraLine[],
 ): string[] =>
@@ -128,7 +121,7 @@ const composeContraCodes = (
 
 const findIssuesOfLine = (
   check: IJournalIssueCheck,
-  line: IIssueLine,
+  line: IJournalEntryLineInput,
   lineNo: number,
   contraLines: readonly IContraLine[],
 ): IJournalIssue[] => {
@@ -155,12 +148,21 @@ const findIssuesOfLine = (
       ? []
       : findCurrencyIssues({
           entryCurrency: entry.currencyCode,
-          side,
           account,
           contraAccountCodes: composeContraCodes(check, line, lineNo, contraLines),
+          isReversal: reversalOf !== null,
           line,
         });
-  return [...lineIssues, ...currencyIssues].map((issue) => ({ ...place, ...issue }));
+  // UC 4.2, 5a: "Hiện câu này thay cho câu của 9e".
+  const isDongMissing = currencyIssues.some(
+    ({ code }) => code === EJournalIssueCode.LineDongMissing,
+  );
+  return [
+    ...lineIssues.filter(
+      ({ code }) => !(isDongMissing && code === EJournalIssueCode.LineAmountInvalid),
+    ),
+    ...currencyIssues,
+  ].map((issue) => ({ ...place, ...issue }));
 };
 
 const collectIssues = (check: IJournalIssueCheck): IJournalIssue[] => {

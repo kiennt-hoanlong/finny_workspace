@@ -2569,6 +2569,7 @@ model JournalEntry {
   description            String                  @default("")
   currencyCode           String                  @default("VND") @db.Char(3)
   currency               Currency                @relation(fields: [currencyCode], references: [code], onDelete: Restrict)
+  /// 1 since each line works out its own rate; the rate typed for the entry on one saved before.
   exchangeRate           Decimal                 @default(1) @db.Decimal(18, 6)
   templateId             String?
   template               SampleEntry?            @relation(fields: [templateId], references: [id], onDelete: Restrict)
@@ -2688,16 +2689,19 @@ model JournalEntryLine {
   fundSource           CashSource?       @relation(fields: [fundSourceId], references: [id], onDelete: Restrict)
   /// In the currency of the entry; 0 on a revaluation line (QT-15 h).
   foreignAmount        Decimal?          @db.Decimal(18, 2)
-  lineExchangeRate     Decimal?          @db.Decimal(18, 6)
+  /// The dong over the foreign amount: 18 digits before the mark, for dong over 0.01.
+  lineExchangeRate     Decimal?          @db.Decimal(24, 6)
   rateType             ExchangeRateType?
   /// The book rate the server worked out at the last save. Never taken from the form.
-  suggestedBookRate    Decimal?          @db.Decimal(18, 6)
+  suggestedBookRate    Decimal?          @db.Decimal(24, 6)
+  /// Only on lines saved while the rate was typed.
   rateOverrideReason   String?           @db.VarChar(255)
   /// Empty: the description of the entry stands for it.
   description          String?
   /// The accounts on the other side, by code: `1121, 331` (QT-16). Worked out at each save.
   contraAccountText    String
   dueDate              DateTime?         @db.Date
+  /// Only on lines saved while the dong were worked out: this one took the odd dong.
   roundingAdjusted     Boolean           @default(false)
 
   cashFlowLines CashFlowLine[]

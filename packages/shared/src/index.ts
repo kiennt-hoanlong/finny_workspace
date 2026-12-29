@@ -29,6 +29,7 @@ export * from './journal-amend-api';
 export * from './journal-entry';
 export * from './journal-entry-api';
 export * from './journal-entry-detail';
+export * from './journal-rate';
 export * from './ledger-api';
 export * from './ledger-check';
 export * from './misa-account';

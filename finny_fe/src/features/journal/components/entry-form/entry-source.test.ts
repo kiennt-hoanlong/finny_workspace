@@ -1,6 +1,5 @@
 import {
   EDocumentNumberSource,
-  EEntrySide,
   EExchangeRateType,
   EJournalAttachmentPurpose,
   EJournalEntryInputMode,
@@ -24,7 +23,6 @@ describe('toEntryFormValues', () => {
       postingDate: '2027-02-12',
       documentNumberSource: 'SYSTEM',
       documentNumber: '',
-      exchangeRate: 1,
       inputMode: EJournalEntryInputMode.Line,
     });
     expect(
@@ -36,30 +34,44 @@ describe('toEntryFormValues', () => {
     expect(values.pairs).toHaveLength(1);
   });
 
-  it('keeps the foreign amount, the rate and the side of a line in a foreign currency', () => {
+  it('keeps the two amounts and the rate type of a line in a foreign currency', () => {
     if (!firstLine || !secondLine) throw new Error('the fixture has two lines');
     const values = toEntryFormValues({
       ...journalEntryCopyFixture,
       currencyCode: 'USD',
-      exchangeRate: '25000',
       lines: [
         firstLine,
         {
           ...secondLine,
           foreignAmount: '1200.50',
-          lineExchangeRate: '24990.000000',
+          lineExchangeRate: '24989.587672',
           rateType: EExchangeRateType.Book,
         },
       ],
     });
 
-    expect(values.exchangeRate).toBe(25_000);
-    expect(values.lines[0]).toMatchObject({ rateType: null, foreignAmount: null, side: null });
+    expect(values.lines[0]).toMatchObject({ rateType: null, foreignAmount: null });
     expect(values.lines[1]).toMatchObject({
-      rateType: EExchangeRateType.Book,
+      credit: 30_000_000,
       foreignAmount: 1200.5,
-      lineExchangeRate: 24_990,
-      side: EEntrySide.Credit,
+      rateType: EExchangeRateType.Book,
+      // As it was saved: the form does not pick another.
+      isRateTypeChosen: true,
+    });
+  });
+
+  it('lets the form pick the rate type of a foreign line saved without one', () => {
+    if (!firstLine) throw new Error('the fixture has two lines');
+    const values = toEntryFormValues({
+      ...journalEntryCopyFixture,
+      currencyCode: 'USD',
+      lines: [{ ...firstLine, foreignAmount: '0.00' }],
+    });
+
+    expect(values.lines[0]).toMatchObject({
+      foreignAmount: 0,
+      rateType: EExchangeRateType.Actual,
+      isRateTypeChosen: false,
     });
   });
 

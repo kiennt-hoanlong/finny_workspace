@@ -133,6 +133,8 @@ handlers to it; the trigger's own handlers still run.
   8 options.
 - Keyboard: Enter, Space, Arrow Up / Down or Alt+Arrow Down open at the selected option; arrows, Home / End and
   typing a letter move; Enter or Space picks; Escape or Tab close without a change.
+- `shouldOpenOnMount` shows the list as soon as the field appears: the editor of a grid cell
+  (`GridCustomEditCell`), so one click on the cell is enough. Name it with `aria-label`.
 
 ## Dates
 

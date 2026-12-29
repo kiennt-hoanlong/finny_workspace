@@ -8,6 +8,7 @@ import {
   getOptionsKey,
   getSelectOptions,
   getSelectTargetIndex,
+  getStartIndex,
   resolveSelectedValue,
 } from './select-options';
 import styles from './select.module.css';
@@ -15,7 +16,10 @@ import { useNativeSelect } from './use-native-select';
 
 import type { ComponentProps, KeyboardEvent, MouseEvent, RefObject } from 'react';
 
-type TSelectProps = Omit<ComponentProps<'select'>, 'multiple' | 'size'>;
+interface ISelectProps extends Omit<ComponentProps<'select'>, 'multiple' | 'size'> {
+  /** Shows its list as soon as it appears: the editor of a grid cell the user just clicked. */
+  shouldOpenOnMount?: boolean;
+}
 
 /** Name of the field from aria-label, aria-labelledby or its <label>, to name the list too. */
 const getFieldLabel = (field: HTMLElement | null): string | undefined => {
@@ -50,8 +54,9 @@ export const Select = ({
   'aria-label': ariaLabel,
   'aria-labelledby': ariaLabelledBy,
   'aria-describedby': ariaDescribedBy,
+  shouldOpenOnMount = false,
   ...nativeProps
-}: TSelectProps) => {
+}: ISelectProps) => {
   const ownId = useId();
   const triggerId = id ?? ownId;
   const listboxId = useId();
@@ -73,7 +78,7 @@ export const Select = ({
   // with the fallback; otherwise the native selection, empty when no option is selected.
   const selectedValue =
     value === undefined ? nativeValue : resolveSelectedValue(options, String(value));
-  const [listLabel, setListLabel] = useState<string>();
+  const [listLabel, setListLabel] = useState(ariaLabel);
   const selectedIndex = options.findIndex((option) => option.value === selectedValue);
   const {
     triggerRef,
@@ -82,7 +87,11 @@ export const Select = ({
     isOpen,
     open: setActiveIndex,
     close,
-  } = usePopup<number>({ side: 'bottom', align: 'start' });
+  } = usePopup<number>({
+    side: 'bottom',
+    align: 'start',
+    initialOpenState: shouldOpenOnMount ? getStartIndex(options, selectedIndex) : undefined,
+  });
   const getOptionId = (index: number) => `${listboxId}-${index}`;
 
   useLayoutEffect(() => {
@@ -92,7 +101,7 @@ export const Select = ({
 
   const openAt = (index: number) => {
     setListLabel(getFieldLabel(triggerRef.current));
-    setActiveIndex(index < 0 ? (getSelectTargetIndex('Home', options, -1) ?? -1) : index);
+    setActiveIndex(getStartIndex(options, index));
   };
 
   const choose = (index: number) => {

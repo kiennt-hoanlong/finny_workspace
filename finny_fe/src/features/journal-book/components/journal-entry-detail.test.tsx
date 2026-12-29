@@ -1,6 +1,7 @@
 import {
   composePermissionCode,
   EAuditModule,
+  EExchangeRateType,
   EJournalAttachmentPurpose,
   EJournalEntryAction,
   EJournalEntryCopyKind,
@@ -126,6 +127,43 @@ describe('JournalEntryDetail', () => {
         'Lịch sử thay đổi: Nguyễn Minh Khoa ghi sổ lúc 14/01/2027 10:15; Trần Thị Bình lập lúc 12/01/2027 09:15.',
       ),
     ).toBeInTheDocument();
+  });
+
+  it('adds the currency, the amounts and the rates of an entry in a foreign one (Figma 1823:72143)', () => {
+    const paidInDollars = {
+      foreignAmount: '1200.00',
+      rateType: EExchangeRateType.Book,
+      lineExchangeRate: '25000.000000',
+    };
+    renderDetail({
+      ...postedJournalEntryDetailFixture,
+      currencyCode: 'USD',
+      lines: postedJournalEntryDetailFixture.lines.map((line) =>
+        line.credit > 0 ? { ...line, ...paidInDollars } : line,
+      ),
+    });
+
+    expect(screen.getByText('Loại tiền').nextElementSibling).toHaveTextContent('USD');
+    const rows = within(linesTable()).getAllByRole('row');
+    const headers = within(nth(rows, 0)).getAllByRole('columnheader');
+    expect(headers.slice(0, 7).map((header) => header.textContent)).toEqual([
+      'Dòng',
+      'Tài khoản',
+      'Số nguyên tệ',
+      'Loại tỷ giá',
+      'Tỷ giá',
+      'Số tiền Nợ',
+      'Số tiền Có',
+    ]);
+    expect(cellsOf(nth(rows, 1)).slice(1, 7)).toEqual(['6427', '', '', '', '30.000.000', '']);
+    expect(cellsOf(nth(rows, 2)).slice(1, 7)).toEqual([
+      '1121',
+      '1.200,00',
+      'Ghi sổ',
+      '25.000',
+      '',
+      '30.000.000',
+    ]);
   });
 
   it('names a draft by its description, with the number it expects and no cash flow yet', async () => {

@@ -1,11 +1,10 @@
-import { EEntrySide } from '@finny/shared';
 import { useTranslation } from 'react-i18next';
 
 import { cn, GridCell, GridNumberEditCell, GridRow } from '@mindra-ui';
 
 import styles from './entry-lines.module.css';
-import { getRateTypes } from './foreign-line';
-import { DongCell, OffCell, RateTypeCell } from './foreign-line-cells';
+import { getLineRate, isForeignLine } from './foreign-line';
+import { OffCell, RateCell, RateTypeCell } from './foreign-line-cells';
 import { AccountCell } from './line-cells';
 import { LineActionsCell, LineTailCells } from './line-row-parts';
 import { getLineUsage } from './line-usage';
@@ -17,12 +16,6 @@ import type { TEntryLineFormValues } from '../../form-schemas';
 import type { TEntryLinesApi } from './use-entry-lines';
 import type { TForeignLinesApi } from './use-foreign-lines';
 import type { ILineCatalogs } from './use-line-catalogs';
-
-/** Digits of a rate with decimals: "Ghi sổ" brings an average (route 1.8). Typed rates are whole. */
-const RATE_DIGITS = 2;
-
-const getRateDigits = (rate: number | null): number =>
-  rate === null || Number.isInteger(rate) ? 0 : RATE_DIGITS;
 
 /**
  * "Chi tiết dòng" (design 4.2, USD): what the line is about, in a few words; its description when
@@ -61,9 +54,9 @@ interface IForeignLineRowProps {
 }
 
 /**
- * One row of the table of an entry in a foreign currency (Figma 739:58340). A line whose account
- * tracks the currency takes its foreign amount, rate type and rate, and its dong follows; the
- * others are typed in dong, their foreign boxes grey.
+ * One row of the table of an entry in a foreign currency (Figma 1665:212172). A line whose account
+ * tracks the currency takes its foreign amount and rate type beside its dong, and its rate follows;
+ * the others are in dong alone, their foreign boxes blank.
  */
 export const ForeignLineRow = ({
   index,
@@ -83,7 +76,7 @@ export const ForeignLineRow = ({
   const { t } = useTranslation('journal');
   const lineNo = index + 1;
   const name = (column: string): string => t('entryForm.lines.cellOfLine', { column, lineNo });
-  const isForeign = line.rateType !== null;
+  const isForeign = isForeignLine(line, account);
   const summary = getLineSummary(t, line);
 
   return (
@@ -91,7 +84,7 @@ export const ForeignLineRow = ({
       <GridCell>{lineNo}</GridCell>
       <AccountCell
         label={name(t('entryForm.lines.account'))}
-        onChange={(chosen) => lines.changeAccount(index, chosen)}
+        onChange={(chosen) => foreign.changeAccount(index, chosen)}
         value={line.account}
       />
       <GridCell className={styles.summary} title={summary}>
@@ -101,7 +94,7 @@ export const ForeignLineRow = ({
         <GridNumberEditCell
           fractionDigits={foreignDigits}
           label={name(t('entryForm.foreign.foreignAmount'))}
-          onCommit={(amount) => foreign.changeAmount(index, amount)}
+          onCommit={(amount) => foreign.changeForeignAmount(index, amount)}
           value={line.foreignAmount}
         />
       ) : (
@@ -111,46 +104,22 @@ export const ForeignLineRow = ({
         <RateTypeCell
           label={name(t('entryForm.foreign.rateType'))}
           onChange={(rateType) => foreign.changeRateType(index, rateType)}
-          options={getRateTypes(account, line.side)}
           value={line.rateType}
         />
       ) : (
         <OffCell />
       )}
-      {isForeign ? (
-        <GridNumberEditCell
-          fractionDigits={getRateDigits(line.lineExchangeRate)}
-          label={name(t('entryForm.foreign.rate'))}
-          onCommit={(rate) => foreign.changeRate(index, rate)}
-          value={line.lineExchangeRate}
-        />
-      ) : (
-        <OffCell />
-      )}
-      {isForeign ? (
-        [EEntrySide.Debit, EEntrySide.Credit].map((side) => (
-          <DongCell
-            key={side}
-            line={line}
-            lineNo={lineNo}
-            onSwitch={() => foreign.switchSide(index, side)}
-            side={side}
-          />
-        ))
-      ) : (
-        <>
-          <GridNumberEditCell
-            label={name(t('entryForm.lines.debit'))}
-            onCommit={(debit) => lines.change(index, { debit })}
-            value={line.debit}
-          />
-          <GridNumberEditCell
-            label={name(t('entryForm.lines.credit'))}
-            onCommit={(credit) => lines.change(index, { credit })}
-            value={line.credit}
-          />
-        </>
-      )}
+      {isForeign ? <RateCell rate={getLineRate(line)} /> : <OffCell />}
+      <GridNumberEditCell
+        label={name(t('entryForm.lines.debit'))}
+        onCommit={(debit) => foreign.changeDebit(index, debit)}
+        value={line.debit}
+      />
+      <GridNumberEditCell
+        label={name(t('entryForm.lines.credit'))}
+        onCommit={(credit) => foreign.changeCredit(index, credit)}
+        value={line.credit}
+      />
       <GridCell
         className={cn(styles.summary, isUnclassified && styles.unclassified)}
         title={cashFlowText}

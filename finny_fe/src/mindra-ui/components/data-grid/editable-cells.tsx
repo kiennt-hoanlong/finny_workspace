@@ -233,11 +233,12 @@ interface IGridCustomEditCellProps {
   children: (editor: IGridCellEditor) => ReactNode;
 }
 
-/** Focuses the first field of the editor once it appears and selects its text. */
+/** Focuses the first field of the editor once it appears and selects its text, if it has some. */
 const focusEditor = (node: HTMLElement | null): void => {
-  const field = node?.querySelector('input');
+  // The `<select>` of a Select hands the focus on to the field the user sees.
+  const field = node?.querySelector<HTMLInputElement | HTMLSelectElement>('input, select');
   field?.focus();
-  field?.select();
+  if (field instanceof HTMLInputElement) field.select();
 };
 
 /**
