@@ -223,7 +223,9 @@ describe('Ledger integrity (e2e)', () => {
       expect.objectContaining({ checkType: PeriodChecksum, period: january() }),
     ]);
     expect(await findingsOf(PeriodChecksum)).toHaveLength(2);
-    expect((await readNotices(app, ceoId))[0]).toContain('kỳ 01/2027, 02/2027 bị sửa ngoài Finny');
+    expect((await readNotices(app, ceoId))[0]).toContain(
+      'kỳ 01/2027, 02/2027 đã khóa bị sửa ngoài Finny: mã kiểm tra sổ của kỳ khác mã đã lưu. Hệ thống đã mở sự cố',
+    );
   });
 
   it('looks again once it holds the books, before it records a finding (pair 8)', async () => {
