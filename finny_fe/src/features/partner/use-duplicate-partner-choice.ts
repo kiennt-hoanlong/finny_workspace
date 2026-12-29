@@ -1,6 +1,7 @@
 import { useState } from 'react';
 
 import {
+  EApiErrorCode,
   EAuditModule,
   EPartnerDuplicateSignal,
   EPartnerStatus,
@@ -9,7 +10,7 @@ import {
 import { useTranslation } from 'react-i18next';
 
 import { useWritePermission } from '@/features/access';
-import { useIsMounted } from '@/lib';
+import { hasErrorCode, useIsMounted } from '@/lib';
 
 import { useUpdatePartnerMutation } from './hooks';
 import { getPartnerErrorText } from './partner-error-text';
@@ -72,7 +73,8 @@ const isInternalTaxCodeMatch = ({ partner, signals }: IPartnerDuplicateSuggestio
  * The answers of the "Có phải là …?" dialog that ask first or take more than one request (QT-22).
  * "Dùng đối tác này" saves the name typed as another name of the partner picked (b), which the
  * Create cell allows, as it allows the form. A partner not in use is used again first, which only
- * the Delete cell may do (g). What the partner lacks is asked after, of the Update cell (c): see
+ * the Delete cell may do (g), whether the list showed it so or it was stopped since: the backend
+ * keeps no name for it. What the partner lacks is asked after, of the Update cell (c): see
  * `usePartnerSupplement`. "Không phải, thêm đối tác mới" asks first when a company of the group has
  * the tax code (d).
  */
@@ -103,13 +105,15 @@ export const useDuplicatePartnerChoice = ({
    * goes by, which the backend does not save again: it answers with the partner either way, and
    * that is the version QT-22 c fills in.
    */
-  const goOnWith = ({ id }: Pick<IPartner, 'id'>): void => {
+  const goOnWith = ({ id }: Pick<IPartner, 'id'>, onError?: (error: Error) => void): void => {
     if (!duplicates) return;
-    aliasAddition.mutate({ id, input: { name: duplicates.input.name } });
+    aliasAddition.mutate({ id, input: { name: duplicates.input.name } }, { onError });
   };
   // "Dùng lại" is one press that takes two requests: the second goes once the first is done, even
   // when the form was left between them.
-  const reactivation = useUpdatePartnerMutation(goOnWith);
+  const reactivation = useUpdatePartnerMutation((saved) => {
+    goOnWith(saved);
+  });
 
   const reset = (): void => {
     setPrompt(null);
@@ -118,16 +122,24 @@ export const useDuplicatePartnerChoice = ({
     reactivation.reset();
   };
 
+  const askToReactivate = (partner: IPartnerDuplicateCandidate): void => {
+    if (canReactivate) setPrompt({ kind: 'reactivate', partner });
+    else setBlocked(partner);
+  };
+
   /** "Dùng đối tác này" on the partner picked. */
   const chooseExisting = ({ partner }: IPartnerDuplicateSuggestion): void => {
     reset();
-    if (partner.status !== EPartnerStatus.Inactive) {
-      goOnWith(partner);
-    } else if (canReactivate) {
-      setPrompt({ kind: 'reactivate', partner });
-    } else {
-      setBlocked(partner);
+    if (partner.status === EPartnerStatus.Inactive) {
+      askToReactivate(partner);
+      return;
     }
+    goOnWith(partner, (error) => {
+      if (!hasErrorCode(error, EApiErrorCode.PartnerInactive)) return;
+      // The question tells it all: the refusal itself is not shown.
+      aliasAddition.reset();
+      askToReactivate(partner);
+    });
   };
 
   /** "Không phải, thêm đối tác mới". */

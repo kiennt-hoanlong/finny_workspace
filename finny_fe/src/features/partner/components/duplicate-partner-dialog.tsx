@@ -1,5 +1,6 @@
 import { useState } from 'react';
 
+import { EPartnerDuplicateSignal } from '@finny/shared';
 import { useTranslation } from 'react-i18next';
 
 import { useHoldEscape } from '@/lib';
@@ -13,7 +14,6 @@ import {
   DialogTitle,
 } from '@mindra-ui';
 
-import { isNewPartnerName } from '../format';
 import styles from './duplicate-partner-dialog.module.css';
 import { DuplicatePartnerOptions } from './duplicate-partner-options';
 
@@ -42,7 +42,8 @@ interface IDuplicatePartnerDialogProps {
 
 /**
  * The description, by the number of partners offered and by whether the name typed on the form
- * is new to the partner picked: a name it already goes by is not saved again.
+ * is new to the partner picked. One it goes by, as its name or as another of its names, is not saved
+ * again: the backend compares them alike for the signal and for the save ("tên chuẩn hóa").
  */
 const DESCRIPTION_KEYS = {
   single: { newName: 'duplicate.description', knownName: 'duplicate.descriptionKnownName' },
@@ -72,11 +73,8 @@ export const DuplicatePartnerDialog = ({
 
   if (!selected) return null;
 
-  const { partner } = selected;
-  // A partner offered lists no other names: only its name tells one the backend would not save.
-  const nameKey = isNewPartnerName({ name: partner.name, aliases: [] }, typedName)
-    ? 'newName'
-    : 'knownName';
+  const { partner, signals } = selected;
+  const nameKey = signals.includes(EPartnerDuplicateSignal.SameName) ? 'knownName' : 'newName';
   const descriptionKey = DESCRIPTION_KEYS[suggestions.length === 1 ? 'single' : 'many'][nameKey];
   const description = t(descriptionKey, { name: typedName });
   const handleUseExisting = (): void => {

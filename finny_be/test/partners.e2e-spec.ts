@@ -924,6 +924,24 @@ describe('partner directory', () => {
       await expect(app.prisma.partnerAlias.count()).resolves.toBe(0);
     });
 
+    it('keeps no name for a partner stopped since it was offered, until it is used again (QT-22 g)', async () => {
+      const partner = await createPartner(minhAn);
+      const setStatus = async (status: EPartnerStatus): Promise<void> => {
+        expect((await patch(`/partners/${partner.id}`, { status })).status).toBe(200);
+      };
+      const addAlias = () => post(`/partners/${partner.id}/aliases`, { name: 'Cty Minh An' });
+
+      await setStatus(EPartnerStatus.Inactive);
+      const refused = await addAlias();
+      const kept = await app.prisma.partnerAlias.count();
+      await setStatus(EPartnerStatus.Active);
+      const added = await addAlias();
+
+      expect([refused.status, refused.code]).toEqual([409, EApiErrorCode.PartnerInactive]);
+      expect(kept).toBe(0);
+      expect(partnerWithSavedAliasSchema.parse(added.data).savedAlias).toBe('Cty Minh An');
+    });
+
     it('keeps one copy of a name that two requests add together', async () => {
       const partners = app.get(PartnersService);
       const context = composeSystemAuditContext(EAuditSource.User);
@@ -934,8 +952,12 @@ describe('partner directory', () => {
           partners.addAlias(partner.id, { name: `MINH AN ${round}` }, actor.user.id, context),
         ]);
 
-        // Only one of them says it was added.
-        expect(replies.filter(({ savedAlias }) => savedAlias !== null)).toHaveLength(1);
+        // Only one of them says it was added: the one whose spelling is kept.
+        const kept = await app.prisma.partnerAlias.findFirstOrThrow({
+          where: { partnerId: partner.id, name: { endsWith: ` ${round}` } },
+          select: { name: true },
+        });
+        expect(replies.flatMap(({ savedAlias }) => savedAlias ?? [])).toEqual([kept.name]);
       }
       await expect(app.prisma.partnerAlias.count()).resolves.toBe(ROUNDS);
     });

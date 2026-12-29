@@ -147,6 +147,15 @@ const pickInternalCompany = async (company: string) => {
   await userEvent.click(await screen.findByRole('option', { name: company }));
 };
 
+/** Refuses the next "Dùng đối tác này": the partner was stopped since it was offered (QT-22 g). */
+const refuseStoppedPartner = () => {
+  server.use(
+    http.post('*/partners/:id/aliases', refusePartner(EApiErrorCode.PartnerInactive, 409), {
+      once: true,
+    }),
+  );
+};
+
 /** Answers `POST /partners` with the refusal `code` of the backend. */
 const refuseCreation = (code: EApiErrorCode, status = 400) => {
   server.use(http.post('*/partners', () => HttpResponse.json({ code }, { status })));
@@ -1047,7 +1056,11 @@ describe('CreatePartnerForm', () => {
   });
 
   it('words the dialog for the partner picked: a name it goes by is not saved again', async () => {
-    answerPartners([existingSuggestion, sameNameSuggestion]);
+    // DT00126 goes by it as another of its names, which the dialog does not list.
+    answerPartners([
+      existingSuggestion,
+      { ...otherSuggestion, signals: [EPartnerDuplicateSignal.SameName] },
+    ]);
     const aliases = answerAliases({ partner: { code: 'DT00126' }, isKnownName: true });
     const { router } = renderWithProviders(<CreatePartnerForm />);
 
@@ -1114,6 +1127,40 @@ describe('CreatePartnerForm', () => {
     await save();
     expect(await screen.findByRole('dialog')).toBeInTheDocument();
     expect(requests.searches).toHaveLength(2);
+  });
+
+  it('tells no more of an earlier save that failed, back from the dialog on "Edit again"', async () => {
+    answerPartners();
+    refuseCreation(EApiErrorCode.PermissionDenied, 403);
+    renderWithProviders(<CreatePartnerForm />);
+    await fillSupplier();
+    await save();
+    expect(await screen.findByText('The partner was not saved')).toBeInTheDocument();
+
+    answerPartners([existingSuggestion]);
+    await save();
+    const dialog = await screen.findByRole('dialog');
+    await userEvent.click(within(dialog).getByRole('button', { name: EDIT_AGAIN }));
+
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(listMessages()).toEqual([]);
+  });
+
+  it('offers a partner refused before anew on the next save, once the new one was refused too', async () => {
+    answerPartners([existingSuggestion]);
+    answerAliases({ failure: refusePartner(EApiErrorCode.PermissionDenied, 403) });
+    renderWithProviders(<CreatePartnerForm />);
+    const dialog = await saveIntoDialog();
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Use this partner' }));
+    await within(dialog).findByRole('alert');
+    refuseCreation(EApiErrorCode.PermissionDenied, 403);
+    await userEvent.click(within(dialog).getByRole('button', { name: ADD_NEW }));
+    expect(await screen.findByText('The partner was not saved')).toBeInTheDocument();
+
+    await save();
+
+    const next = await screen.findByRole('dialog');
+    expect(within(next).queryByRole('alert')).not.toBeInTheDocument();
   });
 
   it('goes back to the form on Escape, and asks again on the next save', async () => {
@@ -1243,6 +1290,78 @@ describe('CreatePartnerForm', () => {
       { method: 'POST', id: 'pt-140', body: { name: 'An Phat Paper Co., Ltd' } },
     ]);
     expect(requests.bodies).toEqual([]);
+  });
+
+  it('holds "Use again" through both of its requests: no button, no Escape', async () => {
+    signInWith(fin03Cells(EPermissionAction.Create, EPermissionAction.Delete));
+    answerPartners([inactiveDuplicateSuggestionFixture]);
+    const reactivated = Promise.withResolvers<undefined>();
+    const named = Promise.withResolvers<undefined>();
+    const updates = answerPartnerUpdates({ hold: reactivated.promise });
+    const aliases = answerAliases({ hold: named.promise });
+    const { router } = renderWithProviders(<CreatePartnerForm />);
+
+    const dialog = await saveIntoDialog();
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Use this partner' }));
+    const prompt = await screen.findByRole('dialog', { name: REACTIVATE_PROMPT });
+    await userEvent.click(within(prompt).getByRole('button', { name: 'Use again' }));
+
+    const expectHeld = async () => {
+      expect(await within(prompt).findByRole('button', { name: 'Saving…' })).toBeDisabled();
+      expect(within(prompt).getByRole('button', { name: 'No' })).toBeDisabled();
+      expect(fireEvent.keyDown(document.body, { key: 'Escape' })).toBe(false);
+    };
+    await expectHeld();
+    reactivated.resolve(undefined);
+    await waitFor(() => expect(aliases).toHaveLength(1));
+    await expectHeld();
+    named.resolve(undefined);
+    await waitFor(() => expect(router.state.location.pathname).toBe('/catalogs/partners/pt-140'));
+    expect(updates).toHaveLength(1);
+  });
+
+  it('asks to use a partner stopped since it was offered again, then uses it (QT-22 g)', async () => {
+    signInWith(fin03Cells(EPermissionAction.Create, EPermissionAction.Delete));
+    const requests = answerPartners([existingSuggestion]);
+    const sent = answerReactivation({ partner: { ...reactivatedPartner, id: 'pt-125' } });
+    refuseStoppedPartner();
+    const { router } = renderWithProviders(<CreatePartnerForm />);
+
+    const dialog = await saveIntoDialog();
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Use this partner' }));
+
+    const prompt = await screen.findByRole('dialog', {
+      name: 'Partner DT00125 is inactive. Use it again?',
+    });
+    // The question tells it all.
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(sent).toEqual([]);
+    await userEvent.click(within(prompt).getByRole('button', { name: 'Use again' }));
+
+    await waitFor(() => expect(router.state.location.pathname).toBe('/catalogs/partners/pt-125'));
+    expect(sent).toEqual([
+      { method: 'PATCH', id: 'pt-125', body: { status: 'ACTIVE' } },
+      { method: 'POST', id: 'pt-125', body: { name: 'An Phat Paper Co., Ltd' } },
+    ]);
+    expect(requests.bodies).toEqual([]);
+  });
+
+  it('sends whoever may not use a partner stopped since again to an accountant (QT-22 g)', async () => {
+    signInWith(fin03Cells(EPermissionAction.Create, EPermissionAction.Update));
+    answerPartners([existingSuggestion]);
+    refuseStoppedPartner();
+    const { router } = renderWithProviders(<CreatePartnerForm />);
+
+    const dialog = await saveIntoDialog();
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Use this partner' }));
+
+    const alert = await within(dialog).findByRole('alert');
+    expect(alert).toHaveTextContent('This partner could not be used');
+    expect(alert).toHaveTextContent(
+      'Partner DT00125 is inactive. Ask an accountant to make it active again',
+    );
+    expect(screen.getAllByRole('dialog')).toEqual([dialog]);
+    expect(router.state.location.pathname).toBe('/');
   });
 
   it('keeps the question open and says why the partner could not be used again', async () => {

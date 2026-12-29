@@ -177,7 +177,8 @@ export class PartnersController {
   /**
    * "Dùng đối tác này" wherever a partner is typed: the Create cell, since keeping the name typed
    * as an alias needs no Update (QT-22 b). Answers with the partner, whether the name was new to it
-   * or not, and with the name when it was.
+   * or not, and with the name when it was. `409 PARTNER_INACTIVE` for a partner stopped since it
+   * was offered: it is used again first (QT-22 g).
    */
   @ApiEnvelope(PartnerWithSavedAliasResponseDto)
   @ApiErrors(HttpStatus.NOT_FOUND, HttpStatus.CONFLICT)
