@@ -75,9 +75,54 @@ describe('FIN-04 linking a Lark account', () => {
     await app.close();
   });
 
+  describe('the home page line at the next login (Đăng nhập lần kế tiếp sau khi tự liên kết)', () => {
+    it('tells of the link at the first login after it, and at no other', async () => {
+      await link(qc, 'ou_1009', 'Trưởng bộ phận QC');
+      const [saved] = await linksOf(group.people.qcHead.id);
+
+      expect((await statusOf(qc)).linkedSinceLastLogin).toBeNull();
+
+      const next = await openSession(app, group.people.qcHead.email);
+      expect((await statusOf(next)).linkedSinceLastLogin).toEqual({
+        displayName: 'Trưởng bộ phận QC',
+        at: saved?.confirmedAt?.toISOString(),
+      });
+      // The session it was linked in stays without the line.
+      expect((await statusOf(qc)).linkedSinceLastLogin).toBeNull();
+
+      const later = await openSession(app, group.people.qcHead.email);
+      expect((await statusOf(later)).linkedSinceLastLogin).toBeNull();
+      expect((await statusOf(next)).linkedSinceLastLogin).not.toBeNull();
+    });
+
+    it('tells nothing of a link Finny matched by email, nor once the link is removed', async () => {
+      await app.prisma.larkLink.create({
+        data: {
+          userId: group.people.qcHead.id,
+          openId: 'ou_2001',
+          unionId: 'on_2001',
+          source: ELarkLinkSource.EmailMatch,
+          displayName: 'Trưởng bộ phận QC',
+        },
+      });
+      const matched = await openSession(app, group.people.qcHead.email);
+      expect((await statusOf(matched)).linkedSinceLastLogin).toBeNull();
+
+      await remove(matched);
+      await link(matched, 'ou_1009');
+      await remove(matched);
+      const next = await openSession(app, group.people.qcHead.email);
+      expect(await statusOf(next)).toMatchObject({ link: null, linkedSinceLastLogin: null });
+    });
+  });
+
   describe('linking for the first time', () => {
     it('shows "Chưa liên kết" to someone without a link', async () => {
-      expect(await statusOf(qc)).toEqual({ isLarkConnected: true, link: null });
+      expect(await statusOf(qc)).toEqual({
+        isLarkConnected: true,
+        link: null,
+        linkedSinceLastLogin: null,
+      });
     });
 
     it('asks for the password again before sending the person to Lark (E8)', async () => {
@@ -385,7 +430,7 @@ describe('FIN-04 linking a Lark account', () => {
 
       expect(answerOf(wrong)).toEqual([403, EApiErrorCode.PasswordConfirmationWrong]);
       expect(larkUnlinkResultSchema.parse(reply.data)).toEqual({ hasLoggedOutPhones: null });
-      expect(await statusOf(qc)).toEqual({ isLarkConnected: true, link: null });
+      expect(await statusOf(qc)).toMatchObject({ isLarkConnected: true, link: null });
       expect((await linksOf(qc.userId))[0]).toMatchObject({ endReason: 'UNLINKED_BY_SELF' });
       expect((await noticesOf('LARK_LINK_ENDED'))[0]?.larkAccount).toBe('on_1009');
       expect((await noticesOf('CONTROL_LARK_LINK_CHANGED'))[0]?.body).toMatch(

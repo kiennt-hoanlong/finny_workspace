@@ -5,6 +5,7 @@ import {
   ILarkLinkConfirmation,
   ILarkLinkReturn,
   ILarkLinkStart,
+  ILarkLinkNews,
   ILarkLinkStatus,
   ILarkUnlinkRequest,
   ILarkUnlinkResult,
@@ -69,6 +70,17 @@ export class LarkLinkStatusResponseDto implements ILarkLinkStatus {
 
   @ApiProperty({ type: LarkLinkResponseDto, nullable: true })
   link!: LarkLinkResponseDto | null;
+
+  @ApiProperty({ type: () => LarkLinkNewsResponseDto, nullable: true })
+  linkedSinceLastLogin!: LarkLinkNewsResponseDto | null;
+}
+
+export class LarkLinkNewsResponseDto implements ILarkLinkNews {
+  @ApiProperty()
+  displayName!: string;
+
+  @ApiProperty({ format: 'date-time' })
+  at!: string;
 }
 
 export class LarkLinkStartResponseDto implements ILarkLinkStart {

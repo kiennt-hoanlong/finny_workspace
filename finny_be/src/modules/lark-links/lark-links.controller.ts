@@ -54,7 +54,7 @@ export class LarkLinksController {
   @ApiEnvelope(LarkLinkStatusResponseDto)
   @Get('me/lark-link')
   findOwn(@CurrentUser() user: IAuthUser): Promise<ILarkLinkStatus> {
-    return this.linking.findStatus(user.id);
+    return this.linking.findStatus(user);
   }
 
   @HttpCode(HttpStatus.OK)

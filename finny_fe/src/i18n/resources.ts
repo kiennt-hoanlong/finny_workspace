@@ -16,6 +16,7 @@ import enFiscalYear from './locales/en/fiscal-year.json';
 import enJournalAmend from './locales/en/journal-amend.json';
 import enJournalBook from './locales/en/journal-book.json';
 import enJournal from './locales/en/journal.json';
+import enLarkLink from './locales/en/lark-link.json';
 import enLedger from './locales/en/ledger.json';
 import enMisaAccount from './locales/en/misa-account.json';
 import enNotice from './locales/en/notice.json';
@@ -50,6 +51,7 @@ import viFiscalYear from './locales/vi/fiscal-year.json';
 import viJournalAmend from './locales/vi/journal-amend.json';
 import viJournalBook from './locales/vi/journal-book.json';
 import viJournal from './locales/vi/journal.json';
+import viLarkLink from './locales/vi/lark-link.json';
 import viLedger from './locales/vi/ledger.json';
 import viMisaAccount from './locales/vi/misa-account.json';
 import viNotice from './locales/vi/notice.json';
@@ -97,6 +99,7 @@ export const RESOURCES: Record<TLocale, TLocaleResources> = {
     approval: viApproval,
     accountingPolicy: viAccountingPolicy,
     voucherType: viVoucherType,
+    larkLink: viLarkLink,
     notice: viNotice,
     numberingRule: viNumberingRule,
     sampleEntry: viSampleEntry,
@@ -133,6 +136,7 @@ export const RESOURCES: Record<TLocale, TLocaleResources> = {
     approval: enApproval,
     accountingPolicy: enAccountingPolicy,
     voucherType: enVoucherType,
+    larkLink: enLarkLink,
     notice: enNotice,
     numberingRule: enNumberingRule,
     sampleEntry: enSampleEntry,

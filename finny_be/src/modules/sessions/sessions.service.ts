@@ -344,6 +344,24 @@ export class SessionsService {
     return session.endedAt.getTime() < session.createdAt.getTime() + this.maxSeconds * 1000;
   }
 
+  /**
+   * Whether session `id` is the first one its user opened after `moment`: FIN-04 "Đăng nhập lần kế
+   * tiếp sau khi tự liên kết" tells of a link at that login alone.
+   */
+  async isFirstOpenedSince(id: string, userId: string, moment: Date): Promise<boolean> {
+    const session = await this.prisma.session.findFirst({
+      where: { id, userId, createdAt: { gt: moment } },
+      select: { createdAt: true },
+    });
+    if (!session) {
+      return false;
+    }
+    const earlier = await this.prisma.session.count({
+      where: { userId, createdAt: { gt: moment, lt: session.createdAt } },
+    });
+    return earlier === 0;
+  }
+
   /** Whose session it is: the owner of a session, live or not. */
   async findOwnerId(id: string): Promise<string | null> {
     const session = await this.prisma.session.findFirst({

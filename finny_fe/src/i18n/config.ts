@@ -34,6 +34,7 @@ export const LIST_NS_I18N = [
   'approval',
   'accountingPolicy',
   'voucherType',
+  'larkLink',
   'notice',
   'numberingRule',
   'sampleEntry',

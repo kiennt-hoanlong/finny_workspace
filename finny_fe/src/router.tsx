@@ -9,9 +9,6 @@ import {
   RequireAuth,
   SessionGate,
 } from '@/features/auth';
-import { COMPANIES_PATH } from '@/features/company';
-import { DEPARTMENTS_PATH } from '@/features/department';
-import { EMPLOYEES_PATH } from '@/features/employee';
 import {
   ACCOUNTING_PATH,
   CASH_FLOW_PATH,
@@ -30,32 +27,26 @@ import {
   SUB_LEDGER_PATH,
   TRIAL_BALANCE_PATH,
 } from '@/features/journal';
-import { NOTICES_PATH } from '@/features/notice';
+import { LARK_LINK_PATH, LARK_LINK_RETURN_PATH } from '@/features/lark-link';
 import { PARTNERS_PATH } from '@/features/partner';
-import { USERS_PATH } from '@/features/user';
 import { isApiError } from '@/lib';
 import {
-  AccessReviewPage,
   AccountingPage,
   AmendJournalEntryPage,
   AppLayout,
   CashFlowPage,
   CatalogsPage,
-  CeoApprovalsPage,
   ChangePasswordPage,
-  CompaniesPage,
-  CompanyDetailPage,
-  DepartmentsPage,
   EditJournalEntryPage,
   EditPartnerPage,
-  EmployeeDetailPage,
-  EmployeesPage,
   GeneralLedgerPage,
   HomePage,
   ImportPartnersPage,
   JournalDraftsPage,
   JournalEntryPage,
   JournalPage,
+  LarkLinkPage,
+  LarkLinkReturnPage,
   LoginPage,
   NewJournalEntryPage,
   NewPartnerPage,
@@ -67,26 +58,20 @@ import {
   PartnerPagesLayout,
   PartnersPage,
   PartyBalancesPage,
-  PayrollApprovalsPage,
   PayrollImportPage,
   PayrollImportsPage,
   ProfilePage,
   ReconciliationPage,
   ReverseJournalEntryPage,
-  RolesPage,
   RootLayout,
   RouteError,
-  SentNoticesPage,
-  SessionsPage,
   SessionUserChangedPage,
   SubLedgerPage,
-  SystemPage,
   TrialBalancePage,
-  UserDetailPage,
-  UsersPage,
 } from '@/pages';
 
 import { catalogRoutes } from './catalog-routes';
+import { systemRoutes } from './system-routes';
 
 import type { RouteObject } from 'react-router';
 
@@ -193,37 +178,13 @@ export const routes: RouteObject[] = [
                   { path: RECONCILIATION_PATH, element: <ReconciliationPage /> },
                   // "Dòng tiền" (FIN-13 UC 4.14).
                   { path: CASH_FLOW_PATH, element: <CashFlowPage /> },
-                  // The overview of "Hệ thống": the way to its screens (FIN-01 UC 4.12).
-                  { path: APP_PATHS.system, element: <SystemPage /> },
-                  {
-                    path: USERS_PATH,
-                    children: [
-                      { index: true, element: <UsersPage /> },
-                      { path: ':id', element: <UserDetailPage /> },
-                    ],
-                  },
-                  { path: COMPANIES_PATH, element: <CompaniesPage /> },
-                  { path: `${COMPANIES_PATH}/:id`, element: <CompanyDetailPage /> },
-                  { path: DEPARTMENTS_PATH, element: <DepartmentsPage /> },
-                  // FIN-01 UC 4.8.
-                  {
-                    path: EMPLOYEES_PATH,
-                    children: [
-                      { index: true, element: <EmployeesPage /> },
-                      { path: ':id', element: <EmployeeDetailPage /> },
-                    ],
-                  },
-                  { path: APP_PATHS.payrollApprovals, element: <PayrollApprovalsPage /> },
-                  // FIN-01 UC 4.11 and 4.12.
-                  { path: APP_PATHS.roles, element: <RolesPage /> },
-                  { path: APP_PATHS.accessReview, element: <AccessReviewPage /> },
-                  { path: APP_PATHS.sessions, element: <SessionsPage /> },
-                  // FIN-04 UC-02: "Quản trị › Kết nối › Thông báo đã gửi".
-                  { path: NOTICES_PATH, element: <SentNoticesPage /> },
-                  // FIN-21 UC 4.9: open to a CEO and to whoever sent a request.
-                  { path: APP_PATHS.ceoApprovals, element: <CeoApprovalsPage /> },
+                  // "Hệ thống": the overview and the administration screens.
+                  ...systemRoutes,
                   // Needs no permission: every signed-in user has a profile (FIN-01 QT-33).
                   { path: PROFILE_PATH, element: <ProfilePage /> },
+                  // FIN-04 UC-03: one's own Lark account, and where Lark sends the person back.
+                  { path: LARK_LINK_PATH, element: <LarkLinkPage /> },
+                  { path: LARK_LINK_RETURN_PATH, element: <LarkLinkReturnPage /> },
                   { path: '*', element: <NotFoundPage /> },
                 ],
               },

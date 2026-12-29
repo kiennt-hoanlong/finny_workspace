@@ -4,6 +4,7 @@ import { ErrorState, ListSkeleton, PageTitle } from '@/components/common';
 import { NoPermissionNotice } from '@/features/access';
 import { HomeTileGrid, sortHomeTiles, useRoleHomeTiles, useWorkingRoles } from '@/features/home';
 import { useAccountingHomeTiles } from '@/features/journal';
+import { LarkLinkReminder } from '@/features/lark-link';
 import { usePendingApprovalTile } from '@/features/pending-approval';
 import { isApiError } from '@/lib';
 
@@ -60,6 +61,7 @@ export const HomePage = () => {
     <section className={styles.section}>
       <PageTitle />
       <NoPermissionNotice />
+      <LarkLinkReminder />
       <h1 className={styles.hero}>{t('home.title')}</h1>
       <p>{t('home.description')}</p>
       {renderTiles()}

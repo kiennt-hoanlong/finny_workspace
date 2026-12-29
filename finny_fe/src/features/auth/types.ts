@@ -59,6 +59,8 @@ export interface IPasswordFieldRefusal {
 /** What `usePasswordConfirmation` hands to `ConfirmPasswordDialog`. */
 export interface IConfirmPasswordDialogProps {
   isOpen: boolean;
+  /** The deed the password is asked for, where the spec names the box after it. Left out: the common title. */
+  title?: string;
   /**
    * The line under the title, naming the deed (FIN-02 mục 2.3 dòng 13): "<Việc> cần nhập lại mật
    * khẩu. Hãy nhập mật khẩu đang dùng của bạn". Left out: the common line.

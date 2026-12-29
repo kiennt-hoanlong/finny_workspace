@@ -15,3 +15,4 @@ export * from './ledger-fixtures';
 export * from './journal-amend-fixtures';
 export * from './cash-flow-fixtures';
 export * from './notice-fixtures';
+export * from './lark-link-fixtures';

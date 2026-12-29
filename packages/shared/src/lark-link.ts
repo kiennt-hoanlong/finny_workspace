@@ -49,11 +49,23 @@ export interface ILarkLink {
   canSignIn: boolean;
 }
 
+/**
+ * FIN-04 "Đăng nhập lần kế tiếp sau khi tự liên kết": the link the person confirmed before this
+ * login and after the one before it, which the home page tells once.
+ */
+export interface ILarkLinkNews {
+  displayName: string;
+  /** When the person confirmed the link. */
+  at: string;
+}
+
 /** `GET /me/lark-link`. */
 export interface ILarkLinkStatus {
   /** Whether the connection to Lark is set up: without it nothing can be linked (E1). */
   isLarkConnected: boolean;
   link: ILarkLink | null;
+  /** `null`: the link is not new to this login, or there is none. */
+  linkedSinceLastLogin: ILarkLinkNews | null;
 }
 
 /** `POST /me/lark-link/start`: where the browser goes next. */

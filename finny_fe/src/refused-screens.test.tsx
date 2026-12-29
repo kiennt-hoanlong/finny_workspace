@@ -88,6 +88,8 @@ const OPEN_PAGES = [
   '/login',
   '/profile',
   '/change-password',
+  '/lark-link',
+  '/lark-link/return',
   APP_PATHS.payrollApprovals,
   APP_PATHS.ceoApprovals,
   `${APP_PATHS.partners}/code-changes/${ID}`,

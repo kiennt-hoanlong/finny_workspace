@@ -12,6 +12,9 @@ const linkSchema = z.strictObject({
 export const larkLinkStatusSchema = z.strictObject({
   isLarkConnected: z.boolean(),
   link: linkSchema.nullable(),
+  linkedSinceLastLogin: z
+    .strictObject({ displayName: z.string(), at: z.iso.datetime() })
+    .nullable(),
 });
 
 export const larkLinkStartSchema = z.strictObject({ authorizeUrl: z.url() });

@@ -25,6 +25,7 @@ import { PermissionsService } from '../access-control/permissions.service';
 import { ILarkLinkView } from '../lark-accounts/lark-link.view';
 import { LarkLinksService } from '../lark-accounts/lark-links.service';
 import { NotificationsService } from '../notifications/notifications.service';
+import { SessionsService } from '../sessions/sessions.service';
 import { UserScopeService } from '../users/user-scope.service';
 import { ILinkActor, LarkLinkChangesService } from './lark-link-changes.service';
 import { LarkLinkRequestsService, TLinkCandidate } from './lark-link-requests.service';
@@ -80,15 +81,32 @@ export class LarkLinkingService {
     private readonly notifications: NotificationsService,
     private readonly permissions: PermissionsService,
     private readonly scope: UserScopeService,
+    private readonly sessions: SessionsService,
     config: ConfigService<TEnv, true>,
   ) {
     const webAppUrl = config.get('WEB_APP_URL', { infer: true });
     this.returnUrl = webAppUrl === '' ? null : `${webAppUrl}${LARK_LINK_RETURN_PATH}`;
   }
 
-  async findStatus(userId: string): Promise<ILarkLinkStatus> {
-    const link = await this.links.findCurrentOf(userId);
-    return { isLarkConnected: this.isConnected, link: link && toLink(link) };
+  /**
+   * The link of the caller. A link they confirmed is told as news at the first login after it, so
+   * that someone who did not make it can remove it (FIN-04 "Đăng nhập lần kế tiếp sau khi tự liên kết").
+   */
+  async findStatus(user: IAuthUser): Promise<ILarkLinkStatus> {
+    const link = await this.links.findCurrentOf(user.id);
+    const confirmedAt = link?.confirmedAt ?? null;
+    const isNews =
+      link !== null &&
+      confirmedAt !== null &&
+      (await this.sessions.isFirstOpenedSince(user.sessionId, user.id, confirmedAt));
+    return {
+      isLarkConnected: this.isConnected,
+      link: link && toLink(link),
+      linkedSinceLastLogin:
+        isNews && confirmedAt
+          ? { displayName: link.displayName, at: confirmedAt.toISOString() }
+          : null,
+    };
   }
 
   /** Step 3, once the password was confirmed: where the person signs in to Lark. */
@@ -147,7 +165,11 @@ export class LarkLinkingService {
         throw accountTaken();
       }
       this.notifications.dispatchAll(saved.noticeIds);
-      return { isLarkConnected: this.isConnected, link: toLink(saved.link) };
+      return {
+        isLarkConnected: this.isConnected,
+        link: toLink(saved.link),
+        linkedSinceLastLogin: null,
+      };
     } catch (error) {
       // Two people confirmed the same account at once: the index let one through.
       throw isUniqueViolation(error) ? accountTaken() : error;

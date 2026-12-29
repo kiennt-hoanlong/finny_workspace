@@ -1,4 +1,4 @@
-import { LOGIN_PATH } from '@finny/shared';
+import { LARK_LINK_PATH, LARK_LINK_RETURN_PATH, LOGIN_PATH } from '@finny/shared';
 import { matchPath } from 'react-router';
 
 import { APP_PATHS } from '@/constants';
@@ -47,11 +47,14 @@ export const getLandingPath = (
 };
 
 /**
- * The pages open to a user without a role at any company (FIN-01 UC 4.1, 5b): the profile and the
- * change of password, which opens over it. Every other address is closed to them.
+ * The pages open to a user without a role at any company (FIN-01 UC 4.1, 5b): the profile, the
+ * change of password, which opens over it, and the link to their Lark account (FIN-04 UC-03).
+ * Every other address is closed to them.
  */
 export const isOpenWithoutCompany = (pathname: string): boolean =>
-  [PROFILE_PATH, CHANGE_PASSWORD_PATH].some((path) => matchPath(path, pathname) !== null);
+  [PROFILE_PATH, CHANGE_PASSWORD_PATH, LARK_LINK_PATH, LARK_LINK_RETURN_PATH].some(
+    (path) => matchPath(path, pathname) !== null,
+  );
 
 /** Whether the user only has their profile: they resigned everywhere (5c), or hold no role (5b). */
 export const isKeptToProfile = ({
