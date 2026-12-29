@@ -50,6 +50,7 @@ const entryOf = (no: number, day: string, postedDay: string, description: string
   missingAttachment: false,
   needsMisaReexport: false,
   payrollMasked: false,
+  misa: null,
 });
 
 const debitOf = (

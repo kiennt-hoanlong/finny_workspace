@@ -127,6 +127,12 @@ export const formatJournalIssue = (
         date: asDay(asText(params.date)),
         firstPeriod: asPeriod(asText(params.firstPeriod)),
       });
+    case EJournalIssueCode.PostingDateOutsidePeriod:
+      return t('entryForm.issue.POSTING_DATE_OUTSIDE_PERIOD', {
+        period: asPeriod(asText(params.period)),
+        from: asDay(asText(params.from)),
+        to: asDay(asText(params.to)),
+      });
     case EJournalIssueCode.EntryUnbalanced:
       return t('entryForm.issue.ENTRY_UNBALANCED', {
         difference: formatVnNumber(Number(params.difference ?? 0), 0),
