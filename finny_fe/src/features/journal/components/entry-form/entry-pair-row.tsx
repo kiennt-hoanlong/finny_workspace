@@ -1,12 +1,13 @@
-import { JOURNAL_DESCRIPTION_MAX_LENGTH } from '@finny/shared';
+import { JOURNAL_LINE_DESCRIPTION_MAX_LENGTH } from '@finny/shared';
 import { useTranslation } from 'react-i18next';
 
 import { cn, GridCell, GridNumberEditCell, GridRow, GridTextEditCell } from '@mindra-ui';
 
 import styles from './entry-lines.module.css';
 import { AccountCell, CatalogCell, DueDateCell, EmployeeCell } from './line-cells';
-import { getRowSideOf } from './line-usage';
+import { ACCOUNT_OF_SIDE, getRowSideOf } from './line-usage';
 import { DetailToggle, RemoveRowAction } from './row-actions';
+import { useRefProblems } from './use-ref-problems';
 
 import type { TEntryPairFormValues } from '../../form-schemas';
 import type { ILineUsage } from './line-usage';
@@ -47,6 +48,10 @@ export const EntryPairRow = ({
   const employeeSide = getRowSideOf('employee', debitUsage, creditUsage);
   const fundSourceSide = getRowSideOf('fundSource', debitUsage, creditUsage);
   const dueDateSide = getRowSideOf('dueDate', debitUsage, creditUsage);
+  const getProblem = {
+    debit: useRefProblems(pair.debit, debitUsage),
+    credit: useRefProblems(pair.credit, creditUsage),
+  };
 
   return (
     <GridRow className={cn(isInvalid && styles.invalid)}>
@@ -54,11 +59,13 @@ export const EntryPairRow = ({
       <AccountCell
         label={name(t('entryForm.pairs.debitAccount'))}
         onChange={(account) => pairs.changeAccount(index, 'debit', account)}
+        problem={getProblem.debit('account')}
         value={pair.debitAccount}
       />
       <AccountCell
         label={name(t('entryForm.pairs.creditAccount'))}
         onChange={(account) => pairs.changeAccount(index, 'credit', account)}
+        problem={getProblem.credit('account')}
         value={pair.creditAccount}
       />
       <GridNumberEditCell
@@ -70,13 +77,16 @@ export const EntryPairRow = ({
         label={name(t('entryForm.general.description'))}
         value={pair.description}
         onCommit={(description) =>
-          pairs.change(index, { description: description.slice(0, JOURNAL_DESCRIPTION_MAX_LENGTH) })
+          pairs.change(index, {
+            description: description.slice(0, JOURNAL_LINE_DESCRIPTION_MAX_LENGTH),
+          })
         }
       />
       {employeeSide ? (
         <EmployeeCell
           label={name(t('entryForm.lines.employee'))}
           onChange={(employee) => pairs.changeSide(index, employeeSide, { employee })}
+          problem={getProblem[employeeSide]('employee')}
           value={pair[employeeSide].employee}
         />
       ) : (
@@ -86,7 +96,8 @@ export const EntryPairRow = ({
         <CatalogCell
           label={name(t('entryForm.lines.fundSource'))}
           onChange={(fundSource) => pairs.changeSide(index, fundSourceSide, { fundSource })}
-          options={catalogs.fundSources}
+          options={catalogs.getFundSources(pair[ACCOUNT_OF_SIDE[fundSourceSide]]?.code ?? '')}
+          problem={getProblem[fundSourceSide]('fundSource')}
           value={pair[fundSourceSide].fundSource}
         />
       ) : (

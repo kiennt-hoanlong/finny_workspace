@@ -187,7 +187,10 @@ describe('misa version rules (UC 4.18 to 4.20)', () => {
       findMisaIssues(issues, {
         postingDate: '2027-01-20',
         period: { startDate: '2027-01-01', endDate: '2027-01-31' },
-        keepsDocumentType: true,
+        isReversal: false,
+        documentTypeId: 'pkt',
+        documentType: { code: 'PKT', isActive: true },
+        savedDocumentTypeId: 'pkt',
         ...over,
       });
 
@@ -249,28 +252,37 @@ describe('misa version rules (UC 4.18 to 4.20)', () => {
       ).toEqual([]);
     });
 
-    it('lets a line keep an account out of use since, and refuses another one', () => {
-      const kept = issueOf(EJournalIssueCode.LineAccountNotPostable, {
+    it('asks for the type, the number and the date of the document', () => {
+      const missing = issueOf(EJournalIssueCode.DocumentInfoMissing, {
         severity: WARNING,
-        lineNo: 1,
+        params: { missing: ['documentTypeId', 'documentNumber'] },
       });
-      const chosen = issueOf(EJournalIssueCode.LineAccountNotPostable, { lineNo: 2 });
-      expect(find([kept, chosen])).toEqual([chosen]);
+      expect(find([missing], { documentTypeId: null, documentType: null })).toEqual([
+        { ...missing, severity: ERROR },
+      ]);
     });
 
-    it('asks for the type, the number and the date of the document, but not for a kept type', () => {
-      const missing = (...fields: string[]): IJournalIssue =>
-        issueOf(EJournalIssueCode.DocumentInfoMissing, {
-          severity: WARNING,
-          params: { missing: fields },
+    it('takes another document type among those in use, and keeps one out of use since', () => {
+      const stopped = { code: 'UNC', isActive: false };
+      const refused = (reference: string | null) =>
+        issueOf(EJournalIssueCode.EntryReferenceInactive, {
+          field: 'documentTypeId',
+          params: { reference },
         });
-      expect(find([missing('documentTypeId')])).toEqual([]);
-      expect(find([missing('documentTypeId', 'documentNumber')])).toEqual([
-        { ...missing('documentNumber'), severity: ERROR },
+      expect(find([], { savedDocumentTypeId: 'unc' })).toEqual([]);
+      expect(find([], { documentType: stopped })).toEqual([]);
+      expect(find([], { savedDocumentTypeId: 'unc', documentType: stopped })).toEqual([
+        refused('UNC'),
       ]);
-      expect(find([missing('documentTypeId')], { keepsDocumentType: false })).toEqual([
-        { ...missing('documentTypeId'), severity: ERROR },
-      ]);
+      // Not found: of no catalogue.
+      expect(find([], { savedDocumentTypeId: 'unc', documentType: null })).toEqual([refused(null)]);
+    });
+
+    it('lets a reversal alone go on an account closed to entries made by hand (QT-68)', () => {
+      const blocked = issueOf(EJournalIssueCode.LineAccountManualBlocked, { lineNo: 1 });
+      const unusable = issueOf(EJournalIssueCode.LineAccountNotPostable, { lineNo: 2 });
+      expect(find([blocked, unusable])).toEqual([blocked, unusable]);
+      expect(find([blocked, unusable], { isReversal: true })).toEqual([unusable]);
     });
   });
 });

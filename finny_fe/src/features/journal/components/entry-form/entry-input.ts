@@ -55,7 +55,7 @@ export const compactEntryPairs = (pairs: TEntryPairFormValues[]): TEntryPairForm
   return [...filled, ...Array.from({ length: missing }, () => ({ ...EMPTY_ENTRY_PAIR }))];
 };
 
-/** Where a line the server numbers sits on the form, and what the sentences quote of it. */
+/** Where a line the server numbers sits on the form, and the account the sentences quote. */
 export interface IEntryLineSlot extends IJournalIssueLineSlot {
   /** The side of a pair; `null` for a row of "Từng dòng". */
   side: 'debit' | 'credit' | null;
@@ -72,48 +72,23 @@ export const getEntryLineSlots = (
         isBlankEntryPair(pair)
           ? []
           : [
-              {
-                row,
-                side: 'debit',
-                lineId: pair.debitLineId,
-                account: pair.debitAccount,
-                dueDate: readIsoDate(pair.debit.dueDate),
-              },
-              {
-                row,
-                side: 'credit',
-                lineId: pair.creditLineId,
-                account: pair.creditAccount,
-                dueDate: readIsoDate(pair.credit.dueDate),
-              },
+              { row, side: 'debit', lineId: pair.debitLineId, account: pair.debitAccount },
+              { row, side: 'credit', lineId: pair.creditLineId, account: pair.creditAccount },
             ],
       )
     : values.lines.flatMap((line, row) =>
-        isBlankEntryLine(line)
-          ? []
-          : [
-              {
-                row,
-                side: null,
-                lineId: line.id,
-                account: line.account,
-                dueDate: readIsoDate(line.dueDate),
-              },
-            ],
+        isBlankEntryLine(line) ? [] : [{ row, side: null, lineId: line.id, account: line.account }],
       );
 
-const NO_FOREIGN_AMOUNT = {
-  projectId: null,
-  projectItemId: null,
-  foreignAmount: null,
-  rateType: null,
-} as const;
+const NO_FOREIGN_AMOUNT = { foreignAmount: null, rateType: null } as const;
 
 const toSideInput = (side: TEntrySideFormValues) => ({
   partnerId: side.partner?.id ?? null,
   employeeId: side.employee?.id ?? null,
   departmentId: side.department?.id ?? null,
   expenseItemId: side.expenseItem?.id ?? null,
+  projectId: side.project?.id ?? null,
+  projectItemId: side.projectItem?.id ?? null,
   fundSourceId: side.fundSource?.id ?? null,
   dueDate: side.dueDate,
 });

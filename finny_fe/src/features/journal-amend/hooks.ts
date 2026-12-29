@@ -4,7 +4,7 @@ import { EApiErrorCode } from '@finny/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { journalEntryKeys } from '@/features/journal';
-import { hasErrorCode, refreshAfterWrite } from '@/lib';
+import { getErrorTextKey, hasErrorCode, isConnectionLost, refreshAfterWrite } from '@/lib';
 
 import {
   amendJournalEntry,
@@ -27,14 +27,14 @@ import type {
 } from './types';
 
 /**
- * "Sửa", "Hủy", "Đảo": whether each may be done now, and why not. The buttons show by
- * `allowedActions` of the entry; a lock or a pending reversal comes from here, so a button reads it
- * again when pressed: `{ enabled: false }`, then `refetch()` (chốt 6a A3).
+ * "Sửa", "Hủy", "Ghi đảo": whether each may be done now, and why not. The buttons show by
+ * `allowedActions` of the entry; a lock or a change by someone else comes from here, so a button
+ * reads it again when pressed: `{ enabled: false }`, then `refetch()` (chốt 6a A3).
  */
 export const useAmendCheckQuery = (
   id: string | null,
-  { enabled = true }: IAmendCheckOptions = {},
-) => useQuery({ ...journalAmendCheckOptions(id), enabled });
+  { enabled = true, version }: IAmendCheckOptions = {},
+) => useQuery({ ...journalAmendCheckOptions(id, version), enabled });
 
 /** "Lịch sử sửa" of an entry, newest first. */
 export const useJournalRevisionsQuery = (id: string | null) =>
@@ -44,10 +44,15 @@ export const useJournalRevisionsQuery = (id: string | null) =>
 export const useJournalRevisionQuery = (ref: IJournalRevisionRef | null) =>
   useQuery(journalRevisionOptions(ref));
 
+/** No answer, or none in time: the write may have been carried out all the same. */
+const isAnswerLost = (error: Error): boolean =>
+  isConnectionLost(error) || getErrorTextKey(error) === 'error.timeout';
+
 /**
  * Reads the entry, the journal, the books, the cash lines and the history again after a write: they
  * are all kept under `journalEntryKeys.all`. Also after a write refused because the entry is no
- * longer what the page read: someone amended, cancelled or reversed it, or locked its period.
+ * longer what the page read: someone amended, cancelled or reversed it, or locked its period; and
+ * after one that got no answer.
  */
 const useAmendRefresh = () => {
   const queryClient = useQueryClient();
@@ -56,13 +61,14 @@ const useAmendRefresh = () => {
   const refreshWhenOutdated = (error: Error): void => {
     const isOutdated = hasErrorCode(
       error,
+      EApiErrorCode.JournalEntryChanged,
+      EApiErrorCode.JournalEntryChangedByYou,
       EApiErrorCode.JournalEntryStale,
       EApiErrorCode.JournalEntryNotFound,
       EApiErrorCode.JournalEntryAmendBlocked,
-      EApiErrorCode.JournalEntryReversalExists,
       EApiErrorCode.AttachmentPeriodLocked,
     );
-    if (isOutdated) void refresh();
+    if (isOutdated || isAnswerLost(error)) void refresh();
   };
   return {
     onSuccess: async () => refreshAfterWrite(queryClient, [journalEntryKeys.all]),
@@ -97,10 +103,7 @@ const useReversalKey = () => {
   return { keyOf, release };
 };
 
-/**
- * "Ghi sổ bút toán đảo". It resolves with the reversal even when it could not be posted:
- * `postResult.posted` is then `false`, and the reversal waits as a draft (QT-21 g).
- */
+/** "Ghi đảo": it resolves with the reversal, posted. Refused, nothing was made (UC 4.5 5a). */
 export const useReverseJournalEntryMutation = () => {
   const { keyOf, release } = useReversalKey();
   const { onSuccess, onError } = useAmendRefresh();

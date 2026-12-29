@@ -184,7 +184,15 @@ export const EJournalIssueCode = {
   DocumentNumberExceedsSequence: 'DOCUMENT_NUMBER_EXCEEDS_SEQUENCE',
   /** QT-10 g. `params.documentTypeName`, `params.cycleKey`, `params.lockedPeriod` (`YYYY-MM`). */
   DocumentSequenceClosed: 'DOCUMENT_SEQUENCE_CLOSED',
-  /** `params.accountCode`, `params.reason`: an `EAccountPostingBlock`. */
+  /**
+   * UC 4.2, 4e, in the general part: `field` is `documentTypeId` or `currencyCode`, no longer in
+   * use. `params.reference`: its code, `null` for one that is not found.
+   */
+  EntryReferenceInactive: 'ENTRY_REFERENCE_INACTIVE',
+  /**
+   * `params.accountCode`, `params.reason`: an `EAccountPostingBlock`. `params.substituteCode`: the
+   * account below it to choose instead, `null` when there is none (MSG-CHUNG-54).
+   */
   LineAccountNotPostable: 'LINE_ACCOUNT_NOT_POSTABLE',
   /** `params.accountCode`. Reversals and payroll imports are let through (QT-68). */
   LineAccountManualBlocked: 'LINE_ACCOUNT_MANUAL_BLOCKED',
@@ -194,8 +202,16 @@ export const EJournalIssueCode = {
   LineFundSourceRequired: 'LINE_FUND_SOURCE_REQUIRED',
   /** QT-14a, QT-15. `params.dimension`: an `EJournalLineDimension`. */
   LineDimensionRequired: 'LINE_DIMENSION_REQUIRED',
-  /** `field` names the partner, fund source, item... that is no longer in use. */
+  /**
+   * UC 4.2, 4e: `field` names the fund source, item, project... that is no longer in use.
+   * `params.reference`: its code, `null` for one that is not found at the company.
+   */
   LineReferenceInactive: 'LINE_REFERENCE_INACTIVE',
+  /**
+   * UC 4.2, 4f: the fund source is neither of the account of the line nor of one above it.
+   * `params.reference`: its code; `params.accountCode`: the account of the line.
+   */
+  LineFundSourceOtherAccount: 'LINE_FUND_SOURCE_OTHER_ACCOUNT',
   /** QT-12 b. */
   LineEmployeeNotInCompany: 'LINE_EMPLOYEE_NOT_IN_COMPANY',
   /** FIN-02 4.15 3d (QT-40 b): `field` is `projectId`, an internal project. `params.reference`: its code. */
@@ -203,19 +219,19 @@ export const EJournalIssueCode = {
   LineDueDateBeforeDocumentDate: 'LINE_DUE_DATE_BEFORE_DOCUMENT_DATE',
   /** FIN-02 QT-37: no foreign-currency entry until the company has its default rate bank. */
   RateBankDefaultMissing: 'RATE_BANK_DEFAULT_MISSING',
-  /** A reversal whose original is no longer posted (UC 4.4, 6h). `params.originalEntryNumber`. */
-  ReversalOriginalNotPosted: 'REVERSAL_ORIGINAL_NOT_POSTED',
 } as const;
 
 export type EJournalIssueCode = (typeof EJournalIssueCode)[keyof typeof EJournalIssueCode];
 
 /** Why a posted entry cannot be amended, cancelled or reversed (QT-21, QT-24.1, QT-25, QT-63). */
 export const EJournalBlockerCode = {
+  /** Never posted. One reversed or cancelled since is told as changed, not blocked. */
   StatusNotPosted: 'STATUS_NOT_POSTED',
   KindNotNormal: 'KIND_NOT_NORMAL',
   /**
-   * A reversal of it waits as a draft: post it or delete it first (UC 4.5, 1e).
-   * `params.reversalEntryId`: the draft, for the link to it (chốt 6a A4).
+   * Only for reversing: a reversal of it was left as a draft before v0.4.0, when it was made first
+   * and posted next. No new one is; that draft is deleted before the entry is reversed again.
+   * `params.reversalEntryId`: the draft, for the link to it.
    */
   PendingReversalDraft: 'PENDING_REVERSAL_DRAFT',
   /** `params.period`, `YYYY-MM` (UC 4.5, 1b). */
@@ -233,6 +249,13 @@ export const EJournalBlockerCode = {
    * `params.fiscalYear`, such as 2026; `params.lastPeriod`, `YYYY-MM`: the period to reopen.
    */
   ReversalYearHasNoOpenPeriod: 'REVERSAL_YEAR_HAS_NO_OPEN_PERIOD',
+  /** UC 4.5 1k: a reversal is dated its original or later. `params.originalDate`, `YYYY-MM-DD`. */
+  ReversalDateBeforeOriginal: 'REVERSAL_DATE_BEFORE_ORIGINAL',
+  /**
+   * UC 4.5 1f: a reversal stays in the year of its original until the statements of that year are
+   * issued. `params.fiscalYear`, such as 2026.
+   */
+  ReversalDateOtherFiscalYear: 'REVERSAL_DATE_OTHER_FISCAL_YEAR',
 } as const;
 
 export type EJournalBlockerCode = (typeof EJournalBlockerCode)[keyof typeof EJournalBlockerCode];
@@ -300,9 +323,18 @@ export type EMissingAttachmentReason =
 
 /** Bảng 4.2a row 5. */
 export const DOCUMENT_NUMBER_MAX_LENGTH = 50;
-/** Ours: the spec sets no limit to "Diễn giải", nor to the reasons below. */
+/** "Diễn giải" of an entry. The one composed for a reversal is cut to it. */
 export const JOURNAL_DESCRIPTION_MAX_LENGTH = 500;
-export const JOURNAL_REASON_MAX_LENGTH = 500;
+/** "Diễn giải dòng", and the description of a pair, which its two lines take. */
+export const JOURNAL_LINE_DESCRIPTION_MAX_LENGTH = 500;
+/** "Lý do sửa" (UC 4.5). */
+export const JOURNAL_AMEND_REASON_MAX_LENGTH = 500;
+/** The reason an entry is cancelled with (UC 4.5). */
+export const JOURNAL_CANCEL_REASON_MAX_LENGTH = 500;
+/** "Căn cứ quy định" of a reversal (UC 4.5). */
+export const JOURNAL_REVERSAL_BASIS_MAX_LENGTH = 1000;
+/** Ours: the spec sets no limit to why a file is attached to a posted entry, or taken off it. */
+export const JOURNAL_ATTACHMENT_REASON_MAX_LENGTH = 500;
 export const JOURNAL_ATTACHMENT_NOTE_MAX_LENGTH = 500;
 
 /** QT-04: an entry has at least two lines. */

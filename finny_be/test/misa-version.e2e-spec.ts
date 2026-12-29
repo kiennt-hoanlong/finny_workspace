@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import {
   EApiErrorCode,
   EAuditAction,
@@ -448,6 +449,39 @@ describe('MISA version of the entries (e2e)', () => {
 
       expect(edited.entry.documentNumber).toBe(first.documentNumber);
       expect(edited.entry.missingAttachmentReasons).not.toEqual([]);
+    });
+
+    it('takes another document type among those in use, and keeps one stopped since', async () => {
+      const type = await app.prisma.voucherType.create({
+        data: { code: `${OWN}-UNC`, name: 'Ủy nhiệm chi', retention: 'TEN_YEARS' },
+      });
+      const entry = await post(consultingLines(books));
+
+      const edited = await edit(await read(entry.id), { documentTypeId: type.id });
+      expect(edited.entry.documentType?.id).toBe(type.id);
+      expect((await original().read(entry.id)).documentType?.id).toBe(books.voucherType.id);
+
+      await app.prisma.voucherType.updateMany({
+        where: { id: { in: [type.id, books.voucherType.id] } },
+        data: { status: 'INACTIVE' },
+      });
+      const kept = await edit(edited, { description: 'Giữ loại chứng từ đã ngừng dùng' });
+      const refusalOf = async (documentTypeId: string) => {
+        const reply = await misa().edit(entry.id, editOf(kept, { documentTypeId }));
+        expect([reply.status, reply.code]).toEqual([422, EApiErrorCode.JournalEntryPostBlocked]);
+        return issuesRefusalSchema.parse(reply.body).details;
+      };
+      const stopped = (reference: string | null) => [
+        {
+          code: EJournalIssueCode.EntryReferenceInactive,
+          severity: 'ERROR',
+          field: 'documentTypeId',
+          params: { reference },
+        },
+      ];
+      expect(await refusalOf(books.voucherType.id)).toEqual(stopped(books.voucherType.code));
+      // Of no catalogue: refused as well, before the foreign key would.
+      expect(await refusalOf(randomUUID())).toEqual(stopped(null));
     });
 
     it('refuses a save that changes nothing, and a line that is not of the entry', async () => {

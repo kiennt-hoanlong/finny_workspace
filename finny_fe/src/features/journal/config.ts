@@ -32,8 +32,6 @@ export const JOURNAL_ENTRY_ROUTE = `${APP_PATHS.journalEntries}/:entryId`;
 export const JOURNAL_ENTRY_EDIT_ROUTE = `${JOURNAL_ENTRY_ROUTE}/edit`;
 /** "Sửa" of a posted entry (UC 4.5): not the form of a draft, whose fields and route differ. */
 export const JOURNAL_ENTRY_AMEND_ROUTE = `${JOURNAL_ENTRY_ROUTE}/amend`;
-/** "Đảo bút toán", a page of its own (chốt 6a A1, D14). */
-export const JOURNAL_ENTRY_REVERSE_ROUTE = `${JOURNAL_ENTRY_ROUTE}/reverse`;
 /** The entry in the MISA version of the books (UC 4.18, 4.20), and the form that edits it there. */
 export const MISA_ENTRY_ROUTE = `${JOURNAL_ENTRY_ROUTE}/misa`;
 export const MISA_ENTRY_EDIT_ROUTE = `${MISA_ENTRY_ROUTE}/edit`;
@@ -74,9 +72,6 @@ export const journalEntryEditPath = (id: string): string => `${journalEntryPath(
 
 /** The form that amends a posted entry. */
 export const journalEntryAmendPath = (id: string): string => `${journalEntryPath(id)}/amend`;
-
-/** The page that reverses a posted entry. */
-export const journalEntryReversePath = (id: string): string => `${journalEntryPath(id)}/reverse`;
 
 /** The page of an entry in the MISA version of the books. */
 export const misaEntryPath = (id: string): string => `${journalEntryPath(id)}/misa`;

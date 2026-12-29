@@ -1,9 +1,4 @@
-import {
-  EDocumentNumberSource,
-  EJournalEntryStatus,
-  IJournalAttachmentInput,
-  TMisaEntryInput,
-} from '@finny/shared';
+import { EDocumentNumberSource, IJournalAttachmentInput, TMisaEntryInput } from '@finny/shared';
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { fromDateColumn, toDateColumn } from '../../database/date-column';
@@ -14,13 +9,7 @@ import { planLineChanges } from './journal-entry-draft.rules';
 import { toSavedBookRates, toSavedReferences } from './journal-entry-saved';
 import { journalEntryErrors } from './journal-entry.errors';
 import { LedgerCatalogService } from './ledger-catalog.service';
-import {
-  IMisaTarget,
-  REOPENED,
-  TMisaSavedEntry,
-  TMisaSavedRow,
-  toMisaSavedEntry,
-} from './misa-version-content';
+import { IMisaTarget, REOPENED, TMisaSavedEntry, toMisaSavedEntry } from './misa-version-content';
 import { findMisaIssues, originalChangesOf } from './misa-version.rules';
 import { uniqueIds } from './unique-ids';
 
@@ -40,7 +29,7 @@ export class MisaVersionEditService {
   async replaceContent(tx: TTx, target: IMisaTarget, entry: TMisaEntryInput): Promise<void> {
     const before = toMisaSavedEntry(target.row);
     await this.holdCatalogues(tx, target.row.companyId, entry.lines);
-    const prepared = await this.prepare(tx, target.row, before, entry);
+    const prepared = await this.prepare(tx, before, entry);
     await this.writeContent(tx, target, before, prepared);
     await this.writeFiles(tx, target, before, entry.attachments);
   }
@@ -71,13 +60,12 @@ export class MisaVersionEditService {
   /** Everything wrong at once. */
   private async prepare(
     tx: TTx,
-    { companyId, reversesEntryId }: TMisaSavedRow,
     before: TMisaSavedEntry,
     entry: TMisaEntryInput,
   ): Promise<IPreparedEntry> {
     const prepared = await this.check.prepare(
       tx,
-      companyId,
+      before.companyId,
       {
         ...entry,
         documentNumberSource: EDocumentNumberSource.Manual,
@@ -88,13 +76,7 @@ export class MisaVersionEditService {
       {
         entryId: before.id,
         origin: before.origin,
-        // A reversal goes on accounts closed to entries made by hand (QT-68). What it turns around
-        // is reversed by now, which is no fault of the edit.
-        reversalOf:
-          reversesEntryId === null
-            ? null
-            : { status: EJournalEntryStatus.Posted, entryNumber: null },
-        savedLines: toSavedReferences(before),
+        saved: toSavedReferences(before),
         savedBookRates: toSavedBookRates(before),
         lockPeriodIds: null,
         attachedFileCount: entry.attachments.length,
@@ -115,7 +97,10 @@ export class MisaVersionEditService {
         startDate: fromDateColumn(before.period.startDate),
         endDate: fromDateColumn(before.period.endDate),
       },
-      keepsDocumentType: prepared.header.documentTypeId === before.documentTypeId,
+      isReversal: before.reversesEntryId !== null,
+      documentTypeId: prepared.header.documentTypeId,
+      documentType: prepared.voucherType,
+      savedDocumentTypeId: before.documentTypeId,
     });
     if (issues.length > 0) {
       throw journalEntryErrors.postBlocked(issues);

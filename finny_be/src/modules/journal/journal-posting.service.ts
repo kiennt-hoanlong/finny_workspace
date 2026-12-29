@@ -5,10 +5,8 @@ import {
   ECompanyRole,
   ECompanyStatus,
   EDocumentNumberSource,
-  EJournalBlockerCode,
   EJournalEntryKind,
   EJournalEntryStatus,
-  EJournalIssueSeverity,
   EJournalNoticeCode,
   EManualEntryControl,
   EMissingAttachmentReason,
@@ -24,15 +22,18 @@ import { fromDateColumn } from '../../database/date-column';
 import { workingCompanyOf } from '../accounts/account-reads.service';
 import { IAuditEntry } from '../audit-log/audit-log.service';
 import { EmployeePostingNameService } from './employee-posting-name.service';
-import { JournalAmendCheckService } from './journal-amend-check.service';
 import { findMissingAttachmentReasons } from './journal-attachment.rules';
 import { JournalCashFlowService } from './journal-cash-flow.service';
 import { CHECKSUM_VERSION, computeEntryChecksum } from './journal-entry-checksum.rules';
 import { mergeDocumentInfoIssues } from './journal-entry-draft.rules';
 import { JournalEntryReadService } from './journal-entry-read.service';
-import { SAVED_ENTRY_SELECT, toLineInput, TSavedEntry } from './journal-entry-saved';
+import {
+  SAVED_ENTRY_SELECT,
+  toLineInput,
+  toSavedReferences,
+  TSavedEntry,
+} from './journal-entry-saved';
 import { journalEntryErrors } from './journal-entry.errors';
-import { IReversalOriginal } from './journal-issue.entry.rules';
 import { findPostingIssues, sortJournalIssues } from './journal-issue.rules';
 import { composeCycle } from './journal-numbering.rules';
 import { IPostingNumbering, JournalNumberingService } from './journal-numbering.service';
@@ -53,7 +54,7 @@ import { uniqueIds } from './unique-ids';
 type TTx = Prisma.TransactionClient;
 
 /** Who posts, and when: one moment for every column the posting writes. */
-interface IPostingActor {
+export interface IPostingActor {
   companyId: string;
   actorId: string;
   at: Date;
@@ -67,13 +68,18 @@ interface IPostingFacts {
   numbering: IPostingNumbering;
 }
 
-/** The original of a reversal, read under the lock of its row (data-design 5.2 steps 4 and 11). */
-interface ILockedOriginal extends IReversalOriginal {
+/** The original of a reversal, read by the caller under the lock of its row. */
+export interface IReversedOriginal {
   id: string;
   version: number;
-  /** The fiscal year a reversal of it goes to (QT-24.1); `null` when the company has none today. */
-  reversalYearId: string | null;
-  reversalYear: number;
+  entryNumber: string | null;
+}
+
+/** What a posting leaves for the end of its transaction, and tells its author. */
+export interface IPostingOutcome {
+  notices: IJournalNotice[];
+  auditEntries: IAuditEntry[];
+  noticeIds: string[];
 }
 
 /** The numbers step 5 and 6 give. */
@@ -101,7 +107,6 @@ export class JournalPostingService {
     private readonly balances: LedgerBalanceService,
     private readonly cashFlow: JournalCashFlowService,
     private readonly read: JournalEntryReadService,
-    private readonly amendCheck: JournalAmendCheckService,
     private readonly suggestionStats: PostingSuggestionStatsService,
     private readonly reversalNotice: JournalReversalNoticeService,
     private readonly postingNames: EmployeePostingNameService,
@@ -126,27 +131,42 @@ export class JournalPostingService {
   ): Promise<IJournalNotice[]> {
     return this.ledger.run(companyId, { audit }, async (tx) => {
       const actor: IPostingActor = { companyId, actorId, at: new Date() };
-      const { notices, auditEntries, noticeIds } = await this.postLocked(tx, actor, ask);
+      const { notices, auditEntries, noticeIds } = await this.postLocked(tx, actor, ask, null);
       return { result: notices, auditEntries, noticeIds };
     });
   }
 
+  /**
+   * QT-21: posts the reversal the caller has just written in the same transaction, and marks its
+   * original as reversed. The caller holds the row of the original, and checked the date.
+   */
+  async postReversal(
+    tx: TTx,
+    actor: IPostingActor,
+    reversal: { id: string; version: number },
+    original: IReversedOriginal,
+  ): Promise<IPostingOutcome> {
+    return this.postLocked(tx, actor, reversal, original);
+  }
+
+  /** `original`: the one a reversal turns around; `null` for any other entry. */
   private async postLocked(
     tx: TTx,
     actor: IPostingActor,
     ask: { id: string; version: number },
-  ): Promise<{ notices: IJournalNotice[]; auditEntries: IAuditEntry[]; noticeIds: string[] }> {
+    original: IReversedOriginal | null,
+  ): Promise<IPostingOutcome> {
     // Step 1: the entry row FOR UPDATE before any of its lines is read.
     await this.ledger.lockEntries(tx, actor.companyId, [ask.id]);
     const entry = await this.readLockedEntry(tx, actor.companyId, ask);
-    // A reversal: its original row too, since step 11 changes it. Every write of the books waits
-    // on the lock of the books first, so taking it after the reversal's own row deadlocks nobody.
-    const original = await this.lockOriginal(tx, actor.companyId, entry);
+    if (original === null && entry.kind === EJournalEntryKind.Reversal) {
+      throw journalEntryErrors.reversalDraft();
+    }
     // Step 2: refused at once, nothing gathered.
     await this.assertCompanyCanPost(tx, actor.companyId);
     const facts = await this.lockCatalogues(tx, actor.companyId, entry);
     // Step 4: every issue at once.
-    const issues = await this.findIssues(tx, actor.companyId, entry, facts, original);
+    const issues = await this.findIssues(tx, actor.companyId, entry, facts, original !== null);
     if (issues.length > 0) {
       throw journalEntryErrors.postBlocked(issues);
     }
@@ -235,7 +255,6 @@ export class JournalPostingService {
             originalNumber: original.entryNumber,
             reversalNumber: numbers.entryNumber,
             postingDate: entry.postingDate,
-            authorId: entry.createdById,
             posterId: actor.actorId,
             at: actor.at,
           });
@@ -266,7 +285,7 @@ export class JournalPostingService {
     tx: TTx,
     actor: IPostingActor,
     entry: TSavedEntry,
-    original: ILockedOriginal,
+    original: IReversedOriginal,
   ): Promise<IAuditEntry> {
     const moved = await tx.journalEntry.updateMany({
       where: { id: original.id, companyId: actor.companyId, status: EJournalEntryStatus.Posted },
@@ -287,50 +306,6 @@ export class JournalPostingService {
       companyId: actor.companyId,
       before: { status: EJournalEntryStatus.Posted, version: original.version },
       after: { status: EJournalEntryStatus.Reversed, reversalEntryId: entry.id },
-    };
-  }
-
-  /**
-   * The original of a reversal, its row held FOR UPDATE, and the fiscal year a reversal of it goes
-   * to (QT-24.1): its own while its financial statements are not issued, else the year of today
-   * (M-11). `null` for any other entry.
-   */
-  private async lockOriginal(
-    tx: TTx,
-    companyId: string,
-    entry: TSavedEntry,
-  ): Promise<ILockedOriginal | null> {
-    if (entry.kind !== EJournalEntryKind.Reversal || entry.reversesEntryId === null) {
-      return null;
-    }
-    await this.ledger.lockEntries(tx, companyId, [entry.reversesEntryId]);
-    const row = await tx.journalEntry.findFirst({
-      where: { id: entry.reversesEntryId, companyId },
-      select: {
-        id: true,
-        status: true,
-        entryNumber: true,
-        version: true,
-        fiscalYear: { select: { id: true, year: true, fsIssuedOn: true } },
-      },
-    });
-    if (row === null) {
-      throw new Error(`The original of reversal ${entry.id} is not of its company`);
-    }
-    const { fiscalYear } = row;
-    const target = await this.amendCheck.findReversalYear(tx, companyId, {
-      id: fiscalYear.id,
-      year: fiscalYear.year,
-      statementsIssuedOn:
-        fiscalYear.fsIssuedOn === null ? null : fromDateColumn(fiscalYear.fsIssuedOn),
-    });
-    return {
-      id: row.id,
-      status: row.status,
-      entryNumber: row.entryNumber,
-      version: row.version,
-      reversalYearId: target.id,
-      reversalYear: target.year,
     };
   }
 
@@ -428,7 +403,7 @@ export class JournalPostingService {
     companyId: string,
     entry: TSavedEntry,
     facts: IPostingFacts,
-    original: ILockedOriginal | null,
+    isReversal: boolean,
   ): Promise<IJournalIssue[]> {
     const postingDate = fromDateColumn(entry.postingDate);
     const documentDate = entry.documentDate === null ? null : fromDateColumn(entry.documentDate);
@@ -452,13 +427,15 @@ export class JournalPostingService {
     const entryIssues = findPostingIssues({
       entry: { ...header, lines: entry.lines.map(toLineInput) },
       origin: entry.origin,
-      reversalOf: original,
+      isReversal,
       period: { period: facts.period, issue: null },
       firstPeriodStart:
         company.firstPeriodStart === null ? null : fromDateColumn(company.firstPeriodStart),
       accounts: facts.accounts,
       references: facts.references,
       voucherType,
+      isCurrencyActive: await this.catalog.isCurrencyActive(tx, entry.currencyCode),
+      saved: toSavedReferences(entry),
     });
     const { document } = facts.numbering;
     const numberIssues =
@@ -474,31 +451,7 @@ export class JournalPostingService {
             lookup: document,
             posting: true,
           });
-    return sortJournalIssues(
-      mergeDocumentInfoIssues([
-        ...entryIssues,
-        ...numberIssues,
-        ...this.findReversalYearIssues(facts.period, original),
-      ]),
-    );
-  }
-
-  /** Step 4 for a reversal: the year its date falls in is the one QT-24.1 sends it to. */
-  private findReversalYearIssues(
-    period: IPostingPeriod,
-    original: ILockedOriginal | null,
-  ): IJournalIssue[] {
-    if (original === null || period.fiscalYear.id === original.reversalYearId) {
-      return [];
-    }
-    return [
-      {
-        code: EJournalBlockerCode.PostingDateOtherFiscalYear,
-        severity: EJournalIssueSeverity.Error,
-        field: 'postingDate',
-        params: { fiscalYear: original.reversalYear },
-      },
-    ];
+    return sortJournalIssues(mergeDocumentInfoIssues([...entryIssues, ...numberIssues]));
   }
 
   /** Steps 5 and 6: the document number (QT-10), then the entry number (D-04). */

@@ -1,15 +1,20 @@
-import { useId } from 'react';
+import { Fragment, useId } from 'react';
 
 import { useTranslation } from 'react-i18next';
 
-import { cn, DateInput, Field, FieldLabel } from '@mindra-ui';
+import { cn, DateInput, Field, FieldError, FieldLabel } from '@mindra-ui';
 
 import { PartnerPicker } from '../pickers';
 import { CatalogLookup, EmployeeLookup } from './catalog-lookups';
 import formStyles from './entry-form.module.css';
 import styles from './entry-lines.module.css';
+import { getLineUsage, isAskedFor, isProjectCost } from './line-usage';
+import { ProjectFields } from './project-fields';
+import { useRefProblems } from './use-ref-problems';
 
-import type { IPartnerListItem } from '@finny/shared';
+import type { IAccountView, IPartnerListItem } from '@finny/shared';
+
+import type { ILookupOption } from '@mindra-ui';
 
 import type { TEntrySideFormValues } from '../../form-schemas';
 import type { TLineUsageKey } from './line-usage';
@@ -18,6 +23,8 @@ import type { ILineCatalogs } from './use-line-catalogs';
 interface IDetailPanelProps {
   title: string;
   values: TEntrySideFormValues;
+  /** Of the line: it says which boxes have to be filled, and which fund sources are listed. */
+  account: IAccountView | undefined;
   /** The boxes to show, in order: those the account uses and the row of the table does not edit. */
   boxes: TLineUsageKey[];
   catalogs: ILineCatalogs;
@@ -26,20 +33,15 @@ interface IDetailPanelProps {
   onPartnerChange: (partner: IPartnerListItem | null) => void;
 }
 
-const CATALOG_OF = {
-  department: 'departments',
-  expenseItem: 'expenseItems',
-  fundSource: 'fundSources',
-} as const;
-
 /**
  * The boxes of a line the table has no column for: "Chi tiết bên Nợ", "Chi tiết bên Có" of a pair
- * (Figma 739:93758), "Chi tiết dòng" of a line in a foreign currency (D10). Each box shown is one
- * the account asks for, so each is marked required.
+ * (Figma 739:93758), "Chi tiết dòng" of a line in a foreign currency (D10). Those the account asks
+ * for are marked required; "Chi phí cho dự án" brings the project with it.
  */
 export const DetailPanel = ({
   title,
   values,
+  account,
   boxes,
   catalogs,
   onChange: change,
@@ -47,16 +49,26 @@ export const DetailPanel = ({
 }: IDetailPanelProps) => {
   const { t } = useTranslation('journal');
   const id = useId();
+  const getRefProblem = useRefProblems(values, getLineUsage(account));
+  const getProblem = (box: TLineUsageKey): string | undefined =>
+    box === 'dueDate' ? undefined : getRefProblem(box);
+
+  const getOptions = (box: 'department' | 'expenseItem' | 'fundSource'): ILookupOption[] => {
+    if (box === 'fundSource') return catalogs.getFundSources(account?.code ?? '');
+    return box === 'department' ? catalogs.departments : catalogs.expenseItems;
+  };
 
   const renderBox = (box: TLineUsageKey) => {
     const boxId = `${id}-${box}`;
     const label = t(`entryForm.lines.${box}`);
+    const isInvalid = getProblem(box) !== undefined;
     switch (box) {
       case 'partner':
         return (
           <PartnerPicker
             isActiveOnly
             isClearable
+            aria-invalid={isInvalid || undefined}
             id={boxId}
             onValueChange={(_id, partner) => onPartnerChange(partner ?? null)}
             selected={values.partner}
@@ -67,6 +79,7 @@ export const DetailPanel = ({
         return (
           <EmployeeLookup
             id={boxId}
+            isInvalid={isInvalid}
             label={label}
             onChange={(employee) => change({ employee })}
             value={values.employee}
@@ -85,9 +98,10 @@ export const DetailPanel = ({
         return (
           <CatalogLookup
             id={boxId}
+            isInvalid={isInvalid}
             label={label}
             onChange={(ref) => change({ [box]: ref })}
-            options={catalogs[CATALOG_OF[box]]}
+            options={getOptions(box)}
             value={values[box]}
           />
         );
@@ -105,12 +119,21 @@ export const DetailPanel = ({
         </p>
       ) : null}
       {boxes.map((box) => (
-        <Field key={box}>
-          <FieldLabel className={formStyles.required} htmlFor={`${id}-${box}`}>
-            {t(`entryForm.lines.${box}`)}
-          </FieldLabel>
-          {renderBox(box)}
-        </Field>
+        <Fragment key={box}>
+          <Field>
+            <FieldLabel
+              className={cn(isAskedFor(box, account) && formStyles.required)}
+              htmlFor={`${id}-${box}`}
+            >
+              {t(`entryForm.lines.${box}`)}
+            </FieldLabel>
+            {renderBox(box)}
+            <FieldError>{getProblem(box)}</FieldError>
+          </Field>
+          {box === 'expenseItem' && isProjectCost(values.expenseItem) ? (
+            <ProjectFields onChange={change} projects={catalogs.projects} values={values} />
+          ) : null}
+        </Fragment>
       ))}
     </section>
   );

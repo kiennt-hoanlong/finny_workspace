@@ -584,6 +584,12 @@ describe('Export of the general journal to MISA (e2e)', () => {
       const added = await post(serviceLines(5_000_000));
       expect(await flaggedIds()).toEqual([amended.id, cancelled.id].sort());
       await closeAll();
+      const readLastChanges = () =>
+        app.prisma.journalEntry.findMany({
+          orderBy: { id: 'asc' },
+          select: { id: true, updatedAt: true },
+        });
+      const lastChanges = await readLastChanges();
 
       const made = await exportAs(chief);
 
@@ -610,6 +616,8 @@ describe('Export of the general journal to MISA (e2e)', () => {
         [reversal.entryNumber, 'Mới'],
       ]);
       expect(await flaggedIds()).toEqual([]);
+      // Nobody changed an entry: "changed by … at …" (UC 4.5 4b) keeps the moment someone did.
+      expect(await readLastChanges()).toEqual(lastChanges);
       expect(
         await app.prisma.misaExportEntry.findUniqueOrThrow({
           where: {

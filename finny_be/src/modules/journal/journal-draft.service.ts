@@ -1,9 +1,7 @@
 import {
-  EApiErrorCode,
   EAuditAction,
   EAuditModule,
   EAuditObjectType,
-  EJournalAttachmentPurpose,
   EJournalEntryKind,
   EJournalEntryOrigin,
   EJournalEntryStatus,
@@ -20,7 +18,6 @@ import {
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { AppException } from '../../common/exceptions/app.exception';
-import { fieldError, fieldsRejected } from '../../common/exceptions/fields-rejected';
 import { IAuditContext } from '../../common/interfaces/audit-context.interface';
 import { IAuthUser } from '../../common/interfaces/auth-user.interface';
 import { toDateColumn } from '../../database/date-column';
@@ -29,8 +26,8 @@ import { PrismaService } from '../../database/prisma.service';
 import { workingCompanyOf } from '../accounts/account-reads.service';
 import { IAuditEntry } from '../audit-log/audit-log.service';
 import { IJournalAccess, JournalAccessService, seesPayroll } from './journal-access.service';
-import { findBlankFields } from './journal-amend.rules';
 import { IDraftActor, JournalDraftSaveService } from './journal-draft-save.service';
+import { JournalEntryChangesService } from './journal-entry-changes.service';
 import { JournalEntryReadService } from './journal-entry-read.service';
 import {
   composeEntrySnapshot,
@@ -41,7 +38,6 @@ import {
   TSavedEntry,
 } from './journal-entry-saved';
 import { journalEntryErrors } from './journal-entry.errors';
-import { IReversalOriginal } from './journal-issue.entry.rules';
 import { JournalPostingService } from './journal-posting.service';
 
 type TTx = Prisma.TransactionClient;
@@ -72,26 +68,6 @@ const SAVED_DRAFT_SELECT = {
 } satisfies Prisma.JournalEntrySelect;
 
 /**
- * QT-21 a, j: a reversal keeps a basis and at least one file of it, as route 3.4 asks when it is
- * made. A basis left out of the body stays as saved.
- */
-const assertReversalBasis = ({
-  reversalBasis,
-  attachments,
-}: Pick<IUpdateJournalEntryInput, 'reversalBasis' | 'attachments'>): void => {
-  const hasFile = attachments.some(
-    ({ purpose }) => purpose === EJournalAttachmentPurpose.ReversalBasis,
-  );
-  const blank = [
-    ...(reversalBasis === undefined ? [] : findBlankFields({ reversalBasis })),
-    ...(hasFile ? [] : ['attachments']),
-  ];
-  if (blank.length > 0) {
-    throw fieldsRejected(blank.map((field) => fieldError(field, EApiErrorCode.FieldRequired)));
-  }
-};
-
-/**
  * Routes 1.1, 1.2 and 1.3: a draft made, changed, deleted (UC 4.2, data-design 5.1). "Lưu và ghi
  * sổ" saves, then posts in a second transaction (5.3): a posting refused leaves the draft saved.
  */
@@ -103,6 +79,7 @@ export class JournalDraftService {
     private readonly save: JournalDraftSaveService,
     private readonly read: JournalEntryReadService,
     private readonly posting: JournalPostingService,
+    private readonly changes: JournalEntryChangesService,
   ) {}
 
   async create(
@@ -154,7 +131,8 @@ export class JournalDraftService {
 
   /**
    * QT-20: only a draft without a number, not of a payroll import, at the version read. The
-   * `deleteMany` decides; the read before it only gives the audit log what was deleted.
+   * `deleteMany` decides; the read before it only gives the audit log what was deleted. Asked again
+   * by whoever deleted it, it is done (FIN-01 mục 6 dòng 7).
    */
   async remove(request: IDraftRequest, id: string, version: number): Promise<void> {
     const { user, audit } = request;
@@ -176,7 +154,11 @@ export class JournalDraftService {
         },
       });
       if (deleted.count === 0 || before === null) {
-        throw await this.explainRefusal(tx, companyId, id, true);
+        const removal = await this.changes.findRemoval(tx, id, companyId);
+        if (removal?.actorId === actor.actorId) {
+          return { result: undefined, auditEntries: [] };
+        }
+        throw await this.explainRefusal(tx, actor, id, true);
       }
       const entryInput = toEntryInput(before);
       return {
@@ -229,7 +211,6 @@ export class JournalDraftService {
     const prepared = await this.save.prepare(tx, actor.companyId, input, {
       entryId: null,
       origin: EJournalEntryOrigin.Manual,
-      reversalOf: null,
       lockPeriodIds: [],
       attachedFileCount: input.attachments.length,
     });
@@ -300,24 +281,23 @@ export class JournalDraftService {
       data: { version: { increment: 1 }, updatedById: actor.actorId },
     });
     if (claimed.count === 0) {
-      throw await this.explainRefusal(tx, actor.companyId, id, false);
+      throw await this.explainRefusal(tx, actor, id, false);
     }
     const saved = await tx.journalEntry.findUniqueOrThrow({
       where: { id },
       select: SAVED_DRAFT_SELECT,
     });
     if (saved.kind === EJournalEntryKind.Reversal) {
-      assertReversalBasis(input);
+      throw journalEntryErrors.reversalDraft();
     }
-    const effective = this.composeEffectiveInput(saved, input);
-    const prepared = await this.save.prepare(tx, actor.companyId, effective, {
+    this.assertImportKept(saved, input);
+    const prepared = await this.save.prepare(tx, actor.companyId, input, {
       entryId: id,
       origin: saved.origin,
-      reversalOf: await this.findReversalOriginal(tx, actor.companyId, saved),
-      savedLines: toSavedReferences(saved),
+      saved: toSavedReferences(saved),
       savedBookRates: toSavedBookRates(saved),
       lockPeriodIds: [saved.periodId],
-      attachedFileCount: effective.attachments.length,
+      attachedFileCount: input.attachments.length,
     });
     const columns = this.save.composeEntryColumns(prepared);
     await tx.journalEntry.update({
@@ -326,9 +306,6 @@ export class JournalDraftService {
         ...columns,
         postingDate: toDateColumn(columns.postingDate),
         documentDate: columns.documentDate === null ? null : toDateColumn(columns.documentDate),
-        ...(saved.kind === EJournalEntryKind.Reversal && input.reversalBasis !== undefined
-          ? { reversalBasis: input.reversalBasis.trim() }
-          : {}),
       },
     });
     const target = { id, companyId: actor.companyId, postingDate: columns.postingDate };
@@ -338,8 +315,8 @@ export class JournalDraftService {
       target,
       {
         prepared,
-        attachments: effective.attachments,
-        cashFlowOverrides: effective.cashFlowOverrides,
+        attachments: input.attachments,
+        cashFlowOverrides: input.cashFlowOverrides,
       },
       { lineIds: saved.lines.map((line) => line.id), attachments: saved.attachments },
     );
@@ -358,45 +335,19 @@ export class JournalDraftService {
 
   /**
    * Data-design 5.1, last paragraph: a draft of a payroll import keeps its date and its document
-   * type; a reversal changes only its date, its basis and its files, the rest is kept as saved. Its
-   * document date goes with its posting date (QT-21, the CHECK of `journal_entries`).
+   * type.
    */
-  private composeEffectiveInput(
-    saved: TSavedEntry,
-    input: IUpdateJournalEntryInput,
-  ): IJournalEntryInput {
-    if (saved.payrollImportId !== null) {
-      const savedInput = toEntryInput(saved);
-      if (
-        input.postingDate !== savedInput.postingDate ||
-        input.documentTypeId !== savedInput.documentTypeId
-      ) {
-        throw journalEntryErrors.inPayrollImport();
-      }
+  private assertImportKept(saved: TSavedEntry, input: IJournalEntryInput): void {
+    if (saved.payrollImportId === null) {
+      return;
     }
-    if (saved.kind !== EJournalEntryKind.Reversal) {
-      return input;
+    const savedInput = toEntryInput(saved);
+    if (
+      input.postingDate !== savedInput.postingDate ||
+      input.documentTypeId !== savedInput.documentTypeId
+    ) {
+      throw journalEntryErrors.inPayrollImport();
     }
-    return {
-      ...toEntryInput(saved),
-      postingDate: input.postingDate,
-      documentDate: input.postingDate,
-      attachments: input.attachments,
-    };
-  }
-
-  private async findReversalOriginal(
-    tx: TTx,
-    companyId: string,
-    saved: TSavedEntry,
-  ): Promise<IReversalOriginal | null> {
-    if (saved.reversesEntryId === null) {
-      return null;
-    }
-    return tx.journalEntry.findFirst({
-      where: { id: saved.reversesEntryId, companyId },
-      select: { status: true, entryNumber: true },
-    });
   }
 
   /** QT-77: a copy names an entry of the same company, and says which kind of copy it is. */
@@ -422,28 +373,28 @@ export class JournalDraftService {
 
   /**
    * Why the conditional write touched no row: read once more to say which refusal it is. A draft
-   * of a payroll import is refused as such only where its import keeps it (`payrollBlocks`).
+   * of a payroll import is refused as such only where its import keeps it (`payrollBlocks`). Any
+   * other was saved, posted or deleted since the page read it: who did, and when (UC 4.2,
+   * MSG-CHUNG-02, 03, 10).
    */
   private async explainRefusal(
     tx: TTx,
-    companyId: string,
+    { companyId, actorId }: IDraftActor,
     id: string,
     payrollBlocks: boolean,
   ): Promise<AppException> {
     const row = await tx.journalEntry.findFirst({
       where: { id, companyId },
-      select: { status: true, entryNumber: true, payrollImportId: true },
+      select: { status: true, payrollImportId: true },
     });
     if (row === null) {
-      return journalEntryErrors.notFound();
+      const removal = await this.changes.findRemoval(tx, id, companyId);
+      return removal?.refusal ?? journalEntryErrors.notFound();
     }
-    if (row.status !== EJournalEntryStatus.Draft) {
-      return journalEntryErrors.notDraft(row.status, row.entryNumber);
-    }
-    if (payrollBlocks && row.payrollImportId !== null) {
-      return journalEntryErrors.inPayrollImport();
-    }
-    return journalEntryErrors.stale();
+    const isImportDraft = row.status === EJournalEntryStatus.Draft && row.payrollImportId !== null;
+    return payrollBlocks && isImportDraft
+      ? journalEntryErrors.inPayrollImport()
+      : this.changes.describeChange(tx, id, actorId);
   }
 
   private async findCreated(

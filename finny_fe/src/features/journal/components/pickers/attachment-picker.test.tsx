@@ -118,7 +118,7 @@ describe('AttachmentPicker', () => {
 
     expect(
       await screen.findByText(
-        'Tệp Bien-ban-doi-soat.pdf lớn hơn 20 MB. Hãy giảm dung lượng hoặc chia thành nhiều tệp',
+        'Tệp Bien-ban-doi-soat.pdf lớn hơn 20 MB. Hãy giảm dung lượng, chia thành nhiều tệp hoặc chọn tệp khác',
       ),
     ).toHaveAttribute('role', 'alert');
     await waitFor(() => expect(getSaved()).toBe('sf-1'));

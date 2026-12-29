@@ -1,8 +1,10 @@
-import { useFieldArray, useWatch } from 'react-hook-form';
+import { useFieldArray } from 'react-hook-form';
 
 import { EMPTY_ENTRY_PAIR } from '../../form-schemas';
+import { getDueDateBasis, noteTypedDueDate } from './due-date';
 import { compactEntryPairs, JOURNAL_PAIRS_MIN } from './entry-input';
-import { getDueDateOfPartner, getLineUsage, keepUsedBoxes } from './line-usage';
+import { ACCOUNT_OF_SIDE, dropStrayProject, getLineUsage, keepUsedBoxes } from './line-usage';
+import { settleStoppedRefs } from './stopped-refs';
 
 import type { IAccountView, ICodedRef, IPartnerListItem } from '@finny/shared';
 
@@ -10,19 +12,16 @@ import type { TEntryPairFormValues, TEntrySideFormValues } from '../../form-sche
 import type { TPairSide } from './line-usage';
 import type { TEntryFormApi } from './use-entry-lines';
 
-const ACCOUNT_OF_SIDE = { debit: 'debitAccount', credit: 'creditAccount' } as const;
-
 const toRef = ({ id, code, name }: ICodedRef): ICodedRef => ({ id, code, name });
 
 /**
  * The rows of "Cặp Nợ Có" (UC 4.2 bước 4) and what is done to them. A pair has no copy (D9) and
- * the entry keeps one pair at least.
+ * the entry keeps one pair at least. `values`: the pairs as shown, with the due dates filled in.
  */
-export const useEntryPairs = (form: TEntryFormApi) => {
+export const useEntryPairs = (form: TEntryFormApi, values: TEntryPairFormValues[]) => {
   const { control, getValues, setValue } = form;
   const { isSubmitted } = form.formState;
   const rows = useFieldArray({ control, name: 'pairs', keyName: 'rowKey' });
-  const values = useWatch({ control, name: 'pairs' });
 
   const change = (index: number, patch: Partial<TEntryPairFormValues>): void => {
     const pair = getValues(`pairs.${index}`);
@@ -38,7 +37,11 @@ export const useEntryPairs = (form: TEntryFormApi) => {
     side: TPairSide,
     patch: Partial<TEntrySideFormValues>,
   ): void => {
-    change(index, { [side]: { ...getValues(`pairs.${index}.${side}`), ...patch } });
+    const pair = getValues(`pairs.${index}`);
+    const changed = settleStoppedRefs(pair[side], dropStrayProject({ ...pair[side], ...patch }));
+    const account = pair[ACCOUNT_OF_SIDE[side]];
+    const basis = getDueDateBasis(changed, account, getValues('documentDate'));
+    change(index, { [side]: noteTypedDueDate(changed, patch, basis) });
   };
 
   return {
@@ -50,23 +53,14 @@ export const useEntryPairs = (form: TEntryFormApi) => {
     /** The boxes of the side the new account does not use are emptied. */
     changeAccount: (index: number, side: TPairSide, account: IAccountView): void => {
       const kept = keepUsedBoxes(getValues(`pairs.${index}.${side}`), getLineUsage(account));
-      change(index, { [ACCOUNT_OF_SIDE[side]]: toRef(account), [side]: kept });
-    },
-    /** Bảng 4.2b row 16, as for a row of "Từng dòng". */
-    changePartner: (index: number, side: TPairSide, partner: IPartnerListItem | null): void => {
-      const pair = getValues(`pairs.${index}`);
-      const ownDueDate = partner
-        ? getDueDateOfPartner(
-            pair[ACCOUNT_OF_SIDE[side]]?.code ?? '',
-            getValues('documentDate'),
-            partner,
-          )
-        : null;
-      changeSide(index, side, {
-        partner: partner ? toRef(partner) : null,
-        dueDate: pair[side].dueDate ?? ownDueDate,
+      const stoppedRefs = kept.stoppedRefs.filter((ref) => ref !== 'account');
+      change(index, {
+        [ACCOUNT_OF_SIDE[side]]: toRef(account),
+        [side]: { ...kept, stoppedRefs },
       });
     },
+    changePartner: (index: number, side: TPairSide, partner: IPartnerListItem | null): void =>
+      changeSide(index, side, { partner: partner ? toRef(partner) : null }),
     add: (): void => {
       rows.append({ ...EMPTY_ENTRY_PAIR });
     },

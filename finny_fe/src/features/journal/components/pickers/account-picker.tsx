@@ -1,3 +1,5 @@
+import { useState } from 'react';
+
 import { useTranslation } from 'react-i18next';
 
 import { getErrorTextKey } from '@/lib';
@@ -8,7 +10,19 @@ import styles from './picker.module.css';
 import { useAccountOptions } from './use-account-options';
 
 import type { IAccountListFilter, IAccountView } from '@finny/shared';
+import type { TFunction } from 'i18next';
 import type { ComponentProps, KeyboardEvent } from 'react';
+
+/** An account is typed by its number, unlike a name to search by. */
+const ACCOUNT_NUMBER = /^\d+$/;
+
+/** Why the list is empty: the chart could not be read, or it has nothing like what is typed. */
+const getEmptyText = (t: TFunction<'journal'>, error: Error | null, typed: string): string => {
+  if (error) return t(getErrorTextKey(error), { ns: 'common' });
+  return ACCOUNT_NUMBER.test(typed)
+    ? t('pickers.account.emptyNumber', { number: typed })
+    : t('pickers.account.empty');
+};
 
 type TAccountPickerProps = Omit<
   ComponentProps<typeof Lookup>,
@@ -54,8 +68,10 @@ export const AccountPicker = ({
 }: TAccountPickerProps) => {
   const { t } = useTranslation('journal');
   const { options, findAccount, isLoading, error } = useAccountOptions(filter);
+  const [typed, setTyped] = useState('');
 
   const handleQueryChange = (text: string): void => {
+    setTyped(text.trim());
     if (isClearable && text === '' && value !== null) onValueChange(null);
   };
 
@@ -68,7 +84,7 @@ export const AccountPicker = ({
     <Lookup
       className={cn(styles.picker, className)}
       codeLabel={t('pickers.account.code')}
-      emptyText={error ? t(getErrorTextKey(error), { ns: 'common' }) : t('pickers.account.empty')}
+      emptyText={getEmptyText(t, error, typed)}
       formatSelected={formatCodeAndName}
       isLoading={isLoading}
       loadingText={t('common:loading')}

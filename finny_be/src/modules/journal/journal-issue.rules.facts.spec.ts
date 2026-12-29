@@ -3,7 +3,6 @@ import {
   EAccountPostingBlock,
   EExchangeRateType,
   EJournalEntryOrigin,
-  EJournalEntryStatus,
   EJournalIssueCode,
   EJournalIssueSeverity,
   EJournalLineDimension,
@@ -27,34 +26,89 @@ import {
   TIssueEntry,
 } from './journal-issue.rules';
 
-const { Error: ERROR, Warning: WARNING } = EJournalIssueSeverity;
+const { Error: ERROR } = EJournalIssueSeverity;
 const C = EJournalIssueCode;
 
-describe('a value a saved draft keeps (data-design 5.1, M-08)', () => {
+describe('a partner stopped since (FIN-03 QT-11)', () => {
   const stopped = line({ ...EXPENSE_LINE, partnerId: 'partner-stopped' });
-  const issue = (severity: EJournalIssueSeverity): IJournalIssue => ({
-    lineNo: 1,
-    code: C.LineReferenceInactive,
-    severity,
-    field: 'partnerId',
-    params: { reference: 'KH002' },
-  });
-  const savedLines = new Map([['line-1', stopped]]);
+  const kept = {
+    ...withLines(stopped, CASH_LINE),
+    saved: { isDraft: true, currencyCode: 'VND', lines: new Map([['line-1', stopped]]) },
+  };
 
-  it('is saved again with a warning', () => {
-    expect(findDraftIssues(issueCheck({ ...withLines(stopped, CASH_LINE), savedLines }))).toEqual([
-      issue(WARNING),
-    ]);
+  it('is saved and posted on the draft that had it', () => {
+    expect(findDraftIssues(issueCheck(kept))).toEqual([]);
+    expect(findPostingIssues(issueCheck(kept))).toEqual([]);
   });
 
   it('refuses the save when it is picked now', () => {
-    expect(findDraftIssues(issueCheck(withLines(stopped, CASH_LINE)))).toEqual([issue(ERROR)]);
+    expect(findDraftIssues(issueCheck(withLines(stopped, CASH_LINE)))).toEqual([
+      {
+        lineNo: 1,
+        code: C.LineReferenceInactive,
+        severity: ERROR,
+        field: 'partnerId',
+        params: { reference: 'KH002' },
+      },
+    ]);
+  });
+});
+
+describe('what went out of use since the entry was saved (UC 4.2, 4a, 4e; UC 4.4, 6j)', () => {
+  const { voucherType } = issueCheck();
+  const facts: Partial<IJournalIssueCheck> = {
+    accounts: new Map(ACCOUNTS).set(
+      'acc-6427',
+      account('6427', {
+        block: EAccountPostingBlock.NotLeaf,
+        substituteCode: '64271',
+        requiresExpenseItem: true,
+      }),
+    ),
+    voucherType: voucherType === null ? null : { ...voucherType, isActive: false },
+    isCurrencyActive: false,
+  };
+  const saved = {
+    currencyCode: 'VND',
+    lines: new Map([['line-1', EXPENSE_LINE] as const, ['line-2', CASH_LINE] as const]),
+  };
+
+  it('refuses the save and the posting of a draft that still names it', () => {
+    const check = issueCheck({ ...facts, saved: { ...saved, isDraft: true } });
+    const refused: IJournalIssue[] = [
+      {
+        code: C.EntryReferenceInactive,
+        severity: ERROR,
+        field: 'currencyCode',
+        params: { reference: 'VND' },
+      },
+      {
+        code: C.EntryReferenceInactive,
+        severity: ERROR,
+        field: 'documentTypeId',
+        params: { reference: 'PKT' },
+      },
+      {
+        lineNo: 1,
+        code: C.LineAccountNotPostable,
+        severity: ERROR,
+        field: 'accountId',
+        params: {
+          accountCode: '6427',
+          reason: EAccountPostingBlock.NotLeaf,
+          substituteCode: '64271',
+        },
+      },
+    ];
+
+    expect(findDraftIssues(check)).toEqual(refused);
+    expect(findPostingIssues(check)).toEqual(refused);
   });
 
-  it('refuses the posting', () => {
-    expect(findPostingIssues(issueCheck({ ...withLines(stopped, CASH_LINE), savedLines }))).toEqual(
-      [issue(ERROR)],
-    );
+  it('keeps it on an entry in the books that leaves it as it was', () => {
+    const check = issueCheck({ ...facts, saved: { ...saved, isDraft: false } });
+
+    expect(findDraftIssues(check)).toEqual([]);
   });
 });
 
@@ -80,11 +134,65 @@ describe('the level "Chặn" of an account, by where the entry comes from (QT-68
       findPostingIssues(issueCheck({ accounts, origin: EJournalEntryOrigin.PayrollImport })),
     ).toEqual([]);
   });
+});
 
-  it('lets a reversal through, to turn an old entry around', () => {
-    const reversalOf = { status: EJournalEntryStatus.Posted, entryNumber: 'BT-2026-00001' };
+describe('a reversal: the lines of its original, turned around (UC 4.5, reversal step 2)', () => {
+  const { voucherType } = issueCheck();
+  const facts: Partial<IJournalIssueCheck> = {
+    ...withLines(
+      // Due before the reversal is dated, as most of what is reversed later is.
+      { ...EXPENSE_LINE, partnerId: 'partner-stopped', dueDate: '2026-07-10' },
+      CASH_LINE,
+    ),
+    accounts: new Map(ACCOUNTS)
+      .set(
+        'acc-6427',
+        account('6427', { block: EAccountPostingBlock.Inactive, requiresDepartment: true }),
+      )
+      .set(
+        'acc-1111',
+        account('1111', { requiresCashSource: true, manualControl: EManualEntryControl.Blocked }),
+      ),
+    voucherType: voucherType === null ? null : { ...voucherType, isActive: false },
+  };
 
-    expect(findPostingIssues(issueCheck({ accounts, reversalOf }))).toEqual([]);
+  it('is posted whatever went out of use, was blocked or is asked for since', () => {
+    expect(findPostingIssues(issueCheck({ ...facts, isReversal: true }))).toEqual([]);
+  });
+
+  it('refuses any other entry for the same', () => {
+    const issues = findPostingIssues(issueCheck(facts));
+
+    expect(issues.map(({ code, lineNo }) => [code, lineNo])).toEqual([
+      [C.EntryReferenceInactive, undefined],
+      [C.LineAccountNotPostable, 1],
+      [C.LineDimensionRequired, 1],
+      [C.LineReferenceInactive, 1],
+      [C.LineDueDateBeforeDocumentDate, 1],
+      [C.LineAccountManualBlocked, 2],
+    ]);
+  });
+
+  it('still goes to an open period only', () => {
+    const period: IJournalIssueCheck['period'] = {
+      period: {
+        id: 'period-7',
+        startDate: '2026-07-01',
+        endDate: '2026-07-31',
+        isOpen: false,
+        fiscalYear: { id: 'year-2026', year: 2026, isOpen: true, statementsIssuedOn: null },
+      },
+      issue: null,
+    };
+
+    expect(findPostingIssues(issueCheck({ ...facts, isReversal: true, period }))).toEqual([
+      {
+        code: C.PeriodNotOpen,
+        severity: ERROR,
+        field: 'postingDate',
+        params: { period: '2026-07' },
+      },
+    ]);
   });
 });
 
@@ -108,9 +216,7 @@ describe('a line of a foreign cash account in an entry in dong (UC 4.2, 5d)', ()
   });
 
   it('lets a reversal of one already in the books through', () => {
-    const reversalOf = { status: EJournalEntryStatus.Posted, entryNumber: 'BT-2026-00001' };
-
-    expect(findPostingIssues(issueCheck({ ...inDong, reversalOf }))).toEqual([]);
+    expect(findPostingIssues(issueCheck({ ...inDong, isReversal: true }))).toEqual([]);
   });
 });
 
@@ -166,7 +272,11 @@ it('asks nothing of the currency of a line whose account the company does not se
       code: C.LineAccountNotPostable,
       severity: ERROR,
       field: 'accountId',
-      params: { accountCode: null, reason: EAccountPostingBlock.Inactive },
+      params: {
+        accountCode: null,
+        reason: EAccountPostingBlock.Inactive,
+        substituteCode: null,
+      },
     },
   ]);
 });

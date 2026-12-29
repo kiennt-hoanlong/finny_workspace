@@ -1,6 +1,6 @@
 import { useId, useState } from 'react';
 
-import { EJournalEntryAction, JOURNAL_REASON_MAX_LENGTH } from '@finny/shared';
+import { EJournalEntryAction, JOURNAL_AMEND_REASON_MAX_LENGTH } from '@finny/shared';
 import { useTranslation } from 'react-i18next';
 import { Link, Navigate, useNavigate } from 'react-router';
 
@@ -91,7 +91,7 @@ export const AmendEntryForm = ({ entry, check, lookups }: IAmendEntryFormProps) 
               aria-invalid={amend.reasonText ? true : undefined}
               autoComplete="off"
               id={reasonId}
-              maxLength={JOURNAL_REASON_MAX_LENGTH}
+              maxLength={JOURNAL_AMEND_REASON_MAX_LENGTH}
               {...amend.reasonInput}
             />
             <FieldError id={reasonErrorId}>{amend.reasonText}</FieldError>

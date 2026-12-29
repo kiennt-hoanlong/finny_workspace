@@ -1,7 +1,6 @@
 import {
   EDocumentNumberSource,
   EJournalEntryInputMode,
-  EJournalEntryStatus,
   EJournalIssueCode,
   EJournalIssueSeverity,
   IJournalIssue,
@@ -48,6 +47,7 @@ const ENTRY: TEntry = {
   documentTypeId: 'type-pc',
   documentNumberSource: EDocumentNumberSource.System,
   documentNumber: null,
+  currencyCode: 'VND',
   inputMode: EJournalEntryInputMode.Line,
   lines: [debit(500_000), credit(500_000)],
 };
@@ -61,7 +61,8 @@ const find = (
     period: { period: PERIOD, issue: null },
     firstPeriodStart: '2026-01-01',
     voucherType: VOUCHER_TYPE,
-    reversalOf: null,
+    isCurrencyActive: true,
+    isReversal: false,
     ...facts,
   });
 
@@ -219,34 +220,46 @@ describe('the document of an entry (QT-09, UC 4.4 exception 5a)', () => {
   it('takes a number the user gives', () => {
     expect(find({ documentNumberSource: Manual, documentNumber: 'PC-0007' })).toEqual([]);
   });
-
-  it('counts a type out of use as no type to post with', () => {
-    expect(find({}, { voucherType: { ...VOUCHER_TYPE, isActive: false } })).toEqual([
-      missing(['documentTypeId']),
-    ]);
-  });
-
-  it('refuses to save a type that is not found', () => {
-    expect(find({}, { voucherType: null })).toEqual([missing(['documentTypeId'], ERROR)]);
-  });
 });
 
-describe('the original of a reversal (QT-21 g, UC 4.4 exception 6h)', () => {
-  it('warns that the original is no longer posted, and names it', () => {
-    const reversalOf = { status: EJournalEntryStatus.Reversed, entryNumber: 'BT-2026-000123' };
+describe('the type and the currency still in use (UC 4.2, 4e)', () => {
+  const inactive = (field: string, reference: string | null): IJournalIssue => ({
+    code: EJournalIssueCode.EntryReferenceInactive,
+    severity: ERROR,
+    field,
+    params: { reference },
+  });
+  const stopped = { voucherType: { ...VOUCHER_TYPE, isActive: false }, isCurrencyActive: false };
+  const saved = (isDraft: boolean, currencyCode = 'VND') => ({ isDraft, currencyCode });
 
-    expect(find({}, { reversalOf })).toEqual([
-      {
-        code: EJournalIssueCode.ReversalOriginalNotPosted,
-        severity: WARNING,
-        params: { originalEntryNumber: 'BT-2026-000123' },
-      },
+  it('refuses a type out of use, and one that is not found', () => {
+    const { voucherType } = stopped;
+
+    expect(find({}, { voucherType })).toEqual([inactive('documentTypeId', 'PC')]);
+    expect(find({}, { voucherType: null })).toEqual([inactive('documentTypeId', null)]);
+  });
+
+  it('refuses a currency out of use', () => {
+    expect(find({ currencyCode: 'EUR' }, { isCurrencyActive: false })).toEqual([
+      inactive('currencyCode', 'EUR'),
     ]);
   });
 
-  it('finds nothing wrong while the original is posted', () => {
-    const reversalOf = { status: EJournalEntryStatus.Posted, entryNumber: 'BT-2026-000123' };
+  it('asks a draft to choose again, and keeps them on an entry in the books', () => {
+    expect(find({}, { ...stopped, saved: saved(true) })).toEqual([
+      inactive('documentTypeId', 'PC'),
+      inactive('currencyCode', 'VND'),
+    ]);
+    expect(find({}, { ...stopped, saved: saved(false) })).toEqual([]);
+  });
 
-    expect(find({}, { reversalOf })).toEqual([]);
+  it('refuses a currency out of use picked for a posted entry', () => {
+    expect(find({ currencyCode: 'EUR' }, { isCurrencyActive: false, saved: saved(false) })).toEqual(
+      [inactive('currencyCode', 'EUR')],
+    );
+  });
+
+  it('does not ask a reversal, which takes those of its original', () => {
+    expect(find({}, { ...stopped, isReversal: true })).toEqual([]);
   });
 });

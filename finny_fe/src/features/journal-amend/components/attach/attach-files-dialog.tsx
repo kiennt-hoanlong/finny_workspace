@@ -1,6 +1,6 @@
 import { useId } from 'react';
 
-import { JOURNAL_REASON_MAX_LENGTH } from '@finny/shared';
+import { JOURNAL_ATTACHMENT_REASON_MAX_LENGTH } from '@finny/shared';
 import { useTranslation } from 'react-i18next';
 
 import { AttachmentPicker } from '@/features/journal';
@@ -73,7 +73,7 @@ export const AttachFilesDialog = ({ entry, onClose }: IAttachFilesDialogProps) =
               autoComplete="off"
               disabled={form.isPending}
               id={reasonId}
-              maxLength={JOURNAL_REASON_MAX_LENGTH}
+              maxLength={JOURNAL_ATTACHMENT_REASON_MAX_LENGTH}
               {...form.reasonInput}
             />
             <FieldError id={errorId}>{form.reasonText}</FieldError>

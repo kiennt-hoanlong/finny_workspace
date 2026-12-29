@@ -65,6 +65,16 @@
   height: var(--mindra-grid-icon-size);
 }
 
+/* "Dự án", "Hạng mục con" of a row of "Từng dòng", above what else its detail holds. */
+.project {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mindra-space-3);
+  max-width: calc(4 * var(--mindra-space-24));
+  padding-block-start: var(--mindra-space-3);
+  white-space: normal;
+}
+
 /* "Chi tiết dòng": what a row holds besides its cells, under the row. */
 .detail {
   max-width: calc(4 * var(--mindra-space-24));
@@ -88,6 +98,13 @@
 
 .notes {
   color: var(--mindra-muted-foreground);
+}
+
+/* The rows of a copy with something to choose again, one kind of box a line. */
+.stoppedRows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }
 
 /* A balance that could not be read, and the button that asks for it again. */

@@ -1,8 +1,8 @@
-import { IJournalEntryInput, IJournalEntryLineInput } from '@finny/shared';
+import { EJournalEntryStatus, IJournalEntryInput, IJournalEntryLineInput } from '@finny/shared';
 import { Prisma } from '@prisma/client';
 import { fromDateColumn } from '../../database/date-column';
 import { ISavedBookRates } from './journal-book-rate.rules';
-import { TLineReferenceValues } from './journal-issue.reference.rules';
+import { ISavedReferences } from './journal-issue.reference.rules';
 import { ILineRate } from './journal-line.rules';
 
 /** Every column of a line the checksum reads (`IChecksumLine`), with its id. */
@@ -131,9 +131,13 @@ export const toEntryInput = (
   cashFlowOverrides: [],
 });
 
-/** Data-design 5.1 step 2: what each saved line points to, kept even if out of use since. */
-export const toSavedReferences = (entry: TSavedEntry): Map<string, TLineReferenceValues> =>
-  new Map(
+/** Data-design 5.1 step 2: what the saved entry points to, some of it out of use since. */
+export const toSavedReferences = (
+  entry: Pick<TSavedEntry, 'status' | 'currencyCode' | 'lines'>,
+): ISavedReferences => ({
+  isDraft: entry.status === EJournalEntryStatus.Draft,
+  currencyCode: entry.currencyCode,
+  lines: new Map(
     entry.lines.map((line) => [
       line.id,
       {
@@ -147,7 +151,8 @@ export const toSavedReferences = (entry: TSavedEntry): Map<string, TLineReferenc
         fundSourceId: line.fundSourceId,
       },
     ]),
-  );
+  ),
+});
 
 /** What the dong of each saved line were filled in at, for a line saved again as it was. */
 export const toSavedBookRates = (

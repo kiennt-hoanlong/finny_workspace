@@ -1,6 +1,10 @@
 import { useState } from 'react';
 
-import { EApiErrorCode, EJournalAttachmentPurpose, JOURNAL_REASON_MAX_LENGTH } from '@finny/shared';
+import {
+  EApiErrorCode,
+  EJournalAttachmentPurpose,
+  JOURNAL_ATTACHMENT_REASON_MAX_LENGTH,
+} from '@finny/shared';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
@@ -68,7 +72,7 @@ export const useAttachFilesForm = (
 
   const getReasonText = (): string | undefined => {
     const message = form.formState.errors.reason?.message;
-    if (message) return t(message, { max: JOURNAL_REASON_MAX_LENGTH });
+    if (message) return t(message, { max: JOURNAL_ATTACHMENT_REASON_MAX_LENGTH });
     if (hasErrorCode(mutation.error, EApiErrorCode.AttachmentReasonRequired)) {
       return t('attach.reasonRequired');
     }

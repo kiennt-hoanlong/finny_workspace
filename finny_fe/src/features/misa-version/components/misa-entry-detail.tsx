@@ -18,7 +18,7 @@ import type { IJournalEntryDetail, IMisaEntryDetail } from '@finny/shared';
 /** The cards of the original's page, but for the cash flow: only the original has one. */
 const MisaEntryCards = ({ entry }: { entry: IJournalEntryDetail }) => (
   <>
-    <EntryBanners entry={entry} />
+    <EntryBanners isMisaVersion entry={entry} />
     <EntryInfoCard entry={entry} />
     <EntryLinesCard isMisaVersion entry={entry} />
     <EntryAttachmentsCard isMisaVersion entry={entry} />

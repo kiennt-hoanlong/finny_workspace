@@ -1,8 +1,9 @@
 import { useId } from 'react';
 
-import { JOURNAL_REASON_MAX_LENGTH } from '@finny/shared';
+import { JOURNAL_CANCEL_REASON_MAX_LENGTH } from '@finny/shared';
 import { useTranslation } from 'react-i18next';
 
+import { useFocusAfterSend } from '@/lib';
 import {
   Button,
   Callout,
@@ -20,22 +21,22 @@ import {
 import styles from './correction.module.css';
 import { useCancelEntryForm } from './use-cancel-entry-form';
 
-import type { IJournalEntryDetail, IJournalIssue } from '@finny/shared';
+import type { IJournalEntryDetail } from '@finny/shared';
 
 interface ICancelEntryDialogProps {
   entry: IJournalEntryDetail;
   onClose: () => void;
-  onBlocked: (blockers: IJournalIssue[]) => void;
 }
 
 /**
  * "Hủy bút toán" (Figma 1475:218327, 1475:218634): what cancelling does, the reason, "Không" and the
  * red "Hủy bút toán". Escape or "Không" sends nothing; neither works while the request runs.
  */
-export const CancelEntryDialog = ({ entry, onClose, onBlocked }: ICancelEntryDialogProps) => {
+export const CancelEntryDialog = ({ entry, onClose }: ICancelEntryDialogProps) => {
   const { t } = useTranslation('journalAmend');
   const reasonId = useId();
-  const form = useCancelEntryForm(entry, { onCancelled: onClose, onBlocked });
+  const form = useCancelEntryForm(entry, onClose);
+  useFocusAfterSend(form.isPending);
   const errorId = form.reasonText ? `${reasonId}-error` : undefined;
   const handleOpenChange = (): void => {
     if (!form.isPending) onClose();
@@ -67,7 +68,7 @@ export const CancelEntryDialog = ({ entry, onClose, onBlocked }: ICancelEntryDia
               autoComplete="off"
               disabled={form.isPending}
               id={reasonId}
-              maxLength={JOURNAL_REASON_MAX_LENGTH}
+              maxLength={JOURNAL_CANCEL_REASON_MAX_LENGTH}
               {...form.reasonInput}
             />
             <FieldError id={errorId}>{form.reasonText}</FieldError>

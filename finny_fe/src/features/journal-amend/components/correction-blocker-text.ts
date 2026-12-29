@@ -1,6 +1,7 @@
 import { EJournalBlockerCode } from '@finny/shared';
 
 import { formatMonth } from '@/features/journal';
+import { formatIsoAsVnDate } from '@mindra-ui';
 
 import type { IJournalIssue, TJournalIssueParam } from '@finny/shared';
 import type { TFunction } from 'i18next';
@@ -21,9 +22,9 @@ const sayOtherCycle = (t: TFunction<'journalAmend'>, cycleKey: string): string =
     : t('blocker.DOCUMENT_DATE_OTHER_YEAR', { year: cycleKey });
 
 /**
- * The sentence of one reason a correction cannot be made now (UC 4.5, 1b, 1c, 1e, 1f; the rest are
- * written in plan P6-T03 §6.2), or of a date an amendment cannot take (QT-63). `null` for any other
- * code: the caller then says it as any other issue of an entry.
+ * The sentence of one reason a correction cannot be made now (UC 4.5, 1b, 1c, 1f; the rest are
+ * written in plan P6-T03 §6.2), or of a date it cannot take (1k, QT-24.1, QT-63). `null` for any
+ * other code: the caller then says it as any other issue of an entry.
  */
 export const formatCorrectionBlocker = (
   t: TFunction<'journalAmend'>,
@@ -43,6 +44,12 @@ export const formatCorrectionBlocker = (
         year: asText(params.fiscalYear),
         period: asPeriod(asText(params.lastPeriod)),
       });
+    case EJournalBlockerCode.ReversalDateBeforeOriginal:
+      return t('blocker.REVERSAL_DATE_BEFORE_ORIGINAL', {
+        date: formatIsoAsVnDate(asText(params.originalDate)),
+      });
+    case EJournalBlockerCode.ReversalDateOtherFiscalYear:
+      return t('blocker.REVERSAL_DATE_OTHER_FISCAL_YEAR', { year: asText(params.fiscalYear) });
     case EJournalBlockerCode.StatusNotPosted:
       return t('blocker.STATUS_NOT_POSTED', { verb });
     case EJournalBlockerCode.KindNotNormal:
@@ -67,7 +74,7 @@ export const formatCorrectionBlocker = (
 export const areFormBlockers = (blockers: IJournalIssue[]): boolean =>
   blockers.every(({ field }) => field !== undefined);
 
-/** The draft reversal a blocker points at (UC 4.5, 1e), for the link to it. */
+/** The draft of a reversal left from before v0.4.0 a blocker points at, for the link to it. */
 export const readPendingReversalId = (blockers: IJournalIssue[]): string | null => {
   const pending = blockers.find(({ code }) => code === EJournalBlockerCode.PendingReversalDraft);
   const id = pending?.params?.reversalEntryId;

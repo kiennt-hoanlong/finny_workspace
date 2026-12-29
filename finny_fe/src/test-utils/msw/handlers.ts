@@ -529,6 +529,7 @@ export const handlers = [
     HttpResponse.json(postingSuggestionsFixture),
   ),
   http.get('*/journal-entries/book-rate', () => HttpResponse.json(bookRateFixture)),
+  http.post('*/journal-entries/partner-terms', () => HttpResponse.json([])),
   http.get('*/journal-entries/:id/attachments/:attachmentId/file', () =>
     HttpResponse.arrayBuffer(new TextEncoder().encode('%PDF-1.7').buffer, {
       headers: { 'content-type': 'application/pdf' },

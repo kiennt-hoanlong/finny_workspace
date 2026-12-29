@@ -18,7 +18,9 @@ export const account = (code: string, flags: Partial<IPostingAccount> = {}): IPo
   id: `acc-${code}`,
   code,
   name: code,
+  parentIds: [],
   block: null,
+  substituteCode: null,
   manualControl: EManualEntryControl.Free,
   balanceNature: null,
   tracksPartner: false,
@@ -124,7 +126,7 @@ export const CLEAN_ENTRY: TIssueEntry = {
 export const issueCheck = (overrides: Partial<IJournalIssueCheck> = {}): IJournalIssueCheck => ({
   entry: CLEAN_ENTRY,
   origin: EJournalEntryOrigin.Manual,
-  reversalOf: null,
+  isReversal: false,
   period: {
     period: {
       id: 'period-7',
@@ -145,6 +147,7 @@ export const issueCheck = (overrides: Partial<IJournalIssueCheck> = {}): IJourna
     isActive: true,
     attachmentRules: [],
   },
+  isCurrencyActive: true,
   ...overrides,
 });
 

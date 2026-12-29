@@ -106,20 +106,23 @@ describe('MisaEntryDetail (UC 4.18 bước 2)', () => {
     expect(screen.getByText('Đã sửa khác version gốc')).toBeInTheDocument();
   });
 
-  it('leads to a related entry in this version, and through it to the same list', async () => {
-    const { related } = reversedOrbisJournalEntryDetailFixture;
-    const { router } = await renderDetail({
-      ...misaEntryDetailFixture,
-      entry: { ...misaEntryDetailFixture.entry, related },
-    });
+  it.each(['Mở bút toán đảo', 'BT-2027-00006'])(
+    'leads to the reversal in this version by "%s", and through it to the same list',
+    async (name) => {
+      const { related, status } = reversedOrbisJournalEntryDetailFixture;
+      const { router } = await renderDetail({
+        ...misaEntryDetailFixture,
+        entry: { ...misaEntryDetailFixture.entry, related, status },
+      });
 
-    await userEvent.click(screen.getByRole('link', { name: 'BT-2027-00006' }));
+      await userEvent.click(screen.getByRole('link', { name }));
 
-    await waitFor(() =>
-      expect(router.state.location.pathname).toBe(misaEntryPath(related[0]?.id ?? '')),
-    );
-    expect(router.state.location.state).toEqual({ misaList: LIST });
-  });
+      await waitFor(() =>
+        expect(router.state.location.pathname).toBe(misaEntryPath(related[0]?.id ?? '')),
+      );
+      expect(router.state.location.state).toEqual({ misaList: LIST });
+    },
+  );
 
   it('has the cards of the original but the cash flow, which the original alone has', async () => {
     await renderDetail(misaEntryDetailFixture);

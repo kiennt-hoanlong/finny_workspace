@@ -18,7 +18,12 @@ import { EmployeePostingNameService } from './employee-posting-name.service';
 import { JournalCashFlowService } from './journal-cash-flow.service';
 import { CHECKSUM_VERSION, computeEntryChecksum } from './journal-entry-checksum.rules';
 import { mergeDocumentInfoIssues } from './journal-entry-draft.rules';
-import { SAVED_ENTRY_SELECT, toLineInput, TSavedEntry } from './journal-entry-saved';
+import {
+  SAVED_ENTRY_SELECT,
+  toLineInput,
+  toSavedReferences,
+  TSavedEntry,
+} from './journal-entry-saved';
 import { journalEntryErrors } from './journal-entry.errors';
 import { findPostingIssues, sortJournalIssues } from './journal-issue.rules';
 import { composeCycle, INumberingCycle, INumberingLookup } from './journal-numbering.rules';
@@ -57,6 +62,8 @@ interface IBatchFacts {
   accounts: Map<string, IPostingAccount>;
   references: ILineReferences;
   voucherTypes: ReadonlyMap<string, IPostingVoucherType | null>;
+  /** The codes of the drafts' currencies that are in use. */
+  activeCurrencies: ReadonlySet<string>;
   entryNumbering: INumberingLookup;
   /** By `documentKeyOf`. */
   documentNumbering: ReadonlyMap<string, INumberingLookup>;
@@ -233,12 +240,17 @@ export class PayrollImportPostingService {
     for (const typeId of uniqueIds(drafts.map(({ documentTypeId }) => documentTypeId))) {
       voucherTypes.set(typeId, await this.catalog.findVoucherType(tx, companyId, typeId));
     }
+    const activeCurrencies = new Set<string>();
+    for (const code of uniqueIds(drafts.map(({ currencyCode }) => currencyCode))) {
+      if (await this.catalog.isCurrencyActive(tx, code)) activeCurrencies.add(code);
+    }
     return {
       periods: new Map(periods.map((period) => [period.id, period])),
       firstPeriodStart: firstPeriodStart === null ? null : fromDateColumn(firstPeriodStart),
       accounts,
       references,
       voucherTypes,
+      activeCurrencies,
       ...numbering,
     };
   }
@@ -368,12 +380,14 @@ export class PayrollImportPostingService {
           ...findPostingIssues({
             entry: { ...header, lines: draft.lines.map(toLineInput) },
             origin: draft.origin,
-            reversalOf: null,
+            isReversal: false,
             period: { period, issue: null },
             firstPeriodStart: facts.firstPeriodStart,
             accounts: facts.accounts,
             references: facts.references,
             voucherType: facts.voucherTypes.get(draft.documentTypeId ?? '') ?? null,
+            isCurrencyActive: facts.activeCurrencies.has(draft.currencyCode),
+            saved: toSavedReferences(draft),
           }),
           ...(await this.findNumberIssues(tx, companyId, draft, facts)),
         ]),

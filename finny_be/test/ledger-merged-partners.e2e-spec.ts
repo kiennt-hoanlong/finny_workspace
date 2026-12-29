@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import {
   EAuditModule,
   EDocumentNumberSource,
@@ -33,6 +34,7 @@ import {
   journalApi,
   lineOf,
   openJournalBooks,
+  storeEvidence,
 } from './support/journal-books';
 import { savedJournalEntrySchema } from './support/journal-schemas';
 import {
@@ -403,6 +405,39 @@ describe('QT-37: merged partners in the books, by what was locked at the merge',
       ],
       closing: 17.5,
     });
+  });
+
+  it('comes to 0 once an entry of a period locked at the merge is reversed there', async () => {
+    const { december, january, chief } = hoanLong;
+    const { dt00125, dt00131 } = customers;
+    await sell(hoanLong, '2026-12-10', dt00131, 30);
+    const original = await app.prisma.journalEntry.findFirstOrThrow({
+      where: { companyId: books.company.id },
+      select: { id: true, version: true },
+    });
+    await lock(hoanLong, december);
+    await mergeThroughSuggestion(app, dt00125, dt00131);
+    await reopen(hoanLong, december);
+    const basis = await storeEvidence(app, books.company.id, chief.userId);
+
+    const reply = await app.api.post(`/journal-entries/${original.id}/reversal`, {
+      ...chief,
+      body: {
+        version: original.version,
+        postingDate: '2026-12-31',
+        documentNumber: 'DAO-1',
+        reversalBasis: 'Biên bản đối chiếu công nợ số 12',
+        basisFileIds: [basis.id],
+      },
+      headers: { 'Idempotency-Key': randomUUID() },
+    });
+
+    expect(reply.status).toBe(201);
+    expect(await readBalances(hoanLong, december)).toEqual({
+      parties: { DT00131: [0, 0, 30, 30, 0, 0] },
+      trialBalance: [0, 0, 30, 30, 0, 0],
+    });
+    expect((await readBalances(hoanLong, january)).parties).toEqual({});
   });
 
   it('goes by the suggestion each merge leaves, and without one shows the partner kept', async () => {

@@ -8,6 +8,7 @@ import { useTranslation } from 'react-i18next';
 import { Button, cn } from '@mindra-ui';
 
 import { isBlankEntryLine, isBlankEntryPair } from '../../form-schemas';
+import { DueDateNote } from './due-date-note';
 import { EntryCard } from './entry-card';
 import styles from './entry-lines.module.css';
 import { ForeignLineGrid } from './foreign-line-grid';
@@ -19,6 +20,7 @@ import { useLineCatalogs } from './use-line-catalogs';
 
 import type { IAccountingLookups } from '@finny/shared';
 
+import type { TDueDatesApi } from './use-due-dates';
 import type { IEntryFormReport } from './use-entry-form-report';
 import type { TEntryLinesApi } from './use-entry-lines';
 import type { TEntryPairsApi } from './use-entry-pairs';
@@ -31,6 +33,7 @@ interface IEntryLinesCardProps {
   lines: TEntryLinesApi;
   pairs: TEntryPairsApi;
   foreign: TForeignLinesApi;
+  dueDates: Pick<TDueDatesApi, 'isFailed' | 'askAgain'>;
   lookups: IAccountingLookups;
   currencyCode: string;
   preview: IEntryPreviewView;
@@ -47,6 +50,7 @@ export const EntryLinesCard = ({
   lines,
   pairs,
   foreign,
+  dueDates,
   lookups,
   currencyCode,
   preview,
@@ -121,6 +125,7 @@ export const EntryLinesCard = ({
           {isForeign && !isPairMode ? (
             <ForeignNotes foreign={foreign} hasCashFlow={cashFlowNotes !== null} />
           ) : null}
+          <DueDateNote dueDates={dueDates} />
           {report.lineTexts.length > 0 ? (
             <ul className={cn(styles.problems, 'mindra-text-xs-regular')} role="alert">
               {report.lineTexts.map((text) => (

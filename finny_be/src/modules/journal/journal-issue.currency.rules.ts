@@ -19,8 +19,6 @@ export interface ICurrencyIssueCheck {
   account: TAccountCurrencyFields;
   /** The accounts of the other side of the line, each once (QT-16). */
   contraAccountCodes: readonly string[];
-  /** A reversal turns an entry around as it was saved, whatever is asked of a line since. */
-  isReversal: boolean;
   /** As it is saved: after `normalizeLine`. */
   line: Pick<IJournalEntryLineInput, 'debit' | 'credit' | 'foreignAmount' | 'rateType'>;
 }
@@ -40,8 +38,8 @@ const isRevaluationLine = (check: ICurrencyIssueCheck): boolean =>
   check.contraAccountCodes.every((code) => code.startsWith(REVALUATION_ACCOUNT));
 
 /** UC 4.2, 5d: money kept in a foreign currency moves in that currency. */
-const findDongEntryIssues = ({ account, isReversal }: ICurrencyIssueCheck): TLineIssue[] =>
-  issueIf(isForeignCashAccount(account) && !isReversal, {
+const findDongEntryIssues = ({ account }: ICurrencyIssueCheck): TLineIssue[] =>
+  issueIf(isForeignCashAccount(account), {
     code: EJournalIssueCode.LineForeignCashInDong,
     severity: ERROR,
     field: 'accountId',

@@ -11,15 +11,16 @@ import { formatJournalErrorCode, formatJournalIssue } from './issue-text';
 
 import type { IJournalIssue } from '@finny/shared';
 
+import type { IJournalIssueContext } from './issue-text';
+
 const RENT = { id: 'a-6427', code: '6427', name: 'Chi phí' };
 const BANK = { id: 'a-112', code: '112', name: 'Tiền gửi' };
 
 const context = {
-  documentDate: '2027-01-12',
   slots: [
-    { row: 0, side: null, account: RENT, dueDate: null },
-    { row: 1, side: null, account: BANK, dueDate: null },
-    { row: 2, side: null, account: null, dueDate: '2027-01-05' },
+    { row: 0, side: null, account: RENT },
+    { row: 1, side: null, account: BANK },
+    { row: 2, side: null, account: null },
   ],
   documentNumber: 'PKT-2027-00020',
   companyName: 'Hoàn Long',
@@ -32,8 +33,11 @@ const issue = (code: IJournalIssue['code'], rest: Partial<IJournalIssue> = {}): 
 });
 
 describe('formatJournalIssue', () => {
-  const tell = (value: IJournalIssue) =>
-    formatJournalIssue(createI18n('vi').getFixedT('vi', 'journal'), value, context);
+  const tell = (value: IJournalIssue, rest: IJournalIssueContext = {}) =>
+    formatJournalIssue(createI18n('vi').getFixedT('vi', 'journal'), value, {
+      ...context,
+      ...rest,
+    });
 
   it('names the period, the day and the amount as the books write them', () => {
     expect(tell(issue(EJournalIssueCode.PeriodNotOpen, { params: { period: '2027-01' } }))).toBe(
@@ -47,9 +51,18 @@ describe('formatJournalIssue', () => {
     expect(tell(issue(EJournalIssueCode.PostingDateOutsidePeriod, { params }))).toBe(
       'Ngày hạch toán phải thuộc kỳ 01/2027. Hãy chọn ngày từ 01/01/2027 đến 31/01/2027',
     );
+    expect(
+      tell(
+        issue(EJournalIssueCode.PeriodBeforeFirst, {
+          params: { date: '2025-05-15', firstPeriod: '2025-07' },
+        }),
+      ),
+    ).toBe(
+      'Ngày 15/05/2025 nằm trước kỳ đầu tiên dùng Finny (07/2025). Hãy nhập ngày từ 01/07/2025 trở đi',
+    );
   });
 
-  it('quotes the account of the line from the form', () => {
+  it('quotes the account the server refused, or that of the line on the form', () => {
     expect(tell(issue(EJournalIssueCode.LineFundSourceRequired, { lineNo: 2 }))).toBe(
       'Dòng 2: tài khoản 112 bắt buộc có nguồn tiền. Hãy chọn nguồn tiền',
     );
@@ -61,14 +74,39 @@ describe('formatJournalIssue', () => {
         }),
       ),
     ).toBe('Dòng 1: tài khoản 6427 bắt buộc có hạng mục chi phí. Hãy chọn hạng mục chi phí');
+    // The form may name another account by now.
+    expect(
+      tell(
+        issue(EJournalIssueCode.LineAccountManualBlocked, {
+          lineNo: 2,
+          params: { accountCode: '11211' },
+        }),
+      ),
+    ).toBe('Tài khoản 11211 ở mức Chặn, không lập tay được. Hãy chọn tài khoản khác');
+  });
+
+  it('offers the account to choose in place of one that takes no entry (UC 4.2, 4a)', () => {
+    const refused = (substituteCode: string | null) =>
+      issue(EJournalIssueCode.LineAccountNotPostable, {
+        lineNo: 2,
+        field: 'accountId',
+        params: { accountCode: '112', reason: 'HAS_CHILDREN', substituteCode },
+      });
+
+    expect(tell(refused('1121'))).toBe(
+      'Dòng 2: tài khoản 112 không dùng được. Hãy chọn tài khoản chi tiết nhất đang dùng, như 1121',
+    );
+    expect(tell(refused(null))).toBe(
+      'Dòng 2: tài khoản 112 không dùng được. Hãy chọn tài khoản chi tiết nhất đang dùng',
+    );
   });
 
   it('says the two lines of a pair by the number of their row', () => {
     const pairs = {
       ...context,
       slots: [
-        { row: 0, side: 'debit' as const, account: RENT, dueDate: null },
-        { row: 0, side: 'credit' as const, account: BANK, dueDate: null },
+        { row: 0, side: 'debit' as const, account: RENT },
+        { row: 0, side: 'credit' as const, account: BANK },
       ],
     };
 
@@ -98,23 +136,68 @@ describe('formatJournalIssue', () => {
     ).toBe('Số chứng từ PKT-2027-00020 đã được dùng. Hãy dùng số khác');
   });
 
-  it('quotes both dates of a due date before the document', () => {
+  it('refuses a due date before the document (UC 4.2, 9j)', () => {
     expect(tell(issue(EJournalIssueCode.LineDueDateBeforeDocumentDate, { lineNo: 3 }))).toBe(
-      'Hạn thanh toán 05/01/2027 ở dòng 3 trước ngày chứng từ 12/01/2027. Hãy chọn hạn thanh toán từ ngày chứng từ trở đi',
+      'Dòng 3: hạn thanh toán phải từ ngày chứng từ trở đi. Hãy sửa hạn thanh toán',
     );
   });
 
-  it('names the boxes the document lacks, and the box of a line no longer in use', () => {
+  it('asks for the whole document, to post the entry or to save one in the books', () => {
+    const missing = issue(EJournalIssueCode.DocumentInfoMissing, {
+      params: { missing: ['documentDate'] },
+    });
+
+    expect(tell(missing)).toBe(
+      'Bút toán chưa có đủ loại chứng từ, số chứng từ và ngày chứng từ. Hãy nhập đủ rồi ghi sổ',
+    );
+    expect(tell(missing, { isAmendment: true })).toBe(
+      'Bút toán chưa có đủ loại chứng từ, số chứng từ và ngày chứng từ. Hãy nhập đủ rồi bấm Lưu',
+    );
+  });
+
+  it.each([
+    ['fundSourceId', 'VCB2-MD', 'nguồn tiền VCB2-MD', 'nguồn tiền'],
+    ['departmentId', 'KD', 'phòng ban KD', 'phòng ban'],
+    ['expenseItemId', 'CP02', 'hạng mục chi phí CP02', 'hạng mục chi phí'],
+    ['projectId', 'DA001', 'dự án DA001', 'dự án'],
+    ['projectItemId', 'HM01', 'hạng mục con HM01', 'hạng mục con'],
+    ['partnerId', 'DT00150', 'đối tác DT00150', 'đối tác'],
+  ])('names what %s of a line points to, no longer in use (4e)', (field, code, named, kind) => {
     expect(
       tell(
-        issue(EJournalIssueCode.DocumentInfoMissing, {
-          params: { missing: ['documentTypeId', 'documentDate'] },
+        issue(EJournalIssueCode.LineReferenceInactive, {
+          lineNo: 1,
+          field,
+          params: { reference: code },
         }),
       ),
-    ).toBe('Chưa nhập loại chứng từ, ngày chứng từ. Hãy nhập đủ thông tin chứng từ');
+    ).toBe(`Dòng 1: ${named} không dùng được. Hãy chọn ${kind} đang dùng`);
+  });
+
+  it('names what the general part points to without a line (4e)', () => {
+    const stopped = (field: string, reference: string) =>
+      issue(EJournalIssueCode.EntryReferenceInactive, { field, params: { reference } });
+
+    expect(tell(stopped('documentTypeId', 'PKT'))).toBe(
+      'Loại chứng từ PKT không dùng được. Hãy chọn loại chứng từ đang dùng',
+    );
+    expect(tell(stopped('currencyCode', 'USD'))).toBe(
+      'Loại tiền USD không dùng được. Hãy chọn loại tiền đang dùng',
+    );
+  });
+
+  it('sends a line to a fund source of its own account (4f)', () => {
     expect(
-      tell(issue(EJournalIssueCode.LineReferenceInactive, { lineNo: 3, field: 'partnerId' })),
-    ).toBe('Dòng 3: đối tác đã ngừng sử dụng. Hãy chọn đối tác khác');
+      tell(
+        issue(EJournalIssueCode.LineFundSourceOtherAccount, {
+          lineNo: 1,
+          field: 'fundSourceId',
+          params: { reference: 'VCB-MD', accountCode: '1122' },
+        }),
+      ),
+    ).toBe(
+      'Dòng 1: nguồn tiền VCB-MD không gắn với tài khoản 1122. Hãy chọn nguồn tiền của tài khoản 1122',
+    );
   });
 
   it('says a line in a foreign currency has no dong to work its rate out of (UC 4.2, 5a)', () => {
@@ -126,7 +209,7 @@ describe('formatJournalIssue', () => {
         }),
       ),
     ).toBe(
-      'Dòng 1: tài khoản 6427 có 1.000,00 USD mà chưa có số tiền Việt, chưa tính được tỷ giá. Hãy nhập số tiền Việt',
+      'Dòng 1: tài khoản 1122 có 1.000,00 USD mà chưa có số tiền Việt, chưa tính được tỷ giá. Hãy nhập số tiền Việt',
     );
   });
 
@@ -166,10 +249,12 @@ describe('formatJournalIssue', () => {
       currencyCode: 'USD',
       originalEntryNumber: 'BT-2027-00001',
     };
+    const fieldOf = (code: string): string =>
+      code === EJournalIssueCode.EntryReferenceInactive ? 'documentTypeId' : 'partnerId';
     const silent = Object.values(EJournalIssueCode).filter(
       (code) =>
         !dropped.includes(code) &&
-        tell(issue(code, { lineNo: 1, field: 'partnerId', params })) === null,
+        tell(issue(code, { lineNo: 1, field: fieldOf(code), params })) === null,
     );
 
     expect(silent).toEqual([]);
@@ -183,6 +268,9 @@ describe('formatJournalIssue', () => {
     );
     expect(formatJournalErrorCode(t, EApiErrorCode.JournalEntryInPayrollImport, '')).toContain(
       'Lương nhập bù',
+    );
+    expect(formatJournalErrorCode(t, EApiErrorCode.ChiefAccountantMissing, 'Mindra')).toBe(
+      'Mindra chưa khai báo kế toán trưởng. Hãy nhờ quản trị viên tại Hoàn Long khai báo ở màn hình Khai báo pháp nhân rồi ghi sổ',
     );
     expect(formatJournalErrorCode(t, EApiErrorCode.Forbidden, '')).toBeNull();
   });

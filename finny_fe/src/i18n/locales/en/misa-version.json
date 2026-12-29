@@ -41,7 +41,7 @@
     },
     "column": {
       "project": "Project",
-      "projectItem": "Project item"
+      "projectItem": "Sub item"
     }
   },
   "history": {

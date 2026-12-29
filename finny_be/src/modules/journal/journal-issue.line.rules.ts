@@ -9,8 +9,8 @@ import {
 import {
   findReferenceIssues,
   IReferenceIssueCheck,
+  isKeptOnBooks,
   issueIf,
-  severityOfChoice,
   TLineIssue,
 } from './journal-issue.reference.rules';
 import { findRequirementIssues } from './journal-issue.requirement.rules';
@@ -22,7 +22,7 @@ export interface ILineIssueCheck extends IReferenceIssueCheck {
   /** `undefined`: the company sees no such account. */
   account: IPostingAccount | undefined;
   documentDate: string | null;
-  /** Made by hand and not a reversal: the level "Chặn" of an account holds (QT-68). */
+  /** Made by hand: the level "Chặn" of an account holds (QT-68). */
   isManualBlockApplied: boolean;
 }
 
@@ -41,25 +41,35 @@ export const sideOfLine = (line: TAmounts): EEntrySide | null => {
   return line.debit > 0 ? EEntrySide.Debit : EEntrySide.Credit;
 };
 
-/** QT-14b (UC 4.2 exception 4a) and QT-68 (exception 4d). */
+/**
+ * QT-14b (UC 4.2 exception 4a) and QT-68 (exception 4d). A line of a posted entry that keeps its
+ * account is asked neither (UC 4.5, 4a).
+ */
 const findAccountIssues = (check: ILineIssueCheck): TLineIssue[] => {
   const { account, isManualBlockApplied } = check;
-  const place = { severity: severityOfChoice(check, 'accountId'), field: 'accountId' };
-  const refuse = (accountCode: string | null, reason: EAccountPostingBlock): TLineIssue => ({
+  if (isKeptOnBooks(check, 'accountId')) {
+    return [];
+  }
+  const place = { severity: EJournalIssueSeverity.Error, field: 'accountId' };
+  const refuse = (
+    reason: EAccountPostingBlock,
+    params: Record<'accountCode' | 'substituteCode', string | null>,
+  ): TLineIssue => ({
     ...place,
     code: EJournalIssueCode.LineAccountNotPostable,
-    params: { accountCode, reason },
+    params: { ...params, reason },
   });
   if (account === undefined) {
     // No reason of FIN-02 says "not of this company": to the company it is an account not in use.
-    return [refuse(null, EAccountPostingBlock.Inactive)];
+    return [refuse(EAccountPostingBlock.Inactive, { accountCode: null, substituteCode: null })];
   }
+  const { code: accountCode, block, substituteCode } = account;
   return [
-    ...(account.block === null ? [] : [refuse(account.code, account.block)]),
+    ...(block === null ? [] : [refuse(block, { accountCode, substituteCode })]),
     ...issueIf(isManualBlockApplied && account.manualControl === EManualEntryControl.Blocked, {
       ...place,
       code: EJournalIssueCode.LineAccountManualBlocked,
-      params: { accountCode: account.code },
+      params: { accountCode },
     }),
   ];
 };

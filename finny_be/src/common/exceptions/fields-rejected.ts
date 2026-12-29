@@ -17,3 +17,19 @@ export const fieldError = (
   code: EApiErrorCode,
   mentions: string[] = [],
 ): IApiFieldError => ({ field, code, mentions });
+
+/** A text the form cannot do without: left blank (MSG-CHUNG-14), or longer than its box takes (21). */
+export const findRequiredTextErrors = (
+  field: string,
+  text: string | undefined,
+  maxLength: number,
+): IApiFieldError[] => {
+  // By character, as the column counts them: a letter outside the basic plane is one, not two.
+  const { length } = [...(text?.trim() ?? '')];
+  if (length === 0) {
+    return [fieldError(field, EApiErrorCode.FieldRequired)];
+  }
+  return length > maxLength
+    ? [fieldError(field, EApiErrorCode.FieldTooLong, [String(maxLength)])]
+    : [];
+};

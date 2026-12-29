@@ -1,13 +1,13 @@
 import { useState } from 'react';
 
-import { EApiErrorCode } from '@finny/shared';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router';
 
-import { getErrorTextKey, hasErrorCode } from '@/lib';
+import { getNoSaveErrorText, getWriteErrorText } from '@/lib';
 import { useToast } from '@mindra-ui';
 
 import { JOURNAL_DRAFTS_PATH, journalEntryPath } from '../../config';
+import { formatEntryChange } from '../../entry-change-text';
 import { useDeleteJournalEntryMutation, usePostJournalEntryMutation } from '../../hooks';
 import { getPostedToastText, toPostedState, toRefusedState } from './post-outcome';
 
@@ -23,16 +23,19 @@ export const useDraftEntryActions = ({
   version,
 }: Pick<IJournalEntryDetail, 'id' | 'version'>) => {
   const { t } = useTranslation('journal');
+  const { t: tCommon } = useTranslation('common');
   const navigate = useNavigate();
   const { showToast } = useToast();
   const removal = useDeleteJournalEntryMutation();
   const posting = usePostJournalEntryMutation();
-  const [isDeleteOpen, setDeleteOpen] = useState(false);
+  /** The version the question is asked about: one saved since is not deleted without being seen. */
+  const [askedVersion, setAskedVersion] = useState<number | null>(null);
   const entryPath = journalEntryPath(id);
 
   const remove = (): void => {
+    if (askedVersion === null) return;
     removal.mutate(
-      { id, version },
+      { id, version: askedVersion },
       {
         onSuccess: () => {
           showToast(t('entryActions.deleted'));
@@ -61,18 +64,19 @@ export const useDraftEntryActions = ({
   const getDeleteError = (): string | null => {
     const { error } = removal;
     if (!error) return null;
-    if (hasErrorCode(error, EApiErrorCode.JournalEntryStale))
-      return t('errors.JOURNAL_ENTRY_STALE');
-    return t(getErrorTextKey(error), { ns: 'common' });
+    return (
+      formatEntryChange(t, tCommon, error) ??
+      getNoSaveErrorText(error, tCommon, (other) => getWriteErrorText(other, tCommon))
+    );
   };
 
   return {
-    isDeleteOpen,
+    isDeleteOpen: askedVersion !== null,
     openDelete: (): void => {
-      setDeleteOpen(true);
+      setAskedVersion(version);
     },
     closeDelete: (): void => {
-      setDeleteOpen(false);
+      setAskedVersion(null);
       removal.reset();
     },
     remove,

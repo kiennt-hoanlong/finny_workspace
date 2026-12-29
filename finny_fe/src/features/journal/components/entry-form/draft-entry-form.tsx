@@ -9,44 +9,45 @@ import { buttonVariants, Callout } from '@mindra-ui';
 import { journalEntryPath } from '../../config';
 import { EntryForm } from './entry-form';
 import { toAttachmentFiles, toSavedEntryFormValues } from './entry-source';
-import { ReversalDraftForm } from './reversal-draft-form';
 import { useEntrySave } from './use-entry-save';
 
 import type { IAccountingLookups, IJournalEntryDetail } from '@finny/shared';
 import type { TFunction } from 'i18next';
-import type { ReactNode } from 'react';
 
-/** G2 mục 6: an entry posted meanwhile says the number it was given. */
+/**
+ * G2 mục 6: an entry posted meanwhile says the number it was given. A reversal left as a draft from
+ * before v0.4.0 can only be read and deleted: a reversal is posted at once now.
+ */
 const getNotEditableText = (
   t: TFunction<'journal'>,
-  { entryNumber }: Pick<IJournalEntryDetail, 'entryNumber'>,
-): string =>
-  entryNumber === null
-    ? t('entryForm.notEditable.body')
-    : t('entryForm.notEditable.posted', { entryNumber });
+  { entryNumber, kind }: Pick<IJournalEntryDetail, 'entryNumber' | 'kind'>,
+): string => {
+  if (entryNumber !== null) return t('entryForm.notEditable.posted', { entryNumber });
+  return kind === EJournalEntryKind.Reversal
+    ? t('entryForm.notEditable.reversal')
+    : t('entryForm.notEditable.body');
+};
 
 interface IDraftEntryFormProps {
   /** As it was last read: read again while the form is open. */
   entry: IJournalEntryDetail;
   lookups: IAccountingLookups;
-  renderLines: (entry: IJournalEntryDetail) => ReactNode;
 }
 
 /**
  * The form of a draft that was read, or why it is not opened. The form stays with the entry it was
  * filled from: a save sends the version of what is on screen, so that a change by someone else since
- * then refuses the save (`JOURNAL_ENTRY_STALE`) instead of being written over.
+ * then refuses the save (`JOURNAL_ENTRY_CHANGED`) instead of being written over.
  */
-export const DraftEntryForm = ({ entry, lookups, renderLines }: IDraftEntryFormProps) => {
+export const DraftEntryForm = ({ entry, lookups }: IDraftEntryFormProps) => {
   const { t } = useTranslation('journal');
   const [filledFrom] = useState(entry);
   const saving = useEntrySave({ draft: filledFrom });
   const entryPath = journalEntryPath(entry.id);
 
-  // "Lưu và ghi sổ" reads the entry again, posted, before its save is done: the form stays open
-  // until the save leads to the entry's page.
-  const isSavedHere = saving.isSaving || saving.isSaved;
-  if (!entry.allowedActions.includes(EJournalEntryAction.EditDraft) && !isSavedHere) {
+  // Once a save was sent the form stays, whatever the entry read again since then says: "Lưu và ghi
+  // sổ" reads it posted before its save is done, and a save refused tells who posted it first.
+  if (!entry.allowedActions.includes(EJournalEntryAction.EditDraft) && !saving.isSent) {
     return (
       <Callout title={t('entryForm.notEditable.title')} tone="info">
         <p>{getNotEditableText(t, entry)}</p>
@@ -54,16 +55,6 @@ export const DraftEntryForm = ({ entry, lookups, renderLines }: IDraftEntryFormP
           {t('entryForm.notEditable.back')}
         </Link>
       </Callout>
-    );
-  }
-  if (filledFrom.kind === EJournalEntryKind.Reversal) {
-    return (
-      <ReversalDraftForm
-        cancelTo={entryPath}
-        entry={filledFrom}
-        renderLines={renderLines}
-        saving={saving}
-      />
     );
   }
   return (

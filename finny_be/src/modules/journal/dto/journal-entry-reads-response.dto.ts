@@ -11,6 +11,7 @@ import {
   IJournalEntryCopy,
   IJournalEntryListItem,
   IJournalHistoryEntry,
+  IPartnerTerms,
   IPostingSuggestions,
   ITemplatePostingSuggestion,
   IUploadedJournalFile,
@@ -29,12 +30,21 @@ import { MisaEntryStandingResponseDto } from './misa-version-response.dto';
 export class JournalEntryCopyLineResponseDto
   extends OmitType(JournalEntryLineResponseDto, [
     'id',
+    'account',
     'suggestedBookRate',
     'contraAccountText',
     'roundingAdjusted',
     'payrollMasked',
   ] as const)
-  implements TJournalEntryCopyLine {}
+  implements TJournalEntryCopyLine
+{
+  @ApiProperty({
+    type: CodedRefResponseDto,
+    nullable: true,
+    description: '`null` once no line may be written to it: named in `clearedFields`',
+  })
+  account!: CodedRefResponseDto | null;
+}
 
 export class ClearedJournalFieldResponseDto implements IClearedJournalField {
   @ApiProperty({ type: Number, nullable: true, description: '`null` for a field of the entry' })
@@ -145,6 +155,17 @@ export class BookRateResponseDto implements IBookRate {
 
   @ApiProperty({ example: 50_800_000, description: 'In dong' })
   balance!: number;
+}
+
+export class PartnerTermsResponseDto implements IPartnerTerms {
+  @ApiProperty({ format: 'uuid' })
+  partnerId!: string;
+
+  @ApiProperty({ type: Number, nullable: true, example: 30 })
+  receivableCreditDays!: number | null;
+
+  @ApiProperty({ type: Number, nullable: true, example: 45 })
+  payableCreditDays!: number | null;
 }
 
 export class DuplicateJournalFileResponseDto {

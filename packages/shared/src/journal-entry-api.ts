@@ -22,6 +22,7 @@ import type {
   IJournalIssue,
   IJournalNotice,
 } from './journal-entry';
+import { JOURNAL_LINES_MAX } from './journal-entry';
 import type { ICodedRef } from './partner';
 import type { IUserRef } from './user';
 
@@ -105,11 +106,10 @@ export interface ICreateJournalEntryInput extends IJournalEntryInput {
 
 /**
  * `PUT /journal-entries/:id`. The whole entry is sent: a saved line that is not in the list is
- * deleted. Of a reversal, only the posting date, the basis and the files change.
+ * deleted.
  */
 export interface IUpdateJournalEntryInput extends IJournalEntryInput {
   version: number;
-  reversalBasis?: string;
   post?: boolean;
 }
 
@@ -288,11 +288,22 @@ export interface IClearedJournalField {
   field: string;
 }
 
-/** The line of a copy: not saved, so without what saving gives it. */
+/**
+ * The line of a copy: not saved, so without what saving gives it. Its due date is always `null`: the
+ * form works it out again on the new date, as for a line typed anew.
+ */
 export type TJournalEntryCopyLine = Omit<
   IJournalEntryLine,
-  'id' | 'suggestedBookRate' | 'contraAccountText' | 'roundingAdjusted' | 'payrollMasked'
->;
+  | 'id'
+  | 'account'
+  | 'suggestedBookRate'
+  | 'contraAccountText'
+  | 'roundingAdjusted'
+  | 'payrollMasked'
+> & {
+  /** `null`, and named in `clearedFields`, once no line may be written to it. */
+  account: ICodedRef | null;
+};
 
 /**
  * `GET /journal-entries/:id/copy-template` (QT-77): the form filled from another entry. Dated today,
@@ -331,8 +342,12 @@ export interface INextDocumentNumber {
   lastIssuedNumber: string | null;
 }
 
+/** Not the limit of "Diễn giải": once that one is lowered, an older entry may still hold more. */
+export const POSTING_SUGGESTION_TEXT_MAX_LENGTH = 500;
+
 /** At least one of the three. */
 export interface IPostingSuggestionQuery {
+  /** At most `POSTING_SUGGESTION_TEXT_MAX_LENGTH`. */
   description?: string;
   partnerId?: string;
   expenseItemId?: string;
@@ -381,6 +396,28 @@ export interface IBookRateQuery {
   excludeEntryId?: string;
 }
 
+/**
+ * Ours: two partners a line at most, the one it has and the one its due date was filled in for.
+ */
+export const PARTNER_TERMS_MAX = 2 * JOURNAL_LINES_MAX;
+
+/** Body of `POST /journal-entries/partner-terms`, a read: an entry can name hundreds of partners. */
+export interface IPartnerTermsInput {
+  /** At most `PARTNER_TERMS_MAX`. */
+  partnerIds: string[];
+}
+
+/**
+ * What applies to a partner on a line of the working company (FIN-03 QT-09): the days of credit the
+ * company set, else those of the partner; `null` where neither has any. A partner that is no longer
+ * there is left out of the answer.
+ */
+export interface IPartnerTerms {
+  partnerId: string;
+  receivableCreditDays: number | null;
+  payableCreditDays: number | null;
+}
+
 /** `GET /journal-entries/book-rate`: the book rate of a fund source, with what it comes from. */
 export interface IBookRate {
   /** `null` when the fund source holds no foreign currency on that date. */
@@ -396,3 +433,6 @@ export type { IUploadedStoredFile as IUploadedJournalFile } from './stored-file'
 /** The name of the file part in the multipart body of the upload. */
 export const JOURNAL_ATTACHMENT_FILE_FIELD = 'file';
 export const JOURNAL_ATTACHMENT_MAX_BYTES = 20 * 1024 * 1024;
+
+/** The most files one request attaches, or names as the basis of a reversal. */
+export const JOURNAL_FILES_PER_REQUEST_MAX = 20;

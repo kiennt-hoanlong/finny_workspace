@@ -75,6 +75,8 @@ export const EApiErrorCode = {
   // From here down to `DepartmentHrFlagTaken`, the codes are answered inside `fieldErrors`, as
   // `UserLocked` (S1d, 3d) and `CannotActOnSelf` (QT-17 g) also are on a company or department form.
   FieldRequired: 'FIELD_REQUIRED',
+  /** MSG-CHUNG-21: a text sent around its box, longer than the box takes. `mentions`: the most. */
+  FieldTooLong: 'FIELD_TOO_LONG',
   /** Another company has this code, whatever the case (QT-12 a). `mentions`: its code. */
   CompanyCodeTaken: 'COMPANY_CODE_TAKEN',
   /** A character other than letters without marks, digits and - _ . (UC 4.6, 4b). */
@@ -432,8 +434,25 @@ export const EApiErrorCode = {
   // `details`, each an `IJournalIssue`.
   /** No such entry at the company the session works in. */
   JournalEntryNotFound: 'JOURNAL_ENTRY_NOT_FOUND',
-  /** Someone else saved the entry after it was read: the `version` sent is not the current one. */
+  /**
+   * Someone else saved the draft after it was read: the `version` sent is not the current one. Also
+   * of a posted entry whose files are attached, detached or described.
+   */
   JournalEntryStale: 'JOURNAL_ENTRY_STALE',
+  /**
+   * Someone changed the entry since it was read (MSG-CHUNG-02): saved or posted the draft (UC 4.2),
+   * or amended, cancelled or reversed the posted entry, which is told before anything else that
+   * refuses the correction (UC 4.5 4b). `mentions`: its entry number ('' for a draft), then who,
+   * the role they did it by ('' when it is not known), when.
+   */
+  JournalEntryChanged: 'JOURNAL_ENTRY_CHANGED',
+  /** The caller did, in another browser tab (MSG-CHUNG-03). `mentions`: its number or '', when. */
+  JournalEntryChangedByYou: 'JOURNAL_ENTRY_CHANGED_BY_YOU',
+  /**
+   * Someone deleted the draft since it was read (MSG-CHUNG-10). `mentions`: who, the role they did
+   * it by ('' when it is not known), when.
+   */
+  JournalEntryRemoved: 'JOURNAL_ENTRY_REMOVED',
   /** It is no longer a draft. `mentions`: its status, then its entry number. */
   JournalEntryNotDraft: 'JOURNAL_ENTRY_NOT_DRAFT',
   /** The draft cannot be saved. `details`. */
@@ -444,11 +463,6 @@ export const EApiErrorCode = {
   JournalEntryAmendBlocked: 'JOURNAL_ENTRY_AMEND_BLOCKED',
   /** An amendment that changes nothing (UC 4.5, 3b). */
   JournalEntryNoChange: 'JOURNAL_ENTRY_NO_CHANGE',
-  /**
-   * The original already has a reversal, a draft included (UC 4.5, 1e). `mentions`: the id of the
-   * reversal, for the link to it.
-   */
-  JournalEntryReversalExists: 'JOURNAL_ENTRY_REVERSAL_EXISTS',
   /** A draft of a payroll import is posted and deleted with the import, not alone. */
   JournalEntryInPayrollImport: 'JOURNAL_ENTRY_IN_PAYROLL_IMPORT',
   /** Another write to the books of the company took too long to wait for. Nothing was saved. */

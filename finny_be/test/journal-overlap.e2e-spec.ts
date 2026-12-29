@@ -9,6 +9,7 @@ import {
   TAmendedJournalEntry,
 } from '@finny/shared';
 import { CompanyRole, Prisma } from '@prisma/client';
+import { z } from 'zod';
 import { allow } from './support/actors';
 import { ITestApp, startApp } from './support/app';
 import { resetDatabase } from './support/database';
@@ -26,8 +27,10 @@ import {
   registerClerk,
   storeEvidence,
 } from './support/journal-books';
+import { readChangeByCaller } from './support/journal-changes';
 import {
   issuesRefusalSchema,
+  journalEntrySchema,
   postedJournalEntrySchema,
   savedJournalEntrySchema,
 } from './support/journal-schemas';
@@ -38,6 +41,8 @@ import { mentionsSchema } from './support/schemas';
 const { View, Create, Update, Delete, Post, AmendPosted } = EPermissionAction;
 
 type TTx = Prisma.TransactionClient;
+
+const reversedSchema = z.object({ entry: journalEntrySchema });
 
 /**
  * FIN-13 rule matrix, section 3, pairs 1, 2, 4 and 5: two writes to the same entry or period at
@@ -121,10 +126,9 @@ describe('Journal entries: writes that overlap (e2e)', () => {
 
       expect(posting.status).toBe(200);
       expect(saving.status).toBe(409);
-      expect(mentionsSchema.parse(saving.body)).toMatchObject({
-        code: EApiErrorCode.JournalEntryNotDraft,
-        mentions: [EJournalEntryStatus.Posted, 'BT-2027-00001'],
-      });
+      const refusal = await readChangeByCaller(app, draft.id);
+      expect(refusal.mentions[0]).toBe('BT-2027-00001');
+      expect(mentionsSchema.parse(saving.body)).toMatchObject(refusal);
       expect((await readRow(draft.id))?.totalAmount.toNumber()).toBe(33_000_000);
       expect(await readPayable()).toEqual([[0, 33_000_000]]);
     });
@@ -162,7 +166,7 @@ describe('Journal entries: writes that overlap (e2e)', () => {
 
       expect(posting.status).toBe(200);
       expect(deleting.status).toBe(409);
-      expect(deleting.code).toBe(EApiErrorCode.JournalEntryNotDraft);
+      expect(deleting.code).toBe(EApiErrorCode.JournalEntryChangedByYou);
       expect(await readRow(draft.id)).toMatchObject({
         status: EJournalEntryStatus.Posted,
         entryNumber: 'BT-2027-00001',
@@ -364,47 +368,85 @@ describe('Journal entries: writes that overlap (e2e)', () => {
     });
   });
 
-  it('makes one reversal when two people reverse the same entry at once (pair 5)', async () => {
-    const other = await registerClerk(app, books.company, CompanyRole.CHIEF_ACCOUNTANT, []);
+  const postOne = async () => {
     const draft = await createDraft();
     const posted = await api.post(draft.id, draft.version);
-    const { entry } = postedJournalEntrySchema.parse(posted.data);
-    const reverseAs = async (person: IClerk) => {
-      const basis = await storeEvidence(app, books.company.id, person.userId);
-      return app.api.post(`/journal-entries/${entry.id}/reversal`, {
-        token: person.token,
-        companyId: person.companyId,
-        headers: { 'Idempotency-Key': randomUUID() },
-        body: {
-          version: entry.version,
-          postingDate: '2027-02-05',
-          reversalBasis: 'Biên bản đối chiếu công nợ số 12',
-          basisFileIds: [basis.id],
-        },
-      });
-    };
-    const letGo = await holdBooks(app, books.company.id);
-    const reversing = Promise.all([reverseAs(clerk), reverseAs(other)]);
-    await waitForBlocked(app, 2);
-    await letGo();
+    return postedJournalEntrySchema.parse(posted.data).entry;
+  };
 
-    const replies = await reversing;
+  /** "Ghi đảo" of `entry` as `person`, with a file of their own: each call sends it once more. */
+  const prepareReversal = async (entry: IJournalEntry, person: IClerk) => {
+    const basis = await storeEvidence(app, books.company.id, person.userId);
+    const request = {
+      token: person.token,
+      companyId: person.companyId,
+      headers: { 'Idempotency-Key': randomUUID() },
+      body: {
+        version: entry.version,
+        postingDate: '2027-02-05',
+        reversalBasis: 'Biên bản đối chiếu công nợ số 12',
+        basisFileIds: [basis.id],
+      },
+    };
+    return () => app.api.post(`/journal-entries/${entry.id}/reversal`, request);
+  };
+
+  /** Both sent while the books are held: neither has read anything before the other waits. */
+  const sendTogether = async <TReply>(sends: [() => Promise<TReply>, () => Promise<TReply>]) => {
+    const letGo = await holdBooks(app, books.company.id);
+    const sending = Promise.all(sends.map((send) => send()));
+    await waitForBlocked(app, sends.length);
+    await letGo();
+    return sending;
+  };
+
+  const readReversals = (id: string) =>
+    app.prisma.journalEntry.findMany({
+      where: { reversesEntryId: id },
+      select: { status: true, entryNumber: true },
+    });
+
+  it('makes one reversal of a request sent twice at once, and answers it to both', async () => {
+    const entry = await postOne();
+    const send = await prepareReversal(entry, clerk);
+
+    const replies = await sendTogether([send, send]);
+
+    expect(replies.map(({ status }) => status)).toEqual([201, 201]);
+    const [first, second] = replies.map(({ data }) => reversedSchema.parse(data).entry);
+    expect(first).toEqual(second);
+    expect(await readReversals(entry.id)).toEqual([
+      { status: EJournalEntryStatus.Posted, entryNumber: first?.entryNumber },
+    ]);
+  });
+
+  it('makes one reversal when two people reverse the same entry at once (pair 5)', async () => {
+    const other = await registerClerk(app, books.company, CompanyRole.CHIEF_ACCOUNTANT, []);
+    const entry = await postOne();
+
+    const replies = await sendTogether([
+      await prepareReversal(entry, clerk),
+      await prepareReversal(entry, other),
+    ]);
 
     expect(replies.map(({ status }) => status).sort()).toEqual([201, 409]);
-    const reversals = await app.prisma.journalEntry.findMany({
-      where: { reversesEntryId: entry.id },
-      select: { id: true, status: true, entryNumber: true },
-    });
-    expect(reversals).toEqual([
-      expect.objectContaining({
-        status: EJournalEntryStatus.Posted,
-        entryNumber: 'BT-2027-00002',
-      }),
+    expect(await readReversals(entry.id)).toEqual([
+      { status: EJournalEntryStatus.Posted, entryNumber: 'BT-2027-00002' },
     ]);
+    // The one who came second is told who was first (UC 4.5 4b).
+    const { updatedAt, updatedBy } = await app.prisma.journalEntry.findUniqueOrThrow({
+      where: { id: entry.id },
+      select: { updatedAt: true, updatedBy: { select: { name: true } } },
+    });
     const refused = replies.find(({ status }) => status === 409);
     expect(mentionsSchema.parse(refused?.body)).toMatchObject({
-      code: EApiErrorCode.JournalEntryReversalExists,
-      mentions: [reversals[0]?.id],
+      code: EApiErrorCode.JournalEntryChanged,
+      mentions: [
+        entry.entryNumber,
+        updatedBy.name,
+        CompanyRole.CHIEF_ACCOUNTANT,
+        updatedAt.toISOString(),
+      ],
     });
     // January keeps the entry, February undoes it, once.
     expect(await readPayable()).toEqual([

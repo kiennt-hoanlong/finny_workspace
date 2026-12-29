@@ -137,7 +137,7 @@ describe('NewEntryForm', () => {
     });
     expect(sent[0]).not.toHaveProperty('post');
     await waitFor(() => expect(router.state.location.pathname).toBe('/ledger/entries/je-1'));
-    expect(await screen.findByText('Đã lưu bút toán nháp')).toBeInTheDocument();
+    expect(await screen.findByText('Đã thêm bút toán nháp')).toBeInTheDocument();
   });
 
   it('shows the difference in red while the totals differ', async () => {

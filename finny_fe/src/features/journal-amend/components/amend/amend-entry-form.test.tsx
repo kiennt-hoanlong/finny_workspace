@@ -187,16 +187,55 @@ describe('AmendEntryForm', () => {
     ).toBeVisible();
   });
 
-  it('says someone else changed the entry, and keeps what was typed (UC 4.5, 4b)', async () => {
-    const { status, body } = journalAmendRefusalFixtures.stale;
+  it.each([
+    [
+      'someone else changed the entry (4b)',
+      journalAmendRefusalFixtures.changed,
+      'Bút toán BT-2027-00005 đã được Lê Minh Châu, Kế toán trưởng, đổi lúc 10:10 20/01/2027. Hãy tải lại trang để xem bản mới nhất',
+    ],
+    [
+      'the user changed it in another tab (4b)',
+      journalAmendRefusalFixtures.changedByYou,
+      'Bạn vừa đổi bút toán BT-2027-00005 ở thẻ trình duyệt khác lúc 10:10 20/01/2027. Hãy tải lại trang để xem bản mới nhất',
+    ],
+    [
+      'the write failed half-way (5a)',
+      { status: 500, body: { code: EApiErrorCode.Internal } },
+      'Sửa bút toán không thành công, dữ liệu chưa thay đổi. Hãy thử lại',
+    ],
+    [
+      'the log could not be written (FIN-21 E1)',
+      { status: 500, body: { code: EApiErrorCode.AuditLogWriteFailed } },
+      'Không ghi được nhật ký nên thao tác chưa được thực hiện. Hãy thử lại',
+    ],
+    [
+      'the connection was lost (MSG-CHUNG-34)',
+      null,
+      'Không kết nối được tới Finny. Dữ liệu chưa được lưu. Hãy kiểm tra mạng rồi bấm Lưu lại',
+    ],
+  ])('says once that %s, and keeps what was typed', async (_case, refusal, text) => {
+    if (refusal) answerAmend(refusal.status, refusal.body);
+    else server.use(http.post(AMEND_URL, () => HttpResponse.error()));
+    renderForm();
+
+    await saveWithReason();
+
+    expect(await screen.findAllByText(text)).toHaveLength(1);
+    expect(screen.getAllByRole('alert')).toHaveLength(1);
+    expect(screen.getByRole('textbox', { name: 'Lý do sửa' })).toHaveValue(REASON);
+  });
+
+  it('marks what is wrong with the entry on the form, and says nothing above it', async () => {
+    const { status, body } = journalAmendRefusalFixtures.postBlocked;
     answerAmend(status, body);
     renderForm();
 
     await saveWithReason();
 
     expect(
-      await screen.findByText('Bút toán vừa được người khác sửa. Hãy tải lại rồi sửa'),
+      await screen.findByText('Dòng 2: tài khoản 1121 bắt buộc có nguồn tiền. Hãy chọn nguồn tiền'),
     ).toBeVisible();
+    expect(screen.queryByText(/dữ liệu chưa thay đổi/)).not.toBeInTheDocument();
     expect(screen.getByRole('textbox', { name: 'Lý do sửa' })).toHaveValue(REASON);
   });
 

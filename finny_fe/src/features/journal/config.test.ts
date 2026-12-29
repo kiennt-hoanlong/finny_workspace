@@ -6,11 +6,9 @@ import {
   generalLedgerPath,
   isTraced,
   JOURNAL_ENTRY_AMEND_ROUTE,
-  JOURNAL_ENTRY_REVERSE_ROUTE,
   journalEntryAmendPath,
   journalEntryEditPath,
   journalEntryPath,
-  journalEntryReversePath,
   MISA_ENTRY_EDIT_ROUTE,
   MISA_ENTRY_ROUTE,
   MISA_JOURNAL_PATH,
@@ -31,11 +29,9 @@ describe('the paths of the "Kế toán" group', () => {
     expect(journalEntryEditPath('je 1')).toBe('/ledger/entries/je%201/edit');
   });
 
-  it('amends and reverses a posted entry, each on a page of its own', () => {
+  it('amends a posted entry on a page of its own', () => {
     expect(JOURNAL_ENTRY_AMEND_ROUTE).toBe('/ledger/entries/:entryId/amend');
-    expect(JOURNAL_ENTRY_REVERSE_ROUTE).toBe('/ledger/entries/:entryId/reverse');
-    expect(journalEntryAmendPath('je-5')).toBe('/ledger/entries/je-5/amend');
-    expect(journalEntryReversePath('je 5')).toBe('/ledger/entries/je%205/reverse');
+    expect(journalEntryAmendPath('je 5')).toBe('/ledger/entries/je%205/amend');
   });
 
   it('opens an entry in the MISA version of the books, and its form', () => {

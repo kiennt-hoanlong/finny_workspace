@@ -10,6 +10,7 @@ import {
   ON_BOOK_ENTRY_STATUSES,
 } from '@finny/shared';
 import { sortJournalIssues } from './journal-issue.rules';
+import type { IPostingVoucherType } from './ledger-catalog.service';
 
 /** What the MISA version reads of the original of an entry. */
 export interface IMisaOriginal {
@@ -153,8 +154,13 @@ export interface IMisaPeriod {
 export interface IMisaIssueCheck {
   postingDate: string;
   period: IMisaPeriod;
-  /** The document type was not changed: one out of use since is no fault of this edit. */
-  keepsDocumentType: boolean;
+  /** The level "Chặn" of an account does not hold for an entry that turns another around (QT-68). */
+  isReversal: boolean;
+  documentTypeId: string | null;
+  /** The type `documentTypeId` names; `null` when it names none, or one that is not found. */
+  documentType: Pick<IPostingVoucherType, 'code' | 'isActive'> | null;
+  /** The one the entry had. */
+  savedDocumentTypeId: string | null;
 }
 
 const PERIOD_CODES: ReadonlySet<IJournalIssue['code']> = new Set([
@@ -163,27 +169,11 @@ const PERIOD_CODES: ReadonlySet<IJournalIssue['code']> = new Set([
   EJournalIssueCode.PeriodBeforeFirst,
 ]);
 
-/** What a line points to, out of use since it was put there: a warning when the line kept it. */
-const KEPT_VALUE_CODES: ReadonlySet<IJournalIssue['code']> = new Set([
-  EJournalIssueCode.LineAccountNotPostable,
-  EJournalIssueCode.LineAccountManualBlocked,
-  EJournalIssueCode.LineReferenceInactive,
-  EJournalIssueCode.LineEmployeeNotInCompany,
-  EJournalIssueCode.ProjectWithoutCustomer,
-]);
-
-const isKeptValue = ({ code, severity }: IJournalIssue): boolean =>
-  severity === EJournalIssueSeverity.Warning && KEPT_VALUE_CODES.has(code);
-
-/** `null` when the kept document type was the one thing missing. */
-const withoutKeptType = (issue: IJournalIssue): IJournalIssue | null => {
-  const missing = issue.params?.missing;
-  if (issue.code !== EJournalIssueCode.DocumentInfoMissing || !Array.isArray(missing)) {
-    return issue;
-  }
-  const left = missing.filter((field) => field !== 'documentTypeId');
-  return left.length === 0 ? null : { ...issue, params: { ...issue.params, missing: left } };
-};
+/** What the checks of a draft find, and the MISA version does not mind. */
+const isLeftOut = (issue: IJournalIssue, { isReversal }: IMisaIssueCheck): boolean =>
+  PERIOD_CODES.has(issue.code) ||
+  issue.field === 'documentNumber' ||
+  (isReversal && issue.code === EJournalIssueCode.LineAccountManualBlocked);
 
 /** UC 4.18, 4b: the entry stays in its period, locked or not. */
 const findPeriodIssues = ({ postingDate, period }: IMisaIssueCheck): IJournalIssue[] =>
@@ -203,27 +193,46 @@ const findPeriodIssues = ({ postingDate, period }: IMisaIssueCheck): IJournalIss
       ];
 
 /**
- * UC 4.18 bước 4: what the checks of a draft find in the content sent, each of them refusing it, as
- * an amendment is refused (UC 4.5, 4a), except
+ * UC 4.2, 4e. The checks do not ask it of an entry on the books, whose type never changes there
+ * (UC 4.5): here another one can be chosen, among those in use.
+ */
+const findDocumentTypeIssues = ({
+  documentTypeId,
+  documentType,
+  savedDocumentTypeId,
+}: IMisaIssueCheck): IJournalIssue[] =>
+  documentTypeId === null ||
+  documentTypeId === savedDocumentTypeId ||
+  documentType?.isActive === true
+    ? []
+    : [
+        {
+          code: EJournalIssueCode.EntryReferenceInactive,
+          severity: EJournalIssueSeverity.Error,
+          field: 'documentTypeId',
+          params: { reference: documentType?.code ?? null },
+        },
+      ];
+
+/**
+ * UC 4.18 bước 4: what the checks find in the content sent, each issue refusing it, as an amendment
+ * is refused (UC 4.5, 4a). What a line already pointed to stays, even out of use since: the checks
+ * leave it to an entry on the books. Of what they find,
  * - the period may be locked, and it is the one the entry has already (4b)
  * - the document number is whatever the accountant types: the sequences and the numbers already
  *   taken are those of the original books
- * - what a line already pointed to stays, even out of use since, and so does the document type.
+ * - a reversal goes on the accounts closed to entries made by hand.
  */
 export const findMisaIssues = (
   issues: readonly IJournalIssue[],
   check: IMisaIssueCheck,
 ): IJournalIssue[] => {
-  const kept = issues
-    .filter(
-      (issue) =>
-        !PERIOD_CODES.has(issue.code) && issue.field !== 'documentNumber' && !isKeptValue(issue),
-    )
-    .flatMap((issue) => (check.keepsDocumentType ? (withoutKeptType(issue) ?? []) : issue));
-  return sortJournalIssues(
-    [...findPeriodIssues(check), ...kept].map((issue) => ({
-      ...issue,
-      severity: EJournalIssueSeverity.Error,
-    })),
-  );
+  const refusing = issues
+    .filter((issue) => !isLeftOut(issue, check))
+    .map((issue) => ({ ...issue, severity: EJournalIssueSeverity.Error }));
+  return sortJournalIssues([
+    ...findPeriodIssues(check),
+    ...findDocumentTypeIssues(check),
+    ...refusing,
+  ]);
 };

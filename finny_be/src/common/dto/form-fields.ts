@@ -5,17 +5,18 @@ import { IsOptional, IsString, IsUUID, MaxLength, ValidateIf } from 'class-valid
 import { trimText, trimTextOrNull } from './transforms';
 
 /**
+ * A required text whose limit the form words too (MSG-CHUNG-21): blank or too long, it passes here,
+ * and the service answers both at the field with `findRequiredTextErrors`.
+ */
+export const ServiceCheckedTextField = (maxLength: number): PropertyDecorator =>
+  applyDecorators(ApiProperty({ maxLength }), IsOptional(), Transform(trimText), IsString());
+
+/**
  * A required text of a company or department form. Missing or blank passes here: the service
  * answers it as `FIELD_REQUIRED`, together with the other broken fields of the form.
  */
 export const RequiredTextField = (maxLength: number): PropertyDecorator =>
-  applyDecorators(
-    ApiProperty({ maxLength }),
-    IsOptional(),
-    Transform(trimText),
-    IsString(),
-    MaxLength(maxLength),
-  );
+  applyDecorators(ServiceCheckedTextField(maxLength), MaxLength(maxLength));
 
 /** As `RequiredTextField`, of an edit: left out, the stored text stays; `null` is refused. */
 export const OptionalTextField = (maxLength: number): PropertyDecorator =>

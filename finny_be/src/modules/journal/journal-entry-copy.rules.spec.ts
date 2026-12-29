@@ -1,4 +1,5 @@
 import {
+  EAccountPostingBlock,
   EDepartmentStatus,
   EJournalEntryCopyKind,
   EJournalEntryKind,
@@ -64,7 +65,7 @@ const REFERENCES: ILineReferences = {
 
 const ref = (id: string) => ({ id, code: id.toUpperCase(), name: id });
 
-const LINE: TJournalEntryCopyLine = {
+const LINE = {
   lineNo: 2,
   pairNo: null,
   account: ref('account'),
@@ -83,7 +84,7 @@ const LINE: TJournalEntryCopyLine = {
   rateType: null,
   rateOverrideReason: null,
   description: 'Thuê văn phòng',
-};
+} satisfies TJournalEntryCopyLine;
 
 describe('isCopyAllowed (QT-77)', () => {
   const source = (status: EJournalEntryStatus, over = {}) => ({
@@ -117,6 +118,8 @@ describe('isCopyAllowed (QT-77)', () => {
 });
 
 describe('clearUnusableReferences (QT-77 a)', () => {
+  const today = { account: account('6427'), references: REFERENCES };
+
   it('keeps what is in use, a resigned employee included', () => {
     const line = {
       ...LINE,
@@ -126,23 +129,31 @@ describe('clearUnusableReferences (QT-77 a)', () => {
       fundSource: ref('fund'),
     };
 
-    expect(clearUnusableReferences(line, REFERENCES)).toEqual({ line, cleared: [] });
+    expect(clearUnusableReferences(line, today)).toEqual({ line, cleared: [] });
   });
 
   it('empties what is out of use or gone, and names each field', () => {
     const { line, cleared } = clearUnusableReferences(
       { ...LINE, partner: ref('partner-stopped'), expenseItem: ref('item-stopped') },
-      REFERENCES,
+      today,
     );
 
     expect(cleared).toEqual(['partnerId', 'expenseItemId']);
     expect(line).toEqual({ ...LINE, partner: null, expenseItem: null });
   });
 
-  it('empties a sub-item with its closed project, and keeps the account', () => {
+  it('empties an account no line may be written to, or that the company sees no more', () => {
+    const stopped = account('6427', { block: EAccountPostingBlock.Inactive });
+    const emptied = { line: { ...LINE, account: null }, cleared: ['accountId'] };
+
+    expect(clearUnusableReferences(LINE, { ...today, account: stopped })).toEqual(emptied);
+    expect(clearUnusableReferences(LINE, { ...today, account: undefined })).toEqual(emptied);
+  });
+
+  it('empties a sub-item with its closed project', () => {
     const { line, cleared } = clearUnusableReferences(
       { ...LINE, project: ref('project-closed'), projectItem: ref('sub-item') },
-      REFERENCES,
+      today,
     );
 
     expect(cleared).toEqual(['projectId', 'projectItemId']);

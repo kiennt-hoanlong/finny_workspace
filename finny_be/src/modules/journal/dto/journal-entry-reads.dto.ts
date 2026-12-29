@@ -8,10 +8,12 @@ import {
   IBookRateQuery,
   IGeneralJournalQuery,
   IJournalEntryListQuery,
+  IPartnerTermsInput,
   IPostingSuggestionQuery,
-  JOURNAL_DESCRIPTION_MAX_LENGTH,
   OFF_BOOK_ENTRY_STATUSES,
   ON_BOOK_ENTRY_STATUSES,
+  PARTNER_TERMS_MAX,
+  POSTING_SUGGESTION_TEXT_MAX_LENGTH,
   TOffBookEntryStatus,
   TOnBookEntryStatus,
 } from '@finny/shared';
@@ -19,6 +21,8 @@ import { applyDecorators } from '@nestjs/common';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Transform, Type } from 'class-transformer';
 import {
+  ArrayMaxSize,
+  IsArray,
   IsBoolean,
   IsIn,
   IsInt,
@@ -90,11 +94,11 @@ export class JournalEntryCopyQueryDto {
 
 /** Route 1.7: at least one of the three, checked by the service. */
 export class PostingSuggestionQueryDto implements IPostingSuggestionQuery {
-  @ApiPropertyOptional({ maxLength: JOURNAL_DESCRIPTION_MAX_LENGTH })
+  @ApiPropertyOptional({ maxLength: POSTING_SUGGESTION_TEXT_MAX_LENGTH })
   @IsOptional()
   @Transform(trimText)
   @IsString()
-  @MaxLength(JOURNAL_DESCRIPTION_MAX_LENGTH)
+  @MaxLength(POSTING_SUGGESTION_TEXT_MAX_LENGTH)
   description?: string;
 
   @OptionalIdField('A partner the entry names')
@@ -115,6 +119,15 @@ export class BookRateQueryDto implements IBookRateQuery {
 
   @OptionalIdField('The posted entry being amended: its own lines do not count')
   excludeEntryId?: string;
+}
+
+/** The days of credit of the partners of a form. */
+export class PartnerTermsInputDto implements IPartnerTermsInput {
+  @ApiProperty({ type: String, format: 'uuid', isArray: true, maxItems: PARTNER_TERMS_MAX })
+  @IsArray()
+  @ArrayMaxSize(PARTNER_TERMS_MAX)
+  @IsUUID('all', { each: true })
+  partnerIds!: string[];
 }
 
 /** Route 4.1. Every filter applies together; the order is fixed (QT-38). */

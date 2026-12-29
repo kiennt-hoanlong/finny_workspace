@@ -2,7 +2,6 @@ import {
   EAuditAction,
   EAuditModule,
   EAuditObjectType,
-  EJournalEntryKind,
   EJournalEntryStatus,
   EJournalRevisionKind,
   EManualEntryControl,
@@ -29,6 +28,7 @@ import { JournalAttachmentsService } from './journal-attachments.service';
 import { findBookRateOverrides } from './journal-book-rate.rules';
 import { JournalCashFlowService } from './journal-cash-flow.service';
 import { JournalDraftWriterService } from './journal-draft-writer.service';
+import { JournalEntryChangesService } from './journal-entry-changes.service';
 import { IPreparedEntry, JournalEntryCheckService } from './journal-entry-check.service';
 import {
   CHECKSUM_VERSION,
@@ -37,7 +37,7 @@ import {
 } from './journal-entry-checksum.rules';
 import { NO_ENTRY_RATE } from './journal-entry-draft.rules';
 import { JournalEntryReadService } from './journal-entry-read.service';
-import { SAVED_ENTRY_SELECT, toSavedBookRates } from './journal-entry-saved';
+import { SAVED_ENTRY_SELECT, toSavedBookRates, toSavedReferences } from './journal-entry-saved';
 import { journalEntryErrors } from './journal-entry.errors';
 import { composeCycle } from './journal-numbering.rules';
 import { JournalPostingService } from './journal-posting.service';
@@ -65,7 +65,6 @@ interface IAmendActor {
   companyId: string;
   actorId: string;
   at: Date;
-  reason: string;
 }
 
 /**
@@ -78,6 +77,7 @@ interface IAmendActor {
 export class JournalAmendService {
   constructor(
     private readonly ledger: LedgerWriteService,
+    private readonly changes: JournalEntryChangesService,
     private readonly amendCheck: JournalAmendCheckService,
     private readonly check: JournalEntryCheckService,
     private readonly catalog: LedgerCatalogService,
@@ -102,9 +102,8 @@ export class JournalAmendService {
     audit: IAuditContext,
   ): Promise<IAmendedJournalEntry> {
     const companyId = workingCompanyOf(user);
-    const reason = requireReason(input.reason);
     const outcome = await this.ledger.run(companyId, { audit }, async (tx) => {
-      const actor: IAmendActor = { companyId, actorId: user.id, at: new Date(), reason };
+      const actor: IAmendActor = { companyId, actorId: user.id, at: new Date() };
       return this.amendLocked(tx, actor, id, input);
     });
     return { entry: await this.reads.readDetail(user, id), ...outcome };
@@ -118,10 +117,9 @@ export class JournalAmendService {
     audit: IAuditContext,
   ): Promise<IJournalEntryDetail> {
     const companyId = workingCompanyOf(user);
-    const reason = requireReason(input.reason);
     await this.ledger.run(companyId, { audit }, async (tx) => {
-      const actor: IAmendActor = { companyId, actorId: user.id, at: new Date(), reason };
-      return { result: null, auditEntries: await this.cancelLocked(tx, actor, id, input.version) };
+      const actor: IAmendActor = { companyId, actorId: user.id, at: new Date() };
+      return { result: null, auditEntries: await this.cancelLocked(tx, actor, id, input) };
     });
     return this.reads.readDetail(user, id);
   }
@@ -138,7 +136,7 @@ export class JournalAmendService {
     const { companyId } = actor;
     // Step 1: the entry row FOR UPDATE, then its version: of two amendments at once, the second
     // waits here and reads the version the first one moved.
-    const entry = await this.lockEntry(tx, companyId, id, input.version);
+    const entry = await this.lockEntry(tx, actor, id, input.version);
     // Steps 2 and 3: the old and the new period FOR SHARE, then QT-25 and QT-63.
     const newPeriod = await this.catalog.findPeriodByDate(tx, companyId, input.entry.postingDate);
     const locked = await this.catalog.lockPeriods(
@@ -153,6 +151,7 @@ export class JournalAmendService {
     if (blockers.length > 0) {
       throw journalEntryErrors.amendBlocked(blockers);
     }
+    const reason = requireReason(input.reason);
     await this.posting.assertCompanyCanPost(tx, companyId);
     // The accounts and the fund sources of the old lines and of the new ones, held before the check
     // reads whether they are in use: both change what a source holds (FIN-02 QT-59 g).
@@ -177,7 +176,10 @@ export class JournalAmendService {
     await this.suggestionStats.apply(tx, { companyId, entryId: id, sign: -1, at: actor.at });
     // Step 8: the header first, since the lines follow its posting date (their foreign key).
     await this.writeContent(tx, actor, entry, prepared);
-    const files = await this.attachments.applyAmendedList(tx, id, input.entry.attachments, actor);
+    const files = await this.attachments.applyAmendedList(tx, id, input.entry.attachments, {
+      ...actor,
+      reason,
+    });
     // Step 9: the new lines in, in the period of the new date.
     await this.balances.applyEntries(tx, {
       companyId,
@@ -217,7 +219,7 @@ export class JournalAmendService {
       after,
       actorId: actor.actorId,
       at: actor.at,
-      reason: actor.reason,
+      reason,
     });
     // Step 12: posted again by the one who amended it.
     const isExported = await this.isExported(tx, id);
@@ -261,7 +263,7 @@ export class JournalAmendService {
         postedById: entry.postedById,
       },
       after: {
-        reason: actor.reason,
+        reason,
         revisionNo,
         postingDate: after.postingDate,
         totalAmount: after.totalAmount,
@@ -281,16 +283,18 @@ export class JournalAmendService {
     tx: TTx,
     actor: IAmendActor,
     id: string,
-    version: number,
+    input: ICancelJournalEntryInput,
   ): Promise<IAuditEntry[]> {
     const { companyId } = actor;
-    const entry = await this.lockEntry(tx, companyId, id, version);
+    const { version } = input;
+    const entry = await this.lockEntry(tx, actor, id, version);
     const [period] = await this.catalog.lockPeriods(tx, companyId, [entry.periodId]);
     const facts = await this.amendCheck.readFacts(tx, companyId, entry, period ?? null);
     const blockers = findAmendBlockers(facts);
     if (blockers.length > 0) {
       throw journalEntryErrors.amendBlocked(blockers);
     }
+    const reason = requireReason(input.reason);
     const before = await this.readSnapshot(tx, companyId, id);
     const accounts = await this.lockLineCatalogues(tx, companyId, entry.lines);
     await this.balances.applyEntries(tx, {
@@ -308,7 +312,7 @@ export class JournalAmendService {
       after: null,
       actorId: actor.actorId,
       at: actor.at,
-      reason: actor.reason,
+      reason,
     });
     const isExported = await this.isExported(tx, id);
     const moved = await tx.journalEntry.updateMany({
@@ -317,7 +321,7 @@ export class JournalAmendService {
         status: EJournalEntryStatus.Cancelled,
         cancelledById: actor.actorId,
         cancelledAt: actor.at,
-        cancelReason: actor.reason,
+        cancelReason: reason,
         updatedById: actor.actorId,
         version: { increment: 1 },
         ...(isExported ? { needsMisaReexport: true } : {}),
@@ -335,7 +339,7 @@ export class JournalAmendService {
       before: { status: EJournalEntryStatus.Posted, version },
       after: {
         status: EJournalEntryStatus.Cancelled,
-        reason: actor.reason,
+        reason,
         revisionNo,
         payrollImportId: entry.payrollImportId,
         needsMisaReexport: isExported,
@@ -349,23 +353,24 @@ export class JournalAmendService {
           auditEntry,
           ...(await this.payrollImports.cancelWhenEmpty(tx, actor, {
             id: payrollImportId,
-            reason: actor.reason,
+            reason,
           })),
         ];
   }
 
-  /** The entry row FOR UPDATE, then the version the page read (data-design 5.4 step 1). */
+  /**
+   * The entry row FOR UPDATE, then whether it is still the one the page read (data-design 5.4 step
+   * 1; UC 4.5 4b), before anything else that refuses the correction.
+   */
   private async lockEntry(
     tx: TTx,
-    companyId: string,
+    { companyId, actorId }: IAmendActor,
     id: string,
     version: number,
   ): Promise<TAmendEntry> {
     await this.ledger.lockEntries(tx, companyId, [id]);
     const entry = await this.readEntry(tx, companyId, id);
-    if (entry.version !== version) {
-      throw journalEntryErrors.stale();
-    }
+    await this.changes.assertUnchanged(tx, entry, version, actorId);
     return entry;
   }
 
@@ -417,20 +422,15 @@ export class JournalAmendService {
   ) {
     const facts = await this.amendCheck.readFacts(tx, entry.companyId, entry, periods.period);
     const blockers = findAmendBlockers(facts);
-    const isCorrectable =
-      entry.status === EJournalEntryStatus.Posted && entry.kind === EJournalEntryKind.Normal;
-    if (!isCorrectable) {
+    if (blockers.length > 0) {
       return blockers;
     }
-    return [
-      ...blockers,
-      ...findAmendLimits({
-        fiscalYear: { id: entry.fiscalYearId, year: entry.fiscalYear.year },
-        newPeriod: periods.newPeriod,
-        documentCycleKey: entry.documentCycleKey,
-        newCycleKey: await this.cycleKeyOf(tx, entry, input.entry.documentDate),
-      }),
-    ];
+    return findAmendLimits({
+      fiscalYear: { id: entry.fiscalYearId, year: entry.fiscalYear.year },
+      newPeriod: periods.newPeriod,
+      documentCycleKey: entry.documentCycleKey,
+      newCycleKey: await this.cycleKeyOf(tx, entry, input.entry.documentDate),
+    });
   }
 
   /** QT-63 c: the cycle the new document date falls in, under the rule of the document type. */
@@ -470,18 +470,12 @@ export class JournalAmendService {
     const prepared = await this.check.prepare(tx, entry.companyId, candidate, {
       entryId: entry.id,
       origin: entry.origin,
-      reversalOf: null,
+      saved: toSavedReferences(entry),
       savedBookRates: toSavedBookRates(entry),
       lockPeriodIds: [entry.periodId],
       attachedFileCount: input.entry.attachments.length,
     });
-    const savedPartners = new Map(entry.lines.map((line) => [line.id, line.partnerId]));
-    const keptPartnerLineNos = new Set(
-      prepared.lines.flatMap(({ id, lineNo, partnerId }) =>
-        id !== undefined && savedPartners.get(id) === partnerId ? [lineNo] : [],
-      ),
-    );
-    const issues = findAmendIssues(prepared.issues, keptPartnerLineNos);
+    const issues = findAmendIssues(prepared.issues);
     if (issues.length > 0) {
       throw journalEntryErrors.postBlocked(issues);
     }

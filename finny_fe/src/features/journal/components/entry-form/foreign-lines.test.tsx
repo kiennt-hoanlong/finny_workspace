@@ -523,9 +523,10 @@ describe('lines of an entry in a foreign currency (UC 4.2 bước 5)', () => {
     const sent = serve();
     await renderForm();
     await pickAccount(1, '1121');
-    await pickAccount(2, '1122');
     await pickFundSource(1, 'VCB01');
+    await pickAccount(2, '1121');
     await pickFundSource(2, 'VCB01');
+    await pickAccount(2, '1122');
 
     await pickCurrency('USD');
     await saveDraft();
