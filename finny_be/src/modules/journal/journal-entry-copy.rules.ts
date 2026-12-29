@@ -8,6 +8,7 @@ import {
   takesForeignAmount,
   TJournalEntryCopyLine,
 } from '@finny/shared';
+import { EmployeeStatus } from '@prisma/client';
 import { isPaidAtBookRate } from './journal-book-rate.rules';
 import { findReferenceIssues, TLineReferenceField } from './journal-issue.reference.rules';
 import { normalizeCurrency } from './journal-line.rules';
@@ -99,6 +100,11 @@ export const clearUnusableReferences = (
   const flagged = new Set(issues.map(({ field }) => field));
   if (flagged.has('projectId') && line.projectItem !== null) {
     flagged.add('projectItemId');
+  }
+  // An employee is never stopped, only resigned. A line may still name one, chosen again on purpose.
+  const employee = line.employee && references.employees.get(line.employee.id);
+  if (employee?.status === EmployeeStatus.RESIGNED) {
+    flagged.add('employeeId');
   }
   // QT-14b: out of use, locked, or divided into accounts below it since.
   if (account === undefined || account.block !== null) {
