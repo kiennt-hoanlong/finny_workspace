@@ -11,39 +11,51 @@ import {
   DialogTitle,
 } from '@mindra-ui';
 
-import styles from './partner-bank-account-dialog.module.css';
+import styles from './partner-form-dialog.module.css';
 
 import type { ReactNode, SubmitEventHandler } from 'react';
 
-interface IPartnerBankAccountDialogFrameProps {
+interface IPartnerFormDialogFrameProps {
   title: string;
   /** Line under the title, as what "Thêm tài khoản" warns of. Left out, the title stands alone. */
   description?: string;
   /** Why the last save failed, above the fields. */
   notice?: ReactNode;
+  /**
+   * `false` while a question of the save takes the place of the dialog. What was typed is then
+   * still unsaved: leaving the page asks about it.
+   */
+  isOpen?: boolean;
   /** Something was typed: closing asks first (MSG-CHUNG-37). */
   isDirty: boolean;
   isSaving: boolean;
+  /** The button that saves, "Lưu" when left out, and what it says while the request runs. */
+  submitLabel?: string;
+  submittingLabel?: string;
   onSubmit: SubmitEventHandler<HTMLFormElement>;
   onClose: () => void;
   children: ReactNode;
 }
 
 /**
- * Dialog "Thêm tài khoản" of design 4.5 (Figma 192:4318), also used to edit an account: 600px
- * wide, a rule under the title, "Hủy" and "Lưu" at the bottom right. A phone stacks the
- * buttons, "Lưu" on top. While it saves nothing closes it, as the request cannot be called back.
+ * A dialog that holds a form of the partner directory, as "Thêm tài khoản" of design 4.5 (Figma
+ * 192:4318) and "Thêm đối tác" of design 4.4 (Figma 383:23740): 600px wide, a rule under the
+ * title, "Hủy" and the button that saves at the bottom right. A phone stacks the buttons, "Hủy"
+ * at the bottom. While it saves nothing closes it, as the request cannot be called back.
  */
-export const PartnerBankAccountDialogFrame = ({
+export const PartnerFormDialogFrame = ({
   title,
   description,
   notice,
+  isOpen = true,
   isDirty,
   isSaving,
+  submitLabel,
+  submittingLabel,
   onSubmit,
   onClose,
   children,
-}: IPartnerBankAccountDialogFrameProps) => {
+}: IPartnerFormDialogFrameProps) => {
   const { t } = useTranslation('partner');
   const leaving = useFormLeave({ isDirty, onClose });
   useHoldEscape(isSaving);
@@ -54,7 +66,7 @@ export const PartnerBankAccountDialogFrame = ({
 
   return (
     <>
-      <Dialog open className={styles.dialog} onOpenChange={handleOpenChange}>
+      <Dialog className={styles.dialog} onOpenChange={handleOpenChange} open={isOpen}>
         <DialogHeader className={styles.header}>
           <DialogTitle>{title}</DialogTitle>
           {description ? <DialogDescription>{description}</DialogDescription> : null}
@@ -74,7 +86,7 @@ export const PartnerBankAccountDialogFrame = ({
               {t('form.cancel')}
             </Button>
             <Button disabled={isSaving} type="submit">
-              {isSaving ? t('form.saving') : t('form.save')}
+              {isSaving ? (submittingLabel ?? t('form.saving')) : (submitLabel ?? t('form.save'))}
             </Button>
           </DialogFooter>
         </form>

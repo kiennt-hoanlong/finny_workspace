@@ -9,8 +9,7 @@ import { useCreatePartnerFlow } from '../use-create-partner-flow';
 import { useCreatePartnerForm } from '../use-create-partner-form';
 import { setPartnerServerError } from '../use-partner-form';
 import { usePartnerToast } from '../use-partner-toast';
-import { DuplicatePartnerDialog } from './duplicate-partner-dialog';
-import { PartnerConfirmDialog } from './partner-confirm-dialog';
+import { PartnerDuplicateQuestions } from './partner-duplicate-questions';
 import { PartnerForm } from './partner-form';
 
 import type { IPartner } from '@finny/shared';
@@ -48,7 +47,6 @@ export const CreatePartnerForm = () => {
       setPartnerServerError(form, error);
     },
   });
-  const { choice, supplement } = flow;
   // One "Lưu" tells one thing: what an earlier one failed on goes once "Lưu" is pressed again.
   const saveError = isCheckingCode ? null : getStandingRefusal(form.formState, flow.error);
 
@@ -63,45 +61,7 @@ export const CreatePartnerForm = () => {
           submit(flow.save);
         }}
       />
-      {flow.duplicates ? (
-        <DuplicatePartnerDialog
-          error={choice.existingError}
-          isBusy={choice.isAddingAlias}
-          onCreateNew={choice.createNew}
-          onDismiss={flow.dismissDuplicates}
-          onUseExisting={choice.chooseExisting}
-          suggestions={flow.duplicates.suggestions}
-          typedName={flow.duplicates.input.name}
-        />
-      ) : null}
-      {/* QT-22 d and g, asked over the dialog, which stays under them. */}
-      {choice.prompt ? (
-        <PartnerConfirmDialog
-          cancelLabel={t(`duplicate.${choice.prompt.kind}.cancel`)}
-          confirmLabel={t(`duplicate.${choice.prompt.kind}.confirm`)}
-          error={choice.promptError}
-          isPending={choice.isPromptPending}
-          onCancel={choice.cancelPrompt}
-          onConfirm={choice.confirmPrompt}
-          pendingLabel={t('form.saving')}
-          title={t(`duplicate.${choice.prompt.kind}.title`, { code: choice.prompt.partner.code })}
-        />
-      ) : null}
-      {/* QT-22 c, once the name is kept. With no "Hủy", Escape is "Bỏ qua". */}
-      {supplement.question ? (
-        <PartnerConfirmDialog
-          cancelLabel={t('supplement.skip')}
-          confirmLabel={t('supplement.confirm')}
-          description={supplement.description}
-          error={supplement.error}
-          isConfirmDisabled={supplement.isConfirmDisabled}
-          isPending={supplement.isPending}
-          onCancel={supplement.skip}
-          onConfirm={supplement.confirm}
-          pendingLabel={t('form.saving')}
-          title={t('supplement.title')}
-        />
-      ) : null}
+      <PartnerDuplicateQuestions flow={flow} />
     </>
   );
 };

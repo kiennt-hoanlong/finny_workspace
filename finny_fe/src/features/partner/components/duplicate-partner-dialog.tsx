@@ -26,6 +26,8 @@ interface IDuplicatePartnerDialogProps {
   suggestions: IPartnerDuplicateSuggestion[];
   /** The name typed on the form, which becomes another name of the partner used. */
   typedName: string;
+  /** Said after the description, e.g. what becomes of the voucher the partner is added from. */
+  note?: string;
   /** "Dùng đối tác này" is being saved: the dialog waits for it. */
   isBusy: boolean;
   /** Why "Dùng đối tác này" did not go through: shown only while that partner is picked. */
@@ -55,6 +57,7 @@ const DESCRIPTION_KEYS = {
 export const DuplicatePartnerDialog = ({
   suggestions,
   typedName,
+  note,
   isBusy,
   error,
   onUseExisting,
@@ -75,6 +78,7 @@ export const DuplicatePartnerDialog = ({
     ? 'newName'
     : 'knownName';
   const descriptionKey = DESCRIPTION_KEYS[suggestions.length === 1 ? 'single' : 'many'][nameKey];
+  const description = t(descriptionKey, { name: typedName });
   const handleUseExisting = (): void => {
     onUseExisting(selected);
   };
@@ -91,7 +95,7 @@ export const DuplicatePartnerDialog = ({
         <DialogTitle>
           {t('duplicate.title', { code: partner.code, name: partner.name })}
         </DialogTitle>
-        <DialogDescription>{t(descriptionKey, { name: typedName })}</DialogDescription>
+        <DialogDescription>{note ? `${description} ${note}` : description}</DialogDescription>
       </DialogHeader>
       <DuplicatePartnerOptions
         disabled={isBusy}

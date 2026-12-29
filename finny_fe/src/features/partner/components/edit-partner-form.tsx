@@ -42,7 +42,7 @@ export const EditPartnerForm = ({ partner }: IEditPartnerFormProps) => {
   // a read in the background (the tab coming back into focus) must move neither the version the
   // save is checked against nor the masks the number boxes are compared with.
   const [filledFrom] = useState(partner);
-  const form = usePartnerForm(filledFrom);
+  const form = usePartnerForm({ partner: filledFrom });
   const openPartner = (): void => {
     void navigate(getPartnerPath(partner.id));
   };

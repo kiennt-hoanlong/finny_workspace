@@ -13,8 +13,8 @@ import { useBanksQuery, useCreatePartnerBankAccountMutation } from '../use-partn
 import { usePartnerToast } from '../use-partner-toast';
 import { BankLookup } from './bank-lookup';
 import { PartnerBankAccountDetailFields } from './partner-bank-account-detail-fields';
-import { PartnerBankAccountDialogFrame } from './partner-bank-account-dialog-frame';
 import styles from './partner-bank-account-dialog.module.css';
+import { PartnerFormDialogFrame } from './partner-form-dialog-frame';
 import formStyles from './partner-form.module.css';
 import { PartnerTextField } from './partner-text-field';
 
@@ -118,7 +118,7 @@ export const AddPartnerBankAccountDialog = ({
   const bankError = banks.isError ? t('bank.banksFailed') : getErrorText(errors.bankId?.message);
 
   return (
-    <PartnerBankAccountDialogFrame
+    <PartnerFormDialogFrame
       description={t('bank.addDescription')}
       isDirty={isDirty}
       isSaving={create.isPending}
@@ -172,6 +172,6 @@ export const AddPartnerBankAccountDialog = ({
         id={id}
         isDefault={register('isDefault')}
       />
-    </PartnerBankAccountDialogFrame>
+    </PartnerFormDialogFrame>
   );
 };
