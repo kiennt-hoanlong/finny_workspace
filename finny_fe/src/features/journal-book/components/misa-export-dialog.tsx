@@ -6,6 +6,7 @@ import { useForm, useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 
 import { formatMonth } from '@/features/journal';
+import { useFocusAfterSend } from '@/lib';
 import {
   Button,
   Callout,
@@ -40,7 +41,7 @@ interface IMisaExportDialogProps {
   nothingFound: IMisaNothingFound | null;
   /** Translated reason the last try failed. */
   error?: string;
-  /** The check, the export or its file is on its way: both buttons wait. */
+  /** The check, the export or its file is on its way: the fields and both buttons wait. */
   isPending: boolean;
   onSubmit: (values: TMisaExportFormValues) => void;
   /** "Hủy", Escape or a click outside. */
@@ -62,7 +63,6 @@ export const MisaExportDialog = ({
   onClose,
 }: IMisaExportDialogProps) => {
   const { t } = useTranslation('journalBook');
-  const formId = useId();
   const periodFieldId = useId();
   const periodErrorId = useId();
   const noteId = useId();
@@ -76,6 +76,7 @@ export const MisaExportDialog = ({
     resolver: zodResolver(misaExportFormSchema),
     defaultValues,
   });
+  useFocusAfterSend(isPending);
   const [periodId, isOnlyNew] = useWatch({ control, name: ['periodId', 'onlyNew'] });
   const chosen = periods.find(({ id }) => id === periodId);
   const period = chosen ? formatMonth(chosen.startDate) : '';
@@ -88,58 +89,62 @@ export const MisaExportDialog = ({
 
   return (
     <Dialog open className={styles.dialog} onOpenChange={onClose}>
-      <DialogHeader>
-        <DialogTitle>{t('misa.title')}</DialogTitle>
-        <DialogDescription>{t('misa.description')}</DialogDescription>
-      </DialogHeader>
-      {/* The buttons sit in the footer, outside the form: "Xuất" names it in `form`. */}
-      <form noValidate className={styles.body} id={formId} onSubmit={handleSubmit(onSubmit)}>
-        <Field>
-          <FieldLabel className={styles.required} htmlFor={periodFieldId}>
-            {t('misa.period')}
-          </FieldLabel>
-          <Select
-            aria-describedby={periodError ? periodErrorId : undefined}
-            aria-invalid={periodError ? true : undefined}
-            className={styles.select}
-            id={periodFieldId}
-            {...register('periodId')}
-          >
-            {periods.length === 0 ? (
-              <SelectOption value="">{t('misa.periodPlaceholder')}</SelectOption>
-            ) : null}
-            {periods.map(({ id, startDate }) => (
-              <SelectOption key={id} value={id}>
-                {formatMonth(startDate)}
-              </SelectOption>
-            ))}
-          </Select>
-          <FieldError id={periodErrorId}>{periodError}</FieldError>
-        </Field>
-        <label className={cn(styles.mark, 'mindra-text-sm-medium')}>
-          <Checkbox
-            aria-describedby={isNothingNew ? `${noteId} ${nothingNewId}` : noteId}
-            {...register('onlyNew')}
-          />
-          {t('misa.onlyNew')}
-        </label>
-        <p className={cn(styles.note, 'mindra-text-sm-regular')} id={noteId}>
-          {t('misa.onlyNewNote')}
-        </p>
-        <FieldError id={nothingNewId}>
-          {isNothingNew ? t('misa.nothingNew', { period }) : null}
-        </FieldError>
-        <p className={cn(styles.reminder, 'mindra-text-xs-regular')}>{t('misa.partnerReminder')}</p>
+      <form noValidate className={styles.form} onSubmit={handleSubmit(onSubmit)}>
+        <DialogHeader>
+          <DialogTitle>{t('misa.title')}</DialogTitle>
+          <DialogDescription>{t('misa.description')}</DialogDescription>
+        </DialogHeader>
+        {/* Held as a whole: the form would read a box disabled by itself as cleared. */}
+        <fieldset className={styles.fields} disabled={isPending}>
+          <Field>
+            <FieldLabel className={styles.required} htmlFor={periodFieldId}>
+              {t('misa.period')}
+            </FieldLabel>
+            <Select
+              aria-describedby={periodError ? periodErrorId : undefined}
+              aria-invalid={periodError ? true : undefined}
+              className={styles.select}
+              id={periodFieldId}
+              {...register('periodId')}
+            >
+              {periods.length === 0 ? (
+                <SelectOption value="">{t('misa.periodPlaceholder')}</SelectOption>
+              ) : null}
+              {periods.map(({ id, startDate }) => (
+                <SelectOption key={id} value={id}>
+                  {formatMonth(startDate)}
+                </SelectOption>
+              ))}
+            </Select>
+            <FieldError id={periodErrorId}>{periodError}</FieldError>
+          </Field>
+          <label className={cn(styles.mark, 'mindra-text-sm-medium')}>
+            <Checkbox
+              aria-describedby={isNothingNew ? `${noteId} ${nothingNewId}` : noteId}
+              {...register('onlyNew')}
+            />
+            {t('misa.onlyNew')}
+          </label>
+          <p className={cn(styles.note, 'mindra-text-sm-regular')} id={noteId}>
+            {t('misa.onlyNewNote')}
+          </p>
+          <FieldError id={nothingNewId}>
+            {isNothingNew ? t('misa.nothingNew', { period }) : null}
+          </FieldError>
+          <p className={cn(styles.reminder, 'mindra-text-xs-regular')}>
+            {t('misa.partnerReminder')}
+          </p>
+        </fieldset>
         {error ? <Callout title={error} tone="destructive" /> : null}
+        <DialogFooter>
+          <Button disabled={isPending} onClick={onClose} variant="outline">
+            {t('misa.cancel')}
+          </Button>
+          <Button disabled={isPending} type="submit">
+            {isPending ? t('misa.submitting') : t('misa.submit')}
+          </Button>
+        </DialogFooter>
       </form>
-      <DialogFooter>
-        <Button disabled={isPending} onClick={onClose} type="button" variant="outline">
-          {t('misa.cancel')}
-        </Button>
-        <Button disabled={isPending} form={formId} type="submit">
-          {isPending ? t('misa.submitting') : t('misa.submit')}
-        </Button>
-      </DialogFooter>
     </Dialog>
   );
 };

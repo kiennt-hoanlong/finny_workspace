@@ -1,7 +1,7 @@
 import { useTranslation } from 'react-i18next';
 
 import { formatMonth } from '@/features/journal';
-import { formatVnDateTime, getErrorTextKey } from '@/lib';
+import { formatVnDateTime, getErrorTextWithCode, useFocusAfterSend } from '@/lib';
 import {
   Button,
   cn,
@@ -35,8 +35,11 @@ export const MisaExportHistoryTable = ({
   periods,
   canDownload,
 }: IMisaExportHistoryTableProps) => {
-  const { t } = useTranslation(['journalBook', 'common']);
+  const { t } = useTranslation('journalBook');
+  const { t: tCommon } = useTranslation('common');
   const { mutate: download, isPending, error } = useDownloadMisaExportMutation();
+  useFocusAfterSend(isPending);
+  const failure = error ? getErrorTextWithCode(error) : null;
   const monthOf = (periodId: string): string => {
     const period = periods.find(({ id }) => id === periodId);
     return period ? formatMonth(period.startDate) : '';
@@ -110,9 +113,9 @@ export const MisaExportHistoryTable = ({
           </GridBody>
         </DataGrid>
       </div>
-      {error ? (
+      {failure ? (
         <p className={cn(styles.error, 'mindra-text-sm-regular')} role="alert">
-          {t(`common:${getErrorTextKey(error)}`)}
+          {tCommon(failure.key, { code: failure.code })}
         </p>
       ) : null}
     </>

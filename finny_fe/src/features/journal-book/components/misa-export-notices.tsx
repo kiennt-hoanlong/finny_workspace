@@ -1,6 +1,7 @@
 import { EMisaExportBlockerCode } from '@finny/shared';
 import { useTranslation } from 'react-i18next';
 
+import { useFocusAfterSend } from '@/lib';
 import {
   Button,
   Callout,
@@ -102,6 +103,7 @@ export const MisaDownloadFailedDialog = ({
   onClose,
 }: IMisaQuestionProps) => {
   const { t } = useTranslation('journalBook');
+  useFocusAfterSend(isPending);
   return (
     <Dialog open onOpenChange={onClose}>
       <DialogHeader>

@@ -25,6 +25,8 @@ interface IMisaFormStep {
   nothingFound: IMisaNothingFound | null;
   /** Why the last try failed, `null` before any. */
   error: unknown;
+  /** The export asked for last, when no answer told whether it was made. */
+  unanswered: IMisaExportInput | null;
 }
 
 /** Where an export to MISA stands, hence which dialog is on screen (UC 4.7 bước 11, 11a–11e). */
@@ -37,7 +39,15 @@ export type TMisaExportStep =
   /** The export was made but its file did not arrive: it is fetched again, not made again. */
   | { kind: 'downloadFailed'; made: IMisaExport };
 
-export const MISA_FORM_STEP: IMisaFormStep = { kind: 'form', nothingFound: null, error: null };
+export const MISA_FORM_STEP: IMisaFormStep = {
+  kind: 'form',
+  nothingFound: null,
+  error: null,
+  unanswered: null,
+};
+
+export const isSameMisaExport = (one: IMisaExportInput, other: IMisaExportInput): boolean =>
+  one.periodId === other.periodId && one.onlyNew === other.onlyNew;
 
 export const nothingFoundStep = (nothingFound: IMisaNothingFound): IMisaFormStep => ({
   ...MISA_FORM_STEP,

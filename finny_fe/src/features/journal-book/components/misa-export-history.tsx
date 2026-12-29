@@ -51,7 +51,7 @@ const MisaExportHistoryCard = () => {
       ) : null}
       {data ? (
         <MisaExportHistoryTable
-          canDownload={misa.canExport}
+          canDownload={misa.canDownload}
           exports={data.items}
           periods={misa.periods}
         />

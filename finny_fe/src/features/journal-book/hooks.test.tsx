@@ -6,6 +6,7 @@ import {
   generalJournalPageFixture,
   ledgerIntegrityIncidentFixture,
   misaExportCheckAccountsFixture,
+  misaExportCheckNothingNewFixture,
   misaExportFixture,
   renderWithProviders,
   server,
@@ -134,10 +135,15 @@ describe('journal book hooks', () => {
     expect(await screen.findByText('marked 2')).toBeInTheDocument();
   });
 
-  it.each([
-    [EApiErrorCode.MisaExportStale, 409, 'marked 2'],
-    [EApiErrorCode.MisaExportBlocked, 422, 'marked 1'],
-  ])('after a refusal %s the journal shows %s', async (code, status, shown) => {
+  it.each<[name: string, status: number, code: EApiErrorCode | undefined, reads: number]>([
+    ['the books changed meanwhile', 409, EApiErrorCode.MisaExportStale, 2],
+    ['no entry is closed any more', 422, EApiErrorCode.MisaExportNothingToExport, 2],
+    ['every entry is exported by now', 422, EApiErrorCode.MisaExportNothingNew, 2],
+    ['no answer tells whether it was made', 504, undefined, 2],
+    ['the check is asked again, and tells', 422, EApiErrorCode.MisaExportBlocked, 1],
+    ['nothing was written', 500, EApiErrorCode.Internal, 1],
+  ])('knows after an export that failed whether to read the journal: %s', async (...given) => {
+    const [, status, code, expected] = given;
     const reads = countJournalReads();
     server.use(http.post('*/misa-exports', () => HttpResponse.json({ code }, { status })));
     renderWithProviders(<BookProbe />);
@@ -146,8 +152,25 @@ describe('journal book hooks', () => {
     press('export january');
 
     await exportStatus(/^error/);
-    expect(await screen.findByText(shown)).toBeInTheDocument();
-    expect(reads()).toBe(shown === 'marked 1' ? 1 : 2);
+    expect(await screen.findByText(`marked ${expected}`)).toBeInTheDocument();
+    expect(reads()).toBe(expected);
+  });
+
+  it.each([
+    ['nothing stops the export', undefined, 1],
+    ['every closed entry is exported already', misaExportCheckNothingNewFixture, 2],
+  ])('reads the journal after a check only when %s', async (_, check, expected) => {
+    const reads = countJournalReads();
+    if (check) server.use(http.post('*/misa-exports/check', () => HttpResponse.json(check)));
+    const { queryClient } = renderWithProviders(<BookProbe />);
+    expect(await screen.findByText('marked 1')).toBeInTheDocument();
+
+    press('check');
+
+    // Neither check names an account.
+    await screen.findByText('blockers');
+    await waitFor(() => expect(queryClient.isFetching()).toBe(0));
+    expect(reads()).toBe(expected);
   });
 
   it('tells what stops an export, and whether an incident is open', async () => {

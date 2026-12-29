@@ -1,4 +1,10 @@
-import { EApiErrorCode } from '@finny/shared';
+import {
+  composePermissionCode,
+  EApiErrorCode,
+  EAuditModule,
+  EPermissionAction,
+  IDEMPOTENCY_KEY_HEADER,
+} from '@finny/shared';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { delay, http, HttpResponse } from 'msw';
@@ -19,12 +25,18 @@ import {
 
 import { MisaExportButton } from './misa-export-button';
 
-import type { IMisaExportCheck, IMisaExportInput } from '@finny/shared';
+import type { IMisaExportCheck, IMisaExportInput, IWorkingCompany } from '@finny/shared';
 
+const OPEN = 'Xuất sang MISA';
+const EXPORT = [EPermissionAction.View, EPermissionAction.Export].map((action) =>
+  composePermissionCode(EAuditModule.Fin02, action),
+);
 const DONE = 'Đã xuất sang MISA. Kỳ 01/2027: 5 bút toán, tệp so-nhat-ky-chung-01-2027.xlsx';
 const ONLY_NEW = 'Chỉ xuất bút toán chưa từng xuất sang MISA';
 const NO_ENTRIES =
   'Kỳ 01/2027 chưa có bút toán đã chốt để xuất. Hãy chốt version MISA của kỳ này hoặc chọn kỳ khác';
+const NO_ANSWER =
+  'Máy chủ phản hồi quá lâu. Thao tác có thể đã được thực hiện: hãy kiểm tra lại trước khi thử lần nữa.';
 const NOTHING_NEW =
   'Kỳ 01/2027 không còn bút toán đã chốt chưa xuất. Hãy bỏ đánh dấu để xuất lại cả kỳ hoặc chốt thêm bút toán';
 
@@ -32,6 +44,8 @@ const NOTHING_NEW =
 const recordRequests = (check?: IMisaExportCheck) => {
   const checked: IMisaExportInput[] = [];
   const made: IMisaExportInput[] = [];
+  /** The key each export was asked for with. */
+  const keys: (string | null)[] = [];
   server.use(
     http.post('*/misa-exports/check', async ({ request }) => {
       checked.push((await request.json()) as IMisaExportInput);
@@ -39,10 +53,24 @@ const recordRequests = (check?: IMisaExportCheck) => {
     }),
     http.post('*/misa-exports', async ({ request }) => {
       made.push((await request.json()) as IMisaExportInput);
+      keys.push(request.headers.get(IDEMPOTENCY_KEY_HEADER));
       return undefined;
     }),
   );
-  return { checked, made };
+  return { checked, made, keys };
+};
+
+/** Counts the reads of the journal, answered as `canExportMisa` says. */
+const answerJournal = (canExportMisa = true) => {
+  const read = vi.fn();
+  server.use(
+    http.get('*/general-journal', () => {
+      read();
+      const meta = { ...generalJournalPageFixture.meta, canExportMisa };
+      return HttpResponse.json({ ...generalJournalPageFixture, meta });
+    }),
+  );
+  return read;
 };
 
 /** Keeps the name of each file saved to the downloads of the browser. */
@@ -57,15 +85,18 @@ const recordSavedFiles = () => {
   return saved;
 };
 
-const renderButton = () => {
-  signInWith([], mindraFixture);
+const renderButton = ({
+  permissions = EXPORT,
+  company = mindraFixture,
+}: { permissions?: typeof EXPORT; company?: IWorkingCompany } = {}) => {
+  signInWith(permissions, company);
   return renderWithProviders(<MisaExportButton />, { locale: 'vi', route: '/ledger/journal' });
 };
 
 /** Opens the dialog and presses "Xuất" on the period of the journal. */
 const exportPeriod = async (user: ReturnType<typeof userEvent.setup>, onlyNew = false) => {
-  await user.click(await screen.findByRole('button', { name: 'Xuất sang MISA' }));
-  const dialog = screen.getByRole('dialog', { name: 'Xuất sang MISA' });
+  await user.click(await screen.findByRole('button', { name: OPEN }));
+  const dialog = screen.getByRole('dialog', { name: OPEN });
   if (onlyNew) {
     await user.click(within(dialog).getByRole('checkbox', { name: ONLY_NEW }));
   }
@@ -78,19 +109,21 @@ describe('MisaExportButton', () => {
     vi.restoreAllMocks();
   });
 
-  it('is not there for someone the backend does not let export (11f)', async () => {
-    const read = vi.fn();
-    server.use(
-      http.get('*/general-journal', () => {
-        read();
-        const meta = { ...generalJournalPageFixture.meta, canExportMisa: false };
-        return HttpResponse.json({ ...generalJournalPageFixture, meta });
-      }),
-    );
-    renderButton();
+  it.each<[name: string, isAllowed: boolean, over: Parameters<typeof renderButton>[0]]>([
+    ['someone the backend does not let export (11f)', false, {}],
+    ['a role without "Xuất dữ liệu" of FIN-02 (11f)', true, { permissions: [] }],
+    [
+      'a company that stopped, which is only looked at (FIN-01 QT-16.2 a)',
+      true,
+      { company: { ...mindraFixture, isActive: false } },
+    ],
+  ])('is not there for %s', async (_, canExport, over) => {
+    const read = answerJournal(canExport);
+    const { queryClient } = renderButton(over);
 
     await waitFor(() => expect(read).toHaveBeenCalled());
-    expect(screen.queryByRole('button', { name: 'Xuất sang MISA' })).not.toBeInTheDocument();
+    await waitFor(() => expect(queryClient.isFetching()).toBe(0));
+    expect(screen.queryByRole('button', { name: OPEN })).not.toBeInTheDocument();
   });
 
   it('exports the period of the journal, saves its file and says so (Figma 1665:224098)', async () => {
@@ -99,8 +132,8 @@ describe('MisaExportButton', () => {
     const saved = recordSavedFiles();
     renderButton();
 
-    await user.click(await screen.findByRole('button', { name: 'Xuất sang MISA' }));
-    const dialog = screen.getByRole('dialog', { name: 'Xuất sang MISA' });
+    await user.click(await screen.findByRole('button', { name: OPEN }));
+    const dialog = screen.getByRole('dialog', { name: OPEN });
     expect(dialog).toHaveAccessibleDescription(
       'Xuất các bút toán đã chốt của kỳ ra tệp Excel để nhập vào MISA.',
     );
@@ -233,7 +266,7 @@ describe('MisaExportButton', () => {
     const question = await screen.findByRole('dialog', { name: 'Kỳ nhập bù' });
     await user.click(within(question).getByRole('button', { name: 'Không' }));
 
-    const dialog = screen.getByRole('dialog', { name: 'Xuất sang MISA' });
+    const dialog = screen.getByRole('dialog', { name: OPEN });
     expect(within(dialog).getByRole('checkbox', { name: ONLY_NEW })).toBeChecked();
     expect(within(dialog).getByRole('button', { name: 'Xuất' })).toBeEnabled();
     expect(made).toEqual([]);
@@ -272,8 +305,8 @@ describe('MisaExportButton', () => {
     );
     renderButton();
 
-    await user.click(await screen.findByRole('button', { name: 'Xuất sang MISA' }));
-    const dialog = screen.getByRole('dialog', { name: 'Xuất sang MISA' });
+    await user.click(await screen.findByRole('button', { name: OPEN }));
+    const dialog = screen.getByRole('dialog', { name: OPEN });
     expect(within(dialog).getByRole('combobox', { name: 'Kỳ' })).toHaveTextContent('Chọn kỳ');
     await user.click(within(dialog).getByRole('button', { name: 'Xuất' }));
 
@@ -294,57 +327,146 @@ describe('MisaExportButton', () => {
 
     await exportPeriod(user);
 
-    const dialog = screen.getByRole('dialog', { name: 'Xuất sang MISA' });
+    const dialog = screen.getByRole('dialog', { name: OPEN });
     expect(within(dialog).getByRole('button', { name: 'Hủy' })).toBeDisabled();
+    expect(within(dialog).getByRole('combobox', { name: 'Kỳ' })).toBeDisabled();
+    expect(within(dialog).getByRole('checkbox', { name: ONLY_NEW })).toBeDisabled();
     await user.keyboard('{Escape}');
-    expect(screen.getByRole('dialog', { name: 'Xuất sang MISA' })).toBeInTheDocument();
+    expect(screen.getByRole('dialog', { name: OPEN })).toBeInTheDocument();
 
     expect(await screen.findByText(DONE)).toBeInTheDocument();
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(saved).toEqual([misaExportFixture.fileName]);
   });
 
-  it('asks to press again when someone changed the books meanwhile', async () => {
+  it('exports on Enter at the last box (FIN-01 mục 6 dòng 19 f)', async () => {
     const user = userEvent.setup();
-    server.use(
-      http.post('*/misa-exports', () =>
-        HttpResponse.json(
-          { code: EApiErrorCode.MisaExportStale, message: 'stale' },
-          { status: 409 },
-        ),
-      ),
-    );
+    const { made } = recordRequests();
+    recordSavedFiles();
     renderButton();
 
-    await exportPeriod(user);
+    await user.click(await screen.findByRole('button', { name: OPEN }));
+    screen.getByRole('checkbox', { name: ONLY_NEW }).focus();
+    await user.keyboard('{Enter}');
 
-    const dialog = screen.getByRole('dialog', { name: 'Xuất sang MISA' });
-    expect(
-      await within(dialog).findByText('Sổ vừa có thay đổi trong lúc xuất. Hãy bấm xuất lại.'),
-    ).toBeInTheDocument();
-    expect(within(dialog).getByRole('button', { name: 'Xuất' })).toBeEnabled();
+    expect(await screen.findByText(DONE)).toBeInTheDocument();
+    expect(made).toHaveLength(1);
   });
+
+  const refusal = (status: number, code?: EApiErrorCode) =>
+    HttpResponse.json({ code, message: 'English' }, { status });
 
   it.each([
     [
+      'someone changed the books meanwhile',
+      refusal(409, EApiErrorCode.MisaExportStale),
+      'Sổ vừa có thay đổi trong lúc xuất. Hãy bấm xuất lại.',
+    ],
+    [
+      'the company stopped meanwhile (MSG-CHUNG-08)',
+      refusal(403, EApiErrorCode.CompanyInactive),
+      'Mindra đang ngừng hoạt động nên chỉ xem được. Hãy chờ pháp nhân hoạt động lại',
+    ],
+    [
       'nothing was written (MSG-CHUNG-36)',
-      HttpResponse.json({ code: EApiErrorCode.Internal, message: 'English' }, { status: 500 }),
+      refusal(500, EApiErrorCode.Internal),
       'Xuất sang MISA không thành công, dữ liệu chưa thay đổi. Hãy thử lại',
+    ],
+    [
+      'the log could not be written, so nothing was (FIN-21)',
+      refusal(500, EApiErrorCode.AuditLogWriteFailed),
+      'Không ghi được nhật ký nên thao tác chưa được thực hiện. Hãy thử lại',
     ],
     [
       'Finny cannot be reached',
       HttpResponse.error(),
       'Không kết nối được tới máy chủ. Kiểm tra mạng rồi thử lại.',
     ],
-  ])('says why the export failed, and keeps what was chosen: %s', async (_, answer, sentence) => {
+    ['no answer came in time', refusal(504), NO_ANSWER],
+  ])(
+    'says why the export failed, and keeps what was chosen and the focus: %s',
+    async (_, answer, sentence) => {
+      const user = userEvent.setup();
+      server.use(http.post('*/misa-exports', () => answer));
+      renderButton();
+
+      await exportPeriod(user, true);
+
+      expect(await screen.findByText(sentence)).toBeInTheDocument();
+      expect(screen.getByRole('checkbox', { name: ONLY_NEW })).toBeChecked();
+      expect(screen.getByRole('button', { name: 'Xuất' })).toHaveFocus();
+    },
+  );
+
+  it.each([
+    ['no answer came in time', refusal(504)],
+    ['the connection was lost', HttpResponse.error()],
+  ])(
+    'gets the export made the first time when pressed again after %s: a check would find its entries exported',
+    async (_, answer) => {
+      const user = userEvent.setup();
+      const { checked, made, keys } = recordRequests();
+      server.use(
+        http.post(
+          '*/misa-exports',
+          ({ request }) => {
+            keys.push(request.headers.get(IDEMPOTENCY_KEY_HEADER));
+            return answer;
+          },
+          { once: true },
+        ),
+      );
+      const saved = recordSavedFiles();
+      renderButton();
+
+      await exportPeriod(user, true);
+      await screen.findByText(/^(Máy chủ phản hồi quá lâu|Không kết nối được tới máy chủ)/);
+      await user.click(screen.getByRole('button', { name: 'Xuất' }));
+
+      expect(await screen.findByText(DONE)).toBeInTheDocument();
+      expect(checked).toEqual([{ periodId: 'ap-2027-01', onlyNew: true }]);
+      expect(made).toEqual([{ periodId: 'ap-2027-01', onlyNew: true }]);
+      const [first, second] = keys;
+      expect(first).toBeTruthy();
+      expect(second).toBe(first);
+      expect(saved).toEqual([misaExportFixture.fileName]);
+    },
+  );
+
+  it('checks again when something else is asked for after that', async () => {
     const user = userEvent.setup();
-    server.use(http.post('*/misa-exports', () => answer));
+    const { checked, made } = recordRequests();
+    server.use(http.post('*/misa-exports', () => refusal(504), { once: true }));
+    recordSavedFiles();
     renderButton();
 
     await exportPeriod(user, true);
+    await screen.findByText(NO_ANSWER);
+    await user.click(screen.getByRole('checkbox', { name: ONLY_NEW }));
+    await user.click(screen.getByRole('button', { name: 'Xuất' }));
 
-    expect(await screen.findByText(sentence)).toBeInTheDocument();
-    expect(screen.getByRole('checkbox', { name: ONLY_NEW })).toBeChecked();
+    expect(await screen.findByText(DONE)).toBeInTheDocument();
+    expect(checked.map(({ onlyNew }) => onlyNew)).toEqual([true, false]);
+    expect(made).toEqual([{ periodId: 'ap-2027-01', onlyNew: false }]);
+  });
+
+  it('checks again when the export finds an account that is not settled (11c)', async () => {
+    const user = userEvent.setup();
+    let checks = 0;
+    server.use(
+      http.post('*/misa-exports/check', () => {
+        checks += 1;
+        return checks === 1 ? undefined : HttpResponse.json(misaExportCheckAccountsFixture);
+      }),
+      http.post('*/misa-exports', () => refusal(422, EApiErrorCode.MisaExportBlocked)),
+    );
+    renderButton();
+
+    await exportPeriod(user);
+
+    const dialog = await screen.findByRole('dialog', { name: 'Chưa xuất được sang MISA' });
+    expect(within(dialog).getByText(/^Tài khoản 3386 chưa xác nhận/)).toBeInTheDocument();
+    expect(checks).toBe(2);
   });
 
   it('fetches only the file again when it did not arrive after the export', async () => {
@@ -354,7 +476,7 @@ describe('MisaExportButton', () => {
     server.use(
       http.get('*/misa-exports/:id/file', () => {
         fileRequests += 1;
-        return fileRequests === 1 ? HttpResponse.json({}, { status: 503 }) : undefined;
+        return fileRequests <= 2 ? HttpResponse.json({}, { status: 503 }) : undefined;
       }),
     );
     const saved = recordSavedFiles();
@@ -366,7 +488,12 @@ describe('MisaExportButton', () => {
       await screen.findByText('Đã xuất kỳ 01/2027 nhưng tệp chưa tải về máy. Hãy bấm Tải lại tệp.'),
     ).toBeInTheDocument();
 
-    await user.click(screen.getByRole('button', { name: 'Tải lại tệp' }));
+    const again = screen.getByRole('button', { name: 'Tải lại tệp' });
+    await user.click(again);
+    await waitFor(() => expect(fileRequests).toBe(2));
+    await waitFor(() => expect(again).toBeEnabled());
+    expect(again).toHaveFocus();
+    await user.click(again);
 
     expect(await screen.findByText(DONE)).toBeInTheDocument();
     expect(made).toHaveLength(1);

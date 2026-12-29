@@ -1,4 +1,9 @@
-import { composePermissionCode, EAuditModule, EPermissionAction } from '@finny/shared';
+import {
+  composePermissionCode,
+  EApiErrorCode,
+  EAuditModule,
+  EPermissionAction,
+} from '@finny/shared';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
@@ -16,13 +21,14 @@ import {
 import { MisaExportButton } from './misa-export-button';
 import { MisaExportHistory } from './misa-export-history';
 
-import type { IMisaExport } from '@finny/shared';
+import type { IMisaExport, IWorkingCompany } from '@finny/shared';
 
 const TITLE = 'Các lần đã xuất sang MISA';
 const VIEW = [composePermissionCode(EAuditModule.Fin02, EPermissionAction.View)];
+const EXPORT = [...VIEW, composePermissionCode(EAuditModule.Fin02, EPermissionAction.Export)];
 
-const renderHistory = (permissions = VIEW) => {
-  signInWith(permissions, mindraFixture);
+const renderHistory = (permissions = VIEW, company: IWorkingCompany = mindraFixture) => {
+  signInWith(permissions, company);
   return renderWithProviders(
     <>
       <MisaExportButton />
@@ -73,6 +79,7 @@ const cellsOf = (row: HTMLElement): (string | null)[] =>
     .map((cell) => cell.textContent);
 
 const FILE = `Tải tệp ${misaExportFixture.fileName}`;
+const stoppedCompany = { ...mindraFixture, isActive: false };
 
 describe('MisaExportHistory (FIN-02 QT-89)', () => {
   afterEach(() => {
@@ -109,13 +116,19 @@ describe('MisaExportHistory (FIN-02 QT-89)', () => {
     expect(screen.queryByRole('button', { name: 'Trang sau' })).not.toBeInTheDocument();
   });
 
-  it('gives the file again to whoever may export', async () => {
+  it.each([
+    ['', mindraFixture],
+    [', at a company that stopped too: it may still be looked at', stoppedCompany],
+  ])('gives the file again to whoever may export%s', async (_, company) => {
     const saved = recordSavedFiles();
-    renderHistory();
+    renderHistory(EXPORT, company);
 
     await userEvent.click(await screen.findByRole('button', { name: FILE }));
 
     await waitFor(() => expect(saved).toEqual([misaExportFixture.fileName]));
+    expect(screen.queryAllByRole('button', { name: 'Xuất sang MISA' })).toHaveLength(
+      company.isActive ? 1 : 0,
+    );
   });
 
   it('only names the file to someone who may not export', async () => {
@@ -126,22 +139,36 @@ describe('MisaExportHistory (FIN-02 QT-89)', () => {
     expect(screen.queryByRole('button', { name: FILE })).not.toBeInTheDocument();
   });
 
-  it('says why a file did not arrive', async () => {
-    server.use(http.get('*/misa-exports/:id/file', () => HttpResponse.error()));
+  it.each([
+    [
+      'Finny cannot be reached',
+      HttpResponse.error(),
+      'Không kết nối được tới máy chủ. Kiểm tra mạng rồi thử lại.',
+    ],
+    [
+      'it failed unexpectedly (MSG-CHUNG-33)',
+      HttpResponse.json(
+        { code: EApiErrorCode.Internal, message: 'English', requestId: 'E20270128-0932' },
+        { status: 500 },
+      ),
+      'Hệ thống gặp lỗi, mã tra cứu E20270128-0932. Hãy thử lại hoặc gửi mã này cho quản trị viên',
+    ],
+  ])('says why a file did not arrive, and keeps the focus on it: %s', async (_, answer, text) => {
+    server.use(http.get('*/misa-exports/:id/file', () => answer));
     renderHistory();
 
     await userEvent.click(await screen.findByRole('button', { name: FILE }));
 
-    expect(await screen.findByRole('alert')).toHaveTextContent(
-      'Không kết nối được tới máy chủ. Kiểm tra mạng rồi thử lại.',
-    );
+    expect(await screen.findByRole('alert')).toHaveTextContent(text);
+    expect(screen.getByRole('button', { name: FILE })).toHaveFocus();
   });
 
   it('is not there without "Xem" of FIN-02, and asks for nothing', async () => {
     const asked = answerExports([misaExportFixture]);
-    renderHistory([]);
+    const { queryClient } = renderHistory([]);
 
-    await screen.findByRole('button', { name: 'Xuất sang MISA' });
+    await waitFor(() => expect(queryClient.getQueryCache().findAll()).not.toHaveLength(0));
+    await waitFor(() => expect(queryClient.isFetching()).toBe(0));
     expect(screen.queryByText(TITLE)).not.toBeInTheDocument();
     expect(asked).toEqual([]);
   });
@@ -182,7 +209,7 @@ describe('MisaExportHistory (FIN-02 QT-89)', () => {
   it('has the export just made, without a reload of the page', async () => {
     recordSavedFiles();
     const asked = answerExports([misaExportFixture]);
-    renderHistory();
+    renderHistory(EXPORT);
 
     await screen.findByText('1 lượt');
     answerExports([{ ...misaExportFixture, id: 'mx-2', exportNo: 2 }, misaExportFixture]);
