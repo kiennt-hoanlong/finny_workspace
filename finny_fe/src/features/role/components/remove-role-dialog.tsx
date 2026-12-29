@@ -16,7 +16,8 @@ interface IRemoveRoleDialogProps {
   assigned: IAssignedRole;
   user: IUserDetail;
   onClose: () => void;
-  onNotice: (notice: IRoleNotice) => void;
+  /** The role is removed, this dialog open or left since. */
+  onDone: (notice: IRoleNotice) => void;
 }
 
 /**
@@ -28,7 +29,7 @@ export const RemoveRoleDialog = ({
   assigned,
   user,
   onClose,
-  onNotice,
+  onDone,
 }: IRemoveRoleDialogProps) => {
   const { t } = useTranslation('role');
   const { nameOf } = useRoleNames();
@@ -37,10 +38,7 @@ export const RemoveRoleDialog = ({
     name: user.name,
     company: block.companyName,
   };
-  const remove = useRemoveRole(() => {
-    onNotice({ tone: 'success', text: t('remove.done', words) });
-    onClose();
-  });
+  const remove = useRemoveRole(() => onDone({ tone: 'success', text: t('remove.done', words) }));
 
   return (
     <PasswordActionDialog

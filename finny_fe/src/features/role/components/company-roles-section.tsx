@@ -1,9 +1,9 @@
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useId, useRef } from 'react';
 
 import { useTranslation } from 'react-i18next';
 import { useLocation } from 'react-router';
 
-import { getErrorTextKey } from '@/lib';
+import { getErrorTextKey, useOpenDialog } from '@/lib';
 import { Callout, cn } from '@mindra-ui';
 
 import { COMPANY_ROLES_HASH } from '../config';
@@ -23,10 +23,9 @@ interface ICompanyRolesSectionProps {
   onNotice: (notice: IRoleNotice) => void;
 }
 
-interface IRemoval {
-  block: ICompanyRoles;
-  assigned: IAssignedRole;
-}
+type TDialog =
+  | { kind: 'assign'; block: ICompanyRoles }
+  | { kind: 'remove'; block: ICompanyRoles; assigned: IAssignedRole };
 
 /**
  * "Vai trò theo pháp nhân" on the account page (FIN-01 UC 4.9, 4.10): one card per company the
@@ -39,8 +38,7 @@ export const CompanyRolesSection = ({ user, onNotice }: ICompanyRolesSectionProp
   const titleRef = useRef<HTMLHeadingElement>(null);
   const isPointedAt = useLocation().hash === COMPANY_ROLES_HASH;
   const { data: blocks, error } = useCompanyRolesQuery(user.id);
-  const [assigning, setAssigning] = useState<ICompanyRoles | null>(null);
-  const [removal, setRemoval] = useState<IRemoval | null>(null);
+  const { dialog, open, close, finish } = useOpenDialog<TDialog>();
   const isLoaded = blocks !== undefined;
 
   useEffect(() => {
@@ -48,6 +46,12 @@ export const CompanyRolesSection = ({ user, onNotice }: ICompanyRolesSectionProp
     titleRef.current?.focus({ preventScroll: true });
     titleRef.current?.scrollIntoView?.({ block: 'start' });
   }, [isPointedAt, isLoaded]);
+
+  /** Answered once its dialog was left, the change is told all the same. */
+  const handleDone = (notice: IRoleNotice): void => {
+    finish();
+    onNotice(notice);
+  };
 
   return (
     <section aria-labelledby={titleId} className={styles.section}>
@@ -69,23 +73,19 @@ export const CompanyRolesSection = ({ user, onNotice }: ICompanyRolesSectionProp
         <CompanyRolesCard
           key={block.companyId}
           block={block}
-          onAssign={() => setAssigning(block)}
-          onRemove={(assigned) => setRemoval({ block, assigned })}
+          onAssign={() => open({ kind: 'assign', block })}
+          onRemove={(assigned) => open({ kind: 'remove', block, assigned })}
         />
       ))}
-      {assigning ? (
-        <AssignRolesDialog
-          block={assigning}
-          onClose={() => setAssigning(null)}
-          onNotice={onNotice}
-          user={user}
-        />
+      {dialog?.kind === 'assign' ? (
+        <AssignRolesDialog block={dialog.block} onClose={close} onDone={handleDone} user={user} />
       ) : null}
-      {removal ? (
+      {dialog?.kind === 'remove' ? (
         <RemoveRoleDialog
-          {...removal}
-          onClose={() => setRemoval(null)}
-          onNotice={onNotice}
+          assigned={dialog.assigned}
+          block={dialog.block}
+          onClose={close}
+          onDone={handleDone}
           user={user}
         />
       ) : null}
