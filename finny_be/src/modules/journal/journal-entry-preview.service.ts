@@ -17,11 +17,14 @@ import { JournalEntryCheckService } from './journal-entry-check.service';
 import { JournalNumberingService } from './journal-numbering.service';
 
 /** Whoever may fill the form: to make an entry, to change a draft, or to amend a posted one. */
-const FORM_CELLS = [
+export const ENTRY_FORM_CELLS = [
   EPermissionAction.Create,
   EPermissionAction.Update,
   EPermissionAction.AmendPosted,
 ] as const;
+
+/** And whoever may reverse one, whose dialog asks for the number of the reversal (route 3.4). */
+const NUMBER_CELLS = [...ENTRY_FORM_CELLS, EPermissionAction.Post] as const;
 
 /** Who asks, and the route, for the log of a refusal. */
 export interface IPreviewRequest {
@@ -49,11 +52,10 @@ export class JournalEntryPreviewService {
     request: IPreviewRequest,
     input: IJournalEntryInput,
   ): Promise<IJournalEntryPreview> {
-    const companyId = await this.assertFormCell(request);
+    const companyId = await this.assertAnyCell(request, ENTRY_FORM_CELLS);
     const prepared = await this.check.prepare(this.prisma, companyId, input, {
       entryId: null,
       origin: EJournalEntryOrigin.Manual,
-      reversalOf: null,
       lockPeriodIds: null,
       attachedFileCount: input.attachments.length,
     });
@@ -72,7 +74,8 @@ export class JournalEntryPreviewService {
         credit: line.credit,
         contraAccountText: line.contraAccountText,
         suggestedBookRate: line.suggestedBookRate,
-        roundingAdjusted: line.roundingAdjusted,
+        // Always so since the dong are typed; a form opened before that still reads it.
+        roundingAdjusted: false,
       })),
       cashFlowLines,
       missingAttachmentReasons: prepared.missingAttachmentReasons,
@@ -84,14 +87,17 @@ export class JournalEntryPreviewService {
     request: IPreviewRequest,
     query: INextDocumentNumberQuery,
   ): Promise<INextDocumentNumber> {
-    const companyId = await this.assertFormCell(request);
+    const companyId = await this.assertAnyCell(request, NUMBER_CELLS);
     return this.numbering.expectDocumentNumber(this.prisma, companyId, query);
   }
 
-  private async assertFormCell(request: IPreviewRequest): Promise<string> {
+  private async assertAnyCell(
+    request: IPreviewRequest,
+    cells: typeof ENTRY_FORM_CELLS | typeof NUMBER_CELLS,
+  ): Promise<string> {
     const companyId = workingCompanyOf(request.user);
     const access = await this.access.read(request.user.id, companyId);
-    await this.access.assertAnyCell(access, FORM_CELLS, request.audit, request.path);
+    await this.access.assertAnyCell(access, cells, request.audit, request.path);
     return companyId;
   }
 }

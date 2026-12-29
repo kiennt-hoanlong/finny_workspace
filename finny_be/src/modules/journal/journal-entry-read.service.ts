@@ -12,7 +12,7 @@ import { fromDateColumn } from '../../database/date-column';
 import { PrismaService } from '../../database/prisma.service';
 import { workingCompanyOf } from '../accounts/account-reads.service';
 import { EmployeePostingNameService } from './employee-posting-name.service';
-import { JournalAccessService, seesPayroll } from './journal-access.service';
+import { IJournalAccess, JournalAccessService, seesPayroll } from './journal-access.service';
 import { composeAllowedActions } from './journal-entry-actions.rules';
 import { journalEntryErrors } from './journal-entry.errors';
 import {
@@ -24,7 +24,8 @@ import {
 
 type TTx = Prisma.TransactionClient;
 
-const DETAIL_SELECT = {
+/** What the page of an entry is composed from (`composeDetail`). */
+export const DETAIL_SELECT = {
   ...ENTRY_VIEW_SELECT,
   period: {
     select: {
@@ -40,7 +41,7 @@ const DETAIL_SELECT = {
   company: { select: { status: true } },
 } satisfies Prisma.JournalEntrySelect;
 
-type TDetailRow = Prisma.JournalEntryGetPayload<{ select: typeof DETAIL_SELECT }>;
+export type TDetailRow = Prisma.JournalEntryGetPayload<{ select: typeof DETAIL_SELECT }>;
 
 const RELATION_ORDER: readonly EJournalEntryRelation[] = Object.values(EJournalEntryRelation);
 
@@ -68,7 +69,7 @@ export class JournalEntryReadService {
   }
 
   /** A posted entry shows its employees under the names of that day; a draft, under today's. */
-  private async withPostedNames<T extends TEntryViewRow>(db: TTx, row: T): Promise<T> {
+  async withPostedNames<T extends TEntryViewRow>(db: TTx, row: T): Promise<T> {
     return row.postedAt === null
       ? row
       : { ...row, lines: await this.postingNames.asPosted(db, row.lines) };
@@ -97,8 +98,13 @@ export class JournalEntryReadService {
     if (row === null) {
       throw journalEntryErrors.notFound();
     }
+    return this.composeDetail(row, access);
+  }
+
+  /** The page of an entry read with `DETAIL_SELECT`, as the reader sees it. */
+  async composeDetail(row: TDetailRow, access: IJournalAccess): Promise<IJournalEntryDetail> {
     const [related, named] = await Promise.all([
-      this.findRelated(companyId, row),
+      this.findRelated(row.companyId, row),
       this.withPostedNames(this.prisma, row),
     ]);
     const periodIsLocked = row.period.status === LockStatus.LOCKED;

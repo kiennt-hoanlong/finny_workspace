@@ -10,3 +10,6 @@ export const foldSearchText = (value: string): string =>
     .replace(/đ/g, 'd')
     .trim()
     .replace(/\s+/g, ' ');
+
+/** The length of a text as its column counts it: a letter outside the basic plane is one, not two. */
+export const countCharacters = (text: string): number => [...text].length;

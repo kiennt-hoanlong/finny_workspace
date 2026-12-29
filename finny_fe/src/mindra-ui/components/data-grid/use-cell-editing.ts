@@ -14,6 +14,8 @@ export const useCellEditing = <T>(value: T, onCommit: (next: T) => void) => {
   const shouldRefocus = useRef(false);
   // Enter then blur can both try to finish within one render: only the first one counts.
   const isEditingRef = useRef(false);
+  // The value can change under an open cell: only what differs from this was typed.
+  const openedWith = useRef(value);
 
   useEffect(() => {
     if (!isEditing && shouldRefocus.current) {
@@ -24,6 +26,7 @@ export const useCellEditing = <T>(value: T, onCommit: (next: T) => void) => {
 
   const start = () => {
     isEditingRef.current = true;
+    openedWith.current = value;
     setDraft(value);
     setIsEditing(true);
   };
@@ -33,7 +36,7 @@ export const useCellEditing = <T>(value: T, onCommit: (next: T) => void) => {
     isEditingRef.current = false;
     shouldRefocus.current = refocus;
     setIsEditing(false);
-    if (shouldSave && next !== value) onCommit(next);
+    if (shouldSave && next !== openedWith.current) onCommit(next);
   };
 
   const handleDisplayKeyDown = (event: KeyboardEvent<HTMLButtonElement>) => {

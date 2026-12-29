@@ -1,5 +1,6 @@
 import {
   DISCREPANCY_ATTACHMENT_MAX_COUNT,
+  DISCREPANCY_NOTE_MAX_LENGTH,
   EAuditAction,
   EAuditModule,
   EAuditObjectType,
@@ -11,6 +12,7 @@ import {
 } from '@finny/shared';
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
+import { requireText } from '../../common/exceptions/fields-rejected';
 import { IAuditContext } from '../../common/interfaces/audit-context.interface';
 import { IAuthUser } from '../../common/interfaces/auth-user.interface';
 import { workingCompanyOf } from '../accounts/account-reads.service';
@@ -53,11 +55,13 @@ export class BalanceDiscrepancyResolveService {
   async resolve(
     user: IAuthUser,
     id: string,
-    { note, storedFileIds }: IResolveDiscrepancyInput,
+    input: IResolveDiscrepancyInput,
     audit: IAuditContext,
     clock: TClock = systemClock,
   ): Promise<IResolvedDiscrepancies> {
     const companyId = workingCompanyOf(user);
+    const { storedFileIds } = input;
+    const note = requireText('note', input.note, DISCREPANCY_NOTE_MAX_LENGTH);
     if (storedFileIds.length > DISCREPANCY_ATTACHMENT_MAX_COUNT) {
       throw reconciliationErrors.attachmentLimit();
     }

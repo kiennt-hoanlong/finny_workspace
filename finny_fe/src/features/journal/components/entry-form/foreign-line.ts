@@ -1,88 +1,145 @@
-import { ACCOUNTING_CURRENCY, EEntrySide, EExchangeRateType } from '@finny/shared';
+import {
+  ACCOUNTING_CURRENCY,
+  computeBookDong,
+  computeLineRate,
+  EAccountType,
+  EEntrySide,
+  EExchangeRateType,
+  isForeignCashAccount,
+  isOverForeignBalance,
+  takesForeignAmount,
+} from '@finny/shared';
 
-import { PAYABLE_PREFIX, RECEIVABLE_PREFIX } from './line-usage';
+import { EMPTY_ENTRY_LINE } from '../../form-schemas';
+import { getLineTotals } from './line-totals';
 
-import type { IAccountView } from '@finny/shared';
+import type { IAccountView, IBookRate } from '@finny/shared';
 
 import type { TEntryLineFormValues } from '../../form-schemas';
 
-/**
- * QT-15 b: a line takes a foreign amount when the entry is in a foreign currency and its account
- * tracks one. The other lines of the entry are typed in dong.
- */
-export const isForeignLine = (account: IAccountView | undefined, currencyCode: string): boolean =>
-  currencyCode !== ACCOUNTING_CURRENCY && (account?.tracksForeignCurrency ?? false);
-
-/** Decimals the product is cut to first: 1,15 × 10 is 11,5, not 11,4999… of binary floats. */
-const PRODUCT_DIGITS = 6;
-
-/** QT-15 i: foreign amount times the rate of the line, rounded half up to the dong. */
-export const toDong = (foreignAmount: number | null, rate: number | null): number | null =>
-  foreignAmount === null || rate === null
-    ? null
-    : Math.round(Number((foreignAmount * rate).toFixed(PRODUCT_DIGITS)));
-
-/** The line with its dong worked out again, on the side it is on; the other side is empty. */
-export const withDong = (line: TEntryLineFormValues): TEntryLineFormValues => {
-  const dong = toDong(line.foreignAmount, line.lineExchangeRate);
-  return line.side === EEntrySide.Credit
-    ? { ...line, debit: null, credit: dong }
-    : { ...line, debit: dong, credit: null };
-};
+/** "Tỷ giá của dòng = số tiền Việt ÷ số nguyên tệ": shown, never typed. `null` without the two. */
+export const getLineRate = ({
+  foreignAmount,
+  debit,
+  credit,
+}: Pick<TEntryLineFormValues, 'foreignAmount' | 'debit' | 'credit'>): string | null =>
+  computeLineRate(foreignAmount, (debit ?? 0) + (credit ?? 0));
 
 /**
- * A line that becomes one in a foreign currency, or stops being one. It starts at the rate of the
- * entry, "Thực tế" (QT-15 c), on the side its amount was typed on. Leaving, it keeps its dong.
+ * The side of a line: the one its amount is on or, before it has one, the one the other lines are
+ * short of. `null` while neither tells.
  */
-export const toForeignState = (
+const getLineSide = (
   line: TEntryLineFormValues,
-  isForeign: boolean,
-  entryRate: number | null,
-): TEntryLineFormValues => {
-  if (isForeign === (line.rateType !== null)) return line;
-  if (!isForeign) {
-    return { ...line, rateType: null, foreignAmount: null, lineExchangeRate: null, side: null };
-  }
-  const isCredit = line.credit !== null && line.debit === null;
-  return withDong({
-    ...line,
-    rateType: EExchangeRateType.Actual,
-    lineExchangeRate: entryRate,
-    side: isCredit ? EEntrySide.Credit : EEntrySide.Debit,
-  });
+  others: TEntryLineFormValues[],
+): EEntrySide | null => {
+  if ((line.debit ?? 0) > 0) return EEntrySide.Debit;
+  if ((line.credit ?? 0) > 0) return EEntrySide.Credit;
+  const { debit, credit } = getLineTotals(others);
+  if (debit === credit) return null;
+  return debit > credit ? EEntrySide.Credit : EEntrySide.Debit;
 };
 
-/** QT-15 c: the lines at "Thực tế" follow a new rate of the entry; the others keep their own. */
-export const followEntryRate = (
-  line: TEntryLineFormValues,
-  entryRate: number | null,
-): TEntryLineFormValues =>
-  line.rateType === EExchangeRateType.Actual
-    ? withDong({ ...line, lineExchangeRate: entryRate })
-    : line;
-
-/**
- * QT-15 f: "Ghi sổ" is the rate of money going out, of a receivable collected and of a payable
- * paid: the credit of a cash account or of a receivable, the debit of a payable.
- */
-export const canUseBookRate = (
-  account: IAccountView | undefined,
-  side: TEntryLineFormValues['side'],
-): boolean => {
-  if (!account) return false;
-  if (side === EEntrySide.Credit) {
-    return account.requiresCashSource || account.code.startsWith(RECEIVABLE_PREFIX);
-  }
-  return account.code.startsWith(PAYABLE_PREFIX);
-};
-
-/** The rate types a line offers, in the order of design 4.2: "Ghi sổ" only where QT-15 f allows. */
-export const getRateTypes = (
-  account: IAccountView | undefined,
-  side: TEntryLineFormValues['side'],
-): EExchangeRateType[] => [
-  EExchangeRateType.Actual,
-  ...(canUseBookRate(account, side) ? [EExchangeRateType.Book] : []),
+/** "Ứng trước" and "Hợp đồng": what the money is for, whatever the account and the side. */
+const TYPES_OF_THE_USER: readonly EExchangeRateType[] = [
   EExchangeRateType.Advance,
   EExchangeRateType.Contract,
 ];
+
+/** On another account, "Thực tế" and "Ghi sổ" are picked again even where the user chose one. */
+export const isTypeKeptOnAccount = ({
+  rateType,
+  isRateTypeChosen,
+}: Pick<TEntryLineFormValues, 'rateType' | 'isRateTypeChosen'>): boolean =>
+  isRateTypeChosen && rateType !== null && TYPES_OF_THE_USER.includes(rateType);
+
+/** Where an account is taken down: money paid out, a receivable collected, a payable paid. */
+const BOOK_RATE_SIDES: Partial<Record<EAccountType, EEntrySide>> = {
+  [EAccountType.Asset]: EEntrySide.Credit,
+  [EAccountType.Liability]: EEntrySide.Debit,
+};
+
+/**
+ * "Loại tỷ giá", dòng Chọn sẵn: "Ghi sổ" where the account is taken down, "Thực tế" anywhere else.
+ * "Ứng trước" and "Hợp đồng" are for the user to choose.
+ */
+export const pickRateType = ({ type }: IAccountView, side: EEntrySide): EExchangeRateType =>
+  BOOK_RATE_SIDES[type] === side ? EExchangeRateType.Book : EExchangeRateType.Actual;
+
+/**
+ * The line has its three foreign boxes, in an entry in a foreign currency. An account no longer in
+ * the chart leaves the line as it was saved.
+ */
+export const isForeignLine = (
+  { rateType }: Pick<TEntryLineFormValues, 'rateType'>,
+  account: IAccountView | undefined,
+): boolean => (account ? takesForeignAmount(account) : rateType !== null);
+
+const NO_FOREIGN_BOXES = { rateType: null, isRateTypeChosen: false, foreignAmount: null } as const;
+
+interface ILineCurrency {
+  /** Of the row once changed. `undefined` without one, and for one no longer in the chart. */
+  account: IAccountView | undefined;
+  /** Of the entry. */
+  currencyCode: string;
+  /** Known where the row comes with one, as from a posting suggestion. */
+  side?: EEntrySide;
+}
+
+/**
+ * A row with `patch` in it, its foreign boxes following (UC 4.2 bước 5): none on a line in dong; on
+ * the others a type picked again for the side the line is now on, until the user chooses one.
+ */
+export const patchLine = (
+  lines: TEntryLineFormValues[],
+  index: number,
+  patch: Partial<TEntryLineFormValues>,
+  { account, currencyCode, side }: ILineCurrency,
+): TEntryLineFormValues => {
+  const line = { ...(lines[index] ?? EMPTY_ENTRY_LINE), ...patch };
+  if (currencyCode === ACCOUNTING_CURRENCY || !isForeignLine(line, account)) {
+    return { ...line, ...NO_FOREIGN_BOXES };
+  }
+  if (!account || line.isRateTypeChosen) return line;
+  const others = lines.filter((_, at) => at !== index);
+  const lineSide = side ?? getLineSide(line, others);
+  const picked = lineSide ? pickRateType(account, lineSide) : line.rateType;
+  return { ...line, rateType: picked ?? EExchangeRateType.Actual };
+};
+
+/**
+ * What the fund source of a line holds: the currency of the entry beside a foreign amount, dong on
+ * any other line.
+ */
+export const getSourceCurrency = (
+  { rateType }: Pick<TEntryLineFormValues, 'rateType'>,
+  entryCurrency: string,
+): string => (rateType === null ? ACCOUNTING_CURRENCY : entryCurrency);
+
+/**
+ * "Số tiền Việt điền sẵn theo tỷ giá ghi sổ": the line pays out of a fund source at "Ghi sổ", so the
+ * system fills in its dong. Nothing typed on "Nợ": the line is, or is about to be, on "Có". Only a
+ * line of cash has a fund source, which tells where its account is not in the chart, or not yet.
+ */
+export const isFilledAtBookRate = (
+  { rateType, debit, fundSource }: Pick<TEntryLineFormValues, 'rateType' | 'debit' | 'fundSource'>,
+  account: IAccountView | undefined,
+): boolean =>
+  fundSource !== null &&
+  rateType === EExchangeRateType.Book &&
+  (debit ?? 0) <= 0 &&
+  (account === undefined || isForeignCashAccount(account));
+
+/** Without one, or with 0 as in a revaluation, there is no dong to work out: they are typed. */
+export const hasForeignAmount = (foreignAmount: string | null): foreignAmount is string =>
+  Number(foreignAmount) > 0;
+
+/** The line pays more than its fund source holds in the currency (UC 4.2, 5e). */
+export const isOverBalance = (foreignAmount: string | null, bookRate: IBookRate): boolean =>
+  hasForeignAmount(foreignAmount) && isOverForeignBalance(foreignAmount, bookRate);
+
+/** What the system fills in; `null` leaves the box to the user, who types from the balances. */
+export const getBookDong = (foreignAmount: string, bookRate: IBookRate): number | null =>
+  bookRate.rate === null || isOverBalance(foreignAmount, bookRate)
+    ? null
+    : computeBookDong(foreignAmount, bookRate.rate);

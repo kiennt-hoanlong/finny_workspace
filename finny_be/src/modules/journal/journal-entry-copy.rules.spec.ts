@@ -1,9 +1,11 @@
 import {
+  EAccountPostingBlock,
   EDepartmentStatus,
   EJournalEntryCopyKind,
   EJournalEntryKind,
   EJournalEntryOrigin,
   EJournalEntryStatus,
+  EExchangeRateType,
   EPartnerStatus,
   TJournalEntryCopyLine,
 } from '@finny/shared';
@@ -14,7 +16,8 @@ import {
   ExpenseItemStatus,
   ProjectStatus,
 } from '@prisma/client';
-import { clearUnusableReferences, isCopyAllowed } from './journal-entry-copy.rules';
+import { account } from '../../testing/journal-issue.fixtures';
+import { clearUnusableReferences, isCopyAllowed, refillCurrency } from './journal-entry-copy.rules';
 import type { ILineReferences } from './ledger-catalog.service';
 
 const { Duplicate, Redo } = EJournalEntryCopyKind;
@@ -28,7 +31,10 @@ const REFERENCES: ILineReferences = {
     { id: 'partner', code: 'KH001', status: EPartnerStatus.Active },
     { id: 'partner-stopped', code: 'KH002', status: EPartnerStatus.Inactive },
   ),
-  employees: byId({ id: 'employee-resigned', code: 'NV002', status: EmployeeStatus.RESIGNED }),
+  employees: byId(
+    { id: 'employee', code: 'NV001', status: EmployeeStatus.ACTIVE },
+    { id: 'employee-resigned', code: 'NV002', status: EmployeeStatus.RESIGNED },
+  ),
   departments: byId({ id: 'department', code: 'KD', status: EDepartmentStatus.Active }),
   expenseItems: byId({
     id: 'item-stopped',
@@ -62,7 +68,7 @@ const REFERENCES: ILineReferences = {
 
 const ref = (id: string) => ({ id, code: id.toUpperCase(), name: id });
 
-const LINE: TJournalEntryCopyLine = {
+const LINE = {
   lineNo: 2,
   pairNo: null,
   account: ref('account'),
@@ -81,7 +87,7 @@ const LINE: TJournalEntryCopyLine = {
   rateType: null,
   rateOverrideReason: null,
   description: 'Thuê văn phòng',
-};
+} satisfies TJournalEntryCopyLine;
 
 describe('isCopyAllowed (QT-77)', () => {
   const source = (status: EJournalEntryStatus, over = {}) => ({
@@ -115,35 +121,116 @@ describe('isCopyAllowed (QT-77)', () => {
 });
 
 describe('clearUnusableReferences (QT-77 a)', () => {
-  it('keeps what is in use, a resigned employee included', () => {
+  const today = { account: account('6427'), references: REFERENCES };
+
+  it('keeps what is in use', () => {
     const line = {
       ...LINE,
       partner: ref('partner'),
-      employee: ref('employee-resigned'),
+      employee: ref('employee'),
       department: ref('department'),
       fundSource: ref('fund'),
     };
 
-    expect(clearUnusableReferences(line, REFERENCES)).toEqual({ line, cleared: [] });
+    expect(clearUnusableReferences(line, today)).toEqual({ line, cleared: [] });
   });
 
   it('empties what is out of use or gone, and names each field', () => {
     const { line, cleared } = clearUnusableReferences(
       { ...LINE, partner: ref('partner-stopped'), expenseItem: ref('item-stopped') },
-      REFERENCES,
+      today,
     );
 
     expect(cleared).toEqual(['partnerId', 'expenseItemId']);
     expect(line).toEqual({ ...LINE, partner: null, expenseItem: null });
   });
 
-  it('empties a sub-item with its closed project, and keeps the account', () => {
+  it('empties an employee who has resigned since: whoever copies the line names them again', () => {
+    expect(clearUnusableReferences({ ...LINE, employee: ref('employee-resigned') }, today)).toEqual(
+      { line: LINE, cleared: ['employeeId'] },
+    );
+  });
+
+  it('empties an account no line may be written to, or that the company sees no more', () => {
+    const stopped = account('6427', { block: EAccountPostingBlock.Inactive });
+    const emptied = { line: { ...LINE, account: null }, cleared: ['accountId'] };
+
+    expect(clearUnusableReferences(LINE, { ...today, account: stopped })).toEqual(emptied);
+    expect(clearUnusableReferences(LINE, { ...today, account: undefined })).toEqual(emptied);
+  });
+
+  it('empties a sub-item with its closed project', () => {
     const { line, cleared } = clearUnusableReferences(
       { ...LINE, project: ref('project-closed'), projectItem: ref('sub-item') },
-      REFERENCES,
+      today,
     );
 
     expect(cleared).toEqual(['projectId', 'projectItemId']);
     expect(line).toEqual({ ...LINE, project: null, projectItem: null });
+  });
+});
+
+describe('refillCurrency ("Nhân bản", "Lập lại")', () => {
+  const bank = account('1122', {
+    requiresCashSource: true,
+    tracksForeignCurrency: true,
+    isForeignMonetaryItem: true,
+  });
+  const paid: TJournalEntryCopyLine = {
+    ...LINE,
+    debit: 0,
+    credit: 12_700_000,
+    foreignAmount: '500.00',
+    lineExchangeRate: '25400.000000',
+    rateType: EExchangeRateType.Book,
+    rateOverrideReason: 'Theo sổ phụ ngân hàng',
+  };
+  const today = { entryCurrency: 'USD', account: bank, bookRate: '25500.000000' };
+
+  it('fills the dong paid out at "Ghi sổ" in again, at the book rate of today', () => {
+    expect(refillCurrency(paid, today)).toEqual({
+      ...paid,
+      credit: 12_750_000,
+      lineExchangeRate: '25500.000000',
+      rateOverrideReason: null,
+    });
+  });
+
+  it('leaves them empty without a rate: the source is out of use, or holds too little', () => {
+    expect(refillCurrency(paid, { ...today, bookRate: null })).toMatchObject({
+      debit: 0,
+      credit: 0,
+      foreignAmount: '500.00',
+      lineExchangeRate: null,
+      rateType: EExchangeRateType.Book,
+    });
+  });
+
+  it('keeps the two amounts of any other foreign line, its rate worked out of them', () => {
+    const received = {
+      ...paid,
+      debit: 12_700_250,
+      credit: 0,
+      lineExchangeRate: '25400.000000',
+      rateType: EExchangeRateType.Actual,
+    };
+
+    expect(refillCurrency(received, { ...today, bookRate: null })).toMatchObject({
+      debit: 12_700_250,
+      credit: 0,
+      foreignAmount: '500.00',
+      lineExchangeRate: '25400.500000',
+    });
+  });
+
+  it('empties the rate an old line of an account in dong was saved with', () => {
+    const expense = { ...paid, foreignAmount: null, debit: 1_000_000, credit: 0 };
+
+    expect(refillCurrency(expense, { ...today, account: account('6427') })).toMatchObject({
+      debit: 1_000_000,
+      foreignAmount: null,
+      lineExchangeRate: null,
+      rateType: null,
+    });
   });
 });

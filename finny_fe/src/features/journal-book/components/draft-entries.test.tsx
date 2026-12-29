@@ -89,6 +89,21 @@ describe('DraftEntries', () => {
     ]);
   });
 
+  it('marks the entry cancelled after an export to MISA held it (UC 4.7, 11b), and no other', async () => {
+    const [cancelled, ...others] = journalEntryListFixtures;
+    if (!cancelled) throw new Error('the fixture holds a cancelled entry');
+    answerWith([{ ...cancelled, needsMisaReexport: true }, ...others]);
+    renderDrafts('?year=2027');
+
+    const [, ...rows] = within(await screen.findByRole('table')).getAllByRole('row');
+    expect(rows.map((row) => cellsOf(row)[3])).toEqual([
+      'Đã hủyCần xuất lại',
+      'Đã hủy',
+      'Nháp',
+      'Nháp',
+    ]);
+  });
+
   it('writes a draft without the numbers it does not have yet', async () => {
     renderDrafts('?year=2027');
 

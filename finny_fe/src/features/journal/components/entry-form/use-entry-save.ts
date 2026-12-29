@@ -1,25 +1,24 @@
-import { useTranslation } from 'react-i18next';
-import { useNavigate } from 'react-router';
+import { useRef } from 'react';
 
+import { useTranslation } from 'react-i18next';
+import { useLocation, useNavigate } from 'react-router';
+
+import { useIsMounted } from '@/lib';
 import { useToast } from '@mindra-ui';
 
-import { journalEntryPath } from '../../config';
+import { journalEntryPath, keepDraftList } from '../../config';
 import { useCreateJournalEntryMutation, useUpdateJournalEntryMutation } from '../../hooks';
 import { getPostedToastText } from '../entry-actions/post-outcome';
-import { getSavedToastKey, toEntryOutcomeState } from './entry-outcome';
+import { toEntryOutcomeState } from './entry-outcome';
 
 import type {
   ICreateJournalEntryInput,
   IJournalEntryInput,
   ISavedJournalEntry,
-  IUpdateJournalEntryInput,
 } from '@finny/shared';
 
 /** The buttons of UF-1: "Lưu nháp", "Lưu và ghi sổ". */
 export type TEntrySaveIntent = 'draft' | 'post';
-
-/** What a form hands over to be saved: the entry, and the basis of a draft reversal. */
-type TSavedInput = IJournalEntryInput & Pick<IUpdateJournalEntryInput, 'reversalBasis'>;
 
 interface IEntrySaveInput {
   /** The entry the form was filled from, by "Nhân bản" or "Lập lại bút toán đúng". */
@@ -40,42 +39,59 @@ export type TEntrySaving = ReturnType<typeof useEntrySave>;
 /**
  * "Lưu nháp" and "Lưu và ghi sổ" of a new entry or of a draft (UC 4.2 bước 8 to 10). A saved entry
  * opens on its own page, which is told what the save found. A draft that could not be posted is
- * saved all the same: that is not a failed save.
+ * saved all the same: that is not a failed save. A form left while it was saving only says that it
+ * was saved: nothing opens.
  */
 export const useEntrySave = ({ copyOf, draft }: IEntrySaveInput = {}) => {
   const { t } = useTranslation('journal');
+  const { state } = useLocation();
   const navigate = useNavigate();
+  const isMounted = useIsMounted();
   const { showToast } = useToast();
-  const create = useCreateJournalEntryMutation();
-  const update = useUpdateJournalEntryMutation();
-  const saving = draft ? update : create;
+  /** Of the form that was sent: nothing is asked about what is saved. */
+  const releaseForm = useRef<(() => void) | undefined>(undefined);
 
-  const handleSaved = (saved: ISavedJournalEntry): void => {
-    const isPosted = saved.postResult?.posted === true;
-    const isRefused = saved.postResult?.posted === false;
-    // A posting that left the entry "Thiếu tệp" is said by the note on its page instead (D12).
-    const text = isPosted
-      ? getPostedToastText(t, saved.entry.entryNumber, saved.notices)
-      : t(getSavedToastKey(saved));
-    if (text) showToast(text, isRefused ? 'destructive' : 'success');
-    void navigate(journalEntryPath(saved.entry.id), { state: toEntryOutcomeState(saved) });
+  /** UC 4.2 bước 10, and bước 4 and 5 of "Lưu và ghi sổ". */
+  const getToastText = ({ entry, notices, postResult }: ISavedJournalEntry): string | null => {
+    if (postResult?.posted) {
+      const { entryNumber } = entry;
+      const text = getPostedToastText(t, entryNumber, notices);
+      // One left "Thiếu tệp" is said by the note on its page instead (D12), once that page opens.
+      return text ?? (isMounted() ? null : t('entryForm.posted', { entryNumber }));
+    }
+    if (postResult) return t('entryForm.savedNotPosted');
+    return t(draft ? 'entryForm.saved' : 'entryForm.created');
   };
 
-  const save = (input: TSavedInput, intent: TEntrySaveIntent): void => {
+  const handleSaved = (saved: ISavedJournalEntry): void => {
+    const text = getToastText(saved);
+    if (text) showToast(text, saved.postResult?.posted === false ? 'destructive' : 'success');
+    releaseForm.current?.();
+    if (!isMounted()) return;
+    void navigate(journalEntryPath(saved.entry.id), {
+      state: { ...toEntryOutcomeState(saved), ...keepDraftList(state) },
+    });
+  };
+  const create = useCreateJournalEntryMutation(handleSaved);
+  const update = useUpdateJournalEntryMutation(handleSaved);
+  const saving = draft ? update : create;
+
+  const save = (input: IJournalEntryInput, intent: TEntrySaveIntent, release: () => void): void => {
+    releaseForm.current = release;
     const post = intent === 'post' ? { post: true } : {};
     if (draft) {
       const { id, version } = draft;
-      update.mutate({ id, input: { ...input, version, ...post } }, { onSuccess: handleSaved });
+      update.mutate({ id, input: { ...input, version, ...post } });
       return;
     }
-    create.mutate({ ...input, ...copyOf, ...post }, { onSuccess: handleSaved });
+    create.mutate({ ...input, ...copyOf, ...post });
   };
 
   return {
     save,
     isSaving: saving.isPending,
-    /** The last save went through: the page it opens is on its way. */
-    isSaved: saving.isSuccess,
+    /** The form was saved here once, or is being saved, or was refused. */
+    isSent: !saving.isIdle,
     /** Why the last save was refused; `null` once another one is sent. */
     error: saving.error,
   };

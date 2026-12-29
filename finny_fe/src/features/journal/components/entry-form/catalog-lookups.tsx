@@ -28,10 +28,15 @@ interface ICatalogLookupProps {
   /** Told when a row is taken: a cell of the table closes then. */
   onChosen?: () => void;
   isInvalid?: boolean;
+  /** The id of the sentence under the box. */
+  describedBy?: string;
   className?: string;
 }
 
-/** Chooses a row of a short catalogue by code or name; emptying the text clears it. */
+/**
+ * Chooses a row of a short catalogue by code or name; emptying the text clears it. What was chosen
+ * stays in the list once it is offered no more, so the field still shows it.
+ */
 export const CatalogLookup = ({
   label,
   id,
@@ -42,11 +47,15 @@ export const CatalogLookup = ({
   onSearch,
   onChosen,
   isInvalid = false,
+  describedBy,
   className,
 }: ICatalogLookupProps) => {
   const { t } = useTranslation(['journal', 'common']);
+  const isOffered = value === null || options.some((option) => option.value === value.id);
+  const own = isOffered ? [] : [{ value: value.id, code: value.code, name: value.name }];
   return (
     <Lookup
+      aria-describedby={describedBy}
       aria-invalid={isInvalid || undefined}
       aria-label={id ? undefined : label}
       className={className}
@@ -58,7 +67,7 @@ export const CatalogLookup = ({
       loadingText={t('common:loading')}
       nameLabel={t('entryForm.lines.name')}
       onKeyDown={keepEnterInOpenList}
-      options={options}
+      options={[...own, ...options]}
       value={value?.id ?? null}
       onQueryChange={(text) => {
         onSearch?.(text);
@@ -86,9 +95,6 @@ export const EmployeeLookup = ({ value, onChange, ...props }: TEmployeeLookupPro
     code,
     name: isResigned ? t('entryForm.lines.resigned', { name }) : name,
   }));
-  // The employee chosen stays in the list, so the field shows it before any search.
-  const isListed = value === null || found.some((option) => option.value === value.id);
-  const own = isListed ? [] : [{ value: value.id, code: value.code, name: value.name }];
   const isSearching = isFetching && data.length === 0;
 
   // The name kept is the employee's own, without "(Đã nghỉ việc)".
@@ -103,7 +109,7 @@ export const EmployeeLookup = ({ value, onChange, ...props }: TEmployeeLookupPro
       isLoading={isSearching}
       onChange={handleChange}
       onSearch={setText}
-      options={[...own, ...found]}
+      options={found}
       value={value}
     />
   );

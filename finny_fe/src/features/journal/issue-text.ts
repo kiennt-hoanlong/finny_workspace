@@ -1,15 +1,10 @@
-import {
-  EApiErrorCode,
-  EExchangeRateType,
-  EJournalIssueCode,
-  EJournalLineDimension,
-} from '@finny/shared';
+import { EApiErrorCode, EJournalIssueCode, EJournalLineDimension } from '@finny/shared';
 import { useTranslation } from 'react-i18next';
 
 import { useSessionQuery } from '@/features/auth';
 import { formatIsoAsVnDate, formatVnNumber } from '@mindra-ui';
 
-import { formatMonth } from './format';
+import { formatForeignAmount, formatMonth } from './format';
 
 import type { ICodedRef, IJournalIssue, TJournalIssueParam } from '@finny/shared';
 import type { TFunction } from 'i18next';
@@ -19,7 +14,6 @@ export interface IJournalIssueLineSlot {
   /** The row on screen, from 0. A pair of "Cặp Nợ Có" is one row of two lines. */
   row: number;
   account: ICodedRef | null;
-  dueDate: string | null;
 }
 
 /**
@@ -27,18 +21,19 @@ export interface IJournalIssueLineSlot {
  * otherwise says what the issue carries.
  */
 export interface IJournalIssueContext {
-  documentDate?: string | null;
   /** By `lineNo` from 1: rows on screen that differ from line numbers, as on the form. */
   slots?: IJournalIssueLineSlot[];
   /** The document number on screen: typed, or the one expected. */
   documentNumber?: string;
   companyName?: string;
+  /** The entry is in the books and is being amended: it is saved, not posted (UC 4.5, 4a). */
+  isAmendment?: boolean;
 }
 
 const asText = (param: TJournalIssueParam | undefined): string =>
   typeof param === 'string' || typeof param === 'number' ? String(param) : '';
 
-const asDay = (day: string | null | undefined): string => (day ? formatIsoAsVnDate(day) : '');
+const asDay = (day: string): string => (day ? formatIsoAsVnDate(day) : '');
 
 /** `2027-01` as the books name a period: `01/2027`. */
 const asPeriod = (period: string): string => (period ? formatMonth(`${period}-01`) : '');
@@ -51,39 +46,38 @@ const DIMENSION_KEYS = {
   [EJournalLineDimension.ExpenseItem]: 'entryForm.issue.dimension.EXPENSE_ITEM',
   [EJournalLineDimension.Employee]: 'entryForm.issue.dimension.EMPLOYEE',
   [EJournalLineDimension.ForeignAmount]: 'entryForm.issue.dimension.FOREIGN_AMOUNT',
-  [EJournalLineDimension.LineRate]: 'entryForm.issue.dimension.LINE_RATE',
   [EJournalLineDimension.RateType]: 'entryForm.issue.dimension.RATE_TYPE',
 } as const;
 
 const isDrawnDimension = (dimension: string): dimension is keyof typeof DIMENSION_KEYS =>
   dimension in DIMENSION_KEYS;
 
-/** The boxes a line or a document can lack, by the name the server gives them. */
+/** What a line points to in a catalogue, by the name the server gives the box. */
 const ITEM_KEYS = {
   partnerId: 'entryForm.issue.item.partnerId',
-  employeeId: 'entryForm.issue.item.employeeId',
   departmentId: 'entryForm.issue.item.departmentId',
   expenseItemId: 'entryForm.issue.item.expenseItemId',
+  projectId: 'entryForm.issue.item.projectId',
+  projectItemId: 'entryForm.issue.item.projectItemId',
   fundSourceId: 'entryForm.issue.item.fundSourceId',
-  documentTypeId: 'entryForm.issue.item.documentTypeId',
-  documentNumber: 'entryForm.issue.item.documentNumber',
-  documentDate: 'entryForm.issue.item.documentDate',
 } as const;
-
-/** QT-15 j: câu 9i for "Ghi sổ", QT-15 g for "Ứng trước", one sentence for any other type. */
-const getWrongSideKey = (rateType: TJournalIssueParam | undefined) => {
-  if (rateType === EExchangeRateType.Book) return 'entryForm.issue.LINE_RATE_TYPE_WRONG_SIDE';
-  if (rateType === EExchangeRateType.Advance) {
-    return 'entryForm.issue.LINE_RATE_TYPE_WRONG_SIDE_ADVANCE';
-  }
-  return 'entryForm.issue.LINE_RATE_TYPE_WRONG_SIDE_OTHER';
-};
 
 const isNamedItem = (field: string): field is keyof typeof ITEM_KEYS => field in ITEM_KEYS;
 
-/** "loại chứng từ, ngày chứng từ": the boxes named, in the words of the form. */
-const nameItems = (t: TFunction<'journal'>, fields: string[]): string =>
-  fields.flatMap((field) => (isNamedItem(field) ? [t(ITEM_KEYS[field])] : [])).join(', ');
+/** The same for the general part of the entry. */
+const ENTRY_REFERENCE_KEYS = {
+  documentTypeId: 'entryForm.issue.entryReference.documentTypeId',
+  currencyCode: 'entryForm.issue.entryReference.currencyCode',
+} as const;
+
+const isEntryReference = (field: string): field is keyof typeof ENTRY_REFERENCE_KEYS =>
+  field in ENTRY_REFERENCE_KEYS;
+
+/** The box of an amount, as its column names it: a pair has one for its two lines. */
+const getAmountKey = ({ pairNo, field }: IJournalIssue) => {
+  if (pairNo !== undefined) return 'entryForm.pairs.amount';
+  return field === 'credit' ? 'entryForm.lines.credit' : 'entryForm.lines.debit';
+};
 
 /** The numbering cycle as the design says it: "năm 2027", "tháng 03/2027"; empty for one sequence. */
 const nameCycle = (t: TFunction<'journal'>, cycleKey: string): string => {
@@ -94,9 +88,6 @@ const nameCycle = (t: TFunction<'journal'>, cycleKey: string): string => {
   return '';
 };
 
-const asList = (param: TJournalIssueParam | undefined): string[] =>
-  Array.isArray(param) ? param.map(String) : [];
-
 /**
  * The sentence design 4.2 and 4.4 draw for one thing wrong with an entry, or the one of the spec
  * where the design draws none, out of the code, the line and the params of the issue. A screen
@@ -105,17 +96,21 @@ const asList = (param: TJournalIssueParam | undefined): string[] =>
  */
 export const formatJournalIssue = (
   t: TFunction<'journal'>,
-  { code, lineNo, field, params = {} }: IJournalIssue,
+  issue: IJournalIssue,
   context: IJournalIssueContext = {},
 ): string | null => {
+  const { code, lineNo, field, params = {} } = issue;
   const slot = lineNo === undefined ? undefined : context.slots?.[lineNo - 1];
   // A pair is one row of the form: its two lines are said by the number of the row.
   const rowNo = slot ? slot.row + 1 : lineNo;
-  const accountCode = slot?.account?.code ?? asText(params.accountCode);
+  // The account the server refused, not the one put in its place since.
+  const accountCode = asText(params.accountCode) || (slot?.account?.code ?? '');
   const documentNumber = context.documentNumber ?? asText(params.documentNumber);
-  const documentDate = context.documentDate ?? asText(params.documentDate);
+  const reference = asText(params.reference);
   const companyName = context.companyName ?? asText(params.companyName);
   const quoted = { lineNo: rowNo, accountCode, number: documentNumber };
+  const ofLine = (sentence: string): string =>
+    t('entryForm.error.ofLine', { lineNo: rowNo, sentence });
 
   switch (code) {
     case EJournalIssueCode.PeriodNotOpen:
@@ -126,6 +121,13 @@ export const formatJournalIssue = (
       return t('errors.PERIOD_BEFORE_FIRST', {
         date: asDay(asText(params.date)),
         firstPeriod: asPeriod(asText(params.firstPeriod)),
+        firstDay: asDay(`${asText(params.firstPeriod)}-01`),
+      });
+    case EJournalIssueCode.PostingDateOutsidePeriod:
+      return t('entryForm.issue.POSTING_DATE_OUTSIDE_PERIOD', {
+        period: asPeriod(asText(params.period)),
+        from: asDay(asText(params.from)),
+        to: asDay(asText(params.to)),
       });
     case EJournalIssueCode.EntryUnbalanced:
       return t('entryForm.issue.ENTRY_UNBALANCED', {
@@ -147,22 +149,36 @@ export const formatJournalIssue = (
         lastIssuedNumber: asText(params.lastIssuedNumber) || t('entryForm.issue.noIssuedNumber'),
       });
     case EJournalIssueCode.DocumentInfoMissing:
-      return t('entryForm.issue.DOCUMENT_INFO_MISSING', {
-        fields: nameItems(t, asList(params.missing)),
-      });
+      return context.isAmendment
+        ? t('entryForm.issue.DOCUMENT_INFO_MISSING_AMENDED')
+        : t('entryForm.issue.DOCUMENT_INFO_MISSING');
     case EJournalIssueCode.DocumentSequenceClosed:
       return t('entryForm.issue.DOCUMENT_SEQUENCE_CLOSED', {
         documentType: asText(params.documentTypeName),
+        cycle: nameCycle(t, asText(params.cycleKey)),
         period: asPeriod(asText(params.lockedPeriod)),
       });
-    case EJournalIssueCode.ExchangeRateMissing:
-      return t('entryForm.error.exchangeRateRequired');
-    case EJournalIssueCode.LineAccountNotPostable:
-      return t('entryForm.issue.LINE_ACCOUNT_NOT_POSTABLE', quoted);
+    // UC 4.2, câu 4e and 4a; UC 4.4, câu 6j says the same at posting.
+    case EJournalIssueCode.EntryReferenceInactive:
+      return field && isEntryReference(field)
+        ? t(ENTRY_REFERENCE_KEYS[field], { reference })
+        : null;
+    case EJournalIssueCode.LineAccountNotPostable: {
+      const substitute = asText(params.substituteCode);
+      return substitute
+        ? t('entryForm.issue.LINE_ACCOUNT_NOT_POSTABLE_SUBSTITUTE', { ...quoted, substitute })
+        : t('entryForm.issue.LINE_ACCOUNT_NOT_POSTABLE', quoted);
+    }
     case EJournalIssueCode.LineReferenceInactive:
       return field && isNamedItem(field)
-        ? t('entryForm.issue.LINE_REFERENCE_INACTIVE', { lineNo: rowNo, item: t(ITEM_KEYS[field]) })
+        ? t('entryForm.issue.LINE_REFERENCE_INACTIVE', {
+            lineNo: rowNo,
+            item: t(ITEM_KEYS[field]),
+            reference,
+          })
         : null;
+    case EJournalIssueCode.LineFundSourceOtherAccount:
+      return t('entryForm.issue.LINE_FUND_SOURCE_OTHER_ACCOUNT', { ...quoted, reference });
     case EJournalIssueCode.LineAccountManualBlocked:
       return t('entryForm.issue.LINE_ACCOUNT_MANUAL_BLOCKED', quoted);
     case EJournalIssueCode.LinePartyRequired:
@@ -179,19 +195,43 @@ export const formatJournalIssue = (
     case EJournalIssueCode.ProjectWithoutCustomer:
       return t('entryForm.issue.PROJECT_WITHOUT_CUSTOMER');
     case EJournalIssueCode.LineDueDateBeforeDocumentDate:
-      return t('entryForm.issue.LINE_DUE_DATE_BEFORE_DOCUMENT_DATE', {
-        lineNo: rowNo,
-        dueDate: asDay(slot?.dueDate ?? asText(params.dueDate)),
-        documentDate: asDay(documentDate),
+      return t('entryForm.issue.LINE_DUE_DATE_BEFORE_DOCUMENT_DATE', { lineNo: rowNo });
+    // UC 4.2, câu 5a and 5d.
+    case EJournalIssueCode.LineDongMissing:
+      return t('entryForm.issue.LINE_DONG_MISSING', {
+        ...quoted,
+        amount: formatForeignAmount(asText(params.foreignAmount)),
+        currency: asText(params.currencyCode),
       });
-    case EJournalIssueCode.LineRateTypeWrongSide:
-      return t(getWrongSideKey(params.rateType), { lineNo: rowNo });
+    case EJournalIssueCode.LineForeignCashInDong:
+      return t('entryForm.issue.LINE_FOREIGN_CASH_IN_DONG', quoted);
     case EJournalIssueCode.PairInvalid:
       return t('entryForm.issue.PAIR_INVALID', { lineNo: rowNo });
-    case EJournalIssueCode.ReversalOriginalNotPosted:
-      return t('entryForm.issue.REVERSAL_ORIGINAL_NOT_POSTED', {
-        entryNumber: asText(params.originalEntryNumber),
+    // UC 4.2, Bảng 4.2b rows 2, 3 and 10.
+    case EJournalIssueCode.LineAmountTooLong:
+      return ofLine(
+        t('entryForm.issue.LINE_AMOUNT_TOO_LONG', {
+          field: t(getAmountKey(issue)),
+          max: asText(params.maxDigits),
+        }),
+      );
+    case EJournalIssueCode.LineForeignAmountTooLong:
+      return ofLine(
+        t('entryForm.issue.LINE_FOREIGN_AMOUNT_TOO_LONG', { max: asText(params.maxDigits) }),
+      );
+    // MSG-CHUNG-21.
+    case EJournalIssueCode.EntryTextTooLong:
+      return t('common:input.tooLong', {
+        field: t('entryForm.general.description'),
+        max: asText(params.maxLength),
       });
+    case EJournalIssueCode.LineTextTooLong:
+      return ofLine(
+        t('common:input.tooLong', {
+          field: t('entryForm.lines.lineDescription'),
+          max: asText(params.maxLength),
+        }),
+      );
     default:
       return null;
   }
@@ -216,7 +256,7 @@ export const formatJournalErrorCode = (
     case EApiErrorCode.JournalEntryNotDraft:
       return t('entryActions.outcome.notDraft');
     case EApiErrorCode.ChiefAccountantMissing:
-      return t('entryActions.outcome.chiefAccountantMissing');
+      return t('entryActions.outcome.chiefAccountantMissing', { company: companyName });
     case EApiErrorCode.PeriodLocking:
       return t('errors.PERIOD_LOCKING');
     case EApiErrorCode.JournalEntryInPayrollImport:

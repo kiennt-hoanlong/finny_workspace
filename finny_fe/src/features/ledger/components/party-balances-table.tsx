@@ -18,7 +18,7 @@ import { BALANCE_COLUMNS, getTraceDays } from '../balance-trace';
 import styles from './balances.module.css';
 import { FigureCell } from './figure-cell';
 
-import type { IPartyBalanceRow, IPartyBalances } from '@finny/shared';
+import type { EBooksVersion, IPartyBalanceRow, IPartyBalances } from '@finny/shared';
 
 import type { TBalanceColumn } from '../balance-trace';
 
@@ -76,13 +76,19 @@ export const PartyBalancesHead = () => {
   );
 };
 
+interface IPartyBalancesTableProps {
+  balances: IPartyBalances;
+  /** The version of the books on screen, which every link leads on in (UC 4.8 bước 1). */
+  version: EBooksVersion;
+}
+
 /**
  * "Số dư theo đối tượng" of one account (UC 4.8 bước 5; Figma 745:26368): a row for each partner
  * or employee, six figures a row, and the server's "Tổng cộng". A figure of a partner, and its
  * name, open the sub-ledger of the account for that partner (UC 4.9). The sub-ledger by employee
  * is not drawn yet: those rows are plain text.
  */
-export const PartyBalancesTable = ({ balances }: { balances: IPartyBalances }) => {
+export const PartyBalancesTable = ({ balances, version }: IPartyBalancesTableProps) => {
   const { t } = useTranslation('ledger');
   const { account, range } = balances;
 
@@ -90,7 +96,7 @@ export const PartyBalancesTable = ({ balances }: { balances: IPartyBalances }) =
     const partner = getPartnerId(row);
     const days = column ? getTraceDays(range, column) : range;
     if (partner === null || days === null) return null;
-    return subLedgerPath({ account: account.id, partner, from: days.from, to: days.to });
+    return subLedgerPath({ account: account.id, partner, from: days.from, to: days.to, version });
   };
 
   return (

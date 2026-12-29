@@ -1,5 +1,7 @@
+import { EBooksVersion } from '@finny/shared';
 import { useTranslation } from 'react-i18next';
 
+import { MisaStandingHeaderCells } from '@/features/journal-book';
 import {
   cn,
   DataGrid,
@@ -11,7 +13,14 @@ import {
   GridRow,
 } from '@mindra-ui';
 
-import { LedgerLineRow, LedgerNoLinesRow, LedgerSummaryRows } from './account-ledger-rows';
+import {
+  hasForeignColumns,
+  LedgerBlankCells,
+  LedgerLineRow,
+  LedgerNoLinesRow,
+  LedgerStandingCells,
+  LedgerSummaryRows,
+} from './account-ledger-rows';
 import styles from './account-ledger.module.css';
 import balanceStyles from './balances.module.css';
 import { LedgerOpeningCell } from './ledger-opening-cell';
@@ -32,7 +41,9 @@ interface IAccountLedgerTableProps {
 /**
  * The seven columns of a ledger (Mẫu S03b-DN, design 4.9-02): the balance before the days, every
  * line with the balance after it, "Cộng phát sinh", then the balance at the end. A balance before
- * or after days that are not whole periods is named by its last day (design 4.7, D3).
+ * or after days that are not whole periods is named by its last day (design 4.7, D3). An account
+ * that tracks a foreign currency adds three, which no design draws (UC 4.7 bước 6), and the MISA
+ * version two at the end, as wide as those of the general journal (bước 14).
  */
 export const AccountLedgerTable = ({
   ledger,
@@ -42,14 +53,32 @@ export const AccountLedgerTable = ({
 }: IAccountLedgerTableProps) => {
   const { t } = useTranslation('ledger');
   const { range } = ledger;
+  const hasForeign = hasForeignColumns(ledger);
+  // Told by the filter, not by the lines: a ledger without any has the columns too.
+  const { version } = context;
+  const isMisa = version === EBooksVersion.Misa;
 
   return (
-    <DataGrid className={cn(balanceStyles.table, styles.table)}>
+    <DataGrid
+      className={cn(
+        balanceStyles.table,
+        styles.table,
+        hasForeign && styles.foreignTable,
+        isMisa && styles.misaTable,
+      )}
+    >
       <colgroup>
         <col className={styles.dateColumn} />
         <col className={styles.entryColumn} />
         <col />
         <col className={styles.contraColumn} />
+        {hasForeign ? (
+          <>
+            <col className={styles.currencyColumn} />
+            <col className={styles.amountColumn} />
+            <col className={styles.rateColumn} />
+          </>
+        ) : null}
         <col className={styles.amountColumn} />
         <col className={styles.amountColumn} />
         <col className={styles.balanceColumn} />
@@ -60,9 +89,17 @@ export const AccountLedgerTable = ({
           <GridHeaderCell>{t('ledger.column.entry')}</GridHeaderCell>
           <GridHeaderCell>{t('ledger.column.description')}</GridHeaderCell>
           <GridHeaderCell>{t('ledger.column.contraAccount')}</GridHeaderCell>
+          {hasForeign ? (
+            <>
+              <GridHeaderCell>{t('ledger.column.currency')}</GridHeaderCell>
+              <GridHeaderCell type="number">{t('ledger.column.foreignAmount')}</GridHeaderCell>
+              <GridHeaderCell type="number">{t('ledger.column.rate')}</GridHeaderCell>
+            </>
+          ) : null}
           <GridHeaderCell type="number">{t('ledger.column.debit')}</GridHeaderCell>
           <GridHeaderCell type="number">{t('ledger.column.credit')}</GridHeaderCell>
           <GridHeaderCell type="number">{t('ledger.column.balance')}</GridHeaderCell>
+          {isMisa ? <MisaStandingHeaderCells /> : null}
         </GridRow>
       </GridHead>
       <GridBody>
@@ -74,22 +111,24 @@ export const AccountLedgerTable = ({
               ? t('ledger.opening')
               : t('ledger.balanceUntil', { day: formatIsoAsVnDate(range.previousRange.to) })}
           </GridCell>
-          <GridCell />
+          <LedgerBlankCells ledger={ledger} />
           <GridCell />
           <GridCell />
           <LedgerOpeningCell context={context} ledger={ledger} />
+          <LedgerStandingCells version={version} />
         </GridRow>
-        {ledger.lines.length === 0 ? <LedgerNoLinesRow ledger={ledger} /> : null}
+        {ledger.lines.length === 0 ? <LedgerNoLinesRow ledger={ledger} version={version} /> : null}
         {ledger.lines.map((line) => (
           <LedgerLineRow
             key={line.id}
             context={context}
+            hasForeign={hasForeign}
             isHighlighted={line.id === highlightedLineId}
             line={line}
             partnerCode={partnerCode}
           />
         ))}
-        <LedgerSummaryRows ledger={ledger} />
+        <LedgerSummaryRows ledger={ledger} version={version} />
       </GridBody>
     </DataGrid>
   );

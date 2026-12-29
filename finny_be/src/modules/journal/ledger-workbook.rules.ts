@@ -1,4 +1,5 @@
 import {
+  EBooksVersion,
   EEntrySide,
   IAccountLedger,
   IBalanceFigures,
@@ -11,6 +12,11 @@ import {
 } from '@finny/shared';
 import { Cell, Row, Sheet } from 'write-excel-file/node';
 import { BUSINESS_TIME_ZONE } from '../../common/rules/calendar';
+import {
+  BOOKS_VERSION_WORDS,
+  composeStandingWords,
+  STANDING_HEADERS,
+} from './misa-standing-words.rules';
 import { dayCell, DONG_FORMAT, headerCell, numberCell, textCell } from './workbook-cells';
 
 /**
@@ -23,6 +29,8 @@ export type TLedgerSheet = Pick<Sheet<Buffer>, 'sheet' | 'columns' | 'data'>;
 /** The head of a file: company, days, filters, who exported it and when (UC 4.7 bước 13). */
 export interface ILedgerFileHead {
   companyName: string;
+  /** Which books the figures are of ("Xem số liệu theo version"). */
+  version: EBooksVersion;
   /** "Đối tác" and "DT00150 Công ty Sông Hồng": each filter that applied, by name. */
   filters: readonly { label: string; value: string }[];
   exportedBy: string;
@@ -54,6 +62,7 @@ const composeHead = (title: string, { from, to }: ILedgerRange, head: ILedgerFil
   [headerCell(title)],
   [headerCell('Công ty'), textCell(head.companyName)],
   [headerCell('Khoảng thời gian'), textCell(`${formatDay(from)} đến ${formatDay(to)}`)],
+  [headerCell('Version'), textCell(BOOKS_VERSION_WORDS[head.version])],
   ...head.filters.map(({ label, value }): Row => [headerCell(label), textCell(value)]),
   [headerCell('Người xuất'), textCell(head.exportedBy)],
   [headerCell('Thời điểm xuất'), textCell(momentFormat.format(head.exportedAt).replace(', ', ' '))],
@@ -83,8 +92,14 @@ const toForeignCells = ({ foreign }: ILedgerLine): Cell[] =>
     : [
         textCell(foreign.currencyCode),
         numberCell(Number(foreign.amount), FOREIGN_FORMAT),
-        numberCell(Number(foreign.exchangeRate), RATE_FORMAT),
+        foreign.exchangeRate === null
+          ? null
+          : numberCell(Number(foreign.exchangeRate), RATE_FORMAT),
       ];
+
+/** "Trạng thái" and "Nhãn" of the entry, in the MISA version alone. */
+const toStandingCells = ({ misa }: ILedgerLine): Cell[] =>
+  misa === null ? [] : composeStandingWords(misa).map(textCell);
 
 const LEDGER_HEADERS = [
   'Ngày hạch toán',
@@ -96,6 +111,7 @@ const FOREIGN_LINE_HEADERS = ['Loại tiền', 'Số tiền nguyên tệ', 'Tỷ
 const LEDGER_AMOUNT_HEADERS = ['Nợ', 'Có', 'Số dư'];
 const LEDGER_WIDTHS = [18, 34, 48, 20];
 const AMOUNT_WIDTH = 20;
+const STANDING_WIDTHS = [14, 48];
 
 const composeLedgerTitle = (
   { account, party, fundSource }: IAccountLedger,
@@ -120,6 +136,8 @@ export const composeLedgerSheet = (
   const { account, range, lines, openingBalance, closingBalance } = ledger;
   const showsForeign = account.tracksForeignCurrency;
   const noForeign: Cell[] = showsForeign ? [null, null, null] : [];
+  const showsStanding = head.version === EBooksVersion.Misa;
+  const noStanding: Cell[] = showsStanding ? [null, null] : [];
   const { startsPeriod, endsPeriod, previousRange, to } = range;
   const openingLabel =
     startsPeriod || previousRange === null
@@ -132,6 +150,7 @@ export const composeLedgerSheet = (
       ...LEDGER_WIDTHS,
       ...noForeign.map(() => AMOUNT_WIDTH),
       ...LEDGER_AMOUNT_HEADERS.map(() => AMOUNT_WIDTH),
+      ...(showsStanding ? STANDING_WIDTHS : []),
     ].map((width) => ({ width })),
     data: [
       ...composeHead(composeLedgerTitle(ledger, isNarrowed), range, head),
@@ -139,6 +158,7 @@ export const composeLedgerSheet = (
         ...LEDGER_HEADERS,
         ...(showsForeign ? FOREIGN_LINE_HEADERS : []),
         ...LEDGER_AMOUNT_HEADERS,
+        ...(showsStanding ? STANDING_HEADERS : []),
       ].map(headerCell),
       [
         null,
@@ -149,6 +169,7 @@ export const composeLedgerSheet = (
         null,
         null,
         balanceCell(openingBalance),
+        ...noStanding,
       ],
       ...lines.map((line): Row => [
         dayCell(line.postingDate),
@@ -163,6 +184,7 @@ export const composeLedgerSheet = (
         amountCell(line.debit),
         amountCell(line.credit),
         balanceCell(line.balance),
+        ...toStandingCells(line),
       ]),
       [
         null,
@@ -173,6 +195,7 @@ export const composeLedgerSheet = (
         boldNumberCell(ledger.totalDebit, DONG_FORMAT),
         boldNumberCell(ledger.totalCredit, DONG_FORMAT),
         null,
+        ...noStanding,
       ],
       [
         null,
@@ -183,6 +206,7 @@ export const composeLedgerSheet = (
         null,
         null,
         balanceCell(closingBalance),
+        ...noStanding,
       ],
     ],
   };

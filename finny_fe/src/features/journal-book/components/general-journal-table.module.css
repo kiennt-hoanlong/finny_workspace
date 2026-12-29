@@ -28,7 +28,19 @@
 }
 
 /* The tint of Figma 738:45410, kept under the pointer: the hover colour of the grid is lighter. */
-.grid .late > td,
-.grid .late:hover > td {
+.grid .tinted > td,
+.grid .tinted:hover > td {
   background: var(--mindra-selection);
+}
+
+/* Two columns more than the original: wider than the page of a 1440px screen, so the table scrolls
+   inside the card up to the width the design draws it at (Figma 1680:304636). */
+.grid.misaGrid {
+  min-width: 91rem;
+}
+
+@media (width < 109rem) {
+  .misaScroll {
+    overflow-x: auto;
+  }
 }

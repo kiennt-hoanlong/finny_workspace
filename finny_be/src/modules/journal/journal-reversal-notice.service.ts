@@ -13,7 +13,7 @@ export interface IPostedReversal {
   originalNumber: string;
   reversalNumber: string;
   postingDate: Date;
-  authorId: string;
+  /** Who made it as well: a reversal is made and posted at once (route 3.4). */
   posterId: string;
   at: Date;
 }
@@ -32,7 +32,7 @@ export class JournalReversalNoticeService {
   ) {}
 
   async record(tx: Prisma.TransactionClient, reversal: IPostedReversal): Promise<string[]> {
-    const { companyId, authorId, posterId } = reversal;
+    const { companyId, posterId } = reversal;
     const poster = await this.names.findActorTitle(tx, posterId, companyId, EPermissionAction.Post);
     return this.notifications.recordForAll(
       tx,
@@ -46,12 +46,7 @@ export class JournalReversalNoticeService {
           originalNumber: reversal.originalNumber,
           reversalNumber: reversal.reversalNumber,
           month: fromDateColumn(reversal.postingDate).slice(0, 7),
-          author: await this.names.findActorTitle(
-            tx,
-            authorId,
-            companyId,
-            EPermissionAction.Create,
-          ),
+          author: poster,
           poster,
         },
       },

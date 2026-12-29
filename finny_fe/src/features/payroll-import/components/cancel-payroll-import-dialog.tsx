@@ -1,9 +1,9 @@
 import { useId } from 'react';
 
-import { JOURNAL_REASON_MAX_LENGTH } from '@finny/shared';
+import { PAYROLL_IMPORT_CANCEL_REASON_MAX_LENGTH } from '@finny/shared';
 import { useTranslation } from 'react-i18next';
 
-import { Field, FieldError, FieldLabel, Input } from '@mindra-ui';
+import { Field, FieldError, FieldLabel, formatVnNumber, LimitedInput } from '@mindra-ui';
 
 import { formatSalaryMonth } from '../format';
 import { useCancelPayrollImportForm } from '../use-cancel-payroll-import-form';
@@ -32,7 +32,12 @@ export const CancelPayrollImportDialog = ({
   const reasonId = useId();
   const form = useCancelPayrollImportForm(payrollImport, onCancelled);
   const month = formatSalaryMonth(payrollImport.salaryMonth);
-  const errorId = form.reasonText ? `${reasonId}-error` : undefined;
+  const errorId = form.reasonError ? `${reasonId}-error` : undefined;
+  // Called "Lý do" in the sentences whatever its label (FIN-01 mục 6 dòng 8).
+  const reasonLimit = {
+    field: t('action.cancel.reason.name'),
+    max: formatVnNumber(PAYROLL_IMPORT_CANCEL_REASON_MAX_LENGTH, 0),
+  };
 
   return (
     <PayrollConfirmDialog
@@ -54,17 +59,20 @@ export const CancelPayrollImportDialog = ({
         <FieldLabel className={styles.required} htmlFor={reasonId}>
           {t('action.cancel.reason.label')}
         </FieldLabel>
-        <Input
+        <LimitedInput
           aria-required
           aria-describedby={errorId}
-          aria-invalid={Boolean(form.reasonText)}
+          aria-invalid={Boolean(form.reasonError)}
           autoComplete="off"
+          cutNote={t('common:input.cut', reasonLimit)}
           disabled={form.isPending}
           id={reasonId}
-          maxLength={JOURNAL_REASON_MAX_LENGTH}
+          maxLength={PAYROLL_IMPORT_CANCEL_REASON_MAX_LENGTH}
           {...form.reasonInput}
         />
-        <FieldError id={errorId}>{form.reasonText}</FieldError>
+        <FieldError id={errorId}>
+          {form.reasonError ? t(form.reasonError, reasonLimit) : null}
+        </FieldError>
       </Field>
     </PayrollConfirmDialog>
   );

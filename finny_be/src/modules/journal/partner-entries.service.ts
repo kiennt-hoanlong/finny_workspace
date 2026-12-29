@@ -44,16 +44,20 @@ export interface IMovePartnerDrafts {
   actorId: string;
 }
 
-/** The lines of a partner, with those of the partners merged into it: they are its own now. */
-const linesOf = (partnerIds: readonly string[]): Prisma.JournalEntryWhereInput => ({
-  lines: {
+/**
+ * The lines of a partner, with those of the partners merged into it: they are its own now. In the
+ * books or in their MISA version.
+ */
+const linesOf = (partnerIds: readonly string[]): Prisma.JournalEntryWhereInput => {
+  const lines = {
     some: {
       partner: {
         OR: [{ id: { in: [...partnerIds] } }, { mergedIntoId: { in: [...partnerIds] } }],
       },
     },
-  },
-});
+  };
+  return { OR: [{ lines }, { misaVersion: { lines } }] };
+};
 
 /**
  * What FIN-13 tells FIN-03 of the entries that name a partner, and the one change FIN-03 asks of

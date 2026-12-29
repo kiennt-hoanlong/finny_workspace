@@ -9,10 +9,11 @@ import { cn, Field, FieldLabel } from '@mindra-ui';
 import { PARTNER_CODE_MODES } from '../search-params';
 import styles from './account-ledger.module.css';
 import { FilterSelect } from './balance-filter-fields';
+import { BooksVersionField } from './books-version-field';
 import { CashSourceFilter } from './cash-source-filter';
 import { LedgerDayFields } from './ledger-day-fields';
 
-import type { ICodedRef, ILedgerDayRange } from '@finny/shared';
+import type { EBooksVersion, ICodedRef, ILedgerDayRange } from '@finny/shared';
 
 import type { TAccountLedgerKind } from '../ledger-trace';
 import type { TPartnerCodeMode, TPartnerScope } from '../search-params';
@@ -20,6 +21,7 @@ import type { TPartnerCodeMode, TPartnerScope } from '../search-params';
 /** A change of the filters. Every change forgets the row a trace brought out. */
 export interface IAccountLedgerPatch {
   q?: string | null;
+  version?: EBooksVersion;
   account?: string | null;
   partner?: string | null;
   partnerCode?: TPartnerCodeMode;
@@ -33,6 +35,7 @@ export interface IAccountLedgerPatch {
 interface IAccountLedgerFiltersProps {
   kind: TAccountLedgerKind;
   q: string;
+  version: EBooksVersion;
   accountId: string | null;
   partnerId: string | null;
   /** The partner of the ledger on screen, so the field shows it without asking again. */
@@ -49,13 +52,14 @@ interface IAccountLedgerFiltersProps {
 
 /**
  * The filter row of a ledger (design 4.7 "Sổ cái không phát sinh", 4.9-03): the search, then the
- * labelled fields. "Sổ chi tiết" adds the partner, with "Theo mã gốc" in its list (UC 4.7, 4d), and
- * which of its codes the rows show, then the cash source. A cash source has one account: another
- * account forgets it.
+ * labelled fields, the version of the books first. "Sổ chi tiết" adds the partner, with "Theo mã
+ * gốc" in its list (UC 4.7, 4d), and which of its codes the rows show, then the cash source. A cash
+ * source has one account: another account forgets it.
  */
 export const AccountLedgerFilters = ({
   kind,
   q,
+  version,
   accountId,
   partnerId,
   partner,
@@ -79,6 +83,11 @@ export const AccountLedgerFilters = ({
         label={t('filter.search')}
         onSearch={(text) => change({ q: text || null })}
         value={q}
+      />
+      <BooksVersionField
+        className={styles.version}
+        onVersionChange={(chosen) => change({ version: chosen })}
+        version={version}
       />
       <Field className={styles.account}>
         <FieldLabel htmlFor={accountFieldId}>{t('filter.account')}</FieldLabel>

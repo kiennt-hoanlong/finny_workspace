@@ -7,11 +7,12 @@ import {
   FOREIGN_BANK_CODE,
   IJournalEntryLineInput,
 } from '@finny/shared';
-import { CompanyRole, Prisma } from '@prisma/client';
+import { Account, CompanyRole, Prisma } from '@prisma/client';
 import { allow, PASSWORD, waitFor } from './support/actors';
 import { IReply } from './support/api';
 import { ITestApp, startApp } from './support/app';
 import { resetDatabase } from './support/database';
+import { openDollarBank } from './support/dollar-bank';
 import {
   addJournalCatalogues,
   dropJournalCatalogues,
@@ -41,7 +42,7 @@ describe('Cash sources and the books (e2e)', () => {
   let ceo: IClerk;
   /** The dollar source TCB-USD on 1122. */
   let dollarsId: string;
-  let dollarBankId: string;
+  let dollarBank: Account;
 
   const call = (path: string, by: IClerk, options: object = {}): Promise<IReply> =>
     app.api.post(path, { token: by.token, companyId: by.companyId, ...options });
@@ -75,20 +76,14 @@ describe('Cash sources and the books (e2e)', () => {
   ];
   /** Dollars in or out, worth `dong` in all. */
   const moveDollars = async (side: 'debit' | 'credit', dollars: number, dong: number) => {
-    const account = await app.prisma.account.findUniqueOrThrow({ where: { id: dollarBankId } });
-    const rate = String(dong / dollars);
-    const rated = {
-      foreignAmount: String(dollars),
-      lineExchangeRate: rate,
-      rateType: EExchangeRateType.Actual,
-    };
+    const inDollars = { foreignAmount: String(dollars), rateType: EExchangeRateType.Actual };
     const other = side === 'debit' ? 'credit' : 'debit';
     await post(
       [
-        lineOf(account, { [side]: dong }, { fundSourceId: dollarsId, ...rated }),
-        lineOf(books.accounts.payable, { [other]: dong }, { ...party(), ...rated }),
+        lineOf(dollarBank, { [side]: dong }, { fundSourceId: dollarsId, ...inDollars }),
+        lineOf(books.accounts.payable, { [other]: dong }, { ...party(), ...inDollars }),
       ],
-      { currencyCode: 'USD', exchangeRate: rate },
+      { currencyCode: 'USD' },
     );
   };
 
@@ -131,34 +126,15 @@ describe('Cash sources and the books (e2e)', () => {
       where: { id: books.company.id },
       data: { allowDualRoles: true },
     });
-    await app.prisma.currency.create({ data: { code: 'USD', name: 'Đô la Mỹ', decimals: 2 } });
-    const account = await app.prisma.account.create({
-      data: {
-        code: '1122',
-        name: 'Tiền gửi ngoại tệ',
-        level: 1,
-        type: 'ASSET',
-        balanceNature: 'DEBIT',
-        requiresCashSource: true,
-        tracksForeignCurrency: true,
-      },
-    });
-    dollarBankId = account.id;
-    const source = await app.prisma.cashSource.create({
-      data: {
+    ({ account: dollarBank, fundSourceId: dollarsId } = await openDollarBank(
+      app,
+      {
         companyId: books.company.id,
-        code: 'TCB-USD',
-        name: 'Techcombank USD',
-        kind: 'BANK',
         bankId: catalogues.bankId,
-        accountNumber: '0011007654321',
-        currencyCode: 'USD',
-        accountId: account.id,
         custodianUserId: clerk.userId,
-        status: 'ACTIVE',
       },
-    });
-    dollarsId = source.id;
+      { code: 'TCB-USD', name: 'Techcombank USD' },
+    ));
   });
 
   afterEach(() =>

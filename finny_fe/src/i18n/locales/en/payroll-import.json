@@ -196,7 +196,7 @@
       "reason": {
         "label": "Reason",
         "required": "No reason entered. Enter the reason for cancelling",
-        "tooLong": "The reason is longer than {{max}} characters. Make it shorter"
+        "name": "Reason"
       }
     },
     "delete": {

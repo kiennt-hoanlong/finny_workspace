@@ -291,6 +291,8 @@ const LEADS_AWAY_APART = [
   // `fin02-leave.test.tsx`: US-08 H51 and E65.
   'account/components/account-form-dialog.tsx',
   'voucher-type/components/voucher-type-detail.tsx',
+  // `fin13-leave.test.tsx`: "Lưu" of a posted entry.
+  'journal-amend/components/amend/use-amend-entry-form.ts',
 ];
 
 const findOpenersOfPages = (files: ISourceFile[]): string[] =>

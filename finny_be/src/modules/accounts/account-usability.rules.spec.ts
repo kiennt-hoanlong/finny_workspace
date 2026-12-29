@@ -1,5 +1,9 @@
 import { EAccountPostingBlock, ECatalogStatus } from '@finny/shared';
-import { composeAccountUse, IUsabilityAccount } from './account-usability.rules';
+import {
+  composeAccountUse,
+  findSubstituteCode,
+  IUsabilityAccount,
+} from './account-usability.rules';
 
 const HL = { id: 'hl', name: 'Hoàn Long' };
 const MD = { id: 'md', name: 'Mindra' };
@@ -89,6 +93,12 @@ describe('whether an account may be used at a company (QT-04, QT-07, QT-30 f)', 
     it('R06, R08, R10 is none when nothing below can be chosen', () => {
       expect(useOf('64171')?.substituteCode).toBeNull();
       expect(useOf('6417')?.substituteCode).toBeNull();
+    });
+
+    it('is an own account where the caller takes one: a line of an entry does', () => {
+      expect(findSubstituteCode(CHART, '6417', () => true)).toBe('64171');
+      expect(findSubstituteCode(CHART, '112', ({ code }) => code !== '1121')).toBe('1122');
+      expect(findSubstituteCode(CHART, '1121', () => true)).toBeNull();
     });
   });
 });

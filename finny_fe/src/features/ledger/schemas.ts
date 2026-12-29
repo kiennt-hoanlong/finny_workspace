@@ -1,6 +1,7 @@
 import { EEntrySide, ELedgerPartyKind } from '@finny/shared';
 import { z } from 'zod';
 
+import { misaStandingSchema } from '@/features/journal-book';
 import { codedRefSchema } from '@/lib';
 
 import type {
@@ -18,8 +19,11 @@ import type {
 
 /** `YYYY-MM-DD`. */
 const calendarDaySchema = z.iso.date();
-/** Dong: a whole number, never negative. The side of an amount is told apart from its size. */
-const dongSchema = z.number().int().nonnegative();
+/**
+ * Dong: a whole number, never negative. The side of an amount is told apart from its size. Zod's
+ * `.int()` stops at 2^53, which ten amounts of 15 digits add up past.
+ */
+const dongSchema = z.number().nonnegative().refine(Number.isInteger);
 /** An amount in a foreign currency, or a rate: a decimal string, so that no digit is lost. */
 const decimalSchema = z.string().regex(/^\d+(\.\d+)?$/);
 
@@ -65,9 +69,14 @@ const ledgerLineSchema = z.object({
   partner: codedRefSchema.extend({ postedCode: z.string() }).nullable(),
   employee: codedRefSchema.nullable(),
   foreign: z
-    .object({ currencyCode: z.string(), amount: decimalSchema, exchangeRate: decimalSchema })
+    .object({
+      currencyCode: z.string(),
+      amount: decimalSchema,
+      exchangeRate: decimalSchema.nullable(),
+    })
     .nullable(),
   payrollMasked: z.boolean(),
+  misa: misaStandingSchema.nullable().default(null),
 }) satisfies z.ZodType<ILedgerLine>;
 
 /** 5.1 `GET /ledger/accounts/:accountId`. */

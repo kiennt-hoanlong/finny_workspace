@@ -50,6 +50,31 @@
       "clearFilters": "Clear filters"
     }
   },
+  "version": {
+    "label": "Version",
+    "value": {
+      "ORIGINAL": "Original version",
+      "MISA": "MISA version"
+    }
+  },
+  "standing": {
+    "state": "Status",
+    "label": "Labels",
+    "none": "—",
+    "all": "All",
+    "moreFilters": "More filters",
+    "moreFiltersOn": "More filters ({{total}})",
+    "stateValue": {
+      "OPEN": "Not closed",
+      "CLOSED": "Closed"
+    },
+    "labelValue": {
+      "EDITED": "Edited, differs from the original",
+      "LEFT_OPEN": "Left open",
+      "ORIGINAL_CHANGED": "Original changed, check again",
+      "NEEDS_REEXPORT": "Export again"
+    }
+  },
   "status": {
     "DRAFT": "Draft",
     "POSTED": "Posted",
@@ -102,8 +127,10 @@
       "cancelledBy": "Cancelled by {{name}} at {{at}}.",
       "numbersKept": "Numbers {{entryNumber}} and {{documentNumber}} are not given to another entry.",
       "numberKept": "Number {{number}} is not given to another entry.",
-      "reversedTitle": "{{number}} was reversed by {{reversal}}",
-      "redo": "Redo the right entry: copies the document type, description, currency and lines; posting and document dates are today; a new expected document number; files are not copied."
+      "reversedTitle": "This entry was reversed by {{reversal}}",
+      "openReversal": "Open the reversal",
+      "redo": "Redo the right entry: copies the document type, description, currency and lines; posting and document dates are today; a new expected document number; files are not copied.",
+      "reversalOf": "Reversal of {{original}}. Reason: Reversal required by regulation"
     },
     "info": {
       "title": "General information",
@@ -113,6 +140,7 @@
       "documentNumber": "Document number",
       "expectedNumber": "{{number}} (expected)",
       "kind": "Entry type",
+      "currency": "Currency",
       "createdBy": "Created by",
       "updatedBy": "Last edited by",
       "postedBy": "Posted by",
@@ -202,12 +230,15 @@
   "misa": {
     "open": "Export to MISA",
     "title": "Export to MISA",
-    "description": "Export the posted entries of a period to an Excel file to import into MISA.",
+    "description": "Export the closed entries of a period to an Excel file to import into MISA.",
     "period": "Period",
-    "periodRequired": "Choose a period",
-    "onlyNew": "Only entries not in any export yet",
-    "partnerReminder": "Export the new partners of the period (FIN-03) and import them into MISA before importing this file",
-    "noEntries": "Period {{period}} has no posted entry to export. Choose another period",
+    "periodPlaceholder": "Choose a period",
+    "periodRequired": "No period chosen. Choose a period",
+    "onlyNew": "Only entries never exported to MISA",
+    "onlyNewNote": "Cleared, the whole period is exported, with the entries exported before",
+    "partnerReminder": "This period has new partners MISA does not have yet. Export the partner directory and import it into MISA first, then import this file",
+    "noEntries": "Period {{period}} has no closed entry to export. Close the MISA version of this period or choose another one",
+    "nothingNew": "Period {{period}} has no closed entry left to export. Clear the checkbox to export the whole period again, or close more entries",
     "cancel": "Cancel",
     "submit": "Export",
     "submitting": "Exporting",
@@ -215,14 +246,29 @@
     "blockedTitle": "Cannot export to MISA yet",
     "mappingUnconfirmed": "Account {{account}} has no confirmed MISA account. Confirm it in the table of old MISA accounts, then export again.",
     "ruleMissing": "Account {{account}} has no default rule in force on {{date}}. Add a rule, then export again",
-    "nothingNewTitle": "Nothing to export",
-    "nothingNew": "Period {{period}} has no entry left to export. Every entry of the period was exported to MISA before. Clear the checkbox to export the whole period again.",
     "catchUpTitle": "Catch-up period",
-    "catchUp": "Period {{period}} is a catch-up period, already in MISA. Exporting it again may enter the amounts twice in MISA. Export anyway?",
+    "catchUp": "Period {{period}} is a catch-up period, already in MISA. Exporting it again may double the figures",
     "catchUpCancel": "No",
     "catchUpConfirm": "Export anyway",
-    "done": "Exported to MISA. Period {{period}}, entries: {{total}}, file {{file}}",
+    "failed": "Nothing was exported to MISA and nothing has changed. Try again",
+    "done": "Exported to MISA",
+    "doneDetail": "Period {{period}}, entry lines: {{total}}, file {{file}}",
     "downloadFailed": "Period {{period}} was exported but its file did not arrive. Press Download again.",
     "retryDownload": "Download again"
+  },
+  "misaExports": {
+    "title": "Exports to MISA",
+    "total": "Exports: {{total}}",
+    "column": {
+      "exportNo": "No.",
+      "period": "Period",
+      "exportedBy": "Exported by",
+      "exportedAt": "Exported at",
+      "entryCount": "Entries",
+      "lineCount": "Lines",
+      "file": "File"
+    },
+    "download": "Download {{file}}",
+    "downloaded": "Downloaded the file of the export of {{date}} again"
   }
 }

@@ -46,6 +46,7 @@ import type {
   IJournalNotice,
   IJournalPostResult,
   INextDocumentNumber,
+  IPartnerTerms,
   IPostedJournalEntry,
   IPostingSuggestions,
   ISavedJournalEntry,
@@ -222,13 +223,15 @@ export const journalEntryCopySchema = journalEntrySchema
     copiedFromEntryId: z.string(),
     copyKind: z.enum(EJournalEntryCopyKind),
     lines: z.array(
-      journalEntryLineSchema.omit({
-        id: true,
-        suggestedBookRate: true,
-        contraAccountText: true,
-        roundingAdjusted: true,
-        payrollMasked: true,
-      }),
+      journalEntryLineSchema
+        .omit({
+          id: true,
+          suggestedBookRate: true,
+          contraAccountText: true,
+          roundingAdjusted: true,
+          payrollMasked: true,
+        })
+        .extend({ account: codedRefSchema.nullable() }),
     ),
     clearedFields: z.array(z.object({ lineNo: z.number().nullable(), field: z.string() })),
   }) satisfies z.ZodType<IJournalEntryCopy>;
@@ -262,6 +265,16 @@ export const postingSuggestionsSchema = z.object({
   ),
   lastExpenseItem: codedRefSchema.nullable(),
 }) satisfies z.ZodType<IPostingSuggestions>;
+
+export const partnerTermsSchema = z.array(
+  z.object({
+    partnerId: z.string(),
+    receivableCreditDays: z.number().nullable(),
+    payableCreditDays: z.number().nullable(),
+    // A server from before TASK-1300 does not tell: the author picks the account.
+    defaultAccountId: z.string().nullable().default(null),
+  }),
+) satisfies z.ZodType<IPartnerTerms[]>;
 
 export const bookRateSchema = z.object({
   rate: z.string().nullable(),

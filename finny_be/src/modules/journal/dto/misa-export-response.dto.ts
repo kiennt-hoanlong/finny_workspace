@@ -5,11 +5,17 @@ import {
   IMisaExportBlocker,
   IMisaExportCheck,
   IMisaExportNotice,
+  IMisaNewPartners,
 } from '@finny/shared';
 import { ApiProperty } from '@nestjs/swagger';
 import { UserRefResponseDto } from '../../partners/dto/user-ref-response.dto';
 
-/** The DTOs below only document routes 4.9 to 4.11 for Swagger. */
+/** The DTOs below only document the routes of the exports for Swagger. */
+
+export class MisaNewPartnersResponseDto implements IMisaNewPartners {
+  @ApiProperty({ description: 'An entry of the period names a partner added since it began' })
+  hasNewPartners!: boolean;
+}
 
 export class MisaExportBlockerDto implements IMisaExportBlocker {
   @ApiProperty({ enum: Object.values(EMisaExportBlockerCode) })
@@ -36,7 +42,7 @@ export class MisaExportCheckResponseDto implements IMisaExportCheck {
   @ApiProperty()
   entryCount!: number;
 
-  @ApiProperty({ description: 'Rows of the first two sheets' })
+  @ApiProperty({ description: 'Lines of those entries, not rows of the file' })
   lineCount!: number;
 
   @ApiProperty({ type: [MisaExportBlockerDto] })
@@ -62,13 +68,15 @@ export class MisaExportResponseDto implements IMisaExport {
   @ApiProperty()
   entryCount!: number;
 
-  @ApiProperty({ description: 'Rows of the first two sheets' })
+  @ApiProperty({
+    description: 'Lines of those entries. The oldest exports hold the number of rows of their file',
+  })
   lineCount!: number;
 
-  @ApiProperty({ description: 'Entries to type into MISA by hand' })
+  @ApiProperty({ description: 'Entries to type into MISA by hand, in the exports that had any' })
   manualEntryCount!: number;
 
-  @ApiProperty({ example: 'HL-so-nhat-ky-chung-01-2027-20270128-153000.xlsx' })
+  @ApiProperty({ example: 'MDR-01-2027-20270205-1005.xlsx' })
   fileName!: string;
 
   @ApiProperty({ type: UserRefResponseDto })

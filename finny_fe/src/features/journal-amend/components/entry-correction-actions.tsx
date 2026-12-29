@@ -7,6 +7,8 @@ import { Button, buttonVariants } from '@mindra-ui';
 
 import { CancelEntryDialog } from './cancel-entry-dialog';
 import { CorrectionBlockedDialog } from './correction-blocked-dialog';
+import styles from './correction.module.css';
+import { ReverseEntryDialog } from './reversal/reverse-entry-dialog';
 import { useCorrectionGate } from './use-correction-gate';
 
 import type { IJournalEntryDetail } from '@finny/shared';
@@ -33,8 +35,8 @@ const CORRECTIONS = [
  */
 export const EntryCorrectionActions = ({ entry }: { entry: IJournalEntryDetail }) => {
   const { t } = useTranslation('journalAmend');
-  const gate = useCorrectionGate(entry.id);
-  const entryNumber = entry.entryNumber ?? '';
+  const gate = useCorrectionGate(entry);
+  const { opened } = gate;
   const shown = CORRECTIONS.filter(({ action }) => entry.allowedActions.includes(action));
 
   return (
@@ -43,7 +45,8 @@ export const EntryCorrectionActions = ({ entry }: { entry: IJournalEntryDetail }
         <Button
           key={correction}
           aria-busy={gate.pressed === correction}
-          disabled={gate.pressed !== null}
+          aria-disabled={gate.pressed !== null || undefined}
+          className={styles.correction}
           onClick={() => gate.press(correction)}
           variant={variant}
         >
@@ -58,16 +61,19 @@ export const EntryCorrectionActions = ({ entry }: { entry: IJournalEntryDetail }
           {t('actions.redo')}
         </Link>
       ) : null}
-      {gate.isCancelOpen ? (
-        <CancelEntryDialog
-          entry={entry}
-          onBlocked={(blockers) => gate.refuse('cancel', blockers)}
-          onClose={gate.closeCancel}
+      {opened?.correction === 'cancel' ? (
+        <CancelEntryDialog entry={opened.entry} onClose={gate.close} />
+      ) : null}
+      {opened?.correction === 'reverse' ? (
+        <ReverseEntryDialog
+          entry={opened.entry}
+          onClose={gate.close}
+          postingDateRange={opened.postingDateRange}
         />
       ) : null}
       {gate.refusal ? (
         <CorrectionBlockedDialog
-          entryNumber={entryNumber}
+          entryNumber={entry.entryNumber ?? ''}
           onClose={gate.closeRefusal}
           refusal={gate.refusal}
         />

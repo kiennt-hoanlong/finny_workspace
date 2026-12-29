@@ -39,13 +39,13 @@
     "network": "Không kết nối được tới máy chủ. Kiểm tra mạng rồi thử lại.",
     "rateLimited": "Bạn thao tác quá nhanh. Vui lòng thử lại sau ít phút.",
     "forbidden": "Bạn không có quyền làm việc này. Hãy liên hệ quản trị viên",
-    "companyInactive": "Công ty đang làm việc đã ngừng hoạt động. Bạn chỉ xem được, không ghi được.",
+    "companyInactive": "Pháp nhân đang làm việc đã ngừng hoạt động. Bạn chỉ xem được, không ghi được.",
     "unavailable": "Hệ thống đang tạm gián đoạn. Vui lòng thử lại sau.",
     "unexpected": "Đã có lỗi xảy ra. Vui lòng thử lại.",
     "workingCompanyMoved": "Pháp nhân đang làm việc đã đổi sang {{movedCompany}} ở tab khác. Hãy chọn lại {{tabCompany}} trên thanh trên cùng rồi bấm Lưu lại",
     "workingCompanyChanged": "Pháp nhân đang làm việc đã đổi ở tab khác. Hãy tải lại trang",
     "auditLogWriteFailed": "Không ghi được nhật ký nên thao tác chưa được thực hiện. Hãy thử lại",
-    "ledgerBusy": "Sổ của công ty đang được ghi bởi thao tác khác nên chưa lưu gì. Hãy thử lại sau ít phút",
+    "ledgerBusy": "Sổ của pháp nhân đang được ghi bởi thao tác khác nên chưa lưu gì. Hãy thử lại sau ít phút",
     "changedSinceRead": "Dữ liệu đã được người khác thay đổi. Hãy tải lại trang",
     "unexpectedWithCode": "Hệ thống gặp lỗi, mã tra cứu {{code}}. Hãy thử lại hoặc gửi mã này cho quản trị viên",
     "notSaved": "Không kết nối được tới Finny. Dữ liệu chưa được lưu. Hãy kiểm tra mạng rồi bấm Lưu lại",
@@ -251,7 +251,8 @@
     }
   },
   "input": {
-    "cut": "{{field}} tối đa {{max}} ký tự, phần thừa đã bị cắt. Hãy kiểm tra lại"
+    "cut": "{{field}} tối đa {{max}} ký tự, phần thừa đã bị cắt. Hãy kiểm tra lại",
+    "tooLong": "{{field}} tối đa {{max}} ký tự. Hãy rút gọn"
   },
   "money": {
     "vnd": "{{amount}} đ"

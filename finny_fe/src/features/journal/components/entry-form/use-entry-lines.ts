@@ -1,12 +1,14 @@
 import { JOURNAL_LINES_MIN } from '@finny/shared';
-import { useFieldArray, useWatch } from 'react-hook-form';
+import { useFieldArray } from 'react-hook-form';
 
 import { EMPTY_ENTRY_LINE } from '../../form-schemas';
+import { getDueDateBasis, noteTypedDueDate } from './due-date';
 import { compactEntryLines } from './entry-input';
-import { isForeignLine, toForeignState } from './foreign-line';
-import { getDueDateOfPartner, getLineUsage, keepUsedBoxes } from './line-usage';
+import { isTypeKeptOnAccount, patchLine } from './foreign-line';
+import { dropStrayProject, getLineUsage, keepUsedBoxes } from './line-usage';
+import { settleStoppedRefs } from './stopped-refs';
 
-import type { IAccountView, IPartnerListItem } from '@finny/shared';
+import type { IAccountView, ICodedRef } from '@finny/shared';
 import type { UseFormReturn } from 'react-hook-form';
 
 import type { TEntryFormValues, TEntryLineFormValues } from '../../form-schemas';
@@ -15,23 +17,23 @@ export type TEntryFormApi = UseFormReturn<TEntryFormValues>;
 
 /**
  * The rows of "Các dòng Nợ Có" and what is done to them. One per form: react-hook-form keeps one
- * list of rows for a name.
+ * list of rows for a name. `values`: the rows as shown, with the due dates filled in.
  */
-export const useEntryLines = (form: TEntryFormApi) => {
+export const useEntryLines = (form: TEntryFormApi, values: TEntryLineFormValues[]) => {
   const { control, getValues, setValue } = form;
   // After a first save the rows are checked again as they change, so a fixed row loses its mark.
   const { isSubmitted } = form.formState;
   // `rowKey`, not the default `id`: a saved line has an `id` of its own.
   const rows = useFieldArray({ control, name: 'lines', keyName: 'rowKey' });
-  const values = useWatch({ control, name: 'lines' });
 
   const change = (index: number, patch: Partial<TEntryLineFormValues>): void => {
-    const line = getValues(`lines.${index}`);
-    setValue(
-      `lines.${index}`,
-      { ...line, ...patch },
-      { shouldDirty: true, shouldValidate: isSubmitted },
-    );
+    const before = getValues(`lines.${index}`);
+    const line = settleStoppedRefs(before, dropStrayProject({ ...before, ...patch }));
+    const basis = getDueDateBasis(line, line.account, getValues('documentDate'));
+    setValue(`lines.${index}`, noteTypedDueDate(line, patch, basis), {
+      shouldDirty: true,
+      shouldValidate: isSubmitted,
+    });
   };
 
   return {
@@ -42,23 +44,18 @@ export const useEntryLines = (form: TEntryFormApi) => {
     /** UC 4.2 bước 5: the boxes the new account does not use are emptied. */
     changeAccount: (index: number, account: IAccountView): void => {
       const { id, code, name } = account;
-      const line = { ...getValues(`lines.${index}`), account: { id, code, name } };
-      // QT-15 b: an account that tracks the foreign currency of the entry takes a foreign amount.
-      const isForeign = isForeignLine(account, getValues('currencyCode'));
-      const kept = keepUsedBoxes(line, getLineUsage(account));
-      change(index, toForeignState(kept, isForeign, getValues('exchangeRate')));
-    },
-    /** Bảng 4.2b row 16: the partner brings the due date of a row that has none yet. */
-    changePartner: (index: number, partner: IPartnerListItem | null): void => {
       const line = getValues(`lines.${index}`);
-      const ownDueDate = partner
-        ? getDueDateOfPartner(line.account?.code ?? '', getValues('documentDate'), partner)
-        : null;
+      const kept = keepUsedBoxes(line, getLineUsage(account));
+      const isRateTypeChosen =
+        line.account?.id === id ? line.isRateTypeChosen : isTypeKeptOnAccount(line);
+      const patch = { ...kept, account: { id, code, name }, isRateTypeChosen };
+      const currency = { account, currencyCode: getValues('currencyCode') };
+      change(index, patchLine(getValues('lines'), index, patch, currency));
+    },
+    changePartner: (index: number, partner: ICodedRef | null): void =>
       change(index, {
         partner: partner ? { id: partner.id, code: partner.code, name: partner.name } : null,
-        dueDate: line.dueDate ?? ownDueDate,
-      });
-    },
+      }),
     add: (): void => {
       rows.append({ ...EMPTY_ENTRY_LINE });
     },

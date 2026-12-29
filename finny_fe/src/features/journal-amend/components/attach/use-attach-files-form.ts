@@ -1,6 +1,6 @@
 import { useState } from 'react';
 
-import { EApiErrorCode, EJournalAttachmentPurpose, JOURNAL_REASON_MAX_LENGTH } from '@finny/shared';
+import { EApiErrorCode, EJournalAttachmentPurpose } from '@finny/shared';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
@@ -66,14 +66,9 @@ export const useAttachFilesForm = (
     return sayError(error);
   };
 
-  const getReasonText = (): string | undefined => {
-    const message = form.formState.errors.reason?.message;
-    if (message) return t(message, { max: JOURNAL_REASON_MAX_LENGTH });
-    if (hasErrorCode(mutation.error, EApiErrorCode.AttachmentReasonRequired)) {
-      return t('attach.reasonRequired');
-    }
-    return undefined;
-  };
+  const refusedReason = hasErrorCode(mutation.error, EApiErrorCode.AttachmentReasonRequired)
+    ? 'journalAmend:attach.reasonRequired'
+    : undefined;
 
   /** "Đính kèm" says a missing file with a missing reason, not after it. */
   const submit = (event: SyntheticEvent<HTMLFormElement>): void => {
@@ -84,7 +79,7 @@ export const useAttachFilesForm = (
   return {
     uploads,
     reasonInput: form.register('reason'),
-    reasonText: getReasonText(),
+    reasonError: form.formState.errors.reason?.message ?? refusedReason,
     filesText: isTried && uploads.files.length === 0 ? t('attach.filesRequired') : undefined,
     submit,
     isPending: mutation.isPending,

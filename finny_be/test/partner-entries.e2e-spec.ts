@@ -4,6 +4,8 @@ import {
   EAuditAction,
   EAuditObjectType,
   EJournalEntryStatus,
+  EJournalIssueCode,
+  EJournalIssueSeverity,
   EPartnerStatus,
   EPermissionAction,
   IJournalEntry,
@@ -30,7 +32,7 @@ import {
   registerClerk,
   storeEvidence,
 } from './support/journal-books';
-import { savedJournalEntrySchema } from './support/journal-schemas';
+import { issuesRefusalSchema, savedJournalEntrySchema } from './support/journal-schemas';
 import { allowPartnerDirectory } from './support/partners';
 import { addHolder, readNotices } from './support/reconciliation';
 import {
@@ -204,7 +206,7 @@ describe('Partners and the entries that name them (e2e)', () => {
       expect((await removePartner(minhAn.id)).code).toBe(EApiErrorCode.PartnerIsProjectCustomer);
     });
 
-    it('lets no entry be posted with a partner deleted since the draft was saved', async () => {
+    it('lets no draft be saved or posted with a partner deleted since it was saved', async () => {
       const { minhAn } = books.partners;
       const draft = await save(paymentLines(books), false);
       // As a deletion that ran beside the saving of the draft leaves it.
@@ -213,13 +215,31 @@ describe('Partners and the entries that name them (e2e)', () => {
         data: { deletedAt: new Date() },
       });
 
-      const reply = await api.post(draft.id, draft.version);
+      const lines = paymentLines(books).map((line, index) => ({
+        ...line,
+        id: draft.lines[index]?.id,
+      }));
+      const replies = [
+        await api.update(draft.id, { ...entryOf(books, lines), version: draft.version }),
+        await api.post(draft.id, draft.version),
+      ];
 
-      expect(reply.status).toBe(422);
-      const { status } = await app.prisma.journalEntry.findUniqueOrThrow({
+      expect(replies.map(({ status }) => status)).toEqual([422, 422]);
+      const issue = {
+        lineNo: 1,
+        code: EJournalIssueCode.LineReferenceInactive,
+        severity: EJournalIssueSeverity.Error,
+        field: 'partnerId',
+        params: { reference: null },
+      };
+      expect(replies.map(({ body }) => issuesRefusalSchema.parse(body).details)).toEqual([
+        [issue],
+        [issue],
+      ]);
+      const { status, version } = await app.prisma.journalEntry.findUniqueOrThrow({
         where: { id: draft.id },
       });
-      expect(status).toBe(EJournalEntryStatus.Draft);
+      expect([status, version]).toEqual([EJournalEntryStatus.Draft, draft.version]);
     });
   });
 
@@ -308,7 +328,7 @@ describe('Partners and the entries that name them (e2e)', () => {
       ]);
     });
 
-    it('reverses an entry of the partner merged for the partner kept (step 2)', async () => {
+    it('reverses an entry of the partner merged under its own code (FIN-13 UC 4.5 step 2)', async () => {
       const { minhAn, songHong } = books.partners;
       const posted = await save(paymentLines(books), true);
       await merge(songHong, minhAn);
@@ -331,7 +351,19 @@ describe('Partners and the entries that name them (e2e)', () => {
         select: { id: true, status: true },
       });
       expect(reversal.status).toBe(EJournalEntryStatus.Posted);
-      await expect(partnersOf(reversal.id)).resolves.toEqual([songHong.id, null]);
+      await expect(partnersOf(reversal.id)).resolves.toEqual([minhAn.id, null]);
+      const [line] = await app.prisma.journalEntryLine.findMany({
+        where: { journalEntryId: reversal.id, partnerId: minhAn.id },
+        select: { partnerCodeAtPosting: true },
+      });
+      const [cashLine] = await app.prisma.cashFlowLine.findMany({
+        where: { journalEntryId: reversal.id },
+        select: { contraPartnerId: true },
+      });
+      expect([line, cashLine]).toEqual([
+        { partnerCodeAtPosting: minhAn.code },
+        { contraPartnerId: minhAn.id },
+      ]);
     });
 
     it('adds what the entries of both taught the suggestions together (QT-43 b)', async () => {

@@ -10,8 +10,6 @@ import {
   IPartnerAppliedSetting,
   IPartnerCompanySetting,
   IPartnerCompanySettingValues,
-  PARTNER_DEFAULT_PAYABLE_ACCOUNT,
-  PARTNER_DEFAULT_RECEIVABLE_ACCOUNT,
 } from '@finny/shared';
 import { HttpStatus, Injectable, NotFoundException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
@@ -22,6 +20,7 @@ import { PrismaService } from '../../database/prisma.service';
 import { PermissionsService } from '../access-control/permissions.service';
 import { UpdatePartnerCompanySettingDto } from './dto/update-partner-company-setting.dto';
 import { PartnerAccessService } from './partner-access.service';
+import { toAppliedAccountCodes } from './partner-account.rules';
 import {
   diffAuditValues,
   PARTNER_COMPANY_SETTING_AUDIT_SELECT,
@@ -29,6 +28,7 @@ import {
   partnerAuditEntry,
   toSettingAuditValues,
 } from './partner-audit.service';
+import { TCreditDays, toAppliedCreditDays } from './partner-credit-days.rules';
 import { isAlreadySaved } from './partner-repeats';
 import { LIVE_PARTNER } from './partner-scope';
 import { PartnerVersionsService } from './partner-versions.service';
@@ -65,13 +65,11 @@ const toSavedValues = (row: TSettingRow): IPartnerCompanySettingValues => ({
  */
 export const toAppliedSetting = (
   saved: IPartnerCompanySettingValues | null,
-  partner: { receivableCreditDays: number | null; payableCreditDays: number | null },
+  partner: TCreditDays,
 ): IPartnerAppliedSetting => ({
-  receivableAccountCode: saved?.receivableAccountCode ?? PARTNER_DEFAULT_RECEIVABLE_ACCOUNT,
-  payableAccountCode: saved?.payableAccountCode ?? PARTNER_DEFAULT_PAYABLE_ACCOUNT,
+  ...toAppliedAccountCodes(saved),
   creditLimit: saved?.creditLimit ?? null,
-  receivableCreditDays: saved?.receivableCreditDays ?? partner.receivableCreditDays,
-  payableCreditDays: saved?.payableCreditDays ?? partner.payableCreditDays,
+  ...toAppliedCreditDays(saved, partner),
 });
 
 /** "Thiết lập theo pháp nhân" of the partner page (UC 4.3 step 2, UC 4.7). */

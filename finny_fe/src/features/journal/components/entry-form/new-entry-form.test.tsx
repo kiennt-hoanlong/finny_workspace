@@ -18,6 +18,7 @@ import {
   signInWith,
 } from '@/test-utils';
 
+import { accountingLookupKeys } from '../../queries';
 import { NewEntryForm } from './new-entry-form';
 
 import type { ICreateJournalEntryInput } from '@finny/shared';
@@ -81,7 +82,9 @@ const pickAccount = async (lineNo: number, code: string) => {
 const typeAmount = async (column: string, lineNo: number, amount: string) => {
   const name = `${column} dòng ${lineNo}`;
   await userEvent.click(screen.getByRole('button', { name: new RegExp(`^${name}:`) }));
-  await userEvent.type(screen.getByRole('textbox', { name }), amount);
+  const box = screen.getByRole('textbox', { name });
+  await userEvent.clear(box);
+  await userEvent.type(box, amount);
   await userEvent.tab();
 };
 
@@ -103,7 +106,7 @@ describe('NewEntryForm', () => {
     );
     expect(screen.getByText('Số dự kiến, sửa được')).toBeInTheDocument();
     expect(screen.getByRole('combobox', { name: 'Loại tiền' })).toHaveTextContent('VND');
-    expect(screen.getByRole('textbox', { name: 'Tỷ giá' })).toHaveValue('1');
+    expect(screen.queryByRole('textbox', { name: 'Tỷ giá' })).not.toBeInTheDocument();
     expect(getRow(1)).toBeInTheDocument();
     expect(getRow(2)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Xóa dòng 1' })).toHaveAttribute(
@@ -137,7 +140,7 @@ describe('NewEntryForm', () => {
     });
     expect(sent[0]).not.toHaveProperty('post');
     await waitFor(() => expect(router.state.location.pathname).toBe('/ledger/entries/je-1'));
-    expect(await screen.findByText('Đã lưu bút toán nháp')).toBeInTheDocument();
+    expect(await screen.findByText('Đã thêm bút toán nháp')).toBeInTheDocument();
   });
 
   it('shows the difference in red while the totals differ', async () => {
@@ -162,11 +165,30 @@ describe('NewEntryForm', () => {
     await typeAmount('Số tiền Nợ', 1, '500000');
     await userEvent.click(screen.getByRole('button', { name: 'Lưu nháp' }));
 
-    expect(
-      await screen.findByText('Chưa nhập Ngày hạch toán. Hãy nhập Ngày hạch toán'),
-    ).toBeInTheDocument();
+    const missing = 'Chưa nhập Ngày hạch toán. Hãy nhập Ngày hạch toán';
+    expect(await screen.findByText(missing)).toBeInTheDocument();
+    expect(screen.getByRole('textbox', { name: 'Ngày hạch toán' })).toHaveAccessibleDescription(
+      missing,
+    );
     expect(screen.getByText('Dòng 1: chưa chọn Tài khoản. Hãy chọn Tài khoản')).toBeInTheDocument();
     expect(sent).toHaveLength(0);
+  });
+
+  it('keeps what is typed when reading its catalogues again fails', async () => {
+    signInWith(fin13(EPermissionAction.Create));
+    serve();
+    const { queryClient } = renderForm();
+    const description = await screen.findByRole('textbox', { name: 'Diễn giải' });
+    await userEvent.type(description, 'Thuê văn phòng');
+
+    server.use(http.get('*/accounting/lookups', () => new HttpResponse(null, { status: 503 })));
+    await queryClient.refetchQueries({ queryKey: accountingLookupKeys.lists() });
+
+    expect(queryClient.getQueryState(accountingLookupKeys.lists())?.status).toBe('error');
+    await userEvent.type(description, ' tháng 1');
+    expect(screen.getByRole('textbox', { name: 'Diễn giải' })).toHaveValue(
+      'Thuê văn phòng tháng 1',
+    );
   });
 
   it('says all a refused save found: under the box, under the table, with the row in red', async () => {
@@ -214,6 +236,67 @@ describe('NewEntryForm', () => {
       screen.getByText('Dòng 2: tài khoản 1121 bắt buộc có nguồn tiền. Hãy chọn nguồn tiền'),
     ).toBeInTheDocument();
     expect(getRow(2).className).toMatch(/invalid/);
+  });
+
+  describe('sent again with another content, after a save whose answer never came', () => {
+    /** The first save makes a draft and is lost; `saveOver` answers the one over that draft. */
+    const saveTwice = async (saveOver: () => Response) => {
+      signInWith(fin13(EPermissionAction.Create));
+      const sent: ICreateJournalEntryInput[] = [];
+      serve();
+      server.use(
+        http.post('*/journal-entries', async ({ request }) => {
+          const body = (await request.json()) as ICreateJournalEntryInput;
+          sent.push(body);
+          if (sent.length === 1) return HttpResponse.json({}, { status: 504 });
+          return body.replacesVersion === undefined
+            ? HttpResponse.json({ code: EApiErrorCode.JournalEntryAlreadyMade }, { status: 409 })
+            : saveOver();
+        }),
+      );
+      const view = renderForm();
+      await screen.findByRole('textbox', { name: 'Số chứng từ' });
+      await pickAccount(1, '6427');
+      await typeAmount('Số tiền Nợ', 1, '3000000');
+      await pickAccount(2, '1121');
+      await typeAmount('Số tiền Có', 2, '3000000');
+      await userEvent.click(screen.getByRole('button', { name: 'Lưu nháp' }));
+      expect(await screen.findByText(/^Máy chủ phản hồi quá lâu/)).toBeInTheDocument();
+
+      await typeAmount('Số tiền Nợ', 1, '4000000');
+      await typeAmount('Số tiền Có', 2, '4000000');
+      await userEvent.click(screen.getByRole('button', { name: 'Lưu nháp' }));
+      await waitFor(() => expect(sent).toHaveLength(3));
+      expect(sent[2]).toMatchObject({ replacesVersion: 0, lines: [{ debit: 4_000_000 }, {}] });
+      return view;
+    };
+
+    it('saves it over the draft that was made, told as any new draft', async () => {
+      const { router } = await saveTwice(() => HttpResponse.json(savedJournalEntryFixture));
+
+      expect(await screen.findByText('Đã thêm bút toán nháp')).toBeInTheDocument();
+      expect(router.state.location.pathname).toBe('/ledger/entries/je-1');
+    });
+
+    it('keeps what is typed when that draft was changed in another tab (MSG-CHUNG-03)', async () => {
+      const { router } = await saveTwice(() =>
+        HttpResponse.json(
+          {
+            code: EApiErrorCode.JournalEntryChangedByYou,
+            mentions: ['', '2027-01-12T03:05:00.000Z'],
+          },
+          { status: 409 },
+        ),
+      );
+
+      expect(
+        await screen.findByText(
+          /^Bạn vừa đổi bút toán ở thẻ trình duyệt khác lúc 10:05 12\/01\/2027\. Hãy tải lại trang/,
+        ),
+      ).toBeInTheDocument();
+      expect(router.state.location.pathname).toBe('/ledger/entries/new');
+      expect(within(getRow(1)).getByText('4.000.000')).toBeInTheDocument();
+    });
   });
 
   it('offers only "Lưu nháp" to who may not post, and says why', async () => {

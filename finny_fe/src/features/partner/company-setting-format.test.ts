@@ -93,7 +93,7 @@ describe('getCompanySettingErrorText', () => {
 
   it('leaves an inactive working company (403) to the common words', () => {
     expect(textOf(refusal(403, EApiErrorCode.CompanyInactive))).toBe(
-      'Công ty đang làm việc đã ngừng hoạt động. Bạn chỉ xem được, không ghi được.',
+      'Pháp nhân đang làm việc đã ngừng hoạt động. Bạn chỉ xem được, không ghi được.',
     );
   });
 

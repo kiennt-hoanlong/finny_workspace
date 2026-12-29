@@ -106,7 +106,12 @@ export class BalanceReconciliationController {
   /** 7.4: "Đánh dấu đã xử lý", with a note and up to five files. */
   @ApiEnvelope(ResolvedDiscrepanciesResponseDto)
   @HttpCode(HttpStatus.OK)
-  @ApiErrors(HttpStatus.NOT_FOUND, HttpStatus.CONFLICT, HttpStatus.UNPROCESSABLE_ENTITY)
+  @ApiErrors(
+    HttpStatus.BAD_REQUEST,
+    HttpStatus.NOT_FOUND,
+    HttpStatus.CONFLICT,
+    HttpStatus.UNPROCESSABLE_ENTITY,
+  )
   @RequireAccountingPermission(Fin13, ConfirmDifference)
   @Post('discrepancies/:id/resolve')
   resolve(
@@ -120,7 +125,7 @@ export class BalanceReconciliationController {
 
   /** 7.5: "Tính lại số dư từ sổ". Answers the run at once; 7.2 tells when it has ended. */
   @ApiEnvelope(ReconciliationRunResponseDto, { status: HttpStatus.CREATED })
-  @ApiErrors(HttpStatus.CONFLICT)
+  @ApiErrors(HttpStatus.BAD_REQUEST, HttpStatus.CONFLICT)
   @RequireAccountingPermission(Fin13, ConfirmDifference)
   @Post('recalculate')
   recalculate(

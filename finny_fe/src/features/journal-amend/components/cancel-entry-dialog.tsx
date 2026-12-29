@@ -1,8 +1,7 @@
-import { useId } from 'react';
-
-import { JOURNAL_REASON_MAX_LENGTH } from '@finny/shared';
+import { JOURNAL_CANCEL_REASON_MAX_LENGTH } from '@finny/shared';
 import { useTranslation } from 'react-i18next';
 
+import { useFocusAfterSend } from '@/lib';
 import {
   Button,
   Callout,
@@ -11,32 +10,27 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-  Field,
-  FieldError,
-  FieldLabel,
-  Input,
 } from '@mindra-ui';
 
 import styles from './correction.module.css';
+import { ReasonField } from './reason-field';
 import { useCancelEntryForm } from './use-cancel-entry-form';
 
-import type { IJournalEntryDetail, IJournalIssue } from '@finny/shared';
+import type { IJournalEntryDetail } from '@finny/shared';
 
 interface ICancelEntryDialogProps {
   entry: IJournalEntryDetail;
   onClose: () => void;
-  onBlocked: (blockers: IJournalIssue[]) => void;
 }
 
 /**
  * "Hủy bút toán" (Figma 1475:218327, 1475:218634): what cancelling does, the reason, "Không" and the
  * red "Hủy bút toán". Escape or "Không" sends nothing; neither works while the request runs.
  */
-export const CancelEntryDialog = ({ entry, onClose, onBlocked }: ICancelEntryDialogProps) => {
+export const CancelEntryDialog = ({ entry, onClose }: ICancelEntryDialogProps) => {
   const { t } = useTranslation('journalAmend');
-  const reasonId = useId();
-  const form = useCancelEntryForm(entry, { onCancelled: onClose, onBlocked });
-  const errorId = form.reasonText ? `${reasonId}-error` : undefined;
+  const form = useCancelEntryForm(entry, onClose);
+  useFocusAfterSend(form.isPending);
   const handleOpenChange = (): void => {
     if (!form.isPending) onClose();
   };
@@ -56,22 +50,13 @@ export const CancelEntryDialog = ({ entry, onClose, onBlocked }: ICancelEntryDia
               {form.problem}
             </Callout>
           ) : null}
-          <Field>
-            <FieldLabel className={styles.required} htmlFor={reasonId}>
-              {t('cancel.reason')}
-            </FieldLabel>
-            <Input
-              aria-required
-              aria-describedby={errorId}
-              aria-invalid={Boolean(form.reasonText)}
-              autoComplete="off"
-              disabled={form.isPending}
-              id={reasonId}
-              maxLength={JOURNAL_REASON_MAX_LENGTH}
-              {...form.reasonInput}
-            />
-            <FieldError id={errorId}>{form.reasonText}</FieldError>
-          </Field>
+          <ReasonField
+            error={form.reasonError}
+            isDisabled={form.isPending}
+            label={t('cancel.reason')}
+            maxLength={JOURNAL_CANCEL_REASON_MAX_LENGTH}
+            registration={form.reasonInput}
+          />
         </div>
         <DialogFooter className={styles.footer}>
           <Button disabled={form.isPending} onClick={onClose} type="button" variant="outline">

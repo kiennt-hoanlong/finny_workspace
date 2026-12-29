@@ -1,6 +1,7 @@
 import {
   composePermissionCode,
   EAuditModule,
+  EExchangeRateType,
   EJournalAttachmentPurpose,
   EJournalEntryAction,
   EJournalEntryCopyKind,
@@ -64,6 +65,30 @@ const cellsOf = (row: HTMLElement) =>
 const linesTable = () => nth(screen.getAllByRole('table'), 0);
 
 describe('JournalEntryDetail', () => {
+  it('adds the lines up to the dong, past what a number holds', () => {
+    const [first] = postedJournalEntryDetailFixture.lines;
+    if (!first) throw new Error('the fixture has lines');
+    const amount = 999_999_999_999_999;
+    const lines = Array.from({ length: 22 }, (_, index) => ({
+      ...first,
+      id: `line-${index}`,
+      lineNo: index + 1,
+      debit: index % 2 === 0 ? amount : 0,
+      credit: index % 2 === 0 ? 0 : amount,
+    }));
+
+    renderDetail({ ...postedJournalEntryDetailFixture, lines });
+
+    const total = nth(within(linesTable()).getAllByRole('row'), lines.length + 1);
+    expect(cellsOf(total).slice(1, 5)).toEqual([
+      'Tổng',
+      '10.999.999.999.999.989',
+      '10.999.999.999.999.989',
+      'Chênh lệch Nợ Có: 0',
+    ]);
+    expect(screen.getByText('Tổng Nợ bằng tổng Có')).toBeInTheDocument();
+  });
+
   it('shows a posted entry as Figma 1475:262667 draws it, with its marks and cards', async () => {
     renderDetail(postedJournalEntryDetailFixture);
 
@@ -128,6 +153,43 @@ describe('JournalEntryDetail', () => {
     ).toBeInTheDocument();
   });
 
+  it('adds the currency, the amounts and the rates of an entry in a foreign one (Figma 1823:72143)', () => {
+    const paidInDollars = {
+      foreignAmount: '1200.00',
+      rateType: EExchangeRateType.Book,
+      lineExchangeRate: '25000.000000',
+    };
+    renderDetail({
+      ...postedJournalEntryDetailFixture,
+      currencyCode: 'USD',
+      lines: postedJournalEntryDetailFixture.lines.map((line) =>
+        line.credit > 0 ? { ...line, ...paidInDollars } : line,
+      ),
+    });
+
+    expect(screen.getByText('Loại tiền').nextElementSibling).toHaveTextContent('USD');
+    const rows = within(linesTable()).getAllByRole('row');
+    const headers = within(nth(rows, 0)).getAllByRole('columnheader');
+    expect(headers.slice(0, 7).map((header) => header.textContent)).toEqual([
+      'Dòng',
+      'Tài khoản',
+      'Số nguyên tệ',
+      'Loại tỷ giá',
+      'Tỷ giá',
+      'Số tiền Nợ',
+      'Số tiền Có',
+    ]);
+    expect(cellsOf(nth(rows, 1)).slice(1, 7)).toEqual(['6427', '', '', '', '30.000.000', '']);
+    expect(cellsOf(nth(rows, 2)).slice(1, 7)).toEqual([
+      '1121',
+      '1.200,00',
+      'Ghi sổ',
+      '25.000',
+      '',
+      '30.000.000',
+    ]);
+  });
+
   it('names a draft by its description, with the number it expects and no cash flow yet', async () => {
     renderDetail(journalEntryDetailFixture);
 
@@ -168,7 +230,7 @@ describe('JournalEntryDetail', () => {
     expect(screen.queryByRole('heading', { name: 'Lưu chuyển tiền' })).not.toBeInTheDocument();
   });
 
-  it('names the reversal of a reversed entry, and what "Lập lại" copies (Figma 1475:219270)', () => {
+  it('leads to the reversal of a reversed entry, and says what "Lập lại" copies (UC 4.7, 9a)', () => {
     renderDetail({
       ...postedJournalEntryDetailFixture,
       status: EJournalEntryStatus.Reversed,
@@ -186,7 +248,11 @@ describe('JournalEntryDetail', () => {
       allowedActions: [EJournalEntryAction.Duplicate, EJournalEntryAction.Redo],
     });
 
-    expect(screen.getByText('BT-2027-00001 đã bị đảo bởi BT-2027-00002')).toBeInTheDocument();
+    expect(screen.getByText('Bút toán này đã bị đảo bởi BT-2027-00002')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Mở bút toán đảo' })).toHaveAttribute(
+      'href',
+      '/ledger/entries/je-2',
+    );
     expect(screen.getByText(/^Lập lại bút toán đúng: chép loại chứng từ/)).toBeInTheDocument();
     expect(screen.getByText('Nội dung giữ nguyên')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'BT-2027-00002' })).toHaveAttribute(
@@ -194,6 +260,28 @@ describe('JournalEntryDetail', () => {
       '/ledger/entries/je-2',
     );
     expect(screen.getByText('Đảo')).toBeInTheDocument();
+  });
+
+  it('names the entry a reversal turns around, and why (UC 4.7, 9b)', () => {
+    renderDetail({
+      ...postedJournalEntryDetailFixture,
+      kind: EJournalEntryKind.Reversal,
+      related: [
+        {
+          relation: EJournalEntryRelation.Original,
+          id: 'je-10',
+          entryNumber: 'BT-2027-00010',
+          status: EJournalEntryStatus.Reversed,
+          kind: EJournalEntryKind.Normal,
+          postingDate: '2027-01-12',
+          reason: null,
+        },
+      ],
+    });
+
+    expect(
+      screen.getByText('Bút toán đảo của BT-2027-00010. Lý do: Quy định bắt buộc phải đảo'),
+    ).toBeInTheDocument();
   });
 
   it('shows what the other flows plug in, each in its place', () => {

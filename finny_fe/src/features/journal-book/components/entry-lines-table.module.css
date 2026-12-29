@@ -8,6 +8,12 @@
   min-width: 64rem;
 }
 
+/* The three columns of a foreign currency come on top (Figma 1823:72143). Two classes: above the
+   width of the table in dong. */
+.foreign.foreign {
+  min-width: 86rem;
+}
+
 .lineNo {
   width: 3.75rem;
 }
@@ -18,6 +24,14 @@
 
 .amount {
   width: 8.25rem;
+}
+
+.rateType {
+  width: 6.25rem;
+}
+
+.rate {
+  width: 7.5rem;
 }
 
 .dueDate {

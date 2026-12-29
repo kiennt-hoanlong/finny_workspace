@@ -61,6 +61,7 @@ export const EntryInfoCard = ({ entry }: IEntrySlotProps) => {
       fields: [
         { label: t('entry.info.documentNumber'), value: entry.documentNumber ?? expected },
         { label: t('entry.info.kind'), value: t(`entry.kind.${entry.kind}`) },
+        { label: t('entry.info.currency'), value: entry.currencyCode },
       ],
     },
     { id: 'people', fields: peopleFields(entry, t) },

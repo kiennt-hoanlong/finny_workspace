@@ -26,9 +26,3 @@ export const toEntryOutcomeState = ({
   notices,
   postResult,
 }: ISavedJournalEntry): IEntryOutcomeState => ({ entryOutcome: { issues, notices, postResult } });
-
-/** The sentence of the toast: UC 4.2 bước 10, and bước 4 and 5 of "Lưu và ghi sổ". */
-export const getSavedToastKey = ({ postResult }: Pick<ISavedJournalEntry, 'postResult'>) => {
-  if (postResult === null) return 'entryForm.saved';
-  return postResult.posted ? 'entryForm.posted' : 'entryForm.savedNotPosted';
-};

@@ -38,7 +38,7 @@ export const ERunDiscrepancyList = {
 export type ERunDiscrepancyList = (typeof ERunDiscrepancyList)[keyof typeof ERunDiscrepancyList];
 
 /** QT-58 a, QT-76 a: the longest "Ghi chú xử lý" and "Ghi chú nguyên nhân". */
-export const DISCREPANCY_NOTE_MAX_LENGTH = 500;
+export const DISCREPANCY_NOTE_MAX_LENGTH = 1000;
 /** The most files one marking attaches. Each is at most `JOURNAL_ATTACHMENT_MAX_BYTES`. */
 export const DISCREPANCY_ATTACHMENT_MAX_COUNT = 5;
 

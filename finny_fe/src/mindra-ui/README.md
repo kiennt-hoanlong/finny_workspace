@@ -15,7 +15,7 @@ mindra-ui/
 ├── styles/         index.css (entry), tokens/*.css and typography.css (generated), base.css
 ├── icons/          icon.tsx (base) + one generated file per Figma icon
 ├── components/     Button (+ buttonVariants), IconButton (+ tooltip), SplitButton (+ menu), Input,
-│                   NumberInput, DateInput (+ Calendar), Calendar, Lookup (align start / end), Select,
+│                   NumberInput, DecimalInput, DateInput (+ Calendar), Calendar, Lookup (align start / end), Select,
 │                   Field (vertical / horizontal), Checkbox, Switch, Badge, Card, Tabs (block / line),
 │                   Tooltip, Dialog, Callout, Skeleton, Menu (+ MenuItem, MenuGroup, MenuSeparator,
 │                   MenuHeader), Popover (+ PopoverPanel), PageSizeSelect,
@@ -133,6 +133,8 @@ handlers to it; the trigger's own handlers still run.
   8 options.
 - Keyboard: Enter, Space, Arrow Up / Down or Alt+Arrow Down open at the selected option; arrows, Home / End and
   typing a letter move; Enter or Space picks; Escape or Tab close without a change.
+- `shouldOpenOnMount` shows the list as soon as the field appears: the editor of a grid cell
+  (`GridCustomEditCell`), so one click on the cell is enough. Name it with `aria-label`.
 
 ## Dates
 

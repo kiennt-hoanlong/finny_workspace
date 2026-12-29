@@ -70,9 +70,9 @@ describe('canSeePayroll (QT-59 d)', () => {
     [ECompanyRole.Accountant, true],
     [ECompanyRole.ChiefAccountant, true],
     [ECompanyRole.Ceo, true],
+    [ECompanyRole.Hr, true],
     [ECompanyRole.ReportViewer, false],
     [ECompanyRole.Manager, false],
-    [ECompanyRole.Hr, false],
   ])('%s: %s', (role, expected) => {
     expect(canSeePayroll([role])).toBe(expected);
   });

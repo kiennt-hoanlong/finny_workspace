@@ -37,8 +37,12 @@
 }
 
 /* The badges line up on the right edge of their column. */
-.statusCell {
-  text-align: right;
+.badges {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: var(--mindra-space-1);
+  padding-block: var(--mindra-space-1);
 }
 
 /* A long document number or reason is cut at the width of its column, and whole in its tooltip. */

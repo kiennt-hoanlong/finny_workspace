@@ -248,6 +248,11 @@ describe('Journal entries: posting (e2e)', () => {
     const draft = await createDraft(
       entryOf(books, consultingLines(books), { documentTypeId: null, documentDate: null }),
     );
+    await app.prisma.account.updateMany({
+      where: { id: { in: [books.accounts.vat.id, books.accounts.payable.id] } },
+      data: { status: 'INACTIVE' },
+    });
+    // Its partner stopped since is no reason to refuse it (FIN-03 QT-11).
     await app.prisma.partner.update({
       where: { id: books.partners.songHong.id },
       data: { status: 'INACTIVE' },
@@ -258,12 +263,11 @@ describe('Journal entries: posting (e2e)', () => {
     expect(reply.status).toBe(422);
     const { code, details } = issuesRefusalSchema.parse(reply.body);
     expect(code).toBe(EApiErrorCode.JournalEntryPostBlocked);
-    expect(details.map((issue) => [issue.code, issue.severity, issue.lineNo])).toEqual(
-      expect.arrayContaining([
-        [EJournalIssueCode.DocumentInfoMissing, EJournalIssueSeverity.Error, undefined],
-        [EJournalIssueCode.LineReferenceInactive, EJournalIssueSeverity.Error, 3],
-      ]),
-    );
+    expect(details.map((issue) => [issue.code, issue.severity, issue.lineNo])).toEqual([
+      [EJournalIssueCode.DocumentInfoMissing, EJournalIssueSeverity.Error, undefined],
+      [EJournalIssueCode.LineAccountNotPostable, EJournalIssueSeverity.Error, 2],
+      [EJournalIssueCode.LineAccountNotPostable, EJournalIssueSeverity.Error, 3],
+    ]);
     // The issues come back in the order of `sortJournalIssues`, the one of the form.
     const issues = details as IJournalIssue[];
     expect(issues).toEqual(sortJournalIssues(issues));

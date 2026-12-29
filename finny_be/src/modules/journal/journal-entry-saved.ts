@@ -1,11 +1,12 @@
-import { IJournalEntryInput, IJournalEntryLineInput } from '@finny/shared';
+import { EJournalEntryStatus, IJournalEntryInput, IJournalEntryLineInput } from '@finny/shared';
 import { Prisma } from '@prisma/client';
 import { fromDateColumn } from '../../database/date-column';
-import { TLineReferenceValues } from './journal-issue.reference.rules';
-import { IIssueLine } from './journal-issue.rules';
+import { ISavedBookRates } from './journal-book-rate.rules';
+import { ISavedReferences } from './journal-issue.reference.rules';
+import { ILineRate } from './journal-line.rules';
 
 /** Every column of a line the checksum reads (`IChecksumLine`), with its id. */
-const SAVED_LINE_SELECT = {
+export const SAVED_LINE_SELECT = {
   id: true,
   lineNo: true,
   pairNo: true,
@@ -80,6 +81,15 @@ export const SAVED_ENTRY_SELECT = {
   lines: { orderBy: { lineNo: 'asc' }, select: SAVED_LINE_SELECT },
 } satisfies Prisma.JournalEntrySelect;
 
+/** A draft with the files attached to it: all that its form sends back. */
+export const SAVED_DRAFT_SELECT = {
+  ...SAVED_ENTRY_SELECT,
+  attachments: {
+    where: { detachedAt: null },
+    select: { id: true, storedFileId: true, purpose: true, fileCategory: true, note: true },
+  },
+} satisfies Prisma.JournalEntrySelect;
+
 export type TSavedEntry = Prisma.JournalEntryGetPayload<{ select: typeof SAVED_ENTRY_SELECT }>;
 export type TSavedLine = TSavedEntry['lines'][number];
 
@@ -90,7 +100,8 @@ const formatDay = (value: Date | null): string | null =>
 const formatDecimal = (value: Prisma.Decimal | null, decimals: number): string | null =>
   value === null ? null : value.toFixed(decimals);
 
-export const toLineInput = (line: TSavedLine): IJournalEntryLineInput => ({
+/** A saved line as the form would send it again, with the rate saved on it. */
+export const toLineInput = (line: TSavedLine): IJournalEntryLineInput & ILineRate => ({
   id: line.id,
   pairNo: line.pairNo,
   accountId: line.accountId,
@@ -107,18 +118,13 @@ export const toLineInput = (line: TSavedLine): IJournalEntryLineInput => ({
   foreignAmount: formatDecimal(line.foreignAmount, 2),
   lineExchangeRate: formatDecimal(line.lineExchangeRate, 6),
   rateType: line.rateType,
-  rateOverrideReason: line.rateOverrideReason,
   description: line.description,
 });
 
-/** A saved line as the checks read it at posting: with the book rate saved (M-09). */
-export const toIssueLine = (line: TSavedLine): IIssueLine => ({
-  ...toLineInput(line),
-  suggestedBookRate: formatDecimal(line.suggestedBookRate, 6),
-});
-
 /** The entry as the form would send it again, without files and chosen indicators. */
-export const toEntryInput = (entry: TSavedEntry): IJournalEntryInput => ({
+export const toEntryInput = (
+  entry: TSavedEntry,
+): IJournalEntryInput & { lines: ReturnType<typeof toLineInput>[] } => ({
   postingDate: fromDateColumn(entry.postingDate),
   documentDate: formatDay(entry.documentDate),
   documentTypeId: entry.documentTypeId,
@@ -127,7 +133,6 @@ export const toEntryInput = (entry: TSavedEntry): IJournalEntryInput => ({
   expectedDocumentNumber: entry.expectedDocumentNumber,
   description: entry.description,
   currencyCode: entry.currencyCode,
-  exchangeRate: entry.exchangeRate.toFixed(6),
   templateId: entry.templateId,
   inputMode: entry.inputMode,
   lines: entry.lines.map(toLineInput),
@@ -135,9 +140,13 @@ export const toEntryInput = (entry: TSavedEntry): IJournalEntryInput => ({
   cashFlowOverrides: [],
 });
 
-/** Data-design 5.1 step 2: what each saved line points to, kept even if out of use since. */
-export const toSavedReferences = (entry: TSavedEntry): Map<string, TLineReferenceValues> =>
-  new Map(
+/** Data-design 5.1 step 2: what the saved entry points to, some of it out of use since. */
+export const toSavedReferences = (
+  entry: Pick<TSavedEntry, 'status' | 'currencyCode' | 'lines'>,
+): ISavedReferences => ({
+  isDraft: entry.status === EJournalEntryStatus.Draft,
+  currencyCode: entry.currencyCode,
+  lines: new Map(
     entry.lines.map((line) => [
       line.id,
       {
@@ -151,7 +160,21 @@ export const toSavedReferences = (entry: TSavedEntry): Map<string, TLineReferenc
         fundSourceId: line.fundSourceId,
       },
     ]),
-  );
+  ),
+});
+
+/** What the dong of each saved line were filled in at, for a line saved again as it was. */
+export const toSavedBookRates = (
+  entry: Pick<TSavedEntry, 'postingDate' | 'lines'>,
+): ISavedBookRates => ({
+  postingDate: fromDateColumn(entry.postingDate),
+  lines: new Map(
+    entry.lines.map((line) => [
+      line.id,
+      { ...toLineInput(line), suggestedBookRate: formatDecimal(line.suggestedBookRate, 6) },
+    ]),
+  ),
+});
 
 /** What the audit log keeps of a draft (FIN-21 QT-02): the entry and its lines. */
 export const composeEntrySnapshot = (
@@ -165,10 +188,9 @@ export const composeEntrySnapshot = (
     | 'expectedDocumentNumber'
     | 'description'
     | 'currencyCode'
-    | 'exchangeRate'
     | 'templateId'
     | 'inputMode'
-  > & { lines: readonly IJournalEntryLineInput[] },
+  > & { lines: readonly (IJournalEntryLineInput & ILineRate)[] },
   totalAmount: number,
 ): Record<string, unknown> => ({
   postingDate: entry.postingDate,
@@ -179,7 +201,6 @@ export const composeEntrySnapshot = (
   expectedDocumentNumber: entry.expectedDocumentNumber,
   description: entry.description,
   currencyCode: entry.currencyCode,
-  exchangeRate: entry.exchangeRate,
   templateId: entry.templateId,
   inputMode: entry.inputMode,
   totalAmount,

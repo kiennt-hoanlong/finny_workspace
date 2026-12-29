@@ -10,6 +10,7 @@ import {
   misaExportCheckSchema,
   misaExportPageSchema,
   misaExportSchema,
+  misaNewPartnersSchema,
 } from './schemas';
 
 import type {
@@ -22,6 +23,7 @@ import type {
   IMisaExportCheck,
   IMisaExportInput,
   IMisaExportListQuery,
+  IMisaNewPartners,
 } from '@finny/shared';
 
 import type { IPaginatedResponse } from '@/lib';
@@ -71,6 +73,13 @@ export const getJournalEntryList = async (
 export const getJournalEntryHistory = async (id: string): Promise<IJournalHistoryEntry[]> =>
   apiClient(`${JOURNAL_ENTRIES_PATH}/${encodeURIComponent(id)}/history`, journalHistorySchema);
 
+/** Whether MISA has to get partners of the period before the file (UC 4.7 bước 11). */
+export const getMisaNewPartners = async (periodId: string): Promise<IMisaNewPartners> =>
+  apiClient(
+    `${MISA_EXPORTS_PATH}/new-partners${toQueryString({ periodId })}`,
+    misaNewPartnersSchema,
+  );
+
 /** What an export of the period would find. Nothing is made, so asking twice is harmless. */
 export const checkMisaExport = async (input: IMisaExportInput): Promise<IMisaExportCheck> =>
   apiClient(`${MISA_EXPORTS_PATH}/check`, misaExportCheckSchema, {
@@ -89,7 +98,7 @@ export const createMisaExport = async ({
     body: JSON.stringify(input),
   });
 
-/** The exports of the company, newest first, for "Nối tài khoản MISA" (FIN-02 QT-89 k). */
+/** "Các lần đã xuất sang MISA": the exports of the company, newest first (FIN-02 QT-89). */
 export const getMisaExports = async (
   query: IMisaExportListQuery,
 ): Promise<IPaginatedResponse<IMisaExport>> =>

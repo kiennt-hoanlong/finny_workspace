@@ -30,8 +30,11 @@ export interface ICashFlowNote {
 export interface IEntryPreviewView {
   /** "Tài khoản đối ứng" of each row of "Từng dòng"; empty where the server said nothing. */
   contraTexts: string[];
-  /** Nothing of a line whose cash flow someone split or chose: the mapping does not fill it. */
-  cashFlowNotes: ICashFlowNote[];
+  /**
+   * Nothing of a line whose cash flow someone split or chose: the mapping does not fill it. `null`
+   * of an entry the cash flow does not read, in the MISA version.
+   */
+  cashFlowNotes: ICashFlowNote[] | null;
 }
 
 /**

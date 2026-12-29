@@ -17,11 +17,11 @@ import {
   toAttachmentRule,
 } from './ledger-catalog.rules';
 
-const USER_REF = { select: { id: true, name: true } } as const;
+export const USER_REF = { select: { id: true, name: true } } as const;
 const CODED_REF = { select: { id: true, code: true, name: true } } as const;
 
 /** The columns of a line that the API answers, and what the masking and the label read. */
-const LINE_VIEW_SELECT = {
+export const LINE_VIEW_SELECT = {
   id: true,
   lineNo: true,
   pairNo: true,

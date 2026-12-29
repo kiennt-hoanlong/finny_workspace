@@ -34,10 +34,12 @@ import { JournalAttachmentUploadService } from './journal-attachment-upload.serv
 import { JournalAttachmentsService } from './journal-attachments.service';
 import { JournalBookRateService } from './journal-book-rate.service';
 import { JournalCashFlowService } from './journal-cash-flow.service';
+import { JournalDraftRepeatService } from './journal-draft-repeat.service';
 import { JournalDraftSaveService } from './journal-draft-save.service';
 import { JournalDraftWriterService } from './journal-draft-writer.service';
 import { JournalDraftService } from './journal-draft.service';
 import { JournalEntriesController } from './journal-entries.controller';
+import { JournalEntryChangesService } from './journal-entry-changes.service';
 import { JournalEntryCheckService } from './journal-entry-check.service';
 import { JournalEntryCopyService } from './journal-entry-copy.service';
 import { JournalEntryListService } from './journal-entry-list.service';
@@ -60,16 +62,26 @@ import { LedgerExportService } from './ledger-export.service';
 import { LedgerIncidentsService } from './ledger-incidents.service';
 import { LedgerIntegrityCheckService } from './ledger-integrity-check.service';
 import { LedgerIntegrityController } from './ledger-integrity.controller';
+import { LedgerLinesService } from './ledger-lines.service';
 import { LedgerNightlyCheckService } from './ledger-nightly-check.service';
 import { LedgerScopeService } from './ledger-scope.service';
 import { LedgerWriteService } from './ledger-write.service';
+import { MisaClosingService } from './misa-closing.service';
+import { MisaClosingsController } from './misa-closings.controller';
 import { MisaExportReaderService } from './misa-export-reader.service';
 import { MisaExportWriterService } from './misa-export-writer.service';
 import { MisaExportsController } from './misa-exports.controller';
 import { MisaExportsService } from './misa-exports.service';
 import { MisaRuleCatalogService } from './misa-rule-catalog.service';
+import { MisaVersionChangesService } from './misa-version-changes.service';
+import { MisaVersionEditService } from './misa-version-edit.service';
+import { MisaVersionFilesService } from './misa-version-files.service';
+import { MisaVersionReadService } from './misa-version-read.service';
+import { MisaVersionWriteService } from './misa-version-write.service';
+import { MisaVersionController } from './misa-version.controller';
 import { PartnerEntriesService } from './partner-entries.service';
 import { PartnerMergeScopeService } from './partner-merge-scope.service';
+import { PartnerTermsService } from './partner-terms.service';
 import { PayrollImportCheckService } from './payroll-import-check.service';
 import { PayrollImportCreateService } from './payroll-import-create.service';
 import { PayrollImportPostingService } from './payroll-import-posting.service';
@@ -105,6 +117,8 @@ import { PostingSuggestionsService } from './posting-suggestions.service';
     LedgerIntegrityController,
     LedgerBooksController,
     MisaExportsController,
+    MisaVersionController,
+    MisaClosingsController,
     PayrollImportsController,
   ],
   providers: [
@@ -121,8 +135,10 @@ import { PostingSuggestionsService } from './posting-suggestions.service';
     JournalEntryReadService,
     JournalDraftWriterService,
     JournalDraftSaveService,
+    JournalDraftRepeatService,
     JournalDraftService,
     JournalPostingService,
+    JournalEntryChangesService,
     JournalAmendCheckService,
     JournalAmendCashFlowService,
     JournalRevisionsService,
@@ -135,6 +151,7 @@ import { PostingSuggestionsService } from './posting-suggestions.service';
     PostingSuggestionStatsService,
     PostingSuggestionsService,
     JournalBookRateService,
+    PartnerTermsService,
     JournalAttachmentUploadService,
     JournalEntryCopyService,
     JournalEntryListService,
@@ -154,6 +171,7 @@ import { PostingSuggestionsService } from './posting-suggestions.service';
     LedgerIntegrityCheckService,
     LedgerNightlyCheckService,
     LedgerScopeService,
+    LedgerLinesService,
     PartnerMergeScopeService,
     AccountLedgerService,
     LedgerBalanceTablesService,
@@ -162,6 +180,12 @@ import { PostingSuggestionsService } from './posting-suggestions.service';
     MisaExportReaderService,
     MisaExportWriterService,
     MisaExportsService,
+    MisaVersionReadService,
+    MisaVersionChangesService,
+    MisaVersionEditService,
+    MisaVersionWriteService,
+    MisaVersionFilesService,
+    MisaClosingService,
     PayrollImportStateService,
     PayrollImportReadsService,
     PayrollImportCheckService,

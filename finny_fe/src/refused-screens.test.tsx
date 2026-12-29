@@ -627,7 +627,7 @@ describe('a page the server refuses to read, open by a session read before (QT-3
 
   it.each([
     [APP_PATHS.journalEntryNew, /Diễn giải/],
-    [`${APP_PATHS.journalEntries}/${ID}/amend`, 'Lý do sửa'],
+    [`${APP_PATHS.journalEntries}/${ID}/amend`, 'Lý do'],
   ])(
     'keeps what was typed at %s when the page is read again elsewhere (E18)',
     async (path, label) => {
@@ -858,7 +858,6 @@ describe('a page that needs another cell than View', () => {
     [APP_PATHS.journalEntryNew, Fin13, Create],
     [`${entry}/edit`, Fin13, Update],
     [`${entry}/amend`, Fin13, AmendPosted],
-    [`${entry}/reverse`, Fin13, Post],
   ])(
     'closes %s to who may only view, in the common words (H04, H06, E15)',
     async (path, module, action) => {

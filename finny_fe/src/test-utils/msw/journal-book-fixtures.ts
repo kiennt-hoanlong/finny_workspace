@@ -16,6 +16,7 @@ import type {
   ILedgerIntegrity,
   IMisaExport,
   IMisaExportCheck,
+  IMisaNewPartners,
 } from '@finny/shared';
 
 import type { IGeneralJournalPage } from '@/features/journal-book';
@@ -50,6 +51,7 @@ const entryOf = (no: number, day: string, postedDay: string, description: string
   missingAttachment: false,
   needsMisaReexport: false,
   payrollMasked: false,
+  misa: null,
 });
 
 const debitOf = (
@@ -220,6 +222,9 @@ export const journalHistoryFixture: IJournalHistoryEntry[] = [
   },
 ];
 
+/** MISA has every partner of the period: the export dialog reminds of nothing. */
+export const misaNewPartnersFixture: IMisaNewPartners = { hasNewPartners: false };
+
 /** 01/2027 of Mindra can be exported as it is: the five entries of the journal above. */
 export const misaExportCheckFixture: IMisaExportCheck = {
   entryCount: 5,
@@ -277,7 +282,7 @@ export const misaExportFixture: IMisaExport = {
   entryCount: 5,
   lineCount: 12,
   manualEntryCount: 0,
-  fileName: 'so-nhat-ky-chung-01-2027.xlsx',
+  fileName: 'MDR-01-2027-20270128-1530.xlsx',
   exportedBy: accountant,
   exportedAt: '2027-01-28T08:30:00.000Z',
 };

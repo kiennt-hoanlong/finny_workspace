@@ -13,3 +13,8 @@
      "Sổ chi tiết"). Names still do not wrap. */
   --lookup-name-white-space: pre;
 }
+
+/* "+ Thêm đối tác …", alone in the list, is a sentence: a phone wraps it. */
+.adding {
+  --lookup-name-white-space: pre-wrap;
+}

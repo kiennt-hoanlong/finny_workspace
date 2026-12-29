@@ -1,13 +1,14 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useId, useRef } from 'react';
 
-import { cn, formatVnNumber } from '../../utils';
+import { useNumberText, usePasteCut } from '../../hooks';
+import { cn, formatVnDecimal } from '../../utils';
 import { Input } from '../input';
 import { Lookup } from '../lookup';
-import { NumberInput } from '../number-input';
+import { DecimalInput } from '../number-input';
 import styles from './data-grid.module.css';
 import { useCellEditing } from './use-cell-editing';
 
-import type { KeyboardEvent, ReactNode, RefObject } from 'react';
+import type { ComponentProps, KeyboardEvent, ReactNode, RefObject } from 'react';
 
 import type { ILookupOption } from '../lookup';
 import type { TGridCellType } from './data-grid';
@@ -21,6 +22,11 @@ interface IEditableCellFrameProps {
   displayRef: RefObject<HTMLButtonElement | null>;
   onStart: () => void;
   onDisplayKeyDown: (event: KeyboardEvent<HTMLButtonElement>) => void;
+  /** Said under the cell, while editing or not. */
+  note?: ReactNode;
+  noteId?: string;
+  /** What is wrong with the cell: it turns red, and its name and its tooltip say why. */
+  problem?: string;
   /** The editor, shown while editing. */
   children: ReactNode;
 }
@@ -34,23 +40,41 @@ const EditableCellFrame = ({
   displayRef,
   onStart,
   onDisplayKeyDown,
+  note = null,
+  noteId,
+  problem,
   children,
 }: IEditableCellFrameProps) => (
-  <td className={cn(styles.cell, styles[type], styles.editable, isEditing && styles.editing)}>
+  <td
+    className={cn(
+      styles.cell,
+      styles[type],
+      styles.editable,
+      problem && styles.problem,
+      isEditing && styles.editing,
+    )}
+  >
     {isEditing ? (
       children
     ) : (
       <button
         ref={displayRef}
-        aria-label={`${label}: ${display}`}
+        aria-describedby={note ? noteId : undefined}
+        aria-label={`${label}: ${[display, problem].filter(Boolean).join('. ')}`}
         className={styles.display}
         onClick={onStart}
         onKeyDown={onDisplayKeyDown}
+        title={problem}
         type="button"
       >
         {display}
       </button>
     )}
+    {note ? (
+      <p className={styles.cellNote} id={noteId} role="status">
+        {note}
+      </p>
+    ) : null}
   </td>
 );
 
@@ -79,76 +103,114 @@ interface IEditCellProps<T> {
   onCommit: (value: T) => void;
 }
 
-const TextEditor = ({ editor, label }: { editor: IEditorState<string>; label: string }) => {
+interface ITextEditorProps extends Pick<ComponentProps<'input'>, 'maxLength' | 'onPaste'> {
+  editor: IEditorState<string>;
+  label: string;
+  noteId: string | undefined;
+  /** The text was changed, or put back by Escape. */
+  onTextChange: () => void;
+}
+
+const TextEditor = ({ editor, label, noteId, onTextChange, ...input }: ITextEditorProps) => {
   const ref = useAutoFocus();
   return (
     <Input
       ref={ref}
+      aria-describedby={noteId}
       aria-label={label}
       className={styles.cellEditor}
       onBlur={() => editor.finish(true, false)}
-      onChange={(event) => editor.setDraft(event.target.value)}
-      onKeyDown={editor.handleEditorKeyDown}
       value={editor.draft}
+      onChange={(event) => {
+        onTextChange();
+        editor.setDraft(event.target.value);
+      }}
+      onKeyDown={(event) => {
+        if (event.key === 'Escape') onTextChange();
+        editor.handleEditorKeyDown(event);
+      }}
+      {...input}
     />
   );
 };
 
-export const GridTextEditCell = ({ value, label, onCommit }: IEditCellProps<string>) => {
+interface IGridTextEditCellProps extends IEditCellProps<string> {
+  /** The most characters the cell takes, and what is said under it once a paste was cut to them. */
+  limit?: { maxLength: number; cutNote: ReactNode };
+}
+
+export const GridTextEditCell = ({ value, label, onCommit, limit }: IGridTextEditCellProps) => {
+  const noteId = useId();
   const { isEditing, displayRef, start, handleDisplayKeyDown, ...editor } = useCellEditing(
     value,
     onCommit,
   );
+  // Kept by the cell: Enter right after the paste closes the editor, and the text is cut all the same.
+  const { isCut, handlePaste, handleChange } = usePasteCut();
+  const note = isCut ? limit?.cutNote : null;
   return (
     <EditableCellFrame
       display={value}
       displayRef={displayRef}
       isEditing={isEditing}
       label={label}
+      note={note}
+      noteId={noteId}
       onDisplayKeyDown={handleDisplayKeyDown}
       onStart={start}
       type="text"
     >
-      <TextEditor editor={editor} label={label} />
+      <TextEditor
+        editor={editor}
+        label={label}
+        maxLength={limit?.maxLength}
+        noteId={note ? noteId : undefined}
+        onPaste={handlePaste}
+        onTextChange={handleChange}
+      />
     </EditableCellFrame>
   );
 };
 
-interface INumberEditorProps {
-  editor: IEditorState<number | null>;
+/** As for the fields: `DecimalInput`, `NumberInput`. */
+type TNumberCellOptions = Pick<ComponentProps<typeof DecimalInput>, 'fractionDigits' | 'maxDigits'>;
+
+interface IDecimalEditorProps extends TNumberCellOptions {
+  editor: IEditorState<string | null>;
   label: string;
-  fractionDigits: number;
 }
 
-const NumberEditor = ({ editor, label, fractionDigits }: INumberEditorProps) => {
+const DecimalEditor = ({ editor, label, ...options }: IDecimalEditorProps) => {
   const ref = useAutoFocus();
   return (
-    <NumberInput
+    <DecimalInput
       ref={ref}
       aria-label={label}
       className={styles.cellEditor}
-      fractionDigits={fractionDigits}
       onBlur={() => editor.finish(true, false)}
       onKeyDown={editor.handleEditorKeyDown}
       onValueChange={editor.setDraft}
       value={editor.draft}
+      {...options}
     />
   );
 };
 
-export const GridNumberEditCell = ({
+/** A number held as a decimal string (`1250.5`): every digit of a long one stays. */
+export const GridDecimalEditCell = ({
   value,
   label,
   onCommit,
   fractionDigits = 0,
-}: IEditCellProps<number | null> & { fractionDigits?: number }) => {
+  maxDigits,
+}: IEditCellProps<string | null> & TNumberCellOptions) => {
   const { isEditing, displayRef, start, handleDisplayKeyDown, ...editor } = useCellEditing(
     value,
     onCommit,
   );
   return (
     <EditableCellFrame
-      display={value === null ? '' : formatVnNumber(value, fractionDigits)}
+      display={value === null ? '' : formatVnDecimal(value, fractionDigits)}
       displayRef={displayRef}
       isEditing={isEditing}
       label={label}
@@ -156,8 +218,31 @@ export const GridNumberEditCell = ({
       onStart={start}
       type="number"
     >
-      <NumberEditor editor={editor} fractionDigits={fractionDigits} label={label} />
+      <DecimalEditor
+        editor={editor}
+        fractionDigits={fractionDigits}
+        label={label}
+        maxDigits={maxDigits}
+      />
     </EditableCellFrame>
+  );
+};
+
+/** The same cell over a number, for an amount a JavaScript number holds. */
+export const GridNumberEditCell = ({
+  value,
+  onCommit,
+  fractionDigits = 0,
+  ...cell
+}: IEditCellProps<number | null> & TNumberCellOptions) => {
+  const [text, changeText] = useNumberText(value, onCommit, fractionDigits);
+  return (
+    <GridDecimalEditCell
+      fractionDigits={fractionDigits}
+      onCommit={changeText}
+      value={text}
+      {...cell}
+    />
   );
 };
 
@@ -229,15 +314,18 @@ interface IGridCustomEditCellProps {
   /** Text shown while not editing. */
   display: string;
   type?: TGridCellType;
+  /** What is wrong with the cell: it turns red, and its name and its tooltip say why. */
+  problem?: string;
   /** The editor: a date field, a lookup that searches the server… It saves by itself. */
   children: (editor: IGridCellEditor) => ReactNode;
 }
 
-/** Focuses the first field of the editor once it appears and selects its text. */
+/** Focuses the first field of the editor once it appears and selects its text, if it has some. */
 const focusEditor = (node: HTMLElement | null): void => {
-  const field = node?.querySelector('input');
+  // The `<select>` of a Select hands the focus on to the field the user sees.
+  const field = node?.querySelector<HTMLInputElement | HTMLSelectElement>('input, select');
   field?.focus();
-  field?.select();
+  if (field instanceof HTMLInputElement) field.select();
 };
 
 /**
@@ -248,6 +336,7 @@ export const GridCustomEditCell = ({
   label,
   display,
   type = 'text',
+  problem,
   children,
 }: IGridCustomEditCellProps) => {
   const { isEditing, displayRef, start, finish, handleDisplayKeyDown } = useCellEditing<null>(
@@ -262,6 +351,7 @@ export const GridCustomEditCell = ({
       label={label}
       onDisplayKeyDown={handleDisplayKeyDown}
       onStart={start}
+      problem={problem}
       type={type}
     >
       <div

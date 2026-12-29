@@ -1,14 +1,19 @@
 import {
+  EBooksVersion,
   EJournalEntryCopyKind,
   EJournalEntryKind,
+  EMisaEntryLabel,
+  EMisaEntryState,
   GENERAL_JOURNAL_SEARCH_MAX_LENGTH,
   IBookRateQuery,
   IGeneralJournalQuery,
   IJournalEntryListQuery,
+  IPartnerTermsInput,
   IPostingSuggestionQuery,
-  JOURNAL_DESCRIPTION_MAX_LENGTH,
   OFF_BOOK_ENTRY_STATUSES,
   ON_BOOK_ENTRY_STATUSES,
+  PARTNER_TERMS_MAX,
+  POSTING_SUGGESTION_TEXT_MAX_LENGTH,
   TOffBookEntryStatus,
   TOnBookEntryStatus,
 } from '@finny/shared';
@@ -16,6 +21,8 @@ import { applyDecorators } from '@nestjs/common';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Transform, Type } from 'class-transformer';
 import {
+  ArrayMaxSize,
+  IsArray,
   IsBoolean,
   IsIn,
   IsInt,
@@ -48,6 +55,17 @@ export const OptionalIdField = (description: string): PropertyDecorator =>
     ApiPropertyOptional({ type: String, format: 'uuid', description }),
     IsOptional(),
     IsUUID(),
+  );
+
+/** The box "Version" of the books and of their figures. */
+export const BooksVersionField = (): PropertyDecorator =>
+  applyDecorators(
+    ApiPropertyOptional({
+      enum: Object.values(EBooksVersion),
+      description: 'Left out: the original books',
+    }),
+    IsOptional(),
+    IsIn(Object.values(EBooksVersion)),
   );
 
 /** `true` and `false` in the query string; the frontend leaves out a mark that is off. */
@@ -87,11 +105,11 @@ export class JournalEntryCopyQueryDto {
 
 /** Route 1.7: at least one of the three, checked by the service. */
 export class PostingSuggestionQueryDto implements IPostingSuggestionQuery {
-  @ApiPropertyOptional({ maxLength: JOURNAL_DESCRIPTION_MAX_LENGTH })
+  @ApiPropertyOptional({ maxLength: POSTING_SUGGESTION_TEXT_MAX_LENGTH })
   @IsOptional()
   @Transform(trimText)
   @IsString()
-  @MaxLength(JOURNAL_DESCRIPTION_MAX_LENGTH)
+  @MaxLength(POSTING_SUGGESTION_TEXT_MAX_LENGTH)
   description?: string;
 
   @OptionalIdField('A partner the entry names')
@@ -112,6 +130,15 @@ export class BookRateQueryDto implements IBookRateQuery {
 
   @OptionalIdField('The posted entry being amended: its own lines do not count')
   excludeEntryId?: string;
+}
+
+/** The days of credit of the partners of a form. */
+export class PartnerTermsInputDto implements IPartnerTermsInput {
+  @ApiProperty({ type: String, format: 'uuid', isArray: true, maxItems: PARTNER_TERMS_MAX })
+  @IsArray()
+  @ArrayMaxSize(PARTNER_TERMS_MAX)
+  @IsUUID('all', { each: true })
+  partnerIds!: string[];
 }
 
 /** Route 4.1. Every filter applies together; the order is fixed (QT-38). */
@@ -158,6 +185,25 @@ export class GeneralJournalQueryDto extends BookPageQueryDto implements IGeneral
 
   @OptionalFlagField('Only the lines of entries marked "Cần xuất lại" (FIN-02 QT-89 m)')
   needsMisaReexport?: boolean;
+
+  @BooksVersionField()
+  version?: EBooksVersion;
+
+  @ApiPropertyOptional({
+    enum: Object.values(EMisaEntryState),
+    description: 'Only with version=MISA (UC 4.18)',
+  })
+  @IsOptional()
+  @IsIn(Object.values(EMisaEntryState))
+  misaState?: EMisaEntryState;
+
+  @ApiPropertyOptional({
+    enum: Object.values(EMisaEntryLabel),
+    description: 'Only with version=MISA (UC 4.18)',
+  })
+  @IsOptional()
+  @IsIn(Object.values(EMisaEntryLabel))
+  misaLabel?: EMisaEntryLabel;
 }
 
 /** Route 4.2. */

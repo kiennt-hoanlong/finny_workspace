@@ -174,3 +174,28 @@ export const computeEntryChecksum = (
   const form = [CHECKSUM_VERSION, composeEntryCells(entry), ordered.map(composeLineCells)];
   return createHash('sha256').update(JSON.stringify(form), 'utf8').digest('hex');
 };
+
+type TComparedEntry = IChecksumEntry & { lines: readonly IChecksumLine[] };
+
+const NO_RATE = new Prisma.Decimal(0);
+
+const composeContentChecksum = (entry: TComparedEntry): string =>
+  computeEntryChecksum(
+    { ...entry, exchangeRate: NO_RATE },
+    entry.lines.map((line) => ({
+      ...line,
+      // While the rate was typed, every line of the entry had a kind of rate, one in dong too.
+      rateType: line.foreignAmount === null ? null : line.rateType,
+      lineExchangeRate: null,
+      suggestedBookRate: null,
+      rateOverrideReason: null,
+      roundingAdjusted: false,
+    })),
+  );
+
+/**
+ * UC 4.5, 3b: an amendment that changes nothing. The rates are left out, being worked out of the
+ * amounts: an entry posted while they were typed is still the same entry when it is sent back.
+ */
+export const isSameContent = (entry: TComparedEntry, amended: TComparedEntry): boolean =>
+  composeContentChecksum(entry) === composeContentChecksum(amended);

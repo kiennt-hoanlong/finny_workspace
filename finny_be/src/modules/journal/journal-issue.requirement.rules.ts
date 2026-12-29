@@ -40,15 +40,27 @@ export const composeDimensionIssue = (
 });
 
 /**
- * A fund source is of one account (FIN-02 QT-59 f): on a line of another account the line has none
- * of its own. One that is not found is told as such by `findReferenceIssues`, not as missing.
+ * UC 4.2, 4f: a fund source is of one account (FIN-02 QT-59 f), and serves the accounts below it. No
+ * draft is saved with one of another account, and an amendment asks it of every line (UC 4.5, 4a).
+ * One that is not found is told as such by `findReferenceIssues`.
  */
-const hasOwnFundSource = ({ line, references }: IRequirementIssueCheck): boolean => {
-  if (line.fundSourceId === null) {
-    return false;
+const findFundSourceIssues = ({
+  line,
+  account,
+  references,
+}: IRequirementIssueCheck): TLineIssue[] => {
+  const fundSource =
+    line.fundSourceId === null ? undefined : references.cashSources.get(line.fundSourceId);
+  if (fundSource === undefined) {
+    return [];
   }
-  const fundSource = references.cashSources.get(line.fundSourceId);
-  return fundSource === undefined || fundSource.accountId === line.accountId;
+  const isOfAccount = [account.id, ...account.parentIds].includes(fundSource.accountId);
+  return issueIf(!isOfAccount, {
+    code: EJournalIssueCode.LineFundSourceOtherAccount,
+    severity: EJournalIssueSeverity.Error,
+    field: 'fundSourceId',
+    params: { reference: fundSource.code, accountCode: account.code },
+  });
 };
 
 const isProjectCost = ({ line, references }: IRequirementIssueCheck): boolean =>
@@ -57,8 +69,9 @@ const isProjectCost = ({ line, references }: IRequirementIssueCheck): boolean =>
 
 /**
  * QT-12, QT-13, QT-14a: what the account asks of the line. A draft may still lack them (UC 4.2
- * step 9), posting may not (UC 4.4 exceptions 6a to 6c). No flag of FIN-02 asks for a sub-item of
- * a project, so `PROJECT_ITEM` is never asked for.
+ * step 9), posting may not (UC 4.4 exceptions 6a to 6c); a fund source it names has to be of the
+ * account at once. No flag of FIN-02 asks for a sub-item of a project, so `PROJECT_ITEM` is never
+ * asked for.
  */
 export const findRequirementIssues = (check: IRequirementIssueCheck): TLineIssue[] => {
   const { line, account } = check;
@@ -77,9 +90,10 @@ export const findRequirementIssues = (check: IRequirementIssueCheck): TLineIssue
       required(EJournalIssueCode.LinePartyRequired, 'partnerId'),
     ),
     ...issueIf(
-      account.requiresCashSource && !hasOwnFundSource(check),
+      account.requiresCashSource && line.fundSourceId === null,
       required(EJournalIssueCode.LineFundSourceRequired, 'fundSourceId'),
     ),
+    ...findFundSourceIssues(check),
     ...issueIf(
       account.requiresEmployee && line.employeeId === null,
       composeDimensionIssue(Employee, 'employeeId', accountCode),

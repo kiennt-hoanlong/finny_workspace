@@ -1,13 +1,18 @@
 import {
+  computeBookDong,
   EJournalEntryCopyKind,
   EJournalEntryKind,
   EJournalEntryOrigin,
   EJournalEntryStatus,
   ICodedRef,
+  takesForeignAmount,
   TJournalEntryCopyLine,
 } from '@finny/shared';
+import { EmployeeStatus } from '@prisma/client';
+import { isPaidAtBookRate } from './journal-book-rate.rules';
 import { findReferenceIssues, TLineReferenceField } from './journal-issue.reference.rules';
-import type { ILineReferences } from './ledger-catalog.service';
+import { normalizeCurrency } from './journal-line.rules';
+import type { ILineReferences, IPostingAccount } from './ledger-catalog.service';
 
 /** What decides whether an entry may be copied. */
 export interface ICopySource {
@@ -34,16 +39,21 @@ export const isCopyAllowed = (copyKind: EJournalEntryCopyKind, source: ICopySour
   );
 };
 
-/** The fields of a line a copy empties when what they name is no longer in use. */
-type TClearableField = Exclude<TLineReferenceField, 'accountId'>;
-
 type TClearableRef = keyof Pick<
   TJournalEntryCopyLine,
-  'partner' | 'employee' | 'department' | 'expenseItem' | 'project' | 'projectItem' | 'fundSource'
+  | 'account'
+  | 'partner'
+  | 'employee'
+  | 'department'
+  | 'expenseItem'
+  | 'project'
+  | 'projectItem'
+  | 'fundSource'
 >;
 
 /** Each field with the reference of the line it names, in the order of the line's columns. */
-const CLEARABLE: readonly (readonly [TClearableField, TClearableRef])[] = [
+const CLEARABLE: readonly (readonly [TLineReferenceField, TClearableRef])[] = [
+  ['accountId', 'account'],
   ['partnerId', 'partner'],
   ['employeeId', 'employee'],
   ['departmentId', 'department'],
@@ -55,15 +65,23 @@ const CLEARABLE: readonly (readonly [TClearableField, TClearableRef])[] = [
 
 const idOf = (ref: ICodedRef | null): string | null => ref?.id ?? null;
 
+/** A line as the entry has it: its account is there, whatever has become of it since. */
+export type TCopiedLine = TJournalEntryCopyLine & { account: ICodedRef };
+
+interface ICopiedReferences {
+  /** The account of the line as it is today; `undefined` when the company sees it no more. */
+  account: IPostingAccount | undefined;
+  references: ILineReferences;
+}
+
 /**
- * QT-77 a: a copied line keeps its dimensions, except those no longer in use at the company, which
- * the form shows empty and names (`clearedFields`). A sub-item goes with its project. The account
- * stays whatever its state: a line has one, and the form refuses one out of use.
+ * QT-77 a: a copied line keeps its account and its dimensions, except those no longer in use at the
+ * company, which the form shows empty and names (`clearedFields`). A sub-item goes with its project.
  */
 export const clearUnusableReferences = (
-  line: TJournalEntryCopyLine,
-  references: ILineReferences,
-): { line: TJournalEntryCopyLine; cleared: TClearableField[] } => {
+  line: TCopiedLine,
+  { account, references }: ICopiedReferences,
+): { line: TJournalEntryCopyLine; cleared: TLineReferenceField[] } => {
   const issues = findReferenceIssues({
     line: {
       accountId: line.account.id,
@@ -77,14 +95,59 @@ export const clearUnusableReferences = (
     },
     references,
     savedLine: undefined,
+    isDraft: true,
   });
   const flagged = new Set(issues.map(({ field }) => field));
   if (flagged.has('projectId') && line.projectItem !== null) {
     flagged.add('projectItemId');
   }
+  // An employee is never stopped, only resigned. A line may still name one, chosen again on purpose.
+  const employee = line.employee && references.employees.get(line.employee.id);
+  if (employee?.status === EmployeeStatus.RESIGNED) {
+    flagged.add('employeeId');
+  }
+  // QT-14b: out of use, locked, or divided into accounts below it since.
+  if (account === undefined || account.block !== null) {
+    flagged.add('accountId');
+  }
   const cleared = CLEARABLE.filter(([field]) => flagged.has(field));
   return {
-    line: cleared.reduce((copy, [, ref]) => ({ ...copy, [ref]: null }), line),
+    line: cleared.reduce<TJournalEntryCopyLine>(
+      (copy, [, ref]) => ({ ...copy, [ref]: null }),
+      line,
+    ),
     cleared: cleared.map(([field]) => field),
+  };
+};
+
+interface ICopyCurrencyContext {
+  entryCurrency: string;
+  /** The account the line was written to, also where the form is to choose another. */
+  account: IPostingAccount | undefined;
+  /** The book rate of its fund source today; `null` when there is none to fill it in at. */
+  bookRate: string | null;
+}
+
+/**
+ * "Nhân bản" and "Lập lại" keep the two amounts of a line, except where it pays foreign currency
+ * out at "Ghi sổ": its dong are filled in again at the book rate of today, or left empty without
+ * one. Every rate follows the amounts.
+ */
+export const refillCurrency = (
+  line: TJournalEntryCopyLine,
+  { entryCurrency, account, bookRate }: ICopyCurrencyContext,
+): TJournalEntryCopyLine => {
+  const { foreignAmount } = line;
+  const isRefilled = foreignAmount !== null && isPaidAtBookRate(line, account);
+  const refilled = isRefilled
+    ? { ...line, credit: bookRate === null ? 0 : computeBookDong(foreignAmount, bookRate) }
+    : line;
+  return {
+    ...refilled,
+    ...normalizeCurrency(refilled, {
+      entryCurrency,
+      tracksForeignCurrency: account !== undefined && takesForeignAmount(account),
+    }),
+    rateOverrideReason: null,
   };
 };
