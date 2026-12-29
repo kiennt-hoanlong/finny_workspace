@@ -16,8 +16,8 @@ export const usePartnerGroupsQuery = (filter: TPartnerGroupFilter = {}) =>
 /**
  * A write to a group: the partners it belongs to show its code and its name, so whatever is on
  * screen is read again. After a refusal the groups are read again too: one was changed or deleted
- * meanwhile, or took a partner. `onDone` comes last, even once the page was left
- * (`useUpdatePartnerMutation`).
+ * meanwhile, or took a partner. That read is not waited for: the refusal is told at once. `onDone`
+ * comes last, even once the page was left (`useUpdatePartnerMutation`).
  */
 const usePartnerGroupWrite = <TVariables, TWritten>(
   mutationFn: (variables: TVariables) => Promise<TWritten>,
@@ -30,7 +30,9 @@ const usePartnerGroupWrite = <TVariables, TWritten>(
       await refreshAfterWrite(queryClient, [partnerGroupKeys.all]);
       onDone(written);
     },
-    onError: async () => queryClient.invalidateQueries({ queryKey: partnerGroupKeys.all }),
+    onError: () => {
+      void queryClient.invalidateQueries({ queryKey: partnerGroupKeys.all });
+    },
   });
 };
 

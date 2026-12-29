@@ -17,22 +17,18 @@ interface IPartnerPageBoxProps {
 
 /**
  * "Ô số trang" (UC 4.1 step 1): the number of the page on screen. Another one typed goes to its
- * page at Enter, or once the box is left; one past the last page, to the last page. Left empty, it
- * shows the page on screen again.
+ * page at Enter, or once the box is left; one past the last page, to the last page. The box then
+ * shows the page on screen again until the one asked for comes, as it does when left empty: a
+ * filter or another order may lead elsewhere first.
  */
 export const PartnerPageBox = ({ page, pageCount, onPageChange }: IPartnerPageBoxProps) => {
   const { t } = useTranslation('partner');
-  /** What was typed, kept until its page comes: `null` once the box follows the list. */
+  /** What was typed and not asked for yet: `null` while the box follows the list. */
   const [typed, setTyped] = useState<string | null>(null);
-  const [shownPage, setShownPage] = useState(page);
-  if (page !== shownPage) {
-    setShownPage(page);
-    setTyped(null);
-  }
 
   const goToTyped = (): void => {
     const asked = typed ? Math.min(Math.max(Number(typed), 1), pageCount) : page;
-    setTyped(asked === page ? null : String(asked));
+    setTyped(null);
     if (asked !== page) onPageChange(asked);
   };
   const handleChange = (event: ChangeEvent<HTMLInputElement>): void =>

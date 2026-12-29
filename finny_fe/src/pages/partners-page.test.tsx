@@ -211,15 +211,21 @@ describe('PartnersPage, "Xuất ra Excel"', () => {
       expect(queries).toEqual([]);
     });
 
-    it('holds the item of the "…" menu, with the reason under it', async () => {
+    it('holds the item of the "…" menu, within reach of the keys, with the reason under it', async () => {
+      const queries = answerExport();
       renderPage('?q=zzz');
       expect(await screen.findByText('No matching results')).toBeInTheDocument();
 
       await userEvent.click(screen.getByRole('button', { name: 'More actions' }));
 
       const item = screen.getByRole('menuitem', { name: new RegExp(`^${EXPORT}`) });
-      expect(item).toBeDisabled();
+      expect(item).toHaveAttribute('aria-disabled', 'true');
       expect(within(item).getByText(NOTHING)).toBeVisible();
+      await userEvent.keyboard('e');
+      expect(item).toHaveFocus();
+      await userEvent.keyboard('{Enter}');
+      expect(item).toBeInTheDocument();
+      expect(queries).toEqual([]);
     });
   });
 

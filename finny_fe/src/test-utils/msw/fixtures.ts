@@ -63,7 +63,8 @@ import type { TAuthUser } from '@/features/auth';
 import type { IPaginatedResponse } from '@/lib';
 
 export const partnerGroupFixture: IPartnerGroup = {
-  id: 'pg-1',
+  // An id of the API: the list drops any other from its address.
+  id: '5e0c1f6a-2f0b-4a53-9d55-7a1f0c9be001',
   code: 'VPP',
   name: 'Office supplies',
   isActive: true,
@@ -75,7 +76,7 @@ export const partnerGroupFixture: IPartnerGroup = {
 /** No partner in it: the only kind of group that can be deleted (QT-35 b). */
 export const emptyPartnerGroupFixture: IPartnerGroup = {
   ...partnerGroupFixture,
-  id: 'pg-2',
+  id: '5e0c1f6a-2f0b-4a53-9d55-7a1f0c9be002',
   code: 'VT',
   name: 'Building materials',
   partnerCount: 0,

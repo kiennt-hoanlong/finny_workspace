@@ -47,11 +47,13 @@ export const PartnerList = ({ loading, renderError }: IPartnerListSlots) => {
     : t('list.count', { count: meta.total, total });
   const hasRows = items.length > 0;
   const isMergedList = params.status === EPartnerStatus.Merged;
-  const empty = isPartnerListFiltered(params) ? (
-    <PartnerListNotFound />
-  ) : (
-    <PartnerListEmpty message={t('list.empty')} />
-  );
+  // Until the answer to a cleared filter comes, what is on screen is still what the filter found.
+  const empty =
+    isPartnerListFiltered(params) || query.isPlaceholderData ? (
+      <PartnerListNotFound />
+    ) : (
+      <PartnerListEmpty message={t('list.empty')} />
+    );
 
   return (
     <>

@@ -1,5 +1,7 @@
 import { EPartnerSort, EPartnerSource, EPartnerStatus, ESortDirection } from '@finny/shared';
 
+import { partnerGroupFixture } from '@/test-utils';
+
 import {
   isPartnerListFiltered,
   PARTNER_FILTER_ALL,
@@ -36,12 +38,12 @@ const january: TPartnerListParams = {
 };
 
 describe('toPartnerListQuery', () => {
-  it('asks for the first page of partners in use, in the order of their codes, by default', () => {
+  it('asks for the first page of partners in use by default, and names no order', () => {
     expect(toPartnerListQuery(defaults)).toEqual({
       page: 1,
       limit: PARTNER_LIST_PAGE_SIZE,
-      sort: EPartnerSort.Code,
-      direction: ESortDirection.Asc,
+      sort: undefined,
+      direction: undefined,
       q: '',
       isCustomer: undefined,
       isSupplier: undefined,
@@ -51,6 +53,17 @@ describe('toPartnerListQuery', () => {
       groupId: undefined,
       createdFrom: undefined,
       createdTo: undefined,
+    });
+  });
+
+  it('names the part of the order that is not the default one', () => {
+    expect(toPartnerListQuery({ ...defaults, sort: EPartnerSort.Name })).toMatchObject({
+      sort: EPartnerSort.Name,
+      direction: undefined,
+    });
+    expect(toPartnerListQuery({ ...defaults, direction: ESortDirection.Desc })).toMatchObject({
+      sort: undefined,
+      direction: ESortDirection.Desc,
     });
   });
 
@@ -78,7 +91,8 @@ describe('toPartnerListQuery', () => {
     );
     expect(toPartnerListQuery({ ...defaults, internal: 'yes' }).isInternal).toBe(true);
     expect(toPartnerListQuery({ ...defaults, internal: 'no' }).isInternal).toBe(false);
-    expect(toPartnerListQuery({ ...defaults, group: 'pg-1' }).groupId).toBe('pg-1');
+    const { id } = partnerGroupFixture;
+    expect(toPartnerListQuery({ ...defaults, group: id }).groupId).toBe(id);
   });
 
   it('asks for the partners created between the two days of "Ngày tạo", on the page', () => {
@@ -146,6 +160,21 @@ describe('PARTNER_FILTERS_CLEARED', () => {
   });
 });
 
+describe('the group in the URL', () => {
+  it('is the id of a group, and nothing else', () => {
+    const { group } = partnerListSearchParams;
+    const { id } = partnerGroupFixture;
+
+    expect(group.serialize(id)).toBe(id);
+    expect([id, 'VPP', `${id}0`, ''].map((text) => group.parse(text))).toEqual([
+      id,
+      null,
+      null,
+      null,
+    ]);
+  });
+});
+
 describe('the days of "Ngày tạo" in the URL', () => {
   it('keeps a day that exists, written yyyy-mm-dd', () => {
     expect(toPartnerDay('2027-01-31')).toBe('2027-01-31');
@@ -183,7 +212,7 @@ describe('isPartnerListFiltered', () => {
     { status: PARTNER_FILTER_ALL },
     { source: EPartnerSource.Excel },
     { internal: 'no' },
-    { group: 'pg-1' },
+    { group: partnerGroupFixture.id },
   ])('is true once %o narrows the list', (narrowed) => {
     expect(isPartnerListFiltered({ ...defaults, ...narrowed })).toBe(true);
   });

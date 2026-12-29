@@ -38,9 +38,12 @@ export interface IPartnerExport {
 /** `empty`: the last partner of the list left it since the list was read. */
 type TPartnerExportFailure = TWorkbookFailure | { step: 'empty' };
 
+/** The common sentences that say no more than that no answer came. */
+const NO_ANSWER_KEYS: readonly string[] = ['error.timeout', 'error.unexpected'];
+
 /** 6b: the rows never came, as against an answer that says why there are none. */
 const isRowsLost = (error: unknown): boolean =>
-  isConnectionLost(error) || getErrorTextKey(error) === 'error.unexpected';
+  isConnectionLost(error) || NO_ANSWER_KEYS.includes(getErrorTextKey(error));
 
 /**
  * QT-36: the partners the list shows, every page of them, written to an `.xlsx` file in the

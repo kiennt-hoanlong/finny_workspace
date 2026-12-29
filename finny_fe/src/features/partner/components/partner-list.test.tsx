@@ -12,6 +12,7 @@ import { authKeys } from '@/features/auth';
 import {
   fin03Cells,
   partnerFixture,
+  partnerGroupFixture,
   partnerPageFixture,
   renderWithProviders,
   server,
@@ -170,16 +171,18 @@ describe('PartnerList', () => {
     expect(screen.queryByText(/rows per page/)).not.toBeInTheDocument();
   });
 
-  it.each(['?q=zzz', '?role=supplier', '?status=all&source=EXCEL', '?group=pg-1'])(
-    'says that nothing matches when %s hides every partner (3a)',
-    async (searchParams) => {
-      answerPartners(emptyPage);
-      renderList(searchParams);
+  it.each([
+    '?q=zzz',
+    '?role=supplier',
+    '?status=all&source=EXCEL',
+    `?group=${partnerGroupFixture.id}`,
+  ])('says that nothing matches when %s hides every partner (3a)', async (searchParams) => {
+    answerPartners(emptyPage);
+    renderList(searchParams);
 
-      expect(await screen.findByText('No matching results')).toBeInTheDocument();
-      expect(screen.queryByText('No partner in use yet')).not.toBeInTheDocument();
-    },
-  );
+    expect(await screen.findByText('No matching results')).toBeInTheDocument();
+    expect(screen.queryByText('No partner in use yet')).not.toBeInTheDocument();
+  });
 
   it('offers whoever may create partners to add one when nothing matches (3a)', async () => {
     signInWith(fin03Cells(EPermissionAction.Create));
@@ -234,23 +237,24 @@ describe('PartnerList', () => {
     const press = (column: string) => userEvent.click(table.getByRole('button', { name: column }));
     /** What the last request asks for, and how the two headers and the footer tell the order. */
     const expectOrder = async (
-      asked: Record<'sort' | 'direction' | 'page', string>,
+      asked: { page: string; sort?: string; direction?: string },
       headers: Record<'Code' | 'Name', string | null>,
       footer: RegExp,
     ): Promise<void> => {
       await waitFor(() =>
-        expect(Object.fromEntries(requests.at(-1) ?? [])).toMatchObject({ q: 'minh an', ...asked }),
+        expect(Object.fromEntries(requests.at(-1) ?? [])).toEqual({
+          q: 'minh an',
+          limit: '50',
+          status: 'ACTIVE',
+          ...asked,
+        }),
       );
       Object.entries(headers).forEach(([name, sorted]) => {
         expect(table.getByRole('columnheader', { name }).getAttribute('aria-sort')).toBe(sorted);
       });
       expect(screen.getByText(footer)).toBeInTheDocument();
     };
-    await expectOrder(
-      { sort: 'code', direction: 'asc', page: '2' },
-      { Code: 'ascending', Name: null },
-      /sorted by code$/,
-    );
+    await expectOrder({ page: '2' }, { Code: 'ascending', Name: null }, /sorted by code$/);
     expect(table.getAllByRole('button').map(({ textContent }) => textContent)).toEqual([
       'Code',
       'Name',
@@ -258,7 +262,7 @@ describe('PartnerList', () => {
 
     await press('Name');
     await expectOrder(
-      { sort: 'name', direction: 'asc', page: '1' },
+      { sort: 'name', page: '1' },
       { Code: null, Name: 'ascending' },
       /sorted by name$/,
     );
@@ -269,14 +273,10 @@ describe('PartnerList', () => {
       /sorted by name, descending$/,
     );
     await press('Code');
-    await expectOrder(
-      { sort: 'code', direction: 'asc', page: '1' },
-      { Code: 'ascending', Name: null },
-      /sorted by code$/,
-    );
+    await expectOrder({ page: '1' }, { Code: 'ascending', Name: null }, /sorted by code$/);
     await press('Code');
     await expectOrder(
-      { sort: 'code', direction: 'desc', page: '1' },
+      { direction: 'desc', page: '1' },
       { Code: 'descending', Name: null },
       /sorted by code, descending$/,
     );

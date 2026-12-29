@@ -25,7 +25,7 @@ interface IPartnerGroupTableProps {
   isBusy: boolean;
   /** `opener`: the button pressed, which takes the focus back afterwards. */
   onEdit: (group: IPartnerGroup, opener: HTMLElement) => void;
-  onDelete: (group: IPartnerGroup) => void;
+  onDelete: (group: IPartnerGroup, opener: HTMLElement) => void;
 }
 
 interface IPartnerGroupDeleteButtonProps extends Pick<
@@ -54,7 +54,7 @@ const PartnerGroupDeleteButton = ({ group, isBusy, onDelete }: IPartnerGroupDele
       aria-label={name}
       className={styles.delete}
       disabled={isBusy}
-      onClick={() => onDelete(group)}
+      onClick={(event) => onDelete(group, event.currentTarget)}
       size="sm"
       variant="link"
     >

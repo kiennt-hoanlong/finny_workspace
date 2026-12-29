@@ -64,7 +64,8 @@ export const PartnerListMoreMenu = ({ onOpenGroups, partnerExport }: IPartnerLis
       {canUpdateGroups ? <MenuItem onSelect={onOpenGroups}>{t('group.title')}</MenuItem> : null}
       {exportItem ? (
         <MenuItem
-          disabled={exportItem.isExporting || exportItem.isEmpty}
+          disabled={exportItem.isExporting}
+          isHeld={exportItem.isEmpty}
           onSelect={exportItem.start}
         >
           {exportItem.isExporting ? t('list.exporting') : t('list.export')}

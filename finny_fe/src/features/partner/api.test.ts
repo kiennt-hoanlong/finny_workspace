@@ -120,7 +120,7 @@ describe('partner api', () => {
 
     await deletePartnerGroup(partnerGroupFixture);
 
-    expect(address?.pathname).toBe('/api/backend/partner-groups/pg-1');
+    expect(address?.pathname).toBe(`/api/backend/partner-groups/${partnerGroupFixture.id}`);
     expect(address?.searchParams.get('expectedUpdatedAt')).toBe(partnerGroupFixture.updatedAt);
   });
 

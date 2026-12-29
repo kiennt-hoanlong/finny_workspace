@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { EApiErrorCode, EAuditObjectType } from '@finny/shared';
 import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { http, HttpResponse } from 'msw';
+import { delay, http, HttpResponse } from 'msw';
 
 import { makeQueryClient } from '@/lib';
 import {
@@ -319,6 +319,34 @@ describe('PartnerGroupDialog, "Thêm" (QT-35 b)', () => {
     expect(nameBox()).toHaveValue('Dịch vụ');
   });
 
+  it('tells why the save failed at once, while the groups are still being read again', async () => {
+    serveGroups();
+    await openDialog();
+    server.use(
+      http.post('*/partner-groups', () => HttpResponse.error()),
+      http.get('*/partner-groups', async () => delay('infinite')),
+    );
+    await openNew('DV', 'Dịch vụ');
+    await press('Lưu');
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Không kết nối được tới Finny');
+    expect(screen.getByRole('button', { name: 'Lưu' })).toBeEnabled();
+  });
+
+  it('MSG-CHUNG-01 keeps what was typed when the right to edit was taken away meanwhile', async () => {
+    serveGroups();
+    refuse('post', { code: EApiErrorCode.PermissionDenied }, 403);
+    await openDialog();
+    await openNew('DV', 'Dịch vụ');
+    await press('Lưu');
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Bạn không có quyền làm việc này. Hãy liên hệ quản trị viên',
+    );
+    expect(codeBox()).toHaveValue('DV');
+    expect(nameBox()).toHaveValue('Dịch vụ');
+  });
+
   it('starts nothing else while the group is being saved', async () => {
     serveGroups();
     const { promise, resolve } = Promise.withResolvers<undefined>();
@@ -365,7 +393,7 @@ describe('PartnerGroupDialog, "Sửa" (QT-35 b)', () => {
     expect(writes).toEqual([
       {
         method: 'PATCH',
-        path: '/partner-groups/pg-1',
+        path: `/partner-groups/${partnerGroupFixture.id}`,
         query: {},
         body: {
           name: 'Văn phòng phẩm, giấy in',
@@ -518,6 +546,7 @@ describe('PartnerGroupDialog, "Xóa" (QT-35 b)', () => {
     await press('Xóa nhóm VT');
     await answer(DELETE_VT, 'Không');
     expect(writes).toEqual([]);
+    expect(screen.getByRole('button', { name: 'Xóa nhóm VT' })).toHaveFocus();
 
     await press('Xóa nhóm VT');
     await answer(DELETE_VT, 'Xóa');
@@ -526,7 +555,7 @@ describe('PartnerGroupDialog, "Xóa" (QT-35 b)', () => {
     expect(writes).toEqual([
       {
         method: 'DELETE',
-        path: '/partner-groups/pg-2',
+        path: `/partner-groups/${emptyPartnerGroupFixture.id}`,
         query: { expectedUpdatedAt: emptyPartnerGroupFixture.updatedAt },
         body: null,
       },
@@ -540,12 +569,24 @@ describe('PartnerGroupDialog, "Xóa" (QT-35 b)', () => {
     serveGroups();
     refuse('delete', { code: EApiErrorCode.PartnerGroupHasPartners, mentions: ['3'] });
     await openDialog();
-    await press('Xóa nhóm VT');
+    const pressed = screen.getByRole('button', { name: 'Xóa nhóm VT' });
+    await userEvent.click(pressed);
+    const joined = GROUPS.map((group) => ({ ...group, partnerCount: 3 }));
+    server.use(
+      http.get('*/partner-groups', () =>
+        HttpResponse.json({ ...partnerGroupPageFixture, items: joined }),
+      ),
+    );
     await answer(DELETE_VT, 'Xóa');
 
     const question = screen.getByRole('dialog', { name: DELETE_VT });
     expect(await within(question).findByRole('alert')).toHaveTextContent(IN_USE);
     expect(within(question).getByRole('button', { name: 'Xóa' })).toBeDisabled();
+
+    // A dimmed "Xóa" takes the place of the one pressed.
+    await waitFor(() => expect(pressed).not.toBeInTheDocument());
+    await answer(DELETE_VT, 'Không');
+    expect(addButton()).toHaveFocus();
   });
 
   it('closes the open row of the group deleted, and nothing asks about it', async () => {
@@ -575,8 +616,8 @@ describe('PartnerGroupDialog, "Xóa" (QT-35 b)', () => {
   });
 
   it.each([
-    ['?group=pg-2&page=2', ''],
-    ['?group=pg-1&page=2', '?group=pg-1&page=2'],
+    [`?group=${emptyPartnerGroupFixture.id}&page=2`, ''],
+    [`?group=${partnerGroupFixture.id}&page=2`, `?group=${partnerGroupFixture.id}&page=2`],
   ])('leaves the list at %s filtered by no group that is gone', async (searchParams, left) => {
     serveGroups();
     const urls: string[] = [];
@@ -611,7 +652,7 @@ describe('PartnerGroupDialog, "Xóa" (QT-35 b)', () => {
     };
     renderWithProviders(<LeavablePage />, {
       locale: 'vi',
-      searchParams: '?group=pg-2&page=2',
+      searchParams: `?group=${emptyPartnerGroupFixture.id}&page=2`,
       hasUrlMemory: true,
       onUrlUpdate,
     });

@@ -33,7 +33,13 @@ import type { TPartnerGroupRow } from '../use-partner-group-row';
 
 interface IPartnerGroupListProps {
   groupRow: TPartnerGroupRow;
-  onDelete: (group: IPartnerGroup) => void;
+  onDelete: (group: IPartnerGroup, opener: HTMLElement) => void;
+}
+
+/** The group "Xóa" was pressed on, and that button. */
+interface IDeletion {
+  group: IPartnerGroup;
+  opener: HTMLElement;
 }
 
 /**
@@ -82,7 +88,7 @@ export const PartnerGroupDialog = ({ onClose }: { onClose: () => void }) => {
   const addButton = useRef<HTMLButtonElement>(null);
   const groupRow = usePartnerGroupRow(addButton);
   const { row, isSaving, leave } = groupRow;
-  const [deleting, setDeleting] = useState<IPartnerGroup | null>(null);
+  const [deletion, setDeletion] = useState<IDeletion | null>(null);
   const [{ group: filteredGroupId }, setListParams] = usePartnerListParams();
   const isMounted = useIsMounted();
   useHoldEscape(isSaving);
@@ -93,9 +99,15 @@ export const PartnerGroupDialog = ({ onClose }: { onClose: () => void }) => {
     if (row) groupRow.cancel();
     else onClose();
   };
-  const handleDeleted = (group: IPartnerGroup): void => {
-    // The question holds the focus until it is closed.
-    flushSync(() => setDeleting(null));
+  // The question holds the focus until it is closed.
+  const closeQuestion = (): void => flushSync(() => setDeletion(null));
+  const handleKept = ({ opener }: IDeletion): void => {
+    closeQuestion();
+    // A refusal may have put a dimmed "Xóa" in the place of the one pressed.
+    (opener.isConnected ? opener : addButton.current)?.focus();
+  };
+  const handleDeleted = ({ group }: IDeletion): void => {
+    closeQuestion();
     groupRow.settleDeleted(group);
     // The list must not go on filtering by a group that is gone. Once the page was left, the address
     // is the one of another page.
@@ -123,7 +135,10 @@ export const PartnerGroupDialog = ({ onClose }: { onClose: () => void }) => {
             {t('group.add')}
           </Button>
           {row ? <PartnerGroupForm key={row.group?.id ?? ''} groupRow={groupRow} /> : null}
-          <PartnerGroupList groupRow={groupRow} onDelete={setDeleting} />
+          <PartnerGroupList
+            groupRow={groupRow}
+            onDelete={(group, opener) => setDeletion({ group, opener })}
+          />
         </div>
         <DialogFooter className={styles.footer}>
           <Button disabled={isSaving} onClick={() => leave(onClose)} variant="outline">
@@ -132,11 +147,11 @@ export const PartnerGroupDialog = ({ onClose }: { onClose: () => void }) => {
         </DialogFooter>
       </Dialog>
       <LeaveFormQuestion {...groupRow.question} />
-      {deleting ? (
+      {deletion ? (
         <DeletePartnerGroupDialog
-          group={deleting}
-          onClose={() => setDeleting(null)}
-          onDeleted={() => handleDeleted(deleting)}
+          group={deletion.group}
+          onClose={() => handleKept(deletion)}
+          onDeleted={() => handleDeleted(deletion)}
         />
       ) : null}
     </>

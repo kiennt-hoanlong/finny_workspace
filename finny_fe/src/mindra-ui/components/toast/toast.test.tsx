@@ -116,6 +116,51 @@ describe('ToastProvider', () => {
       expect(screen.queryByRole('status')).not.toBeInTheDocument();
     });
 
+    it('stands in the dialog on top, then in the one under it, whichever opened last', () => {
+      /** A dialog, opened over the page while the sentence shows, and another over that one. */
+      const Stack = () => {
+        const { showToast } = useToast();
+        const [depth, setDepth] = useState(0);
+        return (
+          <>
+            <button onClick={() => showToast('Đã thêm nhóm VT')} type="button">
+              Lưu
+            </button>
+            <button onClick={() => setDepth(depth + 1)} type="button">
+              Mở
+            </button>
+            <button onClick={() => setDepth(depth - 1)} type="button">
+              Đóng
+            </button>
+            {depth > 0 ? (
+              <div aria-label="1" role="dialog">
+                <ToastOutlet />
+              </div>
+            ) : null}
+            {depth > 1 ? (
+              <div aria-label="2" role="dialog">
+                <ToastOutlet />
+              </div>
+            ) : null}
+          </>
+        );
+      };
+      render(
+        <ToastProvider>
+          <Stack />
+        </ToastProvider>,
+      );
+      const placeOf = () => screen.getByRole('status').closest('[role="dialog"]')?.ariaLabel;
+      press('Lưu');
+      const places = [placeOf()];
+      ['Mở', 'Mở', 'Đóng', 'Đóng'].forEach((name) => {
+        press(name);
+        places.push(placeOf());
+      });
+
+      expect(places).toEqual([undefined, '1', '2', '1', undefined]);
+    });
+
     it('stands in the page when the dialog closes with the write', () => {
       renderScreen(false);
       press('Lưu');

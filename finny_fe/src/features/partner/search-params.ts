@@ -1,5 +1,6 @@
 import { EPartnerSort, EPartnerSource, EPartnerStatus, ESortDirection } from '@finny/shared';
-import { parseAsInteger, parseAsString, parseAsStringLiteral } from 'nuqs';
+import { createParser, parseAsInteger, parseAsString, parseAsStringLiteral } from 'nuqs';
+import { z } from 'zod';
 
 import { isRangeBackwards, parseAsIsoDay } from '@/lib';
 import { readIsoDate } from '@mindra-ui';
@@ -40,6 +41,12 @@ export const PARTNER_INTERNAL_FILTERS = [PARTNER_FILTER_ALL, 'yes', 'no'] as con
  */
 export const toPartnerDay = (text: string): string | null => readIsoDate(text);
 
+/** The id of a partner group. Anything else, in a hand-edited address, filters nothing. */
+const parseAsGroupId = createParser({
+  parse: (text) => z.uuid().safeParse(text).data ?? null,
+  serialize: String,
+});
+
 /**
  * URL state of the partner list. The list opens on partners in use, as in the design; "all
  * statuses" needs its own value because an absent `status` means that default.
@@ -51,8 +58,7 @@ export const partnerListSearchParams = {
   status: parseAsStringLiteral(PARTNER_STATUS_FILTERS).withDefault(EPartnerStatus.Active),
   source: parseAsStringLiteral(PARTNER_SOURCE_FILTERS).withDefault(PARTNER_FILTER_ALL),
   internal: parseAsStringLiteral(PARTNER_INTERNAL_FILTERS).withDefault(PARTNER_FILTER_ALL),
-  /** The id of a partner group. */
-  group: parseAsString,
+  group: parseAsGroupId,
   createdFrom: parseAsIsoDay,
   createdTo: parseAsIsoDay,
   /** The column the list is sorted by; the other columns do not sort it (UC 4.1 step 1). */
@@ -128,12 +134,13 @@ export const toPartnerListFilter = ({
 
 /**
  * What `GET /partners` is asked for the list the URL describes. `getPartners` keeps a page or a
- * search text edited by hand inside what the backend accepts.
+ * search text edited by hand inside what the backend accepts. The order is left out while it is the
+ * default one: a backend still on the release before refuses a parameter it does not know.
  */
 export const toPartnerListQuery = (params: TPartnerListParams): IPartnerListQuery => ({
   page: params.page,
   limit: PARTNER_LIST_PAGE_SIZE,
-  sort: params.sort,
-  direction: params.direction,
+  sort: params.sort === EPartnerSort.Code ? undefined : params.sort,
+  direction: params.direction === ESortDirection.Asc ? undefined : params.direction,
   ...toPartnerListFilter(params),
 });

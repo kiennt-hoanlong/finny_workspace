@@ -23,24 +23,27 @@ export const usePartnerCompanySettingsQuery = (partnerId: string) =>
  * UC 4.7 "Lưu". The rows are read again whether it worked or not: a 409 (the partner merged, the
  * company stopped) or a timeout means the rows on screen are out of date. A partner merged
  * meanwhile is read again too, so the page shows what it has become. One deleted meanwhile has no
- * rows left to read: its page keeps what it shows, with who deleted it. `onDone` comes last, even
- * once the page was left (`useUpdatePartnerMutation`).
+ * rows left to read: its page keeps what it shows, with who deleted it. After a refusal none of it
+ * is waited for: the refusal is told at once. `onDone` comes last, even once the page was left
+ * (`useUpdatePartnerMutation`).
  */
 export const useUpdatePartnerCompanySettingMutation = (
   onDone: (saved: IPartnerCompanySetting) => void,
 ) => {
   const queryClient = useQueryClient();
+  const readRowsAgain = async (partnerId: string): Promise<void> =>
+    queryClient.invalidateQueries({ queryKey: partnerKeys.companySettings(partnerId) });
   return useMutation({
     mutationFn: updatePartnerCompanySetting,
-    onError: (error, { partnerId }) => {
-      if (hasErrorCode(error, EApiErrorCode.PartnerMerged, EApiErrorCode.NotFound)) {
-        void queryClient.invalidateQueries({ queryKey: partnerKeys.detail(partnerId) });
-      }
+    onSuccess: async (saved, { partnerId }) => {
+      await readRowsAgain(partnerId);
+      onDone(saved);
     },
-    onSettled: async (saved, error, { partnerId }) => {
+    onError: (error, { partnerId }) => {
       if (isPartnerRemoved(error)) return;
-      await queryClient.invalidateQueries({ queryKey: partnerKeys.companySettings(partnerId) });
-      if (saved) onDone(saved);
+      void readRowsAgain(partnerId);
+      if (hasErrorCode(error, EApiErrorCode.PartnerMerged, EApiErrorCode.NotFound))
+        void queryClient.invalidateQueries({ queryKey: partnerKeys.detail(partnerId) });
     },
   });
 };

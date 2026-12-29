@@ -157,25 +157,30 @@ describe('PartnerPager', () => {
       expect(pageBox()).toHaveValue(shown);
     });
 
-    it('keeps the number typed while its page is read, then shows the page that came', async () => {
+    it('shows the page on screen until the one asked for comes, and asks for that one once', async () => {
+      const onPageChange = vi.fn<(page: number) => void>();
       /** The page of the address, which moves later than asked to, or by the Back button. */
       const SlowList = () => {
         const page = Number(useSearchParams()[0].get('page') ?? 1);
-        return <PartnerPager meta={metaOf(180, page)} onPageChange={vi.fn()} />;
+        return <PartnerPager meta={metaOf(180, page)} onPageChange={onPageChange} />;
       };
       const { router } = renderWithProviders(<SlowList />);
 
       await userEvent.clear(pageBox());
-      await userEvent.type(pageBox(), '99{Enter}');
-      expect(pageBox()).toHaveValue('4');
+      await userEvent.type(pageBox(), '3{Enter}');
+      expect(pageBox()).toHaveValue('1');
       expect(screen.getByRole('status')).toHaveTextContent('Page 1 of 4');
+      // As a click on a column header does: it leaves the box, for the first page in another order.
+      await userEvent.tab();
+      await userEvent.click(pageBox());
+      await userEvent.tab();
+      expect(onPageChange.mock.calls).toEqual([[3]]);
 
       await act(async () => router.navigate('?page=4'));
       expect(pageBox()).toHaveValue('4');
       expect(screen.getByRole('status')).toHaveTextContent('Page 4 of 4');
 
       await act(async () => router.navigate(-1));
-      expect(pageBox()).toHaveFocus();
       expect(pageBox()).toHaveValue('1');
     });
   });

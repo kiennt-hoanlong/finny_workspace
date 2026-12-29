@@ -3,8 +3,14 @@
 }
 
 .tooltip {
+  /* Space kept between the tooltip and the edges of the window. */
+  --tooltip-edge: var(--mindra-space-2);
+
   position: fixed;
   z-index: 50;
+  box-sizing: border-box;
+  width: max-content;
+  max-width: calc(100vw - 2 * var(--tooltip-edge));
   padding: var(--mindra-tooltip-padding-y) var(--mindra-tooltip-padding-x);
   border-radius: var(--mindra-tooltip-radius);
   background: var(--mindra-primary);
@@ -12,13 +18,23 @@
   font-size: var(--mindra-font-size-xs);
   font-weight: var(--mindra-font-weight-regular);
   line-height: var(--mindra-font-line-height-xs);
-  white-space: nowrap;
+  /* Not those of the cell or the button it stands in. */
+  text-align: start;
+  white-space: normal;
   pointer-events: none;
 }
 
-/* top / left come from the trigger position (inline style); the gap is added here. */
+/*
+ * top / left come from the trigger position (inline style); the gap is added here. Centred on the
+ * trigger, or moved along it as far as the edge of the window asks.
+ */
 .top {
-  translate: -50% calc(-100% - var(--mindra-space-1-5));
+  translate: clamp(
+      var(--tooltip-edge) - var(--tooltip-left),
+      -50%,
+      100vw - var(--tooltip-edge) - var(--tooltip-left) - 100%
+    )
+    calc(-100% - var(--mindra-space-1-5));
 }
 
 .right {

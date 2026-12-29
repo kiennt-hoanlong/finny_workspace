@@ -15,12 +15,17 @@ import { PartnerList } from './partner-list';
 import { PartnerListToolbar } from './partner-list-toolbar';
 
 /** The toolbar writes the URL; the list shows what it asks the API for. */
-const renderDirectory = (searchParams = '') => {
+const renderDirectory = (
+  searchParams = '',
+  answer: (asked: URLSearchParams) => Response | Promise<Response> = () =>
+    HttpResponse.json(partnerPageFixture),
+) => {
   const requests: URLSearchParams[] = [];
   server.use(
     http.get('*/partners', ({ request }) => {
-      requests.push(new URL(request.url).searchParams);
-      return HttpResponse.json(partnerPageFixture);
+      const asked = new URL(request.url).searchParams;
+      requests.push(asked);
+      return answer(asked);
     }),
   );
   renderWithProviders(
@@ -129,11 +134,20 @@ describe('PartnerListToolbar', () => {
   );
 
   it('shows that the address narrows the list to a group which is no more', async () => {
-    const requests = renderDirectory('?group=pg-gone');
+    const gone = '5e0c1f6a-2f0b-4a53-9d55-7a1f0c9be0ff';
+    const requests = renderDirectory(`?group=${gone}`);
     await screen.findByText(partnerFixture.code);
 
     await waitFor(() => expect(filter('Partner group')).toHaveTextContent('—'));
-    expect(requests[0]?.get('groupId')).toBe('pg-gone');
+    expect(requests[0]?.get('groupId')).toBe(gone);
+  });
+
+  it('lists every group when the address names none that could be: the API would refuse it', async () => {
+    const requests = renderDirectory('?group=VPP');
+    await screen.findByText(partnerFixture.code);
+
+    expect(filter('Partner group')).toHaveTextContent('All');
+    expect(requests[0]?.has('groupId')).toBe(false);
   });
 
   it('says why the groups could not be read, and reads them again; the list stays in use', async () => {
@@ -159,20 +173,18 @@ describe('PartnerListToolbar', () => {
 describe('PartnerListToolbar, "Xóa bộ lọc" (UC 4.1 step 4)', () => {
   it('case 4: puts every filter back to its default, from the first page, and keeps the search', async () => {
     const requests = renderDirectory(
-      '?q=minh+an&role=supplier&status=INACTIVE&internal=yes&group=pg-1&source=EXCEL' +
-        '&createdFrom=2026-12-01&createdTo=2026-12-15&page=2',
+      `?q=minh+an&role=supplier&status=INACTIVE&internal=yes&group=${partnerGroupFixture.id}` +
+        '&source=EXCEL&createdFrom=2026-12-01&createdTo=2026-12-15&page=2',
     );
     await screen.findByText(partnerFixture.code);
     expect(Object.fromEntries(requests[0] ?? [])).toEqual({
       page: '2',
       limit: '50',
-      sort: 'code',
-      direction: 'asc',
       q: 'minh an',
       isSupplier: 'true',
       status: 'INACTIVE',
       isInternal: 'true',
-      groupId: 'pg-1',
+      groupId: partnerGroupFixture.id,
       source: 'EXCEL',
       createdFrom: '2026-12-01',
       createdTo: '2026-12-15',
@@ -184,13 +196,31 @@ describe('PartnerListToolbar, "Xóa bộ lọc" (UC 4.1 step 4)', () => {
     expect(Object.fromEntries(requests[1] ?? [])).toEqual({
       page: '1',
       limit: '50',
-      sort: 'code',
-      direction: 'asc',
       q: 'minh an',
       status: 'ACTIVE',
     });
     expectDefaultFilters();
     expect(screen.getByRole('searchbox', { name: 'Search partners' })).toHaveValue('minh an');
+  });
+
+  it('says that nothing matched until the whole list is read, never that there is no partner', async () => {
+    const { promise, resolve } = Promise.withResolvers<undefined>();
+    renderDirectory('?source=EXCEL', async (asked) => {
+      if (!asked.has('source')) await promise;
+      return HttpResponse.json({
+        items: [],
+        meta: { page: 1, limit: 50, total: 0, totalPages: 0 },
+      });
+    });
+    expect(await screen.findByText('No matching results')).toBeInTheDocument();
+
+    await clearFilters();
+
+    expect(filter('Source')).toHaveTextContent('All');
+    expect(screen.getByText('No matching results')).toBeInTheDocument();
+    expect(screen.queryByText('No partner in use yet')).not.toBeInTheDocument();
+    resolve(undefined);
+    expect(await screen.findByText('No partner in use yet')).toBeInTheDocument();
   });
 
   it('empties a day that could not be read too', async () => {

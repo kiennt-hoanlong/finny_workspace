@@ -140,6 +140,35 @@ describe('Menu', () => {
       ]);
     });
 
+    it('takes the focus to a held item, which does nothing and keeps the menu open', async () => {
+      const onSelect = vi.fn();
+      render(
+        <Menu trigger={<button type="button">Hành động</button>}>
+          <MenuItem>Sửa</MenuItem>
+          <MenuItem isHeld onSelect={onSelect}>
+            Xuất ra Excel
+          </MenuItem>
+        </Menu>,
+      );
+      await userEvent.click(screen.getByRole('button', { name: 'Hành động' }));
+      await userEvent.keyboard('{ArrowDown}');
+      const held = screen.getByRole('menuitem', { name: 'Xuất ra Excel' });
+      expect(held).toHaveFocus();
+      expect(held).toHaveAttribute('aria-disabled', 'true');
+
+      await userEvent.keyboard('{Enter}');
+      await userEvent.click(held);
+
+      expect([onSelect.mock.calls.length, screen.getByRole('menu')]).toEqual([
+        0,
+        expect.anything(),
+      ]);
+      const css = readCss('components/menu/menu.module.css');
+      expect(getCssDeclarations(css, ".item[aria-disabled='true']")).toEqual(
+        getCssDeclarations(css, '.item:disabled'),
+      );
+    });
+
     it('closes on Escape and returns the focus to the trigger', async () => {
       const { trigger } = renderMenu();
       await userEvent.click(trigger);
