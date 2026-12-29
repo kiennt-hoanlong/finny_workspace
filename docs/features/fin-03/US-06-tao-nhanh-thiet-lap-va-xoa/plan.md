@@ -29,11 +29,12 @@
 - **Tạo nhanh là `POST /partners` với `source: QUICK_CREATE`**: lệnh tạo chỉ nhận nguồn Nhập tay hoặc Tạo nhanh, lệnh sửa không đổi được nguồn; tư cách chọn sẵn là hàm `partnerRolesForAccount` trong `@finny/shared`, đọc Nguồn ngày đến hạn của tài khoản (QT-33 a), không so mã 131, 331.
 - **Hộp tạo nhanh nằm trong `features/partner`; màn bút toán chỉ mở hộp và nhận đối tác (TASK-1297)**: `QuickAddPartnerDialog` nhận tên đã gõ và tài khoản của dòng, gọi `onPick` một lần khi có đối tác, gọi `onClose` khi hết câu hỏi. Đối tác lên dòng trước khi hỏi bổ sung và hỏi tư cách, nên bấm "Bỏ qua" thì dòng vẫn có đối tác (4.4 4a, 4c).
 - **Câu hỏi thêm tư cách tách riêng (`usePartnerRoleQuestion`, `PartnerRoleQuestion`)**, vì QT-33 d áp cho mọi lần chọn ở ô Đối tác, không chỉ sau hộp tạo nhanh. Lệnh chỉ gửi một tư cách, không gửi `expectedUpdatedAt`: thêm một tư cách không đè lên thay đổi của người khác. Không hỏi với đối tác vừa thêm bằng hộp: người dùng vừa tự chọn tư cách.
-- **`POST /partners/:id/aliases` trả `savedAlias` (TASK-1297)**: tên vừa lưu, `null` khi đối tác đã mang tên ấy, để câu "Đã dùng …" nói đúng việc đã làm (QT-22 b), như lệnh chọn dòng chờ của US-03.
+- **`POST /partners/:id/aliases` trả `savedAlias` (TASK-1297)**: tên vừa lưu, `null` khi đối tác đã mang tên ấy, để câu "Đã dùng …" nói đúng việc đã làm (QT-22 b), như lệnh chọn dòng chờ của US-03. Hỏng mạng sau khi máy chủ đã lưu tên thì bấm lại chỉ còn "Đã dùng DT00125": lần đó đối tác đã mang tên ấy.
+- **Câu "Đã dùng …" hiện ngay khi tên lưu xong (TASK-1297)**, không chờ câu hỏi bổ sung và câu hỏi tư cách: đối tác lên dòng lúc đó, và rời trang giữa chừng vẫn đọc được. Câu nằm ở góc màn hình nên ở dưới lớp mờ khi còn hộp hỏi.
+- **Đối tác bị ngừng dùng sau lúc hộp "Có phải là …?" mở (TASK-1297)**: máy chủ không lưu tên, trả 409 `PARTNER_INACTIVE`; hộp hỏi dùng lại như với gợi ý đang Ngừng dùng (QT-22 g), nên hộp này không đưa đối tác Ngừng dùng vào dòng bút toán.
 
 ## Để lại cho story sau
 
-- Gắn nút "Ngừng dùng", "Dùng lại", "Xóa" và thẻ "Thiết lập theo pháp nhân" vào trang chi tiết (P0-T25 phần 2): `partner-detail-page.tsx` mới gắn thông tin chung, tài khoản ngân hàng và nút "Đề xuất gộp" (H04, H05, H08, R02, R05, R08).
 - Ô Đối tác của màn bút toán chưa mở hộp tạo nhanh và chưa hỏi thêm tư cách: TASK-1302 nối.
 - Đối tác "Khách lẻ" nạp sẵn (QT-37) chưa có; `WALK_IN_PARTNER_CODE` chừa sẵn để câu hỏi thêm tư cách bỏ qua đối tác này.
 - Các luật cần chứng từ hay số dư chờ FIN-13 (Q30): cảnh báo 1a và chặn xoá 3a, 3c của UC 4.8, cảnh báo 3d của UC 4.7, áp dụng thiết lập cho chứng từ ghi sổ sau lúc lưu (E03, E06, R03, R09).

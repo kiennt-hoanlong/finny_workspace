@@ -28,7 +28,7 @@
 - **Luật chỉ kiểm khi trường nó đọc thay đổi** (`bf79428`): đối tác lưu trước khi có luật, ví dụ dữ liệu cũ từ MISA, vẫn sửa được các trường khác.
 - **Nhiều đối tác trỏ cùng một pháp nhân** (QT-06 b, `bf79428`): bỏ unique index trên `internalCompanyId`. Máy chủ chỉ kiểm pháp nhân còn hoạt động khi trường này đổi, nên pháp nhân ngừng sau đó không khóa việc sửa đối tác.
 - **Tên gọi khác ở bảng riêng `partner_aliases`** (PR #17 `80e1eeb`): unique theo đối tác và `nameKey` (bỏ khoảng trắng thừa, chữ thường), nên hai lệnh thêm cùng lúc chỉ giữ một bản. Từ PR #39, tên có tên chuẩn hóa trùng tên chính hay một tên gọi khác thì không lưu, không báo lỗi (`carriesName`).
-- **Thêm tên gọi khác cần ô Thêm, xóa cần ô Sửa** (QT-22 b, PR #39): `POST /partners/:id/aliases` là bước "Dùng đối tác này" của người đang thêm đối tác.
+- **Thêm tên gọi khác cần ô Thêm, xóa cần ô Sửa** (QT-22 b, PR #39): `POST /partners/:id/aliases` là bước "Dùng đối tác này" của người đang thêm đối tác. Đối tác Ngừng dùng thì trả 409 `PARTNER_INACTIVE`, không lưu tên (TASK-1297): phải dùng lại trước (QT-22 g), như lệnh chọn dòng chờ của US-03.
 - **Đối tác đã gộp chỉ đọc** (QT-14 a): sửa và thêm tên gọi khác trả 409 `PARTNER_MERGED`; trang sửa quay về trang chi tiết.
 - **Người giữ vai trò Quản trị chỉ xem** (UC 4.2 1a): máy chủ từ chối mọi lệnh ghi FIN-03 của người giữ vai trò Quản trị ở bất kỳ công ty nào, ghi lý do `ADMINISTRATOR_ROLE`. Phiên của người này không có ô ghi FIN-03 (`withoutAdministratorRefusals`, PR #30), nên `CanWrite` tự ẩn nút. Phiên có thêm `isAdministrator` (PR #40) để màn hình chọn câu 1a.
 - **Ô quyền của lệnh sửa** (QT-19 d, e): route `PATCH /partners/:id` cần ô Xem; đổi `status` cần thêm ô Xóa, đổi trường khác cần ô Sửa.
