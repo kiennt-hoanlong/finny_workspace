@@ -6,6 +6,7 @@ import {
   IApiFieldError,
   IEmployeeDetail,
   IMMEDIATE_NOTICE_ROLES,
+  IRehireRecorded,
   IResignationRecorded,
 } from '@finny/shared';
 import { Injectable } from '@nestjs/common';
@@ -173,7 +174,7 @@ export class EmployeeLifecycleService {
   /**
    * "Làm việc lại", "Sửa ngày làm việc lại" and "Sửa ngày nghỉ ghi nhầm" (QT-23.4, QT-23.4a): a day
    * that is today or past, or a mistaken resignation, brings the record back at once, asked
-   * first for such a day; the account stays locked until an administrator opens it.
+   * first; the account stays locked until an administrator opens it.
    */
   async rehire(
     user: IAuthUser,
@@ -181,11 +182,11 @@ export class EmployeeLifecycleService {
     dto: RehireDto,
     audit: IAuditContext,
     action: 'rehire' | 'changeRehire' = 'rehire',
-  ): Promise<IEmployeeDetail> {
+  ): Promise<IRehireRecorded> {
     const companyId = workingCompanyOf(user);
     await this.access.assertWritable(companyId, id, audit, `/employees/${id}`);
     const today = calendarDateOf(new Date());
-    await this.prisma.serializable(async (tx) => {
+    const told = await this.prisma.serializable(async (tx) => {
       const record = await this.findRecord(tx, companyId, id, audit);
       this.assertAllowed(action, record);
       const resignationDate = toCalendarDate(record.resignationDate);
@@ -251,8 +252,15 @@ export class EmployeeLifecycleService {
           },
         }),
       );
+      return dto.isResignationMistaken
+        ? this.recordMistakenNotice(tx, record, resignationDate)
+        : { noticeIds: [], isAdministratorTold: false };
     });
-    return this.reads.findOne(user, id);
+    this.notifications.dispatchAll(told.noticeIds);
+    return {
+      ...(await this.reads.findOne(user, id)),
+      isAdministratorTold: told.isAdministratorTold,
+    };
   }
 
   /** "Hủy làm việc lại" (QT-23.4 c): the return date goes, the record stays resigned. */
@@ -436,6 +444,30 @@ export class EmployeeLifecycleService {
         },
       }),
     ];
+  }
+
+  /**
+   * QT-23.4a d, Bảng 3.3c: the administrators unlock the account and give its roles back. Someone
+   * told in their place (QT-46.7) does not count as an administrator told.
+   */
+  private async recordMistakenNotice(
+    tx: Prisma.TransactionClient,
+    record: TRecord,
+    lastDay: string,
+  ): Promise<{ noticeIds: string[]; isAdministratorTold: boolean }> {
+    if (record.userId === null) {
+      return { noticeIds: [], isAdministratorTold: false };
+    }
+    const { recipientIds, isInPlace } = await this.controlRecipients.findUnlockers(
+      tx,
+      record.companyId,
+      record.userId,
+    );
+    const noticeIds = await this.notifications.recordForAll(tx, recipientIds, {
+      kind: ENotificationKind.ResignationMistaken,
+      payload: { employeeName: record.fullName, lastDay },
+    });
+    return { noticeIds, isAdministratorTold: noticeIds.length > 0 && !isInPlace };
   }
 
   /**

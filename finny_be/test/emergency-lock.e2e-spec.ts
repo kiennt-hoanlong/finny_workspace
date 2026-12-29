@@ -93,7 +93,12 @@ describe('FIN-01 QT-10a e, UC 4.5 M1b: an account locked in an emergency (TASK-1
     const hr = await openSession(app, group.people.hrHead.email, { companyId: record.companyId });
     const reply = await app.api.post(`/employees/${record.id}/rehire`, {
       ...hr,
-      body: { date: null, isResignationMistaken: true, citizenId: null },
+      body: {
+        date: null,
+        isResignationMistaken: true,
+        citizenId: null,
+        acknowledged: ['RESIGNATION_MISTAKEN'],
+      },
     });
     expect(reply.status).toBe(200);
   };

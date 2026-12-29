@@ -89,6 +89,17 @@ describe('employee notices (FIN-01 Bảng 3.3a, 3.3d)', () => {
     );
   });
 
+  it('asks the administrators to unlock after a mistaken date (Bảng 3.3c, QT-23.4a d)', () => {
+    expect(
+      composeStoredMail(ENotificationKind.ResignationMistaken, {
+        employeeName: 'Trưởng bộ phận QC',
+        lastDay: '2027-10-15',
+      }).text,
+    ).toBe(
+      'Ngày nghỉ việc 15/10/2027 của Trưởng bộ phận QC bị ghi nhầm và đã được bỏ. Hãy mở khóa tài khoản và gán lại vai trò nếu đã gỡ',
+    );
+  });
+
   it('tells the director an approved account pays another record too (QT-44.7b)', () => {
     expect(
       composeStoredMail(ENotificationKind.PayrollAccountDuplicateControl, {

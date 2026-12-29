@@ -7,8 +7,13 @@ import { ITestApp, startApp } from './support/app';
 import { resetDatabase } from './support/database';
 import { createEmployed } from './support/resigned';
 
-const { ResignationDateFar, ResignationReminders, ResignationTakesEffect, RehireTakesEffect } =
-  EEmployeeWarning;
+const {
+  ResignationDateFar,
+  ResignationReminders,
+  ResignationTakesEffect,
+  RehireTakesEffect,
+  ResignationMistaken,
+} = EEmployeeWarning;
 const { DepartmentHead, LastAdministrator, LastCeo } = EResignationReminder;
 
 const day = (date: string): Date => new Date(`${date}T00:00:00.000Z`);
@@ -209,6 +214,62 @@ describe('Questions before a resignation or a return to work (e2e)', () => {
         expect(status).toBe(UserStatus.LOCKED);
       },
     );
+
+    it('asks before a mistaken date goes, then tells the administrator (H146, H147)', async () => {
+      const id = await resignedRecord();
+      const { hireDate, resignationDate } = await reload(id);
+
+      const asked = await rehire(id, null, [], true);
+
+      expect([asked.status, asked.code]).toEqual([409, ResignationMistaken]);
+      expect(asked.body).toMatchObject({ mentions: ['NV012', addDays(today, -7)] });
+      expect((await reload(id)).resignationDate).toEqual(resignationDate);
+      expect(await app.prisma.notificationOutbox.count()).toBe(0);
+
+      const back = await rehire(id, null, [ResignationMistaken], true);
+      expect(back.status).toBe(200);
+      expect(back.data).toMatchObject({ isAdministratorTold: true, user: { isLocked: true } });
+      expect(await reload(id)).toMatchObject({
+        status: EmployeeStatus.ACTIVE,
+        hireDate,
+        resignationDate: null,
+      });
+      const notices = await app.prisma.notificationOutbox.findMany();
+      expect(notices.map(({ kind, recipientUserIds }) => [kind, recipientUserIds])).toEqual([
+        ['RESIGNATION_MISTAKEN', [group.people.administrator.id]],
+      ]);
+    });
+
+    it('never says an administrator was told when a director is (E149)', async () => {
+      const id = await resignedRecord();
+      // The only administrator is the person back at work: never told about themselves (QT-46.7 a).
+      await app.prisma.userCompanyRole.updateMany({
+        where: { companyId: group.mindra.id, role: CompanyRole.COMPANY_ADMIN },
+        data: { userId: group.people.qcHead.id },
+      });
+      await app.prisma.user.update({
+        where: { id: group.people.qcHead.id },
+        data: { status: UserStatus.ACTIVE },
+      });
+
+      const back = await rehire(id, null, [ResignationMistaken], true);
+
+      expect(back.data).toMatchObject({ isAdministratorTold: false });
+      const notices = await app.prisma.notificationOutbox.findMany();
+      expect(notices.map(({ recipientUserIds }) => recipientUserIds)).toEqual([
+        [group.people.directorMindra.id],
+      ]);
+    });
+
+    it('tells nobody of a mistaken date on a record without an account (E151)', async () => {
+      const id = await resignedRecord();
+      await app.prisma.employee.update({ where: { id }, data: { userId: null } });
+
+      const back = await rehire(id, null, [ResignationMistaken], true);
+
+      expect(back.data).toMatchObject({ isAdministratorTold: false, user: null });
+      expect(await app.prisma.notificationOutbox.count()).toBe(0);
+    });
 
     it('asks nothing before a later day, and asks when that day is changed to today (E145)', async () => {
       const id = await resignedRecord();
